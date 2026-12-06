@@ -82,6 +82,15 @@ add_test(NAME encounters COMMAND encounters_test)
 add_executable(species_test tests/species_test.cpp)
 target_link_libraries(species_test PRIVATE pt_species pt_fs)
 add_test(NAME species COMMAND species_test)
+# Zone events and the game's scripts (docs/re/events.md, game-scripts.md).
+add_library(pt_events STATIC src/formats/event.cpp src/formats/gamescript.cpp)
+target_link_libraries(pt_events PUBLIC pt_rom)
+add_executable(event_test tests/event_test.cpp)
+target_link_libraries(event_test PRIVATE pt_events pt_fs)
+add_test(NAME event COMMAND event_test)
+add_executable(gamescript_test tests/gamescript_test.cpp)
+target_link_libraries(gamescript_test PRIVATE pt_events pt_fs)
+add_test(NAME gamescript COMMAND gamescript_test)
 
 # Graphics: Vulkan 1.3 and OpenGL 3.3, one renderer (docs/design/pc.md R4).
 find_package(Vulkan REQUIRED COMPONENTS glslc)
