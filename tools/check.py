@@ -17,15 +17,29 @@ TEXT = {".md", ".yml", ".h", ".cpp", ".py", ".sh", ".txt", ".env", ".patch", ".j
 TEXT_NAMES = {".gitignore", ".clang-format", "pre-commit", "LICENSE"}
 # DS ROM headers carry the Nintendo logo at 0xC0; its first bytes betray a pasted ROM or part of one.
 ROM_LOGO = bytes.fromhex("24ffae51699aa2213d84820a84e409ad")
-# Dependencies go one way (docs/architecture.md), and only platform uses SDL.
-OUTWARD = r"render|platform|audio|ui|apps|SDL|vulkan|GL/|EGL/"
-INCLUDE_RULES = [("src/rom/", re.compile(rf'#include [<"](fs|formats|convert|cache|assets|script|sim|lua|{OUTWARD})')),
-                 ("src/fs/", re.compile(rf'#include [<"](formats|convert|cache|assets|script|sim|lua|{OUTWARD})')),
-                 ("src/formats/", re.compile(rf'#include [<"](convert|cache|assets|script|sim|lua|{OUTWARD})')),
-                 ("src/sim/", re.compile(rf'#include [<"]({OUTWARD})')),
-                 ("src/script/", re.compile(rf'#include [<"](sim|lua|{OUTWARD})')),
-                 ("src/render/", re.compile(r'#include [<"](platform|audio|ui|apps|SDL)')),
-                 ("src/", re.compile(r'#include "apps/'))]  # programs may share parts among themselves only
+# Dependencies go one way (docs/architecture.md), and only platform uses SDL. A module is named by its folder, as in
+# "fs/tree.h", so <fstream> or <filesystem> is no module; libraries outside by theirs, as in <SDL3/SDL.h>.
+def includes(modules, outside=()):
+	names = "|".join(modules)
+	libraries = "|".join(re.escape(name) for name in outside)
+	return re.compile(rf'#include\s*(?:"(?:{names})/' + (rf'|<(?:{libraries})/' if outside else "") + ")")
+
+
+OUTWARD = ["render", "platform", "audio", "ui", "apps"]
+LIBRARIES = ["SDL3", "vulkan", "GL", "EGL"]
+INCLUDE_RULES = [("src/rom/", includes(["fs", "formats", "convert", "cache", "assets", "script", "sim", "lua", *OUTWARD], LIBRARIES)),
+                 ("src/fs/", includes(["formats", "convert", "cache", "assets", "script", "sim", "lua", *OUTWARD], LIBRARIES)),
+                 ("src/formats/", includes(["convert", "cache", "assets", "script", "sim", "lua", *OUTWARD], LIBRARIES)),
+                 ("src/sim/", includes(OUTWARD, LIBRARIES)),
+                 ("src/script/", includes(["sim", "lua", *OUTWARD], LIBRARIES)),
+                 ("src/render/", includes(["platform", "audio", "ui", "apps"], ["SDL3"])),
+                 ("src/", includes(["apps"]))]  # programs may share parts among themselves only
+def forbidden_includes(path, text):
+	return [found.group(0) for prefix, rule in INCLUDE_RULES
+	        if path.startswith(prefix) and not (prefix == "src/" and path.startswith("src/apps/"))
+	        for found in [rule.search(text)] if found]
+
+
 # The simulation is a function of its state and inputs: no host clock, no unseeded randomness, no unordered iteration.
 NONDETERMINISM = re.compile(r"std::(random_device|chrono::\w*clock|unordered_\w+)|\b(rand|time|clock)\(|SDL_GetTicks")
 DETERMINISTIC = ("src/sim/", "src/script/", "src/lua/")
@@ -55,9 +69,7 @@ def lint(paths):
 		if not p.startswith("src/"):
 			continue
 		text = data.decode("utf-8", errors="replace")
-		for prefix, rule in INCLUDE_RULES:
-			if p.startswith(prefix) and not (prefix == "src/" and p.startswith("src/apps/")) and (found := rule.search(text)):
-				problems.append(f"{p}: forbidden include ({found.group(0)})")
+		problems += [f"{p}: forbidden include ({found})" for found in forbidden_includes(p, text)]
 		if p.startswith(DETERMINISTIC) and (found := NONDETERMINISM.search(text)):
 			problems.append(f"{p}: nondeterministic ({found.group(0)})")
 		if re.search(r"\b(TODO|FIXME|HACK)\b", text):
