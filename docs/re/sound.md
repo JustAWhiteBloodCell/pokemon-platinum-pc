@@ -1,0 +1,177 @@
+# Sound
+
+ROM as in [rom.md](rom.md). The sound archive and what it holds: sequences (music and sound effects as note events),
+instrument banks, and wave archives (the samples). Where: [files.md](files.md), Sound.
+
+**Evidence.** `tools/re/check_sound.py ROM.nds [ARCHIVE]` (static, 2026-12-06) passes every claim marked `confirmed`
+here, on `data/sound/pl_sound_data.sdat` (309, the default) and on the leftover `data/sound/sound_data.sdat` (310).
+Every byte of the archive and of each of its files must belong to one part named below, or be zero padding. Sequences
+are walked from their start through every track, jump and call. **What the values do when played** is a `guess`
+throughout, unless marked. The player in `src/audio` is built on those guesses, and the
+[Harness questions](#harness-questions) say what needs the running game. Names in the archive's symbol block are the
+makers'. Our tools never print or store them.
+
+## Archive (`SDAT`)
+
+`confirmed`. Little-endian.
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 16 | `SDAT`, FF FE, version 1.0, file size, header size 0x40, block count 4 |
+| 16 | 4 × 8 | Offset and size of each block: `SYMB`, `INFO`, `FAT `, `FILE` |
+| 48 | 16 | Zero |
+
+The blocks lie one after another from 0x40 and end at the file's end. Each starts with its tag and its own size, which
+equals the header's.
+
+### `SYMB`, names
+
+Eight 4-byte offsets (from the block's start), one per kind below, then 24 zero bytes. Each offset leads to a count and
+that many offsets of names, 0 for none. The second kind (sequence archives) has an empty list in both archives. Then
+the names, zero-ended, one after another, then zeros. 2,133 + 771 + 771 + 8 + 17 entries; most sequences have none.
+
+### `INFO`, records
+
+Eight 4-byte offsets (from the block's start), then 24 zero bytes. Each offset leads to a list: a count, then that many
+offsets of records, 0 for an empty slot. Each list's records follow it, in list order. Then the next list. Zero
+padding under 4 at the end.
+
+| Kind | Entries | Records | Record |
+|---|---|---|---|
+| Sequences | 2,133 | 1,013 | 12 bytes: 2-byte file, 0, 2-byte bank, volume, channel priority, player priority, player, 2 zero |
+| Sequence archives | 0 | 0 | |
+| Banks | 771 | 521 | 12 bytes: 2-byte file, 0, four 2-byte wave archive numbers (0xFFFF: none) |
+| Wave archives | 771 | 521 | 4 bytes: 2-byte file, 0 |
+| Players | 8 | 8 | 8 bytes: guess: sequence count, 0, a 2-byte channel mask, a 4-byte heap size |
+| Groups | 17 | 17 | 4-byte count, then 8 bytes a member: guess: kind, flags, a 4-byte record number |
+| Stream players, streams | 0 | 0 | |
+
+`confirmed` for the layout and these references: a sequence's file is an `SSEQ`, its bank exists, its player exists,
+and volume and priorities are below 128; a bank's file is an `SBNK`, a wave archive's an `SWAR`. Every wave an
+instrument plays exists in the wave archive that its slot (0-3) names in the bank's record.
+
+### `FAT ` and `FILE`
+
+`FAT `: tag, size, a 4-byte count (2,009), then 16 bytes a file: offset from the archive's start, size, 8 zero bytes.
+`FILE`: tag, size, the same count, then the files, each at the next multiple of 32 from the last one's end, zeros
+between. `confirmed`. In this archive: 967 sequences (`SSEQ`), 521 banks (`SBNK`), 521 wave archives (`SWAR`); no
+sequence archives (`SSAR`) or streams (`STRM`). Sound effects are sequences like the music.
+
+Files inside start with the common 16-byte header ([archives.md](archives.md)): tag, FF FE, version 1.0, size, 16,
+block count 1. Then one `DATA` block: tag, size (the file's size less 16), then its data.
+
+## Sequences (`SSEQ`)
+
+`DATA` holds a 4-byte offset, 28, the start of the events (from the file's start). The events run from there. One track
+plays from the start; it may open others. Offsets in commands are from the start of the events, 3 bytes.
+
+**Commands**, as the walk reads them (`confirmed` for every command that occurs, notes and 21 others, and the prefixes 0xA0
+and 0xA1: their lengths read every byte of the 967 files with nothing left over):
+
+| Byte | Arguments | Seen to (guess unless said) |
+|---|---|---|
+| 0x00-0x7F | velocity (below 128, `confirmed`), a length | a note: the byte is its key |
+| 0x80 | a length | rest |
+| 0x81 | a length | instrument (program) change |
+| 0x93 | track (0-15, `confirmed`), 3-byte offset | open a track there (`confirmed`: its target is always commands) |
+| 0x94 | 3-byte offset | jump (`confirmed`: walk continues only there) |
+| 0x95 | 3-byte offset | call; 0xFD returns |
+| 0xA0 | | prefix: the next command's last argument becomes two 2-byte bounds (random) |
+| 0xA1 | | prefix: the next command's last argument becomes one byte (a variable) |
+| 0xA2 | | prefix: the next command runs only if a condition holds |
+| 0xB0-0xBD | variable, 2-byte value | variable operations |
+| 0xC0-0xD7 | 1 byte | track settings: pan, volume, master volume, transpose, pitch bend, bend range, priority, ... |
+| 0xE0, 0xE1, 0xE3 | 2 bytes | modulation delay, tempo, sweep pitch |
+| 0xFC | | loop end |
+| 0xFD | | return |
+| 0xFE | 2 bytes | the tracks in use (a mask), at the start |
+| 0xFF | | end of the track |
+
+A length is 1-4 bytes, 7 bits each, high bit set on all but the last. The commands that occur are the notes, 0x80,
+0x81, 0x93-0x95, 0xC0, 0xC1, 0xC3-0xC7, 0xCA, 0xCB, 0xCD, 0xD5, 0xE1, 0xE3 and 0xFD-0xFF. Lengths in the table for the
+others (0xA2, 0xB0-0xBD, the rest of 0xC0-0xD7, 0xE0, 0xFC) are a `guess`: the walk never meets them, and the player
+refuses them with an error naming the command.
+
+Unreached bytes: 2,596 bytes no track reaches, mostly a lone 0xFF after a final jump. Each run decodes as whole
+commands (`confirmed`). Then zeros to a multiple of 4.
+
+## Banks (`SBNK`)
+
+`DATA`: 32 zero bytes, a 4-byte instrument count, then 4 bytes an instrument: type, a 2-byte offset of its data from
+the file's start, 0. Type 0 is empty (offset 0). The data follows the table: every byte belongs to one instrument,
+then zeros to a multiple of 4. The data is not in table order. `confirmed`.
+
+| Type | Count | Data |
+|---|---|---|
+| 0 | 882 | none |
+| 1 | 1,344 | a sound (10 bytes): a sample |
+| 2 | 277 | a sound: a square wave, duty 0-6 in the wave field (`confirmed` range) |
+| 3 | 85 | a sound: noise |
+| 16 | 58 | drum set: lowest and highest key, then per key a 2-byte type (0-3) and a sound |
+| 17 | 900 | key split: 8 top keys rising, then zeros; per non-zero top a 2-byte type and a sound |
+
+**A sound**, 10 bytes: 2-byte wave number, 2-byte wave archive slot (0-3), base key, attack, decay, sustain, release,
+pan, each below 128. `confirmed` layout. Meanings are a `guess`: the base key plays the wave at its own rate; the four
+envelope values shape volume from attack to release; pan 64 is centre.
+
+## Wave archives (`SWAR`)
+
+`DATA`: 32 zero bytes, a 4-byte wave count, a 4-byte offset of each wave from the file's start, then the waves one
+after another, filling the file. A wave, `confirmed` layout:
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 1 | Encoding: 0 8-bit samples (494), 2 ADPCM (380); 1, 16-bit, never occurs |
+| 1 | 1 | Loops: 0 or 1 |
+| 2 | 2 | Sample rate |
+| 4 | 2 | Timer: 16,756,991 / rate, within 1 (`confirmed`) |
+| 6 | 2 | Loop start, in 4-byte words from the data's start |
+| 8 | 4 | Loop length, in 4-byte words |
+| 12 | | Data: exactly 4 × (loop start + loop length) bytes |
+
+ADPCM data starts with a 4-byte head: a 2-byte first sample and a step index (0-88), then 0 (`confirmed`). The loop
+start is at least 1 word, past the head. The rest is 4-bit codes, low nibble first (`likely`: the console's IMA-style
+ADPCM. Decoded waves sound right in `pt_listen`).
+
+## In the engine
+
+- `src/formats/sound.*` reads the archive and its records, sequences, banks and wave archives, with bounds checks on
+  every read, and decodes waves to 16-bit samples.
+- `src/audio` holds a sequence player (`audio::Player`). It renders a sequence to 16-bit stereo samples at
+  32,768 Hz offline, with no device or clock: the same song, seed and calls give the same samples, whatever the buffer
+  sizes. It runs 16 tracks over 16 channels: notes, rests, programs, opening tracks, jumps, calls (3 deep), tempo,
+  volume, expression, pan, transpose, pitch bend and its range, note wait, and the random and variable prefixes (the
+  random values come from the player's own seeded generator). Samples play by resampling, looping where the wave says;
+  square waves and noise are made. A free channel is taken for a note, else the oldest released one, else the oldest.
+  - Timing: the sequencer updates every 64 × 2,728 cycles of the 33,513,982 Hz clock (about 192 Hz), counted in whole
+    numbers so that no error accumulates. Each update adds the tempo to a counter, and a tick passes at every 240: at
+    tempo 120 that is 96 ticks a second.
+  - Our own curves, until the harness: the envelope (attack rises linearly, decay and release fall linearly in dB),
+    volumes multiplied as squares of their 0-127 values, pan splitting power, square-wave and noise pitch from key 69
+    as 440 Hz.
+  - Read and not applied: modulation (`CA`, `CB`, `CD`) and sweep pitch (`E3`). Track priority is stored and unused.
+  - Not played, with an error naming the command: everything the ROM's sequences never use, including `A2`. A track
+    that runs 4,096 commands without waiting is an error too.
+  - Speed and O7: the player owns no thread and no device, and the simulation never waits on it. In the engine it is
+    meant to run on the audio side, fed what the simulation asked to play; at speeds over 1x it can skip or pitch
+    music without the simulation noticing ([O7](../open-items.md)). That wiring is not built yet.
+- `pt_listen` renders a sequence to a WAV file and can play it on the default device (SDL3).
+- `tests/sound_test.cpp` builds archives in the test, truncates and corrupts them, and reads every file of the ROM with
+  `PT_ROM` set. `tests/audio_test.cpp` renders synthetic sequences and checks timing, tempo, pan, each kind of sound,
+  calls, tracks, the seeded random prefix, errors, and that the output does not depend on the buffer size. With
+  `PT_ROM` set it plays the first second of every sequence, and none may fail.
+
+## Harness questions
+
+1. The sequencer's update rate and tempo unit (guess: about 192 updates a second; tempo adds to a counter that steps a
+   tick at 240).
+2. Envelope: the curves for attack, decay, sustain and release from their 0-127 values, and the update rate.
+3. Volume: how velocity, track, sequence and master volume combine, and pan.
+4. Pitch: the timer for a key away from the base key, bend range units, and sweep.
+5. The meaning of every 0xC0-0xD7 command and the variable operations.
+6. Players and groups: what the channel masks and group members do.
+7. Which archive the game reads (309 or 310): watch the FAT entry.
+8. Channels: which hardware channels a sequence may use, and which note loses its channel when all are busy (track
+   and channel priorities).
+9. Square waves and noise: the duty from the sound's value, their pitch, and the noise generator.
+10. Mixing: the output rate, the master volume, and how the 16 channels are summed and clipped.

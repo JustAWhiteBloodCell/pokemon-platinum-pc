@@ -93,6 +93,18 @@ add_executable(gamescript_test tests/gamescript_test.cpp)
 target_link_libraries(gamescript_test PRIVATE pt_events pt_fs)
 add_test(NAME gamescript COMMAND gamescript_test)
 
+# The sound archive, and the offline sequence player (docs/re/sound.md). Set PT_ROM to read and play all of it.
+add_library(pt_sound STATIC src/formats/sound.cpp)
+target_link_libraries(pt_sound PUBLIC pt_rom)
+add_library(pt_audio STATIC src/audio/player.cpp)
+target_link_libraries(pt_audio PUBLIC pt_sound)
+add_executable(sound_test tests/sound_test.cpp)
+target_link_libraries(sound_test PRIVATE pt_sound pt_fs)
+add_test(NAME sound COMMAND sound_test)
+add_executable(audio_test tests/audio_test.cpp)
+target_link_libraries(audio_test PRIVATE pt_audio pt_fs)
+add_test(NAME audio COMMAND audio_test)
+
 # Graphics: Vulkan 1.3 and OpenGL 3.3, one renderer (docs/design/pc.md R4).
 find_package(Vulkan REQUIRED COMPONENTS glslc)
 find_package(SDL3 REQUIRED)
@@ -147,6 +159,10 @@ target_link_libraries(pt_zone PRIVATE pt_zone_draw pt_user pt_platform)
 add_executable(zone_test tests/zone_test.cpp)
 target_link_libraries(zone_test PRIVATE pt_assets)
 add_test(NAME zone COMMAND zone_test)
+
+# One sequence of the player's sound archive, to a WAV file or the audio device (docs/re/sound.md).
+add_executable(pt_listen src/apps/pt_listen.cpp)
+target_link_libraries(pt_listen PRIVATE pt_audio pt_fs SDL3::SDL3)
 
 # Rules in Lua (docs/design/scripting.md), against Lua 5.4 and LuaJIT while the two are compared. Both come from pinned
 # archives (cmake/sources.cmake); they cannot be linked into one program, so each has its own pt_lua.
