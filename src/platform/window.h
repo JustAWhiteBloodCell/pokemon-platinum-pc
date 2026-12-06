@@ -1,10 +1,14 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
+#include "input/controls.h"
 #include "render/renderer.h"
+
+struct SDL_Gamepad;
 
 namespace pt::platform {
 
@@ -15,11 +19,17 @@ class Presenter;
 
 // What the player did, as the window saw it.
 struct Event {
-	enum class Kind { Quit, KeyDown, KeyUp };
+	enum class Kind { Quit, KeyDown, KeyUp, MouseDown, MouseUp, PadDown, PadUp, PadAxis, FocusLost };
 	Kind kind = Kind::Quit;
-	std::string key;      // SDL's name of the key's place, as the US layout has it: "Tab", "F2", "]"
+	// What changed. Keys: SDL's name of the key's place, as the US layout has it ("Tab", "F2", "]"). Mouse buttons,
+	// gamepad buttons and axes: the names input::Control uses ("left", "south", "leftx"). Every gamepad counts as one.
+	std::string key;
 	bool repeat = false;  // a key held down that says so again
+	float value = 0;      // an axis's position, -1 to 1
 };
+
+// What the event does to the controls (docs/design/controls.md): none for repeats, quitting and focus.
+[[nodiscard]] std::optional<input::Change> change(const Event &event);
 
 // An SDL3 window that shows a renderer's picture, letterboxed. Platform is the only module that uses SDL.
 class Window {
@@ -44,7 +54,12 @@ public:
 
 private:
 	Window();
+	struct CloseGamepad {
+		void operator()(SDL_Gamepad *gamepad) const;
+	};
 	std::unique_ptr<Presenter> presenter_;
+	std::vector<std::unique_ptr<SDL_Gamepad, CloseGamepad>> gamepads_;  // every one plugged in
+	bool hasGamepads_ = false;  // the gamepad subsystem started
 };
 
 // The largest centered rectangle with the picture's shape that fits in outer.

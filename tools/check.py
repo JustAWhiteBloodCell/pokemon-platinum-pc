@@ -35,8 +35,10 @@ INCLUDE_RULES = [("src/rom/", includes(["fs", "formats", "convert", "cache", "as
                  ("src/formats/", includes(["convert", "cache", "assets", "script", "sim", "lua", *OUTWARD], LIBRARIES)),
                  ("src/convert/", includes(["rom", "fs", "user", "assets", "script", "sim", "lua", *OUTWARD], LIBRARIES)),
                  ("src/assets/", includes(["script", "sim", "lua", *OUTWARD], LIBRARIES)),
-                 ("src/sim/", includes(OUTWARD, LIBRARIES)),
-                 ("src/script/", includes(["sim", "lua", *OUTWARD], LIBRARIES)),
+                 ("src/sim/", includes(["input", *OUTWARD], LIBRARIES)),
+                 ("src/script/", includes(["sim", "lua", "input", *OUTWARD], LIBRARIES)),
+                 # Controls make the step's input from what was pressed; the platform names the presses.
+                 ("src/input/", includes(["rom", "fs", "formats", "convert", "cache", "assets", "script", "lua", "user", *OUTWARD], LIBRARIES)),
                  ("src/render/", includes(["platform", "audio", "ui", "apps"], ["SDL3"])),
                  ("src/", includes(["apps"]))]  # programs may share parts among themselves only
 def forbidden_includes(path, text):

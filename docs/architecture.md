@@ -19,10 +19,11 @@ for the simulation. The harness runs ([harness.md](harness.md)).
 | `script` | Run the game's event scripts: flow, variables, waits | `formats` |
 | `sim` | Fixed-step game state: overworld, battles, RNG, save and load | `formats`, `script` |
 | `lua` | Rules in Lua, reloaded live, in a deterministic sandbox; scenario tests ([scripting.md](design/scripting.md)) | `sim` |
+| `input` | Actions and their bindings; the step's input from the actions held ([controls.md](design/controls.md)) | `sim` types |
 | `ui` | The PC interface that replaces the lower screen and the game's menus ([pc.md](design/pc.md)) | `formats` |
 | `render` | Vulkan 1.3 or OpenGL 3.3, drawing a scene of triangles offscreen; Accurate and Enhanced | asset types, read-only `sim` state |
 | `audio` | Sequenced music and sound effects, mixed and handed to SDL3 | `formats` |
-| `platform` | SDL3 window, input events, presenting the picture letterboxed, pacing | everything above |
+| `platform` | SDL3 window, input events named as `input` controls, presenting the picture letterboxed, pacing | everything above |
 | `apps` | Programs: the game, viewers, checkers | everything above |
 
 ## Decisions
@@ -84,3 +85,6 @@ for the simulation. The harness runs ([harness.md](harness.md)).
 - **D20** The field (`sim::Field`, `src/sim/field.*`): the player's state is one value, saved and loaded whole; its
   step is the Lua rules of `scripts/field/` over that value, asking a `sim::FieldWorld` (read from the ROM once and
   kept) for permissions, heights, zones and warps through host functions. Drawing reads `sim::position`.
+- **D21** Controls are actions bound to keys, mouse buttons and gamepad controls, in a text file in the
+  configuration folder (`src/input/`, [controls.md](design/controls.md)). `platform` names each press as an
+  `input::Control`; `input` knows no SDL, and the simulation sees only its own input type, made from the actions held.

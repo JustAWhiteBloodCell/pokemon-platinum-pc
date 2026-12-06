@@ -43,8 +43,9 @@ python3 tools/bench.py
 flatpak run --filesystem=$PWD --device=dri --socket=wayland --socket=fallback-x11 --share=ipc --command=build/bench/pt_view_lua54 org.freedesktop.Sdk//26.08
 ```
 
-In `pt_view`, 1 to 9 and 0 set the speed to 1x to 10x, F2 shows one screen or both, F3 switches Accurate and Enhanced,
-F5 saves the state and F9 loads it. With `--rules scripts/pattern` the step is the Lua one there: edit and save a file
+In `pt_view`, arrows, WASD or a gamepad move, [ and ] lower and raise the speed (1x to 10x), F2 shows one screen or
+both, F3 switches Accurate and Enhanced, F5 saves the state and F9 loads it. `pt_controls` rebinds them
+(docs/design/controls.md). With `--rules scripts/pattern` the step is the Lua one there: edit and save a file
 and the rules reload, with the saved state loaded (docs/design/scripting.md).
 
 One model of your ROM at a time, textured and posed by a clip, with `pt_model` (arrows turn it, = and - zoom, N and P

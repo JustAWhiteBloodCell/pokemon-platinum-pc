@@ -1,0 +1,134 @@
+#pragma once
+
+#include <array>
+#include <bitset>
+#include <cstdint>
+#include <expected>
+#include <filesystem>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+// What the player does, and what they press to do it (docs/design/pc.md R3, docs/design/controls.md). The game's
+// buttons have no fixed meaning here: keys, mouse buttons and gamepad controls are bound to actions, and the step's
+// input is made from the actions held. Nothing here knows SDL: the platform names what was pressed.
+namespace pt::input {
+
+struct Error {
+	std::string message;
+};
+template <typename T> using Result = std::expected<T, Error>;
+
+enum class Action : std::uint8_t {
+	// The game's: what the player does in it.
+	Up,
+	Down,
+	Left,
+	Right,
+	Confirm,  // talk, choose, the DS's A
+	Cancel,   // back out, the DS's B
+	Run,      // held while moving
+	Menu,     // the field menu, the DS's X
+	Item,     // the registered item, the DS's Y
+	// The engine's: what the PC version adds (pc.md R1, R2).
+	Faster,
+	Slower,
+	Screens,  // one screen or both
+	Mode,     // Accurate or Enhanced
+	Save,     // save the state
+	Load,     // load it back
+	Quit,
+};
+inline constexpr std::size_t kActions = 16;
+
+// The name used in the bindings file: "up", "confirm", "faster".
+std::string_view nameOf(Action action);
+std::optional<Action> actionNamed(std::string_view name);
+
+// Something the player presses. Keys by SDL's name of the key's place on a US layout ("Z", "Left", "Space"); mouse
+// buttons "left", "middle", "right", "x1", "x2"; gamepad buttons by place ("south", "east", "west", "north", "start",
+// "back", "leftshoulder", "rightshoulder", "leftstick", "rightstick", "dpup", "dpdown", "dpleft", "dpright"); gamepad
+// axes ("leftx", "lefty", "rightx", "righty", "lefttrigger", "righttrigger") with the direction that counts.
+struct Control {
+	enum class Device : std::uint8_t { Key, Mouse, Pad, Axis };
+	Device device = Device::Key;
+	std::string name;
+	std::int8_t direction = 0;  // axes only: -1 or 1
+	auto operator<=>(const Control &) const = default;
+};
+
+// As in the bindings file: "key:Z", "mouse:left", "pad:south", "axis:leftx-", "axis:lefttrigger+".
+std::string text(const Control &control);
+Result<Control> parseControl(std::string_view text);
+
+// Which controls do each action. A control does one action at most, so no press means two things.
+class Bindings {
+public:
+	// Keyboard and gamepad, as docs/design/controls.md lists them.
+	static Bindings defaults();
+
+	// Binds the control to the action, taking it from the action that had it, which is returned.
+	std::optional<Action> bind(Action action, const Control &control);
+	// Takes the control from whatever action has it; false if none did.
+	bool unbind(const Control &control);
+	const std::vector<Control> &controls(Action action) const { return byAction_[static_cast<std::size_t>(action)]; }
+	std::optional<Action> actionOf(const Control &control) const;
+
+	// The bindings file: one line an action, "action = control, control", in the actions' order; '#' starts a comment.
+	std::string save() const;
+	// A file that does not parse is refused whole, with the line that is wrong. Actions it does not name keep no
+	// controls: the file is what the player chose.
+	static Result<Bindings> parse(std::string_view text);
+
+	bool operator==(const Bindings &) const = default;
+
+private:
+	std::array<std::vector<Control>, kActions> byAction_;
+};
+
+// The bindings file in the player's configuration folder (user::configDirectory).
+std::filesystem::path bindingsPath(const std::filesystem::path &configFolder);
+// The player's bindings: the defaults when there is no file yet; an error when the file cannot be read or parsed.
+Result<Bindings> loadBindings(const std::filesystem::path &path);
+// Written beside its place and renamed into it, so a cut-off write leaves the old file.
+Result<void> storeBindings(const std::filesystem::path &path, const Bindings &bindings);
+
+using Actions = std::bitset<kActions>;
+inline bool has(const Actions &actions, Action action) { return actions.test(static_cast<std::size_t>(action)); }
+
+// What the platform says happened to a control: a button pressed (1) or let go (0), or an axis's new position, -1 to 1.
+struct Change {
+	Control control;  // direction 0 for an axis: the change is for both of its directions
+	float value = 0;
+};
+
+// The controls held now, and so the actions held. Fed changes as they come, read once a step.
+class Controls {
+public:
+	explicit Controls(Bindings bindings) : bindings_(std::move(bindings)) {}
+
+	void apply(const Change &change);
+	// Lets go of everything: the window lost focus, and the presses that end while it is away are never seen.
+	void releaseAll();
+
+	// The actions held now.
+	Actions held() const;
+	// The actions pressed since the last call, held or not now: a press shorter than a step still counts once.
+	Actions takePressed();
+
+	const Bindings &bindings() const { return bindings_; }
+	void setBindings(Bindings bindings);
+
+	// How far an axis must lean to count as pressed.
+	static constexpr float kDeadZone = 0.5f;
+
+private:
+	bool down(const Control &control) const;
+
+	Bindings bindings_;
+	std::vector<std::pair<Control, float>> values_;  // buttons held, and axes, by control; small, so searched in order
+	Actions pressed_;
+};
+
+}  // namespace pt::input

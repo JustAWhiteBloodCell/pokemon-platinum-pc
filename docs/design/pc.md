@@ -30,6 +30,8 @@ The DS's two screens are not shown. One window shows the main picture, at any as
 
 Keyboard and mouse, or a gamepad, rebindable. Every touch-only action of the game gets a key or click. The DS
 buttons have no fixed meaning for the player; the engine maps actions (move, confirm, cancel, menu, run) to keys.
+The actions, default bindings, bindings file and an outline of the interface that replaces the lower screen:
+[controls.md](controls.md).
 
 ## R4: renderers
 

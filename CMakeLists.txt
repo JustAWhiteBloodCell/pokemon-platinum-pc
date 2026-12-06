@@ -139,9 +139,16 @@ add_library(pt_render STATIC src/render/gl.cpp src/render/renderer.cpp src/rende
 target_include_directories(pt_render PUBLIC src PRIVATE ${shader_dir})
 target_link_libraries(pt_render PUBLIC pt_options Vulkan::Vulkan PRIVATE OpenGL::EGL)
 
+# The player's controls: actions, bindings and their file, held and pressed actions (docs/design/controls.md).
+add_library(pt_input STATIC src/input/controls.cpp)
+target_include_directories(pt_input PUBLIC src)
+target_link_libraries(pt_input PUBLIC pt_options)
+add_executable(pt_controls src/apps/pt_controls.cpp)
+target_link_libraries(pt_controls PRIVATE pt_input pt_user)
+
 add_library(pt_platform STATIC src/platform/letterbox.cpp src/platform/pacing.cpp src/platform/window.cpp
 	src/platform/window_gl.cpp src/platform/window_vulkan.cpp)
-target_link_libraries(pt_platform PUBLIC pt_render SDL3::SDL3)
+target_link_libraries(pt_platform PUBLIC pt_render pt_input SDL3::SDL3)
 
 # The stand-in simulation: a test pattern of our own until the game runs.
 add_library(pt_pattern STATIC src/apps/pattern.cpp)
@@ -206,7 +213,7 @@ foreach(engine lua54 luajit)
 	add_executable(pt_bench_${engine} src/apps/pt_bench.cpp)
 	target_link_libraries(pt_bench_${engine} PRIVATE pt_pattern_rules_${engine} pt_render pt_zone_draw pt_user)
 	add_executable(pt_view_${engine} src/apps/pt_view.cpp)
-	target_link_libraries(pt_view_${engine} PRIVATE pt_pattern_rules_${engine} pt_platform)
+	target_link_libraries(pt_view_${engine} PRIVATE pt_pattern_rules_${engine} pt_platform pt_user)
 	add_executable(lua_test_${engine} tests/lua_test.cpp)
 	target_link_libraries(lua_test_${engine} PRIVATE pt_pattern_rules_${engine})
 	target_compile_definitions(lua_test_${engine} PRIVATE PT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
@@ -220,3 +227,6 @@ add_executable(field_test tests/field_test.cpp)
 target_link_libraries(field_test PRIVATE pt_sim)
 target_compile_definitions(field_test PRIVATE PT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 add_test(NAME field COMMAND field_test)
+add_executable(controls_test tests/controls_test.cpp)
+target_link_libraries(controls_test PRIVATE pt_input pt_sim pt_platform)
+add_test(NAME controls COMMAND controls_test)
