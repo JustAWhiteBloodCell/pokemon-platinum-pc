@@ -1,42 +1,89 @@
 # Wild encounters
 
-ROM `CPUE` rev 0, DeSmuME `b549f71b`, JIT, clock 2026-01-01 12:00:00. State `grass-jit.dst` from
-`tools/harness/make_states.py`: the first route with grass (zone 342 is a `guess`), tile (115, 854), facing the grass, a level-5 Pokémon in the party.
-How the generator is pinned: [rng.md](rng.md). The encounter records themselves: [encounter-tables.md](encounter-tables.md).
+ROM `CPUE` rev 0, DeSmuME `b549f71b`, clock 2026-01-01 12:00:00. State `grass-jit.dst` from
+`tools/harness/make_states.py`: the first route with grass (zone 342 is a `guess`), tile (115, 854), facing the grass,
+one Pokémon in the party (level 6 in battle). How the generator is pinned: [rng.md](rng.md). The records:
+[encounter-tables.md](encounter-tables.md). Every run below is in `tools/harness/rng_encounters.py`.
+
+A *draw* is one advance of the LCG; its *value* is the new state's high 16 bits (the value every caller below
+received in `r0`). A *bucket* is value / 656, rounded down: 0 to 99 (99 is 592 values wide, not 656).
+
+## The rule
+
+On a step onto tall grass, the encounter code makes up to four draws, in this order, on the frame the player arrives:
+
+| # | Check | Passes when | Code returns to | Confidence |
+|---|---|---|---|---|
+| 1 | First-steps gate, only while the step counter is below 5 | bucket < 5 | 0x022417ED | `confirmed` |
+| 2 | Rate check | bucket < 30 | 0x02241849 | `confirmed` at rate 30 |
+| 3 | Rate check | bucket < the record's grass rate | 0x022418E5 | `confirmed` |
+| 4 | Slot | slot by bucket, table below | 0x0224190B | `confirmed` |
+
+A battle starts only if every check made passes; the first that fails ends the step's encounter code. Then the wild
+Pokémon is built: 9 to 284 more draws seen (a fifth caller returns to 0x02241B23).
+
+Chance per step, record 140 (rate 30): first five steps 5 % × 30 % × 30 % = **0.45 %**; after that 30 % × 30 % =
+**9 %**. That explains the 0.3 % of the first run below: every trial was the state's second step.
+
+**Evidence.**
+- *Order and callers*: interpreter, a write hook on the LCG reading `r14`; a battle seed and three quiet seeds. The
+  step's other draws (frames 2, 8 and sometimes 12 of the step) come from callers returning to 0x02065317 and
+  0x0206533F, made whether or not the player is in grass.
+- *Edges*: interpreter, exec hooks at the four return addresses set `r0`; the earlier checks are set to 0, this one to
+  v; it passes when the next check is reached. Binary search for v: check 1 passes for 0-3279 and fails from 3280
+  (5 × 656); checks 2 and 3 pass for 0-19679 and fail from 19680 (30 × 656). With the record's rate word in RAM set to
+  60 before the step, check 3's edge moves to 39360 (60 × 656) and checks 1 and 2 stay. So check 3 reads the record's
+  rate as loaded at 0x022A1580. Check 2's 30 does not follow that word: a constant or a copy taken at load is a `guess`.
+- *Step counter* at **0x0229F9F0** (one byte seen): 0 in the state, +1 per step, stays at 5. Steps 1-5 call check 1,
+  step 6 on does not, walking back over the same tiles included. Written to 5 before the first step, check 1 is not
+  called on steps 1-6; written to 0 before step 7, it is called again on steps 7 and 8. What sets it back to 0
+  (a battle, a map change, or something else) is not known.
+- *First steps*: check 1's edge is 3280 for the step that enters the grass and for steps 2 to 5.
+
+## Slots
+
+Bucket to slot: 0-19 slot 0, 20-39 slot 1, 40-49 slot 2, 50-59 slot 3, 60-69 slot 4, 70-79 slot 5, 80-84 slot 6,
+85-89 slot 7, 90-93 slot 8, 94-97 slot 9, 98 slot 10, 99 slot 11: weights 20, 20, 10, 10, 10, 10, 5, 5, 4, 4, 1, 1
+percent (slot 11 is 0.90 %). `confirmed`: marker species 1 + *i* written into slot *i* of record 140 in RAM, checks
+forced to pass and the slot draw set to the middle of each of the 100 buckets and to both sides of every edge; the
+battler's species gave the slot every time.
+
+At 12:00, slots 2 and 3 take the record's two day species instead of their own (markers in those slots did not show;
+the day ids did), and keep their own levels. `confirmed` at 12:00 only; night and the other replacements are untried.
+
+## The wild Pokémon in battle
+
+The wild battler is at **0x022C5814** (battler 1 of [battle.md](battle.md)): species at +0x00 and level at +0x34.
+`confirmed` by the markers: every battle showed its slot's marker species and level.
+
+## Distribution run: 400 pinned battles
+
+**Run** (`rng_encounters.py dist`, JIT, no hooks). Each trial: load; one step; on the second step, pin a quiet seed,
+then once its three background draws are made, pin seed *S* so that the encounter code's draws are *S*'s next four.
+*S*: the first 400 values of `random.Random(3)` that the rule predicts start a battle, and a control of the first 200
+of `random.Random(4)`, unfiltered. Observed: battle when the tile reads (0, 0) 300 frames later; slot from markers.
+
+**Test.** (1) Every trial's outcome must equal the rule's prediction: battle or not, and the slot. (2) The 400 slots
+against the weights above, chi-square goodness of fit, slots 10 and 11 pooled so every expected count is at least 5,
+10 degrees of freedom; it fails if p < 0.01.
+
+**Result.** 400 of 400 battles as predicted, slot included; 200 of 200 controls as predicted (1 battle, 199 none).
+
+| Slot | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Observed | 82 | 77 | 41 | 38 | 36 | 49 | 20 | 9 | 16 | 25 | 3 | 4 |
+| Expected | 80.1 | 80.1 | 40.0 | 40.0 | 40.0 | 40.0 | 20.0 | 20.0 | 16.0 | 16.0 | 4.0 | 3.6 |
+
+Chi-square 13.86, p = 0.18: passes. Slots 7 and 9 are the largest misses, within chance at this size.
 
 ## First distribution run: one step, first grass
 
-**Run.** 1,000 trials, each: load the state; walk one tile right into the grass (unpinned, the same every trial);
-write a value to the generator (`pin_rng`, values from Python's `random.Random(2)`, 32 bits each, the first 1,000);
-hold right until the tile changes; release; 16 frames; count draws (`lcg_draws`). A trial with more than 5 draws runs
-300 more frames and counts as a battle if the screen has changed to one (tile reads (0, 0), as in every battle
-seen). Four processes of 250 trials, under five minutes in all.
+1,000 trials of the second step with seeds pinned at the step's start (`random.Random(2)`, the first 1,000): 3 battles,
+0.3 % (95 % Clopper-Pearson 0.06 % to 0.87 %). On the first step, 60 trials gave none. Both agree with 0.45 % above.
 
-| Draws in the step | Trials | Battle |
-|---|---|---|
-| 4 | 471 | no |
-| 5 | 507 | no |
-| 6 | 16 | no |
-| 7 | 3 | no |
-| 13, 38, 51 | 1 each | yes |
+## Not tried
 
-**Result.** 3 wild battles in 1,000 steps: 0.3 % (95 % Clopper-Pearson interval 0.06 % to 0.87 %). An earlier run of
-94 trials of the same kind gave 2. On the **first** step into the grass, 60 pinned trials gave none. `confirmed` for
-this state and this step (the counts are what the harness does); what they mean in general is below.
-
-**What it says about the rule.** The zone's encounter record is likely record 140, with grass rate 30
-([encounter-tables.md](encounter-tables.md), zone 342 there is still a `guess` for this route). A reading of the
-rate as "30 % per step" is ruled out here (0.3 %, interval far below). Unpinned, a walk back and forth along the same
-grass met a wild Pokémon on its 9th step, so steps further in, or after more steps, may roll differently: a step count
-or a first-steps rule is a `guess`. Not yet tried: steps beyond the second, other tiles of the patch, the effect of
-the lead Pokémon, and which draw decides.
-
-**Not recorded yet.** Species, level and slot of the battles: the wild Pokémon's place in RAM is not found. The run
-that measures slot weights needs it (or the marker method in [encounter-tables.md](encounter-tables.md#to-confirm)).
-
-## Next
-
-1. Find which draw of the step decides: for the battle seeds, try the draw values against `rate`-based tests.
-2. Run steps 3 to 10 the same way, to see whether the chance grows with steps in the grass.
-3. Find the battle's wild species and level in RAM, then count slots over enough battles (a few hundred), pinning
-   seeds already known to start a battle.
+- What resets the step counter; whether it counts steps anywhere or only in grass.
+- Where check 2's 30 comes from (a record with another rate, or one loaded after the change).
+- The lead Pokémon (abilities, items), repels, the bike, night and other replacements, water and other terrain.
+- Other zones and records.
