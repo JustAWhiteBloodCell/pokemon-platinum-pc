@@ -184,10 +184,10 @@ void testBasics(const render::Device &device, const render::Settings &settings, 
 // The cells of the counter along the bottom of a screen whose top row is top: which are lit.
 std::uint64_t counted(const Picture &p, std::uint32_t scale, std::uint32_t top) {
 	std::uint64_t value = 0;
-	const std::uint32_t cell = render::kDsScreen.width / apps::Pattern::kCells;
-	const std::uint32_t y = top + (render::kDsScreen.height - apps::Pattern::kCellHeight / 2) * scale;
-	for (std::uint32_t bit = 0; bit < apps::Pattern::kCells; ++bit) {
-		if (pixel(p, (bit * cell + cell / 2) * scale, y) == apps::Pattern::kLit) {
+	const std::uint32_t cell = render::kDsScreen.width / apps::PatternView::kCells;
+	const std::uint32_t y = top + (render::kDsScreen.height - apps::PatternView::kCellHeight / 2) * scale;
+	for (std::uint32_t bit = 0; bit < apps::PatternView::kCells; ++bit) {
+		if (pixel(p, (bit * cell + cell / 2) * scale, y) == apps::PatternView::kLit) {
 			value |= std::uint64_t{1} << bit;
 		}
 	}
@@ -198,15 +198,16 @@ std::uint64_t counted(const Picture &p, std::uint32_t scale, std::uint32_t top) 
 std::optional<Picture> testPattern(const render::Device &device, const render::Settings &settings,
 								   const std::string &name) {
 	auto renderer = render::Renderer::create(device, settings);
-	auto checker = renderer ? renderer->makeTexture(apps::Pattern::checker(), {}) : std::unexpected(renderer.error());
+	auto checker = renderer ? renderer->makeTexture(apps::PatternView::checker(), {}) : std::unexpected(renderer.error());
 	check(checker.has_value(), name + ": the pattern's texture");
 	if (!checker) {
 		return std::nullopt;
 	}
-	apps::Pattern pattern;
+	apps::PatternState state;
+	apps::PatternView view;
 	for (int i = 0; i < 300; ++i) {
-		pattern.step();
-		check(renderer->draw(pattern.scene(*checker)).has_value(), name + ": a step drawn");
+		state = apps::step(state, {});
+		check(renderer->draw(view.scene(state, *checker)).has_value(), name + ": a step drawn");
 	}
 	auto p = renderer->backend().read();
 	check(p.has_value(), name + ": read after steps");
@@ -216,7 +217,7 @@ std::optional<Picture> testPattern(const render::Device &device, const render::S
 	const std::uint32_t s = settings.scale;
 	check(counted(*p, s, 0) == 300, name + ": the last step counted on the main screen, " + std::to_string(counted(*p, s, 0)));
 	const std::uint32_t bar = 300 % render::kDsScreen.width;
-	check(pixel(*p, (bar + 1) * s, 20 * s) == apps::Pattern::kBar && pixel(*p, (bar + apps::Pattern::kBarWidth + 1) * s, 20 * s) != apps::Pattern::kBar,
+	check(pixel(*p, (bar + 1) * s, 20 * s) == apps::PatternView::kBar && pixel(*p, (bar + apps::PatternView::kBarWidth + 1) * s, 20 * s) != apps::PatternView::kBar,
 		  name + ": the bar where the step puts it");
 	if (settings.layout == render::Layout::Both) {
 		check(counted(*p, s, render::kDsScreen.height * s) == 300, name + ": the last step counted on the other screen");

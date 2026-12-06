@@ -1,7 +1,10 @@
 #include <cmath>
 #include <cstdio>
+#include <span>
 #include <string>
+#include <vector>
 
+#include "apps/pattern.h"
 #include "platform/pacing.h"
 
 using pt::platform::Pacer;
@@ -82,9 +85,65 @@ void testStall() {
 	check(pacer.due(5 * kSecond + kDisplay) == 0, "the same time again gives nothing");
 }
 
+// The fixed step of the stand-in simulation: a function of state and input, with the state saved and loaded whole.
+void testStep() {
+	using pt::apps::PatternInput, pt::apps::PatternState;
+	const auto inputs = [](std::uint64_t i) {
+		return PatternInput{static_cast<std::int32_t>(i % 3) - 1, i % 7 == 0 ? 1 : 0};
+	};
+	PatternState a, b;
+	for (std::uint64_t i = 0; i < 1000; ++i) {
+		a = pt::apps::step(a, inputs(i));
+		b = pt::apps::step(b, inputs(i));
+	}
+	check(a == b && a.steps == 1000, "same state and inputs, same state");
+	PatternState far;
+	for (int i = 0; i < 200; ++i) {
+		far = pt::apps::step(far, {1, -1});
+	}
+	check(far.x == pt::apps::kReach && far.y == -pt::apps::kReach, "the triangle stays within reach");
+	check(pt::apps::step({}, {5, -9}) == PatternState{1, 1, -1}, "input is a direction, not a distance");
+
+	// Saved midway and loaded, the run goes on as if never stopped.
+	PatternState run;
+	std::vector<std::uint8_t> midway;
+	for (std::uint64_t i = 0; i < 1000; ++i) {
+		if (i == 500) {
+			midway = pt::apps::save(run);
+		}
+		run = pt::apps::step(run, inputs(i));
+	}
+	auto loaded = pt::apps::load(midway);
+	check(loaded.has_value() && loaded->steps == 500, "a saved state loads");
+	if (loaded) {
+		for (std::uint64_t i = 500; i < 1000; ++i) {
+			*loaded = pt::apps::step(*loaded, inputs(i));
+		}
+		check(*loaded == run, "and runs on to the same state");
+	}
+
+	const std::vector<std::uint8_t> good = pt::apps::save({0x0123456789abcdefull, -3, 64});
+	check(pt::apps::load(good) == PatternState{0x0123456789abcdefull, -3, 64}, "every field round trips");
+	for (std::size_t size = 0; size < good.size(); ++size) {
+		check(!pt::apps::load(std::span(good).first(size)), "truncated to " + std::to_string(size) + " bytes: refused");
+	}
+	auto longer = good;
+	longer.push_back(0);
+	check(!pt::apps::load(longer), "with a byte more: refused");
+	for (std::size_t at = 0; at < good.size(); ++at) {
+		auto damaged = good;
+		damaged[at] ^= 0x10;
+		check(!pt::apps::load(damaged), "a bit flipped at byte " + std::to_string(at) + ": refused");
+	}
+	// Checksummed as it should be, but with the triangle beyond reach: refused all the same.
+	const std::vector<std::uint8_t> beyond = pt::apps::save({1, 65, 0});
+	check(!pt::apps::load(beyond), "a state out of reach: refused");
+}
+
 }  // namespace
 
 int main() {
+	testStep();
 	testRate();
 	testSpeeds();
 	testChanges();

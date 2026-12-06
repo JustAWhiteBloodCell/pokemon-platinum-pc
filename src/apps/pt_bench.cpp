@@ -65,11 +65,12 @@ int main(int argc, char **argv) {
 	if (!renderer) {
 		return fail(renderer.error().message);
 	}
-	auto checker = renderer->makeTexture(apps::Pattern::checker(), {});
+	auto checker = renderer->makeTexture(apps::PatternView::checker(), {});
 	if (!checker) {
 		return fail(checker.error().message);
 	}
-	apps::Pattern pattern;
+	apps::PatternState state;
+	apps::PatternView view;
 	// A benchmark measures the host, so it reads the host's clock; the pattern never sees it.
 	using Clock = std::chrono::steady_clock;
 	const auto start = Clock::now();
@@ -77,8 +78,8 @@ int main(int argc, char **argv) {
 	std::uint64_t steps = 0;
 	while (Clock::now() < until) {
 		for (std::uint64_t i = 0; i < frame; ++i) {
-			pattern.step();
-			if (auto drawn = renderer->draw(pattern.scene(*checker)); !drawn) {
+			state = apps::step(state, {});
+			if (auto drawn = renderer->draw(view.scene(state, *checker)); !drawn) {
 				return fail(drawn.error().message);
 			}
 			++steps;

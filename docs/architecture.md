@@ -52,5 +52,6 @@ for the simulation. The harness runs ([harness.md](harness.md)).
   sanitizers, so `tools/check.py` needs no graphics card. It also refuses includes against the module order and
   sources of the simulation that read a clock or iterate unordered containers.
 - **D14** Until the simulation runs, a moving test pattern of our own (`src/apps/pattern.h`) stands in for it, so that
-  pacing and drawing can be seen (`pt_view`) and measured (`tools/bench.py`). Its whole state is a step count, shown in
-  every picture.
+  pacing and drawing can be seen (`pt_view`) and measured (`tools/bench.py`). It has the shape D10 asks of the
+  simulation: one state value, `step(state, input)` returning the next, and whole-state save and load (versioned,
+  checksummed, refused whole when wrong). Drawing only reads the state. `pt_view` saves it on F5 and loads it on F9.

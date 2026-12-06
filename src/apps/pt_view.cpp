@@ -2,13 +2,16 @@
 //
 // usage: pt_view [--api vulkan|opengl] [--speed N] [--steps N] [--mode accurate|enhanced] [--layout one|both]
 //   --steps N  quits after N steps, for a quick look
-// Keys: 1 to 9 and 0 set the speed to 1x to 10x, [ and ] lower and raise it; F2 shows one screen or both; F3 switches
-// Accurate and Enhanced; Escape quits.
+// Keys: arrows move the triangle (the pattern's input); 1 to 9 and 0 set the speed to 1x to 10x, [ and ] lower and
+// raise it; F2 shows one screen or both; F3 switches Accurate and Enhanced; F5 saves the pattern's state in memory and
+// F9 loads it back; Escape quits.
 #include <cstdio>
 #include <cstdlib>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "apps/pattern.h"
 #include "platform/pacing.h"
@@ -35,7 +38,7 @@ std::expected<Drawing, render::Error> makeDrawing(const render::Device &device, 
 		return std::unexpected(renderer.error());
 	}
 	Drawing drawing{std::move(*renderer), std::nullopt};
-	auto checker = drawing.renderer.makeTexture(apps::Pattern::checker(), {});
+	auto checker = drawing.renderer.makeTexture(apps::PatternView::checker(), {});
 	if (!checker) {
 		return std::unexpected(checker.error());
 	}
@@ -79,26 +82,44 @@ int main(int argc, char **argv) {
 	if (!drawing) {
 		return fail(drawing.error().message);
 	}
-	apps::Pattern pattern;
+	apps::PatternState state;
+	apps::PatternView view;
 	platform::Pacer pacer(platform::Window::now(), speed);
 	// What the title says, measured over half a second.
 	std::uint64_t shownSince = platform::Window::now(), stepsSince = 0, picturesSince = 0;
 	const std::uint64_t started = shownSince;
+	std::vector<std::uint8_t> saved;  // F5
+	std::uint64_t steps = 0;          // run here, whatever F9 loads
+	bool left = false, right = false, up = false, down = false;
 	std::uint64_t pictures = 0;
 	for (bool running = true; running;) {
 		for (const platform::Event &event : (*window)->events()) {
 			if (event.kind == platform::Event::Kind::Quit) {
 				running = false;
 			}
-			if (event.kind != platform::Event::Kind::KeyDown) {
+			const std::string &key = event.key;
+			const bool held = event.kind == platform::Event::Kind::KeyDown;
+			for (auto &[name, flag] : {std::pair<const char *, bool &>{"Left", left}, {"Right", right}, {"Up", up}, {"Down", down}}) {
+				if (key == name && event.kind != platform::Event::Kind::Quit) {
+					flag = held;
+				}
+			}
+			if (!held) {
 				continue;
 			}
-			const std::string &key = event.key;
 			const std::uint64_t now = platform::Window::now();
 			if (key == "Escape") {
 				running = false;
 			} else if (key.size() == 1 && key[0] >= '0' && key[0] <= '9') {
 				pacer.setSpeed(key[0] == '0' ? 10 : key[0] - '0', now);
+			} else if (key == "F5" && !event.repeat) {
+				saved = apps::save(state);
+			} else if (key == "F9" && !event.repeat && !saved.empty()) {
+				auto loaded = apps::load(saved);
+				if (!loaded) {
+					return fail(loaded.error());
+				}
+				state = *loaded;
 			} else if (key == "]" || key == "[") {
 				pacer.setSpeed(pacer.speed() + (key == "]" ? 1 : -1), now);
 			} else if ((key == "F2" || key == "F3") && !event.repeat) {
@@ -119,12 +140,14 @@ int main(int argc, char **argv) {
 		}
 		// Every step is drawn, however many there are for this picture (R1).
 		const std::uint64_t due = pacer.due(platform::Window::now());
+		const apps::PatternInput input{(right ? 1 : 0) - (left ? 1 : 0), (down ? 1 : 0) - (up ? 1 : 0)};
 		for (std::uint64_t i = 0; i < due && running; ++i) {
-			pattern.step();
-			if (auto drawn = drawing->renderer.draw(pattern.scene(*drawing->checker)); !drawn) {
+			state = apps::step(state, input);
+			if (auto drawn = drawing->renderer.draw(view.scene(state, *drawing->checker)); !drawn) {
 				return fail(drawn.error().message);
 			}
-			running = quitAfter == 0 || pattern.steps() < quitAfter;
+			++steps;
+			running = quitAfter == 0 || steps < quitAfter;
 		}
 		stepsSince += due;
 		if (auto shown = (*window)->present(drawing->renderer); !shown) {
@@ -148,8 +171,8 @@ int main(int argc, char **argv) {
 	}
 	const double seconds = static_cast<double>(platform::Window::now() - started) / 1e9;
 	std::printf("%llu steps and %llu pictures in %.2f s: %.1f steps and %.1f pictures a second, %llu steps dropped\n",
-				static_cast<unsigned long long>(pattern.steps()), static_cast<unsigned long long>(pictures), seconds,
-				static_cast<double>(pattern.steps()) / seconds, static_cast<double>(pictures) / seconds,
+				static_cast<unsigned long long>(steps), static_cast<unsigned long long>(pictures), seconds,
+				static_cast<double>(steps) / seconds, static_cast<double>(pictures) / seconds,
 				static_cast<unsigned long long>(pacer.dropped()));
 	return 0;
 }

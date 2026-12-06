@@ -74,5 +74,5 @@ add_test(NAME render COMMAND render_test)
 # A driver that is unloaded before the leak check makes its own lasting allocations look lost.
 set_tests_properties(render PROPERTIES ENVIRONMENT "VK_LOADER_DISABLE_DYNAMIC_LIBRARY_UNLOADING=1;LIBGL_ALWAYS_SOFTWARE=1")
 add_executable(pacing_test tests/pacing_test.cpp)
-target_link_libraries(pacing_test PRIVATE pt_platform)
+target_link_libraries(pacing_test PRIVATE pt_pattern pt_platform)
 add_test(NAME pacing COMMAND pacing_test)
