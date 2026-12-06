@@ -93,6 +93,14 @@ add_executable(gamescript_test tests/gamescript_test.cpp)
 target_link_libraries(gamescript_test PRIVATE pt_events pt_fs)
 add_test(NAME gamescript COMMAND gamescript_test)
 
+# Moves, items, the type table, trainers and their parties, and battle scripts (docs/re/moves.md, items.md,
+# trainers.md, battle-scripts.md).
+add_library(pt_battledata STATIC src/formats/move.cpp src/formats/item.cpp src/formats/trainer.cpp
+	src/formats/battlescript.cpp)
+target_link_libraries(pt_battledata PUBLIC pt_rom)
+add_executable(battledata_test tests/battledata_test.cpp)
+target_link_libraries(battledata_test PRIVATE pt_battledata pt_fs)
+add_test(NAME battledata COMMAND battledata_test)
 # The sound archive, and the offline sequence player (docs/re/sound.md). Set PT_ROM to read and play all of it.
 add_library(pt_sound STATIC src/formats/sound.cpp)
 target_link_libraries(pt_sound PUBLIC pt_rom)

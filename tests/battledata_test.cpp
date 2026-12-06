@@ -1,0 +1,241 @@
+// The battle data readers on synthetic records built here: moves, the type table, items, trainers and parties, and
+// battle scripts, on good, truncated and corrupt input. With PT_ROM set, every record and script of the player's ROM
+// is read.
+
+#include <algorithm>
+#include <cstdlib>
+#include <string>
+#include <vector>
+
+#include "formats/battlescript.h"
+#include "formats/item.h"
+#include "formats/move.h"
+#include "formats/trainer.h"
+#include "fs/tree.h"
+#include "rom/rom.h"
+#include "rom_fixture.h"
+
+using namespace pt;
+using test::Blob;
+namespace move = formats::move;
+namespace item = formats::item;
+namespace trainer = formats::trainer;
+namespace bs = formats::battlescript;
+
+namespace {
+
+Blob moveRecord(std::uint8_t kind, std::uint8_t power, std::int8_t priority = 0, std::uint16_t target = 0) {
+	Blob b;
+	test::append16(b, 12);
+	b.insert(b.end(), {kind, power, 9, 95, 15, 30});
+	test::append16(b, target);
+	b.push_back(static_cast<std::uint8_t>(priority));
+	b.insert(b.end(), {0x13, 4, 2});
+	test::append16(b, 0);
+	return b;
+}
+
+void moves() {
+	auto m = move::readMove(moveRecord(1, 80, -3, 0x10));
+	PT_CHECK(m && m->effect == 12 && m->kind == 1 && m->power == 80 && m->type == 9 && m->accuracy == 95 && m->pp == 15 &&
+			 m->effectChance == 30 && m->target == 0x10 && m->priority == -3 && m->flags == 0x13 &&
+			 m->contestEffect == 4 && m->contestKind == 2);
+	const Blob good = moveRecord(0, 40);
+	PT_CHECK(!move::readMove(Blob(good.begin(), good.end() - 1)).has_value());
+	for (auto [at, v] : {std::pair{2, 3}, {4, 18}, {5, 101}, {7, 101}, {8, 3}, {14, 1}}) {
+		Blob bad = good;
+		bad[static_cast<std::size_t>(at)] = static_cast<std::uint8_t>(v);
+		PT_CHECK(!move::readMove(bad).has_value());
+	}
+}
+
+void typeTable() {
+	Blob t = {0, 0, 0, 3, 7, 5, 2, 5, 20, 0xFE, 0xFE, 0, 4, 6, 0, 0xFF, 0xFF, 0};
+	auto r = move::readTypeTable(t, 3);
+	PT_CHECK(r && r->rows.size() == 3 && r->split == 2 && r->rows[0].attacker == 3 && r->rows[0].defender == 7 &&
+			 r->rows[0].factor == 5);
+	PT_CHECK(r && r->rows[1].factor == 20 && r->rows[2].factor == 0);
+	PT_CHECK(!move::readTypeTable(Blob(t.begin(), t.end() - 3), 3).has_value());  // no end mark
+	Blob badFactor = t;
+	badFactor[8] = 10;
+	PT_CHECK(!move::readTypeTable(badFactor, 3).has_value());
+	Blob twice = {1, 2, 5, 1, 2, 20, 0xFF, 0xFF, 0};
+	PT_CHECK(!move::readTypeTable(twice, 0).has_value());
+}
+
+Blob itemRecord(std::uint8_t naturalPower, std::uint8_t type) {
+	Blob b;
+	test::append16(b, 300);
+	b.insert(b.end(), {5, 10, 0, 0, 30, naturalPower});
+	test::append16(b, static_cast<std::uint32_t>(type | 1u << 7));
+	b.insert(b.end(), {6, 1, 1, 0});
+	for (std::uint8_t k = 0; k < 18; ++k) {
+		b.push_back(k);
+	}
+	b.insert(b.end(), {0, 0});
+	return b;
+}
+
+void items() {
+	auto berry = item::readItem(itemRecord(60, 12));
+	PT_CHECK(berry && berry->price == 300 && berry->naturalType == 12 && berry->flags == 1 << 7 && berry->fieldUse == 6 &&
+			 berry->battleUse == 1 && berry->partyUse && berry->partyParameters[17] == 17);
+	auto plain = item::readItem(itemRecord(0, 31));
+	PT_CHECK(plain && !plain->naturalType.has_value());
+	PT_CHECK(item::readItem(Blob(34, 0)).has_value());
+	PT_CHECK(!item::readItem(itemRecord(60, 31)).has_value());
+	PT_CHECK(!item::readItem(itemRecord(0, 12)).has_value());
+	PT_CHECK(!item::readItem(itemRecord(60, 18)).has_value());
+	PT_CHECK(!item::readItem(Blob(33, 0)).has_value());
+}
+
+Blob trainerRecord(std::uint8_t format, std::uint8_t count) {
+	Blob b = {format, 7, 0, count};
+	for (std::uint32_t k = 0; k < 4; ++k) {
+		test::append16(b, k == 0 ? 23 : 0);
+	}
+	test::append32(b, 7);
+	b.insert(b.end(), {2, 0, 0, 0});
+	return b;
+}
+
+Blob member(bool withItem, bool withMoves, std::uint16_t species, std::uint16_t level = 30) {
+	Blob b = {50, 0};
+	test::append16(b, level);
+	test::append16(b, species);
+	if (withItem)
+		test::append16(b, 23);
+	if (withMoves)
+		for (std::uint32_t k = 1; k <= 4; ++k)
+			test::append16(b, k);
+	test::append16(b, 0);
+	return b;
+}
+
+void trainers() {
+	auto t = trainer::readTrainer(trainerRecord(3, 3));
+	PT_CHECK(t && t->partyMoves && t->partyItems && t->trainerClass == 7 && t->count == 3 && t->items[0] == 23 &&
+			 t->aiFlags == 7 && t->battleKind == 2);
+	if (!t)
+		return;
+	// Three entries of 18 bytes, padded to 56.
+	Blob party;
+	for (std::uint16_t s : {std::uint16_t{25}, std::uint16_t{1 | 2 << 10}, std::uint16_t{493}}) {
+		Blob m = member(true, true, s);
+		party.insert(party.end(), m.begin(), m.end());
+	}
+	party.resize(56, 0);
+	auto p = trainer::readParty(party, *t);
+	PT_CHECK(p && p->size() == 3 && (*p)[1].species == 1 && (*p)[1].form == 2 && (*p)[0].item == 23 &&
+			 (*p)[2].moves && (*(*p)[2].moves)[3] == 4 && (*p)[0].level == 30);
+	PT_CHECK(!trainer::readParty(Blob(party.begin(), party.end() - 4), *t).has_value());
+	Blob badSpecies = party;
+	badSpecies[4] = 0;
+	badSpecies[5] = 0;
+	PT_CHECK(!trainer::readParty(badSpecies, *t).has_value());
+	// An empty party holds one empty entry.
+	auto empty = trainer::readTrainer(trainerRecord(0, 0));
+	PT_CHECK(empty && trainer::readParty(Blob(8, 0), *empty) && trainer::readParty(Blob(8, 0), *empty)->empty());
+	PT_CHECK(!trainer::readTrainer(trainerRecord(4, 1)).has_value());
+	PT_CHECK(!trainer::readTrainer(trainerRecord(0, 7)).has_value());
+	PT_CHECK(!trainer::readTrainer(Blob(19, 0)).has_value());
+}
+
+Blob words(const std::vector<std::int64_t> &w) {
+	Blob b;
+	for (std::int64_t v : w)
+		test::append32(b, static_cast<std::uint32_t>(v));
+	return b;
+}
+
+void scripts() {
+	// A message with tag 9 (two arguments), a jump forward over one command, and the end.
+	const Blob good = words({21, 400, 9, 1, 2, 59, 2, 35, 5, 222});
+	auto s = bs::read(good);
+	PT_CHECK(s && s->commands.size() == 4 && s->commands[0].operands.size() == 4 && s->commands[1].id == 59 &&
+			 s->commands[3].id == bs::command::end && s->targets == std::vector<std::size_t>{9});
+	// Tag 0 takes no arguments; a tag past the table takes none either.
+	PT_CHECK(bs::read(words({21, 400, 0, 222})).has_value());
+	PT_CHECK(bs::read(words({21, 400, 100, 222})).has_value());
+	PT_CHECK(!bs::read(words({223})).has_value());               // a command past the table
+	PT_CHECK(!bs::read(words({21, 400, 9, 1})).has_value());     // arguments past the end
+	PT_CHECK(!bs::read(words({59, 1, 35, 5, 222})).has_value()); // a jump into an operand
+	PT_CHECK(!bs::read(words({59, -3, 222})).has_value());       // a jump before the start
+	PT_CHECK(bs::read(words({222, 59, -3})).has_value());        // a jump back to the start
+	PT_CHECK(!bs::read(Blob{1, 0, 0}).has_value());
+	PT_CHECK(!bs::read(Blob{}).has_value());
+	for (std::size_t n = 4; n < good.size(); n += 4) {
+		// Only cuts after the message or after the jump's target read: elsewhere a command or the jump is cut off.
+		auto cut = bs::read(Blob(good.begin(), good.begin() + static_cast<std::ptrdiff_t>(n)));
+		PT_CHECK(cut.has_value() == (n == 20 || n == 36));
+	}
+}
+
+void playersRom() {
+	const char *path = std::getenv("PT_ROM");
+	if (path == nullptr) {
+		std::printf("battledata_test: PT_ROM not set, the player's ROM is not checked\n");
+		return;
+	}
+	auto image = rom::Image::load(path);
+	PT_CHECK(image.has_value());
+	if (!image)
+		return;
+	const fs::Tree tree(*image);
+	std::size_t refused = 0, read = 0;
+	auto each = [&](const char *archive, auto &&readOne) {
+		auto a = tree.archive(archive);
+		PT_CHECK(a.has_value());
+		if (!a)
+			return std::size_t{0};
+		for (std::size_t i = 0; i < a->size(); ++i) {
+			auto m = a->member(i);
+			const bool ok = m && readOne(i, *m);
+			refused += !ok;
+			read += ok;
+		}
+		return a->size();
+	};
+	each("poketool/waza/pl_waza_tbl.narc", [](std::size_t i, rom::Bytes b) {
+		return i == 0 || move::readMove(b).has_value();
+	});
+	each("itemtool/itemdata/pl_item_data.narc", [](std::size_t, rom::Bytes b) { return item::readItem(b).has_value(); });
+	auto parties = tree.archive("poketool/trainer/trpoke.narc");
+	PT_CHECK(parties.has_value());
+	std::size_t members = 0;
+	each("poketool/trainer/trdata.narc", [&](std::size_t i, rom::Bytes b) {
+		auto t = trainer::readTrainer(b);
+		auto p = parties ? parties->member(i) : rom::Result<rom::Bytes>(std::unexpected(rom::Error{"no parties"}));
+		auto party = t && p ? trainer::readParty(*p, *t) : rom::Result<std::vector<trainer::Member>>(std::unexpected(rom::Error{""}));
+		members += party ? party->size() : 0;
+		return party.has_value();
+	});
+	std::size_t scripts = 0;
+	for (const char *archive : {"battle/skill/waza_seq.narc", "battle/skill/sub_seq.narc", "battle/skill/be_seq.narc"})
+		scripts += each(archive, [](std::size_t, rom::Bytes b) { return bs::read(b).has_value(); });
+	const auto &overlays = image->overlays();
+	const auto ov = std::find_if(overlays.begin(), overlays.end(),
+								 [](const rom::Overlay &o) { return o.id == move::typeTableOverlay; });
+	PT_CHECK(ov != overlays.end() && !ov->compressed);
+	if (ov != overlays.end()) {
+		auto code = image->file(ov->fileId);
+		auto types = code ? move::readTypeTable(*code, move::typeTableAddress - ov->ramAddress)
+						  : rom::Result<move::TypeTable>(std::unexpected(code.error()));
+		PT_CHECK(types && types->rows.size() == 110 && types->split == 108);
+	}
+	PT_CHECK(refused == 0 && members == 1878 && scripts == 1075);
+	std::printf("battledata_test: player's ROM: %zu records and scripts read, %zu party members, %zu refused\n", read,
+				members, refused);
+}
+
+}  // namespace
+
+int main() {
+	moves();
+	typeTable();
+	items();
+	trainers();
+	scripts();
+	playersRom();
+	return test::finish("battledata_test");
+}
