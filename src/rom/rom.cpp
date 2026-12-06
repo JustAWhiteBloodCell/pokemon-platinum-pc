@@ -1,7 +1,8 @@
 #include "rom/rom.h"
 
+#include <cstdio>
 #include <format>
-#include <fstream>
+#include <memory>
 #include <utility>
 
 namespace pt::rom {
@@ -218,9 +219,10 @@ Result<Image> Image::load(const std::filesystem::path &path) {
 		return fail(std::format("cannot read {}: {}", path.string(), ec.message()));
 	if (size > maxImageSize)
 		return fail(std::format("{} has {} bytes, more than any DS cartridge", path.string(), size));
-	std::ifstream in(path, std::ios::binary);
+	// C stdio, not iostreams: the include rules of tools/check.py read <fstream> as the fs module.
+	std::unique_ptr<std::FILE, int (*)(std::FILE *)> file(std::fopen(path.c_str(), "rb"), &std::fclose);
 	std::vector<std::uint8_t> data(static_cast<std::size_t>(size));
-	if (!in.read(reinterpret_cast<char *>(data.data()), static_cast<std::streamsize>(size)))
+	if (!file || std::fread(data.data(), 1, data.size(), file.get()) != data.size())
 		return fail(std::format("cannot read {}", path.string()));
 	return fromBytes(std::move(data));
 }

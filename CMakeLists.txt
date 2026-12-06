@@ -21,6 +21,20 @@ if(PT_SANITIZE)
 endif()
 enable_testing()
 
+# The player's ROM: the cartridge image, its file tree and archives (docs/re/rom.md, archives.md).
+add_library(pt_rom STATIC src/rom/rom.cpp)
+target_include_directories(pt_rom PUBLIC src)
+target_link_libraries(pt_rom PUBLIC pt_options)
+add_library(pt_fs STATIC src/fs/archive.cpp src/fs/tree.cpp)
+target_link_libraries(pt_fs PUBLIC pt_rom)
+add_executable(rom_test tests/rom_test.cpp)
+target_link_libraries(rom_test PRIVATE pt_rom)
+add_test(NAME rom COMMAND rom_test)
+# Set PT_ROM to the player's ROM to have fs_test read every archive of it as well.
+add_executable(fs_test tests/fs_test.cpp)
+target_link_libraries(fs_test PRIVATE pt_fs)
+add_test(NAME fs COMMAND fs_test)
+
 # Graphics: Vulkan 1.3 and OpenGL 3.3, one renderer (docs/design/pc.md R4).
 find_package(Vulkan REQUIRED COMPONENTS glslc)
 find_package(SDL3 REQUIRED)
