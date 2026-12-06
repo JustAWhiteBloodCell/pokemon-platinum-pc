@@ -126,12 +126,16 @@ class Nds:
 	def __init__(self, rom: str | os.PathLike, rtc: tuple[int, ...] = DEFAULT_RTC, language: int = 1,
 	             jit: bool = True, battery: str | os.PathLike = BATTERY):
 		"""jit: runs repeat within one CPU mode; do not compare RAM of a JIT run with an interpreter run
-		unless docs/harness.md says they were found equal. battery: folder for the game's battery save
-		(<rom name>.dsv); a run that must not depend on an earlier game's save passes an empty folder."""
+		unless docs/harness.md says they were found equal. battery: folder for the game's battery save, which is
+		<battery>/desmume/<rom name>.dsv; a run that must not depend on an earlier game's save passes an empty folder."""
 		if Nds._open:
 			raise RuntimeError("one Nds per process: the library is a singleton")
+		battery = Path(battery).resolve()
+		battery.mkdir(parents=True, exist_ok=True)
+		# DeSmuME on Linux resets its paths when it loads a ROM and keeps battery saves in $XDG_CONFIG_HOME/desmume,
+		# whatever the battery path set at init says. Point that at this run's folder before the library reads it.
+		os.environ["XDG_CONFIG_HOME"] = str(battery)
 		self.lib = _load()
-		Path(battery).mkdir(parents=True, exist_ok=True)
 		if self.lib.desmume_harness_init(int(jit), str(battery).encode()) != 0:
 			raise RuntimeError("desmume_harness_init failed")
 		Nds._open = True

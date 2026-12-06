@@ -136,8 +136,10 @@ same RAM; tracing does not change RAM; save, run, load, run gives the same RAM, 
 - **States belong to one DeSmuME revision.** Changing `DESMUME_REV` invalidates `.harness/states/`.
 - **The clock is an input.** Every run starts it at `DEFAULT_RTC` unless told otherwise; the game seeds randomness from
   it at boot, so a different clock is a different game.
-- **Battery saves** are `<battery folder>/<rom name>.dsv`, written by the game when it saves; the folder is
-  `.harness/battery` unless `Nds(battery=...)` names another. A run that must not depend on an earlier game passes an
+- **Battery saves** are `<battery folder>/desmume/<rom name>.dsv`, written by the game when it saves; the folder is
+  `.harness/battery` unless `Nds(battery=...)` names another. DeSmuME on Linux resets its paths when it loads a ROM and
+  keeps battery saves in `$XDG_CONFIG_HOME/desmume`, so `Nds` sets `XDG_CONFIG_HOME` to the battery folder; before that
+  fix every save went to the sandbox's own config folder and was lost. A run that must not depend on an earlier game passes an
   empty folder of its own, as `make_states.py` does.
 - The DeSmuME log on stdout is buffered by C and comes out at exit; print your results with `flush=True`.
 - Python callbacks (`hook`) cost a crossing per hit. Use `watch` and `trace`; use `hook` only to stop on a rare event.
