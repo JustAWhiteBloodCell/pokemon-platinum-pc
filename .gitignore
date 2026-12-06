@@ -1,0 +1,13 @@
+/build/
+/.harness/
+/.local/
+__pycache__/
+# ROM data and anything derived from it never enters the repository.
+*.nds
+*.srl
+*.dsv
+*.sav
+*.dst
+*.ds[0-9]
+*.narc
+*.sdat
