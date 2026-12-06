@@ -113,7 +113,7 @@ Every script number in an event or a level script names an existing entry, excep
 
 Read from the handlers in the command table and the helpers they call. Those marked `confirmed` are shown by
 `tools/harness/script_commands.py`, which runs the friend's mother's script in the friend's house and changes one thing
-each time: a flag, a variable, or command 73's operand as its handler starts. The rest are `likely`: read off the code,
+each time: a flag, a variable, command 73's operand or 44's as its handler starts, or the side the player talks from. The rest are `likely`: read off the code,
 not yet run with a change (question 2).
 
 **The block** of saved variables and flags is at RAM 0x0227EF5C in that state (`confirmed`: setting a flag or a
@@ -184,26 +184,70 @@ what each waits for is not known.
 Variables and flags. Run from a fresh state, of the 4,079 entries of the ROM's command files 289 end, and 3,790 stop
 at a command with no meaning yet (82 different commands). The commands that stop the most entries:
 
-| Command | Entries stopped | Seen in its handler |
-|---|---|---|
-| 96 | 3,017 | No operands; reads the field, then waits. First after 73 in people's scripts (guess: stop the people around) |
-| 75 | 284 | One value; then waits |
-| 54 | 147 | Two 2-byte operands; text and window routines (guess: a message box) |
-| 188 | 32 | Four 2-byte operands |
-| 55 | 25 | One 2-byte operand |
-| 20 | 20 | One 2-byte operand; then waits |
-| 645 | 20 | Two values |
-| 44 | 14 | One byte; then waits |
-| 568 | 13 | A value and a variable |
-| 394 | 12 | |
+| Command | Entries stopped |
+|---|---|
+| 96 | 3,017 |
+| 75 | 284 |
+| 54 | 147 |
+| 188 | 32 |
+| 55 | 25 |
+| 20 | 20 |
+| 645 | 20 |
+| 44 | 14 |
+| 568 | 13 |
+| 394 | 12 |
 
 `script_test` prints the full list.
 
+## The queue, read statically
+
+What the commands that block the most scripts may do, from the ROM alone: which routines each handler calls (and how
+many of the 840 handlers share each one), how wide each operand is, the range of each operand over every use, and
+which commands stand next to it. `tools/re/survey_script_commands.py ROM.nds` prints all of it (static, 2026-12-06).
+Nothing here has been run with a change, so nothing is `confirmed`: each row needs a harness case like
+`script_commands.py`'s, listed in [Harness questions](#harness-questions) question 1.
+
+Two checks are exact, over every use, and make their rows `likely`:
+
+- **44**: its byte is below the message count of the file's bank in every one of 4,788 uses (one more use is in a
+  file no zone or range names). It shares a routine (overlay 5, 0x021DD444) with 45, 46, 47 and five others.
+- **20**: its operand names an existing script numbered 2000 or more in all 573 uses. It shares a routine
+  (0x0203EAB8) only with 19, beside the code that turns a script number into a file.
+
+| Id | Operands | Static evidence | Reading |
+|---|---|---|---|
+| 44 | 1 byte | above | Show message *n* of the script's bank. `confirmed`: the byte, changed as the handler starts, is the third argument the text routine (overlay 5, 0x021DD444) receives (0, 2 and 3 tried), and the box drawn on the top screen is the same for the same byte and different for each. That the number indexes the bank stays `likely` (the count check above) |
+| 49 | none | Calls only the wait helper; follows 44 in 1,801 of 1,983 uses; 52 comes next | Wait until the message is written out (guess) |
+| 52 | none | Follows 49 or 44 in 2,469 of 3,001 uses; 97 follows in 2,014 | Wait for a button (guess) |
+| 97 | none | Follows 52 in 2,014 of 2,622; the script ends next in 2,587. Calls one routine (0x02062C78) nothing else calls, beside the one 96 calls (0x02062C48, shared only with 692) | Close the message and free the people 96 held (guess) |
+| 96 | none | Follows 73 in 1,494 of 1,733 uses; 104 next in 1,193. Waits | Hold the player and the people still while the script runs (guess) |
+| 104 | none | Follows 96 in 1,193 of 1,293. Calls 0x0205EA78, shared with 191-193 and 445 | The person whose script runs turns to face the player. `confirmed`: talked to from below, from her left and from her right, the mother's facing word becomes 1, 2 and 3 (down, left, right), from 1 as placed |
+| 105 | variable, variable | Both always temporaries or saved variables (0x8004/0x8005 in 122 of 144); 17 follows in 119. Calls two routines next to 104's, used by nothing else | Put the player's tile x and z in the two variables (guess) |
+| 75 | value | Numbers 1493-1634, the range of 73's sounds (73: 1480-1634). Waits; does not call 73's sound routine | Play a sound and wait for it, or a fanfare (guess) |
+| 76 | value, 2 bytes | First: numbers 25-493 (the species numbers' range) or a variable; second 0 in 97 of 98. Calls 0x02005844, next to 73's sound routine 0x02005748; 75 comes before it in 55, 44 after it in 84 | Play a Pokémon's cry (guess) |
+| 54 | 1 byte, 1 byte, 2, variable | Third always 0, fourth always 0x800C, in 150 uses; always followed by 56, then 57 | Open a menu whose choice goes to 0x800C (guess) |
+| 55 | 1 byte, 2 | Shares routines with 54; always followed by 56 | Another way to open the same kind of menu (guess) |
+| 56 | 1 byte | After 54 or 55 in 176 of 179 uses; 57 next | Add to or show that menu (guess) |
+| 188 | 2, 2, 2, 2 | First always 6; always followed by 189, which only waits. Calls a routine only it calls | Start a screen fade; 189 waits for it to end (guess) |
+| 645 | variable, variable | The same two saved variables (0x410B, 0x410C) in all 20 uses; 38 before it in 14 | Unknown |
+| 568 | value, variable | Numbers 2-19; result in 0x4000 in 21 of 22 uses; 17 always follows | Read something numbered into a variable to compare (guess) |
+| 394 | 2, 2, 2 | Numbers only: 0-6, 1-783, 1-840; often in runs of 394s | Unknown |
+
+**People in RAM** (`confirmed` in the friend's house, by the 104 case): the people's records follow the player's
+(0x022A1A40 in that state), 0x128 bytes each, in the order of the zone's event file. Facing is the first word, 0 up,
+1 down, 2 left, 3 right as for the player, and tile x and z are at +0x30 and +0x38. As placed, the mother's record
+holds her event's tile (4, 6) and facing word (1).
+
+The reading of 96, 97 and 104 is why the people state exists ([field-movement.md](field-movement.md)): running them
+needs people to hold and turn.
+
 ## Harness questions
 
-1. What each command does, in the order of the runner's table in [In the engine](#in-the-engine): the commands that
-   stop the most scripts first (96, 75, 54, ...). 96 and 104 (face the player, a guess) act on people. Also 44 (4,766 uses, one byte; guess: show message *n* of the
-   script's bank) and 52 and 97 (no operands, 2,988 and 2,608 uses; guess: wait for a button, close the box).
+1. Each reading in [The queue, read statically](#the-queue-read-statically), one change a case, in the order of
+   the runner's table: 96 (are people and the player held?), 49, 52 and 97 (when the script goes on, and what
+   closes the box), 75 and 76 (what the sound routines
+   receive), 54-56 (what ends in 0x800C), 188 and 189, 20 (does the named script run, and the caller wait?), 105,
+   645, 568 and 394.
 2. Confirm the rest of [Variables and flags](#variables-and-flags): 18, 31, 35-42, conditions 0, 2, 3 and 5, and
    the sizes at their edges. `script_commands.py` shows how: a script that uses them, one change a case.
 3. Command 461: does its target run beside the calling script?

@@ -9,12 +9,15 @@ to command 30 on flag 0x6E. Each case changes one thing and checks what the game
 
 - the sound routine (ARM9 0x02005748) for command 73's operand;
 - the flag test (0x020507F0) and the saved variable lookup (0x020508B8) for which tests run, so which branch was
-  taken; the comparison (0x0203F808) for the values compared.
+  taken; the comparison (0x0203F808) for the values compared;
+- her record's facing word for command 104, talked to from below, from her left and from her right;
+- the text routine (overlay 5, 0x021DD444) and the drawn top screen for command 44's byte.
 
 Runs without the JIT (exec hooks need the interpreter), so the house state is loaded into that mode; every case starts
-from the same load. Prints one line a case, exits 1 if any differs. About 60 s. usage: run.sh
+from the same load. Prints one line a case, exits 1 if any differs. About 15 s. usage: run.sh
 tools/harness/script_commands.py ROM
 """
+import hashlib
 import sys
 from pathlib import Path
 
@@ -31,6 +34,38 @@ BACKGROUND_FLAGS = {0x961, 0x962, 0x967, 0x96D, 0x979}
 BACKGROUND_VARIABLES = {0x4033, 0x4034, 0x403A, 0x404A}
 TO_HER = "none:4,left:24,none:10,up:60,none:10"
 TALK = "a:4,none:60"
+# The people's records follow the player's, 0x128 bytes each: the mother is the zone's person 0, so the next record.
+# Facing is the record's first word, tile x and z at +0x30 and +0x38, as the player's.
+PLAYER, HER = 0x022A1A40, 0x022A1B68
+TEXT = 0x021DD444
+# From below her, to the tile on her left facing right, and to the tile on her right facing left.
+SIDES = [(TO_HER, 1), (TO_HER + ",left:16,none:10,up:16,none:10,right:3,none:10", 2),
+         (TO_HER + ",right:16,none:10,up:16,none:10,left:3,none:10", 3)]
+
+
+def handler(nds: Nds, command: int) -> int:
+    return nds.u32(0x020EAC58 + 4 * command) & ~1
+
+
+def message(nds: Nds, byte=None) -> tuple[list[int], str]:
+    """Talks to her, with command 44's byte replaced as its handler starts; the text routine's third argument each
+    time it runs, and a hash of the top screen two seconds later."""
+    nds.load(str(HOUSE))
+    keys(nds, TO_HER)
+    h44, got = handler(nds, 44), []
+
+    def on44(addr, size):
+        if byte is not None:
+            nds.write(nds.u32(nds.register("r0") + 8), bytes([byte]))
+
+    nds.hook("exec", h44, on44)
+    nds.hook("exec", TEXT, lambda a, n: got.append(nds.register("r2")))
+    keys(nds, TALK)
+    nds.hook("exec", h44, None)
+    nds.hook("exec", TEXT, None)
+    nds.run(120, render=2)
+    s = nds.screens()
+    return got, hashlib.sha1(s[:len(s) // 2]).hexdigest()
 
 
 def variable(n: int) -> int:
@@ -125,6 +160,20 @@ def main() -> int:
     talk(nds, before=set_flag(0xEA))
     after = nds.u8(at) & bit
     check("30 sets a flag", not before and after, f"flag 0x6E {bool(before)} -> {bool(after)}")
+    # 104: she faces down (1) as placed; talked to, she turns toward the player, whichever side the player stands.
+    for path, want in SIDES:
+        nds.load(str(HOUSE))
+        keys(nds, path)
+        placed, tile = nds.u32(HER), (nds.u32(HER + 0x30), nds.u32(HER + 0x38))
+        keys(nds, TALK)
+        check(f"104 turns her to the player ({want})", placed == 1 and tile == (4, 6) and nds.u32(HER) == want,
+              f"player at {nds.u32(PLAYER + 0x30)},{nds.u32(PLAYER + 0x38)}: her facing {placed} -> {nds.u32(HER)}")
+    # 44: its byte is the message the text routine is given, and the box drawn follows it.
+    found, again, two, three = message(nds), message(nds), message(nds, 2), message(nds, 3)
+    check("44 passes its byte to the text routine", found[0] == [0] and two[0] == [2] and three[0] == [3],
+          [found[0], two[0], three[0]])
+    check("44: the drawn message follows the byte", found[1] == again[1] and len({found[1], two[1], three[1]}) == 3,
+          [h[:8] for h in (found[1], again[1], two[1], three[1])])
     return 1 if failed else 0
 
 

@@ -14,8 +14,12 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'F', 'S'};
-constexpr std::uint32_t kVersion = 1;
-constexpr std::size_t kSize = 4 + 4 + 2 + 4 + 4 + 4 + 1 + 1 + 2 + 2 + 8 + 4;
+constexpr std::uint32_t kVersion = 2;
+// The player's part, then a count of people, each kPersonSize bytes, then the checksum.
+constexpr std::size_t kSize = 4 + 4 + 2 + 4 + 4 + 4 + 1 + 1 + 2 + 2 + 8;
+constexpr std::size_t kPersonSize = 2 + 2 + 2 + 4 + 4 + 4 + 1 + 1 + 2 + 2 + 1;
+// More people than this in a save is damage: an event file holds at most a few dozen.
+constexpr std::size_t kMostPeople = 1024;
 constexpr std::int32_t kBlockTiles = static_cast<std::int32_t>(formats::Block::side);
 
 // FNV-1a: enough to catch damage, not meant against tampering.
@@ -125,6 +129,23 @@ public:
 	}
 
 	Result<std::vector<formats::Warp>> warps(std::uint16_t zone) override {
+		auto e = events(zone);
+		if (!e) {
+			return std::unexpected(e.error());
+		}
+		return e->warps;
+	}
+
+	Result<std::vector<formats::Person>> people(std::uint16_t zone) override {
+		auto e = events(zone);
+		if (!e) {
+			return std::unexpected(e.error());
+		}
+		return e->people;
+	}
+
+private:
+	Result<formats::Events> events(std::uint16_t zone) const {
 		if (zone >= zones_.size()) {
 			return fail("no zone " + std::to_string(zone));
 		}
@@ -132,14 +153,9 @@ public:
 		if (!bytes) {
 			return std::unexpected(bytes.error());
 		}
-		auto events = formats::readEvents(*bytes);
-		if (!events) {
-			return std::unexpected(events.error());
-		}
-		return events->warps;
+		return formats::readEvents(*bytes);
 	}
 
-private:
 	static constexpr const char *kBlocks = "fielddata/land_data/land_data.narc";
 	static constexpr const char *kGrids = "fielddata/mapmatrix/map_matrix.narc";
 
@@ -156,7 +172,7 @@ private:
 
 std::vector<std::uint8_t> save(const FieldState &s) {
 	std::vector<std::uint8_t> out(kMagic.begin(), kMagic.end());
-	out.reserve(kSize);
+	out.reserve(kSize + 2 + kPersonSize * s.people.size() + 4);
 	put(out, kVersion, 4);
 	put(out, s.zone, 2);
 	put(out, static_cast<std::uint32_t>(s.x), 4);
@@ -167,16 +183,30 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 	put(out, s.frame, 2);
 	put(out, s.length, 2);
 	put(out, s.frames, 8);
+	put(out, s.people.size(), 2);
+	for (const Person &p : s.people) {
+		put(out, p.index, 2);
+		put(out, p.id, 2);
+		put(out, p.look, 2);
+		put(out, static_cast<std::uint32_t>(p.x), 4);
+		put(out, static_cast<std::uint32_t>(p.z), 4);
+		put(out, static_cast<std::uint32_t>(p.y), 4);
+		put(out, static_cast<std::uint8_t>(p.facing), 1);
+		put(out, static_cast<std::uint8_t>(p.motion), 1);
+		put(out, p.frame, 2);
+		put(out, p.length, 2);
+		put(out, p.hidden ? 1 : 0, 1);
+	}
 	put(out, checksum(out), 4);
 	return out;
 }
 
 Result<FieldState> load(std::span<const std::uint8_t> bytes) {
-	if (bytes.size() != kSize || !std::equal(kMagic.begin(), kMagic.end(), bytes.begin())) {
+	if (bytes.size() < kSize + 2 + 4 || !std::equal(kMagic.begin(), kMagic.end(), bytes.begin())) {
 		return fail("not a field state");
 	}
-	std::size_t at = kSize - 4;
-	if (get(bytes, at, 4) != checksum(bytes.first(kSize - 4))) {
+	std::size_t at = bytes.size() - 4;
+	if (get(bytes, at, 4) != checksum(bytes.first(bytes.size() - 4))) {
 		return fail("the field state is damaged");
 	}
 	at = 4;
@@ -197,19 +227,56 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 	s.frame = static_cast<std::uint16_t>(get(bytes, at, 2));
 	s.length = static_cast<std::uint16_t>(get(bytes, at, 2));
 	s.frames = get(bytes, at, 8);
+	const auto count = static_cast<std::size_t>(get(bytes, at, 2));
+	if (count > kMostPeople || bytes.size() != kSize + 2 + kPersonSize * count + 4) {
+		return fail("the field state has the wrong length for its people");
+	}
+	for (std::size_t i = 0; i < count; ++i) {
+		Person p;
+		p.index = static_cast<std::uint16_t>(get(bytes, at, 2));
+		p.id = static_cast<std::uint16_t>(get(bytes, at, 2));
+		p.look = static_cast<std::uint16_t>(get(bytes, at, 2));
+		p.x = static_cast<std::int32_t>(get(bytes, at, 4));
+		p.z = static_cast<std::int32_t>(get(bytes, at, 4));
+		p.y = static_cast<std::int32_t>(get(bytes, at, 4));
+		const auto pf = get(bytes, at, 1), pm = get(bytes, at, 1);
+		p.frame = static_cast<std::uint16_t>(get(bytes, at, 2));
+		p.length = static_cast<std::uint16_t>(get(bytes, at, 2));
+		const auto hidden = get(bytes, at, 1);
+		if (pf > 3 || pm > 4 || hidden > 1) {
+			return fail("the field state has a person out of range");
+		}
+		p.facing = static_cast<Facing>(pf);
+		p.motion = static_cast<Motion>(pm);
+		p.hidden = hidden == 1;
+		s.people.push_back(p);
+	}
 	return s;
 }
 
-std::array<std::int32_t, 3> position(const FieldState &s) {
+namespace {
+
+std::array<std::int32_t, 3> drawnAt(std::int32_t x, std::int32_t z, std::int32_t y, Facing facing, Motion motion,
+									std::uint16_t frame, std::uint16_t length) {
 	constexpr std::int32_t tile = FieldWorld::tileUnits;
-	std::int32_t px = s.x * tile + tile / 2, pz = s.z * tile + tile / 2;
-	if ((s.motion == Motion::Walk || s.motion == Motion::Run) && s.length > 0) {
-		const auto [dx, dz] = ahead(s.facing);
-		const std::int32_t along = static_cast<std::int32_t>(std::int64_t{tile} * s.frame / s.length);
+	std::int32_t px = x * tile + tile / 2, pz = z * tile + tile / 2;
+	if ((motion == Motion::Walk || motion == Motion::Run) && length > 0) {
+		const auto [dx, dz] = ahead(facing);
+		const std::int32_t along = static_cast<std::int32_t>(std::int64_t{tile} * frame / length);
 		px += dx * along;
 		pz += dz * along;
 	}
-	return {px, s.y, pz};
+	return {px, y, pz};
+}
+
+}  // namespace
+
+std::array<std::int32_t, 3> position(const FieldState &s) {
+	return drawnAt(s.x, s.z, s.y, s.facing, s.motion, s.frame, s.length);
+}
+
+std::array<std::int32_t, 3> position(const Person &p) {
+	return drawnAt(p.x, p.z, p.y, p.facing, p.motion, p.frame, p.length);
 }
 
 Result<std::unique_ptr<FieldSource>> romFieldSource(const rom::Image &image) {
@@ -380,6 +447,42 @@ Result<formats::Warp> FieldWorld::warp(std::uint16_t zone, std::int64_t index) {
 	return (**w)[static_cast<std::size_t>(index)];
 }
 
+Result<std::vector<Person>> FieldWorld::people(std::uint16_t zone) {
+	auto events = source_->people(zone);
+	if (!events) {
+		return std::unexpected(events.error());
+	}
+	std::vector<Person> out;
+	for (std::size_t i = 0; i < events->size(); ++i) {
+		const formats::Person &e = (*events)[i];
+		Person p;
+		p.index = static_cast<std::uint16_t>(i);
+		p.id = e.id;
+		p.look = e.look;
+		p.x = e.x;
+		p.z = e.z;
+		p.facing = e.facing <= 3 ? static_cast<Facing>(e.facing) : Facing::Down;
+		// The event's height word as the high half of a 16.16 value (events.md, a guess), then the ground nearest it.
+		const std::int32_t given = static_cast<std::int32_t>(static_cast<std::int16_t>(e.height)) * 4096;
+		auto ground = height(zone, p.x, p.z, given);
+		if (!ground) {
+			return std::unexpected(ground.error());
+		}
+		p.y = *ground == noHeight ? given : static_cast<std::int32_t>(*ground);
+		out.push_back(p);
+	}
+	return out;
+}
+
+Result<void> FieldWorld::enter(FieldState &state) {
+	auto p = people(state.zone);
+	if (!p) {
+		return std::unexpected(p.error());
+	}
+	state.people = std::move(*p);
+	return {};
+}
+
 std::vector<lua::HostFunction> FieldWorld::hostFunctions() {
 	using Args = std::span<const std::int64_t>;
 	auto toLua = [](Result<std::int64_t> r) -> std::expected<std::int64_t, lua::Error> {
@@ -425,7 +528,7 @@ Result<Field> Field::compile(std::span<const lua::Source> sources, FieldWorld &w
 	if (!rules) {
 		return fail(rules.error().message);
 	}
-	return Field(std::move(*rules));
+	return Field(std::move(*rules), world);
 }
 
 Result<FieldState> Field::step(const FieldState &state, const FieldInput &input) {
@@ -436,7 +539,14 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &input)
 	if (auto r = rules_.step(fields, in); !r) {
 		return fail(r.error().message);
 	}
-	return stateOf(fields);
+	FieldState next = stateOf(fields);
+	next.people = state.people;
+	if (next.zone != state.zone) {
+		if (auto entered = world_->enter(next); !entered) {
+			return std::unexpected(entered.error());
+		}
+	}
+	return next;
 }
 
 }  // namespace pt::sim

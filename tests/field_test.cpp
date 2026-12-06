@@ -37,7 +37,8 @@ std::shared_ptr<const formats::Block> block(std::vector<std::pair<int, int>> wal
 }
 
 // Zone 0 on grid 0, with a wall at (5, 4) and a warp at (10, 10) to zone 1. Zone 1 on grid 1, with a warp back at
-// (3, 7) on an exit mat. Zones 2 and 3 share grid 2, two blocks wide, by its zone plane.
+// (3, 7) on an exit mat. Zones 2 and 3 share grid 2, two blocks wide, by its zone plane. Zone 0 has two people:
+// one at (7, 7) facing left on the ground, one at (12, 3) facing a value past right, given a height of 3.
 class TestSource final : public sim::FieldSource {
 public:
 	Result<std::uint16_t> gridOf(std::uint16_t zone) override {
@@ -63,6 +64,16 @@ public:
 		if (zone == 1)
 			return std::vector<formats::Warp>{{3, 7, 0, 0}};
 		return std::vector<formats::Warp>{};
+	}
+	Result<std::vector<formats::Person>> people(std::uint16_t zone) override {
+		if (zone > 3)
+			return std::unexpected(rom::Error{"no zone " + std::to_string(zone)});
+		if (zone != 0)
+			return std::vector<formats::Person>{};
+		formats::Person a, b;
+		a.id = 4, a.look = 5, a.facing = 2, a.x = 7, a.z = 7, a.height = 9;
+		b.id = 1, b.look = 6, b.facing = 4, b.x = 12, b.z = 3, b.height = 3;
+		return std::vector<formats::Person>{a, b};
 	}
 };
 
@@ -115,6 +126,45 @@ void saveAndLoad() {
 		PT_CHECK(!sim::load(bad).has_value());
 	}
 	PT_CHECK(!sim::load(std::span(bytes).first(bytes.size() - 1)).has_value());
+}
+
+// People: placed on entering, kept through a step, replaced on a warp, and saved with the player.
+void people() {
+	Run r;
+	r.state = {0, 10, 9, 0, Facing::Down, Motion::Stand, 0, 0, 1};
+	PT_CHECK(r.world.enter(r.state).has_value());
+	PT_CHECK(r.state.people.size() == 2);
+	if (r.state.people.size() != 2)
+		return;
+	const sim::Person &a = r.state.people[0], &b = r.state.people[1];
+	PT_CHECK(a.index == 0 && a.id == 4 && a.look == 5 && a.x == 7 && a.z == 7 && a.facing == Facing::Left);
+	// Grid 0 is flat at 0 for x < 16: the ground wins over the event's height.
+	PT_CHECK(a.y == 0 && a.motion == Motion::Stand && !a.hidden);
+	PT_CHECK(b.index == 1 && b.facing == Facing::Down && b.y == 0);
+	const auto drawn = sim::position(a);
+	PT_CHECK(drawn[0] == fx(7 * 16 + 8) && drawn[2] == fx(7 * 16 + 8));
+
+	const auto before = r.state.people;
+	auto bytes = sim::save(r.state);
+	auto back = sim::load(bytes);
+	PT_CHECK(back && *back == r.state);
+	for (std::size_t k = 0; k < bytes.size(); ++k) {
+		auto bad = bytes;
+		bad[k] ^= 0x10;
+		PT_CHECK(!sim::load(bad).has_value());
+	}
+	for (std::size_t n = 0; n < bytes.size(); ++n)
+		PT_CHECK(!sim::load(std::span(bytes).first(n)).has_value());
+
+	r.step(left);
+	PT_CHECK(r.state.zone == 0 && r.state.people == before);
+	r.hold(left);
+	r.state.x = 10, r.state.facing = Facing::Down;
+	r.hold(down);
+	PT_CHECK(r.state.zone == 1 && r.state.people.empty());
+	for (int k = 0; k < 100 && r.state.zone == 1; ++k)
+		r.step(down);
+	PT_CHECK(r.state.zone == 0 && r.state.people == before);
 }
 
 void turnsThenWalks() {
@@ -365,6 +415,7 @@ int main() {
 	blocked();
 	height();
 	warps();
+	people();
 	zonesByCell();
 	everyOtherFrame();
 	sameAcrossSaveAndReload();

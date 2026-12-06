@@ -27,6 +27,21 @@ using rom::Result;
 enum class Facing : std::uint8_t { Up = 0, Down = 1, Left = 2, Right = 3 };  // up is -z, left is -x
 enum class Motion : std::uint8_t { Stand = 0, Turn = 1, Walk = 2, Run = 3, Bump = 4 };
 
+// One of the zone's people as the field keeps them (agreed with the drawing, which only reads them). Placed from the
+// zone's event file on entering the zone; scripts will move them.
+struct Person {
+	std::uint16_t index = 0;  // in the zone's event file
+	std::uint16_t id = 0;     // the event's id, what scripts name the person by (events.md: a guess)
+	std::uint16_t look = 0;   // which character (events.md)
+	std::int32_t x = 0, z = 0;  // tile on the zone's grid
+	std::int32_t y = 0;         // height, 20.12 fixed point
+	Facing facing = Facing::Down;  // the event's facing word, 0 up, 1 down, 2 left, 3 right (field-movement.md)
+	Motion motion = Motion::Stand;
+	std::uint16_t frame = 0, length = 0;
+	bool hidden = false;  // hidden by a flag or removed; nothing sets it yet
+	bool operator==(const Person &) const = default;
+};
+
 struct FieldState {
 	std::uint16_t zone = 0;
 	std::int32_t x = 0, z = 0;  // tile on the zone's grid, from its top-left corner
@@ -36,6 +51,7 @@ struct FieldState {
 	std::uint16_t frame = 0;   // frames of the motion done
 	std::uint16_t length = 0;  // frames the motion takes
 	std::uint64_t frames = 0;  // steps so far
+	std::vector<Person> people{};  // the zone's, rebuilt when the zone changes
 	bool operator==(const FieldState &) const = default;
 };
 
@@ -52,6 +68,8 @@ struct FieldInput {
 // Where the player is drawn, in 20.12 fixed point from the grid's top-left corner, 16 units a tile: the middle of the
 // tile, moved along the way by the part of a walk or run that is done. For drawing only.
 [[nodiscard]] std::array<std::int32_t, 3> position(const FieldState &state);
+// The same for a person.
+[[nodiscard]] std::array<std::int32_t, 3> position(const Person &person);
 
 // A grid with what the field needs from it (docs/re/maps.md): blocks by cell, and the zone of each cell if it has a
 // zone plane.
@@ -68,6 +86,7 @@ public:
 	virtual Result<std::uint16_t> gridOf(std::uint16_t zone) = 0;
 	virtual Result<FieldGrid> grid(std::uint16_t number) = 0;
 	virtual Result<std::vector<formats::Warp>> warps(std::uint16_t zone) = 0;
+	virtual Result<std::vector<formats::Person>> people(std::uint16_t zone) = 0;
 };
 
 // The ROM's zone table, grids, blocks and event files.
@@ -92,6 +111,11 @@ public:
 	// The zone's warp on the tile, or `none`.
 	Result<std::int64_t> warpAt(std::uint16_t zone, std::int32_t x, std::int32_t z);
 	Result<formats::Warp> warp(std::uint16_t zone, std::int64_t index);
+	// The zone's people as placed by its event file: standing, facing as the event says, on the ground nearest the
+	// event's height.
+	Result<std::vector<Person>> people(std::uint16_t zone);
+	// Fills `state.people` for its zone: for a state made by hand, as a game's start.
+	Result<void> enter(FieldState &state);
 
 	// The functions rules call, by these names.
 	std::vector<lua::HostFunction> hostFunctions();
@@ -113,12 +137,14 @@ public:
 	[[nodiscard]] static Result<Field> load(const std::filesystem::path &folder, FieldWorld &world);
 	[[nodiscard]] static Result<Field> compile(std::span<const lua::Source> sources, FieldWorld &world);
 
-	// The next state; on an error the state is not changed and the error names the rule's file and line.
+	// The next state; on an error the state is not changed and the error names the rule's file and line. When the zone
+	// changes, its people are placed anew.
 	[[nodiscard]] Result<FieldState> step(const FieldState &state, const FieldInput &input);
 
 private:
-	explicit Field(lua::Rules rules) : rules_(std::move(rules)) {}
+	Field(lua::Rules rules, FieldWorld &world) : rules_(std::move(rules)), world_(&world) {}
 	lua::Rules rules_;
+	FieldWorld *world_;  // not owned: outlives the field
 };
 
 }  // namespace pt::sim
