@@ -34,5 +34,23 @@
         ]
       }
     ]
+  },
+  "permissions": {
+    "allow": [
+      "mcp__ccd_session_mgmt__list_events",
+      "mcp__ccd_session_mgmt__list_sessions",
+      "mcp__terminal__read_terminal",
+      "Bash(python3 tools/claim.py board)",
+      "Bash(tools/claim.py board)",
+      "Bash(python3 tools/claim.py guard)",
+      "Bash(tools/claim.py guard)",
+      "Bash(flatpak list)",
+      "Bash(flatpak list *)",
+      "Bash(pkg-config *)",
+      "Bash(vulkaninfo)",
+      "Bash(vulkaninfo *)",
+      "mcp__ccd_session_mgmt__get_session",
+      "mcp__ccd_session_mgmt__search_session_transcripts"
+    ]
   }
 }
