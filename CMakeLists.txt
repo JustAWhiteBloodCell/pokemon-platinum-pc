@@ -206,3 +206,11 @@ foreach(engine lua54 luajit)
 	target_compile_definitions(lua_test_${engine} PRIVATE PT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 	add_test(NAME lua_${engine} COMMAND lua_test_${engine})
 endforeach()
+
+# The field: the player's state and its step, the rules in Lua 5.4 (docs/re/field-movement.md).
+add_library(pt_sim STATIC src/sim/field.cpp)
+target_link_libraries(pt_sim PUBLIC pt_lua54 pt_map pt_events pt_species pt_fs)
+add_executable(field_test tests/field_test.cpp)
+target_link_libraries(field_test PRIVATE pt_sim)
+target_compile_definitions(field_test PRIVATE PT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+add_test(NAME field COMMAND field_test)

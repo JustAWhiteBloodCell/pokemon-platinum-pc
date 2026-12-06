@@ -81,3 +81,6 @@ for the simulation. The harness runs ([harness.md](harness.md)).
   into world space once, then merged into a few batches by texture. Only the camera changes from step to step, so a
   step costs one draw of a vertex list that is already made. `assets` knows nothing of the renderer; `apps` turns
   the scene into the renderer's types (`src/apps/pt_zone_draw.*`), for the viewer and the benchmark alike.
+- **D20** The field (`sim::Field`, `src/sim/field.*`): the player's state is one value, saved and loaded whole; its
+  step is the Lua rules of `scripts/field/` over that value, asking a `sim::FieldWorld` (read from the ROM once and
+  kept) for permissions, heights, zones and warps through host functions. Drawing reads `sim::position`.

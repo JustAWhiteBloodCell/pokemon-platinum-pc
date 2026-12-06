@@ -27,7 +27,7 @@ Paths: `*` matches anything. Files under `shared` need no claim: change few line
 | rng | rng, random, encounter rate, seed | docs/re/rng.md docs/re/encounters.md src/sim/rng.* tools/harness/rng_* tests/rng_test.cpp |
 | renderer | vulkan, opengl, renderer, shader, screen layout, window, pacing, speed | src/render/* src/platform/* src/apps/pattern* src/apps/pt_view* src/apps/pt_bench* src/apps/pt_model* tests/render_test.cpp tests/pacing_test.cpp tools/bench.py |
 | controls | keyboard, gamepad, controls, touch | src/input/* tests/controls_test.cpp |
-| scripting | lua, script reload, scenario | src/lua/* scripts/* tests/scenarios/* tests/lua_test.cpp tools/scenario.py |
+| scripting | lua, script reload, scenario | src/lua/* scripts/pattern/* scripts/busy/* tests/scenarios/* tests/lua_test.cpp tools/scenario.py |
 | encounters | encounter table, species data, base stats | docs/re/encounter-tables.md docs/re/species.md tools/re/check_encounters.py tools/re/check_species.py src/formats/encounters.* src/formats/species.* tests/encounters_test.cpp tests/species_test.cpp |
 | cache | cache, user directory, settings | src/user/* src/cache/* tests/cache_test.cpp tests/user_test.cpp |
 | models | model, texture, 3d animation, nitro | docs/re/models.md docs/re/textures.md docs/re/animations-3d.md src/formats/model* src/convert/model* src/convert/texture* tests/model_test.cpp tests/texture_test.cpp tests/model_fixture.h tools/re/check_models.py tools/re/check_textures.py |

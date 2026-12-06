@@ -91,6 +91,45 @@ int fieldSet(lua_State *lua) {
 	return 0;
 }
 
+constexpr int kMostArguments = 8;
+constexpr std::size_t kMessageSize = 256;
+
+// The host function's call, with every C++ object it makes gone before a Lua error can unwind past.
+bool invoke(const HostFunction &function, std::span<const std::int64_t> arguments, std::int64_t &out,
+			char (&message)[kMessageSize]) {
+	auto result = function.call(arguments);
+	if (result) {
+		out = *result;
+		return true;
+	}
+	const std::size_t n = std::min(result.error().message.size(), kMessageSize - 1);
+	std::copy_n(result.error().message.data(), n, message);
+	message[n] = '\0';
+	return false;
+}
+
+int callHost(lua_State *lua) {
+	const auto *function = static_cast<const HostFunction *>(lua_touserdata(lua, lua_upvalueindex(1)));
+	const int count = lua_gettop(lua);
+	if (count != function->arity) {
+		return luaL_error(lua, "%s takes %d arguments, not %d", function->name.c_str(), function->arity, count);
+	}
+	std::int64_t arguments[kMostArguments] = {};
+	for (int i = 0; i < count; ++i) {
+		if (!integerOf(lua, i + 1, arguments[i])) {
+			return luaL_error(lua, "%s: argument %d must be an integer, not %s", function->name.c_str(), i + 1,
+							  luaL_typename(lua, i + 1));
+		}
+	}
+	std::int64_t out = 0;
+	char message[kMessageSize] = {};
+	if (!invoke(*function, std::span<const std::int64_t>(arguments, static_cast<std::size_t>(count)), out, message)) {
+		return luaL_error(lua, "%s: %s", function->name.c_str(), message);
+	}
+	lua_pushinteger(lua, static_cast<lua_Integer>(out));
+	return 1;
+}
+
 int traceback(lua_State *lua) {
 	const char *message = lua_tostring(lua, 1);
 	luaL_traceback(lua, lua, message != nullptr ? message : "(an error that is not a string)", 1);
@@ -180,7 +219,9 @@ void pushProxy(lua_State *lua, Rules::Fields *fields) {
 
 void Rules::Close::operator()(lua_State *state) const { lua_close(state); }
 
-Rules::Rules() : state_(std::make_unique<Fields>()), input_(std::make_unique<Fields>()) {}
+Rules::Rules()
+	: state_(std::make_unique<Fields>()), input_(std::make_unique<Fields>()),
+	  host_(std::make_unique<std::vector<HostFunction>>()) {}
 Rules::Rules(Rules &&) noexcept = default;
 Rules &Rules::operator=(Rules &&) noexcept = default;
 Rules::~Rules() = default;
@@ -221,8 +262,14 @@ std::expected<std::vector<Source>, Error> Rules::read(const std::filesystem::pat
 	return sources;
 }
 
-std::expected<Rules, Error> Rules::compile(std::span<const Source> sources) {
+std::expected<Rules, Error> Rules::compile(std::span<const Source> sources, std::span<const HostFunction> host) {
 	Rules rules;
+	for (const HostFunction &function : host) {
+		if (function.arity < 0 || function.arity > kMostArguments || !function.call) {
+			return std::unexpected(Error{"host function " + function.name + ": up to 8 arguments, and a body"});
+		}
+	}
+	rules.host_->assign(host.begin(), host.end());
 	rules.lua_.reset(luaL_newstate());
 	lua_State *lua = rules.lua_.get();
 	if (lua == nullptr) {
@@ -262,6 +309,11 @@ std::expected<Rules, Error> Rules::compile(std::span<const Source> sources) {
 	rules.inputProxy_ = luaL_ref(lua, LUA_REGISTRYINDEX);
 	lua_pushcfunction(lua, traceback);
 	rules.traceback_ = luaL_ref(lua, LUA_REGISTRYINDEX);
+	for (HostFunction &function : *rules.host_) {
+		lua_pushlightuserdata(lua, &function);
+		lua_pushcclosure(lua, callHost, 1);
+		lua_setglobal(lua, function.name.c_str());
+	}
 
 	if (luaL_loadbuffer(lua, kPrelude, std::char_traits<char>::length(kPrelude), "=prelude") != 0) {
 		return failed(lua, "prelude");

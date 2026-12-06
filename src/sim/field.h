@@ -1,0 +1,124 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <filesystem>
+#include <map>
+#include <memory>
+#include <optional>
+#include <span>
+#include <vector>
+
+#include "formats/event.h"
+#include "formats/map.h"
+#include "lua/rules.h"
+#include "rom/rom.h"
+
+// The field: where the player stands and how they move (docs/re/field-movement.md). The state is one value that saves
+// and loads whole; the movement rules are Lua (scripts/field/, docs/design/scripting.md) over that state, asking the
+// world about permissions, heights, zones and warps through host functions. Which timings and rules are the game's
+// and which are still guesses is in field-movement.md.
+namespace pt::sim {
+
+using rom::Error;
+using rom::Result;
+
+// Our own numbering, not the game's.
+enum class Facing : std::uint8_t { Up = 0, Down = 1, Left = 2, Right = 3 };  // up is -z, left is -x
+enum class Motion : std::uint8_t { Stand = 0, Turn = 1, Walk = 2, Run = 3, Bump = 4 };
+
+struct FieldState {
+	std::uint16_t zone = 0;
+	std::int32_t x = 0, z = 0;  // tile on the zone's grid, from its top-left corner
+	std::int32_t y = 0;         // height, 20.12 fixed point
+	Facing facing = Facing::Down;
+	Motion motion = Motion::Stand;
+	std::uint16_t frame = 0;   // frames of the motion done
+	std::uint16_t length = 0;  // frames the motion takes
+	std::uint64_t frames = 0;  // steps so far
+	bool operator==(const FieldState &) const = default;
+};
+
+// What the player holds during one step.
+struct FieldInput {
+	std::int8_t dx = 0, dz = 0;  // the direction pad: -1, 0 or 1; only one axis counts, z first
+	bool run = false;
+};
+
+// Versioned and checksummed; a state of another version, or a damaged one, is refused whole.
+[[nodiscard]] std::vector<std::uint8_t> save(const FieldState &state);
+[[nodiscard]] Result<FieldState> load(std::span<const std::uint8_t> bytes);
+
+// Where the player is drawn, in 20.12 fixed point from the grid's top-left corner, 16 units a tile: the middle of the
+// tile, moved along the way by the part of a walk or run that is done. For drawing only.
+[[nodiscard]] std::array<std::int32_t, 3> position(const FieldState &state);
+
+// A grid with what the field needs from it (docs/re/maps.md): blocks by cell, and the zone of each cell if it has a
+// zone plane.
+struct FieldGrid {
+	std::uint8_t width = 0, height = 0;  // in blocks
+	std::vector<std::uint16_t> zones;    // per cell, or empty
+	std::vector<std::shared_ptr<const formats::Block>> blocks;  // per cell, null for none
+};
+
+// Where the world's data comes from: the ROM, or a test's own.
+class FieldSource {
+public:
+	virtual ~FieldSource() = default;
+	virtual Result<std::uint16_t> gridOf(std::uint16_t zone) = 0;
+	virtual Result<FieldGrid> grid(std::uint16_t number) = 0;
+	virtual Result<std::vector<formats::Warp>> warps(std::uint16_t zone) = 0;
+};
+
+// The ROM's zone table, grids, blocks and event files.
+[[nodiscard]] Result<std::unique_ptr<FieldSource>> romFieldSource(const rom::Image &image);
+
+// The world's answers, read from a source once and kept. Every answer depends only on the arguments and the ROM, so the
+// rules stay functions of the state and the input.
+class FieldWorld {
+public:
+	static constexpr std::int64_t none = -1;
+	static constexpr std::int64_t noHeight = INT32_MIN;
+	static constexpr std::int32_t tileUnits = 16 << 12;  // a tile is 16 units
+
+	explicit FieldWorld(std::unique_ptr<FieldSource> source);
+
+	// The tile's permission word, or `none` off every block of the zone's grid.
+	Result<std::int64_t> permission(std::uint16_t zone, std::int32_t x, std::int32_t z);
+	// The ground's height at the tile's middle: of the plates under it, the one nearest `y`. `noHeight` if none.
+	Result<std::int64_t> height(std::uint16_t zone, std::int32_t x, std::int32_t z, std::int32_t y);
+	// The zone of the cell the tile is in, where the grid has a zone plane; else the zone itself.
+	Result<std::int64_t> zoneAt(std::uint16_t zone, std::int32_t x, std::int32_t z);
+	// The zone's warp on the tile, or `none`.
+	Result<std::int64_t> warpAt(std::uint16_t zone, std::int32_t x, std::int32_t z);
+	Result<formats::Warp> warp(std::uint16_t zone, std::int64_t index);
+
+	// The functions rules call, by these names.
+	std::vector<lua::HostFunction> hostFunctions();
+
+private:
+	Result<const FieldGrid *> gridFor(std::uint16_t zone);
+	Result<const std::vector<formats::Warp> *> warpsOf(std::uint16_t zone);
+
+	std::unique_ptr<FieldSource> source_;
+	std::map<std::uint16_t, std::uint16_t> gridOf_;
+	std::map<std::uint16_t, FieldGrid> grids_;
+	std::map<std::uint16_t, std::vector<formats::Warp>> warps_;
+};
+
+// The step: the rules over the state, with the world's answers.
+class Field {
+public:
+	// The world must outlive the field.
+	[[nodiscard]] static Result<Field> load(const std::filesystem::path &folder, FieldWorld &world);
+	[[nodiscard]] static Result<Field> compile(std::span<const lua::Source> sources, FieldWorld &world);
+
+	// The next state; on an error the state is not changed and the error names the rule's file and line.
+	[[nodiscard]] Result<FieldState> step(const FieldState &state, const FieldInput &input);
+
+private:
+	explicit Field(lua::Rules rules) : rules_(std::move(rules)) {}
+	lua::Rules rules_;
+};
+
+}  // namespace pt::sim

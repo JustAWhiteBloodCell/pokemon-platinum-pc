@@ -113,3 +113,7 @@ hangs the engine.
 - The language decision on the first real rule set (above). The SDK has neither engine, so it stays built from a
   pinned, hash-checked source, never downloaded at run time.
 - How the harness maps scenario fields to game memory: it grows with `docs/re/`.
+- The first real rule set is the field's movement (`scripts/field/`, [field-movement.md](../re/field-movement.md)),
+  on Lua 5.4. Rules ask the world through host functions (`lua::HostFunction`): integers in, one integer out, a
+  function of its arguments and the ROM only. A host function's error fails the step. Its speed against R1 is not
+  measured yet.

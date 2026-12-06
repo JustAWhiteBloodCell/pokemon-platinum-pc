@@ -1,0 +1,305 @@
+// The field's state and step on a small world built here: save and load, turning, walking, running, blocking, height,
+// zones by cell and warps, and that the same inputs give the same states across a save, a load and a reload of the
+// rules. The timings are the rules' own (scripts/field/timing.lua) and are read from the state, never assumed here.
+// With PT_ROM set, the ROM's warps are checked against their grids and the player walks on a real zone.
+
+#include <cstdlib>
+#include <string>
+#include <vector>
+
+#include "sim/field.h"
+#include "rom_fixture.h"
+
+using namespace pt;
+using sim::Facing;
+using sim::FieldInput;
+using sim::FieldState;
+using sim::Motion;
+using rom::Result;
+
+namespace {
+
+constexpr std::int32_t fx(std::int32_t units) { return units << 12; }
+
+// One block, open everywhere but the tiles in `walls`; the ground flat at `left` for x < 16 and `right` from 16 on.
+std::shared_ptr<const formats::Block> block(std::vector<std::pair<int, int>> walls, std::int32_t left, std::int32_t right) {
+	auto b = std::make_shared<formats::Block>();
+	for (auto [x, z] : walls)
+		b->permissions[static_cast<std::size_t>(z * 32 + x)] = 0x8000;
+	auto &h = b->heights;
+	h.points = {{fx(-256), fx(-256)}, {fx(0), fx(256)}, {fx(0), fx(-256)}, {fx(256), fx(256)}};
+	h.normals = {{0, 4096, 0}};
+	h.constants = {-left, -right};
+	h.plates = {{0, 1, 0, 0}, {2, 3, 0, 1}};
+	h.strips = {{fx(256), 2, 0}};
+	h.access = {0, 1};
+	return b;
+}
+
+// Zone 0 on grid 0, with a wall at (5, 4) and a warp at (10, 10) to zone 1. Zone 1 on grid 1, with a warp back at
+// (3, 7). Zones 2 and 3 share grid 2, two blocks wide, by its zone plane.
+class TestSource final : public sim::FieldSource {
+public:
+	Result<std::uint16_t> gridOf(std::uint16_t zone) override {
+		if (zone > 3)
+			return std::unexpected(rom::Error{"no zone " + std::to_string(zone)});
+		return static_cast<std::uint16_t>(zone < 2 ? zone : 2);
+	}
+	Result<sim::FieldGrid> grid(std::uint16_t number) override {
+		if (number == 0)
+			return sim::FieldGrid{1, 1, {}, {block({{5, 4}}, 0, fx(8))}};
+		if (number == 1)
+			return sim::FieldGrid{1, 1, {}, {block({}, fx(2), fx(2))}};
+		const auto open = block({}, 0, 0);
+		return sim::FieldGrid{2, 1, {2, 3}, {open, open}};
+	}
+	Result<std::vector<formats::Warp>> warps(std::uint16_t zone) override {
+		if (zone == 0)
+			return std::vector<formats::Warp>{{10, 10, 1, 0}};
+		if (zone == 1)
+			return std::vector<formats::Warp>{{3, 7, 0, 0}};
+		return std::vector<formats::Warp>{};
+	}
+};
+
+std::string rulesFolder() { return std::string(PT_SOURCE_DIR) + "/scripts/field"; }
+
+struct Run {
+	sim::FieldWorld world{std::make_unique<TestSource>()};
+	std::optional<sim::Field> field;
+	FieldState state;
+
+	Run() {
+		auto f = sim::Field::load(rulesFolder(), world);
+		if (!f)
+			std::fprintf(stderr, "field_test: %s\n", f.error().message.c_str());
+		PT_CHECK(f.has_value());
+		if (f)
+			field.emplace(std::move(*f));
+	}
+	void step(FieldInput input) {
+		if (!field)
+			return;
+		auto next = field->step(state, input);
+		if (!next)
+			std::fprintf(stderr, "field_test: %s\n", next.error().message.c_str());
+		PT_CHECK(next.has_value());
+		if (next)
+			state = *next;
+	}
+	// Holds `input` until the motion it starts is over; returns the frames it took.
+	int hold(FieldInput input) {
+		step(input);
+		int frames = 1;
+		while (state.motion != Motion::Stand && frames < 1000) {
+			step(input);
+			++frames;
+		}
+		return frames;
+	}
+};
+
+constexpr FieldInput right{1, 0, false}, left{-1, 0, false}, down{0, 1, false}, up{0, -1, false};
+
+void saveAndLoad() {
+	FieldState s{3, -7, 40000, fx(-5), Facing::Left, Motion::Run, 3, 8, 123456789012ull};
+	auto bytes = sim::save(s);
+	PT_CHECK(sim::load(bytes) == s);
+	for (std::size_t k = 0; k < bytes.size(); ++k) {
+		auto bad = bytes;
+		bad[k] ^= 0x10;
+		PT_CHECK(!sim::load(bad).has_value());
+	}
+	PT_CHECK(!sim::load(std::span(bytes).first(bytes.size() - 1)).has_value());
+}
+
+void turnsThenWalks() {
+	Run r;
+	r.state = {0, 2, 2, 0, Facing::Down, Motion::Stand, 0, 0, 0};
+	r.step(right);
+	PT_CHECK(r.state.facing == Facing::Right && r.state.motion == Motion::Turn && r.state.x == 2);
+	r.hold(right);
+	PT_CHECK(r.state.motion == Motion::Stand && r.state.x == 2);
+	// Facing right now: holding right walks one tile.
+	r.step(right);
+	PT_CHECK(r.state.motion == Motion::Walk && r.state.length > 0);
+	const auto start = sim::position(r.state);
+	const int length = r.state.length;
+	const int frames = r.hold(right);
+	PT_CHECK(r.state.x == 3 && r.state.z == 2 && frames == length);
+	PT_CHECK(sim::position(r.state)[0] == start[0] + sim::FieldWorld::tileUnits);
+	// Halfway, the drawn position is between the tiles.
+	r.step(right);
+	for (int k = 0; k < r.state.length / 2; ++k)
+		r.step(right);
+	const auto mid = sim::position(r.state);
+	PT_CHECK(mid[0] > start[0] + sim::FieldWorld::tileUnits && mid[0] < start[0] + 2 * sim::FieldWorld::tileUnits);
+}
+
+void runsATile() {
+	Run r;
+	r.state = {0, 2, 2, 0, Facing::Right, Motion::Stand, 0, 0, 0};
+	r.step({1, 0, true});
+	PT_CHECK(r.state.motion == Motion::Run);
+	r.hold({1, 0, true});
+	PT_CHECK(r.state.x == 3);
+}
+
+void blocked() {
+	Run r;
+	r.state = {0, 4, 4, 0, Facing::Right, Motion::Stand, 0, 0, 0};
+	r.step(right);
+	PT_CHECK(r.state.motion == Motion::Bump);
+	r.hold(right);
+	PT_CHECK(r.state.x == 4 && r.state.motion == Motion::Stand);
+	// Off the grid's edge is blocked too.
+	r.state = {0, 0, 0, 0, Facing::Up, Motion::Stand, 0, 0, 0};
+	r.hold(up);
+	PT_CHECK(r.state.z == 0);
+	r.state.facing = Facing::Left;
+	r.hold(left);
+	PT_CHECK(r.state.x == 0);
+}
+
+void height() {
+	Run r;
+	r.state = {0, 15, 20, 0, Facing::Right, Motion::Stand, 0, 0, 0};
+	r.hold(right);
+	PT_CHECK(r.state.x == 16 && r.state.y == fx(8));
+	r.state.facing = Facing::Left;
+	r.hold(left);
+	PT_CHECK(r.state.x == 15 && r.state.y == 0);
+}
+
+void warps() {
+	Run r;
+	r.state = {0, 10, 9, 0, Facing::Down, Motion::Stand, 0, 0, 0};
+	r.hold(down);
+	PT_CHECK(r.state.zone == 1 && r.state.x == 3 && r.state.z == 7 && r.state.y == fx(2));
+	// The arrival tile holds the warp back; standing on it does nothing until the player steps off and on.
+	r.step({});
+	PT_CHECK(r.state.zone == 1);
+}
+
+void zonesByCell() {
+	Run r;
+	r.state = {2, 31, 5, 0, Facing::Right, Motion::Stand, 0, 0, 0};
+	r.hold(right);
+	PT_CHECK(r.state.x == 32 && r.state.zone == 3);
+}
+
+std::vector<FieldInput> script() {
+	std::vector<FieldInput> in;
+	for (int k = 0; k < 400; ++k) {
+		const int phase = (k / 37) % 5;
+		in.push_back(phase == 0 ? right : phase == 1 ? down : phase == 2 ? FieldInput{1, 0, true} : phase == 3 ? up : left);
+	}
+	return in;
+}
+
+void sameAcrossSaveAndReload() {
+	const auto inputs = script();
+	Run whole;
+	whole.state = {0, 1, 1, 0, Facing::Down, Motion::Stand, 0, 0, 0};
+	std::vector<std::uint8_t> saved;
+	for (std::size_t k = 0; k < inputs.size(); ++k) {
+		if (k == 150)
+			saved = sim::save(whole.state);
+		whole.step(inputs[k]);
+	}
+	PT_CHECK(whole.state.frames == inputs.size() && (whole.state.x != 1 || whole.state.z != 1));
+	// Loaded from the save, with rules compiled again from the files.
+	Run resumed;
+	auto loaded = sim::load(saved);
+	PT_CHECK(loaded.has_value());
+	if (!loaded)
+		return;
+	resumed.state = *loaded;
+	for (std::size_t k = 150; k < inputs.size(); ++k)
+		resumed.step(inputs[k]);
+	PT_CHECK(resumed.state == whole.state);
+}
+
+void ruleErrors() {
+	sim::FieldWorld world{std::make_unique<TestSource>()};
+	const std::vector<lua::Source> wrong{{"wrong.lua", "function step(state, input) state.x = 5; permission(0, 1) end"}};
+	auto f = sim::Field::compile(wrong, world);
+	PT_CHECK(f.has_value());
+	if (f) {
+		const FieldState before{};
+		auto r = f->step(before, {});
+		PT_CHECK(!r.has_value() && r.error().message.find("permission takes 3 arguments") != std::string::npos);
+	}
+	const std::vector<lua::Source> missing{{"missing.lua", "function step(state, input) permission(9, 0, 0) end"}};
+	auto g = sim::Field::compile(missing, world);
+	PT_CHECK(g && !g->step({}, {}).has_value());
+	const std::vector<lua::Source> fraction{{"fraction.lua", "function step(state, input) permission(0, 0.5, 0) end"}};
+	auto h = sim::Field::compile(fraction, world);
+	PT_CHECK(h && !h->step({}, {}).has_value());
+}
+
+void playersRom() {
+	const char *path = std::getenv("PT_ROM");
+	if (path == nullptr) {
+		std::printf("field_test: PT_ROM not set, the player's ROM is not checked\n");
+		return;
+	}
+	auto image = rom::Image::load(path);
+	PT_CHECK(image.has_value());
+	if (!image)
+		return;
+	auto source = sim::romFieldSource(*image);
+	PT_CHECK(source.has_value());
+	if (!source)
+		return;
+	sim::FieldWorld world(std::move(*source));
+	std::size_t warps = 0, outside = 0, open = 0;
+	for (std::uint16_t zone = 0; zone < 593; ++zone) {
+		for (std::int64_t w = 0;; ++w) {
+			if (!world.warpAt(zone, 0, 0))
+				break;
+			auto warp = world.warp(zone, w);
+			if (!warp)
+				break;
+			++warps;
+			auto p = world.permission(zone, warp->x, warp->z);
+			PT_CHECK(p.has_value());
+			outside += p && *p == sim::FieldWorld::none;
+			open += p && *p != sim::FieldWorld::none && (*p & 0x8000) == 0;
+		}
+	}
+	std::printf("field_test: player's ROM: %zu warps, %zu off their zone's grid, %zu on an open tile\n", warps, outside,
+				open);
+	PT_CHECK(warps > 1000);
+	// Walk about from the first warp of zone 3's grid; every step must run.
+	auto f = sim::Field::load(rulesFolder(), world);
+	PT_CHECK(f.has_value());
+	auto first = world.warp(3, 0);
+	if (!f || !first)
+		return;
+	FieldState s{3, first->x, first->z, 0, Facing::Down, Motion::Stand, 0, 0, 0};
+	std::size_t failed = 0;
+	for (const FieldInput &in : script()) {
+		auto next = f->step(s, in);
+		failed += !next;
+		if (next)
+			s = *next;
+	}
+	PT_CHECK(failed == 0);
+}
+
+}  // namespace
+
+int main() {
+	saveAndLoad();
+	turnsThenWalks();
+	runsATile();
+	blocked();
+	height();
+	warps();
+	zonesByCell();
+	sameAcrossSaveAndReload();
+	ruleErrors();
+	playersRom();
+	return test::finish("field_test");
+}
