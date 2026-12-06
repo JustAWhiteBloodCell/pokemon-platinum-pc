@@ -15,7 +15,7 @@ ROM `CPUE` rev 0, DeSmuME `b549f71b`, JIT unless said, clock fixed at 2026-01-01
 
 ### G1: the main generator
 
-- **Found**: from a state on Route 201, all of main RAM before and after one step (40 frames, holding right) was
+- **Found**: from a state on the first route with grass, all of main RAM before and after one step (40 frames, holding right) was
   compared; of the 272 words that changed, one, 0x021BFB14, went from its old value to the new one by exactly five
   applications of the formula (searched up to 5,000). No other word did.
 - **Proved by writing it**: in more than 150 runs from two states, a chosen value was written to 0x021BFB14 just before a

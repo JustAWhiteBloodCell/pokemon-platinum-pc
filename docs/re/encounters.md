@@ -1,10 +1,10 @@
 # Wild encounters
 
 ROM `CPUE` rev 0, DeSmuME `b549f71b`, JIT, clock 2026-01-01 12:00:00. State `grass-jit.dst` from
-`tools/harness/make_states.py`: Route 201, tile (115, 854), facing the grass, a level-5 Pokémon in the party.
+`tools/harness/make_states.py`: the first route with grass (zone 342 is a `guess`), tile (115, 854), facing the grass, a level-5 Pokémon in the party.
 How the generator is pinned: [rng.md](rng.md). The encounter records themselves: [encounter-tables.md](encounter-tables.md).
 
-## First distribution run: one step, Route 201
+## First distribution run: one step, first grass
 
 **Run.** 1,000 trials, each: load the state; walk one tile right into the grass (unpinned, the same every trial);
 write a value to the generator (`pin_rng`, values from Python's `random.Random(2)`, 32 bits each, the first 1,000);
@@ -27,7 +27,7 @@ this state and this step (the counts are what the harness does); what they mean 
 **What it says about the rule.** The zone's encounter record is likely record 140, with grass rate 30
 ([encounter-tables.md](encounter-tables.md), zone 342 there is still a `guess` for this route). A reading of the
 rate as "30 % per step" is ruled out here (0.3 %, interval far below). Unpinned, a walk back and forth along the same
-grass met a wild Starly on its 9th step, so steps further in, or after more steps, may roll differently: a step count
+grass met a wild Pokémon on its 9th step, so steps further in, or after more steps, may roll differently: a step count
 or a first-steps rule is a `guess`. Not yet tried: steps beyond the second, other tiles of the patch, the effect of
 the lead Pokémon, and which draw decides.
 
