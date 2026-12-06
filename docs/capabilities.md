@@ -33,3 +33,4 @@ Paths: `*` matches anything. Files under `shared` need no claim: change few line
 | models | model, texture, 3d animation, nitro | docs/re/models.md docs/re/textures.md docs/re/animations-3d.md src/formats/model* src/formats/texture* src/convert/model* src/convert/texture* src/assets/* tests/model_test.cpp tests/texture_test.cpp tools/re/check_models.py tools/re/check_textures.py |
 | text | text, message, character encoding | docs/re/text.md src/formats/text* tests/text_test.cpp tools/re/check_text.py tools/re/dump_text.py |
 | maps | map, world grid, terrain, collision, height | docs/re/maps.md src/formats/map* tests/map_test.cpp tools/re/check_maps.py |
+| events | event data, game script, script command, flags, variables | docs/re/events.md docs/re/game-scripts.md src/formats/event* src/formats/gamescript* tests/event_test.cpp tests/gamescript_test.cpp tools/re/check_events.py tools/re/check_game_scripts.py |
