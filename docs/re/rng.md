@@ -11,7 +11,8 @@ ROM `CPUE` rev 0, DeSmuME `b549f71b`, JIT unless said, clock fixed at 2026-01-01
 | G1 | The game's main generator is a 32-bit word at **0x021BFB14** in main RAM, advanced per draw by `x' = x * 0x41C64E6D + 0x6073 (mod 2^32)`. | `confirmed` |
 | G2 | A Mersenne twister table of 624 words follows it, at **0x021BFB18**, seeded with the same value as G1. | `confirmed` (structure, seeding); what uses it is not observed |
 | G3 | Both are seeded when a game starts, from the clock and a frame count: `seed = ((month*day + minute + second) << 24) + (hour << 16) + (year - 2000) + frames`. | `confirmed` for the parts varied; `likely` for wraps |
-| G4 | A step into grass draws from G1; whether a wild Pokémon appears is decided by those draws. | `confirmed`; rates in [encounters.md](encounters.md) |
+| G4 | A step into grass draws from G1: a first-steps gate (5 %, the first five steps only), two rate checks (30 % and the record's rate) and a slot draw, as value / 656. | `confirmed`; the rule, slot weights and a 400-battle run in [encounters.md](encounters.md) |
+| G5 | A battle draws from its own LCG at 0x022C1DE0 (same formula), not from G1; the AI's move choice depends on it. | `confirmed` in two battles; seeding unknown; [battle.md](battle.md) |
 
 ### G1: the main generator
 
