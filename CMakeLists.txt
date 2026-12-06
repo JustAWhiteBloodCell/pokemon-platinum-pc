@@ -59,6 +59,15 @@ target_link_libraries(pt_map PUBLIC pt_rom)
 add_executable(map_test tests/map_test.cpp)
 target_link_libraries(map_test PRIVATE pt_map pt_fs)
 add_test(NAME map COMMAND map_test)
+# Encounter records, the zone table and species data (docs/re/encounter-tables.md, species.md).
+add_library(pt_species STATIC src/formats/encounters.cpp src/formats/species.cpp)
+target_link_libraries(pt_species PUBLIC pt_rom)
+add_executable(encounters_test tests/encounters_test.cpp)
+target_link_libraries(encounters_test PRIVATE pt_species pt_fs)
+add_test(NAME encounters COMMAND encounters_test)
+add_executable(species_test tests/species_test.cpp)
+target_link_libraries(species_test PRIVATE pt_species pt_fs)
+add_test(NAME species COMMAND species_test)
 
 # Graphics: Vulkan 1.3 and OpenGL 3.3, one renderer (docs/design/pc.md R4).
 find_package(Vulkan REQUIRED COMPONENTS glslc)

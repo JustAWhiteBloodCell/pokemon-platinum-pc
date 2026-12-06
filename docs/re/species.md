@@ -60,5 +60,6 @@ game's order of learning in that record is not known.
 
 ## In the engine
 
-Readers for these records belong in `src/formats/species.*` with synthetic-record tests; none exist yet
-([open-items.md](../open-items.md) O15).
+`src/formats/species.*` reads species records, experience tables, evolutions and learnsets (learnsets in stored
+order), refusing anything the checker refuses. `tests/species_test.cpp` builds records in the test, and with `PT_ROM`
+set reads every member from the ROM.

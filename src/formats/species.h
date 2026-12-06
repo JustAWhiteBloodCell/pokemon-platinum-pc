@@ -1,0 +1,47 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <vector>
+
+#include "rom/rom.h"
+
+// Species records, experience tables, evolutions and learnsets (docs/re/species.md).
+namespace pt::formats {
+
+using rom::Bytes;
+using rom::Error;
+using rom::Result;
+
+struct SpeciesRecord {
+	std::array<std::uint8_t, 6> baseStats{};  // HP, attack, defence, speed, special attack, special defence
+	std::array<std::uint8_t, 2> types{};
+	std::uint8_t catchRate = 0, experienceYield = 0;
+	std::uint16_t effortYield = 0;  // six 2-bit fields
+	std::array<std::uint16_t, 2> heldItems{};
+	std::uint8_t genderRatio = 0, eggCycles = 0, friendship = 0, growthRate = 0;
+	std::array<std::uint8_t, 2> eggGroups{}, abilities{};
+	std::uint8_t safariFlee = 0, colour = 0;
+	std::array<std::uint8_t, 13> machineMoves{};  // 100 bits
+};
+
+// A member of pl_personal.narc (44 bytes). Items must be below `itemCount`.
+Result<SpeciesRecord> readSpecies(Bytes data, std::size_t itemCount);
+
+using ExperienceTable = std::array<std::uint32_t, 101>;  // total experience for levels 0-100
+Result<ExperienceTable> readExperienceTable(Bytes data);
+
+struct Evolution {
+	std::uint16_t method = 0, parameter = 0, target = 0;
+};
+// A member of evo.narc: the used entries, in order. Targets must be 1 to `speciesCount`.
+Result<std::vector<Evolution>> readEvolutions(Bytes data, std::size_t speciesCount);
+
+struct LearnedMove {
+	std::uint8_t level = 0;
+	std::uint16_t move = 0;
+};
+// A member of wotbl.narc, in stored order (one record of the ROM is not in level order). Moves below `moveCount`.
+Result<std::vector<LearnedMove>> readLearnset(Bytes data, std::size_t moveCount);
+
+}  // namespace pt::formats

@@ -1,0 +1,65 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <vector>
+
+#include "rom/rom.h"
+
+// Wild encounter records and the zone header table that names them (docs/re/encounter-tables.md).
+namespace pt::formats {
+
+using rom::Bytes;
+using rom::Error;
+using rom::Result;
+
+struct GrassSlot {
+	std::uint8_t level = 0;
+	std::uint16_t species = 0;
+};
+
+struct WaterSlot {
+	std::uint8_t maxLevel = 0, minLevel = 0;
+	std::uint16_t species = 0;
+};
+
+struct WaterTable {
+	std::uint32_t rate = 0;  // 0: no slots
+	std::array<WaterSlot, 5> slots{};
+};
+
+struct EncounterRecord {
+	std::uint32_t grassRate = 0;  // 0: no grass, and every grass field below is zero
+	std::array<GrassSlot, 12> grass{};
+	std::array<std::uint16_t, 2> swarm{}, day{}, night{};
+	std::array<std::uint16_t, 4> radar{};
+	std::array<std::uint32_t, 2> unknown8C{};  // 0 or 100 each
+	std::uint32_t formIndex = 0;  // 0-8; meaning a guess
+	std::array<std::uint16_t, 10> dualSlot{};  // two per other cartridge
+	WaterTable surf, unusedF8, oldRod, goodRod, superRod;
+};
+
+// A member of pl_enc_data.narc. Species must be 1 to `speciesCount`.
+Result<EncounterRecord> readEncounterRecord(Bytes data, std::size_t speciesCount);
+
+struct Zone {
+	static constexpr std::uint16_t noEncounters = 0xFFFF;
+	std::uint8_t area = 0, unknown1 = 0;
+	std::uint16_t matrix = 0, script = 0, levelScript = 0, messages = 0;
+	std::array<std::uint16_t, 2> music{};  // a guess
+	std::uint16_t encounters = noEncounters, events = 0;
+	std::array<std::uint8_t, 6> rest{};
+};
+
+// How many members each archive a zone names has; a zone naming past one is refused.
+struct ZoneLimits {
+	std::size_t areas = 0, matrices = 0, scripts = 0, messageBanks = 0, encounterRecords = 0, eventFiles = 0;
+};
+
+inline constexpr std::uint32_t zoneTableAddress = 0x020E601C;
+inline constexpr std::size_t zoneCount = 593;
+
+// The zone table from the ARM9 code as loaded at `ramAddress`.
+Result<std::vector<Zone>> readZones(Bytes arm9, std::uint32_t ramAddress, const ZoneLimits &limits);
+
+}  // namespace pt::formats

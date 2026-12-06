@@ -100,4 +100,6 @@ To confirm the guesses on the harness (`rng` capability, with the generator pinn
    over many seeds gives the weights.
 3. Day and night, swarm, radar: the same, with the clock or flag set.
 
-No engine reader yet ([open-items.md](../open-items.md) O15).
+`src/formats/encounters.*` reads a record and the zone table, refusing anything the checker refuses; the zone
+reader also refuses a zone that names a member past its archive. `tests/encounters_test.cpp` builds records and a
+table in the test, and with `PT_ROM` set reads all of them from the ROM.
