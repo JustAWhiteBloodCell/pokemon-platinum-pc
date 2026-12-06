@@ -20,10 +20,10 @@ Paths: `*` matches anything. Files under `shared` need no claim: change few line
 
 | Capability | Words | Paths |
 |---|---|---|
-| shared | | README.md CLAUDE.md docs/architecture.md docs/open-items.md docs/capabilities.md docs/re/README.md docs/design/pc.md LICENSE |
+| shared | | README.md CLAUDE.md docs/architecture.md docs/open-items.md docs/capabilities.md docs/re/README.md docs/design/pc.md LICENSE CMakeLists.txt |
 | tooling | gate, hook, claim | tools/check.py tools/claim.py tools/test_*.py .githooks/* .claude/settings.json .gitignore .clang-format |
 | harness | harness, emulator, desmume, melonds | docs/harness.md tools/harness/* tools/harness/patches/* |
-| rom | rom header, file table, overlay, archive | docs/re/rom.md docs/re/archives.md src/rom/* src/fs/* tools/re/check_rom.py tools/re/check_archives.py |
+| rom | rom header, file table, overlay, archive | docs/re/rom.md docs/re/archives.md docs/re/files.md src/rom/* src/fs/* tests/rom_test.cpp tests/fs_test.cpp tools/re/* |
 | rng | rng, random, encounter rate, seed | docs/re/rng.md docs/re/encounters.md src/sim/rng.* tools/harness/rng_* tests/rng_test.cpp |
-| renderer | vulkan, opengl, renderer, shader, screen layout | src/render/* src/platform/window* |
-| controls | keyboard, gamepad, controls, touch | src/platform/controls* src/platform/bindings* |
+| renderer | vulkan, opengl, renderer, shader, screen layout, window, pacing, speed | src/render/* src/platform/* src/apps/* tests/render_test.cpp tests/pacing_test.cpp tools/bench.py |
+| controls | keyboard, gamepad, controls, touch | src/input/* tests/controls_test.cpp |
