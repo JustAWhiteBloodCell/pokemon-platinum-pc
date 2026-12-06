@@ -53,6 +53,12 @@ target_link_libraries(pt_text PUBLIC pt_rom)
 add_executable(text_test tests/text_test.cpp)
 target_link_libraries(text_test PRIVATE pt_text pt_fs)
 add_test(NAME text COMMAND text_test)
+# Map blocks, grids and areas (docs/re/maps.md).
+add_library(pt_map STATIC src/formats/map.cpp)
+target_link_libraries(pt_map PUBLIC pt_rom)
+add_executable(map_test tests/map_test.cpp)
+target_link_libraries(map_test PRIVATE pt_map pt_fs)
+add_test(NAME map COMMAND map_test)
 
 # Graphics: Vulkan 1.3 and OpenGL 3.3, one renderer (docs/design/pc.md R4).
 find_package(Vulkan REQUIRED COMPONENTS glslc)
