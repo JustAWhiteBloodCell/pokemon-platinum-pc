@@ -25,6 +25,9 @@ RE workflow: [docs/re/README.md](docs/re/README.md). Harness: [docs/harness.md](
 
 - **Simulation tests pin every RNG.** A run that compares behaviour sets the game's RNG state in memory (and our
   engine's) to a chosen value, and fixes the clock. A test that passes only by luck is a broken test.
+- **Battles may force the opponent's choices.** A battle run may set what the enemy does (move, target, switch,
+  item) by changing memory at the moment it decides, in the harness and in the engine alike, so a test of damage or
+  turn order does not depend on the enemy's AI. The AI's own choices are then tested apart, like any RNG behaviour.
 - **RNG behaviour has its own tests** (`rng` capability): how values are drawn and consumed, and distributions such as
   which Pokémon appear in a given patch of grass at what rate, checked over many seeds against the harness with a
   stated statistical test and threshold.

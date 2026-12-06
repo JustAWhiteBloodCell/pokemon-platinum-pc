@@ -18,3 +18,4 @@ says so, and gets the next one it can start.
 | B11 | melonDS as a second opinion (O2): built pinned, a minimal driver, one comparison | harness | — |
 | B12 | Controls: actions, bindings, keyboard, mouse, gamepad; the PC interface that replaces the lower screen ([pc.md](design/pc.md) R2, R3) | controls | engine skeleton |
 | B13 | `user` and `cache` modules: where settings, saves and converted assets live | cache | engine skeleton |
+| B14 | Battles in the harness: the battle state's layout, where the enemy's choice is made and how to force it (move, target, switch, item), and a `force_enemy()` in `nds.py`; then the AI's choices as distributions | battle, harness | harness states |
