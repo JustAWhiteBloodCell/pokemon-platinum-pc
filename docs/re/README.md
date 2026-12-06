@@ -20,4 +20,4 @@ Behaviour runs pin the game's RNG: once its state is located ([rng.md](rng.md)),
 step it tests, as well as fixing the clock. Distribution claims (what appears where, and how often) are tested apart,
 over many seeds, with the test and threshold written beside the claim.
 
-Findings: [rom.md](rom.md), [rng.md](rng.md).
+Findings: [rom.md](rom.md), [archives.md](archives.md), [files.md](files.md), [rng.md](rng.md).

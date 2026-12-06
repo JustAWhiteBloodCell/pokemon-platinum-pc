@@ -2,7 +2,6 @@
 
 | # | What | Why it matters |
 |---|---|---|
-| O1 | No checker for the ROM header and file tables in `tools/re/` yet | `rom.md` is confirmed by one read, not a tool |
 | O2 | melonDS is not built as a second opinion | Timing and 3D disputes have nothing to settle them |
 | O3 | Under the JIT, whether every load and store reaches read and write watches, and whether a hit's `pc` is exact, is unverified | Watches under the JIT may miss accesses or blame the wrong instruction; use the interpreter when it matters |
 | O4 | Harness speed measured only on the opening scenes | The overworld and battles cost more; plans assume at least 10x |
