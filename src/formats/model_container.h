@@ -33,16 +33,16 @@ private:
 	Bytes data_;
 };
 
-struct Block {
+struct NitroBlock {
 	std::array<char, 4> tag{};
 	Bytes data;  // the whole block, its tag and size included
 };
 
 // Reads the header: the file's tag and version must be those given. `exact`: the size must be the data's, not less.
-Result<std::vector<Block>> readBlocks(Bytes data, std::string_view tag, std::uint16_t version, bool exact = true);
+Result<std::vector<NitroBlock>> readBlocks(Bytes data, std::string_view tag, std::uint16_t version, bool exact = true);
 
 // The block with this tag, or nothing.
-const Block *findBlock(const std::vector<Block> &blocks, std::string_view tag);
+const NitroBlock *findBlock(const std::vector<NitroBlock> &blocks, std::string_view tag);
 
 struct Named {
 	std::string name;

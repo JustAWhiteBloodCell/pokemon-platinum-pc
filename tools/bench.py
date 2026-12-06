@@ -6,13 +6,16 @@ the Flatpak SDK, in build/bench, and runs it there: on the graphics card if one 
 software drivers with --software.
 
 usage: bench.py [--software] [--seconds S] [--scale N] [--layout one|both] [--frame N] [--require SPEED]
-                [--rules FOLDER] [--engine lua54|luajit] [--no-draw]
+                [--rules FOLDER] [--engine lua54|luajit] [--no-draw] [--zone N [--rom ROM]]
   --rules FOLDER the step by the Lua rules there (docs/design/scripting.md), not the C++ one; also times reloads
   --frame N      steps drawn for each picture that would be shown (10: 10x on a 60 Hz display)
   --require X    fail unless every interface reaches X times the DS's rate (10: 598 steps a second)
+  --zone N       draw zone N of the player's ROM (--rom, or PT_ROM) each step, through the field camera walking across
+                 it, instead of the test pattern: R1's benchmark (docs/design/pc.md)
 """
 import argparse
 import json
+import os
 import pathlib
 import subprocess
 import sys
@@ -23,10 +26,11 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 DS_RATE = 33_513_982 / 560_190  # steps a second at 1x (src/platform/pacing.h)
 
 
-def sdk(software):
+def sdk(software, rom=None):
 	shared = subprocess.run([str(ROOT / "tools" / "build_env.sh")], check=True, capture_output=True, text=True).stdout
 	graphics = ["--env=LIBGL_ALWAYS_SOFTWARE=1"] if software else ["--device=dri"]
-	return ["flatpak", "run", f"--filesystem={ROOT}", *shared.split(), *graphics,
+	readable = [f"--filesystem={rom}:ro"] if rom else []
+	return ["flatpak", "run", f"--filesystem={ROOT}", *shared.split(), *graphics, *readable,
 	        "--command=sh", "org.freedesktop.Sdk//26.08", "-c", 'cd "$0" && exec "$@"', str(ROOT)]
 
 
@@ -41,14 +45,24 @@ def main():
 	parser.add_argument("--rules")
 	parser.add_argument("--engine", choices=["lua54", "luajit"], default="lua54")
 	parser.add_argument("--no-draw", action="store_true")
+	parser.add_argument("--zone", type=int)
+	parser.add_argument("--rom", default=os.environ.get("PT_ROM"))
 	args = parser.parse_args()
+	rom = None
+	if args.zone is not None:
+		if not args.rom:
+			print("--zone needs the ROM: --rom or PT_ROM", file=sys.stderr)
+			return 1
+		rom = pathlib.Path(args.rom).resolve()
 	fetch.fetch()
-	env = sdk(args.software)
+	env = sdk(args.software, rom)
 	for step in (["cmake", "-S", ".", "-B", "build/bench", "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release"],
-	             # pt_view too, so that the optimized one is there to look at (README.md).
+	             # pt_view and pt_zone too, so that the optimized ones are there to look at (README.md).
 	             ["cmake", "--build", "build/bench", "--target", "pt_bench_lua54", "pt_bench_luajit",
-	              "pt_view_lua54"]):
-		if subprocess.run([*env, *step], cwd=ROOT, stdout=subprocess.DEVNULL).returncode:
+	              "pt_view_lua54", "pt_zone"]):
+		built = subprocess.run([*env, *step], cwd=ROOT, capture_output=True, text=True)
+		if built.returncode:
+			print(built.stdout[-4000:], built.stderr[-4000:], sep="\n", file=sys.stderr)
 			return 1
 	failed = False
 	for api in ("vulkan", "opengl"):
@@ -60,6 +74,8 @@ def main():
 			cmd += ["--rules", args.rules, "--reloads", "20"]
 		if args.no_draw:
 			cmd.append("--no-draw")
+		if rom:
+			cmd += ["--zone", str(args.zone), "--rom", str(rom)]
 		done = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
 		if done.returncode:
 			print(f"{api}: {done.stderr.strip()}", file=sys.stderr)
@@ -67,9 +83,10 @@ def main():
 			continue
 		result = json.loads(done.stdout)
 		speed = result["steps_per_second"] / DS_RATE
+		scene = f", zone {result['zone']}: {result['triangles']} triangles" if result["zone"] >= 0 else ""
 		print(f"{api:7} {result['device']}: {result['steps_per_second']:.0f} steps/s, {result['ms_per_step']:.3f} ms a "
 		      f"step, {speed:.1f}x the DS (scale {result['scale']}, {result['layout']} screen, {result['frame']} a picture, "
-		      f"{result['rules']} step{'' if result['drawn'] else ', not drawn'})")
+		      f"{result['rules']} step{'' if result['drawn'] else ', not drawn'}{scene})")
 		if args.rules:
 			print(f"        reload and load: {result['reload_ms']:.2f} ms")
 		if args.require is not None and speed < args.require:

@@ -1,0 +1,164 @@
+// A zone's scene: where blocks go, which texture set a material's names are found in, how instances are merged into
+// one scene, and the cameras. Synthetic meshes and texture sets, made here; with PT_ROM, every zone of the player's ROM.
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+
+#include "assets/zone.h"
+#include "assets/zone_camera.h"
+#include "formats/encounters.h"
+#include "model_fixture.h"
+
+using namespace pt;
+using test::Blob;
+
+namespace {
+
+bool near(float a, float b, float tolerance = 1e-3f) { return std::fabs(a - b) <= tolerance; }
+
+// A BTX0 file with an 8x8 four-color texture `texture` and, if given, a palette `palette`.
+Blob textureFile(const std::string &texture, const std::string &palette) {
+	std::vector<std::tuple<std::string, bool, std::vector<std::uint16_t>>> palettes;
+	if (!palette.empty())
+		palettes.emplace_back(palette, true, std::vector<std::uint16_t>{0x001F, 0x03E0, 0x7C00, 0x7FFF});
+	return test::container("BTX0", 1, {test::block("TEX0", test::texturePayload({{texture, 2, 0, 0, false, Blob(16, 0x1B)}}, palettes))});
+}
+
+// One node at rest, a triangle with texture `texture` (none if empty) and one without.
+convert::Mesh twoTriangles(const std::string &texture) {
+	convert::Mesh mesh;
+	mesh.vertices = {{{0, 0, 0}, {0, 0}}, {{8, 0, 0}, {8, 0}}, {{0, 0, 8}, {0, 8}},
+					 {{0, 1, 0}, {}}, {{1, 1, 0}, {}}, {{0, 1, 1}, {}}};
+	mesh.indices = {0, 1, 2, 3, 4, 5};
+	mesh.materials = {{texture, texture.empty() ? "" : "pal"}, {}};
+	mesh.batches = {{0, 3, 0}, {3, 3, 1}};
+	mesh.links = {{0, 0}};
+	mesh.rest = {formats::Transform{}};
+	return mesh;
+}
+
+void places() {
+	const auto a = assets::blockCentre(0, 0), b = assets::blockCentre(2, 1);
+	PT_CHECK(a[0] == 256 && a[1] == 0 && a[2] == 256);
+	PT_CHECK(b[0] == 1280 && b[1] == 0 && b[2] == 768);
+}
+
+void looksUp() {
+	const Blob withoutPalette = textureFile("tex", ""), both = textureFile("tex", "pal"), other = textureFile("else", "pal");
+	auto a = formats::TextureSet::readFile(withoutPalette), b = formats::TextureSet::readFile(both),
+		 c = formats::TextureSet::readFile(other);
+	PT_CHECK(a && b && c);
+	if (!a || !b || !c)
+		return;
+	const std::vector<const formats::TextureSet *> sets{&*a, &*c, &*b};
+	const auto found = assets::lookUp(sets, {"tex", "pal"});
+	PT_CHECK(found && *found == 2);  // the first with the texture lacks the palette
+	PT_CHECK(!assets::lookUp(sets, {"missing", "pal"}));
+	PT_CHECK(!assets::lookUp(std::vector<const formats::TextureSet *>{&*a}, {"tex", "pal"}));
+}
+
+void builds() {
+	const Blob file = textureFile("tex", "pal");
+	auto set = formats::TextureSet::readFile(file);
+	PT_CHECK(set.has_value());
+	if (!set)
+		return;
+	const std::vector<const formats::TextureSet *> sets{&*set};
+	const std::vector<std::string> sources{"synthetic"};
+	assets::ZoneBuilder builder(nullptr);
+	PT_CHECK(builder.add(twoTriangles("tex"), {100, 0, -50}, sets, sources).has_value());
+	PT_CHECK(builder.add(twoTriangles("tex"), {0, 10, 0}, sets, sources).has_value());
+	PT_CHECK(builder.add(twoTriangles("gone"), {0, 0, 0}, sets, sources).has_value());
+	const assets::ZoneScene scene = builder.finish();
+	PT_CHECK(scene.vertices.size() == 18);
+	PT_CHECK(scene.images.size() == 1);  // made once for both instances
+	PT_CHECK(scene.images.size() == 1 && scene.images[0].image.width == 8 && scene.images[0].clampS && scene.images[0].clampT);
+	// Opaque first: untextured triangles of all three, and the one whose texture was not found; then the textured.
+	PT_CHECK(scene.batches.size() == 2);
+	if (scene.batches.size() == 2) {
+		PT_CHECK(!scene.batches[0].blend && !scene.batches[0].image && scene.batches[0].count == 12);
+		PT_CHECK(scene.batches[1].blend && scene.batches[1].image == 0u && scene.batches[1].count == 6);
+		PT_CHECK(scene.batches[1].first == 12);
+	}
+	PT_CHECK(scene.indices.size() == 18);
+	PT_CHECK(near(scene.vertices[1].position[0], 108) && near(scene.vertices[1].position[2], -50));
+	PT_CHECK(near(scene.vertices[1].uv[0], 1) && near(scene.vertices[2].uv[1], 1));  // texels over the image's size
+	PT_CHECK(near(scene.vertices[7].position[1], 10));
+	PT_CHECK(near(scene.low[0], 0) && near(scene.high[0], 108) && near(scene.low[2], -50) && near(scene.high[1], 11));
+	PT_CHECK(scene.notes.size() == 1 && scene.notes[0] == "texture not found: gone");
+	const assets::ZoneScene empty = builder.finish();
+	PT_CHECK(empty.vertices.empty() && empty.batches.empty() && empty.images.empty());
+}
+
+std::array<float, 3> project(const assets::ClipMatrix &m, std::array<float, 3> p) {
+	std::array<float, 4> out{};
+	for (std::size_t r = 0; r < 4; ++r)
+		out[r] = m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r];
+	return {out[0] / out[3], out[1] / out[3], out[2] / out[3]};
+}
+
+void cameras() {
+	const assets::FieldCamera camera;
+	const std::array<float, 3> focus{1000, 20, 3000};
+	const auto m = assets::fieldView(camera, focus, 4.0f / 3);
+	const auto centre = project(m, focus), north = project(m, {1000, 20, 2950}), east = project(m, {1050, 20, 3000});
+	PT_CHECK(near(centre[0], 0) && near(centre[1], 0) && centre[2] > 0 && centre[2] < 1);
+	PT_CHECK(north[1] < centre[1]);  // up the picture: clip y runs down
+	PT_CHECK(east[0] > centre[0]);
+	// A tile at the point looked at is about a sixteenth of the picture's width: the guess the camera is made to.
+	const auto tile = project(m, {1016, 20, 3000});
+	PT_CHECK(tile[0] > 2.0f / 24 && tile[0] < 2.0f / 10);
+	const auto top = assets::overview({0, -5, 0}, {1024, 30, 512}, 2);
+	const auto corner = project(top, {0, 0, 0}), far = project(top, {1024, 0, 512});
+	PT_CHECK(near(corner[0], -1) && near(corner[1], -1) && near(far[0], 1) && near(far[1], 1));
+	PT_CHECK(corner[2] > 0 && corner[2] < 1);
+}
+
+// Every zone of the player's ROM, when PT_ROM names it: each is drawn or refused with a reason, and none is empty.
+void playersRom() {
+	const char *path = std::getenv("PT_ROM");
+	if (path == nullptr) {
+		std::printf("zone_test: PT_ROM not set, the player's ROM not read\n");
+		return;
+	}
+	auto image = rom::Image::load(path);
+	PT_CHECK(image.has_value());
+	if (!image)
+		return;
+	const fs::Tree tree(*image);
+	std::size_t drawn = 0, refused = 0, empty = 0, blocks = 0, buildings = 0, triangles = 0, notes = 0, most = 0;
+	std::uint16_t largest = 0;
+	for (std::uint16_t zone = 0; zone < formats::zoneCount; ++zone) {
+		auto scene = assets::loadZone(*image, tree, nullptr, zone);
+		if (!scene) {
+			++refused;
+			std::printf("zone_test: zone %u: %s\n", zone, scene.error().message.c_str());
+			continue;
+		}
+		++drawn;
+		empty += scene->blocks == 0;
+		blocks += scene->blocks;
+		buildings += scene->buildings;
+		triangles += scene->indices.size() / 3;
+		if (scene->indices.size() / 3 > most) {
+			most = scene->indices.size() / 3;
+			largest = zone;
+		}
+		notes += scene->notes.size();
+	}
+	PT_CHECK(refused == 0);
+	std::printf("zone_test: player's ROM: %zu zones drawn, %zu refused, %zu without blocks; %zu blocks, %zu buildings, "
+				"%zu triangles, %zu notes; the largest, zone %u, has %zu triangles\n",
+				drawn, refused, empty, blocks, buildings, triangles, notes, largest, most);
+}
+
+}  // namespace
+
+int main() {
+	places();
+	looksUp();
+	builds();
+	cameras();
+	playersRom();
+	return test::finish("zone_test");
+}

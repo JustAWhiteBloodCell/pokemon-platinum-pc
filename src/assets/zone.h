@@ -1,0 +1,98 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <map>
+#include <optional>
+#include <span>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "cache/store.h"
+#include "convert/model.h"
+#include "formats/model_texture.h"
+#include "fs/tree.h"
+
+// A zone of the overworld as one still scene: the map blocks its grid gives it, each with its own model and the
+// buildings placed on it, in world space, with their textures (docs/design/overworld-view.md). Drawing it is the
+// caller's: this module does not know the renderer.
+namespace pt::assets {
+
+using rom::Error;
+using rom::Result;
+
+// A block is 32 tiles of 16 units: 512 model units (1.0 is 4096 of the DS's) on a side (docs/re/maps.md).
+inline constexpr float kBlockSize = 512;
+
+struct ZoneVertex {
+	std::array<float, 3> position{};  // world space: x east, y up, z south, a block 512 wide
+	std::array<float, 2> uv{};        // 0 to 1 across the batch's image
+	std::array<std::uint8_t, 4> color{255, 255, 255, 255};
+};
+
+struct ZoneImage {
+	formats::Image image;
+	bool clampS = false, clampT = false;  // else repeat; mirrored repeat is already drawn out in the image
+};
+
+struct ZoneBatch {
+	std::uint32_t first = 0, count = 0;  // indices
+	std::optional<std::uint32_t> image;  // none: vertex colors only
+	bool blend = false;                  // textured or translucent: texels may be transparent
+};
+
+struct ZoneScene {
+	std::vector<ZoneVertex> vertices;
+	std::vector<std::uint32_t> indices;  // triangles
+	std::vector<ZoneBatch> batches;      // opaque ones first
+	std::vector<ZoneImage> images;
+	std::array<float, 3> low{}, high{};  // bounds of every vertex
+	std::size_t blocks = 0, buildings = 0;
+	std::vector<std::string> notes;  // what was left out, and why: a model refused, a texture not found
+};
+
+// Where the centre of a grid's cell is. Rows run along z (maps.md, a guess); the grid's height plane is not applied
+// (open-items.md O22).
+std::array<float, 3> blockCentre(std::size_t column, std::size_t row);
+
+// The first of the texture sets, in order, that has both the material's texture and its palette (a texture without a
+// palette, format 7, needs only the texture). Which sets the game searches, and in which order, is a guess
+// (docs/design/overworld-view.md).
+std::optional<std::size_t> lookUp(std::span<const formats::TextureSet *const> sets, const convert::MeshMaterial &material);
+
+// Collects instances of models into one scene. Each model's images are made once.
+class ZoneBuilder {
+public:
+	explicit ZoneBuilder(cache::Store *store) : store_(store) {}
+
+	// A model at rest, moved by `offset`. `sets` are where its materials' textures are found, `sources` the SHA-256
+	// (hex) of each set's bytes for the cache.
+	Result<void> add(const convert::Mesh &mesh, std::array<float, 3> offset, std::span<const formats::TextureSet *const> sets,
+					 std::span<const std::string> sources);
+
+	// The scene, with batches merged by image and blending.
+	ZoneScene finish();
+
+	std::vector<std::string> &notes() { return scene_.notes; }
+
+private:
+	std::optional<std::uint32_t> image(const formats::TextureSet &set, const std::string &source,
+									   const convert::MeshMaterial &material);
+
+	cache::Store *store_;
+	ZoneScene scene_;
+	// Indices by blending (opaque first) and image (-1 for none): ordered, so the scene is the same every time.
+	std::map<std::pair<bool, std::int64_t>, std::vector<std::uint32_t>> byKey_;
+	std::map<std::string, std::optional<std::uint32_t>> images_;  // by cache key; none: could not be made
+};
+
+struct ZoneOptions {
+	bool buildings = true;
+};
+
+// Zone `zone` of the zone table (docs/re/encounter-tables.md) of the player's ROM.
+Result<ZoneScene> loadZone(const rom::Image &image, const fs::Tree &tree, cache::Store *store, std::uint16_t zone,
+						   const ZoneOptions &options = {});
+
+}  // namespace pt::assets

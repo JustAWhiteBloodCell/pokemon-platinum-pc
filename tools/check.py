@@ -34,6 +34,7 @@ INCLUDE_RULES = [("src/rom/", includes(["fs", "formats", "convert", "cache", "as
                  ("src/cache/", includes(["rom", "fs", "formats", "convert", "assets", "script", "sim", "lua", *OUTWARD], LIBRARIES)),
                  ("src/formats/", includes(["convert", "cache", "assets", "script", "sim", "lua", *OUTWARD], LIBRARIES)),
                  ("src/convert/", includes(["rom", "fs", "user", "assets", "script", "sim", "lua", *OUTWARD], LIBRARIES)),
+                 ("src/assets/", includes(["script", "sim", "lua", *OUTWARD], LIBRARIES)),
                  ("src/sim/", includes(OUTWARD, LIBRARIES)),
                  ("src/script/", includes(["sim", "lua", *OUTWARD], LIBRARIES)),
                  ("src/render/", includes(["platform", "audio", "ui", "apps"], ["SDL3"])),
@@ -90,7 +91,9 @@ def run(*cmd):
 # render tests draw on software drivers. devel: LeakSanitizer needs ptrace. One compiler cache for every worktree.
 def sdk():
 	shared = subprocess.run([str(ROOT / "tools" / "build_env.sh")], check=True, capture_output=True, text=True).stdout
-	return ["flatpak", "run", "--allow=devel", f"--filesystem={ROOT}", *shared.split(),
+	# Tests that read the player's ROM (PT_ROM) need to see it in the sandbox: read-only, and only that file.
+	rom = [f"--filesystem={pathlib.Path(os.environ['PT_ROM']).resolve()}:ro"] if os.environ.get("PT_ROM") else []
+	return ["flatpak", "run", "--allow=devel", f"--filesystem={ROOT}", *shared.split(), *rom,
 	        "--env=SDL_VIDEODRIVER=dummy", "--env=SDL_AUDIODRIVER=dummy",
 	        "--command=sh", "org.freedesktop.Sdk//26.08", "-c", 'cd "$0" && exec "$@"', str(ROOT)]
 
@@ -128,7 +131,23 @@ def main():
 	ok = (run(*env, "cmake", "-S", ".", "-B", "build/check-sdk", "-G", "Ninja", "-DPT_SANITIZE=ON")
 	      and run(*env, "cmake", "--build", "build/check-sdk")
 	      and run(*env, "ctest", "--test-dir", "build/check-sdk", "--output-on-failure", "-j", jobs))
-	return 0 if ok else 1
+	return 0 if ok and speed_gate() else 1
+
+
+# R1 (docs/design/pc.md): 10x with every step drawn, a zone of the overworld on screen, on the graphics card. It needs
+# the player's ROM, so it runs only when PT_ROM names it; without a graphics card it is skipped, as software drivers
+# say nothing about the machine R1 is for.
+GATE_ZONE = "3"
+
+
+def speed_gate():
+	if not os.environ.get("PT_ROM"):
+		print("speed gate skipped: PT_ROM not set")
+		return True
+	if not pathlib.Path("/dev/dri").exists():
+		print("speed gate skipped: no graphics card")
+		return True
+	return run(sys.executable, str(ROOT / "tools" / "bench.py"), "--zone", GATE_ZONE, "--require", "10")
 
 
 if __name__ == "__main__":

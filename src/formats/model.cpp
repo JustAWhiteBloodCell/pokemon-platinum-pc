@@ -138,7 +138,7 @@ Result<Model> Model::readFile(Bytes file, bool embedded) {
 	if (!blocks) {
 		return std::unexpected(blocks.error());
 	}
-	const Block *block = findBlock(*blocks, "MDL0");
+	const NitroBlock *block = findBlock(*blocks, "MDL0");
 	if (block == nullptr) {
 		return std::unexpected(Error{"the file has no model block (MDL0)"});
 	}

@@ -77,3 +77,7 @@ for the simulation. The harness runs ([harness.md](harness.md)).
   matrices for a frame (`convert::pose`), so a mesh is cached once and animations are not baked. Textures decode to
   RGBA (`convert::toImage`), with mirrored repeat unfolded into the image. Both go through the cache (D17).
   What the DS's 3D engine does on top, lighting and billboards among it, is not in the mesh yet (open-items O21).
+- **D19** A zone is drawn as one still scene (`assets::loadZone`): every block and building posed at rest and moved
+  into world space once, then merged into a few batches by texture. Only the camera changes from step to step, so a
+  step costs one draw of a vertex list that is already made. `assets` knows nothing of the renderer; `apps` turns
+  the scene into the renderer's types (`src/apps/pt_zone_draw.*`), for the viewer and the benchmark alike.

@@ -22,7 +22,7 @@ Result<JointAnimation> JointAnimation::readFile(Bytes file) {
 	if (!blocks) {
 		return std::unexpected(blocks.error());
 	}
-	const Block *block = findBlock(*blocks, "JNT0");
+	const NitroBlock *block = findBlock(*blocks, "JNT0");
 	if (block == nullptr) {
 		return std::unexpected(Error{"the file has no joint animation block (JNT0)"});
 	}

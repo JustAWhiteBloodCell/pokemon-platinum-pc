@@ -137,6 +137,16 @@ target_link_libraries(pt_model PRIVATE pt_convert pt_fs pt_user pt_platform)
 # One 2D file of the player's ROM at a time: tiles, screens, cells and their animations (docs/re/graphics-2d.md).
 add_executable(pt_g2d src/apps/pt_g2d.cpp)
 target_link_libraries(pt_g2d PRIVATE pt_convert pt_fs pt_user pt_platform)
+# A zone of the overworld as one scene, and its viewer (docs/design/overworld-view.md).
+add_library(pt_assets STATIC src/assets/zone.cpp src/assets/zone_camera.cpp)
+target_link_libraries(pt_assets PUBLIC pt_convert pt_fs pt_map pt_species)
+add_library(pt_zone_draw STATIC src/apps/pt_zone_draw.cpp)
+target_link_libraries(pt_zone_draw PUBLIC pt_assets pt_render)
+add_executable(pt_zone src/apps/pt_zone.cpp)
+target_link_libraries(pt_zone PRIVATE pt_zone_draw pt_user pt_platform)
+add_executable(zone_test tests/zone_test.cpp)
+target_link_libraries(zone_test PRIVATE pt_assets)
+add_test(NAME zone COMMAND zone_test)
 
 # Rules in Lua (docs/design/scripting.md), against Lua 5.4 and LuaJIT while the two are compared. Both come from pinned
 # archives (cmake/sources.cmake); they cannot be linked into one program, so each has its own pt_lua.
@@ -164,7 +174,7 @@ foreach(engine lua54 luajit)
 	add_library(pt_pattern_rules_${engine} STATIC src/apps/pattern_rules.cpp)
 	target_link_libraries(pt_pattern_rules_${engine} PUBLIC pt_pattern pt_${engine})
 	add_executable(pt_bench_${engine} src/apps/pt_bench.cpp)
-	target_link_libraries(pt_bench_${engine} PRIVATE pt_pattern_rules_${engine} pt_render)
+	target_link_libraries(pt_bench_${engine} PRIVATE pt_pattern_rules_${engine} pt_render pt_zone_draw pt_user)
 	add_executable(pt_view_${engine} src/apps/pt_view.cpp)
 	target_link_libraries(pt_view_${engine} PRIVATE pt_pattern_rules_${engine} pt_platform)
 	add_executable(lua_test_${engine} tests/lua_test.cpp)

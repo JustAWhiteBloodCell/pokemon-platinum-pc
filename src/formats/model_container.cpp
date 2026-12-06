@@ -55,7 +55,7 @@ Error within(std::string_view what, const Error &error) {
 	return Error{std::string(what) + ": " + error.message};
 }
 
-Result<std::vector<Block>> readBlocks(Bytes data, std::string_view tag, std::uint16_t version, bool exact) {
+Result<std::vector<NitroBlock>> readBlocks(Bytes data, std::string_view tag, std::uint16_t version, bool exact) {
 	const Reader r(data);
 	auto head = r.span(0, 16);
 	if (!head) {
@@ -72,7 +72,7 @@ Result<std::vector<Block>> readBlocks(Bytes data, std::string_view tag, std::uin
 	if (headerSize != 16 || count == 0 || (exact ? size != data.size() : size > data.size())) {
 		return std::unexpected(Error{std::string(tag) + " header: sizes do not match the file"});
 	}
-	std::vector<Block> blocks;
+	std::vector<NitroBlock> blocks;
 	for (std::size_t i = 0; i < count; ++i) {
 		auto offset = r.u32(16 + 4 * i);
 		if (!offset) {
@@ -82,7 +82,7 @@ Result<std::vector<Block>> readBlocks(Bytes data, std::string_view tag, std::uin
 		if (!blockSize || *blockSize < 8 || !rom::fits(data.first(size), *offset, *blockSize)) {
 			return std::unexpected(Error{"block " + std::to_string(i) + " lies outside the file"});
 		}
-		Block block;
+		NitroBlock block;
 		std::copy_n(data.begin() + *offset, 4, block.tag.begin());
 		block.data = data.subspan(*offset, *blockSize);
 		blocks.push_back(block);
@@ -90,8 +90,8 @@ Result<std::vector<Block>> readBlocks(Bytes data, std::string_view tag, std::uin
 	return blocks;
 }
 
-const Block *findBlock(const std::vector<Block> &blocks, std::string_view tag) {
-	for (const Block &block : blocks) {
+const NitroBlock *findBlock(const std::vector<NitroBlock> &blocks, std::string_view tag) {
+	for (const NitroBlock &block : blocks) {
 		if (std::string_view(block.tag.data(), 4) == tag) {
 			return &block;
 		}

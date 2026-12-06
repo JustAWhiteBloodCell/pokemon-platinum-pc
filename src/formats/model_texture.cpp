@@ -30,7 +30,7 @@ Result<TextureSet> TextureSet::readFile(Bytes file) {
 	if (!blocks) {
 		return std::unexpected(blocks.error());
 	}
-	const Block *block = findBlock(*blocks, "TEX0");
+	const NitroBlock *block = findBlock(*blocks, "TEX0");
 	if (block == nullptr) {
 		return std::unexpected(Error{"the file has no texture set (TEX0)"});
 	}

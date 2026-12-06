@@ -14,7 +14,7 @@ Vulkan and OpenGL, and pacing at 1x to 10x with every step drawn, showing a test
 |---|---|---|
 | ✅ | Harness | Headless, deterministic within a CPU mode ([harness](docs/harness.md)) |
 | 🟡 | ROM | Header read ([rom](docs/re/rom.md)) |
-| 🟡 | Engine | Window, renderers, pacing; a test pattern stands in for the game ([architecture](docs/architecture.md)) |
+| 🟡 | Engine | Window, renderers, pacing; draws a zone of the overworld from your ROM, with no characters or game rules yet ([architecture](docs/architecture.md), [overworld](docs/design/overworld-view.md)) |
 | ❌ | Everything else | Not started |
 
 ## Develop
@@ -52,6 +52,19 @@ step through the archive, T switches the texture set's frame, Space plays the cl
 
 ```bash
 flatpak run --filesystem=$PWD --filesystem=/path/to/your.nds:ro --device=dri --socket=wayland --socket=fallback-x11 --share=ipc --command=build/check-sdk/pt_model org.freedesktop.Sdk//26.08 --rom /path/to/your.nds --model fielddata/build_model/build_model.narc:5
+```
+
+A zone of your ROM, with its buildings and textures, through the field camera (arrows walk, [ and ] turn, O from above,
+N and P the next and previous zone):
+
+```bash
+flatpak run --filesystem=$PWD --filesystem=/path/to/your.nds:ro --device=dri --socket=wayland --socket=fallback-x11 --share=ipc --command=build/bench/pt_zone org.freedesktop.Sdk//26.08 --rom /path/to/your.nds --zone 3
+```
+
+R1's benchmark, 10x with a zone drawn every step (`tools/check.py` runs it too when PT_ROM names your ROM):
+
+```bash
+python3 tools/bench.py --zone 3 --require 10 --rom /path/to/your.nds
 ```
 
 `python3 tools/check.py` runs the repository checks, and builds and tests in the SDK. To run it on every commit:

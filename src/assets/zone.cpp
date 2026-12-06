@@ -1,0 +1,324 @@
+#include "assets/zone.h"
+
+#include <algorithm>
+#include <limits>
+
+#include "cache/sha256.h"
+#include "convert/texture.h"
+#include "formats/encounters.h"
+#include "formats/map.h"
+#include "formats/model.h"
+
+namespace pt::assets {
+
+namespace {
+
+constexpr const char *kBlocks = "fielddata/land_data/land_data.narc";
+constexpr const char *kGrids = "fielddata/mapmatrix/map_matrix.narc";
+constexpr const char *kAreas = "fielddata/areadata/area_data.narc";
+constexpr const char *kBuildings = "fielddata/build_model/build_model.narc";
+constexpr const char *kBuildingTextures = "fielddata/areadata/area_build_model/areabm_texset.narc";
+constexpr const char *kMapTextures = "fielddata/areadata/area_map_tex/map_tex_set.narc";
+
+template <typename T> Result<T> fromCache(cache::Store *store, const cache::Key &key, auto build, auto load) {
+	auto saved = store != nullptr ? store->getOrBuild(key, build) : build();
+	if (!saved) {
+		return std::unexpected(saved.error());
+	}
+	return load(*saved);
+}
+
+// A model file's mesh, through the cache.
+Result<convert::Mesh> meshOf(cache::Store *store, std::span<const std::uint8_t> file, bool embedded) {
+	const auto build = [&]() -> Result<std::vector<std::uint8_t>> {
+		auto model = formats::Model::readFile(file, embedded);
+		if (!model) {
+			return std::unexpected(model.error());
+		}
+		auto mesh = convert::toMesh(*model);
+		if (!mesh) {
+			return std::unexpected(mesh.error());
+		}
+		return convert::save(*mesh);
+	};
+	return fromCache<convert::Mesh>(store, {cache::hex(cache::sha256(file)), convert::kMeshConverter, ""}, build,
+									[](const std::vector<std::uint8_t> &b) { return convert::loadMesh(b); });
+}
+
+std::size_t count(const fs::Tree &tree, const char *path) {
+	auto archive = tree.archive(path);
+	return archive ? archive->size() : 0;
+}
+
+// A texture set and the bytes it views.
+struct Set {
+	std::vector<std::uint8_t> bytes;
+	std::optional<formats::TextureSet> set;
+	std::string source;
+};
+
+Result<void> readSet(Set &out, std::vector<std::uint8_t> bytes) {
+	out.bytes = std::move(bytes);
+	out.source = cache::hex(cache::sha256(out.bytes));
+	auto set = formats::TextureSet::readFile(out.bytes);
+	if (!set) {
+		return std::unexpected(set.error());
+	}
+	out.set = std::move(*set);
+	return {};
+}
+
+}  // namespace
+
+std::array<float, 3> blockCentre(std::size_t column, std::size_t row) {
+	return {(static_cast<float>(column) + 0.5f) * kBlockSize, 0, (static_cast<float>(row) + 0.5f) * kBlockSize};
+}
+
+std::optional<std::size_t> lookUp(std::span<const formats::TextureSet *const> sets, const convert::MeshMaterial &material) {
+	for (std::size_t i = 0; i < sets.size(); ++i) {
+		const formats::Texture *texture = sets[i]->texture(material.texture);
+		if (texture != nullptr && (texture->format == formats::TextureFormat::Direct || sets[i]->palette(material.palette) != nullptr)) {
+			return i;
+		}
+	}
+	return std::nullopt;
+}
+
+std::optional<std::uint32_t> ZoneBuilder::image(const formats::TextureSet &set, const std::string &source,
+												 const convert::MeshMaterial &m) {
+	const std::string options = "texture=" + m.texture + ";palette=" + m.palette + ";mirror=" + (m.mirrorS ? "s" : "") +
+								(m.mirrorT ? "t" : "");
+	const std::string name = source + "/" + options;
+	if (const auto found = images_.find(name); found != images_.end()) {
+		return found->second;
+	}
+	const auto build = [&]() -> Result<std::vector<std::uint8_t>> {
+		auto image = convert::toImage(set, m.texture, m.palette, m.mirrorS, m.mirrorT);
+		if (!image) {
+			return std::unexpected(image.error());
+		}
+		return convert::save(*image);
+	};
+	auto image = fromCache<formats::Image>(store_, {source, convert::kTextureConverter, options}, build,
+										   [](const std::vector<std::uint8_t> &b) { return convert::loadImage(b); });
+	std::optional<std::uint32_t> index;
+	if (image) {
+		index = static_cast<std::uint32_t>(scene_.images.size());
+		scene_.images.push_back({std::move(*image), !(m.repeatS || m.mirrorS), !(m.repeatT || m.mirrorT)});
+	} else {
+		scene_.notes.push_back("texture " + m.texture + " drawn without: " + image.error().message);
+	}
+	images_.emplace(name, index);
+	return index;
+}
+
+Result<void> ZoneBuilder::add(const convert::Mesh &mesh, std::array<float, 3> offset,
+							  std::span<const formats::TextureSet *const> sets, std::span<const std::string> sources) {
+	auto world = convert::pose(mesh, nullptr, 0);
+	if (!world) {
+		return std::unexpected(world.error());
+	}
+	std::vector<std::optional<std::uint32_t>> images(mesh.materials.size());
+	for (std::size_t i = 0; i < mesh.materials.size(); ++i) {
+		const convert::MeshMaterial &m = mesh.materials[i];
+		if (m.texture.empty()) {
+			continue;
+		}
+		if (const auto set = lookUp(sets, m)) {
+			images[i] = image(*sets[*set], sources[*set], m);
+		} else if (std::ranges::find(scene_.notes, "texture not found: " + m.texture) == scene_.notes.end()) {
+			scene_.notes.push_back("texture not found: " + m.texture);
+		}
+	}
+	const auto base = static_cast<std::uint32_t>(scene_.vertices.size());
+	std::vector<std::array<float, 2>> scale(mesh.vertices.size(), {1, 1});
+	for (const convert::MeshBatch &b : mesh.batches) {
+		const auto &chosen = images[b.material];
+		const bool blend = chosen.has_value() || mesh.materials[b.material].alpha < 31;
+		auto &into = byKey_[{blend, chosen ? static_cast<std::int64_t>(*chosen) : -1}];
+		for (std::uint32_t i = b.first; i < b.first + b.count; ++i) {
+			const std::uint32_t v = mesh.indices[i];
+			into.push_back(base + v);
+			if (chosen) {
+				const formats::Image &picture = scene_.images[*chosen].image;
+				scale[v] = {1.0f / static_cast<float>(picture.width), 1.0f / static_cast<float>(picture.height)};
+			}
+		}
+	}
+	for (std::size_t i = 0; i < mesh.vertices.size(); ++i) {
+		const convert::MeshVertex &v = mesh.vertices[i];
+		const auto &m = (*world)[v.node];
+		ZoneVertex out;
+		for (std::size_t k = 0; k < 3; ++k) {
+			out.position[k] = m[k] * v.position[0] + m[4 + k] * v.position[1] + m[8 + k] * v.position[2] + m[12 + k] + offset[k];
+		}
+		out.uv = {v.uv[0] * scale[i][0], v.uv[1] * scale[i][1]};
+		out.color = v.color;
+		scene_.vertices.push_back(out);
+	}
+	return {};
+}
+
+ZoneScene ZoneBuilder::finish() {
+	ZoneScene out = std::move(scene_);
+	out.indices.clear();
+	out.batches.clear();
+	for (const auto &[key, indices] : byKey_) {
+		const auto first = static_cast<std::uint32_t>(out.indices.size());
+		out.indices.insert(out.indices.end(), indices.begin(), indices.end());
+		out.batches.push_back({first, static_cast<std::uint32_t>(indices.size()),
+							   key.second < 0 ? std::nullopt : std::optional(static_cast<std::uint32_t>(key.second)), key.first});
+	}
+	constexpr float big = std::numeric_limits<float>::max();
+	out.low = {big, big, big};
+	out.high = {-big, -big, -big};
+	for (const ZoneVertex &v : out.vertices) {
+		for (std::size_t k = 0; k < 3; ++k) {
+			out.low[k] = std::min(out.low[k], v.position[k]);
+			out.high[k] = std::max(out.high[k], v.position[k]);
+		}
+	}
+	if (out.vertices.empty()) {
+		out.low = out.high = {0, 0, 0};
+	}
+	byKey_.clear();
+	images_.clear();
+	scene_ = {};
+	return out;
+}
+
+Result<ZoneScene> loadZone(const rom::Image &image, const fs::Tree &tree, cache::Store *store, std::uint16_t zone,
+						   const ZoneOptions &options) {
+	const std::size_t blockCount = count(tree, kBlocks), buildingCount = count(tree, kBuildings);
+	const formats::ZoneLimits limits{count(tree, kAreas), count(tree, kGrids), count(tree, "fielddata/script/scr_seq.narc"),
+									 count(tree, "msgdata/pl_msg.narc"), count(tree, "fielddata/encountdata/pl_enc_data.narc"),
+									 count(tree, "fielddata/eventdata/zone_event.narc")};
+	const auto &arm9 = image.header().arm9;
+	if (static_cast<std::size_t>(arm9.romOffset) + arm9.size > image.bytes().size()) {
+		return std::unexpected(Error{"the ARM9 code lies outside the ROM"});
+	}
+	auto zones = formats::readZones(image.bytes().subspan(arm9.romOffset, arm9.size), arm9.ramAddress, limits);
+	if (!zones) {
+		return std::unexpected(zones.error());
+	}
+	if (zone >= zones->size()) {
+		return std::unexpected(Error{"zone " + std::to_string(zone) + " is past the zone table's " +
+									 std::to_string(zones->size())});
+	}
+	const formats::Zone &header = (*zones)[zone];
+
+	auto gridBytes = tree.member(kGrids, header.matrix);
+	if (!gridBytes) {
+		return std::unexpected(gridBytes.error());
+	}
+	auto grid = formats::readGrid(*gridBytes, blockCount, formats::zoneCount);
+	if (!grid) {
+		return std::unexpected(grid.error());
+	}
+	auto areaBytes = tree.member(kAreas, header.area);
+	if (!areaBytes) {
+		return std::unexpected(areaBytes.error());
+	}
+	auto area = formats::readArea(*areaBytes);
+	if (!area) {
+		return std::unexpected(area.error());
+	}
+
+	// The area's two texture sets: for buildings (by the area's building list: a guess) and for the ground.
+	Set buildingSet, mapSet;
+	std::vector<std::string> notes;
+	if (auto bytes = tree.member(kBuildingTextures, area->buildings); !bytes) {
+		notes.push_back("no building texture set: " + bytes.error().message);
+	} else if (auto read = readSet(buildingSet, std::move(*bytes)); !read) {
+		notes.push_back("building texture set refused: " + read.error().message);
+	}
+	if (auto bytes = tree.member(kMapTextures, area->textures); !bytes) {
+		notes.push_back("no map texture set: " + bytes.error().message);
+	} else if (auto read = readSet(mapSet, std::move(*bytes)); !read) {
+		notes.push_back("map texture set refused: " + read.error().message);
+	}
+
+	ZoneBuilder builder(store);
+	builder.notes() = std::move(notes);
+	std::size_t blocks = 0, buildings = 0;
+	std::map<std::uint32_t, std::optional<std::pair<convert::Mesh, Set>>> buildingModels;  // by member; none: refused
+	for (const std::size_t cell : formats::zoneCells(*grid, zone)) {
+		const std::uint16_t member = grid->blocks[cell];
+		if (member == formats::Grid::none) {
+			continue;
+		}
+		const auto centre = blockCentre(cell % grid->width, cell / grid->width);
+		auto bytes = tree.member(kBlocks, member);
+		if (!bytes) {
+			return std::unexpected(bytes.error());
+		}
+		auto block = formats::readBlock(*bytes, buildingCount);
+		if (!block) {
+			return std::unexpected(Error{"block " + std::to_string(member) + ": " + block.error().message});
+		}
+		const auto file = std::span<const std::uint8_t>(*bytes).subspan(block->modelOffset, block->modelSize);
+		auto mesh = meshOf(store, file, true);
+		if (!mesh) {
+			builder.notes().push_back("block " + std::to_string(member) + " model refused: " + mesh.error().message);
+		} else {
+			std::vector<const formats::TextureSet *> sets;
+			std::vector<std::string> sources;
+			for (const Set *s : std::array<const Set *, 2>{&mapSet, &buildingSet}) {
+				if (s->set) {
+					sets.push_back(&*s->set);
+					sources.push_back(s->source);
+				}
+			}
+			if (auto added = builder.add(*mesh, centre, sets, sources); !added) {
+				return std::unexpected(added.error());
+			}
+			++blocks;
+		}
+		if (!options.buildings) {
+			continue;
+		}
+		for (const formats::Placement &p : block->placements) {
+			auto found = buildingModels.find(p.model);
+			if (found == buildingModels.end()) {
+				std::optional<std::pair<convert::Mesh, Set>> loaded;
+				auto modelBytes = tree.member(kBuildings, p.model);
+				if (!modelBytes) {
+					builder.notes().push_back("building " + std::to_string(p.model) + ": " + modelBytes.error().message);
+				} else if (auto m = meshOf(store, *modelBytes, false); !m) {
+					builder.notes().push_back("building " + std::to_string(p.model) + " refused: " + m.error().message);
+				} else {
+					loaded.emplace(std::move(*m), Set{});
+					if (auto read = readSet(loaded->second, std::move(*modelBytes)); !read) {
+						loaded->second.set.reset();  // no textures of its own: the area's serve
+					}
+				}
+				found = buildingModels.emplace(p.model, std::move(loaded)).first;
+			}
+			if (!found->second) {
+				continue;
+			}
+			const auto &[instance, own] = *found->second;
+			std::vector<const formats::TextureSet *> sets;
+			std::vector<std::string> sources;
+			for (const Set *s : std::array<const Set *, 3>{&own, &buildingSet, &mapSet}) {
+				if (s->set) {
+					sets.push_back(&*s->set);
+					sources.push_back(s->source);
+				}
+			}
+			const std::array<float, 3> at{centre[0] + static_cast<float>(p.position[0]) / 4096,
+										  centre[1] + static_cast<float>(p.position[1]) / 4096,
+										  centre[2] + static_cast<float>(p.position[2]) / 4096};
+			if (auto added = builder.add(instance, at, sets, sources); !added) {
+				return std::unexpected(added.error());
+			}
+			++buildings;
+		}
+	}
+	ZoneScene scene = builder.finish();
+	scene.blocks = blocks;
+	scene.buildings = buildings;
+	return scene;
+}
+
+}  // namespace pt::assets
