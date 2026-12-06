@@ -1,0 +1,204 @@
+#include "script/state.h"
+
+#include <algorithm>
+#include <format>
+#include <utility>
+
+namespace pt::script {
+
+namespace {
+
+std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
+
+constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
+constexpr std::uint32_t kVersion = 1;
+// More contexts than this in a save is damage, not a state the game reaches.
+constexpr std::uint32_t kMostContexts = 64;
+
+// FNV-1a: enough to catch damage, not meant against tampering.
+std::uint32_t checksum(std::span<const std::uint8_t> bytes) {
+	std::uint32_t hash = 2166136261u;
+	for (const std::uint8_t byte : bytes) {
+		hash = (hash ^ byte) * 16777619u;
+	}
+	return hash;
+}
+
+void put(std::vector<std::uint8_t> &out, std::uint64_t value, int bytes) {
+	for (int i = 0; i < bytes; ++i) {
+		out.push_back(static_cast<std::uint8_t>(value >> (8 * i)));
+	}
+}
+
+// Reads that fail once past the end, so a short or damaged save is refused rather than read beyond.
+struct Reader {
+	std::span<const std::uint8_t> bytes;
+	std::size_t at = 0;
+	bool past = false;
+
+	std::uint64_t get(int count) {
+		if (past || bytes.size() - at < static_cast<std::size_t>(count)) {
+			past = true;
+			return 0;
+		}
+		std::uint64_t value = 0;
+		for (int i = 0; i < count; ++i) {
+			value |= std::uint64_t{bytes[at++]} << (8 * i);
+		}
+		return value;
+	}
+};
+
+template <class State> auto slot(State &s, std::uint16_t id) -> decltype(&s.saved[0]) {
+	if (id >= firstSaved && id < firstSaved + savedCount) {
+		return &s.saved[static_cast<std::size_t>(id - firstSaved)];
+	}
+	if (id >= firstTemporary && id < firstTemporary + temporaryCount) {
+		return &s.temporary[static_cast<std::size_t>(id - firstTemporary)];
+	}
+	return nullptr;
+}
+
+// The byte and bit of a flag, or null for an id outside both ranges. Bit n % 8 of byte n / 8, low bit first.
+template <class State> auto flagByte(State &s, std::uint16_t id, std::uint8_t &bit) -> decltype(&s.flags[0]) {
+	bit = static_cast<std::uint8_t>(1u << (id % 8));
+	if (id < savedFlagCount) {
+		return &s.flags[id / 8];
+	}
+	if (id >= firstTemporaryFlag && id < firstTemporaryFlag + temporaryFlagCount) {
+		return &s.temporaryFlags[static_cast<std::size_t>(id - firstTemporaryFlag) / 8];
+	}
+	return nullptr;
+}
+
+}  // namespace
+
+Result<std::uint16_t> variable(const ScriptState &s, std::uint16_t id) {
+	const std::uint16_t *v = slot(s, id);
+	if (v == nullptr) {
+		return fail(std::format("no variable {:#x}", id));
+	}
+	return *v;
+}
+
+Result<void> setVariable(ScriptState &s, std::uint16_t id, std::uint16_t value) {
+	std::uint16_t *v = slot(s, id);
+	if (v == nullptr) {
+		return fail(std::format("no variable {:#x}", id));
+	}
+	*v = value;
+	return {};
+}
+
+Result<std::uint16_t> value(const ScriptState &s, std::uint16_t operand) {
+	if (operand < firstSaved) {
+		return operand;
+	}
+	return variable(s, operand);
+}
+
+Result<bool> flag(const ScriptState &s, std::uint16_t id) {
+	std::uint8_t bit = 0;
+	const std::uint8_t *byte = flagByte(s, id, bit);
+	if (byte == nullptr) {
+		return fail(std::format("no flag {:#x}", id));
+	}
+	return id != 0 && (*byte & bit) != 0;
+}
+
+Result<void> setFlag(ScriptState &s, std::uint16_t id, bool on) {
+	std::uint8_t bit = 0;
+	std::uint8_t *byte = flagByte(s, id, bit);
+	if (byte == nullptr) {
+		return fail(std::format("no flag {:#x}", id));
+	}
+	if (id == 0) {
+		return {};
+	}
+	*byte = static_cast<std::uint8_t>(on ? *byte | bit : *byte & ~bit);
+	return {};
+}
+
+std::vector<std::uint8_t> save(const ScriptState &s) {
+	std::vector<std::uint8_t> out(kMagic.begin(), kMagic.end());
+	put(out, kVersion, 4);
+	for (const std::uint16_t v : s.saved) {
+		put(out, v, 2);
+	}
+	for (const std::uint16_t v : s.temporary) {
+		put(out, v, 2);
+	}
+	out.insert(out.end(), s.flags.begin(), s.flags.end());
+	out.insert(out.end(), s.temporaryFlags.begin(), s.temporaryFlags.end());
+	put(out, s.contexts.size(), 4);
+	for (const Context &c : s.contexts) {
+		put(out, c.file, 2);
+		put(out, c.messages, 2);
+		put(out, c.entry, 2);
+		put(out, c.position, 4);
+		put(out, static_cast<std::uint8_t>(c.compare), 1);
+		put(out, c.wait, 2);
+		put(out, c.stack.size(), 1);
+		for (const std::uint32_t r : c.stack) {
+			put(out, r, 4);
+		}
+	}
+	put(out, checksum(out), 4);
+	return out;
+}
+
+Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
+	if (bytes.size() < 12 || !std::equal(kMagic.begin(), kMagic.end(), bytes.begin())) {
+		return fail("not a script state");
+	}
+	const auto body = bytes.first(bytes.size() - 4);
+	Reader end{bytes, bytes.size() - 4};
+	if (end.get(4) != checksum(body)) {
+		return fail("the script state is damaged");
+	}
+	Reader r{body, 4};
+	if (r.get(4) != kVersion) {
+		return fail("a script state of another version");
+	}
+	ScriptState s;
+	for (std::uint16_t &v : s.saved) {
+		v = static_cast<std::uint16_t>(r.get(2));
+	}
+	for (std::uint16_t &v : s.temporary) {
+		v = static_cast<std::uint16_t>(r.get(2));
+	}
+	for (std::uint8_t &b : s.flags) {
+		b = static_cast<std::uint8_t>(r.get(1));
+	}
+	for (std::uint8_t &b : s.temporaryFlags) {
+		b = static_cast<std::uint8_t>(r.get(1));
+	}
+	const auto count = r.get(4);
+	if (count > kMostContexts) {
+		return fail(std::format("the script state has {} contexts", count));
+	}
+	for (std::uint64_t i = 0; i < count && !r.past; ++i) {
+		Context c;
+		c.file = static_cast<std::uint16_t>(r.get(2));
+		c.messages = static_cast<std::uint16_t>(r.get(2));
+		c.entry = static_cast<std::uint16_t>(r.get(2));
+		c.position = static_cast<std::uint32_t>(r.get(4));
+		const auto compare = r.get(1);
+		c.wait = static_cast<std::uint16_t>(r.get(2));
+		const auto depth = r.get(1);
+		if (compare > 2 || depth > callDepth) {
+			return fail("the script state has a comparison or a call stack out of range");
+		}
+		c.compare = static_cast<Compare>(compare);
+		for (std::uint64_t d = 0; d < depth; ++d) {
+			c.stack.push_back(static_cast<std::uint32_t>(r.get(4)));
+		}
+		s.contexts.push_back(std::move(c));
+	}
+	if (r.past || r.at != body.size()) {
+		return fail("the script state has the wrong length");
+	}
+	return s;
+}
+
+}  // namespace pt::script

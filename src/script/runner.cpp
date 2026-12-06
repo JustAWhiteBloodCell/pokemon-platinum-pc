@@ -1,0 +1,202 @@
+#include "script/runner.h"
+
+#include <algorithm>
+#include <format>
+#include <utility>
+
+namespace pt::script {
+
+namespace {
+
+std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
+
+constexpr std::uint16_t entryEnd = 0xFD13;
+
+}  // namespace
+
+Result<std::uint8_t> Machine::u8() {
+	Context &c = context();
+	if (!rom::fits(file_, c.position, 1)) {
+		return fail("operand past the end of the file");
+	}
+	return file_[c.position++];
+}
+
+Result<std::uint16_t> Machine::u16() {
+	Context &c = context();
+	if (!rom::fits(file_, c.position, 2)) {
+		return fail("operand past the end of the file");
+	}
+	const std::uint16_t v = rom::le16(file_, c.position);
+	c.position += 2;
+	return v;
+}
+
+Result<std::int32_t> Machine::s32() {
+	Context &c = context();
+	if (!rom::fits(file_, c.position, 4)) {
+		return fail("operand past the end of the file");
+	}
+	const auto v = static_cast<std::int32_t>(rom::le32(file_, c.position));
+	c.position += 4;
+	return v;
+}
+
+Result<void> Machine::jump(std::int32_t relative) {
+	Context &c = context();
+	const std::int64_t target = std::int64_t{c.position} + relative;
+	// A target must leave room for a command word.
+	if (target < 0 || target + 2 > static_cast<std::int64_t>(file_.size())) {
+		return fail(std::format("jump to {} outside the file", target));
+	}
+	c.position = static_cast<std::uint32_t>(target);
+	return {};
+}
+
+Result<void> Machine::call(std::int32_t relative) {
+	Context &c = context();
+	// The game refuses the push of a full stack and jumps anyway, so its return would go astray; here it is an error.
+	if (c.stack.size() >= callDepth) {
+		return fail("call stack full");
+	}
+	const std::uint32_t from = c.position;
+	if (auto j = jump(relative); !j) {
+		return j;
+	}
+	c.stack.push_back(from);
+	return {};
+}
+
+Result<void> Machine::back() {
+	Context &c = context();
+	if (c.stack.empty()) {
+		return fail("return with no call to return to");
+	}
+	c.position = c.stack.back();
+	c.stack.pop_back();
+	return {};
+}
+
+void Commands::set(std::uint16_t id, Meaning meaning) {
+	if (id < table_.size()) {
+		table_[id] = std::move(meaning);
+	}
+}
+
+const Commands::Meaning *Commands::find(std::uint16_t id) const {
+	return id < table_.size() && table_[id] ? &table_[id] : nullptr;
+}
+
+std::vector<std::uint16_t> Commands::known() const {
+	std::vector<std::uint16_t> out;
+	for (std::size_t id = 0; id < table_.size(); ++id) {
+		if (table_[id]) {
+			out.push_back(static_cast<std::uint16_t>(id));
+		}
+	}
+	return out;
+}
+
+Result<void> start(ScriptState &state, const Files &files, const formats::ScriptRef &ref) {
+	auto bytes = files(ref.file);
+	if (!bytes) {
+		return fail(std::format("script file {}: {}", ref.file, bytes.error().message));
+	}
+	// Only the entry table is read: the commands are checked as they run. Entries are 4-byte offsets, each from its
+	// own end, up to the end mark or the first script (game-scripts.md), as readScriptFile reads them.
+	const rom::Bytes data = *bytes;
+	std::size_t at = 0, first = data.size(), position = 0;
+	for (std::size_t n = 0;; ++n) {
+		if (!rom::fits(data, at, 2) || rom::le16(data, at) == entryEnd || at >= first || !rom::fits(data, at, 4)) {
+			return fail(std::format("script file {} has no entry {}", ref.file, ref.entry));
+		}
+		const std::int64_t target = static_cast<std::int64_t>(at) + 4 + static_cast<std::int32_t>(rom::le32(data, at));
+		if (target < 0 || target >= static_cast<std::int64_t>(data.size())) {
+			return fail(std::format("script file {}: entry {} outside the file", ref.file, n));
+		}
+		first = std::min(first, static_cast<std::size_t>(target));
+		if (n == ref.entry) {
+			position = static_cast<std::size_t>(target);
+			break;
+		}
+		at += 4;
+	}
+	Context c;
+	c.file = ref.file;
+	c.messages = ref.messages;
+	c.entry = ref.entry;
+	c.position = static_cast<std::uint32_t>(position);
+	state.contexts.push_back(std::move(c));
+	return {};
+}
+
+Result<Flow> run(ScriptState &state, const Commands &commands, std::size_t index, rom::Bytes file, std::size_t limit) {
+	if (index >= state.contexts.size()) {
+		return fail(std::format("no context {}", index));
+	}
+	for (std::size_t n = 0; n < limit; ++n) {
+		const std::uint32_t at = state.contexts[index].position;
+		const std::uint16_t fileId = state.contexts[index].file, entry = state.contexts[index].entry;
+		const auto where = [&] { return std::format("script file {} entry {} at {:#x}", fileId, entry, at); };
+		if (!rom::fits(file, at, 2)) {
+			return fail(std::format("{}: past the end of the file", where()));
+		}
+		const std::uint16_t id = rom::le16(file, at);
+		const Commands::Meaning *meaning = commands.find(id);
+		if (meaning == nullptr) {
+			// Unknown, or past the game's table: either way nothing can run it.
+			return std::unexpected(Error{std::format("{}: command {} has no known meaning", where(), id), id, true});
+		}
+		state.contexts[index].position = at + 2;
+		Machine m(state, index, file, id);
+		auto flow = (*meaning)(m);
+		if (!flow) {
+			state.contexts[index].position = at;
+			Error e = std::move(flow.error());
+			e.message = std::format("{}: command {}: {}", where(), id, e.message);
+			e.command = id;
+			return std::unexpected(std::move(e));
+		}
+		if (*flow != Flow::Continue) {
+			return *flow;
+		}
+	}
+	const Context &c = state.contexts[index];
+	return fail(std::format("script file {} entry {}: more than {} commands without yielding", c.file, c.entry, limit));
+}
+
+Result<void> step(ScriptState &state, const Commands &commands, const Files &files, std::size_t limit) {
+	std::vector<bool> ended(state.contexts.size(), false);
+	Result<void> out;
+	for (std::size_t i = 0; i < state.contexts.size() && out; ++i) {
+		Context &c = state.contexts[i];
+		if (c.wait > 0) {
+			--c.wait;
+			continue;
+		}
+		auto bytes = files(c.file);
+		if (!bytes) {
+			out = fail(std::format("script file {}: {}", c.file, bytes.error().message));
+			break;
+		}
+		auto flow = run(state, commands, i, *bytes, limit);
+		if (!flow) {
+			out = std::unexpected(std::move(flow.error()));
+		} else {
+			// A meaning may have started contexts after this one.
+			ended.resize(state.contexts.size(), false);
+			ended[i] = *flow == Flow::End;
+		}
+	}
+	ended.resize(state.contexts.size(), false);
+	std::size_t keep = 0;
+	for (std::size_t i = 0; i < state.contexts.size(); ++i) {
+		if (!ended[i]) {
+			state.contexts[keep++] = std::move(state.contexts[i]);
+		}
+	}
+	state.contexts.resize(keep);
+	return out;
+}
+
+}  // namespace pt::script

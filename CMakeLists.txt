@@ -92,6 +92,12 @@ add_test(NAME event COMMAND event_test)
 add_executable(gamescript_test tests/gamescript_test.cpp)
 target_link_libraries(gamescript_test PRIVATE pt_events pt_fs)
 add_test(NAME gamescript COMMAND gamescript_test)
+# Running the game's scripts: contexts, variables, flags and command meanings (docs/design/script-runner.md).
+add_library(pt_script STATIC src/script/state.cpp src/script/runner.cpp src/script/commands.cpp)
+target_link_libraries(pt_script PUBLIC pt_events)
+add_executable(script_test tests/script_test.cpp)
+target_link_libraries(script_test PRIVATE pt_script pt_fs)
+add_test(NAME script COMMAND script_test)
 
 # Moves, items, the type table, trainers and their parties, and battle scripts (docs/re/moves.md, items.md,
 # trainers.md, battle-scripts.md).

@@ -76,7 +76,7 @@ as a signed offset from the end of the command, always lands on a command or a m
 | 94 | 2: a person, 4: offset | Give a movement list to a person (`likely`: the target is always a movement list) |
 | 461 | 6, then 4: offset | Its target is commands, the next command too (guess: start another script beside this one) |
 
-What a condition byte tests is a `guess`: a comparison result left by an earlier command.
+What a condition byte tests is in [Variables and flags](#variables-and-flags).
 
 Commands that cannot be reached from any entry are counted, and checked to decode, but nothing runs them. That is
 4,863 bytes of commands, often a lone end after a jump, and 2,128 bytes of movement lists.
@@ -109,18 +109,58 @@ compares them with `numberRanges` in `gamescript.cpp`).
 Every script number in an event or a level script names an existing entry, except one (`confirmed` in
 [events.md](events.md)).
 
-## Variables
+## Variables and flags
 
-Many operands go through one lookup (ARM9 0x0203F118, read from the code, `likely`):
+Read from the handlers in the command table and the helpers they call, without running them: `likely` until a harness
+run changes memory and sees the predicted effect (question 2).
+
+**Lookup.** An operand that may name a variable goes through one lookup (ARM9 0x0203F118):
 
 | Operand | Is |
 |---|---|
-| below 0x4000 | a plain number |
-| 0x4000-0x7FFF | a saved variable, kept in the save data |
-| 0x8000 and up | a temporary variable, kept with the running scripts |
+| below 0x4000 | not a variable: the lookup gives nothing |
+| 0x4000-0x411F | one of 288 saved variables, 2 bytes each in the save data; a higher id calls what is likely an assertion |
+| 0x8000-0x800D | one of 14 temporaries, fields of the running scripts' shared environment (ids map to its fields 41-54) |
 
-A second helper returns the variable's value, or for a plain number the number itself. Which operands of which
-commands go through it is not listed yet. **Flags** are not found yet: no command has been shown to test or set one.
+A second helper (0x0203F150) gives a variable's value, or for an operand below 0x4000 the operand itself.
+
+**Flags** are bits, flag *n* at bit *n* mod 8 of byte *n* / 8, low bit first. Flag 0 is no flag: it reads clear and
+setting it does nothing. 1-2911 live in 364 bytes right after the 288 saved variables, in the same block (a higher id
+below 0x4000 calls the same likely assertion); 0x4000-0x403F are 64 temporary flags in 8 bytes of RAM outside the save.
+
+**Comparisons** leave a result in the running script's context: 0 if the first value is less, 1 if equal, 2 if
+greater, unsigned. The condition byte of 28 and 29 picks a row of a 6-by-3 table of yes or no beside the command
+table (ARM9 0x020EABA6), indexed by that result:
+
+| Condition | Goes when |
+|---|---|
+| 0 | less |
+| 1 | equal |
+| 2 | greater |
+| 3 | less or equal |
+| 4 | greater or equal |
+| 5 | not equal |
+
+**Commands** (operands are 2 bytes each):
+
+| Id | Operands | Does |
+|---|---|---|
+| 17 | variable, number | Compare the variable with the number as it stands (not looked up) |
+| 18 | variable, variable | Compare two variables |
+| 30, 31 | flag | Set, clear the flag |
+| 32 | flag | Test the flag: the comparison result becomes 1 if set, else 0 |
+| 35, 36, 37 | value | As 30, 31, 32 on flag 1360 + the value (looked up) |
+| 38, 39 | variable, value | Add, subtract the value (looked up); the result is kept to 16 bits |
+| 40 | variable, number | Set the variable to the number as it stands |
+| 41 | variable, variable | Copy the second into the first |
+| 42 | variable, value | Set the variable to the value (looked up) |
+
+**Calls** keep their return positions in the context, at most 19: a call with the stack full jumps without keeping
+its return. A return with nothing kept is not checked by the game.
+
+**Waiting.** A command that must wait marks its context as waiting and leaves a check function in it (helper ARM9
+0x0203E764); the context runs again once the check says so. Which commands do this is visible from their handlers;
+what each waits for is not known.
 
 ## In the engine
 
@@ -133,15 +173,34 @@ commands go through it is not listed yet. **Flags** are not found yet: no comman
 
 `tests/gamescript_test.cpp` builds files in the test. With `PT_ROM` set, it also walks every command file of the ROM.
 
+`src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
+Variables and flags. Run from a fresh state, of the 4,079 entries of the ROM's command files 289 end, and 3,790 stop
+at a command with no meaning yet (83 different commands). The commands that stop the most entries:
+
+| Command | Entries stopped | Seen in its handler |
+|---|---|---|
+| 73 | 2,754 | One value; passes it to one routine and goes on (guess: play a sound) |
+| 75 | 284 | One value; then waits |
+| 96 | 263 | No operands; reads the field, then waits |
+| 54 | 147 | Two 2-byte operands; text and window routines (guess: a message box) |
+| 188 | 32 | Four 2-byte operands |
+| 55 | 25 | One 2-byte operand |
+| 20 | 20 | One 2-byte operand; then waits |
+| 645 | 20 | Two values |
+| 44 | 14 | One byte; then waits |
+| 568 | 13 | A value and a variable |
+
+`script_test` prints the full list.
+
 ## Harness questions
 
-1. What each command does. Start with the most used commands reached from entries: 17 (4,983 uses, 4 bytes;
-   guess: compare a variable with a value, setting what 28 and 29 test), 44 (4,766 uses, one byte; guess: show
-   message *n* of the script's bank), 52 and 97 (no operands, 2,988 and 2,608 uses; guess: wait for a button, close
-   the box).
-2. What the condition byte of 28 and 29 tests, and which commands set the result it reads.
+1. What each command does, in the order of the runner's table in [In the engine](#in-the-engine): the commands that
+   stop the most scripts first (73, 75, 96, 54, ...). Also 44 (4,766 uses, one byte; guess: show message *n* of the
+   script's bank) and 52 and 97 (no operands, 2,988 and 2,608 uses; guess: wait for a button, close the box).
+2. Confirm [Variables and flags](#variables-and-flags): set a variable or a flag in memory before a script that
+   tests it, and see the branch it takes; run 38-42 and read the variable back; check the sizes at their edges.
 3. Command 461: does its target run beside the calling script?
 4. Level script types 1-4: when each runs.
-5. Where flags live and which commands read or write them. A person's word 8 is a likely flag (events.md).
+5. Which flag a person's word 8 names (events.md), and where in the save the flag and variable bytes are.
 6. The movement actions (0-153) and counts.
 7. The fallback file for script number 0.

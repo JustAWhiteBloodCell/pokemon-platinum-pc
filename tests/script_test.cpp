@@ -1,0 +1,487 @@
+// The script runner on scripts built here; and, when PT_ROM names the player's ROM, every entry of every script file
+// run until it ends or stops, with the commands that stop the most listed (docs/design/script-runner.md, Coverage).
+
+#include <algorithm>
+#include <cstdlib>
+#include <map>
+
+#include "fs/tree.h"
+#include "rom_fixture.h"
+#include "script/runner.h"
+
+using namespace pt;
+using test::Blob;
+
+namespace {
+
+namespace cmd = formats::command;
+
+// Command ids of the meanings commands.cpp knows, as the scripts here use them.
+constexpr std::uint16_t compareNumber = 17, compareVariables = 18, setFlag = 30, clearFlag = 31, testFlag = 32,
+						setFlagAt = 35, testFlagAt = 37, add = 38, subtract = 39, setNumber = 40, copy = 41,
+						setValue = 42;
+// A command with no meaning yet.
+constexpr std::uint16_t unknown = 44;
+
+// A script file under construction: entries first, then commands, with labels patched once known.
+struct Builder {
+	Blob b;
+	std::vector<std::size_t> entrySlots;
+	std::map<std::size_t, std::string> fixups;  // offset of a 4-byte relative operand -> label
+	std::map<std::string, std::size_t> labels;
+
+	explicit Builder(std::size_t entries) {
+		for (std::size_t i = 0; i < entries; ++i) {
+			entrySlots.push_back(b.size());
+			test::append32(b, 0);
+		}
+		test::append16(b, 0xFD13);
+	}
+	void entry(std::size_t i) { test::put32(b, entrySlots[i], static_cast<std::uint32_t>(b.size() - entrySlots[i] - 4)); }
+	void label(const std::string &name) { labels[name] = b.size(); }
+	Builder &op(std::uint16_t id) {
+		test::append16(b, id);
+		return *this;
+	}
+	Builder &u8(std::uint8_t v) {
+		b.push_back(v);
+		return *this;
+	}
+	Builder &u16(std::uint16_t v) {
+		test::append16(b, v);
+		return *this;
+	}
+	Builder &to(const std::string &name) {
+		fixups[b.size()] = name;
+		test::append32(b, 0);
+		return *this;
+	}
+	Blob done() {
+		for (const auto &[at, name] : fixups) {
+			test::put32(b, at, static_cast<std::uint32_t>(static_cast<std::int64_t>(labels.at(name)) -
+															static_cast<std::int64_t>(at + 4)));
+		}
+		return b;
+	}
+};
+
+script::Files one(const Blob &file) {
+	return [&file](std::uint16_t n) -> rom::Result<rom::Bytes> {
+		if (n != 0) {
+			return std::unexpected(rom::Error{"no such file"});
+		}
+		return rom::Bytes(file);
+	};
+}
+
+// Starts entry `entry` of `file` on `s` and steps until no context is left, or the first error.
+script::Result<void> runAll(script::ScriptState &s, const Blob &file, std::uint16_t entry = 0,
+							const script::Commands &commands = script::Commands::engine()) {
+	if (auto r = script::start(s, one(file), {0, 0, entry}); !r) {
+		return r;
+	}
+	for (int frame = 0; frame < 100 && !s.contexts.empty(); ++frame) {
+		if (auto r = script::step(s, commands, one(file)); !r) {
+			return r;
+		}
+	}
+	return {};
+}
+
+void variablesAndFlags() {
+	script::ScriptState s;
+	PT_CHECK(script::setVariable(s, 0x4000, 7));
+	PT_CHECK(script::setVariable(s, 0x411F, 8));
+	PT_CHECK(script::setVariable(s, 0x800D, 9));
+	PT_CHECK(!script::setVariable(s, 0x4120, 1));
+	PT_CHECK(!script::setVariable(s, 0x800E, 1));
+	PT_CHECK(!script::setVariable(s, 0x3FFF, 1));
+	PT_CHECK(script::variable(s, 0x4000) == 7 && script::variable(s, 0x800D) == 9);
+	PT_CHECK(script::value(s, 0x3FFF) == 0x3FFF && script::value(s, 0x411F) == 8);
+	PT_CHECK(!script::value(s, 0x7000));
+
+	PT_CHECK(script::setFlag(s, 0, true));
+	PT_CHECK(script::flag(s, 0) == false);
+	PT_CHECK(script::setFlag(s, 2911, true) && script::flag(s, 2911) == true);
+	PT_CHECK(script::setFlag(s, 0x403F, true) && script::flag(s, 0x403F) == true);
+	PT_CHECK(script::flag(s, 0x403E) == false);
+	PT_CHECK(script::setFlag(s, 0x403F, false) && script::flag(s, 0x403F) == false);
+	PT_CHECK(!script::setFlag(s, 2912, true) && !script::flag(s, 0x4040));
+}
+
+void saveAndLoad() {
+	script::ScriptState s;
+	PT_CHECK(script::setVariable(s, 0x4005, 1234));
+	PT_CHECK(script::setVariable(s, 0x8003, 77));
+	PT_CHECK(script::setFlag(s, 100, true));
+	PT_CHECK(script::setFlag(s, 0x4001, true));
+	script::Context c;
+	c.file = 3;
+	c.messages = 4;
+	c.entry = 5;
+	c.position = 0x123;
+	c.stack = {10, 20};
+	c.compare = script::Compare::Greater;
+	c.wait = 6;
+	s.contexts = {c, script::Context{}};
+	auto bytes = script::save(s);
+	auto back = script::load(bytes);
+	PT_CHECK(back && *back == s);
+
+	for (std::size_t cut = 0; cut < bytes.size(); cut += 7) {
+		PT_CHECK(!script::load(std::span(bytes).first(cut)));
+	}
+	auto damaged = bytes;
+	damaged[20] ^= 1;
+	PT_CHECK(!script::load(damaged));
+	auto other = bytes;
+	other[4] = 9;  // another version, with a checksum that matches it
+	std::uint32_t h = 2166136261u;
+	for (std::size_t i = 0; i + 4 < other.size(); ++i) {
+		h = (h ^ other[i]) * 16777619u;
+	}
+	test::put32(other, other.size() - 4, h);
+	PT_CHECK(!script::load(other));
+}
+
+// Variables, a comparison, a jump-if, flags, a call-if into a subroutine and back.
+void flow() {
+	Builder f(2);
+	f.entry(0);
+	f.op(setNumber).u16(0x4000).u16(5);
+	f.op(setNumber).u16(0x4001).u16(3);
+	f.op(add).u16(0x4000).u16(0x4001);  // 8
+	f.op(add).u16(0x4000).u16(2);  // 10: a plain number
+	f.op(subtract).u16(0x4000).u16(1);  // 9
+	f.op(compareNumber).u16(0x4000).u16(9);
+	f.op(cmd::jumpIf).u8(1).to("equal");
+	f.op(cmd::end);
+	f.label("equal");
+	f.op(setFlag).u16(7);
+	f.op(testFlag).u16(7);
+	f.op(cmd::callIf).u8(1).to("sub");
+	f.op(clearFlag).u16(7);
+	f.op(compareVariables).u16(0x4000).u16(0x8000);
+	f.op(cmd::jumpIf).u8(5).to("wrong");  // not equal: the subroutine made them equal
+	f.op(cmd::jump).to("last");
+	f.label("wrong");
+	f.op(setNumber).u16(0x4002).u16(1);
+	f.label("last");
+	f.op(cmd::end);
+	f.label("sub");
+	f.op(setValue).u16(0x8000).u16(0x4000);
+	f.op(copy).u16(0x8001).u16(0x8000);
+	f.op(cmd::back);
+	f.entry(1);
+	f.op(setFlagAt).u16(0x4001);  // flag 1360 + 3
+	f.op(testFlagAt).u16(3);
+	f.op(cmd::end);
+	const Blob file = f.done();
+
+	script::ScriptState s;
+	auto r = runAll(s, file);
+	PT_CHECK(r);
+	if (!r) {
+		std::fprintf(stderr, "flow: %s\n", r.error().message.c_str());
+	}
+	PT_CHECK(s.contexts.empty());
+	PT_CHECK(script::variable(s, 0x4000) == 9 && script::variable(s, 0x8000) == 9 && script::variable(s, 0x8001) == 9);
+	PT_CHECK(script::variable(s, 0x4002) == 0);
+	PT_CHECK(script::flag(s, 7) == false);
+
+	PT_CHECK(script::start(s, one(file), {0, 0, 1}));
+	auto commands = script::Commands::engine();
+	PT_CHECK(script::run(s, commands, 0, file) == script::Flow::End);
+	PT_CHECK(script::flag(s, 1363) == true && s.contexts[0].compare == script::Compare::Equal);
+
+	// Each condition against each comparison result.
+	const std::uint8_t expect[6][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}, {1, 1, 0}, {0, 1, 1}, {1, 0, 1}};
+	for (std::uint8_t cond = 0; cond < 6; ++cond) {
+		for (std::uint16_t v = 4; v <= 6; ++v) {
+			Builder g(1);
+			g.entry(0);
+			g.op(setNumber).u16(0x4000).u16(v);
+			g.op(compareNumber).u16(0x4000).u16(5);
+			g.op(cmd::jumpIf).u8(cond).to("taken");
+			g.op(cmd::end);
+			g.label("taken");
+			g.op(setNumber).u16(0x4001).u16(1);
+			g.op(cmd::end);
+			const Blob gf = g.done();
+			script::ScriptState t;
+			PT_CHECK(runAll(t, gf));
+			PT_CHECK(script::variable(t, 0x4001) == expect[cond][v - 4]);
+		}
+	}
+
+	// Subtraction wraps at 16 bits.
+	Builder w(1);
+	w.entry(0);
+	w.op(subtract).u16(0x4000).u16(1);
+	w.op(cmd::end);
+	const Blob wf = w.done();
+	script::ScriptState t;
+	PT_CHECK(runAll(t, wf));
+	PT_CHECK(script::variable(t, 0x4000) == 0xFFFF);
+}
+
+// Every way a script can stop with an error, each naming what went wrong.
+void errors() {
+	const auto stops = [](Builder f, std::uint16_t command, bool isUnknown) {
+		const Blob file = f.done();
+		// start() walks the file first and refuses most of these, so the context is made by hand, at entry 0, to
+		// reach the runner's own checks.
+		script::ScriptState s;
+		script::Context at;
+		at.position = 6;
+		s.contexts.push_back(at);
+		script::Result<void> r;
+		for (int frame = 0; frame < 4 && r && !s.contexts.empty(); ++frame)
+			r = script::step(s, script::Commands::engine(), one(file));
+		PT_CHECK(!r);
+		if (!r) {
+			PT_CHECK(r.error().command == command && r.error().unknown == isUnknown);
+			PT_CHECK(r.error().message.contains(std::to_string(command)));
+		}
+		return s;
+	};
+
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(setNumber).u16(0x4000).u16(1);
+		f.op(unknown).u8(0);
+		f.op(cmd::end);
+		auto s = stops(f, unknown, true);
+		// The context stays, at the unknown command, after what ran before it.
+		PT_CHECK(s.contexts.size() == 1 && s.contexts[0].position == 6 + 6);
+		PT_CHECK(script::variable(s, 0x4000) == 1);
+	}
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(static_cast<std::uint16_t>(cmd::count));  // past the game's table
+		stops(f, static_cast<std::uint16_t>(cmd::count), true);
+	}
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(cmd::jump);
+		test::append32(f.b, 0x1000);
+		stops(f, cmd::jump, false);
+	}
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(cmd::back);
+		stops(f, cmd::back, false);
+	}
+	{
+		Builder f(1);
+		f.entry(0);
+		f.label("again");
+		f.op(cmd::call).to("again");  // calls itself until the stack is full
+		stops(f, cmd::call, false);
+	}
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(cmd::jumpIf).u8(6).to("x");
+		f.label("x");
+		f.op(cmd::end);
+		stops(f, cmd::jumpIf, false);
+	}
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(compareNumber).u16(0x100).u16(1);  // a number where a variable must be
+		f.op(cmd::end);
+		stops(f, compareNumber, false);
+	}
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(setFlag).u16(3000);  // between the saved and the temporary flags
+		f.op(cmd::end);
+		stops(f, setFlag, false);
+	}
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(setNumber).u16(0x4000);  // its last operand cut off
+		stops(f, setNumber, false);
+	}
+	{
+		// A loop that never yields fails at the frame's limit.
+		Builder f(1);
+		f.entry(0);
+		f.label("top");
+		f.op(cmd::jump).to("top");
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}));
+		auto r = script::step(s, script::Commands::engine(), one(file));
+		PT_CHECK(!r && r.error().message.contains("without yielding"));
+	}
+	{
+		script::ScriptState s;
+		Builder f(1);
+		f.entry(0);
+		f.op(cmd::end);
+		const Blob file = f.done();
+		PT_CHECK(!script::start(s, one(file), {0, 0, 1}));
+		PT_CHECK(!script::start(s, one(file), {1, 0, 0}));
+		PT_CHECK(s.contexts.empty());
+	}
+}
+
+// A meaning set beside the engine's that yields and waits: the context sits out its frames, others run.
+void waits() {
+	constexpr std::uint16_t pause = 600;
+	auto commands = script::Commands::engine();
+	commands.set(pause, [](script::Machine &m) -> script::Result<script::Flow> {
+		auto frames = m.u16();
+		if (!frames) {
+			return std::unexpected(frames.error());
+		}
+		m.context().wait = *frames;
+		return script::Flow::Yield;
+	});
+	PT_CHECK(std::ranges::contains(commands.known(), pause));
+	PT_CHECK(!std::ranges::contains(script::Commands::engine().known(), pause));
+
+	Builder g(2);
+	g.entry(0);
+	g.op(pause).u16(2);
+	g.op(setNumber).u16(0x4000).u16(1);
+	g.op(cmd::end);
+	g.entry(1);
+	g.label("top");
+	g.op(add).u16(0x4001).u16(1);
+	g.op(compareNumber).u16(0x4001).u16(4);
+	g.op(cmd::jumpIf).u8(1).to("out");
+	g.op(pause).u16(0);
+	g.op(cmd::jump).to("top");
+	g.label("out");
+	g.op(cmd::end);
+	const Blob file = g.done();
+
+	script::ScriptState s;
+	PT_CHECK(script::start(s, one(file), {0, 0, 0}));
+	PT_CHECK(script::start(s, one(file), {0, 0, 1}));
+	std::vector<std::pair<std::uint16_t, std::uint16_t>> seen;
+	for (int frame = 0; frame < 6; ++frame) {
+		PT_CHECK(script::step(s, commands, one(file)));
+		seen.emplace_back(*script::variable(s, 0x4000), *script::variable(s, 0x4001));
+	}
+	// Frame 0: entry 0 pauses for 2; entry 1 adds once and yields. Frames 1-2: entry 0 waits. Frame 3: it ends.
+	const std::vector<std::pair<std::uint16_t, std::uint16_t>> expect = {{0, 1}, {0, 2}, {0, 3}, {1, 4}, {1, 4}, {1, 4}};
+	PT_CHECK(seen == expect);
+	PT_CHECK(s.contexts.empty());
+}
+
+// The same state and the same scripts give the same next state, byte for byte.
+void deterministic() {
+	Builder f(1);
+	f.entry(0);
+	f.op(setNumber).u16(0x4000).u16(3);
+	f.op(cmd::call).to("sub");
+	f.op(cmd::end);
+	f.label("sub");
+	f.op(add).u16(0x4000).u16(0x4000);
+	f.op(cmd::back);
+	const Blob file = f.done();
+	script::ScriptState a, b;
+	PT_CHECK(runAll(a, file) && runAll(b, file));
+	PT_CHECK(script::save(a) == script::save(b));
+	PT_CHECK(script::variable(a, 0x4000) == 6);
+}
+
+// Every entry of every command file, on a fresh state, until it ends or stops; which commands stop the most.
+void playersRom() {
+	const char *path = std::getenv("PT_ROM");
+	if (path == nullptr) {
+		std::printf("script_test: PT_ROM not set, the player's ROM is not run\n");
+		return;
+	}
+	auto image = rom::Image::load(path);
+	PT_CHECK(image.has_value());
+	if (!image)
+		return;
+	fs::Tree tree(*image);
+	auto archive = tree.archive("fielddata/script/scr_seq.narc");
+	PT_CHECK(archive.has_value());
+	if (!archive)
+		return;
+	const script::Files files = [&](std::uint16_t n) -> rom::Result<rom::Bytes> {
+		auto m = archive->member(n);
+		if (!m) {
+			return std::unexpected(rom::Error{m.error().message});
+		}
+		return *m;
+	};
+	const auto commands = script::Commands::engine();
+	std::map<std::uint16_t, std::size_t> blocking;  // command -> scripts it stopped
+	std::map<std::string, std::size_t> otherErrors;
+	std::size_t scripts = 0, ended = 0;
+	for (std::size_t i = 0; i < archive->size(); ++i) {
+		auto m = archive->member(i);
+		if (!m)
+			continue;
+		auto file = formats::readScriptFile(*m);
+		if (!file)
+			continue;  // a level script file, or empty
+		for (std::size_t e = 0; e < file->entries.size(); ++e) {
+			++scripts;
+			script::ScriptState s;
+			PT_CHECK(script::start(s, files, {static_cast<std::uint16_t>(i), 0, static_cast<std::uint16_t>(e)}));
+			script::Result<void> r;
+			for (int frame = 0; frame < 16 && r && !s.contexts.empty(); ++frame)
+				r = script::step(s, commands, files);
+			if (r && s.contexts.empty()) {
+				++ended;
+			} else if (!r && r.error().unknown) {
+				++blocking[r.error().command];
+			} else if (!r) {
+				// Keep the kind of error, not where it happened.
+				const auto &msg = r.error().message;
+				const auto colon = msg.rfind(": ");
+				++otherErrors[colon == std::string::npos ? msg : msg.substr(colon + 2)];
+			}
+		}
+	}
+	std::vector<std::pair<std::size_t, std::uint16_t>> order;
+	for (const auto &[command, n] : blocking)
+		order.emplace_back(n, command);
+	std::ranges::sort(order, [](const auto &a, const auto &b) { return a.first != b.first ? a.first > b.first : a.second < b.second; });
+
+	std::size_t blocked = 0;
+	for (const auto &[n, command] : order)
+		blocked += n;
+	std::size_t others = 0;
+	for (const auto &[what, n] : otherErrors)
+		others += n;
+	PT_CHECK(scripts > 0 && ended + blocked + others == scripts);
+	std::printf("script_test: player's ROM: %zu scripts, %zu end, %zu stop on an unknown command (%zu commands), "
+				"%zu stop on another error\n",
+				scripts, ended, blocked, order.size(), others);
+	std::printf("script_test: commands that stop the most scripts:");
+	for (std::size_t k = 0; k < order.size() && k < 25; ++k)
+		std::printf(" %u (%zu)", order[k].second, order[k].first);
+	std::printf("\n");
+	for (const auto &[what, n] : otherErrors)
+		std::printf("script_test: %zu stop with: %s\n", n, what.c_str());
+}
+
+}  // namespace
+
+int main() {
+	variablesAndFlags();
+	saveAndLoad();
+	flow();
+	errors();
+	waits();
+	deterministic();
+	playersRom();
+	return test::finish("script_test");
+}

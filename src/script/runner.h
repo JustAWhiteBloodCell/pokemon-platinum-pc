@@ -1,0 +1,86 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <functional>
+#include <vector>
+
+#include "formats/gamescript.h"
+#include "rom/bytes.h"
+#include "rom/rom.h"
+#include "script/state.h"
+
+// Runs the game's scripts over a ScriptState (docs/design/script-runner.md). Commands come from the script files'
+// bytes; what each does comes from a table of meanings. A command with no meaning stops its script with an error that
+// names it.
+namespace pt::script {
+
+// The bytes of member `file` of scr_seq.narc. They must not change while scripts run.
+using Files = std::function<rom::Result<rom::Bytes>(std::uint16_t file)>;
+
+// What a command leaves its script to do next.
+enum class Flow : std::uint8_t {
+	Continue,  // the next command, this frame
+	Yield,  // nothing more this frame (the context's wait may hold it longer)
+	End,  // the script is over
+};
+
+// One command being run: its operands, read in order, and the state it may change.
+class Machine {
+public:
+	Machine(ScriptState &state, std::size_t context, rom::Bytes file, std::uint16_t command)
+		: state_(state), context_(context), file_(file), command_(command) {}
+
+	ScriptState &state() { return state_; }
+	Context &context() { return state_.contexts[context_]; }
+	std::uint16_t command() const { return command_; }
+
+	Result<std::uint8_t> u8();
+	Result<std::uint16_t> u16();
+	Result<std::int32_t> s32();
+
+	// Moves to `relative` bytes from the current position, which must stay inside the file.
+	Result<void> jump(std::int32_t relative);
+	// As jump, keeping the current position to come back to; at most callDepth deep.
+	Result<void> call(std::int32_t relative);
+	Result<void> back();
+
+private:
+	ScriptState &state_;
+	std::size_t context_;
+	rom::Bytes file_;
+	std::uint16_t command_;
+};
+
+// What each command does. A table, so that meanings kept elsewhere (Lua, later) can be set beside the C++ ones.
+class Commands {
+public:
+	using Meaning = std::function<Result<Flow>(Machine &)>;
+
+	// The meanings this module knows: flow, comparisons, variables and flags (commands.cpp).
+	static Commands engine();
+
+	void set(std::uint16_t id, Meaning meaning);
+	const Meaning *find(std::uint16_t id) const;
+	std::vector<std::uint16_t> known() const;
+
+private:
+	std::array<Meaning, formats::command::count> table_;
+};
+
+// More commands than this in one context in one frame is a script that never yields: an error, not a hang.
+inline constexpr std::size_t commandsPerFrame = 4096;
+
+// Starts entry `ref.entry` of `ref.file` in a new context, after the others.
+Result<void> start(ScriptState &state, const Files &files, const formats::ScriptRef &ref);
+
+// Runs context `index` until it yields, ends or fails. Ending leaves the context in place; step removes it.
+Result<Flow> run(ScriptState &state, const Commands &commands, std::size_t index, rom::Bytes file,
+				 std::size_t limit = commandsPerFrame);
+
+// One frame: every context in order counts its wait down or runs, and contexts that end are removed. The first
+// failure stops the frame and is returned; its context stays, at the command that failed.
+Result<void> step(ScriptState &state, const Commands &commands, const Files &files,
+				  std::size_t limit = commandsPerFrame);
+
+}  // namespace pt::script

@@ -1,0 +1,58 @@
+# Script runner
+
+Runs the game's own event scripts ([game-scripts.md](../re/game-scripts.md)) inside the simulation. Code:
+`src/script/`. Tests: `tests/script_test.cpp`.
+
+## State
+
+Everything a running script touches is one value, `script::ScriptState`, saved and loaded with a checksum like the
+field state:
+
+- **Contexts**, one per running script: the file and entry it came from, the position in the file, a call stack of
+  return positions (at most 19, as the game's own, `likely`), the last comparison result, and a wait (frames left).
+- **Variables**: 288 saved variables (0x4000-0x411F) and 14 temporaries (0x8000-0x800D), shared by all contexts.
+- **Flags**: saved flags 1-2911 (364 bytes) and 64 temporary flags (0x4000-0x403F). Flag 0 is no flag: it reads clear
+  and cannot be set.
+
+The sizes come from the bounds the game's lookups check (game-scripts.md, Variables and flags). Reaching outside them
+is an error in the engine; the game itself calls what is likely an assertion.
+
+## Running
+
+`script::step` advances every context once, in order, as one frame: each runs commands until it ends, waits, or fails.
+A command limit per frame turns a script that never yields into an error rather than a hang. Commands are taken from
+the bytes of the script file, read through bounds-checked operand readers; a jump or a call outside the file, a
+return with nothing to return to, or a full call stack is an error naming the command and its offset.
+
+A command without a known meaning **stops the context with an error naming its number**. Nothing is skipped.
+
+## Where meanings live: C++ or Lua
+
+The decision is by confidence.
+
+- **C++** (`src/script/commands.cpp`) for flow whose structure the data confirms (end, jump, call, return, jump-if,
+  call-if), and for meanings read off the handler's code whose effect is exact arithmetic on the script state:
+  comparisons, setting, adding and copying variables, setting, clearing and testing flags. Each entry names its
+  evidence and confidence. These are small, never change shape, and run thousands of times per second at 10x speed.
+- **Lua** (`scripts/events/`, D10, reloadable) is the recommended home for meanings that are still **guesses**: what a
+  command does to the world (messages, movement, doors, items given) while it is being worked out against the harness.
+  A guess changes as evidence comes in, so it belongs where it can be edited and reloaded with the game running.
+
+Lua meanings are not wired yet, on purpose: no command with a guessed meaning is implemented, and the Lua sandbox
+offers only integer functions that must not change state (`lua::HostFunction`). A Lua meaning needs to read
+operands and change variables, flags and the world, so it needs a call into `lua::Rules` with writable state wider than
+named fields. That is open item O26 ([open-items.md](../open-items.md)). `src/script` may not include `lua` (check.py), so the binding will live in `sim`,
+which registers Lua meanings into the runner's table the same way the C++ ones are registered.
+
+When a Lua meaning is confirmed by the harness and is plain state arithmetic, it may move to C++; one that drives the
+world stays in Lua until the world it drives is C++.
+
+## Coverage
+
+The meanings in C++ today: commands 2, 17, 18, 22, 26-32 and 35-42.
+
+
+With `PT_ROM` set, `script_test` starts every entry of every script file on a fresh state and runs it until it ends or
+stops. It reports how many end and, for those that stop on an unknown command, which commands block the most. That
+list is the harness's question queue, most blocking first. A fresh state takes one branch of each jump-if; other
+branches are not covered by this pass.
