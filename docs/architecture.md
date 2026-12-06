@@ -17,6 +17,7 @@ Status: design only. The harness runs ([harness.md](harness.md)); no engine code
 | `assets` | Load what a scene needs | `convert`, `formats`, `cache` |
 | `script` | Run the game's event scripts: flow, variables, waits | `formats` |
 | `sim` | Fixed-step game state: overworld, battles, RNG, save and load | `formats`, `script` |
+| `lua` | Rules in Lua, reloaded live, in a deterministic sandbox; scenario tests ([scripting.md](design/scripting.md)) | `sim` |
 | `ui` | The PC interface that replaces the lower screen and the game's menus ([pc.md](design/pc.md)) | `formats` |
 | `render` | Vulkan 1.3 or OpenGL 3.3; Accurate and Enhanced | asset types, read-only `sim` state |
 | `audio` | Sequenced music and sound effects, mixed and handed to SDL3 | `formats` |
@@ -34,5 +35,7 @@ Status: design only. The harness runs ([harness.md](harness.md)); no engine code
 - **D6** C++23, for `std::expected`. Errors are returned, not thrown.
 - **D7** The engine's fixed step is one DS frame. The game's clock (RTC) is an input to the simulation, never the host clock read inside it.
 - **D8** One screen by default; screen layout is a render setting ([pc.md](design/pc.md) R2).
+- **D10** Experiment: rules that are still being worked out are Lua functions over the C++ state, reloaded live and
+  paired with engine save states; scenario tests run on the engine and the harness alike ([scripting.md](design/scripting.md)).
 - **D9** Our save states are our own format. Battery saves are read and written in the game's format, so a player can
   move a save between the engine and real hardware once that format is confirmed.
