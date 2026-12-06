@@ -34,5 +34,13 @@ class IncludeRulesTest(unittest.TestCase):
 		self.assertFalse(check.NONDETERMINISM.search("std::map<int, int> m;"))
 
 
+class SpeedGateTest(unittest.TestCase):
+	def test_software_drawing_names(self):
+		for device in ("llvmpipe (LLVM 19.1.7, 256 bits)", "lavapipe", "SwiftShader Device"):
+			self.assertTrue(check.SOFTWARE_DRAWING.search(device), device)
+		for device in ("NVIDIA GeForce RTX 4070", "AMD Radeon RX 7800 XT (RADV NAVI32)", "Intel(R) UHD Graphics 770"):
+			self.assertFalse(check.SOFTWARE_DRAWING.search(device), device)
+
+
 if __name__ == "__main__":
 	unittest.main()

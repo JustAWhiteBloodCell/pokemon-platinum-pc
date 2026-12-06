@@ -140,6 +140,7 @@ def main():
 # the player's ROM, so it runs only when PT_ROM names it; without a graphics card it is skipped, as software drivers
 # say nothing about the machine R1 is for.
 GATE_ZONE = "3"
+SOFTWARE_DRAWING = re.compile(r"llvmpipe|lavapipe|softpipe|swiftshader", re.I)
 
 
 def speed_gate():
@@ -149,7 +150,15 @@ def speed_gate():
 	if not pathlib.Path("/dev/dri").exists():
 		print("speed gate skipped: no graphics card")
 		return True
-	return run(sys.executable, str(ROOT / "tools" / "bench.py"), "--play", GATE_ZONE, "--require", "10")
+	done = subprocess.run([sys.executable, str(ROOT / "tools" / "bench.py"), "--play", GATE_ZONE, "--require", "10"],
+	                      cwd=ROOT, capture_output=True, text=True)
+	print(done.stdout, end="")
+	print(done.stderr, end="", file=sys.stderr)
+	if done.returncode != 0 and SOFTWARE_DRAWING.search(done.stdout):
+		# A machine whose card cannot draw 3D (a VM's virtio GPU, say) falls back to software; R1 is not about it.
+		print("R1 not judged: drawing is in software here; the reference figures are in docs/design/pc.md")
+		return True
+	return done.returncode == 0
 
 
 if __name__ == "__main__":
