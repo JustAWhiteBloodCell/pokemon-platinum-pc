@@ -60,3 +60,15 @@ for the simulation. The harness runs ([harness.md](harness.md)).
   frozen globals, and the state and input as named integer fields with ranges, written back only when the step ends
   without an error. It builds against Lua 5.4 or LuaJIT from pinned, hash-checked sources (`cmake/sources.cmake`,
   fetched on the host by `tools/fetch.py`). Results and the language choice: [scripting.md](design/scripting.md).
+- **D16** The player's folders come from the environment (`user`): XDG_CACHE_HOME, XDG_DATA_HOME and XDG_CONFIG_HOME,
+  or their places in HOME, each with `pokemon-platinum-pc` below it; only an absolute path counts. Cache is what can be
+  made again, data what the player made (battery saves, engine save states), config what the player chose. With no
+  answer there is no folder: a program runs without it rather than guess one.
+- **D17** A cache entry is one file (`cache::Store`), under a folder per converter and named by the SHA-256 of its key
+  (source hash, converter name and version, options, each length-prefixed). It holds a SHA-256 of the rest, the
+  converter's version, the whole key and the data. It is written beside its place and renamed into it. Anything that
+  does not check out, another key's entry included, is a miss and is made again; losing the cache, or being unable to
+  write it, costs time only. The source hash is the SHA-256 of the bytes an asset was made from, so equal files share
+  an entry; parsing is part of a converter, so a change in `formats` that changes its output raises the version.
+  `prune` deletes only regular files that begin as the store's do, and only in the folders of the converters it is
+  given: entries of other versions, and partial writes over an hour old.

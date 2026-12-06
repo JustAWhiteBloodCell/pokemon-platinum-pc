@@ -19,3 +19,4 @@
 | O16 | Lua rules can keep state of their own in upvalues or tables reachable from frozen globals; only the reload test (`tests/lua_test.cpp`) catches it, for the paths it runs | Hidden state breaks reload and determinism (D10) |
 | O17 | `tostring` of a table or function in Lua gives an address, which differs from run to run | A rule that uses it is not deterministic |
 | O18 | A Lua step has no limit on instructions or memory: a loop that never ends hangs the engine, and LuaJIT has doubles only (exact to 2^53) | Live editing makes such mistakes likely; the language is not decided (scripting.md) |
+| O19 | A cache write cut off before its first 8 bytes leaves a partial file that `prune` does not recognise as the store's, so never deletes | Leftovers after a crash; harmless but unbounded |

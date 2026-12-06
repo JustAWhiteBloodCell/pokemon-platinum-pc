@@ -30,6 +30,8 @@ OUTWARD = ["render", "platform", "audio", "ui", "apps"]
 LIBRARIES = ["SDL3", "vulkan", "GL", "EGL"]
 INCLUDE_RULES = [("src/rom/", includes(["fs", "formats", "convert", "cache", "assets", "script", "sim", "lua", *OUTWARD], LIBRARIES)),
                  ("src/fs/", includes(["formats", "convert", "cache", "assets", "script", "sim", "lua", *OUTWARD], LIBRARIES)),
+                 ("src/user/", includes(["rom", "fs", "formats", "convert", "cache", "assets", "script", "sim", "lua", *OUTWARD], LIBRARIES)),
+                 ("src/cache/", includes(["rom", "fs", "formats", "convert", "assets", "script", "sim", "lua", *OUTWARD], LIBRARIES)),
                  ("src/formats/", includes(["convert", "cache", "assets", "script", "sim", "lua", *OUTWARD], LIBRARIES)),
                  ("src/sim/", includes(OUTWARD, LIBRARIES)),
                  ("src/script/", includes(["sim", "lua", *OUTWARD], LIBRARIES)),
