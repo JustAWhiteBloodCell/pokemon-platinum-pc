@@ -36,6 +36,26 @@ class PngTest(unittest.TestCase):
 		self.assertEqual(rows, b"".join(b"\0" + rgb[y * w * 3:(y + 1) * w * 3] for y in range(h)))
 
 
+class RngTest(unittest.TestCase):
+	def test_lcg_matches_its_formula(self):
+		self.assertEqual(nds.lcg_next(0), 0x6073)
+		self.assertEqual(nds.lcg_next(1), (0x41C64E6D + 0x6073) & 0xFFFFFFFF)
+		self.assertEqual(nds.lcg_next(0xFFFFFFFF), (0xFFFFFFFF * 0x41C64E6D + 0x6073) & 0xFFFFFFFF)
+
+	def test_draws_inverts_next(self):
+		for x, k in ((0, 0), (0x12345678, 1), (0xCD544DB0, 5), (0x2B0C0990, 1000)):
+			self.assertEqual(nds.lcg_draws(x, nds.lcg_next(x, k)), k)
+
+	def test_draws_gives_up(self):
+		self.assertIsNone(nds.lcg_draws(0, nds.lcg_next(0, 50), limit=10))
+
+	def test_seed_parts(self):
+		# Values seen in the harness (docs/re/rng.md, G3).
+		self.assertEqual(nds.rng_seed(2026, 1, 1, 12, 0, 0, 0), 0x010C001A)
+		self.assertEqual(nds.rng_seed(2026, 1, 1, 12, 0, 42, 2422), 0x2B0C0990)
+		self.assertEqual(nds.rng_seed(2031, 3, 7, 7, 5, 9, 0), 0x2307001F)
+
+
 class LibraryTest(unittest.TestCase):
 	def test_missing_library_is_named(self):
 		old = nds.LIB

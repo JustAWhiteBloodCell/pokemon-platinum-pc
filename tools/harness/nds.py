@@ -37,6 +37,35 @@ def keymask(*names: str) -> int:
 
 WATCH_KINDS = {"write": 0, "read": 1, "exec": 2}
 
+# The game's random number generators (Pokémon Platinum, CPUE rev 0), docs/re/rng.md. Addresses are ARM9 main RAM.
+RNG_LCG = 0x021BFB14          # 32-bit state of the generator most draws use: x' = x * LCG_MUL + LCG_ADD
+RNG_MT = 0x021BFB18           # 624-word Mersenne twister table, seeded with the same value
+LCG_MUL, LCG_ADD = 0x41C64E6D, 0x6073
+MASK32 = 0xFFFFFFFF
+
+
+def lcg_next(x: int, steps: int = 1) -> int:
+	"""The LCG state after `steps` draws."""
+	for _ in range(steps):
+		x = (x * LCG_MUL + LCG_ADD) & MASK32
+	return x
+
+
+def lcg_draws(before: int, after: int, limit: int = 100_000) -> int | None:
+	"""How many draws lead from `before` to `after`, or None if not within `limit`."""
+	x = before
+	for k in range(limit + 1):
+		if x == after:
+			return k
+		x = (x * LCG_MUL + LCG_ADD) & MASK32
+	return None
+
+
+def rng_seed(year: int, month: int, day: int, hour: int, minute: int, second: int, frames: int) -> int:
+	"""The seed the game gives both generators when a game starts, from the clock at that moment and a count of
+	frames (docs/re/rng.md, G3). Observed on four boots; the wrap of each part is not observed."""
+	return ((((month * day + minute + second) & 0xFF) << 24) + ((hour & 0xFF) << 16) + year - 2000 + frames) & MASK32
+
 
 class Hit(NamedTuple):
 	frame: int    # frame counter when it happened
@@ -95,14 +124,15 @@ class Nds:
 	_open = False
 
 	def __init__(self, rom: str | os.PathLike, rtc: tuple[int, ...] = DEFAULT_RTC, language: int = 1,
-	             jit: bool = True):
+	             jit: bool = True, battery: str | os.PathLike = BATTERY):
 		"""jit: runs repeat within one CPU mode; do not compare RAM of a JIT run with an interpreter run
-		unless docs/harness.md says they were found equal."""
+		unless docs/harness.md says they were found equal. battery: folder for the game's battery save
+		(<rom name>.dsv); a run that must not depend on an earlier game's save passes an empty folder."""
 		if Nds._open:
 			raise RuntimeError("one Nds per process: the library is a singleton")
 		self.lib = _load()
-		BATTERY.mkdir(parents=True, exist_ok=True)
-		if self.lib.desmume_harness_init(int(jit), str(BATTERY).encode()) != 0:
+		Path(battery).mkdir(parents=True, exist_ok=True)
+		if self.lib.desmume_harness_init(int(jit), str(battery).encode()) != 0:
 			raise RuntimeError("desmume_harness_init failed")
 		Nds._open = True
 		# Before boot: the game reads the clock while starting and seeds from it.
@@ -234,6 +264,16 @@ class Nds:
 
 	def set_register(self, name: str, value: int) -> None:
 		self.lib.desmume_memory_write_register(name.encode(), value)
+
+	def rng(self) -> int:
+		"""The game's LCG state now."""
+		return self.u32(RNG_LCG)
+
+	def pin_rng(self, value: int) -> None:
+		"""Set the game's LCG state, for a run that must not depend on luck: call it just before the step under
+		test (after any load). The game continues from `value` by the formula (docs/re/rng.md). The Mersenne
+		twister is not touched."""
+		self.w32(RNG_LCG, value & MASK32)
 
 	def ram_hash(self) -> str:
 		return hashlib.sha256(self.region("main")).hexdigest()
