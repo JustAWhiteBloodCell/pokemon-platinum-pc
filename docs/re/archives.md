@@ -80,5 +80,7 @@ Whether the game's code can decode them at all is unknown and does not matter he
 
 ## In the engine
 
-`src/fs` reads archives and decodes LZ10 with every read bounds-checked and returns an error for anything that breaks
-the layout above; it applies the same compression rule.
+`src/fs` reads archives and decodes LZ10 with every read bounds-checked. It returns an error when the header, the
+chunks or a member's range break the layout above; it does not check padding bytes, which it never reads. It applies
+the same compression rule to tell compressed members from plain ones. `tests/fs_test.cpp`, with `PT_ROM` set to the
+player's ROM, reads every archive and member and expects the counts above.
