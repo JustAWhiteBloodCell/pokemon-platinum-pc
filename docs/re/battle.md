@@ -68,6 +68,97 @@ forced to slot 1; the battle RNG is pinned to the same value each time.
 **Not located:** the target (single battles have one) and switching or items (neither battle's enemy has a second
 Pokémon or uses items). `force_enemy` refuses `target=` and `switch=` with an error until they are.
 
+## A move's draws
+
+Each attack draws three times from the battle generator, from code returning to these addresses, in this order
+(interpreter, write hook on the generator reading `r14`; `confirmed` in the wild battle, both sides):
+
+| Returns to | Draw | Read as |
+|---|---|---|
+| 0x0225AF91 | Critical hit | value mod 16 = 0 is a critical hit (stage 0); see below |
+| 0x0225AEC3 | Random factor | R = 100 - (value mod 16) |
+| 0x0224F231 | Accuracy | hit when value mod 100 is below the move's adjusted accuracy |
+
+Other draws in a turn: 0x0224C6D5 (four, before any move), 0x022535C7 (only when speeds tie), 0x0225B88F and
+0x02260E1B (before and between moves, with no effect seen on damage or order). What those do is not known.
+
+**Method for everything below.** Interpreter; exec hooks at those return addresses set `r0`; battler fields written
+before the turn (level, attack or special attack, defence or special defence, both sides' types, the move in slot 0,
+HP 999 so nobody faints); the enemy forced with `force_enemy`. Move data (power, type, class, accuracy, priority) read
+from the ROM's move records ([moves.md](moves.md)); type factors from the type table in RAM at 0x0226ECD4.
+
+## Damage
+
+    base   = floor(floor(floor(2 * level / 5) + 2) * power * A / D / 50) + 2
+    crit   : base * 2
+    random : floor(x * R / 100), R = 100 - (random draw mod 16)
+    same type as the attacker : floor(x * 15 / 10)
+    type   : for each row of the type table, in table order, whose attacking type is the move's and whose defending type
+             is one of the defender's (each type once): floor(x * factor / 10)
+    at least 1, unless a factor was 0
+
+A and D are attack and defence for a physical move (class 0, battler +0x02 and +0x04), special attack and special
+defence for a special one (class 1, +0x08 and +0x0A).
+
+`confirmed`. 100 trials with random level (1-100), A and D (5-400), move (every plain-damage move of the ROM: effect 0,
+power and accuracy above 0), attacker and defender types, random draw 0-15 and critical hit or not: 100 of 100 equal
+the formula, one of them (588 damage) after a longer wait for the HP to drain. Then 6 trials chosen where same type
+before or after the type factor gives different results: all 6 equal same type first. Two details each decided by
+those trials: the type factors apply one table row at a time, rounding down each time (a 0.5 then a 2 gives 10 where
+1.0 at once gives 11), and a resisted hit that rounds to 0 still does 1. Dividing by D and then by 50, or the other way,
+cannot differ with rounding down at both, so the formula does not say which the game does.
+
+**Critical hits.** The draw at 0x0225AF91 forced to 0 doubles the damage before the random factor; 1 and 65535 do
+not; every multiple of 4096 tried did (`confirmed` for those values). That a critical hit is "value mod 16 = 0" at
+stage 0 is `likely`; where the stage is kept and how it changes the test is not known.
+
+**Random factor.** Forced 0-15, the factor is 100 - value percent (`confirmed`, in the 100 trials); 65535 gave 85 %
+(`confirmed`), so the value is taken mod 16 (`likely`, 65535 is the one value above 15 tried).
+
+## Accuracy and evasion
+
+A hit when the accuracy draw mod 100 is below floor(accuracy x ratio / 100), where the ratio depends on the attacker's
+accuracy stage minus the defender's evasion stage, plus 6 (battler +0x1E and +0x1F, 6 neutral), and the result is
+capped at 100. Binary search for the edge of the draw value, move 21 (accuracy 75) and move 33 (95):
+
+| Stage (acc - eva + 6) | Tried as | Hits for | Ratio |
+|---|---|---|---|
+| 0 | acc 0; eva 12 | 0-23 | 33 |
+| 3 | acc 3 | 0-36 | 50 |
+| 4 | acc 4; eva 8 | 0-44 | 60 |
+| 5 | acc 5; eva 7 | 0-55 | 75 |
+| 6 | neutral; acc 7 with eva 7 | 0-74 (move 33: 0-94) | 100 |
+| 7 | acc 7 | 0-98 | 133 |
+| 8, 12 | acc 8, 12; eva 0 | 0-99 | 166 or more: capped |
+
+`confirmed` for the stages tried; the ratios at stages 1, 2 and 9-11 are not measured. The draw is taken mod 100
+(`confirmed`: value + 100 and value + 65500 gave the same result as the value). Accuracy stage at +0x1E and evasion at
++0x1F: `confirmed` by these runs.
+
+## Turn order
+
+Both sides use a damaging move; speed (battler +0x06) and the moves set before the turn:
+
+| Player speed | Enemy speed | Player move priority | Enemy move priority | First |
+|---|---|---|---|---|
+| 50 | 10 | 0 | 0 | player |
+| 10 | 50 | 0 | 0 | enemy |
+| 10 | 50 | +1 (move 98) | 0 | player |
+| 50 | 10 | -1 (move 233) | 0 | enemy |
+| 10 | 50 | +1 | +1 | enemy |
+| 50 | 10 | +1 | +1 | player |
+| 30 | 30 | 0 | 0 | by the tie draw |
+
+`confirmed`: higher priority first, then higher speed. **Ties**: equal speed calls 0x022535C7 (8 times in the turn);
+10 seeds split 5 and 5; forcing every call to the same value, even values put the player (battler 0) first and odd
+the enemy (0, 2, 4, 32768, 65534 against 1, 3, 5, 32767, 65535), `confirmed`. Which call decides, and the rule for
+more than two battlers, are not known.
+
+## PP
+
+A move used loses 1 PP (battler +0x2C + slot), the other slots none: `confirmed` in every turn above, both sides.
+Running out of PP, and PP-draining effects, are not tried.
+
 ## Not known
 
 - Where the AI decides (its inputs, its use of the battle generator), and the field that says the enemy will switch.
