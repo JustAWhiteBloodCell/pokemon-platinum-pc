@@ -1,0 +1,368 @@
+#include "render/gl.h"
+
+#include <EGL/egl.h>
+#include <EGL/eglext.h>
+
+#include <algorithm>
+#include <cstddef>
+
+namespace pt::render {
+
+namespace {
+
+// As shaders/, for OpenGL 3.3. Its depth goes from -1 to 1. Its rows go upwards, and so do its clip coordinates, so
+// the picture's first row in memory is the uppermost of Vulkan's without turning anything: it is only seen from behind.
+constexpr const char *kVertexCode = R"(#version 330 core
+layout(location = 0) in vec3 position;
+layout(location = 1) in vec4 color;
+layout(location = 2) in vec2 uv;
+uniform mat4 transform;
+out vec4 passedColor;
+out vec2 passedUv;
+void main() {
+	gl_Position = transform * vec4(position, 1.0);
+	gl_Position.z = 2.0 * gl_Position.z - gl_Position.w;
+	passedColor = color;
+	passedUv = uv;
+}
+)";
+constexpr const char *kFragmentCode = R"(#version 330 core
+in vec4 passedColor;
+in vec2 passedUv;
+uniform sampler2D image;
+out vec4 outColor;
+void main() {
+	outColor = passedColor * texture(image, passedUv);
+}
+)";
+
+struct GlTexture final : TextureData {
+	explicit GlTexture(const GlDevice &made) : device(&made) {}
+	GlTexture(const GlTexture &) = delete;
+	GlTexture &operator=(const GlTexture &) = delete;
+	~GlTexture() override {
+		if (device->use()) {
+			device->gl().DeleteTextures(1, &name);
+		}
+	}
+	const GlDevice *device;
+	GLuint name = 0;
+};
+
+std::unexpected<Error> failed(const std::string &what) { return std::unexpected(Error{"OpenGL: " + what}); }
+
+// Errors stay until they are asked for, so all of them are.
+std::expected<void, Error> noErrors(const GlFunctions &gl, const char *what) {
+	const GLenum first = gl.GetError();
+	for (GLenum next = first; next != GL_NO_ERROR;) {
+		next = gl.GetError();
+		if (next == GL_OUT_OF_MEMORY || next == first) {
+			break;  // a lost context says so for ever
+		}
+	}
+	return first == GL_NO_ERROR ? std::expected<void, Error>{}
+								: failed(std::string(what) + ": error " + std::to_string(first));
+}
+
+}  // namespace
+
+std::expected<std::unique_ptr<GlDevice>, Error> GlDevice::make(Context context) {
+	std::unique_ptr<GlDevice> device(new GlDevice());
+	device->context_ = std::move(context);
+	if (auto done = device->use(); !done) {
+		return std::unexpected(done.error());
+	}
+	GlFunctions &gl = device->gl_;
+#define PT_GL(type, name)                                                                                              \
+	gl.name = reinterpret_cast<type>(device->context_.find("gl" #name));                                               \
+	if (gl.name == nullptr) {                                                                                          \
+		return failed("no gl" #name);                                                                                  \
+	}
+#include "render/gl_functions.h"
+#undef PT_GL
+	GLint major = 0, minor = 0;
+	gl.GetIntegerv(GL_MAJOR_VERSION, &major);
+	gl.GetIntegerv(GL_MINOR_VERSION, &minor);
+	const GLubyte *name = gl.GetString(GL_RENDERER);
+	if (major * 10 + minor < 33 || name == nullptr) {
+		return failed("3.3 is needed, this is " + std::to_string(major) + "." + std::to_string(minor));
+	}
+	device->name_ = std::string("OpenGL: ") + reinterpret_cast<const char *>(name);
+	device->hardware_ = std::ranges::none_of(std::array{"llvmpipe", "softpipe", "swrast", "SWR"},
+											 [&](const char *software) { return device->name_.contains(software); });
+	return device;
+}
+
+std::expected<std::unique_ptr<GlDevice>, Error> GlDevice::withoutWindow(bool software) {
+	const auto getDisplay =
+		reinterpret_cast<PFNEGLGETPLATFORMDISPLAYEXTPROC>(eglGetProcAddress("eglGetPlatformDisplayEXT"));
+	const EGLDisplay display =
+		getDisplay != nullptr ? getDisplay(EGL_PLATFORM_SURFACELESS_MESA, EGL_DEFAULT_DISPLAY, nullptr) : EGL_NO_DISPLAY;
+	if (display == EGL_NO_DISPLAY || eglInitialize(display, nullptr, nullptr) != EGL_TRUE) {
+		return failed("no display without a window");
+	}
+	// The display is one for the whole program, and closed with the device: there is one device without a window at
+	// a time.
+	if (eglBindAPI(EGL_OPENGL_API) != EGL_TRUE) {
+		eglTerminate(display);
+		return failed("eglBindAPI");
+	}
+	const std::array<EGLint, 5> wanted{EGL_SURFACE_TYPE, 0, EGL_RENDERABLE_TYPE, EGL_OPENGL_BIT, EGL_NONE};
+	EGLConfig config = nullptr;
+	EGLint count = 0;
+	eglChooseConfig(display, wanted.data(), &config, 1, &count);
+	const std::array<EGLint, 7> version{EGL_CONTEXT_MAJOR_VERSION,        3, EGL_CONTEXT_MINOR_VERSION, 3,
+									   EGL_CONTEXT_OPENGL_PROFILE_MASK, EGL_CONTEXT_OPENGL_CORE_PROFILE_BIT,
+									   EGL_NONE};
+	const EGLContext context =
+		eglCreateContext(display, count > 0 ? config : EGL_NO_CONFIG_KHR, EGL_NO_CONTEXT, version.data());
+	if (context == EGL_NO_CONTEXT) {
+		const EGLint error = eglGetError();
+		eglTerminate(display);
+		return failed("no context of 3.3: EGL error " + std::to_string(error));
+	}
+	auto device = make({[=] {
+							eglBindAPI(EGL_OPENGL_API);
+							return eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, context) == EGL_TRUE;
+						},
+						[=] {
+							eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+							eglDestroyContext(display, context);
+							eglTerminate(display);
+							eglReleaseThread();
+						},
+						[](const char *name) { return reinterpret_cast<void *>(eglGetProcAddress(name)); }});
+	if (device && software && (*device)->hardware()) {
+		return failed("no device without a graphics card: set LIBGL_ALWAYS_SOFTWARE=1");
+	}
+	return device;
+}
+
+GlDevice::~GlDevice() {
+	if (context_.destroy) {
+		context_.destroy();
+	}
+}
+
+std::expected<void, Error> GlDevice::use() const {
+	return context_.makeCurrent() ? std::expected<void, Error>{} : failed("its context cannot be used");
+}
+
+std::expected<std::unique_ptr<Backend>, Error> GlDevice::makeBackend(const Settings &settings) const {
+	return GlRenderer::make(*this, settings);
+}
+
+std::expected<std::unique_ptr<GlRenderer>, Error> GlRenderer::make(const GlDevice &device, const Settings &settings) {
+	if (auto done = device.use(); !done) {
+		return std::unexpected(done.error());
+	}
+	std::unique_ptr<GlRenderer> made(new GlRenderer(device));
+	made->settings_ = settings;
+	made->extent_ = extentOf(settings);
+	if (auto done = made->makeImages(); !done) {
+		return std::unexpected(done.error());
+	}
+	if (auto done = made->makeProgram(); !done) {
+		return std::unexpected(done.error());
+	}
+	const GlFunctions &gl = device.gl();
+	gl.GenVertexArrays(1, &made->array_);
+	gl.GenBuffers(1, &made->vertices_);
+	gl.GenBuffers(1, &made->indices_);
+	gl.BindVertexArray(made->array_);
+	gl.BindBuffer(GL_ARRAY_BUFFER, made->vertices_);
+	gl.BindBuffer(GL_ELEMENT_ARRAY_BUFFER, made->indices_);
+	const auto attribute = [&](GLuint place, GLint count, GLenum type, GLboolean scaled, std::size_t offset) {
+		gl.EnableVertexAttribArray(place);
+		gl.VertexAttribPointer(place, count, type, scaled, sizeof(Vertex), reinterpret_cast<const void *>(offset));
+	};
+	attribute(0, 3, GL_FLOAT, GL_FALSE, offsetof(Vertex, position));
+	attribute(1, 4, GL_UNSIGNED_BYTE, GL_TRUE, offsetof(Vertex, color));
+	attribute(2, 2, GL_FLOAT, GL_FALSE, offsetof(Vertex, uv));
+	auto white = made->makeTexture({{1, 1}, {255, 255, 255, 255}}, {});
+	if (!white) {
+		return std::unexpected(white.error());
+	}
+	made->white_ = std::move(*white);
+	return made;
+}
+
+std::expected<void, Error> GlRenderer::makeImages() {
+	const GlFunctions &gl = device_->gl();
+	const auto width = static_cast<GLsizei>(extent_.width), height = static_cast<GLsizei>(extent_.height);
+	const auto image = [&](GLuint &name, GLenum format) {
+		gl.GenRenderbuffers(1, &name);
+		gl.BindRenderbuffer(GL_RENDERBUFFER, name);
+		gl.RenderbufferStorage(GL_RENDERBUFFER, format, width, height);
+	};
+	// Plain 8 bits, as in Vulkan: values are blended and stored as they are, without gamma.
+	image(color_, GL_RGBA8);
+	image(depth_, GL_DEPTH_COMPONENT32F);
+	gl.GenFramebuffers(1, &frame_);
+	gl.BindFramebuffer(GL_FRAMEBUFFER, frame_);
+	gl.FramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, color_);
+	gl.FramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depth_);
+	if (gl.CheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+		return failed("images that cannot be drawn into");
+	}
+	return noErrors(gl, "images");
+}
+
+std::expected<void, Error> GlRenderer::makeProgram() {
+	const GlFunctions &gl = device_->gl();
+	program_ = gl.CreateProgram();
+	for (const auto &[kind, code] : {std::pair{GL_VERTEX_SHADER, kVertexCode}, std::pair{GL_FRAGMENT_SHADER, kFragmentCode}}) {
+		const GLuint shader = gl.CreateShader(static_cast<GLenum>(kind));
+		gl.ShaderSource(shader, 1, &code, nullptr);
+		gl.CompileShader(shader);
+		GLint good = GL_FALSE;
+		gl.GetShaderiv(shader, GL_COMPILE_STATUS, &good);
+		std::array<char, 512> log{};
+		gl.GetShaderInfoLog(shader, static_cast<GLsizei>(log.size()), nullptr, log.data());
+		gl.AttachShader(program_, shader);
+		gl.DeleteShader(shader);  // when the program goes
+		if (good != GL_TRUE) {
+			return failed(std::string("shader: ") + log.data());
+		}
+	}
+	gl.LinkProgram(program_);
+	GLint linked = GL_FALSE;
+	gl.GetProgramiv(program_, GL_LINK_STATUS, &linked);
+	if (linked != GL_TRUE) {
+		return failed("the shaders do not fit together");
+	}
+	transform_ = gl.GetUniformLocation(program_, "transform");
+	gl.UseProgram(program_);
+	gl.Uniform1i(gl.GetUniformLocation(program_, "image"), 0);
+	return noErrors(gl, "program");
+}
+
+GlRenderer::~GlRenderer() {
+	white_.reset();
+	if (!device_->use()) {
+		return;
+	}
+	// Zero is no object, and is passed over.
+	const GlFunctions &gl = device_->gl();
+	gl.DeleteProgram(program_);
+	gl.DeleteVertexArrays(1, &array_);
+	for (const GLuint buffer : {vertices_, indices_}) {
+		gl.DeleteBuffers(1, &buffer);
+	}
+	gl.DeleteFramebuffers(1, &frame_);
+	for (const GLuint image : {color_, depth_}) {
+		gl.DeleteRenderbuffers(1, &image);
+	}
+}
+
+std::expected<std::unique_ptr<TextureData>, Error> GlRenderer::makeTexture(const Picture &picture,
+																		   const Sampling &sampling) {
+	if (auto done = device_->use(); !done) {
+		return std::unexpected(done.error());
+	}
+	const GlFunctions &gl = device_->gl();
+	auto made = std::make_unique<GlTexture>(*device_);
+	gl.GenTextures(1, &made->name);
+	gl.BindTexture(GL_TEXTURE_2D, made->name);
+	const GLint filter = sampling.filter == Filter::Linear ? GL_LINEAR : GL_NEAREST;
+	const GLint wrap = sampling.clamp ? GL_CLAMP_TO_EDGE : GL_REPEAT;
+	gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
+	gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
+	gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrap);
+	gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrap);
+	gl.PixelStorei(GL_UNPACK_ALIGNMENT, 1);
+	gl.TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, static_cast<GLsizei>(picture.extent.width),
+				  static_cast<GLsizei>(picture.extent.height), 0, GL_RGBA, GL_UNSIGNED_BYTE, picture.rgba.data());
+	if (auto done = noErrors(gl, "texture"); !done) {
+		return std::unexpected(done.error());
+	}
+	return made;
+}
+
+std::expected<void, Error> GlRenderer::draw(const Scene &scene) {
+	if (auto done = device_->use(); !done) {
+		return done;
+	}
+	const GlFunctions &gl = device_->gl();
+	gl.BindFramebuffer(GL_FRAMEBUFFER, frame_);
+	gl.Disable(GL_DITHER);
+	gl.Enable(GL_DEPTH_TEST);
+	gl.Enable(GL_SCISSOR_TEST);
+	gl.DepthFunc(GL_LEQUAL);
+	gl.UseProgram(program_);
+	gl.ActiveTexture(GL_TEXTURE0);
+	gl.BindVertexArray(array_);
+	if (!scene.indices.empty()) {
+		// Into new storage each time, so that nothing waits for pictures that are still drawn from the old.
+		gl.BindBuffer(GL_ARRAY_BUFFER, vertices_);
+		gl.BufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(scene.vertices.size_bytes()), scene.vertices.data(),
+					  GL_STREAM_DRAW);
+		gl.BufferData(GL_ELEMENT_ARRAY_BUFFER, static_cast<GLsizeiptr>(scene.indices.size_bytes()),
+					  scene.indices.data(), GL_STREAM_DRAW);
+	}
+	// Blending leaves the picture's alpha alone.
+	gl.BlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
+	const auto width = static_cast<GLsizei>(extent_.width);
+	const auto height = static_cast<GLsizei>(kDsScreen.height * settings_.scale);
+	const std::size_t screens = settings_.layout == Layout::Both ? 2 : 1;
+	const GLfloat farthest = 1;
+	for (std::size_t s = 0; s < screens; ++s) {
+		const Screen &screen = s == 0 ? scene.main : scene.other;
+		const auto bottom = static_cast<GLint>(static_cast<std::size_t>(height) * s);
+		gl.Viewport(0, bottom, width, height);
+		gl.Scissor(0, bottom, width, height);
+		gl.ClearBufferfv(GL_COLOR, 0, screen.clear.data());
+		gl.ClearBufferfv(GL_DEPTH, 0, &farthest);
+		gl.UniformMatrix4fv(transform_, 1, GL_FALSE, screen.transform.data());
+		// Only what is not as in the batch before.
+		const Material *last = nullptr;
+		for (const Batch &batch : screen.batches) {
+			if (batch.count == 0) {
+				continue;
+			}
+			const Material &material = batch.material;
+			if (last == nullptr || last->texture != material.texture) {
+				const TextureData &texture = material.texture != nullptr ? material.texture->data() : *white_;
+				gl.BindTexture(GL_TEXTURE_2D, static_cast<const GlTexture &>(texture).name);
+			}
+			if (last == nullptr || last->blend != material.blend) {
+				(material.blend == Blend::None ? gl.Disable : gl.Enable)(GL_BLEND);
+			}
+			gl.DrawElements(GL_TRIANGLES, static_cast<GLsizei>(batch.count), GL_UNSIGNED_INT,
+							reinterpret_cast<const void *>(std::size_t{batch.first} * sizeof(std::uint32_t)));
+			last = &material;
+		}
+	}
+	gl.Disable(GL_SCISSOR_TEST);
+	drawn_ = true;
+	return noErrors(gl, "drawing");
+}
+
+std::expected<void, Error> GlRenderer::wait() {
+	if (auto done = device_->use(); !done) {
+		return done;
+	}
+	device_->gl().Finish();
+	return noErrors(device_->gl(), "waiting");
+}
+
+std::expected<Picture, Error> GlRenderer::read() {
+	if (!drawn_) {
+		return std::unexpected(Error{"nothing has been drawn to read"});
+	}
+	if (auto done = device_->use(); !done) {
+		return std::unexpected(done.error());
+	}
+	const GlFunctions &gl = device_->gl();
+	Picture picture{extent_, std::vector<std::uint8_t>(std::size_t{extent_.width} * extent_.height * 4)};
+	gl.BindFramebuffer(GL_READ_FRAMEBUFFER, frame_);
+	gl.PixelStorei(GL_PACK_ALIGNMENT, 1);
+	gl.ReadPixels(0, 0, static_cast<GLsizei>(extent_.width), static_cast<GLsizei>(extent_.height), GL_RGBA,
+				  GL_UNSIGNED_BYTE, picture.rgba.data());
+	if (auto done = noErrors(gl, "reading the picture"); !done) {
+		return std::unexpected(done.error());
+	}
+	return picture;
+}
+
+}  // namespace pt::render

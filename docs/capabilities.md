@@ -21,7 +21,7 @@ Paths: `*` matches anything. Files under `shared` need no claim: change few line
 | Capability | Words | Paths |
 |---|---|---|
 | shared | | README.md CLAUDE.md docs/architecture.md docs/open-items.md docs/capabilities.md docs/re/README.md docs/design/pc.md docs/design/scripting.md docs/backlog.md LICENSE CMakeLists.txt |
-| tooling | gate, hook, claim | tools/check.py tools/claim.py tools/test_*.py .githooks/* .claude/settings.json .gitignore .clang-format |
+| tooling | gate, hook, claim | tools/check.py tools/claim.py tools/build_env.sh tools/test_*.py .githooks/* .claude/settings.json .gitignore .clang-format |
 | harness | harness, emulator, desmume, melonds | docs/harness.md tools/harness/* tools/harness/patches/* |
 | rom | rom header, file table, overlay, archive | docs/re/rom.md docs/re/archives.md docs/re/files.md src/rom/* src/fs/* tests/rom_test.cpp tests/fs_test.cpp tools/re/* |
 | rng | rng, random, encounter rate, seed | docs/re/rng.md docs/re/encounters.md src/sim/rng.* tools/harness/rng_* tests/rng_test.cpp |

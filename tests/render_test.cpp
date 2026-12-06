@@ -1,0 +1,273 @@
+// Pixels drawn by both backends on software drivers (lavapipe and llvmpipe), so no graphics card is needed.
+#include <cstdio>
+#include <cstdlib>
+#include <optional>
+#include <string>
+
+#include "apps/pattern.h"
+#include "platform/window.h"
+
+using namespace pt;
+using render::Picture;
+using render::Vertex;
+
+namespace {
+
+int failures = 0;
+
+void check(bool ok, const std::string &what) {
+	if (!ok) {
+		std::fprintf(stderr, "FAILED: %s\n", what.c_str());
+		++failures;
+	}
+}
+
+using Color = std::array<std::uint8_t, 4>;
+constexpr Color kRed{255, 0, 0, 255}, kGreen{0, 255, 0, 255}, kBlue{0, 0, 255, 255}, kWhite{255, 255, 255, 255},
+	kBlack{0, 0, 0, 255};
+
+Color pixel(const Picture &p, std::uint32_t x, std::uint32_t y) {
+	if (x >= p.extent.width || y >= p.extent.height) {
+		return {};
+	}
+	const std::size_t i = 4 * (std::size_t{y} * p.extent.width + x);
+	return {p.rgba[i], p.rgba[i + 1], p.rgba[i + 2], p.rgba[i + 3]};
+}
+
+bool near(Color a, Color b, int by) {
+	for (std::size_t i = 0; i < 4; ++i) {
+		if (std::abs(int{a[i]} - int{b[i]}) > by) {
+			return false;
+		}
+	}
+	return true;
+}
+
+// A rectangle in clip coordinates, -1 to 1, y down.
+void quad(std::vector<Vertex> &vertices, std::vector<std::uint32_t> &indices, float x0, float y0, float x1, float y1,
+		  float z, Color c, std::array<float, 2> uv1 = {}) {
+	const auto base = static_cast<std::uint32_t>(vertices.size());
+	vertices.insert(vertices.end(), {{{x0, y0, z}, c, {0, 0}},
+									 {{x1, y0, z}, c, {uv1[0], 0}},
+									 {{x1, y1, z}, c, {uv1[0], uv1[1]}},
+									 {{x0, y1, z}, c, {0, uv1[1]}}});
+	for (const std::uint32_t i : {0u, 1u, 2u, 0u, 2u, 3u}) {
+		indices.push_back(base + i);
+	}
+}
+
+void testLetterbox() {
+	check(platform::letterbox({1024, 768}, {256, 192}) == platform::Rect{0, 0, 1024, 768}, "letterbox: same shape");
+	check(platform::letterbox({1920, 1080}, {256, 192}) == platform::Rect{240, 0, 1440, 1080}, "letterbox: wide");
+	check(platform::letterbox({800, 1000}, {256, 192}) == platform::Rect{0, 200, 800, 600}, "letterbox: tall");
+	check(platform::letterbox({1024, 768}, {256, 384}) == platform::Rect{256, 0, 512, 768}, "letterbox: both screens");
+	check(platform::letterbox({0, 0}, {256, 192}) == platform::Rect{0, 0, 0, 0}, "letterbox: no window");
+}
+
+void testSettings() {
+	check(render::extentOf(render::Settings::accurate()) == render::Extent{256, 192}, "Accurate is the DS's size");
+	check(render::extentOf(render::Settings::enhanced()) == render::Extent{1024, 768}, "Enhanced is four times it");
+	check(render::extentOf({.scale = 2, .layout = render::Layout::Both}) == render::Extent{512, 768},
+		  "both screens are one above the other");
+	check(render::Settings{}.layout == render::Layout::One, "one screen by default");
+}
+
+void say(const char *text) { setenv("PT_RENDERER", text, 1); }
+
+void testChoice() {
+	say("vulkan");
+	check(render::apiOfEnvironment() == render::Api::Vulkan, "PT_RENDERER vulkan");
+	say("opengl");
+	check(render::apiOfEnvironment() == render::Api::OpenGl, "PT_RENDERER opengl");
+	say("directx");
+	check(!render::apiOfEnvironment() && !render::Device::create({}), "PT_RENDERER with no such interface");
+	say("");
+	check(render::apiOfEnvironment() == render::Api::Automatic, "PT_RENDERER empty");
+	unsetenv("PT_RENDERER");
+}
+
+void testChecks() {
+	const std::vector<Vertex> vertices(3, Vertex{{0, 0, 0}, kWhite});
+	const std::vector<std::uint32_t> good{0, 1, 2}, past{0, 1, 3}, partial{0, 1};
+	const std::vector<render::Batch> fine{{0, 3, {}}}, beyond{{0, 6, {}}}, broken{{1, 2, {}}};
+	check(render::checkScene({vertices, good, {fine}, {}}).has_value(), "a scene that is whole");
+	check(!render::checkScene({vertices, past, {fine}, {}}), "an index past the vertices");
+	check(!render::checkScene({vertices, partial, {}, {}}), "indices that are not triangles");
+	check(!render::checkScene({vertices, good, {beyond}, {}}), "a batch past the indices");
+	check(!render::checkScene({vertices, good, {}, {broken}}), "a batch of the other screen that is not triangles");
+}
+
+std::expected<Picture, render::Error> draw(render::Renderer &renderer, const std::vector<Vertex> &vertices,
+										   const std::vector<std::uint32_t> &indices, const render::Material &material = {},
+										   std::array<float, 4> clear = {0, 0, 0, 1}) {
+	const render::Batch batch{0, static_cast<std::uint32_t>(indices.size()), material};
+	return renderer.render({vertices, indices, {{&batch, 1}, render::kIdentity, clear}, {}});
+}
+
+void testBasics(const render::Device &device, const render::Settings &settings, const std::string &name) {
+	auto renderer = render::Renderer::create(device, settings);
+	check(renderer.has_value(), name + ": a renderer");
+	if (!renderer) {
+		std::fprintf(stderr, "%s\n", renderer.error().message.c_str());
+		return;
+	}
+	// Of one screen: what is drawn here is on the main one, the uppermost.
+	const std::uint32_t width = renderer->extent().width, height = render::kDsScreen.height * settings.scale;
+	check(renderer->extent() == render::extentOf(settings), name + ": its size");
+	check(!renderer->backend().read(), name + ": nothing to read before drawing");
+
+	// The upper left quarter red: the first rows are the uppermost, in both interfaces.
+	std::vector<Vertex> vertices;
+	std::vector<std::uint32_t> indices;
+	quad(vertices, indices, -1, -1, 0, 0, 0.5f, kRed);
+	auto p = draw(*renderer, vertices, indices, {}, {0, 0, 1, 1});
+	check(p && p->extent == renderer->extent(), name + ": a picture of its size");
+	if (p) {
+		check(pixel(*p, 0, 0) == kRed && pixel(*p, width / 2 - 1, height / 2 - 1) == kRed, name + ": upper left");
+		check(pixel(*p, width / 2, 0) == kBlue && pixel(*p, 0, height / 2) == kBlue &&
+				  pixel(*p, width - 1, height - 1) == kBlue,
+			  name + ": the rest cleared");
+	}
+
+	// Nearer is drawn over farther, whatever the order.
+	vertices.clear();
+	indices.clear();
+	quad(vertices, indices, -1, -1, 1, 1, 0.3f, kGreen);
+	quad(vertices, indices, -1, -1, 1, 1, 0.6f, kRed);
+	p = draw(*renderer, vertices, indices);
+	check(p && pixel(*p, width / 2, height / 2) == kGreen, name + ": depth");
+
+	// Half of white over black.
+	vertices.clear();
+	indices.clear();
+	quad(vertices, indices, -1, -1, 1, 1, 0.5f, {255, 255, 255, 128});
+	p = draw(*renderer, vertices, indices, {.blend = render::Blend::Mix});
+	check(p && near(pixel(*p, 1, 1), {128, 128, 128, 255}, 1), name + ": blended, the picture's alpha kept");
+
+	// Textures: red, green over blue, white; nearest keeps them, linear mixes them in the middle.
+	const Picture four{{2, 2}, {255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255}};
+	auto nearest = renderer->makeTexture(four, {render::Filter::Nearest, true});
+	auto linear = renderer->makeTexture(four, {render::Filter::Linear, true});
+	check(nearest && linear, name + ": textures");
+	check(!renderer->makeTexture({{2, 2}, {1, 2, 3}}, {}), name + ": a texture of the wrong size");
+	if (nearest && linear) {
+		vertices.clear();
+		indices.clear();
+		quad(vertices, indices, -1, -1, 1, 1, 0.5f, kWhite, {1, 1});
+		p = draw(*renderer, vertices, indices, {.texture = &*nearest});
+		check(p && pixel(*p, 0, 0) == kRed && pixel(*p, width - 1, 0) == kGreen && pixel(*p, 0, height - 1) == kBlue &&
+				  pixel(*p, width - 1, height - 1) == kWhite,
+			  name + ": nearest texture");
+		p = draw(*renderer, vertices, indices, {.texture = &*linear});
+		check(p && near(pixel(*p, width / 2, height / 2), {128, 128, 128, 255}, 8), name + ": linear texture");
+	}
+
+	// The scene's screens: with one, only the main; with both, the other below it.
+	vertices.clear();
+	indices.clear();
+	quad(vertices, indices, -1, -1, 1, 1, 0.5f, kRed);
+	quad(vertices, indices, -1, -1, 1, 1, 0.5f, kGreen);
+	const render::Batch main{0, 6, {}}, other{6, 6, {}};
+	p = renderer->render({vertices, indices, {{&main, 1}}, {{&other, 1}}});
+	check(p.has_value(), name + ": two screens");
+	if (p && settings.layout == render::Layout::Both) {
+		check(pixel(*p, 0, 0) == kRed && pixel(*p, 0, height - 1) == kRed && pixel(*p, 0, height) == kGreen &&
+				  pixel(*p, width - 1, 2 * height - 1) == kGreen,
+			  name + ": main above, other below");
+	} else if (p) {
+		check(pixel(*p, 0, 0) == kRed && pixel(*p, width - 1, height - 1) == kRed && p->extent.height == height,
+			  name + ": main alone");
+	}
+	check(renderer->render({vertices, indices, {{&other, 1}}, {}}).has_value(), name + ": a screen may draw any batch of the scene");
+}
+
+// The cells of the counter along the bottom of a screen whose top row is top: which are lit.
+std::uint64_t counted(const Picture &p, std::uint32_t scale, std::uint32_t top) {
+	std::uint64_t value = 0;
+	const std::uint32_t cell = render::kDsScreen.width / apps::Pattern::kCells;
+	const std::uint32_t y = top + (render::kDsScreen.height - apps::Pattern::kCellHeight / 2) * scale;
+	for (std::uint32_t bit = 0; bit < apps::Pattern::kCells; ++bit) {
+		if (pixel(p, (bit * cell + cell / 2) * scale, y) == apps::Pattern::kLit) {
+			value |= std::uint64_t{1} << bit;
+		}
+	}
+	return value;
+}
+
+// Every step is drawn, and the last one is what is seen; render settings do not touch the pattern.
+std::optional<Picture> testPattern(const render::Device &device, const render::Settings &settings,
+								   const std::string &name) {
+	auto renderer = render::Renderer::create(device, settings);
+	auto checker = renderer ? renderer->makeTexture(apps::Pattern::checker(), {}) : std::unexpected(renderer.error());
+	check(checker.has_value(), name + ": the pattern's texture");
+	if (!checker) {
+		return std::nullopt;
+	}
+	apps::Pattern pattern;
+	for (int i = 0; i < 300; ++i) {
+		pattern.step();
+		check(renderer->draw(pattern.scene(*checker)).has_value(), name + ": a step drawn");
+	}
+	auto p = renderer->backend().read();
+	check(p.has_value(), name + ": read after steps");
+	if (!p) {
+		return std::nullopt;
+	}
+	const std::uint32_t s = settings.scale;
+	check(counted(*p, s, 0) == 300, name + ": the last step counted on the main screen, " + std::to_string(counted(*p, s, 0)));
+	const std::uint32_t bar = 300 % render::kDsScreen.width;
+	check(pixel(*p, (bar + 1) * s, 20 * s) == apps::Pattern::kBar && pixel(*p, (bar + apps::Pattern::kBarWidth + 1) * s, 20 * s) != apps::Pattern::kBar,
+		  name + ": the bar where the step puts it");
+	if (settings.layout == render::Layout::Both) {
+		check(counted(*p, s, render::kDsScreen.height * s) == 300, name + ": the last step counted on the other screen");
+	}
+	return std::move(*p);
+}
+
+std::size_t differing(const Picture &a, const Picture &b) {
+	std::size_t count = 0;
+	for (std::size_t i = 0; i < a.rgba.size() && i < b.rgba.size(); i += 4) {
+		count += !near({a.rgba[i], a.rgba[i + 1], a.rgba[i + 2], a.rgba[i + 3]},
+					   {b.rgba[i], b.rgba[i + 1], b.rgba[i + 2], b.rgba[i + 3]}, 2);
+	}
+	return count;
+}
+
+}  // namespace
+
+int main() {
+	testLetterbox();
+	testSettings();
+	testChoice();
+	testChecks();
+	std::optional<Picture> accurate[2];
+	int which = 0;
+	for (const auto api : {render::Api::Vulkan, render::Api::OpenGl}) {
+		const std::string name = render::nameOf(api);
+		auto device = render::Device::create({.api = api, .software = true});
+		if (!device) {
+			std::fprintf(stderr, "%s: %s\n", name.c_str(), device.error().message.c_str());
+			return 1;
+		}
+		std::printf("device: %s\n", (*device)->name().c_str());
+		check((*device)->api() == api && !(*device)->hardware(), name + ": a software device");
+		check(!render::Renderer::create(**device, {.scale = 0}) && !render::Renderer::create(**device, {.scale = 9}),
+			  name + ": scale 1 to 8");
+		for (const auto &[settings, mode] :
+			 {std::pair{render::Settings::accurate(), "accurate"}, std::pair{render::Settings::enhanced(), "enhanced"},
+			  std::pair{render::Settings{.scale = 2, .layout = render::Layout::Both}, "both screens"}}) {
+			testBasics(**device, settings, name + " " + mode);
+			auto p = testPattern(**device, settings, name + " " + mode + " pattern");
+			if (settings == render::Settings::accurate()) {
+				accurate[which] = std::move(p);
+			}
+		}
+		++which;
+	}
+	if (accurate[0] && accurate[1]) {
+		// Edges of the turning triangle may fall to either side; all else is the same.
+		const std::size_t differ = differing(*accurate[0], *accurate[1]);
+		check(differ < 256, "Vulkan and OpenGL draw the pattern alike: " + std::to_string(differ) + " pixels differ");
+	}
+	return failures == 0 ? 0 : 1;
+}
