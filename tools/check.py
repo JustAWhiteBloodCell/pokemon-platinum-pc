@@ -33,6 +33,7 @@ INCLUDE_RULES = [("src/rom/", includes(["fs", "formats", "convert", "cache", "as
                  ("src/user/", includes(["rom", "fs", "formats", "convert", "cache", "assets", "script", "sim", "lua", *OUTWARD], LIBRARIES)),
                  ("src/cache/", includes(["rom", "fs", "formats", "convert", "assets", "script", "sim", "lua", *OUTWARD], LIBRARIES)),
                  ("src/formats/", includes(["convert", "cache", "assets", "script", "sim", "lua", *OUTWARD], LIBRARIES)),
+                 ("src/convert/", includes(["rom", "fs", "user", "assets", "script", "sim", "lua", *OUTWARD], LIBRARIES)),
                  ("src/sim/", includes(OUTWARD, LIBRARIES)),
                  ("src/script/", includes(["sim", "lua", *OUTWARD], LIBRARIES)),
                  ("src/render/", includes(["platform", "audio", "ui", "apps"], ["SDL3"])),

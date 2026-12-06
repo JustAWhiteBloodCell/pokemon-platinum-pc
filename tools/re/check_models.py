@@ -1,0 +1,405 @@
+#!/usr/bin/env python3
+"""Check every claim marked confirmed in docs/re/models.md and docs/re/animations-3d.md, on every model (BMD0, and the
+models embedded in map blocks) and every joint animation (BCA0) of the ROM. Prints counts only, never data.
+Usage: check_models.py ROM.nds"""
+import collections
+import pathlib
+import struct
+import sys
+
+from check_textures import Claims, dictionary, header, instances, texture_set
+from ndsfs import Malformed, Rom, span, u16, u32
+
+ONE = 4096  # 1.0 in the DS's fixed point, 12 fraction bits
+
+# Render commands: parameter bytes after the command byte, but 0x09, whose count is in its second parameter.
+RENDER_PARAMS = {0x00: 0, 0x01: 0, 0x02: 2, 0x03: 1, 0x04: 1, 0x24: 1, 0x44: 1, 0x05: 1, 0x06: 3, 0x26: 4, 0x46: 4,
+                 0x66: 5, 0x07: 1, 0x27: 2, 0x47: 2, 0x67: 3, 0x08: 1, 0x28: 2, 0x48: 2, 0x68: 3, 0x0B: 0, 0x2B: 0,
+                 0x0C: 2, 0x0D: 2}
+SKIN = 0x09
+END = 0x01
+# The DS geometry engine's commands (hardware): parameter words each.
+GX_PARAMS = {0x00: 0, 0x10: 1, 0x11: 0, 0x12: 1, 0x13: 1, 0x14: 1, 0x15: 0, 0x16: 16, 0x17: 12, 0x18: 16, 0x19: 12,
+             0x1A: 9, 0x1B: 3, 0x1C: 3, 0x20: 1, 0x21: 1, 0x22: 1, 0x23: 2, 0x24: 1, 0x25: 1, 0x26: 1, 0x27: 1,
+             0x28: 1, 0x29: 1, 0x2A: 1, 0x2B: 1, 0x30: 1, 0x31: 1, 0x32: 1, 0x33: 1, 0x34: 32, 0x40: 1, 0x41: 0,
+             0x50: 1, 0x60: 1, 0x70: 3, 0x71: 2, 0x72: 1}
+VERTEX = {0x23, 0x24, 0x25, 0x26, 0x27, 0x28}
+BEGIN, NORMAL, COLOR, TEXCOORD, RESTORE = 0x40, 0x21, 0x20, 0x22, 0x14
+
+
+def s16(v):
+	return v - 0x10000 if v & 0x8000 else v
+
+
+def sx(v, bits):
+	return v - (1 << bits) if v & (1 << bits - 1) else v
+
+
+def i32(d, o):
+	return struct.unpack("<i", span(d, o, 4))[0]
+
+
+def pivot_matrix(index, negative, flip_c, flip_d, a, b):
+	"""The rotation that a pivot entry stands for (models.md, "Rotation"), in units of ONE."""
+	m = [[0] * 3 for _ in range(3)]
+	row, col = divmod(index, 3)
+	m[row][col] = -ONE if negative else ONE
+	rows = [r for r in range(3) if r != row]
+	cols = [c for c in range(3) if c != col]
+	m[rows[0]][cols[0]], m[rows[0]][cols[1]] = a, b
+	m[rows[1]][cols[0]], m[rows[1]][cols[1]] = -b if flip_c else b, -a if flip_d else a
+	return m
+
+
+def det(m):
+	return (m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
+	        + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0])) / ONE ** 3
+
+
+def node_data(d, o, claim):
+	"""A node's transform. Returns where it ends."""
+	flags, first = u16(d, o), s16(u16(d, o + 2))
+	claim(flags >> 11 == 0x1F, "node: bits 11-15 of the flags are set")
+	p = o + 4
+	if not flags & 1:
+		p += 12
+	if not flags & 2:
+		if flags & 8:
+			claim(flags >> 4 & 15 <= 8, "node: a pivot index 0-8")
+			a, b = s16(u16(d, p)), s16(u16(d, p + 2))
+			claim(abs(a * a + b * b - ONE * ONE) < 8 * ONE, "node: pivot values A and B are a unit pair")
+			m = pivot_matrix(flags >> 4 & 15, flags >> 8 & 1, flags >> 9 & 1, flags >> 10 & 1, a, b)
+			claim(round(det(m)) == 1, "node: the pivot rotation has determinant 1")
+			p += 4
+		else:
+			claim(flags & 0x7F0 == 0, "node: bits 4-10 are zero without a pivot")
+			v = [first] + [s16(u16(d, p + 2 * i)) for i in range(8)]
+			rows = [v[0:3], v[3:6], v[6:9]]
+			claim(all(abs(sum(rows[i][k] * rows[j][k] for k in range(3)) - (ONE * ONE if i == j else 0)) < ONE * 64
+			          for i in range(3) for j in range(3)), "node: a full rotation is orthonormal")
+			p += 16
+	else:
+		claim(first == ONE and flags & 0x7F0 == 0, "node: without rotation, the second half-word is 1.0")
+	if not flags & 4:
+		for k in range(3):
+			s, inverse = i32(d, p + 4 * k), i32(d, p + 12 + 4 * k)
+			claim(inverse == 0 if s == 0 else abs(s * inverse - ONE * ONE) <= abs(s) + abs(inverse),
+			      "node: each scale is followed, three words on, by its inverse (0 for 0)")
+		p += 24
+	return p
+
+
+def render_commands(d, p, end, claim, counts):
+	ops = []
+	while p < end:
+		op = d[p]
+		if op == SKIN:
+			size = 3 + 3 * span(d, p + 2, 1)[0]
+		elif claim(op in RENDER_PARAMS, "render commands: every command is known"):
+			size = 1 + RENDER_PARAMS[op]
+		else:
+			return ops, p
+		ops.append((op, bytes(span(d, p + 1, size - 1))))
+		counts[op] += 1
+		p += size
+		if op == END:
+			return ops, p
+	claim(False, "render commands: the list ends with command 0x01")
+	return ops, p
+
+
+def display_list(d, p, end, claim):
+	ops = []
+	while p < end:
+		packed = span(d, p, 4)
+		p += 4
+		for op in packed:
+			if not claim(op in GX_PARAMS, "display lists: every command is a geometry command"):
+				return ops
+			n = GX_PARAMS[op]
+			ops.append((op, struct.unpack(f"<{n}I", span(d, p, 4 * n))))
+			p += 4 * n
+	claim(p == end, "display lists: the last packed word's parameters end the list")
+	return ops
+
+
+def vertices(ops):
+	"""Positions in the model's raw units (models.md, "Shapes"), and the triangle and quad counts."""
+	x = y = z = 0
+	out, tris, quads, prim, n = [], 0, 0, None, 0
+
+	def close():
+		nonlocal tris, quads
+		if prim == 0:
+			tris += n // 3
+		elif prim == 1:
+			quads += n // 4
+		elif prim == 2:
+			tris += max(n - 2, 0)
+		elif prim == 3:
+			quads += max((n - 2) // 2, 0)
+	for op, a in ops:
+		if op == BEGIN:
+			close()
+			prim, n = a[0] & 3, 0
+			continue
+		if op == 0x41:
+			close()
+			prim, n = None, 0
+			continue
+		if op == 0x23:
+			x, y, z = s16(a[0] & 0xFFFF), s16(a[0] >> 16), s16(a[1] & 0xFFFF)
+		elif op == 0x24:
+			x, y, z = (sx(a[0] >> s & 0x3FF, 10) << 6 for s in (0, 10, 20))
+		elif op == 0x25:
+			x, y = s16(a[0] & 0xFFFF), s16(a[0] >> 16)
+		elif op == 0x26:
+			x, z = s16(a[0] & 0xFFFF), s16(a[0] >> 16)
+		elif op == 0x27:
+			y, z = s16(a[0] & 0xFFFF), s16(a[0] >> 16)
+		elif op == 0x28:
+			x, y, z = x + sx(a[0] & 0x3FF, 10), y + sx(a[0] >> 10 & 0x3FF, 10), z + sx(a[0] >> 20 & 0x3FF, 10)
+		else:
+			continue
+		out.append((x, y, z))
+		n += 1
+	close()
+	return out, tris, quads
+
+
+def material(d, o, claim):
+	size, flags = u16(d, o + 2), u16(d, o + 30)
+	claim(u16(d, o) == 0, "material: first half-word zero")
+	extra = 0
+	if flags & 1:
+		extra += (0 if flags & 2 else 8) + (0 if flags & 4 else 4) + (0 if flags & 8 else 8)
+	else:
+		claim(flags & 0xE == 0xE, "material: without bit 0, bits 1-3 are set")
+	if flags & 0x2000:
+		extra += 64
+	claim(size == 44 + extra, "material: 44 bytes, plus the texture matrix parts its flags name")
+	claim(u32(d, o + 20) & 0xFFFF == 0, "material: texture parameters carry no address")
+	return size
+
+
+def model(d, m, claim, counts, has_textures):
+	size, sbc, mat, shp, env = (u32(d, m + 4 * i) for i in range(5))
+	claim(m + size <= len(d) and sbc < mat < shp <= env <= size, "model: sections in order inside the model")
+	nodes, materials, shapes = d[m + 0x17], d[m + 0x18], d[m + 0x19]
+	scale, inverse = i32(d, m + 0x1C), i32(d, m + 0x20)
+	claim(scale * inverse == ONE * ONE and scale & (scale - 1) == 0, "model: position scale a power of 2, then its inverse")
+	box_scale, box_inverse = i32(d, m + 0x38), i32(d, m + 0x3C)
+	claim(box_scale * box_inverse == ONE * ONE, "model: box scale, then its inverse")
+	n_vertices, n_polygons, n_triangles, n_quads = (u16(d, m + 0x24 + 2 * i) for i in range(4))
+	claim(n_polygons == n_triangles + n_quads, "model: polygons are triangles plus quads")
+
+	entries, dsize = dictionary(d, m + 0x40, claim, 4)
+	claim(len(entries) == nodes, "model: the node dictionary has the node count")
+	end = m + 0x40 + dsize
+	for _, e in entries:
+		end = max(end, node_data(d, m + 0x40 + u32(e, 0), claim))
+	claim(end == m + sbc, "model: node data ends where the render commands begin")
+
+	ops, p = render_commands(d, m + sbc, m + mat, claim, counts)
+	claim(p <= m + mat and m + mat - p < 4 and not any(d[p:m + mat]), "render commands: zero padding to 4 bytes after the end")
+	skinned = any(op == SKIN for op, _ in ops)
+	for op, a in ops:
+		if op in (0x04, 0x24, 0x44):
+			claim(a[0] < materials, "render commands: materials named exist")
+		elif op == 0x05:
+			claim(a[0] < shapes, "render commands: shapes named exist")
+		elif op in (0x06, 0x26, 0x46, 0x66):
+			claim(a[0] < nodes and a[1] < nodes, "render commands: nodes and parents named exist")
+		elif op == 0x02:
+			claim(a[0] < nodes and a[1] in (0, 1), "render commands: visibility of an existing node, 0 or 1")
+
+	base = m + mat
+	tex_pairs, pal_pairs = u16(d, base), u16(d, base + 2)
+	entries, msize = dictionary(d, base + 4, claim, 4)
+	claim(len(entries) == materials, "materials: the dictionary has the material count")
+	claim(tex_pairs == 4 + msize, "materials: the texture pairing follows the material dictionary")
+	pairs = {}
+	for kind, at in (("texture", tex_pairs), ("palette", pal_pairs)):
+		found, psize = dictionary(d, base + at, claim, 4)
+		if kind == "texture":
+			claim(pal_pairs == tex_pairs + psize, "materials: the palette pairing follows the texture pairing")
+		for name, e in found:
+			ids = span(d, base + u16(e, 0), e[2])
+			claim(e[3] == 0 and all(i < materials for i in ids), "materials: pairings list existing materials")
+			for i in ids:
+				claim((kind, i) not in pairs, "materials: a material has one texture and one palette at most")
+				pairs[kind, i] = name
+	for i, (_, e) in enumerate(entries):
+		o = base + u32(e, 0)
+		after = base + u32(entries[i + 1][1], 0) if i + 1 < len(entries) else m + shp
+		claim(o + material(d, o, claim) == after, "materials: each material reaches the next, the last the shapes")
+
+	entries, _ = dictionary(d, m + shp, claim, 4)
+	claim(len(entries) == shapes, "shapes: the dictionary has the shape count")
+	points, tris, quads, last = [], 0, 0, 0
+	for _, e in entries:
+		o = m + shp + u32(e, 0)
+		flags, start, length = u32(d, o + 4), u32(d, o + 8), u32(d, o + 12)
+		claim(u16(d, o) == 0 and u16(d, o + 2) == 16 and flags < 16, "shape: 16-byte header, flags bits 0-3")
+		ops = display_list(d, o + start, o + start + length, claim)
+		used = {op for op, _ in ops}
+		for bit, op in ((1, NORMAL), (2, COLOR), (4, TEXCOORD), (8, RESTORE)):
+			claim(bool(flags & bit) == (op in used), "shape: flags say which of normal, color, texcoord, restore it uses")
+		got, t, q = vertices(ops)
+		points += got
+		tris, quads, last = tris + t, quads + q, max(last, o + start + length)
+	claim(last == m + env, "shapes: the last display list ends the shapes")
+	claim((len(points), tris, quads) == (n_vertices, n_triangles, n_quads),
+	      "model: vertex, triangle and quad counts are those of the display lists")
+	claim(skinned == (env < size), "model: data after the shapes exactly when skinned")
+	if skinned:
+		claim(size - env == 84 * nodes, "model: skinned models end with 84 bytes a node")
+	if not skinned and has_textures is not None:
+		textures, palettes = has_textures
+		for (kind, _), name in pairs.items():
+			claim(name in (textures if kind == "texture" else palettes), "materials: pairings name the model's own textures")
+		for i in range(materials):
+			t, p = pairs.get(("texture", i)), pairs.get(("palette", i))
+			if t in textures and textures[t][0] != 7 and p is not None:
+				claim((textures[t][0] == 2) == palettes[p], "materials: four-color textures go with four-color palettes")
+	return points, (n_vertices, scale, box_scale, [s16(u16(d, m + 0x2C + 2 * i)) for i in range(6)])
+
+
+ROTATION_TABLE, PIVOT_TABLE = 10, 6  # bytes an entry (animations-3d.md)
+
+
+def animation(d, a, end, claim, model_nodes):
+	claim(span(d, a, 4) == b"J\0AC", "animation: tag J, 0, A, C")
+	frames, nodes, flags, pivots, rotations = u16(d, a + 4), u16(d, a + 6), u32(d, a + 8), u32(d, a + 12), u32(d, a + 16)
+	claim(flags in (0, 1) and frames > 0, "animation: a frame count, and a word 0 or 1")
+	offsets = [u16(d, a + 20 + 2 * i) for i in range(nodes)]
+	claim(offsets[0] == (20 + 2 * nodes + 3) // 4 * 4, "animation: node data follows the offsets, aligned to 4")
+	claim(pivots <= rotations, "animation: pivot table before the rotation table")
+	tracks, pivot_used, rotation_used = [], set(), set()
+
+	def rotation(v):
+		(pivot_used if v & 0x8000 else rotation_used).add(v & 0x7FFF)
+	for i, o in enumerate(offsets):
+		tag = u32(d, a + o)
+		claim(tag >> 24 == i and tag & 0x00FFC484 == 0, "joint: top byte is its node; bits 2, 7, 10, 14-23 zero")
+		p = a + o + 4
+		if not tag & 1:
+			if not tag & 2:
+				for k in range(3):
+					if tag & 8 << k:
+						p += 4
+					else:
+						tracks.append(("T", u32(d, p), u32(d, p + 4)))
+						p += 8
+			if not tag & 0x40:
+				if tag & 0x100:
+					v = u32(d, p)
+					claim(v >> 16 == 0, "joint: a constant rotation is one half-word, then zero")
+					rotation(v & 0xFFFF)
+					p += 4
+				else:
+					tracks.append(("R", u32(d, p), u32(d, p + 4)))
+					p += 8
+			if not tag & 0x200:
+				for k in range(3):
+					if tag & 0x800 << k:
+						p += 8
+					else:
+						tracks.append(("S", u32(d, p), u32(d, p + 4)))
+						p += 8
+		claim(p == a + (offsets[i + 1] if i + 1 < nodes else pivots), "joint: data ends where the next joint's, or the pivot table, begins")
+	if model_nodes is not None:
+		claim(nodes <= model_nodes, "animation: no more joints than its model has nodes")
+	spans = []
+	for kind, info, offset in tracks:
+		claim(info & 0xFFFF == 0 and info >> 16 & 0xFFF == frames and info & 0xD0000000 == 0,
+		      "track: from frame 0 to the frame count, bit 29 the only flag")
+		half = bool(info >> 29 & 1)
+		claim(not (kind == "R" and half), "track: rotation tracks never have bit 29")
+		width = {"T": 2 if half else 4, "S": 4 if half else 8, "R": 2}[kind]
+		spans.append((a + offset, a + offset + width * frames))
+		if kind == "R":
+			for f in range(frames):
+				rotation(u16(d, a + offset + 2 * f))
+	spans = sorted(set(spans))
+	claim(all(s[1] <= t[0] for s, t in zip(spans, spans[1:])), "tracks: data of tracks is shared whole or not at all")
+	if spans:
+		claim(spans[0][0] >= a + rotations and end - spans[-1][1] in (0, 2), "tracks: after the tables, ending the block")
+	pivot_count = (rotations - pivots) // PIVOT_TABLE
+	claim(not pivot_used or max(pivot_used) < pivot_count, "rotations: pivot indices inside the pivot table")
+	rotation_end = spans[0][0] if spans else end
+	claim(not rotation_used or a + rotations + ROTATION_TABLE * (max(rotation_used) + 1) <= rotation_end,
+	      "rotations: matrix indices inside the matrix table")
+	for i in pivot_used:
+		info, x, y = u16(d, a + pivots + 6 * i), s16(u16(d, a + pivots + 6 * i + 2)), s16(u16(d, a + pivots + 6 * i + 4))
+		claim(info & 0xFF80 == 0 and info & 15 <= 8, "pivot entry: index 0-8 and three sign bits")
+		claim(abs(x * x + y * y - ONE * ONE) < 8 * ONE, "pivot entry: A and B are a unit pair")
+		claim(round(det(pivot_matrix(info & 15, info >> 4 & 1, info >> 5 & 1, info >> 6 & 1, x, y))) == 1,
+		      "pivot entry: the rotation has determinant 1")
+	exact = 0
+	for i in rotation_used:
+		h = [u16(d, a + rotations + ROTATION_TABLE * i + 2 * k) for k in range(5)]
+		v = [sx(w >> 3, 13) for w in h]
+		low = 0
+		for w in h:
+			low = low << 3 | w & 7
+		r0, r1 = v[0:3], [v[3], v[4], sx(low, 15) / 8]
+		ok = all(abs(sum(x * y for x, y in zip(p, q)) / ONE ** 2 - e) < 0.01 for p, q, e in ((r0, r0, 1), (r1, r1, 1), (r0, r1, 0)))
+		exact += ok
+	return len(rotation_used), exact
+
+
+def main():
+	if len(sys.argv) != 2:
+		print(__doc__)
+		return 2
+	rom = Rom(pathlib.Path(sys.argv[1]).read_bytes())
+	claim = Claims()
+	counts = collections.Counter()
+	models = embedded = in_box = boxed = anims = 0
+	matrices = matrices_exact = 0
+	nodes_of = {}
+	for place, d, _ in instances(rom, (b"BMD0", "BMD0@")):
+		inside = str(place[-1]).startswith("@")
+		try:
+			blocks = header(d, claim, 2, exact=not inside)
+			claim(list(blocks) in ([b"MDL0"], [b"MDL0", b"TEX0"]), "BMD0: blocks MDL0, then TEX0 if any")
+			textures = texture_set(d, blocks[b"TEX0"], Claims()) if b"TEX0" in blocks else None
+			entries, _ = dictionary(d, blocks[b"MDL0"] + 8, claim, 4)
+			claim(len(entries) == 1, "MDL0: one model a file")
+			for _, e in entries:
+				m = blocks[b"MDL0"] + u32(e, 0)
+				points, (n, scale, box_scale, box) = model(d, m, claim, counts, textures)
+				nodes_of[place[:-1]] = d[m + 0x17]
+				lo = [box[k] * box_scale / scale for k in range(3)]
+				hi = [(box[k] + box[k + 3]) * box_scale / scale for k in range(3)]
+				boxed += 1
+				in_box += all(lo[k] - 2 <= p[k] <= hi[k] + 2 for p in points for k in range(3))
+		except Malformed as e:
+			claim(False, f"reads stay inside the file ({e})")
+			continue
+		models += 1
+		embedded += inside
+	for place, d, _ in instances(rom, (b"BCA0",)):
+		try:
+			blocks = header(d, claim, 1)
+			claim(list(blocks) == [b"JNT0"], "BCA0: one block, JNT0")
+			j = blocks[b"JNT0"]
+			entries, _ = dictionary(d, j + 8, claim, 4)
+			claim(len(entries) == 1, "JNT0: one animation a file")
+			for _, e in entries:
+				n, exact = animation(d, j + u32(e, 0), j + u32(d, j + 4), claim, None)
+				matrices, matrices_exact = matrices + n, matrices_exact + exact
+		except Malformed as e:
+			claim(False, f"reads stay inside the file ({e})")
+			continue
+		anims += 1
+	print(f"{models} models ({embedded} in map blocks), {anims} joint animations")
+	print(f"render commands used: {', '.join(f'{op:#04x}: {n}' for op, n in sorted(counts.items()))}")
+	print(f"likely: vertices inside the model's box (2 raw units of slack): {in_box} of {boxed} models")
+	print(f"guess: compressed rotation matrices orthonormal with the 15-bit value signed: {matrices_exact} of {matrices}")
+	return claim.report()
+
+
+if __name__ == "__main__":
+	sys.exit(main())

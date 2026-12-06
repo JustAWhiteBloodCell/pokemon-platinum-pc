@@ -47,6 +47,13 @@ In `pt_view`, 1 to 9 and 0 set the speed to 1x to 10x, F2 shows one screen or bo
 F5 saves the state and F9 loads it. With `--rules scripts/pattern` the step is the Lua one there: edit and save a file
 and the rules reload, with the saved state loaded (docs/design/scripting.md).
 
+One model of your ROM at a time, textured and posed by a clip, with `pt_model` (arrows turn it, = and - zoom, N and P
+step through the archive, T switches the texture set's frame, Space plays the clip):
+
+```bash
+flatpak run --filesystem=$PWD --filesystem=/path/to/your.nds:ro --device=dri --socket=wayland --socket=fallback-x11 --share=ipc --command=build/check-sdk/pt_model org.freedesktop.Sdk//26.08 --rom /path/to/your.nds --model fielddata/build_model/build_model.narc:5
+```
+
 `python3 tools/check.py` runs the repository checks, and builds and tests in the SDK. To run it on every commit:
 
 ```bash

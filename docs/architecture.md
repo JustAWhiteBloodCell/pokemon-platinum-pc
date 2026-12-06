@@ -72,3 +72,8 @@ for the simulation. The harness runs ([harness.md](harness.md)).
   an entry; parsing is part of a converter, so a change in `formats` that changes its output raises the version.
   `prune` deletes only regular files that begin as the store's do, and only in the folders of the converters it is
   given: entries of other versions, and partial writes over an hour old.
+- **D18** A model converts (`convert::toMesh`) to a mesh in its rest pose: float vertices, each tied to the node whose
+  matrix placed it, with batches by material and the nodes' parent links. A clip poses it by recomputing the node
+  matrices for a frame (`convert::pose`), so a mesh is cached once and animations are not baked. Textures decode to
+  RGBA (`convert::toImage`), with mirrored repeat unfolded into the image. Both go through the cache (D17).
+  What the DS's 3D engine does on top, lighting and billboards among it, is not in the mesh yet (open-items O21).

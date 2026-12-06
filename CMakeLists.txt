@@ -25,6 +25,20 @@ enable_testing()
 add_library(pt_rom STATIC src/rom/rom.cpp)
 target_include_directories(pt_rom PUBLIC src)
 target_link_libraries(pt_rom PUBLIC pt_options)
+# Game formats parsed into plain values: models, texture sets, joint animation (docs/re/models.md and beside it).
+add_library(pt_formats STATIC src/formats/model_container.cpp src/formats/model_texture.cpp src/formats/model.cpp
+	src/formats/model_animation.cpp)
+target_link_libraries(pt_formats PUBLIC pt_rom)
+foreach(name model texture)
+	add_executable(${name}_test tests/${name}_test.cpp)
+	target_link_libraries(${name}_test PRIVATE pt_convert pt_fs)
+	add_test(NAME ${name} COMMAND ${name}_test)
+endforeach()
+
+# Converted assets: models as triangles posed by their nodes, textures as RGBA (docs/re/models.md, textures.md).
+add_library(pt_convert STATIC src/convert/model.cpp src/convert/texture.cpp)
+target_link_libraries(pt_convert PUBLIC pt_formats pt_cache)
+
 # Where the player's files live, and converted assets kept between runs (docs/architecture.md D16, D17).
 add_library(pt_user STATIC src/user/directories.cpp)
 target_include_directories(pt_user PUBLIC src)
@@ -106,6 +120,10 @@ set_tests_properties(render PROPERTIES ENVIRONMENT "VK_LOADER_DISABLE_DYNAMIC_LI
 add_executable(pacing_test tests/pacing_test.cpp)
 target_link_libraries(pacing_test PRIVATE pt_pattern pt_platform)
 add_test(NAME pacing COMMAND pacing_test)
+
+# One model of the player's ROM at a time, converted through the cache (docs/re/models.md).
+add_executable(pt_model src/apps/pt_model.cpp)
+target_link_libraries(pt_model PRIVATE pt_convert pt_fs pt_user pt_platform)
 
 # Rules in Lua (docs/design/scripting.md), against Lua 5.4 and LuaJIT while the two are compared. Both come from pinned
 # archives (cmake/sources.cmake); they cannot be linked into one program, so each has its own pt_lua.

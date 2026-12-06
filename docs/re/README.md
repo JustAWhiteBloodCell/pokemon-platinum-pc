@@ -21,4 +21,5 @@ step it tests, as well as fixing the clock. Distribution claims (what appears wh
 over many seeds, with the test and threshold written beside the claim.
 
 Findings: [rom.md](rom.md), [archives.md](archives.md), [files.md](files.md), [encounter-tables.md](encounter-tables.md),
-[species.md](species.md), [rng.md](rng.md).
+[species.md](species.md), [rng.md](rng.md), [models.md](models.md), [textures.md](textures.md),
+[animations-3d.md](animations-3d.md).
