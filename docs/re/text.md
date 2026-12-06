@@ -123,5 +123,8 @@ not decoded** and the checker claims only its container. That the game reads it 
 
 ## In the engine
 
-`src/formats/text.*` reads banks into messages of codes and commands (no Unicode), with tests on synthetic banks
-built in the test.
+`src/formats/text.*` reads a bank into messages of character codes, layout codes and commands (no Unicode), unpacking
+packed messages, and reads the font into glyph pixels and widths. It refuses everything the checker refuses: a table
+entry not where the last message ended, a message past the bank or bytes after the last, a missing or early 0xFFFF,
+a command past its message, 0xF100 not first, packed fill bits that are wrong, and codes outside the font.
+`tests/text_test.cpp` builds banks and a font in the test; with `PT_ROM` set it also reads every bank of the ROM.

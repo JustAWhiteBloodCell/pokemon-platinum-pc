@@ -47,6 +47,12 @@ add_test(NAME rom COMMAND rom_test)
 add_executable(fs_test tests/fs_test.cpp)
 target_link_libraries(fs_test PRIVATE pt_fs)
 add_test(NAME fs COMMAND fs_test)
+# Message banks and the font (docs/re/text.md).
+add_library(pt_text STATIC src/formats/text.cpp)
+target_link_libraries(pt_text PUBLIC pt_rom)
+add_executable(text_test tests/text_test.cpp)
+target_link_libraries(text_test PRIVATE pt_text pt_fs)
+add_test(NAME text COMMAND text_test)
 
 # Graphics: Vulkan 1.3 and OpenGL 3.3, one renderer (docs/design/pc.md R4).
 find_package(Vulkan REQUIRED COMPONENTS glslc)
