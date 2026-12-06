@@ -1,19 +1,26 @@
 // Opens the window and shows the stand-in simulation, the test pattern, paced at one DS frame a step.
 //
 // usage: pt_view [--api vulkan|opengl] [--speed N] [--steps N] [--mode accurate|enhanced] [--layout one|both]
-//   --steps N  quits after N steps, for a quick look
+//                [--rules FOLDER] [--save-at N]
+//   --steps N       quits after N steps, for a quick look
+//   --rules FOLDER  steps by the rules in Lua there (docs/design/scripting.md), and reloads them when a file changes:
+//                   the last saved state is loaded with them, so the change shows from the same moment
+//   --save-at N     saves the state at step N, as F5 does
 // Keys: arrows move the triangle (the pattern's input); 1 to 9 and 0 set the speed to 1x to 10x, [ and ] lower and
 // raise it; F2 shows one screen or both; F3 switches Accurate and Enhanced; F5 saves the pattern's state in memory and
-// F9 loads it back; Escape quits.
+// F9 reloads the rules, if any, and loads that state; Escape quits.
+#include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
-#include "apps/pattern.h"
+#include "apps/pattern_rules.h"
 #include "platform/pacing.h"
 #include "platform/window.h"
 
@@ -46,13 +53,40 @@ std::expected<Drawing, render::Error> makeDrawing(const render::Device &device, 
 	return drawing;
 }
 
+// The rules' files as last seen: a change to any of them, or one more or less, is a reason to reload.
+struct Seen {
+	std::vector<std::pair<std::filesystem::path, std::filesystem::file_time_type>> files;
+	bool operator==(const Seen &) const = default;
+
+	static Seen of(const std::filesystem::path &folder) {
+		Seen seen;
+		std::error_code error;
+		for (std::filesystem::recursive_directory_iterator it(folder, error), end; !error && it != end; it.increment(error)) {
+			if (it->path().extension() == ".lua") {
+				seen.files.emplace_back(it->path(), it->last_write_time(error));
+			}
+		}
+		std::ranges::sort(seen.files);
+		return seen;
+	}
+	// When the newest file was written, by the file system's clock.
+	std::filesystem::file_time_type newest() const {
+		std::filesystem::file_time_type latest = std::filesystem::file_time_type::min();
+		for (const auto &file : files) {
+			latest = std::max(latest, file.second);
+		}
+		return latest;
+	}
+};
+
 }  // namespace
 
 int main(int argc, char **argv) {
 	render::Api api = render::Api::Automatic;
 	render::Settings settings = render::Settings::accurate();
 	int speed = 1;
-	std::uint64_t quitAfter = 0;
+	std::uint64_t quitAfter = 0, saveAt = 0;
+	std::optional<std::filesystem::path> folder;
 	for (int i = 1; i + 1 < argc; i += 2) {
 		const std::string_view arg = argv[i], value = argv[i + 1];
 		if (arg == "--api") {
@@ -65,6 +99,10 @@ int main(int argc, char **argv) {
 			settings.layout = layout;
 		} else if (arg == "--layout") {
 			settings.layout = value == "both" ? render::Layout::Both : render::Layout::One;
+		} else if (arg == "--rules") {
+			folder = std::filesystem::path(value);
+		} else if (arg == "--save-at") {
+			saveAt = std::strtoull(argv[i + 1], nullptr, 10);
 		} else if (arg == "--steps") {
 			quitAfter = std::strtoull(argv[i + 1], nullptr, 10);
 		} else {
@@ -84,11 +122,45 @@ int main(int argc, char **argv) {
 	}
 	apps::PatternState state;
 	apps::PatternView view;
+	std::optional<apps::PatternRules> rules;
+	Seen seen;
+	if (folder) {
+		seen = Seen::of(*folder);
+		auto loaded = apps::PatternRules::load(*folder);
+		if (!loaded) {
+			return fail(loaded.error().message);
+		}
+		rules = std::move(*loaded);
+	}
+	bool broken = false;  // the rules failed a step: nothing runs until they are fixed
+	std::uint64_t lastLook = platform::Window::now();
+	// After a reload, to say how long from the file's change to the picture that shows it.
+	std::optional<std::filesystem::file_time_type> edited;
 	platform::Pacer pacer(platform::Window::now(), speed);
 	// What the title says, measured over half a second.
 	std::uint64_t shownSince = platform::Window::now(), stepsSince = 0, picturesSince = 0;
 	const std::uint64_t started = shownSince;
-	std::vector<std::uint8_t> saved;  // F5
+	std::vector<std::uint8_t> saved;  // F5, or --save-at
+	// Rules again from the files, and the saved state with them. A failure keeps what ran before.
+	const auto reload = [&] {
+		const auto began = std::chrono::steady_clock::now();
+		if (folder) {
+			auto loaded = apps::PatternRules::load(*folder);
+			if (!loaded) {
+				std::fprintf(stderr, "pt_view: rules kept as they were: %s\n", loaded.error().message.c_str());
+				return;
+			}
+			rules = std::move(*loaded);
+			broken = false;
+		}
+		if (!saved.empty()) {
+			if (auto loaded = apps::load(saved)) {
+				state = *loaded;
+			}
+		}
+		std::fprintf(stderr, "pt_view: reloaded%s in %.1f ms\n", saved.empty() ? "" : " with the saved state",
+					 std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
+	};
 	std::uint64_t steps = 0;          // run here, whatever F9 loads
 	bool left = false, right = false, up = false, down = false;
 	std::uint64_t pictures = 0;
@@ -114,12 +186,8 @@ int main(int argc, char **argv) {
 				pacer.setSpeed(key[0] == '0' ? 10 : key[0] - '0', now);
 			} else if (key == "F5" && !event.repeat) {
 				saved = apps::save(state);
-			} else if (key == "F9" && !event.repeat && !saved.empty()) {
-				auto loaded = apps::load(saved);
-				if (!loaded) {
-					return fail(loaded.error());
-				}
-				state = *loaded;
+			} else if (key == "F9" && !event.repeat) {
+				reload();
 			} else if (key == "]" || key == "[") {
 				pacer.setSpeed(pacer.speed() + (key == "]" ? 1 : -1), now);
 			} else if ((key == "F2" || key == "F3") && !event.repeat) {
@@ -138,11 +206,32 @@ int main(int argc, char **argv) {
 				}
 			}
 		}
+		if (folder && platform::Window::now() - lastLook >= 250'000'000) {
+			lastLook = platform::Window::now();
+			if (Seen now = Seen::of(*folder); now != seen) {
+				seen = std::move(now);
+				reload();
+				edited = seen.newest();
+			}
+		}
 		// Every step is drawn, however many there are for this picture (R1).
-		const std::uint64_t due = pacer.due(platform::Window::now());
+		const std::uint64_t due = broken ? 0 : pacer.due(platform::Window::now());
 		const apps::PatternInput input{(right ? 1 : 0) - (left ? 1 : 0), (down ? 1 : 0) - (up ? 1 : 0)};
 		for (std::uint64_t i = 0; i < due && running; ++i) {
-			state = apps::step(state, input);
+			if (rules) {
+				auto next = rules->step(state, input);
+				if (!next) {
+					std::fprintf(stderr, "pt_view: the rules failed; fix them and save: %s\n", next.error().message.c_str());
+					broken = true;
+					break;
+				}
+				state = *next;
+			} else {
+				state = apps::step(state, input);
+			}
+			if (saveAt != 0 && state.steps == saveAt) {
+				saved = apps::save(state);
+			}
 			if (auto drawn = drawing->renderer.draw(view.scene(state, *drawing->checker)); !drawn) {
 				return fail(drawn.error().message);
 			}
@@ -155,15 +244,21 @@ int main(int argc, char **argv) {
 		}
 		++picturesSince;
 		++pictures;
+		if (edited) {
+			std::fprintf(stderr, "pt_view: %.0f ms from the change of the file to the picture\n",
+						 std::chrono::duration<double, std::milli>(std::filesystem::file_time_type::clock::now() - *edited).count());
+			edited.reset();
+		}
 		const std::uint64_t now = platform::Window::now();
 		if (now - shownSince >= 500'000'000) {
 			const double seconds = static_cast<double>(now - shownSince) / 1e9;
 			char title[256];
-			std::snprintf(title, sizeof title, "pokemon-platinum-pc test pattern  %s  %dx  %.0f steps/s  %.0f fps  %s  %s",
+			std::snprintf(title, sizeof title, "pokemon-platinum-pc test pattern  %s  %dx  %.0f steps/s  %.0f fps  %s  %s  %s",
 						  (*window)->device().name().c_str(), pacer.speed(), static_cast<double>(stepsSince) / seconds,
 						  static_cast<double>(picturesSince) / seconds,
 						  settings.scale == 1 ? "Accurate" : "Enhanced",
-						  settings.layout == render::Layout::Both ? "both screens" : "one screen");
+						  settings.layout == render::Layout::Both ? "both screens" : "one screen",
+						  !rules ? "C++ step" : broken ? "rules FAILED" : lua::Rules::engine());
 			(*window)->setTitle(title);
 			shownSince = now;
 			stepsSince = picturesSince = 0;

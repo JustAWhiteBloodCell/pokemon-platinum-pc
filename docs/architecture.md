@@ -54,4 +54,9 @@ for the simulation. The harness runs ([harness.md](harness.md)).
 - **D14** Until the simulation runs, a moving test pattern of our own (`src/apps/pattern.h`) stands in for it, so that
   pacing and drawing can be seen (`pt_view`) and measured (`tools/bench.py`). It has the shape D10 asks of the
   simulation: one state value, `step(state, input)` returning the next, and whole-state save and load (versioned,
-  checksummed, refused whole when wrong). Drawing only reads the state. `pt_view` saves it on F5 and loads it on F9.
+  checksummed, refused whole when wrong). Drawing only reads the state. `pt_view` saves it on F5 and loads it on F9,
+  reloading the Lua rules first when it runs them.
+- **D15** Rules in Lua run through `lua::Rules` (`src/lua`): a sandbox without files, clocks, randomness or `pairs`,
+  frozen globals, and the state and input as named integer fields with ranges, written back only when the step ends
+  without an error. It builds against Lua 5.4 or LuaJIT from pinned, hash-checked sources (`cmake/sources.cmake`,
+  fetched on the host by `tools/fetch.py`). Results and the language choice: [scripting.md](design/scripting.md).

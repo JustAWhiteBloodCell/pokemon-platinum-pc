@@ -10,10 +10,11 @@ import subprocess
 import sys
 
 import claim
+import fetch
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MAX_BYTES = 256 * 1024
-TEXT = {".md", ".yml", ".h", ".cpp", ".py", ".sh", ".txt", ".env", ".patch", ".json", ".vert", ".frag", ""}
+TEXT = {".md", ".yml", ".h", ".cpp", ".py", ".sh", ".txt", ".env", ".patch", ".json", ".vert", ".frag", ".cmake", ".lua", ""}
 TEXT_NAMES = {".gitignore", ".clang-format", "pre-commit", "LICENSE"}
 # DS ROM headers carry the Nintendo logo at 0xC0; its first bytes betray a pasted ROM or part of one.
 ROM_LOGO = bytes.fromhex("24ffae51699aa2213d84820a84e409ad")
@@ -118,6 +119,7 @@ def main():
 	if not run(sys.executable, "-m", "unittest", "-q", *tests):
 		return 1
 	# The tests share nothing, so they run side by side.
+	fetch.fetch()
 	jobs = str(max(2, (os.cpu_count() or 4) // 2))
 	env = sdk()
 	ok = (run(*env, "cmake", "-S", ".", "-B", "build/check-sdk", "-G", "Ninja", "-DPT_SANITIZE=ON")
