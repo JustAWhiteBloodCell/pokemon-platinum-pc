@@ -9,3 +9,9 @@
 | O6 | Widescreen | The game culls and places for 4:3 |
 | O7 | Audio at 2x to 10x | Must never slow the simulation |
 | O8 | Pictures from the harness are both screens or one, as DeSmuME composes them | Fine for looking; not checked against hardware |
+| O9 | The DS's rate of 33,513,982 / 560,190 (about 59.8261) pictures a second is from public hardware documentation, not measured in the harness | Pacing at 1x is that rate; a wrong one drifts against real hardware |
+| O10 | Only Linux is built; Windows and macOS are not tried, and windowless OpenGL needs EGL | Players on other systems |
+| O11 | The renderer has none of the DS's 3D features yet: culling, alpha test, fog, toon and edge marking, its blending; Enhanced has no antialiasing | Come with the 3D formats (B5) |
+| O12 | Which screen is the main one, per scene, is not decided; the both-screens layout shows no gap between them | R2 needs it per scene; comparing with the harness may need the gap |
+| O13 | The window presents with vsync (FIFO) only; pacing on displays faster than 60 Hz and input latency are not measured | Fast displays show some pictures twice; latency matters for play |
+| O14 | Speed is measured on the test pattern only; R1's benchmark in `tools/check.py` waits for the overworld | 10x must hold with the game's simulation and drawing |

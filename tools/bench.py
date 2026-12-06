@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Steps a second with every step drawn (docs/design/pc.md R1), without a window, for each graphics interface.
 
-The stand-in simulation is the test pattern (src/apps/pattern.h) until the game runs. Builds an optimized pt_bench in
+The stand-in simulation is the test pattern (src/apps/pattern.h) until the game runs. Builds an optimized pt_bench (and pt_view) in
 the Flatpak SDK, in build/bench, and runs it there: on the graphics card if one is shared with the sandbox, or on
 software drivers with --software.
 
@@ -37,7 +37,8 @@ def main():
 	args = parser.parse_args()
 	env = sdk(args.software)
 	for step in (["cmake", "-S", ".", "-B", "build/bench", "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release"],
-	             ["cmake", "--build", "build/bench", "--target", "pt_bench"]):
+	             # pt_view too, so that the optimized one is there to look at (README.md).
+	             ["cmake", "--build", "build/bench", "--target", "pt_bench", "pt_view"]):
 		if subprocess.run([*env, *step], cwd=ROOT, stdout=subprocess.DEVNULL).returncode:
 			return 1
 	failed = False

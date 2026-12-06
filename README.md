@@ -7,12 +7,14 @@ comes without the game and downloads nothing.
 ## Status
 
 **Started.** The reverse-engineering harness runs: DeSmuME headless at about 18x real time, with bulk memory traces,
-watchpoints, save states, a fixed clock, and pictures only of the frames asked for. No engine code yet. Last updated 2026-12-06.
+watchpoints, save states, a fixed clock, and pictures only of the frames asked for. The engine's skeleton runs: a window,
+Vulkan and OpenGL, and pacing at 1x to 10x with every step drawn, showing a test pattern; no game yet. Last updated 2026-12-06.
 
 | | Part | Now |
 |---|---|---|
 | ✅ | Harness | Headless, deterministic within a CPU mode ([harness](docs/harness.md)) |
 | 🟡 | ROM | Header read ([rom](docs/re/rom.md)) |
+| 🟡 | Engine | Window, renderers, pacing; a test pattern stands in for the game ([architecture](docs/architecture.md)) |
 | ❌ | Everything else | Not started |
 
 ## Develop
@@ -31,7 +33,19 @@ tools/harness/bootstrap.sh
 tools/harness/run.sh tools/harness/smoke.py /path/to/your.nds
 ```
 
-`python3 tools/check.py` runs the repository checks and tests. To run it on every commit:
+The engine's test pattern in a window, then its speed with every step drawn (`--software` without a graphics card):
+
+```bash
+python3 tools/bench.py
+```
+
+```bash
+flatpak run --filesystem=$PWD --device=dri --socket=wayland --socket=fallback-x11 --share=ipc --command=build/bench/pt_view org.freedesktop.Sdk//26.08
+```
+
+In `pt_view`, 1 to 9 and 0 set the speed to 1x to 10x, F2 shows one screen or both, F3 switches Accurate and Enhanced.
+
+`python3 tools/check.py` runs the repository checks, and builds and tests in the SDK. To run it on every commit:
 
 ```bash
 git config core.hooksPath .githooks

@@ -1,6 +1,7 @@
 # Architecture
 
-Status: design only. The harness runs ([harness.md](harness.md)); no engine code yet.
+Status: the engine skeleton runs: build, window, both renderers and fixed-step pacing, with a test pattern standing in
+for the simulation. The harness runs ([harness.md](harness.md)).
 
     rom (.nds) -> fs -> formats -> convert + cache -> assets
                                                         |
@@ -19,9 +20,9 @@ Status: design only. The harness runs ([harness.md](harness.md)); no engine code
 | `sim` | Fixed-step game state: overworld, battles, RNG, save and load | `formats`, `script` |
 | `lua` | Rules in Lua, reloaded live, in a deterministic sandbox; scenario tests ([scripting.md](design/scripting.md)) | `sim` |
 | `ui` | The PC interface that replaces the lower screen and the game's menus ([pc.md](design/pc.md)) | `formats` |
-| `render` | Vulkan 1.3 or OpenGL 3.3; Accurate and Enhanced | asset types, read-only `sim` state |
+| `render` | Vulkan 1.3 or OpenGL 3.3, drawing a scene of triangles offscreen; Accurate and Enhanced | asset types, read-only `sim` state |
 | `audio` | Sequenced music and sound effects, mixed and handed to SDL3 | `formats` |
-| `platform` | SDL3 window, input, pacing | everything above |
+| `platform` | SDL3 window, input events, presenting the picture letterboxed, pacing | everything above |
 | `apps` | Programs: the game, viewers, checkers | everything above |
 
 ## Decisions
@@ -39,3 +40,17 @@ Status: design only. The harness runs ([harness.md](harness.md)); no engine code
   move a save between the engine and real hardware once that format is confirmed.
 - **D10** Experiment: rules that are still being worked out are Lua functions over the C++ state, reloaded live and
   paired with engine save states; scenario tests run on the engine and the harness alike ([scripting.md](design/scripting.md)).
+- **D11** One renderer interface, `render::Renderer`, draws a scene (triangles in batches, for the main screen and the
+  other) into its own image of 256x192 times a scale: Vulkan 1.3 with dynamic rendering, or OpenGL 3.3 core. Only
+  `platform` shows that image, letterboxed to the window. `PT_RENDERER` (auto, vulkan, opengl) picks; automatic takes
+  a graphics card, Vulkan first. Accurate is scale 1 and nearest filtering; Enhanced is scale 4 and linear. The layout
+  setting holds one screen, or both with the main one above, each its full size.
+- **D12** Pacing is the host's job (`platform::Pacer`): host time becomes due steps at speed times the DS's rate. Every
+  due step runs and is drawn (`Renderer::draw` does not wait; Vulkan keeps three in flight), and the window shows the
+  last at the display's rate. After a stall at most four pictures' worth of steps run; the rest are dropped and counted.
+- **D13** Tests draw on software drivers (lavapipe, llvmpipe) in the SDK, under the address and undefined-behaviour
+  sanitizers, so `tools/check.py` needs no graphics card. It also refuses includes against the module order and
+  sources of the simulation that read a clock or iterate unordered containers.
+- **D14** Until the simulation runs, a moving test pattern of our own (`src/apps/pattern.h`) stands in for it, so that
+  pacing and drawing can be seen (`pt_view`) and measured (`tools/bench.py`). Its whole state is a step count, shown in
+  every picture.
