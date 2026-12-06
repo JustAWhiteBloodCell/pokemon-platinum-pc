@@ -33,6 +33,10 @@ uniform sampler2D image;
 out vec4 outColor;
 void main() {
 	outColor = passedColor * texture(image, passedUv);
+	// The DS draws nothing for a texel of alpha 0, not even depth, so what lies behind it still shows.
+	if (outColor.a <= 0.0) {
+		discard;
+	}
 }
 )";
 

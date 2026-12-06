@@ -162,6 +162,20 @@ void testBasics(const render::Device &device, const render::Settings &settings, 
 		check(p && near(pixel(*p, width / 2, height / 2), {128, 128, 128, 255}, 8), name + ": linear texture");
 	}
 
+	// A texel of alpha 0 is not drawn at all, not even its depth, as on the DS: a farther quad drawn after it shows.
+	auto clear = renderer->makeTexture({{1, 1}, {255, 255, 255, 0}}, {});
+	check(clear.has_value(), name + ": a transparent texture");
+	if (clear) {
+		vertices.clear();
+		indices.clear();
+		quad(vertices, indices, -1, -1, 1, 1, 0.3f, kWhite, {1, 1});
+		quad(vertices, indices, -1, -1, 1, 1, 0.6f, kRed);
+		const std::array<render::Batch, 2> batches{
+			render::Batch{0, 6, {.texture = &*clear, .blend = render::Blend::Mix}}, render::Batch{6, 6, {}}};
+		p = renderer->render({vertices, indices, {batches, render::kIdentity, {0, 0, 1, 1}}, {}});
+		check(p && pixel(*p, width / 2, height / 2) == kRed, name + ": a transparent texel hides nothing");
+	}
+
 	// The scene's screens: with one, only the main; with both, the other below it.
 	vertices.clear();
 	indices.clear();

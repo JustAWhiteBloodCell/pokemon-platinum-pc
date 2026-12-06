@@ -1,6 +1,7 @@
 #include "assets/zone.h"
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
 
 #include "cache/sha256.h"
@@ -215,34 +216,67 @@ Result<ZoneScene> loadZone(const rom::Image &image, const fs::Tree &tree, cache:
 	if (!grid) {
 		return std::unexpected(grid.error());
 	}
-	auto areaBytes = tree.member(kAreas, header.area);
-	if (!areaBytes) {
-		return std::unexpected(areaBytes.error());
-	}
-	auto area = formats::readArea(*areaBytes);
-	if (!area) {
-		return std::unexpected(area.error());
-	}
-
-	// The area's two texture sets: for buildings (by the area's building list: a guess) and for the ground.
-	Set buildingSet, mapSet;
+	// Each area's two texture sets, read when a cell of it is first drawn: for buildings (by the area's building list:
+	// a guess) and for the ground.
+	struct AreaSets {
+		Set buildings, map;
+	};
+	std::map<std::uint16_t, AreaSets> areas;
 	std::vector<std::string> notes;
-	if (auto bytes = tree.member(kBuildingTextures, area->buildings); !bytes) {
-		notes.push_back("no building texture set: " + bytes.error().message);
-	} else if (auto read = readSet(buildingSet, std::move(*bytes)); !read) {
-		notes.push_back("building texture set refused: " + read.error().message);
-	}
-	if (auto bytes = tree.member(kMapTextures, area->textures); !bytes) {
-		notes.push_back("no map texture set: " + bytes.error().message);
-	} else if (auto read = readSet(mapSet, std::move(*bytes)); !read) {
-		notes.push_back("map texture set refused: " + read.error().message);
+	const auto setsOf = [&](std::uint16_t id) -> Result<const AreaSets *> {
+		if (const auto found = areas.find(id); found != areas.end()) {
+			return &found->second;
+		}
+		auto areaBytes = tree.member(kAreas, id);
+		if (!areaBytes) {
+			return std::unexpected(areaBytes.error());
+		}
+		auto area = formats::readArea(*areaBytes);
+		if (!area) {
+			return std::unexpected(area.error());
+		}
+		AreaSets &sets = areas[id];
+		const std::string name = "area " + std::to_string(id) + ": ";
+		if (auto bytes = tree.member(kBuildingTextures, area->buildings); !bytes) {
+			notes.push_back(name + "no building texture set: " + bytes.error().message);
+		} else if (auto read = readSet(sets.buildings, std::move(*bytes)); !read) {
+			notes.push_back(name + "building texture set refused: " + read.error().message);
+		}
+		if (auto bytes = tree.member(kMapTextures, area->textures); !bytes) {
+			notes.push_back(name + "no map texture set: " + bytes.error().message);
+		} else if (auto read = readSet(sets.map, std::move(*bytes)); !read) {
+			notes.push_back(name + "map texture set refused: " + read.error().message);
+		}
+		return &sets;
+	};
+
+	// The cells drawn: the zone's own, or every cell of its grid near a point.
+	std::vector<std::size_t> cells;
+	if (options.around) {
+		const auto [x, z] = *options.around;
+		for (std::size_t cell = 0; cell < grid->blocks.size(); ++cell) {
+			const auto centre = blockCentre(cell % grid->width, cell / grid->width);
+			const float dx = std::max(std::fabs(centre[0] - x) - kBlockSize / 2, 0.0f);
+			const float dz = std::max(std::fabs(centre[2] - z) - kBlockSize / 2, 0.0f);
+			if (dx * dx + dz * dz <= options.radius * options.radius) {
+				cells.push_back(cell);
+			}
+		}
+	} else {
+		cells = formats::zoneCells(*grid, zone);
 	}
 
 	ZoneBuilder builder(store);
-	builder.notes() = std::move(notes);
 	std::size_t blocks = 0, buildings = 0;
 	std::map<std::uint32_t, std::optional<std::pair<convert::Mesh, Set>>> buildingModels;  // by member; none: refused
-	for (const std::size_t cell : formats::zoneCells(*grid, zone)) {
+	for (const std::size_t cell : cells) {
+		// A cell of another zone takes its textures from that zone's area. Zone 0 in a zone plane is a filler (maps.md).
+		const std::uint16_t cellZone = grid->zones.empty() || grid->zones[cell] == 0 ? zone : grid->zones[cell];
+		auto areaSets = setsOf((*zones)[cellZone].area);
+		if (!areaSets) {
+			return std::unexpected(areaSets.error());
+		}
+		const Set &mapSet = (*areaSets)->map, &buildingSet = (*areaSets)->buildings;
 		const std::uint16_t member = grid->blocks[cell];
 		if (member == formats::Grid::none) {
 			continue;
@@ -316,6 +350,7 @@ Result<ZoneScene> loadZone(const rom::Image &image, const fs::Tree &tree, cache:
 		}
 	}
 	ZoneScene scene = builder.finish();
+	scene.notes.insert(scene.notes.begin(), notes.begin(), notes.end());
 	scene.blocks = blocks;
 	scene.buildings = buildings;
 	return scene;

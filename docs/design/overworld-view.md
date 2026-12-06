@@ -2,7 +2,7 @@
 
 How the engine draws the overworld of one zone, from the player's ROM: the first scene of the game it shows. What is
 known comes from [maps.md](../re/maps.md), [models.md](../re/models.md) and [textures.md](../re/textures.md); the rest
-is marked as a guess here and gathered in [open-items.md](../open-items.md) O22.
+is marked here, with its evidence, and what is open is gathered in [open-items.md](../open-items.md) O22.
 
 ## From a zone to triangles
 
@@ -26,19 +26,62 @@ has both the texture and its palette is used. That *n* is the building list's in
 With them, every texture of every block and building of zone 3 and zone 411 is found. Across the ROM 65 notes remain,
 counted by `tests/zone_test.cpp`.
 
-What is not drawn yet: the grid's height plane (blocks are all at height 0; only two grids have one), the blocks of
-neighbouring zones, lighting (O21), and anything that moves (characters, animated tiles, water).
+`ZoneOptions::around` draws every cell of the grid near a point instead, whatever zone each is in, each with its own
+zone's area for textures: what the camera sees from the player (`pt_zone --at X,Y,Z --around R`).
+
+What is not drawn yet: the grid's height plane (blocks are all at height 0; only two grids have one), lighting (O21),
+and anything that moves (characters, animated tiles, water).
 
 ## The field camera
 
-`assets::fieldView` (`src/assets/zone_camera.*`): a perspective camera looking down at a point from behind it. Every
-value is a `guess`, chosen so that about 16 by 12 tiles fill the DS's screen, as they appear to in play: 50 degrees
-below the horizon, 340 units from the point, a vertical field of view of 30 degrees. The game's own camera values are
-to be read in the harness (O22); until then pictures from `pt_zone` are not the game's framing.
+Read in the harness on Route 201 (`grass-jit.dst`, zone 342) by `tools/harness/zone_camera.py`. The game keeps a camera
+block in RAM (found by its up vector (0, 1, 0) and the shape of what comes before it; one such block). In 4096ths:
+
+| Field | Route 201 | What it is |
+|---|---|---|
+| sin, cos | 576, 4055 | Of half the vertical field of view: exactly the DS's 4096-entry sine table at 0x5C1 >> 4, the value the block keeps further on; 16.2 degrees in all |
+| aspect | 5461 | 4/3 |
+| near, far | 150, 900 units | Clipping planes |
+| eye | target + (0, 571.5, 342.9) units | 59 degrees above the horizon, 666.6 units away, south of the target |
+| target | the player's position | The block holds a pointer to the player's position and a copy of it |
+| distance, angles | 0x29AEC1, (0xD602, 0, 0) | The eye's height above the target is distance × sin(−0xD602) by the same table, exactly; its depth is within a unit of distance × cos |
+
+Evidence, `confirmed` for Route 201: from the block's eye, target and projection, `pt_zone` draws the same picture as the
+game (below). Two things the harness showed that a reader might assume otherwise: changing the distance or angles in
+RAM does not move the eye, even after the player walks a tile (the eye keeps its offset from the target), and changing
+the block's field of view or eye between frames does not change the game's picture (`--wide`). So the block records
+the camera as it was set up; the game does not rebuild its view from it every frame. Where the offset and projection
+come from when a zone is entered, and whether other zones (towns, caves, interiors) use other values, is not known
+(O22). `assets::FieldCamera` holds the Route 201 values; `assets::gameView` draws from a block as read.
+
+## Compared with the game
+
+`tools/harness/compare_zone.py ROM` draws the state's zone from the camera block read in the harness and compares it
+with the game's top screen at 256x192: pixels within 24 of 255 per channel, and edges (a color step between neighbours)
+of each picture with one of the other's within a pixel. Pictures stay in `.harness/work`. On Route 201, 2026-12-06:
+
+| | Pixels alike | At the best shift | Game's edges matched | Ours matched |
+|---|---|---|---|---|
+| Before texels of alpha 0 were skipped | 66.0 % | 68.5 % (1, 0) | 88.9 % | 86.7 % |
+| After | 75.4 % | 78.9 % (1, 0) | 96.7 % | 88.6 % |
+
+What is left: the player and a sign, which are not part of the map (they are the game's people and things, not drawn
+yet); thin lines along the edges of every shape, where the DS marks edges and antialiases (DISP3DCNT is 0x0039: textures,
+alpha blending, antialiasing and edge marking on, fog off; O11); and the trees' shading, which comes from lighting
+(O21). The best shift being one pixel to the right means the engine's pixels sit about a pixel left of the DS's: a
+rasterization rule, not the camera, as the edges agree within a pixel everywhere (O22).
+
+The comparison found one real difference, now fixed: the DS draws nothing for a texel of alpha 0, not even its depth,
+so what lies behind shows through. The renderer used to write the depth of such texels, and the trees behind others were
+lost (the first row above). Both renderers now skip them (`tests/render_test.cpp`).
+
+Texture choice: every block of Route 201 draws with the textures the game shows, all from the area's map texture set.
+Putting the building set first, for blocks or for buildings, changes nothing there. Buildings were not in view, so the
+order for them, and which building texture set an area takes, are still a `guess`.
 
 ## The viewer
 
-`pt_zone --zone N` shows a zone. The arrows walk the point looked at at running speed (a tile in 8 DS frames), `[` and
+`pt_zone --zone N` shows a zone through the field camera; `--game-camera` takes a block as the harness reads it. The arrows walk the point looked at at running speed (a tile in 8 DS frames), `[` and
 `]` turn the camera, `=` and `-` move it nearer and farther, O shows the whole zone from above, and N and P go to the
 next and previous zone. `--picture OUT.ppm` draws one picture without a window.
 
@@ -49,13 +92,18 @@ stand-in simulation and draws zone N through the field camera, which walks a loo
 speed. `tools/check.py` runs it on zone 3 with `--require 10` when `PT_ROM` is set and a graphics card is there, and
 fails below 10x. The game's simulation is not in the step yet (O14).
 
-Measured 2026-12-06 on the machine `docs/harness.md` names (Intel Iris Pro Graphics 580), 10 steps a picture:
+Measured 2026-12-06 on the machine `docs/harness.md` names (Intel Iris Pro Graphics 580), 10 steps a picture, with the
+game's camera and texels of alpha 0 skipped:
 
 | Zone | Triangles | Scale | Vulkan | OpenGL |
 |---|---|---|---|---|
-| 3 | 10,625 | 1 | 4,954 steps/s (82.8x) | 2,032 steps/s (34.0x) |
-| 3 | 10,625 | 4 | 2,572 steps/s (43.0x) | 1,422 steps/s (23.8x) |
-| 0, the largest | 103,596 | 1 | 1,064 steps/s (17.8x) | 651 steps/s (10.9x) |
+| 3 | 10,625 | 1 | 4,977 steps/s (83.2x) | 2,438 steps/s (40.7x) |
+| 3 | 10,625 | 4 | 1,844 steps/s (30.8x) | 1,095 steps/s (18.3x) |
+| 0, the largest | 103,596 | 1 | 841 steps/s (14.1x) | 524 steps/s (8.8x) |
+
+Zone 0 under OpenGL is below 10x: it is the whole of a zone of over 100,000 triangles drawn every step, ten times what
+any view of the game holds, and skipping transparent texels costs the driver its early depth test (before, 10.9x). The
+gate's zone 3 is far above. Drawing only the cells near the player, as the game does, is O14's to settle.
 
 The whole zone is drawn each step, with no culling, so these are worst cases: the DS itself draws only what is near
 the player.

@@ -105,9 +105,15 @@ void cameras() {
 	PT_CHECK(near(centre[0], 0) && near(centre[1], 0) && centre[2] > 0 && centre[2] < 1);
 	PT_CHECK(north[1] < centre[1]);  // up the picture: clip y runs down
 	PT_CHECK(east[0] > centre[0]);
-	// A tile at the point looked at is about a sixteenth of the picture's width: the guess the camera is made to.
+	// A tile at the point looked at is about a sixteenth of the picture's width, as in play.
 	const auto tile = project(m, {1016, 20, 3000});
 	PT_CHECK(tile[0] > 2.0f / 24 && tile[0] < 2.0f / 10);
+	// The game's own block gives the same view as the field camera made from the same values.
+	assets::GameCamera game{{1000 * 4096, 20 * 4096 + 2340897, 3000 * 4096 + 1404538}, {1000 * 4096, 20 * 4096, 3000 * 4096},
+							576, 4055, 5461, 150 * 4096, 900 * 4096};
+	const auto g = assets::gameView(game);
+	for (std::size_t k = 0; k < 16; ++k)
+		PT_CHECK(near(g[k], m[k], 1e-3f * std::max(1.0f, std::fabs(m[k]))));
 	const auto top = assets::overview({0, -5, 0}, {1024, 30, 512}, 2);
 	const auto corner = project(top, {0, 0, 0}), far = project(top, {1024, 0, 512});
 	PT_CHECK(near(corner[0], -1) && near(corner[1], -1) && near(far[0], 1) && near(far[1], 1));
@@ -126,9 +132,14 @@ void playersRom() {
 	if (!image)
 		return;
 	const fs::Tree tree(*image);
+	// Every zone takes about a minute under the sanitizers; by default a sample, and the zones docs/design/overworld-view.md
+	// names. PT_ZONE_TEST_ALL=1 draws them all.
+	const bool all = std::getenv("PT_ZONE_TEST_ALL") != nullptr;
 	std::size_t drawn = 0, refused = 0, empty = 0, blocks = 0, buildings = 0, triangles = 0, notes = 0, most = 0;
 	std::uint16_t largest = 0;
 	for (std::uint16_t zone = 0; zone < formats::zoneCount; ++zone) {
+		if (!all && zone % 16 != 0 && zone != 3 && zone != 342 && zone != 411)
+			continue;
 		auto scene = assets::loadZone(*image, tree, nullptr, zone);
 		if (!scene) {
 			++refused;
@@ -147,9 +158,9 @@ void playersRom() {
 		notes += scene->notes.size();
 	}
 	PT_CHECK(refused == 0);
-	std::printf("zone_test: player's ROM: %zu zones drawn, %zu refused, %zu without blocks; %zu blocks, %zu buildings, "
+	std::printf("zone_test: player's ROM (%s): %zu zones drawn, %zu refused, %zu without blocks; %zu blocks, %zu buildings, "
 				"%zu triangles, %zu notes; the largest, zone %u, has %zu triangles\n",
-				drawn, refused, empty, blocks, buildings, triangles, notes, largest, most);
+				all ? "every zone" : "a sample", drawn, refused, empty, blocks, buildings, triangles, notes, largest, most);
 }
 
 }  // namespace

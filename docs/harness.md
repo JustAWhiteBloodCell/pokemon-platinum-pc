@@ -75,6 +75,10 @@ error instead of saving a wrong state. About 3 minutes from boot (walks run a fr
 2026-12-06: grass RAM `bfdf8ac9…` both ways). `--shots` writes pictures of checkpoints to `.harness/shots/`, drawn from a
 copy, so they do not change the run.
 
+Compare a zone drawn by the engine with the game's own picture (about 10 s; [overworld-view.md](design/overworld-view.md#compared-with-the-game)):
+
+    python3 tools/harness/compare_zone.py ROM [--state STATE --zone N] [--wide]
+
 Check the harness on a ROM (about 15 s):
 
     tools/harness/run.sh tools/harness/smoke.py ROM

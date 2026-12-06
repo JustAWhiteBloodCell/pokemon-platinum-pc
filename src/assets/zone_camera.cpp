@@ -41,19 +41,26 @@ ClipMatrix lookAt(Vector eye, Vector target, Vector up) {
 	return {s[0], u[0], -f[0], 0, s[1], u[1], -f[1], 0, s[2], u[2], -f[2], 0, -dot(s, eye), -dot(u, eye), dot(f, eye), 1};
 }
 
-// Vulkan's clip space: y down, depth 0 to 1.
-ClipMatrix perspective(float fieldOfView, float aspect, float near, float far) {
-	const float fy = 1 / std::tan(fieldOfView / 2), fx = fy / aspect;
+
+// Vulkan's clip space from the DS's terms: the cotangent of half the field of view is cos / sin.
+ClipMatrix projection(float sin, float cos, float aspect, float near, float far) {
+	const float fy = cos / sin, fx = fy / aspect;
 	return {fx, 0, 0, 0, 0, -fy, 0, 0, 0, 0, far / (near - far), -1, 0, 0, near * far / (near - far), 0};
 }
 
 }  // namespace
 
 ClipMatrix fieldView(const FieldCamera &camera, std::array<float, 3> focus, float aspect) {
-	const float back = camera.distance * std::cos(camera.pitch), up = camera.distance * std::sin(camera.pitch);
-	const Vector eye{focus[0] + back * std::sin(camera.yaw), focus[1] + up, focus[2] + back * std::cos(camera.yaw)};
-	return multiply(perspective(camera.fieldOfView, aspect, camera.distance / 16, camera.distance * 16),
-					lookAt(eye, focus, {0, 1, 0}));
+	const Vector eye{focus[0] + camera.offset[0], focus[1] + camera.offset[1], focus[2] + camera.offset[2]};
+	return multiply(projection(camera.sin, camera.cos, aspect, camera.near, camera.far), lookAt(eye, focus, {0, 1, 0}));
+}
+
+ClipMatrix gameView(const GameCamera &c) {
+	const auto units = [](std::int32_t v) { return static_cast<float>(v) / 4096; };
+	const Vector eye{units(c.eye[0]), units(c.eye[1]), units(c.eye[2])};
+	const Vector target{units(c.target[0]), units(c.target[1]), units(c.target[2])};
+	return multiply(projection(units(c.sin), units(c.cos), units(c.aspect), units(c.near), units(c.far)),
+					lookAt(eye, target, {0, 1, 0}));
 }
 
 ClipMatrix overview(std::array<float, 3> low, std::array<float, 3> high, float aspect) {

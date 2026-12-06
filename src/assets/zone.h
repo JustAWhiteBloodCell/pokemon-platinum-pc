@@ -89,6 +89,10 @@ private:
 
 struct ZoneOptions {
 	bool buildings = true;
+	// Instead of the zone's own cells, every cell of its grid that comes within `radius` of the point (x, z), whichever
+	// zone it belongs to: what the camera can see from there.
+	std::optional<std::array<float, 2>> around;
+	float radius = 0;
 };
 
 // Zone `zone` of the zone table (docs/re/encounter-tables.md) of the player's ROM.
