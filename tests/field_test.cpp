@@ -145,6 +145,51 @@ void runsATile() {
 	PT_CHECK(r.state.x == 3);
 }
 
+// The cases of tools/harness/field_timing.py on open ground, frames counted from the first frame that sees the key (the
+// harness's frame 1): the frames on which the tile changes, and on which bumps begin.
+std::vector<int> arrivals(FieldState start, const std::vector<std::pair<FieldInput, int>> &keys) {
+	Run r;
+	r.state = start;
+	std::vector<int> out;
+	int frame = 0;
+	for (const auto &[input, frames] : keys) {
+		for (int k = 0; k < frames; ++k, ++frame) {
+			const auto x = r.state.x;
+			r.step(input);
+			if (r.state.x != x)
+				out.push_back(frame);
+		}
+	}
+	return out;
+}
+
+void matchesTheGame() {
+	const FieldState rest{0, 2, 2, 0, Facing::Right, Motion::Stand, 0, 0, 0};
+	const FieldInput none{}, runRight{1, 0, true};
+	PT_CHECK(arrivals(rest, {{right, 39}}) == (std::vector<int>{15, 31}));
+	PT_CHECK(arrivals(rest, {{right, 1}, {none, 30}}) == (std::vector<int>{15}));
+	FieldState east = rest;
+	east.x = 6;
+	PT_CHECK(arrivals(east, {{left, 39}}) == (std::vector<int>{21, 37}));
+	PT_CHECK(arrivals(east, {{left, 6}, {none, 30}}).empty());
+	PT_CHECK(arrivals(east, {{left, 7}, {none, 30}}) == (std::vector<int>{21}));
+	PT_CHECK(arrivals(rest, {{runRight, 39}}) == (std::vector<int>{7, 15, 23, 31}));
+	PT_CHECK(arrivals(rest, {{right, 19}, {runRight, 30}}) == (std::vector<int>{15, 31, 39, 47}));
+	PT_CHECK(arrivals(rest, {{right, 19}, {left, 12}, {none, 20}}) == (std::vector<int>{15, 31}));
+
+	// Into a wall: a bump begins every 34 frames while the key is held.
+	Run r;
+	r.state = {0, 4, 4, 0, Facing::Right, Motion::Stand, 0, 0, 0};
+	std::vector<int> bumps;
+	for (int frame = 0; frame < 100; ++frame) {
+		const bool before = r.state.motion == Motion::Bump && r.state.frame > 0;
+		r.step(right);
+		if (r.state.motion == Motion::Bump && r.state.frame == 0 && !before)
+			bumps.push_back(frame);
+	}
+	PT_CHECK(bumps == (std::vector<int>{0, 34, 68}));
+}
+
 void blocked() {
 	Run r;
 	r.state = {0, 4, 4, 0, Facing::Right, Motion::Stand, 0, 0, 0};
@@ -294,6 +339,7 @@ int main() {
 	saveAndLoad();
 	turnsThenWalks();
 	runsATile();
+	matchesTheGame();
 	blocked();
 	height();
 	warps();

@@ -4,10 +4,10 @@ ROM as in [rom.md](rom.md). How the player stands and moves on the field: the ti
 what blocks a step, the ground's height, crossing zones and warps. Built on [maps.md](maps.md) (permissions, heights,
 grids) and [events.md](events.md) (warps).
 
-**Evidence.** Nothing here is from the harness yet: it was held by another session while this was written. The
-static claims are checked by `tests/field_test.cpp` with `PT_ROM` set. Every timing and every rule of movement below
-is a `guess` until a harness run answers its question ([Questions](#questions)); the engine's placeholders are listed
-in [open-items.md](../open-items.md) O25. Timings must come from the harness, never from memory or public lore.
+**Evidence.** Timings and input are from the harness: `tools/harness/field_timing.py` replays each claim of
+[Timings](#timings) from `grass-jit.dst` and checks the frames (`confirmed`). The static claims are checked by
+`tests/field_test.cpp` with `PT_ROM` set. Blocking, heights, warps and zones are still `guess`es until the harness
+answers their questions ([Questions](#questions)); open-items.md O25 lists what is left.
 
 ## What is known
 
@@ -17,6 +17,34 @@ in [open-items.md](../open-items.md) O25. Timings must come from the harness, ne
   (maps.md, a guess), the player must be able to enter those tiles some other way (doors). The rules let a warp's tile
   be entered whatever its bit 15 (`guess`).
 
+## Timings
+
+All `confirmed` by `field_timing.py` on Route 201, open ground, at 1x. A frame number counts from the first frame whose
+input the game sees. In the harness that is the second frame after loading a state: the first frame after a load reads
+no input.
+
+The player moves in **motions**, each decided on one frame from the keys held on that frame. While one runs, the keys
+are not read: a direction pressed and let go during a walk does nothing. When it ends, the next is decided on the
+following frame. From one decision to the next:
+
+| Motion | Frames | When |
+|---|---|---|
+| Walk | 16 | The key held is the facing direction. The tile changes 15 frames after the decision; the drawn position moves 1/8 tile every 2 frames |
+| Run | 8 | As a walk, with B held, once running shoes are had (the state has them). 1/4 tile every 2 frames. B pressed during a walk runs from the next tile |
+| Turn | 6 | The key held is another direction. The facing changes on the frame after the decision; no step. Still held on the frame after (7 frames in all), the walk is decided next |
+| Bump | 34 | The facing direction, into a blocked tile. The player stays; held, the bump repeats every 34 frames |
+
+So a held walk takes 16 frames a tile with no standing frame between tiles, and a 1-frame press in the facing direction
+walks a whole tile, while a press of 6 frames or less in another direction only turns.
+
+**Several keys held**: up wins over down, down over left, left over right.
+
+The player's record in the state (a heap address, only for states from `make_states.py`'s run): facing at 0x022A1A40
+(0 up, 1 down, 2 left, 3 right), the tile x and z at 0x022A1A70 and 0x022A1A78, the position in 20.12 at 0x022A1A88
+and 0x022A1A90, and a motion's counter at 0x022A1B12 (first seen as 7 for a walk, 2 for a turn and 16 for a bump, down one
+every 2 frames). `make_states.py`'s tile words (0x021C5CE6, 0x021C5CEE) follow the drawn position instead: they change halfway
+through a step.
+
 ## In the engine
 
 - `src/sim/field.*`: the state (`sim::FieldState`: zone, tile x and z on the zone's grid, height y in 20.12, facing,
@@ -25,28 +53,26 @@ in [open-items.md](../open-items.md) O25. Timings must come from the harness, ne
   a tile's middle, the zone of a tile's cell, the warp on a tile and a warp's fields. `sim::position` gives where to
   draw the player (20.12 from the grid's corner), for the zone viewer later.
 - `scripts/field/step.lua`: the movement rules in Lua over that state ([scripting.md](../design/scripting.md)), with
-  the world's answers as host functions. `scripts/field/timing.lua`: the frames each motion takes, placeholders.
-- The rules as they stand (each a guess): a press in a new direction turns in place; a press in the facing direction
+  the world's answers as host functions. `scripts/field/timing.lua`: the frames each motion takes, from [Timings](#timings).
+- The rules as they stand: a press in a new direction turns in place; a press in the facing direction
   walks (runs with B) one tile, unless the tile is blocked (off the grid, or bit 15 set and no warp), when the player
   bumps; on arriving, the zone becomes the cell's zone, the height that of the plate under the tile's middle nearest
   the old height, and a warp on the tile moves the player to its target zone's arrival warp. A warp to 0xFFF
-  ("elsewhere") is not followed. One frame passes standing between two steps.
+  ("elsewhere") is not followed. Each motion decides on one frame and ends `timing.lua`'s length later; the next is
+  decided on the frame after, so the engine's frames match [Timings](#timings) (`tests/field_test.cpp` replays
+  `field_timing.py`'s cases). Turning, walking, running, bumping and input are as the harness shows; blocking, heights,
+  arrival and warps are guesses.
 - Heights: block-local, the tile's middle at ((tile × 16 + 8) − 256) units from the block's centre, rows by z
   (maps.md, both guesses). The grid's height plane is not applied (its units are unknown).
 
 ## Questions
 
-For the harness, from `grass-jit.dst` (harness-rng's state, standing in the overworld). First find the player's
-record in RAM: walk one tile at a time and search for values that step by one with the tile x and z, then read the
-facing, the motion and its counter beside them.
+For the harness, from `grass-jit.dst` (harness-rng's state, standing in the overworld). The player's record is in
+[Timings](#timings).
 
-1. **Walking**: frames from a press to the next tile, at 1x; whether the player is ever between frames of a tile
-   (the drawn position's steps).
-2. **Running** (B held, once running shoes are had): frames per tile; whether a run can start mid-walk.
-3. **Turning**: does a tap turn in place, and a hold walk? Frames before a hold in a new direction becomes a walk;
-   whether the turn costs frames when held.
-4. **Bumping**: what a step into a blocked tile does: frames, facing, and whether the player repeats it while held.
-5. **Between steps**: with a direction held, does the next step start on the frame the last ended, or later?
+1. ~~Walking~~, 2. ~~Running~~, 3. ~~Turning~~, 4. ~~Bumping~~, 5. ~~Between steps~~: answered in
+   [Timings](#timings). Still open from them: whether a run can start on a tile entered by a turn, and the bump's
+   sound and drawing.
 6. **Blocking**: clear bit 15 under a wall and walk through it (maps.md's question); which behaviour bytes block
    too (water, ledges, one-way tiles) and which change movement (ice, sand, tall grass).
 7. **Heights**: the player's y on a slope and on a bridge; which plate wins where they overlap; the grid's height
@@ -54,4 +80,4 @@ facing, the motion and its counter beside them.
 8. **Warps**: whether stepping onto a warp's tile or pressing into it moves the player; where they stand and face on
    arrival; what 0xFFF leads to; the frames a warp takes (fade).
 9. **Zones by cell**: when walking across the outdoor grid, the frame the zone changes.
-10. **Input**: which axis wins when two directions are held.
+10. ~~Input~~: answered in [Timings](#timings).

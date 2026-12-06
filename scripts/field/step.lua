@@ -14,7 +14,8 @@ local BLOCKED = 0x8000  -- bit 15 of the permission word (maps.md: a guess)
 local DX = { [UP] = 0, [DOWN] = 0, [LEFT] = -1, [RIGHT] = 1 }
 local DZ = { [UP] = -1, [DOWN] = 1, [LEFT] = 0, [RIGHT] = 0 }
 
--- The pad's direction: z first when both are held (a guess).
+-- The pad's direction when several are held: up, then down, then left, then right (field-movement.md, confirmed).
+-- The input carries one value an axis, so up with down and left with right must come here as up and left.
 local function direction(input)
 	if input.dz < 0 then return UP end
 	if input.dz > 0 then return DOWN end

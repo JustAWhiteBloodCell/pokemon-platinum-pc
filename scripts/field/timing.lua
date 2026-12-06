@@ -1,8 +1,10 @@
--- How long each motion takes, in frames. PROVISIONAL: these are placeholders, not the game's numbers, until the
--- harness answers docs/re/field-movement.md questions 1-4. Tests take them from the state's length, never as constants.
+-- How long each motion takes, in frames: from the frame that decides it to the frame it ends on. The next motion is
+-- decided on the frame after, so a held walk takes 16 frames a tile, a run 8, a turn 6 and a bump 34, as the harness
+-- shows (docs/re/field-movement.md, Timings; tools/harness/field_timing.py). Tests take them from the state's length,
+-- never as constants.
 FRAMES = {
-	turn = 8,
-	walk = 16,
-	run = 8,
-	bump = 16,
+	turn = 5,
+	walk = 15,
+	run = 7,
+	bump = 33,
 }

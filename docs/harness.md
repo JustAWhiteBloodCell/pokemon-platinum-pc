@@ -79,6 +79,10 @@ Compare a zone drawn by the engine with the game's own picture (about 10 s; [ove
 
     python3 tools/harness/compare_zone.py ROM [--state STATE --zone N] [--wide]
 
+Check the player's movement timings against [field-movement.md](re/field-movement.md#timings) (about 6 s):
+
+    tools/harness/run.sh tools/harness/field_timing.py ROM
+
 Check the harness on a ROM (about 15 s):
 
     tools/harness/run.sh tools/harness/smoke.py ROM
