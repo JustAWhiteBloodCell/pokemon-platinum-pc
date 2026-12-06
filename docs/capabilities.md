@@ -39,3 +39,4 @@ Paths: `*` matches anything. Files under `shared` need no claim: change few line
 | overworld-view | draw a zone, overworld scene, field camera | src/assets/zone* src/apps/pt_zone* tests/zone_test.cpp docs/design/overworld-view.md |
 | battle-data | moves, items, trainers, type chart, battle script | docs/re/moves.md docs/re/items.md docs/re/trainers.md docs/re/battle-scripts.md src/formats/move* src/formats/item* src/formats/trainer* src/formats/battlescript* tests/battledata_test.cpp tools/re/check_battle_data.py tools/re/check_battle_scripts.py |
 | battle | battle state, enemy choice, force enemy, damage, turn order | docs/re/battle.md tools/harness/battle_* src/sim/battle* tests/battle_test.cpp |
+| field-sim | field simulation, player movement, walk, warp, tile collision | docs/re/field-movement.md src/sim/field* scripts/field/* tests/field_test.cpp tools/harness/field_* |
