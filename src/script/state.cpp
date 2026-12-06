@@ -11,9 +11,10 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 1;
-// More contexts than this in a save is damage, not a state the game reaches.
+constexpr std::uint32_t kVersion = 2;
+// More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
+constexpr std::uint32_t kMostSounds = 4096;
 
 // FNV-1a: enough to catch damage, not meant against tampering.
 std::uint32_t checksum(std::span<const std::uint8_t> bytes) {
@@ -143,6 +144,10 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 			put(out, r, 4);
 		}
 	}
+	put(out, s.sounds.size(), 4);
+	for (const std::uint16_t v : s.sounds) {
+		put(out, v, 2);
+	}
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -194,6 +199,13 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 			c.stack.push_back(static_cast<std::uint32_t>(r.get(4)));
 		}
 		s.contexts.push_back(std::move(c));
+	}
+	const auto sounds = r.get(4);
+	if (sounds > kMostSounds) {
+		return fail(std::format("the script state has {} sounds waiting", sounds));
+	}
+	for (std::uint64_t i = 0; i < sounds && !r.past; ++i) {
+		s.sounds.push_back(static_cast<std::uint16_t>(r.get(2)));
 	}
 	if (r.past || r.at != body.size()) {
 		return fail("the script state has the wrong length");

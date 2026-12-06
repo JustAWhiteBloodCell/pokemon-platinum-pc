@@ -1,6 +1,7 @@
 // The meanings the engine knows, in C++ (docs/design/script-runner.md). Each names its evidence: flow is confirmed by
-// the structure of every script file (game-scripts.md, Flow); the rest is read off the command's handler and is
-// `likely` until a harness run shows it (game-scripts.md, Variables and flags).
+// the structure of every script file (game-scripts.md, Flow); the rest is read off the command's handler, and those a
+// harness run has shown by changing memory are marked confirmed (tools/harness/script_commands.py; game-scripts.md,
+// Variables and flags).
 
 #include <format>
 #include <utility>
@@ -12,6 +13,7 @@ namespace pt::script {
 namespace {
 
 namespace id {
+inline constexpr std::uint16_t playSound = 73;
 inline constexpr std::uint16_t compareNumber = 17;
 inline constexpr std::uint16_t compareVariables = 18;
 inline constexpr std::uint16_t setFlag = 30;
@@ -165,6 +167,20 @@ Commands Commands::engine() {
 	});
 	c.set(jumpIf, [](Machine &m) { return conditional(m, false); });
 	c.set(callIf, [](Machine &m) { return conditional(m, true); });
+
+	// Confirmed: the value (looked up) is what the game's sound routine is asked to play.
+	c.set(id::playSound, [](Machine &m) -> Result<Flow> {
+		auto operand = m.u16();
+		if (!operand) {
+			return std::unexpected(operand.error());
+		}
+		auto n = value(m.state(), *operand);
+		if (!n) {
+			return std::unexpected(n.error());
+		}
+		m.state().sounds.push_back(*n);
+		return Flow::Continue;
+	});
 
 	// A variable against a plain number (the second operand is not looked up), and a variable against a variable.
 	c.set(id::compareNumber, [](Machine &m) -> Result<Flow> {

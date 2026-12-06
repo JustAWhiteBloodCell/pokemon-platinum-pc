@@ -11,6 +11,7 @@ field state:
 - **Contexts**, one per running script: the file and entry it came from, the position in the file, a call stack of
   return positions (at most 19, as the game's own, `likely`), the last comparison result, and a wait (frames left).
 - **Variables**: 288 saved variables (0x4000-0x411F) and 14 temporaries (0x8000-0x800D), shared by all contexts.
+- **Sounds** asked for and not yet taken (command 73).
 - **Flags**: saved flags 1-2911 (364 bytes) and 64 temporary flags (0x4000-0x403F). Flag 0 is no flag: it reads clear
   and cannot be set.
 
@@ -32,7 +33,7 @@ The decision is by confidence.
 
 - **C++** (`src/script/commands.cpp`) for flow whose structure the data confirms (end, jump, call, return, jump-if,
   call-if), and for meanings read off the handler's code whose effect is exact arithmetic on the script state:
-  comparisons, setting, adding and copying variables, setting, clearing and testing flags. Each entry names its
+  comparisons, setting, adding and copying variables, setting, clearing and testing flags, and asking for a sound. Each entry names its
   evidence and confidence. These are small, never change shape, and run thousands of times per second at 10x speed.
 - **Lua** (`scripts/events/`, D10, reloadable) is the recommended home for meanings that are still **guesses**: what a
   command does to the world (messages, movement, doors, items given) while it is being worked out against the harness.
@@ -49,7 +50,8 @@ world stays in Lua until the world it drives is C++.
 
 ## Coverage
 
-The meanings in C++ today: commands 2, 17, 18, 22, 26-32 and 35-42.
+The meanings in C++ today: commands 2, 17, 18, 22, 26-32, 35-42 and 73. Command 73 asks for a sound: the number goes
+to `ScriptState::sounds`, saved with the state, for whoever plays sounds to take each frame.
 
 
 With `PT_ROM` set, `script_test` starts every entry of every script file on a fresh state and runs it until it ends or

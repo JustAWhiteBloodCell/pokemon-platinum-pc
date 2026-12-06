@@ -111,8 +111,13 @@ Every script number in an event or a level script names an existing entry, excep
 
 ## Variables and flags
 
-Read from the handlers in the command table and the helpers they call, without running them: `likely` until a harness
-run changes memory and sees the predicted effect (question 2).
+Read from the handlers in the command table and the helpers they call. Those marked `confirmed` are shown by
+`tools/harness/script_commands.py`, which runs the friend's mother's script in the friend's house and changes one thing
+each time: a flag, a variable, or command 73's operand as its handler starts. The rest are `likely`: read off the code,
+not yet run with a change (question 2).
+
+**The block** of saved variables and flags is at RAM 0x0227EF5C in that state (`confirmed`: setting a flag or a
+variable there changes the branch the script takes).
 
 **Lookup.** An operand that may name a variable goes through one lookup (ARM9 0x0203F118):
 
@@ -135,20 +140,22 @@ table (ARM9 0x020EABA6), indexed by that result:
 | Condition | Goes when |
 |---|---|
 | 0 | less |
-| 1 | equal |
+| 1 | equal (`confirmed` after 32) |
 | 2 | greater |
 | 3 | less or equal |
-| 4 | greater or equal |
+| 4 | greater or equal (`confirmed` after 17) |
 | 5 | not equal |
 
 **Commands** (operands are 2 bytes each):
 
 | Id | Operands | Does |
 |---|---|---|
-| 17 | variable, number | Compare the variable with the number as it stands (not looked up) |
+| 17 | variable, number | Compare the variable with the number as it stands (not looked up). `confirmed` |
 | 18 | variable, variable | Compare two variables |
-| 30, 31 | flag | Set, clear the flag |
-| 32 | flag | Test the flag: the comparison result becomes 1 if set, else 0 |
+| 30 | flag | Set the flag. `confirmed` |
+| 31 | flag | Clear the flag |
+| 32 | flag | Test the flag: the comparison result becomes 1 if set, else 0. `confirmed` with 28 on condition 1 |
+| 73 | value | Ask the game's sound routine (ARM9 0x02005748) to play the value (looked up). `confirmed`: a changed number, or a variable in its place, is what the routine receives. The routine is the one a bump into a wall calls (with 1537), so it plays a sound effect (`likely`) |
 | 35, 36, 37 | value | As 30, 31, 32 on flag 1360 + the value (looked up) |
 | 38, 39 | variable, value | Add, subtract the value (looked up); the result is kept to 16 bits |
 | 40 | variable, number | Set the variable to the number as it stands |
@@ -175,13 +182,12 @@ what each waits for is not known.
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
 Variables and flags. Run from a fresh state, of the 4,079 entries of the ROM's command files 289 end, and 3,790 stop
-at a command with no meaning yet (83 different commands). The commands that stop the most entries:
+at a command with no meaning yet (82 different commands). The commands that stop the most entries:
 
 | Command | Entries stopped | Seen in its handler |
 |---|---|---|
-| 73 | 2,754 | One value; passes it to one routine and goes on (guess: play a sound) |
+| 96 | 3,017 | No operands; reads the field, then waits. First after 73 in people's scripts (guess: stop the people around) |
 | 75 | 284 | One value; then waits |
-| 96 | 263 | No operands; reads the field, then waits |
 | 54 | 147 | Two 2-byte operands; text and window routines (guess: a message box) |
 | 188 | 32 | Four 2-byte operands |
 | 55 | 25 | One 2-byte operand |
@@ -189,16 +195,17 @@ at a command with no meaning yet (83 different commands). The commands that stop
 | 645 | 20 | Two values |
 | 44 | 14 | One byte; then waits |
 | 568 | 13 | A value and a variable |
+| 394 | 12 | |
 
 `script_test` prints the full list.
 
 ## Harness questions
 
 1. What each command does, in the order of the runner's table in [In the engine](#in-the-engine): the commands that
-   stop the most scripts first (73, 75, 96, 54, ...). Also 44 (4,766 uses, one byte; guess: show message *n* of the
+   stop the most scripts first (96, 75, 54, ...). 96 and 104 (face the player, a guess) act on people. Also 44 (4,766 uses, one byte; guess: show message *n* of the
    script's bank) and 52 and 97 (no operands, 2,988 and 2,608 uses; guess: wait for a button, close the box).
-2. Confirm [Variables and flags](#variables-and-flags): set a variable or a flag in memory before a script that
-   tests it, and see the branch it takes; run 38-42 and read the variable back; check the sizes at their edges.
+2. Confirm the rest of [Variables and flags](#variables-and-flags): 18, 31, 35-42, conditions 0, 2, 3 and 5, and
+   the sizes at their edges. `script_commands.py` shows how: a script that uses them, one change a case.
 3. Command 461: does its target run beside the calling script?
 4. Level script types 1-4: when each runs.
 5. Which flag a person's word 8 names (events.md), and where in the save the flag and variable bytes are.

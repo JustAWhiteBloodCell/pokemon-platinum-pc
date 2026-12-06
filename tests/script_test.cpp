@@ -17,7 +17,7 @@ namespace {
 namespace cmd = formats::command;
 
 // Command ids of the meanings commands.cpp knows, as the scripts here use them.
-constexpr std::uint16_t compareNumber = 17, compareVariables = 18, setFlag = 30, clearFlag = 31, testFlag = 32,
+constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 18, setFlag = 30, clearFlag = 31, testFlag = 32,
 						setFlagAt = 35, testFlagAt = 37, add = 38, subtract = 39, setNumber = 40, copy = 41,
 						setValue = 42;
 // A command with no meaning yet.
@@ -124,6 +124,7 @@ void saveAndLoad() {
 	c.compare = script::Compare::Greater;
 	c.wait = 6;
 	s.contexts = {c, script::Context{}};
+	s.sounds = {1500, 7};
 	auto bytes = script::save(s);
 	auto back = script::load(bytes);
 	PT_CHECK(back && *back == s);
@@ -213,6 +214,18 @@ void flow() {
 			PT_CHECK(script::variable(t, 0x4001) == expect[cond][v - 4]);
 		}
 	}
+
+	// 73 asks for a sound: a number as it stands, or a variable's value.
+	Builder snd(1);
+	snd.entry(0);
+	snd.op(setNumber).u16(0x4010).u16(1502);
+	snd.op(playSound).u16(1500);
+	snd.op(playSound).u16(0x4010);
+	snd.op(cmd::end);
+	const Blob sf = snd.done();
+	script::ScriptState heard;
+	PT_CHECK(runAll(heard, sf));
+	PT_CHECK(heard.sounds == (std::vector<std::uint16_t>{1500, 1502}));
 
 	// Subtraction wraps at 16 bits.
 	Builder w(1);

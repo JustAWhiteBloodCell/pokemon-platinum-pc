@@ -49,6 +49,8 @@ struct ScriptState {
 	std::array<std::uint8_t, savedFlagCount / 8> flags{};
 	std::array<std::uint8_t, temporaryFlagCount / 8> temporaryFlags{};
 	std::vector<Context> contexts;
+	// Sounds the scripts asked for (command 73), in order, until whoever plays them takes them.
+	std::vector<std::uint16_t> sounds;
 
 	bool operator==(const ScriptState &) const = default;
 };
