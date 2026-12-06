@@ -1,0 +1,20 @@
+# Backlog
+
+The manager session hands these out. Order is rough priority; "after" says what each waits on. A worker that runs dry
+says so, and gets the next one it can start.
+
+| # | Work | Capability | After |
+|---|---|---|---|
+| B1 | Lua spike: Lua 5.4 against LuaJIT, sandbox, reload with engine state load, criteria in [scripting.md](design/scripting.md) | scripting | engine skeleton |
+| B2 | Scenario runner on the harness: run a scenario's inputs, clock and RNG pin through `nds.py`, check fields by address | scripting, harness | B1, RNG located |
+| B3 | Text: the message archives' layout and character encoding, a checker over every message, a dump tool to `.harness/` | text | ROM files map |
+| B4 | 2D graphics: tiles, palettes, screens, cells and their animations; checkers; a viewer in the engine | graphics-2d | ROM files map, renderer |
+| B5 | 3D models, textures and animations of the overworld; checkers; drawn in the engine | models | ROM files map, renderer |
+| B6 | Maps: the world's grid of map blocks, each block's terrain, heights, collision, buildings | maps | ROM files map |
+| B7 | Encounter tables per area, and the species data they point at (static); joins G4 in [rng.md](re/rng.md) | encounters | ROM files map |
+| B8 | Event data and the game's script format: commands, flow, variables, flags | events | ROM files map |
+| B9 | Sound: sequence and bank formats, playback in `audio` | sound | ROM files map |
+| B10 | Battery save format: layout, checksums, read and write; harness proof by editing a save | saves | harness states |
+| B11 | melonDS as a second opinion (O2): built pinned, a minimal driver, one comparison | harness | — |
+| B12 | Controls: actions, bindings, keyboard, mouse, gamepad; the PC interface that replaces the lower screen ([pc.md](design/pc.md) R2, R3) | controls | engine skeleton |
+| B13 | `user` and `cache` modules: where settings, saves and converted assets live | cache | engine skeleton |
