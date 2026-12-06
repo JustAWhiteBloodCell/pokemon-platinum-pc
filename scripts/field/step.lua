@@ -10,6 +10,9 @@ local UP, DOWN, LEFT, RIGHT = 0, 1, 2, 3
 local NONE, NO_HEIGHT = -1, -2147483648
 local ELSEWHERE = 0xFFF
 local BLOCKED = 0x8000  -- bit 15 of the permission word (maps.md: a guess)
+-- Tiles whose warp is taken by walking off them in one direction, not by stepping on: the exit mat (down) and the two
+-- kinds of stairs (field-movement.md, Warps: confirmed for the mat, likely for the stairs).
+local EXITS = { [0x65] = DOWN, [0x5E] = RIGHT, [0x5F] = LEFT }  -- behaviour -> the direction that takes the warp
 
 local DX = { [UP] = 0, [DOWN] = 0, [LEFT] = -1, [RIGHT] = 1 }
 local DZ = { [UP] = -1, [DOWN] = 1, [LEFT] = 0, [RIGHT] = 0 }
@@ -37,12 +40,13 @@ local function settle(state)
 	if y ~= NO_HEIGHT then state.y = y end
 end
 
--- On a new tile: the zone of its cell, the ground's height, and a warp if one is there.
-local function arrive(state)
-	state.zone = zone_at(state.zone, state.x, state.z)
-	settle(state)
-	local w = warp_at(state.zone, state.x, state.z)
-	if w == NONE then return end
+local function behaviour(zone, x, z)
+	local p = permission(zone, x, z)
+	if p == NONE then return NONE end
+	return p & 0xFF
+end
+
+local function follow(state, w)
 	local target = warp_zone(state.zone, w)
 	if target == ELSEWHERE then return end  -- back where the player came from: not followed yet
 	local arrival = warp_arrival(state.zone, w)
@@ -50,6 +54,15 @@ local function arrive(state)
 	state.z = warp_z(target, arrival)
 	state.zone = target
 	settle(state)
+end
+
+-- On a new tile: the zone of its cell, the ground's height, and its warp unless it is one taken by walking off.
+local function arrive(state)
+	state.zone = zone_at(state.zone, state.x, state.z)
+	settle(state)
+	local w = warp_at(state.zone, state.x, state.z)
+	if w == NONE or EXITS[behaviour(state.zone, state.x, state.z)] ~= nil then return end
+	follow(state, w)
 end
 
 local function begin(state, motion, frames)
@@ -72,11 +85,20 @@ function step(state, input)
 		end
 		return
 	end
+	-- The field reads the pad every other frame (field-movement.md, Timings): a press held only on an odd frame is not
+	-- seen. Motions last an even number of frames from decision to decision, so decisions stay on even frames.
+	if state.frames % 2 == 1 then return end
 	local dir = direction(input)
 	if dir == nil then return end
 	if dir ~= state.facing then
 		state.facing = dir
 		begin(state, TURN, FRAMES.turn)
+		return
+	end
+	local w = warp_at(state.zone, state.x, state.z)
+	if w ~= NONE and EXITS[behaviour(state.zone, state.x, state.z)] == dir then
+		-- How long the exit takes (the fade) is not modelled yet: the player is moved at once (O25).
+		follow(state, w)
 		return
 	end
 	if blocked(state.zone, state.x + DX[dir], state.z + DZ[dir]) then

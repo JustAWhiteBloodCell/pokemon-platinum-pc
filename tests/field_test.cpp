@@ -37,7 +37,7 @@ std::shared_ptr<const formats::Block> block(std::vector<std::pair<int, int>> wal
 }
 
 // Zone 0 on grid 0, with a wall at (5, 4) and a warp at (10, 10) to zone 1. Zone 1 on grid 1, with a warp back at
-// (3, 7). Zones 2 and 3 share grid 2, two blocks wide, by its zone plane.
+// (3, 7) on an exit mat. Zones 2 and 3 share grid 2, two blocks wide, by its zone plane.
 class TestSource final : public sim::FieldSource {
 public:
 	Result<std::uint16_t> gridOf(std::uint16_t zone) override {
@@ -48,8 +48,12 @@ public:
 	Result<sim::FieldGrid> grid(std::uint16_t number) override {
 		if (number == 0)
 			return sim::FieldGrid{1, 1, {}, {block({{5, 4}}, 0, fx(8))}};
-		if (number == 1)
-			return sim::FieldGrid{1, 1, {}, {block({}, fx(2), fx(2))}};
+		if (number == 1) {
+			// The warp back stands on an exit mat with a wall below, as in the game's rooms.
+			auto b = std::make_shared<formats::Block>(*block({{3, 8}}, fx(2), fx(2)));
+			b->permissions[7 * 32 + 3] = 0x0065;
+			return sim::FieldGrid{1, 1, {}, {b}};
+		}
 		const auto open = block({}, 0, 0);
 		return sim::FieldGrid{2, 1, {2, 3}, {open, open}};
 	}
@@ -115,7 +119,7 @@ void saveAndLoad() {
 
 void turnsThenWalks() {
 	Run r;
-	r.state = {0, 2, 2, 0, Facing::Down, Motion::Stand, 0, 0, 0};
+	r.state = {0, 2, 2, 0, Facing::Down, Motion::Stand, 0, 0, 1};
 	r.step(right);
 	PT_CHECK(r.state.facing == Facing::Right && r.state.motion == Motion::Turn && r.state.x == 2);
 	r.hold(right);
@@ -138,7 +142,7 @@ void turnsThenWalks() {
 
 void runsATile() {
 	Run r;
-	r.state = {0, 2, 2, 0, Facing::Right, Motion::Stand, 0, 0, 0};
+	r.state = {0, 2, 2, 0, Facing::Right, Motion::Stand, 0, 0, 1};
 	r.step({1, 0, true});
 	PT_CHECK(r.state.motion == Motion::Run);
 	r.hold({1, 0, true});
@@ -164,7 +168,7 @@ std::vector<int> arrivals(FieldState start, const std::vector<std::pair<FieldInp
 }
 
 void matchesTheGame() {
-	const FieldState rest{0, 2, 2, 0, Facing::Right, Motion::Stand, 0, 0, 0};
+	const FieldState rest{0, 2, 2, 0, Facing::Right, Motion::Stand, 0, 0, 1};
 	const FieldInput none{}, runRight{1, 0, true};
 	PT_CHECK(arrivals(rest, {{right, 39}}) == (std::vector<int>{15, 31}));
 	PT_CHECK(arrivals(rest, {{right, 1}, {none, 30}}) == (std::vector<int>{15}));
@@ -179,7 +183,7 @@ void matchesTheGame() {
 
 	// Into a wall: a bump begins every 34 frames while the key is held.
 	Run r;
-	r.state = {0, 4, 4, 0, Facing::Right, Motion::Stand, 0, 0, 0};
+	r.state = {0, 4, 4, 0, Facing::Right, Motion::Stand, 0, 0, 1};
 	std::vector<int> bumps;
 	for (int frame = 0; frame < 100; ++frame) {
 		const bool before = r.state.motion == Motion::Bump && r.state.frame > 0;
@@ -192,13 +196,13 @@ void matchesTheGame() {
 
 void blocked() {
 	Run r;
-	r.state = {0, 4, 4, 0, Facing::Right, Motion::Stand, 0, 0, 0};
+	r.state = {0, 4, 4, 0, Facing::Right, Motion::Stand, 0, 0, 1};
 	r.step(right);
 	PT_CHECK(r.state.motion == Motion::Bump);
 	r.hold(right);
 	PT_CHECK(r.state.x == 4 && r.state.motion == Motion::Stand);
 	// Off the grid's edge is blocked too.
-	r.state = {0, 0, 0, 0, Facing::Up, Motion::Stand, 0, 0, 0};
+	r.state = {0, 0, 0, 0, Facing::Up, Motion::Stand, 0, 0, 1};
 	r.hold(up);
 	PT_CHECK(r.state.z == 0);
 	r.state.facing = Facing::Left;
@@ -208,7 +212,7 @@ void blocked() {
 
 void height() {
 	Run r;
-	r.state = {0, 15, 20, 0, Facing::Right, Motion::Stand, 0, 0, 0};
+	r.state = {0, 15, 20, 0, Facing::Right, Motion::Stand, 0, 0, 1};
 	r.hold(right);
 	PT_CHECK(r.state.x == 16 && r.state.y == fx(8));
 	r.state.facing = Facing::Left;
@@ -218,17 +222,35 @@ void height() {
 
 void warps() {
 	Run r;
-	r.state = {0, 10, 9, 0, Facing::Down, Motion::Stand, 0, 0, 0};
+	r.state = {0, 10, 9, 0, Facing::Down, Motion::Stand, 0, 0, 1};
 	r.hold(down);
 	PT_CHECK(r.state.zone == 1 && r.state.x == 3 && r.state.z == 7 && r.state.y == fx(2));
-	// The arrival tile holds the warp back; standing on it does nothing until the player steps off and on.
-	r.step({});
-	PT_CHECK(r.state.zone == 1);
+	// Holds alternate with the pad's frames: each starts on an even frame. The arrival is an exit mat: stepping off and back on does not warp; walking down off it does, even into its wall.
+	r.hold(left);
+	r.hold(left);
+	PT_CHECK(r.state.zone == 1 && r.state.x == 2);
+	r.hold(right);
+	r.hold(right);
+	PT_CHECK(r.state.zone == 1 && r.state.x == 3 && r.state.z == 7);
+	r.hold(down);  // a turn
+	PT_CHECK(r.state.zone == 1 && r.state.facing == Facing::Down);
+	r.step(down);
+	PT_CHECK(r.state.zone == 0 && r.state.x == 10 && r.state.z == 10);
+}
+
+// The pad is read every other frame: a press held only on an odd frame does nothing.
+void everyOtherFrame() {
+	Run r;
+	r.state = {0, 2, 2, 0, Facing::Right, Motion::Stand, 0, 0, 0};
+	r.step(left);  // frame 1
+	PT_CHECK(r.state.facing == Facing::Right && r.state.motion == Motion::Stand);
+	r.step(left);  // frame 2
+	PT_CHECK(r.state.facing == Facing::Left && r.state.motion == Motion::Turn);
 }
 
 void zonesByCell() {
 	Run r;
-	r.state = {2, 31, 5, 0, Facing::Right, Motion::Stand, 0, 0, 0};
+	r.state = {2, 31, 5, 0, Facing::Right, Motion::Stand, 0, 0, 1};
 	r.hold(right);
 	PT_CHECK(r.state.x == 32 && r.state.zone == 3);
 }
@@ -245,14 +267,14 @@ std::vector<FieldInput> script() {
 void sameAcrossSaveAndReload() {
 	const auto inputs = script();
 	Run whole;
-	whole.state = {0, 1, 1, 0, Facing::Down, Motion::Stand, 0, 0, 0};
+	whole.state = {0, 1, 1, 0, Facing::Down, Motion::Stand, 0, 0, 1};
 	std::vector<std::uint8_t> saved;
 	for (std::size_t k = 0; k < inputs.size(); ++k) {
 		if (k == 150)
 			saved = sim::save(whole.state);
 		whole.step(inputs[k]);
 	}
-	PT_CHECK(whole.state.frames == inputs.size() && (whole.state.x != 1 || whole.state.z != 1));
+	PT_CHECK(whole.state.frames == inputs.size() + 1 && (whole.state.x != 1 || whole.state.z != 1));
 	// Loaded from the save, with rules compiled again from the files.
 	Run resumed;
 	auto loaded = sim::load(saved);
@@ -322,7 +344,7 @@ void playersRom() {
 	auto first = world.warp(3, 0);
 	if (!f || !first)
 		return;
-	FieldState s{3, first->x, first->z, 0, Facing::Down, Motion::Stand, 0, 0, 0};
+	FieldState s{3, first->x, first->z, 0, Facing::Down, Motion::Stand, 0, 0, 1};
 	std::size_t failed = 0;
 	for (const FieldInput &in : script()) {
 		auto next = f->step(s, in);
@@ -344,6 +366,7 @@ int main() {
 	height();
 	warps();
 	zonesByCell();
+	everyOtherFrame();
 	sameAcrossSaveAndReload();
 	ruleErrors();
 	playersRom();

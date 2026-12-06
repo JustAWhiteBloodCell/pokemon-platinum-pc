@@ -4,27 +4,57 @@
 From grass-jit.dst (Route 201, facing right, open ground left, right and down, two free tiles up then a blocked one),
 each case holds keys for a number of frames and traces the player's record every frame: facing, tile x and z, and the
 action counter. It then checks the frames on which the facing and the tile change against what field-movement.md
-claims. Frame numbers count from the load; the first frame after a load sees no input (field-movement.md).
+claims. Frame numbers count from the load. In that state the pad is read on odd frames only (field-movement.md).
 
-Prints one line a case and exits 1 if any differs. About 20 s. usage: run.sh tools/harness/field_timing.py ROM
+The exit mat cases start in the friend's house, standing on its mat just after coming in. That state is made here the
+first time, by make_states.py's own steps from newgame-jit.dst, and kept in .harness/work.
+
+Prints one line a case and exits 1 if any differs. About 30 s, the first time 50. usage: run.sh
+tools/harness/field_timing.py ROM
 """
 import struct
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import make_states  # noqa: E402
 from nds import ROOT, Nds  # noqa: E402
 
 STATE = ROOT / ".harness/states/grass-jit.dst"
+HOUSE = ROOT / ".harness/work/field-house-jit.dst"
+# The tile words make_states.py reads: outdoors they hold the map's global tile, so a warp outside shows in them.
+DRAWN_X, DRAWN_Z = 0x021C5CE6, 0x021C5CEE
 # The player's record in this state (CPUE rev 0, JIT, make_states.py's run): found by tapping each direction and
 # walking, then checked by every case below. A heap address, so only for states from that same run.
 FACING, TILE_X, TILE_Z, COUNTER = 0x022A1A40, 0x022A1A70, 0x022A1A78, 0x022A1B12
 UP, DOWN, LEFT, RIGHT = 0, 1, 2, 3
 
 
-def trace(n: Nds, keys: str) -> list[tuple[int, int, int, int]]:
+class _Inside(Exception):
+    pass
+
+
+class _Driver(make_states.Driver):
+    def expect(self, where, what):
+        super().expect(where, what)
+        if what == "in the friend's house":
+            self.n.save(str(HOUSE))
+            raise _Inside()
+
+
+def make_house(n: Nds) -> None:
+    """Saves HOUSE: make_states.py's battle stage from newgame-jit.dst, up to standing inside the friend's house."""
+    n.load(str(make_states.STATES / "newgame-jit.dst"))
+    try:
+        make_states.battle(_Driver(n))
+    except _Inside:
+        return
+    raise RuntimeError("the friend's house was not reached")
+
+
+def trace(n: Nds, keys: str, state: Path = STATE) -> list[tuple[int, int, int, int]]:
     """(facing, tile x, tile z, counter) after every frame of `keys`, given as KEY[+KEY]:FRAMES,... (none: no key)."""
-    n.load(str(STATE))
+    n.load(str(state))
     rows = []
     for part in keys.split(","):
         key, frames = part.split(":")
@@ -42,8 +72,25 @@ def changes(rows, field: int) -> list[tuple[int, int]]:
     return [(i, rows[i][field]) for i in range(1, len(rows)) if rows[i][field] != rows[i - 1][field]]
 
 
+def drawn(n: Nds, keys: str) -> list[tuple[int, int]]:
+    """make_states.py's tile words after every frame of `keys`, from HOUSE."""
+    n.load(str(HOUSE))
+    rows = []
+    for part in keys.split(","):
+        key, frames = part.split(":")
+        if key == "none":
+            n.hold()
+        else:
+            n.hold(*key.split("+"))
+        rows += [struct.unpack_from("<HH", r) for r in n.run(int(frames), trace=[(DRAWN_X, 2), (DRAWN_Z, 2)])]
+    return rows
+
+
 def main() -> int:
-    n = Nds(sys.argv[1])
+    # A battery folder of its own, empty at first, as make_states.py uses.
+    n = Nds(sys.argv[1], battery=ROOT / ".harness/battery/field_timing")
+    if not HOUSE.exists():
+        make_house(n)
     start = trace(n, "none:2")[-1]
     x0, z0 = start[1], start[2]
     cases = [
@@ -62,6 +109,9 @@ def main() -> int:
         ("run starts at a tile", "right:20,right+b:30", 1, [(16, x0 + 1), (32, x0 + 2), (40, x0 + 3), (48, x0 + 4)], []),
         # A direction pressed during a walk is not read until the walk's tile is reached.
         ("input waits for the tile", "right:20,left:12,none:20", 1, [(16, x0 + 1), (32, x0 + 2)], []),
+        # The pad is read every other frame: here the odd ones. A 1-frame press on an even frame does nothing.
+        ("odd frame read", "none:5,left:1,none:20", 1, [], [(6, LEFT)]),
+        ("even frame not read", "none:6,left:1,none:20", 1, [], []),
         # Pairs of keys: up beats down, down beats left, left beats right.
         ("up+down", "up+down:4", 2, [], [(2, UP)]),
         ("down+left", "down+left:4", 2, [], [(2, DOWN)]),
@@ -84,6 +134,17 @@ def main() -> int:
     ok = z == [(22, z0 - 1), (38, z0 - 2)] and bumps[:3] == [40, 74, 108]
     failed += not ok
     print(f"{'ok  ' if ok else 'FAIL'} bump: tiles {z} bumps start {bumps[:3]}", flush=True)
+
+    # The exit mat at (6, 10): walking off it and back on does not warp; walking down off it (a turn first, facing up
+    # as the player comes in) takes its warp outside, to the house's door at (105, 875).
+    side = drawn(n, "none:4,left:40,none:20,right:40,none:40")
+    ok = side[-1] == (6, 10) and all(t[1] == 10 for t in side)
+    failed += not ok
+    print(f"{'ok  ' if ok else 'FAIL'} mat: on and off it, ends at {side[-1]}", flush=True)
+    out = drawn(n, "none:4,down:40,none:80")
+    ok = (105, 875) in out
+    failed += not ok
+    print(f"{'ok  ' if ok else 'FAIL'} mat: down off it reaches {out[-1]}", flush=True)
     return 1 if failed else 0
 
 

@@ -20,8 +20,11 @@ answers their questions ([Questions](#questions)); open-items.md O25 lists what 
 ## Timings
 
 All `confirmed` by `field_timing.py` on Route 201, open ground, at 1x. A frame number counts from the first frame whose
-input the game sees. In the harness that is the second frame after loading a state: the first frame after a load reads
-no input.
+input the game sees.
+
+**The pad is read every other frame.** A press held for one frame is seen on one parity and lost on the other: in
+`grass-jit.dst` the odd frames after the load, in the friend's house state the even ones. Every motion below lasts an
+even number of frames, so decisions stay on the read frames.
 
 The player moves in **motions**, each decided on one frame from the keys held on that frame. While one runs, the keys
 are not read: a direction pressed and let go during a walk does nothing. When it ends, the next is decided on the
@@ -45,6 +48,28 @@ and 0x022A1A90, and a motion's counter at 0x022A1B12 (first seen as 7 for a walk
 every 2 frames). `make_states.py`'s tile words (0x021C5CE6, 0x021C5CEE) follow the drawn position instead: they change halfway
 through a step.
 
+## Warps
+
+`confirmed` by `field_timing.py` and by `make_states.py`'s run, which walks through these tiles and checks where the
+player ends up:
+
+- **Exit mats (behaviour 0x65)**: walking onto the mat does not warp, from any side. Walking down off it does, even
+  though the tile below is a wall: facing another way, the press first turns the player (a turn's 6 frames), then
+  the exit starts. In the friend's house the screen changes zone about 40 frames after that and the player stands
+  on the door outside 46 frames later, then steps one tile out of it on their own.
+- **Stairs (0x5E, 0x5F)**: the same, walking off right from 0x5E and left from 0x5F (make_states.py's run: the bedroom
+  and the friend's house; `likely` for other stairs, only these three were tried).
+- **Doors outside**: walking into the door tile from below warps (make_states.py's run, both houses).
+
+Of the ROM's 1,213 warps, 389 sit on 0x65, 0x5E or 0x5F tiles. The rest sit on a dozen other behaviours (0x6E 189,
+0x69 177, 0x6F 107, 0x6A, 0x6D, 0x6C 70-odd each, 0x67, 0x62, 0x63, 0x6B, 0x2C, 0x60) and 54 on behaviour 0: the
+engine takes those on stepping onto the tile (`guess`, question 8).
+
+**Zone 5** is a room no warp of the ROM leads to. It shares its room (grid 123) with zones 416 and 417, whose warps
+sit on the mat at (4, 8); zone 5's own warp is at (4, 14), six tiles below the floor, on open tiles outside the room.
+Started there (pt_play starts on a zone's first warp), the player walks in the empty part of the block. Likely an
+unused zone with stale data, not a rule to follow.
+
 ## In the engine
 
 - `src/sim/field.*`: the state (`sim::FieldState`: zone, tile x and z on the zone's grid, height y in 20.12, facing,
@@ -57,11 +82,12 @@ through a step.
 - The rules as they stand: a press in a new direction turns in place; a press in the facing direction
   walks (runs with B) one tile, unless the tile is blocked (off the grid, or bit 15 set and no warp), when the player
   bumps; on arriving, the zone becomes the cell's zone, the height that of the plate under the tile's middle nearest
-  the old height, and a warp on the tile moves the player to its target zone's arrival warp. A warp to 0xFFF
-  ("elsewhere") is not followed. Each motion decides on one frame and ends `timing.lua`'s length later; the next is
+  the old height, and a warp on the tile moves the player to its target zone's arrival warp, except on mats and stairs,
+  whose warp is taken by walking off them as [Warps](#warps) says. A warp to 0xFFF ("elsewhere") is not followed. A
+  warp moves the player at once: the fade and the step out of a door are not modelled. Each motion decides on one frame and ends `timing.lua`'s length later; the next is
   decided on the frame after, so the engine's frames match [Timings](#timings) (`tests/field_test.cpp` replays
-  `field_timing.py`'s cases). Turning, walking, running, bumping and input are as the harness shows; blocking, heights,
-  arrival and warps are guesses.
+  `field_timing.py`'s cases), and the pad is read on even frames of the state's count. Turning, walking, running,
+  bumping, input and mats are as the harness shows; blocking, heights, other warps and arrival are guesses.
 - Heights: block-local, the tile's middle at ((tile × 16 + 8) − 256) units from the block's centre, rows by z
   (maps.md, both guesses). The grid's height plane is not applied (its units are unknown).
 
@@ -77,7 +103,8 @@ For the harness, from `grass-jit.dst` (harness-rng's state, standing in the over
    too (water, ledges, one-way tiles) and which change movement (ice, sand, tall grass).
 7. **Heights**: the player's y on a slope and on a bridge; which plate wins where they overlap; the grid's height
    plane and its unit.
-8. **Warps**: whether stepping onto a warp's tile or pressing into it moves the player; where they stand and face on
-   arrival; what 0xFFF leads to; the frames a warp takes (fade).
+8. **Warps**: mats, the two stairs and doors are answered in [Warps](#warps). Open: the other behaviours under warps
+   (0x6E, 0x6F, 0x6A-0x6D, 0x67, 0x62, 0x63, 0x2C, 0x60, 0); where the player faces on arrival; what 0xFFF leads to;
+   the frames of the fade, and the step out of a door, to model them.
 9. **Zones by cell**: when walking across the outdoor grid, the frame the zone changes.
 10. ~~Input~~: answered in [Timings](#timings).
