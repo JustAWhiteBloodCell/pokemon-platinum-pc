@@ -1,0 +1,367 @@
+// The first playable build (docs/design/play.md): walk the player around the overworld of the player's ROM. The field's
+// step is the Lua rules of scripts/field/, reloaded when a file changes; the zone is drawn around the player through
+// the field camera, which follows them; warps change zones.
+//
+// usage: pt_play [--rom ROM] [--zone N] [--at X,Z] [--rules FOLDER] [--api vulkan|opengl] [--mode accurate|enhanced]
+//                [--speed N] [--steps N] [--tour] [--picture OUT.ppm] [--bench SECONDS [--frame N] [--scale N]]
+//                [--software]
+//   --rom       the player's ROM; PT_ROM by default
+//   --zone      where to start, a zone of the zone table; 3 by default
+//   --at        the tile to start on, from the zone's grid's top-left; the zone's first warp by default
+//   --rules     the field's rules; scripts/field by default
+//   --steps N   quits after N steps
+//   --tour      the input is a fixed walk (apps::Tour) instead of the controls
+//   --picture   runs --steps steps without a window, draws the last, writes it as a PPM picture, and quits
+//   --bench     for R1 (docs/design/pc.md): steps on the fixed walk for that long without a window, every step drawn,
+//               the device waited for after every --frame steps (10 by default, 10x at 60 pictures a second), and
+//               prints one line of JSON as pt_bench does. tools/bench.py --play runs it.
+// Controls are the player's bindings (docs/design/controls.md; pt_controls changes them). By default: arrows, WASD, a
+// gamepad's pad or left stick walk, Left Shift or the west button runs; [ and ] lower and raise the speed, 1x to 10x;
+// F2 shows one screen or both; F3 switches Accurate and Enhanced; F5 saves the field's state in memory and F9 loads
+// it; Escape quits.
+#include <algorithm>
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "apps/play.h"
+#include "input/controls.h"
+#include "input/field_input.h"
+#include "platform/pacing.h"
+#include "platform/window.h"
+#include "user/directories.h"
+
+using namespace pt;
+
+namespace {
+
+int fail(const std::string &message) {
+	std::fprintf(stderr, "pt_play: %s\n", message.c_str());
+	return 1;
+}
+
+bool writePpm(const std::string &path, const render::Picture &picture) {
+	std::ofstream out(path, std::ios::binary);
+	out << "P6\n" << picture.extent.width << " " << picture.extent.height << "\n255\n";
+	for (std::size_t i = 0; i < picture.rgba.size(); i += 4) {
+		out.write(reinterpret_cast<const char *>(&picture.rgba[i]), 3);
+	}
+	return static_cast<bool>(out);
+}
+
+// The newest change to the rules' files, or to their number: a reason to reload.
+std::vector<std::pair<std::filesystem::path, std::filesystem::file_time_type>> seen(const std::filesystem::path &folder) {
+	std::vector<std::pair<std::filesystem::path, std::filesystem::file_time_type>> files;
+	std::error_code error;
+	for (std::filesystem::recursive_directory_iterator it(folder, error), end; !error && it != end; it.increment(error)) {
+		if (it->path().extension() == ".lua") {
+			files.emplace_back(it->path(), it->last_write_time(error));
+		}
+	}
+	std::ranges::sort(files);
+	return files;
+}
+
+constexpr float kAspect = 4.0f / 3;  // the DS's screen
+
+}  // namespace
+
+int main(int argc, char **argv) {
+	render::Api api = render::Api::Automatic;
+	render::Settings settings = render::Settings::accurate();
+	apps::PlayOptions options;
+	options.zone = 3;
+	std::string romPath = std::getenv("PT_ROM") != nullptr ? std::getenv("PT_ROM") : "";
+	std::string picture;
+	bool software = false, touring = false;
+	int speed = 1;
+	std::uint64_t quitAfter = 0, frame = 10;
+	double benchSeconds = 0;
+	for (int i = 1; i < argc; ++i) {
+		const std::string_view arg = argv[i];
+		if (arg == "--software") {
+			software = true;
+			continue;
+		}
+		if (arg == "--tour") {
+			touring = true;
+			continue;
+		}
+		if (i + 1 >= argc) {
+			return fail(std::string(arg) + " needs a value");
+		}
+		const std::string value = argv[++i];
+		if (arg == "--rom") {
+			romPath = value;
+		} else if (arg == "--zone") {
+			options.zone = static_cast<std::uint16_t>(std::strtoul(value.c_str(), nullptr, 10));
+		} else if (arg == "--at") {
+			const auto comma = value.find(',');
+			if (comma == std::string::npos) {
+				return fail("--at takes X,Z");
+			}
+			options.at = std::array<std::int32_t, 2>{std::atoi(value.substr(0, comma).c_str()), std::atoi(value.substr(comma + 1).c_str())};
+		} else if (arg == "--rules") {
+			options.rules = value;
+		} else if (arg == "--api") {
+			api = value == "opengl" ? render::Api::OpenGl : render::Api::Vulkan;
+		} else if (arg == "--mode") {
+			settings = value == "enhanced" ? render::Settings::enhanced() : render::Settings::accurate();
+		} else if (arg == "--speed") {
+			speed = std::atoi(value.c_str());
+		} else if (arg == "--steps") {
+			quitAfter = std::strtoull(value.c_str(), nullptr, 10);
+		} else if (arg == "--picture") {
+			picture = value;
+		} else if (arg == "--bench") {
+			benchSeconds = std::strtod(value.c_str(), nullptr);
+		} else if (arg == "--frame") {
+			frame = std::max<std::uint64_t>(1, std::strtoull(value.c_str(), nullptr, 10));
+		} else if (arg == "--scale") {
+			settings.scale = static_cast<std::uint32_t>(std::clamp(std::atoi(value.c_str()), 1, 8));
+		} else {
+			return fail("unknown argument: " + std::string(arg));
+		}
+	}
+	if (romPath.empty()) {
+		return fail("give the ROM: --rom or PT_ROM");
+	}
+	auto image = rom::Image::load(romPath);
+	if (!image) {
+		return fail(image.error().message);
+	}
+	const fs::Tree tree(*image);
+	std::optional<cache::Store> store;
+	if (auto folder = user::cacheDirectory(user::processEnvironment())) {
+		if (auto opened = cache::Store::open(*folder / "assets")) {
+			store = std::move(*opened);
+		}
+	}
+	cache::Store *cache = store ? &*store : nullptr;
+	apps::Tour tour;
+	auto game = apps::Game::create(*image, options);
+	if (!game) {
+		return fail(game.error().message);
+	}
+
+	if (benchSeconds > 0) {
+		auto device = render::Device::create({api, software});
+		if (!device) {
+			return fail(device.error().message);
+		}
+		auto renderer = render::Renderer::create(**device, settings);
+		if (!renderer) {
+			return fail(renderer.error().message);
+		}
+		auto drawing = apps::PlayDrawing::create(*renderer, *image, tree, cache, options);
+		if (!drawing) {
+			return fail(drawing.error().message);
+		}
+		using Clock = std::chrono::steady_clock;
+		const auto start = Clock::now();
+		const auto until = start + std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(benchSeconds));
+		std::uint64_t steps = 0;
+		std::size_t most = 0;
+		while (Clock::now() < until) {
+			for (std::uint64_t i = 0; i < frame; ++i, ++steps) {
+				if (auto stepped = (*game)->step(tour.next((*game)->state())); !stepped) {
+					return fail(stepped.error().message);
+				}
+				auto scene = (*drawing)->at((*game)->state(), kAspect);
+				if (!scene) {
+					return fail(scene.error().message);
+				}
+				if (auto drawn = renderer->draw(*scene); !drawn) {
+					return fail(drawn.error().message);
+				}
+				most = std::max(most, (*drawing)->triangles());
+			}
+			if (auto waited = renderer->wait(); !waited) {
+				return fail(waited.error().message);
+			}
+		}
+		const double took = std::chrono::duration<double>(Clock::now() - start).count();
+		const double rate = static_cast<double>(steps) / took;
+		const sim::FieldState &s = (*game)->state();
+		std::printf("{\"device\": \"%s\", \"hardware\": %s, \"scale\": %u, \"layout\": \"one\", \"frame\": %llu, "
+					"\"steps\": %llu, \"seconds\": %.3f, \"steps_per_second\": %.1f, \"ms_per_step\": %.4f, \"rules\": \"%s\", "
+					"\"drawn\": true, \"reload_ms\": 0, \"zone\": %u, \"triangles\": %zu, \"loads\": %zu, \"longest_load_ms\": %.1f, \"end\": [%u, %d, %d]}\n",
+					(*device)->name().c_str(), (*device)->hardware() ? "true" : "false", settings.scale,
+					static_cast<unsigned long long>(frame), static_cast<unsigned long long>(steps), took, rate, 1000 / rate,
+					lua::Rules::engine(), options.zone, most, (*drawing)->loads(), (*drawing)->longestLoadMs(), s.zone, s.x, s.z);
+		return 0;
+	}
+
+	if (!picture.empty()) {
+		for (std::uint64_t step = 0; step < quitAfter; ++step) {
+			if (auto stepped = (*game)->step(tour.next((*game)->state())); !stepped) {
+				return fail(stepped.error().message);
+			}
+		}
+		auto device = render::Device::create({api, software});
+		if (!device) {
+			return fail(device.error().message);
+		}
+		auto renderer = render::Renderer::create(**device, settings);
+		if (!renderer) {
+			return fail(renderer.error().message);
+		}
+		auto drawing = apps::PlayDrawing::create(*renderer, *image, tree, cache, options);
+		if (!drawing) {
+			return fail(drawing.error().message);
+		}
+		auto scene = (*drawing)->at((*game)->state(), kAspect);
+		if (!scene) {
+			return fail(scene.error().message);
+		}
+		auto drawn = renderer->render(*scene);
+		if (!drawn) {
+			return fail(drawn.error().message);
+		}
+		const sim::FieldState &s = (*game)->state();
+		std::printf("zone %u, tile %d,%d, %zu triangles\n", s.zone, s.x, s.z, (*drawing)->triangles());
+		return writePpm(picture, *drawn) ? 0 : fail("cannot write " + picture);
+	}
+
+	input::Bindings bindings = input::Bindings::defaults();
+	if (const auto config = user::configDirectory(user::processEnvironment())) {
+		if (auto loaded = input::loadBindings(input::bindingsPath(*config))) {
+			bindings = std::move(*loaded);
+		} else {
+			std::fprintf(stderr, "pt_play: default controls used: %s\n", loaded.error().message.c_str());
+		}
+	}
+	input::Controls controls(std::move(bindings));
+
+	auto window = platform::Window::create("pokemon-platinum-pc", {1024, 768}, api);
+	if (!window) {
+		return fail(window.error().message);
+	}
+	// The drawing goes before the renderer whose textures it holds.
+	std::optional<render::Renderer> renderer;
+	std::unique_ptr<apps::PlayDrawing> drawing;
+	const auto makeDrawing = [&]() -> rom::Result<void> {
+		drawing.reset();
+		renderer.reset();
+		auto made = render::Renderer::create((*window)->device(), settings);
+		if (!made) {
+			return std::unexpected(rom::Error{made.error().message});
+		}
+		renderer.emplace(std::move(*made));
+		auto play = apps::PlayDrawing::create(*renderer, *image, tree, cache, options);
+		if (!play) {
+			return std::unexpected(play.error());
+		}
+		drawing = std::move(*play);
+		return {};
+	};
+	if (auto made = makeDrawing(); !made) {
+		return fail(made.error().message);
+	}
+
+	platform::Pacer pacer(platform::Window::now(), speed);
+	std::vector<std::uint8_t> saved = sim::save((*game)->state());
+	auto files = seen((*game)->rules());
+	std::uint64_t lastLook = platform::Window::now(), steps = 0;
+	bool broken = false;  // the rules failed: the field waits until they are fixed
+	using input::Action;
+	for (bool running = true; running;) {
+		for (const platform::Event &event : (*window)->events()) {
+			if (event.kind == platform::Event::Kind::Quit) {
+				running = false;
+			} else if (event.kind == platform::Event::Kind::FocusLost) {
+				controls.releaseAll();
+			} else if (const auto change = platform::change(event)) {
+				controls.apply(*change);
+			}
+		}
+		const input::Actions pressed = controls.takePressed();
+		if (input::has(pressed, Action::Quit)) {
+			running = false;
+		}
+		if (input::has(pressed, Action::Faster) || input::has(pressed, Action::Slower)) {
+			pacer.setSpeed(pacer.speed() + (input::has(pressed, Action::Faster) ? 1 : 0) - (input::has(pressed, Action::Slower) ? 1 : 0),
+						   platform::Window::now());
+		}
+		if (input::has(pressed, Action::Save)) {
+			saved = sim::save((*game)->state());
+		}
+		if (input::has(pressed, Action::Load)) {
+			if (auto loaded = sim::load(saved)) {
+				(*game)->setState(*loaded);
+			} else {
+				std::fprintf(stderr, "pt_play: the saved state: %s\n", loaded.error().message.c_str());
+			}
+		}
+		if (input::has(pressed, Action::Screens) || input::has(pressed, Action::Mode)) {
+			// Render settings only: the field goes on as it was.
+			if (input::has(pressed, Action::Screens)) {
+				settings.layout = settings.layout == render::Layout::One ? render::Layout::Both : render::Layout::One;
+			}
+			if (input::has(pressed, Action::Mode)) {
+				const render::Layout layout = settings.layout;
+				settings = settings.scale == 1 ? render::Settings::enhanced() : render::Settings::accurate();
+				settings.layout = layout;
+			}
+			if (auto made = makeDrawing(); !made) {
+				return fail(made.error().message);
+			}
+		}
+		if (platform::Window::now() - lastLook >= 250'000'000) {
+			lastLook = platform::Window::now();
+			if (auto now = seen((*game)->rules()); now != files) {
+				files = std::move(now);
+				if (auto reloaded = (*game)->reload(); !reloaded) {
+					std::fprintf(stderr, "pt_play: the rules did not load; fix them and save: %s\n", reloaded.error().message.c_str());
+				} else {
+					std::fprintf(stderr, "pt_play: rules reloaded\n");
+					broken = false;
+				}
+			}
+		}
+		// Every step is drawn, however many there are for this picture (R1).
+		const std::uint64_t due = broken ? 0 : pacer.due(platform::Window::now());
+		const sim::FieldInput input = input::fieldInput(controls.held());
+		for (std::uint64_t i = 0; i < due && running; ++i) {
+			if (auto stepped = (*game)->step(touring ? tour.next((*game)->state()) : input); !stepped) {
+				std::fprintf(stderr, "pt_play: the rules failed; fix them and save: %s\n", stepped.error().message.c_str());
+				broken = true;
+				break;
+			}
+			auto scene = drawing->at((*game)->state(), kAspect);
+			if (!scene) {
+				return fail(scene.error().message);
+			}
+			if (auto drawn = renderer->draw(*scene); !drawn) {
+				return fail(drawn.error().message);
+			}
+			++steps;
+			running = quitAfter == 0 || steps < quitAfter;
+		}
+		if (due == 0) {
+			// Nothing stepped: the picture still shows where the player is, as after a reload.
+			auto scene = drawing->at((*game)->state(), kAspect);
+			if (!scene) {
+				return fail(scene.error().message);
+			}
+			if (auto drawn = renderer->draw(*scene); !drawn) {
+				return fail(drawn.error().message);
+			}
+		}
+		if (auto shown = (*window)->present(*renderer); !shown) {
+			return fail(shown.error().message);
+		}
+		const sim::FieldState &s = (*game)->state();
+		(*window)->setTitle("pokemon-platinum-pc  zone " + std::to_string(s.zone) + "  " + std::to_string(s.x) + "," +
+							std::to_string(s.z) + "  " + std::to_string(pacer.speed()) + "x  " +
+							std::to_string(drawing->triangles()) + " triangles" + (broken ? "  rules failed" : ""));
+	}
+	return 0;
+}

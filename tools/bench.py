@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
 """Steps a second with every step drawn (docs/design/pc.md R1), without a window, for each graphics interface.
 
-The stand-in simulation is the test pattern (src/apps/pattern.h) until the game runs. Builds an optimized pt_bench (and pt_view) in
+With --play, what is measured is pt_play: the field's step in Lua and the zone around the player drawn, the player
+walking a fixed tour (docs/design/play.md). Without it, the test pattern (src/apps/pattern.h). Builds an optimized pt_bench (and pt_view) in
 the Flatpak SDK, in build/bench, and runs it there: on the graphics card if one is shared with the sandbox, or on
 software drivers with --software.
 
 usage: bench.py [--software] [--seconds S] [--scale N] [--layout one|both] [--frame N] [--require SPEED]
-                [--rules FOLDER] [--engine lua54|luajit] [--no-draw] [--zone N [--rom ROM]]
+                [--rules FOLDER] [--engine lua54|luajit] [--no-draw] [--zone N [--rom ROM]] [--play N [--rom ROM]]
   --rules FOLDER the step by the Lua rules there (docs/design/scripting.md), not the C++ one; also times reloads
   --frame N      steps drawn for each picture that would be shown (10: 10x on a 60 Hz display)
   --require X    fail unless every interface reaches X times the DS's rate (10: 598 steps a second)
   --zone N       draw zone N of the player's ROM (--rom, or PT_ROM) each step, through the field camera walking across
-                 it, instead of the test pattern: R1's benchmark (docs/design/pc.md)
+                 it, instead of the test pattern
+  --play N       pt_play from zone N of the player's ROM: R1's benchmark (docs/design/pc.md)
 """
 import argparse
 import json
@@ -46,12 +48,13 @@ def main():
 	parser.add_argument("--engine", choices=["lua54", "luajit"], default="lua54")
 	parser.add_argument("--no-draw", action="store_true")
 	parser.add_argument("--zone", type=int)
+	parser.add_argument("--play", type=int)
 	parser.add_argument("--rom", default=os.environ.get("PT_ROM"))
 	args = parser.parse_args()
 	rom = None
-	if args.zone is not None:
+	if args.zone is not None or args.play is not None:
 		if not args.rom:
-			print("--zone needs the ROM: --rom or PT_ROM", file=sys.stderr)
+			print("--zone and --play need the ROM: --rom or PT_ROM", file=sys.stderr)
 			return 1
 		rom = pathlib.Path(args.rom).resolve()
 	fetch.fetch()
@@ -59,7 +62,7 @@ def main():
 	for step in (["cmake", "-S", ".", "-B", "build/bench", "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release"],
 	             # pt_view and pt_zone too, so that the optimized ones are there to look at (README.md).
 	             ["cmake", "--build", "build/bench", "--target", "pt_bench_lua54", "pt_bench_luajit",
-	              "pt_view_lua54", "pt_zone"]):
+	              "pt_view_lua54", "pt_zone", "pt_play"]):
 		built = subprocess.run([*env, *step], cwd=ROOT, capture_output=True, text=True)
 		if built.returncode:
 			print(built.stdout[-4000:], built.stderr[-4000:], sep="\n", file=sys.stderr)
@@ -74,7 +77,12 @@ def main():
 			cmd += ["--rules", args.rules, "--reloads", "20"]
 		if args.no_draw:
 			cmd.append("--no-draw")
-		if rom:
+		if args.play is not None:
+			cmd = [*env, "build/bench/pt_play", "--api", api, "--bench", str(args.seconds), "--scale", str(args.scale),
+			       "--frame", str(args.frame), "--zone", str(args.play), "--rom", str(rom)]
+			if args.software:
+				cmd.append("--software")
+		elif rom:
 			cmd += ["--zone", str(args.zone), "--rom", str(rom)]
 		done = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
 		if done.returncode:
@@ -84,6 +92,9 @@ def main():
 		result = json.loads(done.stdout)
 		speed = result["steps_per_second"] / DS_RATE
 		scene = f", zone {result['zone']}: {result['triangles']} triangles" if result["zone"] >= 0 else ""
+		if args.play is not None:
+			scene = (f", pt_play from zone {result['zone']}: up to {result['triangles']} triangles, "
+			         f"{result['loads']} scene loads (longest {result['longest_load_ms']:.0f} ms), ended in zone {result['end'][0]}")
 		print(f"{api:7} {result['device']}: {result['steps_per_second']:.0f} steps/s, {result['ms_per_step']:.3f} ms a "
 		      f"step, {speed:.1f}x the DS (scale {result['scale']}, {result['layout']} screen, {result['frame']} a picture, "
 		      f"{result['rules']} step{'' if result['drawn'] else ', not drawn'}{scene})")

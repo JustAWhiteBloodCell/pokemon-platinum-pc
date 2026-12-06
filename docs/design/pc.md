@@ -11,9 +11,8 @@ is drawn**, so fast-forward looks like the game played fast, not a slideshow. Sp
   draws a few thousand triangles a frame, so drawing is cheap; the simulation must not do work per step that the game
   does once.
 - Audio at speed: music and effects are pitched or skipped, never allowed to slow the simulation ([O7](../open-items.md)).
-- Measured by `tools/bench.py --zone N`, which draws a zone of the overworld each step; `tools/check.py` runs it and
-  fails below 10x when the player's ROM is given ([overworld-view.md](overworld-view.md#r1s-benchmark)). The step is
-  still the test pattern's until the game's simulation runs (O14).
+- Measured by `tools/bench.py --play N`, which runs `pt_play`: the field's step and the zone around the player drawn
+  each step; `tools/check.py` runs it and fails below 10x when the player's ROM is given ([play.md](play.md#r1)).
 
 ## R2: one screen
 

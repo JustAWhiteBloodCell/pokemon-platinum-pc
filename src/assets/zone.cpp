@@ -20,6 +20,7 @@ constexpr const char *kAreas = "fielddata/areadata/area_data.narc";
 constexpr const char *kBuildings = "fielddata/build_model/build_model.narc";
 constexpr const char *kBuildingTextures = "fielddata/areadata/area_build_model/areabm_texset.narc";
 constexpr const char *kMapTextures = "fielddata/areadata/area_map_tex/map_tex_set.narc";
+constexpr const char *kCharacters = "data/mmodel/mmodel.narc";
 
 template <typename T> Result<T> fromCache(cache::Store *store, const cache::Key &key, auto build, auto load) {
 	auto saved = store != nullptr ? store->getOrBuild(key, build) : build();
@@ -354,6 +355,58 @@ Result<ZoneScene> loadZone(const rom::Image &image, const fs::Tree &tree, cache:
 	scene.blocks = blocks;
 	scene.buildings = buildings;
 	return scene;
+}
+
+Result<Character> loadCharacter(const fs::Tree &tree, cache::Store *store, std::uint32_t textures, std::uint32_t model) {
+	auto modelBytes = tree.member(kCharacters, model);
+	if (!modelBytes) {
+		return std::unexpected(modelBytes.error());
+	}
+	auto mesh = meshOf(store, *modelBytes, false);
+	if (!mesh) {
+		return std::unexpected(Error{"character model " + std::to_string(model) + ": " + mesh.error().message});
+	}
+	auto setBytes = tree.member(kCharacters, textures);
+	if (!setBytes) {
+		return std::unexpected(setBytes.error());
+	}
+	Set set;
+	if (auto read = readSet(set, std::move(*setBytes)); !read) {
+		return std::unexpected(Error{"character textures " + std::to_string(textures) + ": " + read.error().message});
+	}
+	if (set.set->palettes().empty()) {
+		return std::unexpected(Error{"character textures " + std::to_string(textures) + ": no palette"});
+	}
+	const std::string palette = set.set->palettes()[0].name;
+	const formats::TextureSet *sets[] = {&*set.set};
+	const std::string sources[] = {set.source};
+	Character out;
+	for (std::size_t k = 1;; ++k) {
+		const std::string suffix = "." + std::to_string(k);
+		const auto found = std::ranges::find_if(set.set->textures(), [&](const formats::Texture &t) { return t.name.ends_with(suffix); });
+		if (found == set.set->textures().end()) {
+			break;
+		}
+		convert::Mesh wearing = *mesh;
+		for (convert::MeshMaterial &m : wearing.materials) {
+			if (!m.texture.empty() && set.set->texture(m.texture) == nullptr) {
+				m.texture = found->name;
+				m.palette = palette;
+			}
+		}
+		ZoneBuilder builder(store);
+		if (auto added = builder.add(wearing, {0, 0, 0}, sets, sources); !added) {
+			return std::unexpected(added.error());
+		}
+		out.frames.push_back(builder.finish());
+		if (!out.frames.back().notes.empty()) {
+			return std::unexpected(Error{"character frame " + std::to_string(k) + ": " + out.frames.back().notes.front()});
+		}
+	}
+	if (out.frames.empty()) {
+		return std::unexpected(Error{"character textures " + std::to_string(textures) + ": no frames named NAME.1 on"});
+	}
+	return out;
 }
 
 }  // namespace pt::assets

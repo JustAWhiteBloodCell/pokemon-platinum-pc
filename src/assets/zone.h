@@ -99,4 +99,13 @@ struct ZoneOptions {
 Result<ZoneScene> loadZone(const rom::Image &image, const fs::Tree &tree, cache::Store *store, std::uint16_t zone,
 						   const ZoneOptions &options = {});
 
+// An overworld character of data/mmodel/mmodel.narc: a texture set of frames drawn on one of a few shared models
+// (docs/design/play.md). Frame k, from 1, is the set's texture named "NAME.k" in the set's first palette.
+struct Character {
+	std::vector<ZoneScene> frames;  // frame k at k - 1: the model at rest, at the origin, wearing that frame
+};
+
+// `textures` and `model` are members of mmodel.narc.
+Result<Character> loadCharacter(const fs::Tree &tree, cache::Store *store, std::uint32_t textures, std::uint32_t model);
+
 }  // namespace pt::assets

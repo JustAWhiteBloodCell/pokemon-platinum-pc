@@ -88,3 +88,7 @@ for the simulation. The harness runs ([harness.md](harness.md)).
 - **D21** Controls are actions bound to keys, mouse buttons and gamepad controls, in a text file in the
   configuration folder (`src/input/`, [controls.md](design/controls.md)). `platform` names each press as an
   `input::Control`; `input` knows no SDL, and the simulation sees only its own input type, made from the actions held.
+- **D22** The game as played (`src/apps/play.*`, [play.md](design/play.md)) is two objects: `apps::Game` owns the field's
+  world, rules and state; `apps::PlayDrawing` turns a state into a scene for one renderer and loads the cells near the
+  player as they change. The drawing reads the state and nothing flows back, so render settings cannot change the
+  game. `pt_play` and R1's benchmark (`pt_play --bench`) share both.

@@ -62,10 +62,18 @@ N and P the next and previous zone):
 flatpak run --filesystem=$PWD --filesystem=/path/to/your.nds:ro --device=dri --socket=wayland --socket=fallback-x11 --share=ipc --command=build/bench/pt_zone org.freedesktop.Sdk//26.08 --rom /path/to/your.nds --zone 3
 ```
 
-R1's benchmark, 10x with a zone drawn every step (`tools/check.py` runs it too when PT_ROM names your ROM):
+Play: walk the player around your ROM's overworld (docs/design/play.md). Your controls as in `pt_view`; warps change
+zones; `--zone N` and `--at X,Z` choose where to start:
 
 ```bash
-python3 tools/bench.py --zone 3 --require 10 --rom /path/to/your.nds
+flatpak run --filesystem=$PWD --filesystem=/path/to/your.nds:ro --device=dri --socket=wayland --socket=fallback-x11 --share=ipc --command=build/bench/pt_play org.freedesktop.Sdk//26.08 --rom /path/to/your.nds
+```
+
+R1's benchmark, 10x with `pt_play` stepping and drawing every step (`tools/check.py` runs it too when PT_ROM names your
+ROM):
+
+```bash
+python3 tools/bench.py --play 3 --require 10 --rom /path/to/your.nds
 ```
 
 `python3 tools/check.py` runs the repository checks, and builds and tests in the SDK. To run it on every commit:

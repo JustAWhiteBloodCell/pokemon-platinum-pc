@@ -136,7 +136,7 @@ def main():
 	return 0 if ok and speed_gate() else 1
 
 
-# R1 (docs/design/pc.md): 10x with every step drawn, a zone of the overworld on screen, on the graphics card. It needs
+# R1 (docs/design/pc.md): 10x with every step drawn, as pt_play steps and draws the field, on the graphics card. It needs
 # the player's ROM, so it runs only when PT_ROM names it; without a graphics card it is skipped, as software drivers
 # say nothing about the machine R1 is for.
 GATE_ZONE = "3"
@@ -149,7 +149,7 @@ def speed_gate():
 	if not pathlib.Path("/dev/dri").exists():
 		print("speed gate skipped: no graphics card")
 		return True
-	return run(sys.executable, str(ROOT / "tools" / "bench.py"), "--zone", GATE_ZONE, "--require", "10")
+	return run(sys.executable, str(ROOT / "tools" / "bench.py"), "--play", GATE_ZONE, "--require", "10")
 
 
 if __name__ == "__main__":

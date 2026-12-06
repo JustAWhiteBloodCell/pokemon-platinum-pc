@@ -89,8 +89,8 @@ next and previous zone. `--picture OUT.ppm` draws one picture without a window.
 
 `tools/bench.py --zone N` measures steps a second with every step drawn (docs/design/pc.md R1). Each step runs the
 stand-in simulation and draws zone N through the field camera, which walks a loop around the zone's middle at running
-speed. `tools/check.py` runs it on zone 3 with `--require 10` when `PT_ROM` is set and a graphics card is there, and
-fails below 10x. The game's simulation is not in the step yet (O14).
+speed. Until `pt_play`, `tools/check.py` ran it on zone 3 with `--require 10` when `PT_ROM` was set, and
+failed below 10x until `pt_play` took its place ([play.md](play.md#r1)); it stays for drawing a whole zone.
 
 Measured 2026-12-06 on the machine `docs/harness.md` names (Intel Iris Pro Graphics 580), 10 steps a picture, with the
 game's camera and texels of alpha 0 skipped:
@@ -103,7 +103,7 @@ game's camera and texels of alpha 0 skipped:
 
 Zone 0 under OpenGL is below 10x: it is the whole of a zone of over 100,000 triangles drawn every step, ten times what
 any view of the game holds, and skipping transparent texels costs the driver its early depth test (before, 10.9x). The
-gate's zone 3 is far above. Drawing only the cells near the player, as the game does, is O14's to settle.
+gate's zone 3 is far above. `pt_play` draws only the cells near the player, as the game does ([play.md](play.md)).
 
 The whole zone is drawn each step, with no culling, so these are worst cases: the DS itself draws only what is near
 the player.
