@@ -192,8 +192,9 @@ empty for single-form creatures), normal palette, alternate palette.
   animation frame). Through the cache (`g2d-rgba`).
 - `tests/g2d_test.cpp` builds files in the test, truncates and corrupts them. With `PT_ROM` set, it reads every 2D file
   of the ROM.
-- A viewer, `pt_g2d`, is not on main yet (its folder belongs to another capability): any 2D file by archive and index,
-  palette selectable, screens and cells assembled, animations played. The `likely` claims above were looked at with it.
+- `pt_g2d` shows any 2D file by archive and index: palette selectable, screens and cells assembled, animations played.
+  The `likely` claims above were looked at with it. When not told, it draws a file with the nearest tiles, palette or
+  cells in the same archive: a guess, since the game picks them from tables not yet found.
 
 ## Harness questions
 

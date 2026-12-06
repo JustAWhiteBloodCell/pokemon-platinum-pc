@@ -134,6 +134,9 @@ add_test(NAME pacing COMMAND pacing_test)
 # One model of the player's ROM at a time, converted through the cache (docs/re/models.md).
 add_executable(pt_model src/apps/pt_model.cpp)
 target_link_libraries(pt_model PRIVATE pt_convert pt_fs pt_user pt_platform)
+# One 2D file of the player's ROM at a time: tiles, screens, cells and their animations (docs/re/graphics-2d.md).
+add_executable(pt_g2d src/apps/pt_g2d.cpp)
+target_link_libraries(pt_g2d PRIVATE pt_convert pt_fs pt_user pt_platform)
 
 # Rules in Lua (docs/design/scripting.md), against Lua 5.4 and LuaJIT while the two are compared. Both come from pinned
 # archives (cmake/sources.cmake); they cannot be linked into one program, so each has its own pt_lua.
