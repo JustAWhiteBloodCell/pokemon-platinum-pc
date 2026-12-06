@@ -17,8 +17,8 @@ of each stage's end to .harness/shots/ (never committed) to look at.
 
 The inputs are a fixed script: presses with set waits, and walks that hold a direction until the player's tile
 changes. Walks check the tile they reach and stop the run with an error if it is not the expected one, so a change
-in the game's behaviour fails loudly instead of saving a wrong state. About 75,000 frames from boot: under two
-minutes with the JIT.
+in the game's behaviour fails loudly instead of saving a wrong state. About 66,000 frames from boot: about three
+minutes with the JIT, as walks run a frame at a time.
 """
 from __future__ import annotations
 

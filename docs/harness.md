@@ -53,7 +53,27 @@ nds.watch("write", 0x02101234, 4); nds.run(60); who = nds.hits()   # every store
 nds.run(120, render=2); nds.screenshot(".harness/shots/event.png")  # draw only the frames you look at
 ram = nds.region("main")               # live memoryview of 4 MiB, no copy
 nds.w32(addr, value)                   # change memory to test a hypothesis
+nds.pin_rng(0x12345678); nds.hold("right")  # the game's RNG set on the frame before the input under test
 ```
+
+## States
+
+    tools/harness/run.sh tools/harness/make_states.py ROM [--from STAGE] [--shots]
+
+Drives a new game from boot (fixed clock, an empty battery folder of its own) and writes `.harness/states/`:
+
+| State | Where | Frame |
+|---|---|---|
+| `title-jit.dst` | the title screen, waiting for a button | 2,410 |
+| `newgame-jit.dst` | first control of the player, in the bedroom, after the professor's introduction | 17,956 |
+| `battle-jit.dst` | the first battle (the rival's), just after it opens | 42,210 |
+| `grass-jit.dst` | Route 201 at tile (115, 854), facing right; the next tile is the first tall grass with wild encounters, the player has a Pokémon | 66,401 |
+
+The script is presses with set waits and walks that check the tile they reach, so a change in behaviour stops it with an
+error instead of saving a wrong state. About 3 minutes from boot (walks run a frame at a time to watch the tile).
+`--from STAGE` redoes the later stages from the state before; it gives the same states as a run from boot (checked
+2026-12-06: grass RAM `bfdf8ac9…` both ways). `--shots` writes pictures of checkpoints to `.harness/shots/`, drawn from a
+copy, so they do not change the run.
 
 Check the harness on a ROM (about 15 s):
 
@@ -62,7 +82,7 @@ Check the harness on a ROM (about 15 s):
 ## What was measured
 
 ROM `CPUE`, rev 0, SHA-1 `ce81046eda7d232513069519cb2085349896dec7`. Harness at DeSmuME `b549f71b`. One machine, 8 threads, 2026-12-06.
-`smoke.py` from boot, 1,800 frames (the opening scenes; the overworld and battles are not yet measured, [O4](open-items.md)):
+`smoke.py` from boot, 1,800 frames (the opening scenes):
 
 | Run | Frames/s | Real time |
 |---|---|---|
@@ -70,6 +90,18 @@ ROM `CPUE`, rev 0, SHA-1 `ce81046eda7d232513069519cb2085349896dec7`. Harness at 
 | JIT, 4 KiB traced every frame | 1,089 | 18.2x |
 | JIT, every frame drawn | 500 | 8.4x |
 | Interpreter, exec watch on one address | 569 | 9.5x |
+
+`speed.py`, 3,000 frames from `grass-jit.dst` walking left and right along the grass (overworld), and from
+`battle-jit.dst` pressing A every half second (battle), one run each on an idle machine:
+
+| Run | Overworld | Battle |
+|---|---|---|
+| JIT, nothing drawn | 602 frames/s, 10.1x | 841 frames/s, 14.1x |
+| JIT, every frame drawn | 237 frames/s, 4.0x | 268 frames/s, 4.5x |
+| Interpreter, nothing drawn | 263 frames/s, 4.4x | 241 frames/s, 4.0x |
+
+The overworld is the slow case: just over 10x undrawn, 4x drawn. Plan harness runs on 10x at best, and draw only the
+frames you look at.
 
 All `confirmed` by `smoke.py`, JIT, 1,800 frames: two processes give the same RAM; drawing every frame or none gives the
 same RAM; tracing does not change RAM; save, run, load, run gives the same RAM, and equals a run without the state.
@@ -84,9 +116,20 @@ same RAM; tracing does not change RAM; save, run, load, run gives the same RAM, 
   hit under the JIT may be the start of the compiled block rather than the instruction ([O3](open-items.md)).
 - **A picture needs two drawn frames.** The emulator's frame skip takes effect a frame late: `render=2` or more.
 - **One `Nds` per process.** The library is a singleton. Compare runs in separate processes, as `smoke.py` does.
+- **A load is not a no-op.** A run that loads a state continues differently from the run that saved it, though every
+  run from the same loaded state is the same, and saving changes nothing. Seen 2026-12-06 in both CPU modes: from the
+  title, press A into a new game, 100 more presses; with a save and load before the presses, RAM differs at the end (237
+  words, the game's buffers of the battery save: 0 in the live run, 0xFF after the load). Likely DeSmuME's battery chip,
+  still detecting its type in a fresh game, does not come back from a state as it was. Without input around it the load
+  is exact (`smoke.py`). So compare runs that both start from the same state file; `make_states.py` reloads each state
+  it saves for that reason ([O23](open-items.md)).
+- **Pin the RNG on the frame before the input under test** (`pin_rng`, [rng.md](re/rng.md)). Pinned earlier, other
+  draws in between (people walking about) can change the result.
 - **States belong to one DeSmuME revision.** Changing `DESMUME_REV` invalidates `.harness/states/`.
 - **The clock is an input.** Every run starts it at `DEFAULT_RTC` unless told otherwise; the game seeds randomness from
   it at boot, so a different clock is a different game.
-- **Battery saves** are `.harness/battery/<rom name>.dsv`, written by the game when it saves. Delete it for a fresh game.
+- **Battery saves** are `<battery folder>/<rom name>.dsv`, written by the game when it saves; the folder is
+  `.harness/battery` unless `Nds(battery=...)` names another. A run that must not depend on an earlier game passes an
+  empty folder of its own, as `make_states.py` does.
 - The DeSmuME log on stdout is buffered by C and comes out at exit; print your results with `flush=True`.
 - Python callbacks (`hook`) cost a crossing per hit. Use `watch` and `trace`; use `hook` only to stop on a rare event.

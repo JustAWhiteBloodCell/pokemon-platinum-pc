@@ -4,8 +4,6 @@
 |---|---|---|
 | O2 | melonDS is not built as a second opinion | Timing and 3D disputes have nothing to settle them |
 | O3 | Under the JIT, whether every load and store reaches read and write watches, and whether a hit's `pc` is exact, is unverified | Watches under the JIT may miss accesses or blame the wrong instruction; use the interpreter when it matters |
-| O4 | Harness speed measured only on the opening scenes | The overworld and battles cost more; plans assume at least 10x |
-| O5 | The game's RNG state is not located | Behaviour runs cannot pin it yet ([rng.md](re/rng.md)) |
 | O6 | Widescreen | The game culls and places for 4:3 |
 | O7 | Audio at 2x to 10x | Must never slow the simulation |
 | O8 | Pictures from the harness are both screens or one, as DeSmuME composes them | Fine for looking; not checked against hardware |
@@ -22,3 +20,5 @@
 | O20 | In 1,080 of the 6,876 rotation matrices that joint animations use, the second row's last element does not fit the 15-bit field as described; the engine picks its sign so that the rows are orthogonal (`src/formats/model_animation.cpp`, [animations-3d.md](re/animations-3d.md#rotations)) | A wrong sign turns a joint the wrong way; the harness should settle it |
 | O21 | Model conversion (`src/convert/model.*`) has no lighting (lit shapes are drawn white), draws billboard nodes as plain nodes, refuses the one skinned model, and the character viewer picks a texture set by hand (`--textures`, `--texture-frame`) | Characters and effects will not look like the game until lighting, billboards and the game's own model-to-texture choice are specified |
 | O22 | Drawing a zone rests on guesses ([overworld-view.md](design/overworld-view.md)): the field camera's angle, distance and field of view; which texture sets a model's names are looked up in, and in which order; the grid's height plane is not applied; neighbouring zones are not drawn | Pictures are not the game's framing, and a zone on a grid with a height plane may have blocks at the wrong height, until the harness reads the camera and the plane |
+| O23 | Loading a state is not exact around input in a new game (likely DeSmuME's battery chip, [harness.md](harness.md#rules-and-footguns)) | Runs compare only from the same state file; a run from boot and one from a state saved on the way differ |
+| O24 | The Mersenne twister's index is not found and nothing is known to draw from it ([rng.md](re/rng.md)) | `pin_rng` sets only the LCG; a behaviour drawn from the twister would not be pinned |

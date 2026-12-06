@@ -1,22 +1,72 @@
 # Randomness
 
-Nothing here is observed yet. Everything below is a `guess` from public community knowledge of these games, written
-down to say where to look first. Each becomes `confirmed` only by the harness, by writing the state and seeing the
-predicted outcome.
+ROM `CPUE` rev 0, DeSmuME `b549f71b`, JIT unless said, clock fixed at 2026-01-01 12:00:00 unless said. States from
+`tools/harness/make_states.py` ([harness.md](../harness.md)). Scratch scripts of each run are described in words here;
+`nds.py` carries what came of them (`RNG_LCG`, `RNG_MT`, `pin_rng`, `lcg_next`, `lcg_draws`, `rng_seed`).
 
-## What to find
+## Findings
 
-| # | Guess | How to confirm |
+| # | Finding | Confidence |
 |---|---|---|
-| G1 | A 32-bit linear congruential generator drives most game randomness (encounters, battle rolls, the values of a wild Pokémon). | Trace main RAM across a frame where an encounter is rolled; find a word that advances by one multiply-add each draw. Write a chosen value, predict the next encounter. |
-| G2 | A second generator of another kind (a Mersenne twister) is used for a few things, not encounters. | Watch writes during boot for a 624-word table. |
-| G3 | The seed is made at boot from the clock (date and time) and a frame or tick count since power-on. | With the clock fixed, boots that wait a different number of frames before pressing start give different seeds; same wait, same seed. |
-| G4 | Grass encounters: a roll decides whether one happens on a step, a second picks a slot of the area's table, slots have fixed weights. | Pin the generator, step into grass, record species and slot over many seeds; rates come from the counts. |
+| G1 | The game's main generator is a 32-bit word at **0x021BFB14** in main RAM, advanced per draw by `x' = x * 0x41C64E6D + 0x6073 (mod 2^32)`. | `confirmed` |
+| G2 | A Mersenne twister table of 624 words follows it, at **0x021BFB18**, seeded with the same value as G1. | `confirmed` (structure, seeding); what uses it is not observed |
+| G3 | Both are seeded when a game starts, from the clock and a frame count: `seed = ((month*day + minute + second) << 24) + (hour << 16) + (year - 2000) + frames`. | `confirmed` for the parts varied; `likely` for wraps |
+| G4 | A step into grass draws from G1; whether a wild Pokémon appears is decided by those draws. | `confirmed`; rates in [encounters.md](encounters.md) |
+
+### G1: the main generator
+
+- **Found**: from a state on Route 201, all of main RAM before and after one step (40 frames, holding right) was
+  compared; of the 272 words that changed, one, 0x021BFB14, went from its old value to the new one by exactly five
+  applications of the formula (searched up to 5,000). No other word did.
+- **Proved by writing it**: in more than 150 runs from two states, a chosen value was written to 0x021BFB14 just before a
+  step (`pin_rng`), the step taken, and the word read 16 frames after the tile changed. Every time it held the
+  written value advanced by the formula 3 to 72 times (`lcg_draws`): the game reads this word as its state and
+  writes back the next. A path step takes 3 or 4 draws, a grass step 4 or 5, a step that starts a battle 17 or 72.
+- **Outcome follows the written value**: from the grass state after one step into the grass, values `B9D179E0` and
+  `E5446DD4` give a wild battle on the next step, every time they are written; `2265B1F5`, `91B7584A`, `D8F16ADF`,
+  `CD613E30` never do. Repeated twice each, same results.
+- **Pin right before the step**: waiting 60 frames after the load and then writing the same values changes one of
+  the six outcomes (`B9D179E0` no longer gives a battle). The draws between pin and roll depend on what else runs
+  (people walking nearby draw too). `pin_rng` is meant for the frame before the input under test.
+
+### G2: the Mersenne twister
+
+- **Found**: a scan of main RAM for consecutive words that satisfy the twister's seeding recurrence
+  (`w[i] = 1812433253 * (w[i-1] ^ (w[i-1] >> 30)) + i`) finds exactly one run, 623 links long, starting at
+  0x021BFB18, at frames 95, 200, 1,000 and 2,000 of a boot; its first word is the boot seed (below).
+- **Reseeded with G1's seed**: after a new game starts, the first word is `34B121D8`, which is exactly the first word
+  of a twister seeded with the new game's seed `2B0C0990` and twisted once (computed offline from the standard
+  algorithm). Same seed for both generators.
+- Where its index lives and what draws from it are not found. `pin_rng` leaves it alone; a run whose outcome turns
+  out to depend on it will need the table written too.
+
+### G3: the seed
+
+Traced 0x021BFB14 every frame from boot through the title into a new game (inputs: wait 2,000 frames, A, wait 400,
+A, then A every 26 frames), and marked every change that is not an advance by the formula:
+
+| Clock | Extra wait at the title | Boot (frame 92) | Opening skipped (frame 2,004) | New game (frame) |
+|---|---|---|---|---|
+| 2026-01-01 12:00:00 | 0 | `010C001A` | `010C001A` | `2B0C0990` (2,567) |
+| 2026-01-01 12:00:00 | 100 | `010C001A` | `010C001A` | `2D0C09F4` (2,667) |
+| 2026-01-01 12:00:00 | 101 | `010C001A` | `010C001A` | `2D0C09F6` (2,669) |
+| 2031-03-07 07:05:09 | 0 | `2307001F` | `2307001F` | `4D070995` (2,567) |
+
+- Top byte: month × day + minute + second at that moment (1 + 0 + 0; 1 + 0 + 42 at frame 2,567, 42.9 s; 21 + 5 + 9;
+  21 + 5 + 51). Next byte: the hour. Low half: year − 2000 plus a frame count, 0 at boot and, at the new game, the
+  frame of the reseed minus 145 (2,422, 2,522, 2,524): a count the game starts about 145 frames after power-on.
+- One more frame of waiting moved the reseed by two frames and the count by two: the reseed happens on every other
+  frame there.
+- At frame 93 the word is set to 0 and the opening movie draws from 0, the same on every clock; pressing A to skip
+  the opening sets the boot seed again; starting a new game sets the new seed into both generators.
+- **What the sum does when a part overflows** (minute + second + month × day past 255, frames past 65,535 into the
+  hour byte) is not observed: `likely` it is a plain 32-bit sum, as `rng_seed` computes.
+- Continuing a saved game is not traced; it likely seeds the same way.
 
 ## Tests
 
-- **Pinned runs** (every behaviour comparison): fixed clock, and the generator state written before the step under test.
-- **Distribution runs** (the `rng` capability): from one save state standing in grass, N runs each with a different
-  generator state, one step each; record encounter yes or no, species, level and slot. Compare the engine's counts with
-  the harness's by a chi-squared test at p > 0.01, N stated in the test. The harness runs about 18 times real time, so
-  a few thousand trials of a few frames each take seconds.
+- **Pinned runs** (every behaviour comparison): fixed clock, and `pin_rng(value)` on the frame before the input under
+  test. The written value fully decides the draws from then on, given the same state.
+- **Distribution runs** (the `rng` capability): from one save state, N runs each with a different pinned value, one
+  step each; record the outcome. Compare the engine's counts with the harness's by a chi-squared test at p > 0.01, N
+  stated in the test. First run: [encounters.md](encounters.md).
