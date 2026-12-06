@@ -36,3 +36,4 @@ Paths: `*` matches anything. Files under `shared` need no claim: change few line
 | events | event data, game script, script command, flags, variables | docs/re/events.md docs/re/game-scripts.md src/formats/event* src/formats/gamescript* tests/event_test.cpp tests/gamescript_test.cpp tools/re/check_events.py tools/re/check_game_scripts.py |
 | graphics-2d | tiles, palette, screen, cell, sprite, 2d animation | docs/re/graphics-2d.md src/formats/g2d* src/convert/g2d* tests/g2d_test.cpp tools/re/check_g2d.py |
 | sound | sound, sequence, music, wave, bank | docs/re/sound.md src/formats/sound* src/audio/* tests/sound_test.cpp tests/audio_test.cpp tools/re/check_sound.py |
+| overworld-view | draw a zone, overworld scene, field camera | src/assets/zone* src/apps/pt_zone* tests/zone_test.cpp docs/design/overworld-view.md |
