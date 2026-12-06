@@ -15,3 +15,4 @@
 | O12 | Which screen is the main one, per scene, is not decided; the both-screens layout shows no gap between them | R2 needs it per scene; comparing with the harness may need the gap |
 | O13 | The window presents with vsync (FIFO) only; pacing on displays faster than 60 Hz and input latency are not measured | Fast displays show some pictures twice; latency matters for play |
 | O14 | Speed is measured on the test pattern only; R1's benchmark in `tools/check.py` waits for the overworld | 10x must hold with the game's simulation and drawing |
+| O15 | No engine readers for encounter records, the zone table and species data (`src/formats/encounters.*`, `species.*`) | The layouts are confirmed statically ([encounter-tables.md](re/encounter-tables.md), [species.md](re/species.md)); the simulation needs them for G4 |

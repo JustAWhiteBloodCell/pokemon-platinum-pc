@@ -74,7 +74,7 @@ are archives holding 53,586 members; the rest are loose files, almost all under 
 | `build_model/build_model_matshp.dat` (327) | loose, 6,400 bytes | per-building material or shape data |
 | `eventdata/zone_event.narc` (331) | 534 untagged, 16-1,660 bytes | per-zone events: people, signs, warps, triggers (B8) |
 | `script/scr_seq.narc` (337) | 1,124 untagged, 4-9,132 bytes | event scripts (B8) |
-| `encountdata/pl_enc_data.narc` (330) | 183 × 424 bytes | wild encounter tables, one per area (B7). `d_` and `p_` beside it are the same size: other games' tables |
+| `encountdata/pl_enc_data.narc` (330) | 183 × 424 bytes | wild encounter tables, one per zone: `confirmed` layout in [encounter-tables.md](encounter-tables.md). `d_` and `p_` beside it are the same size and layout: other games' tables |
 | `mm_list/move_model_list.narc` (335) | 16 untagged | character model lists |
 | `pokemon_trade/fld_trade.narc` (336) | 4 × 80 bytes | in-game trades |
 | `tornworld/` (338, 339) | 11 untagged; 12 × 2,048 bytes | one special area's layout and attributes |
@@ -99,7 +99,7 @@ Other 3D: `data/demo_climax.narc` (179: models and four kinds of animation), `da
 
 | File (id) | Structure | Guess |
 |---|---|---|
-| `personal/pl_personal.narc` (421) | 508 × 44 bytes | base stats and attributes, one per form (B7) |
+| `personal/pl_personal.narc` (421) | 508 × 44 bytes | base stats and attributes: `confirmed` layout in [species.md](species.md), with `evo`, `wotbl` and `pl_growtbl` |
 | `personal/evo.narc` (417) | 508 × 44 bytes | evolution |
 | `personal/wotbl.narc` (423) | 508 untagged, 4-44 bytes | level-up learnsets |
 | `personal/pl_growtbl.narc` (420) | 8 × 404 bytes | experience curves (identical to `growtbl`) |

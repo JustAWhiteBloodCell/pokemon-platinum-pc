@@ -23,7 +23,7 @@ Paths: `*` matches anything. Files under `shared` need no claim: change few line
 | shared | | README.md CLAUDE.md docs/architecture.md docs/open-items.md docs/capabilities.md docs/re/README.md docs/design/pc.md docs/design/scripting.md docs/backlog.md LICENSE CMakeLists.txt |
 | tooling | gate, hook, claim | tools/check.py tools/claim.py tools/build_env.sh tools/test_*.py .githooks/* .claude/settings.json .gitignore .clang-format |
 | harness | harness, emulator, desmume, melonds | docs/harness.md tools/harness/* tools/harness/patches/* |
-| rom | rom header, file table, overlay, archive | docs/re/rom.md docs/re/archives.md docs/re/files.md src/rom/* src/fs/* tests/rom_test.cpp tests/fs_test.cpp tests/rom_fixture.h tools/re/* |
+| rom | rom header, file table, overlay, archive | docs/re/rom.md docs/re/archives.md docs/re/files.md src/rom/* src/fs/* tests/rom_test.cpp tests/fs_test.cpp tests/rom_fixture.h tools/re/ndsfs.py tools/re/test_ndsfs.py tools/re/check_rom.py tools/re/check_archives.py tools/re/check_compression.py tools/re/survey_files.py |
 | rng | rng, random, encounter rate, seed | docs/re/rng.md docs/re/encounters.md src/sim/rng.* tools/harness/rng_* tests/rng_test.cpp |
 | renderer | vulkan, opengl, renderer, shader, screen layout, window, pacing, speed | src/render/* src/platform/* src/apps/* tests/render_test.cpp tests/pacing_test.cpp tools/bench.py |
 | controls | keyboard, gamepad, controls, touch | src/input/* tests/controls_test.cpp |
