@@ -25,18 +25,19 @@ enable_testing()
 add_library(pt_rom STATIC src/rom/rom.cpp)
 target_include_directories(pt_rom PUBLIC src)
 target_link_libraries(pt_rom PUBLIC pt_options)
-# Game formats parsed into plain values: models, texture sets, joint animation (docs/re/models.md and beside it).
+# Game formats parsed into plain values: models, texture sets, joint animation, 2D files (docs/re/models.md and beside it).
 add_library(pt_formats STATIC src/formats/model_container.cpp src/formats/model_texture.cpp src/formats/model.cpp
-	src/formats/model_animation.cpp)
+	src/formats/model_animation.cpp src/formats/g2d.cpp)
 target_link_libraries(pt_formats PUBLIC pt_rom)
-foreach(name model texture)
+foreach(name model texture g2d)
 	add_executable(${name}_test tests/${name}_test.cpp)
 	target_link_libraries(${name}_test PRIVATE pt_convert pt_fs)
 	add_test(NAME ${name} COMMAND ${name}_test)
 endforeach()
 
-# Converted assets: models as triangles posed by their nodes, textures as RGBA (docs/re/models.md, textures.md).
-add_library(pt_convert STATIC src/convert/model.cpp src/convert/texture.cpp)
+# Converted assets: models as triangles posed by their nodes, textures and 2D files as RGBA (docs/re/models.md,
+# textures.md, graphics-2d.md).
+add_library(pt_convert STATIC src/convert/model.cpp src/convert/texture.cpp src/convert/g2d.cpp)
 target_link_libraries(pt_convert PUBLIC pt_formats pt_cache)
 
 # Where the player's files live, and converted assets kept between runs (docs/architecture.md D16, D17).
