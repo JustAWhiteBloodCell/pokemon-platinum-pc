@@ -229,7 +229,7 @@ inline constexpr std::uint32_t sleepBits = 0x07, freezeBit = 0x20, otherStatusBi
                                 std::uint8_t share = 1);
 
 // The move effects the turn plays: plain damage (effect 0, a power, not a status move), and the stat-stage moves
-// (statChange). statLowering is Growl and Leer's kind (18, 19), the stat moves the trainer AI scores and doubles play.
+// (statChange). statLowering is Growl and Leer's kind (18, 19), the stat moves every AI flag scores.
 [[nodiscard]] bool damaging(const formats::move::Move &move);
 [[nodiscard]] bool statLowering(const formats::move::Move &move);
 
@@ -240,6 +240,9 @@ struct StatChange {
 	bool self = false;  // the user's own stage, else the target's
 };
 [[nodiscard]] std::optional<StatChange> statChange(const formats::move::Move &move);
+// Whether the target's ability keeps a foe from lowering `stage` (battle.md, Stat-stage moves): Keen Eye (51) its
+// accuracy. Refused: abilities said to keep other stages, until measured.
+[[nodiscard]] Result<bool> keptByAbility(const Battler &target, Stage stage);
 // Whether the move lands for this accuracy draw (battle.md, "Accuracy and evasion"). Refused: a move without an
 // accuracy, a combined stage whose ratio is not measured.
 [[nodiscard]] Result<bool> hits(const Battler &attacker, const Battler &defender, const formats::move::Move &move,

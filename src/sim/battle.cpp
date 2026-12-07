@@ -44,16 +44,6 @@ bool usable(const Battler &b, std::size_t slot) {
 	return b.moves[slot] != 0 && b.pp[slot] > 0;
 }
 
-// Whether the target's ability keeps a foe from lowering `stage` (battle.md, Stat-stage moves): Keen Eye (51) its
-// accuracy. Abilities said to keep other stages are refused until measured.
-Result<bool> blocks(const Battler &target, Stage stage) {
-	constexpr std::uint8_t keenEye = 51, clearBody = 29, hyperCutter = 52, whiteSmoke = 73;
-	if (target.ability == clearBody || target.ability == whiteSmoke || (target.ability == hyperCutter && stage == Attack)) {
-		return fail(std::format("battle: lowering a stage of a battler with ability {} is not measured", target.ability));
-	}
-	return target.ability == keenEye && stage == Accuracy;
-}
-
 Result<const Move *> moveOf(const Data &data, std::uint16_t id) {
 	if (id == 0 || id >= data.moves.size()) {
 		return fail(std::format("battle: no move {}", id));
@@ -95,6 +85,14 @@ std::optional<StatChange> statChange(const Move &m) {
 
 bool damaging(const Move &m) {
 	return m.effect == plainDamage && m.kind != 2 && m.power > 0;
+}
+
+Result<bool> keptByAbility(const Battler &target, Stage stage) {
+	constexpr std::uint8_t keenEye = 51, clearBody = 29, hyperCutter = 52, whiteSmoke = 73;
+	if (target.ability == clearBody || target.ability == whiteSmoke || (target.ability == hyperCutter && stage == Attack)) {
+		return fail(std::format("battle: lowering a stage of a battler with ability {} is not measured", target.ability));
+	}
+	return target.ability == keenEye && stage == Accuracy;
 }
 
 Result<bool> hits(const Battler &attacker, const Battler &defender, const Move &move, std::uint16_t draw) {
@@ -353,7 +351,7 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 		}
 		bool kept = false;  // by the target's ability: the move still lands, with the same draws after
 		if (!change->self && a.hit) {
-			auto blocked = blocks(target, change->stage);
+			auto blocked = keptByAbility(target, change->stage);
 			if (!blocked) {
 				return std::unexpected(blocked.error());
 			}
@@ -1504,8 +1502,8 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 		}
 		const auto change = statChange(**m);
 		if (change && !statLowering(**m)) {
-			// Only flags 0, 1, 5 and 9 are measured with the other stat moves (O90).
-			for (const std::uint32_t flag : {2u, 3u, 7u, 10u}) {
+			// Only flags 0, 1, 5, 7 and 9 are measured with the other stat moves (O90).
+			for (const std::uint32_t flag : {2u, 3u, 10u}) {
 				if ((flags >> flag & 1) != 0) {
 					return fail(std::format("battle: trainer AI flag {} with a move of effect {} is not measured", flag,
 					                        (*m)->effect));
@@ -1531,6 +1529,14 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 			}
 			estimated[s] = *d;
 			best = std::max(best, *d);
+		}
+	}
+	if ((flags >> 7 & 1) != 0 && best == 0) {
+		for (const Move *m : moves) {
+			if (m != nullptr && statChange(*m) && !statLowering(*m)) {
+				// Flag 7 is measured with a stat move beside a damaging one only (O90).
+				return fail("battle: trainer AI flag 7 with only status moves is not measured");
+			}
 		}
 	}
 	auto chance = [&](std::size_t s, std::uint8_t threshold, int change) {
@@ -1569,7 +1575,7 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 					if (change->self ? self.stages[change->stage] == 12 : target.stages[change->stage] == 0) {
 						score[s] -= 10;
 					} else if (!change->self) {
-						auto blocked = blocks(target, change->stage);
+						auto blocked = keptByAbility(target, change->stage);
 						if (!blocked) {
 							return std::unexpected(blocked.error());
 						}

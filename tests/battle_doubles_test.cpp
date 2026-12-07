@@ -22,6 +22,33 @@ using formats::move::Move;
 
 namespace {
 
+// The fields where two battlers differ, as "name got for want".
+std::string fields(const Battler &got, const Battler &want) {
+	std::string out;
+	auto put = [&](const char *name, auto a, auto b) {
+		if (a != b)
+			out += std::format(" {} {} for {}", name, a, b);
+	};
+	put("level", got.level, want.level);
+	put("hp", got.hp, want.hp);
+	put("max hp", got.maxHp, want.maxHp);
+	put("attack", got.attack, want.attack);
+	put("defence", got.defence, want.defence);
+	put("speed", got.speed, want.speed);
+	put("sp. attack", got.spAttack, want.spAttack);
+	put("sp. defence", got.spDefence, want.spDefence);
+	put("experience", got.experience, want.experience);
+	for (std::size_t i = 0; i < 4; ++i) {
+		put(std::format("move{}", i).c_str(), got.moves[i], want.moves[i]);
+		put(std::format("pp{}", i).c_str(), got.pp[i], want.pp[i]);
+	}
+	for (std::size_t i = 0; i < 8; ++i)
+		put(std::format("stage{}", i).c_str(), got.stages[i], want.stages[i]);
+	if (out.empty())
+		out = " other fields";
+	return out;
+}
+
 Move mv(std::uint16_t effect, std::uint8_t kind, std::uint8_t power, std::uint16_t target, std::int8_t priority = 0) {
 	Move m;
 	m.effect = effect;
@@ -41,6 +68,10 @@ Data data() {
 	d.moves[45] = mv(18, 2, 0, 0x04);
 	d.moves[98] = mv(0, 0, 40, 0x00, 1);  // plain damage at priority +1
 	d.moves[57] = mv(0, 1, 90, 0x08);     // plain damage at everyone else: not played
+	d.moves[61] = mv(11, 2, 0, 0x10);     // the user's defence +1
+	d.moves[61].accuracy = 0;
+	d.moves[62] = mv(62, 2, 0, 0x00);     // one foe's special defence -2
+	d.moves[63] = mv(11, 2, 0, 0x00);     // the user's stage, at a chosen battler: not played
 	d.species.resize(2);
 	d.learnsets.resize(2);
 	d.species[1].baseStats = {50, 50, 50, 50, 50, 50};
@@ -156,7 +187,7 @@ void turns() {
 	spread.battlers[2].moves[0] = 57;
 	PT_CHECK(!step(spread, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
 	DoubleState two = four(30, 20, 10, 5, 3);
-	two.battlers[1].hp = two.battlers[2].hp = 0;
+	two.battlers[1].hp = two.battlers[2].hp = two.battlers[3].hp = 0;
 	PT_CHECK(!step(two, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
 	DoubleState speed = four(30, 20, 10, 5, 3);
 	speed.battlers[3].stages[Speed] = 5;
@@ -170,6 +201,37 @@ void turns() {
 	// 64 × 6 / 7 = 54, shared by two: 27, × 3 / 2 in a trainer battle: 40 each (battle.md, Double battles).
 	PT_CHECK(end && end->gains.size() == 2 && end->gains[0].battler == 0 && end->gains[1].battler == 2 &&
 	         end->gains[0].gain.experience == 40 && last.battlers[2].experience == 256);
+}
+
+// Stat-stage moves on the user and on one chosen foe, and a fainted battler's stages back to neutral.
+void statMoves() {
+	const Data d = data();
+	PT_CHECK(doubles::played(61, d) && doubles::played(62, d) && !doubles::played(63, d));
+	DoubleState s = four(30, 20, 10, 5, 0x1234);
+	s.battlers[0].moves[0] = 61;
+	s.battlers[2].moves[0] = 62;
+	s.battlers[1].stages[Attack] = 4;
+	s.battlers[3].stages[Attack] = 4;
+	s.battlers[3].hp = 1;
+	auto t = step(s, {.player = {Choice{0, 0}, Choice{0, 3}}}, d);
+	PT_CHECK(t && s.battlers[0].stages[Defence] == 7 && s.battlers[0].pp[0] == 34);
+	PT_CHECK(t && s.battlers[3].stages[SpDefence] == 4 && s.battlers[1].stages[Attack] == 4);
+	DoubleState top = four(30, 20, 10, 5, 0x1234);
+	top.battlers[0].moves[0] = 61;
+	top.battlers[0].stages[Defence] = 12;  // at the limit: no change, the PP still spent
+	auto u = step(top, {.player = {Choice{0, 0}, Choice{0, 1}}}, d);
+	PT_CHECK(u && top.battlers[0].stages[Defence] == 12 && top.battlers[0].pp[0] == 34);
+	DoubleState scored = four(30, 20, 10, 5, 0x1234);  // flag 7 beside a damaging move; alone, refused (O90)
+	scored.battlers[1].moves = {33, 62, 0, 0};
+	scored.battlers[1].pp = {35, 35, 0, 0};
+	PT_CHECK(chooseEnemy(scored, 1, d));
+	scored.battlers[1].moves = {62, 0, 0, 0};
+	PT_CHECK(!chooseEnemy(scored, 1, d));
+	DoubleState fall = four(30, 20, 10, 5, 0x1234);
+	fall.battlers[1].hp = 1;
+	fall.battlers[1].stages[Attack] = 4;
+	auto v = step(fall, {.player = {Choice{0, 1}, Choice{0, 3}}}, d);
+	PT_CHECK(v && fall.battlers[1].hp == 0 && fall.battlers[1].stages[Attack] == neutralStage);
 }
 
 // What a menu may offer, and the choices chooseDouble takes before a turn.
@@ -354,8 +416,7 @@ void gamesTurns() {
 				const Battler &got = s.battlers[b], &end = want.battlers[b];
 				if (!(got == end)) {
 					ok = false;
-					why += std::format(" battler {} level {} for {}, hp {} for {}, experience {} for {};", b, got.level,
-					                   end.level, got.hp, end.hp, got.experience, end.experience);
+					why += std::format(" battler {}:{};", b, fields(got, end));
 				}
 			}
 			for (std::uint8_t b = 0; b < 4; ++b)
@@ -391,6 +452,7 @@ int main() {
 	passes();
 	ai();
 	turns();
+	statMoves();
 	menuChecks();
 	saveAndLoad();
 	gamesTurns();

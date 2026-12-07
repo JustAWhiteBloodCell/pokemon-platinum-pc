@@ -54,8 +54,8 @@ struct Turn {
 	std::vector<Gained> gains;  // in the order the foes fell, then battler order
 };
 
-// Whether a double battle plays `move` (battle.md, Double battles: the engine): damage at one chosen foe, or Growl
-// and Leer's kind at both, with no priority. Refused with the reason, for a menu to show.
+// Whether a double battle plays `move` (battle.md, Double battles: the engine): damage at one chosen foe, or a
+// stat-stage move at the user, one foe or both, with no priority. Refused with the reason, for a menu to show.
 [[nodiscard]] Result<void> played(std::uint16_t move, const Data &data);
 
 // Whether `battler` may make `choice` as the turn begins: a usable slot whose move is played, aimed at a standing foe
@@ -71,13 +71,13 @@ struct Turn {
 // One turn: both enemies' choices, the turn order by speed with a draw for each exact tie, the turn's opening draws,
 // each standing battler's move, and the closing draws. When a foe faints, each standing player battler gets its share
 // of the experience at once (battle::gain, shared between them), so a level-up changes the moves after it. Refused: a
-// move effect not played, a move with priority, a speed stage, a held item, an aim at the ally, two battlers down, a
+// move effect not played, a move with priority, a speed stage, a held item, an aim at the ally, three battlers down, a
 // move with no effect on its target, and what battle::gain refuses. A refused turn changes nothing.
 [[nodiscard]] Result<Turn> step(DoubleState &state, const TurnInput &input, const Data &data);
 
 // The order the battle sorts battlers by speed (battle.md, Double battles: turn order): from 0, 1, 2, 3, every pair i < j
-// in turn; the later goes first when it is faster or the earlier has fainted, and an exact tie between two standing
-// battlers draws, the later first on an odd draw.
+// in turn; the later goes first when it stands and the earlier has fainted, or else when it is faster, and an exact
+// tie between two standing or two fainted battlers draws, the later first on an odd draw.
 [[nodiscard]] std::array<std::uint8_t, 4> sortBySpeed(DoubleState &state);
 // The draws of one pass of 0x0225B88F: one for each standing battler whose opposite battler stands.
 [[nodiscard]] std::uint8_t passDraws(const DoubleState &state);

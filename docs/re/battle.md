@@ -312,7 +312,8 @@ or one the target's ability keeps (Keen Eye for accuracy); no draw. Flag 1 score
 chance (low byte 100 or more: +2) on every status move, a raise too, at the limit as well. `confirmed` by the
 `stat-trainer` cases: the trainer's Pokémon, flags 0x23 (0, 1, 5), with Tackle, Swords Dance, Sand Attack and Withdraw,
 60 turns the same as the game's choices and draws; and in play, the rival's Turtwig with Withdraw (tests/play_test.cpp,
-opening). Flags 2, 3, 7 and 10 with a stat move other than Growl and Leer, and Simple or No Guard, are refused (O90).
+opening). Flags 2, 3 and 10 with a stat move other than Growl and Leer, flag 7 with no damaging move beside one (Double
+battles: stat-stage moves in the AI), and Simple or No Guard, are refused (O90).
 
 ## A whole turn
 
@@ -731,7 +732,7 @@ What the battle's last screens draw, and the money message's text, are not follo
 the trainer flags of the table above for moves of effect 0, 18 and 19), `force_enemy` as an input that replaces the
 choice after the AI has drawn, turn order, damage with stages and critical hits, accuracy, PP and the draws of a turn.
 Anything not measured is refused with an error that names it: other move effects, a speed tie, the trainer AI's
-flags 2, 3, 7 and 10 with a stat-stage move other than 18 and 19, a trainer flag not in the table, a fleeing trainer.
+flags 2, 3 and 10 with a stat-stage move other than 18 and 19, flag 7 with only status moves, a trainer flag not in the table, a fleeing trainer.
 
 **Test.** `tools/harness/battle_turns.py compare ROM` plays 134 cases in the game (interpreter, the battle generator
 pinned, the player using slot 0 every turn, the enemy forced in 20 of them): wild and trainer, as the battles come, with
@@ -787,13 +788,15 @@ same**, the steps, the battle, both battlers at the start and after the first tu
 **The runs.** `tools/harness/battle_doubles.py state ROM` starts trainer 368 (battle kind 2, AI flags 1: flag 0
 alone; trainers.md) from the house state with command 229, after copying `two-wild-interp.dst`'s party of two
 Turtwigs (387, level 6) into the save in RAM, and saves `doubles-trainer-interp.dst` five frames before the first
-draw of the first enemy choice. The trainer's Magnemite (81) and Ralts (280) are level 6 too. `record ROM` plays 16
+draw of the first enemy choice. The trainer's Magnemite (81) and Ralts (280) are level 6 too. `record ROM` plays 40
 cases from that state (interpreter, the battle generator pinned, a write hook on it reading `r14`, exec hooks on the
 three callers of the passes below), pressing A every second, and touching Magnemite's box once Ralts is down (the
 target menu's cursor rests on the empty box, where A does nothing): 4 with the moves as they come, 8 with the enemies'
 moves set to Tackle and Growl (Magnemite) and Tackle and Leer (Ralts) and the players' to Tackle in both slots, and 4
-of those with every battler at 200 HP. 107 turns in all. The players aim at Ralts (battler 3), or Magnemite once Ralts
-is down.
+of those with every battler at 200 HP; and 24 more for the battle's end and the stat-stage moves (below). 268 turns in
+all. The players aim at Ralts (battler 3), or Magnemite once Ralts is down. A level-up rebuilds a player battler's
+moves and HP from its party entry, so `record` copies the case's moves, PP and HP (within the entry's maximum) into
+the battle's copy of the party too.
 
 **Battlers.** Four records at the same stride, 0xC0 from 0x022C5754: 0 and 2 the player's, 1 and 3 the trainer's
 (`confirmed`: species 387, 81, 387 and 280 read there, and every HP, PP and stage change below lands on them). The
@@ -812,7 +815,9 @@ and the battle goes on three against two.
 
 **Sorting by speed.** From the list 0, 1, 2, 3, every pair of places i < j in turn: the later battler goes before the
 earlier when it is faster or the earlier is down; when both stand at the same speed, one draw from 0x022535C7, and
-the later goes first on an odd draw. A battler that is down draws no tie. The same pair can be compared twice, as
+the later goes first on an odd draw. A battler that is down draws no tie with one that stands, but two down at the
+same speed draw as two standing do (`confirmed` for battlers 0 and 3, both at speed 9, in the 41 compared turns that
+began with one down on each side; that two down are ordered by speed at all is a `guess`). The same pair can be compared twice, as
 the list changes. `confirmed`: with speeds 9, 10, 9 and 9 every sort drew three times, and once Ralts was down once;
 the rule gives the order and the draws of all 83 turns the engine's replay below compares. A paralysed
 battler's speed is quartered in the sort (`likely`: a paralysed Turtwig, status 0x40 at battler +0x6C, moved last and
@@ -827,7 +832,11 @@ caller.
 target is down, one draw from 0x0225705B comes first and the move goes to the foe still standing (`confirmed`, 5
 times; with one foe standing the draw decides nothing that can be seen). Growl and Leer (target field 0x04, both
 foes) draw for accuracy once for each standing foe, in the order of the sort before the move, with a pass after each
-hit and one at the end, for one PP (`confirmed`, 18 targets in the compared turns). The damage of a move aimed at both foes (the 3/4 the
+hit and one at the end, for one PP (`confirmed`, 18 targets in the compared turns). **Stat-stage moves** (Stat-stage
+moves) draw the same way at their targets: one aimed at one foe, Metal Sound, draws for accuracy at it (with the
+retarget when it is down), a pass if it lands and one at the end; one on the user, Withdraw, draws no accuracy, a pass
+and one at the end. At the limit the stage stays and the draws are the same (`confirmed`: the metal and guard cases
+below, Withdraw to 12 and 20 turns past it, and Ralts' Withdraw). The damage of a move aimed at both foes (the 3/4 the
 explainer reads) is not tried. **PP**: the players picked their Tackle in slot 1 (with a touch on the move menu), and
 the game took the PP from slot 0 every time: the PP comes off the first slot holding the move (`confirmed` in every
 such turn; with two different moves the two are the same slot).
@@ -842,6 +851,17 @@ generator this predicts every enemy choice, slot and target, of the 83 turns of 
 model over the records, then the engine below); with the ally a candidate at a score of 100 it mispredicts 17 turns. That the ally is never a target is shown for these moves
 only; the explainer reads a rule that an ally needs a score of 100 or more (`likely`).
 
+**Stat-stage moves in the AI.** With Metal Sound (effect 62) beside Tackle, flag 7 draws only for the strongest
+damaging move, as with Growl: the status move gets no chance draw (`confirmed`, 9 picks of Metal Sound and every
+other choice of the metal cases), and flag 0 takes 10 from it once the target's special defence is at 0, as in a single
+battle (seen once). Flag 7 with no damaging move beside a stat move is refused (O90).
+
+**The end.** A battler that faints has its stat stages set back to 6 (`confirmed`: the record shows its stages
+neutral at the turn's end, in the win, loss and one-each cases). When both battlers of a side are down the battle
+ends after that move: the record's draws stop (the win and loss cases: each foe at 8 HP and defence 5, or each foe's
+attack at 60 and the players at 12 HP). Turns with one battler down on each side (one-each: battlers 0 and 3 at 1 HP,
+Magnemite at 200) play by the rules above, with no passes while neither standing battler faces another.
+
 **Experience.** When an enemy faints, each standing player battler gets its share at once, before the next move:
 the foe's yield × its level / 7, split between them, × 3 / 2 for a trainer battle, as in a single battle (Experience,
 and Switching for the share). Ralts (yield 70, level 6) gave each Turtwig 60 / 2 × 3 / 2 = 45, and Magnemite 57;
@@ -855,15 +875,15 @@ chance), and a paralysed battler draws from 0x0224EC8F before its move (`likely`
 moves as they come). Not played.
 
 **The engine.** `src/sim/battle_doubles.cpp` plays a turn by these rules: both enemies' choices, the sorts, the
-passes, damage at one foe with the retarget, Growl and Leer at both, and the experience of each foe as it falls
-(`battle::gain`). It refuses, by name, any other move effect or target field, a move with priority, a speed stage, a
-held item, an aim at the ally, two battlers down and a move with no effect on its target; a refused turn changes
-nothing. `tests/battle_doubles_test.cpp` plays each recorded
-turn of the 12 cases with set moves from the recorded battlers and generator (`PT_BATTLE_DOUBLES`, the file `record`
+passes, damage at one foe with the retarget, the stat-stage moves at the user, one foe or both, the stages reset at
+a faint, the end when a side is down, and the experience of each foe as it falls (`battle::gain`). It refuses, by
+name, any other move effect or target field, a move with priority, a speed stage, a held item, an aim at the ally,
+three battlers down and a move with no effect on its target; a refused turn changes nothing. `tests/battle_doubles_test.cpp` plays each recorded
+turn of the 36 cases with set moves from the recorded battlers and generator (`PT_BATTLE_DOUBLES`, the file `record`
 writes) and compares the enemies' choices, every field of the four battlers (level, stats, HP, PP, stages,
-experience and effort values among them), and the generator after the turn. Last run: **83 of 83 turns the same**,
-none refused; 127 enemy choices, 4 retargets, 20 Growl and Leer targets, 10 misses, 21 critical hits, 16 levels
-gained; 39 turns began with Ralts down.
+experience and effort values among them), and the generator after the turn; after the last faint, only that the
+battle ended. Last run: **244 of 244 turns the same**, none refused; 404 enemy choices, 14 retargets, 120 status-move
+targets, 40 misses, 52 critical hits, 34 levels gained, 41 faints; 65 turns began with a battler down.
 
 **From a script.** `sim::wild::beginTrainer` begins a double battle for a trainer whose record says battle kind 2: its
 first two Pokémon against the party's first two able to fight, the trainer's AI flags, the critical-hit draw on (as

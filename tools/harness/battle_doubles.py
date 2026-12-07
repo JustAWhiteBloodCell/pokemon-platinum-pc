@@ -73,6 +73,29 @@ CASES = {
 	**{f"plain{k}": Case((0x5C000000 + 0x3A5C7E1 * k) & 0xFFFFFFFF, 8, PLAIN) for k in range(8)},
 	**{f"long{k}": Case((0x7D000000 + 0x2B4C6E1 * k) & 0xFFFFFFFF, 6, {**PLAIN, **LONG}) for k in range(4)},
 }
+# The battle's end and turns with two down (battle.md, Double battles: the end). Only the foes' fields and the player's
+# HP are changed: a level-up rebuilds a player battler's stats from its party entry. The foes at 8 HP and
+# defence 5, so both fall (a win); the foes' attack raised and the player's HP low, so both player battlers fall (a
+# loss); one of each side at 1 HP and the other foe at 200, so turns begin with one of each side down.
+ATTACK, DEFENCE = 0x02, 0x04
+WEAK_FOES = {(1, HP): u16(8), (3, HP): u16(8), (1, DEFENCE): u16(5), (3, DEFENCE): u16(5)}
+STRONG_FOES = {(1, ATTACK): u16(60), (3, ATTACK): u16(60), (0, HP): u16(12), (2, HP): u16(12)}
+ONE_EACH = {(0, HP): u16(1), (3, HP): u16(1), (1, HP): u16(200), (1, MAX_HP): u16(200)}
+CASES.update({
+	**{f"win{k}": Case((0x4E000000 + 0x2C5A7E3 * k) & 0xFFFFFFFF, 6, {**PLAIN, **WEAK_FOES}) for k in range(4)},
+	**{f"loss{k}": Case((0x4F000000 + 0x3D6B8F1 * k) & 0xFFFFFFFF, 6, {**PLAIN, **STRONG_FOES}) for k in range(4)},
+	**{f"one-each{k}": Case((0x50000000 + 0x1E2D3C4 * k) & 0xFFFFFFFF, 8, {**PLAIN, **ONE_EACH}) for k in range(6)},
+})
+# Trainer 368's Metal Sound (319, effect 62) beside Tackle, scored under the double battle's flag 7; long, so the
+# special defence falls to its limit and flag 0 takes 10 off (battle.md, Double battles: stat-stage moves).
+METAL = {**PLAYER, **moves(1, 33, 319), **moves(3, 33, 45), **LONG}
+CASES.update({f"metal{k}": Case((0x51000000 + 0x2D4E6F1 * k) & 0xFFFFFFFF, 10, METAL) for k in range(6)})
+# Withdraw (110, the user's defence +1) alone for battler 2, and beside Ralts' Tackle, past the limit of 12.
+GUARD = {**moves(0, 33, 33), **moves(2, 110), **moves(1, 33, 45), **moves(3, 33, 110), **LONG}
+CASES.update({f"guard{k}": Case((0x52000000 + 0x3E5F7A1 * k) & 0xFFFFFFFF, 10, GUARD) for k in range(4)})
+
+
+SLOTS: dict[int, int] = {}   # each player battler's party slot, read once: a fainted battler's byte changes
 
 
 def growth(n: Nds, i: int) -> list[int]:
@@ -80,13 +103,30 @@ def growth(n: Nds, i: int) -> list[int]:
 	trainer's id (saves.md, Party entry); zeros for the trainer's battlers."""
 	if i % 2:
 		return [0] * 8
-	slot = n.u8(CONTEXT + PARTY_SLOT + i)
+	slot = SLOTS.setdefault(i, n.u8(CONTEXT + PARTY_SLOT + i))
 	e = PLAYER_PARTY + 0xEC * slot
 	pid, _, check = struct.unpack("<IHH", n.read(e, 8))
 	halves = crypt(list(struct.unpack("<64H", n.read(e + 8, 128))), check)
 	a = ORDERS[(pid >> 13 & 31) % 24].index("A")
 	block = struct.pack("<16H", *halves[16 * a:16 * a + 16])
 	return [struct.unpack_from("<I", block, 8)[0], *block[16:22], struct.unpack_from("<I", block, 4)[0]]
+
+
+def party_match(n: Nds, i: int) -> None:
+	"""Copy a player battler's moves, PP and HP into its party entry, so a level-up, which rebuilds the battler from
+	the entry, keeps the case's edits (saves.md, Party entry)."""
+	b = n.read(BATTLERS + BATTLER_SIZE * i, BATTLER_SIZE)
+	e = PLAYER_PARTY + 0xEC * SLOTS.setdefault(i, n.u8(CONTEXT + PARTY_SLOT + i))
+	pid, flags, _ = struct.unpack("<IHH", n.read(e, 8))
+	halves = crypt(list(struct.unpack("<64H", n.read(e + 8, 128))), n.u16(e + 6))
+	at = 16 * ORDERS[(pid >> 13 & 31) % 24].index("B")
+	halves[at:at + 4] = struct.unpack("<4H", b[MOVES:MOVES + 8])
+	halves[at + 4:at + 6] = struct.unpack("<2H", b[PP:PP + 4])
+	check = sum(halves) & 0xFFFF
+	n.write(e, struct.pack("<IHH", pid, flags, check) + struct.pack("<64H", *crypt(halves, check)))
+	stats = crypt(list(struct.unpack("<50H", n.read(e + 0x88, 100))), pid)
+	stats[3] = min(b[HP] | b[HP + 1] << 8, stats[4])  # within the entry's max HP, which a level-up starts from
+	n.write(e + 0x88, struct.pack("<50H", *crypt(stats, pid)))
 
 
 def battler_line(n: Nds, i: int) -> str:
@@ -138,6 +178,8 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	n.load(STATES / STATE)
 	for (who, offset), data in case.edits.items():
 		n.write(BATTLERS + BATTLER_SIZE * who + offset, data)
+	for i in (0, 2):
+		party_match(n, i)
 	n.w32(BATTLE_RNG, case.seed)
 	lines = [f"case {name}"] + [f"battler {i} {battler_line(n, i)}" for i in range(4)]
 	turns: list[str] = []
@@ -213,6 +255,7 @@ def main() -> None:
 	r = sub.add_parser("record")
 	r.add_argument("rom")
 	r.add_argument("--out", type=Path, default=WORK / "doubles.txt")
+	r.add_argument("--cases", default="", help="record only the cases whose names start with this")
 	c = sub.add_parser("case")
 	c.add_argument("rom")
 	c.add_argument("name")
@@ -223,6 +266,8 @@ def main() -> None:
 	elif a.command == "case":
 		run_case(a.rom, a.name, a.out)
 	else:
+		for name in [k for k in CASES if not k.startswith(a.cases)]:
+			del CASES[name]
 		record(a.rom, a.out)
 
 
