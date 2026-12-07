@@ -465,6 +465,7 @@ int main(int argc, char **argv) {
 	// The field with the scripts' menus over it; the board takes the message box's place.
 	const auto fieldScene = [&]() -> rom::Result<render::Scene> {
 		const apps::Game &g = **game;
+		drawing->wearSavingLook(g.scripts().savingLook);
 		if (shop->open()) {
 			// The mart draws its own lines.
 			auto overlays = shop->overlays(*renderer, g);

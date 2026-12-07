@@ -322,6 +322,9 @@ public:
 	double longestStallMs() const { return longestStallMs_; }
 	// The longest a call to at() took after the first, waits and installing new scenery included.
 	double longestCallMs() const { return longestCallMs_; }
+	// Draws the player in the saving look (game-scripts.md, Commands 600 and 601) while `saving`, from
+	// ScriptState::savingLook. The boy's is look 198; the girl's is not known, and she keeps her look (O76).
+	void wearSavingLook(bool saving) { saving_ = saving; }
 	// Tells the drawing a picture has ended (Renderer::endPicture): textures nothing has drawn since the picture
 	// before it ended can go, for the device is done with them.
 	void pictureEnded();
@@ -404,6 +407,8 @@ private:
 	std::map<std::uint16_t, formats::Events> events_;  // by zone, read as needed
 	assets::FieldCamera camera_;
 	std::uint16_t playerLook_ = 0;
+	std::optional<std::uint16_t> savingLook_;  // the boy's look while the save script runs; none for the girl (O76)
+	bool saving_ = false;
 	formats::Font font_;
 	MessageArt art_;
 	std::optional<fs::Archive> banks_;  // pl_msg.narc

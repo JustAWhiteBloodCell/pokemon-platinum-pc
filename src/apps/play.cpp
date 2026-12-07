@@ -1235,6 +1235,18 @@ rom::Result<std::unique_ptr<PlayDrawing>> PlayDrawing::create(render::Renderer &
 		return std::unexpected(Error{"the player's character is not one textured quad a frame"});
 	}
 	out->characters_[options.look] = std::move(*frames);
+	constexpr std::uint16_t boy = 0, boySaving = 198;
+	if (options.look == boy) {
+		const auto saving = out->looks_.find(boySaving);
+		auto look = saving != out->looks_.end() ? assets::loadLook(tree, store, saving->second, out->models_)
+												 : std::unexpected(Error{"no look 198 in the look table"});
+		auto savingFrames = look ? out->framesOf(*look) : std::unexpected(look.error());
+		if (!savingFrames || savingFrames->empty()) {
+			return std::unexpected(Error{"the saving look: " + (savingFrames ? std::string("no frames") : savingFrames.error().message)});
+		}
+		out->characters_[boySaving] = std::move(*savingFrames);
+		out->savingLook_ = boySaving;
+	}
 	return out;
 }
 
@@ -1675,7 +1687,7 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 			draw(person.look, person);
 		}
 	}
-	draw(playerLook_, state);
+	draw(saving_ && savingLook_ ? *savingLook_ : playerLook_, state);
 	return render::Scene{vertices_, indices_, {batches_, assets::fieldView(camera_, focus, aspect), {0.25f, 0.3f, 0.35f, 1}}, {}};
 }
 

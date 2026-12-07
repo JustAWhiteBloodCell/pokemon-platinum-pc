@@ -221,6 +221,22 @@ void drawnTour(const rom::Image &image, const fs::Tree &tree, apps::PlayOptions 
 	}
 	PT_CHECK(ok);
 	PT_CHECK((*drawing)->loads() > 1 && (*drawing)->triangles() > 0);
+	// The saving look (game-scripts.md, Commands 600 and 601): the boy is drawn with look 198's texture.
+	const auto textures = [&]() {
+		auto scene = (*drawing)->at((*game)->state(), 4.0f / 3);
+		std::vector<const render::Texture *> out;
+		if (scene) {
+			for (const auto &batch : scene->main.batches) {
+				out.push_back(batch.material.texture);
+			}
+		}
+		return out;
+	};
+	const auto usual = textures();
+	(*drawing)->wearSavingLook(true);
+	const auto saving = textures();
+	(*drawing)->wearSavingLook(false);
+	PT_CHECK(!usual.empty() && usual.size() == saving.size() && usual.back() != saving.back() && textures() == usual);
 }
 
 // A battery save's place, flags and variables start the game (docs/re/saves.md), people placed by them; the game's

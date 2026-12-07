@@ -189,7 +189,8 @@ reply 0 (game-scripts.md, The SAVE script). Play answers 300 with 1 when it star
 did. `FieldMenus` draws the info window while `ScriptState::saveInfo` is set: the place of the zone the player stands
 in, the player's name, the badges, and the play time as the save play started from holds it. At 301's request
 (`saveAsked`) `pt_play` writes `Game::saveBytes` to the `--save` file at once, beside it and then renamed over it, and
-answers with `Game::saveFinished`; the written bytes are the next save's base, so the halves alternate as the game's
+answers with `Game::saveFinished`; while `savingLook` is set, `PlayDrawing::wearSavingLook` draws the boy in look 198
+(game-scripts.md, Commands 600 and 601; the girl's is not run, O76); the written bytes are the next save's base, so the halves alternate as the game's
 do. The game holds its loop for the write (about 1,250 frames on a first save); play does not wait. Started with no
 `--save` file, the write fails and the script says its error line. `play_test` runs the script through twice from a
 synthetic save, answering every question with A: each time the window shows, the file is asked for and written to the
