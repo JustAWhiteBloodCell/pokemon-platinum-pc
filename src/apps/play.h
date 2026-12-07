@@ -55,6 +55,7 @@ struct PlayOptions {
 	std::uint32_t money = 0;
 	std::uint8_t badges = 0;                                // a bit per badge
 	std::uint16_t respawn = sim::wild::homeRespawn;         // where a lost battle wakes the player
+	std::array<std::vector<formats::ItemSlot>, formats::pocketCount> bag{};
 	// The game's clock: the hour picks the wild species, and only 12 is measured (sim::grassStep).
 	std::uint8_t hour = 12;
 	// The field generator's state at the start. The game's is not known (O39).

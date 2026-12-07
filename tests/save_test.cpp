@@ -90,6 +90,11 @@ void fillHalf(Blob &chip, std::size_t half, std::uint32_t money, std::uint32_t f
 	test::put16(chip, b + 0xDAC + 0x23E, 0xBEEF);  // variable 0x411F
 	chip[b + 0xFEC] = 0x03;                          // flags 0 and 1: flag 0 still reads clear
 	chip[b + 0xFEC + 363] = 0x80;                    // flag 2911
+	test::put32(chip, b + 0x630, 17 | 21u << 16);            // Items: 21 of item 17
+	test::put32(chip, b + 0x630 + 8, 17 | 4u << 16);         // a gap at slot 1, then 4 more
+	test::put32(chip, b + 0x630 + 0x51C, 17 | 3u << 16);     // Medicine
+	test::put32(chip, b + 0x630 + 0x294, 428 | 1u << 16);    // Key Items
+	test::put32(chip, b + 0x630 + 0x6F8 + 4 * 29, 55 | 9u << 16);  // Battle Items' last slot
 	seal(chip, half, 0, first);
 	seal(chip, half, 1, first);
 }
@@ -129,6 +134,12 @@ void readsBack() {
 	PT_CHECK(!s->variable(0x3FFF) && !s->variable(0x4120) && !s->variable(0x8000));
 	PT_CHECK(s->flag(0) == false && s->flag(1) == true && s->flag(2) == false && s->flag(2911) == true);
 	PT_CHECK(!s->flag(2912));
+	using formats::Pocket;
+	PT_CHECK(s->pocket(Pocket::items).size() == 2 && s->pocket(Pocket::items)[1].count == 4);
+	PT_CHECK(s->pocket(Pocket::medicine).size() == 1 && s->pocket(Pocket::key).size() == 1 &&
+	         s->pocket(Pocket::key)[0].item == 428 && s->pocket(Pocket::battle).size() == 1 &&
+	         s->pocket(Pocket::balls).empty() && s->pocket(Pocket::machines).empty());
+	PT_CHECK(s->itemCount(17) == 28 && s->itemCount(55) == 9 && s->itemCount(4) == 0);
 	// A .dsv: the chip, then DeSmuME's footer.
 	Blob dsv = chip();
 	dsv.resize(dsv.size() + formats::desmumeFooterSize, 0x7C);
@@ -212,6 +223,9 @@ void playersSave() {
 		set += s->flag(n).value_or(false);
 	std::printf("save_test: player's save: half %zu, zone %u, tile (%u, %u), party of %zu, %zu flags set\n", s->half,
 	            s->zone, s->x, s->y, s->party.size(), set);
+	for (std::size_t p = 0; p < formats::pocketCount; ++p)
+		for (const auto &slot : s->pockets[p])
+			std::printf("save_test: pocket %zu: item %u x%u\n", p, slot.item, slot.count);
 }
 
 }  // namespace

@@ -38,7 +38,7 @@ Result<battle::Battler> fighterOf(const battle::Battler &member, const World &wo
 }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'W', 'S'};
-constexpr std::uint32_t kVersion = 8;
+constexpr std::uint32_t kVersion = 9;
 
 void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes) {
 	for (int i = 0; i < bytes; ++i) {
@@ -357,6 +357,18 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 	return turn;
 }
 
+std::uint32_t itemCount(const State &state, std::uint16_t item) {
+	std::uint32_t total = 0;
+	for (const auto &pocket : state.bag) {
+		for (const formats::ItemSlot &slot : pocket) {
+			if (slot.item == item) {
+				total += slot.count;
+			}
+		}
+	}
+	return total;
+}
+
 Result<Respawn> respawnOf(const State &state, const World &world) {
 	if (state.respawn == 0 || state.respawn > world.respawns.size()) {
 		return fail(std::format("wild: respawn id {} names no entry", state.respawn));
@@ -405,6 +417,13 @@ std::vector<std::uint8_t> save(const State &s) {
 	put(out, s.badges, 1);
 	put(out, s.respawn, 2);
 	put(out, s.enemyMember, 1);
+	for (const auto &pocket : s.bag) {
+		put(out, pocket.size(), 2);
+		for (const formats::ItemSlot &slot : pocket) {
+			put(out, slot.item, 2);
+			put(out, slot.count, 2);
+		}
+	}
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -458,6 +477,16 @@ Result<State> load(std::span<const std::uint8_t> bytes) {
 	s.badges = static_cast<std::uint8_t>(r.get(1));
 	s.respawn = static_cast<std::uint16_t>(r.get(2));
 	s.enemyMember = static_cast<std::uint8_t>(r.get(1));
+	for (std::size_t p = 0; p < formats::pocketCount && !r.cut; ++p) {
+		const auto slots = r.get(2);
+		if (slots > formats::pocketSlots[p]) {
+			return fail("the wild state's bag has a pocket over its size");
+		}
+		for (std::uint64_t i = 0; i < slots && !r.cut; ++i) {
+			const auto item = static_cast<std::uint16_t>(r.get(2));
+			s.bag[p].push_back({item, static_cast<std::uint16_t>(r.get(2))});
+		}
+	}
 	if (r.cut || r.at != r.in.size()) {
 		return fail("the wild state is cut off or too long");
 	}

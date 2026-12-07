@@ -147,6 +147,16 @@ Result<Save> readSave(Bytes file) {
 			return fail(std::format("party member {}: {}", i, m.error().message));
 		s.party.push_back(*m);
 	}
+	for (std::size_t p = 0; p < pocketCount; ++p) {
+		const std::size_t at = bagAt + pocketAt[p];
+		if (!fits(b, at, 4 * pocketSlots[p]))
+			return fail(std::format("save: pocket {} runs past block 0", p));
+		for (std::size_t i = 0; i < pocketSlots[p]; ++i) {
+			ItemSlot slot{le16(b, at + 4 * i), le16(b, at + 4 * i + 2)};
+			if (slot.item != 0)
+				s.pockets[p].push_back(slot);
+		}
+	}
 	s.zone = le32(b, zoneAt);
 	s.facing = b[facingAt];
 	s.x = le16(b, startXAt);
@@ -162,6 +172,15 @@ Result<std::uint16_t> Save::variable(std::uint16_t id) const {
 	if (id < firstSavedVariable || std::size_t{id} - firstSavedVariable >= variables.size())
 		return fail(std::format("save: {:#x} is not a saved variable (0x4000-0x411F)", id));
 	return variables[std::size_t{id} - firstSavedVariable];
+}
+
+std::uint32_t Save::itemCount(std::uint16_t item) const {
+	std::uint32_t total = 0;
+	for (const auto &pocket : pockets)
+		for (const ItemSlot &slot : pocket)
+			if (slot.item == item)
+				total += slot.count;
+	return total;
 }
 
 Result<bool> Save::flag(std::uint16_t n) const {

@@ -97,6 +97,20 @@ inline constexpr std::uint16_t firstSavedVariable = 0x4000;
 inline constexpr std::size_t savedVariableCount = 288;  // 0x4000-0x411F
 inline constexpr std::size_t savedFlagBytes = 364;      // flags 0-2911; flag 0 is no flag
 
+// The bag's pockets, in the order of the bag screen's tabs (docs/re/saves.md, "Bag").
+enum class Pocket : std::uint8_t { items, medicine, balls, machines, berries, mail, battle, key };
+inline constexpr std::size_t pocketCount = 8;
+// Where each pocket starts in block 0, and how many 4-byte slots it has.
+inline constexpr std::size_t bagAt = 0x630;
+inline constexpr std::array<std::size_t, pocketCount> pocketAt{0x000, 0x51C, 0x6BC, 0x35C, 0x5BC, 0x4EC, 0x6F8, 0x294};
+inline constexpr std::array<std::size_t, pocketCount> pocketSlots{165, 40, 15, 100, 64, 12, 30, 50};
+
+struct ItemSlot {
+	std::uint16_t item = 0;
+	std::uint16_t count = 0;
+	bool operator==(const ItemSlot &) const = default;
+};
+
 // One 236-byte party entry. Refuses an entry whose decrypted sections do not sum to its checksum.
 Result<PartyMember> readPartyMember(Bytes entry);
 
@@ -116,6 +130,12 @@ struct Save {
 	std::uint32_t facing = 0;  // the player's facing at Continue (0x2865): 0 up, 1 down, 2 left, 3 right
 	std::array<std::uint16_t, savedVariableCount> variables{};  // variable 0x4000 + i
 	std::array<std::uint8_t, savedFlagBytes> flags{};            // flag n at bit n % 8 of byte n / 8
+	// Each pocket's slots in order, without the empty ones (item 0).
+	std::array<std::vector<ItemSlot>, pocketCount> pockets{};
+
+	const std::vector<ItemSlot> &pocket(Pocket p) const { return pockets[static_cast<std::size_t>(p)]; }
+	// How many of `item` the bag holds, over every pocket.
+	std::uint32_t itemCount(std::uint16_t item) const;
 
 	// Variable `id`, 0x4000-0x411F; any other id is refused.
 	Result<std::uint16_t> variable(std::uint16_t id) const;

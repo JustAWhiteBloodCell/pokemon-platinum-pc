@@ -220,7 +220,8 @@ starts field script 0x7E4 (home) or 0x7E5; entering a zone updates the respawn i
 screen that waits for A first is not drawn. The Pokémon Center's script runs to its end, and its heal (command 334,
 `ScriptState::heal`) gives every member full HP and each move its PP (no PP Up and no status is kept yet); home's
 script stops at command 78, which has no meaning yet, so a player who wakes at home is not healed (O44). Game gives the
-scripts the badges, the zone and the party's size as its count of members that are not eggs (no eggs are played). The scripts read the player's tile (`script::Input::playerAt`) from the field.
+scripts the badges, the zone and the party's size as its count of members that are not eggs (no eggs are played). The scripts read the player's tile (`script::Input::playerAt`) from the field. The save's bag is kept in
+`sim::wild::State::bag`, pocket by pocket ([saves.md](../re/saves.md#the-bag)); nothing uses it yet (O56).
 Double battles, and a trainer's third Pokémon and on, are not played (O44).
 
 ## R1

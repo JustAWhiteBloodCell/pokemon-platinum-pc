@@ -365,6 +365,9 @@ void saveAndLoad() {
 	s.money = 123456;
 	s.badges = 0x81;
 	s.respawn = 7;
+	s.bag[0] = {{17, 21}, {17, 4}};
+	s.bag[7] = {{428, 1}};
+	PT_CHECK(wild::itemCount(s, 17) == 25 && wild::itemCount(s, 428) == 1 && wild::itemCount(s, 4) == 0);
 	const auto bytes = wild::save(s);
 	auto back = wild::load(bytes);
 	PT_CHECK(back && *back == s);
@@ -379,6 +382,9 @@ void saveAndLoad() {
 		bad[at] ^= 0x10;
 		PT_CHECK(!wild::load(bad));
 	}
+	wild::State full;
+	full.bag[2].assign(formats::pocketSlots[2] + 1, {4, 1});  // one more than the Poké Balls pocket holds
+	PT_CHECK(!wild::load(wild::save(full)));
 }
 
 }  // namespace

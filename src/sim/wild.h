@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "formats/encounters.h"
+#include "formats/save.h"
 #include "rom/rom.h"
 #include "sim/battle.h"
 #include "sim/encounter.h"
@@ -69,8 +70,12 @@ struct State {
 	std::uint32_t money = 0;
 	std::uint8_t badges = 0;                  // a bit per badge (saves.md)
 	std::uint16_t respawn = homeRespawn;      // where a loss wakes the player (battle.md, Losing)
+	std::array<std::vector<formats::ItemSlot>, formats::pocketCount> bag{};  // as formats::Save::pockets
 	bool operator==(const State &) const = default;
 };
+
+// How many of `item` the bag holds, over every pocket.
+[[nodiscard]] std::uint32_t itemCount(const State &state, std::uint16_t item);
 
 // After the field's step: the player arrived on a tile of `zone` with `behaviour`. On a tile that meets wild Pokémon
 // on land, with a party member able to fight, the encounter rule draws; if it starts a battle, the wild Pokémon is

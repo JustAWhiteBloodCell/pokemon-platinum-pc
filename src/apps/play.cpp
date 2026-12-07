@@ -126,6 +126,7 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	game->wild_.money = options.money;
 	game->wild_.badges = options.badges;
 	game->wild_.respawn = options.respawn;
+	game->wild_.bag = options.bag;
 	game->wild_.field.state = options.fieldSeed;
 	game->hour_ = options.hour;
 	game->state_ = std::move(start);
@@ -813,6 +814,7 @@ rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options)
 	options.money = save.money;
 	options.badges = save.badges;
 	options.respawn = save.respawn;
+	options.bag = save.pockets;
 	for (const formats::PartyMember &m : save.party) {
 		sim::battle::Battler b;
 		b.species = m.species();

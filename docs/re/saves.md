@@ -55,6 +55,7 @@ flags are byte for byte the same. So the script runner's block at RAM 0x0227EF5C
 | 0x0082 | 1 | Badges, one bit each: a loss's money counts the set bits ([battle.md](battle.md#losing)) | `confirmed` in RAM (block 0 + 0x82, 0x0227E232, and the battle's copies): written 3 and 0xFF, a loss cost the rate of 2 and of 8 badges; the save's byte is read as a copy of RAM, `likely` |
 | 0x009C | 4 | Party count | `likely`: 1 with one Pokémon, 0 before the first |
 | 0x00A0 | 6 × 0xEC | Party, entry below | `likely` |
+| 0x0630 | 0x770 | The bag: eight pockets of 4-byte slots, [below](#the-bag) | `confirmed`, below |
 | 0x0DAC | 288 × 2 | The script's saved variables 0x4000-0x411F, in order ([game-scripts.md](game-scripts.md#variables-and-flags)) | `confirmed`: variable 0x411F set to 0xBEEF in the save is 0xBEEF in the script's block after loading ([proof](#proof-by-the-game)); variable 0x4030 holds 387, the first Pokémon's species |
 | 0x0FEC | 364 | The saved flags 0-2911, flag *n* at bit *n* mod 8 of byte *n* / 8 | `confirmed`: flag 2911 set in the save is set in the script's block after loading |
 | 0x1280 | 4 | Zone id the game continues in; the game's live zone word is this word of block 0 in RAM (0x0227F430) | `confirmed`: set to 343 alone, the live zone is 343 after Continue; set to 415 with the tiles below, the bedroom loads (z1, t5) |
@@ -71,7 +72,34 @@ flags are byte for byte the same. So the script runner's block at RAM 0x0227EF5C
 | 0x27E8 | 16 | The rival's name, codes as the player's | `confirmed`: written in the save, the same codes are at RAM 0x02280998 after Continue (r2); written there before the first rival battle, the battle opens with a three-character name, seven in the control (r1) |
 | 0x0E20, 0x0E40, 0x1830, 0x61B0 | | Each went up by one with the one step | `guess`: step counters |
 
-**The bag** was not found: no item changed between the three saves.
+### The bag
+
+A slot is an item number (u16) and then a count (u16); item 0 is an empty slot. The pockets, by offset from block 0
++ 0x630, in the order of the bag screen's tabs:
+
+| Tab | Pocket | Offset | Slots |
+|---|---|---|---|
+| 0 | Items | 0x000 | 165 |
+| 1 | Medicine | 0x51C | 40 |
+| 2 | Poké Balls | 0x6BC | 15 |
+| 3 | TMs & HMs | 0x35C | 100 |
+| 4 | Berries | 0x5BC | 64 |
+| 5 | Mail | 0x4EC | 12 |
+| 6 | Battle Items | 0x6F8 | 30 |
+| 7 | Key Items | 0x294 | 50 |
+
+Evidence:
+
+- Offsets: `confirmed`. In `grass-jit.dst`, RAM from block 0 + 0x600 was filled with Potions (item 17), the slot at
+  +0x600 + 4*i* with count *i* + 1. Then the bag was opened. Each tab's first line showed the count of its offset:
+  13, 340, 444, 228, 380, 328 and 459. The Key Items tab shows no counts.
+- Save: `confirmed`. A copy of p1e (bag3) was edited with one slot at the start of each pocket: Potions with counts
+  21-27 and a Poké Ball in Key Items. After Continue, RAM held the same words, and each tab showed its slot.
+  `tests/save_test.cpp` with `PT_SAVE` on that file reads the same eight slots.
+- The bag does not check what kind of item is in a pocket: the Potions showed in every tab.
+- Slot counts: `likely`. Each pocket ends where the next starts. Battle Items, the last, ends at 0x770; that end was
+  not tested.
+- What the game does with an empty slot between full ones, and the largest count it keeps, are not known.
 
 ### Party entry
 
@@ -152,13 +180,12 @@ Not proven: the money shown on the trainer card (RAM only), the CRC of block 1, 
 1. More fields by the game: the party entry (edit a level, re-encrypt, fix both checksums), and a flag that changes
    what a script does after loading.
 2. A second save of the same game, to see the halves alternate and the footer's first words change.
-3. The bag: a save before and after picking up an item.
-4. Writing a save from the engine.
+3. Writing a save from the engine.
 
 ## The reader
 
 `src/formats/save.cpp` reads a chip image or a `.dsv`: both blocks of each half with their footers and CRCs, block
-0's fields above (the player's and the rival's names, the gender, the saved variables and flags among them), and party entries decrypted and checked against their checksum. `PartyMember::section` undoes the order, and `species`, `move` and `pp` read A and B; `tests/save_test.cpp` lays all 32 index values out and reads them back.
+0's fields above (the player's and the rival's names, the gender, the saved variables and flags among them), the bag's pockets without their empty slots, and party entries decrypted and checked against their checksum. `PartyMember::section` undoes the order, and `species`, `move` and `pp` read A and B; `tests/save_test.cpp` lays all 32 index values out and reads them back.
 It reads the half whose two blocks are valid; when both are, the one with the larger first footer word, which
 assumes that word counts saves (`guess`). `tests/save_test.cpp` runs it on synthetic chips; with `PT_SAVE` set to a
 `.dsv`, on that too. On the five harness saves: the three first saves and p3e read with the zone and tile RAM shows,
