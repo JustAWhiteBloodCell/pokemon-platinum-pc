@@ -5,6 +5,7 @@
 //   --seen     the species seen, by national number; --caught ones count as seen too
 //   --cursor   the row the cursor is on; 0 by default
 //   --national the national order; the regional one by default
+//   --entry    the entry page of that species instead, caught if it is in --caught
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -13,6 +14,7 @@
 #include <string_view>
 
 #include "apps/dex_screen.h"
+#include "formats/species.h"
 #include "rom/rom.h"
 
 using namespace pt;
@@ -33,6 +35,15 @@ void markAll(sim::dex::Bits &bits, const std::string &list) {
 	}
 }
 
+int write(const render::Picture &drawn, const std::string &path) {
+	std::ofstream out(path, std::ios::binary);
+	out << "P6\n" << drawn.extent.width << " " << drawn.extent.height << "\n255\n";
+	for (std::size_t k = 0; k < drawn.rgba.size(); k += 4) {
+		out.write(reinterpret_cast<const char *>(&drawn.rgba[k]), 3);
+	}
+	return out ? 0 : fail("cannot write " + path);
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -41,6 +52,7 @@ int main(int argc, char **argv) {
 	sim::dex::Bits seen{}, caught{};
 	std::uint16_t cursor = 0;
 	bool national = false;
+	std::uint16_t entry = 0;
 	for (int i = 1; i + 1 < argc; i += 2) {
 		const std::string_view arg = argv[i];
 		const std::string value = argv[i + 1];
@@ -55,6 +67,8 @@ int main(int argc, char **argv) {
 			markAll(caught, value);
 		} else if (arg == "--cursor") {
 			cursor = static_cast<std::uint16_t>(std::atoi(value.c_str()));
+		} else if (arg == "--entry") {
+			entry = static_cast<std::uint16_t>(std::atoi(value.c_str()));
 		} else if (arg == "--national") {
 			national = value != "0";
 		} else {
@@ -73,6 +87,26 @@ int main(int argc, char **argv) {
 	if (!art) {
 		return fail(art.error().message);
 	}
+	if (entry != 0) {
+		auto page = apps::readDexEntryArt(tree);
+		auto personal = tree.archive("poketool/personal/pl_personal.narc");
+		auto items = tree.archive("itemtool/itemdata/pl_item_data.narc");
+		if (!page || !personal || !items) {
+			return fail((!page ? page.error() : !personal ? personal.error() : items.error()).message);
+		}
+		auto bytes = personal->member(entry);
+		auto species = bytes ? formats::readSpecies(*bytes, items->size()) : std::unexpected(bytes.error());
+		auto banks = sim::dex::entryText(formats::dex::Record(), 2);
+		if (!species || !banks) {
+			return fail((!species ? species.error() : banks.error()).message);
+		}
+		const std::uint16_t number = national ? entry : entry < art->regional.size() ? art->regional[entry] : 0;
+		auto shown = apps::readDexEntry(tree, *art, entry, number, sim::dex::marked(caught, entry), national, species->types, *banks);
+		if (!shown) {
+			return fail(shown.error().message);
+		}
+		return write(apps::dexEntryPicture(*art, *page, *shown), picture);
+	}
 	auto screen = apps::openDexScreen(*art, seen, caught, national);
 	if (!screen) {
 		return fail(screen.error().message);
@@ -80,11 +114,5 @@ int main(int argc, char **argv) {
 	if (!screen->listing.rows.empty()) {
 		screen->cursor = std::min<std::uint16_t>(cursor, static_cast<std::uint16_t>(screen->listing.rows.size() - 1));
 	}
-	const render::Picture drawn = apps::dexListPicture(*art, *screen);
-	std::ofstream out(picture, std::ios::binary);
-	out << "P6\n" << drawn.extent.width << " " << drawn.extent.height << "\n255\n";
-	for (std::size_t k = 0; k < drawn.rgba.size(); k += 4) {
-		out.write(reinterpret_cast<const char *>(&drawn.rgba[k]), 3);
-	}
-	return out ? 0 : fail("cannot write " + picture);
+	return write(apps::dexListPicture(*art, *screen), picture);
 }

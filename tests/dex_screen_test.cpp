@@ -36,6 +36,15 @@ void cursor() {
 	PT_CHECK(s.cursor == 2);
 	apps::stepDexScreen(s, press(input::Action::Up));
 	PT_CHECK(s.cursor == 1);
+	apps::stepDexScreen(s, press(input::Action::Confirm));
+	PT_CHECK(!s.entry);  // a number not seen has no page
+	apps::stepDexScreen(s, press(input::Action::Down));
+	apps::stepDexScreen(s, press(input::Action::Confirm));
+	PT_CHECK(s.entry && s.cursor == 2);
+	apps::stepDexScreen(s, press(input::Action::Up));
+	PT_CHECK(s.entry && s.cursor == 2);
+	apps::stepDexScreen(s, press(input::Action::Cancel));
+	PT_CHECK(!s.entry && !s.closed);
 	apps::stepDexScreen(s, press(input::Action::Cancel));
 	PT_CHECK(s.closed);
 }
@@ -86,6 +95,29 @@ void playersRom() {
 	PT_CHECK(opaque);
 	apps::stepDexScreen(*s, press(input::Action::Down));
 	PT_CHECK(s->cursor == 1 && apps::dexListPicture(*art, *s).rgba != first.rgba);
+
+	// The entry page: Turtwig caught and seen only; refused for no species and for type 9.
+	auto page = apps::readDexEntryArt(tree);
+	auto banks = sim::dex::entryText(formats::dex::Record(), 2);
+	PT_CHECK(page.has_value() && banks.has_value());
+	if (!page || !banks) {
+		return;
+	}
+	const std::array<std::uint8_t, 2> grass{12, 12};
+	auto caughtPage = apps::readDexEntry(tree, *art, 387, 1, true, false, grass, *banks);
+	auto seenPage = apps::readDexEntry(tree, *art, 387, 1, false, false, grass, *banks);
+	PT_CHECK(caughtPage.has_value() && seenPage.has_value());
+	PT_CHECK(!apps::readDexEntry(tree, *art, 0, 1, true, false, grass, *banks));
+	PT_CHECK(!apps::readDexEntry(tree, *art, 387, 1, true, false, {9, 9}, *banks));
+	if (!caughtPage || !seenPage) {
+		return;
+	}
+	const render::Picture shown = apps::dexEntryPicture(*art, *page, *caughtPage);
+	opaque = shown.extent.width == 256 && shown.extent.height == 192;
+	for (std::size_t i = 3; i < shown.rgba.size(); i += 4) {
+		opaque = opaque && shown.rgba[i] == 255;
+	}
+	PT_CHECK(opaque && apps::dexEntryPicture(*art, *page, *seenPage).rgba != shown.rgba);
 }
 
 }  // namespace

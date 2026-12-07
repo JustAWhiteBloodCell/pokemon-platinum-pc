@@ -1,16 +1,17 @@
 # The Pokédex's screen
 
-The Pokédex's list page: what the game draws on the upper screen, as the harness showed it, and what the engine does
-of it: `src/apps/dex_screen.*`, tested by `tests/dex_screen_test.cpp`. What the list holds and in what order is
-[pokedex.md](../re/pokedex.md), The list; this page is only its picture. The lower screen's buttons, the entry page,
-the area page and the hookup to the field menu are not done.
+The Pokédex's list page and entry page: what the game draws on the upper screen, as the harness showed it, and what
+the engine does of it: `src/apps/dex_screen.*`, tested by `tests/dex_screen_test.cpp`. What the list holds and in what
+order is [pokedex.md](../re/pokedex.md), The list, and the entry page's text banks are its The text; this page is only
+their pictures. The lower screen, the area page and the hookup to the field menu are not done.
 
 ## The list page
 
 Every file is a member of `resource/eng/zukan/zukan.narc` unless the text names another archive.
 
 **Background.** BG3 (priority 3): screen 38 at (0, 0), and screen 39 at tile (1, 4), with tiles 28 and the colours of
-member 0. BG2 (priority 1), the same tiles: rows 29-31 of screen 40 at screen rows 0-2, and its rows 0-5 at rows 18-23.
+member 0. BG2 (priority 1), the same tiles: rows 29-31 of screen 40 (42 in the national order) at screen rows 0-2, and
+its rows 0-5 at rows 18-23.
 BG1 (priority 0) holds the bottom text in `pl_font.narc` member 0, colour 2 with shadow 1 of BG row 0: bank 697
 messages 0 and 1 at (8, 152) and (128, 152), and the seen and caught counts in three digits at (48, 170) and (180, 170).
 BG0 is the 3D layer that draws the Pokémon's picture.
@@ -33,15 +34,55 @@ hardware 11).
 
 Evidence, `confirmed` by `tools/harness/dexscreen_picture.py` from `grass-jit.dst` with the Pokédex given: the engine's
 picture (`dex_screen_view`) equals the game's upper screen at every pixel, at 5 bits a colour, for the state's own two
-species (cursor 0), and with 9 and 12 more species marked seen and some caught at cursors 7 and 25. The layers,
+species (cursor 0), with 9 and 12 more species marked seen and some caught at cursors 7 and 25, and in the national
+order (flag +0x31B set) at cursor 3. The layers,
 sprites and palettes were found by dumping VRAM, OAM and palette RAM in the same runs, and the font by matching the
 text bitmap's tiles with each font's glyphs.
 
-Not run: the national order's picture, a list longer than 54 rows (the knob's division), the game's repeat while Up or
-Down is held, and what the list does at its ends. The harness's screenshots do not show the 3D layer, so the Pokémon's
+Not run: a list longer than 54 rows (the knob's division), the game's repeat while Up or Down is held, and what the
+list does at its ends. The harness's screenshots do not show the 3D layer, so the Pokémon's
 picture in the box is not compared and the engine draws none (open item O99).
+
+## The entry page
+
+Confirm on a species opens its entry page; Cancel goes back to the list.
+
+**Background.** Tiles 33 and the colours of member 6, but in the national order row 0 is member 24's row 0. BG3
+(priority 3): screen 50 at (0, 0), then 51 at tile (0, 3), 52 at (12, 8) and 54 at (0, 16). BG2 (priority 1): screen 57
+at (0, 0). BG1 (priority 0), `pl_font.narc` member 0 in colour 2 with shadow 1: bank 697 messages 9 and 10 at
+(152, 88) and (152, 104), and the height and weight messages at (184, 88) and (184, 104). Then the entry's text from
+y 136, a line every 16 pixels, every line from one x: 128 - w / 2 for the widest line's width w, or 8 when w is 240 or
+more.
+
+**Sprites** (all priority 0), the hardware rows as the page loads them: 0, member 3's row 0; 1, member 12; 2-6,
+member 13's five rows; 7, `poketool/pokefoot/pokefoot.narc` member 0; 8-12, member 3's rows 7-11. From the top:
+
+- the caught mark, cell 1 of cells 79 (tiles 81), at (118, 32), row 0;
+- the number and name, as a list row's, in a text bitmap at (108, 24), row 0's colours;
+- the title, bank 697 message 102, in a text bitmap at (16, 0), row 1's colours;
+- the plate, cell 0 of cells 79, centred at (172, 32), row 0;
+- the category, bank 711's message, in a text bitmap at (114, 44), row 0's colours, from x (136 - w) / 2 for its width w;
+- cell 17 of cells 88 (tiles 90), the frame, centred at (192, 52), its own row + 2;
+- the footprint: cell 0 of `pokefoot.narc` member 2, tiles = member species + 3, centred at (120, 88), row 7;
+- the type icons: for type t, cell {0, 6, 14, 10, 8, 5, 11, 7, 9, -, 1, 3, 2, 4, 15, 13, 16, 12}[t] of cells 88,
+  centred at (170, 72), and the second type, if it is another, at (220, 72); its own row + 2.
+
+The text bitmaps are `pl_font.narc` member 2, as the list's. A species seen but not caught shows category, height and
+weight message 0, and no entry text, footprint or type icons. The text banks follow the record and language
+(pokedex.md, The text); the engine's tool uses language 2.
+
+Evidence, `confirmed` by `tools/harness/dexscreen_picture.py ... ENTRY` from `grass-jit.dst`: the engine's picture
+equals the game's upper screen at every pixel, at 5 bits a colour, for Turtwig caught, Chimchar seen only, Starly
+caught (two types) in the regional order, and Bulbasaur caught (two types) in the national order. The type icons' cells
+come from opening one caught species of each of the 17 types in one run and matching each icon sprite's tiles in VRAM
+with member 90. The category's x fits five species of widths 82 to 111. The title and category messages were found by
+matching the text bitmaps' tiles with each message drawn in font 2.
+
+Not run: an entry text 240 or more wide, another language's banks, Giratina's second form, the Pokémon's picture (3D, as
+on the list; the explainer's reading puts it at (48, 72)), the page's lower screen and its buttons, and Up and Down on the page.
 
 ## Keys
 
-Up and Down move the cursor one row, and Cancel closes the page. The engine stops at the list's ends; the game's
-behaviour there is not run.
+On the list, Up and Down move the cursor one row, Confirm on a species opens its entry page, and Cancel closes the
+screen; on the entry page, Cancel goes back. The engine's cursor stops at the list's ends, and Confirm on a number not
+seen does nothing; the game's behaviour there is not run.

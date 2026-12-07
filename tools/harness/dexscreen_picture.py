@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Checks the engine's picture of the Pokédex's list page (docs/design/pokedex-screen.md) against the game's. From a
-save state, the Pokédex is given (block 0 + 0x1328 + 0x31A); X and A open it, Down is pressed DOWNS times, and the upper
-screen taken 30 frames after. Every pixel of the engine's picture (dex_screen_view with the state's seen and caught
+"""Checks the engine's picture of the Pokédex's list page or entry page (docs/design/pokedex-screen.md) against the
+game's. From a save state, the Pokédex is given (block 0 + 0x1328 + 0x31A); X and A open it, Down is pressed DOWNS
+times, with ENTRY A opens that row's entry page, and the upper screen is taken 30 frames after. Every pixel of the engine's picture (dex_screen_view with the state's seen and caught
 species and --cursor DOWNS) must equal the game's at 5 bits a colour, but for the boxes SKIP=X0,Y0,X1,Y1 (repeatable).
 The Pokémon's picture, which the game draws in 3D, is one such box. DIFF.ppm, if given, shows the game's screen with
-differing pixels in magenta. SEEN=A,B,... and CAUGHT=A,B,... mark more species before. With --lists, prints the
+differing pixels in magenta; GAME=PATH.ppm, the game's screen as it is. SEEN=A,B,... and CAUGHT=A,B,... mark more species before;
+NATIONAL sets the national flag (+0x31B). With --lists, prints the
 caught and seen species for dex_screen_view and stops.
 
 Prints the count and exits 1 if any differs. About 20 s, without the JIT.
-usage: run.sh tools/harness/dexscreen_picture.py ROM STATE.dst (--lists | PICTURE.ppm DOWNS [DIFF.ppm] [SKIP=...])
+usage: run.sh tools/harness/dexscreen_picture.py ROM STATE.dst (--lists | PICTURE.ppm DOWNS [ENTRY] [DIFF.ppm] [GAME=...] [SKIP=...] [NATIONAL])
        [SEEN=...] [CAUGHT=...]
 """
 import sys
@@ -19,7 +20,7 @@ from nds import Nds  # noqa: E402
 from menu_yesno import read_ppm  # noqa: E402
 
 DEX = 0x0227F4D8  # the Pokédex's section in block 0
-CAUGHT, SEEN, GIVEN = 0x04, 0x44, 0x31A
+CAUGHT, SEEN, GIVEN, NATIONAL = 0x04, 0x44, 0x31A, 0x31B
 
 
 def species(record: bytes, at: int) -> list[int]:
@@ -38,7 +39,9 @@ def main() -> int:
                     for at in offsets:
                         a = DEX + at + (s - 1) // 8
                         nds.write(a, bytes([nds.u8(a) | 1 << (s - 1) % 8]))
-    options = [a for a in sys.argv[3:] if not a.startswith(("SEEN=", "CAUGHT="))]
+    options = [a for a in sys.argv[3:] if not a.startswith(("SEEN=", "CAUGHT=")) and a != "NATIONAL"]
+    if "NATIONAL" in sys.argv[3:]:
+        nds.write(DEX + NATIONAL, b"\x01")
     if options[0] == "--lists":
         record = nds.read(DEX, 0x100)
         caught = species(record, CAUGHT)
@@ -48,15 +51,21 @@ def main() -> int:
         return 0
     w, h, rgb = read_ppm(options[0])
     downs = int(options[1])
-    diff = next((a for a in options[2:] if not a.startswith("SKIP=")), None)
+    entry = "ENTRY" in options[2:]
+    game = next((a[5:] for a in options[2:] if a.startswith("GAME=")), None)
+    diff = next((a for a in options[2:] if not a.startswith(("SKIP=", "GAME=")) and a != "ENTRY"), None)
     skips = [tuple(int(v) for v in a[5:].split(",")) for a in options[2:] if a.startswith("SKIP=")]
     nds.write(DEX + GIVEN, b"\x01")
     nds.press("x", frames=4, release=40)
     nds.press("a", frames=4, release=200)
     for _ in range(downs):
         nds.press("down", frames=4, release=40)
+    if entry:
+        nds.press("a", frames=4, release=200)
     nds.run(30, render=1)
     top = bytearray(nds.screens()[:256 * 192 * 3])
+    if game:
+        Path(game).write_bytes(b"P6\n256 192\n255\n" + bytes(top))
     shown = differ = 0
     for y in range(h):
         for x in range(w):
@@ -67,7 +76,7 @@ def main() -> int:
             if any(a >> 3 != b >> 3 for a, b in zip(ours, top[o:o + 3])):
                 differ += 1
                 top[o:o + 3] = b"\xff\x00\xff"
-    print(f"pokedex list page: {differ} of {shown} pixels differ")
+    print(f"pokedex {'entry' if entry else 'list'} page: {differ} of {shown} pixels differ")
     if diff:
         Path(diff).write_bytes(b"P6\n256 192\n255\n" + bytes(top))
     nds.close()

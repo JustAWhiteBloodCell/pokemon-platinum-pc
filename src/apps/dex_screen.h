@@ -22,12 +22,12 @@ inline constexpr std::array<std::int16_t, 11> kDexRowX{189, 185, 181, 177, 175, 
 inline constexpr std::array<std::int16_t, 11> kDexRowY{12, 22, 26, 42, 58, 82, 106, 122, 138, 142, 152};
 
 // The art (pokedex-screen.md, The list page): resource/eng/zukan/zukan.narc member 0's colours, member 28's tiles,
-// members 38, 39 and 40's screens; the sprites' tiles 81, colours 3 and cells 79; pl_font member 0; banks 697 (the
+// members 38, 39, 40 and 42's screens; the sprites' tiles 81, colours 3 and cells 79; pl_font member 0; banks 697 (the
 // page's words) and 412 (the species' names).
 struct DexArt {
 	std::vector<std::uint16_t> colors;
 	formats::g2d::Tiles tiles;
-	formats::g2d::Screen back, inset, bars;
+	formats::g2d::Screen back, inset, bars, nationalBars;  // 38, 39, 40, and 42 for the national order
 	formats::g2d::Tiles spriteTiles;
 	formats::g2d::Palettes spriteColors;
 	formats::g2d::Cells cells;
@@ -47,22 +47,55 @@ struct DexScreen {
 	sim::dex::Listing listing;
 	bool national = false;
 	std::uint16_t cursor = 0;
+	bool entry = false;  // the cursor's species' entry page is open
 	bool closed = false;
 };
 
-// The number a row shows: in the national list the species, else its regional number; a gap shows its place in the
-// whole order, its row + 1.
 // The list page as it opens, its cursor on the first row.
 [[nodiscard]] rom::Result<DexScreen> openDexScreen(const DexArt &art, const sim::dex::Bits &seen,
                                                   const sim::dex::Bits &caught, bool national);
+// The number a row shows: in the national list the species, else its regional number; a gap shows its place in the
+// whole order, its row + 1.
 [[nodiscard]] std::uint16_t dexRowNumber(const DexArt &art, const DexScreen &screen, std::size_t row);
 
-// One frame: Up and Down move the cursor a row within the list; Cancel closes the page.
+// One frame. On the list, Up and Down move the cursor a row within the list, Confirm on a species opens its entry
+// page, and Cancel closes the screen; on the entry page, Cancel goes back to the list.
 void stepDexScreen(DexScreen &screen, const input::Actions &pressed);
 
 // The list page, 256 x 192, opaque, without the Pokémon's picture: layer 3 (screen 38, and 39 at tile (1, 4)); the
-// rows' sprites and the scroll knob; layer 2 (screen 40: its rows 29-31 at the top, rows 0-5 from row 18); the counts'
-// words on layer 1.
+// rows' sprites and the scroll knob; layer 2 (screen 40, or 42 in the national order: its rows 29-31 at the top, rows
+// 0-5 from row 18); the counts' words on layer 1.
 [[nodiscard]] render::Picture dexListPicture(const DexArt &art, const DexScreen &screen);
+
+// The entry page's own art (pokedex-screen.md, The entry page): colours 6, tiles 33 with screens 50, 51, 52, 54 and
+// 57; the sprites' colours as the page loads them; the type icons' tiles 90 and cells 88; the
+// footprints' cells (pokefoot.narc member 2); the page's title, bank 697 message 102.
+struct DexEntryArt {
+	std::vector<std::uint16_t> colors;
+	formats::g2d::Tiles tiles;
+	formats::g2d::Screen back, top, ring, box, bars;
+	std::vector<std::uint16_t> nationalRow;  // colours 24's row 0, in place of 6's with the national order
+	formats::g2d::Palettes spriteColors;     // hardware rows 0-12
+	formats::g2d::Tiles typeTiles;
+	formats::g2d::Cells typeCells, footCells;
+};
+[[nodiscard]] rom::Result<DexEntryArt> readDexEntryArt(const fs::Tree &tree);
+
+// One species' entry page: what it shows, read for that species.
+struct DexEntry {
+	std::uint16_t species = 0, number = 0;
+	bool caught = false, national = false;
+	std::array<std::uint8_t, 2> types{};
+	formats::Message entry, category, height, weight;
+	formats::g2d::Tiles footprint;
+};
+// The category, height and weight are species 0's unless it is caught. Refused: a species outside 1-493, type 9 or past 17.
+[[nodiscard]] rom::Result<DexEntry> readDexEntry(const fs::Tree &tree, const DexArt &art, std::uint16_t species,
+												 std::uint16_t number, bool caught, bool national,
+												 std::array<std::uint8_t, 2> types, const sim::dex::EntryText &banks);
+
+// The entry page, 256 x 192, opaque, without the Pokémon's picture; the entry's text, footprint and types only for
+// a species caught.
+[[nodiscard]] render::Picture dexEntryPicture(const DexArt &art, const DexEntryArt &page, const DexEntry &entry);
 
 }  // namespace pt::apps
