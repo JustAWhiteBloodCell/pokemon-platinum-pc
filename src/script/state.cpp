@@ -249,7 +249,7 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		const auto until = r.get(1);
 		c.answer = static_cast<std::uint16_t>(r.get(2));
 		const auto depth = r.get(1);
-		if (compare > 2 || until > 11 || depth > callDepth) {
+		if (compare > 2 || until > 12 || depth > callDepth) {
 			return fail("the script state has a comparison, a wait or a call stack out of range");
 		}
 		c.compare = static_cast<Compare>(compare);

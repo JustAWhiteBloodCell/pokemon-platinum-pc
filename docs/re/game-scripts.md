@@ -214,27 +214,27 @@ pointer, `likely`, not run).
 `tests/gamescript_test.cpp` builds files in the test. With `PT_ROM` set, it also walks every command file of the ROM.
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
-Variables and flags, and 20, 21, 44, 49, 52, 76, 94, 95, 96, 97, 104, 205, 206, 51, 54, 56, 53, 57, 58, 59, 62, 105, 188, 189, 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 523, 672 and 685. Run from a fresh state,
-with each movement counted done at once, each fade over at once, each battle won at once, A pressed each step (so YES at every 62) and no Pokémon in the party, of
-the 4,079 entries of the ROM's command files 1,930 end, 1,696 stop at a command with no meaning yet (197 different
+Variables and flags, and 20, 21, 44, 49, 52, 76, 94, 95, 96, 97, 104, 205, 206, 51, 54, 56, 3, 53, 57, 58, 59, 62, 105, 188, 189, 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 523, 672 and 685. Run from a fresh state,
+with each movement counted done at once, each fade and count down (3) over at once, each battle won at once, A pressed each step (so YES at every 62) and no Pokémon in the party, of
+the 4,079 entries of the ROM's command files 1,934 end, 1,691 stop at a command with no meaning yet (199 different
 commands), 1 at a 56 with no board, 394 at a
 230 whose trainer has no line of that kind (the pass starts the trainers' shared routine with every trainer's number;
 trainers without such a line have scripts of their own, `guess`), 51 at a return with no call (which the game does
-not check), 5 at movement actions 74 and 71, 1 at a 94 on object 0xF2, and 1 at a 233 whose number names a trainer
+not check), 6 at movement actions 74, 71 and 70, 1 at a 94 on object 0xF2, and 1 at a 233 whose number names a trainer
 past the archive (event number 3927). The commands that stop the most entries:
 
 | Command | Entries stopped |
 |---|---|
-| 75 | 670 |
-| 3 | 46 |
+| 75 | 673 |
 | 125 | 36 |
 | 347 | 36 |
 | 126 | 34 |
 | 568 | 33 |
+| 813 | 29 |
 | 48 | 25 |
 | 55 | 25 |
+| 445 | 24 |
 | 328 | 22 |
-| 445 | 21 |
 
 75 is confirmed but waits on a sound's length, which the simulation does not
 have yet (O34).
@@ -430,6 +430,13 @@ and the engine refuses them. A step count or step frames of 0 stops the game at 
 `likely`; not run), and the engine refuses them. The ROM's scripts use kinds 0 and 1 only (the ROM pass refuses no 188).
 How the brightness moves between steps (a rounding of 16 × step / steps) is not modelled; whoever draws the screen
 takes `ScriptState::fade` (O52).
+
+**Command 3** (`confirmed` by `script_commands.py`: 3 counting a saved variable down, then a cry, after the mother's
+73): a u16 count (a value) and a variable. The variable gets the count; then it is lowered by 1 on every other frame
+(frames 1, 3, 5 after the 3), and the script goes on 2 × count + 1 frames after the 3: 3, 5, 21 and 61 frames for
+counts of 1, 2, 10 and 30. The wait reads the variable each time: 1 written on the fifth frame of a count of 30 ends it
+2 frames later (the cry at frame 7), 3 written then at frame 11. That a count of 0 wraps to 65535 is the explainer's
+reading (`likely`; not run).
 
 **Command 523** (`confirmed` by `script_commands.py`: 523 and then a cry after the mother's 73): no operands. The
 person the event's environment points to at +0x2C (the person talked to; her record here) gets the movement code 14 +

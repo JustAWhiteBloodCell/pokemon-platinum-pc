@@ -21,7 +21,7 @@ namespace cmd = formats::command;
 // Command ids of the meanings commands.cpp knows, as the scripts here use them.
 constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 18, setFlag = 30, clearFlag = 31, testFlag = 32,
 						setFlagAt = 35, testFlagAt = 37, add = 38, subtract = 39, setNumber = 40, copy = 41,
-						setValue = 42, showMessage = 44, waitPress = 49, closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, waitFade = 189, playCry = 76, holdPeople = 96, releasePeople = 97, facePlayer = 104,
+						setValue = 42, showMessage = 44, waitPress = 49, closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, waitFade = 189, countDown = 3, playCry = 76, holdPeople = 96, releasePeople = 97, facePlayer = 104,
 						bufferPlayerName = 205, getGender = 333, getStartedIndex = 228,
 						callScript = 20, endCalled = 21, getMovement = 685,
 						bufferRivalName = 206, getDoubleTrainer = 233, move = 94, waitMoves = 95,
@@ -692,6 +692,33 @@ void flow() {
 	}
 	PT_CHECK(fadelessSteps - 1 == static_cast<int>(script::fadeTail));
 
+	// 3 sets its variable to the count and lowers it every other step; the script goes on 2 × count + 1 steps after
+	// the 3. A count of 0 wraps.
+	const auto counts = [&](std::uint16_t count, std::optional<std::pair<int, std::uint16_t>> cut) {
+		Builder cd(1);
+		cd.entry(0);
+		cd.op(countDown).u16(count).u16(0x8004);
+		cd.op(cmd::end);
+		const Blob cdf = cd.done();
+		script::ScriptState e;
+		PT_CHECK(script::start(e, one(cdf), {0, 0, 0}) && script::step(e, commands, one(cdf)));
+		PT_CHECK(script::variable(e, 0x8004) == count);
+		std::vector<std::uint16_t> seen;
+		int took = 0;
+		for (; took < 200 && !e.contexts.empty(); ++took) {
+			if (cut && took + 1 == cut->first) {
+				PT_CHECK(script::setVariable(e, 0x8004, cut->second));
+			}
+			PT_CHECK(script::step(e, commands, one(cdf)));
+			seen.push_back(*script::variable(e, 0x8004));
+		}
+		return std::pair{took, seen};
+	};
+	PT_CHECK(counts(1, {}) == (std::pair{3, std::vector<std::uint16_t>{0, 0, 0}}));
+	PT_CHECK(counts(2, {}) == (std::pair{5, std::vector<std::uint16_t>{1, 1, 0, 0, 0}}));
+	PT_CHECK(counts(30, {}).first == 61 && counts(30, std::pair{5, std::uint16_t{1}}).first == 7);
+	PT_CHECK(counts(0, {}).first == 200 && counts(0, {}).second.front() == 0xFFFF);
+
 	// 105 writes the player's tile x and z; with no field it fails.
 	Builder pt(1);
 	pt.entry(0);
@@ -1033,6 +1060,12 @@ void playersRom() {
 				// No field here: every movement 94 gives ends at once.
 				s.moving = static_cast<std::uint8_t>(s.moving - s.moves.size());
 				s.moves.clear();
+				// No time here: each count down (3) is at its last frame.
+				for (const script::Context &c : s.contexts) {
+					if (c.until == script::Until::Count) {
+						PT_CHECK(script::setVariable(s, c.answer, 1));
+					}
+				}
 				// No screen here: each fade is over at once.
 				if (s.fade) {
 					s.fade->elapsed = script::fadeFrames(*s.fade);

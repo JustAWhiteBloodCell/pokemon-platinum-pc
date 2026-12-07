@@ -63,7 +63,9 @@ to command 30 on flag 0x6E. Each case changes one thing and checks what the game
 - 105 writing two saved variables after her 73, with the player's record +0x64 and +0x6C changed as it starts;
 - 44 with her message 11, then 53 or 52, then a cry: the window flag and the box's tiles on background 3;
 - 188 with its operands changed, then 189, then a cry, after her 73 (and each alone): the frames of each and of the cry,
-  how long the fade's busy word stays set, and the master brightness at the end.
+  how long the fade's busy word stays set, and the master brightness at the end;
+- 3 counting a saved variable down from 1, 2, 10 and 30, then a cry, after her 73, and with the variable written on the
+  fifth frame: the variable each frame and the cry's frame.
 
 Runs without the JIT (exec hooks need the interpreter), so the house state is loaded into that mode; every case starts
 from the same load. Prints one line a case, exits 1 if any differs. About 15 s. usage: run.sh
@@ -599,6 +601,38 @@ def closed(nds: Nds, command: int) -> tuple[list, int, int, list]:
     return seen, nds.u8(ENVIRONMENT + 8), box_tiles(nds), [e[1] for e in log if e[0] == "cry"]
 
 
+def counted(nds: Nds, frames: int, cut=None) -> tuple[int | None, list[int]]:
+    """3 counting LEFT_SIGN down from `frames`, then a cry, after her 73: the frames from 3 to the cry, and the
+    variable after each frame up to it. `cut` (frame, value) writes the variable on that frame after 3."""
+    nds.load(str(HOUSE))
+    keys(nds, TO_HER)
+    frame, seen = [0], {}
+
+    def on73(addr, size):
+        nds.write(nds.u32(nds.register("r0") + 8) + 2, words(3, frames, LEFT_SIGN, 76, 25, 0, 2))
+
+    hooks = {handler(nds, 73): on73, handler(nds, 3): lambda a, n: seen.setdefault(3, frame[0]),
+             CRY: lambda a, n: seen.setdefault("cry", frame[0])}
+    for a, f in hooks.items():
+        nds.hook("exec", a, f)
+    nds.hold("a")
+    values = []
+    for f in range(400):
+        frame[0] = f
+        if f == 4:
+            nds.hold()
+        if cut and 3 in seen and f == seen[3] + cut[0]:
+            nds.write(variable(LEFT_SIGN), words(cut[1]))
+        nds.run(1)
+        if 3 in seen:
+            values.append(nds.u16(variable(LEFT_SIGN)))
+        if "cry" in seen:
+            break
+    for a in hooks:
+        nds.hook("exec", a, None)
+    return (seen["cry"] - seen[3] if "cry" in seen else None), values
+
+
 FADE_BUSY = 0x021BF5B4 + 0xC
 
 
@@ -983,6 +1017,13 @@ def main() -> int:
     alone = [fade(nds, words(188, 1, 1, 0, 0, 76, 25, 0, 2)), fade(nds, words(189, 76, 25, 0, 2))]
     check("188 fades the screens and 189 waits for the fade", got == want and alone == [({188: 0, "cry": 0}, 0, 0),
           ({189: 0, "cry": 3}, None, 0)], [list(zip(cases, got)), alone])
+    # 3 sets its variable to the count and lowers it by 1 every other frame; the script goes on 2 x count + 1 frames
+    # after the 3. A value written to the variable meanwhile is lowered from there.
+    got = [counted(nds, n) for n in (1, 2, 10, 30)] + [counted(nds, 30, (5, 1)), counted(nds, 30, (5, 3))]
+    lowered = [v for n in (1, 2, 10, 30) for v in [n] + [x for k in range(n - 1, -1, -1) for x in (k, k)]]
+    check("3 counts its variable down", [g[0] for g in got] == [3, 5, 21, 61, 7, 11] and
+          [v for g in got[:4] for v in g[1][:-1]] == lowered and got[4][1][5] == 0 and got[5][1][5:] == [2, 2, 1, 1, 0, 0, 0],
+          got)
     return 1 if failed else 0
 
 

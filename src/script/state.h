@@ -43,6 +43,7 @@ enum class Until : std::uint8_t {
 	Page = 9,  // the board's page to be all out, or a direction or X first (command 58)
 	Choice = 10,  // the player to answer the YES/NO menu (command 62)
 	Fade = 11,  // the screen fade to be over (command 189)
+	Count = 12,  // its variable, lowered every other frame, to reach 0 (command 3)
 };
 
 // A signboard (commands 54-57; game-scripts.md, Signboards): its style and picture, and the request posted to it.
@@ -125,7 +126,7 @@ struct Context {
 	Compare compare = Compare::Less;
 	std::uint16_t wait = 0;  // frames before this context runs again
 	Until until = Until::Frames;  // and then what it waits for
-	std::uint16_t answer = 0;  // the variable a Leave, Page or Choice wait writes its result to
+	std::uint16_t answer = 0;  // the variable a Leave, Page or Choice wait writes, or a Count wait lowers
 
 	bool operator==(const Context &) const = default;
 };

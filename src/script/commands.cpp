@@ -17,7 +17,7 @@ inline constexpr std::uint16_t playSound = 73;
 inline constexpr std::uint16_t showMessage = 44;
 inline constexpr std::uint16_t playCry = 76;
 inline constexpr std::uint16_t waitPress = 49;
-inline constexpr std::uint16_t closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188,
+inline constexpr std::uint16_t closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, countDown = 3,
 						waitFade = 189;
 inline constexpr std::uint16_t holdPeople = 96;
 inline constexpr std::uint16_t releasePeople = 97;
@@ -438,6 +438,18 @@ Commands Commands::engine() {
 	c.set(id::dropWindow, [](Machine &m) -> Result<Flow> {
 		m.state().windowOpen = false;
 		return Flow::Continue;
+	});
+	c.set(id::countDown, [](Machine &m) -> Result<Flow> {
+		auto ops = pair(m);
+		if (!ops) {
+			return std::unexpected(ops.error());
+		}
+		if (auto set = setVariable(m.state(), ops->second, ops->first); !set) {
+			return fail(std::format("3: {}", set.error().message));
+		}
+		m.context().answer = ops->second;
+		m.context().until = Until::Count;
+		return Flow::Yield;
 	});
 	c.set(id::startFade, [](Machine &m) -> Result<Flow> {
 		std::array<std::uint16_t, 4> ops{};

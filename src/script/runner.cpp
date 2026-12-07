@@ -247,6 +247,24 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 		if (c.until == Until::Fade && state.fade && state.fade->elapsed < fadeFrames(*state.fade)) {
 			continue;
 		}
+		if (c.until == Until::Count) {
+			auto left = variable(state, c.answer);
+			if (!left) {
+				out = std::unexpected(std::move(left.error()));
+				break;
+			}
+			const auto lowered = static_cast<std::uint16_t>(*left - 1);
+			if (auto set = setVariable(state, c.answer, lowered); !set) {
+				out = std::unexpected(std::move(set.error()));
+				break;
+			}
+			// The game lowers it on every other frame and goes on at the next of them after 0.
+			c.wait = 1;
+			if (lowered == 0) {
+				c.until = Until::Frames;
+			}
+			continue;
+		}
 		if (c.until == Until::Choice) {
 			if (!state.choice) {
 				out = fail("62 waits for a YES/NO menu that is not there");
