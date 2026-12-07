@@ -1,5 +1,5 @@
 """A given Pokémon's party entry (saves.md, A given Pokémon's entry): as script_gift.py does, from the house state the
-mother's script after 73 is rewritten to `150 species level 0 0x800C`, the field generator (FIELD) pinned to a seed as
+test-bed script after 73 is rewritten to `150 species level 0 0x800C`, the field generator (FIELD) pinned to a seed as
 the 73 starts. Ten frames on, party entry 0 is decrypted and checked against the rule: personality = draw 1 | draw 2
 << 16, IVs = (draw 3 & 0x7FFF) | (draw 4 & 0x7FFF) << 15 (the draws are the generator's high halves), the ability by
 the personality's bit 0, the player's trainer id, ball 4, terrain 24, met level, the met place of the zone (1 for

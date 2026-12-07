@@ -5,7 +5,7 @@
 	battle_doubles.py record ROM [--out FILE]   play every case below; write the start and each turn's draws and end
 
 The start: the house state (script_commands.py) with two-wild-interp.dst's party of two copied into the save in RAM,
-and command 229 written into the mother's script to start trainer 368, a double battle of two level-6 Pokemon. Each
+and command 229 written into the test-bed script to start trainer 368, a double battle of two level-6 Pokemon. Each
 case writes its battler fields, pins the battle generator and presses A every second: each player battler uses its
 first move on the target the menu offers, or, once Ralts is down, a touch picks Magnemite. A turn begins with an
 enemy's foe pick (0x0225705B) that the AI's setup draws follow; the record ends after case.turns turns or IDLE frames

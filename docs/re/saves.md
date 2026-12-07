@@ -204,7 +204,7 @@ the level's moves, full HP. The entry differs from a caught one in the ball (4, 
 the met place, which is that of the zone the script runs in (the zone header's +0x12 low byte, as for a catch; 1 for
 zone 412). The species' caught and seen bits are set. With six in the party the four draws are still made, nothing
 is added and the Pokédex is not changed. The explainer read this rule from the code (`likely`); `confirmed` by
-`tools/harness/save_gift.py`, which pins the generator, runs `150 species level 0` from the mother's script and
+`tools/harness/save_gift.py`, which pins the generator, runs `150 species level 0` from the test-bed script and
 decodes the entry: Turtwig at level 5 from seed 0x12345678 (personality 0x84EA0B71, IVs 0x3A70598A), Meowth at 10 with
 an even personality (its first ability, 53) and at 30 with an odd one (its second, 101), and the full party.
 
