@@ -49,6 +49,7 @@ enum class Until : std::uint8_t {
 	Resume = 15,  // its frame count, then the field music goes on (command 79)
 	Menu = 16,  // the player to answer the choice menu (command 67)
 	Shop = 17,  // the shop 328 opened to close
+	Warp = 18,  // the field to make the warp 190 asked for
 };
 
 // A signboard (commands 54-57; game-scripts.md, Signboards): its style and picture, and the request posted to it.
@@ -118,6 +119,14 @@ struct Addition {
 	std::uint16_t id = 0;
 	std::uint16_t after = 0;
 	bool operator==(const Addition &) const = default;
+};
+
+// Where command 190 sends the player: a zone, a tile and a facing.
+struct WarpTo {
+	std::uint16_t zone = 0;
+	std::uint16_t x = 0, z = 0;
+	std::uint8_t facing = 0;
+	bool operator==(const WarpTo &) const = default;
 };
 
 // A new destination zone for warp `index` of the zone (command 645).
@@ -305,6 +314,8 @@ struct ScriptState {
 	std::optional<std::uint8_t> turnPlayer;
 	// The shop 328 or 327 opened (game-scripts.md, Command 328), until whoever runs the shop closes it and clears this.
 	std::optional<Shop> shop;
+	// The warp 190 asked for, until the field makes it and clears this.
+	std::optional<WarpTo> warpTo;
 	// The choice menu, from 64 or 65 until it is answered.
 	std::optional<Menu> menu;
 	// The YES/NO menu 62 shows, by its cursor (0 YES, 1 NO), until it is answered.

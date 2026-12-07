@@ -171,10 +171,9 @@ public:
 	// script runs.
 	void follow(FieldState &state, script::ScriptState &scripts) const;
 	// After `follow`: keeps 390's template moves for an id the zone has a template for and 645's warp changes for a
-	// warp the zone has, places the people 100 asked for from the zone's templates, at a tile 390 moved them to, and
-	// puts the people and the
-	// player 391 asked for on their tiles, on the ground nearest the height given, standing and facing as asked; fails
-	// for a 391 id no one present has.
+	// warp the zone has; places the people 100 asked for from the zone's templates, at a tile 390 moved them to; puts
+	// the people and the player 391 asked for on their tiles, on the ground nearest the height given, standing and
+	// facing as asked (failing for a 391 id no one present has); and last makes 190's warp, entering its zone.
 	Result<void> place(FieldState &state, script::ScriptState &scripts);
 
 	// The functions rules call, by these names.

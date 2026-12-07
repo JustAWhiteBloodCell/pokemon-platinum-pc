@@ -367,6 +367,18 @@ void settlesTheTalker() {
 		scripts.additions = {{4, 0}};
 		PT_CHECK(!r.world.place(hid, scripts).has_value());
 	}
+	// 190: the player goes to the zone's tile at once, standing and facing as asked; the new zone's people are placed
+	// and the old zone's template moves and warp changes are dropped.
+	{
+		auto away = r.state;
+		away.templates = {{4, 1, 1}};
+		away.warps = {{0, 3}};
+		away.talking = 0;
+		scripts.warpTo = script::WarpTo{1, 2, 7, 0};
+		PT_CHECK(r.world.place(away, scripts).has_value() && !scripts.warpTo);
+		PT_CHECK(away.zone == 1 && away.x == 2 && away.z == 7 && away.facing == Facing::Up && away.motion == Motion::Stand);
+		PT_CHECK(away.people.empty() && away.templates.empty() && away.warps.empty() && !away.talking);
+	}
 	// 101: the first person present with each id removed goes; an id no one has changes nothing.
 	const auto first = r.state.people[0].id;
 	const auto count = r.state.people.size();

@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 37;
+constexpr std::uint32_t kVersion = 38;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -240,6 +240,11 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.shop ? 1 : 0, 1);
 	put(out, s.shop && s.shop->byBadges ? 1 : 0, 1);
 	put(out, s.shop ? s.shop->list : 0, 2);
+	put(out, s.warpTo ? 1 : 0, 1);
+	put(out, s.warpTo ? s.warpTo->zone : 0, 2);
+	put(out, s.warpTo ? s.warpTo->x : 0, 2);
+	put(out, s.warpTo ? s.warpTo->z : 0, 2);
+	put(out, s.warpTo ? s.warpTo->facing : 0, 1);
 	put(out, s.menu ? 1 : 0, 1);
 	const Menu menu = s.menu.value_or(Menu{});
 	put(out, menu.x, 1);
@@ -338,7 +343,7 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		const auto until = r.get(1);
 		c.answer = static_cast<std::uint16_t>(r.get(2));
 		const auto depth = r.get(1);
-		if (compare > 2 || until > 17 || depth > callDepth ||
+		if (compare > 2 || until > 18 || depth > callDepth ||
 			(until == static_cast<std::uint8_t>(Until::Sound) && c.answer >= soundPlayers)) {
 			return fail("the script state has a comparison, a wait or a call stack out of range");
 		}
@@ -562,6 +567,15 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	}
 	if (shopOn == 1) {
 		s.shop = Shop{byBadges == 1, static_cast<std::uint16_t>(shopList)};
+	}
+	const auto warping = r.get(1);
+	const WarpTo to{static_cast<std::uint16_t>(r.get(2)), static_cast<std::uint16_t>(r.get(2)),
+					static_cast<std::uint16_t>(r.get(2)), static_cast<std::uint8_t>(r.get(1))};
+	if (warping > 1 || to.facing > 3 || (warping == 0 && to != WarpTo{})) {
+		return fail("the script state has a bad warp");
+	}
+	if (warping == 1) {
+		s.warpTo = to;
 	}
 	const auto menuOn = r.get(1);
 	Menu menu;

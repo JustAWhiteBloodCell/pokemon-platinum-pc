@@ -830,6 +830,25 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 		who->motion = Motion::Stand;
 		who->frame = who->length = 0;
 	}
+	// 190 (game-scripts.md, Command 190): at once, as a walked warp; the game's fade and load are not made (O70).
+	if (const auto to = std::exchange(scripts.warpTo, std::nullopt)) {
+		auto ground = height(to->zone, to->x, to->z, 0);
+		if (!ground) {
+			return std::unexpected(ground.error());
+		}
+		state.zone = to->zone;
+		state.x = to->x;
+		state.z = to->z;
+		state.y = *ground != noHeight ? static_cast<std::int32_t>(*ground) : 0;
+		state.facing = static_cast<Facing>(to->facing);
+		state.motion = Motion::Stand;
+		state.frame = state.length = 0;
+		state.talking.reset();
+		state.scripted.clear();
+		if (auto entered = enter(state, scripts); !entered) {
+			return std::unexpected(entered.error());
+		}
+	}
 	return {};
 }
 

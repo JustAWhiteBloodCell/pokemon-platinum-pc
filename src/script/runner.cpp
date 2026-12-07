@@ -291,6 +291,9 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 		if (c.until == Until::Shop && state.shop) {
 			continue;
 		}
+		if (c.until == Until::Warp && state.warpTo) {
+			continue;
+		}
 		if (c.until == Until::Fade && state.fade && state.fade->elapsed < fadeFrames(*state.fade)) {
 			continue;
 		}
