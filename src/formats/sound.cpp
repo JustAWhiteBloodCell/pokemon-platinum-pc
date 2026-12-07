@@ -1,6 +1,8 @@
 #include "formats/sound.h"
 
 #include <algorithm>
+#include <format>
+#include <set>
 #include <string>
 #include <string_view>
 
@@ -189,6 +191,154 @@ Result<Sequence> readSequence(Bytes file) {
 		return fail("SSEQ: events offset");
 	}
 	return Sequence{std::vector<std::uint8_t>(file.begin() + 28, file.end())};
+}
+
+namespace {
+
+struct Walker {
+	bool active = false;
+	std::uint32_t pc = 0, wait = 0;
+	std::vector<std::uint32_t> calls;
+	bool noteWait = true;
+	// Each jump taken, as its target, then the calls it was taken in: a track that takes one twice repeats for ever.
+	std::set<std::vector<std::uint32_t>> jumps;
+};
+
+// A safety bound on a walk, past any sequence that ends: over two hours at the slowest tempo the ROM uses.
+constexpr std::uint64_t kMostTicks = 1u << 20;
+constexpr std::size_t kCommandsPerTick = 4096;
+
+// Runs one track's commands for a tick until it waits or ends; true when it is found to loop. Only what decides
+// timing is kept.
+Result<bool> walkTrack(const std::vector<std::uint8_t> &e, std::array<Walker, 16> &tracks, std::size_t t,
+					   std::uint16_t &tempo) {
+	Walker &w = tracks[t];
+	for (std::size_t n = 0; n < kCommandsPerTick; ++n) {
+		if (!w.active || w.wait > 0) {
+			return false;
+		}
+		std::uint32_t pc = w.pc;
+		bool bad = false;
+		auto u8 = [&]() -> std::uint32_t {
+			if (pc >= e.size()) {
+				bad = true;
+				return 0;
+			}
+			return e[pc++];
+		};
+		auto fixed = [&](int bytes) {
+			std::uint32_t v = 0;
+			for (int k = 0; k < bytes; ++k) {
+				v |= u8() << (8 * k);
+			}
+			return v;
+		};
+		auto varlen = [&]() -> std::uint32_t {
+			std::uint32_t v = 0;
+			for (int k = 0; k < 4; ++k) {
+				const std::uint32_t b = u8();
+				v = v << 7 | (b & 0x7F);
+				if (b < 0x80) {
+					return v;
+				}
+			}
+			bad = true;
+			return 0;
+		};
+		const std::uint32_t cmd = u8();
+		if (cmd >= 0xA0 && cmd <= 0xA2) {
+			return fail(std::format("sequence: command {:#04x} makes the length known only as it plays", cmd));
+		}
+		if (cmd < 0x80) {
+			(void)u8();
+			const std::uint32_t length = varlen();
+			if (w.noteWait) {
+				w.wait = length;
+			}
+		} else if (cmd == 0x80) {
+			w.wait = varlen();
+		} else if (cmd == 0x81) {
+			(void)varlen();
+		} else if (cmd == 0x93) {
+			const std::size_t which = u8() % tracks.size();
+			const std::uint32_t at = fixed(3);
+			tracks[which] = Walker{true, at, 0, {}, true, {}};
+		} else if (cmd == 0x94) {
+			pc = fixed(3);
+			std::vector<std::uint32_t> taken{pc};
+			taken.insert(taken.end(), w.calls.begin(), w.calls.end());
+			if (!bad && !w.jumps.insert(std::move(taken)).second) {
+				return true;
+			}
+		} else if (cmd == 0x95) {
+			const std::uint32_t at = fixed(3);
+			if (w.calls.size() >= 3) {
+				return fail(std::format("sequence: track {} calls over 3 deep", t));
+			}
+			w.calls.push_back(pc);
+			pc = at;
+		} else if (cmd == 0xC7) {
+			w.noteWait = u8() != 0;
+		} else if (cmd >= 0xC0 && cmd <= 0xD7) {
+			(void)u8();
+		} else if (cmd == 0xE1) {
+			tempo = static_cast<std::uint16_t>(fixed(2));
+		} else if (cmd == 0xE0 || cmd == 0xE3 || cmd == 0xFE) {
+			(void)fixed(2);
+		} else if (cmd == 0xFD) {
+			if (w.calls.empty()) {
+				w.active = false;
+			} else {
+				pc = w.calls.back();
+				w.calls.pop_back();
+			}
+		} else if (cmd == 0xFF) {
+			w.active = false;
+		} else {
+			return fail(std::format("sequence: command {:#04x} has no known timing", cmd));
+		}
+		if (bad) {
+			return fail(std::format("sequence: track {} reads past the end", t));
+		}
+		w.pc = pc;
+	}
+	return fail(std::format("sequence: track {} runs {} commands without waiting", t, kCommandsPerTick));
+}
+
+}  // namespace
+
+Result<std::optional<std::uint32_t>> updatesToEnd(const Sequence &sequence) {
+	std::array<Walker, 16> tracks{};
+	tracks[0].active = true;
+	std::uint16_t tempo = 120;
+	// The first tick comes in the first update: the counter starts full (sound.md, Length).
+	std::uint32_t counter = 240, updates = 0;
+	for (std::uint64_t ticks = 0; ticks < kMostTicks;) {
+		++updates;
+		for (; counter >= 240; counter -= 240, ++ticks) {
+			for (std::size_t t = 0; t < tracks.size(); ++t) {
+				Walker &w = tracks[t];
+				if (w.active && w.wait > 0 && --w.wait > 0) {
+					continue;
+				}
+				auto loops = walkTrack(sequence.events, tracks, t, tempo);
+				if (!loops) {
+					return std::unexpected(loops.error());
+				}
+				if (*loops) {
+					return std::nullopt;
+				}
+			}
+			if (std::ranges::none_of(tracks, [](const Walker &w) { return w.active; })) {
+				return updates;
+			}
+		}
+		if (tempo == 0) {
+			return std::nullopt;
+		}
+		counter += tempo;
+	}
+	return std::nullopt;
 }
 
 Result<Bank> readBank(Bytes file) {

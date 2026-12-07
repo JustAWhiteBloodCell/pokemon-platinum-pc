@@ -52,6 +52,9 @@ inline constexpr std::uint16_t subtract = 39;
 inline constexpr std::uint16_t setNumber = 40;
 inline constexpr std::uint16_t copy = 41;
 inline constexpr std::uint16_t setValue = 42;
+inline constexpr std::uint16_t waitSound = 75;
+inline constexpr std::uint16_t playJingle = 78;
+inline constexpr std::uint16_t waitJingle = 79;
 }  // namespace id
 
 // Commands 35-37 name a flag by a value offset by this much.
@@ -202,7 +205,75 @@ Commands Commands::engine() {
 			return std::unexpected(n.error());
 		}
 		m.state().sounds.push_back(*n);
+		if (!m.input().soundOf) {
+			return Flow::Continue;
+		}
+		auto length = m.input().soundOf(*n);
+		if (!length) {
+			return fail(length.error().message);
+		}
+		if (*length) {
+			if (auto started = startSound(m.state(), **length); !started) {
+				return std::unexpected(started.error());
+			}
+		}
 		return Flow::Continue;
+	});
+	// 75 waits on the player its sound plays on, whatever that player plays (game-scripts.md, Commands 75, 78 and 79).
+	c.set(id::waitSound, [](Machine &m) -> Result<Flow> {
+		auto operand = m.u16();
+		if (!operand) {
+			return std::unexpected(operand.error());
+		}
+		auto n = value(m.state(), *operand);
+		if (!n) {
+			return std::unexpected(n.error());
+		}
+		if (!m.input().soundOf) {
+			return fail("75 needs the sounds' lengths, and none are given");
+		}
+		auto length = m.input().soundOf(*n);
+		if (!length) {
+			return fail(length.error().message);
+		}
+		if (!*length || (*length)->player >= soundPlayers || m.state().playing[(*length)->player] == 0) {
+			m.context().wait = quietSoundFrames - 1;
+			return Flow::Yield;
+		}
+		m.context().until = Until::Sound;
+		m.context().answer = (*length)->player;
+		return Flow::Yield;
+	});
+	c.set(id::playJingle, [](Machine &m) -> Result<Flow> {
+		auto n = m.u16();
+		if (!n) {
+			return std::unexpected(n.error());
+		}
+		if (!m.input().soundOf) {
+			return fail("78 needs the sounds' lengths, and none are given");
+		}
+		auto length = m.input().soundOf(*n);
+		if (!length) {
+			return fail(length.error().message);
+		}
+		if (!*length) {
+			return fail(std::format("78 names sound {}, which the archive does not have", *n));
+		}
+		m.state().sounds.push_back(*n);
+		if (auto started = startSound(m.state(), SoundLength{jinglePlayer, (*length)->updates}); !started) {
+			return std::unexpected(started.error());
+		}
+		m.state().jingleWait = jingleCountdown;
+		return Flow::Continue;
+	});
+	c.set(id::waitJingle, [](Machine &m) -> Result<Flow> {
+		if (m.state().playing[jinglePlayer] == 0) {
+			const std::uint32_t countdown = std::exchange(m.state().jingleWait, 0);
+			m.context().wait = static_cast<std::uint16_t>(quietSoundFrames - 1 + 2 * countdown);
+			return Flow::Yield;
+		}
+		m.context().until = Until::Jingle;
+		return Flow::Yield;
 	});
 
 	// The box says when the message is out (each page takes a press).

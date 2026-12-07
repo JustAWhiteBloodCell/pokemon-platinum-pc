@@ -215,30 +215,29 @@ pointer, `likely`, not run).
 `tests/gamescript_test.cpp` builds files in the test. With `PT_ROM` set, it also walks every command file of the ROM.
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
-Variables and flags, and 20, 21, 44, 49, 52, 76, 94, 95, 96, 97, 104, 205, 206, 51, 54, 56, 3, 53, 57, 58, 59, 62, 105, 188, 189, 203, 204,
-228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 334, 347, 410, 513, 523, 571, 672 and 685. Run from a fresh state,
-with each movement counted done at once, each fade, count down (3) and healing machine (571) over at once, each battle won at once, A pressed each step (so YES
-at every 62), no Pokémon in the party, no badge and zone 0, of the 4,079 entries of the ROM's command files 1,987 end,
-1,689 stop at a command with no meaning yet (200 different commands), 1 at a 56 with no board, 394 at a
+Variables and flags, and 20, 21, 44, 49, 52, 75, 76, 78, 79, 94, 95, 96, 97, 104, 205, 206, 51, 54, 56, 3, 53, 57, 58, 59, 62, 105, 188, 189, 203, 204,
+228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 334, 347, 410, 513, 523, 571, 672 and 685. Run from a fresh state
+for up to 64 frames, with each movement counted done at once, each sound, fade, count down (3) and healing machine (571) over at once, each battle won at once, A pressed each step (so YES
+at every 62), no Pokémon in the party, no badge and zone 0, of the 4,079 entries of the ROM's command files 1,994 end,
+1,681 stop at a command with no meaning yet (206 different commands), 1 at a 56 with no board, 394 at a
 230 whose trainer has no line of that kind (the pass starts the trainers' shared routine with every trainer's number;
-trainers without such a line have scripts of their own, `guess`), 6 at movement actions 74, 71 and 70, 1 at a 94 on object 0xF2, and 1 at a 233 whose number names a trainer
-past the archive (event number 3927). The commands that stop the most entries:
+trainers without such a line have scripts of their own, `guess`), 6 at movement actions 74, 71 and 70, 1 at a 94 on object 0xF2, 1 at a 233 whose number names a trainer
+past the archive (event number 3927), and 1 still runs. The commands that stop the most entries:
 
 | Command | Entries stopped |
 |---|---|
-| 75 | 673 |
-| 125 | 36 |
+| 125 | 648 |
+| 77 | 64 |
 | 126 | 34 |
 | 568 | 33 |
 | 813 | 29 |
 | 48 | 26 |
+| 445 | 26 |
 | 55 | 25 |
-| 445 | 25 |
 | 328 | 22 |
-| 78 | 21 |
+| 65, 812 | 21 |
 
-75 is confirmed but waits on a sound's length, which the simulation does not
-have yet (O34).
+Most of the entries 75 held now stop at 125, a test of the bag.
 
 `script_test` prints the full list.
 
@@ -266,7 +265,7 @@ Two checks are exact, over every use, and make their rows `likely`:
 | 96 | none | Follows 73 in 1,494 of 1,733 uses; 104 next in 1,193. Waits | Set bit 0x40 in the flag word of the records, the player's and the mother's at least. `confirmed` by the 49-97 case: both are clear before talking and set from 96 until 97. What the bit does is open: the player walks with it set, by hand with no script and after a script that skipped 97; the player is kept still while a script runs by something else (the explainer points at the pad being read only while no script runs: `likely`, not yet run). Whether it stops people who walk about is not yet run |
 | 104 | none | Follows 96 in 1,193 of 1,293. Calls 0x0205EA78, shared with 191-193 and 445 | The person whose script runs turns to face the player. `confirmed`: talked to from below, from her left and from her right, the mother's facing word becomes 1, 2 and 3 (down, left, right), from 1 as placed |
 | 105 | variable, variable | Both always temporaries or saved variables (0x8004/0x8005 in 122 of 144); 17 follows in 119. Calls two routines next to 104's, used by nothing else | Put the player's tile x and z in the two variables (guess) |
-| 75 | value | Numbers 1493-1634, the range of 73's sounds (73: 1480-1634). Waits; does not call 73's sound routine | Wait until the sound of that number is over. `confirmed` by writing 75 into the mother's script after her 73 (1500): `75 1500` holds the script until frame 16, against frame 4 for `75 1539` or after 73 played 0; a variable holding 1500 waits as 1500 does. Which sounds share a wait (the explainer: those played by the same sound player) is `likely` |
+| 75 | value | Numbers 1493-1634, the range of 73's sounds (73: 1480-1634). Waits; does not call 73's sound routine | Wait until the sound of that number is over. `confirmed` by writing 75 into the mother's script after her 73 (1500): `75 1500` holds the script until frame 16, against frame 4 for `75 1539` or after 73 played 0; a variable holding 1500 waits as 1500 does. It waits on the sound's player, not the sound: `confirmed`, see Commands 75, 78 and 79 |
 | 76 | value, value | First: numbers 25-493 (the species numbers' range) or a variable; second 0 in 97 of 98 uses. 75 comes before it in 55, 44 after it in 84 | Play a species' cry. `confirmed`: written into the mother's script, 76 gives the cry routine (0x02005844) the species, looked up from a variable too, and 0 as its second argument, with the second operand 0 or 7. That the routine plays the cry is `likely` |
 | 54 | 1 byte, 1 byte, 2, variable | Third always 0, fourth always 0x800C, in 150 uses; always followed by 56, then 57 | Open a menu whose choice goes to 0x800C (guess) |
 | 55 | 1 byte, 2 | Shares routines with 54; always followed by 56 | Another way to open the same kind of menu (guess) |
@@ -445,6 +444,18 @@ and the engine refuses them. A step count or step frames of 0 stops the game at 
 `likely`; not run), and the engine refuses them. The ROM's scripts use kinds 0 and 1 only (the ROM pass refuses no 188).
 How the brightness moves between steps is in [field-menus.md](../design/field-menus.md), Screen fades, which draws
 `ScriptState::fade`.
+
+**Commands 75, 78 and 79** (`confirmed` by `tools/harness/script_sound.py`, from the mother's script, each frame
+logging the sound player's count at 0x021CB3AC + 0x24 × player and the sequence bits in the sound work; the explainer
+named the routines and addresses, sound.md, Length). The waits are on a sound **player**, not on one sound:
+- 75 (a value) waits while the player of that sound's record has a sequence. The script goes on 2 frames after the
+  frame the count drops to 0, for every one of 26 effects; on a player that is quiet it goes on 3 frames after the 75
+  (`75 1539` after `73 1500`: 1500 is on player 4, 1539 on player 3). A sound that never ends (1625) holds it for good.
+- 78 (a u16 number, 1153-1221 in the ROM's 96 uses, never a variable; all on player 2) starts a jingle on player 2 and
+  a countdown of 15 (the explainer's reading: it also pauses the field's music, which comes back where it stopped
+  after 79; `likely`, not run).
+- 79 (no operands) waits as 75 does on player 2, then the countdown on every other frame: for 5 jingles the script
+  goes on 32 frames after player 2's count drops. With no 78 before it, it goes on 3 frames after the 79.
 
 **Command 3** (`confirmed` by `script_commands.py`: 3 counting a saved variable down, then a cry, after the mother's
 73): a u16 count (a value) and a variable. The variable gets the count; then it is lowered by 1 on every other frame

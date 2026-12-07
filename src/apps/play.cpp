@@ -4,10 +4,14 @@
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
+#include <format>
+#include <map>
+#include <memory>
 #include <set>
 
 #include "assets/zone_people.h"
 #include "formats/gamescript.h"
+#include "formats/sound.h"
 #include "rom/bytes.h"
 
 namespace pt::apps {
@@ -104,6 +108,11 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		}
 		return *m;
 	};
+	auto sounds = soundLengths(tree);
+	if (!sounds) {
+		return std::unexpected(sounds.error());
+	}
+	game->soundOf_ = std::move(*sounds);
 	auto wild = sim::wild::readWorld(image);
 	if (!wild) {
 		return std::unexpected(Error{"wild encounters: " + wild.error().message});
@@ -468,6 +477,16 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 		++box.page;
 		press = false;
 		sounds.push_back(kPageSound);
+		// The page sound holds its player like a script's sound, so a 75 after it waits for it.
+		auto length = soundOf_(kPageSound);
+		if (!length) {
+			return std::unexpected(length.error());
+		}
+		if (*length) {
+			if (auto started = script::startSound(scripts, **length); !started) {
+				return std::unexpected(Error{started.error().message});
+			}
+		}
 	}
 	if (press) {
 		if (auto talked = world_->talk(state, scripts, files_); !talked) {
@@ -485,6 +504,7 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 	told.badges = wild_.badges;
 	told.hatched = static_cast<std::uint8_t>(wild_.party.size());  // no eggs are played yet
 	told.zone = state.zone;
+	told.soundOf = soundOf_;
 	if (auto ran = script::step(scripts, commands_, files_, told); !ran) {
 		const script::Error &e = ran.error();
 		scriptError_ = "command " + std::to_string(e.command) + (e.unknown ? " (no meaning yet)" : "") + ": " + e.message;
@@ -720,6 +740,41 @@ rom::Result<void> Game::load(std::span<const std::uint8_t> bytes) {
 	box_ = box;
 	wild_ = std::move(*wild);
 	return {};
+}
+
+rom::Result<script::SoundOf> soundLengths(const fs::Tree &tree) {
+	auto data = tree.file("data/sound/pl_sound_data.sdat");
+	if (!data) {
+		return std::unexpected(Error{"the sound archive: " + data.error().message});
+	}
+	auto archive = formats::sound::Archive::read(*data);
+	if (!archive) {
+		return std::unexpected(Error{"the sound archive: " + archive.error().message});
+	}
+	// Each sequence is walked once, when first asked for: a sequence that loops takes a while to be found endless.
+	struct Lengths {
+		formats::sound::Archive archive;
+		std::map<std::uint16_t, std::optional<script::SoundLength>> known;
+	};
+	auto lengths = std::make_shared<Lengths>(Lengths{std::move(*archive), {}});
+	return [lengths](std::uint16_t n) -> rom::Result<std::optional<script::SoundLength>> {
+		if (auto known = lengths->known.find(n); known != lengths->known.end()) {
+			return known->second;
+		}
+		const auto &infos = lengths->archive.sequences();
+		std::optional<script::SoundLength> length;
+		if (n < infos.size() && infos[n]) {
+			auto file = lengths->archive.file(infos[n]->file);
+			auto sequence = file ? formats::sound::readSequence(*file) : std::unexpected(file.error());
+			auto updates = sequence ? formats::sound::updatesToEnd(*sequence) : std::unexpected(sequence.error());
+			if (!updates) {
+				return std::unexpected(Error{std::format("sound {}: {}", n, updates.error().message)});
+			}
+			length = script::SoundLength{infos[n]->player, *updates};
+		}
+		lengths->known.emplace(n, length);
+		return length;
+	};
 }
 
 rom::Result<script::TrainerKind> trainerKinds(const fs::Tree &tree) {

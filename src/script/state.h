@@ -44,6 +44,8 @@ enum class Until : std::uint8_t {
 	Choice = 10,  // the player to answer the YES/NO menu (command 62)
 	Fade = 11,  // the screen fade to be over (command 189)
 	Count = 12,  // its variable, lowered every other frame, to reach 0 (command 3)
+	Sound = 13,  // the sound player in `answer` to be quiet (command 75)
+	Jingle = 14,  // the jingle's player to be quiet (command 79)
 };
 
 // A signboard (commands 54-57; game-scripts.md, Signboards): its style and picture, and the request posted to it.
@@ -73,6 +75,18 @@ inline constexpr std::uint16_t healMachineFrames = 180, healMachineBallFrames = 
 inline constexpr std::uint32_t fadeTail = 3;
 // The frames from 188 until 189 lets the script go on.
 inline constexpr std::uint32_t fadeFrames(const Fade &f) { return 2u * f.steps * f.stepFrames + fadeTail; }
+
+// The game's sound players (the archive's players 0-7) and their clock (docs/re/sound.md, Length).
+inline constexpr std::size_t soundPlayers = 8;
+inline constexpr std::uint8_t jinglePlayer = 2;
+// A sequence's first update comes this many updates after the frame that asks for it.
+inline constexpr std::uint32_t soundStartUpdates = 2;
+// Updates left for a sequence that never ends.
+inline constexpr std::uint32_t endless = 0xFFFFFFFF;
+// 75 and 79 let the script go on this many frames after the frame the player goes quiet, or after themselves when it
+// already is; 79 then 2 frames more for each count of 78's countdown.
+inline constexpr std::uint32_t soundTail = 2, quietSoundFrames = 3;
+inline constexpr std::uint8_t jingleCountdown = 15;
 
 // A trainer battle asked for by 229, 239 or 672: trainer numbers, 0 for none. The game's setup takes the battle's kind
 // from them (one enemy, the same enemy twice, two enemies, with a partner; game-scripts.md).
@@ -193,6 +207,13 @@ struct ScriptState {
 	std::optional<std::uint16_t> playerChange;
 	// Asked by 571: the healing machine's animation with this many balls, for whoever draws it to take.
 	std::optional<std::uint8_t> healMachine;
+	// The sequencer updates each sound player has left to play, 0 when quiet, `endless` for a sequence that never
+	// ends. 73 and 78 start them, and whoever plays other sounds starts theirs too (`startSound`).
+	std::array<std::uint32_t, soundPlayers> playing{};
+	// Cycles of the sound clock since its last update.
+	std::uint32_t soundCycles = 0;
+	// Set by 78 to `jingleCountdown`; the next 79 waits it out once the jingle is over, and clears it.
+	std::uint8_t jingleWait = 0;
 	// The battle asked for and not yet over: whoever runs battles takes it, and clears it when the battle is over,
 	// with the outcome in `battleResult`.
 	std::optional<BattleRequest> battle;

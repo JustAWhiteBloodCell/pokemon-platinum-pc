@@ -75,7 +75,7 @@ world stays in Lua until the world it drives is C++.
 
 ## Coverage
 
-The meanings in C++ today: commands 2, 17, 18, 22, 26-32, 35-42, 44, 49, 52, 73, 76, 96, 97, 104, 205, 206, 51, 54, 56, 3, 53, 57, 58, 59, 62, 105, 188, 189, 203, 204, 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 334, 347, 410, 513, 523, 571, 672, 20, 21, 94, 95 and 685. Command 73 asks for a sound: the
+The meanings in C++ today: commands 2, 17, 18, 22, 26-32, 35-42, 44, 49, 52, 73, 75, 76, 78, 79, 96, 97, 104, 205, 206, 51, 54, 56, 3, 53, 57, 58, 59, 62, 105, 188, 189, 203, 204, 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 334, 347, 410, 513, 523, 571, 672, 20, 21, 94, 95 and 685. Command 73 asks for a sound: the
 number goes to `ScriptState::sounds`, saved with the state, for whoever plays sounds to take each frame. Command 44
 sets `ScriptState::message` to message *n* of the context's bank and waits until the message is out; 49 waits for a
 press; 52 closes the box (clears the message) and goes on. 96 sets `held` and waits until no one is mid-step (the
@@ -109,8 +109,18 @@ and the special objects 0xF1 and 0xF2, puts the request in `moves` and adds 1 to
 requests and lowers the count as each list ends (field-movement.md). 95 waits (`Until::Moved`) until `moving` is 0
 and goes on at its next frame, where the game took 3 in the run (O40). The ROM pass of `script_test` has no field: it
 counts each movement done at once. A zone's own number for 20 is an error: the
-state does not know the zone's file. 75 (wait for a sound) is
-not run: how long a sound plays is not in the simulation yet (O34).
+state does not know the zone's file.
+
+Sounds hold their player (docs/re/sound.md, Length). `ScriptState::playing` keeps the updates each of the 8 sound
+players has left, and `soundCycles` the sound clock: each step adds a frame's 560,190 cycles and takes an update off
+every player for each 174,592. 73 asks `Input::soundOf` for its sound's player and updates and starts it there
+(`startSound`: the updates plus 2, as the sound starts 2 updates after its frame); 75 waits (`Until::Sound`, the player
+in `answer`) until that player has none left and goes on 2 steps later, or 3 steps after itself when it is already
+quiet; 78 starts its jingle on player 2 and sets `jingleWait` to 15; 79 waits the same way on player 2 (`Until::Jingle`)
+and then 2 steps more for each count of `jingleWait`, which it clears. Without `Input::soundOf`, 73 only asks for the
+sound, and 75 and 78 fail. Play answers from the ROM's sound archive (`soundLengths`, each sequence walked once when
+first asked for) and starts the page sound (1500) on its player too. The game sees a player go quiet only on even
+frames, so a script here can go on 2 frames before or after the game's (O54).
 
 
 With `PT_ROM` set, `script_test` starts every entry of every script file on a fresh state and runs it until it ends or

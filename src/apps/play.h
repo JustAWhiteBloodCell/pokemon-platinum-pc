@@ -75,6 +75,8 @@ struct PlayOptions {
 // Command 233's answer for the scripts (script::Input::trainerKind): the word at +0x10 of trainer `index`'s record
 // in poketool/trainer/trdata.narc (docs/re/game-scripts.md), none past the archive or for a short record.
 [[nodiscard]] rom::Result<script::TrainerKind> trainerKinds(const fs::Tree &tree);
+// Each sound's player and length, from the ROM's sound archive (docs/re/sound.md, Length).
+[[nodiscard]] rom::Result<script::SoundOf> soundLengths(const fs::Tree &tree);
 
 // The message box as the simulation sees it (play.md, Talking): the message the scripts asked for, its page and how
 // many it has. Text is out at once (O34); a page ends at a wait for a new box or a scroll (play.md, O35), and a press of Confirm on any but the last turns the page instead of reaching the
@@ -191,6 +193,7 @@ private:
 	std::function<rom::Result<rom::Bytes>(std::uint16_t)> banks_;  // members of pl_msg.narc
 	script::TrainerKind trainerKind_;  // from trdata.narc
 	script::TrainerText trainerText_;  // from trtblofs.narc and trtbl.narc
+	script::SoundOf soundOf_;  // from the sound archive
 	std::unique_ptr<const sim::wild::World> wildWorld_;
 	std::uint8_t hour_ = 12;
 	sim::FieldInput held_{};  // the input of the frame before, for newly pressed keys

@@ -186,11 +186,16 @@ void playersRom() {
 	if (!a)
 		return;
 	std::set<std::size_t> sequences, banks, waveArchives;
-	std::size_t refused = 0;
+	std::size_t refused = 0, ending = 0, endless = 0, unmeasured = 0;
 	for (const auto &s : a->sequences()) {
 		if (s && sequences.insert(s->file).second) {
 			auto f = a->file(s->file);
-			refused += !(f && snd::readSequence(*f));
+			auto sequence = f ? snd::readSequence(*f) : std::unexpected(f.error());
+			refused += !sequence;
+			if (sequence) {
+				auto n = snd::updatesToEnd(*sequence);
+				(n ? (*n ? ending : endless) : unmeasured) += 1;
+			}
 		}
 	}
 	for (const auto &b : a->banks()) {
@@ -209,9 +214,46 @@ void playersRom() {
 	PT_CHECK(sequences.size() == 967 && banks.size() == 521 && waveArchives.size() == 521);
 	std::printf("sound_test: player's ROM: %zu sequences, %zu banks, %zu wave archives; %zu refused\n",
 				sequences.size(), banks.size(), waveArchives.size(), refused);
+	std::printf("sound_test: lengths: %zu sequences end, %zu never end, %zu only known as they play\n", ending, endless,
+				unmeasured);
 }
 
 }  // namespace
+
+// How many updates a sequence plays: the first tick in the first update, a tick for each 240 of tempo, the end at the
+// tick its last track reads its end (sound.md, Length).
+void measuresLength() {
+	// The updates; -1 for a sequence that never ends, -2 for an error.
+	const auto updates = [](std::vector<std::uint8_t> events) -> std::int64_t {
+		auto n = snd::updatesToEnd(snd::Sequence{std::move(events)});
+		return !n ? -2 : *n ? std::int64_t{**n} : -1;
+	};
+	// A note of 48 ticks at tempo 120: a tick every other update, the end at tick 48.
+	PT_CHECK(updates({60, 100, 48, 0xFF}) == 97);
+	// At tempo 240, a tick an update.
+	PT_CHECK(updates({0xE1, 240, 0, 60, 100, 48, 0xFF}) == 49);
+	PT_CHECK(updates({0xE1, 240, 0, 0x80, 10, 0xFF}) == 11);
+	// A length of two bytes: 0x81 0x00 is 128.
+	PT_CHECK(updates({0xE1, 240, 0, 0x80, 0x81, 0x00, 0xFF}) == 129);
+	// The longest track decides; a track opened after the one that opens it starts in the same tick.
+	PT_CHECK(updates({0xE1, 240, 0, 0xFE, 3, 0, 0x93, 1, 15, 0, 0, 60, 100, 10, 0xFF, 60, 100, 30, 0xFF}) ==
+			 std::optional<std::uint32_t>{31});
+	// With note wait off a note does not hold its track.
+	PT_CHECK(updates({0xE1, 240, 0, 0xC7, 0, 60, 100, 50, 0x80, 5, 0xFF}) == 6);
+	// A call and its return.
+	PT_CHECK(updates({0xE1, 240, 0, 0x95, 8, 0, 0, 0xFF, 0x80, 3, 0xFD}) == 4);
+	// A loop, one with no wait in it, and a tempo of 0, never end.
+	PT_CHECK(updates({0x80, 5, 0x94, 0, 0, 0}) == -1);
+	PT_CHECK(updates({0x94, 0, 0, 0}) == -1);
+	PT_CHECK(updates({0xE1, 0, 0, 60, 100, 1, 0xFF}) == -1);
+	// Errors: a random or variable value, a command past the end, a command with no known timing, calls over 3 deep.
+	PT_CHECK(updates({0xA0, 0x80, 1, 0, 5, 0, 0xFF}) == -2);
+	PT_CHECK(updates({0xA1, 0x80, 0, 0xFF}) == -2);
+	PT_CHECK(updates({60, 100}) == -2);
+	PT_CHECK(updates({0x80, 0x85}) == -2);
+	PT_CHECK(updates({0xF0, 0xFF}) == -2);
+	PT_CHECK(updates({0x95, 0, 0, 0}) == -2);
+}
 
 int main() {
 	readsArchive();
@@ -219,6 +261,7 @@ int main() {
 	readsBank();
 	readsSequence();
 	readsWaves();
+	measuresLength();
 	playersRom();
 	return test::finish("sound_test");
 }

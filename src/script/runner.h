@@ -27,6 +27,15 @@ using TrainerText = std::function<std::optional<std::uint16_t>(std::uint16_t tra
 // The battle kind word (+0x10) of trainer `index` of the trainer archive, none past its end (command 233).
 using TrainerKind = std::function<std::optional<std::uint32_t>(std::uint16_t index)>;
 
+// What sound `number` of the sound archive plays on: its player, and the sequencer updates it lasts (none: it never
+// ends; formats::sound::updatesToEnd).
+struct SoundLength {
+	std::uint8_t player = 0;
+	std::optional<std::uint32_t> updates;
+};
+// A sound's player and length; none when the archive has no such sound; an error when its sequence cannot be read.
+using SoundOf = std::function<rom::Result<std::optional<SoundLength>>(std::uint16_t number)>;
+
 // The DS's key bits, as `Input::pressed` gives them.
 namespace pad {
 inline constexpr std::uint16_t a = 0x1, b = 0x2, right = 0x10, left = 0x20, up = 0x40, down = 0x80, x = 0x400;
@@ -53,6 +62,8 @@ struct Input {
 	std::optional<std::uint8_t> hatched = {};
 	// The zone the player is in, asked by 513; none where no field is given.
 	std::optional<std::uint16_t> zone = {};
+	// The sounds' lengths, asked by 73, 75 and 78; empty where no sound archive is, and 75 and 78 then fail.
+	SoundOf soundOf = {};
 };
 
 // What a command leaves its script to do next.
@@ -119,6 +130,9 @@ private:
 // mid-step.
 // More commands than this in one context in one frame is a script that never yields: an error, not a hang.
 inline constexpr std::size_t commandsPerFrame = 4096;
+
+// Sound `length` starts on its player, ending the one there (docs/re/sound.md, Length).
+Result<void> startSound(ScriptState &state, const SoundLength &length);
 
 // Starts entry `ref.entry` of `ref.file` in a new context, after the others.
 Result<void> start(ScriptState &state, const Files &files, const formats::ScriptRef &ref);

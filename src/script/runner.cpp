@@ -1,5 +1,7 @@
 #include "script/runner.h"
 
+#include "formats/sound.h"
+
 #include <algorithm>
 #include <format>
 #include <utility>
@@ -206,10 +208,27 @@ Result<Flow> run(ScriptState &state, const Commands &commands, const Files &file
 	return fail(std::format("script file {} entry {}: more than {} commands without yielding", c.file, c.entry, limit));
 }
 
+Result<void> startSound(ScriptState &state, const SoundLength &length) {
+	if (length.player >= soundPlayers) {
+		return fail(std::format("sound player {} is past the last, {}", length.player, soundPlayers - 1));
+	}
+	state.playing[length.player] =
+		length.updates && *length.updates < endless - soundStartUpdates ? *length.updates + soundStartUpdates : endless;
+	return {};
+}
+
 Result<void> step(ScriptState &state, const Commands &commands, const Files &files, const Input &input,
 				  std::size_t limit) {
 	std::vector<bool> ended(state.contexts.size(), false);
 	Result<void> out;
+	state.soundCycles += formats::sound::frameCycles;
+	const std::uint32_t updates = state.soundCycles / formats::sound::updateCycles;
+	state.soundCycles %= formats::sound::updateCycles;
+	for (std::uint32_t &left : state.playing) {
+		if (left != endless) {
+			left -= std::min(left, updates);
+		}
+	}
 	if (state.board && state.board->request != 0 && ++state.board->frames >= boardFrames) {
 		state.board->request = 0;
 		state.board->frames = 0;
@@ -263,6 +282,16 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 			if (lowered == 0) {
 				c.until = Until::Frames;
 			}
+			continue;
+		}
+		if (c.until == Until::Sound || c.until == Until::Jingle) {
+			const std::size_t player = c.until == Until::Sound ? c.answer : jinglePlayer;
+			if (player < soundPlayers && state.playing[player] > 0) {
+				continue;
+			}
+			const std::uint32_t countdown = c.until == Until::Jingle ? std::exchange(state.jingleWait, 0) : 0;
+			c.wait = static_cast<std::uint16_t>(soundTail - 1 + 2 * countdown);
+			c.until = Until::Frames;
 			continue;
 		}
 		if (c.until == Until::Choice) {

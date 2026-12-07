@@ -1,12 +1,13 @@
 // Plays one sequence of the player's sound archive with the offline player (docs/re/sound.md): renders it, then writes
 // a WAV file or plays it on the default audio device.
 //
-// usage: pt_listen [--rom ROM] --sequence N [--seconds S] [--seed N] [--wav OUT.wav] [--play]
+// usage: pt_listen [--rom ROM] --sequence N [--seconds S] [--seed N] [--wav OUT.wav] [--play] [--updates]
 //   --sequence  the sequence's record number in the archive
 //   --seconds   how much to render (10 by default); rendering stops early when the song ends
 //   --seed      the seed of the player's random commands (0 by default)
 //   --wav       writes the samples as a 16-bit stereo WAV file
 //   --play      plays them (the default when --wav is not given)
+//   --updates   prints how many sequencer updates the sequence plays before it ends, and nothing else
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -61,11 +62,15 @@ int main(int argc, char **argv) {
 	double seconds = 10;
 	std::uint32_t seed = 0;
 	std::string wavPath;
-	bool playIt = false;
+	bool playIt = false, updates = false;
 	for (int i = 1; i < argc; ++i) {
 		const std::string_view arg = argv[i];
 		if (arg == "--play") {
 			playIt = true;
+			continue;
+		}
+		if (arg == "--updates") {
+			updates = true;
 			continue;
 		}
 		if (i + 1 >= argc) {
@@ -101,6 +106,26 @@ int main(int argc, char **argv) {
 	auto archive = formats::sound::Archive::read(*data);
 	if (!archive) {
 		return fail(archive.error().message);
+	}
+	if (updates) {
+		const auto &infos = archive->sequences();
+		if (static_cast<std::size_t>(sequence) >= infos.size() || !infos[static_cast<std::size_t>(sequence)]) {
+			return fail("no sequence " + std::to_string(sequence));
+		}
+		auto file = archive->file(infos[static_cast<std::size_t>(sequence)]->file);
+		auto read = file ? formats::sound::readSequence(*file) : std::unexpected(file.error());
+		auto n = read ? formats::sound::updatesToEnd(*read) : std::unexpected(read.error());
+		if (!n) {
+			return fail("sequence " + std::to_string(sequence) + ": " + n.error().message);
+		}
+		if (*n) {
+			std::printf("pt_listen: sequence %ld: player %u, %u updates\n", sequence,
+						unsigned{infos[static_cast<std::size_t>(sequence)]->player}, **n);
+		} else {
+			std::printf("pt_listen: sequence %ld: player %u, never ends\n", sequence,
+						unsigned{infos[static_cast<std::size_t>(sequence)]->player});
+		}
+		return 0;
 	}
 	auto loaded = audio::loadSong(*archive, static_cast<std::size_t>(sequence));
 	if (!loaded) {

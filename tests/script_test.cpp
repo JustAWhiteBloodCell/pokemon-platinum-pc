@@ -6,6 +6,7 @@
 #include <map>
 #include <tuple>
 
+#include "formats/sound.h"
 #include "fs/tree.h"
 #include "rom_fixture.h"
 #include "script/movement.h"
@@ -31,7 +32,8 @@ constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 1
 						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, notLost = 236, notWonOrRan = 237,
 						showBoard = 54, boardRequest = 56, waitBoard = 57, boardPage = 58, leaveSign = 59, yesNo = 62,
 						settleTalker = 523,
-						openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232;
+						openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232,
+						waitSound = 75, playJingle = 78, waitJingle = 79;
 // A command with no meaning yet (3 operand bytes).
 constexpr std::uint16_t unknown = 55;
 
@@ -163,6 +165,9 @@ void saveAndLoad() {
 	s.playerChanges = 0x101;
 	s.playerChange = 0x100;
 	s.healMachine = 3;
+	s.playing = {0, 0, 5, 0, script::endless, 0, 0, 9};
+	s.soundCycles = 1234;
+	s.jingleWait = 15;
 	auto bytes = script::save(s);
 	auto back = script::load(bytes);
 	PT_CHECK(back && *back == s);
@@ -1105,6 +1110,32 @@ void playersRom() {
 		auto line = formats::trainerLine(*offsets, *pairs, trainer, kind);
 		return line ? *line : std::nullopt;
 	};
+	// 73, 75 and 78's answer: the sound archive's player and length of each sound.
+	auto soundData = tree.file("data/sound/pl_sound_data.sdat");
+	PT_CHECK(soundData.has_value());
+	if (!soundData)
+		return;
+	auto sounds = formats::sound::Archive::read(*soundData);
+	PT_CHECK(sounds.has_value());
+	if (!sounds)
+		return;
+	std::map<std::uint16_t, std::optional<script::SoundLength>> lengths;
+	const script::SoundOf soundOf = [&](std::uint16_t n) -> rom::Result<std::optional<script::SoundLength>> {
+		if (auto known = lengths.find(n); known != lengths.end())
+			return known->second;
+		std::optional<script::SoundLength> length;
+		if (n < sounds->sequences().size() && sounds->sequences()[n]) {
+			const auto &info = *sounds->sequences()[n];
+			auto file = sounds->file(info.file);
+			auto sequence = file ? formats::sound::readSequence(*file) : std::unexpected(file.error());
+			auto updates = sequence ? formats::sound::updatesToEnd(*sequence) : std::unexpected(sequence.error());
+			if (!updates)
+				return std::unexpected(updates.error());
+			length = script::SoundLength{info.player, *updates};
+		}
+		lengths.emplace(n, length);
+		return length;
+	};
 	const script::Files files = [&](std::uint16_t n) -> rom::Result<rom::Bytes> {
 		auto m = archive->member(n);
 		if (!m) {
@@ -1121,7 +1152,7 @@ void playersRom() {
 	}
 	std::map<std::uint16_t, std::size_t> blocking;  // command -> scripts it stopped
 	std::map<std::string, std::size_t> otherErrors;
-	std::size_t scripts = 0, ended = 0;
+	std::size_t scripts = 0, ended = 0, running = 0;
 	for (std::size_t i = 0; i < archive->size(); ++i) {
 		auto m = archive->member(i);
 		if (!m)
@@ -1141,8 +1172,8 @@ void playersRom() {
 			// of zone 0 and had no badge.
 			const script::Input every{true, true, true, [](std::uint16_t) { return std::optional<std::uint16_t>{}; },
 									  kindOf, 0, 0, lineOf, script::pad::a,
-									  std::array<std::uint16_t, 2>{0, 0}, 0, 0, 0};
-			for (int frame = 0; frame < 32 && r && !s.contexts.empty(); ++frame) {
+									  std::array<std::uint16_t, 2>{0, 0}, 0, 0, 0, soundOf};
+			for (int frame = 0; frame < 64 && r && !s.contexts.empty(); ++frame) {
 				r = script::step(s, commands, files, every);
 				// No field here: every movement 94 gives ends at once.
 				s.moving = static_cast<std::uint8_t>(s.moving - s.moves.size());
@@ -1160,6 +1191,8 @@ void playersRom() {
 						c.wait = 0;
 					}
 				}
+				// No time here: each sound is over at once.
+				s.playing.fill(0);
 				// No screen here: each fade is over at once.
 				if (s.fade) {
 					s.fade->elapsed = script::fadeFrames(*s.fade);
@@ -1170,7 +1203,9 @@ void playersRom() {
 					s.battleResult = 1;
 				}
 			}
-			if (r && s.contexts.empty()) {
+			if (r && !s.contexts.empty()) {
+				++running;
+			} else if (r) {
 				++ended;
 			} else if (!r && r.error().unknown) {
 				++blocking[r.error().command];
@@ -1193,10 +1228,10 @@ void playersRom() {
 	std::size_t others = 0;
 	for (const auto &[what, n] : otherErrors)
 		others += n;
-	PT_CHECK(scripts > 0 && ended + blocked + others == scripts);
+	PT_CHECK(scripts > 0 && ended + blocked + others + running == scripts);
 	std::printf("script_test: player's ROM: %zu scripts, %zu end, %zu stop on an unknown command (%zu commands), "
-				"%zu stop on another error\n",
-				scripts, ended, blocked, order.size(), others);
+				"%zu stop on another error, %zu still run after 64 frames\n",
+				scripts, ended, blocked, order.size(), others, running);
 	std::printf("script_test: commands that stop the most scripts:");
 	for (std::size_t k = 0; k < order.size() && k < 25; ++k)
 		std::printf(" %u (%zu)", order[k].second, order[k].first);
@@ -1260,6 +1295,85 @@ void movements() {
 	}
 }
 
+// 73 starts its sound on the sound's player, and 75 waits until that player is quiet: the clock gives 174,592 cycles
+// an update against 560,190 a frame, and a sound plays from 2 updates after its frame. 75 goes on 2 steps after the
+// step its player goes quiet, or 3 after it on a quiet player; 78 starts a jingle on player 2 with a countdown of 15,
+// and 79 waits as 75 does on player 2, then 2 steps for each count (docs/re/sound.md, Length).
+void soundWaits() {
+	const script::SoundOf soundOf = [](std::uint16_t n) -> rom::Result<std::optional<script::SoundLength>> {
+		switch (n) {
+		case 1: return script::SoundLength{4, 38};
+		case 2: return script::SoundLength{3, 217};
+		case 3: return script::SoundLength{3, std::nullopt};
+		case 4: return script::SoundLength{2, 365};
+		case 5: return std::unexpected(rom::Error{"a bad sequence"});
+		case 6: return script::SoundLength{9, 1};
+		default: return std::nullopt;
+		}
+	};
+	const auto commands = script::Commands::engine();
+	// The step at which the command after `ops` runs, or -1 after 2,000 steps; the error if one stops the script.
+	const auto after = [&](auto &&ops, const script::Input &input, script::ScriptState s = {}) -> script::Result<int> {
+		Builder b(1);
+		b.entry(0);
+		ops(b);
+		b.op(setNumber).u16(0x8004).u16(1);
+		b.op(cmd::end);
+		const Blob f = b.done();
+		PT_CHECK(script::start(s, one(f), {0, 0, 0}));
+		for (int step = 0; step < 2000; ++step) {
+			if (auto r = script::step(s, commands, one(f), input); !r) {
+				return std::unexpected(r.error());
+			}
+			if (script::variable(s, 0x8004) == 1) {
+				return step;
+			}
+		}
+		return -1;
+	};
+	script::Input input;
+	input.soundOf = soundOf;
+	const auto playWait = [](std::uint16_t play, std::uint16_t wait) {
+		return [=](Builder &b) { b.op(playSound).u16(play).op(waitSound).u16(wait); };
+	};
+	// Sound 1 lasts 38 + 2 updates from step 0, which leaves 36,414 cycles: quiet at step 13, on at step 15.
+	PT_CHECK(after(playWait(1, 1), input) == 15);
+	// A variable naming the sound waits as the number does.
+	PT_CHECK(after([](Builder &b) { b.op(setNumber).u16(0x8005).u16(1).op(playSound).u16(1).op(waitSound).u16(0x8005); },
+				   input) == 15);
+	// Another player, or a number the archive does not have: on at step 3.
+	PT_CHECK(after(playWait(1, 2), input) == 3);
+	PT_CHECK(after(playWait(1, 7), input) == 3);
+	// The clock's phase moves the end: sound 2 lasts 219 updates, quiet at step 69; 130,000 cycles on, at step 68.
+	PT_CHECK(after(playWait(2, 2), input) == 71);
+	script::ScriptState late;
+	late.soundCycles = 130000;
+	PT_CHECK(after(playWait(2, 2), input, late) == 70);
+	// A sound that never ends holds 75.
+	PT_CHECK(after(playWait(3, 3), input) == -1);
+	// A sound started on the player by whoever else plays (the page turn's) holds 75 as well; started before the step,
+	// it counts that step's 3 updates.
+	script::ScriptState paged;
+	PT_CHECK(script::startSound(paged, script::SoundLength{4, 38}));
+	PT_CHECK(after([](Builder &b) { b.op(waitSound).u16(1); }, input, paged) == 14);
+	PT_CHECK(!script::startSound(paged, script::SoundLength{8, 1}));
+	// Jingle 4 lasts 365 + 2 updates: player 2 is quiet at step 115, the script on at 147; with no 78, at 3.
+	const auto jingle = [](Builder &b) { b.op(playJingle).u16(4).op(waitJingle); };
+	PT_CHECK(after(jingle, input) == 147);
+	PT_CHECK(after([](Builder &b) { b.op(waitJingle); }, input) == 3);
+	// A jingle over before 79 still leaves its countdown: 3 + 30 steps.
+	script::ScriptState done;
+	done.jingleWait = script::jingleCountdown;
+	PT_CHECK(after([](Builder &b) { b.op(waitJingle); }, input, done) == 33);
+	// Errors: no lengths given, a sequence that cannot be read, a player past the last, a jingle that does not exist.
+	PT_CHECK(!after(playWait(1, 1), script::Input{}));
+	PT_CHECK(after([](Builder &b) { b.op(playSound).u16(1); }, script::Input{}) == 0);
+	PT_CHECK(!after(playWait(5, 1), input));
+	PT_CHECK(!after(playWait(6, 1), input));
+	PT_CHECK(!after([](Builder &b) { b.op(playJingle).u16(7); }, input));
+	PT_CHECK(!after([](Builder &b) { b.op(playJingle).u16(1); }, script::Input{}));
+}
+
 int main() {
 	variablesAndFlags();
 	saveAndLoad();
@@ -1270,6 +1384,7 @@ int main() {
 	movements();
 	waitInCall();
 	deterministic();
+	soundWaits();
 	playersRom();
 	return test::finish("script_test");
 }

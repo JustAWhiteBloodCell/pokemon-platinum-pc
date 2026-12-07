@@ -88,6 +88,14 @@ struct Wave {
 };
 
 [[nodiscard]] Result<Sequence> readSequence(Bytes file);
+
+// The sequencer's clock, in cycles of the 33.5 MHz clock: an update every 174,592, a frame every 560,190
+// (docs/re/sound.md, Length).
+inline constexpr std::uint32_t updateCycles = 174592, frameCycles = 560190;
+
+// How many sequencer updates a sequence plays, from its start to the tick its last track ends; none when a track never
+// ends. An error names a command whose timing is not known, or a value only known as it plays (random, variables).
+[[nodiscard]] Result<std::optional<std::uint32_t>> updatesToEnd(const Sequence &sequence);
 [[nodiscard]] Result<Bank> readBank(Bytes file);
 [[nodiscard]] Result<std::vector<Wave>> readWaveArchive(Bytes file);
 

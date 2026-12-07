@@ -133,10 +133,38 @@ ADPCM data starts with a 4-byte head: a 2-byte first sample and a step index (0-
 start is at least 1 word, past the head. The rest is 4-bit codes, low nibble first (`likely`: the console's IMA-style
 ADPCM. Decoded waves sound right in `pt_listen`).
 
+## Length
+
+How long a sequence plays, as the scripts wait for it (commands 75 and 79,
+[game-scripts.md](game-scripts.md), Commands 75, 78 and 79).
+
+**The clock** (`confirmed` by `tools/harness/script_sound.py`, 2026-12-07; the explainer's reading of the sound
+thread pointed at it): the sequencer updates every 174,592 cycles of the 33.5 MHz clock (2,728 OS ticks of 64 cycles),
+against a frame of 560,190, about 3.21 updates a frame. In each update a tick runs for every 240 of the counter, then
+the tempo is added (times a ratio of 256 for 1.0, which no script changes). The counter starts full, so the first tick
+comes in the first update. A track ends at the tick it reads its end (`FF`, or `FD` with no call to return to), and
+the sequence ends at the tick its last track ends: its channels are let go, and the player does not wait for their
+release. Evidence: for 26 sound effects (players 3-6, tempos 120-300, one to several tracks, 15 to 1,440 updates, one
+with three tempo changes) and 5 jingles, the frame the sequence's bit clears in the sound work (`[0x021CEB80] + 4`, a
+bit per sequence slot, written by the sound thread) is ceil((U × 174,592 + K) / 560,190) for every one, U the updates
+the engine counts and K one constant for the run (810,000-858,000). The order inside an update (ticks, then the
+tempo) is what makes that hold: adding the tempo first fits none.
+
+**Players.** Each sequence record names a player (byte 9 of its INFO record, `confirmed` layout); players 1-7 hold one
+sequence each in this game, so a new sound on a player ends the one there (the explainer's reading, `likely`). The
+game counts each player's sequences at 0x021CB3AC + 0x24 × player (a halfword, `confirmed`: it rises with the sound
+and falls to 0 at the first even frame at or after the bit clears, in every run above). The scripts' sounds (73) are on
+players 3, 4 and 5; the jingles of 78 on player 2; the page sound of the message box (1500) on player 4.
+
+**What decides nothing:** 764 of the 967 sequences end; 201 never end (a track takes the same jump twice with the same
+calls, so it repeats for ever); 2 hold a random or variable value, and their length is only known as they play.
+
 ## In the engine
 
 - `src/formats/sound.*` reads the archive and its records, sequences, banks and wave archives, with bounds checks on
-  every read, and decodes waves to 16-bit samples.
+  every read, and decodes waves to 16-bit samples. `updatesToEnd` walks a sequence's tracks as the clock above runs
+  them and gives the updates until it ends, none for a sequence that never ends, or an error naming a command whose
+  timing is not known. `pt_listen --updates` prints it with the sequence's player.
 - `src/audio` holds a sequence player (`audio::Player`). It renders a sequence to 16-bit stereo samples at
   32,768 Hz offline, with no device or clock: the same song, seed and calls give the same samples, whatever the buffer
   sizes. It runs 16 tracks over 16 channels: notes, rests, programs, opening tracks, jumps, calls (3 deep), tempo,
@@ -145,7 +173,8 @@ ADPCM. Decoded waves sound right in `pt_listen`).
   square waves and noise are made. A free channel is taken for a note, else the oldest released one, else the oldest.
   - Timing: the sequencer updates every 64 × 2,728 cycles of the 33,513,982 Hz clock (about 192 Hz), counted in whole
     numbers so that no error accumulates. Each update adds the tempo to a counter, and a tick passes at every 240: at
-    tempo 120 that is 96 ticks a second.
+    tempo 120 that is 96 ticks a second. The player adds the tempo before its ticks, starting from 0, one update later
+    than the game (Length above); its sound comes out a few milliseconds late, which no one hears.
   - Our own curves, until the harness: the envelope (attack rises linearly, decay and release fall linearly in dB),
     volumes multiplied as squares of their 0-127 values, pan splitting power, square-wave and noise pitch from key 69
     as 440 Hz.
@@ -157,14 +186,14 @@ ADPCM. Decoded waves sound right in `pt_listen`).
     music without the simulation noticing ([O7](../open-items.md)). That wiring is not built yet.
 - `pt_listen` renders a sequence to a WAV file and can play it on the default device (SDL3).
 - `tests/sound_test.cpp` builds archives in the test, truncates and corrupts them, and reads every file of the ROM with
-  `PT_ROM` set. `tests/audio_test.cpp` renders synthetic sequences and checks timing, tempo, pan, each kind of sound,
+  `PT_ROM` set. It measures synthetic sequences (tempo, lengths, tracks, calls, note wait, loops, errors) and every
+  sequence of the ROM. `tests/audio_test.cpp` renders synthetic sequences and checks timing, tempo, pan, each kind of sound,
   calls, tracks, the seeded random prefix, errors, and that the output does not depend on the buffer size. With
   `PT_ROM` set it plays the first second of every sequence, and none may fail.
 
 ## Harness questions
 
-1. The sequencer's update rate and tempo unit (guess: about 192 updates a second; tempo adds to a counter that steps a
-   tick at 240).
+1. Answered: the sequencer's update rate and tempo unit ([Length](#length)).
 2. Envelope: the curves for attack, decay, sustain and release from their 0-127 values, and the update rate.
 3. Volume: how velocity, track, sequence and master volume combine, and pan.
 4. Pitch: the timer for a key away from the base key, bend range units, and sweep.
