@@ -183,6 +183,7 @@ private:
 	script::Commands commands_ = script::Commands::engine();
 	std::function<rom::Result<rom::Bytes>(std::uint16_t)> banks_;  // members of pl_msg.narc
 	script::TrainerKind trainerKind_;  // from trdata.narc
+	script::TrainerText trainerText_;  // from trtblofs.narc and trtbl.narc
 	std::unique_ptr<const sim::wild::World> wildWorld_;
 	std::uint8_t hour_ = 12;
 	std::size_t glyphs_ = 0;  // of the font, which every character code must be within

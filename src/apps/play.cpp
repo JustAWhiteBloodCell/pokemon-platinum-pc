@@ -7,6 +7,7 @@
 #include <set>
 
 #include "assets/zone_people.h"
+#include "formats/gamescript.h"
 #include "rom/bytes.h"
 
 namespace pt::apps {
@@ -86,6 +87,16 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(trainerKind.error());
 	}
 	game->trainerKind_ = std::move(*trainerKind);
+	auto offsets = tree.member("poketool/trmsg/trtblofs.narc", 0);
+	auto pairs = tree.member("poketool/trmsg/trtbl.narc", 0);
+	if (!offsets || !pairs) {
+		return std::unexpected(Error{"the trainers' lines: " + (offsets ? pairs.error() : offsets.error()).message});
+	}
+	game->trainerText_ = [offsets = std::move(*offsets), pairs = std::move(*pairs)](
+							 std::uint16_t trainer, std::uint16_t kind) -> std::optional<std::uint16_t> {
+		auto line = formats::trainerLine(offsets, pairs, trainer, kind);
+		return line ? *line : std::nullopt;
+	};
 	game->banks_ = [banks = std::move(*banks)](std::uint16_t n) -> Result<rom::Bytes> {
 		auto m = banks.member(n);
 		if (!m) {
@@ -441,8 +452,12 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 			return std::unexpected(talked.error());
 		}
 	}
+	const auto fighters = static_cast<std::uint8_t>(std::count_if(
+		wild_.party.begin(), wild_.party.end(), [](const sim::battle::Battler &b) { return b.hp > 0; }));
+	// The travelling partner is not read from the save yet: 0, none.
 	const script::Input told{box.out(), press, state.motion == sim::Motion::Stand,
-							 [&](std::uint16_t id) { return sim::movementOf(state, id); }, trainerKind_};
+							 [&](std::uint16_t id) { return sim::movementOf(state, id); },
+							 trainerKind_, fighters, 0, trainerText_};
 	if (auto ran = script::step(scripts, commands_, files_, told); !ran) {
 		const script::Error &e = ran.error();
 		scriptError_ = "command " + std::to_string(e.command) + (e.unknown ? " (no meaning yet)" : "") + ": " + e.message;
