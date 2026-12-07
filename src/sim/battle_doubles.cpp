@@ -135,28 +135,46 @@ Result<const Move *> checked(const DoubleState &s, std::uint8_t b, const Choice 
 	if (c.slot >= 4 || self.moves[c.slot] == 0 || self.pp[c.slot] == 0) {
 		return fail(std::format("doubles: battler {} has no usable move in slot {}", b, c.slot));
 	}
-	auto m = moveOf(data, self.moves[c.slot]);
-	if (!m) {
-		return m;
+	if (auto p = played(self.moves[c.slot], data); !p) {
+		return std::unexpected(p.error());
 	}
-	const Move &move = **m;
-	if (move.priority != 0) {
-		return fail(std::format("doubles: move {} has priority {}, not measured", self.moves[c.slot], move.priority));
+	const Move &move = data.moves[self.moves[c.slot]];
+	if (move.target == chosenTarget && (c.target > 3 || c.target % 2 == b % 2)) {
+		return fail(std::format("doubles: battler {} aims at battler {}, not a foe; not measured", b, c.target));
 	}
-	if (damaging(move) && move.target == chosenTarget) {
-		if (c.target > 3 || c.target % 2 == b % 2) {
-			return fail(std::format("doubles: battler {} aims at battler {}, not a foe; not measured", b, c.target));
-		}
-		return m;
-	}
-	if (statLowering(move) && move.target == bothFoes) {
-		return m;
-	}
-	return fail(std::format("doubles: move {} (effect {}, target field {:#x}) is not played", self.moves[c.slot],
-	                        move.effect, move.target));
+	return &move;
 }
 
 }  // namespace
+
+Result<void> played(std::uint16_t move, const Data &data) {
+	auto m = moveOf(data, move);
+	if (!m) {
+		return std::unexpected(m.error());
+	}
+	const Move &mv = **m;
+	if (mv.priority != 0) {
+		return fail(std::format("doubles: move {} has priority {}, not measured", move, mv.priority));
+	}
+	if ((damaging(mv) && mv.target == chosenTarget) || (statLowering(mv) && mv.target == bothFoes)) {
+		return {};
+	}
+	return fail(std::format("doubles: move {} (effect {}, target field {:#x}) is not played", move, mv.effect, mv.target));
+}
+
+Result<void> aimed(const DoubleState &state, std::uint8_t battler, const Choice &choice, const Data &data) {
+	if (battler > 3) {
+		return fail(std::format("doubles: no battler {}", battler));
+	}
+	auto m = checked(state, battler, choice, data);
+	if (!m) {
+		return std::unexpected(m.error());
+	}
+	if ((*m)->target == chosenTarget && state.battlers[choice.target].hp == 0) {
+		return fail(std::format("doubles: battler {} aims at battler {}, which has fainted", battler, choice.target));
+	}
+	return {};
+}
 
 std::array<std::uint8_t, 4> sortBySpeed(DoubleState &state) {
 	std::array<std::uint8_t, 4> order{0, 1, 2, 3};

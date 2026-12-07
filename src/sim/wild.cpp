@@ -688,6 +688,14 @@ Result<battle::doubles::Turn> chooseDouble(State &state, const World &world,
 	if (!state.doubles) {
 		return fail("wild: no double battle is on");
 	}
+	for (std::size_t k = 0; k < 2; ++k) {
+		const auto b = static_cast<std::uint8_t>(2 * k);
+		if (state.doubles->battlers[b].hp != 0) {
+			if (auto ok = battle::doubles::aimed(*state.doubles, b, choices[k], world.battle); !ok) {
+				return std::unexpected(ok.error());
+			}
+		}
+	}
 	State next = state;
 	battle::doubles::DoubleState d = *next.doubles;
 	auto turn = battle::doubles::step(d, {.player = choices}, world.battle);

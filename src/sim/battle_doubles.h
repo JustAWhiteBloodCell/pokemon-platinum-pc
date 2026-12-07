@@ -54,6 +54,14 @@ struct Turn {
 	std::vector<Gained> gains;  // in the order the foes fell, then battler order
 };
 
+// Whether a double battle plays `move` (battle.md, Double battles: the engine): damage at one chosen foe, or Growl
+// and Leer's kind at both, with no priority. Refused with the reason, for a menu to show.
+[[nodiscard]] Result<void> played(std::uint16_t move, const Data &data);
+
+// Whether `battler` may make `choice` as the turn begins: a usable slot whose move is played, aimed at a standing foe
+// when the move takes one. step itself takes a fainted foe and retargets, as the game does mid-turn.
+[[nodiscard]] Result<void> aimed(const DoubleState &state, std::uint8_t battler, const Choice &choice, const Data &data);
+
 // The enemy battler's choice, drawing as the game does (battle.md, Double battles: the AI): the foe pick, four values,
 // then for each other standing battler four values and its slots' scores (scoreMoves, flag 7 added), and a tie-break
 // among its best; then a tie-break among the foes with the highest best score. The ally is not a target: with the moves

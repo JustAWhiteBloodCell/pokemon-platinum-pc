@@ -816,7 +816,9 @@ the seed is the game's only when pinned, O43). `sim::wild::chooseDouble` plays i
 take back their HP, PP, level, stats, moves, experience and effort values, and a win pays the prize, a loss costs
 money, as in a single battle. Refused: two trainers together (229 with a second trainer or a partner), a trainer of
 kind 2 with other than two Pokémon, and a party with fewer than two able to fight. `tests/wild_test.cpp` plays one to
-a win on synthetic data.
+a win on synthetic data. Before a turn, `chooseDouble` also refuses a standing member's choice aimed at a fainted foe
+or the ally (`battle::doubles::aimed`): the game retargets only a foe that falls during the turn, and play offers only
+standing foes. `battle::doubles::played` says whether a move is one the engine plays, so a menu can leave out the rest.
 
 **The explainer's checks** (`~/pt-explainer/out/doubles.txt`): (c) the retarget draw, `confirmed` with one foe
 standing (the replay's 4 retargets); (e) the per-target order, `confirmed` for Growl and Leer; (f) the AI's draws, `confirmed`; (g) the ally

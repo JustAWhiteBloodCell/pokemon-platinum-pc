@@ -172,6 +172,22 @@ void turns() {
 	         end->gains[0].gain.experience == 40 && last.battlers[2].experience == 256);
 }
 
+// What a menu may offer, and the choices chooseDouble takes before a turn.
+void menuChecks() {
+	const Data d = data();
+	PT_CHECK(doubles::played(33, d) && doubles::played(45, d));
+	PT_CHECK(!doubles::played(98, d) && !doubles::played(57, d) && !doubles::played(0, d) && !doubles::played(500, d));
+	DoubleState s = four(30, 20, 10, 5, 99);
+	PT_CHECK(doubles::aimed(s, 0, Choice{0, 1}, d) && doubles::aimed(s, 2, Choice{0, 3}, d));
+	PT_CHECK(!doubles::aimed(s, 0, Choice{0, 2}, d) && !doubles::aimed(s, 0, Choice{1, 1}, d));
+	s.battlers[3].hp = 0;
+	PT_CHECK(!doubles::aimed(s, 2, Choice{0, 3}, d) && doubles::aimed(s, 2, Choice{0, 1}, d));
+	s.battlers[0].moves[0] = 45;  // both foes: the target is not used
+	PT_CHECK(doubles::aimed(s, 0, Choice{0, 3}, d));
+	s.battlers[0].moves[0] = 57;
+	PT_CHECK(!doubles::aimed(s, 0, Choice{0, 1}, d));
+}
+
 void saveAndLoad() {
 	DoubleState s = four(9, 10, 9, 9, 0xDEADBEEF);
 	s.turns = 3;
@@ -375,6 +391,7 @@ int main() {
 	passes();
 	ai();
 	turns();
+	menuChecks();
 	saveAndLoad();
 	gamesTurns();
 	return test::finish("battle_doubles_test");

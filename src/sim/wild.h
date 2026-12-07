@@ -186,7 +186,8 @@ struct Choice {
 // fainted one's ignored. Each battler's experience is given as a foe falls. When it ends, the members out take back
 // their HP, PP, level, stats, moves, experience and effort values; a win pays the trainer's prize and a loss costs
 // money, as in a single battle, in `last`. Moves only: running, switching and items are not played in a double
-// battle. On an error the state is unchanged.
+// battle. Refused: a standing member's choice that battle::doubles::aimed refuses (a fainted foe, the ally, a move
+// not played). On an error the state is unchanged.
 [[nodiscard]] Result<battle::doubles::Turn> chooseDouble(State &state, const World &world,
                                                          const std::array<battle::doubles::Choice, 2> &choices);
 // The HP `item` restores, when restoring HP is all it does on a party member (items.md, Party use): its amount, or
