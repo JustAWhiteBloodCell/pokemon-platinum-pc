@@ -530,7 +530,7 @@ std::array<std::int32_t, 3> drawnAt(std::int32_t x, std::int32_t z, std::int32_t
 									std::uint16_t frame, std::uint16_t length) {
 	constexpr std::int32_t tile = FieldWorld::tileUnits;
 	std::int32_t px = x * tile + tile / 2, pz = z * tile + tile / 2;
-	if ((motion == Motion::Walk || motion == Motion::Run) && length > 0) {
+	if ((motion == Motion::Walk || motion == Motion::Run || motion == Motion::Hop) && length > 0) {
 		const auto [dx, dz] = ahead(facing);
 		const std::int32_t along = static_cast<std::int32_t>(std::int64_t{tile} * frame / length);
 		px += dx * along;
@@ -542,6 +542,15 @@ std::array<std::int32_t, 3> drawnAt(std::int32_t x, std::int32_t z, std::int32_t
 }  // namespace
 
 std::array<std::int32_t, 3> position(const FieldState &s) {
+	if (s.climb) {
+		// The climb's way to its next tile, from the frame it took the last one.
+		const Climb &c = *s.climb;
+		const std::uint16_t length = c.next == climbFirst ? climbFirst
+									 : c.next == climbFirst + climbSecond ? climbSecond
+									 : c.last ? climbLast : climbStep;
+		const auto done = static_cast<std::uint16_t>(length - std::min<std::uint16_t>(length, c.next - c.elapsed));
+		return drawnAt(s.x, s.z, s.y, s.facing, Motion::Walk, done, length);
+	}
 	return drawnAt(s.x, s.z, s.y, s.facing, s.motion, s.frame, s.length);
 }
 

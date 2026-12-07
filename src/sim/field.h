@@ -202,7 +202,8 @@ struct FieldInput {
 [[nodiscard]] Result<FieldState> load(std::span<const std::uint8_t> bytes);
 
 // Where the player is drawn, in 20.12 fixed point from the grid's top-left corner, 16 units a tile: the middle of the
-// tile, moved along the way by the part of a walk or run that is done. For drawing only.
+// tile, moved along the way by the part of a walk, run or hop that is done, or of 191's way to its next tile. For
+// drawing only.
 [[nodiscard]] std::array<std::int32_t, 3> position(const FieldState &state);
 // The same for a person.
 [[nodiscard]] std::array<std::int32_t, 3> position(const Person &person);

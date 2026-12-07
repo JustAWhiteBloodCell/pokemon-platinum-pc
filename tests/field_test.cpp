@@ -972,11 +972,19 @@ void surfing() {
 	r.scripts.surfAsked = true;
 	PT_CHECK(r.world.place(r.state, r.scripts).has_value() && !r.scripts.surfAsked);
 	PT_CHECK(r.state.ride == sim::Ride::Surf && r.state.motion == Motion::Hop);
-	for (int k = 0; k < 16; ++k)
+	// The hop is drawn along its way, as a walk is (tools/harness/surf_draw.py: z grows steadily over the hop).
+	bool along = true;
+	std::int32_t drawnZ = sim::position(r.state)[2];
+	for (int k = 0; k < 16; ++k) {
 		r.step({});
-	PT_CHECK(r.state.z == 24 && r.state.motion == Motion::Hop && sim::load(sim::save(r.state)) == r.state);
+		const std::int32_t z = sim::position(r.state)[2];
+		along = along && z > drawnZ && z < fx(25 * 16 + 8);
+		drawnZ = z;
+	}
+	PT_CHECK(along && r.state.z == 24 && r.state.motion == Motion::Hop && sim::load(sim::save(r.state)) == r.state);
 	r.step({});
 	PT_CHECK(r.state.z == 25 && r.state.motion == Motion::Stand && r.state.ride == sim::Ride::Surf);
+	PT_CHECK(sim::position(r.state)[2] == fx(25 * 16 + 8));
 	r.step({});  // the pad is read on even frames
 	PT_CHECK(r.hold(down) == 8 && r.state.z == 26);
 	PT_CHECK(r.hold({0, 1, true}) == 8 && r.state.z == 27);
@@ -1036,6 +1044,9 @@ void climbing() {
 		r.scripts.mount = script::Mount{0, 387, 125, script::MountKind::Climb};
 		r.scripts.climbAsked = true;
 		std::vector<std::pair<int, std::int32_t>> tiles;
+		// Drawn, the climb goes up a little each frame, never back and never by more than a quarter tile.
+		std::int32_t drawn = sim::position(r.state)[2];
+		bool steady = true;
 		for (int frame = 0; frame < 100 && r.scripts.mount; ++frame) {
 			const auto before = r.state.z;
 			PT_CHECK(r.world.place(r.state, r.scripts).has_value() && !r.scripts.climbAsked);
@@ -1045,8 +1056,11 @@ void climbing() {
 				r.step({0, -1, false});  // held up: the climb leaves the player to it
 			if (r.state.z != before)
 				tiles.emplace_back(frame, r.state.z);
+			const std::int32_t now = sim::position(r.state)[2];
+			steady = steady && now <= drawn && drawn - now <= fx(4);
+			drawn = now;
 		}
-		PT_CHECK(!r.state.climb && r.state.x == x && r.state.motion == Motion::Stand);
+		PT_CHECK(steady && !r.state.climb && r.state.x == x && r.state.motion == Motion::Stand);
 		return tiles;
 	};
 	// One wall tile at (20, 10): the open tile past it is the second, unchecked, and the climb ends one beyond.
