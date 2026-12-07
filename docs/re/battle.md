@@ -191,27 +191,72 @@ So with moves 10 and 43 (the battle as it comes), slot 1 has probability 156/256
 | The same, flags word zeroed when stored | 400 | 5 | slot = fifth value mod 4, every seed |
 | Moves 10, 43 with flags zeroed | 400 | 5 | slot = fifth value mod 2, every seed |
 
-`confirmed` for these moves and this trainer. The trainer's flags word, stored at work +0x360 when the choice starts,
-was 0x23 here; zeroed, no move takes a chance draw and every usable move ties, so the choice is uniform. Which of
-flags 0, 1 and 5 takes the chance on a stat-lowering move, which other moves take chances or other score changes,
-and how other trainers' flags change the scores, are not known: each flag runs a script of the AI's own
-(`guess`, from the explainer) not yet read by a run.
+`confirmed` for these moves and this trainer.
 
-**Test.** `battle_ai.py prove ROM` runs the five cases above (two wild, three trainer) over 300 seeds each, from a
-fixed Python generator, and passes when the model predicts every seed's slot and the slot counts pass a chi-square
-goodness-of-fit test against the model's exact distribution at p ≥ 0.001.
-On 2026-12-07 every case passed, each seed as predicted:
+**The flags.** The trainer's flags word is stored at work +0x360 as the choice starts (0x23 for the first trainer:
+flags 0, 1 and 5); each set flag, lowest first, scores every slot in turn, so chance draws come in flag order, then
+slot order. Zeroed, nothing is scored and every usable move ties. Each flag alone, written as the word is stored
+(interpreter, exec hook at 0x0221FCDA), with moves 10, 43, 33 and 45 (two damaging moves of power 40 and 35, and
+moves lowering Defense and Attack), both sides at level 5. The explainer predicted each row before its run; where
+the run differed, the row says so.
 
-| Case | Slot counts (expected) | Chi-square, df, p |
-|---|---|---|
-| trainer, moves 10, 43 | 58 (59), 242 (241) | 0.01, 1, 0.93 |
-| trainer, moves 10, 43, 33, 45 | 9 (11), 156 (139), 14 (11), 121 (139) | 5.51, 3, 0.14 |
-| trainer, flags zeroed | 64, 83, 75, 78 (75 each) | 2.59, 3, 0.46 |
-| wild, four moves | 73, 73, 77, 77 (75 each) | 0.21, 3, 0.98 |
-| wild, slots 1 and 3 without PP | slot 0 143, slot 2 157 (150 each) | 0.65, 1, 0.42 |
+| Flag | Situation | Scores of 10, 43, 33, 45 | Chance draws |
+|---|---|---|---|
+| 0 | as the battle is | 100 each | none |
+| 0 | player's Defense stage 0 (lowest) | 43: 90 | none |
+| 0 | player's Attack stage 0 | 45: 90 | none |
+| 1 | as the battle is | 100 each (predicted 33 at 99: the two damaging moves do the same damage here, 4, so neither is weaker) | none |
+| 1 | player's Defense stage 0 | 33: 99 (now 16 against 14 damage: the weaker damaging move loses 1) | none |
+| 1 | player at 1 HP | 10 and 33: 104 (a move that knocks the target out gains 4) | none |
+| 2, 4, 6, 8 | as the battle is | 100 each | none |
+| 3 | as the battle is | 43, 45: +2 each on a chance | low byte ≥ 80 |
+| 5 | as the battle is | 43, 45: +2 each on a chance | low byte ≥ 100 |
+| 7 | as the battle is | 10, 33: +1 each on a chance (predicted for 10 only: the same damage tie) | low byte ≥ 128 |
+| 9 | as the battle is | 105 each | none |
+| 10 | as the battle is | 43, 45: +2 each on a chance | low byte ≥ 128 |
+| 29 | as the battle is | no slot written, no tie-break draw: the enemy gives up choosing (a flee, `guess`) | none |
+| 31 | player at 20 of 100 HP | as flag 29 | none |
+| 31 | player at 21 of 100 HP | 100 each | none |
+
+Flag 30 was not run (the explainer reads its script as a loop that never ends). Every row is `confirmed` for this
+battle: the rows that change something by `battle_ai.py prove` below, slot and draw count seed by seed; the rows
+with 100 each (flag 0 as the battle is; flags 2, 4, 6, 8) by the scores read at work +0x358 after the choice, every
+seed 100 each with five draws (flag 0 over 200 seeds, flags 2, 4, 6 and 8 over 60 each; scratch runs, not kept in
+the tool); what a flag does in other situations (other
+moves, effects, HP, stages, weather, turns) is a `guess` from the explainer's reading until a run shows it.
+
+**Test.** `battle_ai.py prove ROM` runs each case above over 300 seeds, from a fixed Python generator, and passes
+when the model predicts every seed's slot and number of draws, and the slot counts pass a chi-square goodness-of-fit
+test against the model's exact distribution at p ≥ 0.001. Its last run (all 18 cases, 300 seeds each, every seed's
+slot and draw count predicted; run under `tools/harness/run.sh`, under two minutes):
+
+| Case | Draws | Slot counts 0, 1, 2, 3 (expected) | χ², df | p |
+|---|---|---|---|---|
+| trainer-2 (moves 10, 43) | 6 | 58 (59), 242 (241) | 0.01, 1 | 0.931 |
+| trainer-4 | 7 | 9 (11), 156 (139), 14 (11), 121 (139) | 5.51, 3 | 0.138 |
+| trainer-flags0 | 5 | 64, 83, 75, 78 (75 each) | 2.59, 3 | 0.460 |
+| flag0-defense0 | 5 | 92, –, 103, 105 (100 each) | 0.98, 2 | 0.613 |
+| flag0-attack0 | 5 | 101, 103, 96, – (100 each) | 0.26, 2 | 0.878 |
+| flag1 | 5 | 83, 76, 71, 70 (75 each) | 1.41, 3 | 0.702 |
+| flag1-defense0 | 5 | 103, 101, –, 96 (100 each) | 0.26, 2 | 0.878 |
+| flag1-hp1 | 5 | 152, –, 148, – (150 each) | 0.05, 1 | 0.817 |
+| flag3 | 7 | 7 (7), 137 (143), 7 (7), 149 (143) | 0.53, 3 | 0.911 |
+| flag5 | 7 | 12 (11), 135 (139), 17 (11), 136 (139) | 2.86, 3 | 0.413 |
+| flag7 | 7 | 114 (131), 12 (19), 155 (131), 19 (19) | 9.00, 3 | 0.029 |
+| flag9 | 5 | 81, 68, 90, 61 (75 each) | 6.75, 3 | 0.080 |
+| flag10 | 7 | 21 (19), 132 (131), 21 (19), 126 (131) | 0.75, 3 | 0.860 |
+| flag29 | 4 | no slot written, 300 of 300 | – | – |
+| flag31-hp20 | 4 | no slot written, 300 of 300 | – | – |
+| flag31-hp21 | 5 | 73, 85, 79, 63 (75 each) | 3.52, 3 | 0.318 |
+| wild-4 | 1 | 73, 73, 77, 77 (75 each) | 0.21, 3 | 0.975 |
+| wild-pp (slots 1, 3 at 0 PP) | 1 | 143, –, 157, – (150 each) | 0.65, 1 | 0.419 |
+
+The chi-square test is a second check on the generator's spread; the seed-by-seed predictions are the proof.
 
 ## Not known
 
-- Which trainer flags score what (above), and the field that says the enemy will switch.
+- What each trainer flag scores beyond this battle's situations, flag 30, and what a flee (flags 29 and 31) does
+  to the turn.
+- The field that says the enemy will switch.
 - How the battle generator is seeded at the start of a battle.
 - Doubles: whether battlers 2 and 3 follow at the same stride.
