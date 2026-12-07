@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 57;
+constexpr std::uint32_t kVersion = 58;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -182,6 +182,13 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	for (const std::uint16_t id : s.removed) {
 		put(out, id, 2);
 	}
+	put(out, s.standIns.size(), 4);
+	for (const StandInChange &c : s.standIns) {
+		put(out, c.made ? 1 : 0, 1);
+		put(out, c.x, 2);
+		put(out, c.z, 2);
+	}
+	put(out, s.standIn ? 1 : 0, 1);
 	put(out, s.pauses.size(), 4);
 	for (const PauseSet &p : s.pauses) {
 		put(out, p.id, 2);
@@ -456,6 +463,26 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	for (std::uint64_t i = 0; i < removed && !r.past; ++i) {
 		s.removed.push_back(static_cast<std::uint16_t>(r.get(2)));
 	}
+	const auto standIns = r.get(4);
+	if (standIns > kMostSounds) {
+		return fail(std::format("the script state has {} stand-in changes", standIns));
+	}
+	for (std::uint64_t i = 0; i < standIns && !r.past; ++i) {
+		const auto made = r.get(1);
+		StandInChange c;
+		c.x = static_cast<std::uint16_t>(r.get(2));
+		c.z = static_cast<std::uint16_t>(r.get(2));
+		if (made > 1 || (made == 0 && (c.x != 0 || c.z != 0))) {
+			return fail("the script state has a bad stand-in change");
+		}
+		c.made = made == 1;
+		s.standIns.push_back(c);
+	}
+	const auto standIn = r.get(1);
+	if (standIn > 1) {
+		return fail("the script state has a bad stand-in mark");
+	}
+	s.standIn = standIn == 1;
 	const auto pauses = r.get(4);
 	if (pauses > kMostSounds) {
 		return fail(std::format("the script state has {} pauses", pauses));

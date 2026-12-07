@@ -21,7 +21,7 @@ inline constexpr std::uint16_t playCry = 76;
 inline constexpr std::uint16_t waitPress = 49;
 inline constexpr std::uint16_t waitKey = 48;
 inline constexpr std::uint16_t closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, countDown = 3, changePlayer = 203, applyPlayer = 204,
-						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, removePerson = 101, setMovement = 109, openStarters = 180, takeStarter = 181, restartField = 161, blankScreens = 337, bufferOtherName = 207, readStarter = 222, rivalBattle = 293, givePokemon = 150, bufferRivalStarter = 220, pauseMovement = 98, resumeMovement = 99, playMusic = 80, partyMemberSpecies = 408, bufferNumber = 213, regionalSeenCount = 286, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, setTemplateFacing = 393, randomBelow = 439, showMessageBy = 45, anyVirus = 281, clearFlag961 = 354, moveWarp = 394, playOnPlayer7 = 87, fadeMusic = 84, unfadeMusic = 85, resetSpecialSlot = 754, recordUsed = 302, checkHeaps = 787, restartMusic = 82, menuFromRight = 826, menuFromBottom = 827, saveStatus = 300, section7Mark = 557, setUpDoor = 360, freeDoor = 362, openDoor = 363, closeDoor = 364, waitDoor = 361, readShoes = 345, giveShoes = 346, setVolume = 643, writeSave = 301, showClock = 397, hideClock = 398, giveReply = 399, pause = 400, wearSavingLook = 600, dropSavingLook = 601, showSaveInfo = 705, hideSaveInfo = 706, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
+						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, removePerson = 101, setMovement = 109, openStarters = 180, takeStarter = 181, restartField = 161, blankScreens = 337, bufferOtherName = 207, readStarter = 222, rivalBattle = 293, givePokemon = 150, bufferRivalStarter = 220, pauseMovement = 98, resumeMovement = 99, playMusic = 80, partyMemberSpecies = 408, bufferNumber = 213, makeStandIn = 776, dropStandIn = 777, regionalSeenCount = 286, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, setTemplateFacing = 393, randomBelow = 439, showMessageBy = 45, anyVirus = 281, clearFlag961 = 354, moveWarp = 394, playOnPlayer7 = 87, fadeMusic = 84, unfadeMusic = 85, resetSpecialSlot = 754, recordUsed = 302, checkHeaps = 787, restartMusic = 82, menuFromRight = 826, menuFromBottom = 827, saveStatus = 300, section7Mark = 557, setUpDoor = 360, freeDoor = 362, openDoor = 363, closeDoor = 364, waitDoor = 361, readShoes = 345, giveShoes = 346, setVolume = 643, writeSave = 301, showClock = 397, hideClock = 398, giveReply = 399, pause = 400, wearSavingLook = 600, dropSavingLook = 601, showSaveInfo = 705, hideSaveInfo = 706, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
 						waitFade = 189;
 inline constexpr std::uint16_t holdPeople = 96;
 inline constexpr std::uint16_t releasePeople = 97;
@@ -642,7 +642,7 @@ Commands Commands::engine() {
 		auto set = setVariable(m.state(), *out, r == 1 || r == 4 ? 0 : 1);
 		return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 	});
-	// The field plays the list, on 0xF2 for the person with movement code 0x30. Special object 0xF1 is refused (O40).
+	// The field plays the list, on 0xF2 for the person with movement code 0x30 and on 0xF1 for 776's stand-in.
 	c.set(id::move, [](Machine &m) -> Result<Flow> {
 		auto who = m.u16().and_then([&](std::uint16_t operand) { return value(m.state(), operand); });
 		if (!who) {
@@ -652,8 +652,8 @@ Commands Commands::engine() {
 		if (!offset) {
 			return std::unexpected(offset.error());
 		}
-		if (*who == 0xF1) {
-			return fail(std::format("94 on object {:#x}, a special object, is not run yet", *who));
+		if (*who == standInObject && !m.state().standIn) {
+			return fail("94 on object 0xf1 with no stand-in made (776)");
 		}
 		const std::int64_t start = static_cast<std::int64_t>(m.context().position) + *offset;
 		const rom::Bytes file = m.file();
@@ -921,6 +921,28 @@ Commands Commands::engine() {
 	// 337 (game-scripts.md, Command 337).
 	c.set(id::blankScreens, [](Machine &m) -> Result<Flow> {
 		m.state().screensBlank = true;
+		return Flow::Continue;
+	});
+	// 776 and 777 (game-scripts.md, Commands 776 and 777): x and z are values.
+	c.set(id::makeStandIn, [](Machine &m) -> Result<Flow> {
+		std::array<std::uint16_t, 2> at{};
+		for (std::uint16_t &v : at) {
+			auto got = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+			if (!got) {
+				return std::unexpected(got.error());
+			}
+			v = *got;
+		}
+		m.state().standIns.push_back(StandInChange{true, at[0], at[1]});
+		m.state().standIn = true;
+		return Flow::Continue;
+	});
+	c.set(id::dropStandIn, [](Machine &m) -> Result<Flow> {
+		if (!m.state().standIn) {
+			return fail("777 deletes 0xF1's stand-in, and none is made (776)");
+		}
+		m.state().standIns.push_back(StandInChange{});
+		m.state().standIn = false;
 		return Flow::Continue;
 	});
 	// 98 and 99 (game-scripts.md, Commands 98 and 99): a local id, as written.

@@ -23,7 +23,7 @@ nurse's (2021) or the SAVE script (2005). [game-scripts.md](re/game-scripts.md),
 the player. [events.md](re/events.md), People.
 
 **Special objects 0xF1 and 0xF2.** Ids scripts use in place of a local id. 0xF2 is the first person whose movement
-code is 0x30, a follower; what 0xF1 names is not known. [game-scripts.md](re/game-scripts.md), Movement lists.
+code is 0x30, a follower; 0xF1 is the hidden stand-in command 776 makes on a tile, for 94 to move. [game-scripts.md](re/game-scripts.md), Movement lists.
 
 **Runner pass (ROM pass).** The part of `tests/script_test.cpp` that, when `PT_ROM` is set, runs every entry of
 every script file of the player's ROM in our script runner for up to 64 frames, with fixed answers in place of a

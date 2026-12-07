@@ -850,6 +850,27 @@ void scriptedMovement() {
 	if ((r.state.frames & 1) != parity)
 		frame({});  // the pad is read every other frame: keep the cases below on the frames they had
 
+	// 776 makes 0xF1's hidden stand-in on its tile, 94 on 0xF1 walks it, and 777 deletes it; no one else moves
+	// (tools/harness/script_standin.py).
+	{
+		const auto before = r.state.people;
+		scripts.standIns = {{true, 4, 9}};
+		scripts.moves = {{0xF1, {{14, 1}}}};
+		scripts.moving = 1;
+		for (int k = 0; k < 40 && scripts.moving > 0; ++k)
+			frame({});
+		const auto in = std::ranges::find_if(r.state.people, [](const sim::Person &p) { return p.index == 0xF1; });
+		PT_CHECK(scripts.moving == 0 && scripts.standIns.empty() && in != r.state.people.end() && in->hidden &&
+				 in->look == 0x2000 && in->x == 3 && in->z == 9);
+		auto back = sim::load(sim::save(r.state));
+		PT_CHECK(back && *back == r.state);
+		scripts.standIns = {{}};
+		frame({});
+		PT_CHECK(r.state.people.size() == before.size() && scripts.standIns.empty());
+		if ((r.state.frames & 1) != parity)
+			frame({});
+	}
+
 	// The player's list: the pad held left is not read.
 	scripts.moves = {{255, {{13, 1}}}};
 	scripts.moving = 1;

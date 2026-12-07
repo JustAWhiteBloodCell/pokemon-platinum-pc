@@ -19,6 +19,8 @@ constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'F', 'S'};
 constexpr std::uint32_t kVersion = 15;
 // The player's local id: the first record, before the people's (game-scripts.md, 685).
 constexpr std::uint16_t kPlayerId = 255;
+// 776's stand-in: an index past any event file's people (51 at most in the ROM), and the look the game gives it.
+constexpr std::uint16_t kStandInIndex = 0xF1, kStandInLook = 0x2000;
 // The player's part, then a count of people, each kPersonSize bytes, then the checksum.
 constexpr std::size_t kSize = 4 + 4 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 8 + 1 + 2;
 constexpr std::size_t kPersonSize = 2 + 2 + 2 + 2 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 1 + 1 + 1;
@@ -1131,6 +1133,21 @@ void FieldWorld::follow(FieldState &state, script::ScriptState &scripts) const {
 		}
 	}
 	scripts.pauses.clear();
+	// 776 and 777 (game-scripts.md, Commands 776 and 777): the stand-in is hidden, has no look and stands at height
+	// 0; it is a person only for 94 to move.
+	for (const script::StandInChange &c : scripts.standIns) {
+		std::erase_if(state.people, [](const Person &p) { return p.index == kStandInIndex; });
+		if (c.made) {
+			Person p;
+			p.index = kStandInIndex;
+			p.look = kStandInLook;
+			p.x = c.x;
+			p.z = c.z;
+			p.hidden = true;
+			state.people.push_back(p);
+		}
+	}
+	scripts.standIns.clear();
 	// 824's lift (game-scripts.md, Command 824): person 0xF's height by their tile x, in tiles.
 	if (std::exchange(scripts.lift, false)) {
 		constexpr std::uint16_t lifted = 0xF;
@@ -1175,6 +1192,9 @@ void FieldWorld::follow(FieldState &state, script::ScriptState &scripts) const {
 		// Object 0xF2 is the first person present with movement code 0x30 (game-scripts.md, Movement lists); with
 		// none, the game stops at an assertion (O40).
 		constexpr std::uint16_t follower = 0xF2, followCode = 0x30;
+		if (r.object == script::standInObject) {
+			object = kStandInIndex;
+		}
 		for (const Person &p : state.people) {
 			const bool named = r.object == follower ? p.movement == followCode : p.id == r.object;
 			if (!object && named && !p.hidden) {

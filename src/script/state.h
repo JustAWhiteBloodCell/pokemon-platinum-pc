@@ -182,6 +182,15 @@ struct Gift {
 	bool operator==(const Gift &) const = default;
 };
 
+// 776 makes the hidden stand-in that special object 0xF1 names, on a tile; 777 deletes it (game-scripts.md,
+// Commands 776 and 777).
+struct StandInChange {
+	bool made = false;
+	std::uint16_t x = 0, z = 0;
+	bool operator==(const StandInChange &) const = default;
+};
+inline constexpr std::uint16_t standInObject = 0xF1;
+
 // A person's own movement paused (98) or let go on (99) (game-scripts.md, Commands 98 and 99).
 struct PauseSet {
 	std::uint16_t id = 0;
@@ -378,6 +387,9 @@ struct ScriptState {
 	std::vector<std::uint16_t> removed;
 	// 98's and 99's changes, in order, for the field to apply.
 	std::vector<PauseSet> pauses;
+	// 776's and 777's changes, in order, until the field takes them; and whether a stand-in is made, for 94 and 777.
+	std::vector<StandInChange> standIns;
+	bool standIn = false;
 	// 109's changes, in order, for the field to apply.
 	std::vector<MovementSet> movementSets;
 	// Changes to the bag (123, 124), in order, until whoever keeps the bag applies them; the bag's answers see them.

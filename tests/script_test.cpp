@@ -25,7 +25,7 @@ namespace cmd = formats::command;
 constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 18, setFlag = 30, clearFlag = 31, testFlag = 32,
 						setFlagAt = 35, testFlagAt = 37, add = 38, subtract = 39, setNumber = 40, copy = 41,
 						setValue = 42, showMessage = 44, waitPress = 49, waitKey = 48, closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, waitFade = 189, countDown = 3,
-						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, removePerson = 101, setMovement = 109, openStarters = 180, takeStarter = 181, restartField = 161, blankScreens = 337, bufferOtherName = 207, readStarter = 222, rivalBattle = 293, givePokemon = 150, bufferRivalStarter = 220, pauseMovement = 98, resumeMovement = 99, playMusic = 80, partyMemberSpecies = 408, bufferNumber = 213, regionalSeenCount = 286, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, setTemplateFacing = 393, randomBelow = 439, showMessageBy = 45, anyVirus = 281, clearFlag961 = 354, moveWarp = 394, playOnPlayer7 = 87, fadeMusic = 84, unfadeMusic = 85, resetSpecialSlot = 754, recordUsed = 302, checkHeaps = 787, restartMusic = 82, menuFromRight = 826, menuFromBottom = 827, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, setFlagNamed = 34, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, hatchedCount = 410,
+						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, removePerson = 101, setMovement = 109, openStarters = 180, takeStarter = 181, restartField = 161, blankScreens = 337, bufferOtherName = 207, readStarter = 222, rivalBattle = 293, givePokemon = 150, bufferRivalStarter = 220, pauseMovement = 98, resumeMovement = 99, playMusic = 80, partyMemberSpecies = 408, bufferNumber = 213, makeStandIn = 776, dropStandIn = 777, regionalSeenCount = 286, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, setTemplateFacing = 393, randomBelow = 439, showMessageBy = 45, anyVirus = 281, clearFlag961 = 354, moveWarp = 394, playOnPlayer7 = 87, fadeMusic = 84, unfadeMusic = 85, resetSpecialSlot = 754, recordUsed = 302, checkHeaps = 787, restartMusic = 82, menuFromRight = 826, menuFromBottom = 827, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, setFlagNamed = 34, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, hatchedCount = 410,
 						zoneNumber = 513, healMachine = 571, playCry = 76, holdPeople = 96, releasePeople = 97, facePlayer = 104,
 						bufferPlayerName = 205, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, getGender = 333, getStartedIndex = 228,
 						callScript = 20, endCalled = 21, getMovement = 685,
@@ -1444,7 +1444,7 @@ void movements() {
 		PT_CHECK(*script::variable(s, 0x4000) == 1 && s.contexts.empty());
 	}
 	for (const auto &[who, action, says] : {std::tuple{std::uint16_t{0}, std::uint16_t{24}, "action 24"},
-											std::tuple{std::uint16_t{0xF1}, std::uint16_t{1}, "special object"}}) {
+											std::tuple{std::uint16_t{0xF1}, std::uint16_t{1}, "no stand-in"}}) {
 		const Blob file = build(who, action);
 		script::ScriptState s;
 		auto r = runAll(s, file);
@@ -1663,6 +1663,29 @@ void bagTests() {
 		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file)) && s.contexts.empty());
 		PT_CHECK((s.pauses == std::vector<script::PauseSet>{{2, true}, {0x8004, false}}));
 		PT_CHECK(script::load(script::save(s)) == s);
+	}
+	// 776 asks for 0xF1's stand-in on a tile (values), 94 may then move 0xF1, and 777 deletes it; 94 on 0xF1 or 777
+	// with no stand-in stops the script (tools/harness/script_standin.py).
+	{
+		const auto ran = [&](auto &&ops) {
+			Builder f(1);
+			f.entry(0);
+			f.op(setNumber).u16(0x8004).u16(4);
+			ops(f);
+			f.op(cmd::end);
+			f.label("list");
+			f.u16(14).u16(1).u16(0xFE).u16(0);
+			const Blob file = f.done();
+			script::ScriptState s;
+			const bool ok = script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file)).has_value();
+			return std::pair{ok, s};
+		};
+		auto [made, s] = ran([](Builder &f) { f.op(makeStandIn).u16(0x8004).u16(9).op(dropStandIn).op(makeStandIn).u16(5).u16(6); });
+		PT_CHECK(made && s.standIn && (s.standIns == std::vector<script::StandInChange>{{true, 4, 9}, {}, {true, 5, 6}}));
+		PT_CHECK(script::load(script::save(s)) == s);
+		PT_CHECK(!ran([](Builder &f) { f.op(dropStandIn); }).first);
+		PT_CHECK(!ran([](Builder &f) { f.op(move).u16(0xF1).to("list"); }).first);
+		PT_CHECK(ran([](Builder &f) { f.op(makeStandIn).u16(1).u16(1).op(move).u16(0xF1).to("list"); }).first);
 	}
 	// 220 puts the rival's starter's name in its buffer: 390 after 387, 393 after 390, 387 after anything else
 	// (tools/harness/script_rivalstarter.py).
