@@ -16,17 +16,24 @@ The game's picture is taken with only BG0 (the 3D layer the Pokémon are drawn o
 screen member 2 (the same for every background), colours member 0xAC + 3 x background + time of day, the screen's top
 left 256 x 192, the backdrop where a tile's colour is 0. `confirmed` for background 0 by day in both battles: BG3's
 screen in VRAM is member 2, its colours 0-111 are member 0xAC, and the tiles shown are member 3's but under the two
-platforms. The time of day, 0-2, is picked from the battle's clock value (0-1 day, 2 evening, 3-4 night) and only for
-backgrounds 0-5: a `guess` from the explainer, not run. Which background a battle has comes from the map; not read.
+platforms. Other times of day (members + 1 and + 2) are a `guess`, not run. Which background a battle has comes from the map; not read.
 
-**Platforms.** The two grass or dirt platforms under the Pokémon are drawn into BG3's tiles by the game: about 130 of
-its 641 tiles on screen differ from member 3, and none of them is whole in any member of `pl_batt_bg` or
-`pl_batt_obj`. Not drawn (O41).
+**Platforms** (`assets::battlePlatform`). Two cells from `battle/graphic/pl_batt_obj.narc`, picked by the battle's
+platform kind (0-23) through tables in overlay 16 (`assets::readPlatformTables`): the tiles member from the side's
+u16 table (0x0227009C for the player's side, 0x0227006C for the other), the cells member 0x80 or 0x83 (cell 0), and
+the colours from the table at 0x02270134, three a kind (day, evening, night). In both battles the game shows the
+platforms in BG3, its 8-bit tiles holding the platforms' 4-bit tiles shifted to colours 0x70-0x7F, which hold the
+platforms' colours. `confirmed`: kind 2 (members 127 and 130, colours member 1) in the wild battle and kind 0 (135 and
+136, colours 7) in the rival's. With them the engine's whole picture equals the game's but for the shadow under the
+other side's Pokémon: 64 and 68 pixels. Each cell's origin rests at (64, 136) for the player's side and (192, 88) for
+the other. Not drawn or confirmed: how they move during the battle's opening, and how the kind and the time of day
+follow from the map and the clock.
+Kind 23's other-side platform (member 176) is blank.
 
 **Sprites** (`assets::pokemonSprite`). From `poketool/pokegra/pl_pokegra.narc`, six members a species: back female,
 back male or genderless, front female, front male or genderless, colours, shiny colours. A female-only species has its
 sprites in the female members alone. The tiles are scrambled (graphics-2d.md) and hold two 80 x 80 frames side by
-side; the still picture is the left one. `confirmed`: the engine's sprites equal the game's in every pixel they cover,
+side; the still picture is the left one. The other side's Pokémon has a shadow under it in the game, not drawn (O41). `confirmed`: the engine's sprites equal the game's in every pixel they cover,
 2,483 in the wild battle and 2,470 in the rival's (male Starly and Chimchar from the front, Turtwig from behind).
 
 **Placement.** A sprite's frame is drawn with its top left at (24, 73) for the player's and (152, 11) for the other
@@ -37,6 +44,6 @@ fits Starly (height 20, rise 1, at row 30), Chimchar (18, 2, row 27) and Turtwig
 has been run. The player's sprite bobs in the game, its top going 80, 81, 82, 81 and back over about 36 frames; the
 engine draws it at the top of its bob (O41).
 
-**Not drawn yet** (O41): the platforms, the HP boxes with names and levels, the text box and its messages, the
+**Not drawn yet** (O41): the shadow, the platforms' slide, the HP boxes with names and levels, the text box and its messages, the
 command menu, forms (Unown, Castform, Deoxys, Burmy and Wormadam, Cherrim, Shellos and Gastrodon, Rotom, Giratina,
 Shaymin, Arceus; refused with an error) and Spinda's spots (refused), trainers' sprites, and the bob.

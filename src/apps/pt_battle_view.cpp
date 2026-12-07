@@ -6,12 +6,17 @@
 //   --rom         the player's ROM; PT_ROM by default
 //   --picture     writes the DS's main screen as a PPM picture
 //   --player      the player's Pokémon, drawn from behind; --enemy the other side's, from the front
-//   --background  the battle background, 0 by default; --time its time of day, 0-2
+//   --background  the battle background, 0 by default; --time its time of day, 0-2; --kind the platforms', 0-23
 //   --sprites-only  the sprites alone, magenta where they are clear
+//   --platform SIDE   instead, the platform of SIDE (0 the player's, 1 the other side's) alone, its cell's origin at
+//                     (128, 128) of a 256 x 256 picture, magenta where it is clear; --kind the platform kind, 0-23
 
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <optional>
+#include <vector>
 #include <string>
 #include <string_view>
 
@@ -36,6 +41,8 @@ int main(int argc, char **argv) {
 	assets::SpriteChoice player{.back = true}, enemy{};
 	unsigned long background = 0, time = 0;
 	bool spritesOnly = false;
+	std::optional<unsigned long> platformSide;
+	unsigned long kind = 0;
 	for (int i = 1; i < argc; ++i) {
 		const std::string_view arg = argv[i];
 		if (arg == "--sprites-only") {
@@ -62,6 +69,10 @@ int main(int argc, char **argv) {
 			enemy.species = static_cast<std::uint16_t>(number);
 		} else if (arg == "--background") {
 			background = number;
+		} else if (arg == "--platform") {
+			platformSide = number;
+		} else if (arg == "--kind") {
+			kind = number;
 		} else if (arg == "--time") {
 			time = number;
 		} else {
@@ -76,7 +87,38 @@ int main(int argc, char **argv) {
 		return fail(image.error().message);
 	}
 	const fs::Tree tree(*image);
+	const auto write = [&](std::uint32_t width, std::uint32_t height, const std::vector<std::uint8_t> &rgba, bool clearMagenta) {
+		std::ofstream out(picture, std::ios::binary);
+		out << "P6\n" << width << " " << height << "\n255\n";
+		for (std::size_t k = 0; k < rgba.size(); k += 4) {
+			const char magenta[3] = {'\xff', 0, '\xff'};
+			out.write(clearMagenta && rgba[k + 3] == 0 ? magenta : reinterpret_cast<const char *>(&rgba[k]), 3);
+		}
+		return static_cast<bool>(out);
+	};
+	if (platformSide) {
+		auto tables = assets::readPlatformTables(*image);
+		auto platform = tables ? assets::battlePlatform(tree, *tables, static_cast<std::uint8_t>(kind),
+														 static_cast<std::uint8_t>(*platformSide), static_cast<std::uint8_t>(time))
+							   : std::unexpected(tables.error());
+		if (!platform) {
+			return fail(platform.error().message);
+		}
+		return write(platform->width, platform->height, platform->rgba, true) ? 0 : fail("cannot write " + picture);
+	}
 	auto ground = assets::battleBackground(tree, static_cast<std::uint16_t>(background), static_cast<std::uint8_t>(time));
+	auto tables = assets::readPlatformTables(*image);
+	std::array<formats::Image, 2> platforms;
+	for (std::uint8_t side = 0; side < 2 && tables; ++side) {
+		auto p = assets::battlePlatform(tree, *tables, static_cast<std::uint8_t>(kind), side, static_cast<std::uint8_t>(time));
+		if (!p) {
+			return fail(p.error().message);
+		}
+		platforms[side] = std::move(*p);
+	}
+	if (!tables) {
+		return fail(tables.error().message);
+	}
 	auto back = assets::pokemonSprite(tree, player);
 	auto front = assets::pokemonSprite(tree, enemy);
 	if (!ground || !back || !front) {
@@ -89,11 +131,9 @@ int main(int argc, char **argv) {
 			ground->rgba[k + 1] = 0;
 		}
 	}
-	const render::Picture drawn = apps::battlePicture({std::move(*ground), {std::move(*back), std::move(*front)}});
-	std::ofstream out(picture, std::ios::binary);
-	out << "P6\n" << drawn.extent.width << " " << drawn.extent.height << "\n255\n";
-	for (std::size_t k = 0; k < drawn.rgba.size(); k += 4) {
-		out.write(reinterpret_cast<const char *>(&drawn.rgba[k]), 3);
+	if (spritesOnly) {
+		platforms = {};
 	}
-	return out ? 0 : fail("cannot write " + picture);
+	const render::Picture drawn = apps::battlePicture({std::move(*ground), std::move(platforms), {std::move(*back), std::move(*front)}});
+	return write(drawn.extent.width, drawn.extent.height, drawn.rgba, false) ? 0 : fail("cannot write " + picture);
 }

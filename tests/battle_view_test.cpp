@@ -1,7 +1,9 @@
 // The battle picture (docs/design/battle-view.md): how the background and the two sprites are laid out, and, with
 // PT_ROM, the art read from the player's ROM.
 
+#include <algorithm>
 #include <cstdio>
+#include <span>
 #include <cstdlib>
 
 #include "apps/battle_view.h"
@@ -41,6 +43,33 @@ void layout() {
 	PT_CHECK(at(p, 24, 80)[0] == 100 && at(p, 24 + 79, 80 + 79)[0] == 100);  // the player's at (24, 73 + 8 - 1)
 	PT_CHECK(at(p, 152, 30)[0] == 200 && at(p, 152 + 79, 30 + 79)[0] == 200);  // the other side's at (152, 11 + 20 - 1)
 	PT_CHECK(at(p, 25, 80) == (std::array<std::uint8_t, 4>{9, 9, 9, 9}) && at(p, 0, 0)[0] == 9);
+	// A platform's middle at its resting place, under the sprites.
+	formats::Image platform{256, 256, std::vector<std::uint8_t>(256u * 256 * 4)};
+	for (const std::size_t i : {std::size_t{128 * 256 + 128}, std::size_t{128 * 256 + 160}}) {
+		platform.rgba[i * 4 + 1] = 50;
+		platform.rgba[i * 4 + 3] = 255;
+	}
+	art.platforms = {platform, platform};
+	const render::Picture withPlatforms = apps::battlePicture(art);
+	PT_CHECK(at(withPlatforms, 64, 136)[1] == 50 && at(withPlatforms, 96, 136)[1] == 50 && at(withPlatforms, 192, 88)[1] == 50);
+	PT_CHECK(at(withPlatforms, 24, 80)[0] == 100);  // the sprite over it
+}
+
+// The platform tables are read from overlay 16 where it is loaded, and refused when they lie outside it.
+void platformTables() {
+	std::vector<std::uint8_t> overlay(0x200, 0);
+	const std::uint32_t base = assets::kPlatformTilesAddress[1] - 0x10;
+	const auto put16 = [&](std::uint32_t address, std::uint16_t v) {
+		overlay[address - base] = static_cast<std::uint8_t>(v);
+		overlay[address - base + 1] = static_cast<std::uint8_t>(v >> 8);
+	};
+	put16(assets::kPlatformTilesAddress[0] + 4, 127);
+	put16(assets::kPlatformTilesAddress[1] + 4, 130);
+	put16(assets::kPlatformColorsAddress + 2 * 7, 2);
+	auto tables = assets::readPlatformTables(overlay, base);
+	PT_CHECK(tables && tables->tiles[0][2] == 127 && tables->tiles[1][2] == 130 && tables->colors[2][1] == 2);
+	PT_CHECK(!assets::readPlatformTables(std::span(overlay).first(0x100), base));
+	PT_CHECK(!assets::readPlatformTables(overlay, base + 0x40));
 }
 
 void playersRom() {
@@ -58,6 +87,21 @@ void playersRom() {
 	auto ground = assets::battleBackground(tree, 0);
 	PT_CHECK(ground && ground->width == 256 && ground->height == 192 && ground->rgba.size() == 256u * 192 * 4);
 	PT_CHECK(!assets::battleBackground(tree, assets::kBattleBackgrounds) && !assets::battleBackground(tree, 0, 3));
+	// Platform kinds 2 (wild-jit) and 0 (battle-jit), as the harness found them; every kind's two platforms draw.
+	auto tables = assets::readPlatformTables(*image);
+	PT_CHECK(tables && tables->tiles[0][2] == 127 && tables->tiles[1][2] == 130 && tables->colors[2][0] == 1);
+	PT_CHECK(tables && tables->tiles[0][0] == 135 && tables->tiles[1][0] == 136 && tables->colors[0][0] == 7);
+	std::size_t platforms = 0;
+	for (std::uint8_t kind = 0; tables && kind < assets::kPlatformKinds; ++kind) {
+		for (std::uint8_t side = 0; side < 2; ++side) {
+			for (std::uint8_t time = 0; time < 3; ++time) {
+				auto p = assets::battlePlatform(tree, *tables, kind, side, time);
+				platforms += p && p->width == 256 && std::ranges::any_of(p->rgba, [](std::uint8_t v) { return v != 0; }) ? 1u : 0u;
+			}
+		}
+	}
+	PT_CHECK(platforms == assets::kPlatformKinds * 2 * 3 - 3);  // kind 23's other side, member 176, is blank
+	PT_CHECK(tables && !assets::battlePlatform(tree, *tables, assets::kPlatformKinds, 0) && !assets::battlePlatform(tree, *tables, 0, 2));
 	// Heights are the blank rows below each frame (battle-view.md): Starly's front 20, Turtwig's back 8.
 	auto starly = assets::pokemonSprite(tree, {.species = 396});
 	auto turtwig = assets::pokemonSprite(tree, {.species = 387, .back = true});
@@ -108,6 +152,7 @@ void playersRom() {
 
 int main() {
 	layout();
+	platformTables();
 	playersRom();
 	return test::finish("battle_view_test");
 }

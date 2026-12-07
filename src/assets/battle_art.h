@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 
 #include "formats/g2d.h"
@@ -21,6 +22,26 @@ inline constexpr std::uint32_t kBattleWidth = 256, kBattleHeight = 192;
 inline constexpr std::uint16_t kBattleBackgrounds = 0xAC - 3;  // the tiles members before the first palette
 [[nodiscard]] rom::Result<formats::Image> battleBackground(const fs::Tree &tree, std::uint16_t background,
 														   std::uint8_t timeIndex = 0);
+
+// The platforms under the Pokémon, two sprites from battle/graphic/pl_batt_obj.narc picked by the battle's platform
+// kind (0-23) and side (0 the player's, 1 the other side's) through tables in overlay 16 (battle-view.md): tiles from
+// the side's table, its cells member 0x80 (side 0) or 0x83 (side 1), cell 0, colours three a kind (day, evening,
+// night). Kinds 2 and 0 by day `confirmed` by the harness; the rest `likely`.
+inline constexpr std::uint32_t kBattleOverlay = 16;
+inline constexpr std::uint32_t kPlatformTilesAddress[2] = {0x0227009C, 0x0227006C};
+inline constexpr std::uint32_t kPlatformColorsAddress = 0x02270134;
+inline constexpr std::size_t kPlatformKinds = 24;
+struct PlatformTables {
+	std::array<std::array<std::uint16_t, kPlatformKinds>, 2> tiles{};
+	std::array<std::array<std::uint16_t, 3>, kPlatformKinds> colors{};
+};
+// From overlay 16's bytes loaded at `ramAddress`.
+[[nodiscard]] rom::Result<PlatformTables> readPlatformTables(rom::Bytes overlay, std::uint32_t ramAddress);
+[[nodiscard]] rom::Result<PlatformTables> readPlatformTables(const rom::Image &image);
+// The platform's cell drawn on a 256 x 256 picture, the cell's origin at its middle.
+inline constexpr std::uint32_t kPlatformHalf = 128;
+[[nodiscard]] rom::Result<formats::Image> battlePlatform(const fs::Tree &tree, const PlatformTables &tables,
+														  std::uint8_t kind, std::uint8_t side, std::uint8_t timeIndex = 0);
 
 // Which of a species' sprites: the player's from behind, the other side's from the front.
 struct SpriteChoice {

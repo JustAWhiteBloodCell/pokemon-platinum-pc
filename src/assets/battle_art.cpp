@@ -1,9 +1,11 @@
 #include "assets/battle_art.h"
 
 #include <array>
+#include <optional>
 #include <string>
 
 #include "convert/g2d.h"
+#include "rom/bytes.h"
 
 namespace pt::assets {
 
@@ -37,10 +39,71 @@ constexpr std::string_view kHeights = "poketool/pokegra/height.narc";
 constexpr std::string_view kRises = "poketool/pokegra/poke_yofs.narc";
 
 // Species whose sprites the game takes from pl_otherpoke.narc by form, and Spinda, whose spots are drawn over its
-// sprite by its personality (docs/design/battle-view.md; the list is the explainer's, a `guess` until a run shows each).
+// sprite by its personality (docs/design/battle-view.md; the list is a `guess` until a run shows each).
 constexpr std::array<std::uint16_t, kSpritesNotDrawn> kNotDrawn{201, 327, 351, 386, 412, 413, 421, 422, 423, 479, 487, 492, 493};
 
+constexpr std::string_view kObjects = "battle/graphic/pl_batt_obj.narc";
+
 }  // namespace
+
+Result<PlatformTables> readPlatformTables(rom::Bytes overlay, std::uint32_t ramAddress) {
+	const auto u16At = [&](std::uint32_t address) -> std::optional<std::uint16_t> {
+		if (address < ramAddress || !rom::fits(overlay, address - ramAddress, 2)) {
+			return std::nullopt;
+		}
+		return rom::le16(overlay, address - ramAddress);
+	};
+	PlatformTables out;
+	for (std::size_t k = 0; k < kPlatformKinds; ++k) {
+		for (std::size_t side = 0; side < 2; ++side) {
+			auto v = u16At(kPlatformTilesAddress[side] + static_cast<std::uint32_t>(2 * k));
+			if (!v) {
+				return fail<PlatformTables>("the platform tables lie outside overlay 16");
+			}
+			out.tiles[side][k] = *v;
+		}
+		for (std::size_t t = 0; t < 3; ++t) {
+			auto v = u16At(kPlatformColorsAddress + static_cast<std::uint32_t>(2 * (3 * k + t)));
+			if (!v) {
+				return fail<PlatformTables>("the platform tables lie outside overlay 16");
+			}
+			out.colors[k][t] = *v;
+		}
+	}
+	return out;
+}
+
+Result<PlatformTables> readPlatformTables(const rom::Image &image) {
+	for (const rom::Overlay &overlay : image.overlays()) {
+		if (overlay.id != kBattleOverlay) {
+			continue;
+		}
+		if (overlay.compressed) {
+			return fail<PlatformTables>("overlay 16 is compressed: reading it is not supported");
+		}
+		auto bytes = image.file(overlay.fileId);
+		if (!bytes) {
+			return fail<PlatformTables>("overlay 16: " + bytes.error().message);
+		}
+		return readPlatformTables(*bytes, overlay.ramAddress);
+	}
+	return fail<PlatformTables>("no overlay 16");
+}
+
+Result<formats::Image> battlePlatform(const fs::Tree &tree, const PlatformTables &tables, std::uint8_t kind,
+									  std::uint8_t side, std::uint8_t timeIndex) {
+	if (kind >= kPlatformKinds || side > 1 || timeIndex > 2) {
+		return fail<formats::Image>("platform kind " + std::to_string(kind) + ", side " + std::to_string(side) +
+									", time " + std::to_string(timeIndex) + ": none such");
+	}
+	auto tiles = read2d<formats::g2d::Tiles>(tree, kObjects, tables.tiles[side][kind], formats::g2d::readTiles);
+	auto cells = read2d<formats::g2d::Cells>(tree, kObjects, side == 0 ? 0x80u : 0x83u, formats::g2d::readCells);
+	auto colors = read2d<formats::g2d::Palettes>(tree, kObjects, tables.colors[kind][timeIndex], formats::g2d::readPalettes);
+	if (!tiles || !cells || !colors) {
+		return std::unexpected(!tiles ? tiles.error() : !cells ? cells.error() : colors.error());
+	}
+	return convert::cellImage(*cells, 0, *tiles, *colors, {.half = kPlatformHalf});
+}
 
 Result<formats::Image> battleBackground(const fs::Tree &tree, std::uint16_t background, std::uint8_t timeIndex) {
 	if (background >= kBattleBackgrounds || timeIndex > 2) {

@@ -10,18 +10,28 @@ render::Picture battlePicture(const BattleArt &art) {
 	if (art.background.width == assets::kBattleWidth && art.background.height == assets::kBattleHeight) {
 		std::ranges::copy(art.background.rgba, out.rgba.begin());
 	}
-	for (const std::size_t side : {1u, 0u}) {
-		const assets::PokemonSprite &s = art.sprites[side];
-		const std::int64_t left = kSpriteAt[side][0], top = kSpriteAt[side][1] + std::int64_t{s.height} - s.rise;
-		for (std::uint32_t y = 0; y < s.picture.height; ++y) {
-			for (std::uint32_t x = 0; x < s.picture.width; ++x) {
-				const std::uint8_t *p = &s.picture.rgba[(std::size_t{y} * s.picture.width + x) * 4];
+	const auto paste = [&](const formats::Image &picture, std::int64_t left, std::int64_t top) {
+		for (std::uint32_t y = 0; y < picture.height; ++y) {
+			for (std::uint32_t x = 0; x < picture.width; ++x) {
+				const std::uint8_t *p = &picture.rgba[(std::size_t{y} * picture.width + x) * 4];
 				const std::int64_t sx = left + x, sy = top + y;
 				if (p[3] == 0 || sx < 0 || sy < 0 || sx >= assets::kBattleWidth || sy >= assets::kBattleHeight) {
 					continue;
 				}
 				std::copy(p, p + 4, out.rgba.begin() + static_cast<std::ptrdiff_t>((static_cast<std::size_t>(sy) * assets::kBattleWidth + static_cast<std::size_t>(sx)) * 4));
 			}
+		}
+	};
+	for (const std::size_t side : {1u, 0u}) {
+		const formats::Image &p = art.platforms[side];
+		if (p.rgba.size() == std::size_t{p.width} * p.height * 4) {
+			paste(p, kPlatformAt[side][0] - std::int64_t{p.width / 2}, kPlatformAt[side][1] - std::int64_t{p.height / 2});
+		}
+	}
+	for (const std::size_t side : {1u, 0u}) {
+		const assets::PokemonSprite &s = art.sprites[side];
+		if (s.picture.rgba.size() == std::size_t{s.picture.width} * s.picture.height * 4) {
+			paste(s.picture, kSpriteAt[side][0], kSpriteAt[side][1] + std::int64_t{s.height} - s.rise);
 		}
 	}
 	return out;

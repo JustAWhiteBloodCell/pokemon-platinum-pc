@@ -6,15 +6,17 @@ tiles at 0x10000) and the picture is taken with only BG0 (the 3D layer the Poké
 
 Claims checked, for the battle named (one a run: the emulator opens once a process):
 - BG3's screen is pl_batt_bg member 2; its colours 0-111 are member 0xAC (background 0 by day); its tiles are member
-  3's but for those under the two platforms, which are not in the archive's tiles (O41).
+  3's but for those under the two platforms.
 - Every pixel the engine's sprites cover, from `pt_battle_view --sprites-only`, equals the game's at 5 bits a colour:
   the sprite members species x 6 + 0 (back) and + 3 (front, male or genderless), frame 0, at (24, 73) and (152, 11),
   each lowered by its height less its rise (poke_yofs.narc).
-- The engine's whole picture (`pt_battle_view`) differs from the game's only under the platforms: rows 60 to 160.
+- The engine's whole picture (`pt_battle_view --kind 2`, platforms included: pl_batt_obj members 127 and 130 with
+  cells 0x80 and 0x83 and colours member 1, their cells' origins at (64, 136) and (192, 88)) differs from the game's
+  only in the shadow under the other side's Pokémon: fewer than 200 pixels of one colour, rows 80-95, x 160-223.
 
 Prints one line a claim and exits 1 if any differs. About 40 s, without the JIT.
 usage: run.sh tools/harness/view_battle_picture.py ROM wild|rival PICTURE SPRITES
-  (from pt_battle_view --player 387 --enemy 396 for wild, 390 for rival, without and with --sprites-only)
+  (from pt_battle_view --player 387 --kind 2 --enemy 396 for wild, 390 for rival, without and with --sprites-only)
 """
 import struct
 import sys
@@ -82,8 +84,10 @@ def main() -> int:
 			  f"{name}: the engine's sprites against the game's: {len(covered)} pixels, {len(wrong)} differ {wrong[:4]}")
 		apart = [(x, y) for (x, y), c in full.items() if tuple(v >> 3 for v in c) != game(x, y)]
 		rows = sorted({y for _, y in apart})
-		check(all(60 <= y <= 160 for y in rows),
-			  f"{name}: the whole picture differs in {len(apart)} pixels, in rows {rows[:1]}-{rows[-1:]} (the platforms)")
+		shades = {game(*p) for p in apart}
+		check(len(apart) < 200 and all(80 <= y <= 95 and 160 <= x < 224 for x, y in apart) and len(shades) == 1,
+			  f"{name}: the whole picture differs in {len(apart)} pixels, all of one colour {shades} in rows "
+			  f"{rows[:1]}-{rows[-1:]} under the other side's Pokémon: its shadow, not drawn")
 	return 1 if failed else 0
 
 
