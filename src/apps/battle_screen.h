@@ -57,7 +57,7 @@ struct DrainClock {
 
 // One thing the screen shows for a while.
 struct Beat {
-	enum class Kind : std::uint8_t { Line, Drain, Wait, Exp, Level };
+	enum class Kind : std::uint8_t { Line, Drain, Wait, Exp, Level, SendIn };
 	Kind kind = Kind::Line;
 	std::uint16_t bank = 0, entry = 0;  // Line: the message
 	std::uint8_t side = 0;              // Line: whose name buffer 0 holds; Drain: whose HP
@@ -68,7 +68,18 @@ struct Beat {
 	bool operator==(const Beat &) const = default;
 };
 
-enum class BattleMenu : std::uint8_t { None, Commands, Moves };
+enum class BattleMenu : std::uint8_t { None, Commands, Moves, Members };
+
+// What the screen draws of the player's fighter beyond its battler: its moves' types and full PP, its gender (none:
+// genderless), and its growth rate's totals by level (none: no EXP bar).
+struct FighterLooks {
+	std::array<std::uint8_t, 4> moveTypes{};
+	std::array<std::uint8_t, 4> maxPp{};
+	std::optional<bool> female;
+	std::optional<formats::ExperienceTable> growth;
+	bool traded = false;  // its original trainer is not the player: the boosted experience line
+};
+[[nodiscard]] FighterLooks fighterLooks(const sim::battle::Battler &battler, const sim::battle::Data &data, bool traded);
 
 struct BattleScreen {
 	sim::battle::BattleState shown;            // what is drawn: HP as drained so far
@@ -80,10 +91,18 @@ struct BattleScreen {
 	std::optional<Beat> line;                  // the message the box shows
 	BattleMenu menu = BattleMenu::None;
 	std::uint8_t command = 0, move = 0;        // the cursor: Fight, Bag, Pokémon, Run in rows of two; moves the same
+	std::uint8_t member = 0;                   // the cursor in the members, in rows of two
+	// The player's party as the battle holds it, and the member out; the caller keeps them current. The fighter's
+	// entry is drawn with the battle's HP.
+	std::vector<sim::battle::Battler> party;
+	std::uint8_t fighting = 0;
+	bool mustSwitch = false;                   // the fighter fainted: the members, with no way back, until one is sent
+	std::optional<sim::battle::Battler> coming;  // the member a SendIn beat brings out, and how it looks
+	FighterLooks comingLooks;
 	bool notice = false;                       // the box says a command is not there yet
 	bool ending = false;                       // the battle is over once the beats are shown
 	bool done = false;                         // and they are
-	// From the ROM's data at the start: the player's moves' types and full PP, each side's gender (none: genderless).
+	// From the ROM's data: the player's moves' types and full PP, each side's gender (none: genderless).
 	std::array<std::uint8_t, 4> moveTypes{};
 	std::array<std::uint8_t, 4> maxPp{};
 	std::array<std::optional<bool>, 2> female{};
@@ -91,6 +110,9 @@ struct BattleScreen {
 	std::uint32_t exp = 0;
 	std::optional<formats::ExperienceTable> growth;
 	bool traded = false;  // its original trainer is not the player: the boosted experience line
+
+	// Takes the looks of the fighter in shown.battlers[0], its experience drawn as it has.
+	void look(const FighterLooks &looks);
 };
 
 // A battler's gender by its species' ratio and its personality's low byte (battle-view.md, Playing): none for 255,
@@ -105,6 +127,10 @@ struct BattleScreen {
 																const Pacing &pacing, const DrainClock &clock = {});
 // A Fast drain's bar as at `clock.now`, for a picture between steps; the drain still ends in a step.
 void showDrain(BattleScreen &screen, const DrainClock &clock);
+// A switch to party member `member`, before the turn it takes is played: unless the fighter fainted, the fighter is
+// called back; then the member comes out (a SendIn beat) and its line. `looks` is the member's.
+void playSwitch(BattleScreen &screen, std::uint8_t member, const FighterLooks &looks, const BattleText &text,
+				const Pacing &pacing);
 // The turn just played, as beats: each move's message, its HP drain, a critical hit, its effectiveness or a miss, a
 // faint; after a win, the experience gained, the EXP bar filling and each level reached; then the menu, or the end of
 // the battle by `outcome`. `after` is the battle after the turn, none if it ended.
@@ -158,6 +184,8 @@ private:
 	DrainClock drain_{.mode = HpDrain::Fast};
 	std::optional<BattleScreen> screen_;
 	BattleArt art_;
+	std::uint16_t spriteSpecies_ = 0;  // the player's sprite in art_
+	std::optional<bool> spriteFemale_;
 	render::Picture drawn_;
 	std::shared_ptr<const render::Texture> texture_;
 	// Textures replaced in this picture and the one before: the device may still read them.

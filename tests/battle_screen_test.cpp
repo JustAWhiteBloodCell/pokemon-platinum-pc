@@ -1,6 +1,6 @@
 // The battle screen in play (docs/design/battle-view.md, Playing): the opening, the menu's choices, a turn's beats and
 // the HP drain's pace, on synthetic data; with PT_ROM, the banks it reads, and a wild battle from Route 201's grass
-// played start to end through the menu.
+// played start to end through the menu, and one where the lead faints and the next member is sent in.
 
 #include <cstdio>
 #include <algorithm>
@@ -223,6 +223,69 @@ void turn() {
 	PT_CHECK(r.beats.size() == 1 && r.beats[0].entry == 781 && r.ending);
 }
 
+// The members' menu, a switch's beats and the fighter drawn after it; and the menu that stays after a faint.
+void switching() {
+	const apps::Pacing pacing;
+	const auto d = data();
+	const auto start = battle(sim::battle::Kind::Wild);
+	apps::BattleScreen s = apps::openBattle(start, d, text(), pacing);
+	(void)runBeats(s, pacing);
+	s.party = {start.battlers[0], start.battlers[0], start.battlers[1]};
+	s.party[1].hp = 0;
+	s.party[2].hp = 9;
+	s.command = 2;
+	(void)apps::stepBattleScreen(s, press({Action::Confirm}), pacing);
+	PT_CHECK(s.menu == apps::BattleMenu::Members && s.member == 0);
+	PT_CHECK(!apps::stepBattleScreen(s, press({Action::Confirm}), pacing));  // the member already out
+	(void)apps::stepBattleScreen(s, press({Action::Right}), pacing);
+	PT_CHECK(s.member == 1 && !apps::stepBattleScreen(s, press({Action::Confirm}), pacing));  // fainted
+	(void)apps::stepBattleScreen(s, press({Action::Down}), pacing);
+	PT_CHECK(s.member == 1);  // no member 3
+	(void)apps::stepBattleScreen(s, press({Action::Left}), pacing);
+	(void)apps::stepBattleScreen(s, press({Action::Down}), pacing);
+	auto sw = apps::stepBattleScreen(s, press({Action::Confirm}), pacing);
+	PT_CHECK(sw && sw->kind == sim::wild::Choice::Kind::Switch && sw->member == 2 && s.menu == apps::BattleMenu::None);
+
+	apps::playSwitch(s, 2, apps::fighterLooks(s.party[2], d, true), text(), pacing);
+	sim::battle::Turn turn;
+	turn.actions = {{.battler = 1, .slot = 0, .move = 33, .hit = true, .damage = 4}};
+	auto after = start;
+	after.battlers[0] = s.party[2];
+	after.battlers[0].hp = 5;
+	apps::playTurn(s, turn, after, std::nullopt, d, text(), pacing);
+	PT_CHECK(s.beats.size() >= 6 && s.beats[0].entry == 985 && s.beats[1].kind == Beat::Kind::SendIn &&
+			 s.beats[2].entry == 979 && s.beats[3].frames == pacing.sendOut && s.beats[5].kind == Beat::Kind::Drain &&
+			 s.beats[5].side == 0 && s.beats[5].hp == 5);
+	PT_CHECK(s.shown.battlers[0].species == 387 && s.coming && s.coming->hp == 9);
+	while (!s.beats.empty() && s.beats.front().kind != Beat::Kind::SendIn) {
+		(void)apps::stepBattleScreen(s, {}, pacing);
+	}
+	(void)apps::stepBattleScreen(s, {}, pacing);
+	PT_CHECK(s.shown.battlers[0].species == 396 && s.shown.battlers[0].hp == 9 && !s.coming && s.traded &&
+			 s.female[0] == true && s.maxPp[1] == 40);
+	(void)runBeats(s, pacing);
+	PT_CHECK(s.menu == apps::BattleMenu::Commands && s.shown.battlers[0].hp == 5);
+
+	// After a faint: the members, with no way back; the member comes out with no call back.
+	s.menu = apps::BattleMenu::None;
+	s.mustSwitch = true;
+	s.fighting = 2;
+	(void)runBeats(s, pacing);
+	PT_CHECK(s.menu == apps::BattleMenu::Members && s.member == 2);
+	(void)apps::stepBattleScreen(s, press({Action::Cancel}), pacing);
+	PT_CHECK(s.menu == apps::BattleMenu::Members);
+	s.party[0].hp = 3;
+	apps::playSwitch(s, 0, apps::fighterLooks(s.party[0], d, false), text(), pacing);
+	PT_CHECK(!s.mustSwitch && s.beats.size() == 3 && s.beats[0].kind == Beat::Kind::SendIn);
+
+	// A trainer's battle: no switch from the menu.
+	apps::BattleScreen t = apps::openBattle(battle(sim::battle::Kind::Trainer), d, text(), pacing);
+	(void)runBeats(t, pacing);
+	t.command = 2;
+	(void)apps::stepBattleScreen(t, press({Action::Confirm}), pacing);
+	PT_CHECK(t.menu == apps::BattleMenu::Commands && t.notice);
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -331,6 +394,61 @@ std::vector<std::uint8_t> playFromGrass(const rom::Image &image, const fs::Tree 
 	return g.save();
 }
 
+// The same grass with a lead that cannot hurt the foe and has 1 HP: it faints, the members' menu comes up with no way
+// back, the second member is sent in and wins.
+void faintThenSwitch(const rom::Image &image, const fs::Tree &tree, const render::Device &device) {
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 342;
+	options.at = std::array<std::int32_t, 2>{115, 854};
+	options.facing = sim::Facing::Right;
+	const sim::battle::Battler lead{.species = 387, .level = 6, .attack = 14, .defence = 13, .speed = 9, .spAttack = 11,
+									.spDefence = 13, .hp = 1, .maxHp = 23, .moves = {45, 0, 0, 0}, .pp = {40, 0, 0, 0}};
+	const sim::battle::Battler second{.species = 390, .level = 30, .attack = 80, .defence = 60, .speed = 70, .spAttack = 60,
+									  .spDefence = 60, .hp = 90, .maxHp = 90, .moves = {33, 0, 0, 0}, .pp = {35, 0, 0, 0}};
+	options.party = {lead, second};
+	auto made = apps::Game::create(image, options);
+	auto play = apps::BattlePlay::create(image, tree);
+	PT_CHECK(made.has_value() && play.has_value());
+	if (!made || !play) {
+		return;
+	}
+	apps::Game &g = **made;
+	g.pin({.field = 0x23C4E90Au, .battleSeed = 0x310CFF19u, .steps = 5});
+	for (int frames = 0; frames < 60 && !play->active(g); ++frames) {
+		PT_CHECK(g.step({.dx = 1}));
+	}
+	PT_CHECK(play->active(g));
+	play->setDrain(apps::HpDrain::Game, 0);
+	std::vector<std::uint16_t> lines;
+	bool asked = false, drawnRight = false;
+	for (int frames = 0; frames < 40000 && play->active(g); ++frames) {
+		PT_CHECK(play->step(g, {}).has_value());
+		if (!play->screen()) {
+			break;
+		}
+		const auto &screen = *play->screen();
+		if (screen.line && (lines.empty() || lines.back() != screen.line->entry)) {
+			lines.push_back(screen.line->entry);
+		}
+		if (screen.menu == apps::BattleMenu::Members && !asked) {
+			asked = true;
+			drawnRight = drawnAsPicture(*play, device);
+			PT_CHECK(screen.mustSwitch && sim::wild::waiting(g.wild()));
+			PT_CHECK(play->step(g, press({Action::Cancel})).has_value() && play->screen()->menu == apps::BattleMenu::Members);
+			PT_CHECK(play->step(g, press({Action::Right})).has_value());
+			PT_CHECK(play->step(g, press({Action::Confirm})).has_value());
+		} else if (screen.menu != apps::BattleMenu::None && screen.menu != apps::BattleMenu::Members) {
+			PT_CHECK(play->step(g, press({Action::Confirm})).has_value());
+		}
+	}
+	PT_CHECK(asked && drawnRight);
+	PT_CHECK(!play->active(g) && g.wild().last == sim::wild::Outcome::Won && g.wild().fighting == 1);
+	PT_CHECK(g.wild().party[0].hp == 0 && g.wild().party[1].hp > 0);
+	PT_CHECK(std::ranges::count(lines, std::uint16_t{979}) == 2 && std::ranges::count(lines, std::uint16_t{985}) == 0);
+	std::printf("battle_screen_test: the lead fainted and the second member won, %zu lines\n", lines.size());
+}
+
 void playersGame() {
 	const char *path = std::getenv("PT_ROM");
 	auto image = path != nullptr ? rom::Image::load(path) : std::unexpected(rom::Error{"PT_ROM not set"});
@@ -342,6 +460,7 @@ void playersGame() {
 		const auto game = playFromGrass(*image, tree, **device, apps::HpDrain::Game);
 		const auto fast = playFromGrass(*image, tree, **device, apps::HpDrain::Fast);
 		PT_CHECK(!game.empty() && game == fast);
+		faintThenSwitch(*image, tree, **device);
 	}
 }
 
@@ -351,6 +470,7 @@ int main() {
 	opening();
 	menu();
 	turn();
+	switching();
 	playersRom();
 	playersGame();
 	return test::finish("battle_screen_test");

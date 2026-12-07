@@ -124,9 +124,23 @@ are not run (`apps::Pacing` holds these numbers).
 The command menu is drawn on the one screen, as pc.md R2 and R3 ask: the four commands (bank 368, 924-927) in two
 rows over the message box's right part; the first opens the four moves over the whole box, with the cursor's PP
 (938 and 937) and its type's name (bank 624); Cancel goes back. The panels use the message box's frame tiles; the
-DS's lower-screen art is not used. The bag and the party say they are not there yet. Running from a trainer shows the line
+DS's lower-screen art is not used. The bag says it is not there yet. Running from a trainer shows the line
 that refuses it (793). A move with no PP cannot be chosen. The menu takes Up, Down, Left, Right,
-Confirm and Cancel from the player's bindings, keyboard or pad. In play the battle's place is not known, so the
+Confirm and Cancel from the player's bindings, keyboard or pad.
+
+**Switching** (`sim::wild`'s Switch, [battle.md](../re/battle.md), Switching). In a wild battle the third command
+opens the party's members over the message box and the field above it, two to a row: each one's name and its HP over
+its full HP. Confirm on a member who can fight and is not out sends a Switch; Cancel goes back to the commands. The
+screen then calls the fighter back (bank 368, 985, its name), brings the member out with the sending-out line (979)
+and its wait, and plays the turn the switch took, the foe's move against the newcomer. When the fighter faints and
+another member can fight, the battle waits (`wild::waiting`): after the turn's beats the members come up with no way
+back, and the chosen one comes out with no call back. The members' list is our own one-screen form of the DS's
+lower-screen party list, which is not drawn. Not played (O41): the game's question before that list after a faint, and
+its other way, fleeing; which of the five call-back lines (984-988) the game picks, the engine always showing 985
+(`guess`: the lines read from bank 368, the rule not looked at); the call back's and the sending out's animations; and
+the lines of the experience the other members that took part get (`Turn::gains`), which the battle gives them all the
+same. `battle_screen_test` checks the menu and the beats on synthetic data, and plays the grass battle with a lead at 1
+HP that cannot hurt the foe: it faints, the members come up, the second member comes out and wins. In play the battle's place is not known, so the
 background is 0 and the platforms kind 2 (O41). `battle_screen_test` plays a battle from Route 201's grass start to
 end through the menu, and checks that the drawn scene is the screen's picture pixel for pixel.
 
