@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 22;
+constexpr std::uint32_t kVersion = 23;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -157,6 +157,10 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	for (const std::uint16_t v : s.cries) {
 		put(out, v, 2);
 	}
+	put(out, s.removed.size(), 4);
+	for (const std::uint16_t id : s.removed) {
+		put(out, id, 2);
+	}
 	put(out, s.items.size(), 4);
 	for (const ItemChange &c : s.items) {
 		put(out, c.item, 2);
@@ -292,6 +296,13 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	}
 	for (std::uint64_t i = 0; i < cries && !r.past; ++i) {
 		s.cries.push_back(static_cast<std::uint16_t>(r.get(2)));
+	}
+	const auto removed = r.get(4);
+	if (removed > kMostSounds) {
+		return fail(std::format("the script state has {} people to remove", removed));
+	}
+	for (std::uint64_t i = 0; i < removed && !r.past; ++i) {
+		s.removed.push_back(static_cast<std::uint16_t>(r.get(2)));
 	}
 	const auto items = r.get(4);
 	if (items > kMostSounds) {

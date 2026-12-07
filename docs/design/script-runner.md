@@ -75,7 +75,7 @@ world stays in Lua until the world it drives is C++.
 
 ## Coverage
 
-The meanings in C++ today: commands 2, 17, 18, 22, 26-32, 35-42, 44, 49, 52, 73, 75, 76, 77, 78, 79, 96, 97, 104, 123, 124, 125, 126, 127, 128, 205, 206, 51, 54, 56, 3, 53, 57, 58, 59, 62, 105, 188, 189, 203, 204, 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 334, 347, 410, 513, 523, 571, 672, 20, 21, 94, 95 and 685. Command 73 asks for a sound: the
+The meanings in C++ today: commands 2, 17, 18, 22, 26-32, 35-42, 44, 49, 52, 73, 75, 76, 77, 78, 79, 96, 97, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 51, 54, 56, 3, 53, 57, 58, 59, 62, 105, 188, 189, 203, 204, 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 334, 347, 410, 513, 523, 571, 672, 20, 21, 94, 95 and 685. Command 73 asks for a sound: the
 number goes to `ScriptState::sounds`, saved with the state, for whoever plays sounds to take each frame. Command 44
 sets `ScriptState::message` to message *n* of the context's bank and waits until the message is out; 49 waits for a
 press; 52 closes the box (clears the message) and goes on. 96 sets `held` and waits until no one is mid-step (the
@@ -110,6 +110,10 @@ requests and lowers the count as each list ends (field-movement.md). 95 waits (`
 and goes on at its next frame, where the game took 3 in the run (O40). The ROM pass of `script_test` has no field: it
 counts each movement done at once. A zone's own number for 20 is an error: the
 state does not know the zone's file.
+
+101 asks `Input::flagOf` for the event flag of the person present with its id; when there is one it sets the flag
+and adds the id to `ScriptState::removed`, which the field's `follow` takes, removing the first person present with
+that id (game-scripts.md, Command 101). Play answers from the field's people (`sim::flagOf`).
 
 The bag's commands ask the runner's input: 123 and 125 call `Input::itemRoom` (item, n) and 124 and 126
 `Input::itemCount` (the count in the first slot of the item's own pocket, none if no slot holds it), and each writes 1

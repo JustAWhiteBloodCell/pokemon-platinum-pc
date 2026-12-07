@@ -22,6 +22,8 @@ using Files = std::function<rom::Result<rom::Bytes>(std::uint16_t file)>;
 
 // The movement code of the person present with local id `id`, or none if no one is (command 685).
 using MovementOf = std::function<std::optional<std::uint16_t>(std::uint16_t id)>;
+// The event flag of the person present with local id `id`, or none if no one is (command 101).
+using FlagOf = std::function<std::optional<std::uint16_t>(std::uint16_t id)>;
 // The entry of the trainers' message bank holding trainer `trainer`'s line of kind `kind`, none if they have no such
 // line (command 230; trtblofs.narc and trtbl.narc).
 using TrainerText = std::function<std::optional<std::uint16_t>(std::uint16_t trainer, std::uint16_t kind)>;
@@ -80,6 +82,7 @@ struct Input {
 	// The bag, asked by 123-126; empty where no bag is given, and they then fail.
 	ItemCount itemCount = {};
 	ItemRoom itemRoom = {};
+	FlagOf flagOf = {};  // asked by 101; empty where no field is, and 101 then fails
 	ItemPocket itemPocket = {};  // asked by 128; empty where no item data is given, and 128 then fails
 };
 

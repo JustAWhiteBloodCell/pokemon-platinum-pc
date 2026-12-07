@@ -3,6 +3,7 @@
 // rules. The timings are the rules' own (scripts/field/timing.lua) and are read from the state, never assumed here.
 // With PT_ROM set, the ROM's warps are checked against their grids and the player walks on a real zone.
 
+#include <algorithm>
 #include <cstdlib>
 #include <string>
 #include <vector>
@@ -174,6 +175,8 @@ void people() {
 	auto hid = r.state;
 	hid.people[0].hidden = true;
 	PT_CHECK(!sim::movementOf(hid, 4));
+	// 101's lookup: a person's event flag by local id, none for an id no one has or a hidden person.
+	PT_CHECK(sim::flagOf(r.state, 4) == a.flag && !sim::flagOf(r.state, 77) && !sim::flagOf(hid, 4));
 	const auto drawn = sim::position(a);
 	PT_CHECK(drawn[0] == fx(7 * 16 + 8) && drawn[2] == fx(7 * 16 + 8));
 
@@ -292,6 +295,13 @@ void settlesTheTalker() {
 	scripts.turnPlayer = 3;
 	r.world.follow(r.state, scripts);
 	PT_CHECK(r.state.facing == Facing::Right && !scripts.turnPlayer);
+	// 101: the first person present with each id removed goes; an id no one has changes nothing.
+	const auto first = r.state.people[0].id;
+	const auto count = r.state.people.size();
+	scripts.removed = {77, first};
+	r.world.follow(r.state, scripts);
+	PT_CHECK(r.state.people.size() == count - 1 && scripts.removed.empty());
+	PT_CHECK(std::ranges::none_of(r.state.people, [&](const sim::Person &p) { return p.index == 0; }));
 }
 
 void turnsThenWalks() {

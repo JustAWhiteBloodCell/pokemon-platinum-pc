@@ -34,6 +34,7 @@ struct Person {
 	std::uint16_t index = 0;  // in the zone's event file
 	std::uint16_t id = 0;     // the event's id, what scripts name the person by (events.md)
 	std::uint16_t look = 0;   // which character (looks.md), resolved: never a look that names a variable
+	std::uint16_t flag = 0;   // the event's flag: set, the person is not placed; 101 sets it as it removes them
 	std::uint16_t movement = 0;  // the event's word 4, which the game keeps in the person's record (+0x14) for 685
 	std::int32_t x = 0, z = 0;  // tile on the zone's grid
 	std::int32_t y = 0;         // height, 20.12 fixed point
@@ -78,6 +79,8 @@ struct FieldState {
 // The movement code of the person present with local id `id` (command 685): the first placed person with that id who
 // is not hidden by a script, or the player (id 255, whose record holds 1); none otherwise.
 std::optional<std::uint16_t> movementOf(const FieldState &state, std::uint16_t id);
+// The event flag of the first person present with local id `id`, not hidden; none if no one is (command 101).
+std::optional<std::uint16_t> flagOf(const FieldState &state, std::uint16_t id);
 
 // What the player holds during one step.
 struct FieldInput {

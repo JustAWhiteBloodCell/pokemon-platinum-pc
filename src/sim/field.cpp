@@ -16,12 +16,12 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'F', 'S'};
-constexpr std::uint32_t kVersion = 6;
+constexpr std::uint32_t kVersion = 7;
 // The player's local id: the first record, before the people's (game-scripts.md, 685).
 constexpr std::uint16_t kPlayerId = 255;
 // The player's part, then a count of people, each kPersonSize bytes, then the checksum.
 constexpr std::size_t kSize = 4 + 4 + 2 + 4 + 4 + 4 + 1 + 1 + 2 + 2 + 1 + 8 + 1 + 2;
-constexpr std::size_t kPersonSize = 2 + 2 + 2 + 2 + 4 + 4 + 4 + 1 + 1 + 2 + 2 + 1 + 1;
+constexpr std::size_t kPersonSize = 2 + 2 + 2 + 2 + 2 + 4 + 4 + 4 + 1 + 1 + 2 + 2 + 1 + 1;
 constexpr std::uint64_t kMostCycle = 31;
 // More people than this in a save is damage: an event file holds at most a few dozen.
 constexpr std::size_t kMostPeople = 1024;
@@ -205,6 +205,7 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 		put(out, p.index, 2);
 		put(out, p.id, 2);
 		put(out, p.look, 2);
+		put(out, p.flag, 2);
 		put(out, p.movement, 2);
 		put(out, static_cast<std::uint32_t>(p.x), 4);
 		put(out, static_cast<std::uint32_t>(p.z), 4);
@@ -277,6 +278,7 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 		p.index = static_cast<std::uint16_t>(get(bytes, at, 2));
 		p.id = static_cast<std::uint16_t>(get(bytes, at, 2));
 		p.look = static_cast<std::uint16_t>(get(bytes, at, 2));
+		p.flag = static_cast<std::uint16_t>(get(bytes, at, 2));
 		p.movement = static_cast<std::uint16_t>(get(bytes, at, 2));
 		p.x = static_cast<std::int32_t>(get(bytes, at, 4));
 		p.z = static_cast<std::int32_t>(get(bytes, at, 4));
@@ -561,6 +563,7 @@ Result<std::vector<Person>> FieldWorld::people(std::uint16_t zone, const script:
 		Person p;
 		p.index = static_cast<std::uint16_t>(i);
 		p.id = e.id;
+		p.flag = e.flag;
 		p.look = e.look;
 		p.movement = e.movement;
 		if (e.look >= kFirstVariableLook && e.look <= kLastVariableLook) {
@@ -648,6 +651,15 @@ Result<Field> Field::compile(std::span<const lua::Source> sources, FieldWorld &w
 
 Result<FieldState> Field::step(const FieldState &state, const FieldInput &input) {
 	return step(state, input, script::ScriptState{});
+}
+
+std::optional<std::uint16_t> flagOf(const FieldState &state, std::uint16_t id) {
+	for (const Person &p : state.people) {
+		if (p.id == id && !p.hidden) {
+			return p.flag;
+		}
+	}
+	return std::nullopt;
 }
 
 std::optional<std::uint16_t> movementOf(const FieldState &state, std::uint16_t id) {
@@ -786,6 +798,14 @@ void FieldWorld::follow(FieldState &state, script::ScriptState &scripts) const {
 		}
 	}
 	scripts.settleTalker = false;
+	// 101's removals (game-scripts.md, Command 101): the first person present with the id goes.
+	for (const std::uint16_t id : scripts.removed) {
+		const auto gone = std::ranges::find_if(state.people, [id](const Person &p) { return p.id == id && !p.hidden; });
+		if (gone != state.people.end()) {
+			state.people.erase(gone);
+		}
+	}
+	scripts.removed.clear();
 	if (scripts.turnPlayer) {
 		state.facing = static_cast<Facing>(*scripts.turnPlayer);
 		scripts.turnPlayer.reset();

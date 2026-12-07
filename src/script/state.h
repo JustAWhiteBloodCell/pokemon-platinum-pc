@@ -166,6 +166,8 @@ struct ScriptState {
 	std::vector<std::uint16_t> sounds;
 	// Cries the scripts asked for (command 76), by species, until whoever plays them takes them.
 	std::vector<std::uint16_t> cries;
+	// Local ids of people 101 removed, for the field to take away.
+	std::vector<std::uint16_t> removed;
 	// Changes to the bag (123, 124), in order, until whoever keeps the bag applies them; the bag's answers see them.
 	std::vector<ItemChange> items;
 	// The message the scripts last asked for (command 44), for the message box to show.

@@ -18,7 +18,7 @@ inline constexpr std::uint16_t showMessage = 44;
 inline constexpr std::uint16_t playCry = 76;
 inline constexpr std::uint16_t waitPress = 49;
 inline constexpr std::uint16_t closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, countDown = 3, changePlayer = 203, applyPlayer = 204,
-						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
+						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, removePerson = 101, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
 						waitFade = 189;
 inline constexpr std::uint16_t holdPeople = 96;
 inline constexpr std::uint16_t releasePeople = 97;
@@ -653,6 +653,24 @@ Commands Commands::engine() {
 		}
 		return static_cast<std::uint16_t>(*held && **held >= asked->second);
 	}));
+	// 101 (game-scripts.md, Command 101): the person present with that id (a value) has their flag set and goes; an id
+	// no one has changes nothing.
+	c.set(id::removePerson, [](Machine &m) -> Result<Flow> {
+		auto who = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+		if (!who) {
+			return std::unexpected(who.error());
+		}
+		if (!m.input().flagOf) {
+			return fail("101 asks for the people, and no field is given here");
+		}
+		if (const auto flag = m.input().flagOf(*who)) {
+			if (auto set = setFlag(m.state(), *flag, true); !set) {
+				return fail(std::format("101: {}", set.error().message));
+			}
+			m.state().removed.push_back(*who);
+		}
+		return Flow::Continue;
+	});
 	// 127 and 128 (game-scripts.md, Commands 127 and 128): an item, a value.
 	c.set(id::isMachine, given(127, [](Machine &m) -> Result<std::uint16_t> {
 		constexpr std::uint16_t firstMachine = 328, lastMachine = 427;

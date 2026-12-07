@@ -506,6 +506,7 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 	told.badges = wild_.badges;
 	told.hatched = static_cast<std::uint8_t>(wild_.party.size());  // no eggs are played yet
 	told.zone = state.zone;
+	told.flagOf = [&](std::uint16_t id) { return sim::flagOf(state, id); };
 	told.soundOf = soundOf_;
 	told.cryOf = cryOf_;
 	giveBag(told, wild_.bag, wildWorld_->itemPockets);
