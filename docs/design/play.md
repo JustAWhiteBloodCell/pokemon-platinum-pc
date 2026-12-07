@@ -190,8 +190,9 @@ the buffers' text when the message is shown (`MessageBox::buffers`, taken again 
 the scripts mark with the player's name (command 205) holds `PlayOptions::playerName`, from the save's block 0 +
 0x68 (`startFromSave`, which also gives the scripts the player's gender from 0x80), and one marked with the rival's
 (command 206) holds `PlayOptions::rivalName`, from block 0 + 0x27E8. A buffer marked by 207 or 220 holds the
-letters of its entry of bank 553 or 412 (the species' name), and one marked by 213 its value in decimal digits
-(game-scripts.md, Commands 207, 220 and 213). Colours: the colour command (0xFF00) draws
+letters of its entry of bank 553 or 412 (the species' name), one marked by 213 its value in decimal digits, and
+one marked by 214 the nickname of that party member, up to its 0xFFFF (game-scripts.md, Commands 207, 220 and 213,
+Commands 154, 214 and 197). The scripts get each party member's species and four moves. Colours: the colour command (0xFF00) draws
 the letters after it in the window's colours 2p+1 and 2p+2, and 255 goes back to 1 and 2, as the signboard does
 (field-menus.md). `confirmed` on the starter screen's question, whose species is red in the game's picture and the
 engine's ([starter-screen.md](starter-screen.md), Checked). `PlayDrawing` puts the picture at the bottom of the screen, a textured quad

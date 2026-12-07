@@ -681,6 +681,22 @@ void talking(const rom::Image &image, apps::PlayOptions options) {
 			const std::vector<std::uint8_t> bytes = (*game)->save();
 			PT_CHECK((*game)->load(bytes).has_value() && has(**game));
 		}
+		// 214's mark: party member 0's nickname, up to its 0xFFFF.
+		sim::battle::Battler member{};
+		member.species = 387;
+		member.nickname.fill(0xFFFF);
+		member.nickname[0] = 0x12E;
+		member.nickname[1] = 0x12F;
+		named.party = {member};
+		named.scripts.buffers[5] = script::Text::MemberName;
+		named.scripts.bufferValues[5] = 0;
+		auto withMember = apps::Game::create(image, named);
+		PT_CHECK(withMember && (*withMember)->step({}, true).has_value());
+		for (int k = 0; withMember && k < 60 && !(*withMember)->box().shown; ++k) {
+			PT_CHECK((*withMember)->step({}).has_value());
+		}
+		PT_CHECK(withMember && (*withMember)->box().shown &&
+				 (*withMember)->box().buffers[5] == (std::vector<std::uint16_t>{0x12E, 0x12F}));
 	}
 	options.rivalName = apps::PlayOptions::filledName();
 	options.rivalName[0] = 0x131;

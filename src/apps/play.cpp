@@ -532,16 +532,20 @@ rom::Result<MessageBuffers> Game::buffersOf(const script::ScriptState &scripts) 
 			}
 			continue;
 		}
-		const auto *name = kind == script::Text::PlayerName  ? &playerName_
-						   : kind == script::Text::RivalName ? &rivalName_
-															 : nullptr;
-		if (name != nullptr) {
-			for (const std::uint16_t code : *name) {
-				if (code == 0xFFFF) {
-					break;
-				}
-				out[n].push_back(code);
+		const std::uint16_t slot = scripts.bufferValues[n];
+		if (kind == script::Text::MemberName && slot >= wild_.party.size()) {
+			return std::unexpected(Error{std::format("message buffer {}: no party member {}", n, slot)});
+		}
+		const std::span<const std::uint16_t> name =
+			kind == script::Text::PlayerName   ? std::span<const std::uint16_t>(playerName_)
+			: kind == script::Text::RivalName  ? std::span<const std::uint16_t>(rivalName_)
+			: kind == script::Text::MemberName ? std::span<const std::uint16_t>(wild_.party[slot].nickname)
+											   : std::span<const std::uint16_t>();
+		for (const std::uint16_t code : name) {
+			if (code == 0xFFFF) {
+				break;
 			}
+			out[n].push_back(code);
 		}
 	}
 	return out;
@@ -604,8 +608,10 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 	told.badges = wild_.badges;
 	told.hatched = static_cast<std::uint8_t>(wild_.party.size());  // no eggs are played yet
 	told.partySpecies.emplace();
+	told.partyMoves.emplace();
 	for (const sim::battle::Battler &b : wild_.party) {
 		told.partySpecies->push_back(b.species);  // no eggs are played yet
+		told.partyMoves->push_back(b.moves);
 	}
 	std::uint16_t seen = 0;
 	for (std::size_t s = 1; s < regionalDex_.size(); ++s) {

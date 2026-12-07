@@ -821,7 +821,8 @@ command.
 154 and 214 go on in their own frame. The engine answers 154 from `Input::partyMoves` and `partySpecies` (an egg is
 species 0) and fails with no moves given; 214 puts `Text::MemberName` with the slot in the buffer; 197 keeps
 `ScriptState::cutIn` (slot, species, frames) for whoever draws it, asks for the cry at frame `cutInCryFrame` and holds
-its script `cutInFrames`. 214 and 197 fail on a slot past the party.
+its script `cutInFrames`. 214 and 197 fail on a slot past the party. Play gives the played party's moves and shows
+the member's nickname for 214's buffer.
 
 **Commands 305-308: the Pokétch** (`confirmed` by `tools/harness/script_watch.py`, from the test-bed script, reading
 save section 5 at block 0 + 0x1160, RAM 0x0227F310, after each run; the explainer named the routines and the layout).
