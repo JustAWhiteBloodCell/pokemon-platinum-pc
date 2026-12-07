@@ -569,6 +569,28 @@ void itemPockets() {
 }  // namespace
 
 // A catch's terrain (saves.md, A caught Pokémon's entry): the behaviours with their own, water, then the background's.
+// The play time (saves.md): 5,983 frames are 100 s and 59,826 are 1,000 s, as in the harness; it stops at 999:59:59.
+void playTime() {
+	wild::PlayTime t;
+	wild::advance(t, 5983);
+	PT_CHECK(t.hours == 0 && t.minutes == 1 && t.seconds == 40);
+	wild::advance(t, 59826);
+	PT_CHECK(t.hours == 0 && t.minutes == 18 && t.seconds == 20);
+	wild::PlayTime u;
+	for (int i = 0; i < 5983; ++i)
+		wild::advance(u, 1);
+	PT_CHECK(u.seconds == 40 && u.minutes == 1);
+	wild::PlayTime last{999, 59, 58, 0};
+	wild::advance(last, 300);
+	PT_CHECK(last.hours == 999 && last.minutes == 59 && last.seconds == 59);
+	wild::State s;
+	s.playTime = {12, 34, 56, 1234};
+	auto back = wild::load(wild::save(s));
+	PT_CHECK(back && back->playTime == s.playTime);
+	s.playTime.cycles = wild::cyclesPerSecond;
+	PT_CHECK(!wild::load(wild::save(s)));
+}
+
 void terrains() {
 	wild::World w;
 	w.tiles[0x50] = wild::waterBit;
@@ -582,6 +604,7 @@ void terrains() {
 
 int main() {
 	terrains();
+	playTime();
 	tiles();
 	meeting();
 	turnsAndReturn();

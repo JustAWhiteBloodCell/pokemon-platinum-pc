@@ -48,7 +48,7 @@ Result<battle::Battler> fighterOf(const battle::Battler &member, const World &wo
 }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'W', 'S'};
-constexpr std::uint32_t kVersion = 14;
+constexpr std::uint32_t kVersion = 15;
 
 void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes) {
 	for (int i = 0; i < bytes; ++i) {
@@ -188,6 +188,25 @@ void markDex(DexBits &bits, std::uint16_t species) {
 }
 
 }  // namespace
+
+void advance(PlayTime &time, std::uint32_t frames) {
+	std::uint64_t cycles = time.cycles + std::uint64_t{cyclesPerFrame} * frames;
+	for (; cycles >= cyclesPerSecond; cycles -= cyclesPerSecond) {
+		if (time.hours >= 999 && time.minutes >= 59 && time.seconds >= 59) {
+			continue;
+		}
+		if (++time.seconds < 60) {
+			continue;
+		}
+		time.seconds = 0;
+		if (++time.minutes < 60) {
+			continue;
+		}
+		time.minutes = 0;
+		++time.hours;
+	}
+	time.cycles = static_cast<std::uint32_t>(cycles);
+}
 
 std::optional<std::uint8_t> terrainOf(const World &world, std::uint8_t behaviour, std::uint8_t background) {
 	switch (behaviour) {
@@ -661,6 +680,10 @@ std::vector<std::uint8_t> save(const State &s) {
 			put(out, b, 1);
 		}
 	}
+	put(out, s.playTime.hours, 2);
+	put(out, s.playTime.minutes, 1);
+	put(out, s.playTime.seconds, 1);
+	put(out, s.playTime.cycles, 4);
 	put(out, s.battlePlace, 1);
 	put(out, s.battleTerrain ? 1 : 0, 1);
 	put(out, s.battleTerrain.value_or(0), 1);
@@ -776,6 +799,13 @@ Result<State> load(std::span<const std::uint8_t> bytes) {
 		for (std::uint8_t &b : *bits) {
 			b = static_cast<std::uint8_t>(r.get(1));
 		}
+	}
+	s.playTime.hours = static_cast<std::uint16_t>(r.get(2));
+	s.playTime.minutes = static_cast<std::uint8_t>(r.get(1));
+	s.playTime.seconds = static_cast<std::uint8_t>(r.get(1));
+	s.playTime.cycles = static_cast<std::uint32_t>(r.get(4));
+	if (s.playTime.cycles >= cyclesPerSecond) {
+		return fail("the wild state's play time has a second's cycles or more");
 	}
 	s.battlePlace = static_cast<std::uint8_t>(r.get(1));
 	const auto battleKnown = r.get(1);

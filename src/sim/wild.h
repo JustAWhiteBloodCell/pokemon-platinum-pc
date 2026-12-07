@@ -85,6 +85,18 @@ struct Catch {
 // The Pokédex's bits, 64 bytes: species n at bit (n - 1) % 8 of byte (n - 1) / 8 (saves.md).
 using DexBits = std::array<std::uint8_t, 0x40>;
 
+// The play time (saves.md, Play time): it counts the DS's cycles, 560,190 a frame, and a second is 33,513,984 of
+// them, so a second is about 59.83 frames; it stops at 999:59:59.
+struct PlayTime {
+	std::uint16_t hours = 0;
+	std::uint8_t minutes = 0, seconds = 0;
+	std::uint32_t cycles = 0;  // past the last whole second
+	bool operator==(const PlayTime &) const = default;
+};
+inline constexpr std::uint32_t cyclesPerFrame = 560190, cyclesPerSecond = 33513984;
+// `frames` more of play.
+void advance(PlayTime &time, std::uint32_t frames);
+
 // Everything of this part of the game that the simulation reads, saved with the rest of the state.
 struct State {
 	// The field's generator (0x021BFB14). Only the encounter's draws and the wild Pokémon's are made: the other draws
@@ -112,6 +124,7 @@ struct State {
 	std::vector<Catch> caught;                   // every catch since the start, in the party or a box
 	DexBits dexCaught{}, dexSeen{};
 	// The battle's place and terrain (Catch), set when a wild battle starts.
+	PlayTime playTime{};  // the play's caller advances it each frame (advance)
 	std::uint8_t battlePlace = 0;
 	std::optional<std::uint8_t> battleTerrain;
 	bool operator==(const State &) const = default;

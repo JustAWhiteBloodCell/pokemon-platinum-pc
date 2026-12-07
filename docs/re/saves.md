@@ -55,7 +55,7 @@ flags are byte for byte the same. So the script runner's block at RAM 0x0227EF5C
 | 0x007C | 4 | Money | `confirmed`: 3,000 in the new game, 3,500 after the first battles; set to 123,456, the game's RAM holds it ([proof](#proof-by-the-game)) |
 | 0x0080 | 1 | The player's gender: 0 the boy, 1 the girl | `confirmed`: 0 in the three saves; set to 1, the girl stands on the field after Continue (g1) |
 | 0x0082 | 1 | Badges, one bit each: a loss's money counts the set bits ([battle.md](battle.md#losing)) | `confirmed` in RAM (block 0 + 0x82, 0x0227E232, and the battle's copies): written 3 and 0xFF, a loss cost the rate of 2 and of 8 badges; the save's byte is read as a copy of RAM, `likely` |
-| 0x008A | 4 | Play time: hours u16, minutes u8, seconds u8 | `likely`: in RAM (0x0227E23A) the seconds went from 10 to 12 in 120 frames (c1); the explainer reads a carry into minutes and hours that stops at 999:59:59, not run |
+| 0x008A | 4 | Play time: hours u16, minutes u8, seconds u8 | `confirmed` in RAM (0x0227E23A): from `grass-jit.dst`, 5,983 frames added 100 s and 59,826 frames 1,000 s (`.harness/work/playtime0.py`). The explainer reads that it counts the CPU's tick, not frames or the clock: a second is 33,513,984 cycles and a frame 560,190, about 59.83 frames; that it runs from Continue or New Game in every state, battles and menus included, but not on the title screen; and that it stops at 999:59:59 (not run). `sim::wild::advance` counts it so |
 | 0x009C | 4 | Party count | `likely`: 1 with one Pokémon, 0 before the first |
 | 0x00A0 | 6 × 0xEC | Party, entry below | `likely` |
 | 0x0630 | 0x770 | The bag: eight pockets of 4-byte slots, [below](#the-bag) | `confirmed`, below |
@@ -317,7 +317,6 @@ player's clock.
 ## Next
 
 1. A second save of the same game made in the game, to see the halves alternate and the footer's first word grow.
-2. Counting play time in play.
 
 ## The reader
 
