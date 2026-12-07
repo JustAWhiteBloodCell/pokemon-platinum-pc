@@ -1130,7 +1130,9 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &given,
 		++next.frames;
 		return next;
 	}
-	const FieldInput input = scripts.contexts.empty() ? given : FieldInput{};
+	FieldInput input = scripts.contexts.empty() ? given : FieldInput{};
+	// B runs only with the running shoes (game-scripts.md, Commands 345 and 346).
+	input.run = input.run && scripts.runningShoes;
 	auto fields = fieldsOf(state);
 	// A warp 645 sent elsewhere leads to its new zone, -1 for one as the event file has it.
 	std::array<std::int64_t, 4> sent{-1, -1, -1, -1};

@@ -107,7 +107,13 @@ struct Run {
 	sim::FieldWorld world{std::make_unique<TestSource>()};
 	std::optional<sim::Field> field;
 	FieldState state;
+	script::ScriptState scripts = shod();
 
+	static script::ScriptState shod() {
+		script::ScriptState s;
+		s.runningShoes = true;
+		return s;
+	}
 	Run() {
 		auto f = sim::Field::load(rulesFolder(), world);
 		if (!f)
@@ -119,7 +125,7 @@ struct Run {
 	void step(FieldInput input) {
 		if (!field)
 			return;
-		auto next = field->step(state, input);
+		auto next = field->step(state, input, scripts);
 		if (!next)
 			std::fprintf(stderr, "field_test: %s\n", next.error().message.c_str());
 		PT_CHECK(next.has_value());
@@ -474,6 +480,15 @@ void runsATile() {
 	PT_CHECK(r.state.x == 3);
 }
 
+// Without the running shoes B walks (game-scripts.md, Commands 345 and 346).
+void walksWithoutShoes() {
+	Run r;
+	r.scripts.runningShoes = false;
+	r.state = {0, 2, 2, 0, Facing::Right, Motion::Stand, 0, 0, 1};
+	r.step({1, 0, true});
+	PT_CHECK(r.state.motion == Motion::Walk);
+}
+
 // The cases of tools/harness/field_timing.py on open ground, frames counted from the first frame that sees the key (the
 // harness's frame 1): the frames on which the tile changes, and on which bumps begin.
 std::vector<int> arrivals(FieldState start, const std::vector<std::pair<FieldInput, int>> &keys) {
@@ -802,6 +817,7 @@ int main() {
 	saveAndLoad();
 	turnsThenWalks();
 	runsATile();
+	walksWithoutShoes();
 	animation();
 	matchesTheGame();
 	blocked();

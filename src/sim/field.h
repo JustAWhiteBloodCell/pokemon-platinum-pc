@@ -208,10 +208,10 @@ public:
 
 	// The next state; on an error the state is not changed and the error names the rule's file and line. When the zone
 	// changes, its people are placed anew, by the flags and variables in `scripts`. While a script runs the pad is
-	// not read: the input counts as nothing held (game-scripts.md).
+	// not read: the input counts as nothing held (game-scripts.md). B runs only with `scripts.runningShoes`.
 	[[nodiscard]] Result<FieldState> step(const FieldState &state, const FieldInput &input,
 										  const script::ScriptState &scripts);
-	// As above with a new game's script state, for callers that keep none yet.
+	// As above with a new game's script state, for callers that keep none yet: no running shoes, so B does not run.
 	[[nodiscard]] Result<FieldState> step(const FieldState &state, const FieldInput &input);
 
 private:

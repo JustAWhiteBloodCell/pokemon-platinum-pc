@@ -575,7 +575,7 @@ the frames to two tiles are counted; the explainer named the routines and the u1
 save section 6 + 0x8E becomes 1 (from 0, or from 0x0100), and the script goes on in the same frame. With it at 1,
 set by 346 or by hand, B held makes the player run: two tiles in 21 frames, against 37 at 0, a walk. 345 writes the
 u16 to a variable. A house script (zone 414) runs 346 between two of the mother's messages: the running shoes. The
-engine keeps `ScriptState::runningShoes`; the field does not yet ask for it before running (O80).
+engine keeps `ScriptState::runningShoes`, and the field runs on B only with it (O80).
 
 **Command 643** (`confirmed` by `tools/harness/script_volume.py`, from the mother's script: the case's 643 and a
 cry, with the volume byte + 0x40 of each sound player handle (the words at 0x021BDA90 + 4 × slot) read at the cry;
