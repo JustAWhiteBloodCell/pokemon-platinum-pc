@@ -29,7 +29,7 @@ Pictures of our engine (not an emulator) drawing your ROM:
 |---|---|---|
 | ✅ | Harness | DeSmuME headless, deterministic within a CPU mode; memory changes prove claims; RNG pinned ([harness](docs/harness.md)) |
 | ✅ | ROM and formats | File system, archives, text, models, textures, 2D graphics, maps, events, scripts, sound, items, moves, species, trainers ([re](docs/re/README.md)) |
-| ✅ | Overworld | Zones drawn through the field camera, loaded ahead; walk, run, turn, bump and warps with the game's timings ([play](docs/design/play.md)) |
+| ✅ | Overworld | Zones drawn through the field camera, loaded ahead; walk, run, turn, bump and warps with the game's timings; doors that scripts open swing open and shut ([play](docs/design/play.md)) |
 | 🟡 | People and talking | Placed and drawn as the game does; talking runs their scripts, with the game's message box, frame, font and names. Signs can be read, with their board drawn as the game draws it, but with no slide (O46) |
 | 🟡 | Scripts | 3,124 of 4,079 scripts run to their end, and they wait for sounds, jingles and cries as long as the game does; trainers' scripts ask for their battle and show their lines; their screen fades show in play ([game-scripts](docs/re/game-scripts.md)) |
 | 🟡 | Saves | Your battery save is read (position, flags, variables, party, names, money, badges, the bag, the PC boxes) and written as the game writes it, and the game loads what is written; play can write its state into the save it started from, catches included, and the game loads it; no menu entry yet ([saves](docs/re/saves.md)) |

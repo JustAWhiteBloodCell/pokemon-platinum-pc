@@ -1235,6 +1235,11 @@ rom::Result<std::unique_ptr<PlayDrawing>> PlayDrawing::create(render::Renderer &
 	}
 	out->models_ = std::move(*models);
 	out->playerLook_ = options.look;
+	auto doors = doorModels(image);
+	if (!doors) {
+		return std::unexpected(doors.error());
+	}
+	out->doorModels_ = std::move(*doors);
 	auto fonts = tree.archive("graphic/pl_font.narc");
 	auto banks = tree.archive("msgdata/pl_msg.narc");
 	if (!fonts || !banks) {
@@ -1358,6 +1363,7 @@ rom::Result<PlayDrawing::Prepared> PlayDrawing::prepare(std::uint16_t zone, std:
 	assets::ZoneOptions options;
 	options.around = std::array<float, 2>{around[0], around[2]};
 	options.radius = kRadius;
+	options.doors = doorModels_;
 	auto scene = assets::loadZone(image_, tree_, store_, zone, options);
 	if (!scene) {
 		return std::unexpected(Error{"zone " + std::to_string(zone) + ": " + scene.error().message});
@@ -1448,13 +1454,29 @@ rom::Result<bool> PlayDrawing::upload(Prepared &prepared, std::optional<std::chr
 			frames.push_back(std::move(*frame));
 		}
 	}
+	while (prepared.doors.size() < prepared.scene.doors.size()) {
+		if (spent()) {
+			return false;
+		}
+		std::array<std::vector<Frame>, 2> poses;
+		for (std::size_t k = 0; k < 2; ++k) {
+			for (const assets::ZoneScene &pose : prepared.scene.doors[prepared.doors.size()].poses[k]) {
+				auto frame = frameOf(pose, true);
+				if (!frame) {
+					return std::unexpected(frame.error());
+				}
+				poses[k].push_back(std::move(*frame));
+			}
+		}
+		prepared.doors.push_back(std::move(poses));
+	}
 	return true;
 }
 
 rom::Result<void> PlayDrawing::swap(Prepared prepared) {
 	// Kept for a way back through a warp: the scenery and its textures, not the characters, which stay made.
 	std::erase_if(ready_, [&](const Prepared &p) { return p.grid == prepared.grid && p.around == prepared.around; });
-	ready_.push_back({prepared.grid, prepared.around, prepared.scene, prepared.keys, {}, prepared.textures, {}});
+	ready_.push_back({prepared.grid, prepared.around, prepared.scene, prepared.keys, {}, prepared.textures, {}, prepared.doors});
 	if (ready_.size() > kReadyKept) {
 		ready_.erase(ready_.begin());
 	}
@@ -1468,10 +1490,16 @@ rom::Result<void> PlayDrawing::swap(Prepared prepared) {
 	}
 	indices_ = std::move(scene.indices);
 	batches_.clear();
+	batchDoor_.clear();
+	batchCount_.clear();
 	for (const assets::ZoneBatch &b : scene.batches) {
 		const render::Texture *texture = b.image ? prepared.textures[*b.image].get() : nullptr;
 		batches_.push_back({b.first, b.count, {texture, b.blend ? render::Blend::Mix : render::Blend::None}});
+		batchDoor_.push_back(b.door);
+		batchCount_.push_back(b.count);
 	}
+	sceneDoors_ = std::move(scene.doors);
+	doorFrames_ = std::move(prepared.doors);
 	zoneVertices_ = vertices_.size();
 	zoneIndices_ = indices_.size();
 	zoneBatches_ = batches_.size();
@@ -1721,6 +1749,41 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 		}
 	}
 	draw(saving_ && savingLook_ ? *savingLook_ : playerLook_, state);
+	// A door a script animates: its still copy is hidden and its pose drawn. The animation steps every other frame
+	// (O79), held on its last frame.
+	for (std::size_t i = 0; i < zoneBatches_; ++i) {
+		batches_[i].count = batchCount_[i];
+	}
+	for (const script::Door &door : shownDoors_) {
+		if (door.animation > 1) {
+			continue;
+		}
+		for (std::size_t d = 0; d < sceneDoors_.size() && d < doorFrames_.size(); ++d) {
+			const assets::ZoneDoor &placed = sceneDoors_[d];
+			const auto &poses = doorFrames_[d][door.animation];
+			if (placed.model != door.model || placed.x < door.x - 1 || placed.x > door.x + 2 || placed.z < door.z ||
+				placed.z > door.z + 1 || poses.empty()) {
+				continue;
+			}
+			for (std::size_t i = 0; i < zoneBatches_; ++i) {
+				if (batchDoor_[i] == d) {
+					batches_[i].count = 0;
+				}
+			}
+			const Frame &pose = poses[std::min<std::size_t>((door.elapsed + 1u) / 2, poses.size() - 1)];
+			const auto base = static_cast<std::uint32_t>(vertices_.size());
+			const auto first = static_cast<std::uint32_t>(indices_.size());
+			vertices_.insert(vertices_.end(), pose.vertices.begin(), pose.vertices.end());
+			for (const std::uint32_t i : pose.indices) {
+				indices_.push_back(base + i);
+			}
+			for (const Frame::Part &part : pose.parts) {
+				batches_.push_back({first + part.first, part.count,
+									{part.texture.get(), part.blend ? render::Blend::Mix : render::Blend::None}});
+			}
+			break;
+		}
+	}
 	return render::Scene{vertices_, indices_, {batches_, assets::fieldView(camera_, focus, aspect), {0.25f, 0.3f, 0.35f, 1}}, {}};
 }
 

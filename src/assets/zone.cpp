@@ -115,8 +115,9 @@ std::optional<std::uint32_t> ZoneBuilder::image(const formats::TextureSet &set, 
 }
 
 Result<void> ZoneBuilder::add(const convert::Mesh &mesh, std::array<float, 3> offset,
-							  std::span<const formats::TextureSet *const> sets, std::span<const std::string> sources) {
-	auto world = convert::pose(mesh, nullptr, 0);
+							  std::span<const formats::TextureSet *const> sets, std::span<const std::string> sources,
+							  const formats::JointAnimation *animation, std::uint32_t frame, std::optional<std::uint32_t> door) {
+	auto world = convert::pose(mesh, animation, frame);
 	if (!world) {
 		return std::unexpected(world.error());
 	}
@@ -137,7 +138,7 @@ Result<void> ZoneBuilder::add(const convert::Mesh &mesh, std::array<float, 3> of
 	for (const convert::MeshBatch &b : mesh.batches) {
 		const auto &chosen = images[b.material];
 		const bool blend = chosen.has_value() || mesh.materials[b.material].alpha < 31;
-		auto &into = byKey_[{blend, chosen ? static_cast<std::int64_t>(*chosen) : -1}];
+		auto &into = byKey_[{blend, chosen ? static_cast<std::int64_t>(*chosen) : -1, door ? static_cast<std::int64_t>(*door) : -1}];
 		for (std::uint32_t i = b.first; i < b.first + b.count; ++i) {
 			const std::uint32_t v = mesh.indices[i];
 			into.push_back(base + v);
@@ -168,8 +169,10 @@ ZoneScene ZoneBuilder::finish() {
 	for (const auto &[key, indices] : byKey_) {
 		const auto first = static_cast<std::uint32_t>(out.indices.size());
 		out.indices.insert(out.indices.end(), indices.begin(), indices.end());
+		const auto [blend, image, door] = key;
 		out.batches.push_back({first, static_cast<std::uint32_t>(indices.size()),
-							   key.second < 0 ? std::nullopt : std::optional(static_cast<std::uint32_t>(key.second)), key.first});
+							   image < 0 ? std::nullopt : std::optional(static_cast<std::uint32_t>(image)), blend,
+							   door < 0 ? std::nullopt : std::optional(static_cast<std::uint32_t>(door))});
 	}
 	constexpr float big = std::numeric_limits<float>::max();
 	out.low = {big, big, big};
@@ -188,6 +191,44 @@ ZoneScene ZoneBuilder::finish() {
 	scene_ = {};
 	return out;
 }
+
+namespace {
+
+// The joint animations door `model` plays when a script opens (0) and shuts (1) it: bm_anime_list.narc's member for
+// the model holds four s32 members of bm_anime.narc from +4, -1 for none (O79). Each read file is kept in `bytes`,
+// which the animations view. One that is not a joint animation (BCA0) is refused.
+Result<std::array<std::optional<formats::JointAnimation>, 2>> doorAnimationsOf(
+	const fs::Tree &tree, std::uint32_t model, std::vector<std::vector<std::uint8_t>> &bytes) {
+	auto list = tree.member("arc/bm_anime_list.narc", model);
+	if (!list) {
+		return std::unexpected(list.error());
+	}
+	if (!rom::fits(*list, 4, 8)) {
+		return std::unexpected(Error{"its bm_anime_list entry is short"});
+	}
+	std::array<std::optional<formats::JointAnimation>, 2> out;
+	for (std::size_t k = 0; k < 2; ++k) {
+		const std::size_t at = 4 + k * 4;
+		const auto member = static_cast<std::int32_t>(std::uint32_t{(*list)[at]} | std::uint32_t{(*list)[at + 1]} << 8 |
+													 std::uint32_t{(*list)[at + 2]} << 16 | std::uint32_t{(*list)[at + 3]} << 24);
+		if (member < 0) {
+			continue;
+		}
+		auto file = tree.member("arc/bm_anime.narc", static_cast<std::size_t>(member));
+		if (!file) {
+			return std::unexpected(file.error());
+		}
+		bytes.emplace_back(file->begin(), file->end());
+		auto animation = formats::JointAnimation::readFile(bytes.back());
+		if (!animation) {
+			return std::unexpected(Error{"bm_anime member " + std::to_string(member) + ": " + animation.error().message});
+		}
+		out[k] = std::move(*animation);
+	}
+	return out;
+}
+
+}  // namespace
 
 Result<ZoneScene> loadZone(const rom::Image &image, const fs::Tree &tree, cache::Store *store, std::uint16_t zone,
 						   const ZoneOptions &options) {
@@ -269,6 +310,9 @@ Result<ZoneScene> loadZone(const rom::Image &image, const fs::Tree &tree, cache:
 
 	ZoneBuilder builder(store);
 	std::size_t blocks = 0, buildings = 0;
+	std::vector<ZoneDoor> doors;
+	std::map<std::uint32_t, std::array<std::optional<formats::JointAnimation>, 2>> doorAnimations;  // by model
+	std::vector<std::vector<std::uint8_t>> animationBytes;  // the animations view them
 	std::map<std::uint32_t, std::optional<std::pair<convert::Mesh, Set>>> buildingModels;  // by member; none: refused
 	for (const std::size_t cell : cells) {
 		// A cell of another zone takes its textures from that zone's area. Zone 0 in a zone plane is a filler (maps.md).
@@ -344,7 +388,39 @@ Result<ZoneScene> loadZone(const rom::Image &image, const fs::Tree &tree, cache:
 			const std::array<float, 3> at{centre[0] + static_cast<float>(p.position[0]) / 4096,
 										  centre[1] + static_cast<float>(p.position[1]) / 4096,
 										  centre[2] + static_cast<float>(p.position[2]) / 4096};
-			if (auto added = builder.add(instance, at, sets, sources); !added) {
+			std::optional<std::uint32_t> door;
+			if (std::ranges::find(options.doors, p.model) != options.doors.end()) {
+				door = static_cast<std::uint32_t>(doors.size());
+				ZoneDoor d;
+				d.model = p.model;
+				// From the block's centre in 20.12 units to the tile, 16 units a tile.
+				d.x = static_cast<std::int32_t>(cell % grid->width) * 32 + ((p.position[0] + (256 << 12)) >> 16);
+				d.z = static_cast<std::int32_t>(cell / grid->width) * 32 + ((p.position[2] + (256 << 12)) >> 16);
+				auto animations = doorAnimations.find(p.model);
+				if (animations == doorAnimations.end()) {
+					animations = doorAnimations.emplace(p.model, std::array<std::optional<formats::JointAnimation>, 2>{}).first;
+					auto read = doorAnimationsOf(tree, p.model, animationBytes);
+					if (!read) {
+						builder.notes().push_back("door " + std::to_string(p.model) + " drawn shut: " + read.error().message);
+					} else {
+						animations->second = std::move(*read);
+					}
+				}
+				for (std::size_t k = 0; k < 2; ++k) {
+					if (!animations->second[k]) {
+						continue;
+					}
+					for (std::uint32_t f = 0; f < animations->second[k]->frames(); ++f) {
+						ZoneBuilder posed(store);
+						if (auto added = posed.add(instance, at, sets, sources, &*animations->second[k], f); !added) {
+							return std::unexpected(added.error());
+						}
+						d.poses[k].push_back(posed.finish());
+					}
+				}
+				doors.push_back(std::move(d));
+			}
+			if (auto added = builder.add(instance, at, sets, sources, nullptr, 0, door); !added) {
 				return std::unexpected(added.error());
 			}
 			++buildings;
@@ -354,6 +430,7 @@ Result<ZoneScene> loadZone(const rom::Image &image, const fs::Tree &tree, cache:
 	scene.notes.insert(scene.notes.begin(), notes.begin(), notes.end());
 	scene.blocks = blocks;
 	scene.buildings = buildings;
+	scene.doors = std::move(doors);
 	return scene;
 }
 

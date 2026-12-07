@@ -668,6 +668,7 @@ int main(int argc, char **argv) {
 	const auto fieldScene = [&]() -> rom::Result<render::Scene> {
 		const apps::Game &g = **game;
 		drawing->wearSavingLook(g.scripts().savingLook);
+		drawing->showDoors(g.scripts().doors);
 		if (shop->open()) {
 			// The mart draws its own lines.
 			auto overlays = shop->overlays(*renderer, g);

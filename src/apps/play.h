@@ -333,6 +333,8 @@ public:
 	// Draws the player in the saving look (game-scripts.md, Commands 600 and 601) while `saving`, from
 	// ScriptState::savingLook. The boy's is look 198; the girl's is not known, and she keeps her look (O76).
 	void wearSavingLook(bool saving) { saving_ = saving; }
+	// Draws the doors scripts open and shut (ScriptState::doors; O79) from now on.
+	void showDoors(std::span<const script::Door> doors) { shownDoors_.assign(doors.begin(), doors.end()); }
 	// Tells the drawing a picture has ended (Renderer::endPicture): textures nothing has drawn since the picture
 	// before it ended can go, for the device is done with them.
 	void pictureEnded();
@@ -374,7 +376,10 @@ private:
 		// Uploaded so far.
 		std::vector<std::shared_ptr<const render::Texture>> textures;
 		std::map<std::uint16_t, std::vector<Frame>> frames;
-		bool uploaded() const { return textures.size() == keys.size() && frames.size() == characters.size(); }
+		std::vector<std::array<std::vector<Frame>, 2>> doors;  // each scene door's poses, open and shut
+		bool uploaded() const {
+			return textures.size() == keys.size() && frames.size() == characters.size() && doors.size() == scene.doors.size();
+		}
 	};
 
 	PlayDrawing(render::Renderer &renderer, const rom::Image &image, const fs::Tree &tree, cache::Store *store)
@@ -452,6 +457,13 @@ private:
 	double longestStallMs_ = 0, longestCallMs_ = 0;
 	std::vector<std::string> notes_;
 	std::map<std::uint16_t, std::vector<Frame>> characters_;  // by look; empty for a look that cannot be drawn
+	std::vector<std::uint32_t> doorModels_;
+	std::vector<script::Door> shownDoors_;
+	// The drawn scene's doors with their poses, and each zone batch's door and indices.
+	std::vector<assets::ZoneDoor> sceneDoors_;
+	std::vector<std::array<std::vector<Frame>, 2>> doorFrames_;
+	std::vector<std::optional<std::uint32_t>> batchDoor_;
+	std::vector<std::uint32_t> batchCount_;
 };
 
 }  // namespace pt::apps

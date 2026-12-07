@@ -1,6 +1,7 @@
 // A zone's scene: where blocks go, which texture set a material's names are found in, how instances are merged into
 // one scene, and the cameras. Synthetic meshes and texture sets, made here; with PT_ROM, every zone of the player's ROM.
 #include <cmath>
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 
@@ -156,6 +157,31 @@ void playersRom() {
 			largest = zone;
 		}
 		notes += scene->notes.size();
+	}
+	// Twinleaf's house door (model 67, the door 360 finds at (105, 875); O79): batches of its own, and eight frames
+	// each of its open and close animations, the last open frame not the first.
+	assets::ZoneOptions withDoors;
+	withDoors.doors = {67};
+	auto town = assets::loadZone(*image, tree, nullptr, 411, withDoors);
+	PT_CHECK(town.has_value());
+	if (town) {
+		const auto door = std::ranges::find_if(town->doors, [](const assets::ZoneDoor &d) {
+			return d.x >= 104 && d.x <= 107 && d.z >= 875 && d.z <= 876;
+		});
+		PT_CHECK(door != town->doors.end());
+		if (door != town->doors.end()) {
+			std::printf("zone_test: Twinleaf's house door at (%d, %d), %zu open and %zu close frames\n", door->x, door->z,
+						door->poses[0].size(), door->poses[1].size());
+			PT_CHECK(door->poses[0].size() == 8 && door->poses[1].size() == 8);
+			PT_CHECK(door->poses[0].size() == 8 && door->poses[0][0].vertices.size() == door->poses[0][7].vertices.size());
+			bool moved = false;
+			for (std::size_t i = 0; door->poses[0].size() == 8 && i < door->poses[0][0].vertices.size(); ++i) {
+				moved = moved || door->poses[0][0].vertices[i].position != door->poses[0][7].vertices[i].position;
+			}
+			PT_CHECK(moved);
+			const auto index = static_cast<std::uint32_t>(door - town->doors.begin());
+			PT_CHECK(std::ranges::any_of(town->batches, [&](const assets::ZoneBatch &b) { return b.door == index; }));
+		}
 	}
 	PT_CHECK(refused == 0);
 	std::printf("zone_test: player's ROM (%s): %zu zones drawn, %zu refused, %zu without blocks; %zu blocks, %zu buildings, "

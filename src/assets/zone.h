@@ -6,11 +6,13 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
 #include "cache/store.h"
 #include "convert/model.h"
+#include "formats/model_animation.h"
 #include "formats/model_texture.h"
 #include "fs/tree.h"
 
@@ -40,6 +42,18 @@ struct ZoneBatch {
 	std::uint32_t first = 0, count = 0;  // indices
 	std::optional<std::uint32_t> image;  // none: vertex colors only
 	bool blend = false;                  // textured or translucent: texels may be transparent
+	std::optional<std::uint32_t> door;   // the scene's door it draws, alone in its batches
+};
+
+struct ZoneScene;
+
+// A door of the scene, which a script may open and shut (game-scripts.md, Commands 360-364; O79).
+struct ZoneDoor {
+	std::uint32_t model = 0;    // of build_model.narc
+	std::int32_t x = 0, z = 0;  // its tile on the grid, from its placement
+	// The open (0) and close (1) animations a scene a frame, the door alone where it stands; empty where the ROM has no
+	// joint animation for it.
+	std::array<std::vector<ZoneScene>, 2> poses;
 };
 
 struct ZoneScene {
@@ -49,6 +63,7 @@ struct ZoneScene {
 	std::vector<ZoneImage> images;
 	std::array<float, 3> low{}, high{};  // bounds of every vertex
 	std::size_t blocks = 0, buildings = 0;
+	std::vector<ZoneDoor> doors;
 	std::vector<std::string> notes;  // what was left out, and why: a model refused, a texture not found
 };
 
@@ -65,10 +80,11 @@ class ZoneBuilder {
 public:
 	explicit ZoneBuilder(cache::Store *store) : store_(store) {}
 
-	// A model at rest, moved by `offset`. `sets` are where its materials' textures are found, `sources` the SHA-256
-	// (hex) of each set's bytes for the cache.
+	// A model at rest, or at a frame of a joint animation, moved by `offset`. `sets` are where its materials' textures
+	// are found, `sources` the SHA-256 (hex) of each set's bytes for the cache. A door's model gets batches of its own.
 	Result<void> add(const convert::Mesh &mesh, std::array<float, 3> offset, std::span<const formats::TextureSet *const> sets,
-					 std::span<const std::string> sources);
+					 std::span<const std::string> sources, const formats::JointAnimation *animation = nullptr,
+					 std::uint32_t frame = 0, std::optional<std::uint32_t> door = std::nullopt);
 
 	// The scene, with batches merged by image and blending.
 	ZoneScene finish();
@@ -81,13 +97,16 @@ private:
 
 	cache::Store *store_;
 	ZoneScene scene_;
-	// Indices by blending (opaque first) and image (-1 for none): ordered, so the scene is the same every time.
-	std::map<std::pair<bool, std::int64_t>, std::vector<std::uint32_t>> byKey_;
+	// Indices by blending (opaque first), image (-1 for none) and door (-1 for none): ordered, so the scene is the same
+	// every time.
+	std::map<std::tuple<bool, std::int64_t, std::int64_t>, std::vector<std::uint32_t>> byKey_;
 	std::map<std::string, std::optional<std::uint32_t>> images_;  // by cache key; none: could not be made
 };
 
 struct ZoneOptions {
 	bool buildings = true;
+	// Door models (play's doorModels): their placements become the scene's doors, with their poses.
+	std::vector<std::uint32_t> doors;
 	// Instead of the zone's own cells, every cell of its grid that comes within `radius` of the point (x, z), whichever
 	// zone it belongs to: what the camera can see from there.
 	std::optional<std::array<float, 2>> around;

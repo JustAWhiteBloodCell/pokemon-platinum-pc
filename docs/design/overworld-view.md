@@ -32,6 +32,19 @@ zone's area for textures: what the camera sees from the player (`pt_zone --at X,
 What is not drawn yet: the grid's height plane (blocks are all at height 0; only two grids have one), lighting (O21),
 and anything that moves (characters, animated tiles, water).
 
+## Doors
+
+A placement whose model is a door (play's `doorModels`, game-scripts.md, Commands 360-364) becomes a `ZoneDoor`: its
+tile, batches of its own in the scene, and its poses. The poses come from `arc/bm_anime_list.narc`, whose member for
+the model holds four bm_anime.narc members as s32 from +4 (-1 none): the first opens the door, the second shuts it.
+Each is a joint animation (BCA0), and the door is posed at each of its frames, where it stands. For model 67,
+Twinleaf's house door, the members are 7 and 8, eight frames each. By the explainer's reading (`likely`, not run in
+the harness): each animation plays forward once and holds its last frame, one step per field tick; with no script on
+it the door has no animation and is drawn at rest. Play draws a door `ScriptState::doors` names, from 363 on, at the
+pose of (frames since the animation started + 1) / 2, held at the last, in place of its still copy; that a field tick
+is two frames is a `guess` that fits 361's wait of 13 (O79). A door whose animation is not a BCA0 file (model 75's
+are texture patterns, BTP0, by the explainer) stays drawn shut, with a note.
+
 ## The field camera
 
 Read in the harness on Route 201 (`grass-jit.dst`, zone 342) by `tools/harness/zone_camera.py`. The game keeps a camera
