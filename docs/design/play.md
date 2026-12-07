@@ -3,7 +3,7 @@
 `pt_play` walks the player around the overworld of the player's ROM: the field's step (`sim::Field`, the Lua rules of
 `scripts/field/`, owned by `field-sim`), the player's controls (`src/input/`, [controls.md](controls.md)), and the zone
 drawn around the player through the field camera ([overworld-view.md](overworld-view.md)), with the player's character
-on it. Warps change zones. `pt_play --save FILE` starts from the player's battery save; the window opens on the title and the main menu ([title-screen.md](title-screen.md#flow)), and NEW GAME or `--new-game` start a new game named by `--name` ([new-game.md](../re/new-game.md)). Speed is 1x to 10x, F5 and F9 save
+on it. Warps change zones. `pt_play --save FILE` starts from the player's battery save; the window opens on the title and the main menu ([title-screen.md](title-screen.md#flow)), NEW GAME asks for the names ([intro.md](intro.md)) and starts a new game, and `--new-game` starts one named by `--name` ([new-game.md](../re/new-game.md)). Speed is 1x to 10x, F5 and F9 save
 and load the game's state in memory, and the rules reload when a file under `scripts/field/` changes, as in `pt_view`. `tools/bench.py --play N` measures it for R1.
 
 ## Parts

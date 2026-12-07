@@ -6,7 +6,7 @@ gamepad, up to 10x speed with every frame drawn. Not an emulator, and it comes w
 ## Status
 
 You can start a new game or continue your save, walk the overworld, talk to people, choose a starter, fight wild and
-trainer battles, catch Pokémon, shop and save. The intro, Pokédex, field moves and double battles in play are not done
+trainer battles, catch Pokémon, shop and save. The professor's talk, Pokédex, field moves and double battles in play are not done
 yet. Last updated 2026-12-07.
 
 | | |
@@ -26,10 +26,10 @@ yet. Last updated 2026-12-07.
 | 🟡 | People and scripts | 3,152 of 4,079 scripts run to their end ([game-scripts](docs/re/game-scripts.md)) |
 | 🟡 | Battles | Singles, catching and items match the game turn by turn; doubles match and show in play, not yet playable ([battle](docs/re/battle.md)) |
 | 🟡 | Menus | Field menu, party, bag, mart, save and starter screens ([field menus](docs/design/field-menus.md)) |
-| 🟡 | Title and new game | Title, main menu and a new game's save; no intro yet ([title screen](docs/design/title-screen.md)) |
+| 🟡 | Title and new game | Title, main menu, naming screens and a new game's save; no professor's talk yet ([intro](docs/design/intro.md)) |
 | 🟡 | Saves | Read and written as the game does ([saves](docs/re/saves.md)) |
 | 🟡 | Sound | Music and sound effects; no cries yet ([play audio](docs/design/play-audio.md)) |
-| ❌ | Not started | The intro, Pokédex, trainer card, options, field moves |
+| ❌ | Not started | Pokédex, trainer card, options, field moves |
 
 ## Play
 
@@ -43,7 +43,7 @@ flatpak install flathub org.freedesktop.Sdk//26.08
 flatpak run --filesystem=$PWD --filesystem=/path/to/your.nds:ro --device=dri --socket=wayland --socket=fallback-x11 --share=ipc --command=build/bench/pt_play org.freedesktop.Sdk//26.08 --rom /path/to/your.nds
 ```
 
-Add `--save FILE` to continue from your battery save, and `--name NAME` for a new game. Keys: arrows or WASD move,
+Add `--save FILE` to continue from your battery save. Keys: arrows or WASD move,
 [ and ] change the speed, F3 switches Accurate and Enhanced, F4 the HP drain speed. More options:
 [play](docs/design/play.md), [controls](docs/design/controls.md).
 

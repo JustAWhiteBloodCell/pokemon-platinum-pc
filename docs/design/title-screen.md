@@ -78,4 +78,4 @@ window was run with OpenGL, but no key was pressed in it.
   when their conditions hold; the POKéDEX line of CONTINUE; the fade in and out; the sounds; and whether Up and Down
   stop or wrap (O81).
 - In play: the fades between the title, the menu and the field; the wait of at least ten frames and the cry before
-  the title moves on; the intro between NEW GAME and the bedroom (O82).
+  the title moves on; Rowan's talk between NEW GAME and the naming screens (O82).

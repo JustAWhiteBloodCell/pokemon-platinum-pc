@@ -6,14 +6,14 @@
 //                [--speed N] [--steps N] [--tour] [--picture OUT.ppm [--talk] [--facing up|down|left|right] [--message B,M,P [--buffer N=C,C...]]] [--bench SECONDS [--frame N] [--scale N] [--pace N] [--load-now]]
 //                [--software] [--hp-drain game|fast] [--hp-drain-ms N] [--mute]
 //   --rom       the player's ROM; PT_ROM by default
-//   The window opens on the title, then the main menu: CONTINUE starts from --save's file, NEW GAME starts a new
-//   game (docs/design/title-screen.md, Flow). --zone, --at, --tour and --new-game skip the title.
+//   The window opens on the title, then the main menu: CONTINUE starts from --save's file, NEW GAME asks for names
+//   and starts a new game (title-screen.md, Flow; intro.md). --zone, --at, --tour and --new-game skip the title.
 //   --save      a battery save (the chip's bytes, or DeSmuME's .dsv): CONTINUE starts where it does, with its flags
 //               and variables, which place the zones' people; --zone and --at then do not apply. SAVE writes here,
 //               and the file need not exist for a new game
 //   --new-game  starts a new game (docs/re/new-game.md) in the bedroom, without the title
-//   --name      a new game's player's name, capitals A-Z: the intro that asks for it is not drawn (O82)
-//   --rival     a new game's rival's name, capitals A-Z; none by default
+//   --name      a new game's player's name, capitals A-Z, in place of the naming screens (docs/design/intro.md)
+//   --rival     with --name, the rival's name, capitals A-Z; none by default
 //   --girl      a new game's player is the girl
 //   --zone      where to start, a zone of the zone table; 3 by default
 //   --at        the tile to start on, from the zone's grid's top-left; the zone's first warp by default
@@ -66,6 +66,7 @@
 #include "apps/starter_screen.h"
 #include "apps/play.h"
 #include "apps/shop_screen.h"
+#include "apps/naming_screen.h"
 #include "apps/title_screen.h"
 #include "input/controls.h"
 #include "input/field_input.h"
@@ -175,29 +176,14 @@ struct TitleChoice {
 	std::uint32_t frames;  // that the title and menu ran
 };
 
-// The title and the main menu in the window until CONTINUE or NEW GAME; none when the player quits.
-rom::Result<std::optional<TitleChoice>> runTitle(platform::Window &window, input::Controls &controls, const fs::Tree &tree,
-												 const std::optional<formats::Save> &save, const render::Settings &settings) {
-	auto title = apps::readTitleArt(tree);
-	auto menu = apps::readMainMenuArt(tree);
-	if (!title || !menu) {
-		return std::unexpected(!title ? title.error() : menu.error());
-	}
+// A screen of pictures in the window: `step` runs once a DS frame with the presses since the last and says whether
+// the screen is done; `picture` draws it. Returns false when the player quits.
+template <class Step, class Draw>
+rom::Result<bool> runScreen(platform::Window &window, input::Controls &controls, const render::Settings &settings,
+							Step step, Draw picture) {
 	auto renderer = render::Renderer::create(window.device(), settings);
 	if (!renderer) {
 		return std::unexpected(rom::Error{renderer.error().message});
-	}
-	apps::TitleFlow flow;
-	if (save) {
-		apps::ContinueInfo info{{}, save->gender == 1, save->playHours, save->playMinutes,
-								static_cast<std::uint8_t>(std::popcount(save->badges))};
-		for (const std::uint16_t code : save->name) {
-			if (code == 0xFFFF) {
-				break;
-			}
-			info.player.push_back(code);
-		}
-		flow.menu.save = std::move(info);
 	}
 	const std::array<render::Vertex, 4> vertices{{{{-1, -1, 0.5f}, {255, 255, 255, 255}, {0, 0}},
 												  {{1, -1, 0.5f}, {255, 255, 255, 255}, {1, 0}},
@@ -211,7 +197,7 @@ rom::Result<std::optional<TitleChoice>> runTitle(platform::Window &window, input
 	for (;;) {
 		for (const platform::Event &event : window.events()) {
 			if (event.kind == platform::Event::Kind::Quit) {
-				return std::nullopt;
+				return false;
 			}
 			if (event.kind == platform::Event::Kind::FocusLost) {
 				controls.releaseAll();
@@ -221,27 +207,26 @@ rom::Result<std::optional<TitleChoice>> runTitle(platform::Window &window, input
 		}
 		input::Actions pressed = controls.takePressed();
 		if (input::has(pressed, input::Action::Quit)) {
-			return std::nullopt;
+			return false;
 		}
 		for (std::uint64_t due = pacer.due(platform::Window::now()); due > 0; --due) {
-			const apps::MainMenuChoice choice = apps::stepTitleFlow(flow, std::exchange(pressed, {}));
-			if (choice == apps::MainMenuChoice::Continue || choice == apps::MainMenuChoice::NewGame) {
-				return TitleChoice{choice, flow.frames};
+			if (step(std::exchange(pressed, {}))) {
+				return true;
 			}
 		}
-		render::Picture picture = apps::titleFlowPicture(*title, *menu, flow);
-		if (textures.empty() || picture.rgba != shown.rgba) {
-			auto texture = renderer->makeTexture(picture, {render::Filter::Nearest, true});
+		render::Picture drawn = picture();
+		if (textures.empty() || drawn.rgba != shown.rgba) {
+			auto texture = renderer->makeTexture(drawn, {render::Filter::Nearest, true});
 			if (!texture) {
 				return std::unexpected(rom::Error{texture.error().message});
 			}
 			textures.push_back(std::move(*texture));
-			shown = std::move(picture);
+			shown = std::move(drawn);
 		}
 		const std::array<render::Batch, 1> batches{{{0, 6, {&textures.back(), render::Blend::None}}}};
 		render::Scene scene{vertices, indices, {batches}, {}};
-		if (auto drawn = renderer->draw(scene); !drawn) {
-			return std::unexpected(rom::Error{drawn.error().message});
+		if (auto ok = renderer->draw(scene); !ok) {
+			return std::unexpected(rom::Error{ok.error().message});
 		}
 		if (auto presented = window.present(*renderer); !presented) {
 			return std::unexpected(rom::Error{presented.error().message});
@@ -253,6 +238,71 @@ rom::Result<std::optional<TitleChoice>> runTitle(platform::Window &window, input
 			textures.pop_front();
 		}
 	}
+}
+
+// The title and the main menu in the window until CONTINUE or NEW GAME; none when the player quits.
+rom::Result<std::optional<TitleChoice>> runTitle(platform::Window &window, input::Controls &controls, const fs::Tree &tree,
+												 const std::optional<formats::Save> &save, const render::Settings &settings) {
+	auto title = apps::readTitleArt(tree);
+	auto menu = apps::readMainMenuArt(tree);
+	if (!title || !menu) {
+		return std::unexpected(!title ? title.error() : menu.error());
+	}
+	apps::TitleFlow flow;
+	if (save) {
+		apps::ContinueInfo info{{}, save->gender == 1, save->playHours, save->playMinutes,
+								static_cast<std::uint8_t>(std::popcount(save->badges))};
+		for (const std::uint16_t code : save->name) {
+			if (code == 0xFFFF) {
+				break;
+			}
+			info.player.push_back(code);
+		}
+		flow.menu.save = std::move(info);
+	}
+	apps::MainMenuChoice choice{};
+	auto ran = runScreen(
+		window, controls, settings,
+		[&](input::Actions pressed) {
+			choice = apps::stepTitleFlow(flow, pressed);
+			return choice == apps::MainMenuChoice::Continue || choice == apps::MainMenuChoice::NewGame;
+		},
+		[&] { return apps::titleFlowPicture(*title, *menu, flow); });
+	if (!ran) {
+		return std::unexpected(ran.error());
+	}
+	return *ran ? std::optional(TitleChoice{choice, flow.frames}) : std::nullopt;
+}
+
+struct Names {
+	std::vector<std::uint16_t> player, rival;
+	std::uint32_t frames;  // that the naming screens ran
+};
+
+// The naming screen for the player, then for the rival (docs/design/intro.md); none when the player quits.
+rom::Result<std::optional<Names>> runNaming(platform::Window &window, input::Controls &controls, const fs::Tree &tree,
+											const render::Settings &settings) {
+	auto art = apps::readNamingArt(tree);
+	if (!art) {
+		return std::unexpected(art.error());
+	}
+	Names names{{}, {}, 0};
+	for (const bool rival : {false, true}) {
+		apps::NamingScreen screen;
+		auto ran = runScreen(
+			window, controls, settings,
+			[&](input::Actions pressed) {
+				++names.frames;
+				apps::stepNaming(screen, pressed, art->keys);
+				return screen.done;
+			},
+			[&] { return apps::namingPicture(*art, screen, rival); });
+		if (!ran || !*ran) {
+			return ran ? rom::Result<std::optional<Names>>(std::nullopt) : std::unexpected(ran.error());
+		}
+		(rival ? names.rival : names.player) = std::move(screen.name);
+	}
+	return names;
 }
 
 }  // namespace
@@ -458,8 +508,8 @@ int main(int argc, char **argv) {
 	// The window and the controls come before the game, which the title decides.
 	const bool windowed = picture.empty() && benchSeconds <= 0;
 	const bool titled = windowed && !placed && !newGame;
-	if ((newGame || (titled && !save)) && newName.empty()) {
-		return fail("a new game needs --name NAME: the intro, where the game asks for it, is not drawn (O82)");
+	if (newGame && !windowed && newName.empty()) {
+		return fail("a new game without a window needs --name NAME: the naming screen asks for it in the window");
 	}
 	std::unique_ptr<platform::Window> window;
 	std::optional<input::Controls> controls;
@@ -490,9 +540,18 @@ int main(int argc, char **argv) {
 		}
 		newGame = (*chosen)->choice == apps::MainMenuChoice::NewGame;
 		titleFrames = (*chosen)->frames;
-		if (newGame && newName.empty()) {
-			return fail("NEW GAME needs --name NAME: the intro, where the game asks for it, is not drawn (O82)");
+	}
+	if (newGame && newName.empty()) {
+		auto named = runNaming(*window, *controls, tree, settings);
+		if (!named) {
+			return fail(named.error().message);
 		}
+		if (!*named) {
+			return 0;  // quit on the naming screen
+		}
+		newName = std::move((*named)->player);
+		newRival = std::move((*named)->rival);
+		titleFrames += (*named)->frames;
 	}
 	if (newGame) {
 		auto chip = newGameChip(tree, newName, newRival, girl, options, titleFrames);

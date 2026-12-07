@@ -1,0 +1,192 @@
+// The naming screen (docs/design/intro.md): the cursor's rules as the harness showed them (docs/re/intro.md), typing and
+// deleting, the keys' reader on short code; with PT_ROM, the keys and the prompt box read from the player's ROM.
+
+#include <cstdio>
+#include <cstdlib>
+#include <initializer_list>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "apps/naming_screen.h"
+#include "rom_fixture.h"
+
+using namespace pt;
+using input::Action;
+
+namespace {
+
+// Keys numbered by place: page p, row r, column c is 0x1000 p + 0x100 r + c.
+apps::NamingKeys numbered() {
+	apps::NamingKeys k{};
+	for (std::size_t p = 0; p < apps::kNamingPages; ++p) {
+		for (std::size_t r = 0; r < apps::kKeyRows; ++r) {
+			for (std::size_t c = 0; c < apps::kKeyColumns; ++c) {
+				k[p][r][c] = static_cast<std::uint16_t>(0x1000 * p + 0x100 * r + c);
+			}
+		}
+	}
+	return k;
+}
+
+void press(apps::NamingScreen &s, const apps::NamingKeys &k, std::initializer_list<Action> actions) {
+	for (const Action a : actions) {
+		input::Actions pressed;
+		pressed.set(static_cast<std::size_t>(a));
+		apps::stepNaming(s, pressed, k);
+	}
+}
+
+std::pair<int, int> at(const apps::NamingScreen &s) { return {s.column, s.row}; }
+
+// The moves the harness recorded (intro.md, Cursor).
+void cursor() {
+	const auto k = numbered();
+	apps::NamingScreen s;
+	press(s, k, {Action::Up});
+	PT_CHECK(s.cursorShown && at(s) == std::pair(0, 1));
+	press(s, k, {Action::Up});
+	PT_CHECK(at(s) == std::pair(0, 0));
+	for (const int column : {2, 4, 8, 11, 0, 2}) {
+		press(s, k, {Action::Right});
+		PT_CHECK(at(s) == std::pair(column, 0));
+	}
+	press(s, k, {Action::Down, Action::Up});
+	PT_CHECK(at(s) == std::pair(2, 0));
+	for (const int column : {1, 12, 10}) {
+		press(s, k, {Action::Left});
+		PT_CHECK(at(s) == std::pair(column, 0));
+	}
+	press(s, k, {Action::Down, Action::Down, Action::Down, Action::Down, Action::Down});
+	PT_CHECK(at(s) == std::pair(10, 5));
+	press(s, k, {Action::Down});
+	PT_CHECK(at(s) == std::pair(10, 0));
+	press(s, k, {Action::Left, Action::Left});
+	PT_CHECK(at(s) == std::pair(3, 0));
+	press(s, k, {Action::Right});
+	PT_CHECK(at(s) == std::pair(4, 0));
+
+	// Key rows wrap over 13 columns; under the gap, Up and Down pass the button row.
+	apps::NamingScreen t;
+	press(t, k, {Action::Confirm});
+	for (int i = 0; i < 13; ++i) {
+		press(t, k, {Action::Right});
+	}
+	PT_CHECK(at(t) == std::pair(0, 1));
+	press(t, k, {Action::Left});
+	PT_CHECK(at(t) == std::pair(12, 1));
+	t.column = 6;
+	press(t, k, {Action::Up});
+	PT_CHECK(at(t) == std::pair(6, 5));
+	t.column = 7;
+	press(t, k, {Action::Down});
+	PT_CHECK(at(t) == std::pair(7, 1));
+}
+
+void typing() {
+	const auto k = numbered();
+	apps::NamingScreen s;
+	press(s, k, {Action::Confirm});
+	PT_CHECK(s.name.empty());  // the first press only shows the cursor
+	press(s, k, {Action::Confirm, Action::Down, Action::Down, Action::Down, Action::Confirm});
+	PT_CHECK((s.name == std::vector<std::uint16_t>{0x0000, 0x0300}));
+	press(s, k, {Action::Cancel});
+	PT_CHECK((s.name == std::vector<std::uint16_t>{0x0000}));
+	press(s, k, {Action::Item, Action::Confirm});  // the next page, as the DS's SELECT
+	PT_CHECK(s.page == 1 && s.name.back() == 0x1300);
+	press(s, k, {Action::Menu});  // OK, as the DS's START
+	PT_CHECK(at(s) == std::pair(12, 0));
+	press(s, k, {Action::Left, Action::Confirm});  // BACK
+	PT_CHECK(s.name.size() == 1 && !s.done);
+	press(s, k, {Action::Left, Action::Confirm});  // the others tab
+	PT_CHECK(s.page == 2);
+
+	// The seventh letter puts the cursor on OK; more are not typed. OK with no name stays.
+	apps::NamingScreen full;
+	press(full, k, {Action::Confirm});
+	for (int i = 0; i < 7; ++i) {
+		press(full, k, {Action::Confirm});
+	}
+	PT_CHECK(full.name.size() == 7 && at(full) == std::pair(12, 0));
+	press(full, k, {Action::Down, Action::Confirm});
+	PT_CHECK(full.name.size() == 7);
+	apps::NamingScreen empty;
+	press(empty, k, {Action::Confirm, Action::Menu, Action::Confirm});
+	PT_CHECK(!empty.done);
+	press(full, k, {Action::Menu, Action::Confirm});
+	PT_CHECK(full.done);
+}
+
+void reader() {
+	test::Blob arm9(0x3000, 0);
+	const std::uint32_t ram = 0x020F0000;
+	test::put16(arm9, apps::kKeyRowAt[1][2] - ram + 4, 0x1234);
+	auto keys = apps::readNamingKeys(arm9, ram);
+	PT_CHECK(keys.has_value() && (*keys)[1][2][2] == 0x1234);
+	PT_CHECK(!apps::readNamingKeys(test::Blob(0x27F0, 0), ram).has_value());  // short
+	PT_CHECK(!apps::readNamingKeys(arm9, 0x020F2700).has_value());             // loaded after the first row
+}
+
+void playersRom() {
+	const char *path = std::getenv("PT_ROM");
+	if (path == nullptr) {
+		std::printf("naming_screen_test: PT_ROM not set, the player's ROM not read\n");
+		return;
+	}
+	auto image = rom::Image::load(path);
+	PT_CHECK(image.has_value());
+	if (!image) {
+		return;
+	}
+	const fs::Tree tree(*image);
+	auto art = apps::readNamingArt(tree);
+	PT_CHECK(art.has_value());
+	if (!art) {
+		std::fprintf(stderr, "%s\n", art.error().message.c_str());
+		return;
+	}
+	// The pages' first keys: A to J, a to j, then the digits 0 to 9 on each letter page's last row (intro.md, Keys).
+	for (std::uint16_t c = 0; c < 10; ++c) {
+		PT_CHECK(art->keys[0][0][c] == 0x12B + c && art->keys[1][0][c] == 0x145 + c);
+		PT_CHECK(art->keys[0][4][c] == 0x121 + c && art->keys[1][4][c] == 0x121 + c);
+	}
+	// The prompt is the game's message box at the bottom, as on the game's top screen.
+	apps::NamingScreen s;
+	const render::Picture picture = apps::namingPicture(*art, s, false);
+	const render::Picture box = apps::messagePicture(art->playerPrompt, 0, art->font, art->box);
+	PT_CHECK(picture.extent.width == 256 && picture.extent.height == 192 && box.extent.width == 256);
+	bool same = box.extent.height == 48;
+	for (std::size_t i = 0; same && i < box.rgba.size(); i += 4) {
+		const std::size_t j = i + std::size_t{144} * 256 * 4;
+		same = box.rgba[i + 3] == 0 || std::equal(box.rgba.begin() + static_cast<std::ptrdiff_t>(i),
+												  box.rgba.begin() + static_cast<std::ptrdiff_t>(i + 4),
+												  picture.rgba.begin() + static_cast<std::ptrdiff_t>(j));
+	}
+	PT_CHECK(same);
+
+	// Pictures to look at, written to the folder PT_NAMING_PICTURES names.
+	if (const char *folder = std::getenv("PT_NAMING_PICTURES")) {
+		press(s, art->keys, {Action::Confirm, Action::Confirm, Action::Right, Action::Confirm, Action::Up});
+		for (const bool rival : {false, true}) {
+			const render::Picture p = apps::namingPicture(*art, s, rival);
+			const std::string name = std::string(folder) + (rival ? "/engine_rival.ppm" : "/engine_player.ppm");
+			if (std::FILE *f = std::fopen(name.c_str(), "wb")) {
+				std::fprintf(f, "P6 %u %u 255\n", p.extent.width, p.extent.height);
+				for (std::size_t i = 0; i < p.rgba.size(); i += 4) {
+					std::fwrite(&p.rgba[i], 1, 3, f);
+				}
+				std::fclose(f);
+			}
+		}
+	}
+}
+
+}  // namespace
+
+int main() {
+	cursor();
+	typing();
+	reader();
+	playersRom();
+	return test::finish("naming_screen_test");
+}
