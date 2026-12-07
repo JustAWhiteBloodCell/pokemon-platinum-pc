@@ -106,6 +106,13 @@ struct Placement {
 	bool operator==(const Placement &) const = default;
 };
 
+// Where a person's event template is to put them (command 390), in tiles.
+struct TemplateMove {
+	std::uint16_t id = 0;
+	std::uint16_t x = 0, z = 0;
+	bool operator==(const TemplateMove &) const = default;
+};
+
 inline constexpr std::array<std::uint16_t, 6> group1Kinds{2, 7, 11, 13, 14, 19};
 
 // An entry of save section 27's groups 1 and 2 (game-scripts.md, Commands 566 and 568).
@@ -232,6 +239,8 @@ struct ScriptState {
 	bool lift = false;
 	// Asked by 391, in order; the field makes them and clears this.
 	std::vector<Placement> placements;
+	// Asked by 390, in order; the field keeps them for the zone and clears this.
+	std::vector<TemplateMove> templateMoves;
 	// Local ids of people 101 removed, for the field to take away.
 	std::vector<std::uint16_t> removed;
 	// Changes to the bag (123, 124), in order, until whoever keeps the bag applies them; the bag's answers see them.

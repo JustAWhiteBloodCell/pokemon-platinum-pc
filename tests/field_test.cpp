@@ -209,12 +209,22 @@ void people() {
 	PT_CHECK(script::setFlag(scripts, 20, true));
 	PT_CHECK(r.world.enter(other, scripts) && other.people.size() == 2 && other.people[1].index == 1);
 
+	// 390: a template of the zone is kept moved, a later move of it wins, an id with no template is dropped; people
+	// placed stay; a step keeps them, and the save holds them.
+	scripts.templateMoves = {{4, 20, 9}, {77, 1, 1}, {1, 2, 3}, {4, 21, 8}};
+	PT_CHECK(r.world.place(r.state, scripts).has_value() && scripts.templateMoves.empty());
+	PT_CHECK((r.state.templates == std::vector<script::TemplateMove>{{4, 21, 8}, {1, 2, 3}}));
+	PT_CHECK(r.state.people == before);
+	PT_CHECK(sim::load(sim::save(r.state)) == r.state);
+	auto twice = r.state;
+	twice.templates.push_back({1, 5, 5});
+	PT_CHECK(!sim::load(sim::save(twice)).has_value());
 	r.step(left);
-	PT_CHECK(r.state.zone == 0 && r.state.people == before);
+	PT_CHECK(r.state.zone == 0 && r.state.people == before && r.state.templates.size() == 2);
 	r.hold(left);
 	r.state.x = 10, r.state.facing = Facing::Down;
 	r.hold(down);
-	PT_CHECK(r.state.zone == 1 && r.state.people.empty());
+	PT_CHECK(r.state.zone == 1 && r.state.people.empty() && r.state.templates.empty());
 	for (int k = 0; k < 100 && r.state.zone == 1; ++k)
 		r.step(down);
 	PT_CHECK(r.state.zone == 0 && r.state.people == before);

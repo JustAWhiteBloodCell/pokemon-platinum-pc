@@ -75,6 +75,9 @@ struct FieldState {
 	// Movement lists being played, in the order the scripts gave them. While one moves the player, the pad and the
 	// rules leave the player alone.
 	std::vector<Scripted> scripted{};
+	// Event templates of this zone that command 390 moved, by local id: what a person built from them would get.
+	// Dropped when the zone's events are read again (game-scripts.md, Command 390).
+	std::vector<script::TemplateMove> templates{};
 	bool operator==(const FieldState &) const = default;
 };
 
@@ -164,8 +167,9 @@ public:
 	// lists, played a frame a call, each taking one off `scripts.moving` when done) and forgets the talk once no
 	// script runs.
 	void follow(FieldState &state, script::ScriptState &scripts) const;
-	// After `follow`: puts the people and the player 391 asked for on their tiles, on the ground nearest the height
-	// given, standing and facing as asked; fails for an id no one present has.
+	// After `follow`: keeps 390's template moves for an id the zone has a template for, and puts the people and the
+	// player 391 asked for on their tiles, on the ground nearest the height given, standing and facing as asked; fails
+	// for a 391 id no one present has.
 	Result<void> place(FieldState &state, script::ScriptState &scripts);
 
 	// The functions rules call, by these names.

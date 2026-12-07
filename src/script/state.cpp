@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 34;
+constexpr std::uint32_t kVersion = 35;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -168,6 +168,12 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 		put(out, pl.y, 2);
 		put(out, pl.z, 2);
 		put(out, pl.facing, 1);
+	}
+	put(out, s.templateMoves.size(), 4);
+	for (const TemplateMove &t : s.templateMoves) {
+		put(out, t.id, 2);
+		put(out, t.x, 2);
+		put(out, t.z, 2);
 	}
 	put(out, s.items.size(), 4);
 	for (const ItemChange &c : s.items) {
@@ -367,6 +373,17 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 			return fail("the script state has a placement with a bad facing");
 		}
 		s.placements.push_back(pl);
+	}
+	const auto templateMoves = r.get(4);
+	if (templateMoves > kMostSounds) {
+		return fail(std::format("the script state has {} template moves", templateMoves));
+	}
+	for (std::uint64_t i = 0; i < templateMoves && !r.past; ++i) {
+		TemplateMove t;
+		t.id = static_cast<std::uint16_t>(r.get(2));
+		t.x = static_cast<std::uint16_t>(r.get(2));
+		t.z = static_cast<std::uint16_t>(r.get(2));
+		s.templateMoves.push_back(t);
 	}
 	const auto items = r.get(4);
 	if (items > kMostSounds) {

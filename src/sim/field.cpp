@@ -16,7 +16,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'F', 'S'};
-constexpr std::uint32_t kVersion = 8;
+constexpr std::uint32_t kVersion = 9;
 // The player's local id: the first record, before the people's (game-scripts.md, 685).
 constexpr std::uint16_t kPlayerId = 255;
 // The player's part, then a count of people, each kPersonSize bytes, then the checksum.
@@ -228,6 +228,12 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 			put(out, st.count, 2);
 		}
 	}
+	put(out, s.templates.size(), 2);
+	for (const script::TemplateMove &t : s.templates) {
+		put(out, t.id, 2);
+		put(out, t.x, 2);
+		put(out, t.z, 2);
+	}
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -331,8 +337,25 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 		}
 		s.scripted.push_back(std::move(m));
 	}
+	if (!fits(2)) {
+		return fail("the field state ends before its templates");
+	}
+	const auto templates = get(bytes, at, 2);
+	if (!fits(6 * templates)) {
+		return fail("the field state's templates run past its end");
+	}
+	for (std::uint64_t i = 0; i < templates; ++i) {
+		script::TemplateMove t;
+		t.id = static_cast<std::uint16_t>(get(bytes, at, 2));
+		t.x = static_cast<std::uint16_t>(get(bytes, at, 2));
+		t.z = static_cast<std::uint16_t>(get(bytes, at, 2));
+		if (std::ranges::any_of(s.templates, [&](const script::TemplateMove &o) { return o.id == t.id; })) {
+			return fail("the field state moves one template twice");
+		}
+		s.templates.push_back(t);
+	}
 	if (at != end) {
-		return fail("the field state has bytes after its movements");
+		return fail("the field state has bytes after its templates");
 	}
 	return s;
 }
@@ -602,6 +625,7 @@ Result<void> FieldWorld::enter(FieldState &state, const script::ScriptState &scr
 		return std::unexpected(p.error());
 	}
 	state.people = std::move(*p);
+	state.templates.clear();
 	return {};
 }
 
@@ -667,6 +691,24 @@ std::optional<std::uint16_t> flagOf(const FieldState &state, std::uint16_t id) {
 }
 
 Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) {
+	const auto moves = std::exchange(scripts.templateMoves, {});
+	if (!moves.empty()) {
+		auto events = source_->people(state.zone);
+		if (!events) {
+			return std::unexpected(events.error());
+		}
+		for (const script::TemplateMove &t : moves) {
+			if (std::ranges::none_of(*events, [&](const formats::Person &e) { return e.id == t.id; })) {
+				continue;  // the game changes nothing for an id with no template
+			}
+			const auto kept = std::ranges::find_if(state.templates, [&](const script::TemplateMove &o) { return o.id == t.id; });
+			if (kept == state.templates.end()) {
+				state.templates.push_back(t);
+			} else {
+				*kept = t;
+			}
+		}
+	}
 	const auto asked = std::exchange(scripts.placements, {});
 	for (const script::Placement &pl : asked) {
 		const std::int32_t x = pl.x, z = pl.z;
@@ -929,6 +971,7 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &given,
 	next.people = state.people;
 	next.talking = state.talking;
 	next.scripted = state.scripted;
+	next.templates = state.templates;
 	if (next.zone != state.zone) {
 		next.talking.reset();
 		next.scripted.clear();  // the zone's people are placed anew; a list left running is dropped (O40)
