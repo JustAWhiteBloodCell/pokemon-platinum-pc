@@ -273,7 +273,7 @@ set_tests_properties(play PROPERTIES ENVIRONMENT "VK_LOADER_DISABLE_DYNAMIC_LIBR
 add_library(pt_battle_view_core STATIC src/apps/battle_view.cpp)
 target_link_libraries(pt_battle_view_core PUBLIC pt_assets pt_render pt_text)
 add_library(pt_battle_screen STATIC src/apps/battle_screen.cpp)
-target_link_libraries(pt_battle_screen PUBLIC pt_battle_view_core pt_play_core pt_input)
+target_link_libraries(pt_battle_screen PUBLIC pt_battle_view_core pt_play_core pt_pocket_screen pt_input)
 add_executable(battle_screen_test tests/battle_screen_test.cpp)
 target_link_libraries(battle_screen_test PRIVATE pt_battle_screen)
 target_compile_definitions(battle_screen_test PRIVATE PT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")

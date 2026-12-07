@@ -3,12 +3,14 @@
 #include <array>
 #include <cstdint>
 #include <deque>
+#include <map>
 #include <memory>
 #include <optional>
 #include <vector>
 
 #include "apps/battle_view.h"
 #include "apps/play.h"
+#include "apps/pocket_screen.h"
 #include "formats/text.h"
 #include "input/controls.h"
 #include "render/renderer.h"
@@ -29,6 +31,7 @@ struct BattleText {
 	std::vector<formats::Message> species;  // bank 412
 	std::vector<formats::Message> moves;    // bank 648
 	std::vector<formats::Message> types;    // bank 624
+	std::vector<formats::Message> items;    // bank 392: item names
 };
 inline constexpr std::uint16_t kMoveUseMessages = 0, kMoveNames = 648, kTypeNames = 624;
 [[nodiscard]] rom::Result<BattleText> readBattleText(const fs::Tree &tree);
@@ -57,18 +60,23 @@ struct DrainClock {
 
 // One thing the screen shows for a while.
 struct Beat {
-	enum class Kind : std::uint8_t { Line, Drain, Wait, Exp, Level, SendIn };
+	// Sound: asks for sequence `number`; Foe: hides the foe's sprite (number 0) or shows it (1). Both take no frame.
+	enum class Kind : std::uint8_t { Line, Drain, Wait, Exp, Level, SendIn, Sound, Foe };
 	Kind kind = Kind::Line;
 	std::uint16_t bank = 0, entry = 0;  // Line: the message
-	std::uint8_t side = 0;              // Line: whose name buffer 0 holds; Drain: whose HP
+	std::uint8_t side = 0;              // Line: whose name buffer 0 holds, kPlayerSide the player's; Drain: whose HP
 	std::uint16_t hp = 0;               // Drain: the HP it ends at
 	std::uint32_t frames = 0;           // Line and Wait: how long
 	std::uint32_t out = 0;              // Line: when its letters are out; from then Confirm or Cancel ends it
-	std::uint32_t number = 0;           // Line: what buffer 1 holds; Exp: the player's total it fills to
+	std::uint32_t number = 0;           // Line: what buffer 1 holds; Exp: the player's total it fills to; Sound, Foe
+	std::uint16_t item = 0;             // Line: when not 0, buffer 1 holds this item's name in place of `number`
 	bool operator==(const Beat &) const = default;
 };
 
-enum class BattleMenu : std::uint8_t { None, Commands, Moves, Members };
+inline constexpr std::uint8_t kPlayerSide = 2;
+
+// Pockets: the field's pocket screen, which BattlePlay steps and draws while it is up.
+enum class BattleMenu : std::uint8_t { None, Commands, Moves, Members, Pockets };
 
 // What the screen draws of the player's fighter beyond its battler: its moves' types and full PP, its gender (none:
 // genderless), and its growth rate's totals by level (none: no EXP bar).
@@ -110,6 +118,9 @@ struct BattleScreen {
 	std::uint32_t exp = 0;
 	std::optional<formats::ExperienceTable> growth;
 	bool traded = false;  // its original trainer is not the player: the boosted experience line
+	std::vector<std::uint16_t> playerName;  // character codes, for lines that name the player
+	bool foeHidden = false;                 // in the ball
+	std::vector<std::uint16_t> sounds;      // what the last step's Sound beats asked for
 
 	// Takes the looks of the fighter in shown.battlers[0], its experience drawn as it has.
 	void look(const FighterLooks &looks);
@@ -122,7 +133,8 @@ struct BattleScreen {
 // The screen for a battle that has begun: the wild Pokémon appears, the player sends theirs out, then the menu.
 [[nodiscard]] BattleScreen openBattle(const sim::battle::BattleState &state, const sim::battle::Data &data,
 									 const BattleText &text, const Pacing &pacing);
-// One frame. Returns the player's choice when the menu takes one; the caller plays it and calls playTurn.
+// One frame. Returns the player's choice when the menu takes one; the caller plays it and calls playTurn. Bag puts
+// the menu at Pockets, which the caller steps (BattlePlay).
 [[nodiscard]] std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, const input::Actions &pressed,
 																const Pacing &pacing, const DrainClock &clock = {});
 // A Fast drain's bar as at `clock.now`, for a picture between steps; the drain still ends in a step.
@@ -131,7 +143,9 @@ void showDrain(BattleScreen &screen, const DrainClock &clock);
 // called back; then the member comes out (a SendIn beat) and its line. `looks` is the member's.
 void playSwitch(BattleScreen &screen, std::uint8_t member, const FighterLooks &looks, const BattleText &text,
 				const Pacing &pacing);
-// The turn just played, as beats: each move's message, its HP drain, a critical hit, its effectiveness or a miss, a
+// The turn just played, as beats: a thrown ball first (battle-view.md, Catching): the throw's line, the ball's sounds,
+// the foe drawn into it, its shakes, then the catch's line or the foe breaking out and the line for the shakes; each
+// move's message, its HP drain, a critical hit, its effectiveness or a miss, a
 // faint; after a win, the experience gained, the EXP bar filling and each level reached; then the menu, or the end of
 // the battle by `outcome`. `after` is the battle after the turn, none if it ended.
 void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::optional<sim::battle::BattleState> &after,
@@ -168,20 +182,35 @@ public:
 	[[nodiscard]] HpDrain drain() const { return drain_.mode; }
 	// The ROM's battle data it read: species, moves and the rest.
 	[[nodiscard]] const sim::battle::Data &data() const { return data_; }
+	// The name lines such as a ball's throw give the player, in character codes.
+	void setPlayerName(std::vector<std::uint16_t> name) { playerName_ = std::move(name); }
+	// What the last step asked to be heard: the pocket screen's sounds and the throw's.
+	[[nodiscard]] const std::vector<std::uint16_t> &sounds() const { return sounds_; }
+	[[nodiscard]] const std::optional<PocketScreen> &pockets() const { return pockets_; }
 	[[nodiscard]] const std::optional<BattleScreen> &screen() const { return screen_; }
 	// The picture the last scene drew.
 	[[nodiscard]] const render::Picture &drawn() const { return drawn_; }
 
 private:
 	BattlePlay(const fs::Tree &tree, sim::battle::Data data, BattleText text, assets::HpBoxArt boxes,
-			   assets::PlatformTables tables)
-		: tree_(&tree), data_(std::move(data)), text_(std::move(text)), boxes_(std::move(boxes)), tables_(tables) {}
+			   assets::PlatformTables tables, PocketArt pocketArt)
+		: tree_(&tree), data_(std::move(data)), text_(std::move(text)), boxes_(std::move(boxes)), tables_(tables),
+		  pocketArt_(std::move(pocketArt)) {}
+	// The pocket screen's frame: Confirm on an item is the choice, which Game may refuse (sim::wild::usable).
+	[[nodiscard]] std::optional<sim::wild::Choice> stepPockets(const Game &game, const input::Actions &pressed);
 
 	const fs::Tree *tree_;
 	sim::battle::Data data_;
 	BattleText text_;
 	assets::HpBoxArt boxes_;
 	assets::PlatformTables tables_;
+	PocketArt pocketArt_;
+	std::optional<PocketScreen> pockets_;
+	sim::bag::Bag bag_;  // the bag the pocket screen draws, as the last step saw it
+	PocketMemory pocketMemory_;
+	std::map<std::optional<std::uint16_t>, std::optional<ItemIcon>> itemIcons_;
+	std::vector<std::uint16_t> playerName_;
+	std::vector<std::uint16_t> sounds_;
 	Pacing pacing_;
 	DrainClock drain_{.mode = HpDrain::Fast};
 	std::optional<BattleScreen> screen_;

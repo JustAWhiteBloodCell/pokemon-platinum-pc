@@ -109,11 +109,15 @@ field menu, its cursor still on BAG. Confirm on an item plays the choice's sound
 sounds go to play's audio. `field_menu_test` checks the opening, the picture, a pocket change, the closing and the
 place kept for the next opening.
 
+In battle, `apps::BattlePlay` opens the same screen for Bag in the command menu, with a cursor kept apart from the
+field's, in place of the game's lower-screen bag; Confirm on an item there is the turn's choice
+([battle-view.md](battle-view.md), Catching).
+
 Evidence for the return to the field menu, `confirmed` by a harness run from `grass-old.dst`: the upper screen taken
 90 frames after B shows the field menu with BAG chosen, still fading in. The fades into and out of the screen are not
 drawn (as for the party screen).
 
 ## Not done
 
-The menu after Confirm, the fades, the movements above, and the battle's bag,
-which is another screen (O66).
+The menu after Confirm, the fades, the movements above, and the game's own battle bag, a touch screen on the lower
+screen, which is not drawn (O66).

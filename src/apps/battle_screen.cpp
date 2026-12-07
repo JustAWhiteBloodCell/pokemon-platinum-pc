@@ -21,7 +21,16 @@ using sim::battle::BattleState;
 constexpr std::uint16_t kWildAppeared = 965, kGo = 979, kWhatWill = 921, kCommandWords = 924, kPpWord = 938,
 						kHpNumbers = 937, kMissed = 12, kNoEffect = 27, kFainted = 30, kCritical = 774,
 						kNotVery = 779, kSuper = 780, kGotAway = 781, kNoRunning = 793, kGained = 1,
-						kBoosted = 2, kGrew = 3, kComeBack = 985;
+						kBoosted = 2, kGrew = 3, kComeBack = 985, kThrew = 857, kBrokeFree = 863, kCaught = 867;
+// The throw's sounds and its frames from the throw's sound (battle-view.md, Catching).
+constexpr std::uint16_t kThrowSound = 0x70A, kOpenSound = 0x708, kShakeSound = 0x5FE, kBreakSound = 0x706,
+						kClickSound = 0x709;
+constexpr std::array<std::pair<std::uint32_t, std::uint16_t>, 5> kDropSounds{
+	{{186, 0x5E6}, {200, 0x5E6}, {212, 0x5E7}, {220, 0x5E8}, {224, 0x5E9}}};
+constexpr std::uint32_t kThrowAfterLine = 8, kOpenAt = 39, kInBallAt = 62, kFirstShakeAt = 272, kShakeEvery = 70,
+						kClickAfterShake = 64, kCaughtLineAfter = 54, kBreakAfterLine = 80;
+// When the ball breaks open after `shakes` shakes, from the throw's sound.
+constexpr std::array<std::uint32_t, 4> kBreakAt{285, 355, 425, 505};
 constexpr std::uint16_t kBattleBank = kBattleMessages;
 // Character codes (text.md, Characters).
 constexpr std::uint16_t kDigit0 = 0x121, kCapitalA = 0x12B, kSpace = 0x1DE;
@@ -50,8 +59,8 @@ const formats::Message *messageOf(const BattleText &text, std::uint16_t bank, st
 	return b != nullptr && entry < b->size() ? &(*b)[entry] : nullptr;
 }
 
-// The letters a line shows, its buffer 0 a battler's name.
-std::uint32_t lettersOf(const BattleText &text, std::uint16_t bank, std::uint16_t entry, std::size_t nameLength) {
+// The letters a line shows with buffers of these lengths.
+std::uint32_t lettersOf(const BattleText &text, std::uint16_t bank, std::uint16_t entry, std::array<std::size_t, 2> lengths) {
 	const formats::Message *m = messageOf(text, bank, entry);
 	if (m == nullptr) {
 		return 0;
@@ -59,15 +68,16 @@ std::uint32_t lettersOf(const BattleText &text, std::uint16_t bank, std::uint16_
 	std::uint32_t n = 0;
 	for (const formats::Token &t : m->tokens) {
 		n += t.kind == formats::Token::Kind::Character ? 1u
-			 : t.kind == formats::Token::Kind::Command && t.code >> 8 == 0x01 ? static_cast<std::uint32_t>(nameLength)
-																			   : 0u;
+			 : t.kind == formats::Token::Kind::Command && t.code >> 8 == 0x01 && !t.params.empty() && t.params[0] < 2
+				 ? static_cast<std::uint32_t>(lengths[t.params[0]])
+				 : 0u;
 	}
 	return n;
 }
 
 Beat line(const BattleText &text, const Pacing &pacing, std::uint16_t bank, std::uint16_t entry, std::uint8_t side,
-		  std::uint32_t after, std::size_t name) {
-	const std::uint32_t out = lettersOf(text, bank, entry, name) * pacing.letter;
+		  std::uint32_t after, std::size_t name, std::size_t second = 0) {
+	const std::uint32_t out = lettersOf(text, bank, entry, {name, second}) * pacing.letter;
 	const formats::Message *m = messageOf(text, bank, entry);
 	const bool waits = m != nullptr && !m->tokens.empty() && m->tokens.back().kind == formats::Token::Kind::Layout &&
 					   m->tokens.back().code == formats::text::pageWait;
@@ -77,6 +87,64 @@ Beat line(const BattleText &text, const Pacing &pacing, std::uint16_t bank, std:
 Beat line(const BattleScreen &screen, const BattleText &text, const Pacing &pacing, std::uint16_t bank,
 		  std::uint16_t entry, std::uint8_t side, std::uint32_t after) {
 	return line(text, pacing, bank, entry, side, after, battlerName(screen.shown.battlers[side], text).size());
+}
+
+std::vector<std::uint16_t> itemName(const BattleText &text, std::uint16_t item) {
+	return item < text.items.size() ? charactersOf(text.items[item]) : std::vector<std::uint16_t>{};
+}
+
+Beat sound(std::uint16_t id) {
+	return {Beat::Kind::Sound, 0, 0, 0, 0, 0, 0, id};
+}
+
+Beat wait(std::uint32_t frames) {
+	return {Beat::Kind::Wait, 0, 0, 0, 0, frames};
+}
+
+// The thrown ball's beats, timed from the throw's sound as the game's (battle-view.md, Catching). A catch shows three
+// shakes whatever the draws.
+void playThrow(BattleScreen &screen, const sim::battle::Turn::Throw &thrown, const BattleText &text, const Pacing &pacing) {
+	Beat threw = line(text, pacing, kBattleBank, kThrew, kPlayerSide, kThrowAfterLine, screen.playerName.size(),
+					  itemName(text, thrown.ball).size());
+	threw.item = thrown.ball;
+	threw.out = threw.frames;  // the throw is not cut short
+	screen.beats.push_back(threw);
+	const std::uint8_t shakes = thrown.caught ? 3 : std::min<std::uint8_t>(thrown.shakes, 3);
+	// Each event at its frame from the throw's sound, in order; a Wait between each two.
+	std::vector<std::pair<std::uint32_t, Beat>> events{{0, sound(kThrowSound)}, {kOpenAt, sound(kOpenSound)},
+														{kInBallAt, {Beat::Kind::Foe, 0, 0, 0, 0, 0, 0, 0}}};
+	for (const auto &[at, id] : kDropSounds) {
+		events.emplace_back(at, sound(id));
+	}
+	for (std::uint8_t k = 0; k < shakes; ++k) {
+		events.emplace_back(kFirstShakeAt + kShakeEvery * k, sound(kShakeSound));
+	}
+	std::uint32_t end = 0;
+	if (thrown.caught) {
+		end = kFirstShakeAt + kShakeEvery * (shakes - 1) + kClickAfterShake;
+		events.emplace_back(end, sound(kClickSound));
+		end += kCaughtLineAfter;
+	} else {
+		end = kBreakAt[shakes];
+		events.emplace_back(end, sound(kBreakSound));
+		events.emplace_back(end, Beat{Beat::Kind::Foe, 0, 0, 0, 0, 0, 0, 1});
+		end += kBreakAfterLine;
+	}
+	std::uint32_t now = 0;
+	for (const auto &[at, beat] : events) {
+		if (at > now) {
+			screen.beats.push_back(wait(at - now));
+			now = at;
+		}
+		screen.beats.push_back(beat);
+	}
+	screen.beats.push_back(wait(end - now));
+	if (thrown.caught) {
+		screen.beats.push_back(line(screen, text, pacing, kBattleBank, kCaught, 1, pacing.hold));
+	} else {
+		screen.beats.push_back(line(screen, text, pacing, kBattleBank, static_cast<std::uint16_t>(kBrokeFree + shakes), 0,
+									pacing.hold));
+	}
 }
 
 // The move's factor against the battler, in tenths of tenths: 100 for normal (moves.md, Type table).
@@ -109,10 +177,10 @@ Result<BattleText> readBattleText(const fs::Tree &tree) {
 	if (!font || !box || !banks) {
 		return std::unexpected(!font ? font.error() : !box ? box.error() : banks.error());
 	}
-	BattleText out{std::move(*font), std::move(*box), {}, {}, {}, {}, {}};
-	const std::array<std::pair<std::uint16_t, std::vector<formats::Message> *>, 5> wanted{{
+	BattleText out{std::move(*font), std::move(*box), {}, {}, {}, {}, {}, {}};
+	const std::array<std::pair<std::uint16_t, std::vector<formats::Message> *>, 6> wanted{{
 		{kBattleBank, &out.battle}, {kMoveUseMessages, &out.moveUse}, {kSpeciesNames, &out.species},
-		{kMoveNames, &out.moves}, {kTypeNames, &out.types}}};
+		{kMoveNames, &out.moves}, {kTypeNames, &out.types}, {kItemNameBank, &out.items}}};
 	for (const auto &[n, into] : wanted) {
 		auto file = banks->member(n);
 		auto bank = file ? formats::readBank(*file, out.font.glyphs.size()) : std::unexpected(file.error());
@@ -218,7 +286,8 @@ void showDrain(BattleScreen &screen, const DrainClock &clock) {
 
 std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, const input::Actions &pressed, const Pacing &pacing,
 												  const DrainClock &clock) {
-	if (screen.done) {
+	screen.sounds.clear();
+	if (screen.done || screen.menu == BattleMenu::Pockets) {
 		return std::nullopt;
 	}
 	if (screen.menu == BattleMenu::Members) {
@@ -258,6 +327,8 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, const in
 			if (screen.menu == BattleMenu::Commands) {
 				if (screen.command == 0) {
 					screen.menu = BattleMenu::Moves;
+				} else if (screen.command == 1) {
+					screen.menu = BattleMenu::Pockets;
 				} else if (screen.command == 2 && screen.shown.kind == sim::battle::Kind::Wild) {
 					screen.menu = BattleMenu::Members;
 					screen.member = screen.fighting;
@@ -283,6 +354,17 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, const in
 			screen.menu = BattleMenu::Commands;
 		}
 		return std::nullopt;
+	}
+	// Sounds and the foe's showing take no frame of their own: they happen with the beat after them.
+	while (!screen.beats.empty() &&
+		   (screen.beats.front().kind == Beat::Kind::Sound || screen.beats.front().kind == Beat::Kind::Foe)) {
+		const Beat &instant = screen.beats.front();
+		if (instant.kind == Beat::Kind::Sound) {
+			screen.sounds.push_back(static_cast<std::uint16_t>(instant.number));
+		} else {
+			screen.foeHidden = instant.number == 0;
+		}
+		screen.beats.pop_front();
 	}
 	if (screen.beats.empty()) {
 		screen.line.reset();
@@ -370,6 +452,9 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 			  std::optional<sim::wild::Outcome> outcome, const sim::battle::Data &data, const BattleText &text,
 			  const Pacing &pacing) {
 	std::array<std::uint16_t, 2> hp{screen.coming ? screen.coming->hp : screen.shown.battlers[0].hp, screen.shown.battlers[1].hp};
+	if (turn.thrown) {
+		playThrow(screen, *turn.thrown, text, pacing);
+	}
 	for (const sim::battle::Action &action : turn.actions) {
 		const std::uint8_t self = action.battler & 1, other = self ^ 1;
 		const std::uint16_t form = formOf(self, screen.shown);
@@ -541,6 +626,9 @@ std::vector<std::uint16_t> plainCodes(std::string_view text) {
 render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt &art, const assets::HpBoxArt &boxes,
 									const BattleText &text) {
 	BattleArt drawn{art.background, art.platforms, art.sprites, {}, text.box.frameColors[kMessageFrameFill], {}};
+	if (screen.foeHidden) {
+		drawn.sprites[1] = {};
+	}
 	for (std::size_t side = 0; side < 2; ++side) {
 		const Battler &b = screen.shown.battlers[side];
 		HpBoxShown shown;
@@ -560,8 +648,9 @@ render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt 
 	const formats::Message *message = nullptr;
 	if (screen.line) {
 		message = messageOf(text, screen.line->bank, screen.line->entry);
-		buffers[0] = battlerName(screen.shown.battlers[screen.line->side], text);
-		buffers[1] = numberCodes(screen.line->number);
+		buffers[0] = screen.line->side == kPlayerSide ? screen.playerName
+					 : battlerName(screen.shown.battlers[screen.line->side & 1], text);
+		buffers[1] = screen.line->item != 0 ? itemName(text, screen.line->item) : numberCodes(screen.line->number);
 	} else if (screen.menu != BattleMenu::None) {
 		message = messageOf(text, kBattleBank, kWhatWill);
 		buffers[0] = battlerName(screen.shown.battlers[0], text);
@@ -636,10 +725,28 @@ Result<BattlePlay> BattlePlay::create(const rom::Image &image, const fs::Tree &t
 	auto text = data ? readBattleText(tree) : std::unexpected(data.error());
 	auto boxes = text ? assets::readHpBoxArt(image, tree) : std::unexpected(text.error());
 	auto tables = boxes ? assets::readPlatformTables(image) : std::unexpected(boxes.error());
-	if (!tables) {
-		return std::unexpected(Error{"the battle screen: " + tables.error().message});
+	auto pockets = tables ? readPocketArt(tree) : std::unexpected(tables.error());
+	if (!pockets) {
+		return std::unexpected(Error{"the battle screen: " + pockets.error().message});
 	}
-	return BattlePlay(tree, std::move(*data), std::move(*text), std::move(*boxes), *tables);
+	return BattlePlay(tree, std::move(*data), std::move(*text), std::move(*boxes), *tables, std::move(*pockets));
+}
+
+std::optional<sim::wild::Choice> BattlePlay::stepPockets(const Game &game, const input::Actions &pressed) {
+	if (!pockets_) {
+		pockets_ = openPocketScreen(pocketMemory_, game.wild().bag);
+	}
+	const std::optional<std::uint16_t> chosen = stepPocketScreen(*pockets_, game.wild().bag, pressed);
+	sounds_.insert(sounds_.end(), pockets_->sounds.begin(), pockets_->sounds.end());
+	if (chosen || pockets_->closed) {
+		pocketMemory_ = pockets_->at;
+		pockets_.reset();
+		screen_->menu = chosen ? BattleMenu::None : BattleMenu::Commands;
+	}
+	if (chosen) {
+		return sim::wild::Choice{.kind = sim::wild::Choice::Kind::Item, .item = *chosen};
+	}
+	return std::nullopt;
 }
 
 Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::uint64_t now) {
@@ -674,10 +781,23 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 	}
 	screen_->party = game.wild().party;
 	screen_->fighting = game.wild().fighting;
-	if (auto choice = stepBattleScreen(*screen_, pressed, pacing_, drain_)) {
+	screen_->playerName = playerName_;
+	bag_ = game.wild().bag;
+	sounds_.clear();
+	std::optional<sim::wild::Choice> choice = screen_->menu == BattleMenu::Pockets
+												  ? stepPockets(game, pressed)
+												  : stepBattleScreen(*screen_, pressed, pacing_, drain_);
+	sounds_.insert(sounds_.end(), screen_->sounds.begin(), screen_->sounds.end());
+	if (choice) {
 		const bool switching = choice->kind == sim::wild::Choice::Kind::Switch;
 		const bool waited = sim::wild::waiting(game.wild());
 		auto turn = game.choose(*choice);
+		if (!turn && choice->kind == sim::wild::Choice::Kind::Item) {
+			// An item the battle does not play: the notice, as for a command not there.
+			screen_->menu = BattleMenu::Commands;
+			screen_->notice = true;
+			return {};
+		}
 		if (!turn) {
 			screen_->menu = waited ? BattleMenu::Members : BattleMenu::Commands;
 			return std::unexpected(Error{"the battle refused the choice: " + turn.error().message});
@@ -710,7 +830,18 @@ Result<render::Scene> BattlePlay::scene(render::Renderer &renderer, std::uint64_
 	if (screen_) {
 		drain_.now = now;
 		showDrain(*screen_, drain_);
-		render::Picture picture = battleScreenPicture(*screen_, art_, boxes_, text_);
+		render::Picture picture;
+		if (pockets_) {
+			const std::optional<std::uint16_t> item = shownItem(bag_, *pockets_);
+			auto icon = itemIcons_.find(item);
+			if (icon == itemIcons_.end()) {
+				auto read = readItemIcon(*tree_, pocketArt_, item);
+				icon = itemIcons_.emplace(item, read ? std::optional<ItemIcon>(std::move(*read)) : std::nullopt).first;
+			}
+			picture = pocketPicture(pocketArt_, bag_, *pockets_, icon->second ? &*icon->second : nullptr);
+		} else {
+			picture = battleScreenPicture(*screen_, art_, boxes_, text_);
+		}
 		if (!texture_ || picture.rgba != drawn_.rgba) {
 			auto texture = renderer.makeTexture(picture, {render::Filter::Nearest, true});
 			if (!texture) {

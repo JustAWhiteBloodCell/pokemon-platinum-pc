@@ -124,7 +124,7 @@ are not run (`apps::Pacing` holds these numbers).
 The command menu is drawn on the one screen, as pc.md R2 and R3 ask: the four commands (bank 368, 924-927) in two
 rows over the message box's right part; the first opens the four moves over the whole box, with the cursor's PP
 (938 and 937) and its type's name (bank 624); Cancel goes back. The panels use the message box's frame tiles; the
-DS's lower-screen art is not used. The bag says it is not there yet. Running from a trainer shows the line
+DS's lower-screen art is not used. The second command opens the bag (Catching, below). Running from a trainer shows the line
 that refuses it (793). A move with no PP cannot be chosen. The menu takes Up, Down, Left, Right,
 Confirm and Cancel from the player's bindings, keyboard or pad.
 
@@ -144,8 +144,40 @@ HP that cannot hurt the foe: it faints, the members come up, the second member c
 background is 0 and the platforms kind 2 (O41). `battle_screen_test` plays a battle from Route 201's grass start to
 end through the menu, and checks that the drawn scene is the screen's picture pixel for pixel.
 
-**Not drawn yet** (O41): the shadow, the platforms' slide, the boxes' slide, a line's letters coming out one by one
-(the line shows whole for its time), stat changes, the stats and moves a level brings, the fainted Pokémon's drop (it stays until the end), the bag and party in battle,
+**Catching** (`sim::wild`'s Item, [battle.md](../re/battle.md), Catching). Bag in the command menu opens the field's
+pocket screen over the whole screen ([pocket-screen.md](pocket-screen.md)), with its own kept cursor: our one-screen
+form of the DS's lower-screen bag (overlay 13's touch screen), which is not drawn. Cancel or CLOSE BAG goes back to
+the commands. Confirm on an item is the turn's choice; one the battle does not play (`wild::usable`: not a Poké,
+Great, Ultra or Master Ball, or a trainer's battle) shows the notice instead. A throw plays as these beats, each at the
+game's frame counted from the throw's sound:
+
+| Frame | What |
+|---|---|
+| line out + 8 | before it, the throw's line, bank 368 entry 857: buffer 0 the player's name, buffer 1 the ball's name (bank 392); then sound 0x70A |
+| 39 | sound 0x708, the ball opens |
+| 62 | the foe is drawn into the ball: its sprite is hidden |
+| 186, 200, 212, 220, 224 | sounds 0x5E6, 0x5E6, 0x5E7, 0x5E8, 0x5E9: the ball's drop and bounces |
+| 272, 342, 412 | sound 0x5FE, one shake each: as many as the shakes that passed, three at most, and three on a catch |
+| 285, 355, 425, 505 | after 0, 1, 2 or 3 shakes and no catch: sound 0x706, the foe shows again; 80 frames later the line 863 + shakes (no buffers) |
+| 476 | on a catch: sound 0x709; 54 frames later the line 867, buffer 0 the foe's name, which waits for a press |
+
+After a failed throw the foe's move plays as in any turn; after a catch the battle ends and the Pokémon is in the
+party. `confirmed` for the lines, the sounds and their frames: `tools/harness/view_battle_throw.py` from
+`balls-wild-interp.dst` logs the battle's line fetches (0x0200B1EC) and sound starts (0x02005748) by frame from the
+throw's line; Poké Balls on 11 seeds gave each of 0-3 shakes and catches with the frames above, the same with no press
+and with A pressed every 50 frames, and an Ultra Ball at 1 HP (a catch with no shake draw) three shakes and line 867
+with every frame 4 later, its name one letter longer. The engine's frames are checked on synthetic beats by
+`battle_screen_test`. The game's player name in that state has 7 letters, so 8 frames after the line's letters at 4
+frames each is `likely` for other names. Where to look came from the explainer session (bank entries, the shake and
+drop sounds), as did the Master Ball's shakes, not run (the engine shows a catch's three). The throw's draws from the
+field generator are the simulation's ([battle.md](../re/battle.md), Catching), not the screen's.
+`battle_screen_test` plays Route 201's grass with a Master Ball in the bag through Bag, the ball pocket and Confirm:
+the throw's sounds, three shakes, lines 857 and 867, the Pokémon added to the party and the ball taken from the bag.
+
+**Not drawn yet** (O41): the ball (battle/graphic/pl_batt_obj.narc), its throw, drop, shakes and fading, the foe's
+pull into the ball and its break-out (the sprite only hides and shows), the catch's jingle (sequence 0x467 in the
+game), the Pokédex line (871) and page and the nickname question that follow a catch; the shadow, the platforms' slide, the boxes' slide, a line's letters coming out one by one
+(the line shows whole for its time), stat changes, the stats and moves a level brings, the fainted Pokémon's drop (it stays until the end), the party's DS list in battle,
 the battle's own background and platforms in play, forms (Unown, Castform, Deoxys, Burmy and Wormadam, Cherrim,
 Shellos and Gastrodon, Rotom, Giratina, Shaymin, Arceus; refused with an error) and Spinda's spots (refused),
 trainers' sprites, shiny sprites in play, and the bob.

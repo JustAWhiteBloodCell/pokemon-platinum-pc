@@ -407,6 +407,7 @@ int main(int argc, char **argv) {
 		}
 		playerName.push_back(code);
 	}
+	battle->setPlayerName(playerName);
 	auto menus = apps::FieldMenus::create(tree, std::move(playerName), &battle->data());
 	if (!menus) {
 		return fail(menus.error().message);
@@ -540,10 +541,11 @@ int main(int argc, char **argv) {
 		const sim::FieldInput input = input::fieldInput(controls.held());
 		input::Actions battlePressed = pressed;  // the menu takes a press once, on the picture's first step
 		for (std::uint64_t i = 0; i < due && running; ++i) {
-			bool fieldStepped = false, menuStepped = false;
+			bool fieldStepped = false, menuStepped = false, battleStepped = false;
 			if (battle->active(**game)) {
 				// The battle has the frame: the field waits (pc.md R2, R3).
 				confirm = false;
+				battleStepped = true;
 				if (auto stepped = battle->step(**game, std::exchange(battlePressed, {}), platform::Window::now()); !stepped) {
 					std::fprintf(stderr, "pt_play: %s\n", stepped.error().message.c_str());
 				}
@@ -559,7 +561,9 @@ int main(int argc, char **argv) {
 				fieldStepped = true;
 			}
 			if (audio) {
-				const auto more = menuStepped ? std::span<const std::uint16_t>(menus->sounds()) : std::span<const std::uint16_t>();
+				const auto more = menuStepped     ? std::span<const std::uint16_t>(menus->sounds())
+								  : battleStepped ? std::span<const std::uint16_t>(battle->sounds())
+												  : std::span<const std::uint16_t>();
 				if (auto heard = audio->hear(cues->next(**game, fieldStepped, more)); !heard) {
 					audioFailed(heard.error());
 				}

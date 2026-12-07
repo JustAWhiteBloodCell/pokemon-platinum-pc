@@ -87,7 +87,9 @@ void menu() {
 	apps::BattleScreen s = apps::openBattle(battle(sim::battle::Kind::Wild), data(), text(), pacing);
 	(void)runBeats(s, pacing);
 	PT_CHECK(!apps::stepBattleScreen(s, press({Action::Right}), pacing) && s.command == 1);
-	PT_CHECK(!apps::stepBattleScreen(s, press({Action::Confirm}), pacing) && s.notice);  // the bag: not there yet
+	PT_CHECK(!apps::stepBattleScreen(s, press({Action::Confirm}), pacing) && s.menu == apps::BattleMenu::Pockets);
+	PT_CHECK(!apps::stepBattleScreen(s, press({Action::Down}), pacing) && s.command == 1);  // BattlePlay has the keys
+	s.menu = apps::BattleMenu::Commands;
 	PT_CHECK(!apps::stepBattleScreen(s, press({Action::Down}), pacing) && s.command == 3 && !s.notice);
 	auto run = apps::stepBattleScreen(s, press({Action::Confirm}), pacing);
 	PT_CHECK(run && run->kind == sim::wild::Choice::Kind::Run && s.menu == apps::BattleMenu::None);
@@ -221,6 +223,70 @@ void turn() {
 	r.beats.clear();
 	apps::playTurn(r, {}, std::nullopt, sim::wild::Outcome::Ran, d, text(), pacing);
 	PT_CHECK(r.beats.size() == 1 && r.beats[0].entry == 781 && r.ending);
+}
+
+// A thrown ball's beats: each sound at its frame from the throw's sound, the foe hidden in the ball, then the line.
+using Heard = std::pair<std::uint32_t, std::uint16_t>;
+
+struct Thrown {
+	std::vector<std::pair<std::uint32_t, std::uint16_t>> sounds;  // frame from the throw's sound, sequence
+	std::vector<std::uint16_t> lines;
+	std::optional<std::uint32_t> hidden, shown;  // frames from the throw's sound
+};
+
+Thrown playThrown(const sim::battle::Turn::Throw &thrown) {
+	const apps::Pacing pacing;
+	const auto d = data();
+	apps::BattleText t = text();
+	t.items.resize(10);
+	apps::BattleScreen s = apps::openBattle(battle(sim::battle::Kind::Wild), d, t, pacing);
+	s.beats.clear();
+	s.playerName = {0x12B, 0x12B};
+	sim::battle::Turn turn;
+	turn.thrown = thrown;
+	if (!thrown.caught) {
+		turn.actions = {{.battler = 1, .slot = 1, .move = 45, .hit = true}};
+	}
+	auto after = battle(sim::battle::Kind::Wild);
+	apps::playTurn(s, turn, thrown.caught ? std::nullopt : std::optional(after),
+				   thrown.caught ? std::optional(sim::wild::Outcome::Caught) : std::nullopt, d, t, pacing);
+	Thrown out;
+	std::optional<std::uint32_t> from;
+	for (std::uint32_t frame = 0; frame < 5000 && s.menu == apps::BattleMenu::None && !s.done; ++frame) {
+		const bool hidden = s.foeHidden;
+		(void)apps::stepBattleScreen(s, {}, pacing);
+		for (const std::uint16_t id : s.sounds) {
+			from = from.value_or(frame);
+			out.sounds.emplace_back(frame - *from, id);
+		}
+		if (from && s.foeHidden != hidden) {
+			(s.foeHidden ? out.hidden : out.shown) = frame - *from;
+		}
+		if (s.line && (out.lines.empty() || out.lines.back() != s.line->entry)) {
+			out.lines.push_back(s.line->entry);
+		}
+	}
+	return out;
+}
+
+void throwing() {
+	// Two shakes and out: the game's frames from the throw's sound (battle-view.md, Catching).
+	const Thrown two = playThrown({.ball = 4, .shakes = 2, .caught = false});
+	const std::vector<std::pair<std::uint32_t, std::uint16_t>> twoSounds{
+		{0, 0x70A}, {39, 0x708}, {186, 0x5E6}, {200, 0x5E6}, {212, 0x5E7}, {220, 0x5E8}, {224, 0x5E9},
+		{272, 0x5FE}, {342, 0x5FE}, {425, 0x706}};
+	PT_CHECK(two.sounds == twoSounds);
+	PT_CHECK(two.hidden == 62u && two.shown == 425u);
+	PT_CHECK(two.lines.size() >= 3 && two.lines[0] == 857 && two.lines[1] == 865 && two.lines[2] == 3 * 45 + 1);
+	const Thrown none = playThrown({.ball = 4, .shakes = 0, .caught = false});
+	PT_CHECK(none.sounds.size() == 8 && none.sounds.back() == Heard(285, 0x706));
+	PT_CHECK(none.lines.size() >= 2 && none.lines[1] == 863);
+	// A catch: three shakes whatever the draws, the click, the catch's line; the foe stays in the ball.
+	const Thrown caught = playThrown({.ball = 1, .shakes = 0, .caught = true});
+	PT_CHECK(caught.sounds.size() == 11 && caught.sounds[9] == Heard(412, 0x5FE) &&
+			 caught.sounds[10] == Heard(476, 0x709));
+	PT_CHECK(caught.hidden == 62u && !caught.shown);
+	PT_CHECK(caught.lines == (std::vector<std::uint16_t>{857, 867}));
 }
 
 // The members' menu, a switch's beats and the fighter drawn after it; and the menu that stays after a faint.
@@ -449,6 +515,61 @@ void faintThenSwitch(const rom::Image &image, const fs::Tree &tree, const render
 	std::printf("battle_screen_test: the lead fainted and the second member won, %zu lines\n", lines.size());
 }
 
+// The same grass with a Master Ball in the bag: Bag, the ball pocket, the ball; the throw plays and the wild Pokémon
+// joins the party.
+void catchFromGrass(const rom::Image &image, const fs::Tree &tree, const render::Device &device) {
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 342;
+	options.at = std::array<std::int32_t, 2>{115, 854};
+	options.facing = sim::Facing::Right;
+	options.party = {{.species = 387, .level = 6, .attack = 14, .defence = 13, .speed = 9, .spAttack = 11, .spDefence = 13,
+					  .hp = 23, .maxHp = 23, .moves = {33, 0, 0, 0}, .pp = {35, 0, 0, 0}}};
+	options.bag[static_cast<std::size_t>(formats::Pocket::balls)] = {{sim::battle::masterBall, 2}};
+	auto made = apps::Game::create(image, options);
+	auto play = apps::BattlePlay::create(image, tree);
+	PT_CHECK(made.has_value() && play.has_value());
+	if (!made || !play) {
+		return;
+	}
+	apps::Game &g = **made;
+	play->setPlayerName({0x12B, 0x12C});
+	g.pin({.field = 0x23C4E90Au, .battleSeed = 0x310CFF19u, .steps = 5});
+	for (int frames = 0; frames < 60 && !play->active(g); ++frames) {
+		PT_CHECK(g.step({.dx = 1}));
+	}
+	PT_CHECK(play->active(g));
+	const std::uint16_t foe = g.battle() ? g.battle()->battlers[1].species : 0;
+	std::vector<std::uint16_t> lines, sounds;
+	bool bagDrawn = false;
+	std::vector<Action> keys{Action::Right, Action::Confirm, Action::Right, Action::Right, Action::Confirm};
+	for (int frames = 0; frames < 20000 && play->active(g); ++frames) {
+		const bool asking = play->screen() && play->screen()->menu != apps::BattleMenu::None;
+		if (asking && play->pockets() && !bagDrawn) {
+			bagDrawn = drawnAsPicture(*play, device);
+		}
+		const input::Actions pressed = asking && !keys.empty() ? press({keys.front()}) : input::Actions{};
+		if (asking && !keys.empty()) {
+			keys.erase(keys.begin());
+		}
+		PT_CHECK(play->step(g, pressed).has_value());
+		sounds.insert(sounds.end(), play->sounds().begin(), play->sounds().end());
+		if (play->screen() && play->screen()->line &&
+			(lines.empty() || lines.back() != play->screen()->line->entry)) {
+			lines.push_back(play->screen()->line->entry);
+		}
+	}
+	PT_CHECK(keys.empty() && bagDrawn);
+	PT_CHECK(!play->active(g) && g.wild().last == sim::wild::Outcome::Caught);
+	PT_CHECK(g.wild().party.size() == 2 && g.wild().party.size() == 2 && g.wild().party[1].species == foe);
+	PT_CHECK(lines.size() >= 4 && lines[lines.size() - 2] == 857 && lines.back() == 867);
+	PT_CHECK(std::ranges::count(sounds, std::uint16_t{0x5FE}) == 3 && std::ranges::count(sounds, std::uint16_t{0x709}) == 1);
+	PT_CHECK(std::ranges::count(sounds, std::uint16_t{0x6CA}) == 2);  // the pocket changes
+	const auto &balls = g.wild().bag[static_cast<std::size_t>(formats::Pocket::balls)];
+	PT_CHECK(balls.size() == 1 && balls[0].count == 1);
+	std::printf("battle_screen_test: caught species %u with a ball from the battle's bag\n", foe);
+}
+
 void playersGame() {
 	const char *path = std::getenv("PT_ROM");
 	auto image = path != nullptr ? rom::Image::load(path) : std::unexpected(rom::Error{"PT_ROM not set"});
@@ -461,6 +582,7 @@ void playersGame() {
 		const auto fast = playFromGrass(*image, tree, **device, apps::HpDrain::Fast);
 		PT_CHECK(!game.empty() && game == fast);
 		faintThenSwitch(*image, tree, **device);
+		catchFromGrass(*image, tree, **device);
 	}
 }
 
@@ -470,6 +592,7 @@ int main() {
 	opening();
 	menu();
 	turn();
+	throwing();
 	switching();
 	playersRom();
 	playersGame();
