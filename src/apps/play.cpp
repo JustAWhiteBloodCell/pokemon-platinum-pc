@@ -48,6 +48,7 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	start.zone = options.zone;
 	start.x = at[0];
 	start.z = at[1];
+	start.facing = options.facing;
 	auto y = game->world_->height(options.zone, at[0], at[1], 0);
 	if (!y) {
 		return std::unexpected(y.error());
@@ -55,10 +56,11 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	if (*y != sim::FieldWorld::noHeight) {
 		start.y = static_cast<std::int32_t>(*y);
 	}
-	if (auto entered = game->world_->enter(start); !entered) {
+	if (auto entered = game->world_->enter(start, options.scripts); !entered) {
 		return std::unexpected(entered.error());
 	}
 	game->state_ = std::move(start);
+	game->scripts_ = options.scripts;
 	if (auto loaded = game->reload(); !loaded) {
 		return std::unexpected(loaded.error());
 	}
@@ -69,11 +71,63 @@ rom::Result<void> Game::step(const sim::FieldInput &input) {
 	if (!field_) {
 		return std::unexpected(Error{"no rules loaded"});
 	}
-	auto next = field_->step(state_, input);
+	auto next = field_->step(state_, input, scripts_);
 	if (!next) {
 		return std::unexpected(next.error());
 	}
 	state_ = std::move(*next);
+	return {};
+}
+
+std::vector<std::uint8_t> Game::save() const {
+	// The field's bytes after their length, then the scripts'.
+	const std::vector<std::uint8_t> field = sim::save(state_), scripts = script::save(scripts_);
+	std::vector<std::uint8_t> out;
+	const auto length = static_cast<std::uint32_t>(field.size());
+	for (int i = 0; i < 4; ++i) {
+		out.push_back(static_cast<std::uint8_t>(length >> (8 * i)));
+	}
+	out.insert(out.end(), field.begin(), field.end());
+	out.insert(out.end(), scripts.begin(), scripts.end());
+	return out;
+}
+
+rom::Result<void> Game::load(std::span<const std::uint8_t> bytes) {
+	if (bytes.size() < 4) {
+		return std::unexpected(Error{"a game's state: cut off before its field's length"});
+	}
+	const std::uint32_t length = static_cast<std::uint32_t>(bytes[0]) | static_cast<std::uint32_t>(bytes[1]) << 8 |
+								 static_cast<std::uint32_t>(bytes[2]) << 16 | static_cast<std::uint32_t>(bytes[3]) << 24;
+	if (length > bytes.size() - 4) {
+		return std::unexpected(Error{"a game's state: its field's length passes the end"});
+	}
+	auto field = sim::load(bytes.subspan(4, length));
+	if (!field) {
+		return std::unexpected(Error{"a game's state: " + field.error().message});
+	}
+	auto scripts = script::load(bytes.subspan(4 + length));
+	if (!scripts) {
+		return std::unexpected(Error{"a game's state: " + scripts.error().message});
+	}
+	state_ = std::move(*field);
+	scripts_ = std::move(*scripts);
+	return {};
+}
+
+rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options) {
+	if (save.zone > 0xFFFF) {
+		return std::unexpected(Error{"the save's zone " + std::to_string(save.zone) + " is past 16 bits"});
+	}
+	if (save.facing > 3) {
+		return std::unexpected(Error{"the save's facing " + std::to_string(save.facing) + " is none of the four"});
+	}
+	static_assert(formats::savedVariableCount == script::savedCount && formats::savedFlagBytes == script::savedFlagCount / 8);
+	options.zone = static_cast<std::uint16_t>(save.zone);
+	options.at = std::array<std::int32_t, 2>{save.x, save.y};
+	options.facing = static_cast<sim::Facing>(save.facing);
+	options.scripts = {};
+	options.scripts.saved = save.variables;
+	options.scripts.flags = save.flags;
 	return {};
 }
 

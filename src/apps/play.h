@@ -17,9 +17,11 @@
 #include "assets/zone_people.h"
 #include "cache/store.h"
 #include "formats/event.h"
+#include "formats/save.h"
 #include "fs/tree.h"
 #include "render/renderer.h"
 #include "rom/rom.h"
+#include "script/state.h"
 #include "sim/field.h"
 
 // The first playable build (docs/design/play.md): the field's step, the zone drawn around the player through the
@@ -32,7 +34,14 @@ struct PlayOptions {
 	std::uint16_t zone = 0;
 	std::optional<std::array<std::int32_t, 2>> at;  // a tile; by default the zone's first warp
 	std::uint16_t look = 0;  // the player's character, by the look table: 0 the boy, 263 the girl
+	sim::Facing facing = sim::Facing::Down;
+	// The flags and variables people are placed by: a new game's (none set, all 0) unless a save gives them.
+	script::ScriptState scripts;
 };
+
+// Where a battery save's player stands and its flags and variables (docs/re/saves.md), into `options`: the zone,
+// the tile the game starts the player on when the save is continued, and the facing. The rest of `options` is kept.
+[[nodiscard]] rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options);
 
 // The simulation: the field's state and its step. Knows nothing of drawing.
 class Game {
@@ -47,8 +56,10 @@ public:
 	[[nodiscard]] rom::Result<void> reload();
 
 	const sim::FieldState &state() const { return state_; }
-	// A state as the field keeps it, its people included (a loaded save).
-	void setState(sim::FieldState state) { state_ = std::move(state); }
+	const script::ScriptState &scripts() const { return scripts_; }
+	// The whole simulation state, the field's and the scripts', as bytes; load() takes them back whole or not at all.
+	[[nodiscard]] std::vector<std::uint8_t> save() const;
+	[[nodiscard]] rom::Result<void> load(std::span<const std::uint8_t> bytes);
 	const std::filesystem::path &rules() const { return rules_; }
 
 private:
@@ -59,6 +70,7 @@ private:
 	std::optional<sim::Field> field_;
 	std::filesystem::path rules_;
 	sim::FieldState state_;
+	script::ScriptState scripts_;
 };
 
 // Which of a character's `frames` shows the state, from 0. Sets of 16 frames or more: four a facing, in the order up,

@@ -1,6 +1,7 @@
 // The first playable build's own parts: which character frame shows a state, the player's place, and the fixed tour.
 // With PT_ROM: the game starts in a zone of the player's ROM, the tour walks the same way twice, and the player's
 // character has its 32 frames, each one textured quad.
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <vector>
@@ -175,6 +176,57 @@ void drawnTour(const rom::Image &image, const fs::Tree &tree, apps::PlayOptions 
 	PT_CHECK((*drawing)->loads() > 1 && (*drawing)->triangles() > 0);
 }
 
+// A battery save's place, flags and variables start the game (docs/re/saves.md), people placed by them; the game's
+// whole state saves and loads.
+void fromSave(const rom::Image &image, const apps::PlayOptions &base) {
+	formats::Save save;
+	save.zone = 342;  // Route 201
+	save.x = 115;
+	save.y = 854;
+	save.facing = 3;
+	for (const std::size_t flag : {370u, 376u, 377u, 381u}) {  // as the game sets them on the route (looks.md)
+		save.flags[flag / 8] = static_cast<std::uint8_t>(save.flags[flag / 8] | 1 << flag % 8);
+	}
+	save.variables[0x20] = 97;  // look 101's
+	apps::PlayOptions options = base;
+	PT_CHECK(apps::startFromSave(save, options).has_value());
+	PT_CHECK(options.zone == 342 && options.at == (std::array<std::int32_t, 2>{115, 854}) &&
+			 options.facing == sim::Facing::Right && options.scripts.saved[0x20] == 97);
+	auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	if (!game) {
+		return;
+	}
+	const auto &s = (*game)->state();
+	PT_CHECK(s.zone == 342 && s.x == 115 && s.z == 854 && s.facing == sim::Facing::Right);
+	const auto has = [](const sim::FieldState &state, std::uint16_t id, std::uint16_t look) {
+		return std::ranges::any_of(state.people, [&](const sim::Person &p) { return p.id == id && p.look == look; });
+	};
+	PT_CHECK(!s.people.empty() && !has(s, 6, 97) && !has(s, 2, 148));  // hidden by flags 377 and 370
+
+	save.flags[377 / 8] = static_cast<std::uint8_t>(save.flags[377 / 8] & ~(1 << 377 % 8));
+	PT_CHECK(apps::startFromSave(save, options).has_value());
+	auto shown = apps::Game::create(image, options);
+	PT_CHECK(shown && has((*shown)->state(), 6, 97) && !has((*shown)->state(), 2, 148));  // look 101 as 0x4020's
+
+	// The whole state back, the scripts' with it; cut bytes are refused and change nothing.
+	const std::vector<std::uint8_t> bytes = (*shown)->save();
+	PT_CHECK((*shown)->step({.dx = -1}).has_value() && (*shown)->step({.dx = -1}).has_value());
+	PT_CHECK((*shown)->load(bytes).has_value() && (*shown)->save() == bytes);
+	PT_CHECK((*shown)->scripts().saved[0x20] == 97 && (*shown)->scripts().flags == save.flags);
+	PT_CHECK((*game)->load(bytes).has_value() && (*game)->save() == bytes);  // into another game, flags and all
+	PT_CHECK(!(*game)->load(std::span(bytes).first(3)) && !(*game)->load(std::span(bytes).first(bytes.size() - 1)));
+	std::vector<std::uint8_t> longer = bytes;
+	longer[3] = 0xFF;  // the field's length past the end
+	PT_CHECK(!(*game)->load(longer) && (*game)->save() == bytes);
+
+	save.facing = 4;
+	PT_CHECK(!apps::startFromSave(save, options));
+	save.facing = 0;
+	save.zone = 0x10000;
+	PT_CHECK(!apps::startFromSave(save, options));
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -247,6 +299,7 @@ void playersRom() {
 	auto models = assets::characterModels(tree);
 	PT_CHECK(models && models->contains("billboad") && models->at("billboad") == assets::kBillboardModel);
 	drawnTour(*image, tree, options);
+	fromSave(*image, options);
 }
 
 }  // namespace

@@ -2,10 +2,12 @@
 // step is the Lua rules of scripts/field/, reloaded when a file changes; the zone is drawn around the player through
 // the field camera, which follows them; warps change zones.
 //
-// usage: pt_play [--rom ROM] [--zone N] [--at X,Z] [--look N] [--rules FOLDER] [--api vulkan|opengl] [--mode accurate|enhanced]
+// usage: pt_play [--rom ROM] [--save FILE] [--zone N] [--at X,Z] [--look N] [--rules FOLDER] [--api vulkan|opengl] [--mode accurate|enhanced]
 //                [--speed N] [--steps N] [--tour] [--picture OUT.ppm] [--bench SECONDS [--frame N] [--scale N] [--pace N] [--load-now]]
 //                [--software]
 //   --rom       the player's ROM; PT_ROM by default
+//   --save      a battery save (the chip's bytes, or DeSmuME's .dsv): start where it does, with its flags and
+//               variables, which place the zones' people; --zone and --at then do not apply
 //   --zone      where to start, a zone of the zone table; 3 by default
 //   --at        the tile to start on, from the zone's grid's top-left; the zone's first warp by default
 //   --rules     the field's rules; scripts/field by default
@@ -20,8 +22,8 @@
 //   --load-now  scenery is made when it is needed, not ahead on a worker thread: to measure what loading ahead saves
 // Controls are the player's bindings (docs/design/controls.md; pt_controls changes them). By default: arrows, WASD, a
 // gamepad's pad or left stick walk, Left Shift or the west button runs; [ and ] lower and raise the speed, 1x to 10x;
-// F2 shows one screen or both; F3 switches Accurate and Enhanced; F5 saves the field's state in memory and F9 loads
-// it; Escape quits.
+// F2 shows one screen or both; F3 switches Accurate and Enhanced; F5 saves the game's state (the field's and the
+// scripts') in memory and F9 loads it; Escape quits.
 #include <algorithm>
 #include <chrono>
 #include <thread>
@@ -29,6 +31,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -83,7 +86,7 @@ int main(int argc, char **argv) {
 	apps::PlayOptions options;
 	options.zone = 3;
 	std::string romPath = std::getenv("PT_ROM") != nullptr ? std::getenv("PT_ROM") : "";
-	std::string picture;
+	std::string picture, savePath;
 	bool software = false, touring = false, loadNow = false;
 	int speed = 1;
 	std::uint64_t quitAfter = 0, frame = 10;
@@ -108,6 +111,8 @@ int main(int argc, char **argv) {
 		const std::string value = argv[++i];
 		if (arg == "--rom") {
 			romPath = value;
+		} else if (arg == "--save") {
+			savePath = value;
 		} else if (arg == "--zone") {
 			options.zone = static_cast<std::uint16_t>(std::strtoul(value.c_str(), nullptr, 10));
 		} else if (arg == "--at") {
@@ -157,6 +162,20 @@ int main(int argc, char **argv) {
 		}
 	}
 	cache::Store *cache = store ? &*store : nullptr;
+	if (!savePath.empty()) {
+		std::ifstream file(savePath, std::ios::binary);
+		const std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+		if (!file && !file.eof()) {
+			return fail("cannot read " + savePath);
+		}
+		auto save = formats::readSave(bytes);
+		if (!save) {
+			return fail(savePath + ": " + save.error().message);
+		}
+		if (auto started = apps::startFromSave(*save, options); !started) {
+			return fail(savePath + ": " + started.error().message);
+		}
+	}
 	apps::Tour tour;
 	auto game = apps::Game::create(*image, options);
 	if (!game) {
@@ -304,7 +323,7 @@ int main(int argc, char **argv) {
 	}
 
 	platform::Pacer pacer(platform::Window::now(), speed);
-	std::vector<std::uint8_t> saved = sim::save((*game)->state());
+	std::vector<std::uint8_t> saved = (*game)->save();
 	auto files = seen((*game)->rules());
 	std::uint64_t lastLook = platform::Window::now(), steps = 0;
 	bool broken = false;  // the rules failed: the field waits until they are fixed
@@ -328,13 +347,11 @@ int main(int argc, char **argv) {
 						   platform::Window::now());
 		}
 		if (input::has(pressed, Action::Save)) {
-			saved = sim::save((*game)->state());
+			saved = (*game)->save();
 		}
 		if (input::has(pressed, Action::Load)) {
-			if (auto loaded = sim::load(saved); !loaded) {
+			if (auto loaded = (*game)->load(saved); !loaded) {
 				std::fprintf(stderr, "pt_play: the saved state: %s\n", loaded.error().message.c_str());
-			} else {
-				(*game)->setState(std::move(*loaded));
 			}
 		}
 		if (input::has(pressed, Action::Screens) || input::has(pressed, Action::Mode)) {

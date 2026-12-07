@@ -3,13 +3,18 @@
 `pt_play` walks the player around the overworld of the player's ROM: the field's step (`sim::Field`, the Lua rules of
 `scripts/field/`, owned by `field-sim`), the player's controls (`src/input/`, [controls.md](controls.md)), and the zone
 drawn around the player through the field camera ([overworld-view.md](overworld-view.md)), with the player's character
-on it. Warps change zones. Speed is 1x to 10x, F5 and F9 save and load the field's state in memory, and the rules
-reload when a file under `scripts/field/` changes, as in `pt_view`. `tools/bench.py --play N` measures it for R1.
+on it. Warps change zones. `pt_play --save FILE` starts from the player's battery save. Speed is 1x to 10x, F5 and F9 save
+and load the game's state in memory, and the rules reload when a file under `scripts/field/` changes, as in `pt_view`. `tools/bench.py --play N` measures it for R1.
 
 ## Parts
 
-- `apps::Game` (`src/apps/play.*`): the field's world, read from the ROM once, its rules and its state. It starts in
-  the zone asked for, on the tile asked for or the zone's first warp, at the ground's height there. Nothing here draws.
+- `apps::Game` (`src/apps/play.*`): the field's world, read from the ROM once, its rules, its state, and the script
+  state (saved flags and variables) the field places people by. It starts in the zone asked for, on the tile asked
+  for or the zone's first warp, facing as asked, at the ground's height there, with a new game's script state (no
+  flag set, every variable 0) unless a battery save gives one: `apps::startFromSave` takes the save's zone, the tile
+  the game starts the player on when it is continued, its facing, and its variables and flags
+  ([saves.md](../re/saves.md), read by `formats::readSave`). `Game::save` and `load` keep both states, whole or not at
+  all. Nothing here draws.
 - `apps::PlayDrawing`: what the renderer draws for a state. It reads the state and never changes it, so Accurate,
   Enhanced and the layout cannot change what the field does.
 - `apps::Tour`: a fixed walk for the benchmark and for pictures without a window (`pt_play --tour`, `--picture`): it
@@ -123,9 +128,9 @@ used in the harness.
 The table has gaps ([looks.md](../re/looks.md)). Boards (looks 91-96, 183, 209, 262: signboards, a mailbox) are
 models of `fldeff.narc` by two tables of overlay 5 (`assets::readBoards`), drawn upright, never as billboards, moved
 from the middle of their tile by the table's offset (2 units north for 91-96). Looks 101 to 116 are a saved variable's
-look, resolved when the person is placed. The field places people by a script state's flags and variables; `Game`
-keeps none yet and places by a new game's, in which the variables are 0, so those people wear look 0 rather than what
-the zone's level script sets. Berry plants (look 100) and look 118 are not drawn, with a note ([O32](../open-items.md)).
+look, resolved when the person is placed. The field places people by `Game`'s script state: a save's flags hide people
+and its variables give them their looks. Level scripts do not run yet, so a variable a zone's level script sets on
+entering (as Route 201 sets 0x4020) keeps the save's value, and from a new game every such look is 0. Berry plants (look 100) and look 118 are not drawn, with a note ([O32](../open-items.md)).
 
 A set is drawn on the model of `mmodel.narc` named as the set's first palette, if there is one (`rock`, `breakrock`,
 `seed00_a`, `fishinghero`), else on the billboard, member 421 (a `guess`). A set with no numbered frames is one frame,

@@ -236,7 +236,7 @@ target_compile_definitions(field_test PRIVATE PT_SOURCE_DIR="${CMAKE_SOURCE_DIR}
 add_test(NAME field COMMAND field_test)
 # The first playable build: the field, the zone around the player and the player (docs/design/play.md).
 add_library(pt_play_core STATIC src/apps/play.cpp)
-target_link_libraries(pt_play_core PUBLIC pt_sim pt_assets pt_render)
+target_link_libraries(pt_play_core PUBLIC pt_sim pt_assets pt_render pt_save)
 add_executable(pt_play src/apps/pt_play.cpp)
 target_link_libraries(pt_play PRIVATE pt_play_core pt_input pt_user pt_platform)
 add_executable(play_test tests/play_test.cpp)
