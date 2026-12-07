@@ -248,6 +248,9 @@ GlRenderer::~GlRenderer() {
 	}
 	// Zero is no object, and is passed over.
 	const GlFunctions &gl = device_->gl();
+	if (pictured_ != nullptr) {
+		gl.DeleteSync(pictured_);
+	}
 	gl.DeleteProgram(program_);
 	gl.DeleteVertexArrays(1, &array_);
 	for (const GLuint buffer : {vertices_, indices_}) {
@@ -348,6 +351,25 @@ std::expected<void, Error> GlRenderer::wait() {
 	}
 	device_->gl().Finish();
 	return noErrors(device_->gl(), "waiting");
+}
+
+std::expected<void, Error> GlRenderer::endPicture() {
+	if (auto done = device_->use(); !done) {
+		return done;
+	}
+	const GlFunctions &gl = device_->gl();
+	if (pictured_ != nullptr) {
+		const GLenum waited = gl.ClientWaitSync(pictured_, GL_SYNC_FLUSH_COMMANDS_BIT, GL_TIMEOUT_IGNORED);
+		gl.DeleteSync(pictured_);
+		pictured_ = nullptr;
+		if (waited == GL_WAIT_FAILED) {
+			return noErrors(gl, "waiting for a picture");
+		}
+	}
+	pictured_ = gl.FenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+	// Sent now, so that it is under way while the next picture is drawn.
+	gl.Flush();
+	return noErrors(gl, "ending a picture");
 }
 
 std::expected<Picture, Error> GlRenderer::read() {

@@ -22,6 +22,9 @@ public:
 	[[nodiscard]] std::expected<Picture, Error> render(const Scene &scene);
 	// Waits until everything drawn is done.
 	[[nodiscard]] std::expected<void, Error> wait() { return backend_->wait(); }
+	// Ends the picture shown: waits until what was drawn before the picture before it is done. A full wait costs a
+	// fixed 10 ms through a virtual GPU, a step's whole budget (play.md); this one is under way meanwhile.
+	[[nodiscard]] std::expected<void, Error> endPicture() { return backend_->endPicture(); }
 
 	// For who shows the picture in a window.
 	Backend &backend() { return *backend_; }

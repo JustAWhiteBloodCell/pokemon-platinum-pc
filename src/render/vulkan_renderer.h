@@ -34,6 +34,7 @@ public:
 	[[nodiscard]] std::expected<void, Error> draw(const Scene &scene) override;
 	[[nodiscard]] std::expected<Picture, Error> read() override;
 	[[nodiscard]] std::expected<void, Error> wait() override;
+	[[nodiscard]] std::expected<void, Error> endPicture() override;
 
 	// What was drawn last, in TRANSFER_SRC layout once the commands submitted so far are done. Commands submitted
 	// after a draw on the same queue may read it after a barrier.
@@ -64,6 +65,9 @@ private:
 	};
 	std::array<Frame, kFrames> frames_;
 	std::size_t next_ = 0;
+	// The frame of the last draw of the last picture ended, and how many draws came since.
+	std::optional<std::size_t> pictured_;
+	std::size_t drawsSince_ = 0;
 	bool drawn_ = false;  // else the image holds nothing, in no layout
 	PoolHandle framePool_;
 	PoolHandle pool_;  // for run

@@ -105,8 +105,9 @@ public:
 	double longestStallMs() const { return longestStallMs_; }
 	// The longest a call to at() took after the first, waits and installing new scenery included.
 	double longestCallMs() const { return longestCallMs_; }
-	// Tells the drawing the caller has waited for the device (Renderer::wait): textures nothing draws can go.
-	void waited();
+	// Tells the drawing a picture has ended (Renderer::endPicture): textures nothing has drawn since the picture
+	// before it ended can go, for the device is done with them.
+	void pictureEnded();
 	const std::vector<std::string> &notes() const { return notes_; }
 
 	// Cells within this distance of the player are drawn. Making the next ones starts when the player has gone a
@@ -187,8 +188,10 @@ private:
 	// Made and not drawn: far sides of warps near the player, and scenery drawn before, for a way back. The newest last.
 	std::vector<Prepared> ready_;
 	static constexpr std::size_t kReadyKept = 8;
-	// Textures nothing draws, kept until waited() or until there are more than this; then a swap waits for the device.
+	// Textures nothing draws, kept until a picture has ended after the one they were let go in, or until there are
+	// more than this; then a swap waits for the device.
 	static constexpr std::size_t kUnusedKept = 256;
+	std::vector<std::shared_ptr<const render::Texture>> retiring_;  // let go when the last picture ended
 	// Uploading textures takes no more than this of a call, unless what is uploaded is needed now.
 	static constexpr std::chrono::microseconds kUploadBudget{2000};
 

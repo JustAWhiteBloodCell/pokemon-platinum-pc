@@ -182,24 +182,36 @@ int main(int argc, char **argv) {
 		const auto until = start + std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(benchSeconds));
 		std::uint64_t steps = 0;
 		std::size_t most = 0;
+		// Where a step's time goes: the field's step, building the scene, the renderer's draw, the wait.
+		Clock::duration inStep{}, inScene{}, inDraw{}, inWait{};
 		while (Clock::now() < until) {
 			for (std::uint64_t i = 0; i < frame; ++i, ++steps) {
+				const auto t0 = Clock::now();
 				if (auto stepped = (*game)->step(tour.next((*game)->state())); !stepped) {
 					return fail(stepped.error().message);
 				}
+				const auto t1 = Clock::now();
 				auto scene = (*drawing)->at((*game)->state(), kAspect);
 				if (!scene) {
 					return fail(scene.error().message);
 				}
+				const auto t2 = Clock::now();
 				if (auto drawn = renderer->draw(*scene); !drawn) {
 					return fail(drawn.error().message);
 				}
+				const auto t3 = Clock::now();
+				inStep += t1 - t0;
+				inScene += t2 - t1;
+				inDraw += t3 - t2;
 				most = std::max(most, (*drawing)->triangles());
 			}
-			if (auto waited = renderer->wait(); !waited) {
-				return fail(waited.error().message);
+			// What a window's swap does: the picture before this one is waited for, not this one.
+			const auto t4 = Clock::now();
+			if (auto ended = renderer->endPicture(); !ended) {
+				return fail(ended.error().message);
 			}
-			(*drawing)->waited();
+			(*drawing)->pictureEnded();
+			inWait += Clock::now() - t4;
 			if (pace > 0) {
 				// The measurement's own clock: the steps are not let ahead of the rate asked for.
 				const auto due = start + std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(
@@ -209,13 +221,18 @@ int main(int argc, char **argv) {
 		}
 		const double took = std::chrono::duration<double>(Clock::now() - start).count();
 		const double rate = static_cast<double>(steps) / took;
+		const auto perStep = [&](Clock::duration in) {
+			return std::chrono::duration<double, std::milli>(in).count() / static_cast<double>(steps);
+		};
 		const sim::FieldState &s = (*game)->state();
 		std::printf("{\"device\": \"%s\", \"hardware\": %s, \"scale\": %u, \"layout\": \"one\", \"frame\": %llu, "
 					"\"steps\": %llu, \"seconds\": %.3f, \"steps_per_second\": %.1f, \"ms_per_step\": %.4f, \"rules\": \"%s\", "
-					"\"drawn\": true, \"reload_ms\": 0, \"zone\": %u, \"triangles\": %zu, \"loads\": %zu, \"stalls\": %zu, \"longest_stall_ms\": %.1f, \"longest_call_ms\": %.1f, \"people\": %zu, \"end\": [%u, %d, %d]}\n",
+					"\"drawn\": true, \"reload_ms\": 0, \"zone\": %u, \"triangles\": %zu, \"loads\": %zu, \"stalls\": %zu, \"longest_stall_ms\": %.1f, \"longest_call_ms\": %.1f, \"people\": %zu, \"end\": [%u, %d, %d], "
+					"\"ms_per_step_in\": {\"step\": %.4f, \"scene\": %.4f, \"draw\": %.4f, \"wait\": %.4f}}\n",
 					(*device)->name().c_str(), (*device)->hardware() ? "true" : "false", settings.scale,
 					static_cast<unsigned long long>(frame), static_cast<unsigned long long>(steps), took, rate, 1000 / rate,
-					lua::Rules::engine(), options.zone, most, (*drawing)->loads(), (*drawing)->stalls(), (*drawing)->longestStallMs(), (*drawing)->longestCallMs(), (*game)->state().people.size(), s.zone, s.x, s.z);
+					lua::Rules::engine(), options.zone, most, (*drawing)->loads(), (*drawing)->stalls(), (*drawing)->longestStallMs(), (*drawing)->longestCallMs(), (*game)->state().people.size(), s.zone, s.x, s.z,
+					perStep(inStep), perStep(inScene), perStep(inDraw), perStep(inWait));
 		return 0;
 	}
 
@@ -378,6 +395,10 @@ int main(int argc, char **argv) {
 		if (auto shown = (*window)->present(*renderer); !shown) {
 			return fail(shown.error().message);
 		}
+		if (auto ended = renderer->endPicture(); !ended) {
+			return fail(ended.error().message);
+		}
+		drawing->pictureEnded();
 		const sim::FieldState &s = (*game)->state();
 		(*window)->setTitle("pokemon-platinum-pc  zone " + std::to_string(s.zone) + "  " + std::to_string(s.x) + "," +
 							std::to_string(s.z) + "  " + std::to_string(pacer.speed()) + "x  " +

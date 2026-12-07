@@ -39,6 +39,9 @@ public:
 	[[nodiscard]] virtual std::expected<Picture, Error> read() = 0;
 	// Waits until everything drawn is done.
 	[[nodiscard]] virtual std::expected<void, Error> wait() = 0;
+	// Ends a picture: waits until everything drawn for the pictures before it is done, not this one's own draws, as
+	// a swap chain lets one picture be under way while the next is drawn.
+	[[nodiscard]] virtual std::expected<void, Error> endPicture() = 0;
 };
 
 enum class Api {

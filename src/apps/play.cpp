@@ -415,19 +415,29 @@ rom::Result<void> PlayDrawing::swap(Prepared prepared) {
 	grid_ = prepared.grid;
 	anchor_ = prepared.around;
 	++loads_;
-	// Textures nothing draws or keeps go once the device is done with them: after the caller's next wait (waited()),
-	// or here, waiting, when too many are held. A wait here costs 10 ms through a virtual GPU (play.md).
+	// Textures nothing draws or keeps go once the device is done with them: two pictures on (pictureEnded()), or
+	// here, waiting, when too many are held. A wait here costs 10 ms through a virtual GPU (play.md).
 	if (static_cast<std::size_t>(std::ranges::count_if(made_, unused)) > kUnusedKept) {
 		if (auto waited = renderer_.wait(); !waited) {
 			return std::unexpected(Error{waited.error().message});
 		}
 		std::erase_if(made_, unused);
+		retiring_.clear();
 	}
 	return {};
 }
 
-void PlayDrawing::waited() {
-	std::erase_if(made_, unused);
+void PlayDrawing::pictureEnded() {
+	// Let go before the picture before this one ended, so nothing drawn since uses them.
+	retiring_.clear();
+	for (auto entry = made_.begin(); entry != made_.end();) {
+		if (unused(*entry)) {
+			retiring_.push_back(std::move(entry->second));
+			entry = made_.erase(entry);
+		} else {
+			++entry;
+		}
+	}
 }
 
 rom::Result<std::optional<std::tuple<std::uint16_t, std::uint16_t, std::array<float, 3>>>> PlayDrawing::warpAhead(

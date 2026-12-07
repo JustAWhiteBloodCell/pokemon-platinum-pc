@@ -125,8 +125,8 @@ void drawnTour(const rom::Image &image, const fs::Tree &tree, apps::PlayOptions 
 		auto scene = (*drawing)->at((*game)->state(), 4.0f / 3);
 		ok = ok && scene.has_value();
 		if (step % 10 == 9) {  // a picture every 10 steps, as at 10x
-			ok = ok && renderer->draw(*scene).has_value() && renderer->wait().has_value();
-			(*drawing)->waited();
+			ok = ok && renderer->draw(*scene).has_value() && renderer->endPicture().has_value();
+			(*drawing)->pictureEnded();
 		}
 	}
 	PT_CHECK(ok);

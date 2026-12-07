@@ -370,7 +370,24 @@ std::expected<void, Error> VulkanRenderer::draw(const Scene &scene) {
 		return failed("vkQueueSubmit", r);
 	}
 	next_ = (next_ + 1) % frames_.size();
+	++drawsSince_;
 	drawn_ = true;
+	return {};
+}
+
+std::expected<void, Error> VulkanRenderer::endPicture() {
+	// After as many draws as there are frames, each frame was waited for before it was used again: the last picture's
+	// draws are done already, and its frame holds a newer one.
+	if (pictured_ && drawsSince_ < kFrames) {
+		const VkFence fence = frames_[*pictured_].done.get();
+		if (const VkResult r = vkWaitForFences(device_->get(), 1, &fence, VK_TRUE, UINT64_MAX); r != VK_SUCCESS) {
+			return failed("vkWaitForFences", r);
+		}
+	}
+	if (drawsSince_ > 0) {
+		pictured_ = (next_ + kFrames - 1) % kFrames;
+	}
+	drawsSince_ = 0;
 	return {};
 }
 

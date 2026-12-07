@@ -222,7 +222,13 @@ std::optional<Picture> testPattern(const render::Device &device, const render::S
 	for (int i = 0; i < 300; ++i) {
 		state = apps::step(state, {});
 		check(renderer->draw(view.scene(state, *checker)).has_value(), name + ": a step drawn");
+		// Pictures end as a window shows them, at 10x: every 10 steps, and some steps drawn on fewer frames than
+		// the Vulkan renderer has.
+		if (i % 10 == 9 || i % 97 == 1) {
+			check(renderer->endPicture().has_value(), name + ": a picture ended");
+		}
 	}
+	check(renderer->endPicture().has_value() && renderer->endPicture().has_value(), name + ": pictures with no draws ended");
 	auto p = renderer->backend().read();
 	check(p.has_value(), name + ": read after steps");
 	if (!p) {

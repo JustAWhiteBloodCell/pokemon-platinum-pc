@@ -34,9 +34,10 @@ Scenery is made on a worker thread (`std::async`) before it is needed, so that w
   made scenes are kept, the scenery drawn before among them, so going back out of a door costs nothing.
 - **Installing** what the worker made is the main thread's: its textures go to the renderer, for at most 2 ms a call
   (a character's frames one at a time). Textures are kept by a hash of their texels and reused by the next scene, so a
-  swap uploads only what is new. A texture nothing draws any more is let go after the caller next waits for the device
-  (`PlayDrawing::waited`, which `pt_play --bench` calls every 10 steps), so a swap does not wait; only past 256 such
-  textures does a swap wait for the device itself.
+  swap uploads only what is new. A texture nothing draws any more is let go when the picture after the one it was last
+  drawn in has ended (`Renderer::endPicture`, then `PlayDrawing::pictureEnded`, after every picture shown), for then
+  the device is done with it, and a swap does not wait; only past 256 such textures does a swap wait for the device
+  itself.
 - What is needed and not ready is made on the spot, as before; the worker shares the cache store, so it is finished
   first. Only the worker or the main thread uses the store at a time.
 
@@ -59,7 +60,8 @@ the drawing, uploads included:
 
 Loading ahead makes more scenes than are drawn (warps' far sides, and edges the player turns back from); none was
 waited for. Before textures were let go after the caller's wait, a swap waited for the device itself: 10 ms through
-virgl, and OpenGL's longest call in zone 3 was 13.6 ms. The 2 ms budget leaves every call under a third of a picture's
+virgl, and OpenGL's longest call in zone 3 was 13.6 ms. (Measured while the bench still waited for the whole device
+for each picture; see R1.) The 2 ms budget leaves every call under a third of a picture's
 16.7 ms at 60 pictures a second; it is not tuned further. The tours are shorter than an earlier measurement on
 llvmpipe alone (48-52 ms waits in zones 4 and 20 without loading ahead) because the zones' people now stand in the
 tour's way.
@@ -134,8 +136,31 @@ is drawn.
 ## R1
 
 `tools/bench.py --play N` runs `pt_play --bench` for each renderer: the tour from zone N, every step stepped by the
-Lua rules and drawn, the device waited for every 10 steps (10x at 60 pictures a second), scene loads included.
-`tools/check.py` runs it from zone 3 with `--require 10` when `PT_ROM` is set and a graphics card is there.
+Lua rules and drawn, a picture ended every 10 steps (10x at 60 pictures a second) as a window's swap ends one, scene
+loads included. `tools/check.py` runs it from zone 3 with `--require 10` when `PT_ROM` is set and a graphics card is
+there. Its line of JSON says where a step's time goes (`ms_per_step_in`): the field's step, building the scene, the
+renderer's draw calls, and ending pictures.
+
+**Ending a picture** (`Renderer::endPicture`) waits until what was drawn for the pictures before it is done, not
+its own draws: one picture is under way on the device while the next is drawn, as with a swap chain. OpenGL puts a
+fence after each picture and waits for the one before; Vulkan waits for the frame of the last picture's last draw,
+unless as many draws as it has frames came since, when that wait has been done already. The window does the same
+after each present, which is also when textures nothing draws are let go.
+
+Before this the bench waited for the whole device for each picture (`glFinish`, or every frame's fence). Through
+virgl that costs a fixed 10 ms however little was drawn (10.2 ms after one step drawn, 13 ms after 40), and that
+alone held OpenGL near the floor. Zone 3, 10 seconds, scale 1, 2026-12-07, the virgl VM of the Loading ahead section,
+in ms a step:
+
+| Renderer | Ending a picture | Steps/s | Speed | Step | Scene | Draw calls | Waiting |
+|---|---|---|---|---|---|---|---|
+| OpenGL (virgl) | the whole device | 666 | 11.1x | 0.005 | 0.040 | 0.236 | 1.222 |
+| OpenGL (virgl) | `endPicture` | 2,061 | 34.4x | 0.004 | 0.034 | 0.215 | 0.232 |
+| Vulkan (llvmpipe) | `endPicture` | 963 | 16.1x | 0.005 | 0.043 | 0.984 | 0.006 |
+
+Vulkan on llvmpipe draws on the processor, inside its draw calls, so ending a picture changes nothing there (16.9x
+before). In `tools/check.py`, beside the build and tests, the same runs gave 28.5x and 10.6x: llvmpipe is the one near
+the floor on this VM, and it has no graphics card to measure; Vulkan on a real one is O33's.
 
 Measured 2026-12-06 on the machine `docs/harness.md` names (Intel Iris Pro Graphics 580), 10 seconds, Lua 5.4, before loading ahead (the longest scene load was then a stall of the step):
 

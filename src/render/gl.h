@@ -57,6 +57,7 @@ public:
 	[[nodiscard]] std::expected<void, Error> draw(const Scene &scene) override;
 	[[nodiscard]] std::expected<Picture, Error> read() override;
 	[[nodiscard]] std::expected<void, Error> wait() override;
+	[[nodiscard]] std::expected<void, Error> endPicture() override;
 
 	// Holds what was drawn last, its first row the uppermost.
 	GLuint framebuffer() const { return frame_; }
@@ -75,6 +76,7 @@ private:
 	GLint transform_ = -1;
 	GLuint array_ = 0, vertices_ = 0, indices_ = 0;
 	bool drawn_ = false;
+	GLsync pictured_ = nullptr;  // signalled when the last picture ended is done
 	std::unique_ptr<TextureData> white_;
 };
 
