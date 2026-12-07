@@ -12,6 +12,7 @@
 #include "formats/g2d.h"
 #include "formats/text.h"
 #include "fs/tree.h"
+#include "input/controls.h"
 #include "render/renderer.h"
 #include "render/types.h"
 #include "script/state.h"
@@ -20,13 +21,16 @@
 // the signboard of commands 54-57. Pictures only; what they do is the scripts' (script::ScriptState).
 namespace pt::apps {
 
-// The menus' window: graphic/pl_winframe.narc member 0's nine frame tiles and member 24's colours, and the window's
+// A menu's window: graphic/pl_winframe.narc member 0's nine frame tiles and member 24's colours, and the window's
 // colours, graphic/pl_font.narc member 6's (field-menus.md, YES/NO menu).
 struct MenuArt {
 	formats::g2d::Tiles frame;
 	std::array<std::uint16_t, 16> frameColors{}, windowColors{};
 };
-[[nodiscard]] rom::Result<MenuArt> readMenuArt(const fs::Tree &tree);
+// Plain: the YES/NO menu's. List: the field menu's, member 1's tiles and pl_font.narc member 7's window colours, with
+// the same frame colours (field-menus.md, Field menu).
+enum class MenuStyle : std::uint8_t { Plain, List };
+[[nodiscard]] rom::Result<MenuArt> readMenuArt(const fs::Tree &tree, MenuStyle style = MenuStyle::Plain);
 
 // Bank 361 of msgdata/pl_msg.narc, whose entries 41 and 42 are the YES/NO menu's words.
 inline constexpr std::uint16_t kYesNoBank = 361, kYesEntry = 41, kNoEntry = 42;
@@ -43,6 +47,31 @@ inline constexpr std::array<std::int32_t, 2> kYesNoAt{192, 96};
 [[nodiscard]] render::Picture yesNoPicture(const MenuArt &art, const formats::Font &font,
 										   const std::vector<std::uint16_t> &yes, const std::vector<std::uint16_t> &no,
 										   std::uint8_t cursor);
+
+// The field menu (X; field-menus.md, Field menu): bank 367's entries, which the game lists in this order, from those
+// it shows: Retire, Chat, Pokédex, Pokémon, Bag, the player (buffer 0, the player's name), Save, Options, Exit.
+inline constexpr std::uint16_t kFieldMenuBank = 367;
+enum class FieldEntry : std::uint8_t { Pokedex = 0, Pokemon, Bag, Player, Save, Options, Exit, Chat, Retire };
+// Its window 11 x 3n tiles at tile (20, 1) for n rows, so its picture 104 x (24n + 16) at (152, 0); a row is 24 pixels,
+// its words at the window's (28, 4 + 24 x row). The game's icons and the highlight of the cursor's row are sprites,
+// not drawn: the cursor is the arrow at the window's (12, 4 + 24 x cursor).
+inline constexpr std::array<std::int32_t, 2> kFieldMenuAt{152, 0};
+[[nodiscard]] render::Picture fieldMenuPicture(const MenuArt &art, const formats::Font &font,
+											   std::span<const std::vector<std::uint16_t>> rows, std::uint8_t cursor);
+
+// The field menu while it is open: the entries it shows, the cursor, and whether an entry said it is not there yet.
+struct FieldMenu {
+	std::vector<FieldEntry> entries;
+	std::uint8_t cursor = 0;
+	bool notice = false;
+	bool closed = false;
+};
+// The entries the field menu shows: Pokémon with a party, then Bag, the player, Save, Options and Exit. The Pokédex is
+// not shown: what tells the game the player has one is not read (O49).
+[[nodiscard]] std::vector<FieldEntry> fieldEntries(bool party);
+// One frame of the open menu: Up and Down move the cursor, round from one end to the other; Cancel and Menu close
+// it, as does Confirm on Exit; Confirm on another entry returns it. The notice goes at the next press.
+[[nodiscard]] std::optional<FieldEntry> stepFieldMenu(FieldMenu &menu, const input::Actions &pressed);
 
 // A signboard's art, graphic/field_board.narc: member 0's frame tiles and member 1's colours, 16 a style.
 struct BoardArt {
@@ -67,7 +96,8 @@ struct BoardArt {
 // them.
 class FieldMenus {
 public:
-	[[nodiscard]] static rom::Result<FieldMenus> create(const fs::Tree &tree);
+	// `playerName` is the player's, in character codes, for the field menu's player entry.
+	[[nodiscard]] static rom::Result<FieldMenus> create(const fs::Tree &tree, std::vector<std::uint16_t> playerName = {});
 	// Whether the board takes the message box's place: play then draws no box.
 	[[nodiscard]] static bool boardShown(const script::ScriptState &scripts, const MessageBox &box);
 	// The pictures to draw over the field, in order. Their textures are the renderer's, kept until the picture after
@@ -75,24 +105,37 @@ public:
 	[[nodiscard]] rom::Result<std::span<const PlayDrawing::Overlay>> overlays(render::Renderer &renderer,
 																			  const script::ScriptState &scripts,
 																			  const MessageBox &box);
+	// The field menu on X: one frame of the player's presses. Opens the menu on Menu when the field is still (no
+	// battle, script, message or motion), on the entry chosen last. Returns whether the menu has the frame, the field
+	// then waiting. Entries other than Exit say they are not there yet.
+	bool step(const Game &game, const input::Actions &pressed);
+	[[nodiscard]] const std::optional<FieldMenu> &menu() const { return open_; }
 	void pictureEnded();
 	void forget();
 
 private:
-	FieldMenus(const fs::Tree &tree, formats::Font font, MenuArt menu, BoardArt board, MessageArt text,
-			   std::vector<std::uint16_t> yes, std::vector<std::uint16_t> no)
-		: tree_(&tree), font_(std::move(font)), menu_(std::move(menu)), board_(std::move(board)), text_(std::move(text)),
-		  yes_(std::move(yes)), no_(std::move(no)) {}
+	FieldMenus(const fs::Tree &tree, formats::Font font, MenuArt menu, MenuArt list, BoardArt board, MessageArt text,
+			   std::vector<std::uint16_t> yes, std::vector<std::uint16_t> no, std::vector<formats::Message> entries,
+			   std::vector<std::uint16_t> playerName)
+		: tree_(&tree), font_(std::move(font)), menu_(std::move(menu)), list_(std::move(list)), board_(std::move(board)),
+		  text_(std::move(text)), yes_(std::move(yes)), no_(std::move(no)), entries_(std::move(entries)),
+		  playerName_(std::move(playerName)) {}
 	rom::Result<render::Picture> boardOf(const script::Board &board, const MessageBox &box);
 	rom::Result<void> keep(render::Renderer &renderer, std::shared_ptr<const render::Texture> &texture,
 						   const render::Picture &picture);
 
 	const fs::Tree *tree_;
 	formats::Font font_;
-	MenuArt menu_;
+	MenuArt menu_, list_;
 	BoardArt board_;
 	MessageArt text_;
 	std::vector<std::uint16_t> yes_, no_;
+	std::vector<formats::Message> entries_;  // bank 367
+	std::vector<std::uint16_t> playerName_;
+	std::optional<FieldMenu> open_;
+	FieldEntry last_ = FieldEntry::Pokemon;  // the entry chosen last, where the cursor starts
+	std::optional<FieldMenu> menuDrawn_;
+	std::shared_ptr<const render::Texture> menuTexture_, noticeTexture_;
 	std::optional<std::uint8_t> yesNoDrawn_;
 	std::optional<std::pair<script::Board, MessageBox>> boardDrawn_;
 	std::shared_ptr<const render::Texture> yesNo_, boardTexture_;

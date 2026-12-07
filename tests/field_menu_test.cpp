@@ -107,6 +107,12 @@ void board() {
 	PT_CHECK(at(two, 16, 8) == rgba(201) && at(two, 64, 8) == rgba(215) && at(two, 100, 0) == rgba(203));
 }
 
+input::Actions press(input::Action a) {
+	input::Actions out;
+	out.set(static_cast<std::size_t>(a));
+	return out;
+}
+
 // How many of `menu`'s opaque pixels the scene drawn at `at` does not show.
 std::size_t differing(const render::Picture &drawn, const render::Picture &menu, std::array<std::uint32_t, 2> at) {
 	std::size_t differ = 0;
@@ -137,6 +143,7 @@ void drawnInPlay(const rom::Image &image) {
 	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
 	options.zone = 342;
 	options.at = std::array<std::int32_t, 2>{115, 854};
+	options.party = {sim::battle::Battler{.species = 387, .level = 5, .hp = 20, .maxHp = 20}};
 	auto game = apps::Game::create(image, options);
 	auto drawing = apps::PlayDrawing::create(*renderer, image, tree, nullptr, options);
 	auto menus = apps::FieldMenus::create(tree);
@@ -188,6 +195,81 @@ void drawnInPlay(const rom::Image &image) {
 	std::printf("field_menu_test: YES/NO and the board drawn in play, %zu and %zu pixels differ\n",
 				differing(*drawn, yesNo, {192, 96}), differing(*drawn, board, {0, 144}));
 	menus->forget();
+
+	// The field menu on X, on Bag after Down; Bag is not there yet; B closes it. Not while a message shows.
+	const std::vector<std::uint16_t> name{0x12B, 0x12C};
+	auto withName = apps::FieldMenus::create(tree, name);
+	auto list = apps::readMenuArt(tree, apps::MenuStyle::List);
+	auto entriesFile = banks->member(apps::kFieldMenuBank);
+	auto entries = entriesFile ? formats::readBank(*entriesFile, font->glyphs.size()) : std::unexpected(entriesFile.error());
+	PT_CHECK(withName && list && entries && entries->size() > 6);
+	if (!withName || !list || !entries || entries->size() <= 6) {
+		return;
+	}
+	using input::Action;
+	PT_CHECK(!withName->step(**game, {}) && !withName->menu());
+	PT_CHECK(withName->step(**game, press(Action::Menu)) && withName->menu() && withName->menu()->cursor == 0);
+	PT_CHECK(withName->menu()->entries.size() == 6);  // the party's first member: Pokémon is shown
+	PT_CHECK(withName->step(**game, press(Action::Down)) && withName->menu()->cursor == 1);
+	auto shown = withName->overlays(*renderer, {}, {});
+	PT_CHECK(shown && shown->size() == 1 && (*shown)[0].at == (std::array<float, 2>{152, 0}) &&
+			 (*shown)[0].size == (std::array<float, 2>{104, 160}));
+	if (!shown || shown->size() != 1) {
+		return;
+	}
+	scene = (*drawing)->at((*game)->state(), 4.0f / 3, {}, *shown);
+	drawn = scene ? renderer->render(*scene) : std::unexpected(render::Error{scene.error().message});
+	std::vector<std::vector<std::uint16_t>> rows;
+	for (const std::size_t e : {1u, 2u}) {
+		rows.push_back({});
+		for (const formats::Token &t : (*entries)[e].tokens) {
+			if (t.kind == formats::Token::Kind::Character) {
+				rows.back().push_back(t.code);
+			}
+		}
+	}
+	rows.push_back(name);
+	for (const std::size_t e : {4u, 5u, 6u}) {
+		rows.push_back({});
+		for (const formats::Token &t : (*entries)[e].tokens) {
+			if (t.kind == formats::Token::Kind::Character) {
+				rows.back().push_back(t.code);
+			}
+		}
+	}
+	const render::Picture menu = apps::fieldMenuPicture(*list, *font, rows, 1);
+	PT_CHECK(drawn && differing(*drawn, menu, {152, 0}) == 0);
+	PT_CHECK(withName->step(**game, press(Action::Confirm)) && withName->menu()->notice);
+	shown = withName->overlays(*renderer, {}, {});
+	PT_CHECK(shown && shown->size() == 2 && (*shown)[1].at == (std::array<float, 2>{0, 144}));
+	PT_CHECK(withName->step(**game, press(Action::Cancel)) && !withName->menu());
+	withName->forget();
+}
+
+// The field menu's entries and keys.
+void fieldMenu() {
+	using apps::FieldEntry;
+	using input::Action;
+	PT_CHECK(apps::fieldEntries(false) == (std::vector<FieldEntry>{FieldEntry::Bag, FieldEntry::Player, FieldEntry::Save,
+																	FieldEntry::Options, FieldEntry::Exit}));
+	apps::FieldMenu m{apps::fieldEntries(true)};
+	PT_CHECK(m.entries.size() == 6 && m.entries[0] == FieldEntry::Pokemon);
+	PT_CHECK(!apps::stepFieldMenu(m, press(Action::Up)) && m.cursor == 5);  // round to Exit
+	PT_CHECK(!apps::stepFieldMenu(m, press(Action::Down)) && m.cursor == 0);
+	(void)apps::stepFieldMenu(m, press(Action::Down));
+	m.notice = true;
+	PT_CHECK(apps::stepFieldMenu(m, press(Action::Confirm)) == FieldEntry::Bag && !m.notice && !m.closed);
+	m.cursor = 5;
+	PT_CHECK(!apps::stepFieldMenu(m, press(Action::Confirm)) && m.closed);
+	for (const Action close : {Action::Cancel, Action::Menu}) {
+		apps::FieldMenu n{apps::fieldEntries(true)};
+		PT_CHECK(!apps::stepFieldMenu(n, press(close)) && n.closed);
+	}
+	// The window: 11 x 18 tiles for six rows; the words from the window's (28, 4), a row each 24 pixels.
+	const render::Picture p = apps::fieldMenuPicture(art(), font(), std::vector<std::vector<std::uint16_t>>(6, {5}), 1);
+	PT_CHECK(p.extent.width == 104 && p.extent.height == 160);
+	PT_CHECK(at(p, 8 + 28, 8 + 4 + 24 * 5) == rgba(2001) && at(p, 8 + 12, 8 + 4 + 24) == rgba(2001) &&
+			 at(p, 8 + 12, 8 + 4) == rgba(30001));
 }
 
 void playersRom() {
@@ -214,6 +296,7 @@ void playersRom() {
 int main() {
 	window();
 	yesNo();
+	fieldMenu();
 	board();
 	playersRom();
 	return test::finish("field_menu_test");

@@ -9,7 +9,7 @@ session's reading of the game's code, not run here.
 
 ## The menus' window
 
-The window the menus share (`apps::MenuArt`, `apps::menuWindow`): `graphic/pl_winframe.narc` member 0's tiles 0-8 drawn
+The menus' window (`apps::MenuArt`, `apps::menuWindow`): for the YES/NO menu, `graphic/pl_winframe.narc` member 0's tiles 0-8 drawn
 one tile outside the window, 0, 1 and 2 along the top, 3 and 5 down the sides, 6, 7 and 8 along the bottom, in member
 24's colours, the frame's colour 0 clear; inside, the window is filled with its colour 15. The window's colours are
 `graphic/pl_font.narc` member 6's: BG palette 13 in the game equals it (read in VRAM at command 62), not member 7,
@@ -25,6 +25,30 @@ window's pixel (8, 0) and entry 42 (NO) at (8, 16), in font 0; the cursor is a l
 `confirmed` by `menu_yesno.py`: with 62 written into the friend's mother's script, every pixel of the engine's
 picture, the cursor on YES and then, after Down, on NO, equals the game's (2,636 pixels each, 0 differ). Its sound
 (1500 on a move or an answer, `likely`) is not played: play plays no sound yet (O50).
+
+## Field menu
+
+X opens it in the field (`apps::fieldMenuPicture`, `apps::FieldMenus::step`). Its words are bank 367's entries: 0
+POKéDEX, 1 POKéMON, 2 BAG, 3 the player's name (buffer 0), 4 SAVE, 5 OPTIONS, 6 EXIT, 7 CHAT, 8 RETIRE; the game lists
+those it shows in the order 8, 7, 0, 1, 2, 3, 4, 5, 6, hiding 7 and 8 in normal play, and the cursor goes round from one
+end to the other; B and X close it, and it opens on the entry chosen last, with sound 0x5FD (`likely`, the explainer's
+reading). The window is 11 x 3n tiles for n entries at tile (20, 1), so its picture 104 x (24n + 16) at (152, 0); each
+entry's words at the window's (28, 4 + 24 x row). Its frame is `graphic/pl_winframe.narc` member 1's nine tiles, not
+member 0's, in member 24's colours (BG palette 11), and its window's colours are `graphic/pl_font.narc` member 7's (BG
+palette 12): both read in palette RAM with the menu open and found in the ROM by their bytes (`apps::MenuStyle::List`).
+
+`confirmed` by `menu_field.py`: from a save state on Route 201 with one Pokémon, X shows POKéMON, BAG, the player,
+SAVE, OPTIONS and EXIT, and every pixel of the engine's picture (`pt_menu --field 0`) equals the game's, but for the
+icons' column and the cursor's row with a pixel above and below (9,488 pixels, 0 differ). The game's icons and the
+highlight of the cursor's row are sprites, not read: the engine draws the font's arrow at the window's (12, 4 + 24 x
+cursor) instead. Fonts 0 and 1 of `pl_font.narc` draw these words the same; the engine uses 0 (the explainer reads 1).
+
+In play, `FieldMenus::step` opens it on X when the field is still (no battle, script, message, motion or scripted
+move); while it is open the field waits, as for a battle. It shows Pokémon when the party has a member; the Pokédex
+is never shown, as what tells the game the player has one is not read (O49). Exit, B and X close it; each other entry
+draws a plain window over the message box's place with our own words saying it is not there yet. The game's field
+goes on behind its menu (its clock and generator); ours waits (O49). `field_menu_test` opens it over Route 201 with a
+party of one, moves to Bag, finds every opaque pixel of its picture in place, chooses Bag and closes it with B.
 
 ## Signboard
 
@@ -62,4 +86,5 @@ device with PlayDrawing and finds every opaque pixel of each picture in its plac
 
 ## Not done
 
-No sound for the YES/NO menu: play plays none (O50). The field menu on X and the party screen (O49) are not started.
+No sound for the YES/NO menu or the field menu: play plays none (O50). The party screen, the bag, the trainer card,
+saving and the options behind the field menu's entries are not started (O49).

@@ -392,7 +392,14 @@ int main(int argc, char **argv) {
 		return fail(battle.error().message);
 	}
 	battle->setDrain(hpDrain, drainMs * 1'000'000);
-	auto menus = apps::FieldMenus::create(tree);
+	std::vector<std::uint16_t> playerName;
+	for (const std::uint16_t code : options.playerName) {
+		if (code == 0xFFFF) {
+			break;
+		}
+		playerName.push_back(code);
+	}
+	auto menus = apps::FieldMenus::create(tree, std::move(playerName));
 	if (!menus) {
 		return fail(menus.error().message);
 	}
@@ -503,6 +510,9 @@ int main(int argc, char **argv) {
 				if (auto stepped = battle->step(**game, std::exchange(battlePressed, {}), platform::Window::now()); !stepped) {
 					std::fprintf(stderr, "pt_play: %s\n", stepped.error().message.c_str());
 				}
+			} else if (menus->step(**game, std::exchange(battlePressed, {}))) {
+				// The field menu has the frame: the field waits.
+				confirm = false;
 			} else if (auto stepped = (*game)->step(touring ? tour.next((*game)->state()) : input, std::exchange(confirm, false)); !stepped) {
 				std::fprintf(stderr, "pt_play: the rules failed; fix them and save: %s\n", stepped.error().message.c_str());
 				broken = true;

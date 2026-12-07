@@ -1,11 +1,15 @@
 // A field menu's picture from the player's ROM (docs/design/field-menus.md), for comparing with the game's:
 // magenta where it is clear.
 //
-// usage: pt_menu [--rom ROM] --picture OUT.ppm (--yes-no CURSOR | --board STYLE,PICTURE [--message BANK,ENTRY])
+// usage: pt_menu [--rom ROM] --picture OUT.ppm (--yes-no CURSOR | --board STYLE,PICTURE [--message BANK,ENTRY] |
+//                --field CURSOR [--name NAME]) [--font N]
 //   --rom      the player's ROM; PT_ROM by default
 //   --yes-no   the YES/NO menu of command 62, its cursor on YES (0) or NO (1): 64 x 48, drawn at (192, 96)
 //   --board    a signboard of commands 54-57: 256 x 48, drawn at (0, 144); with --message, the first page of that
 //              message of pl_msg.narc on it, else no text
+//   --field    the field menu on X with Pokémon, Bag, the player, Save, Options and Exit, the cursor on that row:
+//              104 x 160, drawn at (152, 0); NAME, in capitals A-Z, is the player's
+//   --font     the member of graphic/pl_font.narc to write with; 0 by default
 #include <array>
 #include <cstdio>
 #include <cstdlib>
@@ -13,6 +17,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "apps/field_menu.h"
 
@@ -40,7 +45,9 @@ std::vector<std::uint16_t> charactersOf(const formats::Message &message) {
 int main(int argc, char **argv) {
 	std::string romPath = std::getenv("PT_ROM") != nullptr ? std::getenv("PT_ROM") : "";
 	std::string picture;
-	std::optional<std::uint8_t> yesNo;
+	std::optional<std::uint8_t> yesNo, field;
+	std::string name;
+	std::uint16_t fontMember = 0;
 	std::optional<std::array<std::uint16_t, 2>> board, message;
 	const auto pair = [](const std::string &value) {
 		const std::size_t comma = value.find(',');
@@ -59,14 +66,20 @@ int main(int argc, char **argv) {
 			board = pair(value);
 		} else if (arg == "--message") {
 			message = pair(value);
+		} else if (arg == "--field") {
+			field = static_cast<std::uint8_t>(std::atoi(value.c_str()));
+		} else if (arg == "--name") {
+			name = value;
+		} else if (arg == "--font") {
+			fontMember = static_cast<std::uint16_t>(std::atoi(value.c_str()));
 		} else if (arg == "--yes-no") {
 			yesNo = static_cast<std::uint8_t>(std::atoi(value.c_str()) != 0);
 		} else {
 			return fail("unknown option " + std::string(arg));
 		}
 	}
-	if (romPath.empty() || picture.empty() || yesNo.has_value() == board.has_value()) {
-		return fail("give --rom ROM (or PT_ROM), --picture OUT.ppm and one of --yes-no CURSOR or --board STYLE,PICTURE");
+	if (romPath.empty() || picture.empty() || int{yesNo.has_value()} + int{board.has_value()} + int{field.has_value()} != 1) {
+		return fail("give --rom ROM (or PT_ROM), --picture OUT.ppm and one of --yes-no CURSOR, --board STYLE,PICTURE or --field CURSOR");
 	}
 	auto image = rom::Image::load(romPath);
 	if (!image) {
@@ -74,13 +87,13 @@ int main(int argc, char **argv) {
 	}
 	const fs::Tree tree(*image);
 	auto fonts = tree.archive("graphic/pl_font.narc");
-	auto fontFile = fonts ? fonts->member(0) : std::unexpected(fonts.error());
+	auto fontFile = fonts ? fonts->member(fontMember) : std::unexpected(fonts.error());
 	auto font = fontFile ? formats::readFont(*fontFile) : std::unexpected(fontFile.error());
 	auto banks = tree.archive("msgdata/pl_msg.narc");
-	auto bankFile = banks ? banks->member(message ? (*message)[0] : apps::kYesNoBank) : std::unexpected(banks.error());
+	auto bankFile = banks ? banks->member(message ? (*message)[0] : field ? apps::kFieldMenuBank : apps::kYesNoBank) : std::unexpected(banks.error());
 	auto bank = font && bankFile ? formats::readBank(*bankFile, font->glyphs.size())
 								 : std::unexpected(font ? bankFile.error() : font.error());
-	auto art = apps::readMenuArt(tree);
+	auto art = apps::readMenuArt(tree, field ? apps::MenuStyle::List : apps::MenuStyle::Plain);
 	if (!bank || !art) {
 		return fail(!bank ? bank.error().message : art.error().message);
 	}
@@ -108,6 +121,25 @@ int main(int argc, char **argv) {
 			text = apps::messagePicture((*bank)[(*message)[1]], 0, *font, *textArt);
 		}
 		drawn = apps::boardPicture(*boardArt, shown ? &*shown : nullptr, static_cast<std::uint8_t>(style), text, *textArt);
+	} else if (field) {
+		using apps::FieldEntry;
+		std::vector<std::vector<std::uint16_t>> rows;
+		for (const FieldEntry e : {FieldEntry::Pokemon, FieldEntry::Bag, FieldEntry::Player, FieldEntry::Save,
+								   FieldEntry::Options, FieldEntry::Exit}) {
+			const auto entry = static_cast<std::size_t>(e);
+			if (entry >= bank->size()) {
+				return fail("bank " + std::to_string(apps::kFieldMenuBank) + " has no entry " + std::to_string(entry));
+			}
+			rows.push_back(charactersOf((*bank)[entry]));
+		}
+		rows[2].clear();
+		for (const char c : name) {
+			if (c < 'A' || c > 'Z') {
+				return fail("--name takes capitals A-Z");
+			}
+			rows[2].push_back(static_cast<std::uint16_t>(0x12B + (c - 'A')));  // text.md, Characters
+		}
+		drawn = apps::fieldMenuPicture(*art, *font, rows, *field);
 	} else {
 		if (bank->size() <= apps::kNoEntry) {
 			return fail("bank " + std::to_string(apps::kYesNoBank) + " has no entry " + std::to_string(apps::kNoEntry));

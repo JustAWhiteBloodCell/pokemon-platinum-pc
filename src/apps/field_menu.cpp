@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 namespace pt::apps {
@@ -18,6 +19,9 @@ std::vector<std::uint16_t> charactersOf(const formats::Message &message) {
 	}
 	return out;
 }
+
+// Character codes (text.md, Characters).
+constexpr std::uint16_t kCapitalA = 0x12B, kSpace = 0x1DE;
 
 using rom::Error;
 using rom::Result;
@@ -69,9 +73,10 @@ Result<std::array<std::uint16_t, 16>> colorsOf(const fs::Tree &tree, const char 
 
 }  // namespace
 
-Result<MenuArt> readMenuArt(const fs::Tree &tree) {
+Result<MenuArt> readMenuArt(const fs::Tree &tree, MenuStyle style) {
+	const bool list = style == MenuStyle::List;
 	auto a = tree.archive("graphic/pl_winframe.narc");
-	auto bytes = a ? a->member(0) : std::unexpected(a.error());
+	auto bytes = a ? a->member(list ? 1 : 0) : std::unexpected(a.error());
 	auto tiles = bytes ? formats::g2d::readTiles(*bytes) : std::unexpected(Error{bytes.error().message});
 	if (!tiles) {
 		return std::unexpected(Error{"the menu frame's tiles: " + tiles.error().message});
@@ -80,7 +85,7 @@ Result<MenuArt> readMenuArt(const fs::Tree &tree) {
 		return std::unexpected(Error{"the menu frame's tiles: " + std::to_string(tiles->count()) + ", not 9"});
 	}
 	auto frame = colorsOf(tree, "graphic/pl_winframe.narc", 24);
-	auto window = frame ? colorsOf(tree, "graphic/pl_font.narc", 6) : std::unexpected(frame.error());
+	auto window = frame ? colorsOf(tree, "graphic/pl_font.narc", list ? 7 : 6) : std::unexpected(frame.error());
 	if (!window) {
 		return std::unexpected(window.error());
 	}
@@ -204,12 +209,85 @@ render::Picture yesNoPicture(const MenuArt &art, const formats::Font &font, cons
 	return out;
 }
 
-rom::Result<FieldMenus> FieldMenus::create(const fs::Tree &tree) {
+render::Picture fieldMenuPicture(const MenuArt &art, const formats::Font &font,
+								 std::span<const std::vector<std::uint16_t>> rows, std::uint8_t cursor) {
+	render::Picture out = menuWindow(art, 11, static_cast<std::uint32_t>(3 * rows.size()));
+	for (std::size_t row = 0; row < rows.size(); ++row) {
+		write(out, font, art, rows[row], 8 + 28, 8 + 4 + 24 * static_cast<std::int64_t>(row));
+	}
+	if (cursor < rows.size()) {
+		write(out, font, art, {kMenuCursor}, 8 + 12, 8 + 4 + 24 * std::int64_t{cursor});
+	}
+	return out;
+}
+
+std::vector<FieldEntry> fieldEntries(bool party) {
+	std::vector<FieldEntry> out;
+	if (party) {
+		out.push_back(FieldEntry::Pokemon);
+	}
+	for (const FieldEntry e : {FieldEntry::Bag, FieldEntry::Player, FieldEntry::Save, FieldEntry::Options, FieldEntry::Exit}) {
+		out.push_back(e);
+	}
+	return out;
+}
+
+std::optional<FieldEntry> stepFieldMenu(FieldMenu &menu, const input::Actions &pressed) {
+	using input::Action;
+	if (pressed.any()) {
+		menu.notice = false;
+	}
+	const auto count = static_cast<std::uint8_t>(menu.entries.size());
+	if (count == 0 || input::has(pressed, Action::Cancel) || input::has(pressed, Action::Menu)) {
+		menu.closed = true;
+		return std::nullopt;
+	}
+	if (input::has(pressed, Action::Up)) {
+		menu.cursor = static_cast<std::uint8_t>((menu.cursor + count - 1) % count);
+	}
+	if (input::has(pressed, Action::Down)) {
+		menu.cursor = static_cast<std::uint8_t>((menu.cursor + 1) % count);
+	}
+	if (input::has(pressed, Action::Confirm) && menu.cursor < count) {
+		if (menu.entries[menu.cursor] == FieldEntry::Exit) {
+			menu.closed = true;
+			return std::nullopt;
+		}
+		return menu.entries[menu.cursor];
+	}
+	return std::nullopt;
+}
+
+bool FieldMenus::step(const Game &game, const input::Actions &pressed) {
+	if (!open_) {
+		const bool still = !game.battle() && game.scripts().contexts.empty() && !game.box().shown &&
+						   game.state().motion == sim::Motion::Stand && game.state().scripted.empty();
+		if (!still || !input::has(pressed, input::Action::Menu)) {
+			return false;
+		}
+		FieldMenu opened{fieldEntries(!game.wild().party.empty())};
+		const auto at = std::ranges::find(opened.entries, last_);
+		opened.cursor = at == opened.entries.end() ? 0 : static_cast<std::uint8_t>(at - opened.entries.begin());
+		open_ = std::move(opened);
+		return true;
+	}
+	if (auto chosen = stepFieldMenu(*open_, pressed)) {
+		last_ = *chosen;
+		open_->notice = true;
+	}
+	if (open_->closed) {
+		open_.reset();
+	}
+	return true;
+}
+
+rom::Result<FieldMenus> FieldMenus::create(const fs::Tree &tree, std::vector<std::uint16_t> playerName) {
 	auto fonts = tree.archive("graphic/pl_font.narc");
 	auto fontFile = fonts ? fonts->member(0) : std::unexpected(fonts.error());
 	auto font = fontFile ? formats::readFont(*fontFile) : std::unexpected(fontFile.error());
 	auto menu = font ? readMenuArt(tree) : std::unexpected(font.error());
-	auto board = menu ? readBoardArt(tree) : std::unexpected(menu.error());
+	auto list = menu ? readMenuArt(tree, MenuStyle::List) : std::unexpected(menu.error());
+	auto board = list ? readBoardArt(tree) : std::unexpected(list.error());
 	auto text = board ? readMessageArt(tree) : std::unexpected(board.error());
 	auto banks = text ? tree.archive("msgdata/pl_msg.narc") : std::unexpected(text.error());
 	auto bankFile = banks ? banks->member(kYesNoBank) : std::unexpected(banks.error());
@@ -220,8 +298,15 @@ rom::Result<FieldMenus> FieldMenus::create(const fs::Tree &tree) {
 	if (bank->size() <= kNoEntry) {
 		return std::unexpected(rom::Error{"the field's menus: bank " + std::to_string(kYesNoBank) + " has no YES/NO words"});
 	}
-	return FieldMenus(tree, std::move(*font), std::move(*menu), std::move(*board), std::move(*text),
-					  charactersOf((*bank)[kYesEntry]), charactersOf((*bank)[kNoEntry]));
+	auto entriesFile = banks->member(kFieldMenuBank);
+	auto entries = entriesFile ? formats::readBank(*entriesFile, font->glyphs.size()) : std::unexpected(entriesFile.error());
+	if (!entries || entries->size() <= static_cast<std::size_t>(FieldEntry::Retire)) {
+		return std::unexpected(rom::Error{"the field menu's words, bank " + std::to_string(kFieldMenuBank) + ": " +
+										  (entries ? "too few entries" : entries.error().message)});
+	}
+	return FieldMenus(tree, std::move(*font), std::move(*menu), std::move(*list), std::move(*board), std::move(*text),
+					  charactersOf((*bank)[kYesEntry]), charactersOf((*bank)[kNoEntry]), std::move(*entries),
+					  std::move(playerName));
 }
 
 bool FieldMenus::boardShown(const script::ScriptState &scripts, const MessageBox &box) {
@@ -294,6 +379,37 @@ rom::Result<std::span<const PlayDrawing::Overlay>> FieldMenus::overlays(render::
 		}
 		overlays_.push_back({{static_cast<float>(kYesNoAt[0]), static_cast<float>(kYesNoAt[1])}, {64, 48}, yesNo_.get()});
 	}
+	if (open_) {
+		if (!menuDrawn_ || menuDrawn_->entries != open_->entries || menuDrawn_->cursor != open_->cursor || !menuTexture_) {
+			std::vector<std::vector<std::uint16_t>> rows;
+			for (const FieldEntry e : open_->entries) {
+				rows.push_back(e == FieldEntry::Player ? playerName_ : charactersOf(entries_[static_cast<std::size_t>(e)]));
+			}
+			if (auto kept = keep(renderer, menuTexture_, fieldMenuPicture(list_, font_, rows, open_->cursor)); !kept) {
+				return std::unexpected(kept.error());
+			}
+			menuDrawn_ = open_;
+		}
+		overlays_.push_back({{static_cast<float>(kFieldMenuAt[0]), static_cast<float>(kFieldMenuAt[1])},
+							 {104, static_cast<float>(24 * open_->entries.size() + 16)}, menuTexture_.get()});
+		if (open_->notice) {
+			if (!noticeTexture_) {
+				// Not the game's: our words, in its plain window over the message box's place.
+				render::Picture notice = menuWindow(menu_, 30, 4);
+				std::vector<std::uint16_t> words;
+				for (const char c : std::string_view("NOT THERE YET")) {
+					words.push_back(c == ' ' ? kSpace : static_cast<std::uint16_t>(kCapitalA + (c - 'A')));
+				}
+				write(notice, font_, menu_, words, 16, 16);
+				if (auto kept = keep(renderer, noticeTexture_, notice); !kept) {
+					return std::unexpected(kept.error());
+				}
+			}
+			overlays_.push_back({{static_cast<float>(kMessageBoxAt[0]), static_cast<float>(kMessageBoxAt[1])},
+								 {static_cast<float>(kMessageBox.width), static_cast<float>(kMessageBox.height)},
+								 noticeTexture_.get()});
+		}
+	}
 	return std::span<const PlayDrawing::Overlay>(overlays_);
 }
 
@@ -304,6 +420,9 @@ void FieldMenus::pictureEnded() {
 void FieldMenus::forget() {
 	yesNo_.reset();
 	boardTexture_.reset();
+	menuTexture_.reset();
+	noticeTexture_.reset();
+	menuDrawn_.reset();
 	yesNoDrawn_.reset();
 	boardDrawn_.reset();
 	leaving_.clear();
