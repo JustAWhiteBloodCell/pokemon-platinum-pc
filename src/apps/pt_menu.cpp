@@ -1,0 +1,125 @@
+// A field menu's picture from the player's ROM (docs/design/field-menus.md), for comparing with the game's:
+// magenta where it is clear.
+//
+// usage: pt_menu [--rom ROM] --picture OUT.ppm (--yes-no CURSOR | --board STYLE,PICTURE [--message BANK,ENTRY])
+//   --rom      the player's ROM; PT_ROM by default
+//   --yes-no   the YES/NO menu of command 62, its cursor on YES (0) or NO (1): 64 x 48, drawn at (192, 96)
+//   --board    a signboard of commands 54-57: 256 x 48, drawn at (0, 144); with --message, the first page of that
+//              message of pl_msg.narc on it, else no text
+#include <array>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <optional>
+#include <string>
+#include <string_view>
+
+#include "apps/field_menu.h"
+
+using namespace pt;
+
+namespace {
+
+int fail(const std::string &message) {
+	std::fprintf(stderr, "pt_menu: %s\n", message.c_str());
+	return 1;
+}
+
+std::vector<std::uint16_t> charactersOf(const formats::Message &message) {
+	std::vector<std::uint16_t> out;
+	for (const formats::Token &t : message.tokens) {
+		if (t.kind == formats::Token::Kind::Character) {
+			out.push_back(t.code);
+		}
+	}
+	return out;
+}
+
+}  // namespace
+
+int main(int argc, char **argv) {
+	std::string romPath = std::getenv("PT_ROM") != nullptr ? std::getenv("PT_ROM") : "";
+	std::string picture;
+	std::optional<std::uint8_t> yesNo;
+	std::optional<std::array<std::uint16_t, 2>> board, message;
+	const auto pair = [](const std::string &value) {
+		const std::size_t comma = value.find(',');
+		return std::array<std::uint16_t, 2>{static_cast<std::uint16_t>(std::atoi(value.substr(0, comma).c_str())),
+											comma == std::string::npos ? std::uint16_t{0}
+																	   : static_cast<std::uint16_t>(std::atoi(value.substr(comma + 1).c_str()))};
+	};
+	for (int i = 1; i + 1 < argc; i += 2) {
+		const std::string_view arg = argv[i];
+		const std::string value = argv[i + 1];
+		if (arg == "--rom") {
+			romPath = value;
+		} else if (arg == "--picture") {
+			picture = value;
+		} else if (arg == "--board") {
+			board = pair(value);
+		} else if (arg == "--message") {
+			message = pair(value);
+		} else if (arg == "--yes-no") {
+			yesNo = static_cast<std::uint8_t>(std::atoi(value.c_str()) != 0);
+		} else {
+			return fail("unknown option " + std::string(arg));
+		}
+	}
+	if (romPath.empty() || picture.empty() || yesNo.has_value() == board.has_value()) {
+		return fail("give --rom ROM (or PT_ROM), --picture OUT.ppm and one of --yes-no CURSOR or --board STYLE,PICTURE");
+	}
+	auto image = rom::Image::load(romPath);
+	if (!image) {
+		return fail(image.error().message);
+	}
+	const fs::Tree tree(*image);
+	auto fonts = tree.archive("graphic/pl_font.narc");
+	auto fontFile = fonts ? fonts->member(0) : std::unexpected(fonts.error());
+	auto font = fontFile ? formats::readFont(*fontFile) : std::unexpected(fontFile.error());
+	auto banks = tree.archive("msgdata/pl_msg.narc");
+	auto bankFile = banks ? banks->member(message ? (*message)[0] : apps::kYesNoBank) : std::unexpected(banks.error());
+	auto bank = font && bankFile ? formats::readBank(*bankFile, font->glyphs.size())
+								 : std::unexpected(font ? bankFile.error() : font.error());
+	auto art = apps::readMenuArt(tree);
+	if (!bank || !art) {
+		return fail(!bank ? bank.error().message : art.error().message);
+	}
+	render::Picture drawn;
+	if (board) {
+		const auto [style, number] = *board;
+		auto boardArt = apps::readBoardArt(tree);
+		auto textArt = boardArt ? apps::readMessageArt(tree) : std::unexpected(boardArt.error());
+		if (!textArt) {
+			return fail(textArt.error().message);
+		}
+		std::optional<formats::g2d::Tiles> shown;
+		if (style < 2) {
+			auto tiles = apps::readBoardPicture(tree, static_cast<std::uint8_t>(style), number);
+			if (!tiles) {
+				return fail(tiles.error().message);
+			}
+			shown = std::move(*tiles);
+		}
+		render::Picture text{apps::kMessageBox, std::vector<std::uint8_t>(std::size_t{256} * 48 * 4, 0)};
+		if (message) {
+			if ((*message)[1] >= bank->size()) {
+				return fail("no message " + std::to_string((*message)[1]) + " in bank " + std::to_string((*message)[0]));
+			}
+			text = apps::messagePicture((*bank)[(*message)[1]], 0, *font, *textArt);
+		}
+		drawn = apps::boardPicture(*boardArt, shown ? &*shown : nullptr, static_cast<std::uint8_t>(style), text, *textArt);
+	} else {
+		if (bank->size() <= apps::kNoEntry) {
+			return fail("bank " + std::to_string(apps::kYesNoBank) + " has no entry " + std::to_string(apps::kNoEntry));
+		}
+		drawn = apps::yesNoPicture(*art, *font, charactersOf((*bank)[apps::kYesEntry]), charactersOf((*bank)[apps::kNoEntry]),
+								   *yesNo);
+	}
+	std::ofstream out(picture, std::ios::binary);
+	out << "P6\n" << drawn.extent.width << " " << drawn.extent.height << "\n255\n";
+	for (std::size_t k = 0; k < drawn.rgba.size(); k += 4) {
+		const char magenta[3] = {'\xff', 0, '\xff'};
+		out.write(drawn.rgba[k + 3] == 0 ? magenta : reinterpret_cast<const char *>(&drawn.rgba[k]), 3);
+	}
+	return out ? 0 : fail("cannot write " + picture);
+}
