@@ -44,6 +44,12 @@ BAG_BALLS = 0x0227E7E0 + 0x6BC    # the bag's ball pocket in RAM (saves.md); the
 # The bottom screen's Bag, its ball pocket, each ball's place by item (Master 1 to Poké 4) and Use, as touched.
 BAG_BUTTON, BALL_POCKET, USE_BUTTON = (40, 175), (190, 50), (110, 172)
 BALL_AT = {4: (64, 30), 3: (190, 30), 2: (64, 80), 1: (190, 80)}
+HEALS = "heals-wild-interp.dst"   # balls-wild-interp.dst's start with 30 each of five healing items as well
+BAG_MEDICINE = 0x0227E7E0 + 0x51C
+# The HP/PP pocket, each healing item's place (Potion, Super, Hyper and Max Potion, Full Restore) and the first member.
+HEAL_POCKET, FIRST_MEMBER = (64, 50), (64, 40)
+FIGHT_BUTTON, FIRST_MOVE = (128, 90), (64, 40)
+HEAL_AT = {17: (64, 30), 26: (190, 30), 25: (64, 80), 24: (190, 80), 23: (64, 125)}
 SHAKE_LR = 0x0224A939
 PARTY = 0x0227E250            # party entry 0 in RAM, in the save's layout; the count is the word before it
 POKEMON_BUTTON, SECOND_MEMBER, SHIFT_BUTTON, NEXT_BUTTON = (215, 175), (190, 40), (128, 90), (128, 60)
@@ -60,6 +66,8 @@ class Case(NamedTuple):
 	                    # "enemy": the trainer has a copy of its Pokémon as a second, sent in after the first faints
 	reserves: tuple = ()  # with "enemy": the trainer's members after the first, each a copy with (species, moves)
 	ball: int = 0         # throw this ball's item every turn in place of A
+	heal: int = 0         # use this item on the first member on every turn that begins with it hurt, else A
+	player_hp: tuple = ()  # the first member's HP and maximum HP in every copy of its entry, before anything else
 
 
 def u16(v: int) -> bytes:
@@ -137,6 +145,13 @@ CASES.update({
 	**{f"ball-master{k}": Case(BALLS, 0x7E000000 + 0x1D3C5B7A * k, None, 1, TOUGH, ball=1) for k in range(3)},
 })
 
+# Healing items on the first member (10 of 250 HP at the start) whenever it is hurt, against a Starly forced to Tackle with its attack
+# raised and 200 HP; the player fights on the other turns.
+HARD = {(1, 0x02): u16(70), (1, HP): u16(200), (1, MAX_HP): u16(200)}
+CASES.update({f"heal-{name}{k}": Case(HEALS, (seed * (k + 1)) & 0xFFFFFFFF, 0, 8, HARD, heal=item, player_hp=(10, 250))
+              for name, item, seed in (("potion", 17, 0x51ED2701), ("super", 26, 0x52ED2703), ("hyper", 25, 0x53ED2705),
+                                       ("max", 24, 0x54ED2707), ("full", 23, 0x55ED2709)) for k in range(2)})
+
 # The trainer's party in RAM (two copies; the count is the word before each), in battle-jit.dst.
 TRAINER_PARTIES = (0x022A94D4, 0x022C9FF8)
 ENTRY = 236
@@ -168,6 +183,21 @@ def edited(entry: bytes, species: int, moves: tuple) -> bytes:
 	return struct.pack("<IHH", pid, flags, check) + struct.pack("<64H", *crypt(sections, check)) + entry[0x88:]
 
 
+# Party entry 0's copies in RAM while a battle is on: the save's and two the battle keeps (found by their bytes).
+PARTY_COPIES = (PARTY, 0x022A66D0, 0x022C9A48)
+
+
+def set_hp(n: Nds, hp: int, max_hp: int) -> None:
+	"""Party member 0's HP and maximum HP, in its battler and in every copy of its entry (the bag reads a copy)."""
+	n.write(BATTLERS + HP, u16(hp))
+	n.write(BATTLERS + MAX_HP, u16(max_hp))
+	for at in PARTY_COPIES:
+		pid = n.u32(at)
+		values = crypt(list(struct.unpack_from("<50H", n.read(at + 0x88, 100))), pid)
+		values[3], values[4] = hp, max_hp   # +6 and +8 of the battle values (saves.md, Party entry)
+		n.write(at + 0x88, struct.pack("<50H", *crypt(values, pid)))
+
+
 def battler_line(n: Nds, i: int) -> str:
 	b = n.read(BATTLERS + BATTLER_SIZE * i, BATTLER_SIZE)
 	w = lambda o: b[o] | b[o + 1] << 8
@@ -188,6 +218,8 @@ def run_case(rom: str, name: str, out: Path) -> None:
 			for k, e in enumerate(extra, 1):
 				n.write(a + ENTRY * k, e)
 			n.w32(a - 4, 1 + len(extra))
+	if case.player_hp:
+		set_hp(n, *case.player_hp)
 	for (who, offset), data in case.edits.items():
 		n.write(BATTLERS + BATTLER_SIZE * who + offset, data)
 	n.w32(BATTLE_RNG, case.seed)
@@ -229,11 +261,16 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	switched = False
 	coming = [False]
 
+	watched = [None]   # the PP both sides had as a heal case's move began: the first to change moved first
+
 	def frames(count):   # forcing the enemy's slot on every frame when the case forces it
 		for _ in range(count):
 			if case.forced is not None:
 				force_enemy(n, move=case.forced)
 			n.run(1)
+			if watched[0] is not None and state["first"] is None and (pp(0), pp(1)) != watched[0]:
+				state["first"] = 0 if pp(0) != watched[0][0] else 1
+				watched[0] = None
 
 	def touches(*points):
 		for x, y in points:
@@ -242,7 +279,8 @@ def run_case(rom: str, name: str, out: Path) -> None:
 			n.touch(None)
 			frames(60)
 
-	while len(turns) < case.turns and n.frame < 10**9:
+	give_up = n.frame + 40000   # about 11 emulated minutes: a case stuck in a menu fails instead of hanging
+	while len(turns) < case.turns and n.frame < give_up:
 		if case.ball and state["in_choice"] and n.frame - state["drawn"] >= 60:
 			touches(BAG_BUTTON, BALL_POCKET, BALL_AT[case.ball], USE_BUTTON)
 			state["first"] = 1   # when the ball fails, only the wild Pokémon moves
@@ -255,6 +293,29 @@ def run_case(rom: str, name: str, out: Path) -> None:
 			break
 		if case.ball:
 			frames(1)
+			continue
+		if case.heal:
+			if not (state["in_choice"] and n.frame - state["drawn"] >= 240):
+				frames(1)   # the choice first, and the menu up
+				continue
+			# Touches, not A: the menu keeps the last command, which is the Bag after an item.
+			hurt = hp(0) < n.u16(BATTLERS + MAX_HP)
+			species[0] = n.u16(BATTLERS + BATTLER_SIZE)
+			watched[0] = (pp(0), pp(1))
+			if hurt:
+				watched[0] = None
+				state["first"] = 1   # the item takes no draw; only the wild Pokémon moves
+				touches(BAG_BUTTON, HEAL_POCKET, HEAL_AT[case.heal], USE_BUTTON, FIRST_MEMBER)
+			else:
+				touches(FIGHT_BUTTON, FIRST_MOVE)
+			state["in_choice"] = False
+			while not state["in_choice"] and n.frame - state["drawn"] < 900 and hp(0) > 0:
+				frames(1)
+			watched[0] = None
+			if hp(0) == 0:   # a faint ends the case
+				frames(300)
+				turns.append(f"turn {n.u32(BATTLE_RNG):08x} {state['first']} {battler_line(n, 0)} {battler_line(n, 1)}")
+				break
 			continue
 		if case.switch == "turn1" and not switched and state["in_choice"] and n.frame - state["drawn"] >= 60:
 			before = (pp(0), pp(1))
@@ -299,18 +360,21 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	kind = "trainer" if case.state == TRAINER else "wild"
 	head = (f"case {name} {kind} {flags[0] if flags else 0:x} {1 if crits[0] else 0} {case.seed:08x} "
 	        f"{'-' if case.forced is None else case.forced} "
-	        f"{'run' if case.run else f'ball{case.ball}' if case.ball else case.switch or 'move'}")
+	        f"{'run' if case.run else f'ball{case.ball}' if case.ball else f'heal{case.heal}' if case.heal else case.switch or 'move'}")
 	out.write_text("\n".join([head, *lines, *turns]) + "\n")
 	n.close()
 
 
-def make_two(rom: str, name: str = TWO, balls: bool = False) -> None:
+def make_two(rom: str, name: str = TWO, balls: bool = False, heals: bool = False) -> None:
 	"""two-wild-interp.dst: grass-jit.dst with party entry 0 copied to entry 1 (the count set to 2), then the wild
-	battle of save_party.py's pins, 5 frames before its first choice. With `balls`, 30 of each ball in the bag."""
+	battle of save_party.py's pins, 5 frames before its first choice. With `balls`, 30 of each ball in the bag; with
+	`heals`, 30 of each item of HEAL_AT as well."""
 	def start(n: Nds) -> None:
 		n.load(STATES / "grass-jit.dst")
 		if balls:
 			n.write(BAG_BALLS, b"".join(u16(item) + u16(30) for item in (4, 3, 2, 1)))
+		if heals:
+			n.write(BAG_MEDICINE, b"".join(u16(item) + u16(30) for item in HEAL_AT))
 		n.write(PARTY + 236, n.read(PARTY, 236))
 		n.write(PARTY - 4, bytes([2]))
 		n.write(0x0229F9F0, bytes([5]))
@@ -389,6 +453,7 @@ def main() -> int:
 	if a.command == "state":
 		make_two(a.rom)
 		make_two(a.rom, BALLS, balls=True)
+		make_two(a.rom, HEALS, balls=True, heals=True)
 		return 0
 	if a.command == "case":
 		run_case(a.rom, a.name, a.out)

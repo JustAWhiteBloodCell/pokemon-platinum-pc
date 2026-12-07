@@ -84,6 +84,9 @@ struct TurnInput {
 	bool run = false;  // in place of a move
 	std::optional<Battler> switchTo{};  // in place of a move: the party's Pokémon to send in (wild battles)
 	std::optional<std::uint16_t> ball{};  // in place of a move: the ball's item thrown (wild battles)
+	// In place of a move: an item, with the HP it restores to the fighter as it is chosen (0 for an item used on
+	// another member)
+	std::optional<std::uint16_t> heal{};
 };
 
 // One move as it was played, in order.
@@ -122,6 +125,7 @@ struct Turn {
 		bool operator==(const Throw &) const = default;
 	};
 	std::optional<Throw> thrown{};
+	std::optional<std::uint16_t> healed{};  // the HP an item gave the fighter, when the turn's action was one
 };
 
 // The ROM's data a battle reads: move records by id and the type table (moves.md).
@@ -206,7 +210,9 @@ inline constexpr std::uint32_t sleepBits = 0x07, freezeBit = 0x20, otherStatusBi
 // fails as battle.md, Running, says; a failed run gives the enemy its move, as a switch does (Switching). A ball
 // draws for its shakes (battle.md, Catching) and, when it does not catch, gives the enemy its move as a failed run
 // does. The enemy's status is taken as none, as the engine plays none. Refused: running from or throwing a ball in a
-// trainer battle, switching in a trainer battle, a ball at equal speeds.
+// trainer battle, switching in a trainer battle, a ball at equal speeds. An item heals the fighter at once, within its
+// maximum, and the turn goes on as a failed ball's (battle.md, Healing items); refused at equal speeds and with a
+// speed stage.
 [[nodiscard]] Result<Turn> step(BattleState &state, const TurnInput &input, const Data &data);
 
 // Experience, effort values and level-ups for the side that beat `foe` (battle.md, Experience): the foe's yield ×

@@ -36,7 +36,7 @@ names record 1027, which does not exist, so the table ends at 467 (`likely`). Re
 | 0x0B | 1 | Use in battle | 0-3 |
 | 0x0C | 1 | Usable on a party Pokémon | 0 or 1 |
 | 0x0D | 1 | Unused | zero |
-| 0x0E | 18 | Party-use parameters: flag bytes, then amounts (signed for some) | |
+| 0x0E | 18 | Party-use parameters: flag bytes, then amounts (signed for some), [below](#party-use) | |
 | 0x20 | 2 | Unused | zero |
 
 Reader: `formats::item::readItem` (`src/formats/item.h`). It keeps the bytes as numbers.
@@ -62,6 +62,18 @@ and HM08 431; `tests/wild_test.cpp` checks these four on the ROM. The game reads
 `tools/harness/script_names.py`, check "211 reads bank 647's entry for the TM's move into buffer n", gets those four
 moves, and move 1 when the table's first entry is written to 1). Reader: `formats::item::readMachineMoves`,
 kept in `sim::wild::World::machineMoves`.
+
+## Party use
+
+The 18 bytes from 0x0E, numbered 0-17 here. For the items that restore HP: byte 5 holds 0x04 and byte 13 the HP,
+255 for all of it (`confirmed`: [battle.md](battle.md), Healing items, saw 20, 50 and 200 and full for the Potion
+(13: 0x14), Super Potion (0x32), Hyper Potion (0xC8), Max Potion and Full Restore (0xFF)). The rest is read from the
+records of the medicine pocket and is a `guess` until a run uses it: byte 0 the statuses cured (0x02 poison, 0x04
+burn, 0x08 freeze, 0x01 sleep, 0x10 paralysis, 0x3F all: Antidote 0x02, Burn Heal 0x04, Ice Heal 0x08, Awakening 0x01,
+Parlyz Heal 0x10, Full Heal and Full Restore 0x3F); byte 1's 0x01 revives (Revive's byte 13 is 254, the half, Max
+Revive's 255); byte 5's 0x01 and 0x02 restore one move's or every move's PP, by byte 14 (10, or 127 for all); bytes
+15-17 change friendship (Energy Powder −5, −5, −10). `sim::wild::healing` plays only items whose bytes are those of
+HP alone, with byte 0 0 or 0x3F (no status is played).
 
 ## Mart lists
 

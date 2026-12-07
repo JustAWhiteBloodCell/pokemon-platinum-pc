@@ -548,6 +548,34 @@ void catching() {
 	PT_CHECK(!step(net, {.ball = 6}, d) && net == ready(0x5EED));
 }
 
+// An item on the fighter (battle.md, Healing items): healed at once within its maximum, then the four opening draws,
+// a pair, the enemy's move and the closing pair (their draws: the replay of the game's turns); 0 for an item used on
+// another member.
+void healing() {
+	const Data d = data();
+	BattleState s = wild(0x5EED);
+	s.battlers[0].hp = 10;
+	auto t = step(s, {.heal = 20}, d);
+	PT_CHECK(t && t->healed == 13 && t->actions.size() == 1 && t->actions[0].battler == 1 && s.turns == 1);
+	PT_CHECK(t && s.battlers[0].hp == 23 - t->actions[0].damage);
+	BattleState other = wild(0x5EED);
+	t = step(other, {.heal = 0}, d);  // the fighter at full HP: the item went to another member
+	PT_CHECK(t && t->healed == 0 && other.turns == 1);
+	BattleState full = wild(0x5EED);
+	PT_CHECK(!step(full, {.heal = 20}, d) && full == wild(0x5EED));
+	BattleState both = wild(0x5EED);
+	both.battlers[0].hp = 10;
+	PT_CHECK(!step(both, {.ball = pokeBall, .heal = 20}, d));
+	BattleState tie = wild(0x5EED);
+	tie.battlers[0].hp = 10;
+	tie.battlers[0].speed = tie.battlers[1].speed;
+	PT_CHECK(!step(tie, {.heal = 20}, d));
+	BattleState trainer = wild(0x5EED);  // items are played in trainer battles too
+	trainer.kind = Kind::Trainer;
+	trainer.battlers[0].hp = 10;
+	PT_CHECK(step(trainer, {.heal = 20}, d).has_value());
+}
+
 // The shakes' distribution (rng): over 20000 seeds a Poké Ball at threshold 0xC30B should pass each shake with
 // probability 0xC30B / 65536 and stop at the first failure. Pearson's chi-square over 0-4 shakes, 4 degrees of
 // freedom, below 18.47 (p = 0.001).
@@ -926,7 +954,7 @@ void gamesTurns() {
 	if (!d)
 		return;
 	std::size_t played = 0, same = 0, refused = 0, criticals = 0, misses = 0, faints = 0, forcedAway = 0, runs = 0,
-	            escapes = 0, switches = 0, sentIn = 0, switchedOut = 0, throws = 0, caught = 0, shakes = 0;
+	            escapes = 0, switches = 0, sentIn = 0, switchedOut = 0, throws = 0, caught = 0, shakes = 0, heals = 0;
 	for (const Recorded &r : readTurns(turnsPath)) {
 		BattleState s = r.start;
 		bool enemySent = false;  // the trainer has one more
@@ -952,10 +980,17 @@ void gamesTurns() {
 			std::optional<Battler> switchTo;
 			if (r.action == "turn1" && k == 0)
 				switchTo = r.member;
-			std::optional<std::uint16_t> ball;
+			std::optional<std::uint16_t> ball, heal;
 			if (r.action.starts_with("ball"))
 				ball = std::uint16_t(std::stoi(r.action.substr(4)));
-			auto t = step(s, {.playerSlot = 0, .enemySlot = r.forced, .run = r.run, .switchTo = switchTo, .ball = ball},
+			// A heal case uses its item whenever the fighter is hurt (battle_turns.py); the amounts are the items' (items.md).
+			if (r.action.starts_with("heal") && s.battlers[0].hp < s.battlers[0].maxHp) {
+				const std::map<int, std::uint16_t> amounts{{17, 20}, {26, 50}, {25, 200}, {24, 0xFFFF}, {23, 0xFFFF}};
+				heal = amounts.at(std::stoi(r.action.substr(4)));
+			}
+			auto t = step(s,
+			              {.playerSlot = 0, .enemySlot = r.forced, .run = r.run, .switchTo = switchTo, .ball = ball,
+			               .heal = heal},
 			              *d);
 			switches += switchTo.has_value();
 			faints += t && s.over && !s.ran && !s.caught;
@@ -983,6 +1018,7 @@ void gamesTurns() {
 			escapes += s.ran;
 			forcedAway += r.forced && *r.forced != t->enemyChoice;
 			throws += t->thrown.has_value();
+			heals += t->healed.has_value();
 			caught += s.caught;
 			if (t->thrown)
 				shakes += t->thrown->shakes;
@@ -1002,9 +1038,9 @@ void gamesTurns() {
 	PT_CHECK(played > 0 && same == played);
 	std::printf("battle_test: the game's turns: %zu played, %zu the same, %zu refused; among them %zu critical hits, %zu "
 	            "misses, %zu faints, %zu forced against the AI's choice, %zu runs, %zu escapes, %zu switches, %zu sent in "
-	            "after a faint, %zu trainer switches out, %zu balls thrown, %zu shakes, %zu caught\n",
+	            "after a faint, %zu trainer switches out, %zu balls thrown, %zu shakes, %zu caught, %zu items used\n",
 	            played, same, refused, criticals, misses, faints, forcedAway, runs, escapes, switches, sentIn, switchedOut,
-	            throws, shakes, caught);
+	            throws, shakes, caught, heals);
 }
 
 void gamesWild() {
@@ -1260,6 +1296,7 @@ int main() {
 	turns();
 	running();
 	catching();
+	healing();
 	shakeDistribution();
 	experience();
 	gamesExperience();

@@ -905,6 +905,24 @@ Result<Turn> run(BattleState &state, std::uint8_t enemySlot, const Data &data, T
 	return turn;
 }
 
+// After an action that is not a move (a failed ball, an item): one pair, the enemy's move, the closing pair, as after a
+// failed run.
+Result<Turn> enemyAlone(BattleState &state, BattleState next, std::uint8_t enemySlot, const Data &data, Turn turn) {
+	next.rng.next();  // 0x0225B88F
+	next.rng.next();
+	auto r = play(next, 1, enemySlot, data, turn);
+	if (!r) {
+		return std::unexpected(r.error());
+	}
+	next.rng.next();  // the turn's closing pair, one draw after a faint
+	if (!next.over) {
+		next.rng.next();
+	}
+	next.turns += 1;
+	state = std::move(next);
+	return turn;
+}
+
 // A ball's catch value, or why it cannot be thrown; checked before the enemy's choice draws.
 Result<std::uint32_t> throwable(const BattleState &state, std::uint16_t ball, const Data &data) {
 	const Battler &self = state.battlers[0], &foe = state.battlers[1];
@@ -942,19 +960,21 @@ Result<Turn> thrown(BattleState &state, std::uint16_t ball, std::uint32_t value,
 		state = std::move(next);
 		return turn;
 	}
-	next.rng.next();  // a pair after the ball, as after a failed run (0x0225B88F)
-	next.rng.next();
-	auto r = play(next, 1, enemySlot, data, turn);
-	if (!r) {
-		return std::unexpected(r.error());
+	return enemyAlone(state, std::move(next), enemySlot, data, std::move(turn));
+}
+
+// An item on the fighter (battle.md, Healing items): healed as it is chosen, then the turn's opening draws and the
+// enemy's move alone.
+Result<Turn> healed(BattleState &state, std::uint16_t hp, std::uint8_t enemySlot, const Data &data, Turn turn) {
+	BattleState next = state;
+	Battler &self = next.battlers[0];
+	const std::uint16_t given = std::min<std::uint16_t>(hp, static_cast<std::uint16_t>(self.maxHp - self.hp));
+	self.hp = static_cast<std::uint16_t>(self.hp + given);
+	turn.healed = given;
+	for (int i = 0; i < 4; ++i) {
+		next.rng.next();  // the turn's opening draws (0x0224C6D5)
 	}
-	next.rng.next();  // the turn's closing pair, one draw after a faint
-	if (!next.over) {
-		next.rng.next();
-	}
-	next.turns += 1;
-	state = std::move(next);
-	return turn;
+	return enemyAlone(state, std::move(next), enemySlot, data, std::move(turn));
 }
 
 // The player's switch, after the enemy's choice (battle.md, Switching): the newcomer in, one pair, the enemy's move.
@@ -1216,6 +1236,19 @@ Result<Turn> step(BattleState &state, const TurnInput &input, const Data &data) 
 	if (input.ball && (input.run || input.switchTo || state.kind == Kind::Trainer)) {
 		return fail("battle: a ball is thrown only alone, in a wild battle");
 	}
+	const int actions = (input.run ? 1 : 0) + (input.switchTo ? 1 : 0) + (input.ball ? 1 : 0) + (input.heal ? 1 : 0);
+	if (actions > 1) {
+		return fail("battle: a run, a switch, a ball and an item are each a turn's whole action");
+	}
+	if (input.heal) {
+		const Battler &self = state.battlers[0], &foe = state.battlers[1];
+		if (self.speed == foe.speed || self.stages[Speed] != neutralStage || foe.stages[Speed] != neutralStage) {
+			return fail("battle: an item at equal speeds or with a speed stage is not measured");
+		}
+		if (*input.heal > 0 && (self.hp == 0 || self.hp >= self.maxHp)) {
+			return fail("battle: an item heals only a fighter that is hurt and standing");
+		}
+	}
 	std::uint32_t value = 0;
 	if (input.ball) {
 		auto v = throwable(state, *input.ball, data);
@@ -1227,7 +1260,7 @@ Result<Turn> step(BattleState &state, const TurnInput &input, const Data &data) 
 	if (input.switchTo && (input.run || state.kind == Kind::Trainer || input.switchTo->hp == 0)) {
 		return fail("battle: a switch is played only alone, in a wild battle, to a Pokémon able to fight");
 	}
-	if (!input.run && !input.switchTo && !input.ball && (input.playerSlot > 3 || !usable(state.battlers[0], input.playerSlot))) {
+	if (!input.run && !input.switchTo && !input.ball && !input.heal && (input.playerSlot > 3 || !usable(state.battlers[0], input.playerSlot))) {
 		return fail(std::format("battle: the player's slot {} has no move with PP", input.playerSlot));
 	}
 	for (const Battler &b : state.battlers) {
@@ -1242,9 +1275,9 @@ Result<Turn> step(BattleState &state, const TurnInput &input, const Data &data) 
 		return std::unexpected(chosen.error());
 	}
 	if (enemySwitch) {
-		if (input.enemySlot || input.run || input.switchTo || input.ball) {
-			return fail("battle: the trainer's switch out with a forced move or the player's run, switch or ball is "
-			            "not measured");
+		if (input.enemySlot || input.run || input.switchTo || input.ball || input.heal) {
+			return fail("battle: the trainer's switch out with a forced move or the player's run, switch, ball or item "
+			            "is not measured");
 		}
 		return enemySwitched(state, *enemySwitch, input.playerSlot, data, std::move(turn));
 	}
@@ -1258,6 +1291,9 @@ Result<Turn> step(BattleState &state, const TurnInput &input, const Data &data) 
 	}
 	if (input.run) {
 		return run(state, enemySlot, data, std::move(turn));
+	}
+	if (input.heal) {
+		return healed(state, *input.heal, enemySlot, data, std::move(turn));
 	}
 	if (input.ball) {
 		return thrown(state, *input.ball, value, enemySlot, data, std::move(turn));

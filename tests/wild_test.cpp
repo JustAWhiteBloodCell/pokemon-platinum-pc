@@ -443,6 +443,51 @@ void catching() {
 	PT_CHECK(!wild::usable(trainer, w, battle::pokeBall));
 }
 
+// Healing items (battle.md, Healing items): which items heal and how much, usable's member checks, the fighter healed
+// in the battle and another member in the party, one item taken each time.
+void healingItems() {
+	wild::World w = world();
+	w.itemPockets.assign(30, 1);
+	w.items.resize(30);
+	auto hp = [&](std::size_t item, std::uint8_t amount, std::uint8_t cures = 0) {
+		w.items[item].partyParameters[0] = cures;
+		w.items[item].partyParameters[5] = 0x04;
+		w.items[item].partyParameters[13] = amount;
+	};
+	hp(17, 20);
+	hp(24, 255);
+	hp(23, 255, 0x3F);
+	hp(28, 254);  // a Revive's half
+	w.items[28].partyParameters[1] = 1;
+	hp(29, 50);
+	w.items[29].partyParameters[15] = 0xFB;  // a friendship change: not kept, so not played
+	PT_CHECK(wild::healing(w, 17, 60) == 20 && wild::healing(w, 24, 60) == 60 && wild::healing(w, 23, 60) == 60);
+	PT_CHECK(!wild::healing(w, 28, 60) && !wild::healing(w, 29, 60) && !wild::healing(w, 18, 60));
+
+	wild::State s = walker(seedWhere(true));
+	s.party.push_back(member(5, 30));
+	s.party[1].hp = 4;
+	s.bag[1] = {{17, 3}, {24, 1}, {18, 1}};
+	PT_CHECK(wild::arrive(s, w, 0, grass, 12));
+	PT_CHECK(!wild::usable(s, w, 17, 0));  // the fighter is at full HP
+	PT_CHECK(wild::usable(s, w, 17, 1) && wild::usable(s, w, 17) && !wild::usable(s, w, 17, 2));
+	PT_CHECK(!wild::usable(s, w, 18, 1));  // a status item: not played
+	PT_CHECK(!wild::usable(s, w, 26, 1));  // none in the bag
+
+	wild::State other = s;
+	auto t = wild::choose(other, w, {.kind = wild::Choice::Kind::Item, .member = 1, .item = 17});
+	PT_CHECK(t && t->healed == 20 && other.party[1].hp == 24 && other.bag[1][0].count == 2 && other.battle);
+	PT_CHECK(t && t->actions.size() == 1 && t->actions[0].battler == 1);
+
+	wild::State fighter = s;
+	fighter.battle->battlers[0].hp = 10;
+	t = wild::choose(fighter, w, {.kind = wild::Choice::Kind::Item, .member = 0, .item = 24});
+	PT_CHECK(t && t->healed == 50 && fighter.bag[1].size() == 2);
+	PT_CHECK(t && fighter.battle && fighter.battle->battlers[0].hp == 60 - (t->actions.empty() ? 0 : t->actions[0].damage));
+	const wild::State before = s;
+	PT_CHECK(!wild::choose(s, w, {.kind = wild::Choice::Kind::Item, .member = 0, .item = 17}) && s == before);
+}
+
 // With PT_ROM: the pockets of a few items whose bag tab is known from play (items.md, Bag pocket).
 void itemPockets() {
 	const char *path = std::getenv("PT_ROM");
@@ -477,6 +522,7 @@ int main() {
 	respawns();
 	saveAndLoad();
 	catching();
+	healingItems();
 	itemPockets();
 	return test::finish("wild_test");
 }

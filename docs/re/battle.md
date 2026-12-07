@@ -427,6 +427,41 @@ count of 0-4 shakes with stopping at the first failure, each passing with probab
 chi-square, 4 degrees of freedom, must stay below 18.47 (p = 0.001); last run 0.13. That tests the engine's draws;
 the replay above ties each draw to the game's.
 
+## Healing items
+
+The player opens Bag (40, 175), the HP/PP Restore pocket (64, 50), touches an item, Use (110, 172) and a party member
+(the first at (64, 40), the second at (190, 50)). Items that only restore HP (items.md, Party use) do this
+(`confirmed`, the replay below):
+
+1. As the member is chosen, before any draw of the turn, its HP rises by the item's amount (20 for a Potion, 50 for
+   a Super Potion, 200 for a Hyper Potion; all of it for a Max Potion and a Full Restore) and stops at its maximum.
+   For the fighter the battler's HP (+0x4C) is written at once; for another member, the battle's copy of the party
+   (0x022C9A48, the second of the three copies of each party entry in RAM while a battle is on).
+2. The turn then plays as after a failed ball: the four opening draws, one pair, the enemy's move, the closing pair.
+   The item comes first whatever the speeds: with the enemy's speed written as 1 or 200 the heal came before its move
+   and the draws were the same.
+3. An item that would not help (a member at full HP, or one at 0 HP for an HP item) shows "It won't have any effect"
+   and the turn is not used.
+
+**Evidence.** A write hook on the battler's HP saw the Potion's heal at the frame after the member's touch, about 600
+frames before the turn's opening draws. Party member 1, written to 5 HP in every copy of its entry, rose to 23 of 23
+in the battle's copy only, and the turn's draws were the same in shape as for the fighter.
+`battle_turns.py` has 10 cases from `heals-wild-interp.dst` (`battle_turns.py state ROM`: balls-wild-interp.dst's
+start with 30 each of the five items) with the player's Pokémon at 10 of 250 HP (written to the battler and every copy
+of the entry), a Starly forced to Tackle with attack 70 and 200 HP: the player uses the item whenever it is hurt as
+the turn begins and fights with Tackle otherwise. Each item's amount shows on the first turns (Potion: 10, 18, 26, …;
+Super Potion: 35, 73, 110; Hyper Potion 198). `tests/battle_test.cpp` plays them as in The engine's turn: **80 of 80
+turns the same**, 78 items used. Which bytes give the amount is `confirmed` with them (items.md, Party use). The
+explainer reads that the turn's item action makes no draw and that the bag's screen applies the heal (`likely`, it
+fits). Items that cure a status, revive, restore PP, raise stats or change friendship are not measured; nor is the
+message's wording.
+
+**In the engine.** `battle::step` with `TurnInput::heal` heals the fighter within its maximum and plays the turn
+(`Turn::healed`); refused at equal speeds or with a speed stage (not measured) and on a fighter that is not hurt.
+`sim::wild::choose` with `Choice::Kind::Item` and an HP item heals the fighter through it, or another member in the
+party with a turn that heals no one in the battle (`heal` of 0); `wild::healing` reads an item's amount from its
+record and `wild::usable` refuses what would have no effect.
+
 ## Experience
 
 When the player's side beats a Pokémon, the fighter gains, in this order (`confirmed`, 11 wins in the harness, the
@@ -650,8 +685,8 @@ choice after the AI has drawn, turn order, damage with stages and critical hits,
 Anything not measured is refused with an error that names it: other move effects, a speed tie, a speed stage, an
 accuracy stage whose ratio is not measured, lowering a stage at 0, a trainer flag not in the table, a fleeing trainer.
 
-**Test.** `tools/harness/battle_turns.py compare ROM` plays 124 cases in the game (interpreter, the battle generator
-pinned, the player using slot 0 every turn, the enemy forced in 10 of them): wild and trainer, as the battles come, with
+**Test.** `tools/harness/battle_turns.py compare ROM` plays 134 cases in the game (interpreter, the battle generator
+pinned, the player using slot 0 every turn, the enemy forced in 20 of them): wild and trainer, as the battles come, with
 the trainer's four moves, with the player at level 30 and attack 60, and with both sides at 200 HP for long battles;
 12 wild cases where the player touches Run every turn: speed 50 or 30 against 100, 150 against 100, and Run Away;
 and, from `two-wild-interp.dst` (a party of two, made by `battle_turns.py state ROM`), 6 cases that switch on the
@@ -659,13 +694,14 @@ first turn and 10 that send the second member in after a faint (Switching, Faint
 trainer has a copy of its Pokémon as a second (written into both copies of its party in RAM, 0x022A94D4 and
 0x022C9FF8, the count in the word before each), its first at level 2 and 1 HP (Fainting); 6 more like those with
 three reserves (The trainer's next Pokémon); and 15 with one reserve and a first that tests a switch out (The
-trainer's switch-out test); and 30 that throw a ball every turn (Catching).
+trainer's switch-out test); 30 that throw a ball every turn (Catching); and 10 that use healing items (Healing
+items).
 It records the battlers and the generator at the end of every turn; `tests/battle_test.cpp` then plays each case in
 the engine from the same start and seed and compares, turn by turn, both battlers (HP, PP, stages and every other
 field), who moved first or whether the player got away or caught the Pokémon, and the generator (not when a faint ends the battle). Last
-run: **531 of 531 turns the same**, among them 16 critical hits, 28 misses, 64 faints, 16 turns forced against the
-AI's choice, 31 runs of which 12 got away, 6 switches, 26 send-ins after a faint, 11 trainer switches out and 64
-balls thrown (155 shakes, 29 caught); none refused.
+run: **611 of 611 turns the same**, among them 17 critical hits, 31 misses, 64 faints, 53 turns forced against the
+AI's choice, 31 runs of which 12 got away, 6 switches, 26 send-ins after a faint, 11 trainer switches out, 64 balls
+thrown (155 shakes, 29 caught) and 78 items used; none refused.
 
 **Trainers.** `sim::wild::beginTrainer` begins a single battle against a trainer's first Pokémon
 ([trainers.md](trainers.md), Building a trainer's Pokémon) with the trainer's AI flags and the critical-hit draw off, as

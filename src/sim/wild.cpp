@@ -260,7 +260,26 @@ Result<void> beginTrainer(State &state, const World &world, const TrainerStart &
 	return {};
 }
 
-Result<void> usable(const State &state, const World &world, std::uint16_t item) {
+std::optional<std::uint16_t> healing(const World &world, std::uint16_t item, std::uint16_t maxHp) {
+	if (item >= world.items.size()) {
+		return std::nullopt;
+	}
+	const auto &p = world.items[item].partyParameters;
+	constexpr std::uint8_t hpBit = 0x04, allStatuses = 0x3F, fullHp = 255;
+	// Byte 0 the statuses cured (none are played), byte 5's 0x04 HP, byte 13 the amount; the rest revive, raise stats,
+	// restore PP or change friendship.
+	for (std::size_t i = 1; i < p.size(); ++i) {
+		if (i != 5 && i != 13 && p[i] != 0) {
+			return std::nullopt;
+		}
+	}
+	if ((p[0] != 0 && p[0] != allStatuses) || p[5] != hpBit || p[13] == 0 || p[13] == fullHp - 1) {
+		return std::nullopt;
+	}
+	return p[13] == fullHp ? maxHp : p[13];
+}
+
+Result<void> usable(const State &state, const World &world, std::uint16_t item, std::optional<std::uint8_t> member) {
 	if (!state.battle) {
 		return fail("wild: no battle is on");
 	}
@@ -274,11 +293,24 @@ Result<void> usable(const State &state, const World &world, std::uint16_t item) 
 	if (*held == 0) {
 		return fail(std::format("wild: the bag holds no item {}", item));
 	}
-	if (item < battle::masterBall || item > battle::pokeBall) {
+	if (item >= battle::masterBall && item <= battle::pokeBall) {
+		if (state.battle->kind == battle::Kind::Trainer) {
+			return fail("wild: a ball cannot be thrown at a trainer's Pokémon");
+		}
+		return {};
+	}
+	if (!healing(world, item, 1)) {
 		return fail(std::format("wild: item {} in battle is not played (O44)", item));
 	}
-	if (state.battle->kind == battle::Kind::Trainer) {
-		return fail("wild: a ball cannot be thrown at a trainer's Pokémon");
+	if (!member) {
+		return {};
+	}
+	if (*member >= state.party.size()) {
+		return fail(std::format("wild: no party member {}", *member));
+	}
+	const battle::Battler &who = *member == state.fighting ? state.battle->battlers[0] : state.party[*member];
+	if (who.hp == 0 || who.hp >= who.maxHp) {
+		return fail(std::format("wild: item {} would have no effect on party member {}", item, *member));
 	}
 	return {};
 }
@@ -309,20 +341,34 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 	if (!state.battle) {
 		return fail("wild: no battle is on");
 	}
+	const bool ball = choice.kind == Choice::Kind::Item && choice.item >= battle::masterBall &&
+	                  choice.item <= battle::pokeBall;
 	if (choice.kind == Choice::Kind::Item) {
-		if (auto r = usable(state, world, choice.item); !r) {
+		if (auto r = usable(state, world, choice.item, ball ? std::nullopt : std::optional{choice.member}); !r) {
 			return std::unexpected(r.error());
 		}
 	}
 	State next = state;
 	battle::BattleState b = *next.battle;
 	std::optional<battle::Battler> newcomer;
-	std::optional<std::uint16_t> ball;
+	std::optional<std::uint16_t> thrown, heal;
+	std::uint16_t healedOther = 0;
 	if (choice.kind == Choice::Kind::Item) {
 		if (auto r = bag::take(next.bag, world.itemPockets, choice.item, 1); !r) {
 			return std::unexpected(r.error());
 		}
-		ball = choice.item;
+		if (ball) {
+			thrown = choice.item;
+		} else if (choice.member == next.fighting) {
+			heal = healing(world, choice.item, b.battlers[0].maxHp);
+		} else {
+			// Another member heals in the party; the fighter's turn is an item's all the same.
+			battle::Battler &other = next.party[choice.member];
+			healedOther = std::min<std::uint16_t>(*healing(world, choice.item, other.maxHp),
+			                                      static_cast<std::uint16_t>(other.maxHp - other.hp));
+			other.hp = static_cast<std::uint16_t>(other.hp + healedOther);
+			heal = 0;
+		}
 	}
 	if (choice.kind == Choice::Kind::Switch) {
 		if (choice.member >= next.party.size() || choice.member == next.fighting || next.party[choice.member].hp == 0) {
@@ -353,7 +399,7 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 		out.pp = b.battlers[0].pp;
 	}
 	auto turn = battle::step(
-		b, battle::TurnInput{choice.slot, choice.enemySlot, choice.kind == Choice::Kind::Run, newcomer, ball},
+		b, battle::TurnInput{choice.slot, choice.enemySlot, choice.kind == Choice::Kind::Run, newcomer, thrown, heal},
 		world.battle);
 	if (!turn) {
 		return std::unexpected(turn.error());
@@ -361,6 +407,9 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 	if (newcomer) {
 		next.fighting = choice.member;
 		next.participants = static_cast<std::uint8_t>(next.participants | 1u << choice.member);
+	}
+	if (heal && *heal == 0) {
+		turn->healed = healedOther;
 	}
 	if (turn->thrown) {
 		// The throw's picture draws from the field's generator, and once more when the Pokémon breaks free (battle.md,

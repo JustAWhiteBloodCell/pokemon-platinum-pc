@@ -114,17 +114,24 @@ struct Choice {
 // (battle::gain), in Turn::gains, the fighter's also in Turn::gain; a beaten trainer pays its prize (battle::prize, in
 // Turn::prize; money stops at 999,999). When a trainer's Pokémon faints and the trainer has
 // one more, the gains are given, the fighter's battler takes them, and the next member comes in (battle::sendIn).
-// An Item takes one from the bag and plays it (usable says which), with a ball's draws from the field's generator;
+// An Item takes one from the bag and plays it (usable says which): a ball with its draws from the field's generator,
+// or HP for `member` (the fighter's in the battle, another's in the party) and a turn as battle::step plays an item;
 // a ball that catches ends the battle with Caught,
 // and the wild Pokémon joins the party (catch), its gains none.
 // Refused: anything but a Switch while waiting, a trainer's Pokémon fainting with more than one left (which comes
 // next is not known, O44), and whatever battle::step refuses. On an error the state is unchanged.
 [[nodiscard]] Result<battle::Turn> choose(State &state, const World &world, const Choice &choice);
-// Whether the player can use `item` in the battle that is on, as choose would take it: a ball whose catch rate is
-// measured (battle::catchValue), in a wild battle, with one in the bag. Refused with the reason: no battle, a trainer
-// battle, the battle waiting for a Switch, an item the bag does not hold, and items not played in battle (healing
-// items, O44).
-[[nodiscard]] Result<void> usable(const State &state, const World &world, std::uint16_t item);
+// The HP `item` restores, when restoring HP is all it does on a party member (items.md, Party use): its amount, or
+// `maxHp` for 255. None for any other item.
+[[nodiscard]] std::optional<std::uint16_t> healing(const World &world, std::uint16_t item, std::uint16_t maxHp);
+
+// Whether the player can use `item` in the battle that is on, as choose would take it, with one in the bag: a ball
+// whose catch rate is measured (battle::catchValue) in a wild battle, or an item that only restores HP (healing),
+// used on party member `member`, standing and hurt. Without `member`, an HP item is checked as far as it can be.
+// Refused with the reason: no battle, the battle waiting for a Switch, an item the bag does not hold, a ball in a
+// trainer battle, other items (O44), and a member it would not help.
+[[nodiscard]] Result<void> usable(const State &state, const World &world, std::uint16_t item,
+                                  std::optional<std::uint8_t> member = {});
 // The player's fighter fainted and the foe stands: the battle waits for a Switch.
 [[nodiscard]] bool waiting(const State &state);
 
