@@ -356,6 +356,15 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 				continue;
 			}
 		}
+		if (c.until == Until::Gift) {
+			if (state.gift) {
+				continue;
+			}
+			if (auto set = setVariable(state, c.answer, state.giftAdded ? 1 : 0); !set) {
+				out = std::unexpected(std::move(set.error()));
+				break;
+			}
+		}
 		if (c.until == Until::Save) {
 			if (state.saveAsked) {
 				continue;

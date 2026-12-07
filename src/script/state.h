@@ -56,8 +56,11 @@ enum class Until : std::uint8_t {
 	Door = 22,  // the animation of the door tagged `answer` to be over (command 361)
 	Starter = 23,  // the starter screen 180 opened to close
 	Field = 24,  // its frame count, the field map starting again after a screen (command 161)
+	Gift = 25,  // its frame count, then whoever keeps the party to take the Pokémon 150 gives (`answer`: the variable)
 };
-inline constexpr Until lastUntil = Until::Field;
+inline constexpr Until lastUntil = Until::Gift;
+// Frames 150 holds its script (game-scripts.md, Command 150).
+inline constexpr std::uint16_t giftFrames = 3;
 // Frames 161 holds its script while the field map starts again; Route 201's (game-scripts.md, Command 161; O85).
 inline constexpr std::uint16_t fieldRestartFrames = 64;
 // The species the starter screen gives by its cursor, and the variable 181 writes the pick to (game-scripts.md,
@@ -169,6 +172,14 @@ struct MovementSet {
 	std::uint16_t id = 0;
 	std::uint16_t code = 0;
 	bool operator==(const MovementSet &) const = default;
+};
+
+// A Pokémon command 150 gives (game-scripts.md, Command 150), for whoever keeps the party to build and add.
+struct Gift {
+	std::uint16_t species = 0;
+	std::uint8_t level = 0;
+	std::uint16_t item = 0;
+	bool operator==(const Gift &) const = default;
 };
 
 // A door a script set up with 360 (game-scripts.md, Commands 360-364), by its tag, for 363 and 364 to open and close.
@@ -474,12 +485,18 @@ struct ScriptState {
 	bool saveWritten = false;
 	// Both screens show only the black backdrop, from 337 until a fade starts (188), for whoever draws them.
 	bool screensBlank = false;
+	// From 150 until whoever keeps the party calls giftTaken.
+	std::optional<Gift> gift;
+	bool giftAdded = false;
 	// From 180 until whoever runs the starter screen calls chooseStarter, which sets the pick that 181 takes.
 	bool starterScreen = false;
 	std::optional<std::uint16_t> starterPick;
 
 	bool operator==(const ScriptState &) const = default;
 };
+
+// Answers 150: the party took the gift (`added`) or was full.
+Result<void> giftTaken(ScriptState &s, bool added);
 
 // Closes the starter screen 180 opened with the starter at `cursor` (0-2) picked.
 Result<void> chooseStarter(ScriptState &s, std::uint8_t cursor);
