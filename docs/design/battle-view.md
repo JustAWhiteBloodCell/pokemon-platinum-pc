@@ -91,12 +91,22 @@ effectiveness (27-29 none, 779 not very, 780 super); a faint (30-32) ends the tu
 after a run that gets away. The battle ends when its beats are shown, and the field goes on.
 
 The pace is measured in frames of the game: the harness logged the frame of each fetch from the message banks (a hook
-on the fetch routine) and the HP bar's tiles each frame through one turn of the wild battle of `wild-jit.dst`, Turtwig's
-Tackle against Starly. A line's letters come out about 4 frames apart and the line stays about 50 frames once it is
-out; a move's use line and its animation take about 125 frames before the drain; the bar moves one step every 2
-frames, a step 1 HP when the max HP is 48 or more, else one of the bar's 48 pixels; the next line comes about 24 frames
-after the drain ends. `likely`: measured on one turn of one battle; how the game times other moves, other animations
-and a line's letters exactly is not run (`apps::Pacing` holds these numbers).
+on the fetch routine) and the HP bar's tiles each frame through the wild battle of `wild-jit.dst`, Turtwig against
+Starly, from its start to Starly's faint over three turns with no button held between choices:
+
+- a line's letters come out about 4 frames apart; most lines then stay about 50 frames;
+- a move's line and its animation take about 125 frames after the letters, then the target's bar drains one step
+  every 2 frames, a step 1 HP when the max HP is 48 or more, else one of the bar's 48 pixels; the next action's line
+  comes about 24 frames after the drain ends;
+- before a fainted line, about 106 frames pass after the line before it (the Pokémon's drop);
+- the lines that end in the wait for the player (text.md) go on by themselves when no button is pressed: about 140
+  frames after the letters for the appearance, about 168 for the faint; the engine holds them 150;
+- from the sending-out line's fetch to the command menu's, 271 frames: the line, then about 173 frames of the
+  Pokémon coming out.
+
+Confirm or Cancel ends a line once its letters are out, but not a move's line. `likely`: one battle, a few lines each;
+the drop, the hold of the waiting lines and the effect of a press are not measured apart, and other moves' animations
+are not run (`apps::Pacing` holds these numbers).
 
 The command menu is drawn on the one screen, as pc.md R2 and R3 ask: the four commands (bank 368, 924-927) in two
 rows over the message box's right part; the first opens the four moves over the whole box, with the cursor's PP

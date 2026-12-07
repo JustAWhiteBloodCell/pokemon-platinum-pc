@@ -71,15 +71,15 @@ std::uint32_t runBeats(apps::BattleScreen &screen, const apps::Pacing &pacing) {
 void opening() {
 	const apps::Pacing pacing;
 	apps::BattleScreen wild = apps::openBattle(battle(sim::battle::Kind::Wild), data(), text(), pacing);
-	PT_CHECK(wild.beats.size() == 2 && wild.beats[0].entry == 965 && wild.beats[0].side == 1 && wild.beats[1].entry == 979 &&
-			 wild.beats[1].side == 0);
+	PT_CHECK(wild.beats.size() == 3 && wild.beats[0].entry == 965 && wild.beats[0].side == 1 && wild.beats[1].entry == 979 &&
+			 wild.beats[1].side == 0 && wild.beats[2].frames == pacing.sendOut);
 	PT_CHECK(wild.moveTypes[0] == 0 && wild.maxPp[0] == 35 && wild.maxPp[1] == 40);
 	PT_CHECK(wild.female[0] == false && wild.female[1] == true);  // 0x80 is above 31; 0x10 below 127
 	(void)apps::stepBattleScreen(wild, {}, pacing);
 	PT_CHECK(wild.line && wild.line->entry == 965);
-	PT_CHECK(runBeats(wild, pacing) == 2 * pacing.hold + 1 - 1 && wild.menu == apps::BattleMenu::Commands);
+	PT_CHECK(runBeats(wild, pacing) == 2 * pacing.hold + pacing.sendOut && wild.menu == apps::BattleMenu::Commands);
 	apps::BattleScreen trainer = apps::openBattle(battle(sim::battle::Kind::Trainer), data(), text(), pacing);
-	PT_CHECK(trainer.beats.size() == 1 && trainer.beats[0].entry == 979);
+	PT_CHECK(trainer.beats.size() == 2 && trainer.beats[0].entry == 979);
 }
 
 void menu() {
@@ -157,9 +157,26 @@ void turn() {
 	last.actions = {{.battler = 0, .move = 75, .hit = true, .damage = 40}, {.battler = 1, .move = 33, .hit = true, .damage = 3}};
 	apps::playTurn(w, last, std::nullopt, sim::wild::Outcome::Won, d, text(), pacing);
 	const std::vector<Beat> end(w.beats.begin(), w.beats.end());
-	PT_CHECK(end.size() == 5 && end[1].hp == 0 && end[3].entry == 780 && end[4].entry == 31 && w.ending);
+	PT_CHECK(end.size() == 6 && end[1].hp == 0 && end[3].entry == 780 && end[4].kind == Beat::Kind::Wait &&
+			 end[4].frames == pacing.faint && end[5].entry == 31 && w.ending);
 	(void)runBeats(w, pacing);
 	PT_CHECK(w.done);
+
+	// A line's hold is cut by Confirm once its letters are out; the move's line is not.
+	apps::BattleScreen c = apps::openBattle(battle(sim::battle::Kind::Wild), d, text(), pacing);
+	c.beats = {{Beat::Kind::Line, 368, 774, 1, 0, 200, 8}};
+	(void)apps::stepBattleScreen(c, press({Action::Confirm}), pacing);
+	PT_CHECK(c.beats.size() == 1);
+	for (int k = 0; k < 7; ++k) {
+		(void)apps::stepBattleScreen(c, {}, pacing);
+	}
+	(void)apps::stepBattleScreen(c, press({Action::Confirm}), pacing);
+	PT_CHECK(c.beats.empty());
+	c.beats = {{Beat::Kind::Line, 0, 99, 0, 0, 200, 200}};
+	for (int k = 0; k < 10; ++k) {
+		(void)apps::stepBattleScreen(c, press({Action::Confirm}), pacing);
+	}
+	PT_CHECK(c.beats.size() == 1);
 
 	apps::BattleScreen r = apps::openBattle(battle(sim::battle::Kind::Wild), d, text(), pacing);
 	r.beats.clear();

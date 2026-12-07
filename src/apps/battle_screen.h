@@ -40,6 +40,9 @@ struct Pacing {
 	std::uint32_t move = 125;    // a move's message and its animation
 	std::uint32_t drainStep = 2; // the HP bar moves one step
 	std::uint32_t afterDrain = 24;
+	std::uint32_t waited = 150;  // a line that ends in the wait for the player stays this long unless pressed
+	std::uint32_t faint = 106;   // the fainting Pokémon's drop, before its line
+	std::uint32_t sendOut = 173; // the player's Pokémon coming out, after its line
 };
 
 // One thing the screen shows for a while.
@@ -50,6 +53,7 @@ struct Beat {
 	std::uint8_t side = 0;              // Line: whose name buffer 0 holds; Drain: whose HP
 	std::uint16_t hp = 0;               // Drain: the HP it ends at
 	std::uint32_t frames = 0;           // Line and Wait: how long
+	std::uint32_t out = 0;              // Line: when its letters are out; from then Confirm or Cancel ends it
 	bool operator==(const Beat &) const = default;
 };
 

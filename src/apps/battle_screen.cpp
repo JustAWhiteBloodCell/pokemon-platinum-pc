@@ -67,7 +67,11 @@ std::uint32_t lettersOf(const BattleText &text, std::uint16_t bank, std::uint16_
 Beat line(const BattleScreen &screen, const BattleText &text, const Pacing &pacing, std::uint16_t bank,
 		  std::uint16_t entry, std::uint8_t side, std::uint32_t after) {
 	const std::size_t name = battlerName(screen.shown.battlers[side], text).size();
-	return {Beat::Kind::Line, bank, entry, side, 0, lettersOf(text, bank, entry, name) * pacing.letter + after};
+	const std::uint32_t out = lettersOf(text, bank, entry, name) * pacing.letter;
+	const formats::Message *m = messageOf(text, bank, entry);
+	const bool waits = m != nullptr && !m->tokens.empty() && m->tokens.back().kind == formats::Token::Kind::Layout &&
+					   m->tokens.back().code == formats::text::pageWait;
+	return {Beat::Kind::Line, bank, entry, side, 0, out + (waits ? pacing.waited : after), out};
 }
 
 // The move's factor against the battler, in tenths of tenths: 100 for normal (moves.md, Type table).
@@ -145,6 +149,7 @@ BattleScreen openBattle(const BattleState &state, const sim::battle::Data &data,
 		screen.beats.push_back(line(screen, text, pacing, kBattleBank, kWildAppeared, 1, pacing.hold));
 	}
 	screen.beats.push_back(line(screen, text, pacing, kBattleBank, kGo, 0, pacing.hold));
+	screen.beats.push_back({Beat::Kind::Wait, 0, 0, 0, 0, pacing.sendOut});
 	return screen;
 }
 
@@ -218,7 +223,9 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, const in
 		if (beat.kind == Beat::Kind::Line) {
 			screen.line = beat;
 		}
-		finished = ++screen.beatFrame >= beat.frames;
+		const bool cut = beat.kind == Beat::Kind::Line && screen.beatFrame >= beat.out &&
+						 (input::has(pressed, Action::Confirm) || input::has(pressed, Action::Cancel));
+		finished = ++screen.beatFrame >= beat.frames || cut;
 	}
 	if (finished) {
 		screen.beats.pop_front();
@@ -234,8 +241,10 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 	for (const sim::battle::Action &action : turn.actions) {
 		const std::uint8_t self = action.battler & 1, other = self ^ 1;
 		const std::uint16_t form = formOf(self, screen.shown);
-		screen.beats.push_back(line(screen, text, pacing, kMoveUseMessages, static_cast<std::uint16_t>(3 * action.move + form),
-									self, pacing.move));
+		Beat used = line(screen, text, pacing, kMoveUseMessages, static_cast<std::uint16_t>(3 * action.move + form), self,
+						 pacing.move);
+		used.out = used.frames;  // the move's animation is not cut short
+		screen.beats.push_back(used);
 		if (!action.hit) {
 			screen.beats.push_back(line(screen, text, pacing, kBattleBank, static_cast<std::uint16_t>(kMissed + form), self, pacing.hold));
 			continue;
@@ -259,6 +268,7 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 			screen.beats.push_back(line(screen, text, pacing, kBattleBank, kNotVery, other, pacing.hold));
 		}
 		if (hp[other] == 0) {
+			screen.beats.push_back({Beat::Kind::Wait, 0, 0, 0, 0, pacing.faint});
 			screen.beats.push_back(line(screen, text, pacing, kBattleBank,
 										static_cast<std::uint16_t>(kFainted + formOf(other, screen.shown)), other, pacing.hold));
 			break;
