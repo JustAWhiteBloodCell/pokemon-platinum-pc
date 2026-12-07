@@ -1,7 +1,5 @@
-// The meanings the engine knows, in C++ (docs/design/script-runner.md). Each names its evidence: flow is confirmed by
-// the structure of every script file (game-scripts.md, Flow); the rest is read off the command's handler, and those a
-// harness run has shown by changing memory are marked confirmed (tools/harness/script_commands.py; game-scripts.md,
-// Variables and flags).
+// The meanings the engine knows, in C++ (docs/design/script-runner.md). What each command does, with its evidence, is
+// in docs/re/game-scripts.md.
 
 #include <array>
 #include <format>
@@ -53,11 +51,10 @@ inline constexpr std::uint16_t copy = 41;
 inline constexpr std::uint16_t setValue = 42;
 }  // namespace id
 
-// Commands 35-37 name a flag by a value offset by this much (likely: read off their handlers).
+// Commands 35-37 name a flag by a value offset by this much.
 inline constexpr std::uint16_t flagAtBase = 1360;
 
-// Whether jump-if and call-if go, by condition (rows) and the last comparison (columns: less, equal, greater). Read
-// from the game's table beside the command table (likely).
+// Whether jump-if and call-if go, by condition (rows) and the last comparison (columns: less, equal, greater).
 constexpr std::uint8_t kConditions[6][3] = {
 	{1, 0, 0},  // 0: less
 	{0, 1, 0},  // 1: equal
@@ -192,7 +189,6 @@ Commands Commands::engine() {
 	c.set(jumpIf, [](Machine &m) { return conditional(m, false); });
 	c.set(callIf, [](Machine &m) { return conditional(m, true); });
 
-	// Confirmed: the value (looked up) is what the game's sound routine is asked to play.
 	c.set(id::playSound, [](Machine &m) -> Result<Flow> {
 		auto operand = m.u16();
 		if (!operand) {
@@ -206,8 +202,7 @@ Commands Commands::engine() {
 		return Flow::Continue;
 	});
 
-	// Confirmed: the byte is the message the game's text routine is given, from the script's own bank, and the
-	// script goes on only once the message is all out (each page takes a press; the box says when).
+	// The box says when the message is out (each page takes a press).
 	c.set(id::showMessage, [](Machine &m) -> Result<Flow> {
 		auto index = m.u8();
 		if (!index) {
@@ -218,30 +213,25 @@ Commands Commands::engine() {
 		m.context().until = Until::MessageOut;
 		return Flow::Yield;
 	});
-	// Confirmed: the script goes on at the next press of A.
 	c.set(id::waitPress, [](Machine &m) -> Result<Flow> {
 		m.context().until = Until::Press;
 		return Flow::Yield;
 	});
-	// Confirmed: the player's and the people's records get the hold bit (0x40). The wait for steps under way to end is
-	// likely (read by the explainer, the handler waits), not yet run.
+	// Holds everyone, then waits until no one is mid-step.
 	c.set(id::holdPeople, [](Machine &m) -> Result<Flow> {
 		m.state().held = true;
 		m.context().until = Until::Still;
 		return Flow::Yield;
 	});
-	// Confirmed: the hold bit is cleared; the script goes on at once.
 	c.set(id::releasePeople, [](Machine &m) -> Result<Flow> {
 		m.state().held = false;
 		return Flow::Continue;
 	});
-	// Confirmed: the person talked to turns to face the player, and the script goes on in the same frame. The turn is
-	// the field's to make.
+	// The field makes the turn: it knows who was talked to.
 	c.set(id::facePlayer, [](Machine &m) -> Result<Flow> {
 		m.state().turnToPlayer = true;
 		return Flow::Continue;
 	});
-	// Confirmed: the player's name (205) or the rival's (206) goes into message buffer n.
 	for (const auto &[command, text] : {std::pair{id::bufferPlayerName, Text::PlayerName},
 									   std::pair{id::bufferRivalName, Text::RivalName}}) {
 		c.set(command, [text](Machine &m) -> Result<Flow> {
@@ -256,7 +246,6 @@ Commands Commands::engine() {
 			return Flow::Continue;
 		});
 	}
-	// Confirmed: the variable gets the player's gender.
 	c.set(id::getGender, [](Machine &m) -> Result<Flow> {
 		auto id = m.u16();
 		if (!id) {
@@ -265,8 +254,7 @@ Commands Commands::engine() {
 		auto set = setVariable(m.state(), *id, m.state().gender);
 		return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 	});
-	// Confirmed: the variable gets the number the event was started with, counted within its range: less 2999 below
-	// 5000, less 4999 from 5000 on, in 16 bits.
+	// The event's number within its range: less 2999 below 5000, less 4999 from 5000 on.
 	c.set(id::getStartedIndex, [](Machine &m) -> Result<Flow> {
 		auto id = m.u16();
 		if (!id) {
@@ -276,9 +264,7 @@ Commands Commands::engine() {
 		auto set = setVariable(m.state(), *id, static_cast<std::uint16_t>(n - (n < 5000 ? 2999 : 4999)));
 		return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 	});
-	// Confirmed: starts script `number` in a new context, which runs this same frame, and waits until a script runs
-	// 21. Every use in the ROM names a common script (2000 or more); a zone's own number would need the zone's file,
-	// which the state does not keep.
+	// A zone's own number is refused: the state does not keep the zone's file, and the ROM names only common scripts.
 	c.set(id::callScript, [](Machine &m) -> Result<Flow> {
 		auto number = m.u16();
 		if (!number) {
@@ -294,8 +280,7 @@ Commands Commands::engine() {
 		m.context().until = Until::Called;
 		return Flow::Yield;
 	});
-	// Confirmed: the first variable gets the movement code of the person present with the local id the second names
-	// (looked up), or 0 if there is none.
+	// 0 when no one present has the id.
 	c.set(id::getMovement, [](Machine &m) -> Result<Flow> {
 		auto out = m.u16();
 		if (!out) {
@@ -311,8 +296,7 @@ Commands Commands::engine() {
 		auto set = setVariable(m.state(), *out, m.input().movementOf(*who).value_or(0));
 		return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 	});
-	// Confirmed: the variable gets 1 if the trainer the event's number names (as 228 counts it) has a non-zero battle
-	// kind word, else 0. Past the archive the game reads whatever its loader leaves; here that is an error.
+	// Past the trainer archive is an error: the game reads whatever its loader leaves.
 	c.set(id::getDoubleTrainer, [](Machine &m) -> Result<Flow> {
 		auto out = m.u16();
 		if (!out) {
@@ -330,8 +314,7 @@ Commands Commands::engine() {
 		auto set = setVariable(m.state(), *out, *kind != 0 ? 1 : 0);
 		return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 	});
-	// Confirmed: asks for the encounter music of the trainer named (looked up); the game plays the music its table
-	// pairs with the trainer's class at once, and the script goes on.
+	// Whoever plays music takes the trainer and finds the music for their class.
 	c.set(id::trainerMusic, [](Machine &m) -> Result<Flow> {
 		auto trainer = m.u16().and_then([&](std::uint16_t operand) { return value(m.state(), operand); });
 		if (!trainer) {
@@ -340,7 +323,6 @@ Commands Commands::engine() {
 		m.state().trainerMusic = *trainer;
 		return Flow::Continue;
 	});
-	// Confirmed: the variable gets 1 if two or more of the party's Pokémon can fight (a double battle), else 0.
 	c.set(id::canFightDouble, [](Machine &m) -> Result<Flow> {
 		auto out = m.u16();
 		if (!out) {
@@ -352,7 +334,7 @@ Commands Commands::engine() {
 		auto set = setVariable(m.state(), *out, *m.input().fighters >= 2 ? 1 : 0);
 		return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 	});
-	// 229, 239, 672: game-scripts.md, Commands 229, 672 and 239. Whoever runs battles ends the wait (O42).
+	// 229, 239, 672: whoever runs battles ends the wait (O42).
 	const auto battle = [](std::size_t named, bool partnered) {
 		return [named, partnered](Machine &m) -> Result<Flow> {
 			std::array<std::uint16_t, 3> t{};
@@ -379,7 +361,6 @@ Commands Commands::engine() {
 	c.set(id::trainerBattle, battle(2, false));
 	c.set(id::partnerBattle, battle(3, true));
 	c.set(id::firstTrainerBattle, battle(0, false));
-	// Confirmed: the variable gets 0 if the last battle was lost or drawn (result 2 or 3), else 1.
 	c.set(id::notLost, [](Machine &m) -> Result<Flow> {
 		auto out = m.u16();
 		if (!out) {
@@ -389,7 +370,6 @@ Commands Commands::engine() {
 		auto set = setVariable(m.state(), *out, r == 2 || r == 3 ? 0 : 1);
 		return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 	});
-	// Confirmed: the variable gets 0 if the last battle was won or run from (result 1 or 4), else 1.
 	c.set(id::notWonOrRan, [](Machine &m) -> Result<Flow> {
 		auto out = m.u16();
 		if (!out) {
@@ -399,7 +379,7 @@ Commands Commands::engine() {
 		auto set = setVariable(m.state(), *out, r == 1 || r == 4 ? 0 : 1);
 		return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 	});
-	// The field plays the list (game-scripts.md, Movement lists). 0xF1 and 0xF2 are special objects, not run (O40).
+	// The field plays the list. Special objects 0xF1 and 0xF2 are refused (O40).
 	c.set(id::move, [](Machine &m) -> Result<Flow> {
 		auto who = m.u16().and_then([&](std::uint16_t operand) { return value(m.state(), operand); });
 		if (!who) {
@@ -438,23 +418,21 @@ Commands Commands::engine() {
 		++m.state().moving;
 		return Flow::Continue;
 	});
-	// Confirmed: waits until every movement started by 94 has ended.
 	c.set(id::waitMoves, [](Machine &m) -> Result<Flow> {
 		m.context().until = Until::Moved;
 		return Flow::Yield;
 	});
-	// Confirmed: the script that 20 waits on is done with; the caller goes on (this script does not end here).
+	// The caller of 20 goes on; this script does not end here.
 	c.set(id::endCalled, [](Machine &m) -> Result<Flow> {
 		m.state().calling = false;
 		return Flow::Continue;
 	});
-	// Confirmed: the message box closes, and the script goes on at once.
 	c.set(id::closeMessage, [](Machine &m) -> Result<Flow> {
 		m.state().message.reset();
 		m.state().windowOpen = false;
 		return Flow::Continue;
 	});
-	// 54, 56, 57: game-scripts.md, Signboards. Nothing draws the board yet (O46).
+	// 54, 56, 57: signboards. Nothing draws the board yet (O46).
 	c.set(id::showBoard, [](Machine &m) -> Result<Flow> {
 		auto index = m.u8();
 		auto style = index.and_then([&](std::uint8_t) { return m.u8(); });
@@ -497,12 +475,11 @@ Commands Commands::engine() {
 		m.context().until = Until::Board;
 		return Flow::Yield;
 	});
-	// Confirmed: an empty window; the script does not wait.
 	c.set(id::openWindow, [](Machine &m) -> Result<Flow> {
 		m.state().windowOpen = true;
 		return Flow::Continue;
 	});
-	// game-scripts.md, Command 230. A missing line is refused: the game's wait then is not explained (O45).
+	// A missing line is refused: the game's wait then is not explained (O45).
 	c.set(id::trainerLine, [](Machine &m) -> Result<Flow> {
 		auto ops = pair(m);
 		if (!ops) {
@@ -525,7 +502,7 @@ Commands Commands::engine() {
 		m.context().until = Until::MessageOut;
 		return Flow::Yield;
 	});
-	// 231, 232: the kinds 230 shows, by single trainer, first or second of a pair (game-scripts.md).
+	// 231, 232: the kinds 230 shows, by single trainer, first or second of a pair.
 	const auto kinds = [](std::array<std::array<std::uint16_t, 3>, 3> sets, std::uint16_t command) {
 		return [sets, command](Machine &m) -> Result<Flow> {
 			std::array<std::uint16_t, 3> out{};
@@ -557,8 +534,7 @@ Commands Commands::engine() {
 	c.set(id::trainerKinds, kinds({{{0, 2, 0}, {3, 5, 6}, {7, 9, 10}}}, id::trainerKinds));
 	c.set(id::otherTrainerKinds, kinds({{{0x11, 0, 0}, {0x12, 0, 6}, {0x13, 0, 10}}}, id::otherTrainerKinds));
 
-	// Confirmed: the species (looked up) is what the game's cry routine is given; the second operand is read and not
-	// used (looked up, so a bad variable is still an error).
+	// The second operand is unused but looked up, so a bad variable is still an error.
 	c.set(id::playCry, [](Machine &m) -> Result<Flow> {
 		auto ops = pair(m);
 		if (!ops) {

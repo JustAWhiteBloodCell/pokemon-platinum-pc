@@ -20,7 +20,7 @@ using rom::Result;
 
 namespace command {
 inline constexpr std::size_t count = 840;
-// Commands whose effect on the flow of a script is confirmed by structure (game-scripts.md, Flow).
+// Commands that steer the flow of a script (game-scripts.md, Flow).
 inline constexpr std::uint16_t end = 2;  // stop the script
 inline constexpr std::uint16_t jump = 22;  // 4-byte relative target
 inline constexpr std::uint16_t call = 26;  // 4-byte relative target; comes back at `back`

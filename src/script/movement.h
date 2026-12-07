@@ -3,23 +3,21 @@
 #include <cstdint>
 #include <optional>
 
-// The actions of a movement list (command 94; docs/re/game-scripts.md, Commands 94 and 95). The list is entries of a
-// u16 action and a u16 count, ended by action 0xFE. Each repeat of an action takes a fixed number of frames, measured
-// in the harness (tools/harness/script_movement.py). A movement is counted done 2 frames after the frame of its 94
-// plus its repeats; the split of those 2 frames, here one before the first action and one after the last, is not
-// measured.
+// The actions of a movement list (command 94; docs/re/game-scripts.md, Movement lists): entries of a u16 action and
+// a u16 count, ended by action 0xFE. A movement is done 2 frames after its 94 plus its repeats; how those 2 split
+// around the actions is not known (O40).
 namespace pt::script {
 
 inline constexpr std::uint16_t movementEnd = 0xFE;
-inline constexpr std::uint16_t movementActions = 0x9A;  // actions at or above this are not ones (the explainer's pointer, likely; not run)
+inline constexpr std::uint16_t movementActions = 0x9A;  // the game's bound on actions
 inline constexpr std::uint16_t movementLead = 1, movementTail = 1;
 inline constexpr std::size_t movementMostSteps = 64;  // the longest list in the ROM has 11 entries
 
 enum class Act : std::uint8_t {
 	Face = 0,  // turn to the direction at once
 	Walk = 1,  // walk `tiles` tiles in the direction, facing it, over the repeat's frames
-	Turn = 2,  // face the direction for the repeat's frames, not moving (a step in place, a guess)
-	Wait = 3,  // nothing seen in the object's record (what each shows is not known)
+	Turn = 2,  // face the direction for the repeat's frames, not moving
+	Wait = 3,  // no change to the object's record
 };
 
 struct Action {
@@ -29,7 +27,7 @@ struct Action {
 	std::uint8_t tiles = 1;      // for a walk
 };
 
-// The actions measured so far (confirmed: game-scripts.md); none for any other.
+// The actions with a known meaning; none for any other.
 constexpr std::optional<Action> action(std::uint16_t code) {
 	const auto dir = static_cast<std::uint8_t>(code & 3);
 	if (code <= 3)

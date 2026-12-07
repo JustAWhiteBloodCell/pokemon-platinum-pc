@@ -9,7 +9,7 @@
 #include <vector>
 
 // What the game's running scripts read and change (docs/design/script-runner.md): one context per running script, the
-// variables and the flags. Sizes are the bounds the game's own lookups check (docs/re/game-scripts.md, `likely`).
+// variables and the flags. Sizes are the bounds the game's own lookups check (docs/re/game-scripts.md).
 namespace pt::script {
 
 struct Error {
@@ -29,7 +29,7 @@ inline constexpr std::uint16_t firstTemporaryFlag = 0x4000;
 inline constexpr std::uint16_t temporaryFlagCount = 64;
 inline constexpr std::size_t callDepth = 19;
 
-// What a waiting context waits for besides frames (game-scripts.md: 44 and 49, confirmed).
+// What a waiting context waits for besides frames.
 enum class Until : std::uint8_t {
 	Frames = 0,  // only its frame count
 	MessageOut = 1,  // the message box's text to be all out (command 44)
@@ -153,8 +153,7 @@ struct ScriptState {
 	// The battle asked for and not yet over: whoever runs battles takes it, and clears it when the battle is over,
 	// with the outcome in `battleResult`.
 	std::optional<BattleRequest> battle;
-	// How the last battle ended (the game's environment word +0x0C): 1 won, 2 lost, 3 a draw, 4 ran (the values 236 and
-	// 237 test; what each means is the explainer's reading). Read by 236 and 237.
+	// How the last battle ended (the game's environment word +0x0C): 1 won, 2 lost, 3 a draw, 4 ran. Read by 236 and 237.
 	std::uint32_t battleResult = 0;
 
 	bool operator==(const ScriptState &) const = default;

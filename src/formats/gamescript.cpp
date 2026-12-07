@@ -13,9 +13,8 @@ using rom::le32;
 constexpr std::uint16_t entryEnd = 0xFD13;
 constexpr std::uint16_t movementEnd = 0xFE;
 
-// Operand bytes of each command, read off the code that runs it and confirmed by walking every script of the ROM
-// (game-scripts.md). For a command with a mode the value here is its length for a mode outside its table. The
-// checker compares this table with the code.
+// Operand bytes of each command (game-scripts.md, Command files). For a command with a mode the value here is its
+// length for a mode outside its table.
 constexpr std::array<std::uint8_t, command::count> commandLengths{{
 	0, 0, 0, 4, 2, 5, 5, 5, 5, 2, 8, 2, 2, 5, 5, 5, 8, 4, 4, 2,  // 0-19
 	2, 0, 4, 5, 5, 5, 4, 0, 5, 5, 2, 2, 2, 4, 2, 2, 2, 2, 4, 4,  // 20-39
