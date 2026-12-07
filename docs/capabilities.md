@@ -42,6 +42,6 @@ Paths: `*` matches anything. Files under `shared` need no claim: change few line
 | battle-view | draw a battle, battle screen, battle menu, hp bar, battle sprite | docs/design/battle-view.md src/assets/battle_* src/apps/battle_view* src/apps/battle_screen* src/apps/pt_battle* src/apps/pt_play.cpp tests/battle_view_test.cpp tests/battle_screen_test.cpp tools/harness/view_battle_* |
 | field-menus | yes/no menu, signboard, field menu, party screen | docs/design/field-menus.md src/apps/field_menu* src/apps/party_screen* src/apps/pt_menu* tests/field_menu_test.cpp tools/harness/menu_* |
 | play-audio | audio in play, audio device, jingle | docs/design/play-audio.md src/apps/game_audio* tests/game_audio_test.cpp tools/harness/audio_* |
-| saves | battery save, save file, checksum, party, bag | docs/re/saves.md src/formats/save* tests/save_test.cpp tools/harness/save_* |
+| saves | battery save, save file, checksum, party, bag | docs/re/saves.md src/formats/save* tests/save_test.cpp tools/harness/save_* src/sim/bag* tests/bag_test.cpp |
 | field-sim | field simulation, player movement, walk, warp, tile collision | docs/re/field-movement.md src/sim/field* scripts/field/* tests/field_test.cpp tools/harness/field_* |
 | script-runner | run game script, script interpreter, script flow | src/script/* scripts/events/* tests/script_test.cpp docs/design/script-runner.md tools/harness/script_* |

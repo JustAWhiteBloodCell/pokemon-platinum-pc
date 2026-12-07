@@ -367,7 +367,7 @@ void saveAndLoad() {
 	s.respawn = 7;
 	s.bag[0] = {{17, 21}, {17, 4}};
 	s.bag[7] = {{428, 1}};
-	PT_CHECK(wild::itemCount(s, 17) == 25 && wild::itemCount(s, 428) == 1 && wild::itemCount(s, 4) == 0);
+	PT_CHECK(sim::bag::count(s.bag, 17) == 21 && sim::bag::count(s.bag, 428) == 1 && sim::bag::count(s.bag, 4) == 0);
 	const auto bytes = wild::save(s);
 	auto back = wild::load(bytes);
 	PT_CHECK(back && *back == s);
@@ -387,6 +387,26 @@ void saveAndLoad() {
 	PT_CHECK(!wild::load(wild::save(full)));
 }
 
+// With PT_ROM: the pockets of a few items whose bag tab is known from play (items.md, Bag pocket).
+void itemPockets() {
+	const char *path = std::getenv("PT_ROM");
+	if (path == nullptr) {
+		return;
+	}
+	auto image = rom::Image::load(path);
+	auto w = image ? wild::readWorld(*image) : rom::Result<wild::World>(std::unexpected(image.error()));
+	PT_CHECK(w.has_value());
+	if (!w) {
+		std::fprintf(stderr, "wild_test: %s\n", w.error().message.c_str());
+		return;
+	}
+	PT_CHECK(w->itemPockets.size() == 468);
+	const std::pair<std::uint16_t, std::uint8_t> known[] = {{17, 1}, {4, 2}};  // Potion: Medicine, Poké Ball: Poké Balls
+	for (const auto &[item, pocket] : known) {
+		PT_CHECK(w->itemPockets.size() > item && w->itemPockets[item] == pocket);
+	}
+}
+
 }  // namespace
 
 int main() {
@@ -396,5 +416,6 @@ int main() {
 	trainers();
 	respawns();
 	saveAndLoad();
+	itemPockets();
 	return test::finish("wild_test");
 }

@@ -47,4 +47,20 @@ Result<Item> readItem(Bytes r) {
 	return it;
 }
 
+Result<std::vector<std::uint16_t>> readTable(Bytes arm9, std::uint32_t ramAddress, std::size_t records) {
+	if (tableAddress < ramAddress || !rom::fits(arm9, tableAddress - ramAddress, itemCount * tableEntrySize)) {
+		return fail("item: the item table lies outside the ARM9 code");
+	}
+	std::vector<std::uint16_t> out;
+	for (std::size_t i = 0; i < itemCount; ++i) {
+		const std::uint16_t record = rom::le16(arm9, tableAddress - ramAddress + i * tableEntrySize);
+		if (record >= records) {
+			return fail("item: item " + std::to_string(i) + " names record " + std::to_string(record) + " of " +
+						std::to_string(records));
+		}
+		out.push_back(record);
+	}
+	return out;
+}
+
 }  // namespace pt::formats::item

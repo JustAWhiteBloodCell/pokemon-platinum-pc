@@ -14,6 +14,7 @@ import sys
 from ndsfs import Narc, Rom
 
 PATHS = 0x02100498
+ITEM_TABLE, ITEM_COUNT = 0x020F0CC4, 468  # items.md, Item numbers and records
 FILES = {"moves": (9, "poketool/waza/pl_waza_tbl.narc"), "items": (15, "itemtool/itemdata/pl_item_data.narc"),
          "trainers": (57, "poketool/trainer/trdata.narc"), "parties": (58, "poketool/trainer/trpoke.narc")}
 LEFTOVERS = ("poketool/waza/waza_tbl.narc", "itemtool/itemdata/item_data.narc")
@@ -89,6 +90,13 @@ def main():
 		claim(bits & 31 == NO_TYPE or bits & 31 < TYPES, "items: the type bits are a type or 31")
 		claim(m[11] <= 3 and m[12] <= 1, "items: byte 11 is 0-3, byte 12 is 0 or 1")
 		claim(m[13] == 0 and m[32] == 0 and m[33] == 0, "items: bytes 13, 32 and 33 are zero")
+	table = [struct.unpack_from("<H", arm9, ITEM_TABLE - base + 8 * i)[0] for i in range(ITEM_COUNT)]
+	claim(table[0] == 0, "item table: item 0 names record 0")
+	for record in table:
+		claim(record < len(items), "item table: every item names a record")
+		if record < len(items):
+			claim(struct.unpack_from("<H", items[record], 8)[0] >> 7 & 15 < 8, "item table: every item's pocket is 0-7")
+	claim(set(table) == set(range(len(items))), "item table: every record is named by an item")
 
 	trainers = records(FILES["trainers"][1], TRAINER_SIZE)
 	parties = records(FILES["parties"][1])

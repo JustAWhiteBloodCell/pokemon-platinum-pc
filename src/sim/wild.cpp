@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <format>
 
+#include "formats/item.h"
 #include "fs/tree.h"
 
 namespace pt::sim::wild {
@@ -128,6 +129,22 @@ Result<World> readWorld(const rom::Image &image) {
 		const rom::Bytes e = code.subspan(respawnsAddress - arm9.ramAddress + i * respawnSize, respawnSize);
 		const auto u16 = [&](std::size_t at) { return static_cast<std::uint16_t>(e[at] | e[at + 1] << 8); };
 		world.respawns.push_back({u16(0), u16(2), u16(4), u16(6), u16(8), u16(0xA), e[0xC] != 0});
+	}
+	auto items = tree.archive("itemtool/itemdata/pl_item_data.narc");
+	if (!items) {
+		return std::unexpected(items.error());
+	}
+	auto table = formats::item::readTable(code, arm9.ramAddress, items->size());
+	if (!table) {
+		return std::unexpected(table.error());
+	}
+	for (const std::uint16_t record : *table) {
+		auto bytes = items->member(record);
+		auto item = bytes ? formats::item::readItem(*bytes) : Result<formats::item::Item>(std::unexpected(bytes.error()));
+		if (!item) {
+			return fail(std::format("item record {}: {}", record, item.error().message));
+		}
+		world.itemPockets.push_back(item->pocket());
 	}
 	return world;
 }

@@ -12,8 +12,11 @@ Entry 15 of the game's table of archive paths (ARM9 0x02100498, see [moves.md](m
 `itemtool/itemdata/pl_item_data.narc` (FAT id 402). No entry names the older `itemtool/itemdata/item_data.narc` (399)
 (`confirmed`, static; that the game reads only the first is `likely`).
 
-**Item numbers and records.** The archive has 446 records. Whether item number *n* reads record *n*, or goes through
-a mapping, is not known yet (harness question 1). Records are referred to by their member number until then.
+**Item numbers and records.** The archive has 446 records. Item *n*, 0-467, reads the record named by the first u16
+of entry *n* of an ARM9 table at 0x020F0CC4 (8 bytes an entry; the other three u16 are not known). The layout and
+ranges are `confirmed` (static): every entry names a record, item 0 names record 0, and every record is named. That the
+game reads the record this way is `likely`: the explainer's reading, and the pockets below agree with the bag. Entry 468
+names record 1027, which does not exist, so the table ends at 467 (`likely`). Reader: `formats::item::readTable`.
 
 ## Item record
 
@@ -38,8 +41,32 @@ a mapping, is not known yet (harness question 1). Records are referred to by the
 
 Reader: `formats::item::readItem` (`src/formats/item.h`). It keeps the bytes as numbers.
 
+## Bag pocket
+
+Bits 7-10 of the word at 0x08 are the item's bag pocket, numbered as the bag's tabs ([saves.md](saves.md#the-bag)):
+0 Items, 1 Medicine, 2 Poké Balls, 3 TMs & HMs, 4 Berries, 5 Mail, 6 Battle Items, 7 Key Items. Every item's is 0-7
+(`confirmed`, static). That the game files an item by it is `likely`:
+- the explainer's reading;
+- the items per pocket fit the pockets' sizes: 100 in pocket 3 (100 slots), 64 in pocket 4 (64), 12 in pocket 5 (12);
+- the Potion (17) reads 1 and the Poké Ball (4) reads 2. `tests/wild_test.cpp` checks these two on the ROM.
+
+Not run: giving an item in the game (command 123) and seeing which tab it lands in.
+
+## The bag's rules
+
+`sim::bag` plays these rules. Each is `likely` (the explainer's reading); none has been run in the harness yet:
+- An item goes to the first slot of its pocket that holds it, while the count stays at or below the limit: 99 in
+  pocket 3, 999 in the others.
+- Otherwise it goes to the first empty slot. With no such slot, there is no room. A second slot of the same item is
+  not tried.
+- The bag "holds at least N" when the first slot with the item has N or more.
+
+Ours keeps a pocket's full slots in order, without the empty ones. It drops a slot that is emptied. It adds a new item
+at the pocket's end. Whether the game closes the gap that an emptied slot leaves, and where it puts a new item when a
+gap is before the end, are not known.
+
 ## Harness questions
 
-1. The mapping from an item number to its record (the code that loads archive 15).
+1. Give an item with command 123 and see which tab it lands in, and run the limits above.
 2. What each field does in battle: hold effects and parameters, the bytes at 0x04 and 0x05, the flags at 0x08, the
    uses at 0x0A-0x0C, and the party-use parameters.

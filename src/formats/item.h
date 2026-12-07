@@ -3,12 +3,13 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <vector>
 
 #include "rom/bytes.h"
 #include "rom/rom.h"
 
-// Item records (docs/re/items.md). Which record an item number reads is a harness question; records are by their
-// number in the archive. Fields are named by what the layout shows; their effects are mostly unknown.
+// Item records (docs/re/items.md), and the ARM9 table from an item number to its record. Fields are named by what the
+// layout shows; their effects are mostly unknown.
 namespace pt::formats::item {
 
 using rom::Bytes;
@@ -28,8 +29,18 @@ struct Item {
 	std::uint8_t fieldUse = 0, battleUse = 0;
 	bool partyUse = false;
 	std::array<std::uint8_t, 18> partyParameters{};  // bytes 14-31
+	// The bag pocket it goes in, as formats::Pocket numbers them (items.md, Bag pocket).
+	std::uint8_t pocket() const { return static_cast<std::uint8_t>(flags >> 7 & 15); }
 };
 
 [[nodiscard]] Result<Item> readItem(Bytes record);
+
+// Items 0-467, each an 8-byte entry of the ARM9 table whose first u16 is the item's record (items.md).
+inline constexpr std::uint32_t tableAddress = 0x020F0CC4;
+inline constexpr std::size_t itemCount = 468, tableEntrySize = 8;
+
+// The record of each item, from the ARM9 code loaded at `ramAddress`. Refuses a table outside the code and a record
+// number of `records` or more.
+[[nodiscard]] Result<std::vector<std::uint16_t>> readTable(Bytes arm9, std::uint32_t ramAddress, std::size_t records);
 
 }  // namespace pt::formats::item

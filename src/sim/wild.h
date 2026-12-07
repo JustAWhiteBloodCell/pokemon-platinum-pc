@@ -9,6 +9,7 @@
 #include "formats/encounters.h"
 #include "formats/save.h"
 #include "rom/rom.h"
+#include "sim/bag.h"
 #include "sim/battle.h"
 #include "sim/encounter.h"
 #include "sim/rng.h"
@@ -45,6 +46,7 @@ struct World {
 	std::vector<std::optional<formats::EncounterRecord>> records;  // by member; none if the member does not read
 	battle::Data battle;
 	std::vector<Respawn> respawns;  // by id - 1
+	std::vector<std::uint8_t> itemPockets;  // by item: its bag pocket (sim::bag)
 };
 [[nodiscard]] Result<World> readWorld(const rom::Image &image);
 
@@ -70,7 +72,7 @@ struct State {
 	std::uint32_t money = 0;
 	std::uint8_t badges = 0;                  // a bit per badge (saves.md)
 	std::uint16_t respawn = homeRespawn;      // where a loss wakes the player (battle.md, Losing)
-	std::array<std::vector<formats::ItemSlot>, formats::pocketCount> bag{};  // as formats::Save::pockets
+	bag::Bag bag{};
 	bool operator==(const State &) const = default;
 };
 

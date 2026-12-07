@@ -451,6 +451,13 @@ When the player's last Pokémon able to fight faints, the battle is lost (`confi
   Pokémon Center the nurse speaks, and
   the party's HP is full about 569 frames after the A press (`confirmed`): the script heals, not the warp, since the
   party is still at 0 HP 2,000 frames after the warp while the message waits.
+  At home (`confirmed`, wo13 and wo14 runs from `wild-jit.dst`):
+  - With A held 6 frames in every 60, the player lands in zone 414 at frame 2730. Only the zone's own commands run
+    there (17, 29, 32, 29, 2).
+  - Without A, no other command runs for 1,270 frames.
+  - With the press at frames 2880-2885, the script's first command, 96, starts at frame 2901. Then come 94, 94, 95,
+    188, 189, 205 and 44.
+  `.harness/states/whiteout-home.dst` is saved one frame before that 96.
 - **Script state.** Flag 0x961 is cleared and variable 0x403F set to 0: written as set and 7 before the loss, both were
   clear after (`confirmed`, one run).
 
