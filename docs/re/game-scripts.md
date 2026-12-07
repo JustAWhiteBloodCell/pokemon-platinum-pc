@@ -198,14 +198,16 @@ returns to 0 on the frame of the 94 plus the sum of the repeats' lengths plus 2.
 | 32-35 | face the direction, not moving, for a while | 18 |
 | 36-39 | the same, shorter | 10 |
 | 117-119 | walk 3 tiles up, down, left | 48 |
-| 61, 62, 63, 65, 66 | nothing seen in the record: wait | 6, 10, 18, 34, 66 |
-| 69, 73, 75, 153 | the same | 2, 2, 78, 84 |
+| 60, 61, 62, 63, 64, 65, 66 | nothing seen in the record: wait | 4, 6, 10, 18, 32, 34, 66 |
+| 67, 68 | the same (the explainer: rise and fall 20 tiles in the drawing only) | 40 |
+| 69, 70, 72, 73, 74 | the same (the explainer: 69 and 70 set and clear the hidden bit 0x200, 72 clears the facing lock 0x80, 73 and 74 set and clear 0x100) | 2 |
+| 75, 153 | the same | 78, 84 |
 | 100, 101, 102, 103, 104 | the same | 20, 18, 44, 78, 44 |
 
 The tile and facing after each list match the table: a walk of count *n* ends *n* (or 3*n*) tiles on. A wait leaves
 the facing as it was. A scripted walk does not check collision (the mother walked onto the player's tile in an
 earlier run with action 12). What 32-39 and the waits show on screen is not read here. Action 116 was seen to step
-right while facing left, and 74 is used by two scripts; neither is measured. The ROM's 94s name a person by id 1,445
+right while facing left, and 71 (the facing lock) is not run. The ROM's 94s name a person by id 1,445
 times, the player 728 times, a variable 40 times and objects 0xF1 or 0xF2 26 times (special objects, the explainer's
 pointer, `likely`, not run).
 
@@ -224,14 +226,15 @@ pointer, `likely`, not run).
 Variables and flags, and 34, 20, 21, 44, 48, 49, 52, 75, 76, 77, 78, 79, 94, 95, 96, 97, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 55, 56, 3, 53, 57, 58, 59, 62, 105, 188, 189, 203, 204,
 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 334, 347, 391, 410, 445, 461, 513, 523, 566, 568, 571, 672, 674, 685, 813 and 824. Run from a fresh state
 for up to 64 frames, with each movement counted done at once, each sound, fade, count down (3) and healing machine (571) over at once, each battle won at once, A pressed each step (so YES
-at every 62), no Pokémon in the party, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 2,832 end,
-801 stop at a command with no meaning yet (204 different commands), 1 at a 56 with no board, 394 at a
+at every 62), no Pokémon in the party, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 2,835 end,
+836 stop at a command with no meaning yet (206 different commands), 1 at a 56 with no board, 394 at a
 230 whose trainer has no line of that kind (the pass starts the trainers' shared routine with every trainer's number;
-trainers without such a line have scripts of their own, `guess`), 42 at movement actions 74, 71, 70, 67, 64 and 41, 1 at a 94 on object 0xF2, 1 at a 233 whose number names a trainer
+trainers without such a line have scripts of their own, `guess`), 4 at movement actions 71 and 41, 1 at a 94 on object 0xF2, 1 at a 233 whose number names a trainer
 past the archive (event number 3927), 4 at a 568 of kind 6 or 9 (O60), and 3 still run. The commands that stop the most entries:
 
 | Command | Entries stopped |
 |---|---|
+| 814 | 27 |
 | 64 | 23 |
 | 328, 390 | 22 |
 | 65, 812 | 21 |
@@ -239,7 +242,7 @@ past the archive (event number 3927), 4 at a 568 of kind 6 or 9 (O60), and 3 sti
 Most of the entries 101 held stopped at 674, 828, 679, 210 and 461 in turn, and now end. So do the 284 entries 566
 and then 34 held. The 29 that stopped at 813, and then the 27 of
 them that stopped at 824, stopped at movement actions 22 and 23 and then
-391; most stop next at movement action 70.
+391 and movement action 70; they stop next at 814.
 
 `script_test` prints the full list.
 

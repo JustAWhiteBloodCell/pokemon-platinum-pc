@@ -42,7 +42,19 @@ constexpr std::optional<Action> action(std::uint16_t code) {
 	// 117-119 walk three tiles up, down and left (116 steps right facing left, which is not modelled).
 	if (code >= 117 && code <= 119)
 		return Action{Act::Walk, static_cast<std::uint8_t>(code - 117), 48, 3};
+	// 67 and 68 rise and fall in the drawing only; 69-74 change status bits the engine does not keep (O63).
 	switch (code) {
+	case 60:
+		return Action{Act::Wait, 0, 4};
+	case 64:
+		return Action{Act::Wait, 0, 32};
+	case 67:
+	case 68:
+		return Action{Act::Wait, 0, 40};
+	case 70:
+	case 72:
+	case 74:
+		return Action{Act::Wait, 0, 2};
 	case 61:
 		return Action{Act::Wait, 0, 6};
 	case 66:
