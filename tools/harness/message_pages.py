@@ -55,25 +55,20 @@ def settle(nds: Nds) -> bytes:
 	return last
 
 
-def main() -> int:
-	if len(sys.argv) != 2:
-		print(__doc__)
-		return 2
+def below_mother(rom: str) -> Nds:
+	"""A run without the JIT, standing below the friend's mother facing her, ready to press A."""
 	if not ft.HOUSE.exists():
-		maker = Nds(sys.argv[1])
+		maker = Nds(rom)
 		ft.make_house(maker)
 		maker.close()
-	nds = Nds(sys.argv[1], jit=False)
+	nds = Nds(rom, jit=False)
 	nds.load(str(ft.HOUSE))
-
-	def tile():
-		return nds.u16(ft.TILE_X), nds.u16(ft.TILE_Z)
 
 	def go(key, until):
 		nds.hold(key)
 		for _ in range(200):
 			nds.run(1)
-			if tile() == until:
+			if (nds.u16(ft.TILE_X), nds.u16(ft.TILE_Z)) == until:
 				break
 		nds.hold()
 		nds.run(20)
@@ -84,6 +79,18 @@ def main() -> int:
 	nds.run(3)
 	nds.hold()
 	nds.run(20)
+	return nds
+
+
+def main() -> int:
+	if len(sys.argv) != 2:
+		print(__doc__)
+		return 2
+	nds = below_mother(sys.argv[1])
+
+	def tile():
+		return nds.u16(ft.TILE_X), nds.u16(ft.TILE_Z)
+
 	calls = []
 	nds.hook("exec", TEXT_ROUTINE, lambda a, n: calls.append(nds.register("r2")))
 	pages = []

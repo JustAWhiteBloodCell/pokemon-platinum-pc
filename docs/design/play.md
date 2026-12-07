@@ -166,14 +166,26 @@ The box (`apps::MessageBox`) is simulation state: the message the scripts show (
 its page and how many it has. Text is out at once (O34). A page ends at the text's waits for a new box (0x25BC), two lines a
 page (`confirmed`, `tools/harness/message_pages.py`: the friend's mother's message 0, bank 555, is 4 pages of 2, 1,
 2 and 2 lines in the game, the box closing on the press after the last, as `pagesOf` splits it; the lines start 10
-rows into the box, 16 apart). A wait to scroll (0x25BD) is taken as a new page, a guess (O35). `PlayDrawing` draws the page in the ROM's font on a
-box of our own at the bottom of the screen, a textured quad placed through the inverse of the field's view.
+rows into the box, 16 apart). A wait to scroll (0x25BD) is taken as a new page, a guess (O35).
+
+`messagePicture` draws the page as the game does, from the ROM (`readMessageArt`): the frame's tiles and palette from
+`graphic/pl_winframe.narc` (members style+2 and style+25; the archive holds 20 styles), the window's colours from
+`graphic/pl_font.narc` member 7 (paper colour 15, letters 1, shadow 2). The box is screen tile rows 18 to 23, 256 by
+48 pixels at (0, 144); the frame surrounds a window of 27 by 4 tiles at tile (2, 19), the text starting at its
+corner. `confirmed` for style 0 by `tools/harness/message_frame.py`: the game's tile map, tiles and palettes as
+said, and with `pt_play --message 555,0,2 --picture OUT` the engine's box equals the game's, pixel for pixel, but
+for the arrow the game shows while pages follow, which we do not draw (O35). The style is 0; the player's choice in
+the save's options is not read (O35). `PlayDrawing` puts the picture at the bottom of the screen, a textured quad
+placed through the inverse of the field's view.
 
 A script that stops on a command with no meaning yet drops every running script, so the player is not held for
 ever; `Game::scriptError` keeps the error, `pt_play` prints it and shows it in the title. In a new game's state the
 friend's mother (zone 412) stops at 333 before any message; the person at (5, 5) of zone 417 talks through four
 pages to the end (`tests/play_test.cpp`). `pt_play --picture OUT --talk --facing up --zone 417 --at 5,6 --steps 30`
-draws that talk's first page. Sounds and cries are dropped (O35).
+draws that talk's first page.
+
+`Game::heard()` gives the sounds and cries of the last step: the scripts' and sound 1500 on each page turn, none on the
+press that closes the box (`confirmed`, `message_frame.py`). Nothing plays them yet (O35).
 
 ## R1
 

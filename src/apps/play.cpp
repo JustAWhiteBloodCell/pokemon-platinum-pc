@@ -144,9 +144,81 @@ std::optional<render::Matrix> inverse(const render::Matrix &m) {
 
 }  // namespace
 
-render::Picture messagePicture(const formats::Message &message, std::uint16_t page, const formats::Font &font) {
-	constexpr std::array<std::uint8_t, 4> paper{248, 248, 248, 255}, edge{72, 72, 80, 255}, ink{80, 80, 88, 255},
-		shadow{176, 176, 184, 255};
+rom::Result<MessageArt> readMessageArt(const fs::Tree &tree, std::uint8_t style) {
+	if (style >= kFrameStyles) {
+		return std::unexpected(Error{"frame style " + std::to_string(style) + " is past the " + std::to_string(kFrameStyles)});
+	}
+	const auto memberOf = [&](const char *archive, std::size_t n) -> Result<rom::Bytes> {
+		auto a = tree.archive(archive);
+		if (!a) {
+			return std::unexpected(Error{std::string(archive) + ": " + a.error().message});
+		}
+		auto m = a->member(n);
+		if (!m) {
+			return std::unexpected(Error{std::string(archive) + " member " + std::to_string(n) + ": " + m.error().message});
+		}
+		return *m;
+	};
+	const auto colorsOf = [&](const char *archive, std::size_t n) -> Result<std::array<std::uint16_t, 16>> {
+		auto bytes = memberOf(archive, n);
+		auto palettes = bytes ? formats::g2d::readPalettes(*bytes) : std::unexpected(bytes.error());
+		if (!palettes) {
+			return std::unexpected(Error{std::string(archive) + " member " + std::to_string(n) + ": " + palettes.error().message});
+		}
+		if (palettes->colors.size() < 16) {
+			return std::unexpected(Error{std::string(archive) + " member " + std::to_string(n) + ": fewer than 16 colours"});
+		}
+		std::array<std::uint16_t, 16> out{};
+		std::copy_n(palettes->colors.begin(), 16, out.begin());
+		return out;
+	};
+	MessageArt art;
+	auto tiles = memberOf("graphic/pl_winframe.narc", style + 2u);
+	auto frame = tiles ? formats::g2d::readTiles(*tiles) : std::unexpected(tiles.error());
+	if (!frame) {
+		return std::unexpected(Error{"the message frame's tiles: " + frame.error().message});
+	}
+	if (frame->count() < 18) {
+		return std::unexpected(Error{"the message frame's tiles: " + std::to_string(frame->count()) + ", not 18"});
+	}
+	art.frame = std::move(*frame);
+	auto frameColors = colorsOf("graphic/pl_winframe.narc", style + 25u);
+	auto windowColors = colorsOf("graphic/pl_font.narc", 7);
+	if (!frameColors || !windowColors) {
+		return std::unexpected(!frameColors ? frameColors.error() : windowColors.error());
+	}
+	art.frameColors = *frameColors;
+	art.windowColors = *windowColors;
+	return art;
+}
+
+namespace {
+
+std::array<std::uint8_t, 4> rgbaOf(std::uint16_t c) {
+	const auto five = [&](int shift) { return static_cast<std::uint8_t>((c >> shift & 31) << 3 | (c >> shift & 31) >> 2); };
+	return {five(0), five(5), five(10), 255};
+}
+
+// Which frame tile a cell of the box shows (from the first, play.md), or none for the window's own cells.
+std::optional<std::size_t> frameTile(std::uint32_t column, std::uint32_t row) {
+	constexpr std::uint32_t window = 2, width = 27, height = 4;
+	const std::size_t band = row == 0 ? 0 : row > height ? 12 : 6;  // top, middle or bottom
+	if (column < window) {
+		return band + column;
+	}
+	if (column >= window + width) {
+		return band + 3 + (column - window - width);
+	}
+	if (band != 6) {
+		return band + 2;
+	}
+	return std::nullopt;
+}
+
+}  // namespace
+
+render::Picture messagePicture(const formats::Message &message, std::uint16_t page, const formats::Font &font,
+							   const MessageArt &art) {
 	const auto [width, height] = kMessageBox;
 	render::Picture out{kMessageBox, std::vector<std::uint8_t>(std::size_t{width} * height * 4)};
 	const auto put = [&](std::int64_t x, std::int64_t y, const std::array<std::uint8_t, 4> &c) {
@@ -154,13 +226,21 @@ render::Picture messagePicture(const formats::Message &message, std::uint16_t pa
 			std::ranges::copy(c, out.rgba.begin() + static_cast<std::ptrdiff_t>((static_cast<std::size_t>(y) * width + static_cast<std::size_t>(x)) * 4));
 		}
 	};
-	for (std::uint32_t y = 0; y < height; ++y) {
-		for (std::uint32_t x = 0; x < width; ++x) {
-			put(x, y, x < 2 || y < 2 || x + 2 >= width || y + 2 >= height ? edge : paper);
+	const auto paper = rgbaOf(art.windowColors[15]), ink = rgbaOf(art.windowColors[1]), shadow = rgbaOf(art.windowColors[2]);
+	for (std::uint32_t row = 0; row < height / 8; ++row) {
+		for (std::uint32_t column = 0; column < width / 8; ++column) {
+			const auto tile = frameTile(column, row);
+			for (unsigned y = 0; y < 8; ++y) {
+				for (unsigned x = 0; x < 8; ++x) {
+					const std::uint8_t v = tile ? art.frame.pixel(*tile, x, y) : 0;
+					put(column * 8 + x, row * 8 + y, !tile ? paper : v == 0 ? std::array<std::uint8_t, 4>{} : rgbaOf(art.frameColors[v]));
+				}
+			}
 		}
 	}
 	std::uint16_t at = 0;
-	std::int64_t x = 8, line = 0;
+	constexpr std::int64_t left = 16, top = 8;  // the window's top left in the box
+	std::int64_t x = left, line = 0;
 	bool waited = false;
 	for (const formats::Token &t : message.tokens) {
 		if (pageEnd(t)) {
@@ -170,23 +250,22 @@ render::Picture messagePicture(const formats::Message &message, std::uint16_t pa
 		if (waited) {
 			waited = false;
 			++at;
-			x = 8;
+			x = left;
 			line = 0;
 		}
 		if (at != page) {
 			continue;
 		}
 		if (t.kind == formats::Token::Kind::Layout && t.code == formats::text::newline) {
-			x = 8;
+			x = left;
 			++line;
 		} else if (t.kind == formats::Token::Kind::Character && t.code >= 1 && t.code <= font.glyphs.size() && line < 2) {
 			const std::size_t g = t.code - 1u;
-			const std::int64_t top = 10 + line * 16;  // the game's lines start 10 rows into its box, 16 apart
 			for (int gy = 0; gy < formats::Font::cell; ++gy) {
 				for (int gx = 0; gx < formats::Font::cell; ++gx) {
 					const std::uint8_t v = font.glyphs[g][static_cast<std::size_t>(gy * formats::Font::cell + gx)];
 					if (v == 1 || v == 2) {
-						put(x + gx, top + gy, v == 1 ? ink : shadow);
+						put(x + gx, top + line * formats::Font::cell + gy, v == 1 ? ink : shadow);
 					}
 				}
 			}
@@ -208,7 +287,7 @@ rom::Result<void> PlayDrawing::drawBox(const MessageBox &box, render::Scene &sce
 			return std::unexpected(Error{"message " + std::to_string(m.index) + " of bank " + std::to_string(m.bank) +
 										 ": " + (bank ? "past the bank" : bank.error().message)});
 		}
-		auto texture = renderer_.makeTexture(messagePicture((*bank)[m.index], box.page, font_), {render::Filter::Nearest, true});
+		auto texture = renderer_.makeTexture(messagePicture((*bank)[m.index], box.page, font_, art_), {render::Filter::Nearest, true});
 		if (!texture) {
 			return std::unexpected(Error{texture.error().message});
 		}
@@ -244,7 +323,7 @@ rom::Result<void> PlayDrawing::drawBox(const MessageBox &box, render::Scene &sce
 	for (const std::uint32_t i : {0u, 1u, 2u, 0u, 2u, 3u}) {
 		indices_.push_back(base + i);
 	}
-	batches_.push_back({first, 6, {boxTexture_.get(), render::Blend::None}});
+	batches_.push_back({first, 6, {boxTexture_.get(), render::Blend::Mix}});  // the frame's colour 0 shows the field
 	scene.vertices = vertices_;
 	scene.indices = indices_;
 	scene.main.batches = batches_;
@@ -296,9 +375,11 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 	script::ScriptState scripts = scripts_;
 	MessageBox box = box_;
 	bool press = confirm;
+	std::vector<std::uint16_t> sounds;
 	if (press && box.shown && !box.out()) {
 		++box.page;
 		press = false;
+		sounds.push_back(kPageSound);
 	}
 	if (press) {
 		if (auto talked = world_->talk(state, scripts, files_); !talked) {
@@ -319,7 +400,9 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 	if (!next) {
 		return std::unexpected(next.error());
 	}
-	// Nothing plays sounds or cries yet (O35): they would pile up in the state.
+	// What the step asked to be heard leaves the state with it, for whoever plays it (nothing yet, O35).
+	sounds.insert(sounds.end(), scripts.sounds.begin(), scripts.sounds.end());
+	std::vector<std::uint16_t> cries = std::move(scripts.cries);
 	scripts.sounds.clear();
 	scripts.cries.clear();
 	auto shown = boxFor(scripts, box);
@@ -329,6 +412,7 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 	state_ = std::move(*next);
 	scripts_ = std::move(scripts);
 	box_ = *shown;
+	heard_ = {std::move(sounds), std::move(cries)};
 	return {};
 }
 
@@ -553,6 +637,11 @@ rom::Result<std::unique_ptr<PlayDrawing>> PlayDrawing::create(render::Renderer &
 		return std::unexpected(Error{"the font: " + font.error().message});
 	}
 	out->font_ = std::move(*font);
+	auto art = readMessageArt(tree);
+	if (!art) {
+		return std::unexpected(art.error());
+	}
+	out->art_ = std::move(*art);
 	out->banks_ = std::move(*banks);
 	const auto member = out->looks_.find(options.look);
 	if (member == out->looks_.end()) {

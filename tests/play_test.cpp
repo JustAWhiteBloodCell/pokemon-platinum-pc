@@ -247,12 +247,36 @@ void messageBox() {
 		const std::size_t at = (std::size_t{y} * p.extent.width + x) * 4;
 		return std::array<std::uint8_t, 3>{p.rgba[at], p.rgba[at + 1], p.rgba[at + 2]};
 	};
-	const std::array<std::uint8_t, 3> paper{248, 248, 248}, ink{80, 80, 88};
-	const render::Picture first = apps::messagePicture(two, 0, font), second = apps::messagePicture(two, 1, font);
+	// A frame whose tile k is all colour k % 15 + 1; window colours 15 paper, 1 letters, 2 shadow.
+	apps::MessageArt art;
+	art.frame.bits = 4;
+	for (std::uint8_t k = 0; k < 18; ++k) {
+		const auto v = static_cast<std::uint8_t>(k % 15 + 1);
+		art.frame.data.insert(art.frame.data.end(), 32, static_cast<std::uint8_t>(v | v << 4));
+	}
+	for (std::uint16_t i = 0; i < 16; ++i) {
+		art.frameColors[i] = static_cast<std::uint16_t>(i);  // red i
+		art.windowColors[i] = static_cast<std::uint16_t>(i << 5);  // green i
+	}
+	art.frameColors[0] = 0;
+	const auto green = [](std::uint8_t i) {
+		const auto g = static_cast<std::uint8_t>(i << 3 | i >> 2);
+		return std::array<std::uint8_t, 3>{0, g, 0};
+	};
+	const auto red = [](std::uint8_t i) {
+		const auto r = static_cast<std::uint8_t>(i << 3 | i >> 2);
+		return std::array<std::uint8_t, 3>{r, 0, 0};
+	};
+	const std::array<std::uint8_t, 3> paper = green(15), ink = green(1);
+	const render::Picture first = apps::messagePicture(two, 0, font, art), second = apps::messagePicture(two, 1, font, art);
 	PT_CHECK(first.extent == apps::kMessageBox && first.rgba.size() == std::size_t{first.extent.width} * first.extent.height * 4);
-	PT_CHECK(pixel(first, 8, 10) == ink && pixel(first, 9, 26) == ink && pixel(first, 9, 10) == paper);  // 1, then 2 below
-	PT_CHECK(pixel(second, 10, 10) == ink && pixel(second, 8, 10) == paper && pixel(second, 9, 26) == paper);  // 3 alone
-	PT_CHECK(pixel(first, 0, 0) != paper && pixel(first, 4, 4) == paper);  // the box's edge
+	// The window from (16, 8): letter 1, then 2 a line below; page 2 letter 3 alone.
+	PT_CHECK(pixel(first, 16, 8) == ink && pixel(first, 17, 24) == ink && pixel(first, 17, 8) == paper);
+	PT_CHECK(pixel(second, 18, 8) == ink && pixel(second, 16, 8) == paper && pixel(second, 17, 24) == paper);
+	// The frame: tile 0 at the top left, 2 across the top, 5 at the top right, 7 and 9 beside the window, 14 below it.
+	PT_CHECK(pixel(first, 0, 0) == red(1) && pixel(first, 100, 4) == red(3) && pixel(first, 255, 0) == red(6));
+	PT_CHECK(pixel(first, 12, 20) == red(8) && pixel(first, 234, 20) == red(10) && pixel(first, 100, 44) == red(15));
+	PT_CHECK(pixel(first, 16, 39) == paper && pixel(first, 231, 39) == paper);
 }
 
 // Talking, as play.md (Talking) orders a frame. To the person at (5, 5) of zone 417, from below: the box shows their
@@ -289,11 +313,15 @@ void talking(const rom::Image &image, apps::PlayOptions options) {
 		PT_CHECK(g.box().shown && held && g.box().page == 0 && g.box().shown == g.scripts().message);
 		const std::vector<std::uint8_t> mid = g.save();
 		int pages = 1;
+		bool sounded = true;  // the page sound on each turn, and only then
 		for (int k = 0; k < 600 && !g.scripts().contexts.empty(); ++k) {
 			const std::uint16_t page = g.box().page;
 			PT_CHECK(g.step({}, k % 8 == 0).has_value());
-			pages += g.box().page > page ? 1 : 0;
+			const bool turned = g.box().page > page;
+			pages += turned ? 1 : 0;
+			sounded = sounded && turned == (g.heard().sounds == std::vector<std::uint16_t>{apps::kPageSound});
 		}
+		PT_CHECK(sounded);
 		PT_CHECK(g.scripts().contexts.empty() && !g.state().talking && !g.scripts().held && g.scriptError().empty());
 		std::printf("play_test: zone 417's talk: %d page(s), then the end\n", pages);
 		PT_CHECK(walksAgain(g));
@@ -381,6 +409,11 @@ void playersRom() {
 		}
 		PT_CHECK(boards->contains(183) && boards->contains(209) && boards->contains(262) && !boards->contains(97));
 	}
+
+	// The message box's art (tools/harness/message_frame.py): 18 frame tiles or more, for each of 20 styles.
+	auto art = apps::readMessageArt(tree);
+	PT_CHECK(art && art->frame.count() >= 18 && art->frame.bits == 4);
+	PT_CHECK(apps::readMessageArt(tree, apps::kFrameStyles - 1).has_value() && !apps::readMessageArt(tree, apps::kFrameStyles));
 
 	auto table = assets::readLooks(*image, tree);
 	PT_CHECK(table && table->size() == 440 && table->at(0) == 90 && table->at(263) == 91);

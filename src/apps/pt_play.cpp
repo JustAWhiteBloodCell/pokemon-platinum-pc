@@ -3,7 +3,7 @@
 // the field camera, which follows them; warps change zones.
 //
 // usage: pt_play [--rom ROM] [--save FILE] [--zone N] [--at X,Z] [--look N] [--rules FOLDER] [--api vulkan|opengl] [--mode accurate|enhanced]
-//                [--speed N] [--steps N] [--tour] [--picture OUT.ppm [--talk] [--facing up|down|left|right]] [--bench SECONDS [--frame N] [--scale N] [--pace N] [--load-now]]
+//                [--speed N] [--steps N] [--tour] [--picture OUT.ppm [--talk] [--facing up|down|left|right] [--message B,M,P]] [--bench SECONDS [--frame N] [--scale N] [--pace N] [--load-now]]
 //                [--software]
 //   --rom       the player's ROM; PT_ROM by default
 //   --save      a battery save (the chip's bytes, or DeSmuME's .dsv): start where it does, with its flags and
@@ -15,6 +15,8 @@
 //   --look N    the player's character by the look table: 0 the boy (by default), 263 the girl
 //   --tour      the input is a fixed walk (apps::Tour) instead of the controls
 //   --picture   runs --steps steps without a window, draws the last, writes it as a PPM picture, and quits
+//   --message   with --picture: writes only the message box's picture for BANK,MESSAGE,PAGE (of pl_msg.narc), the
+//               frame's transparent pixels magenta, for comparing with the game's (tools/harness/message_frame.py)
 //   --talk      with --picture: the player stands and presses Confirm on the first step, instead of the walk
 //   --facing    the way the player faces at the start; down by default
 //   --bench     for R1 (docs/design/pc.md): steps on the fixed walk for that long without a window, every step drawn,
@@ -89,6 +91,7 @@ int main(int argc, char **argv) {
 	options.zone = 3;
 	std::string romPath = std::getenv("PT_ROM") != nullptr ? std::getenv("PT_ROM") : "";
 	std::string picture, savePath;
+	std::optional<std::array<std::uint16_t, 3>> messageAsked;  // bank, message, page
 	bool software = false, touring = false, loadNow = false, talk = false;
 	int speed = 1;
 	std::uint64_t quitAfter = 0, frame = 10;
@@ -148,6 +151,18 @@ int main(int argc, char **argv) {
 			quitAfter = std::strtoull(value.c_str(), nullptr, 10);
 		} else if (arg == "--picture") {
 			picture = value;
+		} else if (arg == "--message") {
+			std::array<std::uint16_t, 3> asked{};
+			std::size_t at = 0;
+			for (std::size_t part = 0; part < 3; ++part) {
+				const std::size_t comma = value.find(',', at);
+				asked[part] = static_cast<std::uint16_t>(std::strtoul(value.substr(at, comma - at).c_str(), nullptr, 10));
+				if (comma == std::string::npos && part < 2) {
+					return fail("--message takes BANK,MESSAGE,PAGE");
+				}
+				at = comma + 1;
+			}
+			messageAsked = asked;
 		} else if (arg == "--bench") {
 			benchSeconds = std::strtod(value.c_str(), nullptr);
 		} else if (arg == "--pace") {
@@ -175,6 +190,34 @@ int main(int argc, char **argv) {
 		}
 	}
 	cache::Store *cache = store ? &*store : nullptr;
+	if (messageAsked) {
+		// The box's picture alone, its transparent frame pixels magenta: for comparing with the game's.
+		const auto [bank, index, page] = *messageAsked;
+		auto fonts = tree.archive("graphic/pl_font.narc");
+		auto fontFile = fonts ? fonts->member(0) : std::unexpected(fonts.error());
+		auto font = fontFile ? formats::readFont(*fontFile) : std::unexpected(fontFile.error());
+		auto banks = tree.archive("msgdata/pl_msg.narc");
+		auto bankFile = banks ? banks->member(bank) : std::unexpected(banks.error());
+		auto messages = font && bankFile ? formats::readBank(*bankFile, font->glyphs.size())
+										 : std::unexpected(font ? bankFile.error() : font.error());
+		auto art = apps::readMessageArt(tree);
+		if (!messages || !art) {
+			return fail(!messages ? messages.error().message : art.error().message);
+		}
+		if (index >= messages->size() || page >= apps::pagesOf((*messages)[index])) {
+			return fail("no such message or page in bank " + std::to_string(bank));
+		}
+		if (picture.empty()) {
+			return fail("--message writes to --picture OUT.ppm");
+		}
+		render::Picture box = apps::messagePicture((*messages)[index], page, *font, *art);
+		for (std::size_t i = 0; i < box.rgba.size(); i += 4) {
+			if (box.rgba[i + 3] == 0) {
+				box.rgba[i] = box.rgba[i + 2] = 255;  // magenta: no 15-bit colour of the game is shown as exactly this
+			}
+		}
+		return writePpm(picture, box) ? 0 : fail("cannot write " + picture);
+	}
 	if (!savePath.empty()) {
 		std::ifstream file(savePath, std::ios::binary);
 		const std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());

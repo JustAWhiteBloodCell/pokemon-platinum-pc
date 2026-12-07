@@ -19,6 +19,7 @@
 #include "cache/store.h"
 #include "formats/event.h"
 #include "formats/save.h"
+#include "formats/g2d.h"
 #include "formats/text.h"
 #include "fs/tree.h"
 #include "render/renderer.h"
@@ -59,14 +60,33 @@ struct MessageBox {
 	bool out() const { return shown && page + 1 >= pages; }
 };
 
+// The sound a press that turns the box's page plays (tools/harness/message_frame.py).
+inline constexpr std::uint16_t kPageSound = 1500;
+
 // How many pages a message has: one more than its waits for a new box or a scroll that have text after them.
 std::uint16_t pagesOf(const formats::Message &message);
 
-// The message box's picture: page `page` of `message` in `font`, two lines of 16 pixels on a plain box of our own
-// (not the game's frame, O35). Lines end at line breaks; commands (names, numbers) are not drawn yet (O35).
-inline constexpr render::Extent kMessageBox{248, 44};
-inline constexpr std::array<std::uint32_t, 2> kMessageBoxAt{4, 144};  // on the DS's screen, from its top left
-render::Picture messagePicture(const formats::Message &message, std::uint16_t page, const formats::Font &font);
+// The field message box's art, from the ROM (play.md, Talking; tools/harness/message_frame.py): the frame's tiles and
+// colours, members style + 2 and style + 25 of graphic/pl_winframe.narc, and the window's colours, member 7 of
+// graphic/pl_font.narc (paper 15, letters 1, their shadow 2). The style is the player's option; 0 until the save's
+// options are read (O35).
+struct MessageArt {
+	formats::g2d::Tiles frame;
+	std::array<std::uint16_t, 16> frameColors{}, windowColors{};
+};
+// Styles 0-19: the archive holds 20 frame tile sets of one size (members 2-21) and 20 palettes (25-44); the option's
+// 5 bits could name 32 (a guess that 20 are offered).
+inline constexpr std::uint8_t kFrameStyles = 20;
+[[nodiscard]] rom::Result<MessageArt> readMessageArt(const fs::Tree &tree, std::uint8_t style = 0);
+
+// The message box's picture: the screen's tile rows 18-23, its whole width. The frame around a window 27 tiles wide
+// and 4 high at tile (2, 19); page `page` of `message` in `font` from the window's top left, lines 16 rows apart.
+// Lines end at line breaks; commands (names, numbers) are not drawn yet, nor the page arrow (O35). The frame's colour 0
+// is transparent.
+inline constexpr render::Extent kMessageBox{256, 48};
+inline constexpr std::array<std::uint32_t, 2> kMessageBoxAt{0, 144};  // on the DS's screen, from its top left
+render::Picture messagePicture(const formats::Message &message, std::uint16_t page, const formats::Font &font,
+							   const MessageArt &art);
 
 // The simulation: the field's state and its step. Knows nothing of drawing.
 class Game {
@@ -86,6 +106,12 @@ public:
 	const sim::FieldState &state() const { return state_; }
 	const script::ScriptState &scripts() const { return scripts_; }
 	const MessageBox &box() const { return box_; }
+	// What the last step asked to be heard, in order: sound effects (the scripts' command 73, and the page turn's) and
+	// cries by species (command 76). Not part of the state: each step replaces them.
+	struct Heard {
+		std::vector<std::uint16_t> sounds, cries;
+	};
+	const Heard &heard() const { return heard_; }
 	// The last script that failed, with its command, until another fails; empty if none has.
 	const std::string &scriptError() const { return scriptError_; }
 	// The whole simulation state, the field's and the scripts', as bytes; load() takes them back whole or not at all.
@@ -109,6 +135,7 @@ private:
 	sim::FieldState state_;
 	script::ScriptState scripts_;
 	MessageBox box_;
+	Heard heard_;
 	std::string scriptError_;
 };
 
@@ -239,6 +266,7 @@ private:
 	assets::FieldCamera camera_;
 	std::uint16_t playerLook_ = 0;
 	formats::Font font_;
+	MessageArt art_;
 	std::optional<fs::Archive> banks_;  // pl_msg.narc
 	MessageBox boxDrawn_;  // what boxTexture_ shows
 	std::shared_ptr<const render::Texture> boxTexture_;
