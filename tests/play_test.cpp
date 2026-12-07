@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "apps/field_menu.h"
 #include "apps/play.h"
 #include "assets/zone_people.h"
 #include "rom_fixture.h"
@@ -1067,6 +1068,19 @@ void mart(const rom::Image &image, apps::PlayOptions options) {
 	}
 }
 
+// The field menu's Save starts common script 2005 (field-menus.md, Save); a second start while it runs is refused.
+void saveScript(const rom::Image &image, apps::PlayOptions options) {
+	auto made = apps::Game::create(image, options);
+	PT_CHECK(made.has_value());
+	if (!made) {
+		return;
+	}
+	apps::Game &g = **made;
+	PT_CHECK(g.startScript(apps::kSaveScript).has_value() && !g.scripts().contexts.empty() &&
+			 g.scripts().number == apps::kSaveScript);
+	PT_CHECK(!g.startScript(apps::kSaveScript));
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -1165,6 +1179,7 @@ void playersRom() {
 	playersSaveCatch(*image, options);
 	talking(*image, options);
 	mart(*image, options);
+	saveScript(*image, options);
 }
 
 }  // namespace

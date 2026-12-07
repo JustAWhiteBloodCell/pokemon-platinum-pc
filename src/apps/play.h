@@ -178,6 +178,9 @@ public:
 	[[nodiscard]] rom::Result<std::uint32_t> sell(std::uint16_t item, std::uint16_t count);
 	// The mart closes and its script goes on at the next step.
 	void closeShop() { scripts_.shop.reset(); }
+	// Starts common script `number` (the field menu's Save runs one), from the next step. Refused while a script runs
+	// or a battle is on.
+	[[nodiscard]] rom::Result<void> startScript(std::uint16_t number);
 	// Pins for a test (CLAUDE.md, Randomness): the field generator, the step counter, the seed of the next battle.
 	struct Pins {
 		std::optional<std::uint32_t> field{}, battleSeed{};

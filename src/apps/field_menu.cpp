@@ -1,6 +1,8 @@
 #include "apps/field_menu.h"
 
 #include "apps/battle_screen.h"
+#include "apps/menu_draw.h"
+#include "formats/encounters.h"
 
 #include <algorithm>
 #include <optional>
@@ -223,6 +225,113 @@ render::Picture fieldMenuPicture(const MenuArt &art, const formats::Font &font,
 	return out;
 }
 
+namespace {
+
+// An entry's letters with buffer commands filled, cut into runs of one colour: the colour command (0xFF00) picks the
+// window's colours 2p+1 and 2p+2, 255 its letters' own.
+std::vector<std::pair<std::uint8_t, std::vector<std::uint16_t>>> colouredRuns(const formats::Message &message,
+																			  const MessageBuffers &buffers) {
+	std::vector<std::pair<std::uint8_t, std::vector<std::uint16_t>>> out{{0, {}}};
+	for (const formats::Token &t : message.tokens) {
+		if (t.kind == formats::Token::Kind::Character) {
+			out.back().second.push_back(t.code);
+		} else if (t.kind == formats::Token::Kind::Command && t.code >> 8 == 0x01 && !t.params.empty() &&
+				   t.params[0] < buffers.size()) {
+			out.back().second.insert(out.back().second.end(), buffers[t.params[0]].begin(), buffers[t.params[0]].end());
+		} else if (t.kind == formats::Token::Kind::Command && t.code == 0xFF00 && !t.params.empty()) {
+			out.push_back({static_cast<std::uint8_t>(t.params[0] == 255 ? 0 : t.params[0]), {}});
+		}
+	}
+	return out;
+}
+
+std::vector<std::uint16_t> numberCodes(std::uint32_t n, std::size_t width = 0) {
+	std::vector<std::uint16_t> out;
+	do {
+		out.insert(out.begin(), static_cast<std::uint16_t>(0x121 + n % 10));
+		n /= 10;
+	} while (n != 0);
+	while (out.size() < width) {
+		out.insert(out.begin(), std::uint16_t{0x121});
+	}
+	return out;
+}
+
+std::size_t members(const fs::Tree &tree, std::string_view path) {
+	auto archive = tree.archive(path);
+	return archive ? archive->size() : 0;
+}
+
+}  // namespace
+
+render::Picture saveInfoPicture(const MenuArt &art, const formats::Font &font, const std::vector<formats::Message> &bank,
+								const SaveInfo &info) {
+	const std::uint32_t rows = info.seen ? 10 : 8;
+	render::Picture out = menuWindow(art, kSaveInfoColumns, rows);
+	const auto draw = [&](std::uint16_t entry, const MessageBuffers &buffers, bool right, std::int64_t y) {
+		if (entry >= bank.size()) {
+			return;
+		}
+		const auto runs = colouredRuns(bank[entry], buffers);
+		std::int64_t width = 0;
+		for (const auto &[colour, codes] : runs) {
+			width += lettersWidth(font, codes);
+		}
+		std::int64_t x = 8 + (right ? 104 - width : 0);
+		for (const auto &[colour, codes] : runs) {
+			const std::size_t ink = colour == 0 ? 1 : 2u * colour + 1;
+			if (ink + 1 < art.windowColors.size()) {
+				x = writeLetters(out, font, codes, x, 8 + y, art.windowColors[ink], art.windowColors[ink + 1]);
+			}
+		}
+	};
+	MessageBuffers place;
+	place[0] = info.place;
+	draw(0, place, false, 0);
+	std::int64_t y = 16;
+	const auto row = [&](std::uint16_t label, std::uint16_t value, const MessageBuffers &buffers) {
+		draw(label, {}, false, y);
+		draw(value, buffers, true, y);
+		y += 16;
+	};
+	// Each value's buffers, as bank 534's entries name them.
+	MessageBuffers b;
+	b[1] = info.player;
+	b[2] = numberCodes(info.badges);
+	b[3] = numberCodes(info.seen.value_or(0));
+	b[4] = numberCodes(info.hours);
+	b[5] = numberCodes(info.minutes, 2);
+	row(1, 5, b);
+	row(2, 6, b);
+	if (info.seen) {
+		row(3, 7, b);
+	}
+	row(4, 8, b);
+	return out;
+}
+
+Result<std::vector<std::uint8_t>> placesOfZones(const fs::Tree &tree) {
+	const rom::Image &image = tree.image();
+	const auto &arm9 = image.header().arm9;
+	if (std::size_t{arm9.romOffset} + arm9.size > image.bytes().size()) {
+		return std::unexpected(Error{"the zones' places: the ARM9 code lies outside the ROM"});
+	}
+	const formats::ZoneLimits limits{members(tree, "fielddata/areadata/area_data.narc"),
+									 members(tree, "fielddata/mapmatrix/map_matrix.narc"),
+									 members(tree, "fielddata/script/scr_seq.narc"), members(tree, "msgdata/pl_msg.narc"),
+									 members(tree, "fielddata/encountdata/pl_enc_data.narc"),
+									 members(tree, "fielddata/eventdata/zone_event.narc")};
+	auto zones = formats::readZones(image.bytes().subspan(arm9.romOffset, arm9.size), arm9.ramAddress, limits);
+	if (!zones) {
+		return std::unexpected(Error{"the zones' places: " + zones.error().message});
+	}
+	std::vector<std::uint8_t> out;
+	for (const formats::Zone &z : *zones) {
+		out.push_back(z.rest[0]);
+	}
+	return out;
+}
+
 std::vector<FieldEntry> fieldEntries(bool party) {
 	std::vector<FieldEntry> out;
 	if (party) {
@@ -340,6 +449,9 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed) {
 			partyFrames_ = 0;
 		} else if (*chosen == FieldEntry::Bag) {
 			pockets_ = openPocketScreen(pocketMemory_, bag_);
+		} else if (*chosen == FieldEntry::Save) {
+			saveChosen_ = true;
+			open_->closed = true;
 		} else {
 			open_->notice = true;
 		}

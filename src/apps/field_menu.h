@@ -7,6 +7,7 @@
 #include <optional>
 #include <span>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #include "apps/party_screen.h"
@@ -109,6 +110,25 @@ inline constexpr std::uint16_t kOpenSound = 1533, kCursorSound = 1504, kChoiceSo
 // signboard in the message box's place while one is built and a message is shown, and a script's fade over all of
 // it. Reads the scripts; never changes
 // them.
+// The save prompt's window (field-menus.md, Save): bank 534's labels and values, the place's name from bank 433 by
+// its zone's place byte, in a window 13 tiles wide at tile (1, 1), with a Pokédex row only when `seen` is given.
+inline constexpr std::uint16_t kSaveInfoBank = 534, kPlaceBank = 433;
+// The common script the field menu's Save runs (field-menus.md, Save).
+inline constexpr std::uint16_t kSaveScript = 2005;
+inline constexpr std::uint32_t kSaveInfoColumns = 13;
+struct SaveInfo {
+	std::vector<std::uint16_t> place, player;  // character codes
+	std::uint8_t badges = 0;
+	std::optional<std::uint16_t> seen;
+	std::uint16_t hours = 0;
+	std::uint8_t minutes = 0;
+};
+// The window with its frame, to put at the screen's (0, 0).
+[[nodiscard]] render::Picture saveInfoPicture(const MenuArt &art, const formats::Font &font,
+											  const std::vector<formats::Message> &bank, const SaveInfo &info);
+// Each zone's place byte (+0x12 of its header): the entry of bank 433 that names it.
+[[nodiscard]] rom::Result<std::vector<std::uint8_t>> placesOfZones(const fs::Tree &tree);
+
 class FieldMenus {
 public:
 	// `playerName` is the player's, in character codes, for the field menu's player entry; `data`, the species for the
@@ -131,6 +151,8 @@ public:
 	[[nodiscard]] const std::vector<std::uint16_t> &sounds() const { return sounds_; }
 	// The party screen's cursor while it is open: a member, or the member count for CANCEL.
 	[[nodiscard]] std::optional<std::uint8_t> party() const { return partyCursor_; }
+	// Save was chosen since the last call: the caller starts kSaveScript, and the menu has closed.
+	[[nodiscard]] bool takeSave() { return std::exchange(saveChosen_, false); }
 	// The bag's screen while it is open (pocket-screen.md).
 	[[nodiscard]] const std::optional<PocketScreen> &pockets() const { return pockets_; }
 	void pictureEnded();
@@ -158,6 +180,7 @@ private:
 	std::vector<formats::Message> entries_;  // bank 367
 	std::vector<std::uint16_t> playerName_;
 	std::optional<FieldMenu> open_;
+	bool saveChosen_ = false;
 	std::vector<std::uint16_t> sounds_;
 	FieldEntry last_ = FieldEntry::Pokemon;  // the entry chosen last, where the cursor starts
 	std::optional<FieldMenu> menuDrawn_;

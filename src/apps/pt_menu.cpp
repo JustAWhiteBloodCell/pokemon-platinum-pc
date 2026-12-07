@@ -3,7 +3,8 @@
 //
 // usage: pt_menu [--rom ROM] --picture OUT.ppm (--yes-no CURSOR | --board STYLE,PICTURE [--message BANK,ENTRY] |
 //                --field CURSOR [--name NAME] | --party COUNT [--cursor N] [--icon-frame F] |
-//                --bag P,S,R --items COUNT | --shop STAGE,S,R --stock A,B,... [--money M] [--count N]) [--font N]
+//                --bag P,S,R --items COUNT | --shop STAGE,S,R --stock A,B,... [--money M] [--count N] |
+//                --save-info ZONE,BADGES,HOURS,MINUTES[,SEEN] [--name NAME]) [--font N]
 //   --rom      the player's ROM; PT_ROM by default
 //   --yes-no   the YES/NO menu of command 62, its cursor on YES (0) or NO (1): 64 x 48, drawn at (192, 96)
 //   --board    a signboard of commands 54-57: 256 x 48, drawn at (0, 144); with --message, the first page of that
@@ -18,6 +19,8 @@
 //   --shop     the mart's screen (shop-screen.md) at STAGE (0 the menu, 1 the list, 2 the quantity, 3 YES/NO), its
 //              list of the items A, B, ... scrolled by S with the cursor on row R, the money M (3000 by default) and
 //              the quantity N (1): 256 x 192 at (0, 0)
+//   --save-info the save prompt's window (field-menus.md, Save) for a player NAME standing in ZONE, with that many
+//              badges, that play time and, given SEEN, the Pokédex row: 120 x 96 (or 112) at (0, 0)
 //   --font     the member of graphic/pl_font.narc to write with; 0 by default
 #include <algorithm>
 #include <array>
@@ -77,6 +80,7 @@ int main(int argc, char **argv) {
 	std::optional<std::array<std::uint8_t, 3>> bag;
 	std::uint16_t items = 0;
 	std::optional<std::array<std::uint16_t, 2>> shopAt;
+	std::vector<int> saveInfo;
 	std::uint8_t shopStage = 0;
 	std::vector<std::uint16_t> stock;
 	std::uint32_t money = 3000;
@@ -124,6 +128,12 @@ int main(int argc, char **argv) {
 		} else if (arg == "--shop") {
 			shopStage = static_cast<std::uint8_t>(std::atoi(value.c_str()));
 			shopAt = pair(value.substr(value.find(',') == std::string::npos ? value.size() : value.find(',') + 1));
+		} else if (arg == "--save-info") {
+			for (std::size_t from = 0; from < value.size();) {
+				const std::size_t comma = value.find(',', from);
+				saveInfo.push_back(std::atoi(value.substr(from, comma - from).c_str()));
+				from = comma == std::string::npos ? value.size() : comma + 1;
+			}
 		} else if (arg == "--stock") {
 			for (std::size_t from = 0; from < value.size();) {
 				const std::size_t comma = value.find(',', from);
@@ -142,7 +152,7 @@ int main(int argc, char **argv) {
 	}
 	if (romPath.empty() || picture.empty() ||
 		int{yesNo.has_value()} + int{board.has_value()} + int{field.has_value()} + int{party.has_value()} + int{bag.has_value()} +
-			int{shopAt.has_value()} != 1) {
+			int{shopAt.has_value()} + int{!saveInfo.empty()} != 1) {
 		return fail("give --rom ROM (or PT_ROM), --picture OUT.ppm and one of --yes-no CURSOR, --board STYLE,PICTURE, "
 					"--field CURSOR, --party COUNT or --bag P,S,R");
 	}
@@ -260,6 +270,37 @@ int main(int argc, char **argv) {
 			text = apps::messagePicture((*bank)[(*message)[1]], 0, *font, *textArt);
 		}
 		drawn = apps::boardPicture(*boardArt, shown ? &*shown : nullptr, static_cast<std::uint8_t>(style), text, *textArt);
+	} else if (!saveInfo.empty()) {
+		if (saveInfo.size() < 4) {
+			return fail("--save-info takes ZONE,BADGES,HOURS,MINUTES[,SEEN]");
+		}
+		auto infoFile = banks->member(apps::kSaveInfoBank);
+		auto info = infoFile ? formats::readBank(*infoFile, font->glyphs.size()) : std::unexpected(infoFile.error());
+		auto placeFile = banks->member(apps::kPlaceBank);
+		auto names = placeFile ? formats::readBank(*placeFile, font->glyphs.size()) : std::unexpected(placeFile.error());
+		auto places = apps::placesOfZones(tree);
+		if (!info || !names || !places) {
+			return fail(!info ? info.error().message : !names ? names.error().message : places.error().message);
+		}
+		const auto zone = static_cast<std::size_t>(saveInfo[0]);
+		if (zone >= places->size() || (*places)[zone] >= names->size()) {
+			return fail("zone " + std::to_string(zone) + " has no place name");
+		}
+		apps::SaveInfo shown;
+		shown.place = charactersOf((*names)[(*places)[zone]]);
+		for (const char c : name.empty() ? std::string("AAAAAAA") : name) {
+			if (c < 'A' || c > 'Z') {
+				return fail("--name takes capitals A-Z");
+			}
+			shown.player.push_back(static_cast<std::uint16_t>(0x12B + (c - 'A')));  // text.md, Characters
+		}
+		shown.badges = static_cast<std::uint8_t>(saveInfo[1]);
+		shown.hours = static_cast<std::uint16_t>(saveInfo[2]);
+		shown.minutes = static_cast<std::uint8_t>(saveInfo[3]);
+		if (saveInfo.size() > 4) {
+			shown.seen = static_cast<std::uint16_t>(saveInfo[4]);
+		}
+		drawn = apps::saveInfoPicture(*art, *font, *info, shown);
 	} else if (field) {
 		using apps::FieldEntry;
 		std::vector<std::vector<std::uint16_t>> rows;

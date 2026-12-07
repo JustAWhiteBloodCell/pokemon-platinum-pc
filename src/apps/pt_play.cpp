@@ -576,6 +576,11 @@ int main(int argc, char **argv) {
 				// The field menu has the frame: the field waits.
 				confirm = false;
 				menuStepped = true;
+				if (menus->takeSave()) {
+					if (auto started = (*game)->startScript(apps::kSaveScript); !started) {
+						std::fprintf(stderr, "pt_play: %s\n", started.error().message.c_str());
+					}
+				}
 			} else if (auto stepped = (*game)->step(touring ? tour.next((*game)->state()) : input, std::exchange(confirm, false)); !stepped) {
 				std::fprintf(stderr, "pt_play: the rules failed; fix them and save: %s\n", stepped.error().message.c_str());
 				broken = true;

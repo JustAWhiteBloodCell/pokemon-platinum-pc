@@ -337,8 +337,28 @@ void drawnInPlay(const rom::Image &image) {
 	PT_CHECK(withName->step(**game, press(Action::Confirm)) && !withName->party() && withName->menu());
 	PT_CHECK(withName->step(**game, press(Action::Confirm)) && withName->party() == 0);
 	PT_CHECK(withName->step(**game, press(Action::Cancel)) && !withName->party() && withName->menu());
-	PT_CHECK(withName->step(**game, press(Action::Cancel)) && !withName->menu() && withName->sounds().empty());
+	// Save closes the menu and asks the caller for the save script (field-menus.md, Save).
+	for (int i = 0; i < 3; ++i) {
+		PT_CHECK(withName->step(**game, press(Action::Down)));
+	}
+	PT_CHECK(!withName->takeSave());
+	PT_CHECK(withName->step(**game, press(Action::Confirm)) && !withName->menu() &&
+			 withName->sounds() == Sounds{apps::kChoiceSound});
+	PT_CHECK(withName->takeSave() && !withName->takeSave());
 	withName->forget();
+	// The save prompt's window: 13 tiles and its frame across, 8 rows and its frame down, 2 more with the Pokédex
+	// row; Route 201's place byte names a place (its picture: tools/harness/menu_save.py).
+	auto infoFile = banks->member(apps::kSaveInfoBank);
+	auto info = infoFile && font ? formats::readBank(*infoFile, font->glyphs.size()) : std::unexpected(rom::Error{"bank 534"});
+	auto places = apps::placesOfZones(tree);
+	PT_CHECK(info && art && places && places->size() > 342 && (*places)[342] != 0);
+	if (info && art) {
+		apps::SaveInfo saved{{0x12B}, {0x12B}, 1, std::nullopt, 0, 13};
+		const render::Picture plain = apps::saveInfoPicture(*art, *font, *info, saved);
+		saved.seen = 12;
+		const render::Picture dex = apps::saveInfoPicture(*art, *font, *info, saved);
+		PT_CHECK(plain.extent.width == 120 && plain.extent.height == 80 && dex.extent.height == 96);
+	}
 }
 
 // A fade's level frame by frame, as the game's master brightness read in tools/harness/menu_fade.py.

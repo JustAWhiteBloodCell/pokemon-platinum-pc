@@ -47,7 +47,8 @@ open (not run).
 In play, `FieldMenus::step` opens it on X when the field is still (no battle, script, message, motion or scripted
 move); while it is open the field waits, as for a battle. It shows Pokémon when the party has a member; the Pokédex
 is never shown, as what tells the game the player has one is not read (O49). Exit, B and X close it; Pokémon opens the party screen
-and Bag the bag's screen ([pocket-screen.md](pocket-screen.md)); each other entry draws a plain window over the message box's place with our own words saying it is not there yet. The game's field
+and Bag the bag's screen ([pocket-screen.md](pocket-screen.md)); Save closes the menu and starts the save script
+(Save, below); each other entry draws a plain window over the message box's place with our own words saying it is not there yet. The game's field
 goes on behind its menu (its clock and generator); ours waits (O49). `field_menu_test` opens it over Route 201 with a
 party of one, moves to Bag, finds every opaque pixel of its picture in place, chooses Bag and closes it with B.
 
@@ -162,6 +163,30 @@ c × level / 16. Play draws it as the colour at alpha level / 16 over the whole 
 the menus, so a mix with the 8-bit colours that may differ from the DS's by one step of 31 (not compared). Nothing is
 drawn at level 0, and the colour stays after a fade out until a fade in. `field_menu_test` checks the twelve measured
 sequences and that a whole black fade over Route 201, the board and the YES/NO menu leaves every pixel black.
+
+## Save
+
+The field menu's SAVE runs common script 2005 (from where the explainer said to look; `likely` until the script's
+commands are confirmed one by one, game-scripts.md). Its lines are bank 213's; it opens the info window, asks YES/NO,
+writes the save with a clock in the message box, says the saved line with sound 0x61B, and closes the window. B
+counts as NO.
+
+The info window (`apps::saveInfoPicture`; `pt_menu --save-info`): a window 13 tiles wide and 8 rows high (10 with the
+Pokédex row) at tile (1, 1), in the YES/NO menu's frame and colours. Row 0 is bank 534 entry 0, the place's name in
+red: its colour command 1 picks the window's colours 3 and 4, and 255 (or 0) goes back to 1 and 2. The place's name is
+bank 433's entry named by the byte at +0x12 of the zone's header (`apps::placesOfZones`). Then rows 16 pixels apart:
+labels 1, 2, (3), 4 at x 0, and values 5, 6, (7), 8 ending at x 104, for the player's name (buffer 1), the badges
+(buffer 2), the Pokédex (buffer 3) and the time, hours and minutes in 2 digits (buffers 4 and 5).
+
+Evidence, `confirmed` by `tools/harness/menu_save.py` from `grass-jit.dst` (Route 201, no Pokédex, 0 badges, 0:13):
+the engine's window and the game's top screen agree at 5 bits a colour, 0 of 8,812 pixels differing. The harness also
+showed (screens and the sound hook, not kept): A on SAVE plays 0x5DC; the saving line with the clock lasts about 1,500
+frames on that state; then 0x61B and the saved line; A goes back to the field with the menu closed. The Pokédex row
+(it counts the species seen) is drawn but not compared: no state with a Pokédex was run.
+
+In play, Save closes the menu (`FieldMenus::takeSave`) and `pt_play` starts the script with `Game::startScript`. The
+script's commands 300, 301, 397-400, 600, 601, 705 and 706 are not in the runner yet, so in play it stops at the first
+of them with an error (O77).
 
 ## Not done
 

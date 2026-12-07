@@ -680,6 +680,17 @@ rom::Result<std::vector<std::uint16_t>> Game::shopStock() const {
 
 std::span<const std::uint8_t> Game::itemPockets() const { return wildWorld_->itemPockets; }
 
+rom::Result<void> Game::startScript(std::uint16_t number) {
+	if (!scripts_.contexts.empty() || wild_.battle) {
+		return std::unexpected(Error{"script " + std::to_string(number) + ": another script or a battle is on"});
+	}
+	if (auto started = script::start(scripts_, files_, formats::resolveScript(number, 0, 0)); !started) {
+		return std::unexpected(Error{"script " + std::to_string(number) + ": " + started.error().message});
+	}
+	scripts_.number = number;
+	return {};
+}
+
 rom::Result<bool> Game::buy(std::uint16_t item, std::uint16_t count) {
 	if (!scripts_.shop) {
 		return std::unexpected(Error{"no mart is open"});
