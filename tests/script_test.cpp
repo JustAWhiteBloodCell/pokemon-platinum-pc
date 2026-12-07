@@ -22,7 +22,7 @@ namespace cmd = formats::command;
 // Command ids of the meanings commands.cpp knows, as the scripts here use them.
 constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 18, setFlag = 30, clearFlag = 31, testFlag = 32,
 						setFlagAt = 35, testFlagAt = 37, add = 38, subtract = 39, setNumber = 40, copy = 41,
-						setValue = 42, showMessage = 44, waitPress = 49, closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, waitFade = 189, countDown = 3,
+						setValue = 42, showMessage = 44, waitPress = 49, waitKey = 48, closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, waitFade = 189, countDown = 3,
 						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, removePerson = 101, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, setFlagNamed = 34, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, hatchedCount = 410,
 						zoneNumber = 513, healMachine = 571, playCry = 76, holdPeople = 96, releasePeople = 97, facePlayer = 104,
 						bufferPlayerName = 205, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, getGender = 333, getStartedIndex = 228,
@@ -1510,6 +1510,24 @@ void bagTests() {
 		}
 		PT_CHECK(got == want && !s.contexts.empty());
 		PT_CHECK(script::step(s, commands, one(file), {}) && s.contexts.empty());
+	}
+	// 48 and 49: A or B ends the wait, in the step it comes; X does not (tools/harness/script_keywait.py).
+	for (const std::uint16_t c : {waitKey, waitPress}) {
+		for (const auto &[keys, ends] : {std::pair{script::pad::a, true}, {script::pad::b, true}, {script::pad::x, false},
+										 {script::pad::up, false}}) {
+			Builder f(1);
+			f.entry(0);
+			f.op(c).op(setNumber).u16(0x4000).u16(1).op(cmd::end);
+			const Blob file = f.done();
+			script::ScriptState s;
+			PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), {}));
+			PT_CHECK(s.contexts.size() == 1 && s.contexts[0].until == script::Until::Press);
+			script::Input in;
+			in.pressed = keys;
+			in.press = keys == script::pad::a;
+			PT_CHECK(script::step(s, commands, one(file), in) && s.contexts.empty() == ends);
+			PT_CHECK(script::variable(s, 0x4000) == (ends ? 1 : 0));
+		}
 	}
 	// 34: the cases tools/harness/script_flagvar.py ran; a number in the variable's place fails.
 	for (const std::uint16_t n : {std::uint16_t{1000}, std::uint16_t{0x4001}, std::uint16_t{0}}) {

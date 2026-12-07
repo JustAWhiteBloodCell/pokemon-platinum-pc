@@ -10,7 +10,7 @@ field state:
 
 - **Contexts**, one per running script: the file and entry it came from, the position in the file, a call stack of
   return positions (at most 19, as the game's own, `likely`), the last comparison result, and a wait: frames left,
-  then what else it waits for (nothing, the message to be out, a press of A, no one mid-step, a called script to end,
+  then what else it waits for (nothing, the message to be out, a press of A or B, no one mid-step, a called script to end,
   or every movement to end).
 - **Variables**: 288 saved variables (0x4000-0x411F) and 14 temporaries (0x8000-0x800D), shared by all contexts.
 - **Sounds** asked for and not yet taken (command 73), and **cries** by species (command 76).
@@ -75,10 +75,10 @@ world stays in Lua until the world it drives is C++.
 
 ## Coverage
 
-The meanings in C++ today: commands 2, 17, 18, 22, 26-32, 34, 35-42, 44, 49, 52, 73, 75, 76, 77, 78, 79, 96, 97, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 56, 3, 53, 57, 58, 59, 62, 105, 188, 189, 203, 204, 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 334, 347, 410, 445, 461, 513, 523, 566, 568, 571, 672, 674, 20, 21, 94, 95, 685 and 813. Command 73 asks for a sound: the
+The meanings in C++ today: commands 2, 17, 18, 22, 26-32, 34, 35-42, 44, 48, 49, 52, 73, 75, 76, 77, 78, 79, 96, 97, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 56, 3, 53, 57, 58, 59, 62, 105, 188, 189, 203, 204, 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 334, 347, 410, 445, 461, 513, 523, 566, 568, 571, 672, 674, 20, 21, 94, 95, 685 and 813. Command 73 asks for a sound: the
 number goes to `ScriptState::sounds`, saved with the state, for whoever plays sounds to take each frame. Command 44
-sets `ScriptState::message` to message *n* of the context's bank and waits until the message is out; 49 waits for a
-press; 52 closes the box (clears the message) and goes on. 96 sets `held` and waits until no one is mid-step (the
+sets `ScriptState::message` to message *n* of the context's bank and waits until the message is out; 48 and 49 wait for a
+press of A or B; 52 closes the box (clears the message) and goes on. 96 sets `held` and waits until no one is mid-step (the
 wait is `likely`, not yet run); 97 clears it. 76 puts a species in `ScriptState::cries`. 104 sets `turnToPlayer` and goes on; the field
 makes the turn (`FieldWorld::follow`). 205 marks buffer *n* as the player's name and 206 as the rival's; 333 copies `gender` into a
 variable; 228 puts `number` less 2999 (less 4999 from 5000) into a variable. 20 starts a common script (2000 or

@@ -216,11 +216,11 @@ pointer, `likely`, not run).
 `tests/gamescript_test.cpp` builds files in the test. With `PT_ROM` set, it also walks every command file of the ROM.
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
-Variables and flags, and 34, 20, 21, 44, 49, 52, 75, 76, 77, 78, 79, 94, 95, 96, 97, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 56, 3, 53, 57, 58, 59, 62, 105, 188, 189, 203, 204,
+Variables and flags, and 34, 20, 21, 44, 48, 49, 52, 75, 76, 77, 78, 79, 94, 95, 96, 97, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 56, 3, 53, 57, 58, 59, 62, 105, 188, 189, 203, 204,
 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 334, 347, 410, 445, 461, 513, 523, 566, 568, 571, 672, 674, 685 and 813. Run from a fresh state
 for up to 64 frames, with each movement counted done at once, each sound, fade, count down (3) and healing machine (571) over at once, each battle won at once, A pressed each step (so YES
-at every 62), no Pokémon in the party, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 2,783 end,
-877 stop at a command with no meaning yet (207 different commands), 1 at a 56 with no board, 394 at a
+at every 62), no Pokémon in the party, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 2,804 end,
+856 stop at a command with no meaning yet (207 different commands), 1 at a 56 with no board, 394 at a
 230 whose trainer has no line of that kind (the pass starts the trainers' shared routine with every trainer's number;
 trainers without such a line have scripts of their own, `guess`), 15 at movement actions 74, 71, 70, 67, 64 and 41, 1 at a 94 on object 0xF2, 1 at a 233 whose number names a trainer
 past the archive (event number 3927), 4 at a 568 of kind 6 or 9 (O60), and 3 still run. The commands that stop the most entries:
@@ -228,7 +228,6 @@ past the archive (event number 3927), 4 at a 568 of kind 6 or 9 (O60), and 3 sti
 | Command | Entries stopped |
 |---|---|
 | 824 | 27 |
-| 48 | 26 |
 | 55 | 25 |
 | 64 | 23 |
 | 328, 390 | 22 |
@@ -257,7 +256,8 @@ Two checks are exact, over every use, and make their rows `likely`:
 | Id | Operands | Static evidence | Reading |
 |---|---|---|---|
 | 44 | 1 byte | above | Show message *n* of the script's bank. `confirmed`: the byte, changed as the handler starts, is the third argument the text routine (overlay 5, 0x021DD444) receives (0, 2 and 3 tried), and the box drawn on the top screen is the same for the same byte and different for each. That the number indexes the bank stays `likely` (the count check above) |
-| 49 | none | Calls only the wait helper; follows 44 in 1,801 of 1,983 uses; 52 comes next | Wait for A. `confirmed`: in the mother's script 49 starts once her message is all out, nothing more runs over 300 frames with no press, and one press runs 52, 97 and the end. (44 itself waits through the message's pages: with no press it never finishes, and each page takes one press) |
+| 48 | none | | Wait for A or B, as 49 does. `confirmed` by `tools/harness/script_keywait.py`: with 48 after the mother's 73, nothing runs for 200 frames with no key; A or B held at frame 30 brings the next command at frame 32, as A does for 49; X, up and select do not end it. The explainer reads the wait as testing bits 0 and 1 of the newly pressed keys (`likely`) |
+| 49 | none | Calls only the wait helper; follows 44 in 1,801 of 1,983 uses; 52 comes next | Wait for A or B. `confirmed`: in the mother's script 49 starts once her message is all out, nothing more runs over 300 frames with no press, and one press runs 52, 97 and the end; B ends it as soon as A (`tools/harness/script_keywait.py`). (44 itself waits through the message's pages: with no press it never finishes, and each page takes one press) |
 | 52 | none | Follows 49 or 44 in 2,469 of 3,001 uses; 97 follows in 2,014. Calls two window routines | Close the message box. `confirmed`: with 52 replaced by an end in the script's copy in RAM, the box stays on the top screen after the script; with 97 replaced instead, it is gone |
 | 97 | none | Follows 52 in 2,014 of 2,622; the script ends next in 2,587. Calls one routine (0x02062C78) nothing else calls | Clear bit 0x40 (the bit 96 sets) on the records. `confirmed`: with 97 replaced by an end, the player's and the mother's records keep the bit after the script; with 52 replaced instead (so 97 does not run either) they keep it too, and as found both are clear. It does not touch the box |
 | 96 | none | Follows 73 in 1,494 of 1,733 uses; 104 next in 1,193. Waits | Set bit 0x40 in the flag word of the records, the player's and the mother's at least. `confirmed` by the 49-97 case: both are clear before talking and set from 96 until 97. What the bit does is open: the player walks with it set, by hand with no script and after a script that skipped 97; the player is kept still while a script runs by something else (the explainer points at the pad being read only while no script runs: `likely`, not yet run). Whether it stops people who walk about is not yet run |

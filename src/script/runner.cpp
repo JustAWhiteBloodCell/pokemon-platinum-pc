@@ -245,7 +245,7 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 		if (c.until == Until::MessageOut && !input.messageOut) {
 			continue;
 		}
-		if (c.until == Until::Press && !input.press) {
+		if (c.until == Until::Press && !input.press && (input.pressed & pad::b) == 0) {
 			continue;
 		}
 		if (c.until == Until::Still && !input.still) {

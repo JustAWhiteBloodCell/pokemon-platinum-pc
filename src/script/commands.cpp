@@ -18,6 +18,7 @@ inline constexpr std::uint16_t playSound = 73;
 inline constexpr std::uint16_t showMessage = 44;
 inline constexpr std::uint16_t playCry = 76;
 inline constexpr std::uint16_t waitPress = 49;
+inline constexpr std::uint16_t waitKey = 48;
 inline constexpr std::uint16_t closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, countDown = 3, changePlayer = 203, applyPlayer = 204,
 						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, removePerson = 101, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
 						waitFade = 189;
@@ -293,6 +294,11 @@ Commands Commands::engine() {
 		return Flow::Yield;
 	});
 	c.set(id::waitPress, [](Machine &m) -> Result<Flow> {
+		m.context().until = Until::Press;
+		return Flow::Yield;
+	});
+	// 48 waits as 49 does (game-scripts.md, Command 48).
+	c.set(id::waitKey, [](Machine &m) -> Result<Flow> {
 		m.context().until = Until::Press;
 		return Flow::Yield;
 	});

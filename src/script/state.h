@@ -33,7 +33,7 @@ inline constexpr std::size_t callDepth = 19;
 enum class Until : std::uint8_t {
 	Frames = 0,  // only its frame count
 	MessageOut = 1,  // the message box's text to be all out (command 44)
-	Press = 2,  // a press of A (command 49)
+	Press = 2,  // a press of A or B (commands 48 and 49)
 	Still = 3,  // the player and the people to have finished the steps they are taking (command 96)
 	Called = 4,  // the script it started to run command 21 (command 20)
 	Moved = 5,  // every movement started by command 94 to have ended (command 95)
