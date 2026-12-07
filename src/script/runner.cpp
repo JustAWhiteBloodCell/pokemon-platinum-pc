@@ -258,6 +258,10 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 		state.board->request = 0;
 		state.board->frames = 0;
 	}
+	state.soundTick = !state.soundTick;
+	if (state.soundTick && state.musicVolume.left > 0) {
+		--state.musicVolume.left;
+	}
 	if (state.fade && state.fade->elapsed < fadeFrames(*state.fade)) {
 		++state.fade->elapsed;
 	}
@@ -295,6 +299,14 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 			continue;
 		}
 		if (c.until == Until::Fade && state.fade && state.fade->elapsed < fadeFrames(*state.fade)) {
+			continue;
+		}
+		if (c.until == Until::Volume) {
+			// The game goes on 2 frames after the fade's last tick.
+			if (state.musicVolume.left == 0) {
+				c.wait = 1;
+				c.until = Until::Frames;
+			}
 			continue;
 		}
 		if (c.until == Until::Count) {

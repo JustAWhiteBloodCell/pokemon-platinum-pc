@@ -26,6 +26,7 @@ struct AudioCue {
 	std::vector<std::uint16_t> sounds;    // sequences started this step, in order
 	bool paused = false;                  // a jingle holds the field's music (78 until 79)
 	bool stopped = false;                 // a script stopped the field's music (81); a later `music` starts it anew
+	std::uint8_t volume = script::fullVolume;  // the field music's volume from the scripts (84 and 85), 0-127
 	bool operator==(const AudioCue &) const = default;
 };
 
@@ -91,6 +92,7 @@ private:
 	std::map<std::uint8_t, std::unique_ptr<Voice>> sounds_;  // by player
 	std::optional<std::uint16_t> music_;    // the field's music asked for last
 	bool paused_ = false;
+	std::uint8_t volume_ = script::fullVolume;
 	std::uint64_t fadeLeft_ = 0, fadeTotal_ = 0;  // in samples, while the field's music fades out
 	std::vector<std::int16_t> scratch_;
 };

@@ -21,7 +21,7 @@ inline constexpr std::uint16_t playCry = 76;
 inline constexpr std::uint16_t waitPress = 49;
 inline constexpr std::uint16_t waitKey = 48;
 inline constexpr std::uint16_t closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, countDown = 3, changePlayer = 203, applyPlayer = 204,
-						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, removePerson = 101, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, setTemplateFacing = 393, randomBelow = 439, showMessageBy = 45, anyVirus = 281, clearFlag961 = 354, moveWarp = 394, playOnPlayer7 = 87, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
+						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, removePerson = 101, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, setTemplateFacing = 393, randomBelow = 439, showMessageBy = 45, anyVirus = 281, clearFlag961 = 354, moveWarp = 394, playOnPlayer7 = 87, fadeMusic = 84, unfadeMusic = 85, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
 						waitFade = 189;
 inline constexpr std::uint16_t holdPeople = 96;
 inline constexpr std::uint16_t releasePeople = 97;
@@ -268,6 +268,33 @@ Commands Commands::engine() {
 		m.context().until = Until::Sound;
 		m.context().answer = (*length)->player;
 		return Flow::Yield;
+	});
+	// 84 and 85 (game-scripts.md, Commands 84 and 85): numbers read as they are; a fade already running is kept.
+	const auto fadeTo = [](Machine &m, std::uint16_t volume, std::uint16_t ticks) -> Result<Flow> {
+		if (volume > fullVolume) {
+			return fail(std::format("84 fades to volume {}, past {}", volume, fullVolume));
+		}
+		VolumeFade &f = m.state().musicVolume;
+		if (f.left == 0) {
+			f = VolumeFade{volumeNow(f), static_cast<std::uint8_t>(volume), ticks, ticks};
+		}
+		m.context().until = Until::Volume;
+		return Flow::Yield;
+	};
+	c.set(id::fadeMusic, [fadeTo](Machine &m) -> Result<Flow> {
+		auto volume = m.u16();
+		auto ticks = volume.and_then([&](std::uint16_t) { return m.u16(); });
+		if (!ticks) {
+			return std::unexpected(ticks.error());
+		}
+		return fadeTo(m, *volume, *ticks);
+	});
+	c.set(id::unfadeMusic, [fadeTo](Machine &m) -> Result<Flow> {
+		auto ticks = m.u16();
+		if (!ticks) {
+			return std::unexpected(ticks.error());
+		}
+		return fadeTo(m, fullVolume, *ticks);
 	});
 	// 87 (game-scripts.md, Command 87): its number is read as it is, never as a variable.
 	c.set(id::playOnPlayer7, [](Machine &m) -> Result<Flow> {

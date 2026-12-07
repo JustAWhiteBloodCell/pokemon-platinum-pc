@@ -65,6 +65,13 @@ void music2(const fs::Tree &tree, std::uint16_t first, std::uint16_t second) {
 	PT_CHECK(std::ranges::all_of(quiet, [](std::int16_t v) { return v == 0; }));
 	PT_CHECK(e->hear({first, 0, std::nullopt, {}}) && e->music() == first && e->render(begun));
 	PT_CHECK(fresh->hear({first, 0, std::nullopt, {}}) && fresh->render(start) && begun == start);
+	// The scripts' volume (84 and 85) scales the field's music: 0 is silent, and it plays on beneath.
+	auto f = apps::GameAudio::create(tree);
+	std::vector<std::int16_t> faded(second1), back(second1), along(second1);
+	apps::AudioCue silent{first, 0, std::nullopt, {}};
+	silent.volume = 0;
+	PT_CHECK(f && f->hear(silent) && f->render(faded) && std::ranges::all_of(faded, [](std::int16_t v) { return v == 0; }));
+	PT_CHECK(f->hear({first, 0, std::nullopt, {}}) && f->render(back) && fresh->render(along) && back == along);
 }
 
 void playersRom() {

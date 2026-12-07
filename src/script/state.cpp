@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 42;
+constexpr std::uint32_t kVersion = 43;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -301,6 +301,11 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 			put(out, e.place, 1);
 		}
 	}
+	put(out, s.musicVolume.from, 1);
+	put(out, s.musicVolume.to, 1);
+	put(out, s.musicVolume.ticks, 2);
+	put(out, s.musicVolume.left, 2);
+	put(out, s.soundTick ? 1 : 0, 1);
 	put(out, s.warpMoves.size(), 4);
 	for (const WarpMove &w : s.warpMoves) {
 		put(out, w.index, 2);
@@ -684,6 +689,16 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 			e.place = static_cast<std::uint8_t>(r.get(1));
 		}
 	}
+	s.musicVolume.from = static_cast<std::uint8_t>(r.get(1));
+	s.musicVolume.to = static_cast<std::uint8_t>(r.get(1));
+	s.musicVolume.ticks = static_cast<std::uint16_t>(r.get(2));
+	s.musicVolume.left = static_cast<std::uint16_t>(r.get(2));
+	const auto tick = r.get(1);
+	if (s.musicVolume.from > fullVolume || s.musicVolume.to > fullVolume || s.musicVolume.left > s.musicVolume.ticks ||
+		tick > 1) {
+		return fail("the script state has a bad volume fade");
+	}
+	s.soundTick = tick == 1;
 	const auto warpMoves = r.get(4);
 	if (warpMoves > kMostSounds) {
 		return fail(std::format("the script state has {} warp moves", warpMoves));

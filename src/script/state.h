@@ -50,6 +50,7 @@ enum class Until : std::uint8_t {
 	Menu = 16,  // the player to answer the choice menu (command 67)
 	Shop = 17,  // the shop 328 opened to close
 	Warp = 18,  // the field to make the warp 190 asked for
+	Volume = 19,  // the music's volume fade to be over (commands 84 and 85)
 };
 
 // A signboard (commands 54-57; game-scripts.md, Signboards): its style and picture, and the request posted to it.
@@ -186,6 +187,24 @@ inline constexpr std::uint32_t endless = 0xFFFFFFFF;
 // already is; 79 then 2 frames more for each count of 78's countdown.
 inline constexpr std::uint32_t soundTail = 2, quietSoundFrames = 3;
 inline constexpr std::uint8_t jingleCountdown = 15;
+
+// The current music's volume fade (game-scripts.md, Command 84): from and to (0-127), over `ticks` sound ticks, every
+// other frame, `left` of them still to come.
+struct VolumeFade {
+	std::uint8_t from = 127;
+	std::uint8_t to = 127;
+	std::uint16_t ticks = 0;
+	std::uint16_t left = 0;
+	bool operator==(const VolumeFade &) const = default;
+};
+inline constexpr std::uint8_t fullVolume = 127;
+// The volume now, moving in a straight line (a guess) from `from` to `to`.
+[[nodiscard]] constexpr std::uint8_t volumeNow(const VolumeFade &f) {
+	if (f.left == 0 || f.ticks == 0) {
+		return f.to;
+	}
+	return static_cast<std::uint8_t>(f.to + (f.from - f.to) * f.left / f.ticks);
+}
 
 // A change a script made to the bag: 123 gives `n` of the item, 124 takes them (game-scripts.md, Commands 123 and 124).
 struct ItemChange {
@@ -356,6 +375,10 @@ struct ScriptState {
 	bool musicPaused = false;
 	// The field music is stopped by 81, for whoever plays music, until the player is in another zone.
 	bool musicStopped = false;
+	// Set by 84 and 85, for whoever plays the music.
+	VolumeFade musicVolume;
+	// This step is a sound tick, which lowers `musicVolume.left`; ticks come on every other step.
+	bool soundTick = false;
 	// Save section 12's byte +0x9D, set by 674 with 135 or 136 (game-scripts.md, Command 674); no reader is known.
 	bool section12Mark = false;
 	// The list 461 writes (game-scripts.md, Command 461): up to four words, kind | parameter << 16, oldest first.
