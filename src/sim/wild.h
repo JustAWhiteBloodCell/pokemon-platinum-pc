@@ -55,6 +55,16 @@ struct World {
 
 enum class Outcome : std::uint8_t { Won = 1, Lost = 2, Ran = 4, Caught = 8 };
 
+// The PC's boxes (saves.md, Boxes): 18 boxes of 30 slots, numbered box by box.
+inline constexpr std::size_t boxSlots = 30, boxCount = 18, boxSlotCount = boxSlots * boxCount;
+
+// A catch the full party sent to a box: its slot and the Pokémon, until the game is saved.
+struct Boxed {
+	std::uint16_t slot = 0;
+	battle::Battler pokemon{};
+	bool operator==(const Boxed &) const = default;
+};
+
 // Everything of this part of the game that the simulation reads, saved with the rest of the state.
 struct State {
 	// The field's generator (0x021BFB14). Only the encounter's draws and the wild Pokémon's are made: the other draws
@@ -76,6 +86,9 @@ struct State {
 	std::uint8_t badges = 0;                  // a bit per badge (saves.md)
 	std::uint16_t respawn = homeRespawn;      // where a loss wakes the player (battle.md, Losing)
 	bag::Bag bag{};
+	std::uint8_t currentBox = 0;                 // the PC's box shown first
+	std::array<bool, boxSlotCount> boxFilled{};  // the slots that hold a Pokémon, the save's and `boxed`
+	std::vector<Boxed> boxed;                    // in the order caught
 	bool operator==(const State &) const = default;
 };
 
@@ -129,14 +142,16 @@ struct Choice {
 // whose catch rate is measured (battle::catchValue) in a wild battle, or an item that only restores HP (healing),
 // used on party member `member`, standing and hurt. Without `member`, an HP item is checked as far as it can be.
 // Refused with the reason: no battle, the battle waiting for a Switch, an item the bag does not hold, a ball in a
-// trainer battle, other items (O44), and a member it would not help.
+// trainer battle or with no room for a catch (catchInto), other items (O44), and a member it would not help.
 [[nodiscard]] Result<void> usable(const State &state, const World &world, std::uint16_t item,
                                   std::optional<std::uint8_t> member = {});
 // The player's fighter fainted and the foe stands: the battle waits for a Switch.
 [[nodiscard]] bool waiting(const State &state);
 
-// The caught `foe` as a party member: the player's trainer id, the total experience of its level, stages neutral,
-// no nickname. Refused: a full party (boxes are not played, O44), a species or growth rate the data does not have.
+// The caught `foe` as the player's: the trainer id, the total experience of its level, stages neutral, no nickname.
+// It joins the party, or with six there, goes to the first empty box slot from the current box on, wrapping after
+// the last, and that slot's box becomes the current box (saves.md, Boxes). Refused: a full party and every slot
+// filled, a species or growth rate the data does not have.
 [[nodiscard]] Result<void> catchInto(State &state, const World &world, const battle::Battler &foe);
 
 // Where a loss wakes the player: the respawn entry of `state.respawn`. Refused: an id outside 1-20.

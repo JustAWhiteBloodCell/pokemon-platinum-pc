@@ -367,6 +367,9 @@ void saveAndLoad() {
 	s.respawn = 7;
 	s.bag[0] = {{17, 21}, {17, 4}};
 	s.bag[7] = {{428, 1}};
+	s.currentBox = 5;
+	s.boxFilled[0] = s.boxFilled[539] = true;
+	s.boxed = {{539, s.party[0]}};
 	const auto bytes = wild::save(s);
 	auto back = wild::load(bytes);
 	PT_CHECK(back && *back == s);
@@ -384,10 +387,20 @@ void saveAndLoad() {
 	wild::State full;
 	full.bag[2].assign(formats::pocketSlots[2] + 1, {4, 1});  // one more than the Poké Balls pocket holds
 	PT_CHECK(!wild::load(wild::save(full)));
+	wild::State unfilled;
+	unfilled.boxed = {{4, {}}};  // a catch in a slot not marked filled
+	PT_CHECK(!wild::load(wild::save(unfilled)));
+	unfilled.boxFilled[4] = true;
+	PT_CHECK(wild::load(wild::save(unfilled)));
+	unfilled.boxed.push_back(unfilled.boxed[0]);
+	PT_CHECK(!wild::load(wild::save(unfilled)));
+	wild::State farBox;
+	farBox.currentBox = 18;
+	PT_CHECK(!wild::load(wild::save(farBox)));
 }
 
 // Balls from the bag (battle.md, Catching): usable's refusals, one ball taken a throw, and a catch that ends the battle
-// with the wild Pokémon in the party as the player's; a full party is refused.
+// with the wild Pokémon in the party as the player's, or in a box when the party is full.
 void catching() {
 	wild::World w = world();
 	w.battle.species[2].catchRate = 255;
@@ -433,10 +446,31 @@ void catching() {
 	auto reloaded = wild::load(wild::save(master));
 	PT_CHECK(reloaded && *reloaded == master);
 
+	// A full party sends the catch to the first empty slot from the current box on (saves.md, Boxes).
 	wild::State full = s;
 	full.party.assign(6, member(200, 60));
-	const wild::State fullBefore = full;
-	PT_CHECK(!wild::choose(full, w, {.kind = wild::Choice::Kind::Item, .item = battle::masterBall}) && full == fullBefore);
+	full.currentBox = 3;
+	full.boxFilled[90] = full.boxFilled[91] = full.boxFilled[93] = true;
+	PT_CHECK(wild::choose(full, w, {.kind = wild::Choice::Kind::Item, .item = battle::masterBall}));
+	PT_CHECK(full.party.size() == 6 && full.currentBox == 3 && full.boxFilled[92] && full.boxed.size() == 1 &&
+	         full.boxed[0].slot == 92 && full.boxed[0].pokemon == got);
+	reloaded = wild::load(wild::save(full));
+	PT_CHECK(reloaded && *reloaded == full);
+	// From the last box, full, it wraps to the first, which becomes the current box.
+	wild::State wraps = s;
+	wraps.party.assign(6, member(200, 60));
+	wraps.currentBox = 17;
+	std::fill(wraps.boxFilled.begin() + 17 * 30, wraps.boxFilled.end(), true);
+	PT_CHECK(wild::choose(wraps, w, {.kind = wild::Choice::Kind::Item, .item = battle::masterBall}));
+	PT_CHECK(wraps.currentBox == 0 && wraps.boxed.size() == 1 && wraps.boxed[0].slot == 0);
+	// No room anywhere: the ball is refused.
+	wild::State noRoom = s;
+	noRoom.party.assign(6, member(200, 60));
+	noRoom.boxFilled.fill(true);
+	const wild::State noRoomBefore = noRoom;
+	PT_CHECK(!wild::usable(noRoom, w, battle::masterBall));
+	PT_CHECK(!wild::choose(noRoom, w, {.kind = wild::Choice::Kind::Item, .item = battle::masterBall}) &&
+	         noRoom == noRoomBefore);
 
 	wild::State trainer = s;
 	trainer.battle->kind = battle::Kind::Trainer;

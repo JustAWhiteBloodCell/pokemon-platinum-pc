@@ -48,7 +48,7 @@ Result<battle::Battler> fighterOf(const battle::Battler &member, const World &wo
 }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'W', 'S'};
-constexpr std::uint32_t kVersion = 12;
+constexpr std::uint32_t kVersion = 13;
 
 void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes) {
 	for (int i = 0; i < bytes; ++i) {
@@ -297,6 +297,9 @@ Result<void> usable(const State &state, const World &world, std::uint16_t item, 
 		if (state.battle->kind == battle::Kind::Trainer) {
 			return fail("wild: a ball cannot be thrown at a trainer's Pokémon");
 		}
+		if (state.party.size() >= partyLimit && std::ranges::all_of(state.boxFilled, std::identity{})) {
+			return fail("wild: the party and every box are full: no room for a catch");
+		}
 		return {};
 	}
 	if (!healing(world, item, 1)) {
@@ -316,9 +319,17 @@ Result<void> usable(const State &state, const World &world, std::uint16_t item, 
 }
 
 Result<void> catchInto(State &state, const World &world, const battle::Battler &foe) {
-	constexpr std::size_t partyLimit = 6;
+	std::optional<std::size_t> slot;
 	if (state.party.size() >= partyLimit) {
-		return fail("wild: the party is full and boxes are not played (O44)");
+		for (std::size_t i = 0; i < boxSlotCount && !slot; ++i) {
+			const std::size_t at = (state.currentBox * boxSlots + i) % boxSlotCount;
+			if (!state.boxFilled[at]) {
+				slot = at;
+			}
+		}
+		if (!slot) {
+			return fail("wild: the party and every box are full");
+		}
 	}
 	if (foe.species == 0 || foe.species >= world.battle.species.size()) {
 		return fail(std::format("wild: no species {}", foe.species));
@@ -333,7 +344,13 @@ Result<void> catchInto(State &state, const World &world, const battle::Battler &
 	member.experience = world.battle.growth[rate][foe.level];
 	member.effort = {};
 	member.nickname = {};
-	state.party.push_back(member);
+	if (!slot) {
+		state.party.push_back(member);
+		return {};
+	}
+	state.boxFilled[*slot] = true;
+	state.boxed.push_back({static_cast<std::uint16_t>(*slot), member});
+	state.currentBox = static_cast<std::uint8_t>(*slot / boxSlots);
 	return {};
 }
 
@@ -564,6 +581,19 @@ std::vector<std::uint8_t> save(const State &s) {
 			put(out, slot.count, 2);
 		}
 	}
+	put(out, s.currentBox, 1);
+	for (std::size_t i = 0; i < boxSlotCount; i += 8) {
+		std::uint8_t bits = 0;
+		for (std::size_t k = 0; k < 8 && i + k < boxSlotCount; ++k) {
+			bits = static_cast<std::uint8_t>(bits | (s.boxFilled[i + k] ? 1u << k : 0u));
+		}
+		put(out, bits, 1);
+	}
+	put(out, s.boxed.size(), 2);
+	for (const Boxed &b : s.boxed) {
+		put(out, b.slot, 2);
+		battle::saveBattler(out, b.pokemon);
+	}
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -627,10 +657,37 @@ Result<State> load(std::span<const std::uint8_t> bytes) {
 			s.bag[p].push_back({item, static_cast<std::uint16_t>(r.get(2))});
 		}
 	}
+	s.currentBox = static_cast<std::uint8_t>(r.get(1));
+	for (std::size_t i = 0; i < boxSlotCount && !r.cut; i += 8) {
+		const auto bits = r.get(1);
+		for (std::size_t k = 0; k < 8 && i + k < boxSlotCount; ++k) {
+			s.boxFilled[i + k] = (bits >> k & 1u) != 0;
+		}
+	}
+	const auto boxed = r.get(2);
+	if (boxed > boxSlotCount) {
+		return fail("the wild state has more boxed catches than slots");
+	}
+	for (std::uint64_t i = 0; i < boxed && !r.cut; ++i) {
+		const auto slot = static_cast<std::uint16_t>(r.get(2));
+		if (r.cut) {
+			break;
+		}
+		auto b = battle::loadBattler(r.in, r.at);
+		if (!b) {
+			return std::unexpected(b.error());
+		}
+		if (slot >= boxSlotCount || !s.boxFilled[slot] ||
+		    std::ranges::any_of(s.boxed, [slot](const Boxed &o) { return o.slot == slot; })) {
+			return fail("the wild state has a boxed catch in a slot it does not fill, or two in one");
+		}
+		s.boxed.push_back({slot, *b});
+	}
 	if (r.cut || r.at != r.in.size()) {
 		return fail("the wild state is cut off or too long");
 	}
-	if (pinned > 1 || (last != 0 && last != 1 && last != 2 && last != 4 && last != 8) || (s.battle && s.fighting >= s.party.size()) || (s.trainer != 0 && !s.battle)) {
+	if (pinned > 1 || (last != 0 && last != 1 && last != 2 && last != 4 && last != 8) || (s.battle && s.fighting >= s.party.size()) || (s.trainer != 0 && !s.battle) ||
+	    s.currentBox >= boxCount) {
 		return fail("the wild state has a damaged field");
 	}
 	if (pinned == 1) {

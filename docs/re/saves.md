@@ -29,7 +29,7 @@ A half holds two blocks, one after the other:
 | Block | Offset in the half | Size | Holds |
 |---|---|---|---|
 | 0 | 0x00000 | 0xCF2C | The game's state: player, party, position, flags (below) |
-| 1 | 0x0CF2C | 0x121E4 | Probably the PC boxes (`guess`: empty in all three saves) |
+| 1 | 0x0CF2C | 0x121E4 | The PC boxes ([Boxes](#boxes)) |
 
 **Footer.** The last 0x14 bytes of each block:
 
@@ -143,6 +143,36 @@ starts with the Pokémon's name: up to 11 character codes, 0xFFFF after the last
 battler holds at +0x36; D starts with the trainer's name, the battler's +0x54. Not changed and seen again: no run
 writes them. The engine keeps both in the party's battlers, and the save's trainer id in `sim::wild::State`.
 
+## Boxes
+
+Block 1 holds the PC's boxes. In RAM it sits at 0x0228B0DC, right after block 0's copy (0x0227E1B0 + 0xCF2C), as
+the two blocks follow each other in a half. Offsets are from the block's start.
+
+| Offset | Size | Field | Confidence |
+|---|---|---|---|
+| 0x0000 | 4 | The current box, 0-17 | `confirmed` (runs b2, b3) |
+| 0x0004 + box × 0xFF0 + slot × 0x88 | 0x88 | Box `box` (0-17), slot `slot` (0-29): a [party entry](#party-entry)'s first 0x88 bytes, the same personality, checksum and four encrypted sections, without the battle values | `confirmed` (runs b1-b3) |
+| 0x121B4 | | Probably the boxes' wallpapers | `guess` (not read) |
+
+An empty slot is all zeros, as in every save seen. The 18 × 0xFF0 bytes leave 0x1C after each box's 30 entries
+(their meaning is not read).
+
+**Where a catch goes.** With six in the party, a caught Pokémon goes to the first empty slot, searching from the
+current box's first slot on and from box 17 on to box 0, and the box it goes to becomes the current box. Runs from
+`balls-wild-interp.dst` (`.harness/work/box0.py`): the party copies in RAM made six (0x0227E250 and its count), boxes
+filled by writing entries in RAM, a Poké Ball thrown at the wild Pokémon, which is caught, and RAM read after the
+screens that follow:
+
+| Run | Before | Found |
+|---|---|---|
+| b1 | current box 0, all empty | The Pokémon's personality at 0x0228B0E0 (box 0, slot 0) and nowhere else in the party; its sections decrypt with the checksum right, D +0x1C = 4 (the Poké Ball, [battle.md](battle.md#catching)) |
+| b2 | current box 3, slots 0 and 1 filled | Box 3, slot 2 (0x0228E1C0); current box 3 |
+| b3 | current box 17, all 30 filled | Box 0, slot 0; current box 0 |
+
+Not run: every slot filled (the engine refuses the ball), a box other than the current one with room but the current
+one full apart from b3's wrap, and a save written by the game with a boxed Pokémon in it. The reader takes the file's
+block 1 to be laid out as its RAM copy, as block 0 is (`likely`).
+
 ## Proof by the game
 
 `tools/harness/save_edit.py` writes fields of a block and fixes its CRC; `tools/harness/save_boot.py` boots with a
@@ -207,7 +237,7 @@ tile when only the tile changes (writeSave sets both, as in t5), and the other f
 ## The reader
 
 `src/formats/save.cpp` reads a chip image or a `.dsv`: both blocks of each half with their footers and CRCs, block
-0's fields above (the player's and the rival's names, the gender, the saved variables and flags among them), the bag's pockets without their empty slots, and party entries decrypted and checked against their checksum. `PartyMember::section` undoes the order, and `species`, `move` and `pp` read A and B; `tests/save_test.cpp` lays all 32 index values out and reads them back.
+0's fields above (the player's and the rival's names, the gender, the saved variables and flags among them), the bag's pockets without their empty slots, and party entries decrypted and checked against their checksum; from block 1, the current box and every box slot, checked the same way, and `writeSave` writes them back. `PartyMember::section` undoes the order, and `species`, `move` and `pp` read A and B; `tests/save_test.cpp` lays all 32 index values out and reads them back.
 It reads the half whose two blocks are valid; when both are, the one with the larger first footer word, which
 assumes that word counts saves (`guess`). `tests/save_test.cpp` runs it on synthetic chips; with `PT_SAVE` set to a
 `.dsv`, on that too. On the five harness saves: the three first saves and p3e read with the zone and tile RAM shows,

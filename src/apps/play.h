@@ -58,6 +58,8 @@ struct PlayOptions {
 	bool infected = false;
 	std::uint16_t respawn = sim::wild::homeRespawn;         // where a lost battle wakes the player
 	std::array<std::vector<formats::ItemSlot>, formats::pocketCount> bag{};
+	std::uint8_t currentBox = 0;                            // the PC's, from the save
+	std::array<bool, sim::wild::boxSlotCount> boxFilled{};  // the PC's slots that hold a Pokémon, from the save
 	// The game's clock: the hour picks the wild species, and only 12 is measured (sim::grassStep).
 	std::uint8_t hour = 12;
 	// The field generator's state at the start. The game's is not known (O39).

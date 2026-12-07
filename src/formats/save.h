@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <optional>
 #include <cstdint>
 #include <utility>
 #include <vector>
@@ -115,6 +116,16 @@ struct ItemSlot {
 	bool operator==(const ItemSlot &) const = default;
 };
 
+// The PC's boxes, block 1 (saves.md, Boxes): the current box (u32) at +0, then 18 boxes of 30 entries of 0x88 bytes,
+// a party entry without its battle values, from +4, a box every 0xFF0 bytes.
+inline constexpr std::size_t boxCount = 18, boxSlots = 30, boxEntrySize = 0x88;
+inline constexpr std::size_t currentBoxAt = 0, boxesAt = 4, boxStride = 0xFF0;
+
+// One 136-byte box entry, as readPartyMember with its battle values all 0. Refuses as readPartyMember does.
+Result<PartyMember> readBoxMember(Bytes entry);
+// The entry's 136 bytes, encrypted, as writePartyMember's first 136.
+std::array<std::uint8_t, boxEntrySize> writeBoxMember(const PartyMember &m);
+
 // One 236-byte party entry. Refuses an entry whose decrypted sections do not sum to its checksum.
 Result<PartyMember> readPartyMember(Bytes entry);
 // The entry's 236 bytes, encrypted, with the checksum made again from the sections.
@@ -138,6 +149,9 @@ struct Save {
 	std::array<std::uint8_t, savedFlagBytes> flags{};            // flag n at bit n % 8 of byte n / 8
 	// Each pocket's slots in order, without the empty ones (item 0).
 	std::array<std::vector<ItemSlot>, pocketCount> pockets{};
+	// The PC's current box and every box slot, box by box; an all-zero slot, or one whose species is 0, is empty.
+	std::uint32_t currentBox = 0;
+	std::vector<std::optional<PartyMember>> boxes = std::vector<std::optional<PartyMember>>(boxCount * boxSlots);
 
 	const std::vector<ItemSlot> &pocket(Pocket p) const { return pockets[static_cast<std::size_t>(p)]; }
 	// How many of `item` the bag holds, over every pocket.
@@ -158,7 +172,8 @@ Result<Save> readSave(Bytes file);
 // the other half, block 0's fields above are written there from `s`, both footers' first words go up by one and both
 // CRCs are made again. Bytes `s` does not hold are kept from `base`, and so is DeSmuME's footer. When the zone or the
 // tile changes, the location tile (0x1288, 0x128C) is set to the tile, so that the map loads around the player.
-// Refuses a party of more than six and a pocket with more items than its slots.
+// Block 1's current box and box slots are written from `s` too. Refuses a party of more than six, a pocket with more
+// items than its slots, a current box past the last and a box list of another length.
 Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s);
 
 }  // namespace pt::formats

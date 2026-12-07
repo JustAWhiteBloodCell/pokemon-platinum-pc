@@ -135,6 +135,24 @@ std::array<std::uint8_t, partyEntrySize> writePartyMember(const PartyMember &m) 
 	return e;
 }
 
+Result<PartyMember> readBoxMember(Bytes entry) {
+	if (entry.size() != boxEntrySize)
+		return fail(std::format("save: a box entry of {} bytes, not {}", entry.size(), boxEntrySize));
+	std::array<std::uint8_t, partyEntrySize> whole{};
+	std::copy(entry.begin(), entry.end(), whole.begin());
+	auto m = readPartyMember(whole);
+	if (m)
+		m->battle.fill(0);
+	return m;
+}
+
+std::array<std::uint8_t, boxEntrySize> writeBoxMember(const PartyMember &m) {
+	const auto whole = writePartyMember(m);
+	std::array<std::uint8_t, boxEntrySize> e{};
+	std::copy_n(whole.begin(), boxEntrySize, e.begin());
+	return e;
+}
+
 Result<Save> readSave(Bytes file) {
 	if (file.size() != saveChipSize && file.size() != saveChipSize + desmumeFooterSize)
 		return fail(std::format("save: {} bytes, not a chip of {:#x} (or that and DeSmuME's {} more)", file.size(),
@@ -194,6 +212,23 @@ Result<Save> readSave(Bytes file) {
 		s.variables[i] = le16(b, variablesAt + 2 * i);
 	for (std::size_t i = 0; i < s.flags.size(); ++i)
 		s.flags[i] = b[flagsAt + i];
+	Bytes storage = chip.subspan(s.half * saveHalfSize + saveBlockOffset[1], saveBlockSize[1] - saveFooterSize);
+	s.currentBox = le32(storage, currentBoxAt);
+	if (s.currentBox >= boxCount)
+		return fail(std::format("save: the current box is {}, past the last", s.currentBox));
+	for (std::size_t i = 0; i < s.boxes.size(); ++i) {
+		const std::size_t at = boxesAt + boxStride * (i / boxSlots) + boxEntrySize * (i % boxSlots);
+		if (!fits(storage, at, boxEntrySize))
+			return fail("save: the boxes run past block 1");
+		const Bytes e = storage.subspan(at, boxEntrySize);
+		if (std::all_of(e.begin(), e.end(), [](std::uint8_t v) { return v == 0; }))
+			continue;
+		auto m = readBoxMember(e);
+		if (!m)
+			return fail(std::format("box {} slot {}: {}", i / boxSlots, i % boxSlots, m.error().message));
+		if (m->species() != 0)
+			s.boxes[i] = *m;
+	}
 	return s;
 }
 
@@ -207,6 +242,9 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 		if (s.pockets[p].size() > pocketSlots[p])
 			return fail(std::format("save: pocket {} holds {} items, it has {} slots", p, s.pockets[p].size(),
 			                        pocketSlots[p]));
+	if (s.currentBox >= boxCount || s.boxes.size() != boxCount * boxSlots)
+		return fail(std::format("save: current box {} of {} boxes and {} box slots cannot be written", s.currentBox,
+		                        boxCount, s.boxes.size()));
 
 	std::vector<std::uint8_t> out(base.begin(), base.end());
 	const std::size_t from = old->half * saveHalfSize, to = (1 - old->half) * saveHalfSize;
@@ -247,6 +285,16 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 		put16(b + variablesAt + 2 * i, s.variables[i]);
 	std::copy(s.flags.begin(), s.flags.end(), b + flagsAt);
 
+	std::uint8_t *storage = b + saveBlockOffset[1];
+	put32(storage + currentBoxAt, s.currentBox);
+	for (std::size_t i = 0; i < s.boxes.size(); ++i) {
+		std::uint8_t *at = storage + boxesAt + boxStride * (i / boxSlots) + boxEntrySize * (i % boxSlots);
+		std::fill_n(at, boxEntrySize, 0);
+		if (s.boxes[i]) {
+			const auto e = writeBoxMember(*s.boxes[i]);
+			std::copy(e.begin(), e.end(), at);
+		}
+	}
 	for (std::size_t id = 0; id < 2; ++id) {
 		std::uint8_t *block = b + saveBlockOffset[id];
 		const std::size_t at = saveBlockSize[id] - saveFooterSize;

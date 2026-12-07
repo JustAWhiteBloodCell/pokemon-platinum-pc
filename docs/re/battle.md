@@ -405,7 +405,7 @@ held species 396, HP 6 of 13, the wild battler's personality, IVs and PP, the pl
 experience 9 (the level-2 total of its growth table), no effort values and its species' name in section C
 (`confirmed` for those fields, one run). Section D's bytes after the trainer's name differ from the player's own
 entry where the ball and the place met are expected (`guess`: not decoded). No experience is given for a catch.
-Where a catch goes when the party is full is not measured (a box, [saves.md](saves.md)); the engine refuses it (O44).
+With six in the party, the catch goes to a PC box ([saves.md](saves.md#boxes)); `sim::wild::catchInto` places it there, and refuses a ball when every slot is full.
 
 **Replay** (`confirmed`). `battle_turns.py` throws a ball on every turn in 30 cases from `balls-wild-interp.dst`
 (`battle_turns.py state ROM`: `two-wild-interp.dst` with 30 of each ball in the bag), the player at 200 HP: 16 with
