@@ -353,6 +353,23 @@ CASES.update({
 	                            {**LONG, (1, 0x0C): u16(33) + u16(WRAP), (1, 0x2C): bytes([30, 30])}) for k in range(6)},
 })
 
+# Stat drops by chance, effects 68-73: Rock Tomb (317, speed, chance 100), Acid (51, special defence, 10) and Iron Tail
+# (231, defence, 30) for the player against the wild Starly with Tackle in both slots; Mud-Slap (189, accuracy, 100)
+# for the Starly beside Tackle, down to stage 0; Mud-Slap and Rock Tomb for the trainer's Pokémon beside Tackle. 300 HP.
+ROCK_TOMB, ACID, IRON_TAIL, MUD_SLAP = 317, 51, 231, 189
+CASES.update({
+	**{f"drop-{name}-player{k}": Case(WILD, (base + 0x2A3B4C1 * k) & 0xFFFFFFFF, None, 6,
+	                                  {**SOLID, **player_move(move), **FOE_TACKLE})
+	   for name, move, base, count in (("rock", ROCK_TOMB, 0x8E800000, 6), ("acid", ACID, 0x8F800000, 4),
+	                                   ("iron", IRON_TAIL, 0x90800000, 4)) for k in range(count)},
+	**{f"drop-mud-enemy{k}": Case(WILD, (0x91800000 + 0x3B4C5D3 * k) & 0xFFFFFFFF, None, 8,
+	                              {**SOLID, (1, 0x0C): u16(33) + u16(MUD_SLAP), (1, 0x2C): bytes([30, 30])})
+	   for k in range(6)},
+	**{f"drop-{name}-trainer{k}": Case(TRAINER, (base + 0x4C5D6E5 * k) & 0xFFFFFFFF, None, 6,
+	                                   {**SOLID, (1, 0x0C): u16(33) + u16(move), (1, 0x2C): bytes([30, 30])})
+	   for k in range(6) for name, move, base in (("mud", MUD_SLAP, 0x92800000), ("rock", ROCK_TOMB, 0x93800000))},
+})
+
 # The trainer's party in RAM (two copies; the count is the word before each), in battle-jit.dst.
 TRAINER_PARTIES = (0x022A94D4, 0x022C9FF8)
 ENTRY = 236

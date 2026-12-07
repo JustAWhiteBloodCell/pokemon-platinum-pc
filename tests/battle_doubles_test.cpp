@@ -193,8 +193,9 @@ void turns() {
 	two.battlers[1].hp = two.battlers[2].hp = two.battlers[3].hp = 0;
 	PT_CHECK(!step(two, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
 	DoubleState speed = four(30, 20, 10, 5, 3);
-	speed.battlers[3].stages[Speed] = 5;
-	PT_CHECK(!step(speed, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
+	speed.battlers[0].stages[Speed] = 0;  // 30 × 10 / 40 = 7: after battler 2's 10 (battle.md, Stages)
+	auto slowed = step(speed, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+	PT_CHECK(slowed && slowed->actions.size() == 4 && slowed->actions[2].battler == 0);
 
 	DoubleState last = four(30, 20, 10, 5, 3);  // the last foe falls: over
 	last.battlers[3].hp = 0;
@@ -424,7 +425,7 @@ void gamesTurns() {
 		return;
 	std::size_t played = 0, same = 0, refused = 0, levels = 0, choices = 0, retargets = 0, spread = 0, misses = 0, criticals = 0,
 	            faints = 0, threes = 0, replacements = 0,
-	            paralyses = 0, fullyParalysed = 0, confused = 0, hurt = 0, drains = 0, flinches = 0, statuses = 0, residuals = 0, squeezes = 0;
+	            paralyses = 0, fullyParalysed = 0, confused = 0, hurt = 0, drains = 0, flinches = 0, statuses = 0, residuals = 0, squeezes = 0, drops = 0;
 	for (const Recorded &r : readRecord(path)) {
 		if (r.name.starts_with("natural"))
 			continue;  // their moves have effects the engine does not play
@@ -501,6 +502,7 @@ void gamesTurns() {
 				confused += a.confusedTarget;
 				drains += a.drained > 0;
 				statuses += a.statusTarget;
+				drops += a.lowered;
 			}
 			for (std::uint16_t lost : t->residual)
 				residuals += lost > 0;
@@ -520,9 +522,9 @@ void gamesTurns() {
 	std::printf("battle_doubles_test: %zu of %zu recorded turns the same, %zu refused; %zu levels gained, "
 	            "%zu enemy choices, %zu "
 	            "retargets, %zu spread hits, %zu misses, %zu critical hits, %zu faints, %zu turns with a battler down, "
-	            "%zu replacements, %zu paralysed, %zu fully paralysed, %zu confused, %zu hurt in confusion, %zu drains, %zu flinch chances passed, %zu burned or poisoned, %zu losses to poison or a burn, %zu to a trap\n",
+	            "%zu replacements, %zu paralysed, %zu fully paralysed, %zu confused, %zu hurt in confusion, %zu drains, %zu flinch chances passed, %zu burned or poisoned, %zu losses to poison or a burn, %zu to a trap, %zu stat drops by chance\n",
 	            same, played, refused, levels, choices, retargets, spread, misses, criticals, faints, threes,
-	            replacements, paralyses, fullyParalysed, confused, hurt, drains, flinches, statuses, residuals, squeezes);
+	            replacements, paralyses, fullyParalysed, confused, hurt, drains, flinches, statuses, residuals, squeezes, drops);
 	PT_CHECK(played > 0 && same == played);
 }
 

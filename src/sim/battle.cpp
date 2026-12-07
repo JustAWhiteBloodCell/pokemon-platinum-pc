@@ -87,7 +87,8 @@ std::optional<StatChange> statChange(const Move &m) {
 bool damaging(const Move &m) {
 	return (m.effect == plainDamage || m.effect == priorityDamage || m.effect == paralysisChance ||
 	        m.effect == confusionChance || m.effect == drain || m.effect == flinchChance || m.effect == recoil || m.effect == neverMiss || m.effect == poisonChance ||
-	        m.effect == burnChance || m.effect == burnAndThaw || m.effect == stomp || m.effect == trap) &&
+	        m.effect == burnChance || m.effect == burnAndThaw || m.effect == stomp || m.effect == trap ||
+	        (m.effect >= lowerChanceFirst && m.effect <= lowerChanceLast)) &&
 	       m.kind != 2 &&
 	       m.power > 0;
 }
@@ -187,6 +188,29 @@ Result<bool> chanceToFlinch(Lcg &rng, const Battler &user, const Battler &target
 	}
 	// The draw of a paralysis chance, 0x022538B3 (battle.md, Flinching).
 	return rng.next() % 100 < move.effectChance && target.hp > 0;
+}
+
+Result<bool> chanceToLower(Lcg &rng, const Battler &user, Battler &target, const Move &move) {
+	constexpr std::uint8_t sereneGrace = 32, shieldDust = 19;
+	if (user.ability == sereneGrace || target.ability == shieldDust) {
+		return fail(std::format("battle: a stat-drop chance with ability {} or {} is not measured", user.ability,
+		                        target.ability));
+	}
+	constexpr std::array<Stage, 6> stages{Attack, Defence, Speed, SpAttack, SpDefence, Accuracy};
+	const Stage stage = stages[static_cast<std::size_t>(move.effect - lowerChanceFirst)];
+	// The draw of a paralysis chance, 0x022538B3, before the target's HP is checked (battle.md, Stat drops by chance).
+	if (rng.next() % 100 >= move.effectChance || target.hp == 0) {
+		return false;
+	}
+	auto kept = keptByAbility(target, stage);
+	if (!kept) {
+		return std::unexpected(kept.error());
+	}
+	if (*kept || target.stages[stage] == 0) {
+		return false;
+	}
+	--target.stages[stage];
+	return true;
 }
 
 Result<bool> chanceToBurnOrPoison(Lcg &rng, Battler &user, Battler &target, const Move &move) {
@@ -667,6 +691,16 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 				return std::unexpected(statusNow.error());
 			}
 			a.statusTarget = *statusNow;
+		}
+		if (m.effect >= lowerChanceFirst && m.effect <= lowerChanceLast && a.hit) {
+			if (immune) {
+				return fail(std::format("battle: move {} on a target its type cannot touch is not measured", a.move));
+			}
+			auto loweredNow = chanceToLower(state.rng, self, target, m);
+			if (!loweredNow) {
+				return std::unexpected(loweredNow.error());
+			}
+			a.lowered = *loweredNow;
 		}
 		if (m.effect == trap && a.hit) {
 			if (immune) {
@@ -1958,6 +1992,9 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 		}
 		if (e == neverMiss && (flags & ~0xA3u) != 0) {
 			return fail("battle: the trainer AI with a move of effect 17 under flags past 0, 1, 5 and 7 is not measured");
+		}
+		if (e == lowerChanceFirst + 2 && (flags >> 2 & 1) != 0) {
+			return fail("battle: trainer AI flag 2 with a speed-drop chance (effect 70) is not measured");
 		}
 		if ((*m)->effect == drain && (flags >> 2 & 1) != 0 && typeScore((*m)->type, target.types, data.types, 40) <= 20) {
 			return fail("battle: trainer AI flag 2 with a resisted drain move is not measured");

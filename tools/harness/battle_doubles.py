@@ -176,6 +176,17 @@ CASES.update({
 	**{f"wrap-foes{k}": Case((0x6C000000 + 0x30516A1 * k) & 0xFFFFFFFF, 5,
 	                         {**PLAYER, **moves(1, 33, BIND), **moves(3, WRAP, 33), **SOLID}) for k in range(6)},
 })
+# Stat drops by chance, effects 68-73: Muddy Water (330, accuracy, chance 30, both foes) and Rock Tomb (317, speed,
+# 100) for the player battlers against the foes with Tackle and Growl or Leer; Mud-Slap (189, accuracy, 100) and
+# Bubble (145, speed, 10, both foes) for the foes beside Tackle. 300 HP, five turns.
+MUDDY_WATER, ROCK_TOMB, MUD_SLAP, BUBBLE = 330, 317, 189, 145
+CASES.update({
+	**{f"drop-player{k}": Case((0x6E000000 + 0x2F4051F * k) & 0xFFFFFFFF, 5,
+	                           {**moves(0, MUDDY_WATER, MUDDY_WATER), **moves(2, ROCK_TOMB, ROCK_TOMB), **PLAIN_FOES,
+	                            **SOLID}) for k in range(6)},
+	**{f"drop-foes{k}": Case((0x6F000000 + 0x30516A1 * k) & 0xFFFFFFFF, 5,
+	                         {**PLAYER, **moves(1, 33, MUD_SLAP), **moves(3, BUBBLE, 33), **SOLID}) for k in range(6)},
+})
 # A move that reaches both foes: Swift (129) for both player battlers against the foes with Tackle and Growl or Leer,
 # and for the foes beside Tackle. 300 HP, five turns.
 SWIFT = 129

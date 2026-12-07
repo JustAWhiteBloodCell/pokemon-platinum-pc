@@ -45,6 +45,9 @@ inline constexpr std::uint16_t stomp = 150;            // the effect: damage, th
 inline constexpr std::uint16_t trap = 42;              // the effect: damage, then the target is held (Wrap, Bind)
 inline constexpr std::uint32_t trapTurns = 0xE000;     // the condition word's trap counter (battle.md, Wrap and Bind)
 enum Stage : std::uint8_t { Hp = 0, Attack, Defence, Speed, SpAttack, SpDefence, Accuracy, Evasion };
+// Effects 68-73: damage, then the record's chance to lower one of the target's stages by 1 (battle.md, Stat drops by
+// chance), in the order attack, defence, speed, special attack, special defence, accuracy.
+inline constexpr std::uint16_t lowerChanceFirst = 68, lowerChanceLast = 73;
 
 // The fields of a battler the turn reads and writes, as the game keeps them (battle.md, "Battlers").
 struct Battler {
@@ -124,6 +127,7 @@ struct Action {
 	bool confusedTarget = false;   // the move confused the target
 	std::uint16_t drained = 0;     // HP the user regained (battle.md, Drain)
 	bool statusTarget = false;     // the target fell asleep, was paralysed by a status move, burned or poisoned
+	bool lowered = false;          // the move's chance lowered one of the target's stages
 	std::uint8_t strikes = 0;      // the strikes that landed, for a multi-hit move
 	std::uint16_t recoiled = 0;    // HP the user lost to recoil (battle.md, Recoil)
 	bool operator==(const Action &) const = default;
@@ -305,6 +309,10 @@ struct StatChange {
 // A confusion-chance move's draw after it hits (battle.md, Confusion): true when it confused the target.
 [[nodiscard]] Result<bool> chanceToConfuse(Lcg &rng, const Battler &user, Battler &target, const formats::move::Move &move);
 // A burn or poison chance's draw after a hit, and the status it gives (battle.md, Burn and poison).
+// A stat-drop chance after a hit (battle.md, Stat drops by chance): one draw, then the stage falls by 1 unless the
+// target is down, at stage 0, or kept by Keen Eye. Refused: the abilities that change or block it, until measured.
+[[nodiscard]] Result<bool> chanceToLower(Lcg &rng, const Battler &user, Battler &target,
+                                        const formats::move::Move &move);
 [[nodiscard]] Result<bool> chanceToBurnOrPoison(Lcg &rng, Battler &user, Battler &target,
                                                const formats::move::Move &move);
 // The HP poison or a burn takes at the turn's end: an eighth of the maximum, at least 1; 0 without them.

@@ -50,6 +50,7 @@ struct Action {
 	bool confusedTarget = false;   // the move's chance confused the target
 	std::uint16_t drained = 0;     // HP the user regained (battle.md, Drain)
 	bool statusTarget = false;     // the move's chance burned or poisoned the target
+	bool lowered = false;          // the move's chance lowered one of the target's stages
 	bool operator==(const Action &) const = default;
 };
 
@@ -86,7 +87,7 @@ struct Turn {
 // opening draws, each standing battler's move, and the closing draws. With a player battler down and `reserves` left,
 // the turn stops after two more sorts with that battler `replacing`, and replace plays the rest. When a foe faints,
 // each standing player battler gets its share of the experience at once (battle::gain, shared between them), so a
-// level-up changes the moves after it. Refused: a move effect not played, a speed stage, a held item, an aim at the
+// level-up changes the moves after it. Refused: a move effect not played, a held item, an aim at the
 // ally, three battlers down, a move with no effect on its target, a replacement waiting, both player battlers down with
 // a reserve left, and what battle::gain refuses. A refused turn changes nothing.
 [[nodiscard]] Result<Turn> step(DoubleState &state, const TurnInput &input, const Data &data);

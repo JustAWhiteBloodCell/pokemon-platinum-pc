@@ -136,6 +136,13 @@ Result<void> hitOne(DoubleState &s, std::uint8_t who, std::uint8_t target, const
 			}
 			a.statusTarget = *statusNow;
 		}
+		if (m.effect >= lowerChanceFirst && m.effect <= lowerChanceLast) {
+			auto loweredNow = chanceToLower(s.rng, self, foe, m);
+			if (!loweredNow) {
+				return std::unexpected(loweredNow.error());
+			}
+			a.lowered = *loweredNow;
+		}
 		if (m.effect == trap && (foe.condition & trapTurns) == 0) {
 			hold(s.rng, foe);
 			if ((foe.condition & trapTurns) != 0) {
@@ -427,9 +434,6 @@ Result<Turn> step(DoubleState &live, const TurnInput &input, const Data &data) {
 		}
 		if (x.item != 0) {
 			return fail(std::format("doubles: battler {} holds an item, not measured", b));
-		}
-		if (x.stages[Speed] != neutralStage) {
-			return fail(std::format("doubles: battler {} has a speed stage, not measured", b));
 		}
 		constexpr std::uint8_t quickFeet = 95, magicGuard = 98;
 		if ((x.status & ~(paralysed | poisoned | burned)) != 0 || (x.status != 0 && (x.ability == quickFeet || x.ability == magicGuard))) {

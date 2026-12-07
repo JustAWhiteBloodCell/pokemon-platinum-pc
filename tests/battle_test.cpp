@@ -695,6 +695,41 @@ void burnAndPoison() {
 	PT_CHECK(spread && *spread == base * 3 / 4 + 2 && burnedSpread && *burnedSpread == base / 2 * 3 / 4 + 2);
 }
 
+// Stat drops by chance (battle.md, Stat drops by chance): one draw after a hit, below the chance lowers the effect's
+// stage by 1; none at stage 0, on a fallen target, or Keen Eye's accuracy; Clear Body is refused.
+void dropsByChance() {
+	Move acid = mv(72, 1, 40, 3, 100);
+	acid.effectChance = 10;
+	int drops = 0;
+	for (std::uint32_t seed = 0; seed < 200; ++seed) {
+		Battler user, target;
+		target.hp = 10;
+		Lcg r{seed};
+		auto lowered = chanceToLower(r, user, target, acid);
+		const bool expect = Lcg{seed}.next() % 100 < 10;
+		PT_CHECK(lowered && *lowered == expect && r.state == after(seed, 1));
+		PT_CHECK(target.stages[SpDefence] == (expect ? 5 : 6));
+		drops += expect;
+	}
+	PT_CHECK(drops > 0);
+	Move mud = mv(73, 1, 20, 4, 100);
+	mud.effectChance = 100;
+	Battler user, target;
+	target.hp = 10;
+	target.stages[Accuracy] = 0;
+	Lcg r{7};
+	PT_CHECK(chanceToLower(r, user, target, mud) == false && target.stages[Accuracy] == 0 && r.state == after(7, 1));
+	target.stages[Accuracy] = 6;
+	target.ability = 51;  // Keen Eye
+	PT_CHECK(chanceToLower(r, user, target, mud) == false && target.stages[Accuracy] == 6);
+	target.ability = 0;
+	target.hp = 0;
+	PT_CHECK(chanceToLower(r, user, target, mud) == false && target.stages[Accuracy] == 6);
+	target.hp = 10;
+	target.ability = 29;  // Clear Body
+	PT_CHECK(!chanceToLower(r, user, target, mud).has_value());
+}
+
 // Wrap and Bind (battle.md, Wrap and Bind): one draw, r % 4 + 3, into the condition's bits 13-15, none for a target
 // already held or down; at each turn end the counter falls and, while not 0, a sixteenth of the maximum HP is lost.
 void wrapAndBind() {
@@ -1291,7 +1326,7 @@ void gamesTurns() {
 		return;
 	std::size_t played = 0, same = 0, refused = 0, criticals = 0, misses = 0, faints = 0, forcedAway = 0, runs = 0,
 	            escapes = 0, switches = 0, sentIn = 0, switchedOut = 0, throws = 0, caught = 0, shakes = 0, heals = 0,
-	            paralyses = 0, fullyParalysed = 0, confused = 0, hurt = 0, drains = 0, inflicted = 0, slept = 0, flinches = 0, strikes = 0, recoils = 0, residuals = 0, squeezes = 0;
+	            paralyses = 0, fullyParalysed = 0, confused = 0, hurt = 0, drains = 0, inflicted = 0, slept = 0, flinches = 0, strikes = 0, recoils = 0, residuals = 0, squeezes = 0, drops = 0;
 	for (const Recorded &r : readTurns(turnsPath)) {
 		BattleState s = r.start;
 		bool enemySent = false;  // the trainer has one more
@@ -1354,6 +1389,7 @@ void gamesTurns() {
 				confused += a.confusedTarget;
 				drains += a.drained > 0;
 				inflicted += a.statusTarget;
+				drops += a.lowered;
 				strikes += a.strikes;
 				recoils += a.recoiled > 0;
 			}
@@ -1388,9 +1424,9 @@ void gamesTurns() {
 	std::printf("battle_test: the game's turns: %zu played, %zu the same, %zu refused; among them %zu critical hits, %zu "
 	            "misses, %zu faints, %zu forced against the AI's choice, %zu runs, %zu escapes, %zu switches, %zu sent in "
 	            "after a faint, %zu trainer switches out, %zu balls thrown, %zu shakes, %zu caught, %zu items used, %zu "
-	            "paralysed, %zu fully paralysed, %zu confused, %zu hurt in confusion, %zu drains, %zu statuses given by a move, %zu turns asleep, %zu flinch chances passed, %zu strikes of multi-hit moves, %zu recoils, %zu losses to poison or a burn, %zu to a trap\n",
+	            "paralysed, %zu fully paralysed, %zu confused, %zu hurt in confusion, %zu drains, %zu statuses given by a move, %zu turns asleep, %zu flinch chances passed, %zu strikes of multi-hit moves, %zu recoils, %zu losses to poison or a burn, %zu to a trap, %zu stat drops by chance\n",
 	            played, same, refused, criticals, misses, faints, forcedAway, runs, escapes, switches, sentIn, switchedOut,
-	            throws, shakes, caught, heals, paralyses, fullyParalysed, confused, hurt, drains, inflicted, slept, flinches, strikes, recoils, residuals, squeezes);
+	            throws, shakes, caught, heals, paralyses, fullyParalysed, confused, hurt, drains, inflicted, slept, flinches, strikes, recoils, residuals, squeezes, drops);
 }
 
 void gamesWild() {
@@ -1650,6 +1686,7 @@ int main() {
 	sleepAndWave();
 	burnAndPoison();
 	wrapAndBind();
+	dropsByChance();
 	running();
 	catching();
 	healing();

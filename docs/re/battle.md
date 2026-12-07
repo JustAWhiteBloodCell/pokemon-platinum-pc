@@ -453,6 +453,29 @@ cases, 12 cases, 72 of 72 turns the same. The trainer's AI scores it as a damagi
 **Not measured, refused by the engine:** the trainer's AI with effect 17 under other flags; a semi-invulnerable
 target. Swift in a double battle aims at both foes (Double battles: spread moves).
 
+## Stat drops by chance
+
+**Effects 68-73** (Aurora Beam; Iron Tail; Bubble, Bubble Beam, Rock Tomb, Mud Shot; Mist Ball; Psychic, Acid, Shadow
+Ball; Mud-Slap, Muddy Water, Octazooka) deal damage as plain damage. After a hit, one draw from 0x022538B3, the
+paralysis chance's draw, even at chance 100: below the chance mod 100, with the target standing, its attack, defence,
+speed, special attack, special defence or accuracy stage (68 to 73 in that order) falls by 1. At stage 0, or with
+Keen Eye (51) against an accuracy drop, nothing changes and nothing shows. A move aimed at both foes (Bubble, Acid,
+Muddy Water) makes the draw for each foe after its damage draws, in the speed order (Double battles: spread moves).
+The explainer reads Mist, Clear Body, White Smoke, Hyper Cutter (attack), Shield Dust and a substitute blocking it
+silently, Serene Grace doubling the chance, and no AI flag naming these effects except flag 2 with effect 70 (Icy
+Wind, Rock Tomb and Mud Shot), which draws when the target would move first.
+
+`confirmed`: `battle_turns.py`'s drop cases, Rock Tomb (chance 100), Acid (10) and Iron Tail (30) for the player
+against the wild Starly with Tackle in both slots, Mud-Slap (100) for the Starly beside Tackle, eight turns, to the
+player's accuracy stage 0, and Mud-Slap and Rock Tomb for the trainer's Pokémon beside Tackle (flags 0x23), 300 HP:
+32 cases, 204 of 204 turns the same, 81 drops. `battle_doubles.py`'s drop cases, Muddy Water (both foes, 30) and Rock
+Tomb for the player battlers against the foes with Tackle and Growl or Leer, and Mud-Slap and Bubble (both foes, 10)
+for the foes beside Tackle (flag 7): 12 cases, 60 of 60 turns the same, 38 drops, among them speed stages in a
+double battle's turn order. The synthetic tests cover Keen Eye and a fallen target.
+
+**Not measured, refused by the engine:** Serene Grace on the user, Shield Dust, Clear Body, White Smoke and Hyper
+Cutter (attack) on the target, and AI flag 2 with effect 70.
+
 ## Wrap and Bind
 
 **Effect 42** (Wrap, Bind and others) deals damage as plain damage. After a hit on a target not already held, one
@@ -1011,12 +1034,12 @@ It records the battlers and the generator at the end of every turn; `tests/battl
 the engine from the same start and seed and compares, turn by turn, both battlers (HP, PP, stages and every other
 field, the status word too), who moved first or whether the player got away or caught the Pokémon, and the generator (not when a faint ends the battle). Last
 run, every case of the file at once (these and the stat-stage, Quick Attack, paralysis, confusion, drain, sleep and
-Thunder Wave, flinch, fixed-damage, multi-hit, recoil, swift, burn, wheel, poison, stomp and wrap cases: 480 cases):
-**3276 of 3276 turns the same**, among them 218 critical hits, 384 misses, 92 faints, 53 turns forced against
+Thunder Wave, flinch, fixed-damage, multi-hit, recoil, swift, burn, wheel, poison, stomp, wrap and drop cases: 512
+cases): **3480 of 3480 turns the same**, among them 238 critical hits, 428 misses, 92 faints, 53 turns forced against
 the AI's choice, 31 runs of which 12 got away, 6 switches, 26 send-ins after a faint, 11 trainer switches out, 64
 balls thrown (155 shakes, 29 caught), 78 items used, 8 paralysed by Thunder Shock, 42 fully paralysed, 51 confused, 57
 self-hits, 71 drains, 92 statuses given by a move, 91 turns asleep, 69 flinch chances passed, 179 strikes of multi-hit
-moves, 63 recoils, 122 losses to poison or a burn and 67 to a hold; none refused.
+moves, 63 recoils, 122 losses to poison or a burn, 67 to a hold and 81 stat drops by chance; none refused.
 
 **Stat-stage cases.** `battle_turns.py record ROM --cases stat-` plays the stat-stage cases alone (Stat-stage moves):
 48 cases, 18 moves used by the player, and the wild Starly's or the trainer's stat moves (flags 0x23). Last run:
@@ -1063,8 +1086,8 @@ three callers of the passes below), pressing A every second, and touching Magnem
 target menu's cursor rests on the empty box, where A does nothing): 4 with the moves as they come, 8 with the enemies'
 moves set to Tackle and Growl (Magnemite) and Tackle and Leer (Ralts) and the players' to Tackle in both slots, and 4
 of those with every battler at 200 HP; 24 more for the battle's end and the stat-stage moves, and 6 for a
-replacement (below); then the Quick Attack, paralysis, confusion, drain, flinch, sure, burn, poison, stomp, swift and wrap cases (their sections).
-1232 turns compared, the
+replacement (below); then the Quick Attack, paralysis, confusion, drain, flinch, sure, burn, poison, stomp, swift, wrap and drop cases (their sections).
+1292 turns compared, the
 natural cases not. The players aim at Ralts (battler 3), or Magnemite once Ralts is down. A level-up rebuilds a player battler's
 moves and HP from its party entry, so `record` copies the case's moves, PP and HP (within the entry's maximum) into
 the battle's copy of the party too.
@@ -1161,9 +1184,9 @@ the Turtwigs (Grass), 60 turns, 120 enemy choices the same; for the double step:
 
 **The ROM's trainers.** `battle_doubles_test` (with PT_ROM) lists, for each of the 28 trainers of battle kind 2, the
 moves a double battle does not play and the AI's refusals on its first choice. 13 have none: 112, 155, 165, 182,
-207, 223, 290, 368, 533 and 795-798. The rest use, most often, effects 6 and 72 (4 trainers each: effect 6 there in
-moves aimed at every other battler, Discharge), 73, 148, 192, 211 and 265 (3 each), and other effects (1 or 2 each);
-trainer 15 lacks only effect 26.
+207, 223, 290, 368, 533 and 795-798. The rest use, most often, effect 6 (4 trainers: there in moves aimed at
+every other battler, Discharge), 148, 192, 211 and 265 (3 each), and other effects (1 or 2 each); trainer 15 lacks
+only effect 26 (Bide).
 `tests/play_test.cpp` (doublesThrough) plays trainer 112's battle from a script's request through `apps::Game`, as
 pt_play does, against three level 30 Turtwigs, the first at 1 HP: a win in 3 turns, the third Turtwig sent in for
 the first, the result given to the scripts. Synthetic members and a pinned seed: the game's own run of it is not
@@ -1200,7 +1223,7 @@ moves as they come). Not played.
 passes, damage at one foe with the retarget, the stat-stage moves at the user, one foe or both, the stages reset at
 a faint, the end when a side is down, a player's replacement (`doubles::replace`, after step leaves the battler
 `replacing`), and the experience of each foe as it falls (`battle::gain`). It refuses, by
-name, any other move effect or target field, a speed stage, a held item, an aim at the ally,
+name, any other move effect or target field, a held item, an aim at the ally,
 three battlers down, both player battlers down with a member left, and a move with no effect on its target; a
 refused turn changes nothing. `tests/battle_doubles_test.cpp` plays each recorded
 turn of the 42 cases with set moves from the recorded battlers and generator (`PT_BATTLE_DOUBLES`, the file `record`
