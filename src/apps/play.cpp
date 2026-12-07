@@ -197,7 +197,7 @@ rom::Result<std::unique_ptr<PlayDrawing>> PlayDrawing::create(render::Renderer &
 	if (!player) {
 		return std::unexpected(Error{"the player's character: " + player.error().message});
 	}
-	auto frames = out->framesOf(options.look, *player);
+	auto frames = out->framesOf(*player);
 	if (!frames) {
 		return std::unexpected(frames.error());
 	}
@@ -214,26 +214,29 @@ PlayDrawing::~PlayDrawing() {
 	}
 }
 
-rom::Result<std::vector<PlayDrawing::Frame>> PlayDrawing::framesOf(std::uint16_t look, const assets::Character &character) {
+rom::Result<std::vector<PlayDrawing::Frame>> PlayDrawing::framesOf(const assets::Character &character) {
 	std::vector<Frame> frames;
 	for (const assets::ZoneScene &scene : character.frames) {
-		if (scene.vertices.size() != 4 || scene.indices.size() != 6 || scene.batches.size() != 1 || !scene.batches[0].image) {
-			notes_.push_back("look " + std::to_string(look) + ": not one textured quad a frame; not drawn");
-			return std::vector<Frame>{};
-		}
 		Frame frame;
-		for (std::size_t i = 0; i < 4; ++i) {
-			const assets::ZoneVertex &v = scene.vertices[i];
-			frame.corners[i] = {v.position, v.color, v.uv};
+		// A billboard is one textured quad; anything else is a model in its own right (a board, a rock).
+		frame.billboard = scene.vertices.size() == 4 && scene.indices.size() == 6 && scene.batches.size() == 1 &&
+						  scene.batches[0].image.has_value();
+		for (const assets::ZoneVertex &v : scene.vertices) {
+			frame.vertices.push_back({v.position, v.color, v.uv});
 		}
-		std::ranges::copy(scene.indices, frame.indices.begin());
-		const assets::ZoneImage &picture = scene.images[*scene.batches[0].image];
-		auto texture = renderer_.makeTexture({{picture.image.width, picture.image.height}, picture.image.rgba},
-											 {render::Filter::Nearest, true});
-		if (!texture) {
-			return std::unexpected(Error{texture.error().message});
+		frame.indices = scene.indices;
+		std::vector<std::shared_ptr<const render::Texture>> textures;
+		for (const assets::ZoneImage &picture : scene.images) {
+			auto texture = renderer_.makeTexture({{picture.image.width, picture.image.height}, picture.image.rgba},
+												 {render::Filter::Nearest, frame.billboard || (picture.clampS && picture.clampT)});
+			if (!texture) {
+				return std::unexpected(Error{texture.error().message});
+			}
+			textures.push_back(std::make_shared<const render::Texture>(std::move(*texture)));
 		}
-		frame.texture = std::make_shared<const render::Texture>(std::move(*texture));
+		for (const assets::ZoneBatch &b : scene.batches) {
+			frame.parts.push_back({b.first, b.count, b.image ? textures.at(*b.image) : nullptr, frame.billboard || b.blend});
+		}
 		frames.push_back(std::move(frame));
 	}
 	return frames;
@@ -282,12 +285,14 @@ rom::Result<PlayDrawing::Prepared> PlayDrawing::prepare(std::uint16_t zone, std:
 	}
 	for (const std::uint16_t look : looks) {
 		const auto member = looks_.find(look);
-		if (member == looks_.end()) {
+		const auto board = assets::boardModel(look);
+		if (member == looks_.end() && !board) {
 			out.scene.notes.push_back("look " + std::to_string(look) + ": not in the look table; not drawn");
 			out.characters.emplace(look, assets::Character{});
 			continue;
 		}
-		auto character = assets::loadLook(tree_, store_, member->second, models_);
+		auto character = board ? assets::loadCharacter(tree_, store_, *board, *board)
+							   : assets::loadLook(tree_, store_, member->second, models_);
 		if (!character) {
 			out.scene.notes.push_back("look " + std::to_string(look) + ": " + character.error().message + "; not drawn");
 			out.characters.emplace(look, assets::Character{});
@@ -352,7 +357,7 @@ rom::Result<bool> PlayDrawing::upload(Prepared &prepared, std::optional<std::chr
 		if (spent()) {
 			return false;
 		}
-		auto frames = framesOf(look, character);
+		auto frames = framesOf(character);
 		if (!frames) {
 			return std::unexpected(frames.error());
 		}
@@ -554,7 +559,8 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 		}
 	}
 
-	// The characters: each a quad facing the camera, standing on its feet and leaning back along the camera's up.
+	// The characters: a billboard faces the camera, standing on its feet and leaning back along the camera's up; a
+	// model stands upright on its feet as it is at rest.
 	vertices_.resize(zoneVertices_);
 	indices_.resize(zoneIndices_);
 	batches_.resize(zoneBatches_);
@@ -571,15 +577,19 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 		const auto feet = focusOf(s);
 		const auto base = static_cast<std::uint32_t>(vertices_.size());
 		const auto first = static_cast<std::uint32_t>(indices_.size());
-		for (render::Vertex v : frame.corners) {
-			const float x = v.position[0], y = v.position[1];
-			v.position = {feet[0] + x + up[0] * y, feet[1] + up[1] * y, feet[2] + up[2] * y};
+		for (render::Vertex v : frame.vertices) {
+			const auto [x, y, z] = v.position;
+			v.position = frame.billboard ? std::array<float, 3>{feet[0] + x + up[0] * y, feet[1] + up[1] * y, feet[2] + up[2] * y}
+										 : std::array<float, 3>{feet[0] + x, feet[1] + y, feet[2] + z};
 			vertices_.push_back(v);
 		}
 		for (const std::uint32_t i : frame.indices) {
 			indices_.push_back(base + i);
 		}
-		batches_.push_back({first, 6, {frame.texture.get(), render::Blend::Mix}});
+		for (const Frame::Part &part : frame.parts) {
+			batches_.push_back({first + part.first, part.count,
+								{part.texture.get(), part.blend ? render::Blend::Mix : render::Blend::None}});
+		}
 	};
 	for (const sim::Person &person : state.people) {
 		if (!person.hidden && from(focusOf(person)) <= kRadius) {

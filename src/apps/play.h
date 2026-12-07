@@ -116,10 +116,17 @@ public:
 	bool ahead = true;
 
 private:
+	// One picture of a character: a billboard's quad, leaning back with the camera, or a model standing upright.
 	struct Frame {
-		std::array<render::Vertex, 4> corners;  // at rest, about the character's feet
-		std::array<std::uint32_t, 6> indices{};
-		std::shared_ptr<const render::Texture> texture;
+		struct Part {
+			std::uint32_t first = 0, count = 0;  // indices
+			std::shared_ptr<const render::Texture> texture;  // none: vertex colors only
+			bool blend = false;
+		};
+		std::vector<render::Vertex> vertices;  // at rest, about the character's feet
+		std::vector<std::uint32_t> indices;
+		std::vector<Part> parts;
+		bool billboard = true;
 	};
 	// Scenery and characters made on the worker, their textures uploaded a few at a time on the main thread.
 	struct Prepared {
@@ -146,7 +153,7 @@ private:
 	rom::Result<std::optional<Prepared>> collect(bool wait);
 	// Uploads textures of `prepared` until the clock passes `until` (or all, with none); true when all are up.
 	rom::Result<bool> upload(Prepared &prepared, std::optional<std::chrono::steady_clock::time_point> until);
-	rom::Result<std::vector<Frame>> framesOf(std::uint16_t look, const assets::Character &character);
+	rom::Result<std::vector<Frame>> framesOf(const assets::Character &character);
 	// Draws an uploaded scene from now on, and lets go of textures nothing holds.
 	rom::Result<void> swap(Prepared prepared);
 	rom::Result<const formats::Events *> eventsOf(std::uint16_t zone);

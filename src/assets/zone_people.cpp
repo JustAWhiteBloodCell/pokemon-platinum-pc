@@ -104,6 +104,13 @@ Result<Character> loadLook(const fs::Tree &tree, cache::Store *store, std::uint3
 	return loadCharacter(tree, store, textures, model);
 }
 
+std::optional<std::uint32_t> boardModel(std::uint16_t look) {
+	if (look < kFirstBoardLook || look >= kFirstBoardLook + kBoardLooks) {
+		return std::nullopt;
+	}
+	return kFirstBoardModel + (look - kFirstBoardLook);
+}
+
 Result<formats::Events> zoneEvents(const rom::Image &image, const fs::Tree &tree, std::uint16_t zone) {
 	const auto &arm9 = image.header().arm9;
 	if (static_cast<std::size_t>(arm9.romOffset) + arm9.size > image.bytes().size()) {

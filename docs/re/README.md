@@ -24,4 +24,4 @@ Findings: [rom.md](rom.md), [archives.md](archives.md), [files.md](files.md), [e
 [species.md](species.md), [rng.md](rng.md), [models.md](models.md), [textures.md](textures.md),
 [animations-3d.md](animations-3d.md), [text.md](text.md), [maps.md](maps.md), [events.md](events.md),
 [game-scripts.md](game-scripts.md), [graphics-2d.md](graphics-2d.md), [sound.md](sound.md), [moves.md](moves.md),
-[items.md](items.md), [trainers.md](trainers.md), [battle-scripts.md](battle-scripts.md).
+[items.md](items.md), [trainers.md](trainers.md), [battle-scripts.md](battle-scripts.md), [looks.md](looks.md).

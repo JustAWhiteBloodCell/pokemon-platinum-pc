@@ -98,15 +98,17 @@ and look 263 member 91 (`pl_girl01c`); looks 1 to 12 are members 0 to 11 in orde
 for a table that counts up and names members, and every member it names is a texture set of characters; not yet seen
 used in the harness.
 
-The table has gaps: looks 91 to 96, 100 to 119, 183, 209, 262, 276 to 299 and more are not in it, and zone 3 places
-people with looks 91, 93, 94 and 101. How the game gives those a model is not known ([O32](../open-items.md)); the
-drawing skips them and says so in its notes.
+The table has gaps. Looks 91 to 96 are boards (signboards, a mailbox), models 429 to 434 with their own textures,
+drawn upright on their tile; looks from 101 on are a saved variable's look, resolved when the person is placed
+(both [looks.md](../re/looks.md)). The field does not keep variables yet, so those people, and looks 100 and 117 to
+119, are not drawn and the drawing says so in its notes ([O32](../open-items.md)).
 
 A set is drawn on the model of `mmodel.narc` named as the set's first palette, if there is one (`rock`, `breakrock`,
 `seed00_a`, `fishinghero`), else on the billboard, member 421 (a `guess`). A set with no numbered frames is one frame,
 the model wearing the textures it names. Sets of 16 frames or more use the player's order of frames; sets of 4 to 15,
-one frame a facing; fewer, the first (a `guess`). Signs have no models: they are not drawn. Whether a person is shown
-depends on game flags (the event's flag word), which are not read yet: every person is drawn.
+one frame a facing; fewer, the first (a `guess`). Signs (the events' sign section) have no models: they are not drawn. A
+person whose event flag is set is not shown by the game (looks.md, `likely`); flags are not read yet, so every person
+is drawn.
 
 ## R1
 

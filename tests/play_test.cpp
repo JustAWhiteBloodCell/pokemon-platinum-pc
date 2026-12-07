@@ -139,6 +139,13 @@ void playersRom() {
 		}
 	}
 	PT_CHECK(!assets::loadCharacter(tree, nullptr, 445, 421));  // a frame table is not a texture set
+	for (std::uint16_t look = assets::kFirstBoardLook; look < assets::kFirstBoardLook + assets::kBoardLooks; ++look) {
+		const auto model = assets::boardModel(look);
+		PT_CHECK(model && *model == assets::kFirstBoardModel + (look - assets::kFirstBoardLook));
+		auto board = model ? assets::loadCharacter(tree, nullptr, *model, *model) : std::unexpected(rom::Error{"no model"});
+		PT_CHECK(board && board->frames.size() == 1 && board->frames[0].vertices.size() > 4);
+	}
+	PT_CHECK(!assets::boardModel(90) && !assets::boardModel(97));
 
 	auto table = assets::readLooks(*image, tree);
 	PT_CHECK(table && table->size() == 440 && table->at(0) == 90 && table->at(263) == 91);
@@ -146,14 +153,10 @@ void playersRom() {
 	auto game = apps::Game::create(*image, options);
 	PT_CHECK(game && !(*game)->state().people.empty());
 	if (game && table) {
-		// Looks 91-96 and 100-119 are not in the table (chosen as the game runs, a guess): most of zone 3's are.
-		std::size_t drawable = 0;
+		// Every look of zone 3 is in the table, a board, or a variable's (docs/re/looks.md).
 		for (const sim::Person &person : (*game)->state().people) {
-			if (table->contains(person.look)) {
-				++drawable;
-			}
+			PT_CHECK(table->contains(person.look) || assets::boardModel(person.look) || person.look >= assets::kFirstVariableLook);
 		}
-		PT_CHECK(drawable * 2 > (*game)->state().people.size());
 	}
 	auto models = assets::characterModels(tree);
 	PT_CHECK(models && models->contains("billboad") && models->at("billboad") == assets::kBillboardModel);
