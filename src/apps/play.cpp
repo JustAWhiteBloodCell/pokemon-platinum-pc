@@ -579,6 +579,8 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 	}
 	told.fitSlots = fit;
 	told.infected = infected_;
+	// 300's status (game-scripts.md, The SAVE script): a save exists, or none does.
+	told.saveStatus = static_cast<std::uint8_t>(saveFile_.empty() ? 1 : 3);
 	told.flagOf = [&](std::uint16_t id) { return sim::flagOf(state, id); };
 	told.soundOf = soundOf_;
 	told.cryOf = cryOf_;
@@ -680,7 +682,7 @@ rom::Result<std::vector<std::uint16_t>> Game::shopStock() const {
 
 std::span<const std::uint8_t> Game::itemPockets() const { return wildWorld_->itemPockets; }
 
-rom::Result<void> Game::startScript(std::uint16_t number) {
+rom::Result<void> Game::startScript(std::uint16_t number, std::optional<std::uint16_t> reply) {
 	if (!scripts_.contexts.empty() || wild_.battle) {
 		return std::unexpected(Error{"script " + std::to_string(number) + ": another script or a battle is on"});
 	}
@@ -688,7 +690,16 @@ rom::Result<void> Game::startScript(std::uint16_t number) {
 		return std::unexpected(Error{"script " + std::to_string(number) + ": " + started.error().message});
 	}
 	scripts_.number = number;
+	scripts_.reply = reply;
 	return {};
+}
+
+void Game::saveFinished(std::optional<std::vector<std::uint8_t>> written) {
+	scripts_.saveAsked = false;
+	scripts_.saveWritten = written.has_value();
+	if (written) {
+		saveFile_ = std::move(*written);
+	}
 }
 
 rom::Result<bool> Game::buy(std::uint16_t item, std::uint16_t count) {

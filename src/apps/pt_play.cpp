@@ -94,6 +94,28 @@ std::vector<std::pair<std::filesystem::path, std::filesystem::file_time_type>> s
 
 constexpr float kAspect = 4.0f / 3;  // the DS's screen
 
+// The file's bytes replaced whole or not at all: written beside it, then renamed over it.
+rom::Result<void> writeAtomically(const std::filesystem::path &path, std::span<const std::uint8_t> bytes) {
+	if (path.empty()) {
+		return std::unexpected(rom::Error{"no battery save to write into: start with --save"});
+	}
+	std::filesystem::path temporary = path;
+	temporary += ".writing";
+	{
+		std::ofstream out(temporary, std::ios::binary | std::ios::trunc);
+		out.write(reinterpret_cast<const char *>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+		if (!out) {
+			return std::unexpected(rom::Error{"cannot write " + temporary.string()});
+		}
+	}
+	std::error_code e;
+	std::filesystem::rename(temporary, path, e);
+	if (e) {
+		return std::unexpected(rom::Error{"cannot replace " + path.string() + ": " + e.message()});
+	}
+	return {};
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -577,7 +599,7 @@ int main(int argc, char **argv) {
 				confirm = false;
 				menuStepped = true;
 				if (menus->takeSave()) {
-					if (auto started = (*game)->startScript(apps::kSaveScript); !started) {
+					if (auto started = (*game)->startScript(apps::kSaveScript, 0); !started) {
 						std::fprintf(stderr, "pt_play: %s\n", started.error().message.c_str());
 					}
 				}
@@ -587,6 +609,15 @@ int main(int argc, char **argv) {
 				break;
 			} else {
 				fieldStepped = true;
+				if ((*game)->scripts().saveAsked) {
+					// The save script's 301: the file is written at once, where the game holds its loop for the write.
+					auto bytes = (*game)->saveBytes();
+					auto written = bytes ? writeAtomically(savePath, *bytes) : std::unexpected(bytes.error());
+					if (!written) {
+						std::fprintf(stderr, "pt_play: the game was not saved: %s\n", written.error().message.c_str());
+					}
+					(*game)->saveFinished(written ? std::optional(std::move(*bytes)) : std::nullopt);
+				}
 			}
 			if (audio) {
 				const auto more = menuStepped     ? std::span<const std::uint16_t>(menus->sounds())

@@ -178,9 +178,12 @@ public:
 	[[nodiscard]] rom::Result<std::uint32_t> sell(std::uint16_t item, std::uint16_t count);
 	// The mart closes and its script goes on at the next step.
 	void closeShop() { scripts_.shop.reset(); }
-	// Starts common script `number` (the field menu's Save runs one), from the next step. Refused while a script runs
-	// or a battle is on.
-	[[nodiscard]] rom::Result<void> startScript(std::uint16_t number);
+	// Starts common script `number` (the field menu's Save runs one), from the next step, with `reply` for its 399 to
+	// write (game-scripts.md, The SAVE script). Refused while a script runs or a battle is on.
+	[[nodiscard]] rom::Result<void> startScript(std::uint16_t number, std::optional<std::uint16_t> reply = {});
+	// The answer to 301's request (ScriptState::saveAsked): the bytes the caller wrote to the file, or none when the
+	// write failed. The written bytes are the next save's base, as the game alternates halves.
+	void saveFinished(std::optional<std::vector<std::uint8_t>> written);
 	// Pins for a test (CLAUDE.md, Randomness): the field generator, the step counter, the seed of the next battle.
 	struct Pins {
 		std::optional<std::uint32_t> field{}, battleSeed{};

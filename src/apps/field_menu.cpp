@@ -5,6 +5,7 @@
 #include "formats/encounters.h"
 
 #include <algorithm>
+#include <bit>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -420,6 +421,11 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed) {
 		}
 		return true;
 	}
+	if (game.scripts().saveInfo) {
+		saveShown_ = saveInfoOf(game);
+	} else {
+		saveShown_.reset();
+	}
 	if (!open_) {
 		const bool still = !game.battle() && game.scripts().contexts.empty() && !game.box().shown &&
 						   game.state().motion == sim::Motion::Stand && game.state().scripted.empty();
@@ -496,9 +502,22 @@ rom::Result<FieldMenus> FieldMenus::create(const fs::Tree &tree, std::vector<std
 	if (!species) {
 		return std::unexpected(rom::Error{"the party screen: " + species.error().message});
 	}
-	return FieldMenus(tree, std::move(*font), std::move(*menu), std::move(*list), std::move(*board), std::move(*text),
-					  charactersOf((*bank)[kYesEntry]), charactersOf((*bank)[kNoEntry]), std::move(*entries),
-					  std::move(playerName), std::move(*party), std::move(*species), std::move(*pocketArt), data);
+	auto infoFile = banks->member(kSaveInfoBank);
+	auto info = infoFile ? formats::readBank(*infoFile, font->glyphs.size()) : std::unexpected(infoFile.error());
+	auto placeFile = banks->member(kPlaceBank);
+	auto placeNames = placeFile ? formats::readBank(*placeFile, font->glyphs.size()) : std::unexpected(placeFile.error());
+	auto places = placesOfZones(tree);
+	if (!info || !placeNames || !places) {
+		return std::unexpected(rom::Error{"the save window: " + (!info ? info.error() : !placeNames ? placeNames.error()
+																							   : places.error()).message});
+	}
+	FieldMenus out(tree, std::move(*font), std::move(*menu), std::move(*list), std::move(*board), std::move(*text),
+				   charactersOf((*bank)[kYesEntry]), charactersOf((*bank)[kNoEntry]), std::move(*entries),
+				   std::move(playerName), std::move(*party), std::move(*species), std::move(*pocketArt), data);
+	out.saveInfoBank_ = std::move(*info);
+	out.placeNames_ = std::move(*placeNames);
+	out.places_ = std::move(*places);
+	return out;
 }
 
 bool FieldMenus::boardShown(const script::ScriptState &scripts, const MessageBox &box) {
@@ -537,6 +556,21 @@ rom::Result<void> FieldMenus::keep(render::Renderer &renderer, std::shared_ptr<c
 	}
 	texture = std::make_shared<const render::Texture>(std::move(*made));
 	return {};
+}
+
+SaveInfo FieldMenus::saveInfoOf(const Game &game) const {
+	SaveInfo info;
+	const std::uint16_t zone = game.state().zone;
+	if (zone < places_.size() && places_[zone] < placeNames_.size()) {
+		info.place = charactersOf(placeNames_[places_[zone]]);
+	}
+	info.player = playerName_;
+	info.badges = static_cast<std::uint8_t>(std::popcount(game.wild().badges));
+	if (const formats::Save *saved = game.startSave()) {
+		info.hours = saved->playHours;
+		info.minutes = saved->playMinutes;
+	}
+	return info;
 }
 
 rom::Result<std::span<const PlayDrawing::Overlay>> FieldMenus::overlays(render::Renderer &renderer,
@@ -607,6 +641,16 @@ rom::Result<std::span<const PlayDrawing::Overlay>> FieldMenus::overlays(render::
 		overlays_.push_back({{static_cast<float>(kMessageBoxAt[0]), static_cast<float>(kMessageBoxAt[1])},
 							 {static_cast<float>(kMessageBox.width), static_cast<float>(kMessageBox.height)},
 							 boardTexture_.get()});
+	}
+	if (scripts.saveInfo && saveShown_) {
+		if (saveInfoDrawn_ != saveShown_ || !saveInfoTexture_) {
+			if (auto kept = keep(renderer, saveInfoTexture_, saveInfoPicture(menu_, font_, saveInfoBank_, *saveShown_)); !kept) {
+				return std::unexpected(kept.error());
+			}
+			saveInfoDrawn_ = saveShown_;
+		}
+		overlays_.push_back({{0, 0}, {static_cast<float>(8 * (kSaveInfoColumns + 2)), saveShown_->seen ? 96.0f : 80.0f},
+							 saveInfoTexture_.get()});
 	}
 	if (scripts.choice) {
 		if (yesNoDrawn_ != scripts.choice || !yesNo_) {
@@ -696,6 +740,8 @@ void FieldMenus::forget() {
 	fadeDrawn_.reset();
 	menuTexture_.reset();
 	noticeTexture_.reset();
+	saveInfoTexture_.reset();
+	saveInfoDrawn_.reset();
 	partyTexture_.reset();
 	partyDrawn_.reset();
 	menuDrawn_.reset();

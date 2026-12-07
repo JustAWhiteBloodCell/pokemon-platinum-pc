@@ -1081,6 +1081,61 @@ void saveScript(const rom::Image &image, apps::PlayOptions options) {
 	PT_CHECK(!g.startScript(apps::kSaveScript));
 }
 
+// The field menu's Save run through, as play runs it: A on every question, the file written at 301's request, then
+// a second save (game-scripts.md, The SAVE script; field-menus.md, Save).
+void saveThrough(const rom::Image &image, const apps::PlayOptions &base) {
+	auto blank = formats::readSave(blankChip());
+	PT_CHECK(blank.has_value());
+	if (!blank) {
+		return;
+	}
+	formats::Save s = *blank;
+	s.zone = 342;
+	s.x = 115;
+	s.y = 854;
+	s.name.fill(0xFFFF);
+	auto file = formats::writeSave(blankChip(), s);
+	auto save = file ? formats::readSave(*file) : std::unexpected(file.error());
+	PT_CHECK(save.has_value());
+	if (!save) {
+		return;
+	}
+	apps::PlayOptions options = base;
+	PT_CHECK(apps::startFromSave(*save, options).has_value());
+	options.saveFile = *file;
+	auto made = apps::Game::create(image, options);
+	PT_CHECK(made.has_value());
+	if (!made) {
+		return;
+	}
+	apps::Game &g = **made;
+	std::size_t half = save->half;
+	for (int round = 0; round < 2; ++round) {
+		PT_CHECK(g.startScript(apps::kSaveScript, 0).has_value());
+		bool window = false, asked = false;
+		for (int frame = 0; frame < 3000 && !g.scripts().contexts.empty(); ++frame) {
+			PT_CHECK(g.step({}, frame % 8 == 0).has_value());
+			window = window || g.scripts().saveInfo;
+			if (g.scripts().saveAsked) {
+				asked = true;
+				auto bytes = g.saveBytes();
+				PT_CHECK(bytes.has_value());
+				auto back = bytes ? formats::readSave(*bytes) : std::unexpected(rom::Error{"no bytes"});
+				PT_CHECK(back && back->half != half);
+				if (back) {
+					half = back->half;
+				}
+				g.saveFinished(bytes ? std::optional(std::move(*bytes)) : std::nullopt);
+			}
+		}
+		PT_CHECK(window && asked && g.scripts().contexts.empty() && g.scriptError().empty() && g.scripts().reply == 1 &&
+				 !g.scripts().saveInfo && !g.scripts().saveClock);
+		if (!g.scriptError().empty()) {
+			std::fprintf(stderr, "%s\n", g.scriptError().c_str());
+		}
+	}
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -1180,6 +1235,7 @@ void playersRom() {
 	talking(*image, options);
 	mart(*image, options);
 	saveScript(*image, options);
+	saveThrough(*image, options);
 }
 
 }  // namespace

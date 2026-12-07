@@ -184,9 +184,16 @@ showed (screens and the sound hook, not kept): A on SAVE plays 0x5DC; the saving
 frames on that state; then 0x61B and the saved line; A goes back to the field with the menu closed. The Pokédex row
 (it counts the species seen) is drawn but not compared: no state with a Pokédex was run.
 
-In play, Save closes the menu (`FieldMenus::takeSave`) and `pt_play` starts the script with `Game::startScript`. The
-script's commands 300, 301, 397-400, 600, 601, 705 and 706 are not in the runner yet, so in play it stops at the first
-of them with an error (O77).
+In play, Save closes the menu (`FieldMenus::takeSave`) and `pt_play` starts the script with `Game::startScript`, its
+reply 0 (game-scripts.md, The SAVE script). Play answers 300 with 1 when it started from no battery save and 3 when it
+did. `FieldMenus` draws the info window while `ScriptState::saveInfo` is set: the place of the zone the player stands
+in, the player's name, the badges, and the play time as the save play started from holds it. At 301's request
+(`saveAsked`) `pt_play` writes `Game::saveBytes` to the `--save` file at once, beside it and then renamed over it, and
+answers with `Game::saveFinished`; the written bytes are the next save's base, so the halves alternate as the game's
+do. The game holds its loop for the write (about 1,250 frames on a first save); play does not wait. Started with no
+`--save` file, the write fails and the script says its error line. `play_test` runs the script through twice from a
+synthetic save, answering every question with A: each time the window shows, the file is asked for and written to the
+other half, and the reply is 1.
 
 ## Not done
 

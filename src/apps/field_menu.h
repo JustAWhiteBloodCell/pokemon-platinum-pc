@@ -122,6 +122,7 @@ struct SaveInfo {
 	std::optional<std::uint16_t> seen;
 	std::uint16_t hours = 0;
 	std::uint8_t minutes = 0;
+	bool operator==(const SaveInfo &) const = default;
 };
 // The window with its frame, to put at the screen's (0, 0).
 [[nodiscard]] render::Picture saveInfoPicture(const MenuArt &art, const formats::Font &font,
@@ -181,6 +182,12 @@ private:
 	std::vector<std::uint16_t> playerName_;
 	std::optional<FieldMenu> open_;
 	bool saveChosen_ = false;
+	// The save script's window (field-menus.md, Save): banks 534 and 433, each zone's place byte, what it shows now.
+	std::vector<formats::Message> saveInfoBank_, placeNames_;
+	std::vector<std::uint8_t> places_;
+	std::optional<SaveInfo> saveShown_, saveInfoDrawn_;
+	std::shared_ptr<const render::Texture> saveInfoTexture_;
+	SaveInfo saveInfoOf(const Game &game) const;
 	std::vector<std::uint16_t> sounds_;
 	FieldEntry last_ = FieldEntry::Pokemon;  // the entry chosen last, where the cursor starts
 	std::optional<FieldMenu> menuDrawn_;
