@@ -386,6 +386,59 @@ void saveAndLoad() {
 	PT_CHECK(!wild::load(wild::save(full)));
 }
 
+// Balls from the bag (battle.md, Catching): usable's refusals, one ball taken a throw, and a catch that ends the battle
+// with the wild Pokémon in the party as the player's; a full party is refused.
+void catching() {
+	wild::World w = world();
+	w.battle.species[2].catchRate = 255;
+	w.itemPockets.assign(20, 0);
+	for (std::uint16_t ball = battle::masterBall; ball <= battle::pokeBall; ++ball)
+		w.itemPockets[ball] = 2;
+	w.itemPockets[17] = 1;
+	wild::State s = walker(seedWhere(true));
+	s.trainerId = 0xC8CE7175;
+	s.bag[1] = {{17, 2}};
+	s.bag[2] = {{battle::pokeBall, 30}, {battle::masterBall, 1}};
+	PT_CHECK(!wild::usable(s, w, battle::pokeBall));  // no battle
+	PT_CHECK(wild::arrive(s, w, 0, grass, 12));
+	PT_CHECK(wild::usable(s, w, battle::pokeBall) && wild::usable(s, w, battle::masterBall));
+	PT_CHECK(!wild::usable(s, w, battle::greatBall));  // none in the bag
+	PT_CHECK(!wild::usable(s, w, 17));                 // a Potion: not played in battle
+	PT_CHECK(!wild::usable(s, w, 19));                 // no pocket
+	const wild::State before = s;
+	PT_CHECK(!wild::choose(s, w, {.kind = wild::Choice::Kind::Item, .item = battle::greatBall}) && s == before);
+
+	wild::State poke = s;
+	int thrown = 0;
+	for (; thrown < 30 && poke.battle; ++thrown) {
+		auto t = wild::choose(poke, w, {.kind = wild::Choice::Kind::Item, .item = battle::pokeBall});
+		PT_CHECK(t && t->thrown && t->thrown->ball == battle::pokeBall);
+		if (!t)
+			break;
+	}
+	PT_CHECK(!poke.battle && poke.last == wild::Outcome::Caught && poke.bag[2][0].count == 30 - thrown);
+
+	wild::State master = s;
+	const Battler foe = s.battle->battlers[1];
+	auto t = wild::choose(master, w, {.kind = wild::Choice::Kind::Item, .item = battle::masterBall});
+	PT_CHECK(t && t->thrown && t->thrown->caught && !master.battle && master.last == wild::Outcome::Caught);
+	PT_CHECK(master.bag[2].size() == 1 && master.party.size() == 2 && master.participants == 0);
+	const Battler &got = master.party[1];
+	PT_CHECK(got.species == foe.species && got.hp == foe.hp && got.pp == foe.pp && got.trainerId == 0xC8CE7175);
+	PT_CHECK(got.experience == w.battle.growth[0][foe.level] && got.level == foe.level);
+	auto reloaded = wild::load(wild::save(master));
+	PT_CHECK(reloaded && *reloaded == master);
+
+	wild::State full = s;
+	full.party.assign(6, member(200, 60));
+	const wild::State fullBefore = full;
+	PT_CHECK(!wild::choose(full, w, {.kind = wild::Choice::Kind::Item, .item = battle::masterBall}) && full == fullBefore);
+
+	wild::State trainer = s;
+	trainer.battle->kind = battle::Kind::Trainer;
+	PT_CHECK(!wild::usable(trainer, w, battle::pokeBall));
+}
+
 // With PT_ROM: the pockets of a few items whose bag tab is known from play (items.md, Bag pocket).
 void itemPockets() {
 	const char *path = std::getenv("PT_ROM");
@@ -418,6 +471,7 @@ int main() {
 	trainers();
 	respawns();
 	saveAndLoad();
+	catching();
 	itemPockets();
 	return test::finish("wild_test");
 }

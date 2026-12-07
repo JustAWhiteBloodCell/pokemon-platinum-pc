@@ -358,6 +358,66 @@ is not tried.
 is odd, else the first: `confirmed` for wild Pokémon by the wild record below (battler +0x27 compared in all 300);
 the engine gives the player's party the same rule, `likely` (the save's own ability byte is not read).
 
+## Catching
+
+The player opens Bag in the bottom screen's menu (40, 175), the ball pocket (190, 50), touches a ball and Use
+(110, 172). The battle's bag is a copy made as the battle begins: balls written to the bag's ball pocket (0x0227E7E0
++ 0x6BC, [saves.md](saves.md)) before the encounter show; written during the battle, they do not. As with Running,
+the enemy has already chosen. Then, in this order (`confirmed`, the replay below):
+
+1. The turn's four opening draws (0x0224C6D5).
+2. The catch value **a** = (3 × maximum HP − 2 × HP) × the species' catch rate ([species.md](species.md)) × the
+   ball's rate in tenths ÷ (30 × maximum HP), rounded down; then × 2 when the wild Pokémon sleeps or is frozen, or
+   × 3 ÷ 2 (rounded down) for poison, burn, paralysis or bad poison. Ball rates: Poké Ball 10, Great Ball 15, Ultra
+   Ball 20.
+3. When a is 255 or more, the ball catches with no draw. Otherwise the shake threshold is **b** = 1048560 ÷ the
+   integer square root, taken twice, of 16711680 ÷ a. One draw a shake (returns to 0x0224A939); a shake passes when
+   the draw is below b, and the draws stop at the first that does not. Four passes catch.
+4. A Master Ball (item 1) catches whatever its draws. It still draws shakes as in 3 with b = 0x4103 at every HP
+   tried (16 and 1), stopping at the first failure.
+5. Caught: the battle ends and nothing more draws. Not caught: one pair (0x0225B88F), the wild Pokémon's move as in A
+   whole turn, then the closing pair, as after a failed run.
+
+**Evidence.** A scratch script in `.harness/work/` (not kept) on a wild Starly (species 396, catch rate 255, 16 HP)
+hooked the shake's call (exec 0x0224A938), where r7 holds b and r0 the draw, with the enemy's HP and the status word
+(battler +0x6C) written before the throw. Poké Ball at HP 16, 15, 13, 11, 7, 5, 3 and 2: b = 0xC30B, 0xCCCC, 0xD793,
+0xE38D, 0xF0F0, 0xFFFF, 0xFFFF and 0xFFFF, as the rule gives. Great Ball at 16: 0xD793; Ultra Ball at 16: 0xF0F0.
+Ultra Ball at 1 HP and at 12 HP made no shake draw (a = 488 and exactly 255); Poké Ball at 12 HP with sleep made
+draws (a = 254), which rules out rounding the ball's rate before the division or the status inside it. Status words
+1 (sleep) and 0x20 (freeze) gave b of a × 2; 0x08, 0x10, 0x40 and 0x80 gave b of a × 3 ÷ 2. The square roots and the
+order of the rounding are `likely`: they fit every b measured, and other orders that differ were ruled out where a
+run could tell them apart. The catch rate is the species record's +0x08: with the wild battler's species written as
+Onix (95), Snorlax (143) and Bibarel (400), whose bytes read 45, 25 and 127, b was 0x7FFF, 0x6BC9 and 0xA3D6, as the
+rule gives from those bytes. The Master Ball's b of 0x4103 fits a = 1, but why is not known.
+
+**The catch.** The game adds the wild Pokémon to the end of the party after the Pokédex page and the nickname
+question (No at (128, 140)). In the run that caught Starly at 6 of 13 HP (after a Tackle), the party's third entry
+held species 396, HP 6 of 13, the wild battler's personality, IVs and PP, the player's trainer id (0xC8CE7175),
+experience 9 (the level-2 total of its growth table), no effort values and its species' name in section C
+(`confirmed` for those fields, one run). Section D's bytes after the trainer's name differ from the player's own
+entry where the ball and the place met are expected (`guess`: not decoded). No experience is given for a catch.
+Where a catch goes when the party is full is not measured (a box, [saves.md](saves.md)); the engine refuses it (O44).
+
+**Replay** (`confirmed`). `battle_turns.py` throws a ball on every turn in 30 cases from `balls-wild-interp.dst`
+(`battle_turns.py state ROM`: `two-wild-interp.dst` with 30 of each ball in the bag), the player at 200 HP: 16 with
+Poké Balls at full HP, 6 of them with the enemy forced to Tackle, 4 with Great Balls at 8 of 13 HP, one Ultra Ball at
+1 HP and 3 Master Balls. `tests/battle_test.cpp` plays them as in The engine's turn: **64 of 64 turns the same**, 155
+shakes, 29 caught and 35 failed throws after which the wild Pokémon moved (one critical hit, two misses). The three
+Master Balls each failed their first shake and caught.
+
+**In the engine.** `battle::step` with `TurnInput::ball` plays steps 1-5 and returns the shakes in `Turn::thrown`;
+`BattleState::caught` ends the battle. The engine does not play statuses, so it throws as at none; the status rule is
+in `battle::catchValue` for when it does. Refused: other balls (their rates are not measured), a ball in a trainer
+battle, equal speeds or a speed stage (the order's draws are not measured, as for Running). `sim::wild::choose` with
+`Choice::Kind::Item` takes the ball from the bag (`wild::usable` says why one cannot be used) and on a catch adds the
+Pokémon to the party: the player's trainer id, the experience of its level, stages neutral, no nickname (the species'
+name stands); the battle ends with `Outcome::Caught`.
+
+**Distribution** (`rng`). `tests/battle_test.cpp` throws a Poké Ball (b = 0xC30B) from 20000 seeds and compares the
+count of 0-4 shakes with stopping at the first failure, each passing with probability b ÷ 65536: Pearson's
+chi-square, 4 degrees of freedom, must stay below 18.47 (p = 0.001); last run 0.13. That tests the engine's draws;
+the replay above ties each draw to the game's.
+
 ## Experience
 
 When the player's side beats a Pokémon, the fighter gains, in this order (`confirmed`, 11 wins in the harness, the
@@ -581,8 +641,8 @@ choice after the AI has drawn, turn order, damage with stages and critical hits,
 Anything not measured is refused with an error that names it: other move effects, a speed tie, a speed stage, an
 accuracy stage whose ratio is not measured, lowering a stage at 0, a trainer flag not in the table, a fleeing trainer.
 
-**Test.** `tools/harness/battle_turns.py compare ROM` plays 94 cases in the game (interpreter, the battle generator
-pinned, the player using slot 0 every turn, the enemy forced in 4 of them): wild and trainer, as the battles come, with
+**Test.** `tools/harness/battle_turns.py compare ROM` plays 124 cases in the game (interpreter, the battle generator
+pinned, the player using slot 0 every turn, the enemy forced in 10 of them): wild and trainer, as the battles come, with
 the trainer's four moves, with the player at level 30 and attack 60, and with both sides at 200 HP for long battles;
 12 wild cases where the player touches Run every turn: speed 50 or 30 against 100, 150 against 100, and Run Away;
 and, from `two-wild-interp.dst` (a party of two, made by `battle_turns.py state ROM`), 6 cases that switch on the
@@ -590,13 +650,13 @@ first turn and 10 that send the second member in after a faint (Switching, Faint
 trainer has a copy of its Pokémon as a second (written into both copies of its party in RAM, 0x022A94D4 and
 0x022C9FF8, the count in the word before each), its first at level 2 and 1 HP (Fainting); 6 more like those with
 three reserves (The trainer's next Pokémon); and 15 with one reserve and a first that tests a switch out (The
-trainer's switch-out test).
+trainer's switch-out test); and 30 that throw a ball every turn (Catching).
 It records the battlers and the generator at the end of every turn; `tests/battle_test.cpp` then plays each case in
 the engine from the same start and seed and compares, turn by turn, both battlers (HP, PP, stages and every other
-field), who moved first or whether the player got away, and the generator (not when a faint ends the battle). Last
-run: **467 of 467 turns the same**, among them 15 critical hits, 26 misses, 64 faints, 5 turns forced against the
-AI's choice, 31 runs of which 12 got away, 6 switches, 26 send-ins after a faint and 11 trainer switches out; none
-refused.
+field), who moved first or whether the player got away or caught the Pokémon, and the generator (not when a faint ends the battle). Last
+run: **531 of 531 turns the same**, among them 16 critical hits, 28 misses, 64 faints, 16 turns forced against the
+AI's choice, 31 runs of which 12 got away, 6 switches, 26 send-ins after a faint, 11 trainer switches out and 64
+balls thrown (155 shakes, 29 caught); none refused.
 
 **Trainers.** `sim::wild::beginTrainer` begins a single battle against a trainer's first Pokémon
 ([trainers.md](trainers.md), Building a trainer's Pokémon) with the trainer's AI flags and the critical-hit draw off, as

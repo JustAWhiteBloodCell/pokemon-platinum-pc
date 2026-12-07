@@ -48,7 +48,7 @@ Result<battle::Battler> fighterOf(const battle::Battler &member, const World &wo
 }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'W', 'S'};
-constexpr std::uint32_t kVersion = 11;
+constexpr std::uint32_t kVersion = 12;
 
 void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes) {
 	for (int i = 0; i < bytes; ++i) {
@@ -259,13 +259,70 @@ Result<void> beginTrainer(State &state, const World &world, const TrainerStart &
 	return {};
 }
 
+Result<void> usable(const State &state, const World &world, std::uint16_t item) {
+	if (!state.battle) {
+		return fail("wild: no battle is on");
+	}
+	if (waiting(state)) {
+		return fail("wild: the fighter fainted: send another in first");
+	}
+	auto held = bag::count(state.bag, world.itemPockets, item);
+	if (!held) {
+		return std::unexpected(held.error());
+	}
+	if (*held == 0) {
+		return fail(std::format("wild: the bag holds no item {}", item));
+	}
+	if (item < battle::masterBall || item > battle::pokeBall) {
+		return fail(std::format("wild: item {} in battle is not played (O44)", item));
+	}
+	if (state.battle->kind == battle::Kind::Trainer) {
+		return fail("wild: a ball cannot be thrown at a trainer's Pokémon");
+	}
+	return {};
+}
+
+Result<void> catchInto(State &state, const World &world, const battle::Battler &foe) {
+	constexpr std::size_t partyLimit = 6;
+	if (state.party.size() >= partyLimit) {
+		return fail("wild: the party is full and boxes are not played (O44)");
+	}
+	if (foe.species == 0 || foe.species >= world.battle.species.size()) {
+		return fail(std::format("wild: no species {}", foe.species));
+	}
+	const std::uint8_t rate = world.battle.species[foe.species].growthRate;
+	if (rate >= world.battle.growth.size() || foe.level > 100) {
+		return fail(std::format("wild: no growth table {} or level {}", rate, foe.level));
+	}
+	battle::Battler member = foe;
+	member.stages.fill(battle::neutralStage);
+	member.trainerId = state.trainerId;
+	member.experience = world.battle.growth[rate][foe.level];
+	member.effort = {};
+	member.nickname = {};
+	state.party.push_back(member);
+	return {};
+}
+
 Result<battle::Turn> choose(State &state, const World &world, const Choice &choice) {
 	if (!state.battle) {
 		return fail("wild: no battle is on");
 	}
+	if (choice.kind == Choice::Kind::Item) {
+		if (auto r = usable(state, world, choice.item); !r) {
+			return std::unexpected(r.error());
+		}
+	}
 	State next = state;
 	battle::BattleState b = *next.battle;
 	std::optional<battle::Battler> newcomer;
+	std::optional<std::uint16_t> ball;
+	if (choice.kind == Choice::Kind::Item) {
+		if (auto r = bag::take(next.bag, world.itemPockets, choice.item, 1); !r) {
+			return std::unexpected(r.error());
+		}
+		ball = choice.item;
+	}
 	if (choice.kind == Choice::Kind::Switch) {
 		if (choice.member >= next.party.size() || choice.member == next.fighting || next.party[choice.member].hp == 0) {
 			return fail(std::format("wild: party member {} cannot be sent in", choice.member));
@@ -295,7 +352,8 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 		out.pp = b.battlers[0].pp;
 	}
 	auto turn = battle::step(
-		b, battle::TurnInput{choice.slot, choice.enemySlot, choice.kind == Choice::Kind::Run, newcomer}, world.battle);
+		b, battle::TurnInput{choice.slot, choice.enemySlot, choice.kind == Choice::Kind::Run, newcomer, ball},
+		world.battle);
 	if (!turn) {
 		return std::unexpected(turn.error());
 	}
@@ -318,6 +376,11 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 	entry.pp = out.pp;
 	if (b.ran) {
 		next.last = Outcome::Ran;
+	} else if (b.caught) {
+		if (auto r = catchInto(next, world, b.battlers[1]); !r) {
+			return std::unexpected(r.error());
+		}
+		next.last = Outcome::Caught;
 	} else if (out.hp == 0) {
 		if (lead(next)) {
 			next.battle = std::move(b);  // waiting for the player to send another in
@@ -508,7 +571,7 @@ Result<State> load(std::span<const std::uint8_t> bytes) {
 	if (r.cut || r.at != r.in.size()) {
 		return fail("the wild state is cut off or too long");
 	}
-	if (pinned > 1 || (last != 0 && last != 1 && last != 2 && last != 4) || (s.battle && s.fighting >= s.party.size()) || (s.trainer != 0 && !s.battle)) {
+	if (pinned > 1 || (last != 0 && last != 1 && last != 2 && last != 4 && last != 8) || (s.battle && s.fighting >= s.party.size()) || (s.trainer != 0 && !s.battle)) {
 		return fail("the wild state has a damaged field");
 	}
 	if (pinned == 1) {

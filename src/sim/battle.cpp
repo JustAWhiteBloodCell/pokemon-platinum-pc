@@ -442,7 +442,7 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'S'};
-constexpr std::uint32_t kVersion = 10;
+constexpr std::uint32_t kVersion = 11;
 
 void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes) {
 	for (int i = 0; i < bytes; ++i) {
@@ -467,7 +467,7 @@ std::uint32_t checksum(std::span<const std::uint8_t> bytes) {
 	return h;
 }
 
-constexpr std::size_t kSize = 4 + 4 + 1 + 2 * battlerBytes + 4 + 4 + 1 + 4 + 1 + 1 + 1 + 1 + 5 * (battlerBytes + 1) + 1 + 2 + 1 + 4;
+constexpr std::size_t kSize = 4 + 4 + 1 + 2 * battlerBytes + 4 + 4 + 1 + 4 + 1 + 1 + 1 + 1 + 5 * (battlerBytes + 1) + 1 + 2 + 1 + 1 + 4;
 
 }  // namespace
 
@@ -905,6 +905,58 @@ Result<Turn> run(BattleState &state, std::uint8_t enemySlot, const Data &data, T
 	return turn;
 }
 
+// A ball's catch value, or why it cannot be thrown; checked before the enemy's choice draws.
+Result<std::uint32_t> throwable(const BattleState &state, std::uint16_t ball, const Data &data) {
+	const Battler &self = state.battlers[0], &foe = state.battlers[1];
+	if (self.speed == foe.speed || self.stages[Speed] != neutralStage || foe.stages[Speed] != neutralStage) {
+		return fail("battle: a ball at equal speeds or with a speed stage is not measured");
+	}
+	if (foe.species >= data.species.size()) {
+		return fail(std::format("battle: no species {}", foe.species));
+	}
+	return catchValue(foe, ball, data.species[foe.species].catchRate, 0);
+}
+
+// The player's ball, after the enemy's choice (battle.md, Catching): the turn's opening draws, a draw a shake until
+// one fails or four pass, then as a failed run.
+Result<Turn> thrown(BattleState &state, std::uint16_t ball, std::uint32_t value, std::uint8_t enemySlot,
+                    const Data &data, Turn turn) {
+	BattleState next = state;
+	for (int i = 0; i < 4; ++i) {
+		next.rng.next();  // the turn's opening draws (0x0224C6D5)
+	}
+	Turn::Throw t{.ball = ball};
+	if (ball != masterBall && value >= 255) {
+		t.shakes = 4;
+	} else {
+		const std::uint16_t below = ball == masterBall ? 0x4103 : shakeThreshold(value);
+		while (t.shakes < 4 && next.rng.next() < below) {  // 0x0224A939
+			++t.shakes;
+		}
+	}
+	t.caught = ball == masterBall || t.shakes == 4;
+	turn.thrown = t;
+	if (t.caught) {
+		next.over = next.caught = true;
+		next.turns += 1;
+		state = std::move(next);
+		return turn;
+	}
+	next.rng.next();  // a pair after the ball, as after a failed run (0x0225B88F)
+	next.rng.next();
+	auto r = play(next, 1, enemySlot, data, turn);
+	if (!r) {
+		return std::unexpected(r.error());
+	}
+	next.rng.next();  // the turn's closing pair, one draw after a faint
+	if (!next.over) {
+		next.rng.next();
+	}
+	next.turns += 1;
+	state = std::move(next);
+	return turn;
+}
+
 // The player's switch, after the enemy's choice (battle.md, Switching): the newcomer in, one pair, the enemy's move.
 Result<Turn> switched(BattleState &state, const Battler &newcomer, std::uint8_t enemySlot, const Data &data, Turn turn) {
 	state.lastMoveUnknown = true;
@@ -1058,6 +1110,39 @@ Result<Gain> gain(Battler &winner, const Battler &foe, Kind kind, const Data &da
 	return g;
 }
 
+Result<std::uint32_t> catchValue(const Battler &foe, std::uint16_t ball, std::uint8_t rate, std::uint32_t status) {
+	std::uint32_t tenths = 0;
+	switch (ball) {
+	case masterBall:
+	case pokeBall: tenths = 10; break;
+	case greatBall: tenths = 15; break;
+	case ultraBall: tenths = 20; break;
+	default: return fail(std::format("battle: the catch rate of ball {} is not measured", ball));
+	}
+	if (foe.maxHp == 0 || foe.hp > foe.maxHp) {
+		return fail("battle: a catch needs an HP within a maximum above 0");
+	}
+	std::uint32_t a = (3u * foe.maxHp - 2u * foe.hp) * rate * tenths / (30u * foe.maxHp);
+	if ((status & (sleepBits | freezeBit)) != 0) {
+		a *= 2;
+	} else if ((status & otherStatusBits) != 0) {
+		a = a * 3 / 2;
+	}
+	return a;
+}
+
+std::uint16_t shakeThreshold(std::uint32_t value) {
+	const auto root = [](std::uint32_t n) {
+		std::uint32_t r = 0;
+		while ((r + 1) * (r + 1) <= n) {
+			++r;
+		}
+		return r;
+	};
+	const std::uint32_t q = root(root(16711680u / std::max<std::uint32_t>(value, 1)));
+	return static_cast<std::uint16_t>(std::min<std::uint32_t>(1048560u / q, 0xFFFF));
+}
+
 Result<void> sendIn(BattleState &state, const Battler &newcomer, std::uint8_t side) {
 	if (side > 1 || (side == 1 && state.kind != Kind::Trainer) || !state.over || state.ran ||
 	    state.battlers[side].hp != 0 || state.battlers[1 - side].hp == 0 || newcomer.hp == 0) {
@@ -1128,10 +1213,21 @@ Result<Turn> step(BattleState &state, const TurnInput &input, const Data &data) 
 	if (input.run && state.kind == Kind::Trainer) {
 		return fail("battle: running from a trainer battle is not played");
 	}
+	if (input.ball && (input.run || input.switchTo || state.kind == Kind::Trainer)) {
+		return fail("battle: a ball is thrown only alone, in a wild battle");
+	}
+	std::uint32_t value = 0;
+	if (input.ball) {
+		auto v = throwable(state, *input.ball, data);
+		if (!v) {
+			return std::unexpected(v.error());
+		}
+		value = *v;
+	}
 	if (input.switchTo && (input.run || state.kind == Kind::Trainer || input.switchTo->hp == 0)) {
 		return fail("battle: a switch is played only alone, in a wild battle, to a Pokémon able to fight");
 	}
-	if (!input.run && !input.switchTo && (input.playerSlot > 3 || !usable(state.battlers[0], input.playerSlot))) {
+	if (!input.run && !input.switchTo && !input.ball && (input.playerSlot > 3 || !usable(state.battlers[0], input.playerSlot))) {
 		return fail(std::format("battle: the player's slot {} has no move with PP", input.playerSlot));
 	}
 	for (const Battler &b : state.battlers) {
@@ -1146,9 +1242,9 @@ Result<Turn> step(BattleState &state, const TurnInput &input, const Data &data) 
 		return std::unexpected(chosen.error());
 	}
 	if (enemySwitch) {
-		if (input.enemySlot || input.run || input.switchTo) {
-			return fail("battle: the trainer's switch out with a forced move or the player's run or switch is not "
-			            "measured");
+		if (input.enemySlot || input.run || input.switchTo || input.ball) {
+			return fail("battle: the trainer's switch out with a forced move or the player's run, switch or ball is "
+			            "not measured");
 		}
 		return enemySwitched(state, *enemySwitch, input.playerSlot, data, std::move(turn));
 	}
@@ -1162,6 +1258,9 @@ Result<Turn> step(BattleState &state, const TurnInput &input, const Data &data) 
 	}
 	if (input.run) {
 		return run(state, enemySlot, data, std::move(turn));
+	}
+	if (input.ball) {
+		return thrown(state, *input.ball, value, enemySlot, data, std::move(turn));
 	}
 	if (input.switchTo) {
 		return switched(state, *input.switchTo, enemySlot, data, std::move(turn));
@@ -1331,6 +1430,7 @@ std::vector<std::uint8_t> save(const BattleState &s) {
 	put(out, s.enemyMember, 1);
 	put(out, s.lastMove, 2);
 	put(out, s.lastMoveUnknown ? 1 : 0, 1);
+	put(out, s.caught ? 1 : 0, 1);
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -1379,7 +1479,8 @@ Result<BattleState> load(std::span<const std::uint8_t> bytes) {
 	s.enemyMember = static_cast<std::uint8_t>(get(bytes, at, 1));
 	s.lastMove = static_cast<std::uint16_t>(get(bytes, at, 2));
 	const auto unknown = get(bytes, at, 1);
-	if (unknown > 1) {
+	const auto caught = get(bytes, at, 1);
+	if (unknown > 1 || caught > 1 || (caught == 1 && (over == 0 || ran == 1))) {
 		return fail("the battle state has a damaged flag");
 	}
 	s.lastMoveUnknown = unknown == 1;
@@ -1392,6 +1493,7 @@ Result<BattleState> load(std::span<const std::uint8_t> bytes) {
 	s.criticals = criticals == 1;
 	s.over = over == 1;
 	s.ran = ran == 1;
+	s.caught = caught == 1;
 	return s;
 }
 

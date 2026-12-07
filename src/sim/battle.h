@@ -72,6 +72,7 @@ struct BattleState {
 	bool lastMoveUnknown = false;
 	bool over = false;  // a battler fainted or the player ran; after a faint the game's draws are not known
 	bool ran = false;
+	bool caught = false;  // the player's ball caught the wild Pokémon; `over` is set too
 	bool operator==(const BattleState &) const = default;
 };
 
@@ -82,6 +83,7 @@ struct TurnInput {
 	std::optional<std::uint8_t> enemySlot{};
 	bool run = false;  // in place of a move
 	std::optional<Battler> switchTo{};  // in place of a move: the party's Pokémon to send in (wild battles)
+	std::optional<std::uint16_t> ball{};  // in place of a move: the ball's item thrown (wild battles)
 };
 
 // One move as it was played, in order.
@@ -111,7 +113,15 @@ struct Turn {
 	std::vector<MemberGain> gains{};
 	std::uint32_t moneyLost = 0;  // set by sim::wild when the player loses (battle.md, Losing)
 	std::optional<std::uint8_t> enemySwitched{};  // the trainer's member it switched to, by party place
-	std::uint32_t prize = 0;      // set by sim::wild when the player beats a trainer (battle.md, Prize money)  // every member's that took part, the fighter's among them
+	std::uint32_t prize = 0;      // set by sim::wild when the player beats a trainer (battle.md, Prize money)
+	// A ball thrown: its item, and the shakes that passed, 0-4; four, or a Master Ball, catch.
+	struct Throw {
+		std::uint16_t ball = 0;
+		std::uint8_t shakes = 0;
+		bool caught = false;
+		bool operator==(const Throw &) const = default;
+	};
+	std::optional<Throw> thrown{};
 };
 
 // The ROM's data a battle reads: move records by id and the type table (moves.md).
@@ -177,9 +187,25 @@ inline constexpr std::uint32_t classGendersAddress = 0x020F0714;
 // reserves. Returns its party place.
 [[nodiscard]] Result<std::uint8_t> sendInNext(BattleState &state, const Data &data);
 
+// The balls whose catch rate is measured (battle.md, Catching).
+inline constexpr std::uint16_t masterBall = 1, ultraBall = 2, greatBall = 3, pokeBall = 4;
+// A status as the game's battler keeps it at +0x6C: bits 0-2 sleep's turns, then poison, burn, freeze, paralysis and
+// bad poison (battle.md, Catching).
+inline constexpr std::uint32_t sleepBits = 0x07, freezeBit = 0x20, otherStatusBits = 0xD8;
+// The catch value (battle.md, Catching): (3 × maximum HP − 2 × HP) × the species' rate × the ball's rate in tenths,
+// ÷ (30 × maximum HP), rounded down, then × 2 for sleep or freeze or × 3 ÷ 2 for the other statuses. 255 or more
+// catches with no draw. Refused: a ball whose rate is not measured, a maximum HP of 0.
+[[nodiscard]] Result<std::uint32_t> catchValue(const Battler &foe, std::uint16_t ball, std::uint8_t rate,
+                                               std::uint32_t status);
+// A shake passes when its draw is below this: 1048560 ÷ the integer square root, taken twice, of 16711680 ÷ the
+// catch value. A Master Ball's is 0x4103 whatever the value.
+[[nodiscard]] std::uint16_t shakeThreshold(std::uint32_t value);
+
 // One turn: the enemy's choice, the turn's opening draws, both moves in order, the closing draws. A run escapes or
-// fails as battle.md, Running, says; a failed run gives the enemy its move, as a switch does (Switching). Refused:
-// running from a trainer, switching in a trainer battle.
+// fails as battle.md, Running, says; a failed run gives the enemy its move, as a switch does (Switching). A ball
+// draws for its shakes (battle.md, Catching) and, when it does not catch, gives the enemy its move as a failed run
+// does. The enemy's status is taken as none, as the engine plays none. Refused: running from or throwing a ball in a
+// trainer battle, switching in a trainer battle, a ball at equal speeds.
 [[nodiscard]] Result<Turn> step(BattleState &state, const TurnInput &input, const Data &data);
 
 // Experience, effort values and level-ups for the side that beat `foe` (battle.md, Experience): the foe's yield ×

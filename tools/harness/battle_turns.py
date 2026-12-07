@@ -7,11 +7,13 @@
 
 Run record and compare with the host's Python: each case runs in its own process through tools/harness/run.sh.
 
-Each case starts from ai-wild-interp.dst or ai-trainer-interp.dst (battle_ai.py states), 5 frames before the enemy's
-choice. It writes the case's battler fields, pins the battle generator, and presses A every second: the player uses
-slot 0 every turn, or in a run case touches Run every second; a forced case writes the enemy's slot on every frame (battle_force.force_enemy). A turn ends when
-the next turn's choice makes its first draw, or 300 frames after a battler's HP reaches 0, or 900 frames after the last draw in a run case (the player got
-away). Recorded per turn: the
+Each case starts from ai-wild-interp.dst or ai-trainer-interp.dst (battle_ai.py states), or the `state` command's
+two-wild-interp.dst and balls-wild-interp.dst, 5 frames before the enemy's choice. It writes the case's battler
+fields, pins the battle generator, and presses A every second: the player uses slot 0 every turn, or in a run case
+touches Run every second, or in a ball case throws its ball once the choice is made; a forced case writes the enemy's
+slot on every frame (battle_force.force_enemy). A turn ends when the next turn's choice makes its first draw, or 300
+frames after a battler's HP reaches 0, or 900 frames after the last draw in a run or ball case (the player got away,
+first 2, or caught it, first 3). Recorded per turn: the
 generator before that draw, both battlers, and who used a move first. Interpreter (exec and write hooks); about a
 minute a case, several at once. Prints numbers and ids only."""
 import argparse
@@ -37,6 +39,12 @@ TYPES, ABILITY, LEVEL, HP, MAX_HP = 0x24, 0x27, 0x34, 0x4C, 0x50
 RUN_BUTTON = (128, 178)   # the bottom screen's Run, as touched
 TRAINER, WILD = "ai-trainer-interp.dst", "ai-wild-interp.dst"
 TWO = "two-wild-interp.dst"   # made by `battle_turns.py state ROM`: a wild battle with two party members
+BALLS = "balls-wild-interp.dst"   # the same with 30 each of Poké, Great, Ultra and Master Balls in the bag
+BAG_BALLS = 0x0227E7E0 + 0x6BC    # the bag's ball pocket in RAM (saves.md); the battle copies the bag as it begins
+# The bottom screen's Bag, its ball pocket, each ball's place by item (Master 1 to Poké 4) and Use, as touched.
+BAG_BUTTON, BALL_POCKET, USE_BUTTON = (40, 175), (190, 50), (110, 172)
+BALL_AT = {4: (64, 30), 3: (190, 30), 2: (64, 80), 1: (190, 80)}
+SHAKE_LR = 0x0224A939
 PARTY = 0x0227E250            # party entry 0 in RAM, in the save's layout; the count is the word before it
 POKEMON_BUTTON, SECOND_MEMBER, SHIFT_BUTTON, NEXT_BUTTON = (215, 175), (190, 40), (128, 90), (128, 60)
 
@@ -51,6 +59,7 @@ class Case(NamedTuple):
 	switch: str = ""    # "turn1": switch to party member 1 on the first turn; "faint": send member 1 in after a faint;
 	                    # "enemy": the trainer has a copy of its Pokémon as a second, sent in after the first faints
 	reserves: tuple = ()  # with "enemy": the trainer's members after the first, each a copy with (species, moves)
+	ball: int = 0         # throw this ball's item every turn in place of A
 
 
 def u16(v: int) -> bytes:
@@ -115,6 +124,19 @@ CASES.update({f"trainer-{name}{k}": Case(TRAINER, (0x6A000000 + 0x3B9ACA07 * k) 
                                          {(1, LEVEL): bytes([2]), **{(0, f): u16(200) for f in (HP, MAX_HP)}},
                                          switch="enemy", reserves=((species, (64,)),))
               for name, species in (("immune", 92), ("resist", 74)) for k in range(6)})
+# Balls at the wild Starly (catch rate 255, 16 HP), the player's HP raised so the case outlasts its turns: a Poké Ball
+# at full HP, a Great Ball at half, an Ultra Ball at 1 HP (a catch value of 255 or more: no draw), a Master Ball.
+TOUGH = {(0, f): u16(200) for f in (HP, MAX_HP)}
+CASES.update({
+	**{f"ball-poke{k}": Case(BALLS, (0x7B000000 + 0x2F1E3D5B * k) & 0xFFFFFFFF, None, 6, TOUGH, ball=4) for k in range(8)},
+	**{f"ball-pokeb{k}": Case(BALLS, (0x9E3779B9 * (k + 1)) & 0xFFFFFFFF, None, 6, TOUGH, ball=4) for k in range(8)},
+	**{f"ball-tackle{k}": Case(BALLS, (0x6C8E9CF5 * (k + 1)) & 0xFFFFFFFF, 0, 6, TOUGH, ball=4) for k in range(6)},
+	**{f"ball-great{k}": Case(BALLS, (0x7C000000 + 0x3E2D1C0B * k) & 0xFFFFFFFF, None, 6, {**TOUGH, (1, HP): u16(8)},
+	                          ball=3) for k in range(4)},
+	"ball-ultra-hp1": Case(BALLS, 0x7D000001, None, 1, {**TOUGH, (1, HP): u16(1)}, ball=2),
+	**{f"ball-master{k}": Case(BALLS, 0x7E000000 + 0x1D3C5B7A * k, None, 1, TOUGH, ball=1) for k in range(3)},
+})
+
 # The trainer's party in RAM (two copies; the count is the word before each), in battle-jit.dst.
 TRAINER_PARTIES = (0x022A94D4, 0x022C9FF8)
 ENTRY = 236
@@ -207,14 +229,33 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	switched = False
 	coming = [False]
 
+	def frames(count):   # forcing the enemy's slot on every frame when the case forces it
+		for _ in range(count):
+			if case.forced is not None:
+				force_enemy(n, move=case.forced)
+			n.run(1)
+
 	def touches(*points):
 		for x, y in points:
 			n.touch(x, y)
-			n.run(8)
+			frames(8)
 			n.touch(None)
-			n.run(60)
+			frames(60)
 
 	while len(turns) < case.turns and n.frame < 10**9:
+		if case.ball and state["in_choice"] and n.frame - state["drawn"] >= 60:
+			touches(BAG_BUTTON, BALL_POCKET, BALL_AT[case.ball], USE_BUTTON)
+			state["first"] = 1   # when the ball fails, only the wild Pokémon moves
+			state["in_choice"] = False
+			while not state["in_choice"] and n.frame - state["drawn"] < 900:   # the next choice, or a catch
+				frames(10)
+			if state["in_choice"]:
+				continue
+			turns.append(f"turn {state['rng']:08x} 3 {state['lines']}")   # caught: nothing draws again
+			break
+		if case.ball:
+			frames(1)
+			continue
 		if case.switch == "turn1" and not switched and state["in_choice"] and n.frame - state["drawn"] >= 60:
 			before = (pp(0), pp(1))
 			touches(POKEMON_BUTTON, SECOND_MEMBER, SHIFT_BUTTON)
@@ -257,16 +298,19 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	n.touch(None)
 	kind = "trainer" if case.state == TRAINER else "wild"
 	head = (f"case {name} {kind} {flags[0] if flags else 0:x} {1 if crits[0] else 0} {case.seed:08x} "
-	        f"{'-' if case.forced is None else case.forced} {'run' if case.run else case.switch or 'move'}")
+	        f"{'-' if case.forced is None else case.forced} "
+	        f"{'run' if case.run else f'ball{case.ball}' if case.ball else case.switch or 'move'}")
 	out.write_text("\n".join([head, *lines, *turns]) + "\n")
 	n.close()
 
 
-def make_two(rom: str) -> None:
+def make_two(rom: str, name: str = TWO, balls: bool = False) -> None:
 	"""two-wild-interp.dst: grass-jit.dst with party entry 0 copied to entry 1 (the count set to 2), then the wild
-	battle of save_party.py's pins, 5 frames before its first choice."""
+	battle of save_party.py's pins, 5 frames before its first choice. With `balls`, 30 of each ball in the bag."""
 	def start(n: Nds) -> None:
 		n.load(STATES / "grass-jit.dst")
+		if balls:
+			n.write(BAG_BALLS, b"".join(u16(item) + u16(30) for item in (4, 3, 2, 1)))
 		n.write(PARTY + 236, n.read(PARTY, 236))
 		n.write(PARTY - 4, bytes([2]))
 		n.write(0x0229F9F0, bytes([5]))
@@ -290,9 +334,9 @@ def make_two(rom: str) -> None:
 	choice = seen[0]
 	start(n)
 	n.run(choice - 5 - n.frame)
-	n.save(STATES / TWO)
+	n.save(STATES / name)
 	n.close()
-	print(f"wrote {STATES / TWO}")
+	print(f"wrote {STATES / name}")
 
 
 def record(rom: str, out: Path) -> int:
@@ -344,6 +388,7 @@ def main() -> int:
 	a = ap.parse_args()
 	if a.command == "state":
 		make_two(a.rom)
+		make_two(a.rom, BALLS, balls=True)
 		return 0
 	if a.command == "case":
 		run_case(a.rom, a.name, a.out)

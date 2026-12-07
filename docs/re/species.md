@@ -23,7 +23,7 @@ an egg's placeholders and alternate forms of some species is a `guess`. Member 0
 |---|---|---|---|
 | 0x00 | 6 × 1 | Base stats: HP, attack, defence, speed, special attack, special defence | 0-255 |
 | 0x06 | 2 × 1 | Two type ids (the same twice for one type) | below 18 |
-| 0x08 | 1 | Catch rate | |
+| 0x08 | 1 | Catch rate: `confirmed` ([battle.md](battle.md), Catching: the shake threshold follows it for four species) | |
 | 0x09 | 1 | Experience yield | |
 | 0x0A | 2 | Effort yield: six 2-bit fields in the low 12 bits, in stat order | below 0x1000 |
 | 0x0C | 2 × 2 | Items it may hold when met wild | item ids (below the 446 item records) |

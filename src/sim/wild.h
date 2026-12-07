@@ -52,7 +52,7 @@ struct World {
 };
 [[nodiscard]] Result<World> readWorld(const rom::Image &image);
 
-enum class Outcome : std::uint8_t { Won = 1, Lost = 2, Ran = 4 };
+enum class Outcome : std::uint8_t { Won = 1, Lost = 2, Ran = 4, Caught = 8 };
 
 // Everything of this part of the game that the simulation reads, saved with the rest of the state.
 struct State {
@@ -98,10 +98,11 @@ struct TrainerStart {
 
 // The player's choice in a battle's menu.
 struct Choice {
-	enum class Kind : std::uint8_t { Move, Run, Switch };
+	enum class Kind : std::uint8_t { Move, Run, Switch, Item };
 	Kind kind = Kind::Move;
 	std::uint8_t slot = 0;                    // the move's, for Move
-	std::uint8_t member = 0;                  // the party member to send in, for Switch
+	std::uint8_t member = 0;                  // the party member to send in, for Switch; the one it is used on, for Item
+	std::uint16_t item = 0;                   // the bag's item used, for Item
 	std::optional<std::uint8_t> enemySlot{};  // a test's force, as battle::TurnInput
 };
 
@@ -112,11 +113,22 @@ struct Choice {
 // (battle::gain), in Turn::gains, the fighter's also in Turn::gain; a beaten trainer pays its prize (battle::prize, in
 // Turn::prize; money stops at 999,999). When a trainer's Pokémon faints and the trainer has
 // one more, the gains are given, the fighter's battler takes them, and the next member comes in (battle::sendIn).
+// An Item takes one from the bag and plays it (usable says which); a ball that catches ends the battle with Caught,
+// and the wild Pokémon joins the party (catch), its gains none.
 // Refused: anything but a Switch while waiting, a trainer's Pokémon fainting with more than one left (which comes
 // next is not known, O44), and whatever battle::step refuses. On an error the state is unchanged.
 [[nodiscard]] Result<battle::Turn> choose(State &state, const World &world, const Choice &choice);
+// Whether the player can use `item` in the battle that is on, as choose would take it: a ball whose catch rate is
+// measured (battle::catchValue), in a wild battle, with one in the bag. Refused with the reason: no battle, a trainer
+// battle, the battle waiting for a Switch, an item the bag does not hold, and items not played in battle (healing
+// items, O44).
+[[nodiscard]] Result<void> usable(const State &state, const World &world, std::uint16_t item);
 // The player's fighter fainted and the foe stands: the battle waits for a Switch.
 [[nodiscard]] bool waiting(const State &state);
+
+// The caught `foe` as a party member: the player's trainer id, the total experience of its level, stages neutral,
+// no nickname. Refused: a full party (boxes are not played, O44), a species or growth rate the data does not have.
+[[nodiscard]] Result<void> catchInto(State &state, const World &world, const battle::Battler &foe);
 
 // Where a loss wakes the player: the respawn entry of `state.respawn`. Refused: an id outside 1-20.
 [[nodiscard]] Result<Respawn> respawnOf(const State &state, const World &world);

@@ -5,6 +5,7 @@
 // recorded wild Pokémon is built again from the field's generator and must come out the same; with PT_BATTLE_TRAINER
 // (battle_trainer.py), every recorded trainer's first Pokémon is built again from the ROM's trainer data.
 
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -463,6 +464,115 @@ void running() {
 	PT_CHECK(!step(trainer, {.run = true}, d));
 }
 
+// Catching (battle.md, Catching): the catch value and the shake threshold as the harness measured them, a draw a
+// shake until one fails, a Master Ball that catches whatever its draws, and no draw at a value of 255 or more.
+void catching() {
+	Data d = data();
+	d.species.resize(400);
+	d.species[396].catchRate = 255;
+	Battler foe;
+	foe.species = 396;
+	foe.maxHp = 16;
+	auto value = [&](std::uint16_t hp, std::uint16_t ball, std::uint32_t status = 0) {
+		foe.hp = hp;
+		auto v = catchValue(foe, ball, 255, status);
+		return v ? *v : 0xFFFFFFFFu;
+	};
+	PT_CHECK(value(16, pokeBall) == 85 && value(8, pokeBall) == 170 && value(1, pokeBall) == 244);
+	PT_CHECK(value(13, greatBall) == 175 && value(12, ultraBall) == 255 && value(16, ultraBall) == 170);
+	PT_CHECK(value(12, pokeBall, 1) == 2 * 127 && value(16, pokeBall, freezeBit) == 170 && value(16, pokeBall, 0x40) == 127);
+	PT_CHECK(value(16, 6) == 0xFFFFFFFFu);  // a Net Ball: not measured
+	foe.maxHp = 0;
+	PT_CHECK(!catchValue(foe, pokeBall, 255, 0));
+	PT_CHECK(shakeThreshold(85) == 0xC30B && shakeThreshold(170) == 0xF0F0 && shakeThreshold(233) == 0xFFFF);
+	PT_CHECK(shakeThreshold(95) == 0xCCCC && shakeThreshold(116) == 0xD793 && shakeThreshold(138) == 0xE38D);
+	PT_CHECK(shakeThreshold(1) == 0x4103 && shakeThreshold(0) == 0x4103);
+
+	auto ready = [&](std::uint32_t seed) {
+		BattleState s = wild(seed);
+		s.battlers[1].species = 396;
+		return s;
+	};
+	// The shakes after the choice and the four opening draws: the sixth draw on.
+	auto shakesFrom = [](std::uint32_t seed, std::uint16_t below) {
+		Lcg r{after(seed, 5)};
+		int n = 0;
+		while (n < 4 && r.next() < below)
+			++n;
+		return n;
+	};
+	int caught = 0, failed = 0;
+	for (std::uint32_t k = 0; k < 64; ++k) {
+		const std::uint32_t seed = 0x9E3779B9u * (k + 1);
+		BattleState s = ready(seed);
+		auto t = step(s, {.ball = pokeBall}, d);
+		const int want = shakesFrom(seed, 0xC30B);
+		PT_CHECK(t && t->thrown && t->thrown->shakes == want && t->thrown->caught == (want == 4) && s.caught == (want == 4));
+		if (!t || !t->thrown)
+			continue;
+		if (want == 4) {
+			++caught;
+			PT_CHECK(s.over && t->actions.empty() && s.rng.state == after(seed, 9) && s.turns == 1);
+			PT_CHECK(!step(s, {.ball = pokeBall}, d));
+		} else {
+			++failed;
+			PT_CHECK(!s.over && t->actions.size() == 1 && t->actions[0].battler == 1 && s.turns == 1);
+		}
+	}
+	PT_CHECK(caught > 0 && failed > 0);
+
+	BattleState master = ready(before(0xFFFF0000, 6));  // its first shake fails
+	auto t = step(master, {.ball = masterBall}, d);
+	PT_CHECK(t && t->thrown && t->thrown->shakes == 0 && t->thrown->caught && master.caught && master.over);
+	PT_CHECK(master.rng.state == 0xFFFF0000);
+	auto loaded = load(save(master));
+	PT_CHECK(loaded && *loaded == master);
+
+	BattleState instant = ready(0x5EED);
+	instant.battlers[1].hp = 1;
+	t = step(instant, {.ball = ultraBall}, d);  // 244 × 2 = 488
+	PT_CHECK(t && t->thrown && t->thrown->shakes == 4 && instant.caught && instant.rng.state == after(0x5EED, 5));
+
+	BattleState trainer = ready(0x5EED);
+	trainer.kind = Kind::Trainer;
+	PT_CHECK(!step(trainer, {.ball = pokeBall}, d));
+	BattleState both = ready(0x5EED);
+	PT_CHECK(!step(both, {.run = true, .ball = pokeBall}, d));
+	BattleState tie = ready(0x5EED);
+	tie.battlers[0].speed = tie.battlers[1].speed;
+	PT_CHECK(!step(tie, {.ball = pokeBall}, d));
+	BattleState net = ready(0x5EED);
+	PT_CHECK(!step(net, {.ball = 6}, d) && net == ready(0x5EED));
+}
+
+// The shakes' distribution (rng): over 20000 seeds a Poké Ball at threshold 0xC30B should pass each shake with
+// probability 0xC30B / 65536 and stop at the first failure. Pearson's chi-square over 0-4 shakes, 4 degrees of
+// freedom, below 18.47 (p = 0.001).
+void shakeDistribution() {
+	Data d = data();
+	d.species.resize(400);
+	d.species[396].catchRate = 255;
+	std::array<double, 5> seen{};
+	constexpr int runs = 20000;
+	for (std::uint32_t k = 0; k < runs; ++k) {
+		BattleState s = wild(0x2545F491u * k + 0x6A09E667u);
+		s.battlers[1].species = 396;
+		auto t = step(s, {.ball = pokeBall}, d);
+		PT_CHECK(t && t->thrown);
+		if (t && t->thrown)
+			seen[t->thrown->shakes] += 1;
+	}
+	const double p = 0xC30B / 65536.0;
+	double chi = 0;
+	for (int n = 0; n <= 4; ++n) {
+		const double want = runs * (n < 4 ? std::pow(p, n) * (1 - p) : std::pow(p, 4));
+		chi += (seen[std::size_t(n)] - want) * (seen[std::size_t(n)] - want) / want;
+	}
+	PT_CHECK(chi < 18.47);
+	std::printf("battle_test: shakes over %d seeds: %.0f %.0f %.0f %.0f %.0f, chi-square %.2f\n", runs, seen[0], seen[1],
+	            seen[2], seen[3], seen[4], chi);
+}
+
 // Experience from synthetic data (battle.md, Experience): yield × level / 7, × 3 / 2 for a trainer's, rounded down
 // at each step; effort values within a total of 510; a level-up's stats, HP and moves.
 void experience() {
@@ -813,7 +923,7 @@ void gamesTurns() {
 	if (!d)
 		return;
 	std::size_t played = 0, same = 0, refused = 0, criticals = 0, misses = 0, faints = 0, forcedAway = 0, runs = 0,
-	            escapes = 0, switches = 0, sentIn = 0, switchedOut = 0;
+	            escapes = 0, switches = 0, sentIn = 0, switchedOut = 0, throws = 0, caught = 0, shakes = 0;
 	for (const Recorded &r : readTurns(turnsPath)) {
 		BattleState s = r.start;
 		bool enemySent = false;  // the trainer has one more
@@ -839,9 +949,13 @@ void gamesTurns() {
 			std::optional<Battler> switchTo;
 			if (r.action == "turn1" && k == 0)
 				switchTo = r.member;
-			auto t = step(s, {.playerSlot = 0, .enemySlot = r.forced, .run = r.run, .switchTo = switchTo}, *d);
+			std::optional<std::uint16_t> ball;
+			if (r.action.starts_with("ball"))
+				ball = std::uint16_t(std::stoi(r.action.substr(4)));
+			auto t = step(s, {.playerSlot = 0, .enemySlot = r.forced, .run = r.run, .switchTo = switchTo, .ball = ball},
+			              *d);
 			switches += switchTo.has_value();
-			faints += t && s.over && !s.ran;
+			faints += t && s.over && !s.ran && !s.caught;
 			if (t && r.action == "enemy" && r.member && !enemySent && s.over && s.battlers[1].hp == 0 && s.battlers[0].hp > 0) {
 				enemySent = true;
 				PT_CHECK(sendInNext(s, *d).has_value());
@@ -865,9 +979,13 @@ void gamesTurns() {
 			runs += r.run;
 			escapes += s.ran;
 			forcedAway += r.forced && *r.forced != t->enemyChoice;
+			throws += t->thrown.has_value();
+			caught += s.caught;
+			if (t->thrown)
+				shakes += t->thrown->shakes;
 			// A battle that ends in a faint is compared without the generator (battle.md, Fainting).
-			const int first = s.ran ? 2 : t->actions.empty() ? -1 : t->actions.front().battler;
-			const bool ok = s.battlers == want.battlers && ((s.over && !s.ran) || s.rng.state == want.rng) &&
+			const int first = s.ran ? 2 : s.caught ? 3 : t->actions.empty() ? -1 : t->actions.front().battler;
+			const bool ok = s.battlers == want.battlers && ((s.over && !s.ran && !s.caught) || s.rng.state == want.rng) &&
 			                first == want.first;
 			same += ok;
 			if (!ok) {
@@ -881,8 +999,9 @@ void gamesTurns() {
 	PT_CHECK(played > 0 && same == played);
 	std::printf("battle_test: the game's turns: %zu played, %zu the same, %zu refused; among them %zu critical hits, %zu "
 	            "misses, %zu faints, %zu forced against the AI's choice, %zu runs, %zu escapes, %zu switches, %zu sent in "
-	            "after a faint, %zu trainer switches out\n",
-	            played, same, refused, criticals, misses, faints, forcedAway, runs, escapes, switches, sentIn, switchedOut);
+	            "after a faint, %zu trainer switches out, %zu balls thrown, %zu shakes, %zu caught\n",
+	            played, same, refused, criticals, misses, faints, forcedAway, runs, escapes, switches, sentIn, switchedOut,
+	            throws, shakes, caught);
 }
 
 void gamesWild() {
@@ -1137,6 +1256,8 @@ int main() {
 	choices();
 	turns();
 	running();
+	catching();
+	shakeDistribution();
 	experience();
 	gamesExperience();
 	gamesLosses();
