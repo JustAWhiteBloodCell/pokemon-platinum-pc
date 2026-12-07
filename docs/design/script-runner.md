@@ -116,8 +116,9 @@ players has left, and `soundCycles` the sound clock: each step adds a frame's 56
 every player for each 174,592. 73 asks `Input::soundOf` for its sound's player and updates and starts it there
 (`startSound`: the updates plus 2, as the sound starts 2 updates after its frame); 75 waits (`Until::Sound`, the player
 in `answer`) until that player has none left and goes on 2 steps later, or 3 steps after itself when it is already
-quiet; 78 starts its jingle on player 2 and sets `jingleWait` to 15; 79 waits the same way on player 2 (`Until::Jingle`)
-and then 2 steps more for each count of `jingleWait`, which it clears. Without `Input::soundOf`, 73 only asks for the
+quiet; 78 starts its jingle on player 2, sets `jingleWait` to 15 and sets `musicPaused`; 79 waits the same way on player 2
+(`Until::Jingle`), then 2 steps more for each count of `jingleWait`, which it clears (`Until::Resume`), and clears
+`musicPaused` in the step it lets the script go on, for whoever plays music. Without `Input::soundOf`, 73 only asks for the
 sound, and 75 and 78 fail. Play answers from the ROM's sound archive (`soundLengths`, each sequence walked once when
 first asked for) and starts the page sound (1500) on its player too. The game sees a player go quiet only on even
 frames, so a script here can go on 2 frames before or after the game's (O54).

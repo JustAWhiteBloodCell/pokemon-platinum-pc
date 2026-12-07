@@ -291,7 +291,7 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 			}
 			const std::uint32_t countdown = c.until == Until::Jingle ? std::exchange(state.jingleWait, 0) : 0;
 			c.wait = static_cast<std::uint16_t>(soundTail - 1 + 2 * countdown);
-			c.until = Until::Frames;
+			c.until = c.until == Until::Jingle ? Until::Resume : Until::Frames;
 			continue;
 		}
 		if (c.until == Until::Choice) {
@@ -321,6 +321,9 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 				out = std::unexpected(std::move(set.error()));
 				break;
 			}
+		}
+		if (c.until == Until::Resume) {
+			state.musicPaused = false;
 		}
 		c.until = Until::Frames;
 		auto bytes = files(c.file);

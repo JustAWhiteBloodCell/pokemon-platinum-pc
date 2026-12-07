@@ -46,6 +46,7 @@ enum class Until : std::uint8_t {
 	Count = 12,  // its variable, lowered every other frame, to reach 0 (command 3)
 	Sound = 13,  // the sound player in `answer` to be quiet (command 75)
 	Jingle = 14,  // the jingle's player to be quiet (command 79)
+	Resume = 15,  // its frame count, then the field music goes on (command 79)
 };
 
 // A signboard (commands 54-57; game-scripts.md, Signboards): its style and picture, and the request posted to it.
@@ -214,6 +215,8 @@ struct ScriptState {
 	std::uint32_t soundCycles = 0;
 	// Set by 78 to `jingleCountdown`; the next 79 waits it out once the jingle is over, and clears it.
 	std::uint8_t jingleWait = 0;
+	// The field music is paused, from 78 until the step 79 lets its script go on, for whoever plays music.
+	bool musicPaused = false;
 	// The battle asked for and not yet over: whoever runs battles takes it, and clears it when the battle is over,
 	// with the outcome in `battleResult`.
 	std::optional<BattleRequest> battle;

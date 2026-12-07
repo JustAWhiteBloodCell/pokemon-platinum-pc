@@ -168,6 +168,7 @@ void saveAndLoad() {
 	s.playing = {0, 0, 5, 0, script::endless, 0, 0, 9};
 	s.soundCycles = 1234;
 	s.jingleWait = 15;
+	s.musicPaused = true;
 	auto bytes = script::save(s);
 	auto back = script::load(bytes);
 	PT_CHECK(back && *back == s);
@@ -1360,6 +1361,23 @@ void soundWaits() {
 	// Jingle 4 lasts 365 + 2 updates: player 2 is quiet at step 115, the script on at 147; with no 78, at 3.
 	const auto jingle = [](Builder &b) { b.op(playJingle).u16(4).op(waitJingle); };
 	PT_CHECK(after(jingle, input) == 147);
+	// 78 pauses the field music; it goes on in the step 79 lets the script go, and not a step before.
+	{
+		Builder b(1);
+		b.entry(0);
+		b.op(playJingle).u16(4).op(waitJingle).op(setNumber).u16(0x8004).u16(1).op(cmd::end);
+		const Blob f = b.done();
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(f), {0, 0, 0}));
+		std::vector<int> paused;
+		for (int step = 0; step < 150; ++step) {
+			PT_CHECK(script::step(s, commands, one(f), input));
+			if (s.musicPaused) {
+				paused.push_back(step);
+			}
+		}
+		PT_CHECK(paused.size() == 147 && paused.front() == 0 && paused.back() == 146);
+	}
 	PT_CHECK(after([](Builder &b) { b.op(waitJingle); }, input) == 3);
 	// A jingle over before 79 still leaves its countdown: 3 + 30 steps.
 	script::ScriptState done;

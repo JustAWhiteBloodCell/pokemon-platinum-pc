@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 20;
+constexpr std::uint32_t kVersion = 21;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -216,6 +216,7 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	}
 	put(out, s.soundCycles, 4);
 	put(out, s.jingleWait, 1);
+	put(out, s.musicPaused ? 1 : 0, 1);
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -261,7 +262,7 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		const auto until = r.get(1);
 		c.answer = static_cast<std::uint16_t>(r.get(2));
 		const auto depth = r.get(1);
-		if (compare > 2 || until > 14 || depth > callDepth ||
+		if (compare > 2 || until > 15 || depth > callDepth ||
 			(until == static_cast<std::uint8_t>(Until::Sound) && c.answer >= soundPlayers)) {
 			return fail("the script state has a comparison, a wait or a call stack out of range");
 		}
@@ -424,6 +425,11 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	}
 	s.soundCycles = static_cast<std::uint32_t>(r.get(4));
 	s.jingleWait = static_cast<std::uint8_t>(r.get(1));
+	const auto paused = r.get(1);
+	if (paused > 1) {
+		return fail("the script state has a bad music pause");
+	}
+	s.musicPaused = paused == 1;
 	if (s.soundCycles >= formats::sound::updateCycles) {
 		return fail("the script state's sound clock is past an update");
 	}

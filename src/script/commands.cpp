@@ -264,12 +264,14 @@ Commands Commands::engine() {
 			return std::unexpected(started.error());
 		}
 		m.state().jingleWait = jingleCountdown;
+		m.state().musicPaused = true;
 		return Flow::Continue;
 	});
 	c.set(id::waitJingle, [](Machine &m) -> Result<Flow> {
 		if (m.state().playing[jinglePlayer] == 0) {
 			const std::uint32_t countdown = std::exchange(m.state().jingleWait, 0);
 			m.context().wait = static_cast<std::uint16_t>(quietSoundFrames - 1 + 2 * countdown);
+			m.context().until = Until::Resume;
 			return Flow::Yield;
 		}
 		m.context().until = Until::Jingle;
