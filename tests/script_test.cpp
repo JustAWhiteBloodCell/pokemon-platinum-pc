@@ -23,7 +23,7 @@ namespace cmd = formats::command;
 constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 18, setFlag = 30, clearFlag = 31, testFlag = 32,
 						setFlagAt = 35, testFlagAt = 37, add = 38, subtract = 39, setNumber = 40, copy = 41,
 						setValue = 42, showMessage = 44, waitPress = 49, waitKey = 48, closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, waitFade = 189, countDown = 3,
-						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, removePerson = 101, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, setFlagNamed = 34, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, hatchedCount = 410,
+						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, removePerson = 101, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, setFlagNamed = 34, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, hatchedCount = 410,
 						zoneNumber = 513, healMachine = 571, playCry = 76, holdPeople = 96, releasePeople = 97, facePlayer = 104,
 						bufferPlayerName = 205, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, getGender = 333, getStartedIndex = 228,
 						callScript = 20, endCalled = 21, getMovement = 685,
@@ -1231,11 +1231,11 @@ void playersRom() {
 			// present (685 gives 0), the party had no Pokémon (238 and 410 give 0), the player stood on tile (0, 0)
 			// of zone 0, had no badge, and had an empty bag with room for anything, every item going in pocket 0;
 			// the clock showed Monday 1 January 2024, the zone's place was 0, the player faced down and
-			// everyone had ground.
+			// everyone had ground, and none of 702's saved counts held.
 			const script::Input every{true, true, true, [](std::uint16_t) { return std::optional<std::uint16_t>{}; },
 									  kindOf, 0, 0, lineOf, script::pad::a,
 									  std::array<std::uint16_t, 2>{0, 0}, 0, 0, 0, soundOf, cryOf, noItem, room, nobody, firstPocket,
-									  std::array<std::uint8_t, 4>{1, 1, 1, 24}, 0, 1, false};
+									  std::array<std::uint8_t, 4>{1, 1, 1, 24}, 0, 1, false, 0};
 			for (int frame = 0; frame < 64 && r && !s.contexts.empty(); ++frame) {
 				r = script::step(s, commands, files, every);
 				// No field here: every movement 94 gives ends at once.
@@ -1790,6 +1790,32 @@ void bagTests() {
 		in.ungrounded = ungrounded;
 		const bool ran = script::step(s, commands, one(file), in).has_value();
 		PT_CHECK(ran == (ungrounded == false) && (!ran || s.contexts.empty()));
+	}
+	// 702: the cases tools/harness/script_stars.py ran, with the saved counts added; it fails without them.
+	{
+		auto stars = [&](std::vector<std::uint16_t> flags, std::optional<std::uint8_t> saved) -> std::optional<std::uint16_t> {
+			Builder f(1);
+			f.entry(0);
+			f.op(countStars).u16(0x8004).op(cmd::end);
+			const Blob file = f.done();
+			script::ScriptState s;
+			for (const std::uint16_t n : flags) {
+				PT_CHECK(script::setFlag(s, n, true));
+			}
+			PT_CHECK(script::start(s, one(file), {0, 0, 0}));
+			script::Input in;
+			in.savedStars = saved;
+			if (!script::step(s, commands, one(file), in) || !s.contexts.empty()) {
+				return std::nullopt;
+			}
+			return *script::variable(s, 0x8004);
+		};
+		PT_CHECK(stars({}, 0) == 0 && stars({0x964}, 0) == 1 && stars({0x964, 0x96A}, 0) == 2);
+		for (std::uint16_t n = 0x968; n <= 0x96C; ++n) {
+			PT_CHECK(stars({n}, 0) == 1);
+		}
+		PT_CHECK(stars({0x968, 0x96C}, 0) == 1 && stars({}, 1) == 1 && stars({0x964, 0x969}, 1) == 3);
+		PT_CHECK(stars({0x964, 0x969}, 3) == 5 && !stars({}, std::nullopt) && !stars({}, 4));
 	}
 	// 568: the cases tools/harness/script_room.py ran.
 	{

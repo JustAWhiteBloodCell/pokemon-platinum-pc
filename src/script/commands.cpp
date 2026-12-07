@@ -20,7 +20,7 @@ inline constexpr std::uint16_t playCry = 76;
 inline constexpr std::uint16_t waitPress = 49;
 inline constexpr std::uint16_t waitKey = 48;
 inline constexpr std::uint16_t closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, countDown = 3, changePlayer = 203, applyPlayer = 204,
-						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, removePerson = 101, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
+						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, removePerson = 101, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
 						waitFade = 189;
 inline constexpr std::uint16_t holdPeople = 96;
 inline constexpr std::uint16_t releasePeople = 97;
@@ -827,6 +827,40 @@ Commands Commands::engine() {
 			x = *got;
 		}
 		m.state().templateMoves.push_back(TemplateMove{v[0], v[1], v[2]});
+		return Flow::Continue;
+	});
+	// 702 (game-scripts.md, Command 702): the flag counts here, the rest from `Input::savedStars`.
+	c.set(id::countStars, [](Machine &m) -> Result<Flow> {
+		constexpr std::uint16_t ownFlag = 0x964, firstAnyFlag = 0x968, lastAnyFlag = 0x96C;
+		auto out = m.u16();
+		if (!out) {
+			return std::unexpected(out.error());
+		}
+		const auto saved = m.input().savedStars;
+		if (!saved || *saved > 3) {
+			return fail("702 needs the Pokédex and save sections 12 and 23 (O67)");
+		}
+		std::uint16_t count = *saved;
+		auto own = flag(m.state(), ownFlag);
+		if (!own) {
+			return std::unexpected(own.error());
+		}
+		if (*own) {
+			++count;
+		}
+		for (std::uint16_t n = firstAnyFlag; n <= lastAnyFlag; ++n) {
+			auto set = flag(m.state(), n);
+			if (!set) {
+				return std::unexpected(set.error());
+			}
+			if (*set) {
+				++count;
+				break;
+			}
+		}
+		if (auto set = setVariable(m.state(), *out, count); !set) {
+			return std::unexpected(set.error());
+		}
 		return Flow::Continue;
 	});
 	// 328 (game-scripts.md, Command 328): waits until the shop is closed.

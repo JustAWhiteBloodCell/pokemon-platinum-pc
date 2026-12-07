@@ -92,6 +92,10 @@ struct Input {
 	std::optional<std::uint8_t> facing = {};
 	// Whether a person present has no ground under them, asked by 813; none where no field is given.
 	std::optional<bool> ungrounded = {};
+	// How many of 702's counts that live outside the scripts' state hold (0-3): 482 or more species in the
+	// Pokédex, a save section 23 record at 100 or more, and the section 12 record at 4 (game-scripts.md, Command 702);
+	// none where no one gives them.
+	std::optional<std::uint8_t> savedStars = {};
 };
 
 // What a command leaves its script to do next.
