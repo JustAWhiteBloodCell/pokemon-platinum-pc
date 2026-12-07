@@ -34,6 +34,7 @@ inline constexpr std::uint16_t getDoubleTrainer = 233;
 inline constexpr std::uint16_t trainerMusic = 234, canFightDouble = 238;
 inline constexpr std::uint16_t trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672;
 inline constexpr std::uint16_t notLost = 236, notWonOrRan = 237;
+inline constexpr std::uint16_t openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232;
 inline constexpr std::uint16_t move = 94;
 inline constexpr std::uint16_t waitMoves = 95;
 inline constexpr std::uint16_t compareNumber = 17;
@@ -212,6 +213,7 @@ Commands Commands::engine() {
 			return std::unexpected(index.error());
 		}
 		m.state().message = Message{m.context().messages, *index};
+		m.state().windowOpen = true;
 		m.context().until = Until::MessageOut;
 		return Flow::Yield;
 	});
@@ -349,9 +351,7 @@ Commands Commands::engine() {
 		auto set = setVariable(m.state(), *out, *m.input().fighters >= 2 ? 1 : 0);
 		return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 	});
-	// Confirmed (229, 239, 672): asks for a trainer battle and waits until it is over. 229 names the enemies (looked up)
-	// and takes the travelling partner from the game (the explainer, likely; not run with a partner); 672 names the
-	// partner and the enemies; 239 is trainer 1 alone. When it resumes after the battle is not measured (O42).
+	// 229, 239, 672: game-scripts.md, Commands 229, 672 and 239. Whoever runs battles ends the wait (O42).
 	const auto battle = [](std::size_t named, bool partnered) {
 		return [named, partnered](Machine &m) -> Result<Flow> {
 			std::array<std::uint16_t, 3> t{};
@@ -398,9 +398,7 @@ Commands Commands::engine() {
 		auto set = setVariable(m.state(), *out, r == 1 || r == 4 ? 0 : 1);
 		return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 	});
-	// Confirmed: hands the movement list at the offset (from the command's end) to the field for the object named (a
-	// person's local id, looked up, or the player's 255) and counts it running; the script goes on. Objects 0xF1 and
-	// 0xF2 name special objects (the explainer, likely) and are refused.
+	// The field plays the list (game-scripts.md, Movement lists). 0xF1 and 0xF2 are special objects, not run (O40).
 	c.set(id::move, [](Machine &m) -> Result<Flow> {
 		auto who = m.u16().and_then([&](std::uint16_t operand) { return value(m.state(), operand); });
 		if (!who) {
@@ -452,8 +450,68 @@ Commands Commands::engine() {
 	// Confirmed: the message box closes, and the script goes on at once.
 	c.set(id::closeMessage, [](Machine &m) -> Result<Flow> {
 		m.state().message.reset();
+		m.state().windowOpen = false;
 		return Flow::Continue;
 	});
+	// Confirmed: an empty window; the script does not wait.
+	c.set(id::openWindow, [](Machine &m) -> Result<Flow> {
+		m.state().windowOpen = true;
+		return Flow::Continue;
+	});
+	// game-scripts.md, Command 230. A missing line is refused: the game's wait then is not explained (O45).
+	c.set(id::trainerLine, [](Machine &m) -> Result<Flow> {
+		auto ops = pair(m);
+		if (!ops) {
+			return std::unexpected(ops.error());
+		}
+		auto trainer = value(m.state(), ops->first);
+		auto kind = value(m.state(), ops->second);
+		if (!trainer || !kind) {
+			return std::unexpected(!trainer ? trainer.error() : kind.error());
+		}
+		if (!m.input().trainerText) {
+			return fail("230 asks for a trainer's line, and no trainer messages are given here");
+		}
+		const auto entry = m.input().trainerText(*trainer, *kind);
+		if (!entry) {
+			return fail(std::format("230: trainer {}, kind {}: the trainer has no line of that kind", *trainer, *kind));
+		}
+		m.state().message = Message{trainerBank, *entry};
+		m.state().windowOpen = true;
+		m.context().until = Until::MessageOut;
+		return Flow::Yield;
+	});
+	// 231, 232: the kinds 230 shows, by single trainer, first or second of a pair (game-scripts.md).
+	const auto kinds = [](std::array<std::array<std::uint16_t, 3>, 3> sets, std::uint16_t command) {
+		return [sets, command](Machine &m) -> Result<Flow> {
+			std::array<std::uint16_t, 3> out{};
+			for (auto &o : out) {
+				auto v = m.u16();
+				if (!v) {
+					return std::unexpected(v.error());
+				}
+				o = *v;
+			}
+			if (!m.input().trainerKind) {
+				return fail(std::format("{} asks for a trainer's battle kind, and no trainer data is given here", command));
+			}
+			const std::uint16_t n = m.state().number;
+			const auto index = static_cast<std::uint16_t>(n - (n < 5000 ? 2999 : 4999));
+			const auto kind = m.input().trainerKind(index);
+			if (!kind) {
+				return fail(std::format("{}: event number {} names trainer {}, past the trainer archive", command, n, index));
+			}
+			const auto &set = *kind == 0 ? sets[0] : n < 5000 ? sets[1] : sets[2];
+			for (std::size_t i = 0; i < 3; ++i) {
+				if (auto r = setVariable(m.state(), out[i], set[i]); !r) {
+					return std::unexpected(r.error());
+				}
+			}
+			return Flow::Continue;
+		};
+	};
+	c.set(id::trainerKinds, kinds({{{0, 2, 0}, {3, 5, 6}, {7, 9, 10}}}, id::trainerKinds));
+	c.set(id::otherTrainerKinds, kinds({{{0x11, 0, 0}, {0x12, 0, 6}, {0x13, 0, 10}}}, id::otherTrainerKinds));
 
 	// Confirmed: the species (looked up) is what the game's cry routine is given; the second operand is read and not
 	// used (looked up, so a bad variable is still an error).

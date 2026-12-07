@@ -42,7 +42,14 @@ to command 30 on flag 0x6E. Each case changes one thing and checks what the game
   parameter block (the first argument of the trainer loader, 0x02079170) as it is loaded: its type word and the
   trainers at +0x1C, +0x20 and +0x24; and whether a cry written after 229 is heard;
 - 236 and 237 written after her 73, then 76 on their result, with the environment's word +0x0C set to 0-5 as they
-  start.
+  start;
+- the environment's byte +0x08 as her script's 44 starts and after 400 frames (waiting at 49), and with 51 written
+  after her 73 (then a cry, to see that the script goes on), and 52 after 51;
+- 231 and 232 written after her 73, then 76 on each of their three variables, with the event's number set as they
+  start to a single trainer and a double one, through either base;
+- 51 and 230 written after her 73 with trainers and message kinds given directly or through a variable: the string
+  that the trainer-message routine (0x020792F8) fills (its third argument), against the entry of pl_msg bank 0x269
+  that trtblofs.narc and trtbl.narc give for that trainer and kind, read from the ROM here.
 
 Runs without the JIT (exec hooks need the interpreter), so the house state is loaded into that mode; every case starts
 from the same load. Prints one line a case, exits 1 if any differs. About 15 s. usage: run.sh
@@ -56,6 +63,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "re"))
 from ndsfs import Narc, Rom  # noqa: E402
+from check_text import read_bank  # noqa: E402
 from field_timing import HOUSE, make_house  # noqa: E402
 from nds import ROOT, Nds  # noqa: E402
 
@@ -342,6 +350,60 @@ def outcome(nds: Nds, command: int, result: int) -> list[int]:
     return [e[1] for e in log if e[0] == "cry"]
 
 
+TRAINER_TEXT, TRAINER_BANK = 0x020792F8, 0x269
+
+
+def window(nds: Nds, patch: bytes | None) -> tuple[list, int, list]:
+    """The environment's +0x08 as 44, 49, 51 and 52 start, after 400 frames, and the cries, with `patch` written after
+    her 73 (none: her script as it is)."""
+    seen = []
+    hooks = {handler(nds, c): (lambda a, n, c=c: seen.append((c, nds.u8(ENVIRONMENT + 8)))) for c in (44, 49, 51, 52)}
+    for a, f in hooks.items():
+        nds.hook("exec", a, f)
+    log = patched(nds, patch) if patch else talk(nds)
+    for a in hooks:
+        nds.hook("exec", a, None)
+    return seen, nds.u8(ENVIRONMENT + 8), [e[1] for e in log if e[0] == "cry"]
+
+
+def kinds_for(nds: Nds, command: int, number: int) -> list[int]:
+    """`command` 0x8004 0x8005 0x8006, then 76 on each, with the event's number set to `number` as it starts."""
+    nds.hook("exec", handler(nds, command), lambda a, n: nds.w16(ENVIRONMENT + 0x0A, number))
+    log = patched(nds, words(command, 0x8004, 0x8005, 0x8006, 76, 0x8004, 0, 76, 0x8005, 0, 76, 0x8006, 0, 2))
+    nds.hook("exec", handler(nds, command), None)
+    return [e[1] for e in log if e[0] == "cry"]
+
+
+def trainer_line(rom_path: str, trainer: int, kind: int) -> int | None:
+    """The entry of bank 0x269 for a trainer's message kind: trtblofs gives the byte offset of the trainer's first
+    (trainer, kind) pair in trtbl; the pairs that follow for the same trainer are searched for the kind."""
+    rom = Rom(Path(rom_path).read_bytes())
+    ids = {p: i for i, p in rom.names.items()}
+    ofs = Narc(rom.file(ids["poketool/trmsg/trtblofs.narc"])).member(0)
+    tbl = Narc(rom.file(ids["poketool/trmsg/trtbl.narc"])).member(0)
+    i = struct.unpack_from("<H", ofs, 2 * trainer)[0] // 4
+    while 4 * i + 4 <= len(tbl):
+        t, k = struct.unpack_from("<HH", tbl, 4 * i)
+        if t != trainer:
+            return None
+        if k == kind:
+            return i
+        i += 1
+    return None
+
+
+def trainer_text(nds: Nds, patch: bytes) -> list[int]:
+    """`patch` (with a 230) after her 73: the code words of the string the trainer-message routine fills."""
+    out = []
+    nds.hook("exec", TRAINER_TEXT, lambda a, n: out.append(nds.register("r2")))
+    patched(nds, patch)
+    nds.hook("exec", TRAINER_TEXT, None)
+    if not out:
+        return []
+    length = nds.u16(out[0] + 2)  # the string's header: capacity, length, a marker; the code words from +8
+    return list(struct.unpack(f"<{length}H", nds.read(out[0] + 8, 2 * length)))
+
+
 def words(*halves: int) -> bytes:
     return struct.pack("<" + "H" * len(halves), *halves)
 
@@ -597,6 +659,27 @@ def main() -> int:
     # 236 gives 0 when the result word is 2 or 3; 237 gives 0 when it is 1 or 4; else 1.
     got = [[outcome(nds, c, r)[0] for r in range(6)] for c in (236, 237)]
     check("236 and 237 read the last battle's result", got == [[1, 1, 0, 0, 1, 1], [1, 0, 1, 1, 0, 1]], got)
+    # +0x08 is 1 while the message window is open: her 44 opens it (0 as it starts, 1 while her script waits for A
+    # at 49); 51 opens it and the script goes on in the same step (the cry after it is heard); 52 after 51 closes it.
+    got = [window(nds, None), window(nds, words(51, 76, 25, 0, 2)), window(nds, words(51, 52, 2))]
+    check("44 and 51 open the message window (+0x08), 52 closes it", got[0][0] == [(44, 0)] and got[0][1] == 1
+          and got[1] == ([(51, 0)], 1, [25]) and got[2] == ([(51, 0), (52, 1)], 0, []), got)
+    # 231 and 232 give three message kinds for 230 from the event's number: single, first of a pair, second.
+    single = next(i for i, k in enumerate(kinds) if not k and i)
+    double = next(i for i, k in enumerate(kinds) if k)
+    numbers = [2999 + single, 2999 + double, 4999 + double, 4999 + single]
+    got = [[kinds_for(nds, c, n) for n in numbers] for c in (231, 232)]
+    check("231 and 232 give the trainer's message kinds", got == [[[0, 2, 0], [3, 5, 6], [7, 9, 10], [0, 2, 0]],
+          [[17, 0, 0], [18, 0, 6], [19, 0, 10], [17, 0, 0]]], [numbers, got])
+    # 230 fills its string with the trainer's line of that kind: the entry trtblofs and trtbl give, of bank 0x269.
+    bank = read_bank(Narc(rom.file({p: i for i, p in rom.names.items()}["msgdata/pl_msg.narc"])).member(TRAINER_BANK))[1]
+    asked = [(1, 0), (1, 2), (14, 0), (14, 2), (300, 0)]
+    lines = [trainer_line(sys.argv[1], t, k) for t, k in asked]
+    got = [trainer_text(nds, words(51, 230, t, k, 2)) for t, k in asked]
+    got.append(trainer_text(nds, words(40, 0x8004, 14, 40, 0x8005, 2, 51, 230, 0x8004, 0x8005, 2)))
+    want = [bank[n][:len(g)] if n is not None else None for n, g in zip(lines + [lines[3]], got)]
+    check("230 shows the trainer's line of that kind", all(g and g == w and len(g) + 1 >= len(bank[n])
+          for g, w, n in zip(got, want, lines + [lines[3]])) and len(set(lines)) == 5, lines)
     return 1 if failed else 0
 
 

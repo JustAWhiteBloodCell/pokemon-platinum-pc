@@ -144,6 +144,32 @@ void numbers() {
 	PT_CHECK(is(formats::resolveScript(0, 7, 8), 402, 355, 0));
 }
 
+// The trainer line lookup: the trainer's pairs from their offset, the kind's index; none past their pairs; errors for
+// a trainer past the offsets, an offset that is not a pair's.
+void trainerLines() {
+	Blob offsets, pairs;
+	for (int o : {0, 0, 8, 4})
+		test::append16(offsets, static_cast<std::uint16_t>(o));
+	for (auto [t, k] : {std::pair<std::uint16_t, std::uint16_t>{1, 0}, {3, 2}, {2, 0}, {2, 6}})
+		test::append16(pairs, t), test::append16(pairs, k);
+	// The entry, -1 for none, -2 for an error.
+	const auto line = [](const Blob &o, const Blob &p, std::uint16_t t, std::uint16_t k) {
+		auto r = formats::trainerLine(o, p, t, k);
+		return !r ? -2 : *r ? int{**r} : -1;
+	};
+	PT_CHECK(line(offsets, pairs, 1, 0) == 0);
+	PT_CHECK(line(offsets, pairs, 2, 6) == 3);
+	PT_CHECK(line(offsets, pairs, 3, 2) == 1);
+	PT_CHECK(line(offsets, pairs, 1, 2) == -1);  // next pair is trainer 3's
+	PT_CHECK(line(offsets, pairs, 0, 0) == -1);  // offset 0 is trainer 1's
+	PT_CHECK(line(offsets, pairs, 4, 0) == -2);
+	auto odd = offsets;
+	odd[6] = 6;
+	PT_CHECK(line(odd, pairs, 3, 2) == -2);
+	const Blob cut(pairs.begin(), pairs.begin() + 14);
+	PT_CHECK(line(offsets, cut, 2, 6) == -1);
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -192,6 +218,7 @@ int main() {
 	refuses();
 	levelScripts();
 	numbers();
+	trainerLines();
 	playersRom();
 	return test::finish("gamescript_test");
 }

@@ -23,6 +23,7 @@ field state:
 - **Movements**: the lists 94 asked for and the field has not taken yet (`moves`, each a person and its actions), and
   how many are running (`moving`), which 95 waits on.
 - **Trainer music**: the trainer whose encounter music 234 asked for last (`trainerMusic`).
+- **The message window is open** (`windowOpen`): 44, 51 and 230 open it, 52 closes it.
 - **A battle**: the trainer battle 229, 239 or 672 asked for (`battle`: enemy 1, partner, enemy 2), until whoever runs
   battles clears it, and how the last one ended (`battleResult`), which 236 and 237 read.
 - **The event's number**: what the running event was started with, for 228; set by whoever starts it (the field's
@@ -69,7 +70,7 @@ world stays in Lua until the world it drives is C++.
 
 ## Coverage
 
-The meanings in C++ today: commands 2, 17, 18, 22, 26-32, 35-42, 44, 49, 52, 73, 76, 96, 97, 104, 205, 206, 228, 229, 233, 234, 236, 237, 238, 239, 333, 672, 20, 21, 94, 95 and 685. Command 73 asks for a sound: the
+The meanings in C++ today: commands 2, 17, 18, 22, 26-32, 35-42, 44, 49, 52, 73, 76, 96, 97, 104, 205, 206, 51, 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 672, 20, 21, 94, 95 and 685. Command 73 asks for a sound: the
 number goes to `ScriptState::sounds`, saved with the state, for whoever plays sounds to take each frame. Command 44
 sets `ScriptState::message` to message *n* of the context's bank and waits until the message is out; 49 waits for a
 press; 52 closes the box (clears the message) and goes on. 96 sets `held` and waits until no one is mid-step (the
@@ -84,7 +85,10 @@ names and puts whether it is non-zero into a variable; 234 keeps the trainer who
 `trainerMusic`, for whoever plays music; 238 puts whether `Input::fighters` (the party's Pokémon able to fight) is 2
 or more into a variable, and fails where no party is given; 229, 672 and 239 set `battle` (229's partner from
 `Input::partner`) and wait (`Until::Battle`) until it is cleared, which they leave to whoever runs battles (O42); 236
-and 237 put whether `battleResult` is not 2 or 3, and not 1 or 4, into a variable; with no trainer data, or past the archive, it fails. 94 reads the person (looked up) and the list at its offset, refuses an action with no measured meaning
+and 237 put whether `battleResult` is not 2 or 3, and not 1 or 4, into a variable; 51 opens the window; 230 asks
+`Input::trainerText` for the entry of the trainers' bank (0x269) holding the trainer's line of that kind
+(`formats::trainerLine` reads the tables), shows it as 44 does and waits, and fails for a trainer without such a line
+(O45); 231 and 232 set three variables to the kinds for the event's trainer, through `Input::trainerKind`; with no trainer data, or past the archive, it fails. 94 reads the person (looked up) and the list at its offset, refuses an action with no measured meaning
 and the special objects 0xF1 and 0xF2, puts the request in `moves` and adds 1 to `moving`; the field takes the
 requests and lowers the count as each list ends (field-movement.md). 95 waits (`Until::Moved`) until `moving` is 0
 and goes on at its next frame, where the game took 3 in the run (O40). The ROM pass of `script_test` has no field: it

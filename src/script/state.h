@@ -50,6 +50,9 @@ struct BattleRequest {
 };
 
 // A message asked for by command 44: message `index` of bank `bank` (a member of pl_msg.narc).
+// The bank of pl_msg.narc that holds the trainers' lines (command 230).
+inline constexpr std::uint16_t trainerBank = 0x269;
+
 struct Message {
 	std::uint16_t bank = 0;
 	std::uint16_t index = 0;
@@ -131,6 +134,8 @@ struct ScriptState {
 	// The trainer whose encounter music 234 asked for last, for whoever plays music to take (the game pairs the
 	// trainer's class with a music number, game-scripts.md).
 	std::optional<std::uint16_t> trainerMusic;
+	// The message window is open (the game's environment byte +0x08): 44, 51 and 230 open it, 52 closes it.
+	bool windowOpen = false;
 	// The battle asked for and not yet over: whoever runs battles takes it, and clears it when the battle is over,
 	// with the outcome in `battleResult`.
 	std::optional<BattleRequest> battle;

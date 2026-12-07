@@ -26,7 +26,8 @@ constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 1
 						callScript = 20, endCalled = 21, getMovement = 685,
 						bufferRivalName = 206, getDoubleTrainer = 233, move = 94, waitMoves = 95,
 						trainerMusic = 234, canFightDouble = 238,
-						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, notLost = 236, notWonOrRan = 237;
+						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, notLost = 236, notWonOrRan = 237,
+						openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232;
 // A command with no meaning yet (3 operand bytes).
 constexpr std::uint16_t unknown = 55;
 
@@ -147,6 +148,7 @@ void saveAndLoad() {
 	s.trainerMusic = 300;
 	s.battle = script::BattleRequest{5, 9, 14};
 	s.battleResult = 2;
+	s.windowOpen = true;
 	auto bytes = script::save(s);
 	auto back = script::load(bytes);
 	PT_CHECK(back && *back == s);
@@ -453,6 +455,58 @@ void flow() {
 		PT_CHECK(runAll(e, rd.done()) && script::variable(e, 0x8005) == notLostWant && script::variable(e, 0x8006) == otherWant);
 	}
 
+	// 51 opens the window and goes on; 52 closes it.
+	Builder wn(1);
+	wn.entry(0);
+	wn.op(openWindow);
+	wn.op(setNumber).u16(0x8004).u16(1);
+	wn.op(cmd::end);
+	script::ScriptState opened;
+	PT_CHECK(runAll(opened, wn.done()) && opened.windowOpen && script::variable(opened, 0x8004) == 1);
+
+	// 230 shows the trainer's line of that kind from the trainers' bank and waits until it is out; no such line, or no
+	// trainer messages given, stops it.
+	Builder tl(1);
+	tl.entry(0);
+	tl.op(setNumber).u16(0x8005).u16(2);
+	tl.op(trainerLine).u16(14).u16(0x8005);
+	tl.op(closeMessage);
+	tl.op(cmd::end);
+	const Blob tlf = tl.done();
+	script::Input lines;
+	lines.trainerText = [](std::uint16_t trainer, std::uint16_t kind) -> std::optional<std::uint16_t> {
+		if (trainer == 14 && kind == 2)
+			return 62;
+		return std::nullopt;
+	};
+	script::ScriptState said;
+	PT_CHECK(script::start(said, one(tlf), {0, 0, 0}) && script::step(said, commands, one(tlf), lines));
+	PT_CHECK((said.message == script::Message{script::trainerBank, 62}) && said.windowOpen && said.contexts.size() == 1);
+	lines.messageOut = true;
+	PT_CHECK(script::step(said, commands, one(tlf), lines) && said.contexts.empty() && !said.message && !said.windowOpen);
+	script::ScriptState noLine;
+	lines.trainerText = [](std::uint16_t, std::uint16_t) { return std::optional<std::uint16_t>{}; };
+	PT_CHECK(script::start(noLine, one(tlf), {0, 0, 0}) && !script::step(noLine, commands, one(tlf), lines));
+	script::ScriptState noText;
+	PT_CHECK(script::start(noText, one(tlf), {0, 0, 0}) && !script::step(noText, commands, one(tlf)));
+
+	// 231 and 232 give the message kinds for the event's trainer: single, first of a double pair, second.
+	for (const auto &[command, number, want] :
+		 {std::tuple{trainerKinds, std::uint16_t{3013}, std::array<int, 3>{0, 2, 0}}, {trainerKinds, 3014, {3, 5, 6}},
+		  {trainerKinds, 5014, {7, 9, 10}}, {otherTrainerKinds, 3013, {0x11, 0, 0}}, {otherTrainerKinds, 3014, {0x12, 0, 6}},
+		  {otherTrainerKinds, 5014, {0x13, 0, 10}}}) {
+		Builder kb(1);
+		kb.entry(0);
+		kb.op(command).u16(0x8004).u16(0x8005).u16(0x8006);
+		kb.op(cmd::end);
+		const Blob kf = kb.done();
+		script::ScriptState e;
+		e.number = number;
+		PT_CHECK(script::start(e, one(kf), {0, 0, 0}) && script::step(e, commands, one(kf), withTrainers));
+		PT_CHECK(script::variable(e, 0x8004) == want[0] && script::variable(e, 0x8005) == want[1] &&
+				 script::variable(e, 0x8006) == want[2]);
+	}
+
 	// Subtraction wraps at 16 bits.
 	Builder w(1);
 	w.entry(0);
@@ -706,6 +760,16 @@ void playersRom() {
 			return std::nullopt;
 		return rom::le32(*m, 0x10);
 	};
+	// 230's answer: the trainer message tables (docs/re/game-scripts.md).
+	auto offsets = tree.member("poketool/trmsg/trtblofs.narc", 0);
+	auto pairs = tree.member("poketool/trmsg/trtbl.narc", 0);
+	PT_CHECK(offsets.has_value() && pairs.has_value());
+	if (!offsets || !pairs)
+		return;
+	const script::TrainerText lineOf = [&](std::uint16_t trainer, std::uint16_t kind) -> std::optional<std::uint16_t> {
+		auto line = formats::trainerLine(*offsets, *pairs, trainer, kind);
+		return line ? *line : std::nullopt;
+	};
 	const script::Files files = [&](std::uint16_t n) -> rom::Result<rom::Bytes> {
 		auto m = archive->member(n);
 		if (!m) {
@@ -740,7 +804,7 @@ void playersRom() {
 			// Every frame, as if each message came out at once, A were pressed, no one were mid-step and no one
 			// present (685 gives 0), and the party had no Pokémon (238 gives 0).
 			const script::Input every{true, true, true, [](std::uint16_t) { return std::optional<std::uint16_t>{}; },
-									  kindOf, 0};
+									  kindOf, 0, 0, lineOf};
 			for (int frame = 0; frame < 16 && r && !s.contexts.empty(); ++frame) {
 				r = script::step(s, commands, files, every);
 				// No field here: every movement 94 gives ends at once.

@@ -214,27 +214,29 @@ pointer, `likely`, not run).
 `tests/gamescript_test.cpp` builds files in the test. With `PT_ROM` set, it also walks every command file of the ROM.
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
-Variables and flags, and 20, 21, 44, 49, 52, 76, 94, 95, 96, 97, 104, 205, 206, 228, 229, 233, 234, 236, 237, 238, 239, 333, 672 and 685. Run from a fresh state,
+Variables and flags, and 20, 21, 44, 49, 52, 76, 94, 95, 96, 97, 104, 205, 206, 51, 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 672 and 685. Run from a fresh state,
 with each movement counted done at once, each battle won at once and no Pokémon in the party, of the 4,079 entries of the ROM's command files
-1,220 end, 2,807 stop at a command with no meaning yet (180 different commands), 47 at a return with no call (which
-the game does not check), 2 at movement action 74 and 1 at 71, 1 at a 94 on object 0xF2, and 1 at a 233 whose number
-names a trainer past the archive (event number 3927). The commands that stop the most entries:
+1,220 end, 2,413 stop at a command with no meaning yet (180 different commands), 394 at a 230 whose trainer has no
+line of that kind (the pass starts the trainers' shared routine with every trainer's number; trainers without such a
+line have scripts of their own, `guess`), 47 at a return with no call (which the game does not check), 3 at movement
+actions 74 and 71, 1 at a 94 on object 0xF2, and 1 at a 233 whose number names a trainer past the archive (event
+number 3927). The commands that stop the most entries:
 
 | Command | Entries stopped |
 |---|---|
-| 51 | 927 |
 | 75 | 670 |
+| 523 | 516 |
 | 54 | 149 |
 | 62 | 83 |
-| 105 | 65 |
-| 188 | 49 |
+| 105 | 66 |
+| 188 | 51 |
 | 53 | 48 |
 | 347 | 36 |
 | 125 | 35 |
 | 126 | 34 |
 
-51 comes after 228, 685, 233 and 234 in the trainers' routine of file 1114. 75 is confirmed but waits on a
-sound's length, which the simulation does not have yet (O34).
+523 comes after 230 in the trainers' routine of file 1114. 75 is confirmed but waits on a sound's length, which
+the simulation does not have yet (O34).
 
 `script_test` prints the full list.
 
@@ -333,6 +335,33 @@ The script waits: a cry written after 229 is not heard in 400 frames (the house'
 battle is not played out). When the script goes on after a battle, and what the battle writes, are not measured
 (O42). 229 takes its partner from the game's travelling partner (the explainer, `likely`, not run with one). After
 loading, the explainer says the trainers' battle kind word (+0x10) is ORed into the type (`likely`).
+
+**Command 51** (`confirmed` by `script_commands.py`): no operands. It opens the message window and the script goes
+on in the same step (a cry written after it is heard). The event environment's byte +0x08 goes from 0 to 1, and the
+word at +0x14 gets a window record. Her own 44 also leaves +0x08 at 1 (0 as it starts, 1 while she waits for A), and
+52 after 51 puts it back to 0. The window's place and frame (layer 3, 2, 19, 27 × 4 tiles; the frame from the
+options) are the explainer's reading (`likely`, not run).
+
+**Commands 231 and 232** (`confirmed` by `script_commands.py`: each then 76 on its three variables, after the
+mother's 73, with the event's number set as they start): three variables each, set to the message kinds 230 shows
+for the event's trainer (counted as 228 counts it):
+
+| | Single trainer (+0x10 zero) | Double, number below 5000 | Double, 5000 on |
+|---|---|---|---|
+| 231 | 0, 2, 0 | 3, 5, 6 | 7, 9, 10 |
+| 232 | 17, 0, 0 | 18, 0, 6 | 19, 0, 10 |
+
+(Trainers 1 and 15 tried, through both bases.)
+
+**Command 230** (`confirmed` by `script_commands.py`: 51 and 230 after the mother's 73, the routine at 0x020792F8
+watched; its third argument is the string it fills): operands trainer and kind, each looked up. The string gets entry
+*n* of pl_msg bank 0x269, where *n* is found in `poketool/trmsg/trtbl.narc`, a table of (u16 trainer, u16 kind)
+pairs: `trtblofs.narc` holds a u16 per trainer, the byte offset of the trainer's first pair, and the pairs that follow
+for the same trainer are searched for the kind; *n* is the matching pair's index. For trainers 1, 14 and 300 and kinds
+0 and 2 (one through variables) the string is that entry: 12, 14, 60, 62 and 774. The script then waits while the line
+prints. A trainer with no pair of that kind gets an empty string, and the script goes on 123 frames after the 230
+(37 characters: 144), which is not explained (O45). 836 of the 928 trainers have pairs; 516 have kind 0 (the most
+common kinds are 1, 0, 2 and 17).
 
 **Commands 236 and 237** (`confirmed` by `script_commands.py`: each then 76 on its variable, after the mother's 73,
 with the event environment's word +0x0C set as they start): one operand each, a variable. 236 gives 0 when the word is

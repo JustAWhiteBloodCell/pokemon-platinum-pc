@@ -21,6 +21,9 @@ using Files = std::function<rom::Result<rom::Bytes>(std::uint16_t file)>;
 
 // The movement code of the person present with local id `id`, or none if no one is (command 685).
 using MovementOf = std::function<std::optional<std::uint16_t>(std::uint16_t id)>;
+// The entry of the trainers' message bank holding trainer `trainer`'s line of kind `kind`, none if they have no such
+// line (command 230; trtblofs.narc and trtbl.narc).
+using TrainerText = std::function<std::optional<std::uint16_t>(std::uint16_t trainer, std::uint16_t kind)>;
 // The battle kind word (+0x10) of trainer `index` of the trainer archive, none past its end (command 233).
 using TrainerKind = std::function<std::optional<std::uint32_t>(std::uint16_t index)>;
 
@@ -35,6 +38,7 @@ struct Input {
 	std::optional<std::uint8_t> fighters = {};
 	// The trainer number of the player's travelling partner, 0 for none; 229 puts it in the battle it asks for.
 	std::uint16_t partner = 0;
+	TrainerText trainerText = {};  // asked by 230; empty where no trainer messages are, and 230 then fails
 };
 
 // What a command leaves its script to do next.

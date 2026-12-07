@@ -276,6 +276,26 @@ Result<LevelScripts> readLevelScripts(Bytes data) {
 	return out;
 }
 
+Result<std::optional<std::uint16_t>> trainerLine(Bytes offsets, Bytes pairs, std::uint16_t trainer, std::uint16_t kind) {
+	const std::size_t at = 2 * static_cast<std::size_t>(trainer);
+	if (!rom::fits(offsets, at, 2)) {
+		return std::unexpected(Error{std::format("trainer {} is past the trainer message offsets", trainer)});
+	}
+	const std::size_t start = rom::le16(offsets, at);
+	if (start % 4 != 0) {
+		return std::unexpected(Error{std::format("trainer {}'s message offset {:#x} is not a pair's", trainer, start)});
+	}
+	for (std::size_t p = start; rom::fits(pairs, p, 4); p += 4) {
+		if (rom::le16(pairs, p) != trainer) {
+			break;
+		}
+		if (rom::le16(pairs, p + 2) == kind) {
+			return static_cast<std::uint16_t>(p / 4);
+		}
+	}
+	return std::optional<std::uint16_t>{};
+}
+
 ScriptRef resolveScript(std::uint16_t number, std::uint16_t zoneFile, std::uint16_t zoneMessages) {
 	for (const Range &r : numberRanges)
 		if (number >= r.first)

@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <set>
 #include <vector>
 
@@ -78,6 +79,13 @@ struct ScriptRef {
 
 // Where script `number` lives, for a zone whose own scripts and messages are `zoneFile` and `zoneMessages`.
 ScriptRef resolveScript(std::uint16_t number, std::uint16_t zoneFile, std::uint16_t zoneMessages);
+
+// The entry of the trainers' message bank (pl_msg.narc member 0x269) holding trainer `trainer`'s line of kind `kind`
+// (command 230; game-scripts.md): `offsets` (trtblofs.narc's member) gives, per trainer, the byte offset of their
+// first (u16 trainer, u16 kind) pair in `pairs` (trtbl.narc's member); the pairs that follow for the same trainer are
+// searched, and the matching pair's index is the entry. None when the trainer has no such line; an error when the
+// tables do not hold the trainer or an offset is not a pair's.
+Result<std::optional<std::uint16_t>> trainerLine(Bytes offsets, Bytes pairs, std::uint16_t trainer, std::uint16_t kind);
 
 // Variables a command operand can name: below `firstVariable` an operand is a plain number.
 inline constexpr std::uint16_t firstVariable = 0x4000;

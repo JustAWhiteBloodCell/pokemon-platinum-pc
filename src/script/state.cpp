@@ -13,7 +13,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 12;
+constexpr std::uint32_t kVersion = 13;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -184,6 +184,7 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, b.partner, 2);
 	put(out, b.enemy2, 2);
 	put(out, s.battleResult, 4);
+	put(out, s.windowOpen ? 1 : 0, 1);
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -325,6 +326,11 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		s.battle = b;
 	}
 	s.battleResult = static_cast<std::uint32_t>(r.get(4));
+	const auto open = r.get(1);
+	if (open > 1) {
+		return fail("the script state has a bad window flag");
+	}
+	s.windowOpen = open == 1;
 	if (r.past || r.at != body.size()) {
 		return fail("the script state has the wrong length");
 	}
