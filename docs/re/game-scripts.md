@@ -233,7 +233,7 @@ fails there.
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
 Variables and flags, and 34, 20, 21, 44, 45, 48, 49, 52, 75, 76, 77, 78, 79, 81, 82, 84, 85, 87, 94, 95, 96, 97, 100, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 55, 56, 3, 53, 57, 58, 59, 62, 64, 65, 66, 67, 105, 188, 189, 190, 203, 204,
-228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 281, 302, 327, 328, 333, 334, 347, 354, 390, 391, 392, 393, 394, 410, 411, 438, 439, 445, 461, 505, 513, 523, 566, 568, 571, 645, 672, 674, 685, 702, 754, 787, 812, 813, 814, 824, 825, 826, 827, 300, 301, 397, 398, 399, 400, 557, 360, 361, 362, 363, 364, 345, 346, 643, 600, 601, 705, 706, 109, 180, 181, 161, 337, 207, 222, 293, 150, 220, 98, 99, 80, 408, 286, 213, 776, 777, 68, 70 and 71. Run from a fresh state
+228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 281, 302, 327, 328, 333, 334, 347, 354, 390, 391, 392, 393, 394, 410, 411, 438, 439, 445, 461, 505, 513, 523, 566, 568, 571, 645, 672, 674, 685, 702, 754, 787, 812, 813, 814, 824, 825, 826, 827, 300, 301, 397, 398, 399, 400, 557, 360, 361, 362, 363, 364, 345, 346, 643, 600, 601, 705, 706, 109, 180, 181, 161, 337, 207, 222, 293, 150, 220, 98, 99, 80, 408, 286, 213, 776, 777, 68, 70, 71, 375, 305, 306, 307 and 308. Run from a fresh state
 for up to 64 frames, with each movement counted done at once, each sound, volume fade (84, 85), screen fade, count down (3) and healing machine (571) over at once, each battle won at once (229, 239, 672, 293), each shop closed at once, each starter screen closed at once on the first starter, each start of the field map (161) over at once, each Pokémon given (150) taken at once, each warp (190) made at once, each save (301) ended at once unwritten with a save present (300 gives 3), a door wherever 360 looks, A pressed each step (so YES
 at every 62, and the first option of every choice menu), no Pokémon in the party (none marked for 281), no record of save section 14 in use, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, none of 702's saved counts, the field generator at 0, the clock at 12 o'clock, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 3,134 end,
 521 stop at a command with no meaning yet (191 different commands), 1 at a 56 with no board, 9 at a 109 (no one is present), 394 at a
@@ -798,6 +798,32 @@ for 387-393, 2 for 387, 25, 1 and 151, 0 for 1, 151 and 493, 100 for 387-493 and
 own frame, but 286 takes CPU time for each seen bit: with 29 bits set the script goes on 2 frames later, with 33 3,
 with 107 11, with all 493 42. The engine answers 286 in its own frame (O89). In play, 408's party is the played party
 (no eggs yet) and 286 counts play's seen bits.
+
+**Command 375** (`confirmed` by `tools/harness/script_watch.py`, from the test-bed script with 0, 1 or 2 Pokémon given
+by 150 first and a cry of the variable after; the explainer named the routine). One variable, which gets the party's
+size: the word before party entry 0 (save section 2 + 4, RAM 0x0227E24C), eggs counted by the explainer's reading
+(`likely`, not run with an egg). It goes on in its own frame. Jubilife City's arrival script (file 2, entry 1) runs it
+after 333 and compares the size with 4 and 3. The engine answers from the party's species list, and fails with no
+party.
+
+**Commands 305-308: the Pokétch** (`confirmed` by `tools/harness/script_watch.py`, from the test-bed script, reading
+save section 5 at block 0 + 0x1160, RAM 0x0227F310, after each run; the explainer named the routines and the layout).
+Byte 0 holds flags, byte 1 the count of apps, byte 3 + N app N (0 or 1), for N 0-24. The house state, as the states
+from the title screen on, has app 0 and a count of 1: a new game starts with it (`likely`, not run from the new game's
+first frame).
+
+| Id | Operands | Does |
+|---|---|---|
+| 305 | none | Gives the Pokétch: sets byte 0 bit 0, and the script goes on 18 frames later than without it, while the touch screen fades out, changes to the Pokétch and fades back (the explainer's reading, `likely`). A second 305 held the script past 240 frames |
+| 306 | variable | Gets byte 0 bit 0: 0 before 305, 1 after |
+| 307 | value N | Adds app N: byte 3 + N to 1 and the count up by 1, unless the app is there already (307 1 twice counts once). App 3 also sets byte 0 bit 1. N may be a variable. N of 25 calls the error routine, still raises the count, and the script goes on |
+| 308 | value N, variable | Gets byte 3 + N: 1 for an added app, 0 for another; N of 25 gave 0 |
+
+306-308 go on in their own frame. Jubilife City's file 2, entry 17 takes the three coupons (124 of items 0x1CC-0x1CE),
+runs 305, sets 0x4077 to 2 (the east exit's trigger then lets the player by) and adds apps 0, 1, 3 and 4. The engine
+keeps the flags in `ScriptState::watch` and the apps as bits of `watchApps`, app 0 set at the start; it fails on a
+second 305 and on N past 24, and holds 305's script `watchFrames` (18) frames. Nothing draws the Pokétch, and play's
+save does not carry it (O91).
 
 **Command 80** (`confirmed` by `tools/harness/script_music.py`, from the test-bed script: `80 n` and a cry after its
 73, the current music (u16 at 0x021BEB04) read each frame; the explainer named the routine). One u16, a sequence's

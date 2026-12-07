@@ -193,6 +193,9 @@ struct StandInChange {
 	bool operator==(const StandInChange &) const = default;
 };
 inline constexpr std::uint16_t standInObject = 0xF1;
+// The Pokétch's apps the game keeps, and the frames 305 holds its script while the touch screen changes
+// (game-scripts.md, Commands 305-308).
+inline constexpr std::uint16_t watchAppCount = 25, watchFrames = 18;
 
 // A person's own movement paused (98) or let go on (99) (game-scripts.md, Commands 98 and 99).
 struct PauseSet {
@@ -393,6 +396,10 @@ struct ScriptState {
 	// 776's and 777's changes, in order, until the field takes them; and whether a stand-in is made, for 94 and 777.
 	std::vector<StandInChange> standIns;
 	bool standIn = false;
+	// The Pokétch, save section 5's first bytes (game-scripts.md, Commands 305-308): bit 0 of `watch` it is given
+	// (305), bit 1 app 3 is added; bit N of `watchApps` app N is added (307). A new game has app 0.
+	std::uint8_t watch = 0;
+	std::uint32_t watchApps = 1;
 	// 109's changes, in order, for the field to apply.
 	std::vector<MovementSet> movementSets;
 	// Changes to the bag (123, 124), in order, until whoever keeps the bag applies them; the bag's answers see them.

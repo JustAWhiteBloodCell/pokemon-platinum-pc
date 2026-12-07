@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 59;
+constexpr std::uint32_t kVersion = 60;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -189,6 +189,8 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 		put(out, c.z, 2);
 	}
 	put(out, s.standIn ? 1 : 0, 1);
+	put(out, s.watch, 1);
+	put(out, s.watchApps, 4);
 	put(out, s.pauses.size(), 4);
 	for (const PauseSet &p : s.pauses) {
 		put(out, p.id, 2);
@@ -484,6 +486,13 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		return fail("the script state has a bad stand-in mark");
 	}
 	s.standIn = standIn == 1;
+	const auto watch = r.get(1);
+	const auto watchApps = r.get(4);
+	if (watch > 3 || watchApps >> watchAppCount != 0) {
+		return fail("the script state has a bad Pokétch");
+	}
+	s.watch = static_cast<std::uint8_t>(watch);
+	s.watchApps = static_cast<std::uint32_t>(watchApps);
 	const auto pauses = r.get(4);
 	if (pauses > kMostSounds) {
 		return fail(std::format("the script state has {} pauses", pauses));

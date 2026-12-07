@@ -29,6 +29,9 @@ code is 0x30, a follower; 0xF1 is the hidden stand-in command 776 makes on a til
 67) wraps from the last option to the first; a list menu (68, 70s, 71) scrolls and does not wrap. Both write the
 picked option's value to a variable. [game-scripts.md](re/game-scripts.md), Choice menus and List menus.
 
+**Pokétch and its apps.** The watch the player gets in Jubilife City (command 305) and the programs on it, numbered
+0-24, which scripts add one at a time (307). Kept in save section 5. [game-scripts.md](re/game-scripts.md), Commands 305-308.
+
 **Runner pass (ROM pass).** The part of `tests/script_test.cpp` that, when `PT_ROM` is set, runs every entry of
 every script file of the player's ROM in our script runner for up to 64 frames, with fixed answers in place of a
 field, a party and a screen, and counts how many end. Its count is the one in the README.
