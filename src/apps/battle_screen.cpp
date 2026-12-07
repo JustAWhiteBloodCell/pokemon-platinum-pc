@@ -153,7 +153,35 @@ BattleScreen openBattle(const BattleState &state, const sim::battle::Data &data,
 	return screen;
 }
 
-std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, const input::Actions &pressed, const Pacing &pacing) {
+namespace {
+
+// Fast's HP at clock.now; starts the drain's time on its first call.
+std::uint32_t fastHp(BattleScreen &screen, const Beat &beat, const DrainClock &clock) {
+	const std::uint32_t from = screen.drainStart ? screen.drainFrom : screen.drainHp[beat.side];
+	if (!screen.drainStart) {
+		screen.drainStart = clock.now;
+		screen.drainFrom = from;
+	}
+	const std::uint64_t gone = clock.now - std::min(clock.now, *screen.drainStart);
+	if (clock.fastNs == 0 || gone >= clock.fastNs) {
+		return std::uint32_t{beat.hp} * 256;
+	}
+	const std::int64_t span = std::int64_t{beat.hp} * 256 - from;
+	return static_cast<std::uint32_t>(from + span * static_cast<std::int64_t>(gone) / static_cast<std::int64_t>(clock.fastNs));
+}
+
+}  // namespace
+
+void showDrain(BattleScreen &screen, const DrainClock &clock) {
+	if (clock.mode == HpDrain::Fast && screen.menu == BattleMenu::None && !screen.beats.empty() &&
+		screen.beats.front().kind == Beat::Kind::Drain && screen.drainStart) {
+		const Beat beat = screen.beats.front();
+		screen.drainHp[beat.side] = fastHp(screen, beat, clock);
+	}
+}
+
+std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, const input::Actions &pressed, const Pacing &pacing,
+												  const DrainClock &clock) {
 	if (screen.done) {
 		return std::nullopt;
 	}
@@ -212,12 +240,18 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, const in
 		// At least 48 HP: one HP a step; fewer: one bar pixel a step, in 1/256 (battle-view.md, Playing).
 		const std::uint32_t step = max >= 48 ? 256 : std::max<std::uint32_t>(1, max * 256 / 48);
 		std::uint32_t &hp = screen.drainHp[beat.side];
-		if (++screen.beatFrame % std::max<std::uint32_t>(1, pacing.drainStep) == 0) {
-			hp = hp > target ? std::max(target, hp > step ? hp - step : 0) : std::min(target, hp + step);
+		if (clock.mode == HpDrain::Fast) {
+			hp = fastHp(screen, beat, clock);
+		} else {
+			screen.drainStart.reset();  // a switch to Fast starts its time from here
+			if (++screen.beatFrame % std::max<std::uint32_t>(1, pacing.drainStep) == 0) {
+				hp = hp > target ? std::max(target, hp > step ? hp - step : 0) : std::min(target, hp + step);
+			}
 		}
 		finished = hp == target;
 		if (finished) {
 			screen.shown.battlers[beat.side].hp = beat.hp;
+			screen.drainStart.reset();
 		}
 	} else {
 		if (beat.kind == Beat::Kind::Line) {
@@ -461,7 +495,8 @@ Result<BattlePlay> BattlePlay::create(const rom::Image &image, const fs::Tree &t
 	return BattlePlay(tree, std::move(*data), std::move(*text), std::move(*boxes), *tables);
 }
 
-Result<void> BattlePlay::step(Game &game, const input::Actions &pressed) {
+Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::uint64_t now) {
+	drain_.now = now;
 	if (!screen_) {
 		if (!game.battle()) {
 			return {};
@@ -487,7 +522,7 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed) {
 		screen_ = std::move(opened);
 		art_ = std::move(art);
 	}
-	if (auto choice = stepBattleScreen(*screen_, pressed, pacing_)) {
+	if (auto choice = stepBattleScreen(*screen_, pressed, pacing_, drain_)) {
 		auto turn = game.choose(*choice);
 		if (!turn) {
 			screen_->menu = BattleMenu::Commands;
@@ -501,8 +536,10 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed) {
 	return {};
 }
 
-Result<render::Scene> BattlePlay::scene(render::Renderer &renderer) {
+Result<render::Scene> BattlePlay::scene(render::Renderer &renderer, std::uint64_t now) {
 	if (screen_) {
+		drain_.now = now;
+		showDrain(*screen_, drain_);
 		render::Picture picture = battleScreenPicture(*screen_, art_, boxes_, text_);
 		if (!texture_ || picture.rgba != drawn_.rgba) {
 			auto texture = renderer.makeTexture(picture, {render::Filter::Nearest, true});

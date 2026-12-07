@@ -104,6 +104,12 @@ Starly, from its start to Starly's faint over three turns with no button held be
 - from the sending-out line's fetch to the command menu's, 271 frames: the line, then about 173 frames of the
   Pokémon coming out.
 
+The HP drain is a drawing setting (pc.md R5): Game drains as above, a step every 2 DS frames, so it is faster at a
+higher speed; Fast, the default, moves the bar and its digits from the old HP to the new in a fixed time of the wall
+clock, 250 ms by default (`pt_play --hp-drain game|fast --hp-drain-ms N`, and F4 switches it). Game's HP is set at once
+either way: the screen only holds the next choice until the bar is done. `battle_screen_test` plays the grass battle
+with each and checks Game's saved state is the same.
+
 Confirm or Cancel ends a line once its letters are out, but not a move's line. `likely`: one battle, a few lines each;
 the drop, the hold of the waiting lines and the effect of a press are not measured apart, and other moves' animations
 are not run (`apps::Pacing` holds these numbers).

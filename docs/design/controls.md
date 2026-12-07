@@ -41,7 +41,7 @@ A control does one action at most, so no press means two things; an action may h
 | menu | Tab | start |
 | item | Q | north |
 | faster, slower | ], [ | right and left shoulder |
-| screens, mode | F2, F3 | |
+| screens, mode, drain | F2, F3, F4 | |
 | save, load | F5, F9 | |
 | quit | Escape | |
 
@@ -53,7 +53,8 @@ The mouse has no default bindings yet: it is for the interface below, which poin
 `action = control, control`, `#` starts a comment, and controls are written `key:Z`, `key:Left Shift`, `mouse:left`,
 `pad:south`, `axis:leftx-`. Controls are separated by a comma and a space, so `key:,` can be bound.
 
-- No file: the defaults. The file is what the player chose, so an action it does not name has no controls.
+- No file: the defaults. The file is what the player chose, so an action it does not name has no controls. A file written
+  before an action existed (drain) leaves it unbound: `pt_controls bind drain key:F4`.
 - A file that does not parse is refused whole, with its line number. `pt_view` then plays with the defaults and says
   why, so a broken file never locks the player out; `pt_controls` refuses to change it until `pt_controls reset`.
 - It is written beside its place and renamed into it, so a write cut short leaves the old file.

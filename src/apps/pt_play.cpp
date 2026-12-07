@@ -4,7 +4,7 @@
 //
 // usage: pt_play [--rom ROM] [--save FILE] [--zone N] [--at X,Z] [--look N] [--rules FOLDER] [--api vulkan|opengl] [--mode accurate|enhanced]
 //                [--speed N] [--steps N] [--tour] [--picture OUT.ppm [--talk] [--facing up|down|left|right] [--message B,M,P [--buffer N=C,C...]]] [--bench SECONDS [--frame N] [--scale N] [--pace N] [--load-now]]
-//                [--software]
+//                [--software] [--hp-drain game|fast] [--hp-drain-ms N]
 //   --rom       the player's ROM; PT_ROM by default
 //   --save      a battery save (the chip's bytes, or DeSmuME's .dsv): start where it does, with its flags and
 //               variables, which place the zones' people; --zone and --at then do not apply
@@ -25,9 +25,11 @@
 //               prints one line of JSON as pt_bench does. tools/bench.py --play runs it.
 //   --pace N    with --bench, steps at N times the DS's rate, not as fast as they go: stalls as a player meets them
 //   --load-now  scenery is made when it is needed, not ahead on a worker thread: to measure what loading ahead saves
+//   --hp-drain  a battle's HP bars drain at the game's rate, or fast in a fixed time (pc.md R5); fast by default
+//   --hp-drain-ms  fast's time, 250 by default
 // Controls are the player's bindings (docs/design/controls.md; pt_controls changes them). By default: arrows, WASD, a
 // gamepad's pad or left stick walk, Left Shift or the west button runs; [ and ] lower and raise the speed, 1x to 10x;
-// F2 shows one screen or both; F3 switches Accurate and Enhanced; F5 saves the game's state (the field's and the
+// F2 shows one screen or both; F3 switches Accurate and Enhanced; F4 switches the HP drain; F5 saves the game's state (the field's and the
 // scripts') in memory and F9 loads it; Escape quits.
 // While a battle is on, its screen takes the place of the field (docs/design/battle-view.md, Playing): the moves of
 // the walk move the menu's cursor, Confirm chooses and Cancel goes back.
@@ -101,6 +103,8 @@ int main(int argc, char **argv) {
 	int speed = 1;
 	std::uint64_t quitAfter = 0, frame = 10;
 	double benchSeconds = 0, pace = 0;
+	apps::HpDrain hpDrain = apps::HpDrain::Fast;
+	std::uint64_t drainMs = 250;
 	for (int i = 1; i < argc; ++i) {
 		const std::string_view arg = argv[i];
 		if (arg == "--software") {
@@ -179,6 +183,13 @@ int main(int argc, char **argv) {
 				buffers[n].push_back(static_cast<std::uint16_t>(std::strtoul(value.substr(at, comma - at).c_str(), nullptr, 16)));
 				at = comma + 1;
 			}
+		} else if (arg == "--hp-drain") {
+			if (value != "game" && value != "fast") {
+				return fail("--hp-drain takes game or fast");
+			}
+			hpDrain = value == "game" ? apps::HpDrain::Game : apps::HpDrain::Fast;
+		} else if (arg == "--hp-drain-ms") {
+			drainMs = std::strtoull(value.c_str(), nullptr, 10);
 		} else if (arg == "--bench") {
 			benchSeconds = std::strtod(value.c_str(), nullptr);
 		} else if (arg == "--pace") {
@@ -379,6 +390,7 @@ int main(int argc, char **argv) {
 	if (!battle) {
 		return fail(battle.error().message);
 	}
+	battle->setDrain(hpDrain, drainMs * 1'000'000);
 	const auto makeDrawing = [&]() -> rom::Result<void> {
 		battle->forget();
 		drawing.reset();
@@ -426,6 +438,10 @@ int main(int argc, char **argv) {
 			pacer.setSpeed(pacer.speed() + (input::has(pressed, Action::Faster) ? 1 : 0) - (input::has(pressed, Action::Slower) ? 1 : 0),
 						   platform::Window::now());
 		}
+		if (input::has(pressed, Action::Drain)) {
+			// Drawing only: the battle's state is the same with either (pc.md R5).
+			battle->setDrain(battle->drain() == apps::HpDrain::Fast ? apps::HpDrain::Game : apps::HpDrain::Fast, drainMs * 1'000'000);
+		}
 		if (input::has(pressed, Action::Save)) {
 			saved = (*game)->save();
 		}
@@ -468,7 +484,7 @@ int main(int argc, char **argv) {
 			if (battle->active(**game)) {
 				// The battle has the frame: the field waits (pc.md R2, R3).
 				confirm = false;
-				if (auto stepped = battle->step(**game, std::exchange(battlePressed, {})); !stepped) {
+				if (auto stepped = battle->step(**game, std::exchange(battlePressed, {}), platform::Window::now()); !stepped) {
 					std::fprintf(stderr, "pt_play: %s\n", stepped.error().message.c_str());
 				}
 			} else if (auto stepped = (*game)->step(touring ? tour.next((*game)->state()) : input, std::exchange(confirm, false)); !stepped) {
@@ -476,7 +492,7 @@ int main(int argc, char **argv) {
 				broken = true;
 				break;
 			}
-			auto scene = battle->active(**game) ? battle->scene(*renderer) : drawing->at((*game)->state(), kAspect, (*game)->box());
+			auto scene = battle->active(**game) ? battle->scene(*renderer, platform::Window::now()) : drawing->at((*game)->state(), kAspect, (*game)->box());
 			if (!scene) {
 				return fail(scene.error().message);
 			}
@@ -492,7 +508,7 @@ int main(int argc, char **argv) {
 		}
 		if (due == 0) {
 			// Nothing stepped: the picture still shows where the player is, as after a reload.
-			auto scene = battle->active(**game) ? battle->scene(*renderer) : drawing->at((*game)->state(), kAspect, (*game)->box());
+			auto scene = battle->active(**game) ? battle->scene(*renderer, platform::Window::now()) : drawing->at((*game)->state(), kAspect, (*game)->box());
 			if (!scene) {
 				return fail(scene.error().message);
 			}
@@ -511,7 +527,7 @@ int main(int argc, char **argv) {
 		const sim::FieldState &s = (*game)->state();
 		(*window)->setTitle("pokemon-platinum-pc  zone " + std::to_string(s.zone) + "  " + std::to_string(s.x) + "," +
 							std::to_string(s.z) + "  " + std::to_string(pacer.speed()) + "x  " +
-							std::to_string(drawing->triangles()) + " triangles" + (broken ? "  rules failed" : "") +
+							std::to_string(drawing->triangles()) + " triangles" + (battle->drain() == apps::HpDrain::Fast ? "" : "  HP drain: game") + (broken ? "  rules failed" : "") +
 							(scriptError.empty() ? "" : "  script stopped: " + scriptError));
 	}
 	return 0;

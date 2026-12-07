@@ -45,6 +45,15 @@ struct Pacing {
 	std::uint32_t sendOut = 173; // the player's Pokémon coming out, after its line
 };
 
+// How an HP bar drains (pc.md R5): at the DS's rate, a step every few frames as Pacing says, or in a fixed time of
+// the wall clock whatever the amount. Drawing only: the battle's HP is set at once either way.
+enum class HpDrain : std::uint8_t { Game, Fast };
+struct DrainClock {
+	HpDrain mode = HpDrain::Game;
+	std::uint64_t fastNs = 250'000'000;  // Fast's time
+	std::uint64_t now = 0;               // the wall clock in nanoseconds; Fast only
+};
+
 // One thing the screen shows for a while.
 struct Beat {
 	enum class Kind : std::uint8_t { Line, Drain, Wait };
@@ -64,6 +73,8 @@ struct BattleScreen {
 	std::array<std::uint32_t, 2> drainHp{};    // the HP drawn, in 1/256
 	std::deque<Beat> beats;
 	std::uint32_t beatFrame = 0;
+	std::optional<std::uint64_t> drainStart;   // Fast: when the drain began, and from what HP (1/256)
+	std::uint32_t drainFrom = 0;
 	std::optional<Beat> line;                  // the message the box shows
 	BattleMenu menu = BattleMenu::None;
 	std::uint8_t command = 0, move = 0;        // the cursor: Fight, Bag, Pokémon, Run in rows of two; moves the same
@@ -85,7 +96,9 @@ struct BattleScreen {
 									 const BattleText &text, const Pacing &pacing);
 // One frame. Returns the player's choice when the menu takes one; the caller plays it and calls playTurn.
 [[nodiscard]] std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, const input::Actions &pressed,
-																const Pacing &pacing);
+																const Pacing &pacing, const DrainClock &clock = {});
+// A Fast drain's bar as at `clock.now`, for a picture between steps; the drain still ends in a step.
+void showDrain(BattleScreen &screen, const DrainClock &clock);
 // The turn just played, as beats: each move's message, its HP drain, a critical hit, its effectiveness or a miss, a
 // faint; then the menu, or the end of the battle by `outcome`. `after` is the battle after the turn, none if it ended.
 void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::optional<sim::battle::BattleState> &after,
@@ -112,12 +125,14 @@ public:
 	[[nodiscard]] bool active(const Game &game) const { return screen_.has_value() || game.battle().has_value(); }
 	// One frame: opens the screen if a battle began, steps it, and plays a choice. When Game refuses a choice, the menu
 	// stays up and the error is returned.
-	[[nodiscard]] rom::Result<void> step(Game &game, const input::Actions &pressed);
+	[[nodiscard]] rom::Result<void> step(Game &game, const input::Actions &pressed, std::uint64_t now = 0);
 	// The frame's scene: the screen's picture over the whole screen. Its texture is the renderer's; forget() lets go of
 	// it before the renderer goes.
-	[[nodiscard]] rom::Result<render::Scene> scene(render::Renderer &renderer);
+	[[nodiscard]] rom::Result<render::Scene> scene(render::Renderer &renderer, std::uint64_t now = 0);
 	void pictureEnded();
 	void forget();
+	void setDrain(HpDrain mode, std::uint64_t fastNs) { drain_.mode = mode, drain_.fastNs = fastNs; }
+	[[nodiscard]] HpDrain drain() const { return drain_.mode; }
 	[[nodiscard]] const std::optional<BattleScreen> &screen() const { return screen_; }
 	// The picture the last scene drew.
 	[[nodiscard]] const render::Picture &drawn() const { return drawn_; }
@@ -133,6 +148,7 @@ private:
 	assets::HpBoxArt boxes_;
 	assets::PlatformTables tables_;
 	Pacing pacing_;
+	DrainClock drain_{.mode = HpDrain::Fast};
 	std::optional<BattleScreen> screen_;
 	BattleArt art_;
 	render::Picture drawn_;

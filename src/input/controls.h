@@ -31,16 +31,17 @@ enum class Action : std::uint8_t {
 	Run,      // held while moving
 	Menu,     // the field menu, the DS's X
 	Item,     // the registered item, the DS's Y
-	// The engine's: what the PC version adds (pc.md R1, R2).
+	// The engine's: what the PC version adds (pc.md R1, R2, R5).
 	Faster,
 	Slower,
 	Screens,  // one screen or both
 	Mode,     // Accurate or Enhanced
+	Drain,    // the HP bar's drain: the game's or fast (pc.md R5)
 	Save,     // save the state
 	Load,     // load it back
 	Quit,
 };
-inline constexpr std::size_t kActions = 16;
+inline constexpr std::size_t kActions = 17;
 
 // The name used in the bindings file: "up", "confirm", "faster".
 std::string_view nameOf(Action action);

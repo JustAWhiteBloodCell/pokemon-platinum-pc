@@ -162,6 +162,19 @@ void turn() {
 	(void)runBeats(w, pacing);
 	PT_CHECK(w.done);
 
+	// Fast: the bar moves in the clock's time whatever the steps, and ends in a step once the time is out.
+	apps::BattleScreen q = apps::openBattle(battle(sim::battle::Kind::Wild), d, text(), pacing);
+	q.beats = {{Beat::Kind::Drain, 0, 0, 1, 3, 0}};
+	apps::DrainClock fast{.mode = apps::HpDrain::Fast, .fastNs = 1000, .now = 5000};
+	(void)apps::stepBattleScreen(q, {}, pacing, fast);
+	PT_CHECK(q.drainHp[1] == 15 * 256 && q.beats.size() == 1);
+	fast.now = 5500;
+	apps::showDrain(q, fast);
+	PT_CHECK(q.drainHp[1] == 9 * 256 && q.beats.size() == 1 && q.shown.battlers[1].hp == 15);
+	fast.now = 6000;
+	(void)apps::stepBattleScreen(q, {}, pacing, fast);
+	PT_CHECK(q.beats.empty() && q.drainHp[1] == 3 * 256 && q.shown.battlers[1].hp == 3);
+
 	// A line's hold is cut by Confirm once its letters are out; the move's line is not.
 	apps::BattleScreen c = apps::openBattle(battle(sim::battle::Kind::Wild), d, text(), pacing);
 	c.beats = {{Beat::Kind::Line, 368, 774, 1, 0, 200, 8}};
@@ -233,7 +246,9 @@ bool drawnAsPicture(apps::BattlePlay &play, const render::Device &device) {
 // The grass step of play_test's grassToBattle, with the same pins: the battle is played by pressing Confirm (Fight,
 // then the first move) until the screen lets the field go on. The beats come in the game's order, and Game is left
 // with the battle won.
-void playFromGrass(const rom::Image &image, const fs::Tree &tree, const render::Device &device) {
+// With `drain` the HP bars' drain; Fast's clock goes on a 60th of a second a frame. Returns Game's state at the end.
+std::vector<std::uint8_t> playFromGrass(const rom::Image &image, const fs::Tree &tree, const render::Device &device,
+										apps::HpDrain drain) {
 	apps::PlayOptions options;
 	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
 	options.zone = 342;
@@ -246,16 +261,17 @@ void playFromGrass(const rom::Image &image, const fs::Tree &tree, const render::
 	auto play = apps::BattlePlay::create(image, tree);
 	PT_CHECK(made.has_value() && play.has_value());
 	if (!made || !play) {
-		return;
+		return {};
 	}
 	apps::Game &g = **made;
 	g.pin({.field = 0x23C4E90Au, .battleSeed = 0x310CFF19u, .steps = 5});
 	for (int frames = 0; frames < 60 && !play->active(g); ++frames) {
 		PT_CHECK(g.step({.dx = 1}));
 	}
+	play->setDrain(drain, 250'000'000);
 	PT_CHECK(play->active(g) && play->step(g, {}) && play->screen());
 	if (!play->screen()) {
-		return;
+		return {};
 	}
 	PT_CHECK(play->screen()->line && play->screen()->line->entry == 965);
 	std::vector<std::uint16_t> lines;
@@ -272,7 +288,7 @@ void playFromGrass(const rom::Image &image, const fs::Tree &tree, const render::
 			drawnRight = drawnAsPicture(*play, device);
 		}
 		choices += asking && screen.menu == apps::BattleMenu::Moves ? 1 : 0;
-		PT_CHECK(play->step(g, asking ? press({Action::Confirm}) : input::Actions{}));
+		PT_CHECK(play->step(g, asking ? press({Action::Confirm}) : input::Actions{}, static_cast<std::uint64_t>(frames) * 1'000'000'000 / 60));
 	}
 	PT_CHECK(drawnRight);
 	PT_CHECK(!play->active(g) && !play->screen() && g.wild().last == sim::wild::Outcome::Won);
@@ -280,7 +296,9 @@ void playFromGrass(const rom::Image &image, const fs::Tree &tree, const render::
 	PT_CHECK(lines.size() >= 3 && lines[0] == 965 && lines[1] == 979);
 	PT_CHECK(std::ranges::count(lines, std::uint16_t{30}) + std::ranges::count(lines, std::uint16_t{31}) +
 				 std::ranges::count(lines, std::uint16_t{32}) == 1);
-	std::printf("battle_screen_test: a battle from the grass in %d frames, %d turns\n", frames, choices);
+	std::printf("battle_screen_test: a battle from the grass in %d frames, %d turns, HP drain %s\n", frames, choices,
+				drain == apps::HpDrain::Fast ? "fast" : "game");
+	return g.save();
 }
 
 void playersGame() {
@@ -289,7 +307,11 @@ void playersGame() {
 	auto device = render::Device::create({.api = render::Api::Vulkan, .software = true});
 	PT_CHECK(device.has_value());
 	if (image && device) {
-		playFromGrass(*image, fs::Tree(*image), **device);
+		const fs::Tree tree(*image);
+		// The drain is drawing only: Game and Fast leave the same game.
+		const auto game = playFromGrass(*image, tree, **device, apps::HpDrain::Game);
+		const auto fast = playFromGrass(*image, tree, **device, apps::HpDrain::Fast);
+		PT_CHECK(!game.empty() && game == fast);
 	}
 }
 
