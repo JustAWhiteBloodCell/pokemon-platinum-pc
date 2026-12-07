@@ -13,7 +13,9 @@ to command 30 on flag 0x6E. Each case changes one thing and checks what the game
 - her record's facing word for command 104, talked to from below, from her left and from her right;
 - the text routine (overlay 5, 0x021DD444) and the drawn top screen for command 44's byte;
 - which of 49, 52, 97 and the end run after the message, with A held through its pages and then not pressed, then
-  pressed: 49 waits for the press. The player's record word +0x100 is logged at each, for 96's and 97's bit 0x40.
+  pressed: 49 waits for the press. The flag words of the player's record and hers are logged at each, for bit 0x40;
+- the box and those words with 52, or 97, replaced by an end in the script's copy in RAM: 52 closes the box, 97
+  clears bit 0x40, and the player walks afterwards either way.
 
 Runs without the JIT (exec hooks need the interpreter), so the house state is loaded into that mode; every case starts
 from the same load. Prints one line a case, exits 1 if any differs. About 15 s. usage: run.sh
@@ -37,8 +39,9 @@ BACKGROUND_VARIABLES = {0x4033, 0x4034, 0x403A, 0x404A}
 TO_HER = "none:4,left:24,none:10,up:60,none:10"
 TALK = "a:4,none:60"
 # The people's records follow the player's, 0x128 bytes each: the mother is the zone's person 0, so the next record.
-# Facing is the record's first word, tile x and z at +0x30 and +0x38, as the player's.
-PLAYER, HER = 0x022A1A40, 0x022A1B68
+# A record's flag word is at +0, its facing at +0x28, its tile x and z at +0x58 and +0x60.
+PLAYER_RECORD, HER_RECORD = 0x022A1A18, 0x022A1B40
+PLAYER, HER = PLAYER_RECORD + 0x28, HER_RECORD + 0x28
 TEXT = 0x021DD444
 # From below her, to the tile on her left facing right, and to the tile on her right facing left.
 SIDES = [(TO_HER, 1), (TO_HER + ",left:16,none:10,up:16,none:10,right:3,none:10", 2),
@@ -50,15 +53,16 @@ def handler(nds: Nds, command: int) -> int:
 
 
 def after_message(nds: Nds) -> tuple[list, list, list]:
-    """Commands 49, 52, 97 and 2 as they start, each with the player's word +0x100: while A is held through the
-    message's pages, then over 300 frames with no press, then after one press."""
+    """Commands 49, 52, 97 and 2 as they start, each with the player's and her flag words: while A is held through
+    the message's pages, then over 300 frames with no press, then after one press."""
     nds.load(str(HOUSE))
     keys(nds, TO_HER)
-    flags_before = nds.u32(PLAYER + 0x100)
+    words = lambda: (nds.u32(PLAYER_RECORD), nds.u32(HER_RECORD))  # noqa: E731
+    flags_before = words()
     names = {handler(nds, k): k for k in (49, 52, 97, 2)}
     log: list = []
     for a in names:
-        nds.hook("exec", a, lambda addr, n: log.append((names[addr], nds.u32(PLAYER + 0x100))))
+        nds.hook("exec", a, lambda addr, n: log.append((names[addr], words())))
     keys(nds, TALK)
     for _ in range(20):
         if log:
@@ -71,7 +75,43 @@ def after_message(nds: Nds) -> tuple[list, list, list]:
     pressed = log[len(paged) + len(waited):]
     for a in names:
         nds.hook("exec", a, None)
-    return [("before", flags_before), *paged], waited, pressed
+    after = ("after", words())
+    return [("before", flags_before), *paged], waited, [*pressed, after]
+
+
+def replaced(nds: Nds, command: int | None) -> tuple[int, tuple[int, int], bool]:
+    """Talks to her with `command` (52 or 97, None for neither) replaced by an end in the script's copy in RAM, as
+    49 starts. Holds A until the end runs, then waits. Returns the pixels of the top screen's bottom fifth that differ
+    from before talking (the box), both flag words, and whether the player then walks down."""
+    nds.load(str(HOUSE))
+    keys(nds, TO_HER)
+    nds.run(2, render=2)
+    clear = nds.screens()
+    order = {52: 0, 97: 2}
+
+    def on49(addr, size):
+        if command is not None:
+            nds.w16(nds.u32(nds.register("r0") + 8) + order[command], 2)
+
+    ended: list = []
+    nds.hook("exec", handler(nds, 49), on49)
+    nds.hook("exec", handler(nds, 2), lambda a, n: ended.append(1))
+    keys(nds, TALK)
+    for _ in range(20):
+        if ended:
+            break
+        keys(nds, "a:60,none:4")
+    nds.hook("exec", handler(nds, 49), None)
+    nds.hook("exec", handler(nds, 2), None)
+    keys(nds, "none:60")
+    nds.run(2, render=2)
+    shown, row = nds.screens(), 256 * 3
+    box = sum(shown[y * row + x:y * row + x + 3] != clear[y * row + x:y * row + x + 3]
+              for y in range(144, 192) for x in range(0, row, 3))
+    words = (nds.u32(PLAYER_RECORD), nds.u32(HER_RECORD))
+    z = nds.u32(PLAYER_RECORD + 0x60)
+    keys(nds, "down:40,none:10")
+    return box, words, nds.u32(PLAYER_RECORD + 0x60) > z
 
 
 def message(nds: Nds, byte=None) -> tuple[list[int], str]:
@@ -191,24 +231,34 @@ def main() -> int:
     for path, want in SIDES:
         nds.load(str(HOUSE))
         keys(nds, path)
-        placed, tile = nds.u32(HER), (nds.u32(HER + 0x30), nds.u32(HER + 0x38))
+        placed, tile = nds.u32(HER), (nds.u32(HER_RECORD + 0x58), nds.u32(HER_RECORD + 0x60))
         keys(nds, TALK)
         check(f"104 turns her to the player ({want})", placed == 1 and tile == (4, 6) and nds.u32(HER) == want,
-              f"player at {nds.u32(PLAYER + 0x30)},{nds.u32(PLAYER + 0x38)}: her facing {placed} -> {nds.u32(HER)}")
+              f"player at {nds.u32(PLAYER_RECORD + 0x58)},{nds.u32(PLAYER_RECORD + 0x60)}: her facing {placed} -> "
+              f"{nds.u32(HER)}")
     # 44: its byte is the message the text routine is given, and the box drawn follows it.
     found, again, two, three = message(nds), message(nds), message(nds, 2), message(nds, 3)
     check("44 passes its byte to the text routine", found[0] == [0] and two[0] == [2] and three[0] == [3],
           [found[0], two[0], three[0]])
     check("44: the drawn message follows the byte", found[1] == again[1] and len({found[1], two[1], three[1]}) == 3,
           [h[:8] for h in (found[1], again[1], two[1], three[1])])
-    # 49 starts once the message is out and waits for A; 52, 97 and the end run on the press. Bit 0x40 of the
-    # player's word +0x100 is set from 96 on, still set as 97 starts, and clear when the end runs.
+    # 49 starts once the message is out and waits for A; 52, 97 and the end run on the press. Bit 0x40 of both
+    # records' flag words is set from 96 on, still set as 97 starts, and clear when the end runs.
     paged, waited, pressed = after_message(nds)
     check("49 waits for A, then 52, 97 and the end", [e[0] for e in paged[1:]] == [49] and waited == []
-          and [e[0] for e in pressed] == [52, 97, 2], [paged, waited, pressed])
-    check("96 sets bit 0x40 of the player's word +0x100; clear after 97",
-          not paged[0][1] & 0x40 and all(e[1] & 0x40 for e in paged[1:] + pressed[:-1]) and not pressed[-1][1] & 0x40,
-          [hex(e[1]) for e in paged + pressed])
+          and [e[0] for e in pressed[:-1]] == [52, 97, 2], [paged, waited, pressed])
+    frozen = lambda e: e[1][0] & 0x40 and e[1][1] & 0x40  # noqa: E731
+    check("96 sets bit 0x40 on the player's and her records; clear after 97",
+          not paged[0][1][0] & 0x40 and not paged[0][1][1] & 0x40 and all(frozen(e) for e in paged[1:] + pressed[:2])
+          and not pressed[-1][1][0] & 0x40 and not pressed[-1][1][1] & 0x40,
+          [(e[0], hex(e[1][0]), hex(e[1][1])) for e in paged + pressed])
+    # 52 closes the box and 97 clears the bits: replaced by an end, each leaves its own undone and only that.
+    whole, no52, no97 = replaced(nds, None), replaced(nds, 52), replaced(nds, 97)
+    check("52 closes the box", whole[0] == 0 and no52[0] > 5000 and no97[0] == 0, [whole[0], no52[0], no97[0]])
+    check("97 clears bit 0x40 on both records", not (whole[1][0] | whole[1][1]) & 0x40
+          and all(w & 0x40 for w in no97[1] + no52[1]), [[hex(w) for w in c[1]] for c in (whole, no52, no97)])
+    check("the bit does not hold the player once the script is over", whole[2] and no52[2] and no97[2],
+          [whole[2], no52[2], no97[2]])
     return 1 if failed else 0
 
 

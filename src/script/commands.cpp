@@ -16,6 +16,9 @@ namespace id {
 inline constexpr std::uint16_t playSound = 73;
 inline constexpr std::uint16_t showMessage = 44;
 inline constexpr std::uint16_t waitPress = 49;
+inline constexpr std::uint16_t closeMessage = 52;
+inline constexpr std::uint16_t holdPeople = 96;
+inline constexpr std::uint16_t releasePeople = 97;
 inline constexpr std::uint16_t compareNumber = 17;
 inline constexpr std::uint16_t compareVariables = 18;
 inline constexpr std::uint16_t setFlag = 30;
@@ -199,6 +202,23 @@ Commands Commands::engine() {
 	c.set(id::waitPress, [](Machine &m) -> Result<Flow> {
 		m.context().until = Until::Press;
 		return Flow::Yield;
+	});
+	// Confirmed: the player's and the people's records get the hold bit (0x40). The wait for steps under way to end is
+	// likely (read by the explainer, the handler waits), not yet run.
+	c.set(id::holdPeople, [](Machine &m) -> Result<Flow> {
+		m.state().held = true;
+		m.context().until = Until::Still;
+		return Flow::Yield;
+	});
+	// Confirmed: the hold bit is cleared; the script goes on at once.
+	c.set(id::releasePeople, [](Machine &m) -> Result<Flow> {
+		m.state().held = false;
+		return Flow::Continue;
+	});
+	// Confirmed: the message box closes, and the script goes on at once.
+	c.set(id::closeMessage, [](Machine &m) -> Result<Flow> {
+		m.state().message.reset();
+		return Flow::Continue;
 	});
 
 	// A variable against a plain number (the second operand is not looked up), and a variable against a variable.

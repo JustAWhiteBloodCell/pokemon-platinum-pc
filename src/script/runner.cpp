@@ -181,6 +181,9 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 		if (c.until == Until::Press && !input.press) {
 			continue;
 		}
+		if (c.until == Until::Still && !input.still) {
+			continue;
+		}
 		c.until = Until::Frames;
 		auto bytes = files(c.file);
 		if (!bytes) {

@@ -19,7 +19,7 @@ namespace cmd = formats::command;
 // Command ids of the meanings commands.cpp knows, as the scripts here use them.
 constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 18, setFlag = 30, clearFlag = 31, testFlag = 32,
 						setFlagAt = 35, testFlagAt = 37, add = 38, subtract = 39, setNumber = 40, copy = 41,
-						setValue = 42, showMessage = 44, waitPress = 49;
+						setValue = 42, showMessage = 44, waitPress = 49, closeMessage = 52, holdPeople = 96, releasePeople = 97;
 // A command with no meaning yet (3 operand bytes).
 constexpr std::uint16_t unknown = 55;
 
@@ -127,6 +127,7 @@ void saveAndLoad() {
 	s.contexts = {c, script::Context{}};
 	s.sounds = {1500, 7};
 	s.message = script::Message{12, 3};
+	s.held = true;
 	auto bytes = script::save(s);
 	auto back = script::load(bytes);
 	PT_CHECK(back && *back == s);
@@ -402,30 +403,39 @@ void waits() {
 void messages() {
 	Builder f(1);
 	f.entry(0);
+	f.op(holdPeople);
 	f.op(showMessage).u8(5);
 	f.op(waitPress);
 	f.op(setNumber).u16(0x4000).u16(1);
+	f.op(closeMessage);
+	f.op(releasePeople);
+	f.op(setNumber).u16(0x4001).u16(1);
 	f.op(cmd::end);
 	const Blob file = f.done();
 	const auto commands = script::Commands::engine();
 	script::ScriptState s;
 	PT_CHECK(script::start(s, one(file), {0, 7, 0}));
 	const auto at = [&](script::Input in) { PT_CHECK(script::step(s, commands, one(file), in)); };
+	// 96 holds everyone and waits until no one is mid-step.
 	at({});
+	PT_CHECK(s.held && s.contexts[0].until == script::Until::Still && !s.message);
+	at({true, true, false});
+	PT_CHECK(s.contexts[0].until == script::Until::Still && !s.message);
+	at({false, false, true});
 	PT_CHECK(s.message == (script::Message{7, 5}) && s.contexts.size() == 1);
 	PT_CHECK(s.contexts[0].until == script::Until::MessageOut);
-	at({false, true});  // a press while the text comes out does not end 44
+	at({false, true, false});  // a press while the text comes out does not end 44
 	at({});
 	PT_CHECK(s.contexts[0].until == script::Until::MessageOut);
-	at({true, false});  // out: 49 runs and waits
+	at({true, false, false});  // out: 49 runs and waits
 	PT_CHECK(s.contexts[0].until == script::Until::Press && script::variable(s, 0x4000) == 0);
-	at({true, false});
+	at({true, false, false});
 	at({});
 	PT_CHECK(s.contexts.size() == 1 && script::variable(s, 0x4000) == 0);
-	at({false, true});
-	PT_CHECK(s.contexts.empty() && script::variable(s, 0x4000) == 1);
-	// The message stays asked for: closing the box is another command's (52, not yet known).
-	PT_CHECK(s.message == (script::Message{7, 5}));
+	at({false, true, false});
+	// 52 closes the box and does not wait: the script runs to its end in the same frame.
+	PT_CHECK(s.contexts.empty() && script::variable(s, 0x4000) == 1 && script::variable(s, 0x4001) == 1);
+	PT_CHECK(!s.message.has_value() && !s.held);
 }
 
 // The same state and the same scripts give the same next state, byte for byte.
@@ -484,9 +494,9 @@ void playersRom() {
 			script::ScriptState s;
 			PT_CHECK(script::start(s, files, {static_cast<std::uint16_t>(i), 0, static_cast<std::uint16_t>(e)}));
 			script::Result<void> r;
-			// Every frame, as if each message came out at once and A were pressed.
+			// Every frame, as if each message came out at once, A were pressed and no one were mid-step.
 			for (int frame = 0; frame < 16 && r && !s.contexts.empty(); ++frame)
-				r = script::step(s, commands, files, {true, true});
+				r = script::step(s, commands, files, {true, true, true});
 			if (r && s.contexts.empty()) {
 				++ended;
 			} else if (!r && r.error().unknown) {

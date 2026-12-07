@@ -68,11 +68,13 @@ private:
 	std::array<Meaning, formats::command::count> table_;
 };
 
-// What the rest of the game tells the scripts each frame. Both come from outside the runner: the message box decides
-// when its text is out (its printing is not modelled here), and the pad when A is pressed.
+// What the rest of the game tells the scripts each frame, all from outside the runner: the message box decides when
+// its text is out (its printing is not modelled here), the pad when A is pressed, and the field whether anyone is
+// mid-step.
 struct Input {
 	bool messageOut = false;  // the message box's text is all out
 	bool press = false;  // A was pressed this frame
+	bool still = false;  // the player and the people are not in the middle of a step
 };
 
 // More commands than this in one context in one frame is a script that never yields: an error, not a hang.

@@ -182,21 +182,24 @@ what each waits for is not known.
 `tests/gamescript_test.cpp` builds files in the test. With `PT_ROM` set, it also walks every command file of the ROM.
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
-Variables and flags, and 44 and 49. Run from a fresh state, of the 4,079 entries of the ROM's command files 289 end, 3,787
-stop at a command with no meaning yet (87 different commands), and 3 at a return with no call (which the game does not check). The commands that stop the most entries:
+Variables and flags, and 44, 49, 52, 96 and 97. Run from a fresh state, of the 4,079 entries of the ROM's command files 439
+end, 3,631 stop at a command with no meaning yet (133 different commands), and 9 at a return with no call (which the game
+does not check). The commands that stop the most entries:
 
 | Command | Entries stopped |
 |---|---|
-| 96 | 3,017 |
-| 75 | 284 |
+| 104 | 2,460 |
+| 75 | 292 |
 | 54 | 147 |
-| 188 | 32 |
+| 94 | 102 |
+| 105 | 49 |
+| 188 | 42 |
 | 55 | 25 |
+| 205 | 23 |
+| 62 | 22 |
 | 20 | 20 |
-| 645 | 20 |
-| 568 | 13 |
-| 394 | 12 |
-| 205 | 11 |
+
+104 is confirmed but needs the field (which person was talked to); 94 gives a movement list to a person.
 
 `script_test` prints the full list.
 
@@ -219,9 +222,9 @@ Two checks are exact, over every use, and make their rows `likely`:
 |---|---|---|---|
 | 44 | 1 byte | above | Show message *n* of the script's bank. `confirmed`: the byte, changed as the handler starts, is the third argument the text routine (overlay 5, 0x021DD444) receives (0, 2 and 3 tried), and the box drawn on the top screen is the same for the same byte and different for each. That the number indexes the bank stays `likely` (the count check above) |
 | 49 | none | Calls only the wait helper; follows 44 in 1,801 of 1,983 uses; 52 comes next | Wait for A. `confirmed`: in the mother's script 49 starts once her message is all out, nothing more runs over 300 frames with no press, and one press runs 52, 97 and the end. (44 itself waits through the message's pages: with no press it never finishes, and each page takes one press) |
-| 52 | none | Follows 49 or 44 in 2,469 of 3,001 uses; 97 follows in 2,014. Calls two window routines | Close the message box (guess: it runs in the same frame as 97, so the two are not yet told apart) |
-| 97 | none | Follows 52 in 2,014 of 2,622; the script ends next in 2,587. Calls one routine (0x02062C78) nothing else calls, beside the one 96 calls (0x02062C48, shared only with 692) | Undo 96. Seen (`likely`, by watching, not by a change): the bit 96 sets is still set as 97 starts and clear when the end runs |
-| 96 | none | Follows 73 in 1,494 of 1,733 uses; 104 next in 1,193. Waits | Hold the player and the people still while the script runs (guess). Seen (`likely`, by watching): it sets bit 0x40 of the player's record word +0x100, and that bit alone does not hold the player (set by hand with no script running, the player still walks; cleared during the script, the player still cannot) |
+| 52 | none | Follows 49 or 44 in 2,469 of 3,001 uses; 97 follows in 2,014. Calls two window routines | Close the message box. `confirmed`: with 52 replaced by an end in the script's copy in RAM, the box stays on the top screen after the script; with 97 replaced instead, it is gone |
+| 97 | none | Follows 52 in 2,014 of 2,622; the script ends next in 2,587. Calls one routine (0x02062C78) nothing else calls | Clear bit 0x40 (the bit 96 sets) on the records. `confirmed`: with 97 replaced by an end, the player's and the mother's records keep the bit after the script; with 52 replaced instead (so 97 does not run either) they keep it too, and as found both are clear. It does not touch the box |
+| 96 | none | Follows 73 in 1,494 of 1,733 uses; 104 next in 1,193. Waits | Set bit 0x40 in the flag word of the records, the player's and the mother's at least. `confirmed` by the 49-97 case: both are clear before talking and set from 96 until 97. What the bit does is open: the player walks with it set, by hand with no script and after a script that skipped 97; the player is kept still while a script runs by something else (the explainer points at the pad being read only while no script runs: `likely`, not yet run). Whether it stops people who walk about is not yet run |
 | 104 | none | Follows 96 in 1,193 of 1,293. Calls 0x0205EA78, shared with 191-193 and 445 | The person whose script runs turns to face the player. `confirmed`: talked to from below, from her left and from her right, the mother's facing word becomes 1, 2 and 3 (down, left, right), from 1 as placed |
 | 105 | variable, variable | Both always temporaries or saved variables (0x8004/0x8005 in 122 of 144); 17 follows in 119. Calls two routines next to 104's, used by nothing else | Put the player's tile x and z in the two variables (guess) |
 | 75 | value | Numbers 1493-1634, the range of 73's sounds (73: 1480-1634). Waits; does not call 73's sound routine | Play a sound and wait for it, or a fanfare (guess) |
@@ -234,10 +237,11 @@ Two checks are exact, over every use, and make their rows `likely`:
 | 568 | value, variable | Numbers 2-19; result in 0x4000 in 21 of 22 uses; 17 always follows | Read something numbered into a variable to compare (guess) |
 | 394 | 2, 2, 2 | Numbers only: 0-6, 1-783, 1-840; often in runs of 394s | Unknown |
 
-**People in RAM** (`confirmed` in the friend's house, by the 104 case): the people's records follow the player's
-(0x022A1A40 in that state), 0x128 bytes each, in the order of the zone's event file. Facing is the first word, 0 up,
-1 down, 2 left, 3 right as for the player, and tile x and z are at +0x30 and +0x38. As placed, the mother's record
-holds her event's tile (4, 6) and facing word (1).
+**People in RAM** (`confirmed` in the friend's house, by the 104 and 96 cases): the people's records follow the
+player's (0x022A1A18 in that state), 0x128 bytes each, in the order of the zone's event file. A record's flag word is
+at +0, its facing at +0x28 (0 up, 1 down, 2 left, 3 right, as for the player), and its tile x and z at +0x58 and
++0x60. As placed, the mother's record holds her event's tile (4, 6) and facing word (1). (The layout and where the
+records start were pointed out by the explainer, [README.md](README.md); the runs above are what show it.)
 
 The reading of 96, 97 and 104 is why the people state exists ([field-movement.md](field-movement.md)): running them
 needs people to hold and turn.
@@ -245,8 +249,7 @@ needs people to hold and turn.
 ## Harness questions
 
 1. Each reading in [The queue, read statically](#the-queue-read-statically), one change a case, in the order of
-   the runner's table: 96 (what holds the player and the people, best in a zone where someone walks about), 52
-   and 97 apart (does the box close at 52?), 75 and 76 (what the sound routines
+   the runner's table: 96 (does bit 0x40 stop a person who walks about? is the pad read while a script runs?), 75 and 76 (what the sound routines
    receive), 54-56 (what ends in 0x800C), 188 and 189, 20 (does the named script run, and the caller wait?), 105,
    645, 568 and 394.
 2. Confirm the rest of [Variables and flags](#variables-and-flags): 18, 31, 35-42, conditions 0, 2, 3 and 5, and

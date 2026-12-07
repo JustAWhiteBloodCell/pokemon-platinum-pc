@@ -34,6 +34,7 @@ enum class Until : std::uint8_t {
 	Frames = 0,  // only its frame count
 	MessageOut = 1,  // the message box's text to be all out (command 44)
 	Press = 2,  // a press of A (command 49)
+	Still = 3,  // the player and the people to have finished the steps they are taking (command 96)
 };
 
 // A message asked for by command 44: message `index` of bank `bank` (a member of pl_msg.narc).
@@ -69,6 +70,9 @@ struct ScriptState {
 	std::vector<std::uint16_t> sounds;
 	// The message the scripts last asked for (command 44), for the message box to show.
 	std::optional<Message> message;
+	// The player and the people are held still by a script (from command 96 to command 97): the game's bit 0x40 on
+	// every object record (game-scripts.md).
+	bool held = false;
 
 	bool operator==(const ScriptState &) const = default;
 };

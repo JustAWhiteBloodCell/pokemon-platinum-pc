@@ -11,7 +11,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 3;
+constexpr std::uint32_t kVersion = 4;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -152,6 +152,7 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.message ? 1 : 0, 1);
 	put(out, s.message ? s.message->bank : 0, 2);
 	put(out, s.message ? s.message->index : 0, 2);
+	put(out, s.held ? 1 : 0, 1);
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -196,7 +197,7 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		c.wait = static_cast<std::uint16_t>(r.get(2));
 		const auto until = r.get(1);
 		const auto depth = r.get(1);
-		if (compare > 2 || until > 2 || depth > callDepth) {
+		if (compare > 2 || until > 3 || depth > callDepth) {
 			return fail("the script state has a comparison, a wait or a call stack out of range");
 		}
 		c.compare = static_cast<Compare>(compare);
@@ -221,6 +222,11 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	if (shown == 1) {
 		s.message = message;
 	}
+	const auto held = r.get(1);
+	if (held > 1) {
+		return fail("the script state has a damaged hold");
+	}
+	s.held = held == 1;
 	if (r.past || r.at != body.size()) {
 		return fail("the script state has the wrong length");
 	}
