@@ -43,6 +43,13 @@ struct HpBoxShown {
 										  const HpBoxShown &shown);
 // Where each box's top left is: the player's at (128, 85), the other side's at (-6, 8) (battle-view.md).
 inline constexpr std::array<std::array<std::int32_t, 2>, 2> kHpBoxAt{{{128, 85}, {-6, 8}}};
+// A double battle's box for battler 0-3 (0 and 2 the player's), 128 x 64: the player's show no HP numbers or EXP bar
+// (battle-view.md, Double battles).
+[[nodiscard]] formats::Image doubleHpBoxPicture(const assets::HpBoxArt &art, const formats::Font &font,
+												std::size_t battler, const HpBoxShown &shown);
+inline constexpr std::array<std::array<std::int32_t, 2>, 4> kDoubleHpBoxAt{{{128, 75}, {0, -12}, {134, 104}, {-6, 17}}};
+// Where a double battle's sprite frames are drawn, as kSpriteAt, by battler.
+inline constexpr std::array<std::array<std::int32_t, 2>, 4> kDoubleSpriteAt{{{0, 73}, {176, 11}, {40, 81}, {136, 3}}};
 
 // The frame colour the battle's message box shows where the field's is clear (battle-view.md, Messages).
 inline constexpr std::uint8_t kMessageFrameFill = 10;
@@ -64,5 +71,17 @@ inline constexpr std::array<std::array<std::int32_t, 2>, 2> kSpriteAt{{{24, 73},
 // The background, the platforms, then the other side's Pokémon, then the player's, the HP boxes, then the message
 // box, each placed as above.
 render::Picture battlePicture(const BattleArt &art);
+
+// A double battle's picture: as BattleArt, with four sprites and four boxes by battler.
+struct DoubleArt {
+	formats::Image background;
+	std::array<formats::Image, 2> platforms;
+	std::array<assets::PokemonSprite, 4> sprites;
+	render::Picture message;
+	std::uint16_t messageFill = 0;
+	std::array<formats::Image, 4> hpBoxes;
+};
+// As battlePicture: the sprites and then the boxes in battler order 3, 1, 0, 2, so 1 over 3 and 2 over 0.
+render::Picture doubleBattlePicture(const DoubleArt &art);
 
 }  // namespace pt::apps

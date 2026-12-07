@@ -75,6 +75,8 @@ inline constexpr std::size_t kHpStripTiles = 0x4E;
 inline constexpr std::size_t kHpBoxTiles = 128;
 struct HpBoxArt {
 	std::array<formats::g2d::Tiles, 2> boxes;
+	// A double battle's, by battler: members 200, 194, 203 and 197 (battle-view.md, Double battles).
+	std::array<formats::g2d::Tiles, 4> doubleBoxes;
 	std::array<std::uint16_t, 16> colors{};
 	formats::g2d::Tiles digits;
 	formats::g2d::Tiles strip;

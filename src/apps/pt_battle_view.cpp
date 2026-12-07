@@ -15,6 +15,8 @@
 //                 --female-* or --genderless-*), level, HP and, on the player's, the EXP within the level
 //   --screen MENU  draws the battle screen in play instead, with its menu: commands or moves; the Pokémon built as
 //                 wild ones of --level (5 by default) from a fixed seed
+//   --double S0,S1,S2,S3  instead, a double battle of these species by battler (0 and 2 the player's), each box at
+//                 --level with 20 of 20 HP, male but for --genderless-battler N (repeatable); --message as above
 //   --platform SIDE   instead, the platform of SIDE (0 the player's, 1 the other side's) alone, its cell's origin at
 //                     (128, 128) of a 256 x 256 picture, magenta where it is clear; --kind the platform kind, 0-23
 
@@ -105,6 +107,8 @@ int main(int argc, char **argv) {
 	std::array<bool, 2> genderless{};
 	std::string screenMenu;
 	unsigned long level = 5;
+	std::vector<std::uint16_t> doubles;
+	std::array<bool, 4> genderlessBattler{};
 	for (int i = 1; i < argc; ++i) {
 		const std::string_view arg = argv[i];
 		if (arg == "--sprites-only") {
@@ -158,6 +162,20 @@ int main(int argc, char **argv) {
 				shown.expToNext = static_cast<std::uint32_t>(parts[5]);
 			}
 			boxes[parts[0]] = shown;
+		} else if (arg == "--double") {
+			for (std::size_t at = 0; at <= value.size();) {
+				const std::size_t comma = std::min(value.find(',', at), value.size());
+				doubles.push_back(static_cast<std::uint16_t>(std::strtoul(value.substr(at, comma - at).c_str(), nullptr, 10)));
+				at = comma + 1;
+			}
+			if (doubles.size() != 4) {
+				return fail("--double takes four species");
+			}
+		} else if (arg == "--genderless-battler") {
+			if (number > 3) {
+				return fail("--genderless-battler takes 0-3");
+			}
+			genderlessBattler[number] = true;
 		} else if (arg == "--screen") {
 			screenMenu = value;
 		} else if (arg == "--level") {
@@ -209,6 +227,46 @@ int main(int argc, char **argv) {
 	}
 	if (!tables) {
 		return fail(tables.error().message);
+	}
+	if (!doubles.empty()) {
+		if (!ground) {
+			return fail(ground.error().message);
+		}
+		if (spritesOnly) {
+			for (std::size_t k = 0; k < ground->rgba.size(); k += 4) {
+				ground->rgba[k] = ground->rgba[k + 2] = 255;
+				ground->rgba[k + 1] = 0;
+			}
+			platforms = {};
+		}
+		apps::DoubleArt art{std::move(*ground), std::move(platforms), {}, {}, 0, {}};
+		auto boxArt = assets::readHpBoxArt(*image, tree);
+		auto font = boxArt ? mainFont(tree) : std::unexpected(boxArt.error());
+		if (!font) {
+			return fail(font.error().message);
+		}
+		for (std::size_t b = 0; b < 4; ++b) {
+			auto sprite = assets::pokemonSprite(tree, {.species = doubles[b], .back = b % 2 == 0});
+			auto name = sprite ? speciesName(tree, *font, doubles[b]) : std::unexpected(sprite.error());
+			if (!name) {
+				return fail(name.error().message);
+			}
+			art.sprites[b] = std::move(*sprite);
+			apps::HpBoxShown shown{std::move(*name), genderlessBattler[b] ? std::nullopt : std::optional<bool>(false),
+								   static_cast<std::uint8_t>(level), 20, 20, 0, 0};
+			if (!spritesOnly) {
+				art.hpBoxes[b] = apps::doubleHpBoxPicture(*boxArt, *font, b, shown);
+			}
+		}
+		if (message && !spritesOnly) {
+			auto box = messageBox(tree, *message, doubles[0]);
+			if (!box) {
+				return fail(box.error().message);
+			}
+			std::tie(art.message, art.messageFill) = std::move(*box);
+		}
+		const render::Picture drawn = apps::doubleBattlePicture(art);
+		return write(drawn.extent.width, drawn.extent.height, drawn.rgba, false) ? 0 : fail("cannot write " + picture);
 	}
 	auto back = assets::pokemonSprite(tree, player);
 	auto front = assets::pokemonSprite(tree, enemy);

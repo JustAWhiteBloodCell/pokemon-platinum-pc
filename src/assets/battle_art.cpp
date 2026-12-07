@@ -136,7 +136,18 @@ Result<HpBoxArt> readHpBoxArt(const rom::Image &image, const fs::Tree &tree) {
 	if (player->count() < kHpBoxTiles || other->count() < kHpBoxTiles || digits->count() < 11 || colors->colors.size() < 16) {
 		return fail<HpBoxArt>("HP box art: fewer than 128 box tiles, 11 digit tiles or 16 colours");
 	}
-	HpBoxArt out{{std::move(*player), std::move(*other)}, {}, std::move(*digits), std::move(*strip)};
+	HpBoxArt out{{std::move(*player), std::move(*other)}, {}, {}, std::move(*digits), std::move(*strip)};
+	constexpr std::array<std::uint32_t, 4> kDoubleBoxes{200, 194, 203, 197};
+	for (std::size_t b = 0; b < kDoubleBoxes.size(); ++b) {
+		auto tiles = read2d<formats::g2d::Tiles>(tree, kObjects, kDoubleBoxes[b], formats::g2d::readTiles);
+		if (!tiles) {
+			return std::unexpected(tiles.error());
+		}
+		if (tiles->bits != 4 || tiles->count() < kHpBoxTiles) {
+			return fail<HpBoxArt>("HP box art: a double battle's box is not 128 tiles of 4 bits a pixel");
+		}
+		out.doubleBoxes[b] = std::move(*tiles);
+	}
 	std::copy_n(colors->colors.begin(), 16, out.colors.begin());
 	return out;
 }

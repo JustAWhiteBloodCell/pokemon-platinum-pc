@@ -1,6 +1,8 @@
 #include "apps/battle_view.h"
 
 #include <algorithm>
+#include <span>
+#include <vector>
 
 namespace pt::apps {
 
@@ -17,6 +19,7 @@ struct BoxPlaces {
 	std::uint32_t nameX, genderX, levelX, hpBarX;
 };
 constexpr std::array<BoxPlaces, 2> kPlaces{{{24, 88, 104, 72}, {8, 72, 88, 56}}};
+constexpr BoxPlaces kDoublePlayerPlaces{16, 80, 96, 64};
 constexpr std::uint32_t kNameY = 16, kGenderY = 16, kLevelY = 20, kHpBarY = 32, kExpX = 24, kExpY = 48;
 constexpr std::uint32_t kHpNumbersY = 40, kHpNowX = 64, kHpMaxX = 96;
 // Numbers take three 8-pixel slots; the name a window 64 x 16.
@@ -34,9 +37,12 @@ std::uint32_t barFill(std::uint32_t value, std::uint32_t max, std::uint32_t widt
 	return std::max<std::uint32_t>(1, static_cast<std::uint32_t>(std::uint64_t{value} * width / max));
 }
 
-formats::Image hpBoxPicture(const assets::HpBoxArt &art, const formats::Font &font, std::size_t side, const HpBoxShown &shown) {
+namespace {
+
+// A box from its tiles: `numbers` draws the HP numbers and the EXP bar.
+formats::Image boxPicture(const formats::g2d::Tiles &tiles, const assets::HpBoxArt &art, const formats::Font &font,
+						  const BoxPlaces &place, bool numbers, const HpBoxShown &shown) {
 	constexpr std::uint32_t width = 128, height = 64;
-	side = std::min<std::size_t>(side, 1);
 	std::vector<std::uint8_t> index(std::size_t{width} * height);
 	const auto at = [&](std::int64_t x, std::int64_t y) -> std::uint8_t * {
 		return x >= 0 && y >= 0 && x < width && y < height ? &index[static_cast<std::size_t>(y) * width + static_cast<std::size_t>(x)] : nullptr;
@@ -46,7 +52,7 @@ formats::Image hpBoxPicture(const assets::HpBoxArt &art, const formats::Font &fo
 		const std::uint32_t left = static_cast<std::uint32_t>(k / 64 * 64 + k % 8 * 8), top = static_cast<std::uint32_t>(k % 64 / 8 * 8);
 		for (unsigned y = 0; y < 8; ++y) {
 			for (unsigned x = 0; x < 8; ++x) {
-				*at(left + x, top + y) = art.boxes[side].pixel(k, x, y);
+				*at(left + x, top + y) = tiles.pixel(k, x, y);
 			}
 		}
 	}
@@ -82,7 +88,6 @@ formats::Image hpBoxPicture(const assets::HpBoxArt &art, const formats::Font &fo
 			}
 		}
 	};
-	const BoxPlaces &place = kPlaces[side];
 	constexpr auto cell = static_cast<std::uint32_t>(formats::Font::cell);
 	std::vector<std::uint8_t> name(std::size_t{kNameWidth} * kNameHeight);
 	std::uint32_t x = 0;
@@ -110,15 +115,15 @@ formats::Image hpBoxPicture(const assets::HpBoxArt &art, const formats::Font &fo
 		}
 	}
 	number(shown.level, place.levelX, kLevelY, false);
-	const auto bar = [&](std::uint32_t fill, std::uint32_t tiles, std::uint8_t base, std::uint32_t left, std::uint32_t top) {
-		for (std::uint32_t t = 0; t < tiles; ++t) {
+	const auto bar = [&](std::uint32_t fill, std::uint32_t count, std::uint8_t base, std::uint32_t left, std::uint32_t top) {
+		for (std::uint32_t t = 0; t < count; ++t) {
 			const std::uint32_t n = fill >= 8 * (t + 1) ? 8 : fill > 8 * t ? fill - 8 * t : 0;
 			stripTile(base + n, left + 8 * t, top);
 		}
 	};
 	const std::uint32_t hpFill = barFill(shown.hp, shown.maxHp, kHpWidth);
 	bar(hpFill, kHpWidth / 8, hpFill > kHpWidth / 2 ? kHpGreen : hpFill * 5 >= kHpWidth ? kHpYellow : kHpRed, place.hpBarX, kHpBarY);
-	if (side == 0) {
+	if (numbers) {
 		number(shown.hp, kHpNowX, kHpNumbersY, true);
 		number(shown.maxHp, kHpMaxX, kHpNumbersY, false);
 		bar(shown.level >= 100 ? 0 : barFill(shown.exp, shown.expToNext, kExpWidth), kExpWidth / 8, kExpBlue, kExpX, kExpY);
@@ -138,13 +143,39 @@ formats::Image hpBoxPicture(const assets::HpBoxArt &art, const formats::Font &fo
 	return out;
 }
 
-render::Picture battlePicture(const BattleArt &art) {
+}  // namespace
+
+formats::Image hpBoxPicture(const assets::HpBoxArt &art, const formats::Font &font, std::size_t side, const HpBoxShown &shown) {
+	side = std::min<std::size_t>(side, 1);
+	return boxPicture(art.boxes[side], art, font, kPlaces[side], side == 0, shown);
+}
+
+formats::Image doubleHpBoxPicture(const assets::HpBoxArt &art, const formats::Font &font, std::size_t battler,
+								  const HpBoxShown &shown) {
+	battler = std::min<std::size_t>(battler, 3);
+	return boxPicture(art.doubleBoxes[battler], art, font, battler % 2 == 0 ? kDoublePlayerPlaces : kPlaces[1], false,
+					  shown);
+}
+
+namespace {
+
+struct Placed {
+	const formats::Image *picture;
+	std::int64_t left, top;
+};
+
+// The background, then each picture in order, then the message box with its clear pixels in `messageFill`.
+render::Picture compose(const formats::Image &background, std::span<const Placed> pictures, const render::Picture &box,
+						std::uint16_t messageFill) {
 	render::Picture out{{assets::kBattleWidth, assets::kBattleHeight},
 						std::vector<std::uint8_t>(std::size_t{assets::kBattleWidth} * assets::kBattleHeight * 4)};
-	if (art.background.width == assets::kBattleWidth && art.background.height == assets::kBattleHeight) {
-		std::ranges::copy(art.background.rgba, out.rgba.begin());
+	if (background.width == assets::kBattleWidth && background.height == assets::kBattleHeight) {
+		std::ranges::copy(background.rgba, out.rgba.begin());
 	}
 	const auto paste = [&](const formats::Image &picture, std::int64_t left, std::int64_t top) {
+		if (picture.rgba.size() != std::size_t{picture.width} * picture.height * 4) {
+			return;
+		}
 		for (std::uint32_t y = 0; y < picture.height; ++y) {
 			for (std::uint32_t x = 0; x < picture.width; ++x) {
 				const std::uint8_t *p = &picture.rgba[(std::size_t{y} * picture.width + x) * 4];
@@ -156,28 +187,12 @@ render::Picture battlePicture(const BattleArt &art) {
 			}
 		}
 	};
-	for (const std::size_t side : {1u, 0u}) {
-		const formats::Image &p = art.platforms[side];
-		if (p.rgba.size() == std::size_t{p.width} * p.height * 4) {
-			paste(p, kPlatformAt[side][0] - std::int64_t{p.width / 2}, kPlatformAt[side][1] - std::int64_t{p.height / 2});
-		}
+	for (const Placed &p : pictures) {
+		paste(*p.picture, p.left, p.top);
 	}
-	for (const std::size_t side : {1u, 0u}) {
-		const assets::PokemonSprite &s = art.sprites[side];
-		if (s.picture.rgba.size() == std::size_t{s.picture.width} * s.picture.height * 4) {
-			paste(s.picture, kSpriteAt[side][0], kSpriteAt[side][1] + std::int64_t{s.height} - s.rise);
-		}
-	}
-	for (const std::size_t side : {0u, 1u}) {
-		const formats::Image &b = art.hpBoxes[side];
-		if (b.rgba.size() == std::size_t{b.width} * b.height * 4) {
-			paste(b, kHpBoxAt[side][0], kHpBoxAt[side][1]);
-		}
-	}
-	const render::Picture &box = art.message;
 	if (box.rgba.size() == std::size_t{box.extent.width} * box.extent.height * 4) {
 		const auto five = [&](int shift) {
-			return static_cast<std::uint8_t>((art.messageFill >> shift & 31) << 3 | (art.messageFill >> shift & 31) >> 2);
+			return static_cast<std::uint8_t>((messageFill >> shift & 31) << 3 | (messageFill >> shift & 31) >> 2);
 		};
 		formats::Image filled{box.extent.width, box.extent.height, box.rgba};
 		for (std::size_t k = 0; k < filled.rgba.size(); k += 4) {
@@ -191,6 +206,44 @@ render::Picture battlePicture(const BattleArt &art) {
 		paste(filled, kMessageAt[0], kMessageAt[1]);
 	}
 	return out;
+}
+
+Placed platform(const formats::Image &p, std::size_t side) {
+	return {&p, kPlatformAt[side][0] - std::int64_t{p.width / 2}, kPlatformAt[side][1] - std::int64_t{p.height / 2}};
+}
+
+Placed sprite(const assets::PokemonSprite &s, std::array<std::int32_t, 2> at) {
+	return {&s.picture, at[0], at[1] + std::int64_t{s.height} - s.rise};
+}
+
+}  // namespace
+
+render::Picture battlePicture(const BattleArt &art) {
+	std::vector<Placed> placed;
+	for (const std::size_t side : {1u, 0u}) {
+		placed.push_back(platform(art.platforms[side], side));
+	}
+	for (const std::size_t side : {1u, 0u}) {
+		placed.push_back(sprite(art.sprites[side], kSpriteAt[side]));
+	}
+	for (const std::size_t side : {0u, 1u}) {
+		placed.push_back({&art.hpBoxes[side], kHpBoxAt[side][0], kHpBoxAt[side][1]});
+	}
+	return compose(art.background, placed, art.message, art.messageFill);
+}
+
+render::Picture doubleBattlePicture(const DoubleArt &art) {
+	std::vector<Placed> placed;
+	for (const std::size_t side : {1u, 0u}) {
+		placed.push_back(platform(art.platforms[side], side));
+	}
+	for (const std::size_t b : {3u, 1u, 0u, 2u}) {
+		placed.push_back(sprite(art.sprites[b], kDoubleSpriteAt[b]));
+	}
+	for (const std::size_t b : {3u, 1u, 0u, 2u}) {
+		placed.push_back({&art.hpBoxes[b], kDoubleHpBoxAt[b][0], kDoubleHpBoxAt[b][1]});
+	}
+	return compose(art.background, placed, art.message, art.messageFill);
 }
 
 }  // namespace pt::apps

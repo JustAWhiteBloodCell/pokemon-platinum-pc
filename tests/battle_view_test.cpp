@@ -109,6 +109,40 @@ void hpBox() {
 	const formats::Image yellow = apps::hpBoxPicture(art, font, 1, shown);
 	PT_CHECK(red(yellow, 56, 32) == 14 && red(yellow, 72, 32) == 3);
 	PT_CHECK(red(green, 24, 48) == 4);  // no EXP bar on the other side's box
+	// Double battles: each battler's own tiles; the player's bar at x 64 and level at x 96, with no numbers or EXP bar.
+	art.doubleBoxes = {solid(128, [](std::size_t) { return 5; }), solid(128, [](std::size_t) { return 8; }),
+					   solid(128, [](std::size_t) { return 5; }), solid(128, [](std::size_t) { return 8; })};
+	shown.hp = 23;
+	const formats::Image left = apps::doubleHpBoxPicture(art, font, 0, shown);
+	PT_CHECK(left.width == 128 && left.height == 64);
+	PT_CHECK(red(left, 64, 32) == 6 && red(left, 111, 39) == 6 && red(left, 63, 32) == 5 && red(left, 112, 32) == 5);
+	PT_CHECK(red(left, 96, 20) == 0xE && red(left, 104, 20) == 0xF);  // level 2
+	PT_CHECK(red(left, 72, 40) == 5 && red(left, 104, 40) == 5 && red(left, 24, 48) == 5);
+	const formats::Image foe = apps::doubleHpBoxPicture(art, font, 3, shown);
+	PT_CHECK(red(foe, 56, 32) == 6 && red(foe, 55, 32) == 8 && red(foe, 88, 20) == 0xE);
+}
+
+// A double battle: the four sprites and boxes at their places by battler, the player's left Pokémon over its ally.
+void doubleLayout() {
+	apps::DoubleArt art;
+	art.background = {assets::kBattleWidth, assets::kBattleHeight,
+					  std::vector<std::uint8_t>(std::size_t{assets::kBattleWidth} * assets::kBattleHeight * 4, 9)};
+	art.sprites = {dots(10, 8), dots(20, 0), dots(30, 8), dots(40, 0)};
+	for (auto &s : art.sprites) {
+		s.rise = 0;
+	}
+	const render::Picture p = apps::doubleBattlePicture(art);
+	PT_CHECK(at(p, 0, 81)[0] == 10 && at(p, 40, 89)[0] == 30 && at(p, 176, 11)[0] == 20 && at(p, 136, 3)[0] == 40);
+	for (std::size_t b = 0; b < 4; ++b) {
+		art.hpBoxes[b] = {128, 64, std::vector<std::uint8_t>(128u * 64 * 4)};
+		art.hpBoxes[b].rgba[(20 * 128 + 20) * 4] = static_cast<std::uint8_t>(100 + b);
+		art.hpBoxes[b].rgba[(20 * 128 + 20) * 4 + 3] = 255;
+	}
+	const render::Picture boxes = apps::doubleBattlePicture(art);
+	for (std::size_t b = 0; b < 4; ++b) {
+		const auto x = static_cast<std::uint32_t>(apps::kDoubleHpBoxAt[b][0] + 20), y = static_cast<std::uint32_t>(apps::kDoubleHpBoxAt[b][1] + 20);
+		PT_CHECK(at(boxes, x, y)[0] == 100 + b);
+	}
 }
 
 // The platform tables are read from overlay 16 where it is loaded, and refused when they lie outside it.
@@ -186,6 +220,7 @@ void playersRom() {
 	// The HP boxes' art, and the strip's full green HP tile: rows of ink, green, green, ink, edge (battle-view.md).
 	auto boxArt = assets::readHpBoxArt(*image, tree);
 	PT_CHECK(boxArt && boxArt->strip.count() == assets::kHpStripTiles && boxArt->digits.count() >= 11);
+	PT_CHECK(boxArt && std::ranges::all_of(boxArt->doubleBoxes, [](const formats::g2d::Tiles &t) { return t.count() == 128; }));
 	if (boxArt) {
 		PT_CHECK(boxArt->strip.pixel(0x0A, 0, 2) == 0xE && boxArt->strip.pixel(0x0A, 0, 3) == 6 && boxArt->strip.pixel(0x0A, 7, 6) == 5);
 	}
@@ -242,6 +277,7 @@ int main() {
 	layout();
 	bars();
 	hpBox();
+	doubleLayout();
 	platformTables();
 	playersRom();
 	return test::finish("battle_view_test");

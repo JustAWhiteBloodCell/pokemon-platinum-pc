@@ -174,6 +174,21 @@ field generator are the simulation's ([battle.md](../re/battle.md), Catching), n
 `battle_screen_test` plays Route 201's grass with a Master Ball in the bag through Bag, the ball pocket and Confirm:
 the throw's sounds, three shakes, lines 857 and 867, the Pokémon added to the party and the ball taken from the bag.
 
+**Double battles** (`apps::doubleBattlePicture`, `apps::doubleHpBoxPicture`). Battlers 0 and 2 are the player's
+(left and right), 1 and 3 the other side's ([battle.md](../re/battle.md#double-battles)). Each battler's box is two
+64 x 64 objects as in a single battle, from its own tiles member of `battle/graphic/pl_batt_obj.narc`: 200, 194, 203
+and 197 by battler, with the same colours member. Their top lefts are (128, 75), (0, -12), (134, 104) and (-6, 17);
+box 1 is drawn over box 3 and box 2 over box 0. The other side's boxes have the single battle's places for the name,
+gender, level and HP bar; the player's have them at x 16, 80, 96 and 64, and show no HP numbers and no EXP bar.
+The sprites' frames have their top lefts at (0, 73), (176, 11), (40, 81) and (136, 3), lowered as in a single battle,
+drawn in battler order 3, 1, 0, 2. `confirmed` by `tools/harness/view_battle_double.py` in the trainer's double
+battle of `doubles-trainer-interp.dst` (two Turtwig against Magnemite and Ralts, level 6), while the game asks for
+the left Turtwig's command: every pixel of the game's objects in the four boxes equals the engine's (21,455), and
+every pixel of the other side's sprites; the player's two differ only by their bob (the game's is one row lower at
+that frame, as in a single battle, O41). Not known or drawn: the asked battler's box also bobs in the game (seen in
+later frames; not measured), and the double battle's background and platforms come from the place as in a single
+battle (O41). `pt_battle_view --double S0,S1,S2,S3` draws one.
+
 **Not drawn yet** (O41): the ball (battle/graphic/pl_batt_obj.narc), its throw, drop, shakes and fading, the foe's
 pull into the ball and its break-out (the sprite only hides and shows), the catch's jingle (sequence 0x467 in the
 game), the Pokédex line (871) and page and the nickname question that follow a catch; the shadow, the platforms' slide, the boxes' slide, a line's letters coming out one by one
