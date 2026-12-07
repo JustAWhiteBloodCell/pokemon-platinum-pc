@@ -10,7 +10,9 @@ is drawn**, so fast-forward looks like the game played fast, not a slideshow. Sp
 - Budget at 10x: under 1.6 ms a step for simulation and drawing together, on the machine `docs/harness.md` names. The DS
   draws a few thousand triangles a frame, so drawing is cheap; the simulation must not do work per step that the game
   does once.
-- Audio at speed: music and effects are pitched or skipped, never allowed to slow the simulation ([O7](../open-items.md)).
+- Audio at speed: skipped, not pitched ([play-audio.md](play-audio.md#speed)). Music plays at 1x on the audio
+  device's clock whatever the speed, and the steps only say what should play; an effect a step asks for starts at once
+  on its player, cutting the one before, so at 10x most effects are cut short. Audio never slows the simulation.
 - The gate (`tools/check.py`) judges Vulkan only for now and reports OpenGL without a verdict ([O36](../open-items.md)).
 - Measured by `tools/bench.py --play N`, which runs `pt_play`: the field's step and the zone around the player drawn
   each step; `tools/check.py` runs it and fails below 10x when the player's ROM is given ([play.md](play.md#r1)).

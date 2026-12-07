@@ -4,7 +4,7 @@
 //
 // usage: pt_play [--rom ROM] [--save FILE] [--zone N] [--at X,Z] [--look N] [--rules FOLDER] [--api vulkan|opengl] [--mode accurate|enhanced]
 //                [--speed N] [--steps N] [--tour] [--picture OUT.ppm [--talk] [--facing up|down|left|right] [--message B,M,P [--buffer N=C,C...]]] [--bench SECONDS [--frame N] [--scale N] [--pace N] [--load-now]]
-//                [--software] [--hp-drain game|fast] [--hp-drain-ms N]
+//                [--software] [--hp-drain game|fast] [--hp-drain-ms N] [--mute]
 //   --rom       the player's ROM; PT_ROM by default
 //   --save      a battery save (the chip's bytes, or DeSmuME's .dsv): start where it does, with its flags and
 //               variables, which place the zones' people; --zone and --at then do not apply
@@ -27,6 +27,7 @@
 //   --load-now  scenery is made when it is needed, not ahead on a worker thread: to measure what loading ahead saves
 //   --hp-drain  a battle's HP bars drain at the game's rate, or fast in a fixed time (pc.md R5); fast by default
 //   --hp-drain-ms  fast's time, 250 by default
+//   --mute      plays no audio (docs/design/play-audio.md): the zone's music and the sounds the game asks for
 // Controls are the player's bindings (docs/design/controls.md; pt_controls changes them). By default: arrows, WASD, a
 // gamepad's pad or left stick walk, Left Shift or the west button runs; [ and ] lower and raise the speed, 1x to 10x;
 // F2 shows one screen or both; F3 switches Accurate and Enhanced; F4 switches the HP drain; F5 saves the game's state (the field's and the
@@ -47,8 +48,11 @@
 #include <utility>
 #include <vector>
 
+#include <SDL3/SDL.h>
+
 #include "apps/battle_screen.h"
 #include "apps/field_menu.h"
+#include "apps/game_audio.h"
 #include "apps/play.h"
 #include "input/controls.h"
 #include "input/field_input.h"
@@ -100,7 +104,7 @@ int main(int argc, char **argv) {
 	std::string picture, savePath;
 	std::optional<std::array<std::uint16_t, 3>> messageAsked;  // bank, message, page
 	apps::MessageBuffers buffers;
-	bool software = false, touring = false, loadNow = false, talk = false;
+	bool software = false, touring = false, loadNow = false, talk = false, mute = false;
 	int speed = 1;
 	std::uint64_t quitAfter = 0, frame = 10;
 	double benchSeconds = 0, pace = 0;
@@ -118,6 +122,10 @@ int main(int argc, char **argv) {
 		}
 		if (arg == "--tour") {
 			touring = true;
+			continue;
+		}
+		if (arg == "--mute") {
+			mute = true;
 			continue;
 		}
 		if (arg == "--load-now") {
@@ -434,6 +442,34 @@ int main(int argc, char **argv) {
 		return drawing->at(g.state(), kAspect, apps::FieldMenus::boardShown(g.scripts(), g.box()) ? apps::MessageBox{} : g.box(),
 						   *overlays);
 	};
+	// Audio runs at 1x on the device's clock whatever the speed: it reads the cues the steps leave and never holds a
+	// step (play-audio.md, Speed).
+	std::optional<apps::GameAudio> audio;
+	std::vector<std::array<std::uint16_t, 2>> zoneTunes;
+	SDL_AudioStream *audioOut = nullptr;
+	std::string audioError;
+	if (!mute) {
+		auto made = apps::GameAudio::create(tree);
+		auto tunes = apps::zoneMusic(tree);
+		const SDL_AudioSpec spec{SDL_AUDIO_S16, 2, static_cast<int>(audio::kSampleRate)};
+		if (!made || !tunes) {
+			std::fprintf(stderr, "pt_play: no audio: %s\n", (!made ? made.error() : tunes.error()).message.c_str());
+		} else if (!SDL_InitSubSystem(SDL_INIT_AUDIO) ||
+				   (audioOut = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr)) == nullptr) {
+			std::fprintf(stderr, "pt_play: no audio device: %s\n", SDL_GetError());
+		} else {
+			audio = std::move(*made);
+			zoneTunes = std::move(*tunes);
+			SDL_ResumeAudioStreamDevice(audioOut);
+		}
+	}
+	const auto audioFailed = [&](const rom::Error &e) {
+		if (e.message != audioError) {
+			audioError = e.message;
+			std::fprintf(stderr, "pt_play: audio: %s\n", e.message.c_str());
+		}
+	};
+	std::vector<std::int16_t> audioChunk(2 * 512);
 	platform::Pacer pacer(platform::Window::now(), speed);
 	std::vector<std::uint8_t> saved = (*game)->save();
 	auto files = seen((*game)->rules());
@@ -517,6 +553,10 @@ int main(int argc, char **argv) {
 				std::fprintf(stderr, "pt_play: the rules failed; fix them and save: %s\n", stepped.error().message.c_str());
 				broken = true;
 				break;
+			} else if (audio) {
+				if (auto heard = audio->hear(apps::cueOf(**game, zoneTunes)); !heard) {
+					audioFailed(heard.error());
+				}
 			}
 			auto scene = battle->active(**game) ? battle->scene(*renderer, platform::Window::now()) : fieldScene();
 			if (!scene) {
@@ -542,6 +582,14 @@ int main(int argc, char **argv) {
 				return fail(drawn.error().message);
 			}
 		}
+		// The device is kept about three pictures ahead.
+		constexpr int kAhead = static_cast<int>(audio::kSampleRate / 20) * 4;
+		while (audio && SDL_GetAudioStreamQueued(audioOut) < kAhead) {
+			if (auto rendered = audio->render(audioChunk); !rendered) {
+				audioFailed(rendered.error());
+			}
+			SDL_PutAudioStreamData(audioOut, audioChunk.data(), static_cast<int>(audioChunk.size() * sizeof(std::int16_t)));
+		}
 		if (auto shown = (*window)->present(*renderer); !shown) {
 			return fail(shown.error().message);
 		}
@@ -556,6 +604,9 @@ int main(int argc, char **argv) {
 							std::to_string(s.z) + "  " + std::to_string(pacer.speed()) + "x  " +
 							std::to_string(drawing->triangles()) + " triangles" + (battle->drain() == apps::HpDrain::Fast ? "" : "  HP drain: game") + (broken ? "  rules failed" : "") +
 							(scriptError.empty() ? "" : "  script stopped: " + scriptError));
+	}
+	if (audioOut != nullptr) {
+		SDL_DestroyAudioStream(audioOut);
 	}
 	return 0;
 }
