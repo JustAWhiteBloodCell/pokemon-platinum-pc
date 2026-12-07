@@ -456,7 +456,7 @@ Result<std::int64_t> FieldWorld::permission(std::uint16_t zone, std::int32_t x, 
 	if (!at || !(*g)->blocks[at->cell]) {
 		return none;
 	}
-	// Rows by z (maps.md: a guess).
+	// Rows by z (maps.md).
 	return (*g)->blocks[at->cell]->permissions[static_cast<std::size_t>(at->lz * kBlockTiles + at->lx)];
 }
 
@@ -494,7 +494,7 @@ Result<std::int64_t> FieldWorld::height(std::uint16_t zone, std::int32_t x, std:
 		if (n[1] == 0) {
 			continue;
 		}
-		// n . (x, y, z) + d = 0 (maps.md, Height: likely).
+		// n . (x, y, z) + d = 0 (maps.md, Height).
 		const std::int64_t sum = (n[0] * px + n[2] * pz) / 4096 + h.constants[p.constant];
 		const std::int64_t plateY = -sum * 4096 / n[1];
 		if (best == noHeight || std::abs(plateY - y) < std::abs(best - y)) {
@@ -540,8 +540,7 @@ Result<formats::Warp> FieldWorld::warp(std::uint16_t zone, std::int64_t index) {
 	return (**w)[static_cast<std::size_t>(index)];
 }
 
-// Looks from here on name a saved variable, which holds the look (looks.md: 101 and 0x4020 confirmed, the rest of
-// the range by a guess).
+// Looks from here on name a saved variable, which holds the look (looks.md).
 constexpr std::uint16_t kFirstVariableLook = 101, kLastVariableLook = 116, kFirstLookVariable = 0x4020;
 
 Result<std::vector<Person>> FieldWorld::people(std::uint16_t zone, const script::ScriptState &scripts) {
@@ -574,7 +573,7 @@ Result<std::vector<Person>> FieldWorld::people(std::uint16_t zone, const script:
 		p.x = e.x;
 		p.z = e.z;
 		p.facing = e.facing <= 3 ? static_cast<Facing>(e.facing) : Facing::Down;
-		// The event's height word as the high half of a 16.16 value (events.md, a guess), then the ground nearest it.
+		// The event's height word as the high half of a 16.16 value (events.md), then the ground nearest it.
 		const std::int32_t given = static_cast<std::int32_t>(static_cast<std::int16_t>(e.height)) * 4096;
 		auto ground = height(zone, p.x, p.z, given);
 		if (!ground) {
@@ -652,8 +651,7 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &input)
 }
 
 std::optional<std::uint16_t> movementOf(const FieldState &state, std::uint16_t id) {
-	// The game searches its records in order and skips those with bit 0x02000000 set (game-scripts.md, 685); that
-	// bit is taken to be a person hidden by a script (a guess: nothing here hides anyone yet).
+	// The game skips records with bit 0x02000000 set, taken here as a person hidden by a script (game-scripts.md, 685).
 	if (id == kPlayerId) {
 		return std::uint16_t{1};
 	}

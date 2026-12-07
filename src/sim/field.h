@@ -29,8 +29,8 @@ using rom::Result;
 enum class Facing : std::uint8_t { Up = 0, Down = 1, Left = 2, Right = 3 };  // up is -z, left is -x
 enum class Motion : std::uint8_t { Stand = 0, Turn = 1, Walk = 2, Run = 3, Bump = 4 };
 
-// One of the zone's people as the field keeps them (agreed with the drawing, which only reads them). Placed from the
-// zone's event file on entering the zone; scripts will move them.
+// One of the zone's people as the field keeps them (the drawing only reads them). Placed from the
+// zone's event file on entering the zone.
 struct Person {
 	std::uint16_t index = 0;  // in the zone's event file
 	std::uint16_t id = 0;     // the event's id, what scripts name the person by (events.md: a guess)
@@ -77,7 +77,7 @@ struct FieldState {
 };
 
 // The movement code of the person present with local id `id` (command 685): the first placed person with that id who
-// is not hidden by a script, or the player (id 255, whose record holds 1, `confirmed` in one state); none otherwise.
+// is not hidden by a script, or the player (id 255, whose record holds 1); none otherwise.
 std::optional<std::uint16_t> movementOf(const FieldState &state, std::uint16_t id);
 
 // What the player holds during one step.
@@ -141,8 +141,8 @@ public:
 	Result<std::int64_t> warpAt(std::uint16_t zone, std::int32_t x, std::int32_t z);
 	Result<formats::Warp> warp(std::uint16_t zone, std::int64_t index);
 	// The zone's people as placed by its event file: standing, facing as the event says, on the ground nearest the
-	// event's height. A person whose event flag is set in `scripts` is not placed (looks.md, likely); a look that
-	// names a saved variable (101 on) is that variable's value (looks.md: 101 confirmed, 102-116 a guess).
+	// event's height. A person whose event flag is set in `scripts` is not placed; a look that names a saved
+	// variable (101 on) is that variable's value (looks.md).
 	Result<std::vector<Person>> people(std::uint16_t zone, const script::ScriptState &scripts);
 	// Fills `state.people` for its zone: for a state made by hand, as a game's start.
 	Result<void> enter(FieldState &state, const script::ScriptState &scripts);
