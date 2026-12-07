@@ -42,8 +42,8 @@ struct PlayOptions {
 	// The flags and variables people are placed by: a new game's (none set, all 0) unless a save gives them.
 	script::ScriptState scripts;
 	// The player's name in the game's character codes, 0xFFFF after the last (block 0's 0x68), which command 205 puts
-	// into a message buffer. None unless a save gives it. It moves into the scripts' state with the runner's own
-	// buffers (O35).
+	// into a message buffer. None unless a save gives it. The scripts' state says only what a buffer holds; the names
+	// stay here, as the save does not change them in play.
 	std::array<std::uint16_t, 8> playerName = filledName();
 	// The save's other name (block 0's 0x27E8), the rival's, which command 206 puts into a message buffer; as above.
 	std::array<std::uint16_t, 8> rivalName = filledName();
