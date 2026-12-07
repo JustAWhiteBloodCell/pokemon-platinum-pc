@@ -308,6 +308,104 @@ inline Blob syntheticAnimationFile() {
 	return container("BCA0", 1, {block("JNT0", payload)});
 }
 
+// A file of one material-keyed animation (BMA0, BTA0, BTP0): `head` is the animation's bytes after its tag and frame
+// count up to the material dictionary, `entries` each material's entry, `tail` what the entries' offsets point into,
+// placed right after the dictionary (offsets in `entries` are from the tail's start; `fix` adds the tail's place).
+inline Blob materialAnimationFile(std::string_view tag, std::string_view blockTag, std::string_view magic,
+								  std::uint16_t frames, const Blob &head, std::vector<Blob> entries, std::size_t entrySize,
+								  const std::vector<std::size_t> &fix, const Blob &tail) {
+	Blob anim = text(magic);
+	append16(anim, frames);
+	append(anim, head);
+	const std::size_t names = 16 * entries.size(), dict = 12 + 4 * entries.size() + 4 + entrySize * entries.size() + names;
+	const auto tailAt = static_cast<std::uint32_t>(anim.size() + dict);
+	for (Blob &e : entries)
+		for (std::size_t at : fix)
+			put16(e, at, static_cast<std::uint32_t>(e[at] | e[at + 1] << 8) + tailAt);
+	std::vector<std::string> materialNames;
+	for (std::size_t i = 0; i < entries.size(); ++i)
+		materialNames.push_back("mat" + std::to_string(i));
+	append(anim, dictionary(materialNames, entries, entrySize));
+	append(anim, tail);
+	align4(anim);
+	Blob payload = dictionary({"a"}, {word(0)}, 4);
+	const auto at = static_cast<std::uint32_t>(8 + payload.size());
+	payload = dictionary({"a"}, {word(at)}, 4);
+	append(payload, anim);
+	return container(tag, 1, {block(blockTag, payload)});
+}
+
+// Material 0: diffuse constant 0x1234, ambient a track 0x0001, 0x0002, 0x0003, the rest constant, alpha a track 0, 16,
+// 31. Three frames.
+inline Blob syntheticMaterialAnimationFile() {
+	Blob entry, tail;
+	const auto track = [&](std::uint32_t v, bool constant) {
+		append16(entry, v);
+		append16(entry, 3u | (constant ? 0x2000u : 0u));
+	};
+	track(0x1234, true);
+	track(0, false);  // the tail's start
+	track(0x7FFF, true);
+	track(0, true);
+	track(6, false);
+	for (std::uint32_t v : {1u, 2u, 3u})
+		append16(tail, v);
+	for (std::uint8_t v : {std::uint8_t{0}, std::uint8_t{16}, std::uint8_t{31}})
+		tail.push_back(v);
+	Blob head;
+	append16(head, 0);
+	return materialAnimationFile("BMA0", "MAT0", std::string_view("M\0AM", 4), 3, head, {entry}, 20, {4, 16}, tail);
+}
+
+// Material 0: scale S 2.0 constant, scale T a 32-bit track, rotation a track of quarter turns, translation S a 16-bit
+// track, translation T constant 0. Two frames.
+inline Blob syntheticSrtAnimationFile() {
+	Blob entry, tail;
+	const auto track = [&](std::uint32_t flags, std::uint32_t w) {
+		append16(entry, 2);
+		append16(entry, flags);
+		append32(entry, w);
+	};
+	track(0x2000, 0x2000);
+	track(0, 0);          // tail + 0: 1.0, 0.5
+	track(0, 8);          // tail + 8: (sin 1, cos 0), (sin 0, cos 1)
+	track(0x1000, 16);    // tail + 16: -1.0, 0.25 as 16-bit
+	track(0x3000, 0);
+	for (std::uint32_t v : {0x1000u, 0x800u})
+		append32(tail, v);
+	for (std::uint32_t v : {0x1000u, 0u, 0u, 0x1000u})
+		append16(tail, v);
+	for (std::uint32_t v : {0xF000u, 0x400u})
+		append16(tail, v);
+	Blob head;
+	append16(head, 0);
+	return materialAnimationFile("BTA0", "SRT0", std::string_view("M\0AT", 4), 2, head, {entry}, 40, {12, 20, 28}, tail);
+}
+
+// Material 0: texture "t0" with palette "p0" from frame 0, "t1" with "p0" from frame 2. Four frames.
+inline Blob syntheticPatternAnimationFile() {
+	// head: T, P, texture names' offset, palette names' offset (fixed below, once the dictionary's size is known)
+	const std::size_t dict = 12 + 4 + 4 + 8 + 16;
+	const std::size_t keysAt = 12 + dict, namesAt = keysAt + 8;
+	Blob head = {2, 1};
+	append16(head, static_cast<std::uint32_t>(namesAt));
+	append16(head, static_cast<std::uint32_t>(namesAt + 32));
+	Blob entry;
+	append16(entry, 2);
+	append16(entry, 0);
+	append16(entry, 2 * 4096 / 4);
+	append16(entry, static_cast<std::uint32_t>(keysAt));
+	Blob tail;
+	for (std::uint32_t v : {0u, 0u, 2u, 1u})
+		append16(tail, v);
+	for (const char *name : {"t0", "t1", "p0"}) {
+		Blob padded(16, 0);
+		std::copy(name, name + 2, padded.begin());
+		append(tail, padded);
+	}
+	return materialAnimationFile("BTP0", "PAT0", std::string_view("M\0PT", 4), 4, head, {entry}, 8, {}, tail);
+}
+
 // Every file of the player's ROM and every archive member in it, decoded when compressed, with its place.
 inline void forEachFile(const rom::Image &image, const std::function<void(const std::string &, rom::Bytes)> &visit) {
 	std::function<void(const std::string &, rom::Bytes)> look = [&](const std::string &place, rom::Bytes data) {

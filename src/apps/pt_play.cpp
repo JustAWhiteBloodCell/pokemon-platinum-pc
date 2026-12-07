@@ -3,7 +3,7 @@
 // the field camera, which follows them; warps change zones.
 //
 // usage: pt_play [--rom ROM] [--save FILE] [--new-game] [--name NAME] [--rival NAME] [--girl] [--zone N] [--at X,Z] [--look N] [--rules FOLDER] [--api vulkan|opengl] [--mode accurate|enhanced]
-//                [--speed N] [--steps N] [--tour] [--picture OUT.ppm [--talk] [--facing up|down|left|right] [--message B,M,P [--buffer N=C,C...]]] [--bench SECONDS [--frame N] [--scale N] [--pace N] [--load-now]]
+//                [--speed N] [--steps N] [--tour] [--picture OUT.ppm [--talk] [--facing up|down|left|right] [--break K,F[,L]] [--message B,M,P [--buffer N=C,C...]]] [--bench SECONDS [--frame N] [--scale N] [--pace N] [--load-now]]
 //                [--software] [--hp-drain game|fast] [--hp-drain-ms N] [--mute]
 //   --rom       the player's ROM; PT_ROM by default
 //   The window opens on the title, then the main menu: CONTINUE starts from --save's file, NEW GAME plays Rowan's
@@ -27,6 +27,8 @@
 //   --buffer    with --message: message buffer N holds these character codes (hexadecimal); repeatable
 //   --talk      with --picture: the player stands and presses Confirm on the first step, instead of the walk
 //   --facing    the way the player faces at the start; down by default
+//   --break     with --picture: draws 670's break of kind K as it is F frames after 670, for comparing with the game's
+//               (tools/harness/break_check.py); with L, one picture for each frame F to L, OUT_N.ppm for frame N
 //   --bench     for R1 (docs/design/pc.md): steps on the fixed walk for that long without a window, every step drawn,
 //               a picture ended after every --frame steps (10 by default, 10x at 60 pictures a second), and
 //               prints one line of JSON as pt_bench does. tools/bench.py --play runs it.
@@ -336,6 +338,8 @@ int main(int argc, char **argv) {
 	options.zone = 3;
 	std::string romPath = std::getenv("PT_ROM") != nullptr ? std::getenv("PT_ROM") : "";
 	std::string picture, savePath;
+	std::optional<script::Break> breakShown;
+	std::optional<std::uint16_t> breakLast;
 	std::vector<std::uint16_t> newName, newRival;
 	bool newGame = false, girl = false, placed = false, lookGiven = false;
 	std::optional<std::array<std::uint16_t, 3>> messageAsked;  // bank, message, page
@@ -426,6 +430,16 @@ int main(int argc, char **argv) {
 			quitAfter = std::strtoull(value.c_str(), nullptr, 10);
 		} else if (arg == "--picture") {
 			picture = value;
+		} else if (arg == "--break") {
+			const std::size_t comma = value.find(','), second = value.find(',', comma + 1);
+			if (comma == std::string::npos) {
+				return fail("--break takes KIND,FRAME[,LAST]");
+			}
+			breakShown = script::Break{static_cast<std::uint8_t>(std::strtoul(value.substr(0, comma).c_str(), nullptr, 10)), 0,
+									   static_cast<std::uint16_t>(std::strtoul(value.substr(comma + 1).c_str(), nullptr, 10))};
+			if (second != std::string::npos) {
+				breakLast = static_cast<std::uint16_t>(std::strtoul(value.substr(second + 1).c_str(), nullptr, 10));
+			}
 		} else if (arg == "--message") {
 			std::array<std::uint16_t, 3> asked{};
 			std::size_t at = 0;
@@ -692,17 +706,33 @@ int main(int argc, char **argv) {
 		if (!drawing) {
 			return fail(drawing.error().message);
 		}
-		auto scene = (*drawing)->at((*game)->state(), kAspect, (*game)->box());
-		if (!scene) {
-			return fail(scene.error().message);
-		}
-		auto drawn = renderer->render(*scene);
-		if (!drawn) {
-			return fail(drawn.error().message);
+		// With a range of break frames, one picture each, its frame before the name's extension.
+		const std::uint16_t first = breakShown ? breakShown->elapsed : 0, last = breakLast.value_or(first);
+		for (std::uint16_t shown = first; shown <= last; ++shown) {
+			if (breakShown) {
+				breakShown->elapsed = shown;
+			}
+			(*drawing)->showBreak(breakShown);
+			auto scene = (*drawing)->at((*game)->state(), kAspect, (*game)->box());
+			if (!scene) {
+				return fail(scene.error().message);
+			}
+			auto drawn = renderer->render(*scene);
+			if (!drawn) {
+				return fail(drawn.error().message);
+			}
+			std::string path = picture;
+			if (breakLast) {
+				const std::size_t dot = path.rfind('.');
+				path.insert(dot == std::string::npos ? path.size() : dot, "_" + std::to_string(shown));
+			}
+			if (!writePpm(path, *drawn)) {
+				return fail("cannot write " + path);
+			}
 		}
 		const sim::FieldState &s = (*game)->state();
 		std::printf("zone %u, tile %d,%d, %zu triangles\n", s.zone, s.x, s.z, (*drawing)->triangles());
-		return writePpm(picture, *drawn) ? 0 : fail("cannot write " + picture);
+		return 0;
 	}
 
 	// The drawing goes before the renderer whose textures it holds.
@@ -775,6 +805,7 @@ int main(int argc, char **argv) {
 		}
 		drawing->wearSavingLook(g.scripts().savingLook);
 		drawing->showDoors(g.scripts().doors);
+		drawing->showBreak(g.scripts().breakEffect);
 		if (shop->open()) {
 			// The mart draws its own lines.
 			auto overlays = shop->overlays(*renderer, g);

@@ -6,7 +6,7 @@ gamepad, up to 10x speed with every frame drawn. Not an emulator, and it comes w
 ## Status
 
 You can start a new game or continue your save, walk the overworld, talk to people, choose a starter, fight wild and
-trainer battles, catch Pokémon, shop and save. Pokédex and field moves are not done
+trainer battles, catch Pokémon, shop and save. The Pokédex is not done, and field moves cannot be started
 yet. Last updated 2026-12-07.
 
 | | |
@@ -29,7 +29,8 @@ yet. Last updated 2026-12-07.
 | 🟡 | Title and new game | Title, main menu, Rowan's talk, naming screens and a new game's save; talk unanimated ([intro](docs/design/intro.md)) |
 | 🟡 | Saves | Read and written as the game does ([saves](docs/re/saves.md)) |
 | 🟡 | Sound | Music and sound effects; no cries yet ([play audio](docs/design/play-audio.md)) |
-| ❌ | Not started | Pokédex, trainer card, options, field moves |
+| 🟡 | Field moves | Cut-in and tree or rock break drawn as the game does; nothing starts them yet ([field moves](docs/design/field-moves.md)) |
+| ❌ | Not started | Pokédex, trainer card, options |
 
 ## Play
 

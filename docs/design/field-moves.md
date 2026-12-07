@@ -16,8 +16,25 @@ Checked: `cut_in_test` steps the window and the Pokémon's x against 21 frames o
 `tools/harness/cutin_check.py ROM ENGINE_DIR` compares the pictures the test writes (`PT_CUTIN_PICTURES=DIR`) with
 the game's top screen every second frame from 20 to 120: 0 pixels differ, for the boy and Turtwig.
 
+## Break
+
+`PlayDrawing::showBreak` (`src/apps/play.*`). In play, while `ScriptState::breakEffect` is set, the field draws 670's
+model from `graphic/hiden_effect.narc` on the tile the player faces: Cut's (model 3 with animations 0-2) for kind 0,
+Rock Smash's (model 8 with animations 4-7) for kinds 1 and 2. `assets::loadPosedModel` bakes every frame of the model
+with its joint, material, texture SRT and texture pattern animations ([animations-3d.md](../re/animations-3d.md)),
+billboard nodes turned to the field camera; a material whose alpha is 0 in a frame is left out. `breakFrame(elapsed)`
+picks the frame the game shows: none before frame 5, then frame (elapsed - 3) / 2, none once the animation is over.
+Its quads are brought 16 units toward the camera, as a character's billboard is (play.md), or the player hides them.
+
+Checked: `tools/harness/break_check.py ROM ENGINE_DIR` with the pictures `pt_play --zone 411 --at 108,888 --picture
+eK.ppm --break K,0,100` writes, for kinds 0 and 1: at every frame from 5 to 90 (Cut's to 47), 90% or more of the
+pixels the break changes in each picture lie within 2 pixels of those it changes in the other. `field_effect_test` checks the frame timing and that both kinds'
+models and animations load from the ROM with no texture missing.
+
 ## Not done
 
 O92: the girl's figure is not compared with the game; the Pokémon is never shiny and other forms are refused as in
-battle (O41); the break of 670 and the surfing player are not drawn. In play no script reaches 197 yet: the field's
+battle (O41); the break's colors are not lit or tinted as the DS does (O21), a frame's alpha 0 hides a quad where the
+DS draws its edges, and which of the player and a falling leaf is nearer is not the game's; the surfing player is not
+drawn. In play no script reaches 197 yet: the field's
 check that starts a field move is O94.

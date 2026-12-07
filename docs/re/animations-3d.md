@@ -1,9 +1,14 @@
-# Joint animation (BCA0)
+# 3D animations (BCA0, BMA0, BTA0, BTP0)
 
 ROM `CPUE` rev 0. Evidence, static, checked 2026-12-06:
 
-- `tools/re/check_models.py ROM.nds` reads all 183 `BCA0` files of the ROM and passes every claim marked `confirmed`
-  here.
+- `tools/re/check_models.py ROM.nds` reads all 183 `BCA0`, 24 `BMA0`, 98 `BTA0` and 72 `BTP0` files of the ROM and
+  passes every claim marked `confirmed` here.
+
+What the four kinds do to a model is a `guess` from their layouts and names, except where a section says a harness run
+shows it ([field-moves.md](field-moves.md), Break).
+
+# Joint animation (BCA0)
 
 The container is the one in [models.md](models.md#the-container): a `BCA0` file has version 1 and one block, `JNT0`,
 which holds a dictionary of animations (4-byte entries: the animation's offset from the block's start). Always one
@@ -76,3 +81,38 @@ of the 6,876 entries used. In the rest the element is 0.5 or more in size, and t
 sign is taken from elsewhere: the format cannot hold such a value as described, so either the description or the
 game's handling is not yet understood. The engine takes the sign that makes the rows orthogonal, and says so; the
 harness should settle it (open-items.md O20).
+
+# The other three: shared layout
+
+Each file has version 1 and one block (`MAT0`, `SRT0` or `PAT0`), whose dictionary holds one animation (4-byte
+entries: its offset from the block's start). The animation starts with a tag (`M`, 0, then `AM`, `AT` or `PT`) and a
+non-zero frame count (half-word 4). `confirmed`. In `BMA0` and `BTA0` half-word 6 is 0 or 1 (`confirmed`; meaning not
+known). A second dictionary, by material name, says what each material does; offsets below are from the animation's
+start. Every track's frame count is the animation's, and no track's values overlap another's unless shared whole.
+`confirmed`. No track has a bit for a step: every frame has its value.
+
+## Material animation (BMA0, block MAT0)
+
+The material dictionary is at animation + 8, 20-byte entries: five tracks of 4 bytes, in the order diffuse, ambient,
+specular, emission, alpha (the order is a `guess`; alpha is last: its values are 0-31 and it is the track that changes
+in 50 of 61). A track is a half-word V and a half-word of information: bits 0-12 the frame count, bit 13 V is the
+value for every frame, bits 14-15 zero. Without bit 13, V is the offset of one value a frame: a byte for alpha (0-31), a
+half-word for a color (BGR555, bit 15 clear). `confirmed`.
+
+## Texture SRT animation (BTA0, block SRT0)
+
+The material dictionary is at animation + 8, 40-byte entries: five tracks of 8 bytes, in the order scale S, scale T,
+rotation, translation S, translation T (a `guess` from the values: the third is always a rotation, below). A track is
+a half-word frame count, a half-word of flags, and a word W. Flags: bit 13 W is the value for every frame; bit 12, for a
+track that is not constant, its values are 16-bit instead of 32-bit; no other bit. `confirmed`. Values are fixed point
+with 12 fraction bits. A rotation is two signed half-words, sine then cosine, a unit pair: W itself when constant,
+else one pair a frame at offset W. `confirmed`.
+
+## Texture pattern animation (BTP0, block PAT0)
+
+After the frame count: a byte T, a byte P, a half-word offset of T texture names and a half-word offset of P palette
+names, 16 bytes each, palette names right after the texture names. The material dictionary is at animation + 12,
+8-byte entries: a key count, zero, a half-word that is the key count over the frame count in 1/4096ths, and the keys'
+offset. A key is 4 bytes: the frame it starts at (half-word; the first is 0, then rising, below the frame count), a
+texture index below T and a palette index below P. `confirmed`. A material wears the texture and palette of the last key
+at or before the frame (a `guess`).

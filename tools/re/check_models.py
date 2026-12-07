@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check every claim marked confirmed in docs/re/models.md and docs/re/animations-3d.md, on every model (BMD0, and the
-models embedded in map blocks) and every joint animation (BCA0) of the ROM. Prints counts only, never data.
+models embedded in map blocks), every joint animation (BCA0) and every material, texture SRT and texture pattern
+animation (BMA0, BTA0, BTP0) of the ROM. Prints counts only, never data.
 Usage: check_models.py ROM.nds"""
 import collections
 import pathlib
@@ -349,6 +350,90 @@ def animation(d, a, end, claim, model_nodes):
 	return len(rotation_used), exact
 
 
+def one_animation(d, claim, tag, block, magic):
+	"""The single animation of a BMA0, BTA0 or BTP0 file: (its offset, the block's end), after the checks they share."""
+	blocks = header(d, claim, 1)
+	claim(list(blocks) == [block], f"{tag}: one block, {block.decode()}")
+	b = blocks[block]
+	entries, _ = dictionary(d, b + 8, claim, 4)
+	claim(len(entries) == 1, f"{block.decode()}: one animation a file")
+	a = b + u32(entries[0][1], 0)
+	claim(span(d, a, 4) == magic and u16(d, a + 4) > 0, f"{block.decode()}: tag {magic!r}, a frame count")
+	claim(u16(d, a + 6) in (0, 1) if tag != "BTP0" else True, f"{tag}: half-word 6 is 0 or 1")
+	return a, b + u32(d, b + 4)
+
+
+def material_animation(d, claim, counts):
+	a, end = one_animation(d, claim, "BMA0", b"MAT0", b"M\0AM")
+	frames = u16(d, a + 4)
+	materials, _ = dictionary(d, a + 8, claim, 20)
+	spans = set()
+	for _, e in materials:
+		for k in range(5):
+			value, info = u16(e, 4 * k), u16(e, 4 * k + 2)
+			claim(info & 0x1FFF == frames and info >> 14 == 0, "MAT0 track: bits 0-12 the frame count, 14-15 zero")
+			if info & 0x2000:
+				claim(k == 4 and value <= 31 or k < 4 and value < 0x8000, "MAT0 track: a constant color has bit 15 clear, alpha is 0-31")
+				continue
+			counts[("MAT0 animated", k)] += 1
+			values = span(d, a + value, frames * (1 if k == 4 else 2))
+			spans.add((a + value, a + value + len(values)))
+			claim(a + value + len(values) <= end, "MAT0 track: values inside the block")
+			claim(all(v <= 31 for v in values) if k == 4 else all(u16(values, 2 * i) < 0x8000 for i in range(frames)),
+			      "MAT0 track: a frame's color has bit 15 clear, alpha is 0-31")
+	spans = sorted(spans)
+	claim(all(p[1] <= q[0] for p, q in zip(spans, spans[1:])), "MAT0 tracks: data of tracks is shared whole or not at all")
+
+
+def srt_animation(d, claim, counts):
+	a, end = one_animation(d, claim, "BTA0", b"SRT0", b"M\0AT")
+	frames = u16(d, a + 4)
+	materials, _ = dictionary(d, a + 8, claim, 40)
+	spans = set()
+	for _, e in materials:
+		for k in range(5):
+			n, flags, value = u16(e, 8 * k), u16(e, 8 * k + 2), u32(e, 8 * k + 4)
+			claim(n == frames and flags & ~0x3000 == 0, "SRT0 track: the frame count, then bits 12 and 13 only")
+			constant, half = flags & 0x2000, flags & 0x1000
+			identity = {0: 0x1000, 1: 0x1000, 2: 0x10000000, 3: 0, 4: 0}[k]
+			if constant:
+				counts[("SRT0 constant", k, bool(half), value == identity)] += 1
+				if k == 2:
+					sin, cos = sx(value & 0xFFFF, 16), sx(value >> 16, 16)
+					claim(abs(sin * sin + cos * cos - ONE * ONE) < ONE * 16, "SRT0 rotation: sine and cosine, a unit pair")
+				continue
+			counts[("SRT0 animated", k, bool(half))] += 1
+			claim(k != 2 or not half, "SRT0 track: rotation values are never marked 16-bit")
+			width = 4 if k == 2 else (2 if half else 4)
+			values = span(d, a + value, frames * width)
+			spans.add((a + value, a + value + len(values)))
+			claim(a + value + len(values) <= end, "SRT0 track: values inside the block")
+			if k == 2:
+				claim(all(abs(sx(u16(values, 4 * i), 16) ** 2 + sx(u16(values, 4 * i + 2), 16) ** 2 - ONE * ONE) < ONE * 16
+				          for i in range(frames)), "SRT0 rotation: sine and cosine, a unit pair")
+	spans = sorted(spans)
+	claim(all(p[1] <= q[0] for p, q in zip(spans, spans[1:])), "SRT0 tracks: data of tracks is shared whole or not at all")
+
+
+def pattern_animation(d, claim, counts):
+	a, end = one_animation(d, claim, "BTP0", b"PAT0", b"M\0PT")
+	frames, textures, palettes = u16(d, a + 4), d[a + 6], d[a + 7]
+	tex_names, pal_names = u16(d, a + 8), u16(d, a + 10)
+	claim(tex_names + 16 * textures == pal_names and a + pal_names + 16 * palettes <= end,
+	      "PAT0: texture names, then palette names, 16 bytes each, inside the block")
+	materials, _ = dictionary(d, a + 12, claim, 8)
+	for _, e in materials:
+		keys, flags, rate, at = u16(e, 0), u16(e, 2), u16(e, 4), u16(e, 6)
+		claim(keys > 0 and flags == 0, "PAT0 material: a key count, then zero")
+		counts["PAT0 rate as keys / frames"] += abs(rate - keys * ONE // frames) <= 1
+		counts["PAT0 materials"] += 1
+		k = [(u16(d, a + at + 4 * i), d[a + at + 4 * i + 2], d[a + at + 4 * i + 3]) for i in range(keys)]
+		claim(a + at + 4 * keys <= a + tex_names, "PAT0 keys: before the names")
+		claim(k[0][0] == 0 and all(p[0] < q[0] for p, q in zip(k, k[1:])) and k[-1][0] < frames,
+		      "PAT0 keys: frames from 0, rising, below the frame count")
+		claim(all(t < textures and p < palettes for _, t, p in k), "PAT0 keys: texture and palette in the lists")
+
+
 def main():
 	if len(sys.argv) != 2:
 		print(__doc__)
@@ -394,8 +479,20 @@ def main():
 			claim(False, f"reads stay inside the file ({e})")
 			continue
 		anims += 1
-	print(f"{models} models ({embedded} in map blocks), {anims} joint animations")
-	print(f"render commands used: {', '.join(f'{op:#04x}: {n}' for op, n in sorted(counts.items()))}")
+	others = collections.Counter()
+	for tag, check in ((b"BMA0", material_animation), (b"BTA0", srt_animation), (b"BTP0", pattern_animation)):
+		for place, d, _ in instances(rom, (tag,)):
+			try:
+				check(d, claim, counts)
+			except Malformed as e:
+				claim(False, f"reads stay inside the file ({e})")
+				continue
+			others[tag.decode()] += 1
+	print(f"{models} models ({embedded} in map blocks), {anims} joint animations, "
+	      f"{', '.join(f'{n} {t}' for t, n in sorted(others.items()))}")
+	print(f"render commands used: {', '.join(f'{op:#04x}: {n}' for op, n in sorted((k, v) for k, v in counts.items() if isinstance(k, int)))}")
+	for what, n in sorted(((k, v) for k, v in counts.items() if not isinstance(k, int)), key=str):
+		print(f"  {what}: {n}")
 	print(f"likely: vertices inside the model's box (2 raw units of slack): {in_box} of {boxed} models")
 	print(f"guess: compressed rotation matrices orthonormal with the 15-bit value signed: {matrices_exact} of {matrices}")
 	return claim.report()

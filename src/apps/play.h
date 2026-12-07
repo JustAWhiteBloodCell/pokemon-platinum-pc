@@ -317,6 +317,12 @@ private:
 	std::uint64_t held_ = 0;
 };
 
+// 670's break (docs/design/field-moves.md, Break): the archive of its models, and which frame of a posed break of
+// `frames` frames shows `elapsed` frames after 670; none before the first or after the last.
+inline constexpr const char *kBreakArchive = "graphic/hiden_effect.narc";
+inline constexpr std::uint16_t kBreakFirstStep = 5;
+[[nodiscard]] std::optional<std::size_t> breakFrame(std::uint16_t elapsed, std::size_t frames);
+
 // The player's place in model units (a tile is 16), from sim::position.
 std::array<float, 3> focusOf(const sim::FieldState &state);
 std::array<float, 3> focusOf(const sim::Person &person);
@@ -357,6 +363,9 @@ public:
 	void wearSavingLook(bool saving) { saving_ = saving; }
 	// Draws the doors scripts open and shut (ScriptState::doors; O79) from now on.
 	void showDoors(std::span<const script::Door> doors) { shownDoors_.assign(doors.begin(), doors.end()); }
+	// Draws 670's break of a tree or rock (ScriptState::breakEffect) on the tile the player faces, from now on; none
+	// draws nothing (docs/design/field-moves.md, Break).
+	void showBreak(std::optional<script::Break> shown) { shownBreak_ = shown; }
 	// Tells the drawing a picture has ended (Renderer::endPicture): textures nothing has drawn since the picture
 	// before it ended can go, for the device is done with them.
 	void pictureEnded();
@@ -421,6 +430,10 @@ private:
 	// Uploads textures of `prepared` until the clock passes `until` (or all, with none); true when all are up.
 	rom::Result<bool> upload(Prepared &prepared, std::optional<std::chrono::steady_clock::time_point> until);
 	rom::Result<std::vector<Frame>> framesOf(const assets::Character &character);
+	// One frame for each group of a posed scene (assets::loadPosedModel), its textures made once.
+	rom::Result<std::vector<Frame>> framesOfGroups(const assets::ZoneScene &scene);
+	// Draws the break shown, loading its frames the first time a kind is shown.
+	rom::Result<void> drawBreak(const sim::FieldState &state);
 	// A board is a model even when it is one quad (looks 183 and 209).
 	rom::Result<Frame> frameOf(const assets::ZoneScene &scene, bool board = false);
 	// Draws an uploaded scene from now on, and lets go of textures nothing holds.
@@ -486,6 +499,9 @@ private:
 	std::vector<std::array<std::vector<Frame>, 2>> doorFrames_;
 	std::vector<std::optional<std::uint32_t>> batchDoor_;
 	std::vector<std::uint32_t> batchCount_;
+	std::optional<script::Break> shownBreak_;
+	std::map<std::uint8_t, std::vector<Frame>> breakFrames_;  // by kind
+	std::array<float, 3> breakCamera_{};  // the camera's offset breakFrames_ face
 };
 
 }  // namespace pt::apps

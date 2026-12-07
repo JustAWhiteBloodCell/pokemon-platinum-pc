@@ -28,6 +28,7 @@ struct MeshMaterial {
 	std::string texture, palette;  // names in a texture set; empty: vertex colors only
 	std::uint8_t alpha = 31;       // 0 to 31
 	bool repeatS = false, repeatT = false, mirrorS = false, mirrorT = false;
+	std::string name{};  // the model's, which animations name
 	bool operator==(const MeshMaterial &) const = default;
 };
 
@@ -50,11 +51,12 @@ struct Mesh {
 	std::vector<MeshMaterial> materials;
 	std::vector<NodeLink> links;
 	std::vector<formats::Transform> rest;  // each node's own transform at rest
+	std::vector<std::uint16_t> billboards;  // nodes that face the camera (render command 0x07, models.md)
 	bool operator==(const Mesh &) const = default;
 };
 
 // The converter's name and version in cache keys: raise the version with any change to what toMesh makes.
-inline constexpr cache::Converter kMeshConverter{"model-mesh", 2};
+inline constexpr cache::Converter kMeshConverter{"model-mesh", 3};
 
 // Skinned models (render command 0x09) are refused: one model of the ROM is, and nothing needs it yet.
 [[nodiscard]] Result<Mesh> toMesh(const formats::Model &model);
@@ -67,7 +69,14 @@ using Matrix = std::array<float, 16>;
 Matrix multiply(const Matrix &a, const Matrix &b);
 Matrix toMatrix(const formats::Transform &transform);
 
-// Every node's matrix at a frame of an animation (none: at rest). Index by node.
-[[nodiscard]] Result<std::vector<Matrix>> pose(const Mesh &mesh, const formats::JointAnimation *animation, std::uint32_t frame);
+// The camera's right, up and backward directions in model space, unit length: what a billboard node turns to face.
+struct ViewAxes {
+	std::array<float, 3> right{1, 0, 0}, up{0, 1, 0}, back{0, 0, 1};
+};
+
+// Every node's matrix at a frame of an animation (none: at rest). Index by node. With `view`, a billboard node keeps
+// its place and scale and turns to face the camera; without, it is drawn as a plain node.
+[[nodiscard]] Result<std::vector<Matrix>> pose(const Mesh &mesh, const formats::JointAnimation *animation, std::uint32_t frame,
+											   const ViewAxes *view = nullptr);
 
 }  // namespace pt::convert

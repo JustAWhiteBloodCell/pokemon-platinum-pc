@@ -89,6 +89,67 @@ void animation() {
 	PT_CHECK(missing && !missing->has_value());
 }
 
+void materialAnimations() {
+	const Blob materialFile = test::syntheticMaterialAnimationFile();
+	auto material = formats::MaterialAnimation::readFile(materialFile);
+	PT_CHECK(material.has_value());
+	if (material) {
+		PT_CHECK(material->frames() == 3 && !material->sample("other", 0));
+		const std::array<std::uint8_t, 3> alphas{0, 16, 31};
+		for (std::uint32_t f = 0; f < 4; ++f) {
+			const auto look = material->sample("mat0", f);
+			PT_CHECK(look && *look == (formats::MaterialLook{0x1234, static_cast<std::uint16_t>(f % 3 + 1), 0x7FFF, 0, alphas[f % 3]}));
+		}
+	} else {
+		std::fprintf(stderr, "%s\n", material.error().message.c_str());
+	}
+	const Blob srtFile = test::syntheticSrtAnimationFile();
+	auto srt = formats::TextureSrtAnimation::readFile(srtFile);
+	PT_CHECK(srt.has_value());
+	if (srt) {
+		PT_CHECK(srt->frames() == 2);
+		PT_CHECK(srt->sample("mat0", 0) == (formats::TextureMove{2, 1, 1, 0, -1, 0}));
+		PT_CHECK(srt->sample("mat0", 3) == (formats::TextureMove{2, 0.5f, 0, 1, 0.25f, 0}));
+	} else {
+		std::fprintf(stderr, "%s\n", srt.error().message.c_str());
+	}
+	const Blob patternFile = test::syntheticPatternAnimationFile();
+	auto pattern = formats::TexturePatternAnimation::readFile(patternFile);
+	PT_CHECK(pattern.has_value());
+	if (pattern) {
+		PT_CHECK(pattern->frames() == 4 && !pattern->sample("other", 0));
+		for (std::uint32_t f = 0; f < 5; ++f)
+			PT_CHECK(pattern->sample("mat0", f) == (formats::TexturePick{f % 4 < 2 ? "t0" : "t1", "p0"}));
+	} else {
+		std::fprintf(stderr, "%s\n", pattern.error().message.c_str());
+	}
+	// Cut short or flipped, they fail or read: never past the end.
+	for (const Blob &good : {materialFile, srtFile, patternFile}) {
+		const auto parse = [&](const Blob &b) {
+			const std::string_view tag(reinterpret_cast<const char *>(b.data()), std::min<std::size_t>(b.size(), 4));
+			if (tag == "BMA0") {
+				auto a = formats::MaterialAnimation::readFile(b);
+				return a && a->sample("mat0", 1).has_value();
+			}
+			if (tag == "BTA0") {
+				auto a = formats::TextureSrtAnimation::readFile(b);
+				return a && a->sample("mat0", 1).has_value();
+			}
+			auto a = formats::TexturePatternAnimation::readFile(b);
+			return a && a->sample("mat0", 1).has_value();
+		};
+		PT_CHECK(parse(good));
+		for (std::size_t n = 0; n < good.size(); ++n)
+			PT_CHECK(!parse(Blob(good.begin(), good.begin() + static_cast<std::ptrdiff_t>(n))));
+		for (std::size_t at = 0; at < good.size(); ++at)
+			for (std::uint8_t x : {std::uint8_t{0x01}, std::uint8_t{0x10}, std::uint8_t{0x80}, std::uint8_t{0xFF}}) {
+				Blob bad = good;
+				bad[at] ^= x;
+				(void)parse(bad);
+			}
+	}
+}
+
 void truncatedAndCorrupt() {
 	for (const Blob &good : {test::syntheticModelFile(), test::syntheticAnimationFile()}) {
 		const bool isModel = good[1] == 'M';
@@ -175,6 +236,7 @@ void playersRom() {
 	if (!image)
 		return;
 	std::size_t models = 0, embedded = 0, animations = 0, frames = 0, failed = 0, meshes = 0, refused = 0;
+	std::size_t materialAnims = 0, srtAnims = 0, patternAnims = 0;
 	test::forEachFile(*image, [&](const std::string &place, rom::Bytes d) {
 		const std::string_view tag(reinterpret_cast<const char *>(d.data()), std::min<std::size_t>(d.size(), 4));
 		if (tag == "BMD0") {
@@ -202,6 +264,12 @@ void playersRom() {
 				for (std::size_t j = 0; j < anim->joints(); ++j)
 					if (!anim->sample(j, f, {}))
 						++failed;
+		} else if (tag == "BMA0") {
+			formats::MaterialAnimation::readFile(d) ? ++materialAnims : ++failed;
+		} else if (tag == "BTA0") {
+			formats::TextureSrtAnimation::readFile(d) ? ++srtAnims : ++failed;
+		} else if (tag == "BTP0") {
+			formats::TexturePatternAnimation::readFile(d) ? ++patternAnims : ++failed;
 		} else {
 			// Map blocks: a model inside, where its tag is found (models.md).
 			const std::string_view all(reinterpret_cast<const char *>(d.data()), d.size());
@@ -213,9 +281,11 @@ void playersRom() {
 		}
 	});
 	PT_CHECK(models == 1032 && embedded == 666 && animations == 183 && failed == 0 && meshes == 1031 && refused == 1);
+	PT_CHECK(materialAnims == 24 && srtAnims == 98 && patternAnims == 72);
 	std::printf("model_test: player's ROM: %zu models, %zu in map blocks, %zu animations, %zu frames sampled, %zu failed; "
-				"%zu converted, saved and loaded, %zu refused (skinned)\n",
-				models, embedded, animations, frames, failed, meshes, refused);
+				"%zu converted, saved and loaded, %zu refused (skinned); %zu material, %zu texture SRT, %zu texture pattern "
+				"animations\n",
+				models, embedded, animations, frames, failed, meshes, refused, materialAnims, srtAnims, patternAnims);
 }
 
 }  // namespace
@@ -224,6 +294,7 @@ int main() {
 	reads();
 	pivots();
 	animation();
+	materialAnimations();
 	truncatedAndCorrupt();
 	converts();
 	playersRom();

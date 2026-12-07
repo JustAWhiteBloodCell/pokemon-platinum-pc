@@ -61,10 +61,22 @@ The girl's figure is members 16-18 in the colours of member 4 (the explainer's r
 
 ## Break (670)
 
-By the explainer's reading (`likely`, not run): `graphic/hiden_effect.narc` (id 141). Cut: model member 3 with
-animations 0-2, sound 1611; Rock Smash and kind 2: model 8 with animations 4-7, sound 1610. The model stands at the
-centre of the tile the player faces, at the player's height, until its longest animation ends; V is set about two
-frames later.
+`confirmed` by `tools/harness/break_check.py`, from the test-bed script: the player warped by 190 to Twinleaf facing
+down, then `670 K 0x8005` for K 0 and 1, the top screen kept after every frame; the engine's pictures drawn from the
+claims below lie within 2 pixels of the game's in 90% of the pixels the break changes, at every frame (Cut's to 47).
+The explainer named the archive and members.
+
+- Cut (K 0) draws model member 3 of `graphic/hiden_effect.narc` with members 0-2 (joint, material and texture SRT
+  animations: a slash, a flash and six spinning leaves); Rock Smash (K 1) model 8 with members 4-7 (joint, material,
+  texture pattern and texture SRT: fragments and smoke). K 2 uses K 1's (the explainer's reading, `likely`).
+- The model stands at the centre of the tile the player faces, at the player's height; its quads are billboards
+  (render command 0x07, [models.md](models.md)) facing the camera.
+- The animations are 45 frames. The picture changes on odd frames from 5 after 670: at frame k (from 5) it shows
+  animation frame (k - 3) / 2, so frame 1 first and frame 43 at 89; at 91 the break is gone (in frame 44 every material's
+  alpha is 0). V is set at 92 (game-scripts.md, Command 670).
+- In the game, Cut's leaves falling past the player from about frame 49 are hidden behind the player.
+
+The sounds, 1611 for Cut and 1610 for the others, are the explainer's reading (`likely`, not run).
 
 ## Surfing
 

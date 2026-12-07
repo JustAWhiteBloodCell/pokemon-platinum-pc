@@ -1,5 +1,7 @@
 #include "convert/model.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <map>
 
@@ -147,6 +149,9 @@ struct ReaderBytes {
 			ok = false;
 			return;
 		}
+		if (size == 0) {
+			return;  // an empty vector's data may be null, which memcpy must not get
+		}
 		std::memcpy(data, in.data() + at, size);
 		at += size;
 	}
@@ -190,7 +195,7 @@ Result<Mesh> toMesh(const formats::Model &model) {
 	}
 	for (const formats::Material &m : model.materials) {
 		mesh.materials.push_back({m.texture, m.palette, static_cast<std::uint8_t>(m.alpha()), m.repeatS(), m.repeatT(), m.mirrorS(),
-								  m.mirrorT()});
+								  m.mirrorT(), m.name});
 	}
 	std::vector<bool> visible(model.nodes.size(), true);
 	std::map<std::uint32_t, std::uint16_t> slots;
@@ -219,6 +224,9 @@ Result<Mesh> toMesh(const formats::Model &model) {
 				return std::unexpected(Error{"a render command names a node that is not there"});
 			}
 			mesh.links.push_back({node, parent});
+			if (base == formats::render_op::kBillboard && std::ranges::find(mesh.billboards, node) == mesh.billboards.end()) {
+				mesh.billboards.push_back(node);
+			}
 			const std::size_t slotAt = base == formats::render_op::kNode ? 3 : 1;
 			if ((variant == 1 || variant == 3) && a.size() > slotAt) {
 				slots[a[slotAt]] = node;
@@ -274,12 +282,14 @@ std::vector<std::uint8_t> save(const Mesh &mesh) {
 	w.vector(mesh.batches);
 	w.u32(static_cast<std::uint32_t>(mesh.materials.size()));
 	for (const MeshMaterial &m : mesh.materials) {
+		w.string(m.name);
 		w.string(m.texture);
 		w.string(m.palette);
 		const std::array<std::uint8_t, 5> flags{m.alpha, m.repeatS, m.repeatT, m.mirrorS, m.mirrorT};
 		w.raw(flags.data(), flags.size());
 	}
 	w.vector(mesh.links);
+	w.vector(mesh.billboards);
 	w.vector(mesh.rest);
 	return w.out;
 }
@@ -306,6 +316,7 @@ Result<Mesh> loadMesh(std::span<const std::uint8_t> bytes) {
 	const std::uint32_t materials = r.u32();
 	for (std::uint32_t i = 0; r.ok && i < materials; ++i) {
 		MeshMaterial m;
+		m.name = r.string();
 		m.texture = r.string();
 		m.palette = r.string();
 		std::array<std::uint8_t, 5> flags{};
@@ -318,6 +329,7 @@ Result<Mesh> loadMesh(std::span<const std::uint8_t> bytes) {
 		mesh.materials.push_back(std::move(m));
 	}
 	r.vector(mesh.links);
+	r.vector(mesh.billboards);
 	r.vector(mesh.rest);
 	if (!r.ok || r.at != bytes.size()) {
 		return std::unexpected(Error{"a converted mesh that does not read back whole"});
@@ -340,6 +352,11 @@ Result<Mesh> loadMesh(std::span<const std::uint8_t> bytes) {
 	for (const NodeLink &l : mesh.links) {
 		if (l.node >= mesh.rest.size() || l.parent >= mesh.rest.size()) {
 			return std::unexpected(Error{"a converted mesh with a link to a node that is not there"});
+		}
+	}
+	for (const std::uint16_t node : mesh.billboards) {
+		if (node >= mesh.rest.size()) {
+			return std::unexpected(Error{"a converted mesh with a billboard node that is not there"});
 		}
 	}
 	return mesh;
@@ -374,7 +391,8 @@ Matrix toMatrix(const formats::Transform &t) {
 	return m;
 }
 
-Result<std::vector<Matrix>> pose(const Mesh &mesh, const formats::JointAnimation *animation, std::uint32_t frame) {
+Result<std::vector<Matrix>> pose(const Mesh &mesh, const formats::JointAnimation *animation, std::uint32_t frame,
+								 const ViewAxes *view) {
 	std::vector<Matrix> world(mesh.rest.size());
 	for (std::size_t i = 0; i < world.size(); ++i) {
 		world[i] = toMatrix(mesh.rest[i]);
@@ -390,7 +408,17 @@ Result<std::vector<Matrix>> pose(const Mesh &mesh, const formats::JointAnimation
 				local = **sampled;
 			}
 		}
-		world[link.node] = link.parent == link.node ? toMatrix(local) : multiply(world[link.parent], toMatrix(local));
+		Matrix &m = world[link.node];
+		m = link.parent == link.node ? toMatrix(local) : multiply(world[link.parent], toMatrix(local));
+		if (view != nullptr && std::ranges::find(mesh.billboards, link.node) != mesh.billboards.end()) {
+			const std::array<const std::array<float, 3> *, 3> axes{&view->right, &view->up, &view->back};
+			for (std::size_t c = 0; c < 3; ++c) {
+				const float length = std::hypot(m[4 * c], m[4 * c + 1], m[4 * c + 2]);
+				for (std::size_t r = 0; r < 3; ++r) {
+					m[4 * c + r] = (*axes[c])[r] * length;
+				}
+			}
+		}
 	}
 	return world;
 }

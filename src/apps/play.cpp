@@ -1425,6 +1425,104 @@ rom::Result<PlayDrawing::Frame> PlayDrawing::frameOf(const assets::ZoneScene &sc
 	return frame;
 }
 
+rom::Result<std::vector<PlayDrawing::Frame>> PlayDrawing::framesOfGroups(const assets::ZoneScene &scene) {
+	auto whole = frameOf(scene, true);
+	if (!whole) {
+		return std::unexpected(whole.error());
+	}
+	std::vector<Frame> frames;
+	for (std::size_t i = 0; i < scene.batches.size(); ++i) {
+		const std::size_t group = scene.batches[i].group.value_or(0);
+		if (frames.size() <= group) {
+			frames.resize(group + 1);
+		}
+		Frame &frame = frames[group];
+		if (frame.vertices.empty()) {
+			frame.vertices = whole->vertices;
+			frame.billboard = false;
+		}
+		const Frame::Part &part = whole->parts[i];
+		const auto first = static_cast<std::uint32_t>(frame.indices.size());
+		frame.indices.insert(frame.indices.end(), whole->indices.begin() + part.first,
+							 whole->indices.begin() + part.first + part.count);
+		frame.parts.push_back({first, part.count, part.texture, part.blend});
+	}
+	return frames;
+}
+
+rom::Result<void> PlayDrawing::drawBreak(const sim::FieldState &state) {
+	if (!shownBreak_ || shownBreak_->kind >= script::breakKinds) {
+		return {};
+	}
+	const std::uint8_t kind = shownBreak_->kind;
+	// Its billboards face the camera as it is when the frames are made.
+	if (breakCamera_ != camera_.offset) {
+		breakFrames_.clear();
+		breakCamera_ = camera_.offset;
+	}
+	if (!breakFrames_.contains(kind)) {
+		const auto &o = camera_.offset;
+		const float length = std::hypot(o[1], o[2]), distance = std::hypot(o[0], o[1], o[2]);
+		convert::ViewAxes view;
+		view.back = {o[0] / distance, o[1] / distance, o[2] / distance};
+		view.up = {0, o[2] / length, -o[1] / length};
+		view.right = {view.up[1] * view.back[2] - view.up[2] * view.back[1], view.up[2] * view.back[0] - view.up[0] * view.back[2],
+					  view.up[0] * view.back[1] - view.up[1] * view.back[0]};
+		// Cut's model and animations, and Rock Smash's, which kind 2 shares (field-moves.md, Break).
+		static constexpr std::uint32_t cut[] = {0, 1, 2}, rock[] = {4, 5, 6, 7};
+		auto scene = kind == 0 ? assets::loadPosedModel(tree_, store_, kBreakArchive, 3, cut, &view)
+							   : assets::loadPosedModel(tree_, store_, kBreakArchive, 8, rock, &view);
+		if (!scene) {
+			return std::unexpected(Error{std::string("break: ") + scene.error().message});
+		}
+		auto frames = framesOfGroups(*scene);
+		if (!frames) {
+			return std::unexpected(frames.error());
+		}
+		breakFrames_[kind] = std::move(*frames);
+	}
+	const std::vector<Frame> &frames = breakFrames_[kind];
+	const auto frame = breakFrame(shownBreak_->elapsed, frames.size());
+	if (!frame) {
+		return {};
+	}
+	auto at = focusOf(state);
+	const std::array<std::array<float, 2>, 4> faced{{{0, -16}, {0, 16}, {-16, 0}, {16, 0}}};
+	const auto &step = faced[static_cast<std::size_t>(state.facing) & 3];
+	at[0] += step[0];
+	at[2] += step[1];
+	// Its quads are billboards, brought toward the camera as a character's are, or the player would hide them.
+	const float distance = std::hypot(camera_.offset[0], camera_.offset[1], camera_.offset[2]);
+	for (std::size_t k = 0; k < 3; ++k) {
+		at[k] += camera_.offset[k] / distance * kBillboardNearer;
+	}
+	const Frame &pose = frames[*frame];
+	const auto base = static_cast<std::uint32_t>(vertices_.size());
+	const auto first = static_cast<std::uint32_t>(indices_.size());
+	for (render::Vertex v : pose.vertices) {
+		for (std::size_t k = 0; k < 3; ++k) {
+			v.position[k] += at[k];
+		}
+		vertices_.push_back(v);
+	}
+	for (const std::uint32_t i : pose.indices) {
+		indices_.push_back(base + i);
+	}
+	for (const Frame::Part &part : pose.parts) {
+		batches_.push_back({first + part.first, part.count, {part.texture.get(), part.blend ? render::Blend::Mix : render::Blend::None}});
+	}
+	return {};
+}
+
+std::optional<std::size_t> breakFrame(std::uint16_t elapsed, std::size_t frames) {
+	if (elapsed < kBreakFirstStep) {
+		return std::nullopt;
+	}
+	// The first picture already shows the animation one step on.
+	const std::size_t frame = static_cast<std::size_t>(elapsed - kBreakFirstStep) / 2 + 1;
+	return frame < frames ? std::optional(frame) : std::nullopt;
+}
+
 rom::Result<const formats::Events *> PlayDrawing::eventsOf(std::uint16_t zone) {
 	if (const auto found = events_.find(zone); found != events_.end()) {
 		return &found->second;
@@ -1878,6 +1976,9 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 			}
 			break;
 		}
+	}
+	if (auto drawn = drawBreak(state); !drawn) {
+		return std::unexpected(drawn.error());
 	}
 	return render::Scene{vertices_, indices_, {batches_, assets::fieldView(camera_, focus, aspect), {0.25f, 0.3f, 0.35f, 1}}, {}};
 }

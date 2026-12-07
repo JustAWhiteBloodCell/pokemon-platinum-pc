@@ -15,7 +15,219 @@ std::int32_t signExtend(std::uint32_t value, unsigned bits) {
 	return static_cast<std::int32_t>((value ^ sign) - sign);
 }
 
+// The one animation of a BMA0, BTA0 or BTP0 file: its bytes to the block's end, and its frame count.
+Result<std::pair<Bytes, std::uint16_t>> oneAnimation(Bytes file, std::string_view tag, std::string_view block,
+													 std::string_view magic) {
+	auto blocks = readBlocks(file, tag, 1);
+	if (!blocks) {
+		return std::unexpected(blocks.error());
+	}
+	const NitroBlock *found = findBlock(*blocks, block);
+	if (found == nullptr) {
+		return std::unexpected(Error{std::string(tag) + " has no " + std::string(block) + " block"});
+	}
+	const Reader b(found->data);
+	auto entries = readDictionary(b, 8, 4);
+	if (!entries || entries->size() != 1) {
+		return std::unexpected(Error{std::string(block) + " must hold one animation"});
+	}
+	const std::size_t at = rom::le32((*entries)[0].entry, 0);
+	auto head = b.span(at, 8);
+	if (!head || std::string_view(reinterpret_cast<const char *>(head->data()), 4) != magic || rom::le16(*head, 4) == 0) {
+		return std::unexpected(Error{std::string(block) + ": not an animation, or no frames"});
+	}
+	return std::pair(found->data.subspan(at), rom::le16(*head, 4));
+}
+
+// A 16-byte zero-padded name at `at`.
+Result<std::string> nameAt(const Reader &r, std::size_t at) {
+	auto bytes = r.span(at, 16);
+	if (!bytes) {
+		return std::unexpected(bytes.error());
+	}
+	std::string name(reinterpret_cast<const char *>(bytes->data()), 16);
+	name.resize(name.find('\0') == std::string::npos ? 16 : name.find('\0'));
+	return name;
+}
+
+template <typename T>
+std::optional<T> lookUpFrame(const std::vector<std::pair<std::string, std::vector<T>>> &materials, std::string_view name,
+							 std::uint32_t frame, std::uint16_t frames) {
+	for (const auto &[n, values] : materials) {
+		if (n == name) {
+			return values[frame % frames];
+		}
+	}
+	return std::nullopt;
+}
+
 }  // namespace
+
+Result<MaterialAnimation> MaterialAnimation::readFile(Bytes file) {
+	auto one = oneAnimation(file, "BMA0", "MAT0", std::string_view("M\0AM", 4));
+	if (!one) {
+		return std::unexpected(one.error());
+	}
+	const Reader r(one->first);
+	MaterialAnimation anim;
+	anim.frames_ = one->second;
+	auto entries = readDictionary(r, 8, 20);
+	if (!entries) {
+		return std::unexpected(within("MAT0 materials", entries.error()));
+	}
+	for (const Named &e : *entries) {
+		std::vector<MaterialLook> looks(anim.frames_);
+		for (std::size_t k = 0; k < 5; ++k) {
+			const std::uint16_t value = rom::le16(e.entry, 4 * k), info = rom::le16(e.entry, 4 * k + 2);
+			if ((info & 0x1FFF) != anim.frames_ || (info >> 14) != 0) {
+				return std::unexpected(Error{"MAT0 track: frames or flags not as described (animations-3d.md)"});
+			}
+			const bool constant = (info & 0x2000) != 0;
+			const std::size_t width = k == 4 ? 1 : 2;
+			Bytes values;
+			if (!constant) {
+				auto span = r.span(value, width * anim.frames_);
+				if (!span) {
+					return std::unexpected(within("MAT0 track values", span.error()));
+				}
+				values = *span;
+			}
+			for (std::size_t f = 0; f < anim.frames_; ++f) {
+				const std::uint16_t v = constant ? value : (width == 1 ? values[f] : rom::le16(values, 2 * f));
+				if (k == 4 ? v > 31 : v >= 0x8000) {
+					return std::unexpected(Error{"MAT0 track: a value out of range"});
+				}
+				std::uint16_t *colors[] = {&looks[f].diffuse, &looks[f].ambient, &looks[f].specular, &looks[f].emission};
+				if (k == 4) {
+					looks[f].alpha = static_cast<std::uint8_t>(v);
+				} else {
+					*colors[k] = v;
+				}
+			}
+		}
+		anim.materials_.emplace_back(e.name, std::move(looks));
+	}
+	return anim;
+}
+
+std::optional<MaterialLook> MaterialAnimation::sample(std::string_view material, std::uint32_t frame) const {
+	return lookUpFrame(materials_, material, frame, frames_);
+}
+
+Result<TextureSrtAnimation> TextureSrtAnimation::readFile(Bytes file) {
+	auto one = oneAnimation(file, "BTA0", "SRT0", std::string_view("M\0AT", 4));
+	if (!one) {
+		return std::unexpected(one.error());
+	}
+	const Reader r(one->first);
+	TextureSrtAnimation anim;
+	anim.frames_ = one->second;
+	auto entries = readDictionary(r, 8, 40);
+	if (!entries) {
+		return std::unexpected(within("SRT0 materials", entries.error()));
+	}
+	constexpr float one16 = 4096.0f;
+	for (const Named &e : *entries) {
+		std::vector<TextureMove> moves(anim.frames_);
+		for (std::size_t k = 0; k < 5; ++k) {
+			const std::uint16_t frames = rom::le16(e.entry, 8 * k), flags = rom::le16(e.entry, 8 * k + 2);
+			const std::uint32_t word = rom::le32(e.entry, 8 * k + 4);
+			if (frames != anim.frames_ || (flags & ~0x3000u) != 0) {
+				return std::unexpected(Error{"SRT0 track: frames or flags not as described (animations-3d.md)"});
+			}
+			const bool constant = (flags & 0x2000) != 0, half = (flags & 0x1000) != 0 && k != 2;
+			const std::size_t width = k == 2 || !half ? 4 : 2;
+			Bytes values;
+			if (!constant) {
+				auto span = r.span(word, width * anim.frames_);
+				if (!span) {
+					return std::unexpected(within("SRT0 track values", span.error()));
+				}
+				values = *span;
+			}
+			for (std::size_t f = 0; f < anim.frames_; ++f) {
+				const std::uint32_t raw = constant ? word : (width == 2 ? rom::le16(values, 2 * f) : rom::le32(values, 4 * f));
+				TextureMove &m = moves[f];
+				if (k == 2) {
+					m.sine = static_cast<float>(static_cast<std::int16_t>(raw & 0xFFFF)) / one16;
+					m.cosine = static_cast<float>(static_cast<std::int16_t>(raw >> 16)) / one16;
+					continue;
+				}
+				const auto value = static_cast<float>(width == 2 ? static_cast<std::int16_t>(raw) : static_cast<std::int32_t>(raw)) / one16;
+				float *parts[] = {&m.scaleS, &m.scaleT, nullptr, &m.translateS, &m.translateT};
+				*parts[k] = value;
+			}
+		}
+		anim.materials_.emplace_back(e.name, std::move(moves));
+	}
+	return anim;
+}
+
+std::optional<TextureMove> TextureSrtAnimation::sample(std::string_view material, std::uint32_t frame) const {
+	return lookUpFrame(materials_, material, frame, frames_);
+}
+
+Result<TexturePatternAnimation> TexturePatternAnimation::readFile(Bytes file) {
+	auto one = oneAnimation(file, "BTP0", "PAT0", std::string_view("M\0PT", 4));
+	if (!one) {
+		return std::unexpected(one.error());
+	}
+	const Reader r(one->first);
+	TexturePatternAnimation anim;
+	anim.frames_ = one->second;
+	auto head = r.span(6, 6);
+	if (!head) {
+		return std::unexpected(head.error());
+	}
+	const std::size_t textures = (*head)[0], palettes = (*head)[1];
+	const std::size_t textureNames = rom::le16(*head, 2), paletteNames = rom::le16(*head, 4);
+	for (std::size_t i = 0; i < textures + palettes; ++i) {
+		auto name = nameAt(r, i < textures ? textureNames + 16 * i : paletteNames + 16 * (i - textures));
+		if (!name) {
+			return std::unexpected(within("PAT0 names", name.error()));
+		}
+		(i < textures ? anim.textures_ : anim.palettes_).push_back(*name);
+	}
+	auto entries = readDictionary(r, 12, 8);
+	if (!entries) {
+		return std::unexpected(within("PAT0 materials", entries.error()));
+	}
+	for (const Named &e : *entries) {
+		const std::size_t count = rom::le16(e.entry, 0), at = rom::le16(e.entry, 6);
+		auto bytes = r.span(at, 4 * count);
+		if (count == 0 || !bytes) {
+			return std::unexpected(Error{"PAT0 material: no keys, or keys past the end"});
+		}
+		std::vector<Key> keys;
+		for (std::size_t i = 0; i < count; ++i) {
+			const Key key{rom::le16(*bytes, 4 * i), (*bytes)[4 * i + 2], (*bytes)[4 * i + 3]};
+			if (key.texture >= textures || key.palette >= palettes || key.frame >= anim.frames_ ||
+				(keys.empty() ? key.frame != 0 : key.frame <= keys.back().frame)) {
+				return std::unexpected(Error{"PAT0 key: frame, texture or palette out of range (animations-3d.md)"});
+			}
+			keys.push_back(key);
+		}
+		anim.materials_.emplace_back(e.name, std::move(keys));
+	}
+	return anim;
+}
+
+std::optional<TexturePick> TexturePatternAnimation::sample(std::string_view material, std::uint32_t frame) const {
+	const std::uint32_t f = frame % frames_;
+	for (const auto &[name, keys] : materials_) {
+		if (name != material) {
+			continue;
+		}
+		const Key *chosen = &keys.front();
+		for (const Key &key : keys) {
+			if (key.frame <= f) {
+				chosen = &key;
+			}
+		}
+		return TexturePick{textures_[chosen->texture], palettes_[chosen->palette]};
+	}
+	return std::nullopt;
+}
 
 Result<JointAnimation> JointAnimation::readFile(Bytes file) {
 	auto blocks = readBlocks(file, "BCA0", 1);

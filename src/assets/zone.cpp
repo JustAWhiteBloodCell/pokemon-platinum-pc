@@ -114,16 +114,42 @@ std::optional<std::uint32_t> ZoneBuilder::image(const formats::TextureSet &set, 
 	return index;
 }
 
+std::array<float, 2> moveTexture(const formats::TextureMove &move, std::array<float, 2> uv) {
+	const float s = uv[0] - 0.5f, t = uv[1] - 0.5f;
+	const float rs = move.cosine * s - move.sine * t, rt = move.sine * s + move.cosine * t;
+	return {rs * move.scaleS + 0.5f + move.translateS, rt * move.scaleT + 0.5f + move.translateT};
+}
+
 Result<void> ZoneBuilder::add(const convert::Mesh &mesh, std::array<float, 3> offset,
 							  std::span<const formats::TextureSet *const> sets, std::span<const std::string> sources,
-							  const formats::JointAnimation *animation, std::uint32_t frame, std::optional<std::uint32_t> group) {
-	auto world = convert::pose(mesh, animation, frame);
+							  const formats::JointAnimation *animation, std::uint32_t frame, std::optional<std::uint32_t> group,
+							  const PoseOptions &more) {
+	auto world = convert::pose(mesh, animation, frame, more.view);
 	if (!world) {
 		return std::unexpected(world.error());
 	}
 	std::vector<std::optional<std::uint32_t>> images(mesh.materials.size());
+	std::vector<std::uint8_t> alphas(mesh.materials.size());
+	std::vector<bool> animatedAlpha(mesh.materials.size());
+	std::vector<std::optional<formats::TextureMove>> moves(mesh.materials.size());
 	for (std::size_t i = 0; i < mesh.materials.size(); ++i) {
-		const convert::MeshMaterial &m = mesh.materials[i];
+		convert::MeshMaterial m = mesh.materials[i];
+		if (more.pattern != nullptr) {
+			if (const auto pick = more.pattern->sample(m.name, frame)) {
+				m.texture = pick->texture;
+				m.palette = pick->palette;
+			}
+		}
+		alphas[i] = m.alpha;
+		if (more.material != nullptr) {
+			if (const auto look = more.material->sample(m.name, frame)) {
+				alphas[i] = look->alpha;
+				animatedAlpha[i] = true;
+			}
+		}
+		if (more.srt != nullptr) {
+			moves[i] = more.srt->sample(m.name, frame);
+		}
 		if (m.texture.empty()) {
 			continue;
 		}
@@ -135,13 +161,18 @@ Result<void> ZoneBuilder::add(const convert::Mesh &mesh, std::array<float, 3> of
 	}
 	const auto base = static_cast<std::uint32_t>(scene_.vertices.size());
 	std::vector<std::array<float, 2>> scale(mesh.vertices.size(), {1, 1});
+	std::vector<std::size_t> materialOf(mesh.vertices.size(), mesh.materials.size());
 	for (const convert::MeshBatch &b : mesh.batches) {
+		if (alphas[b.material] == 0) {
+			continue;
+		}
 		const auto &chosen = images[b.material];
-		const bool blend = chosen.has_value() || mesh.materials[b.material].alpha < 31;
+		const bool blend = chosen.has_value() || alphas[b.material] < 31;
 		auto &into = byKey_[{blend, chosen ? static_cast<std::int64_t>(*chosen) : -1, group ? static_cast<std::int64_t>(*group) : -1}];
 		for (std::uint32_t i = b.first; i < b.first + b.count; ++i) {
 			const std::uint32_t v = mesh.indices[i];
 			into.push_back(base + v);
+			materialOf[v] = b.material;
 			if (chosen) {
 				const formats::Image &picture = scene_.images[*chosen].image;
 				scale[v] = {1.0f / static_cast<float>(picture.width), 1.0f / static_cast<float>(picture.height)};
@@ -157,6 +188,15 @@ Result<void> ZoneBuilder::add(const convert::Mesh &mesh, std::array<float, 3> of
 		}
 		out.uv = {v.uv[0] * scale[i][0], v.uv[1] * scale[i][1]};
 		out.color = v.color;
+		if (const std::size_t material = materialOf[i]; material < mesh.materials.size()) {
+			if (moves[material]) {
+				out.uv = moveTexture(*moves[material], out.uv);
+			}
+			if (animatedAlpha[material]) {
+				// The mesh's vertex alpha is the material's own at rest (convert::toMesh), which this takes the place of.
+				out.color[3] = static_cast<std::uint8_t>(alphas[material] * 255 / 31);
+			}
+		}
 		scene_.vertices.push_back(out);
 	}
 	return {};
@@ -440,6 +480,16 @@ Result<Character> loadCharacter(const fs::Tree &tree, cache::Store *store, std::
 
 Result<ZoneScene> loadPosedModel(const fs::Tree &tree, cache::Store *store, const std::string &archive,
 								 std::uint32_t model, std::optional<std::uint32_t> animation) {
+	std::vector<std::uint32_t> animations;
+	if (animation) {
+		animations.push_back(*animation);
+	}
+	return loadPosedModel(tree, store, archive, model, animations);
+}
+
+Result<ZoneScene> loadPosedModel(const fs::Tree &tree, cache::Store *store, const std::string &archive,
+								 std::uint32_t model, std::span<const std::uint32_t> animations,
+								 const convert::ViewAxes *view) {
 	auto modelBytes = tree.member(archive, model);
 	if (!modelBytes) {
 		return std::unexpected(modelBytes.error());
@@ -452,26 +502,50 @@ Result<ZoneScene> loadPosedModel(const fs::Tree &tree, cache::Store *store, cons
 	if (auto read = readSet(set, std::vector<std::uint8_t>(modelBytes->begin(), modelBytes->end())); !read) {
 		return std::unexpected(Error{"model " + std::to_string(model) + "'s textures: " + read.error().message});
 	}
-	std::vector<std::uint8_t> animationBytes;
+	// The animations point into their files' bytes, kept here.
+	std::vector<std::vector<std::uint8_t>> files;
 	std::optional<formats::JointAnimation> joints;
-	if (animation) {
-		auto bytes = tree.member(archive, *animation);
+	std::optional<formats::MaterialAnimation> material;
+	std::optional<formats::TextureSrtAnimation> srt;
+	std::optional<formats::TexturePatternAnimation> pattern;
+	std::uint32_t frames = 1;
+	files.reserve(animations.size());
+	for (const std::uint32_t member : animations) {
+		auto bytes = tree.member(archive, member);
 		if (!bytes) {
 			return std::unexpected(bytes.error());
 		}
-		animationBytes.assign(bytes->begin(), bytes->end());
-		auto read = formats::JointAnimation::readFile(animationBytes);
-		if (!read) {
-			return std::unexpected(Error{"animation " + std::to_string(*animation) + ": " + read.error().message});
+		files.emplace_back(bytes->begin(), bytes->end());
+		const std::vector<std::uint8_t> &file = files.back();
+		const std::string tag(file.begin(), file.begin() + static_cast<std::ptrdiff_t>(std::min<std::size_t>(file.size(), 4)));
+		Result<std::uint16_t> read = std::unexpected(Error{"not a joint, material, texture SRT or texture pattern animation"});
+		const auto take = [&](auto &into, auto result) -> Result<std::uint16_t> {
+			if (!result) {
+				return std::unexpected(result.error());
+			}
+			into = std::move(*result);
+			return into->frames();
+		};
+		if (tag == "BCA0") {
+			read = take(joints, formats::JointAnimation::readFile(file));
+		} else if (tag == "BMA0") {
+			read = take(material, formats::MaterialAnimation::readFile(file));
+		} else if (tag == "BTA0") {
+			read = take(srt, formats::TextureSrtAnimation::readFile(file));
+		} else if (tag == "BTP0") {
+			read = take(pattern, formats::TexturePatternAnimation::readFile(file));
 		}
-		joints = std::move(*read);
+		if (!read) {
+			return std::unexpected(Error{"animation " + std::to_string(member) + ": " + read.error().message});
+		}
+		frames = std::max<std::uint32_t>(frames, *read);
 	}
 	const formats::TextureSet *sets[] = {&*set.set};
 	const std::string sources[] = {set.source};
+	const PoseOptions more{material ? &*material : nullptr, srt ? &*srt : nullptr, pattern ? &*pattern : nullptr, view};
 	ZoneBuilder builder(store);
-	const std::uint32_t frames = joints ? joints->frames() : 1;
 	for (std::uint32_t k = 0; k < frames; ++k) {
-		if (auto added = builder.add(*mesh, {0, 0, 0}, sets, sources, joints ? &*joints : nullptr, k, k); !added) {
+		if (auto added = builder.add(*mesh, {0, 0, 0}, sets, sources, joints ? &*joints : nullptr, k, k, more); !added) {
 			return std::unexpected(added.error());
 		}
 	}

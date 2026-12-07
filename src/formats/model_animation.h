@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "formats/model.h"
@@ -44,6 +45,66 @@ private:
 	std::uint16_t frames_ = 0;
 	std::vector<Joint> joints_;
 	Bytes pivots_, matrices_;
+};
+
+// A material's colors (BGR555) and alpha (0-31) at a frame of a material animation.
+struct MaterialLook {
+	std::uint16_t diffuse = 0, ambient = 0, specular = 0, emission = 0;
+	std::uint8_t alpha = 31;
+	bool operator==(const MaterialLook &) const = default;
+};
+
+// A texture's place on a material at a frame of a texture SRT animation, in units of the texture's size.
+struct TextureMove {
+	float scaleS = 1, scaleT = 1, sine = 0, cosine = 1, translateS = 0, translateT = 0;
+	bool operator==(const TextureMove &) const = default;
+};
+
+// The texture and palette a material wears at a frame of a texture pattern animation.
+struct TexturePick {
+	std::string texture, palette;
+	bool operator==(const TexturePick &) const = default;
+};
+
+// The other three animations of docs/re/animations-3d.md, each by material name and read whole: material (BMA0),
+// texture SRT (BTA0) and texture pattern (BTP0). Frames are taken modulo the frame count; a material the animation
+// does not name gives nothing.
+class MaterialAnimation {
+public:
+	[[nodiscard]] static Result<MaterialAnimation> readFile(Bytes file);
+	std::uint16_t frames() const { return frames_; }
+	std::optional<MaterialLook> sample(std::string_view material, std::uint32_t frame) const;
+
+private:
+	std::uint16_t frames_ = 0;
+	std::vector<std::pair<std::string, std::vector<MaterialLook>>> materials_;
+};
+
+class TextureSrtAnimation {
+public:
+	[[nodiscard]] static Result<TextureSrtAnimation> readFile(Bytes file);
+	std::uint16_t frames() const { return frames_; }
+	std::optional<TextureMove> sample(std::string_view material, std::uint32_t frame) const;
+
+private:
+	std::uint16_t frames_ = 0;
+	std::vector<std::pair<std::string, std::vector<TextureMove>>> materials_;
+};
+
+class TexturePatternAnimation {
+public:
+	[[nodiscard]] static Result<TexturePatternAnimation> readFile(Bytes file);
+	std::uint16_t frames() const { return frames_; }
+	std::optional<TexturePick> sample(std::string_view material, std::uint32_t frame) const;
+
+private:
+	struct Key {
+		std::uint16_t frame = 0;
+		std::uint8_t texture = 0, palette = 0;
+	};
+	std::uint16_t frames_ = 0;
+	std::vector<std::string> textures_, palettes_;
+	std::vector<std::pair<std::string, std::vector<Key>>> materials_;
 };
 
 }  // namespace pt::formats

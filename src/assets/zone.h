@@ -76,6 +76,19 @@ std::array<float, 3> blockCentre(std::size_t column, std::size_t row);
 // palette, format 7, needs only the texture); the sets and their order: docs/design/overworld-view.md.
 std::optional<std::size_t> lookUp(std::span<const formats::TextureSet *const> sets, const convert::MeshMaterial &material);
 
+// What a posed model's frame takes besides its joints: from animations, each by material name (animations-3d.md),
+// the texture and palette, the alpha, and a move of the texture (alpha 0 leaves the material out); and the camera that
+// billboard nodes face (convert::pose).
+struct PoseOptions {
+	const formats::MaterialAnimation *material = nullptr;
+	const formats::TextureSrtAnimation *srt = nullptr;
+	const formats::TexturePatternAnimation *pattern = nullptr;
+	const convert::ViewAxes *view = nullptr;
+};
+
+// Where a texture coordinate goes under a texture move, both as fractions of the texture's size.
+std::array<float, 2> moveTexture(const formats::TextureMove &move, std::array<float, 2> uv);
+
 // Collects instances of models into one scene. Each model's images are made once.
 class ZoneBuilder {
 public:
@@ -85,7 +98,8 @@ public:
 	// are found, `sources` the SHA-256 (hex) of each set's bytes for the cache. With a group, it gets batches of its own.
 	Result<void> add(const convert::Mesh &mesh, std::array<float, 3> offset, std::span<const formats::TextureSet *const> sets,
 					 std::span<const std::string> sources, const formats::JointAnimation *animation = nullptr,
-					 std::uint32_t frame = 0, std::optional<std::uint32_t> group = std::nullopt);
+					 std::uint32_t frame = 0, std::optional<std::uint32_t> group = std::nullopt,
+					 const PoseOptions &more = {});
 
 	// The scene, with batches merged by image and blending.
 	ZoneScene finish();
@@ -129,6 +143,11 @@ struct Character {
 // of the same archive (a joint animation, BCA0), its frame k as group k.
 Result<ZoneScene> loadPosedModel(const fs::Tree &tree, cache::Store *store, const std::string &archive,
 								 std::uint32_t model, std::optional<std::uint32_t> animation = std::nullopt);
+// The same with any of the four kinds of animation, members of the same archive told apart by their tags, and billboard
+// nodes facing `view`; the frames are as many as the longest animation's.
+Result<ZoneScene> loadPosedModel(const fs::Tree &tree, cache::Store *store, const std::string &archive,
+								 std::uint32_t model, std::span<const std::uint32_t> animations,
+								 const convert::ViewAxes *view = nullptr);
 
 // `textures` and `model` are members of mmodel.narc.
 Result<Character> loadCharacter(const fs::Tree &tree, cache::Store *store, std::uint32_t textures, std::uint32_t model);
