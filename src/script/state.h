@@ -97,6 +97,8 @@ struct Menu {
 	std::vector<MenuOption> options;
 	bool shown = false;
 	std::uint16_t age = 0;  // frames since 67 showed it
+	// x is its right edge, not its left (826); y its bottom edge, not its top (827).
+	bool fromRight = false, fromBottom = false;
 	bool operator==(const Menu &) const = default;
 };
 

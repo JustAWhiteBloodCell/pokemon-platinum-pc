@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 45;
+constexpr std::uint32_t kVersion = 46;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -257,6 +257,7 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, menu.bank, 2);
 	put(out, menu.shown ? 1 : 0, 1);
 	put(out, menu.age, 2);
+	put(out, (menu.fromRight ? 1 : 0) | (menu.fromBottom ? 2 : 0), 1);
 	put(out, menu.options.size(), 1);
 	for (const MenuOption &o : menu.options) {
 		put(out, o.entry, 1);
@@ -612,8 +613,11 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	menu.bank = static_cast<std::uint16_t>(r.get(2));
 	const auto menuShown = r.get(1);
 	menu.age = static_cast<std::uint16_t>(r.get(2));
+	const auto edges = r.get(1);
+	menu.fromRight = (edges & 1) != 0;
+	menu.fromBottom = (edges & 2) != 0;
 	const auto options = r.get(1);
-	if (menuOn > 1 || cancel > 1 || menuShown > 1 || options > menuMostOptions) {
+	if (menuOn > 1 || cancel > 1 || menuShown > 1 || edges > 3 || options > menuMostOptions) {
 		return fail("the script state has a bad choice menu");
 	}
 	menu.cancel = cancel == 1;
