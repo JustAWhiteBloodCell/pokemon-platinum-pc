@@ -11,6 +11,7 @@ is drawn**, so fast-forward looks like the game played fast, not a slideshow. Sp
   draws a few thousand triangles a frame, so drawing is cheap; the simulation must not do work per step that the game
   does once.
 - Audio at speed: music and effects are pitched or skipped, never allowed to slow the simulation ([O7](../open-items.md)).
+- The gate (`tools/check.py`) judges Vulkan only for now and reports OpenGL without a verdict ([O36](../open-items.md)).
 - Measured by `tools/bench.py --play N`, which runs `pt_play`: the field's step and the zone around the player drawn
   each step; `tools/check.py` runs it and fails below 10x when the player's ROM is given ([play.md](play.md#r1)).
 

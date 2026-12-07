@@ -41,6 +41,17 @@ class SpeedGateTest(unittest.TestCase):
 		for device in ("NVIDIA GeForce RTX 4070", "AMD Radeon RX 7800 XT (RADV NAVI32)", "Intel(R) UHD Graphics 770"):
 			self.assertFalse(check.SOFTWARE_DRAWING.search(device), device)
 
+	def test_r1_judges_vulkan_only(self):
+		fast = "vulkan  Virtio-GPU Venus (AMD Radeon Graphics (RADV RENOIR)): 900 steps/s, 15.0x the DS\n"
+		slow_gl = "opengl  OpenGL: virgl (AMD Radeon Graphics): 74 steps/s, 1.2x the DS\n"
+		self.assertTrue(check.judge_r1(fast + slow_gl, "opengl: below 10.0x\n"))
+		self.assertFalse(check.judge_r1("vulkan  Virtio-GPU Venus (AMD): 0 steps/s, 0.0x\n" + slow_gl,
+		                                "vulkan: below 10.0x\nopengl: below 10.0x\n"))
+		self.assertFalse(check.judge_r1(slow_gl, "vulkan: pt_play: vkCreateInstance failed: VkResult -1\n"))
+		self.assertFalse(check.judge_r1("", "build failed\n"))
+		self.assertTrue(check.judge_r1("vulkan  llvmpipe (LLVM 22.1.8, 256 bits): 500 steps/s, 8.4x\n" + slow_gl,
+		                               "vulkan: below 10.0x\n"))
+
 
 if __name__ == "__main__":
 	unittest.main()

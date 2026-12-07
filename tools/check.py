@@ -154,11 +154,25 @@ def speed_gate():
 	                      cwd=ROOT, capture_output=True, text=True)
 	print(done.stdout, end="")
 	print(done.stderr, end="", file=sys.stderr)
-	if done.returncode != 0 and SOFTWARE_DRAWING.search(done.stdout):
+	return judge_r1(done.stdout, done.stderr)
+
+
+def judge_r1(out, err):
+	"""R1 on the bench's output. Vulkan is judged; OpenGL is reported only, by the user's call (O36)."""
+	results = {line.split()[0]: line for line in out.splitlines() if line.split()[:1] in (["vulkan"], ["opengl"])}
+	failures = {line.split(":")[0]: line for line in err.splitlines() if line.startswith(("vulkan:", "opengl:"))}
+	if "vulkan" not in results and "vulkan" not in failures:
+		print("R1 failed: the bench did not run Vulkan")
+		return False
+	if "opengl" in failures:
+		print("OpenGL not judged for R1 for now (O36)")
+	if "vulkan" not in failures:
+		return True
+	if SOFTWARE_DRAWING.search(results.get("vulkan", "")):
 		# A machine whose card cannot draw 3D (a VM's virtio GPU, say) falls back to software; R1 is not about it.
 		print("R1 not judged: drawing is in software here; the reference figures are in docs/design/pc.md")
 		return True
-	return done.returncode == 0
+	return False
 
 
 if __name__ == "__main__":
