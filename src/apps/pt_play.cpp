@@ -312,7 +312,7 @@ rom::Result<std::optional<Names>> runIntro(platform::Window &window, input::Cont
 					apps::typeNaming(talk.namingScreen, *code);
 				}
 			}
-			apps::stepTalk(talk, pressed, *art);
+			apps::stepTalk(talk, pressed, *art, controls.held());
 			return talk.done;
 		},
 		[&] { return apps::talkPicture(*art, talk); }, [&](std::string_view text) { pending += text; });

@@ -14,8 +14,9 @@ counters. CONTINUE takes the look from the save's gender unless `--look` is give
 ## Rowan's talk
 
 The talk is a list of steps in the game's order (re/intro.md, Talk): lines of bank 389, the info menu, the ball, the
-choice of look, the YES/NO menus, the player's naming screen and the rival menu. Confirm turns a page; Cancel on a
-YES/NO is NO. The ball, a touch in the game, takes Confirm ([controls.md](controls.md)). In the choice of look Left
+choice of look, the YES/NO menus, the player's naming screen and the rival menu. A page prints a letter at a time, faster
+while Confirm is held, and Confirm turns it once it is out; Cancel on a YES/NO is NO. Rowan's first coming in fades
+the screen in from black before his line ([re/intro.md](../re/intro.md), Timing). The ball, a touch in the game, takes Confirm ([controls.md](controls.md)). In the choice of look Left
 and Right move between the boy and the girl. Our picture is the game's top screen: the background, the figures, the
 field's message box with the names in its buffers, and the menus at the top left; the bottom screen is not shown.
 
@@ -48,6 +49,10 @@ keys), and the test (`tests/naming_screen_test.cpp`) steps the sequences the har
   box's right end and line 0's next-page arrow. `intro_test` walks the whole talk with adventure info, NO, a cleared
   name and a given and a typed rival name.
 
+- The timing: `tools/harness/intro_timing.py ROM` confirms the letters' timing, a held Confirm and the fade that
+  `intro_test` steps (`kLetterFrames`, `kFadeDelay`, `kFadeStep`, `kFadeFrames`); the pictures of a page part
+  printed and of the fade are not compared with the game.
+
 - The prompt box: `tools/harness/intro_naming.py ROM ENGINE_BOX` with `pt_play --message 422,0,0 --picture
   ENGINE_BOX` finds 0 pixels that differ from the game's top screen but for two small sprites at the box's right end,
   which the engine does not draw. `naming_screen_test` checks that the screen's bottom rows are that picture.
@@ -58,9 +63,10 @@ keys), and the test (`tests/naming_screen_test.cpp`) steps the sequences the har
 
 ## Not done
 
-Talk (O82): no fades, letters come out a page at once, and no frame timing is the game's. Buneary, the bottom
-screen's ball, the figures' animations, the faded figure in the choice of look, the chosen figure's slide and the
-closing shrink are not drawn. Control info's touch tests are skipped.
+Talk (O82): only the fade in before Rowan's first line is drawn, and the box leaves at once as it starts; the other
+fades and changes of figure take no frames. The letters' timing is line 0's for every line (re/intro.md, Timing).
+Buneary, the bottom screen's ball, the figures' animations, the faded figure in the choice of look, the chosen
+figure's slide and the closing shrink are not drawn. Control info's touch tests are skipped.
 
 Naming screen: OK with no name stays on the screen: the game's given names are not picked (O82). Held keys do not
 repeat. The two sprites beside the prompt, the player's or rival's picture and the game's tab art are not drawn.

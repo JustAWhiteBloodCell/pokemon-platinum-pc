@@ -306,7 +306,7 @@ std::pair<Cell, std::size_t> frameTile(std::uint32_t column, std::uint32_t row, 
 }  // namespace
 
 render::Picture messagePicture(const formats::Message &message, std::uint16_t page, const formats::Font &font,
-							   const MessageArt &art, const MessageBuffers &buffers, MessageWindow window) {
+							   const MessageArt &art, const MessageBuffers &buffers, MessageWindow window, std::size_t letters) {
 	const auto [width, height] = kMessageBox;
 	render::Picture out{kMessageBox, std::vector<std::uint8_t>(std::size_t{width} * height * 4)};
 	const auto put = [&](std::int64_t x, std::int64_t y, const std::array<std::uint8_t, 4> &c) {
@@ -333,8 +333,9 @@ render::Picture messagePicture(const formats::Message &message, std::uint16_t pa
 	std::uint16_t at = 0;
 	const std::int64_t left = std::int64_t{window.column} * 8, top = 8;  // the window's top left in the box
 	std::int64_t x = left, line = 0;
+	std::size_t drawn = 0;
 	const auto draw = [&](std::uint16_t code) {
-		if (code < 1 || code > font.glyphs.size() || line >= 2) {
+		if (drawn++ >= letters || code < 1 || code > font.glyphs.size() || line >= 2) {
 			return;
 		}
 		const std::size_t g = code - 1u;
@@ -366,6 +367,7 @@ render::Picture messagePicture(const formats::Message &message, std::uint16_t pa
 		if (t.kind == formats::Token::Kind::Layout && t.code == formats::text::newline) {
 			x = left;
 			++line;
+			++drawn;
 		} else if (t.kind == formats::Token::Kind::Character) {
 			draw(t.code);
 		} else if (t.kind == formats::Token::Kind::Command && t.code == 0xFF00 && !t.params.empty()) {
@@ -444,6 +446,38 @@ rom::Result<void> PlayDrawing::drawQuad(render::Scene &scene, float x0, float y0
 	scene.indices = indices_;
 	scene.main.batches = batches_;
 	return {};
+}
+
+std::size_t lettersOf(const formats::Message &message, std::uint16_t page, const MessageBuffers &buffers) {
+	return lineBreaksOf(message, page, buffers).size();
+}
+
+std::vector<bool> lineBreaksOf(const formats::Message &message, std::uint16_t page, const MessageBuffers &buffers) {
+	std::vector<bool> letters;
+	std::uint16_t at = 0;
+	bool waited = false;
+	for (const formats::Token &t : message.tokens) {
+		if (pageEnd(t)) {
+			waited = true;
+			continue;
+		}
+		if (std::exchange(waited, false)) {
+			++at;
+		}
+		if (at != page) {
+			continue;
+		}
+		if (t.kind == formats::Token::Kind::Layout && t.code == formats::text::newline) {
+			letters.push_back(true);
+		} else if (t.kind == formats::Token::Kind::Character) {
+			letters.push_back(false);
+		} else if (t.kind == formats::Token::Kind::Command && t.code >> 8 == 0x01 && !t.params.empty() &&
+				   t.params[0] < buffers.size()) {
+			const auto &buffer = buffers[t.params[0]];
+			letters.insert(letters.end(), static_cast<std::size_t>(std::ranges::find(buffer, 0xFFFF) - buffer.begin()), false);
+		}
+	}
+	return letters;
 }
 
 std::uint16_t pagesOf(const formats::Message &message) {

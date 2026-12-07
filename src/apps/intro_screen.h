@@ -51,6 +51,11 @@ struct TalkOp {
 struct IntroTalk {
 	std::uint8_t at = 0;              // the step in talkOps()
 	std::uint16_t page = 0;           // of the line said
+	std::size_t letters = 0;          // of the page printed so far (lettersOf)
+	std::uint8_t tick = 0;            // frames since the last letter
+	bool held = false;                // Confirm was held the frame before
+	// Frames since Rowan first came in, while the screen fades in from black; no line shows meanwhile.
+	std::optional<std::uint16_t> fading;
 	std::optional<std::uint16_t> line;  // the line the box shows
 	Figure figure = Figure::None;
 	bool lit = false;                 // the background shows: black until Rowan first stands
@@ -82,8 +87,18 @@ struct IntroArt {
 
 // The talk at its first step.
 [[nodiscard]] IntroTalk startTalk();
-// One frame. Typed letters go to the naming screen while it is open (typeNaming).
-void stepTalk(IntroTalk &talk, input::Actions pressed, const IntroArt &art);
+// The talk's timing (intro.md, Timing): a letter every 4 frames, one a frame while Confirm stays held; a new page's
+// first letter, and the first after a line break, 3 frames on. Rowan's first coming in fades the screen in by 16 steps
+// of 8 frames, the first 17 frames after the press, and his line starts 3 frames after the fade's 138.
+inline constexpr std::uint8_t kLetterFrames = 4;
+inline constexpr std::uint16_t kFadeDelay = 9, kFadeStep = 8, kFadeFrames = 138;
+// One frame, with the actions pressed this frame and those held. Typed letters go to the naming screen while it is
+// open (typeNaming).
+void stepTalk(IntroTalk &talk, input::Actions pressed, const IntroArt &art, input::Actions held = {});
+// Whether the talk is fading in or printing a page, when presses wait.
+[[nodiscard]] bool talkBusy(const IntroTalk &talk, const IntroArt &art);
+// The screen's brightness, 0 (black) to 16, while the talk fades in.
+[[nodiscard]] std::uint8_t talkBrightness(const IntroTalk &talk);
 
 // The top screen as the talk shows it: the background, who stands there, the line's page in the field's message box
 // and the menu. The naming screen when one is open.

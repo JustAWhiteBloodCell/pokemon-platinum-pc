@@ -26,7 +26,7 @@ boulders and the party menu's field moves work in the engine, but play cannot st
 | 🟡 | People and scripts | 3,159 of 4,079 scripts run to their end ([game-scripts](docs/re/game-scripts.md)) |
 | 🟡 | Battles | Singles, catching, items and paralysis match the game turn by turn; doubles play for 10 of 28 double trainers ([battle](docs/re/battle.md)) |
 | 🟡 | Menus | Field menu, party, bag, mart, save and starter screens ([field menus](docs/design/field-menus.md)) |
-| 🟡 | Title and new game | Title, main menu, Rowan's talk, naming screens and a new game's save; talk unanimated ([intro](docs/design/intro.md)) |
+| 🟡 | Title and new game | Title, main menu, Rowan's talk, naming screens and a new game's save; talk text timed, figures unanimated ([intro](docs/design/intro.md)) |
 | 🟡 | Saves | Read and written as the game does ([saves](docs/re/saves.md)) |
 | 🟡 | Sound | Music and sound effects; no cries yet ([play audio](docs/design/play-audio.md)) |
 | 🟡 | Field moves | Surf, Rock Climb, Waterfall, Strength and the party menu's uses work in the engine; play cannot start them yet; cut-in, break and surfing player drawn ([field moves](docs/design/field-moves.md)) |

@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <functional>
 #include <future>
+#include <limits>
 #include <map>
 #include <memory>
 #include <optional>
@@ -157,8 +158,16 @@ inline constexpr std::array<std::uint32_t, 2> kMessageBoxAt{0, 144};  // on the 
 struct MessageWindow {
 	std::uint32_t column = 2, width = 27;
 };
+// Only the page's first `letters` letters are drawn, as lettersOf counts them.
 render::Picture messagePicture(const formats::Message &message, std::uint16_t page, const formats::Font &font,
-							   const MessageArt &art, const MessageBuffers &buffers = {}, MessageWindow window = {});
+							   const MessageArt &art, const MessageBuffers &buffers = {}, MessageWindow window = {},
+							   std::size_t letters = std::numeric_limits<std::size_t>::max());
+// How many letters page `page` of `message` prints, one at a time: its characters, a buffer's characters where it
+// stands, and each line break.
+[[nodiscard]] std::size_t lettersOf(const formats::Message &message, std::uint16_t page, const MessageBuffers &buffers = {});
+// The same letters in order, true for each line break.
+[[nodiscard]] std::vector<bool> lineBreaksOf(const formats::Message &message, std::uint16_t page,
+											 const MessageBuffers &buffers = {});
 
 // The simulation: the field's state and its step. Knows nothing of drawing.
 class Game {

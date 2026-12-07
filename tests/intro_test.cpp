@@ -15,8 +15,16 @@ using input::Action;
 
 namespace {
 
+// Frames with nothing pressed until the talk waits for a press.
+void settle(apps::IntroTalk &t, const apps::IntroArt &art) {
+	for (int i = 0; i < 2000 && apps::talkBusy(t, art); ++i) {
+		apps::stepTalk(t, {}, art);
+	}
+}
+
 void press(apps::IntroTalk &t, const apps::IntroArt &art, std::initializer_list<Action> actions) {
 	for (const Action a : actions) {
+		settle(t, art);
 		input::Actions pressed;
 		pressed.set(static_cast<std::size_t>(a));
 		apps::stepTalk(t, pressed, art);
@@ -32,7 +40,41 @@ std::vector<std::uint16_t> until(apps::IntroTalk &t, const apps::IntroArt &art, 
 		}
 		press(t, art, {Action::Confirm});
 	}
+	settle(t, art);
 	return said;
+}
+
+// tools/harness/intro_timing.py: line 0's letters, a held Confirm, and the fade before line 1.
+void timing(const apps::IntroArt &art) {
+	apps::IntroTalk t = apps::startTalk();
+	PT_CHECK(t.letters == 1 && apps::talkBusy(t, art));
+	for (int i = 0; i < 3; ++i) {
+		apps::stepTalk(t, {}, art);
+	}
+	PT_CHECK(t.letters == 1);
+	apps::stepTalk(t, {}, art);
+	PT_CHECK(t.letters == 2);
+	input::Actions confirm;
+	confirm.set(static_cast<std::size_t>(Action::Confirm));
+	apps::stepTalk(t, confirm, art, confirm);  // a press alone neither turns the page nor speeds it
+	PT_CHECK(t.letters == 2 && t.page == 0);
+	apps::stepTalk(t, {}, art, confirm);
+	apps::stepTalk(t, {}, art, confirm);
+	PT_CHECK(t.letters == 4);
+	// To the last page of line 0, then the fade.
+	while (t.line == 0u && !t.fading) {
+		press(t, art, {Action::Confirm});
+	}
+	PT_CHECK(t.fading && t.line == 1u && apps::talkBrightness(t) == 0);
+	int frames = 0;
+	for (; apps::talkBrightness(t) < 16; ++frames) {
+		apps::stepTalk(t, {}, art);
+	}
+	PT_CHECK(frames == apps::kFadeDelay + 16 * apps::kFadeStep);
+	for (; t.letters == 0; ++frames) {
+		apps::stepTalk(t, {}, art);
+	}
+	PT_CHECK(frames == 141);
 }
 
 void write(const char *folder, const char *name, const render::Picture &p) {
@@ -65,8 +107,10 @@ void playersRom() {
 	}
 	const char *folder = std::getenv("PT_INTRO_PICTURES");
 	using K = apps::TalkOp::Kind;
+	timing(*art);
 	apps::IntroTalk t = apps::startTalk();
 	PT_CHECK(t.figure == apps::Figure::None && !t.lit && t.line == 0);  // the first line on black
+	settle(t, *art);
 	if (folder) {
 		write(folder, "engine_hello", apps::talkPicture(*art, t));
 	}

@@ -62,6 +62,21 @@ from them match the game's, Checked in [design/intro.md](../design/intro.md)):
   menu is 16 tiles wide and the rival menu 14; a row's words start 20 pixels into the window (`confirmed`).
 - The message box is the field's, at rows 144-191.
 
+### Timing
+
+`confirmed` by `tools/harness/intro_timing.py` (from a boot, NEW GAME, line 0 and the fade before line 1; frames are
+counted from a press's first held frame, P):
+
+- A page prints a letter every 4 frames; a space prints nothing to see but takes its 4 frames. A line's first letter
+  after a line break comes 3 frames after the break's turn, as does a new page's first letter after its press. Line 0's
+  first letter shows as its box first shows.
+- While A stays held, a letter a frame, from 2 or 3 frames after the hold; a tap of A neither turns nor speeds the page.
+- After line 0's last press, the screen fades in from black by 16 steps on the frames P + 9 + 8L (L 1 to 16), under 2% of the full
+  light before (a faint change at P + 10 was not looked into), and line 1's first letter shows at P + 141 (Rowan comes in at state 3; intro_talk.py).
+
+Not run: the timing of the other lines, menus and figure changes, which the engine takes to be the same as line 0's
+(`guess`); when the box leaves at the start of the fade (between P + 3 and P + 9).
+
 ## Naming screen
 
 `tools/harness/intro_naming.py` checks each claim below in one run from a new game (`confirmed` for every row).

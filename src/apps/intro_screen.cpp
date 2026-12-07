@@ -71,6 +71,26 @@ std::vector<std::uint16_t> wordOf(const IntroArt &art, std::uint16_t entry) {
 	return entry < art.talk.size() ? characters(art.talk[entry]) : std::vector<std::uint16_t>{};
 }
 
+// A page starts printing: its first letter comes kLetterFrames - 1 frames later.
+void beginPage(IntroTalk &t, std::uint16_t page) {
+	t.page = page;
+	t.letters = 0;
+	t.tick = 1;
+}
+
+MessageBuffers buffersOf(const IntroTalk &t) {
+	MessageBuffers buffers;
+	buffers[0] = t.player;
+	buffers[1] = t.rival;
+	return buffers;
+}
+
+std::vector<bool> pageBreaks(const IntroTalk &t, const IntroArt &art) {
+	return t.line && *t.line < art.talk.size() ? lineBreaksOf(art.talk[*t.line], t.page, buffersOf(t)) : std::vector<bool>{};
+}
+
+std::size_t pageLetters(const IntroTalk &t, const IntroArt &art) { return pageBreaks(t, art).size(); }
+
 // The next step: runs Show steps at once, and starts the line of a Say.
 void enter(IntroTalk &t, std::uint8_t at) {
 	t.at = at;
@@ -79,6 +99,9 @@ void enter(IntroTalk &t, std::uint8_t at) {
 	while (t.at < kOps.size() && kOps[t.at].kind == K::Show) {
 		const Op &op = kOps[t.at];
 		t.figure = op.byGender && t.girl ? Figure::Girl : op.figure;
+		if (!t.lit) {
+			t.fading = 0;
+		}
 		t.lit = true;
 		++t.at;
 	}
@@ -90,7 +113,7 @@ void enter(IntroTalk &t, std::uint8_t at) {
 	switch (op.kind) {
 	case K::Say:
 		t.line = static_cast<std::uint16_t>(op.entry + (op.byGender && t.girl ? 1 : 0));
-		t.page = 0;
+		beginPage(t, 0);
 		break;
 	case K::InfoMenu:
 	case K::YesNo:
@@ -178,12 +201,42 @@ std::span<const TalkOp> talkOps() { return kOps; }
 IntroTalk startTalk() {
 	IntroTalk t;
 	enter(t, 0);
+	t.letters = 1;  // the first line's first letter shows with the box
+	t.tick = 0;
 	return t;
 }
 
-void stepTalk(IntroTalk &t, input::Actions pressed, const IntroArt &art) {
+bool talkBusy(const IntroTalk &t, const IntroArt &art) {
+	return !t.done && !t.naming && (t.fading || t.letters < pageLetters(t, art));
+}
+
+std::uint8_t talkBrightness(const IntroTalk &t) {
+	if (!t.fading) {
+		return 16;
+	}
+	return *t.fading < kFadeDelay ? 0 : static_cast<std::uint8_t>(std::min(16, (*t.fading - kFadeDelay) / kFadeStep));
+}
+
+void stepTalk(IntroTalk &t, input::Actions pressed, const IntroArt &art, input::Actions held) {
 	using input::Action;
 	if (t.done) {
+		return;
+	}
+	const bool holding = pressedOf(held, Action::Confirm), heldBefore = std::exchange(t.held, holding);
+	if (t.fading) {
+		if (++*t.fading >= kFadeFrames) {
+			t.fading.reset();
+		}
+		return;
+	}
+	if (talkBusy(t, art)) {
+		// Printing: presses wait for the page; a hold of two frames or more prints a letter each frame.
+		if (++t.tick >= kLetterFrames || (holding && heldBefore)) {
+			// After a line break, as after a new page, the next letter comes a frame sooner.
+			const std::vector<bool> breaks = pageBreaks(t, art);
+			t.tick = t.letters < breaks.size() && breaks[t.letters] ? 1 : 0;
+			++t.letters;
+		}
 		return;
 	}
 	if (t.naming) {
@@ -200,15 +253,18 @@ void stepTalk(IntroTalk &t, input::Actions pressed, const IntroArt &art) {
 		// An info branch's lines, then the menu again.
 		if (confirm) {
 			const std::uint16_t pages = t.line && *t.line < art.talk.size() ? pagesOf(art.talk[*t.line]) : 1;
-			if (++t.page >= pages) {
+			if (t.page + 1 < pages) {
+				beginPage(t, static_cast<std::uint16_t>(t.page + 1));
+			} else {
 				t.pages.erase(t.pages.begin());
-				t.page = 0;
 				if (t.pages.empty()) {
 					t.line = 1;
 					t.page = static_cast<std::uint16_t>(pagesOf(art.talk[1]) - 1);
+					t.letters = pageLetters(t, art);
 					t.menuOpen = true;
 				} else {
 					t.line = t.pages.front();
+					beginPage(t, 0);
 				}
 			}
 		}
@@ -219,9 +275,10 @@ void stepTalk(IntroTalk &t, input::Actions pressed, const IntroArt &art) {
 	case K::Say:
 		if (confirm) {
 			const std::uint16_t pages = t.line && *t.line < art.talk.size() ? pagesOf(art.talk[*t.line]) : 1;
-			if (++t.page >= pages) {
-				t.page = static_cast<std::uint16_t>(pages - 1);  // the box keeps the last page under a menu
-				next(t);
+			if (t.page + 1 < pages) {
+				beginPage(t, static_cast<std::uint16_t>(t.page + 1));
+			} else {
+				next(t);  // the box keeps the last page, whole, under a menu
 			}
 		}
 		break;
@@ -236,7 +293,7 @@ void stepTalk(IntroTalk &t, input::Actions pressed, const IntroArt &art) {
 																		   : std::span<const std::uint16_t>(kAdventureLines);
 				t.pages.assign(lines.begin(), lines.end());
 				t.line = t.pages.front();
-				t.page = 0;
+				beginPage(t, 0);
 			}
 		}
 		break;
@@ -372,11 +429,16 @@ render::Picture talkPicture(const IntroArt &art, const IntroTalk &t) {
 		break;
 	case Figure::None: break;
 	}
-	if (t.line && *t.line < art.talk.size()) {
-		MessageBuffers buffers;
-		buffers[0] = t.player;
-		buffers[1] = t.rival;
-		paste(out, messagePicture(art.talk[*t.line], t.page, art.font, art.box, buffers), 0, 144);
+	if (t.line && *t.line < art.talk.size() && !t.fading) {
+		paste(out, messagePicture(art.talk[*t.line], t.page, art.font, art.box, buffersOf(t), {}, t.letters), 0, 144);
+	}
+	if (const std::uint8_t level = talkBrightness(t); level < 16) {
+		// The DS's master brightness toward black.
+		for (std::size_t i = 0; i < out.rgba.size(); i += 4) {
+			for (std::size_t c = 0; c < 3; ++c) {
+				out.rgba[i + c] = static_cast<std::uint8_t>(out.rgba[i + c] * level / 16);
+			}
+		}
 	}
 	if (t.menuOpen && t.at < kOps.size()) {
 		const K kind = kOps[t.at].kind;
