@@ -8,8 +8,9 @@ after 73 rewritten to `125 or 126 item n 0x8004`, then a cry of 0x8004. Checked,
 - item and n may be variables;
 - the cry comes in 125's or 126's frame, so neither waits;
 - 123 (give) adds n to the first slot holding the item when it stays within the limit, else to the first free slot
-  when none holds it, and gives 0 and changes nothing when neither fits; a new slot takes n as asked; the TMs' and the
-  berries' pockets are then sorted by item, the others not;
+  when none holds it, and gives 0 and changes nothing when neither fits; a new slot takes n as asked; given beside an
+  item 2 higher, each pocket's item lands in its own pocket, sorted first in the TMs' and berries' pockets (3 and 4)
+  and after it in the other six;
 - 124 (take) takes n from the first slot holding the item, gives 0 and changes nothing when it holds fewer, and closes
   an emptied slot up, the others keeping their order;
 - 123 and 124 go on in their own frame;
@@ -133,6 +134,17 @@ def main() -> int:
     got, more = changed([((123, TM01, 1, 0x8004), [(MACHINES, TM01 + 50, 1)])], MACHINES)
     check("123 sorts the TMs' pocket", got == [(1, [(TM01, 1), (TM01 + 50, 1), empty, empty])], got)
     gaps |= more
+    # By pocket: its offset, and an item of it with one 2 higher (the pocket's tab order, saves.md, The bag).
+    pockets = [(ITEMS, 68), (MEDICINE, 17), (0x6BC, 1), (MACHINES, 328), (0x5BC, 149), (0x4EC, 137), (0x6F8, 55),
+               (0x294, 428)]
+    got = []
+    for offset, low in pockets:
+        a, gap, after = asked(nds, words(123, low, 1, 0x8004), [(offset, low + 2, 1)], offset, (123,))
+        got.append((a, after[:2]))
+        gaps.add(gap)
+    want = [(1, [(low, 1), (low + 2, 1)] if i in (3, 4) else [(low + 2, 1), (low, 1)])
+            for i, (_, low) in enumerate(pockets)]
+    check("123 sorts pockets 3 and 4 only", got == want, got)
     take = [((124, POTION, 3, 0x8004), [(MEDICINE, POTION, 2), (MEDICINE + 4, POTION, 5)]),
             ((124, POTION, 1, 0x8004), [(MEDICINE, POTION, 1), (MEDICINE + 4, 18, 4), (MEDICINE + 8, 19, 2)]),
             ((124, POTION, 2, 0x8004), [(MEDICINE, 18, 4), (MEDICINE + 4, POTION, 5)])]

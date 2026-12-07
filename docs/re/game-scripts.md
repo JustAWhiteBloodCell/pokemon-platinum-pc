@@ -442,8 +442,8 @@ item, n (values) and a variable that gets 1 or 0. Both go on in the same frame a
   at 5 becomes 8; at 998, 2 more give 0 and change nothing, 1 more gives 999), or else to the first empty slot when no
   slot holds it (slots Antidote, empty, Burn Heal: the Potion goes in the empty one). A new slot takes n as asked:
   1,000 Potions into an empty bag store 1,000. In the TMs' pocket the slots are then sorted by item: TM01 given beside
-  TM51 comes first. That the berries' pocket is sorted too, and the others not, is the explainer's reading (`likely`;
-  Medicine stays unsorted in the runs above).
+  TM51 comes first. Given beside an item 2 higher, an item of each pocket lands in that pocket, sorted first in the
+  TMs' and berries' pockets (3 and 4) and after it in the other six.
 - 124 takes n from the first slot holding the item: Potion slots of 2 then 5 give 0 for 3 and change nothing. An
   emptied slot is closed up, the slots after it moving up in order: (Potion 1, Antidote 4, Burn Heal 2) less 1 Potion
   is (Antidote 4, Burn Heal 2).
