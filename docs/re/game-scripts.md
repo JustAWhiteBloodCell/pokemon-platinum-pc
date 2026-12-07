@@ -113,7 +113,8 @@ Every script number in an event or a level script names an existing entry, excep
 
 Read from the handlers in the command table and the helpers they call. Those marked `confirmed` are shown by
 `tools/harness/script_commands.py`, which runs the friend's mother's script in the friend's house and changes one thing
-each time: a flag, a variable, command 73's operand or 44's as its handler starts, or the side the player talks from. The rest are `likely`: read off the code,
+each time: a flag, a variable, command 73's operand or 44's as its handler starts, the side the player talks from, or
+when A is pressed. The rest are `likely`: read off the code,
 not yet run with a change (question 2).
 
 **The block** of saved variables and flags is at RAM 0x0227EF5C in that state (`confirmed`: setting a flag or a
@@ -217,10 +218,10 @@ Two checks are exact, over every use, and make their rows `likely`:
 | Id | Operands | Static evidence | Reading |
 |---|---|---|---|
 | 44 | 1 byte | above | Show message *n* of the script's bank. `confirmed`: the byte, changed as the handler starts, is the third argument the text routine (overlay 5, 0x021DD444) receives (0, 2 and 3 tried), and the box drawn on the top screen is the same for the same byte and different for each. That the number indexes the bank stays `likely` (the count check above) |
-| 49 | none | Calls only the wait helper; follows 44 in 1,801 of 1,983 uses; 52 comes next | Wait until the message is written out (guess) |
-| 52 | none | Follows 49 or 44 in 2,469 of 3,001 uses; 97 follows in 2,014 | Wait for a button (guess) |
-| 97 | none | Follows 52 in 2,014 of 2,622; the script ends next in 2,587. Calls one routine (0x02062C78) nothing else calls, beside the one 96 calls (0x02062C48, shared only with 692) | Close the message and free the people 96 held (guess) |
-| 96 | none | Follows 73 in 1,494 of 1,733 uses; 104 next in 1,193. Waits | Hold the player and the people still while the script runs (guess) |
+| 49 | none | Calls only the wait helper; follows 44 in 1,801 of 1,983 uses; 52 comes next | Wait for A. `confirmed`: in the mother's script 49 starts once her message is all out, nothing more runs over 300 frames with no press, and one press runs 52, 97 and the end. (44 itself waits through the message's pages: with no press it never finishes, and each page takes one press) |
+| 52 | none | Follows 49 or 44 in 2,469 of 3,001 uses; 97 follows in 2,014. Calls two window routines | Close the message box (guess: it runs in the same frame as 97, so the two are not yet told apart) |
+| 97 | none | Follows 52 in 2,014 of 2,622; the script ends next in 2,587. Calls one routine (0x02062C78) nothing else calls, beside the one 96 calls (0x02062C48, shared only with 692) | Undo 96. Seen (`likely`, by watching, not by a change): the bit 96 sets is still set as 97 starts and clear when the end runs |
+| 96 | none | Follows 73 in 1,494 of 1,733 uses; 104 next in 1,193. Waits | Hold the player and the people still while the script runs (guess). Seen (`likely`, by watching): it sets bit 0x40 of the player's record word +0x100, and that bit alone does not hold the player (set by hand with no script running, the player still walks; cleared during the script, the player still cannot) |
 | 104 | none | Follows 96 in 1,193 of 1,293. Calls 0x0205EA78, shared with 191-193 and 445 | The person whose script runs turns to face the player. `confirmed`: talked to from below, from her left and from her right, the mother's facing word becomes 1, 2 and 3 (down, left, right), from 1 as placed |
 | 105 | variable, variable | Both always temporaries or saved variables (0x8004/0x8005 in 122 of 144); 17 follows in 119. Calls two routines next to 104's, used by nothing else | Put the player's tile x and z in the two variables (guess) |
 | 75 | value | Numbers 1493-1634, the range of 73's sounds (73: 1480-1634). Waits; does not call 73's sound routine | Play a sound and wait for it, or a fanfare (guess) |
@@ -244,8 +245,8 @@ needs people to hold and turn.
 ## Harness questions
 
 1. Each reading in [The queue, read statically](#the-queue-read-statically), one change a case, in the order of
-   the runner's table: 96 (are people and the player held?), 49, 52 and 97 (when the script goes on, and what
-   closes the box), 75 and 76 (what the sound routines
+   the runner's table: 96 (what holds the player and the people, best in a zone where someone walks about), 52
+   and 97 apart (does the box close at 52?), 75 and 76 (what the sound routines
    receive), 54-56 (what ends in 0x800C), 188 and 189, 20 (does the named script run, and the caller wait?), 105,
    645, 568 and 394.
 2. Confirm the rest of [Variables and flags](#variables-and-flags): 18, 31, 35-42, conditions 0, 2, 3 and 5, and

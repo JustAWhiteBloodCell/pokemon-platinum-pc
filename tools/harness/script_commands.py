@@ -11,7 +11,9 @@ to command 30 on flag 0x6E. Each case changes one thing and checks what the game
 - the flag test (0x020507F0) and the saved variable lookup (0x020508B8) for which tests run, so which branch was
   taken; the comparison (0x0203F808) for the values compared;
 - her record's facing word for command 104, talked to from below, from her left and from her right;
-- the text routine (overlay 5, 0x021DD444) and the drawn top screen for command 44's byte.
+- the text routine (overlay 5, 0x021DD444) and the drawn top screen for command 44's byte;
+- which of 49, 52, 97 and the end run after the message, with A held through its pages and then not pressed, then
+  pressed: 49 waits for the press. The player's record word +0x100 is logged at each, for 96's and 97's bit 0x40.
 
 Runs without the JIT (exec hooks need the interpreter), so the house state is loaded into that mode; every case starts
 from the same load. Prints one line a case, exits 1 if any differs. About 15 s. usage: run.sh
@@ -45,6 +47,31 @@ SIDES = [(TO_HER, 1), (TO_HER + ",left:16,none:10,up:16,none:10,right:3,none:10"
 
 def handler(nds: Nds, command: int) -> int:
     return nds.u32(0x020EAC58 + 4 * command) & ~1
+
+
+def after_message(nds: Nds) -> tuple[list, list, list]:
+    """Commands 49, 52, 97 and 2 as they start, each with the player's word +0x100: while A is held through the
+    message's pages, then over 300 frames with no press, then after one press."""
+    nds.load(str(HOUSE))
+    keys(nds, TO_HER)
+    flags_before = nds.u32(PLAYER + 0x100)
+    names = {handler(nds, k): k for k in (49, 52, 97, 2)}
+    log: list = []
+    for a in names:
+        nds.hook("exec", a, lambda addr, n: log.append((names[addr], nds.u32(PLAYER + 0x100))))
+    keys(nds, TALK)
+    for _ in range(20):
+        if log:
+            break
+        keys(nds, "a:60,none:4")
+    paged = list(log)
+    keys(nds, "none:300")
+    waited = log[len(paged):]
+    keys(nds, "a:4,none:60")
+    pressed = log[len(paged) + len(waited):]
+    for a in names:
+        nds.hook("exec", a, None)
+    return [("before", flags_before), *paged], waited, pressed
 
 
 def message(nds: Nds, byte=None) -> tuple[list[int], str]:
@@ -174,6 +201,14 @@ def main() -> int:
           [found[0], two[0], three[0]])
     check("44: the drawn message follows the byte", found[1] == again[1] and len({found[1], two[1], three[1]}) == 3,
           [h[:8] for h in (found[1], again[1], two[1], three[1])])
+    # 49 starts once the message is out and waits for A; 52, 97 and the end run on the press. Bit 0x40 of the
+    # player's word +0x100 is set from 96 on, still set as 97 starts, and clear when the end runs.
+    paged, waited, pressed = after_message(nds)
+    check("49 waits for A, then 52, 97 and the end", [e[0] for e in paged[1:]] == [49] and waited == []
+          and [e[0] for e in pressed] == [52, 97, 2], [paged, waited, pressed])
+    check("96 sets bit 0x40 of the player's word +0x100; clear after 97",
+          not paged[0][1] & 0x40 and all(e[1] & 0x40 for e in paged[1:] + pressed[:-1]) and not pressed[-1][1] & 0x40,
+          [hex(e[1]) for e in paged + pressed])
     return 1 if failed else 0
 
 
