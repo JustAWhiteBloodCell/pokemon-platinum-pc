@@ -1,7 +1,7 @@
-# Title screen
+# Title screen and main menu
 
-The screen after the opening, drawn from the player's ROM: `src/apps/title_screen.*`, and `pt_title` to draw it
-alone. The game draws the title on both screens. The logo is on the top screen, and a 3D model on the bottom
+The screen after the opening, and the menu after it, drawn from the player's ROM: `src/apps/title_screen.*`, and
+`pt_title` to draw either alone. The game draws the title on both screens. The logo is on the top screen, and a 3D model on the bottom
 (O81). The engine draws the top screen.
 
 ## Layers
@@ -32,9 +32,38 @@ then ends the opening with A at frame 1,995. It traces the switches above, then 
 `pt_title`'s pictures at frame 138 (PRESS START shown) and frame 170 (hidden) after the title appears. In both,
 0 of 49,152 pixels differ at 5 bits a colour.
 
+## Main menu
+
+After A on the title, with a battery save, the game shows the main menu on the top screen. It is one background
+layer over a backdrop. Each row is a window whose frame runs from tile column 2 to 29. CONTINUE is 10 tile rows
+inside its frame, and NEW GAME is 2. Each row starts 2 tile rows below the inside of the row above it. These were
+read from the game's registers, palette RAM and VRAM, and the colours were traced every frame (`confirmed`, below).
+
+| Part | Source |
+|---|---|
+| Backdrop | 0x7D8C |
+| Frame, no cursor | `graphic/pl_winframe.narc` tiles 0 (nine: corners, edges), palette 24 with colour 1 set to 0x6B5A |
+| Frame, cursor | tiles 1, palette 24 with colour 6 pulsing: green and blue 0x5380, red 1, 3, ... 31, 29, ... 1 over 60 frames |
+| Inside | colour 15 of `graphic/pl_font.narc` palette 6 (white) on the cursor's row, 0x6B5A on the others |
+| Lines | bank 550: the row's name (0, 1) at the inside's (0, 0) in colours 1 and 2; CONTINUE's labels (12, 13, 15) at x 32 on y 16, 32 and 48, and values (16, 17, 19) right-aligned to x 176, in colours 7 and 8 for the boy and 3 and 4 for the girl |
+
+The pulse's phase runs from the menu's frame 0, which is 8 frames before the backdrop is first set (138 frames after
+A on the title in the harness run). Moving the cursor does not change its phase. The screen shows the palette one
+frame late, so the picture at the menu's frame N has the pulse of frame N - 1.
+
+`tools/harness/title_menu.py` checks this from a battery save. It checks the pulse every frame from the backdrop on.
+It compares the rows above y 128 with `pt_title --menu` at frame 60 with the cursor on CONTINUE, and at frame 100
+after Down, with the cursor on NEW GAME. For a boy's save (0:00, 0 badges) and a girl's (0:14, 0 badges), 0 of
+32,768 pixels differ in each picture.
+
+Up and Down move the cursor and stop at the ends. A chooses, and B goes back to the title.
+
 ## Not done
 
 - The bottom screen: the 3D model with its animations, and the GAME FREAK line (O81).
 - The title's music, and the sound when A or Start is pressed.
 - What the title does with no input for a long time, the entry animation that follows, and the key combination that
   deletes the save (O81).
+- The menu's other rows: the game shows NINTENDO WFC SETTINGS and Wii MESSAGE SETTINGS after NEW GAME, and other rows
+  when their conditions hold; the POKéDEX line of CONTINUE; the fade in and out; the sounds; and whether Up and Down
+  stop or wrap (O81).

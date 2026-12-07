@@ -71,10 +71,41 @@ void layers() {
 	PT_CHECK(at(p, 0, 100) == 0x7FFF);  // the backdrop
 }
 
+input::Actions press(input::Action a) {
+	input::Actions out;
+	out.set(static_cast<std::size_t>(a));
+	return out;
+}
+
+void menuKeys() {
+	using apps::MainMenuChoice;
+	using input::Action;
+	apps::MainMenu menu{apps::ContinueInfo{}, 0, 0};
+	PT_CHECK(apps::stepMainMenu(menu, press(Action::Up)) == MainMenuChoice::None && menu.cursor == 0);
+	PT_CHECK(apps::stepMainMenu(menu, press(Action::Down)) == MainMenuChoice::None && menu.cursor == 1);
+	PT_CHECK(apps::stepMainMenu(menu, press(Action::Down)) == MainMenuChoice::None && menu.cursor == 1);
+	PT_CHECK(apps::stepMainMenu(menu, press(Action::Confirm)) == MainMenuChoice::NewGame);
+	menu.cursor = 0;
+	PT_CHECK(apps::stepMainMenu(menu, press(Action::Confirm)) == MainMenuChoice::Continue);
+	PT_CHECK(apps::stepMainMenu(menu, press(Action::Cancel)) == MainMenuChoice::Back);
+	PT_CHECK(menu.frame == 6);
+	apps::MainMenu fresh;
+	PT_CHECK(apps::stepMainMenu(fresh, press(Action::Down)) == MainMenuChoice::None && fresh.cursor == 0);
+	PT_CHECK(apps::stepMainMenu(fresh, press(Action::Confirm)) == MainMenuChoice::NewGame);
+}
+
+void pulse() {
+	PT_CHECK(apps::cursorRed(0) == 1 && apps::cursorRed(1) == 1 && apps::cursorRed(2) == 3);
+	PT_CHECK(apps::cursorRed(29) == 29 && apps::cursorRed(30) == 31 && apps::cursorRed(32) == 29);
+	PT_CHECK(apps::cursorRed(59) == 3 && apps::cursorRed(60) == 1 && apps::cursorRed(99) == 23);
+}
+
 }  // namespace
 
 int main() {
 	blink();
 	layers();
+	menuKeys();
+	pulse();
 	return test::finish("title_screen_test");
 }
