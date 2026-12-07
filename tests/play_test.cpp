@@ -542,6 +542,18 @@ void messageBox() {
 	PT_CHECK(pixel(named, 47, 8) == ink && pixel(named, 46, 8) == paper && pixel(named, 56, 8) == paper);
 	const render::Picture unnamed = apps::messagePicture(formats::Message{{letter1, name, letter2}, false}, 0, font, art);
 	PT_CHECK(pixel(unnamed, 27, 8) == ink && pixel(unnamed, 28, 8) == paper);
+
+	// The colour command: colour 1 draws in the window's colours 3 and 4, 255 in 1 and 2 again.
+	const Token red1{Token::Kind::Command, 0xFF00, {1}}, plain{Token::Kind::Command, 0xFF00, {255}};
+	const render::Picture coloured =
+		apps::messagePicture(formats::Message{{letter1, red1, letter1, plain, letter1}, false}, 0, font, art);
+	PT_CHECK(pixel(coloured, 16, 8) == ink && pixel(coloured, 26, 8) == green(3) && pixel(coloured, 36, 8) == ink);
+
+	// Another window: 23 tiles from column 4, its frame two tiles to the left and three to the right, clear outside.
+	const render::Picture narrow = apps::messagePicture(two, 0, font, art, {}, {4, 23});
+	const auto alpha = [&](std::uint32_t x, std::uint32_t y) { return narrow.rgba[(std::size_t{y} * narrow.extent.width + x) * 4 + 3]; };
+	PT_CHECK(alpha(15, 20) == 0 && pixel(narrow, 16, 20) == red(7) && pixel(narrow, 32, 8) == ink);
+	PT_CHECK(pixel(narrow, 215, 20) == paper && pixel(narrow, 239, 20) == red(12) && alpha(240, 20) == 0);
 }
 
 // Talking, as play.md (Talking) orders a frame. To the person at (5, 5) of zone 417, from below: the box shows their
@@ -1090,6 +1102,22 @@ void mart(const rom::Image &image, apps::PlayOptions options) {
 	}
 }
 
+// The starter screen's hand-off (game-scripts.md, Commands 180 and 181): the pick goes to the scripts and closes the
+// screen; with no screen open, or a cursor past 2, it is refused.
+void starterPick(const rom::Image &image, apps::PlayOptions options) {
+	auto shut = apps::Game::create(image, options);
+	PT_CHECK(shut && !(*shut)->chooseStarter(0));
+	options.scripts.starterScreen = true;
+	auto made = apps::Game::create(image, options);
+	PT_CHECK(made.has_value());
+	if (!made) {
+		return;
+	}
+	apps::Game &g = **made;
+	PT_CHECK(!g.chooseStarter(3) && g.scripts().starterScreen);
+	PT_CHECK(g.chooseStarter(1).has_value() && !g.scripts().starterScreen && g.scripts().starterPick == 390);
+}
+
 // The field menu's Save starts common script 2005 (field-menus.md, Save); a second start while it runs is refused.
 void saveScript(const rom::Image &image, apps::PlayOptions options) {
 	auto made = apps::Game::create(image, options);
@@ -1268,6 +1296,7 @@ void playersRom() {
 	talking(*image, options);
 	mart(*image, options);
 	saveScript(*image, options);
+	starterPick(*image, options);
 	saveThrough(*image, options);
 }
 

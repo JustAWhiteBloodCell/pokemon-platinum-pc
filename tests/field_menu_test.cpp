@@ -72,6 +72,9 @@ void yesNo() {
 	PT_CHECK(at(yes, 8, 8) == rgba(2001) && at(yes, 8, 24) == rgba(30001));
 	const render::Picture no = apps::yesNoPicture(a, f, {5, 6}, {7}, 1);
 	PT_CHECK(at(no, 8, 8) == rgba(30001) && at(no, 8, 24) == rgba(2001));
+	// A window 5 tiles wide: the frame's right column at 48.
+	const render::Picture narrow = apps::yesNoPicture(a, f, {5, 6}, {7}, 0, 5);
+	PT_CHECK(narrow.extent.width == 56 && narrow.extent.height == 48 && at(narrow, 48, 20) == rgba(6000));
 }
 
 // Board frame tile t is all colour t % 15 + 1, picture tiles all 14; style s's colour n is s x 100 + n.

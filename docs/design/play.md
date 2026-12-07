@@ -189,7 +189,10 @@ group 0x01 are drawn the same way, a `guess` that the low byte only says what wa
 the buffers' text when the message is shown (`MessageBox::buffers`, taken again from the scripts on load): a buffer
 the scripts mark with the player's name (command 205) holds `PlayOptions::playerName`, from the save's block 0 +
 0x68 (`startFromSave`, which also gives the scripts the player's gender from 0x80), and one marked with the rival's
-(command 206) holds `PlayOptions::rivalName`, from block 0 + 0x27E8. `PlayDrawing` puts the picture at the bottom of the screen, a textured quad
+(command 206) holds `PlayOptions::rivalName`, from block 0 + 0x27E8. Colours: the colour command (0xFF00) draws
+the letters after it in the window's colours 2p+1 and 2p+2, and 255 goes back to 1 and 2, as the signboard does
+(field-menus.md). `confirmed` on the starter screen's question, whose species is red in the game's picture and the
+engine's ([starter-screen.md](starter-screen.md), Checked). `PlayDrawing` puts the picture at the bottom of the screen, a textured quad
 placed through the inverse of the field's view.
 
 A script that stops on a command with no meaning yet drops every running script, so the player is not held for

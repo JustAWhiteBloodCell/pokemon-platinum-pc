@@ -42,7 +42,8 @@ struct ZoneBatch {
 	std::uint32_t first = 0, count = 0;  // indices
 	std::optional<std::uint32_t> image;  // none: vertex colors only
 	bool blend = false;                  // textured or translucent: texels may be transparent
-	std::optional<std::uint32_t> door;   // the scene's door it draws, alone in its batches
+	// Alone in its batches: the scene's door it draws, or the frame of a posed model (loadPosedModel)
+	std::optional<std::uint32_t> group;
 };
 
 struct ZoneScene;
@@ -81,10 +82,10 @@ public:
 	explicit ZoneBuilder(cache::Store *store) : store_(store) {}
 
 	// A model at rest, or at a frame of a joint animation, moved by `offset`. `sets` are where its materials' textures
-	// are found, `sources` the SHA-256 (hex) of each set's bytes for the cache. A door's model gets batches of its own.
+	// are found, `sources` the SHA-256 (hex) of each set's bytes for the cache. With a group, it gets batches of its own.
 	Result<void> add(const convert::Mesh &mesh, std::array<float, 3> offset, std::span<const formats::TextureSet *const> sets,
 					 std::span<const std::string> sources, const formats::JointAnimation *animation = nullptr,
-					 std::uint32_t frame = 0, std::optional<std::uint32_t> door = std::nullopt);
+					 std::uint32_t frame = 0, std::optional<std::uint32_t> group = std::nullopt);
 
 	// The scene, with batches merged by image and blending.
 	ZoneScene finish();
@@ -97,8 +98,8 @@ private:
 
 	cache::Store *store_;
 	ZoneScene scene_;
-	// Indices by blending (opaque first), image (-1 for none) and door (-1 for none): ordered, so the scene is the same
-	// every time.
+	// Indices by blending (opaque first), image (-1 for none) and group (-1 for none): ordered, so the scene is the
+	// same every time.
 	std::map<std::tuple<bool, std::int64_t, std::int64_t>, std::vector<std::uint32_t>> byKey_;
 	std::map<std::string, std::optional<std::uint32_t>> images_;  // by cache key; none: could not be made
 };
@@ -123,6 +124,11 @@ Result<ZoneScene> loadZone(const rom::Image &image, const fs::Tree &tree, cache:
 struct Character {
 	std::vector<ZoneScene> frames;  // frame k at k - 1: the model at rest, at the origin, wearing that frame
 };
+
+// Member `model` of `archive` wearing its own textures, at the origin: at rest as group 0, or with member `animation`
+// of the same archive (a joint animation, BCA0), its frame k as group k.
+Result<ZoneScene> loadPosedModel(const fs::Tree &tree, cache::Store *store, const std::string &archive,
+								 std::uint32_t model, std::optional<std::uint32_t> animation = std::nullopt);
 
 // `textures` and `model` are members of mmodel.narc.
 Result<Character> loadCharacter(const fs::Tree &tree, cache::Store *store, std::uint32_t textures, std::uint32_t model);

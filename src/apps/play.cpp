@@ -176,7 +176,8 @@ bool pageEnd(const formats::Token &t) {
 	return t.kind == formats::Token::Kind::Layout && (t.code == formats::text::pageWait || t.code == formats::text::scrollWait);
 }
 
-// The inverse of a column-major 4x4 matrix, by elimination; none if it has none.
+}  // namespace
+
 std::optional<render::Matrix> inverse(const render::Matrix &m) {
 	std::array<std::array<double, 8>, 4> a{};
 	for (std::size_t r = 0; r < 4; ++r) {
@@ -217,8 +218,6 @@ std::optional<render::Matrix> inverse(const render::Matrix &m) {
 	}
 	return out;
 }
-
-}  // namespace
 
 rom::Result<MessageArt> readMessageArt(const fs::Tree &tree, std::uint8_t style) {
 	if (style >= kFrameStyles) {
@@ -275,26 +274,31 @@ std::array<std::uint8_t, 4> rgbaOf(std::uint16_t c) {
 	return {five(0), five(5), five(10), 255};
 }
 
-// Which frame tile a cell of the box shows (from the first, play.md), or none for the window's own cells.
-std::optional<std::size_t> frameTile(std::uint32_t column, std::uint32_t row) {
-	constexpr std::uint32_t window = 2, width = 27, height = 4;
+// Which frame tile a cell of the box shows (from the first, play.md), the window's own cells, or a clear cell.
+enum class Cell : std::uint8_t { Frame, Window, Clear };
+std::pair<Cell, std::size_t> frameTile(std::uint32_t column, std::uint32_t row, MessageWindow w) {
+	constexpr std::uint32_t height = 4;
+	const std::uint32_t window = w.column, width = w.width;
 	const std::size_t band = row == 0 ? 0 : row > height ? 12 : 6;  // top, middle or bottom
+	if (column + 2 < window || column >= window + width + 3) {
+		return {Cell::Clear, 0};
+	}
 	if (column < window) {
-		return band + column;
+		return {Cell::Frame, band + column + 2 - window};
 	}
 	if (column >= window + width) {
-		return band + 3 + (column - window - width);
+		return {Cell::Frame, band + 3 + (column - window - width)};
 	}
 	if (band != 6) {
-		return band + 2;
+		return {Cell::Frame, band + 2};
 	}
-	return std::nullopt;
+	return {Cell::Window, 0};
 }
 
 }  // namespace
 
 render::Picture messagePicture(const formats::Message &message, std::uint16_t page, const formats::Font &font,
-							   const MessageArt &art, const MessageBuffers &buffers) {
+							   const MessageArt &art, const MessageBuffers &buffers, MessageWindow window) {
 	const auto [width, height] = kMessageBox;
 	render::Picture out{kMessageBox, std::vector<std::uint8_t>(std::size_t{width} * height * 4)};
 	const auto put = [&](std::int64_t x, std::int64_t y, const std::array<std::uint8_t, 4> &c) {
@@ -302,20 +306,24 @@ render::Picture messagePicture(const formats::Message &message, std::uint16_t pa
 			std::ranges::copy(c, out.rgba.begin() + static_cast<std::ptrdiff_t>((static_cast<std::size_t>(y) * width + static_cast<std::size_t>(x)) * 4));
 		}
 	};
-	const auto paper = rgbaOf(art.windowColors[15]), ink = rgbaOf(art.windowColors[1]), shadow = rgbaOf(art.windowColors[2]);
+	const auto paper = rgbaOf(art.windowColors[15]);
+	auto ink = rgbaOf(art.windowColors[1]), shadow = rgbaOf(art.windowColors[2]);
 	for (std::uint32_t row = 0; row < height / 8; ++row) {
 		for (std::uint32_t column = 0; column < width / 8; ++column) {
-			const auto tile = frameTile(column, row);
+			const auto [cell, tile] = frameTile(column, row, window);
+			if (cell == Cell::Clear) {
+				continue;
+			}
 			for (unsigned y = 0; y < 8; ++y) {
 				for (unsigned x = 0; x < 8; ++x) {
-					const std::uint8_t v = tile ? art.frame.pixel(*tile, x, y) : 0;
-					put(column * 8 + x, row * 8 + y, !tile ? paper : v == 0 ? std::array<std::uint8_t, 4>{} : rgbaOf(art.frameColors[v]));
+					const std::uint8_t v = cell == Cell::Frame ? art.frame.pixel(tile, x, y) : 0;
+					put(column * 8 + x, row * 8 + y, cell == Cell::Window ? paper : v == 0 ? std::array<std::uint8_t, 4>{} : rgbaOf(art.frameColors[v]));
 				}
 			}
 		}
 	}
 	std::uint16_t at = 0;
-	constexpr std::int64_t left = 16, top = 8;  // the window's top left in the box
+	const std::int64_t left = std::int64_t{window.column} * 8, top = 8;  // the window's top left in the box
 	std::int64_t x = left, line = 0;
 	const auto draw = [&](std::uint16_t code) {
 		if (code < 1 || code > font.glyphs.size() || line >= 2) {
@@ -352,6 +360,10 @@ render::Picture messagePicture(const formats::Message &message, std::uint16_t pa
 			++line;
 		} else if (t.kind == formats::Token::Kind::Character) {
 			draw(t.code);
+		} else if (t.kind == formats::Token::Kind::Command && t.code == 0xFF00 && !t.params.empty()) {
+			const std::uint16_t p = t.params[0] == 255 ? 0 : t.params[0];
+			ink = rgbaOf(art.windowColors[(2u * p + 1) % 16]);
+			shadow = rgbaOf(art.windowColors[(2u * p + 2) % 16]);
 		} else if (t.kind == formats::Token::Kind::Command && t.code >> 8 == 0x01 && !t.params.empty() &&
 				   t.params[0] < buffers.size()) {
 			for (const std::uint16_t code : buffers[t.params[0]]) {
@@ -670,6 +682,13 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 	scripts_ = std::move(scripts);
 	box_ = *shown;
 	heard_ = {std::move(sounds), std::move(cries)};
+	return {};
+}
+
+rom::Result<void> Game::chooseStarter(std::uint8_t cursor) {
+	if (auto chosen = script::chooseStarter(scripts_, cursor); !chosen) {
+		return std::unexpected(Error{"the starter: " + chosen.error().message});
+	}
 	return {};
 }
 
@@ -1495,7 +1514,7 @@ rom::Result<void> PlayDrawing::swap(Prepared prepared) {
 	for (const assets::ZoneBatch &b : scene.batches) {
 		const render::Texture *texture = b.image ? prepared.textures[*b.image].get() : nullptr;
 		batches_.push_back({b.first, b.count, {texture, b.blend ? render::Blend::Mix : render::Blend::None}});
-		batchDoor_.push_back(b.door);
+		batchDoor_.push_back(b.group);
 		batchCount_.push_back(b.count);
 	}
 	sceneDoors_ = std::move(scene.doors);

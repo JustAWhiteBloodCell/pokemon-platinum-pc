@@ -105,6 +105,9 @@ struct SoundLengths {
 // with the changes still pending made first. `bag` and `pockets` must outlive `input`'s use.
 void giveBag(script::Input &input, const sim::bag::Bag &bag, std::span<const std::uint8_t> pockets);
 
+// The inverse of a column-major 4x4 matrix, by elimination; none if it has none.
+[[nodiscard]] std::optional<render::Matrix> inverse(const render::Matrix &m);
+
 // The message box as the simulation sees it (play.md, Talking): the message the scripts asked for, its page and how
 // many it has. Text is out at once (O34); a page ends at a wait for a new box or a scroll (play.md, O35), and a press of Confirm on any but the last turns the page instead of reaching the
 // scripts.
@@ -146,11 +149,16 @@ inline constexpr std::uint8_t kFrameStyles = 20;
 // The message box's picture: the screen's tile rows 18-23, its whole width. The frame around a window 27 tiles wide
 // and 4 high at tile (2, 19); page `page` of `message` in `font` from the window's top left, lines 16 rows apart.
 // Lines end at line breaks; a buffer command (group 0x01) draws buffer n of `buffers` where it stands (play.md,
-// Talking); other commands are not drawn, nor the page arrow (O35). The frame's colour 0 is transparent.
+// Talking); the colour command (0xFF00) draws the letters after it in the window's colours 2p+1 and 2p+2, 255 in 1
+// and 2; other commands are not drawn, nor the page arrow (O35). The frame's colour 0 is transparent.
 inline constexpr render::Extent kMessageBox{256, 48};
 inline constexpr std::array<std::uint32_t, 2> kMessageBoxAt{0, 144};  // on the DS's screen, from its top left
+// The window's first tile column and its width in tiles: the field's, or another screen's (starter-screen.md).
+struct MessageWindow {
+	std::uint32_t column = 2, width = 27;
+};
 render::Picture messagePicture(const formats::Message &message, std::uint16_t page, const formats::Font &font,
-							   const MessageArt &art, const MessageBuffers &buffers = {});
+							   const MessageArt &art, const MessageBuffers &buffers = {}, MessageWindow window = {});
 
 // The simulation: the field's state and its step. Knows nothing of drawing.
 class Game {
@@ -183,6 +191,9 @@ public:
 	[[nodiscard]] rom::Result<std::uint32_t> sell(std::uint16_t item, std::uint16_t count);
 	// The mart closes and its script goes on at the next step.
 	void closeShop() { scripts_.shop.reset(); }
+	// The starter screen 180 opened closes with the ball at `cursor` (0-2) picked (script::chooseStarter); its script
+	// goes on at the next step. Refused with no screen open or a cursor past 2.
+	[[nodiscard]] rom::Result<void> chooseStarter(std::uint8_t cursor);
 	// Starts common script `number` (the field menu's Save runs one), from the next step, with `reply` for its 399 to
 	// write (game-scripts.md, The SAVE script). Refused while a script runs or a battle is on.
 	[[nodiscard]] rom::Result<void> startScript(std::uint16_t number, std::optional<std::uint16_t> reply = {});

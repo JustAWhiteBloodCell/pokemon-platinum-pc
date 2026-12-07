@@ -63,6 +63,7 @@
 #include "apps/battle_screen.h"
 #include "apps/field_menu.h"
 #include "apps/game_audio.h"
+#include "apps/starter_screen.h"
 #include "apps/play.h"
 #include "apps/shop_screen.h"
 #include "apps/title_screen.h"
@@ -621,6 +622,8 @@ int main(int argc, char **argv) {
 	// The drawing goes before the renderer whose textures it holds.
 	std::optional<render::Renderer> renderer;
 	std::unique_ptr<apps::PlayDrawing> drawing;
+	std::unique_ptr<apps::StarterDrawing> starterDrawing;
+	std::optional<apps::StarterScreen> starter;  // from 180 until the pick
 	auto battle = apps::BattlePlay::create(*image, tree);
 	if (!battle) {
 		return fail(battle.error().message);
@@ -647,6 +650,7 @@ int main(int argc, char **argv) {
 		menus->forget();
 		shop->forget();
 		drawing.reset();
+		starterDrawing.reset();
 		renderer.reset();
 		auto made = render::Renderer::create(window->device(), settings);
 		if (!made) {
@@ -658,6 +662,11 @@ int main(int argc, char **argv) {
 			return std::unexpected(play.error());
 		}
 		drawing = std::move(*play);
+		auto starterMade = apps::StarterDrawing::create(*renderer, tree, cache);
+		if (!starterMade) {
+			return std::unexpected(starterMade.error());
+		}
+		starterDrawing = std::move(*starterMade);
 		return {};
 	};
 	if (auto made = makeDrawing(); !made) {
@@ -667,6 +676,9 @@ int main(int argc, char **argv) {
 	// The field with the scripts' menus over it; the board takes the message box's place.
 	const auto fieldScene = [&]() -> rom::Result<render::Scene> {
 		const apps::Game &g = **game;
+		if (starter) {
+			return starterDrawing->scene(*starter, kAspect);
+		}
 		drawing->wearSavingLook(g.scripts().savingLook);
 		drawing->showDoors(g.scripts().doors);
 		if (shop->open()) {
@@ -784,7 +796,21 @@ int main(int argc, char **argv) {
 		for (std::uint64_t i = 0; i < due && running; ++i) {
 			(*game)->countFrame();
 			bool fieldStepped = false, menuStepped = false, battleStepped = false, shopStepped = false;
-			if (battle->active(**game)) {
+			// Opened by 180; a state loaded without it closes it.
+			if (starter.has_value() != (*game)->scripts().starterScreen) {
+				starter = (*game)->scripts().starterScreen ? std::optional<apps::StarterScreen>(apps::StarterScreen{}) : std::nullopt;
+			}
+			if (starter) {
+				// The starter screen has the frame: the field and its scripts wait (starter-screen.md, In play).
+				confirm = false;
+				apps::stepStarter(*starter, std::exchange(battlePressed, {}), starterDrawing->text());
+				if (starter->stage == apps::StarterStage::Done) {
+					if (auto chosen = (*game)->chooseStarter(starter->cursor); !chosen) {
+						std::fprintf(stderr, "pt_play: %s\n", chosen.error().message.c_str());
+					}
+					starter.reset();
+				}
+			} else if (battle->active(**game)) {
 				// The battle has the frame: the field waits (pc.md R2, R3).
 				confirm = false;
 				battleStepped = true;
@@ -825,7 +851,8 @@ int main(int argc, char **argv) {
 				}
 			}
 			if (audio) {
-				const auto more = menuStepped     ? std::span<const std::uint16_t>(menus->sounds())
+				const auto more = starter         ? std::span<const std::uint16_t>(starter->sounds)
+								  : menuStepped   ? std::span<const std::uint16_t>(menus->sounds())
 								  : battleStepped ? std::span<const std::uint16_t>(battle->sounds())
 								  : shopStepped   ? std::span<const std::uint16_t>(shop->sounds())
 												  : std::span<const std::uint16_t>();
@@ -872,6 +899,7 @@ int main(int argc, char **argv) {
 			return fail(ended.error().message);
 		}
 		drawing->pictureEnded();
+		starterDrawing->pictureEnded();
 		battle->pictureEnded();
 		menus->pictureEnded();
 		shop->pictureEnded();

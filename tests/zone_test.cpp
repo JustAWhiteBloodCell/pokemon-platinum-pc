@@ -180,7 +180,7 @@ void playersRom() {
 			}
 			PT_CHECK(moved);
 			const auto index = static_cast<std::uint32_t>(door - town->doors.begin());
-			PT_CHECK(std::ranges::any_of(town->batches, [&](const assets::ZoneBatch &b) { return b.door == index; }));
+			PT_CHECK(std::ranges::any_of(town->batches, [&](const assets::ZoneBatch &b) { return b.group == index; }));
 		}
 	}
 	PT_CHECK(refused == 0);

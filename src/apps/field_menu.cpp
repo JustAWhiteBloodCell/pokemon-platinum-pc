@@ -206,8 +206,8 @@ render::Picture boardPicture(const BoardArt &art, const formats::g2d::Tiles *pic
 }
 
 render::Picture yesNoPicture(const MenuArt &art, const formats::Font &font, const std::vector<std::uint16_t> &yes,
-							 const std::vector<std::uint16_t> &no, std::uint8_t cursor) {
-	render::Picture out = menuWindow(art, 6, 4);
+							 const std::vector<std::uint16_t> &no, std::uint8_t cursor, std::uint32_t columns) {
+	render::Picture out = menuWindow(art, columns, 4);
 	write(out, font, art, yes, 8 + 8, 8 + 0);
 	write(out, font, art, no, 8 + 8, 8 + 16);
 	write(out, font, art, {kMenuCursor}, 8, 8 + 16 * std::int64_t{cursor > 0});

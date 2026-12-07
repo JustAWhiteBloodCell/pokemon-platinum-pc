@@ -116,7 +116,7 @@ std::optional<std::uint32_t> ZoneBuilder::image(const formats::TextureSet &set, 
 
 Result<void> ZoneBuilder::add(const convert::Mesh &mesh, std::array<float, 3> offset,
 							  std::span<const formats::TextureSet *const> sets, std::span<const std::string> sources,
-							  const formats::JointAnimation *animation, std::uint32_t frame, std::optional<std::uint32_t> door) {
+							  const formats::JointAnimation *animation, std::uint32_t frame, std::optional<std::uint32_t> group) {
 	auto world = convert::pose(mesh, animation, frame);
 	if (!world) {
 		return std::unexpected(world.error());
@@ -138,7 +138,7 @@ Result<void> ZoneBuilder::add(const convert::Mesh &mesh, std::array<float, 3> of
 	for (const convert::MeshBatch &b : mesh.batches) {
 		const auto &chosen = images[b.material];
 		const bool blend = chosen.has_value() || mesh.materials[b.material].alpha < 31;
-		auto &into = byKey_[{blend, chosen ? static_cast<std::int64_t>(*chosen) : -1, door ? static_cast<std::int64_t>(*door) : -1}];
+		auto &into = byKey_[{blend, chosen ? static_cast<std::int64_t>(*chosen) : -1, group ? static_cast<std::int64_t>(*group) : -1}];
 		for (std::uint32_t i = b.first; i < b.first + b.count; ++i) {
 			const std::uint32_t v = mesh.indices[i];
 			into.push_back(base + v);
@@ -169,10 +169,10 @@ ZoneScene ZoneBuilder::finish() {
 	for (const auto &[key, indices] : byKey_) {
 		const auto first = static_cast<std::uint32_t>(out.indices.size());
 		out.indices.insert(out.indices.end(), indices.begin(), indices.end());
-		const auto [blend, image, door] = key;
+		const auto [blend, image, group] = key;
 		out.batches.push_back({first, static_cast<std::uint32_t>(indices.size()),
 							   image < 0 ? std::nullopt : std::optional(static_cast<std::uint32_t>(image)), blend,
-							   door < 0 ? std::nullopt : std::optional(static_cast<std::uint32_t>(door))});
+							   group < 0 ? std::nullopt : std::optional(static_cast<std::uint32_t>(group))});
 	}
 	constexpr float big = std::numeric_limits<float>::max();
 	out.low = {big, big, big};
@@ -436,6 +436,46 @@ Result<ZoneScene> loadZone(const rom::Image &image, const fs::Tree &tree, cache:
 
 Result<Character> loadCharacter(const fs::Tree &tree, cache::Store *store, std::uint32_t textures, std::uint32_t model) {
 	return loadCharacter(tree, store, kCharacters, textures, model);
+}
+
+Result<ZoneScene> loadPosedModel(const fs::Tree &tree, cache::Store *store, const std::string &archive,
+								 std::uint32_t model, std::optional<std::uint32_t> animation) {
+	auto modelBytes = tree.member(archive, model);
+	if (!modelBytes) {
+		return std::unexpected(modelBytes.error());
+	}
+	auto mesh = meshOf(store, *modelBytes, false);
+	if (!mesh) {
+		return std::unexpected(Error{"model " + std::to_string(model) + ": " + mesh.error().message});
+	}
+	Set set;
+	if (auto read = readSet(set, std::vector<std::uint8_t>(modelBytes->begin(), modelBytes->end())); !read) {
+		return std::unexpected(Error{"model " + std::to_string(model) + "'s textures: " + read.error().message});
+	}
+	std::vector<std::uint8_t> animationBytes;
+	std::optional<formats::JointAnimation> joints;
+	if (animation) {
+		auto bytes = tree.member(archive, *animation);
+		if (!bytes) {
+			return std::unexpected(bytes.error());
+		}
+		animationBytes.assign(bytes->begin(), bytes->end());
+		auto read = formats::JointAnimation::readFile(animationBytes);
+		if (!read) {
+			return std::unexpected(Error{"animation " + std::to_string(*animation) + ": " + read.error().message});
+		}
+		joints = std::move(*read);
+	}
+	const formats::TextureSet *sets[] = {&*set.set};
+	const std::string sources[] = {set.source};
+	ZoneBuilder builder(store);
+	const std::uint32_t frames = joints ? joints->frames() : 1;
+	for (std::uint32_t k = 0; k < frames; ++k) {
+		if (auto added = builder.add(*mesh, {0, 0, 0}, sets, sources, joints ? &*joints : nullptr, k, k); !added) {
+			return std::unexpected(added.error());
+		}
+	}
+	return builder.finish();
 }
 
 Result<Character> loadCharacter(const fs::Tree &tree, cache::Store *store, const std::string &archive,

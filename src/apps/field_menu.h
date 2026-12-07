@@ -47,11 +47,12 @@ inline constexpr std::uint16_t kMenuCursor = 0x11F;
 [[nodiscard]] render::Picture menuWindow(const MenuArt &art, std::uint32_t columns, std::uint32_t rows);
 
 // The YES/NO menu: its window 6 x 4 tiles at tile (25, 13), so its picture 64 x 48 at (192, 96); YES at the window's
-// (8, 0), NO at (8, 16), the cursor at (0, 16 x cursor). `yes` and `no` are the entries' character codes.
+// (8, 0), NO at (8, 16), the cursor at (0, 16 x cursor). `yes` and `no` are the entries' character codes. Another
+// screen's window may be narrower (`columns`).
 inline constexpr std::array<std::int32_t, 2> kYesNoAt{192, 96};
 [[nodiscard]] render::Picture yesNoPicture(const MenuArt &art, const formats::Font &font,
 										   const std::vector<std::uint16_t> &yes, const std::vector<std::uint16_t> &no,
-										   std::uint8_t cursor);
+										   std::uint8_t cursor, std::uint32_t columns = 6);
 
 // The field menu (X; field-menus.md, Field menu): bank 367's entries, which the game lists in this order, from those
 // it shows: Retire, Chat, Pokédex, Pokémon, Bag, the player (buffer 0, the player's name), Save, Options, Exit.
