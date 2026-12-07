@@ -391,6 +391,14 @@ in the code (0x0224A724). Status words
 Onix (95), Snorlax (143) and Bibarel (400), whose bytes read 45, 25 and 127, b was 0x7FFF, 0x6BC9 and 0xA3D6, as the
 rule gives from those bytes. The Master Ball's b of 0x4103 fits a = 1; the explainer reads a ball rate of 0 for it (the byte before the rate table), and the result forced to a catch after the shakes (`guess` for how 0 becomes 0x4103).
 
+**The field's generator** (`confirmed`). The throw's picture draws twice from the field's generator (0x021BFB14,
+[rng.md](rng.md)), not the battle's: returns to 0x022377A3, then 0x02236FA3, as the throw starts. A throw that does
+not catch draws once more (0x022377A3) when the Pokémon breaks free. A write hook on the field generator in six runs
+from `balls-wild-interp.dst`: Poké Balls caught after 4 shakes and failed after 0, 2 and 3 drew 2, 3, 3 and 3; a
+Master Ball (caught after failing its first shake) and an Ultra Ball at 1 HP (no shake draw) drew 2; each draw was the
+generator's next value. A turn with a move drew none. The explainer read the same two calls. The engine makes these
+draws in `sim::wild::choose`.
+
 **The catch.** The game adds the wild Pokémon to the end of the party after the Pokédex page and the nickname
 question (No at (128, 140)). In the run that caught Starly at 6 of 13 HP (after a Tackle), the party's third entry
 held species 396, HP 6 of 13, the wild battler's personality, IVs and PP, the player's trainer id (0xC8CE7175),

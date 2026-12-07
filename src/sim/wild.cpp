@@ -361,6 +361,15 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 		next.fighting = choice.member;
 		next.participants = static_cast<std::uint8_t>(next.participants | 1u << choice.member);
 	}
+	if (turn->thrown) {
+		// The throw's picture draws from the field's generator, and once more when the Pokémon breaks free (battle.md,
+		// Catching).
+		next.field.next();
+		next.field.next();
+		if (!turn->thrown->caught) {
+			next.field.next();
+		}
+	}
 	if (turn->enemySwitched) {
 		next.enemyMember = *turn->enemySwitched;
 		next.participants = static_cast<std::uint8_t>(1u << next.fighting);

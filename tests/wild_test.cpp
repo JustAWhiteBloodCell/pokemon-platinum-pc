@@ -417,6 +417,10 @@ void catching() {
 			break;
 	}
 	PT_CHECK(!poke.battle && poke.last == wild::Outcome::Caught && poke.bag[2][0].count == 30 - thrown);
+	Lcg field = s.field;  // two draws a throw, one more each time the Pokémon broke free
+	for (int i = 0; i < 2 * thrown + (thrown - 1); ++i)
+		field.next();
+	PT_CHECK(poke.field == field);
 
 	wild::State master = s;
 	const Battler foe = s.battle->battlers[1];

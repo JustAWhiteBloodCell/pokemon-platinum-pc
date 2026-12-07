@@ -113,7 +113,8 @@ struct Choice {
 // (battle::gain), in Turn::gains, the fighter's also in Turn::gain; a beaten trainer pays its prize (battle::prize, in
 // Turn::prize; money stops at 999,999). When a trainer's Pokémon faints and the trainer has
 // one more, the gains are given, the fighter's battler takes them, and the next member comes in (battle::sendIn).
-// An Item takes one from the bag and plays it (usable says which); a ball that catches ends the battle with Caught,
+// An Item takes one from the bag and plays it (usable says which), with a ball's draws from the field's generator;
+// a ball that catches ends the battle with Caught,
 // and the wild Pokémon joins the party (catch), its gains none.
 // Refused: anything but a Switch while waiting, a trainer's Pokémon fainting with more than one left (which comes
 // next is not known, O44), and whatever battle::step refuses. On an error the state is unchanged.
