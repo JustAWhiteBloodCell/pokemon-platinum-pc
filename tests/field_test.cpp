@@ -345,27 +345,26 @@ void settlesTheTalker() {
 		PT_CHECK(!r.world.place(moved, scripts).has_value() && scripts.placements.empty());
 	}
 	// 100 (tools/harness/script_add.py): a person from the first template with the id, a copy beside one present, at
-	// a tile 390 moved the template to only when the move came first; none for an id with no template or with its flag
-	// set; it fails beside a person of the id hidden by a script.
+	// a tile 390 moved the template to and with a movement 392 gave it, only when the change came first; none for an
+	// id with no template or with its flag set.
 	{
 		auto more = r.state;
-		scripts.additions = {{4, 0}, {4, 1}, {77, 1}};
-		scripts.templateMoves = {{4, 20, 9}};
+		scripts.additions = {{4, 0}, {4, 2}, {77, 2}};
+		scripts.templateMoves = {{4, 20, 9}, {4, 0, 0, script::TemplateMove::What::Movement, 15}};
 		PT_CHECK(r.world.place(more, scripts).has_value() && scripts.additions.empty());
 		PT_CHECK(more.people.size() == r.state.people.size() + 2);
 		const sim::Person &copy = more.people[more.people.size() - 2], &moved = more.people.back();
 		PT_CHECK(copy.id == 4 && copy.index == 0 && copy.x == 7 && copy.z == 7 && copy.facing == Facing::Left);
-		PT_CHECK(moved.id == 4 && moved.x == 20 && moved.z == 9 && moved.y == fx(8));
-		PT_CHECK((more.templates == std::vector<script::TemplateMove>{{4, 20, 9}}));
+		PT_CHECK(copy.movement == 9);
+		PT_CHECK(moved.id == 4 && moved.x == 20 && moved.z == 9 && moved.y == fx(8) && moved.movement == 15);
+		PT_CHECK((more.templates ==
+				  std::vector<script::TemplateMove>{{4, 20, 9}, {4, 0, 0, script::TemplateMove::What::Movement, 15}}));
+		PT_CHECK(sim::load(sim::save(more)) == more);
 		auto flagged = r.state;
 		PT_CHECK(script::setFlag(scripts, 20, true));
 		scripts.additions = {{9, 0}};
 		PT_CHECK(r.world.place(flagged, scripts).has_value() && flagged.people == r.state.people);
 		PT_CHECK(script::setFlag(scripts, 20, false));
-		auto hid = r.state;
-		hid.people[0].hidden = true;
-		scripts.additions = {{4, 0}};
-		PT_CHECK(!r.world.place(hid, scripts).has_value());
 	}
 	// 190: the player goes to the zone's tile at once, standing and facing as asked; the new zone's people are placed
 	// and the old zone's template moves and warp changes are dropped.

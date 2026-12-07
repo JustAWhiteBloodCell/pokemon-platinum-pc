@@ -224,24 +224,24 @@ pointer, `likely`, not run).
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
 Variables and flags, and 34, 20, 21, 44, 48, 49, 52, 75, 76, 77, 78, 79, 94, 95, 96, 97, 100, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 55, 56, 3, 53, 57, 58, 59, 62, 64, 65, 66, 67, 105, 188, 189, 190, 203, 204,
-228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 327, 328, 333, 334, 347, 390, 391, 410, 438, 445, 461, 513, 523, 566, 568, 571, 645, 672, 674, 685, 702, 812, 813, 814, 824 and 825. Run from a fresh state
+228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 327, 328, 333, 334, 347, 390, 391, 392, 410, 438, 445, 461, 505, 513, 523, 566, 568, 571, 645, 672, 674, 685, 702, 812, 813, 814, 824 and 825. Run from a fresh state
 for up to 64 frames, with each movement counted done at once, each sound, fade, count down (3) and healing machine (571) over at once, each battle won at once, each shop closed at once, each warp (190) made at once, A pressed each step (so YES
-at every 62, and the first option of every choice menu), no Pokémon in the party, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, none of 702's saved counts, the field generator at 0, the clock at 12 o'clock, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 2,974 end,
-695 stop at a command with no meaning yet (203 different commands), 1 at a 56 with no board, 394 at a
+at every 62, and the first option of every choice menu), no Pokémon in the party, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, none of 702's saved counts, the field generator at 0, the clock at 12 o'clock, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 2,975 end,
+694 stop at a command with no meaning yet (202 different commands), 1 at a 56 with no board, 394 at a
 230 whose trainer has no line of that kind (the pass starts the trainers' shared routine with every trainer's number;
 trainers without such a line have scripts of their own, `guess`), 4 at movement actions 71 and 41, 1 at a 94 on object 0xF2, 1 at a 233 whose number names a trainer
 past the archive (event number 3927), 4 at a 568 of kind 6 or 9 (O60), and 5 still run (A at every choice menu). The commands that stop the most entries:
 
 | Command | Entries stopped |
 |---|---|
-| 505 | 21 |
+| 393 | 23 |
+| 45 | 19 |
 | 411 | 18 |
-| 81 | 17 |
 
 Most of the entries 101 held stopped at 674, 828, 679, 210 and 461 in turn, and now end. So do the 284 entries 566
 and then 34 held. The 29 that stopped at 813, and then the 27 of
 them that stopped at 824, stopped at movement actions 22 and 23 and then
-391, movement action 70, 814 and 825; they now end. The 22 that stopped at 390 now stop at later commands, and the 19 that stopped at 702 stop at 438. The 20 that stopped at 645 now end. Of the 28 that stopped at 438, 9 now end and the others stop at later commands. Of the 19 that stopped at 100, 6 now end, and of the 18 that stopped at 190, 14.
+391, movement action 70, 814 and 825; they now end. The 22 that stopped at 390 now stop at later commands, and the 19 that stopped at 702 stop at 438. The 20 that stopped at 645 now end. Of the 28 that stopped at 438, 9 now end and the others stop at later commands. Of the 19 that stopped at 100, 6 now end, and of the 18 that stopped at 190, 14. Those that stopped at 505 and 392 now stop at later commands, mostly 45 and 393.
 
 `script_test` prints the full list.
 
@@ -562,23 +562,23 @@ clear) takes the id (+8), the template's tile x in +0x4C, +0x58 and +0x64 and z 
 - `100 0` twice places two;
 - with her template's flag (+8) set as a flag, or its script at 0xFFFF, or with id 0x7E, nothing is placed;
 - the script goes on in the same frame.
-With bit 0x02000000 set in her record, the explainer read that 100 takes her record back instead of a new one; the
-harness placed a new one and left her bit set, so what that case does is not known (O69). The engine asks the field
-(`ScriptState::additions`, each after the 390 moves asked before it), and `FieldWorld::place` adds the person as the
-zone's entry places them, at the tile of a 390 move of that template; it fails beside a person of the id hidden by
-a script (O69).
+A record already in use is taken back instead only when it has status bit 0x02000000, the id at +8 and the zone at
++0x1C: the bit is cleared, +0xC becomes the zone, +0x20 the template's script and +0x1C its flag, and the person does
+not move (run on her record with +0x1C 0x19C and +0xC 0x19D; with +0x1C 0x19D a new record was taken). The
+explainer's reading (`likely`): a template whose script is 0xFFFF sets that state on a person of another zone that
+crosses into the map, which the engine does not model (O69). The engine asks the field (`ScriptState::additions`,
+each after the 390 and 392 changes asked before it), and `FieldWorld::place` adds the person as the zone's entry
+places them, with the tile and movement of those changes to that template.
 
-**Command 190** (`confirmed` by `tools/harness/script_warp.py`, from the mother's script: `190 zone unused x z
-facing` and a cry; the explainer named the routine). Five values (a variable works in their place): a zone, one that
-is read and not used, a tile x, a tile z and a facing. The player goes to the zone, on that tile and facing that
-way: the field system's location record (+0x1C: the zone at +0, tile x at +8, z at +0xC) and the player's record
-(+0x64, +0x6C, +0x28) hold them. Run to the zone the house's warp 0 leads to (411) at (5, 6) facing 3, with the
-unused operand 0 and 77, and through variables, and to the house's own zone (412). The script goes on after the warp,
-73 frames after 190 to 411 and 68 to 412; over eight zones the wait was 68 to 146 frames, longer for the outdoor
-zones, so it holds the game's fade and map load. The explainer's reading (`likely`): the map change reads the new
-zone's events, so 390 and 645 changes are dropped. The engine asks the field (`ScriptState::warpTo`) and waits
-(`Until::Warp`); `FieldWorld::place` makes the warp at once, as the engine makes a walked warp, and the script goes on
-at the next step (O70).
+**Command 392** (`confirmed` by `tools/harness/script_add.py`, from the mother's script: `392 0 0x0F`, `100 0` and a
+cry; the explainer named the routine). Two values (a variable works in their place): a local id and a movement code.
+It writes the code to +4 of the first person template with that id, like 390; the person already placed keeps their
+own (record +0x14 stays), and the person 100 places from the template has +0x14 0x0F. The script goes on in the same
+frame. The engine keeps it with 390's moves (`ScriptState::templateMoves`, `FieldState::templates`).
+
+**Command 505** (`confirmed` by `tools/harness/script_nothing.py`). One value (a variable works in its place), read
+and not used: with 0, 0x1234 and 0x8004, the saved flags and variables do not change, 0x8004 keeps its value, and the
+script goes on in the same frame.
 
 **Command 438** (`confirmed` by `tools/harness/script_period.py`, from the mother's script: `438 0x8004` and a cry of
 0x8004, with the hour changed before 73 starts; the explainer named the routine, the hour and the table). One

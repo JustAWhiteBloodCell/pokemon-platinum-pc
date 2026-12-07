@@ -107,10 +107,13 @@ struct Placement {
 	bool operator==(const Placement &) const = default;
 };
 
-// Where a person's event template is to put them (command 390), in tiles.
+// A change to a person's event template: its tile (command 390) or its movement code (command 392).
 struct TemplateMove {
+	enum class What : std::uint8_t { Tile = 0, Movement = 1 };
 	std::uint16_t id = 0;
-	std::uint16_t x = 0, z = 0;
+	std::uint16_t x = 0, z = 0;  // the tile, for Tile
+	What what = What::Tile;
+	std::uint16_t movement = 0;  // for Movement
 	bool operator==(const TemplateMove &) const = default;
 };
 

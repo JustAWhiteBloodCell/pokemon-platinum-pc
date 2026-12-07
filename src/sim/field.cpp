@@ -16,7 +16,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'F', 'S'};
-constexpr std::uint32_t kVersion = 10;
+constexpr std::uint32_t kVersion = 11;
 // The player's local id: the first record, before the people's (game-scripts.md, 685).
 constexpr std::uint16_t kPlayerId = 255;
 // The player's part, then a count of people, each kPersonSize bytes, then the checksum.
@@ -233,6 +233,8 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 		put(out, t.id, 2);
 		put(out, t.x, 2);
 		put(out, t.z, 2);
+		put(out, static_cast<std::uint8_t>(t.what), 1);
+		put(out, t.movement, 2);
 	}
 	put(out, s.warps.size(), 2);
 	for (const script::WarpChange &w : s.warps) {
@@ -346,7 +348,7 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 		return fail("the field state ends before its templates");
 	}
 	const auto templates = get(bytes, at, 2);
-	if (!fits(6 * templates)) {
+	if (!fits(9 * templates)) {
 		return fail("the field state's templates run past its end");
 	}
 	for (std::uint64_t i = 0; i < templates; ++i) {
@@ -354,8 +356,14 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 		t.id = static_cast<std::uint16_t>(get(bytes, at, 2));
 		t.x = static_cast<std::uint16_t>(get(bytes, at, 2));
 		t.z = static_cast<std::uint16_t>(get(bytes, at, 2));
-		if (std::ranges::any_of(s.templates, [&](const script::TemplateMove &o) { return o.id == t.id; })) {
-			return fail("the field state moves one template twice");
+		const auto what = get(bytes, at, 1);
+		t.movement = static_cast<std::uint16_t>(get(bytes, at, 2));
+		if (what > 1) {
+			return fail("the field state has a bad template change");
+		}
+		t.what = static_cast<script::TemplateMove::What>(what);
+		if (std::ranges::any_of(s.templates, [&](const script::TemplateMove &o) { return o.id == t.id && o.what == t.what; })) {
+			return fail("the field state changes one template twice the same way");
 		}
 		s.templates.push_back(t);
 	}
@@ -740,7 +748,8 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 			if (first(m.id, false) == events->end()) {
 				return;  // the game changes nothing for an id with no template
 			}
-			const auto kept = std::ranges::find_if(state.templates, [&](const script::TemplateMove &o) { return o.id == m.id; });
+			const auto kept = std::ranges::find_if(state.templates,
+												   [&](const script::TemplateMove &o) { return o.id == m.id && o.what == m.what; });
 			if (kept == state.templates.end()) {
 				state.templates.push_back(m);
 			} else {
@@ -757,15 +766,20 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 			if (e == events->end()) {
 				continue;
 			}
-			if (std::ranges::any_of(state.people, [&](const Person &p) { return p.id == a.id && p.hidden; })) {
-				return fail(std::format("100 on id {}: bringing back a hidden person is not known (O69)", a.id));
-			}
 			formats::Person from = *e;
-			const auto moved = std::ranges::find_if(state.templates, [&](const script::TemplateMove &o) { return o.id == a.id; });
-			// 390 moved the first template with the id, which may be one 100 does not take.
-			if (moved != state.templates.end() && first(a.id, false) == e) {
-				from.x = moved->x;
-				from.z = moved->z;
+			// 390 and 392 changed the first template with the id, which may be one 100 does not take.
+			if (first(a.id, false) == e) {
+				for (const script::TemplateMove &t : state.templates) {
+					if (t.id != a.id) {
+						continue;
+					}
+					if (t.what == script::TemplateMove::What::Tile) {
+						from.x = t.x;
+						from.z = t.z;
+					} else {
+						from.movement = t.movement;
+					}
+				}
 			}
 			auto p = personOf(state.zone, static_cast<std::size_t>(e - events->begin()), from, scripts);
 			if (!p) {

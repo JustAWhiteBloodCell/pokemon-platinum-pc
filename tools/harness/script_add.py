@@ -10,7 +10,11 @@ cry comes:
 - `100 0` twice: two such records;
 - her template's flag (+8) set to 0x100 with flag 0x100 set: no record taken; with the flag clear: one;
 - her template's script (+0xA) at 0xFFFF: no record taken; id 0x7E: no record taken;
-- her record's status bit 0x02000000 set: no record taken, the bit is cleared, and she does not move;
+- her record's status bit 0x02000000 set with +0x1C the zone (0x19C) and +0xC another zone: no record taken; the bit
+  is cleared, +0xC becomes the zone, +0x20 her template's script and +0x1C its flag, and she does not move;
+- the same with +0x1C another zone (0x19D): a record taken;
+- `392 0 0x0F` then `100 0`: her template's +4 becomes 0x0F, her record's +0x14 stays, and the record taken has
+  +0x14 0x0F;
 - the cry comes in the frame of the last 100.
 About 2 min. usage: run.sh script_add.py ROM
 """
@@ -27,7 +31,7 @@ FLAGS = sc.BLOCK + 0x240
 HIDDEN = 0x02000000
 
 
-def added(nds: Nds, patch: bytes, template=(), flag=None, her_status=0) -> tuple:
+def added(nds: Nds, patch: bytes, template=(), flag=None, her_status=0, her_words=()) -> tuple:
     """After `patch` and a cry: the records free before and in use after, each as (index, id, tiles x at +0x4C,
     +0x58, +0x64, z at +0x54, +0x60, +0x6C, +0x70, +0x78, facing, status & 0x5); her status and tile (x, z) before and
     after; her template's tile; and the frames from the last command to the cry."""
@@ -41,10 +45,10 @@ def added(nds: Nds, patch: bytes, template=(), flag=None, her_status=0) -> tuple
     def record(i):
         at = sc.PLAYER_RECORD + RECORD * i
         return (i, nds.u32(at + 8), *(nds.u32(at + o) for o in (0x4C, 0x58, 0x64, 0x54, 0x60, 0x6C, 0x70, 0x78, 0x28)),
-                nds.u32(at) & 0x5)
+                nds.u32(at) & 0x5, nds.u32(at + 0x14))
 
     def her():
-        return nds.u32(sc.HER_RECORD), nds.u32(sc.HER_RECORD + 0x64), nds.u32(sc.HER_RECORD + 0x6C)
+        return tuple(nds.u32(sc.HER_RECORD + o) for o in (0, 0x64, 0x6C, 0xC, 0x14, 0x1C, 0x20))
 
     def on73(addr, size):
         events = nds.u32(nds.u32(nds.u32(nds.register("r0") + FIELD) + 0x14) + 0x14)
@@ -55,6 +59,8 @@ def added(nds: Nds, patch: bytes, template=(), flag=None, her_status=0) -> tuple
             nds.write(at, bytes([(nds.read(at, 1)[0] & ~1) | flag]))
         if her_status:
             nds.w32(sc.HER_RECORD, nds.u32(sc.HER_RECORD) | her_status)
+        for offset, value in her_words:
+            nds.w32(sc.HER_RECORD + offset, value)
         seen.append(([i for i in range(RECORDS) if not status(i) & 1], her(),
                      (nds.u16(events + 0x18), nds.u16(events + 0x1A))))
         nds.write(nds.u32(nds.register("r0") + 8) + 2, patch + words(76, 25, 0, 2))
@@ -97,18 +103,18 @@ def main() -> int:
         print(f"{'ok  ' if ok else 'FAIL'} {name}: {got}", flush=True)
 
     def placed_at(record, x, z):
-        _, who, *tiles, px, pz, _, bits = record
+        _, who, *tiles, px, pz, _, bits, _ = record
         return who == 0 and tiles == [x, x, x, z, z, z] and px == (x << 16) + 0x8000 and pz == (z << 16) + 0x8000 \
             and bits == 0x5
 
     got = added(nds, words(100, 0))
     taken, before, after, (x, z), frames = got
-    facing_ok = len(taken) == 1 and taken[0][-2] == 1
-    check("100 0", len(taken) == 1 and placed_at(taken[0], x, z) and facing_ok and before == after and frames == 0,
+    facing_ok = len(taken) == 1 and taken[0][10] == 1
+    check("100 0", len(taken) == 1 and placed_at(taken[0], x, z) and facing_ok and before[:3] == after[:3] and frames == 0,
           got)
     got = added(nds, words(390, 0, 6, 7) + words(100, 0))
     taken, before, after, _, frames = got
-    check("390 0 6 7, then 100 0", len(taken) == 1 and placed_at(taken[0], 6, 7) and before == after and frames == 0,
+    check("390 0 6 7, then 100 0", len(taken) == 1 and placed_at(taken[0], 6, 7) and before[:3] == after[:3] and frames == 0,
           got)
     got = added(nds, words(100, 0) + words(100, 0))
     check("100 0 twice", len(got[0]) == 2 and all(placed_at(r, x, z) for r in got[0]) and got[4] == 0, got)
@@ -120,10 +126,17 @@ def main() -> int:
     check("her script 0xFFFF", got[0] == [] and got[4] == 0, got)
     got = added(nds, words(100, 0x7E))
     check("id 0x7E", got[0] == [] and got[4] == 0, got)
-    got = added(nds, words(100, 0), her_status=HIDDEN)
+    got = added(nds, words(100, 0), her_status=HIDDEN, her_words=((0x1C, 0x19C), (0xC, 0x19D)))
     taken, before, after, _, frames = got
-    ok = taken == [] and before[0] & HIDDEN and not after[0] & HIDDEN and before[1:] == after[1:] and frames == 0
-    check("her record hidden", bool(ok), got)
+    ok = (taken == [] and before[0] & HIDDEN and after[0] == before[0] & ~HIDDEN and after[1:3] == before[1:3]
+          and after[3] == 0x19C and after[5] == 0 and after[6] == 1 and frames == 0)
+    check("her record taken back", bool(ok), got)
+    got = added(nds, words(100, 0), her_status=HIDDEN, her_words=((0x1C, 0x19D),))
+    check("her record of another zone", len(got[0]) == 1, got)
+    got = added(nds, words(392, 0, 0x0F) + words(100, 0))
+    taken, before, after, _, frames = got
+    check("392 0 0x0F, then 100 0", len(taken) == 1 and taken[0][-1] == 0x0F and after[4] == before[4] and frames == 0,
+          got)
     return 1 if failed else 0
 
 
