@@ -1075,6 +1075,18 @@ void FieldWorld::follow(FieldState &state, script::ScriptState &scripts) const {
 		}
 	}
 	scripts.removed.clear();
+	// 109's codes (game-scripts.md, Command 109): codes 14-17 also face the person up, down, left or right at once.
+	for (const script::MovementSet &set : scripts.movementSets) {
+		const auto who =
+			std::ranges::find_if(state.people, [&](const Person &p) { return p.id == set.id && !p.hidden; });
+		if (who != state.people.end()) {
+			who->movement = set.code;
+			if (set.code >= 14 && set.code <= 17) {
+				who->facing = static_cast<Facing>(set.code - 14);
+			}
+		}
+	}
+	scripts.movementSets.clear();
 	// 824's lift (game-scripts.md, Command 824): person 0xF's height by their tile x, in tiles.
 	if (std::exchange(scripts.lift, false)) {
 		constexpr std::uint16_t lifted = 0xF;

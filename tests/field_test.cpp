@@ -318,6 +318,13 @@ void settlesTheTalker() {
 	scripts.settleTalker = true;
 	r.world.follow(r.state, scripts);
 	PT_CHECK(r.state.people[0].movement == 2 && !scripts.settleTalker);
+	// 109: the code goes to the person with the id; 14-17 also face them (tools/harness/script_movetype.py).
+	r.state.people[0].facing = Facing::Down;
+	scripts.movementSets = {{r.state.people[0].id, 16}, {r.state.people[1].id, 48}, {0x7777, 15}};
+	const auto other = r.state.people[1].facing;
+	r.world.follow(r.state, scripts);
+	PT_CHECK(r.state.people[0].movement == 16 && r.state.people[0].facing == Facing::Left);
+	PT_CHECK(r.state.people[1].movement == 48 && r.state.people[1].facing == other && scripts.movementSets.empty());
 	// 58, 59: the player turns as a sign is left.
 	scripts.turnPlayer = 3;
 	r.world.follow(r.state, scripts);

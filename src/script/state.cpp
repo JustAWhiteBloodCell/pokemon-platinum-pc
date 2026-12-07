@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 51;
+constexpr std::uint32_t kVersion = 52;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -160,6 +160,11 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.removed.size(), 4);
 	for (const std::uint16_t id : s.removed) {
 		put(out, id, 2);
+	}
+	put(out, s.movementSets.size(), 4);
+	for (const MovementSet &m : s.movementSets) {
+		put(out, m.id, 2);
+		put(out, m.code, 2);
 	}
 	put(out, s.placements.size(), 4);
 	for (const Placement &pl : s.placements) {
@@ -413,6 +418,16 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	}
 	for (std::uint64_t i = 0; i < removed && !r.past; ++i) {
 		s.removed.push_back(static_cast<std::uint16_t>(r.get(2)));
+	}
+	const auto sets = r.get(4);
+	if (sets > kMostSounds) {
+		return fail(std::format("the script state has {} movement changes", sets));
+	}
+	for (std::uint64_t i = 0; i < sets && !r.past; ++i) {
+		MovementSet m;
+		m.id = static_cast<std::uint16_t>(r.get(2));
+		m.code = static_cast<std::uint16_t>(r.get(2));
+		s.movementSets.push_back(m);
 	}
 	const auto placements = r.get(4);
 	if (placements > kMostSounds) {

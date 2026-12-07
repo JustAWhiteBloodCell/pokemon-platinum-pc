@@ -156,6 +156,13 @@ struct WarpMove {
 	bool operator==(const WarpMove &) const = default;
 };
 
+// A person's new movement code, asked by 109 (game-scripts.md, Command 109).
+struct MovementSet {
+	std::uint16_t id = 0;
+	std::uint16_t code = 0;
+	bool operator==(const MovementSet &) const = default;
+};
+
 // A door a script set up with 360 (game-scripts.md, Commands 360-364), by its tag, for 363 and 364 to open and close.
 struct Door {
 	std::uint8_t tag = 0;
@@ -338,6 +345,8 @@ struct ScriptState {
 	std::optional<std::uint32_t> fieldSeed;
 	// Local ids of people 101 removed, for the field to take away.
 	std::vector<std::uint16_t> removed;
+	// 109's changes, in order, for the field to apply.
+	std::vector<MovementSet> movementSets;
 	// Changes to the bag (123, 124), in order, until whoever keeps the bag applies them; the bag's answers see them.
 	std::vector<ItemChange> items;
 	// The message the scripts last asked for (command 44), for the message box to show.
