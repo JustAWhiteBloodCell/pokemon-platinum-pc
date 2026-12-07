@@ -6,16 +6,24 @@ comes without the game and downloads nothing.
 
 ## Status
 
-**Started.** The reverse-engineering harness runs: DeSmuME headless at about 18x real time, with bulk memory traces,
-watchpoints, save states, a fixed clock, and pictures only of the frames asked for. The engine's skeleton runs: a window,
-Vulkan and OpenGL, and pacing at 1x to 10x with every step drawn, showing a test pattern; no game yet. Last updated 2026-12-06.
+**The overworld plays; battles run but are not playable yet.** `pt_play` walks the player around your ROM's
+overworld with the game's timings, people where the game puts them, and talking: their scripts run and the message
+box pages as in the game. It continues from your battery save and runs at up to 10x with every step drawn (Vulkan does
+about 30-40x on the reference VM). Battles and wild encounters run in the engine and match the game turn by turn in
+tests; drawing them, and starting them from grass and trainers, are under way. Last updated 2026-12-06.
 
 | | Part | Now |
 |---|---|---|
-| ✅ | Harness | Headless, deterministic within a CPU mode ([harness](docs/harness.md)) |
-| 🟡 | ROM | Header read ([rom](docs/re/rom.md)) |
-| 🟡 | Engine | Window, renderers, pacing; draws a zone of the overworld from your ROM, with no characters or game rules yet ([architecture](docs/architecture.md), [overworld](docs/design/overworld-view.md)) |
-| ❌ | Everything else | Not started |
+| ✅ | Harness | DeSmuME headless, deterministic within a CPU mode; memory changes prove claims; RNG pinned ([harness](docs/harness.md)) |
+| ✅ | ROM and formats | File system, archives, text, models, textures, 2D graphics, maps, events, scripts, sound, items, moves, species, trainers ([re](docs/re/README.md)) |
+| ✅ | Overworld | Zones drawn through the field camera, loaded ahead; walk, run, turn, bump and warps with the game's timings ([play](docs/design/play.md)) |
+| 🟡 | People and talking | Placed and drawn as the game does; talking runs their scripts, with the game's message box, frame, font and names |
+| 🟡 | Scripts | 1,187 of 4,079 scripts run to their end ([game-scripts](docs/re/game-scripts.md)) |
+| 🟡 | Saves | Your battery save is read (position, flags, variables, party, names); not written ([saves](docs/re/saves.md)) |
+| 🟡 | Battles | Single battles and the enemy's choices match the game over 199 turns; not drawn or started from play yet ([battle](docs/re/battle.md)) |
+| 🟡 | Encounters | The grass rule matches 600 of the game's trials; not yet hooked to a battle ([encounters](docs/re/encounters.md)) |
+| 🟡 | Sound | Sequences play offline (`pt_listen`); no music or effects in play beyond the page sound |
+| ❌ | Not started | Menus (bag, party, Pokédex), writing saves, intro and title, surfing and other field moves |
 
 ## Develop
 
@@ -62,8 +70,9 @@ N and P the next and previous zone):
 flatpak run --filesystem=$PWD --filesystem=/path/to/your.nds:ro --device=dri --socket=wayland --socket=fallback-x11 --share=ipc --command=build/bench/pt_zone org.freedesktop.Sdk//26.08 --rom /path/to/your.nds --zone 3
 ```
 
-Play: walk the player around your ROM's overworld (docs/design/play.md). Your controls as in `pt_view`; warps change
-zones; `--zone N` and `--at X,Z` choose where to start:
+Play: walk the player around your ROM's overworld and talk to people (docs/design/play.md). Your controls as in
+`pt_view`, Confirm talks; warps change zones. `--save FILE` continues from your battery save (the 512 KB chip image, or a
+DeSmuME `.dsv`; add `--filesystem=FILE:ro` to the command); otherwise `--zone N` and `--at X,Z` choose where to start:
 
 ```bash
 flatpak run --filesystem=$PWD --filesystem=/path/to/your.nds:ro --device=dri --socket=wayland --socket=fallback-x11 --share=ipc --command=build/bench/pt_play org.freedesktop.Sdk//26.08 --rom /path/to/your.nds
@@ -91,7 +100,8 @@ git config core.hooksPath .githooks
 | [docs/re/](docs/re/README.md) | The game's formats and behaviour, with evidence |
 | [docs/capabilities.md](docs/capabilities.md) | Who works on what |
 
-No game content, disassembly or decompiler output in the repository, and no DeSmuME code in the engine.
+No game content, disassembly or decompiler output in the repository, and no DeSmuME code in the engine. The game's
+code is read only by one isolated session that explains behaviour in prose; every claim rests on a harness run ([CLAUDE.md](CLAUDE.md)).
 Much of the code was written with an AI assistant, Claude.
 
 ## License
