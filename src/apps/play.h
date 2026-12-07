@@ -323,6 +323,18 @@ inline constexpr const char *kBreakArchive = "graphic/hiden_effect.narc";
 inline constexpr std::uint16_t kBreakFirstStep = 5;
 [[nodiscard]] std::optional<std::size_t> breakFrame(std::uint16_t elapsed, std::size_t frames);
 
+// The surfing player (docs/design/field-moves.md, Surf): the boy's seated look, the model of what he rides, how high
+// the seated player and his ride stand over the water `frames` steps in, and how high a hop lifts the player on its
+// `frame`th frame.
+inline constexpr std::uint16_t kSurfLook = 178;
+inline constexpr const char *kSurfArchive = "data/mmodel/fldeff.narc";
+inline constexpr std::uint32_t kSurfRide = 81;
+// The seated look is drawn this much lower than the rise, and the ride this far south of the player.
+inline constexpr float kSurfSeat = 8;
+inline constexpr float kSurfRideSouth = 4;
+[[nodiscard]] float surfRise(std::uint64_t frames);
+[[nodiscard]] float hopHeight(std::uint16_t frame);
+
 // The player's place in model units (a tile is 16), from sim::position.
 std::array<float, 3> focusOf(const sim::FieldState &state);
 std::array<float, 3> focusOf(const sim::Person &person);
@@ -434,6 +446,7 @@ private:
 	rom::Result<std::vector<Frame>> framesOfGroups(const assets::ZoneScene &scene);
 	// Draws the break shown, loading its frames the first time a kind is shown.
 	rom::Result<void> drawBreak(const sim::FieldState &state);
+	rom::Result<void> drawSurf(const sim::FieldState &state);
 	// A board is a model even when it is one quad (looks 183 and 209).
 	rom::Result<Frame> frameOf(const assets::ZoneScene &scene, bool board = false);
 	// Draws an uploaded scene from now on, and lets go of textures nothing holds.
@@ -502,6 +515,10 @@ private:
 	std::optional<script::Break> shownBreak_;
 	std::map<std::uint8_t, std::vector<Frame>> breakFrames_;  // by kind
 	std::array<float, 3> breakCamera_{};  // the camera's offset breakFrames_ face
+	std::optional<std::vector<Frame>> surfRide_;  // loaded when first needed
+	// Where the ride is: on the faced water through the hop onto it, under the player while surfing, left behind
+	// through the hop to the bank.
+	std::optional<std::array<float, 3>> rideAt_;
 };
 
 }  // namespace pt::apps

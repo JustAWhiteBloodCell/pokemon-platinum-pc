@@ -80,6 +80,21 @@ The sounds, 1611 for Cut and 1610 for the others, are the explainer's reading (`
 
 ## Surfing
 
-By the explainer's reading (`likely`, not run): the player's look is 178 for the boy and 179 for the girl. The
-Pokémon under the player is a field-effect model (resource 0x21), placed from the player's position with an offset,
-and both bob together between 1 and 4 units in steps of 0.25, a period of 24 frames.
+`confirmed` by `tools/harness/surf_draw.py` (from the test-bed script: Surf's cut-in, the player warped onto Twinleaf's
+pond bank facing down, then `192 0`; the player's record read every frame from 192's, frame 0):
+
+- the hop starts at frame 127. Along z the player's place (+0x78, 20.12) grows by 2 units every second frame from
+  127, 16 units by 141. Its height (+0x80) is 8, 11, 12, 11, 9 and 6 units, two frames each from 127, then 0;
+- the look (+0x10) becomes 178 at frame 143, the boy's seated look;
+- from 144 the record's +0x8C goes from 8 units up to 11 and back down, a quarter unit every second frame, a cycle of
+  48 frames, without end.
+
+By the game's pictures (`likely`, frames 118-175 of the same run, looked at): the Pokémon the player rides shows on
+the faced water from the hop's start, and the player hops onto it. Its model is member 81 of `data/mmodel/fldeff.narc`
+(named `sea_ride`); drawn by the engine it matches the game's dark shape by eye. Where it sits was fitted by eye to the
+game's frame 175, facing down: its centre at the rise (+0x8C) above the water and 4 units south of the player, turned
+half round from its rest, and the seated look 8 units lower than the rise (`guess` for the other facings). The game
+also draws a reflection of the player and the ride on the water.
+
+By the explainer's reading (`likely`, not run): the girl's seated look is 179. The ride is a field-effect model
+(resource 0x21) placed from the player's position with an offset, and both bob together, between 1 and 4 units.

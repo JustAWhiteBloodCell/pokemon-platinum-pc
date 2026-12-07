@@ -1,5 +1,5 @@
-// 670's break (docs/design/field-moves.md, Break): which posed frame shows when, and, with the player's ROM, the
-// posed models of both kinds.
+// 670's break and the surfing player (docs/design/field-moves.md, Break and Surf): which posed frame shows when, how
+// high the surfer is drawn, and, with the player's ROM, the posed models of both breaks and the surfer's ride.
 
 #include <cstdio>
 #include <cstdlib>
@@ -17,6 +17,15 @@ void timing() {
 	// tools/harness/break_check.py: the pictures change on odd frames from 5, frame 1 first, frame 43 last at 89.
 	PT_CHECK(apps::breakFrame(5, 44) == 1u && apps::breakFrame(6, 44) == 1u && apps::breakFrame(7, 44) == 2u);
 	PT_CHECK(apps::breakFrame(89, 44) == 43u && apps::breakFrame(90, 44) == 43u && !apps::breakFrame(91, 44));
+}
+
+void surfing() {
+	// tools/harness/surf_draw.py: 8 units, a quarter more every second frame to 11, back down, 48 frames a cycle.
+	PT_CHECK(apps::surfRise(0) == 8 && apps::surfRise(1) == 8 && apps::surfRise(2) == 8.25f && apps::surfRise(24) == 11);
+	PT_CHECK(apps::surfRise(26) == 10.75f && apps::surfRise(46) == 8.25f && apps::surfRise(48) == 8 && apps::surfRise(72) == 11);
+	// Two frames at each height from the hop's first, then 0.
+	PT_CHECK(apps::hopHeight(1) == 8 && apps::hopHeight(2) == 8 && apps::hopHeight(3) == 11 && apps::hopHeight(5) == 12);
+	PT_CHECK(apps::hopHeight(11) == 6 && apps::hopHeight(12) == 6 && apps::hopHeight(13) == 0 && apps::hopHeight(16) == 0);
 }
 
 void playersRom() {
@@ -46,12 +55,15 @@ void playersRom() {
 		for (const std::string &note : scene->notes)
 			std::printf("model %u: %s\n", model, note.c_str());
 	}
+	auto ride = assets::loadPosedModel(tree, nullptr, apps::kSurfArchive, apps::kSurfRide);
+	PT_CHECK(ride.has_value() && !ride->batches.empty() && ride->notes.empty());
 }
 
 }  // namespace
 
 int main() {
 	timing();
+	surfing();
 	playersRom();
 	return test::finish("field_effect_test");
 }

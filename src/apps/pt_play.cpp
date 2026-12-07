@@ -3,7 +3,7 @@
 // the field camera, which follows them; warps change zones.
 //
 // usage: pt_play [--rom ROM] [--save FILE] [--new-game] [--name NAME] [--rival NAME] [--girl] [--zone N] [--at X,Z] [--look N] [--rules FOLDER] [--api vulkan|opengl] [--mode accurate|enhanced]
-//                [--speed N] [--steps N] [--tour] [--picture OUT.ppm [--talk] [--facing up|down|left|right] [--break K,F[,L]] [--message B,M,P [--buffer N=C,C...]]] [--bench SECONDS [--frame N] [--scale N] [--pace N] [--load-now]]
+//                [--speed N] [--steps N] [--tour] [--picture OUT.ppm [--talk] [--facing up|down|left|right] [--break K,F[,L]] [--surf N] [--message B,M,P [--buffer N=C,C...]]] [--bench SECONDS [--frame N] [--scale N] [--pace N] [--load-now]]
 //                [--software] [--hp-drain game|fast] [--hp-drain-ms N] [--mute]
 //   --rom       the player's ROM; PT_ROM by default
 //   The window opens on the title, then the main menu: CONTINUE starts from --save's file, NEW GAME plays Rowan's
@@ -339,6 +339,7 @@ int main(int argc, char **argv) {
 	std::string romPath = std::getenv("PT_ROM") != nullptr ? std::getenv("PT_ROM") : "";
 	std::string picture, savePath;
 	std::optional<script::Break> breakShown;
+	std::optional<std::uint64_t> surfShown;  // the picture's player surfing, this many steps in
 	std::optional<std::uint16_t> breakLast;
 	std::vector<std::uint16_t> newName, newRival;
 	bool newGame = false, girl = false, placed = false, lookGiven = false;
@@ -440,6 +441,8 @@ int main(int argc, char **argv) {
 			if (second != std::string::npos) {
 				breakLast = static_cast<std::uint16_t>(std::strtoul(value.substr(second + 1).c_str(), nullptr, 10));
 			}
+		} else if (arg == "--surf") {
+			surfShown = std::strtoull(value.c_str(), nullptr, 10);
 		} else if (arg == "--message") {
 			std::array<std::uint16_t, 3> asked{};
 			std::size_t at = 0;
@@ -643,7 +646,12 @@ int main(int argc, char **argv) {
 					return fail(stepped.error().message);
 				}
 				const auto t1 = Clock::now();
-				auto scene = (*drawing)->at((*game)->state(), kAspect, (*game)->box());
+				sim::FieldState shownState = (*game)->state();
+			if (surfShown) {
+				shownState.ride = sim::Ride::Surf;
+				shownState.frames = *surfShown;
+			}
+			auto scene = (*drawing)->at(shownState, kAspect, (*game)->box());
 				if (!scene) {
 					return fail(scene.error().message);
 				}
@@ -713,7 +721,12 @@ int main(int argc, char **argv) {
 				breakShown->elapsed = shown;
 			}
 			(*drawing)->showBreak(breakShown);
-			auto scene = (*drawing)->at((*game)->state(), kAspect, (*game)->box());
+			sim::FieldState shownState = (*game)->state();
+			if (surfShown) {
+				shownState.ride = sim::Ride::Surf;
+				shownState.frames = *surfShown;
+			}
+			auto scene = (*drawing)->at(shownState, kAspect, (*game)->box());
 			if (!scene) {
 				return fail(scene.error().message);
 			}

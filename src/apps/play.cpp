@@ -1379,6 +1379,14 @@ rom::Result<std::unique_ptr<PlayDrawing>> PlayDrawing::create(render::Renderer &
 		}
 		out->characters_[boySaving] = std::move(*savingFrames);
 		out->savingLook_ = boySaving;
+		const auto seated = out->looks_.find(kSurfLook);
+		auto surfing = seated != out->looks_.end() ? assets::loadLook(tree, store, seated->second, out->models_)
+												   : std::unexpected(Error{"no look 178 in the look table"});
+		auto surfingFrames = surfing ? out->framesOf(*surfing) : std::unexpected(surfing.error());
+		if (!surfingFrames || surfingFrames->empty()) {
+			return std::unexpected(Error{"the surfing look: " + (surfingFrames ? std::string("no frames") : surfingFrames.error().message)});
+		}
+		out->characters_[kSurfLook] = std::move(*surfingFrames);
 	}
 	return out;
 }
@@ -1500,6 +1508,72 @@ rom::Result<void> PlayDrawing::drawBreak(const sim::FieldState &state) {
 	const auto base = static_cast<std::uint32_t>(vertices_.size());
 	const auto first = static_cast<std::uint32_t>(indices_.size());
 	for (render::Vertex v : pose.vertices) {
+		for (std::size_t k = 0; k < 3; ++k) {
+			v.position[k] += at[k];
+		}
+		vertices_.push_back(v);
+	}
+	for (const std::uint32_t i : pose.indices) {
+		indices_.push_back(base + i);
+	}
+	for (const Frame::Part &part : pose.parts) {
+		batches_.push_back({first + part.first, part.count, {part.texture.get(), part.blend ? render::Blend::Mix : render::Blend::None}});
+	}
+	return {};
+}
+
+float surfRise(std::uint64_t frames) {
+	// 8 units, then a quarter unit every other frame up to 11 and back down.
+	const auto step = static_cast<float>((frames / 2) % 24);
+	return step <= 12 ? 8 + step / 4 : 11 - (step - 12) / 4;
+}
+
+float hopHeight(std::uint16_t frame) {
+	static constexpr float heights[] = {8, 11, 12, 11, 9, 6};
+	const std::size_t pair = frame == 0 ? 0 : (frame - 1u) / 2u;  // frame 1 is the hop's first
+	return pair < std::size(heights) ? heights[pair] : 0;
+}
+
+rom::Result<void> PlayDrawing::drawSurf(const sim::FieldState &state) {
+	if (state.ride != sim::Ride::Surf) {
+		rideAt_.reset();
+		return {};
+	}
+	const bool hopping = state.motion == sim::Motion::Hop;
+	if (!hopping) {
+		rideAt_ = focusOf(state);
+	} else if (!rideAt_) {
+		const std::array<std::array<float, 2>, 4> faced{{{0, -16}, {0, 16}, {-16, 0}, {16, 0}}};
+		const auto &step = faced[static_cast<std::size_t>(state.facing) & 3];
+		auto at = focusOf(state);
+		at[0] += step[0];
+		at[2] += step[1];
+		rideAt_ = at;
+	}
+	if (!surfRide_) {
+		auto scene = assets::loadPosedModel(tree_, store_, kSurfArchive, kSurfRide);
+		if (!scene) {
+			return std::unexpected(Error{std::string("the surfing ride: ") + scene.error().message});
+		}
+		auto frames = framesOfGroups(*scene);
+		if (!frames || frames->empty()) {
+			return std::unexpected(frames ? Error{"the surfing ride has no frame"} : frames.error());
+		}
+		surfRide_ = std::move(*frames);
+	}
+	auto at = *rideAt_;
+	at[1] += surfRise(state.frames);
+	at[2] += kSurfRideSouth;
+	// The model at rest faces up (-z); turned so that it faces the player's way.
+	static constexpr std::array<std::array<float, 2>, 4> ways{{{0, -1}, {0, 1}, {-1, 0}, {1, 0}}};
+	const auto [fx, fz] = ways[static_cast<std::size_t>(state.facing) & 3];
+	const Frame &pose = surfRide_->front();
+	const auto base = static_cast<std::uint32_t>(vertices_.size());
+	const auto first = static_cast<std::uint32_t>(indices_.size());
+	for (render::Vertex v : pose.vertices) {
+		const float x = v.position[0], z = v.position[2];
+		v.position[0] = -x * fz - z * fx;
+		v.position[2] = x * fx - z * fz;
 		for (std::size_t k = 0; k < 3; ++k) {
 			v.position[k] += at[k];
 		}
@@ -1902,7 +1976,7 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 	const std::array<float, 3> up{0, o[2] / length, -o[1] / length};
 	const float distance = std::hypot(o[0], o[1], o[2]);
 	const std::array<float, 3> toward{o[0] / distance, o[1] / distance, o[2] / distance};
-	const auto draw = [&](std::uint16_t look, const auto &s) {
+	const auto draw = [&](std::uint16_t look, const auto &s, float lift = 0) {
 		const auto found = characters_.find(look);
 		if (found == characters_.end() || found->second.empty()) {
 			return;
@@ -1910,6 +1984,7 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 		const std::vector<Frame> &frames = found->second;
 		const Frame &frame = frames[std::min(characterFrame(s, frames.size()), frames.size() - 1)];
 		auto feet = focusOf(s);
+		feet[1] += lift;
 		if (frame.billboard) {
 			feet[2] += kBillboardForward;
 			for (std::size_t i = 0; i < 3; ++i) {
@@ -1941,7 +2016,16 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 			draw(person.look, person);
 		}
 	}
-	draw(saving_ && savingLook_ ? *savingLook_ : playerLook_, state);
+	if (auto drawn = drawSurf(state); !drawn) {
+		return std::unexpected(drawn.error());
+	}
+	if (state.motion == sim::Motion::Hop) {
+		draw(playerLook_, state, hopHeight(state.frame));
+	} else if (state.ride == sim::Ride::Surf && characters_.contains(kSurfLook)) {
+		draw(kSurfLook, state, surfRise(state.frames) - kSurfSeat);
+	} else {
+		draw(saving_ && savingLook_ ? *savingLook_ : playerLook_, state);
+	}
 	// A door a script animates: its still copy is hidden and its pose drawn. The animation steps every other frame
 	// (O79), held on its last frame.
 	for (std::size_t i = 0; i < zoneBatches_; ++i) {

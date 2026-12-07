@@ -29,7 +29,7 @@ boulders work in the engine, but play cannot start them yet. The Pokédex is not
 | 🟡 | Title and new game | Title, main menu, Rowan's talk, naming screens and a new game's save; talk unanimated ([intro](docs/design/intro.md)) |
 | 🟡 | Saves | Read and written as the game does ([saves](docs/re/saves.md)) |
 | 🟡 | Sound | Music and sound effects; no cries yet ([play audio](docs/design/play-audio.md)) |
-| 🟡 | Field moves | Surf, Rock Climb, Waterfall and Strength work in the engine; play cannot start them yet; cut-in and break drawn ([field moves](docs/design/field-moves.md)) |
+| 🟡 | Field moves | Surf, Rock Climb, Waterfall and Strength work in the engine; play cannot start them yet; cut-in, break and surfing player drawn ([field moves](docs/design/field-moves.md)) |
 | ❌ | Not started | Pokédex, trainer card, options |
 
 ## Play
