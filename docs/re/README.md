@@ -14,6 +14,21 @@ game text or asset bytes. Addresses, field layouts and constants are fine.
 A claim about a file format can also be `confirmed` by a checker in `tools/re/` that tests it on every such file of
 the ROM. Say that it is static.
 
+## Asking the explainer
+
+One session, the explainer, may read the game's code with disassembly tools, isolated from the rest. Its tools,
+databases and notes stay in `~/pt-explainer/`, outside every checkout; it commits nothing and holds no capability.
+
+- **Ask** it a behaviour question by message: "which model does the game load for look 93, and from where?". Say
+  what the harness has already shown.
+- **It answers** in plain prose: which routine (by address) does it, what it reads (addresses, fields, tables), what
+  it decides and on what, what it writes, and a harness experiment that would prove it. No instruction listings, no
+  pseudocode, no code-shaped text, no names invented for a routine's locals.
+- **The asker proves it** in the harness by changing memory, as in step 3 above. Until then the claim is `guess`
+  (or `likely` when the explainer read it directly); the write-up cites the harness run, and the explainer only as
+  where to look. Do not paste or paraphrase an answer into the repository: write what the run showed.
+- Engine code is still written from the spec in `docs/re/`, never from an answer.
+
 ## Randomness in runs
 
 Behaviour runs pin the game's RNG: once its state is located ([rng.md](rng.md)), a run writes a chosen state before the

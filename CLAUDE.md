@@ -13,6 +13,11 @@ RE workflow: [docs/re/README.md](docs/re/README.md). Harness: [docs/harness.md](
 2. **No decompiler or disassembly output in this repository, verbatim or reworded**, and nothing copied from
    community decompilations of the game. RE produces a written spec in `docs/re/` (layouts, constants, observed
    behaviour) in our own words. Engine code is written from the spec. Do not port a routine line by line.
+   **Reading the game's code** (disassembly, decompilers) happens only in the isolated explainer session, which works
+   in `~/pt-explainer/`, outside every checkout, and never commits. It answers other sessions' questions in plain prose
+   about behaviour: what is read, decided and written, with addresses, layouts and constants. It never sends listings,
+   pseudocode or code-shaped text. Its answers say where to look and are at most `likely`; the spec is written from the
+   harness run that confirms them. How: [docs/re/README.md](docs/re/README.md).
 3. **No DeSmuME code in the engine.** DeSmuME is GPL-2.0-or-later and lives only in the harness, built in `.harness/`.
 4. **Every RE claim carries evidence**: how it was observed, and a confidence of `confirmed`, `likely` or `guess`.
    Confirmed means a harness run reproduces it (usually by changing memory and seeing the predicted effect), or for
