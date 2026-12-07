@@ -181,7 +181,7 @@ render::Picture messagePicture(const formats::Message &message, std::uint16_t pa
 			++line;
 		} else if (t.kind == formats::Token::Kind::Character && t.code >= 1 && t.code <= font.glyphs.size() && line < 2) {
 			const std::size_t g = t.code - 1u;
-			const std::int64_t top = 6 + line * 18;
+			const std::int64_t top = 10 + line * 16;  // the game's lines start 10 rows into its box, 16 apart
 			for (int gy = 0; gy < formats::Font::cell; ++gy) {
 				for (int gx = 0; gx < formats::Font::cell; ++gx) {
 					const std::uint8_t v = font.glyphs[g][static_cast<std::size_t>(gy * formats::Font::cell + gx)];

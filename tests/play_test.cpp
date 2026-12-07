@@ -250,8 +250,8 @@ void messageBox() {
 	const std::array<std::uint8_t, 3> paper{248, 248, 248}, ink{80, 80, 88};
 	const render::Picture first = apps::messagePicture(two, 0, font), second = apps::messagePicture(two, 1, font);
 	PT_CHECK(first.extent == apps::kMessageBox && first.rgba.size() == std::size_t{first.extent.width} * first.extent.height * 4);
-	PT_CHECK(pixel(first, 8, 6) == ink && pixel(first, 9, 24) == ink && pixel(first, 9, 6) == paper);  // 1, then 2 below
-	PT_CHECK(pixel(second, 10, 6) == ink && pixel(second, 8, 6) == paper && pixel(second, 9, 24) == paper);  // 3 alone
+	PT_CHECK(pixel(first, 8, 10) == ink && pixel(first, 9, 26) == ink && pixel(first, 9, 10) == paper);  // 1, then 2 below
+	PT_CHECK(pixel(second, 10, 10) == ink && pixel(second, 8, 10) == paper && pixel(second, 9, 26) == paper);  // 3 alone
 	PT_CHECK(pixel(first, 0, 0) != paper && pixel(first, 4, 4) == paper);  // the box's edge
 }
 
@@ -305,6 +305,16 @@ void talking(const rom::Image &image, apps::PlayOptions options) {
 	}
 	if (auto game = begin(412, 4, 7)) {
 		apps::Game &g = **game;
+		// Her first message, bank 555's message 0, has the game's 4 pages (tools/harness/message_pages.py).
+		const fs::Tree tree(image);
+		auto banks = tree.archive("msgdata/pl_msg.narc");
+		auto fonts = tree.archive("graphic/pl_font.narc");
+		auto fontFile = fonts ? fonts->member(0) : std::unexpected(fonts.error());
+		auto font = fontFile ? formats::readFont(*fontFile) : std::unexpected(fontFile.error());
+		auto bankFile = banks ? banks->member(555) : std::unexpected(banks.error());
+		auto bank = font && bankFile ? formats::readBank(*bankFile, font->glyphs.size()) : std::unexpected(rom::Error{"no bank"});
+		PT_CHECK(g.scripts().contexts.size() == 1 && g.scripts().contexts[0].messages == 555);
+		PT_CHECK(bank && !bank->empty() && apps::pagesOf((*bank)[0]) == 4);
 		for (int k = 0; k < 4; ++k) {
 			PT_CHECK(g.step({}).has_value());
 		}

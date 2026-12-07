@@ -163,8 +163,10 @@ is drawn.
 4. The field's step, which reads no pad while a script runs.
 
 The box (`apps::MessageBox`) is simulation state: the message the scripts show (command 44 sets it, 52 clears it),
-its page and how many it has. Text is out at once (O34). A page ends at the text's waits for a new box or a scroll
-(0x25BC, 0x25BD), two lines a page, which is a guess (O35). `PlayDrawing` draws the page in the ROM's font on a
+its page and how many it has. Text is out at once (O34). A page ends at the text's waits for a new box (0x25BC), two lines a
+page (`confirmed`, `tools/harness/message_pages.py`: the friend's mother's message 0, bank 555, is 4 pages of 2, 1,
+2 and 2 lines in the game, the box closing on the press after the last, as `pagesOf` splits it; the lines start 10
+rows into the box, 16 apart). A wait to scroll (0x25BD) is taken as a new page, a guess (O35). `PlayDrawing` draws the page in the ROM's font on a
 box of our own at the bottom of the screen, a textured quad placed through the inverse of the field's view.
 
 A script that stops on a command with no meaning yet drops every running script, so the player is not held for

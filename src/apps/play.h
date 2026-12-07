@@ -47,8 +47,8 @@ struct PlayOptions {
 [[nodiscard]] rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options);
 
 // The message box as the simulation sees it (play.md, Talking): the message the scripts asked for, its page and how
-// many it has. Text is out at once (O34); a page ends at a wait for a new box or a scroll (text.md; that the game
-// pages there is a guess, O35), and a press of Confirm on any but the last turns the page instead of reaching the
+// many it has. Text is out at once (O34); a page ends at a wait for a new box (confirmed, play.md) or a scroll (a
+// guess, O35), and a press of Confirm on any but the last turns the page instead of reaching the
 // scripts.
 struct MessageBox {
 	std::optional<script::Message> shown;
