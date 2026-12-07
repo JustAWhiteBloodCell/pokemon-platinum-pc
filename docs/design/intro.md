@@ -27,7 +27,9 @@ key, the current one underlined; BACK and OK are written in the font's capitals.
 or around the whole item on the button row.
 
 Controls ([controls.md](controls.md)): directions move, Confirm types or uses a button, Cancel deletes, Menu puts the
-cursor on OK (the DS's START), Item shows the next page (SELECT). The rules are the game's (re/intro.md, Cursor and
+cursor on OK (the DS's START), Item shows the next page (SELECT). Letters, digits and space typed on the PC's keyboard
+go in as the keys with those codes would ([text.md](../re/text.md)), wherever the cursor is; signs come from the grid.
+While the screen is open, keys that type a character (and Space) are not bound to actions. The rules are the game's (re/intro.md, Cursor and
 keys), and the test (`tests/naming_screen_test.cpp`) steps the sequences the harness recorded.
 
 ## Checked
@@ -37,10 +39,10 @@ keys), and the test (`tests/naming_screen_test.cpp`) steps the sequences the har
   which the engine does not draw. `naming_screen_test` checks that the screen's bottom rows are that picture.
 - The keys: the test reads them from the ROM and checks the capitals, small letters and digits; the harness checker
   finds each page's rows in the game's live grid.
-- Not checked: the windowed flow from NEW GAME through both screens into the bedroom, by hand or by a run.
+- Not checked: the windowed flow from NEW GAME through both screens into the bedroom, and typing through SDL's text
+  input, by hand or by a run.
 
 ## Not done
 
-OK with no name stays on the screen: the game's given names are not picked (O82). Held keys do not repeat. Typing
-letters on the PC's keyboard is not offered. The two sprites beside the prompt, the player's or rival's picture and
+OK with no name stays on the screen: the game's given names are not picked (O82). Held keys do not repeat. The two sprites beside the prompt, the player's or rival's picture and
 the game's tab art are not drawn.

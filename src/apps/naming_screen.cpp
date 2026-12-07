@@ -165,6 +165,33 @@ void stepNaming(NamingScreen &s, input::Actions pressed, const NamingKeys &keys)
 	}
 }
 
+std::optional<std::uint16_t> typedCode(char32_t c) {
+	if (c >= U'A' && c <= U'Z') {
+		return static_cast<std::uint16_t>(0x12B + (c - U'A'));
+	}
+	if (c >= U'a' && c <= U'z') {
+		return static_cast<std::uint16_t>(0x145 + (c - U'a'));
+	}
+	if (c >= U'0' && c <= U'9') {
+		return static_cast<std::uint16_t>(0x121 + (c - U'0'));
+	}
+	if (c == U' ') {
+		return std::uint16_t{0x1DE};
+	}
+	return std::nullopt;
+}
+
+void typeNaming(NamingScreen &s, std::uint16_t code) {
+	if (s.done || s.name.size() >= kNameLength) {
+		return;
+	}
+	s.cursorShown = true;
+	s.name.push_back(code);
+	if (s.name.size() == kNameLength) {
+		putOk(s);
+	}
+}
+
 rom::Result<NamingArt> readNamingArt(const fs::Tree &tree) {
 	auto menu = readMenuArt(tree);
 	auto box = readMessageArt(tree);

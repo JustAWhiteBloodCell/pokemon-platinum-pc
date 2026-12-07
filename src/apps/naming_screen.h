@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "apps/field_menu.h"
@@ -50,6 +51,12 @@ struct NamingScreen {
 // button; Cancel deletes the last letter; Menu puts the cursor on OK (the DS's START); Item shows the next page (the
 // DS's SELECT). The first press only shows the cursor. OK with no name stays: the game's default names are not drawn.
 void stepNaming(NamingScreen &screen, input::Actions pressed, const NamingKeys &keys);
+
+// The code a typed character gives: capitals, small letters and digits as the font has them (docs/re/text.md), and the
+// space key's 0x1DE; none for others, which the keys still give.
+[[nodiscard]] std::optional<std::uint16_t> typedCode(char32_t c);
+// A letter typed on the PC's keyboard (intro.md, Our screen): as the key with that code, wherever the cursor is.
+void typeNaming(NamingScreen &screen, std::uint16_t code);
 
 struct NamingArt {
 	MenuArt menu;

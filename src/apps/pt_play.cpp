@@ -44,6 +44,7 @@
 #include <algorithm>
 #include <bit>
 #include <deque>
+#include <functional>
 #include <span>
 #include <chrono>
 #include <thread>
@@ -177,10 +178,11 @@ struct TitleChoice {
 };
 
 // A screen of pictures in the window: `step` runs once a DS frame with the presses since the last and says whether
-// the screen is done; `picture` draws it. Returns false when the player quits.
+// the screen is done; `picture` draws it. With `typed`, typing goes to it and the keys that type (one character, or
+// Space) are not the controls'. Returns false when the player quits.
 template <class Step, class Draw>
 rom::Result<bool> runScreen(platform::Window &window, input::Controls &controls, const render::Settings &settings,
-							Step step, Draw picture) {
+							Step step, Draw picture, const std::function<void(std::string_view)> &typed = {}) {
 	auto renderer = render::Renderer::create(window.device(), settings);
 	if (!renderer) {
 		return std::unexpected(rom::Error{renderer.error().message});
@@ -199,8 +201,13 @@ rom::Result<bool> runScreen(platform::Window &window, input::Controls &controls,
 			if (event.kind == platform::Event::Kind::Quit) {
 				return false;
 			}
+			const bool key = event.kind == platform::Event::Kind::KeyDown || event.kind == platform::Event::Kind::KeyUp;
 			if (event.kind == platform::Event::Kind::FocusLost) {
 				controls.releaseAll();
+			} else if (event.kind == platform::Event::Kind::Text && typed) {
+				typed(event.key);
+			} else if (typed && key && (event.key.size() == 1 || event.key == "Space")) {
+				continue;
 			} else if (const auto change = platform::change(event)) {
 				controls.apply(*change);
 			}
@@ -287,21 +294,31 @@ rom::Result<std::optional<Names>> runNaming(platform::Window &window, input::Con
 		return std::unexpected(art.error());
 	}
 	Names names{{}, {}, 0};
+	window.setTextInput(true);
 	for (const bool rival : {false, true}) {
 		apps::NamingScreen screen;
+		std::string pending;  // typed since the last frame
 		auto ran = runScreen(
 			window, controls, settings,
 			[&](input::Actions pressed) {
 				++names.frames;
+				for (const char c : std::exchange(pending, {})) {
+					if (const auto code = apps::typedCode(static_cast<unsigned char>(c))) {
+						apps::typeNaming(screen, *code);
+					}
+				}
 				apps::stepNaming(screen, pressed, art->keys);
 				return screen.done;
 			},
-			[&] { return apps::namingPicture(*art, screen, rival); });
+			[&] { return apps::namingPicture(*art, screen, rival); },
+			[&](std::string_view text) { pending += text; });
 		if (!ran || !*ran) {
+			window.setTextInput(false);
 			return ran ? rom::Result<std::optional<Names>>(std::nullopt) : std::unexpected(ran.error());
 		}
 		(rival ? names.rival : names.player) = std::move(screen.name);
 	}
+	window.setTextInput(false);
 	return names;
 }
 

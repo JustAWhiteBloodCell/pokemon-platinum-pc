@@ -52,6 +52,14 @@ std::expected<void, Error> Window::present(render::Renderer &renderer) { return 
 
 void Window::setTitle(const std::string &title) { SDL_SetWindowTitle(presenter_->window(), title.c_str()); }
 
+void Window::setTextInput(bool on) {
+	if (on) {
+		SDL_StartTextInput(presenter_->window());
+	} else {
+		SDL_StopTextInput(presenter_->window());
+	}
+}
+
 namespace {
 
 // The names input::Control uses, in SDL's order of buttons and axes.
@@ -84,6 +92,9 @@ std::vector<Event> Window::events() {
 			out.push_back({event.type == SDL_EVENT_KEY_DOWN ? Event::Kind::KeyDown : Event::Kind::KeyUp,
 						   SDL_GetScancodeName(event.key.scancode),
 						   event.key.repeat});
+			break;
+		case SDL_EVENT_TEXT_INPUT:
+			out.push_back({Event::Kind::Text, event.text.text, false});
 			break;
 		case SDL_EVENT_MOUSE_BUTTON_DOWN:
 		case SDL_EVENT_MOUSE_BUTTON_UP:
@@ -136,6 +147,7 @@ std::optional<input::Change> change(const Event &event) {
 		return input::Change{{Device::Axis, event.key, 0}, event.value};
 	case Event::Kind::Quit:
 	case Event::Kind::FocusLost:
+	case Event::Kind::Text:
 		break;
 	}
 	return std::nullopt;

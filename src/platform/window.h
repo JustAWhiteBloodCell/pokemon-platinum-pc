@@ -19,10 +19,11 @@ class Presenter;
 
 // What the player did, as the window saw it.
 struct Event {
-	enum class Kind { Quit, KeyDown, KeyUp, MouseDown, MouseUp, PadDown, PadUp, PadAxis, FocusLost };
+	enum class Kind { Quit, KeyDown, KeyUp, MouseDown, MouseUp, PadDown, PadUp, PadAxis, FocusLost, Text };
 	Kind kind = Kind::Quit;
 	// What changed. Keys: SDL's name of the key's place, as the US layout has it ("Tab", "F2", "]"). Mouse buttons,
 	// gamepad buttons and axes: the names input::Control uses ("left", "south", "leftx"). Every gamepad counts as one.
+	// Text: what was typed, in UTF-8, while text input is on.
 	std::string key;
 	bool repeat = false;  // a key held down that says so again
 	float value = 0;      // an axis's position, -1 to 1
@@ -47,6 +48,8 @@ public:
 	// that cannot be shown (minimized, resizing) is skipped.
 	[[nodiscard]] std::expected<void, Error> present(render::Renderer &renderer);
 	void setTitle(const std::string &title);
+	// Whether typing gives Text events as well as keys, with the system's keyboard layout and input methods.
+	void setTextInput(bool on);
 	// What happened since the last call.
 	[[nodiscard]] std::vector<Event> events();
 	// Nanoseconds since some point, only ever growing: for pacing what is shown, never read by the simulation.

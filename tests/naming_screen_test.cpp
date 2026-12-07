@@ -117,6 +117,22 @@ void typing() {
 	PT_CHECK(full.done);
 }
 
+// Letters typed on the PC's keyboard: the font's codes, wherever the cursor is; others give none.
+void typed() {
+	const auto k = numbered();
+	PT_CHECK(apps::typedCode(U'A') == 0x12B && apps::typedCode(U'z') == 0x145 + 25 && apps::typedCode(U'7') == 0x128);
+	PT_CHECK(apps::typedCode(U' ') == 0x1DE && !apps::typedCode(U'!') && !apps::typedCode(U'\u00E9'));
+	apps::NamingScreen s;
+	apps::typeNaming(s, 0x12B);
+	PT_CHECK(s.cursorShown && s.name.size() == 1 && at(s) == std::pair(0, 1));
+	for (int i = 0; i < 7; ++i) {
+		apps::typeNaming(s, 0x12C);
+	}
+	PT_CHECK(s.name.size() == 7 && s.name.back() == 0x12C && at(s) == std::pair(12, 0));
+	press(s, k, {Action::Confirm});
+	PT_CHECK(s.done);
+}
+
 void reader() {
 	test::Blob arm9(0x3000, 0);
 	const std::uint32_t ram = 0x020F0000;
@@ -186,6 +202,7 @@ void playersRom() {
 int main() {
 	cursor();
 	typing();
+	typed();
 	reader();
 	playersRom();
 	return test::finish("naming_screen_test");
