@@ -542,6 +542,7 @@ struct ScriptState {
 	// The running shoes (save section 6 + 0x8E), which 346 gives and 345 reads (game-scripts.md, Commands 345 and 346;
 	// O80).
 	bool runningShoes = false;
+	bool dexGiven = false;
 	// The last volume 643 asked for, until whoever plays sounds takes it (O80).
 	std::optional<SequenceVolume> sequenceVolume;
 	// Save section 12's byte +0x9D, set by 674 with 135 or 136 (game-scripts.md, Command 674); no reader is known.

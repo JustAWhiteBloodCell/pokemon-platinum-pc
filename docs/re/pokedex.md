@@ -47,12 +47,17 @@ shape past 13 (`tests/dex_test.cpp`, synthetic data and the ROM's).
 ## The text
 
 Message banks of `msgdata/pl_msg.narc`, 494 messages each, message *n* species *n*. `likely`: read by decoding the
-letters alone (digits, capitals and small letters at the codes [text.md](text.md) gives) for species 1 and 25; which
-bank the screen shows is not run.
+letters alone (digits, capitals and small letters at the codes [text.md](text.md) gives) for species 1 and 25.
+
+The entry page shows bank 706's entry (`likely`: seen in a harness run from `grass-jit.dst` with the Pokédex given,
+X, A, A on Turtwig; the page's text is message 387 of bank 706, letter for letter as decoded, and not 700's or 699's,
+which differ for that species; no check reads the bank number yet). Its weight text then stands in RAM as message 387 of 707 (equal to 708's
+for it); the entry text itself is not left in RAM to search.
 
 | Banks | Hold |
 |---|---|
-| 698, 699, 700, 706 | Entries in English; 706's differ from 700's for many species, Sinnoh's included (`guess`: 700 is this game's, 706 the older games' for the language page, 698 and 699 unused) |
+| 706 | Entries in English, the ones the page shows |
+| 698, 699, 700 | Entries in English; 698 equals 700; 700 and 699 differ from 706 for many species (`guess`: older or unused) |
 | 701-704 | Entries in French, German, Italian and Spanish |
 | 705 | Entries in Japanese (no letters decode) |
 | 707, 708 | Weight, in pounds, as text; the two differ only for Giratina (707 its Origin Forme, 708 its Altered Forme) |
@@ -104,29 +109,46 @@ Save section 7, 0x324 bytes, at block 0 + 0x1328 (RAM 0x0227F4D8 in the usual st
 | 0 | 4 | 0xBEEFCAFE | `likely`, [saves.md](saves.md) |
 | 4 | 0x40 | Caught bits, species *n* at bit (*n* - 1) mod 8 of byte (*n* - 1) / 8; caught means this bit and the seen bit | `confirmed` (saves.md; and The list: a caught bit alone lists nothing) |
 | 0x44 | 0x40 | Seen bits, the same way | `confirmed`, The list |
-| 0x84, 0xC4 | 0x40 each | Gender of the first and of another seen, a bit per species: 0 male, 1 female; genderless 0 | `likely` |
-| 0x104 | 4 | The first Spinda's personality | `likely` |
-| 0x108, 0x109, 0x320, 0x321 | 1 each | Shellos, Gastrodon, Shaymin, Giratina: bit 0 the first form seen, bit 1 another; 0xFF none | `likely`; 0xFF in the states before any is seen |
-| 0x10A, 0x10B | 1 each | Burmy, Wormadam: three forms of 2 bits in the order seen, 3 none | `likely`; 0xFF before |
-| 0x10C | 28 | Unown's letters in the order seen, 0xFF none | `likely`; 0xFF before |
-| 0x128 + *n* | 1 | Species *n*'s languages caught: bits for Japanese, English, French, German, Italian, Spanish | `likely`; the starter's byte is 2 (English) in the states |
+| 0x84, 0xC4 | 0x40 each | Gender of the first seen, and of another, a bit per species: 0 male, 1 female; genderless 0 | `confirmed`, below |
+| 0x104 | 4 | The first Spinda's personality | `confirmed`, below |
+| 0x108, 0x109, 0x320, 0x321 | 1 each | Shellos, Gastrodon, Shaymin, Giratina: bit 0 the first form seen, bit 1 another; 0xFF in a new save | `confirmed` for Shellos's first form, below; the others `likely` |
+| 0x10A, 0x10B | 1 each | Burmy, Wormadam: three forms of 2 bits in the order seen, 3 none | `confirmed` for Burmy's first form; `likely` |
+| 0x10C | 28 | Unown's letters in the order seen, 0xFF none | `confirmed` for one letter kept once; `likely` |
+| 0x128 + *n* | 1 | Species *n*'s languages caught: bits for the language codes 1 (Japanese), 2 (English), 3 (French), 5 (German), 4 (Italian), 7 (Spanish); other codes none | `confirmed` for English, below; the others `likely` |
 | 0x318 | 1 | The gender page given (script command 556) | `likely` |
 | 0x319 | 1 | The other languages' entries given (command 555) | `likely` |
-| 0x31A | 1 | The player has the Pokédex (command 344 sets it) | `confirmed`: clear, the start menu's first row opens no Pokédex (dex_list.py) |
-| 0x31B | 1 | The national Pokédex (command 557, mode 1) | `confirmed` as The list's national flag |
-| 0x31C | 4 | Rotom's forms seen: six of 3 bits, 7 none | `likely`; 0xFF before |
-| 0x40, 0x80 | top 8 bits of each word | Deoxys's forms seen: four of 4 bits, 0xF none | `likely` |
+| 0x31A | 1 | The player has the Pokédex: 344 sets it, 343 reads it | `confirmed`: dex_records.py; and clear, the start menu's first row opens no Pokédex (dex_list.py) |
+| 0x31B | 1 | The national Pokédex: 557 with mode 1 sets it, with mode 2 reads it | `confirmed`: dex_records.py, and The list |
+| 0x31C | 4 | Rotom's forms seen: six of 3 bits, 7 none | `confirmed` for its first form; `likely` |
+| 0x322 | 2 | Not known; 0 in the states | |
+| Top byte of the words at 0x40 and 0x80 | 1 each | Deoxys's forms seen: four of 4 bits (0x43 low and high, then 0x83), 0xF none | `likely`; 0xFF in the states |
 
-The explainer read the layout and the routines that write it (`likely`): on a species' first sight its gender goes
-into both gender bits, Spinda's personality is kept, and its form is recorded; a later sight of the other gender sets
-the second bit; a catch also sets the language bit. A battle writes its own copy, which goes back to the save at its
-end ([saves.md](saves.md)).
+**The writes.** A sighting: on the species' first, its gender goes into both gender bits, and Spinda's personality is
+kept; on a later one, a gender other than the first bit's goes into the second. Then its form (Unown's letter) is
+recorded: Shellos's kind writes the first form into both bits and another into bit 1; Burmy's, Rotom's and Deoxys's
+kinds put a form not yet held in the first empty slot; Unown's add a letter not yet held. Then the seen bit. A catch
+does the same, then sets its language's bit, the caught bit and the seen bit. `confirmed` by
+`tools/harness/dex_records.py`: Pokémon given by command 150 (which records a catch, [saves.md](saves.md)) with the
+field generator pinned, so their personalities are known; the section afterwards equals what this rule predicts, and
+nothing else in it changes, for Shinx twice (male then female: first bit 0, second 1; female then male: 1 and 0),
+Unown three times with personalities that differ in every byte's low two bits (letter 0 kept once: a given Pokémon's
+form is 0, so the letter is the form, not drawn from the personality), Spinda twice (the first's personality kept),
+Magnemite (genderless: both bits 0), Burmy, Shellos and Rotom (form 0 each), all English. The gender follows the
+species' ratio ([species.md](species.md)): 255 none, 254 female, 0 male, else female when the personality's low byte is
+below it (Shinx, 127, both ways). A second form, the other languages and Deoxys are the explainer's reading (`likely`).
+The battle marks a sighting in its own copy, which goes back to the save at its end ([saves.md](saves.md)).
+
+In the engine: `formats::dex::readRecord` and `writeRecord` read and write the section, refusing another size or a
+missing mark; `sim::dex::see` and `recordCatch` make the writes (`tests/dex_test.cpp`). Play and the battle keep only the
+bits so far (O78).
 
 ## Unlocks and counts
 
+- Script command 344 gives the Pokédex and 557 with mode 1 the national one, also setting bit 1 of section 1's byte
+  0x1D (block 0 + 0x85); 343 and 557 with mode 2 read them. `confirmed` by dex_records.py (game-scripts.md, Commands
+  343 and 344, Command 557). That Sandgem's script file 1064 uses them is the explainer's reading.
+
 `likely`, the explainer's reading, not run:
-- Script command 344 gives the Pokédex (Sandgem's script file 1064); command 557 with mode 1 gives the national one,
-  setting +0x31B and bit 1 of save section 1's byte 0x1D; mode 2 reads +0x31B.
 - The count of seen and caught species shown outside the list: over 1-493 with the national flag, else over the
   species with a regional number.
 - Complete: the regional Pokédex with all 210 seen; the national one with 482 caught, not counting 151, 249-251, 385,
@@ -146,5 +168,5 @@ not read.
 ## Not yet read
 
 - The area data's groups by a harness run, and members 0-4 of `zukan_enc_platinum.narc`.
-- The save's gender, form and language records, and the unlocks and counts, by a harness run.
+- A second form, the other languages and Deoxys's records, and the counts, by a harness run.
 - Which text bank the screen shows, and what the search page offers.

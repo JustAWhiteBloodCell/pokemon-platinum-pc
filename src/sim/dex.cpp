@@ -112,4 +112,106 @@ Result<Listing> list(const formats::dex::Lists &lists, const Bits &seen, const B
 	return out;
 }
 
+namespace {
+
+constexpr std::uint16_t unown = 201, spinda = 327, deoxys = 386, burmy = 412, wormadam = 413, shellos = 422,
+                        gastrodon = 423, rotom = 479, giratina = 487, shaymin = 492;
+
+// Two forms of a bit each: the first seen in both bits, another in the second.
+void twoForms(std::uint8_t &b, std::uint8_t form, bool first) {
+	const auto f = static_cast<std::uint8_t>(form & 1);
+	if (first) {
+		b = static_cast<std::uint8_t>((b & ~3u) | f | f << 1);
+	} else if ((b & 1) == (b >> 1 & 1) && f != (b & 1)) {
+		b = static_cast<std::uint8_t>((b & ~2u) | f << 1);
+	}
+}
+
+// `count` slots of `width` bits from bit 0, all ones empty: the form goes in the first empty one unless a slot holds it.
+template <class T> void slots(T &v, unsigned width, unsigned count, std::uint8_t form) {
+	const auto mask = static_cast<T>((1u << width) - 1);
+	for (unsigned i = 0; i < count; ++i) {
+		const auto slot = static_cast<T>(v >> (i * width) & mask);
+		if (slot == (form & mask)) {
+			return;
+		}
+		if (slot == mask) {
+			v = static_cast<T>((v & ~(mask << (i * width))) | (form & mask) << (i * width));
+			return;
+		}
+	}
+}
+
+void forms(Record &r, const Sighting &s, bool first) {
+	switch (s.species) {
+	case unown:
+		if (std::ranges::find(r.unown, s.form) == r.unown.end()) {
+			if (auto empty = std::ranges::find(r.unown, std::uint8_t{0xFF}); empty != r.unown.end()) {
+				*empty = s.form;
+			}
+		}
+		break;
+	case shellos: twoForms(r.shellos, s.form, first); break;
+	case gastrodon: twoForms(r.gastrodon, s.form, first); break;
+	case shaymin: twoForms(r.shaymin, s.form, first); break;
+	case giratina: twoForms(r.giratina, s.form, first); break;
+	case burmy: slots(r.burmy, 2, 3, s.form); break;
+	case wormadam: slots(r.wormadam, 2, 3, s.form); break;
+	case rotom: slots(r.rotom, 3, 6, s.form); break;
+	case deoxys: {
+		std::uint16_t v = static_cast<std::uint16_t>(r.caught.back() | r.seen.back() << 8);
+		slots(v, 4, 4, s.form);
+		r.caught.back() = static_cast<std::uint8_t>(v);
+		r.seen.back() = static_cast<std::uint8_t>(v >> 8);
+		break;
+	}
+	default: break;
+	}
+}
+
+void sighted(Record &r, const Sighting &s) {
+	const std::uint8_t g = s.gender == 1 ? 1 : 0;
+	const bool first = !marked(r.seen, s.species);
+	if (first) {
+		mark(r.gender, s.species, g);
+		mark(r.otherGender, s.species, g);
+		if (s.species == spinda) {
+			r.spinda = s.personality;
+		}
+	} else if (g != marked(r.gender, s.species)) {
+		mark(r.otherGender, s.species, g);
+	}
+	forms(r, s, first);
+}
+
+}  // namespace
+
+std::uint8_t genderOf(std::uint8_t ratio, std::uint32_t personality) {
+	if (ratio == 255) {
+		return 2;
+	}
+	return ratio == 254 ? 1 : ratio == 0 ? 0 : static_cast<std::uint8_t>((personality & 0xFF) < ratio);
+}
+
+void see(Record &r, const Sighting &s) {
+	if (s.species < 1 || s.species > formats::dex::speciesCount) {
+		return;
+	}
+	sighted(r, s);
+	mark(r.seen, s.species);
+}
+
+void recordCatch(Record &r, const Sighting &s) {
+	if (s.species < 1 || s.species > formats::dex::speciesCount) {
+		return;
+	}
+	sighted(r, s);
+	constexpr std::array<std::uint8_t, 6> codes{1, 2, 3, 5, 4, 7};  // Japanese, English, French, German, Italian, Spanish
+	if (auto at = std::ranges::find(codes, s.language); at != codes.end()) {
+		r.languages[s.species] |= static_cast<std::uint8_t>(1u << (at - codes.begin()));
+	}
+	mark(r.caught, s.species);
+	mark(r.seen, s.species);
+}
+
 }  // namespace pt::sim::dex

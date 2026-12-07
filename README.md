@@ -30,7 +30,7 @@ Climb, Waterfall and Strength, and the party screen uses Flash, Defog, Teleport,
 | 🟡 | Saves | Read and written as the game does ([saves](docs/re/saves.md)) |
 | 🟡 | Sound | Music and sound effects; no cries yet ([play audio](docs/design/play-audio.md)) |
 | 🟡 | Field moves | Surf, Rock Climb, Waterfall, Strength and the party screen's Flash, Defog, Teleport, Dig and Sweet Scent play; not Fly ([field moves](docs/design/field-moves.md)) |
-| 🟡 | Pokédex | What it lists, sorted and filtered as the game does; no screen yet ([pokedex](docs/re/pokedex.md)) |
+| 🟡 | Pokédex | What it lists and records, and its unlocks, as the game does; no screen yet ([pokedex](docs/re/pokedex.md)) |
 | ❌ | Not started | Trainer card, options |
 
 ## Play

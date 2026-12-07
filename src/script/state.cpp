@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 66;
+constexpr std::uint32_t kVersion = 67;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -393,7 +393,7 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 				 (s.saveWritten ? 16 : 0) | (s.profileMark ? 32 : 0),
 		1);
 	put(out, s.section7Mark, 1);
-	put(out, s.runningShoes ? 1 : 0, 1);
+	put(out, (s.runningShoes ? 1 : 0) | (s.dexGiven ? 2 : 0), 1);
 	put(out, s.sequenceVolume ? 1 : 0, 1);
 	put(out, s.sequenceVolume.value_or(SequenceVolume{}).sequence, 2);
 	put(out, s.sequenceVolume.value_or(SequenceVolume{}).volume, 1);
@@ -966,10 +966,11 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	const auto shoes = r.get(1);
 	const auto asked = r.get(1);
 	const SequenceVolume volume{static_cast<std::uint16_t>(r.get(2)), static_cast<std::uint8_t>(r.get(1))};
-	if (shoes > 1 || asked > 1 || volume.volume > maxSequenceVolume || (asked == 0 && volume != SequenceVolume{})) {
+	if (shoes > 3 || asked > 1 || volume.volume > maxSequenceVolume || (asked == 0 && volume != SequenceVolume{})) {
 		return fail("the script state has bad running shoes or a bad volume");
 	}
-	s.runningShoes = shoes == 1;
+	s.runningShoes = (shoes & 1) != 0;
+	s.dexGiven = (shoes & 2) != 0;
 	if (asked == 1) {
 		s.sequenceVolume = volume;
 	}

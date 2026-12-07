@@ -608,6 +608,11 @@ stay. The script goes on in the same frame. 527 reads the slot (by the explainer
 + 0x704). The engine keeps the slot in `ScriptState::specialSlot`, none until 754 writes it, since the save's is not
 read (O73).
 
+**Commands 343 and 344** (`confirmed` by `tools/harness/dex_records.py`, from the test-bed script: 343 into a
+variable, then a cry of it, before and after 344). 344 has no operands and sets the Pokédex section's byte + 0x31A
+(the player has the Pokédex, [pokedex.md](pokedex.md), The save) to 1, and nothing else in block 0; 343 writes that
+byte to its variable: 0, then 1. Each goes on in the same frame. The engine keeps `ScriptState::dexGiven`.
+
 **Commands 345 and 346** (`confirmed` by `tools/harness/script_shoes.py`, from the test-bed script: the case's
 commands, `345 0x8004` and the variable + 16 as a cry, save section 6 read at the cry, and then B and left held while
 the frames to two tiles are counted; the explainer named the routines and the u16). 346 has no operands: the u16 at
@@ -657,8 +662,9 @@ section 7's byte + 0x31B to 1 and bit 0x02 of the profile's byte + 0x1D, the pro
 else in either; the variable stays 0. Mode 2 writes the byte + 0x31B to the variable (0 as found, 5 when set to 5,
 1 after a mode 1). Mode 3 goes to the error routine (0x02022974), which returns, and writes nothing. Section 7 starts
 with the word 0xBEEFCAFE (by the explainer's reading the game checks it, `likely`). The script goes on in the same
-frame. What the mark means is not known. The engine keeps `ScriptState::section7Mark` and `profileMark`; any mode
-but 1 and 2 writes only the 0 (O78).
+frame. The byte is the national Pokédex flag: set, the Pokédex lists the national order
+([pokedex.md](pokedex.md), The list). The engine keeps `ScriptState::section7Mark` and `profileMark`; any mode but 1 and 2
+writes only the 0 (O78).
 
 **Command 302** (`confirmed` by `tools/harness/script_slots.py`, from the test-bed script: `302 X 0x8004` and a cry
 of 0x8004, with 0x8004 at 0x77 first and save section 14 written; the explainer named the routine and the record

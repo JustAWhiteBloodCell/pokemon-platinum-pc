@@ -12,8 +12,8 @@ namespace pt::sim::dex {
 
 using rom::Result;
 
-// The save's seen or caught bits: species n at bit (n - 1) % 8 of byte (n - 1) / 8.
-using Bits = std::array<std::uint8_t, 0x40>;
+using formats::dex::Bits;
+using formats::dex::Record;
 
 [[nodiscard]] bool marked(const Bits &bits, std::uint16_t species);
 void mark(Bits &bits, std::uint16_t species, bool on = true);
@@ -48,5 +48,22 @@ struct Listing {
 // search flag. Refused: a sort or filter number past its lists.
 [[nodiscard]] Result<Listing> list(const formats::dex::Lists &lists, const Bits &seen, const Bits &caught,
                                    bool national, const Search &search, bool searching);
+
+// A Pokémon seen or caught: its gender 0 male, 1 female, 2 none; its form (Unown's letter); its language code.
+struct Sighting {
+	std::uint16_t species = 0;
+	std::uint32_t personality = 0;
+	std::uint8_t gender = 0, form = 0, language = 2;
+	bool operator==(const Sighting &) const = default;
+};
+
+// The gender of a species with this ratio (species.md, gender ratio) and personality.
+[[nodiscard]] std::uint8_t genderOf(std::uint8_t ratio, std::uint32_t personality);
+
+// The records a sighting writes (docs/re/pokedex.md, The save): on the first, the gender into both gender bits and
+// Spinda's personality; later, another gender into the second bit; then the form; then the seen bit. A catch also
+// sets the language's bit and the caught bit. A species outside 1-493 changes nothing.
+void see(Record &r, const Sighting &s);
+void recordCatch(Record &r, const Sighting &s);
 
 }  // namespace pt::sim::dex

@@ -33,6 +33,34 @@ struct Lists {
 // size, a species outside 1-493 or listed twice in one list, a shape past 13.
 Result<Lists> readLists(std::span<const Bytes> members);
 
+// Save section 7, the Pokédex's records (docs/re/pokedex.md, The save). Offsets in the comments are the section's.
+inline constexpr std::size_t recordSize = 0x324;
+inline constexpr std::uint32_t recordMark = 0xBEEFCAFE;
+inline constexpr std::size_t unownLetters = 28, languageBytes = 0x1F0;
+
+// Species n at bit (n - 1) % 8 of byte (n - 1) / 8. The last byte of `caught` and of `seen` holds Deoxys's forms.
+using Bits = std::array<std::uint8_t, 0x40>;
+
+struct Record {
+	Bits caught{}, seen{};                  // +0x04, +0x44; caught counts only with the seen bit
+	Bits gender{}, otherGender{};           // +0x84 the first seen, +0xC4 another; 1 female
+	std::uint32_t spinda = 0;               // +0x104, the first Spinda's personality
+	std::uint8_t shellos = 0xFF, gastrodon = 0xFF;  // +0x108, two forms of a bit each
+	std::uint8_t burmy = 0xFF, wormadam = 0xFF;     // +0x10A, three forms of 2 bits each, 3 none
+	std::array<std::uint8_t, unownLetters> unown{};  // +0x10C, letters in the order seen, 0xFF none
+	std::array<std::uint8_t, languageBytes> languages{};  // +0x128 + species: a bit per language caught
+	std::uint8_t genderPage = 0, foreignEntries = 0, given = 0, national = 0;  // +0x318-0x31B
+	std::uint32_t rotom = 0xFFFFFFFF;               // +0x31C, six forms of 3 bits each, 7 none
+	std::uint8_t shaymin = 0xFF, giratina = 0xFF;   // +0x320, as Shellos
+	std::array<std::uint8_t, 2> rest{};             // +0x322
+	Record();
+	bool operator==(const Record &) const = default;
+};
+
+// Refused: another size, or a first word other than the mark.
+Result<Record> readRecord(Bytes section);
+std::array<std::uint8_t, recordSize> writeRecord(const Record &r);
+
 // shinzukan.narc's member: regional number n's species at n, 1 on; entry 0 is not a number's and is dropped. Refused:
 // an odd size, fewer than two words, a species outside 1-493 or listed twice.
 Result<Species> readRegionalOrder(Bytes data);

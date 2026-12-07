@@ -153,6 +153,70 @@ void listing() {
 	PT_CHECK(b == sim::dex::Bits{} && !sim::dex::marked(b, 0) && !sim::dex::marked(b, 513));
 }
 
+// The section's layout, and the records dex_records.py saw the game write for given Pokémon (each form 0, English),
+// then the rule's other branches.
+void records() {
+	using sim::dex::Sighting;
+	const dex::Record fresh;
+	const auto bytes = dex::writeRecord(fresh);
+	PT_CHECK(bytes[0] == 0xFE && bytes[3] == 0xBE && bytes[0x43] == 0xFF && bytes[0x83] == 0xFF && bytes[0x42] == 0);
+	PT_CHECK(bytes[0x108] == 0xFF && bytes[0x10B] == 0xFF && bytes[0x127] == 0xFF && bytes[0x128] == 0);
+	PT_CHECK(bytes[0x31B] == 0 && bytes[0x31C] == 0xFF && bytes[0x321] == 0xFF && bytes[0x322] == 0);
+	auto back = dex::readRecord(bytes);
+	PT_CHECK(back && *back == fresh);
+	auto changed = bytes;
+	changed[0x31B] = 1;
+	changed[0x200] = 6;
+	auto read = dex::readRecord(changed);
+	PT_CHECK(read && read->national == 1 && read->languages[0xD8] == 6 && dex::writeRecord(*read) == changed);
+	PT_CHECK(!dex::readRecord(rom::Bytes(bytes).first(dex::recordSize - 1)));
+	changed[0] = 0;
+	PT_CHECK(!dex::readRecord(changed));
+
+	PT_CHECK(sim::dex::genderOf(127, 0x7E) == 1 && sim::dex::genderOf(127, 0x7F) == 0 && sim::dex::genderOf(255, 0) == 2);
+	PT_CHECK(sim::dex::genderOf(0, 0) == 0 && sim::dex::genderOf(254, 0xFF) == 1);
+
+	dex::Record r;
+	sim::dex::recordCatch(r, Sighting{403, 1, 0});
+	sim::dex::recordCatch(r, Sighting{403, 2, 1});
+	PT_CHECK(!sim::dex::marked(r.gender, 403) && sim::dex::marked(r.otherGender, 403) && r.languages[403] == 2);
+	PT_CHECK(sim::dex::marked(r.caught, 403) && sim::dex::marked(r.seen, 403));
+	dex::Record f;
+	sim::dex::recordCatch(f, Sighting{403, 1, 1});
+	sim::dex::recordCatch(f, Sighting{403, 2, 0});
+	PT_CHECK(sim::dex::marked(f.gender, 403) && !sim::dex::marked(f.otherGender, 403));
+	for (int i = 0; i < 3; ++i)
+		sim::dex::recordCatch(r, Sighting{201, static_cast<std::uint32_t>(i)});
+	PT_CHECK(r.unown[0] == 0 && r.unown[1] == 0xFF);
+	sim::dex::recordCatch(r, Sighting{327, 0x1234, 1});
+	sim::dex::recordCatch(r, Sighting{327, 0x5678, 1});
+	PT_CHECK(r.spinda == 0x1234);
+	sim::dex::recordCatch(r, Sighting{81, 9, 2});
+	PT_CHECK(!sim::dex::marked(r.gender, 81) && !sim::dex::marked(r.otherGender, 81));
+	for (const std::uint16_t s : {std::uint16_t{412}, std::uint16_t{422}, std::uint16_t{479}})
+		sim::dex::recordCatch(r, Sighting{s});
+	PT_CHECK(r.burmy == 0xFC && r.shellos == 0xFC && r.rotom == 0xFFFFFFF8);
+
+	sim::dex::see(r, Sighting{422, 0, 0, 1});
+	sim::dex::see(r, Sighting{422, 0, 0, 0});
+	sim::dex::see(r, Sighting{412, 0, 1, 1});
+	sim::dex::see(r, Sighting{412, 0, 1, 0});
+	sim::dex::see(r, Sighting{479, 0, 2, 5});
+	sim::dex::see(r, Sighting{201, 0, 2, 7});
+	sim::dex::see(r, Sighting{386, 0, 2, 2});
+	sim::dex::see(r, Sighting{386, 0, 2, 3});
+	sim::dex::see(r, Sighting{487, 0, 2, 1});
+	PT_CHECK(r.shellos == 0xFE && r.burmy == 0xF4 && r.rotom == 0xFFFFFFE8 && r.unown[1] == 7);
+	PT_CHECK(r.caught.back() == 0x32 && r.seen.back() == 0xFF && r.giratina == 0xFF);
+	PT_CHECK(sim::dex::marked(r.seen, 386) && !sim::dex::marked(r.caught, 386) && r.languages[386] == 0);
+	const auto before = r;
+	sim::dex::see(r, Sighting{0});
+	sim::dex::recordCatch(r, Sighting{494});
+	PT_CHECK(r == before);
+	sim::dex::recordCatch(r, Sighting{25, 0, 0, 0, 6});
+	PT_CHECK(r.languages[25] == 0 && sim::dex::marked(r.caught, 25));
+}
+
 // The lists dex_list.py saw the game build: Turtwig, Piplup and Psyduck caught; Chimchar, Starly and Bidoof seen;
 // Shinx's caught bit without its seen bit.
 void romListing(const dex::Lists &l) {
@@ -232,6 +296,7 @@ int main() {
 	lists();
 	regionalOrder();
 	listing();
+	records();
 	playersRom();
 	return test::finish("dex_test");
 }

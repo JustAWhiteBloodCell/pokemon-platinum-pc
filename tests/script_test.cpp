@@ -3167,6 +3167,21 @@ void shoesAndVolume() {
 	PT_CHECK((s.sequenceVolume == script::SequenceVolume{1030, 50}));
 }
 
+// 343 before and after 344, as dex_records.py ran them.
+void dexGiven() {
+	const auto commands = script::Commands::engine();
+	constexpr std::uint16_t readDex = 343, giveDex = 344;
+	Builder f(1);
+	f.entry(0);
+	f.op(readDex).u16(0x8004).op(giveDex).op(readDex).u16(0x8005).op(cmd::end);
+	const Blob file = f.done();
+	script::ScriptState s;
+	PT_CHECK(script::start(s, one(file), {0, 0, 0}));
+	PT_CHECK(script::step(s, commands, one(file), {}) && s.contexts.empty() && s.dexGiven);
+	PT_CHECK(script::variable(s, 0x8004) == 0 && script::variable(s, 0x8005) == 1);
+	PT_CHECK(script::load(script::save(s)) == s);
+}
+
 int main() {
 	variablesAndFlags();
 	saveAndLoad();
@@ -3185,5 +3200,6 @@ int main() {
 	section7Marks();
 	doors();
 	shoesAndVolume();
+	dexGiven();
 	return test::finish("script_test");
 }
