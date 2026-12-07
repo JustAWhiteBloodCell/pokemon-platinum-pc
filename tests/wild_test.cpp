@@ -456,7 +456,8 @@ void itemPockets() {
 		std::fprintf(stderr, "wild_test: %s\n", w.error().message.c_str());
 		return;
 	}
-	PT_CHECK(w->itemPockets.size() == 468);
+	PT_CHECK(w->itemPockets.size() == 468 && w->items.size() == 468);
+	PT_CHECK(w->items[17].price == 300 && w->items[4].price == 200);  // Potion, Poké Ball
 	const std::pair<std::uint16_t, std::uint8_t> known[] = {{17, 1}, {4, 2}};  // Potion: Medicine, Poké Ball: Poké Balls
 	for (const auto &[item, pocket] : known) {
 		PT_CHECK(w->itemPockets.size() > item && w->itemPockets[item] == pocket);

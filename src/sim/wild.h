@@ -48,6 +48,7 @@ struct World {
 	battle::Data battle;
 	std::vector<Respawn> respawns;  // by id - 1
 	std::vector<std::uint8_t> itemPockets;  // by item: its bag pocket (sim::bag)
+	std::vector<formats::item::Item> items;  // by item: its record (items.md), price and party-use bytes among them
 	std::array<std::uint16_t, formats::item::machineCount> machineMoves{};  // by item - formats::item::firstMachine
 };
 [[nodiscard]] Result<World> readWorld(const rom::Image &image);

@@ -154,6 +154,7 @@ Result<World> readWorld(const rom::Image &image) {
 			return fail(std::format("item record {}: {}", record, item.error().message));
 		}
 		world.itemPockets.push_back(item->pocket());
+		world.items.push_back(*item);
 	}
 	auto machines = formats::item::readMachineMoves(code, arm9.ramAddress, world.battle.moves.size());
 	if (!machines) {
