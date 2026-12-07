@@ -352,6 +352,9 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 		m.battle[0x0A + 2 * i] = static_cast<std::uint8_t>(std::array{14, 13, 9, 11, 13}[i]);
 	s.party = {m};
 	s.pockets[2] = {{1, 2}};  // two Master Balls
+	s.dexGiven = 1;  // the Pokédex, in the national order, carried through (O78)
+	s.dexNational = 1;
+	s.profileMark = true;
 	auto file = formats::writeSave(blankChip(), s);
 	PT_CHECK(file.has_value());
 	auto save = file ? formats::readSave(*file) : blank;
@@ -361,6 +364,7 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 	apps::PlayOptions options = base;
 	PT_CHECK(!(*apps::Game::create(image, options))->saveBytes());  // a new game: nothing to save into
 	PT_CHECK(apps::startFromSave(*save, options).has_value());
+	PT_CHECK(options.scripts.dexGiven && options.scripts.section7Mark == 1 && options.scripts.profileMark);
 	options.saveFile = *file;
 	auto game = apps::Game::create(image, options);
 	PT_CHECK(game.has_value());
@@ -380,6 +384,7 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 	         back->facing == static_cast<std::uint32_t>(field.facing) && back->flags == (*game)->scripts().flags &&
 	         back->money == 3000 && back->pockets[1] == save->pockets[1] && back->party.size() == 1);
 	PT_CHECK(back && back->playHours == 13 && back->playMinutes == 1 && back->playSeconds == 10);
+	PT_CHECK(back && back->dexGiven == 1 && back->dexNational == 1 && back->profileMark);
 	if (back && back->party.size() == 1) {
 		const formats::PartyMember &p = back->party[0];
 		PT_CHECK(p.species() == 387 && p.hp() == 20 && p.maxHp() == 23 && p.move(0) == 33 && p.pp(0) == 35 &&

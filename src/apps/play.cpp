@@ -1249,6 +1249,9 @@ rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options)
 	options.startSave = save;
 	options.dexCaught = save.dexCaught;
 	options.dexSeen = save.dexSeen;
+	options.scripts.dexGiven = save.dexGiven != 0;
+	options.scripts.section7Mark = save.dexNational;
+	options.scripts.profileMark = save.profileMark;
 	options.playTime = {.hours = save.playHours, .minutes = save.playMinutes, .seconds = save.playSeconds};
 	options.currentBox = static_cast<std::uint8_t>(save.currentBox);
 	for (std::size_t i = 0; i < save.boxes.size() && i < options.boxFilled.size(); ++i) {

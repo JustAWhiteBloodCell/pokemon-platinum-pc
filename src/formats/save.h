@@ -146,6 +146,10 @@ struct Save {
 	std::uint16_t playHours = 0;  // the play time (saves.md)
 	std::uint8_t playMinutes = 0, playSeconds = 0;
 	std::array<std::uint8_t, dexBytes> dexCaught{}, dexSeen{};
+	// The Pokédex section's bytes + 0x31A (given) and + 0x31B (the national order), and bit 0x02 of the profile's
+	// byte + 0x1D (pokedex.md, The save).
+	std::uint8_t dexGiven = 0, dexNational = 0;
+	bool profileMark = false;
 	std::array<std::uint16_t, 8> rivalName{};  // as name
 	std::vector<PartyMember> party;
 	std::uint32_t zone = 0;

@@ -138,6 +138,9 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 	s.currentBox = wild_.currentBox;
 	s.dexCaught = wild_.dexCaught;
 	s.dexSeen = wild_.dexSeen;
+	s.dexGiven = scripts_.dexGiven ? 1 : 0;
+	s.dexNational = scripts_.section7Mark;
+	s.profileMark = scripts_.profileMark;
 	s.playHours = wild_.playTime.hours;
 	s.playMinutes = wild_.playTime.minutes;
 	s.playSeconds = wild_.playTime.seconds;

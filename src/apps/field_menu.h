@@ -13,6 +13,7 @@
 
 #include "apps/party_screen.h"
 #include "apps/play.h"
+#include "apps/dex_screen.h"
 #include "apps/pocket_screen.h"
 #include "apps/town_map.h"
 #include "formats/g2d.h"
@@ -75,9 +76,9 @@ struct FieldMenu {
 	bool notice = false;
 	bool closed = false;
 };
-// The entries the field menu shows: Pokémon with a party, then Bag, the player, Save, Options and Exit. The Pokédex is
-// not shown: what tells the game the player has one is not read (O49).
-[[nodiscard]] std::vector<FieldEntry> fieldEntries(bool party);
+// The entries the field menu shows: the Pokédex once it is given, Pokémon with a party, then Bag, the player, Save,
+// Options and Exit.
+[[nodiscard]] std::vector<FieldEntry> fieldEntries(bool party, bool dex = false);
 // One frame of the open menu: Up and Down move the cursor, round from one end to the other; Cancel and Menu close
 // it, as does Confirm on Exit; Confirm on another entry returns it. The notice goes at the next press.
 [[nodiscard]] std::optional<FieldEntry> stepFieldMenu(FieldMenu &menu, const input::Actions &pressed);
@@ -192,6 +193,9 @@ public:
 	[[nodiscard]] bool takeSave() { return std::exchange(saveChosen_, false); }
 	// The bag's screen while it is open (pocket-screen.md).
 	[[nodiscard]] const std::optional<PocketScreen> &pockets() const { return pockets_; }
+	// The Pokédex's screen while it is open (pokedex-screen.md), and the entry page shown on it.
+	[[nodiscard]] const std::optional<DexScreen> &dex() const { return dex_; }
+	[[nodiscard]] const std::optional<DexEntry> &dexEntry() const { return dexEntry_; }
 	void pictureEnded();
 	void forget();
 
@@ -248,6 +252,14 @@ private:
 	std::map<std::optional<std::uint16_t>, std::optional<ItemIcon>> itemIcons_;  // by item; none where none is read
 	std::optional<std::tuple<PocketMemory, sim::bag::Bag>> pocketsDrawn_;
 	std::shared_ptr<const render::Texture> pocketTexture_;
+	DexArt dexArt_;
+	DexEntryArt dexPage_;
+	std::optional<DexScreen> dex_;
+	std::optional<DexEntry> dexEntry_;
+	std::optional<rom::Error> dexError_;  // reading the entry page failed; overlays() returns it
+	rom::Result<DexEntry> dexEntryOf(const DexScreen &screen) const;
+	std::optional<std::tuple<std::uint16_t, bool>> dexDrawn_;
+	std::shared_ptr<const render::Texture> dexTexture_;
 	// Fly's town map: its tables and pictures, the question (bank 615 entry 0), the menus it hid, and what it chose.
 	rom::Result<void> menuOverlays(render::Renderer &renderer, const script::ScriptState &scripts, const MessageBox &box);
 	TownMapData mapData_;

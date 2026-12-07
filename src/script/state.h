@@ -536,7 +536,7 @@ struct ScriptState {
 	// since no save gives it here.
 	std::optional<std::array<std::uint8_t, specialSlotSize>> specialSlot;
 	// Save section 7's byte + 0x31B, which 557 sets to 1 and reads, and bit 0x02 of the profile's byte + 0x1D, which
-	// 557 sets (game-scripts.md, Command 557); whoever loads or saves the game carries them (O78).
+	// 557 sets (game-scripts.md, Command 557); play loads and saves them.
 	std::uint8_t section7Mark = 0;
 	bool profileMark = false;
 	// The running shoes (save section 6 + 0x8E), which 346 gives and 345 reads (game-scripts.md, Commands 345 and 346;

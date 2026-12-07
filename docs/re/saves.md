@@ -76,6 +76,7 @@ flags are byte for byte the same. So the script runner's block at RAM 0x0227EF5C
 | 0x1328 | 4 | 0xBEEFCAFE, the Pokédex's mark | `likely`: in RAM (0x0227F4D8, c1) |
 | 0x132C | 0x40 | The Pokédex's caught bits: species *n* at bit (*n* - 1) mod 8 of byte (*n* - 1) / 8 | `confirmed` in RAM: Starly's (396) bit went from 0 to 1 when it was caught, after the throw and before any save (c1) |
 | 0x136C | 0x40 | The seen bits, the same way | `confirmed` in RAM: a wild Pokémon met and not caught is marked seen when the battle ends (s1, below), and a caught one with its caught bit (c1, c2) |
+| 0x1642, 0x1643 | 1 each | The Pokédex given (commands 343 and 344) and the national order (557) | `confirmed`: see [pokedex.md](pokedex.md), The save |
 | 0x0E20, 0x0E40, 0x1830, 0x61B0 | | Each went up by one with the one step | `guess`: step counters |
 
 ### The bag
@@ -345,7 +346,7 @@ RAM only); the met date is not the player's clock.
 ## The reader
 
 `src/formats/save.cpp` reads a chip image or a `.dsv`: both blocks of each half with their footers and CRCs, block
-0's fields above (the player's and the rival's names, the gender, the saved variables and flags among them), the bag's pockets without their empty slots, the play time, the Pokédex's caught and seen bits, and party entries decrypted and checked against their checksum; from block 1, the current box and every box slot, checked the same way, and `writeSave` writes them back. `PartyMember::section` undoes the order, and `species`, `move` and `pp` read A and B; `tests/save_test.cpp` lays all 32 index values out and reads them back.
+0's fields above (the player's and the rival's names, the gender, the saved variables and flags among them), the bag's pockets without their empty slots, the play time, the Pokédex's caught and seen bits, its given and national bytes and the profile's bit 0x02 of + 0x1D, and party entries decrypted and checked against their checksum; from block 1, the current box and every box slot, checked the same way, and `writeSave` writes them back. `PartyMember::section` undoes the order, and `species`, `move` and `pp` read A and B; `tests/save_test.cpp` lays all 32 index values out and reads them back.
 It reads the half whose two blocks are valid; when both are, the one with the larger first footer word, which
 assumes that word counts saves (`guess`). `tests/save_test.cpp` runs it on synthetic chips; with `PT_SAVE` set to a
 `.dsv`, on that too. On the five harness saves: the three first saves and p3e read with the zone and tile RAM shows,

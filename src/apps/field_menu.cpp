@@ -3,6 +3,7 @@
 #include "apps/battle_screen.h"
 #include "apps/menu_draw.h"
 #include "formats/encounters.h"
+#include "formats/species.h"
 
 #include <algorithm>
 #include <bit>
@@ -333,8 +334,11 @@ Result<std::vector<std::uint8_t>> placesOfZones(const fs::Tree &tree) {
 	return out;
 }
 
-std::vector<FieldEntry> fieldEntries(bool party) {
+std::vector<FieldEntry> fieldEntries(bool party, bool dex) {
 	std::vector<FieldEntry> out;
+	if (dex) {
+		out.push_back(FieldEntry::Pokedex);
+	}
 	if (party) {
 		out.push_back(FieldEntry::Pokemon);
 	}
@@ -453,6 +457,24 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 									   b.maxHp, b.species};
 	}
 	bag_ = game.wild().bag;
+	if (dex_) {
+		stepDexScreen(*dex_, pressed);
+		if (dex_->entry && !dexEntry_) {
+			auto entry = dexEntryOf(*dex_);
+			if (entry) {
+				dexEntry_ = std::move(*entry);
+			} else {
+				dexError_ = entry.error();
+				dex_->entry = false;
+			}
+		} else if (!dex_->entry) {
+			dexEntry_.reset();
+		}
+		if (dex_->closed) {
+			dex_.reset();
+		}
+		return true;
+	}
 	if (pockets_) {
 		(void)stepPocketScreen(*pockets_, bag_, pressed);
 		sounds_.insert(sounds_.end(), pockets_->sounds.begin(), pockets_->sounds.end());
@@ -522,7 +544,7 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 			return false;
 		}
 		sounds_.push_back(kOpenSound);
-		FieldMenu opened{fieldEntries(!game.wild().party.empty())};
+		FieldMenu opened{fieldEntries(!game.wild().party.empty(), game.scripts().dexGiven)};
 		const auto at = std::ranges::find(opened.entries, last_);
 		opened.cursor = at == opened.entries.end() ? 0 : static_cast<std::uint8_t>(at - opened.entries.begin());
 		open_ = std::move(opened);
@@ -544,6 +566,13 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 			partyFrames_ = 0;
 		} else if (*chosen == FieldEntry::Bag) {
 			pockets_ = openPocketScreen(pocketMemory_, bag_);
+		} else if (*chosen == FieldEntry::Pokedex) {
+			auto opened = openDexScreen(dexArt_, game.wild().dexSeen, game.wild().dexCaught, game.scripts().section7Mark == 1);
+			if (opened) {
+				dex_ = std::move(*opened);
+			} else {
+				dexError_ = opened.error();
+			}
 		} else if (*chosen == FieldEntry::Save) {
 			saveChosen_ = true;
 			open_->closed = true;
@@ -609,6 +638,13 @@ rom::Result<FieldMenus> FieldMenus::create(const fs::Tree &tree, std::vector<std
 		return std::unexpected(rom::Error{"the moves' names, bank " + std::to_string(kMoveNameBank) + ": " + moves.error().message});
 	}
 	out.moveNames_ = std::move(*moves);
+	auto dexArt = readDexArt(tree);
+	auto dexPage = dexArt ? readDexEntryArt(tree) : std::unexpected(dexArt.error());
+	if (!dexPage) {
+		return std::unexpected(rom::Error{"the Pokédex's screen: " + dexPage.error().message});
+	}
+	out.dexArt_ = std::move(*dexArt);
+	out.dexPage_ = std::move(*dexPage);
 	out.saveInfoBank_ = std::move(*info);
 	out.placeNames_ = std::move(*placeNames);
 	out.places_ = std::move(*places);
@@ -648,6 +684,30 @@ rom::Result<render::Picture> FieldMenus::boardOf(const script::Board &board, con
 		picture = std::move(*tiles);
 	}
 	return boardPicture(board_, picture ? &*picture : nullptr, board.style, text, text_);
+}
+
+rom::Result<DexEntry> FieldMenus::dexEntryOf(const DexScreen &screen) const {
+	const sim::dex::Entry &shown = screen.listing.entries.at(screen.listing.rows.at(screen.cursor).value());
+	std::array<std::uint8_t, 2> types{};
+	if (data_ != nullptr && shown.species < data_->species.size()) {
+		types = data_->species[shown.species].types;
+	} else {
+		auto personal = tree_->archive("poketool/personal/pl_personal.narc");
+		auto items = personal ? tree_->archive("itemtool/itemdata/pl_item_data.narc") : std::unexpected(personal.error());
+		auto bytes = items ? personal->member(shown.species) : std::unexpected(items.error());
+		auto record = bytes ? formats::readSpecies(*bytes, items->size()) : std::unexpected(bytes.error());
+		if (!record) {
+			return std::unexpected(rom::Error{"the Pokédex's entry page: " + record.error().message});
+		}
+		types = record->types;
+	}
+	// Play keeps no whole Pokédex record, so the text is the game's own language's and Giratina's first form (O78).
+	auto banks = sim::dex::entryText(formats::dex::Record(), 2);
+	if (!banks) {
+		return std::unexpected(banks.error());
+	}
+	return readDexEntry(*tree_, dexArt_, shown.species, dexRowNumber(dexArt_, screen, screen.cursor), shown.caught,
+						screen.national, types, *banks);
 }
 
 rom::Result<void> FieldMenus::keep(render::Renderer &renderer, std::shared_ptr<const render::Texture> &texture,
@@ -728,6 +788,22 @@ rom::Result<std::span<const PlayDrawing::Overlay>> FieldMenus::overlays(render::
 
 rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const script::ScriptState &scripts,
 										   const MessageBox &box) {
+	if (dexError_) {
+		return std::unexpected(*std::exchange(dexError_, std::nullopt));
+	}
+	if (dex_) {
+		const std::tuple<std::uint16_t, bool> key{dex_->cursor, dex_->entry};
+		if (dexDrawn_ != key || !dexTexture_) {
+			const render::Picture picture =
+				dexEntry_ ? dexEntryPicture(dexArt_, dexPage_, *dexEntry_) : dexListPicture(dexArt_, *dex_);
+			if (auto kept = keep(renderer, dexTexture_, picture); !kept) {
+				return std::unexpected(kept.error());
+			}
+			dexDrawn_ = key;
+		}
+		overlays_.push_back({{0, 0}, {256, 192}, dexTexture_.get()});
+		return {};
+	}
 	if (pockets_) {
 		const std::optional<std::uint16_t> item = shownItem(bag_, *pockets_);
 		auto icon = itemIcons_.find(item);
@@ -919,6 +995,10 @@ void FieldMenus::forget() {
 	saveInfoDrawn_.reset();
 	partyTexture_.reset();
 	partyDrawn_.reset();
+	pocketTexture_.reset();
+	pocketsDrawn_.reset();
+	dexTexture_.reset();
+	dexDrawn_.reset();
 	menuDrawn_.reset();
 	yesNoDrawn_.reset();
 	boardDrawn_.reset();

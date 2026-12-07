@@ -3,7 +3,8 @@
 The Pokédex's list page and entry page: what the game draws on the upper screen, as the harness showed it, and what
 the engine does of it: `src/apps/dex_screen.*`, tested by `tests/dex_screen_test.cpp`. What the list holds and in what
 order is [pokedex.md](../re/pokedex.md), The list, and the entry page's text banks are its The text; this page is only
-their pictures. The lower screen, the area page and the hookup to the field menu are not done.
+their pictures. The field menu opens it in play ([field-menus.md](field-menus.md)). The lower screen and the area
+page are not done.
 
 ## The list page
 

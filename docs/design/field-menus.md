@@ -45,12 +45,16 @@ cursor) instead. Fonts 0 and 1 of `pl_font.narc` draw these words the same; the 
 open (not run).
 
 In play, `FieldMenus::step` opens it on X when the field is still (no battle, script, message, motion or scripted
-move); while it is open the field waits, as for a battle. It shows Pokémon when the party has a member; the Pokédex
-is never shown, as what tells the game the player has one is not read (O49). Exit, B and X close it; Pokémon opens the party screen
+move); while it is open the field waits, as for a battle. It shows the Pokédex first once it is given (`ScriptState::dexGiven`,
+section 7 + 0x31A), and Pokémon when the party has a member. Exit, B and X close it; the Pokédex opens its screen
+([pokedex-screen.md](pokedex-screen.md)), in the national order when + 0x31B is 1; Pokémon opens the party screen
 and Bag the bag's screen ([pocket-screen.md](pocket-screen.md)); Save closes the menu and starts the save script
 (Save, below); each other entry draws a plain window over the message box's place with our own words saying it is not there yet. The game's field
 goes on behind its menu (its clock and generator); ours waits (O49). `field_menu_test` opens it over Route 201 with a
-party of one, moves to Bag, finds every opaque pixel of its picture in place, chooses Bag and closes it with B.
+party of one, moves to Bag, finds every opaque pixel of its picture in place, chooses Bag and closes it with B; with the Pokédex given, it opens
+the list page and Turtwig's entry page and goes back, each drawn as the Pokédex's pictures draw them. The menu's
+Pokédex row in first place and A opening the list are what `tools/harness/dexscreen_picture.py` does from
+`grass-jit.dst`; the game's sounds and timing on the way in and out are not measured.
 
 ## Party screen
 

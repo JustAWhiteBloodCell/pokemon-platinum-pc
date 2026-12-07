@@ -15,7 +15,9 @@ using rom::le32;
 // Block 0 (docs/re/saves.md).
 constexpr std::size_t nameAt = 0x68, trainerIdAt = 0x78, moneyAt = 0x7C, genderAt = 0x80, badgesAt = 0x82;
 constexpr std::size_t playTimeAt = 0x8A;  // hours u16, minutes, seconds (docs/re/saves.md)
-constexpr std::size_t dexCaughtAt = 0x132C, dexSeenAt = 0x136C;
+constexpr std::size_t dexCaughtAt = 0x132C, dexSeenAt = 0x136C, dexGivenAt = 0x1642, dexNationalAt = 0x1643;
+constexpr std::size_t profileFlagsAt = 0x85;  // the profile's byte + 0x1D
+constexpr std::uint8_t profileMarkBit = 0x02;
 constexpr std::size_t respawnAt = 0x12E8;  // where a lost battle wakes the player (docs/re/saves.md)
 constexpr std::size_t partyCountAt = 0x9C, partyAt = 0xA0, rivalNameAt = 0x27E8;
 constexpr std::size_t variablesAt = 0xDAC, flagsAt = variablesAt + 2 * savedVariableCount;
@@ -188,6 +190,9 @@ Result<Save> readSave(Bytes file) {
 	s.playSeconds = b[playTimeAt + 3];
 	std::copy_n(b.begin() + dexCaughtAt, dexBytes, s.dexCaught.begin());
 	std::copy_n(b.begin() + dexSeenAt, dexBytes, s.dexSeen.begin());
+	s.dexGiven = b[dexGivenAt];
+	s.dexNational = b[dexNationalAt];
+	s.profileMark = (b[profileFlagsAt] & profileMarkBit) != 0;
 	for (std::size_t i = 0; i < s.rivalName.size(); ++i)
 		s.rivalName[i] = le16(b, rivalNameAt + 2 * i);
 	std::uint32_t count = le32(b, partyCountAt);
@@ -271,6 +276,9 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 	b[playTimeAt + 3] = s.playSeconds;
 	std::ranges::copy(s.dexCaught, b + dexCaughtAt);
 	std::ranges::copy(s.dexSeen, b + dexSeenAt);
+	b[dexGivenAt] = s.dexGiven;
+	b[dexNationalAt] = s.dexNational;
+	b[profileFlagsAt] = static_cast<std::uint8_t>((b[profileFlagsAt] & ~profileMarkBit) | (s.profileMark ? profileMarkBit : 0));
 	for (std::size_t i = 0; i < s.rivalName.size(); ++i)
 		put16(b + rivalNameAt + 2 * i, s.rivalName[i]);
 	put32(b + partyCountAt, static_cast<std::uint32_t>(s.party.size()));

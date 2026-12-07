@@ -563,6 +563,69 @@ void flyByMap(const rom::Image &image) {
 	PT_CHECK((*game)->state().zone == 411 && (*game)->state().x == 116 && (*game)->state().z == 886);
 }
 
+// The Pokédex in play (pokedex-screen.md): given, it is the menu's first entry; Confirm opens the list page over the
+// whole screen, Confirm on Turtwig its entry page, Cancel goes back to the list and then to the menu. Each page is
+// drawn as dexListPicture and dexEntryPicture draw it.
+void dexInPlay(const rom::Image &image) {
+	const fs::Tree tree(image);
+	auto device = render::Device::create({.api = render::Api::Vulkan, .software = true});
+	auto renderer = device ? render::Renderer::create(**device, render::Settings::accurate())
+						   : std::unexpected(render::Error{"no device"});
+	PT_CHECK(renderer.has_value());
+	if (!renderer) {
+		return;
+	}
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 342;
+	options.at = std::array<std::int32_t, 2>{115, 854};
+	options.party = {sim::battle::Battler{.species = 387, .level = 5, .hp = 20, .maxHp = 20}};
+	options.scripts.dexGiven = true;
+	sim::dex::mark(options.dexSeen, 387);
+	sim::dex::mark(options.dexSeen, 390);
+	sim::dex::mark(options.dexCaught, 387);
+	auto game = apps::Game::create(image, options);
+	auto drawing = apps::PlayDrawing::create(*renderer, image, tree, nullptr, options);
+	auto menus = apps::FieldMenus::create(tree);
+	auto art = apps::readDexArt(tree);
+	auto page = apps::readDexEntryArt(tree);
+	PT_CHECK(game && drawing && menus && art && page);
+	if (!game || !drawing || !menus || !art || !page) {
+		return;
+	}
+	using input::Action;
+	const auto shownIs = [&](const render::Picture &expected) {
+		auto shown = menus->overlays(*renderer, {}, {});
+		if (!shown || shown->size() != 1 || (*shown)[0].size != std::array<float, 2>{256, 192}) {
+			return false;
+		}
+		auto scene = (*drawing)->at((*game)->state(), 4.0f / 3, {}, *shown);
+		auto drawn = scene ? renderer->render(*scene) : std::unexpected(render::Error{scene.error().message});
+		return drawn && differing(*drawn, expected, {0, 0}) == 0;
+	};
+	PT_CHECK(menus->step(**game, press(Action::Menu)) && menus->menu());
+	PT_CHECK(menus->menu()->entries.size() == 7 && menus->menu()->entries[0] == apps::FieldEntry::Pokedex);
+	PT_CHECK(menus->menu()->cursor == 1);  // on Pokémon, the entry chosen last
+	PT_CHECK(menus->step(**game, press(Action::Up)) && menus->step(**game, press(Action::Confirm)) && menus->dex());
+	if (!menus->dex()) {
+		return;
+	}
+	auto list = apps::openDexScreen(*art, options.dexSeen, options.dexCaught, false);
+	PT_CHECK(list && menus->dex()->listing == list->listing && menus->dex()->listing.rows.size() == 4);
+	PT_CHECK(list && shownIs(apps::dexListPicture(*art, *list)));
+	PT_CHECK(menus->step(**game, press(Action::Confirm)) && menus->dex()->entry && menus->dexEntry());
+	auto banks = sim::dex::entryText(formats::dex::Record(), 2);
+	auto turtwig = banks ? apps::readDexEntry(tree, *art, 387, 1, true, false, {12, 12}, *banks)
+						 : std::unexpected(banks.error());
+	PT_CHECK(turtwig && menus->dexEntry() && menus->dexEntry()->types == turtwig->types &&
+			 shownIs(apps::dexEntryPicture(*art, *page, *turtwig)));
+	PT_CHECK(menus->step(**game, press(Action::Cancel)) && menus->dex() && !menus->dex()->entry && !menus->dexEntry());
+	PT_CHECK(list && shownIs(apps::dexListPicture(*art, *list)));
+	PT_CHECK(menus->step(**game, press(Action::Cancel)) && !menus->dex() && menus->menu() &&
+			 menus->menu()->cursor == 0);
+	menus->forget();
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -582,6 +645,7 @@ void playersRom() {
 	drawnInPlay(*image);
 	partyUses(*image);
 	flyByMap(*image);
+	dexInPlay(*image);
 }
 
 }  // namespace

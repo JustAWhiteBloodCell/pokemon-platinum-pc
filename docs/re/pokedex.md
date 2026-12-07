@@ -141,8 +141,8 @@ below it (Shinx, 127, both ways). A second form, the other languages and Deoxys 
 The battle marks a sighting in its own copy, which goes back to the save at its end ([saves.md](saves.md)).
 
 In the engine: `formats::dex::readRecord` and `writeRecord` read and write the section, refusing another size or a
-missing mark; `sim::dex::see` and `recordCatch` make the writes (`tests/dex_test.cpp`). Play and the battle keep only the
-bits so far (O78).
+missing mark; `sim::dex::see` and `recordCatch` make the writes (`tests/dex_test.cpp`). Play loads and saves the bits, the given and national
+bytes and the profile's mark; the rest of the record not yet (O78).
 
 ## Unlocks and counts
 
