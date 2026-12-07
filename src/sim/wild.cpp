@@ -374,18 +374,6 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 	return turn;
 }
 
-std::uint32_t itemCount(const State &state, std::uint16_t item) {
-	std::uint32_t total = 0;
-	for (const auto &pocket : state.bag) {
-		for (const formats::ItemSlot &slot : pocket) {
-			if (slot.item == item) {
-				total += slot.count;
-			}
-		}
-	}
-	return total;
-}
-
 Result<Respawn> respawnOf(const State &state, const World &world) {
 	if (state.respawn == 0 || state.respawn > world.respawns.size()) {
 		return fail(std::format("wild: respawn id {} names no entry", state.respawn));
