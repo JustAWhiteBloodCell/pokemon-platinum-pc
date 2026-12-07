@@ -11,7 +11,8 @@ using rom::le16;
 using rom::le32;
 
 // Block 0 (docs/re/saves.md).
-constexpr std::size_t nameAt = 0x68, trainerIdAt = 0x78, moneyAt = 0x7C, genderAt = 0x80;
+constexpr std::size_t nameAt = 0x68, trainerIdAt = 0x78, moneyAt = 0x7C, genderAt = 0x80, badgesAt = 0x82;
+constexpr std::size_t respawnAt = 0x12E8;  // where a lost battle wakes the player (docs/re/saves.md)
 constexpr std::size_t partyCountAt = 0x9C, partyAt = 0xA0, rivalNameAt = 0x27E8;
 constexpr std::size_t variablesAt = 0xDAC, flagsAt = variablesAt + 2 * savedVariableCount;
 // The zone the game continues in, and the player's record: its facing byte and its tile (docs/re/saves.md).
@@ -130,6 +131,8 @@ Result<Save> readSave(Bytes file) {
 	s.trainerId = le32(b, trainerIdAt);
 	s.money = le32(b, moneyAt);
 	s.gender = b[genderAt];
+	s.badges = b[badgesAt];
+	s.respawn = le16(b, respawnAt);
 	for (std::size_t i = 0; i < s.rivalName.size(); ++i)
 		s.rivalName[i] = le16(b, rivalNameAt + 2 * i);
 	std::uint32_t count = le32(b, partyCountAt);

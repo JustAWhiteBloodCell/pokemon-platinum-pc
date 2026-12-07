@@ -489,6 +489,36 @@ void gamesExperience() {
 	std::printf("battle_test: the game's experience: %d of %zu wins the same\n", same, cases.size());
 }
 
+// The game's losses (battle.md, Losing): the money each cost in the harness, from the ROM's rates.
+void gamesLosses() {
+	const char *rom = std::getenv("PT_ROM");
+	if (rom == nullptr)
+		return;
+	auto image = rom::Image::load(rom);
+	auto d = image ? readData(*image) : Result<Data>(std::unexpected(image.error()));
+	PT_CHECK(d.has_value());
+	if (!d)
+		return;
+	PT_CHECK((d->lossRates == std::array<std::uint8_t, 9>{2, 4, 6, 9, 12, 16, 20, 25, 30}));
+	auto at = [](std::uint8_t level) {
+		Battler b;
+		b.species = 387;
+		b.level = level;
+		return b;
+	};
+	struct Case {
+		std::vector<Battler> party;
+		std::uint8_t badges;
+		std::uint32_t money, lost;
+	};
+	const std::vector<Case> cases{
+		{{at(6)}, 0, 3500, 48},     {{at(20)}, 0, 3500, 160},  {{at(20)}, 0x03, 3500, 480},
+		{{at(6)}, 0xFF, 3500, 720}, {{at(6)}, 0, 30, 30},      {{at(6), at(30)}, 0, 3500, 240},
+	};
+	for (const Case &c : cases)
+		PT_CHECK(moneyLost(c.party, c.badges, c.money, *d) == c.lost);
+}
+
 void wildBuild() {
 	Data d = data();
 	d.species.resize(3);
@@ -846,6 +876,7 @@ int main() {
 	running();
 	experience();
 	gamesExperience();
+	gamesLosses();
 	wildBuild();
 	saveAndLoad();
 	gamesTurns();

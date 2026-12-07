@@ -60,6 +60,8 @@ wild::World world() {
 	for (std::size_t l = 2; l <= 100; ++l)
 		table[l] = static_cast<std::uint32_t>(1000 * l);
 	d.growth = {table};
+	d.lossRates = {2, 4, 6, 9, 12, 16, 20, 25, 30};
+	w.respawns = {{414, 8, 8, 411, 116, 886, true}, {420, 8, 6, 418, 177, 843, true}, {393, 8, 6, 392, 306, 910, false}};
 	return w;
 }
 
@@ -190,9 +192,23 @@ void turnsAndReturn() {
 	// A weak fighter loses: alone, the battle ends lost with its HP at 0.
 	wild::State weak = walker(seedWhere(true));
 	weak.party = {member(1, 1)};
+	weak.money = 3500;
+	weak.badges = 0x03;
 	PT_CHECK(wild::arrive(weak, w, 0, grass, 12));
+	wild::State lost = weak;
+	std::uint32_t paid = 0;
+	for (int i = 0; i < 20 && lost.battle; ++i) {
+		auto t = wild::choose(lost, w, {});
+		PT_CHECK(t.has_value());
+		if (!t)
+			break;
+		paid = t->moneyLost;
+	}
+	PT_CHECK(!lost.battle && lost.last == wild::Outcome::Lost && lost.party[0].hp == 0);
+	PT_CHECK(paid == 6u * 4 * 20 && lost.money == 3500 - paid);  // two badges' rate, level 20
+	weak.money = 100;
 	fight(weak, w);
-	PT_CHECK(!weak.battle && weak.last == wild::Outcome::Lost && weak.party[0].hp == 0);
+	PT_CHECK(!weak.battle && weak.last == wild::Outcome::Lost && weak.money == 0);  // no more than the player has
 
 	// With another able to fight, the battle waits for a switch: a move, a switch to the fainted one or to nobody is
 	// refused; the newcomer then wins, and the experience goes to it alone, the fainted one having none.
@@ -291,6 +307,25 @@ void trainers() {
 	PT_CHECK(back && *back == two);
 }
 
+// Where a loss wakes the player, and entering a zone that changes it.
+void respawns() {
+	const wild::World w = world();
+	wild::State s;
+	auto home = wild::respawnOf(s, w);
+	PT_CHECK(home && home->zone == 414 && home->x == 8 && home->z == 8);
+	wild::entered(s, w, 420);
+	PT_CHECK(s.respawn == 2);
+	wild::entered(s, w, 393);  // not allowed
+	wild::entered(s, w, 342);  // no entry
+	PT_CHECK(s.respawn == 2);
+	wild::entered(s, w, 414);
+	PT_CHECK(s.respawn == 1);
+	for (const std::uint16_t bad : {std::uint16_t{0}, std::uint16_t{4}}) {
+		s.respawn = bad;
+		PT_CHECK(!wild::respawnOf(s, w));
+	}
+}
+
 void saveAndLoad() {
 	const wild::World w = world();
 	wild::State s = walker(seedWhere(true));
@@ -301,6 +336,9 @@ void saveAndLoad() {
 	s.trainerId = 0xC8CE7175;
 	s.party[0].nickname = {0x13E, 0xFFFF};
 	s.party[0].trainerId = 0xC8CE7175;
+	s.money = 123456;
+	s.badges = 0x81;
+	s.respawn = 7;
 	const auto bytes = wild::save(s);
 	auto back = wild::load(bytes);
 	PT_CHECK(back && *back == s);
@@ -324,6 +362,7 @@ int main() {
 	meeting();
 	turnsAndReturn();
 	trainers();
+	respawns();
 	saveAndLoad();
 	return test::finish("wild_test");
 }

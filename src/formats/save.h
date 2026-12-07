@@ -107,6 +107,8 @@ struct Save {
 	std::uint32_t trainerId = 0;
 	std::uint32_t money = 0;
 	std::uint8_t gender = 0;  // the player's: 0 the boy, 1 the girl (only these two seen)
+	std::uint8_t badges = 0;  // a bit per badge
+	std::uint16_t respawn = 0;  // where a lost battle wakes the player: 1-20 (docs/re/battle.md, Losing)
 	std::array<std::uint16_t, 8> rivalName{};  // as name
 	std::vector<PartyMember> party;
 	std::uint32_t zone = 0;

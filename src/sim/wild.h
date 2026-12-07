@@ -25,12 +25,25 @@ using rom::Result;
 inline constexpr std::uint32_t tileAttributesAddress = 0x020ED8C4;
 inline constexpr std::uint8_t encounterBit = 2, waterBit = 1;
 
+// Where a player who loses wakes (battle.md, Losing): a respawn id 1-20 names entry id - 1.
+inline constexpr std::uint32_t respawnsAddress = 0x020E97B4;
+inline constexpr std::size_t respawnCount = 20;
+struct Respawn {
+	std::uint16_t zone = 0, x = 0, z = 0;                       // inside, where the player wakes
+	std::uint16_t outsideZone = 0, outsideX = 0, outsideZ = 0;  // the town's tile outside it
+	bool allowed = false;  // entering `zone` makes this the place to wake
+	bool operator==(const Respawn &) const = default;
+};
+// The id of home, where a new game wakes; its script is not the Pokémon Center's.
+inline constexpr std::uint16_t homeRespawn = 1;
+
 // What the ROM says about wild encounters and battles, read once.
 struct World {
 	std::array<std::uint8_t, 256> tiles{};
 	std::vector<std::uint16_t> zoneRecords;  // by zone: a member of pl_enc_data.narc, or Zone::noEncounters
 	std::vector<std::optional<formats::EncounterRecord>> records;  // by member; none if the member does not read
 	battle::Data battle;
+	std::vector<Respawn> respawns;  // by id - 1
 };
 [[nodiscard]] Result<World> readWorld(const rom::Image &image);
 
@@ -52,6 +65,9 @@ struct State {
 	std::uint16_t trainer = 0;    // the enemy trainer of the battle that is on, 0 in a wild battle
 	std::uint32_t trainerId = 0;  // the player's (saves.md), against which a Pokémon is the player's own or traded
 	std::uint8_t participants = 0;  // bit m: party member m has been out against the foe (battle.md, Switching)
+	std::uint32_t money = 0;
+	std::uint8_t badges = 0;                  // a bit per badge (saves.md)
+	std::uint16_t respawn = homeRespawn;      // where a loss wakes the player (battle.md, Losing)
 	bool operator==(const State &) const = default;
 };
 
@@ -85,13 +101,19 @@ struct Choice {
 // One turn of the battle, or a switch (battle.md, Switching): the fighter's HP and PP go back to its party entry and
 // the member comes in. When the player's fighter faints and another can fight, the battle waits (`waiting`) until a
 // Switch sends one in. When the foe faints, the player loses or runs away, the battle ends, the fighter's HP and PP go
-// back, and `last` says how; a win gives each member that took part and stands its share of experience
+// back, and `last` says how; a loss costs money (battle::moneyLost, in Turn::moneyLost); a win gives each member that took part and stands its share of experience
 // (battle::gain), in Turn::gains, the fighter's also in Turn::gain. Refused: anything but a Switch while waiting, a
 // trainer's Pokémon fainting with another left (its switching is not played, O44), and whatever battle::step
 // refuses. On an error the state is unchanged.
 [[nodiscard]] Result<battle::Turn> choose(State &state, const World &world, const Choice &choice);
 // The player's fighter fainted and the foe stands: the battle waits for a Switch.
 [[nodiscard]] bool waiting(const State &state);
+
+// Where a loss wakes the player: the respawn entry of `state.respawn`. Refused: an id outside 1-20.
+[[nodiscard]] Result<Respawn> respawnOf(const State &state, const World &world);
+// The player entered `zone`: if it is a respawn entry's inside zone that allows it, that entry becomes the place to
+// wake (battle.md, Losing).
+void entered(State &state, const World &world, std::uint16_t zone);
 
 // Versioned and checksummed; refused whole if damaged or of another version.
 [[nodiscard]] std::vector<std::uint8_t> save(const State &state);

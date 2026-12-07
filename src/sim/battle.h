@@ -97,7 +97,8 @@ struct Turn {
 		std::uint8_t member = 0;  // of the party
 		Gain gain;
 	};
-	std::vector<MemberGain> gains{};  // every member's that took part, the fighter's among them
+	std::vector<MemberGain> gains{};
+	std::uint32_t moneyLost = 0;  // set by sim::wild when the player loses (battle.md, Losing)  // every member's that took part, the fighter's among them
 };
 
 // The ROM's data a battle reads: move records by id and the type table (moves.md).
@@ -110,9 +111,17 @@ struct Data {
 	std::vector<std::vector<formats::trainer::Member>> parties;    // the same
 	std::vector<std::uint8_t> classGenders;  // by trainer class: 1 female (trainers.md, Building a trainer's Pokémon)
 	std::vector<formats::ExperienceTable> growth;  // by growth rate (species.md, Experience tables)
+	std::array<std::uint8_t, 9> lossRates{};       // by badge count (battle.md, Losing)
 };
+// The money a loss costs per badge count, in the type table's overlay (16).
+inline constexpr std::uint32_t lossRatesAddress = 0x0226E564;
 // The table of trainer classes' genders in the ARM9 code, one byte a class.
 inline constexpr std::uint32_t classGendersAddress = 0x020F0714;
+
+// The money a lost battle costs (battle.md, Losing): the rate of the badge count (the set bits of `badges`) × 4 × the
+// highest level in the party, fainted members included, at least 1; never more than `money`.
+[[nodiscard]] std::uint32_t moneyLost(std::span<const Battler> party, std::uint8_t badges, std::uint32_t money,
+                                      const Data &data);
 
 // Every move record and the type table, from the player's ROM.
 [[nodiscard]] Result<Data> readData(const rom::Image &image);

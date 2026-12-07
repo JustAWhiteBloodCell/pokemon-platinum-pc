@@ -52,6 +52,7 @@ flags are byte for byte the same. So the script runner's block at RAM 0x0227EF5C
 | 0x0078 | 4 | Trainer id (two u16) | `likely`: equals the trainer id in the party entry and the battler (+0x74) |
 | 0x007C | 4 | Money | `confirmed`: 3,000 in the new game, 3,500 after the first battles; set to 123,456, the game's RAM holds it ([proof](#proof-by-the-game)) |
 | 0x0080 | 1 | The player's gender: 0 the boy, 1 the girl | `confirmed`: 0 in the three saves; set to 1, the girl stands on the field after Continue (g1) |
+| 0x0082 | 1 | Badges, one bit each: a loss's money counts the set bits ([battle.md](battle.md#losing)) | `confirmed` in RAM (block 0 + 0x82, 0x0227E232, and the battle's copies): written 3 and 0xFF, a loss cost the rate of 2 and of 8 badges; the save's byte is read as a copy of RAM, `likely` |
 | 0x009C | 4 | Party count | `likely`: 1 with one Pokémon, 0 before the first |
 | 0x00A0 | 6 × 0xEC | Party, entry below | `likely` |
 | 0x0DAC | 288 × 2 | The script's saved variables 0x4000-0x411F, in order ([game-scripts.md](game-scripts.md#variables-and-flags)) | `confirmed`: variable 0x411F set to 0xBEEF in the save is 0xBEEF in the script's block after loading ([proof](#proof-by-the-game)); variable 0x4030 holds 387, the first Pokémon's species |
@@ -62,6 +63,7 @@ flags are byte for byte the same. So the script runner's block at RAM 0x0227EF5C
 | 0x128C | 4 | Tile y of that location: 854; 6 in the bedroom | `confirmed` with 0x1288 |
 | 0x1290 | 4 | Facing kept in the location: 3 right, 2 left, 0 in the bedroom | `likely` as a copy; changed alone it does not turn the player (f1) |
 | 0x1294, 0x12A8 | 0x14 each | Two more records of the same shape (zone, -1 or 0, x, y, facing): zone 311 at (46, 54), and zone 311 or 415 | `guess`: other remembered places |
+| 0x12E8 | 2 | Respawn id, 1-20: where a lost battle wakes the player ([battle.md](battle.md#losing)); 1 in a new game | `confirmed` in RAM (0x0227F498): written 2, a loss woke the player in zone 420; written 3, walking back into zone 420 set it to 2; the save's word is read as a copy of RAM, `likely` |
 | 0x2865 | 1 | The player's facing at Continue: 0 up, 1 down, 2 left, 3 right | `confirmed`: set to 2 alone, the player's record in RAM faces left after Continue (fa); 0x2866 beside it holds the same value and changes nothing (fb) |
 | 0x287E | 2 | Tile x the player stands on at Continue | `confirmed`: set to 118 alone, the player starts at (118, 854) |
 | 0x2882 | 2 | Tile y beside it (854) | `confirmed` with x: set to (4, 6) with the bedroom's location, the player stands at (4, 6) (t5) |

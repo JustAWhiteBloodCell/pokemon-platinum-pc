@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <format>
 #include <string>
 
@@ -380,6 +381,10 @@ Result<Data> readData(const rom::Image &image) {
 		return std::unexpected(types.error());
 	}
 	data.types = std::move(*types);
+	if (lossRatesAddress < ov->ramAddress || !rom::fits(*code, lossRatesAddress - ov->ramAddress, data.lossRates.size())) {
+		return fail("battle: the loss rates lie outside the type table's overlay");
+	}
+	std::copy_n(code->begin() + (lossRatesAddress - ov->ramAddress), data.lossRates.size(), data.lossRates.begin());
 	auto personal = tree.archive("poketool/personal/pl_personal.narc");
 	auto learnsets = tree.archive("poketool/personal/wotbl.narc");
 	auto items = tree.archive("itemtool/itemdata/pl_item_data.narc");
@@ -643,6 +648,17 @@ Result<Turn> switched(BattleState &state, const Battler &newcomer, std::uint8_t 
 }
 
 }  // namespace
+
+std::uint32_t moneyLost(std::span<const Battler> party, std::uint8_t badges, std::uint32_t money, const Data &data) {
+	std::uint32_t level = 1;
+	for (const Battler &b : party) {
+		if (b.species != 0) {
+			level = std::max<std::uint32_t>(level, b.level);
+		}
+	}
+	const std::uint32_t loss = std::uint32_t{data.lossRates[static_cast<std::size_t>(std::popcount(badges))]} * 4 * level;
+	return std::min(loss, money);
+}
 
 Result<Gain> gain(Battler &winner, const Battler &foe, Kind kind, const Data &data, bool traded, std::uint8_t share) {
 	if (winner.species == 0 || winner.species >= data.species.size() || foe.species == 0 ||

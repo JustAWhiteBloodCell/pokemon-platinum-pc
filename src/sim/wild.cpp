@@ -38,7 +38,7 @@ Result<battle::Battler> fighterOf(const battle::Battler &member, const World &wo
 }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'W', 'S'};
-constexpr std::uint32_t kVersion = 6;
+constexpr std::uint32_t kVersion = 7;
 
 void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes) {
 	for (int i = 0; i < bytes; ++i) {
@@ -120,6 +120,15 @@ Result<World> readWorld(const rom::Image &image) {
 		return std::unexpected(data.error());
 	}
 	world.battle = std::move(*data);
+	constexpr std::size_t respawnSize = 16;
+	if (respawnsAddress < arm9.ramAddress || !rom::fits(code, respawnsAddress - arm9.ramAddress, respawnCount * respawnSize)) {
+		return fail("wild: the respawn table lies outside the ARM9 code");
+	}
+	for (std::size_t i = 0; i < respawnCount; ++i) {
+		const rom::Bytes e = code.subspan(respawnsAddress - arm9.ramAddress + i * respawnSize, respawnSize);
+		const auto u16 = [&](std::size_t at) { return static_cast<std::uint16_t>(e[at] | e[at + 1] << 8); };
+		world.respawns.push_back({u16(0), u16(2), u16(4), u16(6), u16(8), u16(0xA), e[0xC] != 0});
+	}
 	return world;
 }
 
@@ -279,6 +288,8 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 			return turn;
 		}
 		next.last = Outcome::Lost;
+		turn->moneyLost = battle::moneyLost(next.party, next.badges, next.money, world.battle);
+		next.money -= turn->moneyLost;
 	} else {
 		if (next.trainer != 0 && world.battle.parties[next.trainer].size() > 1) {
 			return fail(std::format("wild: trainer {} has another Pokémon; its switching is not played (O44)", next.trainer));
@@ -310,6 +321,22 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 	return turn;
 }
 
+Result<Respawn> respawnOf(const State &state, const World &world) {
+	if (state.respawn == 0 || state.respawn > world.respawns.size()) {
+		return fail(std::format("wild: respawn id {} names no entry", state.respawn));
+	}
+	return world.respawns[state.respawn - 1u];
+}
+
+void entered(State &state, const World &world, std::uint16_t zone) {
+	for (std::size_t i = 0; i < world.respawns.size(); ++i) {
+		if (world.respawns[i].allowed && world.respawns[i].zone == zone) {
+			state.respawn = static_cast<std::uint16_t>(i + 1);
+			return;
+		}
+	}
+}
+
 bool waiting(const State &state) {
 	return state.battle && state.battle->over && !state.battle->ran && state.battle->battlers[0].hp == 0 &&
 	       state.battle->battlers[1].hp > 0;
@@ -338,6 +365,9 @@ std::vector<std::uint8_t> save(const State &s) {
 	put(out, s.trainer, 2);
 	put(out, s.trainerId, 4);
 	put(out, s.participants, 1);
+	put(out, s.money, 4);
+	put(out, s.badges, 1);
+	put(out, s.respawn, 2);
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -387,6 +417,9 @@ Result<State> load(std::span<const std::uint8_t> bytes) {
 	s.trainer = static_cast<std::uint16_t>(r.get(2));
 	s.trainerId = static_cast<std::uint32_t>(r.get(4));
 	s.participants = static_cast<std::uint8_t>(r.get(1));
+	s.money = static_cast<std::uint32_t>(r.get(4));
+	s.badges = static_cast<std::uint8_t>(r.get(1));
+	s.respawn = static_cast<std::uint16_t>(r.get(2));
 	if (r.cut || r.at != r.in.size()) {
 		return fail("the wild state is cut off or too long");
 	}

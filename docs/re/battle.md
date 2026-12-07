@@ -412,6 +412,35 @@ second member fights on) and faint-slow0 to faint-slow3 (the same with the foe's
 and the player's action is lost). When a faint ends the battle, the draws after it are not known: the replay compares
 those turns without the generator.
 
+## Losing
+
+When the player's last Pokémon able to fight faints, the battle is lost (`confirmed`, scratch scripts
+`.harness/work/wo*.py`, not kept; `wild-jit.dst` with the player's battler at 1 HP and the foe at 200):
+
+- **Money.** The player loses the rate of the badge count × 4 × the highest level in the party, but never more than
+  they have. The rates, by number of badges 0-8, are the bytes at 0x0226E564 (overlay 16): 2, 4, 6, 9, 12, 16, 20, 25,
+  30. The badge count is the number of set bits in the badge byte (saves.md, 0x82). The level is the party entry's,
+  fainted members included. Seen: level 6 lost 48 of 3,500; level 20, 160; level 20 with the badge byte at 3, 480;
+  level 6 with it at 0xFF, 720; level 6 with 30 money, all 30; a fainted level-30 second member with the fighter at
+  6, 240. The battle keeps its own copies of the party, the money and the badge byte; each was written in every copy
+  (found by searching RAM for the values).
+- **Where the player wakes.** The respawn id (saves.md, 0x12E8; 1 in `wild-jit.dst`) names an entry, id - 1, of a
+  table of 20 16-byte entries at 0x020E97B4 (ARM9): the inside zone, x and z (u16 each), the outside zone, x and z,
+  a byte that lets entering the zone make it the respawn, a fly-point byte and a u16. Id 1 woke the player in zone
+  414 at (8, 8), a house; written to 2, in zone 420 at (8, 6), a Pokémon Center (`confirmed`). The live location
+  becomes (inside zone, -1, x, z, 0) and the player faces up (0). The record at block 0 + 0x12D0 becomes (outside zone, -1, x, z, 1):
+  (411, 116, 886) for id 1 and (418, 177, 843) for id 2, as the table says; what reads it is not known. Entering an
+  allowed entry's inside zone makes it the respawn (`confirmed`, one run: after waking in zone 420, the id written to
+  3, the player walked out to zone 418 and back in, and the id was 2 again).
+- **After the warp.** A black screen says the player scurried away, and waits for A. Then a field script runs: number
+  0x7E4 for id 1, 0x7E5 otherwise (the explainer's reading, `likely`). At the Pokémon Center the nurse speaks, and
+  the party's HP is full about 569 frames after the A press (`confirmed`): the script heals, not the warp, since the
+  party is still at 0 HP 2,000 frames after the warp while the message waits.
+- **Script state.** Flag 0x961 is cleared and variable 0x403F set to 0: written as set and 7 before the loss, both were
+  clear after (`confirmed`, one run).
+
+What the battle's last screens draw, and the money message's text, are not followed here.
+
 ## The engine's turn
 
 `src/sim/battle.cpp` plays a single battle a turn at a time from the rules on this page: the enemy's choice (wild, and
