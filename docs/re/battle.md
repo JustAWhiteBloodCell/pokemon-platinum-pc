@@ -656,6 +656,10 @@ When the player's last Pokémon able to fight faints, the battle is lost (`confi
   script `.harness/work/rlose.py`): with the player's Turtwig written to 1 HP the money went from 3,000 to 2,960 (rate 2 ×
   4 × level 5) and the player woke at home, zone 414, at frame 44,640; with the rival's Pokémon at 1 HP the prize paid
   500 and the player also ended in zone 414 (frame 45,420), there by the script, not by a loss.
+  In play, `tests/play_test.cpp` (opening) talks to Route 201's briefcase and runs the scene to its end: with the
+  first starter it beats trainer 851 (prize 500, zone 414, the starter at level 6), and with the second it loses to
+  trainer 852 (3,000 to 2,960, zone 414, the starter healed). With the third, the rival's Turtwig knows Withdraw, and
+  the engine refuses the trainer's AI on the first turn (O90).
 - **Where the player wakes.** The respawn id (saves.md, 0x12E8; 1 in `wild-jit.dst`) names an entry, id - 1, of a
   table of 20 16-byte entries at 0x020E97B4 (ARM9): the inside zone, x and z (u16 each), the outside zone, x and z,
   a byte that lets entering the zone make it the respawn, a fly-point byte and a u16. Id 1 woke the player in zone

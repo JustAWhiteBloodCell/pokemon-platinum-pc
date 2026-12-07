@@ -1146,6 +1146,83 @@ void starterPick(const rom::Image &image, apps::PlayOptions options) {
 	PT_CHECK(g.chooseStarter(1).has_value() && !g.scripts().starterScreen && g.scripts().starterPick == 390);
 }
 
+// The opening's first battle, end to end: Route 201's briefcase (zone 342's person 12, script 13), the starter screen,
+// the starter given by 150, the rival's battle by 293, and what its script does after a win or a loss
+// (game-scripts.md, Command 293; battle.md, Losing).
+void opening(const rom::Image &image, apps::PlayOptions options) {
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 342;
+	options.at = std::array<std::int32_t, 2>{113, 854};
+	options.facing = sim::Facing::Left;
+	options.scripts = {};
+	options.money = 3000;
+	options.playerName = apps::PlayOptions::filledName();
+	options.playerName[0] = 0x12C;
+	options.rivalName = apps::PlayOptions::filledName();
+	options.rivalName[0] = 0x131;
+	PT_CHECK(script::setVariable(options.scripts, 0x4086, 1).has_value());
+	struct Run {
+		bool screen = false;
+		std::uint16_t trainer = 0, foe = 0;
+		int turns = 0;
+		std::optional<sim::wild::Outcome> last;
+		std::uint16_t zone = 0;
+		std::uint32_t money = 0;
+		std::vector<sim::battle::Battler> party;
+		std::string error;
+		bool ended = false;
+	};
+	// Picks starter `cursor`, uses move slot `slot` every turn, and presses A every eighth frame until the scripts end.
+	const auto run = [&](std::uint8_t cursor, std::uint8_t slot, std::uint32_t seed = 0x2468ACE0u) {
+		Run out;
+		auto made = apps::Game::create(image, options);
+		if (!made) {
+			out.error = made.error().message;
+			return out;
+		}
+		apps::Game &g = **made;
+		g.pin({.field = 0x12345678u, .battleSeed = seed});
+		for (int k = 0; k < 6000 && out.error.empty(); ++k) {
+			if (g.scripts().starterScreen) {
+				out.screen = true;
+				if (auto r = g.chooseStarter(cursor); !r) {
+					out.error = r.error().message;
+				}
+			} else if (g.battle()) {
+				out.trainer = g.wild().trainer;
+				out.foe = g.battle()->battlers[1].species;
+				++out.turns;
+				if (auto t = g.choose({.slot = slot}); !t) {
+					out.error = t.error().message;
+				}
+			} else if (auto r = g.step({}, k % 8 == 0); !r || !g.scriptError().empty()) {
+				out.error = r ? g.scriptError() : r.error().message;
+			} else if (k > 0 && g.scripts().contexts.empty()) {
+				out.ended = true;
+				break;
+			}
+		}
+		out.last = g.wild().last;
+		out.zone = g.state().zone;
+		out.money = g.wild().money;
+		out.party = g.wild().party;
+		return out;
+	};
+	const Run won = run(0, 0);
+	std::printf("play_test: the opening won: %s trainer %u, foe %u, %d turns, zone %u, money %u%s%s\n",
+	            won.screen ? "starter screen," : "no starter screen,", won.trainer, won.foe, won.turns, won.zone, won.money,
+	            won.error.empty() ? "" : ", error: ", won.error.c_str());
+	PT_CHECK(won.error.empty() && won.ended && won.screen && won.trainer == 851 && won.foe == 390);
+	PT_CHECK(won.last == sim::wild::Outcome::Won && won.money == 3500 && won.zone == 414);
+	PT_CHECK(won.party.size() == 1 && won.party[0].species == 387 && won.party[0].level == 6);
+	const Run lost = run(1, 0);
+	std::printf("play_test: the opening lost: trainer %u, %d turns, zone %u, money %u, hp %u%s%s\n", lost.trainer, lost.turns,
+	            lost.zone, lost.money, lost.party.empty() ? 0u : lost.party[0].hp, lost.error.empty() ? "" : ", error: ",
+	            lost.error.c_str());
+	PT_CHECK(lost.error.empty() && lost.ended && lost.trainer == 852 && lost.last == sim::wild::Outcome::Lost);
+	PT_CHECK(lost.money == 2960 && lost.zone == 414);
+}
+
 // The field menu's Save starts common script 2005 (field-menus.md, Save); a second start while it runs is refused.
 void saveScript(const rom::Image &image, apps::PlayOptions options) {
 	auto made = apps::Game::create(image, options);
@@ -1325,6 +1402,7 @@ void playersRom() {
 	mart(*image, options);
 	saveScript(*image, options);
 	starterPick(*image, options);
+	opening(*image, options);
 	saveThrough(*image, options);
 }
 
