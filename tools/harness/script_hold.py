@@ -1,11 +1,13 @@
-"""Command 813 (game-scripts.md, Command 813), from the house state of script_commands.py: as the mother's 73 starts,
+"""Commands 813, 814 and 825 (game-scripts.md, Command 813), from the house state of script_commands.py: as the mother's 73 starts,
 her script after 73 is rewritten to `813` and a cry. The people's records are 0x128 bytes each from the player's;
 the player's is first and the mother's next. Checked, each from a fresh load, as the cry comes:
 - 813 adds 0x2000 to the mother's status word (+0) and changes nothing else of the first 0x80 bytes of either
   record, the player's included;
 - with 0x1000 added to her status and the player's y (+0x74) set to 0x10000, her +0x74 becomes 0x10000 and her +0x68
   2;
-- the cry comes in 813's frame.
+- 814 after 813 takes 0x2000 off again, so her record ends as it was; 814 alone changes nothing;
+- with her id (+0x08) set to 0xF, 825 after 813 takes 0x2000 off her again; with her id as found it leaves it on;
+- the cry comes in 813's frame, and in 814's and 825's.
 About 1 min. usage: run.sh script_hold.py ROM
 """
 import sys
@@ -19,7 +21,7 @@ from script_commands import words  # noqa: E402
 SPAN = 0x80
 
 
-def held(nds: Nds, follow: bool) -> tuple:
+def held(nds: Nds, follow: bool, patch: bytes = words(813), command: int = 813, her_id: int | None = None) -> tuple:
     """The changed words of the player's and the mother's records, as (offset, before, after) each, from just after
     the change at 73 to the cry, and the frames from 813 to the cry."""
     nds.load(str(sc.HOUSE))
@@ -30,11 +32,13 @@ def held(nds: Nds, follow: bool) -> tuple:
         return [nds.u32(at + o) for o in range(0, SPAN, 4)]
 
     def on73(addr, size):
+        if her_id is not None:
+            nds.w32(sc.HER_RECORD + 0x08, her_id)
         if follow:
             nds.w32(sc.HER_RECORD, nds.u32(sc.HER_RECORD) | 0x1000)
             nds.w32(sc.PLAYER_RECORD + 0x74, 0x10000)
         before.extend([words_of(sc.PLAYER_RECORD), words_of(sc.HER_RECORD)])
-        nds.write(nds.u32(nds.register("r0") + 8) + 2, words(813) + words(76, 25, 0, 2))
+        nds.write(nds.u32(nds.register("r0") + 8) + 2, patch + words(76, 25, 0, 2))
 
     def cried(addr, size):
         log.append(("cry", frame[0]))
@@ -43,7 +47,7 @@ def held(nds: Nds, follow: bool) -> tuple:
                 new = words_of(at)
                 seen.append([(4 * i, hex(a), hex(b)) for i, (a, b) in enumerate(zip(old, new)) if a != b])
 
-    hooks = {sc.handler(nds, 73): on73, sc.handler(nds, 813): lambda a, n: log.append(("813", frame[0])),
+    hooks = {sc.handler(nds, 73): on73, sc.handler(nds, command): lambda a, n: log.append(("813", frame[0])),
              sc.CRY: cried}
     for a, f in hooks.items():
         nds.hook("exec", a, f)
@@ -79,6 +83,12 @@ def main() -> int:
     changed = {o: b for o, a, b in got[1]}
     check("with 0x1000 she takes the player's y", got[0] == [] and changed.get(0x74) == "0x10000" and
           changed.get(0x68) == "0x2" and got[2] == 0, got)
+    got = [held(nds, False, words(813) + words(814), 814), held(nds, False, words(814), 814)]
+    check("814 takes 0x2000 off; alone it changes nothing", got == [([], [], 0)] * 2, got)
+    got = held(nds, False, words(813) + words(825), 825, her_id=0xF)
+    check("825 takes 0x2000 off person 0xF", got == ([], [], 0), got)
+    got = held(nds, False, words(813) + words(825), 825)
+    check("825 leaves it on another id", got[0] == [] and got[1] == [(0, "0xc021", "0xe021")] and got[2] == 0, got)
     return 1 if failed else 0
 
 

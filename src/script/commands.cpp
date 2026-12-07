@@ -20,7 +20,7 @@ inline constexpr std::uint16_t playCry = 76;
 inline constexpr std::uint16_t waitPress = 49;
 inline constexpr std::uint16_t waitKey = 48;
 inline constexpr std::uint16_t closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, countDown = 3, changePlayer = 203, applyPlayer = 204,
-						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, removePerson = 101, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, liftPerson = 824, placePerson = 391, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
+						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, removePerson = 101, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
 						waitFade = 189;
 inline constexpr std::uint16_t holdPeople = 96;
 inline constexpr std::uint16_t releasePeople = 97;
@@ -773,17 +773,22 @@ Commands Commands::engine() {
 		}
 		return Flow::Continue;
 	});
-	// 813 (game-scripts.md, Command 813): its status bit only shows people with no ground, whom the engine does not
-	// hide or hold.
-	c.set(id::showPeople, [](Machine &m) -> Result<Flow> {
-		if (!m.input().ungrounded) {
-			return fail("813 needs the field's people");
-		}
-		if (*m.input().ungrounded) {
-			return fail("813 with a person who has no ground: the engine does not hide them (O61)");
-		}
-		return Flow::Continue;
-	});
+	// 813, 814 and 825 (game-scripts.md, Command 813): their status bit only shows people with no ground, whom the engine
+	// does not hide or hold.
+	const auto showBit = [](std::uint16_t command) {
+		return [command](Machine &m) -> Result<Flow> {
+			if (!m.input().ungrounded) {
+				return fail(std::format("{} needs the field's people", command));
+			}
+			if (*m.input().ungrounded) {
+				return fail(std::format("{} with a person who has no ground: the engine does not hide them (O61)", command));
+			}
+			return Flow::Continue;
+		};
+	};
+	c.set(id::showPeople, showBit(813));
+	c.set(id::unshowPeople, showBit(814));
+	c.set(id::unshowLifted, showBit(825));
 	c.set(id::liftPerson, [](Machine &m) -> Result<Flow> {
 		m.state().lift = true;
 		return Flow::Continue;

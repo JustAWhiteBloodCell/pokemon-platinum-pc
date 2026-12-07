@@ -224,17 +224,16 @@ pointer, `likely`, not run).
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
 Variables and flags, and 34, 20, 21, 44, 48, 49, 52, 75, 76, 77, 78, 79, 94, 95, 96, 97, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 55, 56, 3, 53, 57, 58, 59, 62, 105, 188, 189, 203, 204,
-228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 334, 347, 391, 410, 445, 461, 513, 523, 566, 568, 571, 672, 674, 685, 813 and 824. Run from a fresh state
+228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 334, 347, 391, 410, 445, 461, 513, 523, 566, 568, 571, 672, 674, 685, 813, 814, 824 and 825. Run from a fresh state
 for up to 64 frames, with each movement counted done at once, each sound, fade, count down (3) and healing machine (571) over at once, each battle won at once, A pressed each step (so YES
-at every 62), no Pokémon in the party, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 2,835 end,
-836 stop at a command with no meaning yet (206 different commands), 1 at a 56 with no board, 394 at a
+at every 62), no Pokémon in the party, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 2,862 end,
+809 stop at a command with no meaning yet (205 different commands), 1 at a 56 with no board, 394 at a
 230 whose trainer has no line of that kind (the pass starts the trainers' shared routine with every trainer's number;
 trainers without such a line have scripts of their own, `guess`), 4 at movement actions 71 and 41, 1 at a 94 on object 0xF2, 1 at a 233 whose number names a trainer
 past the archive (event number 3927), 4 at a 568 of kind 6 or 9 (O60), and 3 still run. The commands that stop the most entries:
 
 | Command | Entries stopped |
 |---|---|
-| 814 | 27 |
 | 64 | 23 |
 | 328, 390 | 22 |
 | 65, 812 | 21 |
@@ -242,7 +241,7 @@ past the archive (event number 3927), 4 at a 568 of kind 6 or 9 (O60), and 3 sti
 Most of the entries 101 held stopped at 674, 828, 679, 210 and 461 in turn, and now end. So do the 284 entries 566
 and then 34 held. The 29 that stopped at 813, and then the 27 of
 them that stopped at 824, stopped at movement actions 22 and 23 and then
-391 and movement action 70; they stop next at 814.
+391, movement action 70, 814 and 825; they now end.
 
 `script_test` prints the full list.
 
@@ -473,9 +472,12 @@ but the player: the mother's goes from 0xC021 to 0xE021, and nothing else of the
 player's changes. A person whose status also has 0x1000 takes the player's height: with the player's +0x74 set to
 0x10000, hers becomes 0x10000 and her +0x68 2. The script goes on in the same frame. What the bits mean is the
 explainer's reading (`likely`, not run): 0x1000 marks a person under whom no ground was found, who is hidden and does
-not move while it lasts, and 0x2000 only keeps such a person shown; 814, 818 and 825 clear 0x2000. The engine places a
-person with no ground at the event's height, shown and free to move, so 813 changes nothing in it while every person
-has ground (2 of the 3,555 people of a new game have none), and fails otherwise (O61).
+not move while it lasts, and 0x2000 only keeps such a person shown. **814** and **825** take 0x2000 off again
+(`confirmed` by the same run): after 813, 814 leaves the mother's record as it was, and so does 825 with her id set to
+0xF; 825 leaves it on another id, and 814 alone changes nothing; each goes on in the same frame. 818 is read as
+clearing it too (`likely`, not run). The engine places a
+person with no ground at the event's height, shown and free to move, so 813, 814 and 825 change nothing in it while every
+person has ground (2 of the 3,555 people of a new game have none), and fails otherwise (O61).
 
 **Command 824** (`confirmed` by `tools/harness/script_lift.py`, from the mother's script: `824` and a cry, with her
 id set to 0xF and her tile x (+0x64) changed before 73 starts; the explainer named the routine, in overlay 5). No
