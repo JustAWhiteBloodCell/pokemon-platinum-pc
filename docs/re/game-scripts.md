@@ -215,28 +215,27 @@ pointer, `likely`, not run).
 `tests/gamescript_test.cpp` builds files in the test. With `PT_ROM` set, it also walks every command file of the ROM.
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
-Variables and flags, and 20, 21, 44, 49, 52, 75, 76, 77, 78, 79, 94, 95, 96, 97, 104, 205, 206, 51, 54, 56, 3, 53, 57, 58, 59, 62, 105, 188, 189, 203, 204,
+Variables and flags, and 20, 21, 44, 49, 52, 75, 76, 77, 78, 79, 94, 95, 96, 97, 104, 125, 126, 205, 206, 51, 54, 56, 3, 53, 57, 58, 59, 62, 105, 188, 189, 203, 204,
 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 334, 347, 410, 513, 523, 571, 672 and 685. Run from a fresh state
 for up to 64 frames, with each movement counted done at once, each sound, fade, count down (3) and healing machine (571) over at once, each battle won at once, A pressed each step (so YES
-at every 62), no Pokémon in the party, no badge and zone 0, of the 4,079 entries of the ROM's command files 2,047 end,
-1,625 stop at a command with no meaning yet (206 different commands), 1 at a 56 with no board, 394 at a
+at every 62), no Pokémon in the party, no badge, zone 0 and an empty bag with room for anything, of the 4,079 entries of the ROM's command files 2,077 end,
+1,594 stop at a command with no meaning yet (205 different commands), 1 at a 56 with no board, 394 at a
 230 whose trainer has no line of that kind (the pass starts the trainers' shared routine with every trainer's number;
-trainers without such a line have scripts of their own, `guess`), 9 at movement actions 74, 71, 70 and 67, 1 at a 94 on object 0xF2, 1 at a 233 whose number names a trainer
+trainers without such a line have scripts of their own, `guess`), 10 at movement actions 74, 71, 70, 67 and 64, 1 at a 94 on object 0xF2, 1 at a 233 whose number names a trainer
 past the archive (event number 3927), and 1 still runs. The commands that stop the most entries:
 
 | Command | Entries stopped |
 |---|---|
-| 125 | 648 |
-| 126 | 34 |
+| 128 | 662 |
 | 568 | 33 |
 | 813 | 29 |
+| 445 | 27 |
 | 48 | 26 |
-| 445 | 26 |
 | 55 | 25 |
 | 328 | 22 |
 | 65, 812 | 21 |
 
-Most of the entries 75 and 77 held now stop at 125, a test of the bag.
+Most of the entries 125 held now stop at 128.
 
 `script_test` prints the full list.
 
@@ -425,6 +424,18 @@ another screen.
 | 347 | badge (value or variable), variable | Writes 1 if the badge byte (block 0 +0x82, 0x0227E232) has that badge's bit: badges 0 and 1 against bytes 0, 1 and 2 give 0, 1, 0, 1; badge 7 against 0x80 gives 1. A badge of 8 or more stops the game at an assertion (the explainer's reading, `likely`; not run) |
 | 571 | balls (value or variable) | Plays the healing machine with that many balls and waits: the next command (a 94) starts 180 + 34 × balls frames after it (214, 248 and 384 frames for 1, 2 and 6). Sound 1166 starts 38 frames in (seen in one run, not checked). Without the machine's model on the map the game stops at an assertion (the explainer's reading, `likely`) |
 | 334 | none | Heals the party and goes on: HP to max (0 to 23), every move's PP to full (33 to 35), status to 0 (8, poison, and 0x40 written first), for every member (a second at 5 HP healed too) |
+
+**Commands 125 and 126** (`confirmed` by `tools/harness/script_bag.py`, from the mother's script: the bag at block 0 +
+0x630 written as 73 starts, then `125` or `126 item n 0x8004` and a cry of 0x8004; the explainer named the routines and
+the rules, saves.md, The bag). Item and n are values (variables work in their place); the variable gets 1 or 0, and the
+script goes on in the same frame (the cry comes in the test's frame).
+- 126 tests whether the bag holds at least n: it looks in the item's own pocket only, at the first slot holding the
+  item. A Potion slot of 5 in Medicine gives 1 for n = 5 and 0 for 6; slots of 3 then 10 give 0 for 5; no Potion gives
+  0, for n = 0 too; a Potion slot of 5 written in the Items pocket gives 0.
+- 125 tests whether n more fit. With a slot holding the item, the first such slot must stay at or under 999, or 99 in
+  the TMs' pocket: a Potion at 998 takes 1 and not 2, a Potion at 999 takes none even with a second Potion slot, and
+  TM01 (328) at 98 takes 1 and not 2. With none, a free slot in the item's pocket is enough, whatever n: 1,000
+  Potions or 100 TM01s in an empty bag give 1. Medicine full of other items gives 0; one free slot gives 1.
 
 **Home's white-out script** (`confirmed` by `tools/harness/script_home.py`, from `whiteout-home.dst`, made by
 harness-rng's white-out runs: the player has lost, woken at home in zone 414 with respawn id 1, one Pokémon at 0 HP,

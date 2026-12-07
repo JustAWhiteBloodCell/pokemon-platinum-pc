@@ -18,7 +18,7 @@ inline constexpr std::uint16_t showMessage = 44;
 inline constexpr std::uint16_t playCry = 76;
 inline constexpr std::uint16_t waitPress = 49;
 inline constexpr std::uint16_t closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, countDown = 3, changePlayer = 203, applyPlayer = 204,
-						healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
+						bagRoom = 125, bagHas = 126, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
 						waitFade = 189;
 inline constexpr std::uint16_t holdPeople = 96;
 inline constexpr std::uint16_t releasePeople = 97;
@@ -577,6 +577,46 @@ Commands Commands::engine() {
 			return fail("347 asks for the badges, and no save is given here");
 		}
 		return static_cast<std::uint16_t>((*m.input().badges >> *badge) & 1);
+	}));
+	// 125 and 126 (game-scripts.md, Commands 125 and 126): an item and a count, each a value.
+	const auto itemAndCount = [](Machine &m) -> Result<std::pair<std::uint16_t, std::uint16_t>> {
+		auto item = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+		if (!item) {
+			return std::unexpected(item.error());
+		}
+		auto n = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+		if (!n) {
+			return std::unexpected(n.error());
+		}
+		return std::pair{*item, *n};
+	};
+	c.set(id::bagRoom, given(125, [itemAndCount](Machine &m) -> Result<std::uint16_t> {
+		auto asked = itemAndCount(m);
+		if (!asked) {
+			return std::unexpected(asked.error());
+		}
+		if (!m.input().itemRoom) {
+			return fail("125 asks for the bag, and no bag is given here");
+		}
+		auto fits = m.input().itemRoom(asked->first, asked->second);
+		if (!fits) {
+			return fail(std::format("125: {}", fits.error().message));
+		}
+		return static_cast<std::uint16_t>(*fits);
+	}));
+	c.set(id::bagHas, given(126, [itemAndCount](Machine &m) -> Result<std::uint16_t> {
+		auto asked = itemAndCount(m);
+		if (!asked) {
+			return std::unexpected(asked.error());
+		}
+		if (!m.input().itemCount) {
+			return fail("126 asks for the bag, and no bag is given here");
+		}
+		auto held = m.input().itemCount(asked->first);
+		if (!held) {
+			return fail(std::format("126: {}", held.error().message));
+		}
+		return static_cast<std::uint16_t>(*held && **held >= asked->second);
 	}));
 	c.set(id::hatchedCount, given(410, [](Machine &m) -> Result<std::uint16_t> {
 		if (!m.input().hatched) {
