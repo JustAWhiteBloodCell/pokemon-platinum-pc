@@ -182,6 +182,9 @@ public:
 	// One turn of the double battle that is on, with the moves of battlers 0 and 2 (sim::wild::chooseDouble); its end
 	// as choose's. On an error the state is unchanged.
 	[[nodiscard]] rom::Result<sim::battle::doubles::Turn> chooseDouble(const std::array<sim::battle::doubles::Choice, 2> &choices);
+	// Party member `member` in for the double battle's fainted battler that waits (sim::wild::replaceDouble). On an
+	// error the state is unchanged.
+	[[nodiscard]] rom::Result<void> replaceDouble(std::uint8_t member);
 	// The mart a script opened (commands 327 and 328), which waits until closeShop(): what it sells, by the badges
 	// now (script::shopItems). An error when no shop is open or the ROM's list is refused.
 	[[nodiscard]] rom::Result<std::vector<std::uint16_t>> shopStock() const;

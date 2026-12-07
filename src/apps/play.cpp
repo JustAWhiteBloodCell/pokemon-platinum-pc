@@ -815,6 +815,14 @@ rom::Result<sim::battle::doubles::Turn> Game::chooseDouble(const std::array<sim:
 	return turn;
 }
 
+rom::Result<void> Game::replaceDouble(std::uint8_t member) {
+	sim::wild::State wild = wild_;
+	if (auto sent = sim::wild::replaceDouble(wild, *wildWorld_, member); !sent) {
+		return std::unexpected(Error{sent.error().message});
+	}
+	return afterTurn(std::move(wild));
+}
+
 rom::Result<void> Game::afterTurn(sim::wild::State wild) {
 	const bool asked = scripts_.battle.has_value();
 	const bool on = wild.battle || wild.doubles;

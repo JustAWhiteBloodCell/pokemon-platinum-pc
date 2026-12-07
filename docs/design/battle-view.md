@@ -201,7 +201,12 @@ after battler 0's target, battler 2's commands with CANCEL, and B there back to 
 the game's word is message 928 is a `guess` (928 reads CANCEL, after the command words 924-927); the grid's look is
 ours. Both choices go to `Game::chooseDouble`; the turn is played as the single
 battle's beats (the move's line once, then for each target its drain, critical hit, effectiveness or miss, and faint),
-then each battler's experience and levels. A fainted battler's sprite and box are not drawn. The pacing is the single
+then each battler's experience and levels. A fainted battler's sprite and box are not drawn. When a turn leaves a
+player battler fainted with members able to come in (`DoubleState::replacing`), the single battle's members show
+once the beats end, with no way back; a member that is out or has fainted is not taken, and the one taken goes to
+`Game::replaceDouble`. It comes out for the fainted battler (a SendIn beat, its sprite read then) with the single
+battle's line (979) and wait, and the menu asks again. Our members list is the single battle's, not the game's lower
+screen. When the battle ends, the screen closes after the turn's beats, as a single battle's. The pacing is the single
 battle's (`likely`, not measured in a double battle).
 
 **Not drawn yet** (O41): the ball (battle/graphic/pl_batt_obj.narc), its throw, drop, shakes and fading, the foe's

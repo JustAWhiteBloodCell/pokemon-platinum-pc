@@ -220,7 +220,7 @@ and the scripts wait, and `choose` plays a turn with the player's move. When a s
 state it stood in, and the party holds the HP and PP the battle left. `battle()` is the plain state battle drawing
 reads. A battle a script asks for (`ScriptState::battle`, commands 229, 239 and 672) begins on the frame after the
 script's, as a single trainer battle, or a double one for a trainer of battle kind 2 (`doubles()`, whose turns
-`chooseDouble` plays, the field waiting as for a single one); when it ends, `battleResult` gets 1 (won) or 2 (lost) and the request is cleared,
+`chooseDouble` plays and `replaceDouble` refills, the field waiting as for a single one); when it ends, `battleResult` gets 1 (won) or 2 (lost) and the request is cleared,
 which ends the script's wait. A Pokémon a script gives (command 150, `ScriptState::gift`) is built and added
 (`sim::wild::receive`) on the next frame, or dropped with six in the party, and `script::giftTaken` tells the
 scripts which. While `ScriptState::screensBlank` is set (command 337 until a fade starts), `pt_play` draws both

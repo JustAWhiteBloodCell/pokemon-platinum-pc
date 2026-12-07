@@ -181,6 +181,12 @@ struct DoubleScreen {
 	std::array<sim::battle::doubles::Choice, 2> chosen{};
 	std::array<std::optional<bool>, 4> female{};
 	std::array<FighterLooks, 2> looks{};      // battlers 0 and 2: their moves' types and full PP
+	// The player's party as the battle holds it, and the members out as battlers 0 and 2; the caller keeps them current.
+	std::vector<sim::battle::Battler> party;
+	std::array<std::uint8_t, 2> out{};
+	std::uint8_t member = 0;                    // the cursor in the members
+	std::optional<std::uint8_t> sending;        // the member taken for shown.replacing, which the caller plays
+	std::optional<sim::battle::doubles::DoubleState> coming;  // the battle after a replacement, drawn from its SendIn
 	bool notice = false;
 	bool ending = false;
 	bool done = false;
@@ -192,7 +198,9 @@ inline constexpr std::array<std::uint8_t, 4> kDoubleTargets{3, 1, 0, 2};
 // not played (O84).
 [[nodiscard]] DoubleScreen openDouble(const sim::battle::doubles::DoubleState &state, const sim::battle::Data &data);
 // One frame. Returns both choices once the last standing battler has its move and target; a fainted battler's is
-// left at its default. A move the double battle does not play, or with no PP, is not taken.
+// left at its default. A move the double battle does not play, or with no PP, is not taken. When the beats end with a
+// battler waiting for a member (shown.replacing), the members show, with no way back, and Confirm on one that stands
+// and is not out puts it in `sending`.
 [[nodiscard]] std::optional<std::array<sim::battle::doubles::Choice, 2>> stepDoubleScreen(
 	DoubleScreen &screen, const input::Actions &pressed, const sim::battle::Data &data, const Pacing &pacing,
 	const DrainClock &clock = {});
@@ -203,6 +211,10 @@ void showDrain(DoubleScreen &screen, const DrainClock &clock);
 void playDoubleTurn(DoubleScreen &screen, const sim::battle::doubles::Turn &turn,
 					const std::optional<sim::battle::doubles::DoubleState> &after, const sim::battle::Data &data,
 					const BattleText &text, const Pacing &pacing);
+// The member sent in for the battler that was waiting, `after` the battle as the replacement left it: the member comes
+// out (a SendIn beat), then its line. `sending` is cleared.
+void playDoubleReplace(DoubleScreen &screen, const sim::battle::doubles::DoubleState &after, const BattleText &text,
+					   const Pacing &pacing);
 // The picture: `art`'s background, platforms and sprites, the four HP boxes as drained, the line or the asked
 // battler's question, and the menu.
 [[nodiscard]] render::Picture doubleScreenPicture(const DoubleScreen &screen, const DoubleArt &art,
@@ -271,6 +283,7 @@ private:
 	BattleArt art_;
 	std::optional<DoubleScreen> doubleScreen_;
 	DoubleArt doubleArt_;
+	std::array<std::pair<std::uint16_t, std::optional<bool>>, 4> doubleSprites_{};  // the species and gender each sprite shows
 	std::uint16_t spriteSpecies_ = 0;  // the player's sprite in art_
 	std::optional<bool> spriteFemale_;
 	render::Picture drawn_;

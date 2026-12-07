@@ -675,6 +675,29 @@ void drawMoves(render::Picture &out, const Pen &pen, const BattleText &text, con
 
 }  // namespace
 
+namespace {
+
+// Two columns of three: each member's name, and its HP over its full HP below.
+void drawMembers(render::Picture &out, const Pen &pen, const BattleText &text, std::span<const Battler> members,
+				 std::uint8_t cursor) {
+	panel(out, text.box, 0, 12, 32, 12);
+	for (std::uint8_t k = 0; k < std::min<std::size_t>(members.size(), 6); ++k) {
+		const Battler &member = members[k];
+		const std::int64_t x = k % 2 == 0 ? 16 : 136, y = 102 + 30 * (k / 2);
+		pen.write(battlerName(member, text), x, y);
+		std::int64_t right = pen.write(numberCodes(member.hp), x + 8, y + 13);
+		if (kHpNumbers < text.battle.size()) {
+			right = pen.write(charactersOf(text.battle[kHpNumbers]), right, y + 13);
+		}
+		pen.write(numberCodes(member.maxHp), right, y + 13);
+		if (k == cursor) {
+			pen.cursor(x - 8, y + 4);
+		}
+	}
+}
+
+}  // namespace
+
 render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt &art, const assets::HpBoxArt &boxes,
 									const BattleText &text) {
 	BattleArt drawn{art.background, art.platforms, art.sprites, {}, text.box.frameColors[kMessageFrameFill], {}};
@@ -717,21 +740,12 @@ render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt 
 	} else if (screen.menu == BattleMenu::Moves) {
 		drawMoves(out, pen, text, screen.shown.battlers[0], screen.move, screen.maxPp, screen.moveTypes);
 	} else if (screen.menu == BattleMenu::Members) {
-		// Two columns of three: each member's name, and its HP over its full HP below.
-		panel(out, text.box, 0, 12, 32, 12);
-		for (std::uint8_t k = 0; k < std::min<std::size_t>(screen.party.size(), 6); ++k) {
-			const Battler &member = k == screen.fighting ? screen.shown.battlers[0] : screen.party[k];
-			const std::int64_t x = k % 2 == 0 ? 16 : 136, y = 102 + 30 * (k / 2);
-			pen.write(battlerName(member, text), x, y);
-			std::int64_t right = pen.write(numberCodes(k == screen.fighting ? hpOf(screen, 0) : member.hp), x + 8, y + 13);
-			if (kHpNumbers < text.battle.size()) {
-				right = pen.write(charactersOf(text.battle[kHpNumbers]), right, y + 13);
-			}
-			pen.write(numberCodes(member.maxHp), right, y + 13);
-			if (k == screen.member) {
-				pen.cursor(x - 8, y + 4);
-			}
+		std::vector<Battler> members = screen.party;
+		if (screen.fighting < members.size()) {
+			members[screen.fighting] = screen.shown.battlers[0];
+			members[screen.fighting].hp = hpOf(screen, 0);
 		}
+		drawMembers(out, pen, text, members, screen.member);
 	}
 	if (screen.notice) {
 		panel(out, text.box, 0, 18, 32, 6);
@@ -811,6 +825,24 @@ std::optional<std::array<sim::battle::doubles::Choice, 2>> stepDoubleScreen(Doub
 		}
 		const Battler &self = screen.shown.battlers[screen.asking];
 		const bool confirm = input::has(pressed, Action::Confirm), cancel = input::has(pressed, Action::Cancel);
+		if (screen.menu == BattleMenu::Members) {
+			const std::size_t count = std::min<std::size_t>(screen.party.size(), 6);
+			std::uint8_t &cursor = screen.member;
+			if (input::has(pressed, Action::Up) && cursor >= 2) {
+				cursor = static_cast<std::uint8_t>(cursor - 2);
+			}
+			if (input::has(pressed, Action::Down) && cursor + 2u < count) {
+				cursor = static_cast<std::uint8_t>(cursor + 2);
+			}
+			if ((input::has(pressed, Action::Left) || input::has(pressed, Action::Right)) && (cursor ^ 1u) < count) {
+				cursor ^= 1;
+			}
+			if (confirm && cursor < count && screen.party[cursor].hp > 0 && std::ranges::find(screen.out, cursor) == screen.out.end()) {
+				screen.sending = cursor;
+				screen.menu = BattleMenu::None;
+			}
+			return std::nullopt;
+		}
 		if (screen.menu == BattleMenu::Targets) {
 			if (input::has(pressed, Action::Left) || input::has(pressed, Action::Right)) {
 				screen.target ^= 1;
@@ -878,14 +910,30 @@ std::optional<std::array<sim::battle::doubles::Choice, 2>> stepDoubleScreen(Doub
 	}
 	if (screen.beats.empty()) {
 		screen.line.reset();
-		if (screen.shown.over || screen.ending || !ask(screen, 0)) {
+		if (screen.shown.over || screen.ending) {
+			screen.done = true;
+		} else if (screen.shown.replacing < 4) {
+			if (!screen.sending) {
+				screen.menu = BattleMenu::Members;
+				screen.member = screen.out[screen.shown.replacing / 2u & 1u];
+			}
+		} else if (!ask(screen, 0)) {
 			screen.done = true;
 		}
 		return std::nullopt;
 	}
 	Beat &beat = screen.beats.front();
 	bool finished = false;
-	if (beat.kind == Beat::Kind::Drain) {
+	if (beat.kind == Beat::Kind::SendIn) {
+		if (screen.coming) {
+			screen.shown = *std::exchange(screen.coming, std::nullopt);
+			for (std::size_t b = 0; b < 4; ++b) {
+				screen.drainHp[b] = std::uint32_t{screen.shown.battlers[b].hp} * 256;
+			}
+			lookAt(screen, data);
+		}
+		finished = true;
+	} else if (beat.kind == Beat::Kind::Drain) {
 		const std::uint8_t b = beat.side & 3;
 		finished = drainFrame(screen.drainHp[b], screen.drainStart, screen.drainFrom, screen.beatFrame, beat,
 							  screen.shown.battlers[b].maxHp, pacing, clock);
@@ -990,6 +1038,15 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::doubles::Turn &turn
 	}
 }
 
+void playDoubleReplace(DoubleScreen &screen, const DoubleState &after, const BattleText &text, const Pacing &pacing) {
+	const std::uint8_t b = screen.shown.replacing & 3;
+	screen.sending.reset();
+	screen.coming = after;
+	screen.beats.push_back({Beat::Kind::SendIn, 0, 0, b, 0, 0});
+	screen.beats.push_back(line(text, pacing, kBattleBank, kGo, b, pacing.hold, battlerName(after.battlers[b], text).size()));
+	screen.beats.push_back({Beat::Kind::Wait, 0, 0, 0, 0, pacing.sendOut});
+}
+
 render::Picture doubleScreenPicture(const DoubleScreen &screen, const DoubleArt &art, const assets::HpBoxArt &boxes,
 									const BattleText &text) {
 	DoubleArt drawn{art.background, art.platforms, art.sprites, {}, text.box.frameColors[kMessageFrameFill], {}};
@@ -1028,6 +1085,15 @@ render::Picture doubleScreenPicture(const DoubleScreen &screen, const DoubleArt 
 	} else if (screen.menu == BattleMenu::Moves) {
 		drawMoves(out, pen, text, screen.shown.battlers[screen.asking & 3], screen.move, screen.looks[k].maxPp,
 				  screen.looks[k].moveTypes);
+	} else if (screen.menu == BattleMenu::Members) {
+		std::vector<Battler> members = screen.party;
+		for (std::size_t side = 0; side < 2; ++side) {
+			if (screen.out[side] < members.size()) {
+				members[screen.out[side]] = screen.shown.battlers[2 * side];
+				members[screen.out[side]].hp = static_cast<std::uint16_t>((screen.drainHp[2 * side] + 255) / 256);
+			}
+		}
+		drawMembers(out, pen, text, members, screen.member);
 	} else if (screen.menu == BattleMenu::Targets) {
 		// The grid as kDoubleTargets: each battler's name, a fainted one's and the asking battler's left out.
 		panel(out, text.box, 0, 18, 32, 6);
@@ -1104,8 +1170,13 @@ Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed) {
 		}
 		doubleScreen_ = std::move(opened);
 		doubleArt_ = std::move(art);
+		for (std::size_t b = 0; b < 4; ++b) {
+			doubleSprites_[b] = {state.battlers[b].species, doubleScreen_->female[b]};
+		}
 	}
 	sounds_.clear();
+	doubleScreen_->party = game.wild().party;
+	doubleScreen_->out = game.wild().doublesMembers;
 	const auto choices = stepDoubleScreen(*doubleScreen_, pressed, data_, pacing_, drain_);
 	if (choices) {
 		auto turn = game.chooseDouble(*choices);
@@ -1114,6 +1185,26 @@ Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed) {
 			return std::unexpected(Error{"the battle refused the choice: " + turn.error().message});
 		}
 		playDoubleTurn(*doubleScreen_, *turn, game.doubles(), data_, text_, pacing_);
+	}
+	if (const auto member = doubleScreen_->sending) {
+		if (auto sent = game.replaceDouble(*member); !sent || !game.doubles()) {
+			doubleScreen_->sending.reset();
+			doubleScreen_->menu = BattleMenu::Members;
+			return std::unexpected(Error{"the battle refused the member: " + (sent ? std::string("the battle ended") : sent.error().message)});
+		}
+		playDoubleReplace(*doubleScreen_, *game.doubles(), text_, pacing_);
+	}
+	for (std::uint8_t b = 0; b < 4; ++b) {
+		const Battler &shown = doubleScreen_->shown.battlers[b];
+		const std::pair<std::uint16_t, std::optional<bool>> look{shown.species, doubleScreen_->female[b]};
+		if (look != doubleSprites_[b]) {
+			auto sprite = assets::pokemonSprite(*tree_, {shown.species, b % 2 == 0, look.second.value_or(false), false});
+			if (!sprite) {
+				return std::unexpected(Error{"the sent-in Pokémon's sprite: " + sprite.error().message});
+			}
+			doubleArt_.sprites[b] = std::move(*sprite);
+			doubleSprites_[b] = look;
+		}
 	}
 	if (doubleScreen_->done) {
 		doubleScreen_.reset();

@@ -427,6 +427,46 @@ void doubles() {
 	apps::DoubleScreen v = apps::openDouble(state, d);
 	apps::playDoubleTurn(v, {}, std::nullopt, d, text(), pacing);
 	PT_CHECK(!step(v, {}) && v.done);
+
+	// Battler 0 faints with members left: the members, with no way back; one out or fainted is not taken.
+	sim::battle::doubles::DoubleState waiting = state;
+	waiting.battlers[0].hp = 0;
+	waiting.replacing = 0;
+	waiting.reserves = 1;
+	sim::battle::doubles::Turn felled;
+	felled.actions = {{1, 0, 0, 33, false, true, state.battlers[0].hp}};
+	apps::DoubleScreen w = apps::openDouble(state, d);
+	w.party = {state.battlers[0], state.battlers[2], state.battlers[0], state.battlers[0]};
+	w.party[0].hp = 0;
+	w.party[2].species = 7;
+	w.party[3].hp = 0;
+	w.out = {0, 1};
+	apps::playDoubleTurn(w, felled, waiting, d, text(), pacing);
+	frames = 0;
+	while (w.menu == apps::BattleMenu::None && !w.done && frames < 100000) {
+		(void)step(w, {});
+		++frames;
+	}
+	PT_CHECK(w.menu == apps::BattleMenu::Members && w.member == 0 && !w.done);
+	PT_CHECK(!step(w, {Action::Confirm}) && !w.sending && !step(w, {Action::Cancel}) && w.menu == apps::BattleMenu::Members);
+	PT_CHECK(!step(w, {Action::Right}) && !step(w, {Action::Confirm}) && !w.sending);    // 1 is out
+	PT_CHECK(!step(w, {Action::Down}) && w.member == 3 && !step(w, {Action::Confirm}) && !w.sending);  // fainted
+	PT_CHECK(!step(w, {Action::Left}) && !step(w, {Action::Confirm}) && w.sending == 2 && w.menu == apps::BattleMenu::None);
+	PT_CHECK(!step(w, {}) && w.menu == apps::BattleMenu::None);  // waits for the caller
+	sim::battle::doubles::DoubleState replaced = waiting;
+	replaced.battlers[0] = w.party[2];
+	replaced.replacing = 4;
+	replaced.reserves = 0;
+	apps::playDoubleReplace(w, replaced, text(), pacing);
+	PT_CHECK(!w.sending && w.beats.size() == 3 && w.beats[0].kind == Beat::Kind::SendIn && w.beats[1].entry == 979);
+	PT_CHECK(w.shown.battlers[0].species != 7);  // until its SendIn
+	frames = 0;
+	while (w.menu == apps::BattleMenu::None && !w.done && frames < 100000) {
+		(void)step(w, {});
+		++frames;
+	}
+	PT_CHECK(w.shown.battlers[0].species == 7 && w.shown.battlers[0].hp > 0 && w.menu == apps::BattleMenu::Commands &&
+			 w.asking == 0);
 }
 
 void playersRom() {
@@ -691,6 +731,7 @@ void doubleFromScript(const rom::Image &image, const fs::Tree &tree, const rende
 	PT_CHECK(drawnRight && askedSecond && refused.find("not measured") != std::string::npos);
 	PT_CHECK(g.save() == before && play->doubleScreen() && play->doubleScreen()->menu == apps::BattleMenu::Commands &&
 			 play->doubleScreen()->asking == 0);
+	PT_CHECK(!g.replaceDouble(1) && g.save() == before);  // no battler waits for a member
 	std::printf("battle_screen_test: trainer 368's double battle in play, the first turn refused: %s\n", refused.c_str());
 }
 
