@@ -3,7 +3,7 @@ test-bed script's 73 starts, the test-bed script after 73 is rewritten to `48` (
 from frame 30 for 4 frames. Checked, each from a fresh load:
 - with no key, 48 holds the script for 200 frames;
 - A and B end it, the cry coming as many frames after the press as 49's does after A; B ends 49 too, as soon;
-- X, up and select do not end it within 200 frames.
+- X, up, select and start do not end it within 200 frames.
 About 2 min. usage: run.sh script_keywait.py ROM
 """
 import sys
@@ -65,8 +65,8 @@ def main() -> int:
     check("A and B end 48 as A ends 49", a[1] is not None and a[1] == b[1] == ref[1], (a, b, ref))
     got = waited(nds, 49, "b")
     check("B ends 49 as soon", got == ref, got)
-    got = [waited(nds, 48, k)[1] for k in ("x", "up", "select")]
-    check("X, up, select do not end 48", got == [None] * 3, got)
+    got = [waited(nds, 48, k)[1] for k in ("x", "up", "select", "start")]
+    check("X, up, select, start do not end 48", got == [None] * 4, got)
     return 1 if failed else 0
 
 
