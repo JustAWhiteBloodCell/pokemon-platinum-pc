@@ -61,6 +61,15 @@ struct Record {
 Result<Record> readRecord(Bytes section);
 std::array<std::uint8_t, recordSize> writeRecord(const Record &r);
 
+// zukan_enc_platinum.narc (docs/re/pokedex.md, The area data): after 4 members, 10 groups of a list for each species
+// 0-494, each list the area numbers 1-50 in rising order.
+inline constexpr std::size_t areaGroups = 10, areaFirst = 4, areaSpecies = speciesCount + 2, areaLimit = 51;
+using Areas = std::array<std::vector<std::vector<std::uint8_t>>, areaGroups>;  // [group][species]
+
+// Refused: another member count, a list not of u32 words, not ending in 0, or with a number outside 1-50 or out of
+// order.
+Result<Areas> readAreas(std::span<const Bytes> members);
+
 // shinzukan.narc's member: regional number n's species at n, 1 on; entry 0 is not a number's and is dropped. Refused:
 // an odd size, fewer than two words, a species outside 1-493 or listed twice.
 Result<Species> readRegionalOrder(Bytes data);

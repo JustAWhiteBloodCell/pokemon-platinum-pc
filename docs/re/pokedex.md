@@ -160,13 +160,19 @@ bits so far (O78).
 `tools/re/check_dex.py` for all three: 4 members, then 10 groups of 495 (species 0-494); each of those lists area
 numbers as u32, rising, each 1-50, ending in 0; member 2 is 51 records of 0x24 bytes, one for each area number with 0.
 
-`likely`, the explainer's reading, not run: the screen reads only the Platinum file, member 4 + 495 × *group* +
-*species*. Groups 0-2 and 5-7 are by the time of day (morning, day, night); groups 3 and 8 are added before the
-national flag, 4 and 9 after. `guess`: member 2's records are each area's place on the map; members 0, 1, 3 and 4 are
-not read.
+**What the area page loads.** `confirmed` by `tools/harness/dex_area.py` (from Turtwig's entry page; the explainer
+named the loader): four lists, member 4 + 495 × *group* + *species* of the Platinum file each, for groups 1, 6, 3 and 8
+with the national flag clear, and 1, 6, 4 and 9 with it set; with the species changed to Starly as each load starts,
+each record holds that member's words. `likely`, the explainer's reading: the first two groups are *time* and 5 +
+*time*, the time 0 morning, 1 day, 2 night (the run's page used 1); 0-4 and 5-9 are two kinds of places (`guess`:
+caves and routes); the Diamond and Pearl files are never read. `guess`: member 2's records are each area's place on
+the map; members 0, 1, 3 and 4 are not read.
+
+In the engine: `formats::dex::readAreas` reads the 4,954 members, refusing a list that breaks the shape above, and
+`sim::dex::areaGroups` gives the four groups (`tests/dex_test.cpp`).
 
 ## Not yet read
 
-- The area data's groups by a harness run, and members 0-4 of `zukan_enc_platinum.narc`.
+- What sets the area page's time, and members 0-4 of `zukan_enc_platinum.narc`.
 - A second form, the other languages and Deoxys's records, and the counts, by a harness run.
 - Which text bank the screen shows, and what the search page offers.

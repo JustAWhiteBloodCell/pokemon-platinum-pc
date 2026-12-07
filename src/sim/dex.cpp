@@ -186,6 +186,11 @@ void sighted(Record &r, const Sighting &s) {
 
 }  // namespace
 
+std::array<std::uint8_t, 4> areaGroups(std::uint8_t time, bool national) {
+	return {time, static_cast<std::uint8_t>(5 + time), static_cast<std::uint8_t>(national ? 4 : 3),
+	        static_cast<std::uint8_t>(national ? 9 : 8)};
+}
+
 std::uint8_t genderOf(std::uint8_t ratio, std::uint32_t personality) {
 	if (ratio == 255) {
 		return 2;

@@ -217,6 +217,40 @@ void records() {
 	PT_CHECK(r.languages[25] == 0 && sim::dex::marked(r.caught, 25));
 }
 
+// Area lists built here; the groups dex_area.py saw the page load (time 1).
+void areas() {
+	std::vector<Blob> m(dex::areaFirst + dex::areaGroups * dex::areaSpecies);
+	for (auto &b : m)
+		test::append32(b, 0);
+	Blob &starly = m[dex::areaFirst + 6 * dex::areaSpecies + 396];
+	starly.clear();
+	for (const std::uint32_t a : {12u, 16u, 0u})
+		test::append32(starly, a);
+	const auto read = [](const std::vector<Blob> &v) {
+		std::vector<rom::Bytes> spans(v.begin(), v.end());
+		return dex::readAreas(spans);
+	};
+	auto a = read(m);
+	PT_CHECK(a && (*a)[6][396] == (std::vector<std::uint8_t>{12, 16}) && (*a)[0][396].empty());
+	auto fewer = m;
+	fewer.pop_back();
+	PT_CHECK(!read(fewer));
+	for (const std::uint32_t bad : {51u, 11u, 12u}) {
+		auto wrong = m;
+		Blob &b = wrong[dex::areaFirst + 6 * dex::areaSpecies + 396];
+		test::put32(b, 4, bad);
+		PT_CHECK(!read(wrong));
+	}
+	auto open = m;
+	open[10].assign({1, 0, 0, 0});
+	PT_CHECK(!read(open));
+	auto odd = m;
+	odd[10].push_back(0);
+	PT_CHECK(!read(odd));
+	PT_CHECK((sim::dex::areaGroups(1, false) == std::array<std::uint8_t, 4>{1, 6, 3, 8}));
+	PT_CHECK((sim::dex::areaGroups(1, true) == std::array<std::uint8_t, 4>{1, 6, 4, 9}));
+}
+
 // The lists dex_list.py saw the game build: Turtwig, Piplup and Psyduck caught; Chimchar, Starly and Bidoof seen;
 // Shinx's caught bit without its seen bit.
 void romListing(const dex::Lists &l) {
@@ -288,6 +322,16 @@ void playersRom() {
 		PT_CHECK(regional && *regional == l->regional);
 		romListing(*l);
 	}
+	auto enc = tree.archive("application/zukanlist/zkn_data/zukan_enc_platinum.narc");
+	PT_CHECK(enc.has_value());
+	if (enc) {
+		std::vector<rom::Bytes> m;
+		for (std::size_t i = 0; i < enc->size(); ++i)
+			if (auto member = enc->member(i))
+				m.push_back(*member);
+		auto a = dex::readAreas(m);
+		PT_CHECK(a && (*a)[1][396] == std::vector<std::uint8_t>{17} && (*a)[9][396] == (std::vector<std::uint8_t>{14, 15}));
+	}
 }
 
 }  // namespace
@@ -297,6 +341,7 @@ int main() {
 	regionalOrder();
 	listing();
 	records();
+	areas();
 	playersRom();
 	return test::finish("dex_test");
 }

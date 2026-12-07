@@ -87,6 +87,31 @@ Result<Species> readRegionalOrder(Bytes data) {
 	return speciesList(data.subspan(2), "the regional order");
 }
 
+Result<Areas> readAreas(std::span<const Bytes> m) {
+	if (m.size() != areaFirst + areaGroups * areaSpecies) {
+		return fail(std::format("{} area members, not {}", m.size(), areaFirst + areaGroups * areaSpecies));
+	}
+	Areas out;
+	for (std::size_t g = 0; g < areaGroups; ++g) {
+		out[g].resize(areaSpecies);
+		for (std::size_t s = 0; s < areaSpecies; ++s) {
+			const Bytes b = m[areaFirst + g * areaSpecies + s];
+			if (b.empty() || b.size() % 4 != 0 || rom::le32(b, b.size() - 4) != 0) {
+				return fail(std::format("area list {} of group {} does not end in a 0 word", s, g));
+			}
+			auto &list = out[g][s];
+			for (std::size_t at = 0; at + 4 < b.size(); at += 4) {
+				const std::uint32_t area = rom::le32(b, at);
+				if (area == 0 || area >= areaLimit || (!list.empty() && area <= list.back())) {
+					return fail(std::format("area list {} of group {} holds {} out of range or order", s, g, area));
+				}
+				list.push_back(static_cast<std::uint8_t>(area));
+			}
+		}
+	}
+	return out;
+}
+
 Record::Record() {
 	caught.back() = seen.back() = 0xFF;  // Deoxys: no form seen
 	unown.fill(0xFF);

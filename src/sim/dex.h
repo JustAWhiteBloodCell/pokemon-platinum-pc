@@ -49,6 +49,10 @@ struct Listing {
 [[nodiscard]] Result<Listing> list(const formats::dex::Lists &lists, const Bits &seen, const Bits &caught,
                                    bool national, const Search &search, bool searching);
 
+// The area groups the area page loads, in order: by the time, 0-2; then 5 + the time; then 3, or with the national
+// flag 4; then 8, or 9.
+[[nodiscard]] std::array<std::uint8_t, 4> areaGroups(std::uint8_t time, bool national);
+
 // A Pokémon seen or caught: its gender 0 male, 1 female, 2 none; its form (Unown's letter); its language code.
 struct Sighting {
 	std::uint16_t species = 0;
