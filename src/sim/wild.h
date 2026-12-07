@@ -142,6 +142,12 @@ struct State {
 [[nodiscard]] Result<bool> arrive(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour,
                                   std::uint8_t hour);
 
+// Sweet Scent's end (sim::FieldState::scented) with the player on a tile of `zone` with `behaviour`: as arrive, but
+// the draw is sim::scentDraw, with no gate or rate check. Returns false where arrive meets nothing (no encounter tile,
+// nobody able to fight, no record or a grass rate of 0); the caller then starts sim::scentNothingScript.
+[[nodiscard]] Result<bool> scent(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour,
+                                 std::uint8_t hour);
+
 // A trainer battle a script asks for: trainer numbers, 0 for none (script::BattleRequest).
 struct TrainerStart {
 	std::uint16_t enemy1 = 0, partner = 0, enemy2 = 0;

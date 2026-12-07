@@ -124,7 +124,9 @@ from the party menu on a grass tile of Route 201, with the field generator pinne
 is drawn 320 frames after the A every time, and a wild battle starts: there is no first-steps gate and no rate check.
 On plain ground nothing is drawn. The explainer's reading (`likely`): the tile must be an encounter tile and the
 record's rate (grass, or surf on water) non-zero; the slot and Pokémon are drawn as a step's. The engine:
-`sim::scentDraw`, the slot draw alone, none at rate 0.
+`sim::scentDraw`, the slot draw alone, none at rate 0, and `sim::wild::scent`, which makes `wild::arrive`'s checks
+around it and returns false where nothing is met (the caller then starts script 2028). That the step counter goes back
+to 0 after a Sweet Scent battle, as after a step's, is a `guess`; `wild_test` (sweetScent) is synthetic.
 
 ## Not tried
 
