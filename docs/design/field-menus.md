@@ -58,10 +58,13 @@ explainer's reading (`likely`) and the harness's reads of the game's registers, 
 
 - BG 3: `graphic/pl_plist_gra.narc` member 17's screen, member 15's tiles, member 16's colours.
 - BG 2: the panels, 16 x 6 tiles each, two columns of three, the right one a tile lower, at tiles (0, 0), (16, 1),
-  (0, 6), (16, 7), (0, 12), (16, 13). A member's panel is member 22's block at its (0, 0), drawn in colour row
-  3 + panel; an empty one is its block at (0, 12) as it is. A member's row is member 16's row 3, or row 7 for the
-  chosen panel, with entries 9-12 from row 3, 4 or 5 by the HP bar's colour class (green, yellow, red; the HP box's
-  rule). Seen: row 3 of the game's palette RAM with the first member chosen at full HP is row 7's with row 3's 9-12.
+  (0, 6), (16, 7), (0, 12), (16, 13). A member's panel is member 22's block at its (0, 0) for the first panel and
+  at (0, 6) for the others, drawn in colour row 3 + panel; an empty one is its block at (0, 12) as it is. A member's
+  row is member 16's row 3, plus 4 for the chosen panel and 2 for a fainted member, with entries 9-12 from row 3, 4
+  or 5 by the HP bar's colour class (green, yellow, red; the HP box's rule). Seen: row 3 of the game's palette RAM
+  with the first member chosen at full HP is row 7's with row 3's 9-12. The blocks are `confirmed` by
+  `tools/harness/menu_party.py` with 1, 3 and 6 members (the first copied into the next slots: 0 pixels differ); the
+  fainted row is the explainer's reading (`likely`, not run), and so is that a cursor move changes only the colours.
 - BG 1: each member's words, in tiles from its panel's place: the name at (6, 1) in font 0 (colours 15 and 14 of row
   0), the gender sign 64 pixels on (bank 453, 27 male in colours 3 and 4, 28 female in 5 and 6); the level at (0, 4):
   the level sign (`pl_font.narc` member 4's small tiles 11 and 12) at pixel (5, 2), the level in three left-aligned

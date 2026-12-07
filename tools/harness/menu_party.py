@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Checks the engine's party screen (docs/design/field-menus.md, Party screen) against the game's background layers.
-From a save state on Route 201 with one Pokémon, X then A opens the party screen; 90 frames later the main engine's BG
+From a save state on Route 201 with one Pokémon, copied into the next slots up to COUNT (default 1), X then A opens the party screen; 90 frames later the main engine's BG
 layers 3, 2, 1 and 0 (the upper screen) are rebuilt from the game's VRAM, screen maps and palette RAM, back to front,
-colour 0 clear, without sprites. Every pixel must equal the engine's picture (pt_menu --party 1) at 5 bits a colour.
+colour 0 clear, without sprites. Every pixel must equal the engine's picture (pt_menu --party COUNT) at 5 bits a colour.
 
 Prints the count and exits 1 if any differs. About 15 s, without the JIT.
-usage: run.sh tools/harness/menu_party.py ROM STATE.dst PARTY.ppm
+usage: run.sh tools/harness/menu_party.py ROM STATE.dst PARTY.ppm [COUNT]
 """
 import struct
 import sys
@@ -14,6 +14,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from nds import Nds  # noqa: E402
 from menu_yesno import read_ppm  # noqa: E402
+
+
+PARTY = 0x0227E250  # party entry 0 in RAM (battle_turns.py); the count is the word before it
+ENTRY = 236
 
 
 def rgb(c: int) -> bytes:
@@ -48,6 +52,10 @@ def main() -> int:
     rom, state, (w, h, ours) = sys.argv[1], sys.argv[2], read_ppm(sys.argv[3])
     nds = Nds(rom, jit=False)
     nds.load(state)
+    count = int(sys.argv[4]) if len(sys.argv) > 4 else 1
+    for n in range(1, count):
+        nds.write(PARTY + ENTRY * n, nds.read(PARTY, ENTRY))
+    nds.write(PARTY - 4, bytes([count]))
     nds.run(10)
     for key, after in (("x", 30), ("a", 90)):
         nds.hold(key)

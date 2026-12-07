@@ -118,7 +118,9 @@ std::vector<std::uint16_t> panelColors(const PartyArt &art, std::span<const Part
 			continue;
 		}
 		// The bar's four colours: green from row 3, yellow from 4, red from 5 (field-menus.md, Party screen).
-		const std::size_t row = 3 + n, from = panel.hpClass == 1 ? 5 : panel.hpClass == 2 ? 4 : 3, base = panel.chosen ? 7 : 3;
+		// The panel's own colours by state: 3 plus 4 when chosen, plus 2 when fainted.
+		const std::size_t row = 3 + n, from = panel.hpClass == 1 ? 5 : panel.hpClass == 2 ? 4 : 3;
+		const std::size_t base = 3u + (panel.chosen ? 4u : 0u) + (panel.hpClass == 0 ? 2u : 0u);
 		for (std::size_t k = 0; k < 16; ++k) {
 			colors[row * 16 + k] = art.colors.colors[(k >= 9 && k <= 12 ? from : base) * 16 + k];
 		}
@@ -141,8 +143,8 @@ Result<PartyArt> readPartyArt(const fs::Tree &tree) {
 			return std::unexpected(Error{std::string(kArchive) + ": a screen smaller than 256 x 256 or not of text kind"});
 		}
 	}
-	if (colors->colors.size() < 16 * 9) {
-		return std::unexpected(Error{std::string(kArchive) + " member 16: fewer than 9 rows of colours"});
+	if (colors->colors.size() < 16 * 10) {
+		return std::unexpected(Error{std::string(kArchive) + " member 16: fewer than 10 rows of colours"});
 	}
 	auto fonts = tree.archive("graphic/pl_font.narc");
 	auto fontFile = fonts ? fonts->member(0) : std::unexpected(fonts.error());
@@ -186,7 +188,8 @@ render::Picture partyBackground(const PartyArt &art, std::span<const PartyPanel,
 		const auto [px, py] = kPartyPanels[n];
 		for (unsigned y = 0; y < 6; ++y) {
 			for (unsigned x = 0; x < 16; ++x) {
-				const auto &e = art.pieces.at(x, (panel.member ? 0u : 12u) + y);
+				// The first panel's piece is the sheet's top one, the others' the one below it.
+				const auto &e = art.pieces.at(x, (!panel.member ? 12u : n == 0 ? 0u : 6u) + y);
 				drawEntry(out, art.tiles, colors, e, panel.member ? row : e.palette, px + x, py + y);
 			}
 		}

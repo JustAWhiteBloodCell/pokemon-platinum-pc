@@ -277,6 +277,18 @@ void drawnInPlay(const rom::Image &image) {
 		scene = (*drawing)->at((*game)->state(), 4.0f / 3, {}, *shown);
 		drawn = scene ? renderer->render(*scene) : std::unexpected(render::Error{scene.error().message});
 		PT_CHECK(drawn && differing(*drawn, apps::partyPicture(*partyArt, members, 0), {0, 0}) == 0);
+		// The first panel is the sheet's top piece, the second the one below it, in the same colours with the cursor
+		// on CANCEL (field-menus.md, Party screen).
+		const std::vector<std::optional<apps::PartyMemberShown>> pair{members[0], members[0]};
+		const render::Picture two = apps::partyPicture(*partyArt, pair, 2);
+		std::size_t apart = 0;
+		for (std::uint32_t y = 0; y < 48; ++y) {
+			for (std::uint32_t x = 0; x < 128; ++x) {
+				const std::size_t a = (std::size_t{y} * 256 + x) * 4, b = (std::size_t{y + 8} * 256 + x + 128) * 4;
+				apart += !std::equal(&two.rgba[a], &two.rgba[a + 4], &two.rgba[b]);
+			}
+		}
+		PT_CHECK(apart > 0);
 	}
 	PT_CHECK(withName->step(**game, press(Action::Down)) && withName->party() == 1);  // CANCEL, after the one member
 	PT_CHECK(withName->step(**game, press(Action::Confirm)) && !withName->party() && withName->menu());

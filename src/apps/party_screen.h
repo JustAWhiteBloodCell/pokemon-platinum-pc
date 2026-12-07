@@ -53,9 +53,9 @@ struct PartyPanel {
 };
 
 // BG layers 3 and 2 of the party screen, 256 x 192, opaque: member 17's screen, then each panel's piece of member 22,
-// a member's at (0, 0) in the sheet in colour row 3 + panel, an empty one's at (0, 12) as it is. A member's row is
-// member 16's row 3, or row 7 for the cursor's, with entries 9-12 from row 3, 4 or 5 by its HP class (green,
-// yellow, red).
+// a member's at (0, 0) in the sheet for the first panel and (0, 6) for the others, in colour row 3 + panel, an empty
+// one's at (0, 12) as it is. A member's row is member 16's row 3, plus 4 for the cursor's and 2 for a fainted one,
+// with entries 9-12 from row 3, 4 or 5 by its HP class (green, yellow, red).
 [[nodiscard]] render::Picture partyBackground(const PartyArt &art, std::span<const PartyPanel, 6> panels);
 
 // The party screen's background with each member's panel and words (BG layer 1): in tiles from the panel's place, the
