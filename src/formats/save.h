@@ -72,6 +72,8 @@ struct Save {
 	std::array<std::uint16_t, 8> name{};  // the game's character codes, 0xFFFF after the last
 	std::uint32_t trainerId = 0;
 	std::uint32_t money = 0;
+	std::uint8_t gender = 0;  // the player's: 0 the boy, 1 the girl (only these two seen)
+	std::array<std::uint16_t, 8> rivalName{};  // as name
 	std::vector<PartyMember> party;
 	std::uint32_t zone = 0;
 	std::uint16_t x = 0, y = 0;  // where the player starts when the save is continued (block 0, 0x287E and 0x2882)

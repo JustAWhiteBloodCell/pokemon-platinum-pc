@@ -48,9 +48,10 @@ flags are byte for byte the same. So the script runner's block at RAM 0x0227EF5C
 
 | Offset | Size | Field | Confidence and evidence |
 |---|---|---|---|
-| 0x0068 | 16 | Player name, the game's character codes, 0xFFFF after the last | `likely`: the same codes as the battler's name in RAM |
+| 0x0068 | 16 | Player name, the game's character codes, 0xFFFF after the last | `confirmed`: the same codes as the battler's name in RAM; three codes and 0xFFFF in the save, the field menu's trainer-card entry shows three characters after Continue (n1) |
 | 0x0078 | 4 | Trainer id (two u16) | `likely`: equals the trainer id in the party entry and the battler (+0x74) |
 | 0x007C | 4 | Money | `confirmed`: 3,000 in the new game, 3,500 after the first battles; set to 123,456, the game's RAM holds it ([proof](#proof-by-the-game)) |
+| 0x0080 | 1 | The player's gender: 0 the boy, 1 the girl | `confirmed`: 0 in the three saves; set to 1, the girl stands on the field after Continue (g1) |
 | 0x009C | 4 | Party count | `likely`: 1 with one Pokémon, 0 before the first |
 | 0x00A0 | 6 × 0xEC | Party, entry below | `likely` |
 | 0x0DAC | 288 × 2 | The script's saved variables 0x4000-0x411F, in order ([game-scripts.md](game-scripts.md#variables-and-flags)) | `confirmed`: variable 0x411F set to 0xBEEF in the save is 0xBEEF in the script's block after loading ([proof](#proof-by-the-game)); variable 0x4030 holds 387, the first Pokémon's species |
@@ -65,6 +66,7 @@ flags are byte for byte the same. So the script runner's block at RAM 0x0227EF5C
 | 0x287E | 2 | Tile x the player stands on at Continue | `confirmed`: set to 118 alone, the player starts at (118, 854) |
 | 0x2882 | 2 | Tile y beside it (854) | `confirmed` with x: set to (4, 6) with the bedroom's location, the player stands at (4, 6) (t5) |
 | 0x2858-0x2890 | | The player's record as saved: facing and tile above; 0x50 at 0x2878, 843 at 0x287C, 2 at 0x2880 | `guess` for the rest |
+| 0x27E8 | 16 | The rival's name, codes as the player's | `confirmed`: written in the save, the same codes are at RAM 0x02280998 after Continue (r2); written there before the first rival battle, the battle opens with a three-character name, seven in the control (r1) |
 | 0x0E20, 0x0E40, 0x1830, 0x61B0 | | Each went up by one with the one step | `guess`: step counters |
 
 **The bag** was not found: no item changed between the three saves.
@@ -114,7 +116,14 @@ around the location and stands the player on its own tile, and when they disagre
 | f1 | 0x1290 = 2 | Player still faces right |
 | fa | 0x2865 = 2 | Player faces left (RAM record 0x022A1A18 + 0x28) |
 | fb | 0x2866 = 2 | Player still faces right |
+| g1 | 0x80 = 1 | The girl on the field; the control shows the boy |
+| n1 | name 0x68 = three codes, then 0xFFFF | The field menu's trainer-card entry shows three characters; seven in the control |
+| r2 | rival name 0x27E8 = 0x12C, 0x12D, 0x12E, 0xFFFF | RAM 0x02280998 = 0x012D012C, 0x0228099C = 0xFFFF012E; 0x012B012B in the control |
 | p5e | variable 0x411F (0xFEA) = 0xBEEF, flag 2911 (0x1157 bit 7) set, CRC fixed | RAM 0x0227F19A = 0xBEEF and 0x0227F307 = 0x80, both 0 in the control: the script block's last variable and last flag |
+
+r1 is not a save: from `newgame-jit.dst`, three codes and 0xFFFF are written at RAM 0x02280998 (block 0 + 0x27E8 in
+its RAM copy), then the rival battle is driven; its opening line names the rival with three characters, and with
+seven in the same run without the write. With r2, the field is proven from the save to the name the game shows.
 
 Not proven: the money shown on the trainer card (RAM only), the CRC of block 1, and the other footer words.
 
@@ -129,7 +138,7 @@ Not proven: the money shown on the trainer card (RAM only), the CRC of block 1, 
 ## The reader
 
 `src/formats/save.cpp` reads a chip image or a `.dsv`: both blocks of each half with their footers and CRCs, block
-0's fields above (the saved variables and flags among them), and party entries decrypted and checked against their checksum; the sections stay in stored order.
+0's fields above (the player's and the rival's names, the gender, the saved variables and flags among them), and party entries decrypted and checked against their checksum; the sections stay in stored order.
 It reads the half whose two blocks are valid; when both are, the one with the larger first footer word, which
 assumes that word counts saves (`guess`). `tests/save_test.cpp` runs it on synthetic chips; with `PT_SAVE` set to a
 `.dsv`, on that too. On the five harness saves: the three first saves and p3e read with the zone and tile RAM shows,

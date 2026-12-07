@@ -71,6 +71,10 @@ void fillHalf(Blob &chip, std::size_t half, std::uint32_t money, std::uint32_t f
 	test::put16(chip, b + 0x68 + 14, 0xFFFF);
 	test::put32(chip, b + 0x78, 0x12345678);
 	test::put32(chip, b + 0x7C, money);
+	chip[b + 0x80] = 1;
+	for (std::size_t i = 0; i < 3; ++i)
+		test::put16(chip, b + 0x27E8 + 2 * i, static_cast<std::uint32_t>(0x12C + i));
+	test::put16(chip, b + 0x27E8 + 6, 0xFFFF);
 	test::put32(chip, b + 0x9C, 2);
 	Blob e0 = entry(0x8F5A81AF, 6), e1 = entry(0x00000001, 40);
 	std::copy(e0.begin(), e0.end(), chip.begin() + static_cast<std::ptrdiff_t>(b + 0xA0));
@@ -107,7 +111,8 @@ void readsBack() {
 	if (!s)
 		return;
 	PT_CHECK(s->half == 1 && s->footers[0].first == 1 && s->footers[1].size == saveBlockSize[1]);
-	PT_CHECK(s->name[0] == 0x120 && s->name[6] == 0x126 && s->name[7] == 0xFFFF);
+	PT_CHECK(s->name[0] == 0x120 && s->name[6] == 0x126 && s->name[7] == 0xFFFF && s->gender == 1);
+	PT_CHECK(s->rivalName[0] == 0x12C && s->rivalName[2] == 0x12E && s->rivalName[3] == 0xFFFF);
 	PT_CHECK(s->trainerId == 0x12345678 && s->money == 3500);
 	PT_CHECK(s->zone == 342 && s->x == 118 && s->y == 854 && s->facing == 3);
 	PT_CHECK(s->party.size() == 2);
