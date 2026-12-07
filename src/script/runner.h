@@ -51,6 +51,8 @@ public:
 	const Files &files() const { return files_; }
 	// What the rest of the game tells the scripts this frame.
 	const Input &input() const { return input_; }
+	// The running script's whole file, for a command that reads data it points at.
+	rom::Bytes file() const { return file_; }
 	Context &context() { return state_.contexts[context_]; }
 	std::uint16_t command() const { return command_; }
 

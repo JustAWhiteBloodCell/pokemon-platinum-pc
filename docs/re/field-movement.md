@@ -92,7 +92,7 @@ unused zone with stale data, not a rule to follow.
   for callers that keep none yet. With the ROM, every zone's people place from a new game's state (3,555 people). `sim::position` gives where to draw a person. The facing values are `confirmed` (the game's people
   records use the player's encoding, [game-scripts.md](game-scripts.md), command 104). Tile and facing as placed
   match the event for the one person compared (the friend's mother), so placement is `likely`; the height and the
-  facing for values above 3 are guesses. Nothing moves or hides people yet: that is the script commands' work.
+  facing for values above 3 are guesses. Nothing hides people yet: that is the script commands' work.
 - `scripts/field/step.lua`: the movement rules in Lua over that state ([scripting.md](../design/scripting.md)), with
   the world's answers as host functions. `scripts/field/timing.lua`: the frames each motion takes, from [Timings](#timings).
 - The rules as they stand: a press in a new direction turns in place; a press in the facing direction
@@ -113,6 +113,15 @@ unused zone with stale data, not a rule to follow.
   runs. While a script runs `Field::step` reads no pad (`confirmed`: during the friend's mother's script the player
   does not move). With the ROM, talking to her from below starts file 1053 entry 0, the script the harness runs. Which
   frame of a press starts the talk, and talking across a counter, are not modelled.
+- Movement lists (script command 94, [game-scripts.md](game-scripts.md), Movement lists): `FieldWorld::follow` takes
+  each request on the frame the script makes it, for the player (255) or the first person present, not hidden, with
+  that local id; a request for an id no one has is counted done at once. `FieldState::scripted` keeps each running
+  list with the frames it has run (saved, field state version 6). A list plays a frame after it is taken, each repeat
+  for its measured frames, and is counted done (`ScriptState::moving` less 1) on the frame of its 94 plus the repeats
+  plus 2, as the harness counts it (`confirmed`, `script_movement.py`). A walk sets the facing, moves the tile at the
+  end of each tile's share of the repeat, and ignores collision (`confirmed` for the mother); a turn sets the facing
+  and shows the turn's motion (what the game shows is a guess); a wait changes nothing. While a list moves the player
+  `Field::step` runs no rules and reads no pad. A warp drops the running lists (O40).
 - Heights: block-local, the tile's middle at ((tile × 16 + 8) − 256) units from the block's centre, rows by z
   (maps.md, both guesses). The grid's height plane is not applied (its units are unknown).
 

@@ -588,6 +588,59 @@ void playersRom() {
 
 }  // namespace
 
+// Movement lists (94): the field takes a request on the frame it is made, plays it a frame later, and counts it done
+// 2 frames after its repeats (tools/harness/script_movement.py). A walk moves a tile at the end of each repeat; a
+// request for an id no one has is done at once. While the player's own list runs the pad is not read. A warp drops
+// the lists (O40).
+void scriptedMovement() {
+	Run r;
+	r.state = {0, 10, 9, 0, Facing::Down, Motion::Stand, 0, 0, 1};
+	PT_CHECK(r.world.enter(r.state).has_value());
+	script::ScriptState scripts;
+	const auto frame = [&](FieldInput in) {
+		r.world.follow(r.state, scripts);
+		auto next = r.field->step(r.state, in, scripts);
+		PT_CHECK(next.has_value());
+		if (next)
+			r.state = *next;
+	};
+	scripts.moves = {{4, {{12, 2}, {1, 1}}}, {77, {{12, 1}}}};
+	scripts.moving = 2;
+	frame({});
+	PT_CHECK(scripts.moves.empty() && scripts.moving == 1 && r.state.scripted.size() == 1);
+	int done = 0;
+	for (int k = 1; k < 100 && scripts.moving > 0; ++k) {
+		frame({});
+		const sim::Person &a = r.state.people[0];
+		if (k == 16)
+			PT_CHECK(a.z == 7 && a.facing == Facing::Up && a.motion == Motion::Walk);
+		if (k == 17)
+			PT_CHECK(a.z == 6);
+		if (k == 20) {
+			auto back = sim::load(sim::save(r.state));
+			PT_CHECK(back && *back == r.state);
+		}
+		done = k;
+	}
+	PT_CHECK(done == 2 * 16 + 2 + 2 && r.state.scripted.empty());
+	PT_CHECK(r.state.people[0].x == 7 && r.state.people[0].z == 5 && r.state.people[0].facing == Facing::Down);
+
+	// The player's list: the pad held left is not read.
+	scripts.moves = {{255, {{13, 1}}}};
+	scripts.moving = 1;
+	for (int k = 0; k < 30 && (scripts.moving > 0 || k == 0); ++k)
+		frame(left);
+	PT_CHECK(scripts.moving == 0 && r.state.x == 10 && r.state.z == 10 && r.state.facing == Facing::Down);
+
+	// A list left running when the player warps is dropped.
+	scripts.moves = {{4, {{66, 5}}}};
+	scripts.moving = 1;
+	r.state.x = 10, r.state.z = 9, r.state.facing = Facing::Down;
+	for (int k = 0; k < 200 && r.state.zone == 0; ++k)
+		frame(down);
+	PT_CHECK(r.state.zone == 1 && r.state.scripted.empty());
+}
+
 int main() {
 	saveAndLoad();
 	turnsThenWalks();
@@ -599,6 +652,7 @@ int main() {
 	warps();
 	people();
 	talking();
+	scriptedMovement();
 	zonesByCell();
 	everyOtherFrame();
 	sameAcrossSaveAndReload();

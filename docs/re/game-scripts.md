@@ -73,7 +73,7 @@ as a signed offset from the end of the command, always lands on a command or a m
 | 27 | none | Return from a call |
 | 28 | 1: condition, 4: offset | Jump if: both the target and the next command are reached |
 | 29 | 1: condition, 4: offset | Call if |
-| 94 | 2: a person, 4: offset | Give a movement list to a person (`likely`: the target is always a movement list) |
+| 94 | 2: a person, 4: offset | Give a movement list to a person (`confirmed`, Movement lists) |
 | 461 | 6, then 4: offset | Its target is commands, the next command too (guess: start another script beside this one) |
 
 What a condition byte tests is in [Variables and flags](#variables-and-flags).
@@ -170,6 +170,38 @@ its return. A return with nothing kept is not checked by the game.
 0x0203E764); the context runs again once the check says so. Which commands do this is visible from their handlers;
 what each waits for is not known.
 
+## Movement lists (94, 95)
+
+`confirmed` by `tools/harness/script_movement.py`: in the friend's house, a 94 on the mother (local id 0) and a 95 are
+written after her script's 73, followed by a list, and each frame the run reads the event environment's
+running-movement count (+0x06 of the environment at RAM 0x022A64E0) and her object record's tile (+0x58, +0x60) and
+facing (+0x28). Every action below is run with a count of 1 and of 2.
+
+**94** takes a person (u16, looked up: a value or a variable; 255 is the player) and an s32 offset from the command's
+end to the list. It adds 1 to the running count and goes on at once. **95** waits until the count is 0; the script
+then goes on 3 frames later in that run (the cry after it is heard then).
+
+**The list** is entries of a u16 action and a u16 count (the action repeated), ended by action 0xFE. The count
+returns to 0 on the frame of the 94 plus the sum of the repeats' lengths plus 2.
+
+| Actions | Does | Frames a repeat |
+|---|---|---|
+| 0-3 | face up, down, left, right | 2 |
+| 12-15 | walk a tile up, down, left, right, facing that way | 16 |
+| 16-19 | the same, faster | 8 |
+| 32-35 | face the direction, not moving, for a while | 18 |
+| 36-39 | the same, shorter | 10 |
+| 117-119 | walk 3 tiles up, down, left | 48 |
+| 61, 62, 63, 65, 66 | nothing seen in the record: wait | 6, 10, 18, 34, 66 |
+| 69, 73, 75, 153 | the same | 2, 2, 78, 84 |
+
+The tile and facing after each list match the table: a walk of count *n* ends *n* (or 3*n*) tiles on. A wait leaves
+the facing as it was. A scripted walk does not check collision (the mother walked onto the player's tile in an
+earlier run with action 12). What 32-39 and the waits show on screen is not read here. Action 116 was seen to step
+right while facing left, and 74 is used by two scripts; neither is measured. The ROM's 94s name a person by id 1,445
+times, the player 728 times, a variable 40 times and objects 0xF1 or 0xF2 26 times (special objects, the explainer's
+pointer, `likely`, not run).
+
 ## In the engine
 
 `src/formats/gamescript.*`:
@@ -182,28 +214,29 @@ what each waits for is not known.
 `tests/gamescript_test.cpp` builds files in the test. With `PT_ROM` set, it also walks every command file of the ROM.
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
-Variables and flags, and 20, 21, 44, 49, 52, 76, 96, 97, 104, 205, 206, 228, 233, 333 and 685. Run from a fresh state, of the
-4,079 entries of the ROM's command files 1,187 end, 2,860 stop at a command with no meaning yet (173 different
-commands), 31 at a return with no call (which the game does not check), and 1 at a 233 whose number names a trainer
-past the archive (event number 3927). The commands that stop the most entries:
+Variables and flags, and 20, 21, 44, 49, 52, 76, 94, 95, 96, 97, 104, 205, 206, 228, 233, 333 and 685. Run from a fresh state,
+with each movement counted done at once, of the 4,079 entries of the ROM's command files 1,219 end, 2,813 stop at a
+command with no meaning yet (181 different commands), 43 at a return with no call (which the game does not check), 2
+at movement action 74, 1 at a 94 on object 0xF2, and 1 at a 233 whose number names a trainer past the archive (event
+number 3927). The commands that stop the most entries:
 
 | Command | Entries stopped |
 |---|---|
-| 234 | 906 |
+| 234 | 907 |
 | 75 | 670 |
 | 54 | 149 |
-| 94 | 138 |
-| 62 | 81 |
-| 105 | 51 |
+| 62 | 83 |
+| 105 | 65 |
+| 188 | 49 |
 | 53 | 48 |
-| 188 | 44 |
 | 347 | 36 |
+| 125 | 35 |
 | 126 | 34 |
 
-234 and 238 come after 228, 685 and 233 in the trainers' routine of file 1114: 234 for the 906 single-battle
-trainers' scripts, 238 for the 28 double-battle ones (the pass starts each script with the number that starts it in
+234 and 238 come after 228, 685 and 233 in the trainers' routine of file 1114: 234 stops 907 entries,
+single-battle trainers' scripts, and 238 stops 29, double-battle ones (the pass starts each script with the number that starts it in
 the game, for 228 and 233). 75 is confirmed but waits on a
-sound's length, which the simulation does not have yet (O34). 94 gives a movement list to a person.
+sound's length, which the simulation does not have yet (O34).
 
 `script_test` prints the full list.
 

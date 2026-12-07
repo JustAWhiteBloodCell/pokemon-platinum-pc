@@ -46,6 +46,15 @@ struct Person {
 	bool operator==(const Person &) const = default;
 };
 
+// A movement list a script gave an object (command 94), being played: the object is the player (255) or a person by
+// event index; `elapsed` counts the frames since the field took it.
+struct Scripted {
+	std::uint16_t object = 0;
+	std::vector<script::MoveStep> steps;
+	std::uint32_t elapsed = 0;
+	bool operator==(const Scripted &) const = default;
+};
+
 struct FieldState {
 	std::uint16_t zone = 0;
 	std::int32_t x = 0, z = 0;  // tile on the zone's grid, from its top-left corner
@@ -61,6 +70,9 @@ struct FieldState {
 	std::vector<Person> people{};  // the zone's, rebuilt when the zone changes
 	// The person the player is talking to (their event index), from the talk's start until no script runs.
 	std::optional<std::uint16_t> talking{};
+	// Movement lists being played, in the order the scripts gave them. While one moves the player, the pad and the
+	// rules leave the player alone.
+	std::vector<Scripted> scripted{};
 	bool operator==(const FieldState &) const = default;
 };
 
@@ -142,7 +154,8 @@ public:
 	// Returns whether a talk started.
 	Result<bool> talk(FieldState &state, script::ScriptState &scripts, const script::Files &files);
 	// After the scripts' frame: makes what they asked of the field (104: the person talked to turns to face the
-	// player) and forgets the talk once no script runs.
+	// player; 94: movement lists, played a frame a call, each taking one off `scripts.moving` when done) and forgets
+	// the talk once no script runs.
 	void follow(FieldState &state, script::ScriptState &scripts) const;
 
 	// The functions rules call, by these names.

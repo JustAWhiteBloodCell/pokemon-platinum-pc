@@ -36,6 +36,7 @@ enum class Until : std::uint8_t {
 	Press = 2,  // a press of A (command 49)
 	Still = 3,  // the player and the people to have finished the steps they are taking (command 96)
 	Called = 4,  // the script it started to run command 21 (command 20)
+	Moved = 5,  // every movement started by command 94 to have ended (command 95)
 };
 
 // A message asked for by command 44: message `index` of bank `bank` (a member of pl_msg.narc).
@@ -53,6 +54,20 @@ enum class Text : std::uint8_t {
 };
 // The scripts name buffers 0-4; the game's own count is not known.
 inline constexpr std::size_t bufferCount = 8;
+
+// One entry of a movement list (command 94): an action and how many times it repeats.
+struct MoveStep {
+	std::uint16_t action = 0;
+	std::uint16_t count = 0;
+	bool operator==(const MoveStep &) const = default;
+};
+
+// A movement list for the field to play on an object: a person by local id, or the player (255).
+struct MoveRequest {
+	std::uint16_t object = 0;
+	std::vector<MoveStep> steps;
+	bool operator==(const MoveRequest &) const = default;
+};
 
 // What a comparison left for jump-if and call-if: the first value against the second.
 enum class Compare : std::uint8_t { Less = 0, Equal = 1, Greater = 2 };
@@ -98,6 +113,11 @@ struct ScriptState {
 	std::uint16_t number = 0;
 	// A script started by command 20 has not yet run command 21: the caller waits (the game's environment byte +0x07).
 	bool calling = false;
+	// Movement lists asked for by 94, in order, until the field takes them.
+	std::vector<MoveRequest> moves;
+	// Movements started and not yet ended (the game's environment byte +0x06): 94 adds one, the field takes one off
+	// when a list is done, and 95 waits for 0.
+	std::uint8_t moving = 0;
 
 	bool operator==(const ScriptState &) const = default;
 };

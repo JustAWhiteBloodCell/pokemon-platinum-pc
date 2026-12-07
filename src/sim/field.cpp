@@ -7,6 +7,7 @@
 
 #include "formats/encounters.h"
 #include "fs/tree.h"
+#include "script/movement.h"
 
 namespace pt::sim {
 
@@ -15,7 +16,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'F', 'S'};
-constexpr std::uint32_t kVersion = 5;
+constexpr std::uint32_t kVersion = 6;
 // The player's local id: the first record, before the people's (game-scripts.md, 685).
 constexpr std::uint16_t kPlayerId = 255;
 // The player's part, then a count of people, each kPersonSize bytes, then the checksum.
@@ -215,6 +216,16 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 		put(out, p.cycle, 1);
 		put(out, p.hidden ? 1 : 0, 1);
 	}
+	put(out, s.scripted.size(), 2);
+	for (const Scripted &m : s.scripted) {
+		put(out, m.object, 2);
+		put(out, m.elapsed, 4);
+		put(out, m.steps.size(), 2);
+		for (const script::MoveStep &st : m.steps) {
+			put(out, st.action, 2);
+			put(out, st.count, 2);
+		}
+	}
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -258,7 +269,7 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 		s.talking = static_cast<std::uint16_t>(talked);
 	}
 	const auto count = static_cast<std::size_t>(get(bytes, at, 2));
-	if (count > kMostPeople || bytes.size() != kSize + 2 + kPersonSize * count + 4) {
+	if (count > kMostPeople || bytes.size() < kSize + 2 + kPersonSize * count + 2 + 4) {
 		return fail("the field state has the wrong length for its people");
 	}
 	for (std::size_t i = 0; i < count; ++i) {
@@ -283,6 +294,40 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 		p.cycle = static_cast<std::uint8_t>(pc);
 		p.hidden = hidden == 1;
 		s.people.push_back(p);
+	}
+	const std::size_t end = bytes.size() - 4;
+	const auto fits = [&](std::size_t n) { return at + n <= end; };
+	const auto movements = get(bytes, at, 2);
+	for (std::uint64_t i = 0; i < movements; ++i) {
+		if (!fits(8)) {
+			return fail("the field state's movements run past its end");
+		}
+		Scripted m;
+		m.object = static_cast<std::uint16_t>(get(bytes, at, 2));
+		m.elapsed = static_cast<std::uint32_t>(get(bytes, at, 4));
+		const auto steps = get(bytes, at, 2);
+		if (steps > script::movementMostSteps || !fits(4 * steps)) {
+			return fail("the field state has a movement list too long");
+		}
+		for (std::uint64_t k = 0; k < steps; ++k) {
+			script::MoveStep st;
+			st.action = static_cast<std::uint16_t>(get(bytes, at, 2));
+			st.count = static_cast<std::uint16_t>(get(bytes, at, 2));
+			if (!script::action(st.action)) {
+				return fail("the field state has a movement action with no meaning");
+			}
+			m.steps.push_back(st);
+		}
+		const bool known = m.object == kPlayerId || std::ranges::any_of(s.people, [&](const Person &p) {
+			return p.index == m.object;
+		});
+		if (!known) {
+			return fail("the field state moves an object it does not have");
+		}
+		s.scripted.push_back(std::move(m));
+	}
+	if (at != end) {
+		return fail("the field state has bytes after its movements");
 	}
 	return s;
 }
@@ -657,6 +702,74 @@ Result<bool> FieldWorld::talk(FieldState &state, script::ScriptState &scripts, c
 	return true;
 }
 
+namespace {
+
+// What a movement moves: the player's part of the state or a person's.
+struct Body {
+	std::int32_t &x, &z;
+	Facing &facing;
+	Motion &motion;
+	std::uint16_t &frame, &length;
+};
+
+// Sets `body` as frame `elapsed` of the movement makes it (game-scripts.md, 94: a frame before the first action, each
+// repeat its own frames, one after the last). A walk moves a tile on the last frame of each tile's share of the repeat.
+// Returns whether it is done.
+bool play(const Scripted &m, Body body) {
+	std::uint32_t t = m.elapsed;
+	if (t <= script::movementLead) {
+		return false;
+	}
+	t -= script::movementLead;
+	for (const script::MoveStep &st : m.steps) {
+		const auto a = script::action(st.action);
+		if (!a) {
+			continue;  // refused by 94 and by load: not reached
+		}
+		for (std::uint16_t r = 0; r < st.count; ++r) {
+			if (t > a->frames) {
+				t -= a->frames;
+				continue;
+			}
+			const auto f = static_cast<std::uint16_t>(t);
+			const auto dir = static_cast<Facing>(a->direction);
+			const bool last = f >= a->frames;
+			switch (a->act) {
+			case script::Act::Face:
+				body.facing = dir;
+				body.motion = Motion::Stand;
+				break;
+			case script::Act::Walk: {
+				const auto per = static_cast<std::uint16_t>(a->frames / std::max<std::uint8_t>(a->tiles, 1));
+				const bool tileDone = per > 0 && f % per == 0;
+				body.facing = dir;
+				body.motion = last ? Motion::Stand : Motion::Walk;
+				body.frame = static_cast<std::uint16_t>(last || per == 0 ? 0 : f % per);
+				body.length = static_cast<std::uint16_t>(last ? 0 : per);
+				if (tileDone) {
+					const auto [dx, dz] = ahead(dir);
+					body.x += dx;
+					body.z += dz;
+				}
+				break;
+			}
+			case script::Act::Turn:
+				body.facing = dir;
+				body.motion = last ? Motion::Stand : Motion::Turn;
+				body.frame = last ? 0 : f;
+				body.length = last ? 0 : a->frames;
+				break;
+			case script::Act::Wait:
+				break;
+			}
+			return false;
+		}
+	}
+	return t >= script::movementTail;
+}
+
+}  // namespace
+
 void FieldWorld::follow(FieldState &state, script::ScriptState &scripts) const {
 	if (scripts.turnToPlayer && state.talking) {
 		for (Person &p : state.people) {
@@ -667,12 +780,59 @@ void FieldWorld::follow(FieldState &state, script::ScriptState &scripts) const {
 		}
 	}
 	scripts.turnToPlayer = false;
+	// The movements already taken go on a frame; then the new ones are taken, to start on the next.
+	std::vector<Scripted> going;
+	for (Scripted &m : state.scripted) {
+		++m.elapsed;
+		bool done = true;
+		if (m.object == kPlayerId) {
+			done = play(m, {state.x, state.z, state.facing, state.motion, state.frame, state.length});
+		} else {
+			for (Person &p : state.people) {
+				if (p.index == m.object) {
+					done = play(m, {p.x, p.z, p.facing, p.motion, p.frame, p.length});
+				}
+			}
+		}
+		if (done) {
+			scripts.moving = scripts.moving > 0 ? static_cast<std::uint8_t>(scripts.moving - 1) : 0;
+		} else {
+			going.push_back(std::move(m));
+		}
+	}
+	state.scripted = std::move(going);
+	for (script::MoveRequest &r : scripts.moves) {
+		// The first person present with that local id, not hidden, as 685 finds one; the game does nothing for an id
+		// no one has, and here that movement is counted done at once.
+		std::optional<std::uint16_t> object;
+		if (r.object == kPlayerId) {
+			object = kPlayerId;
+		}
+		for (const Person &p : state.people) {
+			if (!object && p.id == r.object && !p.hidden) {
+				object = p.index;
+			}
+		}
+		if (object) {
+			state.scripted.push_back(Scripted{*object, std::move(r.steps), 0});
+		} else if (scripts.moving > 0) {
+			--scripts.moving;
+		}
+	}
+	scripts.moves.clear();
 	if (scripts.contexts.empty()) {
 		state.talking.reset();
 	}
 }
 
 Result<FieldState> Field::step(const FieldState &state, const FieldInput &given, const script::ScriptState &scripts) {
+	if (std::ranges::any_of(state.scripted, [](const Scripted &m) { return m.object == kPlayerId; })) {
+		// A script moves the player (94): the rules and the pad wait; the frame count goes on, as the pad's
+		// every-other-frame reading counts by it.
+		FieldState next = state;
+		++next.frames;
+		return next;
+	}
 	const FieldInput input = scripts.contexts.empty() ? given : FieldInput{};
 	auto fields = fieldsOf(state);
 	const std::array<lua::Field, 3> in{{{"dx", std::clamp<std::int64_t>(input.dx, -1, 1), -1, 1},
@@ -684,8 +844,10 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &given,
 	FieldState next = stateOf(fields);
 	next.people = state.people;
 	next.talking = state.talking;
+	next.scripted = state.scripted;
 	if (next.zone != state.zone) {
 		next.talking.reset();
+		next.scripted.clear();  // the zone's people are placed anew; a list left running is dropped (O40)
 		if (auto entered = world_->enter(next, scripts); !entered) {
 			return std::unexpected(entered.error());
 		}

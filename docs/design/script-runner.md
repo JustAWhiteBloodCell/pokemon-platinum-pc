@@ -10,7 +10,8 @@ field state:
 
 - **Contexts**, one per running script: the file and entry it came from, the position in the file, a call stack of
   return positions (at most 19, as the game's own, `likely`), the last comparison result, and a wait: frames left,
-  then what else it waits for (nothing, the message to be out, a press of A, or no one mid-step).
+  then what else it waits for (nothing, the message to be out, a press of A, no one mid-step, a called script to end,
+  or every movement to end).
 - **Variables**: 288 saved variables (0x4000-0x411F) and 14 temporaries (0x8000-0x800D), shared by all contexts.
 - **Sounds** asked for and not yet taken (command 73), and **cries** by species (command 76).
 - **The message** last asked for (command 44): bank and index, for the message box to show.
@@ -19,6 +20,8 @@ field state:
 - **Message buffers**: what each of 8 buffers holds for the box to fill into a message (so far the player's name, 205, and the rival's, 206).
 - **The player's gender**, from the profile, for 333: set by whoever starts or loads the game.
 - **A call in progress**: 20 set it and no 21 has cleared it yet (`calling`), which the caller waits on.
+- **Movements**: the lists 94 asked for and the field has not taken yet (`moves`, each a person and its actions), and
+  how many are running (`moving`), which 95 waits on.
 - **The event's number**: what the running event was started with, for 228; set by whoever starts it (the field's
   talk sets the person's script number).
 - **Flags**: saved flags 1-2911 (364 bytes) and 64 temporary flags (0x4000-0x403F). Flag 0 is no flag: it reads clear
@@ -63,7 +66,7 @@ world stays in Lua until the world it drives is C++.
 
 ## Coverage
 
-The meanings in C++ today: commands 2, 17, 18, 22, 26-32, 35-42, 44, 49, 52, 73, 76, 96, 97, 104, 205, 206, 228, 233, 333, 20, 21 and 685. Command 73 asks for a sound: the
+The meanings in C++ today: commands 2, 17, 18, 22, 26-32, 35-42, 44, 49, 52, 73, 76, 96, 97, 104, 205, 206, 228, 233, 333, 20, 21, 94, 95 and 685. Command 73 asks for a sound: the
 number goes to `ScriptState::sounds`, saved with the state, for whoever plays sounds to take each frame. Command 44
 sets `ScriptState::message` to message *n* of the context's bank and waits until the message is out; 49 waits for a
 press; 52 closes the box (clears the message) and goes on. 96 sets `held` and waits until no one is mid-step (the
@@ -74,7 +77,11 @@ more) in a new context, which runs in the same frame, sets `calling` and waits (
 the caller then goes on at its next frame, where the game takes 4 (O37). 685 asks `Input::movementOf` for the
 movement code of the person with a local id (the field answers with `sim::movementOf`; 0 when no one has it); where
 no field answers, 685 fails. 233 asks `Input::trainerKind` for the word at +0x10 of the trainer the event's number
-names and puts whether it is non-zero into a variable; with no trainer data, or past the archive, it fails. A zone's own number for 20 is an error: the
+names and puts whether it is non-zero into a variable; with no trainer data, or past the archive, it fails. 94 reads the person (looked up) and the list at its offset, refuses an action with no measured meaning
+and the special objects 0xF1 and 0xF2, puts the request in `moves` and adds 1 to `moving`; the field takes the
+requests and lowers the count as each list ends (field-movement.md). 95 waits (`Until::Moved`) until `moving` is 0
+and goes on at its next frame, where the game took 3 in the run (O40). The ROM pass of `script_test` has no field: it
+counts each movement done at once. A zone's own number for 20 is an error: the
 state does not know the zone's file. 75 (wait for a sound) is
 not run: how long a sound plays is not in the simulation yet (O34).
 

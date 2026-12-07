@@ -6,6 +6,7 @@
 #include <format>
 #include <utility>
 
+#include "script/movement.h"
 #include "script/runner.h"
 
 namespace pt::script {
@@ -29,6 +30,8 @@ inline constexpr std::uint16_t callScript = 20;
 inline constexpr std::uint16_t endCalled = 21;
 inline constexpr std::uint16_t getMovement = 685;
 inline constexpr std::uint16_t getDoubleTrainer = 233;
+inline constexpr std::uint16_t move = 94;
+inline constexpr std::uint16_t waitMoves = 95;
 inline constexpr std::uint16_t compareNumber = 17;
 inline constexpr std::uint16_t compareVariables = 18;
 inline constexpr std::uint16_t setFlag = 30;
@@ -319,6 +322,52 @@ Commands Commands::engine() {
 		}
 		auto set = setVariable(m.state(), *out, *kind != 0 ? 1 : 0);
 		return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+	});
+	// Confirmed: hands the movement list at the offset (from the command's end) to the field for the object named (a
+	// person's local id, looked up, or the player's 255) and counts it running; the script goes on. Objects 0xF1 and
+	// 0xF2 name special objects (the explainer, likely) and are refused.
+	c.set(id::move, [](Machine &m) -> Result<Flow> {
+		auto who = m.u16().and_then([&](std::uint16_t operand) { return value(m.state(), operand); });
+		if (!who) {
+			return std::unexpected(who.error());
+		}
+		auto offset = m.s32();
+		if (!offset) {
+			return std::unexpected(offset.error());
+		}
+		if (*who == 0xF1 || *who == 0xF2) {
+			return fail(std::format("94 on object {:#x}, a special object, is not run yet", *who));
+		}
+		const std::int64_t start = static_cast<std::int64_t>(m.context().position) + *offset;
+		const rom::Bytes file = m.file();
+		MoveRequest request{*who, {}};
+		for (std::int64_t at = start;; at += 4) {
+			if (at < 0 || !rom::fits(file, static_cast<std::size_t>(at), 4)) {
+				return fail("94: the movement list runs past the file");
+			}
+			const MoveStep st{rom::le16(file, static_cast<std::size_t>(at)), rom::le16(file, static_cast<std::size_t>(at) + 2)};
+			if (st.action == movementEnd) {
+				break;
+			}
+			if (!action(st.action)) {
+				return fail(std::format("94: movement action {} has no known meaning", st.action));
+			}
+			if (request.steps.size() == movementMostSteps) {
+				return fail("94: the movement list is longer than any the game has");
+			}
+			request.steps.push_back(st);
+		}
+		if (m.state().moving == 0xFF) {
+			return fail("94: more movements running than the game counts");
+		}
+		m.state().moves.push_back(std::move(request));
+		++m.state().moving;
+		return Flow::Continue;
+	});
+	// Confirmed: waits until every movement started by 94 has ended.
+	c.set(id::waitMoves, [](Machine &m) -> Result<Flow> {
+		m.context().until = Until::Moved;
+		return Flow::Yield;
 	});
 	// Confirmed: the script that 20 waits on is done with; the caller goes on (this script does not end here).
 	c.set(id::endCalled, [](Machine &m) -> Result<Flow> {

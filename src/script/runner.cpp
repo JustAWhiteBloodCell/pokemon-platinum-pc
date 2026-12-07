@@ -188,6 +188,9 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 		if (c.until == Until::Called && state.calling) {
 			continue;
 		}
+		if (c.until == Until::Moved && state.moving > 0) {
+			continue;
+		}
 		c.until = Until::Frames;
 		auto bytes = files(c.file);
 		if (!bytes) {

@@ -4,6 +4,8 @@
 #include <format>
 #include <utility>
 
+#include "script/movement.h"
+
 namespace pt::script {
 
 namespace {
@@ -11,7 +13,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 9;
+constexpr std::uint32_t kVersion = 10;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -164,6 +166,16 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.gender, 1);
 	put(out, s.number, 2);
 	put(out, s.calling ? 1 : 0, 1);
+	put(out, s.moves.size(), 2);
+	for (const MoveRequest &m : s.moves) {
+		put(out, m.object, 2);
+		put(out, m.steps.size(), 2);
+		for (const MoveStep &st : m.steps) {
+			put(out, st.action, 2);
+			put(out, st.count, 2);
+		}
+	}
+	put(out, s.moving, 1);
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -208,7 +220,7 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		c.wait = static_cast<std::uint16_t>(r.get(2));
 		const auto until = r.get(1);
 		const auto depth = r.get(1);
-		if (compare > 2 || until > 4 || depth > callDepth) {
+		if (compare > 2 || until > 5 || depth > callDepth) {
 			return fail("the script state has a comparison, a wait or a call stack out of range");
 		}
 		c.compare = static_cast<Compare>(compare);
@@ -265,6 +277,26 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		return fail("the script state has a call flag out of range");
 	}
 	s.calling = calling == 1;
+	const auto requests = r.get(2);
+	for (std::uint64_t i = 0; i < requests && !r.past; ++i) {
+		MoveRequest m;
+		m.object = static_cast<std::uint16_t>(r.get(2));
+		const auto steps = r.get(2);
+		if (steps > movementMostSteps) {
+			return fail("the script state has a movement list too long");
+		}
+		for (std::uint64_t k = 0; k < steps; ++k) {
+			MoveStep st;
+			st.action = static_cast<std::uint16_t>(r.get(2));
+			st.count = static_cast<std::uint16_t>(r.get(2));
+			if (!action(st.action)) {
+				return fail("the script state has a movement action with no meaning");
+			}
+			m.steps.push_back(st);
+		}
+		s.moves.push_back(std::move(m));
+	}
+	s.moving = static_cast<std::uint8_t>(r.get(1));
 	if (r.past || r.at != body.size()) {
 		return fail("the script state has the wrong length");
 	}

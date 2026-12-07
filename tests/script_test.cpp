@@ -4,9 +4,11 @@
 #include <algorithm>
 #include <cstdlib>
 #include <map>
+#include <tuple>
 
 #include "fs/tree.h"
 #include "rom_fixture.h"
+#include "script/movement.h"
 #include "script/runner.h"
 
 using namespace pt;
@@ -22,7 +24,7 @@ constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 1
 						setValue = 42, showMessage = 44, waitPress = 49, closeMessage = 52, playCry = 76, holdPeople = 96, releasePeople = 97, facePlayer = 104,
 						bufferPlayerName = 205, getGender = 333, getStartedIndex = 228,
 						callScript = 20, endCalled = 21, getMovement = 685,
-						bufferRivalName = 206, getDoubleTrainer = 233;
+						bufferRivalName = 206, getDoubleTrainer = 233, move = 94, waitMoves = 95;
 // A command with no meaning yet (3 operand bytes).
 constexpr std::uint16_t unknown = 55;
 
@@ -138,6 +140,8 @@ void saveAndLoad() {
 	s.gender = 1;
 	s.number = 3005;
 	s.calling = true;
+	s.moves = {script::MoveRequest{4, {{12, 2}, {1, 1}}}, script::MoveRequest{255, {}}};
+	s.moving = 3;
 	auto bytes = script::save(s);
 	auto back = script::load(bytes);
 	PT_CHECK(back && *back == s);
@@ -668,8 +672,12 @@ void playersRom() {
 			// present (685 gives 0).
 			const script::Input every{true, true, true, [](std::uint16_t) { return std::optional<std::uint16_t>{}; },
 									  kindOf};
-			for (int frame = 0; frame < 16 && r && !s.contexts.empty(); ++frame)
+			for (int frame = 0; frame < 16 && r && !s.contexts.empty(); ++frame) {
 				r = script::step(s, commands, files, every);
+				// No field here: every movement 94 gives ends at once.
+				s.moving = static_cast<std::uint8_t>(s.moving - s.moves.size());
+				s.moves.clear();
+			}
 			if (r && s.contexts.empty()) {
 				++ended;
 			} else if (!r && r.error().unknown) {
@@ -707,6 +715,59 @@ void playersRom() {
 
 }  // namespace
 
+// 94 hands its list to whoever moves the objects and counts it running; 95 waits until the count is back to 0. The
+// list is read from the offset after the command; actions without a measured meaning and special objects stop.
+void movements() {
+	const auto build = [](std::uint16_t who, std::uint16_t action) {
+		Builder f(1);
+		f.entry(0);
+		f.op(move).u16(who).to("list");
+		f.op(waitMoves);
+		f.op(setNumber).u16(0x4000).u16(1);
+		f.op(cmd::end);
+		f.label("list");
+		f.u16(12).u16(2).u16(action).u16(1).u16(script::movementEnd).u16(0);
+		return f.done();
+	};
+	{
+		const Blob file = build(0x8004, 1);
+		script::ScriptState s;
+		PT_CHECK(script::setVariable(s, 0x8004, 3));
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}));
+		PT_CHECK(script::step(s, script::Commands::engine(), one(file)));
+		const std::vector<script::MoveRequest> want = {{3, {{12, 2}, {1, 1}}}};
+		PT_CHECK(s.moves == want && s.moving == 1);
+		s.moves.clear();
+		for (int frame = 0; frame < 3; ++frame) {
+			PT_CHECK(script::step(s, script::Commands::engine(), one(file)));
+		}
+		PT_CHECK(*script::variable(s, 0x4000) == 0 && s.contexts.size() == 1);
+		s.moving = 0;
+		PT_CHECK(script::step(s, script::Commands::engine(), one(file)));
+		PT_CHECK(*script::variable(s, 0x4000) == 1 && s.contexts.empty());
+	}
+	for (const auto &[who, action, says] : {std::tuple{std::uint16_t{0}, std::uint16_t{74}, "action 74"},
+											std::tuple{std::uint16_t{0xF2}, std::uint16_t{1}, "special object"}}) {
+		const Blob file = build(who, action);
+		script::ScriptState s;
+		auto r = runAll(s, file);
+		PT_CHECK(!r && r.error().command == move && r.error().message.contains(says));
+		PT_CHECK(s.moves.empty() && s.moving == 0);
+	}
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(move).u16(0).to("list");
+		f.op(cmd::end);
+		f.label("list");
+		f.u16(12).u16(1);  // no end
+		const Blob file = f.done();
+		script::ScriptState s;
+		auto r = runAll(s, file);
+		PT_CHECK(!r && r.error().message.contains("past the file"));
+	}
+}
+
 int main() {
 	variablesAndFlags();
 	saveAndLoad();
@@ -714,6 +775,7 @@ int main() {
 	errors();
 	waits();
 	messages();
+	movements();
 	deterministic();
 	playersRom();
 	return test::finish("script_test");
