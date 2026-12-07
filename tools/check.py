@@ -127,7 +127,18 @@ def staged():
 	return [p for p in out.decode().split("\0") if p]
 
 
+def find_rom():
+	"""PT_ROM, else `git config pt.rom`: set once for every worktree, so a hook does not skip the ROM's tests."""
+	if not os.environ.get("PT_ROM"):
+		configured = subprocess.run(["git", "config", "--get", "pt.rom"], cwd=ROOT, capture_output=True, text=True)
+		if configured.stdout.strip():
+			os.environ["PT_ROM"] = configured.stdout.strip()
+	if not os.environ.get("PT_ROM"):
+		print("the ROM's tests and R1 are skipped: set PT_ROM, or `git config pt.rom /path/to/your.nds`")
+
+
 def main():
+	find_rom()
 	repo = claim.Repo(ROOT)
 	problems = lint(tracked()) + claim.unlisted(repo, tracked()) + claim.guard(repo)
 	for p in problems:

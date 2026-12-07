@@ -98,7 +98,14 @@ ROM):
 python3 tools/bench.py --play 3 --require 10 --rom /path/to/your.nds
 ```
 
-`python3 tools/check.py` runs the repository checks, and builds and tests in the SDK. To run it on every commit:
+`python3 tools/check.py` runs the repository checks, and builds and tests in the SDK. Tell it where your ROM is, once,
+so that it runs the tests that read it (`PT_ROM` does the same for one run):
+
+```bash
+git config pt.rom /path/to/your.nds
+```
+
+To run it on every commit:
 
 ```bash
 git config core.hooksPath .githooks
