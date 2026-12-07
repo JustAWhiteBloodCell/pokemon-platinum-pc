@@ -145,9 +145,9 @@ inline constexpr std::uint32_t classGendersAddress = 0x020F0714;
 // The enemy's choice of slot, drawing from the battle's generator as the game does (battle.md, "The enemy's choice").
 [[nodiscard]] Result<std::uint8_t> chooseEnemy(BattleState &state, const Data &data);
 
-// After the player's Pokémon fainted with the foe standing: `newcomer` in, and its ability pass's two draws (battle.md,
-// Switching), so the battle goes on.
-[[nodiscard]] Result<void> sendIn(BattleState &state, const Battler &newcomer);
+// After side `side`'s Pokémon fainted with the other standing: `newcomer` in, and its ability pass's two draws
+// (battle.md, Switching, Fainting), so the battle goes on. Side 1 only in a trainer battle.
+[[nodiscard]] Result<void> sendIn(BattleState &state, const Battler &newcomer, std::uint8_t side = 0);
 
 // One turn: the enemy's choice, the turn's opening draws, both moves in order, the closing draws. A run escapes or
 // fails as battle.md, Running, says; a failed run gives the enemy its move, as a switch does (Switching). Refused:

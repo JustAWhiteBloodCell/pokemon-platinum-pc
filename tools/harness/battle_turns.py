@@ -46,7 +46,8 @@ class Case(NamedTuple):
 	turns: int
 	edits: dict   # (battler, offset) -> bytes
 	run: bool = False   # touch Run in place of A
-	switch: str = ""    # "turn1": switch to party member 1 on the first turn; "faint": send member 1 in after a faint
+	switch: str = ""    # "turn1": switch to party member 1 on the first turn; "faint": send member 1 in after a faint;
+	                    # "enemy": the trainer has a copy of its Pokémon as a second, sent in after the first faints
 
 
 def u16(v: int) -> bytes:
@@ -84,7 +85,12 @@ CASES = {
 	"trainer-force0": Case(TRAINER, 0x5EED0004, 0, 8, {}),
 	"trainer-four": Case(TRAINER, 0x5EED0005, None, 8, FOUR),
 	"trainer-strong": Case(TRAINER, 0x5EED0006, None, 8, {**FOUR, **STRONG}),
+	**{f"trainer-next{k}": Case(TRAINER, (0x9E000000 + 0x2B7E151 * k) & 0xFFFFFFFF, None, 6, {(1, HP): u16(1), (1, LEVEL): bytes([2]), **{(0, f): u16(200) for f in (HP, MAX_HP)}},
+	   switch="enemy") for k in range(6)},
 }
+# The trainer's party in RAM (two copies; the count is the word before each), in battle-jit.dst.
+TRAINER_PARTIES = (0x022A94D4, 0x022C9FF8)
+ENTRY = 236
 
 
 def battler_line(n: Nds, i: int) -> str:
@@ -99,7 +105,11 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	case = CASES[name]
 	n = Nds(rom, jit=False)
 	n.load(STATES / case.state)
-	member = battler_line(n, 0)   # party member 1 is a copy of member 0 as the battle began
+	member = battler_line(n, 1 if case.switch == "enemy" else 0)   # member 1 is a copy of member 0 as the battle began
+	if case.switch == "enemy":
+		for a in TRAINER_PARTIES:
+			n.write(a + ENTRY, n.read(a, ENTRY))
+			n.w32(a - 4, 2)
 	for (who, offset), data in case.edits.items():
 		n.write(BATTLERS + BATTLER_SIZE * who + offset, data)
 	n.w32(BATTLE_RNG, case.seed)
@@ -134,6 +144,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	hp = lambda i: n.u16(BATTLERS + BATTLER_SIZE * i + HP)
 	ended = None
 	switched = False
+	coming = [False]
 
 	def touches(*points):
 		for x, y in points:
@@ -164,6 +175,12 @@ def run_case(rom: str, name: str, out: Path) -> None:
 			now = (pp(0), pp(1))
 			if state["first"] is None and now != before:
 				state["first"] = 0 if now[0] != before[0] else 1
+			if case.switch == "enemy" and not switched:
+				if hp(1) == 0:
+					coming[0] = True   # the trainer's second comes in by itself; the case goes on
+				elif coming[0]:
+					switched = True
+				continue
 			if ended is None and (hp(0) == 0 or hp(1) == 0):
 				ended = n.frame
 			if case.switch == "turn1" and not switched and state["in_choice"]:

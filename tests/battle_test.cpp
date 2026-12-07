@@ -582,7 +582,8 @@ void saveAndLoad() {
 // PT_BATTLE_TURNS: lines from battle_turns.py. "case NAME KIND FLAGS CRITS SEED FORCED ACTION", two "battler" lines,
 // then one "turn" line per turn the game played: the generator and both battlers after it, and who moved first (2: the
 // player ran away). ACTION is "move" (slot 0), "run", "turn1" (a switch to the "member" line's Pokémon on the first turn,
-// then slot 0) or "faint" (slot 0, and the member sent in after the player's faints, before the next turn's line).
+// then slot 0), "faint" (slot 0, and the member sent in after the player's faints, before the next turn's line) or
+// "enemy" (slot 0, and the trainer's member sent in after its first faints).
 struct Recorded {
 	std::string name;
 	BattleState start;
@@ -679,6 +680,7 @@ void gamesTurns() {
 	            escapes = 0, switches = 0, sentIn = 0;
 	for (const Recorded &r : readTurns(turnsPath)) {
 		BattleState s = r.start;
+		bool enemySent = false;  // the trainer has one more
 		for (std::size_t k = 0; k < r.turns.size(); ++k) {
 			const auto &want = r.turns[k];
 			std::optional<Battler> switchTo;
@@ -687,6 +689,11 @@ void gamesTurns() {
 			auto t = step(s, {.playerSlot = 0, .enemySlot = r.forced, .run = r.run, .switchTo = switchTo}, *d);
 			switches += switchTo.has_value();
 			faints += t && s.over && !s.ran;
+			if (t && r.action == "enemy" && r.member && !enemySent && s.over && s.battlers[1].hp == 0 && s.battlers[0].hp > 0) {
+				enemySent = true;
+				PT_CHECK(sendIn(s, *r.member, 1).has_value());
+				++sentIn;
+			}
 			if (t && r.action == "faint" && r.member && s.over && s.battlers[0].hp == 0 && s.battlers[1].hp > 0) {
 				PT_CHECK(sendIn(s, *r.member).has_value());
 				++sentIn;

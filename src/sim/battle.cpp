@@ -717,12 +717,13 @@ Result<Gain> gain(Battler &winner, const Battler &foe, Kind kind, const Data &da
 	return g;
 }
 
-Result<void> sendIn(BattleState &state, const Battler &newcomer) {
-	if (!state.over || state.ran || state.battlers[0].hp != 0 || state.battlers[1].hp == 0 || newcomer.hp == 0) {
-		return fail("battle: a Pokémon is sent in only after the player's fainted, to one able to fight");
+Result<void> sendIn(BattleState &state, const Battler &newcomer, std::uint8_t side) {
+	if (side > 1 || (side == 1 && state.kind != Kind::Trainer) || !state.over || state.ran ||
+	    state.battlers[side].hp != 0 || state.battlers[1 - side].hp == 0 || newcomer.hp == 0) {
+		return fail("battle: a Pokémon is sent in only after its side's fainted, to one able to fight");
 	}
-	state.battlers[0] = newcomer;
-	state.battlers[0].stages.fill(neutralStage);
+	state.battlers[side] = newcomer;
+	state.battlers[side].stages.fill(neutralStage);
 	state.over = false;
 	state.rng.next();  // its ability pass (0x0225B88F)
 	state.rng.next();

@@ -38,7 +38,7 @@ Result<battle::Battler> fighterOf(const battle::Battler &member, const World &wo
 }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'W', 'S'};
-constexpr std::uint32_t kVersion = 7;
+constexpr std::uint32_t kVersion = 8;
 
 void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes) {
 	for (int i = 0; i < bytes; ++i) {
@@ -221,6 +221,7 @@ Result<void> beginTrainer(State &state, const World &world, const TrainerStart &
 	next.fighting = *fighter;
 	next.participants = static_cast<std::uint8_t>(1u << *fighter);
 	next.trainer = start.enemy1;
+	next.enemyMember = 0;
 	next.last.reset();
 	state = std::move(next);
 	return {};
@@ -291,9 +292,6 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 		turn->moneyLost = battle::moneyLost(next.party, next.badges, next.money, world.battle);
 		next.money -= turn->moneyLost;
 	} else {
-		if (next.trainer != 0 && world.battle.parties[next.trainer].size() > 1) {
-			return fail(std::format("wild: trainer {} has another Pokémon; its switching is not played (O44)", next.trainer));
-		}
 		std::uint8_t share = 0;
 		for (std::size_t m = 0; m < next.party.size(); ++m) {
 			share = static_cast<std::uint8_t>(share + ((unsigned{next.participants} >> m & 1u) != 0 && next.party[m].hp > 0 ? 1 : 0));
@@ -312,10 +310,39 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 			}
 			turn->gains.push_back({static_cast<std::uint8_t>(m), std::move(*gained)});
 		}
+		if (next.trainer != 0) {
+			auto party = battle::trainerParty(next.trainer, world.battle);
+			if (!party) {
+				return std::unexpected(party.error());
+			}
+			const std::size_t after = std::size_t{next.enemyMember} + 1;
+			if (after + 1 < party->size()) {
+				return fail(std::format("wild: trainer {} has {} Pokémon left; which comes next is not known (O44)",
+				                        next.trainer, party->size() - after));
+			}
+			if (after < party->size()) {
+				// The fighter as its gains left it, the battle's stages kept (battle.md, Fainting).
+				auto fighter = fighterOf(next.party[next.fighting], world);
+				if (!fighter) {
+					return std::unexpected(fighter.error());
+				}
+				fighter->stages = b.battlers[0].stages;
+				b.battlers[0] = *fighter;
+				if (auto r = battle::sendIn(b, (*party)[after], 1); !r) {
+					return std::unexpected(r.error());
+				}
+				next.enemyMember = static_cast<std::uint8_t>(after);
+				next.participants = static_cast<std::uint8_t>(1u << next.fighting);
+				next.battle = std::move(b);
+				state = std::move(next);
+				return turn;
+			}
+		}
 		next.last = Outcome::Won;
 	}
 	next.battle.reset();
 	next.trainer = 0;
+	next.enemyMember = 0;
 	next.participants = 0;
 	state = std::move(next);
 	return turn;
@@ -368,6 +395,7 @@ std::vector<std::uint8_t> save(const State &s) {
 	put(out, s.money, 4);
 	put(out, s.badges, 1);
 	put(out, s.respawn, 2);
+	put(out, s.enemyMember, 1);
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -420,6 +448,7 @@ Result<State> load(std::span<const std::uint8_t> bytes) {
 	s.money = static_cast<std::uint32_t>(r.get(4));
 	s.badges = static_cast<std::uint8_t>(r.get(1));
 	s.respawn = static_cast<std::uint16_t>(r.get(2));
+	s.enemyMember = static_cast<std::uint8_t>(r.get(1));
 	if (r.cut || r.at != r.in.size()) {
 		return fail("the wild state is cut off or too long");
 	}

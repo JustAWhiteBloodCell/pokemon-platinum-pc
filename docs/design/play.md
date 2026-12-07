@@ -219,7 +219,7 @@ the money, moves the field to the respawn entry's tile facing up, clears flag 0x
 starts field script 0x7E4 (home) or 0x7E5; entering a zone updates the respawn id (`sim::wild::entered`). The black
 screen that waits for A first is not drawn, and the home script stops at command 78, which has no meaning yet, so
 the party is not healed (O44). The scripts read the player's tile (`script::Input::playerAt`) from the field.
-Double battles and a trainer's second Pokémon are not played (O44).
+Double battles, and a trainer's third Pokémon and on, are not played (O44).
 
 ## R1
 

@@ -292,19 +292,35 @@ void trainers() {
 	PT_CHECK(!wild::beginTrainer(s, w, {.enemy1 = 1}));
 	fight(s, w);
 	PT_CHECK(!s.battle && s.last == wild::Outcome::Won && s.trainer == 0);
-	// A trainer with a second Pokémon: the battle cannot go on when the first faints.
+	// A trainer with a second Pokémon: when the first faints, the experience is given and the second comes in; the
+	// battle is won when it faints too. A trainer with three is refused at the first faint: which comes next is not
+	// known.
 	wild::State two = walker(1);
 	PT_CHECK(wild::beginTrainer(two, w, {.enemy1 = 2}));
-	for (int i = 0; i < 20 && two.battle; ++i) {
-		const wild::State was = two;
-		if (!wild::choose(two, w, {})) {
-			PT_CHECK(two == was);
-			break;
+	const std::uint32_t exp0 = two.party[0].experience;
+	bool second = false;
+	for (int i = 0; i < 40 && two.battle; ++i) {
+		PT_CHECK(wild::choose(two, w, {}));
+		if (two.battle && two.enemyMember == 1 && !second) {
+			second = true;
+			PT_CHECK(two.battle->battlers[1].hp == two.battle->battlers[1].maxHp && two.party[0].experience > exp0);
+			auto back = wild::load(wild::save(two));
+			PT_CHECK(back && *back == two);
 		}
 	}
-	PT_CHECK(two.battle.has_value());
-	auto back = wild::load(wild::save(two));
-	PT_CHECK(back && *back == two);
+	PT_CHECK(second && !two.battle && two.last == wild::Outcome::Won && two.enemyMember == 0);
+	w.battle.parties[2] = {m, m, m};
+	wild::State three = walker(1);
+	PT_CHECK(wild::beginTrainer(three, w, {.enemy1 = 2}));
+	bool refused = false;
+	for (int i = 0; i < 20 && three.battle && !refused; ++i) {
+		const wild::State was = three;
+		if (!wild::choose(three, w, {})) {
+			PT_CHECK(three == was);
+			refused = true;
+		}
+	}
+	PT_CHECK(refused && three.battle.has_value());
 }
 
 // Where a loss wakes the player, and entering a zone that changes it.

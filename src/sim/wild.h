@@ -63,6 +63,7 @@ struct State {
 	std::optional<std::uint32_t> battleSeed;
 	std::optional<Outcome> last;  // how the last battle ended
 	std::uint16_t trainer = 0;    // the enemy trainer of the battle that is on, 0 in a wild battle
+	std::uint8_t enemyMember = 0;  // the trainer's party member out (battle::trainerParty order)
 	std::uint32_t trainerId = 0;  // the player's (saves.md), against which a Pokémon is the player's own or traded
 	std::uint8_t participants = 0;  // bit m: party member m has been out against the foe (battle.md, Switching)
 	std::uint32_t money = 0;
@@ -102,9 +103,10 @@ struct Choice {
 // the member comes in. When the player's fighter faints and another can fight, the battle waits (`waiting`) until a
 // Switch sends one in. When the foe faints, the player loses or runs away, the battle ends, the fighter's HP and PP go
 // back, and `last` says how; a loss costs money (battle::moneyLost, in Turn::moneyLost); a win gives each member that took part and stands its share of experience
-// (battle::gain), in Turn::gains, the fighter's also in Turn::gain. Refused: anything but a Switch while waiting, a
-// trainer's Pokémon fainting with another left (its switching is not played, O44), and whatever battle::step
-// refuses. On an error the state is unchanged.
+// (battle::gain), in Turn::gains, the fighter's also in Turn::gain. When a trainer's Pokémon faints and the trainer has
+// one more, the gains are given, the fighter's battler takes them, and the next member comes in (battle::sendIn).
+// Refused: anything but a Switch while waiting, a trainer's Pokémon fainting with more than one left (which comes
+// next is not known, O44), and whatever battle::step refuses. On an error the state is unchanged.
 [[nodiscard]] Result<battle::Turn> choose(State &state, const World &world, const Choice &choice);
 // The player's fighter fainted and the foe stands: the battle waits for a Switch.
 [[nodiscard]] bool waiting(const State &state);

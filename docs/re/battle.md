@@ -285,7 +285,7 @@ In a single battle where both sides use a move, the battle generator draws, in t
    frames apart) when the move hit, one pair when it missed.
 4. One more pair from 0x0225B88F as the turn ends.
 
-`confirmed` by the engine's replay below: 328 turns. A miss's single pair was found by forcing the accuracy draw to miss
+`confirmed` by the engine's replay below: 359 turns. A miss's single pair was found by forcing the accuracy draw to miss
 the second mover and both movers, in both battles (a scratch script, not kept). What the 0x0224C6D5 and 0x0225B88F
 draws decide is not known; they are drawn and nothing seen depends on them. The 0x0225B88F pairs are passes of the
 switch-in ability routine, one draw per battler whose foe is alive (the explainer's reading, `likely`): exec hooks at
@@ -412,6 +412,13 @@ second member fights on) and faint-slow0 to faint-slow3 (the same with the foe's
 and the player's action is lost). When a faint ends the battle, the draws after it are not known: the replay compares
 those turns without the generator.
 
+A trainer's Pokémon that faints with one more in the party is followed by it with no prompt in `battle-jit.dst`, and
+the same draws: one pair as it comes in, then the next choice (`confirmed`, 6 cases, trainer-next0 to trainer-next5,
+31 turns). The experience for the fainted one is given at once: a level-up showed before the next came in. Which of
+several comes next, and the "will you switch?" question of the Shift style, are the explainer's reading only: a score
+of types and moves against the player's Pokémon, and a question that comes only in that style (`likely`, not
+measured); the battle style of `battle-jit.dst`'s save is not read.
+
 ## Losing
 
 When the player's last Pokémon able to fight faints, the battle is lost (`confirmed`, scratch scripts
@@ -449,22 +456,26 @@ choice after the AI has drawn, turn order, damage with stages and critical hits,
 Anything not measured is refused with an error that names it: other move effects, a speed tie, a speed stage, an
 accuracy stage whose ratio is not measured, lowering a stage at 0, a trainer flag not in the table, a fleeing trainer.
 
-**Test.** `tools/harness/battle_turns.py compare ROM` plays 67 cases in the game (interpreter, the battle generator
+**Test.** `tools/harness/battle_turns.py compare ROM` plays 73 cases in the game (interpreter, the battle generator
 pinned, the player using slot 0 every turn, the enemy forced in 4 of them): wild and trainer, as the battles come, with
 the trainer's four moves, with the player at level 30 and attack 60, and with both sides at 200 HP for long battles;
 12 wild cases where the player touches Run every turn: speed 50 or 30 against 100, 150 against 100, and Run Away;
 and, from `two-wild-interp.dst` (a party of two, made by `battle_turns.py state ROM`), 6 cases that switch on the
-first turn and 10 that send the second member in after a faint (Switching, Fainting).
+first turn and 10 that send the second member in after a faint (Switching, Fainting); and 6 trainer cases where the
+trainer has a copy of its Pokémon as a second (written into both copies of its party in RAM, 0x022A94D4 and
+0x022C9FF8, the count in the word before each), its first at level 2 and 1 HP (Fainting).
 It records the battlers and the generator at the end of every turn; `tests/battle_test.cpp` then plays each case in
 the engine from the same start and seed and compares, turn by turn, both battlers (HP, PP, stages and every other
 field), who moved first or whether the player got away, and the generator (not when a faint ends the battle). Last
-run: **328 of 328 turns the same**, among them 15 critical hits, 20 misses, 36 faints, 5 turns forced against the
-AI's choice, 31 runs of which 12 got away, 6 switches and 10 send-ins after a faint; none refused.
+run: **359 of 359 turns the same**, among them 15 critical hits, 21 misses, 48 faints, 5 turns forced against the
+AI's choice, 31 runs of which 12 got away, 6 switches and 16 send-ins after a faint; none refused.
 
 **Trainers.** `sim::wild::beginTrainer` begins a single battle against a trainer's first Pokémon
 ([trainers.md](trainers.md), Building a trainer's Pokémon) with the trainer's AI flags and the critical-hit draw off, as
-in the first trainer battle (O38). A turn with a held item on either side is refused, as is a trainer's second Pokémon
-(O44).
+in the first trainer battle (O38). A turn with a held item on either side is refused. When a trainer's Pokémon faints
+and one more is left, the experience is given (the fighter's battler takes a level-up, its stages kept) and that one
+comes in (`battle::sendIn`, side 1); with two or more left the battle is refused, since which comes next is not
+measured (O44).
 
 **From the field.** `battle::begin` starts a battle as "The battle's start" says: the seed, then six draws (eight when
 the speeds are equal, Turn order).
