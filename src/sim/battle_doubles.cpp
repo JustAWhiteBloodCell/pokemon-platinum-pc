@@ -293,6 +293,9 @@ Result<Turn> step(DoubleState &live, const TurnInput &input, const Data &data) {
 	if (state.over) {
 		return fail("doubles: the battle is over");
 	}
+	if (state.replacing != 4) {
+		return fail(std::format("doubles: battler {} waits for a member to come in", state.replacing));
+	}
 	std::uint8_t down = 0;
 	for (std::uint8_t b = 0; b < 4; ++b) {
 		const Battler &x = state.battlers[b];
@@ -354,6 +357,9 @@ Result<Turn> step(DoubleState &live, const TurnInput &input, const Data &data) {
 		}
 		const bool playerDown = !standing(state, 0) && !standing(state, 2);
 		const bool enemyDown = !standing(state, 1) && !standing(state, 3);
+		if (playerDown && state.reserves > 0 && !enemyDown) {
+			return fail("doubles: both player battlers down with a member left is not measured");
+		}
 		if (playerDown || enemyDown) {
 			state.over = true;  // what the game draws after the last faint is not known
 			state.turns += 1;
@@ -364,6 +370,17 @@ Result<Turn> step(DoubleState &live, const TurnInput &input, const Data &data) {
 	// The turn's end (battle.md, Double battles: a whole turn): two sorts, the closing pass from 0x0224BAAE, a sort.
 	(void)sortBySpeed(state);
 	(void)sortBySpeed(state);
+	for (std::uint8_t b : {std::uint8_t{0}, std::uint8_t{2}}) {
+		if (!standing(state, b) && state.reserves > 0) {
+			// The game sorts twice more and waits for the member (battle.md, Double battles: a replacement).
+			(void)sortBySpeed(state);
+			(void)sortBySpeed(state);
+			state.replacing = b;
+			state.turns += 1;
+			live = state;
+			return turn;
+		}
+	}
 	pass(state);
 	(void)sortBySpeed(state);
 	state.turns += 1;
@@ -371,11 +388,26 @@ Result<Turn> step(DoubleState &live, const TurnInput &input, const Data &data) {
 	return turn;
 }
 
+Result<void> replace(DoubleState &state, std::uint8_t battler, const Battler &member) {
+	if (state.replacing != battler || battler > 3) {
+		return fail(std::format("doubles: battler {} does not wait for a member", battler));
+	}
+	if (member.hp == 0) {
+		return fail("doubles: the member sent in has fainted");
+	}
+	state.battlers[battler] = member;
+	state.reserves -= 1;
+	state.replacing = 4;
+	pass(state);  // the turn's closing pass, from 0x0224BAAE
+	(void)sortBySpeed(state);
+	return {};
+}
+
 namespace {
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'D'};
-constexpr std::uint32_t kVersion = 2;
-constexpr std::size_t kSize = 4 + 4 + 4 * battlerBytes + 4 + 4 + 1 + 4 + 4 + 1 + 4;
+constexpr std::uint32_t kVersion = 3;
+constexpr std::size_t kSize = 4 + 4 + 4 * battlerBytes + 4 + 4 + 1 + 4 + 4 + 1 + 1 + 1 + 4;
 
 void put(std::vector<std::uint8_t> &out, std::uint32_t v, int bytes) {
 	for (int i = 0; i < bytes; ++i) {
@@ -415,6 +447,8 @@ std::vector<std::uint8_t> save(const DoubleState &s) {
 	put(out, s.turns, 4);
 	put(out, s.playerId, 4);
 	put(out, s.over ? 1 : 0, 1);
+	put(out, s.reserves, 1);
+	put(out, s.replacing, 1);
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -446,8 +480,13 @@ Result<DoubleState> load(std::span<const std::uint8_t> bytes) {
 	s.turns = get(bytes, at, 4);
 	s.playerId = get(bytes, at, 4);
 	const auto ended = get(bytes, at, 1);
+	s.reserves = static_cast<std::uint8_t>(get(bytes, at, 1));
+	s.replacing = static_cast<std::uint8_t>(get(bytes, at, 1));
 	if (criticals > 1 || ended > 1) {
 		return fail("the double battle state has a flag that is not 0 or 1");
+	}
+	if (s.replacing != 0 && s.replacing != 2 && s.replacing != 4) {
+		return fail(std::format("the double battle state has battler {} waiting for a member", s.replacing));
 	}
 	s.over = ended != 0;
 	return s;

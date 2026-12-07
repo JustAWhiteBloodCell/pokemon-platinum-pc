@@ -308,6 +308,9 @@ Result<void> beginDouble(State &state, const World &world, std::uint16_t number,
 		                        party->size()));
 	}
 	battle::doubles::DoubleState d;
+	for (std::size_t i = 0; i < state.party.size(); ++i) {
+		d.reserves += state.party[i].hp > 0 && i != members[0] && i != members[1];
+	}
 	for (std::size_t k = 0; k < 2; ++k) {
 		auto mine = fighterOf(state.party[members[k]], world);
 		if (!mine) {
@@ -683,10 +686,57 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 	return turn;
 }
 
+namespace {
+
+// A double battle's battler back into its party entry.
+void giveBack(battle::Battler &entry, const battle::Battler &out) {
+	entry.level = out.level;
+	entry.attack = out.attack;
+	entry.defence = out.defence;
+	entry.speed = out.speed;
+	entry.spAttack = out.spAttack;
+	entry.spDefence = out.spDefence;
+	entry.hp = out.hp;
+	entry.maxHp = out.maxHp;
+	entry.moves = out.moves;
+	entry.pp = out.pp;
+	entry.experience = out.experience;
+	entry.effort = out.effort;
+}
+
+}  // namespace
+
+Result<void> replaceDouble(State &state, const World &world, std::uint8_t member) {
+	if (!state.doubles || state.doubles->replacing == 4) {
+		return fail("wild: no battler waits for a member to come in");
+	}
+	if (member >= state.party.size() || state.party[member].hp == 0 || member == state.doublesMembers[0] ||
+	    member == state.doublesMembers[1]) {
+		return fail(std::format("wild: member {} cannot come in: out, fainted or not in the party", member));
+	}
+	auto fighter = fighterOf(state.party[member], world);
+	if (!fighter) {
+		return std::unexpected(fighter.error());
+	}
+	State next = state;
+	const std::uint8_t b = next.doubles->replacing;
+	giveBack(next.party[next.doublesMembers[b / 2]], next.doubles->battlers[b]);
+	if (auto in = battle::doubles::replace(*next.doubles, b, *fighter); !in) {
+		return std::unexpected(in.error());
+	}
+	next.doublesMembers[b / 2] = member;
+	next.participants = static_cast<std::uint8_t>(next.participants | 1u << member);
+	state = std::move(next);
+	return {};
+}
+
 Result<battle::doubles::Turn> chooseDouble(State &state, const World &world,
                                            const std::array<battle::doubles::Choice, 2> &choices) {
 	if (!state.doubles) {
 		return fail("wild: no double battle is on");
+	}
+	if (state.doubles->replacing != 4) {
+		return fail("wild: a member must come in before the next turn");
 	}
 	for (std::size_t k = 0; k < 2; ++k) {
 		const auto b = static_cast<std::uint8_t>(2 * k);
@@ -708,20 +758,7 @@ Result<battle::doubles::Turn> chooseDouble(State &state, const World &world,
 		return turn;
 	}
 	for (std::size_t k = 0; k < 2; ++k) {
-		const battle::Battler &out = d.battlers[2 * k];
-		battle::Battler &entry = next.party[next.doublesMembers[k]];
-		entry.level = out.level;
-		entry.attack = out.attack;
-		entry.defence = out.defence;
-		entry.speed = out.speed;
-		entry.spAttack = out.spAttack;
-		entry.spDefence = out.spDefence;
-		entry.hp = out.hp;
-		entry.maxHp = out.maxHp;
-		entry.moves = out.moves;
-		entry.pp = out.pp;
-		entry.experience = out.experience;
-		entry.effort = out.effort;
+		giveBack(next.party[next.doublesMembers[k]], d.battlers[2 * k]);
 	}
 	if (d.battlers[0].hp == 0 && d.battlers[2].hp == 0) {
 		next.last = Outcome::Lost;

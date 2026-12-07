@@ -234,6 +234,45 @@ void statMoves() {
 	PT_CHECK(v && fall.battlers[1].hp == 0 && fall.battlers[1].stages[Attack] == neutralStage);
 }
 
+// A fainted player battler with a member left waits after the turn; replace brings the member in.
+void replacements() {
+	const Data d = data();
+	DoubleState s = four(30, 20, 10, 5, 0x55);
+	s.reserves = 1;
+	s.battlers[0].hp = 1;
+	s.battlers[1].moves[0] = s.battlers[3].moves[0] = 33;
+	DoubleState none = s;
+	none.reserves = 0;
+	bool fell = false;
+	for (std::uint32_t seed = 0; seed < 64 && !fell; ++seed) {
+		DoubleState t = s;
+		t.rng.state = seed;
+		DoubleState u = none;
+		u.rng.state = seed;
+		auto turn = step(t, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+		auto plain = step(u, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+		if (!turn || !plain || t.battlers[0].hp != 0)
+			continue;
+		fell = true;
+		// Two more sorts, then the wait: no closing pass or sort yet.
+		PT_CHECK(t.replacing == 0 && u.replacing == 4 && !step(t, {}, d));
+		Battler fresh = fighter(30);
+		PT_CHECK(!doubles::replace(t, 2, fresh));
+		fresh.hp = 0;
+		PT_CHECK(!doubles::replace(t, 0, fresh));
+		fresh.hp = 77;
+		PT_CHECK(doubles::replace(t, 0, fresh) && t.battlers[0].hp == 77 && t.reserves == 0 && t.replacing == 4);
+		PT_CHECK(!doubles::replace(t, 0, fresh) && step(t, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
+	}
+	PT_CHECK(fell);
+	DoubleState both = four(30, 20, 10, 5, 0x55);  // both player battlers down with a member left: refused
+	both.reserves = 1;
+	both.battlers[0].hp = both.battlers[2].hp = 1;
+	both.battlers[0].speed = both.battlers[2].speed = 1;
+	both.battlers[1].attack = both.battlers[3].attack = 200;
+	PT_CHECK(!step(both, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
+}
+
 // What a menu may offer, and the choices chooseDouble takes before a turn.
 void menuChecks() {
 	const Data d = data();
@@ -256,6 +295,8 @@ void saveAndLoad() {
 	s.criticals = false;
 	s.playerId = 0x12345678;
 	s.battlers[2].stages[Defence] = 4;
+	s.reserves = 2;
+	s.replacing = 2;
 	auto bytes = doubles::save(s);
 	auto back = doubles::load(bytes);
 	PT_CHECK(back && *back == s);
@@ -365,10 +406,11 @@ void gamesTurns() {
 	if (!d || d->trainers.size() <= 368)
 		return;
 	std::size_t played = 0, same = 0, refused = 0, levels = 0, choices = 0, retargets = 0, spread = 0, misses = 0, criticals = 0,
-	            faints = 0, threes = 0;
+	            faints = 0, threes = 0, replacements = 0;
 	for (const Recorded &r : readRecord(path)) {
 		if (r.name.starts_with("natural"))
 			continue;  // their moves have effects the engine does not play
+		std::uint8_t reserves = r.name.starts_with("replace") ? 1 : 0;  // battle_doubles.py's third member
 		for (std::size_t k = 0; k < r.turns.size(); ++k) {
 			const auto &want = r.turns[k];
 			DoubleState s;
@@ -377,6 +419,7 @@ void gamesTurns() {
 			s.rng.state = want.rng;
 			s.aiFlags = d->trainers[368].aiFlags;
 			s.playerId = r.start[0].trainerId;
+			s.reserves = reserves;
 			std::uint8_t down = 0;
 			for (std::uint8_t b = 0; b < 4; ++b)
 				down += s.battlers[b].hp == 0;
@@ -397,6 +440,15 @@ void gamesTurns() {
 			}
 			bool ok = true;
 			std::string why;
+			// A player battler down after the turn and standing in the record was replaced; the member is the record's.
+			if (s.replacing != 4) {
+				++replacements;
+				reserves = 0;
+				if (auto in = doubles::replace(s, s.replacing, want.battlers[s.replacing]); !in) {
+					ok = false;
+					why += " replacement refused: " + in.error().message + ";";
+				}
+			}
 			for (std::uint8_t e : {std::uint8_t{1}, std::uint8_t{3}}) {
 				if (was[e] > 0) {
 					++choices;
@@ -440,8 +492,10 @@ void gamesTurns() {
 	}
 	std::printf("battle_doubles_test: %zu of %zu recorded turns the same, %zu refused; %zu levels gained, "
 	            "%zu enemy choices, %zu "
-	            "retargets, %zu spread hits, %zu misses, %zu critical hits, %zu faints, %zu turns with a battler down\n",
-	            same, played, refused, levels, choices, retargets, spread, misses, criticals, faints, threes);
+	            "retargets, %zu spread hits, %zu misses, %zu critical hits, %zu faints, %zu turns with a battler down, "
+	            "%zu replacements\n",
+	            same, played, refused, levels, choices, retargets, spread, misses, criticals, faints, threes,
+	            replacements);
 	PT_CHECK(played > 0 && same == played);
 }
 
@@ -453,6 +507,7 @@ int main() {
 	ai();
 	turns();
 	statMoves();
+	replacements();
 	menuChecks();
 	saveAndLoad();
 	gamesTurns();

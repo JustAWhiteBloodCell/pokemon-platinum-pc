@@ -727,6 +727,32 @@ void doubles() {
 	PT_CHECK(s.party[1].experience > experience && s.party[2].experience > experience && s.party[0].experience == 0);
 	PT_CHECK(!wild::chooseDouble(s, w, {}));
 
+	wild::State three = walker(1);  // member 1 falls and member 2 comes in for it
+	three.party.push_back(member(2, 60));
+	three.party.push_back(member(2, 60));
+	three.party[0].attack = 2;
+	three.party[0].hp = 1;
+	three.battleSeed = 0x13579BDF;
+	PT_CHECK(wild::beginTrainer(three, w, {.enemy1 = 4}) && three.doubles && three.doubles->reserves == 1);
+	auto aim = [&] {  // at a standing foe
+		const std::uint8_t foe = three.doubles->battlers[1].hp > 0 ? 1 : 3;
+		return std::array<battle::doubles::Choice, 2>{battle::doubles::Choice{0, foe}, battle::doubles::Choice{0, foe}};
+	};
+	for (int i = 0; i < 20 && three.doubles && three.doubles->replacing == 4; ++i)
+		PT_CHECK(wild::chooseDouble(three, w, aim()));
+	PT_CHECK(three.doubles && three.doubles->replacing == 0);
+	if (!three.doubles || three.doubles->replacing != 0)
+		return;
+	const wild::State waiting = three;
+	PT_CHECK(!wild::chooseDouble(three, w, {}) && three == waiting);
+	PT_CHECK(!wild::replaceDouble(three, w, 0) && !wild::replaceDouble(three, w, 1) && !wild::replaceDouble(three, w, 9));
+	PT_CHECK(wild::replaceDouble(three, w, 2) && three.party[0].hp == 0 && three.doublesMembers[0] == 2);
+	PT_CHECK(three.doubles->battlers[0].hp == three.party[2].hp && three.doubles->reserves == 0);
+	PT_CHECK(!wild::replaceDouble(three, w, 2));
+	for (int i = 0; i < 30 && three.doubles; ++i)
+		PT_CHECK(wild::chooseDouble(three, w, aim()));
+	PT_CHECK(!three.doubles && three.last.has_value());
+
 	wild::State one = walker(1);  // one able to fight: refused
 	one.party.push_back(member(200, 60));
 	one.party[1].hp = 0;

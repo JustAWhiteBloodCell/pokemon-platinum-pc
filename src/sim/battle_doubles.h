@@ -21,6 +21,8 @@ struct DoubleState {
 	std::uint32_t playerId = 0;  // the player's trainer id: a member with another's gains the traded bonus
 	std::uint32_t turns = 0;
 	bool over = false;  // one side has no battler standing
+	std::uint8_t reserves = 0;   // the player's members able to come in for a fainted battler
+	std::uint8_t replacing = 4;  // the fainted player battler waiting for a member (replace), 4 for none
 	bool operator==(const DoubleState &) const = default;
 };
 
@@ -69,11 +71,18 @@ struct Turn {
 [[nodiscard]] Result<Choice> chooseEnemy(DoubleState &state, std::uint8_t battler, const Data &data);
 
 // One turn: both enemies' choices, the turn order by speed with a draw for each exact tie, the turn's opening draws,
-// each standing battler's move, and the closing draws. When a foe faints, each standing player battler gets its share
+// each standing battler's move, and the closing draws. With a player battler down and `reserves` left, the turn stops
+// after two more sorts with that battler `replacing`, and replace plays the rest. When a foe faints, each standing player battler gets its share
 // of the experience at once (battle::gain, shared between them), so a level-up changes the moves after it. Refused: a
 // move effect not played, a move with priority, a speed stage, a held item, an aim at the ally, three battlers down, a
-// move with no effect on its target, and what battle::gain refuses. A refused turn changes nothing.
+// move with no effect on its target, a replacement waiting, both player battlers down with a reserve left, and what
+// battle::gain refuses. A refused turn changes nothing.
 [[nodiscard]] Result<Turn> step(DoubleState &state, const TurnInput &input, const Data &data);
+
+// The fainted player battler that step left waiting (`replacing`) replaced by a party member (battle.md, Double
+// battles: a replacement): the member takes its place, then the turn's closing pass and a sort. Refused: no battler
+// waiting or another one, a member with no HP.
+[[nodiscard]] Result<void> replace(DoubleState &state, std::uint8_t battler, const Battler &member);
 
 // The order the battle sorts battlers by speed (battle.md, Double battles: turn order): from 0, 1, 2, 3, every pair i < j
 // in turn; the later goes first when it stands and the earlier has fainted, or else when it is faster, and an exact

@@ -788,13 +788,13 @@ same**, the steps, the battle, both battlers at the start and after the first tu
 **The runs.** `tools/harness/battle_doubles.py state ROM` starts trainer 368 (battle kind 2, AI flags 1: flag 0
 alone; trainers.md) from the house state with command 229, after copying `two-wild-interp.dst`'s party of two
 Turtwigs (387, level 6) into the save in RAM, and saves `doubles-trainer-interp.dst` five frames before the first
-draw of the first enemy choice. The trainer's Magnemite (81) and Ralts (280) are level 6 too. `record ROM` plays 40
+draw of the first enemy choice. The trainer's Magnemite (81) and Ralts (280) are level 6 too. `record ROM` plays 46
 cases from that state (interpreter, the battle generator pinned, a write hook on it reading `r14`, exec hooks on the
 three callers of the passes below), pressing A every second, and touching Magnemite's box once Ralts is down (the
 target menu's cursor rests on the empty box, where A does nothing): 4 with the moves as they come, 8 with the enemies'
 moves set to Tackle and Growl (Magnemite) and Tackle and Leer (Ralts) and the players' to Tackle in both slots, and 4
-of those with every battler at 200 HP; and 24 more for the battle's end and the stat-stage moves (below). 268 turns in
-all. The players aim at Ralts (battler 3), or Magnemite once Ralts is down. A level-up rebuilds a player battler's
+of those with every battler at 200 HP; 24 more for the battle's end and the stat-stage moves, and 6 for a
+replacement (below). 304 turns in all. The players aim at Ralts (battler 3), or Magnemite once Ralts is down. A level-up rebuilds a player battler's
 moves and HP from its party entry, so `record` copies the case's moves, PP and HP (within the entry's maximum) into
 the battle's copy of the party too.
 
@@ -862,6 +862,15 @@ ends after that move: the record's draws stop (the win and loss cases: each foe 
 attack at 60 and the players at 12 HP). Turns with one battler down on each side (one-each: battlers 0 and 3 at 1 HP,
 Magnemite at 200) play by the rules above, with no passes while neither standing battler faces another.
 
+**A replacement.** `state --three ROM` saves `doubles-three-interp.dst` the same way with a third Turtwig, a copy of
+the second, in the party (party count 3). In its replace cases battler 0 or 2 starts at 1 HP; once it falls `record`
+stops pressing A (on the party screen A picks the fainted member), waits for 600 frames with no draw, and touches the
+third member's panel and Shift. The game asks for the member after the turn's two closing sorts: it sorts twice more
+(one draw each here, the fainted battler still down), waits, puts the member in, and then makes the turn's closing
+pass from 0x0224BAAE (with all four standing) and its sort. The member's share of a foe's experience after that is
+as for any standing battler. `confirmed`: 6 replacements, and every turn of the 6 cases the same in the engine's
+replay. Two player battlers down together with a member left is not run.
+
 **Experience.** When an enemy faints, each standing player battler gets its share at once, before the next move:
 the foe's yield × its level / 7, split between them, × 3 / 2 for a trainer battle, as in a single battle (Experience,
 and Switching for the share). Ralts (yield 70, level 6) gave each Turtwig 60 / 2 × 3 / 2 = 45, and Magnemite 57;
@@ -876,21 +885,26 @@ moves as they come). Not played.
 
 **The engine.** `src/sim/battle_doubles.cpp` plays a turn by these rules: both enemies' choices, the sorts, the
 passes, damage at one foe with the retarget, the stat-stage moves at the user, one foe or both, the stages reset at
-a faint, the end when a side is down, and the experience of each foe as it falls (`battle::gain`). It refuses, by
+a faint, the end when a side is down, a player's replacement (`doubles::replace`, after step leaves the battler
+`replacing`), and the experience of each foe as it falls (`battle::gain`). It refuses, by
 name, any other move effect or target field, a move with priority, a speed stage, a held item, an aim at the ally,
-three battlers down and a move with no effect on its target; a refused turn changes nothing. `tests/battle_doubles_test.cpp` plays each recorded
-turn of the 36 cases with set moves from the recorded battlers and generator (`PT_BATTLE_DOUBLES`, the file `record`
+three battlers down, both player battlers down with a member left, and a move with no effect on its target; a
+refused turn changes nothing. `tests/battle_doubles_test.cpp` plays each recorded
+turn of the 42 cases with set moves from the recorded battlers and generator (`PT_BATTLE_DOUBLES`, the file `record`
 writes) and compares the enemies' choices, every field of the four battlers (level, stats, HP, PP, stages,
 experience and effort values among them), and the generator after the turn; after the last faint, only that the
-battle ended. Last run: **244 of 244 turns the same**, none refused; 404 enemy choices, 14 retargets, 120 status-move
-targets, 40 misses, 52 critical hits, 34 levels gained, 41 faints; 65 turns began with a battler down.
+battle ended; a battler the turn left `replacing` gets the record's member first. Last run: **280 of 280 turns the
+same**, none refused; 457 enemy choices, 19 retargets, 132 status-move targets, 46 misses, 58 critical hits, 46 levels
+gained, 47 faints, 6 replacements; 84 turns began with a battler down.
 
 **From a script.** `sim::wild::beginTrainer` begins a double battle for a trainer whose record says battle kind 2: its
 first two Pokémon against the party's first two able to fight, the trainer's AI flags, the critical-hit draw on (as
 in trainer 368's), the first turn drawing from the battle seed (the draws as a double battle opens are not measured;
 the seed is the game's only when pinned, O43). `sim::wild::chooseDouble` plays its turns; at the end the members out
 take back their HP, PP, level, stats, moves, experience and effort values, and a win pays the prize, a loss costs
-money, as in a single battle. Refused: two trainers together (229 with a second trainer or a partner), a trainer of
+money, as in a single battle. After a turn that leaves a player battler `replacing`, `sim::wild::replaceDouble`
+brings in a member able to fight that is not out, and the fainted one takes back its fields; chooseDouble waits for
+it. Refused: two trainers together (229 with a second trainer or a partner), a trainer of
 kind 2 with other than two Pokémon, and a party with fewer than two able to fight. `tests/wild_test.cpp` plays one to
 a win on synthetic data. Before a turn, `chooseDouble` also refuses a standing member's choice aimed at a fainted foe
 or the ally (`battle::doubles::aimed`): the game retargets only a foe that falls during the turn, and play offers only
@@ -898,8 +912,8 @@ standing foes. `battle::doubles::played` says whether a move is one the engine p
 
 **The explainer's checks** (`~/pt-explainer/out/doubles.txt`): (c) the retarget draw, `confirmed` with one foe
 standing (the replay's 4 retargets); (e) the per-target order, `confirmed` for Growl and Leer; (f) the AI's draws, `confirmed`; (g) the ally
-rule, `confirmed` for these moves; (a) positions, (b) send-outs with a fainted member, (d) the 3/4 damage and (h)
-replacements (the trainer has none) are not run.
+rule, `confirmed` for these moves; (a) positions, (b) send-outs with a fainted member, (d) the 3/4 damage and the
+trainer's replacements in (h) (trainer 368 has none) are not run; the player's are, above.
 
 ## Not known
 

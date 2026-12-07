@@ -28,6 +28,7 @@ from script_center import ORDERS, crypt  # noqa: E402
 HERE = Path(__file__).resolve().parent
 WORK = ROOT / ".harness" / "work"
 STATE = "doubles-trainer-interp.dst"
+STATE3 = "doubles-three-interp.dst"   # the same with a third Turtwig, a copy of the second, in the party
 BLOCK0 = 0x0227E1B0
 PARTY_SECTION, PARTY_BYTES = 0x98, 0x598
 TRAINER = 368
@@ -40,6 +41,8 @@ SETUP = 0x0221FC97                # the AI's four values per target
 AI_DRAWS = {FIRST_CHOICE, SETUP, 0x022201A9, 0x0221FF5D, 0x0221FFE9}
 PASS_CALLS = (0x0224FFA2, 0x02250618, 0x0224BAAE)   # where the 0x0225B88F passes are called (battle.md, A whole turn)
 MAGNEMITE_BOX = (190, 45)         # the top-right box of the target menu, battler 1
+THIRD_PANEL, SHIFT = (60, 75), (128, 100)   # the party screen's third member, then its Shift button
+WAIT = 600    # frames with no draw while a player battler is down: the game waits for the replacement
 LEAD = 5
 TYPES, ABILITY, LEVEL, HP, MAX_HP, STATUS = 0x24, 0x27, 0x34, 0x4C, 0x50, 0x6C
 MOVES, PP, IVS, PERSONALITY = 0x0C, 0x2C, 0x14, 0x68
@@ -52,6 +55,7 @@ class Case(NamedTuple):
 	seed: int
 	turns: int
 	edits: dict   # (battler, offset) -> bytes
+	three: bool = False   # from STATE3: a fainted player battler is replaced by the third member
 
 
 def u16(v: int) -> bytes:
@@ -93,9 +97,13 @@ CASES.update({f"metal{k}": Case((0x51000000 + 0x2D4E6F1 * k) & 0xFFFFFFFF, 10, M
 # Withdraw (110, the user's defence +1) alone for battler 2, and beside Ralts' Tackle, past the limit of 12.
 GUARD = {**moves(0, 33, 33), **moves(2, 110), **moves(1, 33, 45), **moves(3, 33, 110), **LONG}
 CASES.update({f"guard{k}": Case((0x52000000 + 0x3E5F7A1 * k) & 0xFFFFFFFF, 10, GUARD) for k in range(4)})
+# A replacement (battle.md, Double battles: a replacement): battler 0 or 2 at 1 HP, so it falls and the third member
+# comes in after the turn.
+CASES.update({f"replace{k}": Case((0x53000000 + 0x1A2B3C5 * k) & 0xFFFFFFFF, 6,
+                                  {**PLAIN, (k % 2 * 2, HP): u16(1)}, three=True) for k in range(6)})
 
 
-SLOTS: dict[int, int] = {}   # each player battler's party slot, read once: a fainted battler's byte changes
+SLOTS: dict[int, int] = {}   # each player battler's party slot, read while it stands: a fainted battler's byte changes
 
 
 def growth(n: Nds, i: int) -> list[int]:
@@ -103,6 +111,8 @@ def growth(n: Nds, i: int) -> list[int]:
 	trainer's id (saves.md, Party entry); zeros for the trainer's battlers."""
 	if i % 2:
 		return [0] * 8
+	if n.u16(BATTLERS + BATTLER_SIZE * i + HP) > 0:
+		SLOTS[i] = n.u8(CONTEXT + PARTY_SLOT + i)   # a replacement changes it
 	slot = SLOTS.setdefault(i, n.u8(CONTEXT + PARTY_SLOT + i))
 	e = PLAYER_PARTY + 0xEC * slot
 	pid, _, check = struct.unpack("<IHH", n.read(e, 8))
@@ -112,11 +122,11 @@ def growth(n: Nds, i: int) -> list[int]:
 	return [struct.unpack_from("<I", block, 8)[0], *block[16:22], struct.unpack_from("<I", block, 4)[0]]
 
 
-def party_match(n: Nds, i: int) -> None:
-	"""Copy a player battler's moves, PP and HP into its party entry, so a level-up, which rebuilds the battler from
-	the entry, keeps the case's edits (saves.md, Party entry)."""
+def party_match(n: Nds, i: int, slot: int | None = None) -> None:
+	"""Copy a player battler's moves, PP and HP into its party entry (or the entry at `slot`), so a level-up, which
+	rebuilds the battler from the entry, keeps the case's edits (saves.md, Party entry)."""
 	b = n.read(BATTLERS + BATTLER_SIZE * i, BATTLER_SIZE)
-	e = PLAYER_PARTY + 0xEC * SLOTS.setdefault(i, n.u8(CONTEXT + PARTY_SLOT + i))
+	e = PLAYER_PARTY + 0xEC * (SLOTS.setdefault(i, n.u8(CONTEXT + PARTY_SLOT + i)) if slot is None else slot)
 	pid, flags, _ = struct.unpack("<IHH", n.read(e, 8))
 	halves = crypt(list(struct.unpack("<64H", n.read(e + 8, 128))), n.u16(e + 6))
 	at = 16 * ORDERS[(pid >> 13 & 31) % 24].index("B")
@@ -139,17 +149,21 @@ def battler_line(n: Nds, i: int) -> str:
 	return " ".join(str(v) for v in fields)
 
 
-def start(n: Nds) -> None:
-	"""From the house state, starts trainer 368's double battle with two-wild's party; returns at the battle's start."""
+def start(n: Nds, three: bool) -> None:
+	"""From the house state, starts trainer 368's double battle with two-wild's party, and with `three` a copy of its
+	second member as a third (saves.md, Party count); returns at the battle's start."""
 	from script_commands import patched, words
 	n.load(STATES / "two-wild-interp.dst")
-	party = n.read(BLOCK0 + PARTY_SECTION, PARTY_BYTES)
-	patched(n, words(229, TRAINER, 0, 2), before=lambda m: m.write(BLOCK0 + PARTY_SECTION, party))
+	party = bytearray(n.read(BLOCK0 + PARTY_SECTION, PARTY_BYTES))
+	if three:
+		party[4:8] = struct.pack("<I", 3)
+		party[8 + 2 * 0xEC:8 + 3 * 0xEC] = party[8 + 0xEC:8 + 2 * 0xEC]
+	patched(n, words(229, TRAINER, 0, 2), before=lambda m: m.write(BLOCK0 + PARTY_SECTION, bytes(party)))
 
 
-def make_state(rom: str) -> None:
+def make_state(rom: str, three: bool) -> None:
 	n = Nds(rom, jit=False, battery=ROOT / ".harness/battery/field_timing")
-	start(n)
+	start(n, three)
 	begin = WORK / "doubles-begin.dst"
 	WORK.mkdir(parents=True, exist_ok=True)
 	n.save(begin)
@@ -167,15 +181,21 @@ def make_state(rom: str) -> None:
 	species = [n.u16(BATTLERS + BATTLER_SIZE * i) for i in range(4)]
 	if 0 in species:
 		sys.exit(f"battle_doubles: battlers not set {LEAD} frames before the first choice: {species}")
-	n.save(STATES / STATE)
-	print(f"saved {STATE}: {first[0] - begun - LEAD} frames after the battle's script started; species {species}")
+	name = STATE3 if three else STATE
+	n.save(STATES / name)
+	print(f"saved {name}: {first[0] - begun - LEAD} frames after the battle's script started; species {species}")
 	n.close()
 
 
 def run_case(rom: str, name: str, out: Path) -> None:
 	case = CASES[name]
 	n = Nds(rom, jit=False)
-	n.load(STATES / STATE)
+	n.load(STATES / (STATE3 if case.three else STATE))
+	for (who, offset), data in case.edits.items():
+		if who == 2 and case.three and offset in (MOVES, PP):
+			n.write(BATTLERS + BATTLER_SIZE * who + offset, data)
+	if case.three:
+		party_match(n, 2, slot=2)   # the third member: the case's moves for battler 2, at full HP
 	for (who, offset), data in case.edits.items():
 		n.write(BATTLERS + BATTLER_SIZE * who + offset, data)
 	for i in (0, 2):
@@ -213,7 +233,21 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	for call in PASS_CALLS:
 		n.hook("exec", call, lambda a, s: st["draws"].append(f"call:{a:08x}"))
 	give_up = n.frame + 30000
+	replaced = False
 	while len(turns) < case.turns and n.frame < give_up:
+		down = any(n.u16(BATTLERS + BATTLER_SIZE * b + HP) == 0 for b in (0, 2))
+		if case.three and down and not replaced:
+			# No A while the turn plays out: on the party screen it picks the fainted member.
+			if n.frame - st["drawn"] < WAIT:
+				n.run(30)
+				continue
+			for spot in (THIRD_PANEL, SHIFT):
+				n.touch(*spot)
+				n.run(4)
+				n.touch(None)
+				n.run(60)
+			replaced = True
+			continue
 		n.hold("a")
 		n.run(4)
 		n.hold()
@@ -252,6 +286,7 @@ def main() -> None:
 	sub = p.add_subparsers(dest="command", required=True)
 	s = sub.add_parser("state")
 	s.add_argument("rom")
+	s.add_argument("--three", action="store_true", help=f"save {STATE3}, with a third member")
 	r = sub.add_parser("record")
 	r.add_argument("rom")
 	r.add_argument("--out", type=Path, default=WORK / "doubles.txt")
@@ -262,7 +297,7 @@ def main() -> None:
 	c.add_argument("out", type=Path)
 	a = p.parse_args()
 	if a.command == "state":
-		make_state(a.rom)
+		make_state(a.rom, a.three)
 	elif a.command == "case":
 		run_case(a.rom, a.name, a.out)
 	else:

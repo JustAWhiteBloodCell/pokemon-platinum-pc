@@ -150,10 +150,10 @@ struct TrainerStart {
 // Begins a single battle against `enemy1`'s first Pokémon (battle::trainerParty), with the party's first member able to
 // fight, the trainer's AI flags, and the critical-hit draw off, as in the first trainer battle (O38). A trainer whose
 // record asks for a double battle (battle kind 2) gets one instead (`doubles`): its first two Pokémon against the
-// party's first two able to fight, the critical-hit draw on, as in trainer 368's (battle.md, Double battles); the
-// draws as a double battle starts are not known, and its first turn draws from the seed. Refused: a partner or a second
-// enemy (two trainers together are not played), a double battle's trainer with other than two Pokémon (replacements
-// are not played) or a party with fewer than two able to fight, nobody able to fight, a battle already on, and what
+// party's first two able to fight, the others able to fight its reserves, the critical-hit draw on, as in trainer
+// 368's (battle.md, Double battles); the draws as a double battle starts are not known, and its first turn draws from
+// the seed. Refused: a partner or a second enemy (two trainers together are not played), a double battle's trainer
+// with other than two Pokémon (its replacements are not played) or a party with fewer than two able to fight, nobody able to fight, a battle already on, and what
 // trainerParty refuses. On an error the state is unchanged.
 [[nodiscard]] Result<void> beginTrainer(State &state, const World &world, const TrainerStart &start);
 
@@ -190,6 +190,11 @@ struct Choice {
 // not played). On an error the state is unchanged.
 [[nodiscard]] Result<battle::doubles::Turn> chooseDouble(State &state, const World &world,
                                                          const std::array<battle::doubles::Choice, 2> &choices);
+// After a turn that left a player battler fainted with members able to come in (DoubleState::replacing), `member`
+// comes in for it (battle::doubles::replace); the fainted member takes back its HP, PP, level, stats, moves,
+// experience and effort values. chooseDouble refuses until then. Refused: no battler waiting, a member that is out,
+// has fainted or does not exist. On an error the state is unchanged.
+[[nodiscard]] Result<void> replaceDouble(State &state, const World &world, std::uint8_t member);
 // The HP `item` restores, when restoring HP is all it does on a party member (items.md, Party use): its amount, or
 // `maxHp` for 255. None for any other item.
 [[nodiscard]] std::optional<std::uint16_t> healing(const World &world, std::uint16_t item, std::uint16_t maxHp);
