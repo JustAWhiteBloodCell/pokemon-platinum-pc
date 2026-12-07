@@ -20,7 +20,7 @@ inline constexpr std::uint16_t playCry = 76;
 inline constexpr std::uint16_t waitPress = 49;
 inline constexpr std::uint16_t waitKey = 48;
 inline constexpr std::uint16_t closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, countDown = 3, changePlayer = 203, applyPlayer = 204,
-						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, removePerson = 101, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
+						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, removePerson = 101, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
 						waitFade = 189;
 inline constexpr std::uint16_t holdPeople = 96;
 inline constexpr std::uint16_t releasePeople = 97;
@@ -877,6 +877,15 @@ Commands Commands::engine() {
 		if (drew) {
 			m.state().fieldSeed = seed;
 		}
+		return Flow::Continue;
+	});
+	// 100 (game-scripts.md, Command 100): an id, a value; placed after the template moves asked before it.
+	c.set(id::addPerson, [](Machine &m) -> Result<Flow> {
+		auto who = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+		if (!who) {
+			return std::unexpected(who.error());
+		}
+		m.state().additions.push_back(Addition{*who, static_cast<std::uint16_t>(m.state().templateMoves.size())});
 		return Flow::Continue;
 	});
 	// 438 (game-scripts.md, Command 438): the period of the day the hour falls in.

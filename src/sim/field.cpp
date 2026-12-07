@@ -593,6 +593,42 @@ Result<formats::Warp> FieldWorld::warp(std::uint16_t zone, std::int64_t index) {
 // Looks from here on name a saved variable, which holds the look (looks.md).
 constexpr std::uint16_t kFirstVariableLook = 101, kLastVariableLook = 116, kFirstLookVariable = 0x4020;
 
+Result<std::optional<Person>> FieldWorld::personOf(std::uint16_t zone, std::size_t index, const formats::Person &e,
+												   const script::ScriptState &scripts) {
+	auto flagged = script::flag(scripts, e.flag);
+	if (!flagged) {
+		return fail(std::format("zone {} person {}: {}", zone, index, flagged.error().message));
+	}
+	if (*flagged) {
+		return std::nullopt;
+	}
+	Person p;
+	p.index = static_cast<std::uint16_t>(index);
+	p.id = e.id;
+	p.flag = e.flag;
+	p.look = e.look;
+	p.movement = e.movement;
+	if (e.look >= kFirstVariableLook && e.look <= kLastVariableLook) {
+		auto look = script::variable(scripts, static_cast<std::uint16_t>(kFirstLookVariable + e.look - kFirstVariableLook));
+		if (!look) {
+			return fail(std::format("zone {} person {}: {}", zone, index, look.error().message));
+		}
+		p.look = *look;
+	}
+	p.x = e.x;
+	p.z = e.z;
+	p.facing = e.facing <= 3 ? static_cast<Facing>(e.facing) : Facing::Down;
+	// The event's height word as the high half of a 16.16 value (events.md), then the ground nearest it.
+	const std::int32_t given = static_cast<std::int32_t>(static_cast<std::int16_t>(e.height)) * 4096;
+	auto ground = height(zone, p.x, p.z, given);
+	if (!ground) {
+		return std::unexpected(ground.error());
+	}
+	p.grounded = *ground != noHeight;
+	p.y = p.grounded ? static_cast<std::int32_t>(*ground) : given;
+	return p;
+}
+
 Result<std::vector<Person>> FieldWorld::people(std::uint16_t zone, const script::ScriptState &scripts) {
 	auto events = source_->people(zone);
 	if (!events) {
@@ -600,39 +636,13 @@ Result<std::vector<Person>> FieldWorld::people(std::uint16_t zone, const script:
 	}
 	std::vector<Person> out;
 	for (std::size_t i = 0; i < events->size(); ++i) {
-		const formats::Person &e = (*events)[i];
-		auto flagged = script::flag(scripts, e.flag);
-		if (!flagged) {
-			return fail(std::format("zone {} person {}: {}", zone, i, flagged.error().message));
+		auto p = personOf(zone, i, (*events)[i], scripts);
+		if (!p) {
+			return std::unexpected(p.error());
 		}
-		if (*flagged) {
-			continue;
+		if (*p) {
+			out.push_back(**p);
 		}
-		Person p;
-		p.index = static_cast<std::uint16_t>(i);
-		p.id = e.id;
-		p.flag = e.flag;
-		p.look = e.look;
-		p.movement = e.movement;
-		if (e.look >= kFirstVariableLook && e.look <= kLastVariableLook) {
-			auto look = script::variable(scripts, static_cast<std::uint16_t>(kFirstLookVariable + e.look - kFirstVariableLook));
-			if (!look) {
-				return fail(std::format("zone {} person {}: {}", zone, i, look.error().message));
-			}
-			p.look = *look;
-		}
-		p.x = e.x;
-		p.z = e.z;
-		p.facing = e.facing <= 3 ? static_cast<Facing>(e.facing) : Facing::Down;
-		// The event's height word as the high half of a 16.16 value (events.md), then the ground nearest it.
-		const std::int32_t given = static_cast<std::int32_t>(static_cast<std::int16_t>(e.height)) * 4096;
-		auto ground = height(zone, p.x, p.z, given);
-		if (!ground) {
-			return std::unexpected(ground.error());
-		}
-		p.grounded = *ground != noHeight;
-		p.y = p.grounded ? static_cast<std::int32_t>(*ground) : given;
-		out.push_back(p);
 	}
 	return out;
 }
@@ -715,21 +725,58 @@ std::optional<std::uint16_t> flagOf(const FieldState &state, std::uint16_t id) {
 
 Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) {
 	const auto moves = std::exchange(scripts.templateMoves, {});
-	if (!moves.empty()) {
+	const auto additions = std::exchange(scripts.additions, {});
+	if (!moves.empty() || !additions.empty()) {
 		auto events = source_->people(state.zone);
 		if (!events) {
 			return std::unexpected(events.error());
 		}
-		for (const script::TemplateMove &t : moves) {
-			if (std::ranges::none_of(*events, [&](const formats::Person &e) { return e.id == t.id; })) {
-				continue;  // the game changes nothing for an id with no template
+		const auto first = [&](std::uint16_t id, bool scripted) {
+			return std::ranges::find_if(*events, [&](const formats::Person &e) {
+				return e.id == id && (!scripted || e.script != formats::Person::noScript);
+			});
+		};
+		const auto keep = [&](const script::TemplateMove &m) {
+			if (first(m.id, false) == events->end()) {
+				return;  // the game changes nothing for an id with no template
 			}
-			const auto kept = std::ranges::find_if(state.templates, [&](const script::TemplateMove &o) { return o.id == t.id; });
+			const auto kept = std::ranges::find_if(state.templates, [&](const script::TemplateMove &o) { return o.id == m.id; });
 			if (kept == state.templates.end()) {
-				state.templates.push_back(t);
+				state.templates.push_back(m);
 			} else {
-				*kept = t;
+				*kept = m;
 			}
+		};
+		std::size_t kept = 0;
+		for (const script::Addition &a : additions) {
+			for (; kept < a.after && kept < moves.size(); ++kept) {
+				keep(moves[kept]);
+			}
+			// The first template with the id and a script; a template a script cannot run is never placed.
+			const auto e = first(a.id, true);
+			if (e == events->end()) {
+				continue;
+			}
+			if (std::ranges::any_of(state.people, [&](const Person &p) { return p.id == a.id && p.hidden; })) {
+				return fail(std::format("100 on id {}: bringing back a hidden person is not known (O69)", a.id));
+			}
+			formats::Person from = *e;
+			const auto moved = std::ranges::find_if(state.templates, [&](const script::TemplateMove &o) { return o.id == a.id; });
+			// 390 moved the first template with the id, which may be one 100 does not take.
+			if (moved != state.templates.end() && first(a.id, false) == e) {
+				from.x = moved->x;
+				from.z = moved->z;
+			}
+			auto p = personOf(state.zone, static_cast<std::size_t>(e - events->begin()), from, scripts);
+			if (!p) {
+				return std::unexpected(p.error());
+			}
+			if (*p) {
+				state.people.push_back(**p);
+			}
+		}
+		for (; kept < moves.size(); ++kept) {
+			keep(moves[kept]);
 		}
 	}
 	const auto changes = std::exchange(scripts.warpChanges, {});

@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 36;
+constexpr std::uint32_t kVersion = 37;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -168,6 +168,11 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 		put(out, pl.y, 2);
 		put(out, pl.z, 2);
 		put(out, pl.facing, 1);
+	}
+	put(out, s.additions.size(), 4);
+	for (const Addition &a : s.additions) {
+		put(out, a.id, 2);
+		put(out, a.after, 2);
 	}
 	put(out, s.warpChanges.size(), 4);
 	for (const WarpChange &w : s.warpChanges) {
@@ -380,6 +385,16 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 			return fail("the script state has a placement with a bad facing");
 		}
 		s.placements.push_back(pl);
+	}
+	const auto additions = r.get(4);
+	if (additions > kMostSounds) {
+		return fail(std::format("the script state has {} people to place", additions));
+	}
+	for (std::uint64_t i = 0; i < additions && !r.past; ++i) {
+		Addition a;
+		a.id = static_cast<std::uint16_t>(r.get(2));
+		a.after = static_cast<std::uint16_t>(r.get(2));
+		s.additions.push_back(a);
 	}
 	const auto warpChanges = r.get(4);
 	if (warpChanges > kMostSounds) {

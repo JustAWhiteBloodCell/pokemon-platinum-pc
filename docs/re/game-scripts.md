@@ -223,11 +223,11 @@ pointer, `likely`, not run).
 `tests/gamescript_test.cpp` builds files in the test. With `PT_ROM` set, it also walks every command file of the ROM.
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
-Variables and flags, and 34, 20, 21, 44, 48, 49, 52, 75, 76, 77, 78, 79, 94, 95, 96, 97, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 55, 56, 3, 53, 57, 58, 59, 62, 64, 65, 66, 67, 105, 188, 189, 203, 204,
+Variables and flags, and 34, 20, 21, 44, 48, 49, 52, 75, 76, 77, 78, 79, 94, 95, 96, 97, 100, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 55, 56, 3, 53, 57, 58, 59, 62, 64, 65, 66, 67, 105, 188, 189, 203, 204,
 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 327, 328, 333, 334, 347, 390, 391, 410, 438, 445, 461, 513, 523, 566, 568, 571, 645, 672, 674, 685, 702, 812, 813, 814, 824 and 825. Run from a fresh state
 for up to 64 frames, with each movement counted done at once, each sound, fade, count down (3) and healing machine (571) over at once, each battle won at once, each shop closed at once, A pressed each step (so YES
-at every 62, and the first option of every choice menu), no Pokémon in the party, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, none of 702's saved counts, the field generator at 0, the clock at 12 o'clock, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 2,954 end,
-715 stop at a command with no meaning yet (203 different commands), 1 at a 56 with no board, 394 at a
+at every 62, and the first option of every choice menu), no Pokémon in the party, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, none of 702's saved counts, the field generator at 0, the clock at 12 o'clock, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 2,960 end,
+709 stop at a command with no meaning yet (204 different commands), 1 at a 56 with no board, 394 at a
 230 whose trainer has no line of that kind (the pass starts the trainers' shared routine with every trainer's number;
 trainers without such a line have scripts of their own, `guess`), 4 at movement actions 71 and 41, 1 at a 94 on object 0xF2, 1 at a 233 whose number names a trainer
 past the archive (event number 3927), 4 at a 568 of kind 6 or 9 (O60), and 5 still run (A at every choice menu). The commands that stop the most entries:
@@ -235,13 +235,13 @@ past the archive (event number 3927), 4 at a 568 of kind 6 or 9 (O60), and 5 sti
 | Command | Entries stopped |
 |---|---|
 | 505 | 21 |
-| 100 | 19 |
 | 190 | 18 |
+| 411 | 18 |
 
 Most of the entries 101 held stopped at 674, 828, 679, 210 and 461 in turn, and now end. So do the 284 entries 566
 and then 34 held. The 29 that stopped at 813, and then the 27 of
 them that stopped at 824, stopped at movement actions 22 and 23 and then
-391, movement action 70, 814 and 825; they now end. The 22 that stopped at 390 now stop at later commands, and the 19 that stopped at 702 stop at 438. The 20 that stopped at 645 now end. Of the 28 that stopped at 438, 9 now end and the others stop at later commands.
+391, movement action 70, 814 and 825; they now end. The 22 that stopped at 390 now stop at later commands, and the 19 that stopped at 702 stop at 438. The 20 that stopped at 645 now end. Of the 28 that stopped at 438, 9 now end and the others stop at later commands. Of the 19 that stopped at 100, 6 now end.
 
 `script_test` prints the full list.
 
@@ -549,7 +549,24 @@ frame. The explainer's reading (`likely`): the change lasts until the zone's eve
 walking into another zone, or a game load), and command 100, which places one person from the templates, places them
 at the new tile; that a battle or a menu keeps it is a `guess`. The engine asks the field
 (`ScriptState::templateMoves`), and `FieldWorld::place` keeps each move for a template of the zone in
-`FieldState::templates` until the zone's people are placed again; nothing reads them until 100 runs.
+`FieldState::templates` until the zone's people are placed again; 100 reads them (Command 100).
+
+**Command 100** (`confirmed` by `tools/harness/script_add.py`, from the mother's script: the case's commands and a
+cry, with her template and record changed before 73 starts; the explainer named the routines and the record's
+fields). One value (a variable works in its place), a local id. It places one person from the zone's person
+templates: the first template with that id whose script (+0xA) is not 0xFFFF. A free object record (status bit 0x1
+clear) takes the id (+8), the template's tile x in +0x4C, +0x58 and +0x64 and z in +0x54, +0x60 and +0x6C, positions
++0x70 and +0x78 of tile << 16 + 0x8000, the template's facing (+0xC) in +0x28, and status bits 0x1 and 0x4. Run:
+- `100 0` places a second mother at her template's tile; her own record does not move;
+- after `390 0 6 7` it places her at (6, 7);
+- `100 0` twice places two;
+- with her template's flag (+8) set as a flag, or its script at 0xFFFF, or with id 0x7E, nothing is placed;
+- the script goes on in the same frame.
+With bit 0x02000000 set in her record, the explainer read that 100 takes her record back instead of a new one; the
+harness placed a new one and left her bit set, so what that case does is not known (O69). The engine asks the field
+(`ScriptState::additions`, each after the 390 moves asked before it), and `FieldWorld::place` adds the person as the
+zone's entry places them, at the tile of a 390 move of that template; it fails beside a person of the id hidden by
+a script (O69).
 
 **Command 438** (`confirmed` by `tools/harness/script_period.py`, from the mother's script: `438 0x8004` and a cry of
 0x8004, with the hour changed before 73 starts; the explainer named the routine, the hour and the table). One

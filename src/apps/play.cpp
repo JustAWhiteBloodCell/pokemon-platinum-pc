@@ -564,7 +564,7 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 		scripts.contexts.clear();
 	}
 	if (auto placed = world_->place(state, scripts); !placed) {
-		scriptError_ = "commands 390, 391 and 645: " + placed.error().message;
+		scriptError_ = "commands 100, 390, 391 and 645: " + placed.error().message;
 		scripts.contexts.clear();
 	}
 	// Command 334's heal (game-scripts.md): every member, fainted ones too; status is not kept yet.

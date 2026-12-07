@@ -171,7 +171,8 @@ public:
 	// script runs.
 	void follow(FieldState &state, script::ScriptState &scripts) const;
 	// After `follow`: keeps 390's template moves for an id the zone has a template for and 645's warp changes for a
-	// warp the zone has, and puts the people and the
+	// warp the zone has, places the people 100 asked for from the zone's templates, at a tile 390 moved them to, and
+	// puts the people and the
 	// player 391 asked for on their tiles, on the ground nearest the height given, standing and facing as asked; fails
 	// for a 391 id no one present has.
 	Result<void> place(FieldState &state, script::ScriptState &scripts);
@@ -182,6 +183,9 @@ public:
 private:
 	Result<const FieldGrid *> gridFor(std::uint16_t zone);
 	Result<const std::vector<formats::Warp> *> warpsOf(std::uint16_t zone);
+	// The person template `index` of the zone places, none if its flag is set.
+	Result<std::optional<Person>> personOf(std::uint16_t zone, std::size_t index, const formats::Person &e,
+										   const script::ScriptState &scripts);
 
 	std::unique_ptr<FieldSource> source_;
 	std::map<std::uint16_t, std::uint16_t> gridOf_;

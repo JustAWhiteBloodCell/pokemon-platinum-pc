@@ -113,6 +113,13 @@ struct TemplateMove {
 	bool operator==(const TemplateMove &) const = default;
 };
 
+// A person to place from the zone's templates (command 100), after the first `after` template moves of the same step.
+struct Addition {
+	std::uint16_t id = 0;
+	std::uint16_t after = 0;
+	bool operator==(const Addition &) const = default;
+};
+
 // A new destination zone for warp `index` of the zone (command 645).
 struct WarpChange {
 	std::uint8_t index = 0;
@@ -248,6 +255,8 @@ struct ScriptState {
 	std::vector<Placement> placements;
 	// Asked by 390, in order; the field keeps them for the zone and clears this.
 	std::vector<TemplateMove> templateMoves;
+	// Asked by 100, in order; the field places them and clears this.
+	std::vector<Addition> additions;
 	// Asked by 645, in order; the field keeps them for the zone and clears this.
 	std::vector<WarpChange> warpChanges;
 	// The field generator's state after 645's draws, for whoever keeps the generator to take; later draws in the same
