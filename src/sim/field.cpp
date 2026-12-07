@@ -1162,8 +1162,12 @@ void FieldWorld::follow(FieldState &state, script::ScriptState &scripts) const {
 		if (r.object == kPlayerId) {
 			object = kPlayerId;
 		}
+		// Object 0xF2 is the first person present with movement code 0x30 (game-scripts.md, Movement lists); with
+		// none, the game stops at an assertion (O40).
+		constexpr std::uint16_t follower = 0xF2, followCode = 0x30;
 		for (const Person &p : state.people) {
-			if (!object && p.id == r.object && !p.hidden) {
+			const bool named = r.object == follower ? p.movement == followCode : p.id == r.object;
+			if (!object && named && !p.hidden) {
 				object = p.index;
 			}
 		}

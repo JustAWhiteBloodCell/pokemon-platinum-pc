@@ -577,7 +577,7 @@ Commands Commands::engine() {
 		auto set = setVariable(m.state(), *out, r == 1 || r == 4 ? 0 : 1);
 		return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 	});
-	// The field plays the list. Special objects 0xF1 and 0xF2 are refused (O40).
+	// The field plays the list, on 0xF2 for the person with movement code 0x30. Special object 0xF1 is refused (O40).
 	c.set(id::move, [](Machine &m) -> Result<Flow> {
 		auto who = m.u16().and_then([&](std::uint16_t operand) { return value(m.state(), operand); });
 		if (!who) {
@@ -587,7 +587,7 @@ Commands Commands::engine() {
 		if (!offset) {
 			return std::unexpected(offset.error());
 		}
-		if (*who == 0xF1 || *who == 0xF2) {
+		if (*who == 0xF1) {
 			return fail(std::format("94 on object {:#x}, a special object, is not run yet", *who));
 		}
 		const std::int64_t start = static_cast<std::int64_t>(m.context().position) + *offset;

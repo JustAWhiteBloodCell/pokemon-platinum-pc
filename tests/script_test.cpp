@@ -1432,7 +1432,7 @@ void movements() {
 		PT_CHECK(*script::variable(s, 0x4000) == 1 && s.contexts.empty());
 	}
 	for (const auto &[who, action, says] : {std::tuple{std::uint16_t{0}, std::uint16_t{24}, "action 24"},
-											std::tuple{std::uint16_t{0xF2}, std::uint16_t{1}, "special object"}}) {
+											std::tuple{std::uint16_t{0xF1}, std::uint16_t{1}, "special object"}}) {
 		const Blob file = build(who, action);
 		script::ScriptState s;
 		auto r = runAll(s, file);

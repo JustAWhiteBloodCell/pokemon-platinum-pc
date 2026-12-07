@@ -825,6 +825,19 @@ void scriptedMovement() {
 	PT_CHECK(done == 2 * 16 + 2 + 2 && r.state.scripted.empty());
 	PT_CHECK(r.state.people[0].x == 7 && r.state.people[0].z == 5 && r.state.people[0].facing == Facing::Down);
 
+	// 0xF2 names the person with movement code 0x30 (tools/harness/script_follower.py).
+	r.state.people[1].movement = 0x30;
+	const auto fx = r.state.people[1].x;
+	const auto parity = r.state.frames & 1;
+	scripts.moves = {{0xF2, {{14, 1}}}};
+	scripts.moving = 1;
+	for (int k = 0; k < 40 && scripts.moving > 0; ++k)
+		frame({});
+	PT_CHECK(scripts.moving == 0 && r.state.people[1].x == fx - 1 && r.state.people[1].facing == Facing::Left);
+	r.state.people[1].x = fx;
+	if ((r.state.frames & 1) != parity)
+		frame({});  // the pad is read every other frame: keep the cases below on the frames they had
+
 	// The player's list: the pad held left is not read.
 	scripts.moves = {{255, {{13, 1}}}};
 	scripts.moving = 1;
