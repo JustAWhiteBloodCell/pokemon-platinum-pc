@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 60;
+constexpr std::uint32_t kVersion = 61;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -191,6 +191,10 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.standIn ? 1 : 0, 1);
 	put(out, s.watch, 1);
 	put(out, s.watchApps, 4);
+	put(out, s.cutIn ? 1 : 0, 1);
+	put(out, s.cutIn ? s.cutIn->slot : 0, 1);
+	put(out, s.cutIn ? s.cutIn->species : 0, 2);
+	put(out, s.cutIn ? s.cutIn->elapsed : 0, 2);
 	put(out, s.pauses.size(), 4);
 	for (const PauseSet &p : s.pauses) {
 		put(out, p.id, 2);
@@ -493,6 +497,17 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	}
 	s.watch = static_cast<std::uint8_t>(watch);
 	s.watchApps = static_cast<std::uint32_t>(watchApps);
+	const auto hasCutIn = r.get(1);
+	const auto cutInSlot = r.get(1);
+	const auto cutInSpecies = r.get(2);
+	const auto cutInElapsed = r.get(2);
+	if (hasCutIn > 1 || cutInSlot >= noMember || cutInElapsed > cutInFrames) {
+		return fail("the script state has a bad cut-in");
+	}
+	if (hasCutIn == 1) {
+		s.cutIn = CutIn{static_cast<std::uint8_t>(cutInSlot), static_cast<std::uint16_t>(cutInSpecies),
+						static_cast<std::uint16_t>(cutInElapsed)};
+	}
 	const auto pauses = r.get(4);
 	if (pauses > kMostSounds) {
 		return fail(std::format("the script state has {} pauses", pauses));

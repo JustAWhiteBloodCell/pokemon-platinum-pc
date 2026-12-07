@@ -233,7 +233,7 @@ fails there.
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
 Variables and flags, and 34, 20, 21, 44, 45, 48, 49, 52, 75, 76, 77, 78, 79, 81, 82, 84, 85, 87, 94, 95, 96, 97, 100, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 55, 56, 3, 53, 57, 58, 59, 62, 64, 65, 66, 67, 105, 188, 189, 190, 203, 204,
-228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 281, 302, 327, 328, 333, 334, 347, 354, 390, 391, 392, 393, 394, 410, 411, 438, 439, 445, 461, 505, 513, 523, 566, 568, 571, 645, 672, 674, 685, 702, 754, 787, 812, 813, 814, 824, 825, 826, 827, 300, 301, 397, 398, 399, 400, 557, 360, 361, 362, 363, 364, 345, 346, 643, 600, 601, 705, 706, 109, 180, 181, 161, 337, 207, 222, 293, 150, 220, 98, 99, 80, 408, 286, 213, 776, 777, 68, 70, 71, 375, 305, 306, 307 and 308. Run from a fresh state
+228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 281, 302, 327, 328, 333, 334, 347, 354, 390, 391, 392, 393, 394, 410, 411, 438, 439, 445, 461, 505, 513, 523, 566, 568, 571, 645, 672, 674, 685, 702, 754, 787, 812, 813, 814, 824, 825, 826, 827, 300, 301, 397, 398, 399, 400, 557, 360, 361, 362, 363, 364, 345, 346, 643, 600, 601, 705, 706, 109, 180, 181, 161, 337, 207, 222, 293, 150, 220, 98, 99, 80, 408, 286, 213, 776, 777, 68, 70, 71, 375, 305, 306, 307, 308, 154, 214 and 197. Run from a fresh state
 for up to 64 frames, with each movement counted done at once, each sound, volume fade (84, 85), screen fade, count down (3) and healing machine (571) over at once, each battle won at once (229, 239, 672, 293), each shop closed at once, each starter screen closed at once on the first starter, each start of the field map (161) over at once, each Pokémon given (150) taken at once, each warp (190) made at once, each save (301) ended at once unwritten with a save present (300 gives 3), a door wherever 360 looks, A pressed each step (so YES
 at every 62, and the first option of every choice menu), no Pokémon in the party (none marked for 281), no record of save section 14 in use, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, none of 702's saved counts, the field generator at 0, the clock at 12 o'clock, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 3,134 end,
 521 stop at a command with no meaning yet (191 different commands), 1 at a 56 with no board, 9 at a 109 (no one is present), 394 at a
@@ -805,6 +805,23 @@ size: the word before party entry 0 (save section 2 + 4, RAM 0x0227E24C), eggs c
 (`likely`, not run with an egg). It goes on in its own frame. Jubilife City's arrival script (file 2, entry 1) runs it
 after 333 and compares the size with 4 and 3. The engine answers from the party's species list, and fails with no
 party.
+
+**Commands 154, 214 and 197: field moves** (`confirmed` by `tools/harness/script_fieldmove.py`, from the test-bed
+script with Turtwig and Piplup given by 150 first; the explainer named the routines). The field-move scripts are the
+common file 409 (numbers 10000 on): facing scripts for Cut, Rock Smash, Strength, Rock Climb, Surf, Defog and Waterfall,
+and the party menu's. They find the member with the move (154), name it (214) and show it (197) before the move's own
+command.
+
+| Id | Operands | Does |
+|---|---|---|
+| 154 | variable, value M | The variable gets the lowest party slot whose Pokémon knows move M, eggs skipped, or 6 for none (also with no party). M may be a variable. Fainted members are not skipped by the explainer's reading (`likely`, not run) |
+| 214 | u8 buffer, value V | The buffer gets the name of the Pokémon in party slot V, a number or a variable. V past the party calls the error routine and reads the empty slot |
+| 197 | value V | Shows the cut-in of the Pokémon in slot V, a number or a variable, plays its cry 73 frames after 197 and lets the script go on 122 frames after it. One run in six went on at 121, its cry at 72, and the same case with V from a variable did not: a frame of jitter, not a rule (O92). V past the party calls the error routine and cries species 0 |
+
+154 and 214 go on in their own frame. The engine answers 154 from `Input::partyMoves` and `partySpecies` (an egg is
+species 0) and fails with no moves given; 214 puts `Text::MemberName` with the slot in the buffer; 197 keeps
+`ScriptState::cutIn` (slot, species, frames) for whoever draws it, asks for the cry at frame `cutInCryFrame` and holds
+its script `cutInFrames`. 214 and 197 fail on a slot past the party.
 
 **Commands 305-308: the Pokétch** (`confirmed` by `tools/harness/script_watch.py`, from the test-bed script, reading
 save section 5 at block 0 + 0x1160, RAM 0x0227F310, after each run; the explainer named the routines and the layout).

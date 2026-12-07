@@ -196,6 +196,17 @@ inline constexpr std::uint16_t standInObject = 0xF1;
 // The Pokétch's apps the game keeps, and the frames 305 holds its script while the touch screen changes
 // (game-scripts.md, Commands 305-308).
 inline constexpr std::uint16_t watchAppCount = 25, watchFrames = 18;
+// 154's answer when no party member knows the move (game-scripts.md, Commands 154, 214 and 197).
+inline constexpr std::uint16_t noMember = 6;
+// The field-move cut-in 197 starts: the party slot shown and its species (0 for an egg), and frames since it started.
+struct CutIn {
+	std::uint8_t slot = 0;
+	std::uint16_t species = 0;
+	std::uint16_t elapsed = 0;
+	bool operator==(const CutIn &) const = default;
+};
+// 197 holds its script `cutInFrames` frames, and the cut-in asks for the Pokémon's cry `cutInCryFrame` frames in.
+inline constexpr std::uint16_t cutInFrames = 122, cutInCryFrame = 73;
 
 // A person's own movement paused (98) or let go on (99) (game-scripts.md, Commands 98 and 99).
 struct PauseSet {
@@ -324,8 +335,9 @@ enum class Text : std::uint8_t {
 	OtherName = 7,  // 207: the other character's name, message bank 553, entry the buffer's value
 	SpeciesName = 8,  // 220: a species' name, message bank 412, entry the species (the buffer's value)
 	Number = 9,  // 213: the buffer's value in decimal digits, codes 0x121-0x12A, with no leading zeros
+	MemberName = 10,  // 214: the nickname of the party member in slot `the buffer's value`
 };
-inline constexpr Text lastText = Text::Number;
+inline constexpr Text lastText = Text::MemberName;
 inline constexpr std::uint16_t itemNameBank = 392, itemWithArticleBank = 393, pocketNameBank = 396, moveNameBank = 647,
 							   otherNameBank = 553, speciesNameBank = 412;
 // The scripts name buffers 0-4; the game's own count is not known.
@@ -400,6 +412,8 @@ struct ScriptState {
 	// (305), bit 1 app 3 is added; bit N of `watchApps` app N is added (307). A new game has app 0.
 	std::uint8_t watch = 0;
 	std::uint32_t watchApps = 1;
+	// The cut-in 197 started, for whoever draws it, until it is over.
+	std::optional<CutIn> cutIn;
 	// 109's changes, in order, for the field to apply.
 	std::vector<MovementSet> movementSets;
 	// Changes to the bag (123, 124), in order, until whoever keeps the bag applies them; the bag's answers see them.

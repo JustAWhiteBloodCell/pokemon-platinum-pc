@@ -119,6 +119,8 @@ struct Input {
 	// How many species with a regional Pokédex number the Pokédex has seen, asked by 286; none where no Pokédex is
 	// given.
 	std::optional<std::uint16_t> regionalSeen = {};
+	// Each party member's four moves, in party order, asked by 154; none where no party is given.
+	std::optional<std::vector<std::array<std::uint16_t, 4>>> partyMoves = {};
 };
 
 // What a command leaves its script to do next.

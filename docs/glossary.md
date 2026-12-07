@@ -29,6 +29,10 @@ code is 0x30, a follower; 0xF1 is the hidden stand-in command 776 makes on a til
 67) wraps from the last option to the first; a list menu (68, 70s, 71) scrolls and does not wrap. Both write the
 picked option's value to a variable. [game-scripts.md](re/game-scripts.md), Choice menus and List menus.
 
+**Field move.** A move used outside battle (Cut, Rock Smash, Strength, Rock Climb, Surf, Defog, Waterfall, Flash),
+run by a common script of file 409, started by facing the thing or from the party menu. The **cut-in** is the
+picture of the Pokémon that 197 shows before the move. [game-scripts.md](re/game-scripts.md), Commands 154, 214 and 197.
+
 **Pokétch and its apps.** The watch the player gets in Jubilife City (command 305) and the programs on it, numbered
 0-24, which scripts add one at a time (307). Kept in save section 5. [game-scripts.md](re/game-scripts.md), Commands 305-308.
 

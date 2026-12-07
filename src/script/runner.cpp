@@ -271,6 +271,12 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 	if (state.fade && state.fade->elapsed < fadeFrames(*state.fade)) {
 		++state.fade->elapsed;
 	}
+	if (state.cutIn && ++state.cutIn->elapsed == cutInCryFrame) {
+		state.cries.push_back(state.cutIn->species);
+	}
+	if (state.cutIn && state.cutIn->elapsed >= cutInFrames) {
+		state.cutIn.reset();
+	}
 	for (std::size_t i = 0; i < state.contexts.size() && out; ++i) {
 		Context &c = state.contexts[i];
 		// A press on any frame ends 400's count at its next lowering.

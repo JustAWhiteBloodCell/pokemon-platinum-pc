@@ -21,7 +21,7 @@ inline constexpr std::uint16_t playCry = 76;
 inline constexpr std::uint16_t waitPress = 49;
 inline constexpr std::uint16_t waitKey = 48;
 inline constexpr std::uint16_t closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, countDown = 3, changePlayer = 203, applyPlayer = 204,
-						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, removePerson = 101, setMovement = 109, openStarters = 180, takeStarter = 181, restartField = 161, blankScreens = 337, bufferOtherName = 207, readStarter = 222, rivalBattle = 293, givePokemon = 150, bufferRivalStarter = 220, pauseMovement = 98, resumeMovement = 99, playMusic = 80, partyMemberSpecies = 408, bufferNumber = 213, makeStandIn = 776, dropStandIn = 777, setUpList = 68, partyCount = 375, giveWatch = 305, hasWatch = 306, addWatchApp = 307, hasWatchApp = 308, addListOption = 70, showList = 71, regionalSeenCount = 286, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, setTemplateFacing = 393, randomBelow = 439, showMessageBy = 45, anyVirus = 281, clearFlag961 = 354, moveWarp = 394, playOnPlayer7 = 87, fadeMusic = 84, unfadeMusic = 85, resetSpecialSlot = 754, recordUsed = 302, checkHeaps = 787, restartMusic = 82, menuFromRight = 826, menuFromBottom = 827, saveStatus = 300, section7Mark = 557, setUpDoor = 360, freeDoor = 362, openDoor = 363, closeDoor = 364, waitDoor = 361, readShoes = 345, giveShoes = 346, setVolume = 643, writeSave = 301, showClock = 397, hideClock = 398, giveReply = 399, pause = 400, wearSavingLook = 600, dropSavingLook = 601, showSaveInfo = 705, hideSaveInfo = 706, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
+						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, removePerson = 101, setMovement = 109, openStarters = 180, takeStarter = 181, restartField = 161, blankScreens = 337, bufferOtherName = 207, readStarter = 222, rivalBattle = 293, givePokemon = 150, bufferRivalStarter = 220, pauseMovement = 98, resumeMovement = 99, playMusic = 80, partyMemberSpecies = 408, bufferNumber = 213, makeStandIn = 776, dropStandIn = 777, setUpList = 68, partyCount = 375, memberWithMove = 154, bufferMemberName = 214, cutIn = 197, giveWatch = 305, hasWatch = 306, addWatchApp = 307, hasWatchApp = 308, addListOption = 70, showList = 71, regionalSeenCount = 286, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, setTemplateFacing = 393, randomBelow = 439, showMessageBy = 45, anyVirus = 281, clearFlag961 = 354, moveWarp = 394, playOnPlayer7 = 87, fadeMusic = 84, unfadeMusic = 85, resetSpecialSlot = 754, recordUsed = 302, checkHeaps = 787, restartMusic = 82, menuFromRight = 826, menuFromBottom = 827, saveStatus = 300, section7Mark = 557, setUpDoor = 360, freeDoor = 362, openDoor = 363, closeDoor = 364, waitDoor = 361, readShoes = 345, giveShoes = 346, setVolume = 643, writeSave = 301, showClock = 397, hideClock = 398, giveReply = 399, pause = 400, wearSavingLook = 600, dropSavingLook = 601, showSaveInfo = 705, hideSaveInfo = 706, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
 						waitFade = 189;
 inline constexpr std::uint16_t holdPeople = 96;
 inline constexpr std::uint16_t releasePeople = 97;
@@ -1471,6 +1471,55 @@ Commands Commands::engine() {
 		}
 		return (*m.input().partySpecies)[*index];
 	}));
+	// 154, 214 and 197 (game-scripts.md, Commands 154, 214 and 197).
+	c.set(id::memberWithMove, [](Machine &m) -> Result<Flow> {
+		auto target = m.u16();
+		auto move = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+		if (!target || !move) {
+			return std::unexpected(!target ? target.error() : move.error());
+		}
+		if (!m.input().partySpecies || !m.input().partyMoves ||
+			m.input().partyMoves->size() != m.input().partySpecies->size()) {
+			return fail("154 asks for the party's moves, and none are given here");
+		}
+		std::uint16_t slot = noMember;
+		for (std::size_t i = 0; i < m.input().partyMoves->size() && slot == noMember; ++i) {
+			if ((*m.input().partySpecies)[i] != 0 && std::ranges::contains((*m.input().partyMoves)[i], *move)) {
+				slot = static_cast<std::uint16_t>(i);
+			}
+		}
+		auto set = setVariable(m.state(), *target, slot);
+		return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+	});
+	c.set(id::bufferMemberName, [](Machine &m) -> Result<Flow> {
+		auto n = m.u8();
+		auto slot = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+		if (!n || !slot) {
+			return std::unexpected(!n ? n.error() : slot.error());
+		}
+		if (*n >= bufferCount) {
+			return fail(std::format("message buffer {} is past the {} kept", *n, bufferCount));
+		}
+		if (!m.input().partySpecies || *slot >= m.input().partySpecies->size()) {
+			return fail(std::format("214 names party slot {}, past the party", *slot));
+		}
+		m.state().buffers[*n] = Text::MemberName;
+		m.state().bufferValues[*n] = *slot;
+		return Flow::Continue;
+	});
+	c.set(id::cutIn, [](Machine &m) -> Result<Flow> {
+		auto slot = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+		if (!slot) {
+			return std::unexpected(slot.error());
+		}
+		if (!m.input().partySpecies || *slot >= m.input().partySpecies->size()) {
+			return fail(std::format("197 shows party slot {}, past the party", *slot));
+		}
+		m.state().cutIn = CutIn{static_cast<std::uint8_t>(*slot), (*m.input().partySpecies)[*slot], 0};
+		m.context().until = Until::Frames;
+		m.context().wait = cutInFrames - 1;
+		return Flow::Yield;
+	});
 	// 375 (game-scripts.md, Command 375): eggs count.
 	c.set(id::partyCount, given(375, [](Machine &m) -> Result<std::uint16_t> {
 		if (!m.input().partySpecies) {

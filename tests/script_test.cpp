@@ -25,7 +25,7 @@ namespace cmd = formats::command;
 constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 18, setFlag = 30, clearFlag = 31, testFlag = 32,
 						setFlagAt = 35, testFlagAt = 37, add = 38, subtract = 39, setNumber = 40, copy = 41,
 						setValue = 42, showMessage = 44, waitPress = 49, waitKey = 48, closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, waitFade = 189, countDown = 3,
-						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, removePerson = 101, setMovement = 109, openStarters = 180, takeStarter = 181, restartField = 161, blankScreens = 337, bufferOtherName = 207, readStarter = 222, rivalBattle = 293, givePokemon = 150, bufferRivalStarter = 220, pauseMovement = 98, resumeMovement = 99, playMusic = 80, partyMemberSpecies = 408, bufferNumber = 213, makeStandIn = 776, dropStandIn = 777, setUpList = 68, partyCount = 375, giveWatch = 305, hasWatch = 306, addWatchApp = 307, hasWatchApp = 308, addListOption = 70, showList = 71, regionalSeenCount = 286, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, setTemplateFacing = 393, randomBelow = 439, showMessageBy = 45, anyVirus = 281, clearFlag961 = 354, moveWarp = 394, playOnPlayer7 = 87, fadeMusic = 84, unfadeMusic = 85, resetSpecialSlot = 754, recordUsed = 302, checkHeaps = 787, restartMusic = 82, menuFromRight = 826, menuFromBottom = 827, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, setFlagNamed = 34, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, hatchedCount = 410,
+						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, removePerson = 101, setMovement = 109, openStarters = 180, takeStarter = 181, restartField = 161, blankScreens = 337, bufferOtherName = 207, readStarter = 222, rivalBattle = 293, givePokemon = 150, bufferRivalStarter = 220, pauseMovement = 98, resumeMovement = 99, playMusic = 80, partyMemberSpecies = 408, bufferNumber = 213, makeStandIn = 776, dropStandIn = 777, setUpList = 68, partyCount = 375, memberWithMove = 154, bufferMemberName = 214, cutIn = 197, giveWatch = 305, hasWatch = 306, addWatchApp = 307, hasWatchApp = 308, addListOption = 70, showList = 71, regionalSeenCount = 286, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, setTemplateFacing = 393, randomBelow = 439, showMessageBy = 45, anyVirus = 281, clearFlag961 = 354, moveWarp = 394, playOnPlayer7 = 87, fadeMusic = 84, unfadeMusic = 85, resetSpecialSlot = 754, recordUsed = 302, checkHeaps = 787, restartMusic = 82, menuFromRight = 826, menuFromBottom = 827, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, setFlagNamed = 34, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, hatchedCount = 410,
 						zoneNumber = 513, healMachine = 571, playCry = 76, holdPeople = 96, releasePeople = 97, facePlayer = 104,
 						bufferPlayerName = 205, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, getGender = 333, getStartedIndex = 228,
 						callScript = 20, endCalled = 21, getMovement = 685,
@@ -1264,7 +1264,8 @@ void playersRom() {
 									  std::array<std::uint16_t, 2>{0, 0}, 0, 0, 0, soundOf, cryOf, noItem, room, nobody, firstPocket,
 									  std::array<std::uint8_t, 4>{1, 1, 1, 24}, 0, 1, false, 0, 0, 12, 0, false, 0, 3,
 									  [](std::uint16_t, std::uint16_t) { return std::optional<std::uint16_t>{66}; },
-									  std::vector<std::uint16_t>{}, 0};
+									  std::vector<std::uint16_t>{}, 0,
+									  std::vector<std::array<std::uint16_t, 4>>{}};
 			for (int frame = 0; frame < 64 && r && !s.contexts.empty(); ++frame) {
 				r = script::step(s, commands, files, every);
 				// No field here: every movement 94 gives ends at once.
@@ -2525,6 +2526,56 @@ void soundWaits() {
 		PT_CHECK(s.buffers[1] == script::Text::Number && s.bufferValues[1] == 123);
 		PT_CHECK(s.buffers[2] == script::Text::Number && s.bufferValues[2] == 5);
 		PT_CHECK(script::load(script::save(s)) == s);
+	}
+	// 154 gives the lowest slot whose Pokémon, not an egg, knows the move (a value or a variable), or 6; 214 names a
+	// member; 197 shows the cut-in, asks for its cry 73 frames in and holds the script 122 frames
+	// (tools/harness/script_fieldmove.py).
+	{
+		Builder b(1);
+		b.entry(0);
+		b.op(memberWithMove).u16(0x8000).u16(33).op(setNumber).u16(0x8004).u16(110);
+		b.op(memberWithMove).u16(0x8001).u16(0x8004).op(memberWithMove).u16(0x8002).u16(15);
+		b.op(bufferMemberName).u8(1).u16(0x8001).op(cutIn).u16(0x8001).op(cmd::end);
+		const Blob f = b.done();
+		script::Input in;
+		in.partySpecies = std::vector<std::uint16_t>{0, 387, 390};
+		in.partyMoves = std::vector<std::array<std::uint16_t, 4>>{{33, 0, 0, 0}, {33, 45, 0, 0}, {110, 0, 0, 0}};
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(f), {0, 0, 0}));
+		int frames = 0;
+		bool cried = false;
+		while (!s.contexts.empty() && frames < 200 && script::step(s, commands, one(f), in)) {
+			++frames;
+			if (!cried && !s.cries.empty()) {
+				cried = true;
+				PT_CHECK(frames == 1 + script::cutInCryFrame && s.cries == std::vector<std::uint16_t>{390});
+			}
+			if (frames == 1) {
+				PT_CHECK(s.cutIn == (script::CutIn{2, 390, 0}) && script::load(script::save(s)) == s);
+			}
+		}
+		PT_CHECK(cried && frames == 1 + script::cutInFrames && s.contexts.empty() && !s.cutIn);
+		PT_CHECK(*script::variable(s, 0x8000) == 1 && *script::variable(s, 0x8001) == 2 && *script::variable(s, 0x8002) == 6);
+		PT_CHECK(s.buffers[1] == script::Text::MemberName && s.bufferValues[1] == 2);
+		const auto fails = [&](std::uint16_t command, bool moves) {
+			Builder e(1);
+			e.entry(0);
+			e.op(command);
+			if (command == bufferMemberName) {
+				e.u8(0);
+			} else if (command == memberWithMove) {
+				e.u16(0x8000);
+			}
+			e.u16(command == memberWithMove ? 33 : 3).op(cmd::end);
+			const Blob g = e.done();
+			script::Input i2 = in;
+			if (!moves) {
+				i2.partyMoves.reset();
+			}
+			script::ScriptState t;
+			return script::start(t, one(g), {0, 0, 0}) && !script::step(t, commands, one(g), i2);
+		};
+		PT_CHECK(fails(bufferMemberName, true) && fails(cutIn, true) && fails(memberWithMove, false) && !fails(memberWithMove, true));
 	}
 	// 375 gives the party's size, eggs counted (tools/harness/script_watch.py).
 	{
