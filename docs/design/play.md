@@ -200,6 +200,15 @@ draws that talk's first page.
 `Game::heard()` gives the sounds and cries of the last step: the scripts' and sound 1500 on each page turn, none on the
 press that closes the box (`confirmed`, `message_frame.py`). Nothing plays them yet (O35).
 
+## Wild battles
+
+`Game` keeps the party (from the save, `startFromSave`), the field generator and the battle in `sim::wild::State`, saved
+with the rest. After a field step that ends one tile on, with no script running, the encounter check may start a battle
+([encounters.md](../re/encounters.md), The engine's rule). While it is on, `step` changes nothing: the field, its people
+and the scripts wait, and `choose` plays a turn with the player's move. When a side faints the field goes on from the
+state it stood in, and the party holds the HP and PP the battle left. `battle()` is the plain state battle drawing
+reads. Running, switching, experience and white-out are not played (O44); trainer battles from scripts are not started yet (O42).
+
 ## R1
 
 `tools/bench.py --play N` runs `pt_play --bench` for each renderer: the tour from zone N, every step stepped by the

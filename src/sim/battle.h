@@ -100,6 +100,15 @@ struct Data {
                                            const formats::move::Move &move, const formats::move::TypeTable &types,
                                            bool critical, std::uint8_t random);
 
+// A battle's start (battle.md, "The battle's start"): the generator from `seed`, then the four draws as the battle
+// opens and one ability pass's two, so the first turn's choice is the next draw. Confirmed in one wild battle.
+[[nodiscard]] BattleState begin(Kind kind, const Battler &player, const Battler &enemy, std::uint32_t seed,
+                                bool criticals);
+// One battler as bytes, as the battle state keeps it, for a party kept beside a battle; no version or checksum of its
+// own. loadBattler reads at `at` and moves it past.
+inline constexpr std::size_t battlerBytes = 2 + 2 + 1 + 10 + 4 + 8 + 4 + 8 + 4 + 4;
+void saveBattler(std::vector<std::uint8_t> &out, const Battler &battler);
+[[nodiscard]] Result<Battler> loadBattler(std::span<const std::uint8_t> bytes, std::size_t &at);
 // Versioned and checksummed; another version, or a damaged state, is refused whole.
 [[nodiscard]] std::vector<std::uint8_t> save(const BattleState &state);
 [[nodiscard]] Result<BattleState> load(std::span<const std::uint8_t> bytes);

@@ -1,0 +1,80 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <vector>
+
+#include "formats/encounters.h"
+#include "rom/rom.h"
+#include "sim/battle.h"
+#include "sim/encounter.h"
+#include "sim/rng.h"
+
+// Meeting wild Pokémon on the field and the battle that follows, up to the return to the field (docs/re/encounters.md,
+// "Encounter tiles"; docs/re/battle.md). The field's own step is sim::Field's; this is what happens after it lands on a
+// tile, and while a battle is on, the field does not step.
+namespace pt::sim::wild {
+
+using rom::Error;
+using rom::Result;
+
+// The field's tile attribute table: one byte per tile behaviour (the low byte of a permission word, maps.md). Bit 1
+// marks a tile that meets wild Pokémon, bit 0 water (encounters.md, "Encounter tiles").
+inline constexpr std::uint32_t tileAttributesAddress = 0x020ED8C4;
+inline constexpr std::uint8_t encounterBit = 2, waterBit = 1;
+
+// What the ROM says about wild encounters and battles, read once.
+struct World {
+	std::array<std::uint8_t, 256> tiles{};
+	std::vector<std::uint16_t> zoneRecords;  // by zone: a member of pl_enc_data.narc, or Zone::noEncounters
+	std::vector<std::optional<formats::EncounterRecord>> records;  // by member; none if the member does not read
+	battle::Data battle;
+};
+[[nodiscard]] Result<World> readWorld(const rom::Image &image);
+
+enum class Outcome : std::uint8_t { Won = 1, Lost = 2 };
+
+// Everything of this part of the game that the simulation reads, saved with the rest of the state.
+struct State {
+	// The field's generator (0x021BFB14). Only the encounter's draws and the wild Pokémon's are made: the other draws
+	// the game makes while walking are not known (O39), so it goes out of step with the game's after the first step.
+	Lcg field{};
+	std::uint8_t steps = 0;  // the game's step counter (0x0229F9F0), see sim::grassStep
+	std::vector<battle::Battler> party;  // the player's, in order; battle fields that do not apply are as the save left them
+	std::optional<battle::BattleState> battle;
+	std::uint8_t fighting = 0;  // the party member out in the battle
+	// The seed the next battle starts from, when a test pins it. The game's seed is not known (O43); unpinned, the field
+	// generator's state at the start is used.
+	std::optional<std::uint32_t> battleSeed;
+	std::optional<Outcome> last;  // how the last battle ended
+	bool operator==(const State &) const = default;
+};
+
+// After the field's step: the player arrived on a tile of `zone` with `behaviour`. On a tile that meets wild Pokémon
+// on land, with a party member able to fight, the encounter rule draws; if it starts a battle, the wild Pokémon is
+// built and the battle begins. Water tiles are refused (surfing is not played). `hour` as sim::grassStep. Returns
+// whether a battle began. On an error the state is unchanged.
+[[nodiscard]] Result<bool> arrive(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour,
+                                  std::uint8_t hour);
+
+// The player's choice in a battle's menu.
+struct Choice {
+	enum class Kind : std::uint8_t { Move, Run };
+	Kind kind = Kind::Move;
+	std::uint8_t slot = 0;                    // the move's, for Move
+	std::optional<std::uint8_t> enemySlot{};  // a test's force, as battle::TurnInput
+};
+
+// One turn of the battle. When a side faints the battle ends: the fighter's HP and PP go back to its party entry, its
+// stages are dropped, and `last` says who won. Refused: running (the escape rule is not known, O44), a fainted fighter
+// with another party member able to fight (switching is not played, O44), and whatever battle::step refuses. On an
+// error the state is unchanged.
+[[nodiscard]] Result<battle::Turn> choose(State &state, const World &world, const Choice &choice);
+
+// Versioned and checksummed; refused whole if damaged or of another version.
+[[nodiscard]] std::vector<std::uint8_t> save(const State &state);
+[[nodiscard]] Result<State> load(std::span<const std::uint8_t> bytes);
+
+}  // namespace pt::sim::wild

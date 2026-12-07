@@ -27,6 +27,7 @@
 #include "script/runner.h"
 #include "script/state.h"
 #include "sim/field.h"
+#include "sim/wild.h"
 
 // The first playable build (docs/design/play.md): the field's step, the zone drawn around the player through the
 // field camera, the player's character, and the zone's people standing as placed. Shared by pt_play's window, its
@@ -47,6 +48,13 @@ struct PlayOptions {
 	std::array<std::uint16_t, 8> playerName = filledName();
 	// The save's other name (block 0's 0x27E8), the rival's, which command 206 puts into a message buffer; as above.
 	std::array<std::uint16_t, 8> rivalName = filledName();
+	// The player's party, in order, as battlers (docs/re/saves.md, Party entry): none unless a save gives it. Types are
+	// taken from the ROM when a battle starts.
+	std::vector<sim::battle::Battler> party;
+	// The game's clock: the hour picks the wild species, and only 12 is measured (sim::grassStep).
+	std::uint8_t hour = 12;
+	// The field generator's state at the start. The game's is not known (O39).
+	std::uint32_t fieldSeed = 0;
 
 	static constexpr std::array<std::uint16_t, 8> filledName() {
 		std::array<std::uint16_t, 8> out{};
@@ -56,8 +64,8 @@ struct PlayOptions {
 };
 
 // Where a battery save's player stands and its flags and variables (docs/re/saves.md), into `options`: the zone,
-// the tile the game starts the player on when the save is continued, the facing, the player's name and gender. The
-// rest of `options` is kept.
+// the tile the game starts the player on when the save is continued, the facing, the player's name and gender, and the
+// party. The rest of `options` is kept.
 [[nodiscard]] rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options);
 
 // Command 233's answer for the scripts (script::Input::trainerKind): the word at +0x10 of trainer `index`'s record
@@ -120,16 +128,30 @@ public:
 	Game &operator=(const Game &) = delete;
 
 	// One frame, as play.md (Talking) orders it: Confirm talks to the person ahead, turns the box's page, or is the
-	// scripts' press; the scripts' frame; what they asked of the field; the field's step. A script that fails is
-	// dropped with every running script, so the player is not held for ever, and its error kept for scriptError().
-	// On any other error the state is unchanged.
+	// scripts' press; the scripts' frame; what they asked of the field; the field's step; then, if the player walked
+	// onto a new tile while no script runs, the wild encounter check (sim::wild::arrive), which may start a battle. A
+	// script that fails is dropped with every running script, so the player is not held for ever, and its error kept
+	// for scriptError(). On any other error the state is unchanged. While a battle is on, the field, its people and
+	// the scripts wait: a step changes nothing.
 	[[nodiscard]] rom::Result<void> step(const sim::FieldInput &input, bool confirm = false);
+	// One turn of the battle that is on, with the player's choice (sim::wild::choose). When it ends, the field goes on
+	// from where it stood; HP and PP are back in the party. On an error the state is unchanged.
+	[[nodiscard]] rom::Result<sim::battle::Turn> choose(const sim::wild::Choice &choice);
+	// Pins for a test (CLAUDE.md, Randomness): the field generator, the step counter, the seed of the next battle.
+	struct Pins {
+		std::optional<std::uint32_t> field, battleSeed;
+		std::optional<std::uint8_t> steps;
+	};
+	void pin(const Pins &pins);
 	// The rules again from their folder; on an error the old rules stay.
 	[[nodiscard]] rom::Result<void> reload();
 
 	const sim::FieldState &state() const { return state_; }
 	const script::ScriptState &scripts() const { return scripts_; }
 	const MessageBox &box() const { return box_; }
+	// The party, the field generator and the battle that is on, if one is: what battle drawing reads.
+	const sim::wild::State &wild() const { return wild_; }
+	const std::optional<sim::battle::BattleState> &battle() const { return wild_.battle; }
 	// What the last step asked to be heard, in order: sound effects (the scripts' command 73, and the page turn's) and
 	// cries by species (command 76). Not part of the state: each step replaces them.
 	struct Heard {
@@ -138,7 +160,7 @@ public:
 	const Heard &heard() const { return heard_; }
 	// The last script that failed, with its command, until another fails; empty if none has.
 	const std::string &scriptError() const { return scriptError_; }
-	// The whole simulation state, the field's and the scripts', as bytes; load() takes them back whole or not at all.
+	// The whole simulation state, the field's, the scripts' and the wild one's, as bytes; load() takes them back whole or not at all.
 	[[nodiscard]] std::vector<std::uint8_t> save() const;
 	[[nodiscard]] rom::Result<void> load(std::span<const std::uint8_t> bytes);
 	const std::filesystem::path &rules() const { return rules_; }
@@ -161,10 +183,13 @@ private:
 	script::Commands commands_ = script::Commands::engine();
 	std::function<rom::Result<rom::Bytes>(std::uint16_t)> banks_;  // members of pl_msg.narc
 	script::TrainerKind trainerKind_;  // from trdata.narc
+	std::unique_ptr<const sim::wild::World> wildWorld_;
+	std::uint8_t hour_ = 12;
 	std::size_t glyphs_ = 0;  // of the font, which every character code must be within
 	sim::FieldState state_;
 	script::ScriptState scripts_;
 	MessageBox box_;
+	sim::wild::State wild_;
 	Heard heard_;
 	std::string scriptError_;
 };

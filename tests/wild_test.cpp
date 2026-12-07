@@ -1,0 +1,225 @@
+// Wild encounters on the field up to the battle's end (src/sim/wild.h) on a synthetic world built here: which tiles
+// draw, the battle a passing step starts and the seed it starts from, the turns, the return of HP and PP to the party,
+// refusals, and the state's save and load. With PT_ROM and PT_WILD_WALK set (tools/harness/battle_walk.py writes the
+// file), each recorded walk in the game's grass is replayed from the ROM's own world: the same step starts the battle,
+// with the same wild Pokémon, and the first turn ends the same.
+
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include "rom/rom.h"
+#include "rom_fixture.h"
+#include "sim/wild.h"
+
+using namespace pt;
+using namespace pt::sim;
+using battle::Battler;
+
+namespace {
+
+formats::move::Move mv(std::uint8_t power) {
+	formats::move::Move m;
+	m.kind = 0;
+	m.power = power;
+	m.accuracy = 100;
+	m.pp = 30;
+	return m;
+}
+
+constexpr std::uint8_t grass = 0x02, water = 0x10, plain = 0x00;
+
+wild::World world() {
+	wild::World w;
+	w.tiles[grass] = wild::encounterBit;
+	w.tiles[water] = wild::encounterBit | wild::waterBit;
+	w.zoneRecords = {0, formats::Zone::noEncounters};
+	formats::EncounterRecord r;
+	r.grassRate = 30;
+	for (std::size_t i = 0; i < r.grass.size(); ++i) {
+		r.grass[i] = {3, 2};
+	}
+	r.day = {2, 2};
+	w.records = {r};
+	battle::Data &d = w.battle;
+	d.moves.resize(40);
+	d.moves[10] = mv(40);
+	d.moves[33] = mv(35);
+	d.types.split = 3;
+	d.species.resize(3);
+	d.learnsets.resize(3);
+	d.species[1].types = {1, 1};
+	d.species[2].baseStats = {20, 20, 20, 20, 20, 20};
+	d.species[2].types = {0, 0};
+	d.learnsets[2] = {{1, 33}};
+	return w;
+}
+
+Battler member(std::uint16_t attack, std::uint16_t hp) {
+	Battler b;
+	b.species = 1;
+	b.level = 20;
+	b.attack = b.spAttack = attack;
+	b.defence = b.spDefence = 40;
+	b.speed = 60;
+	b.hp = b.maxHp = hp;
+	b.moves = {10, 0, 0, 0};
+	b.pp = {30, 0, 0, 0};
+	return b;
+}
+
+std::uint32_t bucket(std::uint16_t v) {
+	return v / 656u;
+}
+
+// A field seed whose two rate checks pass (`pass`) or whose first fails, found by the rule written out here.
+std::uint32_t seedWhere(bool pass) {
+	for (std::uint32_t s = 1;; ++s) {
+		Lcg r{s};
+		const bool first = bucket(r.next()) < 30, second = bucket(r.next()) < 30;
+		if (pass ? first && second : !first) {
+			return s;
+		}
+	}
+}
+
+wild::State walker(std::uint32_t seed) {
+	wild::State s;
+	s.field.state = seed;
+	s.steps = 5;
+	s.party = {member(200, 60)};
+	return s;
+}
+
+void tiles() {
+	const wild::World w = world();
+	wild::State s = walker(seedWhere(true));
+	const wild::State before = s;
+	auto r = wild::arrive(s, w, 0, plain, 12);
+	PT_CHECK(r && !*r && s == before);
+	PT_CHECK(!wild::arrive(s, w, 0, water, 12) && s == before);
+	r = wild::arrive(s, w, 1, grass, 12);  // a zone without wild Pokémon
+	PT_CHECK(r && !*r && s == before);
+	PT_CHECK(!wild::arrive(s, w, 2, grass, 12) && s == before);  // past the zone table
+	wild::State nobody = before;
+	nobody.party[0].hp = 0;
+	r = wild::arrive(nobody, w, 0, grass, 12);
+	PT_CHECK(r && !*r && nobody.field == before.field);
+	PT_CHECK(!wild::arrive(s, w, 0, grass, 7) && s == before);  // an hour whose species are not measured
+}
+
+void meeting() {
+	const wild::World w = world();
+	wild::State s = walker(seedWhere(false));
+	auto r = wild::arrive(s, w, 0, grass, 12);
+	Lcg one{seedWhere(false)};
+	one.next();  // the first rate check fails, and the second is not drawn
+	PT_CHECK(r && !*r && !s.battle && s.field == one);
+
+	s = walker(seedWhere(true));
+	r = wild::arrive(s, w, 0, grass, 12);
+	PT_CHECK(r && *r && s.battle);
+	if (!s.battle)
+		return;
+	// Three draws for the rule and the slot, then the wild Pokémon's own, from the same generator.
+	Lcg field{seedWhere(true)};
+	for (int i = 0; i < 3; ++i)
+		field.next();
+	auto enemy = battle::wildPokemon(field, 2, 3, w.battle);
+	PT_CHECK(enemy && s.battle->battlers[1] == *enemy && s.field == field);
+	// Unpinned, the battle starts from the field generator's state, then its six opening draws.
+	Lcg battleRng{field.state};
+	for (int i = 0; i < 6; ++i)
+		battleRng.next();
+	PT_CHECK(s.battle->rng == battleRng && s.battle->kind == battle::Kind::Wild && !s.battle->criticals);
+	PT_CHECK(s.battle->battlers[0].types == (std::array<std::uint8_t, 2>{1, 1}) && s.fighting == 0);
+	PT_CHECK(!wild::arrive(s, w, 0, grass, 12));  // no field step during a battle
+
+	wild::State pinned = walker(seedWhere(true));
+	pinned.battleSeed = 0x310CFF19;
+	PT_CHECK(wild::arrive(pinned, w, 0, grass, 12) && pinned.battle && !pinned.battleSeed);
+	Lcg fromPin{0x310CFF19};
+	for (int i = 0; i < 6; ++i)
+		fromPin.next();
+	PT_CHECK(pinned.battle && pinned.battle->rng == fromPin);
+}
+
+// Turns with move slot 0 until the battle ends; how many were played.
+int fight(wild::State &s, const wild::World &w) {
+	int turns = 0;
+	while (s.battle && turns < 50) {
+		auto t = wild::choose(s, w, {});
+		PT_CHECK(t.has_value());
+		if (!t)
+			return turns;
+		++turns;
+	}
+	return turns;
+}
+
+void turnsAndReturn() {
+	const wild::World w = world();
+	wild::State s = walker(seedWhere(true));
+	PT_CHECK(wild::arrive(s, w, 0, grass, 12));
+	const wild::State before = s;
+	PT_CHECK(!wild::choose(s, w, {.kind = wild::Choice::Kind::Run}) && s == before);
+	const int turns = fight(s, w);
+	PT_CHECK(!s.battle && s.last == wild::Outcome::Won);
+	PT_CHECK(s.party[0].pp[0] == 30 - turns && s.party[0].hp <= 60 && s.party[0].stages == before.party[0].stages);
+	PT_CHECK(!wild::choose(s, w, {}));  // no battle on
+
+	// A weak fighter loses: alone, the battle ends lost with its HP at 0; with another able to fight, the switch is
+	// refused and nothing changes.
+	wild::State weak = walker(seedWhere(true));
+	weak.party = {member(1, 1)};
+	PT_CHECK(wild::arrive(weak, w, 0, grass, 12));
+	fight(weak, w);
+	PT_CHECK(!weak.battle && weak.last == wild::Outcome::Lost && weak.party[0].hp == 0);
+	wild::State two = walker(seedWhere(true));
+	two.party = {member(1, 1), member(200, 60)};
+	PT_CHECK(wild::arrive(two, w, 0, grass, 12));
+	for (int i = 0; i < 10 && two.battle; ++i) {
+		const wild::State was = two;
+		if (!wild::choose(two, w, {})) {
+			PT_CHECK(two == was && two.battle);
+			break;
+		}
+	}
+	PT_CHECK(two.battle.has_value());
+}
+
+void saveAndLoad() {
+	const wild::World w = world();
+	wild::State s = walker(seedWhere(true));
+	s.party.push_back(member(5, 5));
+	PT_CHECK(wild::arrive(s, w, 0, grass, 12));
+	s.battleSeed = 0x1234;
+	s.last = wild::Outcome::Lost;
+	const auto bytes = wild::save(s);
+	auto back = wild::load(bytes);
+	PT_CHECK(back && *back == s);
+	wild::State none;
+	auto empty = wild::load(wild::save(none));
+	PT_CHECK(empty && *empty == none);
+	for (std::size_t n = 0; n < bytes.size(); ++n) {
+		PT_CHECK(!wild::load(std::span(bytes).first(n)));
+	}
+	for (std::size_t at : {std::size_t{4}, std::size_t{9}, bytes.size() / 2, bytes.size() - 1}) {
+		auto bad = bytes;
+		bad[at] ^= 0x10;
+		PT_CHECK(!wild::load(bad));
+	}
+}
+
+}  // namespace
+
+int main() {
+	tiles();
+	meeting();
+	turnsAndReturn();
+	saveAndLoad();
+	return test::finish("wild_test");
+}

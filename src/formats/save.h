@@ -53,6 +53,14 @@ struct PartyMember {
 	std::uint16_t species() const { return word(section(0), 0); }
 	std::uint16_t move(std::size_t slot) const { return word(section(1), 2 * slot); }
 	std::uint8_t pp(std::size_t slot) const { return section(1)[8 + slot]; }
+	// The IVs, 5 bits each from bit 0: HP, attack, defence, speed, special attack, special defence (B +0x10, the
+	// battler's +0x14 packing, battle.md); bits 30 and 31 are dropped.
+	std::uint32_t ivs() const {
+		const auto &b = section(1);
+		return (static_cast<std::uint32_t>(b[0x10]) | static_cast<std::uint32_t>(b[0x11]) << 8 |
+				static_cast<std::uint32_t>(b[0x12]) << 16 | static_cast<std::uint32_t>(b[0x13]) << 24) &
+			   0x3FFFFFFFu;
+	}
 	std::uint8_t level() const { return battle[4]; }
 	std::uint16_t hp() const { return static_cast<std::uint16_t>(battle[6] | battle[7] << 8); }
 	std::uint16_t maxHp() const { return static_cast<std::uint16_t>(battle[8] | battle[9] << 8); }

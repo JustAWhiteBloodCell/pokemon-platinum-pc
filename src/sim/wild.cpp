@@ -1,0 +1,284 @@
+#include "sim/wild.h"
+
+#include <algorithm>
+#include <format>
+
+#include "fs/tree.h"
+
+namespace pt::sim::wild {
+namespace {
+
+std::unexpected<Error> fail(std::string message) {
+	return std::unexpected(Error{std::move(message)});
+}
+
+constexpr std::size_t speciesCount = 493;  // species.md
+constexpr std::size_t partyLimit = 6;
+
+// The first party member able to fight: the one the game sends out (`guess`: every run so far had one Pokémon).
+std::optional<std::uint8_t> lead(const State &state) {
+	for (std::size_t i = 0; i < state.party.size(); ++i) {
+		if (state.party[i].hp > 0) {
+			return static_cast<std::uint8_t>(i);
+		}
+	}
+	return std::nullopt;
+}
+
+constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'W', 'S'};
+constexpr std::uint32_t kVersion = 1;
+
+void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes) {
+	for (int i = 0; i < bytes; ++i) {
+		out.push_back(static_cast<std::uint8_t>(v >> (8 * i)));
+	}
+}
+
+// FNV-1a: catches damage, not tampering.
+std::uint32_t checksum(std::span<const std::uint8_t> bytes) {
+	std::uint32_t h = 2166136261u;
+	for (std::uint8_t b : bytes) {
+		h = (h ^ b) * 16777619u;
+	}
+	return h;
+}
+
+// Reads with bounds: each read past the end sets `cut` and gives 0.
+struct Reader {
+	std::span<const std::uint8_t> in;
+	std::size_t at = 0;
+	bool cut = false;
+	std::uint64_t get(int bytes) {
+		if (in.size() - at < static_cast<std::size_t>(bytes)) {
+			cut = true;
+			return 0;
+		}
+		std::uint64_t v = 0;
+		for (int i = 0; i < bytes; ++i) {
+			v |= std::uint64_t{in[at++]} << (8 * i);
+		}
+		return v;
+	}
+};
+
+}  // namespace
+
+Result<World> readWorld(const rom::Image &image) {
+	World world;
+	const auto &arm9 = image.header().arm9;
+	if (std::size_t{arm9.romOffset} + arm9.size > image.bytes().size()) {
+		return fail("wild: the ARM9 code lies outside the ROM");
+	}
+	const rom::Bytes code = image.bytes().subspan(arm9.romOffset, arm9.size);
+	if (tileAttributesAddress < arm9.ramAddress || !rom::fits(code, tileAttributesAddress - arm9.ramAddress, 256)) {
+		return fail("wild: the tile attribute table lies outside the ARM9 code");
+	}
+	std::copy_n(code.begin() + (tileAttributesAddress - arm9.ramAddress), 256, world.tiles.begin());
+	const fs::Tree tree(image);
+	auto records = tree.archive("fielddata/encountdata/pl_enc_data.narc");
+	if (!records) {
+		return std::unexpected(records.error());
+	}
+	auto size = [&](const char *path) {
+		auto a = tree.archive(path);
+		return a ? a->size() : 0;
+	};
+	const formats::ZoneLimits limits{size("fielddata/areadata/area_data.narc"),
+									 size("fielddata/mapmatrix/map_matrix.narc"), size("fielddata/script/scr_seq.narc"),
+									 size("msgdata/pl_msg.narc"), records->size(),
+									 size("fielddata/eventdata/zone_event.narc")};
+	auto zones = formats::readZones(code, arm9.ramAddress, limits);
+	if (!zones) {
+		return std::unexpected(zones.error());
+	}
+	for (const formats::Zone &z : *zones) {
+		world.zoneRecords.push_back(z.encounters);
+	}
+	world.records.resize(records->size());
+	for (std::size_t i = 0; i < records->size(); ++i) {
+		auto bytes = records->member(i);
+		auto record = bytes ? formats::readEncounterRecord(*bytes, speciesCount)
+							: Result<formats::EncounterRecord>(std::unexpected(bytes.error()));
+		if (record) {
+			world.records[i] = *record;
+		}
+	}
+	auto data = battle::readData(image);
+	if (!data) {
+		return std::unexpected(data.error());
+	}
+	world.battle = std::move(*data);
+	return world;
+}
+
+Result<bool> arrive(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour, std::uint8_t hour) {
+	if (state.battle) {
+		return fail("wild: the field stepped during a battle");
+	}
+	const std::uint8_t attributes = world.tiles[behaviour];
+	if ((attributes & encounterBit) == 0) {
+		return false;
+	}
+	if ((attributes & waterBit) != 0) {
+		return fail(std::format("wild: behaviour {:#04x} meets Pokémon on water; surfing is not played", behaviour));
+	}
+	const auto fighter = lead(state);
+	if (!fighter) {
+		return false;  // nobody to fight: no draw is made (a guess; the game keeps a party-less player out of grass)
+	}
+	if (zone >= world.zoneRecords.size()) {
+		return fail(std::format("wild: zone {} is past the zone table", zone));
+	}
+	const std::uint16_t id = world.zoneRecords[zone];
+	if (id == formats::Zone::noEncounters) {
+		return false;
+	}
+	if (id >= world.records.size() || !world.records[id]) {
+		return fail(std::format("wild: zone {}'s encounter record {} does not read", zone, id));
+	}
+	State next = state;
+	auto met = grassStep(next.field, next.steps, *world.records[id], hour);
+	if (!met) {
+		return std::unexpected(met.error());
+	}
+	if (!*met) {
+		state = std::move(next);
+		return false;
+	}
+	auto enemy = battle::wildPokemon(next.field, (*met)->species, (*met)->level, world.battle);
+	if (!enemy) {
+		return std::unexpected(enemy.error());
+	}
+	battle::Battler player = next.party[*fighter];
+	if (player.species == 0 || player.species >= world.battle.species.size()) {
+		return fail(std::format("wild: the party's species {} is not one of the ROM's", player.species));
+	}
+	player.types = world.battle.species[player.species].types;
+	player.stages.fill(battle::neutralStage);
+	const std::uint32_t seed = next.battleSeed.value_or(next.field.state);
+	next.battleSeed.reset();
+	// The critical-hit draw was off in the one wild battle measured (battle.md, A whole turn; O38).
+	next.battle = battle::begin(battle::Kind::Wild, player, *enemy, seed, false);
+	next.fighting = *fighter;
+	next.last.reset();
+	state = std::move(next);
+	return true;
+}
+
+Result<battle::Turn> choose(State &state, const World &world, const Choice &choice) {
+	if (!state.battle) {
+		return fail("wild: no battle is on");
+	}
+	if (choice.kind == Choice::Kind::Run) {
+		return fail("wild: running is not played; the escape rule is not known (O44)");
+	}
+	battle::BattleState b = *state.battle;
+	auto turn = battle::step(b, battle::TurnInput{choice.slot, choice.enemySlot}, world.battle);
+	if (!turn) {
+		return std::unexpected(turn.error());
+	}
+	State next = state;
+	if (!b.over) {
+		next.battle = std::move(b);
+		state = std::move(next);
+		return turn;
+	}
+	const battle::Battler &out = b.battlers[0];
+	battle::Battler &entry = next.party[next.fighting];
+	entry.hp = out.hp;
+	entry.pp = out.pp;
+	if (out.hp == 0) {
+		if (lead(next)) {
+			return fail("wild: the fighter fainted and another can fight; switching is not played (O44)");
+		}
+		next.last = Outcome::Lost;
+	} else {
+		next.last = Outcome::Won;
+	}
+	next.battle.reset();
+	state = std::move(next);
+	return turn;
+}
+
+std::vector<std::uint8_t> save(const State &s) {
+	std::vector<std::uint8_t> out(kMagic.begin(), kMagic.end());
+	put(out, kVersion, 4);
+	put(out, s.field.state, 4);
+	put(out, s.steps, 1);
+	put(out, s.party.size(), 1);
+	for (const battle::Battler &b : s.party) {
+		battle::saveBattler(out, b);
+	}
+	if (s.battle) {
+		const std::vector<std::uint8_t> b = battle::save(*s.battle);
+		put(out, b.size(), 4);
+		out.insert(out.end(), b.begin(), b.end());
+	} else {
+		put(out, 0, 4);
+	}
+	put(out, s.fighting, 1);
+	put(out, s.battleSeed ? 1 : 0, 1);
+	put(out, s.battleSeed.value_or(0), 4);
+	put(out, s.last ? static_cast<std::uint8_t>(*s.last) : 0, 1);
+	put(out, checksum(out), 4);
+	return out;
+}
+
+Result<State> load(std::span<const std::uint8_t> bytes) {
+	if (bytes.size() < kMagic.size() + 8 || !std::equal(kMagic.begin(), kMagic.end(), bytes.begin())) {
+		return fail("not a wild state");
+	}
+	Reader r{bytes.first(bytes.size() - 4), kMagic.size()};
+	Reader sum{bytes, bytes.size() - 4};
+	if (sum.get(4) != checksum(bytes.first(bytes.size() - 4))) {
+		return fail("the wild state is damaged");
+	}
+	if (r.get(4) != kVersion) {
+		return fail("a wild state of another version");
+	}
+	State s;
+	s.field.state = static_cast<std::uint32_t>(r.get(4));
+	s.steps = static_cast<std::uint8_t>(r.get(1));
+	const auto members = r.get(1);
+	if (members > partyLimit) {
+		return fail("the wild state's party has more than six");
+	}
+	for (std::uint64_t i = 0; i < members && !r.cut; ++i) {
+		auto b = battle::loadBattler(r.in, r.at);
+		if (!b) {
+			return std::unexpected(b.error());
+		}
+		s.party.push_back(*b);
+	}
+	const auto battleSize = r.get(4);
+	if (battleSize > 0 && !r.cut) {
+		if (battleSize > r.in.size() - r.at) {
+			return fail("the wild state's battle is cut off");
+		}
+		auto b = battle::load(r.in.subspan(r.at, battleSize));
+		if (!b) {
+			return std::unexpected(b.error());
+		}
+		s.battle = *b;
+		r.at += battleSize;
+	}
+	s.fighting = static_cast<std::uint8_t>(r.get(1));
+	const auto pinned = r.get(1);
+	const auto seed = static_cast<std::uint32_t>(r.get(4));
+	const auto last = r.get(1);
+	if (r.cut || r.at != r.in.size()) {
+		return fail("the wild state is cut off or too long");
+	}
+	if (pinned > 1 || last > 2 || (s.battle && s.fighting >= s.party.size())) {
+		return fail("the wild state has a damaged field");
+	}
+	if (pinned == 1) {
+		s.battleSeed = seed;
+	}
+	if (last != 0) {
+		s.last = static_cast<Outcome>(last);
+	}
+	return s;
+}
+
+}  // namespace pt::sim::wild

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdlib>
 #include <set>
 
 #include "assets/zone_people.h"
@@ -92,6 +93,17 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		}
 		return *m;
 	};
+	auto wild = sim::wild::readWorld(image);
+	if (!wild) {
+		return std::unexpected(Error{"wild encounters: " + wild.error().message});
+	}
+	game->wildWorld_ = std::make_unique<const sim::wild::World>(std::move(*wild));
+	if (options.party.size() > 6) {
+		return std::unexpected(Error{"a party of " + std::to_string(options.party.size()) + ": six at most"});
+	}
+	game->wild_.party = options.party;
+	game->wild_.field.state = options.fieldSeed;
+	game->hour_ = options.hour;
 	game->state_ = std::move(start);
 	game->scripts_ = options.scripts;
 	if (auto loaded = game->reload(); !loaded) {
@@ -410,6 +422,10 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 	if (!field_) {
 		return std::unexpected(Error{"no rules loaded"});
 	}
+	if (wild_.battle) {
+		heard_ = {};
+		return {};
+	}
 	sim::FieldState state = state_;
 	script::ScriptState scripts = scripts_;
 	MessageBox box = box_;
@@ -449,11 +465,44 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 	if (!shown) {
 		return std::unexpected(shown.error());
 	}
+	// A walk or run that ended one tile on: the step routine's encounter check (encounters.md). Not when a script
+	// moved the player or a warp took them elsewhere.
+	sim::wild::State wild = wild_;
+	const auto moved = std::abs(next->x - state.x) + std::abs(next->z - state.z);
+	if (moved == 1 && next->motion == sim::Motion::Stand && state.scripted.empty() && scripts.contexts.empty()) {
+		auto permission = world_->permission(next->zone, next->x, next->z);
+		if (!permission) {
+			return std::unexpected(permission.error());
+		}
+		if (*permission != sim::FieldWorld::none) {
+			const auto behaviour = static_cast<std::uint8_t>(*permission & 0xFF);
+			if (auto met = sim::wild::arrive(wild, *wildWorld_, next->zone, behaviour, hour_); !met) {
+				return std::unexpected(met.error());
+			}
+		}
+	}
 	state_ = std::move(*next);
+	wild_ = std::move(wild);
 	scripts_ = std::move(scripts);
 	box_ = *shown;
 	heard_ = {std::move(sounds), std::move(cries)};
 	return {};
+}
+
+rom::Result<sim::battle::Turn> Game::choose(const sim::wild::Choice &choice) {
+	return sim::wild::choose(wild_, *wildWorld_, choice);
+}
+
+void Game::pin(const Pins &pins) {
+	if (pins.field) {
+		wild_.field.state = *pins.field;
+	}
+	if (pins.steps) {
+		wild_.steps = *pins.steps;
+	}
+	if (pins.battleSeed) {
+		wild_.battleSeed = *pins.battleSeed;
+	}
 }
 
 namespace {
@@ -469,7 +518,7 @@ std::uint32_t get32(std::span<const std::uint8_t> b, std::size_t at) {
 		   static_cast<std::uint32_t>(b[at + 2]) << 16 | static_cast<std::uint32_t>(b[at + 3]) << 24;
 }
 
-constexpr std::size_t kBoxBytes = 9;  // shown, bank, index, page, pages
+constexpr std::size_t kBoxBytes = 9;  // shown, bank, index, page, pages, then the wild state's length and bytes
 
 }  // namespace
 
@@ -487,6 +536,9 @@ std::vector<std::uint8_t> Game::save() const {
 		out.push_back(static_cast<std::uint8_t>(v));
 		out.push_back(static_cast<std::uint8_t>(v >> 8));
 	}
+	const std::vector<std::uint8_t> wild = sim::wild::save(wild_);
+	put32(out, static_cast<std::uint32_t>(wild.size()));
+	out.insert(out.end(), wild.begin(), wild.end());
 	return out;
 }
 
@@ -501,8 +553,16 @@ rom::Result<void> Game::load(std::span<const std::uint8_t> bytes) {
 	}
 	const std::size_t scriptsAt = 8 + std::size_t{fieldLength};
 	const std::uint32_t scriptsLength = get32(bytes, scriptsAt - 4);
-	if (scriptsLength > bytes.size() - scriptsAt || bytes.size() - scriptsAt - scriptsLength != kBoxBytes) {
+	if (scriptsLength > bytes.size() - scriptsAt || bytes.size() - scriptsAt - scriptsLength < kBoxBytes + 4) {
 		return fail("its scripts' length does not leave the message box");
+	}
+	const std::size_t wildAt = scriptsAt + scriptsLength + kBoxBytes + 4;
+	if (get32(bytes, wildAt - 4) != bytes.size() - wildAt) {
+		return fail("its wild state's length does not reach the end");
+	}
+	auto wild = sim::wild::load(bytes.subspan(wildAt));
+	if (!wild) {
+		return fail(wild.error().message);
 	}
 	auto field = sim::load(bytes.subspan(4, fieldLength));
 	if (!field) {
@@ -529,9 +589,13 @@ rom::Result<void> Game::load(std::span<const std::uint8_t> bytes) {
 	if (box.pages == 0 || box.page >= box.pages || box.shown != scripts->message) {
 		return fail("the message box's page is outside its message, or another message than the scripts'");
 	}
+	if (wild->party.size() > 6) {
+		return fail("its party has more than six");
+	}
 	state_ = std::move(*field);
 	scripts_ = std::move(*scripts);
 	box_ = box;
+	wild_ = std::move(*wild);
 	return {};
 }
 
@@ -566,6 +630,29 @@ rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options)
 	options.scripts.saved = save.variables;
 	options.scripts.flags = save.flags;
 	options.scripts.gender = save.gender;
+	options.party.clear();
+	for (const formats::PartyMember &m : save.party) {
+		sim::battle::Battler b;
+		b.species = m.species();
+		b.level = m.level();
+		b.attack = m.stat(0);
+		b.defence = m.stat(1);
+		b.speed = m.stat(2);
+		b.spAttack = m.stat(3);
+		b.spDefence = m.stat(4);
+		b.hp = m.hp();
+		b.maxHp = m.maxHp();
+		for (std::size_t i = 0; i < 4; ++i) {
+			b.moves[i] = m.move(i);
+			b.pp[i] = m.pp(i);
+		}
+		b.personality = m.personality;
+		b.ivs = m.ivs();
+		if (b.hp > b.maxHp) {
+			return std::unexpected(Error{"the save's party has a Pokémon with more HP than its maximum"});
+		}
+		options.party.push_back(b);
+	}
 	return {};
 }
 

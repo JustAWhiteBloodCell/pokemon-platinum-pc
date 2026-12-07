@@ -294,8 +294,7 @@ std::uint32_t checksum(std::span<const std::uint8_t> bytes) {
 	return h;
 }
 
-constexpr std::size_t kBattlerSize = 2 + 2 + 1 + 10 + 4 + 8 + 4 + 8 + 4 + 4;
-constexpr std::size_t kSize = 4 + 4 + 1 + 2 * kBattlerSize + 4 + 4 + 1 + 4 + 1 + 4;
+constexpr std::size_t kSize = 4 + 4 + 1 + 2 * battlerBytes + 4 + 4 + 1 + 4 + 1 + 4;
 
 }  // namespace
 
@@ -538,28 +537,74 @@ Result<Turn> step(BattleState &state, const TurnInput &input, const Data &data) 
 	return turn;
 }
 
+void saveBattler(std::vector<std::uint8_t> &out, const Battler &b) {
+	put(out, b.species, 2);
+	put(out, b.types[0], 1);
+	put(out, b.types[1], 1);
+	put(out, b.level, 1);
+	for (std::uint16_t v : {b.attack, b.defence, b.speed, b.spAttack, b.spDefence}) {
+		put(out, v, 2);
+	}
+	put(out, b.hp, 2);
+	put(out, b.maxHp, 2);
+	for (std::uint16_t m : b.moves) {
+		put(out, m, 2);
+	}
+	out.insert(out.end(), b.pp.begin(), b.pp.end());
+	out.insert(out.end(), b.stages.begin(), b.stages.end());
+	put(out, b.personality, 4);
+	put(out, b.ivs, 4);
+}
+
+Result<Battler> loadBattler(std::span<const std::uint8_t> bytes, std::size_t &at) {
+	if (at > bytes.size() || bytes.size() - at < battlerBytes) {
+		return fail("a battler is cut off");
+	}
+	Battler b;
+	b.species = static_cast<std::uint16_t>(get(bytes, at, 2));
+	b.types[0] = static_cast<std::uint8_t>(get(bytes, at, 1));
+	b.types[1] = static_cast<std::uint8_t>(get(bytes, at, 1));
+	b.level = static_cast<std::uint8_t>(get(bytes, at, 1));
+	for (std::uint16_t *v : {&b.attack, &b.defence, &b.speed, &b.spAttack, &b.spDefence}) {
+		*v = static_cast<std::uint16_t>(get(bytes, at, 2));
+	}
+	b.hp = static_cast<std::uint16_t>(get(bytes, at, 2));
+	b.maxHp = static_cast<std::uint16_t>(get(bytes, at, 2));
+	for (std::uint16_t &m : b.moves) {
+		m = static_cast<std::uint16_t>(get(bytes, at, 2));
+	}
+	for (std::uint8_t &p : b.pp) {
+		p = static_cast<std::uint8_t>(get(bytes, at, 1));
+	}
+	for (std::uint8_t &st : b.stages) {
+		st = static_cast<std::uint8_t>(get(bytes, at, 1));
+		if (st > 12) {
+			return fail("a battler has a stage above 12");
+		}
+	}
+	b.personality = static_cast<std::uint32_t>(get(bytes, at, 4));
+	b.ivs = static_cast<std::uint32_t>(get(bytes, at, 4));
+	if (b.hp > b.maxHp) {
+		return fail("a battler has more HP than its maximum");
+	}
+	return b;
+}
+
+BattleState begin(Kind kind, const Battler &player, const Battler &enemy, std::uint32_t seed, bool criticals) {
+	BattleState s{.kind = kind, .battlers = {player, enemy}, .rng = {seed}, .criticals = criticals};
+	for (int i = 0; i < 6; ++i) {  // four as the battle opens (0x022542D7), then one ability pass's two (0x0225B88F)
+		s.rng.next();
+	}
+	return s;
+}
+
 std::vector<std::uint8_t> save(const BattleState &s) {
 	std::vector<std::uint8_t> out(kMagic.begin(), kMagic.end());
 	out.reserve(kSize);
 	put(out, kVersion, 4);
 	put(out, static_cast<std::uint8_t>(s.kind), 1);
 	for (const Battler &b : s.battlers) {
-		put(out, b.species, 2);
-		put(out, b.types[0], 1);
-		put(out, b.types[1], 1);
-		put(out, b.level, 1);
-		for (std::uint16_t v : {b.attack, b.defence, b.speed, b.spAttack, b.spDefence}) {
-			put(out, v, 2);
-		}
-		put(out, b.hp, 2);
-		put(out, b.maxHp, 2);
-		for (std::uint16_t m : b.moves) {
-			put(out, m, 2);
-		}
-		out.insert(out.end(), b.pp.begin(), b.pp.end());
-		out.insert(out.end(), b.stages.begin(), b.stages.end());
-		put(out, b.personality, 4);
-		put(out, b.ivs, 4);
+		saveBattler(out, b);
 	}
 	put(out, s.rng.state, 4);
 	put(out, s.aiFlags, 4);
@@ -589,32 +634,11 @@ Result<BattleState> load(std::span<const std::uint8_t> bytes) {
 	}
 	s.kind = static_cast<Kind>(kind);
 	for (Battler &b : s.battlers) {
-		b.species = static_cast<std::uint16_t>(get(bytes, at, 2));
-		b.types[0] = static_cast<std::uint8_t>(get(bytes, at, 1));
-		b.types[1] = static_cast<std::uint8_t>(get(bytes, at, 1));
-		b.level = static_cast<std::uint8_t>(get(bytes, at, 1));
-		for (std::uint16_t *v : {&b.attack, &b.defence, &b.speed, &b.spAttack, &b.spDefence}) {
-			*v = static_cast<std::uint16_t>(get(bytes, at, 2));
+		auto read = loadBattler(bytes, at);
+		if (!read) {
+			return std::unexpected(read.error());
 		}
-		b.hp = static_cast<std::uint16_t>(get(bytes, at, 2));
-		b.maxHp = static_cast<std::uint16_t>(get(bytes, at, 2));
-		for (std::uint16_t &m : b.moves) {
-			m = static_cast<std::uint16_t>(get(bytes, at, 2));
-		}
-		for (std::uint8_t &p : b.pp) {
-			p = static_cast<std::uint8_t>(get(bytes, at, 1));
-		}
-		for (std::uint8_t &st : b.stages) {
-			st = static_cast<std::uint8_t>(get(bytes, at, 1));
-			if (st > 12) {
-				return fail("the battle state has a stage above 12");
-			}
-		}
-		b.personality = static_cast<std::uint32_t>(get(bytes, at, 4));
-		b.ivs = static_cast<std::uint32_t>(get(bytes, at, 4));
-		if (b.hp > b.maxHp) {
-			return fail("the battle state has more HP than its maximum");
-		}
+		b = *read;
 	}
 	s.rng.state = static_cast<std::uint32_t>(get(bytes, at, 4));
 	s.aiFlags = static_cast<std::uint32_t>(get(bytes, at, 4));

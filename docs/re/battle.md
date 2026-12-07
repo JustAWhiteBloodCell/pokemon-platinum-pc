@@ -319,7 +319,7 @@ state after. The moves rule is only tried on learnsets with two moves by these l
 **The battle's start.** The battle generator is seeded once (written from 0x0223C323), then draws 4 times (0x022542D7)
 and makes one ability pass (2 draws, 0x0225B88F) before the first choice (`confirmed`, one battle). The seed is not drawn
 from the field generator: every one of the 300 battles above, started on the same frame, had seed 0x310CFF19, and
-starting 37 frames later gave 0x320CFF3D. It follows the clock and a frame count; the formula is not known (O40).
+starting 37 frames later gave 0x320CFF3D. It follows the clock and a frame count; the formula is not known (O43).
 
 ## The engine's turn
 
@@ -337,6 +337,13 @@ It records the battlers and the generator at the end of every turn; `tests/battl
 the engine from the same start and seed and compares, turn by turn, both battlers (HP, PP, stages and every other
 field), who moved first, and the generator (not after a faint). Last run: **199 of 199 turns the same**, among them 6
 critical hits, 13 misses, 25 faints, and 5 turns forced against the AI's choice; none refused.
+
+**From the field.** `battle::begin` starts a battle as "The battle's start" says: the seed, then six draws.
+`sim::wild` ([encounters.md](encounters.md), The engine's rule) begins a wild battle after an encounter with the party's
+first member able to fight (a `guess` for parties of more than one) and the critical-hit draw off (the one wild battle
+measured, O38), plays turns with the player's move slot, and when either side faints writes the fighter's HP and PP
+back to its party entry. It refuses running, and a faint while another member can fight (O44). The seed is the game's
+only when pinned (O43).
 
 ## Not known
 

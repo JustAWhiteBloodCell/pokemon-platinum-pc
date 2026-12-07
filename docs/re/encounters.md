@@ -81,14 +81,28 @@ Chi-square 13.86, p = 0.18: passes. Slots 7 and 9 are the largest misses, within
 1,000 trials of the second step with seeds pinned at the step's start (`random.Random(2)`, the first 1,000): 3 battles,
 0.3 % (95 % Clopper-Pearson 0.06 % to 0.87 %). On the first step, 60 trials gave none. Both agree with 0.45 % above.
 
+## Encounter tiles
+
+**Which tiles draw** (`confirmed` for behaviour 0x02). The field keeps a table at 0x020ED8C4 (ARM9, the same bytes in
+the ROM's ARM9 code): one byte per tile behaviour, the low byte of a block's permission word ([maps.md](maps.md)), 256
+in all, each 0-3. Bit 1 is set for 0x02, 0x03, 0x05, 0x06, 0x08, 0x0B, 0x10, 0x11, 0x12, 0x15, 0x22, 0x24, 0x25, 0x2A,
+0x72, 0x77, 0x7B, 0xA6 and 0xA7; bit 0 for 0x10-0x15, 0x19, 0x22, 0x2A, 0x50-0x53, 0x73, 0x78 and 0x7C. The pointer
+to the table and the reading of bit 1 as "meets wild Pokémon" and bit 0 as water came from the explainer (`likely`).
+`tools/harness/field_grass.py` makes the step into Route 201's first grass with a seed that starts a battle, after
+changing the table: as it is, a battle; bit 1 cleared everywhere, none; bit 1 left only on 0x02, a battle; left only on
+any one of the other 18, none. So the first grass tile has behaviour 0x02, and bit 1 of its byte decides whether the
+step draws. That bit 0 means water, and what each of the other behaviours is, is a `likely` and a `guess`.
+
 ## The engine's rule
 
 `sim::grassStep` (`src/sim/encounter.cpp`) is the rule above over the field's generator: it makes the same draws, keeps
 the step counter, and gives the slot, species and level, or no battle. Only 12:00 is accepted (other hours' species are
-not measured). It does not yet run in the field: the field step does not keep the game's generator (the step's other
-draws, at frames 2, 8 and sometimes 12, are not all explained), which tiles are tall grass is not read from the map, and
-the wild Pokémon's own draws (personality, stats) are not known, so no battle can be built from an encounter yet
-(open-items.md, O39).
+not measured). `sim::wild::arrive` (`src/sim/wild.cpp`) calls it when the player walks or runs onto a tile whose byte
+has bit 1 and not bit 0, with a party member able to fight, and the zone names a record; it then builds the wild
+Pokémon ([battle.md](battle.md), The wild Pokémon) and starts the battle. `apps::Game` checks after every field step
+that ended one tile on, unless a script runs or moves the player. The field's generator draws only for this: the game's
+other draws on a step (at frames 2, 8 and sometimes 12) are not explained, so the engine's generator follows the game's
+only where a run pins it before each step (open-items.md, O39). A party-less player makes no draw (a `guess`).
 
 **Test.** With `PT_ROM` and `PT_ENCOUNTER_TRIALS` set to the output of `rng_encounters.py dist`, `tests/rng_test.cpp`
 plays every trial of the distribution run again from its seed (record 140 read from the ROM, step counter 1, 12:00):

@@ -407,6 +407,66 @@ void talking(const rom::Image &image, apps::PlayOptions options) {
 	}
 }
 
+// Into Route 201's grass from the tile beside it (zone 342, harness.md's grass-jit.dst) with a field seed whose rate
+// checks pass and whose slot draw gives slot 0: the step onto the grass starts a battle, the field waits while it runs, and when the wild Pokémon
+// faints the field goes on from the same state with the party's HP and PP as the battle left them.
+void grassToBattle(const rom::Image &image) {
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 342;
+	options.at = std::array<std::int32_t, 2>{115, 854};
+	options.facing = sim::Facing::Right;
+	sim::battle::Battler lead;  // a level 6 Turtwig as the save's (saves.md, Party entry)
+	lead.species = 387;
+	lead.level = 6;
+	lead.attack = 14;
+	lead.defence = 13;
+	lead.speed = 9;
+	lead.spAttack = 11;
+	lead.spDefence = 13;
+	lead.hp = lead.maxHp = 23;
+	lead.moves = {33, 110, 0, 0};
+	lead.pp = {35, 40, 0, 0};
+	options.party = {lead};
+	auto made = apps::Game::create(image, options);
+	PT_CHECK(made.has_value());
+	if (!made) {
+		std::fprintf(stderr, "%s\n", made.error().message.c_str());
+		return;
+	}
+	apps::Game &g = **made;
+	g.pin({.field = 0x23C4E90Au, .battleSeed = 0x310CFF19u, .steps = 5});
+	int frames = 0;
+	for (; frames < 60 && !g.battle(); ++frames) {
+		PT_CHECK(g.step({.dx = 1}));
+	}
+	PT_CHECK(g.battle() && g.state().x == 116 && g.state().motion == sim::Motion::Stand);
+	if (!g.battle()) {
+		return;
+	}
+	const sim::FieldState field = g.state();
+	const auto &enemy = g.battle()->battlers[1];
+	PT_CHECK(enemy.species != 0 && enemy.level >= 2 &&
+			 enemy.level <= 3 && g.battle()->battlers[0].types[0] != 0);
+	PT_CHECK(g.step({.dx = 1}) && g.state() == field && g.battle());
+	const auto bytes = g.save();
+	PT_CHECK(g.load(bytes) && g.save() == bytes);
+	PT_CHECK(!g.choose({.kind = sim::wild::Choice::Kind::Run}) && g.save() == bytes);
+	int turns = 0;
+	for (; turns < 30 && g.battle(); ++turns) {
+		auto t = g.choose({});
+		PT_CHECK(t.has_value());
+		if (!t) {
+			std::fprintf(stderr, "%s\n", t.error().message.c_str());
+			return;
+		}
+	}
+	PT_CHECK(!g.battle() && g.wild().last == sim::wild::Outcome::Won && g.state() == field);
+	PT_CHECK(g.wild().party[0].pp[0] == 35 - turns && g.wild().party[0].hp > 0);
+	PT_CHECK(g.step({.dx = 1}) && g.state().motion != sim::Motion::Stand);
+	std::printf("play_test: into the grass, a battle with species %u, won in %d turn(s)\n", enemy.species, turns);
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -439,6 +499,7 @@ void playersRom() {
 	};
 	const auto one = walk(), two = walk();
 	PT_CHECK(one && two && *one == *two);
+	grassToBattle(*image);
 
 	options.zone = 1;  // no warp to start on, and no tile given
 	PT_CHECK(!apps::Game::create(*image, options));
