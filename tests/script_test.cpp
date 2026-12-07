@@ -25,7 +25,7 @@ namespace cmd = formats::command;
 constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 18, setFlag = 30, clearFlag = 31, testFlag = 32,
 						setFlagAt = 35, testFlagAt = 37, add = 38, subtract = 39, setNumber = 40, copy = 41,
 						setValue = 42, showMessage = 44, waitPress = 49, waitKey = 48, closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, waitFade = 189, countDown = 3,
-						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, removePerson = 101, setMovement = 109, openStarters = 180, takeStarter = 181, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, setTemplateFacing = 393, randomBelow = 439, showMessageBy = 45, anyVirus = 281, clearFlag961 = 354, moveWarp = 394, playOnPlayer7 = 87, fadeMusic = 84, unfadeMusic = 85, resetSpecialSlot = 754, recordUsed = 302, checkHeaps = 787, restartMusic = 82, menuFromRight = 826, menuFromBottom = 827, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, setFlagNamed = 34, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, hatchedCount = 410,
+						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, removePerson = 101, setMovement = 109, openStarters = 180, takeStarter = 181, restartField = 161, blankScreens = 337, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, setTemplateFacing = 393, randomBelow = 439, showMessageBy = 45, anyVirus = 281, clearFlag961 = 354, moveWarp = 394, playOnPlayer7 = 87, fadeMusic = 84, unfadeMusic = 85, resetSpecialSlot = 754, recordUsed = 302, checkHeaps = 787, restartMusic = 82, menuFromRight = 826, menuFromBottom = 827, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, setFlagNamed = 34, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, hatchedCount = 410,
 						zoneNumber = 513, healMachine = 571, playCry = 76, holdPeople = 96, releasePeople = 97, facePlayer = 104,
 						bufferPlayerName = 205, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, getGender = 333, getStartedIndex = 228,
 						callScript = 20, endCalled = 21, getMovement = 685,
@@ -1292,6 +1292,12 @@ void playersRom() {
 				// No shops here: each one is closed at once; no field: each warp is made at once.
 				s.shop.reset();
 				s.warpTo.reset();
+				// No map here: each restart (161) is over at once.
+				for (script::Context &c : s.contexts) {
+					if (c.until == script::Until::Field) {
+						c.wait = 0;
+					}
+				}
 				// No starter screen here: the first starter is picked at once.
 				if (s.starterScreen) {
 					PT_CHECK(script::chooseStarter(s, 0).has_value());
@@ -1591,6 +1597,39 @@ void bagTests() {
 		g.op(takeStarter).op(cmd::end);
 		script::ScriptState t;
 		PT_CHECK(!runAll(t, g.done()));
+	}
+	// 161 holds its script fieldRestartFrames (tools/harness/script_maprestart.py).
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(restartField).op(setNumber).u16(0x4000).u16(1).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}));
+		int steps = 0;
+		while (steps < 100 && !s.contexts.empty()) {
+			PT_CHECK(script::step(s, commands, one(file)));
+			++steps;
+			if (steps == 1)
+				PT_CHECK(script::load(script::save(s)) == s);
+		}
+		PT_CHECK(steps == script::fieldRestartFrames + 1 && script::variable(s, 0x4000) == 1);
+	}
+	// 337 blanks the screens and goes on; a fade (188) shows them again (tools/harness/script_blank.py).
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(blankScreens).op(setNumber).u16(0x4000).u16(1).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file)));
+		PT_CHECK(s.screensBlank && s.contexts.empty() && script::variable(s, 0x4000) == 1);
+		PT_CHECK(script::load(script::save(s)) == s);
+		Builder g(1);
+		g.entry(0);
+		g.op(startFade).u16(6).u16(1).u16(1).u16(0).op(cmd::end);
+		const Blob faded = g.done();
+		PT_CHECK(script::start(s, one(faded), {0, 0, 0}) && script::step(s, commands, one(faded)) && !s.screensBlank);
 	}
 	// 109: the person with the id (a value) is given the code as written; no one with the id, or the player, fails.
 	script::Input moving;

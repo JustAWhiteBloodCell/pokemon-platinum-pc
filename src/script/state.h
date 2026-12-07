@@ -55,8 +55,11 @@ enum class Until : std::uint8_t {
 	Save = 21,  // whoever saves to have written the game (command 301)
 	Door = 22,  // the animation of the door tagged `answer` to be over (command 361)
 	Starter = 23,  // the starter screen 180 opened to close
+	Field = 24,  // its frame count, the field map starting again after a screen (command 161)
 };
-inline constexpr Until lastUntil = Until::Starter;
+inline constexpr Until lastUntil = Until::Field;
+// Frames 161 holds its script while the field map starts again; Route 201's (game-scripts.md, Command 161; O85).
+inline constexpr std::uint16_t fieldRestartFrames = 64;
 // The species the starter screen gives by its cursor, and the variable 181 writes the pick to (game-scripts.md,
 // Commands 180 and 181).
 inline constexpr std::array<std::uint16_t, 3> starters{387, 390, 393};
@@ -466,6 +469,8 @@ struct ScriptState {
 	// Asked by 301: whoever saves writes the game, then clears this and sets `saveWritten`.
 	bool saveAsked = false;
 	bool saveWritten = false;
+	// Both screens show only the black backdrop, from 337 until a fade starts (188), for whoever draws them.
+	bool screensBlank = false;
 	// From 180 until whoever runs the starter screen calls chooseStarter, which sets the pick that 181 takes.
 	bool starterScreen = false;
 	std::optional<std::uint16_t> starterPick;

@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 53;
+constexpr std::uint32_t kVersion = 54;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -354,6 +354,7 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.sequenceVolume ? 1 : 0, 1);
 	put(out, s.sequenceVolume.value_or(SequenceVolume{}).sequence, 2);
 	put(out, s.sequenceVolume.value_or(SequenceVolume{}).volume, 1);
+	put(out, s.screensBlank ? 1 : 0, 1);
 	put(out, s.starterScreen ? 1 : 0, 1);
 	put(out, s.starterPick ? 1 : 0, 1);
 	put(out, s.starterPick.value_or(0), 2);
@@ -826,6 +827,11 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	if (asked == 1) {
 		s.sequenceVolume = volume;
 	}
+	const auto blank = r.get(1);
+	if (blank > 1) {
+		return fail("the script state has a bad blank screen mark");
+	}
+	s.screensBlank = blank == 1;
 	const auto screen = r.get(1), picked = r.get(1);
 	const auto pick = static_cast<std::uint16_t>(r.get(2));
 	if (screen > 1 || picked > 1 || (picked == 0 && pick != 0) ||
