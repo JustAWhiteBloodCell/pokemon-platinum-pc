@@ -1,10 +1,16 @@
 -- How long each motion takes, in frames: from the frame that decides it to the frame it ends on. The next motion is
 -- decided on the frame after, so a held walk takes 16 frames a tile, a run 8, a turn 6 and a bump 34, as the harness
--- shows (docs/re/field-movement.md, Timings; tools/harness/field_timing.py). Tests take them from the state's length,
+-- shows (docs/re/field-movement.md, Timings; tools/harness/field_timing.py); a surfing step 8 and the hop between the
+-- bank and the water 16 (field-movement.md, Surfing; tools/harness/script_surf.py). Tests take them from the state's length,
 -- never as constants.
 FRAMES = {
 	turn = 5,
 	walk = 15,
 	run = 7,
 	bump = 33,
+	surf = 7,
+	hop = 15,
+	-- 192's hop onto the water, from the frame the field begins it: on the water 16 frames after the player's state
+	-- turns 2, which is that frame.
+	mount = 17,
 }

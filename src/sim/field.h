@@ -26,7 +26,11 @@ using rom::Result;
 
 // Our own numbering, not the game's.
 enum class Facing : std::uint8_t { Up = 0, Down = 1, Left = 2, Right = 3 };  // up is -z, left is -x
-enum class Motion : std::uint8_t { Stand = 0, Turn = 1, Walk = 2, Run = 3, Bump = 4 };
+// Hop: the jump between the bank and the water, which moves a tile as a walk does (field-movement.md, Surfing).
+enum class Motion : std::uint8_t { Stand = 0, Turn = 1, Walk = 2, Run = 3, Bump = 4, Hop = 5 };
+// How the player goes: the game's player state word, 2 while surfing (field-movement.md, Surfing). 1, the bike, is
+// not built.
+enum class Ride : std::uint8_t { Walk = 0, Surf = 2 };
 
 // One of the zone's people as the field keeps them (the drawing only reads them). Placed from the
 // zone's event file on entering the zone.
@@ -72,6 +76,7 @@ struct FieldState {
 	// 16-frame walk sequence, 0-15, or 16 + the frame within the run sequence. The picture is the frame / 4.
 	std::uint8_t cycle = 0;
 	bool facingLocked = false;  // as Person::facingLocked
+	Ride ride = Ride::Walk;
 	std::vector<Person> people{};  // the zone's, rebuilt when the zone changes
 	// The person the player is talking to (their event index), from the talk's start until no script runs.
 	std::optional<std::uint16_t> talking{};

@@ -16,13 +16,13 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'F', 'S'};
-constexpr std::uint32_t kVersion = 15;
+constexpr std::uint32_t kVersion = 16;
 // The player's local id: the first record, before the people's (game-scripts.md, 685).
 constexpr std::uint16_t kPlayerId = 255;
 // 776's stand-in: an index past any event file's people (51 at most in the ROM), and the look the game gives it.
 constexpr std::uint16_t kStandInIndex = 0xF1, kStandInLook = 0x2000;
 // The player's part, then a count of people, each kPersonSize bytes, then the checksum.
-constexpr std::size_t kSize = 4 + 4 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 8 + 1 + 2;
+constexpr std::size_t kSize = 4 + 4 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 8 + 1 + 2 + 1;
 constexpr std::size_t kPersonSize = 2 + 2 + 2 + 2 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 1 + 1 + 1;
 constexpr std::uint64_t kMostCycle = 31;
 // More people than this in a save is damage: an event file holds at most a few dozen.
@@ -64,17 +64,18 @@ std::array<std::int32_t, 2> ahead(Facing facing) {
 }
 
 // The state and input as the rules see them: named integers with their ranges.
-std::array<lua::Field, 10> fieldsOf(const FieldState &s) {
+std::array<lua::Field, 11> fieldsOf(const FieldState &s) {
 	return {{{"zone", s.zone, 0, 0xFFFF},
 			 {"x", s.x, INT32_MIN, INT32_MAX},
 			 {"z", s.z, INT32_MIN, INT32_MAX},
 			 {"y", s.y, INT32_MIN, INT32_MAX},
 			 {"facing", static_cast<std::int64_t>(s.facing), 0, 3},
-			 {"motion", static_cast<std::int64_t>(s.motion), 0, 4},
+			 {"motion", static_cast<std::int64_t>(s.motion), 0, 5},
 			 {"frame", s.frame, 0, 0xFFFF},
 			 {"length", s.length, 0, 0xFFFF},
 			 {"frames", static_cast<std::int64_t>(s.frames), 0, INT64_MAX},
-			 {"cycle", s.cycle, 0, static_cast<std::int64_t>(kMostCycle)}}};
+			 {"cycle", s.cycle, 0, static_cast<std::int64_t>(kMostCycle)},
+			 {"ride", static_cast<std::int64_t>(s.ride), 0, 2}}};
 }
 
 FieldState stateOf(std::span<const lua::Field> f) {
@@ -89,6 +90,7 @@ FieldState stateOf(std::span<const lua::Field> f) {
 	s.length = static_cast<std::uint16_t>(f[7].value);
 	s.frames = static_cast<std::uint64_t>(f[8].value);
 	s.cycle = static_cast<std::uint8_t>(f[9].value);
+	s.ride = f[10].value == 2 ? Ride::Surf : Ride::Walk;
 	return s;
 }
 
@@ -201,6 +203,7 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 	put(out, s.length, 2);
 	put(out, s.cycle, 1);
 	put(out, s.frames, 8);
+	put(out, static_cast<std::uint8_t>(s.ride), 1);
 	put(out, s.talking ? 1 : 0, 1);
 	put(out, s.talking.value_or(0), 2);
 	put(out, s.people.size(), 2);
@@ -274,7 +277,7 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 	s.z = static_cast<std::int32_t>(get(bytes, at, 4));
 	s.y = static_cast<std::int32_t>(get(bytes, at, 4));
 	const auto facing = get(bytes, at, 1), locked = get(bytes, at, 1), motion = get(bytes, at, 1);
-	if (facing > 3 || locked > 1 || motion > 4) {
+	if (facing > 3 || locked > 1 || motion > 5) {
 		return fail("the field state has a facing or motion out of range");
 	}
 	s.facing = static_cast<Facing>(facing);
@@ -288,6 +291,11 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 	}
 	s.cycle = static_cast<std::uint8_t>(cycle);
 	s.frames = get(bytes, at, 8);
+	const auto ride = get(bytes, at, 1);
+	if (ride != 0 && ride != 2) {
+		return fail("the field state has a ride out of range");
+	}
+	s.ride = static_cast<Ride>(ride);
 	const auto talking = get(bytes, at, 1), talked = get(bytes, at, 2);
 	if (talking > 1 || (talking == 0 && talked != 0)) {
 		return fail("the field state has a damaged talk");
@@ -935,6 +943,12 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 		who->facing = facing;
 		who->motion = Motion::Stand;
 		who->frame = who->length = 0;
+	}
+	// 192 (game-scripts.md, Command 192): the rules give the hop its length (field-movement.md, Surfing).
+	if (std::exchange(scripts.surfAsked, false)) {
+		state.ride = Ride::Surf;
+		state.motion = Motion::Hop;
+		state.frame = state.length = 0;
 	}
 	// 190 (game-scripts.md, Command 190): at once, as a walked warp; the game's fade and load are not made (O70).
 	if (const auto to = std::exchange(scripts.warpTo, std::nullopt)) {

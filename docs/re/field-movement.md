@@ -54,7 +54,15 @@ through a step.
 pond by command 192; [game-scripts.md](game-scripts.md), Command 192): while surfing, each step on the water takes 8
 frames, against a walk's 16. Stepping back onto the bank (from behaviour 0x10 to a tile of behaviour 0) takes 16
 frames, and the player's state, 2 while surfing, is 0 the frame after the player is on the bank. Which behaviours are
-water, and which a surfing player cannot enter, is the explainer's open question (`guess`: 0x10 is the pond's water).
+water is the explainer's reading (`likely`): behaviours 0x10-0x15, 0x19, 0x22, 0x2A, 0x50-0x53, 0x73, 0x78 and 0x7C, the
+last three only away from a bridge; a walker bumps into water, and a surfer steps onto water or hops onto any other tile
+it could walk onto. By the same reading (`likely`) a step's speed does not depend on the running shoes while surfing.
+
+In the engine (`scripts/field/step.lua`, `FieldState::ride`): a walker bumps into the water behaviours; a surfer's step
+onto water takes `FRAMES.surf` (8 frames a tile, as a run), and onto a tile a walker could enter is the hop
+(`Motion::Hop`, 16 frames), after which the player walks again the frame after. 192's ask (`surfAsked`) makes the
+player surf at once and hop onto the faced tile, on it 16 frames later, as the harness shows. Bridges (0x73, 0x78 and
+0x7C) count as water everywhere (O94).
 
 ## Warps
 

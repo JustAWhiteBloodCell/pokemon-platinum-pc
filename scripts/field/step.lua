@@ -5,7 +5,8 @@
 -- The world answers through host functions (src/sim/field.cpp): permission(zone, x, z), height(zone, x, z, y),
 -- zone_at(zone, x, z), warp_at(zone, x, z), warp_zone/warp_arrival/warp_x/warp_z(zone, warp).
 
-local STAND, TURN, WALK, RUN, BUMP = 0, 1, 2, 3, 4
+local STAND, TURN, WALK, RUN, BUMP, HOP = 0, 1, 2, 3, 4, 5
+local ON_FOOT, SURFING = 0, 2
 local UP, DOWN, LEFT, RIGHT = 0, 1, 2, 3
 local NONE, NO_HEIGHT = -1, -2147483648
 local ELSEWHERE = 0xFFF
@@ -13,6 +14,13 @@ local BLOCKED = 0x8000  -- bit 15 of the permission word (maps.md: a guess)
 -- Tiles whose warp is taken by walking off them in one direction, not by stepping on: the exit mat (down) and the two
 -- kinds of stairs (field-movement.md, Warps: confirmed for the mat, likely for the stairs).
 local EXITS = { [0x65] = DOWN, [0x5E] = RIGHT, [0x5F] = LEFT }  -- behaviour -> the direction that takes the warp
+
+-- Water: behaviours a walker cannot enter and a surfer can (field-movement.md, Surfing: 0x10 confirmed, the rest the
+-- explainer's reading). 0x73, 0x78 and 0x7C are water only away from bridges, which is not modelled (O94).
+local WATER = {}
+for _, b in ipairs({ 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x19, 0x22, 0x2A, 0x50, 0x51, 0x52, 0x53, 0x73, 0x78, 0x7C }) do
+	WATER[b] = true
+end
 
 local DX = { [UP] = 0, [DOWN] = 0, [LEFT] = -1, [RIGHT] = 1 }
 local DZ = { [UP] = -1, [DOWN] = 1, [LEFT] = 0, [RIGHT] = 0 }
@@ -33,6 +41,11 @@ local function blocked(zone, x, z)
 	local p = permission(zone, x, z)
 	if p == NONE then return true end
 	return (p & BLOCKED) ~= 0 and warp_at(zone, x, z) == NONE
+end
+
+local function water(zone, x, z)
+	local p = permission(zone, x, z)
+	return p ~= NONE and WATER[p & 0xFF] == true
 end
 
 local function settle(state)
@@ -120,11 +133,14 @@ end
 
 function step(state, input)
 	state.frames = state.frames + 1
+	if state.motion == HOP and state.length == 0 then
+		state.length = FRAMES.mount  -- the hop a script began (192)
+	end
 	if state.motion ~= STAND then
 		state.frame = state.frame + 1
 		advance(state)
 		if state.frame < state.length then return end
-		local moved = state.motion == WALK or state.motion == RUN
+		local moved = state.motion == WALK or state.motion == RUN or state.motion == HOP
 		begin(state, STAND, 0)
 		if moved then
 			state.x = state.x + DX[state.facing]
@@ -132,6 +148,10 @@ function step(state, input)
 			arrive(state, input)
 		end
 		return
+	end
+	-- Off the water the frame after a hop to the bank ends.
+	if state.ride == SURFING and not water(state.zone, state.x, state.z) then
+		state.ride = ON_FOOT
 	end
 	-- The field reads the pad every other frame (field-movement.md, Timings): a press held only on an odd frame is not
 	-- seen. Motions last an even number of frames from decision to decision, so decisions stay on even frames.
@@ -152,7 +172,17 @@ function step(state, input)
 		follow(state, input, w)
 		return
 	end
-	if blocked(state.zone, state.x + DX[dir], state.z + DZ[dir]) then
+	local tx, tz = state.x + DX[dir], state.z + DZ[dir]
+	if state.ride == SURFING then
+		-- Surfing ignores the running shoes; a step onto land is the hop back to the bank.
+		if blocked(state.zone, tx, tz) then
+			begin(state, BUMP, FRAMES.bump)
+		elseif water(state.zone, tx, tz) then
+			begin(state, WALK, FRAMES.surf)
+		else
+			begin(state, HOP, FRAMES.hop)
+		end
+	elseif blocked(state.zone, tx, tz) or water(state.zone, tx, tz) then
 		begin(state, BUMP, FRAMES.bump)
 	elseif input.run == 1 then
 		begin(state, RUN, FRAMES.run)

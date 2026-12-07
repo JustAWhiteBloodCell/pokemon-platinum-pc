@@ -52,8 +52,13 @@ public:
 		return static_cast<std::uint16_t>(zone < 2 ? zone : 2);
 	}
 	Result<sim::FieldGrid> grid(std::uint16_t number) override {
-		if (number == 0)
-			return sim::FieldGrid{1, 1, {}, {block({{5, 4}}, 0, fx(8))}};
+		if (number == 0) {
+			// Water (behaviour 0x10) across rows 25-27, with the bank below.
+			auto b = std::make_shared<formats::Block>(*block({{5, 4}}, 0, fx(8)));
+			for (std::size_t t = 25 * 32; t < 28 * 32; ++t)
+				b->permissions[t] = 0x0010;
+			return sim::FieldGrid{1, 1, {}, {b}};
+		}
 		if (number == 1) {
 			// The warp back stands on an exit mat with a wall below, as in the game's rooms.
 			auto b = std::make_shared<formats::Block>(*block({{3, 8}}, fx(2), fx(2)));
@@ -905,7 +910,31 @@ void scriptedMovement() {
 	PT_CHECK(r.state.zone == 1 && r.state.scripted.empty());
 }
 
+// A walker bumps on water. 192's ask makes the player surf at once and hop onto the faced tile, on it 16 frames
+// later; surfing, a step takes 8 frames, run or not, and the hop back to the bank 16; the player walks again the frame
+// after (field-movement.md, Surfing).
+void surfing() {
+	Run r;
+	r.state = {0, 3, 24, 0, Facing::Down, Motion::Stand, 0, 0, 1};
+	PT_CHECK(r.hold(down) == 34 && r.state.z == 24 && r.state.ride == sim::Ride::Walk);
+	r.scripts.surfAsked = true;
+	PT_CHECK(r.world.place(r.state, r.scripts).has_value() && !r.scripts.surfAsked);
+	PT_CHECK(r.state.ride == sim::Ride::Surf && r.state.motion == Motion::Hop);
+	for (int k = 0; k < 16; ++k)
+		r.step({});
+	PT_CHECK(r.state.z == 24 && r.state.motion == Motion::Hop && sim::load(sim::save(r.state)) == r.state);
+	r.step({});
+	PT_CHECK(r.state.z == 25 && r.state.motion == Motion::Stand && r.state.ride == sim::Ride::Surf);
+	r.step({});  // the pad is read on even frames
+	PT_CHECK(r.hold(down) == 8 && r.state.z == 26);
+	PT_CHECK(r.hold({0, 1, true}) == 8 && r.state.z == 27);
+	PT_CHECK(r.hold(down) == 16 && r.state.z == 28 && r.state.ride == sim::Ride::Surf);
+	r.step({});
+	PT_CHECK(r.state.ride == sim::Ride::Walk);
+}
+
 int main() {
+	surfing();
 	doors();
 	saveAndLoad();
 	turnsThenWalks();

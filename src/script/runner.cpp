@@ -277,6 +277,18 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 	if (state.cutIn && state.cutIn->elapsed >= cutInFrames) {
 		state.cutIn.reset();
 	}
+	if (state.mount) {
+		Mount &m = *state.mount;
+		if (++m.elapsed == mountCutInFrame) {
+			state.cutIn = CutIn{m.slot, m.species, 0};
+		}
+		if (m.elapsed == mountRideFrame) {
+			state.surfAsked = true;
+		}
+		if (m.elapsed >= mountFrames) {
+			state.mount.reset();
+		}
+	}
 	if (state.breakEffect && ++state.breakEffect->elapsed >= breakFrames) {
 		const std::uint16_t done = state.breakEffect->variable;
 		state.breakEffect.reset();
