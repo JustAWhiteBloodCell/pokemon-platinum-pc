@@ -291,6 +291,10 @@ void trainers() {
 	auto party = battle::trainerParty(1, w.battle);
 	PT_CHECK(party && s.battle->battlers[1] == party->front() && s.battle->kind == battle::Kind::Trainer);
 	PT_CHECK(s.battle->aiFlags == 1 && !s.battle->criticals && !s.battleSeed && s.field == before.field);
+	if (party) {
+		const std::uint16_t sp = party->front().species;
+		PT_CHECK((s.dexSeen[(sp - 1u) / 8] >> ((sp - 1u) % 8) & 1) == 1 && s.dexCaught == before.dexCaught);
+	}
 	PT_CHECK(!wild::beginTrainer(s, w, {.enemy1 = 1}));
 	std::uint32_t prize = 0;
 	for (int i = 0; i < 20 && s.battle; ++i) {
@@ -449,7 +453,8 @@ void catching() {
 	         master.caught[0].personality == foe.personality && master.caught[0].terrain == 2 &&
 	         master.caught[0].level == foe.level && master.caught[0].place == s.battlePlace);
 	const auto bit = [&](const wild::DexBits &bits) { return bits[(foe.species - 1u) / 8] >> ((foe.species - 1u) % 8) & 1; };
-	PT_CHECK(bit(master.dexCaught) == 1 && bit(master.dexSeen) == 1 && bit(s.dexCaught) == 0);
+	PT_CHECK(bit(master.dexCaught) == 1 && bit(master.dexSeen) == 1 && bit(s.dexCaught) == 0 && bit(s.dexSeen) == 1);
+	PT_CHECK(bit(before.dexSeen) == 1);  // seen as the battle began, caught or not
 	const Battler &got = master.party[1];
 	PT_CHECK(got.species == foe.species && got.hp == foe.hp && got.pp == foe.pp && got.trainerId == 0xC8CE7175);
 	PT_CHECK(got.experience == w.battle.growth[0][foe.level] && got.level == foe.level);

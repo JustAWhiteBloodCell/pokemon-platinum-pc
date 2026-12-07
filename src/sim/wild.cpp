@@ -165,6 +165,17 @@ Result<World> readWorld(const rom::Image &image) {
 	return world;
 }
 
+namespace {
+
+// Species' bit in a Pokédex bitfield (saves.md); species past the bits are left alone.
+void markDex(DexBits &bits, std::uint16_t species) {
+	if (species != 0 && species <= bits.size() * 8) {
+		bits[(species - 1u) / 8] = static_cast<std::uint8_t>(bits[(species - 1u) / 8] | 1u << ((species - 1u) % 8));
+	}
+}
+
+}  // namespace
+
 Result<bool> arrive(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour, std::uint8_t hour) {
 	if (state.battle) {
 		return fail("wild: the field stepped during a battle");
@@ -211,6 +222,7 @@ Result<bool> arrive(State &state, const World &world, std::uint16_t zone, std::u
 	next.battleSeed.reset();
 	// Wild battles draw for critical hits (battle.md, A whole turn; O38).
 	next.battle = battle::begin(battle::Kind::Wild, *player, *enemy, seed, true);
+	markDex(next.dexSeen, enemy->species);  // the battle's copy goes back to the save at its end (saves.md, Pokédex)
 	next.battlePlace = zone < world.zonePlaces.size() ? world.zonePlaces[zone] : 0;
 	// Grass gives terrain 2 (saves.md, A caught Pokémon's entry); other tiles' is not measured.
 	next.battleTerrain = behaviour == 2 || behaviour == 3 ? std::optional<std::uint8_t>{2} : std::nullopt;
@@ -253,6 +265,7 @@ Result<void> beginTrainer(State &state, const World &world, const TrainerStart &
 	const std::uint32_t seed = next.battleSeed.value_or(next.field.state);
 	next.battleSeed.reset();
 	next.battle = battle::begin(battle::Kind::Trainer, *player, party->front(), seed, false);
+	markDex(next.dexSeen, party->front().species);
 	next.battle->aiFlags = trainer.aiFlags;
 	setReserves(*next.battle, *party);
 	next.fighting = *fighter;
@@ -349,11 +362,8 @@ Result<void> catchInto(State &state, const World &world, const battle::Battler &
 	member.effort = {};
 	member.nickname = {};
 	state.caught.push_back({foe.personality, ball, state.battlePlace, state.battleTerrain, foe.level});
-	for (DexBits *bits : {&state.dexCaught, &state.dexSeen}) {
-		if (foe.species <= bits->size() * 8) {
-			(*bits)[(foe.species - 1u) / 8] = static_cast<std::uint8_t>((*bits)[(foe.species - 1u) / 8] | 1u << ((foe.species - 1u) % 8));
-		}
-	}
+	markDex(state.dexCaught, foe.species);
+	markDex(state.dexSeen, foe.species);
 	if (!slot) {
 		state.party.push_back(member);
 		return {};
@@ -449,6 +459,7 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 	}
 	if (turn->enemySwitched) {
 		next.enemyMember = *turn->enemySwitched;
+		markDex(next.dexSeen, b.battlers[1].species);
 		next.participants = static_cast<std::uint8_t>(1u << next.fighting);
 	}
 	if (!b.over) {
@@ -512,6 +523,7 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 			fighter->stages = b.battlers[0].stages;
 			b.battlers[0] = *fighter;
 			next.enemyMember = *member;
+			markDex(next.dexSeen, b.battlers[1].species);
 			next.participants = static_cast<std::uint8_t>(1u << next.fighting);
 			next.battle = std::move(b);
 			state = std::move(next);

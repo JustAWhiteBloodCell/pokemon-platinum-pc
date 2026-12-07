@@ -75,7 +75,7 @@ flags are byte for byte the same. So the script runner's block at RAM 0x0227EF5C
 | 0x27E8 | 16 | The rival's name, codes as the player's | `confirmed`: written in the save, the same codes are at RAM 0x02280998 after Continue (r2); written there before the first rival battle, the battle opens with a three-character name, seven in the control (r1) |
 | 0x1328 | 4 | 0xBEEFCAFE, the Pokédex's mark | `likely`: in RAM (0x0227F4D8, c1) |
 | 0x132C | 0x40 | The Pokédex's caught bits: species *n* at bit (*n* - 1) mod 8 of byte (*n* - 1) / 8 | `confirmed` in RAM: Starly's (396) bit went from 0 to 1 when it was caught, after the throw and before any save (c1) |
-| 0x136C | 0x40 | The seen bits, the same way | `confirmed` in RAM as the caught bits (c1). The explainer reads that a wild Pokémon's appearance sets it, but in c2, with the bit cleared before the encounter, it stayed clear through the battle's start and the throw, and was set with the caught bit at the catch: when an uncaught Pokémon is marked seen is not known |
+| 0x136C | 0x40 | The seen bits, the same way | `confirmed` in RAM: a wild Pokémon met and not caught is marked seen when the battle ends (s1, below), and a caught one with its caught bit (c1, c2) |
 | 0x0E20, 0x0E40, 0x1830, 0x61B0 | | Each went up by one with the one step | `guess`: step counters |
 
 ### The bag
@@ -188,6 +188,14 @@ entry where the terrain is not known.
 The battle values from +0x14 to the end (0x50 bytes: an empty mail and the seal places) are byte for byte those of
 the save's own Pokémon.
 
+**When the Pokédex changes.** The battle marks a Pokémon seen as it comes out and caught at the catch, in its own copy
+of the Pokédex, which goes back over block 0's when the battle ends, whatever the outcome (the explainer's reading).
+Run s1 (`.harness/work/seen0.py`): Starly's seen bit cleared in RAM before the encounter, the battle fought and won
+without a catch; the bit at 0x0227F51C stayed 0 for the first two turns and was 1 once the battle had ended, the
+caught bit still 0. In c2 both bits went from 0 to 1 together after the catch. The engine marks the species seen as
+it comes out (wild or a trainer's, the trainer's not run) and caught at the catch; it cannot be saved mid-battle, so
+the time of the mark does not show.
+
 ## Boxes
 
 Block 1 holds the PC's boxes. In RAM it sits at 0x0228B0DC, right after block 0's copy (0x0227E1B0 + 0xCF2C), as
@@ -298,7 +306,7 @@ player's clock.
 ## Next
 
 1. A second save of the same game made in the game, to see the halves alternate and the footer's first word grow.
-2. The terrain of tiles other than grass, and when a Pokémon that is not caught is marked seen.
+2. The terrain of tiles other than grass.
 3. Counting play time in play.
 
 ## The reader
