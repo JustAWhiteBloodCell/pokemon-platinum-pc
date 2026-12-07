@@ -1,5 +1,5 @@
 """The choice menu, commands 64-67 (game-scripts.md, Choice menus), from the house state of script_commands.py: as
-the mother's 73 starts, her script after 73 is rewritten to `64 x y cursor cancel 0x8004` (or 65), `66 entry value`
+the test-bed script's 73 starts, the test-bed script after 73 is rewritten to `64 x y cursor cancel 0x8004` (or 65), `66 entry value`
 for each option, `67`, and a cry of 0x8004, so the cry's argument is the answer. Keys are held 2 frames each at the
 frames given, counted from 67's frame. Checked, each from a fresh load:
 - 64 writes 0xEEEE to the variable (a cry of 0x8004 right after it gives 0xEEEE);

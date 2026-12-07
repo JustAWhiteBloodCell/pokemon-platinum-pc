@@ -1,5 +1,5 @@
 """Command 48, a wait for A or B (game-scripts.md, Command 48), from the house state of script_commands.py: as the
-mother's 73 starts, her script after 73 is rewritten to `48` (or `49`, for comparison) and a cry, and a key is held
+test-bed script's 73 starts, the test-bed script after 73 is rewritten to `48` (or `49`, for comparison) and a cry, and a key is held
 from frame 30 for 4 frames. Checked, each from a fresh load:
 - with no key, 48 holds the script for 200 frames;
 - A and B end it, the cry coming as many frames after the press as 49's does after A; B ends 49 too, as soon;

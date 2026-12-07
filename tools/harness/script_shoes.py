@@ -1,5 +1,5 @@
 """Commands 346 and 345, the running shoes (game-scripts.md, Commands 345 and 346), from the house state of
-script_commands.py: as the mother's 73 starts, her script after 73 is rewritten to the case's commands, `345 0x8004`,
+script_commands.py: as the test-bed script's 73 starts, the test-bed script after 73 is rewritten to the case's commands, `345 0x8004`,
 `38 0x8004 16`, a cry of 0x8004 and the end; after the script the player holds B and left, and the frame at which
 the player is two tiles left is counted (a walk takes 16 frames a tile, a run 8). Save
 section 6 lies as in script_slots.py. Checked, each from a fresh load:

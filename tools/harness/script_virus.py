@@ -1,7 +1,7 @@
 """Command 281, whether a party slot has a non-zero byte at +0x82 (game-scripts.md, Command 281), and command 354,
-which clears flag 0x961 (game-scripts.md, Command 354), from the house state of script_commands.py: as the mother's
+which clears flag 0x961 (game-scripts.md, Command 354), from the house state of script_commands.py: as the test-bed script's
 73 starts, a party is written to save section 2 as in script_fit.py (each slot with PID 0 and u16 +4 bit 0 set, read
-unencrypted; the egg bit is bit 30 of the word at +0x38, the HP the u16 at +0x8E) and flags set, and her script after
+unencrypted; the egg bit is bit 30 of the word at +0x38, the HP the u16 at +0x8E) and flags set, and the test-bed script after
 73 rewritten to the case's commands and a cry. Flag n is bit n % 8 of the byte at block 0 + 0x240 + n / 8. Checked,
 each from a fresh load:
 - 281 into a variable set to 0x77 first: no slot marked gives 0; slot 0 or slot 2 of three with +0x82 = 1 gives 1;

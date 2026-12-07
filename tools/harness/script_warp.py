@@ -1,5 +1,5 @@
 """Command 190, a warp to a tile of a zone (game-scripts.md, Command 190), from the house state of script_commands.py:
-as the mother's 73 starts, her script after 73 is rewritten to `190 zone unused x z facing` and a cry. The field
+as the test-bed script's 73 starts, the test-bed script after 73 is rewritten to `190 zone unused x z facing` and a cry. The field
 system is at script context +0x80, its location record at +0x1C (+0 the zone, +8 tile x, +0xC tile z). Checked, each
 from a fresh load, as the cry comes:
 - to the zone her house's warp 0 leads to (read from the event data), tile (5, 6), facing 3: the location record

@@ -1,5 +1,5 @@
 """Command 220, the rival's starter's name (game-scripts.md, Command 220), from the house state of script_commands.py:
-as the mother's 73 starts, her script after 73 is rewritten to `40 0x4030 v`, `220 2`, a cry and 2. The routine that
+as the test-bed script's 73 starts, the test-bed script after 73 is rewritten to `40 0x4030 v`, `220 2`, a cry and 2. The routine that
 puts a string in a message buffer (PUT, as in script_othername.py) is watched, and the string compared with the
 entries of message bank 412 of pl_msg.narc, the species' names (entry n is species n). Checked, each from a fresh
 load: with 0x4030 at 387, buffer 2 gets entry 390; at 390, entry 393; at 393 and at 5, entry 387; each in the script's

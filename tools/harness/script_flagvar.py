@@ -1,5 +1,5 @@
 """Command 34, setting the flag a variable names (game-scripts.md, Variables and flags), from the house state of
-script_commands.py: as the mother's 73 starts, her script after 73 is rewritten to `40 0x8005 n`, `34 0x8005`, then a
+script_commands.py: as the test-bed script's 73 starts, the test-bed script after 73 is rewritten to `40 0x8005 n`, `34 0x8005`, then a
 cry. Checked, each from a fresh load, against the save's flag bytes (block + 0x240, 0x16C bytes) and the 8 bytes of
 temporary flags at 0x021C07F4:
 - n 1000 sets flag 1000 and nothing else of either;

@@ -1,6 +1,6 @@
 """Command 787, a check of the heaps' free space with nothing to see (game-scripts.md, Command 787), from the house
-state of script_commands.py: as the mother's 73 starts, the words at 0x021C07E0 + 4, + 8 and + 0xC are set to
-0x11111111 and her script after 73 rewritten to the case's commands and a cry. Checked, each from a fresh load:
+state of script_commands.py: as the test-bed script's 73 starts, the words at 0x021C07E0 + 4, + 8 and + 0xC are set to
+0x11111111 and the test-bed script after 73 rewritten to the case's commands and a cry. Checked, each from a fresh load:
 - `787 0`: at the cry the three words are no longer 0x11111111, and the first 0x400 bytes of block 0 (the flags at + 0x240) are unchanged;
 - `787 0` then `787 1` and `787 0x8004` (0x8004 at 1): the script runs on to the cry in the same frame, and both screens
   are the same as after `787 0` alone, about 60 frames after the cry;

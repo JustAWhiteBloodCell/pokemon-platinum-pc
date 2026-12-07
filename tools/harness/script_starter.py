@@ -1,5 +1,5 @@
 """Commands 180 and 181, the starter screen (game-scripts.md, Commands 180 and 181), from the house state of
-script_commands.py: as the mother's 73 starts, her script after 73 is rewritten to `180`, `181`, a cry of 0x4030
+script_commands.py: as the test-bed script's 73 starts, the test-bed script after 73 is rewritten to `180`, `181`, a cry of 0x4030
 (76 0x4030 0) and 2. From frame 100 A is pressed for 4 frames in every 40 until the cry, which takes the screen to
 its close with the cursor on the first case. As the screen closes it maps its cursor to a species with the routine
 PICK (the explainer's pointer, overlay 78); the case sets that routine's argument, r0, to `cursor`. Checked, each

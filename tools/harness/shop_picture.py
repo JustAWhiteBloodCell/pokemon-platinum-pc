@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Checks the engine's picture of the mart (docs/design/shop-screen.md, The picture) against the game's. From the house
-state of script_commands.py, the mother's script is rewritten to open list 8 (as script_shop.py), with the money set to
+state of script_commands.py, the test-bed script is rewritten to open list 8 (as script_shop.py), with the money set to
 MONEY. Then KEYS (letters: a, b, u for Up, d for Down, r, l, each pressed with 20 frames after; a dot waits 30), and the upper screen
 taken 40 frames after the last. Every pixel of the engine's picture (pt_menu --shop ... --money MONEY) that is not
 magenta must equal the game's at 5 bits a colour, but for the boxes SKIP=X0,Y0,X1,Y1 (repeatable). DIFF.ppm, if given,

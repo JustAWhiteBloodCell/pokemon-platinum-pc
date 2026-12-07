@@ -154,16 +154,16 @@ def battle(d: Driver) -> None:
 	d.walk("right", 1)
 	d.wait(120)
 	d.expect((10, 3), "downstairs")
-	d.walk("down", 1)                   # the mother calls
+	d.walk("down", 1)                   # the player's mother calls
 	d.press("b", times=20)
 	d.walk("down", 7, (10, 10))
 	d.walk("left", 4, (6, 10))
-	d.walk("down", 1)                   # the mother again, at the door
+	d.walk("down", 1)                   # the player's mother again, at the door
 	d.press("b", times=20)
 	d.walk("down", 1)
 	d.wait(120)
 	d.expect((116, 886), "outside")
-	# The way north is closed until the friend's house is visited.
+	# The way north is closed until the rival's house is visited.
 	d.walk("down", 1, (116, 887))
 	d.walk("left", 3, (113, 887))
 	d.walk("up", 10, (113, 877))
@@ -173,7 +173,7 @@ def battle(d: Driver) -> None:
 	d.expect((105, 877), "after the collision")
 	d.walk("up", 2)
 	d.wait(120)
-	d.expect((6, 10), "in the friend's house")
+	d.expect((6, 10), "in the rival's house")
 	d.walk("left", 4, (2, 10))
 	d.walk("up", 7, (2, 3))
 	d.walk("right", 1)                  # the stairs
@@ -189,7 +189,7 @@ def battle(d: Driver) -> None:
 	d.walk("right", 4, (6, 10))
 	d.walk("down", 1)
 	d.wait(120)
-	d.expect((105, 876), "out of the friend's house")
+	d.expect((105, 876), "out of the rival's house")
 	d.walk("down", 1, (105, 877))
 	d.walk("right", 8, (113, 877))
 	d.walk("up", 20)                    # onto Route 201: the friend, the professor, a choice of Pokémon
@@ -213,7 +213,7 @@ def grass(d: Driver) -> None:
 	d.press("b", times=90)
 	if d.tile()[0] >= 100:
 		raise RuntimeError(f"won the first battle (at {d.tile()}): this script knows only the way after losing it")
-	# Lost: the player wakes at home; the mother's lines, then out.
+	# Lost: the player wakes at home; the test-bed person's lines, then out.
 	d.talk_then_walk("b", "down")
 	d.walk("down", 1, (6, 10))
 	d.walk("down", 1)

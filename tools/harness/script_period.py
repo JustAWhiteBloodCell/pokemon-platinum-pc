@@ -1,6 +1,6 @@
 """Command 438, the time of day into a variable (game-scripts.md, Command 438), from the house state of
-script_commands.py: as the mother's 73 starts, the hour (save section 0 + 0x24; section 0 lies at the save, block 0 -
-0x14, + 0x14 + the word at save + 0x2002C) is set and her script after 73 rewritten to `438 0x8004` and a cry of
+script_commands.py: as the test-bed script's 73 starts, the hour (save section 0 + 0x24; section 0 lies at the save, block 0 -
+0x14, + 0x14 + the word at save + 0x2002C) is set and the test-bed script after 73 rewritten to `438 0x8004` and a cry of
 0x8004, so the cry's argument is the period. Checked, each from a fresh load:
 - hours 0-23 give 4 for 0-3, 0 for 4-9, 1 for 10-16, 2 for 17-19 and 3 for 20-23;
 - the cry comes in 438's frame.

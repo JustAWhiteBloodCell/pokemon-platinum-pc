@@ -1,5 +1,5 @@
 """Commands 84 and 85, a fade of the current music's volume and a wait for it (game-scripts.md, Commands 84 and 85),
-from the house state of script_commands.py: as the mother's 73 starts, her script after 73 is rewritten to the case's
+from the house state of script_commands.py: as the test-bed script's 73 starts, the test-bed script after 73 is rewritten to the case's
 commands and a cry. Each frame the current music (u16 at 0x021BEB04), the fade countdown (u32 at 0x021BEAF8) and the
 mode word (0x02101DF0) are read. Checked, each from a fresh load:
 - `84 0 F` for F 1, 2, 3 and 30: the countdown is F at the end of 84's frame and falls by 1 on each odd frame after

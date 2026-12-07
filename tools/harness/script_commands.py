@@ -2,7 +2,7 @@
 """Confirms the meanings of script commands by changing memory and seeing the predicted effect
 (docs/re/game-scripts.md, Variables and flags; Commands confirmed).
 
-The script: the friend's mother's, in the friend's house (field_timing.py makes that state), started by walking to the
+The script: the rival's mother's, in the rival's house (field_timing.py makes that state), started by walking to the
 tile below her and pressing A. It opens with command 73 (operand 1500), then tests flag 0x90 (32, then 28 on equal),
 compares variable 0x4095 with 1 (17, then 28 on greater or equal), and tests flags 0x6E and 0xEA, the second leading
 to command 30 on flag 0x6E. Each case changes one thing and checks what the game's own routines are called with:
@@ -16,55 +16,55 @@ to command 30 on flag 0x6E. Each case changes one thing and checks what the game
   pressed: 49 waits for the press. The flag words of the player's record and hers are logged at each, for bit 0x40;
 - the box and those words with 52, or 97, replaced by an end in the script's copy in RAM: 52 closes the box, 97
   clears bit 0x40, and the player walks afterwards either way;
-- 75 and 76 written into her script in RAM right after her 73 (in place of 96 and 104): the frame the next flag
+- 75 and 76 written into the test-bed script in RAM right after its 73 (in place of 96 and 104): the frame the next flag
   test comes with 75 waiting on the sound 73 started, on another number, or after 73 played 0; and what the cry
   routine (0x02005844) is given by 76;
 - the gender byte of the player's profile (0x0227E230) flipped before talking: what 333 leaves for her compares and
   which message she shows; the player's name (the profile's start, 0x0227E218) changed, with 205's buffer as found
   and moved to 3: whether the drawn box follows the name; the same for 206 and the name at block 0 + 0x27E8, with
   206's buffer as found (1) and moved to 3;
-- 228 written after her 73, then 76 on the same variable: what the cry routine is given, with the started script's
+- 228 written after its 73, then 76 on the same variable: what the cry routine is given, with the started script's
   number in the event's environment (0x022A64E0 in this state, the u16 at +0x0A) as found and changed as 228 starts;
-- 20 1 written after her 73, then 76 25: the called script (her own again) is moved, at its 73, to a stub that cries
+- 20 1 written after its 73, then 76 25: the called script (her own again) is moved, at its 73, to a stub that cries
   54 and runs 21 (or not, or after a press of A): the order of the cries, the frames of 21 and of the caller's cry,
   and the environment's bytes +0x07 and +0x09;
-- 685 written after her 73 with her local id (her record's +0x08, 0) and then 76 on its result: her record's word
+- 685 written after its 73 with her local id (her record's +0x08, 0) and then 76 on its result: her record's word
   +0x14 set to 51 or 7 first, given directly or through a variable, with bit 0x02000000 set in her flag word, an id
   no one has, and the player's 255;
-- 233 written after her 73, then 76 on its result, with the event's number set as 233 starts to name trainers whose
+- 233 written after its 73, then 76 on its result, with the event's number set as 233 starts to name trainers whose
   record (trdata.narc, read from the ROM here) has a zero or a non-zero word at +0x10, through either base;
-- 234 written after her 73 with trainers of four classes, given directly or through a variable: what the music routine
+- 234 written after its 73 with trainers of four classes, given directly or through a variable: what the music routine
   (0x02004950) is given, against the class's entry in the table of (class, music) pairs at 0x020EC3E0, with the
   entry's music changed, and with its class changed so that no entry matches;
-- 238 written after her 73, then 76 on its result: as found (no Pokémon) and with the routine that counts the party's
+- 238 written after its 73, then 76 on its result: as found (no Pokémon) and with the routine that counts the party's
   Pokémon able to fight (0x02054A10) replaced by one that returns 0, 1, 2, 3 or 6;
-- 229, 672 and 239 written after her 73 with chosen trainers, given directly or through a variable: the battle
+- 229, 672 and 239 written after its 73 with chosen trainers, given directly or through a variable: the battle
   parameter block (the first argument of the trainer loader, 0x02079170) as it is loaded: its type word and the
   trainers at +0x1C, +0x20 and +0x24; and whether a cry written after 229 is heard;
-- 236 and 237 written after her 73, then 76 on their result, with the environment's word +0x0C set to 0-5 as they
+- 236 and 237 written after its 73, then 76 on their result, with the environment's word +0x0C set to 0-5 as they
   start;
-- the environment's byte +0x08 as her script's 44 starts and after 400 frames (waiting at 49), and with 51 written
-  after her 73 (then a cry, to see that the script goes on), and 52 after 51;
-- 231 and 232 written after her 73, then 76 on each of their three variables, with the event's number set as they
+- the environment's byte +0x08 as the test-bed script's 44 starts and after 400 frames (waiting at 49), and with 51 written
+  after its 73 (then a cry, to see that the script goes on), and 52 after 51;
+- 231 and 232 written after its 73, then 76 on each of their three variables, with the event's number set as they
   start to a single trainer and a double one, through either base;
-- 51 and 230 written after her 73 with trainers and message kinds given directly or through a variable: the string
+- 51 and 230 written after its 73 with trainers and message kinds given directly or through a variable: the string
   that the trainer-message routine (0x020792F8) fills (its third argument), against the entry of pl_msg bank 0x269
   that trtblofs.narc and trtbl.narc give for that trainer and kind, read from the ROM here;
-- 54, then 56 with requests and 57, written after her 73, then a cry: the frames of each and of the cry, and the
+- 54, then 56 with requests and 57, written after its 73, then a cry: the frames of each and of the cry, and the
   board's request byte (+0x13 of the board the routine at 0x021E1B40 is given), with messages and styles changed, the
   request marked served as 57 starts, and kept posted;
-- 523 written after her 73, then a cry: her record's movement word (+0x14) and +0x30 after it, with her facing set to
+- 523 written after its 73, then a cry: her record's movement word (+0x14) and +0x30 after it, with her facing set to
   0-3 as it starts, and with the environment's pointer to the person talked to (+0x2C) cleared;
-- a sign built and opened, then 59 or 58 writing a saved variable, then a cry, after her 73: the frames from a key's
+- a sign built and opened, then 59 or 58 writing a saved variable, then a cry, after its 73: the frames from a key's
   press to the cry, the variable, the player's facing and the board's bytes, for A, B, each direction, two at once, X
   and no key;
-- 62 writing a saved variable, then a cry, after her 73, with keys pressed in turn: the frames from the last press to
+- 62 writing a saved variable, then a cry, after its 73, with keys pressed in turn: the frames from the last press to
   the cry, and the variable;
-- 105 writing two saved variables after her 73, with the player's record +0x64 and +0x6C changed as it starts;
+- 105 writing two saved variables after its 73, with the player's record +0x64 and +0x6C changed as it starts;
 - 44 with her message 11, then 53 or 52, then a cry: the window flag and the box's tiles on background 3;
-- 188 with its operands changed, then 189, then a cry, after her 73 (and each alone): the frames of each and of the cry,
+- 188 with its operands changed, then 189, then a cry, after its 73 (and each alone): the frames of each and of the cry,
   how long the fade's busy word stays set, and the master brightness at the end;
-- 3 counting a saved variable down from 1, 2, 10 and 30, then a cry, after her 73, and with the variable written on the
+- 3 counting a saved variable down from 1, 2, 10 and 30, then a cry, after its 73, and with the variable written on the
   fifth frame: the variable each frame and the cry's frame.
 
 Runs without the JIT (exec hooks need the interpreter), so the house state is loaded into that mode; every case starts
@@ -92,7 +92,7 @@ BACKGROUND_FLAGS = {0x961, 0x962, 0x967, 0x96D, 0x979}
 BACKGROUND_VARIABLES = {0x4033, 0x4034, 0x403A, 0x404A}
 TO_HER = "none:4,left:24,none:10,up:60,none:10"
 TALK = "a:4,none:60"
-# The people's records follow the player's, 0x128 bytes each: the mother is the zone's person 0, so the next record.
+# The people's records follow the player's, 0x128 bytes each: the test-bed person is the zone's person 0, so the next record.
 # A record's flag word is at +0, its facing at +0x28, its tile x and z at +0x58 and +0x60.
 PLAYER_RECORD, HER_RECORD = 0x022A1A18, 0x022A1B40
 PLAYER, HER = PLAYER_RECORD + 0x28, HER_RECORD + 0x28
@@ -204,7 +204,7 @@ def gendered(nds: Nds, before=None, buffer=None, command=205) -> tuple[list[tupl
 
 
 def patched(nds: Nds, patch: bytes, sound=None, before=None) -> list[tuple]:
-    """Talks to her with `patch` written over her script right after 73's operand (and 73's operand set to `sound`),
+    """Talks to her with `patch` written over the test-bed script right after 73's operand (and 73's operand set to `sound`),
     as 73's handler starts. A is held for 4 frames, then 400 frames run one by one. Returns, by frame: 75 starting, the
     script's flag tests, and the cry routine's two arguments."""
     nds.load(str(HOUSE))
@@ -239,7 +239,7 @@ ENVIRONMENT = 0x022A64E0
 
 
 def numbered(nds: Nds, number=None) -> tuple[int, list[int]]:
-    """228 into 0x8004 then 76 on 0x8004, written after her 73: the environment's started script number as 228 starts
+    """228 into 0x8004 then 76 on 0x8004, written after its 73: the environment's started script number as 228 starts
     (set to `number` first, if given) and what the cry routine is then given."""
     seen = []
 
@@ -255,7 +255,7 @@ def numbered(nds: Nds, number=None) -> tuple[int, list[int]]:
 
 
 def called(nds: Nds, stub: bytes, press=None) -> tuple[list[tuple], int]:
-    """20 1 then 76 25 written after her 73; the called context, at its own 73, is sent to `stub` (written further
+    """20 1 then 76 25 written after its 73; the called context, at its own 73, is sent to `stub` (written further
     on). A is pressed for 4 frames at frame `press`, if given. Returns, by frame, 20, 21 and the cries with the
     environment's bytes +0x07 and +0x09 as each starts, and +0x07 at the end."""
     nds.load(str(HOUSE))
@@ -311,7 +311,7 @@ def trainer_kinds(rom_path: str) -> list[int]:
 
 
 def doubled(nds: Nds, number: int) -> list[int]:
-    """233 0x8004 then 76 0x8004 written after her 73, with the event's number set to `number` as 233 starts."""
+    """233 0x8004 then 76 0x8004 written after its 73, with the event's number set to `number` as 233 starts."""
     nds.hook("exec", handler(nds, 233), lambda a, n: nds.w16(ENVIRONMENT + 0x0A, number))
     log = patched(nds, words(233, 0x8004, 76, 0x8004, 0, 2))
     nds.hook("exec", handler(nds, 233), None)
@@ -322,7 +322,7 @@ MUSIC, MUSIC_TABLE, MUSIC_PAIRS, FIGHTERS = 0x02004950, 0x020EC3E0, 79, 0x02054A
 
 
 def music(nds: Nds, patch: bytes, before=None) -> list[int]:
-    """`patch` (with a 234) written after her 73: what the music routine is given."""
+    """`patch` (with a 234) written after its 73: what the music routine is given."""
     calls = []
     nds.hook("exec", MUSIC, lambda a, n: calls.append(nds.register("r0")))
     patched(nds, patch, before=before)
@@ -344,7 +344,7 @@ TRAINER_LOADER = 0x02079170
 
 
 def battle(nds: Nds, patch: bytes) -> list[tuple]:
-    """`patch` (with a battle start) written after her 73: the parameter block's type word and trainers at +0x1C,
+    """`patch` (with a battle start) written after its 73: the parameter block's type word and trainers at +0x1C,
     +0x20, +0x24 as the trainer loader starts, and the cries heard."""
     seen = []
 
@@ -359,7 +359,7 @@ def battle(nds: Nds, patch: bytes) -> list[tuple]:
 
 
 def outcome(nds: Nds, command: int, result: int) -> list[int]:
-    """`command` 0x8004 then 76 0x8004 after her 73, with the environment's word +0x0C set to `result` first."""
+    """`command` 0x8004 then 76 0x8004 after its 73, with the environment's word +0x0C set to `result` first."""
     nds.hook("exec", handler(nds, command), lambda a, n: nds.w32(ENVIRONMENT + 0x0C, result))
     log = patched(nds, words(command, 0x8004, 76, 0x8004, 0, 2))
     nds.hook("exec", handler(nds, command), None)
@@ -371,7 +371,7 @@ TRAINER_TEXT, TRAINER_BANK = 0x020792F8, 0x269
 
 def window(nds: Nds, patch: bytes | None) -> tuple[list, int, list]:
     """The environment's +0x08 as 44, 49, 51 and 52 start, after 400 frames, and the cries, with `patch` written after
-    her 73 (none: her script as it is)."""
+    its 73 (none: the test-bed script as it is)."""
     seen = []
     hooks = {handler(nds, c): (lambda a, n, c=c: seen.append((c, nds.u8(ENVIRONMENT + 8)))) for c in (44, 49, 51, 52)}
     for a, f in hooks.items():
@@ -409,7 +409,7 @@ def trainer_line(rom_path: str, trainer: int, kind: int) -> int | None:
 
 
 def trainer_text(nds: Nds, patch: bytes) -> list[int]:
-    """`patch` (with a 230) after her 73: the code words of the string the trainer-message routine fills."""
+    """`patch` (with a 230) after its 73: the code words of the string the trainer-message routine fills."""
     out = []
     nds.hook("exec", TRAINER_TEXT, lambda a, n: out.append(nds.register("r2")))
     patched(nds, patch)
@@ -424,7 +424,7 @@ BOARD_REQUEST = 0x021E1B40
 
 
 def board(nds: Nds, patch: bytes, served=None, posted=None) -> tuple[list, list]:
-    """`patch` after her 73, frame by frame for 90 frames: when 54, 56, 57 and the cry run, and each change of the
+    """`patch` after its 73, frame by frame for 90 frames: when 54, 56, 57 and the cry run, and each change of the
     board's bytes +0x10-0x13. `served` is written to the request byte as 57 starts; `posted` from frame 11 on."""
     nds.load(str(HOUSE))
     keys(nds, TO_HER)
@@ -464,7 +464,7 @@ def board(nds: Nds, patch: bytes, served=None, posted=None) -> tuple[list, list]
 
 
 def settled(nds: Nds, facing=None, talked=None, command=523) -> tuple[int, int, list]:
-    """`command` (523, or 0 for none) then 76 25 after her 73: her movement word and +0x30 after it, and the cries.
+    """`command` (523, or 0 for none) then 76 25 after its 73: her movement word and +0x30 after it, and the cries.
     `facing` is written to her record and `talked` to the environment's pointer to the person talked to as 523
     starts."""
     def on523(addr, size):
@@ -484,7 +484,7 @@ LEFT_SIGN = 0x4080
 
 def left_sign(nds: Nds, wait: bytes, key: str | None, at=30) -> tuple:
     """A sign built and opened (54, 56 3, 57), then `wait` (58 or 59 with its operands, writing LEFT_SIGN), then a
-    cry, after her 73. `key` is held for 2 frames from `at` frames after the wait starts. Returns the frames from the
+    cry, after its 73. `key` is held for 2 frames from `at` frames after the wait starts. Returns the frames from the
     key's press to the cry (None for no cry in 300 frames), the variable, the player's facing at the cry, and whether
     the board's bytes +0x10-0x13 stayed as they were when the wait started."""
     nds.load(str(HOUSE))
@@ -527,7 +527,7 @@ def left_sign(nds: Nds, wait: bytes, key: str | None, at=30) -> tuple:
 
 
 def answered(nds: Nds, presses: list[str], gap=12) -> tuple:
-    """62 writing LEFT_SIGN, then a cry, after her 73. Each key of `presses` is held for 2 frames, `gap` frames apart,
+    """62 writing LEFT_SIGN, then a cry, after its 73. Each key of `presses` is held for 2 frames, `gap` frames apart,
     from 30 frames after 62 starts. Returns the frames from the last press to the cry (None for no cry 300 frames
     after it) and the variable."""
     nds.load(str(HOUSE))
@@ -564,7 +564,7 @@ def answered(nds: Nds, presses: list[str], gap=12) -> tuple:
 
 
 def player_tile(nds: Nds, at=None) -> tuple[list, int, int]:
-    """105 writing LEFT_SIGN and the next variable, then a cry, after her 73: the player's record at +0x58, +0x60,
+    """105 writing LEFT_SIGN and the next variable, then a cry, after its 73: the player's record at +0x58, +0x60,
     +0x64, +0x6C as 105 starts, and the two variables. `at` (x, z) is written to +0x64 and +0x6C as it starts."""
     seen = []
 
@@ -588,7 +588,7 @@ def box_tiles(nds: Nds) -> int:
 
 
 def closed(nds: Nds, command: int) -> tuple[list, int, int, list]:
-    """44 with her message 11, then `command` (52 or 53), then a cry, after her 73: the environment's +0x08 and the
+    """44 with her message 11, then `command` (52 or 53), then a cry, after its 73: the environment's +0x08 and the
     box's tiles as each of them starts, and both 400 frames on, and the cries."""
     seen = []
     hooks = {handler(nds, c): (lambda a, n, c=c: seen.append((c, nds.u8(ENVIRONMENT + 8), box_tiles(nds))))
@@ -602,7 +602,7 @@ def closed(nds: Nds, command: int) -> tuple[list, int, int, list]:
 
 
 def counted(nds: Nds, frames: int, cut=None) -> tuple[int | None, list[int]]:
-    """3 counting LEFT_SIGN down from `frames`, then a cry, after her 73: the frames from 3 to the cry, and the
+    """3 counting LEFT_SIGN down from `frames`, then a cry, after its 73: the frames from 3 to the cry, and the
     variable after each frame up to it. `cut` (frame, value) writes the variable on that frame after 3."""
     nds.load(str(HOUSE))
     keys(nds, TO_HER)
@@ -637,7 +637,7 @@ FADE_BUSY = 0x021BF5B4 + 0xC
 
 
 def fade(nds: Nds, patch: bytes) -> tuple[dict, int | None, int]:
-    """`patch` (188 and 189, or one of them, then a cry) after her 73: the frames of 189 and the cry after the first of
+    """`patch` (188 and 189, or one of them, then a cry) after its 73: the frames of 189 and the cry after the first of
     them, the last frame the fade's busy word (FADE_BUSY) is set, and the main engine's master brightness at the cry."""
     nds.load(str(HOUSE))
     keys(nds, TO_HER)
@@ -931,7 +931,7 @@ def main() -> int:
     # 236 gives 0 when the result word is 2 or 3; 237 gives 0 when it is 1 or 4; else 1.
     got = [[outcome(nds, c, r)[0] for r in range(6)] for c in (236, 237)]
     check("236 and 237 read the last battle's result", got == [[1, 1, 0, 0, 1, 1], [1, 0, 1, 1, 0, 1]], got)
-    # +0x08 is 1 while the message window is open: her 44 opens it (0 as it starts, 1 while her script waits for A
+    # +0x08 is 1 while the message window is open: her 44 opens it (0 as it starts, 1 while the test-bed script waits for A
     # at 49); 51 opens it and the script goes on in the same step (the cry after it is heard); 52 after 51 closes it.
     got = [window(nds, None), window(nds, words(51, 76, 25, 0, 2)), window(nds, words(51, 52, 2))]
     check("44 and 51 open the message window (+0x08), 52 closes it", got[0][0] == [(44, 0)] and got[0][1] == 1

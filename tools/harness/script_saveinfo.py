@@ -1,6 +1,6 @@
 """Commands 705/706 (the SAVE script's info window), 397/398 (the clock in the message box), 600/601 (the player's
 saving look) and 399 in a talk (game-scripts.md, those commands), from the house state of script_commands.py: as the
-mother's 73 starts, her script after 73 is rewritten to the case's commands, then her message 11 (44), a wait for A
+test-bed script's 73 starts, the test-bed script after 73 is rewritten to the case's commands, then the test-bed person's message 11 (44), a wait for A
 (49) and the end. A case's drawing is the bounding box of the pixels of both screens that differ from the same script
 without the case's commands, 20, 40 and 80 frames on. Checked, each from a fresh load:
 - 705: a box at (2, 2)-(117, 77) of the top screen, at each frame; the next command starts 5 frames after 705, and 6

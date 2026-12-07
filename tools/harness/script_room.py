@@ -1,6 +1,6 @@
 """Command 568, whether group 1 of save section 27 has room for an entry of a kind (game-scripts.md, Command 568), from
-the house state of script_commands.py: as the mother's 73 starts, group 1 (section 27 + 0x18C, four entries of 0x30
-bytes, kind at +0 and count at +1) is cleared and set as each case says, and her script after 73 rewritten to
+the house state of script_commands.py: as the test-bed script's 73 starts, group 1 (section 27 + 0x18C, four entries of 0x30
+bytes, kind at +0 and count at +1) is cleared and set as each case says, and the test-bed script after 73 rewritten to
 `568 kind 0x8004` and a cry of 0x8004, so the cry's argument is the answer. Checked, each from a fresh load:
 - an empty group gives 1 for kinds 1 and 3;
 - an entry of the kind with count 0 gives 0; with count 1 0, with count 3 1;

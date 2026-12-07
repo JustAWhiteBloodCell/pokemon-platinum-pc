@@ -1,5 +1,5 @@
 """The starter screen's pictures (docs/design/starter-screen.md, Checked), from the house state of script_commands.py
-with the mother's script after 73 rewritten to 180, 181 and a cry, as script_starter.py does. A at frame 700 takes
+with the test-bed script after 73 rewritten to 180, 181 and a cry, as script_starter.py does. A at frame 700 takes
 the first message; 250 frames on, the choice is open on the first ball (choose0, and 48 frames of it, hand00-47,
 for the hand's bob); Right (choose1, and four frames after a second Right, handRR0-3); A, and 80 frames on, the
 question with YES/NO (ask1). Top screens, as PNG, into OUT; never into the repository. starter_screen_test draws the

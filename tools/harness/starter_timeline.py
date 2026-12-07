@@ -1,5 +1,5 @@
 """The starter screen's timeline (docs/design/starter-screen.md, Timeline), from the house state of script_commands.py
-with the mother's script after 73 rewritten to 180, 181 and a cry of 0x4030, as script_starter.py does. Logs, in DS
+with the test-bed script after 73 rewritten to 180, 181 and a cry of 0x4030, as script_starter.py does. Logs, in DS
 frames from the frame 180 runs on, each call of the screen's main routine with the state r1 points at (MAIN), and each
 change of the logic routine's state, step, busy word and cursor (LOGIC: r0 is its work, +0 state, +4 step, +8 busy,
 +0x54 cursor), and the cry. The explainer's addresses, overlay 78. Modes:

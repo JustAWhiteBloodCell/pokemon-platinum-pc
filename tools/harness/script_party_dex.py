@@ -1,5 +1,5 @@
 """Commands 408 and 286 (game-scripts.md, Commands 408 and 286), from the house state of script_commands.py: as the
-mother's 73 starts, her script after 73 is rewritten to the case's commands and a cry. 150 gives Turtwig (387) and
+test-bed script's 73 starts, the test-bed script after 73 is rewritten to the case's commands and a cry. 150 gives Turtwig (387) and
 Piplup (390) first where a party is needed (script_gift.py); a result goes to the cry, plus 1 so species 0 makes no
 cry of its own, or is copied to saved variable 0x4100 and read there. The error routine (0x02022974) is hooked. The
 Pokédex's seen bits are at block 0 + 0x136C (the Pokédex, 0x0227F4D8, + 0x44; saves.md). Checked, each from a fresh

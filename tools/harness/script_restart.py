@@ -1,5 +1,5 @@
 """Command 82, the zone's field music started again (game-scripts.md, Command 82), from the house state of
-script_commands.py: as the mother's 73 starts, her script after 73 is rewritten to the case's commands, a 76 and a
+script_commands.py: as the test-bed script's 73 starts, the test-bed script after 73 is rewritten to the case's commands, a 76 and a
 cry. The current music is the u16 at 0x021BEB04 (sound slot 0x0A), slot 0x0B the u16 at 0x021BEB06, the sound mode
 the word at 0x02101DF0. The handlers of 82 and 76 are hooked. Checked, each from a fresh load:
 - as found the current music is 1004 (the house's), slot 0x0B 0 and the mode 2;

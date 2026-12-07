@@ -1,21 +1,21 @@
 """Command 100, placing one person from the zone's templates (game-scripts.md, Command 100), from the house state of
-script_commands.py: as the mother's 73 starts, her template (the zone's only person template, found as in
-script_template.py) and her record are changed as each case says and her script after 73 rewritten to the case's
+script_commands.py: as the test-bed script's 73 starts, the test-bed person's template (the zone's only person template, found as in
+script_template.py) and the test-bed person's record are changed as each case says and the test-bed script after 73 rewritten to the case's
 commands and a cry. The object records are 0x128 bytes each from the player's. Checked, each from a fresh load, as the
 cry comes:
-- `100 0`: a record free before (status bit 0x1 clear) is taken: +8 her id, +0x4C, +0x58, +0x64 her template's tile
-  x, +0x54, +0x60, +0x6C its z, +0x70 x << 16 + 0x8000, +0x78 z << 16 + 0x8000, the facing +0x28 her template's
+- `100 0`: a record free before (status bit 0x1 clear) is taken: +8 the test-bed person's id, +0x4C, +0x58, +0x64 the test-bed person's template's tile
+  x, +0x54, +0x60, +0x6C its z, +0x70 x << 16 + 0x8000, +0x78 z << 16 + 0x8000, the facing +0x28 the test-bed person's template's
   (+0xC), and status bits 0x1 and 0x4 set; her own record does not move;
 - `390 0 6 7` then `100 0`: the same at tile (6, 7);
 - `100 0` twice: two such records;
-- her template's flag (+8) set to 0x100 with flag 0x100 set: no record taken; with the flag clear: one;
-- her template's script (+0xA) at 0xFFFF: no record taken; id 0x7E: no record taken;
-- her record's status bit 0x02000000 set with +0x1C the zone (0x19C) and +0xC another zone: no record taken; the bit
-  is cleared, +0xC becomes the zone, +0x20 her template's script and +0x1C its flag, and she does not move;
+- the test-bed person's template's flag (+8) set to 0x100 with flag 0x100 set: no record taken; with the flag clear: one;
+- the test-bed person's template's script (+0xA) at 0xFFFF: no record taken; id 0x7E: no record taken;
+- the test-bed person's record's status bit 0x02000000 set with +0x1C the zone (0x19C) and +0xC another zone: no record taken; the bit
+  is cleared, +0xC becomes the zone, +0x20 the test-bed person's template's script and +0x1C its flag, and she does not move;
 - the same with +0x1C another zone (0x19D): a record taken;
-- `392 0 0x0F` then `100 0`: her template's +4 becomes 0x0F, her record's +0x14 stays, and the record taken has
+- `392 0 0x0F` then `100 0`: the test-bed person's template's +4 becomes 0x0F, the test-bed person's record's +0x14 stays, and the record taken has
   +0x14 0x0F;
-- `393 0 2` then `100 0`: her record's facing (+0x24) stays, and the record taken has +0x24 2;
+- `393 0 2` then `100 0`: the test-bed person's record's facing (+0x24) stays, and the record taken has +0x24 2;
 - the cry comes in the frame of the last 100.
 About 2 min. usage: run.sh script_add.py ROM
 """
@@ -124,7 +124,7 @@ def main() -> int:
     got = added(nds, words(100, 0), template=((8, 0x100),), flag=0)
     check("her flag clear", len(got[0]) == 1, got)
     got = added(nds, words(100, 0), template=((0xA, 0xFFFF),))
-    check("her script 0xFFFF", got[0] == [] and got[4] == 0, got)
+    check("the test-bed script 0xFFFF", got[0] == [] and got[4] == 0, got)
     got = added(nds, words(100, 0x7E))
     check("id 0x7E", got[0] == [] and got[4] == 0, got)
     got = added(nds, words(100, 0), her_status=HIDDEN, her_words=((0x1C, 0x19C), (0xC, 0x19D)))

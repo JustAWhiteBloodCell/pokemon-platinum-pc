@@ -769,7 +769,7 @@ void playersRom() {
 	}
 	std::printf("field_test: player's ROM: %zu people placed in a new game, %zu with no ground\n", placed, groundless);
 	PT_CHECK(failedZones == 0 && placed > 1000);
-	// Talking to the friend's mother (zone 412, at (4, 6)) from below starts script file 1053, entry 0, as the
+	// Talking to the rival's mother (zone 412, at (4, 6)) from below starts script file 1053, entry 0, as the
 	// harness shows (game-scripts.md).
 	FieldState house{412, 4, 7, 0, Facing::Up, Motion::Stand, 0, 0, 1};
 	PT_CHECK(world.enter(house).has_value());

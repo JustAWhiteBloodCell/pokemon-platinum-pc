@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Records the main engine's master brightness (0x0400006C) each frame of a screen fade (command 188; docs/design/
-field-menus.md, Screen fades). For each case, 188 is written into the friend's mother's script after her 73, as
+field-menus.md, Screen fades). For each case, 188 is written into the test-bed script after its 73, as
 script_commands.py does: a fade out, 189, then a fade in with the same steps, 189, then a cry. Prints, per case, the
 brightness (in sixteenths, B for black, W for white) on each frame from the first 188 to the cry.
 

@@ -1,8 +1,8 @@
 """Command 390, moving a person's event template (game-scripts.md, Command 390), from the house state of
-script_commands.py: as the mother's 73 starts, the zone's person templates are found through the script context
+script_commands.py: as the test-bed script's 73 starts, the zone's person templates are found through the script context
 (+0x80, the field system; its +0x14, the event data: +4 the person count, +0x14 the templates, 0x20 bytes each) and her
 script after 73 rewritten to `390 id x z` and a cry. Checked, each from a fresh load, as the cry comes:
-- on her id (0) with her tile x + 2 and z + 1: her template's +0x18 and +0x1A become those, nothing else of the event
+- on the test-bed person's id (0) with the test-bed person's tile x + 2 and z + 1: the test-bed person's template's +0x18 and +0x1A become those, nothing else of the event
   data's templates changes, and her live record (+0x64, +0x6C, +0x70, +0x78) does not move;
 - the operands may be variables (0x8004 holding the new x);
 - an id with no template changes no template;

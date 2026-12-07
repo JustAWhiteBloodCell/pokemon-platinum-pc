@@ -1,11 +1,11 @@
 """Command 94 on the special objects 0xF2 and 0xF1 (game-scripts.md, Movement lists), from the house state of
-script_commands.py: as the mother's 73 starts, her script after 73 is rewritten to the case's first commands, then
-`94 who` with a list of one walk left (14), 95, a cry (76 25 0) and 2. Her tile is read 120 frames on, and the game's
+script_commands.py: as the test-bed script's 73 starts, the test-bed script after 73 is rewritten to the case's first commands, then
+`94 who` with a list of one walk left (14), 95, a cry (76 25 0) and 2. The test-bed person's tile is read 120 frames on, and the game's
 error routine ERROR is watched. Checked, each from a fresh load:
 - after `109 0 0x30` (her movement code 0x30), 94 on 0xF2 walks her a tile left, and the cry comes 21 frames after
-  the 73, as for a walk by her id;
-- with her code as found, 94 on 0xF2 reaches the error routine, she does not move, and the script goes on;
-- 94 on 0xF1 reaches the error routine with her code as found or 0x30.
+  the 73, as for a walk by the test-bed person's id;
+- with the test-bed person's code as found, 94 on 0xF2 reaches the error routine, she does not move, and the script goes on;
+- 94 on 0xF1 reaches the error routine with the test-bed person's code as found or 0x30.
 About 1 min. usage: run.sh script_follower.py ROM
 """
 import struct

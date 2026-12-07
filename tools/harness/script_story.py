@@ -1,6 +1,6 @@
-"""Command 566 (game-scripts.md, Command 566), from the house state of script_commands.py: as the mother's 73 starts,
+"""Command 566 (game-scripts.md, Command 566), from the house state of script_commands.py: as the test-bed script's 73 starts,
 section 27 of the save (the save is block 0 - 0x14; the section at save + 0x14 + the word at save + 0x2002C +
-16 x 27) is changed as each case says and her script after 73 rewritten to `566 v`, then a cry. Group 2 of the section
+16 x 27) is changed as each case says and the test-bed script after 73 rewritten to `566 v`, then a cry. Group 2 of the section
 holds four entries of 0x30 bytes from +0x0C. Checked, each from a fresh load:
 - into an empty group, 566 writes entry 0: kind 6, count 0, the date (weekday, day, month, year - 2000) and v and the
   zone's place (1 in the house's zone);

@@ -1,5 +1,5 @@
 """Command 87, a sequence played only on player 7 (game-scripts.md, Command 87), from the house state of
-script_commands.py: as the mother's 73 starts, her script after 73 is rewritten to `87 n` and a cry. Each frame the
+script_commands.py: as the test-bed script's 73 starts, the test-bed script after 73 is rewritten to `87 n` and a cry. Each frame the
 sequences' playing bits (the word at [0x021CEB80] + 4) and the sound players' counts (0x021CB3AC + 0x24 x player) are
 read. Checked, each from a fresh load:
 - compared with the cry alone (after a 505): n 1138 and 1200 (each on player 7, never ending, as the engine reads the
@@ -21,7 +21,7 @@ WORK, PLAYERS = 0x021CEB80, 0x021CB3AC
 
 
 def played(nds: Nds, patch: bytes, frames: int = 124, anchor: int = 87) -> tuple:
-    """For `patch` after her 73: the frames from 87 to the cry, the frames after 87 at which each player's count is
+    """For `patch` after its 73: the frames from 87 to the cry, the frames after 87 at which each player's count is
     first above what it was the frame before (None: never), whether player 7's count stays up to the end, and the new
     bits."""
     nds.load(str(sc.HOUSE))

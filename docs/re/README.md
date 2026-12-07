@@ -1,5 +1,7 @@
 # Reverse engineering workflow
 
+Terms used in these files: [glossary](../glossary.md).
+
 1. Start from a save state in `.harness/states/` and use only the calls in [harness.md](../harness.md), so the run repeats.
 2. Observe: memory snapshots and traces, watchpoints, inputs, rendered frames where they help.
 3. **Prove by changing memory.** A hypothesis about a field ("this byte is the encounter rate of this route") is

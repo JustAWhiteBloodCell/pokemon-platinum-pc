@@ -1,5 +1,5 @@
-"""Command 461 (game-scripts.md, Command 461), from the house state of script_commands.py: as the mother's 73 starts,
-her script after it is rewritten to a chain of `461 k p a b c`, then a cry. 461 calls 0x0202B758 with an object, null
+"""Command 461 (game-scripts.md, Command 461), from the house state of script_commands.py: as the test-bed script's 73 starts,
+the test-bed script after it is rewritten to a chain of `461 k p a b c`, then a cry. 461 calls 0x0202B758 with an object, null
 in this state (the field system's +0x9C; the call then writes nothing, and a lone 461 still goes on); here its first
 argument is pointed at 0x40 zero bytes after the rewritten script's end, and the list it writes is the four words at
 that object + 4. The words are read as each 461 starts and at the cry. Checked:

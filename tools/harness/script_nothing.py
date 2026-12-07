@@ -1,5 +1,5 @@
 """Command 505, which changes nothing (game-scripts.md, Command 505), from the house state of script_commands.py: as
-the mother's 73 starts, her script after 73 is rewritten to `40 0x8004 0x77`, `505 v` and a cry of 0x8004. Checked,
+the test-bed script's 73 starts, the test-bed script after 73 is rewritten to `40 0x8004 0x77`, `505 v` and a cry of 0x8004. Checked,
 each from a fresh load, as the cry comes:
 - with v 0, 0x1234 and 0x8004 (a variable) the cry's argument is 0x77, and nothing of the saved flags and variables
   (block 0 + 0x240, 0x16C bytes, and the variables before them) changes;

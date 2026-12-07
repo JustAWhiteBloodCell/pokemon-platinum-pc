@@ -1,12 +1,12 @@
-"""Commands 813, 814 and 825 (game-scripts.md, Command 813), from the house state of script_commands.py: as the mother's 73 starts,
-her script after 73 is rewritten to `813` and a cry. The people's records are 0x128 bytes each from the player's;
-the player's is first and the mother's next. Checked, each from a fresh load, as the cry comes:
-- 813 adds 0x2000 to the mother's status word (+0) and changes nothing else of the first 0x80 bytes of either
+"""Commands 813, 814 and 825 (game-scripts.md, Command 813), from the house state of script_commands.py: as the test-bed script's 73 starts,
+the test-bed script after 73 is rewritten to `813` and a cry. The people's records are 0x128 bytes each from the player's;
+the player's is first and the test-bed person's next. Checked, each from a fresh load, as the cry comes:
+- 813 adds 0x2000 to the test-bed person's status word (+0) and changes nothing else of the first 0x80 bytes of either
   record, the player's included;
-- with 0x1000 added to her status and the player's y (+0x74) set to 0x10000, her +0x74 becomes 0x10000 and her +0x68
+- with 0x1000 added to the test-bed person's status and the player's y (+0x74) set to 0x10000, her +0x74 becomes 0x10000 and her +0x68
   2;
-- 814 after 813 takes 0x2000 off again, so her record ends as it was; 814 alone changes nothing;
-- with her id (+0x08) set to 0xF, 825 after 813 takes 0x2000 off her again; with her id as found it leaves it on;
+- 814 after 813 takes 0x2000 off again, so the test-bed person's record ends as it was; 814 alone changes nothing;
+- with the test-bed person's id (+0x08) set to 0xF, 825 after 813 takes 0x2000 off her again; with the test-bed person's id as found it leaves it on;
 - the cry comes in 813's frame, and in 814's and 825's.
 About 1 min. usage: run.sh script_hold.py ROM
 """
@@ -22,7 +22,7 @@ SPAN = 0x80
 
 
 def held(nds: Nds, follow: bool, patch: bytes = words(813), command: int = 813, her_id: int | None = None) -> tuple:
-    """The changed words of the player's and the mother's records, as (offset, before, after) each, from just after
+    """The changed words of the player's and the test-bed person's records, as (offset, before, after) each, from just after
     the change at 73 to the cry, and the frames from 813 to the cry."""
     nds.load(str(sc.HOUSE))
     sc.keys(nds, sc.TO_HER)

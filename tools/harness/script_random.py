@@ -1,5 +1,5 @@
 """Commands 439, a random number below N into a variable, and 45, a message by a value (game-scripts.md, Commands 439
-and 45), from the house state of script_commands.py: as the mother's 73 starts, her script after 73 is rewritten to
+and 45), from the house state of script_commands.py: as the test-bed script's 73 starts, the test-bed script after 73 is rewritten to
 the case's commands and a cry of 0x8004. Checked, each from a fresh load:
 - 439 0x8004 n with the field generator (0x021BFB14) pinned to S as 439 starts: the generator ends at S advanced once
   and the cry's argument is its high half % n, for n 10, 7, 1 and n 10 through a variable; the cry comes one frame

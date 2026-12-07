@@ -1,5 +1,5 @@
 """Command 213, a number in a message buffer (game-scripts.md, Command 213), from the house state of
-script_commands.py: as the mother's 73 starts, her script after 73 is rewritten to `40 0x800C v`, `213 1 0x800C`
+script_commands.py: as the test-bed script's 73 starts, the test-bed script after 73 is rewritten to `40 0x800C v`, `213 1 0x800C`
 (or `213 2 5`), a cry and 2. The routine that puts a string in a message buffer (PUT, as script_othername.py) is
 watched: r1 is the buffer, r2 the string. Checked, each from a fresh load: 0, 7, 123 and 65535 in 0x800C put their
 decimal digits, codes 0x121 + digit with no leading zeros, in buffer 1; `213 2 5` puts 5 in buffer 2; each in the

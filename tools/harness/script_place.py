@@ -1,5 +1,5 @@
 """Command 391, putting a person on a tile (game-scripts.md, Command 391), from the house state of script_commands.py:
-as the mother's 73 starts, her tile is read and her script after 73 rewritten to `391 id x y z facing` and a cry.
+as the test-bed script's 73 starts, the test-bed person's tile is read and the test-bed script after 73 rewritten to `391 id x y z facing` and a cry.
 Checked, each from a fresh load, as the cry comes:
 - on her (id 0) with x + 2, her y, z + 1 and facing 3: +0x64 and +0x6C (tile x, z) move by 2 and 1, +0x70 and +0x78
   become each << 16 + 0x8000, +0x28 becomes 3 with the old facing in +0x30, and +0x68/+0x74 stay on the floor;

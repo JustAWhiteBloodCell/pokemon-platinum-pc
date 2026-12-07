@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Checks movement lists (script commands 94 and 95; docs/re/game-scripts.md) in the friend's house: 94 on the
-mother (local id 0) with a list written after her script's 73, then 95, then a cry (76 25) to see when the script goes
+"""Checks movement lists (script commands 94 and 95; docs/re/game-scripts.md) in the rival's house: 94 on the
+test-bed person (local id 0) with a list written after the test-bed script's 73, then 95, then a cry (76 25) to see when the script goes
 on. Per frame it reads the environment's running-movement count (+0x06) and her record's tile (+0x58, +0x60) and
 facing (+0x28).
 

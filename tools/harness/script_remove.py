@@ -1,7 +1,7 @@
 """Command 101, removing a person (game-scripts.md, Command 101), from the house state of script_commands.py: as the
-mother's 73 starts, her record's flag word (+0x1C) is set to 1,000 and her script after 73 rewritten to `101 id`,
+test-bed script's 73 starts, the test-bed person's record's flag word (+0x1C) is set to 1,000 and the test-bed script after 73 rewritten to `101 id`,
 then a cry. Checked, each from a fresh load:
-- 101 with her id (0, or a variable holding it) sets flag 1,000 and clears bit 0 of her record's first word (in use);
+- 101 with the test-bed person's id (0, or a variable holding it) sets flag 1,000 and clears bit 0 of the test-bed person's record's first word (in use);
 - an id no one has changes neither;
 - the cry comes in 101's frame, so it does not wait.
 About 1 min. usage: run.sh script_remove.py ROM

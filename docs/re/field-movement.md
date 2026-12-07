@@ -23,7 +23,7 @@ All `confirmed` by `field_timing.py` on Route 201, open ground, at 1x. A frame n
 input the game sees.
 
 **The pad is read every other frame.** A press held for one frame is seen on one parity and lost on the other: in
-`grass-jit.dst` the odd frames after the load, in the friend's house state the even ones. Every motion below lasts an
+`grass-jit.dst` the odd frames after the load, in the rival's house state the even ones. Every motion below lasts an
 even number of frames, so decisions stay on the read frames.
 
 The player moves in **motions**, each decided on one frame from the keys held on that frame. While one runs, the keys
@@ -55,10 +55,10 @@ player ends up:
 
 - **Exit mats (behaviour 0x65)**: walking onto the mat does not warp, from any side. Walking down off it does, even
   though the tile below is a wall: facing another way, the press first turns the player (a turn's 6 frames), then
-  the exit starts. In the friend's house the screen changes zone about 40 frames after that and the player stands
+  the exit starts. In the rival's house the screen changes zone about 40 frames after that and the player stands
   on the door outside 46 frames later, then steps one tile out of it on their own.
 - **Stairs (0x5E, 0x5F)**: the same, walking off right from 0x5E and left from 0x5F (make_states.py's run: the bedroom
-  and the friend's house; `likely` for other stairs, only these three were tried).
+  and the rival's house; `likely` for other stairs, only these three were tried).
 - **Doors outside**: walking into the door tile from below warps (make_states.py's run, both houses).
 
 Of the ROM's 1,213 warps, 389 sit on 0x65, 0x5E or 0x5F tiles. The rest sit on a dozen other behaviours (0x6E 189,
@@ -92,7 +92,7 @@ unused zone with stale data, not a rule to follow.
   the rest a guess, looks.md). The overloads without a script state use a new game's (no flag set, every variable 0)
   for callers that keep none yet. With the ROM, every zone's people place from a new game's state (3,555 people). `sim::position` gives where to draw a person. The facing values are `confirmed` (the game's people
   records use the player's encoding, [game-scripts.md](game-scripts.md), command 104). Tile and facing as placed
-  match the event for the one person compared (the friend's mother), so placement is `likely`; the height and the
+  match the event for the one person compared (the rival's mother), so placement is `likely`; the height and the
   facing for values above 3 are guesses. Nothing hides people yet: that is the script commands' work.
 - `scripts/field/step.lua`: the movement rules in Lua over that state ([scripting.md](../design/scripting.md)), with
   the world's answers as host functions, and the inputs `warp0`-`warp3`: the zone a warp of the zone leads to after
@@ -114,7 +114,7 @@ unused zone with stale data, not a rule to follow.
   `FieldState::talking` keeps their event index (saved, field state version 4). `FieldWorld::follow`, after each frame
   of the scripts, makes what they asked of the field, so far 104's turn: the person talked to faces the player, the
   player's facing turned round (`confirmed` from three sides, game-scripts.md), and forgets the talk once no script
-  runs. While a script runs `Field::step` reads no pad (`confirmed`: during the friend's mother's script the player
+  runs. While a script runs `Field::step` reads no pad (`confirmed`: during the test-bed script the player
   does not move). With the ROM, talking to her from below starts file 1053 entry 0, the script the harness runs. Which
   frame of a press starts the talk, and talking across a counter, are not modelled.
 - Movement lists (script command 94, [game-scripts.md](game-scripts.md), Movement lists): `FieldWorld::follow` takes
@@ -123,7 +123,7 @@ unused zone with stale data, not a rule to follow.
   list with the frames it has run (saved, field state version 6). A list plays a frame after it is taken, each repeat
   for its measured frames, and is counted done (`ScriptState::moving` less 1) on the frame of its 94 plus the repeats
   plus 2, as the harness counts it (`confirmed`, `script_movement.py`). A walk sets the facing, moves the tile at the
-  end of each tile's share of the repeat, and ignores collision (`confirmed` for the mother); a turn sets the facing
+  end of each tile's share of the repeat, and ignores collision (`confirmed` for the test-bed person); a turn sets the facing
   and shows the turn's motion (what the game shows is a guess); a wait changes nothing. Action 71 locks the object's
   facing and 72 frees it (`facingLocked`, saved, field state version 14): while locked, faces, walks and turns keep
   the facing (`confirmed`, `script_movement.py`; game-scripts.md, Movement lists). While a list moves the player

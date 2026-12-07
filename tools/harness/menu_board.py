@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Checks the engine's signboard (docs/design/field-menus.md, Signboard) against the game's. A board of the style given,
-picture 0, is built and opened in the friend's mother's script right after her 73 (54, 56 3 and 57, as
+picture 0, is built and opened in the test-bed script right after its 73 (54, 56 3 and 57, as
 script_commands.py does), and the top screen is taken 60 frames after 57 starts. Every pixel of the engine's picture
 (pt_menu --board STYLE,0 with no message), placed at (0, 144), must equal the game's at 5 bits a colour, but for the
 text window's inside, where her message is, which is not the engine's: the frame and the picture

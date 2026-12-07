@@ -1,6 +1,6 @@
 """Commands 300 and 400 of the field menu's SAVE script (game-scripts.md, Commands 300 and 400), from the house state of
-script_commands.py: as the mother's 73 starts, the save handle (the pointer at 0x021C0794) is changed where a case
-says and her script after 73 rewritten to the case's commands and a cry of 0x8004. Checked, each from a fresh load:
+script_commands.py: as the test-bed script's 73 starts, the save handle (the pointer at 0x021C0794) is changed where a case
+says and the test-bed script after 73 rewritten to the case's commands and a cry of 0x8004. Checked, each from a fresh load:
 - `300 0x8004` with 0x8004 at 0x77 gives 1 as found (the handle's word + 4 at 0); + 4 at 1, + 8 at 0, + 0xC at 1: 2;
   + 4 at 1, + 8 and + 0xC at 0: 3; + 4 and + 8 at 1: 0; + 4 at 0, + 0xC at 1: 1; the cry comes in 300's frame;
 - `400 n` with no key: the cry comes 2n + 1 frames after 400's frame (n 1, 2, 30, 45); with A pressed 9 frames after

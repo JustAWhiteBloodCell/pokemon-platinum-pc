@@ -6,7 +6,7 @@ reads nothing back. This page says what the game does, as the harness showed it,
 the rules in `src/apps/shop_screen.*` (`apps::stepShopScreen`), the deal in `src/sim/mart.*`, tested by
 `tests/shop_screen_test.cpp`, `tests/mart_test.cpp` and the mart cases of `tests/play_test.cpp`.
 
-How the runs open a mart: from the house state of `tools/harness/script_commands.py`, the mother's script is rewritten
+How the runs open a mart: from the house state of `tools/harness/script_commands.py`, the test-bed script is rewritten
 as her command 73 starts, to `328 8` and a cry (as `tools/harness/script_shop.py`). List 8 sells items 17, 26, 25, 24,
 28, 18, 22, 19, 20, 21 and 27.
 

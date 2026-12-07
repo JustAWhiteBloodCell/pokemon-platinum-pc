@@ -22,7 +22,7 @@ tiles at tile (25, 13), so its picture 64 x 48 at (192, 96); bank 361 of `msgdat
 window's pixel (8, 0) and entry 42 (NO) at (8, 16), in font 0; the cursor is a letter of the font, character code
 0x11F (the right-pointing arrow), at (0, 0) or (0, 16). The question's message box stays drawn below it.
 
-`confirmed` by `menu_yesno.py`: with 62 written into the friend's mother's script, every pixel of the engine's
+`confirmed` by `menu_yesno.py`: with 62 written into the test-bed script, every pixel of the engine's
 picture, the cursor on YES and then, after Down, on NO, equals the game's (2,636 pixels each, 0 differ). Its sound
 (1500 on a move or an answer, `likely`) is not played: play plays no sound yet (O50).
 

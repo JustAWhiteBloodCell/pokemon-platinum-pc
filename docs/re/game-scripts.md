@@ -112,7 +112,7 @@ Every script number in an event or a level script names an existing entry, excep
 ## Variables and flags
 
 Read from the handlers in the command table and the helpers they call. Those marked `confirmed` are shown by
-`tools/harness/script_commands.py`, which runs the friend's mother's script in the friend's house and changes one thing
+`tools/harness/script_commands.py`, which runs the test-bed script in the rival's house and changes one thing
 each time: a flag, a variable, command 73's operand or 44's as its handler starts, the side the player talks from, or
 when A is pressed. The rest are `likely`: read off the code,
 not yet run with a change (question 2).
@@ -173,8 +173,8 @@ what each waits for is not known.
 
 ## Movement lists (94, 95)
 
-`confirmed` by `tools/harness/script_movement.py`: in the friend's house, a 94 on the mother (local id 0) and a 95 are
-written after her script's 73, followed by a list, and each frame the run reads the event environment's
+`confirmed` by `tools/harness/script_movement.py`: in the rival's house, a 94 on the test-bed person (local id 0) and a 95 are
+written after the test-bed script's 73, followed by a list, and each frame the run reads the event environment's
 running-movement count (+0x06 of the environment at RAM 0x022A64E0) and her object record's tile (+0x58, +0x60) and
 facing (+0x28). Every action below is run with a count of 1 and of 2. That the five walk families move a tile in 32,
 16, 8, 4 and 2 frames with walk animations 1-5, so that a repeat takes twice that, is the explainer's reading of the
@@ -207,14 +207,14 @@ returns to 0 on the frame of the 94 plus the sum of the repeats' lengths plus 2.
 | 100, 101, 102, 103, 104 | the same | 20, 18, 44, 78, 44 |
 
 The tile and facing after each list match the table: a walk of count *n* ends *n* (or 3*n*) tiles on. A wait leaves
-the facing as it was. A scripted walk does not check collision (the mother walked onto the player's tile in an
+the facing as it was. A scripted walk does not check collision (the test-bed person walked onto the player's tile in an
 earlier run with action 12). What 32-39 and the waits show on screen is not read here. Action 116 was seen to step
 right while facing left. The facing lock (`confirmed` by `script_movement.py`): after 71, a walk left (14) moves the
-mother a tile left and a turn up (32) leaves her facing down; after 71, 14, 72, a walk right (15) faces right. A
+test-bed person a tile left and a turn up (32) leaves her facing down; after 71, 14, 72, a walk right (15) faces right. A
 facing lock left set at the end of a list stays on the object; whether the player's own walking keeps it is not run. The ROM's 94s name a person by id 1,445
 times, the player 728 times, a variable 40 times and objects 0xF1 or 0xF2 26 times (special objects). Object 0xF2
-is the person with movement code 0x30 (`confirmed` by `tools/harness/script_follower.py`, from the mother's script:
-after `109 0 0x30`, 94 on 0xF2 with a walk left walks her a tile left, with the cry 21 frames after her 73 as for a
+is the person with movement code 0x30 (`confirmed` by `tools/harness/script_follower.py`, from the test-bed script:
+after `109 0 0x30`, 94 on 0xF2 with a walk left walks her a tile left, with the cry 21 frames after its 73 as for a
 walk by her id; the explainer pointed at code 0x30). With no such person the 94 reaches the game's error routine,
 no one moves and the script goes on; the engine counts that list done at once (O40). 94 on 0xF1 reaches the error
 routine with her code as found or 0x30; what 0xF1 names is not known, and the engine refuses it.
@@ -272,15 +272,15 @@ Two checks are exact, over every use, and make their rows `likely`:
 | Id | Operands | Static evidence | Reading |
 |---|---|---|---|
 | 44 | 1 byte | above | Show message *n* of the script's bank. `confirmed`: the byte, changed as the handler starts, is the third argument the text routine (overlay 5, 0x021DD444) receives (0, 2 and 3 tried), and the box drawn on the top screen is the same for the same byte and different for each. That the number indexes the bank stays `likely` (the count check above) |
-| 48 | none | | Wait for A or B, as 49 does. `confirmed` by `tools/harness/script_keywait.py`: with 48 after the mother's 73, nothing runs for 200 frames with no key; A or B held at frame 30 brings the next command at frame 32, as A does for 49; X, up and select do not end it. The explainer reads the wait as testing bits 0 and 1 of the newly pressed keys (`likely`) |
-| 49 | none | Calls only the wait helper; follows 44 in 1,801 of 1,983 uses; 52 comes next | Wait for A or B. `confirmed`: in the mother's script 49 starts once her message is all out, nothing more runs over 300 frames with no press, and one press runs 52, 97 and the end; B ends it as soon as A (`tools/harness/script_keywait.py`). (44 itself waits through the message's pages: with no press it never finishes, and each page takes one press) |
+| 48 | none | | Wait for A or B, as 49 does. `confirmed` by `tools/harness/script_keywait.py`: with 48 after the test-bed script's 73, nothing runs for 200 frames with no key; A or B held at frame 30 brings the next command at frame 32, as A does for 49; X, up and select do not end it. The explainer reads the wait as testing bits 0 and 1 of the newly pressed keys (`likely`) |
+| 49 | none | Calls only the wait helper; follows 44 in 1,801 of 1,983 uses; 52 comes next | Wait for A or B. `confirmed`: in the test-bed script 49 starts once her message is all out, nothing more runs over 300 frames with no press, and one press runs 52, 97 and the end; B ends it as soon as A (`tools/harness/script_keywait.py`). (44 itself waits through the message's pages: with no press it never finishes, and each page takes one press) |
 | 52 | none | Follows 49 or 44 in 2,469 of 3,001 uses; 97 follows in 2,014. Calls two window routines | Close the message box. `confirmed`: with 52 replaced by an end in the script's copy in RAM, the box stays on the top screen after the script; with 97 replaced instead, it is gone |
-| 97 | none | Follows 52 in 2,014 of 2,622; the script ends next in 2,587. Calls one routine (0x02062C78) nothing else calls | Clear bit 0x40 (the bit 96 sets) on the records. `confirmed`: with 97 replaced by an end, the player's and the mother's records keep the bit after the script; with 52 replaced instead (so 97 does not run either) they keep it too, and as found both are clear. It does not touch the box |
-| 96 | none | Follows 73 in 1,494 of 1,733 uses; 104 next in 1,193. Waits | Set bit 0x40 in the flag word of the records, the player's and the mother's at least. `confirmed` by the 49-97 case: both are clear before talking and set from 96 until 97. What the bit does is open: the player walks with it set, by hand with no script and after a script that skipped 97; the player is kept still while a script runs by something else (the explainer points at the pad being read only while no script runs: `likely`, not yet run). Whether it stops people who walk about is not yet run |
-| 104 | none | Follows 96 in 1,193 of 1,293. Calls 0x0205EA78, shared with 191-193 and 445 | The person whose script runs turns to face the player. `confirmed`: talked to from below, from her left and from her right, the mother's facing word becomes 1, 2 and 3 (down, left, right), from 1 as placed |
+| 97 | none | Follows 52 in 2,014 of 2,622; the script ends next in 2,587. Calls one routine (0x02062C78) nothing else calls | Clear bit 0x40 (the bit 96 sets) on the records. `confirmed`: with 97 replaced by an end, the player's and the test-bed person's records keep the bit after the script; with 52 replaced instead (so 97 does not run either) they keep it too, and as found both are clear. It does not touch the box |
+| 96 | none | Follows 73 in 1,494 of 1,733 uses; 104 next in 1,193. Waits | Set bit 0x40 in the flag word of the records, the player's and the test-bed person's at least. `confirmed` by the 49-97 case: both are clear before talking and set from 96 until 97. What the bit does is open: the player walks with it set, by hand with no script and after a script that skipped 97; the player is kept still while a script runs by something else (the explainer points at the pad being read only while no script runs: `likely`, not yet run). Whether it stops people who walk about is not yet run |
+| 104 | none | Follows 96 in 1,193 of 1,293. Calls 0x0205EA78, shared with 191-193 and 445 | The person whose script runs turns to face the player. `confirmed`: talked to from below, from her left and from her right, the test-bed person's facing word becomes 1, 2 and 3 (down, left, right), from 1 as placed |
 | 105 | variable, variable | Both always temporaries or saved variables (0x8004/0x8005 in 122 of 144); 17 follows in 119. Calls two routines next to 104's, used by nothing else | Put the player's tile x and z in the two variables (guess) |
-| 75 | value | Numbers 1493-1634, the range of 73's sounds (73: 1480-1634). Waits; does not call 73's sound routine | Wait until the sound of that number is over. `confirmed` by writing 75 into the mother's script after her 73 (1500): `75 1500` holds the script until frame 16, against frame 4 for `75 1539` or after 73 played 0; a variable holding 1500 waits as 1500 does. It waits on the sound's player, not the sound: `confirmed`, see Commands 75, 78 and 79 |
-| 76 | value, value | First: numbers 25-493 (the species numbers' range) or a variable; second 0 in 97 of 98 uses. 75 comes before it in 55, 44 after it in 84 | Play a species' cry. `confirmed`: written into the mother's script, 76 gives the cry routine (0x02005844) the species, looked up from a variable too, and 0 as its second argument, with the second operand 0 or 7. That the routine plays the cry is `likely` |
+| 75 | value | Numbers 1493-1634, the range of 73's sounds (73: 1480-1634). Waits; does not call 73's sound routine | Wait until the sound of that number is over. `confirmed` by writing 75 into the test-bed script after its 73 (1500): `75 1500` holds the script until frame 16, against frame 4 for `75 1539` or after 73 played 0; a variable holding 1500 waits as 1500 does. It waits on the sound's player, not the sound: `confirmed`, see Commands 75, 78 and 79 |
+| 76 | value, value | First: numbers 25-493 (the species numbers' range) or a variable; second 0 in 97 of 98 uses. 75 comes before it in 55, 44 after it in 84 | Play a species' cry. `confirmed`: written into the test-bed script, 76 gives the cry routine (0x02005844) the species, looked up from a variable too, and 0 as its second argument, with the second operand 0 or 7. That the routine plays the cry is `likely` |
 | 54 | 1 byte, 1 byte, 2, variable | Third always 0, fourth always 0x800C, in 150 uses; always followed by 56, then 57 | Open a menu whose choice goes to 0x800C (guess) |
 | 55 | 1 byte, 2 | Shares routines with 54; always followed by 56 | Another way to open the same kind of menu (guess) |
 | 56 | 1 byte | After 54 or 55 in 176 of 179 uses; 57 next | Add to or show that menu (guess) |
@@ -289,7 +289,7 @@ Two checks are exact, over every use, and make their rows `likely`:
 | 568 | value, variable | Numbers 2-19; result in 0x4000 in 21 of 22 uses; 17 always follows | Read something numbered into a variable to compare (guess) |
 | 394 | 2, 2, 2 | Numbers only: 0-6, 1-783, 1-840; often in runs of 394s | Moves a warp (Command 394, `confirmed`) |
 
-**Commands 205, 206 and 333** (`confirmed` by `script_commands.py`, in the mother's script, which runs 333 0x800C, compares
+**Commands 205, 206 and 333** (`confirmed` by `script_commands.py`, in the test-bed script, which runs 333 0x800C, compares
 0x800C with 0 and with 1, then 205 0, 206 1 and a message):
 
 | Id | Operands | Does |
@@ -298,20 +298,20 @@ Two checks are exact, over every use, and make their rows `likely`:
 | 205 | 1 byte | Put the player's name (the profile's start, 0x0227E218) into message buffer *n*: with 205 on buffer 0 as found, changing a character of the name changes the drawn box; with 205 moved to buffer 3, the name no longer changes it |
 | 206 | 1 byte | Put the save's other name, the rival's (block 0 + 0x27E8, RAM 0x02280998 in that state), into message buffer *n*: with 206 on buffer 1 as found, changing a character of that name changes the drawn box; with 206 moved to buffer 3, it no longer does |
 
-**Command 220** (`confirmed` by `tools/harness/script_rivalstarter.py`, from the mother's script: 0x4030 set, then `220
-2` and a cry after her 73; the explainer named the routine that picks the species). One byte, a buffer. It puts the
+**Command 220** (`confirmed` by `tools/harness/script_rivalstarter.py`, from the test-bed script: 0x4030 set, then `220
+2` and a cry after its 73; the explainer named the routine that picks the species). One byte, a buffer. It puts the
 name of the rival's starter into the buffer, the species after the player's in the round 387, 390, 393: with 0x4030 at
 387 the buffer gets entry 390 of message bank 412 (the species' names, entry n for species n), at 390 entry 393, at
 393 or any other value entry 387. It goes on in the same frame. The engine sets the buffer to `Text::SpeciesName`
 with the species as its value (O86).
 
-**Command 207** (`confirmed` by `tools/harness/script_othername.py`, from the mother's script: the gender byte set and
-`207 2` written after her 73; the explainer named the routines). One byte, a buffer. It puts the other character's
+**Command 207** (`confirmed` by `tools/harness/script_othername.py`, from the test-bed script: the gender byte set and
+`207 2` written after its 73; the explainer named the routines). One byte, a buffer. It puts the other character's
 name, from message bank 553, into the buffer: entry 1 for a boy (gender byte 0) and entry 0 for a girl (1), the
 string the game puts in buffer 2 being that entry's codes. It goes on in the same frame. The engine sets the buffer to
 `Text::OtherName` with the entry as its value (O86). The scripts name buffers 0-4.
 
-**Command 228** (`confirmed` by `script_commands.py`: 228 0x8004 and then 76 0x8004 written after the mother's 73,
+**Command 228** (`confirmed` by `script_commands.py`: 228 0x8004 and then 76 0x8004 written after the test-bed script's 73,
 so that the cry routine shows what 228 left): its one operand is a variable, which gets the number the event was
 started with, less 2999 below 5000 and less 4999 from 5000 on, in 16 bits. Her event is number 1 and the cry routine
 gets 62538 (1 − 2999). The number is the u16 at +0x0A of the event's environment (0x022A64E0 in that state, found
@@ -319,7 +319,7 @@ holding 1 there, with 1 at +0x09 beside it); set to 3005, 4999, 5000 and 6000 as
 1 and 1001. (Where to look came from the explainer, [README.md](README.md).) The 928 scripts that reach 228 are the
 trainers': trdata.narc has 928 trainers, and 233 reads the trainer by this number.
 
-**Command 233** (`confirmed` by `script_commands.py`: 233 0x8004 and then 76 0x8004 after the mother's 73, the event's
+**Command 233** (`confirmed` by `script_commands.py`: 233 0x8004 and then 76 0x8004 after the test-bed script's 73, the event's
 number set as 233 starts): its one operand is a variable, which gets 1 if the trainer the event's number names,
 counted as 228 counts it, has a non-zero word at +0x10 of its 20-byte record in `poketool/trainer/trdata.narc`, and 0
 if it is zero. The case reads the records from the ROM and picks two trainers of each kind: numbers 3014 and 3054
@@ -329,7 +329,7 @@ battle type, `likely`, not run).
 A number past the archive gives what the game's loader leaves (1 in the runs), which the runner refuses. (The
 explainer said where it reads, [README.md](README.md).)
 
-**Command 234** (`confirmed` by `script_commands.py`: 234 written after the mother's 73, the music routine at
+**Command 234** (`confirmed` by `script_commands.py`: 234 written after the test-bed script's 73, the music routine at
 0x02004950 watched): its one operand is a trainer number, looked up (a value or a variable). The music routine gets the
 music the table at 0x020EC3E0 pairs with the trainer's class (byte +0x01 of its trdata record): 79 pairs of u16 class
 and u16 music. Trainers 1, 5, 14 and 300 (classes 2, 4, 7 and 52) give 1100, 1100, 1104 and 1102 as the table says;
@@ -337,14 +337,14 @@ with class 7's music changed in the table to 1111, trainer 14 gives 1111; with t
 matches, it gives 1101. The script goes on at once. It does not start a battle (the explainer, who names 229, 239 and
 672 for that, `likely`).
 
-**Command 238** (`confirmed` by `script_commands.py`: 238 0x8004 and then 76 0x8004 after the mother's 73): its one
+**Command 238** (`confirmed` by `script_commands.py`: 238 0x8004 and then 76 0x8004 after the test-bed script's 73): its one
 operand is a variable, which gets 1 if the routine at 0x02054A10 returns 2 or more, else 0. In the house the player has
 no Pokémon (block 0 +0x9C is 0) and it gives 0; with the routine replaced by one that returns 0, 1, 2, 3 or 6 it gives
 0, 0, 1, 1, 1. That the routine counts the party's Pokémon that are neither eggs nor fainted is the explainer's
 reading (`likely`, not run). Scripts use it before a double battle.
 
 **Commands 229, 672 and 239** start a trainer battle (`confirmed` by `script_commands.py`: each written after the
-mother's 73, the trainer loader 0x02079170 watched; its first argument is the battle's parameter block). 229 takes
+test-bed script's 73, the trainer loader 0x02079170 watched; its first argument is the battle's parameter block). 229 takes
 enemy 1 and enemy 2, each looked up; 672 takes the partner, enemy 1 and enemy 2; 239 takes nothing and names trainer
 1. The block gets enemy 1 at +0x1C, the partner at +0x20 and enemy 2 at +0x24, and a type word at +0x00:
 
@@ -369,7 +369,7 @@ word at +0x14 gets a window record. Her own 44 also leaves +0x08 at 1 (0 as it s
 options) are the explainer's reading (`likely`, not run).
 
 **Commands 231 and 232** (`confirmed` by `script_commands.py`: each then 76 on its three variables, after the
-mother's 73, with the event's number set as they start): three variables each, set to the message kinds 230 shows
+test-bed script's 73, with the event's number set as they start): three variables each, set to the message kinds 230 shows
 for the event's trainer (counted as 228 counts it):
 
 | | Single trainer (+0x10 zero) | Double, number below 5000 | Double, 5000 on |
@@ -379,7 +379,7 @@ for the event's trainer (counted as 228 counts it):
 
 (Trainers 1 and 15 tried, through both bases.)
 
-**Command 230** (`confirmed` by `script_commands.py`: 51 and 230 after the mother's 73, the routine at 0x020792F8
+**Command 230** (`confirmed` by `script_commands.py`: 51 and 230 after the test-bed script's 73, the routine at 0x020792F8
 watched; its third argument is the string it fills): operands trainer and kind, each looked up. The string gets entry
 *n* of pl_msg bank 0x269, where *n* is found in `poketool/trmsg/trtbl.narc`, a table of (u16 trainer, u16 kind)
 pairs: `trtblofs.narc` holds a u16 per trainer, the byte offset of the trainer's first pair, and the pairs that follow
@@ -390,7 +390,7 @@ prints. A trainer with no pair of that kind gets an empty string, and the script
 common kinds are 1, 0, 2 and 17).
 
 **Signboards: commands 54-57** (`confirmed` by `script_commands.py`, and 55 by `script_board55.py`: 54, 55, 56 with requests and 57 written after
-the mother's 73, then a cry; the routine at 0x021E1B40, which 56 calls, is given the board, whose bytes +0x10-0x13 are
+the test-bed script's 73, then a cry; the routine at 0x021E1B40, which 56 calls, is given the board, whose bytes +0x10-0x13 are
 read each frame):
 
 | Id | Operands | Does |
@@ -404,7 +404,7 @@ The ROM uses the styles 0-2 with 54, 3 with 55, and the requests 2-4. What the p
 own) and how the board looks are not read here. 60 is not run.
 
 **Commands 58 and 59** (`confirmed` by `script_commands.py`: a sign built and opened with 54, 56 3 and 57, then 59 or
-58 writing a saved variable, then a cry, after the mother's 73; a key held for 2 frames during the wait):
+58 writing a saved variable, then a cry, after the test-bed script's 73; a key held for 2 frames during the wait):
 
 | Id | Operands | Does |
 |---|---|---|
@@ -418,7 +418,7 @@ and that the key word read is the keys newly pressed this frame (at 0x021BF67C +
 The explainer reads 60 (no operands, goes on) as asking the field menu to open once the script ends, which the scripts
 run after an answer of 1 (`guess`; O49).
 
-**Choice menus: commands 64-67** (`confirmed` by `tools/harness/script_menu.py`, from the mother's script: 64 or 65,
+**Choice menus: commands 64-67** (`confirmed` by `tools/harness/script_menu.py`, from the test-bed script: 64 or 65,
 two 66s, 67 and a cry of the answer's variable, with keys held 2 frames at chosen frames after 67; the explainer named
 the routines and the layout).
 
@@ -436,7 +436,7 @@ frame after 67 and 5 from an odd one with 64; with 65 one frame later in the cas
 in the order A, B, up, down, that up and down wrap only with 4 or more options, and that x and y place the window
 are the explainer's reading (`likely`). The engine goes on 4 steps after the press and does not draw the menu (O64).
 
-**Command 62** (`confirmed` by `script_commands.py`: 62 writing a saved variable, then a cry, after the mother's 73,
+**Command 62** (`confirmed` by `script_commands.py`: 62 writing a saved variable, then a cry, after the test-bed script's 73,
 with keys held for 2 frames, 12 frames apart): one operand, a variable. Shows the YES/NO menu, its cursor on YES, and
 waits for the answer: A gives 0 on YES and 1 on NO, B gives 1. Down moves the cursor to NO and up back to YES; a second
 down leaves it on NO, and up on YES leaves it on YES. Left, right and X do nothing; with no key, or only a cursor
@@ -445,13 +445,13 @@ frame later than after 59. The entries are pl_msg bank 361's entries 41 and 42, 
 tiles, and A, B and a move play sound 1500 (`likely`, the explainer's reading; not drawn or played here, O50). The
 message window stays open; a later 52 closes it.
 
-**Command 105** (`confirmed` by `script_commands.py`: 105 writing two saved variables after the mother's 73): two
+**Command 105** (`confirmed` by `script_commands.py`: 105 writing two saved variables after the test-bed script's 73): two
 operands, variables. The first gets the player's tile x and the second their tile z, from the player's record at +0x64
 and +0x6C; those written as 105 starts (7 and 9, 300 and 2) are what the variables get. In the house state they equal
 +0x58 and +0x60 (4 and 7), the words the movement runs compare with the field's tile. The script goes on.
 
 **Command 53** (`confirmed` by `script_commands.py`: 44 with her message 11, then 53 or 52, then a cry, after the
-mother's 73): no operands. Like 52 it closes the message window (the environment's +0x08 goes from 1 to 0, and its
+test-bed script's 73): no operands. Like 52 it closes the message window (the environment's +0x08 goes from 1 to 0, and its
 pointer at +0x14 to 0) and the script goes on, but it leaves the box's picture: the 192 non-blank tilemap entries of
 background 3, rows 17-23, are still there at the cry and 400 frames later, where after 52 there are none. The
 explainer reads 53 as freeing the window without clearing its tiles (`likely`); a script uses it before a fade or
@@ -471,14 +471,14 @@ another screen.
 | 571 | balls (value or variable) | Plays the healing machine with that many balls and waits: the next command (a 94) starts 180 + 34 × balls frames after it (214, 248 and 384 frames for 1, 2 and 6). Sound 1166 starts 38 frames in (seen in one run, not checked). Without the machine's model on the map the game stops at an assertion (the explainer's reading, `likely`) |
 | 334 | none | Heals the party and goes on: HP to max (0 to 23), every move's PP to full (33 to 35), status to 0 (8, poison, and 0x40 written first), for every member (a second at 5 HP healed too) |
 
-**Commands 209 and 828** (`confirmed` by `tools/harness/script_names.py`, from the mother's script: `209 n item` or
+**Commands 209 and 828** (`confirmed` by `tools/harness/script_names.py`, from the test-bed script: `209 n item` or
 `828 n item` and a cry, the game's message routines watched; the explainer named them). The operands are a buffer
 number n (a byte, never a variable) and an item (a value; a variable works in its place). 209 reads entry `item` of
 message bank 392, the items' names, and 828 entry `item` of bank 393, the names after "a" or "an", into buffer n, for a
 later message to show; both go on in the same frame. That bank 393's entries hold the name between two colour
 commands is the explainer's reading (`likely`): the engine draws only their letters (O35).
 
-**Command 461** (`confirmed` by `tools/harness/script_journal.py`, from the mother's script: a chain of 461s and a cry;
+**Command 461** (`confirmed` by `tools/harness/script_journal.py`, from the test-bed script: a chain of 461s and a cry;
 the explainer named the routine, 0x0202B758, and the list). Five values; only the first two count, a kind k and a
 parameter p. It adds a word to a list of four at an object's +4 (the field system's +0x9C; the explainer reads it as
 the journal's day, a `guess`): kinds 16, 17 and 36-40 add k, kinds 18, 19 and 21-26 add k | p << 16, and other kinds
@@ -488,7 +488,7 @@ nothing. The command after a 461 starts at the next even frame (1 frame after a 
 In the house state the object is null and 0x0202B758 writes nothing; the run points it at spare memory. When the game
 has the object is not known (O58).
 
-**Command 566** (`confirmed` by `tools/harness/script_story.py`, from the mother's script: `566 v` and a cry, with
+**Command 566** (`confirmed` by `tools/harness/script_story.py`, from the test-bed script: `566 v` and a cry, with
 save section 27 changed before 73 starts; the explainer named the routine and the section's layout). Its operand is a
 value v. Group 2 of save section 27, from +0x0C, holds four entries of 0x30 bytes: +0 a kind, +1 a count, +4 the date
 (weekday, day, month, year - 2000), +8 a halfword value and +10 a halfword place. Into an empty group, 566 writes
@@ -498,13 +498,13 @@ and the new v. With kind 5 in entry 0, entry 1 is written. The script goes on in
 clock's (the explainer's reading, `likely`); the place is the low byte of the zone header's halfword at +0x12 (the
 explainer's reading, `likely`: 1 in zone 412 fits it). What 566 does with all four entries taken was not run (O59).
 
-**Command 445** (`confirmed` by `tools/harness/script_facing.py`, from the mother's script: `445 0x8004` and a cry of
+**Command 445** (`confirmed` by `tools/harness/script_facing.py`, from the test-bed script: `445 0x8004` and a cry of
 0x8004, with the player's facing word changed before 73 starts; the explainer named the routine and the word). Its
 operand is a variable, which gets the low halfword of the player's facing word (person record + 0x28): 0 as found,
 facing her (up), and 1, 2 or 3 as the word is set; 0x10002 gives 2. The script goes on in the same frame. 0 up, 1 down,
 2 left, 3 right is the field's facing ([field-movement.md](field-movement.md)).
 
-**Command 328** (`confirmed` by `tools/harness/script_shop.py`, from the mother's script: `328 list` and a cry,
+**Command 328** (`confirmed` by `tools/harness/script_shop.py`, from the test-bed script: `328 list` and a cry,
 with the shop routine in overlay 7 (0x0224CDA4) hooked; the explainer named the routine and the table). Its operand is
 a value (a variable works in its place), a shop list 0-19. The ARM9 holds at 0x02100B1C twenty words, each pointing to
 a list of u16 item numbers ended by 0xFFFF (2 to 12 items in this ROM). 328 calls the routine in its own frame with r2
@@ -525,7 +525,7 @@ two, so the count decides; with the first pair's level set to 6 its item leaves 
 last pair's set to 1 its item joins it). The engine sets `shop` to the badge mart; `script::shopItems` gives either
 shop's items, 328's through `formats::item::readMartList` (items.md).
 
-**Command 812** (`confirmed` by `tools/harness/script_spots.py`, from the mother's script: `40 0x8004 mask`, `812
+**Command 812** (`confirmed` by `tools/harness/script_spots.py`, from the test-bed script: `40 0x8004 mask`, `812
 0x8004 table x y` and a cry of 0x8004; the explainer named the routine, in overlay 5, and the tables). Its operands are
 a variable (the mask) and three values: a table, x and y. Tables 588, 590 and 592 each list seven (x, y) spots:
 
@@ -540,20 +540,20 @@ mask that becomes 0x7F becomes 0x104. Every spot of the three tables was run on 
 589 change nothing and ask for no sound. The script goes on in the same frame. That the spots are a floor puzzle is
 the explainer's guess.
 
-**Command 813** (`confirmed` by `tools/harness/script_hold.py`, from the mother's script: `813` and a cry; the
+**Command 813** (`confirmed` by `tools/harness/script_hold.py`, from the test-bed script: `813` and a cry; the
 explainer named the routine, in overlay 5). No operands. It adds 0x2000 to the status word (+0) of every person in use
-but the player: the mother's goes from 0xC021 to 0xE021, and nothing else of the first 0x80 bytes of her record or the
+but the player: the test-bed person's goes from 0xC021 to 0xE021, and nothing else of the first 0x80 bytes of the test-bed person's record or the
 player's changes. A person whose status also has 0x1000 takes the player's height: with the player's +0x74 set to
 0x10000, hers becomes 0x10000 and her +0x68 2. The script goes on in the same frame. What the bits mean is the
 explainer's reading (`likely`, not run): 0x1000 marks a person under whom no ground was found, who is hidden and does
 not move while it lasts, and 0x2000 only keeps such a person shown. **814** and **825** take 0x2000 off again
-(`confirmed` by the same run): after 813, 814 leaves the mother's record as it was, and so does 825 with her id set to
+(`confirmed` by the same run): after 813, 814 leaves the test-bed person's record as it was, and so does 825 with her id set to
 0xF; 825 leaves it on another id, and 814 alone changes nothing; each goes on in the same frame. 818 is read as
 clearing it too (`likely`, not run). The engine places a
 person with no ground at the event's height, shown and free to move, so 813, 814 and 825 change nothing in it while every
 person has ground (2 of the 3,555 people of a new game have none), and fails otherwise (O61).
 
-**Command 824** (`confirmed` by `tools/harness/script_lift.py`, from the mother's script: `824` and a cry, with her
+**Command 824** (`confirmed` by `tools/harness/script_lift.py`, from the test-bed script: `824` and a cry, with her
 id set to 0xF and her tile x (+0x64) changed before 73 starts; the explainer named the routine, in overlay 5). No
 operands. The first person with id 0xF goes up to a height chosen by their tile x: x 0x1C gives 6 tiles, 0x26 5, 0x28
 3, 0x30 2, and any other x (5 here) 4; +0x74 becomes the height << 16 and +0x68 twice the tiles, and 0x2000 is added
@@ -561,7 +561,7 @@ to the status (Command 813), and nothing else of the first 0x80 bytes of the per
 person 0xF nothing changes. The script goes on in the same frame. The engine asks the field (`ScriptState::lift`),
 which sets the person's height after the step.
 
-**Command 390** (`confirmed` by `tools/harness/script_template.py`, from the mother's script: `390 id x z` and a
+**Command 390** (`confirmed` by `tools/harness/script_template.py`, from the test-bed script: `390 id x z` and a
 cry; the explainer named the routine and the event data). Three values (a variable works in their place): a local id,
 a tile x and a tile z. It writes x and z to +0x18 and +0x1A of the first person template with that id in the zone's
 event data (the field system, at script context +0x80, holds the event data at +0x14: the person count at +4 and the
@@ -574,29 +574,29 @@ at the new tile; that a battle or a menu keeps it is a `guess`. The engine asks 
 (`ScriptState::templateMoves`), and `FieldWorld::place` keeps each move for a template of the zone in
 `FieldState::templates` until the zone's people are placed again; 100 reads them (Command 100).
 
-**Command 787** (`confirmed` by `tools/harness/script_heap.py`, from the mother's script: the case's commands and a
+**Command 787** (`confirmed` by `tools/harness/script_heap.py`, from the test-bed script: the case's commands and a
 cry; the explainer named the routine and the store). One value M (a variable works in its place). With M 0 the game
 stores three numbers of its heaps (`guess`: free bytes) at 0x021C07E0 + 4, + 8 and + 0xC; with another M it compares
 two of them again and, by the explainer's reading, calls the error routine on a difference. In a run nothing shows:
 `787 0` then `787 1` and `787 0x8004` leave block 0's flags as they were and both screens as after `787 0` alone,
 and the script goes on in the same frame. The engine reads M and does nothing else, since it keeps no heaps.
 
-**Command 754** (`confirmed` by `tools/harness/script_slots.py`, from the mother's script: `754` and a cry, with save
+**Command 754** (`confirmed` by `tools/harness/script_slots.py`, from the test-bed script: `754` and a cry, with save
 section 10 + 0x6FC to + 0x727 filled with 0xA5 first; the explainer named the routine and the slot). No operands: the
 special slot at section 10 + 0x700 gets the u32 tag 9, and + 0x704 to + 0x723 are cleared; the bytes on either side
 stay. The script goes on in the same frame. 527 reads the slot (by the explainer's reading, tag 6 and a level at
 + 0x704). The engine keeps the slot in `ScriptState::specialSlot`, none until 754 writes it, since the save's is not
 read (O73).
 
-**Commands 345 and 346** (`confirmed` by `tools/harness/script_shoes.py`, from the mother's script: the case's
+**Commands 345 and 346** (`confirmed` by `tools/harness/script_shoes.py`, from the test-bed script: the case's
 commands, `345 0x8004` and the variable + 16 as a cry, save section 6 read at the cry, and then B and left held while
 the frames to two tiles are counted; the explainer named the routines and the u16). 346 has no operands: the u16 at
 save section 6 + 0x8E becomes 1 (from 0, or from 0x0100), and the script goes on in the same frame. With it at 1,
 set by 346 or by hand, B held makes the player run: two tiles in 21 frames, against 37 at 0, a walk. 345 writes the
-u16 to a variable. A house script (zone 414) runs 346 between two of the mother's messages: the running shoes. The
+u16 to a variable. A house script (zone 414) runs 346 between two of the player's mother's messages: the running shoes. The
 engine keeps `ScriptState::runningShoes`, and the field runs on B only with it (O80).
 
-**Command 643** (`confirmed` by `tools/harness/script_volume.py`, from the mother's script: the case's 643 and a
+**Command 643** (`confirmed` by `tools/harness/script_volume.py`, from the test-bed script: the case's 643 and a
 cry, with the volume byte + 0x40 of each sound player handle (the words at 0x021BDA90 + 4 × slot) read at the cry;
 the explainer named the routines and the handle table). Two values: a sequence and a volume. The player that plays
 the sequence gets the volume, at most 127, in 643's frame: `643 1004 50` sets the house music's slot 0 from 125 to
@@ -606,7 +606,7 @@ is written (`likely`). The engine sets `ScriptState::sequenceVolume` to the last
 sounds (O80).
 
 **Commands 360-364**, a door a script opens and closes (`confirmed` by `tools/harness/script_prop.py` and
-`tools/harness/script_door.py`, from the mother's script: a 190 warp to Twinleaf Town below the house's door, a
+`tools/harness/script_door.py`, from the test-bed script: a 190 warp to Twinleaf Town below the house's door, a
 wait, then the case's commands and a cry, with the prop routine (overlay 5, 0x021D41C8), the error routine, the sound
 routine (0x02005748) hooked and both screens compared with the same script without the case's commands; the
 explainer named the routines, the search, the door table and the sounds). In the ROM they come as 360 with a tag,
@@ -630,7 +630,7 @@ The engine asks `Input::doorAt` for a door's model at the tile, keeps the door i
 animation and the frames since it started, asks for the door's sound, waits `doorFrames` (`Until::Door`) and fails
 for a tag no door has (O79).
 
-**Command 557** (`confirmed` by `tools/harness/script_section7.py`, from the mother's script: the case's 557, then
+**Command 557** (`confirmed` by `tools/harness/script_section7.py`, from the test-bed script: the case's 557, then
 the variable + 16 as a cry, with save section 7 and the profile (section 1 + 4) read before and at the cry; the
 explainer named the routines and the bytes). A byte mode, then a variable, which is set to 0 first. Mode 1 sets
 section 7's byte + 0x31B to 1 and bit 0x02 of the profile's byte + 0x1D, the profile's other bits kept, and nothing
@@ -640,7 +640,7 @@ with the word 0xBEEFCAFE (by the explainer's reading the game checks it, `likely
 frame. What the mark means is not known. The engine keeps `ScriptState::section7Mark` and `profileMark`; any mode
 but 1 and 2 writes only the 0 (O78).
 
-**Command 302** (`confirmed` by `tools/harness/script_slots.py`, from the mother's script: `302 X 0x8004` and a cry
+**Command 302** (`confirmed` by `tools/harness/script_slots.py`, from the test-bed script: `302 X 0x8004` and a cry
 of 0x8004, with 0x8004 at 0x77 first and save section 14 written; the explainer named the routine and the record
 size). A record number X read as it is, then a variable: 1 if the u32 at section 14 + 0x74 X is 0x2345, else 0. As
 found, record 0 gives 0; with 0x2345 at record 0 or 3, X 0 or 3 gives 1; X 2 with record 3 marked gives 0, and
@@ -648,7 +648,7 @@ found, record 0 gives 0; with 0x2345 at record 0 or 3, X 0 or 3 gives 1; X 2 wit
 routine (not run). What the records hold (received gifts) is a `guess`. The engine takes `Input::usedRecords`, a bit
 per record, and fails without it; play does not give it yet (O73).
 
-**Commands 826 and 827** (`confirmed` by `tools/harness/script_edge.py`, from the mother's script: `64 20 12 0 1
+**Commands 826 and 827** (`confirmed` by `tools/harness/script_edge.py`, from the test-bed script: `64 20 12 0 1
 0x8004`, the case's 826 or 827, two or three options, `67` and a cry, the menu's box on the top screen measured
 against the same script with a wait in place of 67; the explainer named the routines and the bits). One byte
 operand each, of which bit 0 counts; both act on the choice menu that 64 or 65 set up, between it and 67. With 826 1
@@ -666,7 +666,7 @@ start in the order 300, 705, 300, 600, 397, 301, 398, 601, 400, 706, 399 on a fi
 battery written; the explainer named the routines, the environment's words and the handle's words). The menu starts
 it with a result word (environment + 0x34) set to 0. The engine's fields are named under each command below.
 
-**Command 300** (`confirmed` by `tools/harness/script_savequery.py`, from the mother's script: `300 0x8004` and a cry
+**Command 300** (`confirmed` by `tools/harness/script_savequery.py`, from the test-bed script: `300 0x8004` and a cry
 of 0x8004, with 0x8004 at 0x77 and the save handle's words changed first). A variable gets what saving would be, from
 the handle (the pointer at 0x021C0794): 1 if word + 4 is 0 (no save on the card), else 0 if + 8 is not 0, else 2 if
 + 0xC is not 0, else 3. The script goes on in the same frame. By the explainer's reading + 8 asks for both copies to be
@@ -680,7 +680,7 @@ into the field's location record first, and with no backup chip writes nothing a
 engine sets `ScriptState::saveAsked` and waits (`Until::Save`) until whoever saves clears it and sets `saveWritten`;
 the script goes on at the next step with the variable set. How long the write takes is the saver's matter (O77).
 
-**Commands 397 and 398** (`confirmed` by `tools/harness/script_saveinfo.py`, from the mother's script: her message
+**Commands 397 and 398** (`confirmed` by `tools/harness/script_saveinfo.py`, from the test-bed script: the test-bed person's message
 11, the case's commands and a wait for A, both screens measured against the same script without them; the explainer
 named the routines). No operands. 397 draws a turning clock at the message box's bottom right corner, inside
 (240, 174)-(249, 183) of the top screen, and holds its script for a frame (O75); 398 takes it away and the script goes
@@ -711,7 +711,7 @@ window at (2, 2)-(117, 77) of the top screen and holds its script 5 frames (6 wh
 the Pokédex with one) is in [field-menus.md](../design/field-menus.md), Save. The engine sets and clears `ScriptState::saveInfo` and
 waits `saveInfoFrames`.
 
-**Command 82** (`confirmed` by `tools/harness/script_restart.py`, from the mother's script: `82`, a 76 and a cry,
+**Command 82** (`confirmed` by `tools/harness/script_restart.py`, from the test-bed script: `82`, a 76 and a cry,
 the handlers of 82 and 76 hooked and the current music (sound slot 0x0A, u16 at 0x021BEB04), slot 0x0B (0x021BEB06)
 and the sound mode (0x02101DF0) read; the explainer named the routines and the slots). No operands. It starts the
 zone's field music again at full volume: at the cry the current music is the house's 1004, slot 0x0B 0 and the
@@ -724,7 +724,7 @@ only the house's day music was run). It does not touch an 84 fade's countdown. T
 the volume to full keeping a running countdown, and counts `musicStarts` up; play's audio starts the field's music
 again from its beginning when the count changes.
 
-**Commands 84 and 85** (`confirmed` by `tools/harness/script_fade.py`, from the mother's script: the case's commands
+**Commands 84 and 85** (`confirmed` by `tools/harness/script_fade.py`, from the test-bed script: the case's commands
 and a cry, each frame the fade countdown (u32 at 0x021BEAF8), the current music (u16 at 0x021BEB04) and the sound mode
 (0x02101DF0) read; the explainer named the routines, the addresses and the volume call). 84 takes two numbers read
 as they are, a volume V (0-127) and a count F; 85 takes F alone and fades back to 127. Unless a countdown already
@@ -737,7 +737,7 @@ volume moves in a straight line is a `guess`; what the player does with no curre
 and the wait ends at once) was not run. The engine keeps the fade in `ScriptState::musicVolume`, lowered on the
 steps `soundTick` marks, and play's audio scales the field's music by it (O72).
 
-**Command 87** (`confirmed` by `tools/harness/script_loop.py`, from the mother's script: `87 n` and a cry, each
+**Command 87** (`confirmed` by `tools/harness/script_loop.py`, from the test-bed script: `87 n` and a cry, each
 frame the sound players' counts and the playing bits read and compared with a run of the cry alone; the explainer
 named the routine and the player check). One operand, a sequence number read as it is (0x8004 is not read as a
 variable). It plays sequence n only if the archive puts n on player 7: n 1138 and 1200, both on player 7 and never
@@ -747,14 +747,14 @@ ending, raise player 7's count in 87's frame and keep it up for the 120 frames c
 keeps n in a sound slot (0x0A) for a later command (`likely`; not looked at). The engine plays it as 73 does, on
 player 7 only, and fails without the sounds' lengths.
 
-**Command 213** (`confirmed` by `tools/harness/script_number.py`, from the mother's script: `213 b v` and a cry
-after her 73, the routine that puts a string in a message buffer watched). A byte, the buffer, and a value (a number
+**Command 213** (`confirmed` by `tools/harness/script_number.py`, from the test-bed script: `213 b v` and a cry
+after its 73, the routine that puts a string in a message buffer watched). A byte, the buffer, and a value (a number
 or a variable's). The buffer gets the value's decimal digits, codes 0x121 + digit, with no leading zeros: 0 gives one
 digit and 65535 five. It goes on in the same frame. 213 is in 60 places; the lab's script runs it after 286. The
 engine sets the buffer to `Text::Number` with the value (O86).
 
-**Commands 408 and 286** (`confirmed` by `tools/harness/script_party_dex.py`, from the mother's script with
-Turtwig and Piplup given by 150 first, and a cry of the result plus 1 after her 73, or the result copied to a saved
+**Commands 408 and 286** (`confirmed` by `tools/harness/script_party_dex.py`, from the test-bed script with
+Turtwig and Piplup given by 150 first, and a cry of the result plus 1 after its 73, or the result copied to a saved
 variable; the explainer named the routines). **408** has two variables: the first holds a party index, the second
 gets that member's species, 0 for an egg (the section B +0x10 bit 30 set): 387 and 390 for members 0 and 1. A number
 in the first variable's place (`408 1 0x8001`), an index past the party or an empty party reach the error routine and
@@ -765,7 +765,7 @@ own frame, but 286 takes CPU time for each seen bit: with 29 bits set the script
 with 107 11, with all 493 42. The engine answers 286 in its own frame (O89). In play, 408's party is the played party
 (no eggs yet) and 286 counts play's seen bits.
 
-**Command 80** (`confirmed` by `tools/harness/script_music.py`, from the mother's script: `80 n` and a cry after her
+**Command 80** (`confirmed` by `tools/harness/script_music.py`, from the test-bed script: `80 n` and a cry after its
 73, the current music (u16 at 0x021BEB04) read each frame; the explainer named the routine). One u16, a sequence's
 number taken as it stands: with 0x8004 at 1098, `80 0x8004` leaves the house's music, 1004. `80 1098` and `80 1002`
 make the sequence the current music in 80's frame, for the 60 frames checked, and the script goes on in the same
@@ -775,7 +775,7 @@ the archive's INFO records. On player 7 the explainer reads a fanfare that pause
 script does it. The engine sets `ScriptState::music`; play's audio plays it in place of the zone's music and play
 drops it when the player is in another zone (O88); a sequence on another player stops the script.
 
-**Command 81** (`confirmed` by `tools/harness/script_quiet.py`, from the mother's script: `81 v` and a cry; the
+**Command 81** (`confirmed` by `tools/harness/script_quiet.py`, from the test-bed script: `81 v` and a cry; the
 explainer named the routine). One operand, read and not used. The field's music stops in 81's frame: of the bits of
 the sequences playing (the word at [0x021CEB80] + 4), the music's (0x10 in the house, the one set as found) clears
 at once and stays clear for the 120 frames checked, with v 0 and 0x1234. The script goes on in the same frame. After
@@ -784,27 +784,27 @@ zone's music (`likely`: the sequence was not named); the bits of a warp within m
 enough to read. The engine sets `ScriptState::musicStopped`; play's audio drops the field's music while it is set,
 and play clears it when the player is in another zone.
 
-**Command 100** (`confirmed` by `tools/harness/script_add.py`, from the mother's script: the case's commands and a
+**Command 100** (`confirmed` by `tools/harness/script_add.py`, from the test-bed script: the case's commands and a
 cry, with her template and record changed before 73 starts; the explainer named the routines and the record's
 fields). One value (a variable works in its place), a local id. It places one person from the zone's person
 templates: the first template with that id whose script (+0xA) is not 0xFFFF. A free object record (status bit 0x1
 clear) takes the id (+8), the template's tile x in +0x4C, +0x58 and +0x64 and z in +0x54, +0x60 and +0x6C, positions
 +0x70 and +0x78 of tile << 16 + 0x8000, the template's facing (+0xC) in +0x28, and status bits 0x1 and 0x4. Run:
-- `100 0` places a second mother at her template's tile; her own record does not move;
+- `100 0` places a second test-bed person at her template's tile; her own record does not move;
 - after `390 0 6 7` it places her at (6, 7);
 - `100 0` twice places two;
 - with her template's flag (+8) set as a flag, or its script at 0xFFFF, or with id 0x7E, nothing is placed;
 - the script goes on in the same frame.
 A record already in use is taken back instead only when it has status bit 0x02000000, the id at +8 and the zone at
 +0x1C: the bit is cleared, +0xC becomes the zone, +0x20 the template's script and +0x1C its flag, and the person does
-not move (run on her record with +0x1C 0x19C and +0xC 0x19D; with +0x1C 0x19D a new record was taken). The
+not move (run on the test-bed person's record with +0x1C 0x19C and +0xC 0x19D; with +0x1C 0x19D a new record was taken). The
 explainer's reading (`likely`): a template whose script is 0xFFFF sets that state on a person of another zone that
 crosses into the map, which the engine does not model (O69). The engine asks the field (`ScriptState::additions`,
 each after the 390 and 392 changes asked before it), and `FieldWorld::place` adds the person as the zone's entry
 places them, with the tile and movement of those changes to that template.
 
 **Command 393** (`confirmed` by `tools/harness/script_add.py`: `393 0 2`, `100 0` and a cry; the explainer named the
-routine). As 392, for the template's facing (+0xC): the mother's record keeps her facing (+0x24), and the person 100
+routine). As 392, for the template's facing (+0xC): the test-bed person's record keeps her facing (+0x24), and the person 100
 places from the template has +0x24 and +0x28 2. The engine keeps it with 390's moves (`TemplateMove::What::Facing`).
 
 **Command 439** (`confirmed` by `tools/harness/script_random.py`, with the field generator pinned as 439 starts; the
@@ -819,7 +819,7 @@ message's number in a u16 value (a variable works in its place), of which only t
 0x8004 at 0x0105 asks the text routine for message 5 and shows the same top screen 120 frames on as `44 5`. It waits
 as 44 does.
 
-**Command 392** (`confirmed` by `tools/harness/script_add.py`, from the mother's script: `392 0 0x0F`, `100 0` and a
+**Command 392** (`confirmed` by `tools/harness/script_add.py`, from the test-bed script: `392 0 0x0F`, `100 0` and a
 cry; the explainer named the routine). Two values (a variable works in their place): a local id and a movement code.
 It writes the code to +4 of the first person template with that id, like 390; the person already placed keeps their
 own (record +0x14 stays), and the person 100 places from the template has +0x14 0x0F. The script goes on in the same
@@ -829,7 +829,7 @@ frame. The engine keeps it with 390's moves (`ScriptState::templateMoves`, `Fiel
 and not used: with 0, 0x1234 and 0x8004, the saved flags and variables do not change, 0x8004 keeps its value, and the
 script goes on in the same frame.
 
-**Command 411** (`confirmed` by `tools/harness/script_fit.py`, from the mother's script: `411 0x8004 s` and a cry of
+**Command 411** (`confirmed` by `tools/harness/script_fit.py`, from the test-bed script: `411 0x8004 s` and a cry of
 0x8004, with a party written to save section 2 before 73 starts; the explainer named the routine and the party's
 layout). A variable, then a value s (a variable works in its place): the variable takes the count of the party's
 Pokémon, slot s left out, that are not eggs and have HP above 0; s of 6 or more leaves none out. The party in save
@@ -840,7 +840,7 @@ s 1 gives 1; with the second at HP 5, s 6 gives 2 and s 1 gives 1; with the firs
 through a variable. The script goes on in the same frame. The engine takes `Input::fitSlots`, one bit per slot, which
 play gives from the party's HP (no eggs are played yet).
 
-**Command 281** (`confirmed` by `tools/harness/script_virus.py`, from the mother's script: `281 0x8004` and a cry
+**Command 281** (`confirmed` by `tools/harness/script_virus.py`, from the test-bed script: `281 0x8004` and a cry
 of 0x8004, with 0x8004 at 0x77 and a party written to save section 2 as for 411 before 73 starts; the explainer named
 the routine and the byte). One operand, a variable: 1 if any slot within the party's count has a non-zero byte at
 slot +0x82, else 0. Run with three plain slots: 0; slot 0 or slot 2 at 1: 1; a single slot at 0x10: 1; the marked
@@ -849,11 +849,11 @@ PID 0 the slot's sections are stored in the order A-D, so +0x82 is section D +0x
 every order is `likely` (saves.md has seen one order). That the byte is the Pokérus mark is a `guess`. The engine
 takes `Input::infected`, which play reads from the save's party (section D +0x1A); caught Pokémon have no mark.
 
-**Command 354** (`confirmed` by `tools/harness/script_virus.py`, from the mother's script: `354` and a cry; the
+**Command 354** (`confirmed` by `tools/harness/script_virus.py`, from the test-bed script: `354` and a cry; the
 explainer named the flag). No operands: it clears flag 0x961. With flags 0x960, 0x961 and 0x962 set, 0x961 is clear
 at the cry and the other two stay set; with 0x961 clear it stays clear. The script goes on in the same frame.
 
-**Command 438** (`confirmed` by `tools/harness/script_period.py`, from the mother's script: `438 0x8004` and a cry of
+**Command 438** (`confirmed` by `tools/harness/script_period.py`, from the test-bed script: `438 0x8004` and a cry of
 0x8004, with the hour changed before 73 starts; the explainer named the routine, the hour and the table). One
 operand, a variable, which takes the period of the day of the game clock's hour (the word at save section 0 + 0x24),
 by the byte table at ARM9 0x020E5418:
@@ -869,7 +869,7 @@ by the byte table at ARM9 0x020E5418:
 Run for each hour 0-23. The script goes on in the same frame. The names morning, day, evening, night and late night
 are a `guess`. The engine takes the hour from `Input::hour`, and play gives its clock's hour.
 
-**Command 394** (`confirmed` by `tools/harness/script_movewarp.py`, from the mother's script: `394 w x z` and a cry;
+**Command 394** (`confirmed` by `tools/harness/script_movewarp.py`, from the test-bed script: `394 w x z` and a cry;
 the explainer named the routine). Three values (a variable works in their place): warp w of the zone's event data
 (the warp list at the pointer at event data + 0x18, 12 bytes each) gets x at +0 and z at +2, every other byte kept.
 Run with `394 1 7 9` and through variables (warp 0 to 3, 4) in the house, whose event data has 2 warps (the count at
@@ -879,7 +879,7 @@ against the warp count, as for 645 (O68). That a walk onto the new tile takes th
 `likely` (the game looks warps up in that list); the engine keeps the moves in `FieldState::movedWarps` and the
 field rules take moved warps 0-7 there (O71).
 
-**Command 645** (`confirmed` by `tools/harness/script_warps.py`, from the mother's script: `645 a b` and a cry, with
+**Command 645** (`confirmed` by `tools/harness/script_warps.py`, from the test-bed script: `645 a b` and a cry, with
 the player's tile set in the location record before 73 starts and the field generator pinned as 645 starts; the
 explainer named the routine, the table and the cases). Two values (a variable works in their place), a and b. It
 picks one destination zone D and writes it to the zone field (+4) of warps 0-3 of the zone's event data (the warp
@@ -907,7 +907,7 @@ zone the warp leads to, from the same arrival, is how the engine reads the field
 `FieldWorld::place` keeps the changes in `FieldState::warps` until the zone's people are placed again, which the
 step's rules read as `warp0`-`warp3`.
 
-**Command 702** (`confirmed` in part by `tools/harness/script_stars.py`, from the mother's script: `702 0x8004` and a
+**Command 702** (`confirmed` in part by `tools/harness/script_stars.py`, from the test-bed script: `702 0x8004` and a
 cry of 0x8004, with flags and save section 23 changed before 73 starts; the explainer named the routine and the
 counts). One operand, a variable, which takes a count of 0 to 5, one for each of:
 1. flag 0x964 set;
@@ -920,7 +920,7 @@ or 8, 1, and at index 1 or 9, 0; 99 at index 4, 0; flags 0x964 and 0x969 with 10
 in the same frame. That these are the stars of the trainer card is a `guess`. The engine counts the flags from the
 script state and takes the other three from `Input::savedStars`, and fails without it (O67).
 
-**Command 391** (`confirmed` by `tools/harness/script_place.py`, from the mother's script: `391 id x y z facing` and
+**Command 391** (`confirmed` by `tools/harness/script_place.py`, from the test-bed script: `391 id x y z facing` and
 a cry; the explainer named the routine). Five values (a variable works in their place): an id (255 the player), a
 tile x, a height y in half tiles, a tile z and a facing. It puts the person there at once: tile x and z (+0x64, +0x6C)
 take the values and +0x70 and +0x78 each value << 16 + 0x8000, the facing (+0x28) takes the value with the old one in
@@ -930,7 +930,7 @@ walk in progress, and that the game does not check the id names someone, are the
 The engine asks the field (`ScriptState::placements`, made by `FieldWorld::place`), which fails for an id no one
 present has and does not end a scripted walk (O62).
 
-**Command 568** (`confirmed` by `tools/harness/script_room.py`, from the mother's script: `568 kind 0x8004` and a
+**Command 568** (`confirmed` by `tools/harness/script_room.py`, from the test-bed script: `568 kind 0x8004` and a
 cry of 0x8004, with save section 27 changed before 73 starts; the explainer named the routine, the group and the
 table). Its operands are a kind (a value) and a variable. It reads group 1 of section 27, four entries of 0x30 bytes
 from +0x18C, with 566's layout (kind at +0, count at +1), and writes the variable; the script goes on in the same
@@ -958,22 +958,22 @@ place) and a variable. The variable gets 1 for items 298-313 and 0 for others (2
 it held 0xFFFF; the script goes on in the same frame. That 298-313 are the sixteen Plates is the explainer's reading of
 the item names (`likely`).
 
-**Command 674** (`confirmed` by `tools/harness/script_mark.py`, from the mother's script: `674 v` and a cry; the
+**Command 674** (`confirmed` by `tools/harness/script_mark.py`, from the test-bed script: `674 v` and a cry; the
 explainer named the routine and the byte). Its operand is a value (a variable works in its place). With 135 or 136 it
 sets byte +0x9D of save section 12 to 1 (section 12 at block 0 + 0x3C60 here: the save's section table at save +
 0x2002C, 16 bytes a section); nothing else of the section's first 0xA0 bytes changes. 134 and 137 change none of them.
 The script goes on in the same frame. What reads the byte, and what 135 and 136 stand for, is not known.
 
-**Command 101** (`confirmed` by `tools/harness/script_remove.py`, from the mother's script: her record's flag word
-(+0x1C) set to 1,000 as her 73 starts, then `101 id` and a cry; the explainer named the routines). The operand is a
-person's local id (a value; a variable works in its place). The first person present with that id (her record's +0x08,
+**Command 101** (`confirmed` by `tools/harness/script_remove.py`, from the test-bed script: the test-bed person's record's flag word
+(+0x1C) set to 1,000 as its 73 starts, then `101 id` and a cry; the explainer named the routines). The operand is a
+person's local id (a value; a variable works in its place). The first person present with that id (the test-bed person's record's +0x08,
 0 here) has their flag set (flag 1,000 is set after it) and is removed: bit 0 of the record's first word, in use, is
 clear. An id no one has changes neither. The script goes on in the same frame. That the sprite goes with the record,
 and that the person stays away when the zone is entered again (their flag is set), is the explainer's reading
 (`likely`; not run).
 
-**Command 109** (`confirmed` by `tools/harness/script_movetype.py`, from the mother's script: `109 id code` and a cry
-written after her 73, her record read at the cry). The first operand is a person's local id (a value; a variable
+**Command 109** (`confirmed` by `tools/harness/script_movetype.py`, from the test-bed script: `109 id code` and a cry
+written after its 73, the test-bed person's record read at the cry). The first operand is a person's local id (a value; a variable
 works in its place), the second a movement code, taken as it stands (0x8005 is written as 0x8005, not the
 variable's value). The person's movement code, their record's +0x14 (the one 685 reads), becomes the code. Codes
 14-17 also face her up, down, left or right by the end of the 109's frame; code 48 leaves her facing as it was. The
@@ -981,15 +981,15 @@ script goes on in the same frame. With an id no one has (77), the cry does not c
 then is not known, and the engine fails there. On the player (255) it is not run; the engine fails there too. The
 person's own movement by the new code (the people do not move by their codes in the engine) is not modelled.
 
-**Commands 98 and 99** (`confirmed` by `tools/harness/script_pause.py`, from the mother's script: `98 0` and `99 0`
-after her 73, her record read after each). One u16 operand each, a person's local id taken as it stands. 98 sets bit
+**Commands 98 and 99** (`confirmed` by `tools/harness/script_pause.py`, from the test-bed script: `98 0` and `99 0`
+after its 73, the test-bed person's record read after each). One u16 operand each, a person's local id taken as it stands. 98 sets bit
 0x40 of the person's record +0 (0xc021 becomes 0xc061), 99 clears it. Both go on in the same frame. With an id no
 one has (77) nothing changes and the script goes on in the same frame. The explainer reads the bit as a pause of the
 person's own movement by their code (`likely`, not run); the engine keeps it as `Person::paused`, which nothing reads
 yet, since the people do not move by their codes in the engine.
 
-**Commands 180 and 181** (`confirmed` by `tools/harness/script_starter.py`, from the mother's script: `180`, `181`
-and a cry of 0x4030 after her 73; the explainer named the screen, its close and the routine that maps its cursor).
+**Commands 180 and 181** (`confirmed` by `tools/harness/script_starter.py`, from the test-bed script: `180`, `181`
+and a cry of 0x4030 after its 73; the explainer named the screen, its close and the routine that maps its cursor).
 Neither has operands. Route 201's script 12 runs them, once in the ROM, after a fade out and a 101 that takes the
 case away. 180 opens the starter screen (overlay 78, `likely`) and the script waits while it is open: with no key
 pressed the cry does not come in 600 frames. A pressed every 40 frames takes the screen to its close, and the
@@ -1000,13 +1000,13 @@ that 181 without a 180 reads a freed block, and that 180 also reads the text spe
 section 1, are the explainer's reading (`likely`; not run). In the engine, whoever runs the screen calls
 `script::chooseStarter` with the cursor (O83).
 
-**Command 222** (`confirmed` by `tools/harness/script_starterread.py`, from the mother's script: 0x4030 set, then
+**Command 222** (`confirmed` by `tools/harness/script_starterread.py`, from the test-bed script: 0x4030 set, then
 `222 0x8004` and a cry of 0x8004; the explainer named the routine). One operand, a variable, which gets the saved
 variable 0x4030 (the starter 181 wrote): 390, 393 and 5 came back as set. It goes on in the same frame. Route 201
 runs it before the starter is given and before the rival's battle, whose trainer it picks.
 
-**Command 150** (`confirmed` by `tools/harness/script_gift.py`, from the mother's script with an empty party: `150
-species 5 0 0x800C` and a cry of 0x800C after her 73, the field generator pinned; the explainer named the routines and
+**Command 150** (`confirmed` by `tools/harness/script_gift.py`, from the test-bed script with an empty party: `150
+species 5 0 0x800C` and a cry of 0x800C after its 73, the field generator pinned; the explainer named the routines and
 the Pokémon's fields). Operands: species, level and item (values), then a variable. It builds a Pokémon of that species
 and level holding the item and adds it to the party: 387 became the party's only member, species 387 in its first
 entry. The variable gets 1 when it was added and 0 when the party was full (count set to 6: it stayed 6; the
@@ -1029,7 +1029,7 @@ the script goes on 83 frames later, 293 having started the map again and faded i
 (`likely`). The engine asks for the battle as 229 does (`BattleRequest` with `enemy1` the trainer), and play lets the
 script go on after a loss; the 83 frames after a win are not kept (O42).
 
-**Command 161** (`confirmed` by `tools/harness/script_maprestart.py`, from the mother's script after the starter
+**Command 161** (`confirmed` by `tools/harness/script_maprestart.py`, from the test-bed script after the starter
 screen of 180 and 181; the explainer named the routines). No operands. It follows a screen that took the field's
 place (117 uses, most before a 188 fade-in) and starts the field map again; the script goes on when the map runs.
 After the starter screen the next command ran 53 frames after 161 in the house, 63 after a warp to Twinleaf and 64
@@ -1037,7 +1037,7 @@ after a warp to Route 201, where the opening runs it; with no 161 the script wen
 already running 161 reaches the game's error routine and the script goes on the next frame. The engine holds the
 script `fieldRestartFrames` (64) whatever the map (O85).
 
-**Command 337** (`confirmed` by `tools/harness/script_blank.py`, from the mother's script: `337` and a cry; the
+**Command 337** (`confirmed` by `tools/harness/script_blank.py`, from the test-bed script: `337` and a cry; the
 explainer named the routine and its V-blank work). No operands; the whole level script of the lake's files 398 and
 399, entry 0. From the next frame both screens show only their backdrop: both engines have window 0 on (DISPCNT bit
 13), WININ is 0x3F, WINOUT 0x20 and window 0 is empty, so nothing is drawn outside it; it stayed so for the 300
@@ -1069,7 +1069,7 @@ in the same frame; neither touches the bag.
 - 127 writes 1 for items 328-427 and 0 for the others (327 and 428 give 0): whether the item is a TM or HM, by its
   number alone (the explainer's reading of what the range means, `likely`).
 
-**Commands 125 and 126** (`confirmed` by `tools/harness/script_bag.py`, from the mother's script: the bag at block 0 +
+**Commands 125 and 126** (`confirmed` by `tools/harness/script_bag.py`, from the test-bed script: the bag at block 0 +
 0x630 written as 73 starts, then `125` or `126 item n 0x8004` and a cry of 0x8004; the explainer named the routines and
 the rules, saves.md, The bag). Item and n are values (variables work in their place); the variable gets 1 or 0, and the
 script goes on in the same frame (the cry comes in the test's frame).
@@ -1093,7 +1093,7 @@ each message stays up is the box's (O34): the engine, with A every 20 frames, en
 1645.
 
 **Commands 188 and 189** (`confirmed` by `script_commands.py`: 188 with its operands changed, then 189, then a cry,
-after the mother's 73, and each alone; the word at 0x021BF5B4 +0x0C, which the explainer names as the fade's busy
+after the test-bed script's 73, and each alone; the word at 0x021BF5B4 +0x0C, which the explainer names as the fade's busy
 flag, and the master brightness registers 0x0400006C and 0x0400106C read each frame):
 
 | Id | Operands | Does |
@@ -1110,7 +1110,7 @@ and the engine refuses them. A step count or step frames of 0 stops the game at 
 How the brightness moves between steps is in [field-menus.md](../design/field-menus.md), Screen fades, which draws
 `ScriptState::fade`.
 
-**Commands 75, 78 and 79** (`confirmed` by `tools/harness/script_sound.py`, from the mother's script, each frame
+**Commands 75, 78 and 79** (`confirmed` by `tools/harness/script_sound.py`, from the test-bed script, each frame
 logging the sound player's count at 0x021CB3AC + 0x24 × player and the sequence bits in the sound work; the explainer
 named the routines and addresses, sound.md, Length). The waits are on a sound **player**, not on one sound:
 - 75 (a value) waits while the player of that sound's record has a sequence. The script goes on 2 frames after the
@@ -1122,32 +1122,32 @@ named the routines and addresses, sound.md, Length). The waits are on a sound **
 - 79 (no operands) waits as 75 does on player 2, then the countdown on every other frame: for 5 jingles the script
   goes on 32 frames after player 2's count drops. With no 78 before it, it goes on 3 frames after the 79.
 
-**Commands 76 and 77** (`confirmed` by `tools/harness/script_sound.py`, from the mother's script as for 75: 76 S,
+**Commands 76 and 77** (`confirmed` by `tools/harness/script_sound.py`, from the test-bed script as for 75: 76 S,
 77, then a cry of 25 as the marker, for 14 species from 1 to 493). 76 plays the cry on player 0; 77 (no operands) waits
 as 75 does on player 0: the script goes on 2 frames after the frame its count drops to 0, and 3 frames after the 77
 when no cry plays. How long a cry plays is in sound.md, Cries.
 
-**Command 3** (`confirmed` by `script_commands.py`: 3 counting a saved variable down, then a cry, after the mother's
+**Command 3** (`confirmed` by `script_commands.py`: 3 counting a saved variable down, then a cry, after the test-bed script's
 73): a u16 count (a value) and a variable. The variable gets the count; then it is lowered by 1 on every other frame
 (frames 1, 3, 5 after the 3), and the script goes on 2 × count + 1 frames after the 3: 3, 5, 21 and 61 frames for
 counts of 1, 2, 10 and 30. The wait reads the variable each time: 1 written on the fifth frame of a count of 30 ends it
 2 frames later (the cry at frame 7), 3 written then at frame 11. That a count of 0 wraps to 65535 is the explainer's
 reading (`likely`; not run).
 
-**Command 523** (`confirmed` by `script_commands.py`: 523 and then a cry after the mother's 73): no operands. The
-person the event's environment points to at +0x2C (the person talked to; her record here) gets the movement code 14 +
+**Command 523** (`confirmed` by `script_commands.py`: 523 and then a cry after the test-bed script's 73): no operands. The
+person the event's environment points to at +0x2C (the person talked to; the test-bed person's record here) gets the movement code 14 +
 their facing in their record's word +0x14 (the word 685 reads), and their facing at +0x30; her facing set to 0-3 as 523
 starts gives 14-17. With +0x2C cleared nothing changes. The script goes on in the same step. Codes 14-17 read as
 standing still facing that way (`guess`). The explainer reads a second path, taken when a save value (block 0xA
 +0x700) is 2 and code in overlay 8 is loaded, that moves the person to another position and faces them right
 (`likely`, not run; O47). It comes after 230 in the trainers' routine of file 1114.
 
-**Commands 236 and 237** (`confirmed` by `script_commands.py`: each then 76 on its variable, after the mother's 73,
+**Commands 236 and 237** (`confirmed` by `script_commands.py`: each then 76 on its variable, after the test-bed script's 73,
 with the event environment's word +0x0C set as they start): one operand each, a variable. 236 gives 0 when the word is
 2 or 3, else 1; 237 gives 0 when it is 1 or 4, else 1 (0-5 tried). The word is the last battle's result; that 1 is a
 win, 2 a loss, 3 a draw and 4 running or a catch is the explainer's reading (`likely`).
 
-**Commands 20 and 21** (`confirmed` by `script_commands.py`: 20 1 and then 76 25 written after the mother's 73; the
+**Commands 20 and 21** (`confirmed` by `script_commands.py`: 20 1 and then 76 25 written after the test-bed script's 73; the
 script 20 starts is her own again, sent at its 73 to a stub that cries 54 and then runs 21, or does not):
 
 | Id | Operands | Does |
@@ -1161,9 +1161,9 @@ pressed on frame 30 or 31, the 21 runs on frame 32 or 34 and the caller's next c
 (`survey_script_commands.py`); the game also takes a zone's own number (the run's 20 1). (The explainer pointed at
 +0x07; [README.md](README.md).)
 
-**Command 685** (`confirmed` by `script_commands.py`: 685 0x8001 *id* and then 76 0x8001 written after the mother's
+**Command 685** (`confirmed` by `script_commands.py`: 685 0x8001 *id* and then 76 0x8001 written after the test-bed script's
 73): the first operand is a variable, which gets the movement code of the person with the local id that the second
-operand names (a number, or a variable's value). Her id (her record's +0x08) is 0: with her record's +0x14 set to 51
+operand names (a number, or a variable's value). Her id (the test-bed person's record's +0x08) is 0: with the test-bed person's record's +0x14 set to 51
 or 7 first, 685 on id 0 gives 51 or 7, and on a variable holding 0 gives 51. With bit 0x02000000 set in her flag word
 it gives 0, as it does for id 77, which no one has; on 255, the player's id, it gives 1, the player's +0x14 there.
 +0x14 is the event's word 4: `field_people.py` matches the eight people of a route state to their event file by id
@@ -1171,10 +1171,10 @@ and tile, and each record's +0x14 equals the event's word 4 (codes 0, 2, 5, 9, 1
 compared with 51, 53 and others (what those codes are is a `guess`). (The explainer said where to look,
 [README.md](README.md).)
 
-**People in RAM** (`confirmed` in the friend's house, by the 104 and 96 cases): the people's records follow the
+**People in RAM** (`confirmed` in the rival's house, by the 104 and 96 cases): the people's records follow the
 player's (0x022A1A18 in that state), 0x128 bytes each, in the order of the zone's event file. A record's flag word is
 at +0, its facing at +0x28 (0 up, 1 down, 2 left, 3 right, as for the player), and its tile x and z at +0x58 and
-+0x60. As placed, the mother's record holds her event's tile (4, 6) and facing word (1). (The layout and where the
++0x60. As placed, the test-bed person's record holds her event's tile (4, 6) and facing word (1). (The layout and where the
 records start were pointed out by the explainer, [README.md](README.md); the runs above are what show it.)
 
 The reading of 96, 97 and 104 is why the people state exists ([field-movement.md](field-movement.md)): running them

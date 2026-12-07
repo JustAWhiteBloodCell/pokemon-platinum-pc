@@ -6,7 +6,7 @@ each case holds keys for a number of frames and traces the player's record every
 action counter. It then checks the frames on which the facing and the tile change against what field-movement.md
 claims. Frame numbers count from the load. In that state the pad is read on odd frames only (field-movement.md).
 
-The exit mat cases start in the friend's house, standing on its mat just after coming in. That state is made here the
+The exit mat cases start in the rival's house, standing on its mat just after coming in. That state is made here the
 first time, by make_states.py's own steps from newgame-jit.dst, and kept in .harness/work.
 
 Prints one line a case and exits 1 if any differs. About 30 s, the first time 50. usage: run.sh
@@ -37,19 +37,19 @@ class _Inside(Exception):
 class _Driver(make_states.Driver):
     def expect(self, where, what):
         super().expect(where, what)
-        if what == "in the friend's house":
+        if what == "in the rival's house":
             self.n.save(str(HOUSE))
             raise _Inside()
 
 
 def make_house(n: Nds) -> None:
-    """Saves HOUSE: make_states.py's battle stage from newgame-jit.dst, up to standing inside the friend's house."""
+    """Saves HOUSE: make_states.py's battle stage from newgame-jit.dst, up to standing inside the rival's house."""
     n.load(str(make_states.STATES / "newgame-jit.dst"))
     try:
         make_states.battle(_Driver(n))
     except _Inside:
         return
-    raise RuntimeError("the friend's house was not reached")
+    raise RuntimeError("the rival's house was not reached")
 
 
 def trace(n: Nds, keys: str, state: Path = STATE) -> list[tuple[int, int, int, int]]:

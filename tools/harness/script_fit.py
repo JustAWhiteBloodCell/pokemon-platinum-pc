@@ -1,8 +1,8 @@
 """Command 411, a count of the party's Pokémon that can fight with one slot left out (game-scripts.md, Command 411),
-from the house state of script_commands.py: as the mother's 73 starts, a party is written to save section 2 (the
+from the house state of script_commands.py: as the test-bed script's 73 starts, a party is written to save section 2 (the
 save, block 0 - 0x14, + 0x14 + the word at save + 0x2002C + 16 x 2: +0 the capacity, +4 the count, slots of 0xEC
 bytes from +8, each with PID 0 and u16 +4 bit 0 set so that it is read unencrypted; the egg bit is bit 30 of the word
-at slot +0x38, the HP the u16 at slot +0x8E) and her script after 73 rewritten to `411 0x8004 s` and a cry of 0x8004.
+at slot +0x38, the HP the u16 at slot +0x8E) and the test-bed script after 73 rewritten to `411 0x8004 s` and a cry of 0x8004.
 Checked, each from a fresh load:
 - slots (HP 20), (HP 0), (egg, HP 15): s 6 gives 1, s 0 gives 0, s 1 gives 1;
 - with slot 1 at HP 5: s 6 gives 2, s 1 gives 1;

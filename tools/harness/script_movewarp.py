@@ -1,5 +1,5 @@
 """Command 394, a new tile for a warp of the zone's event data (game-scripts.md, Command 394), from the house state of
-script_commands.py: as the mother's 73 starts, her script after 73 is rewritten to the case's commands and a cry. The
+script_commands.py: as the test-bed script's 73 starts, the test-bed script after 73 is rewritten to the case's commands and a cry. The
 event data is at field system (script context +0x80) +0x14, its warp list at the pointer at +0x18, 12 bytes each (+0
 x, +2 z). Checked, each from a fresh load, as the cry comes:
 - `394 1 7 9`: warp 1's +0 is 7 and +2 is 9, every other byte of the first two warps as before;

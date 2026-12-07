@@ -1,10 +1,10 @@
-"""Command 824 (game-scripts.md, Command 824), from the house state of script_commands.py: as the mother's 73 starts,
-her id (+0x08) is set to 0xF and her +0x64 (her tile x) as each case says, and her script after 73 rewritten to `824`
+"""Command 824 (game-scripts.md, Command 824), from the house state of script_commands.py: as the test-bed script's 73 starts,
+the test-bed person's id (+0x08) is set to 0xF and her +0x64 (the test-bed person's tile x) as each case says, and the test-bed script after 73 rewritten to `824`
 and a cry. Checked, each from a fresh load, as the cry comes:
-- as found her +0x64 is her tile x (the house's event file puts her at x 3... read here, not assumed);
+- as found her +0x64 is the test-bed person's tile x (the house's event file puts her at x 3... read here, not assumed);
 - +0x64 of 0x1C, 0x26, 0x28, 0x30 and 5 give her +0x74 6, 5, 3, 2 and 4 << 16 and her +0x68 twice that, and add
-  0x2000 to her status; nothing else of her first 0x80 bytes changes but those, and nothing of the player's;
-- with her id left as found (not 0xF), nothing changes;
+  0x2000 to the test-bed person's status; nothing else of her first 0x80 bytes changes but those, and nothing of the player's;
+- with the test-bed person's id left as found (not 0xF), nothing changes;
 - the cry comes in 824's frame.
 About 2 min. usage: run.sh script_lift.py ROM
 """

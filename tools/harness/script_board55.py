@@ -1,6 +1,6 @@
 """Command 55, a signboard built without a message (game-scripts.md, Signboards), from the house state of
 script_commands.py. A first run builds a board with 54 and opens it with 56 3, to learn the board's address (the
-routine at 0x021E1B40 is given it). Then, each from a fresh load, her script after 73 is rewritten to `55 style
+routine at 0x021E1B40 is given it). Then, each from a fresh load, the test-bed script after 73 is rewritten to `55 style
 picture`, 57 and a cry, and the board's bytes +0x10-0x13 are read each frame. Checked:
 - by the end of 55's frame the picture is at +0x10, the style at +0x12, and +0x13 is 0x80: its request (1) is
   served in the same frame;
@@ -20,7 +20,7 @@ from script_commands import words  # noqa: E402
 
 
 def board_address(nds: Nds) -> int:
-    """The board's address, from a 54 and a 56 3 after her 73."""
+    """The board's address, from a 54 and a 56 3 after its 73."""
     patch = struct.pack("<HBBHH", 54, 11, 0, 0, 0x8004) + struct.pack("<HB", 56, 3) + words(57) + words(76, 25, 0, 2)
     nds.load(str(sc.HOUSE))
     sc.keys(nds, sc.TO_HER)

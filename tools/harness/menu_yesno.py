@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Checks the engine's YES/NO menu (docs/design/field-menus.md) against the game's. Command 62 is written into the
-friend's mother's script right after her 73 (as script_commands.py does), and the top screen is taken 40 frames after
+rival's mother's script right after its 73 (as script_commands.py does), and the top screen is taken 40 frames after
 62 starts, then 20 frames after Down. Every pixel the engine's picture covers (pt_menu --yes-no 0 and 1, magenta where
 clear), placed at (192, 96), must equal the game's at 5 bits a colour.
 

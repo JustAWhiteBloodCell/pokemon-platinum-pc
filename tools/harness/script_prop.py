@@ -1,5 +1,5 @@
 """Command 360, which sets a door up (game-scripts.md, Commands 360-364), from the house state of script_commands.py: as
-the mother's 73 starts, her script after 73 is rewritten to `190 411 0 105 876 1` (a warp to Twinleaf Town, below the
+the test-bed script's 73 starts, the test-bed script after 73 is rewritten to `190 411 0 105 876 1` (a warp to Twinleaf Town, below the
 house's door), `400 50` (so the screen is shown), the case's 360 and a cry. The door routine (overlay 5,
 0x021D41C8) and the error routine (0x02022974) are hooked. Checked, each from a fresh load:
 - `360 3 27 9 11 77` (block (3, 27), tile (9, 11): the door at (105, 875), the operands a Twinleaf script uses) and

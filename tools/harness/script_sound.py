@@ -1,6 +1,6 @@
 """How long a sound plays, against the engine's reading of the sequence (docs/re/sound.md, Length; game-scripts.md,
-commands 75, 78 and 79). From the house state of script_commands.py: as the mother's command 73 starts, its sound is
-set and her script after it rewritten, then each frame the sound player's count (0x021CB3AC + 0x24 x player), the
+commands 75, 78 and 79). From the house state of script_commands.py: as the test-bed script's 73 starts, its sound is
+set and the test-bed script after it rewritten, then each frame the sound player's count (0x021CB3AC + 0x24 x player), the
 active sequence bits in the sound work ([0x021CEB80] + 4) and the frame the script goes on are logged. Checked:
 - for a spread of sound effects (73 N, 75 N) and jingles (78 J, 79, then a cry): the frame the sequence's bit clears
   is ceil((U x 174,592 + K) / 560,190) for every sound, U the updates `pt_listen --updates` gives and one K;
@@ -91,7 +91,7 @@ def played(nds: Nds, patch: bytes, player: int, frames: int, sound: int = 0,
 
 
 def music(nds: Nds, jingle: int, frames: int) -> list[int]:
-    """78 `jingle`, 79 and a cry after her 73: the field music's tick count on each frame until 4 frames after
+    """78 `jingle`, 79 and a cry after its 73: the field music's tick count on each frame until 4 frames after
     the cry."""
     nds.load(str(sc.HOUSE))
     sc.keys(nds, sc.TO_HER)

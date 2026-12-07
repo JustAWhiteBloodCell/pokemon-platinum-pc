@@ -1,6 +1,6 @@
 """Command 327's list, the badge mart (game-scripts.md, Command 327; O65), from the house state of script_commands.py
-with script_shop.py's run: as the mother's 73 starts, the badge byte (block 0 + 0x82) is set, the ARM9 table at
-0x020EBAFC (19 pairs of u16 item and u16 level, 4 bytes each) changed where a case says, and her script after 73
+with script_shop.py's run: as the test-bed script's 73 starts, the badge byte (block 0 + 0x82) is set, the ARM9 table at
+0x020EBAFC (19 pairs of u16 item and u16 level, 4 bytes each) changed where a case says, and the test-bed script after 73
 rewritten to `327 0` and a cry; the list the shop routine is given is read. Checked, each from a fresh load:
 - for 0 to 8 badges (the low n bits set): the list is the table's items whose level is at most 1, 2, 2, 3, 3, 4, 4,
   5 and 6, in table order;
