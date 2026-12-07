@@ -6,11 +6,12 @@ with the lower screen's commands moved onto it as a menu. The view reads the bat
 ## The picture
 
 `apps::battlePicture` makes the DS's 256 x 192 main screen from `apps::BattleArt`: the background, then the other
-side's Pokémon, then the player's. `pt_battle_view` writes it as a picture for comparing with the game's.
+side's Pokémon, then the player's, then the message box. `pt_battle_view` writes it as a picture for comparing with the game's.
 
 Evidence is `tools/harness/view_battle_picture.py`, run on two battles while the game asks for the player's command:
 the wild one of `wild-jit.dst` (Turtwig against Starly) and the rival's of `battle-jit.dst` (Turtwig against Chimchar).
-The game's picture is taken with only BG0 (the 3D layer the Pokémon are drawn on) and BG3 shown.
+The game's picture is taken with only BG0 (the 3D layer the Pokémon are drawn on), BG1 (the message box) and BG3
+shown.
 
 **Background** (`assets::battleBackground`). From `battle/graphic/pl_batt_bg.narc`: tiles member background + 3,
 screen member 2 (the same for every background), colours member 0xAC + 3 x background + time of day, the screen's top
@@ -44,6 +45,18 @@ fits Starly (height 20, rise 1, at row 30), Chimchar (18, 2, row 27) and Turtwig
 has been run. The player's sprite bobs in the game, its top going 80, 81, 82, 81 and back over about 36 frames; the
 engine draws it at the top of its bob (O41).
 
-**Not drawn yet** (O41): the shadow, the platforms' slide, the HP boxes with names and levels, the text box and its messages, the
-command menu, forms (Unown, Castform, Deoxys, Burmy and Wormadam, Cherrim, Shellos and Gastrodon, Rotom, Giratina,
+**Messages.** The battle's message box is the field's ([play.md](play.md), Talking: frame style 0, the same tiles,
+colours and window, the text at the same place), with one change: where the field's frame is clear (its colour 0),
+the battle's shows the frame's colour 10. `confirmed` in both battles: BG1's frame tiles in VRAM are
+`graphic/pl_winframe.narc` member 2's with every colour-0 pixel written as 10, palette 10's colours 1-15 are member 25's,
+palette 11 holds `graphic/pl_font.narc` member 7's, and the engine's box with message 921 of bank 368 ("What will
+{0} do?") and buffer 0 the species' name equals the game's in every pixel. Bank 368 of `msgdata/pl_msg.narc` is the
+battle's: the game fetched entries 921 and 924-927 (the command words) from it while asking for the command, seen
+by a harness hook on the message-fetch routine. Bank 412 entry s is species s's name: `confirmed` for Turtwig, 387,
+whose name in buffer 0 the box shows (a nickname would take its place; not run). Whether the box follows the
+player's frame style option is not known: the saves run have style 0. `pt_battle_view --message N` draws message N
+of the battle's bank with the player's species' name.
+
+**Not drawn yet** (O41): the shadow, the platforms' slide, the HP boxes with names and levels, messages other than
+the box's first page, the command menu, forms (Unown, Castform, Deoxys, Burmy and Wormadam, Cherrim, Shellos and Gastrodon, Rotom, Giratina,
 Shaymin, Arceus; refused with an error) and Spinda's spots (refused), trainers' sprites, and the bob.

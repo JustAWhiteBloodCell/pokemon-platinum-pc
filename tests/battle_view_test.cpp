@@ -7,6 +7,7 @@
 #include <cstdlib>
 
 #include "apps/battle_view.h"
+#include "formats/text.h"
 #include "rom_fixture.h"
 
 using namespace pt;
@@ -53,6 +54,14 @@ void layout() {
 	const render::Picture withPlatforms = apps::battlePicture(art);
 	PT_CHECK(at(withPlatforms, 64, 136)[1] == 50 && at(withPlatforms, 96, 136)[1] == 50 && at(withPlatforms, 192, 88)[1] == 50);
 	PT_CHECK(at(withPlatforms, 24, 80)[0] == 100);  // the sprite over it
+	// The message box over everything at (0, 144), its clear pixels in the fill colour.
+	art.message = {{256, 48}, std::vector<std::uint8_t>(256u * 48 * 4)};
+	art.message.rgba[(5 * 256 + 5) * 4 + 2] = 70;
+	art.message.rgba[(5 * 256 + 5) * 4 + 3] = 255;
+	art.messageFill = 0x001F;
+	const render::Picture withBox = apps::battlePicture(art);
+	PT_CHECK(at(withBox, 0, 144) == (std::array<std::uint8_t, 4>{255, 0, 0, 255}) && at(withBox, 255, 191)[0] == 255);
+	PT_CHECK(at(withBox, 5, 149) == (std::array<std::uint8_t, 4>{0, 0, 70, 255}) && at(withBox, 0, 143)[0] == 9);
 }
 
 // The platform tables are read from overlay 16 where it is loaded, and refused when they lie outside it.
@@ -102,6 +111,31 @@ void playersRom() {
 	}
 	PT_CHECK(platforms == assets::kPlatformKinds * 2 * 3 - 3);  // kind 23's other side, member 176, is blank
 	PT_CHECK(tables && !assets::battlePlatform(tree, *tables, assets::kPlatformKinds, 0) && !assets::battlePlatform(tree, *tables, 0, 2));
+	// The battle's bank and the species' names: "What will {0} do?" is message 921; species 387's name is TURTWIG
+	// (battle-view.md, Messages).
+	auto fonts = tree.archive("graphic/pl_font.narc");
+	auto font = fonts ? fonts->member(0) : std::unexpected(fonts.error());
+	auto glyphs = font ? formats::readFont(*font) : std::unexpected(font.error());
+	auto banks = tree.archive("msgdata/pl_msg.narc");
+	PT_CHECK(glyphs && banks);
+	if (glyphs && banks) {
+		auto battle = banks->member(apps::kBattleMessages);
+		auto names = banks->member(apps::kSpeciesNames);
+		auto battleBank = battle ? formats::readBank(*battle, glyphs->glyphs.size()) : std::unexpected(battle.error());
+		auto nameBank = names ? formats::readBank(*names, glyphs->glyphs.size()) : std::unexpected(names.error());
+		PT_CHECK(battleBank && battleBank->size() > 921 && nameBank && nameBank->size() > 493);
+		if (battleBank && battleBank->size() > 921 && nameBank && nameBank->size() > 493) {
+			const auto &what = (*battleBank)[921].tokens;
+			PT_CHECK(!what.empty() && what[0].code == 0x141 && std::ranges::any_of(what, [](const formats::Token &t) {
+						 return t.kind == formats::Token::Kind::Command && t.code >> 8 == 0x01 && !t.params.empty() && t.params[0] == 0;
+					 }));
+			std::vector<std::uint16_t> name;
+			for (const formats::Token &t : (*nameBank)[387].tokens) {
+				name.push_back(t.code);
+			}
+			PT_CHECK(name == (std::vector<std::uint16_t>{0x13E, 0x13F, 0x13C, 0x13E, 0x141, 0x133, 0x131}));
+		}
+	}
 	// Heights are the blank rows below each frame (battle-view.md): Starly's front 20, Turtwig's back 8.
 	auto starly = assets::pokemonSprite(tree, {.species = 396});
 	auto turtwig = assets::pokemonSprite(tree, {.species = 387, .back = true});

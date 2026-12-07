@@ -34,6 +34,22 @@ render::Picture battlePicture(const BattleArt &art) {
 			paste(s.picture, kSpriteAt[side][0], kSpriteAt[side][1] + std::int64_t{s.height} - s.rise);
 		}
 	}
+	const render::Picture &box = art.message;
+	if (box.rgba.size() == std::size_t{box.extent.width} * box.extent.height * 4) {
+		const auto five = [&](int shift) {
+			return static_cast<std::uint8_t>((art.messageFill >> shift & 31) << 3 | (art.messageFill >> shift & 31) >> 2);
+		};
+		formats::Image filled{box.extent.width, box.extent.height, box.rgba};
+		for (std::size_t k = 0; k < filled.rgba.size(); k += 4) {
+			if (filled.rgba[k + 3] == 0) {
+				filled.rgba[k] = five(0);
+				filled.rgba[k + 1] = five(5);
+				filled.rgba[k + 2] = five(10);
+				filled.rgba[k + 3] = 255;
+			}
+		}
+		paste(filled, kMessageAt[0], kMessageAt[1]);
+	}
 	return out;
 }
 

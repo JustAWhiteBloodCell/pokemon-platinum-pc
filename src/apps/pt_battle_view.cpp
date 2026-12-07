@@ -3,11 +3,14 @@
 //
 // usage: pt_battle_view [--rom ROM] --picture OUT.ppm --player SPECIES --enemy SPECIES [--background N] [--time N]
 //                       [--female-player] [--female-enemy] [--shiny-player] [--shiny-enemy] [--sprites-only]
+//                       [--message N]
 //   --rom         the player's ROM; PT_ROM by default
 //   --picture     writes the DS's main screen as a PPM picture
 //   --player      the player's Pokémon, drawn from behind; --enemy the other side's, from the front
 //   --background  the battle background, 0 by default; --time its time of day, 0-2; --kind the platforms', 0-23
 //   --sprites-only  the sprites alone, magenta where they are clear
+//   --message     the message box shows message N of the battle's bank, its first page, buffer 0 the player's species'
+//                 name
 //   --platform SIDE   instead, the platform of SIDE (0 the player's, 1 the other side's) alone, its cell's origin at
 //                     (128, 128) of a 256 x 256 picture, magenta where it is clear; --kind the platform kind, 0-23
 
@@ -19,8 +22,12 @@
 #include <vector>
 #include <string>
 #include <string_view>
+#include <tuple>
+#include <utility>
 
 #include "apps/battle_view.h"
+#include "apps/play.h"
+#include "formats/text.h"
 #include "fs/tree.h"
 #include "rom/rom.h"
 
@@ -33,6 +40,41 @@ int fail(const std::string &message) {
 	return 1;
 }
 
+// Message `entry` of the battle's bank as the battle's box shows it, and the colour its frame is filled with.
+rom::Result<std::pair<render::Picture, std::uint16_t>> messageBox(const fs::Tree &tree, unsigned long entry, std::uint16_t species) {
+	auto fonts = tree.archive("graphic/pl_font.narc");
+	auto fontFile = fonts ? fonts->member(0) : std::unexpected(fonts.error());
+	auto font = fontFile ? formats::readFont(*fontFile) : std::unexpected(fontFile.error());
+	if (!font) {
+		return std::unexpected(font.error());
+	}
+	auto banks = tree.archive("msgdata/pl_msg.narc");
+	if (!banks) {
+		return std::unexpected(banks.error());
+	}
+	const auto bank = [&](std::uint16_t n) {
+		auto file = banks->member(n);
+		return file ? formats::readBank(*file, font->glyphs.size()) : std::unexpected(file.error());
+	};
+	auto battle = bank(apps::kBattleMessages);
+	auto names = bank(apps::kSpeciesNames);
+	auto art = apps::readMessageArt(tree);
+	if (!battle || !names || !art) {
+		return std::unexpected(!battle ? battle.error() : !names ? names.error() : art.error());
+	}
+	if (entry >= battle->size() || species >= names->size()) {
+		return std::unexpected(rom::Error{"no message " + std::to_string(entry) + " in the battle's bank, or no name for species " +
+										  std::to_string(species)});
+	}
+	apps::MessageBuffers buffers;
+	for (const formats::Token &t : (*names)[species].tokens) {
+		if (t.kind == formats::Token::Kind::Character) {
+			buffers[0].push_back(t.code);
+		}
+	}
+	return std::pair{apps::messagePicture((*battle)[entry], 0, *font, *art, buffers), art->frameColors[apps::kMessageFrameFill]};
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -43,6 +85,7 @@ int main(int argc, char **argv) {
 	bool spritesOnly = false;
 	std::optional<unsigned long> platformSide;
 	unsigned long kind = 0;
+	std::optional<unsigned long> message;
 	for (int i = 1; i < argc; ++i) {
 		const std::string_view arg = argv[i];
 		if (arg == "--sprites-only") {
@@ -73,6 +116,8 @@ int main(int argc, char **argv) {
 			platformSide = number;
 		} else if (arg == "--kind") {
 			kind = number;
+		} else if (arg == "--message") {
+			message = number;
 		} else if (arg == "--time") {
 			time = number;
 		} else {
@@ -134,6 +179,14 @@ int main(int argc, char **argv) {
 	if (spritesOnly) {
 		platforms = {};
 	}
-	const render::Picture drawn = apps::battlePicture({std::move(*ground), std::move(platforms), {std::move(*back), std::move(*front)}});
+	apps::BattleArt art{std::move(*ground), std::move(platforms), {std::move(*back), std::move(*front)}, {}, 0};
+	if (message) {
+		auto box = messageBox(tree, *message, player.species);
+		if (!box) {
+			return fail(box.error().message);
+		}
+		std::tie(art.message, art.messageFill) = std::move(*box);
+	}
+	const render::Picture drawn = apps::battlePicture(art);
 	return write(drawn.extent.width, drawn.extent.height, drawn.rgba, false) ? 0 : fail("cannot write " + picture);
 }
