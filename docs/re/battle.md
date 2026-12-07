@@ -405,6 +405,20 @@ Starly of 6 HP, knocked out, where the player lost 1, a quarter of the HP lost a
 **Not measured, refused by the engine:** Rock Head (69) and Magic Guard (98) on the user, recoil that knocks the user
 out, the trainer's AI with effect 48, and effect 48 in a double battle.
 
+## Swift
+
+**Effect 17** (Swift, Faint Attack, Aerial Ace and others; the moves have accuracy 0) deals damage as plain damage
+but makes no accuracy draw: the critical-hit and random-factor draws, then the after-move draws, and the move always
+hits, whatever the stages. `confirmed`: `battle_turns.py`'s swift cases, the player's Swift against the wild Starly
+using Double Team and Sand Attack (its evasion up to +6, the player's accuracy down to -5, every Swift a hit), the
+Starly's Swift beside Double Team, and the trainer's beside Tackle (flags 0x23, chosen 48 times of 48): 18 cases, 144
+of 144 turns the same. In a double battle, Faint Attack (one target) for both player battlers against foes with
+Double Team or Sand Attack beside Tackle, and for the foes beside Tackle (flags 0x81): `battle_doubles.py`'s sure
+cases, 12 cases, 72 of 72 turns the same. The trainer's AI scores it as a damaging move under flags 0, 1, 5 and 7.
+
+**Not measured, refused by the engine:** the trainer's AI with effect 17 under other flags; Swift itself in a double
+battle (it aims at both foes); a semi-invulnerable target.
+
 ## The enemy's choice
 
 When the player's menu opens, the enemy chooses its move slot from the battle generator, five frames after
@@ -941,8 +955,8 @@ It records the battlers and the generator at the end of every turn; `tests/battl
 the engine from the same start and seed and compares, turn by turn, both battlers (HP, PP, stages and every other
 field, the status word too), who moved first or whether the player got away or caught the Pokémon, and the generator (not when a faint ends the battle). Last
 run, every case of the file at once (these and the stat-stage, Quick Attack, paralysis, confusion, drain, sleep and
-Thunder Wave, flinch, fixed-damage, multi-hit and recoil cases: 376 cases): **2580 of 2580 turns the same**, among
-them 160 critical hits, 312 misses, 92 faints, 53 turns forced against
+Thunder Wave, flinch, fixed-damage, multi-hit, recoil and swift cases: 394 cases): **2724 of 2724 turns the same**,
+among them 168 critical hits, 334 misses, 92 faints, 53 turns forced against
 the AI's choice, 31 runs of which 12 got away, 6 switches, 26 send-ins after a faint, 11 trainer switches out, 64
 balls thrown (155 shakes, 29 caught), 78 items used, 8 paralysed by Thunder Shock, 42 fully paralysed, 51 confused, 57
 self-hits, 71 drains, 61 put to sleep or paralysed by a status move, 91 turns asleep, 50 flinch chances passed, 179 strikes of multi-hit moves and 63 recoils; none refused.
@@ -951,8 +965,8 @@ self-hits, 71 drains, 61 put to sleep or paralysed by a status move, 91 turns as
 48 cases, 18 moves used by the player, and the wild Starly's or the trainer's stat moves (flags 0x23). Last run:
 **408 of 408 turns the same**.
 
-**Move coverage.** Single battles play 137 of the ROM's 470 move records: 77 damaging moves (30 of effect 0, 8 of
-effect 103, 10 of effect 6, 7 of effect 76, 5 of effect 3, 15 of effect 31, 2 of effect 48), the 33 stat-stage moves, the 3 of effect 49, the 10
+**Move coverage.** Single battles play 145 of the ROM's 470 move records: 85 damaging moves (30 of effect 0, 8 of
+effect 103, 10 of effect 6, 7 of effect 76, 5 of effect 3, 15 of effect 31, 2 of effect 48, 8 of effect 17), the 33 stat-stage moves, the 3 of effect 49, the 10
 of effects 1 and 67, the 2 of effect 87 and the 12 of effect 29 (wild_test's moveSurvey
 prints the count). `tests/wild_test.cpp` (moveSurvey, with PT_ROM) counts which effects the early game's Pokémon use:
 273 wild Pokémon (grass slots of level 15 or less, their last four moves) and 414 trainers' Pokémon (trainers whose
@@ -991,7 +1005,7 @@ three callers of the passes below), pressing A every second, and touching Magnem
 target menu's cursor rests on the empty box, where A does nothing): 4 with the moves as they come, 8 with the enemies'
 moves set to Tackle and Growl (Magnemite) and Tackle and Leer (Ralts) and the players' to Tackle in both slots, and 4
 of those with every battler at 200 HP; 24 more for the battle's end and the stat-stage moves, and 6 for a
-replacement (below); then the Quick Attack, paralysis, confusion, drain and flinch cases (their sections). 860 turns compared, the
+replacement (below); then the Quick Attack, paralysis, confusion, drain, flinch and sure cases (their sections). 932 turns compared, the
 natural cases not. The players aim at Ralts (battler 3), or Magnemite once Ralts is down. A level-up rebuilds a player battler's
 moves and HP from its party entry, so `record` copies the case's moves, PP and HP (within the entry's maximum) into
 the battle's copy of the party too.

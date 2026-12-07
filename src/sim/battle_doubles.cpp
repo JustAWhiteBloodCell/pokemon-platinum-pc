@@ -76,11 +76,15 @@ Result<void> playDamage(DoubleState &s, std::uint8_t who, const Choice &choice, 
 		a.critical = s.rng.next() % 16 == 0;
 	}
 	const auto random = static_cast<std::uint8_t>(100 - s.rng.next() % 16);
-	auto hit = hits(self, foe, m, s.rng.next());
-	if (!hit) {
-		return std::unexpected(hit.error());
+	if (m.effect == neverMiss) {
+		a.hit = true;  // no accuracy draw (battle.md, Swift)
+	} else {
+		auto hit = hits(self, foe, m, s.rng.next());
+		if (!hit) {
+			return std::unexpected(hit.error());
+		}
+		a.hit = *hit;
 	}
-	a.hit = *hit;
 	if (a.hit) {
 		auto d = damage(self, foe, m, data.types, a.critical, random);
 		if (!d) {

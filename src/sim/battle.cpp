@@ -86,7 +86,7 @@ std::optional<StatChange> statChange(const Move &m) {
 
 bool damaging(const Move &m) {
 	return (m.effect == plainDamage || m.effect == priorityDamage || m.effect == paralysisChance ||
-	        m.effect == confusionChance || m.effect == drain || m.effect == flinchChance || m.effect == recoil) &&
+	        m.effect == confusionChance || m.effect == drain || m.effect == flinchChance || m.effect == recoil || m.effect == neverMiss) &&
 	       m.kind != 2 &&
 	       m.power > 0;
 }
@@ -535,11 +535,15 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 			a.critical = state.rng.next() % 16 == 0;  // at stage 0 (battle.md, "Critical hits")
 		}
 		const auto random = static_cast<std::uint8_t>(100 - state.rng.next() % 16);
-		auto hit = hits(self, target, m, state.rng.next());
-		if (!hit) {
-			return std::unexpected(hit.error());
+		if (m.effect == neverMiss) {
+			a.hit = true;  // no accuracy draw (battle.md, Swift)
+		} else {
+			auto hit = hits(self, target, m, state.rng.next());
+			if (!hit) {
+				return std::unexpected(hit.error());
+			}
+			a.hit = *hit;
 		}
-		a.hit = *hit;
 		if (a.hit) {
 			auto d = damage(self, target, m, data.types, a.critical, random);
 			if (!d) {
@@ -1832,6 +1836,9 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 		}
 		if (e == recoil) {
 			return fail("battle: the trainer AI with a recoil move is not measured");
+		}
+		if (e == neverMiss && (flags & ~0xA3u) != 0) {
+			return fail("battle: the trainer AI with a move of effect 17 under flags past 0, 1, 5 and 7 is not measured");
 		}
 		if ((*m)->effect == drain && (flags >> 2 & 1) != 0 && typeScore((*m)->type, target.types, data.types, 40) <= 20) {
 			return fail("battle: trainer AI flag 2 with a resisted drain move is not measured");

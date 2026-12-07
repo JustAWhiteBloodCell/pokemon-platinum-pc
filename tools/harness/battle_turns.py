@@ -302,6 +302,21 @@ CASES.update({
 	                         {**player_move(TAKE_DOWN), (1, HP): u16(6)}) for k in range(6)},
 })
 
+# Swift (129, effect 17: never misses) for the player against the wild Starly using Double Team and Sand Attack, so its
+# evasion rises and the player's accuracy falls; for the Starly beside Double Team; and for the trainer beside Tackle.
+SWIFT, DOUBLE_TEAM, SAND_ATTACK = 129, 104, 28
+CASES.update({
+	**{f"swift-player{k}": Case(WILD, (0x7F800000 + 0x2A3B4C1 * k) & 0xFFFFFFFF, None, 8,
+	                            {**LONG, **player_move(SWIFT), (1, 0x0C): u16(DOUBLE_TEAM) + u16(SAND_ATTACK),
+	                             (1, 0x2C): bytes([15, 15])}) for k in range(6)},
+	**{f"swift-enemy{k}": Case(WILD, (0x80800000 + 0x3B4C5D3 * k) & 0xFFFFFFFF, None, 8,
+	                           {**LONG, (1, 0x0C): u16(DOUBLE_TEAM) + u16(SWIFT), (1, 0x2C): bytes([15, 20])})
+	   for k in range(6)},
+	**{f"swift-trainer{k}": Case(TRAINER, (0x81800000 + 0x4C5D6E5 * k) & 0xFFFFFFFF, None, 8,
+	                             {**LONG, (1, 0x0C): u16(33) + u16(SWIFT), (1, 0x2C): bytes([30, 20])})
+	   for k in range(6)},
+})
+
 # The trainer's party in RAM (two copies; the count is the word before each), in battle-jit.dst.
 TRAINER_PARTIES = (0x022A94D4, 0x022C9FF8)
 ENTRY = 236

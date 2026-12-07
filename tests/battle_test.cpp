@@ -54,6 +54,7 @@ Data data() {
 	d.moves[98] = mv(103, 0, 40, 0, 100, 1);
 	d.moves[99] = mv(0, 0, 40, 0, 100, 1);  // not the ROM's: plain damage at priority +1
 	d.moves[110] = mv(11, 2, 0, 11, 0);
+	d.moves[101] = mv(neverMiss, 1, 60, 0, 0);  // not the ROM's number: Swift, no accuracy
 	d.types.rows = {{0, 5, 5}, {0, 6, 20}, {0, 7, 0}};
 	d.types.split = 3;
 	return d;
@@ -357,6 +358,20 @@ void turns() {
 	PT_CHECK(gt && gt->actions.size() == 2 && gt->actions[1].move == 45);
 	PT_CHECK(gt && g.rng.state == after(0xF2A74DE4, 1 + 4 + (gt->actions[0].hit ? 7 : 5) + (gt->actions[1].hit ? 5 : 3) + 2));
 	PT_CHECK(gt && g.battlers[0].stages[Attack] == (gt->actions[1].hit ? 5 : 6));
+	// Swift draws no accuracy: it hits at the lowest accuracy against the highest evasion (battle.md, Swift).
+	for (std::uint32_t seed = 0; seed < 50; ++seed) {
+		BattleState w = wild(seed);
+		w.battlers[0].moves = {101, 0, 0, 0};
+		w.battlers[0].stages[Accuracy] = 0;
+		w.battlers[1].stages[Evasion] = 12;
+		w.battlers[1].moves = {33, 0, 0, 0};
+		w.battlers[1].pp = {35, 0, 0, 0};
+		w.battlers[0].hp = w.battlers[0].maxHp = w.battlers[1].hp = w.battlers[1].maxHp = 200;
+		auto wt = step(w, {}, d);
+		PT_CHECK(wt && wt->actions.size() == 2 && wt->actions[0].move == 101 && wt->actions[0].hit);
+		if (wt && wt->actions.size() == 2)
+			PT_CHECK(w.rng.state == after(seed, 1 + 4 + 6 + 3 + (wt->actions[1].hit ? 4 : 2) + 2));
+	}
 	// Priority before speed.
 	BattleState q = wild(3);
 	q.battlers[1].moves = {99, 0, 0, 0};

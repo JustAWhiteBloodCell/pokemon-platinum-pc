@@ -152,6 +152,18 @@ CASES.update({
 	**{f"flinch-foes{k}": Case((0x5E000000 + 0x30516A1 * k) & 0xFFFFFFFF, 8,
 	                           {**PLAYER, **moves(1, 33, BITE), **moves(3, BITE, 33), **LONG}) for k in range(6)},
 })
+# Faint Attack (185, effect 17: never misses) for both player battlers while the foes use Double Team or Sand Attack
+# beside Tackle (4 turns: by the fifth a foe can faint, and the level gained rebuilds HP from the party), and for the
+# foes beside Tackle.
+FAINT_ATTACK = 185
+CASES.update({
+	**{f"sure-player{k}": Case((0x5F000000 + 0x2F4051F * k) & 0xFFFFFFFF, 4,
+	                           {**moves(0, FAINT_ATTACK, FAINT_ATTACK), **moves(2, FAINT_ATTACK, FAINT_ATTACK),
+	                            **moves(1, 104, 33), **moves(3, 28, 33), **LONG}) for k in range(6)},
+	**{f"sure-foes{k}": Case((0x60000000 + 0x30516A1 * k) & 0xFFFFFFFF, 8,
+	                         {**PLAYER, **moves(1, 33, FAINT_ATTACK), **moves(3, FAINT_ATTACK, 33), **LONG})
+	   for k in range(6)},
+})
 
 SLOTS: dict[int, int] = {}   # each player battler's party slot, read while it stands: a fainted battler's byte changes
 

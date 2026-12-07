@@ -36,6 +36,7 @@ inline constexpr std::uint16_t flinchChance = 31;      // the effect: damage, th
 inline constexpr std::uint16_t levelDamage = 87;       // the effect: damage equal to the user's level
 inline constexpr std::uint16_t multiHit = 29;          // the effect: 2-5 strikes of damage
 inline constexpr std::uint16_t recoil = 48;            // the effect: damage, and the user loses a quarter of it
+inline constexpr std::uint16_t neverMiss = 17;         // the effect: damage with no accuracy check (Swift)
 enum Stage : std::uint8_t { Hp = 0, Attack, Defence, Speed, SpAttack, SpDefence, Accuracy, Evasion };
 
 // The fields of a battler the turn reads and writes, as the game keeps them (battle.md, "Battlers").
