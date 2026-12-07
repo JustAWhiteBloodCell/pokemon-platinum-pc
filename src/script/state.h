@@ -199,7 +199,7 @@ struct VolumeFade {
 };
 inline constexpr std::uint8_t fullVolume = 127;
 inline constexpr std::size_t specialSlotSize = 0x24;
-// The volume now, moving in a straight line (a guess) from `from` to `to`.
+// The volume now, on a straight line from `from` to `to` (O72).
 [[nodiscard]] constexpr std::uint8_t volumeNow(const VolumeFade &f) {
 	if (f.left == 0 || f.ticks == 0) {
 		return f.to;
