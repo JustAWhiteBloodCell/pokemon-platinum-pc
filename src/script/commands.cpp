@@ -20,7 +20,7 @@ inline constexpr std::uint16_t playCry = 76;
 inline constexpr std::uint16_t waitPress = 49;
 inline constexpr std::uint16_t waitKey = 48;
 inline constexpr std::uint16_t closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, countDown = 3, changePlayer = 203, applyPlayer = 204,
-						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, removePerson = 101, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
+						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, removePerson = 101, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, markSpot = 812, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
 						waitFade = 189;
 inline constexpr std::uint16_t holdPeople = 96;
 inline constexpr std::uint16_t releasePeople = 97;
@@ -153,6 +153,23 @@ template <class Flag> Result<Flow> onFlag(Machine &m, std::uint16_t base, bool t
 	return Flow::Continue;
 }
 
+// Asks for sound effect `n` as the game's sound routine does (73, 812), starting it on its player when its length is
+// known.
+Result<void> askSound(Machine &m, std::uint16_t n) {
+	m.state().sounds.push_back(n);
+	if (!m.input().soundOf) {
+		return {};
+	}
+	auto length = m.input().soundOf(n);
+	if (!length) {
+		return fail(length.error().message);
+	}
+	if (*length) {
+		return startSound(m.state(), **length);
+	}
+	return {};
+}
+
 Result<void> setOn(Machine &m, std::uint16_t f) { return setFlag(m.state(), f, true); }
 Result<void> setOff(Machine &m, std::uint16_t f) { return setFlag(m.state(), f, false); }
 Result<void> test(Machine &m, std::uint16_t f) {
@@ -209,18 +226,8 @@ Commands Commands::engine() {
 		if (!n) {
 			return std::unexpected(n.error());
 		}
-		m.state().sounds.push_back(*n);
-		if (!m.input().soundOf) {
-			return Flow::Continue;
-		}
-		auto length = m.input().soundOf(*n);
-		if (!length) {
-			return fail(length.error().message);
-		}
-		if (*length) {
-			if (auto started = startSound(m.state(), **length); !started) {
-				return std::unexpected(started.error());
-			}
+		if (auto asked = askSound(m, *n); !asked) {
+			return std::unexpected(asked.error());
 		}
 		return Flow::Continue;
 	});
@@ -807,6 +814,51 @@ Commands Commands::engine() {
 			return fail(std::format("391: facing {} is not one of the four", v[4]));
 		}
 		m.state().placements.push_back(Placement{v[0], v[1], v[2], v[3], static_cast<std::uint8_t>(v[4])});
+		return Flow::Continue;
+	});
+	// 812 (game-scripts.md, Command 812): a mask variable, then a table, x and y, each a value.
+	c.set(id::markSpot, [](Machine &m) -> Result<Flow> {
+		auto mask = m.u16();
+		if (!mask) {
+			return std::unexpected(mask.error());
+		}
+		std::array<std::uint16_t, 3> v{};
+		for (std::uint16_t &x : v) {
+			auto got = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+			if (!got) {
+				return std::unexpected(got.error());
+			}
+			x = *got;
+		}
+		using Spots = std::array<std::array<std::uint16_t, 2>, 7>;
+		constexpr std::array<std::pair<std::uint16_t, Spots>, 3> tables{{
+			{588, {{{4, 7}, {5, 5}, {5, 9}, {7, 7}, {9, 5}, {9, 9}, {10, 7}}}},
+			{590, {{{3, 7}, {5, 7}, {7, 5}, {7, 7}, {7, 9}, {9, 7}, {11, 7}}}},
+			{592, {{{5, 5}, {5, 7}, {5, 9}, {7, 7}, {9, 5}, {9, 7}, {9, 9}}}},
+		}};
+		constexpr std::uint16_t hitSound = 0x5CF, all = 0x7F, done = 0x104;
+		const auto table = std::ranges::find(tables, v[0], &std::pair<std::uint16_t, Spots>::first);
+		if (table == tables.end()) {
+			return Flow::Continue;
+		}
+		const auto spot = std::ranges::find(table->second, std::array<std::uint16_t, 2>{v[1], v[2]});
+		if (spot == table->second.end()) {
+			return Flow::Continue;
+		}
+		if (auto asked = askSound(m, hitSound); !asked) {
+			return std::unexpected(asked.error());
+		}
+		auto held = variable(m.state(), *mask);
+		if (!held) {
+			return std::unexpected(held.error());
+		}
+		auto now = static_cast<std::uint16_t>(*held | (1u << (spot - table->second.begin())));
+		if (now == all) {
+			now = done;
+		}
+		if (auto set = setVariable(m.state(), *mask, now); !set) {
+			return std::unexpected(set.error());
+		}
 		return Flow::Continue;
 	});
 	// 568 (game-scripts.md, Command 568).

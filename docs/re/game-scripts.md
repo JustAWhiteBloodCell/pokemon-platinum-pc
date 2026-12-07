@@ -224,10 +224,10 @@ pointer, `likely`, not run).
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
 Variables and flags, and 34, 20, 21, 44, 48, 49, 52, 75, 76, 77, 78, 79, 94, 95, 96, 97, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 55, 56, 3, 53, 57, 58, 59, 62, 64, 65, 66, 67, 105, 188, 189, 203, 204,
-228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 334, 347, 391, 410, 445, 461, 513, 523, 566, 568, 571, 672, 674, 685, 813, 814, 824 and 825. Run from a fresh state
+228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 334, 347, 391, 410, 445, 461, 513, 523, 566, 568, 571, 672, 674, 685, 812, 813, 814, 824 and 825. Run from a fresh state
 for up to 64 frames, with each movement counted done at once, each sound, fade, count down (3) and healing machine (571) over at once, each battle won at once, A pressed each step (so YES
-at every 62, and the first option of every choice menu), no Pokémon in the party, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 2,863 end,
-806 stop at a command with no meaning yet (210 different commands), 1 at a 56 with no board, 394 at a
+at every 62, and the first option of every choice menu), no Pokémon in the party, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 2,884 end,
+785 stop at a command with no meaning yet (209 different commands), 1 at a 56 with no board, 394 at a
 230 whose trainer has no line of that kind (the pass starts the trainers' shared routine with every trainer's number;
 trainers without such a line have scripts of their own, `guess`), 4 at movement actions 71 and 41, 1 at a 94 on object 0xF2, 1 at a 233 whose number names a trainer
 past the archive (event number 3927), 4 at a 568 of kind 6 or 9 (O60), and 5 still run (A at every choice menu). The commands that stop the most entries:
@@ -235,7 +235,6 @@ past the archive (event number 3927), 4 at a 568 of kind 6 or 9 (O60), and 5 sti
 | Command | Entries stopped |
 |---|---|
 | 328, 390 | 22 |
-| 812 | 21 |
 | 645 | 20 |
 | 327, 702 | 19 |
 
@@ -484,6 +483,21 @@ explainer's reading, `likely`: 1 in zone 412 fits it). What 566 does with all fo
 operand is a variable, which gets the low halfword of the player's facing word (person record + 0x28): 0 as found,
 facing her (up), and 1, 2 or 3 as the word is set; 0x10002 gives 2. The script goes on in the same frame. 0 up, 1 down,
 2 left, 3 right is the field's facing ([field-movement.md](field-movement.md)).
+
+**Command 812** (`confirmed` by `tools/harness/script_spots.py`, from the mother's script: `40 0x8004 mask`, `812
+0x8004 table x y` and a cry of 0x8004; the explainer named the routine, in overlay 5, and the tables). Its operands are
+a variable (the mask) and three values: a table, x and y. Tables 588, 590 and 592 each list seven (x, y) spots:
+
+| Table | Spots 0-6 |
+|---|---|
+| 588 | (4, 7) (5, 5) (5, 9) (7, 7) (9, 5) (9, 9) (10, 7) |
+| 590 | (3, 7) (5, 7) (7, 5) (7, 7) (7, 9) (9, 7) (11, 7) |
+| 592 | (5, 5) (5, 7) (5, 9) (7, 7) (9, 5) (9, 7) (9, 9) |
+
+When (x, y) is spot k of the table, the sound routine is asked for 0x5CF (as for 73) and bit k is set in the mask; a
+mask that becomes 0x7F becomes 0x104. Every spot of the three tables was run on an empty mask; (6, 6), (7, 4) and table
+589 change nothing and ask for no sound. The script goes on in the same frame. That the spots are a floor puzzle is
+the explainer's guess.
 
 **Command 813** (`confirmed` by `tools/harness/script_hold.py`, from the mother's script: `813` and a cry; the
 explainer named the routine, in overlay 5). No operands. It adds 0x2000 to the status word (+0) of every person in use
