@@ -1,98 +1,172 @@
-// A new game's fresh blocks (docs/re/new-game.md): the clock's day counts, the sections' layout, the fields a new
-// game sets and the sections' checksums, on ROM tables built here.
-
-#include <cstdint>
+// A new game's save (docs/re/new-game.md): the seeds, the day count, the twister, refusals, and with PT_ROM and
+// PT_NEWGAME (the directory of the dumps tools/harness/save_new_game.py writes for runs newgame1 and newgame2) both blocks
+// of both runs byte for byte against the game.
+#include <array>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <iterator>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "formats/save.h"
+#include "fs/tree.h"
+#include "rom/rom.h"
 #include "rom_fixture.h"
 #include "sim/new_game.h"
+#include "sim/rng.h"
 
 using namespace pt;
-namespace ng = pt::sim::new_game;
 
 namespace {
 
-std::uint32_t get32(const std::vector<std::uint8_t> &b, std::size_t at) {
-	return std::uint32_t{b[at]} | std::uint32_t{b[at + 1]} << 8 | std::uint32_t{b[at + 2]} << 16 | std::uint32_t{b[at + 3]} << 24;
+// The inputs of harness run newgame1: the clock fixed at 2026-01-01 12:00:00 when the title state was saved.
+sim::new_game::NewGame run1() {
+	sim::new_game::NewGame g;
+	g.name = {0x12B, 0x12B, 0x12B, 0x12B, 0x12B, 0x12B, 0x12B, 0xFFFF};  // A typed until full
+	g.rivalName = g.name;
+	g.firmware.mac = {0x00, 0x09, 0xBF, 0x12, 0x34, 0x56};
+	g.firmware.birthMonth = 6;
+	g.firmware.birthDay = 23;
+	g.start = {.year = 26, .month = 1, .day = 1, .weekday = 4, .hour = 12, .minute = 0, .second = 42};
+	g.startFrames = 2421;
+	g.section12Frames = 2423;
+	g.section20Key = 0x0A08;
+	g.afterIntro = {.year = 26, .month = 1, .day = 1, .weekday = 4, .hour = 12, .minute = 4, .second = 33};
+	g.afterIntroFrames = 16066;
+	g.onlineId = {0x19, 0x0E, 0x00, 0x00, 0xE6, 0x32, 0x7E, 0xB7, 0xBF, 0xDF, 0xD4, 0x3A};
+	return g;
 }
 
-void dayCounts() {
-	PT_CHECK(ng::daysSince2000({2000, 1, 1, 0, 0, 0}) == 0);
-	PT_CHECK(ng::daysSince2000({2000, 3, 1, 0, 0, 0}) == 60);  // 2000 is a leap year
-	PT_CHECK(ng::daysSince2000({2001, 1, 1, 0, 0, 0}) == 366);
-	PT_CHECK(ng::daysSince2000({2100, 3, 1, 0, 0, 0}) == 36584);  // 2100 is not
-	PT_CHECK(ng::secondsSince2000({2000, 1, 2, 1, 2, 3}) == 86400 + 3723);
+// Run newgame2: the clock fixed at 2031-07-19 15:43:27, and 37 frames more at the title.
+sim::new_game::NewGame run2() {
+	sim::new_game::NewGame g = run1();
+	g.start = {.year = 31, .month = 7, .day = 19, .weekday = 6, .hour = 15, .minute = 44, .second = 10};
+	g.startFrames = 2459;
+	g.section12Frames = 2461;
+	g.section20Key = 0x2E2E;
+	g.afterIntro = {.year = 31, .month = 7, .day = 19, .weekday = 6, .hour = 15, .minute = 48, .second = 0};
+	g.afterIntroFrames = 16104;
+	g.onlineId = {0x19, 0x0E, 0x00, 0x00, 0xE6, 0x32, 0x7E, 0xB7, 0x3A, 0xB4, 0xD3, 0x5E};
+	return g;
 }
 
-void layout() {
-	for (std::size_t s = 1; s < ng::sectionCount; ++s) {
-		PT_CHECK(ng::sectionOffset[s] >= ng::sectionOffset[s - 1] + ng::sectionSize[s - 1]);
-	}
-	PT_CHECK(ng::sectionOffset[ng::sectionCount - 1] + ng::sectionSize[ng::sectionCount - 1] <= 0xCF18);
+void seeds() {
+	const sim::new_game::NewGame g = run1();
+	PT_CHECK(sim::new_game::reseed(g.start, g.startFrames) == 722209167u);
+	PT_CHECK(sim::new_game::reseed(g.afterIntro, g.afterIntroFrames) == 638336732u);
+	PT_CHECK(sim::new_game::reseed(run2().start, run2().startFrames) == 3138324922u);
+	PT_CHECK(sim::new_game::reseed(run2().afterIntro, run2().afterIntroFrames) == 3037675271u);
+	sim::Twister reference(5489);  // MT19937's own test seed
+	PT_CHECK(reference.next() == 3499211612u);
+	sim::Twister after(638336732u);
+	PT_CHECK(after.next() == 0x2BC290ECu && after.next() == 0xA6AFAB3Au);  // section 17's seed, then the trainer id
 }
 
-void blocks() {
-	ng::RomTables t;
-	t.start[0] = 0x9F;
-	t.markers[0] = 7;
-	for (auto &name : t.boxNames) {
-		name = {0x0101, 0x0102, 0xFFFF};
-	}
-	const auto out = ng::freshBlocks(t, {2026, 1, 1, 12, 0, 42});
-	PT_CHECK(out.block0.size() == 0xCF18);
-	PT_CHECK(out.block1.size() == 0x121C8);
-	const auto &b = out.block0;
-	// The clock, money and flag 0x960.
-	PT_CHECK(get32(b, 0x14) == 26);
-	PT_CHECK(get32(b, 0x2C) == 42);
-	PT_CHECK(get32(b, ng::sectionOffset[1] + 0x18) == 3000);
-	PT_CHECK((b[ng::sectionOffset[4] + 0x240 + 0x960 / 8] & 1) == 1);
-	// The checksummed sections.
-	for (const std::size_t s : {27u, 28u, 30u, 31u, 33u, 34u, 35u}) {
-		const std::size_t from = ng::sectionOffset[s], length = ng::sectionSize[s] + 4;
-		const std::uint16_t crc = formats::saveCrc16(rom::Bytes(b).subspan(from, length));
-		PT_CHECK((b[from + length] | b[from + length + 1] << 8) == crc);
-	}
-	// The seeded ranges stay zero.
-	for (const auto &[from, size] : ng::seededRanges()) {
-		for (std::size_t i = from; i < from + size; ++i) {
-			PT_CHECK(b[i] == 0);
+void days() {
+	PT_CHECK(sim::new_game::dayCount({.year = 0, .month = 1, .day = 1}) == 0u);
+	PT_CHECK(sim::new_game::dayCount({.year = 0, .month = 3, .day = 1}) == 60u);  // 2000 is a leap year
+	PT_CHECK(sim::new_game::dayCount({.year = 26, .month = 1, .day = 1, .weekday = 4}) == 9497u);
+	PT_CHECK(sim::new_game::dayCount({.year = 31, .month = 7, .day = 19, .weekday = 6}) == 11522u);
+	PT_CHECK(!sim::new_game::dayCount({.year = 100}).has_value());
+	PT_CHECK(!sim::new_game::dayCount({.year = 1, .month = 13, .day = 1}).has_value());
+	PT_CHECK(!sim::new_game::dayCount({.year = 1, .month = 1, .day = 32}).has_value());
+	PT_CHECK(!sim::new_game::dayCount({.year = 1, .month = 1, .day = 1, .weekday = 7}).has_value());
+}
+
+std::vector<std::uint8_t> readFile(const std::string &path) {
+	std::ifstream in(path, std::ios::binary);
+	return {std::istreambuf_iterator<char>(in), {}};
+}
+
+void compare(const char *what, const std::vector<std::uint8_t> &ours, const std::vector<std::uint8_t> &game) {
+	PT_CHECK(ours.size() == game.size());
+	std::size_t differ = 0, first = 0;
+	for (std::size_t i = 0; i < std::min(ours.size(), game.size()); ++i) {
+		if (ours[i] != game[i] && differ++ == 0) {
+			first = i;
 		}
 	}
-	// Block 1: box names and wallpapers.
-	PT_CHECK(out.block1[0x11EE4] == 0x01 && out.block1[0x11EE6] == 0x02);
-	PT_CHECK(out.block1[0x121B4 + 17] == 1);
+	if (differ != 0) {
+		std::fprintf(stderr, "new_game_test: %s: %zu bytes differ, first at %#zx (ours %02x, the game's %02x)\n", what,
+		             differ, first, ours[first], game[first]);
+	}
+	PT_CHECK(differ == 0);
 }
 
-// The file a new game writes: readSave takes it, with the player, the start and the fresh money.
-void file() {
-	ng::RomTables t;
-	PT_CHECK(!ng::newGameFile(t, {}, {{}, false}));
-	PT_CHECK(!ng::newGameFile(t, {}, {std::vector<std::uint16_t>(8, 0x12B), false}));
-	const auto chip = ng::newGameFile(t, {}, {{0x12B, 0x12C}, true});
-	PT_CHECK(chip && chip->size() == 0x80000);
-	if (!chip) {
+void againstTheGame() {
+	const char *romPath = std::getenv("PT_ROM");
+	if (romPath == nullptr) {
 		return;
 	}
-	const auto save = formats::readSave(*chip);
+	auto image = rom::Image::load(romPath);
+	PT_CHECK(image.has_value());
+	if (!image) {
+		return;
+	}
+	const fs::Tree tree(*image);
+	auto tables = sim::new_game::readRomTables(tree);
+	PT_CHECK(tables.has_value());
+	if (!tables) {
+		std::fprintf(stderr, "new_game_test: %s\n", tables.error().message.c_str());
+		return;
+	}
+	sim::new_game::NewGame g = run1();
+	auto blocks = sim::new_game::newGameBlocks(*tables, g);
+	PT_CHECK(blocks.has_value());
+	if (!blocks) {
+		std::fprintf(stderr, "new_game_test: %s\n", blocks.error().message.c_str());
+		return;
+	}
+	PT_CHECK(blocks->block0.size() == sim::new_game::block0DataSize && blocks->block1.size() == sim::new_game::block1DataSize);
+
+	auto save = formats::readSave(sim::new_game::firstSaveChip(*blocks));
 	PT_CHECK(save.has_value());
-	if (!save) {
+	if (save) {
+		PT_CHECK(save->half == 1 && save->footers[0].first == 1 && save->footers[1].first == 1);
+		PT_CHECK(save->name == g.name && save->rivalName == g.rivalName && save->trainerId == 0xA6AFAB3Au);
+		PT_CHECK(save->money == 3000 && save->party.empty() && save->currentBox == 0);
+		PT_CHECK(save->playHours == 0 && save->playMinutes == 0 && save->playSeconds == 0);
+	}
+
+	// pt_play --new-game's file: the name given, an empty rival's name, the trainer id from the clock.
+	auto file = sim::new_game::newGameFile(*tables, {}, {.name = {0x12B, 0x12C}, .girl = true});
+	auto fromFile = file ? formats::readSave(*file) : std::unexpected(file.error());
+	PT_CHECK(fromFile.has_value());
+	if (fromFile) {
+		PT_CHECK(fromFile->name[0] == 0x12B && fromFile->name[1] == 0x12C && fromFile->name[2] == 0xFFFF);
+		PT_CHECK(fromFile->gender == 1 && fromFile->zone == 415 && fromFile->x == 4 && fromFile->y == 6);
+	}
+	PT_CHECK(!sim::new_game::newGameFile(*tables, {}, {.name = std::vector<std::uint16_t>(8, 0x12B)}).has_value());
+
+	g.gender = 2;
+	PT_CHECK(!sim::new_game::newGameBlocks(*tables, g).has_value());
+	g = run1();
+	g.afterIntro.month = 0;
+	PT_CHECK(!sim::new_game::newGameBlocks(*tables, g).has_value());
+
+	const char *dumps = std::getenv("PT_NEWGAME");
+	if (dumps == nullptr) {
 		return;
 	}
-	PT_CHECK(save->name[0] == 0x12B && save->name[1] == 0x12C && save->name[2] == 0xFFFF);
-	PT_CHECK(save->gender == 1);
-	PT_CHECK(save->zone == 415 && save->x == 4 && save->y == 6);
-	PT_CHECK(save->money == 3000);
-	PT_CHECK(save->party.empty());
+	for (const auto &[name, inputs] : {std::pair{"newgame1", run1()}, std::pair{"newgame2", run2()}}) {
+		auto ours = sim::new_game::newGameBlocks(*tables, inputs);
+		PT_CHECK(ours.has_value());
+		if (!ours) {
+			continue;
+		}
+		const std::string prefix = std::string(dumps) + "/" + name;
+		compare((prefix + " block 0").c_str(), ours->block0, readFile(prefix + ".b0"));
+		compare((prefix + " block 1").c_str(), ours->block1, readFile(prefix + ".b1"));
+	}
 }
 
 }  // namespace
 
 int main() {
-	dayCounts();
-	layout();
-	blocks();
-	file();
+	seeds();
+	days();
+	againstTheGame();
 	return test::finish("new_game_test");
 }

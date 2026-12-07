@@ -212,10 +212,11 @@ the two blocks follow each other in a half. Offsets are from the block's start.
 |---|---|---|---|
 | 0x0000 | 4 | The current box, 0-17 | `confirmed` (runs b2, b3) |
 | 0x0004 + box × 0xFF0 + slot × 0x88 | 0x88 | Box `box` (0-17), slot `slot` (0-29): a [party entry](#party-entry)'s first 0x88 bytes, the same personality, checksum and four encrypted sections, without the battle values | `confirmed` (runs b1-b3) |
-| 0x121B4 | | Probably the boxes' wallpapers | `guess` (not read) |
+| 0x11EE4 | 18 × 0x28 | The boxes' names: character codes, 0xFFFF, zeros; a new game's come from `pl_msg.narc` bank 18 ([new-game.md](new-game.md)) | `confirmed` for a new game |
+| 0x121B4 | 18 | The boxes' wallpapers; a new game gives box i wallpaper i mod 16 | `confirmed` for a new game; what a value draws is not read |
 
-The 18 × 0xFF0 bytes leave 0x1C after each box's 30 entries (their meaning is not read); from 0x11EE4, after the
-last box, 250 bytes are set in a new game (probably the boxes' names, not read).
+The 18 × 0xFF0 bytes leave 0x1C after each box's 30 entries (their meaning is not read); a new game's block 1 is in
+[new-game.md](new-game.md).
 
 **Empty slots** (`confirmed`). An empty slot, in a box or in the party past its count, holds an all-zero entry with
 personality 0 and checksum 0, encrypted as any entry is: its sections are the generator's stream from seed 0. All 6

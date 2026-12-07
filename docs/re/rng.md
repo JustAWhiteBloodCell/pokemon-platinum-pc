@@ -9,7 +9,7 @@ ROM `CPUE` rev 0, DeSmuME `b549f71b`, JIT unless said, clock fixed at 2026-01-01
 | # | Finding | Confidence |
 |---|---|---|
 | G1 | The game's main generator is a 32-bit word at **0x021BFB14** in main RAM, advanced per draw by `x' = x * 0x41C64E6D + 0x6073 (mod 2^32)`. | `confirmed` |
-| G2 | A Mersenne twister table of 624 words follows it, at **0x021BFB18**, seeded with the same value as G1. | `confirmed` (structure, seeding); what uses it is not observed |
+| G2 | A Mersenne twister table of 624 words follows it, at **0x021BFB18**, seeded with the same value as G1. A new game's save draws from it. | `confirmed` (structure, seeding, the new game's draws) |
 | G3 | Both are seeded when a game starts, from the clock and a frame count: `seed = ((month*day + minute + second) << 24) + (hour << 16) + (year - 2000) + frames`. | `confirmed` for the parts varied; `likely` for wraps |
 | G4 | A step into grass draws from G1: a first-steps gate (5 %, the first five steps only), two rate checks (30 % and the record's rate) and a slot draw, as value / 656. | `confirmed`; the rule, slot weights and a 400-battle run in [encounters.md](encounters.md) |
 | G5 | A battle draws from its own LCG at 0x022C1DE0 (same formula), not from G1; the AI's move choice depends on it. | `confirmed` in two battles; seeding unknown; [battle.md](battle.md) |
@@ -38,8 +38,11 @@ ROM `CPUE` rev 0, DeSmuME `b549f71b`, JIT unless said, clock fixed at 2026-01-01
 - **Reseeded with G1's seed**: after a new game starts, the first word is `34B121D8`, which is exactly the first word
   of a twister seeded with the new game's seed `2B0C0990` and twisted once (computed offline from the standard
   algorithm). Same seed for both generators.
-- Where its index lives and what draws from it are not found. `pin_rng` leaves it alone; a run whose outcome turns
-  out to depend on it will need the table written too.
+- **A new game draws from it**: standard MT19937 (`sim::Twister`). After NEW GAME's reseed, its 1st and 2nd outputs
+  go to block 0 0x7F24 and 0x7F28. After the introduction's reseed, the 1st goes to 0x5660 and the 2nd is the trainer
+  id. `confirmed`: both blocks of two harness new games match the engine's byte for byte ([new-game.md](new-game.md)).
+- Where its index lives is not found. `pin_rng` leaves it alone; a run whose outcome turns out to depend on it will
+  need the table written too.
 
 ### G3: the seed
 
