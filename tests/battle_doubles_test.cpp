@@ -425,14 +425,18 @@ void gamesTurns() {
 		return;
 	std::size_t played = 0, same = 0, refused = 0, levels = 0, choices = 0, retargets = 0, spread = 0, misses = 0, criticals = 0,
 	            faints = 0, threes = 0, replacements = 0,
-	            paralyses = 0, fullyParalysed = 0, confused = 0, hurt = 0, drains = 0, flinches = 0, statuses = 0, residuals = 0, squeezes = 0, drops = 0;
+	            paralyses = 0, fullyParalysed = 0, confused = 0, hurt = 0, drains = 0, flinches = 0, statuses = 0, residuals = 0, squeezes = 0, drops = 0, bides = 0;
 	for (const Recorded &r : readRecord(path)) {
 		if (r.name.starts_with("natural"))
 			continue;  // their moves have effects the engine does not play
 		std::uint8_t reserves = r.name.starts_with("replace") ? 1 : 0;  // battle_doubles.py's third member
+		DoubleState carried;  // what the record does not hold: the holds and Bide's stores, from the engine's last turn
 		for (std::size_t k = 0; k < r.turns.size(); ++k) {
 			const auto &want = r.turns[k];
 			DoubleState s;
+			s.trapper = carried.trapper;
+			s.stored = carried.stored;
+			s.struckBy = carried.struckBy;
 			s.battlers = k == 0 ? r.start : r.turns[k - 1].battlers;
 			s.rng.state = want.rng;
 			s.aiFlags = d->trainers[368].aiFlags;
@@ -443,8 +447,12 @@ void gamesTurns() {
 				down += s.battlers[b].hp == 0;
 			threes += down == 1;
 			const std::array<std::uint16_t, 4> was{s.battlers[0].hp, s.battlers[1].hp, s.battlers[2].hp, s.battlers[3].hp};
+			// A foe in Bide's turns is not asked: the game's record keeps an old target for it (battle.md, Bide).
+			const std::array<bool, 4> locked{false, (s.battlers[1].condition & bideTurns) != 0, false,
+			                                 (s.battlers[3].condition & bideTurns) != 0};
 			auto t = doubles::step(s, {.player = {Choice{want.slots[0], want.targets[0]}, Choice{want.slots[2], want.targets[2]}}},
 			              *d);
+			carried = s;
 			++played;
 			if (!t) {
 				++refused;
@@ -466,7 +474,7 @@ void gamesTurns() {
 			for (std::uint8_t e : {std::uint8_t{1}, std::uint8_t{3}}) {
 				if (was[e] > 0) {
 					++choices;
-					if (t->enemy[e / 2].slot != want.slots[e] || t->enemy[e / 2].target != want.targets[e]) {
+					if (t->enemy[e / 2].slot != want.slots[e] || (!locked[e] && t->enemy[e / 2].target != want.targets[e])) {
 						ok = false;
 						why += std::format(" enemy {} chose {}>{} for {}>{};", e, t->enemy[e / 2].slot,
 						                   t->enemy[e / 2].target, want.slots[e], want.targets[e]);
@@ -503,6 +511,7 @@ void gamesTurns() {
 				drains += a.drained > 0;
 				statuses += a.statusTarget;
 				drops += a.lowered;
+				bides += a.move == 117 && a.damage > 0;
 			}
 			for (std::uint16_t lost : t->residual)
 				residuals += lost > 0;
@@ -522,9 +531,9 @@ void gamesTurns() {
 	std::printf("battle_doubles_test: %zu of %zu recorded turns the same, %zu refused; %zu levels gained, "
 	            "%zu enemy choices, %zu "
 	            "retargets, %zu spread hits, %zu misses, %zu critical hits, %zu faints, %zu turns with a battler down, "
-	            "%zu replacements, %zu paralysed, %zu fully paralysed, %zu confused, %zu hurt in confusion, %zu drains, %zu flinch chances passed, %zu burned or poisoned, %zu losses to poison or a burn, %zu to a trap, %zu stat drops by chance\n",
+	            "%zu replacements, %zu paralysed, %zu fully paralysed, %zu confused, %zu hurt in confusion, %zu drains, %zu flinch chances passed, %zu burned or poisoned, %zu losses to poison or a burn, %zu to a trap, %zu stat drops by chance, %zu Bide releases\n",
 	            same, played, refused, levels, choices, retargets, spread, misses, criticals, faints, threes,
-	            replacements, paralyses, fullyParalysed, confused, hurt, drains, flinches, statuses, residuals, squeezes, drops);
+	            replacements, paralyses, fullyParalysed, confused, hurt, drains, flinches, statuses, residuals, squeezes, drops, bides);
 	PT_CHECK(played > 0 && same == played);
 }
 

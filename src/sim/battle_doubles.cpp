@@ -107,6 +107,10 @@ Result<void> hitOne(DoubleState &s, std::uint8_t who, std::uint8_t target, const
 		}
 		a.damage = std::min(*d, foe.hp);
 		foe.hp -= a.damage;
+		if ((foe.condition & bideTurns) != 0) {
+			s.stored[target] = static_cast<std::uint16_t>(s.stored[target] + a.damage);
+			s.struckBy[target] = who;
+		}
 		if (m.effect == drain) {
 			constexpr std::uint8_t liquidOoze = 64;
 			if (foe.ability == liquidOoze) {
@@ -257,6 +261,46 @@ Result<void> playStat(DoubleState &s, std::uint8_t who, const Choice &choice, co
 	return {};
 }
 
+// Bide (battle.md, Bide): the lock, a turn of storing, then twice the damage taken at the last battler that dealt it,
+// or a foe drawn when that one is down. No other draw; a pass on each turn as for a move that lands, and at the end.
+Result<void> playBide(DoubleState &s, std::uint8_t who, const Choice &choice, bool biding, Turn &turn) {
+	Battler &self = s.battlers[who];
+	Action a{.battler = who, .slot = choice.slot, .target = who, .move = self.moves[choice.slot], .hit = true};
+	if (!biding) {
+		self.condition |= bideLock | 0x200;
+		s.stored[who] = 0;
+		s.struckBy[who] = 4;
+	} else if (((self.condition -= 0x100) & bideTurns) == 0) {
+		self.condition &= ~bideLock;
+		if (s.stored[who] == 0 || s.struckBy[who] == 4) {
+			a.hit = false;
+		} else {
+			const std::uint8_t target = aimAt(s, who, s.struckBy[who]);
+			Battler &foe = s.battlers[target];
+			constexpr std::uint8_t ghost = 7;
+			if (foe.types[0] == ghost || foe.types[1] == ghost || !standing(s, target)) {
+				return fail("doubles: Bide's release at a Ghost type or with both foes down is not measured");
+			}
+			a.target = target;
+			a.damage = static_cast<std::uint16_t>(std::min<std::uint32_t>(2u * s.stored[who], foe.hp));
+			foe.hp -= a.damage;
+			if (foe.hp == 0) {
+				return fail("doubles: a faint from Bide is not measured");
+			}
+			if ((foe.condition & bideTurns) != 0) {
+				s.stored[target] = static_cast<std::uint16_t>(s.stored[target] + a.damage);
+				s.struckBy[target] = who;
+			}
+		}
+	}
+	if (a.hit) {
+		pass(s);  // as a move that lands, on every turn of Bide (battle.md, Bide)
+	}
+	turn.actions.push_back(a);
+	pass(s);
+	return {};
+}
+
 Result<const Move *> checked(const DoubleState &s, std::uint8_t b, const Choice &c, const Data &data) {
 	const Battler &self = s.battlers[b];
 	if (c.slot >= 4 || self.moves[c.slot] == 0 || self.pp[c.slot] == 0) {
@@ -282,7 +326,8 @@ Result<void> played(std::uint16_t move, const Data &data) {
 	const Move &mv = **m;
 	const auto change = statChange(mv);
 	if ((damaging(mv) && (mv.target == chosenTarget || mv.target == bothFoes)) ||
-	    (change && (change->self ? mv.target == user : mv.target == chosenTarget || mv.target == bothFoes))) {
+	    (change && (change->self ? mv.target == user : mv.target == chosenTarget || mv.target == bothFoes)) ||
+	    (mv.effect == bide && mv.target == user)) {
 		return {};
 	}
 	return fail(std::format("doubles: move {} (effect {}, target field {:#x}) is not played", move, mv.effect, mv.target));
@@ -440,7 +485,7 @@ Result<Turn> step(DoubleState &live, const TurnInput &input, const Data &data) {
 			return fail(std::format("doubles: battler {} has status {:#x} with ability {}, not played", b, x.status,
 			                        x.ability));
 		}
-		if ((x.condition & ~(confusionTurns | curled | trapTurns)) != 0) {
+		if ((x.condition & ~(confusionTurns | curled | trapTurns | bideLock | bideTurns)) != 0) {
 			return fail(std::format("doubles: battler {} has condition {:#x}, not played", b, x.condition));
 		}
 	}
@@ -449,8 +494,16 @@ Result<Turn> step(DoubleState &live, const TurnInput &input, const Data &data) {
 	}
 	Turn turn;
 	std::array<Choice, 4> choice{input.player[0], {}, input.player[1], {}};
+	for (std::uint8_t b : {std::uint8_t{0}, std::uint8_t{2}}) {
+		if (const auto locked = bideSlot(state.battlers[b], data)) {
+			choice[b] = {.slot = *locked, .target = b};
+		}
+	}
 	for (std::uint8_t e : {std::uint8_t{1}, std::uint8_t{3}}) {
-		if (standing(state, e)) {
+		if (const auto locked = bideSlot(state.battlers[e], data); locked && standing(state, e)) {
+			choice[e] = {.slot = *locked, .target = e};  // not asked: no AI draw (battle.md, Bide)
+			turn.enemy[e / 2] = choice[e];
+		} else if (standing(state, e)) {
 			auto c = chooseEnemy(state, e, data);
 			if (!c) {
 				return std::unexpected(c.error());
@@ -487,10 +540,14 @@ Result<Turn> step(DoubleState &live, const TurnInput &input, const Data &data) {
 		if ((self.condition & confusionTurns) != 0 && self.status != 0) {
 			return fail(std::format("doubles: battler {} both confused and with a status is not measured", who));
 		}
+		if ((self.condition & bideTurns) != 0 && (self.condition & confusionTurns) != 0) {
+			return fail(std::format("doubles: Bide's turns of battler {} while confused are not measured", who));
+		}
 		if (turn.flinched[who]) {  // no PP used; the move's end still passes
 			if (self.status != 0 || (self.condition & confusionTurns) != 0) {
 				return fail(std::format("doubles: a flinch of battler {} with a status or confusion is not measured", who));
 			}
+			self.condition &= ~(bideLock | bideTurns);  // a flinch ends Bide (battle.md, Bide)
 			pass(state);
 			continue;
 		}
@@ -501,15 +558,20 @@ Result<Turn> step(DoubleState &live, const TurnInput &input, const Data &data) {
 		turn.hurtItself[who] = *hurt;
 		if (*hurt || cannotMove(state.rng, self)) {  // no PP used; the move's end still passes
 			turn.fullyParalysed[who] = !*hurt;
+			self.condition &= ~(bideLock | bideTurns);  // full paralysis ends Bide (battle.md, Bide)
 			pass(state);
 			continue;
 		}
 		// The PP comes off the first slot holding the move, not always the slot chosen (battle.md, Double battles).
 		const auto spent = std::find(self.moves.begin(), self.moves.end(), self.moves[choice[who].slot]);
-		self.pp[static_cast<std::size_t>(spent - self.moves.begin())] -= 1;
+		const bool biding = moves[who]->effect == bide && (self.condition & bideTurns) != 0;  // no PP on its later turns
+		if (!biding) {
+			self.pp[static_cast<std::size_t>(spent - self.moves.begin())] -= 1;
+		}
 		const auto change = statChange(*moves[who]);
-		auto played = change ? playStat(state, who, choice[who], *moves[who], *change, speedOrder, turn)
-		                     : playDamage(state, who, choice[who], *moves[who], data, speedOrder, turn);
+		auto played = moves[who]->effect == bide ? playBide(state, who, choice[who], biding, turn)
+		              : change ? playStat(state, who, choice[who], *moves[who], *change, speedOrder, turn)
+		                       : playDamage(state, who, choice[who], *moves[who], data, speedOrder, turn);
 		if (!played) {
 			return std::unexpected(played.error());
 		}
@@ -588,8 +650,8 @@ Result<void> replace(DoubleState &state, std::uint8_t battler, const Battler &me
 namespace {
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'D'};
-constexpr std::uint32_t kVersion = 6;
-constexpr std::size_t kSize = 4 + 4 + 4 * battlerBytes + 4 + 4 + 1 + 4 + 4 + 1 + 1 + 1 + 4 + 4;
+constexpr std::uint32_t kVersion = 7;
+constexpr std::size_t kSize = 4 + 4 + 4 * battlerBytes + 4 + 4 + 1 + 4 + 4 + 1 + 1 + 1 + 4 + 4 * 2 + 4 + 4;
 
 void put(std::vector<std::uint8_t> &out, std::uint32_t v, int bytes) {
 	for (int i = 0; i < bytes; ++i) {
@@ -634,6 +696,12 @@ std::vector<std::uint8_t> save(const DoubleState &s) {
 	for (std::uint8_t t : s.trapper) {
 		put(out, t, 1);
 	}
+	for (std::uint16_t v : s.stored) {
+		put(out, v, 2);
+	}
+	for (std::uint8_t b : s.struckBy) {
+		put(out, b, 1);
+	}
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -671,6 +739,15 @@ Result<DoubleState> load(std::span<const std::uint8_t> bytes) {
 		t = static_cast<std::uint8_t>(get(bytes, at, 1));
 		if (t > 4) {
 			return fail(std::format("the double battle state names battler {} as a trapper", t));
+		}
+	}
+	for (std::uint16_t &v : s.stored) {
+		v = static_cast<std::uint16_t>(get(bytes, at, 2));
+	}
+	for (std::uint8_t &b : s.struckBy) {
+		b = static_cast<std::uint8_t>(get(bytes, at, 1));
+		if (b > 4) {
+			return fail(std::format("the double battle state names battler {} as a Bide's last attacker", b));
 		}
 	}
 	if (criticals > 1 || ended > 1) {

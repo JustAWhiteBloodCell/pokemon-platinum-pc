@@ -44,6 +44,8 @@ inline constexpr std::uint16_t burnAndThaw = 125;      // the effect: as burnCha
 inline constexpr std::uint16_t stomp = 150;            // the effect: damage, then the record's chance to flinch
 inline constexpr std::uint16_t trap = 42;              // the effect: damage, then the target is held (Wrap, Bind)
 inline constexpr std::uint32_t trapTurns = 0xE000;     // the condition word's trap counter (battle.md, Wrap and Bind)
+inline constexpr std::uint16_t bide = 26;              // the effect: two turns of storing damage, then twice it back
+inline constexpr std::uint32_t bideLock = 0x1000, bideTurns = 0x300;  // the condition word's bits (battle.md, Bide)
 enum Stage : std::uint8_t { Hp = 0, Attack, Defence, Speed, SpAttack, SpDefence, Accuracy, Evasion };
 // Effects 68-73: damage, then the record's chance to lower one of the target's stages by 1 (battle.md, Stat drops by
 // chance), in the order attack, defence, speed, special attack, special defence, accuracy.
@@ -101,6 +103,7 @@ struct BattleState {
 	bool over = false;  // a battler fainted or the player ran; after a faint the game's draws are not known
 	bool ran = false;
 	bool caught = false;  // the player's ball caught the wild Pokémon; `over` is set too
+	std::array<std::uint16_t, 2> stored{};  // the damage each battler took while it bides (battle.md, Bide)
 	bool operator==(const BattleState &) const = default;
 };
 
@@ -281,6 +284,8 @@ struct StatChange {
 	bool self = false;  // the user's own stage, else the target's
 };
 [[nodiscard]] std::optional<StatChange> statChange(const formats::move::Move &move);
+// The slot a battler in Bide's turns must use: the first holding a move of effect 26 (battle.md, Bide).
+[[nodiscard]] std::optional<std::uint8_t> bideSlot(const Battler &battler, const Data &data);
 // The speed the turn order compares: staged, then a quarter when paralysed (battle.md, Paralysis).
 [[nodiscard]] std::uint32_t orderSpeed(const Battler &battler);
 // Whether `battler` is fully paralysed as its move begins; draws only when it is paralysed (battle.md, Paralysis).

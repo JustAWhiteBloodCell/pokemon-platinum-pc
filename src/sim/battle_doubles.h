@@ -26,6 +26,9 @@ struct DoubleState {
 	// By battler: who holds it with Wrap or Bind, 4 for none; the hold ends when that battler faints or is replaced
 	// (battle.md, Wrap and Bind).
 	std::array<std::uint8_t, 4> trapper{4, 4, 4, 4};
+	// By battler, while it bides: the damage taken, and the last battler that dealt it, 4 for none (battle.md, Bide).
+	std::array<std::uint16_t, 4> stored{};
+	std::array<std::uint8_t, 4> struckBy{4, 4, 4, 4};
 	bool operator==(const DoubleState &) const = default;
 };
 

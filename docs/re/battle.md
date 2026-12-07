@@ -38,7 +38,7 @@ one for a stat-lowering move).
 | 0x50 | 2 | Maximum HP | `likely` |
 | 0x68 | 4 | Personality value | `likely` |
 | 0x6C | 4 | Status: 0x40 paralysed (Paralysis); bits 0-2 the sleep counter (Sleep); 0x08 poisoned, 0x10 burned (Burn and poison) | `confirmed` for these; other bits not read |
-| 0x70 | 4 | Condition: bits 0-2 the confusion counter (Confusion); bits 13-15 the hold's counter (Wrap and Bind); 0x40000000 set by Defense Curl (effect 156; guess: Rollout's doubling) | `confirmed` for bits 0-2, bits 13-15 and that Defense Curl sets 0x40000000 (stat-defense-curl cases); other bits not read |
+| 0x70 | 4 | Condition: bits 0-2 the confusion counter (Confusion); bits 8-9 Bide's counter and 0x1000 its lock (Bide); bits 13-15 the hold's counter (Wrap and Bind); 0x40000000 set by Defense Curl (effect 156; guess: Rollout's doubling) | `confirmed` for bits 0-2, 8-9, 0x1000, 13-15 and that Defense Curl sets 0x40000000 (stat-defense-curl cases); other bits not read |
 
 ## The turn's chosen actions
 
@@ -475,6 +475,36 @@ double battle's turn order. The synthetic tests cover Keen Eye and a fallen targ
 
 **Not measured, refused by the engine:** Serene Grace on the user, Shield Dust, Clear Body, White Smoke and Hyper
 Cutter (attack) on the target, and AI flag 2 with effect 70.
+
+## Bide
+
+**Effect 26** (Bide, priority +1, accuracy 0) takes three turns with no draw of its own. The first uses 1 PP and sets
+the user's condition word (+0x70) bits 0x1000 (locked into the move) and 0x200 (bits 8-9, a counter of 2). On the
+next two turns the user is not asked: no choice and, for a trainer's or wild Pokémon, no AI draw; it uses Bide again
+at priority +1, with no PP. The counter falls by 1 as the move begins. At 1 nothing more happens; at 0 the lock
+clears and Bide deals twice the damage the user took from moves since it began, with no accuracy, critical or
+random factor, at the last battler that dealt it (in a double battle, a foe drawn by the retarget when that one is
+down, the explainer reads). With no damage taken it fails. A flinch or full paralysis on a later turn clears both
+bits. The draws after the move are those of a move that lands (4 in a single battle; in a double battle a pass after
+the user and one at the move's end), on every turn. The engine keeps the store and the last attacker in the battle
+state (`BattleState::stored`, `DoubleState::stored` and `struckBy`), as the game keeps them outside the battler
+(ctx+0x30E4 and ctx+0x30F4 per battler, the explainer reads).
+
+The trainer's AI (the explainer's reading, `likely`): flag 0 takes 10 off at a Ghost type or Wonder Guard (25); flag 2
+takes 2 off when the user's HP is at 90% or less, with no draw; flags 1 and 7 score it as a status move.
+
+`confirmed`: `battle_turns.py`'s bide cases, the player's Bide against the wild Starly with Tackle in both slots and
+the Starly's beside Tackle (its locked turns make no choice draw; `record` ends such a turn at the next turn's
+opening draws, and takes the first mover from the Bide bits as well as the PP): 12 cases, 90 of 90 turns the same,
+22 releases.
+`battle_doubles.py`'s bide cases, battler 0's Bide beside Tackle against the foes with Tackle and Growl or Leer, and
+Magnemite's beside Tackle (flags 0x81; the record keeps an old target for a foe that is not asked): 12 cases, 72 of
+72 turns the same, 11 releases. The failure with no damage, the retarget and the end by full paralysis are `likely`
+(synthetic tests only).
+
+**Not measured, refused by the engine:** Bide's release at a Ghost type, a faint from it in a double battle, Bide's
+turns while confused or asleep, and the trainer's AI with Bide under flags past 0, 1, 2 and 7, at a Ghost type or
+Wonder Guard.
 
 ## Wrap and Bind
 
@@ -1034,12 +1064,12 @@ It records the battlers and the generator at the end of every turn; `tests/battl
 the engine from the same start and seed and compares, turn by turn, both battlers (HP, PP, stages and every other
 field, the status word too), who moved first or whether the player got away or caught the Pokémon, and the generator (not when a faint ends the battle). Last
 run, every case of the file at once (these and the stat-stage, Quick Attack, paralysis, confusion, drain, sleep and
-Thunder Wave, flinch, fixed-damage, multi-hit, recoil, swift, burn, wheel, poison, stomp, wrap and drop cases: 512
-cases): **3480 of 3480 turns the same**, among them 238 critical hits, 428 misses, 92 faints, 53 turns forced against
+Thunder Wave, flinch, fixed-damage, multi-hit, recoil, swift, burn, wheel, poison, stomp, wrap, drop and bide cases:
+524 cases): **3570 of 3570 turns the same**, among them 246 critical hits, 434 misses, 92 faints, 53 turns forced against
 the AI's choice, 31 runs of which 12 got away, 6 switches, 26 send-ins after a faint, 11 trainer switches out, 64
 balls thrown (155 shakes, 29 caught), 78 items used, 8 paralysed by Thunder Shock, 42 fully paralysed, 51 confused, 57
 self-hits, 71 drains, 92 statuses given by a move, 91 turns asleep, 69 flinch chances passed, 179 strikes of multi-hit
-moves, 63 recoils, 122 losses to poison or a burn, 67 to a hold and 81 stat drops by chance; none refused.
+moves, 63 recoils, 122 losses to poison or a burn, 67 to a hold, 81 stat drops by chance and 22 Bide releases; none refused.
 
 **Stat-stage cases.** `battle_turns.py record ROM --cases stat-` plays the stat-stage cases alone (Stat-stage moves):
 48 cases, 18 moves used by the player, and the wild Starly's or the trainer's stat moves (flags 0x23). Last run:
@@ -1086,8 +1116,8 @@ three callers of the passes below), pressing A every second, and touching Magnem
 target menu's cursor rests on the empty box, where A does nothing): 4 with the moves as they come, 8 with the enemies'
 moves set to Tackle and Growl (Magnemite) and Tackle and Leer (Ralts) and the players' to Tackle in both slots, and 4
 of those with every battler at 200 HP; 24 more for the battle's end and the stat-stage moves, and 6 for a
-replacement (below); then the Quick Attack, paralysis, confusion, drain, flinch, sure, burn, poison, stomp, swift, wrap and drop cases (their sections).
-1292 turns compared, the
+replacement (below); then the Quick Attack, paralysis, confusion, drain, flinch, sure, burn, poison, stomp, swift, wrap, drop and bide cases (their sections).
+1364 turns compared, the
 natural cases not. The players aim at Ralts (battler 3), or Magnemite once Ralts is down. A level-up rebuilds a player battler's
 moves and HP from its party entry, so `record` copies the case's moves, PP and HP (within the entry's maximum) into
 the battle's copy of the party too.
@@ -1185,8 +1215,8 @@ the Turtwigs (Grass), 60 turns, 120 enemy choices the same; for the double step:
 **The ROM's trainers.** `battle_doubles_test` (with PT_ROM) lists, for each of the 28 trainers of battle kind 2, the
 moves a double battle does not play and the AI's refusals on its first choice. 13 have none: 112, 155, 165, 182,
 207, 223, 290, 368, 533 and 795-798. The rest use, most often, effect 6 (4 trainers: there in moves aimed at
-every other battler, Discharge), 148, 192, 211 and 265 (3 each), and other effects (1 or 2 each); trainer 15 lacks
-only effect 26 (Bide).
+every other battler, Discharge), 148, 192, 211 and 265 (3 each), and other effects (1 or 2 each); trainer 15 stops at
+its AI's flag 2 with Charm (effect 58; O90).
 `tests/play_test.cpp` (doublesThrough) plays trainer 112's battle from a script's request through `apps::Game`, as
 pt_play does, against three level 30 Turtwigs, the first at 1 HP: a win in 3 turns, the third Turtwig sent in for
 the first, the result given to the scripts. Synthetic members and a pinned seed: the game's own run of it is not

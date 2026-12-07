@@ -187,6 +187,16 @@ CASES.update({
 	**{f"drop-foes{k}": Case((0x6F000000 + 0x30516A1 * k) & 0xFFFFFFFF, 5,
 	                         {**PLAYER, **moves(1, 33, MUD_SLAP), **moves(3, BUBBLE, 33), **SOLID}) for k in range(6)},
 })
+# Bide (117, effect 26): for battler 0 beside a player battler with Tackle, against the foes with Tackle and Growl or
+# Leer; and for Magnemite beside Tackle, Ralts with Tackle and Growl, so Ralts's choice still opens each turn. 300 HP,
+# six turns.
+BIDE = 117
+CASES.update({
+	**{f"bide-player{k}": Case((0x70000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+	                           {**moves(0, BIDE, BIDE), **moves(2, 33, 33), **PLAIN_FOES, **SOLID}) for k in range(6)},
+	**{f"bide-foes{k}": Case((0x71000000 + 0x30516A1 * k) & 0xFFFFFFFF, 6,
+	                         {**PLAYER, **moves(1, 33, BIDE), **moves(3, 33, 45), **SOLID}) for k in range(6)},
+})
 # A move that reaches both foes: Swift (129) for both player battlers against the foes with Tackle and Growl or Leer,
 # and for the foes beside Tackle. 300 HP, five turns.
 SWIFT = 129

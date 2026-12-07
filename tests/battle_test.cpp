@@ -55,6 +55,7 @@ Data data() {
 	d.moves[99] = mv(0, 0, 40, 0, 100, 1);  // not the ROM's: plain damage at priority +1
 	d.moves[110] = mv(11, 2, 0, 11, 0);
 	d.moves[101] = mv(neverMiss, 1, 60, 0, 0);  // not the ROM's number: Swift, no accuracy
+	d.moves[117] = mv(bide, 0, 1, 0, 0, 1);
 	d.types.rows = {{0, 5, 5}, {0, 6, 20}, {0, 7, 0}};
 	d.types.split = 3;
 	return d;
@@ -576,7 +577,7 @@ void confusion() {
 	PT_CHECK(failed > 10);
 	// Refused: another condition bit, confused and paralysed, a run while confused.
 	BattleState other = wild(5);
-	other.battlers[1].condition = 0x100;
+	other.battlers[1].condition = 0x400;
 	PT_CHECK(!step(other, {}, d));
 	BattleState both = wild(5);
 	both.battlers[1].condition = 3;
@@ -728,6 +729,40 @@ void dropsByChance() {
 	target.hp = 10;
 	target.ability = 29;  // Clear Body
 	PT_CHECK(!chanceToLower(r, user, target, mud).has_value());
+}
+
+// Bide (battle.md, Bide): one PP, the lock and a counter of 2; the next turn stores; the third deals twice the
+// damage taken since, and a full paralysis ends it.
+void bideTurns3() {
+	const Data d = data();
+	for (std::uint32_t seed = 0; seed < 40; ++seed) {
+		BattleState s = wild(seed);
+		s.battlers[0].moves = {117, 33, 0, 0};
+		s.battlers[0].hp = s.battlers[0].maxHp = 200;
+		s.battlers[1].hp = s.battlers[1].maxHp = 200;
+		auto t1 = step(s, {.enemySlot = 0}, d);
+		PT_CHECK(t1 && (s.battlers[0].condition & (bideLock | bideTurns)) == (bideLock | 0x200) && s.battlers[0].pp[0] == 34);
+		auto t2 = step(s, {.enemySlot = 0}, d);
+		PT_CHECK(t2 && (s.battlers[0].condition & bideTurns) == 0x100 && s.battlers[0].pp[0] == 34);
+		const std::uint16_t taken = static_cast<std::uint16_t>(200 - s.battlers[0].hp);
+		auto t3 = step(s, {.enemySlot = 0}, d);
+		PT_CHECK(t3 && s.battlers[0].condition == 0 && t3->actions[0].battler == 0);
+		PT_CHECK(t3 && t3->actions[0].damage == 2 * taken && s.battlers[1].hp == 200 - 2 * taken);
+	}
+	BattleState stopped = wild(3);
+	stopped.battlers[0].moves = {117, 33, 0, 0};
+	stopped.battlers[0].condition = bideLock | 0x200;
+	stopped.battlers[0].status = paralysed;
+	int ended = 0;
+	for (std::uint32_t seed = 0; seed < 40; ++seed) {
+		BattleState s = stopped;
+		s.rng.state = seed;
+		auto t = step(s, {.enemySlot = 0}, d);
+		PT_CHECK(t.has_value());
+		ended += t && t->fullyParalysed[0];
+		PT_CHECK(!t || (s.battlers[0].condition == 0) == t->fullyParalysed[0]);
+	}
+	PT_CHECK(ended > 0);
 }
 
 // Wrap and Bind (battle.md, Wrap and Bind): one draw, r % 4 + 3, into the condition's bits 13-15, none for a target
@@ -1326,7 +1361,7 @@ void gamesTurns() {
 		return;
 	std::size_t played = 0, same = 0, refused = 0, criticals = 0, misses = 0, faints = 0, forcedAway = 0, runs = 0,
 	            escapes = 0, switches = 0, sentIn = 0, switchedOut = 0, throws = 0, caught = 0, shakes = 0, heals = 0,
-	            paralyses = 0, fullyParalysed = 0, confused = 0, hurt = 0, drains = 0, inflicted = 0, slept = 0, flinches = 0, strikes = 0, recoils = 0, residuals = 0, squeezes = 0, drops = 0;
+	            paralyses = 0, fullyParalysed = 0, confused = 0, hurt = 0, drains = 0, inflicted = 0, slept = 0, flinches = 0, strikes = 0, recoils = 0, residuals = 0, squeezes = 0, drops = 0, bides = 0;
 	for (const Recorded &r : readTurns(turnsPath)) {
 		BattleState s = r.start;
 		bool enemySent = false;  // the trainer has one more
@@ -1390,6 +1425,7 @@ void gamesTurns() {
 				drains += a.drained > 0;
 				inflicted += a.statusTarget;
 				drops += a.lowered;
+				bides += a.move == 117 && a.damage > 0;
 				strikes += a.strikes;
 				recoils += a.recoiled > 0;
 			}
@@ -1424,9 +1460,9 @@ void gamesTurns() {
 	std::printf("battle_test: the game's turns: %zu played, %zu the same, %zu refused; among them %zu critical hits, %zu "
 	            "misses, %zu faints, %zu forced against the AI's choice, %zu runs, %zu escapes, %zu switches, %zu sent in "
 	            "after a faint, %zu trainer switches out, %zu balls thrown, %zu shakes, %zu caught, %zu items used, %zu "
-	            "paralysed, %zu fully paralysed, %zu confused, %zu hurt in confusion, %zu drains, %zu statuses given by a move, %zu turns asleep, %zu flinch chances passed, %zu strikes of multi-hit moves, %zu recoils, %zu losses to poison or a burn, %zu to a trap, %zu stat drops by chance\n",
+	            "paralysed, %zu fully paralysed, %zu confused, %zu hurt in confusion, %zu drains, %zu statuses given by a move, %zu turns asleep, %zu flinch chances passed, %zu strikes of multi-hit moves, %zu recoils, %zu losses to poison or a burn, %zu to a trap, %zu stat drops by chance, %zu Bide releases\n",
 	            played, same, refused, criticals, misses, faints, forcedAway, runs, escapes, switches, sentIn, switchedOut,
-	            throws, shakes, caught, heals, paralyses, fullyParalysed, confused, hurt, drains, inflicted, slept, flinches, strikes, recoils, residuals, squeezes, drops);
+	            throws, shakes, caught, heals, paralyses, fullyParalysed, confused, hurt, drains, inflicted, slept, flinches, strikes, recoils, residuals, squeezes, drops, bides);
 }
 
 void gamesWild() {
@@ -1687,6 +1723,7 @@ int main() {
 	burnAndPoison();
 	wrapAndBind();
 	dropsByChance();
+	bideTurns3();
 	running();
 	catching();
 	healing();

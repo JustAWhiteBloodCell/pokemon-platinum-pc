@@ -33,6 +33,7 @@ HERE = Path(__file__).resolve().parent
 # The draws that open a choice: a wild one's, a trainer's, and the trainer's switch-out test before it (battle.md).
 CHOICE_LRS = {0x02260E1B, 0x0221FC97, 0x02223CA7, 0x02223BC1, 0x02223DD3, 0x02224023}
 CRIT_LR = 0x0225AF91
+OPENING_LR = 0x0224C6D5               # the turn's four opening draws return here (battle.md, A whole turn)
 FLAGS_STORED = 0x0221FCDA             # the instruction after the trainer choice stores its flags word
 AI_FLAGS_AT = (BATTLE_RNG - 0x2448 + 0x30, 0x360)   # pointer to the AI's work area, and the flags word in it
 TYPES, ABILITY, LEVEL, HP, MAX_HP = 0x24, 0x27, 0x34, 0x4C, 0x50
@@ -370,6 +371,16 @@ CASES.update({
 	   for k in range(6) for name, move, base in (("mud", MUD_SLAP, 0x92800000), ("rock", ROCK_TOMB, 0x93800000))},
 })
 
+# Bide (117, effect 26): the player's against the wild Starly with Tackle in both slots, and the Starly's beside Tackle.
+# 300 HP; seven or eight turns, so a Bide starts again after its release.
+BIDE = 117
+CASES.update({
+	**{f"bide-player{k}": Case(WILD, (0x94800000 + 0x2A3B4C1 * k) & 0xFFFFFFFF, None, 7,
+	                           {**SOLID, **player_move(BIDE), **FOE_TACKLE}) for k in range(6)},
+	**{f"bide-enemy{k}": Case(WILD, (0x95800000 + 0x3B4C5D3 * k) & 0xFFFFFFFF, None, 8,
+	                          {**SOLID, (1, 0x0C): u16(33) + u16(BIDE), (1, 0x2C): bytes([30, 10])}) for k in range(6)},
+})
+
 # The trainer's party in RAM (two copies; the count is the word before each), in battle-jit.dst.
 TRAINER_PARTIES = (0x022A94D4, 0x022C9FF8)
 ENTRY = 236
@@ -469,6 +480,14 @@ def run_case(rom: str, name: str, out: Path) -> None:
 			if state["first"] is not None:   # the turn before this choice is over
 				turns.append(f"turn {state['rng']:08x} {state['first']} {fighter(n, 0)} {fighter(n, 1)}")
 				state["first"] = None
+				state["moved"] = False
+		elif lr == OPENING_LR and state["first"] is not None and state.get("moved"):
+			# A turn with no choice draw before it (a wild Pokémon in Bide's turns): it starts at its opening draws.
+			turns.append(f"turn {state['rng']:08x} {state['first']} {fighter(n, 0)} {fighter(n, 1)}")
+			state["first"] = None
+			state["moved"] = False
+			state["in_choice"] = False
+			state["opened"] = True
 		elif lr not in CHOICE_LRS:
 			state["in_choice"] = False
 		if lr == CRIT_LR:
@@ -481,9 +500,11 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	# The flags word, read just after the choice stores it (battle_ai.py).
 	n.hook("exec", FLAGS_STORED, lambda a, s: flags.append(n.u32(n.u32(AI_FLAGS_AT[0]) + AI_FLAGS_AT[1]))
 	       if not flags else None)
-	# A battler's PP, or None while the trainer's battler is not the one the turn began with (a switch out).
+	# A battler's PP and its Bide bits (+0x70 & 0x1300, which change only as its own move begins: battle.md, Bide), or
+	# None while the trainer's battler is not the one the turn began with (a switch out).
 	species = [0]
-	pp = lambda i: n.read(BATTLERS + BATTLER_SIZE * i + 0x2C, 4) if i == 0 or n.u16(BATTLERS + BATTLER_SIZE) == species[0] else None
+	pp = lambda i: (n.read(BATTLERS + BATTLER_SIZE * i + 0x2C, 4), n.u32(BATTLERS + BATTLER_SIZE * i + 0x70) & 0x1300) \
+		if i == 0 or n.u16(BATTLERS + BATTLER_SIZE) == species[0] else None
 	hp = lambda i: n.u16(BATTLERS + BATTLER_SIZE * i + HP)
 	ended = None
 	switched = False
@@ -498,6 +519,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 			n.run(1)
 			if watched[0] is not None and state["first"] is None and (pp(0), pp(1)) != watched[0]:
 				state["first"] = 0 if pp(0) != watched[0][0] else 1
+				state["moved"] = True
 				watched[0] = None
 
 	def touches(*points):
@@ -565,8 +587,11 @@ def run_case(rom: str, name: str, out: Path) -> None:
 				n.hold(*(("a",) if k < 6 and not waits else ()))
 			n.run(1)
 			now = (pp(0), pp(1))
+			if state.pop("opened", False):
+				before = now   # a turn with no choice began: its first mover is the next to change
 			if state["first"] is None and (now[0] != before[0] or (now[1] is not None and now[1] != before[1])):
 				state["first"] = 0 if now[0] != before[0] else 1
+				state["moved"] = True
 			if case.switch == "enemy" and not switched:
 				if hp(1) == 0:
 					coming[0] = True   # the trainer's second comes in by itself; the case goes on
