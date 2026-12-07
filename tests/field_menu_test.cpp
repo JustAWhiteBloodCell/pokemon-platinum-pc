@@ -257,11 +257,36 @@ void drawnInPlay(const rom::Image &image) {
 	}
 	const render::Picture menu = apps::fieldMenuPicture(*list, *font, rows, 1);
 	PT_CHECK(drawn && differing(*drawn, menu, {152, 0}) == 0);
-	PT_CHECK(withName->step(**game, press(Action::Confirm)) && withName->menu()->notice);
+	// Bag opens the bag's screen over the whole screen, drawn as pocketPicture draws it; Cancel goes back to the menu,
+	// which keeps the screen's place for the next opening (pocket-screen.md).
+	PT_CHECK(withName->step(**game, press(Action::Confirm)) && withName->pockets() && !withName->menu()->notice);
+	PT_CHECK(withName->sounds() == Sounds{apps::kChoiceSound});
+	shown = withName->overlays(*renderer, {}, {});
+	PT_CHECK(shown && shown->size() == 1 && (*shown)[0].size == (std::array<float, 2>{256, 192}));
+	auto pocketArt = apps::readPocketArt(tree);
+	PT_CHECK(pocketArt.has_value());
+	if (shown && shown->size() == 1 && pocketArt && withName->pockets()) {
+		auto closeIcon = apps::readItemIcon(tree, *pocketArt, apps::shownItem((*game)->wild().bag, *withName->pockets()));
+		scene = (*drawing)->at((*game)->state(), 4.0f / 3, {}, *shown);
+		drawn = scene ? renderer->render(*scene) : std::unexpected(render::Error{scene.error().message});
+		PT_CHECK(closeIcon && drawn &&
+				 differing(*drawn, apps::pocketPicture(*pocketArt, (*game)->wild().bag, *withName->pockets(), &*closeIcon),
+						   {0, 0}) == 0);
+	}
+	PT_CHECK(withName->step(**game, press(Action::Right)) && withName->pockets()->at.pocket == 1);
+	PT_CHECK(withName->sounds() == Sounds{apps::kPocketSound});
+	PT_CHECK(withName->step(**game, press(Action::Cancel)) && !withName->pockets() && withName->menu()->cursor == 1);
+	PT_CHECK(withName->sounds() == Sounds{apps::kPocketChoiceSound});
+	PT_CHECK(withName->step(**game, press(Action::Confirm)) && withName->pockets()->at.pocket == 1);
+	PT_CHECK(withName->step(**game, press(Action::Cancel)) && !withName->pockets());
+	// The player's entry is not there yet: a notice over the message box's place.
+	PT_CHECK(withName->step(**game, press(Action::Down)) && withName->step(**game, press(Action::Confirm)) &&
+			 withName->menu()->notice);
 	shown = withName->overlays(*renderer, {}, {});
 	PT_CHECK(shown && shown->size() == 2 && (*shown)[1].at == (std::array<float, 2>{0, 144}));
 	// Pokémon opens the party screen over the whole screen, the first member chosen; CANCEL goes back to the menu.
-	PT_CHECK(withName->step(**game, press(Action::Up)) && withName->menu()->cursor == 0);
+	PT_CHECK(withName->step(**game, press(Action::Up)) && withName->step(**game, press(Action::Up)) &&
+			 withName->menu()->cursor == 0);
 	PT_CHECK(withName->step(**game, press(Action::Confirm)) && withName->party() == 0 && !withName->menu()->notice);
 	PT_CHECK(withName->sounds() == Sounds{apps::kChoiceSound});
 	shown = withName->overlays(*renderer, {}, {});

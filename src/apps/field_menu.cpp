@@ -279,6 +279,16 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed) {
 		members_[n] = PartyMemberShown{std::move(name), data_ != nullptr ? isFemale(b, *data_) : std::nullopt, b.level, b.hp,
 									   b.maxHp, b.species};
 	}
+	bag_ = game.wild().bag;
+	if (pockets_) {
+		(void)stepPocketScreen(*pockets_, bag_, pressed);
+		sounds_.insert(sounds_.end(), pockets_->sounds.begin(), pockets_->sounds.end());
+		if (pockets_->closed) {
+			pocketMemory_ = pockets_->at;
+			pockets_.reset();
+		}
+		return true;
+	}
 	if (partyCursor_) {
 		// Our keys, not the game's (O49): Up and Left go back through the members and CANCEL, Down and Right on.
 		using input::Action;
@@ -328,6 +338,8 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed) {
 		if (*chosen == FieldEntry::Pokemon) {
 			partyCursor_ = 0;
 			partyFrames_ = 0;
+		} else if (*chosen == FieldEntry::Bag) {
+			pockets_ = openPocketScreen(pocketMemory_, bag_);
 		} else {
 			open_->notice = true;
 		}
@@ -362,6 +374,10 @@ rom::Result<FieldMenus> FieldMenus::create(const fs::Tree &tree, std::vector<std
 		return std::unexpected(rom::Error{"the field menu's words, bank " + std::to_string(kFieldMenuBank) + ": " +
 										  (entries ? "too few entries" : entries.error().message)});
 	}
+	auto pocketArt = readPocketArt(tree);
+	if (!pocketArt) {
+		return std::unexpected(pocketArt.error());
+	}
 	auto party = readPartyArt(tree);
 	auto speciesFile = party ? banks->member(412) : std::unexpected(party.error());
 	auto species = speciesFile ? formats::readBank(*speciesFile, font->glyphs.size()) : std::unexpected(speciesFile.error());
@@ -370,7 +386,7 @@ rom::Result<FieldMenus> FieldMenus::create(const fs::Tree &tree, std::vector<std
 	}
 	return FieldMenus(tree, std::move(*font), std::move(*menu), std::move(*list), std::move(*board), std::move(*text),
 					  charactersOf((*bank)[kYesEntry]), charactersOf((*bank)[kNoEntry]), std::move(*entries),
-					  std::move(playerName), std::move(*party), std::move(*species), data);
+					  std::move(playerName), std::move(*party), std::move(*species), std::move(*pocketArt), data);
 }
 
 bool FieldMenus::boardShown(const script::ScriptState &scripts, const MessageBox &box) {
@@ -415,6 +431,25 @@ rom::Result<std::span<const PlayDrawing::Overlay>> FieldMenus::overlays(render::
 																		const script::ScriptState &scripts,
 																		const MessageBox &box) {
 	overlays_.clear();
+	if (pockets_) {
+		const std::optional<std::uint16_t> item = shownItem(bag_, *pockets_);
+		auto icon = itemIcons_.find(item);
+		if (icon == itemIcons_.end()) {
+			auto read = readItemIcon(*tree_, pocketArt_, item);
+			icon = itemIcons_.emplace(item, read ? std::optional<ItemIcon>(std::move(*read)) : std::nullopt).first;
+		}
+		if (!pocketsDrawn_ || std::get<0>(*pocketsDrawn_) != pockets_->at || std::get<1>(*pocketsDrawn_) != bag_ ||
+			!pocketTexture_) {
+			if (auto kept = keep(renderer, pocketTexture_,
+								 pocketPicture(pocketArt_, bag_, *pockets_, icon->second ? &*icon->second : nullptr));
+				!kept) {
+				return std::unexpected(kept.error());
+			}
+			pocketsDrawn_ = {pockets_->at, bag_};
+		}
+		overlays_.push_back({{0, 0}, {256, 192}, pocketTexture_.get()});
+		return std::span<const PlayDrawing::Overlay>(overlays_);
+	}
 	if (partyCursor_) {
 		std::array<const PartyIcon *, 6> icons{};
 		std::array<std::uint8_t, 6> frames{};

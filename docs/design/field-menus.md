@@ -46,8 +46,8 @@ open (not run).
 
 In play, `FieldMenus::step` opens it on X when the field is still (no battle, script, message, motion or scripted
 move); while it is open the field waits, as for a battle. It shows Pokémon when the party has a member; the Pokédex
-is never shown, as what tells the game the player has one is not read (O49). Exit, B and X close it; each other entry
-draws a plain window over the message box's place with our own words saying it is not there yet. The game's field
+is never shown, as what tells the game the player has one is not read (O49). Exit, B and X close it; Pokémon opens the party screen
+and Bag the bag's screen ([pocket-screen.md](pocket-screen.md)); each other entry draws a plain window over the message box's place with our own words saying it is not there yet. The game's field
 goes on behind its menu (its clock and generator); ours waits (O49). `field_menu_test` opens it over Route 201 with a
 party of one, moves to Bag, finds every opaque pixel of its picture in place, chooses Bag and closes it with B.
 
@@ -166,5 +166,5 @@ sequences and that a whole black fade over Route 201, the board and the YES/NO m
 ## Not done
 
 No sound for the YES/NO menu (O50). Eggs' and forms' icons, the status and
-held-item sprites and the party screen's member menu, the bag, the trainer card, saving and the options are not done
+held-item sprites and the party screen's member menu, the trainer card, saving and the options are not done
 (O49). A fade is not drawn over the battle or the party screen, and a script stopped by an error after a fade out leaves the screen at the colour (O52).

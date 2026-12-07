@@ -101,7 +101,19 @@ frames (the OAM read gave left x from -8 to -6). The bag's animations and the ma
 run or drawn. The lower screen (touch buttons) is not drawn, because play shows one
 screen (pc.md).
 
+## In play
+
+`apps::FieldMenus` opens the screen when BAG is chosen in the field menu, on the save's bag (`sim::wild::State::bag`),
+where the last opening left it, and draws it over the whole screen. Cancel, or Confirm on CLOSE BAG, goes back to the
+field menu, its cursor still on BAG. Confirm on an item plays the choice's sound and does nothing more. The screen's
+sounds go to play's audio. `field_menu_test` checks the opening, the picture, a pocket change, the closing and the
+place kept for the next opening.
+
+Evidence for the return to the field menu, `confirmed` by a harness run from `grass-old.dst`: the upper screen taken
+90 frames after B shows the field menu with BAG chosen, still fading in. The fades into and out of the screen are not
+drawn (as for the party screen).
+
 ## Not done
 
-Opening the screen in play from the field menu, the menu after Confirm, the movements above, and the battle's bag,
+The menu after Confirm, the fades, the movements above, and the battle's bag,
 which is another screen (O66).

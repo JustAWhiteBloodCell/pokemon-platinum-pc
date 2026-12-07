@@ -11,6 +11,7 @@
 
 #include "apps/party_screen.h"
 #include "apps/play.h"
+#include "apps/pocket_screen.h"
 #include "formats/g2d.h"
 #include "formats/text.h"
 #include "fs/tree.h"
@@ -130,6 +131,8 @@ public:
 	[[nodiscard]] const std::vector<std::uint16_t> &sounds() const { return sounds_; }
 	// The party screen's cursor while it is open: a member, or the member count for CANCEL.
 	[[nodiscard]] std::optional<std::uint8_t> party() const { return partyCursor_; }
+	// The bag's screen while it is open (pocket-screen.md).
+	[[nodiscard]] const std::optional<PocketScreen> &pockets() const { return pockets_; }
 	void pictureEnded();
 	void forget();
 
@@ -137,10 +140,11 @@ private:
 	FieldMenus(const fs::Tree &tree, formats::Font font, MenuArt menu, MenuArt list, BoardArt board, MessageArt text,
 			   std::vector<std::uint16_t> yes, std::vector<std::uint16_t> no, std::vector<formats::Message> entries,
 			   std::vector<std::uint16_t> playerName, PartyArt partyArt, std::vector<formats::Message> species,
-			   const sim::battle::Data *data)
+			   PocketArt pocketArt, const sim::battle::Data *data)
 		: tree_(&tree), font_(std::move(font)), menu_(std::move(menu)), list_(std::move(list)), board_(std::move(board)),
 		  text_(std::move(text)), yes_(std::move(yes)), no_(std::move(no)), entries_(std::move(entries)),
-		  playerName_(std::move(playerName)), partyArt_(std::move(partyArt)), species_(std::move(species)), data_(data) {}
+		  playerName_(std::move(playerName)), partyArt_(std::move(partyArt)), species_(std::move(species)),
+		  data_(data), pocketArt_(std::move(pocketArt)) {}
 	rom::Result<render::Picture> boardOf(const script::Board &board, const MessageBox &box);
 	rom::Result<void> keep(render::Renderer &renderer, std::shared_ptr<const render::Texture> &texture,
 						   const render::Picture &picture);
@@ -167,6 +171,13 @@ private:
 	std::optional<std::tuple<std::uint8_t, std::vector<std::optional<PartyMemberShown>>, std::array<std::uint8_t, 6>>>
 		partyDrawn_;
 	std::shared_ptr<const render::Texture> partyTexture_;
+	PocketArt pocketArt_;
+	std::optional<PocketScreen> pockets_;
+	PocketMemory pocketMemory_;  // kept between openings while play runs, as the game keeps it
+	sim::bag::Bag bag_;          // the bag as the last step saw it
+	std::map<std::optional<std::uint16_t>, std::optional<ItemIcon>> itemIcons_;  // by item; none where none is read
+	std::optional<std::tuple<PocketMemory, sim::bag::Bag>> pocketsDrawn_;
+	std::shared_ptr<const render::Texture> pocketTexture_;
 	std::shared_ptr<const render::Texture> menuTexture_, noticeTexture_;
 	std::optional<std::uint8_t> yesNoDrawn_;
 	std::optional<std::pair<script::Board, MessageBox>> boardDrawn_;
