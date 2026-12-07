@@ -52,7 +52,7 @@ rom::Result<formats::PartyMember> Game::caughtEntry(const sim::battle::Battler &
 		return std::unexpected(rom::Error{std::format("species {} caught in play: {}", b.species, why)});
 	};
 	if (!k.terrain) {
-		return refuse("the terrain of the tile it was met on is not measured (saves.md, A caught Pokémon's entry)");
+		return refuse("its zone's background is past the terrain table (saves.md, A caught Pokémon's entry)");
 	}
 	const auto &species = wildWorld_->battle.species;
 	if (b.species == 0 || b.species >= species.size()) {
@@ -138,6 +138,9 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 	s.currentBox = wild_.currentBox;
 	s.dexCaught = wild_.dexCaught;
 	s.dexSeen = wild_.dexSeen;
+	s.playHours = wild_.playTime.hours;
+	s.playMinutes = wild_.playTime.minutes;
+	s.playSeconds = wild_.playTime.seconds;
 	const auto caughtOf = [&](std::uint32_t personality) -> const sim::wild::Catch * {
 		const auto it = std::ranges::find(wild_.caught, personality, &sim::wild::Catch::personality);
 		return it == wild_.caught.end() ? nullptr : &*it;

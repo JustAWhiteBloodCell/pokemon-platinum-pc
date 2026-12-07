@@ -152,6 +152,7 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	game->date_ = options.date;
 	game->wild_.dexCaught = options.dexCaught;
 	game->wild_.dexSeen = options.dexSeen;
+	game->wild_.playTime = options.playTime;
 	game->saveFile_ = options.saveFile;
 	game->wild_.field.state = options.fieldSeed;
 	game->hour_ = options.hour;
@@ -1028,6 +1029,7 @@ rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options)
 	options.startSave = save;
 	options.dexCaught = save.dexCaught;
 	options.dexSeen = save.dexSeen;
+	options.playTime = {.hours = save.playHours, .minutes = save.playMinutes, .seconds = save.playSeconds};
 	options.currentBox = static_cast<std::uint8_t>(save.currentBox);
 	for (std::size_t i = 0; i < save.boxes.size() && i < options.boxFilled.size(); ++i) {
 		options.boxFilled[i] = save.boxes[i].has_value();

@@ -299,8 +299,8 @@ tile when only the tile changes (writeSave sets both, as in t5), and the other f
 ## Saving from play
 
 `apps::Game::saveBytes` saves play into the file it started from (`pt_play --save`): it takes the `Save` read at the
-start, sets the zone, the player's tile and facing, the saved variables and flags, money, badges, respawn, the bag
-and the current box from the game's state, and gives `writeSave` the file's bytes. Each party battler goes back into
+start, sets the zone, the player's tile and facing, the saved variables and flags, money, badges, respawn, the bag,
+the current box and the play time from the game's state, and gives `writeSave` the file's bytes. Each party battler goes back into
 the saved entry with the same personality, trainer id and species: its level, HP, maximum HP, stats, experience,
 effort values, moves and PP are written there, and the rest of the entry (names, ball, met data) stays as it was.
 A Pokémon caught in play, in the party or a box, gets the entry the game builds ([A caught Pokémon's
@@ -314,8 +314,11 @@ the table. The field menu's Save entry calls it.
 the grass, catches a Starly and saves; `tools/harness/save_load.py --party` boots the file, continues, and finds two
 party entries in RAM, each byte for byte the file's with its checksum holding, and one more species caught.
 
-Not verified: play's own play time is not counted (the start save's is written back); the met date is not the
-player's clock.
+Play counts the play time with `Game::countFrame` once a simulated frame, whatever has the frame (field, menus,
+battles), from the save's value; `play_test` adds 5,983 frames to 12:59:30 and saves 13:01:10.
+
+Not verified: play's saved play time loaded in the game; the part of a second the save drops (the game keeps it in
+RAM only); the met date is not the player's clock.
 
 ## Next
 

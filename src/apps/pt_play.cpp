@@ -607,6 +607,7 @@ int main(int argc, char **argv) {
 		const sim::FieldInput input = input::fieldInput(controls.held());
 		input::Actions battlePressed = pressed;  // the menu takes a press once, on the picture's first step
 		for (std::uint64_t i = 0; i < due && running; ++i) {
+			(*game)->countFrame();
 			bool fieldStepped = false, menuStepped = false, battleStepped = false, shopStepped = false;
 			if (battle->active(**game)) {
 				// The battle has the frame: the field waits (pc.md R2, R3).

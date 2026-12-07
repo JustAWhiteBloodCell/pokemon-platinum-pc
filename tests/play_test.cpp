@@ -332,6 +332,9 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 	s.name.fill(0xFFFF);
 	s.trainerId = 0xC8CE7175;
 	s.money = 3000;
+	s.playHours = 12;
+	s.playMinutes = 59;
+	s.playSeconds = 30;
 	s.pockets[1] = {{17, 3}};
 	formats::PartyMember m;
 	m.personality = 0x8F5A81AF;
@@ -368,12 +371,15 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 		PT_CHECK((*game)->step({.dx = static_cast<std::int8_t>(i < 8 ? -1 : 0)}).has_value());
 	const sim::FieldState &field = (*game)->state();
 	PT_CHECK(field.x != 115 || field.facing != sim::Facing::Right);
+	for (int i = 0; i < 5983; ++i)  // 100 s of play (saves.md, Play time)
+		(*game)->countFrame();
 	auto out = (*game)->saveBytes();
 	PT_CHECK(out.has_value());
 	auto back = out ? formats::readSave(*out) : save;
 	PT_CHECK(back && back->half != save->half && back->zone == 342 && back->x == field.x && back->y == field.z &&
 	         back->facing == static_cast<std::uint32_t>(field.facing) && back->flags == (*game)->scripts().flags &&
 	         back->money == 3000 && back->pockets[1] == save->pockets[1] && back->party.size() == 1);
+	PT_CHECK(back && back->playHours == 13 && back->playMinutes == 1 && back->playSeconds == 10);
 	if (back && back->party.size() == 1) {
 		const formats::PartyMember &p = back->party[0];
 		PT_CHECK(p.species() == 387 && p.hp() == 20 && p.maxHp() == 23 && p.move(0) == 33 && p.pp(0) == 35 &&
