@@ -169,6 +169,7 @@ def main() -> int:
 	closed = [s for boxed, s in presses if not boxed]
 	check(len(turned) == 3 and all(s == [PAGE_SOUND] for s in turned) and closed and PAGE_SOUND not in closed[0],
 		  f"sounds on the presses that turn pages {turned}, on the press that closes {closed[:1]}")
+	nds.close()  # left open, the library crashes as Python exits and the exit code is lost
 	return 1 if failed else 0
 
 

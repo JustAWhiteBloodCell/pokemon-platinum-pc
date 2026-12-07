@@ -175,7 +175,18 @@ rows into the box, 16 apart). A wait to scroll (0x25BD) is taken as a new page, 
 corner. `confirmed` for style 0 by `tools/harness/message_frame.py`: the game's tile map, tiles and palettes as
 said, and with `pt_play --message 555,0,2 --picture OUT` the engine's box equals the game's, pixel for pixel, but
 for the arrow the game shows while pages follow, which we do not draw (O35). The style is 0; the player's choice in
-the save's options is not read (O35). `PlayDrawing` puts the picture at the bottom of the screen, a textured quad
+the save's options is not read (O35).
+
+Names: a buffer command in the text (group 0x01, `docs/re/text.md`) draws the message buffer its first parameter
+names, where it stands, in the same font. `confirmed` for command 0x0103 by `tools/harness/message_names.py`: with
+names of our own written into the save in RAM before the talk, the friend's mother's first page shows the player's
+name (block 0 + 0x68) for buffer 0 and the name at block 0 + 0x27E8 (the rival's, by the scene) for buffer 1, and
+`pt_play --message 555,0,0 --buffer 0=... --buffer 1=...` gives the game's page pixel for pixel. The other kinds of
+group 0x01 are drawn the same way, a `guess` that the low byte only says what was put in the buffer. The box takes
+the buffers' text when the message is shown (`MessageBox::buffers`, taken again from the scripts on load): a buffer
+the scripts mark with the player's name (command 205) holds `PlayOptions::playerName`, from the save's block 0 +
+0x68 (`startFromSave`, which also gives the scripts the player's gender from 0x80). The rival's name is read by
+`formats::readSave` but no buffer holds it until the runner runs command 206 (O35). `PlayDrawing` puts the picture at the bottom of the screen, a textured quad
 placed through the inverse of the field's view.
 
 A script that stops on a command with no meaning yet drops every running script, so the player is not held for

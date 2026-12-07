@@ -3,7 +3,7 @@
 // the field camera, which follows them; warps change zones.
 //
 // usage: pt_play [--rom ROM] [--save FILE] [--zone N] [--at X,Z] [--look N] [--rules FOLDER] [--api vulkan|opengl] [--mode accurate|enhanced]
-//                [--speed N] [--steps N] [--tour] [--picture OUT.ppm [--talk] [--facing up|down|left|right] [--message B,M,P]] [--bench SECONDS [--frame N] [--scale N] [--pace N] [--load-now]]
+//                [--speed N] [--steps N] [--tour] [--picture OUT.ppm [--talk] [--facing up|down|left|right] [--message B,M,P [--buffer N=C,C...]]] [--bench SECONDS [--frame N] [--scale N] [--pace N] [--load-now]]
 //                [--software]
 //   --rom       the player's ROM; PT_ROM by default
 //   --save      a battery save (the chip's bytes, or DeSmuME's .dsv): start where it does, with its flags and
@@ -17,6 +17,7 @@
 //   --picture   runs --steps steps without a window, draws the last, writes it as a PPM picture, and quits
 //   --message   with --picture: writes only the message box's picture for BANK,MESSAGE,PAGE (of pl_msg.narc), the
 //               frame's transparent pixels magenta, for comparing with the game's (tools/harness/message_frame.py)
+//   --buffer    with --message: message buffer N holds these character codes (hexadecimal); repeatable
 //   --talk      with --picture: the player stands and presses Confirm on the first step, instead of the walk
 //   --facing    the way the player faces at the start; down by default
 //   --bench     for R1 (docs/design/pc.md): steps on the fixed walk for that long without a window, every step drawn,
@@ -92,6 +93,7 @@ int main(int argc, char **argv) {
 	std::string romPath = std::getenv("PT_ROM") != nullptr ? std::getenv("PT_ROM") : "";
 	std::string picture, savePath;
 	std::optional<std::array<std::uint16_t, 3>> messageAsked;  // bank, message, page
+	apps::MessageBuffers buffers;
 	bool software = false, touring = false, loadNow = false, talk = false;
 	int speed = 1;
 	std::uint64_t quitAfter = 0, frame = 10;
@@ -163,6 +165,17 @@ int main(int argc, char **argv) {
 				at = comma + 1;
 			}
 			messageAsked = asked;
+		} else if (arg == "--buffer") {
+			const std::size_t equals = value.find('=');
+			const unsigned long n = std::strtoul(value.substr(0, equals).c_str(), nullptr, 10);
+			if (equals == std::string::npos || n >= buffers.size()) {
+				return fail("--buffer takes N=CODE,CODE... with N below " + std::to_string(buffers.size()));
+			}
+			for (std::size_t at = equals + 1; at < value.size();) {
+				const std::size_t comma = std::min(value.find(',', at), value.size());
+				buffers[n].push_back(static_cast<std::uint16_t>(std::strtoul(value.substr(at, comma - at).c_str(), nullptr, 16)));
+				at = comma + 1;
+			}
 		} else if (arg == "--bench") {
 			benchSeconds = std::strtod(value.c_str(), nullptr);
 		} else if (arg == "--pace") {
@@ -210,7 +223,7 @@ int main(int argc, char **argv) {
 		if (picture.empty()) {
 			return fail("--message writes to --picture OUT.ppm");
 		}
-		render::Picture box = apps::messagePicture((*messages)[index], page, *font, *art);
+		render::Picture box = apps::messagePicture((*messages)[index], page, *font, *art, buffers);
 		for (std::size_t i = 0; i < box.rgba.size(); i += 4) {
 			if (box.rgba[i + 3] == 0) {
 				box.rgba[i] = box.rgba[i + 2] = 255;  // magenta: no 15-bit colour of the game is shown as exactly this

@@ -41,20 +41,38 @@ struct PlayOptions {
 	sim::Facing facing = sim::Facing::Down;
 	// The flags and variables people are placed by: a new game's (none set, all 0) unless a save gives them.
 	script::ScriptState scripts;
+	// The player's name in the game's character codes, 0xFFFF after the last (block 0's 0x68), which command 205 puts
+	// into a message buffer. None unless a save gives it. It moves into the scripts' state with the runner's own
+	// buffers (O35).
+	std::array<std::uint16_t, 8> playerName = filledName();
+
+	static constexpr std::array<std::uint16_t, 8> filledName() {
+		std::array<std::uint16_t, 8> out{};
+		out.fill(0xFFFF);
+		return out;
+	}
 };
 
 // Where a battery save's player stands and its flags and variables (docs/re/saves.md), into `options`: the zone,
-// the tile the game starts the player on when the save is continued, and the facing. The rest of `options` is kept.
+// the tile the game starts the player on when the save is continued, the facing, the player's name and gender. The
+// rest of `options` is kept.
 [[nodiscard]] rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options);
 
 // The message box as the simulation sees it (play.md, Talking): the message the scripts asked for, its page and how
 // many it has. Text is out at once (O34); a page ends at a wait for a new box (confirmed, play.md) or a scroll (a
 // guess, O35), and a press of Confirm on any but the last turns the page instead of reaching the
 // scripts.
+// What each message buffer holds as the message is shown, in the game's character codes: a buffer command (group
+// 0x01) in the text draws buffer n, its first parameter.
+using MessageBuffers = std::array<std::vector<std::uint16_t>, script::bufferCount>;
+
 struct MessageBox {
 	std::optional<script::Message> shown;
 	std::uint16_t page = 0;
 	std::uint16_t pages = 1;
+	// Taken when the message is shown, as the game puts the buffers into the text then. Not saved: load() takes them
+	// again from the scripts' buffers.
+	MessageBuffers buffers;
 	bool operator==(const MessageBox &) const = default;
 	// The page shown is the last: command 44's wait for the text to be out ends.
 	bool out() const { return shown && page + 1 >= pages; }
@@ -81,12 +99,12 @@ inline constexpr std::uint8_t kFrameStyles = 20;
 
 // The message box's picture: the screen's tile rows 18-23, its whole width. The frame around a window 27 tiles wide
 // and 4 high at tile (2, 19); page `page` of `message` in `font` from the window's top left, lines 16 rows apart.
-// Lines end at line breaks; commands (names, numbers) are not drawn yet, nor the page arrow (O35). The frame's colour 0
-// is transparent.
+// Lines end at line breaks; a buffer command (group 0x01) draws buffer n of `buffers` where it stands (play.md,
+// Talking); other commands are not drawn, nor the page arrow (O35). The frame's colour 0 is transparent.
 inline constexpr render::Extent kMessageBox{256, 48};
 inline constexpr std::array<std::uint32_t, 2> kMessageBoxAt{0, 144};  // on the DS's screen, from its top left
 render::Picture messagePicture(const formats::Message &message, std::uint16_t page, const formats::Font &font,
-							   const MessageArt &art);
+							   const MessageArt &art, const MessageBuffers &buffers = {});
 
 // The simulation: the field's state and its step. Knows nothing of drawing.
 class Game {
@@ -120,14 +138,17 @@ public:
 	const std::filesystem::path &rules() const { return rules_; }
 
 private:
-	Game(std::unique_ptr<sim::FieldWorld> world, std::filesystem::path rules)
-		: world_(std::move(world)), rules_(std::move(rules)) {}
+	Game(std::unique_ptr<sim::FieldWorld> world, std::filesystem::path rules, std::array<std::uint16_t, 8> playerName)
+		: world_(std::move(world)), rules_(std::move(rules)), playerName_(playerName) {}
+	// What the scripts' buffers hold now, in character codes.
+	MessageBuffers buffersOf(const script::ScriptState &scripts) const;
 	// The box for the message the scripts show now: kept if it is the one shown, else from its first page.
 	[[nodiscard]] rom::Result<MessageBox> boxFor(const script::ScriptState &scripts, const MessageBox &box) const;
 
 	std::unique_ptr<sim::FieldWorld> world_;  // before the field, which asks it
 	std::optional<sim::Field> field_;
 	std::filesystem::path rules_;
+	std::array<std::uint16_t, 8> playerName_;
 	script::Files files_;
 	script::Commands commands_ = script::Commands::engine();
 	std::function<rom::Result<rom::Bytes>(std::uint16_t)> banks_;  // members of pl_msg.narc

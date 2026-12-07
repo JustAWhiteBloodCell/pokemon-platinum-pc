@@ -43,7 +43,7 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(Error{"tile " + std::to_string(at[0]) + "," + std::to_string(at[1]) + " is off zone " +
 									 std::to_string(options.zone) + "'s grid"});
 	}
-	std::unique_ptr<Game> game(new Game(std::move(world), options.rules));
+	std::unique_ptr<Game> game(new Game(std::move(world), options.rules, options.playerName));
 	sim::FieldState start;
 	start.zone = options.zone;
 	start.x = at[0];
@@ -218,7 +218,7 @@ std::optional<std::size_t> frameTile(std::uint32_t column, std::uint32_t row) {
 }  // namespace
 
 render::Picture messagePicture(const formats::Message &message, std::uint16_t page, const formats::Font &font,
-							   const MessageArt &art) {
+							   const MessageArt &art, const MessageBuffers &buffers) {
 	const auto [width, height] = kMessageBox;
 	render::Picture out{kMessageBox, std::vector<std::uint8_t>(std::size_t{width} * height * 4)};
 	const auto put = [&](std::int64_t x, std::int64_t y, const std::array<std::uint8_t, 4> &c) {
@@ -241,6 +241,21 @@ render::Picture messagePicture(const formats::Message &message, std::uint16_t pa
 	std::uint16_t at = 0;
 	constexpr std::int64_t left = 16, top = 8;  // the window's top left in the box
 	std::int64_t x = left, line = 0;
+	const auto draw = [&](std::uint16_t code) {
+		if (code < 1 || code > font.glyphs.size() || line >= 2) {
+			return;
+		}
+		const std::size_t g = code - 1u;
+		for (int gy = 0; gy < formats::Font::cell; ++gy) {
+			for (int gx = 0; gx < formats::Font::cell; ++gx) {
+				const std::uint8_t v = font.glyphs[g][static_cast<std::size_t>(gy * formats::Font::cell + gx)];
+				if (v == 1 || v == 2) {
+					put(x + gx, top + line * formats::Font::cell + gy, v == 1 ? ink : shadow);
+				}
+			}
+		}
+		x += g < font.widths.size() ? font.widths[g] : formats::Font::cell;
+	};
 	bool waited = false;
 	for (const formats::Token &t : message.tokens) {
 		if (pageEnd(t)) {
@@ -259,17 +274,16 @@ render::Picture messagePicture(const formats::Message &message, std::uint16_t pa
 		if (t.kind == formats::Token::Kind::Layout && t.code == formats::text::newline) {
 			x = left;
 			++line;
-		} else if (t.kind == formats::Token::Kind::Character && t.code >= 1 && t.code <= font.glyphs.size() && line < 2) {
-			const std::size_t g = t.code - 1u;
-			for (int gy = 0; gy < formats::Font::cell; ++gy) {
-				for (int gx = 0; gx < formats::Font::cell; ++gx) {
-					const std::uint8_t v = font.glyphs[g][static_cast<std::size_t>(gy * formats::Font::cell + gx)];
-					if (v == 1 || v == 2) {
-						put(x + gx, top + line * formats::Font::cell + gy, v == 1 ? ink : shadow);
-					}
+		} else if (t.kind == formats::Token::Kind::Character) {
+			draw(t.code);
+		} else if (t.kind == formats::Token::Kind::Command && t.code >> 8 == 0x01 && !t.params.empty() &&
+				   t.params[0] < buffers.size()) {
+			for (const std::uint16_t code : buffers[t.params[0]]) {
+				if (code == 0xFFFF) {
+					break;
 				}
+				draw(code);
 			}
-			x += g < font.widths.size() ? font.widths[g] : formats::Font::cell;
 		}
 	}
 	return out;
@@ -287,7 +301,8 @@ rom::Result<void> PlayDrawing::drawBox(const MessageBox &box, render::Scene &sce
 			return std::unexpected(Error{"message " + std::to_string(m.index) + " of bank " + std::to_string(m.bank) +
 										 ": " + (bank ? "past the bank" : bank.error().message)});
 		}
-		auto texture = renderer_.makeTexture(messagePicture((*bank)[m.index], box.page, font_, art_), {render::Filter::Nearest, true});
+		auto texture = renderer_.makeTexture(messagePicture((*bank)[m.index], box.page, font_, art_, box.buffers),
+											 {render::Filter::Nearest, true});
 		if (!texture) {
 			return std::unexpected(Error{texture.error().message});
 		}
@@ -364,7 +379,22 @@ rom::Result<MessageBox> Game::boxFor(const script::ScriptState &scripts, const M
 	if (m.index >= bank->size()) {
 		return std::unexpected(Error{which + ": the bank has " + std::to_string(bank->size())});
 	}
-	return MessageBox{m, 0, pagesOf((*bank)[m.index])};
+	return MessageBox{m, 0, pagesOf((*bank)[m.index]), buffersOf(scripts)};
+}
+
+MessageBuffers Game::buffersOf(const script::ScriptState &scripts) const {
+	MessageBuffers out;
+	for (std::size_t n = 0; n < scripts.buffers.size(); ++n) {
+		if (scripts.buffers[n] == script::Text::PlayerName) {
+			for (const std::uint16_t code : playerName_) {
+				if (code == 0xFFFF) {
+					break;
+				}
+				out[n].push_back(code);
+			}
+		}
+	}
+	return out;
 }
 
 rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
@@ -386,7 +416,8 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 			return std::unexpected(talked.error());
 		}
 	}
-	const script::Input told{box.out(), press, state.motion == sim::Motion::Stand};
+	const script::Input told{box.out(), press, state.motion == sim::Motion::Stand,
+							 [&](std::uint16_t id) { return sim::movementOf(state, id); }};
 	if (auto ran = script::step(scripts, commands_, files_, told); !ran) {
 		const script::Error &e = ran.error();
 		scriptError_ = "command " + std::to_string(e.command) + (e.unknown ? " (no meaning yet)" : "") + ": " + e.message;
@@ -483,6 +514,9 @@ rom::Result<void> Game::load(std::span<const std::uint8_t> bytes) {
 	}
 	box.page = u16(5);
 	box.pages = u16(7);
+	if (box.shown) {
+		box.buffers = buffersOf(*scripts);
+	}
 	if (box.pages == 0 || box.page >= box.pages || box.shown != scripts->message) {
 		return fail("the message box's page is outside its message, or another message than the scripts'");
 	}
@@ -503,9 +537,11 @@ rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options)
 	options.zone = static_cast<std::uint16_t>(save.zone);
 	options.at = std::array<std::int32_t, 2>{save.x, save.y};
 	options.facing = static_cast<sim::Facing>(save.facing);
+	options.playerName = save.name;
 	options.scripts = {};
 	options.scripts.saved = save.variables;
 	options.scripts.flags = save.flags;
+	options.scripts.gender = save.gender;
 	return {};
 }
 

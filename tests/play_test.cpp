@@ -185,10 +185,14 @@ void fromSave(const rom::Image &image, const apps::PlayOptions &base) {
 		save.flags[flag / 8] = static_cast<std::uint8_t>(save.flags[flag / 8] | 1 << flag % 8);
 	}
 	save.variables[0x20] = 97;  // look 101's
+	save.name.fill(0xFFFF);
+	save.name[0] = 0x12C;
+	save.gender = 1;
 	apps::PlayOptions options = base;
 	PT_CHECK(apps::startFromSave(save, options).has_value());
 	PT_CHECK(options.zone == 342 && options.at == (std::array<std::int32_t, 2>{115, 854}) &&
-			 options.facing == sim::Facing::Right && options.scripts.saved[0x20] == 97);
+			 options.facing == sim::Facing::Right && options.scripts.saved[0x20] == 97 && options.playerName == save.name &&
+			 options.scripts.gender == 1);
 	auto game = apps::Game::create(image, options);
 	PT_CHECK(game.has_value());
 	if (!game) {
@@ -277,6 +281,18 @@ void messageBox() {
 	PT_CHECK(pixel(first, 0, 0) == red(1) && pixel(first, 100, 4) == red(3) && pixel(first, 255, 0) == red(6));
 	PT_CHECK(pixel(first, 12, 20) == red(8) && pixel(first, 234, 20) == red(10) && pixel(first, 100, 44) == red(15));
 	PT_CHECK(pixel(first, 16, 39) == paper && pixel(first, 231, 39) == paper);
+
+	// A buffer command (group 0x01) draws buffer n, its first parameter, where it stands, up to a 0xFFFF; a buffer
+	// past the box's, or another group's command, draws nothing.
+	apps::MessageBuffers buffers;
+	buffers[1] = {3, 3, 0xFFFF, 1};
+	const Token name{Token::Kind::Command, 0x0103, {1, 0}}, far{Token::Kind::Command, 0x0103, {99, 0}},
+		layout{Token::Kind::Command, 0x0203, {40}};
+	const render::Picture named = apps::messagePicture(formats::Message{{letter1, name, far, layout, letter2}, false}, 0, font, art, buffers);
+	PT_CHECK(pixel(named, 16, 8) == ink && pixel(named, 28, 8) == ink && pixel(named, 38, 8) == ink);
+	PT_CHECK(pixel(named, 47, 8) == ink && pixel(named, 46, 8) == paper && pixel(named, 56, 8) == paper);
+	const render::Picture unnamed = apps::messagePicture(formats::Message{{letter1, name, letter2}, false}, 0, font, art);
+	PT_CHECK(pixel(unnamed, 27, 8) == ink && pixel(unnamed, 28, 8) == paper);
 }
 
 // Talking, as play.md (Talking) orders a frame. To the person at (5, 5) of zone 417, from below: the box shows their
@@ -330,6 +346,34 @@ void talking(const rom::Image &image, apps::PlayOptions options) {
 		wrong[wrong.size() - 2] = 0;  // no pages
 		wrong.back() = 0;
 		PT_CHECK(!g.load(wrong) && g.save() == mid);
+	}
+	{
+		// A buffer that holds the player's name (command 205's mark) gives the box the name's codes when the message
+		// is shown, and again when a state with it shown is loaded.
+		apps::PlayOptions named = options;
+		named.zone = 417;
+		named.at = std::array<std::int32_t, 2>{5, 6};
+		named.facing = sim::Facing::Up;
+		named.scripts = {};
+		named.scripts.buffers[2] = script::Text::PlayerName;
+		named.playerName = apps::PlayOptions::filledName();
+		named.playerName[0] = 0x12C;
+		named.playerName[1] = 0x12D;
+		auto game = apps::Game::create(image, named);
+		PT_CHECK(game && (*game)->step({}, true).has_value());
+		for (int k = 0; game && k < 60 && !(*game)->box().shown; ++k) {
+			PT_CHECK((*game)->step({}).has_value());
+		}
+		const auto has = [](const apps::Game &g) {
+			apps::MessageBuffers expected;
+			expected[2] = {0x12C, 0x12D};
+			return g.box().shown && g.box().buffers == expected;
+		};
+		PT_CHECK(game && has(**game));
+		if (game) {
+			const std::vector<std::uint8_t> bytes = (*game)->save();
+			PT_CHECK((*game)->load(bytes).has_value() && has(**game));
+		}
 	}
 	if (auto game = begin(412, 4, 7)) {
 		apps::Game &g = **game;
