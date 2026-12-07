@@ -1,6 +1,7 @@
 // Species records, experience tables, evolutions and learnsets on synthetic data built here; and, when PT_ROM names
 // the player's ROM, all of them in it.
 
+#include <algorithm>
 #include <cstdlib>
 
 #include "formats/species.h"
@@ -55,6 +56,25 @@ void experience() {
 	Blob start = t;
 	test::put32(start, 4, 1);
 	PT_CHECK(!formats::readExperienceTable(start));
+}
+
+void regional() {
+	Blob t;
+	for (const std::uint32_t n : {0u, 4u, 0u, 3u, 2u, 1u})
+		test::append16(t, n);
+	auto r = formats::readRegionalDex(t, 5);
+	PT_CHECK(r && r->size() == 6 && (*r)[0] == 0 && (*r)[1] == 4 && (*r)[2] == 0 && (*r)[5] == 1);
+	PT_CHECK(!formats::readRegionalDex(Blob(t.begin(), t.end() - 1), 5));
+	PT_CHECK(!formats::readRegionalDex(Blob(t.begin(), t.end() - 2), 5));
+	Blob twice = t;
+	test::put16(twice, 2 * 4, 1);
+	PT_CHECK(!formats::readRegionalDex(twice, 5));
+	Blob zero = t;
+	test::put16(zero, 0, 3);
+	PT_CHECK(!formats::readRegionalDex(zero, 5));
+	Blob past = t;
+	test::put16(past, 2 * 3, 6);
+	PT_CHECK(!formats::readRegionalDex(past, 5));
 }
 
 void evolutions() {
@@ -129,6 +149,9 @@ void playersRom() {
 	for (std::size_t i = 0; i < growth->size(); ++i)
 		read += formats::readExperienceTable(*growth->member(i)).has_value();
 	PT_CHECK(read == 3 * 508 + 8);
+	auto dex = tree.member("poketool/pl_pokezukan.narc", 0);
+	auto regional = dex ? formats::readRegionalDex(*dex, 493) : std::unexpected(dex.error());
+	PT_CHECK(regional && std::count_if(regional->begin(), regional->end(), [](std::uint16_t n) { return n != 0; }) == 210);
 	std::printf("species_test: player's ROM: %zu members read\n", read);
 }
 
@@ -137,6 +160,7 @@ void playersRom() {
 int main() {
 	speciesRecord();
 	experience();
+	regional();
 	evolutions();
 	learnsets();
 	playersRom();

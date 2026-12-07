@@ -39,6 +39,14 @@ an egg's placeholders and alternate forms of some species is a `guess`. Member 0
 | 0x1C | 13 | Bit set of 100 machine moves (92 + 8); byte 0x28 uses its low 4 bits | `confirmed` as layout |
 | 0x29 | 3 | Zero | `confirmed` |
 
+## Regional Pokédex
+
+`poketool/pl_pokezukan.narc`: one member of 494 words, species 0-493 in order, each the species' number in the
+regional Pokédex or 0 for none. Species 0 has none, and the numbers run 1 to 210, each once (`confirmed` by
+`tools/re/check_species.py`). That they are the regional numbers is `confirmed` by
+`tools/harness/script_party_dex.py`: command 286 counts a seen species only where its word is not 0, 210 with every
+seen bit set (game-scripts.md, Commands 408 and 286).
+
 ## Experience tables
 
 `poketool/personal/pl_growtbl.narc` (FAT id 420): 8 members of 101 words: the total experience to reach levels 0-100.
@@ -60,6 +68,6 @@ game's order of learning in that record is not known.
 
 ## In the engine
 
-`src/formats/species.*` reads species records, experience tables, evolutions and learnsets (learnsets in stored
-order), refusing anything the checker refuses. `tests/species_test.cpp` builds records in the test, and with `PT_ROM`
+`src/formats/species.*` reads species records, experience tables, evolutions, learnsets (in stored order) and the
+regional numbers, refusing anything the checker refuses. `tests/species_test.cpp` builds records in the test, and with `PT_ROM`
 set reads every member from the ROM.

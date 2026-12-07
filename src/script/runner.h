@@ -114,6 +114,11 @@ struct Input {
 	// whole, 1 no save exists, 2 a full save is due, 3 a save exists; none where no save is given, and 300 then fails.
 	std::optional<std::uint8_t> saveStatus = {};
 	DoorAt doorAt = {};  // asked by 360; empty where no field is, and 360 then fails
+	// The party's species in order, 0 for an egg, asked by 408; none where no party is given.
+	std::optional<std::vector<std::uint16_t>> partySpecies = {};
+	// How many species with a regional Pokédex number the Pokédex has seen, asked by 286; none where no Pokédex is
+	// given.
+	std::optional<std::uint16_t> regionalSeen = {};
 };
 
 // What a command leaves its script to do next.

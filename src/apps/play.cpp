@@ -13,6 +13,7 @@
 #include "assets/zone_people.h"
 #include "formats/gamescript.h"
 #include "formats/sound.h"
+#include "formats/species.h"
 #include "rom/bytes.h"
 #include "script/shop.h"
 #include "sim/mart.h"
@@ -121,6 +122,13 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(sounds.error());
 	}
 	game->soundOf_ = std::move(sounds->sounds);
+	constexpr std::size_t speciesCount = 493;  // species.md, Ids
+	auto dex = tree.member("poketool/pl_pokezukan.narc", 0);
+	auto regional = dex ? formats::readRegionalDex(*dex, speciesCount) : std::unexpected(dex.error());
+	if (!regional) {
+		return std::unexpected(Error{"the regional Pokédex: " + regional.error().message});
+	}
+	game->regionalDex_ = std::move(*regional);
 	game->cryOf_ = std::move(sounds->cries);
 	auto wild = sim::wild::readWorld(image);
 	if (!wild) {
@@ -584,6 +592,15 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 							 tileOf(state)};
 	told.badges = wild_.badges;
 	told.hatched = static_cast<std::uint8_t>(wild_.party.size());  // no eggs are played yet
+	told.partySpecies.emplace();
+	for (const sim::battle::Battler &b : wild_.party) {
+		told.partySpecies->push_back(b.species);  // no eggs are played yet
+	}
+	std::uint16_t seen = 0;
+	for (std::size_t s = 1; s < regionalDex_.size(); ++s) {
+		seen = static_cast<std::uint16_t>(seen + (regionalDex_[s] != 0 && (wild_.dexSeen[(s - 1) / 8] >> (s - 1) % 8 & 1)));
+	}
+	told.regionalSeen = seen;
 	told.zone = state.zone;
 	told.facing = static_cast<std::uint8_t>(state.facing);
 	told.ungrounded = sim::anyUngrounded(state);

@@ -264,6 +264,7 @@ private:
 	script::TrainerText trainerText_;  // from trtblofs.narc and trtbl.narc
 	std::vector<std::uint32_t> doorModels_;
 	script::SoundOf soundOf_, cryOf_;  // from the sound archive
+	std::vector<std::uint16_t> regionalDex_;  // each species' regional Pokédex number, from pl_pokezukan.narc
 	std::unique_ptr<const sim::wild::World> wildWorld_;
 	std::vector<std::uint16_t> prices_;  // by item, from wildWorld_
 	// The marts' lists from the ARM9 code: 328's by list, 327's by the badge count, each as script::shopItems gave it.

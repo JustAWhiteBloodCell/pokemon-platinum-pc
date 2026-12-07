@@ -41,6 +41,10 @@ struct LearnedMove {
 	std::uint8_t level = 0;
 	std::uint16_t move = 0;
 };
+// Member 0 of pl_pokezukan.narc: each species' number in the regional Pokédex, 0 for none (species.md, Regional
+// Pokédex), indexed by species 0 to `speciesCount`.
+Result<std::vector<std::uint16_t>> readRegionalDex(Bytes data, std::size_t speciesCount);
+
 // A member of wotbl.narc, in stored order (one record of the ROM is not in level order). Moves below `moveCount`.
 Result<std::vector<LearnedMove>> readLearnset(Bytes data, std::size_t moveCount);
 

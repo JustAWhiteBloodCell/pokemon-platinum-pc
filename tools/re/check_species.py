@@ -14,6 +14,7 @@ EVOLUTION = "poketool/personal/evo.narc"
 LEARNSETS = "poketool/personal/wotbl.narc"
 MOVES = "poketool/waza/pl_waza_tbl.narc"
 ITEMS = "itemtool/itemdata/pl_item_data.narc"
+REGIONAL = "poketool/pl_pokezukan.narc"
 SPECIES = 493
 RECORD = 44
 TYPES = 18  # ids 0-17
@@ -88,6 +89,14 @@ def main():
 		claim(all(0 < (x & 0x1FF) < moves for x in v[:end]), "learnset entry: low 9 bits a move id")
 		claim(all(1 <= lv <= 100 for lv in levels), "learnset entry: high 7 bits a level 1-100")
 		claim((levels == sorted(levels)) == (i != UNSORTED_LEARNSET), "learnsets rise in level, all but record 354")
+	regional = archive(REGIONAL)
+	claim(regional.count == 1, "the regional Pokédex archive has one member")
+	m = regional.member(0)
+	claim(len(m) == 2 * (SPECIES + 1), "regional numbers: one word for species 0-493")
+	v = struct.unpack_from(f"<{len(m) // 2}H", m) if len(m) % 2 == 0 else ()
+	numbers = sorted(x for x in v if x)
+	claim(bool(v) and v[0] == 0 and numbers == list(range(1, len(numbers) + 1)),
+	      "regional numbers: species 0 has none; the others run 1 to their count, each once")
 	print(f"{records} species records ({SPECIES} species), {growth.count} experience tables, {moves} moves, {items} items")
 	for what, n in seen.items():
 		print(f"  {'ok ' if not bad[what] else 'BAD'} {what}: {n - bad[what]} of {n}")

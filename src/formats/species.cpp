@@ -69,6 +69,22 @@ Result<ExperienceTable> readExperienceTable(Bytes d) {
 	return t;
 }
 
+Result<std::vector<std::uint16_t>> readRegionalDex(Bytes d, std::size_t speciesCount) {
+	if (d.size() != 2 * (speciesCount + 1))
+		return fail(std::format("regional Pokédex: not {} words", speciesCount + 1));
+	std::vector<std::uint16_t> out(speciesCount + 1);
+	std::vector<bool> taken(speciesCount + 1);
+	for (std::size_t k = 0; k < out.size(); ++k) {
+		out[k] = le16(d, 2 * k);
+		if (out[k] == 0)
+			continue;
+		if (k == 0 || out[k] > speciesCount || taken[out[k]])
+			return fail(std::format("regional Pokédex: species {} has number {}, not a free one", k, out[k]));
+		taken[out[k]] = true;
+	}
+	return out;
+}
+
 Result<std::vector<Evolution>> readEvolutions(Bytes d, std::size_t speciesCount) {
 	if (d.size() != recordSize || d[42] != 0 || d[43] != 0)
 		return fail("evolutions: not seven 6-byte entries and two zero bytes");
