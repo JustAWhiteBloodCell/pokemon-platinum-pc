@@ -25,6 +25,10 @@ the player. [events.md](re/events.md), People.
 **Special objects 0xF1 and 0xF2.** Ids scripts use in place of a local id. 0xF2 is the first person whose movement
 code is 0x30, a follower; 0xF1 is the hidden stand-in command 776 makes on a tile, for 94 to move. [game-scripts.md](re/game-scripts.md), Movement lists.
 
+**Choice menu and list menu.** The two menus a script asks a question with. A choice menu (64 or 65, then 66s and
+67) wraps from the last option to the first; a list menu (68, 70s, 71) scrolls and does not wrap. Both write the
+picked option's value to a variable. [game-scripts.md](re/game-scripts.md), Choice menus and List menus.
+
 **Runner pass (ROM pass).** The part of `tests/script_test.cpp` that, when `PT_ROM` is set, runs every entry of
 every script file of the player's ROM in our script runner for up to 64 frames, with fixed answers in place of a
 field, a party and a screen, and counts how many end. Its count is the one in the README.

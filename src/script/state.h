@@ -95,8 +95,10 @@ struct Shop {
 };
 
 // An option of the choice menu (command 66): an entry of the menu's bank, and the value an A on it gives.
+inline constexpr std::uint8_t noHelp = 0xFF;
 struct MenuOption {
 	std::uint8_t entry = 0, value = 0;
+	std::uint8_t help = noHelp;  // 70's help entry, shown while the cursor is on the option
 	bool operator==(const MenuOption &) const = default;
 };
 inline constexpr std::size_t menuMostOptions = 28;
@@ -116,6 +118,7 @@ struct Menu {
 	std::uint16_t age = 0;  // frames since 67 showed it
 	// x is its right edge, not its left (826); y its bottom edge, not its top (827).
 	bool fromRight = false, fromBottom = false;
+	bool list = false;  // 68's scrolling list, which does not wrap
 	bool operator==(const Menu &) const = default;
 };
 

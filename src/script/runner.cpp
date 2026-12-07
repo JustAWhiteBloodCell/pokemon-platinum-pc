@@ -15,13 +15,14 @@ std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std
 constexpr std::uint16_t entryEnd = 0xFD13;
 
 // The choice menu's answer this frame, if it ends: keys count from `menuDeaf` frames after 67, one a frame, A before B
-// before up before down; up and down wrap only with 4 or more options (game-scripts.md, Choice menus).
+// before up before down; up and down wrap only with 4 or more options, and never in 68's list (game-scripts.md,
+// Choice menus, List menus).
 std::optional<std::uint16_t> answered(Menu &menu, const Input &input) {
 	if (++menu.age < menuDeaf) {
 		return std::nullopt;
 	}
 	const auto count = static_cast<std::uint8_t>(menu.options.size());
-	constexpr std::uint8_t wrapsFrom = 4;
+	const std::uint8_t wrapsFrom = menu.list ? std::uint8_t{0xFF} : std::uint8_t{4};
 	if (input.press || (input.pressed & pad::a) != 0) {
 		return menu.options[menu.cursor].value;
 	}

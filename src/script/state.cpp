@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 58;
+constexpr std::uint32_t kVersion = 59;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -295,11 +295,12 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, menu.bank, 2);
 	put(out, menu.shown ? 1 : 0, 1);
 	put(out, menu.age, 2);
-	put(out, (menu.fromRight ? 1 : 0) | (menu.fromBottom ? 2 : 0), 1);
+	put(out, (menu.fromRight ? 1 : 0) | (menu.fromBottom ? 2 : 0) | (menu.list ? 4 : 0), 1);
 	put(out, menu.options.size(), 1);
 	for (const MenuOption &o : menu.options) {
 		put(out, o.entry, 1);
 		put(out, o.value, 1);
+		put(out, o.help, 1);
 	}
 	put(out, s.fade ? 1 : 0, 1);
 	const Fade fade = s.fade.value_or(Fade{});
@@ -728,15 +729,17 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	const auto edges = r.get(1);
 	menu.fromRight = (edges & 1) != 0;
 	menu.fromBottom = (edges & 2) != 0;
+	menu.list = (edges & 4) != 0;
 	const auto options = r.get(1);
-	if (menuOn > 1 || cancel > 1 || menuShown > 1 || edges > 3 || options > menuMostOptions) {
+	if (menuOn > 1 || cancel > 1 || menuShown > 1 || edges > 7 || options > menuMostOptions) {
 		return fail("the script state has a bad choice menu");
 	}
 	menu.cancel = cancel == 1;
 	menu.shown = menuShown == 1;
 	for (std::uint64_t i = 0; i < options && !r.past; ++i) {
 		const auto entry = static_cast<std::uint8_t>(r.get(1));
-		menu.options.push_back(MenuOption{entry, static_cast<std::uint8_t>(r.get(1))});
+		const auto optionValue = static_cast<std::uint8_t>(r.get(1));
+		menu.options.push_back(MenuOption{entry, optionValue, static_cast<std::uint8_t>(r.get(1))});
 	}
 	if ((menuOn == 0 && menu != Menu{}) || (menuOn == 1 && !menu.options.empty() && menu.cursor >= menu.options.size() &&
 											 menu.shown)) {

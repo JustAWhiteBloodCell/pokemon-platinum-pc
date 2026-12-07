@@ -25,7 +25,7 @@ namespace cmd = formats::command;
 constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 18, setFlag = 30, clearFlag = 31, testFlag = 32,
 						setFlagAt = 35, testFlagAt = 37, add = 38, subtract = 39, setNumber = 40, copy = 41,
 						setValue = 42, showMessage = 44, waitPress = 49, waitKey = 48, closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, waitFade = 189, countDown = 3,
-						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, removePerson = 101, setMovement = 109, openStarters = 180, takeStarter = 181, restartField = 161, blankScreens = 337, bufferOtherName = 207, readStarter = 222, rivalBattle = 293, givePokemon = 150, bufferRivalStarter = 220, pauseMovement = 98, resumeMovement = 99, playMusic = 80, partyMemberSpecies = 408, bufferNumber = 213, makeStandIn = 776, dropStandIn = 777, regionalSeenCount = 286, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, setTemplateFacing = 393, randomBelow = 439, showMessageBy = 45, anyVirus = 281, clearFlag961 = 354, moveWarp = 394, playOnPlayer7 = 87, fadeMusic = 84, unfadeMusic = 85, resetSpecialSlot = 754, recordUsed = 302, checkHeaps = 787, restartMusic = 82, menuFromRight = 826, menuFromBottom = 827, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, setFlagNamed = 34, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, hatchedCount = 410,
+						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, removePerson = 101, setMovement = 109, openStarters = 180, takeStarter = 181, restartField = 161, blankScreens = 337, bufferOtherName = 207, readStarter = 222, rivalBattle = 293, givePokemon = 150, bufferRivalStarter = 220, pauseMovement = 98, resumeMovement = 99, playMusic = 80, partyMemberSpecies = 408, bufferNumber = 213, makeStandIn = 776, dropStandIn = 777, setUpList = 68, addListOption = 70, showList = 71, regionalSeenCount = 286, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, setTemplateFacing = 393, randomBelow = 439, showMessageBy = 45, anyVirus = 281, clearFlag961 = 354, moveWarp = 394, playOnPlayer7 = 87, fadeMusic = 84, unfadeMusic = 85, resetSpecialSlot = 754, recordUsed = 302, checkHeaps = 787, restartMusic = 82, menuFromRight = 826, menuFromBottom = 827, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, setFlagNamed = 34, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, hatchedCount = 410,
 						zoneNumber = 513, healMachine = 571, playCry = 76, holdPeople = 96, releasePeople = 97, facePlayer = 104,
 						bufferPlayerName = 205, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, getGender = 333, getStartedIndex = 228,
 						callScript = 20, endCalled = 21, getMovement = 685,
@@ -1961,15 +1961,21 @@ void bagTests() {
 			Builder f(1);
 			f.entry(0);
 			f.op(command).u8(20).u8(1).u8(0).u8(cancel).u16(0x8004);
+			const bool list = command == setUpList;
 			for (std::size_t i = 0; i < count; ++i) {
-				f.op(addOption).u8(static_cast<std::uint8_t>(i)).u8(static_cast<std::uint8_t>(7 + 2 * i));
+				if (list) {
+					f.op(addListOption).u16(static_cast<std::uint16_t>(i)).u16(0xFF).u16(static_cast<std::uint16_t>(0x107 + 2 * i));
+				} else {
+					f.op(addOption).u8(static_cast<std::uint8_t>(i)).u8(static_cast<std::uint8_t>(7 + 2 * i));
+				}
 			}
-			f.op(showMenu).op(setNumber).u16(0x4000).u16(1).op(cmd::end);
+			f.op(list ? showList : showMenu).op(setNumber).u16(0x4000).u16(1).op(cmd::end);
 			const Blob file = f.done();
 			script::ScriptState s;
 			PT_CHECK(script::start(s, one(file), {0, 2, 0}) && script::step(s, commands, one(file), {}));
 			PT_CHECK(s.menu && s.menu->shown && script::variable(s, 0x8004) == script::menuAsking);
-			PT_CHECK(s.menu->bank == (command == setUpMenu ? 361 : 2) && script::load(script::save(s)) == s);
+			PT_CHECK(s.menu->bank == (command == setUpOwnMenu ? 2 : 361) && s.menu->list == list);
+			PT_CHECK(script::load(script::save(s)) == s);
 			for (int k = 1; k < 80; ++k) {
 				script::Input in;
 				for (const auto &[at, key] : keys) {
@@ -1995,6 +2001,20 @@ void bagTests() {
 		PT_CHECK((run(setUpOwnMenu, 1, {{10, down}, {20, a}}).first == 9));
 		// With 4 options up from the first wraps to the last.
 		PT_CHECK((run(setUpMenu, 1, {{10, up}, {20, a}}, 4).first == 13));
+		// 68-71 (tools/harness/script_listmenu.py): the same answers and frames, 70's value by its low byte; the list
+		// does not wrap.
+		PT_CHECK((run(setUpList, 1, {{20, a}}) == std::pair{std::optional<std::uint16_t>{7}, 24}));
+		PT_CHECK((run(setUpList, 1, {{10, down}, {16, down}, {24, a}}).first == 9));
+		PT_CHECK((run(setUpList, 1, {{10, b}}).first == script::menuCancelled));
+		PT_CHECK((run(setUpList, 0, {{10, b}, {20, a}}).first == 7));
+		PT_CHECK((run(setUpList, 1, {{10, up}, {20, a}}, 5).first == 7));
+		{
+			Builder mixed(1);
+			mixed.entry(0);
+			mixed.op(setUpMenu).u8(1).u8(1).u8(0).u8(1).u16(0x8004).op(addListOption).u16(0).u16(0xFF).u16(1).op(cmd::end);
+			script::ScriptState e;
+			PT_CHECK(!runAll(e, mixed.done()));
+		}
 		Builder none(1);
 		none.entry(0);
 		none.op(addOption).u8(0).u8(1).op(cmd::end);
