@@ -228,10 +228,18 @@ inline constexpr std::uint32_t sleepBits = 0x07, freezeBit = 0x20, otherStatusBi
 [[nodiscard]] Result<Gain> gain(Battler &winner, const Battler &foe, Kind kind, const Data &data, bool traded = false,
                                 std::uint8_t share = 1);
 
-// The move effects the turn plays: plain damage (effect 0, a power, not a status move), and lowering the target's
-// Attack (18) or Defence (19) by one stage.
+// The move effects the turn plays: plain damage (effect 0, a power, not a status move), and the stat-stage moves
+// (statChange). statLowering is Growl and Leer's kind (18, 19), the stat moves the trainer AI scores and doubles play.
 [[nodiscard]] bool damaging(const formats::move::Move &move);
 [[nodiscard]] bool statLowering(const formats::move::Move &move);
+
+// A move whose effect only changes one stage (battle.md, Stat-stage moves): which stage, by how much, and whose.
+struct StatChange {
+	Stage stage = Attack;
+	std::int8_t amount = 0;
+	bool self = false;  // the user's own stage, else the target's
+};
+[[nodiscard]] std::optional<StatChange> statChange(const formats::move::Move &move);
 // Whether the move lands for this accuracy draw (battle.md, "Accuracy and evasion"). Refused: a move without an
 // accuracy, a combined stage whose ratio is not measured.
 [[nodiscard]] Result<bool> hits(const Battler &attacker, const Battler &defender, const formats::move::Move &move,

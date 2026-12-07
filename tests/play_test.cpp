@@ -1221,6 +1221,12 @@ void opening(const rom::Image &image, apps::PlayOptions options) {
 	            lost.error.c_str());
 	PT_CHECK(lost.error.empty() && lost.ended && lost.trainer == 852 && lost.last == sim::wild::Outcome::Lost);
 	PT_CHECK(lost.money == 2960 && lost.zone == 414);
+	// The third starter: the rival's Turtwig has Withdraw, which its AI scores (battle.md, Stat-stage moves).
+	const Run third = run(2, 0);
+	std::printf("play_test: the opening with the third starter: trainer %u, %d turns, outcome %d, zone %u, money %u%s%s\n",
+	            third.trainer, third.turns, third.last ? static_cast<int>(*third.last) : -1, third.zone, third.money,
+	            third.error.empty() ? "" : ", error: ", third.error.c_str());
+	PT_CHECK(third.error.empty() && third.ended && third.trainer == 850 && third.last.has_value() && third.zone == 414);
 }
 
 // The field menu's Save starts common script 2005 (field-menus.md, Save); a second start while it runs is refused.

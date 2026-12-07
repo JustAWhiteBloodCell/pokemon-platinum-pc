@@ -4,11 +4,15 @@
 // file), each recorded walk in the game's grass is replayed from the ROM's own world: the same step starts the battle,
 // with the same wild Pokémon, and the first turn ends the same.
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #include <sstream>
+#include <map>
+#include <set>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "rom/rom.h"
@@ -537,6 +541,83 @@ void healingItems() {
 	PT_CHECK(!wild::choose(s, w, {.kind = wild::Choice::Kind::Item, .member = 0, .item = 17}) && s == before);
 }
 
+// With PT_ROM: which move effects the early game uses (battle.md, Move effects), ranked. A Pokémon counts once per
+// effect among its moves: each grass slot of level 15 or less as a wild Pokémon of that level, its last four moves,
+// and each Pokémon of a trainer whose Pokémon are all level 22 or less, as battle::trainerParty builds it.
+void moveSurvey() {
+	const char *path = std::getenv("PT_ROM");
+	if (path == nullptr) {
+		return;
+	}
+	auto image = rom::Image::load(path);
+	auto w = image ? wild::readWorld(*image) : rom::Result<wild::World>(std::unexpected(image.error()));
+	PT_CHECK(w.has_value());
+	if (!w) {
+		return;
+	}
+	const battle::Data &d = w->battle;
+	std::map<std::uint16_t, std::pair<int, std::uint16_t>> wildUse, trainerUse;  // effect: count, a move
+	const auto count = [&](auto &use, const std::array<std::uint16_t, 4> &moves) {
+		std::set<std::uint16_t> seen;
+		for (const std::uint16_t m : moves) {
+			if (m != 0 && m < d.moves.size() && seen.insert(d.moves[m].effect).second) {
+				auto &[n, move] = use[d.moves[m].effect];
+				++n;
+				move = move == 0 ? m : move;
+			}
+		}
+	};
+	int wildCount = 0, trainerCount = 0;
+	for (const auto &r : w->records) {
+		for (const formats::GrassSlot &g : r ? r->grass : std::array<formats::GrassSlot, 12>{}) {
+			if (r->grassRate == 0 || g.level > 15 || g.species == 0 || g.species >= d.learnsets.size()) {
+				continue;
+			}
+			std::vector<std::uint16_t> known;
+			for (const formats::LearnedMove &l : d.learnsets[g.species]) {
+				if (l.level <= g.level && std::find(known.begin(), known.end(), l.move) == known.end()) {
+					known.push_back(l.move);
+				}
+			}
+			std::array<std::uint16_t, 4> last{};
+			for (std::size_t i = 0; i < 4 && i < known.size(); ++i) {
+				last[i] = known[known.size() - std::min<std::size_t>(known.size(), 4) + i];
+			}
+			count(wildUse, last);
+			++wildCount;
+		}
+	}
+	for (std::size_t t = 1; t < d.trainers.size(); ++t) {
+		auto party = battle::trainerParty(static_cast<std::uint16_t>(t), d);
+		if (!party || party->empty() ||
+		    std::ranges::any_of(*party, [](const battle::Battler &b) { return b.level > 22; })) {
+			continue;
+		}
+		for (const battle::Battler &b : *party) {
+			count(trainerUse, b.moves);
+			++trainerCount;
+		}
+	}
+	std::vector<std::tuple<int, std::uint16_t, int, int, std::uint16_t>> ranked;  // total, effect, wild, trainers, move
+	std::set<std::uint16_t> effects;
+	for (const auto &[e, v] : wildUse) {
+		effects.insert(e);
+	}
+	for (const auto &[e, v] : trainerUse) {
+		effects.insert(e);
+	}
+	for (const std::uint16_t e : effects) {
+		const int a = wildUse.contains(e) ? wildUse[e].first : 0, b = trainerUse.contains(e) ? trainerUse[e].first : 0;
+		ranked.emplace_back(a + b, e, a, b, a ? wildUse[e].second : trainerUse[e].second);
+	}
+	std::ranges::sort(ranked, std::greater{});
+	std::printf("wild_test: move effects of %d early wild and %d early trainers' Pokémon\n", wildCount, trainerCount);
+	for (const auto &[total, e, a, b, m] : ranked) {
+		std::printf("wild_test:   effect %3u: %4d (wild %4d, trainers %3d), e.g. move %u\n", e, total, a, b, m);
+	}
+	PT_CHECK(wildCount > 0 && trainerCount > 0);
+}
+
 // With PT_ROM: the pockets of a few items whose bag tab is known from play (items.md, Bag pocket).
 void itemPockets() {
 	const char *path = std::getenv("PT_ROM");
@@ -698,6 +779,7 @@ int main() {
 	catching();
 	healingItems();
 	itemPockets();
+	moveSurvey();
 	doubles();
 	gifts();
 	return test::finish("wild_test");

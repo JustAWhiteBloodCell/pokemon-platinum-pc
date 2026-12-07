@@ -131,6 +131,32 @@ attack stages 0, 3, 5, 6 all gave 50 (twice the neutral 25), 7, 9, 12 gave 72, 1
 194, 120, 74, and 6, 7, 9, 12 gave 50. `confirmed` for the physical stages, 14 of 14; the special ones are not tried
 (the engine treats them alike, `likely`).
 
+## Stat-stage moves
+
+A move whose effect only changes a stage (move record byte 0; moves.md) changes it by its amount, kept within 0-12:
+
+| Effect | Change |
+|---|---|
+| 10, 11, 13, 16 | the user's attack, defence, special attack, evasion +1 |
+| 50, 51, 52, 53, 54 | the user's attack, defence, speed, special attack, special defence +2 |
+| 18, 19, 20, 23, 24 | the target's attack, defence, speed, accuracy, evasion -1 |
+| 58, 59, 60, 62 | the target's attack, defence, speed, special defence -2 |
+| 156 (Defense Curl) | the user's defence +1 |
+
+A move on the user makes no accuracy draw (its accuracy is 0); one on the target makes the accuracy draw (Accuracy and
+evasion). At the limit (12 up, 0 down) nothing changes, and the PP is still used. After the move, the 0x0225B88F pass
+draws 4 values, as after a damaging hit, whether the stage changed or was at its limit; 2 when the accuracy draw
+missed. Keen Eye (ability 51) keeps the target's accuracy: Sand Attack at the wild Starly lands, changes nothing, and
+draws the same. Speed stages count in the turn order (Turn order).
+
+`confirmed` by `tools/harness/battle_turns.py`'s `stat-` cases (Stat-stage cases in The engine's turn): the player uses
+one such move every turn for eight turns from neutral, past the limit for most, against the wild Starly: effects 10,
+11, 13, 16, 19, 20, 23, 24, 50, 51, 52, 54, 58, 59, 60, 156, 53 and 62 (moves 96, 110, 74, 104, 39, 81, 28, 230, 14, 334,
+97, 133, 204, 103, 184, 111, 417, 319); and the Starly with Swords Dance, Sand Attack and Withdraw beside Tackle, ten
+turns. Every turn's battlers and generator are the engine's. These are every stat-stage effect the ROM's moves use; the
+explainer reads the numbers between them as other scripts (`likely`), and the engine plays none of those. Other abilities said to keep stages
+(Clear Body 29, Hyper Cutter 52, White Smoke 73) are refused by the engine.
+
 ## Accuracy and evasion
 
 A hit when the accuracy draw mod 100 is below floor(accuracy x ratio / 100), where the ratio depends on the attacker's
@@ -147,7 +173,9 @@ capped at 100. Binary search for the edge of the draw value, move 21 (accuracy 7
 | 7 | acc 7 | 0-98 | 133 |
 | 8, 12 | acc 8, 12; eva 0 | 0-99 | 166 or more: capped |
 
-`confirmed` for the stages tried; the ratios at stages 1, 2 and 9-11 are not measured. The draw is taken mod 100
+`confirmed` for the stages tried. The engine takes 36, 43, 200, 233, 266 and 300 for stages 1, 2 and 9-12: stages 2 and
+9-11 came up in two turns each of the stat-stage cases (Stat-stage moves), all the same as the game's (`likely`);
+stage 1 is a `guess` (not seen). The draw is taken mod 100
 (`confirmed`: value + 100 and value + 65500 gave the same result as the value). Accuracy stage at +0x1E and evasion at
 +0x1F: `confirmed` by these runs.
 
@@ -175,6 +203,10 @@ speeds the calls come, in order (`confirmed` in that state and in three natural 
 battle starts, one before its ability pass and one after; in a turn, one after the choice, one before each move, and
 at the turn's end two before the closing pair and one after it. A tie with moves of different priority, and more than
 two battlers, are not tried.
+
+**Speed stages** count: the order compares each speed scaled by its stage (Stages), and a tie is between the scaled
+speeds. `confirmed` by the stat-stage cases with Agility, String Shot and Scary Face: speed stage pairs from (0, 6) to
+(12, 6) and (6, 12), every order the game's.
 
 ## PP
 
@@ -273,6 +305,14 @@ slot and draw count predicted; run under `tools/harness/run.sh`, under two minut
 | wild-pp (slots 1, 3 at 0 PP) | 1 | 143, –, 157, – (150 each) | 0.65, 1 | 0.419 |
 
 The chi-square test is a second check on the generator's spread; the seed-by-seed predictions are the proof.
+
+**Stat-stage moves in the trainer's scoring** (Stat-stage moves; the explainer's reading said where to look).
+Flag 0 takes 10 from a stat move that cannot work: a raise with the user's stage at 12, a lower with the target's at 0,
+or one the target's ability keeps (Keen Eye for accuracy); no draw. Flag 1 scores only damaging moves. Flag 5 takes its
+chance (low byte 100 or more: +2) on every status move, a raise too, at the limit as well. `confirmed` by the
+`stat-trainer` cases: the trainer's Pokémon, flags 0x23 (0, 1, 5), with Tackle, Swords Dance, Sand Attack and Withdraw,
+60 turns the same as the game's choices and draws; and in play, the rival's Turtwig with Withdraw (tests/play_test.cpp,
+opening). Flags 2, 3, 7 and 10 with a stat move other than Growl and Leer, and Simple or No Guard, are refused (O90).
 
 ## A whole turn
 
@@ -658,8 +698,8 @@ When the player's last Pokémon able to fight faints, the battle is lost (`confi
   500 and the player also ended in zone 414 (frame 45,420), there by the script, not by a loss.
   In play, `tests/play_test.cpp` (opening) talks to Route 201's briefcase and runs the scene to its end: with the
   first starter it beats trainer 851 (prize 500, zone 414, the starter at level 6), and with the second it loses to
-  trainer 852 (3,000 to 2,960, zone 414, the starter healed). With the third, the rival's Turtwig knows Withdraw, and
-  the engine refuses the trainer's AI on the first turn (O90).
+  trainer 852 (3,000 to 2,960, zone 414, the starter healed). With the third, it fights trainer 850, whose Turtwig uses
+  Withdraw (Stat-stage moves), to the end.
 - **Where the player wakes.** The respawn id (saves.md, 0x12E8; 1 in `wild-jit.dst`) names an entry, id - 1, of a
   table of 20 16-byte entries at 0x020E97B4 (ARM9): the inside zone, x and z (u16 each), the outside zone, x and z,
   a byte that lets entering the zone make it the respawn, a fly-point byte and a u16. Id 1 woke the player in zone
@@ -690,8 +730,8 @@ What the battle's last screens draw, and the money message's text, are not follo
 `src/sim/battle.cpp` plays a single battle a turn at a time from the rules on this page: the enemy's choice (wild, and
 the trainer flags of the table above for moves of effect 0, 18 and 19), `force_enemy` as an input that replaces the
 choice after the AI has drawn, turn order, damage with stages and critical hits, accuracy, PP and the draws of a turn.
-Anything not measured is refused with an error that names it: other move effects, a speed tie, a speed stage, an
-accuracy stage whose ratio is not measured, lowering a stage at 0, a trainer flag not in the table, a fleeing trainer.
+Anything not measured is refused with an error that names it: other move effects, a speed tie, the trainer AI's
+flags 2, 3, 7 and 10 with a stat-stage move other than 18 and 19, a trainer flag not in the table, a fleeing trainer.
 
 **Test.** `tools/harness/battle_turns.py compare ROM` plays 134 cases in the game (interpreter, the battle generator
 pinned, the player using slot 0 every turn, the enemy forced in 20 of them): wild and trainer, as the battles come, with
@@ -710,6 +750,18 @@ field), who moved first or whether the player got away or caught the Pokémon, a
 run: **611 of 611 turns the same**, among them 17 critical hits, 31 misses, 64 faints, 53 turns forced against the
 AI's choice, 31 runs of which 12 got away, 6 switches, 26 send-ins after a faint, 11 trainer switches out, 64 balls
 thrown (155 shakes, 29 caught) and 78 items used; none refused.
+
+**Stat-stage cases.** `battle_turns.py record ROM --cases stat-` plays the stat-stage cases alone (Stat-stage moves):
+48 cases, 18 moves used by the player, and the wild Starly's or the trainer's stat moves (flags 0x23). Last run:
+**408 of 408 turns the same**.
+
+**Move coverage.** Single battles play 63 of the ROM's 470 move records: the 30 plain damaging moves and the 33
+stat-stage moves. `tests/wild_test.cpp` (moveSurvey, with PT_ROM) counts which effects the early game's Pokémon use:
+273 wild Pokémon (grass slots of level 15 or less, their last four moves) and 414 trainers' Pokémon (trainers whose
+Pokémon are all level 22 or less). A Pokémon counts once per effect. The most used: plain damage 430, effect 19
+(Leer, Tail Whip) 245, effect 103 (Quick Attack's priority) 244, effect 18 (Growl) 95, effect 3 (drain: Leech Life,
+Absorb) 70, effect 49 (Supersonic, confusion) 59, then 106, 109, 156, 100, 76, 201, 210, 31 (flinch), 6 (paralysis
+chance), 11 (Withdraw, Harden), each 29 to 47.
 
 **Trainers.** `sim::wild::beginTrainer` begins a single battle against a trainer's first Pokémon
 ([trainers.md](trainers.md), Building a trainer's Pokémon) with the trainer's AI flags and the critical-hit draw off, as

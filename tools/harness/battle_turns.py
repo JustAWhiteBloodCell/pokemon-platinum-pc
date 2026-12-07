@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Whole turns of the game's battles, recorded for the engine to replay (docs/re/battle.md, "The engine's turn").
 
-	battle_turns.py record ROM [--out FILE]   play every case below in the game; write the start and each turn's end
+	battle_turns.py record ROM [--out FILE] [--cases PREFIX]   play every case below (or those named PREFIX...) in the game; write the start and each turn's end
 	battle_turns.py compare ROM               record, then run the engine's battle_test on the record (built first by
 	                                          tools/check.py), which plays each turn from the same start and seed
 
@@ -151,6 +151,26 @@ HARD = {(1, 0x02): u16(70), (1, HP): u16(200), (1, MAX_HP): u16(200)}
 CASES.update({f"heal-{name}{k}": Case(HEALS, (seed * (k + 1)) & 0xFFFFFFFF, 0, 8, HARD, heal=item, player_hp=(10, 250))
               for name, item, seed in (("potion", 17, 0x51ED2701), ("super", 26, 0x52ED2703), ("hyper", 25, 0x53ED2705),
                                        ("max", 24, 0x54ED2707), ("full", 23, 0x55ED2709)) for k in range(2)})
+
+# Stat-stage moves (battle.md, Stat stages): the player uses one in slot 0 every turn, raising its own stage or
+# lowering the wild Starly's, eight turns, past the limit for most; or the Starly, or the trainer's Pokémon, has stat
+# moves beside Tackle, so its choice and the stages change the damage, the order and the hits.
+def player_move(move: int, pp: int = 40) -> dict:
+	return {(0, 0x0C): u16(move), (0, 0x2C): bytes([pp])}
+
+
+STAT_SELF = {"withdraw": 110, "growth": 74, "double-team": 104, "defense-curl": 111, "swords-dance": 14,
+             "agility": 97, "iron-defense": 334, "amnesia": 133, "meditate": 96, "nasty-plot": 417}
+STAT_FOE = {"tail-whip": 39, "sand-attack": 28, "string-shot": 81, "screech": 103, "charm": 204,
+            "sweet-scent": 230, "scary-face": 184, "metal-sound": 319}
+ENEMY_STATS = {(1, 0x0C): u16(33) + u16(14) + u16(28) + u16(110), (1, 0x2C): bytes([30, 30, 15, 40])}
+CASES.update({f"stat-{name}{k}": Case(WILD, (0x5A000000 + 0x2B3C4D5 * (7 * k + i)) & 0xFFFFFFFF, None, 8,
+                                      {**LONG, **player_move(move)})
+              for i, (name, move) in enumerate({**STAT_SELF, **STAT_FOE}.items()) for k in range(2)})
+CASES.update({f"stat-enemy{k}": Case(WILD, (0x5B000000 + 0x3C4D5E6 * k) & 0xFFFFFFFF, None, 10, {**LONG, **ENEMY_STATS})
+              for k in range(6)})
+CASES.update({f"stat-trainer{k}": Case(TRAINER, (0x5C000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 10,
+                                        {**LONG, **ENEMY_STATS}) for k in range(6)})
 
 # The trainer's party in RAM (two copies; the count is the word before each), in battle-jit.dst.
 TRAINER_PARTIES = (0x022A94D4, 0x022C9FF8)
@@ -449,7 +469,11 @@ def main() -> int:
 	ap.add_argument("name", nargs="?", choices=list(CASES))
 	# In build/, which the build's sandbox sees (.harness may be a link it does not follow).
 	ap.add_argument("--out", type=Path, default=ROOT / "build" / "battle_turns.txt")
+	ap.add_argument("--cases", default="", help="record only the cases whose names start with this")
 	a = ap.parse_args()
+	if a.cases:
+		for name in [n for n in CASES if not n.startswith(a.cases)]:
+			del CASES[name]
 	if a.command == "state":
 		make_two(a.rom)
 		make_two(a.rom, BALLS, balls=True)
