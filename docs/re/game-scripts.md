@@ -503,8 +503,8 @@ is the items of the ARM9's 19 pairs at 0x020EBAFC (a u16 item, then a u16 level)
 badge count gives (1 for none, 2 for 1-2, 3 for 3-4, 4 for 5-6, 5 for 7, 6 for 8), in table order (`confirmed` by
 `tools/harness/script_badgemart.py`: for 0 to 8 badges the list is exactly that; badges 0b10000001 give the list of
 two, so the count decides; with the first pair's level set to 6 its item leaves the list of no badge, and with the
-last pair's set to 1 its item joins it). The engine sets `shop` to the badge mart; `script::shopItems` reads either
-shop's items from the ARM9 code.
+last pair's set to 1 its item joins it). The engine sets `shop` to the badge mart; `script::shopItems` gives either
+shop's items, 328's through `formats::item::readMartList` (items.md).
 
 **Command 812** (`confirmed` by `tools/harness/script_spots.py`, from the mother's script: `40 0x8004 mask`, `812
 0x8004 table x y` and a cry of 0x8004; the explainer named the routine, in overlay 5, and the tables). Its operands are

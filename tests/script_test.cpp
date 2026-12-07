@@ -9,6 +9,7 @@
 #include "formats/sound.h"
 #include "fs/tree.h"
 #include "rom_fixture.h"
+#include "formats/item.h"
 #include "script/movement.h"
 #include "script/runner.h"
 #include "script/shop.h"
@@ -1142,7 +1143,7 @@ void playersRom() {
 		const auto none = script::shopItems(code, arm9.ramAddress, script::Shop{true, 0}, 0);
 		const auto all = script::shopItems(code, arm9.ramAddress, script::Shop{true, 0}, 0xFF);
 		PT_CHECK(none == std::vector<std::uint16_t>({4, 17, 18, 22}) && all && all->size() == 19);
-		for (std::uint16_t k = 0; k < script::martLists; ++k) {
+		for (std::uint16_t k = 0; k < formats::item::martListCount; ++k) {
 			const auto items = script::shopItems(code, arm9.ramAddress, script::Shop{false, k}, 0);
 			PT_CHECK(items && !items->empty());
 		}
@@ -2311,10 +2312,11 @@ void soundWaits() {
 	PT_CHECK(!after([](Builder &b) { b.op(playJingle).u16(1); }, script::Input{}));
 }
 
-// The shops' items from synthetic ARM9 code: 327 by the badge count, 328 by list; refusals for bad tables and lists.
+// The shops' items from synthetic ARM9 code: 327 by the badge count, 328 by formats::item::readMartList; refusals
+// for bad tables and lists.
 void shopLists() {
 	constexpr std::uint32_t base = 0x02000000;
-	std::vector<std::uint8_t> code(script::martListsAddress - base + 4 * script::martLists + 0x100, 0);
+	std::vector<std::uint8_t> code(formats::item::martListsAddress - base + 4 * formats::item::martListCount + 0x100, 0);
 	const auto put16 = [&](std::uint32_t address, std::uint16_t v) {
 		code[address - base] = static_cast<std::uint8_t>(v);
 		code[address - base + 1] = static_cast<std::uint8_t>(v >> 8);
@@ -2332,7 +2334,7 @@ void shopLists() {
 	PT_CHECK(badges(0b1) && badges(0b1)->size() == 7 && badges(0b10000001) == *badges(0b11));
 	PT_CHECK(badges(0xFF) && badges(0xFF)->size() == script::badgeMartPairs);
 	const std::uint32_t list = 0x02001000;
-	put32(script::martListsAddress + 4 * 3, list);
+	put32(formats::item::martListsAddress + 4 * 3, list);
 	put16(list, 17);
 	put16(list + 2, 4);
 	put16(list + 4, 0xFFFF);
@@ -2340,17 +2342,17 @@ void shopLists() {
 	PT_CHECK(fixed(3) == std::vector<std::uint16_t>({17, 4}));
 	PT_CHECK(!fixed(20));
 	PT_CHECK(!fixed(0));  // its word is 0, below the code
-	put32(script::martListsAddress + 4 * 4, base + static_cast<std::uint32_t>(code.size()) - 2);
+	put32(formats::item::martListsAddress + 4 * 4, base + static_cast<std::uint32_t>(code.size()) - 2);
 	PT_CHECK(!fixed(4));  // no end before the code ends
-	put32(script::martListsAddress + 4 * 5, 0xFFFFFFF0u);
+	put32(formats::item::martListsAddress + 4 * 5, 0xFFFFFFF0u);
 	PT_CHECK(!fixed(5));
 	const std::uint32_t endless = 0x02002000;
-	put32(script::martListsAddress + 4 * 6, endless);
-	for (std::uint32_t i = 0; i <= script::mostMartItems; ++i) {
+	put32(formats::item::martListsAddress + 4 * 6, endless);
+	for (std::uint32_t i = 0; i <= formats::item::martListLimit; ++i) {
 		put16(endless + 2 * i, 1);
 	}
 	PT_CHECK(!fixed(6));
-	const std::span<const std::uint8_t> cut(code.data(), script::martListsAddress - base);
+	const std::span<const std::uint8_t> cut(code.data(), formats::item::martListsAddress - base);
 	PT_CHECK(!script::shopItems(cut, base, script::Shop{false, 3}, 0));
 	PT_CHECK(!script::shopItems(std::span<const std::uint8_t>(code.data(), 16), base, script::Shop{true, 0}, 0));
 }
