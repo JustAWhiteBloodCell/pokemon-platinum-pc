@@ -16,12 +16,12 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'F', 'S'};
-constexpr std::uint32_t kVersion = 13;
+constexpr std::uint32_t kVersion = 14;
 // The player's local id: the first record, before the people's (game-scripts.md, 685).
 constexpr std::uint16_t kPlayerId = 255;
 // The player's part, then a count of people, each kPersonSize bytes, then the checksum.
-constexpr std::size_t kSize = 4 + 4 + 2 + 4 + 4 + 4 + 1 + 1 + 2 + 2 + 1 + 8 + 1 + 2;
-constexpr std::size_t kPersonSize = 2 + 2 + 2 + 2 + 2 + 4 + 4 + 4 + 1 + 1 + 2 + 2 + 1 + 1 + 1;
+constexpr std::size_t kSize = 4 + 4 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 8 + 1 + 2;
+constexpr std::size_t kPersonSize = 2 + 2 + 2 + 2 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 1 + 1;
 constexpr std::uint64_t kMostCycle = 31;
 // More people than this in a save is damage: an event file holds at most a few dozen.
 constexpr std::size_t kMostPeople = 1024;
@@ -193,6 +193,7 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 	put(out, static_cast<std::uint32_t>(s.z), 4);
 	put(out, static_cast<std::uint32_t>(s.y), 4);
 	put(out, static_cast<std::uint8_t>(s.facing), 1);
+	put(out, s.facingLocked ? 1 : 0, 1);
 	put(out, static_cast<std::uint8_t>(s.motion), 1);
 	put(out, s.frame, 2);
 	put(out, s.length, 2);
@@ -211,6 +212,7 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 		put(out, static_cast<std::uint32_t>(p.z), 4);
 		put(out, static_cast<std::uint32_t>(p.y), 4);
 		put(out, static_cast<std::uint8_t>(p.facing), 1);
+		put(out, p.facingLocked ? 1 : 0, 1);
 		put(out, static_cast<std::uint8_t>(p.motion), 1);
 		put(out, p.frame, 2);
 		put(out, p.length, 2);
@@ -268,11 +270,12 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 	s.x = static_cast<std::int32_t>(get(bytes, at, 4));
 	s.z = static_cast<std::int32_t>(get(bytes, at, 4));
 	s.y = static_cast<std::int32_t>(get(bytes, at, 4));
-	const auto facing = get(bytes, at, 1), motion = get(bytes, at, 1);
-	if (facing > 3 || motion > 4) {
+	const auto facing = get(bytes, at, 1), locked = get(bytes, at, 1), motion = get(bytes, at, 1);
+	if (facing > 3 || locked > 1 || motion > 4) {
 		return fail("the field state has a facing or motion out of range");
 	}
 	s.facing = static_cast<Facing>(facing);
+	s.facingLocked = locked == 1;
 	s.motion = static_cast<Motion>(motion);
 	s.frame = static_cast<std::uint16_t>(get(bytes, at, 2));
 	s.length = static_cast<std::uint16_t>(get(bytes, at, 2));
@@ -303,16 +306,17 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 		p.x = static_cast<std::int32_t>(get(bytes, at, 4));
 		p.z = static_cast<std::int32_t>(get(bytes, at, 4));
 		p.y = static_cast<std::int32_t>(get(bytes, at, 4));
-		const auto pf = get(bytes, at, 1), pm = get(bytes, at, 1);
+		const auto pf = get(bytes, at, 1), pl = get(bytes, at, 1), pm = get(bytes, at, 1);
 		p.frame = static_cast<std::uint16_t>(get(bytes, at, 2));
 		p.length = static_cast<std::uint16_t>(get(bytes, at, 2));
 		const auto pc = get(bytes, at, 1);
 		const auto hidden = get(bytes, at, 1);
 		const auto grounded = get(bytes, at, 1);
-		if (pf > 3 || pm > 4 || pc > kMostCycle || hidden > 1 || grounded > 1) {
+		if (pf > 3 || pl > 1 || pm > 4 || pc > kMostCycle || hidden > 1 || grounded > 1) {
 			return fail("the field state has a person out of range");
 		}
 		p.facing = static_cast<Facing>(pf);
+		p.facingLocked = pl == 1;
 		p.motion = static_cast<Motion>(pm);
 		p.cycle = static_cast<std::uint8_t>(pc);
 		p.hidden = hidden == 1;
@@ -975,6 +979,7 @@ namespace {
 struct Body {
 	std::int32_t &x, &z;
 	Facing &facing;
+	bool &facingLocked;
 	Motion &motion;
 	std::uint16_t &frame, &length;
 };
@@ -1000,16 +1005,17 @@ bool play(const Scripted &m, Body body) {
 			}
 			const auto f = static_cast<std::uint16_t>(t);
 			const auto dir = static_cast<Facing>(a->direction);
+			const Facing faced = body.facingLocked ? body.facing : dir;
 			const bool last = f >= a->frames;
 			switch (a->act) {
 			case script::Act::Face:
-				body.facing = dir;
+				body.facing = faced;
 				body.motion = Motion::Stand;
 				break;
 			case script::Act::Walk: {
 				const auto per = static_cast<std::uint16_t>(a->frames / std::max<std::uint8_t>(a->tiles, 1));
 				const bool tileDone = per > 0 && f % per == 0;
-				body.facing = dir;
+				body.facing = faced;
 				body.motion = last ? Motion::Stand : Motion::Walk;
 				body.frame = static_cast<std::uint16_t>(last || per == 0 ? 0 : f % per);
 				body.length = static_cast<std::uint16_t>(last ? 0 : per);
@@ -1021,12 +1027,18 @@ bool play(const Scripted &m, Body body) {
 				break;
 			}
 			case script::Act::Turn:
-				body.facing = dir;
+				body.facing = faced;
 				body.motion = last ? Motion::Stand : Motion::Turn;
 				body.frame = last ? 0 : f;
 				body.length = last ? 0 : a->frames;
 				break;
 			case script::Act::Wait:
+				break;
+			case script::Act::LockFacing:
+				body.facingLocked = true;
+				break;
+			case script::Act::FreeFacing:
+				body.facingLocked = false;
 				break;
 			}
 			return false;
@@ -1082,11 +1094,11 @@ void FieldWorld::follow(FieldState &state, script::ScriptState &scripts) const {
 		++m.elapsed;
 		bool done = true;
 		if (m.object == kPlayerId) {
-			done = play(m, {state.x, state.z, state.facing, state.motion, state.frame, state.length});
+			done = play(m, {state.x, state.z, state.facing, state.facingLocked, state.motion, state.frame, state.length});
 		} else {
 			for (Person &p : state.people) {
 				if (p.index == m.object) {
-					done = play(m, {p.x, p.z, p.facing, p.motion, p.frame, p.length});
+					done = play(m, {p.x, p.z, p.facing, p.facingLocked, p.motion, p.frame, p.length});
 				}
 			}
 		}
@@ -1165,6 +1177,7 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &given,
 		return fail(r.error().message);
 	}
 	FieldState next = stateOf(fields);
+	next.facingLocked = state.facingLocked;
 	next.people = state.people;
 	next.talking = state.talking;
 	next.scripted = state.scripted;

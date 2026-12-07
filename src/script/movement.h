@@ -18,6 +18,8 @@ enum class Act : std::uint8_t {
 	Walk = 1,  // walk `tiles` tiles in the direction, facing it, over the repeat's frames
 	Turn = 2,  // face the direction for the repeat's frames, not moving
 	Wait = 3,  // no change to the object's record
+	LockFacing = 4,  // later faces, walks and turns keep the facing, until FreeFacing
+	FreeFacing = 5,
 };
 
 struct Action {
@@ -42,7 +44,7 @@ constexpr std::optional<Action> action(std::uint16_t code) {
 	// 117-119 walk three tiles up, down and left (116 steps right facing left, which is not modelled).
 	if (code >= 117 && code <= 119)
 		return Action{Act::Walk, static_cast<std::uint8_t>(code - 117), 48, 3};
-	// 67 and 68 rise and fall in the drawing only; 69-74 change status bits the engine does not keep (O63).
+	// 67 and 68 rise and fall in the drawing only; 69, 70, 73 and 74 change status bits the engine does not keep (O63).
 	switch (code) {
 	case 60:
 		return Action{Act::Wait, 0, 4};
@@ -51,8 +53,11 @@ constexpr std::optional<Action> action(std::uint16_t code) {
 	case 67:
 	case 68:
 		return Action{Act::Wait, 0, 40};
-	case 70:
+	case 71:
+		return Action{Act::LockFacing, 0, 2};
 	case 72:
+		return Action{Act::FreeFacing, 0, 2};
+	case 70:
 	case 74:
 		return Action{Act::Wait, 0, 2};
 	case 61:

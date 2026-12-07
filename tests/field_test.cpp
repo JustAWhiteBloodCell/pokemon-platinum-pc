@@ -803,6 +803,24 @@ void scriptedMovement() {
 		frame(left);
 	PT_CHECK(scripts.moving == 0 && r.state.x == 10 && r.state.z == 10 && r.state.facing == Facing::Down);
 
+	// 71 locks the facing: a walk up moves the player but keeps them facing left, and a turn keeps it too; after 72
+	// a walk faces its way (tools/harness/script_movement.py, the facing lock).
+	r.state.facing = Facing::Left;
+	scripts.moves = {{255, {{71, 1}, {12, 1}, {35, 1}}}};
+	scripts.moving = 1;
+	for (int k = 0; k < 60 && (scripts.moving > 0 || k == 0); ++k)
+		frame({});
+	PT_CHECK(scripts.moving == 0 && r.state.z == 9 && r.state.facing == Facing::Left && r.state.facingLocked);
+	{
+		auto back = sim::load(sim::save(r.state));
+		PT_CHECK(back && back->facingLocked);
+	}
+	scripts.moves = {{255, {{72, 1}, {13, 1}}}};
+	scripts.moving = 1;
+	for (int k = 0; k < 60 && (scripts.moving > 0 || k == 0); ++k)
+		frame({});
+	PT_CHECK(scripts.moving == 0 && r.state.z == 10 && r.state.facing == Facing::Down && !r.state.facingLocked);
+
 	// A list left running when the player warps is dropped.
 	scripts.moves = {{4, {{66, 5}}}};
 	scripts.moving = 1;

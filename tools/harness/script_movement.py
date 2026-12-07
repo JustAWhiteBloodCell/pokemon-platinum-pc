@@ -97,6 +97,16 @@ def main() -> int:
     failed += not ok
     print(f"{'ok  ' if ok else 'FAIL'} 12 x2 then 1: 94 at {start}, count 0 at {back}, 95 lets the script on at {cry}, "
           f"tile {tile}, facing {facing}", flush=True)
+    # The facing lock: after 71 a walk left and a turn up keep her facing; after 72 a walk right faces right.
+    for steps, length, moves, faces in (([(71, 1), (14, 1), (32, 1)], 2 + 16 + 18, -1, None),
+                                        ([(71, 1), (14, 1), (72, 1), (15, 1)], 2 + 16 + 2 + 16, 0, 3)):
+        start, back, _, before, (tile, facing) = moved(nds, steps, 60 + length)
+        (x, z), was = before
+        ok = (start is not None and back == start + length + 2 and tile == (x + moves, z)
+              and facing == (was if faces is None else faces))
+        failed += not ok
+        print(f"{'ok  ' if ok else 'FAIL'} lock {steps}: 94 at {start}, count 0 at {back}, tile {tile} from {(x, z)}, "
+              f"facing {facing} from {was}", flush=True)
     return 1 if failed else 0
 
 

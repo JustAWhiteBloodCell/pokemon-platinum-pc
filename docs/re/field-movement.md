@@ -124,7 +124,9 @@ unused zone with stale data, not a rule to follow.
   for its measured frames, and is counted done (`ScriptState::moving` less 1) on the frame of its 94 plus the repeats
   plus 2, as the harness counts it (`confirmed`, `script_movement.py`). A walk sets the facing, moves the tile at the
   end of each tile's share of the repeat, and ignores collision (`confirmed` for the mother); a turn sets the facing
-  and shows the turn's motion (what the game shows is a guess); a wait changes nothing. While a list moves the player
+  and shows the turn's motion (what the game shows is a guess); a wait changes nothing. Action 71 locks the object's
+  facing and 72 frees it (`facingLocked`, saved, field state version 14): while locked, faces, walks and turns keep
+  the facing (`confirmed`, `script_movement.py`; game-scripts.md, Movement lists). While a list moves the player
   `Field::step` runs no rules and reads no pad. A warp drops the running lists (O40).
 - Heights: block-local, the tile's middle at ((tile × 16 + 8) − 256) units from the block's centre, rows by z
   (maps.md, both guesses). The grid's height plane is not applied (its units are unknown).

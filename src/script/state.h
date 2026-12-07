@@ -167,7 +167,7 @@ struct Door {
 };
 inline constexpr std::uint8_t doorStill = 0xFF;
 inline constexpr std::size_t mostDoors = 16;
-// Frames a door's animation takes, measured on Twinleaf's house door (O79).
+// Frames a door's animation takes (game-scripts.md, Commands 360-364; O79).
 inline constexpr std::uint16_t doorFrames = 13;
 
 // A sound player's volume asked for by 643 (game-scripts.md, Command 643): the player that plays the sequence.

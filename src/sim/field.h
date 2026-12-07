@@ -45,6 +45,7 @@ struct Person {
 	bool hidden = false;  // hidden by a script; nothing sets it yet (a person whose event flag is set is not placed)
 	// Ground was found under the person when placed; the game hides and holds still those without (O61).
 	bool grounded = true;
+	bool facingLocked = false;  // movement actions 71 and 72 (game-scripts.md, Movement lists)
 	bool operator==(const Person &) const = default;
 };
 
@@ -69,6 +70,7 @@ struct FieldState {
 	// The character's animation counter (docs/design/play.md, "Which frame, when"): the frame within its facing's
 	// 16-frame walk sequence, 0-15, or 16 + the frame within the run sequence. The picture is the frame / 4.
 	std::uint8_t cycle = 0;
+	bool facingLocked = false;  // as Person::facingLocked
 	std::vector<Person> people{};  // the zone's, rebuilt when the zone changes
 	// The person the player is talking to (their event index), from the talk's start until no script runs.
 	std::optional<std::uint16_t> talking{};

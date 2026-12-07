@@ -1608,7 +1608,7 @@ Commands Commands::engine() {
 		}
 		return &*found;
 	};
-	// The door sounds by the door's model (the explainer's reading; Twinleaf's house door is of the last kind).
+	// The sound a door's open (animation 0) or close makes, by the door's model (game-scripts.md, Commands 360-364).
 	const auto doorSound = [](std::uint16_t model, std::uint8_t animation) -> std::optional<std::uint16_t> {
 		constexpr std::array<std::uint16_t, 6> heavy{70, 75, 298, 427, 456, 484};
 		constexpr std::uint16_t sliding = 442;

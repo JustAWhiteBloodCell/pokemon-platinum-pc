@@ -1393,11 +1393,12 @@ void movements() {
 				 a->frames == want[(code - 4) / 4]);
 	}
 	PT_CHECK(!script::action(24));
-	for (const auto &[code, frames] : {std::pair{60, 4}, {64, 32}, {67, 40}, {68, 40}, {70, 2}, {72, 2}, {74, 2}}) {
+	for (const auto &[code, frames] : {std::pair{60, 4}, {64, 32}, {67, 40}, {68, 40}, {70, 2}, {74, 2}}) {
 		const auto a = script::action(static_cast<std::uint16_t>(code));
 		PT_CHECK(a && a->act == script::Act::Wait && a->frames == frames);
 	}
-	PT_CHECK(!script::action(71));
+	PT_CHECK(script::action(71) && script::action(71)->act == script::Act::LockFacing && script::action(71)->frames == 2);
+	PT_CHECK(script::action(72) && script::action(72)->act == script::Act::FreeFacing && script::action(72)->frames == 2);
 	const auto build = [](std::uint16_t who, std::uint16_t action) {
 		Builder f(1);
 		f.entry(0);
@@ -1426,7 +1427,7 @@ void movements() {
 		PT_CHECK(script::step(s, script::Commands::engine(), one(file)));
 		PT_CHECK(*script::variable(s, 0x4000) == 1 && s.contexts.empty());
 	}
-	for (const auto &[who, action, says] : {std::tuple{std::uint16_t{0}, std::uint16_t{71}, "action 71"},
+	for (const auto &[who, action, says] : {std::tuple{std::uint16_t{0}, std::uint16_t{24}, "action 24"},
 											std::tuple{std::uint16_t{0xF2}, std::uint16_t{1}, "special object"}}) {
 		const Blob file = build(who, action);
 		script::ScriptState s;
