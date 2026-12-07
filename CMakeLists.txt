@@ -236,7 +236,7 @@ target_compile_definitions(field_test PRIVATE PT_SOURCE_DIR="${CMAKE_SOURCE_DIR}
 add_test(NAME field COMMAND field_test)
 # A single battle, turn by turn (docs/re/battle.md).
 add_library(pt_battle STATIC src/sim/battle.cpp)
-target_link_libraries(pt_battle PUBLIC pt_battledata pt_fs)
+target_link_libraries(pt_battle PUBLIC pt_battledata pt_species pt_fs)
 add_executable(battle_test tests/battle_test.cpp)
 target_link_libraries(battle_test PRIVATE pt_battle)
 add_test(NAME battle COMMAND battle_test)

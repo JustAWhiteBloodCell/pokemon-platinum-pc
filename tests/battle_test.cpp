@@ -1,7 +1,8 @@
 // The battle turn on synthetic moves built here (docs/re/battle.md): the generator, damage with stages and critical
 // hits as the harness measured them, the enemy's choice, the turn's draws, refusals, and the state's save and load.
 // With PT_ROM and PT_BATTLE_TURNS set (tools/harness/battle_turns.py writes the file), every recorded turn of the
-// game is played by the engine from the same state and must end the same.
+// game is played by the engine from the same state and must end the same; with PT_BATTLE_WILD (battle_wild.py), every
+// recorded wild Pokémon is built again from the field's generator and must come out the same.
 
 #include <cstdio>
 #include <cstdlib>
@@ -267,8 +268,42 @@ void turns() {
 	PT_CHECK(ko.over && ko.battlers[1].hp == 0 && !step(ko, {}, d));
 }
 
+void wildBuild() {
+	Data d = data();
+	d.species.resize(3);
+	d.learnsets.resize(3);
+	d.species[2].baseStats = {40, 55, 30, 60, 30, 30};
+	d.species[2].types = {0, 2};
+	d.learnsets[2] = {{1, 33}, {1, 45}, {5, 10}, {7, 43}, {9, 52}, {9, 33}};
+	for (std::uint32_t seed : {1u, 0x089A61E0u, 0xDEADBEEFu}) {
+		Lcg field{seed};
+		auto b = wildPokemon(field, 2, 9, d);
+		PT_CHECK(b.has_value());
+		if (!b)
+			continue;
+		// The same draws, by hand: nature, personality pairs until it has that nature, IVs, one more.
+		Lcg r{seed};
+		const std::uint32_t nature = r.next() / 0xA3Eu;
+		std::uint32_t pid = 0;
+		do {
+			const std::uint32_t low = r.next();
+			pid = low | std::uint32_t{r.next()} << 16;
+		} while (pid % 25 != nature);
+		const std::uint32_t ivs = (r.next() & 0x7FFFu) | (r.next() & 0x7FFFu) << 15;
+		r.next();
+		PT_CHECK(field == r && b->personality == pid && b->ivs == ivs);
+		PT_CHECK(b->maxHp == (80 + (ivs & 31)) * 9 / 100 + 19 && b->hp == b->maxHp && b->types[1] == 2);
+		// Moves 33, 45, 10, 43, 52 by level 9 (33 twice): the last four.
+		PT_CHECK((b->moves == std::array<std::uint16_t, 4>{45, 10, 43, 52}) && b->pp[0] == 30);
+	}
+	Lcg field{1};
+	PT_CHECK(!wildPokemon(field, 0, 5, d) && !wildPokemon(field, 2, 0, d) && !wildPokemon(field, 9, 5, d));
+}
+
 void saveAndLoad() {
 	BattleState s = wild(0xDEADBEEF);
+	s.battlers[1].personality = 0xB41DB491;
+	s.battlers[1].ivs = 0x18A6CBD5;
 	s.kind = Kind::Trainer;
 	s.aiFlags = 0x23;
 	s.criticals = false;
@@ -412,6 +447,53 @@ void gamesTurns() {
 	            played, same, refused, criticals, misses, faints, forcedAway);
 }
 
+void gamesWild() {
+	const char *rom = std::getenv("PT_ROM"), *path = std::getenv("PT_BATTLE_WILD");
+	if (rom == nullptr || path == nullptr)
+		return;
+	auto image = rom::Image::load(rom);
+	auto d = image ? readData(*image) : Result<Data>(std::unexpected(image.error()));
+	PT_CHECK(d.has_value());
+	if (!d)
+		return;
+	std::ifstream in(path);
+	std::string line;
+	int built = 0, same = 0;
+	while (std::getline(in, line)) {
+		std::istringstream words(line);
+		std::string kind, seed, afterSlot, battleSeed, enemy;
+		if (!(words >> kind >> seed >> afterSlot >> battleSeed >> enemy) || kind != "wild" || enemy.size() != 0x180)
+			continue;
+		std::vector<std::uint8_t> b(0xC0);
+		for (std::size_t i = 0; i < b.size(); ++i)
+			b[i] = static_cast<std::uint8_t>(std::stoul(enemy.substr(2 * i, 2), nullptr, 16));
+		auto u16 = [&](std::size_t o) { return static_cast<std::uint16_t>(b[o] | b[o + 1] << 8); };
+		auto u32 = [&](std::size_t o) { return static_cast<std::uint32_t>(u16(o) | std::uint32_t{u16(o + 2)} << 16); };
+		std::uint32_t last = 0;  // the field generator after the draw returning to 0x02077F1F
+		for (std::string draw; words >> draw;)
+			if (draw.starts_with("02077f1f:"))
+				last = static_cast<std::uint32_t>(std::stoul(draw.substr(9), nullptr, 16));
+		Lcg field{static_cast<std::uint32_t>(std::stoul(afterSlot, nullptr, 16))};
+		auto got = wildPokemon(field, u16(0), b[0x34], *d);
+		++built;
+		const bool ok = got && field.state == last && got->personality == u32(0x68) &&
+		                got->ivs == (u32(0x14) & 0x3FFFFFFF) && got->maxHp == u16(0x50) && got->hp == u16(0x4C) &&
+		                got->attack == u16(2) && got->defence == u16(4) && got->speed == u16(6) &&
+		                got->spAttack == u16(8) && got->spDefence == u16(10) && got->types[0] == b[0x24] &&
+		                got->types[1] == b[0x25] && [&] {
+			                for (std::size_t i = 0; i < 4; ++i)
+				                if (got->moves[i] != u16(0x0C + 2 * i) || got->pp[i] != b[0x2C + i])
+					                return false;
+			                return true;
+		                }();
+		same += ok;
+		if (!ok)
+			std::printf("battle_test: wild %s differs\n", seed.c_str());
+	}
+	PT_CHECK(built > 0 && same == built);
+	std::printf("battle_test: the game's wild Pokémon: %d built, %d the same\n", built, same);
+}
+
 }  // namespace
 
 int main() {
@@ -419,7 +501,9 @@ int main() {
 	damageAndStages();
 	choices();
 	turns();
+	wildBuild();
 	saveAndLoad();
 	gamesTurns();
+	gamesWild();
 	return test::finish("battle_test");
 }

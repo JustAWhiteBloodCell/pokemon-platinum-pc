@@ -294,6 +294,33 @@ where to look from the explainer). The battle-type word at +0x2C is 1 in the tra
 sets the +0x240C bit when a battle starts is not known (open-items.md, O38): the engine takes it as a property of the
 battle.
 
+## The wild Pokémon
+
+After the encounter's slot draw ([encounters.md](encounters.md)), the field generator (not the battle's) builds the
+wild Pokémon, in this order:
+
+1. One draw (returns to 0x02241B23): the nature, value / 0xA3E (0-24).
+2. Pairs of draws (0x02074057, then 0x0207405D): a personality value, the first draw its low half and the second its
+   high half, drawn again until the value mod 25 is the nature. This loop is why 9 to 284 draws were seen.
+3. Two draws (0x02073F4D, 0x02073F8F): the IVs, 15 bits of each, HP, attack and defence from the first, speed, special
+   attack and special defence from the second, 5 bits each from the lowest; kept packed at battler +0x14.
+4. One more (0x02077F1F); what it decides is not known.
+
+Stats: HP = (2 × base + IV) × level / 100 + level + 10; the others (2 × base + IV) × level / 100 + 5, then × 11 / 10 for
+the stat the nature raises and × 9 / 10 for the one it lowers (nature / 5 and nature mod 5, over attack, defence, speed,
+special attack, special defence; neither when they are the same), each step rounded down, no effort values. Moves: the
+last four distinct moves of its learnset at or below its level, with their full PP. Personality at battler +0x68.
+
+`confirmed`: `tools/harness/battle_wild.py record` made 300 wild battles from `grass-jit.dst` (record 140: species 396
+and 399, levels 2 and 3, all 25 natures); `tests/battle_test.cpp` (with `PT_BATTLE_WILD`) builds each again from the
+generator's state after the slot draw: 300 of 300 the same personality, IVs, stats, types, moves, PP and generator
+state after. The moves rule is only tried on learnsets with two moves by these levels: `likely` beyond that.
+
+**The battle's start.** The battle generator is seeded once (written from 0x0223C323), then draws 4 times (0x022542D7)
+and makes one ability pass (2 draws, 0x0225B88F) before the first choice (`confirmed`, one battle). The seed is not drawn
+from the field generator: every one of the 300 battles above, started on the same frame, had seed 0x310CFF19, and
+starting 37 frames later gave 0x320CFF3D. It follows the clock and a frame count; the formula is not known (O40).
+
 ## The engine's turn
 
 `src/sim/battle.cpp` plays a single battle a turn at a time from the rules on this page: the enemy's choice (wild, and

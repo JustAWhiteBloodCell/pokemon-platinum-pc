@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "formats/move.h"
+#include "formats/species.h"
 #include "rom/rom.h"
 #include "sim/rng.h"
 
@@ -31,6 +32,8 @@ struct Battler {
 	std::array<std::uint16_t, 4> moves{};  // move ids, 0 for none
 	std::array<std::uint8_t, 4> pp{};
 	std::array<std::uint8_t, 8> stages{6, 6, 6, 6, 6, 6, 6, 6};  // indexed by Stage, 6 neutral
+	std::uint32_t personality = 0;  // battler +0x68
+	std::uint32_t ivs = 0;          // battler +0x14: HP, attack, defence, speed, special attack, special defence, 5 bits each
 	bool operator==(const Battler &) const = default;
 };
 
@@ -74,10 +77,17 @@ struct Turn {
 struct Data {
 	std::vector<formats::move::Move> moves;
 	formats::move::TypeTable types;
+	std::vector<formats::SpeciesRecord> species;                // by species id; 0 is none
+	std::vector<std::vector<formats::LearnedMove>> learnsets;  // the same
 };
 
 // Every move record and the type table, from the player's ROM.
 [[nodiscard]] Result<Data> readData(const rom::Image &image);
+
+// A wild Pokémon as the game builds it after the encounter's slot draw, from the field's generator (battle.md, "The
+// wild Pokémon"): its nature, a personality value drawn again until it has that nature, its IVs, then one more draw;
+// stats from base stats, IVs and nature with no effort values, full HP, the last four moves it learns by its level.
+[[nodiscard]] Result<Battler> wildPokemon(Lcg &field, std::uint16_t species, std::uint8_t level, const Data &data);
 
 // The enemy's choice of slot, drawing from the battle's generator as the game does (battle.md, "The enemy's choice").
 [[nodiscard]] Result<std::uint8_t> chooseEnemy(BattleState &state, const Data &data);
