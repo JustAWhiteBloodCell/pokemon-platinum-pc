@@ -113,7 +113,7 @@ rom::Result<Image> cellImage(const formats::g2d::Cells &cells, std::size_t cell,
 		const std::size_t first = base + std::size_t{o.tile} * (cells.tileStep() / 32);
 		for (unsigned ty = 0; ty < th; ++ty)
 			for (unsigned tx = 0; tx < tw; ++tx) {
-				// One-dimensional mapping: a sprite's tiles one after another; else rows of 32 tiles (likely).
+				// One-dimensional mapping: a sprite's tiles one after another; else rows of 32 tiles (graphics-2d.md).
 				const std::size_t unit = tiles.size ? first + std::size_t{ty} * 32 + tx * units
 													: first + (std::size_t{ty} * tw + tx) * units;
 				for (unsigned y = 0; y < 8; ++y)

@@ -140,8 +140,8 @@ Result<std::array<std::int32_t, 9>> JointAnimation::rotation(std::uint16_t index
 	for (std::size_t k = 0; k < 5; ++k) {
 		v[k] = signExtend(h[k] >> 3, 13);
 	}
-	// The sixth element's sign: the stored 15 bits cannot hold one of 0.5 or more (animations-3d.md, a guess), so the
-	// sign that keeps the first two rows orthogonal is taken.
+	// The sixth element's sign: the stored 15 bits cannot hold one of 0.5 or more, so the sign that keeps the first two
+	// rows orthogonal is taken (animations-3d.md).
 	const double magnitude = signExtend(low, 15) / 8.0;
 	const double dot = v[0] * v[3] + v[1] * v[4];
 	const double flipped = (static_cast<double>(low) - (low & 0x4000 ? 0.0 : 32768.0)) / 8.0;

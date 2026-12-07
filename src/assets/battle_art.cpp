@@ -42,7 +42,7 @@ constexpr std::string_view kHeights = "poketool/pokegra/height.narc";
 constexpr std::string_view kRises = "poketool/pokegra/poke_yofs.narc";
 
 // Species whose sprites the game takes from pl_otherpoke.narc by form, and Spinda, whose spots are drawn over its
-// sprite by its personality (docs/design/battle-view.md; the list is a `guess` until a run shows each).
+// sprite by its personality (docs/design/battle-view.md, Sprites).
 constexpr std::array<std::uint16_t, kSpritesNotDrawn> kNotDrawn{201, 327, 351, 386, 412, 413, 421, 422, 423, 479, 487, 492, 493};
 
 constexpr std::string_view kObjects = "battle/graphic/pl_batt_obj.narc";

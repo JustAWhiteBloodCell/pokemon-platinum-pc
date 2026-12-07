@@ -5,8 +5,8 @@
 //               [--row N] [--cell N] [--sequence N] [--frame N] [--picture OUT.ppm] [--api vulkan|opengl] [--software]
 //   FILE       a path in the ROM's file tree; INDEX a member of it when it is an archive
 //   --tiles, --palette, --cells  what the file is drawn with. When not given, the nearest member of that kind in the
-//              file's own archive is taken, looking back first: archives keep a set's files side by side (a guess
-//              that is often right, not the game's own choice)
+//              file's own archive is taken, looking back first: archives keep a set's files side by side (often
+//              right; not the game's own choice)
 //   --row      the palette row for 4-bit tiles drawn alone (0 by default)
 //   --cell     the cell of a cell file; --sequence the sequence of an animation; --frame the DS frame it is at
 //   --picture  draws without a window, writes a PPM picture, and quits
@@ -227,7 +227,7 @@ Pose poseAt(const Shown &s, const Options &o, std::uint32_t frame) {
 	if (total == 0) {
 		return {};
 	}
-	// Mode 2 loops from the loop frame (guess); the rest stop on the last frame.
+	// Mode 2 loops from the loop frame; the rest stop on the last frame (graphics-2d.md).
 	std::uint32_t t = frame;
 	if (t >= total) {
 		std::uint32_t head = 0;

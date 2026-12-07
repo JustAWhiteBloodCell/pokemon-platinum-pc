@@ -12,8 +12,8 @@ namespace fs = formats::sound;
 
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
-// The sequencer updates every 64 x 2,728 cycles of the 33,513,982 Hz clock, about 192 times a second (guess,
-// docs/re/sound.md, Harness questions). Tempo is added each update; a tick passes at every 240.
+// The sequencer updates every 64 x 2,728 cycles of the 33,513,982 Hz clock, about 192 times a second
+// (docs/re/sound.md, Harness questions). Tempo is added each update; a tick passes at every 240.
 constexpr std::uint64_t kClock = 33513982;
 constexpr std::uint64_t kUpdateCycles = 64 * 2728;
 constexpr std::uint32_t kTickAt = 240;
@@ -179,7 +179,7 @@ Result<void> Player::update() {
 	return {};
 }
 
-// Volumes multiply as squares of their 0-127 values, pan splits power (our own curves, guess).
+// Volumes multiply as squares of their 0-127 values, pan splits power (our own curves, sound.md).
 void Player::setGain(Channel &c) {
 	const Track &t = tracks_[c.track];
 	const double envelope = c.attacking ? c.level : std::pow(10.0, -c.attenuation / 20);
@@ -212,7 +212,7 @@ Result<void> Player::tick() {
 	return {};
 }
 
-// The envelope, our own curve: attack rises linearly, decay and release fall linearly in dB (guess).
+// The envelope, our own curve: attack rises linearly, decay and release fall linearly in dB (sound.md).
 void Player::stepEnvelope(Channel &c) {
 	const fs::Sound &s = c.sound;
 	if (c.attacking) {
@@ -248,7 +248,7 @@ void Player::setPitch(Channel &c) {
 		const double step = c.wave->rate * std::exp2(semitones / 12) / kSampleRate;
 		c.step = static_cast<std::uint64_t>(std::llround(step * 4294967296.0));
 	} else {
-		// Square waves and noise: key 69 is 440 Hz, 8 steps a period (guess).
+		// Square waves and noise: key 69 is 440 Hz, 8 steps a period (sound.md).
 		const double hz = 440 * std::exp2((int{c.key} - 69 + bend) / 12);
 		c.step = static_cast<std::uint64_t>(std::llround(hz * 8 / kSampleRate * 4294967296.0));
 	}

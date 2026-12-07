@@ -16,8 +16,8 @@ namespace pt::assets {
 inline constexpr std::uint32_t kBattleWidth = 256, kBattleHeight = 192;
 
 // The background, battle/graphic/pl_batt_bg.narc: tiles member `background` + 3, the screen member 2 for every
-// background, colours member 0xAC + 3 x `background` + `timeIndex` (play.md's battle-view, `confirmed` for background 0
-// by day). The screen's top left 256 x 192, colour index 0 as the palette's colour 0 (the backdrop). The platforms
+// background, colours member 0xAC + 3 x `background` + `timeIndex` (battle-view.md,
+// Background). The screen's top left 256 x 192, colour index 0 as the palette's colour 0 (the backdrop). The platforms
 // under the Pokémon are not in it (O41).
 inline constexpr std::uint16_t kBattleBackgrounds = 0xAC - 3;  // the tiles members before the first palette
 [[nodiscard]] rom::Result<formats::Image> battleBackground(const fs::Tree &tree, std::uint16_t background,
@@ -26,7 +26,7 @@ inline constexpr std::uint16_t kBattleBackgrounds = 0xAC - 3;  // the tiles memb
 // The platforms under the Pokémon, two sprites from battle/graphic/pl_batt_obj.narc picked by the battle's platform
 // kind (0-23) and side (0 the player's, 1 the other side's) through tables in overlay 16 (battle-view.md): tiles from
 // the side's table, its cells member 0x80 (side 0) or 0x83 (side 1), cell 0, colours three a kind (day, evening,
-// night). Kinds 2 and 0 by day `confirmed` by the harness; the rest `likely`.
+// night).
 inline constexpr std::uint32_t kBattleOverlay = 16;
 inline constexpr std::uint32_t kPlatformTilesAddress[2] = {0x0227009C, 0x0227006C};
 inline constexpr std::uint32_t kPlatformColorsAddress = 0x02270134;

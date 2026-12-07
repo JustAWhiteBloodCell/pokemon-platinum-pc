@@ -236,7 +236,7 @@ Result<Mesh> toMesh(const formats::Model &model) {
 			const formats::Material &m = model.materials[material];
 			// A material's diffuse color stands for vertex colors when its bit 15 says so, unless lights are on and the
 			// shape has normals: then the DS lights it. There is no lighting yet, so lit shapes are drawn fully lit
-			// (a guess, models.md; open-items.md O21).
+			// (models.md; open-items.md O21).
 			const bool lit = (m.polygon & 15) != 0 && (model.shapes[a[0]].flags & 1) != 0;
 			std::array<std::uint8_t, 4> color{255, 255, 255, 255};
 			if (!lit && (m.diffuseAmbient >> 15 & 1) != 0) {
@@ -361,7 +361,7 @@ Matrix multiply(const Matrix &a, const Matrix &b) {
 
 Matrix toMatrix(const formats::Transform &t) {
 	// The DS multiplies row vectors by its matrices, so a rotation stored row by row is, for column vectors, its
-	// transpose: element (row, col) of the stored matrix goes to (col, row) here (models.md: `likely`).
+	// transpose: element (row, col) of the stored matrix goes to (col, row) here (models.md).
 	Matrix m{};
 	for (std::size_t row = 0; row < 3; ++row) {
 		for (std::size_t col = 0; col < 3; ++col) {

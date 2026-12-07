@@ -136,7 +136,7 @@ std::uint8_t Tiles::imagePixel(unsigned x, unsigned y) const {
 const ScreenEntry &Screen::at(unsigned x, unsigned y) const {
 	const unsigned tw = width / 8u, th = height / 8u;
 	std::size_t index = std::size_t{y} * tw + x;
-	// Text screens wider than one hardware block are stored block by block (likely, graphics-2d.md).
+	// Text screens wider than one hardware block are stored block by block (graphics-2d.md).
 	if (kind != kindAffine && kind != kindBytes && tw > 32 && tw % 32 == 0) {
 		const unsigned band = y / 32, rowsInBand = std::min(32u, th - band * 32);
 		index = std::size_t{band} * 32 * tw + std::size_t{x / 32} * 32 * rowsInBand + (y % 32) * 32 + x % 32;

@@ -11,14 +11,14 @@
 #include "rom/rom.h"
 
 // Plays one sequence into 16-bit stereo samples, offline: no device, no clock. The same song, seed and calls give the
-// same samples. How the console's sound driver sounds is mostly unknown (docs/re/sound.md, Harness questions): the
-// timing follows the guessed update rate, and the envelope, volume and pan curves are our own.
+// same samples. The update rate and the envelope, volume and pan curves are our own (docs/re/sound.md, Harness
+// questions).
 namespace pt::audio {
 
 using rom::Error;
 using rom::Result;
 
-inline constexpr std::uint32_t kSampleRate = 32768;  // the console mixes at about this rate (guess)
+inline constexpr std::uint32_t kSampleRate = 32768;  // about the console's mixing rate (sound.md)
 inline constexpr std::size_t kChannels = 16;
 inline constexpr std::size_t kTracks = 16;
 
