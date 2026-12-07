@@ -117,6 +117,10 @@ public:
 			return std::unexpected(rom::Error{"no zone " + std::to_string(zone)});
 		return flags[zone];
 	}
+	// Zone 0's town at (4, 4) opens on entry; zone 1's does not.
+	Result<std::vector<sim::Town>> towns() override {
+		return std::vector<sim::Town>{{0, 4, 4, true, 0}, {1, 3, 8, false, 5}};
+	}
 };
 
 // Script file 0: one entry, as a person's talk runs in the game: hold everyone, turn to the player, a message, wait
@@ -784,6 +788,13 @@ void playersRom() {
 	PT_CHECK(source.has_value());
 	if (!source)
 		return;
+	// The towns as tools/harness/field_fly.py flies to them: rows 1 and 6 open on entry, rows 15, 19 and 20 do not.
+	auto towns = (*source)->towns();
+	PT_CHECK(towns && towns->size() == sim::townCount);
+	if (towns && towns->size() == sim::townCount) {
+		PT_CHECK(((*towns)[0] == sim::Town{411, 116, 886, true, 0}) && ((*towns)[5] == sim::Town{3, 180, 777, true, 7}));
+		PT_CHECK(!(*towns)[14].opensOnEntry && !(*towns)[18].opensOnEntry && !(*towns)[19].opensOnEntry);
+	}
 	sim::FieldWorld world(std::move(*source));
 	std::size_t warps = 0, outside = 0, open = 0;
 	for (std::uint16_t zone = 0; zone < 593; ++zone) {
@@ -1179,6 +1190,31 @@ void partyUses() {
 	PT_CHECK(r.state.scented && !r.state.partyUse && sim::load(sim::save(r.state)) == r.state);
 	r.step({});
 	PT_CHECK(!r.state.scented);
+
+	// Fly: entering zone 0 opens its town; Fly goes only to an open town's tile, on frame 346, and the pad is read
+	// again 291 frames after.
+	const auto towns = [&] { return *r.world.flyTowns(r.scripts); };
+	PT_CHECK(towns().empty());
+	r.state.zone = 1;
+	r.state.arrived = true;
+	PT_CHECK(r.world.place(r.state, r.scripts).has_value() && towns().empty());
+	r.state.zone = 0;
+	r.state.arrived = true;
+	PT_CHECK(r.world.place(r.state, r.scripts).has_value());
+	PT_CHECK((towns() == std::vector<sim::Location>{{0, 4, 4, Facing::Down}}));
+	r.state.x = 12, r.state.z = 12;
+	const sim::Party flier{0xFF, false};
+	PT_CHECK(!r.world.use(r.state, r.scripts, files, flier, PartyUse::Fly, 0, sim::Location{1, 3, 8, Facing::Down}));
+	PT_CHECK(!r.world.use(r.state, r.scripts, files, {}, PartyUse::Fly, 0, towns()[0]));  // no badge
+	PT_CHECK(r.world.use(r.state, r.scripts, files, flier, PartyUse::Fly, 0, towns()[0]).has_value());
+	for (int f = 1; f < sim::flyFrames; ++f)
+		r.step({});
+	PT_CHECK(r.state.x == 12);
+	r.step({});
+	PT_CHECK(r.state.x == 4 && r.state.z == 4 && r.state.facing == Facing::Down && r.state.partyUse);
+	for (int f = 1; f < sim::flyArrivalFrames; ++f)
+		r.step({});
+	PT_CHECK(!r.state.partyUse);
 }
 
 int main() {

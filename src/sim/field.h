@@ -96,10 +96,23 @@ struct Location {
 enum class PartyUse : std::uint8_t { Fly = 0, Defog = 1, Flash = 2, Teleport = 3, Dig = 4, SweetScent = 5 };
 // The party menu's check: `Allowed` closes the menu and uses the move; the others keep it open with a message.
 enum class UseCheck : std::uint8_t { Allowed = 0, NotHere = 1, NoBadge = 2, Companion = 3 };
-// The frame, counting the A that picks the move as 1, of Teleport's and Dig's warp and of Sweet Scent's encounter or
-// script; and from the warp, the frames until the first the pad is read on (the player spins meanwhile and stops facing
-// down).
-inline constexpr std::uint16_t teleportFrames = 405, digFrames = 406, sweetScentFrames = 320, partyArrivalFrames = 297;
+// The frame, counting the A that picks the move as 1 (for Fly, the town map's A), of Teleport's, Dig's and Fly's warp
+// and of Sweet Scent's encounter or script; and from the warp, the frames until the first the pad is read on (the
+// player spins or lands meanwhile and ends facing down).
+inline constexpr std::uint16_t teleportFrames = 405, digFrames = 406, flyFrames = 346, sweetScentFrames = 320;
+inline constexpr std::uint16_t partyArrivalFrames = 297, flyArrivalFrames = 291;
+
+// A heal point's town as Fly sees it (field-movement.md, Fly): its outside tile, whether entering that zone opens it,
+// and its number, whose event flag `firstTownFlag` + number marks it open.
+struct Town {
+	std::uint16_t zone = 0, x = 0, z = 0;
+	bool opensOnEntry = false;
+	std::uint16_t number = 0;
+	bool operator==(const Town &) const = default;
+};
+inline constexpr std::uint32_t townsAddress = 0x020E97B4;
+inline constexpr std::size_t townCount = 20;
+inline constexpr std::uint16_t firstTownFlag = 0x9B0;
 inline constexpr std::uint16_t flashScript = 10015, defogScript = 10014, scentNothingScript = 2028;
 inline constexpr std::uint16_t partySlotVariable = 0x8000;  // the member the scripts name and show
 inline constexpr std::uint16_t companionFlag = 0x961;
@@ -220,6 +233,8 @@ public:
 	// The zone header's u16 at +0x16: the map type in bits 0-6, Dig allowed bit 14, Fly and Teleport bit 15
 	// (field-movement.md, From the party menu).
 	virtual Result<std::uint16_t> zoneFlags(std::uint16_t zone) = 0;
+	// The heal points' towns, in the table's order (`townCount` of them).
+	virtual Result<std::vector<Town>> towns() = 0;
 };
 
 // The ROM's zone table, grids, blocks and event files.
@@ -271,14 +286,16 @@ public:
 	Result<UseCheck> check(const FieldState &state, const script::ScriptState &scripts, const Party &party, PartyUse use);
 	// Uses a move from the party menu, on the frame of the A that picks it, for party member `slot`: Flash and Defog
 	// start their scripts with the slot in `partySlotVariable`; Teleport (to `to`, the heal point's outside tile),
-	// Dig (to `state.escape`) and Sweet Scent start `state.partyUse`. Refused: a use the check does not allow, a player
-	// not standing or a script running, Teleport without `to`, Dig with no escape, and Fly, whose town map is not
-	// built (O97).
+	// Dig (to `state.escape`), Fly (to `to`, one of `flyTowns`, on the frame of the town map's A) and Sweet Scent start
+	// `state.partyUse`. Refused: a use the check does not allow, a player not standing or a script running, Teleport
+	// without `to`, Fly to a tile that is not an open town's, and Dig with no escape.
 	Result<void> use(FieldState &state, script::ScriptState &scripts, const script::Files &files, const Party &party,
 					 PartyUse use, std::uint8_t slot, std::optional<Location> to = {});
 	// Starts script `number` from the field, as the party menu and the faced tile do.
 	Result<void> startScript(const FieldState &state, script::ScriptState &scripts, const script::Files &files,
 							 std::uint16_t number);
+	// The towns Fly may go to, as their outside tiles facing down, in the table's order: those whose flag is set.
+	Result<std::vector<Location>> flyTowns(const script::ScriptState &scripts);
 	// Whether the zone is outdoors: its grid is the overworld's (0).
 	Result<bool> outdoors(std::uint16_t zone);
 
@@ -301,6 +318,9 @@ public:
 private:
 	Result<const FieldGrid *> gridFor(std::uint16_t zone);
 	Result<const std::vector<formats::Warp> *> warpsOf(std::uint16_t zone);
+	// What entering a zone does to the flags: Strength's ends, and the first town whose outside zone it is, if entering
+	// opens it, is opened.
+	Result<void> entered(std::uint16_t zone, script::ScriptState &scripts);
 	// The person template `index` of the zone places, none if its flag is set.
 	Result<std::optional<Person>> personOf(std::uint16_t zone, std::size_t index, const formats::Person &e,
 										   const script::ScriptState &scripts);

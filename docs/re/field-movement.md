@@ -157,8 +157,7 @@ link (field system +0x70) is not played.
   generator pinned after the menu to five values: no rate check. On plain ground it draws nothing and starts script
   2028 ("nothing here"; the running event's number, game-scripts.md, Command 228; the explainer read 2029). That the
   slot and Pokémon are drawn as a step's is `likely`.
-- **Fly** opens the town map; the cut-in and the warp to the chosen heal point's outside tile are the explainer's
-  reading (`likely`, not run).
+- **Fly** opens the town map; see [Fly](#fly).
 
 **The saved words.**
 - +0x68, the heal point: 190 into a Pokémon Center's zone (420) makes it that heal point's index (2). The heal points
@@ -177,7 +176,32 @@ the rules wait. The warp is made on frame `teleportFrames` (405) or `digFrames` 
 again `partyArrivalFrames` (297) frames after it. Sweet Scent sets `FieldState::scented` on frame `sweetScentFrames`
 (320) for one step: the caller draws the slot with `sim::scentDraw` on an encounter tile, or starts script 2028. A
 warp the rules make from a grid-0 zone into a zone of another grid keeps the tile left and its facing in
-`FieldState::escape` (saved, field state version 20). Fly is refused (O97).
+`FieldState::escape` (saved, field state version 20).
+
+## Fly
+
+`confirmed` by `tools/harness/field_fly.py` unless marked (from `grass-jit.dst` with every badge, Fly picked as
+above; the explainer named the routines). A frame number counts the first frame of the town map's A as 1.
+
+- **Which towns.** A destination is a heal point (the table at ARM9 0x020E97B4: +6 the outside zone, +8 x, +0xA z,
+  +0xD, +0xE the town's number). It is open while event flag 0x9B0 + number is set. Run: in the state Twinleaf's
+  (0x9B0) is set and Sandgem's (0x9B1) clear; 190 into Sandgem's outside zone 418 sets 0x9B1; with 0x9B0 cleared before
+  the map opens, picking Twinleaf does nothing. By the explainer's reading (`likely`), every entry into a zone, by
+  warp or by walking over a border, sets the flag of the first row whose outside zone it is and whose +0xD is
+  non-zero. Rows 15, 19 and 20 have +0xD 0: 190 into zone 172, their outside zone, sets neither 0x9C0 nor 0x9F4, so
+  scripts must set those (`guess`). The map's slots list the flags in another order (ARM9 0x020EFA84, `likely`); that
+  order is the drawing's.
+- **Where it lands.** The chosen town's row (the map's zone and block matched against the rows, 0x0203A8A0): its
+  outside tile, location facing 1. Run: Twinleaf to (411, (116, 886)); the lookup given row 6's zone and block to
+  (3, (180, 777)). The heal point (+0x68) and the escape location (+0x50) do not change.
+- **When.** The location changes on frame 346. The player lands and ends facing down; the pad is read again from
+  frame 637 (left held, the turn shows on 638), 291 frames after the warp. Between: the cut-in, a fade out, the zone
+  change, a fade in and the landing picture (`likely`, the explainer's order).
+
+In the engine: `FieldSource::towns` reads the table, `FieldWorld::place` opens the entered zone's town with its
+flag (with Strength's flag cleared, on any zone change it sees and on 190's warp), and `FieldWorld::flyTowns` gives
+the open towns' outside tiles. `FieldWorld::use` with Fly takes one of them, on the frame of the town map's A: the warp
+on frame `flyFrames` (346) facing down, the pad read again `flyArrivalFrames` (291) frames after.
 
 ## Warps
 

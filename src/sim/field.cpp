@@ -102,8 +102,10 @@ FieldState stateOf(std::span<const lua::Field> f) {
 
 class RomSource final : public FieldSource {
 public:
-	RomSource(const rom::Image &image, std::vector<formats::Zone> zones)
-		: tree_(image), zones_(std::move(zones)) {}
+	RomSource(const rom::Image &image, std::vector<formats::Zone> zones, std::vector<Town> towns)
+		: tree_(image), zones_(std::move(zones)), towns_(std::move(towns)) {}
+
+	Result<std::vector<Town>> towns() override { return towns_; }
 
 	Result<std::uint16_t> gridOf(std::uint16_t zone) override {
 		if (zone >= zones_.size()) {
@@ -204,6 +206,7 @@ private:
 
 	fs::Tree tree_;
 	std::vector<formats::Zone> zones_;
+	std::vector<Town> towns_;
 };
 
 }  // namespace
@@ -575,11 +578,22 @@ Result<std::unique_ptr<FieldSource>> romFieldSource(const rom::Image &image) {
 	if (std::size_t{arm9.romOffset} + arm9.size > image.bytes().size()) {
 		return fail("the ARM9 code lies outside the ROM");
 	}
-	auto zones = formats::readZones(image.bytes().subspan(arm9.romOffset, arm9.size), arm9.ramAddress, limits);
+	const rom::Bytes code = image.bytes().subspan(arm9.romOffset, arm9.size);
+	auto zones = formats::readZones(code, arm9.ramAddress, limits);
 	if (!zones) {
 		return std::unexpected(zones.error());
 	}
-	return std::make_unique<RomSource>(image, std::move(*zones));
+	constexpr std::size_t townSize = 16;
+	if (townsAddress < arm9.ramAddress || !rom::fits(code, townsAddress - arm9.ramAddress, townCount * townSize)) {
+		return fail("the heal point table lies outside the ARM9 code");
+	}
+	std::vector<Town> towns;
+	for (std::size_t i = 0; i < townCount; ++i) {
+		const std::size_t at = townsAddress - arm9.ramAddress + i * townSize;
+		towns.push_back({rom::le16(code, at + 6), rom::le16(code, at + 8), rom::le16(code, at + 0xA), code[at + 0xD] != 0,
+						 rom::le16(code, at + 0xE)});
+	}
+	return std::make_unique<RomSource>(image, std::move(*zones), std::move(towns));
 }
 
 FieldWorld::FieldWorld(std::unique_ptr<FieldSource> source) : source_(std::move(source)) {}
@@ -1082,8 +1096,8 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 	}
 	// Strength ends on entering another zone (field-movement.md, Strength).
 	if (std::exchange(state.arrived, false)) {
-		if (auto cleared = script::setFlag(scripts, strengthFlag, false); !cleared) {
-			return fail(cleared.error().message);
+		if (auto done = entered(state.zone, scripts); !done) {
+			return done;
 		}
 	}
 	// 195 and 196 (game-scripts.md, Commands 195 and 196).
@@ -1122,14 +1136,50 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 		state.talking.reset();
 		state.scripted.clear();
 		state.push.reset();
-		if (auto entered = enter(state, scripts); !entered) {
-			return std::unexpected(entered.error());
+		if (auto placed = enter(state, scripts); !placed) {
+			return std::unexpected(placed.error());
 		}
-		if (auto cleared = script::setFlag(scripts, strengthFlag, false); !cleared) {
-			return fail(cleared.error().message);
+		if (auto done = entered(state.zone, scripts); !done) {
+			return done;
 		}
 	}
 	return {};
+}
+
+Result<void> FieldWorld::entered(std::uint16_t zone, script::ScriptState &scripts) {
+	if (auto cleared = script::setFlag(scripts, strengthFlag, false); !cleared) {
+		return fail(cleared.error().message);
+	}
+	auto towns = source_->towns();
+	if (!towns) {
+		return std::unexpected(towns.error());
+	}
+	const auto town = std::ranges::find_if(*towns, [&](const Town &t) { return t.zone == zone && t.opensOnEntry; });
+	if (town != towns->end()) {
+		if (auto opened = script::setFlag(scripts, static_cast<std::uint16_t>(firstTownFlag + town->number), true);
+			!opened) {
+			return fail(opened.error().message);
+		}
+	}
+	return {};
+}
+
+Result<std::vector<Location>> FieldWorld::flyTowns(const script::ScriptState &scripts) {
+	auto towns = source_->towns();
+	if (!towns) {
+		return std::unexpected(towns.error());
+	}
+	std::vector<Location> out;
+	for (const Town &t : *towns) {
+		auto open = script::flag(scripts, static_cast<std::uint16_t>(firstTownFlag + t.number));
+		if (!open) {
+			return fail(open.error().message);
+		}
+		if (*open) {
+			out.push_back({t.zone, t.x, t.z, Facing::Down});
+		}
+	}
+	return out;
 }
 
 bool anyUngrounded(const FieldState &state) {
@@ -1265,7 +1315,7 @@ Result<UseCheck> FieldWorld::check(const FieldState &state, const script::Script
 	if (!flags) {
 		return std::unexpected(flags.error());
 	}
-	// Flags 0x967 and 0x979 are a guess's Safari Zone and Pal Park (field-movement.md, From the party menu).
+	// Flags 0x967 and 0x979 block Fly and Teleport, and 0x979 Sweet Scent (field-movement.md, From the party menu).
 	constexpr std::uint16_t retireFlag = 0x967, parkFlag = 0x979;
 	std::array<bool, 3> on{};
 	for (std::size_t i = 0; const std::uint16_t f : {companionFlag, retireFlag, parkFlag}) {
@@ -1309,9 +1359,6 @@ Result<UseCheck> FieldWorld::check(const FieldState &state, const script::Script
 
 Result<void> FieldWorld::use(FieldState &state, script::ScriptState &scripts, const script::Files &files,
 							 const Party &party, PartyUse use, std::uint8_t slot, std::optional<Location> to) {
-	if (use == PartyUse::Fly) {
-		return fail("Fly: the town map that picks where it goes is not built (O97)");
-	}
 	if (state.motion != Motion::Stand || !scripts.contexts.empty() || state.partyUse || state.climb) {
 		return fail("a party menu use while the player moves or a script runs");
 	}
@@ -1347,7 +1394,17 @@ Result<void> FieldWorld::use(FieldState &state, script::ScriptState &scripts, co
 		state.partyUse = Using{use, 0, *state.escape};
 		return {};
 	case PartyUse::SweetScent: state.partyUse = Using{use, 0, {}}; return {};
-	case PartyUse::Fly: break;
+	case PartyUse::Fly: {
+		auto towns = flyTowns(scripts);
+		if (!towns) {
+			return std::unexpected(towns.error());
+		}
+		if (!to || !std::ranges::contains(*towns, *to)) {
+			return fail("Fly: not to an open town's tile");
+		}
+		state.partyUse = Using{use, 0, *to};
+		return {};
+	}
 	}
 	return fail("an unknown party menu use");
 }
@@ -1704,8 +1761,9 @@ Result<FieldState> Field::playUse(const FieldState &state, const script::ScriptS
 		}
 		return next;
 	}
-	const std::uint16_t warpFrame = u.use == PartyUse::Dig ? digFrames : teleportFrames;
-	if (u.elapsed + 1 == warpFrame + partyArrivalFrames) {
+	const std::uint16_t warpFrame = u.use == PartyUse::Dig ? digFrames : u.use == PartyUse::Fly ? flyFrames : teleportFrames;
+	const std::uint16_t arrival = u.use == PartyUse::Fly ? flyArrivalFrames : partyArrivalFrames;
+	if (u.elapsed + 1 == warpFrame + arrival) {
 		next.partyUse.reset();
 	}
 	if (u.elapsed != warpFrame) {
