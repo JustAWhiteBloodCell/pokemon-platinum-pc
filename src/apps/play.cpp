@@ -508,6 +508,7 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 	told.zone = state.zone;
 	told.soundOf = soundOf_;
 	told.cryOf = cryOf_;
+	giveBag(told, wild_.bag, wildWorld_->itemPockets);
 	if (auto ran = script::step(scripts, commands_, files_, told); !ran) {
 		const script::Error &e = ran.error();
 		scriptError_ = "command " + std::to_string(e.command) + (e.unknown ? " (no meaning yet)" : "") + ": " + e.message;
@@ -743,6 +744,19 @@ rom::Result<void> Game::load(std::span<const std::uint8_t> bytes) {
 	box_ = box;
 	wild_ = std::move(*wild);
 	return {};
+}
+
+void giveBag(script::Input &input, const sim::bag::Bag &bag, std::span<const std::uint8_t> pockets) {
+	input.itemCount = [&bag, pockets](std::uint16_t item) -> rom::Result<std::optional<std::uint16_t>> {
+		auto held = sim::bag::count(bag, pockets, item);
+		if (!held) {
+			return std::unexpected(held.error());
+		}
+		return *held != 0 ? std::optional<std::uint16_t>{*held} : std::nullopt;
+	};
+	input.itemRoom = [&bag, pockets](std::uint16_t item, std::uint16_t n) {
+		return sim::bag::room(bag, pockets, item, n);
+	};
 }
 
 rom::Result<SoundLengths> soundLengths(const fs::Tree &tree) {

@@ -58,6 +58,28 @@ void padKeys() {
 	PT_CHECK(apps::padPressed({.dz = 1, .run = true}, {.dz = 1}, true) == (pad::b | pad::a));
 }
 
+// The bag's answers for 125 and 126 come from sim::bag over the bag given: 3 Potions (item 17) in Medicine (pocket 1).
+void bagAnswers() {
+	sim::bag::Bag bag{};
+	bag[1].push_back({17, 3});
+	std::vector<std::uint8_t> pockets(20, 0);
+	pockets[17] = 1;
+	pockets[19] = 3;
+	script::Input input;
+	apps::giveBag(input, bag, pockets);
+	PT_CHECK(input.itemCount && input.itemRoom);
+	if (!input.itemCount || !input.itemRoom) {
+		return;
+	}
+	const auto potions = input.itemCount(17), none = input.itemCount(18);
+	PT_CHECK(potions && *potions == std::optional<std::uint16_t>{3} && none && !*none && !input.itemCount(40));
+	const auto fits = input.itemRoom(17, 996), over = input.itemRoom(17, 997), machines = input.itemRoom(19, 100);
+	PT_CHECK(fits && *fits && over && !*over && machines && *machines);
+	bag[1][0].count = 999;
+	const auto full = input.itemRoom(17, 1);
+	PT_CHECK(full && !*full);
+}
+
 void smallSets() {
 	using sim::Facing;
 	using sim::Motion;
@@ -896,6 +918,7 @@ int main() {
 	padKeys();
 	frames();
 	smallSets();
+	bagAnswers();
 	looks();
 	boards();
 	focus();

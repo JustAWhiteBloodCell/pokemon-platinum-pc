@@ -113,7 +113,8 @@ state does not know the zone's file.
 
 The bag's tests ask the runner's input: 125 calls `Input::itemRoom` (item, n) and 126 `Input::itemCount` (the count
 in the first slot of the item's own pocket, none if no slot holds it), and each writes 1 or 0 to its variable and goes
-on (game-scripts.md, Commands 125 and 126). Without them both fail.
+on (game-scripts.md, Commands 125 and 126). Without them both fail. Play gives them from the bag with `sim::bag`'s rules
+(`apps::giveBag`).
 
 Sounds hold their player (docs/re/sound.md, Length). `ScriptState::playing` keeps the updates each of the 8 sound
 players has left, and `soundCycles` the sound clock: each step adds a frame's 560,190 cycles and takes an update off

@@ -82,6 +82,10 @@ struct SoundLengths {
 };
 [[nodiscard]] rom::Result<SoundLengths> soundLengths(const fs::Tree &tree);
 
+// Sets the bag's answers for 125 and 126 (game-scripts.md, Commands 125 and 126). `bag` and `pockets` must outlive
+// `input`'s use.
+void giveBag(script::Input &input, const sim::bag::Bag &bag, std::span<const std::uint8_t> pockets);
+
 // The message box as the simulation sees it (play.md, Talking): the message the scripts asked for, its page and how
 // many it has. Text is out at once (O34); a page ends at a wait for a new box or a scroll (play.md, O35), and a press of Confirm on any but the last turns the page instead of reaching the
 // scripts.
