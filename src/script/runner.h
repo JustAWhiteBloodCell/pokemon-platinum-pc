@@ -100,6 +100,9 @@ struct Input {
 	std::optional<std::uint32_t> fieldSeed = {};
 	// The game clock's hour, 0-23, asked by 438; none where no clock is given.
 	std::optional<std::uint8_t> hour = {};
+	// The party's slots that can fight (not an egg, HP not 0), bit i for slot i, asked by 411; none where no party is
+	// given.
+	std::optional<std::uint8_t> fitSlots = {};
 };
 
 // What a command leaves its script to do next.

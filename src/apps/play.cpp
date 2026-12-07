@@ -545,6 +545,13 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 	told.ungrounded = sim::anyUngrounded(state);
 	told.fieldSeed = wild_.field.state;
 	told.hour = hour_;
+	std::uint8_t fit = 0;
+	for (std::size_t i = 0; i < wild_.party.size() && i < 6; ++i) {
+		if (wild_.party[i].hp > 0) {  // no eggs are played yet
+			fit = static_cast<std::uint8_t>(fit | 1u << i);
+		}
+	}
+	told.fitSlots = fit;
 	told.flagOf = [&](std::uint16_t id) { return sim::flagOf(state, id); };
 	told.soundOf = soundOf_;
 	told.cryOf = cryOf_;

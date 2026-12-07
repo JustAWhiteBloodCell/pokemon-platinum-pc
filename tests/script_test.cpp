@@ -23,7 +23,7 @@ namespace cmd = formats::command;
 constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 18, setFlag = 30, clearFlag = 31, testFlag = 32,
 						setFlagAt = 35, testFlagAt = 37, add = 38, subtract = 39, setNumber = 40, copy = 41,
 						setValue = 42, showMessage = 44, waitPress = 49, waitKey = 48, closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, waitFade = 189, countDown = 3,
-						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, removePerson = 101, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, setFlagNamed = 34, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, hatchedCount = 410,
+						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, removePerson = 101, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, setFlagNamed = 34, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, hatchedCount = 410,
 						zoneNumber = 513, healMachine = 571, playCry = 76, holdPeople = 96, releasePeople = 97, facePlayer = 104,
 						bufferPlayerName = 205, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, getGender = 333, getStartedIndex = 228,
 						callScript = 20, endCalled = 21, getMovement = 685,
@@ -1239,7 +1239,7 @@ void playersRom() {
 			const script::Input every{true, true, true, [](std::uint16_t) { return std::optional<std::uint16_t>{}; },
 									  kindOf, 0, 0, lineOf, script::pad::a,
 									  std::array<std::uint16_t, 2>{0, 0}, 0, 0, 0, soundOf, cryOf, noItem, room, nobody, firstPocket,
-									  std::array<std::uint8_t, 4>{1, 1, 1, 24}, 0, 1, false, 0, 0, 12};
+									  std::array<std::uint8_t, 4>{1, 1, 1, 24}, 0, 1, false, 0, 0, 12, 0};
 			for (int frame = 0; frame < 64 && r && !s.contexts.empty(); ++frame) {
 				r = script::step(s, commands, files, every);
 				// No field here: every movement 94 gives ends at once.
@@ -1845,6 +1845,26 @@ void bagTests() {
 		PT_CHECK((s.templateMoves ==
 				  std::vector<script::TemplateMove>{{0, 6, 7}, {0, 0, 0, script::TemplateMove::What::Movement, 15}}));
 		PT_CHECK(script::variable(s, 0x8004) == 15);
+	}
+	// 411: the cases tools/harness/script_fit.py ran, the slot through a variable too; it fails with no party.
+	{
+		auto fit = [&](std::optional<std::uint8_t> slots, std::uint16_t left) -> std::optional<std::uint16_t> {
+			Builder f(1);
+			f.entry(0);
+			f.op(countFitBut).u16(0x8004).u16(0x8005).op(cmd::end);
+			const Blob file = f.done();
+			script::ScriptState s;
+			PT_CHECK(script::setVariable(s, 0x8005, left) && script::start(s, one(file), {0, 0, 0}));
+			script::Input in;
+			in.fitSlots = slots;
+			if (!script::step(s, commands, one(file), in) || !s.contexts.empty()) {
+				return std::nullopt;
+			}
+			return *script::variable(s, 0x8004);
+		};
+		PT_CHECK(fit(0b001, 6) == 1 && fit(0b001, 0) == 0 && fit(0b001, 1) == 1);
+		PT_CHECK(fit(0b011, 6) == 2 && fit(0b011, 1) == 1 && fit(0, 6) == 0 && fit(0b111111, 9) == 6);
+		PT_CHECK(!fit(std::nullopt, 6));
 	}
 	// 438: every hour as tools/harness/script_period.py ran it, in the same frame; it fails with no hour or past 23.
 	{
