@@ -101,7 +101,8 @@ struct Data {
                                            bool critical, std::uint8_t random);
 
 // A battle's start (battle.md, "The battle's start"): the generator from `seed`, then the four draws as the battle
-// opens and one ability pass's two, so the first turn's choice is the next draw. Confirmed in one wild battle.
+// opens and one ability pass's two, with a draw before and after the pass when the speeds are equal, so the first
+// turn's choice is the next draw.
 [[nodiscard]] BattleState begin(Kind kind, const Battler &player, const Battler &enemy, std::uint32_t seed,
                                 bool criticals);
 // One battler as bytes, as the battle state keeps it, for a party kept beside a battle; no version or checksum of its

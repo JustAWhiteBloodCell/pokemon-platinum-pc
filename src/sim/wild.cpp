@@ -157,8 +157,9 @@ Result<bool> arrive(State &state, const World &world, std::uint16_t zone, std::u
 	player.stages.fill(battle::neutralStage);
 	const std::uint32_t seed = next.battleSeed.value_or(next.field.state);
 	next.battleSeed.reset();
-	// The critical-hit draw was off in the one wild battle measured (battle.md, A whole turn; O38).
-	next.battle = battle::begin(battle::Kind::Wild, player, *enemy, seed, false);
+	// Wild battles draw for critical hits (battle.md, A whole turn; O38).
+	next.battle = battle::begin(battle::Kind::Wild, player, *enemy, seed, true);
+	next.steps = 0;  // encounters.md, Encounter tiles
 	next.fighting = *fighter;
 	next.last.reset();
 	state = std::move(next);

@@ -164,10 +164,16 @@ Both sides use a damaging move; speed (battler +0x06) and the moves set before t
 | 50 | 10 | +1 | +1 | player |
 | 30 | 30 | 0 | 0 | by the tie draw |
 
-`confirmed`: higher priority first, then higher speed. **Ties**: equal speed calls 0x022535C7 (8 times in the turn);
-10 seeds split 5 and 5; forcing every call to the same value, even values put the player (battler 0) first and odd
-the enemy (0, 2, 4, 32768, 65534 against 1, 3, 5, 32767, 65535), `confirmed`. Which call decides, and the rule for
-more than two battlers, are not known.
+`confirmed`: higher priority first, then higher speed. **Ties**: equal speed calls 0x022535C7, which draws, at every
+sort of the battlers by speed. 10 seeds split 5 and 5; forcing every call to the same value, even values put the player
+(battler 0) first and odd the enemy (0, 2, 4, 32768, 65534 against 1, 3, 5, 32767, 65535), `confirmed`. The call that
+decides is the one after the choice, before the turn's four opening draws: forcing it alone to even and every other
+call to odd puts the player first, and the other way round the enemy; forcing only the call before the first move does
+not change the order (`confirmed`, both ways, one state with both speeds set to 30). In a single battle of two equal
+speeds the calls come, in order (`confirmed` in that state and in three natural ties of `battle_walk.py`, below): as the
+battle starts, one before its ability pass and one after; in a turn, one after the choice, one before each move, and
+at the turn's end two before the closing pair and one after it. A tie with moves of different priority, and more than
+two battlers, are not tried.
 
 ## PP
 
@@ -338,12 +344,15 @@ the engine from the same start and seed and compares, turn by turn, both battler
 field), who moved first, and the generator (not after a faint). Last run: **199 of 199 turns the same**, among them 6
 critical hits, 13 misses, 25 faints, and 5 turns forced against the AI's choice; none refused.
 
-**From the field.** `battle::begin` starts a battle as "The battle's start" says: the seed, then six draws.
+**From the field.** `battle::begin` starts a battle as "The battle's start" says: the seed, then six draws (eight when
+the speeds are equal, Turn order).
 `sim::wild` ([encounters.md](encounters.md), The engine's rule) begins a wild battle after an encounter with the party's
-first member able to fight (a `guess` for parties of more than one) and the critical-hit draw off (the one wild battle
-measured, O38), plays turns with the player's move slot, and when either side faints writes the fighter's HP and PP
+first member able to fight (a `guess` for parties of more than one) and the critical-hit draw on (bit 0 of +0x240C is
+clear in every wild battle seen, O38), plays turns with the player's move slot, and when either side faints writes the fighter's HP and PP
 back to its party entry. It refuses running, and a faint while another member can fight (O44). The seed is the game's
-only when pinned (O43).
+only when pinned (O43). `tools/harness/battle_walk.py` records 24 walks into Route 201's grass and the first turn of
+the battle each starts; `tests/play_test.cpp` replays them through `apps::Game` with the same pins: **24 of 24 the
+same**, the steps, the battle, both battlers at the start and after the first turn, three of them speed ties.
 
 ## Not known
 

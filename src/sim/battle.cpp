@@ -499,9 +499,6 @@ Result<Turn> step(BattleState &state, const TurnInput &input, const Data &data) 
 		}
 		enemySlot = *input.enemySlot;
 	}
-	for (int i = 0; i < 4; ++i) {
-		state.rng.next();  // the turn's opening draws (0x0224C6D5); what they decide is not known
-	}
 	std::array<std::uint8_t, 2> slot{input.playerSlot, enemySlot};
 	std::array<int, 2> priority{};
 	for (std::size_t who = 0; who < 2; ++who) {
@@ -514,15 +511,26 @@ Result<Turn> step(BattleState &state, const TurnInput &input, const Data &data) 
 			return fail("battle: turn order with a speed stage is not measured");
 		}
 	}
+	// Equal speeds draw at every sort of the battlers by speed (battle.md, Turn order).
+	const bool tie = state.battlers[0].speed == state.battlers[1].speed;
+	if (tie && priority[0] != priority[1]) {
+		return fail("battle: equal speeds with moves of different priority: the order's draws are not measured");
+	}
 	std::uint8_t first = 0;
 	if (priority[0] != priority[1]) {
 		first = priority[0] > priority[1] ? 0 : 1;
-	} else if (state.battlers[0].speed != state.battlers[1].speed) {
+	} else if (!tie) {
 		first = state.battlers[0].speed > state.battlers[1].speed ? 0 : 1;
 	} else {
-		return fail("battle: a speed tie: which draw decides it is not known");
+		first = state.rng.next() % 2 == 0 ? 0 : 1;  // 0x022535C7: even, the player first
+	}
+	for (int i = 0; i < 4; ++i) {
+		state.rng.next();  // the turn's opening draws (0x0224C6D5); what they decide is not known
 	}
 	for (std::uint8_t who : {first, static_cast<std::uint8_t>(1 - first)}) {
+		if (tie) {
+			state.rng.next();  // the sort before each action
+		}
 		auto r = play(state, who, slot[who], data, turn);
 		if (!r) {
 			return std::unexpected(r.error());
@@ -531,8 +539,15 @@ Result<Turn> step(BattleState &state, const TurnInput &input, const Data &data) 
 			return turn;
 		}
 	}
+	if (tie) {
+		state.rng.next();  // two sorts at the turn's end, before its closing pair, and one after
+		state.rng.next();
+	}
 	state.rng.next();  // the turn's closing pair (0x0225B88F)
 	state.rng.next();
+	if (tie) {
+		state.rng.next();
+	}
 	state.turns += 1;
 	return turn;
 }
@@ -592,7 +607,8 @@ Result<Battler> loadBattler(std::span<const std::uint8_t> bytes, std::size_t &at
 
 BattleState begin(Kind kind, const Battler &player, const Battler &enemy, std::uint32_t seed, bool criticals) {
 	BattleState s{.kind = kind, .battlers = {player, enemy}, .rng = {seed}, .criticals = criticals};
-	for (int i = 0; i < 6; ++i) {  // four as the battle opens (0x022542D7), then one ability pass's two (0x0225B88F)
+	const int sorts = player.speed == enemy.speed ? 1 : 0;  // a speed sort before the ability pass and after it
+	for (int i = 0; i < 4 + sorts + 2 + sorts; ++i) {  // four as the battle opens (0x022542D7), the pass's two (0x0225B88F)
 		s.rng.next();
 	}
 	return s;

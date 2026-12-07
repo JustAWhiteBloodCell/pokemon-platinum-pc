@@ -121,7 +121,7 @@ void meeting() {
 
 	s = walker(seedWhere(true));
 	r = wild::arrive(s, w, 0, grass, 12);
-	PT_CHECK(r && *r && s.battle);
+	PT_CHECK(r && *r && s.battle && s.steps == 0);
 	if (!s.battle)
 		return;
 	// Three draws for the rule and the slot, then the wild Pokémon's own, from the same generator.
@@ -134,7 +134,7 @@ void meeting() {
 	Lcg battleRng{field.state};
 	for (int i = 0; i < 6; ++i)
 		battleRng.next();
-	PT_CHECK(s.battle->rng == battleRng && s.battle->kind == battle::Kind::Wild && !s.battle->criticals);
+	PT_CHECK(s.battle->rng == battleRng && s.battle->kind == battle::Kind::Wild && s.battle->criticals);
 	PT_CHECK(s.battle->battlers[0].types == (std::array<std::uint8_t, 2>{1, 1}) && s.fighting == 0);
 	PT_CHECK(!wild::arrive(s, w, 0, grass, 12));  // no field step during a battle
 

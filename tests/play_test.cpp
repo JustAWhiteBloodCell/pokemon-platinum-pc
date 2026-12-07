@@ -1,9 +1,14 @@
 // The first playable build's own parts: which character frame shows a state, the player's place, and the fixed tour.
 // With PT_ROM: the game starts in a zone of the player's ROM, the tour walks the same way twice, and the player's
-// character has its 32 frames, each one textured quad.
+// character has its 32 frames, each one textured quad. With PT_WILD_WALK too (tools/harness/battle_walk.py writes it),
+// each of the game's recorded walks into Route 201's grass is walked again by the Game with the same pins: the same
+// steps, the same step counter, the same step starts the battle, with the same battlers, and the first turn ends the same.
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <fstream>
+#include <sstream>
+#include <string>
 #include <vector>
 
 #include "apps/play.h"
@@ -467,6 +472,176 @@ void grassToBattle(const rom::Image &image) {
 	std::printf("play_test: into the grass, a battle with species %u, won in %d turn(s)\n", enemy.species, turns);
 }
 
+// A battler as battle_walk.py prints it: species, types, level, the five stats, HP, maximum HP, moves, PP, stages.
+bool readBattler(std::istringstream &in, sim::battle::Battler &b) {
+	unsigned v[27];
+	for (unsigned &x : v) {
+		if (!(in >> x)) {
+			return false;
+		}
+	}
+	b.species = static_cast<std::uint16_t>(v[0]);
+	b.types = {static_cast<std::uint8_t>(v[1]), static_cast<std::uint8_t>(v[2])};
+	b.level = static_cast<std::uint8_t>(v[3]);
+	b.attack = static_cast<std::uint16_t>(v[4]);
+	b.defence = static_cast<std::uint16_t>(v[5]);
+	b.speed = static_cast<std::uint16_t>(v[6]);
+	b.spAttack = static_cast<std::uint16_t>(v[7]);
+	b.spDefence = static_cast<std::uint16_t>(v[8]);
+	b.hp = static_cast<std::uint16_t>(v[9]);
+	b.maxHp = static_cast<std::uint16_t>(v[10]);
+	for (std::size_t i = 0; i < 4; ++i) {
+		b.moves[i] = static_cast<std::uint16_t>(v[11 + i]);
+		b.pp[i] = static_cast<std::uint8_t>(v[15 + i]);
+	}
+	for (std::size_t i = 0; i < 8; ++i) {
+		b.stages[i] = static_cast<std::uint8_t>(v[19 + i]);
+	}
+	return true;
+}
+
+// What the game's battler shows of the engine's: the fields the walk records (not personality or IVs).
+bool sameShown(sim::battle::Battler engine, const sim::battle::Battler &game) {
+	engine.personality = game.personality;
+	engine.ivs = game.ivs;
+	return engine == game;
+}
+
+struct Walk {
+	unsigned steps = 0;
+	std::vector<std::uint32_t> seeds;
+	struct Step {
+		int x = 0, z = 0;
+		unsigned steps = 0;
+		bool battle = false;
+	};
+	std::vector<Step> walked;
+	std::optional<std::uint32_t> battleSeed;
+	std::array<sim::battle::Battler, 2> start{}, turn{};
+};
+
+std::vector<Walk> readWalks(const char *path) {
+	std::ifstream file(path);
+	std::vector<Walk> walks;
+	std::string line;
+	while (std::getline(file, line)) {
+		std::istringstream in(line);
+		std::string kind;
+		in >> kind;
+		if (kind == "walk") {
+			Walk w;
+			in >> w.steps;
+			std::string seed;
+			while (in >> seed) {
+				w.seeds.push_back(static_cast<std::uint32_t>(std::stoul(seed, nullptr, 16)));
+			}
+			walks.push_back(w);
+			continue;
+		}
+		if (walks.empty()) {
+			PT_CHECK(!"a walk file line before its walk");
+			return {};
+		}
+		Walk &w = walks.back();
+		if (kind == "step") {
+			Walk::Step st;
+			int battle = 0;
+			in >> st.x >> st.z >> st.steps >> battle;
+			st.battle = battle == 1;
+			w.walked.push_back(st);
+		} else if (kind == "battle") {
+			std::string seed;
+			in >> seed;
+			w.battleSeed = static_cast<std::uint32_t>(std::stoul(seed, nullptr, 16));
+		} else if (kind == "start" || kind == "turn") {
+			auto &pair = kind == "start" ? w.start : w.turn;
+			PT_CHECK(readBattler(in, pair[0]) && readBattler(in, pair[1]));
+		}
+	}
+	return walks;
+}
+
+void gamesWalks(const rom::Image &image) {
+	const char *path = std::getenv("PT_WILD_WALK");
+	if (path == nullptr) {
+		std::printf("play_test: PT_WILD_WALK not set, the game's walks not replayed\n");
+		return;
+	}
+	const std::vector<Walk> walks = readWalks(path);
+	PT_CHECK(!walks.empty());
+	if (walks.empty()) {
+		return;
+	}
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 342;
+	options.at = std::array<std::int32_t, 2>{115, 854};
+	options.facing = sim::Facing::Right;
+	sim::battle::Battler lead = walks[0].start[0];
+	lead.types = {};
+	options.party = {lead};
+	auto made = apps::Game::create(image, options);
+	PT_CHECK(made.has_value());
+	if (!made) {
+		return;
+	}
+	apps::Game &g = **made;
+	const std::vector<std::uint8_t> fresh = g.save();
+	int same = 0, steps = 0;
+	for (const Walk &w : walks) {
+		PT_CHECK(g.load(fresh));
+		g.pin({.battleSeed = w.battleSeed, .steps = static_cast<std::uint8_t>(w.steps)});
+		bool ok = w.walked.size() <= w.seeds.size();
+		for (std::size_t i = 0; ok && i < w.walked.size(); ++i) {
+			g.pin({.field = w.seeds[i]});
+			const std::int32_t x = g.state().x;
+			for (int f = 0; f < 60 && !g.battle() && !(g.state().x != x && g.state().motion == sim::Motion::Stand); ++f) {
+				ok = ok && g.step({.dx = 1}).has_value();
+			}
+			const Walk::Step &want = w.walked[i];
+			const bool stepOk = ok && g.wild().steps == want.steps && g.battle().has_value() == want.battle &&
+								(want.battle || (g.state().x == want.x && g.state().z == want.z));
+			if (ok && !stepOk) {
+				std::fprintf(stderr, "walk %08x step %zu: engine at %d,%d counter %u battle %d; game %d,%d counter %u battle %d\n",
+							 w.seeds[0], i, g.state().x, g.state().z, g.wild().steps, g.battle().has_value(), want.x,
+							 want.z, want.steps, want.battle);
+			}
+			ok = stepOk;
+			++steps;
+		}
+		if (ok && g.battle()) {
+			ok = sameShown(g.battle()->battlers[0], w.start[0]) && sameShown(g.battle()->battlers[1], w.start[1]);
+			if (!ok) {
+				const auto &e = g.battle()->battlers[1];
+				std::fprintf(stderr, "walk %08x start: engine enemy %u lv %u hp %u; game %u lv %u hp %u\n", w.seeds[0],
+							 e.species, e.level, e.maxHp, w.start[1].species, w.start[1].level, w.start[1].maxHp);
+			}
+			auto turn = g.choose({});
+			if (ok && !turn) {
+				std::fprintf(stderr, "walk %08x turn: %s\n", w.seeds[0], turn.error().message.c_str());
+			}
+			ok = ok && turn.has_value();
+			if (ok && g.battle()) {
+				ok = sameShown(g.battle()->battlers[0], w.turn[0]) && sameShown(g.battle()->battlers[1], w.turn[1]);
+				if (!ok) {
+					std::fprintf(stderr, "walk %08x turn: engine hp %u %u; game %u %u\n", w.seeds[0],
+								 g.battle()->battlers[0].hp, g.battle()->battlers[1].hp, w.turn[0].hp, w.turn[1].hp);
+				}
+			} else if (ok) {
+				ok = g.wild().party[0].hp == w.turn[0].hp && g.wild().party[0].pp == w.turn[0].pp;
+				if (!ok) {
+					std::fprintf(stderr, "walk %08x turn ended the battle: party hp %u; game %u %u\n", w.seeds[0],
+								 g.wild().party[0].hp, w.turn[0].hp, w.turn[1].hp);
+				}
+			}
+		}
+		PT_CHECK(ok);
+		same += ok ? 1 : 0;
+	}
+	std::printf("play_test: %d of %zu of the game's walks the same (%d steps), battles and first turns\n", same,
+				walks.size(), steps);
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -500,6 +675,7 @@ void playersRom() {
 	const auto one = walk(), two = walk();
 	PT_CHECK(one && two && *one == *two);
 	grassToBattle(*image);
+	gamesWalks(*image);
 
 	options.zone = 1;  // no warp to start on, and no tile given
 	PT_CHECK(!apps::Game::create(*image, options));

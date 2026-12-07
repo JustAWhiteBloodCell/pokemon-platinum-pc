@@ -104,6 +104,14 @@ that ended one tile on, unless a script runs or moves the player. The field's ge
 other draws on a step (at frames 2, 8 and sometimes 12) are not explained, so the engine's generator follows the game's
 only where a run pins it before each step (open-items.md, O39). A party-less player makes no draw (a `guess`).
 
+**When the check runs** (`confirmed`). The field's encounter check (0x021D249C, overlay 5, where to look from the
+explainer) runs once a step, on the frame the player arrives on the new tile, just before the encounter's first draw
+(an exec hook over three steps; the step's other draws come before and after it). `tools/harness/battle_walk.py` pins
+the field generator there, which pins exactly what the engine draws. The step counter (0x0229F9F0) counts each grass
+step (1, 2, 3 in the walks) and reads 0 once a battle has started; the engine sets it to 0 when a battle begins.
+`tests/play_test.cpp` walks the 24 recorded walks again through `apps::Game`: 24 of 24 the same, every step's tile,
+counter and battle or not ([battle.md](battle.md), The engine's turn).
+
 **Test.** With `PT_ROM` and `PT_ENCOUNTER_TRIALS` set to the output of `rng_encounters.py dist`, `tests/rng_test.cpp`
 plays every trial of the distribution run again from its seed (record 140 read from the ROM, step counter 1, 12:00):
 600 of 600 the same, battle or not and the slot. Eight battle trials of that run were made again with a longer wait

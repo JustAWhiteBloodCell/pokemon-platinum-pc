@@ -249,10 +249,40 @@ void turns() {
 	q.battlers[1].pp = {30, 0, 0, 0};
 	auto qt = step(q, {}, d);
 	PT_CHECK(qt && qt->actions[0].battler == 1);
-	// Refused: a speed tie, an unmeasured effect, a forced slot without a move, a slot without PP, a finished battle.
-	BattleState tie = wild(3);
-	tie.battlers[1].speed = tie.battlers[0].speed;
-	PT_CHECK(!step(tie, {}, d));
+	// Equal speeds: a draw after the choice, even the player first, then one before each move, and three around the
+	// closing pair: 21 + 5 draws when both hit.
+	int even = 0, odd = 0;
+	for (std::uint32_t seed = 0; seed < 200; ++seed) {
+		BattleState tie = wild(seed);
+		tie.battlers[1].speed = tie.battlers[0].speed;
+		tie.battlers[0].hp = tie.battlers[0].maxHp = tie.battlers[1].hp = tie.battlers[1].maxHp = 999;
+		tie.battlers[1].moves = {33, 0, 0, 0};
+		tie.battlers[1].pp = {35, 0, 0, 0};
+		auto tt = step(tie, {}, d);
+		PT_CHECK(tt && tt->actions.size() == 2);
+		if (!tt || tt->actions.size() != 2)
+			continue;
+		Lcg r{seed};
+		r.next();
+		const bool playerFirst = r.next() % 2 == 0;
+		(playerFirst ? even : odd) += 1;
+		PT_CHECK(tt->actions[0].battler == (playerFirst ? 0 : 1));
+		PT_CHECK(tie.rng.state == after(seed, 1 + 1 + 4 + 1 + 3 + (tt->actions[0].hit ? 4 : 2) + 1 + 3 +
+		                                          (tt->actions[1].hit ? 4 : 2) + 2 + 2 + 1));
+	}
+	PT_CHECK(even > 50 && odd > 50);
+	// A battle's start with equal speeds draws once more before the ability pass and once after.
+	BattleState started = begin(Kind::Wild, wild(0).battlers[0], wild(0).battlers[0], 0x310CFF19, true);
+	PT_CHECK(started.rng.state == after(0x310CFF19, 8));
+	PT_CHECK(begin(Kind::Wild, wild(0).battlers[0], wild(0).battlers[1], 0x310CFF19, true).rng.state ==
+	         after(0x310CFF19, 6));
+	// Refused: equal speeds with moves of different priority, an unmeasured effect, a forced slot without a move, a
+	// slot without PP, a finished battle.
+	BattleState tieQuick = wild(3);
+	tieQuick.battlers[1].speed = tieQuick.battlers[0].speed;
+	tieQuick.battlers[1].moves = {99, 0, 0, 0};
+	tieQuick.battlers[1].pp = {30, 0, 0, 0};
+	PT_CHECK(!step(tieQuick, {}, d));
 	BattleState eff = wild(3);
 	eff.battlers[0].moves[0] = 52;
 	PT_CHECK(!step(eff, {}, d));

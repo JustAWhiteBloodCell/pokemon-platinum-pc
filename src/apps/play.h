@@ -139,8 +139,8 @@ public:
 	[[nodiscard]] rom::Result<sim::battle::Turn> choose(const sim::wild::Choice &choice);
 	// Pins for a test (CLAUDE.md, Randomness): the field generator, the step counter, the seed of the next battle.
 	struct Pins {
-		std::optional<std::uint32_t> field, battleSeed;
-		std::optional<std::uint8_t> steps;
+		std::optional<std::uint32_t> field{}, battleSeed{};
+		std::optional<std::uint8_t> steps{};
 	};
 	void pin(const Pins &pins);
 	// The rules again from their folder; on an error the old rules stay.
