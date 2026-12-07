@@ -13,6 +13,17 @@ std::unexpected<Error> fail(std::string message) {
 	return std::unexpected(Error{std::move(message)});
 }
 
+// The trainer's members that could come in, for the AI's switch-out test: neither out nor fainted, in party order.
+void setReserves(battle::BattleState &b, std::span<const battle::Battler> party, std::uint8_t out, std::uint8_t down) {
+	b.reserves = 0;
+	b.reserveAbilities.fill(0);
+	for (std::size_t m = 0; m < party.size() && b.reserves < b.reserveAbilities.size(); ++m) {
+		if (m != out && (unsigned{down} >> m & 1u) == 0 && party[m].hp > 0) {
+			b.reserveAbilities[b.reserves++] = party[m].ability;
+		}
+	}
+}
+
 constexpr std::size_t speciesCount = 493;  // species.md
 constexpr std::size_t partyLimit = 6;
 
@@ -39,7 +50,7 @@ Result<battle::Battler> fighterOf(const battle::Battler &member, const World &wo
 }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'W', 'S'};
-constexpr std::uint32_t kVersion = 9;
+constexpr std::uint32_t kVersion = 10;
 
 void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes) {
 	for (int i = 0; i < bytes; ++i) {
@@ -240,10 +251,12 @@ Result<void> beginTrainer(State &state, const World &world, const TrainerStart &
 	next.battleSeed.reset();
 	next.battle = battle::begin(battle::Kind::Trainer, *player, party->front(), seed, false);
 	next.battle->aiFlags = trainer.aiFlags;
+	setReserves(*next.battle, *party, 0, 0);
 	next.fighting = *fighter;
 	next.participants = static_cast<std::uint8_t>(1u << *fighter);
 	next.trainer = start.enemy1;
 	next.enemyMember = 0;
+	next.enemyDown = 0;
 	next.last.reset();
 	state = std::move(next);
 	return {};
@@ -337,24 +350,38 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 			if (!party) {
 				return std::unexpected(party.error());
 			}
-			const std::size_t after = std::size_t{next.enemyMember} + 1;
-			if (after + 1 < party->size()) {
-				return fail(std::format("wild: trainer {} has {} Pokémon left; the AI's draws before its choice with "
-				                        "reserves (0x02223CA7) are not played (O44)",
-				                        next.trainer, party->size() - after));
+			next.enemyDown = static_cast<std::uint8_t>(next.enemyDown | 1u << next.enemyMember);
+			std::vector<battle::Battler> left;
+			std::vector<std::uint8_t> members;
+			for (std::size_t m = 0; m < party->size(); ++m) {
+				if ((unsigned{next.enemyDown} >> m & 1u) == 0) {
+					left.push_back((*party)[m]);
+					members.push_back(static_cast<std::uint8_t>(m));
+				}
 			}
-			if (after < party->size()) {
+			if (!left.empty()) {
 				// The fighter as its gains left it, the battle's stages kept (battle.md, Fainting).
 				auto fighter = fighterOf(next.party[next.fighting], world);
 				if (!fighter) {
 					return std::unexpected(fighter.error());
 				}
+				if (left.size() > 1 && fighter->level != b.battlers[0].level) {
+					return fail("wild: a trainer's choice of its next Pokémon after the player's rose a level is not "
+					            "measured (O44)");
+				}
+				auto picked = left.size() == 1 ? Result<std::size_t>{0} :
+				                                 battle::nextMember(left, b.battlers[1], b.battlers[0], world.battle);
+				if (!picked) {
+					return std::unexpected(picked.error());
+				}
+				const std::uint8_t after = members[*picked];
 				fighter->stages = b.battlers[0].stages;
 				b.battlers[0] = *fighter;
 				if (auto r = battle::sendIn(b, (*party)[after], 1); !r) {
 					return std::unexpected(r.error());
 				}
-				next.enemyMember = static_cast<std::uint8_t>(after);
+				setReserves(b, *party, after, next.enemyDown);
+				next.enemyMember = after;
 				next.participants = static_cast<std::uint8_t>(1u << next.fighting);
 				next.battle = std::move(b);
 				state = std::move(next);
@@ -375,6 +402,7 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 	next.battle.reset();
 	next.trainer = 0;
 	next.enemyMember = 0;
+	next.enemyDown = 0;
 	next.participants = 0;
 	state = std::move(next);
 	return turn;
@@ -428,6 +456,7 @@ std::vector<std::uint8_t> save(const State &s) {
 	put(out, s.badges, 1);
 	put(out, s.respawn, 2);
 	put(out, s.enemyMember, 1);
+	put(out, s.enemyDown, 1);
 	for (const auto &pocket : s.bag) {
 		put(out, pocket.size(), 2);
 		for (const formats::ItemSlot &slot : pocket) {
@@ -488,6 +517,7 @@ Result<State> load(std::span<const std::uint8_t> bytes) {
 	s.badges = static_cast<std::uint8_t>(r.get(1));
 	s.respawn = static_cast<std::uint16_t>(r.get(2));
 	s.enemyMember = static_cast<std::uint8_t>(r.get(1));
+	s.enemyDown = static_cast<std::uint8_t>(r.get(1));
 	for (std::size_t p = 0; p < formats::pocketCount && !r.cut; ++p) {
 		const auto slots = r.get(2);
 		if (slots > formats::pocketSlots[p]) {

@@ -59,6 +59,10 @@ struct BattleState {
 	bool criticals = true;
 	std::uint32_t turns = 0;
 	std::uint8_t escapes = 0;  // tries to run that reached the draw (battle.md, Running)
+	// The enemy trainer's members that could come in, the one out not counted, and their abilities in party order:
+	// the switch-out test reads them (battle.md, The trainer's switch-out test).
+	std::uint8_t reserves = 0;
+	std::array<std::uint8_t, 5> reserveAbilities{};
 	bool over = false;  // a battler fainted or the player ran; after a faint the game's draws are not known
 	bool ran = false;
 	bool operator==(const BattleState &) const = default;

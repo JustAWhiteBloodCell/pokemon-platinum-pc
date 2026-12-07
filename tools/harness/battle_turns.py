@@ -28,7 +28,8 @@ from nds import ROOT, Nds, lcg_draws  # noqa: E402
 
 WORK = ROOT / ".harness" / "work"
 HERE = Path(__file__).resolve().parent
-CHOICE_LRS = {0x02260E1B, 0x0221FC97}   # the first draw of a wild and of a trainer choice (battle.md)
+# The draws that open a choice: a wild one's, a trainer's, and the trainer's switch-out test before it (battle.md).
+CHOICE_LRS = {0x02260E1B, 0x0221FC97, 0x02223CA7, 0x02223BC1, 0x02223DD3}
 CRIT_LR = 0x0225AF91
 FLAGS_STORED = 0x0221FCDA             # the instruction after the trainer choice stores its flags word
 AI_FLAGS_AT = (BATTLE_RNG - 0x2448 + 0x30, 0x360)   # pointer to the AI's work area, and the flags word in it
@@ -91,15 +92,23 @@ CASES = {
 	   switch="enemy") for k in range(6)},
 }
 NEXT = {(1, HP): u16(1), (1, LEVEL): bytes([2]), **{(0, f): u16(200) for f in (HP, MAX_HP)}}
-# The trainer's choice of its next Pokémon (battle.md, The trainer's next Pokémon), against the player's Turtwig: none
-# of the three has a super-effective move, so the damage picks Squirtle's Mega Punch. With Pidgey's Peck picked by
-# type, the AI draws twice more before its next choice, which the engine does not play yet (Not known).
+# The trainer's choice of its next Pokémon (battle.md, The trainer's next Pokémon), against the player's Turtwig: by
+# damage (none has a super-effective move: Squirtle's Mega Punch), by type (Pidgey's Peck), and the first of two
+# Pidgeys on a tie. With Pidgey out and reserves left, the switch-out test draws before each choice (battle.md, The
+# trainer's switch-out test).
 RESERVES = {
 	"damage": ((19, (33,)), (4, (10,)), (7, (5,))),
+	"type": ((4, (10,)), (19, (33,)), (16, (64, 33))),
+	"tie": ((16, (64, 33)), (16, (64,)), (19, (33,))),
 }
 CASES.update({f"trainer-pick-{kind}{k}": Case(TRAINER, (0x7A000000 + 0x1F3B5D7 * (3 * k + i)) & 0xFFFFFFFF, None, 5, NEXT,
                                               switch="enemy", reserves=r)
               for i, (kind, r) in enumerate(RESERVES.items()) for k in range(2)})
+# A lead with a super-effective move (Peck against the grass Turtwig) and one reserve: the switch-out test draws from
+# the first turn.
+CASES.update({f"trainer-lead-peck{k}": Case(TRAINER, (0x3C000000 + 0x2D4F1A3 * k) & 0xFFFFFFFF, None, 6,
+                                             {(1, 0x0C): u16(64), (1, LEVEL): bytes([2]), **{(0, f): u16(200) for f in (HP, MAX_HP)}},
+                                             switch="enemy", reserves=((16, (64, 33)),)) for k in range(3)})
 # The trainer's party in RAM (two copies; the count is the word before each), in battle-jit.dst.
 TRAINER_PARTIES = (0x022A94D4, 0x022C9FF8)
 ENTRY = 236

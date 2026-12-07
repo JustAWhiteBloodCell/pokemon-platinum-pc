@@ -209,6 +209,50 @@ void choices() {
 	PT_CHECK(!chooseEnemy(s, d));
 }
 
+// The trainer's switch-out test before its choice (battle.md, The trainer's switch-out test): with a reserve and a
+// super-effective move, a draw % 3 and then a draw % 10 per such move until one is not 0; it ends in a stay.
+void switchOut() {
+	const Data d = data();
+	for (std::uint32_t seed = 0; seed < 64; ++seed) {
+		BattleState s = wild(seed * 0x9E3779B9u);
+		s.kind = Kind::Trainer;
+		s.battlers[0].types = {6, 6};  // Normal is super effective
+		s.battlers[1].moves = {10, 43, 33, 45};
+		s.battlers[1].pp = {30, 30, 30, 30};
+		BattleState with = s;
+		with.reserves = 1;
+		with.reserveAbilities[0] = 66;
+		Lcg r{s.rng.state};
+		r.next();
+		for (int m = 0; m < 4 && r.next() % 10 == 0; ++m) {
+		}
+		s.rng = r;
+		auto want = chooseEnemy(s, d);
+		auto got = chooseEnemy(with, d);
+		PT_CHECK(want && got && *got == *want && with.rng.state == s.rng.state);
+	}
+	// No super-effective move: no draw.
+	BattleState s = wild(5);
+	s.kind = Kind::Trainer;
+	s.battlers[1].moves = {10, 43, 33, 45};
+	s.battlers[1].pp = {30, 30, 30, 30};
+	BattleState none = s;
+	none.reserves = 2;
+	PT_CHECK(chooseEnemy(s, d) && chooseEnemy(none, d) && none.rng.state == s.rng.state);
+	// Refused: a reserve that absorbs (reached without a super-effective move), the player's Shadow Tag, and Natural Cure.
+	BattleState absorbs = none;
+	absorbs.reserveAbilities[1] = 11;
+	PT_CHECK(!chooseEnemy(absorbs, d));
+	BattleState trapped = none;
+	trapped.battlers[0].ability = 23;
+	PT_CHECK(!chooseEnemy(trapped, d));
+	BattleState cured = none;
+	cured.battlers[1].ability = 30;
+	PT_CHECK(!chooseEnemy(cured, d));
+	auto back = load(save(absorbs));
+	PT_CHECK(back && back->reserves == 2 && back->reserveAbilities[1] == 11);
+}
+
 void turns() {
 	const Data d = data();
 	// Wild, two damaging moves: 1 choice + 4 + (crit, random, accuracy, 4) twice + 2 = 21 draws.
@@ -708,6 +752,25 @@ void gamesTurns() {
 	for (const Recorded &r : readTurns(turnsPath)) {
 		BattleState s = r.start;
 		bool enemySent = false;  // the trainer has one more
+		// Each reserve: the member's copy with its species, types and moves (battle_turns.py). The ability stays the
+		// copied entry's, as the game's battler shows.
+		std::vector<Battler> reserves;
+		for (const Recorded::Reserve &v : r.reserves) {
+			Battler b = *r.member;
+			b.species = v.species;
+			b.types = d->species[v.species].types;
+			b.moves = v.moves;
+			reserves.push_back(b);
+		}
+		if (r.action == "enemy" && r.member && reserves.empty())
+			reserves.push_back(*r.member);
+		auto setReserves = [&] {
+			s.reserves = static_cast<std::uint8_t>(reserves.size());
+			s.reserveAbilities.fill(0);
+			for (std::size_t i = 0; i < reserves.size(); ++i)
+				s.reserveAbilities[i] = reserves[i].ability;
+		};
+		setReserves();
 		for (std::size_t k = 0; k < r.turns.size(); ++k) {
 			const auto &want = r.turns[k];
 			std::optional<Battler> switchTo;
@@ -718,21 +781,12 @@ void gamesTurns() {
 			faints += t && s.over && !s.ran;
 			if (t && r.action == "enemy" && r.member && !enemySent && s.over && s.battlers[1].hp == 0 && s.battlers[0].hp > 0) {
 				enemySent = true;
-				// Each reserve: the member's copy with its species, types and moves (battle_turns.py). The ability stays
-				// the copied entry's, as the game's battler shows.
-				std::vector<Battler> reserves;
-				for (const Recorded::Reserve &v : r.reserves) {
-					Battler b = *r.member;
-					b.species = v.species;
-					b.types = d->species[v.species].types;
-					b.moves = v.moves;
-					reserves.push_back(b);
-				}
-				if (reserves.empty())
-					reserves.push_back(*r.member);
 				auto pick = nextMember(reserves, s.battlers[1], s.battlers[0], *d);
 				PT_CHECK(pick.has_value());
-				PT_CHECK(sendIn(s, reserves[pick.value_or(0)], 1).has_value());
+				const std::size_t chosen = pick.value_or(0);
+				PT_CHECK(sendIn(s, reserves[chosen], 1).has_value());
+				reserves.erase(reserves.begin() + static_cast<std::ptrdiff_t>(chosen));
+				setReserves();
 				++sentIn;
 			}
 			if (t && r.action == "faint" && r.member && s.over && s.battlers[0].hp == 0 && s.battlers[1].hp > 0) {
@@ -1018,6 +1072,7 @@ void gamesNextMembers() {
 int main() {
 	generator();
 	nextMembers();
+	switchOut();
 	gamesNextMembers();
 	damageAndStages();
 	choices();

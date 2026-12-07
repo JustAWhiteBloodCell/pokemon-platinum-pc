@@ -303,10 +303,10 @@ void trainers() {
 	PT_CHECK(!s.battle && s.last == wild::Outcome::Won && s.trainer == 0);
 	PT_CHECK(prize == 25u * 4 * 3 && s.money == 999999);  // the class's rate × 4 × level 3, money stops at 999,999
 	// A trainer with a second Pokémon: when the first faints, the experience is given and the second comes in; the
-	// battle is won when it faints too. A trainer with three is refused at the first faint: the AI's draws with
-	// reserves left are not played.
+	// battle is won when it faints too.
 	wild::State two = walker(1);
 	PT_CHECK(wild::beginTrainer(two, w, {.enemy1 = 2}));
+	PT_CHECK(two.battle && two.battle->reserves == 1);
 	const std::uint32_t exp0 = two.party[0].experience;
 	bool second = false;
 	for (int i = 0; i < 40 && two.battle; ++i) {
@@ -314,23 +314,23 @@ void trainers() {
 		if (two.battle && two.enemyMember == 1 && !second) {
 			second = true;
 			PT_CHECK(two.battle->battlers[1].hp == two.battle->battlers[1].maxHp && two.party[0].experience > exp0);
+			PT_CHECK(two.enemyDown == 1 && two.battle->reserves == 0);
 			auto back = wild::load(wild::save(two));
 			PT_CHECK(back && *back == two);
 		}
 	}
-	PT_CHECK(second && !two.battle && two.last == wild::Outcome::Won && two.enemyMember == 0);
+	PT_CHECK(second && !two.battle && two.last == wild::Outcome::Won && two.enemyMember == 0 && two.enemyDown == 0);
+	// Three: each next one is picked by battle::nextMember from those left, and all three faint before the win.
 	w.battle.parties[2] = {m, m, m};
 	wild::State three = walker(1);
 	PT_CHECK(wild::beginTrainer(three, w, {.enemy1 = 2}));
-	bool refused = false;
-	for (int i = 0; i < 20 && three.battle && !refused; ++i) {
-		const wild::State was = three;
-		if (!wild::choose(three, w, {})) {
-			PT_CHECK(three == was);
-			refused = true;
-		}
+	PT_CHECK(three.battle && three.battle->reserves == 2);
+	std::uint8_t seen = 0;
+	for (int i = 0; i < 60 && three.battle; ++i) {
+		PT_CHECK(wild::choose(three, w, {}));
+		seen = static_cast<std::uint8_t>(seen | three.enemyDown);
 	}
-	PT_CHECK(refused && three.battle.has_value());
+	PT_CHECK(!three.battle && three.last == wild::Outcome::Won && seen == 3);
 }
 
 // Where a loss wakes the player, and entering a zone that changes it.
