@@ -1,0 +1,73 @@
+# Field moves' pictures
+
+What the game draws for a field move: command 197's cut-in, 670's break and the surfing player. The commands
+themselves are in [game-scripts.md](game-scripts.md) (Commands 154, 214 and 197; Command 670) and surfing's movement
+in [field-movement.md](field-movement.md). The engine's drawing is in [design/field-moves.md](../design/field-moves.md).
+
+Where the code is came from the explainer session (rule 2), `likely` until a harness run below checks it.
+
+## Cut-in
+
+`tools/harness/cutin_check.py` runs `197 0` with Turtwig and Piplup given, from the house state, and checks the rows
+marked `confirmed`. Frame 1 is the frame after 197's; the cry comes at frame 73 and the script goes on at 122
+(game-scripts.md).
+
+| What | Where and how |
+|---|---|
+| Archive | `data/field_cutin.narc` (id 97). Member 0 the band's tiles, 1 its screen, 2 its colours; 13-15 the boy's figure (tiles, cells, animations) in the colours of member 3, 16-18 the girl's; 10-12 the streaks, in member 3's colours (`confirmed` by the pictures but for the girl's) |
+| Step routine | 0x02244004, its work in r1; the work's state at +0, the window at +0x44 (x1), +0x48 (x2), +0x4C (y1), +0x50 (y2), fx32; the Pokémon's sprite at +0x1E8, its position the sprite's first three words (`confirmed`) |
+| Pace | The steps run on odd frames from frame 5, one every second frame (`confirmed`) |
+| Pokémon | Its battle front picture, 80 x 80, centred at (x, 96) (`confirmed` by the pictures, Turtwig) |
+
+The steps (`confirmed`: each state's first frame and the window and the Pokémon's x at 21 frames):
+
+1. Frames 1-4: the pictures load; the window is empty.
+2. Frame 5: the window is x 254-255, y 95-97. Each step after, x1 goes 64 left, until it is 0 at frame 13.
+3. The band opens: each step y1 goes up and y2 down by s, s starting at 2 and growing by 2 (at most 32), until
+   y1 is 56 and y2 136 at frame 25.
+4. Fifteen steps of waiting.
+5. Frame 55: the Pokémon, at x 296, goes 64 left each step; when it is at 160 or less it is put at 192 (frame 61).
+6. Each step the speed halves and the Pokémon moves by it (160, 144, 136, 132, 130); when the halved speed would be
+   -1 the Pokémon is at 128 (frame 73).
+7. Eight steps of waiting.
+8. Frame 89: the Pokémon leaves left, its speed -1 doubling each step up to -64, until x is -40 or less (frame 103).
+9. The band closes: y1 down and y2 up by s, s starting at 1 and growing by 4, to 88 and 104 at frame 113.
+10. Frames 113-117: the sprites go, then the window; the state is 13 at 117.
+
+The screen shows a step a frame after it runs: the picture after frame N + 1 shows the state of frame N
+(`confirmed` by the pictures).
+
+What the window shows, over a black backdrop: layer 3 (the band, its screen at scroll 0 in the colours of member 2),
+then the sprites, in this order (`confirmed`: the engine's pictures, drawn this way, are the game's at every second
+frame from 20 to 120, 0 pixels differing at 5 bits, for the boy and Turtwig):
+
+- the streaks of sequence 0;
+- the figure at (128, 96), sequence 6 of its animations (cells 6, 7, 8, 9, two animation frames each, then still).
+  The animation runs a frame each step from frame 25, when the band is open; before that it shows cell 6;
+- the Pokémon;
+- the streaks of sequence 1.
+
+The streaks are a table of 13 entries of 20 bytes in overlay 6 at 0x0224936C: x, y and speed (fx32), a priority and
+a sequence of member 12 (the explainer's reading; the table's values give the pictures above). Each entry makes two
+streaks, at x and x + 256. From frame 7 each step moves them right by their speed (16 for sequence 0, 24 for
+sequence 1), x wrapping at 512; a streak past the right edge is not seen at the left (`confirmed` by the pictures
+and by the sprite memory at 0x07000000).
+
+A streak shows while its y - 2 and y + 2 lie within y1..y2 of the window a step before; the figure, while 88 and 104
+do. From the step that starts closing the band, these rows stay as they were (`confirmed` by the pictures). The
+window and all sprites are gone from the screen at frame 113, when the band has closed to rows 88-104.
+
+The girl's figure is members 16-18 in the colours of member 4 (the explainer's reading, `likely`; not compared).
+
+## Break (670)
+
+By the explainer's reading (`likely`, not run): `graphic/hiden_effect.narc` (id 141). Cut: model member 3 with
+animations 0-2, sound 1611; Rock Smash and kind 2: model 8 with animations 4-7, sound 1610. The model stands at the
+centre of the tile the player faces, at the player's height, until its longest animation ends; V is set about two
+frames later.
+
+## Surfing
+
+By the explainer's reading (`likely`, not run): the player's look is 178 for the boy and 179 for the girl. The
+Pokémon under the player is a field-effect model (resource 0x21), placed from the player's position with an offset,
+and both bob together between 1 and 4 units in steps of 0.25, a period of 24 frames.

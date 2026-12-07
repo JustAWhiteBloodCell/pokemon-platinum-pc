@@ -67,6 +67,7 @@
 #include "apps/starter_screen.h"
 #include "apps/play.h"
 #include "apps/shop_screen.h"
+#include "apps/cut_in.h"
 #include "apps/intro_screen.h"
 #include "apps/naming_screen.h"
 #include "apps/title_screen.h"
@@ -730,10 +731,15 @@ int main(int argc, char **argv) {
 	if (!shop) {
 		return fail(shop.error().message);
 	}
+	auto cutIn = apps::CutInPlay::create(*image, tree);
+	if (!cutIn) {
+		return fail(cutIn.error().message);
+	}
 	const auto makeDrawing = [&]() -> rom::Result<void> {
 		battle->forget();
 		menus->forget();
 		shop->forget();
+		cutIn->forget();
 		drawing.reset();
 		starterDrawing.reset();
 		renderer.reset();
@@ -781,8 +787,21 @@ int main(int argc, char **argv) {
 		if (!overlays) {
 			return std::unexpected(overlays.error());
 		}
+		const std::optional<script::CutIn> &shown = g.scripts().cutIn;
+		const auto &party = g.wild().party;
+		const bool female = shown && shown->slot < party.size() &&
+							apps::isFemale(party[shown->slot], battle->data()).value_or(false);
+		auto band = cutIn->overlay(*renderer, shown, g.scripts().gender == 1, female);
+		if (!band) {
+			return std::unexpected(band.error());
+		}
+		std::vector<apps::PlayDrawing::Overlay> all;
+		if (*band) {
+			all.push_back(**band);
+		}
+		all.insert(all.end(), overlays->begin(), overlays->end());
 		return drawing->at(g.state(), kAspect, apps::FieldMenus::boardShown(g.scripts(), g.box()) ? apps::MessageBox{} : g.box(),
-						   *overlays);
+						   all);
 	};
 	// Audio runs at 1x on the device's clock whatever the speed: it reads the cues the steps leave and never holds a
 	// step (play-audio.md, Speed).
@@ -991,6 +1010,7 @@ int main(int argc, char **argv) {
 		battle->pictureEnded();
 		menus->pictureEnded();
 		shop->pictureEnded();
+		cutIn->pictureEnded();
 		const sim::FieldState &s = (*game)->state();
 		window->setTitle("pokemon-platinum-pc  zone " + std::to_string(s.zone) + "  " + std::to_string(s.x) + "," +
 							std::to_string(s.z) + "  " + std::to_string(pacer.speed()) + "x  " +
