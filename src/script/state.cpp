@@ -426,8 +426,8 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	board.picture = static_cast<std::uint16_t>(r.get(2));
 	board.request = static_cast<std::uint8_t>(r.get(1));
 	board.frames = static_cast<std::uint8_t>(r.get(1));
-	if (built > 1 || (built == 0 && board != Board{}) || board.style > 2 || (board.request != 0 && board.request != 2 &&
-		board.request != 3) || board.frames > boardFrames) {
+	if (built > 1 || (built == 0 && board != Board{}) || board.style > 3 || (board.request != 0 && board.request != 1 &&
+		board.request != 2 && board.request != 3) || board.frames > boardFrames) {
 		return fail("the script state has a bad signboard");
 	}
 	if (built == 1) {

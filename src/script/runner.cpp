@@ -229,7 +229,8 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 			left -= std::min(left, updates);
 		}
 	}
-	if (state.board && state.board->request != 0 && ++state.board->frames >= boardFrames) {
+	if (state.board && state.board->request != 0 &&
+		++state.board->frames >= (state.board->request == 1 ? 1 : boardFrames)) {
 		state.board->request = 0;
 		state.board->frames = 0;
 	}

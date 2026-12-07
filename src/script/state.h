@@ -53,11 +53,11 @@ enum class Until : std::uint8_t {
 struct Board {
 	std::uint8_t style = 0;
 	std::uint16_t picture = 0;
-	std::uint8_t request = 0;  // 0 none, 2 close, 3 open (4, remove, is served at once)
+	std::uint8_t request = 0;  // 0 none, 1 build (55), 2 close, 3 open (4, remove, is served at once)
 	std::uint8_t frames = 0;  // frames since the request was posted
 	bool operator==(const Board &) const = default;
 };
-// Frames the game takes to serve a close or open request.
+// Frames the game takes to serve a close or open request; a build is served at the next step.
 inline constexpr std::uint8_t boardFrames = 6;
 
 // A screen fade (command 188; game-scripts.md, Command 188): both screens to the colour or back from it, in `steps`

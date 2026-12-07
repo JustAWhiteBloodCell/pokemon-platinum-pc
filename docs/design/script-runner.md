@@ -25,7 +25,8 @@ field state:
 - **Trainer music**: the trainer whose encounter music 234 asked for last (`trainerMusic`).
 - **The message window is open** (`windowOpen`): 44, 51 and 230 open it, 52 closes it.
 - **A signboard** (`board`): its style, picture and posted request, and the frames since it was posted. The runner
-  serves a close or open request `boardFrames` (6) steps after it is posted, at the start of a step.
+  serves a close or open request `boardFrames` (6) steps after it is posted, and 55's build request at the next
+  step, at the start of a step.
 - **Settle the person talked to** (`settleTalker`): asked by 523, for the field to make and clear.
 - **Turn the player** (`turnPlayer`, 0 up, 1 down, 2 left, 3 right): asked by 58 and 59 when the player leaves a sign
   with a direction, for the field to make and clear. Play does not give the keys yet (O48).
@@ -75,7 +76,7 @@ world stays in Lua until the world it drives is C++.
 
 ## Coverage
 
-The meanings in C++ today: commands 2, 17, 18, 22, 26-32, 34, 35-42, 44, 48, 49, 52, 73, 75, 76, 77, 78, 79, 96, 97, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 56, 3, 53, 57, 58, 59, 62, 105, 188, 189, 203, 204, 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 334, 347, 410, 445, 461, 513, 523, 566, 568, 571, 672, 674, 20, 21, 94, 95, 685, 813 and 824. Command 73 asks for a sound: the
+The meanings in C++ today: commands 2, 17, 18, 22, 26-32, 34, 35-42, 44, 48, 49, 52, 73, 75, 76, 77, 78, 79, 96, 97, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 55, 56, 3, 53, 57, 58, 59, 62, 105, 188, 189, 203, 204, 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 334, 347, 410, 445, 461, 513, 523, 566, 568, 571, 672, 674, 20, 21, 94, 95, 685, 813 and 824. Command 73 asks for a sound: the
 number goes to `ScriptState::sounds`, saved with the state, for whoever plays sounds to take each frame. Command 44
 sets `ScriptState::message` to message *n* of the context's bank and waits until the message is out; 48 and 49 wait for a
 press of A or B; 52 closes the box (clears the message) and goes on. 96 sets `held` and waits until no one is mid-step (the
@@ -93,7 +94,7 @@ or more into a variable, and fails where no party is given; 229, 672 and 239 set
 and 237 put whether `battleResult` is not 2 or 3, and not 1 or 4, into a variable; 51 opens the window; 230 asks
 `Input::trainerText` for the entry of the trainers' bank (0x269) holding the trainer's line of that kind
 (`formats::trainerLine` reads the tables), shows it as 44 does and waits, and fails for a trainer without such a line
-(O45); 523 sets `settleTalker`, and the field gives the person talked to the movement code 14 + their facing; 54 builds `board` and shows its message as 44 does; 56 posts a
+(O45); 523 sets `settleTalker`, and the field gives the person talked to the movement code 14 + their facing; 54 builds `board` and shows its message as 44 does; 55 builds it with no message and posts a build (1); 56 posts a
 request (4 removes the board and its message); 57 waits (`Until::Board`) while one is posted, and goes on at once
 when none is; 59 waits (`Until::Leave`) and 58 shows a page as 44 does and waits (`Until::Page`), keeping the variable
 in the context's `answer`, until the input's keys or the page being out give the answer, which the runner writes;

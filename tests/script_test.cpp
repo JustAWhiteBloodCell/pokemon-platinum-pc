@@ -30,12 +30,12 @@ constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 1
 						bufferRivalName = 206, getDoubleTrainer = 233, move = 94, waitMoves = 95,
 						trainerMusic = 234, canFightDouble = 238,
 						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, notLost = 236, notWonOrRan = 237,
-						showBoard = 54, boardRequest = 56, waitBoard = 57, boardPage = 58, leaveSign = 59, yesNo = 62,
+						showBoard = 54, buildBoard = 55, boardRequest = 56, waitBoard = 57, boardPage = 58, leaveSign = 59, yesNo = 62,
 						settleTalker = 523,
 						openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232,
 						waitSound = 75, waitCry = 77, playJingle = 78, waitJingle = 79;
 // A command with no meaning yet (3 operand bytes).
-constexpr std::uint16_t unknown = 55;
+constexpr std::uint16_t unknown = 557;  // 3 operand bytes, no meaning yet
 
 // A script file under construction: entries first, then commands, with labels patched once known.
 struct Builder {
@@ -580,6 +580,25 @@ void flow() {
 		bb.op(cmd::end);
 		script::ScriptState e;
 		PT_CHECK(!runAll(e, bb.done()));
+	}
+	// 55 builds a board with no message, its build request served at the next step, where 57 lets the script on
+	// (tools/harness/script_board55.py); a style past 3 stops.
+	{
+		Builder b5(1);
+		b5.entry(0);
+		b5.op(buildBoard).u8(2).u16(0x8004).op(waitBoard).op(setNumber).u16(0x8005).u16(1).op(cmd::end);
+		const Blob b5f = b5.done();
+		script::ScriptState s5;
+		PT_CHECK(script::start(s5, one(b5f), {0, 0, 0}) && script::step(s5, commands, one(b5f)));
+		PT_CHECK((s5.board == script::Board{2, 0x8004, 1, 0}) && !s5.message && s5.contexts.size() == 1);
+		PT_CHECK(script::load(script::save(s5)) == s5);
+		PT_CHECK(script::step(s5, commands, one(b5f)) && s5.contexts.empty() && s5.board && s5.board->request == 0);
+		PT_CHECK(script::variable(s5, 0x8005) == 1);
+		Builder b3(1);
+		b3.entry(0);
+		b3.op(buildBoard).u8(4).u16(0).op(cmd::end);
+		script::ScriptState e;
+		PT_CHECK(!runAll(e, b3.done()));
 	}
 	Builder nb(1);
 	nb.entry(0);

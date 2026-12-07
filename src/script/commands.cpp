@@ -37,6 +37,7 @@ inline constexpr std::uint16_t trainerMusic = 234, canFightDouble = 238;
 inline constexpr std::uint16_t trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672;
 inline constexpr std::uint16_t notLost = 236, notWonOrRan = 237;
 inline constexpr std::uint16_t settleTalker = 523;
+inline constexpr std::uint16_t buildBoard = 55;
 inline constexpr std::uint16_t showBoard = 54, boardRequest = 56, waitBoard = 57, boardPage = 58, leaveSign = 59, yesNo = 62;
 inline constexpr std::uint16_t openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232;
 inline constexpr std::uint16_t move = 94;
@@ -959,6 +960,19 @@ Commands Commands::engine() {
 		m.state().message = Message{m.context().messages, *index};
 		m.context().until = Until::MessageOut;
 		return Flow::Yield;
+	});
+	// 55: a board with no message, posted as request 1 (game-scripts.md, Signboards).
+	c.set(id::buildBoard, [](Machine &m) -> Result<Flow> {
+		auto style = m.u8();
+		auto picture = style.and_then([&](std::uint8_t) { return m.u16(); });
+		if (!picture) {
+			return std::unexpected(picture.error());
+		}
+		if (*style > 3) {
+			return fail(std::format("55: signboard style {} is not one the scripts use", *style));
+		}
+		m.state().board = Board{*style, *picture, 1, 0};
+		return Flow::Continue;
 	});
 	c.set(id::boardRequest, [](Machine &m) -> Result<Flow> {
 		auto request = m.u8();

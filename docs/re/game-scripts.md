@@ -221,11 +221,11 @@ pointer, `likely`, not run).
 `tests/gamescript_test.cpp` builds files in the test. With `PT_ROM` set, it also walks every command file of the ROM.
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
-Variables and flags, and 34, 20, 21, 44, 48, 49, 52, 75, 76, 77, 78, 79, 94, 95, 96, 97, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 56, 3, 53, 57, 58, 59, 62, 105, 188, 189, 203, 204,
+Variables and flags, and 34, 20, 21, 44, 48, 49, 52, 75, 76, 77, 78, 79, 94, 95, 96, 97, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 55, 56, 3, 53, 57, 58, 59, 62, 105, 188, 189, 203, 204,
 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 334, 347, 410, 445, 461, 513, 523, 566, 568, 571, 672, 674, 685, 813 and 824. Run from a fresh state
 for up to 64 frames, with each movement counted done at once, each sound, fade, count down (3) and healing machine (571) over at once, each battle won at once, A pressed each step (so YES
-at every 62), no Pokémon in the party, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 2,804 end,
-856 stop at a command with no meaning yet (206 different commands), 1 at a 56 with no board, 394 at a
+at every 62), no Pokémon in the party, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 2,829 end,
+831 stop at a command with no meaning yet (205 different commands), 1 at a 56 with no board, 394 at a
 230 whose trainer has no line of that kind (the pass starts the trainers' shared routine with every trainer's number;
 trainers without such a line have scripts of their own, `guess`), 15 at movement actions 74, 71, 70, 67, 64 and 41, 1 at a 94 on object 0xF2, 1 at a 233 whose number names a trainer
 past the archive (event number 3927), 4 at a 568 of kind 6 or 9 (O60), and 3 still run. The commands that stop the most entries:
@@ -233,7 +233,6 @@ past the archive (event number 3927), 4 at a 568 of kind 6 or 9 (O60), and 3 sti
 | Command | Entries stopped |
 |---|---|
 | 391 | 30 |
-| 55 | 25 |
 | 64 | 23 |
 | 328, 390 | 22 |
 | 65, 812 | 21 |
@@ -369,18 +368,19 @@ prints. A trainer with no pair of that kind gets an empty string, and the script
 (37 characters: 144), which is not explained (O45). 836 of the 928 trainers have pairs; 516 have kind 0 (the most
 common kinds are 1, 0, 2 and 17).
 
-**Signboards: commands 54, 56 and 57** (`confirmed` by `script_commands.py`: 54, 56 with requests and 57 written after
+**Signboards: commands 54-57** (`confirmed` by `script_commands.py`, and 55 by `script_board55.py`: 54, 55, 56 with requests and 57 written after
 the mother's 73, then a cry; the routine at 0x021E1B40, which 56 calls, is given the board, whose bytes +0x10-0x13 are
 read each frame):
 
 | Id | Operands | Does |
 |---|---|---|
 | 54 | u8 message, u8 style, u16 picture, u16 (a variable in every use; read, effect not seen) | Builds the board: +0x13 gets bit 7 and +0x12 the style (0, 1, 2 tried). Then waits while the message prints: 56 runs 1, 8 or 12 frames later for her messages 11, 3 and 0 |
+| 55 | u8 style, u16 picture (as it stands, not looked up) | Builds the board with no message and posts request 1: by the end of its frame +0x10 holds the picture, +0x12 the style and +0x13 0x80, the request served in the same frame. Goes on at once; a 57 after it lets the script on one frame later. Styles 0, 2 and 3 tried; the ROM's 55s all use 3. That style 0-1 gives a narrow window and others a wide one, drawn on layer 3 from archive file 0x2A3, is the explainer's reading (`likely`) |
 | 56 | u8 request | Posts the request in +0x13's low bits. 3 (open) and 2 (close) are served 6 frames after they are posted: the bits go back to 0. 4 (remove) is served at once and +0x13 becomes 0 |
 | 57 | none | Waits until the request is served. Marked served as 57 starts, the script goes on in the same frame; kept posted, it does not go on in 80 frames. After a serve the script goes on 4 frames later |
 
-The ROM uses the styles 0-2 and the requests 2-4. What the picture shows (0, the explainer says, is the person's
-own) and how the board looks are not read here. 55 (26 uses) and 60 are not run.
+The ROM uses the styles 0-2 with 54, 3 with 55, and the requests 2-4. What the picture shows (0, the explainer says, is the person's
+own) and how the board looks are not read here. 60 is not run.
 
 **Commands 58 and 59** (`confirmed` by `script_commands.py`: a sign built and opened with 54, 56 3 and 57, then 59 or
 58 writing a saved variable, then a cry, after the mother's 73; a key held for 2 frames during the wait):
