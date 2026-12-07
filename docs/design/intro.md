@@ -1,15 +1,23 @@
 # Intro
 
 The screens between NEW GAME and the bedroom, drawn from the player's ROM. The game's behaviour is in
-[re/intro.md](../re/intro.md). The engine has the naming screen: `src/apps/naming_screen.*`. Rowan's talk and the
-choice of look are not drawn yet (O82).
+[re/intro.md](../re/intro.md). Rowan's talk is `src/apps/intro_screen.*`; the naming screen, which the talk opens
+for the player and the rival, is `src/apps/naming_screen.*`.
 
 ## In play
 
-NEW GAME on the main menu runs the naming screen for the player, then for the rival, and starts the new game with
-those names ([new-game.md](../re/new-game.md)); the look is the boy's unless `--girl` is given. `--name` (with
-`--rival`) skips both screens, and a new game without a window needs it. The frames the screens ran are added to the
-title's for the new game's frame counters.
+NEW GAME on the main menu runs Rowan's talk, with the naming screens inside it, and starts the new game with the
+chosen look and names ([new-game.md](../re/new-game.md)). `--name` (with `--rival` and `--girl`) skips the talk, and a
+new game without a window needs it. The frames the talk ran are added to the title's for the new game's frame
+counters. CONTINUE takes the look from the save's gender unless `--look` is given.
+
+## Rowan's talk
+
+The talk is a list of steps in the game's order (re/intro.md, Talk): lines of bank 389, the info menu, the ball, the
+choice of look, the YES/NO menus, the player's naming screen and the rival menu. Confirm turns a page; Cancel on a
+YES/NO is NO. The ball, a touch in the game, takes Confirm ([controls.md](controls.md)). In the choice of look Left
+and Right move between the boy and the girl. Our picture is the game's top screen: the background, the figures, the
+field's message box with the names in its buffers, and the menus at the top left; the bottom screen is not shown.
 
 ## Our screen
 
@@ -34,15 +42,25 @@ keys), and the test (`tests/naming_screen_test.cpp`) steps the sequences the har
 
 ## Checked
 
+- The talk: `tools/harness/intro_talk.py ROM ENGINE_DIR` checks the line order and the end, and compares the game's
+  top screen with the pictures `tests/intro_test.cpp` writes (`PT_INTRO_PICTURES=DIR`) at four points: line 0, the
+  info menu, the rival menu and the rival's YES/NO. 0 pixels differ at 5 bits a colour, but for the two sprites at the
+  box's right end and line 0's next-page arrow. `intro_test` walks the whole talk with adventure info, NO, a cleared
+  name and a given and a typed rival name.
+
 - The prompt box: `tools/harness/intro_naming.py ROM ENGINE_BOX` with `pt_play --message 422,0,0 --picture
   ENGINE_BOX` finds 0 pixels that differ from the game's top screen but for two small sprites at the box's right end,
   which the engine does not draw. `naming_screen_test` checks that the screen's bottom rows are that picture.
 - The keys: the test reads them from the ROM and checks the capitals, small letters and digits; the harness checker
   finds each page's rows in the game's live grid.
-- Not checked: the windowed flow from NEW GAME through both screens into the bedroom, and typing through SDL's text
-  input, by hand or by a run.
+- Not checked: the windowed flow from NEW GAME through the talk into the bedroom, and typing through SDL's text input,
+  by hand or by a run; the choice of look, NO on a YES/NO and the control info branch against the game.
 
 ## Not done
 
-OK with no name stays on the screen: the game's given names are not picked (O82). Held keys do not repeat. The two sprites beside the prompt, the player's or rival's picture and
-the game's tab art are not drawn.
+Talk (O82): no fades, letters come out a page at once, and no frame timing is the game's. Buneary, the bottom
+screen's ball, the figures' animations, the faded figure in the choice of look, the chosen figure's slide and the
+closing shrink are not drawn. Control info's touch tests are skipped.
+
+Naming screen: OK with no name stays on the screen: the game's given names are not picked (O82). Held keys do not
+repeat. The two sprites beside the prompt, the player's or rival's picture and the game's tab art are not drawn.

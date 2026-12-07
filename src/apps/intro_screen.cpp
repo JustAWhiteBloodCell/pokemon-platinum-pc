@@ -1,0 +1,405 @@
+#include "apps/intro_screen.h"
+
+#include <algorithm>
+#include <string>
+#include <utility>
+
+#include "apps/menu_draw.h"
+
+namespace pt::apps {
+
+namespace {
+
+using rom::Error;
+using Op = TalkOp;
+using K = TalkOp::Kind;
+
+// demo/intro/intro.narc's members (intro.md, Pictures).
+constexpr std::uint16_t kBackgroundTiles = 0, kBackgroundScreen = 4, kBackgroundColors = 3, kFigureScreen = 23;
+constexpr std::array<std::array<std::uint16_t, 2>, 4> kFigureMembers{{{19, 20}, {9, 13}, {14, 18}, {21, 22}}};
+// The palette rows the figures' colours go to: the girl's beside the boy's while both stand.
+constexpr std::array<std::uint8_t, 4> kFigureRow{7, 7, 8, 7};
+// While both stand, each is moved from the centre by this many pixels, and one figure stands this far right of the
+// centre while a list menu is open (intro.md, Pictures).
+constexpr std::int32_t kBothShift = 48, kBesideMenu = 48;
+// The menus' window: its picture's top left, and a list menu's width in tiles (intro.md, Menus).
+constexpr std::int32_t kMenuX = 8, kInfoMenuX = 0, kMenuY = 16;
+constexpr std::uint32_t kListColumns = 14, kInfoColumns = 16;
+// A row's words from the window's left, past its cursor.
+constexpr std::int64_t kRowText = 8 + 12;
+
+// The lines after an info menu row: control info, adventure info (intro.md, Talk).
+constexpr std::array<std::uint16_t, 3> kControlLines{6, 7, 8};
+constexpr std::array<std::uint16_t, 1> kAdventureLines{9};
+constexpr std::uint16_t kInfoRows = 31, kYesWord = 34, kNoWord = 35, kRivalRows = 36;
+
+constexpr std::array kOps{
+	Op{K::Say, 0},
+	Op{K::Show, 0, Figure::Rowan},
+	Op{K::Say, 1},
+	Op{K::InfoMenu},
+	Op{K::Say, 16},
+	Op{K::Say, 17},
+	Op{K::Ball},
+	Op{K::Say, 19},
+	Op{K::Say, 20},
+	Op{K::Show, 0, Figure::Both},  // 9
+	Op{K::Say, 21},
+	Op{K::Gender},
+	Op{K::Say, 22, Figure::None, true},
+	Op{K::YesNo, 0, Figure::None, false, 9},
+	Op{K::Say, 24},
+	Op{K::NamePlayer},
+	Op{K::Say, 25, Figure::None, true},
+	Op{K::YesNo, 0, Figure::None, false, 9, true},
+	Op{K::Show, 0, Figure::Rowan},
+	Op{K::Say, 27},
+	Op{K::Show, 0, Figure::Rival},
+	Op{K::Say, 28},  // 21
+	Op{K::RivalMenu},
+	Op{K::Say, 29},
+	Op{K::YesNo, 0, Figure::None, false, 21},
+	Op{K::Show, 0, Figure::Rowan},
+	Op{K::Say, 30},
+	Op{K::Show, 0, Figure::Boy, true},
+	Op{K::Done},
+};
+
+bool pressedOf(input::Actions pressed, input::Action a) { return input::has(pressed, a); }
+
+std::vector<std::uint16_t> wordOf(const IntroArt &art, std::uint16_t entry) {
+	return entry < art.talk.size() ? characters(art.talk[entry]) : std::vector<std::uint16_t>{};
+}
+
+// The next step: runs Show steps at once, and starts the line of a Say.
+void enter(IntroTalk &t, std::uint8_t at) {
+	t.at = at;
+	t.cursor = 0;
+	t.menuOpen = false;
+	while (t.at < kOps.size() && kOps[t.at].kind == K::Show) {
+		const Op &op = kOps[t.at];
+		t.figure = op.byGender && t.girl ? Figure::Girl : op.figure;
+		t.lit = true;
+		++t.at;
+	}
+	if (t.at >= kOps.size()) {
+		t.done = true;
+		return;
+	}
+	const Op &op = kOps[t.at];
+	switch (op.kind) {
+	case K::Say:
+		t.line = static_cast<std::uint16_t>(op.entry + (op.byGender && t.girl ? 1 : 0));
+		t.page = 0;
+		break;
+	case K::InfoMenu:
+	case K::YesNo:
+	case K::RivalMenu:
+	case K::Gender:
+		t.menuOpen = true;
+		break;
+	case K::NamePlayer:
+		t.naming = false;
+		t.namingScreen = {};
+		break;
+	case K::Done:
+		t.done = true;
+		break;
+	case K::Ball:
+	case K::Show:
+		break;
+	}
+}
+
+void next(IntroTalk &t) { enter(t, static_cast<std::uint8_t>(t.at + 1)); }
+
+void moveCursor(IntroTalk &t, input::Actions pressed, std::uint8_t rows) {
+	if (pressedOf(pressed, input::Action::Up)) {
+		t.cursor = static_cast<std::uint8_t>((t.cursor + rows - 1) % rows);
+	} else if (pressedOf(pressed, input::Action::Down)) {
+		t.cursor = static_cast<std::uint8_t>((t.cursor + 1) % rows);
+	}
+}
+
+void putLayer(render::Picture &out, const formats::g2d::Screen &screen, const formats::g2d::Tiles &tiles,
+			  std::span<const std::uint16_t> colors, std::int32_t dx, std::uint8_t row) {
+	const unsigned columns = screen.width / 8, rows = std::min<unsigned>(screen.height / 8, 24);
+	for (unsigned ty = 0; ty < rows; ++ty) {
+		for (unsigned tx = 0; tx < columns; ++tx) {
+			const formats::g2d::ScreenEntry &e = screen.at(tx, ty);
+			if (e.tile >= tiles.count()) {
+				continue;
+			}
+			for (unsigned y = 0; y < 8; ++y) {
+				for (unsigned x = 0; x < 8; ++x) {
+					const std::uint8_t v = tiles.pixel(e.tile, e.flipX ? 7 - x : x, e.flipY ? 7 - y : y);
+					const std::size_t c = std::size_t{row} * 16 + v;
+					if (v != 0 && c < colors.size()) {
+						putPixel15(out, std::int64_t{tx} * 8 + x + dx, std::int64_t{ty} * 8 + y, colors[c]);
+					}
+				}
+			}
+		}
+	}
+}
+
+void paste(render::Picture &out, const render::Picture &in, std::int64_t x0, std::int64_t y0) {
+	for (std::uint32_t y = 0; y < in.extent.height; ++y) {
+		for (std::uint32_t x = 0; x < in.extent.width; ++x) {
+			const std::size_t from = (std::size_t{y} * in.extent.width + x) * 4;
+			const std::int64_t tx = x0 + x, ty = y0 + y;
+			if (in.rgba[from + 3] == 0 || tx < 0 || ty < 0 || tx >= out.extent.width || ty >= out.extent.height) {
+				continue;
+			}
+			const std::size_t to = (static_cast<std::size_t>(ty) * out.extent.width + static_cast<std::size_t>(tx)) * 4;
+			std::copy_n(in.rgba.begin() + static_cast<std::ptrdiff_t>(from), 4, out.rgba.begin() + static_cast<std::ptrdiff_t>(to));
+		}
+	}
+}
+
+// A menu of rows in the menu window at the screen's top left (intro.md, Menus).
+render::Picture menuOf(const IntroArt &art, std::span<const std::vector<std::uint16_t>> rows, std::uint8_t cursor,
+					   std::uint32_t columns) {
+	render::Picture out = menuWindow(art.menu, columns, static_cast<std::uint32_t>(2 * rows.size()));
+	for (std::size_t r = 0; r < rows.size(); ++r) {
+		writeLetters(out, art.font, rows[r], kRowText, 8 + 16 * static_cast<std::int64_t>(r), art.menu.windowColors[1],
+					 art.menu.windowColors[2]);
+	}
+	const std::uint16_t arrow = kMenuCursor;
+	writeLetters(out, art.font, std::span(&arrow, 1), 8, 8 + 16 * std::int64_t{cursor}, art.menu.windowColors[1],
+				 art.menu.windowColors[2]);
+	return out;
+}
+
+}  // namespace
+
+std::span<const TalkOp> talkOps() { return kOps; }
+
+IntroTalk startTalk() {
+	IntroTalk t;
+	enter(t, 0);
+	return t;
+}
+
+void stepTalk(IntroTalk &t, input::Actions pressed, const IntroArt &art) {
+	using input::Action;
+	if (t.done) {
+		return;
+	}
+	if (t.naming) {
+		stepNaming(t.namingScreen, pressed, art.naming.keys);
+		if (t.namingScreen.done) {
+			(*t.naming ? t.rival : t.player) = t.namingScreen.name;
+			t.naming.reset();
+			next(t);
+		}
+		return;
+	}
+	const bool confirm = pressedOf(pressed, Action::Confirm), cancel = pressedOf(pressed, Action::Cancel);
+	if (!t.pages.empty()) {
+		// An info branch's lines, then the menu again.
+		if (confirm) {
+			const std::uint16_t pages = t.line && *t.line < art.talk.size() ? pagesOf(art.talk[*t.line]) : 1;
+			if (++t.page >= pages) {
+				t.pages.erase(t.pages.begin());
+				t.page = 0;
+				if (t.pages.empty()) {
+					t.line = 1;
+					t.page = static_cast<std::uint16_t>(pagesOf(art.talk[1]) - 1);
+					t.menuOpen = true;
+				} else {
+					t.line = t.pages.front();
+				}
+			}
+		}
+		return;
+	}
+	const Op &op = kOps[t.at];
+	switch (op.kind) {
+	case K::Say:
+		if (confirm) {
+			const std::uint16_t pages = t.line && *t.line < art.talk.size() ? pagesOf(art.talk[*t.line]) : 1;
+			if (++t.page >= pages) {
+				t.page = static_cast<std::uint16_t>(pages - 1);  // the box keeps the last page under a menu
+				next(t);
+			}
+		}
+		break;
+	case K::InfoMenu:
+		moveCursor(t, pressed, 3);
+		if (confirm) {
+			t.menuOpen = false;
+			if (t.cursor == 2) {
+				next(t);
+			} else {
+				const std::span<const std::uint16_t> lines = t.cursor == 0 ? std::span<const std::uint16_t>(kControlLines)
+																		   : std::span<const std::uint16_t>(kAdventureLines);
+				t.pages.assign(lines.begin(), lines.end());
+				t.line = t.pages.front();
+				t.page = 0;
+			}
+		}
+		break;
+	case K::Ball:
+		if (confirm) {
+			next(t);
+		}
+		break;
+	case K::Gender:
+		if (pressedOf(pressed, Action::Left) || pressedOf(pressed, Action::Right)) {
+			t.girl = !t.girl;
+		}
+		if (confirm) {
+			t.figure = t.girl ? Figure::Girl : Figure::Boy;
+			next(t);
+		}
+		break;
+	case K::YesNo:
+		moveCursor(t, pressed, 2);
+		if (confirm || cancel) {
+			if (confirm && t.cursor == 0) {
+				next(t);
+			} else {
+				if (op.clearName) {
+					t.player.clear();
+				}
+				enter(t, op.back);
+			}
+		}
+		break;
+	case K::RivalMenu:
+		moveCursor(t, pressed, 5);
+		if (confirm) {
+			if (t.cursor == 0) {
+				t.menuOpen = false;
+				t.naming = true;
+				t.namingScreen = {};
+			} else {
+				t.rival = wordOf(art, static_cast<std::uint16_t>(kRivalRows + t.cursor));
+				next(t);
+			}
+		}
+		break;
+	case K::NamePlayer:
+	case K::Show:
+	case K::Done:
+		break;
+	}
+}
+
+rom::Result<IntroArt> readIntroArt(const fs::Tree &tree) {
+	IntroArt art;
+	const auto member = [&](std::uint16_t n) { return tree.member(kIntroArchive, n); };
+	auto tiles = member(kBackgroundTiles);
+	auto backTiles = tiles ? formats::g2d::readTiles(*tiles) : std::unexpected(formats::g2d::Error{tiles.error().message});
+	auto screenFile = member(kBackgroundScreen);
+	auto back = screenFile ? formats::g2d::readScreen(*screenFile) : std::unexpected(formats::g2d::Error{screenFile.error().message});
+	auto figureFile = member(kFigureScreen);
+	auto figure = figureFile ? formats::g2d::readScreen(*figureFile) : std::unexpected(formats::g2d::Error{figureFile.error().message});
+	auto colorFile = member(kBackgroundColors);
+	auto colors = colorFile ? formats::g2d::readPalettes(*colorFile) : std::unexpected(formats::g2d::Error{colorFile.error().message});
+	if (!backTiles || !back || !figure || !colors) {
+		return std::unexpected(Error{std::string(kIntroArchive) + ": " +
+									 (!backTiles ? backTiles.error().message : !back ? back.error().message
+									  : !figure ? figure.error().message : colors.error().message)});
+	}
+	art.backgroundTiles = std::move(*backTiles);
+	art.background = std::move(*back);
+	art.figureScreen = std::move(*figure);
+	art.colors = std::move(colors->colors);
+	art.colors.resize(16 * 16);
+	for (std::size_t f = 0; f < kFigureMembers.size(); ++f) {
+		auto t = member(kFigureMembers[f][0]);
+		auto ft = t ? formats::g2d::readTiles(*t) : std::unexpected(formats::g2d::Error{t.error().message});
+		auto p = member(kFigureMembers[f][1]);
+		auto fp = p ? formats::g2d::readPalettes(*p) : std::unexpected(formats::g2d::Error{p.error().message});
+		if (!ft || !fp || fp->colors.size() < 16) {
+			return std::unexpected(Error{std::string(kIntroArchive) + ": a figure: " +
+										 (!ft ? ft.error().message : fp ? std::string("too few colours") : fp.error().message)});
+		}
+		art.figures[f] = std::move(*ft);
+		std::copy_n(fp->colors.begin(), 16, art.figureColors[f].begin());
+	}
+	auto fontFile = tree.member("graphic/pl_font.narc", 0);
+	auto font = fontFile ? formats::readFont(*fontFile) : std::unexpected(Error{fontFile.error().message});
+	auto bankFile = tree.member("msgdata/pl_msg.narc", kTalkBank);
+	auto talk = font && bankFile ? formats::readBank(*bankFile, font->glyphs.size())
+								 : std::unexpected(Error{!font ? font.error().message : bankFile.error().message});
+	if (!talk || talk->size() <= kRivalRows + 4) {
+		return std::unexpected(Error{"bank " + std::to_string(kTalkBank) + ": " +
+									 (talk ? std::string("too few entries") : talk.error().message)});
+	}
+	auto box = readMessageArt(tree);
+	auto menu = readMenuArt(tree);
+	auto naming = readNamingArt(tree);
+	if (!box || !menu || !naming) {
+		return std::unexpected(!box ? box.error() : !menu ? menu.error() : naming.error());
+	}
+	art.font = std::move(*font);
+	art.talk = std::move(*talk);
+	art.box = std::move(*box);
+	art.menu = std::move(*menu);
+	art.naming = std::move(*naming);
+	return art;
+}
+
+render::Picture talkPicture(const IntroArt &art, const IntroTalk &t) {
+	if (t.naming) {
+		return namingPicture(art.naming, t.namingScreen, *t.naming);
+	}
+	render::Picture out{{256, 192}, std::vector<std::uint8_t>(std::size_t{256} * 192 * 4, 0)};
+	for (std::size_t i = 3; i < out.rgba.size(); i += 4) {
+		out.rgba[i] = 255;
+	}
+	std::vector<std::uint16_t> colors = art.colors;
+	if (t.lit) {
+		putLayer(out, art.background, art.backgroundTiles, colors, 0, 0);
+	}
+	const auto stand = [&](std::size_t f, std::int32_t dx) {
+		std::copy(art.figureColors[f].begin(), art.figureColors[f].end(), colors.begin() + 16 * kFigureRow[f]);
+		putLayer(out, art.figureScreen, art.figures[f], colors, dx, kFigureRow[f]);
+	};
+	const bool list = t.menuOpen && t.at < kOps.size() && (kOps[t.at].kind == K::InfoMenu || kOps[t.at].kind == K::RivalMenu);
+	const std::int32_t dx = list ? kBesideMenu : 0;
+	switch (t.figure) {
+	case Figure::Rowan: stand(0, dx); break;
+	case Figure::Boy: stand(1, dx); break;
+	case Figure::Girl: stand(2, dx); break;
+	case Figure::Rival: stand(3, dx); break;
+	case Figure::Both:
+		stand(1, kBothShift);
+		stand(2, -kBothShift);
+		break;
+	case Figure::None: break;
+	}
+	if (t.line && *t.line < art.talk.size()) {
+		MessageBuffers buffers;
+		buffers[0] = t.player;
+		buffers[1] = t.rival;
+		paste(out, messagePicture(art.talk[*t.line], t.page, art.font, art.box, buffers), 0, 144);
+	}
+	if (t.menuOpen && t.at < kOps.size()) {
+		const K kind = kOps[t.at].kind;
+		std::vector<std::vector<std::uint16_t>> rows;
+		std::uint32_t columns = 6;
+		if (kind == K::InfoMenu) {
+			for (std::uint16_t r = 0; r < 3; ++r) {
+				rows.push_back(wordOf(art, static_cast<std::uint16_t>(kInfoRows + r)));
+			}
+			columns = kInfoColumns;
+		} else if (kind == K::YesNo) {
+			rows = {wordOf(art, kYesWord), wordOf(art, kNoWord)};
+		} else if (kind == K::RivalMenu) {
+			for (std::uint16_t r = 0; r < 5; ++r) {
+				rows.push_back(wordOf(art, static_cast<std::uint16_t>(kRivalRows + r)));
+			}
+			columns = kListColumns;
+		}
+		if (!rows.empty()) {
+			paste(out, menuOf(art, rows, t.cursor, columns), kind == K::InfoMenu ? kInfoMenuX : kMenuX, kMenuY);
+		}
+	}
+	return out;
+}
+
+}  // namespace pt::apps

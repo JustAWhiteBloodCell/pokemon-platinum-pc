@@ -9,13 +9,58 @@ overlay 73, and the naming screen is an app in the ARM9 code. Each claim says ho
 ## Flow
 
 Observed in harness runs from a boot with no battery save, pressing A through the talk (`confirmed` for this order;
-the talk's own steps are not specified yet, O82):
+the talk's steps are in Talk below):
 
 1. Rowan's talk, then a menu of control info, adventure info or no info.
 2. More talk; a Poké Ball on the bottom screen must be touched (A shows a "not that button" line instead).
 3. Buneary, then the choice of look (boy or girl), a YES/NO, and the naming screen for the player.
 4. "Your name is ...?" with a YES/NO; the rival's menu (a new name or four given names); the naming screen for the
    rival; a YES/NO; Rowan's closing talk; the scene before the bedroom.
+
+## Talk
+
+`tools/harness/intro_talk.py` drives the talk without the JIT (the talk's work moves between JIT and interpreter runs)
+and checks the claims marked `confirmed` below in one run.
+
+| What | Where and how |
+|---|---|
+| Talk step | 0x021D2318, called each frame with the talk's work as its first argument; the work's state is at +0x0C. The talk ends at state 109 (`confirmed`) |
+| A line | 0x021D1510 prints a line, its entry in r1, from bank 389 (`confirmed`: each logged entry is the text on screen) |
+| A menu | 0x021D1648 opens the info, yes/no and rival menus; it can run before overlay 73 is loaded, so the checker ignores it while the state is -1 |
+
+Lines in order with no info, the boy, YES each time and a given rival name (`confirmed`): 0, 1, the info menu, 16, 17,
+the ball, 19, 20, 21, the choice of look, 22, a YES/NO, 24, the naming screen, 25, a YES/NO, 27, 28, the rival menu,
+29, a YES/NO, 30. Line 0 shows on black and Rowan comes in at state 3.
+
+- **Info menu**: three rows from entry 31 (control info, adventure info, no info). Adventure info prints line 9;
+  control info prints 6, 7 and 8 with touch tests between them (states 21-27). Both return to the menu (`confirmed`
+  for the lines; the prompt shown again with the menu is line 1's last page, a `guess`).
+- **Ball**: a Poké Ball on the touch screen; only a touch on it goes on (`confirmed` in the flow above).
+- **Choice of look**: lines 22 and 23 ask about the boy and the girl, 25 and 26 say the name back (+1 for the girl);
+  the girl's lines are from the bank, not seen in a run (`likely`).
+- **YES/NO**: the words are entries 34 and 35. NO on the look's question goes back to the two figures; NO on the
+  name's goes back too, and the naming screen opens empty (a `guess`: no run has pressed NO).
+- **Rival menu**: five rows from entry 36: row 0 opens the naming screen for the rival; rows 1-4 are given names
+  (`confirmed` for row 1, whose name line 29 then shows).
+- **Buffers**: lines 25 and 26 put buffer 0, the player's name; line 29 puts buffer 1, the rival's (`confirmed`).
+
+### Pictures
+
+Archive 0x7D of the ARM9 table at 0x02100498 is `demo/intro/intro.narc`. Members (`confirmed`: the engine's pictures
+from them match the game's, Checked in [design/intro.md](../design/intro.md)):
+
+| What | Members |
+|---|---|
+| Background | tiles 0, screen 4, palette 3 |
+| Figures | screen 23; Rowan tiles 19 palette 20, screen row 7; the boy 9 / 13, row 7; the girl 14 / 18, row 8; the rival 21 / 22, row 7 |
+| Not drawn by the engine | the boy's animation (tiles 10-12), the closing shrink (42-45), the bottom screen's ball (0x1C, 0x1F-0x22, 0x28) |
+
+- Both figures stand 48 pixels either side of the centre (`confirmed` for the girl's box; the boy's is 5 pixels off
+  while he animates).
+- While a list menu (info or rival) is open, the figure stands 48 pixels right of the centre (`confirmed`).
+- The menus' window picture is at (8, 16) for the yes/no and rival menus and at (0, 16) for the info menu; the info
+  menu is 16 tiles wide and the rival menu 14; a row's words start 20 pixels into the window (`confirmed`).
+- The message box is the field's, at rows 144-191.
 
 ## Naming screen
 

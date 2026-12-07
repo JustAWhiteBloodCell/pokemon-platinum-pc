@@ -1,0 +1,92 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <vector>
+
+#include "apps/field_menu.h"
+#include "apps/naming_screen.h"
+#include "apps/play.h"
+#include "formats/g2d.h"
+#include "formats/text.h"
+#include "fs/tree.h"
+#include "input/controls.h"
+#include "render/types.h"
+
+// Rowan's talk between NEW GAME and the bedroom (docs/design/intro.md, docs/re/intro.md): the game's lines, menus and
+// pictures on the top screen, its order of steps, and the naming screen for each name.
+namespace pt::apps {
+
+inline constexpr const char *kIntroArchive = "demo/intro/intro.narc";
+// The talk's lines and menu words: bank 389 (intro.md, Talk).
+inline constexpr std::uint16_t kTalkBank = 389;
+
+// Who stands on the top screen.
+enum class Figure : std::uint8_t { None, Rowan, Boy, Girl, Rival, Both };
+
+// What the talk does at each step: say a line, or wait in a menu or a choice. The order is the game's (intro.md, Talk).
+struct TalkOp {
+	enum class Kind : std::uint8_t {
+		Show,         // `figure` stands from now on
+		Say,          // line `entry`, +1 for the girl when `byGender`
+		InfoMenu,     // control info, adventure info or none
+		Ball,         // the game's touch of the Poké Ball: Confirm here
+		Gender,       // the boy or the girl, Left and Right; Show the chosen one after
+		YesNo,        // NO goes to `back`
+		NamePlayer,   // the naming screen for the player
+		RivalMenu,    // a new name, or one of four given names
+		Done,
+	};
+	Kind kind = Kind::Say;
+	std::uint16_t entry = 0;
+	Figure figure = Figure::None;
+	bool byGender = false;
+	std::uint8_t back = 0;  // YesNo: the step NO goes to
+	bool clearName = false; // YesNo: NO clears the player's name
+};
+
+[[nodiscard]] std::span<const TalkOp> talkOps();
+
+struct IntroTalk {
+	std::uint8_t at = 0;              // the step in talkOps()
+	std::uint16_t page = 0;           // of the line said
+	std::optional<std::uint16_t> line;  // the line the box shows
+	Figure figure = Figure::None;
+	bool lit = false;                 // the background shows: black until Rowan first stands
+	bool girl = false;
+	std::uint8_t cursor = 0;          // in the menu that is open
+	bool menuOpen = false;
+	// The info pages said before the menu comes back, if a branch is taken.
+	std::vector<std::uint16_t> pages;
+	std::vector<std::uint16_t> player, rival;
+	std::optional<bool> naming;       // a naming screen is open: true for the rival
+	NamingScreen namingScreen;
+	bool done = false;
+};
+
+struct IntroArt {
+	formats::g2d::Tiles backgroundTiles;
+	formats::g2d::Screen background, figureScreen;
+	std::vector<std::uint16_t> colors;  // 16 rows: the background's, then the figures' rows set as they stand
+	std::array<formats::g2d::Tiles, 4> figures;  // Rowan, the boy, the girl, the rival
+	std::array<std::array<std::uint16_t, 16>, 4> figureColors{};
+	formats::Font font;
+	MessageArt box;
+	MenuArt menu;
+	std::vector<formats::Message> talk;  // bank 389
+	NamingArt naming;
+};
+
+[[nodiscard]] rom::Result<IntroArt> readIntroArt(const fs::Tree &tree);
+
+// The talk at its first step.
+[[nodiscard]] IntroTalk startTalk();
+// One frame. Typed letters go to the naming screen while it is open (typeNaming).
+void stepTalk(IntroTalk &talk, input::Actions pressed, const IntroArt &art);
+
+// The top screen as the talk shows it: the background, who stands there, the line's page in the field's message box
+// and the menu. The naming screen when one is open.
+[[nodiscard]] render::Picture talkPicture(const IntroArt &art, const IntroTalk &talk);
+
+}  // namespace pt::apps

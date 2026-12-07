@@ -84,8 +84,8 @@ from the game's state, never from the lower screen's picture.
 - **Names.** Built: the naming screen ([intro.md](intro.md)) takes letters, digits and space typed on the keyboard,
   in the system's layout, beside the game's grid, which directions, `confirm`, `cancel`, `menu` (OK) and `item` (next
   page) still work. While it is open, the keys that type are not bound to actions; arrows, Return, Backspace and Tab are.
-- **Touches the game asks for.** Rowan's Poké Ball in the intro takes `confirm` (not built yet, O82): the engine feeds
-  the simulation the same input as the touch.
+- **Touches the game asks for.** Built: Rowan's Poké Ball in the intro ([intro.md](intro.md)) takes `confirm`, which
+  goes on as the touch on the ball does.
 - **Mouse in the field.** Not for walking (the game is grid-based and the DS has no pointer there); only for the
   panels and windows.
 

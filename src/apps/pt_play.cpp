@@ -6,20 +6,20 @@
 //                [--speed N] [--steps N] [--tour] [--picture OUT.ppm [--talk] [--facing up|down|left|right] [--message B,M,P [--buffer N=C,C...]]] [--bench SECONDS [--frame N] [--scale N] [--pace N] [--load-now]]
 //                [--software] [--hp-drain game|fast] [--hp-drain-ms N] [--mute]
 //   --rom       the player's ROM; PT_ROM by default
-//   The window opens on the title, then the main menu: CONTINUE starts from --save's file, NEW GAME asks for names
-//   and starts a new game (title-screen.md, Flow; intro.md). --zone, --at, --tour and --new-game skip the title.
+//   The window opens on the title, then the main menu: CONTINUE starts from --save's file, NEW GAME plays Rowan's
+//   talk and starts a new game (title-screen.md, Flow; intro.md). --zone, --at, --tour and --new-game skip the title.
 //   --save      a battery save (the chip's bytes, or DeSmuME's .dsv): CONTINUE starts where it does, with its flags
 //               and variables, which place the zones' people; --zone and --at then do not apply. SAVE writes here,
 //               and the file need not exist for a new game
 //   --new-game  starts a new game (docs/re/new-game.md) in the bedroom, without the title
 //   --name      a new game's player's name, capitals A-Z, in place of the naming screens (docs/design/intro.md)
 //   --rival     with --name, the rival's name, capitals A-Z; none by default
-//   --girl      a new game's player is the girl
+//   --girl      with --name, a new game's player is the girl
 //   --zone      where to start, a zone of the zone table; 3 by default
 //   --at        the tile to start on, from the zone's grid's top-left; the zone's first warp by default
 //   --rules     the field's rules; scripts/field by default
 //   --steps N   quits after N steps
-//   --look N    the player's character by the look table: 0 the boy (by default), 263 the girl
+//   --look N    the player's character by the look table: 0 the boy, 263 the girl; by default the save's
 //   --tour      the input is a fixed walk (apps::Tour) instead of the controls
 //   --picture   runs --steps steps without a window, draws the last, writes it as a PPM picture, and quits
 //   --message   with --picture: writes only the message box's picture for BANK,MESSAGE,PAGE (of pl_msg.narc), the
@@ -67,6 +67,7 @@
 #include "apps/starter_screen.h"
 #include "apps/play.h"
 #include "apps/shop_screen.h"
+#include "apps/intro_screen.h"
 #include "apps/naming_screen.h"
 #include "apps/title_screen.h"
 #include "input/controls.h"
@@ -283,46 +284,49 @@ rom::Result<std::optional<TitleChoice>> runTitle(platform::Window &window, input
 
 struct Names {
 	std::vector<std::uint16_t> player, rival;
-	std::uint32_t frames;  // that the naming screens ran
+	bool girl = false;
+	std::uint32_t frames = 0;  // that the talk ran
 };
 
-// The naming screen for the player, then for the rival (docs/design/intro.md); none when the player quits.
-rom::Result<std::optional<Names>> runNaming(platform::Window &window, input::Controls &controls, const fs::Tree &tree,
-											const render::Settings &settings) {
-	auto art = apps::readNamingArt(tree);
+// Rowan's talk, with the naming screen for each name (docs/design/intro.md); none when the player quits.
+rom::Result<std::optional<Names>> runIntro(platform::Window &window, input::Controls &controls, const fs::Tree &tree,
+										   const render::Settings &settings) {
+	auto art = apps::readIntroArt(tree);
 	if (!art) {
 		return std::unexpected(art.error());
 	}
-	Names names{{}, {}, 0};
+	Names names;
+	apps::IntroTalk talk = apps::startTalk();
+	std::string pending;  // typed since the last frame
 	window.setTextInput(true);
-	for (const bool rival : {false, true}) {
-		apps::NamingScreen screen;
-		std::string pending;  // typed since the last frame
-		auto ran = runScreen(
-			window, controls, settings,
-			[&](input::Actions pressed) {
-				++names.frames;
-				for (const char c : std::exchange(pending, {})) {
-					if (const auto code = apps::typedCode(static_cast<unsigned char>(c))) {
-						apps::typeNaming(screen, *code);
-					}
+	auto ran = runScreen(
+		window, controls, settings,
+		[&](input::Actions pressed) {
+			++names.frames;
+			for (const char c : std::exchange(pending, {})) {
+				const auto code = apps::typedCode(static_cast<unsigned char>(c));
+				if (code && talk.naming) {
+					apps::typeNaming(talk.namingScreen, *code);
 				}
-				apps::stepNaming(screen, pressed, art->keys);
-				return screen.done;
-			},
-			[&] { return apps::namingPicture(*art, screen, rival); },
-			[&](std::string_view text) { pending += text; });
-		if (!ran || !*ran) {
-			window.setTextInput(false);
-			return ran ? rom::Result<std::optional<Names>>(std::nullopt) : std::unexpected(ran.error());
-		}
-		(rival ? names.rival : names.player) = std::move(screen.name);
-	}
+			}
+			apps::stepTalk(talk, pressed, *art);
+			return talk.done;
+		},
+		[&] { return apps::talkPicture(*art, talk); }, [&](std::string_view text) { pending += text; });
 	window.setTextInput(false);
+	if (!ran || !*ran) {
+		return ran ? rom::Result<std::optional<Names>>(std::nullopt) : std::unexpected(ran.error());
+	}
+	names.player = std::move(talk.player);
+	names.rival = std::move(talk.rival);
+	names.girl = talk.girl;
 	return names;
 }
 
 }  // namespace
+
+// The girl's look in the look table (docs/design/play.md, People).
+constexpr std::uint16_t kGirlLook = 263;
 
 int main(int argc, char **argv) {
 	render::Api api = render::Api::Automatic;
@@ -332,7 +336,7 @@ int main(int argc, char **argv) {
 	std::string romPath = std::getenv("PT_ROM") != nullptr ? std::getenv("PT_ROM") : "";
 	std::string picture, savePath;
 	std::vector<std::uint16_t> newName, newRival;
-	bool newGame = false, girl = false, placed = false;
+	bool newGame = false, girl = false, placed = false, lookGiven = false;
 	std::optional<std::array<std::uint16_t, 3>> messageAsked;  // bank, message, page
 	apps::MessageBuffers buffers;
 	bool software = false, touring = false, loadNow = false, talk = false, mute = false;
@@ -408,6 +412,7 @@ int main(int argc, char **argv) {
 			options.facing = static_cast<sim::Facing>(way - ways.begin());
 		} else if (arg == "--look") {
 			options.look = static_cast<std::uint16_t>(std::strtoul(value.c_str(), nullptr, 10));
+			lookGiven = true;
 		} else if (arg == "--rules") {
 			options.rules = value;
 		} else if (arg == "--api") {
@@ -559,7 +564,7 @@ int main(int argc, char **argv) {
 		titleFrames = (*chosen)->frames;
 	}
 	if (newGame && newName.empty()) {
-		auto named = runNaming(*window, *controls, tree, settings);
+		auto named = runIntro(*window, *controls, tree, settings);
 		if (!named) {
 			return fail(named.error().message);
 		}
@@ -568,6 +573,7 @@ int main(int argc, char **argv) {
 		}
 		newName = std::move((*named)->player);
 		newRival = std::move((*named)->rival);
+		girl = (*named)->girl;
 		titleFrames += (*named)->frames;
 	}
 	if (newGame) {
@@ -578,6 +584,9 @@ int main(int argc, char **argv) {
 		}
 		save = std::move(*read);
 		saveBytes = std::move(*chip);
+	}
+	if (save && save->gender == 1 && !lookGiven) {
+		options.look = kGirlLook;
 	}
 	if (save) {
 		if (auto started = apps::startFromSave(*save, options); !started) {
