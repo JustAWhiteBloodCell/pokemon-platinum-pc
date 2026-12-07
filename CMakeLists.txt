@@ -107,6 +107,13 @@ target_link_libraries(pt_battledata PUBLIC pt_rom)
 add_executable(battledata_test tests/battledata_test.cpp)
 target_link_libraries(battledata_test PRIVATE pt_battledata pt_fs)
 add_test(NAME battledata COMMAND battledata_test)
+# The game's battery save: blocks, footers, checksums, block 0's fields and party entries (docs/re/saves.md).
+# Set PT_SAVE to a .dsv the game wrote to read it as well.
+add_library(pt_save STATIC src/formats/save.cpp)
+target_link_libraries(pt_save PUBLIC pt_rom)
+add_executable(save_test tests/save_test.cpp)
+target_link_libraries(save_test PRIVATE pt_save)
+add_test(NAME save COMMAND save_test)
 # The sound archive, and the offline sequence player (docs/re/sound.md). Set PT_ROM to read and play all of it.
 add_library(pt_sound STATIC src/formats/sound.cpp)
 target_link_libraries(pt_sound PUBLIC pt_rom)

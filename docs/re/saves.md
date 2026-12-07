@@ -72,7 +72,7 @@ A half holds two blocks, one after the other:
 | 0x04 | 2 | Flags, 0 seen |
 | 0x06 | 2 | Checksum: the sum of the 64 u16 of the decrypted 0x08-0x87 |
 | 0x08 | 0x80 | Four 32-byte sections, encrypted, in an order chosen by the personality value |
-| 0x88 | 0x64 | Battle values, encrypted |
+| 0x88 | 0x64 | Battle values, encrypted: level u8 at +4, HP u16 at +6, max HP at +8, then attack, defence, speed, special attack and special defence, u16 each, from +0x0A |
 
 **Encryption.** Each u16 is XORed with the high half of the next value of the LCG of [rng.md](rng.md)
 (x' = x × 0x41C64E6D + 0x6073), started from the checksum for 0x08-0x87 and from the personality value for 0x88-0xEB.
@@ -80,8 +80,9 @@ A half holds two blocks, one after the other:
 **Evidence** (`likely`, one entry): decrypted with the checksum as the seed, the 64 u16 sum to the stored checksum
 (0xDA2A); the sections hold species 387, moves 33 and 110 and the trainer id, and the battle values hold level 6,
 HP 23 of 23 and stats 14, 13, 9, 11, 13, all equal to the same Pokémon's battler in RAM ([battle.md](battle.md)).
-For this personality value ((value >> 13) & 31) mod 24 is 20, and the sections were, in order: the name, the
-moves, the species and trainer id, then one more; the order for the other 23 values is not seen.
+For this personality value ((value >> 13) & 31) mod 24 is 20, and the sections were, in order: one starting with
+the trainer's name (the same codes as block 0's 0x68), the moves, the species and trainer id, then one with the
+Pokémon's name; the order for the other 23 values is not seen.
 
 ## Proof by the game
 
@@ -106,4 +107,13 @@ Not proven: the money shown on the trainer card (RAM only), the CRC of block 1, 
 3. The bag: a save before and after picking up an item.
 4. Flags and variables: one event between two saves, against the script runner's flag and variable numbers
    ([game-scripts.md](game-scripts.md)).
-5. `src/formats/save*` reads blocks, footers and party entries (with synthetic tests); it does not write.
+5. Writing a save from the engine.
+
+## The reader
+
+`src/formats/save.cpp` reads a chip image or a `.dsv`: both blocks of each half with their footers and CRCs, block
+0's fields above, and party entries decrypted and checked against their checksum; the sections stay in stored order.
+It reads the half whose two blocks are valid; when both are, the one with the larger first footer word, which
+assumes that word counts saves (`guess`). `tests/save_test.cpp` runs it on synthetic chips; with `PT_SAVE` set to a
+`.dsv`, on that too. On the five harness saves: the three first saves and p3e read with the zone and tile RAM shows,
+and p2e is refused for its block 0 CRC, as the game refused it.

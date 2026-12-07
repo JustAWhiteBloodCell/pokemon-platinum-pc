@@ -1,0 +1,137 @@
+#include "formats/save.h"
+
+#include <format>
+#include <string>
+
+namespace pt::formats {
+namespace {
+
+using rom::fits;
+using rom::le16;
+using rom::le32;
+
+// Block 0 (docs/re/saves.md).
+constexpr std::size_t nameAt = 0x68, trainerIdAt = 0x78, moneyAt = 0x7C, partyCountAt = 0x9C, partyAt = 0xA0;
+constexpr std::size_t zoneAt = 0x1280, facingAt = 0x1290, startXAt = 0x287E, startYAt = 0x2882;
+constexpr std::size_t partyMax = 6;
+constexpr std::size_t sectionsAt = 0x08, sectionsSize = 0x80, battleAt = 0x88;
+
+std::unexpected<Error> fail(std::string message) { return std::unexpected(Error{std::move(message)}); }
+
+// The game's LCG (docs/re/rng.md); each u16 is XORed with the high half of the next state.
+void decrypt(Bytes in, std::uint32_t seed, std::uint8_t *out) {
+	std::uint32_t x = seed;
+	for (std::size_t i = 0; i + 1 < in.size(); i += 2) {
+		x = x * 0x41C64E6Du + 0x6073u;
+		auto v = static_cast<std::uint16_t>(le16(in, i) ^ (x >> 16));
+		out[i] = static_cast<std::uint8_t>(v);
+		out[i + 1] = static_cast<std::uint8_t>(v >> 8);
+	}
+}
+
+// Both blocks of `half` whole, or the reason one is not valid.
+Result<std::array<SaveFooter, 2>> readHalf(Bytes chip, std::size_t half) {
+	std::array<SaveFooter, 2> footers;
+	for (std::size_t id = 0; id < 2; ++id) {
+		auto f = readSaveFooter(chip.subspan(half * saveHalfSize + saveBlockOffset[id], saveBlockSize[id]), id);
+		if (!f)
+			return fail(std::format("half {}: {}", half, f.error().message));
+		footers[id] = *f;
+	}
+	return footers;
+}
+
+}  // namespace
+
+std::uint16_t saveCrc16(Bytes data) {
+	std::uint32_t crc = 0xFFFF;
+	for (std::uint8_t byte : data) {
+		crc ^= static_cast<std::uint32_t>(byte) << 8;
+		for (int bit = 0; bit < 8; ++bit)
+			crc = (crc & 0x8000) != 0 ? ((crc << 1) ^ 0x1021) & 0xFFFF : (crc << 1) & 0xFFFF;
+	}
+	return static_cast<std::uint16_t>(crc);
+}
+
+Result<SaveFooter> readSaveFooter(Bytes block, std::size_t id) {
+	if (id >= saveBlockSize.size())
+		return fail(std::format("save: there is no block {}", id));
+	if (block.size() != saveBlockSize[id])
+		return fail(std::format("save: block {} of {:#x} bytes, not {:#x}", id, block.size(), saveBlockSize[id]));
+	std::size_t at = block.size() - saveFooterSize;
+	SaveFooter f{le32(block, at), le32(block, at + 4), le32(block, at + 8), le32(block, at + 12),
+	             le16(block, at + 16), le16(block, at + 18)};
+	if (f.magic != saveFooterMagic)
+		return fail(std::format("save: block {}'s footer has {:#x} where {:#x} belongs", id, f.magic, saveFooterMagic));
+	if (f.size != block.size() || f.block != id)
+		return fail(std::format("save: block {}'s footer names block {} of {:#x} bytes", id, f.block, f.size));
+	if (std::uint16_t crc = saveCrc16(block.first(at)); crc != f.crc)
+		return fail(std::format("save: block {}'s CRC is {:#06x}, its footer says {:#06x}", id, crc, f.crc));
+	return f;
+}
+
+Result<PartyMember> readPartyMember(Bytes entry) {
+	if (entry.size() != partyEntrySize)
+		return fail(std::format("save: a party entry of {} bytes, not {}", entry.size(), partyEntrySize));
+	PartyMember m;
+	m.personality = le32(entry, 0);
+	m.flags = le16(entry, 4);
+	m.checksum = le16(entry, 6);
+	std::array<std::uint8_t, sectionsSize> plain{};
+	decrypt(entry.subspan(sectionsAt, sectionsSize), m.checksum, plain.data());
+	std::uint16_t sum = 0;
+	for (std::size_t i = 0; i < plain.size(); i += 2)
+		sum = static_cast<std::uint16_t>(sum + le16(plain, i));
+	if (sum != m.checksum)
+		return fail(std::format("save: party entry sums to {:#06x}, its checksum is {:#06x}", sum, m.checksum));
+	for (std::size_t s = 0; s < m.sections.size(); ++s)
+		for (std::size_t i = 0; i < 32; ++i)
+			m.sections[s][i] = plain[32 * s + i];
+	decrypt(entry.subspan(battleAt, m.battle.size()), m.personality, m.battle.data());
+	return m;
+}
+
+Result<Save> readSave(Bytes file) {
+	if (file.size() != saveChipSize && file.size() != saveChipSize + desmumeFooterSize)
+		return fail(std::format("save: {} bytes, not a chip of {:#x} (or that and DeSmuME's {} more)", file.size(),
+		                        saveChipSize, desmumeFooterSize));
+	Bytes chip = file.first(saveChipSize);
+	auto lower = readHalf(chip, 0), upper = readHalf(chip, 1);
+	if (!lower && !upper)
+		return fail(std::format("save: no valid half ({}; {})", lower.error().message, upper.error().message));
+	Save s;
+	if (lower && upper) {
+		if ((*lower)[0].first == (*upper)[0].first)
+			return fail(std::format("save: both halves are valid with the same first footer word {}",
+			                        (*lower)[0].first));
+		s.half = (*upper)[0].first > (*lower)[0].first ? 1 : 0;
+	} else {
+		s.half = upper ? 1 : 0;
+	}
+	s.footers = s.half == 1 ? *upper : *lower;
+
+	Bytes b = chip.subspan(s.half * saveHalfSize, saveBlockSize[0] - saveFooterSize);
+	for (std::size_t i = 0; i < s.name.size(); ++i)
+		s.name[i] = le16(b, nameAt + 2 * i);
+	s.trainerId = le32(b, trainerIdAt);
+	s.money = le32(b, moneyAt);
+	std::uint32_t count = le32(b, partyCountAt);
+	if (count > partyMax)
+		return fail(std::format("save: a party of {}", count));
+	for (std::size_t i = 0; i < count; ++i) {
+		std::size_t at = partyAt + partyEntrySize * i;
+		if (!fits(b, at, partyEntrySize))
+			return fail("save: the party runs past block 0");
+		auto m = readPartyMember(b.subspan(at, partyEntrySize));
+		if (!m)
+			return fail(std::format("party member {}: {}", i, m.error().message));
+		s.party.push_back(*m);
+	}
+	s.zone = le32(b, zoneAt);
+	s.facing = le32(b, facingAt);
+	s.x = le16(b, startXAt);
+	s.y = le16(b, startYAt);
+	return s;
+}
+
+}  // namespace pt::formats

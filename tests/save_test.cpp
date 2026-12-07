@@ -1,0 +1,207 @@
+// The battery save reader on synthetic chips built here (docs/re/saves.md); and, when PT_SAVE names a .dsv file the
+// game wrote, that file.
+
+#include <cstdlib>
+#include <fstream>
+#include <iterator>
+
+#include "formats/save.h"
+#include "rom_fixture.h"
+
+using namespace pt;
+using formats::saveBlockOffset;
+using formats::saveBlockSize;
+using formats::saveFooterSize;
+using formats::saveHalfSize;
+using test::Blob;
+
+namespace {
+
+constexpr std::size_t entrySize = formats::partyEntrySize;
+
+// Encrypts `size` bytes at `at` in place with the game's LCG from `seed`; the same XOR decrypts.
+void crypt(Blob &b, std::size_t at, std::size_t size, std::uint32_t seed) {
+	std::uint32_t x = seed;
+	for (std::size_t i = 0; i < size; i += 2) {
+		x = x * 0x41C64E6Du + 0x6073u;
+		std::uint32_t v = (b[at + i] | static_cast<std::uint32_t>(b[at + i + 1]) << 8) ^ (x >> 16);
+		test::put16(b, at + i, v & 0xFFFF);
+	}
+}
+
+// A party entry: sections filled with a pattern, battle values level, HP, max HP and stats.
+Blob entry(std::uint32_t personality, std::uint8_t level) {
+	Blob e(entrySize, 0);
+	test::put32(e, 0, personality);
+	std::uint32_t sum = 0;
+	for (std::size_t i = 0; i < 0x80; i += 2) {
+		std::uint32_t v = (i * 37 + level) & 0xFFFF;
+		test::put16(e, 8 + i, v);
+		sum += v;
+	}
+	test::put16(e, 6, sum & 0xFFFF);
+	e[0x88 + 4] = level;
+	test::put16(e, 0x88 + 6, 20);
+	test::put16(e, 0x88 + 8, 23);
+	for (std::size_t k = 0; k < 5; ++k)
+		test::put16(e, 0x88 + 0x0A + 2 * k, static_cast<std::uint32_t>(10 + k));
+	crypt(e, 8, 0x80, sum & 0xFFFF);
+	crypt(e, 0x88, 0x64, personality);
+	return e;
+}
+
+// Writes block `id` of `half`'s footer and CRC, with `first` as the footer's first word.
+void seal(Blob &chip, std::size_t half, std::size_t id, std::uint32_t first) {
+	std::size_t base = half * saveHalfSize + saveBlockOffset[id], at = base + saveBlockSize[id] - saveFooterSize;
+	test::put32(chip, at, first);
+	test::put32(chip, at + 4, 1);
+	test::put32(chip, at + 8, static_cast<std::uint32_t>(saveBlockSize[id]));
+	test::put32(chip, at + 12, formats::saveFooterMagic);
+	test::put16(chip, at + 16, static_cast<std::uint32_t>(id));
+	auto data = rom::Bytes(chip).subspan(base, saveBlockSize[id] - saveFooterSize);
+	test::put16(chip, at + 18, formats::saveCrc16(data));
+}
+
+void fillHalf(Blob &chip, std::size_t half, std::uint32_t money, std::uint32_t first) {
+	std::size_t b = half * saveHalfSize;
+	std::fill(chip.begin() + static_cast<std::ptrdiff_t>(b), chip.begin() + static_cast<std::ptrdiff_t>(b + saveHalfSize),
+	          0);
+	for (std::size_t i = 0; i < 7; ++i)
+		test::put16(chip, b + 0x68 + 2 * i, static_cast<std::uint32_t>(0x120 + i));
+	test::put16(chip, b + 0x68 + 14, 0xFFFF);
+	test::put32(chip, b + 0x78, 0x12345678);
+	test::put32(chip, b + 0x7C, money);
+	test::put32(chip, b + 0x9C, 2);
+	Blob e0 = entry(0x8F5A81AF, 6), e1 = entry(0x00000001, 40);
+	std::copy(e0.begin(), e0.end(), chip.begin() + static_cast<std::ptrdiff_t>(b + 0xA0));
+	std::copy(e1.begin(), e1.end(), chip.begin() + static_cast<std::ptrdiff_t>(b + 0xA0 + entrySize));
+	test::put32(chip, b + 0x1280, 342);
+	test::put32(chip, b + 0x1290, 3);
+	test::put16(chip, b + 0x287E, 118);
+	test::put16(chip, b + 0x2882, 854);
+	seal(chip, half, 0, first);
+	seal(chip, half, 1, first);
+}
+
+// The game's first save: the upper half written, the lower all 0xFF.
+Blob chip() {
+	Blob c(formats::saveChipSize, 0xFF);
+	fillHalf(c, 1, 3500, 1);
+	return c;
+}
+
+void crc() {
+	// The check value of CRC-16/CCITT with start 0xFFFF ("CCITT-FALSE").
+	PT_CHECK(formats::saveCrc16(test::text("123456789")) == 0x29B1);
+	PT_CHECK(formats::saveCrc16({}) == 0xFFFF);
+}
+
+void readsBack() {
+	auto s = formats::readSave(chip());
+	PT_CHECK(s.has_value());
+	if (!s)
+		return;
+	PT_CHECK(s->half == 1 && s->footers[0].first == 1 && s->footers[1].size == saveBlockSize[1]);
+	PT_CHECK(s->name[0] == 0x120 && s->name[6] == 0x126 && s->name[7] == 0xFFFF);
+	PT_CHECK(s->trainerId == 0x12345678 && s->money == 3500);
+	PT_CHECK(s->zone == 342 && s->x == 118 && s->y == 854 && s->facing == 3);
+	PT_CHECK(s->party.size() == 2);
+	if (s->party.size() == 2) {
+		const auto &m = s->party[0];
+		PT_CHECK(m.personality == 0x8F5A81AF && m.level() == 6 && m.hp() == 20 && m.maxHp() == 23);
+		PT_CHECK(m.stat(0) == 10 && m.stat(4) == 14);
+		PT_CHECK(m.sections[0][0] == 6 && m.sections[3][30] == ((0x7E * 37 + 6) & 0xFF));
+		PT_CHECK(s->party[1].level() == 40);
+	}
+	// A .dsv: the chip, then DeSmuME's footer.
+	Blob dsv = chip();
+	dsv.resize(dsv.size() + formats::desmumeFooterSize, 0x7C);
+	auto d = formats::readSave(dsv);
+	PT_CHECK(d && d->money == 3500);
+}
+
+void picksTheNewerHalf() {
+	Blob c = chip();
+	fillHalf(c, 0, 9999, 2);
+	auto s = formats::readSave(c);
+	PT_CHECK(s && s->half == 0 && s->money == 9999);
+	// A broken newer half falls back to the other.
+	c[0x7C] ^= 1;
+	s = formats::readSave(c);
+	PT_CHECK(s && s->half == 1 && s->money == 3500);
+	// Two valid halves with the same first word cannot be ordered.
+	fillHalf(c, 0, 9999, 1);
+	PT_CHECK(!formats::readSave(c));
+}
+
+void refuses() {
+	for (std::size_t n : {0uz, 4uz, formats::saveChipSize - 1, formats::saveChipSize + 1,
+	                      formats::saveChipSize + formats::desmumeFooterSize + 1})
+		PT_CHECK(!formats::readSave(Blob(n, 0xFF)));
+	PT_CHECK(!formats::readSave(Blob(formats::saveChipSize, 0xFF)));  // nothing saved
+	PT_CHECK(!formats::readSave(Blob(formats::saveChipSize, 0)));
+	std::size_t up = saveHalfSize, foot0 = up + saveBlockSize[0] - saveFooterSize;
+	auto refusedAfter = [](auto change) {
+		Blob c = chip();
+		change(c);
+		return !formats::readSave(c).has_value();
+	};
+	PT_CHECK(refusedAfter([&](Blob &c) { c[up + 0x7C] ^= 1; }));  // data changed, CRC not
+	PT_CHECK(refusedAfter([&](Blob &c) { c[foot0 + 18] ^= 1; }));  // CRC changed
+	PT_CHECK(refusedAfter([&](Blob &c) { c[foot0 + 12] ^= 1; }));  // magic
+	PT_CHECK(refusedAfter([&](Blob &c) { test::put32(c, foot0 + 8, 0xCF2B); }));
+	PT_CHECK(refusedAfter([&](Blob &c) { test::put16(c, foot0 + 16, 1); }));
+	PT_CHECK(refusedAfter([&](Blob &c) { c[up + saveBlockOffset[1] + 5] ^= 1; }));  // block 1's CRC
+	PT_CHECK(refusedAfter([&](Blob &c) {
+		test::put32(c, up + 0x9C, 7);
+		seal(c, 1, 0, 1);
+	}));
+	PT_CHECK(refusedAfter([&](Blob &c) {
+		c[up + 0xA0 + 8] ^= 1;  // a party entry's sections no longer sum to its checksum
+		seal(c, 1, 0, 1);
+	}));
+	// A party entry alone.
+	Blob e = entry(5, 7);
+	PT_CHECK(formats::readPartyMember(e).has_value());
+	for (std::size_t n : {0uz, 8uz, entrySize - 1})
+		PT_CHECK(!formats::readPartyMember(Blob(e.begin(), e.begin() + static_cast<std::ptrdiff_t>(n))));
+	Blob longer = e;
+	longer.push_back(0);
+	PT_CHECK(!formats::readPartyMember(longer));
+	e[6] ^= 1;
+	PT_CHECK(!formats::readPartyMember(e));
+	PT_CHECK(!formats::readSaveFooter(Blob(saveBlockSize[0], 0), 2));
+	PT_CHECK(!formats::readSaveFooter(Blob(saveBlockSize[0] - 1, 0), 0));
+}
+
+void playersSave() {
+	const char *path = std::getenv("PT_SAVE");
+	if (path == nullptr)
+		return;
+	std::ifstream in(path, std::ios::binary);
+	PT_CHECK(in.good());
+	if (!in) {
+		std::fprintf(stderr, "save_test: cannot open PT_SAVE %s\n", path);
+		return;
+	}
+	Blob data((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+	auto s = formats::readSave(data);
+	PT_CHECK(s.has_value());
+	if (!s) {
+		std::fprintf(stderr, "save_test: %s\n", s.error().message.c_str());
+		return;
+	}
+	std::printf("save_test: player's save: half %zu, zone %u, tile (%u, %u), party of %zu\n", s->half, s->zone, s->x,
+	            s->y, s->party.size());
+}
+
+}  // namespace
+
+int main() {
+	crc();
+	readsBack();
+	picksTheNewerHalf();
+	refuses();
+	playersSave();
+	return test::finish("save_test");
+}

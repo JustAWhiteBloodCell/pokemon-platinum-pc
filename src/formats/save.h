@@ -1,0 +1,81 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <vector>
+
+#include "rom/rom.h"
+
+// The game's battery save: halves, blocks, footers and checksums, and the fields of block 0 that the spec places
+// (docs/re/saves.md). Reads only; nothing here writes a save.
+namespace pt::formats {
+
+using rom::Bytes;
+using rom::Error;
+using rom::Result;
+
+inline constexpr std::size_t saveChipSize = 0x80000;
+inline constexpr std::size_t saveHalfSize = 0x40000;
+// DeSmuME appends a footer of its own to the chip's bytes in a .dsv file; it is accepted and ignored.
+inline constexpr std::size_t desmumeFooterSize = 122;
+inline constexpr std::array<std::size_t, 2> saveBlockOffset{0x0, 0xCF2C};
+inline constexpr std::array<std::size_t, 2> saveBlockSize{0xCF2C, 0x121E4};
+inline constexpr std::size_t saveFooterSize = 0x14;
+inline constexpr std::uint32_t saveFooterMagic = 0x20060623;
+
+// CRC-16/CCITT: polynomial 0x1021, start 0xFFFF, no reflection, no final XOR.
+std::uint16_t saveCrc16(Bytes data);
+
+struct SaveFooter {
+	std::uint32_t first = 0;   // 1 in every save seen; a save counter is a guess
+	std::uint32_t second = 0;  // 1 in every save seen
+	std::uint32_t size = 0;
+	std::uint32_t magic = 0;
+	std::uint16_t block = 0;
+	std::uint16_t crc = 0;
+};
+
+// Block `id` (0 or 1) whole, footer included. Refuses a block whose footer does not name it, or whose CRC is wrong.
+Result<SaveFooter> readSaveFooter(Bytes block, std::size_t id);
+
+struct PartyMember {
+	std::uint32_t personality = 0;
+	std::uint16_t flags = 0;
+	std::uint16_t checksum = 0;
+	// Decrypted, in the order stored; which section is which depends on the personality value, and only one
+	// order has been seen (docs/re/saves.md).
+	std::array<std::array<std::uint8_t, 32>, 4> sections{};
+	// Decrypted battle values: 0x64 bytes.
+	std::array<std::uint8_t, 0x64> battle{};
+	std::uint8_t level() const { return battle[4]; }
+	std::uint16_t hp() const { return static_cast<std::uint16_t>(battle[6] | battle[7] << 8); }
+	std::uint16_t maxHp() const { return static_cast<std::uint16_t>(battle[8] | battle[9] << 8); }
+	// Attack, defence, speed, special attack, special defence.
+	std::uint16_t stat(std::size_t i) const {
+		return static_cast<std::uint16_t>(battle[0x0A + 2 * i] | battle[0x0B + 2 * i] << 8);
+	}
+};
+
+inline constexpr std::size_t partyEntrySize = 0xEC;
+
+// One 236-byte party entry. Refuses an entry whose decrypted sections do not sum to its checksum.
+Result<PartyMember> readPartyMember(Bytes entry);
+
+struct Save {
+	std::size_t half = 0;  // the half read: 0 or 1
+	std::array<SaveFooter, 2> footers{};
+	std::array<std::uint16_t, 8> name{};  // the game's character codes, 0xFFFF after the last
+	std::uint32_t trainerId = 0;
+	std::uint32_t money = 0;
+	std::vector<PartyMember> party;
+	std::uint32_t zone = 0;
+	std::uint16_t x = 0, y = 0;  // where the player starts when the save is continued (block 0, 0x287E and 0x2882)
+	std::uint32_t facing = 0;
+};
+
+// A chip image of 0x80000 bytes, or a .dsv file (the same, then DeSmuME's footer). The half read is the one whose
+// two blocks are both valid; when both halves are, the one whose block 0 footer has the larger first word (a guess
+// that this word counts saves), and equal words are refused.
+Result<Save> readSave(Bytes file);
+
+}  // namespace pt::formats
