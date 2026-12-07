@@ -92,7 +92,8 @@ knows Surf given as `sim::Party`; `sim::isWater` holds the water behaviours, for
 Strength turned on by the boulder's own script 10002, whose 463 sets flag 0x962; the explainer named the routines):
 
 - Without flag 0x962, walking into the boulder moves neither the boulder nor the player: a boulder is a person, and a
-  person blocks.
+  person blocks. Held against a person, the player bumps every 34 frames, as against a wall (`confirmed` by
+  `tools/harness/field_bump_person.py`, the test-bed person in the rival's house).
 - With it, held down: the boulder's tile changes every 50 frames, the player's 18 frames after each. The boulder's
   drawn position slides 1/16 tile every 2 frames over the 32 frames before its tile changes, and the player stands
   still meanwhile, then walks into the tile it left (a walk's 16 frames). So the push is a motion of 34 frames, as a
