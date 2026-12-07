@@ -280,7 +280,11 @@ In a single battle where both sides use a move, the battle generator draws, in t
 
 `confirmed` by the engine's replay below: 199 turns. A miss's single pair was found by forcing the accuracy draw to miss
 the second mover and both movers, in both battles (a scratch script, not kept). What the 0x0224C6D5 and 0x0225B88F
-draws decide is not known; they are drawn and nothing seen depends on them.
+draws decide is not known; they are drawn and nothing seen depends on them. The 0x0225B88F pairs are passes of the
+switch-in ability routine, one draw per battler whose foe is alive (the explainer's reading, `likely`): exec hooks at
+its three callers (wild battle, misses forced) show the pass from 0x0224FFA2 and the one from 0x02250618 after a move
+that hit, only the one from 0x02250618 after a miss, and the turn's last pair from 0x0224BAAE (`confirmed`, one turn
+each: hit, second mover missing, both missing).
 
 **Critical-hit draws.** The wild battle makes one for every damaging move; the first trainer battle never does, on any
 turn, either side (in 106 recorded turns). Bit 0 of the word at battle +0x240C (0x022C1DE0 - 0x2448 + 0x240C) decides
