@@ -267,6 +267,10 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 	}
 	for (std::size_t i = 0; i < state.contexts.size() && out; ++i) {
 		Context &c = state.contexts[i];
+		// A press on any frame ends 400's count at its next lowering.
+		if (c.until == Until::Timer && (input.press || (input.pressed & pad::b) != 0)) {
+			c.answer = 1;
+		}
 		if (c.wait > 0) {
 			--c.wait;
 			continue;
@@ -326,6 +330,22 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 				c.until = Until::Frames;
 			}
 			continue;
+		}
+		if (c.until == Until::Timer) {
+			c.wait = 1;
+			if (--c.answer == 0) {
+				c.until = Until::Frames;
+			}
+			continue;
+		}
+		if (c.until == Until::Save) {
+			if (state.saveAsked) {
+				continue;
+			}
+			if (auto set = setVariable(state, c.answer, state.saveWritten ? 1 : 0); !set) {
+				out = std::unexpected(std::move(set.error()));
+				break;
+			}
 		}
 		if (c.until == Until::Sound || c.until == Until::Jingle) {
 			const std::size_t player = c.until == Until::Sound ? c.answer : jinglePlayer;

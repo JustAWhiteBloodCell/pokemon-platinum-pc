@@ -51,7 +51,12 @@ enum class Until : std::uint8_t {
 	Shop = 17,  // the shop 328 opened to close
 	Warp = 18,  // the field to make the warp 190 asked for
 	Volume = 19,  // the music's volume fade to be over (commands 84 and 85)
+	Timer = 20,  // its count, lowered every other frame, to reach 0, or a press of A or B (command 400)
+	Save = 21,  // whoever saves to have written the game (command 301)
 };
+inline constexpr Until lastUntil = Until::Save;
+// Frames 705 holds its script while the info window is built (game-scripts.md, Commands 705 and 706; O75).
+inline constexpr std::uint16_t saveInfoFrames = 5;
 
 // A signboard (commands 54-57; game-scripts.md, Signboards): its style and picture, and the request posted to it.
 struct Board {
@@ -401,6 +406,18 @@ struct ScriptState {
 	std::optional<BattleRequest> battle;
 	// How the last battle ended (the game's environment word +0x0C): 1 won, 2 lost, 3 a draw, 4 ran. Read by 236 and 237.
 	std::uint32_t battleResult = 0;
+	// The word the script's starter gave for 399 to write (the game's environment + 0x34): the field menu's SAVE
+	// entry gives one, set to 0 as it starts the script; a talk gives none, and 399 then writes nothing.
+	std::optional<std::uint16_t> reply;
+	// The SAVE script's info window (place, player, badges, play time), from 705 until 706, for whoever draws it.
+	bool saveInfo = false;
+	// The turning clock at the message box's bottom right corner, from 397 until 398, for whoever draws it.
+	bool saveClock = false;
+	// The player wears the saving look (game-scripts.md, Commands 600 and 601), from 600 until 601, for the field.
+	bool savingLook = false;
+	// Asked by 301: whoever saves writes the game, then clears this and sets `saveWritten`.
+	bool saveAsked = false;
+	bool saveWritten = false;
 
 	bool operator==(const ScriptState &) const = default;
 };

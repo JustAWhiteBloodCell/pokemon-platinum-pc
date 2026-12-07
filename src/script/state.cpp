@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 46;
+constexpr std::uint32_t kVersion = 47;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -318,6 +318,11 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 		put(out, w.x, 2);
 		put(out, w.z, 2);
 	}
+	put(out, s.reply ? 1 : 0, 1);
+	put(out, s.reply.value_or(0), 2);
+	put(out, (s.saveInfo ? 1 : 0) | (s.saveClock ? 2 : 0) | (s.savingLook ? 4 : 0) | (s.saveAsked ? 8 : 0) |
+				 (s.saveWritten ? 16 : 0),
+		1);
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -363,7 +368,7 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		const auto until = r.get(1);
 		c.answer = static_cast<std::uint16_t>(r.get(2));
 		const auto depth = r.get(1);
-		if (compare > 2 || until > 18 || depth > callDepth ||
+		if (compare > 2 || until > static_cast<std::uint8_t>(lastUntil) || depth > callDepth ||
 			(until == static_cast<std::uint8_t>(Until::Sound) && c.answer >= soundPlayers)) {
 			return fail("the script state has a comparison, a wait or a call stack out of range");
 		}
@@ -731,6 +736,23 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		w.z = static_cast<std::uint16_t>(r.get(2));
 		s.warpMoves.push_back(w);
 	}
+	const auto replied = r.get(1);
+	const auto reply = static_cast<std::uint16_t>(r.get(2));
+	if (replied > 1 || (replied == 0 && reply != 0)) {
+		return fail("the script state has a bad reply word");
+	}
+	if (replied == 1) {
+		s.reply = reply;
+	}
+	const auto marks = r.get(1);
+	if (marks > 31) {
+		return fail("the script state has bad save marks");
+	}
+	s.saveInfo = (marks & 1) != 0;
+	s.saveClock = (marks & 2) != 0;
+	s.savingLook = (marks & 4) != 0;
+	s.saveAsked = (marks & 8) != 0;
+	s.saveWritten = (marks & 16) != 0;
 	if (s.soundCycles >= formats::sound::updateCycles) {
 		return fail("the script state's sound clock is past an update");
 	}

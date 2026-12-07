@@ -1002,7 +1002,7 @@ void errors() {
 
 // A meaning set beside the engine's that yields and waits: the context sits out its frames, others run.
 void waits() {
-	constexpr std::uint16_t pause = 600;
+	constexpr std::uint16_t pause = 836;
 	auto commands = script::Commands::engine();
 	commands.set(pause, [](script::Machine &m) -> script::Result<script::Flow> {
 		auto frames = m.u16();
@@ -1252,11 +1252,12 @@ void playersRom() {
 			// present (685 gives 0), the party had no Pokémon (238 and 410 give 0), the player stood on tile (0, 0)
 			// of zone 0, had no badge, and had an empty bag with room for anything, every item going in pocket 0;
 			// the clock showed Monday 1 January 2024, the zone's place was 0, the player faced down and
-			// everyone had ground, and none of 702's saved counts held, and the field generator was at 0, and the hour was 12.
+			// everyone had ground, and none of 702's saved counts held, and the field generator was at 0, and the hour was 12;
+			// a save existed, and each save asked for ended at once, not written.
 			const script::Input every{true, true, true, [](std::uint16_t) { return std::optional<std::uint16_t>{}; },
 									  kindOf, 0, 0, lineOf, script::pad::a,
 									  std::array<std::uint16_t, 2>{0, 0}, 0, 0, 0, soundOf, cryOf, noItem, room, nobody, firstPocket,
-									  std::array<std::uint8_t, 4>{1, 1, 1, 24}, 0, 1, false, 0, 0, 12, 0, false, 0};
+									  std::array<std::uint8_t, 4>{1, 1, 1, 24}, 0, 1, false, 0, 0, 12, 0, false, 0, 3};
 			for (int frame = 0; frame < 64 && r && !s.contexts.empty(); ++frame) {
 				r = script::step(s, commands, files, every);
 				// No field here: every movement 94 gives ends at once.
@@ -1278,6 +1279,7 @@ void playersRom() {
 				// No time here: each sound and volume fade is over at once.
 				s.playing.fill(0);
 				s.musicVolume.left = 0;
+				s.saveAsked = false;
 				// No screen here: each fade is over at once.
 				if (s.fade) {
 					s.fade->elapsed = script::fadeFrames(*s.fade);
@@ -2379,6 +2381,127 @@ void shopLists() {
 	PT_CHECK(!script::shopItems(std::span<const std::uint8_t>(code.data(), 16), base, script::Shop{true, 0}, 0));
 }
 
+// The SAVE script's commands (tools/harness/script_savequery.py, script_saveinfo.py, script_save.py).
+void saveScript() {
+	constexpr std::uint16_t saveStatus = 300, writeSave = 301, showClock = 397, hideClock = 398, giveReply = 399,
+							pause = 400, wearSavingLook = 600, dropSavingLook = 601, showSaveInfo = 705,
+							hideSaveInfo = 706, setNumber = 40;
+	const auto commands = script::Commands::engine();
+	// The steps after the one that runs the first command until 0x4000 is set, or -1 if it is not by 100.
+	const auto after = [&commands](const Blob &file, script::ScriptState &s, const auto &input) {
+		for (int i = 0; i <= 100; ++i) {
+			if (!script::step(s, commands, one(file), input(i))) {
+				return -2;
+			}
+			if (script::variable(s, 0x4000) == 1) {
+				return i;
+			}
+		}
+		return -1;
+	};
+	const auto pausing = [](std::uint16_t n) {
+		Builder f(1);
+		f.entry(0);
+		f.op(pause).u16(n).op(setNumber).u16(0x4000).u16(1).op(cmd::end);
+		return f.done();
+	};
+	{
+		const Blob file = pausing(3);
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}));
+		PT_CHECK(after(file, s, [](int) { return script::Input{}; }) == 7);
+	}
+	for (const auto &[at, key, want] : {std::tuple{9, script::pad::a, 11}, {10, script::pad::a, 13},
+			 {11, script::pad::a, 13}, {10, script::pad::b, 13}, {10, script::pad::x, 61}}) {
+		const Blob file = pausing(30);
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}));
+		const auto pressing = [at, key](int i) {
+			script::Input in;
+			if (i == at) {
+				in.pressed = key;
+				in.press = key == script::pad::a;
+			}
+			return in;
+		};
+		PT_CHECK(after(file, s, pressing) == want);
+		if (at == 10 && key == script::pad::b) {
+			script::ScriptState t;
+			PT_CHECK(script::start(t, one(file), {0, 0, 0}) && script::step(t, commands, one(file), {}));
+			PT_CHECK(t.contexts.at(0).until == script::Until::Timer && script::load(script::save(t)) == t);
+		}
+	}
+	{
+		const Blob file = pausing(0);
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && !script::step(s, commands, one(file), {}));
+	}
+	// 300 answers in its own step; with no save given it fails.
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(saveStatus).u16(0x8004).op(setNumber).u16(0x4000).u16(1).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		script::Input in;
+		in.saveStatus = 2;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), in));
+		PT_CHECK(script::variable(s, 0x8004) == 2 && script::variable(s, 0x4000) == 1);
+		script::ScriptState t;
+		PT_CHECK(script::start(t, one(file), {0, 0, 0}) && !script::step(t, commands, one(file), {}));
+	}
+	// 301 waits for whoever saves, then writes 1 if the game was written and 0 if not.
+	for (const bool written : {true, false}) {
+		Builder f(1);
+		f.entry(0);
+		f.op(writeSave).u16(0x8004).op(setNumber).u16(0x4000).u16(1).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::setVariable(s, 0x8004, 7) && script::start(s, one(file), {0, 0, 0}));
+		PT_CHECK(script::step(s, commands, one(file), {}) && s.saveAsked && !s.saveWritten);
+		PT_CHECK(script::step(s, commands, one(file), {}) && script::variable(s, 0x4000) == 0);
+		PT_CHECK(script::load(script::save(s)) == s);
+		s.saveAsked = false;
+		s.saveWritten = written;
+		PT_CHECK(script::step(s, commands, one(file), {}) && script::variable(s, 0x4000) == 1);
+		PT_CHECK(script::variable(s, 0x8004) == (written ? 1 : 0));
+	}
+	// 705 holds 5 frames and 706 none; 397 and 600-601 one frame each, 398 none; 399 writes only a given reply word.
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(showSaveInfo).op(setNumber).u16(0x4000).u16(1).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}));
+		PT_CHECK(after(file, s, [](int) { return script::Input{}; }) == 5 && s.saveInfo);
+	}
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(showClock).op(wearSavingLook).op(giveReply).u16(0x8005).op(hideSaveInfo).op(dropSavingLook);
+		f.op(hideClock).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		s.saveInfo = true;
+		s.windowOpen = true;
+		s.reply = 0;
+		PT_CHECK(script::setVariable(s, 0x8005, 1) && script::start(s, one(file), {0, 0, 0}));
+		PT_CHECK(script::step(s, commands, one(file), {}) && s.saveClock && !s.savingLook);
+		PT_CHECK(script::step(s, commands, one(file), {}) && s.savingLook && s.reply == 0);
+		PT_CHECK(script::load(script::save(s)) == s);
+		PT_CHECK(script::step(s, commands, one(file), {}) && s.reply == 1 && !s.saveInfo && !s.savingLook);
+		PT_CHECK(s.saveClock && !s.contexts.empty());
+		PT_CHECK(script::step(s, commands, one(file), {}) && !s.saveClock && s.contexts.empty());
+		Builder g(1);
+		g.entry(0);
+		g.op(giveReply).u16(5).op(showClock).op(cmd::end);
+		const Blob bare = g.done();
+		script::ScriptState t;
+		PT_CHECK(script::start(t, one(bare), {0, 0, 0}) && !script::step(t, commands, one(bare), {}) && !t.reply);
+	}
+}
+
 int main() {
 	variablesAndFlags();
 	saveAndLoad();
@@ -2393,5 +2516,6 @@ int main() {
 	bagTests();
 	shopLists();
 	playersRom();
+	saveScript();
 	return test::finish("script_test");
 }

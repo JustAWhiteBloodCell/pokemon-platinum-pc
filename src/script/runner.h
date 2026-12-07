@@ -108,6 +108,9 @@ struct Input {
 	// Save section 14's records 0-10 in use (first word 0x2345), bit X for record X, asked by 302; none where no save
 	// gives them.
 	std::optional<std::uint16_t> usedRecords = {};
+	// What saving would be, asked by 300 (game-scripts.md, Command 300): 0 a save exists and is to be overwritten
+	// whole, 1 no save exists, 2 a full save is due, 3 a save exists; none where no save is given, and 300 then fails.
+	std::optional<std::uint8_t> saveStatus = {};
 };
 
 // What a command leaves its script to do next.

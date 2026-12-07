@@ -224,10 +224,10 @@ pointer, `likely`, not run).
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
 Variables and flags, and 34, 20, 21, 44, 45, 48, 49, 52, 75, 76, 77, 78, 79, 81, 82, 84, 85, 87, 94, 95, 96, 97, 100, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 55, 56, 3, 53, 57, 58, 59, 62, 64, 65, 66, 67, 105, 188, 189, 190, 203, 204,
-228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 281, 302, 327, 328, 333, 334, 347, 354, 390, 391, 392, 393, 394, 410, 411, 438, 439, 445, 461, 505, 513, 523, 566, 568, 571, 645, 672, 674, 685, 702, 754, 787, 812, 813, 814, 824, 825, 826 and 827. Run from a fresh state
-for up to 64 frames, with each movement counted done at once, each sound, volume fade (84, 85), screen fade, count down (3) and healing machine (571) over at once, each battle won at once, each shop closed at once, each warp (190) made at once, A pressed each step (so YES
-at every 62, and the first option of every choice menu), no Pokémon in the party (none marked for 281), no record of save section 14 in use, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, none of 702's saved counts, the field generator at 0, the clock at 12 o'clock, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 3,098 end,
-565 stop at a command with no meaning yet (196 different commands), 1 at a 56 with no board, 394 at a
+228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 281, 302, 327, 328, 333, 334, 347, 354, 390, 391, 392, 393, 394, 410, 411, 438, 439, 445, 461, 505, 513, 523, 566, 568, 571, 645, 672, 674, 685, 702, 754, 787, 812, 813, 814, 824, 825, 826, 827, 300, 301, 397, 398, 399, 400, 600, 601, 705 and 706. Run from a fresh state
+for up to 64 frames, with each movement counted done at once, each sound, volume fade (84, 85), screen fade, count down (3) and healing machine (571) over at once, each battle won at once, each shop closed at once, each warp (190) made at once, each save (301) ended at once unwritten with a save present (300 gives 3), A pressed each step (so YES
+at every 62, and the first option of every choice menu), no Pokémon in the party (none marked for 281), no record of save section 14 in use, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, none of 702's saved counts, the field generator at 0, the clock at 12 o'clock, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 3,099 end,
+564 stop at a command with no meaning yet (195 different commands), 1 at a 56 with no board, 394 at a
 230 whose trainer has no line of that kind (the pass starts the trainers' shared routine with every trainer's number;
 trainers without such a line have scripts of their own, `guess`), 5 at movement actions 71 and 41, 1 at a 94 on object 0xF2, 1 at a 233 whose number names a trainer
 past the archive (event number 3927), 4 at a 568 of kind 6 or 9 (O60), and 10 still run (A at every choice menu). The commands that stop the most entries:
@@ -237,12 +237,12 @@ past the archive (event number 3927), 4 at a 568 of kind 6 or 9 (O60), and 10 st
 | 360 | 18 |
 | 557 | 17 |
 | 114 | 12 |
-| 300 | 12 |
+| 222 | 11 |
 
 Most of the entries 101 held stopped at 674, 828, 679, 210 and 461 in turn, and now end. So do the 284 entries 566
 and then 34 held. The 29 that stopped at 813, and then the 27 of
 them that stopped at 824, stopped at movement actions 22 and 23 and then
-391, movement action 70, 814 and 825; they now end. The 22 that stopped at 390 now stop at later commands, and the 19 that stopped at 702 stop at 438. The 20 that stopped at 645 now end. Of the 28 that stopped at 438, 9 now end and the others stop at later commands. Of the 19 that stopped at 100, 6 now end, and of the 18 that stopped at 190, 14. Those that stopped at 505 and 392 now stop at later commands, mostly 45 and 393. The 18 that stopped at 411 now end, and the 17 that stopped at 81 stop at 87. Of those that stopped at 393, 45 and 439, most now end; one more reaches movement action 71. Of those that stopped at 281 and 354, 22 now end and the others stop at later commands; the 14 that stopped at 394 now end. Of the 21 that stopped at 87, 7 now end and most of the others stop at 84; those now stop at 82. The 11 that stopped at 302 and the 11 at 754 now end. The 12 that stopped at 787 now stop at later commands, mostly 826. Of the 16 that stopped at 82, 14 now end. The 24 that stopped at 826 now stop at later commands, mostly 300, or still run.
+391, movement action 70, 814 and 825; they now end. The 22 that stopped at 390 now stop at later commands, and the 19 that stopped at 702 stop at 438. The 20 that stopped at 645 now end. Of the 28 that stopped at 438, 9 now end and the others stop at later commands. Of the 19 that stopped at 100, 6 now end, and of the 18 that stopped at 190, 14. Those that stopped at 505 and 392 now stop at later commands, mostly 45 and 393. The 18 that stopped at 411 now end, and the 17 that stopped at 81 stop at 87. Of those that stopped at 393, 45 and 439, most now end; one more reaches movement action 71. Of those that stopped at 281 and 354, 22 now end and the others stop at later commands; the 14 that stopped at 394 now end. Of the 21 that stopped at 87, 7 now end and most of the others stop at 84; those now stop at 82. The 11 that stopped at 302 and the 11 at 754 now end. The 12 that stopped at 787 now stop at later commands, mostly 826. Of the 16 that stopped at 82, 14 now end. The 24 that stopped at 826 now stop at later commands, mostly 300, or still run. The 12 that stopped at 300 now go on: one more entry ends, and 727 and 485 now stop 11 and 9.
 
 `script_test` prints the full list.
 
@@ -588,6 +588,57 @@ and 0x80 of the menu object's byte + 0x97 (script-manager slot 0), the x moves b
 rounded up, and with more than 8 rows y moves by 16 tiles (`likely`; not run). Each holds its script for a frame (O75).
 The engine sets `Menu::fromRight` and `fromBottom` and goes on at the next step; with no menu it fails, where the game
 writes through whatever slot 0 holds.
+
+**The SAVE script** (common script 2005, member 211, entry 5, which the field menu's SAVE entry starts). Its commands
+start in the order 300, 705, 300, 600, 397, 301, 398, 601, 400, 706, 399 on a first save (`confirmed` by
+`tools/harness/script_save.py`: X, Down three times and A from grass-jit.dst, then A every 40 frames, a copy of the
+battery written; the explainer named the routines, the environment's words and the handle's words). The menu starts
+it with a result word (environment + 0x34) set to 0. The engine's fields are named under each command below.
+
+**Command 300** (`confirmed` by `tools/harness/script_savequery.py`, from the mother's script: `300 0x8004` and a cry
+of 0x8004, with 0x8004 at 0x77 and the save handle's words changed first). A variable gets what saving would be, from
+the handle (the pointer at 0x021C0794): 1 if word + 4 is 0 (no save on the card), else 0 if + 8 is not 0, else 2 if
++ 0xC is not 0, else 3. The script goes on in the same frame. By the explainer's reading + 8 asks for both copies to be
+erased first and + 0xC for a full save (`likely`). The engine takes `Input::saveStatus` and fails without it.
+
+**Command 301** (`confirmed` by `tools/harness/script_save.py`). A variable gets 1 if the game was written and 0 if
+not. The write happens inside the command: the next command starts 1,254 frames later on a first save, while only
+the V-blank work runs (the count at 0x021BF6AC goes up by the same 1,254 and the clock of 397 turns). After it the
+handle's + 4, + 8 and + 0xC go from 0, 1, 1 to 1, 0, 0. By the explainer's reading it also writes the player's place
+into the field's location record first, and with no backup chip writes nothing and gives 0 (`likely`; not run). The
+engine sets `ScriptState::saveAsked` and waits (`Until::Save`) until whoever saves clears it and sets `saveWritten`;
+the script goes on at the next step with the variable set. How long the write takes is the saver's matter (O76).
+
+**Commands 397 and 398** (`confirmed` by `tools/harness/script_saveinfo.py`, from the mother's script: her message
+11, the case's commands and a wait for A, both screens measured against the same script without them; the explainer
+named the routines). No operands. 397 draws a turning clock at the message box's bottom right corner, inside
+(240, 174)-(249, 183) of the top screen, and holds its script for a frame (O75); 398 takes it away and the script goes
+on in the same frame. By the explainer's reading 397 uses the window the script's message set up and, with none, would
+read a null pointer (`guess`; not run). The engine sets and clears `ScriptState::saveClock`; 397 fails with no message
+box open.
+
+**Command 399** (`confirmed` by `tools/harness/script_save.py` and `tools/harness/script_saveinfo.py`). A value or
+variable is written to the starter's result word: 1 at the end of a written save. In a talk there is no such word
+(environment + 0x34 is 0) and nothing is written; the script goes on in the same frame. The engine writes
+`ScriptState::reply` when it holds a value; whoever starts the SAVE script sets it to 0.
+
+**Command 400** (`confirmed` by `tools/harness/script_savequery.py`). A value N: the script waits 2N + 1 frames, or
+less after a press of A or B, which ends the count at its next lowering: a press 9 frames after 400 lets the next
+command start at 11, at 10 or 11 at 13. X does not end it. The engine waits with `Until::Timer`, the count in the
+context's `answer`; N of 0 is not run and fails (O76).
+
+**Commands 600 and 601** (`confirmed` by `tools/harness/script_saveinfo.py`; the explainer named the routines and the
+look kind). No operands. 600 gives the player the saving look: the player's record (0x022A1A18) changes look from 0
+to 198 by the next command, and the picture changes where the player stands; 601 gives the usual look back. Each holds
+its script for a frame (601 for two in the run; O75). By the explainer's reading the look is kind 0x15 of the player's
+gender, and another one on a bike (`likely`). The engine sets and clears `ScriptState::savingLook`, for the field to
+pick the look.
+
+**Commands 705 and 706** (`confirmed` by `tools/harness/script_saveinfo.py`). No operands. 705 draws the SAVE info
+window at (2, 2)-(117, 77) of the top screen and holds its script 5 frames (6 when it starts 3 frames later; O75);
+706 takes it away and the script goes on in the same frame. What the window shows (place, player, badges, play time,
+the Pokédex with one) is the drawer's matter (O76). The engine sets and clears `ScriptState::saveInfo` and
+waits `saveInfoFrames`.
 
 **Command 82** (`confirmed` by `tools/harness/script_restart.py`, from the mother's script: `82`, a 76 and a cry,
 the handlers of 82 and 76 hooked and the current music (sound slot 0x0A, u16 at 0x021BEB04), slot 0x0B (0x021BEB06)
