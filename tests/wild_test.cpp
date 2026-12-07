@@ -367,7 +367,6 @@ void saveAndLoad() {
 	s.respawn = 7;
 	s.bag[0] = {{17, 21}, {17, 4}};
 	s.bag[7] = {{428, 1}};
-	PT_CHECK(sim::bag::count(s.bag, 17) == 21 && sim::bag::count(s.bag, 428) == 1 && sim::bag::count(s.bag, 4) == 0);
 	const auto bytes = wild::save(s);
 	auto back = wild::load(bytes);
 	PT_CHECK(back && *back == s);

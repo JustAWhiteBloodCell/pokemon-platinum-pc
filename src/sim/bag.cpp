@@ -8,17 +8,6 @@ namespace {
 
 std::unexpected<rom::Error> fail(std::string message) { return std::unexpected(rom::Error{std::move(message)}); }
 
-template <typename B>
-auto first(B &bag, std::uint16_t item) -> decltype(&bag[0][0]) {
-	for (auto &pocket : bag) {
-		auto it = std::ranges::find(pocket, item, &formats::ItemSlot::item);
-		if (it != pocket.end()) {
-			return &*it;
-		}
-	}
-	return nullptr;
-}
-
 Result<std::size_t> pocketOf(std::span<const std::uint8_t> pockets, std::uint16_t item) {
 	if (item == 0 || item >= pockets.size() || pockets[item] >= formats::pocketCount) {
 		return fail(std::format("bag: item {} has no pocket", item));
@@ -28,9 +17,13 @@ Result<std::size_t> pocketOf(std::span<const std::uint8_t> pockets, std::uint16_
 
 }  // namespace
 
-std::uint16_t count(const Bag &bag, std::uint16_t item) {
-	const formats::ItemSlot *slot = first(bag, item);
-	return slot ? slot->count : 0;
+Result<std::uint16_t> count(const Bag &bag, std::span<const std::uint8_t> pockets, std::uint16_t item) {
+	auto p = pocketOf(pockets, item);
+	if (!p) {
+		return std::unexpected(p.error());
+	}
+	auto held = std::ranges::find(bag[*p], item, &formats::ItemSlot::item);
+	return held != bag[*p].end() ? held->count : std::uint16_t{0};
 }
 
 Result<bool> room(const Bag &bag, std::span<const std::uint8_t> pockets, std::uint16_t item, std::uint16_t n) {
@@ -44,7 +37,7 @@ Result<bool> room(const Bag &bag, std::span<const std::uint8_t> pockets, std::ui
 	if (held != pocket.end()) {
 		return std::uint32_t{held->count} + n <= most;
 	}
-	return pocket.size() < formats::pocketSlots[*p] && n <= most;
+	return pocket.size() < formats::pocketSlots[*p];
 }
 
 Result<void> add(Bag &bag, std::span<const std::uint8_t> pockets, std::uint16_t item, std::uint16_t n) {
@@ -65,22 +58,24 @@ Result<void> add(Bag &bag, std::span<const std::uint8_t> pockets, std::uint16_t 
 	return {};
 }
 
-Result<void> take(Bag &bag, std::uint16_t item, std::uint16_t n) {
-	for (auto &pocket : bag) {
-		auto held = std::ranges::find(pocket, item, &formats::ItemSlot::item);
-		if (held == pocket.end()) {
-			continue;
-		}
-		if (held->count < n) {
-			return fail(std::format("bag: {} of item {} held, {} asked", held->count, item, n));
-		}
-		held->count = static_cast<std::uint16_t>(held->count - n);
-		if (held->count == 0) {
-			pocket.erase(held);
-		}
-		return {};
+Result<void> take(Bag &bag, std::span<const std::uint8_t> pockets, std::uint16_t item, std::uint16_t n) {
+	auto p = pocketOf(pockets, item);
+	if (!p) {
+		return std::unexpected(p.error());
 	}
-	return fail(std::format("bag: no item {} to take", item));
+	auto &pocket = bag[*p];
+	auto held = std::ranges::find(pocket, item, &formats::ItemSlot::item);
+	if (held == pocket.end()) {
+		return fail(std::format("bag: no item {} to take", item));
+	}
+	if (held->count < n) {
+		return fail(std::format("bag: {} of item {} held, {} asked", held->count, item, n));
+	}
+	held->count = static_cast<std::uint16_t>(held->count - n);
+	if (held->count == 0) {
+		pocket.erase(held);
+	}
+	return {};
 }
 
 }  // namespace pt::sim::bag

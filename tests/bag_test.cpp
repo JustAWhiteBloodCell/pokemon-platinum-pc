@@ -16,16 +16,19 @@ const std::vector<std::uint8_t> pockets{0, 0, 3, 1, 8};
 
 void counts() {
 	Bag b;
-	b[0] = {{1, 5}, {1, 7}};
-	PT_CHECK(sim::bag::count(b, 1) == 5 && sim::bag::count(b, 3) == 0);
+	b[0] = {{1, 5}, {1, 7}, {3, 2}};  // item 3 out of its pocket
+	PT_CHECK(sim::bag::count(b, pockets, 1) == 5 && sim::bag::count(b, pockets, 3) == 0);
+	PT_CHECK(!sim::bag::count(b, pockets, 4) && !sim::bag::count(b, pockets, 0));
 }
 
 void room() {
 	Bag b;
-	PT_CHECK(sim::bag::room(b, pockets, 1, 999) == true && sim::bag::room(b, pockets, 1, 1000) == false);
-	PT_CHECK(sim::bag::room(b, pockets, 2, 99) == true && sim::bag::room(b, pockets, 2, 100) == false);
-	b[0] = {{1, 990}};
+	// A new slot: the limit is not checked.
+	PT_CHECK(sim::bag::room(b, pockets, 1, 1000) == true && sim::bag::room(b, pockets, 2, 100) == true);
+	b[0] = {{1, 990}, {1, 5}};
 	PT_CHECK(sim::bag::room(b, pockets, 1, 9) == true && sim::bag::room(b, pockets, 1, 10) == false);
+	b[3] = {{2, 98}};
+	PT_CHECK(sim::bag::room(b, pockets, 2, 1) == true && sim::bag::room(b, pockets, 2, 2) == false);
 	b[1].assign(formats::pocketSlots[1], {9, 1});  // Medicine full of another item
 	PT_CHECK(sim::bag::room(b, pockets, 3, 1) == false);
 	PT_CHECK(!sim::bag::room(b, pockets, 4, 1) && !sim::bag::room(b, pockets, 5, 1) && !sim::bag::room(b, pockets, 0, 1));
@@ -38,9 +41,9 @@ void addAndTake() {
 	PT_CHECK(sim::bag::add(b, pockets, 1, 1).has_value() && b[0].size() == 1);
 	const Bag before = b;
 	PT_CHECK(!sim::bag::add(b, pockets, 3, 994) && b == before);
-	PT_CHECK(!sim::bag::take(b, 3, 7) && !sim::bag::take(b, 2, 1) && b == before);
-	PT_CHECK(sim::bag::take(b, 3, 2).has_value() && sim::bag::count(b, 3) == 4);
-	PT_CHECK(sim::bag::take(b, 3, 4).has_value() && b[1].empty());
+	PT_CHECK(!sim::bag::take(b, pockets, 3, 7) && !sim::bag::take(b, pockets, 2, 1) && b == before);
+	PT_CHECK(sim::bag::take(b, pockets, 3, 2).has_value() && sim::bag::count(b, pockets, 3) == 4);
+	PT_CHECK(sim::bag::take(b, pockets, 3, 4).has_value() && b[1].empty());
 }
 
 }  // namespace

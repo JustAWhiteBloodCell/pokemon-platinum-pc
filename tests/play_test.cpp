@@ -215,7 +215,7 @@ void fromSave(const rom::Image &image, const apps::PlayOptions &base) {
 	if (!game) {
 		return;
 	}
-	PT_CHECK((*game)->wild().trainerId == 0xC8CE7175 && sim::bag::count((*game)->wild().bag, 17) == 3);
+	PT_CHECK((*game)->wild().trainerId == 0xC8CE7175 && (*game)->wild().bag[1].size() == 1 && (*game)->wild().bag[1][0].count == 3);
 	const auto &s = (*game)->state();
 	PT_CHECK(s.zone == 342 && s.x == 115 && s.z == 854 && s.facing == sim::Facing::Right);
 	const auto has = [](const sim::FieldState &state, std::uint16_t id, std::uint16_t look) {

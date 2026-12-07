@@ -54,19 +54,23 @@ Not run: giving an item in the game (command 123) and seeing which tab it lands 
 
 ## The bag's rules
 
-`sim::bag` plays these rules. Each is `likely` (the explainer's reading); none has been run in the harness yet:
-- An item goes to the first slot of its pocket that holds it, while the count stays at or below the limit: 99 in
-  pocket 3, 999 in the others.
-- Otherwise it goes to the first empty slot. With no such slot, there is no room. A second slot of the same item is
-  not tried.
-- The bag "holds at least N" when the first slot with the item has N or more.
+`sim::bag` plays these rules. rom-files' runs of commands 125 (room) and 126 (has) set the bag at block 0 + 0x630 in
+the house state and read the answer through a cry (`tools/harness/script_bag.py`). The `confirmed` rules:
+- Only the item's own pocket is looked in. 5 Potions put in the Items pocket do not count for 126.
+- Only the first slot that holds the item counts. For 126, Potion slots of 3 then 10 do not hold 5. For 125, a first
+  Potion slot of 999 gives no room for 1, even with a second slot of 5.
+- A slot that holds the item has room while the count stays within the limit: 99 in pocket 3 (TM01 98 + 1 fits,
+  + 2 does not), 999 in the others (Potion 998 + 1 fits, + 2 does not).
+- With no slot holding the item, a free slot gives room, whatever the count: 1,000 Potions fit an empty bag. Medicine
+  full of other items gives no room.
+- 126 says no for an item the bag does not hold, even for a count of 0.
 
-Ours keeps a pocket's full slots in order, without the empty ones. It drops a slot that is emptied. It adds a new item
-at the pocket's end. Whether the game closes the gap that an emptied slot leaves, and where it puts a new item when a
-gap is before the end, are not known.
+Not run: what 123 stores when it adds over the limit to a new slot (ours stores the count as asked), and taking
+(124). Ours keeps a pocket's full slots in order, without the empty ones. It drops a slot that is emptied and adds a
+new item at the pocket's end. Whether the game closes the gap that an emptied slot leaves is not known.
 
 ## Harness questions
 
-1. Give an item with command 123 and see which tab it lands in, and run the limits above.
+1. Give an item with command 123 and see which tab it lands in and what it stores over the limit; take with 124.
 2. What each field does in battle: hold effects and parameters, the bytes at 0x04 and 0x05, the flags at 0x08, the
    uses at 0x0A-0x0C, and the party-use parameters.

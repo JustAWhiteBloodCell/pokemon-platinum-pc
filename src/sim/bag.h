@@ -18,10 +18,13 @@ using Bag = std::array<std::vector<formats::ItemSlot>, formats::pocketCount>;
 
 inline constexpr std::uint16_t machineLimit = 99, limit = 999;
 
-// The count in the first slot that holds `item`, 0 if none does.
-[[nodiscard]] std::uint16_t count(const Bag &bag, std::uint16_t item);
+// `pockets` gives each item's pocket; an item it does not name is refused. Only the item's own pocket is looked in.
 
-// Whether `n` more of `item` fit. `pockets` gives each item's pocket; an item it does not name is refused.
+// The count in the first slot of its pocket that holds `item`, 0 if none does.
+[[nodiscard]] Result<std::uint16_t> count(const Bag &bag, std::span<const std::uint8_t> pockets, std::uint16_t item);
+
+// Whether `n` more of `item` fit: within the limit in the first slot that holds it, or else in a free slot, where the
+// limit is not checked.
 [[nodiscard]] Result<bool> room(const Bag &bag, std::span<const std::uint8_t> pockets, std::uint16_t item,
                                 std::uint16_t n);
 
@@ -31,6 +34,6 @@ inline constexpr std::uint16_t machineLimit = 99, limit = 999;
 
 // Takes `n` of `item` from the first slot that holds it, dropping the slot when it empties. Refused when that slot
 // holds fewer; the bag is then unchanged.
-[[nodiscard]] Result<void> take(Bag &bag, std::uint16_t item, std::uint16_t n);
+[[nodiscard]] Result<void> take(Bag &bag, std::span<const std::uint8_t> pockets, std::uint16_t item, std::uint16_t n);
 
 }  // namespace pt::sim::bag
