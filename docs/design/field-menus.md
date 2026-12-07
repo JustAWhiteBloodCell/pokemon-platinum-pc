@@ -64,7 +64,7 @@ explainer's reading (`likely`) and the harness's reads of the game's registers, 
   or 5 by the HP bar's colour class (green, yellow, red; the HP box's rule). Seen: row 3 of the game's palette RAM
   with the first member chosen at full HP is row 7's with row 3's 9-12. The blocks are `confirmed` by
   `tools/harness/menu_party.py` with 1, 3 and 6 members (the first copied into the next slots: 0 pixels differ); the
-  fainted row is the explainer's reading (`likely`, not run), and so is that a cursor move changes only the colours.
+  fainted row is a `guess`, not run.
 - BG 1: each member's words, in tiles from its panel's place: the name at (6, 1) in font 0 (colours 15 and 14 of row
   0), the gender sign 64 pixels on (bank 453, 27 male in colours 3 and 4, 28 female in 5 and 6); the level at (0, 4):
   the level sign (`pl_font.narc` member 4's small tiles 11 and 12) at pixel (5, 2), the level in three left-aligned
@@ -130,10 +130,10 @@ in, of 1, 3, 4, 5, 6 and 7 steps of 1 to 3 frames, black and white, and the rule
 - a fade out shows (k × share) / 256 rounded down, and 16 at the last step; a fade in, (4096 − k × share) / 256 rounded
   down, and 0 at the last step. A fade in shows 16 on 188's own frame.
 
-The explainer reads the same rule in the game's code (`likely`): the level is kept in 128ths of a sixteenth, and each
-step adds (end − start) × 128 / steps, rounded toward zero, with the end value set exactly at the last step. The fade
-counts in ticks of two frames, because the game's main loop runs once every other frame. The register is written after
-that pass's waits for the picture, which is the frame less.
+Seen in the runs: a level changes only on odd frames after 188's and holds for 2 × step frames; the levels between
+the ends are those of the rule above, not 16 × k / steps rounded down or to nearest (6 steps give 2, 5, 7, 10, 13;
+those would give 2, 5, 8, 10, 13 and 3, 5, 8, 11, 13). The explainer pointed at where the game steps the fade; the
+rule here is from the runs alone.
 
 The DS's master brightness moves each 5-bit colour c toward white by (31 − c) × level / 16, or toward black by
 c × level / 16. Play draws it as the colour at alpha level / 16 over the whole DS screen, after the message box and
