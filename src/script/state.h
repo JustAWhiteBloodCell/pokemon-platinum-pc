@@ -150,6 +150,9 @@ struct ScriptState {
 	bool windowOpen = false;
 	// The signboard 54 built, until 56 removes it.
 	std::optional<Board> board;
+	// Asked by 523: the person talked to gets the movement code for standing as they face; the field makes it and
+	// clears this.
+	bool settleTalker = false;
 	// The battle asked for and not yet over: whoever runs battles takes it, and clears it when the battle is over,
 	// with the outcome in `battleResult`.
 	std::optional<BattleRequest> battle;

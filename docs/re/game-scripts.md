@@ -214,18 +214,17 @@ pointer, `likely`, not run).
 `tests/gamescript_test.cpp` builds files in the test. With `PT_ROM` set, it also walks every command file of the ROM.
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
-Variables and flags, and 20, 21, 44, 49, 52, 76, 94, 95, 96, 97, 104, 205, 206, 51, 54, 56, 57, 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 672 and 685. Run from a fresh state,
+Variables and flags, and 20, 21, 44, 49, 52, 76, 94, 95, 96, 97, 104, 205, 206, 51, 54, 56, 57, 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 523, 672 and 685. Run from a fresh state,
 with each movement counted done at once, each battle won at once and no Pokémon in the party, of the 4,079 entries of the ROM's command files
-1,220 end, 2,412 stop at a command with no meaning yet (179 different commands), 1 at a 56 with no board, 394 at a 230 whose trainer has no
-line of that kind (the pass starts the trainers' shared routine with every trainer's number; trainers without such a
-line have scripts of their own, `guess`), 47 at a return with no call (which the game does not check), 3 at movement
-actions 74 and 71, 1 at a 94 on object 0xF2, and 1 at a 233 whose number names a trainer past the archive (event
-number 3927). The commands that stop the most entries:
+1,736 end, 1,896 stop at a command with no meaning yet (178 different commands), 1 at a 56 with no board, 394 at a
+230 whose trainer has no line of that kind (the pass starts the trainers' shared routine with every trainer's number;
+trainers without such a line have scripts of their own, `guess`), 47 at a return with no call (which the game does
+not check), 3 at movement actions 74 and 71, 1 at a 94 on object 0xF2, and 1 at a 233 whose number names a trainer
+past the archive (event number 3927). The commands that stop the most entries:
 
 | Command | Entries stopped |
 |---|---|
 | 75 | 670 |
-| 523 | 516 |
 | 59 | 149 |
 | 62 | 83 |
 | 105 | 66 |
@@ -234,9 +233,10 @@ number 3927). The commands that stop the most entries:
 | 347 | 36 |
 | 125 | 35 |
 | 126 | 34 |
+| 568 | 33 |
 
-523 comes after 230 in the trainers' routine of file 1114. 75 is confirmed but waits on a sound's length, which
-the simulation does not have yet (O34).
+59 comes after 57 in the signs' scripts. 75 is confirmed but waits on a sound's length, which the simulation does not
+have yet (O34).
 
 `script_test` prints the full list.
 
@@ -375,6 +375,14 @@ read each frame):
 
 The ROM uses the styles 0-2 and the requests 2-4. What the picture shows (0, the explainer says, is the person's
 own) and how the board looks are not read here. 55 (26 uses) and 58-60, which follow 57, are not run.
+
+**Command 523** (`confirmed` by `script_commands.py`: 523 and then a cry after the mother's 73): no operands. The
+person the event's environment points to at +0x2C (the person talked to; her record here) gets the movement code 14 +
+their facing in their record's word +0x14 (the word 685 reads), and their facing at +0x30; her facing set to 0-3 as 523
+starts gives 14-17. With +0x2C cleared nothing changes. The script goes on in the same step. Codes 14-17 read as
+standing still facing that way (`guess`). The explainer reads a second path, taken when a save value (block 0xA
++0x700) is 2 and code in overlay 8 is loaded, that moves the person to another position and faces them right
+(`likely`, not run; O47). It comes after 230 in the trainers' routine of file 1114.
 
 **Commands 236 and 237** (`confirmed` by `script_commands.py`: each then 76 on its variable, after the mother's 73,
 with the event environment's word +0x0C set as they start): one operand each, a variable. 236 gives 0 when the word is

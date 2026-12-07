@@ -13,7 +13,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 14;
+constexpr std::uint32_t kVersion = 15;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -191,6 +191,7 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, sign.picture, 2);
 	put(out, sign.request, 1);
 	put(out, sign.frames, 1);
+	put(out, s.settleTalker ? 1 : 0, 1);
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -350,6 +351,11 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	if (built == 1) {
 		s.board = board;
 	}
+	const auto settle = r.get(1);
+	if (settle > 1) {
+		return fail("the script state has a bad settle flag");
+	}
+	s.settleTalker = settle == 1;
 	if (r.past || r.at != body.size()) {
 		return fail("the script state has the wrong length");
 	}

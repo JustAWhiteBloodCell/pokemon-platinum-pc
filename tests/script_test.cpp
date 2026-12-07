@@ -27,7 +27,7 @@ constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 1
 						bufferRivalName = 206, getDoubleTrainer = 233, move = 94, waitMoves = 95,
 						trainerMusic = 234, canFightDouble = 238,
 						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, notLost = 236, notWonOrRan = 237,
-						showBoard = 54, boardRequest = 56, waitBoard = 57,
+						showBoard = 54, boardRequest = 56, waitBoard = 57, settleTalker = 523,
 						openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232;
 // A command with no meaning yet (3 operand bytes).
 constexpr std::uint16_t unknown = 55;
@@ -151,6 +151,7 @@ void saveAndLoad() {
 	s.battleResult = 2;
 	s.windowOpen = true;
 	s.board = script::Board{1, 7, 3, 2};
+	s.settleTalker = true;
 	auto bytes = script::save(s);
 	auto back = script::load(bytes);
 	PT_CHECK(back && *back == s);
@@ -550,6 +551,15 @@ void flow() {
 	nb.op(cmd::end);
 	script::ScriptState noBoard;
 	PT_CHECK(!runAll(noBoard, nb.done()));
+
+	// 523 asks the field to settle the person talked to, and goes on.
+	Builder st(1);
+	st.entry(0);
+	st.op(settleTalker);
+	st.op(setNumber).u16(0x8004).u16(1);
+	st.op(cmd::end);
+	script::ScriptState settled;
+	PT_CHECK(runAll(settled, st.done()) && settled.settleTalker && script::variable(settled, 0x8004) == 1);
 
 	// Subtraction wraps at 16 bits.
 	Builder w(1);

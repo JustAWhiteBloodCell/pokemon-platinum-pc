@@ -778,6 +778,14 @@ void FieldWorld::follow(FieldState &state, script::ScriptState &scripts) const {
 		}
 	}
 	scripts.turnToPlayer = false;
+	if (scripts.settleTalker && state.talking) {
+		for (Person &p : state.people) {
+			if (p.index == *state.talking) {
+				p.movement = static_cast<std::uint16_t>(14 + static_cast<std::uint8_t>(p.facing));
+			}
+		}
+	}
+	scripts.settleTalker = false;
 	// The movements already taken go on a frame; then the new ones are taken, to start on the next.
 	std::vector<Scripted> going;
 	for (Scripted &m : state.scripted) {

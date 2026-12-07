@@ -52,7 +52,9 @@ to command 30 on flag 0x6E. Each case changes one thing and checks what the game
   that trtblofs.narc and trtbl.narc give for that trainer and kind, read from the ROM here;
 - 54, then 56 with requests and 57, written after her 73, then a cry: the frames of each and of the cry, and the
   board's request byte (+0x13 of the board the routine at 0x021E1B40 is given), with messages and styles changed, the
-  request marked served as 57 starts, and kept posted.
+  request marked served as 57 starts, and kept posted;
+- 523 written after her 73, then a cry: her record's movement word (+0x14) and +0x30 after it, with her facing set to
+  0-3 as it starts, and with the environment's pointer to the person talked to (+0x2C) cleared.
 
 Runs without the JIT (exec hooks need the interpreter), so the house state is loaded into that mode; every case starts
 from the same load. Prints one line a case, exits 1 if any differs. About 15 s. usage: run.sh
@@ -450,6 +452,22 @@ def board(nds: Nds, patch: bytes, served=None, posted=None) -> tuple[list, list]
     return log, rows
 
 
+def settled(nds: Nds, facing=None, talked=None, command=523) -> tuple[int, int, list]:
+    """`command` (523, or 0 for none) then 76 25 after her 73: her movement word and +0x30 after it, and the cries.
+    `facing` is written to her record and `talked` to the environment's pointer to the person talked to as 523
+    starts."""
+    def on523(addr, size):
+        if facing is not None:
+            nds.write(HER_RECORD + 0x28, struct.pack("<I", facing))
+        if talked is not None:
+            nds.write(ENVIRONMENT + 0x2C, struct.pack("<I", talked))
+
+    nds.hook("exec", handler(nds, 523), on523)
+    log = patched(nds, words(*([command] if command else []), 76, 25, 0, 2))
+    nds.hook("exec", handler(nds, 523), None)
+    return nds.u32(HER_RECORD + 0x14), nds.u32(HER_RECORD + 0x30), [e[1] for e in log if e[0] == "cry"]
+
+
 def sign(message: int, style: int, *requests: int) -> bytes:
     out = words(54) + bytes([message, style]) + words(0, 0x800C)
     for r in requests:
@@ -749,6 +767,11 @@ def main() -> int:
           runs[6][0], runs[7][0]])
     check("230 shows the trainer's line of that kind", all(g and g == w and len(g) + 1 >= len(bank[n])
           for g, w, n in zip(got, want, lines + [lines[3]])) and len(set(lines)) == 5, lines)
+    # 523 gives the person talked to the movement code 14 + their facing (and +0x30 the facing), and goes on; with no
+    # one talked to it changes nothing.
+    got = [settled(nds, facing=f) for f in range(4)] + [settled(nds, talked=0), settled(nds, command=0)]
+    check("523 gives the person talked to the movement code for their facing",
+          got[:4] == [(14 + f, f, [25]) for f in range(4)] and got[4] == got[5], got)
     return 1 if failed else 0
 
 

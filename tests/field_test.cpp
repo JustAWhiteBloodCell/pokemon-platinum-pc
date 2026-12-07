@@ -270,6 +270,26 @@ void talking() {
 	PT_CHECK(back && *back == mid);
 }
 
+// 523: the person talked to gets movement code 14 + their facing; with no talk, no one changes.
+void settlesTheTalker() {
+	Run r;
+	r.state = {0, 7, 8, 0, Facing::Up, Motion::Stand, 0, 0, 1};
+	PT_CHECK(r.world.enter(r.state).has_value());
+	script::ScriptState scripts;
+	for (std::uint8_t f = 0; f < 4; ++f) {
+		r.state.people[0].facing = static_cast<Facing>(f);
+		r.state.people[1].movement = 3;
+		r.state.talking = 0;
+		scripts.settleTalker = true;
+		r.world.follow(r.state, scripts);
+		PT_CHECK(r.state.people[0].movement == 14 + f && r.state.people[1].movement == 3 && !scripts.settleTalker);
+	}
+	r.state.people[0].movement = 2;
+	scripts.settleTalker = true;
+	r.world.follow(r.state, scripts);
+	PT_CHECK(r.state.people[0].movement == 2 && !scripts.settleTalker);
+}
+
 void turnsThenWalks() {
 	Run r;
 	r.state = {0, 2, 2, 0, Facing::Down, Motion::Stand, 0, 0, 1};
@@ -652,6 +672,7 @@ int main() {
 	warps();
 	people();
 	talking();
+	settlesTheTalker();
 	scriptedMovement();
 	zonesByCell();
 	everyOtherFrame();

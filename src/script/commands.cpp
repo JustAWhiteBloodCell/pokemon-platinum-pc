@@ -32,6 +32,7 @@ inline constexpr std::uint16_t getDoubleTrainer = 233;
 inline constexpr std::uint16_t trainerMusic = 234, canFightDouble = 238;
 inline constexpr std::uint16_t trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672;
 inline constexpr std::uint16_t notLost = 236, notWonOrRan = 237;
+inline constexpr std::uint16_t settleTalker = 523;
 inline constexpr std::uint16_t showBoard = 54, boardRequest = 56, waitBoard = 57;
 inline constexpr std::uint16_t openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232;
 inline constexpr std::uint16_t move = 94;
@@ -430,6 +431,11 @@ Commands Commands::engine() {
 	c.set(id::closeMessage, [](Machine &m) -> Result<Flow> {
 		m.state().message.reset();
 		m.state().windowOpen = false;
+		return Flow::Continue;
+	});
+	// The field makes the change: it knows who was talked to.
+	c.set(id::settleTalker, [](Machine &m) -> Result<Flow> {
+		m.state().settleTalker = true;
 		return Flow::Continue;
 	});
 	// 54, 56, 57: signboards. Nothing draws the board yet (O46).
