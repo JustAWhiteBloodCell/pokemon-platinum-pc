@@ -1,4 +1,5 @@
 """Tests of the harness driver. None needs the ROM; WatchTest needs the built library and Flatpak, and skips without."""
+import atexit
 import shutil
 import struct
 import subprocess
@@ -67,6 +68,44 @@ class LibraryTest(unittest.TestCase):
 				nds._load()
 		finally:
 			nds.LIB = old
+
+
+class FakeLib:
+	"""Stands in for the library: every call succeeds and desmume_free is counted."""
+	def __init__(self):
+		self.freed = 0
+
+	def desmume_free(self):
+		self.freed += 1
+
+	def __getattr__(self, name):
+		return lambda *a: 0
+
+
+class CloseTest(unittest.TestCase):
+	def open(self) -> tuple[nds.Nds, FakeLib]:
+		lib = FakeLib()
+		old = nds._load
+		nds._load = lambda: lib
+		battery = tempfile.mkdtemp()
+		self.addCleanup(shutil.rmtree, battery)
+		try:
+			return nds.Nds("rom.nds", battery=battery), lib
+		finally:
+			nds._load = old
+
+	def test_close_frees_once_and_allows_another(self):
+		n, lib = self.open()
+		n.close()
+		n.close()
+		self.assertEqual(lib.freed, 1)
+		self.open()[0].close()
+
+	def test_left_open_it_is_freed_at_exit(self):
+		n, lib = self.open()
+		atexit._run_exitfuncs()  # what Python does as it exits
+		self.assertEqual(lib.freed, 1)
+		self.assertFalse(nds.Nds._open)
 
 
 

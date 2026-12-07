@@ -6,6 +6,7 @@ Times are emulated frames (about 59.83 a second), never host time. See docs/harn
 """
 from __future__ import annotations
 
+import atexit
 import ctypes
 import hashlib
 import os
@@ -122,6 +123,7 @@ class Nds:
 	"""One emulated DS. Only one can exist per process: the library keeps global state."""
 
 	_open = False
+	_closed = False
 
 	def __init__(self, rom: str | os.PathLike, rtc: tuple[int, ...] = DEFAULT_RTC, language: int = 1,
 	             jit: bool = True, battery: str | os.PathLike = BATTERY):
@@ -139,6 +141,8 @@ class Nds:
 		if self.lib.desmume_harness_init(int(jit), str(battery).encode()) != 0:
 			raise RuntimeError("desmume_harness_init failed")
 		Nds._open = True
+		# Left open, the library crashes as Python exits (exit 139), and the script's own exit code is lost.
+		atexit.register(self.close)
 		# Before boot: the game reads the clock while starting and seeds from it.
 		self.lib.desmume_harness_fix_rtc(*rtc)
 		self.lib.desmume_set_language(language)
@@ -151,6 +155,11 @@ class Nds:
 		self.jit = jit
 
 	def close(self) -> None:
+		"""Frees the library; also run at exit for an Nds still open. A second call does nothing."""
+		atexit.unregister(self.close)
+		if self._closed:
+			return
+		self._closed = True
 		self.lib.desmume_free()
 		Nds._open = False
 

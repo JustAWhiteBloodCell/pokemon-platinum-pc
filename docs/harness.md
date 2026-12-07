@@ -41,6 +41,9 @@ The patch (`0001-harness-api.patch`, zero-context so no DeSmuME code is copied h
   the harness's own reads (`read`, `trace`) are debug reads, so they never show up as hits. `test_nds.py` `WatchTest`
   fails on the old library and passes on this one. Seen after the fix, 60 frames from `grass-jit.dst`: a read watch
   on the field RNG logs the same 8 reads under the JIT and the interpreter.
+- A script that ended with its `Nds` still open crashed as Python exited (exit 139), and its own exit code was
+  lost: `message_pages.py` without its `close()` exits 139. `Nds` now frees the library at exit when the script
+  did not, and the same script exits 0; `close()` stays safe to call, once or more. `test_nds.py` `CloseTest`.
 
 ## Use
 
