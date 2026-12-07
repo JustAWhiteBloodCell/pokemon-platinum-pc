@@ -5,7 +5,11 @@
 #include <optional>
 #include <vector>
 
+#include "formats/g2d.h"
+#include "formats/text.h"
+#include "fs/tree.h"
 #include "input/controls.h"
+#include "render/types.h"
 #include "sim/bag.h"
 
 // The bag's screen of the field menu (docs/design/pocket-screen.md): its list of a pocket's items, the pockets, and the
@@ -55,5 +59,60 @@ struct PocketScreen {
 // BAG, closes it. Returns the item Confirm chose.
 [[nodiscard]] std::optional<std::uint16_t> stepPocketScreen(PocketScreen &screen, const sim::bag::Bag &bag,
 															const input::Actions &pressed);
+
+// The screen's art (pocket-screen.md, The picture): graphic/pl_bag_gra.narc member 11's tiles in member 12's colours,
+// with member 22's 16 as row 13; member 13's screen (BG layer 3) and member 14's (BG layer 1). The words: pl_font.narc
+// member 0, bank 7's count sign (38), CLOSE BAG (41) and its description (94), the pockets' names (bank 395), the items' names (392) and
+// descriptions (391).
+struct PocketArt {
+	formats::g2d::Tiles tiles;
+	std::vector<std::uint16_t> colors;
+	formats::g2d::Screen back, front;
+	formats::Font font;
+	std::vector<std::uint16_t> times, close;
+	formats::Message closeText;  // CLOSE BAG's description
+	std::vector<formats::Message> pockets, names, descriptions;
+	// The sprites (pocket-screen.md, Sprites): the bag (cells 1, tiles 2, colours 3; a girl's 5, 6 and 7), the arrows
+	// (9 and 10), the pocket's mark (24 and 25) and the cursor's bar (27 and 28), these three in member 20's colours.
+	struct Sprite {
+		formats::g2d::Cells cells;
+		formats::g2d::Tiles tiles;
+	};
+	std::array<Sprite, 2> bags;
+	std::array<formats::g2d::Palettes, 2> bagColors;
+	Sprite arrows, mark, bar;
+	formats::g2d::Palettes spriteColors;
+	// The pockets' icons: member 21, a sheet 32 tiles wide, pocket k's icon (10 x 10) at x 32k, its chosen look 16 on.
+	formats::g2d::Tiles icons;
+	// The items' icons: itemtool/itemdata/item_icon.narc member 1's cells; by item, the members of its tiles and colours
+	// in the ARM9 table at 0x020F0CC4 (8 bytes an item: +2 tiles, +4 colours), and 709 and 710 for CLOSE BAG.
+	formats::g2d::Cells itemCells;
+	std::vector<std::array<std::uint16_t, 2>> itemIcons;
+};
+inline constexpr std::array<std::uint16_t, 2> kCloseIcon{709, 710};
+// An item's icon: its tiles and colours.
+struct ItemIcon {
+	formats::g2d::Tiles tiles;
+	formats::g2d::Palettes colors;
+};
+// The icon of `item`, or CLOSE BAG's for none.
+[[nodiscard]] rom::Result<ItemIcon> readItemIcon(const fs::Tree &tree, const PocketArt &art, std::optional<std::uint16_t> item);
+inline constexpr std::uint16_t kBagBank = 7, kTimesEntry = 38, kCloseEntry = 41, kCloseTextEntry = 94, kPocketNameBank = 395, kItemNameBank = 392,
+							   kItemTextBank = 391;
+[[nodiscard]] rom::Result<PocketArt> readPocketArt(const fs::Tree &tree);
+
+// The screen's picture, 256 x 192, opaque, without its sprites: layer 3; the list's rows in the window of 17 x 18
+// tiles at tile (14, 0), 16 pixels a row from the window's top: each item's name at the window's x 0 and its count,
+// the sign at 109 and up to three digits that end at 134, and CLOSE BAG, in colours 1 and 2 of row 3; layer 1 over
+// them; the pockets' icons at (7 + 11k, 91) in colour row 13, the pocket shown in its chosen look; the pocket's name
+// centred on x 50 at y 106, in colours 1 and 2 of row 3; the cursor's item's description, or CLOSE
+// BAG's, from (40, 144), lines 16 apart, in white with a black shadow. Over them the sprites, by their centres: the bag at (48, 50) in
+// the pocket's cell, the cursor's bar at (177, 16 x row + 8), the arrows at (1, 96) and (99, 96), and the pocket's mark
+// at (13 + 11 x pocket, 97); `icon`, the cursor's item's or CLOSE BAG's, at (22, 172). `female` picks the girl's bag.
+inline constexpr std::array<std::uint8_t, kPocketCount> kBagCells{1, 3, 4, 7, 2, 6, 5, 0};
+[[nodiscard]] render::Picture pocketPicture(const PocketArt &art, const sim::bag::Bag &bag, const PocketScreen &screen,
+											const ItemIcon *icon = nullptr, bool female = false);
+// The item whose icon the screen shows: the cursor's, or none on CLOSE BAG.
+[[nodiscard]] std::optional<std::uint16_t> shownItem(const sim::bag::Bag &bag, const PocketScreen &screen);
 
 }  // namespace pt::apps

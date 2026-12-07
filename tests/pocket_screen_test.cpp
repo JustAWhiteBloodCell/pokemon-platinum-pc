@@ -1,7 +1,9 @@
 // The bag's screen (docs/design/pocket-screen.md): its list's rows and scroll, pockets and sounds, against the run the
-// spec records (tools/harness/pockets_list.py): twelve items in the first pocket, Down to the end and Up to the top.
+// spec records (tools/harness/pockets_list.py): twelve items in the first pocket, Down to the end and Up to the top;
+// with PT_ROM, its art and picture.
 
 #include <cstdio>
+#include <cstdlib>
 
 #include "apps/pocket_screen.h"
 #include "rom_fixture.h"
@@ -83,11 +85,52 @@ void memory() {
 	PT_CHECK(apps::openPocketScreen(kept, two).at.places[0] == (apps::PocketPlace{0, 1}));
 }
 
+// With PT_ROM: the art reads; the picture is opaque and the cursor's bar moves with the row; the icons of an item, of
+// CLOSE BAG and of no such item. tools/harness/pockets_picture.py compares the picture with the game's.
+void playersRom() {
+	const char *path = std::getenv("PT_ROM");
+	if (path == nullptr) {
+		std::printf("pocket_screen_test: PT_ROM not set, the player's ROM not read\n");
+		return;
+	}
+	auto image = rom::Image::load(path);
+	PT_CHECK(image.has_value());
+	if (!image) {
+		return;
+	}
+	const fs::Tree tree(*image);
+	auto art = apps::readPocketArt(tree);
+	PT_CHECK(art.has_value());
+	if (!art) {
+		return;
+	}
+	const sim::bag::Bag bag = twelve();
+	apps::PocketScreen s = apps::openPocketScreen({}, bag);
+	auto icon = apps::readItemIcon(tree, *art, apps::shownItem(bag, s));
+	PT_CHECK(icon.has_value() && apps::shownItem(bag, s) == std::uint16_t{17});
+	PT_CHECK(apps::readItemIcon(tree, *art, std::nullopt).has_value() && !apps::readItemIcon(tree, *art, 0xFFF0));
+	const render::Picture first = apps::pocketPicture(*art, bag, s, icon ? &*icon : nullptr);
+	PT_CHECK(first.extent.width == 256 && first.extent.height == 192);
+	bool opaque = true;
+	for (std::size_t i = 3; i < first.rgba.size(); i += 4) {
+		opaque = opaque && first.rgba[i] == 255;
+	}
+	PT_CHECK(opaque);
+	(void)apps::stepPocketScreen(s, bag, press(input::Action::Down));
+	const render::Picture second = apps::pocketPicture(*art, bag, s, icon ? &*icon : nullptr);
+	const auto pixel = [](const render::Picture &p, std::size_t x, std::size_t y) {
+		return std::vector<std::uint8_t>(p.rgba.begin() + static_cast<std::ptrdiff_t>((y * 256 + x) * 4),
+										 p.rgba.begin() + static_cast<std::ptrdiff_t>((y * 256 + x) * 4 + 4));
+	};
+	PT_CHECK(pixel(first, 180, 16) != pixel(second, 180, 16) && pixel(first, 180, 46) != pixel(second, 180, 46));
+}
+
 }  // namespace
 
 int main() {
 	list();
 	pockets();
 	memory();
+	playersRom();
 	return test::finish("pocket_screen_test");
 }

@@ -1,10 +1,52 @@
 #include "apps/pocket_screen.h"
 
 #include <algorithm>
+#include <string>
+
+#include "apps/menu_draw.h"
 
 namespace pt::apps {
 
 namespace {
+
+using rom::Error;
+using rom::Result;
+
+constexpr char kArchive[] = "graphic/pl_bag_gra.narc";
+constexpr char kItemIcons[] = "itemtool/itemdata/item_icon.narc";
+constexpr std::uint32_t kItemIconTable = 0x020F0CC4, kItemIconEntry = 8;
+
+template <class T>
+Result<T> member(const fs::Tree &tree, std::size_t n, Result<T> (*read)(rom::Bytes)) {
+	auto bytes = tree.member(kArchive, n);
+	auto out = bytes ? read(*bytes) : std::unexpected(Error{bytes.error().message});
+	if (!out) {
+		return std::unexpected(Error{std::string(kArchive) + " member " + std::to_string(n) + ": " + out.error().message});
+	}
+	return out;
+}
+
+Result<PocketArt::Sprite> sprite(const fs::Tree &tree, std::size_t cells, std::size_t tiles, std::size_t needed) {
+	auto c = member<formats::g2d::Cells>(tree, cells, formats::g2d::readCells);
+	auto t = member<formats::g2d::Tiles>(tree, tiles, formats::g2d::readTiles);
+	if (!c || !t) {
+		return std::unexpected(!c ? c.error() : t.error());
+	}
+	if (c->cells.size() < needed) {
+		return std::unexpected(Error{std::string(kArchive) + " member " + std::to_string(cells) + ": fewer than " +
+									std::to_string(needed) + " cells"});
+	}
+	return PocketArt::Sprite{std::move(*c), std::move(*t)};
+}
+
+Result<std::vector<formats::Message>> bank(const fs::Tree &tree, std::uint16_t n, std::size_t glyphs, std::size_t needed) {
+	auto file = tree.member("msgdata/pl_msg.narc", n);
+	auto out = file ? formats::readBank(*file, glyphs) : std::unexpected(Error{file.error().message});
+	if (out && out->size() < needed) {
+		return std::unexpected(Error{"bank " + std::to_string(n) + ": fewer than " + std::to_string(needed) + " messages"});
+	}
+	return out;
+}
 
 // The place fitted to a list of `length` rows: the cursor on an item or CLOSE BAG, the list shown no further than its
 // end.
@@ -77,6 +119,185 @@ std::optional<std::uint16_t> stepPocketScreen(PocketScreen &screen, const sim::b
 		screen.sounds.push_back(kPocketSound);
 	}
 	return std::nullopt;
+}
+
+Result<PocketArt> readPocketArt(const fs::Tree &tree) {
+	auto tiles = member<formats::g2d::Tiles>(tree, 11, formats::g2d::readTiles);
+	auto colors = member<formats::g2d::Palettes>(tree, 12, formats::g2d::readPalettes);
+	auto back = member<formats::g2d::Screen>(tree, 13, formats::g2d::readScreen);
+	auto front = member<formats::g2d::Screen>(tree, 14, formats::g2d::readScreen);
+	auto row13 = member<formats::g2d::Palettes>(tree, 22, formats::g2d::readPalettes);
+	if (!tiles || !colors || !back || !front || !row13) {
+		return std::unexpected(!tiles ? tiles.error() : !colors ? colors.error() : !back ? back.error() : !front ? front.error() : row13.error());
+	}
+	if (colors->colors.size() < 16 * 14 || row13->colors.size() < 16) {
+		return std::unexpected(Error{std::string(kArchive) + ": members 12 and 22 hold too few colours"});
+	}
+	std::vector<std::uint16_t> all = colors->colors;
+	std::copy_n(row13->colors.begin(), 16, all.begin() + 16 * 13);
+	auto fontFile = tree.member("graphic/pl_font.narc", 0);
+	auto font = fontFile ? formats::readFont(*fontFile) : std::unexpected(Error{fontFile.error().message});
+	if (!font) {
+		return std::unexpected(Error{"the bag's font: " + font.error().message});
+	}
+	auto words = bank(tree, kBagBank, font->glyphs.size(), std::size_t{kCloseTextEntry} + 1);
+	auto pockets = bank(tree, kPocketNameBank, font->glyphs.size(), kPocketCount);
+	auto names = bank(tree, kItemNameBank, font->glyphs.size(), 1);
+	auto descriptions = bank(tree, kItemTextBank, font->glyphs.size(), 1);
+	if (!words || !pockets || !names || !descriptions) {
+		return std::unexpected(Error{"the bag's words: " + (!words ? words.error() : !pockets ? pockets.error()
+																: !names ? names.error() : descriptions.error()).message});
+	}
+	auto boy = sprite(tree, 1, 2, kPocketCount);
+	auto girl = sprite(tree, 5, 6, kPocketCount);
+	auto boyColors = member<formats::g2d::Palettes>(tree, 3, formats::g2d::readPalettes);
+	auto girlColors = member<formats::g2d::Palettes>(tree, 7, formats::g2d::readPalettes);
+	auto arrows = sprite(tree, 9, 10, 2);
+	auto mark = sprite(tree, 24, 25, 1);
+	auto bar = sprite(tree, 27, 28, 1);
+	auto spriteColors = member<formats::g2d::Palettes>(tree, 20, formats::g2d::readPalettes);
+	auto icons = member<formats::g2d::Tiles>(tree, 21, formats::g2d::readTiles);
+	if (icons && icons->count() < 64) {
+		icons = std::unexpected(Error{std::string(kArchive) + " member 21: fewer than 64 tiles"});
+	}
+	if (!icons) {
+		return std::unexpected(icons.error());
+	}
+	auto cellsFile = tree.member(kItemIcons, 1);
+	auto itemCells = cellsFile ? formats::g2d::readCells(*cellsFile) : std::unexpected(Error{cellsFile.error().message});
+	if (!itemCells || itemCells->cells.empty()) {
+		return std::unexpected(Error{std::string(kItemIcons) + " member 1: " + (itemCells ? std::string("no cells") : itemCells.error().message)});
+	}
+	const rom::Image &image = tree.image();
+	const auto &arm9 = image.header().arm9;
+	const std::size_t itemCount = names->size();
+	if (std::size_t{arm9.romOffset} + arm9.size > image.bytes().size() || kItemIconTable < arm9.ramAddress ||
+		!rom::fits(image.bytes().subspan(arm9.romOffset, arm9.size), kItemIconTable - arm9.ramAddress, itemCount * kItemIconEntry)) {
+		return std::unexpected(Error{"the bag: the items' icon table lies outside the ARM9 code"});
+	}
+	const auto table = image.bytes().subspan(arm9.romOffset + (kItemIconTable - arm9.ramAddress), itemCount * kItemIconEntry);
+	std::vector<std::array<std::uint16_t, 2>> itemIcons(itemCount);
+	for (std::size_t i = 0; i < itemCount; ++i) {
+		const auto word = [&](std::size_t at) {
+			return static_cast<std::uint16_t>(table[i * kItemIconEntry + at] | table[i * kItemIconEntry + at + 1] << 8);
+		};
+		itemIcons[i] = {word(2), word(4)};
+	}
+	if (!boy || !girl || !boyColors || !girlColors || !arrows || !mark || !bar || !spriteColors) {
+		return std::unexpected(!boy ? boy.error() : !girl ? girl.error() : !boyColors ? boyColors.error()
+							   : !girlColors ? girlColors.error() : !arrows ? arrows.error() : !mark ? mark.error()
+							   : !bar ? bar.error() : spriteColors.error());
+	}
+	return PocketArt{std::move(*tiles), std::move(all), std::move(*back), std::move(*front), std::move(*font),
+					 characters((*words)[kTimesEntry]), characters((*words)[kCloseEntry]), (*words)[kCloseTextEntry], std::move(*pockets), std::move(*names),
+					 std::move(*descriptions), {std::move(*boy), std::move(*girl)}, {std::move(*boyColors), std::move(*girlColors)},
+					 std::move(*arrows), std::move(*mark), std::move(*bar), std::move(*spriteColors), std::move(*icons), std::move(*itemCells), std::move(itemIcons)};
+}
+
+Result<ItemIcon> readItemIcon(const fs::Tree &tree, const PocketArt &art, std::optional<std::uint16_t> item) {
+	if (item && *item >= art.itemIcons.size()) {
+		return std::unexpected(Error{"the bag: no icon for item " + std::to_string(*item)});
+	}
+	const std::array<std::uint16_t, 2> members = item ? art.itemIcons[*item] : kCloseIcon;
+	auto tilesFile = tree.member(kItemIcons, members[0]);
+	auto tiles = tilesFile ? formats::g2d::readTiles(*tilesFile) : std::unexpected(Error{tilesFile.error().message});
+	auto colorsFile = tree.member(kItemIcons, members[1]);
+	auto colors = colorsFile ? formats::g2d::readPalettes(*colorsFile) : std::unexpected(Error{colorsFile.error().message});
+	if (!tiles || !colors) {
+		return std::unexpected(Error{std::string(kItemIcons) + " members " + std::to_string(members[0]) + " and " +
+									std::to_string(members[1]) + ": " + (!tiles ? tiles.error() : colors.error()).message});
+	}
+	return ItemIcon{std::move(*tiles), std::move(*colors)};
+}
+
+std::optional<std::uint16_t> shownItem(const sim::bag::Bag &bag, const PocketScreen &screen) {
+	const std::uint8_t pocket = screen.at.pocket < kPocketCount ? screen.at.pocket : 0;
+	const std::uint16_t index = pocketIndex(screen.at.places[pocket]);
+	if (index >= 1 && index <= bag[pocket].size()) {
+		return bag[pocket][index - 1].item;
+	}
+	return std::nullopt;
+}
+
+render::Picture pocketPicture(const PocketArt &art, const sim::bag::Bag &bag, const PocketScreen &screen, const ItemIcon *icon,
+							  bool female) {
+	render::Picture out{{256, 192}, std::vector<std::uint8_t>(std::size_t{256} * 192 * 4)};
+	const auto backdrop = rgbaOf15(art.colors[0]);
+	for (std::size_t i = 0; i < out.rgba.size(); i += 4) {
+		std::ranges::copy(backdrop, out.rgba.begin() + static_cast<std::ptrdiff_t>(i));
+	}
+	drawLayer(out, art.back, art.tiles, art.colors);
+	const auto color = [&](std::size_t row, std::size_t n) { return art.colors[row * 16 + n]; };
+	const std::uint8_t pocket = screen.at.pocket < kPocketCount ? screen.at.pocket : 0;
+	const auto &items = bag[pocket];
+	const PocketPlace &place = screen.at.places[pocket];
+	const std::int64_t wx = 14 * 8, wy = 0;
+	for (std::uint8_t r = 0; r < kPocketRowsShown; ++r) {
+		const std::size_t index = std::size_t{place.scroll} + r;
+		const std::int64_t y = wy + 16 * r;
+		if (index >= 1 && index <= items.size()) {
+			const formats::ItemSlot &slot = items[index - 1];
+			if (slot.item < art.names.size()) {
+				writeLetters(out, art.font, characters(art.names[slot.item]), wx, y, color(3, 1), color(3, 2));
+			}
+			writeLetters(out, art.font, art.times, wx + 109, y, color(3, 1), color(3, 2));
+			const std::string digits = std::to_string(slot.count);
+			std::vector<std::uint16_t> codes;
+			for (const char d : digits) {
+				codes.push_back(static_cast<std::uint16_t>(0x121 + (d - '0')));
+			}
+			writeLetters(out, art.font, codes, wx + 134 - lettersWidth(art.font, codes), y, color(3, 1), color(3, 2));
+		} else if (index == items.size() + 1) {
+			writeLetters(out, art.font, art.close, wx, y, color(3, 1), color(3, 2));
+		}
+	}
+	drawLayer(out, art.front, art.tiles, art.colors);
+	for (std::uint8_t k = 0; k < kPocketCount; ++k) {
+		const unsigned sx = 32u * k + (k == pocket ? 16u : 0u);
+		for (unsigned y = 0; y < 10; ++y) {
+			for (unsigned x = 0; x < 10; ++x) {
+				const unsigned px = sx + x;
+				const std::uint8_t v = art.icons.pixel((y / 8) * 32 + px / 8, px % 8, y % 8);
+				if (v != 0) {
+					putPixel15(out, std::int64_t{7} + 11 * k + x, std::int64_t{91} + y, color(13, v));
+				}
+			}
+		}
+	}
+	const std::vector<std::uint16_t> name = characters(art.pockets[pocket]);
+	writeLetters(out, art.font, name, 50 - lettersWidth(art.font, name) / 2, 106, color(3, 1), color(3, 2));
+	const std::uint16_t index = pocketIndex(place);
+	const formats::Message *text = index == items.size() + 1 ? &art.closeText : nullptr;
+	if (index >= 1 && index <= items.size() && items[index - 1].item < art.descriptions.size()) {
+		text = &art.descriptions[items[index - 1].item];
+	}
+	if (text != nullptr) {
+		std::int64_t line = 0;
+		std::vector<std::uint16_t> codes;
+		const auto flush = [&] {
+			writeLetters(out, art.font, codes, 40, 144 + 16 * line, 0x7FFF, 0x0000);
+			codes.clear();
+			++line;
+		};
+		for (const formats::Token &t : text->tokens) {
+			if (t.kind == formats::Token::Kind::Character) {
+				codes.push_back(t.code);
+			} else if (t.kind == formats::Token::Kind::Layout && t.code == formats::text::newline) {
+				flush();
+			}
+		}
+		flush();
+	}
+	const PocketArt::Sprite &bagSprite = art.bags[female ? 1 : 0];
+	drawCellAt(out, bagSprite.cells, kBagCells[pocket], bagSprite.tiles, art.bagColors[female ? 1 : 0], 48, 50);
+	drawCellAt(out, art.bar.cells, 0, art.bar.tiles, art.spriteColors, 177, 16 * place.row + 8);
+	drawCellAt(out, art.arrows.cells, 1, art.arrows.tiles, art.spriteColors, 1, 96);
+	drawCellAt(out, art.arrows.cells, 0, art.arrows.tiles, art.spriteColors, 99, 96);
+	drawCellAt(out, art.mark.cells, 0, art.mark.tiles, art.spriteColors, 13 + 11 * pocket, 97);
+	if (icon != nullptr) {
+		drawCellAt(out, art.itemCells, 0, icon->tiles, icon->colors, 22, 172);
+	}
+	return out;
 }
 
 }  // namespace pt::apps

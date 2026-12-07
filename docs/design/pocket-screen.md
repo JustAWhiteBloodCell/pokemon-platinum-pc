@@ -59,8 +59,49 @@ Evidence, `confirmed` by the same run, with a hook on 0x02005748 logging its r0:
 nothing. Opening the bag played 0x5DC, the field menu's choice. Whether the turn of the three sounds starts again at
 each opening is not run.
 
+## The picture
+
+The upper screen, from `graphic/pl_bag_gra.narc` (`apps::pocketPicture`; `pt_menu --bag`):
+
+- BG layer 3: member 13's screen; layer 1: member 14's. Both take member 11's tiles in member 12's colours, with
+  member 22's 16 colours as row 13. Layer 2 holds the list and lies between them, so layer 1 covers the list's top
+  and bottom rows in part.
+- The list: a window of 17 x 18 tiles at tile (14, 0), rows 16 pixels apart from its top. An item's name (bank 392)
+  starts at the window's x 0. Its count is bank 7's entry 38 at x 109 and then the digits, which end at x 134.
+  CLOSE BAG is bank 7's entry 41. All of them are in colours 1 and 2 of row 3.
+- BG layer 0: the pockets' icons, from member 21, a sheet 32 tiles wide. Pocket k's icon is 10 x 10 at x 32k, and
+  its look as the pocket shown is 16 pixels on. They are drawn at (7 + 11k, 91) in row 13. The pocket's name
+  (bank 395) is centred on x 50 at y 106, in colours 1 and 2 of row 3. The description (bank 391 by item, or bank
+  7's entry 94 on CLOSE BAG) starts at (40, 144), with lines 16 apart, its letters 0x7FFF and their shadow 0x0000.
+- The sprites, by their centres. The bag is at (48, 50): cells 1, tiles 2, colours 3 (a girl's are 5, 6 and 7), in
+  cell 1, 3, 4, 7, 2, 6, 5 or 0 for pockets 0-7. The cursor's bar is at (177, 16 x row + 8): cells 27, tiles 28. The
+  arrows are at (1, 96) (cell 1) and (99, 96) (cell 0): cells 9, tiles 10. The pocket's mark is at
+  (13 + 11 x pocket, 97): cells 24, tiles 25. The bar, the arrows and the mark take member 20's colours. The item's
+  icon is at (22, 172), from `itemtool/itemdata/item_icon.narc`: member 1's cells, with the tiles and colours named
+  by the ARM9 table at 0x020F0CC4 (8 bytes an item: +2 tiles, +4 colours). CLOSE BAG's icon is members 709 and 710.
+
+Evidence, `confirmed` by `tools/harness/pockets_picture.py` from `grass-old.dst`. The game's upper screen and the
+engine's picture agree at 5 bits a colour in these runs:
+
+- 12 items, on opening: 0 of 49,152 pixels differ.
+- After 12 Downs, on CLOSE BAG at scroll 6 and row 7: 0 differ.
+- After 8 Downs, and with no items: 0 differ, outside the arrows' two boxes. The arrows move (see below).
+
+How the places were found:
+
+- The layers' places and order: BG0-BG3 read from the game's registers (priorities 0, 1, 2, 3 by layer number), and
+  BG0's screen and tiles read from VRAM. The icons in that window are member 21's pixels.
+- The sprites' places and cells: the game's OAM, read with the bag open on each pocket. The cursor bar's tiles reach
+  72 pixels left of its centre, so `apps::drawCellAt` draws up to 128 pixels from a centre.
+- The rest (the tables, the members and the CLOSE BAG icon) came from where the explainer said to look. The runs
+  above confirm the drawing.
+
+Not drawn: the arrows' movement and the bag's movement. The arrows move out and back by a pixel or two every few
+frames (the OAM read gave left x from -8 to -6). The bag's animations and the mark's move to a new pocket are not
+run or drawn. The lower screen (touch buttons) is not drawn, because play shows one
+screen (pc.md).
+
 ## Not done
 
-The picture (the backgrounds, the list's words and counts, the bag, the pocket's icons, the item's icon and its
-description), opening it in play from the field menu, the menu after Confirm, and the battle's bag, which is another
-screen (O66).
+Opening the screen in play from the field menu, the menu after Confirm, the movements above, and the battle's bag,
+which is another screen (O66).

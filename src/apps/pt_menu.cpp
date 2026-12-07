@@ -2,7 +2,8 @@
 // magenta where it is clear.
 //
 // usage: pt_menu [--rom ROM] --picture OUT.ppm (--yes-no CURSOR | --board STYLE,PICTURE [--message BANK,ENTRY] |
-//                --field CURSOR [--name NAME] | --party COUNT [--cursor N] [--icon-frame F]) [--font N]
+//                --field CURSOR [--name NAME] | --party COUNT [--cursor N] [--icon-frame F] |
+//                --bag P,S,R --items COUNT) [--font N]
 //   --rom      the player's ROM; PT_ROM by default
 //   --yes-no   the YES/NO menu of command 62, its cursor on YES (0) or NO (1): 64 x 48, drawn at (192, 96)
 //   --board    a signboard of commands 54-57: 256 x 48, drawn at (0, 144); with --message, the first page of that
@@ -11,6 +12,9 @@
 //              104 x 160, drawn at (152, 0); NAME, in capitals A-Z, is the player's
 //   --party    the party screen with COUNT members at full HP, its cursor on member N (COUNT for CANCEL; 0 by
 //              default) and the icons in frame F (0 or 1): 256 x 192 at (0, 0)
+//   --bag      the bag's screen on pocket P, its list scrolled by S with the cursor on row R (pocket-screen.md), with
+//              COUNT items in pocket P: items 17 on, counts 1, 10, 19, ... as tools/harness/pockets_list.py gives them:
+//              256 x 192 at (0, 0)
 //   --font     the member of graphic/pl_font.narc to write with; 0 by default
 #include <algorithm>
 #include <array>
@@ -24,6 +28,7 @@
 
 #include "apps/field_menu.h"
 #include "apps/party_screen.h"
+#include "apps/pocket_screen.h"
 
 using namespace pt;
 
@@ -65,6 +70,8 @@ int main(int argc, char **argv) {
 	std::string name;
 	std::uint16_t fontMember = 0;
 	std::optional<std::array<std::uint16_t, 2>> board, message;
+	std::optional<std::array<std::uint8_t, 3>> bag;
+	std::uint16_t items = 0;
 	const auto pair = [](const std::string &value) {
 		const std::size_t comma = value.find(',');
 		return std::array<std::uint16_t, 2>{static_cast<std::uint16_t>(std::atoi(value.substr(0, comma).c_str())),
@@ -94,6 +101,17 @@ int main(int argc, char **argv) {
 			name = value;
 		} else if (arg == "--font") {
 			fontMember = static_cast<std::uint16_t>(std::atoi(value.c_str()));
+		} else if (arg == "--bag") {
+			std::array<std::uint8_t, 3> v{};
+			std::size_t from = 0;
+			for (std::uint8_t &x : v) {
+				const std::size_t comma = value.find(',', from);
+				x = static_cast<std::uint8_t>(std::atoi(value.substr(from, comma - from).c_str()));
+				from = comma == std::string::npos ? value.size() : comma + 1;
+			}
+			bag = v;
+		} else if (arg == "--items") {
+			items = static_cast<std::uint16_t>(std::min(165, std::max(0, std::atoi(value.c_str()))));
 		} else if (arg == "--yes-no") {
 			yesNo = static_cast<std::uint8_t>(std::atoi(value.c_str()) != 0);
 		} else {
@@ -101,15 +119,34 @@ int main(int argc, char **argv) {
 		}
 	}
 	if (romPath.empty() || picture.empty() ||
-		int{yesNo.has_value()} + int{board.has_value()} + int{field.has_value()} + int{party.has_value()} != 1) {
+		int{yesNo.has_value()} + int{board.has_value()} + int{field.has_value()} + int{party.has_value()} + int{bag.has_value()} != 1) {
 		return fail("give --rom ROM (or PT_ROM), --picture OUT.ppm and one of --yes-no CURSOR, --board STYLE,PICTURE, "
-					"--field CURSOR or --party COUNT");
+					"--field CURSOR, --party COUNT or --bag P,S,R");
 	}
 	auto image = rom::Image::load(romPath);
 	if (!image) {
 		return fail(image.error().message);
 	}
 	const fs::Tree tree(*image);
+	if (bag) {
+		auto art = apps::readPocketArt(tree);
+		if (!art) {
+			return fail(art.error().message);
+		}
+		sim::bag::Bag shown;
+		const std::uint8_t pocket = (*bag)[0] % apps::kPocketCount;
+		for (std::uint16_t i = 0; i < items; ++i) {
+			shown[pocket].push_back({static_cast<std::uint16_t>(17 + i), static_cast<std::uint16_t>(1 + 9 * i)});
+		}
+		apps::PocketScreen screen;
+		screen.at.pocket = pocket;
+		screen.at.places[pocket] = {(*bag)[1], (*bag)[2]};
+		auto icon = apps::readItemIcon(tree, *art, apps::shownItem(shown, screen));
+		if (!icon) {
+			return fail(icon.error().message);
+		}
+		return writePicture(apps::pocketPicture(*art, shown, screen, &*icon), picture);
+	}
 	auto fonts = tree.archive("graphic/pl_font.narc");
 	auto fontFile = fonts ? fonts->member(fontMember) : std::unexpected(fonts.error());
 	auto font = fontFile ? formats::readFont(*fontFile) : std::unexpected(fontFile.error());

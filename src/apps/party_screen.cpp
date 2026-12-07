@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "apps/battle_view.h"
+#include "apps/menu_draw.h"
 #include "convert/g2d.h"
 #include <string>
 
@@ -60,34 +61,6 @@ Result<SpriteArt> sprite(const fs::Tree &tree, std::size_t tiles, std::size_t ce
 	return SpriteArt{std::move(*t), std::move(*c)};
 }
 
-std::array<std::uint8_t, 4> rgba(std::uint16_t c);
-
-// A cell's opaque pixels with its centre at (cx, cy), in `colors` (each OAM entry's colour row as stored).
-void drawCell(render::Picture &out, const formats::g2d::Cells &cells, std::size_t cell, const formats::g2d::Tiles &tiles,
-			  const formats::g2d::Palettes &colors, std::int32_t cx, std::int32_t cy) {
-	constexpr std::uint32_t half = 64;
-	auto image = convert::cellImage(cells, cell, tiles, colors, {.half = half});
-	if (!image) {
-		return;  // readPartyArt checked the cells; a short tile set leaves pixels clear.
-	}
-	for (std::uint32_t y = 0; y < image->height; ++y) {
-		for (std::uint32_t x = 0; x < image->width; ++x) {
-			const std::size_t i = (std::size_t{y} * image->width + x) * 4;
-			const std::int64_t px = std::int64_t{cx} - half + x, py = std::int64_t{cy} - half + y;
-			if (image->rgba[i + 3] == 0 || px < 0 || py < 0 || px >= 256 || py >= 192) {
-				continue;
-			}
-			std::copy_n(image->rgba.begin() + static_cast<std::ptrdiff_t>(i), 4,
-						out.rgba.begin() + static_cast<std::ptrdiff_t>((py * 256 + px) * 4));
-		}
-	}
-}
-
-std::array<std::uint8_t, 4> rgba(std::uint16_t c) {
-	const auto five = [&](int shift) { return static_cast<std::uint8_t>((c >> shift & 31) << 3 | (c >> shift & 31) >> 2); };
-	return {five(0), five(5), five(10), 255};
-}
-
 // Draws screen entry `e` at tile (tx, ty) of `out` in `colors`, colour 0 clear.
 void drawEntry(render::Picture &out, const formats::g2d::Tiles &tiles, const std::vector<std::uint16_t> &colors,
 			   const formats::g2d::ScreenEntry &e, std::uint8_t row, unsigned tx, unsigned ty) {
@@ -98,46 +71,9 @@ void drawEntry(render::Picture &out, const formats::g2d::Tiles &tiles, const std
 			if (v == 0 || c >= colors.size()) {
 				continue;
 			}
-			const auto px = rgba(colors[c]);
+			const auto px = rgbaOf15(colors[c]);
 			std::ranges::copy(px, out.rgba.begin() + static_cast<std::ptrdiff_t>(((ty * 8 + y) * out.extent.width + tx * 8 + x) * 4));
 		}
-	}
-}
-
-std::vector<std::uint16_t> charactersOf(const formats::Message &message) {
-	std::vector<std::uint16_t> out;
-	for (const formats::Token &t : message.tokens) {
-		if (t.kind == formats::Token::Kind::Character) {
-			out.push_back(t.code);
-		}
-	}
-	return out;
-}
-
-void put(render::Picture &out, std::int64_t x, std::int64_t y, std::uint16_t color) {
-	if (x >= 0 && y >= 0 && x < out.extent.width && y < out.extent.height) {
-		std::ranges::copy(rgba(color), out.rgba.begin() + static_cast<std::ptrdiff_t>((static_cast<std::size_t>(y) * out.extent.width +
-																					 static_cast<std::size_t>(x)) * 4));
-	}
-}
-
-// The font's letters from (x, y), its ink and shadow in `ink` and `shadow`.
-void write(render::Picture &out, const formats::Font &font, std::span<const std::uint16_t> codes, std::int64_t x,
-		   std::int64_t y, std::uint16_t ink, std::uint16_t shadow) {
-	for (const std::uint16_t code : codes) {
-		if (code < 1 || code > font.glyphs.size()) {
-			continue;
-		}
-		const std::size_t g = code - 1u;
-		for (int gy = 0; gy < formats::Font::cell; ++gy) {
-			for (int gx = 0; gx < formats::Font::cell; ++gx) {
-				const std::uint8_t v = font.glyphs[g][static_cast<std::size_t>(gy * formats::Font::cell + gx)];
-				if (v == 1 || v == 2) {
-					put(out, x + gx, y + gy, v == 1 ? ink : shadow);
-				}
-			}
-		}
-		x += g < font.widths.size() ? font.widths[g] : formats::Font::cell;
 	}
 }
 
@@ -148,7 +84,7 @@ void small(render::Picture &out, const formats::g2d::Tiles &digits, std::size_t 
 		for (unsigned tx = 0; tx < 8; ++tx) {
 			const std::uint8_t v = digits.pixel(tile, tx, ty);
 			if (v == 1 || v == 2) {
-				put(out, x + tx, y + ty, v == 1 ? ink : shadow);
+				putPixel15(out, x + tx, y + ty, v == 1 ? ink : shadow);
 			}
 		}
 	}
@@ -244,8 +180,8 @@ Result<PartyArt> readPartyArt(const fs::Tree &tree) {
 	}
 	const auto rows = image.bytes().subspan(arm9.romOffset + (kIconRowsAddress - arm9.ramAddress), kIconRowsCount);
 	return PartyArt{std::move(*tiles), std::move(*colors), std::move(*back), std::move(*pieces), std::move(*font),
-					std::move(*digits), charactersOf((*bank)[kCancelEntry]), charactersOf((*bank)[kMaleEntry]),
-					charactersOf((*bank)[kFemaleEntry]), charactersOf((*bank)[kPromptEntry]), std::move(*box),
+					std::move(*digits), characters((*bank)[kCancelEntry]), characters((*bank)[kMaleEntry]),
+					characters((*bank)[kFemaleEntry]), characters((*bank)[kPromptEntry]), std::move(*box),
 					std::move(*ball), std::move(*cursor), std::move(*cancelBox), std::move(*spriteColors),
 					std::move(*iconCells), std::move(*iconColors), std::vector<std::uint8_t>(rows.begin(), rows.end())};
 }
@@ -267,7 +203,7 @@ Result<PartyIcon> readPartyIcon(const fs::Tree &tree, const PartyArt &art, std::
 
 render::Picture partyBackground(const PartyArt &art, std::span<const PartyPanel, 6> panels) {
 	render::Picture out{render::kDsScreen, std::vector<std::uint8_t>(std::size_t{256} * 192 * 4, 0)};
-	const auto backdrop = rgba(art.colors.colors[0]);
+	const auto backdrop = rgbaOf15(art.colors.colors[0]);
 	for (std::size_t i = 0; i < out.rgba.size(); i += 4) {
 		std::ranges::copy(backdrop, out.rgba.begin() + static_cast<std::ptrdiff_t>(i));
 	}
@@ -322,23 +258,23 @@ render::Picture partyPicture(const PartyArt &art, std::span<const std::optional<
 		shown = members[n] ? n + 1 : shown;
 	}
 	// CANCEL's box, lit while the cursor is past the members.
-	drawCell(out, art.cancelBox.cells, cursor >= shown ? 1 : 0, art.cancelBox.tiles, art.spriteColors, kCancelBoxAt[0],
+	drawCellAt(out, art.cancelBox.cells, cursor >= shown ? 1 : 0, art.cancelBox.tiles, art.spriteColors, kCancelBoxAt[0],
 			 kCancelBoxAt[1]);
 	// CANCEL, centred in its window of 5 x 2 tiles at tile (26, 21).
 	std::int64_t width = 0;
 	for (const std::uint16_t code : art.cancel) {
 		width += code >= 1 && code <= art.font.widths.size() ? art.font.widths[code - 1u] : 0;
 	}
-	write(out, art.font, art.cancel, 26 * 8 + (40 - width) / 2, 21 * 8, c(0, 15), c(0, 14));
+	writeLetters(out, art.font, art.cancel, 26 * 8 + (40 - width) / 2, 21 * 8, c(0, 15), c(0, 14));
 	for (std::size_t n = 0; n < std::min<std::size_t>(members.size(), 6); ++n) {
 		const auto &m = members[n];
 		if (!m) {
 			continue;
 		}
 		const std::int64_t x = kPartyPanels[n][0] * 8, y = kPartyPanels[n][1] * 8;
-		write(out, art.font, m->name, x + 48, y + 8, c(0, 15), c(0, 14));
+		writeLetters(out, art.font, m->name, x + 48, y + 8, c(0, 15), c(0, 14));
 		if (m->female) {
-			write(out, art.font, *m->female ? art.female : art.male, x + 48 + 64, y + 8, c(0, *m->female ? 5 : 3),
+			writeLetters(out, art.font, *m->female ? art.female : art.male, x + 48 + 64, y + 8, c(0, *m->female ? 5 : 3),
 				  c(0, *m->female ? 6 : 4));
 		}
 		// The level sign, two small tiles, then the level.
@@ -351,19 +287,19 @@ render::Picture partyPicture(const PartyArt &art, std::span<const std::optional<
 		const std::uint32_t fill = barFill(m->hp, m->maxHp, 48);
 		for (std::uint32_t bx = 0; bx < fill; ++bx) {
 			for (std::int64_t by = 2; by <= 5; ++by) {
-				put(out, x + 64 + bx, y + 24 + by, c(3 + n, by == 2 || by == 5 ? 10 : 9));
+				putPixel15(out, x + 64 + bx, y + 24 + by, c(3 + n, by == 2 || by == 5 ? 10 : 9));
 			}
 		}
 	}
 	// Sprites over BG 1, the earlier drawn under the later: the cursor's frame, then the balls and the icons from the
 	// last panel up.
 	if (cursor < shown) {
-		drawCell(out, art.cursor.cells, cursor == 0 ? 1 : 0, art.cursor.tiles, art.spriteColors, kCursorAt[cursor][0],
+		drawCellAt(out, art.cursor.cells, cursor == 0 ? 1 : 0, art.cursor.tiles, art.spriteColors, kCursorAt[cursor][0],
 				 kCursorAt[cursor][1]);
 	}
 	for (std::size_t n = count; n-- > 0;) {
 		if (members[n]) {
-			drawCell(out, art.ball.cells, n == cursor ? 1 : 0, art.ball.tiles, art.spriteColors, kBallAt[n][0], kBallAt[n][1]);
+			drawCellAt(out, art.ball.cells, n == cursor ? 1 : 0, art.ball.tiles, art.spriteColors, kBallAt[n][0], kBallAt[n][1]);
 		}
 	}
 	for (std::size_t n = std::min(count, icons.size()); n-- > 0;) {
@@ -384,7 +320,7 @@ render::Picture partyPicture(const PartyArt &art, std::span<const std::optional<
 				y += frame == 0 ? -3 : 1;
 			}
 		}
-		drawCell(out, art.iconCells, frame, icons[n]->tiles, row, x, y);
+		drawCellAt(out, art.iconCells, frame, icons[n]->tiles, row, x, y);
 	}
 	// The box: the message box's frame tiles in its scheme (play.md, Talking), 2 on the left and 3 on the right of the
 	// window, its rows the top, middle and bottom bands.
@@ -399,13 +335,13 @@ render::Picture partyPicture(const PartyArt &art, std::span<const std::optional<
 				for (unsigned x = 0; x < 8; ++x) {
 					const std::uint8_t v = tile ? art.box.frame.pixel(*tile, x, y) : 15;
 					if (v != 0) {
-						put(out, column * 8 + x, (20 + row) * 8 + y, tile ? art.box.frameColors[v] : art.box.windowColors[15]);
+						putPixel15(out, column * 8 + x, (20 + row) * 8 + y, tile ? art.box.frameColors[v] : art.box.windowColors[15]);
 					}
 				}
 			}
 		}
 	}
-	write(out, art.font, art.prompt, 16, 168, art.box.windowColors[1], art.box.windowColors[2]);
+	writeLetters(out, art.font, art.prompt, 16, 168, art.box.windowColors[1], art.box.windowColors[2]);
 	return out;
 }
 
