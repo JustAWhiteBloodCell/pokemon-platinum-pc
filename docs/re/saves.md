@@ -42,6 +42,10 @@ A half holds two blocks, one after the other:
 
 ## Block 0
 
+Block 0 is a copy of RAM from 0x0227E1B0 (`likely`): in `grass-jit.dst`, the 0xCF18 bytes there differ from the save
+made from that state in 213 bytes only (play time, position and object records among them), and the variables and
+flags are byte for byte the same. So the script runner's block at RAM 0x0227EF5C is block 0's offset 0xDAC.
+
 | Offset | Size | Field | Confidence and evidence |
 |---|---|---|---|
 | 0x0068 | 16 | Player name, the game's character codes, 0xFFFF after the last | `likely`: the same codes as the battler's name in RAM |
@@ -49,8 +53,8 @@ A half holds two blocks, one after the other:
 | 0x007C | 4 | Money | `confirmed`: 3,000 in the new game, 3,500 after the first battles; set to 123,456, the game's RAM holds it ([proof](#proof-by-the-game)) |
 | 0x009C | 4 | Party count | `likely`: 1 with one Pokémon, 0 before the first |
 | 0x00A0 | 6 × 0xEC | Party, entry below | `likely` |
-| 0x0DEC-0x0F78 | | Changes between the story points; holds 387, the first Pokémon's species id, at 0x0E0C: likely variables | `guess` |
-| 0x0FFC-0x102A | | Bits only set between the new game and the first route, never cleared: likely the event flags | `guess` |
+| 0x0DAC | 288 × 2 | The script's saved variables 0x4000-0x411F, in order ([game-scripts.md](game-scripts.md#variables-and-flags)) | `confirmed`: variable 0x411F set to 0xBEEF in the save is 0xBEEF in the script's block after loading ([proof](#proof-by-the-game)); variable 0x4030 holds 387, the first Pokémon's species |
+| 0x0FEC | 364 | The saved flags 0-2911, flag *n* at bit *n* mod 8 of byte *n* / 8 | `confirmed`: flag 2911 set in the save is set in the script's block after loading |
 | 0x1280 | 4 | Zone id | `likely`: 342 on the first route, 415 in the bedroom (zone 342 for that route: [encounter-tables.md](encounter-tables.md)) |
 | 0x1288 | 4 | Tile x | `likely`: 115, 114 after one step left, 4 in the bedroom, as in RAM. Not where the game places the player on loading: changed alone, the player still starts at 115 (`confirmed`) |
 | 0x128C | 4 | Tile y | `likely`: 854; 6 in the bedroom |
@@ -97,22 +101,22 @@ Each run below copies the `grass-jit` save, edits the copy and boots it:
 | p2e | the same, CRC left as it was | Before the menu, the game says the save was corrupt and erased; no Continue, and the field never loads |
 | p3e | money, 0x1288 and 0x287E = 118, CRC fixed | Tile (118, 854) and 123,456 |
 | p4e | 0x287E = 118 only, CRC fixed | Tile (118, 854) |
+| p5e | variable 0x411F (0xFEA) = 0xBEEF, flag 2911 (0x1157 bit 7) set, CRC fixed | RAM 0x0227F19A = 0xBEEF and 0x0227F307 = 0x80, both 0 in the control: the script block's last variable and last flag |
 
 Not proven: the money shown on the trainer card (RAM only), the CRC of block 1, and the other footer words.
 
 ## Next
 
-1. More fields by the game: the party entry (edit a level, re-encrypt, fix both checksums) and a flag.
+1. More fields by the game: the party entry (edit a level, re-encrypt, fix both checksums), and a flag that changes
+   what a script does after loading.
 2. A second save of the same game, to see the halves alternate and the footer's first words change.
 3. The bag: a save before and after picking up an item.
-4. Flags and variables: one event between two saves, against the script runner's flag and variable numbers
-   ([game-scripts.md](game-scripts.md)).
-5. Writing a save from the engine.
+4. Writing a save from the engine.
 
 ## The reader
 
 `src/formats/save.cpp` reads a chip image or a `.dsv`: both blocks of each half with their footers and CRCs, block
-0's fields above, and party entries decrypted and checked against their checksum; the sections stay in stored order.
+0's fields above (the saved variables and flags among them), and party entries decrypted and checked against their checksum; the sections stay in stored order.
 It reads the half whose two blocks are valid; when both are, the one with the larger first footer word, which
 assumes that word counts saves (`guess`). `tests/save_test.cpp` runs it on synthetic chips; with `PT_SAVE` set to a
 `.dsv`, on that too. On the five harness saves: the three first saves and p3e read with the zone and tile RAM shows,

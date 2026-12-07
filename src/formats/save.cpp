@@ -12,6 +12,7 @@ using rom::le32;
 
 // Block 0 (docs/re/saves.md).
 constexpr std::size_t nameAt = 0x68, trainerIdAt = 0x78, moneyAt = 0x7C, partyCountAt = 0x9C, partyAt = 0xA0;
+constexpr std::size_t variablesAt = 0xDAC, flagsAt = variablesAt + 2 * savedVariableCount;
 constexpr std::size_t zoneAt = 0x1280, facingAt = 0x1290, startXAt = 0x287E, startYAt = 0x2882;
 constexpr std::size_t partyMax = 6;
 constexpr std::size_t sectionsAt = 0x08, sectionsSize = 0x80, battleAt = 0x88;
@@ -131,7 +132,23 @@ Result<Save> readSave(Bytes file) {
 	s.facing = le32(b, facingAt);
 	s.x = le16(b, startXAt);
 	s.y = le16(b, startYAt);
+	for (std::size_t i = 0; i < s.variables.size(); ++i)
+		s.variables[i] = le16(b, variablesAt + 2 * i);
+	for (std::size_t i = 0; i < s.flags.size(); ++i)
+		s.flags[i] = b[flagsAt + i];
 	return s;
+}
+
+Result<std::uint16_t> Save::variable(std::uint16_t id) const {
+	if (id < firstSavedVariable || std::size_t{id} - firstSavedVariable >= variables.size())
+		return fail(std::format("save: {:#x} is not a saved variable (0x4000-0x411F)", id));
+	return variables[std::size_t{id} - firstSavedVariable];
+}
+
+Result<bool> Save::flag(std::uint16_t n) const {
+	if (n / 8u >= flags.size())
+		return fail(std::format("save: flag {} is past the saved flags (0-2911)", n));
+	return n != 0 && (flags[n / 8u] >> (n % 8u) & 1) != 0;
 }
 
 }  // namespace pt::formats

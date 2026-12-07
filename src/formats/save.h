@@ -58,6 +58,11 @@ struct PartyMember {
 
 inline constexpr std::size_t partyEntrySize = 0xEC;
 
+// The script variables and flags the game keeps in its save (docs/re/game-scripts.md, saves.md).
+inline constexpr std::uint16_t firstSavedVariable = 0x4000;
+inline constexpr std::size_t savedVariableCount = 288;  // 0x4000-0x411F
+inline constexpr std::size_t savedFlagBytes = 364;      // flags 0-2911; flag 0 is no flag
+
 // One 236-byte party entry. Refuses an entry whose decrypted sections do not sum to its checksum.
 Result<PartyMember> readPartyMember(Bytes entry);
 
@@ -71,6 +76,13 @@ struct Save {
 	std::uint32_t zone = 0;
 	std::uint16_t x = 0, y = 0;  // where the player starts when the save is continued (block 0, 0x287E and 0x2882)
 	std::uint32_t facing = 0;
+	std::array<std::uint16_t, savedVariableCount> variables{};  // variable 0x4000 + i
+	std::array<std::uint8_t, savedFlagBytes> flags{};            // flag n at bit n % 8 of byte n / 8
+
+	// Variable `id`, 0x4000-0x411F; any other id is refused.
+	Result<std::uint16_t> variable(std::uint16_t id) const;
+	// Flag `n`, 0-2911; flag 0 reads clear. A higher number is refused.
+	Result<bool> flag(std::uint16_t n) const;
 };
 
 // A chip image of 0x80000 bytes, or a .dsv file (the same, then DeSmuME's footer). The half read is the one whose

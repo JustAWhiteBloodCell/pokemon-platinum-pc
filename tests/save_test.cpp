@@ -79,6 +79,10 @@ void fillHalf(Blob &chip, std::size_t half, std::uint32_t money, std::uint32_t f
 	test::put32(chip, b + 0x1290, 3);
 	test::put16(chip, b + 0x287E, 118);
 	test::put16(chip, b + 0x2882, 854);
+	test::put16(chip, b + 0xDAC, 0x1111);          // variable 0x4000
+	test::put16(chip, b + 0xDAC + 0x23E, 0xBEEF);  // variable 0x411F
+	chip[b + 0xFEC] = 0x03;                          // flags 0 and 1: flag 0 still reads clear
+	chip[b + 0xFEC + 363] = 0x80;                    // flag 2911
 	seal(chip, half, 0, first);
 	seal(chip, half, 1, first);
 }
@@ -113,6 +117,10 @@ void readsBack() {
 		PT_CHECK(m.sections[0][0] == 6 && m.sections[3][30] == ((0x7E * 37 + 6) & 0xFF));
 		PT_CHECK(s->party[1].level() == 40);
 	}
+	PT_CHECK(s->variable(0x4000) == 0x1111 && s->variable(0x411F) == 0xBEEF && s->variable(0x4001) == 0);
+	PT_CHECK(!s->variable(0x3FFF) && !s->variable(0x4120) && !s->variable(0x8000));
+	PT_CHECK(s->flag(0) == false && s->flag(1) == true && s->flag(2) == false && s->flag(2911) == true);
+	PT_CHECK(!s->flag(2912));
 	// A .dsv: the chip, then DeSmuME's footer.
 	Blob dsv = chip();
 	dsv.resize(dsv.size() + formats::desmumeFooterSize, 0x7C);
@@ -191,8 +199,11 @@ void playersSave() {
 		std::fprintf(stderr, "save_test: %s\n", s.error().message.c_str());
 		return;
 	}
-	std::printf("save_test: player's save: half %zu, zone %u, tile (%u, %u), party of %zu\n", s->half, s->zone, s->x,
-	            s->y, s->party.size());
+	std::size_t set = 0;
+	for (std::uint16_t n = 0; n < 8 * formats::savedFlagBytes; ++n)
+		set += s->flag(n).value_or(false);
+	std::printf("save_test: player's save: half %zu, zone %u, tile (%u, %u), party of %zu, %zu flags set\n", s->half,
+	            s->zone, s->x, s->y, s->party.size(), set);
 }
 
 }  // namespace
