@@ -834,6 +834,17 @@ The scripts then wait on V themselves, counting a frame (command 3) between look
 tile the player faces (a `guess`). The engine keeps `ScriptState::breakEffect` (kind, variable, frames) for whoever
 draws it and sets the variable `breakFrames` (92) frames after 670; it fails on K past 2. Nothing draws the break (O92).
 
+**Command 192: Surf** (`confirmed` by `tools/harness/script_surf.py`, from the test-bed script: Turtwig given, the
+player warped by 190 to Twinleaf beside its pond, facing a tile of behaviour 0x10, then `192 0`; the explainer named
+the routines). One operand, the party slot, a value or a variable (the scripts give 0x8000 or 0x8004). Frames from 192:
+the cut-in's cry, of the slot's species, at 75; the player's state, two words that read 2 from then on (RAM 0x0227F4C0
+in the save's block, and 0x022A6454, the player record + 0x1C by the explainer's reading), at 125; the player on the
+faced tile at 141; the script going on at 143. The movement on the water that follows is in
+[field-movement.md](field-movement.md), Surfing. By the explainer's reading (`likely`) 191 (Rock Climb) and 193
+(Waterfall) are built the same way, a cut-in and then a movement, and hold their script until it is over; 191 run from
+the house held it 166 frames and 193 there called the error routine (no waterfall), which says nothing of a real run.
+None of the three is in the engine yet (O94).
+
 **Commands 305-308: the Pokétch** (`confirmed` by `tools/harness/script_watch.py`, from the test-bed script, reading
 save section 5 at block 0 + 0x1160, RAM 0x0227F310, after each run; the explainer named the routines and the layout).
 Byte 0 holds flags, byte 1 the count of apps, byte 3 + N app N (0 or 1), for N 0-24. The house state, as the states

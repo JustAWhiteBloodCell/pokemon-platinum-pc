@@ -48,6 +48,14 @@ and 0x022A1A90, and a motion's counter at 0x022A1B12 (first seen as 7 for a walk
 every 2 frames). `make_states.py`'s tile words (0x021C5CE6, 0x021C5CEE) follow the drawn position instead: they change halfway
 through a step.
 
+## Surfing
+
+`confirmed` by `tools/harness/script_surf.py` (from the test-bed script, the player put on the water of Twinleaf's
+pond by command 192; [game-scripts.md](game-scripts.md), Command 192): while surfing, each step on the water takes 8
+frames, against a walk's 16. Stepping back onto the bank (from behaviour 0x10 to a tile of behaviour 0) takes 16
+frames, and the player's state, 2 while surfing, is 0 the frame after the player is on the bank. Which behaviours are
+water, and which a surfing player cannot enter, is the explainer's open question (`guess`: 0x10 is the pond's water).
+
 ## Warps
 
 `confirmed` by `field_timing.py` and by `make_states.py`'s run, which walks through these tiles and checks where the
