@@ -182,13 +182,14 @@ what each waits for is not known.
 `tests/gamescript_test.cpp` builds files in the test. With `PT_ROM` set, it also walks every command file of the ROM.
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
-Variables and flags, and 20, 21, 44, 49, 52, 76, 96, 97, 104, 205, 206, 228, 333 and 685. Run from a fresh state, of the 4,079
-entries of the ROM's command files 1,187 end, 2,861 stop at a command with no meaning yet (173 different commands), and
-31 at a return with no call (which the game does not check). The commands that stop the most entries:
+Variables and flags, and 20, 21, 44, 49, 52, 76, 96, 97, 104, 205, 206, 228, 233, 333 and 685. Run from a fresh state, of the
+4,079 entries of the ROM's command files 1,187 end, 2,860 stop at a command with no meaning yet (173 different
+commands), 31 at a return with no call (which the game does not check), and 1 at a 233 whose number names a trainer
+past the archive (event number 3927). The commands that stop the most entries:
 
 | Command | Entries stopped |
 |---|---|
-| 233 | 928 |
+| 234 | 906 |
 | 75 | 670 |
 | 54 | 149 |
 | 94 | 138 |
@@ -199,8 +200,9 @@ entries of the ROM's command files 1,187 end, 2,861 stop at a command with no me
 | 347 | 36 |
 | 126 | 34 |
 
-233 comes after 228 and 685 in a routine of file 1114 that many scripts reach through a call or jump (the pass
-starts each script with the number that starts it in the game, for 228). 75 is confirmed but waits on a
+234 and 238 come after 228, 685 and 233 in the trainers' routine of file 1114: 234 for the 906 single-battle
+trainers' scripts, 238 for the 28 double-battle ones (the pass starts each script with the number that starts it in
+the game, for 228 and 233). 75 is confirmed but waits on a
 sound's length, which the simulation does not have yet (O34). 94 gives a movement list to a person.
 
 `script_test` prints the full list.
@@ -255,8 +257,17 @@ so that the cry routine shows what 228 left): its one operand is a variable, whi
 started with, less 2999 below 5000 and less 4999 from 5000 on, in 16 bits. Her event is number 1 and the cry routine
 gets 62538 (1 − 2999). The number is the u16 at +0x0A of the event's environment (0x022A64E0 in that state, found
 holding 1 there, with 1 at +0x09 beside it); set to 3005, 4999, 5000 and 6000 as 228 starts, the result is 6, 2000,
-1 and 1001. (Where to look came from the explainer, [README.md](README.md).) What the scripts that reach 228 then do
-with the number is not run yet: by its static use it is probably the item or the routine's case, a `guess`.
+1 and 1001. (Where to look came from the explainer, [README.md](README.md).) The 928 scripts that reach 228 are the
+trainers': trdata.narc has 928 trainers, and 233 reads the trainer by this number.
+
+**Command 233** (`confirmed` by `script_commands.py`: 233 0x8004 and then 76 0x8004 after the mother's 73, the event's
+number set as 233 starts): its one operand is a variable, which gets 1 if the trainer the event's number names,
+counted as 228 counts it, has a non-zero word at +0x10 of its 20-byte record in `poketool/trainer/trdata.narc`, and 0
+if it is zero. The case reads the records from the ROM and picks two trainers of each kind: numbers 3014 and 3054
+give 1, 3000 and 3001 give 0, and through the other base 5014 gives 1 and 5000 gives 0. 900 trainers have 0 there and
+28 have 2; the word reads as single or double battle (`guess`; the scripts compare 233's result to pick 234 or 238).
+A number past the archive gives what the game's loader leaves (1 in the runs), which the runner refuses. (The
+explainer said where it reads, [README.md](README.md).)
 
 **Commands 20 and 21** (`confirmed` by `script_commands.py`: 20 1 and then 76 25 written after the mother's 73; the
 script 20 starts is her own again, sent at its 73 to a stub that cries 54 and then runs 21, or does not):

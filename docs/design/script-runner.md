@@ -63,7 +63,7 @@ world stays in Lua until the world it drives is C++.
 
 ## Coverage
 
-The meanings in C++ today: commands 2, 17, 18, 22, 26-32, 35-42, 44, 49, 52, 73, 76, 96, 97, 104, 205, 206, 228, 333, 20, 21 and 685. Command 73 asks for a sound: the
+The meanings in C++ today: commands 2, 17, 18, 22, 26-32, 35-42, 44, 49, 52, 73, 76, 96, 97, 104, 205, 206, 228, 233, 333, 20, 21 and 685. Command 73 asks for a sound: the
 number goes to `ScriptState::sounds`, saved with the state, for whoever plays sounds to take each frame. Command 44
 sets `ScriptState::message` to message *n* of the context's bank and waits until the message is out; 49 waits for a
 press; 52 closes the box (clears the message) and goes on. 96 sets `held` and waits until no one is mid-step (the
@@ -73,7 +73,8 @@ variable; 228 puts `number` less 2999 (less 4999 from 5000) into a variable. 20 
 more) in a new context, which runs in the same frame, sets `calling` and waits (`Until::Called`) until a 21 clears it;
 the caller then goes on at its next frame, where the game takes 4 (O37). 685 asks `Input::movementOf` for the
 movement code of the person with a local id (the field answers with `sim::movementOf`; 0 when no one has it); where
-no field answers, 685 fails. A zone's own number for 20 is an error: the
+no field answers, 685 fails. 233 asks `Input::trainerKind` for the word at +0x10 of the trainer the event's number
+names and puts whether it is non-zero into a variable; with no trainer data, or past the archive, it fails. A zone's own number for 20 is an error: the
 state does not know the zone's file. 75 (wait for a sound) is
 not run: how long a sound plays is not in the simulation yet (O34).
 

@@ -22,7 +22,7 @@ constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 1
 						setValue = 42, showMessage = 44, waitPress = 49, closeMessage = 52, playCry = 76, holdPeople = 96, releasePeople = 97, facePlayer = 104,
 						bufferPlayerName = 205, getGender = 333, getStartedIndex = 228,
 						callScript = 20, endCalled = 21, getMovement = 685,
-						bufferRivalName = 206;
+						bufferRivalName = 206, getDoubleTrainer = 233;
 // A command with no meaning yet (3 operand bytes).
 constexpr std::uint16_t unknown = 55;
 
@@ -357,6 +357,29 @@ void flow() {
 	script::ScriptState nowhere;
 	PT_CHECK(script::start(nowhere, one(mvf), {0, 0, 0}) && !script::step(nowhere, commands, one(mvf)));
 
+	// 233 gives 1 when the trainer the event's number names has a non-zero battle kind word, 0 when it is zero, and
+	// fails past the trainers or where no trainer data is given.
+	Builder tk(1);
+	tk.entry(0);
+	tk.op(getDoubleTrainer).u16(0x8004);
+	tk.op(cmd::end);
+	const Blob tkf = tk.done();
+	const script::Input withTrainers{false, false, false, {}, [](std::uint16_t index) -> std::optional<std::uint32_t> {
+		if (index > 20)
+			return std::nullopt;
+		return index == 15 ? 2u : 0u;
+	}};
+	for (const auto &[number, want] : {std::pair<std::uint16_t, int>{3014, 1}, {5014, 1}, {3013, 0}, {3020, -1}}) {
+		script::ScriptState e;
+		e.number = number;
+		PT_CHECK(script::start(e, one(tkf), {0, 0, 0}));
+		const auto stepped = script::step(e, commands, one(tkf), withTrainers);
+		PT_CHECK(want < 0 ? !stepped : stepped && script::variable(e, 0x8004) == want);
+	}
+	script::ScriptState noData;
+	noData.number = 3014;
+	PT_CHECK(script::start(noData, one(tkf), {0, 0, 0}) && !script::step(noData, commands, one(tkf)));
+
 	// Subtraction wraps at 16 bits.
 	Builder w(1);
 	w.entry(0);
@@ -599,6 +622,17 @@ void playersRom() {
 	PT_CHECK(archive.has_value());
 	if (!archive)
 		return;
+	auto trainers = tree.archive("poketool/trainer/trdata.narc");
+	PT_CHECK(trainers.has_value());
+	if (!trainers)
+		return;
+	// 233's answer: the word at +0x10 of the trainer's 20-byte record (docs/re/game-scripts.md).
+	const script::TrainerKind kindOf = [&](std::uint16_t index) -> std::optional<std::uint32_t> {
+		auto m = trainers->member(index);
+		if (!m || !rom::fits(*m, 0x10, 4))
+			return std::nullopt;
+		return rom::le32(*m, 0x10);
+	};
 	const script::Files files = [&](std::uint16_t n) -> rom::Result<rom::Bytes> {
 		auto m = archive->member(n);
 		if (!m) {
@@ -632,7 +666,8 @@ void playersRom() {
 			script::Result<void> r;
 			// Every frame, as if each message came out at once, A were pressed, no one were mid-step and no one
 			// present (685 gives 0).
-			const script::Input every{true, true, true, [](std::uint16_t) { return std::optional<std::uint16_t>{}; }};
+			const script::Input every{true, true, true, [](std::uint16_t) { return std::optional<std::uint16_t>{}; },
+									  kindOf};
 			for (int frame = 0; frame < 16 && r && !s.contexts.empty(); ++frame)
 				r = script::step(s, commands, files, every);
 			if (r && s.contexts.empty()) {

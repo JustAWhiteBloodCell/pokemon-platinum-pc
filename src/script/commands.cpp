@@ -28,6 +28,7 @@ inline constexpr std::uint16_t getStartedIndex = 228;
 inline constexpr std::uint16_t callScript = 20;
 inline constexpr std::uint16_t endCalled = 21;
 inline constexpr std::uint16_t getMovement = 685;
+inline constexpr std::uint16_t getDoubleTrainer = 233;
 inline constexpr std::uint16_t compareNumber = 17;
 inline constexpr std::uint16_t compareVariables = 18;
 inline constexpr std::uint16_t setFlag = 30;
@@ -298,6 +299,25 @@ Commands Commands::engine() {
 			return fail("685 asks for a person's movement, and no field answers here");
 		}
 		auto set = setVariable(m.state(), *out, m.input().movementOf(*who).value_or(0));
+		return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+	});
+	// Confirmed: the variable gets 1 if the trainer the event's number names (as 228 counts it) has a non-zero battle
+	// kind word, else 0. Past the archive the game reads whatever its loader leaves; here that is an error.
+	c.set(id::getDoubleTrainer, [](Machine &m) -> Result<Flow> {
+		auto out = m.u16();
+		if (!out) {
+			return std::unexpected(out.error());
+		}
+		if (!m.input().trainerKind) {
+			return fail("233 asks for a trainer's battle kind, and no trainer data is given here");
+		}
+		const std::uint16_t n = m.state().number;
+		const auto index = static_cast<std::uint16_t>(n - (n < 5000 ? 2999 : 4999));
+		const auto kind = m.input().trainerKind(index);
+		if (!kind) {
+			return fail(std::format("233: event number {} names trainer {}, past the trainer archive", n, index));
+		}
+		auto set = setVariable(m.state(), *out, *kind != 0 ? 1 : 0);
 		return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 	});
 	// Confirmed: the script that 20 waits on is done with; the caller goes on (this script does not end here).

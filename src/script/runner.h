@@ -21,12 +21,15 @@ using Files = std::function<rom::Result<rom::Bytes>(std::uint16_t file)>;
 
 // The movement code of the person present with local id `id`, or none if no one is (command 685).
 using MovementOf = std::function<std::optional<std::uint16_t>(std::uint16_t id)>;
+// The battle kind word (+0x10) of trainer `index` of the trainer archive, none past its end (command 233).
+using TrainerKind = std::function<std::optional<std::uint32_t>(std::uint16_t index)>;
 
 struct Input {
 	bool messageOut = false;  // the message box's text is all out
 	bool press = false;  // A was pressed this frame
 	bool still = false;  // the player and the people are not in the middle of a step
 	MovementOf movementOf = {};  // asked by 685 as it runs; empty where no field is, and 685 then fails
+	TrainerKind trainerKind = {};  // asked by 233; empty where no trainer data is, and 233 then fails
 };
 
 // What a command leaves its script to do next.

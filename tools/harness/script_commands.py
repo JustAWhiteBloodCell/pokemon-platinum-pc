@@ -30,7 +30,9 @@ to command 30 on flag 0x6E. Each case changes one thing and checks what the game
   and the environment's bytes +0x07 and +0x09;
 - 685 written after her 73 with her local id (her record's +0x08, 0) and then 76 on its result: her record's word
   +0x14 set to 51 or 7 first, given directly or through a variable, with bit 0x02000000 set in her flag word, an id
-  no one has, and the player's 255.
+  no one has, and the player's 255;
+- 233 written after her 73, then 76 on its result, with the event's number set as 233 starts to name trainers whose
+  record (trdata.narc, read from the ROM here) has a zero or a non-zero word at +0x10, through either base.
 
 Runs without the JIT (exec hooks need the interpreter), so the house state is loaded into that mode; every case starts
 from the same load. Prints one line a case, exits 1 if any differs. About 15 s. usage: run.sh
@@ -42,6 +44,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "re"))
+from ndsfs import Narc, Rom  # noqa: E402
 from field_timing import HOUSE, make_house  # noqa: E402
 from nds import ROOT, Nds  # noqa: E402
 
@@ -265,6 +269,21 @@ def movement(nds: Nds, who: int, word=51, before=None) -> list[int]:
     return [e[1] for e in log if e[0] == "cry"]
 
 
+def trainer_kinds(rom_path: str) -> list[int]:
+    """The word at +0x10 of each trainer's record, from the ROM."""
+    rom = Rom(Path(rom_path).read_bytes())
+    narc = Narc(rom.file({p: i for i, p in rom.names.items()}["poketool/trainer/trdata.narc"]))
+    return [struct.unpack_from("<I", narc.member(i), 0x10)[0] for i in range(narc.count)]
+
+
+def doubled(nds: Nds, number: int) -> list[int]:
+    """233 0x8004 then 76 0x8004 written after her 73, with the event's number set to `number` as 233 starts."""
+    nds.hook("exec", handler(nds, 233), lambda a, n: nds.w16(ENVIRONMENT + 0x0A, number))
+    log = patched(nds, words(233, 0x8004, 76, 0x8004, 0, 2))
+    nds.hook("exec", handler(nds, 233), None)
+    return [e[1] for e in log if e[0] == "cry"]
+
+
 def words(*halves: int) -> bytes:
     return struct.pack("<" + "H" * len(halves), *halves)
 
@@ -482,6 +501,15 @@ def main() -> int:
            movement(nds, her, before=hide), movement(nds, 77), movement(nds, 255)]
     check("685 gives the movement word of the person with that id", her == 0
           and got == [[51], [7], [51], [0], [0], [1]], [her, got])
+    # 233 gives 1 when the trainer the event's number names (as 228 counts it) has a non-zero word at +0x10 of its
+    # record, else 0: two trainers of each kind, by the 3000 base and by the 5000 base.
+    kinds = trainer_kinds(sys.argv[1])
+    some = [i for i, k in enumerate(kinds) if k][:2] + [i for i, k in enumerate(kinds) if not k and i][:2]
+    numbers = [2999 + i for i in some] + [4999 + some[0], 4999 + some[2]]
+    want = [[int(kinds[n - (2999 if n < 5000 else 4999)] != 0)] for n in numbers]
+    got = [doubled(nds, n) for n in numbers]
+    check("233 gives whether the trainer's record has a battle kind word", got == want and {1, 0} <= {g[0] for g in got},
+          list(zip(numbers, got)))
     return 1 if failed else 0
 
 
