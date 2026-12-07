@@ -861,6 +861,38 @@ void gamesWalks(const rom::Image &image) {
 				walks.size(), steps);
 }
 
+// The mart in play (shop-screen.md, In play): list 8's stock as tools/harness/script_shop.py read it, 327's by the
+// badges, a purchase and a sale through the game, and the close that lets the script go on.
+void mart(const rom::Image &image, apps::PlayOptions options) {
+	options.scripts.shop = script::Shop{false, 8};
+	options.money = 1000;
+	auto made = apps::Game::create(image, options);
+	PT_CHECK(made.has_value());
+	if (!made) {
+		return;
+	}
+	apps::Game &g = **made;
+	const std::vector<std::uint16_t> list8{17, 26, 25, 24, 28, 18, 22, 19, 20, 21, 27};
+	PT_CHECK(g.shopStock() == list8);
+	PT_CHECK(g.prices().size() > 17 && g.prices()[17] == 300);
+	PT_CHECK(g.buy(17, 3) == false && g.wild().money == 100);
+	PT_CHECK(sim::bag::count(g.wild().bag, g.itemPockets(), 17) == 3);
+	PT_CHECK(!g.buy(17, 1) && g.wild().money == 100);
+	PT_CHECK(g.sell(17, 2) == 300u && g.wild().money == 400);
+	PT_CHECK(sim::bag::count(g.wild().bag, g.itemPockets(), 17) == 1);
+	const std::vector<std::uint8_t> bytes = g.save();
+	g.closeShop();
+	PT_CHECK(!g.scripts().shop && !g.shopStock() && !g.buy(17, 1) && !g.sell(17, 1));
+	PT_CHECK(g.load(bytes).has_value() && g.scripts().shop && g.wild().money == 400);
+
+	options.scripts.shop = script::Shop{true, 0};
+	for (const auto &[badges, size] : {std::pair<std::uint8_t, std::size_t>{0, 4}, {0b111, 13}, {0xFF, 19}}) {
+		options.badges = badges;
+		auto badged = apps::Game::create(image, options);
+		PT_CHECK(badged && (*badged)->shopStock() && (*badged)->shopStock()->size() == size);
+	}
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -956,6 +988,7 @@ void playersRom() {
 	drawnTour(*image, tree, options);
 	fromSave(*image, options);
 	talking(*image, options);
+	mart(*image, options);
 }
 
 }  // namespace

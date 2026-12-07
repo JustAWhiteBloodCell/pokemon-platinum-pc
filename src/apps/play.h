@@ -157,6 +157,18 @@ public:
 	// (battle.md, Losing): the field moves there facing up, flag 0x961 is cleared, variable 0x403F set to 0, and the
 	// field script of home (0x7E4) or the Pokémon Center (0x7E5) starts. On an error the state is unchanged.
 	[[nodiscard]] rom::Result<sim::battle::Turn> choose(const sim::wild::Choice &choice);
+	// The mart a script opened (commands 327 and 328), which waits until closeShop(): what it sells, by the badges
+	// now (script::shopItems). An error when no shop is open or the ROM's list is refused.
+	[[nodiscard]] rom::Result<std::vector<std::uint16_t>> shopStock() const;
+	// Each item's price and bag pocket, by item.
+	std::span<const std::uint16_t> prices() const { return prices_; }
+	std::span<const std::uint8_t> itemPockets() const;
+	// A purchase or a sale at the open mart (sim::mart): returns whether a Premier Ball came, or the money received.
+	// On an error, or with no shop open, nothing changes.
+	[[nodiscard]] rom::Result<bool> buy(std::uint16_t item, std::uint16_t count);
+	[[nodiscard]] rom::Result<std::uint32_t> sell(std::uint16_t item, std::uint16_t count);
+	// The mart closes and its script goes on at the next step.
+	void closeShop() { scripts_.shop.reset(); }
 	// Pins for a test (CLAUDE.md, Randomness): the field generator, the step counter, the seed of the next battle.
 	struct Pins {
 		std::optional<std::uint32_t> field{}, battleSeed{};
@@ -208,6 +220,9 @@ private:
 	script::TrainerText trainerText_;  // from trtblofs.narc and trtbl.narc
 	script::SoundOf soundOf_, cryOf_;  // from the sound archive
 	std::unique_ptr<const sim::wild::World> wildWorld_;
+	std::vector<std::uint16_t> prices_;  // by item, from wildWorld_
+	// The marts' lists from the ARM9 code: 328's by list, 327's by the badge count, each as script::shopItems gave it.
+	std::vector<script::Result<std::vector<std::uint16_t>>> martLists_, badgeMarts_;
 	std::uint8_t hour_ = 12;
 	bool infected_ = false;
 	sim::FieldInput held_{};  // the input of the frame before, for newly pressed keys

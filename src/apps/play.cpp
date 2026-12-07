@@ -1,6 +1,7 @@
 #include "apps/play.h"
 
 #include <algorithm>
+#include <bit>
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
@@ -13,6 +14,8 @@
 #include "formats/gamescript.h"
 #include "formats/sound.h"
 #include "rom/bytes.h"
+#include "script/shop.h"
+#include "sim/mart.h"
 
 namespace pt::apps {
 
@@ -119,6 +122,21 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(Error{"wild encounters: " + wild.error().message});
 	}
 	game->wildWorld_ = std::make_unique<const sim::wild::World>(std::move(*wild));
+	for (const formats::item::Item &item : game->wildWorld_->items) {
+		game->prices_.push_back(item.price);
+	}
+	const auto &arm9 = image.header().arm9;
+	if (std::size_t{arm9.romOffset} + arm9.size > image.bytes().size()) {
+		return std::unexpected(Error{"the marts' lists: the ARM9 code lies outside the ROM"});
+	}
+	const rom::Bytes code = image.bytes().subspan(arm9.romOffset, arm9.size);
+	for (std::uint16_t list = 0; list < formats::item::martListCount; ++list) {
+		game->martLists_.push_back(script::shopItems(code, arm9.ramAddress, script::Shop{false, list}, 0));
+	}
+	for (std::uint8_t badges = 0; badges <= 8; ++badges) {
+		game->badgeMarts_.push_back(script::shopItems(code, arm9.ramAddress, script::Shop{true, 0},
+													  static_cast<std::uint8_t>((1u << badges) - 1)));
+	}
 	if (options.party.size() > 6) {
 		return std::unexpected(Error{"a party of " + std::to_string(options.party.size()) + ": six at most"});
 	}
@@ -567,11 +585,6 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 		scripts.message.reset();
 	}
 	world_->follow(state, scripts);
-	if (scripts.shop) {
-		scriptError_ = "commands 327 and 328: no shop screen yet (O65)";
-		scripts.shop.reset();
-		scripts.contexts.clear();
-	}
 	if (auto placed = world_->place(state, scripts); !placed) {
 		scriptError_ = "commands 100, 390, 391 and 645: " + placed.error().message;
 		scripts.contexts.clear();
@@ -639,6 +652,39 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 	box_ = *shown;
 	heard_ = {std::move(sounds), std::move(cries)};
 	return {};
+}
+
+rom::Result<std::vector<std::uint16_t>> Game::shopStock() const {
+	if (!scripts_.shop) {
+		return std::unexpected(Error{"no mart is open"});
+	}
+	const script::Shop &shop = *scripts_.shop;
+	const auto &lists = shop.byBadges ? badgeMarts_ : martLists_;
+	const std::size_t at = shop.byBadges ? static_cast<std::size_t>(std::popcount(wild_.badges)) : shop.list;
+	if (at >= lists.size()) {
+		return std::unexpected(Error{"328: list " + std::to_string(shop.list) + " is past the ROM's " +
+									 std::to_string(lists.size())});
+	}
+	if (!lists[at]) {
+		return std::unexpected(Error{lists[at].error().message});
+	}
+	return *lists[at];
+}
+
+std::span<const std::uint8_t> Game::itemPockets() const { return wildWorld_->itemPockets; }
+
+rom::Result<bool> Game::buy(std::uint16_t item, std::uint16_t count) {
+	if (!scripts_.shop) {
+		return std::unexpected(Error{"no mart is open"});
+	}
+	return sim::mart::buy(wild_.bag, wild_.money, prices_, wildWorld_->itemPockets, item, count);
+}
+
+rom::Result<std::uint32_t> Game::sell(std::uint16_t item, std::uint16_t count) {
+	if (!scripts_.shop) {
+		return std::unexpected(Error{"no mart is open"});
+	}
+	return sim::mart::sell(wild_.bag, wild_.money, prices_, wildWorld_->itemPockets, item, count);
 }
 
 rom::Result<sim::battle::Turn> Game::choose(const sim::wild::Choice &choice) {

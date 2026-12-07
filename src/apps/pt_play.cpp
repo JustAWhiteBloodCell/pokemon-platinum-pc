@@ -54,6 +54,7 @@
 #include "apps/field_menu.h"
 #include "apps/game_audio.h"
 #include "apps/play.h"
+#include "apps/shop_screen.h"
 #include "input/controls.h"
 #include "input/field_input.h"
 #include "platform/pacing.h"
@@ -412,9 +413,14 @@ int main(int argc, char **argv) {
 	if (!menus) {
 		return fail(menus.error().message);
 	}
+	auto shop = apps::ShopPlay::create(tree);
+	if (!shop) {
+		return fail(shop.error().message);
+	}
 	const auto makeDrawing = [&]() -> rom::Result<void> {
 		battle->forget();
 		menus->forget();
+		shop->forget();
 		drawing.reset();
 		renderer.reset();
 		auto made = render::Renderer::create((*window)->device(), settings);
@@ -436,6 +442,14 @@ int main(int argc, char **argv) {
 	// The field with the scripts' menus over it; the board takes the message box's place.
 	const auto fieldScene = [&]() -> rom::Result<render::Scene> {
 		const apps::Game &g = **game;
+		if (shop->open()) {
+			// The mart draws its own lines.
+			auto overlays = shop->overlays(*renderer, g);
+			if (!overlays) {
+				return std::unexpected(overlays.error());
+			}
+			return drawing->at(g.state(), kAspect, apps::MessageBox{}, *overlays);
+		}
 		auto overlays = menus->overlays(*renderer, g.scripts(), g.box());
 		if (!overlays) {
 			return std::unexpected(overlays.error());
@@ -541,7 +555,7 @@ int main(int argc, char **argv) {
 		const sim::FieldInput input = input::fieldInput(controls.held());
 		input::Actions battlePressed = pressed;  // the menu takes a press once, on the picture's first step
 		for (std::uint64_t i = 0; i < due && running; ++i) {
-			bool fieldStepped = false, menuStepped = false, battleStepped = false;
+			bool fieldStepped = false, menuStepped = false, battleStepped = false, shopStepped = false;
 			if (battle->active(**game)) {
 				// The battle has the frame: the field waits (pc.md R2, R3).
 				confirm = false;
@@ -549,6 +563,14 @@ int main(int argc, char **argv) {
 				if (auto stepped = battle->step(**game, std::exchange(battlePressed, {}), platform::Window::now()); !stepped) {
 					std::fprintf(stderr, "pt_play: %s\n", stepped.error().message.c_str());
 				}
+			} else if (auto shopped = shop->step(**game, battlePressed); !shopped || *shopped) {
+				// The mart has the frame: the field waits.
+				if (!shopped) {
+					std::fprintf(stderr, "pt_play: %s\n", shopped.error().message.c_str());
+				}
+				battlePressed = {};
+				confirm = false;
+				shopStepped = true;
 			} else if (menus->step(**game, std::exchange(battlePressed, {}))) {
 				// The field menu has the frame: the field waits.
 				confirm = false;
@@ -563,6 +585,7 @@ int main(int argc, char **argv) {
 			if (audio) {
 				const auto more = menuStepped     ? std::span<const std::uint16_t>(menus->sounds())
 								  : battleStepped ? std::span<const std::uint16_t>(battle->sounds())
+								  : shopStepped   ? std::span<const std::uint16_t>(shop->sounds())
 												  : std::span<const std::uint16_t>();
 				if (auto heard = audio->hear(cues->next(**game, fieldStepped, more)); !heard) {
 					audioFailed(heard.error());
@@ -609,6 +632,7 @@ int main(int argc, char **argv) {
 		drawing->pictureEnded();
 		battle->pictureEnded();
 		menus->pictureEnded();
+		shop->pictureEnded();
 		const sim::FieldState &s = (*game)->state();
 		(*window)->setTitle("pokemon-platinum-pc  zone " + std::to_string(s.zone) + "  " + std::to_string(s.x) + "," +
 							std::to_string(s.z) + "  " + std::to_string(pacer.speed()) + "x  " +

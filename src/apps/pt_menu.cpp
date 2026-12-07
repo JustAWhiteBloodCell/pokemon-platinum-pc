@@ -3,7 +3,7 @@
 //
 // usage: pt_menu [--rom ROM] --picture OUT.ppm (--yes-no CURSOR | --board STYLE,PICTURE [--message BANK,ENTRY] |
 //                --field CURSOR [--name NAME] | --party COUNT [--cursor N] [--icon-frame F] |
-//                --bag P,S,R --items COUNT) [--font N]
+//                --bag P,S,R --items COUNT | --shop STAGE,S,R --stock A,B,... [--money M] [--count N]) [--font N]
 //   --rom      the player's ROM; PT_ROM by default
 //   --yes-no   the YES/NO menu of command 62, its cursor on YES (0) or NO (1): 64 x 48, drawn at (192, 96)
 //   --board    a signboard of commands 54-57: 256 x 48, drawn at (0, 144); with --message, the first page of that
@@ -15,6 +15,9 @@
 //   --bag      the bag's screen on pocket P, its list scrolled by S with the cursor on row R (pocket-screen.md), with
 //              COUNT items in pocket P: items 17 on, counts 1, 10, 19, ... as tools/harness/pockets_list.py gives them:
 //              256 x 192 at (0, 0)
+//   --shop     the mart's screen (shop-screen.md) at STAGE (0 the menu, 1 the list, 2 the quantity, 3 YES/NO), its
+//              list of the items A, B, ... scrolled by S with the cursor on row R, the money M (3000 by default) and
+//              the quantity N (1): 256 x 192 at (0, 0)
 //   --font     the member of graphic/pl_font.narc to write with; 0 by default
 #include <algorithm>
 #include <array>
@@ -28,6 +31,7 @@
 
 #include "apps/field_menu.h"
 #include "apps/party_screen.h"
+#include "apps/shop_screen.h"
 #include "apps/pocket_screen.h"
 
 using namespace pt;
@@ -72,6 +76,11 @@ int main(int argc, char **argv) {
 	std::optional<std::array<std::uint16_t, 2>> board, message;
 	std::optional<std::array<std::uint8_t, 3>> bag;
 	std::uint16_t items = 0;
+	std::optional<std::array<std::uint16_t, 2>> shopAt;
+	std::uint8_t shopStage = 0;
+	std::vector<std::uint16_t> stock;
+	std::uint32_t money = 3000;
+	std::uint16_t count = 1;
 	const auto pair = [](const std::string &value) {
 		const std::size_t comma = value.find(',');
 		return std::array<std::uint16_t, 2>{static_cast<std::uint16_t>(std::atoi(value.substr(0, comma).c_str())),
@@ -112,6 +121,19 @@ int main(int argc, char **argv) {
 			bag = v;
 		} else if (arg == "--items") {
 			items = static_cast<std::uint16_t>(std::min(165, std::max(0, std::atoi(value.c_str()))));
+		} else if (arg == "--shop") {
+			shopStage = static_cast<std::uint8_t>(std::atoi(value.c_str()));
+			shopAt = pair(value.substr(value.find(',') == std::string::npos ? value.size() : value.find(',') + 1));
+		} else if (arg == "--stock") {
+			for (std::size_t from = 0; from < value.size();) {
+				const std::size_t comma = value.find(',', from);
+				stock.push_back(static_cast<std::uint16_t>(std::atoi(value.substr(from, comma - from).c_str())));
+				from = comma == std::string::npos ? value.size() : comma + 1;
+			}
+		} else if (arg == "--money") {
+			money = static_cast<std::uint32_t>(std::max(0, std::atoi(value.c_str())));
+		} else if (arg == "--count") {
+			count = static_cast<std::uint16_t>(std::max(1, std::atoi(value.c_str())));
 		} else if (arg == "--yes-no") {
 			yesNo = static_cast<std::uint8_t>(std::atoi(value.c_str()) != 0);
 		} else {
@@ -119,7 +141,8 @@ int main(int argc, char **argv) {
 		}
 	}
 	if (romPath.empty() || picture.empty() ||
-		int{yesNo.has_value()} + int{board.has_value()} + int{field.has_value()} + int{party.has_value()} + int{bag.has_value()} != 1) {
+		int{yesNo.has_value()} + int{board.has_value()} + int{field.has_value()} + int{party.has_value()} + int{bag.has_value()} +
+			int{shopAt.has_value()} != 1) {
 		return fail("give --rom ROM (or PT_ROM), --picture OUT.ppm and one of --yes-no CURSOR, --board STYLE,PICTURE, "
 					"--field CURSOR, --party COUNT or --bag P,S,R");
 	}
@@ -128,6 +151,36 @@ int main(int argc, char **argv) {
 		return fail(image.error().message);
 	}
 	const fs::Tree tree(*image);
+	if (shopAt) {
+		auto art = apps::readShopArt(tree);
+		auto prices = art ? apps::readItemPrices(tree) : std::unexpected(art.error());
+		if (!prices) {
+			return fail(prices.error().message);
+		}
+		apps::ShopScreen screen = apps::openShopScreen(stock);
+		screen.stage = std::array{apps::ShopStage::Menu, apps::ShopStage::List, apps::ShopStage::Count,
+								  apps::ShopStage::Confirm}[shopStage % 4];
+		screen.line.reset();
+		screen.place = {static_cast<std::uint8_t>((*shopAt)[0]), static_cast<std::uint8_t>((*shopAt)[1])};
+		const auto item = apps::shopShownItem(screen, {});
+		screen.item = item.value_or(0);
+		screen.count = count;
+		screen.unit = item && *item < prices->size() ? (*prices)[*item] : 0;
+		if (screen.stage == apps::ShopStage::Count) {
+			screen.line = apps::ShopLine{apps::kMartBank, apps::kMartHowMany};
+		} else if (screen.stage == apps::ShopStage::Confirm) {
+			screen.line = apps::ShopLine{apps::kMartBank, apps::kMartTotal};
+		}
+		std::optional<apps::ItemIcon> icon;
+		if (item) {
+			auto read = apps::readItemIcon(tree, art->pockets, item);
+			if (!read) {
+				return fail(read.error().message);
+			}
+			icon = std::move(*read);
+		}
+		return writePicture(apps::shopPicture(*art, screen, {money, 0, nullptr, *prices, {}}, icon ? &*icon : nullptr), picture);
+	}
 	if (bag) {
 		auto art = apps::readPocketArt(tree);
 		if (!art) {
