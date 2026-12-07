@@ -38,3 +38,18 @@ The actions, default bindings, bindings file and an outline of the interface tha
 Vulkan 1.3 or OpenGL 3.3, one renderer with two settings: **Accurate** (the DS's 256x192, nearest filtering, its
 blending and toon/edge features) and **Enhanced** (higher resolution, antialiasing, filtering). Widescreen is an open
 question: the game culls and places things for a 4:3 view ([O6](../open-items.md)).
+
+## R5: fast HP bars
+
+The DS drains an HP bar at a fixed rate a frame, so a big hit takes seconds, and the game feels slow. The player can
+choose **HP drain: Game** (the DS's rate, frame by frame, as the harness measures it) or **Fast** (the default): the
+bar moves from the old value to the new one in a fixed time, about a quarter of a second whatever the amount,
+interpolated with the wall clock at the display's rate, not stepped by DS frames. The time is a setting.
+
+- The drain is drawing only. The battle simulation sets HP at once; the battle view animates the bar. Game and Fast
+  therefore give the same simulation state, as Accurate and Enhanced do. The wall clock is allowed here because it
+  is drawing, never simulation (CLAUDE.md, Determinism).
+- The battle view gates input, not the simulation: the next choice is taken once the bar and its message are done.
+  The HP digits follow the bar.
+- At speed N (R1), Game's drain takes 1/N of the time, as every DS frame does; Fast stays a fixed time.
+- Other waits in a battle (messages, the experience bar) may get the same choice later; HP comes first.
