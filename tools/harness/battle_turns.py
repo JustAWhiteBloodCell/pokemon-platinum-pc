@@ -171,6 +171,20 @@ CASES.update({f"stat-enemy{k}": Case(WILD, (0x5B000000 + 0x3C4D5E6 * k) & 0xFFFF
               for k in range(6)})
 CASES.update({f"stat-trainer{k}": Case(TRAINER, (0x5C000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 10,
                                         {**LONG, **ENEMY_STATS}) for k in range(6)})
+# Quick Attack (98, effect 103, priority +1; battle.md, Turn order): the slower player's in slot 0, the slower Starly's
+# or the trainer's Pokémon's beside Tackle, and both at one speed, where the priorities differ on a tie.
+QUICK, SPEED = 98, 0x06
+ENEMY_QUICK = {(1, 0x0C): u16(33) + u16(QUICK), (1, 0x2C): bytes([30, 30])}
+CASES.update({
+	**{f"quick-player{k}": Case(WILD, (0x5D000000 + 0x1D2E3F5 * k) & 0xFFFFFFFF, None, 8,
+	                            {**LONG, **player_move(QUICK), (0, SPEED): u16(5)}) for k in range(4)},
+	**{f"quick-enemy{k}": Case(WILD, (0x5E000000 + 0x2E3F4A7 * k) & 0xFFFFFFFF, None, 8,
+	                           {**LONG, **ENEMY_QUICK, (1, SPEED): u16(5)}) for k in range(4)},
+	**{f"quick-trainer{k}": Case(TRAINER, (0x5F000000 + 0x3F4A5B9 * k) & 0xFFFFFFFF, None, 8,
+	                             {**LONG, **ENEMY_QUICK, (1, SPEED): u16(5)}) for k in range(4)},
+	**{f"quick-tie{k}": Case(WILD, (0x60000000 + 0x4A5B6CB * k) & 0xFFFFFFFF, None, 8,
+	                         {**LONG, **player_move(QUICK), (0, SPEED): u16(30), (1, SPEED): u16(30)}) for k in range(4)},
+})
 
 # The trainer's party in RAM (two copies; the count is the word before each), in battle-jit.dst.
 TRAINER_PARTIES = (0x022A94D4, 0x022C9FF8)

@@ -71,7 +71,8 @@ def moves(battler: int, *ids: int) -> dict:
 LONG = {(i, f): u16(200) for i in range(4) for f in (HP, MAX_HP)}
 # Tackle in the player's second slot too: a touch on the top-right box in the move menu picks it.
 PLAYER = {**moves(0, 33, 33), **moves(2, 33, 33)}
-PLAIN = {**PLAYER, **moves(1, 33, 45), **moves(3, 33, 43)}   # Tackle and Growl, Tackle and Leer
+PLAIN_FOES = {**moves(1, 33, 45), **moves(3, 33, 43)}   # Tackle and Growl, Tackle and Leer
+PLAIN = {**PLAYER, **PLAIN_FOES}
 CASES = {
 	**{f"natural{k}": Case((0x6D000000 + 0x1F3A5C7 * k) & 0xFFFFFFFF, 6, PLAYER) for k in range(4)},
 	**{f"plain{k}": Case((0x5C000000 + 0x3A5C7E1 * k) & 0xFFFFFFFF, 8, PLAIN) for k in range(8)},
@@ -97,6 +98,10 @@ CASES.update({f"metal{k}": Case((0x51000000 + 0x2D4E6F1 * k) & 0xFFFFFFFF, 10, M
 # Withdraw (110, the user's defence +1) alone for battler 2, and beside Ralts' Tackle, past the limit of 12.
 GUARD = {**moves(0, 33, 33), **moves(2, 110), **moves(1, 33, 45), **moves(3, 33, 110), **LONG}
 CASES.update({f"guard{k}": Case((0x52000000 + 0x3E5F7A1 * k) & 0xFFFFFFFF, 10, GUARD) for k in range(4)})
+# Quick Attack (98, priority +1) for both player battlers: the turn's order puts priority first, at speeds 9, 10, 9 and
+# 9 (battle.md, Double battles: sorting by speed). Flag 7 with Quick Attack in the AI is not measured (O90).
+QUICK_DOUBLES = {**moves(0, 98, 98), **moves(2, 98, 98), **PLAIN_FOES, **LONG}
+CASES.update({f"quick{k}": Case((0x54000000 + 0x2B3C4D7 * k) & 0xFFFFFFFF, 8, QUICK_DOUBLES) for k in range(6)})
 # A replacement (battle.md, Double battles: a replacement): battler 0 or 2 at 1 HP, so it falls and the third member
 # comes in after the turn.
 CASES.update({f"replace{k}": Case((0x53000000 + 0x1A2B3C5 * k) & 0xFFFFFFFF, 6,

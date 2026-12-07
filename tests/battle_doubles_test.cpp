@@ -180,9 +180,10 @@ void turns() {
 
 	DoubleState ally = four(30, 20, 10, 5, 3);
 	PT_CHECK(!step(ally, {.player = {Choice{0, 2}, Choice{0, 1}}}, d));
-	DoubleState quick = four(30, 20, 10, 5, 3);
-	quick.battlers[0].moves[0] = 98;
-	PT_CHECK(!step(quick, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
+	DoubleState quick = four(30, 20, 10, 5, 3);  // the slowest with priority +1 moves first
+	quick.battlers[3].moves[0] = 98;
+	auto first = step(quick, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+	PT_CHECK(first && !first->actions.empty() && first->actions[0].battler == 3);
 	DoubleState spread = four(30, 20, 10, 5, 3);
 	spread.battlers[2].moves[0] = 57;
 	PT_CHECK(!step(spread, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
@@ -277,7 +278,7 @@ void replacements() {
 void menuChecks() {
 	const Data d = data();
 	PT_CHECK(doubles::played(33, d) && doubles::played(45, d));
-	PT_CHECK(!doubles::played(98, d) && !doubles::played(57, d) && !doubles::played(0, d) && !doubles::played(500, d));
+	PT_CHECK(doubles::played(98, d) && !doubles::played(57, d) && !doubles::played(0, d) && !doubles::played(500, d));
 	DoubleState s = four(30, 20, 10, 5, 99);
 	PT_CHECK(doubles::aimed(s, 0, Choice{0, 1}, d) && doubles::aimed(s, 2, Choice{0, 3}, d));
 	PT_CHECK(!doubles::aimed(s, 0, Choice{0, 2}, d) && !doubles::aimed(s, 0, Choice{1, 1}, d));

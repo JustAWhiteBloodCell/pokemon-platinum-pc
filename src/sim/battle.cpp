@@ -20,6 +20,7 @@ using formats::move::TypeTable;
 
 // Move effects the turn plays (moves.md: the record's effect word), besides statChange's. Anything else is refused.
 constexpr std::uint16_t plainDamage = 0, lowerAttack = 18, lowerDefence = 19;
+constexpr std::uint16_t priorityDamage = 103;  // Quick Attack's: plain damage, the priority from the move record
 
 // A stage scales a stat by tenths, rounded down (battle.md, "Stages"): 10/40 at stage 0 up to 40/10 at 12.
 constexpr std::array<std::array<std::uint8_t, 2>, 13> stageRatio{{{10, 40},
@@ -84,7 +85,7 @@ std::optional<StatChange> statChange(const Move &m) {
 }
 
 bool damaging(const Move &m) {
-	return m.effect == plainDamage && m.kind != 2 && m.power > 0;
+	return (m.effect == plainDamage || m.effect == priorityDamage) && m.kind != 2 && m.power > 0;
 }
 
 Result<bool> keptByAbility(const Battler &target, Stage stage) {
@@ -1263,11 +1264,9 @@ Result<Turn> step(BattleState &state, const TurnInput &input, const Data &data) 
 	const std::uint32_t speed0 = staged(state.battlers[0].speed, state.battlers[0].stages[Speed]);
 	const std::uint32_t speed1 = staged(state.battlers[1].speed, state.battlers[1].stages[Speed]);
 	const bool tie = speed0 == speed1;
-	if (tie && priority[0] != priority[1]) {
-		return fail("battle: equal speeds with moves of different priority: the order's draws are not measured");
-	}
 	std::uint8_t first = 0;
 	if (priority[0] != priority[1]) {
+		// No tie draw in this sort; the later sorts by speed still draw (battle.md, Turn order).
 		first = priority[0] > priority[1] ? 0 : 1;
 	} else if (!tie) {
 		first = speed0 > speed1 ? 0 : 1;
@@ -1529,6 +1528,14 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 			}
 			estimated[s] = *d;
 			best = std::max(best, *d);
+		}
+	}
+	if ((flags >> 7 & 1) != 0) {
+		for (const Move *m : moves) {
+			if (m != nullptr && m->effect == priorityDamage) {
+				// The game scores it higher than flag 7's chance alone (battle.md, Double battles: Quick Attack; O90).
+				return fail("battle: trainer AI flag 7 with a priority move (effect 103) is not measured");
+			}
 		}
 	}
 	if ((flags >> 7 & 1) != 0 && best == 0) {

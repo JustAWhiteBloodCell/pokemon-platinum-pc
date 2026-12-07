@@ -201,8 +201,16 @@ call to odd puts the player first, and the other way round the enemy; forcing on
 not change the order (`confirmed`, both ways, one state with both speeds set to 30). In a single battle of two equal
 speeds the calls come, in order (`confirmed` in that state and in three natural ties of `battle_walk.py`, below): as the
 battle starts, one before its ability pass and one after; in a turn, one after the choice, one before each move, and
-at the turn's end two before the closing pair and one after it. A tie with moves of different priority, and more than
-two battlers, are not tried.
+at the turn's end two before the closing pair and one after it. **A tie with moves of different priority**: the call
+after the choice does not draw and the higher priority goes first; the later sorts, by speed alone, still draw
+(`confirmed`: the quick-tie cases, both speeds at 30 and the player's Quick Attack against Tackle or Growl, 32 turns,
+order, damage and generator the game's).
+
+**Quick Attack** (effect 103; Quick Attack, and seven other move records of the ROM, priority +1) plays as plain
+damage, its priority from the move record (Turn order). `confirmed` by `battle_turns.py`'s quick cases (128 turns
+the same): the slower player's Quick Attack, the slower wild Starly's beside Tackle (21 times chosen), and the
+trainer's Pokémon's beside Tackle (flags 0x23, 10 times chosen by the AI, every choice the game's). Under flags 0, 1
+and 5 the AI scores it as a damaging move.
 
 **Speed stages** count: the order compares each speed scaled by its stage (Stages), and a tie is between the scaled
 speeds. `confirmed` by the stat-stage cases with Agility, String Shot and Scary Face: speed stage pairs from (0, 6) to
@@ -756,8 +764,8 @@ thrown (155 shakes, 29 caught) and 78 items used; none refused.
 48 cases, 18 moves used by the player, and the wild Starly's or the trainer's stat moves (flags 0x23). Last run:
 **408 of 408 turns the same**.
 
-**Move coverage.** Single battles play 63 of the ROM's 470 move records: the 30 plain damaging moves and the 33
-stat-stage moves. `tests/wild_test.cpp` (moveSurvey, with PT_ROM) counts which effects the early game's Pokémon use:
+**Move coverage.** Single battles play 71 of the ROM's 470 move records: 38 damaging moves (30 of effect 0, 8 of
+effect 103) and the 33 stat-stage moves (wild_test's moveSurvey prints the count). `tests/wild_test.cpp` (moveSurvey, with PT_ROM) counts which effects the early game's Pokémon use:
 273 wild Pokémon (grass slots of level 15 or less, their last four moves) and 414 trainers' Pokémon (trainers whose
 Pokémon are all level 22 or less). A Pokémon counts once per effect. The most used: plain damage 430, effect 19
 (Leer, Tail Whip) 245, effect 103 (Quick Attack's priority) 244, effect 18 (Growl) 95, effect 3 (drain: Leech Life,
@@ -821,7 +829,11 @@ began with one down on each side; that two down are ordered by speed at all is a
 the list changes. `confirmed`: with speeds 9, 10, 9 and 9 every sort drew three times, and once Ralts was down once;
 the rule gives the order and the draws of all 83 turns the engine's replay below compares. A paralysed
 battler's speed is quartered in the sort (`likely`: a paralysed Turtwig, status 0x40 at battler +0x6C, moved last and
-its tie draws stopped). Move priority is not tried: every move recorded has priority 0.
+its tie draws stopped). **Priority**: the sort after the choices, which gives the turn's order, puts a standing
+battler with a higher priority first and draws a tie only between equal priorities; the other sorts are by speed
+alone (`confirmed`: the quick cases, both player battlers with Quick Attack, 48 turns the same, generator and all).
+With Quick Attack beside Tackle, trainer 368's Ralts chose Quick Attack more often than flag 7's chance predicts, with
+the same draws (11 of 48 turns differed in its slot or target only): flag 7 with effect 103 is refused (O90).
 
 **Passes.** A pass from 0x0225B88F draws once for each standing battler whose opposite battler stands: 4 while all
 four stand, 2 once Ralts is down, in the turn it falls too. After a move, one pass from 0x0224FFA2 for each target hit,
@@ -887,7 +899,7 @@ moves as they come). Not played.
 passes, damage at one foe with the retarget, the stat-stage moves at the user, one foe or both, the stages reset at
 a faint, the end when a side is down, a player's replacement (`doubles::replace`, after step leaves the battler
 `replacing`), and the experience of each foe as it falls (`battle::gain`). It refuses, by
-name, any other move effect or target field, a move with priority, a speed stage, a held item, an aim at the ally,
+name, any other move effect or target field, a speed stage, a held item, an aim at the ally,
 three battlers down, both player battlers down with a member left, and a move with no effect on its target; a
 refused turn changes nothing. `tests/battle_doubles_test.cpp` plays each recorded
 turn of the 42 cases with set moves from the recorded battlers and generator (`PT_BATTLE_DOUBLES`, the file `record`

@@ -179,9 +179,6 @@ Result<void> played(std::uint16_t move, const Data &data) {
 		return std::unexpected(m.error());
 	}
 	const Move &mv = **m;
-	if (mv.priority != 0) {
-		return fail(std::format("doubles: move {} has priority {}, not measured", move, mv.priority));
-	}
 	const auto change = statChange(mv);
 	if ((damaging(mv) && mv.target == chosenTarget) ||
 	    (change && (change->self ? mv.target == user : mv.target == chosenTarget || mv.target == bothFoes))) {
@@ -203,6 +200,35 @@ Result<void> aimed(const DoubleState &state, std::uint8_t battler, const Choice 
 	}
 	return {};
 }
+
+namespace {
+
+// The sort after the choices, which is the turn's order: as sortBySpeed, with a higher priority first and a tie draw
+// only between equal priorities (battle.md, Double battles: sorting by speed).
+std::array<std::uint8_t, 4> sortForTurn(DoubleState &state, const std::array<int, 4> &priority) {
+	std::array<std::uint8_t, 4> order{0, 1, 2, 3};
+	for (std::size_t i = 0; i < 4; ++i) {
+		for (std::size_t j = i + 1; j < 4; ++j) {
+			const std::uint8_t a = order[i], c = order[j];
+			const bool aUp = standing(state, a), cUp = standing(state, c);
+			const std::uint16_t sa = state.battlers[a].speed, sc = state.battlers[c].speed;
+			if (aUp != cUp) {
+				if (cUp) {
+					std::swap(order[i], order[j]);
+				}
+			} else if (priority[c] != priority[a]) {
+				if (priority[c] > priority[a]) {
+					std::swap(order[i], order[j]);
+				}
+			} else if (sc > sa || (sc == sa && (state.rng.next() & 1) != 0)) {
+				std::swap(order[i], order[j]);
+			}
+		}
+	}
+	return order;
+}
+
+}  // namespace
 
 std::array<std::uint8_t, 4> sortBySpeed(DoubleState &state) {
 	std::array<std::uint8_t, 4> order{0, 1, 2, 3};
@@ -335,7 +361,11 @@ Result<Turn> step(DoubleState &live, const TurnInput &input, const Data &data) {
 			moves[b] = *m;
 		}
 	}
-	const auto order = sortBySpeed(state);
+	std::array<int, 4> priority{};
+	for (std::uint8_t b = 0; b < 4; ++b) {
+		priority[b] = moves[b] != nullptr ? moves[b]->priority : 0;
+	}
+	const auto order = sortForTurn(state, priority);
 	for (int i = 0; i < 4; ++i) {
 		state.rng.next();  // the turn's opening draws (0x0224C6D5)
 	}

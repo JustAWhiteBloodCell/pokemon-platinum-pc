@@ -387,13 +387,14 @@ void turns() {
 	PT_CHECK(started.rng.state == after(0x310CFF19, 8));
 	PT_CHECK(begin(Kind::Wild, wild(0).battlers[0], wild(0).battlers[1], 0x310CFF19, true).rng.state ==
 	         after(0x310CFF19, 6));
-	// Refused: equal speeds with moves of different priority, an unmeasured effect, a forced slot without a move, a
-	// slot without PP, a finished battle.
+	// Equal speeds with moves of different priority: the priority goes first, with no tie draw after the choice.
 	BattleState tieQuick = wild(3);
 	tieQuick.battlers[1].speed = tieQuick.battlers[0].speed;
 	tieQuick.battlers[1].moves = {99, 0, 0, 0};
 	tieQuick.battlers[1].pp = {30, 0, 0, 0};
-	PT_CHECK(!step(tieQuick, {}, d));
+	auto quick = step(tieQuick, {}, d);
+	PT_CHECK(quick && !quick->actions.empty() && quick->actions[0].battler == 1);
+	// Refused: an unmeasured effect, a forced slot without a move, a slot without PP, a finished battle.
 	BattleState eff = wild(3);
 	eff.battlers[0].moves[0] = 52;
 	PT_CHECK(!step(eff, {}, d));

@@ -57,7 +57,7 @@ struct Turn {
 };
 
 // Whether a double battle plays `move` (battle.md, Double battles: the engine): damage at one chosen foe, or a
-// stat-stage move at the user, one foe or both, with no priority. Refused with the reason, for a menu to show.
+// stat-stage move at the user, one foe or both. Refused with the reason, for a menu to show.
 [[nodiscard]] Result<void> played(std::uint16_t move, const Data &data);
 
 // Whether `battler` may make `choice` as the turn begins: a usable slot whose move is played, aimed at a standing foe
@@ -70,13 +70,13 @@ struct Turn {
 // played, its score never reaches the foes'.
 [[nodiscard]] Result<Choice> chooseEnemy(DoubleState &state, std::uint8_t battler, const Data &data);
 
-// One turn: both enemies' choices, the turn order by speed with a draw for each exact tie, the turn's opening draws,
-// each standing battler's move, and the closing draws. With a player battler down and `reserves` left, the turn stops
-// after two more sorts with that battler `replacing`, and replace plays the rest. When a foe faints, each standing player battler gets its share
-// of the experience at once (battle::gain, shared between them), so a level-up changes the moves after it. Refused: a
-// move effect not played, a move with priority, a speed stage, a held item, an aim at the ally, three battlers down, a
-// move with no effect on its target, a replacement waiting, both player battlers down with a reserve left, and what
-// battle::gain refuses. A refused turn changes nothing.
+// One turn: both enemies' choices, the turn order by priority and speed with a draw for each exact tie, the turn's
+// opening draws, each standing battler's move, and the closing draws. With a player battler down and `reserves` left,
+// the turn stops after two more sorts with that battler `replacing`, and replace plays the rest. When a foe faints,
+// each standing player battler gets its share of the experience at once (battle::gain, shared between them), so a
+// level-up changes the moves after it. Refused: a move effect not played, a speed stage, a held item, an aim at the
+// ally, three battlers down, a move with no effect on its target, a replacement waiting, both player battlers down with
+// a reserve left, and what battle::gain refuses. A refused turn changes nothing.
 [[nodiscard]] Result<Turn> step(DoubleState &state, const TurnInput &input, const Data &data);
 
 // The fainted player battler that step left waiting (`replacing`) replaced by a party member (battle.md, Double
