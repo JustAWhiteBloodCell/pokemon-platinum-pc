@@ -42,6 +42,8 @@ inline constexpr std::uint16_t poisonChance = 2;       // the effect: damage, th
 inline constexpr std::uint16_t burnChance = 4;         // the effect: damage, then the record's chance to burn
 inline constexpr std::uint16_t burnAndThaw = 125;      // the effect: as burnChance; a frozen user thaws (Flame Wheel)
 inline constexpr std::uint16_t stomp = 150;            // the effect: damage, then the record's chance to flinch
+inline constexpr std::uint16_t trap = 42;              // the effect: damage, then the target is held (Wrap, Bind)
+inline constexpr std::uint32_t trapTurns = 0xE000;     // the condition word's trap counter (battle.md, Wrap and Bind)
 enum Stage : std::uint8_t { Hp = 0, Attack, Defence, Speed, SpAttack, SpDefence, Accuracy, Evasion };
 
 // The fields of a battler the turn reads and writes, as the game keeps them (battle.md, "Battlers").
@@ -142,6 +144,7 @@ struct Turn {
 	std::array<bool, 2> slept{};           // by side: asleep as its move came (battle.md, Sleep)
 	std::array<bool, 2> flinched{};        // by side: a flinch chance passed against it this turn (battle.md, Flinching)
 	std::array<std::uint16_t, 2> residual{};  // by side: HP lost to poison or a burn at the turn's end
+	std::array<std::uint16_t, 2> squeezed{};  // by side: HP lost to a trap at the turn's end
 	std::optional<Gain> gain{};  // set by sim::wild when the player's side wins: the fighter's
 	struct MemberGain {
 		std::uint8_t member = 0;  // of the party
@@ -306,6 +309,11 @@ struct StatChange {
                                                const formats::move::Move &move);
 // The HP poison or a burn takes at the turn's end: an eighth of the maximum, at least 1; 0 without them.
 [[nodiscard]] std::uint16_t residual(const Battler &b);
+// A trap's turn end (battle.md, Wrap and Bind): the counter falls by 1 and, while it is not 0, the battler loses a
+// sixteenth of its maximum HP, at least 1. Returns the HP to lose. Refused: Magic Guard.
+[[nodiscard]] Result<std::uint16_t> squeeze(Battler &b);
+// Wrap's or Bind's hold after a hit on a standing target not already held: the length draw, r % 4 + 3.
+void hold(Lcg &rng, Battler &target);
 // Whether the target's ability keeps a foe from lowering `stage` (battle.md, Stat-stage moves): Keen Eye (51) its
 // accuracy. Refused: abilities said to keep other stages, until measured.
 [[nodiscard]] Result<bool> keptByAbility(const Battler &target, Stage stage);

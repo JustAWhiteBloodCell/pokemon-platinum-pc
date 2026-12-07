@@ -340,6 +340,19 @@ CASES.update({
 	   for k in range(8)},
 })
 
+# Wrap (35) and Bind (20), effect 42: the target is held for 2-5 turn ends, losing a sixteenth each. Wrap for the
+# player against the wild Starly with Tackle in both slots, Bind for the Starly beside Tackle, and Wrap for the
+# trainer's Pokémon beside Tackle, so the trainer's switch-out test meets a held battler too. 200 HP.
+WRAP, BIND = 35, 20
+CASES.update({
+	**{f"wrap-player{k}": Case(WILD, (0x8B800000 + 0x2A3B4C1 * k) & 0xFFFFFFFF, None, 8,
+	                           {**LONG, **player_move(WRAP), **FOE_TACKLE}) for k in range(6)},
+	**{f"wrap-enemy{k}": Case(WILD, (0x8C800000 + 0x3B4C5D3 * k) & 0xFFFFFFFF, None, 8,
+	                          {**LONG, (1, 0x0C): u16(33) + u16(BIND), (1, 0x2C): bytes([30, 30])}) for k in range(6)},
+	**{f"wrap-trainer{k}": Case(TRAINER, (0x8D800000 + 0x4C5D6E5 * k) & 0xFFFFFFFF, None, 8,
+	                            {**LONG, (1, 0x0C): u16(33) + u16(WRAP), (1, 0x2C): bytes([30, 30])}) for k in range(6)},
+})
+
 # The trainer's party in RAM (two copies; the count is the word before each), in battle-jit.dst.
 TRAINER_PARTIES = (0x022A94D4, 0x022C9FF8)
 ENTRY = 236

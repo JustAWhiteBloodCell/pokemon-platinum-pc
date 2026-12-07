@@ -38,7 +38,7 @@ one for a stat-lowering move).
 | 0x50 | 2 | Maximum HP | `likely` |
 | 0x68 | 4 | Personality value | `likely` |
 | 0x6C | 4 | Status: 0x40 paralysed (Paralysis); bits 0-2 the sleep counter (Sleep); 0x08 poisoned, 0x10 burned (Burn and poison) | `confirmed` for these; other bits not read |
-| 0x70 | 4 | Condition: bits 0-2 the confusion counter (Confusion); 0x40000000 set by Defense Curl (effect 156; guess: Rollout's doubling) | `confirmed` for bits 0-2 and that Defense Curl sets 0x40000000 (stat-defense-curl cases); other bits not read |
+| 0x70 | 4 | Condition: bits 0-2 the confusion counter (Confusion); bits 13-15 the hold's counter (Wrap and Bind); 0x40000000 set by Defense Curl (effect 156; guess: Rollout's doubling) | `confirmed` for bits 0-2, bits 13-15 and that Defense Curl sets 0x40000000 (stat-defense-curl cases); other bits not read |
 
 ## The turn's chosen actions
 
@@ -452,6 +452,28 @@ cases, 12 cases, 72 of 72 turns the same. The trainer's AI scores it as a damagi
 
 **Not measured, refused by the engine:** the trainer's AI with effect 17 under other flags; a semi-invulnerable
 target. Swift in a double battle aims at both foes (Double battles: spread moves).
+
+## Wrap and Bind
+
+**Effect 42** (Wrap, Bind and others) deals damage as plain damage. After a hit on a target not already held, one
+draw from 0x02242C91, the confusion length's draw, sets bits 13-15 of the target's condition word (+0x70) to the draw
+mod 4 plus 3, so 3-6; a target already held makes no draw and keeps its counter. At the turn's end, after poison or a
+burn, each held battler's counter falls by 1; while it is not 0, the battler loses a sixteenth of its maximum HP,
+rounded down, at least 1, with no draw; at 0 it is let go with no loss. So a hold costs 2-5 losses. The hold ends at
+once when the battler that holds faints or its place is filled by another Pokémon (a switch, a send-in or, in a double
+battle, a replacement): in a single battle the other side's counter is cleared, and in a double battle the engine
+keeps, for each battler, which one holds it (`DoubleState::trapper`, saved with the battle). A held trainer's Pokémon
+does not test a switch out (The trainer's switch-out test, 0x2000 to 0x8000).
+
+`confirmed`: `battle_turns.py`'s wrap cases, Wrap for the player against the wild Starly with Tackle in both slots,
+Bind for the Starly beside Tackle, and Wrap for the trainer's Pokémon beside Tackle (flags 0x23), 300 HP, 8 turns:
+18 cases, 144 of 144 turns the same, 67 losses to a hold. `battle_doubles.py`'s wrap cases, Wrap for both player
+battlers against the foes with Tackle and Growl or Leer, and Bind and Wrap for the foes beside Tackle (flag 7): 12
+cases, 60 of 60 turns the same, 38 losses. The minimum of 1 and the release on a newcomer are `likely` (synthetic
+tests only); the explainer reads Grip Claw making the hold last its longest, and Rapid Spin ending it.
+
+**Not measured, refused by the engine:** a faint from a hold, Magic Guard (98) on the held battler, Grip Claw, and a
+run, switch, ball or item in a turn with a battler held, as with any condition.
 
 ## The enemy's choice
 
@@ -989,12 +1011,12 @@ It records the battlers and the generator at the end of every turn; `tests/battl
 the engine from the same start and seed and compares, turn by turn, both battlers (HP, PP, stages and every other
 field, the status word too), who moved first or whether the player got away or caught the Pokémon, and the generator (not when a faint ends the battle). Last
 run, every case of the file at once (these and the stat-stage, Quick Attack, paralysis, confusion, drain, sleep and
-Thunder Wave, flinch, fixed-damage, multi-hit, recoil, swift, burn, wheel, poison and stomp cases: 462 cases): **3132
-of 3132 turns the same**, among them 200 critical hits, 359 misses, 92 faints, 53 turns forced against
+Thunder Wave, flinch, fixed-damage, multi-hit, recoil, swift, burn, wheel, poison, stomp and wrap cases: 480 cases):
+**3276 of 3276 turns the same**, among them 218 critical hits, 384 misses, 92 faints, 53 turns forced against
 the AI's choice, 31 runs of which 12 got away, 6 switches, 26 send-ins after a faint, 11 trainer switches out, 64
 balls thrown (155 shakes, 29 caught), 78 items used, 8 paralysed by Thunder Shock, 42 fully paralysed, 51 confused, 57
 self-hits, 71 drains, 92 statuses given by a move, 91 turns asleep, 69 flinch chances passed, 179 strikes of multi-hit
-moves, 63 recoils and 122 losses to poison or a burn; none refused.
+moves, 63 recoils, 122 losses to poison or a burn and 67 to a hold; none refused.
 
 **Stat-stage cases.** `battle_turns.py record ROM --cases stat-` plays the stat-stage cases alone (Stat-stage moves):
 48 cases, 18 moves used by the player, and the wild Starly's or the trainer's stat moves (flags 0x23). Last run:
@@ -1041,8 +1063,8 @@ three callers of the passes below), pressing A every second, and touching Magnem
 target menu's cursor rests on the empty box, where A does nothing): 4 with the moves as they come, 8 with the enemies'
 moves set to Tackle and Growl (Magnemite) and Tackle and Leer (Ralts) and the players' to Tackle in both slots, and 4
 of those with every battler at 200 HP; 24 more for the battle's end and the stat-stage moves, and 6 for a
-replacement (below); then the Quick Attack, paralysis, confusion, drain, flinch, sure, burn, poison, stomp and swift cases (their sections).
-1172 turns compared, the
+replacement (below); then the Quick Attack, paralysis, confusion, drain, flinch, sure, burn, poison, stomp, swift and wrap cases (their sections).
+1232 turns compared, the
 natural cases not. The players aim at Ralts (battler 3), or Magnemite once Ralts is down. A level-up rebuilds a player battler's
 moves and HP from its party entry, so `record` copies the case's moves, PP and HP (within the entry's maximum) into
 the battle's copy of the party too.
@@ -1138,10 +1160,10 @@ the Turtwigs (Grass), 60 turns, 120 enemy choices the same; for the double step:
 (Fire) against the Turtwigs, 30 turns, 60 enemy choices the same. The four-times step is `likely`. The ally at 0% is `likely` (no case has a fallen player battler then).
 
 **The ROM's trainers.** `battle_doubles_test` (with PT_ROM) lists, for each of the 28 trainers of battle kind 2, the
-moves a double battle does not play and the AI's refusals on its first choice. 12 have none: 112, 155, 165, 182,
-207, 223, 368, 533 and 795-798. The rest use, most often, effects 6 and 72 (4 trainers each: effect 6 there in moves
-aimed at every other battler, Discharge), 73, 148, 192, 211 and 265 (3 each), and other effects (1 or 2 each);
-trainer 290 lacks only effect 42.
+moves a double battle does not play and the AI's refusals on its first choice. 13 have none: 112, 155, 165, 182,
+207, 223, 290, 368, 533 and 795-798. The rest use, most often, effects 6 and 72 (4 trainers each: effect 6 there in
+moves aimed at every other battler, Discharge), 73, 148, 192, 211 and 265 (3 each), and other effects (1 or 2 each);
+trainer 15 lacks only effect 26.
 `tests/play_test.cpp` (doublesThrough) plays trainer 112's battle from a script's request through `apps::Game`, as
 pt_play does, against three level 30 Turtwigs, the first at 1 HP: a win in 3 turns, the third Turtwig sent in for
 the first, the result given to the scripts. Synthetic members and a pinned seed: the game's own run of it is not

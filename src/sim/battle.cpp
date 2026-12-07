@@ -87,7 +87,7 @@ std::optional<StatChange> statChange(const Move &m) {
 bool damaging(const Move &m) {
 	return (m.effect == plainDamage || m.effect == priorityDamage || m.effect == paralysisChance ||
 	        m.effect == confusionChance || m.effect == drain || m.effect == flinchChance || m.effect == recoil || m.effect == neverMiss || m.effect == poisonChance ||
-	        m.effect == burnChance || m.effect == burnAndThaw || m.effect == stomp) &&
+	        m.effect == burnChance || m.effect == burnAndThaw || m.effect == stomp || m.effect == trap) &&
 	       m.kind != 2 &&
 	       m.power > 0;
 }
@@ -224,6 +224,29 @@ Result<bool> chanceToBurnOrPoison(Lcg &rng, Battler &user, Battler &target, cons
 	return true;
 }
 
+Result<std::uint16_t> squeeze(Battler &b) {
+	if ((b.condition & trapTurns) == 0 || b.hp == 0) {
+		return std::uint16_t{0};
+	}
+	constexpr std::uint8_t magicGuard = 98;
+	if (b.ability == magicGuard) {
+		return fail("battle: a trap on a battler with Magic Guard is not measured");
+	}
+	b.condition -= 0x2000;
+	if ((b.condition & trapTurns) == 0) {
+		return std::uint16_t{0};  // let go, with no loss
+	}
+	return static_cast<std::uint16_t>(std::max(1, b.maxHp / 16));
+}
+
+void hold(Lcg &rng, Battler &target) {
+	if (target.hp == 0 || (target.condition & trapTurns) != 0) {
+		return;
+	}
+	const std::uint32_t turns = rng.next() % 4 + 3;  // 0x02242C91, the confusion and sleep length's draw
+	target.condition |= turns << 13;
+}
+
 std::uint16_t residual(const Battler &b) {
 	if (b.hp == 0 || (b.status & (poisoned | burned)) == 0) {
 		return 0;
@@ -301,6 +324,9 @@ Result<std::optional<std::size_t>> switchTest(BattleState &state, const Data &da
 		return Decision{};
 	}
 	const Battler &self = state.battlers[1], &target = state.battlers[0];
+	if ((self.condition & trapTurns) != 0) {
+		return Decision{};  // held: no switch, and the test's first step (battle.md, Wrap and Bind)
+	}
 	const std::span<const Battler> reserves(state.reserve.data(), state.reserves);
 	constexpr std::uint8_t shadowTag = 23, arenaTrap = 71, magnetPull = 42, wonderGuard = 25, levitate = 26,
 	                       normalize = 96, steel = 8;
@@ -641,6 +667,12 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 				return std::unexpected(statusNow.error());
 			}
 			a.statusTarget = *statusNow;
+		}
+		if (m.effect == trap && a.hit) {
+			if (immune) {
+				return fail(std::format("battle: move {} on a target its type cannot touch is not measured", a.move));
+			}
+			hold(state.rng, target);
 		}
 		if ((m.effect == flinchChance || m.effect == stomp) && a.hit) {
 			if (immune) {
@@ -1314,6 +1346,7 @@ Result<Turn> switched(BattleState &state, const Battler &newcomer, std::uint8_t 
 	next.battlers[0] = newcomer;
 	next.battlers[0].stages.fill(neutralStage);
 	next.battlers[0].condition = 0;
+	next.battlers[1].condition &= ~trapTurns;  // its trapper gone (battle.md, Wrap and Bind)
 	next.rng.next();  // the newcomer's ability pass (0x0225B88F)
 	next.rng.next();
 	auto r = play(next, 1, enemySlot, data, turn);
@@ -1357,6 +1390,7 @@ Result<Turn> enemySwitched(BattleState &state, std::size_t index, std::uint8_t p
 	next.battlers[1] = newcomer;
 	next.battlers[1].stages.fill(neutralStage);
 	next.battlers[1].condition = 0;
+	next.battlers[0].condition &= ~trapTurns;  // its trapper gone (battle.md, Wrap and Bind)
 	next.enemyMember = member;
 	next.lastMove = 0;
 	next.lastMoveUnknown = false;
@@ -1501,6 +1535,7 @@ Result<void> sendIn(BattleState &state, const Battler &newcomer, std::uint8_t si
 	state.battlers[side] = newcomer;
 	state.battlers[side].stages.fill(neutralStage);
 	state.battlers[side].condition = 0;
+	state.battlers[1 - side].condition &= ~trapTurns;  // its trapper gone (battle.md, Wrap and Bind)
 	if (side == 1) {
 		state.lastMove = 0;
 		state.lastMoveUnknown = false;
@@ -1604,7 +1639,7 @@ Result<Turn> step(BattleState &state, const TurnInput &input, const Data &data) 
 			return fail(std::format("battle: status {:#x} of species {} with ability {} is not played", b.status,
 			                        b.species, b.ability));
 		}
-		if ((b.condition & ~(confusionTurns | curled)) != 0) {
+		if ((b.condition & ~(confusionTurns | curled | trapTurns)) != 0) {
 			return fail(std::format("battle: condition {:#x} of species {} is not played", b.condition, b.species));
 		}
 		if ((b.status != 0 || b.condition != 0) && actions > 0) {
@@ -1691,7 +1726,8 @@ Result<Turn> step(BattleState &state, const TurnInput &input, const Data &data) 
 			return turn;
 		}
 	}
-	// Poison and burn at the turn's end, in the turn's order, with no draw (battle.md, Burn and poison).
+	// Poison and burn, then a trap, at the turn's end, battler by battler in the turn's order, with no draw (battle.md,
+	// Burn and poison; Wrap and Bind).
 	for (std::uint8_t who : {first, static_cast<std::uint8_t>(1 - first)}) {
 		Battler &b = state.battlers[who];
 		const std::uint16_t lost = residual(b);
@@ -1700,6 +1736,15 @@ Result<Turn> step(BattleState &state, const TurnInput &input, const Data &data) 
 		}
 		b.hp = static_cast<std::uint16_t>(b.hp - lost);
 		turn.residual[who] = lost;
+		auto squeezed = squeeze(b);
+		if (!squeezed) {
+			return std::unexpected(squeezed.error());
+		}
+		if (*squeezed >= b.hp && *squeezed > 0) {
+			return fail("battle: a faint from a trap is not measured");
+		}
+		b.hp = static_cast<std::uint16_t>(b.hp - *squeezed);
+		turn.squeezed[who] = *squeezed;
 	}
 	if (tie) {
 		state.rng.next();  // two sorts at the turn's end, before its closing pair, and one after

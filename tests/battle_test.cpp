@@ -695,6 +695,42 @@ void burnAndPoison() {
 	PT_CHECK(spread && *spread == base * 3 / 4 + 2 && burnedSpread && *burnedSpread == base / 2 * 3 / 4 + 2);
 }
 
+// Wrap and Bind (battle.md, Wrap and Bind): one draw, r % 4 + 3, into the condition's bits 13-15, none for a target
+// already held or down; at each turn end the counter falls and, while not 0, a sixteenth of the maximum HP is lost.
+void wrapAndBind() {
+	for (std::uint32_t seed = 0; seed < 64; ++seed) {
+		Battler b;
+		b.hp = b.maxHp = 15;
+		Lcg r{seed};
+		hold(r, b);
+		const std::uint32_t turns = (b.condition & trapTurns) >> 13;
+		PT_CHECK(r.state == after(seed, 1) && turns == Lcg{seed}.next() % 4u + 3u);
+		hold(r, b);
+		PT_CHECK(r.state == after(seed, 1) && (b.condition & trapTurns) >> 13 == turns);
+		int losses = 0;
+		for (std::uint32_t end = 1; end <= turns; ++end) {
+			auto lost = squeeze(b);
+			PT_CHECK(lost.has_value());
+			if (lost && *lost > 0) {
+				++losses;
+				PT_CHECK(*lost == 1);  // 15 / 16 rounds to 0: at least 1
+			}
+		}
+		PT_CHECK(losses == static_cast<int>(turns) - 1 && (b.condition & trapTurns) == 0);
+	}
+	Battler down;
+	Lcg r{7};
+	hold(r, down);
+	PT_CHECK(r.state == 7 && down.condition == 0);
+	Battler big;
+	big.hp = big.maxHp = 80;
+	big.condition = 3u << 13;
+	auto lost = squeeze(big);
+	PT_CHECK(lost && *lost == 5);
+	big.ability = 98;  // Magic Guard
+	PT_CHECK(!squeeze(big));
+}
+
 // The generator's state `draws` draws before `state`.
 std::uint32_t before(std::uint32_t state, int draws) {
 	constexpr std::uint32_t inverse = 0xEEB9EB65;  // of 0x41C64E6D mod 2^32
@@ -1255,7 +1291,7 @@ void gamesTurns() {
 		return;
 	std::size_t played = 0, same = 0, refused = 0, criticals = 0, misses = 0, faints = 0, forcedAway = 0, runs = 0,
 	            escapes = 0, switches = 0, sentIn = 0, switchedOut = 0, throws = 0, caught = 0, shakes = 0, heals = 0,
-	            paralyses = 0, fullyParalysed = 0, confused = 0, hurt = 0, drains = 0, inflicted = 0, slept = 0, flinches = 0, strikes = 0, recoils = 0, residuals = 0;
+	            paralyses = 0, fullyParalysed = 0, confused = 0, hurt = 0, drains = 0, inflicted = 0, slept = 0, flinches = 0, strikes = 0, recoils = 0, residuals = 0, squeezes = 0;
 	for (const Recorded &r : readTurns(turnsPath)) {
 		BattleState s = r.start;
 		bool enemySent = false;  // the trainer has one more
@@ -1324,6 +1360,7 @@ void gamesTurns() {
 			slept += std::size_t{t->slept[0]} + t->slept[1];
 			flinches += std::size_t{t->flinched[0]} + t->flinched[1];
 			residuals += std::size_t{t->residual[0] > 0} + (t->residual[1] > 0);
+			squeezes += std::size_t{t->squeezed[0] > 0} + (t->squeezed[1] > 0);
 			fullyParalysed += std::size_t{t->fullyParalysed[0]} + t->fullyParalysed[1];
 			hurt += std::size_t{t->hurtItself[0]} + t->hurtItself[1];
 			runs += r.run;
@@ -1351,9 +1388,9 @@ void gamesTurns() {
 	std::printf("battle_test: the game's turns: %zu played, %zu the same, %zu refused; among them %zu critical hits, %zu "
 	            "misses, %zu faints, %zu forced against the AI's choice, %zu runs, %zu escapes, %zu switches, %zu sent in "
 	            "after a faint, %zu trainer switches out, %zu balls thrown, %zu shakes, %zu caught, %zu items used, %zu "
-	            "paralysed, %zu fully paralysed, %zu confused, %zu hurt in confusion, %zu drains, %zu statuses given by a move, %zu turns asleep, %zu flinch chances passed, %zu strikes of multi-hit moves, %zu recoils, %zu losses to poison or a burn\n",
+	            "paralysed, %zu fully paralysed, %zu confused, %zu hurt in confusion, %zu drains, %zu statuses given by a move, %zu turns asleep, %zu flinch chances passed, %zu strikes of multi-hit moves, %zu recoils, %zu losses to poison or a burn, %zu to a trap\n",
 	            played, same, refused, criticals, misses, faints, forcedAway, runs, escapes, switches, sentIn, switchedOut,
-	            throws, shakes, caught, heals, paralyses, fullyParalysed, confused, hurt, drains, inflicted, slept, flinches, strikes, recoils, residuals);
+	            throws, shakes, caught, heals, paralyses, fullyParalysed, confused, hurt, drains, inflicted, slept, flinches, strikes, recoils, residuals, squeezes);
 }
 
 void gamesWild() {
@@ -1612,6 +1649,7 @@ int main() {
 	drainHeal();
 	sleepAndWave();
 	burnAndPoison();
+	wrapAndBind();
 	running();
 	catching();
 	healing();

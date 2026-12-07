@@ -167,6 +167,15 @@ CASES.update({
 	   for k in range(6) for name, move, base in (("burn", EMBER, 0x64000000), ("poison", POISON_STING, 0x65000000),
 	                                              ("stomp", STOMP, 0x66000000))},
 })
+# Wrap (35) and Bind (20), effect 42: Wrap for both player battlers against the foes with Tackle and Growl or Leer,
+# and Bind and Wrap for the foes beside Tackle. 300 HP, five turns.
+WRAP, BIND = 35, 20
+CASES.update({
+	**{f"wrap-player{k}": Case((0x6B000000 + 0x2F4051F * k) & 0xFFFFFFFF, 5,
+	                           {**moves(0, WRAP, WRAP), **moves(2, WRAP, WRAP), **PLAIN_FOES, **SOLID}) for k in range(6)},
+	**{f"wrap-foes{k}": Case((0x6C000000 + 0x30516A1 * k) & 0xFFFFFFFF, 5,
+	                         {**PLAYER, **moves(1, 33, BIND), **moves(3, WRAP, 33), **SOLID}) for k in range(6)},
+})
 # A move that reaches both foes: Swift (129) for both player battlers against the foes with Tackle and Growl or Leer,
 # and for the foes beside Tackle. 300 HP, five turns.
 SWIFT = 129

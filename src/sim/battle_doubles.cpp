@@ -33,6 +33,16 @@ Result<const Move *> moveOf(const Data &data, std::uint16_t id) {
 	return &data.moves[id];
 }
 
+// The holds of the battlers `b` held end, as it faints or its place is filled (battle.md, Wrap and Bind).
+void let(DoubleState &s, std::uint8_t b) {
+	for (std::uint8_t held = 0; held < 4; ++held) {
+		if (s.trapper[held] == b) {
+			s.battlers[held].condition &= ~trapTurns;
+			s.trapper[held] = 4;
+		}
+	}
+}
+
 void pass(DoubleState &s) {
 	for (std::uint8_t i = passDraws(s); i > 0; --i) {
 		s.rng.next();
@@ -126,6 +136,12 @@ Result<void> hitOne(DoubleState &s, std::uint8_t who, std::uint8_t target, const
 			}
 			a.statusTarget = *statusNow;
 		}
+		if (m.effect == trap && (foe.condition & trapTurns) == 0) {
+			hold(s.rng, foe);
+			if ((foe.condition & trapTurns) != 0) {
+				s.trapper[target] = who;
+			}
+		}
 		if (m.effect == flinchChance || m.effect == stomp) {
 			auto flinchedNow = chanceToFlinch(s.rng, self, foe, m);
 			if (!flinchedNow) {
@@ -136,6 +152,8 @@ Result<void> hitOne(DoubleState &s, std::uint8_t who, std::uint8_t target, const
 		if (foe.hp == 0) {
 			foe.stages.fill(neutralStage);  // battle.md, Double battles: the end
 			foe.condition = 0;
+			let(s, target);
+			s.trapper[target] = 4;
 		}
 		if (foe.hp == 0 && target % 2 == 1) {
 			auto given = giveExperience(s, foe, data, turn);
@@ -418,7 +436,7 @@ Result<Turn> step(DoubleState &live, const TurnInput &input, const Data &data) {
 			return fail(std::format("doubles: battler {} has status {:#x} with ability {}, not played", b, x.status,
 			                        x.ability));
 		}
-		if ((x.condition & ~(confusionTurns | curled)) != 0) {
+		if ((x.condition & ~(confusionTurns | curled | trapTurns)) != 0) {
 			return fail(std::format("doubles: battler {} has condition {:#x}, not played", b, x.condition));
 		}
 	}
@@ -512,6 +530,18 @@ Result<Turn> step(DoubleState &live, const TurnInput &input, const Data &data) {
 		}
 		x.hp = static_cast<std::uint16_t>(x.hp - lost);
 		turn.residual[b] = lost;
+		auto squeezed = squeeze(x);
+		if (!squeezed) {
+			return std::unexpected(squeezed.error());
+		}
+		if (*squeezed >= x.hp && *squeezed > 0) {
+			return fail(std::format("doubles: battler {} fainting from a trap is not measured", b));
+		}
+		x.hp = static_cast<std::uint16_t>(x.hp - *squeezed);
+		turn.squeezed[b] = *squeezed;
+		if ((x.condition & trapTurns) == 0) {
+			state.trapper[b] = 4;
+		}
 	}
 	// The turn's end (battle.md, Double battles: a whole turn): two sorts, the closing pass from 0x0224BAAE, a sort.
 	(void)sortBySpeed(state);
@@ -542,6 +572,8 @@ Result<void> replace(DoubleState &state, std::uint8_t battler, const Battler &me
 		return fail("doubles: the member sent in has fainted");
 	}
 	state.battlers[battler] = member;
+	let(state, battler);
+	state.trapper[battler] = 4;
 	state.reserves -= 1;
 	state.replacing = 4;
 	pass(state);  // the turn's closing pass, from 0x0224BAAE
@@ -552,8 +584,8 @@ Result<void> replace(DoubleState &state, std::uint8_t battler, const Battler &me
 namespace {
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'D'};
-constexpr std::uint32_t kVersion = 5;
-constexpr std::size_t kSize = 4 + 4 + 4 * battlerBytes + 4 + 4 + 1 + 4 + 4 + 1 + 1 + 1 + 4;
+constexpr std::uint32_t kVersion = 6;
+constexpr std::size_t kSize = 4 + 4 + 4 * battlerBytes + 4 + 4 + 1 + 4 + 4 + 1 + 1 + 1 + 4 + 4;
 
 void put(std::vector<std::uint8_t> &out, std::uint32_t v, int bytes) {
 	for (int i = 0; i < bytes; ++i) {
@@ -595,6 +627,9 @@ std::vector<std::uint8_t> save(const DoubleState &s) {
 	put(out, s.over ? 1 : 0, 1);
 	put(out, s.reserves, 1);
 	put(out, s.replacing, 1);
+	for (std::uint8_t t : s.trapper) {
+		put(out, t, 1);
+	}
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -628,6 +663,12 @@ Result<DoubleState> load(std::span<const std::uint8_t> bytes) {
 	const auto ended = get(bytes, at, 1);
 	s.reserves = static_cast<std::uint8_t>(get(bytes, at, 1));
 	s.replacing = static_cast<std::uint8_t>(get(bytes, at, 1));
+	for (std::uint8_t &t : s.trapper) {
+		t = static_cast<std::uint8_t>(get(bytes, at, 1));
+		if (t > 4) {
+			return fail(std::format("the double battle state names battler {} as a trapper", t));
+		}
+	}
 	if (criticals > 1 || ended > 1) {
 		return fail("the double battle state has a flag that is not 0 or 1");
 	}

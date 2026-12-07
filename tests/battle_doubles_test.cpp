@@ -292,6 +292,21 @@ void menuChecks() {
 	PT_CHECK(!doubles::aimed(s, 0, Choice{0, 1}, d));
 }
 
+// A hold ends when its trapper's place is filled (battle.md, Wrap and Bind); others' holds stay.
+void heldUntilReplaced() {
+	DoubleState s = four(9, 10, 9, 9, 0x1234);
+	s.battlers[0].hp = 0;
+	s.replacing = 0;
+	s.reserves = 1;
+	s.battlers[1].condition = 3u << 13;
+	s.trapper[1] = 0;
+	s.battlers[3].condition = 2u << 13;
+	s.trapper[3] = 2;
+	PT_CHECK(doubles::replace(s, 0, fighter(9)).has_value());
+	PT_CHECK(s.battlers[1].condition == 0 && s.trapper[1] == 4);
+	PT_CHECK(s.battlers[3].condition == 2u << 13 && s.trapper[3] == 2);
+}
+
 void saveAndLoad() {
 	DoubleState s = four(9, 10, 9, 9, 0xDEADBEEF);
 	s.turns = 3;
@@ -300,6 +315,7 @@ void saveAndLoad() {
 	s.battlers[2].stages[Defence] = 4;
 	s.reserves = 2;
 	s.replacing = 2;
+	s.trapper = {4, 0, 4, 2};
 	auto bytes = doubles::save(s);
 	auto back = doubles::load(bytes);
 	PT_CHECK(back && *back == s);
@@ -408,7 +424,7 @@ void gamesTurns() {
 		return;
 	std::size_t played = 0, same = 0, refused = 0, levels = 0, choices = 0, retargets = 0, spread = 0, misses = 0, criticals = 0,
 	            faints = 0, threes = 0, replacements = 0,
-	            paralyses = 0, fullyParalysed = 0, confused = 0, hurt = 0, drains = 0, flinches = 0, statuses = 0, residuals = 0;
+	            paralyses = 0, fullyParalysed = 0, confused = 0, hurt = 0, drains = 0, flinches = 0, statuses = 0, residuals = 0, squeezes = 0;
 	for (const Recorded &r : readRecord(path)) {
 		if (r.name.starts_with("natural"))
 			continue;  // their moves have effects the engine does not play
@@ -488,6 +504,8 @@ void gamesTurns() {
 			}
 			for (std::uint16_t lost : t->residual)
 				residuals += lost > 0;
+			for (std::uint16_t lost : t->squeezed)
+				squeezes += lost > 0;
 			for (bool f : t->fullyParalysed)
 				fullyParalysed += f;
 			for (bool h : t->hurtItself)
@@ -502,9 +520,9 @@ void gamesTurns() {
 	std::printf("battle_doubles_test: %zu of %zu recorded turns the same, %zu refused; %zu levels gained, "
 	            "%zu enemy choices, %zu "
 	            "retargets, %zu spread hits, %zu misses, %zu critical hits, %zu faints, %zu turns with a battler down, "
-	            "%zu replacements, %zu paralysed, %zu fully paralysed, %zu confused, %zu hurt in confusion, %zu drains, %zu flinch chances passed, %zu burned or poisoned, %zu losses to poison or a burn\n",
+	            "%zu replacements, %zu paralysed, %zu fully paralysed, %zu confused, %zu hurt in confusion, %zu drains, %zu flinch chances passed, %zu burned or poisoned, %zu losses to poison or a burn, %zu to a trap\n",
 	            same, played, refused, levels, choices, retargets, spread, misses, criticals, faints, threes,
-	            replacements, paralyses, fullyParalysed, confused, hurt, drains, flinches, statuses, residuals);
+	            replacements, paralyses, fullyParalysed, confused, hurt, drains, flinches, statuses, residuals, squeezes);
 	PT_CHECK(played > 0 && same == played);
 }
 
@@ -577,6 +595,7 @@ int main() {
 	replacements();
 	menuChecks();
 	saveAndLoad();
+	heldUntilReplaced();
 	gamesTurns();
 	trainersSurvey();
 	return test::finish("battle_doubles_test");

@@ -23,6 +23,9 @@ struct DoubleState {
 	bool over = false;  // one side has no battler standing
 	std::uint8_t reserves = 0;   // the player's members able to come in for a fainted battler
 	std::uint8_t replacing = 4;  // the fainted player battler waiting for a member (replace), 4 for none
+	// By battler: who holds it with Wrap or Bind, 4 for none; the hold ends when that battler faints or is replaced
+	// (battle.md, Wrap and Bind).
+	std::array<std::uint8_t, 4> trapper{4, 4, 4, 4};
 	bool operator==(const DoubleState &) const = default;
 };
 
@@ -57,6 +60,7 @@ struct Turn {
 	std::array<bool, 4> hurtItself{};      // by battler, in its confusion; no action either (battle.md, Confusion)
 	std::array<bool, 4> flinched{};        // by battler: a flinch chance passed against it (battle.md, Flinching)
 	std::array<std::uint16_t, 4> residual{};  // by battler: HP lost to poison or a burn at the turn's end
+	std::array<std::uint16_t, 4> squeezed{};  // by battler: HP lost to a trap at the turn's end
 	struct Gained {
 		std::uint8_t battler = 0;  // 0 or 2
 		Gain gain;
