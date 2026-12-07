@@ -224,10 +224,10 @@ pointer, `likely`, not run).
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
 Variables and flags, and 34, 20, 21, 44, 45, 48, 49, 52, 75, 76, 77, 78, 79, 81, 84, 85, 87, 94, 95, 96, 97, 100, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 55, 56, 3, 53, 57, 58, 59, 62, 64, 65, 66, 67, 105, 188, 189, 190, 203, 204,
-228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 281, 327, 328, 333, 334, 347, 354, 390, 391, 392, 393, 394, 410, 411, 438, 439, 445, 461, 505, 513, 523, 566, 568, 571, 645, 672, 674, 685, 702, 812, 813, 814, 824 and 825. Run from a fresh state
+228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 281, 302, 327, 328, 333, 334, 347, 354, 390, 391, 392, 393, 394, 410, 411, 438, 439, 445, 461, 505, 513, 523, 566, 568, 571, 645, 672, 674, 685, 702, 754, 812, 813, 814, 824 and 825. Run from a fresh state
 for up to 64 frames, with each movement counted done at once, each sound, volume fade (84, 85), screen fade, count down (3) and healing machine (571) over at once, each battle won at once, each shop closed at once, each warp (190) made at once, A pressed each step (so YES
-at every 62, and the first option of every choice menu), no Pokémon in the party (none marked for 281), no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, none of 702's saved counts, the field generator at 0, the clock at 12 o'clock, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 3,062 end,
-606 stop at a command with no meaning yet (196 different commands), 1 at a 56 with no board, 394 at a
+at every 62, and the first option of every choice menu), no Pokémon in the party (none marked for 281), no record of save section 14 in use, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, none of 702's saved counts, the field generator at 0, the clock at 12 o'clock, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 3,084 end,
+584 stop at a command with no meaning yet (194 different commands), 1 at a 56 with no board, 394 at a
 230 whose trainer has no line of that kind (the pass starts the trainers' shared routine with every trainer's number;
 trainers without such a line have scripts of their own, `guess`), 5 at movement actions 71 and 41, 1 at a 94 on object 0xF2, 1 at a 233 whose number names a trainer
 past the archive (event number 3927), 4 at a 568 of kind 6 or 9 (O60), and 5 still run (A at every choice menu). The commands that stop the most entries:
@@ -242,7 +242,7 @@ past the archive (event number 3927), 4 at a 568 of kind 6 or 9 (O60), and 5 sti
 Most of the entries 101 held stopped at 674, 828, 679, 210 and 461 in turn, and now end. So do the 284 entries 566
 and then 34 held. The 29 that stopped at 813, and then the 27 of
 them that stopped at 824, stopped at movement actions 22 and 23 and then
-391, movement action 70, 814 and 825; they now end. The 22 that stopped at 390 now stop at later commands, and the 19 that stopped at 702 stop at 438. The 20 that stopped at 645 now end. Of the 28 that stopped at 438, 9 now end and the others stop at later commands. Of the 19 that stopped at 100, 6 now end, and of the 18 that stopped at 190, 14. Those that stopped at 505 and 392 now stop at later commands, mostly 45 and 393. The 18 that stopped at 411 now end, and the 17 that stopped at 81 stop at 87. Of those that stopped at 393, 45 and 439, most now end; one more reaches movement action 71. Of those that stopped at 281 and 354, 22 now end and the others stop at later commands; the 14 that stopped at 394 now end. Of the 21 that stopped at 87, 7 now end and most of the others stop at 84; those now stop at 82.
+391, movement action 70, 814 and 825; they now end. The 22 that stopped at 390 now stop at later commands, and the 19 that stopped at 702 stop at 438. The 20 that stopped at 645 now end. Of the 28 that stopped at 438, 9 now end and the others stop at later commands. Of the 19 that stopped at 100, 6 now end, and of the 18 that stopped at 190, 14. Those that stopped at 505 and 392 now stop at later commands, mostly 45 and 393. The 18 that stopped at 411 now end, and the 17 that stopped at 81 stop at 87. Of those that stopped at 393, 45 and 439, most now end; one more reaches movement action 71. Of those that stopped at 281 and 354, 22 now end and the others stop at later commands; the 14 that stopped at 394 now end. Of the 21 that stopped at 87, 7 now end and most of the others stop at 84; those now stop at 82. The 11 that stopped at 302 and the 11 at 754 now end.
 
 `script_test` prints the full list.
 
@@ -551,6 +551,21 @@ walking into another zone, or a game load), and command 100, which places one pe
 at the new tile; that a battle or a menu keeps it is a `guess`. The engine asks the field
 (`ScriptState::templateMoves`), and `FieldWorld::place` keeps each move for a template of the zone in
 `FieldState::templates` until the zone's people are placed again; 100 reads them (Command 100).
+
+**Command 754** (`confirmed` by `tools/harness/script_slots.py`, from the mother's script: `754` and a cry, with save
+section 10 + 0x6FC to + 0x727 filled with 0xA5 first; the explainer named the routine and the slot). No operands: the
+special slot at section 10 + 0x700 gets the u32 tag 9, and + 0x704 to + 0x723 are cleared; the bytes on either side
+stay. The script goes on in the same frame. 527 reads the slot (by the explainer's reading, tag 6 and a level at
++ 0x704). The engine keeps the slot in `ScriptState::specialSlot`, none until 754 writes it, since the save's is not
+read (O73).
+
+**Command 302** (`confirmed` by `tools/harness/script_slots.py`, from the mother's script: `302 X 0x8004` and a cry
+of 0x8004, with 0x8004 at 0x77 first and save section 14 written; the explainer named the routine and the record
+size). A record number X read as it is, then a variable: 1 if the u32 at section 14 + 0x74 X is 0x2345, else 0. As
+found, record 0 gives 0; with 0x2345 at record 0 or 3, X 0 or 3 gives 1; X 2 with record 3 marked gives 0, and
+0x2344 gives 0. The script goes on at the next frame. By the explainer's reading X of 11 or more goes to the error
+routine (not run). What the records hold (received gifts) is a `guess`. The engine takes `Input::usedRecords`, a bit
+per record, and fails without it; play does not give it yet (O73).
 
 **Commands 84 and 85** (`confirmed` by `tools/harness/script_fade.py`, from the mother's script: the case's commands
 and a cry, each frame the fade countdown (u32 at 0x021BEAF8), the current music (u16 at 0x021BEB04) and the sound mode

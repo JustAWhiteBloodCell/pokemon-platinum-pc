@@ -105,6 +105,9 @@ struct Input {
 	std::optional<std::uint8_t> fitSlots = {};
 	// Whether any party slot has a non-zero virus byte (section D +0x1A), asked by 281; none where no party is given.
 	std::optional<bool> infected = {};
+	// Save section 14's records 0-10 in use (first word 0x2345), bit X for record X, asked by 302; none where no save
+	// gives them.
+	std::optional<std::uint16_t> usedRecords = {};
 };
 
 // What a command leaves its script to do next.

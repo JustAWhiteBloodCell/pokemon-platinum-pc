@@ -198,6 +198,7 @@ struct VolumeFade {
 	bool operator==(const VolumeFade &) const = default;
 };
 inline constexpr std::uint8_t fullVolume = 127;
+inline constexpr std::size_t specialSlotSize = 0x24;
 // The volume now, moving in a straight line (a guess) from `from` to `to`.
 [[nodiscard]] constexpr std::uint8_t volumeNow(const VolumeFade &f) {
 	if (f.left == 0 || f.ticks == 0) {
@@ -379,6 +380,9 @@ struct ScriptState {
 	VolumeFade musicVolume;
 	// This step is a sound tick, which lowers `musicVolume.left`; ticks come on every other step.
 	bool soundTick = false;
+	// Save section 10's special slot, + 0x700 to + 0x723 (game-scripts.md, Command 754): none until 754 writes it,
+	// since no save gives it here.
+	std::optional<std::array<std::uint8_t, specialSlotSize>> specialSlot;
 	// Save section 12's byte +0x9D, set by 674 with 135 or 136 (game-scripts.md, Command 674); no reader is known.
 	bool section12Mark = false;
 	// The list 461 writes (game-scripts.md, Command 461): up to four words, kind | parameter << 16, oldest first.
