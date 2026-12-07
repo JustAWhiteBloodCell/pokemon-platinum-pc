@@ -53,6 +53,16 @@ struct Listing {
 // flag 4; then 8, or 9.
 [[nodiscard]] std::array<std::uint8_t, 4> areaGroups(std::uint8_t time, bool national);
 
+// The pl_msg banks the entry page reads, message = the species (docs/re/pokedex.md, The text).
+struct EntryText {
+	std::uint16_t entry = 0, category = 0, height = 0, weight = 0;
+	bool operator==(const EntryText &) const = default;
+};
+
+// For an entry in `language` (a language code: 1, 2, 3, 4, 5 or 7; 2 the game's own). The height and weight follow
+// Giratina's first-seen form. Refused: another code.
+[[nodiscard]] Result<EntryText> entryText(const Record &r, std::uint8_t language);
+
 // A Pokémon seen or caught: its gender 0 male, 1 female, 2 none; its form (Unown's letter); its language code.
 struct Sighting {
 	std::uint16_t species = 0;

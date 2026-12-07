@@ -49,18 +49,19 @@ shape past 13 (`tests/dex_test.cpp`, synthetic data and the ROM's).
 Message banks of `msgdata/pl_msg.narc`, 494 messages each, message *n* species *n*. `likely`: read by decoding the
 letters alone (digits, capitals and small letters at the codes [text.md](text.md) gives) for species 1 and 25.
 
-The entry page shows bank 706's entry (`likely`: seen in a harness run from `grass-jit.dst` with the Pokédex given,
-X, A, A on Turtwig; the page's text is message 387 of bank 706, letter for letter as decoded, and not 700's or 699's,
-which differ for that species; no check reads the bank number yet). Its weight text then stands in RAM as message 387 of 707 (equal to 708's
-for it); the entry text itself is not left in RAM to search.
+**What the entry page reads.** `confirmed` by `tools/harness/dex_entry.py`, which logs the banks the page fills its
+lines from (the explainer named the routines): for Turtwig, message 387 of 711 (the category), 710 (the height), 708
+(the weight) and 706 (the entry). With the language code that picks the entry changed, 1 gives 705, 3 701, 5 702, 4
+703 and 7 704. The height and weight come from 709 and 707 when Giratina has been seen and its first form was 1 (its
+form byte's bit 0), else from 710 and 708, unseen included. Banks 698-700 are not read.
 
 | Banks | Hold |
 |---|---|
-| 706 | Entries in English, the ones the page shows |
-| 698, 699, 700 | Entries in English; 698 equals 700; 700 and 699 differ from 706 for many species (`guess`: older or unused) |
-| 701-704 | Entries in French, German, Italian and Spanish |
-| 705 | Entries in Japanese (no letters decode) |
-| 707, 708 | Weight, in pounds, as text; the two differ only for Giratina (707 its Origin Forme, 708 its Altered Forme) |
+| 706 | Entries in English, the game's own (language code 2) |
+| 698, 699, 700 | Entries in English, not read by the page; 698 equals 700; 700 and 699 differ from 706 for many species |
+| 701-704 | Entries for language codes 3, 5, 4 and 7 (`likely`: French, German, Italian, Spanish) |
+| 705 | Entries for language code 1 (`likely`: Japanese; no letters decode) |
+| 707, 708 | Weight, in pounds, as text; the two differ only for Giratina (`likely`: 707 its Origin Forme, 708 its Altered) |
 | 709, 710 | Height, in feet and inches, as text; the same split |
 | 711, 718 | Category, English (the two are equal) |
 | 719-722 | Category, French, German, Italian, Spanish |
@@ -70,9 +71,10 @@ for it); the entry text itself is not left in RAM to search.
 
 Message 0 of each bank is a placeholder. The units are not converted: the screen shows the stored text, and the metric
 numbers of members 0 and 1 serve the sorts and the size picture only (`likely`, the explainer's reading of the
-loaders). Which file and which weight and height banks are read follows Giratina's first-seen form: form 0 (Altered)
-reads `zukan_data_gira` with 708 and 710, any other form `zukan_data` with 707 and 709 (`likely`, the same source; not
-run).
+loaders). That the list file follows Giratina's form as the height and weight banks do (`zukan_data_gira` with 708 and
+710) is the explainer's reading (`likely`, not run).
+
+In the engine: `sim::dex::entryText` gives the four banks (`tests/dex_test.cpp`).
 
 ## The list
 
@@ -175,4 +177,4 @@ In the engine: `formats::dex::readAreas` reads the 4,954 members, refusing a lis
 
 - What sets the area page's time, and members 0-4 of `zukan_enc_platinum.narc`.
 - A second form, the other languages and Deoxys's records, and the counts, by a harness run.
-- Which text bank the screen shows, and what the search page offers.
+- What the search page offers.

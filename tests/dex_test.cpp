@@ -217,7 +217,7 @@ void records() {
 	PT_CHECK(r.languages[25] == 0 && sim::dex::marked(r.caught, 25));
 }
 
-// Area lists built here; the groups dex_area.py saw the page load (time 1).
+// Area lists built here; the groups dex_area.py saw the page load (time 1); the banks dex_entry.py saw.
 void areas() {
 	std::vector<Blob> m(dex::areaFirst + dex::areaGroups * dex::areaSpecies);
 	for (auto &b : m)
@@ -247,6 +247,15 @@ void areas() {
 	auto odd = m;
 	odd[10].push_back(0);
 	PT_CHECK(!read(odd));
+	dex::Record r;
+	PT_CHECK((sim::dex::entryText(r, 2) == sim::dex::EntryText{706, 711, 710, 708}));
+	PT_CHECK(sim::dex::entryText(r, 1)->entry == 705 && sim::dex::entryText(r, 5)->entry == 702 &&
+			 sim::dex::entryText(r, 4)->entry == 703 && sim::dex::entryText(r, 7)->entry == 704);
+	PT_CHECK(!sim::dex::entryText(r, 6) && !sim::dex::entryText(r, 0));
+	sim::dex::mark(r.seen, 487);
+	PT_CHECK((sim::dex::entryText(r, 3) == sim::dex::EntryText{701, 711, 709, 707}));
+	r.giratina = 0xFC;
+	PT_CHECK((sim::dex::entryText(r, 2) == sim::dex::EntryText{706, 711, 710, 708}));
 	PT_CHECK((sim::dex::areaGroups(1, false) == std::array<std::uint8_t, 4>{1, 6, 3, 8}));
 	PT_CHECK((sim::dex::areaGroups(1, true) == std::array<std::uint8_t, 4>{1, 6, 4, 9}));
 }

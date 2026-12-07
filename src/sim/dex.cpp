@@ -186,6 +186,18 @@ void sighted(Record &r, const Sighting &s) {
 
 }  // namespace
 
+Result<EntryText> entryText(const Record &r, std::uint8_t language) {
+	constexpr std::array<std::pair<std::uint8_t, std::uint16_t>, 6> entries{
+		{{1, 705}, {2, 706}, {3, 701}, {4, 703}, {5, 702}, {7, 704}}};
+	const auto at = std::ranges::find(entries, language, &std::pair<std::uint8_t, std::uint16_t>::first);
+	if (at == entries.end()) {
+		return fail(std::format("no entry text for language code {}", language));
+	}
+	const bool origin = marked(r.seen, 487) && (r.giratina & 1) != 0;  // first seen in form 1
+	return EntryText{at->second, 711, static_cast<std::uint16_t>(origin ? 709 : 710),
+	                 static_cast<std::uint16_t>(origin ? 707 : 708)};
+}
+
 std::array<std::uint8_t, 4> areaGroups(std::uint8_t time, bool national) {
 	return {time, static_cast<std::uint8_t>(5 + time), static_cast<std::uint8_t>(national ? 4 : 3),
 	        static_cast<std::uint8_t>(national ? 9 : 8)};
