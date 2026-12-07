@@ -224,25 +224,25 @@ pointer, `likely`, not run).
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
 Variables and flags, and 34, 20, 21, 44, 45, 48, 49, 52, 75, 76, 77, 78, 79, 81, 82, 84, 85, 87, 94, 95, 96, 97, 100, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 55, 56, 3, 53, 57, 58, 59, 62, 64, 65, 66, 67, 105, 188, 189, 190, 203, 204,
-228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 281, 302, 327, 328, 333, 334, 347, 354, 390, 391, 392, 393, 394, 410, 411, 438, 439, 445, 461, 505, 513, 523, 566, 568, 571, 645, 672, 674, 685, 702, 754, 787, 812, 813, 814, 824, 825, 826, 827, 300, 301, 397, 398, 399, 400, 600, 601, 705 and 706. Run from a fresh state
+228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 281, 302, 327, 328, 333, 334, 347, 354, 390, 391, 392, 393, 394, 410, 411, 438, 439, 445, 461, 505, 513, 523, 566, 568, 571, 645, 672, 674, 685, 702, 754, 787, 812, 813, 814, 824, 825, 826, 827, 300, 301, 397, 398, 399, 400, 557, 600, 601, 705 and 706. Run from a fresh state
 for up to 64 frames, with each movement counted done at once, each sound, volume fade (84, 85), screen fade, count down (3) and healing machine (571) over at once, each battle won at once, each shop closed at once, each warp (190) made at once, each save (301) ended at once unwritten with a save present (300 gives 3), A pressed each step (so YES
-at every 62, and the first option of every choice menu), no Pokémon in the party (none marked for 281), no record of save section 14 in use, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, none of 702's saved counts, the field generator at 0, the clock at 12 o'clock, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 3,099 end,
-564 stop at a command with no meaning yet (195 different commands), 1 at a 56 with no board, 394 at a
+at every 62, and the first option of every choice menu), no Pokémon in the party (none marked for 281), no record of save section 14 in use, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, none of 702's saved counts, the field generator at 0, the clock at 12 o'clock, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 3,111 end,
+552 stop at a command with no meaning yet (194 different commands), 1 at a 56 with no board, 394 at a
 230 whose trainer has no line of that kind (the pass starts the trainers' shared routine with every trainer's number;
 trainers without such a line have scripts of their own, `guess`), 5 at movement actions 71 and 41, 1 at a 94 on object 0xF2, 1 at a 233 whose number names a trainer
-past the archive (event number 3927), 4 at a 568 of kind 6 or 9 (O60), and 10 still run (A at every choice menu). The commands that stop the most entries:
+past the archive (event number 3927), 4 at a 568 of kind 6 or 9 (O60), and 10 still run (A at every choice menu). With `PT_SCRIPT_STOPS` naming a file, the pass writes each entry's outcome there, a line each. The commands that stop the most entries:
 
 | Command | Entries stopped |
 |---|---|
 | 360 | 18 |
-| 557 | 17 |
 | 114 | 12 |
 | 222 | 11 |
+| 527 | 11 |
 
 Most of the entries 101 held stopped at 674, 828, 679, 210 and 461 in turn, and now end. So do the 284 entries 566
 and then 34 held. The 29 that stopped at 813, and then the 27 of
 them that stopped at 824, stopped at movement actions 22 and 23 and then
-391, movement action 70, 814 and 825; they now end. The 22 that stopped at 390 now stop at later commands, and the 19 that stopped at 702 stop at 438. The 20 that stopped at 645 now end. Of the 28 that stopped at 438, 9 now end and the others stop at later commands. Of the 19 that stopped at 100, 6 now end, and of the 18 that stopped at 190, 14. Those that stopped at 505 and 392 now stop at later commands, mostly 45 and 393. The 18 that stopped at 411 now end, and the 17 that stopped at 81 stop at 87. Of those that stopped at 393, 45 and 439, most now end; one more reaches movement action 71. Of those that stopped at 281 and 354, 22 now end and the others stop at later commands; the 14 that stopped at 394 now end. Of the 21 that stopped at 87, 7 now end and most of the others stop at 84; those now stop at 82. The 11 that stopped at 302 and the 11 at 754 now end. The 12 that stopped at 787 now stop at later commands, mostly 826. Of the 16 that stopped at 82, 14 now end. The 24 that stopped at 826 now stop at later commands, mostly 300, or still run. The 12 that stopped at 300 now go on: one more entry ends, and 727 and 485 now stop 11 and 9.
+391, movement action 70, 814 and 825; they now end. The 22 that stopped at 390 now stop at later commands, and the 19 that stopped at 702 stop at 438. The 20 that stopped at 645 now end. Of the 28 that stopped at 438, 9 now end and the others stop at later commands. Of the 19 that stopped at 100, 6 now end, and of the 18 that stopped at 190, 14. Those that stopped at 505 and 392 now stop at later commands, mostly 45 and 393. The 18 that stopped at 411 now end, and the 17 that stopped at 81 stop at 87. Of those that stopped at 393, 45 and 439, most now end; one more reaches movement action 71. Of those that stopped at 281 and 354, 22 now end and the others stop at later commands; the 14 that stopped at 394 now end. Of the 21 that stopped at 87, 7 now end and most of the others stop at 84; those now stop at 82. The 11 that stopped at 302 and the 11 at 754 now end. The 12 that stopped at 787 now stop at later commands, mostly 826. Of the 16 that stopped at 82, 14 now end. The 24 that stopped at 826 now stop at later commands, mostly 300, or still run. The 12 that stopped at 300 now go on: one more entry ends, and 727 and 485 now stop 11 and 9. Of the 17 that stopped at 557, 12 now end.
 
 `script_test` prints the full list.
 
@@ -568,6 +568,16 @@ special slot at section 10 + 0x700 gets the u32 tag 9, and + 0x704 to + 0x723 ar
 stay. The script goes on in the same frame. 527 reads the slot (by the explainer's reading, tag 6 and a level at
 + 0x704). The engine keeps the slot in `ScriptState::specialSlot`, none until 754 writes it, since the save's is not
 read (O73).
+
+**Command 557** (`confirmed` by `tools/harness/script_section7.py`, from the mother's script: the case's 557, then
+the variable + 16 as a cry, with save section 7 and the profile (section 1 + 4) read before and at the cry; the
+explainer named the routines and the bytes). A byte mode, then a variable, which is set to 0 first. Mode 1 sets
+section 7's byte + 0x31B to 1 and bit 0x02 of the profile's byte + 0x1D, the profile's other bits kept, and nothing
+else in either; the variable stays 0. Mode 2 writes the byte + 0x31B to the variable (0 as found, 5 when set to 5,
+1 after a mode 1). Mode 3 goes to the error routine (0x02022974), which returns, and writes nothing. Section 7 starts
+with the word 0xBEEFCAFE (by the explainer's reading the game checks it, `likely`). The script goes on in the same
+frame. What the mark means is not known. The engine keeps `ScriptState::section7Mark` and `profileMark`; any mode
+but 1 and 2 writes only the 0 (O78).
 
 **Command 302** (`confirmed` by `tools/harness/script_slots.py`, from the mother's script: `302 X 0x8004` and a cry
 of 0x8004, with 0x8004 at 0x77 first and save section 14 written; the explainer named the routine and the record

@@ -37,7 +37,7 @@ constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 1
 						openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232,
 						waitSound = 75, waitCry = 77, playJingle = 78, waitJingle = 79;
 // A command with no meaning yet (3 operand bytes).
-constexpr std::uint16_t unknown = 557;  // 3 operand bytes, no meaning yet
+constexpr std::uint16_t unknown = 108;  // 3 operand bytes, no meaning yet
 
 // A script file under construction: entries first, then commands, with labels patched once known.
 struct Builder {
@@ -1234,6 +1234,10 @@ void playersRom() {
 	std::map<std::uint16_t, std::size_t> blocking;  // command -> scripts it stopped
 	std::map<std::string, std::size_t> otherErrors;
 	std::size_t scripts = 0, ended = 0, running = 0;
+	// With PT_SCRIPT_STOPS naming a file, each entry's outcome goes there, a line each: file, entry, and "end",
+	// "runs", "command N" or the error.
+	const char *stopsPath = std::getenv("PT_SCRIPT_STOPS");
+	std::FILE *stops = stopsPath ? std::fopen(stopsPath, "w") : nullptr;
 	for (std::size_t i = 0; i < archive->size(); ++i) {
 		auto m = archive->member(i);
 		if (!m)
@@ -1293,6 +1297,12 @@ void playersRom() {
 					s.battleResult = 1;
 				}
 			}
+			if (stops) {
+				std::fprintf(stops, "%zu %zu %s\n", i, e,
+							 r ? (s.contexts.empty() ? "end" : "runs")
+							   : (r.error().unknown ? std::format("command {}", r.error().command)
+												   : r.error().message).c_str());
+			}
 			if (r && !s.contexts.empty()) {
 				++running;
 			} else if (r) {
@@ -1306,6 +1316,9 @@ void playersRom() {
 				++otherErrors[colon == std::string::npos ? msg : msg.substr(colon + 2)];
 			}
 		}
+	}
+	if (stops) {
+		std::fclose(stops);
 	}
 	std::vector<std::pair<std::size_t, std::uint16_t>> order;
 	for (const auto &[command, n] : blocking)
@@ -2502,6 +2515,27 @@ void saveScript() {
 	}
 }
 
+// 557: mode 1 sets section 7's mark and the profile's bit, mode 2 reads the mark, another mode writes 0 and nothing
+// else; each goes on in its step (tools/harness/script_section7.py).
+void section7Marks() {
+	const auto commands = script::Commands::engine();
+	constexpr std::uint16_t mark = 557, setNumber = 40;
+	for (const auto &[mode, before, want, marked] : {std::tuple{2, 0, 0, false}, {2, 5, 5, false}, {1, 0, 0, true},
+			 {3, 5, 0, false}}) {
+		Builder f(1);
+		f.entry(0);
+		f.op(mark).u8(static_cast<std::uint8_t>(mode)).u16(0x8004).op(setNumber).u16(0x4000).u16(1).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		s.section7Mark = static_cast<std::uint8_t>(before);
+		PT_CHECK(script::setVariable(s, 0x8004, 0x77) && script::start(s, one(file), {0, 0, 0}));
+		PT_CHECK(script::step(s, commands, one(file), {}) && s.contexts.empty() && script::variable(s, 0x4000) == 1);
+		PT_CHECK(script::variable(s, 0x8004) == want && s.profileMark == marked);
+		PT_CHECK(s.section7Mark == (marked ? 1 : before));
+		PT_CHECK(script::load(script::save(s)) == s);
+	}
+}
+
 int main() {
 	variablesAndFlags();
 	saveAndLoad();
@@ -2517,5 +2551,6 @@ int main() {
 	shopLists();
 	playersRom();
 	saveScript();
+	section7Marks();
 	return test::finish("script_test");
 }

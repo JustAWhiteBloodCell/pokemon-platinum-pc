@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 47;
+constexpr std::uint32_t kVersion = 48;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -321,8 +321,9 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.reply ? 1 : 0, 1);
 	put(out, s.reply.value_or(0), 2);
 	put(out, (s.saveInfo ? 1 : 0) | (s.saveClock ? 2 : 0) | (s.savingLook ? 4 : 0) | (s.saveAsked ? 8 : 0) |
-				 (s.saveWritten ? 16 : 0),
+				 (s.saveWritten ? 16 : 0) | (s.profileMark ? 32 : 0),
 		1);
+	put(out, s.section7Mark, 1);
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -745,7 +746,7 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		s.reply = reply;
 	}
 	const auto marks = r.get(1);
-	if (marks > 31) {
+	if (marks > 63) {
 		return fail("the script state has bad save marks");
 	}
 	s.saveInfo = (marks & 1) != 0;
@@ -753,6 +754,8 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	s.savingLook = (marks & 4) != 0;
 	s.saveAsked = (marks & 8) != 0;
 	s.saveWritten = (marks & 16) != 0;
+	s.profileMark = (marks & 32) != 0;
+	s.section7Mark = static_cast<std::uint8_t>(r.get(1));
 	if (s.soundCycles >= formats::sound::updateCycles) {
 		return fail("the script state's sound clock is past an update");
 	}

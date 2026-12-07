@@ -76,7 +76,7 @@ world stays in Lua until the world it drives is C++.
 
 ## Coverage
 
-The meanings in C++ today: commands 2, 17, 18, 22, 26-32, 34, 35-42, 44, 45, 48, 49, 52, 73, 75, 76, 77, 78, 79, 81, 82, 84, 85, 87, 96, 97, 100, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 55, 56, 3, 53, 57, 58, 59, 62, 64, 65, 66, 67, 105, 188, 189, 190, 203, 204, 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 281, 302, 327, 328, 333, 334, 347, 354, 390, 391, 392, 393, 394, 410, 411, 438, 439, 445, 461, 505, 513, 523, 566, 568, 571, 672, 674, 20, 21, 94, 95, 645, 685, 702, 754, 787, 812, 813, 814, 824, 825, 826, 827, 300, 301, 397, 398, 399, 400, 600, 601, 705 and 706. Command 73 asks for a sound: the
+The meanings in C++ today: commands 2, 17, 18, 22, 26-32, 34, 35-42, 44, 45, 48, 49, 52, 73, 75, 76, 77, 78, 79, 81, 82, 84, 85, 87, 96, 97, 100, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 55, 56, 3, 53, 57, 58, 59, 62, 64, 65, 66, 67, 105, 188, 189, 190, 203, 204, 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 281, 302, 327, 328, 333, 334, 347, 354, 390, 391, 392, 393, 394, 410, 411, 438, 439, 445, 461, 505, 513, 523, 566, 568, 571, 672, 674, 20, 21, 94, 95, 645, 685, 702, 754, 787, 812, 813, 814, 824, 825, 826, 827, 300, 301, 397, 398, 399, 400, 557, 600, 601, 705 and 706. Command 73 asks for a sound: the
 number goes to `ScriptState::sounds`, saved with the state, for whoever plays sounds to take each frame. Command 44
 sets `ScriptState::message` to message *n* of the context's bank and waits until the message is out; 48 and 49 wait for a
 press of A or B; 52 closes the box (clears the message) and goes on. 96 sets `held` and waits until no one is mid-step (the
@@ -135,7 +135,7 @@ steps on, A, B, up and down answer or move the cursor, and the script goes on `m
 (game-scripts.md, Choice menus; O64). 826 and 827 set `Menu::fromRight` and `fromBottom`, for whoever draws the menu, and go on at the next step (game-scripts.md, Commands 826 and 827). The SAVE script's commands (game-scripts.md, The SAVE script; O76): 300 writes `Input::saveStatus` to its
 variable; 301 sets `saveAsked` and waits (`Until::Save`) until whoever saves clears it and sets `saveWritten`, then
 writes 1 or 0; 705/706, 397/398 and 600/601 set and clear `saveInfo`, `saveClock` and `savingLook` for whoever
-draws them; 399 writes `reply` when the starter gave one; 400 waits with `Until::Timer`. 328 sets `shop` to its list (0-19), and 327 to the badge mart, and waits (`Until::Shop`) until whoever
+draws them; 399 writes `reply` when the starter gave one; 400 waits with `Until::Timer`. 557 sets or reads `section7Mark` and sets `profileMark` (game-scripts.md, Command 557; O78). 328 sets `shop` to its list (0-19), and 327 to the badge mart, and waits (`Until::Shop`) until whoever
 runs the shop clears it; the shop changes the bag and money, and the script reads nothing back (game-scripts.md,
 Command 328; [shop-screen.md](shop-screen.md)). 568 reads `group1` and, for six kinds, `kindBytes`, and fails for kinds 6 and 9 (game-scripts.md, Command 568;
 O60).
