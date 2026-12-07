@@ -215,20 +215,19 @@ pointer, `likely`, not run).
 `tests/gamescript_test.cpp` builds files in the test. With `PT_ROM` set, it also walks every command file of the ROM.
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
-Variables and flags, and 20, 21, 44, 49, 52, 75, 76, 77, 78, 79, 94, 95, 96, 97, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 828, 51, 54, 56, 3, 53, 57, 58, 59, 62, 105, 188, 189, 203, 204,
+Variables and flags, and 20, 21, 44, 49, 52, 75, 76, 77, 78, 79, 94, 95, 96, 97, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 211, 679, 828, 51, 54, 56, 3, 53, 57, 58, 59, 62, 105, 188, 189, 203, 204,
 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 334, 347, 410, 513, 523, 571, 672, 674 and 685. Run from a fresh state
 for up to 64 frames, with each movement counted done at once, each sound, fade, count down (3) and healing machine (571) over at once, each battle won at once, A pressed each step (so YES
-at every 62), no Pokémon in the party, no badge, zone 0, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 2,091 end,
-1,579 stop at a command with no meaning yet (206 different commands), 1 at a 56 with no board, 394 at a
+at every 62), no Pokémon in the party, no badge, zone 0, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 2,092 end,
+1,578 stop at a command with no meaning yet (205 different commands), 1 at a 56 with no board, 394 at a
 230 whose trainer has no line of that kind (the pass starts the trainers' shared routine with every trainer's number;
 trainers without such a line have scripts of their own, `guess`), 10 at movement actions 74, 71, 70, 67 and 64, 1 at a 94 on object 0xF2, 1 at a 233 whose number names a trainer
 past the archive (event number 3927), and 2 still run. The commands that stop the most entries:
 
 | Command | Entries stopped |
 |---|---|
-| 679 | 328 |
+| 210 | 384 |
 | 566 | 284 |
-| 211 | 57 |
 | 568 | 33 |
 | 813 | 29 |
 | 445 | 28 |
@@ -237,7 +236,7 @@ past the archive (event number 3927), and 2 still run. The commands that stop th
 | 328 | 22 |
 | 65, 390, 812 | 21 |
 
-Most of the entries 101 held stop at 674, then 828, then 679.
+Most of the entries 101 held stop at 674, then 828, then 679, and now at 210.
 
 `script_test` prints the full list.
 
@@ -433,6 +432,17 @@ number n (a byte, never a variable) and an item (a value; a variable works in it
 message bank 392, the items' names, and 828 entry `item` of bank 393, the names after "a" or "an", into buffer n, for a
 later message to show; both go on in the same frame. That bank 393's entries hold the name between two colour
 commands is the explainer's reading (`likely`): the engine draws only their letters (O35).
+
+**Command 211** (`confirmed` by `tools/harness/script_names.py`, as for 209 and 828). Its operands are those of 209.
+It puts into buffer n the name of the move a TM or HM teaches, entry `move` of message bank 647 (the moves' names). The
+move is the item's halfword in the ARM9's table at 0x020F0BFC, one for each item from 328 (TM01) to 427 (HM08): TM01
+gives 264, TM02 337, item 420 15, item 427 431; another item (17) gives 0; with the table's first halfword set to 1, TM01
+gives 1. It goes on in the same frame. The engine does not read the table yet (O57).
+
+**Command 679** (`confirmed` by `tools/harness/script_bag.py`, as for 127): an item (a value; a variable works in its
+place) and a variable. The variable gets 1 for items 298-313 and 0 for others (297 and 314 give 0), written even when
+it held 0xFFFF; the script goes on in the same frame. That 298-313 are the sixteen Plates is the explainer's reading of
+the item names (`likely`).
 
 **Command 674** (`confirmed` by `tools/harness/script_mark.py`, from the mother's script: `674 v` and a cry; the
 explainer named the routine and the byte). Its operand is a value (a variable works in its place). With 135 or 136 it

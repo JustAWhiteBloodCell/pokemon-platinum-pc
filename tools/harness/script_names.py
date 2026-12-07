@@ -3,7 +3,9 @@ state of script_commands.py: as the mother's 73 starts, her script after it is r
 a cry. The routines they call are watched: the message bank opened (0x0200B144, its third argument), the entry read
 (0x0200B1B8, its second) and the buffer written (0x0200B448, its second). Checked, each from a fresh load:
 - 209 reads entry `item` of bank 392 into buffer n; 828 reads entry `item` of bank 393; the item may be a variable;
-- the cry comes in the command's frame, so neither waits.
+- 211 reads the move a TM or HM teaches from bank 647 (the moves' names) into buffer n: the move from the ARM9's table
+  at 0x020F0BFC (a halfword per item from 328), 0 for another item, 1 with the table's first halfword set to 1;
+- the cry comes in the command's frame, so none of them waits.
 About 1 min. usage: run.sh script_names.py ROM
 """
 import sys
@@ -17,7 +19,7 @@ from script_commands import words  # noqa: E402
 OPEN_BANK, READ_ENTRY, WRITE_BUFFER = 0x0200B144, 0x0200B1B8, 0x0200B448
 
 
-def named(nds: Nds, patch: bytes, command: int) -> tuple:
+def named(nds: Nds, patch: bytes, command: int, before=None) -> tuple:
     """After `patch` and a cry: the bank opened, the entry read and the buffer written while `command` runs, and the
     frames from it to the cry."""
     nds.load(str(sc.HOUSE))
@@ -25,6 +27,8 @@ def named(nds: Nds, patch: bytes, command: int) -> tuple:
     frame, log, on = [0], [], [False]
 
     def on73(addr, size):
+        if before:
+            before(nds)
         nds.write(nds.u32(nds.register("r0") + 8) + 2, patch + words(76, 25, 0, 2))
 
     def started(addr, size):
@@ -71,6 +75,11 @@ def main() -> int:
     got = [named(nds, words(828) + bytes([0]) + words(17), 828),
            named(nds, words(40, 0x8005, 2, 828) + bytes([1]) + words(0x8005), 828)]
     check("828 reads bank 393's entry for the item into buffer n", got == [(393, 17, 0, 0), (393, 2, 1, 0)], got)
+    moves = [named(nds, words(211) + bytes([0]) + words(i), 211) for i in (328, 329, 420, 427, 17)]
+    moves.append(named(nds, words(211) + bytes([2]) + words(328), 211, lambda n: n.w16(0x020F0BFC, 1)))
+    check("211 reads bank 647's entry for the TM's move into buffer n",
+          moves == [(647, 264, 0, 0), (647, 337, 0, 0), (647, 15, 0, 0), (647, 431, 0, 0), (647, 0, 0, 0),
+                    (647, 1, 2, 0)], moves)
     return 1 if failed else 0
 
 

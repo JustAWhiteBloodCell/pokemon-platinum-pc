@@ -18,7 +18,7 @@ inline constexpr std::uint16_t showMessage = 44;
 inline constexpr std::uint16_t playCry = 76;
 inline constexpr std::uint16_t waitPress = 49;
 inline constexpr std::uint16_t closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, countDown = 3, changePlayer = 203, applyPlayer = 204,
-						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, removePerson = 101, markSection12 = 674, bufferItem = 209, bufferItemWithArticle = 828, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
+						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, removePerson = 101, markSection12 = 674, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, isPlate = 679, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
 						waitFade = 189;
 inline constexpr std::uint16_t holdPeople = 96;
 inline constexpr std::uint16_t releasePeople = 97;
@@ -323,9 +323,11 @@ Commands Commands::engine() {
 			return Flow::Continue;
 		});
 	}
-	// 209 and 828 (game-scripts.md, Commands 209 and 828): a buffer (a byte, never a variable) and an item (a value).
+	// 209, 211 and 828 (game-scripts.md, Commands 209 and 828, Command 211): a buffer (a byte, never a variable) and an
+	// item (a value).
 	for (const auto &[command, text] : {std::pair{id::bufferItem, Text::ItemName},
-									   std::pair{id::bufferItemWithArticle, Text::ItemWithArticle}}) {
+									   std::pair{id::bufferItemWithArticle, Text::ItemWithArticle},
+									   std::pair{id::bufferMachineMove, Text::MachineMove}}) {
 		c.set(command, [text](Machine &m) -> Result<Flow> {
 			auto n = m.u8();
 			if (!n) {
@@ -702,7 +704,7 @@ Commands Commands::engine() {
 		}
 		return Flow::Continue;
 	});
-	// 127 and 128 (game-scripts.md, Commands 127 and 128): an item, a value.
+	// 127, 128 and 679 (game-scripts.md, Commands 127 and 128, Command 679): an item, a value.
 	c.set(id::isMachine, given(127, [](Machine &m) -> Result<std::uint16_t> {
 		constexpr std::uint16_t firstMachine = 328, lastMachine = 427;
 		auto item = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
@@ -710,6 +712,14 @@ Commands Commands::engine() {
 			return std::unexpected(item.error());
 		}
 		return static_cast<std::uint16_t>(*item >= firstMachine && *item <= lastMachine);
+	}));
+	c.set(id::isPlate, given(679, [](Machine &m) -> Result<std::uint16_t> {
+		constexpr std::uint16_t firstPlate = 298, lastPlate = 313;
+		auto item = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+		if (!item) {
+			return std::unexpected(item.error());
+		}
+		return static_cast<std::uint16_t>(*item >= firstPlate && *item <= lastPlate);
 	}));
 	c.set(id::itemPocket, given(128, [](Machine &m) -> Result<std::uint16_t> {
 		auto item = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });

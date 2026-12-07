@@ -459,6 +459,9 @@ rom::Result<MessageBuffers> Game::buffersOf(const script::ScriptState &scripts) 
 			}
 			continue;
 		}
+		if (kind == script::Text::MachineMove) {
+			return std::unexpected(Error{"the moves TMs and HMs teach are not read yet (O57)"});
+		}
 		const auto *name = kind == script::Text::PlayerName  ? &playerName_
 						   : kind == script::Text::RivalName ? &rivalName_
 															 : nullptr;

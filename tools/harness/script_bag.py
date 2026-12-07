@@ -17,7 +17,8 @@ after 73 rewritten to `125 or 126 item n 0x8004`, then a cry of 0x8004. Checked,
 - 128 writes the item's pocket, read through the ARM9's item table (0x020F0CC4, 8 bytes an item, its first halfword
   the member of pl_item_data.narc): Potion 1, Poké Ball 2, TM01 3, item 428 7; 17's member changed to 4's gives 2; an
   item past 0x1D3 gives item 0's; 127 gives 1 for items 328-427 and 0 around them; both through variables, and both
-  go on in their frame.
+  go on in their frame;
+- 679 writes 1 for items 298-313 and 0 around them, the variable written even when it held 0xFFFF.
 About 6 min. usage: run.sh script_bag.py ROM
 """
 import struct
@@ -172,6 +173,9 @@ def main() -> int:
     check("127 gives 1 for items 328-427", [a for a, _ in got] == [0, 1, 1, 0], got)
     gaps |= {g for _, g in got} | {moved[1]}
     check("127 and 128 go on in their frame", gaps == {0}, gaps)
+    got = [asked(nds, words(40, 0x8004, 0xFFFF, 679, i, 0x8004), [], commands=(679,))[:2] for i in (297, 298, 313, 314)]
+    got.append(asked(nds, words(40, 0x8005, 298, 679, 0x8005, 0x8004), [], commands=(679,))[:2])
+    check("679 gives 1 for items 298-313", got == [(0, 0), (1, 0), (1, 0), (0, 0), (1, 0)], got)
     return 1 if failed else 0
 
 
