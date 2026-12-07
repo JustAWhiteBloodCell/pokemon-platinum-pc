@@ -11,6 +11,7 @@
 #include "rom_fixture.h"
 #include "script/movement.h"
 #include "script/runner.h"
+#include "script/shop.h"
 
 using namespace pt;
 using test::Blob;
@@ -1133,6 +1134,19 @@ void playersRom() {
 	PT_CHECK(image.has_value());
 	if (!image)
 		return;
+	// The badge mart's lists by badge count, and every list of 328 read (tools/harness/script_badgemart.py).
+	{
+		const auto &arm9 = image->header().arm9;
+		PT_CHECK(std::size_t{arm9.romOffset} + arm9.size <= image->bytes().size());
+		const rom::Bytes code = image->bytes().subspan(arm9.romOffset, arm9.size);
+		const auto none = script::shopItems(code, arm9.ramAddress, script::Shop{true, 0}, 0);
+		const auto all = script::shopItems(code, arm9.ramAddress, script::Shop{true, 0}, 0xFF);
+		PT_CHECK(none == std::vector<std::uint16_t>({4, 17, 18, 22}) && all && all->size() == 19);
+		for (std::uint16_t k = 0; k < script::martLists; ++k) {
+			const auto items = script::shopItems(code, arm9.ramAddress, script::Shop{false, k}, 0);
+			PT_CHECK(items && !items->empty());
+		}
+	}
 	fs::Tree tree(*image);
 	auto archive = tree.archive("fielddata/script/scr_seq.narc");
 	PT_CHECK(archive.has_value());
@@ -2297,6 +2311,50 @@ void soundWaits() {
 	PT_CHECK(!after([](Builder &b) { b.op(playJingle).u16(1); }, script::Input{}));
 }
 
+// The shops' items from synthetic ARM9 code: 327 by the badge count, 328 by list; refusals for bad tables and lists.
+void shopLists() {
+	constexpr std::uint32_t base = 0x02000000;
+	std::vector<std::uint8_t> code(script::martListsAddress - base + 4 * script::martLists + 0x100, 0);
+	const auto put16 = [&](std::uint32_t address, std::uint16_t v) {
+		code[address - base] = static_cast<std::uint8_t>(v);
+		code[address - base + 1] = static_cast<std::uint8_t>(v >> 8);
+	};
+	const auto put32 = [&](std::uint32_t address, std::uint32_t v) {
+		put16(address, static_cast<std::uint16_t>(v));
+		put16(address + 2, static_cast<std::uint16_t>(v >> 16));
+	};
+	for (std::uint16_t i = 0; i < script::badgeMartPairs; ++i) {
+		put16(script::badgeMartAddress + 4 * i, static_cast<std::uint16_t>(100 + i));
+		put16(script::badgeMartAddress + 4 * i + 2, static_cast<std::uint16_t>(1 + i % 6));
+	}
+	const auto badges = [&](std::uint8_t b) { return script::shopItems(code, base, script::Shop{true, 0}, b); };
+	PT_CHECK(badges(0) == std::vector<std::uint16_t>({100, 106, 112, 118}));
+	PT_CHECK(badges(0b1) && badges(0b1)->size() == 7 && badges(0b10000001) == *badges(0b11));
+	PT_CHECK(badges(0xFF) && badges(0xFF)->size() == script::badgeMartPairs);
+	const std::uint32_t list = 0x02001000;
+	put32(script::martListsAddress + 4 * 3, list);
+	put16(list, 17);
+	put16(list + 2, 4);
+	put16(list + 4, 0xFFFF);
+	const auto fixed = [&](std::uint16_t k) { return script::shopItems(code, base, script::Shop{false, k}, 0); };
+	PT_CHECK(fixed(3) == std::vector<std::uint16_t>({17, 4}));
+	PT_CHECK(!fixed(20));
+	PT_CHECK(!fixed(0));  // its word is 0, below the code
+	put32(script::martListsAddress + 4 * 4, base + static_cast<std::uint32_t>(code.size()) - 2);
+	PT_CHECK(!fixed(4));  // no end before the code ends
+	put32(script::martListsAddress + 4 * 5, 0xFFFFFFF0u);
+	PT_CHECK(!fixed(5));
+	const std::uint32_t endless = 0x02002000;
+	put32(script::martListsAddress + 4 * 6, endless);
+	for (std::uint32_t i = 0; i <= script::mostMartItems; ++i) {
+		put16(endless + 2 * i, 1);
+	}
+	PT_CHECK(!fixed(6));
+	const std::span<const std::uint8_t> cut(code.data(), script::martListsAddress - base);
+	PT_CHECK(!script::shopItems(cut, base, script::Shop{false, 3}, 0));
+	PT_CHECK(!script::shopItems(std::span<const std::uint8_t>(code.data(), 16), base, script::Shop{true, 0}, 0));
+}
+
 int main() {
 	variablesAndFlags();
 	saveAndLoad();
@@ -2309,6 +2367,7 @@ int main() {
 	deterministic();
 	soundWaits();
 	bagTests();
+	shopLists();
 	playersRom();
 	return test::finish("script_test");
 }
