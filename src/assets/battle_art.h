@@ -66,4 +66,21 @@ inline constexpr std::uint32_t kSpriteSize = 80;
 inline constexpr std::size_t kSpritesNotDrawn = 13;  // species refused, of 493
 [[nodiscard]] rom::Result<PokemonSprite> pokemonSprite(const fs::Tree &tree, const SpriteChoice &choice);
 
+// The HP boxes' art (battle-view.md, HP boxes): each side's box, 128 tiles laid out as two 64 x 64 sprites side by
+// side, from battle/graphic/pl_batt_obj.narc member 191 (side 0) or 188 (side 1), in colours member 71; the small
+// digits of graphic/pl_font.narc member 4 (tiles 0-9, then '/'); and the strip of tiles in overlay 16 that the bars
+// and the gender signs are copied from.
+inline constexpr std::uint32_t kHpStripAddress = 0x0226F6AC;
+inline constexpr std::size_t kHpStripTiles = 0x4E;
+inline constexpr std::size_t kHpBoxTiles = 128;
+struct HpBoxArt {
+	std::array<formats::g2d::Tiles, 2> boxes;
+	std::array<std::uint16_t, 16> colors{};
+	formats::g2d::Tiles digits;
+	formats::g2d::Tiles strip;
+};
+// The strip from overlay 16's bytes loaded at `ramAddress`.
+[[nodiscard]] rom::Result<formats::g2d::Tiles> readHpStrip(rom::Bytes overlay, std::uint32_t ramAddress);
+[[nodiscard]] rom::Result<HpBoxArt> readHpBoxArt(const rom::Image &image, const fs::Tree &tree);
+
 }  // namespace pt::assets

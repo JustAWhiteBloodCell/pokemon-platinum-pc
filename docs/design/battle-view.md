@@ -6,12 +6,12 @@ with the lower screen's commands moved onto it as a menu. The view reads the bat
 ## The picture
 
 `apps::battlePicture` makes the DS's 256 x 192 main screen from `apps::BattleArt`: the background, then the other
-side's Pokémon, then the player's, then the message box. `pt_battle_view` writes it as a picture for comparing with the game's.
+side's Pokémon, then the player's, the HP boxes, then the message box. `pt_battle_view` writes it as a picture for comparing with the game's.
 
 Evidence is `tools/harness/view_battle_picture.py`, run on two battles while the game asks for the player's command:
 the wild one of `wild-jit.dst` (Turtwig against Starly) and the rival's of `battle-jit.dst` (Turtwig against Chimchar).
-The game's picture is taken with only BG0 (the 3D layer the Pokémon are drawn on), BG1 (the message box) and BG3
-shown.
+The game's picture is taken with only BG0 (the 3D layer the Pokémon are drawn on), BG1 (the message box), BG3 and
+the objects (the HP boxes) shown.
 
 **Background** (`assets::battleBackground`). From `battle/graphic/pl_batt_bg.narc`: tiles member background + 3,
 screen member 2 (the same for every background), colours member 0xAC + 3 x background + time of day, the screen's top
@@ -57,6 +57,30 @@ whose name in buffer 0 the box shows (a nickname would take its place; not run).
 player's frame style option is not known: the saves run have style 0. `pt_battle_view --message N` draws message N
 of the battle's bank with the player's species' name.
 
-**Not drawn yet** (O41): the shadow, the platforms' slide, the HP boxes with names and levels, messages other than
-the box's first page, the command menu, forms (Unown, Castform, Deoxys, Burmy and Wormadam, Cherrim, Shellos and Gastrodon, Rotom, Giratina,
+**HP boxes** (`assets::readHpBoxArt`, `apps::hpBoxPicture`). Each box is two 64 x 64 objects side by side, its
+128 tiles `battle/graphic/pl_batt_obj.narc` member 191 (the player's) or 188 (the other side's) in colours member 71,
+with its top left at (128, 85) and (-6, 8). The game writes into the box's tiles:
+
+- the name, `graphic/pl_font.narc` font 0 in a window 64 x 16 filled with colour 0xF, ink 0xE, shadow 2, at (24, 16)
+  and (8, 16) of the box; longer names are cut at 64 pixels;
+- the gender sign with "Lv", 16 x 16 at (88, 16) and (72, 16): tiles 0x3E-0x3F over 0x4A-0x4B (male), 0x3C-0x3D over
+  0x48-0x49 (female), 0x40-0x41 over 0x4C-0x4D (none) of a strip of tiles in overlay 16 at 0x0226F6AC;
+- the level, three 8-pixel slots from (104, 20) and (88, 20), left-aligned, digit d `pl_font.narc` member 4's tile d
+  (its colour 0 as 0xF, 1 as 0xE, 2 as 2), empty slots 0xF;
+- the HP bar, six strip tiles from (72, 32) and (56, 32): a tile showing n of its 8 pixels is strip tile base + n,
+  base 0x02 (green) above 24 pixels filled, 0x0B (yellow) from 10, 0x14 (red) below; the pixels filled are HP x 48 /
+  max HP rounded down, at least 1 while HP is above 0;
+- on the player's box, the HP in three slots right-aligned from (64, 40) and the max HP left-aligned from (96, 40), the
+  '/' between them the base art's; and the EXP bar, twelve strip tiles from (24, 48), base 0x1D, the EXP within the
+  level x 96 / the EXP the level needs, empty at level 100.
+
+`confirmed` as drawn in both battles: with Starly (level 3) or Chimchar (5) against Turtwig (6 at 23/23 HP, or 5 at
+21/21), all male and at full HP, the engine's whole picture equals the game's but for the shadow, and the gender
+tiles, full HP tiles (0x0A) and EXP tiles (five 0x25, one 0x1F, six 0x1D; none filled in the rival's) in VRAM are the
+strip's. The other HP colours, the fill rounding, longer numbers, the female and genderless signs and the name's cut
+are `likely`: read from the game's code by the explainer session, not run. The EXP values given to the engine in the
+check are chosen to fill what the game's bar shows; reading the game's EXP is not done.
+
+**Not drawn yet** (O41): the shadow, the platforms' slide, the boxes' slide and the HP bar's drain, messages other
+than the box's first page, the command menu, forms (Unown, Castform, Deoxys, Burmy and Wormadam, Cherrim, Shellos and Gastrodon, Rotom, Giratina,
 Shaymin, Arceus; refused with an error) and Spinda's spots (refused), trainers' sprites, and the bob.

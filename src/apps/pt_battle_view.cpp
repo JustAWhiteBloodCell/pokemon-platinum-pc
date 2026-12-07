@@ -3,7 +3,7 @@
 //
 // usage: pt_battle_view [--rom ROM] --picture OUT.ppm --player SPECIES --enemy SPECIES [--background N] [--time N]
 //                       [--female-player] [--female-enemy] [--shiny-player] [--shiny-enemy] [--sprites-only]
-//                       [--message N]
+//                       [--message N] [--box SIDE,LEVEL,HP,MAXHP[,EXP,TONEXT]]... [--genderless-player] [--genderless-enemy]
 //   --rom         the player's ROM; PT_ROM by default
 //   --picture     writes the DS's main screen as a PPM picture
 //   --player      the player's Pokémon, drawn from behind; --enemy the other side's, from the front
@@ -11,6 +11,8 @@
 //   --sprites-only  the sprites alone, magenta where they are clear
 //   --message     the message box shows message N of the battle's bank, its first page, buffer 0 the player's species'
 //                 name
+//   --box         draws SIDE's HP box (0 the player's, 1 the other side's): its species' name, gender (male unless
+//                 --female-* or --genderless-*), level, HP and, on the player's, the EXP within the level
 //   --platform SIDE   instead, the platform of SIDE (0 the player's, 1 the other side's) alone, its cell's origin at
 //                     (128, 128) of a 256 x 256 picture, magenta where it is clear; --kind the platform kind, 0-23
 
@@ -40,38 +42,48 @@ int fail(const std::string &message) {
 	return 1;
 }
 
-// Message `entry` of the battle's bank as the battle's box shows it, and the colour its frame is filled with.
-rom::Result<std::pair<render::Picture, std::uint16_t>> messageBox(const fs::Tree &tree, unsigned long entry, std::uint16_t species) {
-	auto fonts = tree.archive("graphic/pl_font.narc");
-	auto fontFile = fonts ? fonts->member(0) : std::unexpected(fonts.error());
-	auto font = fontFile ? formats::readFont(*fontFile) : std::unexpected(fontFile.error());
-	if (!font) {
-		return std::unexpected(font.error());
-	}
+// Species `species`'s name, its character codes (bank 412).
+rom::Result<std::vector<std::uint16_t>> speciesName(const fs::Tree &tree, const formats::Font &font, std::uint16_t species) {
 	auto banks = tree.archive("msgdata/pl_msg.narc");
-	if (!banks) {
-		return std::unexpected(banks.error());
+	auto file = banks ? banks->member(apps::kSpeciesNames) : std::unexpected(banks.error());
+	auto names = file ? formats::readBank(*file, font.glyphs.size()) : std::unexpected(file.error());
+	if (!names) {
+		return std::unexpected(names.error());
 	}
-	const auto bank = [&](std::uint16_t n) {
-		auto file = banks->member(n);
-		return file ? formats::readBank(*file, font->glyphs.size()) : std::unexpected(file.error());
-	};
-	auto battle = bank(apps::kBattleMessages);
-	auto names = bank(apps::kSpeciesNames);
-	auto art = apps::readMessageArt(tree);
-	if (!battle || !names || !art) {
-		return std::unexpected(!battle ? battle.error() : !names ? names.error() : art.error());
+	if (species >= names->size()) {
+		return std::unexpected(rom::Error{"no name for species " + std::to_string(species)});
 	}
-	if (entry >= battle->size() || species >= names->size()) {
-		return std::unexpected(rom::Error{"no message " + std::to_string(entry) + " in the battle's bank, or no name for species " +
-										  std::to_string(species)});
-	}
-	apps::MessageBuffers buffers;
+	std::vector<std::uint16_t> out;
 	for (const formats::Token &t : (*names)[species].tokens) {
 		if (t.kind == formats::Token::Kind::Character) {
-			buffers[0].push_back(t.code);
+			out.push_back(t.code);
 		}
 	}
+	return out;
+}
+
+rom::Result<formats::Font> mainFont(const fs::Tree &tree) {
+	auto fonts = tree.archive("graphic/pl_font.narc");
+	auto file = fonts ? fonts->member(0) : std::unexpected(fonts.error());
+	return file ? formats::readFont(*file) : std::unexpected(file.error());
+}
+
+// Message `entry` of the battle's bank as the battle's box shows it, and the colour its frame is filled with.
+rom::Result<std::pair<render::Picture, std::uint16_t>> messageBox(const fs::Tree &tree, unsigned long entry, std::uint16_t species) {
+	auto font = mainFont(tree);
+	auto banks = font ? tree.archive("msgdata/pl_msg.narc") : std::unexpected(font.error());
+	auto file = banks ? banks->member(apps::kBattleMessages) : std::unexpected(banks.error());
+	auto battle = file ? formats::readBank(*file, font->glyphs.size()) : std::unexpected(file.error());
+	auto name = battle ? speciesName(tree, *font, species) : std::unexpected(battle.error());
+	auto art = apps::readMessageArt(tree);
+	if (!name || !art) {
+		return std::unexpected(!name ? name.error() : art.error());
+	}
+	if (entry >= battle->size()) {
+		return std::unexpected(rom::Error{"no message " + std::to_string(entry) + " in the battle's bank"});
+	}
+	apps::MessageBuffers buffers;
+	buffers[0] = std::move(*name);
 	return std::pair{apps::messagePicture((*battle)[entry], 0, *font, *art, buffers), art->frameColors[apps::kMessageFrameFill]};
 }
 
@@ -86,10 +98,16 @@ int main(int argc, char **argv) {
 	std::optional<unsigned long> platformSide;
 	unsigned long kind = 0;
 	std::optional<unsigned long> message;
+	std::array<std::optional<apps::HpBoxShown>, 2> boxes;
+	std::array<bool, 2> genderless{};
 	for (int i = 1; i < argc; ++i) {
 		const std::string_view arg = argv[i];
 		if (arg == "--sprites-only") {
 			spritesOnly = true;
+			continue;
+		}
+		if (arg == "--genderless-player" || arg == "--genderless-enemy") {
+			genderless[arg.ends_with("player") ? 0 : 1] = true;
 			continue;
 		}
 		if (arg == "--female-player" || arg == "--female-enemy" || arg == "--shiny-player" || arg == "--shiny-enemy") {
@@ -116,6 +134,25 @@ int main(int argc, char **argv) {
 			platformSide = number;
 		} else if (arg == "--kind") {
 			kind = number;
+		} else if (arg == "--box") {
+			std::vector<unsigned long> parts;
+			for (std::size_t at = 0; at <= value.size();) {
+				const std::size_t comma = std::min(value.find(',', at), value.size());
+				parts.push_back(std::strtoul(value.substr(at, comma - at).c_str(), nullptr, 10));
+				at = comma + 1;
+			}
+			if ((parts.size() != 4 && parts.size() != 6) || parts[0] > 1) {
+				return fail("--box takes SIDE,LEVEL,HP,MAXHP[,EXP,TONEXT] with SIDE 0 or 1");
+			}
+			apps::HpBoxShown shown;
+			shown.level = static_cast<std::uint8_t>(parts[1]);
+			shown.hp = static_cast<std::uint16_t>(parts[2]);
+			shown.maxHp = static_cast<std::uint16_t>(parts[3]);
+			if (parts.size() == 6) {
+				shown.exp = static_cast<std::uint32_t>(parts[4]);
+				shown.expToNext = static_cast<std::uint32_t>(parts[5]);
+			}
+			boxes[parts[0]] = shown;
 		} else if (arg == "--message") {
 			message = number;
 		} else if (arg == "--time") {
@@ -179,13 +216,33 @@ int main(int argc, char **argv) {
 	if (spritesOnly) {
 		platforms = {};
 	}
-	apps::BattleArt art{std::move(*ground), std::move(platforms), {std::move(*back), std::move(*front)}, {}, 0};
+	apps::BattleArt art{std::move(*ground), std::move(platforms), {std::move(*back), std::move(*front)}, {}, 0, {}};
 	if (message) {
 		auto box = messageBox(tree, *message, player.species);
 		if (!box) {
 			return fail(box.error().message);
 		}
 		std::tie(art.message, art.messageFill) = std::move(*box);
+	}
+	if (boxes[0] || boxes[1]) {
+		auto boxArt = assets::readHpBoxArt(*image, tree);
+		auto font = mainFont(tree);
+		if (!boxArt || !font) {
+			return fail(!boxArt ? boxArt.error().message : font.error().message);
+		}
+		for (std::size_t side = 0; side < 2; ++side) {
+			if (!boxes[side]) {
+				continue;
+			}
+			const assets::SpriteChoice &choice = side == 0 ? player : enemy;
+			auto name = speciesName(tree, *font, choice.species);
+			if (!name) {
+				return fail(name.error().message);
+			}
+			boxes[side]->name = std::move(*name);
+			boxes[side]->female = genderless[side] ? std::nullopt : std::optional<bool>(choice.female);
+			art.hpBoxes[side] = apps::hpBoxPicture(*boxArt, *font, side, *boxes[side]);
+		}
 	}
 	const render::Picture drawn = apps::battlePicture(art);
 	return write(drawn.extent.width, drawn.extent.height, drawn.rgba, false) ? 0 : fail("cannot write " + picture);

@@ -2,8 +2,11 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
+#include <vector>
 
 #include "assets/battle_art.h"
+#include "formats/text.h"
 #include "render/types.h"
 
 // A battle drawn on one screen (docs/design/battle-view.md): the background with both Pokémon, and the message box.
@@ -20,7 +23,26 @@ struct BattleArt {
 	std::array<assets::PokemonSprite, 2> sprites;
 	render::Picture message;
 	std::uint16_t messageFill = 0;  // a 15-bit colour
+	std::array<formats::Image, 2> hpBoxes;  // hpBoxPicture's, or empty for none
 };
+
+// What an HP box shows of its Pokémon (battle-view.md, HP boxes). `female` is none for a genderless one; the EXP
+// within the level is drawn on the player's box alone.
+struct HpBoxShown {
+	std::vector<std::uint16_t> name;  // character codes
+	std::optional<bool> female;
+	std::uint8_t level = 1;
+	std::uint16_t hp = 0, maxHp = 0;
+	std::uint32_t exp = 0, expToNext = 0;
+};
+
+// A bar's filled pixels: value x width / max, rounded down, but at least 1 while the value is above 0.
+[[nodiscard]] std::uint32_t barFill(std::uint32_t value, std::uint32_t max, std::uint32_t width);
+// Side 0's box (the player's) or side 1's, 128 x 64, colour 0 clear.
+[[nodiscard]] formats::Image hpBoxPicture(const assets::HpBoxArt &art, const formats::Font &font, std::size_t side,
+										  const HpBoxShown &shown);
+// Where each box's top left is: the player's at (128, 85), the other side's at (-6, 8) (battle-view.md).
+inline constexpr std::array<std::array<std::int32_t, 2>, 2> kHpBoxAt{{{128, 85}, {-6, 8}}};
 
 // The frame colour the battle's message box shows where the field's is clear (battle-view.md, Messages).
 inline constexpr std::uint8_t kMessageFrameFill = 10;
@@ -39,8 +61,8 @@ inline constexpr std::array<std::array<std::int32_t, 2>, 2> kPlatformAt{{{64, 13
 // The player's sprite then bobs 0-2 rows lower in the game; it is drawn at the top of its bob (O41).
 inline constexpr std::array<std::array<std::int32_t, 2>, 2> kSpriteAt{{{24, 73}, {152, 11}}};
 
-// The background, the platforms, then the other side's Pokémon, then the player's, then the message box, each placed
-// as above.
+// The background, the platforms, then the other side's Pokémon, then the player's, the HP boxes, then the message
+// box, each placed as above.
 render::Picture battlePicture(const BattleArt &art);
 
 }  // namespace pt::apps

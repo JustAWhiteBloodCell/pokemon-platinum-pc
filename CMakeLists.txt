@@ -265,7 +265,7 @@ add_test(NAME play COMMAND play_test)
 set_tests_properties(play PROPERTIES ENVIRONMENT "VK_LOADER_DISABLE_DYNAMIC_LIBRARY_UNLOADING=1;LIBGL_ALWAYS_SOFTWARE=1")
 # A battle drawn on one screen (docs/design/battle-view.md).
 add_library(pt_battle_view_core STATIC src/apps/battle_view.cpp)
-target_link_libraries(pt_battle_view_core PUBLIC pt_assets pt_render)
+target_link_libraries(pt_battle_view_core PUBLIC pt_assets pt_render pt_text)
 add_executable(pt_battle_view src/apps/pt_battle_view.cpp)
 target_link_libraries(pt_battle_view PRIVATE pt_battle_view_core pt_play_core)
 add_executable(battle_view_test tests/battle_view_test.cpp)

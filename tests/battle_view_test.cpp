@@ -64,6 +64,53 @@ void layout() {
 	PT_CHECK(at(withBox, 5, 149) == (std::array<std::uint8_t, 4>{0, 0, 70, 255}) && at(withBox, 0, 143)[0] == 9);
 }
 
+// Bars: rounded down, never empty while the value is above 0.
+void bars() {
+	PT_CHECK(apps::barFill(23, 23, 48) == 48 && apps::barFill(0, 23, 48) == 0 && apps::barFill(1, 200, 48) == 1);
+	PT_CHECK(apps::barFill(7, 16, 96) == 42 && apps::barFill(50, 100, 48) == 24 && apps::barFill(5, 0, 48) == 0);
+	PT_CHECK(apps::barFill(30, 20, 48) == 48);
+}
+
+// A box from synthetic art: each strip tile and digit tile one solid colour index, so where each is drawn shows.
+void hpBox() {
+	assets::HpBoxArt art;
+	const auto solid = [](std::size_t count, auto valueOf) {
+		formats::g2d::Tiles t;
+		for (std::size_t k = 0; k < count; ++k) {
+			const auto v = static_cast<std::uint8_t>(valueOf(k));
+			t.data.insert(t.data.end(), 32, static_cast<std::uint8_t>(v | v << 4));
+		}
+		return t;
+	};
+	art.boxes = {solid(128, [](std::size_t) { return 4; }), solid(128, [](std::size_t) { return 4; })};
+	art.strip = solid(assets::kHpStripTiles, [](std::size_t k) { return k == 0x0A ? 6 : k == 0x02 ? 7 : k == 0x05 ? 13 : k == 0x1C ? 11 : k == 0x14 ? 12 : k == 0x13 ? 14 : k == 0x1D ? 9 : k == 0x25 ? 10 : 3; });
+	art.digits = solid(11, [](std::size_t k) { return k == 2 ? 1 : 2; });  // digit 2 ink, the rest shadow
+	for (std::size_t i = 0; i < 16; ++i) {
+		art.colors[i] = static_cast<std::uint16_t>(i);  // red = index, so the picture reads back as indices
+	}
+	formats::Font font;
+	const auto red = [](const formats::Image &p, std::uint32_t x, std::uint32_t y) { return p.rgba[(std::size_t{y} * p.width + x) * 4] >> 3; };
+	apps::HpBoxShown shown{{}, std::nullopt, 2, 23, 23, 7, 16};
+	const formats::Image player = apps::hpBoxPicture(art, font, 0, shown);
+	PT_CHECK(player.width == 128 && player.height == 64);
+	PT_CHECK(red(player, 72, 32) == 6 && red(player, 119, 39) == 6 && red(player, 71, 32) == 4);  // full: tile 0x0A
+	PT_CHECK(red(player, 104, 20) == 0xE && red(player, 112, 20) == 0xF && red(player, 104, 19) == 4);  // level 2, left
+	PT_CHECK(red(player, 64, 40) == 0xF && red(player, 72, 40) == 0xE && red(player, 80, 40) == 2);  // " 23", right
+	PT_CHECK(red(player, 96, 40) == 0xE && red(player, 104, 40) == 2 && red(player, 112, 40) == 0xF);  // "23 ", left
+	PT_CHECK(red(player, 24, 48) == 10 && red(player, 63, 48) == 10 && red(player, 64, 48) == 3 && red(player, 72, 48) == 9);  // 42 of 96
+	PT_CHECK(red(player, 24, 16) == 0xF && red(player, 87, 31) == 0xF);  // the name's empty window is paper
+	shown.hp = 4;  // 8 pixels: red, tile 0x14 + 8, then empty red tiles
+	const formats::Image low = apps::hpBoxPicture(art, font, 1, shown);
+	PT_CHECK(red(low, 56, 32) == 11 && red(low, 64, 32) == 12 && red(low, 103, 39) == 12);
+	shown.hp = 13;  // 27 pixels: green, three full tiles, tile 0x02 + 3, then empty green tiles
+	const formats::Image green = apps::hpBoxPicture(art, font, 1, shown);
+	PT_CHECK(red(green, 56, 32) == 6 && red(green, 80, 32) == 13 && red(green, 88, 32) == 7);
+	shown.hp = 5;  // 10 pixels: yellow, tile 0x0B + 8 then 0x0B + 2
+	const formats::Image yellow = apps::hpBoxPicture(art, font, 1, shown);
+	PT_CHECK(red(yellow, 56, 32) == 14 && red(yellow, 72, 32) == 3);
+	PT_CHECK(red(green, 24, 48) == 4);  // no EXP bar on the other side's box
+}
+
 // The platform tables are read from overlay 16 where it is loaded, and refused when they lie outside it.
 void platformTables() {
 	std::vector<std::uint8_t> overlay(0x200, 0);
@@ -136,6 +183,13 @@ void playersRom() {
 			PT_CHECK(name == (std::vector<std::uint16_t>{0x13E, 0x13F, 0x13C, 0x13E, 0x141, 0x133, 0x131}));
 		}
 	}
+	// The HP boxes' art, and the strip's full green HP tile: rows of ink, green, green, ink, edge (battle-view.md).
+	auto boxArt = assets::readHpBoxArt(*image, tree);
+	PT_CHECK(boxArt && boxArt->strip.count() == assets::kHpStripTiles && boxArt->digits.count() >= 11);
+	if (boxArt) {
+		PT_CHECK(boxArt->strip.pixel(0x0A, 0, 2) == 0xE && boxArt->strip.pixel(0x0A, 0, 3) == 6 && boxArt->strip.pixel(0x0A, 7, 6) == 5);
+	}
+	PT_CHECK(!assets::readHpStrip(std::vector<std::uint8_t>(64), assets::kHpStripAddress));
 	// Heights are the blank rows below each frame (battle-view.md): Starly's front 20, Turtwig's back 8.
 	auto starly = assets::pokemonSprite(tree, {.species = 396});
 	auto turtwig = assets::pokemonSprite(tree, {.species = 387, .back = true});
@@ -186,6 +240,8 @@ void playersRom() {
 
 int main() {
 	layout();
+	bars();
+	hpBox();
 	platformTables();
 	playersRom();
 	return test::finish("battle_view_test");

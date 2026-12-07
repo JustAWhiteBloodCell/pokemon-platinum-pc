@@ -3,7 +3,7 @@
 of wild-jit.dst (the player's Turtwig against a Starly) and the rival's of battle-jit.dst (against a Chimchar), each
 while the game asks for the player's command. Its BG3 is read from VRAM (bank A as main BG: screen at 0x3000, 8-bit
 tiles at 0x10000), and BG1's (4-bit tiles at 0x4000); the picture is taken with only BG0 (the 3D layer the Pokémon are
-drawn on), BG1 (the message box) and BG3 shown.
+drawn on), BG1 (the message box), BG3 and the objects (the HP boxes) shown.
 
 Claims checked, for the battle named (one a run: the emulator opens once a process):
 - BG3's screen is pl_batt_bg member 2; its colours 0-111 are member 0xAC (background 0 by day); its tiles are member
@@ -16,13 +16,16 @@ Claims checked, for the battle named (one a run: the emulator opens once a proce
   each lowered by its height less its rise (poke_yofs.narc).
 - The engine's whole picture (`pt_battle_view --kind 2 --message 921`, platforms included: pl_batt_obj members 127
   and 130 with cells 0x80 and 0x83 and colours member 1, their cells' origins at (64, 136) and (192, 88); the box with
-  "What will TURTWIG do?", the field's box with its clear pixels in frame colour 10) differs from the game's only in
+  "What will TURTWIG do?", the field's box with its clear pixels in frame colour 10; the HP boxes with name, male
+  sign, level, full HP bar, the player's HP numbers and EXP bar; the EXP given is not read from the game but chosen to
+  fill the 42 and 0 pixels its bar shows, and the other side's HP is any full value) differs from the game's only in
   the shadow under the other side's Pokémon: fewer than 200 pixels of one colour, rows 80-95, x 160-223.
 
 Prints one line a claim and exits 1 if any differs. About 40 s, without the JIT.
 usage: run.sh tools/harness/view_battle_picture.py ROM wild|rival PICTURE SPRITES
-  (PICTURE from pt_battle_view --player 387 --kind 2 --enemy 396 --message 921 for wild, --kind 0 --enemy 390 for
-  rival; SPRITES the same with --sprites-only and no --message)
+  (PICTURE from pt_battle_view --player 387 --kind 2 --enemy 396 --message 921 --box 0,6,23,23,7,16 --box 1,3,15,15
+  for wild, --kind 0 --enemy 390 --message 921 --box 0,5,21,21,0,16 --box 1,5,20,20 for rival; SPRITES the same with
+  --sprites-only and no --message or --box)
 """
 import struct
 import sys
@@ -41,7 +44,7 @@ MAGENTA = (255, 0, 255)
 
 
 def shot(rom, state, frames):
-	"""The main screen with BG0, BG1 and BG3 alone, BG3's screen and tiles, BG1's tiles, and the BG colours, while the
+	"""The main screen with BG0, BG1, BG3 and the objects alone, BG3's screen and tiles, BG1's tiles, and the BG colours, while the
 	command is asked."""
 	nds = Nds(rom, jit=False)
 	nds.load(str(STATES / state))
@@ -51,7 +54,7 @@ def shot(rom, state, frames):
 	colors = [nds.u16(0x05000000 + 2 * i) for i in range(256)]
 	dispcnt = nds.u32(0x04000000)
 	for _ in range(4):  # the 3D layer shows only after a few frames drawn in a row
-		nds.w32(0x04000000, (dispcnt & ~0x1F00) | 0x0B00)
+		nds.w32(0x04000000, (dispcnt & ~0x1F00) | 0x1B00)
 		nds.run(1, render=1)
 	top = nds.screens()[:256 * 192 * 3]
 	nds.close()

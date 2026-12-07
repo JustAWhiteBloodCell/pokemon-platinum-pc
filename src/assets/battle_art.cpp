@@ -1,7 +1,10 @@
 #include "assets/battle_art.h"
 
 #include <array>
+#include <algorithm>
 #include <optional>
+#include <utility>
+#include <vector>
 #include <string>
 
 #include "convert/g2d.h"
@@ -73,21 +76,69 @@ Result<PlatformTables> readPlatformTables(rom::Bytes overlay, std::uint32_t ramA
 	return out;
 }
 
-Result<PlatformTables> readPlatformTables(const rom::Image &image) {
+namespace {
+
+// Overlay 16's bytes and where it is loaded.
+Result<std::pair<std::vector<std::uint8_t>, std::uint32_t>> battleOverlay(const rom::Image &image) {
 	for (const rom::Overlay &overlay : image.overlays()) {
 		if (overlay.id != kBattleOverlay) {
 			continue;
 		}
 		if (overlay.compressed) {
-			return fail<PlatformTables>("overlay 16 is compressed: reading it is not supported");
+			return fail<std::pair<std::vector<std::uint8_t>, std::uint32_t>>("overlay 16 is compressed: reading it is not supported");
 		}
 		auto bytes = image.file(overlay.fileId);
 		if (!bytes) {
-			return fail<PlatformTables>("overlay 16: " + bytes.error().message);
+			return fail<std::pair<std::vector<std::uint8_t>, std::uint32_t>>("overlay 16: " + bytes.error().message);
 		}
-		return readPlatformTables(*bytes, overlay.ramAddress);
+		return std::pair{std::vector<std::uint8_t>(bytes->begin(), bytes->end()), overlay.ramAddress};
 	}
-	return fail<PlatformTables>("no overlay 16");
+	return fail<std::pair<std::vector<std::uint8_t>, std::uint32_t>>("no overlay 16");
+}
+
+}  // namespace
+
+Result<PlatformTables> readPlatformTables(const rom::Image &image) {
+	auto overlay = battleOverlay(image);
+	if (!overlay) {
+		return std::unexpected(overlay.error());
+	}
+	return readPlatformTables(overlay->first, overlay->second);
+}
+
+Result<formats::g2d::Tiles> readHpStrip(rom::Bytes overlay, std::uint32_t ramAddress) {
+	constexpr std::size_t bytes = kHpStripTiles * 32;
+	if (kHpStripAddress < ramAddress || !rom::fits(overlay, kHpStripAddress - ramAddress, bytes)) {
+		return fail<formats::g2d::Tiles>("the HP boxes' strip of tiles lies outside overlay 16");
+	}
+	formats::g2d::Tiles out;
+	const auto from = overlay.begin() + static_cast<std::ptrdiff_t>(kHpStripAddress - ramAddress);
+	out.data.assign(from, from + static_cast<std::ptrdiff_t>(bytes));
+	return out;
+}
+
+Result<HpBoxArt> readHpBoxArt(const rom::Image &image, const fs::Tree &tree) {
+	auto overlay = battleOverlay(image);
+	auto strip = overlay ? readHpStrip(overlay->first, overlay->second) : std::unexpected(overlay.error());
+	auto player = read2d<formats::g2d::Tiles>(tree, kObjects, 191, formats::g2d::readTiles);
+	auto other = read2d<formats::g2d::Tiles>(tree, kObjects, 188, formats::g2d::readTiles);
+	auto colors = read2d<formats::g2d::Palettes>(tree, kObjects, 71, formats::g2d::readPalettes);
+	auto digits = read2d<formats::g2d::Tiles>(tree, "graphic/pl_font.narc", 4, formats::g2d::readTiles);
+	if (!strip || !player || !other || !colors || !digits) {
+		return std::unexpected(!strip ? strip.error() : !player ? player.error() : !other ? other.error()
+														: !colors ? colors.error() : digits.error());
+	}
+	for (const formats::g2d::Tiles *t : {&*player, &*other, &*digits}) {
+		if (t->bits != 4) {
+			return fail<HpBoxArt>("HP box art: tiles that are not 4 bits a pixel");
+		}
+	}
+	if (player->count() < kHpBoxTiles || other->count() < kHpBoxTiles || digits->count() < 11 || colors->colors.size() < 16) {
+		return fail<HpBoxArt>("HP box art: fewer than 128 box tiles, 11 digit tiles or 16 colours");
+	}
+	HpBoxArt out{{std::move(*player), std::move(*other)}, {}, std::move(*digits), std::move(*strip)};
+	std::copy_n(colors->colors.begin(), 16, out.colors.begin());
+	return out;
 }
 
 Result<formats::Image> battlePlatform(const fs::Tree &tree, const PlatformTables &tables, std::uint8_t kind,
