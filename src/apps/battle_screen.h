@@ -166,6 +166,8 @@ public:
 	void forget();
 	void setDrain(HpDrain mode, std::uint64_t fastNs) { drain_.mode = mode, drain_.fastNs = fastNs; }
 	[[nodiscard]] HpDrain drain() const { return drain_.mode; }
+	// The ROM's battle data it read: species, moves and the rest.
+	[[nodiscard]] const sim::battle::Data &data() const { return data_; }
 	[[nodiscard]] const std::optional<BattleScreen> &screen() const { return screen_; }
 	// The picture the last scene drew.
 	[[nodiscard]] const render::Picture &drawn() const { return drawn_; }

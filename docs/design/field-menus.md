@@ -50,6 +50,37 @@ draws a plain window over the message box's place with our own words saying it i
 goes on behind its menu (its clock and generator); ours waits (O49). `field_menu_test` opens it over Route 201 with a
 party of one, moves to Bag, finds every opaque pixel of its picture in place, chooses Bag and closes it with B.
 
+## Party screen
+
+The field menu's Pokémon entry opens it (`apps::partyPicture`, `src/apps/party_screen.*`). On the DS it is the upper
+screen, the main engine (POWCNT1 bit 15 set); the lower screen's art is not drawn. Its background layers, from the
+explainer's reading (`likely`) and the harness's reads of the game's registers, screen maps and palette RAM with it open:
+
+- BG 3: `graphic/pl_plist_gra.narc` member 17's screen, member 15's tiles, member 16's colours.
+- BG 2: the panels, 16 x 6 tiles each, two columns of three, the right one a tile lower, at tiles (0, 0), (16, 1),
+  (0, 6), (16, 7), (0, 12), (16, 13). A member's panel is member 22's block at its (0, 0), drawn in colour row
+  3 + panel; an empty one is its block at (0, 12) as it is. A member's row is member 16's row 3, or row 7 for the
+  chosen panel, with entries 9-12 from row 3, 4 or 5 by the HP bar's colour class (green, yellow, red; the HP box's
+  rule). Seen: row 3 of the game's palette RAM with the first member chosen at full HP is row 7's with row 3's 9-12.
+- BG 1: each member's words, in tiles from its panel's place: the name at (6, 1) in font 0 (colours 15 and 14 of row
+  0), the gender sign 64 pixels on (bank 453, 27 male in colours 3 and 4, 28 female in 5 and 6); the level at (0, 4):
+  the level sign (`pl_font.narc` member 4's small tiles 11 and 12) at pixel (5, 2), the level in three left-aligned
+  small digits from 21; the HP at (7, 4): now right-aligned in three digits from pixel 4, the slash (tile 10) at 28,
+  the full HP from 36, all 2 down; the HP bar at (8, 3), 48 pixels at most, its rows 2 and 5 in colour 10 and 3-4 in 9
+  of the panel's row. CANCEL (bank 453, 1) centred in a window of 5 x 2 tiles at tile (26, 21).
+- BG 0: the field's message box frame (`MessageArt`) around a window of 20 x 2 tiles at tile (2, 21), 2 frame tiles
+  on its left and 3 on its right, with bank 453's 29, the prompt.
+
+`confirmed` by `menu_party.py`: from a save state on Route 201 with one level-6 Turtwig, the four layers rebuilt from
+the game's VRAM equal the engine's picture (`pt_menu --party 1`) in every pixel (49,152, 0 differ). Not compared: more
+than one member, another panel chosen, lower HP, a female or genderless member, an egg, a status (which replaces the
+level, the explainer says). Sprites are not drawn (O49): the Poké Ball and the member's icon at a panel's top left
+(`pl_poke_icon.narc`), the orange frame around the chosen panel, and the CANCEL button.
+
+In play, its keys are ours (the game's cursor is not read): Up and Left go back through the members and CANCEL, Down
+and Right on; B, or A on CANCEL, goes back to the field menu. A on a member does nothing yet. `field_menu_test` opens it
+from the field menu over Route 201 and finds the picture in place on a software device.
+
 ## Signboard
 
 Commands 54-57 ([game-scripts.md](../re/game-scripts.md), Signboards) build, open, close and remove a board in the
@@ -86,5 +117,5 @@ device with PlayDrawing and finds every opaque pixel of each picture in its plac
 
 ## Not done
 
-No sound for the YES/NO menu or the field menu: play plays none (O50). The party screen, the bag, the trainer card,
-saving and the options behind the field menu's entries are not started (O49).
+No sound for the YES/NO menu or the field menu: play plays none (O50). The party screen's sprites and its member
+menu, the bag, the trainer card, saving and the options are not done (O49).

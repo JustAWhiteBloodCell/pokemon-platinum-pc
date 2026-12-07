@@ -399,7 +399,7 @@ int main(int argc, char **argv) {
 		}
 		playerName.push_back(code);
 	}
-	auto menus = apps::FieldMenus::create(tree, std::move(playerName));
+	auto menus = apps::FieldMenus::create(tree, std::move(playerName), &battle->data());
 	if (!menus) {
 		return fail(menus.error().message);
 	}

@@ -8,11 +8,13 @@
 #include <span>
 #include <vector>
 
+#include "apps/party_screen.h"
 #include "apps/play.h"
 #include "formats/g2d.h"
 #include "formats/text.h"
 #include "fs/tree.h"
 #include "input/controls.h"
+#include "sim/battle.h"
 #include "render/renderer.h"
 #include "render/types.h"
 #include "script/state.h"
@@ -96,8 +98,10 @@ struct BoardArt {
 // them.
 class FieldMenus {
 public:
-	// `playerName` is the player's, in character codes, for the field menu's player entry.
-	[[nodiscard]] static rom::Result<FieldMenus> create(const fs::Tree &tree, std::vector<std::uint16_t> playerName = {});
+	// `playerName` is the player's, in character codes, for the field menu's player entry; `data`, the species for the
+	// party screen's gender signs, outlives this.
+	[[nodiscard]] static rom::Result<FieldMenus> create(const fs::Tree &tree, std::vector<std::uint16_t> playerName = {},
+														const sim::battle::Data *data = nullptr);
 	// Whether the board takes the message box's place: play then draws no box.
 	[[nodiscard]] static bool boardShown(const script::ScriptState &scripts, const MessageBox &box);
 	// The pictures to draw over the field, in order. Their textures are the renderer's, kept until the picture after
@@ -107,19 +111,22 @@ public:
 																			  const MessageBox &box);
 	// The field menu on X: one frame of the player's presses. Opens the menu on Menu when the field is still (no
 	// battle, script, message or motion), on the entry chosen last. Returns whether the menu has the frame, the field
-	// then waiting. Entries other than Exit say they are not there yet.
+	// then waiting. Pokémon opens the party screen; entries other than Exit say they are not there yet.
 	bool step(const Game &game, const input::Actions &pressed);
 	[[nodiscard]] const std::optional<FieldMenu> &menu() const { return open_; }
+	// The party screen's cursor while it is open: a member, or the member count for CANCEL.
+	[[nodiscard]] std::optional<std::uint8_t> party() const { return partyCursor_; }
 	void pictureEnded();
 	void forget();
 
 private:
 	FieldMenus(const fs::Tree &tree, formats::Font font, MenuArt menu, MenuArt list, BoardArt board, MessageArt text,
 			   std::vector<std::uint16_t> yes, std::vector<std::uint16_t> no, std::vector<formats::Message> entries,
-			   std::vector<std::uint16_t> playerName)
+			   std::vector<std::uint16_t> playerName, PartyArt partyArt, std::vector<formats::Message> species,
+			   const sim::battle::Data *data)
 		: tree_(&tree), font_(std::move(font)), menu_(std::move(menu)), list_(std::move(list)), board_(std::move(board)),
 		  text_(std::move(text)), yes_(std::move(yes)), no_(std::move(no)), entries_(std::move(entries)),
-		  playerName_(std::move(playerName)) {}
+		  playerName_(std::move(playerName)), partyArt_(std::move(partyArt)), species_(std::move(species)), data_(data) {}
 	rom::Result<render::Picture> boardOf(const script::Board &board, const MessageBox &box);
 	rom::Result<void> keep(render::Renderer &renderer, std::shared_ptr<const render::Texture> &texture,
 						   const render::Picture &picture);
@@ -135,6 +142,13 @@ private:
 	std::optional<FieldMenu> open_;
 	FieldEntry last_ = FieldEntry::Pokemon;  // the entry chosen last, where the cursor starts
 	std::optional<FieldMenu> menuDrawn_;
+	PartyArt partyArt_;
+	std::vector<formats::Message> species_;  // bank 412, the species' names
+	const sim::battle::Data *data_;
+	std::optional<std::uint8_t> partyCursor_;
+	std::vector<std::optional<PartyMemberShown>> members_;  // the party as the last step saw it
+	std::optional<std::pair<std::uint8_t, std::vector<std::optional<PartyMemberShown>>>> partyDrawn_;
+	std::shared_ptr<const render::Texture> partyTexture_;
 	std::shared_ptr<const render::Texture> menuTexture_, noticeTexture_;
 	std::optional<std::uint8_t> yesNoDrawn_;
 	std::optional<std::pair<script::Board, MessageBox>> boardDrawn_;

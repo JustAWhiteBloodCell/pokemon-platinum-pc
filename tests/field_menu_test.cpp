@@ -242,6 +242,31 @@ void drawnInPlay(const rom::Image &image) {
 	PT_CHECK(withName->step(**game, press(Action::Confirm)) && withName->menu()->notice);
 	shown = withName->overlays(*renderer, {}, {});
 	PT_CHECK(shown && shown->size() == 2 && (*shown)[1].at == (std::array<float, 2>{0, 144}));
+	// Pokémon opens the party screen over the whole screen, the first member chosen; CANCEL goes back to the menu.
+	PT_CHECK(withName->step(**game, press(Action::Up)) && withName->menu()->cursor == 0);
+	PT_CHECK(withName->step(**game, press(Action::Confirm)) && withName->party() == 0 && !withName->menu()->notice);
+	shown = withName->overlays(*renderer, {}, {});
+	PT_CHECK(shown && shown->size() == 1 && (*shown)[0].size == (std::array<float, 2>{256, 192}));
+	auto partyArt = apps::readPartyArt(tree);
+	auto names = banks->member(412);
+	auto species = names ? formats::readBank(*names, font->glyphs.size()) : std::unexpected(names.error());
+	PT_CHECK(partyArt && species && species->size() > 387);
+	if (shown && shown->size() == 1 && partyArt && species && species->size() > 387) {
+		std::vector<std::uint16_t> turtwig;
+		for (const formats::Token &t : (*species)[387].tokens) {
+			if (t.kind == formats::Token::Kind::Character) {
+				turtwig.push_back(t.code);
+			}
+		}
+		const std::vector<std::optional<apps::PartyMemberShown>> members{apps::PartyMemberShown{turtwig, std::nullopt, 5, 20, 20}};
+		scene = (*drawing)->at((*game)->state(), 4.0f / 3, {}, *shown);
+		drawn = scene ? renderer->render(*scene) : std::unexpected(render::Error{scene.error().message});
+		PT_CHECK(drawn && differing(*drawn, apps::partyPicture(*partyArt, members, 0), {0, 0}) == 0);
+	}
+	PT_CHECK(withName->step(**game, press(Action::Down)) && withName->party() == 1);  // CANCEL, after the one member
+	PT_CHECK(withName->step(**game, press(Action::Confirm)) && !withName->party() && withName->menu());
+	PT_CHECK(withName->step(**game, press(Action::Confirm)) && withName->party() == 0);
+	PT_CHECK(withName->step(**game, press(Action::Cancel)) && !withName->party() && withName->menu());
 	PT_CHECK(withName->step(**game, press(Action::Cancel)) && !withName->menu());
 	withName->forget();
 }

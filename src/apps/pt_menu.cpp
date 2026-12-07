@@ -2,14 +2,16 @@
 // magenta where it is clear.
 //
 // usage: pt_menu [--rom ROM] --picture OUT.ppm (--yes-no CURSOR | --board STYLE,PICTURE [--message BANK,ENTRY] |
-//                --field CURSOR [--name NAME]) [--font N]
+//                --field CURSOR [--name NAME] | --party COUNT) [--font N]
 //   --rom      the player's ROM; PT_ROM by default
 //   --yes-no   the YES/NO menu of command 62, its cursor on YES (0) or NO (1): 64 x 48, drawn at (192, 96)
 //   --board    a signboard of commands 54-57: 256 x 48, drawn at (0, 144); with --message, the first page of that
 //              message of pl_msg.narc on it, else no text
 //   --field    the field menu on X with Pokémon, Bag, the player, Save, Options and Exit, the cursor on that row:
 //              104 x 160, drawn at (152, 0); NAME, in capitals A-Z, is the player's
+//   --party    the party screen's background, layers 3 and 2, with COUNT members at full HP: 256 x 192 at (0, 0)
 //   --font     the member of graphic/pl_font.narc to write with; 0 by default
+#include <algorithm>
 #include <array>
 #include <cstdio>
 #include <cstdlib>
@@ -20,6 +22,7 @@
 #include <vector>
 
 #include "apps/field_menu.h"
+#include "apps/party_screen.h"
 
 using namespace pt;
 
@@ -40,12 +43,23 @@ std::vector<std::uint16_t> charactersOf(const formats::Message &message) {
 	return out;
 }
 
+// As a PPM, magenta where clear.
+int writePicture(const render::Picture &drawn, const std::string &path) {
+	std::ofstream out(path, std::ios::binary);
+	out << "P6\n" << drawn.extent.width << " " << drawn.extent.height << "\n255\n";
+	for (std::size_t k = 0; k < drawn.rgba.size(); k += 4) {
+		const char magenta[3] = {'\xff', 0, '\xff'};
+		out.write(drawn.rgba[k + 3] == 0 ? magenta : reinterpret_cast<const char *>(&drawn.rgba[k]), 3);
+	}
+	return out ? 0 : fail("cannot write " + path);
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
 	std::string romPath = std::getenv("PT_ROM") != nullptr ? std::getenv("PT_ROM") : "";
 	std::string picture;
-	std::optional<std::uint8_t> yesNo, field;
+	std::optional<std::uint8_t> yesNo, field, party;
 	std::string name;
 	std::uint16_t fontMember = 0;
 	std::optional<std::array<std::uint16_t, 2>> board, message;
@@ -68,6 +82,8 @@ int main(int argc, char **argv) {
 			message = pair(value);
 		} else if (arg == "--field") {
 			field = static_cast<std::uint8_t>(std::atoi(value.c_str()));
+		} else if (arg == "--party") {
+			party = static_cast<std::uint8_t>(std::min(6, std::max(0, std::atoi(value.c_str()))));
 		} else if (arg == "--name") {
 			name = value;
 		} else if (arg == "--font") {
@@ -78,8 +94,10 @@ int main(int argc, char **argv) {
 			return fail("unknown option " + std::string(arg));
 		}
 	}
-	if (romPath.empty() || picture.empty() || int{yesNo.has_value()} + int{board.has_value()} + int{field.has_value()} != 1) {
-		return fail("give --rom ROM (or PT_ROM), --picture OUT.ppm and one of --yes-no CURSOR, --board STYLE,PICTURE or --field CURSOR");
+	if (romPath.empty() || picture.empty() ||
+		int{yesNo.has_value()} + int{board.has_value()} + int{field.has_value()} + int{party.has_value()} != 1) {
+		return fail("give --rom ROM (or PT_ROM), --picture OUT.ppm and one of --yes-no CURSOR, --board STYLE,PICTURE, "
+					"--field CURSOR or --party COUNT");
 	}
 	auto image = rom::Image::load(romPath);
 	if (!image) {
@@ -93,6 +111,23 @@ int main(int argc, char **argv) {
 	auto bankFile = banks ? banks->member(message ? (*message)[0] : field ? apps::kFieldMenuBank : apps::kYesNoBank) : std::unexpected(banks.error());
 	auto bank = font && bankFile ? formats::readBank(*bankFile, font->glyphs.size())
 								 : std::unexpected(font ? bankFile.error() : font.error());
+	if (party) {
+		auto art = apps::readPartyArt(tree);
+		if (!art) {
+			return fail(art.error().message);
+		}
+		// The harness's party: one level-6 Turtwig at full HP, its name in the ROM's species names.
+		std::vector<std::optional<apps::PartyMemberShown>> members(6);
+		auto names = banks->member(412);
+		auto species = names && font ? formats::readBank(*names, font->glyphs.size()) : std::unexpected(rom::Error{"no names"});
+		if (!species || species->size() <= 387) {
+			return fail("the species names, bank 412");
+		}
+		for (std::size_t n = 0; n < *party; ++n) {
+			members[n] = apps::PartyMemberShown{charactersOf((*species)[387]), false, 6, 23, 23};
+		}
+		return writePicture(apps::partyPicture(*art, members, 0), picture);
+	}
 	auto art = apps::readMenuArt(tree, field ? apps::MenuStyle::List : apps::MenuStyle::Plain);
 	if (!bank || !art) {
 		return fail(!bank ? bank.error().message : art.error().message);
@@ -147,11 +182,5 @@ int main(int argc, char **argv) {
 		drawn = apps::yesNoPicture(*art, *font, charactersOf((*bank)[apps::kYesEntry]), charactersOf((*bank)[apps::kNoEntry]),
 								   *yesNo);
 	}
-	std::ofstream out(picture, std::ios::binary);
-	out << "P6\n" << drawn.extent.width << " " << drawn.extent.height << "\n255\n";
-	for (std::size_t k = 0; k < drawn.rgba.size(); k += 4) {
-		const char magenta[3] = {'\xff', 0, '\xff'};
-		out.write(drawn.rgba[k + 3] == 0 ? magenta : reinterpret_cast<const char *>(&drawn.rgba[k]), 3);
-	}
-	return out ? 0 : fail("cannot write " + picture);
+	return writePicture(drawn, picture);
 }
