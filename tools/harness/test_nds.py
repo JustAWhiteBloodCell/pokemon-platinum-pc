@@ -17,7 +17,7 @@ class KeymaskTest(unittest.TestCase):
 	def test_bits(self):
 		self.assertEqual(nds.keymask(), 0)
 		self.assertEqual(nds.keymask("a"), 1)
-		self.assertEqual(nds.keymask("start", "down", "y"), (1 << 2) | (1 << 7) | (1 << 11))
+		self.assertEqual(nds.keymask("start", "down", "y"), (1 << 3) | (1 << 7) | (1 << 11))
 
 	def test_unknown_key(self):
 		with self.assertRaises(ValueError):

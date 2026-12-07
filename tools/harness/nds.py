@@ -20,7 +20,7 @@ LIB = ROOT / ".harness/desmume/build/libdesmume.so"
 BATTERY = ROOT / ".harness/battery"
 
 # Bit positions in the keypad word the library takes.
-KEYS = {"a": 0, "b": 1, "start": 2, "select": 3, "right": 4, "left": 5, "up": 6, "down": 7,
+KEYS = {"a": 0, "b": 1, "select": 2, "start": 3, "right": 4, "left": 5, "up": 6, "down": 7,
         "r": 8, "l": 9, "x": 10, "y": 11}
 SCREEN_W, SCREEN_H = 256, 192
 # The fixed real-time clock every run starts from, unless a run asks for another.
