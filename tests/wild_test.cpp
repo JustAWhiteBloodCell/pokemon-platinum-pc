@@ -54,7 +54,12 @@ wild::World world() {
 	d.species[1].types = {1, 1};
 	d.species[2].baseStats = {20, 20, 20, 20, 20, 20};
 	d.species[2].types = {0, 0};
+	d.species[2].experienceYield = 50;
 	d.learnsets[2] = {{1, 33}};
+	formats::ExperienceTable table{};
+	for (std::size_t l = 2; l <= 100; ++l)
+		table[l] = static_cast<std::uint32_t>(1000 * l);
+	d.growth = {table};
 	return w;
 }
 
@@ -177,6 +182,8 @@ void turnsAndReturn() {
 
 	const int turns = fight(s, w);
 	PT_CHECK(!s.battle && s.last == wild::Outcome::Won);
+	// The win's experience (battle::gain) goes to the fighter's party entry.
+	PT_CHECK(s.party[0].experience == before.party[0].experience + 50u * before.battle->battlers[1].level / 7);
 	PT_CHECK(s.party[0].pp[0] == 30 - turns && s.party[0].hp <= 60 && s.party[0].stages == before.party[0].stages);
 	PT_CHECK(!wild::choose(s, w, {}));  // no battle on
 

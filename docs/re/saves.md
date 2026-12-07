@@ -99,6 +99,12 @@ checksum and the CRC, boots, and starts a wild battle: in all 24 runs the player
 and 110 and PP 35 and 40. A control that kept index 20's layout under index 5 gave species 33 and move 299. Which of
 C and D is which is only `likely`, from that one layout: no run reads them.
 
+**Experience and effort** (`confirmed`). Section A holds the total experience (u32 at +0x08) and six effort values
+(u8 at +0x10, in the IVs' order: HP, attack, defence, speed, special attack, special defence). The party entry in RAM
+has the save's layout and encryption; after a win its +0x08 rose by the gain battle.md (Experience) predicts, and
++0x10-0x15 by the foe's effort yield; values written there before a battle (experience 235 and 200, effort values
+100-200) gave the predicted level-ups and stats.
+
 ## Proof by the game
 
 `tools/harness/save_edit.py` writes fields of a block and fixes its CRC; `tools/harness/save_boot.py` boots with a

@@ -50,6 +50,11 @@ struct PartyMember {
 	// Section 0-3 (A-D): where it is stored, by ((personality >> 13) & 31) mod 24 (docs/re/saves.md).
 	const std::array<std::uint8_t, 32> &section(std::size_t which) const;
 	std::uint16_t species() const { return word(section(0), 0); }
+	// Total experience (A +0x08) and effort values (A +0x10, six bytes in the IVs' stat order): saves.md.
+	std::uint32_t experience() const {
+		return static_cast<std::uint32_t>(word(section(0), 8)) | static_cast<std::uint32_t>(word(section(0), 10)) << 16;
+	}
+	std::uint8_t effort(std::size_t stat) const { return section(0)[0x10 + stat]; }
 	std::uint16_t move(std::size_t slot) const { return word(section(1), 2 * slot); }
 	std::uint8_t pp(std::size_t slot) const { return section(1)[8 + slot]; }
 	// The IVs, 5 bits each from bit 0: HP, attack, defence, speed, special attack, special defence (B +0x10, the

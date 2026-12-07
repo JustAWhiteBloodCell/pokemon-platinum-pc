@@ -38,6 +38,8 @@ struct Battler {
 	std::uint32_t ivs = 0;          // battler +0x14: HP, attack, defence, speed, special attack, special defence, 5 bits each
 	std::uint16_t item = 0;         // held; a turn with one is refused
 	std::uint8_t ability = 0;       // battler +0x27
+	std::uint32_t experience = 0;   // the party entry's total (battle.md, Experience); 0 for a foe
+	std::array<std::uint8_t, 6> effort{};  // effort values, in the IVs' stat order
 	bool operator==(const Battler &) const = default;
 };
 
@@ -75,9 +77,17 @@ struct Action {
 	bool operator==(const Action &) const = default;
 };
 
+// What beating `foe` gave `winner`: experience and the levels it rose to, with the moves learnt on the way.
+struct Gain {
+	std::uint32_t experience = 0;
+	std::uint8_t levels = 0;
+	std::vector<std::uint16_t> learnt;
+	bool operator==(const Gain &) const = default;
+};
 struct Turn {
 	std::uint8_t enemyChoice = 0;  // the AI's slot, before any force
 	std::vector<Action> actions;
+	std::optional<Gain> gain{};  // set by sim::wild when the player's side wins
 };
 
 // The ROM's data a battle reads: move records by id and the type table (moves.md).
@@ -89,6 +99,7 @@ struct Data {
 	std::vector<formats::trainer::Trainer> trainers;               // by trainer number
 	std::vector<std::vector<formats::trainer::Member>> parties;    // the same
 	std::vector<std::uint8_t> classGenders;  // by trainer class: 1 female (trainers.md, Building a trainer's Pokémon)
+	std::vector<formats::ExperienceTable> growth;  // by growth rate (species.md, Experience tables)
 };
 // The table of trainer classes' genders in the ARM9 code, one byte a class.
 inline constexpr std::uint32_t classGendersAddress = 0x020F0714;
@@ -119,6 +130,12 @@ inline constexpr std::uint32_t classGendersAddress = 0x020F0714;
 // fails as battle.md, Running, says; a failed run gives the enemy its move. Refused: running from a trainer.
 [[nodiscard]] Result<Turn> step(BattleState &state, const TurnInput &input, const Data &data);
 
+// Experience, effort values and level-ups for the side that beat `foe` (battle.md, Experience): the foe's yield ×
+// its level / 7, then × 3 / 2 in a trainer battle; the foe's effort yield while the total stays within 510; for each
+// level reached, stats again from base stats, IVs, effort values and nature, HP up by as much as its maximum, and the
+// moves learnt at that level into empty slots. Refused: a species or growth rate the data does not have.
+[[nodiscard]] Result<Gain> gain(Battler &winner, const Battler &foe, Kind kind, const Data &data);
+
 // The damage formula (battle.md, "Damage"), stages applied to the stats first. `random` is 85-100.
 [[nodiscard]] Result<std::uint16_t> damage(const Battler &attacker, const Battler &defender,
                                            const formats::move::Move &move, const formats::move::TypeTable &types,
@@ -131,7 +148,7 @@ inline constexpr std::uint32_t classGendersAddress = 0x020F0714;
                                 bool criticals);
 // One battler as bytes, as the battle state keeps it, for a party kept beside a battle; no version or checksum of its
 // own. loadBattler reads at `at` and moves it past.
-inline constexpr std::size_t battlerBytes = 2 + 2 + 1 + 10 + 4 + 8 + 4 + 8 + 4 + 4 + 2 + 1;
+inline constexpr std::size_t battlerBytes = 2 + 2 + 1 + 10 + 4 + 8 + 4 + 8 + 4 + 4 + 2 + 1 + 4 + 6;
 void saveBattler(std::vector<std::uint8_t> &out, const Battler &battler);
 [[nodiscard]] Result<Battler> loadBattler(std::span<const std::uint8_t> bytes, std::size_t &at);
 // Versioned and checksummed; another version, or a damaged state, is refused whole.

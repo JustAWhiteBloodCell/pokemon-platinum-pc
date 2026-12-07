@@ -354,6 +354,134 @@ void running() {
 	PT_CHECK(!step(trainer, {.run = true}, d));
 }
 
+// Experience from synthetic data (battle.md, Experience): yield × level / 7, × 3 / 2 for a trainer's, rounded down
+// at each step; effort values within a total of 510; a level-up's stats, HP and moves.
+void experience() {
+	Data d = data();
+	d.species.resize(3);
+	d.learnsets.resize(3);
+	d.species[1].baseStats = {50, 50, 50, 50, 50, 50};
+	d.species[1].growthRate = 0;
+	d.species[2].experienceYield = 65;
+	d.species[2].effortYield = 2 << 6 | 1;  // speed 2, HP 1
+	d.learnsets[1] = {{5, 10}, {7, 43}, {7, 45}};
+	formats::ExperienceTable table{};
+	for (std::size_t l = 2; l <= 100; ++l)
+		table[l] = static_cast<std::uint32_t>(l * l * l);
+	d.growth = {table};
+	Battler me;
+	me.species = 1;
+	me.level = 4;
+	me.experience = 64;
+	me.moves = {33, 0, 0, 0};
+	me.pp = {35, 0, 0, 0};
+	me.personality = 0;  // nature 0: no change
+	me.maxHp = me.hp = 20;
+	Battler foe;
+	foe.species = 2;
+	foe.level = 3;
+	Battler w = me;
+	auto g = gain(w, foe, Kind::Wild, d);
+	PT_CHECK(g && g->experience == 27 && g->levels == 0 && w.experience == 91 && w.level == 4 && w.hp == 20);
+	PT_CHECK(w.effort == (std::array<std::uint8_t, 6>{1, 0, 0, 2, 0, 0}));
+	Battler t = me;
+	g = gain(t, foe, Kind::Trainer, d);
+	PT_CHECK(g && g->experience == 40 && t.experience == 104);  // 27 × 3 / 2, not 65 × 3 × 1.5 / 7 = 41
+	// Up two levels: stats again at 6, HP up by the maximum's rise, 10 learnt at 5, 43 and 45 at 7 not reached.
+	Battler up = me;
+	up.hp = 7;
+	foe.level = 20;
+	g = gain(up, foe, Kind::Wild, d);
+	Battler want = me;
+	want.level = 6;
+	want.effort = {1, 0, 0, 2, 0, 0};
+	PT_CHECK(g && g->experience == 185 && g->levels == 2 && up.level == 6 && up.experience == 249);
+	PT_CHECK(up.maxHp == (100 + 0) * 6 / 100 + 6 + 10 && up.attack == 100 * 6 / 100 + 5 && up.hp == 7 + up.maxHp - 20);
+	PT_CHECK(g && g->learnt == std::vector<std::uint16_t>{10} && up.moves[1] == 10 && up.pp[1] == d.moves[10].pp);
+	// A full move set keeps its four; the total of 510 effort values holds.
+	Battler full = me;
+	full.level = 6;
+	full.experience = 300;
+	full.moves = {33, 10, 52, 98};
+	full.effort = {255, 254, 0, 0, 0, 0};
+	foe.level = 30;
+	g = gain(full, foe, Kind::Wild, d);
+	PT_CHECK(g && full.level == 8 && g->learnt.empty() && full.moves == (std::array<std::uint16_t, 4>{33, 10, 52, 98}));
+	PT_CHECK(full.effort == (std::array<std::uint8_t, 6>{255, 254, 0, 1, 0, 0}));
+	foe.species = 9;
+	PT_CHECK(!gain(full, foe, Kind::Wild, d));
+}
+
+// The game's experience (battle.md, Experience): the player's Turtwig of wild-jit.dst and battle-jit.dst, as the harness
+// saw it after each win.
+void gamesExperience() {
+	const char *rom = std::getenv("PT_ROM");
+	if (rom == nullptr)
+		return;
+	auto image = rom::Image::load(rom);
+	auto d = image ? readData(*image) : Result<Data>(std::unexpected(image.error()));
+	PT_CHECK(d.has_value());
+	if (!d)
+		return;
+	auto turtwig = [&](std::uint32_t experience, std::uint8_t level, std::array<std::uint8_t, 6> effort) {
+		Battler b;
+		b.species = 387;
+		b.level = level;
+		b.ivs = 0x331CA991;
+		b.personality = 0x8F5A81AF;
+		b.experience = experience;
+		b.effort = effort;
+		b.moves = {33, 110, 0, 0};
+		b.pp = {34, 40, 0, 0};
+		return b;
+	};
+	auto foe = [](std::uint16_t species, std::uint8_t level) {
+		Battler b;
+		b.species = species;
+		b.level = level;
+		return b;
+	};
+	struct Case {
+		Battler before, foe;
+		Kind kind;
+		std::uint32_t experience;
+		std::uint8_t level;
+		std::array<std::uint16_t, 6> stats;  // HP, attack, defence, speed, special attack, special defence
+		std::array<std::uint8_t, 6> effort;
+		std::uint16_t hpBefore, hpAfter;
+		std::uint16_t learnt;
+	};
+	const std::array<std::uint8_t, 6> speed1{0, 0, 0, 1, 0, 0}, speed2{0, 0, 0, 2, 0, 0}, many{100, 101, 102, 200, 104, 105};
+	const std::vector<Case> cases{
+		{turtwig(204, 6, speed1), foe(396, 3), Kind::Wild, 228, 6, {23, 14, 13, 9, 11, 13}, speed2, 23, 23, 0},
+		{turtwig(204, 6, speed1), foe(396, 5), Kind::Wild, 244, 7, {25, 16, 14, 9, 12, 14}, speed2, 23, 25, 0},
+		{turtwig(204, 6, speed1), foe(396, 10), Kind::Wild, 284, 7, {25, 16, 14, 9, 12, 14}, speed2, 10, 12, 0},
+		{turtwig(200, 6, speed1), foe(396, 40), Kind::Wild, 520, 9, {30, 19, 17, 10, 14, 17}, speed2, 23, 30, 71},
+		{turtwig(204, 6, many), foe(396, 10), Kind::Wild, 284, 7, {27, 18, 16, 12, 14, 16}, many, 23, 27, 0},
+		{turtwig(135, 5, {}), foe(390, 5), Kind::Trainer, 204, 6, {23, 14, 13, 9, 11, 13}, speed1, 21, 23, 0},
+		{turtwig(135, 5, {}), foe(390, 3), Kind::Trainer, 175, 5, {21, 13, 11, 8, 10, 11}, speed1, 21, 21, 0},
+		{turtwig(135, 5, {}), foe(390, 6), Kind::Trainer, 217, 6, {23, 14, 13, 9, 11, 13}, speed1, 21, 23, 0},
+	};
+	int same = 0;
+	for (const Case &c : cases) {
+		Battler b = c.before;
+		b.maxHp = static_cast<std::uint16_t>(c.level == b.level ? c.stats[0] : (c.before.level == 5 ? 21 : 23));
+		b.hp = c.hpBefore;
+		auto g = gain(b, c.foe, c.kind, *d);
+		const bool ok = g && b.experience == c.experience && b.level == c.level && b.effort == c.effort &&
+		                (b.level == c.before.level ||
+		                 (b.maxHp == c.stats[0] && b.attack == c.stats[1] && b.defence == c.stats[2] &&
+		                  b.speed == c.stats[3] && b.spAttack == c.stats[4] && b.spDefence == c.stats[5])) &&
+		                b.hp == c.hpAfter && (c.learnt == 0 ? g->learnt.empty() : g->learnt == std::vector{c.learnt});
+		same += ok;
+		if (!ok)
+			std::printf("battle_test: experience from %u to %u (game %u), level %u (game %u), hp %u (game %u)\n",
+			            c.before.experience, b.experience, c.experience, b.level, c.level, b.hp, c.hpAfter);
+	}
+	PT_CHECK(same == static_cast<int>(cases.size()));
+	std::printf("battle_test: the game's experience: %d of %zu wins the same\n", same, cases.size());
+}
+
 void wildBuild() {
 	Data d = data();
 	d.species.resize(3);
@@ -692,6 +820,8 @@ int main() {
 	choices();
 	turns();
 	running();
+	experience();
+	gamesExperience();
 	wildBuild();
 	saveAndLoad();
 	gamesTurns();

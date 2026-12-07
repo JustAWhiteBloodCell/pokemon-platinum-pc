@@ -679,6 +679,10 @@ rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options)
 		}
 		b.personality = m.personality;
 		b.ivs = m.ivs();
+		b.experience = m.experience();
+		for (std::size_t i = 0; i < 6; ++i) {
+			b.effort[i] = m.effort(i);
+		}
 		if (b.hp > b.maxHp) {
 			return std::unexpected(Error{"the save's party has a Pokémon with more HP than its maximum"});
 		}

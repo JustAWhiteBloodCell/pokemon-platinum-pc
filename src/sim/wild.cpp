@@ -26,7 +26,7 @@ std::optional<std::uint8_t> lead(const State &state) {
 }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'W', 'S'};
-constexpr std::uint32_t kVersion = 3;
+constexpr std::uint32_t kVersion = 4;
 
 void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes) {
 	for (int i = 0; i < bytes; ++i) {
@@ -240,6 +240,11 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 		if (next.trainer != 0 && world.battle.parties[next.trainer].size() > 1) {
 			return fail(std::format("wild: trainer {} has another Pokémon; switching is not played (O44)", next.trainer));
 		}
+		auto gained = battle::gain(entry, b.battlers[1], b.kind, world.battle);
+		if (!gained) {
+			return std::unexpected(gained.error());
+		}
+		turn->gain = std::move(*gained);
 		next.last = Outcome::Won;
 	}
 	next.battle.reset();

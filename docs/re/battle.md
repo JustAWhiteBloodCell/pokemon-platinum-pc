@@ -357,6 +357,31 @@ is not tried.
 is odd, else the first: `confirmed` for wild Pokémon by the wild record below (battler +0x27 compared in all 300);
 the engine gives the player's party the same rule, `likely` (the save's own ability byte is not read).
 
+## Experience
+
+When the player's side beats a Pokémon, the fighter gains, in this order (`confirmed`, 8 wins in the harness, the
+player's Turtwig of `wild-jit.dst` and `battle-jit.dst`; scratch scripts in `.harness/work/`, not kept):
+
+- **Experience**: the foe species' experience yield (species.md, +0x09) × the foe's level / 7, rounded down; in a
+  trainer battle that × 3 / 2, rounded down again. Starly (yield 56) at levels 3, 5, 7, 10 and 40 (written at battler
+  +0x34) gave 24, 40, 56, 80 and 320; Chimchar (65) in the trainer battle at levels 3, 5 and 6 gave 40, 69 and 82
+  (65 × 3 × 1.5 / 7 would give 41 at level 3). The experience is that of the species the battle was built with: a
+  species id written at battler +0x00 changed the effort values but not the experience.
+- **Effort values**: the foe's effort yield (species.md, +0x0A, two bits a stat) added to the entry's (saves.md);
+  with a total of 510 (100, 101, 102, 200, 104, 105 or 255, 255, 0, 0, 0, 0 or 200, 200, 110, 0, 0, 0) nothing is
+  added. What happens when the yield would cross 510, or one stat 255, is not seen: the engine adds up to the total
+  and caps each at 255 (`guess`).
+- **Level-up**: while the total reaches the next level's in the species' growth table (species.md, Experience
+  tables), the level rises; the stats are worked out again as in The wild Pokémon with each stat's effort value / 4
+  added to 2 × base + IV, and HP rises by as much as its maximum did (10 of 23 became 12 of 25). At each level
+  reached, a move the learnset gives at that level goes into an empty slot with full PP (Absorb, 71, at level 9).
+
+`battle::gain` plays this; `sim::wild` calls it when the player wins and gives the result in `Turn::gain`.
+`tests/battle_test.cpp` replays the 8 wins from the ROM's data (`PT_ROM`): **8 of 8 the same** experience, level,
+stats, HP, effort values and learnt move. Not played (O44): a move learnt with four already known (the game asks
+which to forget; the engine keeps the four), evolution after the battle, experience shared among several Pokémon,
+items that change it, and traded Pokémon's bonus.
+
 ## The engine's turn
 
 `src/sim/battle.cpp` plays a single battle a turn at a time from the rules on this page: the enemy's choice (wild, and
