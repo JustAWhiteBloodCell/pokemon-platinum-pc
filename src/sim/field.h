@@ -153,8 +153,9 @@ public:
 	// Returns whether a talk started.
 	Result<bool> talk(FieldState &state, script::ScriptState &scripts, const script::Files &files);
 	// After the scripts' frame: makes what they asked of the field (104: the person talked to turns to face the
-	// player; 523: the person talked to gets movement code 14 + facing; 94: movement lists, played a frame a call,
-	// each taking one off `scripts.moving` when done) and forgets the talk once no script runs.
+	// player; 523: the person talked to gets movement code 14 + facing; 58, 59: the player turns; 94: movement
+	// lists, played a frame a call, each taking one off `scripts.moving` when done) and forgets the talk once no
+	// script runs.
 	void follow(FieldState &state, script::ScriptState &scripts) const;
 
 	// The functions rules call, by these names.

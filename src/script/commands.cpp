@@ -33,7 +33,7 @@ inline constexpr std::uint16_t trainerMusic = 234, canFightDouble = 238;
 inline constexpr std::uint16_t trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672;
 inline constexpr std::uint16_t notLost = 236, notWonOrRan = 237;
 inline constexpr std::uint16_t settleTalker = 523;
-inline constexpr std::uint16_t showBoard = 54, boardRequest = 56, waitBoard = 57;
+inline constexpr std::uint16_t showBoard = 54, boardRequest = 56, waitBoard = 57, boardPage = 58, leaveSign = 59;
 inline constexpr std::uint16_t openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232;
 inline constexpr std::uint16_t move = 94;
 inline constexpr std::uint16_t waitMoves = 95;
@@ -481,6 +481,37 @@ Commands Commands::engine() {
 		m.context().until = Until::Board;
 		return Flow::Yield;
 	});
+	// 58, 59: wait for the player to read on or leave the sign; the runner writes the answer.
+	const auto waitSign = [](std::uint16_t command, Until until) {
+		return [command, until](Machine &m) -> Result<Flow> {
+			std::optional<std::uint8_t> index;
+			if (until == Until::Page) {
+				auto i = m.u8();
+				if (!i) {
+					return std::unexpected(i.error());
+				}
+				index = *i;
+			}
+			auto answer = m.u16();
+			if (!answer) {
+				return std::unexpected(answer.error());
+			}
+			if (auto known = variable(m.state(), *answer); !known) {
+				return fail(std::format("{}: {}", command, known.error().message));
+			}
+			if (index) {
+				if (!m.state().board) {
+					return fail("58: there is no signboard");
+				}
+				m.state().message = Message{m.context().messages, *index};
+			}
+			m.context().answer = *answer;
+			m.context().until = until;
+			return Flow::Yield;
+		};
+	};
+	c.set(id::boardPage, waitSign(58, Until::Page));
+	c.set(id::leaveSign, waitSign(59, Until::Leave));
 	c.set(id::openWindow, [](Machine &m) -> Result<Flow> {
 		m.state().windowOpen = true;
 		return Flow::Continue;

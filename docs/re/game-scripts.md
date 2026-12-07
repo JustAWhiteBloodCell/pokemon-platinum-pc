@@ -214,9 +214,10 @@ pointer, `likely`, not run).
 `tests/gamescript_test.cpp` builds files in the test. With `PT_ROM` set, it also walks every command file of the ROM.
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
-Variables and flags, and 20, 21, 44, 49, 52, 76, 94, 95, 96, 97, 104, 205, 206, 51, 54, 56, 57, 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 523, 672 and 685. Run from a fresh state,
-with each movement counted done at once, each battle won at once and no Pokémon in the party, of the 4,079 entries of the ROM's command files
-1,736 end, 1,896 stop at a command with no meaning yet (178 different commands), 1 at a 56 with no board, 394 at a
+Variables and flags, and 20, 21, 44, 49, 52, 76, 94, 95, 96, 97, 104, 205, 206, 51, 54, 56, 57, 58, 59, 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 523, 672 and 685. Run from a fresh state,
+with each movement counted done at once, each battle won at once, A pressed each step and no Pokémon in the party, of
+the 4,079 entries of the ROM's command files 1,885 end, 1,747 stop at a command with no meaning yet (177 different
+commands), 1 at a 56 with no board, 394 at a
 230 whose trainer has no line of that kind (the pass starts the trainers' shared routine with every trainer's number;
 trainers without such a line have scripts of their own, `guess`), 47 at a return with no call (which the game does
 not check), 3 at movement actions 74 and 71, 1 at a 94 on object 0xF2, and 1 at a 233 whose number names a trainer
@@ -225,7 +226,6 @@ past the archive (event number 3927). The commands that stop the most entries:
 | Command | Entries stopped |
 |---|---|
 | 75 | 670 |
-| 59 | 149 |
 | 62 | 83 |
 | 105 | 66 |
 | 188 | 51 |
@@ -234,8 +234,9 @@ past the archive (event number 3927). The commands that stop the most entries:
 | 125 | 35 |
 | 126 | 34 |
 | 568 | 33 |
+| 55 | 25 |
 
-59 comes after 57 in the signs' scripts. 75 is confirmed but waits on a sound's length, which the simulation does not
+75 is confirmed but waits on a sound's length, which the simulation does not
 have yet (O34).
 
 `script_test` prints the full list.
@@ -374,7 +375,22 @@ read each frame):
 | 57 | none | Waits until the request is served. Marked served as 57 starts, the script goes on in the same frame; kept posted, it does not go on in 80 frames. After a serve the script goes on 4 frames later |
 
 The ROM uses the styles 0-2 and the requests 2-4. What the picture shows (0, the explainer says, is the person's
-own) and how the board looks are not read here. 55 (26 uses) and 58-60, which follow 57, are not run.
+own) and how the board looks are not read here. 55 (26 uses) and 60 are not run.
+
+**Commands 58 and 59** (`confirmed` by `script_commands.py`: a sign built and opened with 54, 56 3 and 57, then 59 or
+58 writing a saved variable, then a cry, after the mother's 73; a key held for 2 frames during the wait):
+
+| Id | Operands | Does |
+|---|---|---|
+| 59 | u16 variable | Waits until the player leaves the sign. A or B give 0. A direction turns the player that way (facing 0 up, 1 down, 2 left, 3 right) and gives 0; down and left together turn down. X gives 1 and leaves the facing as it was. With no key, the script is still waiting 300 frames later |
+| 58 | u8 message, u16 variable | Shows the message on the board and waits: 2 once the page is out, or before that a direction (0, with the turn) or X (1). A and B do not end it; they only drive the text. Her message 11 gives 2 four frames after 58 starts; her message 3 stops for a press of its own, and gives 2 only after A is pressed at it |
+
+In each case the cry comes 2 frames after the key goes down, and the board's bytes +0x10-0x13 are as they were when
+the wait started: the board stays open, and a later 56 closes it. Which direction wins over which beyond down over left,
+and that the key word read is the keys newly pressed this frame (at 0x021BF67C +0x48), are the explainer's reading
+(`likely`: up, down, left, right in that order). The engine's runner ends the wait in the step whose input has the key.
+The explainer reads 60 (no operands, goes on) as asking the field menu to open once the script ends, which the scripts
+run after an answer of 1 (`guess`; O49).
 
 **Command 523** (`confirmed` by `script_commands.py`: 523 and then a cry after the mother's 73): no operands. The
 person the event's environment points to at +0x2C (the person talked to; her record here) gets the movement code 14 +

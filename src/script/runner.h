@@ -27,6 +27,11 @@ using TrainerText = std::function<std::optional<std::uint16_t>(std::uint16_t tra
 // The battle kind word (+0x10) of trainer `index` of the trainer archive, none past its end (command 233).
 using TrainerKind = std::function<std::optional<std::uint32_t>(std::uint16_t index)>;
 
+// The DS's key bits, as `Input::pressed` gives them.
+namespace pad {
+inline constexpr std::uint16_t a = 0x1, b = 0x2, right = 0x10, left = 0x20, up = 0x40, down = 0x80, x = 0x400;
+}
+
 struct Input {
 	bool messageOut = false;  // the message box's text is all out
 	bool press = false;  // A was pressed this frame
@@ -39,6 +44,7 @@ struct Input {
 	// The trainer number of the player's travelling partner, 0 for none; 229 puts it in the battle it asks for.
 	std::uint16_t partner = 0;
 	TrainerText trainerText = {};  // asked by 230; empty where no trainer messages are, and 230 then fails
+	std::uint16_t pressed = 0;  // the keys newly pressed this frame, as `pad` bits; read by 58 and 59
 };
 
 // What a command leaves its script to do next.

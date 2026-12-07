@@ -12,6 +12,28 @@ std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std
 
 constexpr std::uint16_t entryEnd = 0xFD13;
 
+// What a Leave or Page wait gives this frame, if it ends (game-scripts.md, Commands 58 and 59). A direction turns
+// the player; of several, up comes first, then down, left, right.
+std::optional<std::uint16_t> leftSign(ScriptState &state, Until until, const Input &input) {
+	if (until == Until::Page && input.messageOut) {
+		return 2;
+	}
+	if (until == Until::Leave && (input.pressed & (pad::a | pad::b)) != 0) {
+		return 0;
+	}
+	constexpr std::array<std::uint16_t, 4> ways{pad::up, pad::down, pad::left, pad::right};
+	for (std::uint8_t f = 0; f < ways.size(); ++f) {
+		if ((input.pressed & ways[f]) != 0) {
+			state.turnPlayer = f;
+			return 0;
+		}
+	}
+	if ((input.pressed & pad::x) != 0) {
+		return 1;
+	}
+	return std::nullopt;
+}
+
 }  // namespace
 
 Result<std::uint8_t> Machine::u8() {
@@ -200,6 +222,16 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 		}
 		if (c.until == Until::Board && state.board && state.board->request != 0) {
 			continue;
+		}
+		if (c.until == Until::Leave || c.until == Until::Page) {
+			const auto left = leftSign(state, c.until, input);
+			if (!left) {
+				continue;
+			}
+			if (auto set = setVariable(state, c.answer, *left); !set) {
+				out = std::unexpected(std::move(set.error()));
+				break;
+			}
 		}
 		c.until = Until::Frames;
 		auto bytes = files(c.file);

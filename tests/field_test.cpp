@@ -288,6 +288,10 @@ void settlesTheTalker() {
 	scripts.settleTalker = true;
 	r.world.follow(r.state, scripts);
 	PT_CHECK(r.state.people[0].movement == 2 && !scripts.settleTalker);
+	// 58, 59: the player turns as a sign is left.
+	scripts.turnPlayer = 3;
+	r.world.follow(r.state, scripts);
+	PT_CHECK(r.state.facing == Facing::Right && !scripts.turnPlayer);
 }
 
 void turnsThenWalks() {

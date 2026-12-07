@@ -54,7 +54,10 @@ to command 30 on flag 0x6E. Each case changes one thing and checks what the game
   board's request byte (+0x13 of the board the routine at 0x021E1B40 is given), with messages and styles changed, the
   request marked served as 57 starts, and kept posted;
 - 523 written after her 73, then a cry: her record's movement word (+0x14) and +0x30 after it, with her facing set to
-  0-3 as it starts, and with the environment's pointer to the person talked to (+0x2C) cleared.
+  0-3 as it starts, and with the environment's pointer to the person talked to (+0x2C) cleared;
+- a sign built and opened, then 59 or 58 writing a saved variable, then a cry, after her 73: the frames from a key's
+  press to the cry, the variable, the player's facing and the board's bytes, for A, B, each direction, two at once, X
+  and no key.
 
 Runs without the JIT (exec hooks need the interpreter), so the house state is loaded into that mode; every case starts
 from the same load. Prints one line a case, exits 1 if any differs. About 15 s. usage: run.sh
@@ -468,6 +471,53 @@ def settled(nds: Nds, facing=None, talked=None, command=523) -> tuple[int, int, 
     return nds.u32(HER_RECORD + 0x14), nds.u32(HER_RECORD + 0x30), [e[1] for e in log if e[0] == "cry"]
 
 
+LEFT_SIGN = 0x4080
+
+
+def left_sign(nds: Nds, wait: bytes, key: str | None, at=30) -> tuple:
+    """A sign built and opened (54, 56 3, 57), then `wait` (58 or 59 with its operands, writing LEFT_SIGN), then a
+    cry, after her 73. `key` is held for 2 frames from `at` frames after the wait starts. Returns the frames from the
+    key's press to the cry (None for no cry in 300 frames), the variable, the player's facing at the cry, and whether
+    the board's bytes +0x10-0x13 stayed as they were when the wait started."""
+    nds.load(str(HOUSE))
+    keys(nds, TO_HER)
+    command = struct.unpack_from("<H", wait)[0]
+    nds.write(variable(LEFT_SIGN), words(0xFFFF))
+    frame, seen = [0], {}
+
+    def on73(addr, size):
+        patch = words(54) + bytes([3, 0]) + words(0, 0x800C, 56) + bytes([3]) + words(57) + wait + words(76, 25, 0, 2)
+        nds.write(nds.u32(nds.register("r0") + 8) + 2, patch)
+
+    hooks = {handler(nds, 73): on73, BOARD_REQUEST: lambda a, n: seen.setdefault("board", nds.register("r0")),
+             handler(nds, command): lambda a, n: seen.setdefault("wait", frame[0]),
+             CRY: lambda a, n: seen.setdefault("cry", (frame[0], nds.u32(PLAYER)))}
+    for a, f in hooks.items():
+        nds.hook("exec", a, f)
+    nds.hold("a")
+    pressed, bytes_at = None, None
+    for f in range(600):
+        frame[0] = f
+        if f == 4:
+            nds.hold()
+        if "wait" in seen and bytes_at is None:
+            bytes_at = nds.read(seen["board"] + 0x10, 4)
+        if key and "wait" in seen and f == seen["wait"] + at:
+            pressed = f
+            nds.hold(*key.split("+"))
+        if pressed is not None and f == pressed + 2:
+            nds.hold()
+        nds.run(1)
+        if "cry" in seen or ("wait" in seen and f > seen["wait"] + at + 300):
+            break
+    for a in hooks:
+        nds.hook("exec", a, None)
+    cry = seen.get("cry")
+    still = bytes_at is not None and nds.read(seen["board"] + 0x10, 4) == bytes_at
+    return (cry[0] - (pressed if pressed is not None else seen["wait"]) if cry else None,
+            nds.u16(variable(LEFT_SIGN)), cry[1] if cry else nds.u32(PLAYER), still)
+
+
 def sign(message: int, style: int, *requests: int) -> bytes:
     out = words(54) + bytes([message, style]) + words(0, 0x800C)
     for r in requests:
@@ -772,6 +822,19 @@ def main() -> int:
     got = [settled(nds, facing=f) for f in range(4)] + [settled(nds, talked=0), settled(nds, command=0)]
     check("523 gives the person talked to the movement code for their facing",
           got[:4] == [(14 + f, f, [25]) for f in range(4)] and got[4] == got[5], got)
+    # 59 waits until the player leaves the sign: A or B gives 0, a direction turns the player that way and gives 0, X
+    # gives 1; nothing pressed, it keeps waiting, and the board is left as it was.
+    wait = words(59, LEFT_SIGN)
+    pads = ["a", "b", "up", "down", "left", "right", "down+left", "x", None]
+    got = [left_sign(nds, wait, k) for k in pads]
+    want = [(2, 0, f, True) for f in (0, 0, 0, 1, 2, 3, 1)] + [(2, 1, 0, True), (None, 0xFFFF, 0, True)]
+    check("59 waits for the player to leave the sign", got == want, list(zip(pads, got)))
+    # 58 prints a page on the board and waits the same way, A aside; the page printed to its end gives 2. Message 3
+    # waits for a press of its own, message 11 is out at once.
+    page = lambda n: words(58) + bytes([n]) + words(LEFT_SIGN)  # noqa: E731
+    got = [left_sign(nds, page(3), k, at=2) for k in ["left", "x", None]] + [left_sign(nds, page(11), None)]
+    check("58 shows a page on the board and waits for it or for the player to leave", got[:3] == [(2, 0, 2, True),
+          (2, 1, 0, True), (None, 0xFFFF, 0, True)] and got[3][1] == 2, got)
     return 1 if failed else 0
 
 

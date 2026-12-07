@@ -13,7 +13,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 15;
+constexpr std::uint32_t kVersion = 16;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -142,6 +142,7 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 		put(out, static_cast<std::uint8_t>(c.compare), 1);
 		put(out, c.wait, 2);
 		put(out, static_cast<std::uint8_t>(c.until), 1);
+		put(out, c.answer, 2);
 		put(out, c.stack.size(), 1);
 		for (const std::uint32_t r : c.stack) {
 			put(out, r, 4);
@@ -192,6 +193,8 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, sign.request, 1);
 	put(out, sign.frames, 1);
 	put(out, s.settleTalker ? 1 : 0, 1);
+	put(out, s.turnPlayer ? 1 : 0, 1);
+	put(out, s.turnPlayer.value_or(0), 1);
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -235,8 +238,9 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		const auto compare = r.get(1);
 		c.wait = static_cast<std::uint16_t>(r.get(2));
 		const auto until = r.get(1);
+		c.answer = static_cast<std::uint16_t>(r.get(2));
 		const auto depth = r.get(1);
-		if (compare > 2 || until > 7 || depth > callDepth) {
+		if (compare > 2 || until > 9 || depth > callDepth) {
 			return fail("the script state has a comparison, a wait or a call stack out of range");
 		}
 		c.compare = static_cast<Compare>(compare);
@@ -356,6 +360,13 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		return fail("the script state has a bad settle flag");
 	}
 	s.settleTalker = settle == 1;
+	const auto turning = r.get(1), facing = r.get(1);
+	if (turning > 1 || facing > 3 || (turning == 0 && facing != 0)) {
+		return fail("the script state has a bad turn of the player");
+	}
+	if (turning == 1) {
+		s.turnPlayer = static_cast<std::uint8_t>(facing);
+	}
 	if (r.past || r.at != body.size()) {
 		return fail("the script state has the wrong length");
 	}

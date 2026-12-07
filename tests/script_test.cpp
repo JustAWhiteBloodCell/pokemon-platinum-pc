@@ -27,7 +27,8 @@ constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 1
 						bufferRivalName = 206, getDoubleTrainer = 233, move = 94, waitMoves = 95,
 						trainerMusic = 234, canFightDouble = 238,
 						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, notLost = 236, notWonOrRan = 237,
-						showBoard = 54, boardRequest = 56, waitBoard = 57, settleTalker = 523,
+						showBoard = 54, boardRequest = 56, waitBoard = 57, boardPage = 58, leaveSign = 59,
+						settleTalker = 523,
 						openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232;
 // A command with no meaning yet (3 operand bytes).
 constexpr std::uint16_t unknown = 55;
@@ -132,7 +133,8 @@ void saveAndLoad() {
 	c.stack = {10, 20};
 	c.compare = script::Compare::Greater;
 	c.wait = 6;
-	c.until = script::Until::Press;
+	c.until = script::Until::Leave;
+	c.answer = 0x4080;
 	s.contexts = {c, script::Context{}};
 	s.sounds = {1500, 7};
 	s.cries = {25};
@@ -152,6 +154,7 @@ void saveAndLoad() {
 	s.windowOpen = true;
 	s.board = script::Board{1, 7, 3, 2};
 	s.settleTalker = true;
+	s.turnPlayer = 2;
 	auto bytes = script::save(s);
 	auto back = script::load(bytes);
 	PT_CHECK(back && *back == s);
@@ -552,6 +555,66 @@ void flow() {
 	script::ScriptState noBoard;
 	PT_CHECK(!runAll(noBoard, nb.done()));
 
+	// 59 waits for the player to leave the sign: A or B give 0, a direction 0 and turns the player (up before down,
+	// left, right), X 1. 58 shows a page on the board and gives 2 once it is out; A does not end it.
+	const auto signWait = [&](bool page, std::vector<script::Input> frames) {
+		Builder sw(1);
+		sw.entry(0);
+		sw.op(showBoard).u8(3).u8(0).u16(0).u16(0x800C);
+		if (page) {
+			sw.op(boardPage).u8(5).u16(0x8004);
+		} else {
+			sw.op(leaveSign).u16(0x8004);
+		}
+		sw.op(cmd::end);
+		const Blob swf = sw.done();
+		script::ScriptState e;
+		script::Input shown;
+		shown.messageOut = true;
+		PT_CHECK(script::start(e, one(swf), {0, 0, 0}) && script::step(e, commands, one(swf)) &&
+				 script::step(e, commands, one(swf), shown));
+		for (const script::Input &in : frames) {
+			PT_CHECK(script::step(e, commands, one(swf), in));
+		}
+		return e;
+	};
+	const auto keys = [](std::uint16_t k, bool textOut = false) {
+		script::Input in;
+		in.pressed = k;
+		in.messageOut = textOut;
+		return in;
+	};
+	const auto answer = [](const script::ScriptState &e) {
+		return e.contexts.empty() ? static_cast<int>(*script::variable(e, 0x8004)) : -1;
+	};
+	using namespace script::pad;
+	PT_CHECK(answer(signWait(false, {keys(0), keys(0)})) == -1);
+	PT_CHECK(answer(signWait(false, {keys(0), keys(a)})) == 0 && answer(signWait(false, {keys(b)})) == 0);
+	for (const auto &[k, facing] : {std::pair{up, 0}, {down, 1}, {left, 2}, {right, 3}, {up | down, 0},
+									{left | right, 2}, {x | right, 3}}) {
+		const auto e = signWait(false, {keys(static_cast<std::uint16_t>(k))});
+		PT_CHECK(answer(e) == 0 && e.turnPlayer == facing);
+	}
+	const auto byX = signWait(false, {keys(x)});
+	PT_CHECK(answer(byX) == 1 && !byX.turnPlayer && byX.board);
+	const auto paged = signWait(true, {});
+	PT_CHECK(answer(paged) == -1 && (paged.message == script::Message{0, 5}));
+	PT_CHECK(answer(signWait(true, {keys(a), keys(0, true)})) == 2);
+	PT_CHECK(answer(signWait(true, {keys(a), keys(left)})) == 0 && signWait(true, {keys(left)}).turnPlayer == 2);
+	PT_CHECK(answer(signWait(true, {keys(x)})) == 1);
+	Builder np(1);
+	np.entry(0);
+	np.op(boardPage).u8(5).u16(0x8004);
+	np.op(cmd::end);
+	script::ScriptState noPage;
+	PT_CHECK(!runAll(noPage, np.done()));
+	Builder nv(1);
+	nv.entry(0);
+	nv.op(leaveSign).u16(0x1234);
+	nv.op(cmd::end);
+	script::ScriptState noVariable;
+	PT_CHECK(!runAll(noVariable, nv.done()));
+
 	// 523 asks the field to settle the person talked to, and goes on.
 	Builder st(1);
 	st.entry(0);
@@ -858,7 +921,7 @@ void playersRom() {
 			// Every frame, as if each message came out at once, A were pressed, no one were mid-step and no one
 			// present (685 gives 0), and the party had no Pokémon (238 gives 0).
 			const script::Input every{true, true, true, [](std::uint16_t) { return std::optional<std::uint16_t>{}; },
-									  kindOf, 0, 0, lineOf};
+									  kindOf, 0, 0, lineOf, script::pad::a};
 			for (int frame = 0; frame < 16 && r && !s.contexts.empty(); ++frame) {
 				r = script::step(s, commands, files, every);
 				// No field here: every movement 94 gives ends at once.

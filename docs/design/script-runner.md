@@ -27,6 +27,8 @@ field state:
 - **A signboard** (`board`): its style, picture and posted request, and the frames since it was posted. The runner
   serves a close or open request `boardFrames` (6) steps after it is posted, at the start of a step.
 - **Settle the person talked to** (`settleTalker`): asked by 523, for the field to make and clear.
+- **Turn the player** (`turnPlayer`, 0 up, 1 down, 2 left, 3 right): asked by 58 and 59 when the player leaves a sign
+  with a direction, for the field to make and clear. Play does not give the keys yet (O48).
 - **A battle**: the trainer battle 229, 239 or 672 asked for (`battle`: enemy 1, partner, enemy 2), until whoever runs
   battles clears it, and how the last one ended (`battleResult`), which 236 and 237 read.
 - **The event's number**: what the running event was started with, for 228; set by whoever starts it (the field's
@@ -40,8 +42,8 @@ is an error in the engine; the game itself calls what is likely an assertion.
 ## Running
 
 `script::step` advances every context once, in order, as one frame: each runs commands until it ends, waits, or fails.
-It takes a `script::Input` for the frame: whether the message box's text is all out, whether A was pressed, and
-whether anyone is mid-step. A
+It takes a `script::Input` for the frame: whether the message box's text is all out, whether A was pressed, the keys newly
+pressed (`pressed`, as the DS's key bits in `script::pad`), and whether anyone is mid-step. A
 context waiting for one of them does nothing until it comes. The message box's printing (its speed, its pages, each
 page waiting for A) is not modelled in the runner: whoever shows the message says when it is out.
 A command limit per frame turns a script that never yields into an error rather than a hang. Commands are taken from
@@ -73,7 +75,7 @@ world stays in Lua until the world it drives is C++.
 
 ## Coverage
 
-The meanings in C++ today: commands 2, 17, 18, 22, 26-32, 35-42, 44, 49, 52, 73, 76, 96, 97, 104, 205, 206, 51, 54, 56, 57, 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 523, 672, 20, 21, 94, 95 and 685. Command 73 asks for a sound: the
+The meanings in C++ today: commands 2, 17, 18, 22, 26-32, 35-42, 44, 49, 52, 73, 76, 96, 97, 104, 205, 206, 51, 54, 56, 57, 58, 59, 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 523, 672, 20, 21, 94, 95 and 685. Command 73 asks for a sound: the
 number goes to `ScriptState::sounds`, saved with the state, for whoever plays sounds to take each frame. Command 44
 sets `ScriptState::message` to message *n* of the context's bank and waits until the message is out; 49 waits for a
 press; 52 closes the box (clears the message) and goes on. 96 sets `held` and waits until no one is mid-step (the
@@ -93,7 +95,8 @@ and 237 put whether `battleResult` is not 2 or 3, and not 1 or 4, into a variabl
 (`formats::trainerLine` reads the tables), shows it as 44 does and waits, and fails for a trainer without such a line
 (O45); 523 sets `settleTalker`, and the field gives the person talked to the movement code 14 + their facing; 54 builds `board` and shows its message as 44 does; 56 posts a
 request (4 removes the board and its message); 57 waits (`Until::Board`) while one is posted, and goes on at once
-when none is; 231 and 232 set three variables to the kinds for the event's trainer, through `Input::trainerKind`; with no trainer data, or past the archive, it fails. 94 reads the person (looked up) and the list at its offset, refuses an action with no measured meaning
+when none is; 59 waits (`Until::Leave`) and 58 shows a page as 44 does and waits (`Until::Page`), keeping the variable
+in the context's `answer`, until the input's keys or the page being out give the answer, which the runner writes; 231 and 232 set three variables to the kinds for the event's trainer, through `Input::trainerKind`; with no trainer data, or past the archive, it fails. 94 reads the person (looked up) and the list at its offset, refuses an action with no measured meaning
 and the special objects 0xF1 and 0xF2, puts the request in `moves` and adds 1 to `moving`; the field takes the
 requests and lowers the count as each list ends (field-movement.md). 95 waits (`Until::Moved`) until `moving` is 0
 and goes on at its next frame, where the game took 3 in the run (O40). The ROM pass of `script_test` has no field: it

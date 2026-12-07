@@ -39,6 +39,8 @@ enum class Until : std::uint8_t {
 	Moved = 5,  // every movement started by command 94 to have ended (command 95)
 	Battle = 6,  // the battle it asked for to be over (commands 229, 239, 672)
 	Board = 7,  // the signboard's request to be served (command 57)
+	Leave = 8,  // the player to dismiss the sign: A, B, a direction or X (command 59)
+	Page = 9,  // the board's page to be all out, or a direction or X first (command 58)
 };
 
 // A signboard (commands 54-57; game-scripts.md, Signboards): its style and picture, and the request posted to it.
@@ -106,6 +108,7 @@ struct Context {
 	Compare compare = Compare::Less;
 	std::uint16_t wait = 0;  // frames before this context runs again
 	Until until = Until::Frames;  // and then what it waits for
+	std::uint16_t answer = 0;  // the variable a Leave or Page wait writes its result to
 
 	bool operator==(const Context &) const = default;
 };
@@ -153,6 +156,9 @@ struct ScriptState {
 	// Asked by 523: the person talked to gets the movement code for standing as they face; the field makes it and
 	// clears this.
 	bool settleTalker = false;
+	// Asked by 58 and 59: the player turns to face this way (0 up, 1 down, 2 left, 3 right); the field makes it and
+	// clears this.
+	std::optional<std::uint8_t> turnPlayer;
 	// The battle asked for and not yet over: whoever runs battles takes it, and clears it when the battle is over,
 	// with the outcome in `battleResult`.
 	std::optional<BattleRequest> battle;
