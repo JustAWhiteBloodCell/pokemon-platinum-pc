@@ -25,7 +25,7 @@ namespace cmd = formats::command;
 constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 18, setFlag = 30, clearFlag = 31, testFlag = 32,
 						setFlagAt = 35, testFlagAt = 37, add = 38, subtract = 39, setNumber = 40, copy = 41,
 						setValue = 42, showMessage = 44, waitPress = 49, waitKey = 48, closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, waitFade = 189, countDown = 3,
-						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, removePerson = 101, setMovement = 109, openStarters = 180, takeStarter = 181, restartField = 161, blankScreens = 337, bufferOtherName = 207, readStarter = 222, rivalBattle = 293, givePokemon = 150, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, setTemplateFacing = 393, randomBelow = 439, showMessageBy = 45, anyVirus = 281, clearFlag961 = 354, moveWarp = 394, playOnPlayer7 = 87, fadeMusic = 84, unfadeMusic = 85, resetSpecialSlot = 754, recordUsed = 302, checkHeaps = 787, restartMusic = 82, menuFromRight = 826, menuFromBottom = 827, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, setFlagNamed = 34, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, hatchedCount = 410,
+						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, removePerson = 101, setMovement = 109, openStarters = 180, takeStarter = 181, restartField = 161, blankScreens = 337, bufferOtherName = 207, readStarter = 222, rivalBattle = 293, givePokemon = 150, bufferRivalStarter = 220, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, setTemplateFacing = 393, randomBelow = 439, showMessageBy = 45, anyVirus = 281, clearFlag961 = 354, moveWarp = 394, playOnPlayer7 = 87, fadeMusic = 84, unfadeMusic = 85, resetSpecialSlot = 754, recordUsed = 302, checkHeaps = 787, restartMusic = 82, menuFromRight = 826, menuFromBottom = 827, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, setFlagNamed = 34, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, hatchedCount = 410,
 						zoneNumber = 513, healMachine = 571, playCry = 76, holdPeople = 96, releasePeople = 97, facePlayer = 104,
 						bufferPlayerName = 205, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, getGender = 333, getStartedIndex = 228,
 						callScript = 20, endCalled = 21, getMovement = 685,
@@ -1649,6 +1649,19 @@ void bagTests() {
 		script::ScriptState s;
 		PT_CHECK(script::setVariable(s, script::starterVariable, 390) && script::start(s, one(file), {0, 0, 0}));
 		PT_CHECK(script::step(s, commands, one(file)) && s.contexts.empty() && script::variable(s, 0x8004) == 390);
+	}
+	// 220 puts the rival's starter's name in its buffer: 390 after 387, 393 after 390, 387 after anything else
+	// (tools/harness/script_rivalstarter.py).
+	for (const auto &[picked, rival] : {std::pair{387, 390}, {390, 393}, {393, 387}, {5, 387}}) {
+		Builder f(1);
+		f.entry(0);
+		f.op(bufferRivalStarter).u8(2).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::setVariable(s, script::starterVariable, static_cast<std::uint16_t>(picked)));
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file)) && s.contexts.empty());
+		PT_CHECK(s.buffers[2] == script::Text::SpeciesName && s.bufferValues[2] == rival);
+		PT_CHECK(script::load(script::save(s)) == s);
 	}
 	// 207 puts the other character's name in its buffer: bank 553's entry 1 for a boy, 0 for a girl
 	// (tools/harness/script_othername.py); a buffer past those kept fails.

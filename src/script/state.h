@@ -300,10 +300,11 @@ enum class Text : std::uint8_t {
 	MachineMove = 5,  // 211: the name of the move the TM or HM item (the buffer's value) teaches, message bank 647
 	PocketName = 6,  // 210: the name of bag pocket 0-7 (the buffer's value), message bank 396
 	OtherName = 7,  // 207: the other character's name, message bank 553, entry the buffer's value
+	SpeciesName = 8,  // 220: a species' name, message bank 412, entry the species (the buffer's value)
 };
-inline constexpr Text lastText = Text::OtherName;
+inline constexpr Text lastText = Text::SpeciesName;
 inline constexpr std::uint16_t itemNameBank = 392, itemWithArticleBank = 393, pocketNameBank = 396, moveNameBank = 647,
-							   otherNameBank = 553;
+							   otherNameBank = 553, speciesNameBank = 412;
 // The scripts name buffers 0-4; the game's own count is not known.
 inline constexpr std::size_t bufferCount = 8;
 
