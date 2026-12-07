@@ -544,6 +544,7 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 	told.facing = static_cast<std::uint8_t>(state.facing);
 	told.ungrounded = sim::anyUngrounded(state);
 	told.fieldSeed = wild_.field.state;
+	told.hour = hour_;
 	told.flagOf = [&](std::uint16_t id) { return sim::flagOf(state, id); };
 	told.soundOf = soundOf_;
 	told.cryOf = cryOf_;

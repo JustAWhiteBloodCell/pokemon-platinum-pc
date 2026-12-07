@@ -98,6 +98,8 @@ struct Input {
 	std::optional<std::uint8_t> savedStars = {};
 	// The field generator's state (docs/re/rng.md, G1), drawn from by 645; none where no field is given.
 	std::optional<std::uint32_t> fieldSeed = {};
+	// The game clock's hour, 0-23, asked by 438; none where no clock is given.
+	std::optional<std::uint8_t> hour = {};
 };
 
 // What a command leaves its script to do next.

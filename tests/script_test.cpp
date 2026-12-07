@@ -23,7 +23,7 @@ namespace cmd = formats::command;
 constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 18, setFlag = 30, clearFlag = 31, testFlag = 32,
 						setFlagAt = 35, testFlagAt = 37, add = 38, subtract = 39, setNumber = 40, copy = 41,
 						setValue = 42, showMessage = 44, waitPress = 49, waitKey = 48, closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, waitFade = 189, countDown = 3,
-						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, removePerson = 101, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, setFlagNamed = 34, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, hatchedCount = 410,
+						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, removePerson = 101, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, setFlagNamed = 34, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, hatchedCount = 410,
 						zoneNumber = 513, healMachine = 571, playCry = 76, holdPeople = 96, releasePeople = 97, facePlayer = 104,
 						bufferPlayerName = 205, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, getGender = 333, getStartedIndex = 228,
 						callScript = 20, endCalled = 21, getMovement = 685,
@@ -1233,11 +1233,11 @@ void playersRom() {
 			// present (685 gives 0), the party had no Pokémon (238 and 410 give 0), the player stood on tile (0, 0)
 			// of zone 0, had no badge, and had an empty bag with room for anything, every item going in pocket 0;
 			// the clock showed Monday 1 January 2024, the zone's place was 0, the player faced down and
-			// everyone had ground, and none of 702's saved counts held, and the field generator was at 0.
+			// everyone had ground, and none of 702's saved counts held, and the field generator was at 0, and the hour was 12.
 			const script::Input every{true, true, true, [](std::uint16_t) { return std::optional<std::uint16_t>{}; },
 									  kindOf, 0, 0, lineOf, script::pad::a,
 									  std::array<std::uint16_t, 2>{0, 0}, 0, 0, 0, soundOf, cryOf, noItem, room, nobody, firstPocket,
-									  std::array<std::uint8_t, 4>{1, 1, 1, 24}, 0, 1, false, 0, 0};
+									  std::array<std::uint8_t, 4>{1, 1, 1, 24}, 0, 1, false, 0, 0, 12};
 			for (int frame = 0; frame < 64 && r && !s.contexts.empty(); ++frame) {
 				r = script::step(s, commands, files, every);
 				// No field here: every movement 94 gives ends at once.
@@ -1792,6 +1792,29 @@ void bagTests() {
 		in.ungrounded = ungrounded;
 		const bool ran = script::step(s, commands, one(file), in).has_value();
 		PT_CHECK(ran == (ungrounded == false) && (!ran || s.contexts.empty()));
+	}
+	// 438: every hour as tools/harness/script_period.py ran it, in the same frame; it fails with no hour or past 23.
+	{
+		auto period = [&](std::optional<std::uint8_t> hour) -> std::optional<std::uint16_t> {
+			Builder f(1);
+			f.entry(0);
+			f.op(timeOfDay).u16(0x8004).op(cmd::end);
+			const Blob file = f.done();
+			script::ScriptState s;
+			PT_CHECK(script::start(s, one(file), {0, 0, 0}));
+			script::Input in;
+			in.hour = hour;
+			if (!script::step(s, commands, one(file), in) || !s.contexts.empty()) {
+				return std::nullopt;
+			}
+			return *script::variable(s, 0x8004);
+		};
+		std::vector<std::uint16_t> seen;
+		for (std::uint8_t h = 0; h < 24; ++h) {
+			seen.push_back(period(h).value_or(99));
+		}
+		PT_CHECK((seen == std::vector<std::uint16_t>{4, 4, 4, 4, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3}));
+		PT_CHECK(!period(std::nullopt) && !period(24));
 	}
 	// 645: the cases tools/harness/script_warps.py ran, with seeds found the same way; a second 645 in the step draws on
 	// from the first; it fails without the player's tile or the generator.
