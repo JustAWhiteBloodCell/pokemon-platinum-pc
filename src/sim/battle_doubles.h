@@ -44,6 +44,7 @@ struct Action {
 	bool critical = false, hit = false;
 	std::uint16_t damage = 0;
 	bool paralysedTarget = false;  // the move's chance paralysed the target
+	bool confusedTarget = false;   // the move's chance confused the target
 	bool operator==(const Action &) const = default;
 };
 
@@ -51,6 +52,7 @@ struct Turn {
 	std::array<Choice, 2> enemy{};  // battlers 1 and 3, as the AI chose; a fainted battler's is left at its default
 	std::vector<Action> actions;
 	std::array<bool, 4> fullyParalysed{};  // by battler; such a battler has no action (battle.md, Paralysis)
+	std::array<bool, 4> hurtItself{};      // by battler, in its confusion; no action either (battle.md, Confusion)
 	struct Gained {
 		std::uint8_t battler = 0;  // 0 or 2
 		Gain gain;

@@ -44,7 +44,7 @@ MAGNEMITE_BOX = (190, 45)         # the top-right box of the target menu, battle
 THIRD_PANEL, SHIFT = (60, 75), (128, 100)   # the party screen's third member, then its Shift button
 WAIT = 600    # frames with no draw while a player battler is down: the game waits for the replacement
 LEAD = 5
-TYPES, ABILITY, LEVEL, HP, MAX_HP, STATUS = 0x24, 0x27, 0x34, 0x4C, 0x50, 0x6C
+TYPES, ABILITY, LEVEL, HP, MAX_HP, STATUS, CONDITION = 0x24, 0x27, 0x34, 0x4C, 0x50, 0x6C, 0x70
 MOVES, PP, IVS, PERSONALITY = 0x0C, 0x2C, 0x14, 0x68
 PARTY_SLOT = 0x219C               # + battler: its member's place in the party
 PLAYER_PARTY = 0x022C9A48         # the battle's copy of the player's party, where experience is written as it is won
@@ -122,6 +122,16 @@ CASES.update({
 	**{f"para-foes{k}": Case((0x57000000 + 0x3D4E5F7 * k) & 0xFFFFFFFF, 10,
 	                         {**PLAYER, **moves(1, 33, SHOCK), **moves(3, SHOCK, 33), **LONG}) for k in range(6)},
 })
+# Confusion (93, a 10% chance to confuse; battle.md, Confusion) for both player battlers, and for both foes beside
+# Tackle, so player battlers hurt themselves.
+CONFUSION = 93
+CASES.update({
+	**{f"conf-player{k}": Case((0x59000000 + 0x2D3E4F7 * k) & 0xFFFFFFFF, 10,
+	                           {**moves(0, CONFUSION, CONFUSION), **moves(2, CONFUSION, CONFUSION), **PLAIN_FOES, **LONG})
+	   for k in range(6)},
+	**{f"conf-foes{k}": Case((0x5A000000 + 0x3E4F509 * k) & 0xFFFFFFFF, 10,
+	                         {**PLAYER, **moves(1, 33, CONFUSION), **moves(3, CONFUSION, 33), **LONG}) for k in range(6)},
+})
 
 SLOTS: dict[int, int] = {}   # each player battler's party slot, read while it stands: a fainted battler's byte changes
 
@@ -164,7 +174,7 @@ def battler_line(n: Nds, i: int) -> str:
 	w = lambda o: b[o] | b[o + 1] << 8  # noqa: E731
 	u = lambda o: int.from_bytes(b[o:o + 4], "little")  # noqa: E731
 	fields = [w(0), b[TYPES], b[TYPES + 1], b[LEVEL], *(w(0x02 + 2 * k) for k in range(5)), w(HP), w(MAX_HP),
-	          *(w(0x0C + 2 * k) for k in range(4)), *b[0x2C:0x30], *b[0x18:0x20], b[ABILITY], u(STATUS),
+	          *(w(0x0C + 2 * k) for k in range(4)), *b[0x2C:0x30], *b[0x18:0x20], b[ABILITY], u(STATUS), u(CONDITION),
 	          u(PERSONALITY), u(IVS), *growth(n, i)]
 	return " ".join(str(v) for v in fields)
 

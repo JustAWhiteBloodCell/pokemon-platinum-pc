@@ -615,14 +615,15 @@ void moveSurvey() {
 	for (const auto &[total, e, a, b, m] : ranked) {
 		std::printf("wild_test:   effect %3u: %4d (wild %4d, trainers %3d), e.g. move %u\n", e, total, a, b, m);
 	}
-	int damage = 0, stat = 0, records = 0;  // battle.md, Move coverage
+	int damage = 0, stat = 0, confusing = 0, records = 0;  // battle.md, Move coverage
 	for (std::size_t m = 1; m < d.moves.size(); ++m) {
 		records += d.moves[m].pp > 0;
 		damage += battle::damaging(d.moves[m]);
 		stat += battle::statChange(d.moves[m]).has_value();
+		confusing += d.moves[m].effect == battle::confuse;
 	}
-	std::printf("wild_test: single battles play %d of %d move records: %d damaging, %d stat-stage\n", damage + stat,
-	            records, damage, stat);
+	std::printf("wild_test: single battles play %d of %d move records: %d damaging, %d stat-stage, %d confusing\n",
+	            damage + stat + confusing, records, damage, stat, confusing);
 	PT_CHECK(wildCount > 0 && trainerCount > 0);
 }
 

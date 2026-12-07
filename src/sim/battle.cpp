@@ -85,7 +85,8 @@ std::optional<StatChange> statChange(const Move &m) {
 }
 
 bool damaging(const Move &m) {
-	return (m.effect == plainDamage || m.effect == priorityDamage || m.effect == paralysisChance) && m.kind != 2 &&
+	return (m.effect == plainDamage || m.effect == priorityDamage || m.effect == paralysisChance ||
+	        m.effect == confusionChance) && m.kind != 2 &&
 	       m.power > 0;
 }
 
@@ -125,6 +126,57 @@ Result<bool> chanceToParalyse(Lcg &rng, Battler &user, Battler &target, const Mo
 			return fail("battle: Synchronize's paralysis on a battler with Limber is not measured");
 		}
 		user.status |= paralysed;
+	}
+	return true;
+}
+
+Result<bool> hurtsItself(Lcg &rng, Battler &b, const formats::move::TypeTable &types) {
+	if ((b.condition & confusionTurns) == 0) {
+		return false;
+	}
+	b.condition -= 1;
+	if ((b.condition & confusionTurns) == 0) {
+		return false;  // snapped out, without a draw
+	}
+	if (rng.next() % 2 != 0) {  // 0x0224EBC5
+		return false;
+	}
+	// A typeless physical hit of power 40 on itself, with a random factor and no critical draw (battle.md, Confusion).
+	const Move self{.kind = 0, .power = 40, .type = 0xFF};
+	const auto random = static_cast<std::uint8_t>(100 - rng.next() % 16);
+	auto d = damage(b, b, self, types, false, random);
+	if (!d) {
+		return std::unexpected(d.error());
+	}
+	if (*d >= b.hp) {
+		return fail("battle: a confused battler knocking itself out is not measured");
+	}
+	b.hp -= *d;
+	return true;
+}
+
+Result<void> confuseTarget(Lcg &rng, Battler &target) {
+	constexpr std::uint8_t ownTempo = 20;
+	if (target.ability == ownTempo) {
+		return fail("battle: confusing a battler with Own Tempo is not measured");
+	}
+	target.condition |= rng.next() % 4 + 2u;  // 0x02242C91
+	return {};
+}
+
+Result<bool> chanceToConfuse(Lcg &rng, const Battler &user, Battler &target, const Move &move) {
+	constexpr std::uint8_t sereneGrace = 32, shieldDust = 19;
+	if (user.ability == sereneGrace || target.ability == shieldDust) {
+		return fail(std::format("battle: a confusion chance with ability {} or {} is not measured", user.ability,
+		                        target.ability));
+	}
+	// The draw of a paralysis chance, 0x022538B3 (battle.md, Confusion).
+	if (rng.next() % 100 >= move.effectChance || (target.condition & confusionTurns) != 0 || target.hp == 0) {
+		return false;
+	}
+	auto r = confuseTarget(rng, target);
+	if (!r) {
+		return std::unexpected(r.error());
 	}
 	return true;
 }
@@ -352,14 +404,30 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 		return std::unexpected(found.error());
 	}
 	const Move &m = **found;
-	if (cannotMove(state.rng, self)) {  // no PP used
-		turn.fullyParalysed[who] = true;
+	if ((self.condition & confusionTurns) != 0 && self.status != 0) {
+		return fail("battle: a battler both confused and paralysed is not measured");
+	}
+	auto hurt = hurtsItself(state.rng, self, data.types);
+	if (!hurt) {
+		return std::unexpected(hurt.error());
+	}
+	turn.hurtItself[who] = *hurt;
+	if (*hurt || cannotMove(state.rng, self)) {  // no PP used
+		turn.fullyParalysed[who] = !*hurt;
 		state.rng.next();  // one pair after, as after a miss
 		state.rng.next();
 		return {};
 	}
 	Action a{.battler = who, .slot = slot, .move = self.moves[slot]};
-	self.pp[slot] -= 1;
+	bool failed = false;  // landed without an effect: the draws after are a miss's
+	// The PP comes off the first slot holding the move (battle.md, Double battles).
+	const auto spent = static_cast<std::size_t>(std::find(self.moves.begin(), self.moves.end(), self.moves[slot]) -
+	                                            self.moves.begin());
+	if (self.pp[spent] == 0) {
+		return fail(std::format("battle: move {} chosen from slot {} while slot {} holds it without PP is not measured",
+		                        a.move, slot, spent));
+	}
+	self.pp[spent] -= 1;
 	if (damaging(m)) {
 		if (state.criticals) {
 			a.critical = state.rng.next() % 16 == 0;  // at stage 0 (battle.md, "Critical hits")
@@ -389,6 +457,30 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 			}
 			a.paralysedTarget = *paralysedNow;
 		}
+		if (m.effect == confusionChance && a.hit) {
+			if (immune) {
+				return fail(std::format("battle: move {} on a target its type cannot touch is not measured", a.move));
+			}
+			auto confusedNow = chanceToConfuse(state.rng, self, target, m);
+			if (!confusedNow) {
+				return std::unexpected(confusedNow.error());
+			}
+			a.confusedTarget = *confusedNow;
+		}
+	} else if (m.effect == confuse) {
+		auto hit = hits(self, target, m, state.rng.next());
+		if (!hit) {
+			return std::unexpected(hit.error());
+		}
+		a.hit = *hit;
+		failed = (target.condition & confusionTurns) != 0;
+		if (a.hit && !failed) {
+			auto r = confuseTarget(state.rng, target);
+			if (!r) {
+				return std::unexpected(r.error());
+			}
+			a.confusedTarget = true;
+		}
 	} else if (const auto change = statChange(m)) {
 		Battler &whose = change->self ? self : target;
 		if (change->self) {
@@ -408,6 +500,9 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 			}
 			kept = *blocked;
 		}
+		if (m.effect == 156) {
+			self.condition |= curled;  // battle.md, Battlers
+		}
 		if (a.hit && !kept) {
 			std::uint8_t &stage = whose.stages[change->stage];
 			stage = static_cast<std::uint8_t>(std::clamp(stage + change->amount, 0, 12));  // at the limit, no change
@@ -418,7 +513,7 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 	// After a move, two pairs from 0x0225B88F when it hit, one when it missed or had no effect, one draw when it
 	// fainted the target (battle.md, Fainting); what they decide is not known.
 	const bool none = damaging(m) && (effectFlags(m.type, target.types, data.types) & noneFlag) != 0;
-	const int after = target.hp == 0 ? 1 : a.hit && !none ? 4 : 2;
+	const int after = target.hp == 0 ? 1 : a.hit && !none && !failed ? 4 : 2;
 	for (int i = 0; i < after; ++i) {
 		state.rng.next();
 	}
@@ -430,7 +525,7 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'S'};
-constexpr std::uint32_t kVersion = 12;
+constexpr std::uint32_t kVersion = 13;
 
 void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes) {
 	for (int i = 0; i < bytes; ++i) {
@@ -985,6 +1080,7 @@ Result<Turn> switched(BattleState &state, const Battler &newcomer, std::uint8_t 
 	}
 	next.battlers[0] = newcomer;
 	next.battlers[0].stages.fill(neutralStage);
+	next.battlers[0].condition = 0;
 	next.rng.next();  // the newcomer's ability pass (0x0225B88F)
 	next.rng.next();
 	auto r = play(next, 1, enemySlot, data, turn);
@@ -1015,6 +1111,7 @@ Result<Turn> enemySwitched(BattleState &state, std::size_t index, std::uint8_t p
 	// The one going out keeps its HP and PP and takes its place again among the reserves, in party order.
 	next.reserve[index] = next.battlers[1];
 	next.reserve[index].stages.fill(neutralStage);
+	next.reserve[index].condition = 0;
 	next.reserveMember[index] = next.enemyMember;
 	for (std::size_t i = index; i + 1 < next.reserves && next.reserveMember[i] > next.reserveMember[i + 1]; ++i) {
 		std::swap(next.reserve[i], next.reserve[i + 1]);
@@ -1026,6 +1123,7 @@ Result<Turn> enemySwitched(BattleState &state, std::size_t index, std::uint8_t p
 	}
 	next.battlers[1] = newcomer;
 	next.battlers[1].stages.fill(neutralStage);
+	next.battlers[1].condition = 0;
 	next.enemyMember = member;
 	next.lastMove = 0;
 	next.lastMoveUnknown = false;
@@ -1169,6 +1267,7 @@ Result<void> sendIn(BattleState &state, const Battler &newcomer, std::uint8_t si
 	}
 	state.battlers[side] = newcomer;
 	state.battlers[side].stages.fill(neutralStage);
+	state.battlers[side].condition = 0;
 	if (side == 1) {
 		state.lastMove = 0;
 		state.lastMoveUnknown = false;
@@ -1271,7 +1370,10 @@ Result<Turn> step(BattleState &state, const TurnInput &input, const Data &data) 
 			return fail(std::format("battle: status {:#x} of species {} with ability {} is not played", b.status,
 			                        b.species, b.ability));
 		}
-		if (b.status != 0 && actions > 0) {
+		if ((b.condition & ~(confusionTurns | curled)) != 0) {
+			return fail(std::format("battle: condition {:#x} of species {} is not played", b.condition, b.species));
+		}
+		if ((b.status != 0 || b.condition != 0) && actions > 0) {
 			return fail("battle: a run, a switch, a ball or an item with a status condition is not measured");
 		}
 	}
@@ -1388,6 +1490,7 @@ void saveBattler(std::vector<std::uint8_t> &out, const Battler &b) {
 	put(out, b.item, 2);
 	put(out, b.ability, 1);
 	put(out, b.status, 4);
+	put(out, b.condition, 4);
 	put(out, b.experience, 4);
 	out.insert(out.end(), b.effort.begin(), b.effort.end());
 	put(out, b.trainerId, 4);
@@ -1427,6 +1530,7 @@ Result<Battler> loadBattler(std::span<const std::uint8_t> bytes, std::size_t &at
 	b.item = static_cast<std::uint16_t>(get(bytes, at, 2));
 	b.ability = static_cast<std::uint8_t>(get(bytes, at, 1));
 	b.status = static_cast<std::uint32_t>(get(bytes, at, 4));
+	b.condition = static_cast<std::uint32_t>(get(bytes, at, 4));
 	b.experience = static_cast<std::uint32_t>(get(bytes, at, 4));
 	for (std::uint8_t &e : b.effort) {
 		e = static_cast<std::uint8_t>(get(bytes, at, 1));
@@ -1556,8 +1660,13 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 		if (!m) {
 			return std::unexpected(m.error());
 		}
-		if (!damaging(**m) && !statChange(**m)) {
+		if (!damaging(**m) && !statChange(**m) && (*m)->effect != confuse) {
 			return fail(std::format("battle: the trainer AI with a move of effect {} is not measured", (*m)->effect));
+		}
+		constexpr std::uint8_t ownTempo = 20;
+		if ((*m)->effect == confuse && ((flags & (1u << 2 | 1u << 8 | 1u << 10)) != 0 || target.ability == ownTempo)) {
+			return fail("battle: the trainer AI with a confusing move under flag 2, 8 or 10, or on Own Tempo, is not "
+			            "measured");
 		}
 		const auto change = statChange(**m);
 		if (change && !statLowering(**m)) {
@@ -1644,6 +1753,9 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 			const bool lowers = statLowering(*m), status = !damaging(*m);
 			switch (flag) {
 			case 0:
+				if (m->effect == confuse && (target.condition & confusionTurns) != 0) {
+					score[s] -= 5;  // battle.md, Confusion
+				}
 				// A stat move that cannot change anything (battle.md, The enemy's choice: stat-stage moves).
 				if (const auto change = statChange(*m)) {
 					if (change->self ? self.stages[change->stage] == 12 : target.stages[change->stage] == 0) {

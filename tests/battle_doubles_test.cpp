@@ -322,7 +322,7 @@ struct Recorded {
 };
 
 bool readBattler(std::istringstream &in, Battler &b) {
-	unsigned v[39];
+	unsigned v[40];
 	for (unsigned &x : v)
 		if (!(in >> x))
 			return false;
@@ -344,12 +344,13 @@ bool readBattler(std::istringstream &in, Battler &b) {
 		b.stages[i] = std::uint8_t(v[19 + i]);
 	b.ability = std::uint8_t(v[27]);
 	b.status = v[28];
-	b.personality = v[29];
-	b.ivs = v[30];
-	b.experience = v[31];
+	b.condition = v[29];
+	b.personality = v[30];
+	b.ivs = v[31];
+	b.experience = v[32];
 	for (std::size_t i = 0; i < 6; ++i)
-		b.effort[i] = std::uint8_t(v[32 + i]);
-	b.trainerId = v[38];
+		b.effort[i] = std::uint8_t(v[33 + i]);
+	b.trainerId = v[39];
 	return true;
 }
 
@@ -407,7 +408,7 @@ void gamesTurns() {
 		return;
 	std::size_t played = 0, same = 0, refused = 0, levels = 0, choices = 0, retargets = 0, spread = 0, misses = 0, criticals = 0,
 	            faints = 0, threes = 0, replacements = 0,
-	            paralyses = 0, fullyParalysed = 0;
+	            paralyses = 0, fullyParalysed = 0, confused = 0, hurt = 0;
 	for (const Recorded &r : readRecord(path)) {
 		if (r.name.starts_with("natural"))
 			continue;  // their moves have effects the engine does not play
@@ -481,9 +482,12 @@ void gamesTurns() {
 				misses += !a.hit;
 				criticals += a.critical;
 				paralyses += a.paralysedTarget;
+				confused += a.confusedTarget;
 			}
 			for (bool f : t->fullyParalysed)
 				fullyParalysed += f;
+			for (bool h : t->hurtItself)
+				hurt += h;
 			same += ok;
 			if (!ok)
 				std::printf("battle_doubles_test: %s turn %zu differs:%s\n", r.name.c_str(), k + 1, why.c_str());
@@ -492,9 +496,9 @@ void gamesTurns() {
 	std::printf("battle_doubles_test: %zu of %zu recorded turns the same, %zu refused; %zu levels gained, "
 	            "%zu enemy choices, %zu "
 	            "retargets, %zu spread hits, %zu misses, %zu critical hits, %zu faints, %zu turns with a battler down, "
-	            "%zu replacements, %zu paralysed, %zu fully paralysed\n",
+	            "%zu replacements, %zu paralysed, %zu fully paralysed, %zu confused, %zu hurt in confusion\n",
 	            same, played, refused, levels, choices, retargets, spread, misses, criticals, faints, threes,
-	            replacements, paralyses, fullyParalysed);
+	            replacements, paralyses, fullyParalysed, confused, hurt);
 	PT_CHECK(played > 0 && same == played);
 }
 

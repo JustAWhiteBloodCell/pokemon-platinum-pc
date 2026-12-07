@@ -50,6 +50,7 @@ Data data() {
 	d.moves[52] = mv(4, 1, 40, 10, 100);
 	d.moves[84] = mv(paralysisChance, 1, 40, 12, 100);
 	d.moves[84].effectChance = 10;
+	d.moves[48] = mv(confuse, 2, 0, 0, 55);
 	d.moves[98] = mv(103, 0, 40, 0, 100, 1);
 	d.moves[99] = mv(0, 0, 40, 0, 100, 1);  // not the ROM's: plain damage at priority +1
 	d.moves[110] = mv(11, 2, 0, 11, 0);
@@ -485,6 +486,95 @@ void paralysis() {
 	kept.battlers[0].status = paralysed;
 	auto back = load(save(kept));
 	PT_CHECK(back && back->battlers[0].status == paralysed);
+}
+
+// Confusion (battle.md, Confusion): a length of 2-5 drawn once, a counter that falls before each move, a coin while it
+// lasts and a self-hit of power 40 on an even coin, then Supersonic on a confused target, and the refusals.
+void confusion() {
+	const Data d = data();
+	std::array<int, 6> lengths{};
+	for (std::uint32_t seed = 0; seed < 64; ++seed) {
+		Battler b;
+		Lcg r{seed};
+		PT_CHECK(confuseTarget(r, b).has_value() && r.state == after(seed, 1));
+		PT_CHECK(b.condition >= 2 && b.condition <= 5);
+		lengths[std::min<std::size_t>(b.condition, 5)] += 1;
+	}
+	PT_CHECK(lengths[2] > 0 && lengths[3] > 0 && lengths[4] > 0 && lengths[5] > 0);
+	Battler own;
+	own.ability = 20;
+	Lcg r0{1};
+	PT_CHECK(!confuseTarget(r0, own));
+	int hurt = 0, acted = 0;
+	for (std::uint32_t seed = 0; seed < 64; ++seed) {
+		Battler b;
+		b.level = 10;
+		b.attack = b.defence = 20;
+		b.hp = b.maxHp = 100;
+		b.condition = 1;  // the last turn: snaps out without a draw
+		Lcg r{seed};
+		auto out = hurtsItself(r, b, d.types);
+		PT_CHECK(out && !*out && b.condition == 0 && r.state == seed);
+		b.condition = 3;
+		auto in = hurtsItself(r, b, d.types);
+		PT_CHECK(in.has_value() && b.condition == 2);
+		Lcg coin{seed};
+		const bool even = coin.next() % 2 == 0;
+		const auto random = 100u - coin.next() % 16u;
+		PT_CHECK(in && *in == even && r.state == after(seed, even ? 2 : 1));
+		if (even) {
+			// (10 * 2 / 5 + 2) * 40 * 20 / 20 / 50 + 2 = 6, by the random factor; no type and no critical hit.
+			PT_CHECK(b.hp == 100 - 6 * random / 100);
+			hurt += 1;
+		} else {
+			PT_CHECK(b.hp == 100);
+			acted += 1;
+		}
+	}
+	PT_CHECK(hurt > 10 && acted > 10);
+	Battler weak;
+	weak.level = 10;
+	weak.attack = weak.defence = 20;
+	weak.hp = weak.maxHp = 1;
+	weak.condition = 5;
+	int knockedOut = 0;
+	for (std::uint32_t seed = 0; seed < 16; ++seed) {
+		Battler w = weak;
+		Lcg r{seed};
+		knockedOut += !hurtsItself(r, w, d.types);
+	}
+	PT_CHECK(knockedOut > 0);
+	// Supersonic on a confused Starly: it lands, nothing changes, and a miss's draws follow.
+	int failed = 0;
+	for (std::uint32_t seed = 0; seed < 64; ++seed) {
+		BattleState s = wild(seed);
+		s.battlers[0].moves = {48, 0, 0, 0};
+		s.battlers[0].pp = {20, 0, 0, 0};
+		s.battlers[1].condition = 5;
+		auto t = step(s, {}, d);
+		PT_CHECK(t.has_value());
+		if (!t || t->actions.empty() || t->actions[0].battler != 0)
+			continue;
+		PT_CHECK(!t->actions[0].confusedTarget && s.battlers[1].condition <= 4);
+		failed += t->actions[0].hit;
+	}
+	PT_CHECK(failed > 10);
+	// Refused: another condition bit, confused and paralysed, a run while confused.
+	BattleState other = wild(5);
+	other.battlers[1].condition = 0x100;
+	PT_CHECK(!step(other, {}, d));
+	BattleState both = wild(5);
+	both.battlers[1].condition = 3;
+	both.battlers[1].status = paralysed;
+	PT_CHECK(!step(both, {}, d));
+	BattleState running = wild(5);
+	running.battlers[0].condition = 3;
+	PT_CHECK(!step(running, {.run = true}, d));
+	// The condition word is kept by save and load.
+	BattleState kept = wild(5);
+	kept.battlers[1].condition = 4;
+	auto back = load(save(kept));
+	PT_CHECK(back && back->battlers[1].condition == 4);
 }
 
 // The generator's state `draws` draws before `state`.
@@ -959,7 +1049,7 @@ struct Recorded {
 };
 
 bool readBattler(std::istringstream &in, Battler &b) {
-	unsigned v[29];
+	unsigned v[30];
 	for (unsigned &x : v)
 		if (!(in >> x))
 			return false;
@@ -981,6 +1071,7 @@ bool readBattler(std::istringstream &in, Battler &b) {
 		b.stages[i] = std::uint8_t(v[19 + i]);
 	b.ability = std::uint8_t(v[27]);
 	b.status = v[28];
+	b.condition = v[29];
 	return true;
 }
 
@@ -1046,7 +1137,7 @@ void gamesTurns() {
 		return;
 	std::size_t played = 0, same = 0, refused = 0, criticals = 0, misses = 0, faints = 0, forcedAway = 0, runs = 0,
 	            escapes = 0, switches = 0, sentIn = 0, switchedOut = 0, throws = 0, caught = 0, shakes = 0, heals = 0,
-	            paralyses = 0, fullyParalysed = 0;
+	            paralyses = 0, fullyParalysed = 0, confused = 0, hurt = 0;
 	for (const Recorded &r : readTurns(turnsPath)) {
 		BattleState s = r.start;
 		bool enemySent = false;  // the trainer has one more
@@ -1106,8 +1197,10 @@ void gamesTurns() {
 				criticals += a.critical;
 				misses += !a.hit;
 				paralyses += a.paralysedTarget;
+				confused += a.confusedTarget;
 			}
 			fullyParalysed += std::size_t{t->fullyParalysed[0]} + t->fullyParalysed[1];
+			hurt += std::size_t{t->hurtItself[0]} + t->hurtItself[1];
 			runs += r.run;
 			escapes += s.ran;
 			forcedAway += r.forced && *r.forced != t->enemyChoice;
@@ -1133,9 +1226,9 @@ void gamesTurns() {
 	std::printf("battle_test: the game's turns: %zu played, %zu the same, %zu refused; among them %zu critical hits, %zu "
 	            "misses, %zu faints, %zu forced against the AI's choice, %zu runs, %zu escapes, %zu switches, %zu sent in "
 	            "after a faint, %zu trainer switches out, %zu balls thrown, %zu shakes, %zu caught, %zu items used, %zu "
-	            "paralysed, %zu fully paralysed\n",
+	            "paralysed, %zu fully paralysed, %zu confused, %zu hurt in confusion\n",
 	            played, same, refused, criticals, misses, faints, forcedAway, runs, escapes, switches, sentIn, switchedOut,
-	            throws, shakes, caught, heals, paralyses, fullyParalysed);
+	            throws, shakes, caught, heals, paralyses, fullyParalysed, confused, hurt);
 }
 
 void gamesWild() {
@@ -1390,6 +1483,7 @@ int main() {
 	choices();
 	turns();
 	paralysis();
+	confusion();
 	running();
 	catching();
 	healing();

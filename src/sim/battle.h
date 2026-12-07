@@ -24,6 +24,10 @@ inline constexpr std::uint8_t neutralStage = 6;
 inline constexpr std::uint8_t runAway = 0x32;  // the ability that always escapes (battle.md, Running)
 inline constexpr std::uint32_t paralysed = 0x40;  // the status word's bit (battle.md, Paralysis)
 inline constexpr std::uint16_t paralysisChance = 6;  // the effect: damage, then the record's chance to paralyse
+inline constexpr std::uint32_t confusionTurns = 0x7;  // the condition word's counter (battle.md, Confusion)
+inline constexpr std::uint32_t curled = 0x40000000;   // the condition word's bit Defense Curl sets (battle.md, Battlers)
+inline constexpr std::uint16_t confuse = 49;           // the effect: confuse the target
+inline constexpr std::uint16_t confusionChance = 76;   // the effect: damage, then the record's chance to confuse
 enum Stage : std::uint8_t { Hp = 0, Attack, Defence, Speed, SpAttack, SpDefence, Accuracy, Evasion };
 
 // The fields of a battler the turn reads and writes, as the game keeps them (battle.md, "Battlers").
@@ -41,6 +45,8 @@ struct Battler {
 	std::uint16_t item = 0;         // held; a turn with one is refused
 	std::uint8_t ability = 0;       // battler +0x27
 	std::uint32_t status = 0;       // battler +0x6C: 0 or paralysed; other conditions are refused
+	std::uint32_t condition = 0;    // battler +0x70: the confusion counter and `curled`; other bits are refused. Not kept after
+	                                // the battle or a switch
 	std::uint32_t experience = 0;   // the party entry's total (battle.md, Experience); 0 for a foe
 	std::array<std::uint8_t, 6> effort{};  // effort values, in the IVs' stat order
 	std::uint32_t trainerId = 0;  // the original trainer's (saves.md, Party entry); 0 for a foe
@@ -99,6 +105,7 @@ struct Action {
 	bool critical = false, hit = false;
 	std::uint16_t damage = 0;
 	bool paralysedTarget = false;  // the move's chance paralysed the target
+	bool confusedTarget = false;   // the move confused the target
 	bool operator==(const Action &) const = default;
 };
 
@@ -113,6 +120,7 @@ struct Turn {
 	std::uint8_t enemyChoice = 0;  // the AI's slot, before any force
 	std::vector<Action> actions;  // the moves used, in order; a battler fully paralysed has none
 	std::array<bool, 2> fullyParalysed{};  // by side (battle.md, Paralysis)
+	std::array<bool, 2> hurtItself{};      // by side, in its confusion (battle.md, Confusion)
 	std::optional<Gain> gain{};  // set by sim::wild when the player's side wins: the fighter's
 	struct MemberGain {
 		std::uint8_t member = 0;  // of the party
@@ -252,6 +260,13 @@ struct StatChange {
 // A paralysis-chance move's draw after it hits (battle.md, Paralysis): true when it paralysed the target, and
 // Synchronize paralyses `user` too. A target with a status, or knocked out, still takes the draw.
 [[nodiscard]] Result<bool> chanceToParalyse(Lcg &rng, Battler &user, Battler &target, const formats::move::Move &move);
+// A confused battler's turn as its move begins (battle.md, Confusion): the counter falls, and while it lasts a draw
+// decides whether it hurts itself instead of moving. True when it did. Refused: a battler that knocks itself out.
+[[nodiscard]] Result<bool> hurtsItself(Lcg &rng, Battler &battler, const formats::move::TypeTable &types);
+// Confuses `target` for 2-5 turns, drawing the length (battle.md, Confusion). Refused: Own Tempo.
+[[nodiscard]] Result<void> confuseTarget(Lcg &rng, Battler &target);
+// A confusion-chance move's draw after it hits (battle.md, Confusion): true when it confused the target.
+[[nodiscard]] Result<bool> chanceToConfuse(Lcg &rng, const Battler &user, Battler &target, const formats::move::Move &move);
 // Whether the target's ability keeps a foe from lowering `stage` (battle.md, Stat-stage moves): Keen Eye (51) its
 // accuracy. Refused: abilities said to keep other stages, until measured.
 [[nodiscard]] Result<bool> keptByAbility(const Battler &target, Stage stage);
@@ -281,7 +296,7 @@ struct StatChange {
                                 bool criticals);
 // One battler as bytes, as the battle state keeps it, for a party kept beside a battle; no version or checksum of its
 // own. loadBattler reads at `at` and moves it past.
-inline constexpr std::size_t battlerBytes = 2 + 2 + 1 + 10 + 4 + 8 + 4 + 8 + 4 + 4 + 2 + 1 + 4 + 4 + 6 + 4 + 22;
+inline constexpr std::size_t battlerBytes = 2 + 2 + 1 + 10 + 4 + 8 + 4 + 8 + 4 + 4 + 2 + 1 + 4 + 4 + 4 + 6 + 4 + 22;
 void saveBattler(std::vector<std::uint8_t> &out, const Battler &battler);
 [[nodiscard]] Result<Battler> loadBattler(std::span<const std::uint8_t> bytes, std::size_t &at);
 // Versioned and checksummed; another version, or a damaged state, is refused whole.

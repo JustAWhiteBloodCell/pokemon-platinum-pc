@@ -38,6 +38,7 @@ one for a stat-lowering move).
 | 0x50 | 2 | Maximum HP | `likely` |
 | 0x68 | 4 | Personality value | `likely` |
 | 0x6C | 4 | Status: 0x40 paralysed (Paralysis) | `confirmed` for 0x40; other bits not read |
+| 0x70 | 4 | Condition: bits 0-2 the confusion counter (Confusion); 0x40000000 set by Defense Curl (effect 156; guess: Rollout's doubling) | `confirmed` for bits 0-2 and that Defense Curl sets 0x40000000 (stat-defense-curl cases); other bits not read |
 
 ## The turn's chosen actions
 
@@ -259,6 +260,43 @@ and Shield Dust (19) against the chance, Synchronize onto a user with Limber, a 
 battler has a status, effect 6 on a target its type cannot touch, Serene Grace (32) on the user, and Magic Guard (98)
 on a paralysed battler. The explainer also reads Leaf Guard in sun, a substitute and Safeguard as blocking it; none
 of those is played.
+
+## Confusion
+
+**Confusing.** Supersonic (48, effect 49) draws for accuracy as any move; when it lands on a target not confused, one
+draw from 0x02242C91 sets bits 0-2 of the target's condition word (+0x70) to the draw mod 4 plus 2, so 2-5, and the
+two pairs of a hit follow. On a target already confused it lands without effect, and the one pair of a miss follows.
+Confusion (93, effect 76) deals damage as plain damage and after a hit draws from 0x022538B3, the paralysis chance's
+draw (Paralysis): below the record's chance (10) mod 100, the length draw follows. `confirmed` by the cases below;
+the explainer reads the chance's draw as made before every blocker, and a knocked-out or confused target as getting no
+length draw (`likely`: no case knocked a target out with Confusion).
+
+**Each move while confused.** Before a confused battler's move the counter falls by 1, with no draw. At 0 the battler
+snaps out and moves. Otherwise one draw from 0x0224EBC5: odd, it moves; even, it hurts itself instead: one random
+factor draw from 0x0225AEC3, damage as a physical move of power 40 with its own attack against its own defence (stages
+counted), no critical draw, no type or same-type bonus, and then the one pair of a miss; no PP is used. So a length
+of c gives c-1 coin draws. `confirmed` by the cases below: every self-hit's HP and every turn's draws the same; the
+explainer reads the same (status-confusion answer, `likely` on its own).
+
+**After the battle, a switch or a faint** the engine drops the counter: a party entry has no condition word, and a
+battler sent in or fainted starts with none (`guess` for a faint and a send-in: no case shows them; a switch while
+confused is refused, below).
+
+**The trainer's AI.** Under flag 0 Supersonic on a target already confused scores -5 (explainer, `likely`; the trainer
+cases below have flags 0x23 and match). Effect 76 has no scoring of its own: it scores as a damaging move.
+
+**Cases.** `battle_turns.py`'s conf cases: the player's Supersonic and Confusion against the wild Starly with Tackle
+in both slots, the Starly's Supersonic beside Tackle against the player, and the trainer's. `battle_doubles.py`'s conf
+cases: Confusion for both player battlers, and for both foes beside Tackle. Singles: 24 cases, 240 of 240 turns the
+same, 51 confused and 57 self-hits. Doubles: 12 cases, 120 of 120 turns, 18 confused and 17 self-hits. With Tackle
+in both of the Starly's slots the game takes the PP from the first, in a single battle as in a double one (Double
+battles).
+
+**Not measured, refused by the engine:** a battler both confused and paralysed (the explainer reads the coin as first,
+and the paralysis draw only after it moves), a self-hit that knocks the battler out, Own Tempo (20) on the target,
+Shield Dust (19) and Serene Grace (32) with Confusion, Supersonic under flags 2, 8 or 10 or on Own Tempo, Supersonic
+in a double battle, other condition bits, and a run, switch, ball or item while a battler is confused. The explainer
+also reads a substitute and Safeguard as blocking both moves; neither is played.
 
 ## The enemy's choice
 
@@ -795,17 +833,19 @@ items).
 It records the battlers and the generator at the end of every turn; `tests/battle_test.cpp` then plays each case in
 the engine from the same start and seed and compares, turn by turn, both battlers (HP, PP, stages and every other
 field, the status word too), who moved first or whether the player got away or caught the Pokémon, and the generator (not when a faint ends the battle). Last
-run, every case of the file at once (these and the stat-stage, Quick Attack and paralysis cases: 217 cases):
-**1311 of 1311 turns the same**, among them 66 critical hits, 125 misses, 68 faints, 53 turns forced against the
-AI's choice, 31 runs of which 12 got away, 6 switches, 26 send-ins after a faint, 11 trainer switches out, 62 balls
-thrown (151 shakes, 28 caught), 78 items used, 8 paralysed and 9 fully paralysed; none refused.
+run, every case of the file at once (these and the stat-stage, Quick Attack, paralysis and confusion cases: 244
+cases): **1571 of 1571 turns the same**, among them 83 critical hits, 181 misses, 68 faints, 53 turns forced against
+the AI's choice, 31 runs of which 12 got away, 6 switches, 26 send-ins after a faint, 11 trainer switches out, 64
+balls thrown (155 shakes, 29 caught), 78 items used, 8 paralysed, 9 fully paralysed, 51 confused and 57 self-hits;
+none refused.
 
 **Stat-stage cases.** `battle_turns.py record ROM --cases stat-` plays the stat-stage cases alone (Stat-stage moves):
 48 cases, 18 moves used by the player, and the wild Starly's or the trainer's stat moves (flags 0x23). Last run:
 **408 of 408 turns the same**.
 
-**Move coverage.** Single battles play 81 of the ROM's 470 move records: 48 damaging moves (30 of effect 0, 8 of
-effect 103, 10 of effect 6) and the 33 stat-stage moves (wild_test's moveSurvey prints the count). `tests/wild_test.cpp` (moveSurvey, with PT_ROM) counts which effects the early game's Pokémon use:
+**Move coverage.** Single battles play 91 of the ROM's 470 move records: 55 damaging moves (30 of effect 0, 8 of
+effect 103, 10 of effect 6, 7 of effect 76), the 33 stat-stage moves and the 3 of effect 49 (wild_test's moveSurvey
+prints the count). `tests/wild_test.cpp` (moveSurvey, with PT_ROM) counts which effects the early game's Pokémon use:
 273 wild Pokémon (grass slots of level 15 or less, their last four moves) and 414 trainers' Pokémon (trainers whose
 Pokémon are all level 22 or less). A Pokémon counts once per effect. The most used: plain damage 430, effect 19
 (Leer, Tail Whip) 245, effect 103 (Quick Attack's priority) 244, effect 18 (Growl) 95, effect 3 (drain: Leech Life,
@@ -842,7 +882,7 @@ three callers of the passes below), pressing A every second, and touching Magnem
 target menu's cursor rests on the empty box, where A does nothing): 4 with the moves as they come, 8 with the enemies'
 moves set to Tackle and Growl (Magnemite) and Tackle and Leer (Ralts) and the players' to Tackle in both slots, and 4
 of those with every battler at 200 HP; 24 more for the battle's end and the stat-stage moves, and 6 for a
-replacement (below); then the Quick Attack and paralysis cases (their sections). 566 turns compared, the
+replacement (below); then the Quick Attack, paralysis and confusion cases (their sections). 686 turns compared, the
 natural cases not. The players aim at Ralts (battler 3), or Magnemite once Ralts is down. A level-up rebuilds a player battler's
 moves and HP from its party entry, so `record` copies the case's moves, PP and HP (within the entry's maximum) into
 the battle's copy of the party too.
@@ -929,9 +969,9 @@ both foes standing: the doubles para-foes cases, Thunder Shock (Electric) agains
 enemy choices the same. The ally at 0% is `likely` (no case has a fallen player battler then).
 
 **The ROM's trainers.** `battle_doubles_test` (with PT_ROM) lists, for each of the 28 trainers of battle kind 2, the
-moves a double battle does not play and the AI's refusals on its first choice. 10 have none: 112, 155, 165, 182,
-207, 223 and 795-798. The rest use, most often, effect 17 (5 trainers), 6, 72 and 76 (4 each: effect 6 there in
-moves aimed at more than one battler), and 34 other effects (1 to 3 each); trainer 368 lacks effect 76 (Confusion).
+moves a double battle does not play and the AI's refusals on its first choice. 11 have none: 112, 155, 165, 182,
+207, 223, 368 and 795-798. The rest use, most often, effect 17 (5 trainers), 6 and 72 (4 each: effect 6 there in
+moves aimed at more than one battler), and other effects (1 to 3 each).
 `tests/play_test.cpp` (doublesThrough) plays trainer 112's battle from a script's request through `apps::Game`, as
 pt_play does, against three level 30 Turtwigs, the first at 1 HP: a win in 3 turns, the third Turtwig sent in for
 the first, the result given to the scripts. Synthetic members and a pinned seed: the game's own run of it is not

@@ -204,6 +204,20 @@ CASES.update({
 	**{f"para-trainer{k}": Case(TRAINER, (0x64000000 + 0x3C4D5E9 * k) & 0xFFFFFFFF, None, 10,
 	                            {**LONG, **ENEMY_SHOCK}) for k in range(6)},
 })
+# Supersonic (48, confuses) and Confusion (93, a 10% chance to confuse) for the player against the wild Starly's
+# Tackle; Supersonic for the Starly beside Tackle, so the player's battler hurts itself.
+SUPERSONIC, CONFUSION = 48, 93
+CASES.update({
+	**{f"conf-player{k}": Case(WILD, (0x65000000 + 0x2A3B4C7 * k) & 0xFFFFFFFF, None, 10,
+	                           {**LONG, **player_move(SUPERSONIC), (1, 0x0C): u16(33) + u16(33)}) for k in range(6)},
+	**{f"conf-chance{k}": Case(WILD, (0x66000000 + 0x3B4C5D9 * k) & 0xFFFFFFFF, None, 10,
+	                           {**LONG, **player_move(CONFUSION), (1, 0x0C): u16(33) + u16(33)}) for k in range(6)},
+	**{f"conf-enemy{k}": Case(WILD, (0x67000000 + 0x4C5D6EB * k) & 0xFFFFFFFF, None, 10,
+	                          {**LONG, (1, 0x0C): u16(33) + u16(SUPERSONIC), (1, 0x2C): bytes([30, 30])}) for k in range(6)},
+	**{f"conf-trainer{k}": Case(TRAINER, (0x68000000 + 0x5D6E7FD * k) & 0xFFFFFFFF, None, 10,
+	                            {**LONG, (1, 0x0C): u16(33) + u16(SUPERSONIC), (1, 0x2C): bytes([30, 30])})
+	   for k in range(6)},
+})
 
 # The trainer's party in RAM (two copies; the count is the word before each), in battle-jit.dst.
 TRAINER_PARTIES = (0x022A94D4, 0x022C9FF8)
@@ -260,11 +274,13 @@ def battler_line(n: Nds, i: int) -> str:
 
 
 STATUS = 0x6C   # the battler's status word: 0x40 paralysed (battle.md, Paralysis)
+CONDITION = 0x70   # the condition word: bits 0-2 the confusion counter (battle.md, Confusion)
 
 
 def fighter(n: Nds, i: int) -> str:
-	"""battler_line and the status word, as the records carry them."""
-	return f"{battler_line(n, i)} {n.u32(BATTLERS + BATTLER_SIZE * i + STATUS)}"
+	"""battler_line, the status word and the condition word, as the records carry them."""
+	at = BATTLERS + BATTLER_SIZE * i
+	return f"{battler_line(n, i)} {n.u32(at + STATUS)} {n.u32(at + CONDITION)}"
 
 
 def run_case(rom: str, name: str, out: Path) -> None:

@@ -98,8 +98,16 @@ Result<void> playDamage(DoubleState &s, std::uint8_t who, const Choice &choice, 
 			}
 			a.paralysedTarget = *paralysedNow;
 		}
+		if (m.effect == confusionChance) {
+			auto confusedNow = chanceToConfuse(s.rng, self, foe, m);
+			if (!confusedNow) {
+				return std::unexpected(confusedNow.error());
+			}
+			a.confusedTarget = *confusedNow;
+		}
 		if (foe.hp == 0) {
 			foe.stages.fill(neutralStage);  // battle.md, Double battles: the end
+			foe.condition = 0;
 		}
 		if (foe.hp == 0 && target % 2 == 1) {
 			auto given = giveExperience(s, foe, data, turn);
@@ -119,6 +127,9 @@ Result<void> playDamage(DoubleState &s, std::uint8_t who, const Choice &choice, 
 Result<void> playStat(DoubleState &s, std::uint8_t who, const Choice &choice, const Move &m, const StatChange &change,
                       const std::array<std::uint8_t, 4> &speedOrder, Turn &turn) {
 	Battler &self = s.battlers[who];
+	if (m.effect == 156) {
+		self.condition |= curled;  // battle.md, Battlers
+	}
 	std::array<std::uint8_t, 4> targets{};
 	std::size_t count = 0;
 	if (change.self) {
@@ -349,6 +360,9 @@ Result<Turn> step(DoubleState &live, const TurnInput &input, const Data &data) {
 			return fail(std::format("doubles: battler {} has status {:#x} with ability {}, not played", b, x.status,
 			                        x.ability));
 		}
+		if ((x.condition & ~(confusionTurns | curled)) != 0) {
+			return fail(std::format("doubles: battler {} has condition {:#x}, not played", b, x.condition));
+		}
 	}
 	if (down > 2) {
 		return fail("doubles: three battlers down is not measured");
@@ -390,8 +404,16 @@ Result<Turn> step(DoubleState &live, const TurnInput &input, const Data &data) {
 			continue;
 		}
 		Battler &self = state.battlers[who];
-		if (cannotMove(state.rng, self)) {  // no PP used; the move's end still passes
-			turn.fullyParalysed[who] = true;
+		if ((self.condition & confusionTurns) != 0 && self.status != 0) {
+			return fail(std::format("doubles: battler {} both confused and paralysed is not measured", who));
+		}
+		auto hurt = hurtsItself(state.rng, self, data.types);
+		if (!hurt) {
+			return std::unexpected(hurt.error());
+		}
+		turn.hurtItself[who] = *hurt;
+		if (*hurt || cannotMove(state.rng, self)) {  // no PP used; the move's end still passes
+			turn.fullyParalysed[who] = !*hurt;
 			pass(state);
 			continue;
 		}
@@ -455,7 +477,7 @@ Result<void> replace(DoubleState &state, std::uint8_t battler, const Battler &me
 namespace {
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'D'};
-constexpr std::uint32_t kVersion = 4;
+constexpr std::uint32_t kVersion = 5;
 constexpr std::size_t kSize = 4 + 4 + 4 * battlerBytes + 4 + 4 + 1 + 4 + 4 + 1 + 1 + 1 + 4;
 
 void put(std::vector<std::uint8_t> &out, std::uint32_t v, int bytes) {
