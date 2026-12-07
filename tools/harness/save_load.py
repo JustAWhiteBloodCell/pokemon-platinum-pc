@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Boot a battery save the engine wrote, continue it, and print what the game loaded (docs/re/saves.md, "Writing").
+
+	save_load.py ROM DSV [--battle]
+
+DSV is copied into a new battery folder under .harness/battery/load/. The run boots it as save_boot.py does, then
+prints the player's tile and facing, the money, the badges, variable 0x411F, the byte of flags 2904-2911 and the
+first eight slots of the Items pocket, from RAM. With --battle it then starts a wild battle in the grass as
+save_party.py does and prints the player's battler: species, level, moves and PP. Prints numbers only.
+Run through tools/harness/run.sh."""
+import argparse
+import shutil
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from nds import Nds, lcg_draws  # noqa: E402
+from battle_force import BATTLERS, tile  # noqa: E402
+import save_boot as sb  # noqa: E402
+
+FOLDER = Path(__file__).resolve().parents[2] / ".harness" / "battery" / "load"
+BLOCK0 = 0x0227E1B0        # block 0's copy in RAM (saves.md)
+FACING = 0x022A1A18 + 0x28  # the player's record's facing (saves.md, fa)
+
+
+def main() -> int:
+	ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+	ap.add_argument("rom")
+	ap.add_argument("dsv")
+	ap.add_argument("--battle", action="store_true")
+	a = ap.parse_args()
+	shutil.rmtree(FOLDER, ignore_errors=True)
+	(FOLDER / "desmume").mkdir(parents=True)
+	shutil.copy(a.dsv, FOLDER / "desmume" / (Path(a.rom).stem + ".dsv"))
+	n = Nds(a.rom, battery=str(FOLDER))
+	for keys, frames in sb.STEPS:
+		n.hold(*keys)
+		n.run(frames)
+		n.hold()
+	print("tile", *tile(n), "facing", n.u32(FACING))
+	print("money", n.u32(BLOCK0 + 0x7C), "badges", n.read(BLOCK0 + 0x82, 1)[0])
+	print("var 0x411F", n.u16(BLOCK0 + 0xDAC + 2 * 0x11F), "flags 2904-2911", n.read(BLOCK0 + 0xFEC + 363, 1)[0])
+	print("items", *(f"{n.u16(BLOCK0 + 0x630 + 4 * i)}x{n.u16(BLOCK0 + 0x632 + 4 * i)}" for i in range(8)))
+	if a.battle:
+		# Counter at 5, the quiet seed for the step's own draws, then a seed that starts a battle (battle_wild.py).
+		n.write(0x0229F9F0, bytes([5]))
+		n.pin_rng(0x12345678)
+		n.hold("right")
+		x = tile(n)[0]
+		for _ in range(30):
+			n.run(1)
+			if lcg_draws(0x12345678, n.u32(0x021BFB14), 10) == 3:
+				break
+		n.pin_rng(0xD7210DFF)
+		for _ in range(60):
+			n.run(1)
+			if tile(n)[0] != x:
+				break
+		n.hold()
+		n.run(400)
+		b = n.read(BATTLERS, 0x40)
+		u16 = lambda o: b[o] | b[o + 1] << 8  # noqa: E731
+		print("battler species", u16(0), "level", b[0x34], "moves", *(u16(0xC + 2 * i) for i in range(4)),
+		      "pp", *b[0x2C:0x30])
+	n.close()
+	return 0
+
+
+if __name__ == "__main__":
+	sys.exit(main())

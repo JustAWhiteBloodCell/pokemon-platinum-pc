@@ -20,7 +20,9 @@ names; `tools/harness/nds.py` sets that variable to the run's battery folder, so
 ## Halves and blocks
 
 The chip is two halves of 0x40000 bytes. Each of the three first saves filled the upper half (0x40000) and left the
-lower half all 0xFF; that saves alternate between halves is a `guess`.
+lower half all 0xFF; that the game itself alternates between halves is a `guess` (no second save made in the game yet).
+When both halves are valid, the game loads the one whose footers hold the larger first word: `confirmed`
+([Writing](#writing)).
 
 A half holds two blocks, one after the other:
 
@@ -33,7 +35,7 @@ A half holds two blocks, one after the other:
 
 | Offset | Size | Field | Confidence |
 |---|---|---|---|
-| 0x00 | 4 | 1 in every save seen; a save counter is a `guess` | |
+| 0x00 | 4 | 1 in every save the game made; of two valid halves, the game loads the one where this is larger | `confirmed` ([Writing](#writing)); that the game adds one at each save is a `guess` |
 | 0x04 | 4 | 1 in every save seen | `guess` |
 | 0x08 | 4 | The block's size, footer included | `likely` |
 | 0x0C | 4 | 0x20060623 | `likely` (in all six footers) |
@@ -175,12 +177,32 @@ seven in the same run without the write. With r2, the field is proven from the s
 
 Not proven: the money shown on the trainer card (RAM only), the CRC of block 1, and the other footer words.
 
+## Writing
+
+`formats::writeSave` saves the way the evidence says the game does: it copies the half it reads to the other half,
+writes block 0's fields there from a `Save` (party entries encrypted again, with their checksum made from the
+sections), adds one to both footers' first words and makes both CRCs again. The rest of the bytes stay as they were.
+`pt_save_edit` changes fields of a save and writes it this way; `tools/harness/save_load.py` boots the result and reads
+what the game loaded from RAM, and with `--battle` starts a wild battle and reads the player's battler.
+
+Each run starts from the `grass-jit` save (p0: upper half, first word 1). `confirmed` by these runs:
+
+| Save | Written by the engine | Game, after Continue |
+|---|---|---|
+| p0 | nothing (the control) | Tile (115, 854) facing 3, money 3,500, badges 0, variable 0x411F 0, flag byte 0, Items empty; battler level 6, moves 33 and 110, PP 35 and 40 |
+| w1 | lower half, first word 2: money 654,321, badges 0x0F, variable 0x411F = 0xBEEF, flag 2911, 5 of item 17 in Items, the Pokémon's move slot 2 = 45 with PP 40 and its level 9 | All of them: money 654,321, badges 15, 0xBEEF, flag byte 0x80, 17×5; battler level 9, moves 33, 110, 45, PP 35, 40, 40 |
+| w2 | lower half: zone 415, tile (4, 6), facing 1 | The bedroom, tile (4, 6), facing 1 |
+| w1low | w1 with both lower footers' first word set to 0 (still valid) | The upper half: money 3,500 and nothing of w1 |
+| w3 | w1 written again with money 777: the upper half, first word 3 | Money 777 and w1's other fields |
+
+So the game reads the party entry as encrypted by the engine, block 0's CRC as made by it, and block 1 copied whole
+with only its footer word and CRC new. Not proven: what the game does with the location tile apart from the start
+tile when only the tile changes (writeSave sets both, as in t5), and the other footer words.
+
 ## Next
 
-1. More fields by the game: the party entry (edit a level, re-encrypt, fix both checksums), and a flag that changes
-   what a script does after loading.
-2. A second save of the same game, to see the halves alternate and the footer's first words change.
-3. Writing a save from the engine.
+1. A second save of the same game made in the game, to see the halves alternate and the footer's first word grow.
+2. Saving from play: the field menu's save entry, writing the engine's state into a `Save`.
 
 ## The reader
 

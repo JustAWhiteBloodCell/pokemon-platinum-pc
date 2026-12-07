@@ -43,6 +43,6 @@ Paths: `*` matches anything. Files under `shared` need no claim: change few line
 | field-menus | yes/no menu, signboard, field menu, party screen | docs/design/field-menus.md src/apps/field_menu* src/apps/menu_draw* src/apps/party_screen* src/apps/pt_menu* tests/field_menu_test.cpp tools/harness/menu_* |
 | pocket-screen | pocket screen, pocket list | docs/design/pocket-screen.md src/apps/pocket_screen* tests/pocket_screen_test.cpp tools/harness/pockets_* |
 | play-audio | audio in play, audio device, jingle | docs/design/play-audio.md src/apps/game_audio* tests/game_audio_test.cpp tools/harness/audio_* |
-| saves | battery save, save file, checksum, party, bag | docs/re/saves.md src/formats/save* tests/save_test.cpp tools/harness/save_* src/sim/bag* tests/bag_test.cpp |
+| saves | battery save, save file, checksum, party, bag | docs/re/saves.md src/formats/save* tests/save_test.cpp tools/harness/save_* src/sim/bag* tests/bag_test.cpp src/apps/pt_save_edit.cpp |
 | field-sim | field simulation, player movement, walk, warp, tile collision | docs/re/field-movement.md src/sim/field* scripts/field/* tests/field_test.cpp tools/harness/field_* |
 | script-runner | run game script, script interpreter, script flow | src/script/* scripts/events/* tests/script_test.cpp docs/design/script-runner.md tools/harness/script_* |

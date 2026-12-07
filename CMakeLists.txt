@@ -114,6 +114,9 @@ target_link_libraries(pt_save PUBLIC pt_rom)
 add_executable(save_test tests/save_test.cpp)
 target_link_libraries(save_test PRIVATE pt_save)
 add_test(NAME save COMMAND save_test)
+# Edits a battery save and writes it as the game would (src/apps/pt_save_edit.cpp).
+add_executable(pt_save_edit src/apps/pt_save_edit.cpp)
+target_link_libraries(pt_save_edit PRIVATE pt_save)
 # The sound archive, and the offline sequence player (docs/re/sound.md). Set PT_ROM to read and play all of it.
 add_library(pt_sound STATIC src/formats/sound.cpp)
 target_link_libraries(pt_sound PUBLIC pt_rom)

@@ -1,5 +1,6 @@
 #include "formats/save.h"
 
+#include <algorithm>
 #include <format>
 #include <string>
 
@@ -16,7 +17,7 @@ constexpr std::size_t respawnAt = 0x12E8;  // where a lost battle wakes the play
 constexpr std::size_t partyCountAt = 0x9C, partyAt = 0xA0, rivalNameAt = 0x27E8;
 constexpr std::size_t variablesAt = 0xDAC, flagsAt = variablesAt + 2 * savedVariableCount;
 // The zone the game continues in, and the player's record: its facing byte and its tile (docs/re/saves.md).
-constexpr std::size_t zoneAt = 0x1280, facingAt = 0x2865, startXAt = 0x287E, startYAt = 0x2882;
+constexpr std::size_t zoneAt = 0x1280, locationXAt = 0x1288, locationYAt = 0x128C, facingAt = 0x2865, startXAt = 0x287E, startYAt = 0x2882;
 constexpr std::size_t partyMax = 6;
 constexpr std::size_t sectionsAt = 0x08, sectionsSize = 0x80, battleAt = 0x88;
 
@@ -31,6 +32,16 @@ void decrypt(Bytes in, std::uint32_t seed, std::uint8_t *out) {
 		out[i] = static_cast<std::uint8_t>(v);
 		out[i + 1] = static_cast<std::uint8_t>(v >> 8);
 	}
+}
+
+void put16(std::uint8_t *at, std::uint32_t v) {
+	at[0] = static_cast<std::uint8_t>(v);
+	at[1] = static_cast<std::uint8_t>(v >> 8);
+}
+
+void put32(std::uint8_t *at, std::uint32_t v) {
+	put16(at, v & 0xFFFF);
+	put16(at + 2, v >> 16);
 }
 
 // Both blocks of `half` whole, or the reason one is not valid.
@@ -106,6 +117,24 @@ Result<PartyMember> readPartyMember(Bytes entry) {
 	return m;
 }
 
+std::array<std::uint8_t, partyEntrySize> writePartyMember(const PartyMember &m) {
+	std::array<std::uint8_t, partyEntrySize> e{};
+	std::array<std::uint8_t, sectionsSize> plain{};
+	for (std::size_t s = 0; s < m.sections.size(); ++s)
+		for (std::size_t i = 0; i < 32; ++i)
+			plain[32 * s + i] = m.sections[s][i];
+	std::uint16_t sum = 0;
+	for (std::size_t i = 0; i < plain.size(); i += 2)
+		sum = static_cast<std::uint16_t>(sum + le16(plain, i));
+	put32(e.data(), m.personality);
+	put16(e.data() + 4, m.flags);
+	put16(e.data() + 6, sum);
+	// The XOR that decrypts also encrypts.
+	decrypt(plain, sum, e.data() + sectionsAt);
+	decrypt(m.battle, m.personality, e.data() + battleAt);
+	return e;
+}
+
 Result<Save> readSave(Bytes file) {
 	if (file.size() != saveChipSize && file.size() != saveChipSize + desmumeFooterSize)
 		return fail(std::format("save: {} bytes, not a chip of {:#x} (or that and DeSmuME's {} more)", file.size(),
@@ -166,6 +195,65 @@ Result<Save> readSave(Bytes file) {
 	for (std::size_t i = 0; i < s.flags.size(); ++i)
 		s.flags[i] = b[flagsAt + i];
 	return s;
+}
+
+Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
+	auto old = readSave(base);
+	if (!old)
+		return std::unexpected(old.error());
+	if (s.party.size() > partyMax)
+		return fail(std::format("save: a party of {} cannot be written", s.party.size()));
+	for (std::size_t p = 0; p < pocketCount; ++p)
+		if (s.pockets[p].size() > pocketSlots[p])
+			return fail(std::format("save: pocket {} holds {} items, it has {} slots", p, s.pockets[p].size(),
+			                        pocketSlots[p]));
+
+	std::vector<std::uint8_t> out(base.begin(), base.end());
+	const std::size_t from = old->half * saveHalfSize, to = (1 - old->half) * saveHalfSize;
+	std::copy_n(base.begin() + static_cast<std::ptrdiff_t>(from), saveHalfSize, out.begin() + static_cast<std::ptrdiff_t>(to));
+	std::uint8_t *b = out.data() + to;
+
+	for (std::size_t i = 0; i < s.name.size(); ++i)
+		put16(b + nameAt + 2 * i, s.name[i]);
+	put32(b + trainerIdAt, s.trainerId);
+	put32(b + moneyAt, s.money);
+	b[genderAt] = s.gender;
+	b[badgesAt] = s.badges;
+	put16(b + respawnAt, s.respawn);
+	for (std::size_t i = 0; i < s.rivalName.size(); ++i)
+		put16(b + rivalNameAt + 2 * i, s.rivalName[i]);
+	put32(b + partyCountAt, static_cast<std::uint32_t>(s.party.size()));
+	for (std::size_t i = 0; i < s.party.size(); ++i) {
+		const auto e = writePartyMember(s.party[i]);
+		std::copy(e.begin(), e.end(), b + partyAt + partyEntrySize * i);
+	}
+	for (std::size_t p = 0; p < pocketCount; ++p) {
+		std::uint8_t *at = b + bagAt + pocketAt[p];
+		std::fill_n(at, 4 * pocketSlots[p], 0);
+		for (std::size_t i = 0; i < s.pockets[p].size(); ++i) {
+			put16(at + 4 * i, s.pockets[p][i].item);
+			put16(at + 4 * i + 2, s.pockets[p][i].count);
+		}
+	}
+	if (s.zone != old->zone || s.x != old->x || s.y != old->y) {
+		put32(b + locationXAt, s.x);
+		put32(b + locationYAt, s.y);
+	}
+	put32(b + zoneAt, s.zone);
+	b[facingAt] = static_cast<std::uint8_t>(s.facing);
+	put16(b + startXAt, s.x);
+	put16(b + startYAt, s.y);
+	for (std::size_t i = 0; i < s.variables.size(); ++i)
+		put16(b + variablesAt + 2 * i, s.variables[i]);
+	std::copy(s.flags.begin(), s.flags.end(), b + flagsAt);
+
+	for (std::size_t id = 0; id < 2; ++id) {
+		std::uint8_t *block = b + saveBlockOffset[id];
+		const std::size_t at = saveBlockSize[id] - saveFooterSize;
+		put32(block + at, old->footers[id].first + 1);
+		put16(block + at + 18, saveCrc16(Bytes(block, at)));
+	}
+	return out;
 }
 
 Result<std::uint16_t> Save::variable(std::uint16_t id) const {

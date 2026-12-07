@@ -32,11 +32,11 @@ Pictures of our engine (not an emulator) drawing your ROM:
 | ✅ | Overworld | Zones drawn through the field camera, loaded ahead; walk, run, turn, bump and warps with the game's timings ([play](docs/design/play.md)) |
 | 🟡 | People and talking | Placed and drawn as the game does; talking runs their scripts, with the game's message box, frame, font and names. Signs can be read, with their board drawn as the game draws it, but with no slide (O46) |
 | 🟡 | Scripts | 2,925 of 4,079 scripts run to their end, and they wait for sounds, jingles and cries as long as the game does; trainers' scripts ask for their battle and show their lines; their screen fades show in play ([game-scripts](docs/re/game-scripts.md)) |
-| 🟡 | Saves | Your battery save is read (position, flags, variables, party, names, money, badges, the bag); not written ([saves](docs/re/saves.md)) |
+| 🟡 | Saves | Your battery save is read (position, flags, variables, party, names, money, badges, the bag) and written as the game writes it, and the game loads what is written; play does not save yet ([saves](docs/re/saves.md)) |
 | 🟡 | Battles | Single battles and the enemy's choices match the game over 359 turns, speed ties, running away, switching and a trainer's second Pokémon included; experience and level-ups the same as the game's in 11 of 11 wins; the money a loss costs the same in 6 of 6; trainers' Pokémon built the same as the game's for 100 of 102 trainers; background, platforms, sprites, HP boxes and message box drawn; grass and trainers' scripts start one in play, shown there with its lines, HP drains (fast or the game's, R5), experience and a menu to fight, switch or run, with the next Pokémon chosen after a faint; no bag ([battle](docs/re/battle.md), [trainers](docs/re/trainers.md), [battle view](docs/design/battle-view.md)) |
 | 🟡 | Encounters | The grass rule matches 600 of the game's trials; 24 of 24 recorded walks into grass reach the same battle and first turn in play. The field's other draws and the battle seed are the game's only when pinned (O39, O43) ([encounters](docs/re/encounters.md)) |
 | 🟡 | Sound | Sequences play offline (`pt_listen`); in play, the zone's music, battle music and victories, jingles that hold the music, and the sounds of menus, bumps and scripts, at 1x whatever the speed; no cries yet ([play audio](docs/design/play-audio.md)) |
-| ❌ | Not started | Menus behind the field menu's entries (bag, Pokédex, trainer card, save, options), writing saves, intro and title, surfing and other field moves |
+| ❌ | Not started | Menus behind the field menu's entries (bag, Pokédex, trainer card, save, options), saving from play, intro and title, surfing and other field moves |
 
 ## Develop
 
@@ -90,6 +90,10 @@ DeSmuME `.dsv`; add `--filesystem=FILE:ro` to the command); otherwise `--zone N`
 ```bash
 flatpak run --filesystem=$PWD --filesystem=/path/to/your.nds:ro --device=dri --socket=wayland --socket=fallback-x11 --share=ipc --command=build/bench/pt_play org.freedesktop.Sdk//26.08 --rom /path/to/your.nds
 ```
+
+Edit a copy of your battery save and write it as the game would: the other half, with new checksums
+(`build/check-sdk/pt_save_edit SAVE --out OUT --money 5000 --place ZONE,X,Y ...`, options in src/apps/pt_save_edit.cpp).
+Without `--out` it prints the save's fields.
 
 R1's benchmark, 10x with `pt_play` stepping and drawing every step (`tools/check.py` runs it too when PT_ROM names your
 ROM):

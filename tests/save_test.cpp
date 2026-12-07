@@ -2,6 +2,7 @@
 // game wrote, that file.
 
 #include <cstdlib>
+#include <algorithm>
 #include <fstream>
 #include <iterator>
 
@@ -161,6 +162,72 @@ void picksTheNewerHalf() {
 	PT_CHECK(!formats::readSave(c));
 }
 
+// writeSave: the other half, the footer words one more, the fields read back, the party entries as they were.
+void writes() {
+	Blob base = chip();
+	auto s = formats::readSave(base);
+	PT_CHECK(s.has_value());
+	if (!s)
+		return;
+	Blob e = entry(0x8F5A81AF, 6);
+	auto member = formats::readPartyMember(e);
+	PT_CHECK(member && std::ranges::equal(formats::writePartyMember(*member), e));
+
+	s->money = 123456;
+	s->badges = 0xFF;
+	s->zone = 415;
+	s->x = 4;
+	s->y = 6;
+	s->facing = 2;
+	s->variables[0x11F] = 0x1234;
+	s->flags[0] = 0;
+	s->pockets[0] = {{1, 5}};
+	s->pockets[7].clear();
+	s->party[0].battle[4] = 9;
+	s->party[1].sections[1][0] = 0x55;  // whichever section is stored second
+	s->party.pop_back();
+	auto out = formats::writeSave(base, *s);
+	PT_CHECK(out.has_value());
+	if (!out)
+		return;
+	PT_CHECK(out->size() == base.size() && std::equal(base.begin() + saveHalfSize, base.end(), out->begin() + saveHalfSize));
+	auto r = formats::readSave(*out);
+	PT_CHECK(r.has_value());
+	if (!r)
+		return;
+	PT_CHECK(r->half == 0 && r->footers[0].first == 2 && r->footers[1].first == 2);
+	PT_CHECK(r->money == 123456 && r->badges == 0xFF && r->zone == 415 && r->x == 4 && r->y == 6 && r->facing == 2);
+	PT_CHECK(rom::le32(rom::Bytes(*out), 0x1288) == 4 && rom::le32(rom::Bytes(*out), 0x128C) == 6);
+	PT_CHECK(r->variable(0x411F) == 0x1234 && r->flag(1) == false && r->flag(2911) == true);
+	PT_CHECK((r->pockets[0] == std::vector<formats::ItemSlot>{{1, 5}}) && r->pockets[7].empty() &&
+	         r->pockets[1] == s->pockets[1] && rom::le32(rom::Bytes(*out), 0x630 + 8) == 0);
+	PT_CHECK(r->party.size() == 1 && r->party[0].level() == 9 && r->party[0].sections == s->party[0].sections);
+	PT_CHECK(r->name == s->name && r->rivalName == s->rivalName && r->trainerId == s->trainerId && r->respawn == 2);
+
+	// Written again, it goes back to the upper half; the place unchanged leaves the location tile as it is.
+	test::put32(*out, 0x1288, 77);
+	seal(*out, 0, 0, 2);
+	formats::Save again = *r;
+	auto second = formats::writeSave(*out, again);
+	PT_CHECK(second.has_value());
+	auto r2 = second ? formats::readSave(*second) : r;
+	PT_CHECK(second && r2 && r2->half == 1 && r2->footers[0].first == 3 && rom::le32(rom::Bytes(*second), saveHalfSize + 0x1288) == 77);
+
+	// A .dsv keeps DeSmuME's footer.
+	Blob dsv = base;
+	dsv.resize(dsv.size() + formats::desmumeFooterSize, 0x7C);
+	auto d = formats::writeSave(dsv, *s);
+	PT_CHECK(d && d->size() == dsv.size() && d->back() == 0x7C && formats::readSave(*d));
+
+	formats::Save big = *s;
+	big.party.assign(7, big.party[0]);
+	PT_CHECK(!formats::writeSave(base, big));
+	big = *s;
+	big.pockets[2].assign(16, {4, 1});
+	PT_CHECK(!formats::writeSave(base, big));
+	PT_CHECK(!formats::writeSave(Blob(formats::saveChipSize, 0xFF), *s));
+}
+
 void refuses() {
 	for (std::size_t n : {0uz, 4uz, formats::saveChipSize - 1, formats::saveChipSize + 1,
 	                      formats::saveChipSize + formats::desmumeFooterSize + 1})
@@ -282,6 +349,7 @@ int main() {
 	sectionOrders();
 	readsBack();
 	picksTheNewerHalf();
+	writes();
 	refuses();
 	playersSave();
 	return test::finish("save_test");

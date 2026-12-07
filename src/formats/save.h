@@ -2,12 +2,13 @@
 
 #include <array>
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 #include "rom/rom.h"
 
 // The game's battery save: halves, blocks, footers and checksums, and the fields of block 0 that the spec places
-// (docs/re/saves.md). Reads only; nothing here writes a save.
+// (docs/re/saves.md), read and written.
 namespace pt::formats {
 
 using rom::Bytes;
@@ -49,6 +50,9 @@ struct PartyMember {
 	std::array<std::uint8_t, 0x64> battle{};
 	// Section 0-3 (A-D): where it is stored, by ((personality >> 13) & 31) mod 24 (docs/re/saves.md).
 	const std::array<std::uint8_t, 32> &section(std::size_t which) const;
+	std::array<std::uint8_t, 32> &section(std::size_t which) {
+		return const_cast<std::array<std::uint8_t, 32> &>(std::as_const(*this).section(which));
+	}
 	std::uint16_t species() const { return word(section(0), 0); }
 	// Total experience (A +0x08) and effort values (A +0x10, six bytes in the IVs' stat order): saves.md.
 	std::uint32_t experience() const {
@@ -113,6 +117,8 @@ struct ItemSlot {
 
 // One 236-byte party entry. Refuses an entry whose decrypted sections do not sum to its checksum.
 Result<PartyMember> readPartyMember(Bytes entry);
+// The entry's 236 bytes, encrypted, with the checksum made again from the sections.
+std::array<std::uint8_t, partyEntrySize> writePartyMember(const PartyMember &m);
 
 struct Save {
 	std::size_t half = 0;  // the half read: 0 or 1
@@ -147,5 +153,12 @@ struct Save {
 // two blocks are both valid; when both halves are, the one whose block 0 footer has the larger first word
 // (docs/re/saves.md), and equal words are refused.
 Result<Save> readSave(Bytes file);
+
+// `base` (as readSave takes it) with `s` saved in it the way the game alternates: the half readSave reads is copied to
+// the other half, block 0's fields above are written there from `s`, both footers' first words go up by one and both
+// CRCs are made again. Bytes `s` does not hold are kept from `base`, and so is DeSmuME's footer. When the zone or the
+// tile changes, the location tile (0x1288, 0x128C) is set to the tile, so that the map loads around the player.
+// Refuses a party of more than six and a pocket with more items than its slots.
+Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s);
 
 }  // namespace pt::formats
