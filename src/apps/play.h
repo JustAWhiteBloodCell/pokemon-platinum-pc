@@ -105,6 +105,8 @@ public:
 	double longestStallMs() const { return longestStallMs_; }
 	// The longest a call to at() took after the first, waits and installing new scenery included.
 	double longestCallMs() const { return longestCallMs_; }
+	// Tells the drawing the caller has waited for the device (Renderer::wait): textures nothing draws can go.
+	void waited();
 	const std::vector<std::string> &notes() const { return notes_; }
 
 	// Cells within this distance of the player are drawn. Making the next ones starts when the player has gone a
@@ -159,6 +161,7 @@ private:
 	// Uploads textures of `prepared` until the clock passes `until` (or all, with none); true when all are up.
 	rom::Result<bool> upload(Prepared &prepared, std::optional<std::chrono::steady_clock::time_point> until);
 	rom::Result<std::vector<Frame>> framesOf(const assets::Character &character);
+	rom::Result<Frame> frameOf(const assets::ZoneScene &scene);
 	// Draws an uploaded scene from now on, and lets go of textures nothing holds.
 	rom::Result<void> swap(Prepared prepared);
 	rom::Result<const formats::Events *> eventsOf(std::uint16_t zone);
@@ -184,6 +187,8 @@ private:
 	// Made and not drawn: far sides of warps near the player, and scenery drawn before, for a way back. The newest last.
 	std::vector<Prepared> ready_;
 	static constexpr std::size_t kReadyKept = 8;
+	// Textures nothing draws, kept until waited() or until there are more than this; then a swap waits for the device.
+	static constexpr std::size_t kUnusedKept = 256;
 	// Uploading textures takes no more than this of a call, unless what is uploaded is needed now.
 	static constexpr std::chrono::microseconds kUploadBudget{2000};
 

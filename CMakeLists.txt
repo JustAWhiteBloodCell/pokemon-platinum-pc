@@ -243,6 +243,8 @@ add_executable(play_test tests/play_test.cpp)
 target_link_libraries(play_test PRIVATE pt_play_core)
 target_compile_definitions(play_test PRIVATE PT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 add_test(NAME play COMMAND play_test)
+# play_test draws on a software device too.
+set_tests_properties(play PROPERTIES ENVIRONMENT "VK_LOADER_DISABLE_DYNAMIC_LIBRARY_UNLOADING=1;LIBGL_ALWAYS_SOFTWARE=1")
 add_executable(controls_test tests/controls_test.cpp)
 target_link_libraries(controls_test PRIVATE pt_input pt_sim pt_platform)
 add_test(NAME controls COMMAND controls_test)

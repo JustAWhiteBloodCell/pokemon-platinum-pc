@@ -127,6 +127,9 @@ sim::FieldInput Tour::next(const sim::FieldState &state) {
 
 namespace {
 
+// A made texture nothing draws or keeps: only the map of made ones holds it.
+constexpr auto unused = [](const auto &entry) { return entry.second.use_count() == 1; };
+
 std::array<float, 3> units(const std::array<std::int32_t, 3> &p) {
 	return {static_cast<float>(p[0]) / 4096, static_cast<float>(p[1]) / 4096, static_cast<float>(p[2]) / 4096};
 }
@@ -221,29 +224,37 @@ PlayDrawing::~PlayDrawing() {
 rom::Result<std::vector<PlayDrawing::Frame>> PlayDrawing::framesOf(const assets::Character &character) {
 	std::vector<Frame> frames;
 	for (const assets::ZoneScene &scene : character.frames) {
-		Frame frame;
-		// A billboard is one textured quad; anything else is a model in its own right (a board, a rock).
-		frame.billboard = scene.vertices.size() == 4 && scene.indices.size() == 6 && scene.batches.size() == 1 &&
-						  scene.batches[0].image.has_value();
-		for (const assets::ZoneVertex &v : scene.vertices) {
-			frame.vertices.push_back({v.position, v.color, v.uv});
+		auto frame = frameOf(scene);
+		if (!frame) {
+			return std::unexpected(frame.error());
 		}
-		frame.indices = scene.indices;
-		std::vector<std::shared_ptr<const render::Texture>> textures;
-		for (const assets::ZoneImage &picture : scene.images) {
-			auto texture = renderer_.makeTexture({{picture.image.width, picture.image.height}, picture.image.rgba},
-												 {render::Filter::Nearest, frame.billboard || (picture.clampS && picture.clampT)});
-			if (!texture) {
-				return std::unexpected(Error{texture.error().message});
-			}
-			textures.push_back(std::make_shared<const render::Texture>(std::move(*texture)));
-		}
-		for (const assets::ZoneBatch &b : scene.batches) {
-			frame.parts.push_back({b.first, b.count, b.image ? textures.at(*b.image) : nullptr, frame.billboard || b.blend});
-		}
-		frames.push_back(std::move(frame));
+		frames.push_back(std::move(*frame));
 	}
 	return frames;
+}
+
+rom::Result<PlayDrawing::Frame> PlayDrawing::frameOf(const assets::ZoneScene &scene) {
+	Frame frame;
+	// A billboard is one textured quad; anything else is a model in its own right (a board, a rock).
+	frame.billboard = scene.vertices.size() == 4 && scene.indices.size() == 6 && scene.batches.size() == 1 &&
+					  scene.batches[0].image.has_value();
+	for (const assets::ZoneVertex &v : scene.vertices) {
+		frame.vertices.push_back({v.position, v.color, v.uv});
+	}
+	frame.indices = scene.indices;
+	std::vector<std::shared_ptr<const render::Texture>> textures;
+	for (const assets::ZoneImage &picture : scene.images) {
+		auto texture = renderer_.makeTexture({{picture.image.width, picture.image.height}, picture.image.rgba},
+											 {render::Filter::Nearest, frame.billboard || (picture.clampS && picture.clampT)});
+		if (!texture) {
+			return std::unexpected(Error{texture.error().message});
+		}
+		textures.push_back(std::make_shared<const render::Texture>(std::move(*texture)));
+	}
+	for (const assets::ZoneBatch &b : scene.batches) {
+		frame.parts.push_back({b.first, b.count, b.image ? textures.at(*b.image) : nullptr, frame.billboard || b.blend});
+	}
+	return frame;
 }
 
 rom::Result<const formats::Events *> PlayDrawing::eventsOf(std::uint16_t zone) {
@@ -354,18 +365,19 @@ rom::Result<bool> PlayDrawing::upload(Prepared &prepared, std::optional<std::chr
 		made_.emplace(key, shared);
 		prepared.textures.push_back(std::move(shared));
 	}
+	// A frame at a time: a character may have 32, each a texture.
 	for (const auto &[look, character] : prepared.characters) {
-		if (prepared.frames.contains(look)) {
-			continue;
+		std::vector<Frame> &frames = prepared.frames[look];
+		while (frames.size() < character.frames.size()) {
+			if (spent()) {
+				return false;
+			}
+			auto frame = frameOf(character.frames[frames.size()]);
+			if (!frame) {
+				return std::unexpected(frame.error());
+			}
+			frames.push_back(std::move(*frame));
 		}
-		if (spent()) {
-			return false;
-		}
-		auto frames = framesOf(character);
-		if (!frames) {
-			return std::unexpected(frames.error());
-		}
-		prepared.frames.emplace(look, std::move(*frames));
 	}
 	return true;
 }
@@ -403,14 +415,19 @@ rom::Result<void> PlayDrawing::swap(Prepared prepared) {
 	grid_ = prepared.grid;
 	anchor_ = prepared.around;
 	++loads_;
-	// Textures nothing draws or keeps go, once nothing drawn may still use them.
-	if (std::ranges::any_of(made_, [](const auto &entry) { return entry.second.use_count() == 1; })) {
+	// Textures nothing draws or keeps go once the device is done with them: after the caller's next wait (waited()),
+	// or here, waiting, when too many are held. A wait here costs 10 ms through a virtual GPU (play.md).
+	if (static_cast<std::size_t>(std::ranges::count_if(made_, unused)) > kUnusedKept) {
 		if (auto waited = renderer_.wait(); !waited) {
 			return std::unexpected(Error{waited.error().message});
 		}
-		std::erase_if(made_, [](const auto &entry) { return entry.second.use_count() == 1; });
+		std::erase_if(made_, unused);
 	}
 	return {};
+}
+
+void PlayDrawing::waited() {
+	std::erase_if(made_, unused);
 }
 
 rom::Result<std::optional<std::tuple<std::uint16_t, std::uint16_t, std::array<float, 3>>>> PlayDrawing::warpAhead(

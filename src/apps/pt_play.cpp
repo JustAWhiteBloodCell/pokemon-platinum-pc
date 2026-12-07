@@ -199,6 +199,7 @@ int main(int argc, char **argv) {
 			if (auto waited = renderer->wait(); !waited) {
 				return fail(waited.error().message);
 			}
+			(*drawing)->waited();
 			if (pace > 0) {
 				// The measurement's own clock: the steps are not let ahead of the rate asked for.
 				const auto due = start + std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(

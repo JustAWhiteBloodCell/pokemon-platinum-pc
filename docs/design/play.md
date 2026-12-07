@@ -32,30 +32,37 @@ Scenery is made on a worker thread (`std::async`) before it is needed, so that w
 - **Warps.** When the worker is free and the player stands within 16 tiles of a warp whose far side is neither drawn
   nor made, the far side is made: the cells around the arrival, and the characters of that zone's people. Up to eight
   made scenes are kept, the scenery drawn before among them, so going back out of a door costs nothing.
-- **Installing** what the worker made is the main thread's: its textures go to the renderer. Textures are kept by a
-  hash of their texels and reused by the next scene, so a swap uploads only what is new, and waits for the device only
-  when a texture is let go.
+- **Installing** what the worker made is the main thread's: its textures go to the renderer, for at most 2 ms a call
+  (a character's frames one at a time). Textures are kept by a hash of their texels and reused by the next scene, so a
+  swap uploads only what is new. A texture nothing draws any more is let go after the caller next waits for the device
+  (`PlayDrawing::waited`, which `pt_play --bench` calls every 10 steps), so a swap does not wait; only past 256 such
+  textures does a swap wait for the device itself.
 - What is needed and not ready is made on the spot, as before; the worker shares the cache store, so it is finished
   first. Only the worker or the main thread uses the store at a time.
 
 `pt_play --bench S --pace 10` steps at 10x rather than as fast as it can, as a player would meet the stalls;
 `--load-now` turns loading ahead off, to measure what it saves:
 
-8 seconds from each zone at 10x (4790 steps), on software Vulkan (llvmpipe) in a VM; a GPU will be faster, and is
-not measured here. "Waited for" counts loads the step had to wait for; the longest call is the longest one call into
+20 seconds from each zone at 10x (11,970 steps), 2026-12-06, on a VM whose GPU (AMD Radeon, Renoir) is reached
+through virgl: OpenGL draws on it, Vulkan has no path to it there (radv fails to open the virtual device) and draws in
+software (llvmpipe). "Waited for" counts loads a step had to wait for; the longest call is the longest one call into
 the drawing, uploads included:
 
-| Zone | Loading | Scene loads | Waited for | Longest wait | Longest call |
-|---|---|---|---|---|---|
-| 3 | ahead | 2 | 0 | 0 ms | 4.7 ms |
-| 3 | `--load-now` | 1 | 0 | 0 ms | 0.1 ms |
-| 4 | ahead | 6 | 0 | 3.0 ms | 6.5 ms |
-| 4 | `--load-now` | 2 | 1 | 48.4 ms | 48.4 ms |
-| 20 | ahead | 25 | 0 | 3.1 ms | 3.7 ms |
-| 20 | `--load-now` | 6 | 3 | 51.7 ms | 51.7 ms |
+| Zone | Loading | Scene loads | OpenGL (virgl): waited for, longest wait, longest call | Vulkan (llvmpipe): the same |
+|---|---|---|---|---|
+| 3 | ahead | 25 | 0, 0 ms, 4.2 ms | 0, 0 ms, 4.2 ms |
+| 3 | `--load-now` | 2 | 1, 15.7 ms, 15.7 ms | 1, 18.4 ms, 18.5 ms |
+| 4 | ahead | 1 | 0, 0 ms, 2.1 ms | 0, 0 ms, 5.1 ms |
+| 4 | `--load-now` | 1 | 0, 0 ms, 0 ms | 0, 0 ms, 0 ms |
+| 20 | ahead | 3 | 0, 2.3 ms, 2.3 ms | 0, 1.9 ms, 2.1 ms |
+| 20 | `--load-now` | 3 | 1, 11.6 ms, 11.6 ms | 1, 7.6 ms, 7.6 ms |
 
 Loading ahead makes more scenes than are drawn (warps' far sides, and edges the player turns back from); none was
-waited for. The 3 ms are swaps of scenes made ahead, whose last textures go up at once.
+waited for. Before textures were let go after the caller's wait, a swap waited for the device itself: 10 ms through
+virgl, and OpenGL's longest call in zone 3 was 13.6 ms. The 2 ms budget leaves every call under a third of a picture's
+16.7 ms at 60 pictures a second; it is not tuned further. The tours are shorter than an earlier measurement on
+llvmpipe alone (48-52 ms waits in zones 4 and 20 without loading ahead) because the zones' people now stand in the
+tour's way.
 
 ## The player's character
 
@@ -113,8 +120,9 @@ used in the harness.
 
 The table has gaps. Looks 91 to 96 are boards (signboards, a mailbox), models 429 to 434 with their own textures,
 drawn upright on their tile; looks from 101 on are a saved variable's look, resolved when the person is placed
-(both [looks.md](../re/looks.md)). The field does not keep variables yet, so those people, and looks 100 and 117 to
-119, are not drawn and the drawing says so in its notes ([O32](../open-items.md)).
+(both [looks.md](../re/looks.md)). The field places them by a script state's flags and variables; `Game` keeps none yet
+and places by a new game's, in which the variables are 0, so those people wear look 0 rather than what the zone's
+level script sets. Looks 100 and 117 to 119 are not known: not drawn, with a note ([O32](../open-items.md)).
 
 A set is drawn on the model of `mmodel.narc` named as the set's first palette, if there is one (`rock`, `breakrock`,
 `seed00_a`, `fishinghero`), else on the billboard, member 421 (a `guess`). A set with no numbered frames is one frame,

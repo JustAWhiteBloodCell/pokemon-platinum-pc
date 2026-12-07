@@ -100,6 +100,39 @@ void tour() {
 	PT_CHECK(again.dx == turned.dx && again.dz == turned.dz);
 }
 
+// Zone 3 toured and drawn on a software device, loading ahead: the scenes swap in, a picture every 10 steps, and textures
+// are let go only after the device is waited for (PlayDrawing::waited).
+void drawnTour(const rom::Image &image, const fs::Tree &tree, apps::PlayOptions options) {
+	auto device = render::Device::create({.api = render::Api::Vulkan, .software = true});
+	PT_CHECK(device.has_value());
+	if (!device) {
+		return;
+	}
+	auto renderer = render::Renderer::create(**device, render::Settings::accurate());
+	PT_CHECK(renderer.has_value());
+	options.zone = 3;
+	auto game = apps::Game::create(image, options);
+	auto drawing = renderer ? apps::PlayDrawing::create(*renderer, image, tree, nullptr, options)
+							: std::unexpected(rom::Error{"no renderer"});
+	PT_CHECK(game && drawing);
+	if (!game || !drawing) {
+		return;
+	}
+	apps::Tour tour;
+	bool ok = true;
+	for (int step = 0; step < 5000 && ok; ++step) {
+		ok = (*game)->step(tour.next((*game)->state())).has_value();
+		auto scene = (*drawing)->at((*game)->state(), 4.0f / 3);
+		ok = ok && scene.has_value();
+		if (step % 10 == 9) {  // a picture every 10 steps, as at 10x
+			ok = ok && renderer->draw(*scene).has_value() && renderer->wait().has_value();
+			(*drawing)->waited();
+		}
+	}
+	PT_CHECK(ok);
+	PT_CHECK((*drawing)->loads() > 1 && (*drawing)->triangles() > 0);
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -165,6 +198,7 @@ void playersRom() {
 	}
 	auto models = assets::characterModels(tree);
 	PT_CHECK(models && models->contains("billboad") && models->at("billboad") == assets::kBillboardModel);
+	drawnTour(*image, tree, options);
 }
 
 }  // namespace
