@@ -1033,6 +1033,59 @@ std::vector<Walk> readWalks(const char *path) {
 	return walks;
 }
 
+// A double trainer's battle from a script's request, played to its end as pt_play plays it: trainer 112, the first of
+// the ROM's double trainers with only moves and AI choices the engine plays (battle.md, Double battles: the ROM's
+// trainers), against three Turtwigs; the first at 1 HP, so a member comes in for it.
+void doublesThrough(const rom::Image &image) {
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 342;
+	options.at = std::array<std::int32_t, 2>{115, 854};
+	options.facing = sim::Facing::Right;
+	sim::battle::Battler member;
+	member.species = 387;
+	member.level = 30;
+	member.attack = member.defence = member.spAttack = member.spDefence = 60;
+	member.speed = 40;
+	member.hp = member.maxHp = 90;
+	member.moves = {33, 110, 0, 0};
+	member.pp = {35, 40, 0, 0};
+	options.party = {member, member, member};
+	options.party[0].hp = 1;
+	constexpr std::uint16_t trainer = 112;
+	options.scripts.battle = script::BattleRequest{.enemy1 = trainer};
+	auto made = apps::Game::create(image, options);
+	PT_CHECK(made.has_value());
+	if (!made) {
+		return;
+	}
+	apps::Game &g = **made;
+	g.pin({.battleSeed = 0x2468ACE0u});
+	PT_CHECK(g.step({}) && g.doubles().has_value());
+	int turns = 0, replaced = 0;
+	for (; turns < 100 && g.doubles(); ++turns) {
+		const auto &d = *g.doubles();
+		if (d.replacing != 4) {
+			const std::uint8_t in = 2;  // the one member not out
+			PT_CHECK(g.replaceDouble(in));
+			++replaced;
+			continue;
+		}
+		const std::uint8_t foe = d.battlers[1].hp > 0 ? 1 : 3;
+		auto turn = g.chooseDouble({sim::battle::doubles::Choice{0, foe}, sim::battle::doubles::Choice{0, foe}});
+		PT_CHECK(turn.has_value());
+		if (!turn) {
+			std::fprintf(stderr, "play_test: trainer %u's double battle: %s\n", trainer, turn.error().message.c_str());
+			return;
+		}
+	}
+	PT_CHECK(!g.doubles() && g.wild().last == sim::wild::Outcome::Won && replaced == 1);
+	PT_CHECK(g.scripts().battleResult == static_cast<std::uint32_t>(sim::wild::Outcome::Won) && !g.scripts().battle);
+	PT_CHECK(g.wild().party[0].hp == 0 && g.wild().party[2].hp > 0);
+	std::printf("play_test: trainer %u's double battle played through: won in %d turns, %d member sent in\n", trainer,
+	            turns, replaced);
+}
+
 void gamesWalks(const rom::Image &image) {
 	const char *path = std::getenv("PT_WILD_WALK");
 	if (path == nullptr) {
@@ -1357,6 +1410,7 @@ void playersRom() {
 	const auto one = walk(), two = walk();
 	PT_CHECK(one && two && *one == *two);
 	grassToBattle(*image);
+	doublesThrough(*image);
 	gamesWalks(*image);
 
 	options.zone = 1;  // no warp to start on, and no tile given

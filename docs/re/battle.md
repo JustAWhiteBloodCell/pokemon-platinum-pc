@@ -882,6 +882,10 @@ set up).
 moves a double battle does not play and the AI's refusals on its first choice. 10 have none: 112, 155, 165, 182,
 207, 223 and 795-798. The rest use, most often, effect 6 (paralysis chance, 9 trainers), 17 (5), 72 and 76 (4 each),
 and 34 other effects (1 to 3 each); trainer 368 lacks effects 6 and 76 (Thunder Shock, Confusion).
+`tests/play_test.cpp` (doublesThrough) plays trainer 112's battle from a script's request through `apps::Game`, as
+pt_play does, against three level 30 Turtwigs, the first at 1 HP: a win in 3 turns, the third Turtwig sent in for
+the first, the result given to the scripts. Synthetic members and a pinned seed: the game's own run of it is not
+compared.
 
 **The end.** A battler that faints has its stat stages set back to 6 (`confirmed`: the record shows its stages
 neutral at the turn's end, in the win, loss and one-each cases). When both battlers of a side are down the battle
