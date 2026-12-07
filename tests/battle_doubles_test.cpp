@@ -41,6 +41,14 @@ Data data() {
 	d.moves[45] = mv(18, 2, 0, 0x04);
 	d.moves[98] = mv(0, 0, 40, 0x00, 1);  // plain damage at priority +1
 	d.moves[57] = mv(0, 1, 90, 0x08);     // plain damage at everyone else: not played
+	d.species.resize(2);
+	d.learnsets.resize(2);
+	d.species[1].baseStats = {50, 50, 50, 50, 50, 50};
+	d.species[1].experienceYield = 64;
+	formats::ExperienceTable table{};
+	for (std::size_t l = 2; l <= 100; ++l)
+		table[l] = static_cast<std::uint32_t>(l * l * l);
+	d.growth = {table};
 	return d;
 }
 
@@ -51,6 +59,7 @@ Battler fighter(std::uint16_t speed, std::uint16_t move = 33) {
 	b.attack = b.defence = b.spAttack = b.spDefence = 10;
 	b.speed = speed;
 	b.hp = b.maxHp = 100;
+	b.experience = 6 * 6 * 6;
 	b.moves = {move, 0, 0, 0};
 	b.pp = {35, 0, 0, 0};
 	return b;
@@ -158,12 +167,16 @@ void turns() {
 	last.battlers[1].hp = 1;
 	auto end = step(last, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
 	PT_CHECK(end && last.over && last.battlers[1].hp == 0 && !step(last, {}, d));
+	// 64 × 6 / 7 = 54, shared by two: 27, × 3 / 2 in a trainer battle: 40 each (battle.md, Double battles).
+	PT_CHECK(end && end->gains.size() == 2 && end->gains[0].battler == 0 && end->gains[1].battler == 2 &&
+	         end->gains[0].gain.experience == 40 && last.battlers[2].experience == 256);
 }
 
 void saveAndLoad() {
 	DoubleState s = four(9, 10, 9, 9, 0xDEADBEEF);
 	s.turns = 3;
 	s.criticals = false;
+	s.playerId = 0x12345678;
 	s.battlers[2].stages[Defence] = 4;
 	auto bytes = doubles::save(s);
 	auto back = doubles::load(bytes);
@@ -189,7 +202,7 @@ struct Recorded {
 };
 
 bool readBattler(std::istringstream &in, Battler &b, std::uint32_t &status) {
-	unsigned v[29];
+	unsigned v[39];
 	for (unsigned &x : v)
 		if (!(in >> x))
 			return false;
@@ -211,6 +224,12 @@ bool readBattler(std::istringstream &in, Battler &b, std::uint32_t &status) {
 		b.stages[i] = std::uint8_t(v[19 + i]);
 	b.ability = std::uint8_t(v[27]);
 	status = v[28];
+	b.personality = v[29];
+	b.ivs = v[30];
+	b.experience = v[31];
+	for (std::size_t i = 0; i < 6; ++i)
+		b.effort[i] = std::uint8_t(v[32 + i]);
+	b.trainerId = v[38];
 	return true;
 }
 
@@ -267,7 +286,7 @@ void gamesTurns() {
 	PT_CHECK(d.has_value() && d->trainers.size() > 368);
 	if (!d || d->trainers.size() <= 368)
 		return;
-	std::size_t played = 0, same = 0, refused = 0, unexpected = 0, choices = 0, retargets = 0, spread = 0, misses = 0, criticals = 0,
+	std::size_t played = 0, same = 0, refused = 0, levels = 0, choices = 0, retargets = 0, spread = 0, misses = 0, criticals = 0,
 	            faints = 0, threes = 0;
 	for (const Recorded &r : readRecord(path)) {
 		if (r.name.starts_with("natural"))
@@ -279,6 +298,7 @@ void gamesTurns() {
 			const auto &status = k == 0 ? r.status : r.turns[k - 1].status;
 			s.rng.state = want.rng;
 			s.aiFlags = d->trainers[368].aiFlags;
+			s.playerId = r.start[0].trainerId;
 			std::uint8_t down = 0;
 			for (std::uint8_t b = 0; b < 4; ++b)
 				down += s.battlers[b].hp == 0;
@@ -292,8 +312,7 @@ void gamesTurns() {
 			              *d);
 			++played;
 			if (!t) {
-				refused += t.error().message.starts_with("doubles: experience");
-				unexpected += !t.error().message.starts_with("doubles: experience");
+				++refused;
 				std::printf("battle_doubles_test: %s turn %zu refused: %s\n", r.name.c_str(), k + 1,
 				            t.error().message.c_str());
 				continue;
@@ -317,16 +336,16 @@ void gamesTurns() {
 			}
 			for (std::uint8_t b = 0; b < 4 && !s.over; ++b) {
 				const Battler &got = s.battlers[b], &end = want.battlers[b];
-				// A battler that rose a level gained HP the engine does not give in a double battle.
-				const bool rose = end.level != got.level;
-				if (!((rose || got.hp == end.hp) && got.pp == end.pp && got.stages == end.stages)) {
+				if (!(got == end)) {
 					ok = false;
-					why += std::format(" battler {} hp {} for {}, pp {} for {}, Attack {} for {};", b, got.hp, end.hp,
-					                   got.pp[0] * 100 + got.pp[1], end.pp[0] * 100 + end.pp[1], got.stages[Attack],
-					                   end.stages[Attack]);
+					why += std::format(" battler {} level {} for {}, hp {} for {}, experience {} for {};", b, got.level,
+					                   end.level, got.hp, end.hp, got.experience, end.experience);
 				}
-				faints += was[b] > 0 && got.hp == 0;
 			}
+			for (std::uint8_t b = 0; b < 4; ++b)
+				faints += was[b] > 0 && s.battlers[b].hp == 0;
+			for (const auto &g : t->gains)
+				levels += g.gain.levels;
 			if (!s.over && k + 1 < r.turns.size() && s.rng.state != r.turns[k + 1].rng) {
 				ok = false;
 				why += std::format(" generator {:08x} for {:08x};", s.rng.state, r.turns[k + 1].rng);
@@ -342,11 +361,11 @@ void gamesTurns() {
 				std::printf("battle_doubles_test: %s turn %zu differs:%s\n", r.name.c_str(), k + 1, why.c_str());
 		}
 	}
-	std::printf("battle_doubles_test: %zu of %zu recorded turns the same, %zu refused for experience, %zu otherwise; "
+	std::printf("battle_doubles_test: %zu of %zu recorded turns the same, %zu refused; %zu levels gained, "
 	            "%zu enemy choices, %zu "
 	            "retargets, %zu spread hits, %zu misses, %zu critical hits, %zu faints, %zu turns with a battler down\n",
-	            same, played, refused, unexpected, choices, retargets, spread, misses, criticals, faints, threes);
-	PT_CHECK(played > 0 && unexpected == 0 && same + refused == played);
+	            same, played, refused, levels, choices, retargets, spread, misses, criticals, faints, threes);
+	PT_CHECK(played > 0 && same == played);
 }
 
 }  // namespace

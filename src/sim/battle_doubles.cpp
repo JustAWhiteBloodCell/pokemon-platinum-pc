@@ -40,6 +40,23 @@ void pass(DoubleState &s) {
 	}
 }
 
+// A foe's experience, shared between the player's standing battlers (battle.md, Double battles: experience).
+Result<void> giveExperience(DoubleState &s, const Battler &foe, const Data &data, Turn &turn) {
+	const std::uint8_t share = static_cast<std::uint8_t>(standing(s, 0) + standing(s, 2));
+	for (std::uint8_t b : {std::uint8_t{0}, std::uint8_t{2}}) {
+		Battler &winner = s.battlers[b];
+		if (!standing(s, b)) {
+			continue;
+		}
+		auto gained = gain(winner, foe, Kind::Trainer, data, winner.trainerId != s.playerId, share);
+		if (!gained) {
+			return std::unexpected(gained.error());
+		}
+		turn.gains.push_back({b, std::move(*gained)});
+	}
+	return {};
+}
+
 Result<void> playDamage(DoubleState &s, std::uint8_t who, const Choice &choice, const Move &m, const Data &data,
                         Turn &turn) {
 	std::uint8_t target = choice.target;
@@ -72,6 +89,12 @@ Result<void> playDamage(DoubleState &s, std::uint8_t who, const Choice &choice, 
 		}
 		a.damage = std::min(*d, foe.hp);
 		foe.hp -= a.damage;
+		if (foe.hp == 0 && target % 2 == 1) {
+			auto given = giveExperience(s, foe, data, turn);
+			if (!given) {
+				return given;
+			}
+		}
 		pass(s);  // from 0x0224FFA2, after a target is hit
 	}
 	pass(s);  // from 0x02250618, after the move
@@ -265,8 +288,7 @@ Result<Turn> step(DoubleState &live, const TurnInput &input, const Data &data) {
 	for (int i = 0; i < 4; ++i) {
 		state.rng.next();  // the turn's opening draws (0x0224C6D5)
 	}
-	for (std::size_t place = 0; place < order.size(); ++place) {
-		const std::uint8_t who = order[place];
+	for (std::uint8_t who : order) {
 		const auto speedOrder = sortBySpeed(state);  // before each place in the order, the speed list again
 		if (!standing(state, who)) {
 			pass(state);  // a battler down still reaches the move's end (battle.md, Double battles: a whole turn)
@@ -289,13 +311,6 @@ Result<Turn> step(DoubleState &live, const TurnInput &input, const Data &data) {
 			live = state;
 			return turn;
 		}
-		// A foe's faint gives experience at once; a level-up then changes a later move of the player's side.
-		const bool foeFell = (standing(live, 1) && !standing(state, 1)) || (standing(live, 3) && !standing(state, 3));
-		const bool playerLater = std::any_of(order.begin() + static_cast<std::ptrdiff_t>(place) + 1, order.end(),
-		                                     [&](std::uint8_t b) { return b % 2 == 0 && standing(state, b); });
-		if (foeFell && playerLater) {
-			return fail("doubles: experience before a move of the player's side later in the turn is not played");
-		}
 	}
 	// The turn's end (battle.md, Double battles: a whole turn): two sorts, the closing pass from 0x0224BAAE, a sort.
 	(void)sortBySpeed(state);
@@ -310,8 +325,8 @@ Result<Turn> step(DoubleState &live, const TurnInput &input, const Data &data) {
 namespace {
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'D'};
-constexpr std::uint32_t kVersion = 1;
-constexpr std::size_t kSize = 4 + 4 + 4 * battlerBytes + 4 + 4 + 1 + 4 + 1 + 4;
+constexpr std::uint32_t kVersion = 2;
+constexpr std::size_t kSize = 4 + 4 + 4 * battlerBytes + 4 + 4 + 1 + 4 + 4 + 1 + 4;
 
 void put(std::vector<std::uint8_t> &out, std::uint32_t v, int bytes) {
 	for (int i = 0; i < bytes; ++i) {
@@ -349,6 +364,7 @@ std::vector<std::uint8_t> save(const DoubleState &s) {
 	put(out, s.aiFlags, 4);
 	put(out, s.criticals ? 1 : 0, 1);
 	put(out, s.turns, 4);
+	put(out, s.playerId, 4);
 	put(out, s.over ? 1 : 0, 1);
 	put(out, checksum(out), 4);
 	return out;
@@ -379,6 +395,7 @@ Result<DoubleState> load(std::span<const std::uint8_t> bytes) {
 	const auto criticals = get(bytes, at, 1);
 	s.criticals = criticals != 0;
 	s.turns = get(bytes, at, 4);
+	s.playerId = get(bytes, at, 4);
 	const auto ended = get(bytes, at, 1);
 	if (criticals > 1 || ended > 1) {
 		return fail("the double battle state has a flag that is not 0 or 1");

@@ -14,6 +14,7 @@ address with the attacker and target the battle context holds then (and call:ADD
 four battlers after. Interpreter; each case runs in its own process. Prints numbers and ids only."""
 import argparse
 import os
+import struct
 import subprocess
 import sys
 from pathlib import Path
@@ -22,6 +23,7 @@ from typing import NamedTuple
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from battle_force import BATTLE_RNG, BATTLERS, BATTLER_SIZE, STATES  # noqa: E402
 from nds import ROOT, Nds  # noqa: E402
+from script_center import ORDERS, crypt  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 WORK = ROOT / ".harness" / "work"
@@ -40,7 +42,9 @@ PASS_CALLS = (0x0224FFA2, 0x02250618, 0x0224BAAE)   # where the 0x0225B88F passe
 MAGNEMITE_BOX = (190, 45)         # the top-right box of the target menu, battler 1
 LEAD = 5
 TYPES, ABILITY, LEVEL, HP, MAX_HP, STATUS = 0x24, 0x27, 0x34, 0x4C, 0x50, 0x6C
-MOVES, PP = 0x0C, 0x2C
+MOVES, PP, IVS, PERSONALITY = 0x0C, 0x2C, 0x14, 0x68
+PARTY_SLOT = 0x219C               # + battler: its member's place in the party
+PLAYER_PARTY = 0x022C9A48         # the battle's copy of the player's party, where experience is written as it is won
 IDLE = 2400   # frames with no draw: the battle has ended or waits for something A does not give
 
 
@@ -71,12 +75,27 @@ CASES = {
 }
 
 
+def growth(n: Nds, i: int) -> list[int]:
+	"""A player battler's party entry, in the battle's copy of the party: its experience, effort values and original
+	trainer's id (saves.md, Party entry); zeros for the trainer's battlers."""
+	if i % 2:
+		return [0] * 8
+	slot = n.u8(CONTEXT + PARTY_SLOT + i)
+	e = PLAYER_PARTY + 0xEC * slot
+	pid, _, check = struct.unpack("<IHH", n.read(e, 8))
+	halves = crypt(list(struct.unpack("<64H", n.read(e + 8, 128))), check)
+	a = ORDERS[(pid >> 13 & 31) % 24].index("A")
+	block = struct.pack("<16H", *halves[16 * a:16 * a + 16])
+	return [struct.unpack_from("<I", block, 8)[0], *block[16:22], struct.unpack_from("<I", block, 4)[0]]
+
+
 def battler_line(n: Nds, i: int) -> str:
 	b = n.read(BATTLERS + BATTLER_SIZE * i, BATTLER_SIZE)
 	w = lambda o: b[o] | b[o + 1] << 8  # noqa: E731
+	u = lambda o: int.from_bytes(b[o:o + 4], "little")  # noqa: E731
 	fields = [w(0), b[TYPES], b[TYPES + 1], b[LEVEL], *(w(0x02 + 2 * k) for k in range(5)), w(HP), w(MAX_HP),
-	          *(w(0x0C + 2 * k) for k in range(4)), *b[0x2C:0x30], *b[0x18:0x20], b[ABILITY],
-	          int.from_bytes(b[STATUS:STATUS + 4], "little")]
+	          *(w(0x0C + 2 * k) for k in range(4)), *b[0x2C:0x30], *b[0x18:0x20], b[ABILITY], u(STATUS),
+	          u(PERSONALITY), u(IVS), *growth(n, i)]
 	return " ".join(str(v) for v in fields)
 
 

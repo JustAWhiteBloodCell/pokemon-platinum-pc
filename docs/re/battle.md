@@ -754,7 +754,7 @@ and the battle goes on three against two.
 earlier when it is faster or the earlier is down; when both stand at the same speed, one draw from 0x022535C7, and
 the later goes first on an odd draw. A battler that is down draws no tie. The same pair can be compared twice, as
 the list changes. `confirmed`: with speeds 9, 10, 9 and 9 every sort drew three times, and once Ralts was down once;
-the rule gives the order and the draws of all 79 turns the engine's replay below compares. A paralysed
+the rule gives the order and the draws of all 83 turns the engine's replay below compares. A paralysed
 battler's speed is quartered in the sort (`likely`: a paralysed Turtwig, status 0x40 at battler +0x6C, moved last and
 its tie draws stopped). Move priority is not tried: every move recorded has priority 0.
 
@@ -782,26 +782,31 @@ generator this predicts every enemy choice, slot and target, of the 83 turns of 
 model over the records, then the engine below); with the ally a candidate at a score of 100 it mispredicts 17 turns. That the ally is never a target is shown for these moves
 only; the explainer reads a rule that an ally needs a score of 100 or more (`likely`).
 
-**Experience.** When an enemy faints, both player battlers get their experience at once: in two cases both Turtwigs
-rose to level 7 as Ralts fell, and the later Tackle on Magnemite did 2 HP instead of 1 (`confirmed`, from the
-battlers' levels and HP). How the experience is shared in a double battle is not measured (O84).
+**Experience.** When an enemy faints, each standing player battler gets its share at once, before the next move:
+the foe's yield × its level / 7, split between them, × 3 / 2 for a trainer battle, as in a single battle (Experience,
+and Switching for the share). Ralts (yield 70, level 6) gave each Turtwig 60 / 2 × 3 / 2 = 45, and Magnemite 57;
+both rose to level 7 as Ralts fell, and a later Tackle on Magnemite did 2 HP instead of 1 (`confirmed`: the
+experience read from the battle's copy of the player's party at 0x022C9A48 as it was won, and the engine's replay
+below, levels and all). Effort values are given as in a single battle (`likely`: the replay's battlers match, effort
+included, but a gain that crosses a limit is not tried).
 
 **Other effects seen.** Thunder Shock and Confusion draw once more after damage, from 0x022538B3 (their effect's
 chance), and a paralysed battler draws from 0x0224EC8F before its move (`likely`, 14 and 3 draws in the cases with the
 moves as they come). Not played.
 
 **The engine.** `src/sim/battle_doubles.cpp` plays a turn by these rules: both enemies' choices, the sorts, the
-passes, damage at one foe with the retarget, and Growl and Leer at both. It refuses, by name, any other move effect
-or target field, a move with priority, a speed stage, a held item, an aim at the ally, two battlers down, a move with
-no effect on its target, and a foe's faint before a later move of the player's side (the level-up it may give is not
-played); a refused turn changes nothing. It gives no experience. `tests/battle_doubles_test.cpp` plays each recorded
+passes, damage at one foe with the retarget, Growl and Leer at both, and the experience of each foe as it falls
+(`battle::gain`). It refuses, by name, any other move effect or target field, a move with priority, a speed stage, a
+held item, an aim at the ally, two battlers down and a move with no effect on its target; a refused turn changes
+nothing. `tests/battle_doubles_test.cpp` plays each recorded
 turn of the 12 cases with set moves from the recorded battlers and generator (`PT_BATTLE_DOUBLES`, the file `record`
-writes) and compares the enemies' choices, every battler's HP, PP and stages, and the generator after the turn. Last
-run: **79 of 83 turns the same**, 4 refused for the experience and none otherwise; 119 enemy choices, 18 Growl and
-Leer targets, 10 misses, 19 critical hits; 39 of the 83 turns began with Ralts down.
+writes) and compares the enemies' choices, every field of the four battlers (level, stats, HP, PP, stages,
+experience and effort values among them), and the generator after the turn. Last run: **83 of 83 turns the same**,
+none refused; 127 enemy choices, 4 retargets, 20 Growl and Leer targets, 10 misses, 21 critical hits, 16 levels
+gained; 39 turns began with Ralts down.
 
 **The explainer's checks** (`~/pt-explainer/out/doubles.txt`): (c) the retarget draw, `confirmed` with one foe
-standing; (e) the per-target order, `confirmed` for Growl and Leer; (f) the AI's draws, `confirmed`; (g) the ally
+standing (the replay's 4 retargets); (e) the per-target order, `confirmed` for Growl and Leer; (f) the AI's draws, `confirmed`; (g) the ally
 rule, `confirmed` for these moves; (a) positions, (b) send-outs with a fainted member, (d) the 3/4 damage and (h)
 replacements (the trainer has none) are not run.
 

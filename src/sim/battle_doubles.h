@@ -9,7 +9,7 @@
 
 // A double battle against a trainer, two Pokémon a side, turn by turn (docs/re/battle.md, Double battles). Battlers 0
 // and 2 are the player's, 1 and 3 the trainer's; the battler opposite b is b XOR 1. Only what the harness has shown is
-// played: plain damage to one foe and the Attack and Defence drops that hit both, no switches, items or experience.
+// played: plain damage to one foe and the Attack and Defence drops that hit both, no switches or items.
 // Anything else is refused with an error that names it.
 namespace pt::sim::battle::doubles {
 
@@ -18,6 +18,7 @@ struct DoubleState {
 	Lcg rng{};
 	std::uint32_t aiFlags = 0;  // the trainer's; the double battle adds flag 7 as it chooses
 	bool criticals = true;      // as BattleState's
+	std::uint32_t playerId = 0;  // the player's trainer id: a member with another's gains the traded bonus
 	std::uint32_t turns = 0;
 	bool over = false;  // one side has no battler standing
 	bool operator==(const DoubleState &) const = default;
@@ -46,6 +47,11 @@ struct Action {
 struct Turn {
 	std::array<Choice, 2> enemy{};  // battlers 1 and 3, as the AI chose; a fainted battler's is left at its default
 	std::vector<Action> actions;
+	struct Gained {
+		std::uint8_t battler = 0;  // 0 or 2
+		Gain gain;
+	};
+	std::vector<Gained> gains;  // in the order the foes fell, then battler order
 };
 
 // The enemy battler's choice, drawing as the game does (battle.md, Double battles: the AI): the foe pick, four values,
@@ -55,10 +61,10 @@ struct Turn {
 [[nodiscard]] Result<Choice> chooseEnemy(DoubleState &state, std::uint8_t battler, const Data &data);
 
 // One turn: both enemies' choices, the turn order by speed with a draw for each exact tie, the turn's opening draws,
-// each standing battler's move, and the closing draws. Refused: a move effect not played, a move with priority, a
-// speed stage, a status, a held item, an aim at the ally, two battlers down, a move with no effect on its target, a
-// foe's faint before a later move of the player's side (the experience it gives is not played). A refused turn changes
-// nothing. Experience is the caller's: the turn gives none.
+// each standing battler's move, and the closing draws. When a foe faints, each standing player battler gets its share
+// of the experience at once (battle::gain, shared between them), so a level-up changes the moves after it. Refused: a
+// move effect not played, a move with priority, a speed stage, a held item, an aim at the ally, two battlers down, a
+// move with no effect on its target, and what battle::gain refuses. A refused turn changes nothing.
 [[nodiscard]] Result<Turn> step(DoubleState &state, const TurnInput &input, const Data &data);
 
 // The order the battle sorts battlers by speed (battle.md, Double battles: turn order): from 0, 1, 2, 3, every pair i < j
