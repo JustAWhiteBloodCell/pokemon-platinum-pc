@@ -90,5 +90,6 @@ for the simulation. The harness runs ([harness.md](harness.md)).
   `input::Control`; `input` knows no SDL, and the simulation sees only its own input type, made from the actions held.
 - **D22** The game as played (`src/apps/play.*`, [play.md](design/play.md)) is two objects: `apps::Game` owns the field's
   world, rules and state; `apps::PlayDrawing` turns a state into a scene for one renderer and loads the cells near the
-  player as they change. The drawing reads the state and nothing flows back, so render settings cannot change the
-  game. `pt_play` and R1's benchmark (`pt_play --bench`) share both.
+  player and the zone's people as they change, making scenes ahead on one worker thread and installing them on the
+  main thread. The drawing reads the state and the people and nothing flows back, so render settings and how long a
+  load takes cannot change the game. `pt_play` and R1's benchmark (`pt_play --bench`) share both.

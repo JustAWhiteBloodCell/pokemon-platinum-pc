@@ -100,7 +100,8 @@ Result<ZoneScene> loadZone(const rom::Image &image, const fs::Tree &tree, cache:
 						   const ZoneOptions &options = {});
 
 // An overworld character of data/mmodel/mmodel.narc: a texture set of frames drawn on one of a few shared models
-// (docs/design/play.md). Frame k, from 1, is the set's texture named "NAME.k" in the set's first palette.
+// (docs/design/play.md). Frame k, from 1, is the set's texture named "NAME.k" in the set's first palette; a set with no
+// such names is one frame, the model wearing the textures it names from the set.
 struct Character {
 	std::vector<ZoneScene> frames;  // frame k at k - 1: the model at rest, at the origin, wearing that frame
 };

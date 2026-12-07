@@ -94,7 +94,8 @@ def main():
 		scene = f", zone {result['zone']}: {result['triangles']} triangles" if result["zone"] >= 0 else ""
 		if args.play is not None:
 			scene = (f", pt_play from zone {result['zone']}: up to {result['triangles']} triangles, "
-			         f"{result['loads']} scene loads (longest {result['longest_load_ms']:.0f} ms), ended in zone {result['end'][0]}")
+			         f"{result['loads']} scene loads, {result['stalls']} waited for (longest {result['longest_stall_ms']:.0f} ms), "
+			         f"{result['people']} people, ended in zone {result['end'][0]}")
 		print(f"{api:7} {result['device']}: {result['steps_per_second']:.0f} steps/s, {result['ms_per_step']:.3f} ms a "
 		      f"step, {speed:.1f}x the DS (scale {result['scale']}, {result['layout']} screen, {result['frame']} a picture, "
 		      f"{result['rules']} step{'' if result['drawn'] else ', not drawn'}{scene})")

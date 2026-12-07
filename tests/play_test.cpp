@@ -3,8 +3,10 @@
 // character has its 32 frames, each one textured quad.
 #include <cstdio>
 #include <cstdlib>
+#include <vector>
 
 #include "apps/play.h"
+#include "assets/zone_people.h"
 #include "rom_fixture.h"
 
 using namespace pt;
@@ -36,6 +38,38 @@ void frames() {
 	PT_CHECK(apps::characterFrame(at(Facing::Right, Motion::Run, 0, 8)) == 29);
 	PT_CHECK(apps::characterFrame(at(Facing::Right, Motion::Run, 4, 8)) == 28);
 	PT_CHECK(apps::characterFrame(at(Facing::Up, Motion::Turn, 0, 8)) == 0);
+}
+
+void smallSets() {
+	using sim::Facing;
+	using sim::Motion;
+	PT_CHECK(apps::characterFrame(at(Facing::Left, Motion::Walk, 0, 16), 1) == 0);  // one frame: always it
+	PT_CHECK(apps::characterFrame(at(Facing::Left, Motion::Walk, 0, 16), 4) == 2);  // one a facing
+	PT_CHECK(apps::characterFrame(at(Facing::Right, Motion::Run, 0, 8), 16) == 13);  // no running frames: walking ones
+}
+
+// The look table, as overlay bytes made here: pairs {look, member}, ending with look 0xFFFF.
+void looks() {
+	constexpr std::uint32_t base = assets::kLookTableAddress - 8;  // the table starts 8 bytes into the bytes
+	const auto table = [](std::vector<std::uint32_t> words) {
+		std::vector<std::uint8_t> bytes(8, 0);
+		for (const std::uint32_t w : words) {
+			for (int i = 0; i < 4; ++i) {
+				bytes.push_back(static_cast<std::uint8_t>(w >> (8 * i)));
+			}
+		}
+		return bytes;
+	};
+	const auto good = table({0, 90, 1, 0, 263, 91, 0xFFFF, 0});
+	auto read = assets::readLooks(good, base, 100);
+	PT_CHECK(read && read->size() == 3 && read->at(0) == 90 && read->at(263) == 91);
+	PT_CHECK(!assets::readLooks(table({0, 90, 1, 0}), base, 100));          // does not end
+	PT_CHECK(!assets::readLooks(table({0, 90, 0xFFFF}), base, 100));        // cut off inside the end pair
+	PT_CHECK(!assets::readLooks(table({0, 100, 0xFFFF, 0}), base, 100));    // a member past the archive
+	PT_CHECK(!assets::readLooks(table({0x10000, 1, 0xFFFF, 0}), base, 100));  // a look past 16 bits
+	PT_CHECK(!assets::readLooks(table({0xFFFF, 0}), base, 100));            // empty
+	PT_CHECK(!assets::readLooks(good, assets::kLookTableAddress + 4, 100));  // the table before the bytes
+	PT_CHECK(!assets::readLooks({}, base, 100));
 }
 
 void focus() {
@@ -75,6 +109,7 @@ void playersRom() {
 	apps::PlayOptions options;
 	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
 	options.zone = 3;
+	const fs::Tree tree(*image);
 	const auto walk = [&]() -> std::optional<sim::FieldState> {
 		auto game = apps::Game::create(*image, options);
 		PT_CHECK(game.has_value());
@@ -96,21 +131,40 @@ void playersRom() {
 	options.zone = 1;  // no warp to start on, and no tile given
 	PT_CHECK(!apps::Game::create(*image, options));
 
-	const fs::Tree tree(*image);
-	auto character = assets::loadCharacter(tree, nullptr, options.textures, options.model);
+	auto character = assets::loadCharacter(tree, nullptr, 90, assets::kBillboardModel);
 	PT_CHECK(character && character->frames.size() == 32);
 	if (character) {
 		for (const auto &frame : character->frames) {
 			PT_CHECK(frame.vertices.size() == 4 && frame.indices.size() == 6 && frame.images.size() == 1);
 		}
 	}
-	PT_CHECK(!assets::loadCharacter(tree, nullptr, 421, 421));  // a model is not a texture set
+	PT_CHECK(!assets::loadCharacter(tree, nullptr, 445, 421));  // a frame table is not a texture set
+
+	auto table = assets::readLooks(*image, tree);
+	PT_CHECK(table && table->size() == 440 && table->at(0) == 90 && table->at(263) == 91);
+	options.zone = 3;
+	auto game = apps::Game::create(*image, options);
+	PT_CHECK(game && !(*game)->state().people.empty());
+	if (game && table) {
+		// Looks 91-96 and 100-119 are not in the table (chosen as the game runs, a guess): most of zone 3's are.
+		std::size_t drawable = 0;
+		for (const sim::Person &person : (*game)->state().people) {
+			if (table->contains(person.look)) {
+				++drawable;
+			}
+		}
+		PT_CHECK(drawable * 2 > (*game)->state().people.size());
+	}
+	auto models = assets::characterModels(tree);
+	PT_CHECK(models && models->contains("billboad") && models->at("billboad") == assets::kBillboardModel);
 }
 
 }  // namespace
 
 int main() {
 	frames();
+	smallSets();
+	looks();
 	focus();
 	tour();
 	playersRom();

@@ -2,25 +2,29 @@
 // step is the Lua rules of scripts/field/, reloaded when a file changes; the zone is drawn around the player through
 // the field camera, which follows them; warps change zones.
 //
-// usage: pt_play [--rom ROM] [--zone N] [--at X,Z] [--rules FOLDER] [--api vulkan|opengl] [--mode accurate|enhanced]
-//                [--speed N] [--steps N] [--tour] [--picture OUT.ppm] [--bench SECONDS [--frame N] [--scale N]]
+// usage: pt_play [--rom ROM] [--zone N] [--at X,Z] [--look N] [--rules FOLDER] [--api vulkan|opengl] [--mode accurate|enhanced]
+//                [--speed N] [--steps N] [--tour] [--picture OUT.ppm] [--bench SECONDS [--frame N] [--scale N] [--pace N] [--load-now]]
 //                [--software]
 //   --rom       the player's ROM; PT_ROM by default
 //   --zone      where to start, a zone of the zone table; 3 by default
 //   --at        the tile to start on, from the zone's grid's top-left; the zone's first warp by default
 //   --rules     the field's rules; scripts/field by default
 //   --steps N   quits after N steps
+//   --look N    the player's character by the look table: 0 the boy (by default), 263 the girl
 //   --tour      the input is a fixed walk (apps::Tour) instead of the controls
 //   --picture   runs --steps steps without a window, draws the last, writes it as a PPM picture, and quits
 //   --bench     for R1 (docs/design/pc.md): steps on the fixed walk for that long without a window, every step drawn,
 //               the device waited for after every --frame steps (10 by default, 10x at 60 pictures a second), and
 //               prints one line of JSON as pt_bench does. tools/bench.py --play runs it.
+//   --pace N    with --bench, steps at N times the DS's rate, not as fast as they go: stalls as a player meets them
+//   --load-now  scenery is made when it is needed, not ahead on a worker thread: to measure what loading ahead saves
 // Controls are the player's bindings (docs/design/controls.md; pt_controls changes them). By default: arrows, WASD, a
 // gamepad's pad or left stick walk, Left Shift or the west button runs; [ and ] lower and raise the speed, 1x to 10x;
 // F2 shows one screen or both; F3 switches Accurate and Enhanced; F5 saves the field's state in memory and F9 loads
 // it; Escape quits.
 #include <algorithm>
 #include <chrono>
+#include <thread>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -80,10 +84,10 @@ int main(int argc, char **argv) {
 	options.zone = 3;
 	std::string romPath = std::getenv("PT_ROM") != nullptr ? std::getenv("PT_ROM") : "";
 	std::string picture;
-	bool software = false, touring = false;
+	bool software = false, touring = false, loadNow = false;
 	int speed = 1;
 	std::uint64_t quitAfter = 0, frame = 10;
-	double benchSeconds = 0;
+	double benchSeconds = 0, pace = 0;
 	for (int i = 1; i < argc; ++i) {
 		const std::string_view arg = argv[i];
 		if (arg == "--software") {
@@ -92,6 +96,10 @@ int main(int argc, char **argv) {
 		}
 		if (arg == "--tour") {
 			touring = true;
+			continue;
+		}
+		if (arg == "--load-now") {
+			loadNow = true;
 			continue;
 		}
 		if (i + 1 >= argc) {
@@ -108,6 +116,8 @@ int main(int argc, char **argv) {
 				return fail("--at takes X,Z");
 			}
 			options.at = std::array<std::int32_t, 2>{std::atoi(value.substr(0, comma).c_str()), std::atoi(value.substr(comma + 1).c_str())};
+		} else if (arg == "--look") {
+			options.look = static_cast<std::uint16_t>(std::strtoul(value.c_str(), nullptr, 10));
 		} else if (arg == "--rules") {
 			options.rules = value;
 		} else if (arg == "--api") {
@@ -122,6 +132,8 @@ int main(int argc, char **argv) {
 			picture = value;
 		} else if (arg == "--bench") {
 			benchSeconds = std::strtod(value.c_str(), nullptr);
+		} else if (arg == "--pace") {
+			pace = std::strtod(value.c_str(), nullptr);
 		} else if (arg == "--frame") {
 			frame = std::max<std::uint64_t>(1, std::strtoull(value.c_str(), nullptr, 10));
 		} else if (arg == "--scale") {
@@ -164,6 +176,7 @@ int main(int argc, char **argv) {
 		if (!drawing) {
 			return fail(drawing.error().message);
 		}
+		(*drawing)->ahead = !loadNow;
 		using Clock = std::chrono::steady_clock;
 		const auto start = Clock::now();
 		const auto until = start + std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(benchSeconds));
@@ -186,16 +199,22 @@ int main(int argc, char **argv) {
 			if (auto waited = renderer->wait(); !waited) {
 				return fail(waited.error().message);
 			}
+			if (pace > 0) {
+				// The measurement's own clock: the steps are not let ahead of the rate asked for.
+				const auto due = start + std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(
+										 static_cast<double>(steps) * platform::Pacer::kCyclesPerStep / platform::Pacer::kClockHz / pace));
+				std::this_thread::sleep_until(due);
+			}
 		}
 		const double took = std::chrono::duration<double>(Clock::now() - start).count();
 		const double rate = static_cast<double>(steps) / took;
 		const sim::FieldState &s = (*game)->state();
 		std::printf("{\"device\": \"%s\", \"hardware\": %s, \"scale\": %u, \"layout\": \"one\", \"frame\": %llu, "
 					"\"steps\": %llu, \"seconds\": %.3f, \"steps_per_second\": %.1f, \"ms_per_step\": %.4f, \"rules\": \"%s\", "
-					"\"drawn\": true, \"reload_ms\": 0, \"zone\": %u, \"triangles\": %zu, \"loads\": %zu, \"longest_load_ms\": %.1f, \"end\": [%u, %d, %d]}\n",
+					"\"drawn\": true, \"reload_ms\": 0, \"zone\": %u, \"triangles\": %zu, \"loads\": %zu, \"stalls\": %zu, \"longest_stall_ms\": %.1f, \"longest_call_ms\": %.1f, \"people\": %zu, \"end\": [%u, %d, %d]}\n",
 					(*device)->name().c_str(), (*device)->hardware() ? "true" : "false", settings.scale,
 					static_cast<unsigned long long>(frame), static_cast<unsigned long long>(steps), took, rate, 1000 / rate,
-					lua::Rules::engine(), options.zone, most, (*drawing)->loads(), (*drawing)->longestLoadMs(), s.zone, s.x, s.z);
+					lua::Rules::engine(), options.zone, most, (*drawing)->loads(), (*drawing)->stalls(), (*drawing)->longestStallMs(), (*drawing)->longestCallMs(), (*game)->state().people.size(), s.zone, s.x, s.z);
 		return 0;
 	}
 
@@ -294,10 +313,10 @@ int main(int argc, char **argv) {
 			saved = sim::save((*game)->state());
 		}
 		if (input::has(pressed, Action::Load)) {
-			if (auto loaded = sim::load(saved)) {
-				(*game)->setState(*loaded);
-			} else {
+			if (auto loaded = sim::load(saved); !loaded) {
 				std::fprintf(stderr, "pt_play: the saved state: %s\n", loaded.error().message.c_str());
+			} else {
+				(*game)->setState(std::move(*loaded));
 			}
 		}
 		if (input::has(pressed, Action::Screens) || input::has(pressed, Action::Mode)) {

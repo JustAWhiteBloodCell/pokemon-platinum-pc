@@ -384,12 +384,18 @@ Result<Character> loadCharacter(const fs::Tree &tree, cache::Store *store, std::
 	for (std::size_t k = 1;; ++k) {
 		const std::string suffix = "." + std::to_string(k);
 		const auto found = std::ranges::find_if(set.set->textures(), [&](const formats::Texture &t) { return t.name.ends_with(suffix); });
-		if (found == set.set->textures().end()) {
+		if (found == set.set->textures().end() && (k > 1 || set.set->textures().empty())) {
 			break;
 		}
 		convert::Mesh wearing = *mesh;
 		for (convert::MeshMaterial &m : wearing.materials) {
-			if (!m.texture.empty() && set.set->texture(m.texture) == nullptr) {
+			if (found == set.set->textures().end()) {
+				// No numbered frames: the set's textures by the names the model gives, in the palette of the same name
+				// or the set's first.
+				if (!m.texture.empty() && set.set->palette(m.palette) == nullptr) {
+					m.palette = palette;
+				}
+			} else if (!m.texture.empty() && set.set->texture(m.texture) == nullptr) {
 				m.texture = found->name;
 				m.palette = palette;
 			}
@@ -401,6 +407,9 @@ Result<Character> loadCharacter(const fs::Tree &tree, cache::Store *store, std::
 		out.frames.push_back(builder.finish());
 		if (!out.frames.back().notes.empty()) {
 			return std::unexpected(Error{"character frame " + std::to_string(k) + ": " + out.frames.back().notes.front()});
+		}
+		if (found == set.set->textures().end()) {
+			break;  // the one frame of a set without numbered ones
 		}
 	}
 	if (out.frames.empty()) {

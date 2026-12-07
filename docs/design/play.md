@@ -18,14 +18,44 @@ reload when a file under `scripts/field/` changes, as in `pt_view`. `tools/bench
 ## The zone around the player
 
 Every cell of the zone's grid within 768 units (one and a half blocks) of the player is drawn
-(`assets::ZoneOptions::around`), whichever zone it belongs to. When the player has gone 384 units from where the cells
-were loaded, or onto another grid through a warp, they are loaded again, through the cache. The field camera
-(Route 201's values, `confirmed` there) shows about 140 units to each side of the player and 120 ahead, so the cells
-drawn always cover the picture. The camera looks at the player's drawn place (`sim::position`) at every step: that it
-follows the player with no lag or bounds is `likely` from Route 201 and not checked elsewhere (O22).
+(`assets::ZoneOptions::around`), whichever zone it belongs to. The field camera (Route 201's values, `confirmed` there)
+shows about 140 units to each side of the player and 120 ahead, so the cells drawn always cover the picture. The
+camera looks at the player's drawn place (`sim::position`) at every step: that it follows the player with no lag or
+bounds is `likely` from Route 201 and not checked elsewhere (O22).
 
-Loading costs up to 77 ms with the cache warm, so the picture stops for a few frames when the player crosses into new
-cells ([O30](../open-items.md)).
+### Loading ahead (O30)
+
+Scenery is made on a worker thread (`std::async`) before it is needed, so that walking and warps do not stop a step:
+
+- **Walking.** When the player has gone 192 units (a quarter of the radius) from the middle of what is drawn, the cells
+  around the player are made on the worker; they are swapped in when done. They are needed only at 384 units.
+- **Warps.** When the worker is free and the player stands within 16 tiles of a warp whose far side is neither drawn
+  nor made, the far side is made: the cells around the arrival, and the characters of that zone's people. Up to eight
+  made scenes are kept, the scenery drawn before among them, so going back out of a door costs nothing.
+- **Installing** what the worker made is the main thread's: its textures go to the renderer. Textures are kept by a
+  hash of their texels and reused by the next scene, so a swap uploads only what is new, and waits for the device only
+  when a texture is let go.
+- What is needed and not ready is made on the spot, as before; the worker shares the cache store, so it is finished
+  first. Only the worker or the main thread uses the store at a time.
+
+`pt_play --bench S --pace 10` steps at 10x rather than as fast as it can, as a player would meet the stalls;
+`--load-now` turns loading ahead off, to measure what it saves:
+
+8 seconds from each zone at 10x (4790 steps), on software Vulkan (llvmpipe) in a VM; a GPU will be faster, and is
+not measured here. "Waited for" counts loads the step had to wait for; the longest call is the longest one call into
+the drawing, uploads included:
+
+| Zone | Loading | Scene loads | Waited for | Longest wait | Longest call |
+|---|---|---|---|---|---|
+| 3 | ahead | 2 | 0 | 0 ms | 4.7 ms |
+| 3 | `--load-now` | 1 | 0 | 0 ms | 0.1 ms |
+| 4 | ahead | 6 | 0 | 3.0 ms | 6.5 ms |
+| 4 | `--load-now` | 2 | 1 | 48.4 ms | 48.4 ms |
+| 20 | ahead | 25 | 0 | 3.1 ms | 3.7 ms |
+| 20 | `--load-now` | 6 | 3 | 51.7 ms | 51.7 ms |
+
+Loading ahead makes more scenes than are drawn (warps' far sides, and edges the player turns back from); none was
+waited for. The 3 ms are swaps of scenes made ahead, whose last textures go up at once.
 
 ## The player's character
 
@@ -49,13 +79,42 @@ The quad faces the camera, standing on the player's feet and leaning back along 
 In a doorway it goes into the building's front and is hidden: where the game draws a character relative to its tile is
 not known ([O31](../open-items.md)).
 
+## People
+
+The zone's people are the field's (`sim::FieldState::people`, `field-sim`'s `sim::Person`): placed from the zone's
+events when the player enters it, each on its tile, facing as its event says, on the ground nearest its height, wearing
+its look. The drawing only reads them: each person not hidden and within the drawn radius is drawn as the player is, at
+`sim::position` of the person, with the frame its facing and motion give. They do not move yet; scripts will move them.
+
+| Event field | Used as | Confidence |
+|---|---|---|
+| look | the character, by the look table below | `likely` |
+| facing | 0 up, 1 down, 2 left, 3 right, the player's order; past 3, down | `guess` |
+| height | whole units of a 16.16 value, the ground nearest it | `guess` (events.md) |
+
+**The look table.** A look is turned into a texture set of `mmodel.narc` by a table in overlay 5 at 0x021FC9B4 (file
+offset 0x2BC34): pairs of words {look, member}, 440 of them, ending with look 0xFFFF. Look 0 is member 90 (`pl_boy01c`)
+and look 263 member 91 (`pl_girl01c`); looks 1 to 12 are members 0 to 11 in order. `likely`: found by searching the code
+for a table that counts up and names members, and every member it names is a texture set of characters; not yet seen
+used in the harness.
+
+The table has gaps: looks 91 to 96, 100 to 119, 183, 209, 262, 276 to 299 and more are not in it, and zone 3 places
+people with looks 91, 93, 94 and 101. How the game gives those a model is not known ([O32](../open-items.md)); the
+drawing skips them and says so in its notes.
+
+A set is drawn on the model of `mmodel.narc` named as the set's first palette, if there is one (`rock`, `breakrock`,
+`seed00_a`, `fishinghero`), else on the billboard, member 421 (a `guess`). A set with no numbered frames is one frame,
+the model wearing the textures it names. Sets of 16 frames or more use the player's order of frames; sets of 4 to 15,
+one frame a facing; fewer, the first (a `guess`). Signs have no models: they are not drawn. Whether a person is shown
+depends on game flags (the event's flag word), which are not read yet: every person is drawn.
+
 ## R1
 
 `tools/bench.py --play N` runs `pt_play --bench` for each renderer: the tour from zone N, every step stepped by the
 Lua rules and drawn, the device waited for every 10 steps (10x at 60 pictures a second), scene loads included.
 `tools/check.py` runs it from zone 3 with `--require 10` when `PT_ROM` is set and a graphics card is there.
 
-Measured 2026-12-06 on the machine `docs/harness.md` names (Intel Iris Pro Graphics 580), 10 seconds, Lua 5.4:
+Measured 2026-12-06 on the machine `docs/harness.md` names (Intel Iris Pro Graphics 580), 10 seconds, Lua 5.4, before loading ahead (the longest scene load was then a stall of the step):
 
 | From zone | Up to triangles | Scene loads (longest) | Scale | Vulkan | OpenGL |
 |---|---|---|---|---|---|
