@@ -23,7 +23,7 @@ from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from battle_force import BATTLE_RNG, BATTLERS, BATTLER_SIZE, ENEMY, STATES, force_enemy  # noqa: E402
-from nds import ROOT, Nds  # noqa: E402
+from nds import ROOT, Nds, lcg_draws  # noqa: E402
 
 WORK = ROOT / ".harness" / "work"
 HERE = Path(__file__).resolve().parent
@@ -34,6 +34,9 @@ AI_FLAGS_AT = (BATTLE_RNG - 0x2448 + 0x30, 0x360)   # pointer to the AI's work a
 TYPES, ABILITY, LEVEL, HP, MAX_HP = 0x24, 0x27, 0x34, 0x4C, 0x50
 RUN_BUTTON = (128, 178)   # the bottom screen's Run, as touched
 TRAINER, WILD = "ai-trainer-interp.dst", "ai-wild-interp.dst"
+TWO = "two-wild-interp.dst"   # made by `battle_turns.py state ROM`: a wild battle with two party members
+PARTY = 0x0227E250            # party entry 0 in RAM, in the save's layout; the count is the word before it
+POKEMON_BUTTON, SECOND_MEMBER, SHIFT_BUTTON, NEXT_BUTTON = (215, 175), (190, 40), (128, 90), (128, 60)
 
 
 class Case(NamedTuple):
@@ -43,6 +46,7 @@ class Case(NamedTuple):
 	turns: int
 	edits: dict   # (battler, offset) -> bytes
 	run: bool = False   # touch Run in place of A
+	switch: str = ""    # "turn1": switch to party member 1 on the first turn; "faint": send member 1 in after a faint
 
 
 def u16(v: int) -> bytes:
@@ -68,6 +72,11 @@ CASES = {
 	   for k in range(4)},
 	"run-fast": Case(WILD, 0xEF000001, None, 2, {**SLOW, (0, 0x06): u16(150)}, True),
 	"run-away": Case(WILD, 0xEF000002, None, 2, {**SLOW, (0, 0x27): bytes([RUN_AWAY])}, True),
+	**{f"switch{k}": Case(TWO, (0xF1000000 + 0x1357913 * k) & 0xFFFFFFFF, None, 6, LONG, switch="turn1") for k in range(6)},
+	**{f"faint{k}": Case(TWO, (0xF8000000 + 0x2468ACE * k) & 0xFFFFFFFF, None, 6, {(0, HP): u16(1), (1, HP): u16(60), (1, MAX_HP): u16(60)},
+	   switch="faint") for k in range(6)},
+	**{f"faint-slow{k}": Case(TWO, (0xFC000000 + 0x1234567 * k) & 0xFFFFFFFF, None, 6, {(0, HP): u16(1), (1, HP): u16(60),
+	   (1, MAX_HP): u16(60), (1, 0x06): u16(200)}, switch="faint") for k in range(4)},
 	"trainer-1": Case(TRAINER, 0x12345678, None, 8, {}),
 	**{f"trainer-long{k}": Case(TRAINER, 0xD0000000 + 0x2718281 * k, None, 10, {**FOUR, **LONG}) for k in range(6)},
 	**{f"trainer-seed{k}": Case(TRAINER, 0xB0000000 + 0x7654321 * k, None, 8, {**FOUR, **STRONG}) for k in range(8)},
@@ -90,10 +99,13 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	case = CASES[name]
 	n = Nds(rom, jit=False)
 	n.load(STATES / case.state)
+	member = battler_line(n, 0)   # party member 1 is a copy of member 0 as the battle began
 	for (who, offset), data in case.edits.items():
 		n.write(BATTLERS + BATTLER_SIZE * who + offset, data)
 	n.w32(BATTLE_RNG, case.seed)
 	lines = [f"battler {i} {battler_line(n, i)}" for i in (0, 1)]
+	if case.switch:
+		lines.append(f"member {member}")
 	turns: list[str] = []
 	flags: list[int] = []
 	crits = [0]
@@ -121,7 +133,24 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	pp = lambda i: n.read(BATTLERS + BATTLER_SIZE * i + 0x2C, 4)
 	hp = lambda i: n.u16(BATTLERS + BATTLER_SIZE * i + HP)
 	ended = None
+	switched = False
+
+	def touches(*points):
+		for x, y in points:
+			n.touch(x, y)
+			n.run(8)
+			n.touch(None)
+			n.run(60)
+
 	while len(turns) < case.turns and n.frame < 10**9:
+		if case.switch == "turn1" and not switched and state["in_choice"] and n.frame - state["drawn"] >= 60:
+			before = (pp(0), pp(1))
+			touches(POKEMON_BUTTON, SECOND_MEMBER, SHIFT_BUTTON)
+			switched = True
+		if case.switch == "faint" and not switched and ended is not None and hp(0) == 0 and n.frame - state["drawn"] >= 450:
+			touches(NEXT_BUTTON, SECOND_MEMBER, SHIFT_BUTTON)
+			switched, ended = True, None
+			continue
 		before = (pp(0), pp(1))
 		for k in range(60):
 			if case.forced is not None:
@@ -129,26 +158,62 @@ def run_case(rom: str, name: str, out: Path) -> None:
 			if case.run:
 				n.touch(*RUN_BUTTON) if k < 6 else n.touch(None)
 			else:
-				n.hold(*(("a",) if k < 6 else ()))
+				waits = (case.switch == "turn1" or (case.switch == "faint" and hp(0) == 0)) and not switched
+				n.hold(*(("a",) if k < 6 and not waits else ()))
 			n.run(1)
 			now = (pp(0), pp(1))
 			if state["first"] is None and now != before:
 				state["first"] = 0 if now[0] != before[0] else 1
 			if ended is None and (hp(0) == 0 or hp(1) == 0):
 				ended = n.frame
+			if case.switch == "turn1" and not switched and state["in_choice"]:
+				break
 		if case.run and state["first"] is None and n.frame - state["drawn"] >= 900:   # away: nothing draws again
 			turns.append(f"turn {state['rng']:08x} 2 {state['lines']}")
 			break
-		if ended is not None and n.frame - ended >= 300:
+		if ended is not None and n.frame - ended >= 300 and not (case.switch == "faint" and not switched and hp(0) == 0):
 			turns.append(f"turn {n.u32(BATTLE_RNG):08x} {state['first']} {battler_line(n, 0)} {battler_line(n, 1)}")
 			break
 	n.hold()
 	n.touch(None)
 	kind = "trainer" if case.state == TRAINER else "wild"
 	head = (f"case {name} {kind} {flags[0] if flags else 0:x} {1 if crits[0] else 0} {case.seed:08x} "
-	        f"{'-' if case.forced is None else case.forced} {'run' if case.run else 'move'}")
+	        f"{'-' if case.forced is None else case.forced} {'run' if case.run else case.switch or 'move'}")
 	out.write_text("\n".join([head, *lines, *turns]) + "\n")
 	n.close()
+
+
+def make_two(rom: str) -> None:
+	"""two-wild-interp.dst: grass-jit.dst with party entry 0 copied to entry 1 (the count set to 2), then the wild
+	battle of save_party.py's pins, 5 frames before its first choice."""
+	def start(n: Nds) -> None:
+		n.load(STATES / "grass-jit.dst")
+		n.write(PARTY + 236, n.read(PARTY, 236))
+		n.write(PARTY - 4, bytes([2]))
+		n.write(0x0229F9F0, bytes([5]))
+		n.pin_rng(0x12345678)
+		n.hold("right")
+		for _ in range(30):
+			n.run(1)
+			if lcg_draws(0x12345678, n.u32(0x021BFB14), 10) == 3:
+				break
+		n.pin_rng(0xD7210DFF)
+		n.run(60)
+		n.hold()
+
+	n = Nds(rom, jit=False)
+	start(n)
+	seen = []
+	n.hook("write", BATTLE_RNG, lambda a, s: seen.append(n.frame) if n.register("r14") == 0x02260E1B else None, size=4)
+	while not seen and n.frame < 10**9:
+		n.run(1)
+	n.hook("write", BATTLE_RNG, None, size=4)
+	choice = seen[0]
+	start(n)
+	n.run(choice - 5 - n.frame)
+	n.save(STATES / TWO)
+	n.close()
+	print(f"wrote {STATES / TWO}")
 
 
 def record(rom: str, out: Path) -> int:
@@ -192,12 +257,15 @@ def compare(rom: str, out: Path) -> int:
 
 def main() -> int:
 	ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-	ap.add_argument("command", choices=["record", "compare", "case"])
+	ap.add_argument("command", choices=["record", "compare", "case", "state"])
 	ap.add_argument("rom")
 	ap.add_argument("name", nargs="?", choices=list(CASES))
 	# In build/, which the build's sandbox sees (.harness may be a link it does not follow).
 	ap.add_argument("--out", type=Path, default=ROOT / "build" / "battle_turns.txt")
 	a = ap.parse_args()
+	if a.command == "state":
+		make_two(a.rom)
+		return 0
 	if a.command == "case":
 		run_case(a.rom, a.name, a.out)
 		return 0

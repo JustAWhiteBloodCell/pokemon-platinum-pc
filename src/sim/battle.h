@@ -70,6 +70,7 @@ struct TurnInput {
 	std::uint8_t playerSlot = 0;
 	std::optional<std::uint8_t> enemySlot{};
 	bool run = false;  // in place of a move
+	std::optional<Battler> switchTo{};  // in place of a move: the party's Pokémon to send in (wild battles)
 };
 
 // One move as it was played, in order.
@@ -91,7 +92,12 @@ struct Gain {
 struct Turn {
 	std::uint8_t enemyChoice = 0;  // the AI's slot, before any force
 	std::vector<Action> actions;
-	std::optional<Gain> gain{};  // set by sim::wild when the player's side wins
+	std::optional<Gain> gain{};  // set by sim::wild when the player's side wins: the fighter's
+	struct MemberGain {
+		std::uint8_t member = 0;  // of the party
+		Gain gain;
+	};
+	std::vector<MemberGain> gains{};  // every member's that took part, the fighter's among them
 };
 
 // The ROM's data a battle reads: move records by id and the type table (moves.md).
@@ -130,15 +136,23 @@ inline constexpr std::uint32_t classGendersAddress = 0x020F0714;
 // The enemy's choice of slot, drawing from the battle's generator as the game does (battle.md, "The enemy's choice").
 [[nodiscard]] Result<std::uint8_t> chooseEnemy(BattleState &state, const Data &data);
 
+// After the player's Pokémon fainted with the foe standing: `newcomer` in, and its ability pass's two draws (battle.md,
+// Switching), so the battle goes on.
+[[nodiscard]] Result<void> sendIn(BattleState &state, const Battler &newcomer);
+
 // One turn: the enemy's choice, the turn's opening draws, both moves in order, the closing draws. A run escapes or
-// fails as battle.md, Running, says; a failed run gives the enemy its move. Refused: running from a trainer.
+// fails as battle.md, Running, says; a failed run gives the enemy its move, as a switch does (Switching). Refused:
+// running from a trainer, switching in a trainer battle.
 [[nodiscard]] Result<Turn> step(BattleState &state, const TurnInput &input, const Data &data);
 
 // Experience, effort values and level-ups for the side that beat `foe` (battle.md, Experience): the foe's yield ×
 // its level / 7, then × 3 / 2 in a trainer battle and × 3 / 2 again when `traded`; the foe's effort yield while the total stays within 510; for each
 // level reached, stats again from base stats, IVs, effort values and nature, HP up by as much as its maximum, and the
 // moves learnt at that level into empty slots. Refused: a species or growth rate the data does not have.
-[[nodiscard]] Result<Gain> gain(Battler &winner, const Battler &foe, Kind kind, const Data &data, bool traded = false);
+// `share`: how many of the party took part and stand; each gets the experience / share, rounded down, before the
+// trainer and traded factors (battle.md, Switching).
+[[nodiscard]] Result<Gain> gain(Battler &winner, const Battler &foe, Kind kind, const Data &data, bool traded = false,
+                                std::uint8_t share = 1);
 
 // The damage formula (battle.md, "Damage"), stages applied to the stats first. `random` is 85-100.
 [[nodiscard]] Result<std::uint16_t> damage(const Battler &attacker, const Battler &defender,

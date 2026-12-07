@@ -285,7 +285,7 @@ In a single battle where both sides use a move, the battle generator draws, in t
    frames apart) when the move hit, one pair when it missed.
 4. One more pair from 0x0225B88F as the turn ends.
 
-`confirmed` by the engine's replay below: 232 turns. A miss's single pair was found by forcing the accuracy draw to miss
+`confirmed` by the engine's replay below: 328 turns. A miss's single pair was found by forcing the accuracy draw to miss
 the second mover and both movers, in both battles (a scratch script, not kept). What the 0x0224C6D5 and 0x0225B88F
 draws decide is not known; they are drawn and nothing seen depends on them. The 0x0225B88F pairs are passes of the
 switch-in ability routine, one draw per battler whose foe is alive (the explainer's reading, `likely`): exec hooks at
@@ -359,8 +359,8 @@ the engine gives the player's party the same rule, `likely` (the save's own abil
 
 ## Experience
 
-When the player's side beats a Pokémon, the fighter gains, in this order (`confirmed`, 8 wins in the harness, the
-player's Turtwig of `wild-jit.dst` and `battle-jit.dst`, 11 with the traded cases below; scratch scripts in `.harness/work/`, not kept):
+When the player's side beats a Pokémon, the fighter gains, in this order (`confirmed`, 11 wins in the harness, the
+player's Turtwig of `wild-jit.dst` and `battle-jit.dst`, 3 of them the traded cases below; scratch scripts in `.harness/work/`, not kept):
 
 - **Experience**: the foe species' experience yield (species.md, +0x09) × the foe's level / 7, rounded down; in a
   trainer battle that × 3 / 2, rounded down again. Starly (yield 56) at levels 3, 5, 7, 10 and 40 (written at battler
@@ -382,9 +382,35 @@ player's Turtwig of `wild-jit.dst` and `battle-jit.dst`, 11 with the traded case
 
 `battle::gain` plays this; `sim::wild` calls it when the player wins and gives the result in `Turn::gain`.
 `tests/battle_test.cpp` replays the 11 wins from the ROM's data (`PT_ROM`): **11 of 11 the same** experience, level,
-stats, HP, effort values and learnt move. Not played (O44): a move learnt with four already known (the game asks
-which to forget; the engine keeps the four), evolution after the battle, experience shared among several Pokémon,
-items that change it, and the other-language bonus.
+stats, HP, effort values and learnt move. Shared experience is in Switching. Not played (O44): a move learnt with four already
+known (the game asks which to forget; the engine keeps the four), evolution after the battle, items that change the
+experience, and the other-language bonus.
+
+## Switching
+
+The player touches POKéMON (215, 175) in the bottom screen's menu, the second member (190, 40), then SHIFT (128, 90);
+the enemy has already chosen. The switch comes before any move. The generator draws, in this order: the turn's four
+opening draws, one pair from 0x0225B88F (the newcomer's ability pass, as in A whole turn), the enemy's move against the
+newcomer, and the closing pair. The newcomer's stages start at 0. `confirmed` by the turn replay in The engine's turn
+(6 cases, switch0 to switch5: party member 0 copied to entry 1, both at 200 HP, a switch on the first turn, moves
+after). A switch at equal speeds, and an item or ability that stops it, are not tried.
+
+**Experience shared.** A won battle's experience is split equally between the members that were out against the foe
+and can still fight, each share rounded down (`confirmed`, one win: a 16 gain became 8 and 8 after a switch on the
+first turn; scratch script in `.harness/work/`, not kept). The effort values are not split (`guess`, not measured:
+the engine gives each member the full yield).
+
+## Fainting
+
+When a move brings its target to 0 HP, the move draws one value after itself (0x0225B88F) in place of its two pairs
+or one pair. A second mover that fainted before acting draws one value for its lost action. The turn then ends with
+one draw in place of the closing pair. When the player's Pokémon fainted and another can fight, the game asks "Use
+next Pokémon?" (touch (128, 60); Flee below it is not played); the chosen member comes in with one pair (its ability
+pass), and the next turn's choice follows. `confirmed` by the turn replay below, where the generator is compared after
+each send-in: faint0 to faint5 (the player at 1 HP, the foe at 60, so the player faints on the first turn and its
+second member fights on) and faint-slow0 to faint-slow3 (the same with the foe's speed at 200, so the foe moves first
+and the player's action is lost). When a faint ends the battle, the draws after it are not known: the replay compares
+those turns without the generator.
 
 ## The engine's turn
 
@@ -393,17 +419,18 @@ the trainer flags of the table above for moves of effect 0, 18 and 19), `force_e
 choice after the AI has drawn, turn order, damage with stages and critical hits, accuracy, PP and the draws of a turn.
 Anything not measured is refused with an error that names it: other move effects, a speed tie, a speed stage, an
 accuracy stage whose ratio is not measured, lowering a stage at 0, a trainer flag not in the table, a fleeing trainer.
-After a faint nothing more is played: what the game draws then is not known.
 
-**Test.** `tools/harness/battle_turns.py compare ROM` plays 50 cases in the game (interpreter, the battle generator
+**Test.** `tools/harness/battle_turns.py compare ROM` plays 67 cases in the game (interpreter, the battle generator
 pinned, the player using slot 0 every turn, the enemy forced in 4 of them): wild and trainer, as the battles come, with
 the trainer's four moves, with the player at level 30 and attack 60, and with both sides at 200 HP for long battles;
-and 12 wild cases where the player touches Run every turn: speed 50 or 30 against 100, 150 against 100, and Run Away.
+12 wild cases where the player touches Run every turn: speed 50 or 30 against 100, 150 against 100, and Run Away;
+and, from `two-wild-interp.dst` (a party of two, made by `battle_turns.py state ROM`), 6 cases that switch on the
+first turn and 10 that send the second member in after a faint (Switching, Fainting).
 It records the battlers and the generator at the end of every turn; `tests/battle_test.cpp` then plays each case in
 the engine from the same start and seed and compares, turn by turn, both battlers (HP, PP, stages and every other
-field), who moved first or whether the player got away, and the generator (not after a faint). Last run: **232 of 232
-turns the same**, among them 7 critical hits, 14 misses, 26 faints, 5 turns forced against the AI's choice, and 31
-runs of which 12 got away; none refused.
+field), who moved first or whether the player got away, and the generator (not when a faint ends the battle). Last
+run: **328 of 328 turns the same**, among them 15 critical hits, 20 misses, 36 faints, 5 turns forced against the
+AI's choice, 31 runs of which 12 got away, 6 switches and 10 send-ins after a faint; none refused.
 
 **Trainers.** `sim::wild::beginTrainer` begins a single battle against a trainer's first Pokémon
 ([trainers.md](trainers.md), Building a trainer's Pokémon) with the trainer's AI flags and the critical-hit draw off, as
@@ -415,8 +442,9 @@ the speeds are equal, Turn order).
 `sim::wild` ([encounters.md](encounters.md), The engine's rule) begins a wild battle after an encounter with the party's
 first member able to fight (a `guess` for parties of more than one) and the critical-hit draw on (bit 0 of +0x240C is
 clear in every wild battle seen, O38), plays turns with the player's move slot, and when either side faints writes the fighter's HP and PP
-back to its party entry; when the player runs away the battle ends the same way (Running, above). It refuses a faint
-while another member can fight (O44). The seed is the game's
+back to its party entry; when the player runs away the battle ends the same way (Running, above). When the player's
+fighter faints and another member can fight, it waits for a switch (`wild::waiting`); a switch on a turn
+(`Choice::Kind::Switch`) is played as in Switching, and a win's experience is shared among the members that fought. The seed is the game's
 only when pinned (O43). `tools/harness/battle_walk.py` records 24 walks into Route 201's grass and the first turn of
 the battle each starts; `tests/play_test.cpp` replays them through `apps::Game` with the same pins: **24 of 24 the
 same**, the steps, the battle, both battlers at the start and after the first turn, three of them speed ties.

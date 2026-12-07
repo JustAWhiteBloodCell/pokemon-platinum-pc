@@ -257,8 +257,10 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 	} else {
 		return fail(std::format("battle: move {} has effect {}, not measured", a.move, m.effect));
 	}
-	// After a move, two pairs from 0x0225B88F when it hit, one when it missed; what they decide is not known.
-	for (int i = 0; i < (a.hit ? 4 : 2); ++i) {
+	// After a move, two pairs from 0x0225B88F when it hit, one when it missed, one draw when it fainted the target
+	// (battle.md, Fainting); what they decide is not known.
+	const int after = target.hp == 0 ? 1 : a.hit ? 4 : 2;
+	for (int i = 0; i < after; ++i) {
 		state.rng.next();
 	}
 	turn.actions.push_back(a);
@@ -269,7 +271,7 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'S'};
-constexpr std::uint32_t kVersion = 6;
+constexpr std::uint32_t kVersion = 7;
 
 void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes) {
 	for (int i = 0; i < bytes; ++i) {
@@ -608,18 +610,41 @@ Result<Turn> run(BattleState &state, std::uint8_t enemySlot, const Data &data, T
 	if (!r) {
 		return std::unexpected(r.error());
 	}
+	next.rng.next();  // the turn's closing pair, one draw after a faint
 	if (!next.over) {
-		next.rng.next();  // the turn's closing pair
 		next.rng.next();
-		next.turns += 1;
 	}
+	next.turns += 1;
+	state = std::move(next);
+	return turn;
+}
+
+// The player's switch, after the enemy's choice (battle.md, Switching): the newcomer in, one pair, the enemy's move.
+Result<Turn> switched(BattleState &state, const Battler &newcomer, std::uint8_t enemySlot, const Data &data, Turn turn) {
+	BattleState next = state;
+	for (int i = 0; i < 4; ++i) {
+		next.rng.next();  // the turn's opening draws (0x0224C6D5)
+	}
+	next.battlers[0] = newcomer;
+	next.battlers[0].stages.fill(neutralStage);
+	next.rng.next();  // the newcomer's ability pass (0x0225B88F)
+	next.rng.next();
+	auto r = play(next, 1, enemySlot, data, turn);
+	if (!r) {
+		return std::unexpected(r.error());
+	}
+	next.rng.next();  // the turn's closing pair, one draw after a faint
+	if (!next.over) {
+		next.rng.next();
+	}
+	next.turns += 1;
 	state = std::move(next);
 	return turn;
 }
 
 }  // namespace
 
-Result<Gain> gain(Battler &winner, const Battler &foe, Kind kind, const Data &data, bool traded) {
+Result<Gain> gain(Battler &winner, const Battler &foe, Kind kind, const Data &data, bool traded, std::uint8_t share) {
 	if (winner.species == 0 || winner.species >= data.species.size() || foe.species == 0 ||
 	    foe.species >= data.species.size() || winner.species >= data.learnsets.size()) {
 		return fail(std::format("battle: no species record for {} or {}", winner.species, foe.species));
@@ -631,7 +656,7 @@ Result<Gain> gain(Battler &winner, const Battler &foe, Kind kind, const Data &da
 	const formats::ExperienceTable &table = data.growth[record.growthRate];
 	Battler next = winner;
 	Gain g;
-	g.experience = std::uint32_t{foes.experienceYield} * foe.level / 7;
+	g.experience = std::uint32_t{foes.experienceYield} * foe.level / 7 / std::max<std::uint32_t>(share, 1);
 	if (kind == Kind::Trainer) {
 		g.experience = g.experience * 3 / 2;
 	}
@@ -676,6 +701,18 @@ Result<Gain> gain(Battler &winner, const Battler &foe, Kind kind, const Data &da
 	return g;
 }
 
+Result<void> sendIn(BattleState &state, const Battler &newcomer) {
+	if (!state.over || state.ran || state.battlers[0].hp != 0 || state.battlers[1].hp == 0 || newcomer.hp == 0) {
+		return fail("battle: a Pokémon is sent in only after the player's fainted, to one able to fight");
+	}
+	state.battlers[0] = newcomer;
+	state.battlers[0].stages.fill(neutralStage);
+	state.over = false;
+	state.rng.next();  // its ability pass (0x0225B88F)
+	state.rng.next();
+	return {};
+}
+
 Result<std::uint8_t> chooseEnemy(BattleState &state, const Data &data) {
 	if (state.kind == Kind::Trainer) {
 		return chooseTrainer(state, data);
@@ -701,7 +738,10 @@ Result<Turn> step(BattleState &state, const TurnInput &input, const Data &data) 
 	if (input.run && state.kind == Kind::Trainer) {
 		return fail("battle: running from a trainer battle is not played");
 	}
-	if (!input.run && (input.playerSlot > 3 || !usable(state.battlers[0], input.playerSlot))) {
+	if (input.switchTo && (input.run || state.kind == Kind::Trainer || input.switchTo->hp == 0)) {
+		return fail("battle: a switch is played only alone, in a wild battle, to a Pokémon able to fight");
+	}
+	if (!input.run && !input.switchTo && (input.playerSlot > 3 || !usable(state.battlers[0], input.playerSlot))) {
 		return fail(std::format("battle: the player's slot {} has no move with PP", input.playerSlot));
 	}
 	for (const Battler &b : state.battlers) {
@@ -724,6 +764,9 @@ Result<Turn> step(BattleState &state, const TurnInput &input, const Data &data) 
 	}
 	if (input.run) {
 		return run(state, enemySlot, data, std::move(turn));
+	}
+	if (input.switchTo) {
+		return switched(state, *input.switchTo, enemySlot, data, std::move(turn));
 	}
 	std::array<std::uint8_t, 2> slot{input.playerSlot, enemySlot};
 	std::array<int, 2> priority{};
@@ -762,6 +805,11 @@ Result<Turn> step(BattleState &state, const TurnInput &input, const Data &data) 
 			return std::unexpected(r.error());
 		}
 		if (state.over) {
+			if (who == first) {
+				state.rng.next();  // the fainted side's action, not made
+			}
+			state.rng.next();  // the turn's end, one draw
+			state.turns += 1;
 			return turn;
 		}
 	}

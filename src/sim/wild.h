@@ -51,6 +51,7 @@ struct State {
 	std::optional<Outcome> last;  // how the last battle ended
 	std::uint16_t trainer = 0;    // the enemy trainer of the battle that is on, 0 in a wild battle
 	std::uint32_t trainerId = 0;  // the player's (saves.md), against which a Pokémon is the player's own or traded
+	std::uint8_t participants = 0;  // bit m: party member m has been out against the foe (battle.md, Switching)
 	bool operator==(const State &) const = default;
 };
 
@@ -74,17 +75,23 @@ struct TrainerStart {
 
 // The player's choice in a battle's menu.
 struct Choice {
-	enum class Kind : std::uint8_t { Move, Run };
+	enum class Kind : std::uint8_t { Move, Run, Switch };
 	Kind kind = Kind::Move;
 	std::uint8_t slot = 0;                    // the move's, for Move
+	std::uint8_t member = 0;                  // the party member to send in, for Switch
 	std::optional<std::uint8_t> enemySlot{};  // a test's force, as battle::TurnInput
 };
 
-// One turn of the battle. When a side faints or the player runs away the battle ends: the fighter's HP and PP go back to
-// its party entry, its stages are dropped, and `last` says how it ended. Refused: a fainted fighter
-// with another party member able to fight, or a trainer's with another Pokémon left (switching is not played, O44), and
-// whatever battle::step refuses. On an error the state is unchanged.
+// One turn of the battle, or a switch (battle.md, Switching): the fighter's HP and PP go back to its party entry and
+// the member comes in. When the player's fighter faints and another can fight, the battle waits (`waiting`) until a
+// Switch sends one in. When the foe faints, the player loses or runs away, the battle ends, the fighter's HP and PP go
+// back, and `last` says how; a win gives each member that took part and stands its share of experience
+// (battle::gain), in Turn::gains, the fighter's also in Turn::gain. Refused: anything but a Switch while waiting, a
+// trainer's Pokémon fainting with another left (its switching is not played, O44), and whatever battle::step
+// refuses. On an error the state is unchanged.
 [[nodiscard]] Result<battle::Turn> choose(State &state, const World &world, const Choice &choice);
+// The player's fighter fainted and the foe stands: the battle waits for a Switch.
+[[nodiscard]] bool waiting(const State &state);
 
 // Versioned and checksummed; refused whole if damaged or of another version.
 [[nodiscard]] std::vector<std::uint8_t> save(const State &state);

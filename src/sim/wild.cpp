@@ -25,8 +25,20 @@ std::optional<std::uint8_t> lead(const State &state) {
 	return std::nullopt;
 }
 
+// A party member as the battle holds it: its species' types and ability, stages neutral.
+Result<battle::Battler> fighterOf(const battle::Battler &member, const World &world) {
+	if (member.species == 0 || member.species >= world.battle.species.size()) {
+		return fail(std::format("wild: the party's species {} is not one of the ROM's", member.species));
+	}
+	battle::Battler b = member;
+	b.types = world.battle.species[b.species].types;
+	b.ability = battle::abilityOf(world.battle.species[b.species], b.personality);
+	b.stages.fill(battle::neutralStage);
+	return b;
+}
+
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'W', 'S'};
-constexpr std::uint32_t kVersion = 5;
+constexpr std::uint32_t kVersion = 6;
 
 void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes) {
 	for (int i = 0; i < bytes; ++i) {
@@ -149,19 +161,17 @@ Result<bool> arrive(State &state, const World &world, std::uint16_t zone, std::u
 	if (!enemy) {
 		return std::unexpected(enemy.error());
 	}
-	battle::Battler player = next.party[*fighter];
-	if (player.species == 0 || player.species >= world.battle.species.size()) {
-		return fail(std::format("wild: the party's species {} is not one of the ROM's", player.species));
+	auto player = fighterOf(next.party[*fighter], world);
+	if (!player) {
+		return std::unexpected(player.error());
 	}
-	player.types = world.battle.species[player.species].types;
-	player.ability = battle::abilityOf(world.battle.species[player.species], player.personality);
-	player.stages.fill(battle::neutralStage);
 	const std::uint32_t seed = next.battleSeed.value_or(next.field.state);
 	next.battleSeed.reset();
 	// Wild battles draw for critical hits (battle.md, A whole turn; O38).
-	next.battle = battle::begin(battle::Kind::Wild, player, *enemy, seed, true);
+	next.battle = battle::begin(battle::Kind::Wild, *player, *enemy, seed, true);
 	next.steps = 0;  // encounters.md, Encounter tiles
 	next.fighting = *fighter;
+	next.participants = static_cast<std::uint8_t>(1u << *fighter);
 	next.last.reset();
 	state = std::move(next);
 	return true;
@@ -190,19 +200,17 @@ Result<void> beginTrainer(State &state, const World &world, const TrainerStart &
 	if (!party) {
 		return std::unexpected(party.error());
 	}
-	battle::Battler player = state.party[*fighter];
-	if (player.species == 0 || player.species >= world.battle.species.size()) {
-		return fail(std::format("wild: the party's species {} is not one of the ROM's", player.species));
+	auto player = fighterOf(state.party[*fighter], world);
+	if (!player) {
+		return std::unexpected(player.error());
 	}
-	player.types = world.battle.species[player.species].types;
-	player.ability = battle::abilityOf(world.battle.species[player.species], player.personality);
-	player.stages.fill(battle::neutralStage);
 	State next = state;
 	const std::uint32_t seed = next.battleSeed.value_or(next.field.state);
 	next.battleSeed.reset();
-	next.battle = battle::begin(battle::Kind::Trainer, player, party->front(), seed, false);
+	next.battle = battle::begin(battle::Kind::Trainer, *player, party->front(), seed, false);
 	next.battle->aiFlags = trainer.aiFlags;
 	next.fighting = *fighter;
+	next.participants = static_cast<std::uint8_t>(1u << *fighter);
 	next.trainer = start.enemy1;
 	next.last.reset();
 	state = std::move(next);
@@ -213,13 +221,46 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 	if (!state.battle) {
 		return fail("wild: no battle is on");
 	}
-	battle::BattleState b = *state.battle;
-	auto turn = battle::step(b, battle::TurnInput{choice.slot, choice.enemySlot, choice.kind == Choice::Kind::Run},
-	                         world.battle);
+	State next = state;
+	battle::BattleState b = *next.battle;
+	std::optional<battle::Battler> newcomer;
+	if (choice.kind == Choice::Kind::Switch) {
+		if (choice.member >= next.party.size() || choice.member == next.fighting || next.party[choice.member].hp == 0) {
+			return fail(std::format("wild: party member {} cannot be sent in", choice.member));
+		}
+		auto in = fighterOf(next.party[choice.member], world);
+		if (!in) {
+			return std::unexpected(in.error());
+		}
+		newcomer = std::move(*in);
+	}
+	if (waiting(next)) {
+		if (!newcomer) {
+			return fail("wild: the fighter fainted: send another in first (running instead is not played, O44)");
+		}
+		if (auto r = battle::sendIn(b, *newcomer); !r) {
+			return std::unexpected(r.error());
+		}
+		next.fighting = choice.member;
+		next.participants = static_cast<std::uint8_t>(next.participants | 1u << choice.member);
+		next.battle = std::move(b);
+		state = std::move(next);
+		return battle::Turn{};
+	}
+	if (newcomer) {
+		battle::Battler &out = next.party[next.fighting];
+		out.hp = b.battlers[0].hp;
+		out.pp = b.battlers[0].pp;
+	}
+	auto turn = battle::step(
+		b, battle::TurnInput{choice.slot, choice.enemySlot, choice.kind == Choice::Kind::Run, newcomer}, world.battle);
 	if (!turn) {
 		return std::unexpected(turn.error());
 	}
-	State next = state;
+	if (newcomer) {
+		next.fighting = choice.member;
+		next.participants = static_cast<std::uint8_t>(next.participants | 1u << choice.member);
+	}
 	if (!b.over) {
 		next.battle = std::move(b);
 		state = std::move(next);
@@ -233,24 +274,45 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 		next.last = Outcome::Ran;
 	} else if (out.hp == 0) {
 		if (lead(next)) {
-			return fail("wild: the fighter fainted and another can fight; switching is not played (O44)");
+			next.battle = std::move(b);  // waiting for the player to send another in
+			state = std::move(next);
+			return turn;
 		}
 		next.last = Outcome::Lost;
 	} else {
 		if (next.trainer != 0 && world.battle.parties[next.trainer].size() > 1) {
-			return fail(std::format("wild: trainer {} has another Pokémon; switching is not played (O44)", next.trainer));
+			return fail(std::format("wild: trainer {} has another Pokémon; its switching is not played (O44)", next.trainer));
 		}
-		auto gained = battle::gain(entry, b.battlers[1], b.kind, world.battle, entry.trainerId != next.trainerId);
-		if (!gained) {
-			return std::unexpected(gained.error());
+		std::uint8_t share = 0;
+		for (std::size_t m = 0; m < next.party.size(); ++m) {
+			share = static_cast<std::uint8_t>(share + ((unsigned{next.participants} >> m & 1u) != 0 && next.party[m].hp > 0 ? 1 : 0));
 		}
-		turn->gain = std::move(*gained);
+		for (std::size_t m = 0; m < next.party.size(); ++m) {
+			battle::Battler &p = next.party[m];
+			if ((unsigned{next.participants} >> m & 1u) == 0 || p.hp == 0) {
+				continue;
+			}
+			auto gained = battle::gain(p, b.battlers[1], b.kind, world.battle, p.trainerId != next.trainerId, share);
+			if (!gained) {
+				return std::unexpected(gained.error());
+			}
+			if (m == next.fighting) {
+				turn->gain = *gained;
+			}
+			turn->gains.push_back({static_cast<std::uint8_t>(m), std::move(*gained)});
+		}
 		next.last = Outcome::Won;
 	}
 	next.battle.reset();
 	next.trainer = 0;
+	next.participants = 0;
 	state = std::move(next);
 	return turn;
+}
+
+bool waiting(const State &state) {
+	return state.battle && state.battle->over && !state.battle->ran && state.battle->battlers[0].hp == 0 &&
+	       state.battle->battlers[1].hp > 0;
 }
 
 std::vector<std::uint8_t> save(const State &s) {
@@ -275,6 +337,7 @@ std::vector<std::uint8_t> save(const State &s) {
 	put(out, s.last ? static_cast<std::uint8_t>(*s.last) : 0, 1);
 	put(out, s.trainer, 2);
 	put(out, s.trainerId, 4);
+	put(out, s.participants, 1);
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -323,6 +386,7 @@ Result<State> load(std::span<const std::uint8_t> bytes) {
 	const auto last = r.get(1);
 	s.trainer = static_cast<std::uint16_t>(r.get(2));
 	s.trainerId = static_cast<std::uint32_t>(r.get(4));
+	s.participants = static_cast<std::uint8_t>(r.get(1));
 	if (r.cut || r.at != r.in.size()) {
 		return fail("the wild state is cut off or too long");
 	}

@@ -551,12 +551,15 @@ void saveAndLoad() {
 
 // PT_BATTLE_TURNS: lines from battle_turns.py. "case NAME KIND FLAGS CRITS SEED FORCED ACTION", two "battler" lines,
 // then one "turn" line per turn the game played: the generator and both battlers after it, and who moved first (2: the
-// player ran away). ACTION is "move" (slot 0) or "run".
+// player ran away). ACTION is "move" (slot 0), "run", "turn1" (a switch to the "member" line's Pokémon on the first turn,
+// then slot 0) or "faint" (slot 0, and the member sent in after the player's faints, before the next turn's line).
 struct Recorded {
 	std::string name;
 	BattleState start;
 	std::optional<std::uint8_t> forced;
 	bool run = false;
+	std::string action;
+	std::optional<Battler> member;
 	struct After {
 		std::uint32_t rng;
 		std::array<Battler, 2> battlers;
@@ -604,6 +607,7 @@ std::vector<Recorded> readTurns(const char *path) {
 			unsigned flags = 0, crits = 0, seed = 0;
 			in >> r.name >> kind >> std::hex >> flags >> std::dec >> crits >> std::hex >> seed >> std::dec >> forced >> action;
 			r.run = action == "run";
+			r.action = action;
 			r.start.kind = kind == "trainer" ? Kind::Trainer : Kind::Wild;
 			r.start.aiFlags = flags;
 			r.start.criticals = crits != 0;
@@ -611,6 +615,10 @@ std::vector<Recorded> readTurns(const char *path) {
 			if (forced != "-")
 				r.forced = std::uint8_t(std::stoi(forced));
 			out.push_back(r);
+		} else if (word == "member" && !out.empty()) {
+			Battler m;
+			PT_CHECK(readBattler(in, m));
+			out.back().member = m;
 		} else if (word == "battler" && !out.empty()) {
 			int i = 0;
 			in >> i;
@@ -638,12 +646,21 @@ void gamesTurns() {
 	if (!d)
 		return;
 	std::size_t played = 0, same = 0, refused = 0, criticals = 0, misses = 0, faints = 0, forcedAway = 0, runs = 0,
-	            escapes = 0;
+	            escapes = 0, switches = 0, sentIn = 0;
 	for (const Recorded &r : readTurns(turnsPath)) {
 		BattleState s = r.start;
 		for (std::size_t k = 0; k < r.turns.size(); ++k) {
 			const auto &want = r.turns[k];
-			auto t = step(s, {.playerSlot = 0, .enemySlot = r.forced, .run = r.run}, *d);
+			std::optional<Battler> switchTo;
+			if (r.action == "turn1" && k == 0)
+				switchTo = r.member;
+			auto t = step(s, {.playerSlot = 0, .enemySlot = r.forced, .run = r.run, .switchTo = switchTo}, *d);
+			switches += switchTo.has_value();
+			faints += t && s.over && !s.ran;
+			if (t && r.action == "faint" && r.member && s.over && s.battlers[0].hp == 0 && s.battlers[1].hp > 0) {
+				PT_CHECK(sendIn(s, *r.member).has_value());
+				++sentIn;
+			}
 			++played;
 			if (!t) {
 				++refused;
@@ -654,11 +671,10 @@ void gamesTurns() {
 				criticals += a.critical;
 				misses += !a.hit;
 			}
-			faints += s.over && !s.ran;
 			runs += r.run;
 			escapes += s.ran;
 			forcedAway += r.forced && *r.forced != t->enemyChoice;
-			// After a faint the game's draws are not known, so the generator is compared only on full turns.
+			// A battle that ends in a faint is compared without the generator (battle.md, Fainting).
 			const int first = s.ran ? 2 : t->actions.empty() ? -1 : t->actions.front().battler;
 			const bool ok = s.battlers == want.battlers && ((s.over && !s.ran) || s.rng.state == want.rng) &&
 			                first == want.first;
@@ -673,8 +689,9 @@ void gamesTurns() {
 	}
 	PT_CHECK(played > 0 && same == played);
 	std::printf("battle_test: the game's turns: %zu played, %zu the same, %zu refused; among them %zu critical hits, %zu "
-	            "misses, %zu faints, %zu forced against the AI's choice, %zu runs, %zu escapes\n",
-	            played, same, refused, criticals, misses, faints, forcedAway, runs, escapes);
+	            "misses, %zu faints, %zu forced against the AI's choice, %zu runs, %zu escapes, %zu switches, %zu sent in "
+	            "after a faint\n",
+	            played, same, refused, criticals, misses, faints, forcedAway, runs, escapes, switches, sentIn);
 }
 
 void gamesWild() {

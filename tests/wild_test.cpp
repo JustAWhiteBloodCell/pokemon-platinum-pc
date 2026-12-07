@@ -187,24 +187,59 @@ void turnsAndReturn() {
 	PT_CHECK(s.party[0].pp[0] == 30 - turns && s.party[0].hp <= 60 && s.party[0].stages == before.party[0].stages);
 	PT_CHECK(!wild::choose(s, w, {}));  // no battle on
 
-	// A weak fighter loses: alone, the battle ends lost with its HP at 0; with another able to fight, the switch is
-	// refused and nothing changes.
+	// A weak fighter loses: alone, the battle ends lost with its HP at 0.
 	wild::State weak = walker(seedWhere(true));
 	weak.party = {member(1, 1)};
 	PT_CHECK(wild::arrive(weak, w, 0, grass, 12));
 	fight(weak, w);
 	PT_CHECK(!weak.battle && weak.last == wild::Outcome::Lost && weak.party[0].hp == 0);
+
+	// With another able to fight, the battle waits for a switch: a move, a switch to the fainted one or to nobody is
+	// refused; the newcomer then wins, and the experience goes to it alone, the fainted one having none.
 	wild::State two = walker(seedWhere(true));
 	two.party = {member(1, 1), member(200, 60)};
 	PT_CHECK(wild::arrive(two, w, 0, grass, 12));
-	for (int i = 0; i < 10 && two.battle; ++i) {
-		const wild::State was = two;
-		if (!wild::choose(two, w, {})) {
-			PT_CHECK(two == was && two.battle);
+	for (int i = 0; i < 10 && !wild::waiting(two); ++i)
+		PT_CHECK(wild::choose(two, w, {}));
+	PT_CHECK(wild::waiting(two) && two.party[0].hp == 0);
+	const wild::State waited = two;
+	PT_CHECK(!wild::choose(two, w, {}) && two == waited);
+	PT_CHECK(!wild::choose(two, w, {.kind = wild::Choice::Kind::Run}) && two == waited);
+	PT_CHECK(!wild::choose(two, w, {.kind = wild::Choice::Kind::Switch, .member = 0}) && two == waited);
+	PT_CHECK(!wild::choose(two, w, {.kind = wild::Choice::Kind::Switch, .member = 2}) && two == waited);
+	auto sent = wild::choose(two, w, {.kind = wild::Choice::Kind::Switch, .member = 1});
+	const Battler &in = two.battle->battlers[0];
+	PT_CHECK(sent && !wild::waiting(two) && two.fighting == 1 && in.species == two.party[1].species && in.hp == two.party[1].hp && in.pp == two.party[1].pp);
+	Lcg pass{waited.battle->rng.state};
+	pass.next();
+	pass.next();
+	PT_CHECK(two.battle && two.battle->rng.state == pass.state);  // the newcomer's ability pass draws a pair
+	auto twoBack = wild::load(wild::save(two));
+	PT_CHECK(twoBack && *twoBack == two);
+	const std::uint32_t twoExp = two.party[1].experience;
+	fight(two, w);
+	PT_CHECK(!two.battle && two.last == wild::Outcome::Won && two.party[0].experience == waited.party[0].experience);
+	PT_CHECK(two.party[1].experience == twoExp + 50u * before.battle->battlers[1].level / 7);
+
+	// A switch as the turn's action: both members fought, so the win's experience is split between them.
+	wild::State pair = walker(seedWhere(true));
+	pair.party = {member(200, 60), member(200, 60)};
+	PT_CHECK(wild::arrive(pair, w, 0, grass, 12));
+	const std::uint32_t foeLevel = pair.battle->battlers[1].level;
+	auto swapped = wild::choose(pair, w, {.kind = wild::Choice::Kind::Switch, .member = 1});
+	PT_CHECK(swapped && pair.battle && pair.fighting == 1 && pair.participants == 3);
+	PT_CHECK(!wild::choose(pair, w, {.kind = wild::Choice::Kind::Switch, .member = 1}));  // already out
+	std::vector<battle::Turn::MemberGain> gains;
+	for (int i = 0; i < 20 && pair.battle; ++i) {
+		auto t = wild::choose(pair, w, {});
+		PT_CHECK(t.has_value());
+		if (!t)
 			break;
-		}
+		gains = t->gains;
 	}
-	PT_CHECK(two.battle.has_value());
+	PT_CHECK(!pair.battle && pair.last == wild::Outcome::Won && gains.size() == 2);
+	const std::uint32_t half = 50u * foeLevel / 7 / 2;
+	PT_CHECK(pair.party[0].experience == half && pair.party[1].experience == half);
 }
 
 void trainers() {
