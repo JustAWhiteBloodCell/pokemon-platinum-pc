@@ -240,7 +240,7 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 		if (next.trainer != 0 && world.battle.parties[next.trainer].size() > 1) {
 			return fail(std::format("wild: trainer {} has another Pokémon; switching is not played (O44)", next.trainer));
 		}
-		auto gained = battle::gain(entry, b.battlers[1], b.kind, world.battle);
+		auto gained = battle::gain(entry, b.battlers[1], b.kind, world.battle, entry.trainerId != next.trainerId);
 		if (!gained) {
 			return std::unexpected(gained.error());
 		}

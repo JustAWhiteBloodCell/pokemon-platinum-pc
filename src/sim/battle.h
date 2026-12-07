@@ -135,10 +135,10 @@ inline constexpr std::uint32_t classGendersAddress = 0x020F0714;
 [[nodiscard]] Result<Turn> step(BattleState &state, const TurnInput &input, const Data &data);
 
 // Experience, effort values and level-ups for the side that beat `foe` (battle.md, Experience): the foe's yield ×
-// its level / 7, then × 3 / 2 in a trainer battle; the foe's effort yield while the total stays within 510; for each
+// its level / 7, then × 3 / 2 in a trainer battle and × 3 / 2 again when `traded`; the foe's effort yield while the total stays within 510; for each
 // level reached, stats again from base stats, IVs, effort values and nature, HP up by as much as its maximum, and the
 // moves learnt at that level into empty slots. Refused: a species or growth rate the data does not have.
-[[nodiscard]] Result<Gain> gain(Battler &winner, const Battler &foe, Kind kind, const Data &data);
+[[nodiscard]] Result<Gain> gain(Battler &winner, const Battler &foe, Kind kind, const Data &data, bool traded = false);
 
 // The damage formula (battle.md, "Damage"), stages applied to the stats first. `random` is 85-100.
 [[nodiscard]] Result<std::uint16_t> damage(const Battler &attacker, const Battler &defender,

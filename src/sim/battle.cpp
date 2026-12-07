@@ -619,7 +619,7 @@ Result<Turn> run(BattleState &state, std::uint8_t enemySlot, const Data &data, T
 
 }  // namespace
 
-Result<Gain> gain(Battler &winner, const Battler &foe, Kind kind, const Data &data) {
+Result<Gain> gain(Battler &winner, const Battler &foe, Kind kind, const Data &data, bool traded) {
 	if (winner.species == 0 || winner.species >= data.species.size() || foe.species == 0 ||
 	    foe.species >= data.species.size() || winner.species >= data.learnsets.size()) {
 		return fail(std::format("battle: no species record for {} or {}", winner.species, foe.species));
@@ -633,6 +633,9 @@ Result<Gain> gain(Battler &winner, const Battler &foe, Kind kind, const Data &da
 	Gain g;
 	g.experience = std::uint32_t{foes.experienceYield} * foe.level / 7;
 	if (kind == Kind::Trainer) {
+		g.experience = g.experience * 3 / 2;
+	}
+	if (traded) {
 		g.experience = g.experience * 3 / 2;
 	}
 	next.experience = std::min(next.experience + g.experience, table[100]);

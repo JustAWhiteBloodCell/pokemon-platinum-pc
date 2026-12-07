@@ -387,6 +387,9 @@ void experience() {
 	Battler t = me;
 	g = gain(t, foe, Kind::Trainer, d);
 	PT_CHECK(g && g->experience == 40 && t.experience == 104);  // 27 × 3 / 2, not 65 × 3 × 1.5 / 7 = 41
+	Battler traded = me;
+	g = gain(traded, foe, Kind::Trainer, d, true);
+	PT_CHECK(g && g->experience == 60);  // traded: 40 × 3 / 2
 	// Up two levels: stats again at 6, HP up by the maximum's rise, 10 learnt at 5, 43 and 45 at 7 not reached.
 	Battler up = me;
 	up.hp = 7;
@@ -444,6 +447,7 @@ void gamesExperience() {
 	struct Case {
 		Battler before, foe;
 		Kind kind;
+		bool traded;
 		std::uint32_t experience;
 		std::uint8_t level;
 		std::array<std::uint16_t, 6> stats;  // HP, attack, defence, speed, special attack, special defence
@@ -453,21 +457,24 @@ void gamesExperience() {
 	};
 	const std::array<std::uint8_t, 6> speed1{0, 0, 0, 1, 0, 0}, speed2{0, 0, 0, 2, 0, 0}, many{100, 101, 102, 200, 104, 105};
 	const std::vector<Case> cases{
-		{turtwig(204, 6, speed1), foe(396, 3), Kind::Wild, 228, 6, {23, 14, 13, 9, 11, 13}, speed2, 23, 23, 0},
-		{turtwig(204, 6, speed1), foe(396, 5), Kind::Wild, 244, 7, {25, 16, 14, 9, 12, 14}, speed2, 23, 25, 0},
-		{turtwig(204, 6, speed1), foe(396, 10), Kind::Wild, 284, 7, {25, 16, 14, 9, 12, 14}, speed2, 10, 12, 0},
-		{turtwig(200, 6, speed1), foe(396, 40), Kind::Wild, 520, 9, {30, 19, 17, 10, 14, 17}, speed2, 23, 30, 71},
-		{turtwig(204, 6, many), foe(396, 10), Kind::Wild, 284, 7, {27, 18, 16, 12, 14, 16}, many, 23, 27, 0},
-		{turtwig(135, 5, {}), foe(390, 5), Kind::Trainer, 204, 6, {23, 14, 13, 9, 11, 13}, speed1, 21, 23, 0},
-		{turtwig(135, 5, {}), foe(390, 3), Kind::Trainer, 175, 5, {21, 13, 11, 8, 10, 11}, speed1, 21, 21, 0},
-		{turtwig(135, 5, {}), foe(390, 6), Kind::Trainer, 217, 6, {23, 14, 13, 9, 11, 13}, speed1, 21, 23, 0},
+		{turtwig(204, 6, speed1), foe(396, 3), Kind::Wild, false, 228, 6, {23, 14, 13, 9, 11, 13}, speed2, 23, 23, 0},
+		{turtwig(204, 6, speed1), foe(396, 5), Kind::Wild, false, 244, 7, {25, 16, 14, 9, 12, 14}, speed2, 23, 25, 0},
+		{turtwig(204, 6, speed1), foe(396, 10), Kind::Wild, false, 284, 7, {25, 16, 14, 9, 12, 14}, speed2, 10, 12, 0},
+		{turtwig(200, 6, speed1), foe(396, 40), Kind::Wild, false, 520, 9, {30, 19, 17, 10, 14, 17}, speed2, 23, 30, 71},
+		{turtwig(204, 6, many), foe(396, 10), Kind::Wild, false, 284, 7, {27, 18, 16, 12, 14, 16}, many, 23, 27, 0},
+		{turtwig(135, 5, {}), foe(390, 5), Kind::Trainer, false, 204, 6, {23, 14, 13, 9, 11, 13}, speed1, 21, 23, 0},
+		{turtwig(135, 5, {}), foe(390, 3), Kind::Trainer, false, 175, 5, {21, 13, 11, 8, 10, 11}, speed1, 21, 21, 0},
+		{turtwig(135, 5, {}), foe(390, 6), Kind::Trainer, false, 217, 6, {23, 14, 13, 9, 11, 13}, speed1, 21, 23, 0},
+		{turtwig(204, 6, speed1), foe(396, 3), Kind::Wild, true, 240, 7, {25, 16, 14, 9, 12, 14}, speed2, 23, 25, 0},
+		{turtwig(204, 6, speed1), foe(396, 5), Kind::Wild, true, 264, 7, {25, 16, 14, 9, 12, 14}, speed2, 23, 25, 0},
+		{turtwig(135, 5, {}), foe(390, 3), Kind::Trainer, true, 195, 6, {23, 14, 13, 9, 11, 13}, speed1, 21, 23, 0},
 	};
 	int same = 0;
 	for (const Case &c : cases) {
 		Battler b = c.before;
 		b.maxHp = static_cast<std::uint16_t>(c.level == b.level ? c.stats[0] : (c.before.level == 5 ? 21 : 23));
 		b.hp = c.hpBefore;
-		auto g = gain(b, c.foe, c.kind, *d);
+		auto g = gain(b, c.foe, c.kind, *d, c.traded);
 		const bool ok = g && b.experience == c.experience && b.level == c.level && b.effort == c.effort &&
 		                (b.level == c.before.level ||
 		                 (b.maxHp == c.stats[0] && b.attack == c.stats[1] && b.defence == c.stats[2] &&
