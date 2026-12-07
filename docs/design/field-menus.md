@@ -46,6 +46,20 @@ are the style's colours 1 and 2. The letters' font (font 1 in the game, `likely`
 box's font 0) and the text's place in the window are not compared. The board slides in and out over 3 frames each,
 layer 3 scrolled by 16 pixels a frame (`likely`, not drawn).
 
+## In play
+
+`apps::FieldMenus` gives `pt_play` the menus to draw over the field (`PlayDrawing::at`'s overlays, in the DS screen's
+pixels, drawn after the message box, their clear pixels showing the field):
+
+- while `ScriptState::choice` is set, the YES/NO menu with its cursor at (192, 96); the scripts move the cursor and
+  take the answer from A, B, up and down;
+- while `ScriptState::board` is set and a message is shown, the board with the message's page in the message box's
+  place, and no message box. The board's open and closed requests are not drawn apart: it shows from 54 to 56's
+  removal whenever a message is up, with no slide.
+
+Each picture is made again only when what it shows changes. `field_menu_test` draws both over Route 201 on a software
+device with PlayDrawing and finds every opaque pixel of each picture in its place (0 differ). Not seen in a window.
+
 ## Not done
 
-In play neither is drawn yet (O46, O50). The field menu on X and the party screen (O49) are not started.
+No sound for the YES/NO menu: play plays none (O50). The field menu on X and the party screen (O49) are not started.

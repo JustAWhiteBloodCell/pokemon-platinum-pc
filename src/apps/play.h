@@ -236,9 +236,16 @@ public:
 	PlayDrawing &operator=(const PlayDrawing &) = delete;
 	~PlayDrawing();
 
-	// The state's picture with the player, the state's people and the message box. It views this object until the
-	// next call.
-	[[nodiscard]] rom::Result<render::Scene> at(const sim::FieldState &state, float aspect, const MessageBox &box = {});
+	// A picture drawn over the field, after the message box: its top left and size in the DS screen's pixels, and its
+	// texture, which the caller keeps until the picture that draws it has ended. Clear pixels show the field.
+	struct Overlay {
+		std::array<float, 2> at{}, size{};
+		const render::Texture *texture = nullptr;
+	};
+	// The state's picture with the player, the state's people, the message box and the overlays in order. It views this
+	// object until the next call.
+	[[nodiscard]] rom::Result<render::Scene> at(const sim::FieldState &state, float aspect, const MessageBox &box = {},
+												std::span<const Overlay> overlays = {});
 
 	std::size_t triangles() const { return zoneIndices_ / 3; }
 	std::size_t loads() const { return loads_; }
@@ -301,6 +308,8 @@ private:
 	rom::Result<render::Scene> scene(const sim::FieldState &state, float aspect);
 	// Adds the box over the scene, in screen space through the inverse of the scene's view.
 	rom::Result<void> drawBox(const MessageBox &box, render::Scene &scene);
+	rom::Result<void> drawQuad(render::Scene &scene, float x0, float y0, float width, float height,
+							   const render::Texture *texture);
 	// The worker's result, if it is done or `wait`; none if no work is under way.
 	rom::Result<std::optional<Prepared>> collect(bool wait);
 	// Uploads textures of `prepared` until the clock passes `until` (or all, with none); true when all are up.

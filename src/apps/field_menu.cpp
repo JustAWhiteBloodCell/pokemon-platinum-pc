@@ -3,10 +3,21 @@
 #include <algorithm>
 #include <optional>
 #include <string>
+#include <utility>
 
 namespace pt::apps {
 
 namespace {
+
+std::vector<std::uint16_t> charactersOf(const formats::Message &message) {
+	std::vector<std::uint16_t> out;
+	for (const formats::Token &t : message.tokens) {
+		if (t.kind == formats::Token::Kind::Character) {
+			out.push_back(t.code);
+		}
+	}
+	return out;
+}
 
 using rom::Error;
 using rom::Result;
@@ -191,6 +202,113 @@ render::Picture yesNoPicture(const MenuArt &art, const formats::Font &font, cons
 	write(out, font, art, no, 8 + 8, 8 + 16);
 	write(out, font, art, {kMenuCursor}, 8, 8 + 16 * std::int64_t{cursor > 0});
 	return out;
+}
+
+rom::Result<FieldMenus> FieldMenus::create(const fs::Tree &tree) {
+	auto fonts = tree.archive("graphic/pl_font.narc");
+	auto fontFile = fonts ? fonts->member(0) : std::unexpected(fonts.error());
+	auto font = fontFile ? formats::readFont(*fontFile) : std::unexpected(fontFile.error());
+	auto menu = font ? readMenuArt(tree) : std::unexpected(font.error());
+	auto board = menu ? readBoardArt(tree) : std::unexpected(menu.error());
+	auto text = board ? readMessageArt(tree) : std::unexpected(board.error());
+	auto banks = text ? tree.archive("msgdata/pl_msg.narc") : std::unexpected(text.error());
+	auto bankFile = banks ? banks->member(kYesNoBank) : std::unexpected(banks.error());
+	auto bank = bankFile ? formats::readBank(*bankFile, font->glyphs.size()) : std::unexpected(bankFile.error());
+	if (!bank) {
+		return std::unexpected(rom::Error{"the field's menus: " + bank.error().message});
+	}
+	if (bank->size() <= kNoEntry) {
+		return std::unexpected(rom::Error{"the field's menus: bank " + std::to_string(kYesNoBank) + " has no YES/NO words"});
+	}
+	return FieldMenus(tree, std::move(*font), std::move(*menu), std::move(*board), std::move(*text),
+					  charactersOf((*bank)[kYesEntry]), charactersOf((*bank)[kNoEntry]));
+}
+
+bool FieldMenus::boardShown(const script::ScriptState &scripts, const MessageBox &box) {
+	return scripts.board.has_value() && box.shown.has_value();
+}
+
+rom::Result<render::Picture> FieldMenus::boardOf(const script::Board &board, const MessageBox &box) {
+	const script::Message &m = *box.shown;
+	auto banks = tree_->archive("msgdata/pl_msg.narc");
+	auto file = banks ? banks->member(m.bank) : std::unexpected(banks.error());
+	auto bank = file ? formats::readBank(*file, font_.glyphs.size()) : std::unexpected(file.error());
+	if (!bank || m.index >= bank->size()) {
+		return std::unexpected(rom::Error{"the board's message " + std::to_string(m.index) + " of bank " +
+										  std::to_string(m.bank) + ": " + (bank ? "past the bank" : bank.error().message)});
+	}
+	const render::Picture text = messagePicture((*bank)[m.index], box.page, font_, text_, box.buffers);
+	std::optional<formats::g2d::Tiles> picture;
+	if (board.style < 2) {
+		auto tiles = readBoardPicture(*tree_, board.style, board.picture);
+		if (!tiles) {
+			return std::unexpected(tiles.error());
+		}
+		picture = std::move(*tiles);
+	}
+	return boardPicture(board_, picture ? &*picture : nullptr, board.style, text, text_);
+}
+
+rom::Result<void> FieldMenus::keep(render::Renderer &renderer, std::shared_ptr<const render::Texture> &texture,
+								   const render::Picture &picture) {
+	auto made = renderer.makeTexture(picture, {render::Filter::Nearest, true});
+	if (!made) {
+		return std::unexpected(rom::Error{"a field menu's picture: " + made.error().message});
+	}
+	if (texture) {
+		leaving_.push_back(std::move(texture));
+	}
+	texture = std::make_shared<const render::Texture>(std::move(*made));
+	return {};
+}
+
+rom::Result<std::span<const PlayDrawing::Overlay>> FieldMenus::overlays(render::Renderer &renderer,
+																		const script::ScriptState &scripts,
+																		const MessageBox &box) {
+	overlays_.clear();
+	if (boardShown(scripts, box)) {
+		// The request and its frames do not change the picture.
+		script::Board key = *scripts.board;
+		key.request = 0;
+		key.frames = 0;
+		if (!boardDrawn_ || boardDrawn_->first != key || boardDrawn_->second != box || !boardTexture_) {
+			auto picture = boardOf(key, box);
+			if (!picture) {
+				return std::unexpected(picture.error());
+			}
+			if (auto kept = keep(renderer, boardTexture_, *picture); !kept) {
+				return std::unexpected(kept.error());
+			}
+			boardDrawn_ = {key, box};
+		}
+		overlays_.push_back({{static_cast<float>(kMessageBoxAt[0]), static_cast<float>(kMessageBoxAt[1])},
+							 {static_cast<float>(kMessageBox.width), static_cast<float>(kMessageBox.height)},
+							 boardTexture_.get()});
+	}
+	if (scripts.choice) {
+		if (yesNoDrawn_ != scripts.choice || !yesNo_) {
+			if (auto kept = keep(renderer, yesNo_, yesNoPicture(menu_, font_, yes_, no_, *scripts.choice)); !kept) {
+				return std::unexpected(kept.error());
+			}
+			yesNoDrawn_ = scripts.choice;
+		}
+		overlays_.push_back({{static_cast<float>(kYesNoAt[0]), static_cast<float>(kYesNoAt[1])}, {64, 48}, yesNo_.get()});
+	}
+	return std::span<const PlayDrawing::Overlay>(overlays_);
+}
+
+void FieldMenus::pictureEnded() {
+	gone_ = std::exchange(leaving_, {});
+}
+
+void FieldMenus::forget() {
+	yesNo_.reset();
+	boardTexture_.reset();
+	yesNoDrawn_.reset();
+	boardDrawn_.reset();
+	leaving_.clear();
+	gone_.clear();
+	overlays_.clear();
 }
 
 }  // namespace pt::apps

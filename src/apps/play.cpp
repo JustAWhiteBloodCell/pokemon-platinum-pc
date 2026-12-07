@@ -342,9 +342,15 @@ rom::Result<void> PlayDrawing::drawBox(const MessageBox &box, render::Scene &sce
 		boxTexture_ = std::make_shared<const render::Texture>(std::move(*texture));
 		boxDrawn_ = box;
 	}
+	return drawQuad(scene, static_cast<float>(kMessageBoxAt[0]), static_cast<float>(kMessageBoxAt[1]),
+					static_cast<float>(kMessageBox.width), static_cast<float>(kMessageBox.height), boxTexture_.get());
+}
+
+rom::Result<void> PlayDrawing::drawQuad(render::Scene &scene, float x0, float y0, float width, float height,
+										const render::Texture *texture) {
 	const auto undo = inverse(scene.main.transform);
 	if (!undo) {
-		return std::unexpected(Error{"the message box: the field's view has no inverse"});
+		return std::unexpected(Error{"a picture over the field: the field's view has no inverse"});
 	}
 	// From the DS screen's pixels to clip space (y down, nearest depth), then back through the view.
 	const auto place = [&](float px, float py) {
@@ -357,8 +363,7 @@ rom::Result<void> PlayDrawing::drawBox(const MessageBox &box, render::Scene &sce
 		}
 		return std::array<float, 3>{p[0] / p[3], p[1] / p[3], p[2] / p[3]};
 	};
-	const float x0 = static_cast<float>(kMessageBoxAt[0]), y0 = static_cast<float>(kMessageBoxAt[1]);
-	const float x1 = x0 + static_cast<float>(kMessageBox.width), y1 = y0 + static_cast<float>(kMessageBox.height);
+	const float x1 = x0 + width, y1 = y0 + height;
 	const auto base = static_cast<std::uint32_t>(vertices_.size());
 	const auto first = static_cast<std::uint32_t>(indices_.size());
 	vertices_.push_back({place(x0, y0), {255, 255, 255, 255}, {0, 0}});
@@ -368,7 +373,7 @@ rom::Result<void> PlayDrawing::drawBox(const MessageBox &box, render::Scene &sce
 	for (const std::uint32_t i : {0u, 1u, 2u, 0u, 2u, 3u}) {
 		indices_.push_back(base + i);
 	}
-	batches_.push_back({first, 6, {boxTexture_.get(), render::Blend::Mix}});  // the frame's colour 0 shows the field
+	batches_.push_back({first, 6, {texture, render::Blend::Mix}});  // clear pixels show the field
 	scene.vertices = vertices_;
 	scene.indices = indices_;
 	scene.main.batches = batches_;
@@ -1132,12 +1137,18 @@ rom::Result<std::optional<std::tuple<std::uint16_t, std::uint16_t, std::array<fl
 	return best;
 }
 
-rom::Result<render::Scene> PlayDrawing::at(const sim::FieldState &state, float aspect, const MessageBox &box) {
+rom::Result<render::Scene> PlayDrawing::at(const sim::FieldState &state, float aspect, const MessageBox &box,
+										   std::span<const Overlay> overlays) {
 	const auto began = std::chrono::steady_clock::now();
 	auto made = scene(state, aspect);
 	if (made) {
 		if (auto drawn = drawBox(box, *made); !drawn) {
 			return std::unexpected(drawn.error());
+		}
+		for (const Overlay &o : overlays) {
+			if (auto drawn = drawQuad(*made, o.at[0], o.at[1], o.size[0], o.size[1], o.texture); !drawn) {
+				return std::unexpected(drawn.error());
+			}
 		}
 	}
 	if (calls_++ > 0) {

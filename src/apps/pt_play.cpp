@@ -48,6 +48,7 @@
 #include <vector>
 
 #include "apps/battle_screen.h"
+#include "apps/field_menu.h"
 #include "apps/play.h"
 #include "input/controls.h"
 #include "input/field_input.h"
@@ -391,8 +392,13 @@ int main(int argc, char **argv) {
 		return fail(battle.error().message);
 	}
 	battle->setDrain(hpDrain, drainMs * 1'000'000);
+	auto menus = apps::FieldMenus::create(tree);
+	if (!menus) {
+		return fail(menus.error().message);
+	}
 	const auto makeDrawing = [&]() -> rom::Result<void> {
 		battle->forget();
+		menus->forget();
 		drawing.reset();
 		renderer.reset();
 		auto made = render::Renderer::create((*window)->device(), settings);
@@ -411,6 +417,16 @@ int main(int argc, char **argv) {
 		return fail(made.error().message);
 	}
 
+	// The field with the scripts' menus over it; the board takes the message box's place.
+	const auto fieldScene = [&]() -> rom::Result<render::Scene> {
+		const apps::Game &g = **game;
+		auto overlays = menus->overlays(*renderer, g.scripts(), g.box());
+		if (!overlays) {
+			return std::unexpected(overlays.error());
+		}
+		return drawing->at(g.state(), kAspect, apps::FieldMenus::boardShown(g.scripts(), g.box()) ? apps::MessageBox{} : g.box(),
+						   *overlays);
+	};
 	platform::Pacer pacer(platform::Window::now(), speed);
 	std::vector<std::uint8_t> saved = (*game)->save();
 	auto files = seen((*game)->rules());
@@ -492,7 +508,7 @@ int main(int argc, char **argv) {
 				broken = true;
 				break;
 			}
-			auto scene = battle->active(**game) ? battle->scene(*renderer, platform::Window::now()) : drawing->at((*game)->state(), kAspect, (*game)->box());
+			auto scene = battle->active(**game) ? battle->scene(*renderer, platform::Window::now()) : fieldScene();
 			if (!scene) {
 				return fail(scene.error().message);
 			}
@@ -508,7 +524,7 @@ int main(int argc, char **argv) {
 		}
 		if (due == 0) {
 			// Nothing stepped: the picture still shows where the player is, as after a reload.
-			auto scene = battle->active(**game) ? battle->scene(*renderer, platform::Window::now()) : drawing->at((*game)->state(), kAspect, (*game)->box());
+			auto scene = battle->active(**game) ? battle->scene(*renderer, platform::Window::now()) : fieldScene();
 			if (!scene) {
 				return fail(scene.error().message);
 			}
@@ -524,6 +540,7 @@ int main(int argc, char **argv) {
 		}
 		drawing->pictureEnded();
 		battle->pictureEnded();
+		menus->pictureEnded();
 		const sim::FieldState &s = (*game)->state();
 		(*window)->setTitle("pokemon-platinum-pc  zone " + std::to_string(s.zone) + "  " + std::to_string(s.x) + "," +
 							std::to_string(s.z) + "  " + std::to_string(pacer.speed()) + "x  " +

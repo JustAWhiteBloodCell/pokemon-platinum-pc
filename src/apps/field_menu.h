@@ -2,13 +2,19 @@
 
 #include <array>
 #include <cstdint>
+#include <map>
+#include <memory>
+#include <optional>
+#include <span>
 #include <vector>
 
 #include "apps/play.h"
 #include "formats/g2d.h"
 #include "formats/text.h"
 #include "fs/tree.h"
+#include "render/renderer.h"
 #include "render/types.h"
+#include "script/state.h"
 
 // The field's menus as play draws them over the field (docs/design/field-menus.md): the YES/NO menu of command 62 and
 // the signboard of commands 54-57. Pictures only; what they do is the scripts' (script::ScriptState).
@@ -55,5 +61,43 @@ struct BoardArt {
 // into the board's window and drawn in the style's colours 1 and 2.
 [[nodiscard]] render::Picture boardPicture(const BoardArt &art, const formats::g2d::Tiles *picture, std::uint8_t style,
 										   const render::Picture &text, const MessageArt &textArt);
+
+// The menus over play's field (field-menus.md, In play): the YES/NO menu while the scripts wait for its answer, and the
+// signboard in the message box's place while one is built and a message is shown. Reads the scripts; never changes
+// them.
+class FieldMenus {
+public:
+	[[nodiscard]] static rom::Result<FieldMenus> create(const fs::Tree &tree);
+	// Whether the board takes the message box's place: play then draws no box.
+	[[nodiscard]] static bool boardShown(const script::ScriptState &scripts, const MessageBox &box);
+	// The pictures to draw over the field, in order. Their textures are the renderer's, kept until the picture after
+	// the one that draws them has ended; forget() lets go of them before the renderer goes.
+	[[nodiscard]] rom::Result<std::span<const PlayDrawing::Overlay>> overlays(render::Renderer &renderer,
+																			  const script::ScriptState &scripts,
+																			  const MessageBox &box);
+	void pictureEnded();
+	void forget();
+
+private:
+	FieldMenus(const fs::Tree &tree, formats::Font font, MenuArt menu, BoardArt board, MessageArt text,
+			   std::vector<std::uint16_t> yes, std::vector<std::uint16_t> no)
+		: tree_(&tree), font_(std::move(font)), menu_(std::move(menu)), board_(std::move(board)), text_(std::move(text)),
+		  yes_(std::move(yes)), no_(std::move(no)) {}
+	rom::Result<render::Picture> boardOf(const script::Board &board, const MessageBox &box);
+	rom::Result<void> keep(render::Renderer &renderer, std::shared_ptr<const render::Texture> &texture,
+						   const render::Picture &picture);
+
+	const fs::Tree *tree_;
+	formats::Font font_;
+	MenuArt menu_;
+	BoardArt board_;
+	MessageArt text_;
+	std::vector<std::uint16_t> yes_, no_;
+	std::optional<std::uint8_t> yesNoDrawn_;
+	std::optional<std::pair<script::Board, MessageBox>> boardDrawn_;
+	std::shared_ptr<const render::Texture> yesNo_, boardTexture_;
+	std::vector<std::shared_ptr<const render::Texture>> leaving_, gone_;
+	std::vector<PlayDrawing::Overlay> overlays_;
+};
 
 }  // namespace pt::apps

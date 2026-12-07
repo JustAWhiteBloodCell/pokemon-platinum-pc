@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <string>
 
 #include "apps/field_menu.h"
 #include "rom_fixture.h"
@@ -106,6 +107,89 @@ void board() {
 	PT_CHECK(at(two, 16, 8) == rgba(201) && at(two, 64, 8) == rgba(215) && at(two, 100, 0) == rgba(203));
 }
 
+// How many of `menu`'s opaque pixels the scene drawn at `at` does not show.
+std::size_t differing(const render::Picture &drawn, const render::Picture &menu, std::array<std::uint32_t, 2> at) {
+	std::size_t differ = 0;
+	for (std::uint32_t y = 0; y < menu.extent.height; ++y) {
+		for (std::uint32_t x = 0; x < menu.extent.width; ++x) {
+			const std::size_t m = (std::size_t{y} * menu.extent.width + x) * 4;
+			const std::size_t d = ((std::size_t{at[1]} + y) * drawn.extent.width + at[0] + x) * 4;
+			if (menu.rgba[m + 3] == 255 && !std::equal(&menu.rgba[m], &menu.rgba[m + 3], &drawn.rgba[d])) {
+				++differ;
+			}
+		}
+	}
+	return differ;
+}
+
+// The menus in play, on a software device: the scripts' YES/NO cursor and a board with a message, drawn over Route 201
+// by PlayDrawing, show their pictures pixel for pixel in their places; the board takes the message box's.
+void drawnInPlay(const rom::Image &image) {
+	const fs::Tree tree(image);
+	auto device = render::Device::create({.api = render::Api::Vulkan, .software = true});
+	auto renderer = device ? render::Renderer::create(**device, render::Settings::accurate())
+						   : std::unexpected(render::Error{"no device"});
+	PT_CHECK(renderer.has_value());
+	if (!renderer) {
+		return;
+	}
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 342;
+	options.at = std::array<std::int32_t, 2>{115, 854};
+	auto game = apps::Game::create(image, options);
+	auto drawing = apps::PlayDrawing::create(*renderer, image, tree, nullptr, options);
+	auto menus = apps::FieldMenus::create(tree);
+	auto art = apps::readMenuArt(tree);
+	auto boardArt = apps::readBoardArt(tree);
+	auto textArt = apps::readMessageArt(tree);
+	auto fonts = tree.archive("graphic/pl_font.narc");
+	auto fontFile = fonts ? fonts->member(0) : std::unexpected(fonts.error());
+	auto font = fontFile ? formats::readFont(*fontFile) : std::unexpected(fontFile.error());
+	auto banks = tree.archive("msgdata/pl_msg.narc");
+	auto bankFile = banks ? banks->member(apps::kYesNoBank) : std::unexpected(banks.error());
+	auto bank = bankFile && font ? formats::readBank(*bankFile, font->glyphs.size()) : std::unexpected(rom::Error{"no bank"});
+	PT_CHECK(game && drawing && menus && art && boardArt && textArt && bank);
+	if (!game || !drawing || !menus || !art || !boardArt || !textArt || !bank) {
+		return;
+	}
+	const auto words = [&](std::uint16_t entry) {
+		std::vector<std::uint16_t> out;
+		for (const formats::Token &t : (*bank)[entry].tokens) {
+			if (t.kind == formats::Token::Kind::Character) {
+				out.push_back(t.code);
+			}
+		}
+		return out;
+	};
+	script::ScriptState scripts;
+	scripts.choice = 1;
+	scripts.board = script::Board{.style = 0, .picture = 0, .request = 3, .frames = 2};
+	apps::MessageBox box;
+	box.shown = script::Message{apps::kYesNoBank, apps::kYesEntry};
+	PT_CHECK(apps::FieldMenus::boardShown(scripts, box) && !apps::FieldMenus::boardShown(scripts, {}));
+	auto overlays = menus->overlays(*renderer, scripts, box);
+	PT_CHECK(overlays && overlays->size() == 2 && (*overlays)[0].at == (std::array<float, 2>{0, 144}) &&
+			 (*overlays)[1].at == (std::array<float, 2>{192, 96}) && (*overlays)[1].size == (std::array<float, 2>{64, 48}));
+	if (!overlays || overlays->size() != 2) {
+		return;
+	}
+	auto scene = (*drawing)->at((*game)->state(), 4.0f / 3, {}, *overlays);
+	auto drawn = scene ? renderer->render(*scene) : std::unexpected(render::Error{scene.error().message});
+	PT_CHECK(drawn && drawn->extent == render::kDsScreen);
+	if (!drawn || drawn->extent != render::kDsScreen) {
+		return;
+	}
+	const render::Picture yesNo = apps::yesNoPicture(*art, *font, words(apps::kYesEntry), words(apps::kNoEntry), 1);
+	auto picture = apps::readBoardPicture(tree, 0, 0);
+	const render::Picture text = apps::messagePicture((*bank)[apps::kYesEntry], 0, *font, *textArt, {});
+	const render::Picture board = apps::boardPicture(*boardArt, picture ? &*picture : nullptr, 0, text, *textArt);
+	PT_CHECK(differing(*drawn, yesNo, {192, 96}) == 0 && differing(*drawn, board, {0, 144}) == 0);
+	std::printf("field_menu_test: YES/NO and the board drawn in play, %zu and %zu pixels differ\n",
+				differing(*drawn, yesNo, {192, 96}), differing(*drawn, board, {0, 144}));
+	menus->forget();
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -122,6 +206,7 @@ void playersRom() {
 	auto b = apps::readBoardArt(fs::Tree(*image));
 	PT_CHECK(b && b->frame.count() >= 18 && b->colors.size() >= 48);
 	PT_CHECK(apps::readBoardPicture(fs::Tree(*image), 0, 0).has_value() && !apps::readBoardPicture(fs::Tree(*image), 2, 0));
+	drawnInPlay(*image);
 }
 
 }  // namespace
