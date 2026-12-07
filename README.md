@@ -30,7 +30,7 @@ Pictures of our engine (not an emulator) drawing your ROM:
 | ✅ | Harness | DeSmuME headless, deterministic within a CPU mode; memory changes prove claims; RNG pinned ([harness](docs/harness.md)) |
 | ✅ | ROM and formats | File system, archives, text, models, textures, 2D graphics, maps, events, scripts, sound, items, moves, species, trainers ([re](docs/re/README.md)) |
 | ✅ | Overworld | Zones drawn through the field camera, loaded ahead; walk, run, turn, bump and warps with the game's timings ([play](docs/design/play.md)) |
-| 🟡 | People and talking | Placed and drawn as the game does; talking runs their scripts, with the game's message box, frame, font and names |
+| 🟡 | People and talking | Placed and drawn as the game does; talking runs their scripts, with the game's message box, frame, font and names. Signs can be read, in the plain box: their board is not drawn yet (O46) |
 | 🟡 | Scripts | 1,220 of 4,079 scripts run to their end; trainers' scripts ask for their battle and show their lines ([game-scripts](docs/re/game-scripts.md)) |
 | 🟡 | Saves | Your battery save is read (position, flags, variables, party, names); not written ([saves](docs/re/saves.md)) |
 | 🟡 | Battles | Single battles and the enemy's choices match the game over 199 turns, speed ties included; trainers' Pokémon built the same as the game's for 100 of 102 trainers; background, platforms, sprites, HP boxes and message box drawn (`pt_battle_view`), no menu yet; grass and trainers' scripts start one in play, not yet shown there; no switching or running ([battle](docs/re/battle.md), [trainers](docs/re/trainers.md), [battle view](docs/design/battle-view.md)) |
