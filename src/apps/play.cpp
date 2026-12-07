@@ -749,6 +749,27 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 	std::vector<std::uint16_t> cries = std::move(scripts.cries);
 	scripts.sounds.clear();
 	scripts.cries.clear();
+	// Sweet Scent's wait ended: a battle on an encounter tile, otherwise its script (field-movement.md, From the party
+	// menu).
+	if (next->scented) {
+		auto permission = world_->permission(next->zone, next->x, next->z);
+		if (!permission) {
+			return std::unexpected(permission.error());
+		}
+		const auto behaviour =
+			static_cast<std::uint8_t>(*permission == sim::FieldWorld::none ? 0 : *permission & 0xFF);
+		auto met = sim::wild::scent(wild, *wildWorld_, next->zone, behaviour, hour_);
+		if (!met) {
+			return std::unexpected(met.error());
+		}
+		if (!*met) {
+			if (auto started = script::start(scripts, files_, formats::resolveScript(sim::scentNothingScript, 0, 0));
+				!started) {
+				return std::unexpected(Error{"Sweet Scent's script: " + started.error().message});
+			}
+			scripts.number = sim::scentNothingScript;
+		}
+	}
 	auto shown = boxFor(scripts, box);
 	if (!shown) {
 		return std::unexpected(shown.error());
@@ -822,9 +843,6 @@ rom::Result<sim::UseCheck> Game::checkUse(sim::PartyUse use) const {
 }
 
 rom::Result<void> Game::use(sim::PartyUse use, std::uint8_t slot) {
-	if (use == sim::PartyUse::SweetScent) {
-		return std::unexpected(Error{"Sweet Scent: the battle it starts is not built (O97)"});
-	}
 	std::optional<sim::Location> to;
 	if (use == sim::PartyUse::Teleport) {
 		auto respawn = sim::wild::respawnOf(wild_, *wildWorld_);

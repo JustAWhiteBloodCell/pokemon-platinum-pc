@@ -485,7 +485,6 @@ void partyUses(const rom::Image &image) {
 	menus->answerUse(*check);
 	PT_CHECK(!menus->memberMenu() && !menus->party() && !menus->menu());
 	PT_CHECK((*game)->use(picked->first, picked->second).has_value());
-	PT_CHECK(!(*game)->use(sim::PartyUse::SweetScent, 0).has_value());
 	for (int frame = 1; frame < sim::teleportFrames; ++frame) {
 		PT_CHECK((*game)->step({}).has_value());
 	}

@@ -754,6 +754,43 @@ void talking(const rom::Image &image, apps::PlayOptions options) {
 // Into Route 201's grass from the tile beside it (zone 342, harness.md's grass-jit.dst) with a field seed whose rate
 // checks pass and whose slot draw gives slot 0: the step onto the grass starts a battle, the field waits while it runs, and when the wild Pokémon
 // faints the field goes on from the same state with the party's HP and PP as the battle left them.
+// Sweet Scent from the party menu on Route 201 (field-movement.md, From the party menu): on the grass its end starts a
+// battle, on the tile beside it script 2028.
+void sweetScent(const rom::Image &image) {
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 342;
+	options.facing = sim::Facing::Right;
+	sim::battle::Battler lead;
+	lead.species = 387;
+	lead.level = 6;
+	lead.hp = lead.maxHp = 23;
+	lead.moves = {33, 230, 0, 0};
+	options.party = {lead};
+	const auto ends = [&](std::int32_t x) {
+		options.at = std::array<std::int32_t, 2>{x, 854};
+		auto made = apps::Game::create(image, options);
+		PT_CHECK(made.has_value());
+		if (!made) {
+			return std::pair{false, std::uint16_t{0}};
+		}
+		apps::Game &g = **made;
+		g.pin({.field = 0x23C4E90Au, .battleSeed = 0x310CFF19u});
+		PT_CHECK(g.checkUse(sim::PartyUse::SweetScent) == sim::UseCheck::Allowed);
+		PT_CHECK(g.use(sim::PartyUse::SweetScent, 0).has_value());
+		int frame = 1;
+		for (; frame < sim::sweetScentFrames + 10 && !g.battle() && g.scripts().contexts.empty(); ++frame) {
+			PT_CHECK(g.step({}).has_value());
+		}
+		PT_CHECK(frame - 1 == sim::sweetScentFrames);  // the frame of the last step
+		return std::pair{g.battle().has_value(), g.scripts().contexts.empty() ? std::uint16_t{0} : g.scripts().number};
+	};
+	const auto grass = ends(116);
+	PT_CHECK(grass.first && grass.second == 0);
+	const auto path = ends(115);
+	PT_CHECK(!path.first && path.second == sim::scentNothingScript);
+}
+
 void grassToBattle(const rom::Image &image) {
 	apps::PlayOptions options;
 	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
@@ -1487,6 +1524,7 @@ void playersRom() {
 	const auto one = walk(), two = walk();
 	PT_CHECK(one && two && *one == *two);
 	grassToBattle(*image);
+	sweetScent(*image);
 	doublesThrough(*image);
 	gamesWalks(*image);
 

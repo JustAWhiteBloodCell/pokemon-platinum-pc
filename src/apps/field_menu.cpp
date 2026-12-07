@@ -374,7 +374,7 @@ MemberMenu memberMenuOf(std::uint8_t member, const sim::battle::Battler &b) {
 	MemberMenu out{member, {}, 0};
 	for (const std::uint16_t move : b.moves) {
 		const auto use = sim::partyUseOf(move);
-		if (use && *use != sim::PartyUse::Fly && *use != sim::PartyUse::SweetScent) {
+		if (use && *use != sim::PartyUse::Fly) {
 			out.uses.emplace_back(*use, move);
 		}
 	}

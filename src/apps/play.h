@@ -214,7 +214,7 @@ public:
 	[[nodiscard]] rom::Result<void> startScript(std::uint16_t number, std::optional<std::uint16_t> reply = {});
 	// The party menu's field moves (field-movement.md, From the party menu): its check of `use` here, and the use by
 	// party member `slot` on the frame of the A that picks it. Teleport goes to the outside tile of the place to wake
-	// (sim::wild::respawnOf). Sweet Scent is refused: the battle it starts is not built (O97).
+	// (sim::wild::respawnOf). Sweet Scent's end, in step, starts a battle or script 2028.
 	[[nodiscard]] rom::Result<sim::UseCheck> checkUse(sim::PartyUse use) const;
 	[[nodiscard]] rom::Result<void> use(sim::PartyUse use, std::uint8_t slot);
 	// The answer to 301's request (ScriptState::saveAsked): the bytes the caller wrote to the file, or none when the

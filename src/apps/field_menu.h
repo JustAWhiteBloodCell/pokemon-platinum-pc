@@ -133,7 +133,7 @@ struct SaveInfo {
 [[nodiscard]] rom::Result<std::vector<std::uint8_t>> placesOfZones(const fs::Tree &tree);
 
 // The party screen's menu for a member (field-menus.md, Party screen, A member's menu): the member's field moves that
-// play makes (sim::partyUseOf, but Fly and Sweet Scent, O97) with their move numbers, then CANCEL.
+// play makes (sim::partyUseOf, but Fly, O97) with their move numbers, then CANCEL.
 struct MemberMenu {
 	std::uint8_t member = 0;
 	std::vector<std::pair<sim::PartyUse, std::uint16_t>> uses;
