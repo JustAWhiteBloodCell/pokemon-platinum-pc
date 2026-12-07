@@ -228,8 +228,8 @@ pointer, `likely`, not run).
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
 Variables and flags, and 34, 20, 21, 44, 45, 48, 49, 52, 75, 76, 77, 78, 79, 81, 82, 84, 85, 87, 94, 95, 96, 97, 100, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 55, 56, 3, 53, 57, 58, 59, 62, 64, 65, 66, 67, 105, 188, 189, 190, 203, 204,
-228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 281, 302, 327, 328, 333, 334, 347, 354, 390, 391, 392, 393, 394, 410, 411, 438, 439, 445, 461, 505, 513, 523, 566, 568, 571, 645, 672, 674, 685, 702, 754, 787, 812, 813, 814, 824, 825, 826, 827, 300, 301, 397, 398, 399, 400, 557, 360, 361, 362, 363, 364, 345, 346, 643, 600, 601, 705, 706 and 109. Run from a fresh state
-for up to 64 frames, with each movement counted done at once, each sound, volume fade (84, 85), screen fade, count down (3) and healing machine (571) over at once, each battle won at once, each shop closed at once, each warp (190) made at once, each save (301) ended at once unwritten with a save present (300 gives 3), a door wherever 360 looks, A pressed each step (so YES
+228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 281, 302, 327, 328, 333, 334, 347, 354, 390, 391, 392, 393, 394, 410, 411, 438, 439, 445, 461, 505, 513, 523, 566, 568, 571, 645, 672, 674, 685, 702, 754, 787, 812, 813, 814, 824, 825, 826, 827, 300, 301, 397, 398, 399, 400, 557, 360, 361, 362, 363, 364, 345, 346, 643, 600, 601, 705, 706, 109, 180 and 181. Run from a fresh state
+for up to 64 frames, with each movement counted done at once, each sound, volume fade (84, 85), screen fade, count down (3) and healing machine (571) over at once, each battle won at once, each shop closed at once, each starter screen closed at once on the first starter, each warp (190) made at once, each save (301) ended at once unwritten with a save present (300 gives 3), a door wherever 360 looks, A pressed each step (so YES
 at every 62, and the first option of every choice menu), no Pokémon in the party (none marked for 281), no record of save section 14 in use, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, none of 702's saved counts, the field generator at 0, the clock at 12 o'clock, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 3,124 end,
 531 stop at a command with no meaning yet (191 different commands), 1 at a 56 with no board, 9 at a 109 (no one is present), 394 at a
 230 whose trainer has no line of that kind (the pass starts the trainers' shared routine with every trainer's number;
@@ -937,6 +937,18 @@ variable's value). The person's movement code, their record's +0x14 (the one 685
 script goes on in the same frame. With an id no one has (77), the cry does not come in 40 frames: what the game does
 then is not known, and the engine fails there. On the player (255) it is not run; the engine fails there too. The
 person's own movement by the new code (the people do not move by their codes in the engine) is not modelled.
+
+**Commands 180 and 181** (`confirmed` by `tools/harness/script_starter.py`, from the mother's script: `180`, `181`
+and a cry of 0x4030 after her 73; the explainer named the screen, its close and the routine that maps its cursor).
+Neither has operands. Route 201's script 12 runs them, once in the ROM, after a fade out and a 101 that takes the
+case away. 180 opens the starter screen (overlay 78, `likely`) and the script waits while it is open: with no key
+pressed the cry does not come in 600 frames. A pressed every 40 frames takes the screen to its close, and the
+script goes on. As it closes the screen maps its cursor to a species: cursor 0 gives 387, 1 gives 390, 2 gives 393
+(with the cursor argument set to 1 or 2 as the mapping runs, 181 writes 390 or 393). 181 writes that species to the
+saved variable 0x4030 and goes on at once. That the game's screen takes no other cursor (it stops at an assertion),
+that 181 without a 180 reads a freed block, and that 180 also reads the text speed and window frame from save
+section 1, are the explainer's reading (`likely`; not run). In the engine, whoever runs the screen calls
+`script::chooseStarter` with the cursor (O83).
 
 **Commands 123 and 124** (`confirmed` by `tools/harness/script_bag.py`, as for 125 and 126 below, with the item's
 pocket read as the cry comes; the explainer named the routines and the rules). The operands are those of 125 and 126:

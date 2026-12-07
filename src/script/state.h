@@ -54,8 +54,13 @@ enum class Until : std::uint8_t {
 	Timer = 20,  // its count, lowered every other frame, to reach 0, or a press of A or B (command 400)
 	Save = 21,  // whoever saves to have written the game (command 301)
 	Door = 22,  // the animation of the door tagged `answer` to be over (command 361)
+	Starter = 23,  // the starter screen 180 opened to close
 };
-inline constexpr Until lastUntil = Until::Door;
+inline constexpr Until lastUntil = Until::Starter;
+// The species the starter screen gives by its cursor, and the variable 181 writes the pick to (game-scripts.md,
+// Commands 180 and 181).
+inline constexpr std::array<std::uint16_t, 3> starters{387, 390, 393};
+inline constexpr std::uint16_t starterVariable = 0x4030;
 // Frames 705 holds its script while the info window is built (game-scripts.md, Commands 705 and 706; O75).
 inline constexpr std::uint16_t saveInfoFrames = 5;
 
@@ -461,9 +466,15 @@ struct ScriptState {
 	// Asked by 301: whoever saves writes the game, then clears this and sets `saveWritten`.
 	bool saveAsked = false;
 	bool saveWritten = false;
+	// From 180 until whoever runs the starter screen calls chooseStarter, which sets the pick that 181 takes.
+	bool starterScreen = false;
+	std::optional<std::uint16_t> starterPick;
 
 	bool operator==(const ScriptState &) const = default;
 };
+
+// Closes the starter screen 180 opened with the starter at `cursor` (0-2) picked.
+Result<void> chooseStarter(ScriptState &s, std::uint8_t cursor);
 
 // A variable by id (0x4000-0x411F saved, 0x8000-0x800D temporary); any other id is an error.
 Result<std::uint16_t> variable(const ScriptState &s, std::uint16_t id);

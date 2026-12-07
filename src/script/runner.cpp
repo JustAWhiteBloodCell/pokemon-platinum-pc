@@ -304,6 +304,9 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 		if (c.until == Until::Shop && state.shop) {
 			continue;
 		}
+		if (c.until == Until::Starter && state.starterScreen) {
+			continue;
+		}
 		if (c.until == Until::Warp && state.warpTo) {
 			continue;
 		}

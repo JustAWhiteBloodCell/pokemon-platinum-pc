@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 52;
+constexpr std::uint32_t kVersion = 53;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -83,6 +83,18 @@ Result<std::uint16_t> variable(const ScriptState &s, std::uint16_t id) {
 		return fail(std::format("no variable {:#x}", id));
 	}
 	return *v;
+}
+
+Result<void> chooseStarter(ScriptState &s, std::uint8_t cursor) {
+	if (!s.starterScreen) {
+		return fail("no starter screen is open");
+	}
+	if (cursor >= starters.size()) {
+		return fail(std::format("the starter screen has no cursor {}", cursor));
+	}
+	s.starterPick = starters[cursor];
+	s.starterScreen = false;
+	return {};
 }
 
 Result<void> setVariable(ScriptState &s, std::uint16_t id, std::uint16_t value) {
@@ -342,6 +354,9 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.sequenceVolume ? 1 : 0, 1);
 	put(out, s.sequenceVolume.value_or(SequenceVolume{}).sequence, 2);
 	put(out, s.sequenceVolume.value_or(SequenceVolume{}).volume, 1);
+	put(out, s.starterScreen ? 1 : 0, 1);
+	put(out, s.starterPick ? 1 : 0, 1);
+	put(out, s.starterPick.value_or(0), 2);
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -810,6 +825,16 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	s.runningShoes = shoes == 1;
 	if (asked == 1) {
 		s.sequenceVolume = volume;
+	}
+	const auto screen = r.get(1), picked = r.get(1);
+	const auto pick = static_cast<std::uint16_t>(r.get(2));
+	if (screen > 1 || picked > 1 || (picked == 0 && pick != 0) ||
+		(picked == 1 && std::ranges::find(starters, pick) == starters.end())) {
+		return fail("the script state has a bad starter screen");
+	}
+	s.starterScreen = screen == 1;
+	if (picked == 1) {
+		s.starterPick = pick;
 	}
 	if (s.soundCycles >= formats::sound::updateCycles) {
 		return fail("the script state's sound clock is past an update");
