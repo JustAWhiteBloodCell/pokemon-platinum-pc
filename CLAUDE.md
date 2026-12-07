@@ -75,4 +75,5 @@ History is a straight line: rebase, no merge commits. `main` only moves by fast-
 ## Done means
 
 `tools/check.py` passes, behaviour changes have a test, docs match the code, and the summary says what was not
-verified. The commit hook runs the same check; do not bypass it.
+verified. A change a player or contributor would notice (something new that works, a new tool, a part's status) also
+updates the README's Status table and text, and its date, in the same commit; the manager checks it at each push. The commit hook runs the same check; do not bypass it.
