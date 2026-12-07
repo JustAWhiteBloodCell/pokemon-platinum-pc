@@ -214,9 +214,9 @@ pointer, `likely`, not run).
 `tests/gamescript_test.cpp` builds files in the test. With `PT_ROM` set, it also walks every command file of the ROM.
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
-Variables and flags, and 20, 21, 44, 49, 52, 76, 94, 95, 96, 97, 104, 205, 206, 228, 233, 234, 238, 333 and 685. Run from a fresh state,
-with each movement counted done at once and no Pokémon in the party, of the 4,079 entries of the ROM's command files
-1,220 end, 2,810 stop at a command with no meaning yet (180 different commands), 44 at a return with no call (which
+Variables and flags, and 20, 21, 44, 49, 52, 76, 94, 95, 96, 97, 104, 205, 206, 228, 229, 233, 234, 236, 237, 238, 239, 333, 672 and 685. Run from a fresh state,
+with each movement counted done at once, each battle won at once and no Pokémon in the party, of the 4,079 entries of the ROM's command files
+1,220 end, 2,807 stop at a command with no meaning yet (180 different commands), 47 at a return with no call (which
 the game does not check), 2 at movement action 74 and 1 at 71, 1 at a 94 on object 0xF2, and 1 at a 233 whose number
 names a trainer past the archive (event number 3927). The commands that stop the most entries:
 
@@ -314,6 +314,30 @@ operand is a variable, which gets 1 if the routine at 0x02054A10 returns 2 or mo
 no Pokémon (block 0 +0x9C is 0) and it gives 0; with the routine replaced by one that returns 0, 1, 2, 3 or 6 it gives
 0, 0, 1, 1, 1. That the routine counts the party's Pokémon that are neither eggs nor fainted is the explainer's
 reading (`likely`, not run). Scripts use it before a double battle.
+
+**Commands 229, 672 and 239** start a trainer battle (`confirmed` by `script_commands.py`: each written after the
+mother's 73, the trainer loader 0x02079170 watched; its first argument is the battle's parameter block). 229 takes
+enemy 1 and enemy 2, each looked up; 672 takes the partner, enemy 1 and enemy 2; 239 takes nothing and names trainer
+1. The block gets enemy 1 at +0x1C, the partner at +0x20 and enemy 2 at +0x24, and a type word at +0x00:
+
+| Written | +0x00 | +0x1C | +0x20 | +0x24 |
+|---|---|---|---|---|
+| 229 5 0 | 1 | 5 | 0 | 0 |
+| 229 5 5 | 3 | 5 | 0 | 5 |
+| 229 5 14 | 0x13 | 5 | 0 | 14 |
+| 40 0x8004 14; 229 0x8004 0 | 1 | 14 | 0 | 0 |
+| 672 9 5 14 | 0x4B | 5 | 9 | 14 |
+| 239 | 1 | 1 | 0 | 0 |
+
+The script waits: a cry written after 229 is not heard in 400 frames (the house's player has no Pokémon, so the
+battle is not played out). When the script goes on after a battle, and what the battle writes, are not measured
+(O42). 229 takes its partner from the game's travelling partner (the explainer, `likely`, not run with one). After
+loading, the explainer says the trainers' battle kind word (+0x10) is ORed into the type (`likely`).
+
+**Commands 236 and 237** (`confirmed` by `script_commands.py`: each then 76 on its variable, after the mother's 73,
+with the event environment's word +0x0C set as they start): one operand each, a variable. 236 gives 0 when the word is
+2 or 3, else 1; 237 gives 0 when it is 1 or 4, else 1 (0-5 tried). The word is the last battle's result; that 1 is a
+win, 2 a loss, 3 a draw and 4 running or a catch is the explainer's reading (`likely`).
 
 **Commands 20 and 21** (`confirmed` by `script_commands.py`: 20 1 and then 76 25 written after the mother's 73; the
 script 20 starts is her own again, sent at its 73 to a stub that cries 54 and then runs 21, or does not):

@@ -3,6 +3,7 @@
 // harness run has shown by changing memory are marked confirmed (tools/harness/script_commands.py; game-scripts.md,
 // Variables and flags).
 
+#include <array>
 #include <format>
 #include <utility>
 
@@ -31,6 +32,8 @@ inline constexpr std::uint16_t endCalled = 21;
 inline constexpr std::uint16_t getMovement = 685;
 inline constexpr std::uint16_t getDoubleTrainer = 233;
 inline constexpr std::uint16_t trainerMusic = 234, canFightDouble = 238;
+inline constexpr std::uint16_t trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672;
+inline constexpr std::uint16_t notLost = 236, notWonOrRan = 237;
 inline constexpr std::uint16_t move = 94;
 inline constexpr std::uint16_t waitMoves = 95;
 inline constexpr std::uint16_t compareNumber = 17;
@@ -344,6 +347,55 @@ Commands Commands::engine() {
 			return fail("238 asks how many of the party can fight, and no party is given here");
 		}
 		auto set = setVariable(m.state(), *out, *m.input().fighters >= 2 ? 1 : 0);
+		return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+	});
+	// Confirmed (229, 239, 672): asks for a trainer battle and waits until it is over. 229 names the enemies (looked up)
+	// and takes the travelling partner from the game (the explainer, likely; not run with a partner); 672 names the
+	// partner and the enemies; 239 is trainer 1 alone. When it resumes after the battle is not measured (O42).
+	const auto battle = [](std::size_t named, bool partnered) {
+		return [named, partnered](Machine &m) -> Result<Flow> {
+			std::array<std::uint16_t, 3> t{};
+			for (std::size_t i = 0; i < named; ++i) {
+				auto v = m.u16().and_then([&](std::uint16_t operand) { return value(m.state(), operand); });
+				if (!v) {
+					return std::unexpected(v.error());
+				}
+				t[i] = *v;
+			}
+			BattleRequest r;
+			if (named == 0) {
+				r.enemy1 = 1;
+			} else if (partnered) {
+				r = {t[1], t[0], t[2]};
+			} else {
+				r = {t[0], m.input().partner, t[1]};
+			}
+			m.state().battle = r;
+			m.context().until = Until::Battle;
+			return Flow::Yield;
+		};
+	};
+	c.set(id::trainerBattle, battle(2, false));
+	c.set(id::partnerBattle, battle(3, true));
+	c.set(id::firstTrainerBattle, battle(0, false));
+	// Confirmed: the variable gets 0 if the last battle was lost or drawn (result 2 or 3), else 1.
+	c.set(id::notLost, [](Machine &m) -> Result<Flow> {
+		auto out = m.u16();
+		if (!out) {
+			return std::unexpected(out.error());
+		}
+		const auto r = m.state().battleResult;
+		auto set = setVariable(m.state(), *out, r == 2 || r == 3 ? 0 : 1);
+		return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+	});
+	// Confirmed: the variable gets 0 if the last battle was won or run from (result 1 or 4), else 1.
+	c.set(id::notWonOrRan, [](Machine &m) -> Result<Flow> {
+		auto out = m.u16();
+		if (!out) {
+			return std::unexpected(out.error());
+		}
+		const auto r = m.state().battleResult;
+		auto set = setVariable(m.state(), *out, r == 1 || r == 4 ? 0 : 1);
 		return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 	});
 	// Confirmed: hands the movement list at the offset (from the command's end) to the field for the object named (a

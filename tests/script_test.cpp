@@ -25,7 +25,8 @@ constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 1
 						bufferPlayerName = 205, getGender = 333, getStartedIndex = 228,
 						callScript = 20, endCalled = 21, getMovement = 685,
 						bufferRivalName = 206, getDoubleTrainer = 233, move = 94, waitMoves = 95,
-						trainerMusic = 234, canFightDouble = 238;
+						trainerMusic = 234, canFightDouble = 238,
+						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, notLost = 236, notWonOrRan = 237;
 // A command with no meaning yet (3 operand bytes).
 constexpr std::uint16_t unknown = 55;
 
@@ -144,6 +145,8 @@ void saveAndLoad() {
 	s.moves = {script::MoveRequest{4, {{12, 2}, {1, 1}}}, script::MoveRequest{255, {}}};
 	s.moving = 3;
 	s.trainerMusic = 300;
+	s.battle = script::BattleRequest{5, 9, 14};
+	s.battleResult = 2;
 	auto bytes = script::save(s);
 	auto back = script::load(bytes);
 	PT_CHECK(back && *back == s);
@@ -410,6 +413,45 @@ void flow() {
 	}
 	script::ScriptState noParty;
 	PT_CHECK(script::start(noParty, one(fdf), {0, 0, 0}) && !script::step(noParty, commands, one(fdf)));
+
+	// 229, 672 and 239 ask for a battle and wait until it is over; 236 and 237 then read how it ended.
+	for (const auto &[made, want] :
+		 {std::pair<int, script::BattleRequest>{229, {5, 7, 14}}, {672, {5, 9, 14}}, {239, {1, 0, 0}}}) {
+		Builder bt(1);
+		bt.entry(0);
+		bt.op(setNumber).u16(0x8004).u16(5);
+		if (made == 229)
+			bt.op(trainerBattle).u16(0x8004).u16(14);
+		else if (made == 672)
+			bt.op(partnerBattle).u16(9).u16(0x8004).u16(14);
+		else
+			bt.op(firstTrainerBattle);
+		bt.op(notLost).u16(0x8005);
+		bt.op(notWonOrRan).u16(0x8006);
+		bt.op(cmd::end);
+		const Blob btf = bt.done();
+		script::ScriptState e;
+		script::Input withPartner;
+		withPartner.partner = 7;
+		PT_CHECK(script::start(e, one(btf), {0, 0, 0}) && script::step(e, commands, one(btf), withPartner));
+		PT_CHECK(e.battle == want && e.contexts.size() == 1);
+		PT_CHECK(script::step(e, commands, one(btf), withPartner) && e.contexts.size() == 1);
+		e.battle.reset();
+		e.battleResult = 2;
+		PT_CHECK(script::step(e, commands, one(btf), withPartner) && e.contexts.empty());
+		PT_CHECK(script::variable(e, 0x8005) == 0 && script::variable(e, 0x8006) == 1);
+	}
+	for (const auto &[result, notLostWant, otherWant] :
+		 {std::tuple{0u, 1, 1}, {1u, 1, 0}, {2u, 0, 1}, {3u, 0, 1}, {4u, 1, 0}, {5u, 1, 1}}) {
+		Builder rd(1);
+		rd.entry(0);
+		rd.op(notLost).u16(0x8005);
+		rd.op(notWonOrRan).u16(0x8006);
+		rd.op(cmd::end);
+		script::ScriptState e;
+		e.battleResult = result;
+		PT_CHECK(runAll(e, rd.done()) && script::variable(e, 0x8005) == notLostWant && script::variable(e, 0x8006) == otherWant);
+	}
 
 	// Subtraction wraps at 16 bits.
 	Builder w(1);
@@ -704,6 +746,11 @@ void playersRom() {
 				// No field here: every movement 94 gives ends at once.
 				s.moving = static_cast<std::uint8_t>(s.moving - s.moves.size());
 				s.moves.clear();
+				// No battles here: each one asked for is won at once.
+				if (s.battle) {
+					s.battle.reset();
+					s.battleResult = 1;
+				}
 			}
 			if (r && s.contexts.empty()) {
 				++ended;

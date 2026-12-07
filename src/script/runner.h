@@ -33,6 +33,8 @@ struct Input {
 	// How many of the party's Pokémon can fight (not eggs, not fainted), asked by 238; none where no party is given,
 	// and 238 then fails.
 	std::optional<std::uint8_t> fighters = {};
+	// The trainer number of the player's travelling partner, 0 for none; 229 puts it in the battle it asks for.
+	std::uint16_t partner = 0;
 };
 
 // What a command leaves its script to do next.

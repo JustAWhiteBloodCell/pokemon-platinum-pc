@@ -37,7 +37,12 @@ to command 30 on flag 0x6E. Each case changes one thing and checks what the game
   (0x02004950) is given, against the class's entry in the table of (class, music) pairs at 0x020EC3E0, with the
   entry's music changed, and with its class changed so that no entry matches;
 - 238 written after her 73, then 76 on its result: as found (no Pokémon) and with the routine that counts the party's
-  Pokémon able to fight (0x02054A10) replaced by one that returns 0, 1, 2, 3 or 6.
+  Pokémon able to fight (0x02054A10) replaced by one that returns 0, 1, 2, 3 or 6;
+- 229, 672 and 239 written after her 73 with chosen trainers, given directly or through a variable: the battle
+  parameter block (the first argument of the trainer loader, 0x02079170) as it is loaded: its type word and the
+  trainers at +0x1C, +0x20 and +0x24; and whether a cry written after 229 is heard;
+- 236 and 237 written after her 73, then 76 on their result, with the environment's word +0x0C set to 0-5 as they
+  start.
 
 Runs without the JIT (exec hooks need the interpreter), so the house state is loaded into that mode; every case starts
 from the same load. Prints one line a case, exits 1 if any differs. About 15 s. usage: run.sh
@@ -311,6 +316,32 @@ def fighters(n: int):
     return lambda nds: nds.write(FIGHTERS, words(0x2000 | n, 0x4770))
 
 
+TRAINER_LOADER = 0x02079170
+
+
+def battle(nds: Nds, patch: bytes) -> list[tuple]:
+    """`patch` (with a battle start) written after her 73: the parameter block's type word and trainers at +0x1C,
+    +0x20, +0x24 as the trainer loader starts, and the cries heard."""
+    seen = []
+
+    def onload(addr, size):
+        p = nds.register("r0")
+        seen.append((nds.u32(p), nds.u32(p + 0x1C), nds.u32(p + 0x20), nds.u32(p + 0x24)))
+
+    nds.hook("exec", TRAINER_LOADER, onload)
+    log = patched(nds, patch)
+    nds.hook("exec", TRAINER_LOADER, None)
+    return seen + [e[1:] for e in log if e[0] == "cry"]
+
+
+def outcome(nds: Nds, command: int, result: int) -> list[int]:
+    """`command` 0x8004 then 76 0x8004 after her 73, with the environment's word +0x0C set to `result` first."""
+    nds.hook("exec", handler(nds, command), lambda a, n: nds.w32(ENVIRONMENT + 0x0C, result))
+    log = patched(nds, words(command, 0x8004, 76, 0x8004, 0, 2))
+    nds.hook("exec", handler(nds, command), None)
+    return [e[1] for e in log if e[0] == "cry"]
+
+
 def words(*halves: int) -> bytes:
     return struct.pack("<" + "H" * len(halves), *halves)
 
@@ -555,6 +586,17 @@ def main() -> int:
     got = [[e[1] for e in patched(nds, words(238, 0x8004, 76, 0x8004, 0, 2), before=b) if e[0] == "cry"]
            for b in (None, fighters(0), fighters(1), fighters(2), fighters(3), fighters(6))]
     check("238 gives whether two or more of the party can fight", got == [[0], [0], [0], [1], [1], [1]], got)
+    # 229 enemy 1, enemy 2 (looked up); 672 partner, enemy 1, enemy 2; 239 trainer 1. The type word: 1 one enemy, 3 the
+    # same twice, 0x13 two, 0x4B with a partner. The script waits: the cry after 229 is not heard in 400 frames.
+    got = [battle(nds, words(229, 5, 0, 2)), battle(nds, words(229, 5, 5, 2)), battle(nds, words(229, 5, 14, 2)),
+           battle(nds, words(40, 0x8004, 14, 229, 0x8004, 0, 2)), battle(nds, words(672, 9, 5, 14, 2)),
+           battle(nds, words(239, 2)), battle(nds, words(229, 5, 0, 76, 25, 0, 2))]
+    want = [[(1, 5, 0, 0)], [(3, 5, 0, 5)], [(0x13, 5, 0, 14)], [(1, 14, 0, 0)], [(0x4B, 5, 9, 14)], [(1, 1, 0, 0)],
+            [(1, 5, 0, 0)]]
+    check("229, 672 and 239 set up the battle with their trainers, and wait", got == want, got)
+    # 236 gives 0 when the result word is 2 or 3; 237 gives 0 when it is 1 or 4; else 1.
+    got = [[outcome(nds, c, r)[0] for r in range(6)] for c in (236, 237)]
+    check("236 and 237 read the last battle's result", got == [[1, 1, 0, 0, 1, 1], [1, 0, 1, 1, 0, 1]], got)
     return 1 if failed else 0
 
 

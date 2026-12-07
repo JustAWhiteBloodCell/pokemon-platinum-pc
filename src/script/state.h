@@ -37,6 +37,16 @@ enum class Until : std::uint8_t {
 	Still = 3,  // the player and the people to have finished the steps they are taking (command 96)
 	Called = 4,  // the script it started to run command 21 (command 20)
 	Moved = 5,  // every movement started by command 94 to have ended (command 95)
+	Battle = 6,  // the battle it asked for to be over (commands 229, 239, 672)
+};
+
+// A trainer battle asked for by 229, 239 or 672: trainer numbers, 0 for none. The game's setup takes the battle's kind
+// from them (one enemy, the same enemy twice, two enemies, with a partner; game-scripts.md).
+struct BattleRequest {
+	std::uint16_t enemy1 = 0;
+	std::uint16_t partner = 0;
+	std::uint16_t enemy2 = 0;
+	bool operator==(const BattleRequest &) const = default;
 };
 
 // A message asked for by command 44: message `index` of bank `bank` (a member of pl_msg.narc).
@@ -121,6 +131,12 @@ struct ScriptState {
 	// The trainer whose encounter music 234 asked for last, for whoever plays music to take (the game pairs the
 	// trainer's class with a music number, game-scripts.md).
 	std::optional<std::uint16_t> trainerMusic;
+	// The battle asked for and not yet over: whoever runs battles takes it, and clears it when the battle is over,
+	// with the outcome in `battleResult`.
+	std::optional<BattleRequest> battle;
+	// How the last battle ended (the game's environment word +0x0C): 1 won, 2 lost, 3 a draw, 4 ran (the values 236 and
+	// 237 test; what each means is the explainer's reading). Read by 236 and 237.
+	std::uint32_t battleResult = 0;
 
 	bool operator==(const ScriptState &) const = default;
 };
