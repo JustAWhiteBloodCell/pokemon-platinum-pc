@@ -39,6 +39,7 @@ struct Person {
 	Facing facing = Facing::Down;  // the event's facing word, 0 up, 1 down, 2 left, 3 right (field-movement.md)
 	Motion motion = Motion::Stand;
 	std::uint16_t frame = 0, length = 0;
+	std::uint8_t cycle = 0;  // as FieldState::cycle; people do not move yet, so it stays as placed
 	bool hidden = false;  // hidden by a script; nothing sets it yet (a person whose event flag is set is not placed)
 	bool operator==(const Person &) const = default;
 };
@@ -52,6 +53,9 @@ struct FieldState {
 	std::uint16_t frame = 0;   // frames of the motion done
 	std::uint16_t length = 0;  // frames the motion takes
 	std::uint64_t frames = 0;  // steps so far
+	// The character's animation counter (docs/design/play.md, "Which frame, when"): the frame within its facing's
+	// 16-frame walk sequence, 0-15, or 16 + the frame within the run sequence. The picture is the frame / 4.
+	std::uint8_t cycle = 0;
 	std::vector<Person> people{};  // the zone's, rebuilt when the zone changes
 	bool operator==(const FieldState &) const = default;
 };

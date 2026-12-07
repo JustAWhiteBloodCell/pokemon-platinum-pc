@@ -15,10 +15,11 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'F', 'S'};
-constexpr std::uint32_t kVersion = 2;
+constexpr std::uint32_t kVersion = 3;
 // The player's part, then a count of people, each kPersonSize bytes, then the checksum.
-constexpr std::size_t kSize = 4 + 4 + 2 + 4 + 4 + 4 + 1 + 1 + 2 + 2 + 8;
-constexpr std::size_t kPersonSize = 2 + 2 + 2 + 4 + 4 + 4 + 1 + 1 + 2 + 2 + 1;
+constexpr std::size_t kSize = 4 + 4 + 2 + 4 + 4 + 4 + 1 + 1 + 2 + 2 + 1 + 8;
+constexpr std::size_t kPersonSize = 2 + 2 + 2 + 4 + 4 + 4 + 1 + 1 + 2 + 2 + 1 + 1;
+constexpr std::uint64_t kMostCycle = 31;
 // More people than this in a save is damage: an event file holds at most a few dozen.
 constexpr std::size_t kMostPeople = 1024;
 constexpr std::int32_t kBlockTiles = static_cast<std::int32_t>(formats::Block::side);
@@ -58,7 +59,7 @@ std::array<std::int32_t, 2> ahead(Facing facing) {
 }
 
 // The state and input as the rules see them: named integers with their ranges.
-std::array<lua::Field, 9> fieldsOf(const FieldState &s) {
+std::array<lua::Field, 10> fieldsOf(const FieldState &s) {
 	return {{{"zone", s.zone, 0, 0xFFFF},
 			 {"x", s.x, INT32_MIN, INT32_MAX},
 			 {"z", s.z, INT32_MIN, INT32_MAX},
@@ -67,7 +68,8 @@ std::array<lua::Field, 9> fieldsOf(const FieldState &s) {
 			 {"motion", static_cast<std::int64_t>(s.motion), 0, 4},
 			 {"frame", s.frame, 0, 0xFFFF},
 			 {"length", s.length, 0, 0xFFFF},
-			 {"frames", static_cast<std::int64_t>(s.frames), 0, INT64_MAX}}};
+			 {"frames", static_cast<std::int64_t>(s.frames), 0, INT64_MAX},
+			 {"cycle", s.cycle, 0, static_cast<std::int64_t>(kMostCycle)}}};
 }
 
 FieldState stateOf(std::span<const lua::Field> f) {
@@ -81,6 +83,7 @@ FieldState stateOf(std::span<const lua::Field> f) {
 	s.frame = static_cast<std::uint16_t>(f[6].value);
 	s.length = static_cast<std::uint16_t>(f[7].value);
 	s.frames = static_cast<std::uint64_t>(f[8].value);
+	s.cycle = static_cast<std::uint8_t>(f[9].value);
 	return s;
 }
 
@@ -183,6 +186,7 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 	put(out, static_cast<std::uint8_t>(s.motion), 1);
 	put(out, s.frame, 2);
 	put(out, s.length, 2);
+	put(out, s.cycle, 1);
 	put(out, s.frames, 8);
 	put(out, s.people.size(), 2);
 	for (const Person &p : s.people) {
@@ -196,6 +200,7 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 		put(out, static_cast<std::uint8_t>(p.motion), 1);
 		put(out, p.frame, 2);
 		put(out, p.length, 2);
+		put(out, p.cycle, 1);
 		put(out, p.hidden ? 1 : 0, 1);
 	}
 	put(out, checksum(out), 4);
@@ -227,6 +232,11 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 	s.motion = static_cast<Motion>(motion);
 	s.frame = static_cast<std::uint16_t>(get(bytes, at, 2));
 	s.length = static_cast<std::uint16_t>(get(bytes, at, 2));
+	const auto cycle = get(bytes, at, 1);
+	if (cycle > kMostCycle) {
+		return fail("the field state has an animation counter out of range");
+	}
+	s.cycle = static_cast<std::uint8_t>(cycle);
 	s.frames = get(bytes, at, 8);
 	const auto count = static_cast<std::size_t>(get(bytes, at, 2));
 	if (count > kMostPeople || bytes.size() != kSize + 2 + kPersonSize * count + 4) {
@@ -243,12 +253,14 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 		const auto pf = get(bytes, at, 1), pm = get(bytes, at, 1);
 		p.frame = static_cast<std::uint16_t>(get(bytes, at, 2));
 		p.length = static_cast<std::uint16_t>(get(bytes, at, 2));
+		const auto pc = get(bytes, at, 1);
 		const auto hidden = get(bytes, at, 1);
-		if (pf > 3 || pm > 4 || hidden > 1) {
+		if (pf > 3 || pm > 4 || pc > kMostCycle || hidden > 1) {
 			return fail("the field state has a person out of range");
 		}
 		p.facing = static_cast<Facing>(pf);
 		p.motion = static_cast<Motion>(pm);
+		p.cycle = static_cast<std::uint8_t>(pc);
 		p.hidden = hidden == 1;
 		s.people.push_back(p);
 	}

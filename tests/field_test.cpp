@@ -120,9 +120,12 @@ struct Run {
 constexpr FieldInput right{1, 0, false}, left{-1, 0, false}, down{0, 1, false}, up{0, -1, false};
 
 void saveAndLoad() {
-	FieldState s{3, -7, 40000, fx(-5), Facing::Left, Motion::Run, 3, 8, 123456789012ull};
+	FieldState s{3, -7, 40000, fx(-5), Facing::Left, Motion::Run, 3, 8, 123456789012ull, 27};
 	auto bytes = sim::save(s);
 	PT_CHECK(sim::load(bytes) == s);
+	s.cycle = 32;  // past the run's sequence
+	PT_CHECK(!sim::load(sim::save(s)).has_value());
+	s.cycle = 27;
 	for (std::size_t k = 0; k < bytes.size(); ++k) {
 		auto bad = bytes;
 		bad[k] ^= 0x10;
@@ -218,6 +221,61 @@ void turnsThenWalks() {
 		r.step(right);
 	const auto mid = sim::position(r.state);
 	PT_CHECK(mid[0] > start[0] + sim::FieldWorld::tileUnits && mid[0] < start[0] + 2 * sim::FieldWorld::tileUnits);
+}
+
+// The animation counter as the harness shows it (tools/harness/character_cycle.py): 1 every other frame walking and
+// running, kept standing to a whole half, 4 then 8 turning, 1 every fourth frame bumping, the run's sequence from 16.
+void animation() {
+	Run r;
+	r.state = {0, 2, 2, 0, Facing::Right, Motion::Stand, 0, 0, 1};
+	std::vector<int> seen;
+	const auto keep = [&](FieldInput input, int frames) {
+		seen.clear();
+		for (int k = 0; k < frames; ++k) {
+			r.step(input);
+			seen.push_back(r.state.cycle);
+		}
+	};
+	// Standing, the next step deciding: decisions fall on even frames.
+	const auto settle = [&] {
+		for (int k = 0; k < 64 && (r.state.motion != Motion::Stand || r.state.frames % 2 == 0); ++k)
+			r.step({});
+	};
+	settle();
+	keep(down, 6);  // a turn: 0, then 4 on its first odd frame, 8 on the next
+	PT_CHECK(r.state.motion == Motion::Stand && (seen == std::vector<int>{0, 4, 4, 8, 8, 8}));
+	settle();
+	keep(down, 32);  // two walks from 8: 8 a step, wrapping
+	PT_CHECK(r.state.z == 4 && seen[0] == 8 && seen[1] == 9 && seen[7] == 12 && seen[14] == 15 && seen[15] == 0 &&
+			 seen[16] == 0 && seen[17] == 1 && seen[31] == 8);
+	settle();
+	PT_CHECK(r.state.cycle == 8);  // standing keeps a whole half
+	keep({0, 1, true}, 8);  // a run carries the stride into its sequence: 8 becomes 16 + 8, 4 a step
+	PT_CHECK(r.state.motion == Motion::Stand && seen[0] == 24 && seen[1] == 25 && seen[7] == 28);
+	keep({0, 1, true}, 8);
+	PT_CHECK(r.state.cycle == 16);  // wrapped within the run's sequence
+	keep({}, 1);  // stopping a run: the walk's sequence, down to a half
+	PT_CHECK(r.state.cycle == 0);
+	settle();
+	keep({0, 1, true}, 8);
+	PT_CHECK(r.state.cycle == 20);
+	settle();
+	PT_CHECK(r.state.cycle == 20);  // between steps it is kept, until a decision finds no key
+	keep({}, 1);
+	PT_CHECK(r.state.cycle == 0);
+	keep({0, 1, true}, 14);  // a run part way through its second step
+	PT_CHECK(r.state.motion == Motion::Run && r.state.cycle == 22);
+	for (int k = 0; k < 4 && r.state.motion != Motion::Walk; ++k)
+		r.step(down);  // a walk straight after a run: the walk's sequence from its start
+	PT_CHECK(r.state.motion == Motion::Walk && r.state.cycle == 0);
+	r.hold(down);
+	settle();
+	r.state.x = 0;
+	r.state.z = 2;
+	r.state.facing = Facing::Left;  // a bump into the grid's edge: 1 every fourth frame, 8 in all
+	const int before = r.state.cycle;
+	keep(left, 34);
+	PT_CHECK(seen[0] == before && seen[3] == before + 1 && seen[31] == (before + 8) % 16);
 }
 
 void runsATile() {
@@ -452,6 +510,7 @@ int main() {
 	saveAndLoad();
 	turnsThenWalks();
 	runsATile();
+	animation();
 	matchesTheGame();
 	blocked();
 	height();

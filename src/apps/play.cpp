@@ -154,18 +154,12 @@ std::size_t characterFrame(const sim::FieldState &state, std::size_t frames) {
 	if (frames < 16) {
 		return group;
 	}
-	const bool running = state.motion == sim::Motion::Run && frames >= 32;
-	std::size_t within = 0;  // standing
-	const bool moving = state.motion == sim::Motion::Walk || state.motion == sim::Motion::Run || state.motion == sim::Motion::Bump;
-	if (moving && state.length > 0 && state.frame * 16 >= state.length * 7 && state.frame + 1 < state.length) {
-		// A walk stands for its first 7 frames of 16 and puts a foot forward for the next 8, the fourth frame of the
-		// group leaving a tile whose x + z is odd and the second leaving an even one (play.md; runs and bumps in
-		// proportion, a guess).
-		within = ((state.x + state.z) & 1) == 0 ? 1 : 3;
-	} else if (state.motion == sim::Motion::Turn && state.frame >= 1 && state.frame <= 2) {
-		within = 1;  // a turn shows a foot forward for two frames once the facing has changed
-	}
-	return (running ? 16 : 0) + group * 4 + within;
+	// The field's animation counter picks the picture: its frame / 4 within the facing's group, of the run's groups
+	// from 16 (play.md, "Which frame, when"). Standing between two held run steps shows the walk's standing picture.
+	const bool standing = state.motion == sim::Motion::Stand;
+	const bool running = state.cycle >= 16 && !standing && frames >= 32;
+	const std::size_t frame = standing ? (state.cycle % 16u) / 8u * 8u : state.cycle % 16u;
+	return (running ? 16 : 0) + group * 4 + frame / 4;
 }
 
 sim::FieldInput Tour::next(const sim::FieldState &state) {
@@ -204,8 +198,7 @@ std::size_t characterFrame(const sim::Person &person, std::size_t frames) {
 	as.motion = person.motion;
 	as.frame = person.frame;
 	as.length = person.length;
-	as.x = person.x;
-	as.z = person.z;
+	as.cycle = person.cycle;
 	return characterFrame(as, frames);
 }
 

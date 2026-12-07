@@ -103,9 +103,10 @@ the first frame of a step, the one before the position first moves:
   picture; starting a run keeps the place in the stride (walk frame 24 became run frame 89), stopping goes back to the
   walk's frame 0. Walking into a wall the player does not move and the frame rises 1 every 4 DS frames (`confirmed`,
   the same script).
-- The engine draws the foot by the tile's parity (x + z odd: the fourth picture), which agrees with the counter on
-  straight walks from a turn, not after a stop and turn; runs and bumps in proportion to their length. Drawing the
-  counter needs it in the field's state ([O31](../open-items.md)).
+- The field's state keeps the counter (`cycle` in `sim::FieldState` and `sim::Person`, 0-15 the walk's sequence, 16-31
+  the run's), stepped by `scripts/field/step.lua` as above, and the drawing shows its picture: `cycle / 4` within the
+  facing's group, standing on a whole half. A walk straight after a run starts at the walk's frame 0 like a stop, which
+  is not measured ([O31](../open-items.md)). People keep the counter they were placed with.
 
 **Where.** The billboard faces the camera at 1:1 (a 32 unit quad is 32 pixels; the game's is one row taller,
 about 3%). Standing on open ground on Route 201 the game shows the player's sprite 5 pixels lower than a quad on the

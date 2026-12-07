@@ -65,7 +65,39 @@ local function arrive(state)
 	follow(state, w)
 end
 
+-- The animation counter (docs/design/play.md, "Which frame, when"; tools/harness/character_cycle.py): the frame within
+-- the facing's 16-frame walk sequence, or 16 + the frame within the run sequence. The game's objects tick every other
+-- frame; on the odd frames of a motion a walk or run adds 1 (8 a walk, 4 a run), a turn 4 up to 8, and a bump 1 on
+-- every fourth frame (8 a bump).
+local RUNNING = 16
+
+-- Standing: a walk keeps a whole half of its sequence; a run goes back to the walk's at its start
+-- (tools/harness/character_cycle.py). A walk straight after a run takes the same rule, which is not measured (O31).
+local function walking(cycle)
+	if cycle >= RUNNING then return 0 end
+	return cycle // 8 * 8
+end
+
+local function advance(state)
+	local m, f = state.motion, state.frame
+	if (m == WALK or m == RUN) and f % 2 == 1 then
+		local base = state.cycle - state.cycle % RUNNING
+		state.cycle = base + (state.cycle + 1) % RUNNING
+	elseif m == TURN and f % 2 == 1 and state.cycle < 8 then
+		state.cycle = state.cycle + 4
+	elseif m == BUMP and f % 4 == 3 then
+		state.cycle = (state.cycle + 1) % RUNNING
+	end
+end
+
 local function begin(state, motion, frames)
+	if motion == TURN then
+		state.cycle = 0
+	elseif motion == RUN and state.cycle < RUNNING then
+		state.cycle = RUNNING + state.cycle // 4 * 4  -- the place in the stride is kept
+	elseif (motion == WALK or motion == BUMP) and state.cycle >= RUNNING then
+		state.cycle = 0  -- the frame between two held steps keeps the stride: STAND is not here
+	end
 	state.motion = motion
 	state.frame = 0
 	state.length = frames
@@ -75,6 +107,7 @@ function step(state, input)
 	state.frames = state.frames + 1
 	if state.motion ~= STAND then
 		state.frame = state.frame + 1
+		advance(state)
 		if state.frame < state.length then return end
 		local moved = state.motion == WALK or state.motion == RUN
 		begin(state, STAND, 0)
@@ -89,7 +122,10 @@ function step(state, input)
 	-- seen. Motions last an even number of frames from decision to decision, so decisions stay on even frames.
 	if state.frames % 2 == 1 then return end
 	local dir = direction(input)
-	if dir == nil then return end
+	if dir == nil then
+		state.cycle = walking(state.cycle)
+		return
+	end
 	if dir ~= state.facing then
 		state.facing = dir
 		begin(state, TURN, FRAMES.turn)
