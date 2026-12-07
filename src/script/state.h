@@ -207,6 +207,16 @@ struct CutIn {
 };
 // 197 holds its script `cutInFrames` frames, and the cut-in asks for the Pokémon's cry `cutInCryFrame` frames in.
 inline constexpr std::uint16_t cutInFrames = 122, cutInCryFrame = 73;
+// The break 670 starts (game-scripts.md, Command 670): its kind (0 Cut, 1 Rock Smash, 2 file 215's), the variable it
+// sets to 1 `breakFrames` frames after 670, and frames since it started.
+struct Break {
+	std::uint8_t kind = 0;
+	std::uint16_t variable = 0;
+	std::uint16_t elapsed = 0;
+	bool operator==(const Break &) const = default;
+};
+inline constexpr std::uint16_t breakFrames = 92;
+inline constexpr std::uint8_t breakKinds = 3;
 
 // A person's own movement paused (98) or let go on (99) (game-scripts.md, Commands 98 and 99).
 struct PauseSet {
@@ -414,6 +424,8 @@ struct ScriptState {
 	std::uint32_t watchApps = 1;
 	// The cut-in 197 started, for whoever draws it, until it is over.
 	std::optional<CutIn> cutIn;
+	// The break 670 started, for whoever draws it, until it is over.
+	std::optional<Break> breakEffect;
 	// 109's changes, in order, for the field to apply.
 	std::vector<MovementSet> movementSets;
 	// Changes to the bag (123, 124), in order, until whoever keeps the bag applies them; the bag's answers see them.

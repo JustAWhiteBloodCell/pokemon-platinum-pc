@@ -277,6 +277,13 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 	if (state.cutIn && state.cutIn->elapsed >= cutInFrames) {
 		state.cutIn.reset();
 	}
+	if (state.breakEffect && ++state.breakEffect->elapsed >= breakFrames) {
+		const std::uint16_t done = state.breakEffect->variable;
+		state.breakEffect.reset();
+		if (auto set = setVariable(state, done, 1); !set) {
+			return std::unexpected(set.error());
+		}
+	}
 	for (std::size_t i = 0; i < state.contexts.size() && out; ++i) {
 		Context &c = state.contexts[i];
 		// A press on any frame ends 400's count at its next lowering.
