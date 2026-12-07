@@ -13,8 +13,8 @@ and load the game's state in memory, and the rules reload when a file under `scr
   for or the zone's first warp, facing as asked, at the ground's height there, with a new game's script state (no
   flag set, every variable 0) unless a battery save gives one: `apps::startFromSave` takes the save's zone, the tile
   the game starts the player on when it is continued, its facing, and its variables and flags
-  ([saves.md](../re/saves.md), read by `formats::readSave`). `Game::save` and `load` keep both states, whole or not at
-  all. Nothing here draws.
+  ([saves.md](../re/saves.md), read by `formats::readSave`). `Game::save` and `load` keep both states and the
+  message box, whole or not at all. Nothing here draws.
 - `apps::PlayDrawing`: what the renderer draws for a state. It reads the state and never changes it, so Accurate,
   Enhanced and the layout cannot change what the field does.
 - `apps::Tour`: a fixed walk for the benchmark and for pictures without a window (`pt_play --tour`, `--picture`): it
@@ -149,6 +149,30 @@ one frame a facing; fewer, the first (a `guess`). Signs (the events' sign sectio
 person whose event flag is set is not shown by the game (looks.md, `likely`); flags are not read yet, so every person
 is drawn.
 
+## Talking
+
+`Game::step(input, confirm)` runs a frame in this order, as the field and the script runner ask
+([field-movement.md](../re/field-movement.md), [script-runner.md](script-runner.md)):
+
+1. Confirm pressed: if the message box has pages after the one shown, it turns the page and goes no further.
+   Otherwise the field is asked to talk (`FieldWorld::talk`: the person ahead's script starts if the player stands
+   and none runs), and the press is the scripts' too.
+2. The scripts' frame (`script::step`), told that the message is out when the box shows its last page, the press,
+   and that the player is still when standing.
+3. What the scripts asked of the field (`FieldWorld::follow`: command 104's turn, and forgetting the talk at the end).
+4. The field's step, which reads no pad while a script runs.
+
+The box (`apps::MessageBox`) is simulation state: the message the scripts show (command 44 sets it, 52 clears it),
+its page and how many it has. Text is out at once (O34). A page ends at the text's waits for a new box or a scroll
+(0x25BC, 0x25BD), two lines a page, which is a guess (O35). `PlayDrawing` draws the page in the ROM's font on a
+box of our own at the bottom of the screen, a textured quad placed through the inverse of the field's view.
+
+A script that stops on a command with no meaning yet drops every running script, so the player is not held for
+ever; `Game::scriptError` keeps the error, `pt_play` prints it and shows it in the title. In a new game's state the
+friend's mother (zone 412) stops at 333 before any message; the person at (5, 5) of zone 417 talks through four
+pages to the end (`tests/play_test.cpp`). `pt_play --picture OUT --talk --facing up --zone 417 --at 5,6 --steps 30`
+draws that talk's first page. Sounds and cries are dropped (O35).
+
 ## R1
 
 `tools/bench.py --play N` runs `pt_play --bench` for each renderer: the tour from zone N, every step stepped by the
@@ -187,5 +211,5 @@ Measured 2026-12-06 on the machine `docs/harness.md` names (Intel Iris Pro Graph
 | 20, warping through 6 to 3 | 20,798 | 37 (75 ms) | 1 | 4,142 steps/s (69.2x) | 3,290 steps/s (55.0x) |
 | 3 | 21,223 | | 4 | 1,430 steps/s (23.9x) | 862 steps/s (14.4x) |
 
-The step is the field's movement only: no scripts, other characters, encounters or battles yet. Those come into the
-same measurement as they land in `Game`.
+These were measured with the field's movement only. The tour talks to no one, so the scripts' frame adds little;
+encounters and battles come into the same measurement as they land in `Game`.

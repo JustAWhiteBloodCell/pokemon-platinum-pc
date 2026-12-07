@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <future>
 #include <map>
 #include <memory>
@@ -18,9 +19,11 @@
 #include "cache/store.h"
 #include "formats/event.h"
 #include "formats/save.h"
+#include "formats/text.h"
 #include "fs/tree.h"
 #include "render/renderer.h"
 #include "rom/rom.h"
+#include "script/runner.h"
 #include "script/state.h"
 #include "sim/field.h"
 
@@ -43,6 +46,28 @@ struct PlayOptions {
 // the tile the game starts the player on when the save is continued, and the facing. The rest of `options` is kept.
 [[nodiscard]] rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options);
 
+// The message box as the simulation sees it (play.md, Talking): the message the scripts asked for, its page and how
+// many it has. Text is out at once (O34); a page ends at a wait for a new box or a scroll (text.md; that the game
+// pages there is a guess, O35), and a press of Confirm on any but the last turns the page instead of reaching the
+// scripts.
+struct MessageBox {
+	std::optional<script::Message> shown;
+	std::uint16_t page = 0;
+	std::uint16_t pages = 1;
+	bool operator==(const MessageBox &) const = default;
+	// The page shown is the last: command 44's wait for the text to be out ends.
+	bool out() const { return shown && page + 1 >= pages; }
+};
+
+// How many pages a message has: one more than its waits for a new box or a scroll that have text after them.
+std::uint16_t pagesOf(const formats::Message &message);
+
+// The message box's picture: page `page` of `message` in `font`, two lines of 16 pixels on a plain box of our own
+// (not the game's frame, O35). Lines end at line breaks; commands (names, numbers) are not drawn yet (O35).
+inline constexpr render::Extent kMessageBox{248, 44};
+inline constexpr std::array<std::uint32_t, 2> kMessageBoxAt{4, 144};  // on the DS's screen, from its top left
+render::Picture messagePicture(const formats::Message &message, std::uint16_t page, const formats::Font &font);
+
 // The simulation: the field's state and its step. Knows nothing of drawing.
 class Game {
 public:
@@ -50,13 +75,19 @@ public:
 	Game(const Game &) = delete;
 	Game &operator=(const Game &) = delete;
 
-	// On an error the state is unchanged.
-	[[nodiscard]] rom::Result<void> step(const sim::FieldInput &input);
+	// One frame, as play.md (Talking) orders it: Confirm talks to the person ahead, turns the box's page, or is the
+	// scripts' press; the scripts' frame; what they asked of the field; the field's step. A script that fails is
+	// dropped with every running script, so the player is not held for ever, and its error kept for scriptError().
+	// On any other error the state is unchanged.
+	[[nodiscard]] rom::Result<void> step(const sim::FieldInput &input, bool confirm = false);
 	// The rules again from their folder; on an error the old rules stay.
 	[[nodiscard]] rom::Result<void> reload();
 
 	const sim::FieldState &state() const { return state_; }
 	const script::ScriptState &scripts() const { return scripts_; }
+	const MessageBox &box() const { return box_; }
+	// The last script that failed, with its command, until another fails; empty if none has.
+	const std::string &scriptError() const { return scriptError_; }
 	// The whole simulation state, the field's and the scripts', as bytes; load() takes them back whole or not at all.
 	[[nodiscard]] std::vector<std::uint8_t> save() const;
 	[[nodiscard]] rom::Result<void> load(std::span<const std::uint8_t> bytes);
@@ -65,12 +96,20 @@ public:
 private:
 	Game(std::unique_ptr<sim::FieldWorld> world, std::filesystem::path rules)
 		: world_(std::move(world)), rules_(std::move(rules)) {}
+	// The box for the message the scripts show now: kept if it is the one shown, else from its first page.
+	[[nodiscard]] rom::Result<MessageBox> boxFor(const script::ScriptState &scripts, const MessageBox &box) const;
 
 	std::unique_ptr<sim::FieldWorld> world_;  // before the field, which asks it
 	std::optional<sim::Field> field_;
 	std::filesystem::path rules_;
+	script::Files files_;
+	script::Commands commands_ = script::Commands::engine();
+	std::function<rom::Result<rom::Bytes>(std::uint16_t)> banks_;  // members of pl_msg.narc
+	std::size_t glyphs_ = 0;  // of the font, which every character code must be within
 	sim::FieldState state_;
 	script::ScriptState scripts_;
+	MessageBox box_;
+	std::string scriptError_;
 };
 
 // Which of a character's `frames` shows the state, from 0. Sets of 16 frames or more: four a facing, in the order up,
@@ -108,8 +147,9 @@ public:
 	PlayDrawing &operator=(const PlayDrawing &) = delete;
 	~PlayDrawing();
 
-	// The state's picture with the player and the state's people. It views this object until the next call.
-	[[nodiscard]] rom::Result<render::Scene> at(const sim::FieldState &state, float aspect);
+	// The state's picture with the player, the state's people and the message box. It views this object until the
+	// next call.
+	[[nodiscard]] rom::Result<render::Scene> at(const sim::FieldState &state, float aspect, const MessageBox &box = {});
 
 	std::size_t triangles() const { return zoneIndices_ / 3; }
 	std::size_t loads() const { return loads_; }
@@ -170,6 +210,8 @@ private:
 								  std::vector<std::uint16_t> looks) const;
 	void start(std::uint16_t zone, std::uint16_t grid, std::array<float, 3> around);
 	rom::Result<render::Scene> scene(const sim::FieldState &state, float aspect);
+	// Adds the box over the scene, in screen space through the inverse of the scene's view.
+	rom::Result<void> drawBox(const MessageBox &box, render::Scene &scene);
 	// The worker's result, if it is done or `wait`; none if no work is under way.
 	rom::Result<std::optional<Prepared>> collect(bool wait);
 	// Uploads textures of `prepared` until the clock passes `until` (or all, with none); true when all are up.
@@ -196,6 +238,12 @@ private:
 	std::map<std::uint16_t, formats::Events> events_;  // by zone, read as needed
 	assets::FieldCamera camera_;
 	std::uint16_t playerLook_ = 0;
+	formats::Font font_;
+	std::optional<fs::Archive> banks_;  // pl_msg.narc
+	MessageBox boxDrawn_;  // what boxTexture_ shows
+	std::shared_ptr<const render::Texture> boxTexture_;
+	// Box textures replaced: let go once the picture after the one they were replaced in has ended.
+	std::vector<std::shared_ptr<const render::Texture>> boxLeaving_, boxGone_;
 
 	std::future<rom::Result<Prepared>> worker_;
 	std::optional<std::pair<std::uint16_t, std::array<float, 3>>> working_;  // grid and point being made

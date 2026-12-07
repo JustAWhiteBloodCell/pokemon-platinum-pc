@@ -224,6 +224,96 @@ void fromSave(const rom::Image &image, const apps::PlayOptions &base) {
 	PT_CHECK(!apps::startFromSave(save, options));
 }
 
+// The box's pages end at waits that have text after them; a page shows its two lines in the font, and only its own.
+void messageBox() {
+	using formats::Token;
+	formats::Font font;
+	for (std::uint8_t g = 0; g < 3; ++g) {
+		std::array<std::uint8_t, formats::Font::cell * formats::Font::cell> glyph{};
+		glyph.fill(0);
+		glyph[g] = 1;  // glyph g: one letter pixel in its first row, at column g
+		font.glyphs.push_back(glyph);
+		font.widths.push_back(10);
+	}
+	const Token letter1{Token::Kind::Character, 1, {}}, letter2{Token::Kind::Character, 2, {}},
+		letter3{Token::Kind::Character, 3, {}}, line{Token::Kind::Layout, formats::text::newline, {}},
+		page{Token::Kind::Layout, formats::text::pageWait, {}}, scroll{Token::Kind::Layout, formats::text::scrollWait, {}};
+	const formats::Message two{{letter1, line, letter2, page, letter3}, false};
+	PT_CHECK(apps::pagesOf(two) == 2);
+	PT_CHECK(apps::pagesOf(formats::Message{{letter1, page}, false}) == 1);  // a wait with nothing after
+	PT_CHECK(apps::pagesOf(formats::Message{{letter1, scroll, letter2, page, letter3}, false}) == 3);
+	PT_CHECK(apps::pagesOf(formats::Message{}) == 1);
+	const auto pixel = [](const render::Picture &p, std::uint32_t x, std::uint32_t y) {
+		const std::size_t at = (std::size_t{y} * p.extent.width + x) * 4;
+		return std::array<std::uint8_t, 3>{p.rgba[at], p.rgba[at + 1], p.rgba[at + 2]};
+	};
+	const std::array<std::uint8_t, 3> paper{248, 248, 248}, ink{80, 80, 88};
+	const render::Picture first = apps::messagePicture(two, 0, font), second = apps::messagePicture(two, 1, font);
+	PT_CHECK(first.extent == apps::kMessageBox && first.rgba.size() == std::size_t{first.extent.width} * first.extent.height * 4);
+	PT_CHECK(pixel(first, 8, 6) == ink && pixel(first, 9, 24) == ink && pixel(first, 9, 6) == paper);  // 1, then 2 below
+	PT_CHECK(pixel(second, 10, 6) == ink && pixel(second, 8, 6) == paper && pixel(second, 9, 24) == paper);  // 3 alone
+	PT_CHECK(pixel(first, 0, 0) != paper && pixel(first, 4, 4) == paper);  // the box's edge
+}
+
+// Talking, as play.md (Talking) orders a frame. To the person at (5, 5) of zone 417, from below: the box shows their
+// message and holds the player, presses turn its pages, and the talk ends with the player walking again. To the
+// friend's mother (zone 412, (4, 6)) in a new game's state: her script stops at a command with no meaning yet (333)
+// before any message, and is dropped with its error kept, so the player is not held.
+void talking(const rom::Image &image, apps::PlayOptions options) {
+	const auto begin = [&](std::uint16_t zone, std::int32_t x, std::int32_t z) {
+		options.zone = zone;
+		options.at = std::array<std::int32_t, 2>{x, z};
+		options.facing = sim::Facing::Up;
+		options.scripts = {};
+		auto game = apps::Game::create(image, options);
+		PT_CHECK(game.has_value());
+		if (game) {
+			PT_CHECK((*game)->step({}, true).has_value() && (*game)->state().talking.has_value());
+		}
+		return game;
+	};
+	const auto walksAgain = [](apps::Game &g) {
+		const std::int32_t z = g.state().z;
+		for (int k = 0; k < 40; ++k) {
+			PT_CHECK(g.step({.dz = 1}).has_value());
+		}
+		return g.state().z > z;
+	};
+	if (auto game = begin(417, 5, 6)) {
+		apps::Game &g = **game;
+		bool held = true;
+		for (int k = 0; k < 60 && !g.box().shown; ++k) {
+			PT_CHECK(g.step({.dz = 1}).has_value());
+			held = held && g.state().z == 6;
+		}
+		PT_CHECK(g.box().shown && held && g.box().page == 0 && g.box().shown == g.scripts().message);
+		const std::vector<std::uint8_t> mid = g.save();
+		int pages = 1;
+		for (int k = 0; k < 600 && !g.scripts().contexts.empty(); ++k) {
+			const std::uint16_t page = g.box().page;
+			PT_CHECK(g.step({}, k % 8 == 0).has_value());
+			pages += g.box().page > page ? 1 : 0;
+		}
+		PT_CHECK(g.scripts().contexts.empty() && !g.state().talking && !g.scripts().held && g.scriptError().empty());
+		std::printf("play_test: zone 417's talk: %d page(s), then the end\n", pages);
+		PT_CHECK(walksAgain(g));
+		PT_CHECK(g.load(mid).has_value() && g.save() == mid && g.box().shown);  // mid-talk, the box with it
+		std::vector<std::uint8_t> wrong = mid;
+		wrong[wrong.size() - 2] = 0;  // no pages
+		wrong.back() = 0;
+		PT_CHECK(!g.load(wrong) && g.save() == mid);
+	}
+	if (auto game = begin(412, 4, 7)) {
+		apps::Game &g = **game;
+		for (int k = 0; k < 4; ++k) {
+			PT_CHECK(g.step({}).has_value());
+		}
+		PT_CHECK(g.scripts().contexts.empty() && !g.state().talking && !g.box().shown);
+		PT_CHECK(g.scriptError().starts_with("command 333"));
+		PT_CHECK(walksAgain(g));
+	}
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -297,6 +387,7 @@ void playersRom() {
 	PT_CHECK(models && models->contains("billboad") && models->at("billboad") == assets::kBillboardModel);
 	drawnTour(*image, tree, options);
 	fromSave(*image, options);
+	talking(*image, options);
 }
 
 }  // namespace
@@ -308,6 +399,7 @@ int main() {
 	boards();
 	focus();
 	tour();
+	messageBox();
 	playersRom();
 	return test::finish("play_test");
 }

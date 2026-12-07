@@ -3,7 +3,7 @@
 // the field camera, which follows them; warps change zones.
 //
 // usage: pt_play [--rom ROM] [--save FILE] [--zone N] [--at X,Z] [--look N] [--rules FOLDER] [--api vulkan|opengl] [--mode accurate|enhanced]
-//                [--speed N] [--steps N] [--tour] [--picture OUT.ppm] [--bench SECONDS [--frame N] [--scale N] [--pace N] [--load-now]]
+//                [--speed N] [--steps N] [--tour] [--picture OUT.ppm [--talk] [--facing up|down|left|right]] [--bench SECONDS [--frame N] [--scale N] [--pace N] [--load-now]]
 //                [--software]
 //   --rom       the player's ROM; PT_ROM by default
 //   --save      a battery save (the chip's bytes, or DeSmuME's .dsv): start where it does, with its flags and
@@ -15,6 +15,8 @@
 //   --look N    the player's character by the look table: 0 the boy (by default), 263 the girl
 //   --tour      the input is a fixed walk (apps::Tour) instead of the controls
 //   --picture   runs --steps steps without a window, draws the last, writes it as a PPM picture, and quits
+//   --talk      with --picture: the player stands and presses Confirm on the first step, instead of the walk
+//   --facing    the way the player faces at the start; down by default
 //   --bench     for R1 (docs/design/pc.md): steps on the fixed walk for that long without a window, every step drawn,
 //               a picture ended after every --frame steps (10 by default, 10x at 60 pictures a second), and
 //               prints one line of JSON as pt_bench does. tools/bench.py --play runs it.
@@ -87,7 +89,7 @@ int main(int argc, char **argv) {
 	options.zone = 3;
 	std::string romPath = std::getenv("PT_ROM") != nullptr ? std::getenv("PT_ROM") : "";
 	std::string picture, savePath;
-	bool software = false, touring = false, loadNow = false;
+	bool software = false, touring = false, loadNow = false, talk = false;
 	int speed = 1;
 	std::uint64_t quitAfter = 0, frame = 10;
 	double benchSeconds = 0, pace = 0;
@@ -95,6 +97,10 @@ int main(int argc, char **argv) {
 		const std::string_view arg = argv[i];
 		if (arg == "--software") {
 			software = true;
+			continue;
+		}
+		if (arg == "--talk") {
+			talk = true;
 			continue;
 		}
 		if (arg == "--tour") {
@@ -121,6 +127,13 @@ int main(int argc, char **argv) {
 				return fail("--at takes X,Z");
 			}
 			options.at = std::array<std::int32_t, 2>{std::atoi(value.substr(0, comma).c_str()), std::atoi(value.substr(comma + 1).c_str())};
+		} else if (arg == "--facing") {
+			const std::array<std::string_view, 4> ways{"up", "down", "left", "right"};
+			const auto way = std::ranges::find(ways, value);
+			if (way == ways.end()) {
+				return fail("--facing takes up, down, left or right");
+			}
+			options.facing = static_cast<sim::Facing>(way - ways.begin());
 		} else if (arg == "--look") {
 			options.look = static_cast<std::uint16_t>(std::strtoul(value.c_str(), nullptr, 10));
 		} else if (arg == "--rules") {
@@ -210,7 +223,7 @@ int main(int argc, char **argv) {
 					return fail(stepped.error().message);
 				}
 				const auto t1 = Clock::now();
-				auto scene = (*drawing)->at((*game)->state(), kAspect);
+				auto scene = (*drawing)->at((*game)->state(), kAspect, (*game)->box());
 				if (!scene) {
 					return fail(scene.error().message);
 				}
@@ -257,7 +270,7 @@ int main(int argc, char **argv) {
 
 	if (!picture.empty()) {
 		for (std::uint64_t step = 0; step < quitAfter; ++step) {
-			if (auto stepped = (*game)->step(tour.next((*game)->state())); !stepped) {
+			if (auto stepped = talk ? (*game)->step({}, step == 0) : (*game)->step(tour.next((*game)->state())); !stepped) {
 				return fail(stepped.error().message);
 			}
 		}
@@ -273,7 +286,7 @@ int main(int argc, char **argv) {
 		if (!drawing) {
 			return fail(drawing.error().message);
 		}
-		auto scene = (*drawing)->at((*game)->state(), kAspect);
+		auto scene = (*drawing)->at((*game)->state(), kAspect, (*game)->box());
 		if (!scene) {
 			return fail(scene.error().message);
 		}
@@ -327,6 +340,8 @@ int main(int argc, char **argv) {
 	auto files = seen((*game)->rules());
 	std::uint64_t lastLook = platform::Window::now(), steps = 0;
 	bool broken = false;  // the rules failed: the field waits until they are fixed
+	bool confirm = false;  // pressed, for the next step: a picture with no step keeps it
+	std::string scriptError;
 	using input::Action;
 	for (bool running = true; running;) {
 		for (const platform::Event &event : (*window)->events()) {
@@ -339,6 +354,7 @@ int main(int argc, char **argv) {
 			}
 		}
 		const input::Actions pressed = controls.takePressed();
+		confirm = confirm || input::has(pressed, Action::Confirm);
 		if (input::has(pressed, Action::Quit)) {
 			running = false;
 		}
@@ -384,24 +400,28 @@ int main(int argc, char **argv) {
 		const std::uint64_t due = broken ? 0 : pacer.due(platform::Window::now());
 		const sim::FieldInput input = input::fieldInput(controls.held());
 		for (std::uint64_t i = 0; i < due && running; ++i) {
-			if (auto stepped = (*game)->step(touring ? tour.next((*game)->state()) : input); !stepped) {
+			if (auto stepped = (*game)->step(touring ? tour.next((*game)->state()) : input, std::exchange(confirm, false)); !stepped) {
 				std::fprintf(stderr, "pt_play: the rules failed; fix them and save: %s\n", stepped.error().message.c_str());
 				broken = true;
 				break;
 			}
-			auto scene = drawing->at((*game)->state(), kAspect);
+			auto scene = drawing->at((*game)->state(), kAspect, (*game)->box());
 			if (!scene) {
 				return fail(scene.error().message);
 			}
 			if (auto drawn = renderer->draw(*scene); !drawn) {
 				return fail(drawn.error().message);
 			}
+			if ((*game)->scriptError() != scriptError) {
+				scriptError = (*game)->scriptError();
+				std::fprintf(stderr, "pt_play: a script stopped and was dropped: %s\n", scriptError.c_str());
+			}
 			++steps;
 			running = quitAfter == 0 || steps < quitAfter;
 		}
 		if (due == 0) {
 			// Nothing stepped: the picture still shows where the player is, as after a reload.
-			auto scene = drawing->at((*game)->state(), kAspect);
+			auto scene = drawing->at((*game)->state(), kAspect, (*game)->box());
 			if (!scene) {
 				return fail(scene.error().message);
 			}
@@ -419,7 +439,8 @@ int main(int argc, char **argv) {
 		const sim::FieldState &s = (*game)->state();
 		(*window)->setTitle("pokemon-platinum-pc  zone " + std::to_string(s.zone) + "  " + std::to_string(s.x) + "," +
 							std::to_string(s.z) + "  " + std::to_string(pacer.speed()) + "x  " +
-							std::to_string(drawing->triangles()) + " triangles" + (broken ? "  rules failed" : ""));
+							std::to_string(drawing->triangles()) + " triangles" + (broken ? "  rules failed" : "") +
+							(scriptError.empty() ? "" : "  script stopped: " + scriptError));
 	}
 	return 0;
 }

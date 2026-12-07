@@ -59,6 +59,33 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	if (auto entered = game->world_->enter(start, options.scripts); !entered) {
 		return std::unexpected(entered.error());
 	}
+	auto files = sim::scriptFiles(image);
+	if (!files) {
+		return std::unexpected(files.error());
+	}
+	game->files_ = std::move(*files);
+	const fs::Tree tree(image);
+	auto fonts = tree.archive("graphic/pl_font.narc");
+	auto banks = tree.archive("msgdata/pl_msg.narc");
+	if (!fonts || !banks) {
+		return std::unexpected(Error{"the message box: " + (fonts ? banks.error() : fonts.error()).message});
+	}
+	auto fontFile = fonts->member(0);
+	if (!fontFile) {
+		return std::unexpected(Error{"the font: " + fontFile.error().message});
+	}
+	auto font = formats::readFont(*fontFile);
+	if (!font) {
+		return std::unexpected(Error{"the font: " + font.error().message});
+	}
+	game->glyphs_ = font->glyphs.size();
+	game->banks_ = [banks = std::move(*banks)](std::uint16_t n) -> Result<rom::Bytes> {
+		auto m = banks.member(n);
+		if (!m) {
+			return std::unexpected(Error{m.error().message});
+		}
+		return *m;
+	};
 	game->state_ = std::move(start);
 	game->scripts_ = options.scripts;
 	if (auto loaded = game->reload(); !loaded) {
@@ -67,50 +94,317 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	return game;
 }
 
-rom::Result<void> Game::step(const sim::FieldInput &input) {
-	if (!field_) {
-		return std::unexpected(Error{"no rules loaded"});
+namespace {
+
+bool pageEnd(const formats::Token &t) {
+	return t.kind == formats::Token::Kind::Layout && (t.code == formats::text::pageWait || t.code == formats::text::scrollWait);
+}
+
+// The inverse of a column-major 4x4 matrix, by elimination; none if it has none.
+std::optional<render::Matrix> inverse(const render::Matrix &m) {
+	std::array<std::array<double, 8>, 4> a{};
+	for (std::size_t r = 0; r < 4; ++r) {
+		for (std::size_t c = 0; c < 4; ++c) {
+			a[r][c] = m[c * 4 + r];
+		}
+		a[r][4 + r] = 1;
 	}
-	auto next = field_->step(state_, input, scripts_);
-	if (!next) {
-		return std::unexpected(next.error());
+	for (std::size_t c = 0; c < 4; ++c) {
+		std::size_t pivot = c;
+		for (std::size_t r = c + 1; r < 4; ++r) {
+			if (std::fabs(a[r][c]) > std::fabs(a[pivot][c])) {
+				pivot = r;
+			}
+		}
+		if (std::fabs(a[pivot][c]) < 1e-12) {
+			return std::nullopt;
+		}
+		std::swap(a[c], a[pivot]);
+		const double d = a[c][c];
+		for (double &v : a[c]) {
+			v /= d;
+		}
+		for (std::size_t r = 0; r < 4; ++r) {
+			if (r != c) {
+				const double f = a[r][c];
+				for (std::size_t k = 0; k < 8; ++k) {
+					a[r][k] -= f * a[c][k];
+				}
+			}
+		}
 	}
-	state_ = std::move(*next);
+	render::Matrix out{};
+	for (std::size_t r = 0; r < 4; ++r) {
+		for (std::size_t c = 0; c < 4; ++c) {
+			out[c * 4 + r] = static_cast<float>(a[r][4 + c]);
+		}
+	}
+	return out;
+}
+
+}  // namespace
+
+render::Picture messagePicture(const formats::Message &message, std::uint16_t page, const formats::Font &font) {
+	constexpr std::array<std::uint8_t, 4> paper{248, 248, 248, 255}, edge{72, 72, 80, 255}, ink{80, 80, 88, 255},
+		shadow{176, 176, 184, 255};
+	const auto [width, height] = kMessageBox;
+	render::Picture out{kMessageBox, std::vector<std::uint8_t>(std::size_t{width} * height * 4)};
+	const auto put = [&](std::int64_t x, std::int64_t y, const std::array<std::uint8_t, 4> &c) {
+		if (x >= 0 && y >= 0 && x < width && y < height) {
+			std::ranges::copy(c, out.rgba.begin() + static_cast<std::ptrdiff_t>((static_cast<std::size_t>(y) * width + static_cast<std::size_t>(x)) * 4));
+		}
+	};
+	for (std::uint32_t y = 0; y < height; ++y) {
+		for (std::uint32_t x = 0; x < width; ++x) {
+			put(x, y, x < 2 || y < 2 || x + 2 >= width || y + 2 >= height ? edge : paper);
+		}
+	}
+	std::uint16_t at = 0;
+	std::int64_t x = 8, line = 0;
+	bool waited = false;
+	for (const formats::Token &t : message.tokens) {
+		if (pageEnd(t)) {
+			waited = true;
+			continue;
+		}
+		if (waited) {
+			waited = false;
+			++at;
+			x = 8;
+			line = 0;
+		}
+		if (at != page) {
+			continue;
+		}
+		if (t.kind == formats::Token::Kind::Layout && t.code == formats::text::newline) {
+			x = 8;
+			++line;
+		} else if (t.kind == formats::Token::Kind::Character && t.code >= 1 && t.code <= font.glyphs.size() && line < 2) {
+			const std::size_t g = t.code - 1u;
+			const std::int64_t top = 6 + line * 18;
+			for (int gy = 0; gy < formats::Font::cell; ++gy) {
+				for (int gx = 0; gx < formats::Font::cell; ++gx) {
+					const std::uint8_t v = font.glyphs[g][static_cast<std::size_t>(gy * formats::Font::cell + gx)];
+					if (v == 1 || v == 2) {
+						put(x + gx, top + gy, v == 1 ? ink : shadow);
+					}
+				}
+			}
+			x += g < font.widths.size() ? font.widths[g] : formats::Font::cell;
+		}
+	}
+	return out;
+}
+
+rom::Result<void> PlayDrawing::drawBox(const MessageBox &box, render::Scene &scene) {
+	if (!box.shown) {
+		return {};
+	}
+	if (box != boxDrawn_ || !boxTexture_) {
+		const script::Message &m = *box.shown;
+		auto bytes = banks_->member(m.bank);
+		auto bank = bytes ? formats::readBank(*bytes, font_.glyphs.size()) : std::unexpected(Error{bytes.error().message});
+		if (!bank || m.index >= bank->size()) {
+			return std::unexpected(Error{"message " + std::to_string(m.index) + " of bank " + std::to_string(m.bank) +
+										 ": " + (bank ? "past the bank" : bank.error().message)});
+		}
+		auto texture = renderer_.makeTexture(messagePicture((*bank)[m.index], box.page, font_), {render::Filter::Nearest, true});
+		if (!texture) {
+			return std::unexpected(Error{texture.error().message});
+		}
+		if (boxTexture_) {
+			boxLeaving_.push_back(std::move(boxTexture_));
+		}
+		boxTexture_ = std::make_shared<const render::Texture>(std::move(*texture));
+		boxDrawn_ = box;
+	}
+	const auto undo = inverse(scene.main.transform);
+	if (!undo) {
+		return std::unexpected(Error{"the message box: the field's view has no inverse"});
+	}
+	// From the DS screen's pixels to clip space (y down, nearest depth), then back through the view.
+	const auto place = [&](float px, float py) {
+		const std::array<float, 4> clip{px / 128 - 1, py / 96 - 1, 0.001f, 1};
+		std::array<float, 4> p{};
+		for (std::size_t r = 0; r < 4; ++r) {
+			for (std::size_t c = 0; c < 4; ++c) {
+				p[r] += (*undo)[c * 4 + r] * clip[c];
+			}
+		}
+		return std::array<float, 3>{p[0] / p[3], p[1] / p[3], p[2] / p[3]};
+	};
+	const float x0 = static_cast<float>(kMessageBoxAt[0]), y0 = static_cast<float>(kMessageBoxAt[1]);
+	const float x1 = x0 + static_cast<float>(kMessageBox.width), y1 = y0 + static_cast<float>(kMessageBox.height);
+	const auto base = static_cast<std::uint32_t>(vertices_.size());
+	const auto first = static_cast<std::uint32_t>(indices_.size());
+	vertices_.push_back({place(x0, y0), {255, 255, 255, 255}, {0, 0}});
+	vertices_.push_back({place(x1, y0), {255, 255, 255, 255}, {1, 0}});
+	vertices_.push_back({place(x1, y1), {255, 255, 255, 255}, {1, 1}});
+	vertices_.push_back({place(x0, y1), {255, 255, 255, 255}, {0, 1}});
+	for (const std::uint32_t i : {0u, 1u, 2u, 0u, 2u, 3u}) {
+		indices_.push_back(base + i);
+	}
+	batches_.push_back({first, 6, {boxTexture_.get(), render::Blend::None}});
+	scene.vertices = vertices_;
+	scene.indices = indices_;
+	scene.main.batches = batches_;
 	return {};
 }
 
+std::uint16_t pagesOf(const formats::Message &message) {
+	std::uint16_t pages = 1;
+	bool wait = false;
+	for (const formats::Token &t : message.tokens) {
+		if (pageEnd(t)) {
+			wait = true;
+		} else if (wait) {
+			++pages;
+			wait = false;
+		}
+	}
+	return pages;
+}
+
+rom::Result<MessageBox> Game::boxFor(const script::ScriptState &scripts, const MessageBox &box) const {
+	if (scripts.message == box.shown) {
+		return box;
+	}
+	if (!scripts.message) {
+		return MessageBox{};
+	}
+	const script::Message &m = *scripts.message;
+	const std::string which = "message " + std::to_string(m.index) + " of bank " + std::to_string(m.bank);
+	auto bytes = banks_(m.bank);
+	if (!bytes) {
+		return std::unexpected(Error{which + ": " + bytes.error().message});
+	}
+	auto bank = formats::readBank(*bytes, glyphs_);
+	if (!bank) {
+		return std::unexpected(Error{which + ": " + bank.error().message});
+	}
+	if (m.index >= bank->size()) {
+		return std::unexpected(Error{which + ": the bank has " + std::to_string(bank->size())});
+	}
+	return MessageBox{m, 0, pagesOf((*bank)[m.index])};
+}
+
+rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
+	if (!field_) {
+		return std::unexpected(Error{"no rules loaded"});
+	}
+	sim::FieldState state = state_;
+	script::ScriptState scripts = scripts_;
+	MessageBox box = box_;
+	bool press = confirm;
+	if (press && box.shown && !box.out()) {
+		++box.page;
+		press = false;
+	}
+	if (press) {
+		if (auto talked = world_->talk(state, scripts, files_); !talked) {
+			return std::unexpected(talked.error());
+		}
+	}
+	const script::Input told{box.out(), press, state.motion == sim::Motion::Stand};
+	if (auto ran = script::step(scripts, commands_, files_, told); !ran) {
+		const script::Error &e = ran.error();
+		scriptError_ = "command " + std::to_string(e.command) + (e.unknown ? " (no meaning yet)" : "") + ": " + e.message;
+		scripts.contexts.clear();
+		scripts.held = false;
+		scripts.turnToPlayer = false;
+		scripts.message.reset();
+	}
+	world_->follow(state, scripts);
+	auto next = field_->step(state, input, scripts);
+	if (!next) {
+		return std::unexpected(next.error());
+	}
+	// Nothing plays sounds or cries yet (O35): they would pile up in the state.
+	scripts.sounds.clear();
+	scripts.cries.clear();
+	auto shown = boxFor(scripts, box);
+	if (!shown) {
+		return std::unexpected(shown.error());
+	}
+	state_ = std::move(*next);
+	scripts_ = std::move(scripts);
+	box_ = *shown;
+	return {};
+}
+
+namespace {
+
+void put32(std::vector<std::uint8_t> &out, std::uint32_t v) {
+	for (int i = 0; i < 4; ++i) {
+		out.push_back(static_cast<std::uint8_t>(v >> (8 * i)));
+	}
+}
+
+std::uint32_t get32(std::span<const std::uint8_t> b, std::size_t at) {
+	return static_cast<std::uint32_t>(b[at]) | static_cast<std::uint32_t>(b[at + 1]) << 8 |
+		   static_cast<std::uint32_t>(b[at + 2]) << 16 | static_cast<std::uint32_t>(b[at + 3]) << 24;
+}
+
+constexpr std::size_t kBoxBytes = 9;  // shown, bank, index, page, pages
+
+}  // namespace
+
 std::vector<std::uint8_t> Game::save() const {
-	// The field's bytes after their length, then the scripts'.
+	// The field's bytes after their length, the scripts' after theirs, then the message box.
 	const std::vector<std::uint8_t> field = sim::save(state_), scripts = script::save(scripts_);
 	std::vector<std::uint8_t> out;
-	const auto length = static_cast<std::uint32_t>(field.size());
-	for (int i = 0; i < 4; ++i) {
-		out.push_back(static_cast<std::uint8_t>(length >> (8 * i)));
-	}
+	put32(out, static_cast<std::uint32_t>(field.size()));
 	out.insert(out.end(), field.begin(), field.end());
+	put32(out, static_cast<std::uint32_t>(scripts.size()));
 	out.insert(out.end(), scripts.begin(), scripts.end());
+	const script::Message m = box_.shown.value_or(script::Message{});
+	out.push_back(box_.shown ? 1 : 0);
+	for (const std::uint16_t v : {m.bank, m.index, box_.page, box_.pages}) {
+		out.push_back(static_cast<std::uint8_t>(v));
+		out.push_back(static_cast<std::uint8_t>(v >> 8));
+	}
 	return out;
 }
 
 rom::Result<void> Game::load(std::span<const std::uint8_t> bytes) {
+	const auto fail = [](const std::string &why) { return std::unexpected(Error{"a game's state: " + why}); };
 	if (bytes.size() < 4) {
-		return std::unexpected(Error{"a game's state: cut off before its field's length"});
+		return fail("cut off before its field's length");
 	}
-	const std::uint32_t length = static_cast<std::uint32_t>(bytes[0]) | static_cast<std::uint32_t>(bytes[1]) << 8 |
-								 static_cast<std::uint32_t>(bytes[2]) << 16 | static_cast<std::uint32_t>(bytes[3]) << 24;
-	if (length > bytes.size() - 4) {
-		return std::unexpected(Error{"a game's state: its field's length passes the end"});
+	const std::uint32_t fieldLength = get32(bytes, 0);
+	if (fieldLength > bytes.size() - 4 || bytes.size() - 4 - fieldLength < 4) {
+		return fail("its field's length passes the end");
 	}
-	auto field = sim::load(bytes.subspan(4, length));
+	const std::size_t scriptsAt = 8 + std::size_t{fieldLength};
+	const std::uint32_t scriptsLength = get32(bytes, scriptsAt - 4);
+	if (scriptsLength > bytes.size() - scriptsAt || bytes.size() - scriptsAt - scriptsLength != kBoxBytes) {
+		return fail("its scripts' length does not leave the message box");
+	}
+	auto field = sim::load(bytes.subspan(4, fieldLength));
 	if (!field) {
-		return std::unexpected(Error{"a game's state: " + field.error().message});
+		return fail(field.error().message);
 	}
-	auto scripts = script::load(bytes.subspan(4 + length));
+	auto scripts = script::load(bytes.subspan(scriptsAt, scriptsLength));
 	if (!scripts) {
-		return std::unexpected(Error{"a game's state: " + scripts.error().message});
+		return fail(scripts.error().message);
+	}
+	const auto b = bytes.subspan(scriptsAt + scriptsLength);
+	const auto u16 = [&](std::size_t at) { return static_cast<std::uint16_t>(b[at] | b[at + 1] << 8); };
+	MessageBox box;
+	if (b[0] > 1) {
+		return fail("the message box's mark is neither 0 nor 1");
+	}
+	if (b[0] == 1) {
+		box.shown = script::Message{u16(1), u16(3)};
+	}
+	box.page = u16(5);
+	box.pages = u16(7);
+	if (box.pages == 0 || box.page >= box.pages || box.shown != scripts->message) {
+		return fail("the message box's page is outside its message, or another message than the scripts'");
 	}
 	state_ = std::move(*field);
 	scripts_ = std::move(*scripts);
+	box_ = box;
 	return {};
 }
 
@@ -248,6 +542,18 @@ rom::Result<std::unique_ptr<PlayDrawing>> PlayDrawing::create(render::Renderer &
 	}
 	out->models_ = std::move(*models);
 	out->playerLook_ = options.look;
+	auto fonts = tree.archive("graphic/pl_font.narc");
+	auto banks = tree.archive("msgdata/pl_msg.narc");
+	if (!fonts || !banks) {
+		return std::unexpected(Error{"the message box: " + (fonts ? banks.error() : fonts.error()).message});
+	}
+	auto fontFile = fonts->member(0);
+	auto font = fontFile ? formats::readFont(*fontFile) : std::unexpected(fontFile.error());
+	if (!font) {
+		return std::unexpected(Error{"the font: " + font.error().message});
+	}
+	out->font_ = std::move(*font);
+	out->banks_ = std::move(*banks);
 	const auto member = out->looks_.find(options.look);
 	if (member == out->looks_.end()) {
 		return std::unexpected(Error{"no look " + std::to_string(options.look) + " in the look table"});
@@ -481,6 +787,7 @@ rom::Result<void> PlayDrawing::swap(Prepared prepared) {
 }
 
 void PlayDrawing::pictureEnded() {
+	boxGone_ = std::exchange(boxLeaving_, {});
 	// Let go before the picture before this one ended, so nothing drawn since uses them.
 	retiring_.clear();
 	for (auto entry = made_.begin(); entry != made_.end();) {
@@ -528,9 +835,14 @@ rom::Result<std::optional<std::tuple<std::uint16_t, std::uint16_t, std::array<fl
 	return best;
 }
 
-rom::Result<render::Scene> PlayDrawing::at(const sim::FieldState &state, float aspect) {
+rom::Result<render::Scene> PlayDrawing::at(const sim::FieldState &state, float aspect, const MessageBox &box) {
 	const auto began = std::chrono::steady_clock::now();
 	auto made = scene(state, aspect);
+	if (made) {
+		if (auto drawn = drawBox(box, *made); !drawn) {
+			return std::unexpected(drawn.error());
+		}
+	}
 	if (calls_++ > 0) {
 		longestCallMs_ = std::max(longestCallMs_, msSince(began));
 	}
