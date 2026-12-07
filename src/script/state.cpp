@@ -220,7 +220,8 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.choice ? 1 : 0, 1);
 	put(out, s.choice.value_or(0), 1);
 	put(out, s.shop ? 1 : 0, 1);
-	put(out, s.shop.value_or(0), 2);
+	put(out, s.shop && s.shop->byBadges ? 1 : 0, 1);
+	put(out, s.shop ? s.shop->list : 0, 2);
 	put(out, s.menu ? 1 : 0, 1);
 	const Menu menu = s.menu.value_or(Menu{});
 	put(out, menu.x, 1);
@@ -493,12 +494,13 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	if (asking == 1) {
 		s.choice = static_cast<std::uint8_t>(cursor);
 	}
-	const auto shopOn = r.get(1), shopList = r.get(2);
-	if (shopOn > 1 || (shopOn == 0 && shopList != 0) || shopList >= shopLists) {
+	const auto shopOn = r.get(1), byBadges = r.get(1), shopList = r.get(2);
+	if (shopOn > 1 || byBadges > 1 || (shopOn == 0 && (byBadges != 0 || shopList != 0)) || shopList >= shopLists ||
+		(byBadges == 1 && shopList != 0)) {
 		return fail("the script state has a bad shop");
 	}
 	if (shopOn == 1) {
-		s.shop = static_cast<std::uint16_t>(shopList);
+		s.shop = Shop{byBadges == 1, static_cast<std::uint16_t>(shopList)};
 	}
 	const auto menuOn = r.get(1);
 	Menu menu;

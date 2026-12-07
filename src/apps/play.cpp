@@ -557,7 +557,7 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 	}
 	world_->follow(state, scripts);
 	if (scripts.shop) {
-		scriptError_ = "command 328: no shop screen yet (O65)";
+		scriptError_ = "commands 327 and 328: no shop screen yet (O65)";
 		scripts.shop.reset();
 		scripts.contexts.clear();
 	}

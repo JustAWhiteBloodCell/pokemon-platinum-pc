@@ -67,6 +67,14 @@ inline constexpr std::uint8_t boardFrames = 6;
 // The shop lists 328 can open: item lists of the ARM9's table at 0x02100B1C (game-scripts.md, Command 328).
 inline constexpr std::uint16_t shopLists = 20;
 
+// A shop 328 or 327 opened: one of the fixed lists, or (327) the mart whose stock grows with the badges, from the
+// ARM9's table of 19 (item, level) pairs at 0x020EBAFC.
+struct Shop {
+	bool byBadges = false;
+	std::uint16_t list = 0;  // for a fixed list
+	bool operator==(const Shop &) const = default;
+};
+
 // An option of the choice menu (command 66): an entry of the menu's bank, and the value an A on it gives.
 struct MenuOption {
 	std::uint8_t entry = 0, value = 0;
@@ -265,8 +273,8 @@ struct ScriptState {
 	// Asked by 58 and 59: the player turns to face this way (0 up, 1 down, 2 left, 3 right); the field makes it and
 	// clears this.
 	std::optional<std::uint8_t> turnPlayer;
-	// The shop list 328 opened (game-scripts.md, Command 328), until whoever runs the shop closes it and clears this.
-	std::optional<std::uint16_t> shop;
+	// The shop 328 or 327 opened (game-scripts.md, Command 328), until whoever runs the shop closes it and clears this.
+	std::optional<Shop> shop;
 	// The choice menu, from 64 or 65 until it is answered.
 	std::optional<Menu> menu;
 	// The YES/NO menu 62 shows, by its cursor (0 YES, 1 NO), until it is answered.

@@ -224,10 +224,10 @@ pointer, `likely`, not run).
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
 Variables and flags, and 34, 20, 21, 44, 48, 49, 52, 75, 76, 77, 78, 79, 94, 95, 96, 97, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 55, 56, 3, 53, 57, 58, 59, 62, 64, 65, 66, 67, 105, 188, 189, 203, 204,
-228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 328, 333, 334, 347, 391, 410, 445, 461, 513, 523, 566, 568, 571, 672, 674, 685, 812, 813, 814, 824 and 825. Run from a fresh state
+228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 327, 328, 333, 334, 347, 391, 410, 445, 461, 513, 523, 566, 568, 571, 672, 674, 685, 812, 813, 814, 824 and 825. Run from a fresh state
 for up to 64 frames, with each movement counted done at once, each sound, fade, count down (3) and healing machine (571) over at once, each battle won at once, each shop closed at once, A pressed each step (so YES
-at every 62, and the first option of every choice menu), no Pokémon in the party, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 2,906 end,
-763 stop at a command with no meaning yet (208 different commands), 1 at a 56 with no board, 394 at a
+at every 62, and the first option of every choice menu), no Pokémon in the party, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 2,925 end,
+744 stop at a command with no meaning yet (207 different commands), 1 at a 56 with no board, 394 at a
 230 whose trainer has no line of that kind (the pass starts the trainers' shared routine with every trainer's number;
 trainers without such a line have scripts of their own, `guess`), 4 at movement actions 71 and 41, 1 at a 94 on object 0xF2, 1 at a 233 whose number names a trainer
 past the archive (event number 3927), 4 at a 568 of kind 6 or 9 (O60), and 5 still run (A at every choice menu). The commands that stop the most entries:
@@ -236,7 +236,7 @@ past the archive (event number 3927), 4 at a 568 of kind 6 or 9 (O60), and 5 sti
 |---|---|
 | 390 | 22 |
 | 645 | 20 |
-| 327, 702 | 19 |
+| 702 | 19 |
 
 Most of the entries 101 held stopped at 674, 828, 679, 210 and 461 in turn, and now end. So do the 284 entries 566
 and then 34 held. The 29 that stopped at 813, and then the 27 of
@@ -494,6 +494,13 @@ the script goes on (at frame 141 for lists 8 and 2). The shop buys and sells on 
 script reads nothing back. That lists 8-13 and 19 are flagged as plain marts is the explainer's reading (`likely`,
 not seen). The engine sets `ScriptState::shop` to the list and waits (`Until::Shop`) until whoever runs the shop clears
 it; play has no shop screen yet and stops the script with an error (O65).
+
+**Command 327** (`confirmed` by the same run). Its operand (a value) is read and changes nothing (0 and 9 tried). It
+calls the same routine with r3 0 and a list it builds from the badges: with the badge byte (block 0 + 0x82) at 0, 0b111
+and 0xFF the list holds 4, 13 and 19 items, each holding the one before. It waits and closes as 328 does. That the list
+is the items of the ARM9's 19 (item, level) pairs at 0x020EBAFC whose level is at most a level the badge count gives
+(1 for none, 2 for 1-2, 3 for 3-4, 4 for 5-6, 5 for 7, 6 for 8), in table order, is the explainer's reading (`likely`;
+the three lengths fit it). The engine sets `shop` to the badge mart.
 
 **Command 812** (`confirmed` by `tools/harness/script_spots.py`, from the mother's script: `40 0x8004 mask`, `812
 0x8004 table x y` and a cry of 0x8004; the explainer named the routine, in overlay 5, and the tables). Its operands are
