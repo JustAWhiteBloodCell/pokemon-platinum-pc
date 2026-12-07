@@ -15,6 +15,7 @@
 #include "input/controls.h"
 #include "render/renderer.h"
 #include "sim/battle.h"
+#include "sim/battle_doubles.h"
 #include "sim/wild.h"
 
 // The battle as the player sees and drives it in play (docs/design/battle-view.md, Playing): the turn's messages and
@@ -75,8 +76,9 @@ struct Beat {
 
 inline constexpr std::uint8_t kPlayerSide = 2;
 
-// Pockets: the field's pocket screen, which BattlePlay steps and draws while it is up.
-enum class BattleMenu : std::uint8_t { None, Commands, Moves, Members, Pockets };
+// Pockets: the field's pocket screen, which BattlePlay steps and draws while it is up. Targets: a double battle's
+// choice of the battler a move aims at.
+enum class BattleMenu : std::uint8_t { None, Commands, Moves, Members, Pockets, Targets };
 
 // What the screen draws of the player's fighter beyond its battler: its moves' types and full PP, its gender (none:
 // genderless), and its growth rate's totals by level (none: no EXP bar).
@@ -159,7 +161,53 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 [[nodiscard]] render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt &art,
 												  const assets::HpBoxArt &boxes, const BattleText &text);
 
-// The battle in pt_play's window: opens a BattleScreen when Game's battle begins, steps it a frame at a time, plays the
+// A double battle as the player sees and drives it (battle-view.md, Double battles): each standing battler of the
+// player's, 0 then 2, is asked for a command; Fight leads to its moves, and a move that aims at one foe to the target
+// grid (the other side's 3 and 1 above, the player's 0 and 2 below, only a standing foe taken). Cancel goes back a
+// menu, from battler 2's commands to battler 0's moves. Beat sides are battlers.
+struct DoubleScreen {
+	sim::battle::doubles::DoubleState shown;  // what is drawn: HP as drained so far
+	std::array<std::uint32_t, 4> drainHp{};   // in 1/256
+	std::deque<Beat> beats;
+	std::uint32_t beatFrame = 0;
+	std::optional<std::uint64_t> drainStart;
+	std::uint32_t drainFrom = 0;
+	std::optional<Beat> line;
+	BattleMenu menu = BattleMenu::None;
+	std::uint8_t asking = 0;                  // the battler the menu is for: 0 or 2
+	std::uint8_t command = 0, move = 0;
+	std::uint8_t target = 0;                  // the cursor in kDoubleTargets
+	std::array<sim::battle::doubles::Choice, 2> chosen{};
+	std::array<std::optional<bool>, 4> female{};
+	std::array<FighterLooks, 2> looks{};      // battlers 0 and 2: their moves' types and full PP
+	bool notice = false;
+	bool ending = false;
+	bool done = false;
+};
+// The target grid by cursor: top left, top right, bottom left, bottom right.
+inline constexpr std::array<std::uint8_t, 4> kDoubleTargets{3, 1, 0, 2};
+
+// The screen for a double battle that has begun: the menu for the first standing battler. The opening's lines are
+// not played (O84).
+[[nodiscard]] DoubleScreen openDouble(const sim::battle::doubles::DoubleState &state, const sim::battle::Data &data);
+// One frame. Returns both choices once the last standing battler has its move and target; a fainted battler's is
+// left at its default. A move the double battle does not play, or with no PP, is not taken.
+[[nodiscard]] std::optional<std::array<sim::battle::doubles::Choice, 2>> stepDoubleScreen(
+	DoubleScreen &screen, const input::Actions &pressed, const sim::battle::Data &data, const Pacing &pacing,
+	const DrainClock &clock = {});
+void showDrain(DoubleScreen &screen, const DrainClock &clock);
+// The turn just played, as beats: each move's message once, then for each target it reached its drain, a critical
+// hit, its effectiveness or a miss, and a faint; then each experience gain and level reached, by battler. `after` is
+// the battle after the turn, none if it ended.
+void playDoubleTurn(DoubleScreen &screen, const sim::battle::doubles::Turn &turn,
+					const std::optional<sim::battle::doubles::DoubleState> &after, const sim::battle::Data &data,
+					const BattleText &text, const Pacing &pacing);
+// The picture: `art`'s background, platforms and sprites, the four HP boxes as drained, the line or the asked
+// battler's question, and the menu.
+[[nodiscard]] render::Picture doubleScreenPicture(const DoubleScreen &screen, const DoubleArt &art,
+												  const assets::HpBoxArt &boxes, const BattleText &text);
+
+// The battle in pt_play's window: opens a BattleScreen when Game's battle begins (a DoubleScreen for a double one), steps it a frame at a time, plays the
 // menu's choices through Game::choose, and draws the screen's picture over the whole screen. The battle's place is not
 // known in play, so the background and platforms are kBackground's and kPlatformKind's (O41).
 class BattlePlay {
@@ -168,8 +216,10 @@ public:
 	static constexpr std::uint8_t kPlatformKind = 2;
 
 	[[nodiscard]] static rom::Result<BattlePlay> create(const rom::Image &image, const fs::Tree &tree);
-	// Whether the battle has the frame: Game has one, or the last one's messages are still shown.
-	[[nodiscard]] bool active(const Game &game) const { return screen_.has_value() || game.battle().has_value(); }
+	// Whether the battle has the frame: Game has one, single or double, or the last one's messages are still shown.
+	[[nodiscard]] bool active(const Game &game) const {
+		return screen_.has_value() || doubleScreen_.has_value() || game.battle().has_value() || game.doubles().has_value();
+	}
 	// One frame: opens the screen if a battle began, steps it, and plays a choice. When Game refuses a choice, the menu
 	// stays up and the error is returned.
 	[[nodiscard]] rom::Result<void> step(Game &game, const input::Actions &pressed, std::uint64_t now = 0);
@@ -188,6 +238,7 @@ public:
 	[[nodiscard]] const std::vector<std::uint16_t> &sounds() const { return sounds_; }
 	[[nodiscard]] const std::optional<PocketScreen> &pockets() const { return pockets_; }
 	[[nodiscard]] const std::optional<BattleScreen> &screen() const { return screen_; }
+	[[nodiscard]] const std::optional<DoubleScreen> &doubleScreen() const { return doubleScreen_; }
 	// The picture the last scene drew.
 	[[nodiscard]] const render::Picture &drawn() const { return drawn_; }
 
@@ -198,6 +249,8 @@ private:
 		  pocketArt_(std::move(pocketArt)) {}
 	// The pocket screen's frame: Confirm on an item is the choice, which Game may refuse (sim::wild::usable).
 	[[nodiscard]] std::optional<sim::wild::Choice> stepPockets(const Game &game, const input::Actions &pressed);
+	// step for a double battle: opens its screen and art, steps it, and plays both choices through Game::chooseDouble.
+	[[nodiscard]] rom::Result<void> stepDouble(Game &game, const input::Actions &pressed);
 
 	const fs::Tree *tree_;
 	sim::battle::Data data_;
@@ -215,6 +268,8 @@ private:
 	DrainClock drain_{.mode = HpDrain::Fast};
 	std::optional<BattleScreen> screen_;
 	BattleArt art_;
+	std::optional<DoubleScreen> doubleScreen_;
+	DoubleArt doubleArt_;
 	std::uint16_t spriteSpecies_ = 0;  // the player's sprite in art_
 	std::optional<bool> spriteFemale_;
 	render::Picture drawn_;

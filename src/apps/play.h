@@ -172,13 +172,16 @@ public:
 	// onto a new tile while no script runs, the wild encounter check (sim::wild::arrive), which may start a battle. A
 	// script that fails is dropped with every running script, so the player is not held for ever, and its error kept
 	// for scriptError(). On any other error the state is unchanged. While a battle is on, the field, its people and
-	// the scripts wait: a step changes nothing.
+	// the scripts wait: a step changes nothing. So it is in a double battle.
 	[[nodiscard]] rom::Result<void> step(const sim::FieldInput &input, bool confirm = false);
 	// One turn of the battle that is on, with the player's choice (sim::wild::choose). When it ends, the field goes on
 	// from where it stood; HP and PP are back in the party. A lost wild battle wakes the player at the respawn
 	// (battle.md, Losing): the field moves there facing up, flag 0x961 is cleared, variable 0x403F set to 0, and the
 	// field script of home (0x7E4) or the Pokémon Center (0x7E5) starts. On an error the state is unchanged.
 	[[nodiscard]] rom::Result<sim::battle::Turn> choose(const sim::wild::Choice &choice);
+	// One turn of the double battle that is on, with the moves of battlers 0 and 2 (sim::wild::chooseDouble); its end
+	// as choose's. On an error the state is unchanged.
+	[[nodiscard]] rom::Result<sim::battle::doubles::Turn> chooseDouble(const std::array<sim::battle::doubles::Choice, 2> &choices);
 	// The mart a script opened (commands 327 and 328), which waits until closeShop(): what it sells, by the badges
 	// now (script::shopItems). An error when no shop is open or the ROM's list is refused.
 	[[nodiscard]] rom::Result<std::vector<std::uint16_t>> shopStock() const;
@@ -217,6 +220,7 @@ public:
 	// One frame of play, whatever has it: the play time counts in every state (saves.md, Play time).
 	void countFrame() { sim::wild::advance(wild_.playTime, 1); }
 	const std::optional<sim::battle::BattleState> &battle() const { return wild_.battle; }
+	const std::optional<sim::battle::doubles::DoubleState> &doubles() const { return wild_.doubles; }
 	// What the last step asked to be heard, in order: sound effects (the scripts' command 73, and the page turn's) and
 	// cries by species (command 76). Not part of the state: each step replaces them.
 	struct Heard {
@@ -244,6 +248,9 @@ private:
 	static constexpr std::uint16_t speciesNameBank = 412;
 	// The white-out after a lost wild battle, on copies; see choose().
 	[[nodiscard]] rom::Result<void> wakeUp(sim::FieldState &state, script::ScriptState &scripts) const;
+	// Takes `wild` after a battle's turn: when the battle ended, a script that started it reads its result, and a lost
+	// wild battle wakes the player (choose).
+	[[nodiscard]] rom::Result<void> afterTurn(sim::wild::State wild);
 	Game(std::unique_ptr<sim::FieldWorld> world, std::filesystem::path rules, std::array<std::uint16_t, 8> playerName,
 		 std::array<std::uint16_t, 8> rivalName)
 		: world_(std::move(world)), rules_(std::move(rules)), playerName_(playerName), rivalName_(rivalName) {}

@@ -189,6 +189,18 @@ that frame, as in a single battle, O41). Not known or drawn: the asked battler's
 later frames; not measured), and the double battle's background and platforms come from the place as in a single
 battle (O41). `pt_battle_view --double S0,S1,S2,S3` draws one.
 
+In play (`apps::DoubleScreen`, `apps::BattlePlay`) a double battle (`Game::doubles`) asks each standing battler of the
+player's in turn, 0 then 2, with the game's question (message 921 with that battler's name) and the single battle's
+commands and moves; only Fight is played (O84). A move at one foe then shows our one-screen target grid: the other
+side's battlers 3 and 1 in the top row, the player's 0 and 2 below, as the game's lower screen places them; the cursor
+starts on battler 3, or 1 when 3 has fainted, and only a standing foe is taken. A move at both foes (Growl, Leer)
+needs no target. Cancel goes back a menu, from battler 2's commands to battler 0's moves. `likely`, from the game's
+lower screen in `doubles-trainer-interp.dst` (the grid, its first cursor, Right to Magnemite, B back to the moves then
+the commands); the grid's look is ours. Both choices go to `Game::chooseDouble`; the turn is played as the single
+battle's beats (the move's line once, then for each target its drain, critical hit, effectiveness or miss, and faint),
+then each battler's experience and levels. A fainted battler's sprite and box are not drawn. The pacing is the single
+battle's (`likely`, not measured in a double battle).
+
 **Not drawn yet** (O41): the ball (battle/graphic/pl_batt_obj.narc), its throw, drop, shakes and fading, the foe's
 pull into the ball and its break-out (the sprite only hides and shows), the catch's jingle (sequence 0x467 in the
 game), the Pokédex line (871) and page and the nickname question that follow a catch; the shadow, the platforms' slide, the boxes' slide, a line's letters coming out one by one

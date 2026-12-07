@@ -553,7 +553,7 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 		return std::unexpected(Error{"no rules loaded"});
 	}
 	const sim::FieldInput before = std::exchange(held_, input);
-	if (wild_.battle) {
+	if (wild_.battle || wild_.doubles) {
 		heard_ = {};
 		return {};
 	}
@@ -729,7 +729,7 @@ rom::Result<std::vector<std::uint16_t>> Game::shopStock() const {
 std::span<const std::uint8_t> Game::itemPockets() const { return wildWorld_->itemPockets; }
 
 rom::Result<void> Game::startScript(std::uint16_t number, std::optional<std::uint16_t> reply) {
-	if (!scripts_.contexts.empty() || wild_.battle) {
+	if (!scripts_.contexts.empty() || wild_.battle || wild_.doubles) {
 		return std::unexpected(Error{"script " + std::to_string(number) + ": another script or a battle is on"});
 	}
 	if (auto started = script::start(scripts_, files_, formats::resolveScript(number, 0, 0)); !started) {
@@ -763,19 +763,39 @@ rom::Result<std::uint32_t> Game::sell(std::uint16_t item, std::uint16_t count) {
 }
 
 rom::Result<sim::battle::Turn> Game::choose(const sim::wild::Choice &choice) {
-	const bool asked = scripts_.battle.has_value();
 	sim::wild::State wild = wild_;
 	auto turn = sim::wild::choose(wild, *wildWorld_, choice);
 	if (!turn) {
 		return turn;
 	}
+	if (auto taken = afterTurn(std::move(wild)); !taken) {
+		return std::unexpected(taken.error());
+	}
+	return turn;
+}
+
+rom::Result<sim::battle::doubles::Turn> Game::chooseDouble(const std::array<sim::battle::doubles::Choice, 2> &choices) {
+	sim::wild::State wild = wild_;
+	auto turn = sim::wild::chooseDouble(wild, *wildWorld_, choices);
+	if (!turn) {
+		return turn;
+	}
+	if (auto taken = afterTurn(std::move(wild)); !taken) {
+		return std::unexpected(taken.error());
+	}
+	return turn;
+}
+
+rom::Result<void> Game::afterTurn(sim::wild::State wild) {
+	const bool asked = scripts_.battle.has_value();
+	const bool on = wild.battle || wild.doubles;
 	sim::FieldState state = state_;
 	script::ScriptState scripts = scripts_;
-	if (asked && !wild.battle && wild.last) {
+	if (asked && !on && wild.last) {
 		// The script's wait ends, with the result 236 and 237 read: 1 won, 2 lost (game-scripts.md).
 		scripts.battleResult = static_cast<std::uint32_t>(*wild.last);
 		scripts.battle.reset();
-	} else if (!wild.battle && wild.last == sim::wild::Outcome::Lost) {
+	} else if (!on && wild.last == sim::wild::Outcome::Lost) {
 		auto respawn = sim::wild::respawnOf(wild, *wildWorld_);
 		if (!respawn) {
 			return std::unexpected(respawn.error());
@@ -797,7 +817,7 @@ rom::Result<sim::battle::Turn> Game::choose(const sim::wild::Choice &choice) {
 	state_ = std::move(state);
 	scripts_ = std::move(scripts);
 	wild_ = std::move(wild);
-	return turn;
+	return {};
 }
 
 rom::Result<void> Game::wakeUp(sim::FieldState &state, script::ScriptState &scripts) const {

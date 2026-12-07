@@ -216,7 +216,8 @@ with the rest. After a field step that ends one tile on, with no script running,
 and the scripts wait, and `choose` plays a turn with the player's move. When a side faints the field goes on from the
 state it stood in, and the party holds the HP and PP the battle left. `battle()` is the plain state battle drawing
 reads. A battle a script asks for (`ScriptState::battle`, commands 229, 239 and 672) begins on the frame after the
-script's, as a single trainer battle; when it ends, `battleResult` gets 1 (won) or 2 (lost) and the request is cleared,
+script's, as a single trainer battle, or a double one for a trainer of battle kind 2 (`doubles()`, whose turns
+`chooseDouble` plays, the field waiting as for a single one); when it ends, `battleResult` gets 1 (won) or 2 (lost) and the request is cleared,
 which ends the script's wait. A lost wild battle wakes the player at the respawn (battle.md, Losing): `choose` takes
 the money, moves the field to the respawn entry's tile facing up, clears flag 0x961, sets variable 0x403F to 0 and
 starts field script 0x7E4 (home) or 0x7E5; entering a zone updates the respawn id (`sim::wild::entered`). The black

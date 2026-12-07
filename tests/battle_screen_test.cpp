@@ -352,6 +352,80 @@ void switching() {
 	PT_CHECK(t.menu == apps::BattleMenu::Commands && t.notice);
 }
 
+// A double battle (battle-view.md, Double battles): battler 0 then 2 is asked; a move at one foe goes to the target
+// grid, Growl's kind at both foes does not; a fainted foe is not taken; Cancel goes back a menu; a turn's beats.
+void doubles() {
+	const apps::Pacing pacing;
+	sim::battle::Data d = data();
+	d.moves[45].effect = 18;  // Growl: lowers Attack, at both foes
+	d.moves[45].target = 4;
+	sim::battle::doubles::DoubleState state;
+	const sim::battle::BattleState single = battle(sim::battle::Kind::Trainer);
+	state.battlers = {single.battlers[0], single.battlers[1], single.battlers[0], single.battlers[1]};
+	state.battlers[0].pp = {35, 40, 0, 0};
+	state.battlers[2].pp = {35, 40, 0, 0};
+	const auto step = [&](apps::DoubleScreen &s, std::initializer_list<Action> keys) {
+		return apps::stepDoubleScreen(s, press(keys), d, pacing);
+	};
+	apps::DoubleScreen s = apps::openDouble(state, d);
+	PT_CHECK(!step(s, {}) && s.menu == apps::BattleMenu::Commands && s.asking == 0);
+	PT_CHECK(!step(s, {Action::Right}) && !step(s, {Action::Confirm}) && s.notice && s.menu == apps::BattleMenu::Commands);
+	PT_CHECK(!step(s, {Action::Left}) && !step(s, {Action::Confirm}) && s.menu == apps::BattleMenu::Moves && !s.notice);
+	PT_CHECK(!step(s, {Action::Confirm}) && s.menu == apps::BattleMenu::Targets && s.target == 0);  // the left foe
+	PT_CHECK(!step(s, {Action::Down}) && s.target == 2 && !step(s, {Action::Confirm}) && s.menu == apps::BattleMenu::Targets);
+	PT_CHECK(!step(s, {Action::Up}) && !step(s, {Action::Right}) && s.target == 1);
+	PT_CHECK(!step(s, {Action::Confirm}) && s.asking == 2 && s.menu == apps::BattleMenu::Commands);
+	PT_CHECK(s.chosen[0] == (sim::battle::doubles::Choice{0, 1}));
+	PT_CHECK(!step(s, {Action::Cancel}) && s.asking == 0 && s.menu == apps::BattleMenu::Moves);
+	PT_CHECK(!step(s, {Action::Confirm}) && !step(s, {Action::Confirm}) && s.asking == 2);  // Tackle at 3 again
+	PT_CHECK(!step(s, {Action::Confirm}) && !step(s, {Action::Right}) && s.move == 1);
+	auto both = step(s, {Action::Confirm});  // Growl: no target grid
+	PT_CHECK(both && (*both)[0] == (sim::battle::doubles::Choice{0, 3}) && (*both)[1].slot == 1 &&
+			 s.menu == apps::BattleMenu::None);
+
+	// Battler 0 down: battler 2 is asked first; the left foe down: the cursor starts on the right.
+	sim::battle::doubles::DoubleState down = state;
+	down.battlers[0].hp = 0;
+	down.battlers[3].hp = 0;
+	apps::DoubleScreen t = apps::openDouble(down, d);
+	PT_CHECK(!step(t, {}) && t.asking == 2 && !step(t, {Action::Confirm}) && !step(t, {Action::Confirm}) && t.target == 1);
+	PT_CHECK(!step(t, {Action::Left}) && !step(t, {Action::Confirm}) && t.menu == apps::BattleMenu::Targets);
+	PT_CHECK(!step(t, {Action::Cancel}) && !step(t, {Action::Cancel}) && t.menu == apps::BattleMenu::Commands);
+	PT_CHECK(!step(t, {Action::Cancel}) && t.asking == 2);  // no battler 0 to go back to
+	PT_CHECK(!step(t, {Action::Confirm}) && !step(t, {Action::Confirm}));
+	auto alone = step(t, {Action::Confirm});
+	PT_CHECK(alone && (*alone)[1] == (sim::battle::doubles::Choice{0, 1}));
+
+	// A turn: Growl from 2 at both under one line, Tackle from 0 at 1 that makes it faint, battler 0's gain.
+	sim::battle::doubles::Turn turn;
+	turn.actions = {{2, 1, 1, 45, false, true, 0}, {2, 1, 3, 45, false, true, 0}, {0, 0, 1, 33, false, true, 15}};
+	turn.gains.push_back({0, {.experience = 30, .levels = 1, .learnt = {}}});
+	sim::battle::doubles::DoubleState after = state;
+	after.battlers[1].hp = 0;
+	after.battlers[0].level = 7;
+	apps::DoubleScreen u = apps::openDouble(state, d);
+	apps::playDoubleTurn(u, turn, after, d, text(), pacing);
+	std::vector<std::pair<Beat::Kind, std::uint16_t>> kinds;
+	for (const Beat &b : u.beats) {
+		kinds.emplace_back(b.kind, b.kind == Beat::Kind::Line ? b.entry : b.kind == Beat::Kind::Drain ? b.hp : 0);
+	}
+	using K = Beat::Kind;
+	PT_CHECK(kinds == (std::vector<std::pair<K, std::uint16_t>>{
+						  {K::Line, 3 * 45}, {K::Line, 3 * 33}, {K::Drain, 0}, {K::Wait, 0}, {K::Wait, 0},
+						  {K::Line, 32}, {K::Line, 1}, {K::Level, 0}, {K::Line, 3}}));
+	PT_CHECK(u.beats[0].side == 2 && u.beats[5].side == 1 && u.beats[6].side == 0 && u.beats[6].number == 30 && u.beats[8].number == 7);
+	PT_CHECK(u.shown.battlers[1].hp == 15 && u.shown.battlers[0].level == 6);
+	std::uint32_t frames = 0;
+	while (u.menu == apps::BattleMenu::None && !u.done && frames < 100000) {
+		(void)step(u, {});
+		++frames;
+	}
+	PT_CHECK(u.shown.battlers[1].hp == 0 && u.shown.battlers[0].level == 7 && u.menu == apps::BattleMenu::Commands);
+	apps::DoubleScreen v = apps::openDouble(state, d);
+	apps::playDoubleTurn(v, {}, std::nullopt, d, text(), pacing);
+	PT_CHECK(!step(v, {}) && v.done);
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -570,6 +644,53 @@ void catchFromGrass(const rom::Image &image, const fs::Tree &tree, const render:
 	std::printf("battle_screen_test: caught species %u with a ball from the battle's bag\n", foe);
 }
 
+// A script's request for trainer 368's double battle (Magnemite and Ralts, as doubles-trainer-interp.dst) against two
+// Turtwig: the field waits, the screen asks battler 0 then 2, Fight, Tackle and the first foe the grid offers, and the
+// grid is drawn as its picture. No trainer of battle kind 2 has only moves the double battle plays (O84): the turn
+// is refused with the reason, nothing changes, and the screen asks again.
+void doubleFromScript(const rom::Image &image, const fs::Tree &tree, const render::Device &device) {
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 342;
+	options.at = std::array<std::int32_t, 2>{115, 854};
+	options.facing = sim::Facing::Right;
+	const sim::battle::Battler turtwig{.species = 387, .level = 6, .attack = 14, .defence = 13, .speed = 9, .spAttack = 11,
+									   .spDefence = 13, .hp = 23, .maxHp = 23, .moves = {33, 0, 0, 0}, .pp = {35, 0, 0, 0}};
+	options.party = {turtwig, turtwig};
+	options.scripts.battle = script::BattleRequest{.enemy1 = 368};
+	auto made = apps::Game::create(image, options);
+	auto play = apps::BattlePlay::create(image, tree);
+	PT_CHECK(made.has_value() && play.has_value());
+	if (!made || !play) {
+		return;
+	}
+	apps::Game &g = **made;
+	g.pin({.battleSeed = 0x310CFF19u});
+	PT_CHECK(g.step({}) && g.doubles() && !g.battle() && play->active(g));
+	const sim::FieldState still = g.state();
+	PT_CHECK(g.step({.dx = 1}) && g.state() == still);  // the field waits
+	if (!g.doubles()) {
+		return;
+	}
+	const std::vector<std::uint8_t> before = g.save();
+	bool drawnRight = false, askedSecond = false;
+	std::string refused;
+	for (int frames = 0; frames < 200 && refused.empty(); ++frames) {
+		const auto &screen = play->doubleScreen();
+		if (screen && screen->menu == apps::BattleMenu::Targets && screen->asking == 0) {
+			drawnRight = drawnRight || drawnAsPicture(*play, device);
+		}
+		askedSecond = askedSecond || (screen && screen->asking == 2);
+		const bool menu = screen && screen->menu != apps::BattleMenu::None;
+		auto stepped = play->step(g, menu ? press({Action::Confirm}) : input::Actions{});
+		refused = stepped ? "" : stepped.error().message;
+	}
+	PT_CHECK(drawnRight && askedSecond && refused.find("not measured") != std::string::npos);
+	PT_CHECK(g.save() == before && play->doubleScreen() && play->doubleScreen()->menu == apps::BattleMenu::Commands &&
+			 play->doubleScreen()->asking == 0);
+	std::printf("battle_screen_test: trainer 368's double battle in play, the first turn refused: %s\n", refused.c_str());
+}
+
 void playersGame() {
 	const char *path = std::getenv("PT_ROM");
 	auto image = path != nullptr ? rom::Image::load(path) : std::unexpected(rom::Error{"PT_ROM not set"});
@@ -583,12 +704,14 @@ void playersGame() {
 		PT_CHECK(!game.empty() && game == fast);
 		faintThenSwitch(*image, tree, **device);
 		catchFromGrass(*image, tree, **device);
+		doubleFromScript(*image, tree, **device);
 	}
 }
 
 }  // namespace
 
 int main() {
+	doubles();
 	opening();
 	menu();
 	turn();
