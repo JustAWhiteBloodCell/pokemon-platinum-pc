@@ -195,6 +195,11 @@ void turn() {
 			 gains[4].kind == Beat::Kind::Exp && gains[4].number == 500);
 	(void)runBeats(x, pacing);
 	PT_CHECK(x.done && x.exp == 500 && x.shown.battlers[0].level == 7);
+	apps::BattleScreen y = apps::openBattle(grower, g, text(), pacing);
+	y.beats.clear();
+	y.traded = true;
+	apps::playTurn(y, won, std::nullopt, sim::wild::Outcome::Won, g, text(), pacing);
+	PT_CHECK(!y.beats.empty() && y.beats.front().entry == 2);
 
 	// A line's hold is cut by Confirm once its letters are out; the move's line is not.
 	apps::BattleScreen c = apps::openBattle(battle(sim::battle::Kind::Wild), d, text(), pacing);
@@ -238,6 +243,9 @@ void playersRom() {
 	PT_CHECK(t->battle.size() > 979 && t->moveUse.size() > 3 * 467 && t->moves.size() > 467 && t->types.size() >= 17);
 	sim::battle::Battler turtwig{.species = 387};
 	PT_CHECK(apps::battlerName(turtwig, *t) == (std::vector<std::uint16_t>{0x13E, 0x13F, 0x13C, 0x13E, 0x141, 0x133, 0x131}));
+	sim::battle::Battler named{.species = 387};
+	named.nickname = {0x12B, 0x12C, 0xFFFF};
+	PT_CHECK(apps::battlerName(named, *t) == (std::vector<std::uint16_t>{0x12B, 0x12C}));
 	auto d = sim::battle::readData(*image);
 	PT_CHECK(d.has_value());
 	if (d) {

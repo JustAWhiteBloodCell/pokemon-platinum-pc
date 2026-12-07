@@ -90,6 +90,7 @@ struct BattleScreen {
 	// The player's: the experience drawn, and the totals of its growth rate by level (none: no EXP bar).
 	std::uint32_t exp = 0;
 	std::optional<formats::ExperienceTable> growth;
+	bool traded = false;  // its original trainer is not the player: the boosted experience line
 };
 
 // A battler's gender by its species' ratio and its personality's low byte (battle-view.md, Playing): none for 255,
@@ -111,7 +112,7 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 			  std::optional<sim::wild::Outcome> outcome, const sim::battle::Data &data, const BattleText &text,
 			  const Pacing &pacing);
 
-// A battler's name in character codes: its species' name.
+// A battler's name in character codes: its nickname, or its species' name when it has none (a foe).
 [[nodiscard]] std::vector<std::uint16_t> battlerName(const sim::battle::Battler &battler, const BattleText &text);
 // The screen's picture: the battle art (background, platforms and sprites, from `art`), the HP boxes as drained, the
 // message box with the line shown or the menu's question, and the menu.

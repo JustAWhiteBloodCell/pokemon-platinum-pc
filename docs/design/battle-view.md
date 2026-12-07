@@ -82,7 +82,7 @@ are `likely`: read from the game's code by the explainer session, not run. The E
 check are chosen to fill what the game's bar shows; reading the game's EXP is not done.
 
 **Playing** (`apps::BattleScreen`, `apps::BattlePlay`). While `apps::Game` has a battle, `pt_play` draws the battle
-screen in place of the field, from the battle's state, and the field waits. The screen plays a list of beats, each a
+screen in place of the field, from the battle's state, and the field waits. A Pokémon is named by its nickname, or by its species when it has none. The screen plays a list of beats, each a
 line in the message box, an HP drain or a wait, then shows the command menu; the menu's choice goes to `Game::choose`,
 and the turn it returns becomes the next beats. In order: the wild Pokémon's appearance (bank 368, 965) and the player's sending out (979) at
 the start; for each move of the turn, its use (bank 0, entry 3 x move + 0 for the player's, 1 for a wild Pokémon's,
@@ -108,7 +108,8 @@ After a win (`Turn::gain`), the experience gained (bank 368, 1; buffer 0 the nam
 the player's EXP bar fills one pixel of the level's 96 a frame toward the new total; each level reached raises the
 box's level and shows its line (3, buffer 1 the level), and the bar starts again from empty. The line's buffers are
 read from the ROM's message, `confirmed` by drawing it; the bar's pace is a `guess` from the explainer's reading,
-not run. Entry 2, the line for a traded Pokémon's boosted experience, is not used: the trainer id is not known yet.
+not run. A Pokémon whose original trainer is not the player (its trainer id against the save's) shows entry 2, the boosted
+experience line, instead.
 
 The HP drain is a drawing setting (pc.md R5): Game drains as above, a step every 2 DS frames, so it is faster at a
 higher speed; Fast, the default, moves the bar and its digits from the old HP to the new in a fixed time of the wall
@@ -130,7 +131,7 @@ background is 0 and the platforms kind 2 (O41). `battle_screen_test` plays a bat
 end through the menu, and checks that the drawn scene is the screen's picture pixel for pixel.
 
 **Not drawn yet** (O41): the shadow, the platforms' slide, the boxes' slide, a line's letters coming out one by one
-(the line shows whole for its time), stat changes, the stats and moves a level brings, the fainted Pokémon's drop (it stays until the end), nicknames, the bag and party in battle,
+(the line shows whole for its time), stat changes, the stats and moves a level brings, the fainted Pokémon's drop (it stays until the end), the bag and party in battle,
 the battle's own background and platforms in play, forms (Unown, Castform, Deoxys, Burmy and Wormadam, Cherrim,
 Shellos and Gastrodon, Rotom, Giratina, Shaymin, Arceus; refused with an error) and Spinda's spots (refused),
 trainers' sprites, shiny sprites in play, and the bob.

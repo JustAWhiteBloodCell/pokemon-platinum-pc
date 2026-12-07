@@ -21,7 +21,7 @@ using sim::battle::BattleState;
 constexpr std::uint16_t kWildAppeared = 965, kGo = 979, kWhatWill = 921, kCommandWords = 924, kPpWord = 938,
 						kHpNumbers = 937, kMissed = 12, kNoEffect = 27, kFainted = 30, kCritical = 774,
 						kNotVery = 779, kSuper = 780, kGotAway = 781, kNoRunning = 793, kGained = 1,
-						kGrew = 3;
+						kBoosted = 2, kGrew = 3;
 constexpr std::uint16_t kBattleBank = kBattleMessages;
 // Character codes (text.md, Characters).
 constexpr std::uint16_t kDigit0 = 0x121, kCapitalA = 0x12B, kSpace = 0x1DE;
@@ -121,6 +121,16 @@ Result<BattleText> readBattleText(const fs::Tree &tree) {
 }
 
 std::vector<std::uint16_t> battlerName(const Battler &battler, const BattleText &text) {
+	std::vector<std::uint16_t> nickname;
+	for (const std::uint16_t code : battler.nickname) {
+		if (code == 0xFFFF || code == 0) {
+			break;
+		}
+		nickname.push_back(code);
+	}
+	if (!nickname.empty()) {
+		return nickname;
+	}
 	return battler.species < text.species.size() ? charactersOf(text.species[battler.species]) : std::vector<std::uint16_t>{};
 }
 
@@ -328,7 +338,7 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 	if (turn.gain && turn.gain->experience > 0) {
 		std::uint8_t level = screen.shown.battlers[0].level;
 		std::uint32_t total = screen.exp;
-		Beat gained = line(screen, text, pacing, kBattleBank, kGained, 0, pacing.hold);
+		Beat gained = line(screen, text, pacing, kBattleBank, screen.traded ? kBoosted : kGained, 0, pacing.hold);
 		gained.number = turn.gain->experience;
 		screen.beats.push_back(gained);
 		const std::uint32_t to = total + turn.gain->experience;
@@ -562,6 +572,7 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 			art.platforms[side] = std::move(*platform);
 			art.sprites[side] = std::move(*sprite);
 		}
+		opened.traded = state.battlers[0].trainerId != game.wild().trainerId;
 		screen_ = std::move(opened);
 		art_ = std::move(art);
 	}
