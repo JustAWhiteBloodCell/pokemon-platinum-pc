@@ -85,7 +85,7 @@ struct Cell {
 };
 
 struct Cells {
-	std::uint32_t mapping = 0;  // tile index step: 32 bytes << mapping (likely)
+	std::uint32_t mapping = 0;  // tile index step: 32 bytes << mapping (graphics-2d.md)
 	std::vector<Cell> cells;
 	std::size_t tileStep() const { return std::size_t{32} << mapping; }
 };

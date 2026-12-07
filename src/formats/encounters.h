@@ -34,7 +34,7 @@ struct EncounterRecord {
 	std::array<std::uint16_t, 2> swarm{}, day{}, night{};
 	std::array<std::uint16_t, 4> radar{};
 	std::array<std::uint32_t, 2> unknown8C{};  // 0 or 100 each
-	std::uint32_t formIndex = 0;  // 0-8; meaning a guess
+	std::uint32_t formIndex = 0;  // 0-8 (encounter-tables.md)
 	std::array<std::uint16_t, 10> dualSlot{};  // two per other cartridge
 	WaterTable surf, unusedF8, oldRod, goodRod, superRod;
 };
@@ -46,7 +46,7 @@ struct Zone {
 	static constexpr std::uint16_t noEncounters = 0xFFFF;
 	std::uint8_t area = 0, unknown1 = 0;
 	std::uint16_t matrix = 0, script = 0, levelScript = 0, messages = 0;
-	std::array<std::uint16_t, 2> music{};  // a guess
+	std::array<std::uint16_t, 2> music{};  // day and night (encounter-tables.md)
 	std::uint16_t encounters = noEncounters, events = 0;
 	std::array<std::uint8_t, 6> rest{};
 };
