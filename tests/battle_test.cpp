@@ -811,6 +811,18 @@ void wildBuild() {
 	}
 	Lcg field{1};
 	PT_CHECK(!wildPokemon(field, 0, 5, d) && !wildPokemon(field, 2, 0, d) && !wildPokemon(field, 9, 5, d));
+	{
+		// Command 150's draws: the harness's seed 0x12345678 gave personality 0x84EA0B71 and IVs 0x3A70598A
+		// (saves.md, A given Pokémon's entry), and the generator moved on four steps.
+		Lcg given{0x12345678u};
+		auto g = givenPokemon(given, 2, 9, d);
+		Lcg four{0x12345678u};
+		for (int i = 0; i < 4; ++i)
+			four.next();
+		PT_CHECK(g && g->personality == 0x84EA0B71u && g->ivs == 0x3A70598Au && given == four);
+		PT_CHECK(g && (g->moves == std::array<std::uint16_t, 4>{45, 10, 43, 52}) && g->hp == g->maxHp);
+		PT_CHECK(!givenPokemon(given, 0, 5, d) && !givenPokemon(given, 2, 0, d) && !givenPokemon(given, 9, 5, d));
+	}
 }
 
 void saveAndLoad() {

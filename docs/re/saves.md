@@ -193,6 +193,24 @@ land encounter behaviours, 0x05, 0x06, 0x0B, 0x24, 0x25, 0x72, 0x77 and 0x7B tak
 The battle values from +0x14 to the end (0x50 bytes: an empty mail and the seal places) are byte for byte those of
 the save's own Pokémon.
 
+### A given Pokémon's entry
+
+Command 150 ([game-scripts.md](game-scripts.md), Command 150) builds its Pokémon from four draws of the field
+generator (0x021BFB14), each the high half of the next value: the personality value is draw 1 | draw 2 << 16, and the
+IVs are (draw 3 & 0x7FFF) | (draw 4 & 0x7FFF) << 15, in the IVs' order (HP, attack and defence in the first word).
+Unlike a wild Pokémon ([battle.md](battle.md), The wild Pokémon) there is no nature draw and no redraw. The rest is
+built as for a catch: the ability by the personality's bit 0, the player's trainer id, the experience of its level,
+the level's moves, full HP. The entry differs from a caught one in the ball (4, the Poké Ball), the terrain (24) and
+the met place, which is that of the zone the script runs in (the zone header's +0x12 low byte, as for a catch; 1 for
+zone 412). The species' caught and seen bits are set. With six in the party the four draws are still made, nothing
+is added and the Pokédex is not changed. The explainer read this rule from the code (`likely`); `confirmed` by
+`tools/harness/save_gift.py`, which pins the generator, runs `150 species level 0` from the mother's script and
+decodes the entry: Turtwig at level 5 from seed 0x12345678 (personality 0x84EA0B71, IVs 0x3A70598A), Meowth at 10 with
+an even personality (its first ability, 53) and at 30 with an odd one (its second, 101), and the full party.
+
+`sim::wild::receive` builds it (`battle::givenPokemon`) and records it in `State::caught` with ball 4, the zone's
+place and terrain 24, so the save writes it as a caught entry. A held item is refused (O87).
+
 **When the Pokédex changes.** The battle marks a Pokémon seen as it comes out and caught at the catch, in its own copy
 of the Pokédex, which goes back over block 0's when the battle ends, whatever the outcome (the explainer's reading).
 Run s1 (`.harness/work/seen0.py`): Starly's seen bit cleared in RAM before the encounter, the battle fought and won

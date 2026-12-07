@@ -193,6 +193,14 @@ struct Choice {
 // `ball` and the battle's place and terrain go into State::caught, and the species' caught and seen bits are set.
 [[nodiscard]] Result<void> catchInto(State &state, const World &world, const battle::Battler &foe, std::uint16_t ball);
 
+// Command 150's Pokémon (game-scripts.md, Command 150), given in `zone`: built by battle::givenPokemon, with the
+// trainer id and the total experience of its level, met in the zone's place with a Poké Ball and terrain 24. With six
+// in the party it is built (the four draws are made) and dropped: false, and nothing else changes. Otherwise it joins
+// the party, State::caught records it and the species' caught and seen bits are set: true. Refused: a held item
+// (a saved entry does not keep one yet, O87), a zone past the World's, a species or growth rate the data does not have.
+[[nodiscard]] Result<bool> receive(State &state, const World &world, std::uint16_t zone, std::uint16_t species,
+                                   std::uint8_t level, std::uint16_t item);
+
 // Where a loss wakes the player: the respawn entry of `state.respawn`. Refused: an id outside 1-20.
 [[nodiscard]] Result<Respawn> respawnOf(const State &state, const World &world);
 // The player entered `zone`: if it is a respawn entry's inside zone that allows it, that entry becomes the place to

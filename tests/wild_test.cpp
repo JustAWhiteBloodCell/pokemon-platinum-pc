@@ -602,6 +602,40 @@ void terrains() {
 	PT_CHECK(wild::terrainOf(w, 0x00, 4) == 104 && wild::terrainOf(w, 0x05, 22) == 122 && !wild::terrainOf(w, 0x05, 23));
 }
 
+void gifts() {
+	wild::World w = world();
+	w.zonePlaces = {7, 9};
+	wild::State s;
+	s.field.state = 0x12345678u;
+	s.trainerId = 0xC8CE7175u;
+	s.party = {member(50, 30)};
+	auto got = wild::receive(s, w, 1, 2, 5, 0);
+	PT_CHECK(got && *got && s.party.size() == 2);
+	if (s.party.size() == 2) {
+		const Battler &b = s.party[1];
+		PT_CHECK(b.species == 2 && b.level == 5 && b.personality == 0x84EA0B71u && b.ivs == 0x3A70598Au);
+		PT_CHECK(b.trainerId == 0xC8CE7175u && b.experience == 5000 && b.hp == b.maxHp && b.moves[0] == 33);
+	}
+	PT_CHECK(s.caught.size() == 1 && s.caught[0] == (wild::Catch{0x84EA0B71u, 4, 9, 24, 5}));
+	PT_CHECK((s.dexCaught[0] & 2) != 0 && (s.dexSeen[0] & 2) != 0);
+
+	// Six in the party: the four draws, nothing added.
+	wild::State full = s;
+	full.party.resize(6, member(50, 30));
+	full.dexCaught = full.dexSeen = {};
+	Lcg after = full.field;
+	for (int i = 0; i < 4; ++i)
+		after.next();
+	got = wild::receive(full, w, 1, 2, 5, 0);
+	PT_CHECK(got && !*got && full.party.size() == 6 && full.field == after && full.caught.size() == 1);
+	PT_CHECK(full.dexCaught[0] == 0 && full.dexSeen[0] == 0);
+
+	// Refused, with nothing drawn: a held item, a zone past the World's, no species.
+	const Lcg before = s.field;
+	PT_CHECK(!wild::receive(s, w, 1, 2, 5, 17) && !wild::receive(s, w, 2, 2, 5, 0) && !wild::receive(s, w, 1, 9, 5, 0));
+	PT_CHECK(s.field == before && s.party.size() == 2);
+}
+
 int main() {
 	terrains();
 	playTime();
@@ -614,5 +648,6 @@ int main() {
 	catching();
 	healingItems();
 	itemPockets();
+	gifts();
 	return test::finish("wild_test");
 }

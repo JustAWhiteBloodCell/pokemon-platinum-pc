@@ -424,6 +424,35 @@ Result<void> catchInto(State &state, const World &world, const battle::Battler &
 	return {};
 }
 
+Result<bool> receive(State &state, const World &world, std::uint16_t zone, std::uint16_t species, std::uint8_t level,
+                     std::uint16_t item) {
+	if (item != 0) {
+		return fail(std::format("wild: a given Pokémon holding item {} cannot be saved yet (O87)", item));
+	}
+	if (species >= world.battle.species.size() || world.battle.species[species].growthRate >= world.battle.growth.size()) {
+		return fail(std::format("wild: no species {} or its growth table", species));
+	}
+	if (zone >= world.zonePlaces.size()) {
+		return fail(std::format("wild: zone {} has no place to meet a Pokémon", zone));
+	}
+	auto b = battle::givenPokemon(state.field, species, level, world.battle);
+	if (!b) {
+		return std::unexpected(b.error());
+	}
+	if (state.party.size() >= partyLimit) {
+		return false;
+	}
+	constexpr std::uint16_t pokeBall = 4;
+	constexpr std::uint8_t givenTerrain = 24;  // saves.md, A given Pokémon's entry
+	b->trainerId = state.trainerId;
+	b->experience = world.battle.growth[world.battle.species[species].growthRate][level];
+	state.caught.push_back({b->personality, pokeBall, world.zonePlaces[zone], givenTerrain, level});
+	markDex(state.dexCaught, species);
+	markDex(state.dexSeen, species);
+	state.party.push_back(*b);
+	return true;
+}
+
 Result<battle::Turn> choose(State &state, const World &world, const Choice &choice) {
 	if (!state.battle) {
 		return fail("wild: no battle is on");

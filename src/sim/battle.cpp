@@ -722,6 +722,17 @@ Result<Battler> wildPokemon(Lcg &field, std::uint16_t species, std::uint8_t leve
 	return built(species, level, personality, ivs, std::nullopt, data);
 }
 
+Result<Battler> givenPokemon(Lcg &field, std::uint16_t species, std::uint8_t level, const Data &data) {
+	if (species == 0 || species >= data.species.size() || species >= data.learnsets.size() || level == 0 ||
+	    level > 100) {
+		return fail(std::format("battle: no given species {} at level {}", species, level));
+	}
+	const std::uint32_t low = field.next();
+	const std::uint32_t personality = low | std::uint32_t{field.next()} << 16;
+	const std::uint32_t ivs = (field.next() & 0x7FFFu) | (field.next() & 0x7FFFu) << 15;
+	return built(species, level, personality, ivs, std::nullopt, data);
+}
+
 Result<std::vector<Battler>> trainerParty(std::uint16_t trainer, const Data &data) {
 	if (trainer >= data.trainers.size() || trainer >= data.parties.size()) {
 		return fail(std::format("battle: no trainer {}", trainer));

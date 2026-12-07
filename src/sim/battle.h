@@ -166,6 +166,10 @@ inline constexpr std::uint32_t classGendersAddress = 0x020F0714;
 // the ability by abilityOf.
 [[nodiscard]] Result<Battler> wildPokemon(Lcg &field, std::uint16_t species, std::uint8_t level, const Data &data);
 
+// A Pokémon a script gives (game-scripts.md, Command 150), from four draws of the field's generator: the personality
+// value's low and high halves, then the IVs' two 15-bit words; the rest as wildPokemon builds it.
+[[nodiscard]] Result<Battler> givenPokemon(Lcg &field, std::uint16_t species, std::uint8_t level, const Data &data);
+
 // The species' second ability when it has one and the personality is odd, else its first (battle.md, Running).
 [[nodiscard]] std::uint8_t abilityOf(const formats::SpeciesRecord &species, std::uint32_t personality);
 
