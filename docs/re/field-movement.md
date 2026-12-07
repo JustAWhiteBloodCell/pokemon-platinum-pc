@@ -77,8 +77,11 @@ unused zone with stale data, not a rule to follow.
   (`sim::FieldWorld`) answers from the ROM, once read and then kept: a tile's permission word, the ground's height at
   a tile's middle, the zone of a tile's cell, the warp on a tile and a warp's fields. `sim::position` gives where to
   draw the player (20.12 from the grid's corner), for the zone viewer later.
-- People: `FieldState::people` holds the zone's people (`sim::Person`: index in the event file, the event's id and
-  look, tile, height, facing, motion, frame and length, hidden), saved with the player (save version 2). Entering a
+- People: `FieldState::people` holds the zone's people (`sim::Person`: index in the event file, the event's id,
+  look and movement word, tile, height, facing, motion, frame and length, hidden), saved with the player (field state
+  version 5). `sim::movementOf` gives the movement word by local id for script command 685, as the game reads it from
+  its records (`confirmed`, game-scripts.md); the game skips records with bit 0x02000000, here taken to be a person
+  hidden by a script (`guess`). Entering a
   zone, by a warp or by a cell of another zone, places them anew from its event file: standing, on the ground nearest
   the event's height word read as the high half of a 16.16 value, facing as the event's facing word with 0 up, 1
   down, 2 left, 3 right, and down for any other value. `FieldWorld::enter` places them for a state made by hand, as a
@@ -102,7 +105,8 @@ unused zone with stale data, not a rule to follow.
   `field_timing.py`'s cases), and the pad is read on even frames of the state's count. Turning, walking, running,
   bumping, input and mats are as the harness shows; blocking, heights, other warps and arrival are guesses.
 - Talking (`FieldWorld::talk`, called on a press of A): when the player stands and no script runs, the person on the
-  tile ahead with a script has it started (`formats::resolveScript` with the zone's own file and bank), and
+  tile ahead with a script has it started (`formats::resolveScript` with the zone's own file and bank), its
+  script number becomes the event's number (`ScriptState::number`, read by 228), and
   `FieldState::talking` keeps their event index (saved, field state version 4). `FieldWorld::follow`, after each frame
   of the scripts, makes what they asked of the field, so far 104's turn: the person talked to faces the player, the
   player's facing turned round (`confirmed` from three sides, game-scripts.md), and forgets the talk once no script

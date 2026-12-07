@@ -182,24 +182,25 @@ what each waits for is not known.
 `tests/gamescript_test.cpp` builds files in the test. With `PT_ROM` set, it also walks every command file of the ROM.
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
-Variables and flags, and 44, 49, 52, 76, 96, 97 and 104. Run from a fresh state, of the 4,079 entries of the ROM's
-command files 1,140 end, 2,916 stop at a command with no meaning yet (175 different commands), and 23 at a return with
-no call (which the game does not check). The commands that stop the most entries:
+Variables and flags, and 20, 21, 44, 49, 52, 76, 96, 97, 104, 205, 228, 333 and 685. Run from a fresh state, of the 4,079
+entries of the ROM's command files 1,178 end, 2,873 stop at a command with no meaning yet (174 different commands), and
+28 at a return with no call (which the game does not check). The commands that stop the most entries:
 
 | Command | Entries stopped |
 |---|---|
-| 228 | 928 |
+| 233 | 928 |
 | 75 | 670 |
-| 54 | 147 |
-| 94 | 130 |
-| 62 | 73 |
-| 20 | 68 |
-| 105 | 50 |
-| 205 | 50 |
+| 54 | 148 |
+| 94 | 134 |
+| 62 | 81 |
+| 105 | 51 |
+| 53 | 48 |
 | 188 | 44 |
 | 347 | 36 |
+| 126 | 34 |
 
-228 is used twice in the files but reached by many scripts through a call or jump. 75 is confirmed but waits on a
+233 comes after 228 and 685 in a routine of file 1114 that many scripts reach through a call or jump (the pass
+starts each script with the number that starts it in the game, for 228). 75 is confirmed but waits on a
 sound's length, which the simulation does not have yet (O34). 94 gives a movement list to a person.
 
 `script_test` prints the full list.
@@ -237,6 +238,49 @@ Two checks are exact, over every use, and make their rows `likely`:
 | 645 | variable, variable | The same two saved variables (0x410B, 0x410C) in all 20 uses; 38 before it in 14 | Unknown |
 | 568 | value, variable | Numbers 2-19; result in 0x4000 in 21 of 22 uses; 17 always follows | Read something numbered into a variable to compare (guess) |
 | 394 | 2, 2, 2 | Numbers only: 0-6, 1-783, 1-840; often in runs of 394s | Unknown |
+
+**Commands 205 and 333** (`confirmed` by `script_commands.py`, in the mother's script, which runs 333 0x800C, compares
+0x800C with 0 and with 1, then 205 0, 206 1 and a message):
+
+| Id | Operands | Does |
+|---|---|---|
+| 333 | variable | Put the player's gender, the profile byte at RAM 0x0227E230 in that state, into the variable: with the byte at 0 she compares 0 and shows message 0; flipped to 1, she compares 1 and shows message 1 |
+| 205 | 1 byte | Put the player's name (the profile's start, 0x0227E218) into message buffer *n*: with 205 on buffer 0 as found, changing a character of the name changes the drawn box; with 205 moved to buffer 3, the name no longer changes it |
+
+206 (a second name, from elsewhere in the save) and 207 (a name chosen by the gender byte) fill buffers the same way
+(`likely`, from the explainer; not yet run). The scripts name buffers 0-4.
+
+**Command 228** (`confirmed` by `script_commands.py`: 228 0x8004 and then 76 0x8004 written after the mother's 73,
+so that the cry routine shows what 228 left): its one operand is a variable, which gets the number the event was
+started with, less 2999 below 5000 and less 4999 from 5000 on, in 16 bits. Her event is number 1 and the cry routine
+gets 62538 (1 − 2999). The number is the u16 at +0x0A of the event's environment (0x022A64E0 in that state, found
+holding 1 there, with 1 at +0x09 beside it); set to 3005, 4999, 5000 and 6000 as 228 starts, the result is 6, 2000,
+1 and 1001. (Where to look came from the explainer, [README.md](README.md).) What the scripts that reach 228 then do
+with the number is not run yet: by its static use it is probably the item or the routine's case, a `guess`.
+
+**Commands 20 and 21** (`confirmed` by `script_commands.py`: 20 1 and then 76 25 written after the mother's 73; the
+script 20 starts is her own again, sent at its 73 to a stub that cries 54 and then runs 21, or does not):
+
+| Id | Operands | Does |
+|---|---|---|
+| 20 | script number | Start that script in a new context, which runs in the same frame (its cry comes in the frame of the 20), and wait. The environment's byte +0x07 goes from 0 to 1 and the context count at +0x09 from 1 to 2 |
+| 21 | none | +0x07 back to 0; the caller goes on. The called script itself goes on to its end |
+
+Without the 21 the caller is still waiting 300 frames later, with +0x07 at 1. With the 21 held behind a press of A,
+pressed on frame 30 or 31, the 21 runs on frame 32 or 34 and the caller's next command 4 frames after it, both times
+(when the 21 ran in the talk's first frame, 3 frames after). Every 20 in the ROM names a common script, 2000 or more
+(`survey_script_commands.py`); the game also takes a zone's own number (the run's 20 1). (The explainer pointed at
++0x07; [README.md](README.md).)
+
+**Command 685** (`confirmed` by `script_commands.py`: 685 0x8001 *id* and then 76 0x8001 written after the mother's
+73): the first operand is a variable, which gets the movement code of the person with the local id that the second
+operand names (a number, or a variable's value). Her id (her record's +0x08) is 0: with her record's +0x14 set to 51
+or 7 first, 685 on id 0 gives 51 or 7, and on a variable holding 0 gives 51. With bit 0x02000000 set in her flag word
+it gives 0, as it does for id 77, which no one has; on 255, the player's id, it gives 1, the player's +0x14 there.
++0x14 is the event's word 4: `field_people.py` matches the eight people of a route state to their event file by id
+and tile, and each record's +0x14 equals the event's word 4 (codes 0, 2, 5, 9, 12 and 16). In file 1114 the result is
+compared with 51, 53 and others (what those codes are is a `guess`). (The explainer said where to look,
+[README.md](README.md).)
 
 **People in RAM** (`confirmed` in the friend's house, by the 104 and 96 cases): the people's records follow the
 player's (0x022A1A18 in that state), 0x128 bytes each, in the order of the zone's event file. A record's flag word is

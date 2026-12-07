@@ -73,8 +73,8 @@ public:
 		if (zone != 0)
 			return std::vector<formats::Person>{};
 		formats::Person a, b;
-		a.id = 4, a.look = 5, a.facing = 2, a.x = 7, a.z = 7, a.height = 9, a.script = 1;
-		b.id = 1, b.look = 6, b.facing = 4, b.x = 12, b.z = 3, b.height = 3;
+		a.id = 4, a.look = 5, a.movement = 9, a.facing = 2, a.x = 7, a.z = 7, a.height = 9, a.script = 1;
+		b.id = 1, b.look = 6, b.movement = 12, b.facing = 4, b.x = 12, b.z = 3, b.height = 3;
 		formats::Person c;
 		c.id = 9, c.look = 101, c.flag = 20, c.x = 2, c.z = 2;
 		return std::vector<formats::Person>{a, b, c};
@@ -167,6 +167,13 @@ void people() {
 	PT_CHECK(b.index == 1 && b.facing == Facing::Down && b.y == 0);
 	// A new game's state: no flag set, the look from variable 0x4020 at 0.
 	PT_CHECK(r.state.people[2].index == 2 && r.state.people[2].look == 0);
+	// 685's lookup: a person's movement word by local id, the player's 1 by 255, none for an id no one has or for a
+	// person hidden by a script.
+	PT_CHECK(a.movement == 9 && sim::movementOf(r.state, 4) == 9 && sim::movementOf(r.state, 1) == 12);
+	PT_CHECK(sim::movementOf(r.state, 255) == 1 && !sim::movementOf(r.state, 77));
+	auto hid = r.state;
+	hid.people[0].hidden = true;
+	PT_CHECK(!sim::movementOf(hid, 4));
 	const auto drawn = sim::position(a);
 	PT_CHECK(drawn[0] == fx(7 * 16 + 8) && drawn[2] == fx(7 * 16 + 8));
 
@@ -240,7 +247,7 @@ void talking() {
 	PT_CHECK(r.world.talk(r.state, scripts, files) == false);
 	r.state.facing = Facing::Up;
 	auto started = r.world.talk(r.state, scripts, files);
-	PT_CHECK(started && *started && r.state.talking == 0 && scripts.contexts.size() == 1);
+	PT_CHECK(started && *started && r.state.talking == 0 && scripts.contexts.size() == 1 && scripts.number == 1);
 	PT_CHECK(r.world.talk(r.state, scripts, files) == false);  // one talk at a time
 
 	frame(left, {});  // 96 holds and waits

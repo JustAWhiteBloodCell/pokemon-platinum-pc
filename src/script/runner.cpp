@@ -130,7 +130,8 @@ Result<void> start(ScriptState &state, const Files &files, const formats::Script
 	return {};
 }
 
-Result<Flow> run(ScriptState &state, const Commands &commands, std::size_t index, rom::Bytes file, std::size_t limit) {
+Result<Flow> run(ScriptState &state, const Commands &commands, const Files &files, const Input &input,
+				 std::size_t index, rom::Bytes file, std::size_t limit) {
 	if (index >= state.contexts.size()) {
 		return fail(std::format("no context {}", index));
 	}
@@ -148,7 +149,7 @@ Result<Flow> run(ScriptState &state, const Commands &commands, std::size_t index
 			return std::unexpected(Error{std::format("{}: command {} has no known meaning", where(), id), id, true});
 		}
 		state.contexts[index].position = at + 2;
-		Machine m(state, index, file, id);
+		Machine m(state, files, input, index, file, id);
 		auto flow = (*meaning)(m);
 		if (!flow) {
 			state.contexts[index].position = at;
@@ -184,13 +185,16 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 		if (c.until == Until::Still && !input.still) {
 			continue;
 		}
+		if (c.until == Until::Called && state.calling) {
+			continue;
+		}
 		c.until = Until::Frames;
 		auto bytes = files(c.file);
 		if (!bytes) {
 			out = fail(std::format("script file {}: {}", c.file, bytes.error().message));
 			break;
 		}
-		auto flow = run(state, commands, i, *bytes, limit);
+		auto flow = run(state, commands, files, input, i, *bytes, limit);
 		if (!flow) {
 			out = std::unexpected(std::move(flow.error()));
 		} else {

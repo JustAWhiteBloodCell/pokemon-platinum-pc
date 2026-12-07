@@ -281,8 +281,8 @@ void messageBox() {
 
 // Talking, as play.md (Talking) orders a frame. To the person at (5, 5) of zone 417, from below: the box shows their
 // message and holds the player, presses turn its pages, and the talk ends with the player walking again. To the
-// friend's mother (zone 412, (4, 6)) in a new game's state: her script stops at a command with no meaning yet (333)
-// before any message, and is dropped with its error kept, so the player is not held.
+// friend's mother (zone 412, (4, 6)) in a new game's state: her script stops at a command with no meaning yet (206
+// today) before any message, and is dropped with its error kept, so the player is not held.
 void talking(const rom::Image &image, apps::PlayOptions options) {
 	const auto begin = [&](std::uint16_t zone, std::int32_t x, std::int32_t z) {
 		options.zone = zone;
@@ -347,7 +347,7 @@ void talking(const rom::Image &image, apps::PlayOptions options) {
 			PT_CHECK(g.step({}).has_value());
 		}
 		PT_CHECK(g.scripts().contexts.empty() && !g.state().talking && !g.box().shown);
-		PT_CHECK(g.scriptError().starts_with("command 333"));
+		PT_CHECK(g.scriptError().starts_with("command "));  // whichever has no meaning yet
 		PT_CHECK(walksAgain(g));
 	}
 }

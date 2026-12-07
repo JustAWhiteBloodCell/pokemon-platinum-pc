@@ -15,10 +15,12 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'F', 'S'};
-constexpr std::uint32_t kVersion = 4;
+constexpr std::uint32_t kVersion = 5;
+// The player's local id: the first record, before the people's (game-scripts.md, 685).
+constexpr std::uint16_t kPlayerId = 255;
 // The player's part, then a count of people, each kPersonSize bytes, then the checksum.
 constexpr std::size_t kSize = 4 + 4 + 2 + 4 + 4 + 4 + 1 + 1 + 2 + 2 + 1 + 8 + 1 + 2;
-constexpr std::size_t kPersonSize = 2 + 2 + 2 + 4 + 4 + 4 + 1 + 1 + 2 + 2 + 1 + 1;
+constexpr std::size_t kPersonSize = 2 + 2 + 2 + 2 + 4 + 4 + 4 + 1 + 1 + 2 + 2 + 1 + 1;
 constexpr std::uint64_t kMostCycle = 31;
 // More people than this in a save is damage: an event file holds at most a few dozen.
 constexpr std::size_t kMostPeople = 1024;
@@ -202,6 +204,7 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 		put(out, p.index, 2);
 		put(out, p.id, 2);
 		put(out, p.look, 2);
+		put(out, p.movement, 2);
 		put(out, static_cast<std::uint32_t>(p.x), 4);
 		put(out, static_cast<std::uint32_t>(p.z), 4);
 		put(out, static_cast<std::uint32_t>(p.y), 4);
@@ -263,6 +266,7 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 		p.index = static_cast<std::uint16_t>(get(bytes, at, 2));
 		p.id = static_cast<std::uint16_t>(get(bytes, at, 2));
 		p.look = static_cast<std::uint16_t>(get(bytes, at, 2));
+		p.movement = static_cast<std::uint16_t>(get(bytes, at, 2));
 		p.x = static_cast<std::int32_t>(get(bytes, at, 4));
 		p.z = static_cast<std::int32_t>(get(bytes, at, 4));
 		p.y = static_cast<std::int32_t>(get(bytes, at, 4));
@@ -514,6 +518,7 @@ Result<std::vector<Person>> FieldWorld::people(std::uint16_t zone, const script:
 		p.index = static_cast<std::uint16_t>(i);
 		p.id = e.id;
 		p.look = e.look;
+		p.movement = e.movement;
 		if (e.look >= kFirstVariableLook && e.look <= kLastVariableLook) {
 			auto look = script::variable(scripts, static_cast<std::uint16_t>(kFirstLookVariable + e.look - kFirstVariableLook));
 			if (!look) {
@@ -601,6 +606,20 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &input)
 	return step(state, input, script::ScriptState{});
 }
 
+std::optional<std::uint16_t> movementOf(const FieldState &state, std::uint16_t id) {
+	// The game searches its records in order and skips those with bit 0x02000000 set (game-scripts.md, 685); that
+	// bit is taken to be a person hidden by a script (a guess: nothing here hides anyone yet).
+	if (id == kPlayerId) {
+		return std::uint16_t{1};
+	}
+	for (const Person &p : state.people) {
+		if (p.id == id && !p.hidden) {
+			return p.movement;
+		}
+	}
+	return std::nullopt;
+}
+
 Result<bool> FieldWorld::talk(FieldState &state, script::ScriptState &scripts, const script::Files &files) {
 	if (state.motion != Motion::Stand || !scripts.contexts.empty()) {
 		return false;
@@ -632,6 +651,8 @@ Result<bool> FieldWorld::talk(FieldState &state, script::ScriptState &scripts, c
 		return fail(std::format("zone {} person {}: script {}: {}", state.zone, at->index, number,
 								started.error().message));
 	}
+	// The event's number, which command 228 reads; set only once the script has started.
+	scripts.number = number;
 	state.talking = at->index;
 	return true;
 }

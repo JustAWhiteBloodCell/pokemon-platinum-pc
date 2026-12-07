@@ -18,7 +18,18 @@ to command 30 on flag 0x6E. Each case changes one thing and checks what the game
   clears bit 0x40, and the player walks afterwards either way;
 - 75 and 76 written into her script in RAM right after her 73 (in place of 96 and 104): the frame the next flag
   test comes with 75 waiting on the sound 73 started, on another number, or after 73 played 0; and what the cry
-  routine (0x02005844) is given by 76.
+  routine (0x02005844) is given by 76;
+- the gender byte of the player's profile (0x0227E230) flipped before talking: what 333 leaves for her compares and
+  which message she shows; the player's name (the profile's start, 0x0227E218) changed, with 205's buffer as found
+  and moved to 3: whether the drawn box follows the name;
+- 228 written after her 73, then 76 on the same variable: what the cry routine is given, with the started script's
+  number in the event's environment (0x022A64E0 in this state, the u16 at +0x0A) as found and changed as 228 starts;
+- 20 1 written after her 73, then 76 25: the called script (her own again) is moved, at its 73, to a stub that cries
+  54 and runs 21 (or not, or after a press of A): the order of the cries, the frames of 21 and of the caller's cry,
+  and the environment's bytes +0x07 and +0x09;
+- 685 written after her 73 with her local id (her record's +0x08, 0) and then 76 on its result: her record's word
+  +0x14 set to 51 or 7 first, given directly or through a variable, with bit 0x02000000 set in her flag word, an id
+  no one has, and the player's 255.
 
 Runs without the JIT (exec hooks need the interpreter), so the house state is loaded into that mode; every case starts
 from the same load. Prints one line a case, exits 1 if any differs. About 15 s. usage: run.sh
@@ -119,6 +130,36 @@ def replaced(nds: Nds, command: int | None) -> tuple[int, tuple[int, int], bool]
 
 
 CRY = 0x02005844
+GENDER, PROFILE = 0x0227E230, 0x0227E218
+
+
+def gendered(nds: Nds, before=None, buffer=None) -> tuple[list[tuple], str]:
+    """Talks to her: the comparisons after 333 and the messages shown, then a hash of the top screen two seconds on.
+    `before(nds)` changes memory first; `buffer` replaces 205's byte as its handler starts."""
+    nds.load(str(HOUSE))
+    keys(nds, TO_HER)
+    if before:
+        before(nds)
+    log, after = [], [False]
+
+    def on333(addr, size):
+        after[0] = True
+
+    def on205(addr, size):
+        if buffer is not None:
+            nds.write(nds.u32(nds.register("r0") + 8), bytes([buffer]))
+
+    hooks = {handler(nds, 333): on333, handler(nds, 205): on205,
+             COMPARE: lambda a, n: after[0] and log.append(("compare", nds.register("r0"), nds.register("r1"))),
+             TEXT: lambda a, n: log.append(("text", nds.register("r2")))}
+    for a, f in hooks.items():
+        nds.hook("exec", a, f)
+    keys(nds, TALK)
+    for a in hooks:
+        nds.hook("exec", a, None)
+    nds.run(120, render=2)
+    s = nds.screens()
+    return log, hashlib.sha1(s[:len(s) // 2]).hexdigest()
 
 
 def patched(nds: Nds, patch: bytes, sound=None, before=None) -> list[tuple]:
@@ -151,6 +192,74 @@ def patched(nds: Nds, patch: bytes, sound=None, before=None) -> list[tuple]:
     for a in hooks:
         nds.hook("exec", a, None)
     return [e for e in log if not (e[0] == "flag" and e[2] in BACKGROUND_FLAGS)]
+
+
+ENVIRONMENT = 0x022A64E0
+
+
+def numbered(nds: Nds, number=None) -> tuple[int, list[int]]:
+    """228 into 0x8004 then 76 on 0x8004, written after her 73: the environment's started script number as 228 starts
+    (set to `number` first, if given) and what the cry routine is then given."""
+    seen = []
+
+    def on228(addr, size):
+        if number is not None:
+            nds.w16(ENVIRONMENT + 0x0A, number)
+        seen.append(nds.u16(ENVIRONMENT + 0x0A))
+
+    nds.hook("exec", handler(nds, 228), on228)
+    log = patched(nds, words(228, 0x8004, 76, 0x8004, 0, 2))
+    nds.hook("exec", handler(nds, 228), None)
+    return seen[0] if seen else None, [e[1] for e in log if e[0] == "cry"]
+
+
+def called(nds: Nds, stub: bytes, press=None) -> tuple[list[tuple], int]:
+    """20 1 then 76 25 written after her 73; the called context, at its own 73, is sent to `stub` (written further
+    on). A is pressed for 4 frames at frame `press`, if given. Returns, by frame, 20, 21 and the cries with the
+    environment's bytes +0x07 and +0x09 as each starts, and +0x07 at the end."""
+    nds.load(str(HOUSE))
+    keys(nds, TO_HER)
+    frame, log, first = [0], [], []
+
+    def on73(addr, size):
+        context = nds.register("r0")
+        if not first:
+            at = nds.u32(context + 8)
+            first.append(at)
+            nds.write(at + 2, words(20, 1, 76, 25, 0, 2))
+            nds.write(at + 18, words(1500) + stub)
+        else:
+            nds.w32(context + 8, first[0] + 18)
+
+    def mark(name, reg=None):
+        return lambda a, n: log.append((name, frame[0], *([nds.register(reg)] if reg else []),
+                                        nds.u8(ENVIRONMENT + 7), nds.u8(ENVIRONMENT + 9)))
+
+    hooks = {handler(nds, 73): on73, handler(nds, 20): mark("20"), handler(nds, 21): mark("21"),
+             CRY: mark("cry", "r0")}
+    for a, f in hooks.items():
+        nds.hook("exec", a, f)
+    nds.hold("a")
+    for f in range(300):
+        frame[0] = f
+        if f == 4 or (press is not None and f == press + 4):
+            nds.hold()
+        if press is not None and f == press:
+            nds.hold("a")
+        nds.run(1)
+    for a in hooks:
+        nds.hook("exec", a, None)
+    return log, nds.u8(ENVIRONMENT + 7)
+
+
+def movement(nds: Nds, who: int, word=51, before=None) -> list[int]:
+    """685 0x8001 `who`, then 76 0x8001, with her record's +0x14 set to `word` first: what the cry routine gets."""
+    def set_word(d):
+        d.w32(HER_RECORD + 0x14, word)
+        if before:
+            before(d)
+    log = patched(nds, words(685, 0x8001, who, 76, 0x8001, 0, 2), before=set_word)
+    return [e[1] for e in log if e[0] == "cry"]
 
 
 def words(*halves: int) -> bytes:
@@ -320,6 +429,49 @@ def main() -> int:
              patched(nds, words(76, 0x4095, 0, 2), before=lambda d: d.w16(variable(0x4095), 54))]
     got = [[e[1:] for e in c if e[0] == "cry"] for c in cries]
     check("76 plays a species' cry, its second operand unused", got == [[(25, 0)], [(25, 0)], [(54, 0)]], got)
+    # 333 puts the profile's gender byte into 0x800C: as found 0 (she compares 0 with 0 and shows message 0);
+    # flipped, 1 (1 with 0, then 1 with 1, and message 1).
+    flip = lambda d: d.write(GENDER, bytes([d.u8(GENDER) ^ 1]))  # noqa: E731
+    found, flipped = gendered(nds)[0], gendered(nds, before=flip)[0]
+    check("333 gives the gender byte", found == [("compare", 0, 0), ("text", 0)]
+          and flipped == [("compare", 1, 0), ("compare", 1, 1), ("text", 1)], [found, flipped])
+    # 205 puts the player's name into its buffer: with 205 on buffer 0 (as found) the box follows the name; moved to
+    # buffer 3, it does not.
+    rename = lambda d: d.w16(PROFILE, d.u16(PROFILE) + 1)  # noqa: E731
+    named = [gendered(nds)[1], gendered(nds, before=rename)[1]]
+    moved = [gendered(nds, buffer=3)[1], gendered(nds, before=rename, buffer=3)[1]]
+    check("205 puts the player's name in its buffer", named[0] != named[1] and moved[0] == moved[1]
+          and moved[0] != named[0], [h[:8] for h in named + moved])
+    # 228 puts the number the event was started with, less 2999 (less 4999 from 5000 on), into its variable: her
+    # script is number 1, so 1 - 2999 in 16 bits; changed as 228 starts, the result moves with it.
+    got = [numbered(nds)] + [numbered(nds, n) for n in (3005, 4999, 5000, 6000)]
+    check("228 gives the started script's number less 2999, or less 4999 from 5000",
+          got == [(1, [(1 - 2999) & 0xFFFF]), (3005, [6]), (4999, [2000]), (5000, [1]), (6000, [1001])], got)
+    # 20 starts the script it names, which runs at once, sets +0x07 to 1 and counts a second context in +0x09; the
+    # caller goes on only after the called script runs 21 (+0x07 back to 0), never if it ends without one, and some
+    # frames after the 21.
+    ended, _ = called(nds, words(76, 54, 0, 21, 2))
+    unended, flag_left = called(nds, words(76, 54, 0, 2))
+    check("20 runs the script it names, and waits for its 21", [e[0] for e in ended] == ["20", "cry", "21", "cry"]
+          and ended[0][2:] == (0, 1) and ended[1][2:] == (54, 1, 2)
+          and ended[3][2:] == (25, 0, 1) and [e[0] for e in unended] == ["20", "cry"] and flag_left == 1,
+          [ended, unended, flag_left])
+    gaps = []
+    for k in (30, 31):
+        log = called(nds, words(76, 54, 0, 49, 21, 2), press=k)[0]
+        at = {e[0]: e[1] for e in log if e[0] == "21"}
+        resumed = [e[1] for e in log if e[0] == "cry" and e[2] == 25]
+        gaps.append((at.get("21"), resumed[0] - at["21"] if resumed and "21" in at else None))
+    check("20: the caller goes on 4 frames after the 21", [g[1] for g in gaps] == [4, 4], gaps)
+    # 685 gives the movement word (record +0x14) of the first record in use with the local id named, skipping a record
+    # with bit 0x02000000; 0 for no one.
+    her = nds.u32(HER_RECORD + 0x08)
+    hide = lambda d: d.w32(HER_RECORD, d.u32(HER_RECORD) | 0x02000000)  # noqa: E731
+    through = lambda d: d.w16(variable(0x4095), her)  # noqa: E731
+    got = [movement(nds, her), movement(nds, her, 7), movement(nds, 0x4095, before=through),
+           movement(nds, her, before=hide), movement(nds, 77), movement(nds, 255)]
+    check("685 gives the movement word of the person with that id", her == 0
+          and got == [[51], [7], [51], [0], [0], [1]], [her, got])
     return 1 if failed else 0
 
 

@@ -11,7 +11,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 6;
+constexpr std::uint32_t kVersion = 9;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -158,6 +158,12 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.message ? s.message->index : 0, 2);
 	put(out, s.held ? 1 : 0, 1);
 	put(out, s.turnToPlayer ? 1 : 0, 1);
+	for (const Text t : s.buffers) {
+		put(out, static_cast<std::uint8_t>(t), 1);
+	}
+	put(out, s.gender, 1);
+	put(out, s.number, 2);
+	put(out, s.calling ? 1 : 0, 1);
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -202,7 +208,7 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		c.wait = static_cast<std::uint16_t>(r.get(2));
 		const auto until = r.get(1);
 		const auto depth = r.get(1);
-		if (compare > 2 || until > 3 || depth > callDepth) {
+		if (compare > 2 || until > 4 || depth > callDepth) {
 			return fail("the script state has a comparison, a wait or a call stack out of range");
 		}
 		c.compare = static_cast<Compare>(compare);
@@ -241,6 +247,24 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	}
 	s.held = held == 1;
 	s.turnToPlayer = turn == 1;
+	for (Text &t : s.buffers) {
+		const auto v = r.get(1);
+		if (v > 1) {
+			return fail("the script state has a message buffer out of range");
+		}
+		t = static_cast<Text>(v);
+	}
+	const auto gender = r.get(1);
+	if (gender > 1) {
+		return fail("the script state has a gender out of range");
+	}
+	s.gender = static_cast<std::uint8_t>(gender);
+	s.number = static_cast<std::uint16_t>(r.get(2));
+	const auto calling = r.get(1);
+	if (calling > 1) {
+		return fail("the script state has a call flag out of range");
+	}
+	s.calling = calling == 1;
 	if (r.past || r.at != body.size()) {
 		return fail("the script state has the wrong length");
 	}

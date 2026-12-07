@@ -46,7 +46,7 @@ are 32 tiles per block of the grid ([maps.md](maps.md)). `confirmed`. Little-end
 |---|---|---|
 | 0 | 2 | Local id (0-50); guess: what scripts call the person by |
 | 2 | 2 | Look: 1-262; guess: which sprite |
-| 4 | 2 | 0-54; guess: how it moves |
+| 4 | 2 | 0-54: the movement code, held in the person's record at +0x14 and read by script command 685 (`confirmed`, `field_people.py` and game-scripts.md); what each code does is a guess |
 | 6 | 2 | 0-7; guess: a kind, as trainer or item |
 | 8 | 2 | 0-1339; guess: a flag that hides the person when set |
 | 10 | 2 | Script number; 0 or 0xFFFF for none (249 people) |

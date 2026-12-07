@@ -180,7 +180,7 @@ placed through the inverse of the field's view.
 
 A script that stops on a command with no meaning yet drops every running script, so the player is not held for
 ever; `Game::scriptError` keeps the error, `pt_play` prints it and shows it in the title. In a new game's state the
-friend's mother (zone 412) stops at 333 before any message; the person at (5, 5) of zone 417 talks through four
+friend's mother (zone 412) stops before any message, at a command with no meaning yet (206 today); the person at (5, 5) of zone 417 talks through four
 pages to the end (`tests/play_test.cpp`). `pt_play --picture OUT --talk --facing up --zone 417 --at 5,6 --steps 30`
 draws that talk's first page.
 

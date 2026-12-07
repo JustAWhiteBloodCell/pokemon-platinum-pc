@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <vector>
 
 #include "formats/gamescript.h"
@@ -18,6 +19,16 @@ namespace pt::script {
 // The bytes of member `file` of scr_seq.narc. They must not change while scripts run.
 using Files = std::function<rom::Result<rom::Bytes>(std::uint16_t file)>;
 
+// The movement code of the person present with local id `id`, or none if no one is (command 685).
+using MovementOf = std::function<std::optional<std::uint16_t>(std::uint16_t id)>;
+
+struct Input {
+	bool messageOut = false;  // the message box's text is all out
+	bool press = false;  // A was pressed this frame
+	bool still = false;  // the player and the people are not in the middle of a step
+	MovementOf movementOf = {};  // asked by 685 as it runs; empty where no field is, and 685 then fails
+};
+
 // What a command leaves its script to do next.
 enum class Flow : std::uint8_t {
 	Continue,  // the next command, this frame
@@ -28,10 +39,15 @@ enum class Flow : std::uint8_t {
 // One command being run: its operands, read in order, and the state it may change.
 class Machine {
 public:
-	Machine(ScriptState &state, std::size_t context, rom::Bytes file, std::uint16_t command)
-		: state_(state), context_(context), file_(file), command_(command) {}
+	Machine(ScriptState &state, const Files &files, const Input &input, std::size_t context, rom::Bytes file,
+			std::uint16_t command)
+		: state_(state), files_(files), input_(input), context_(context), file_(file), command_(command) {}
 
 	ScriptState &state() { return state_; }
+	// The script files, for a command that starts another script.
+	const Files &files() const { return files_; }
+	// What the rest of the game tells the scripts this frame.
+	const Input &input() const { return input_; }
 	Context &context() { return state_.contexts[context_]; }
 	std::uint16_t command() const { return command_; }
 
@@ -47,6 +63,8 @@ public:
 
 private:
 	ScriptState &state_;
+	const Files &files_;
+	const Input &input_;
 	std::size_t context_;
 	rom::Bytes file_;
 	std::uint16_t command_;
@@ -71,12 +89,6 @@ private:
 // What the rest of the game tells the scripts each frame, all from outside the runner: the message box decides when
 // its text is out (its printing is not modelled here), the pad when A is pressed, and the field whether anyone is
 // mid-step.
-struct Input {
-	bool messageOut = false;  // the message box's text is all out
-	bool press = false;  // A was pressed this frame
-	bool still = false;  // the player and the people are not in the middle of a step
-};
-
 // More commands than this in one context in one frame is a script that never yields: an error, not a hang.
 inline constexpr std::size_t commandsPerFrame = 4096;
 
@@ -84,8 +96,8 @@ inline constexpr std::size_t commandsPerFrame = 4096;
 Result<void> start(ScriptState &state, const Files &files, const formats::ScriptRef &ref);
 
 // Runs context `index` until it yields, ends or fails. Ending leaves the context in place; step removes it.
-Result<Flow> run(ScriptState &state, const Commands &commands, std::size_t index, rom::Bytes file,
-				 std::size_t limit = commandsPerFrame);
+Result<Flow> run(ScriptState &state, const Commands &commands, const Files &files, const Input &input,
+				 std::size_t index, rom::Bytes file, std::size_t limit = commandsPerFrame);
 
 // One frame: every context in order counts its wait down, keeps waiting for what it waits for, or runs; contexts that
 // end are removed. The first failure stops the frame and is returned; its context stays, at the command that failed.

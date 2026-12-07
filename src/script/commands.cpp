@@ -21,6 +21,12 @@ inline constexpr std::uint16_t closeMessage = 52;
 inline constexpr std::uint16_t holdPeople = 96;
 inline constexpr std::uint16_t releasePeople = 97;
 inline constexpr std::uint16_t facePlayer = 104;
+inline constexpr std::uint16_t bufferPlayerName = 205;
+inline constexpr std::uint16_t getGender = 333;
+inline constexpr std::uint16_t getStartedIndex = 228;
+inline constexpr std::uint16_t callScript = 20;
+inline constexpr std::uint16_t endCalled = 21;
+inline constexpr std::uint16_t getMovement = 685;
 inline constexpr std::uint16_t compareNumber = 17;
 inline constexpr std::uint16_t compareVariables = 18;
 inline constexpr std::uint16_t setFlag = 30;
@@ -221,6 +227,78 @@ Commands Commands::engine() {
 	// the field's to make.
 	c.set(id::facePlayer, [](Machine &m) -> Result<Flow> {
 		m.state().turnToPlayer = true;
+		return Flow::Continue;
+	});
+	// Confirmed: the player's name goes into message buffer n.
+	c.set(id::bufferPlayerName, [](Machine &m) -> Result<Flow> {
+		auto n = m.u8();
+		if (!n) {
+			return std::unexpected(n.error());
+		}
+		if (*n >= bufferCount) {
+			return std::unexpected(Error{std::format("message buffer {} is past the {} kept", *n, bufferCount)});
+		}
+		m.state().buffers[*n] = Text::PlayerName;
+		return Flow::Continue;
+	});
+	// Confirmed: the variable gets the player's gender.
+	c.set(id::getGender, [](Machine &m) -> Result<Flow> {
+		auto id = m.u16();
+		if (!id) {
+			return std::unexpected(id.error());
+		}
+		auto set = setVariable(m.state(), *id, m.state().gender);
+		return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+	});
+	// Confirmed: the variable gets the number the event was started with, counted within its range: less 2999 below
+	// 5000, less 4999 from 5000 on, in 16 bits.
+	c.set(id::getStartedIndex, [](Machine &m) -> Result<Flow> {
+		auto id = m.u16();
+		if (!id) {
+			return std::unexpected(id.error());
+		}
+		const std::uint16_t n = m.state().number;
+		auto set = setVariable(m.state(), *id, static_cast<std::uint16_t>(n - (n < 5000 ? 2999 : 4999)));
+		return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+	});
+	// Confirmed: starts script `number` in a new context, which runs this same frame, and waits until a script runs
+	// 21. Every use in the ROM names a common script (2000 or more); a zone's own number would need the zone's file,
+	// which the state does not keep.
+	c.set(id::callScript, [](Machine &m) -> Result<Flow> {
+		auto number = m.u16();
+		if (!number) {
+			return std::unexpected(number.error());
+		}
+		if (*number < 2000) {
+			return fail(std::format("script {} is a zone's own, and the zone's file is not known here", *number));
+		}
+		if (auto started = start(m.state(), m.files(), formats::resolveScript(*number, 0, 0)); !started) {
+			return std::unexpected(started.error());
+		}
+		m.state().calling = true;
+		m.context().until = Until::Called;
+		return Flow::Yield;
+	});
+	// Confirmed: the first variable gets the movement code of the person present with the local id the second names
+	// (looked up), or 0 if there is none.
+	c.set(id::getMovement, [](Machine &m) -> Result<Flow> {
+		auto out = m.u16();
+		if (!out) {
+			return std::unexpected(out.error());
+		}
+		auto who = m.u16().and_then([&](std::uint16_t operand) { return value(m.state(), operand); });
+		if (!who) {
+			return std::unexpected(who.error());
+		}
+		if (!m.input().movementOf) {
+			return fail("685 asks for a person's movement, and no field answers here");
+		}
+		auto set = setVariable(m.state(), *out, m.input().movementOf(*who).value_or(0));
+		return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+	});
+	// Confirmed: the script that 20 waits on is done with; the caller goes on (this script does not end here).
+	c.set(id::endCalled, [](Machine &m) -> Result<Flow> {
+		m.state().calling = false;
 		return Flow::Continue;
 	});
 	// Confirmed: the message box closes, and the script goes on at once.

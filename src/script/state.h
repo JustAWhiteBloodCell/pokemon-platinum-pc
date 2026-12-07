@@ -35,6 +35,7 @@ enum class Until : std::uint8_t {
 	MessageOut = 1,  // the message box's text to be all out (command 44)
 	Press = 2,  // a press of A (command 49)
 	Still = 3,  // the player and the people to have finished the steps they are taking (command 96)
+	Called = 4,  // the script it started to run command 21 (command 20)
 };
 
 // A message asked for by command 44: message `index` of bank `bank` (a member of pl_msg.narc).
@@ -43,6 +44,14 @@ struct Message {
 	std::uint16_t index = 0;
 	bool operator==(const Message &) const = default;
 };
+
+// What a message buffer holds, for the box to put into the message's text (commands 205-207).
+enum class Text : std::uint8_t {
+	None = 0,
+	PlayerName = 1,  // 205
+};
+// The scripts name buffers 0-4; the game's own count is not known.
+inline constexpr std::size_t bufferCount = 8;
 
 // What a comparison left for jump-if and call-if: the first value against the second.
 enum class Compare : std::uint8_t { Less = 0, Equal = 1, Greater = 2 };
@@ -78,6 +87,16 @@ struct ScriptState {
 	// The person whose script runs is to turn to face the player (command 104), until the field does it and clears
 	// this: the field knows who was talked to.
 	bool turnToPlayer = false;
+	// What each message buffer holds.
+	std::array<Text, bufferCount> buffers{};
+	// The player's gender from the profile (0 or 1; the game's profile byte +0x18), for command 333. Set by whoever
+	// starts or loads the game.
+	std::uint8_t gender = 0;
+	// The number the running event was started with (the person's script number, for a talk), for command 228. Set
+	// by whoever starts the event; the contexts it starts do not change it.
+	std::uint16_t number = 0;
+	// A script started by command 20 has not yet run command 21: the caller waits (the game's environment byte +0x07).
+	bool calling = false;
 
 	bool operator==(const ScriptState &) const = default;
 };

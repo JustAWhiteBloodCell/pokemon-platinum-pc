@@ -19,7 +19,9 @@ namespace cmd = formats::command;
 // Command ids of the meanings commands.cpp knows, as the scripts here use them.
 constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 18, setFlag = 30, clearFlag = 31, testFlag = 32,
 						setFlagAt = 35, testFlagAt = 37, add = 38, subtract = 39, setNumber = 40, copy = 41,
-						setValue = 42, showMessage = 44, waitPress = 49, closeMessage = 52, playCry = 76, holdPeople = 96, releasePeople = 97, facePlayer = 104;
+						setValue = 42, showMessage = 44, waitPress = 49, closeMessage = 52, playCry = 76, holdPeople = 96, releasePeople = 97, facePlayer = 104,
+						bufferPlayerName = 205, getGender = 333, getStartedIndex = 228,
+						callScript = 20, endCalled = 21, getMovement = 685;
 // A command with no meaning yet (3 operand bytes).
 constexpr std::uint16_t unknown = 55;
 
@@ -130,6 +132,10 @@ void saveAndLoad() {
 	s.message = script::Message{12, 3};
 	s.held = true;
 	s.turnToPlayer = true;
+	s.buffers[4] = script::Text::PlayerName;
+	s.gender = 1;
+	s.number = 3005;
+	s.calling = true;
 	auto bytes = script::save(s);
 	auto back = script::load(bytes);
 	PT_CHECK(back && *back == s);
@@ -143,7 +149,7 @@ void saveAndLoad() {
 	damaged[20] ^= 1;
 	PT_CHECK(!script::load(damaged));
 	auto other = bytes;
-	other[4] = 9;  // another version, with a checksum that matches it
+	other[4] = 99;  // another version, with a checksum that matches it
 	std::uint32_t h = 2166136261u;
 	for (std::size_t i = 0; i + 4 < other.size(); ++i) {
 		h = (h ^ other[i]) * 16777619u;
@@ -199,7 +205,7 @@ void flow() {
 
 	PT_CHECK(script::start(s, one(file), {0, 0, 1}));
 	auto commands = script::Commands::engine();
-	PT_CHECK(script::run(s, commands, 0, file) == script::Flow::End);
+	PT_CHECK(script::run(s, commands, one(file), {}, 0, file) == script::Flow::End);
 	PT_CHECK(script::flag(s, 1363) == true && s.contexts[0].compare == script::Compare::Equal);
 
 	// Each condition against each comparison result.
@@ -245,6 +251,106 @@ void flow() {
 	script::ScriptState cried;
 	PT_CHECK(runAll(cried, cf));
 	PT_CHECK(cried.cries == (std::vector<std::uint16_t>{25, 54}) && cried.sounds.empty());
+
+	// 333 gives the gender; 205 names buffer n as the player's name, and a buffer past those kept is an error.
+	Builder g(2);
+	g.entry(0);
+	g.op(getGender).u16(0x800C);
+	g.op(bufferPlayerName).u8(4);
+	g.op(cmd::end);
+	g.entry(1);
+	g.op(bufferPlayerName).u8(8);
+	g.op(cmd::end);
+	const Blob gf = g.done();
+	script::ScriptState girl;
+	girl.gender = 1;
+	PT_CHECK(runAll(girl, gf));
+	PT_CHECK(script::variable(girl, 0x800C) == 1 && girl.buffers[4] == script::Text::PlayerName);
+	PT_CHECK(girl.buffers[0] == script::Text::None);
+	script::ScriptState past;
+	PT_CHECK(!runAll(past, gf, 1));
+
+	// 228 counts the started number within its range: less 2999 below 5000, less 4999 from 5000, wrapping.
+	Builder n(1);
+	n.entry(0);
+	n.op(getStartedIndex).u16(0x8004);
+	n.op(cmd::end);
+	const Blob nf = n.done();
+	for (const auto &[number, want] : {std::pair<std::uint16_t, std::uint16_t>{1, 62538}, {3005, 6}, {4999, 2000},
+									  {5000, 1}, {6000, 1001}}) {
+		script::ScriptState e;
+		e.number = number;
+		PT_CHECK(runAll(e, nf));
+		PT_CHECK(script::variable(e, 0x8004) == want && e.number == number);
+	}
+
+	// 20 starts a common script, which runs in the same frame, and the caller waits until that script runs 21; a
+	// called script that ends without 21 leaves the caller waiting; a zone's own number is an error.
+	Builder caller(3);
+	caller.entry(0);
+	caller.op(callScript).u16(2001);
+	caller.op(playCry).u16(25).u16(0);
+	caller.op(cmd::end);
+	caller.entry(1);
+	caller.op(callScript).u16(2000);
+	caller.op(playCry).u16(25).u16(0);
+	caller.op(cmd::end);
+	caller.entry(2);
+	caller.op(callScript).u16(1999);
+	caller.op(cmd::end);
+	Builder common(2);
+	common.entry(0);
+	common.op(cmd::end);
+	common.entry(1);
+	common.op(playCry).u16(54).u16(0);
+	common.op(waitPress);
+	common.op(endCalled);
+	common.op(cmd::end);
+	const Blob callerFile = caller.done(), commonFile = common.done();
+	const script::Files both = [&](std::uint16_t member) -> rom::Result<rom::Bytes> {
+		if (member == 0)
+			return rom::Bytes(callerFile);
+		if (member == 211)
+			return rom::Bytes(commonFile);
+		return std::unexpected(rom::Error{"no such file"});
+	};
+	script::ScriptState called;
+	PT_CHECK(script::start(called, both, {0, 0, 0}));
+	PT_CHECK(script::step(called, commands, both));
+	PT_CHECK(called.contexts.size() == 2 && called.calling && called.contexts[1].file == 211);
+	PT_CHECK(called.cries == std::vector<std::uint16_t>{54});
+	PT_CHECK(script::step(called, commands, both, {false, true, false}));  // 21 and the end; the caller still waits
+	PT_CHECK(called.contexts.size() == 1 && !called.calling && called.cries == std::vector<std::uint16_t>{54});
+	PT_CHECK(script::step(called, commands, both));
+	PT_CHECK(called.contexts.empty() && (called.cries == std::vector<std::uint16_t>{54, 25}));
+	script::ScriptState stuck;
+	PT_CHECK(script::start(stuck, both, {0, 0, 1}));
+	for (int frame = 0; frame < 10; ++frame)
+		PT_CHECK(script::step(stuck, commands, both));
+	PT_CHECK(stuck.contexts.size() == 1 && stuck.calling && stuck.cries.empty());
+	script::ScriptState own;
+	PT_CHECK(script::start(own, both, {0, 0, 2}));
+	PT_CHECK(!script::step(own, commands, both));
+
+	// 685 puts the movement code of the person the second operand names (looked up) into the first, 0 for no one,
+	// and fails where no field answers.
+	Builder mv(1);
+	mv.entry(0);
+	mv.op(getMovement).u16(0x8001).u16(0x800D);
+	mv.op(getMovement).u16(0x8002).u16(77);
+	mv.op(cmd::end);
+	const Blob mvf = mv.done();
+	const script::Input field{false, false, false, [](std::uint16_t who) -> std::optional<std::uint16_t> {
+		if (who == 3)
+			return std::uint16_t{51};
+		return std::nullopt;
+	}};
+	script::ScriptState moved;
+	PT_CHECK(script::setVariable(moved, 0x800D, 3) && script::setVariable(moved, 0x8002, 9));
+	PT_CHECK(script::start(moved, one(mvf), {0, 0, 0}) && script::step(moved, commands, one(mvf), field));
+	PT_CHECK(moved.contexts.empty() && script::variable(moved, 0x8001) == 51 && script::variable(moved, 0x8002) == 0);
+	script::ScriptState nowhere;
+	PT_CHECK(script::start(nowhere, one(mvf), {0, 0, 0}) && !script::step(nowhere, commands, one(mvf)));
 
 	// Subtraction wraps at 16 bits.
 	Builder w(1);
@@ -496,6 +602,12 @@ void playersRom() {
 		return *m;
 	};
 	const auto commands = script::Commands::engine();
+	// The lowest number that starts each common script, for 228; a zone's own entry e is started as e + 1.
+	std::map<std::pair<std::uint16_t, std::uint16_t>, std::uint16_t> numbers;
+	for (std::uint16_t n = 10999; n >= 2000; --n) {
+		const auto ref = formats::resolveScript(n, 0, 0);
+		numbers[{ref.file, ref.entry}] = n;
+	}
 	std::map<std::uint16_t, std::size_t> blocking;  // command -> scripts it stopped
 	std::map<std::string, std::size_t> otherErrors;
 	std::size_t scripts = 0, ended = 0;
@@ -509,11 +621,15 @@ void playersRom() {
 		for (std::size_t e = 0; e < file->entries.size(); ++e) {
 			++scripts;
 			script::ScriptState s;
+			const auto common = numbers.find({static_cast<std::uint16_t>(i), static_cast<std::uint16_t>(e)});
+			s.number = common != numbers.end() ? common->second : static_cast<std::uint16_t>(e + 1);
 			PT_CHECK(script::start(s, files, {static_cast<std::uint16_t>(i), 0, static_cast<std::uint16_t>(e)}));
 			script::Result<void> r;
-			// Every frame, as if each message came out at once, A were pressed and no one were mid-step.
+			// Every frame, as if each message came out at once, A were pressed, no one were mid-step and no one
+			// present (685 gives 0).
+			const script::Input every{true, true, true, [](std::uint16_t) { return std::optional<std::uint16_t>{}; }};
 			for (int frame = 0; frame < 16 && r && !s.contexts.empty(); ++frame)
-				r = script::step(s, commands, files, {true, true, true});
+				r = script::step(s, commands, files, every);
 			if (r && s.contexts.empty()) {
 				++ended;
 			} else if (!r && r.error().unknown) {
