@@ -113,6 +113,42 @@ void items() {
 	PT_CHECK(!item::readMachineMoves(moves, loaded, 101));  // no move
 }
 
+// Mart lists from a synthetic ARM9 image: a pointer per list to items ended by 0xFFFF, and refusals.
+void martLists() {
+	const std::uint32_t loaded = 0x02000000;
+	const std::size_t table = item::martListsAddress - loaded, items = table + 4 * item::martListCount;
+	Blob code(items + 2 * 80, 0);
+	for (std::size_t l = 0; l < item::martListCount; ++l) {
+		test::put32(code, table + 4 * l, static_cast<std::uint32_t>(loaded + items));
+	}
+	test::put16(code, items, 17);
+	test::put16(code, items + 2, 4);
+	test::put16(code, items + 4, 0xFFFF);
+	auto list = item::readMartList(code, loaded, 3);
+	PT_CHECK(list && *list == (std::vector<std::uint16_t>{17, 4}));
+	PT_CHECK(!item::readMartList(code, loaded, item::martListCount));
+	PT_CHECK(!item::readMartList(Blob(code.begin(), code.begin() + static_cast<std::ptrdiff_t>(items)), loaded, 0));
+	Blob empty = code;
+	test::put16(empty, items, 0xFFFF);
+	PT_CHECK(item::readMartList(empty, loaded, 0) && item::readMartList(empty, loaded, 0)->empty());
+	Blob bad = code;
+	test::put16(bad, items + 2, static_cast<std::uint32_t>(item::itemCount));
+	PT_CHECK(!item::readMartList(bad, loaded, 0));
+	test::put16(bad, items + 2, 0);
+	PT_CHECK(!item::readMartList(bad, loaded, 0));
+	Blob endless = code;
+	for (std::size_t i = 0; i < 80; ++i)
+		test::put16(endless, items + 2 * i, 17);
+	PT_CHECK(!item::readMartList(endless, loaded, 0));
+	Blob outside = code;
+	test::put32(outside, table, loaded - 4);
+	PT_CHECK(!item::readMartList(outside, loaded, 0));
+	test::put32(outside, table, static_cast<std::uint32_t>(loaded + code.size()));
+	PT_CHECK(!item::readMartList(outside, loaded, 0));
+	test::put32(outside, table, static_cast<std::uint32_t>(loaded + items + 1));
+	PT_CHECK(!item::readMartList(outside, loaded, 0));
+}
+
 Blob trainerRecord(std::uint8_t format, std::uint8_t count) {
 	Blob b = {format, 7, 0, count};
 	for (std::uint32_t k = 0; k < 4; ++k) {
@@ -247,7 +283,19 @@ void playersRom() {
 						  : rom::Result<move::TypeTable>(std::unexpected(code.error()));
 		PT_CHECK(types && types->rows.size() == 110 && types->split == 108);
 	}
+	const auto &arm9 = image->header().arm9;
+	PT_CHECK(std::size_t{arm9.romOffset} + arm9.size <= image->bytes().size());
+	std::size_t sold = 0;
+	if (std::size_t{arm9.romOffset} + arm9.size <= image->bytes().size()) {
+		const rom::Bytes code = image->bytes().subspan(arm9.romOffset, arm9.size);
+		for (std::size_t l = 0; l < item::martListCount; ++l) {
+			auto list = item::readMartList(code, arm9.ramAddress, l);
+			PT_CHECK(list && !list->empty());
+			sold += list ? list->size() : 0;
+		}
+	}
 	PT_CHECK(refused == 0 && members == 1878 && scripts == 1075);
+	std::printf("battledata_test: player's ROM: %zu mart lists, %zu items in them\n", item::martListCount, sold);
 	std::printf("battledata_test: player's ROM: %zu records and scripts read, %zu party members, %zu refused\n", read,
 				members, refused);
 }
@@ -258,6 +306,7 @@ int main() {
 	moves();
 	typeTable();
 	items();
+	martLists();
 	trainers();
 	scripts();
 	playersRom();

@@ -63,6 +63,15 @@ and HM08 431; `tests/wild_test.cpp` checks these four on the ROM. The game reads
 moves, and move 1 when the table's first entry is written to 1). Reader: `formats::item::readMachineMoves`,
 kept in `sim::wild::World::machineMoves`.
 
+## Mart lists
+
+Command 328 opens a mart with list *n*: the u32 at 0x02100B1C + 4 × *n* in the ARM9 code points to item numbers, a
+u16 each, ended by 0xFFFF (`confirmed` for lists 8 and 2 by `tools/harness/script_shop.py`, game-scripts.md, Command
+328: the shop routine receives that pointer). Twenty lists, 0-19: in the player's ROM each pointer lies in the ARM9
+code and each list ends within 64 items, 105 items in all, every one an item number (static, `tests/battledata_test.cpp`).
+That there are exactly 20 is `likely` (the scripts' lists seen so far are below 20). Reader:
+`formats::item::readMartList`. Command 327's lists, built from the badges, are not read here (O65).
+
 ## The bag's rules
 
 `sim::bag` plays these rules. rom-files' `tools/harness/script_bag.py` runs commands 123 (give), 124 (take), 125 (room)

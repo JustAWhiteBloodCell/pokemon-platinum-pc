@@ -78,4 +78,35 @@ Result<std::array<std::uint16_t, machineCount>> readMachineMoves(Bytes arm9, std
 	return out;
 }
 
+Result<std::vector<std::uint16_t>> readMartList(Bytes arm9, std::uint32_t ramAddress, std::size_t list) {
+	if (list >= martListCount) {
+		return fail("item: mart list " + std::to_string(list) + " of " + std::to_string(martListCount));
+	}
+	if (martListsAddress < ramAddress || !rom::fits(arm9, martListsAddress - ramAddress, 4 * martListCount)) {
+		return fail("item: the mart lists' table lies outside the ARM9 code");
+	}
+	const std::uint32_t at = rom::le32(arm9, martListsAddress - ramAddress + 4 * list);
+	if (at < ramAddress || (at - ramAddress) % 2 != 0) {
+		return fail("item: mart list " + std::to_string(list) + " points outside the ARM9 code");
+	}
+	std::vector<std::uint16_t> out;
+	for (std::size_t i = 0;; ++i) {
+		if (!rom::fits(arm9, at - ramAddress + 2 * i, 2)) {
+			return fail("item: mart list " + std::to_string(list) + " runs past the ARM9 code");
+		}
+		const std::uint16_t item = rom::le16(arm9, at - ramAddress + 2 * i);
+		if (item == 0xFFFF) {
+			return out;
+		}
+		if (i == martListLimit) {
+			return fail("item: mart list " + std::to_string(list) + " has no end within " +
+			            std::to_string(martListLimit) + " items");
+		}
+		if (item == 0 || item >= itemCount) {
+			return fail("item: mart list " + std::to_string(list) + " names item " + std::to_string(item));
+		}
+		out.push_back(item);
+	}
+}
+
 }  // namespace pt::formats::item
