@@ -191,6 +191,53 @@ void turnsAndReturn() {
 	PT_CHECK(two.battle.has_value());
 }
 
+void trainers() {
+	wild::World w = world();
+	w.battle.trainers.resize(4);
+	w.battle.parties.resize(4);
+	w.battle.classGenders = {0, 0, 1};
+	w.battle.trainers[1].trainerClass = 2;
+	w.battle.trainers[1].aiFlags = 1;
+	formats::trainer::Member m;
+	m.level = 3;
+	m.species = 2;
+	w.battle.parties[1] = {m};
+	w.battle.trainers[2] = w.battle.trainers[1];
+	w.battle.parties[2] = {m, m};
+	w.battle.trainers[3] = w.battle.trainers[1];
+	w.battle.trainers[3].battleKind = 2;
+	w.battle.parties[3] = {m};
+	wild::State s = walker(1);
+	s.battleSeed = 0x310CFF19;
+	const wild::State before = s;
+	PT_CHECK(!wild::beginTrainer(s, w, {.enemy1 = 1, .enemy2 = 2}) && s == before);
+	PT_CHECK(!wild::beginTrainer(s, w, {.enemy1 = 1, .partner = 2}) && s == before);
+	PT_CHECK(!wild::beginTrainer(s, w, {.enemy1 = 3}) && !wild::beginTrainer(s, w, {.enemy1 = 0}) && s == before);
+	PT_CHECK(!wild::beginTrainer(s, w, {.enemy1 = 9}) && s == before);
+	PT_CHECK(wild::beginTrainer(s, w, {.enemy1 = 1}) && s.battle && s.trainer == 1);
+	if (!s.battle)
+		return;
+	auto party = battle::trainerParty(1, w.battle);
+	PT_CHECK(party && s.battle->battlers[1] == party->front() && s.battle->kind == battle::Kind::Trainer);
+	PT_CHECK(s.battle->aiFlags == 1 && !s.battle->criticals && !s.battleSeed && s.field == before.field);
+	PT_CHECK(!wild::beginTrainer(s, w, {.enemy1 = 1}));
+	fight(s, w);
+	PT_CHECK(!s.battle && s.last == wild::Outcome::Won && s.trainer == 0);
+	// A trainer with a second Pokémon: the battle cannot go on when the first faints.
+	wild::State two = walker(1);
+	PT_CHECK(wild::beginTrainer(two, w, {.enemy1 = 2}));
+	for (int i = 0; i < 20 && two.battle; ++i) {
+		const wild::State was = two;
+		if (!wild::choose(two, w, {})) {
+			PT_CHECK(two == was);
+			break;
+		}
+	}
+	PT_CHECK(two.battle.has_value());
+	auto back = wild::load(wild::save(two));
+	PT_CHECK(back && *back == two);
+}
+
 void saveAndLoad() {
 	const wild::World w = world();
 	wild::State s = walker(seedWhere(true));
@@ -220,6 +267,7 @@ int main() {
 	tiles();
 	meeting();
 	turnsAndReturn();
+	trainers();
 	saveAndLoad();
 	return test::finish("wild_test");
 }

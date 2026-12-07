@@ -46,10 +46,30 @@ An entry is 8 bytes, 10 with items, 16 with moves, 18 with both:
 
 Readers: `formats::trainer::readTrainer`, `readParty` (`src/formats/trainer.h`).
 
+## Building a trainer's Pokémon
+
+`confirmed` by `tools/harness/battle_trainer.py`: it starts a battle with command 229 against the first single-battle
+trainer of each of the 95 classes that have one, and the first of each difficulty and party format (102 trainers), and
+reads the enemy's battler; `tests/battle_test.cpp` (`PT_BATTLE_TRAINER`) builds each trainer's first Pokémon again from
+the ROM and compares species, level, stats, HP, moves, PP, IVs and personality: **100 of 102 the same**, the other two
+refused (a form, and the one entry whose byte 1 is not 0). For each Pokémon of the party:
+
+- A generator of the game's formula is seeded with difficulty + level + species + the trainer's number, and drawn as
+  many times as the trainer's class number; the last draw is bits 8-23 of the personality value.
+- Bits 0-7 are 0x78 when the class's byte in the table at 0x020F0714 (ARM9, one byte a class) is 1, else 0x88. The
+  table matches all 95 classes seen (0 for 0x88, 1 for 0x78); setting the byte to 1 for class 4 turned trainer 5's
+  0x88 into 0x78, setting it to 0 for class 3 turned trainer 3's 0x78 into 0x88, and 2 (the value of some classes seen
+  only in double battles) gave 0x88 (`confirmed`, one run each). Where to look came from community knowledge.
+- Every IV is difficulty × 31 / 255.
+- Stats as a wild Pokémon's ([battle.md](battle.md), The wild Pokémon), the nature being the personality mod 25; full HP.
+- Moves: the party's own list, or else the last four distinct moves learnt by the level, as a wild Pokémon's.
+
+Only each trainer's first Pokémon is read; that the others are built the same way is `likely`. A held item does not
+change the build. Byte 1, forms and double battles are not tried.
+
 ## Harness questions
 
-1. How difficulty and byte 1 set a Pokémon's individual values, nature, gender and ability.
-2. The moves of a Pokémon without a move list (from its learnset by level: `guess`).
-3. The trainer items: when the AI uses them. The AI flags: which AI scripts run (`battle/tr_ai/tr_ai_seq.narc`, not
-   covered yet).
+1. What byte 1 does (one entry in the ROM sets it).
+2. How the trainer's items are used in battle.
+3. The AI flags: which AI scripts run (`battle/tr_ai/tr_ai_seq.narc`, not covered yet).
 4. Battle kind 2 and how a double battle picks its two trainers.

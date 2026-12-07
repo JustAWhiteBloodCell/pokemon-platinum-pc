@@ -26,7 +26,7 @@ std::optional<std::uint8_t> lead(const State &state) {
 }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'W', 'S'};
-constexpr std::uint32_t kVersion = 1;
+constexpr std::uint32_t kVersion = 2;
 
 void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes) {
 	for (int i = 0; i < bytes; ++i) {
@@ -166,6 +166,47 @@ Result<bool> arrive(State &state, const World &world, std::uint16_t zone, std::u
 	return true;
 }
 
+Result<void> beginTrainer(State &state, const World &world, const TrainerStart &start) {
+	if (state.battle) {
+		return fail("wild: a battle is already on");
+	}
+	if (start.partner != 0 || start.enemy2 != 0) {
+		return fail(std::format("wild: trainers {}, {} and partner {}: double battles are not played", start.enemy1,
+		                        start.enemy2, start.partner));
+	}
+	if (start.enemy1 == 0 || start.enemy1 >= world.battle.trainers.size()) {
+		return fail(std::format("wild: no trainer {}", start.enemy1));
+	}
+	const formats::trainer::Trainer &trainer = world.battle.trainers[start.enemy1];
+	if (trainer.battleKind != 0) {
+		return fail(std::format("wild: trainer {} fights double battles, which are not played", start.enemy1));
+	}
+	const auto fighter = lead(state);
+	if (!fighter) {
+		return fail("wild: a trainer battle with nobody able to fight");
+	}
+	auto party = battle::trainerParty(start.enemy1, world.battle);
+	if (!party) {
+		return std::unexpected(party.error());
+	}
+	battle::Battler player = state.party[*fighter];
+	if (player.species == 0 || player.species >= world.battle.species.size()) {
+		return fail(std::format("wild: the party's species {} is not one of the ROM's", player.species));
+	}
+	player.types = world.battle.species[player.species].types;
+	player.stages.fill(battle::neutralStage);
+	State next = state;
+	const std::uint32_t seed = next.battleSeed.value_or(next.field.state);
+	next.battleSeed.reset();
+	next.battle = battle::begin(battle::Kind::Trainer, player, party->front(), seed, false);
+	next.battle->aiFlags = trainer.aiFlags;
+	next.fighting = *fighter;
+	next.trainer = start.enemy1;
+	next.last.reset();
+	state = std::move(next);
+	return {};
+}
+
 Result<battle::Turn> choose(State &state, const World &world, const Choice &choice) {
 	if (!state.battle) {
 		return fail("wild: no battle is on");
@@ -194,9 +235,13 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 		}
 		next.last = Outcome::Lost;
 	} else {
+		if (next.trainer != 0 && world.battle.parties[next.trainer].size() > 1) {
+			return fail(std::format("wild: trainer {} has another Pokémon; switching is not played (O44)", next.trainer));
+		}
 		next.last = Outcome::Won;
 	}
 	next.battle.reset();
+	next.trainer = 0;
 	state = std::move(next);
 	return turn;
 }
@@ -221,6 +266,7 @@ std::vector<std::uint8_t> save(const State &s) {
 	put(out, s.battleSeed ? 1 : 0, 1);
 	put(out, s.battleSeed.value_or(0), 4);
 	put(out, s.last ? static_cast<std::uint8_t>(*s.last) : 0, 1);
+	put(out, s.trainer, 2);
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -267,10 +313,11 @@ Result<State> load(std::span<const std::uint8_t> bytes) {
 	const auto pinned = r.get(1);
 	const auto seed = static_cast<std::uint32_t>(r.get(4));
 	const auto last = r.get(1);
+	s.trainer = static_cast<std::uint16_t>(r.get(2));
 	if (r.cut || r.at != r.in.size()) {
 		return fail("the wild state is cut off or too long");
 	}
-	if (pinned > 1 || last > 2 || (s.battle && s.fighting >= s.party.size())) {
+	if (pinned > 1 || last > 2 || (s.battle && s.fighting >= s.party.size()) || (s.trainer != 0 && !s.battle)) {
 		return fail("the wild state has a damaged field");
 	}
 	if (pinned == 1) {

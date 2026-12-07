@@ -49,6 +49,7 @@ struct State {
 	// generator's state at the start is used.
 	std::optional<std::uint32_t> battleSeed;
 	std::optional<Outcome> last;  // how the last battle ended
+	std::uint16_t trainer = 0;    // the enemy trainer of the battle that is on, 0 in a wild battle
 	bool operator==(const State &) const = default;
 };
 
@@ -58,6 +59,17 @@ struct State {
 // whether a battle began. On an error the state is unchanged.
 [[nodiscard]] Result<bool> arrive(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour,
                                   std::uint8_t hour);
+
+// A trainer battle a script asks for: trainer numbers, 0 for none (script::BattleRequest).
+struct TrainerStart {
+	std::uint16_t enemy1 = 0, partner = 0, enemy2 = 0;
+};
+
+// Begins a single battle against `enemy1`'s first Pokémon (battle::trainerParty), with the party's first member able to
+// fight, the trainer's AI flags, and the critical-hit draw off, as in the first trainer battle (O38). Refused: a
+// partner, a second enemy or a trainer whose record asks for a double battle (double battles are not played), nobody
+// able to fight, a battle already on, and what trainerParty refuses. On an error the state is unchanged.
+[[nodiscard]] Result<void> beginTrainer(State &state, const World &world, const TrainerStart &start);
 
 // The player's choice in a battle's menu.
 struct Choice {
@@ -69,8 +81,8 @@ struct Choice {
 
 // One turn of the battle. When a side faints the battle ends: the fighter's HP and PP go back to its party entry, its
 // stages are dropped, and `last` says who won. Refused: running (the escape rule is not known, O44), a fainted fighter
-// with another party member able to fight (switching is not played, O44), and whatever battle::step refuses. On an
-// error the state is unchanged.
+// with another party member able to fight, or a trainer's with another Pokémon left (switching is not played, O44), and
+// whatever battle::step refuses. On an error the state is unchanged.
 [[nodiscard]] Result<battle::Turn> choose(State &state, const World &world, const Choice &choice);
 
 // Versioned and checksummed; refused whole if damaged or of another version.

@@ -2,7 +2,8 @@
 // hits as the harness measured them, the enemy's choice, the turn's draws, refusals, and the state's save and load.
 // With PT_ROM and PT_BATTLE_TURNS set (tools/harness/battle_turns.py writes the file), every recorded turn of the
 // game is played by the engine from the same state and must end the same; with PT_BATTLE_WILD (battle_wild.py), every
-// recorded wild Pokémon is built again from the field's generator and must come out the same.
+// recorded wild Pokémon is built again from the field's generator and must come out the same; with PT_BATTLE_TRAINER
+// (battle_trainer.py), every recorded trainer's first Pokémon is built again from the ROM's trainer data.
 
 #include <cstdio>
 #include <cstdlib>
@@ -334,6 +335,7 @@ void saveAndLoad() {
 	BattleState s = wild(0xDEADBEEF);
 	s.battlers[1].personality = 0xB41DB491;
 	s.battlers[1].ivs = 0x18A6CBD5;
+	s.battlers[1].item = 0x1234;
 	s.kind = Kind::Trainer;
 	s.aiFlags = 0x23;
 	s.criticals = false;
@@ -526,6 +528,101 @@ void gamesWild() {
 
 }  // namespace
 
+// A trainer's party from synthetic data: the personality from the seeded generator's class-number-th draw and the
+// class's gender, the IVs from the difficulty, the party's own moves, and refusals.
+void trainerBuild() {
+	Data d = data();
+	d.species.resize(3);
+	d.learnsets.resize(3);
+	d.species[2].baseStats = {40, 55, 30, 60, 30, 30};
+	d.learnsets[2] = {{1, 33}, {1, 45}, {5, 10}};
+	d.trainers.resize(8);
+	d.parties.resize(8);
+	d.classGenders = {0, 0, 0, 1};
+	d.trainers[7].trainerClass = 3;
+	formats::trainer::Member m;
+	m.difficulty = 100;
+	m.level = 9;
+	m.species = 2;
+	d.parties[7] = {m, m};
+	d.parties[7][1].moves = std::array<std::uint16_t, 4>{43, 0, 0, 0};
+	auto party = trainerParty(7, d);
+	PT_CHECK(party && party->size() == 2);
+	if (!party || party->size() != 2)
+		return;
+	Lcg r{100 + 9 + 2 + 7};
+	r.next();
+	r.next();
+	const std::uint32_t drawn = r.next();
+	const std::uint32_t iv = 100 * 31 / 255;
+	PT_CHECK((*party)[0].personality == (drawn << 8 | 0x78) && (*party)[0].ivs == (iv | iv << 5 | iv << 10 | iv << 15 |
+	         iv << 20 | iv << 25));
+	PT_CHECK(((*party)[0].moves == std::array<std::uint16_t, 4>{33, 45, 10, 0}) && (*party)[1].moves[0] == 43 &&
+	         (*party)[1].moves[1] == 0 && (*party)[1].pp[0] == 30);
+	d.classGenders[3] = 2;  // a pair class: as a male one
+	auto paired = trainerParty(7, d);
+	PT_CHECK(paired && ((*paired)[0].personality & 0xFF) == 0x88);
+	PT_CHECK(!trainerParty(8, d) && !trainerParty(0, d));
+	d.parties[7][0].item = 5;
+	auto holding = trainerParty(7, d);
+	PT_CHECK(holding && (*holding)[0].item == 5);
+	BattleState held = wild(3);
+	held.battlers[1].item = 5;
+	PT_CHECK(!step(held, {}, d));
+	d.parties[7][0].item = 0;
+	d.parties[7][0].form = 1;
+	PT_CHECK(!trainerParty(7, d));
+	d.parties[7][0].form = 0;
+	d.trainers[7].trainerClass = 4;
+	PT_CHECK(!trainerParty(7, d));
+}
+
+void gamesTrainers() {
+	const char *rom = std::getenv("PT_ROM"), *path = std::getenv("PT_BATTLE_TRAINER");
+	if (rom == nullptr || path == nullptr)
+		return;
+	auto image = rom::Image::load(rom);
+	auto d = image ? readData(*image) : Result<Data>(std::unexpected(image.error()));
+	PT_CHECK(d.has_value());
+	if (!d)
+		return;
+	std::ifstream in(path);
+	std::string line;
+	int built = 0, same = 0, refused = 0;
+	while (std::getline(in, line)) {
+		std::istringstream words(line);
+		std::string kind;
+		unsigned trainer = 0, v[17];
+		std::string ivs, personality;
+		if (!(words >> kind >> trainer) || kind != "trainer")
+			continue;
+		bool read = true;
+		for (unsigned &x : v)
+			read = read && static_cast<bool>(words >> x);
+		if (!read || !(words >> ivs >> personality))
+			continue;
+		++built;
+		auto party = trainerParty(static_cast<std::uint16_t>(trainer), *d);
+		if (!party) {
+			++refused;
+			std::printf("battle_test: trainer %u refused: %s\n", trainer, party.error().message.c_str());
+			continue;
+		}
+		const Battler &b = party->front();
+		const std::array<unsigned, 17> got{b.species, b.level, b.attack, b.defence, b.speed, b.spAttack, b.spDefence,
+		                                   b.hp, b.maxHp, b.moves[0], b.moves[1], b.moves[2], b.moves[3], b.pp[0],
+		                                   b.pp[1], b.pp[2], b.pp[3]};
+		bool ok = std::equal(got.begin(), got.end(), v) && b.ivs == std::stoul(ivs, nullptr, 16) &&
+		          b.personality == std::stoul(personality, nullptr, 16);
+		same += ok;
+		if (!ok)
+			std::printf("battle_test: trainer %u differs: species %u level %u attack %u personality %08x\n", trainer,
+			            b.species, b.level, b.attack, b.personality);
+	}
+	PT_CHECK(built > 0 && same + refused == built && refused <= 2);
+	std::printf("battle_test: the game's trainers: %d recorded, %d built the same, %d refused\n", built, same, refused);
+}
+
 int main() {
 	generator();
 	damageAndStages();
@@ -534,6 +631,8 @@ int main() {
 	wildBuild();
 	saveAndLoad();
 	gamesTurns();
+	trainerBuild();
 	gamesWild();
+	gamesTrainers();
 	return test::finish("battle_test");
 }

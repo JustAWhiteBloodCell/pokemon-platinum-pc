@@ -452,7 +452,15 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 		scripts.message.reset();
 	}
 	world_->follow(state, scripts);
-	auto next = field_->step(state, input, scripts);
+	// A battle a script asked for (229, 239, 672) begins now, and the field waits for it from this frame.
+	sim::wild::State wild = wild_;
+	if (scripts.battle) {
+		const script::BattleRequest &r = *scripts.battle;
+		if (auto begun = sim::wild::beginTrainer(wild, *wildWorld_, {r.enemy1, r.partner, r.enemy2}); !begun) {
+			return std::unexpected(begun.error());
+		}
+	}
+	auto next = wild.battle ? rom::Result<sim::FieldState>(state) : field_->step(state, input, scripts);
 	if (!next) {
 		return std::unexpected(next.error());
 	}
@@ -467,7 +475,6 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 	}
 	// A walk or run that ended one tile on: the step routine's encounter check (encounters.md). Not when a script
 	// moved the player or a warp took them elsewhere.
-	sim::wild::State wild = wild_;
 	const auto moved = std::abs(next->x - state.x) + std::abs(next->z - state.z);
 	if (moved == 1 && next->motion == sim::Motion::Stand && state.scripted.empty() && scripts.contexts.empty()) {
 		auto permission = world_->permission(next->zone, next->x, next->z);
@@ -490,7 +497,14 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 }
 
 rom::Result<sim::battle::Turn> Game::choose(const sim::wild::Choice &choice) {
-	return sim::wild::choose(wild_, *wildWorld_, choice);
+	const bool asked = scripts_.battle.has_value();
+	auto turn = sim::wild::choose(wild_, *wildWorld_, choice);
+	if (turn && asked && !wild_.battle && wild_.last) {
+		// The script's wait ends, with the result 236 and 237 read: 1 won, 2 lost (game-scripts.md).
+		scripts_.battleResult = static_cast<std::uint32_t>(*wild_.last);
+		scripts_.battle.reset();
+	}
+	return turn;
 }
 
 void Game::pin(const Pins &pins) {

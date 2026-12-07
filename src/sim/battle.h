@@ -8,6 +8,7 @@
 
 #include "formats/move.h"
 #include "formats/species.h"
+#include "formats/trainer.h"
 #include "rom/rom.h"
 #include "sim/rng.h"
 
@@ -34,6 +35,7 @@ struct Battler {
 	std::array<std::uint8_t, 8> stages{6, 6, 6, 6, 6, 6, 6, 6};  // indexed by Stage, 6 neutral
 	std::uint32_t personality = 0;  // battler +0x68
 	std::uint32_t ivs = 0;          // battler +0x14: HP, attack, defence, speed, special attack, special defence, 5 bits each
+	std::uint16_t item = 0;         // held; a turn with one is refused
 	bool operator==(const Battler &) const = default;
 };
 
@@ -79,7 +81,12 @@ struct Data {
 	formats::move::TypeTable types;
 	std::vector<formats::SpeciesRecord> species;                // by species id; 0 is none
 	std::vector<std::vector<formats::LearnedMove>> learnsets;  // the same
+	std::vector<formats::trainer::Trainer> trainers;               // by trainer number
+	std::vector<std::vector<formats::trainer::Member>> parties;    // the same
+	std::vector<std::uint8_t> classGenders;  // by trainer class: 1 female (trainers.md, Building a trainer's Pokémon)
 };
+// The table of trainer classes' genders in the ARM9 code, one byte a class.
+inline constexpr std::uint32_t classGendersAddress = 0x020F0714;
 
 // Every move record and the type table, from the player's ROM.
 [[nodiscard]] Result<Data> readData(const rom::Image &image);
@@ -89,6 +96,12 @@ struct Data {
 // stats from base stats, IVs and nature with no effort values, full HP, the last four moves it learns by its level.
 [[nodiscard]] Result<Battler> wildPokemon(Lcg &field, std::uint16_t species, std::uint8_t level, const Data &data);
 
+// A trainer's party as the game builds it (trainers.md, "Building a trainer's Pokémon"): for each member, a generator
+// seeded with difficulty + level + species + the trainer's number gives, at its class-number-th draw, the personality's
+// bits 8-23, and bits 0-7 are 0x78 for a female class and 0x88 otherwise; every IV is difficulty × 31 / 255; stats as a
+// wild Pokémon's with the nature personality mod 25; moves the party's, or else the last four learnt by the level.
+// Refused: a form, a non-zero byte 1. A held item is kept.
+[[nodiscard]] Result<std::vector<Battler>> trainerParty(std::uint16_t trainer, const Data &data);
 // The enemy's choice of slot, drawing from the battle's generator as the game does (battle.md, "The enemy's choice").
 [[nodiscard]] Result<std::uint8_t> chooseEnemy(BattleState &state, const Data &data);
 
@@ -107,7 +120,7 @@ struct Data {
                                 bool criticals);
 // One battler as bytes, as the battle state keeps it, for a party kept beside a battle; no version or checksum of its
 // own. loadBattler reads at `at` and moves it past.
-inline constexpr std::size_t battlerBytes = 2 + 2 + 1 + 10 + 4 + 8 + 4 + 8 + 4 + 4;
+inline constexpr std::size_t battlerBytes = 2 + 2 + 1 + 10 + 4 + 8 + 4 + 8 + 4 + 4 + 2;
 void saveBattler(std::vector<std::uint8_t> &out, const Battler &battler);
 [[nodiscard]] Result<Battler> loadBattler(std::span<const std::uint8_t> bytes, std::size_t &at);
 // Versioned and checksummed; another version, or a damaged state, is refused whole.

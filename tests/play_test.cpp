@@ -470,6 +470,51 @@ void grassToBattle(const rom::Image &image) {
 	PT_CHECK(g.wild().party[0].pp[0] == 35 - turns && g.wild().party[0].hp > 0);
 	PT_CHECK(g.step({.dx = 1}) && g.state().motion != sim::Motion::Stand);
 	std::printf("play_test: into the grass, a battle with species %u, won in %d turn(s)\n", enemy.species, turns);
+
+	// A script's request for a trainer's battle (as 229 makes): the battle begins at once, the field waits, and its end
+	// gives the scripts the result and ends their wait. The trainer: the first single one with one Pokémon, no item,
+	// and only moves of plain damage (effect 0), which the trainer AI plays; the enemy is held to its first move.
+	auto world = sim::wild::readWorld(image);
+	PT_CHECK(world.has_value());
+	if (!world) {
+		return;
+	}
+	std::uint16_t chosen = 0;
+	for (std::uint16_t n = 1; n < world->battle.trainers.size() && chosen == 0; ++n) {
+		auto party = sim::battle::trainerParty(n, world->battle);
+		if (!party || party->size() != 1 || world->battle.trainers[n].battleKind != 0 || party->front().item != 0) {
+			continue;
+		}
+		const auto &moves = party->front().moves;
+		if (std::all_of(moves.begin(), moves.end(), [&](std::uint16_t m) {
+				return m == 0 || (m < world->battle.moves.size() && world->battle.moves[m].effect == 0);
+			})) {
+			chosen = n;
+		}
+	}
+	PT_CHECK(chosen != 0);
+	options.scripts.battle = script::BattleRequest{.enemy1 = chosen};
+	auto asked = apps::Game::create(image, options);
+	PT_CHECK(asked.has_value());
+	if (!asked) {
+		return;
+	}
+	apps::Game &t = **asked;
+	t.pin({.battleSeed = 0x310CFF19u});
+	const sim::FieldState still = t.state();
+	PT_CHECK(t.step({.dx = 1}) && t.battle() && t.battle()->kind == sim::battle::Kind::Trainer && t.state() == still);
+	turns = 0;
+	for (; turns < 60 && t.battle(); ++turns) {
+		auto turn = t.choose({.enemySlot = 0});
+		PT_CHECK(turn.has_value());
+		if (!turn) {
+			std::fprintf(stderr, "%s\n", turn.error().message.c_str());
+			return;
+		}
+	}
+	PT_CHECK(!t.battle() && !t.scripts().battle && t.scripts().battleResult == static_cast<std::uint32_t>(*t.wild().last));
+	std::printf("play_test: trainer %u's battle from a script's request, result %u in %d turn(s)\n", chosen,
+				t.scripts().battleResult, turns);
 }
 
 // A battler as battle_walk.py prints it: species, types, level, the five stats, HP, maximum HP, moves, PP, stages.

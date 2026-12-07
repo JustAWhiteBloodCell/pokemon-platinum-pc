@@ -344,6 +344,11 @@ the engine from the same start and seed and compares, turn by turn, both battler
 field), who moved first, and the generator (not after a faint). Last run: **199 of 199 turns the same**, among them 6
 critical hits, 13 misses, 25 faints, and 5 turns forced against the AI's choice; none refused.
 
+**Trainers.** `sim::wild::beginTrainer` begins a single battle against a trainer's first Pokémon
+([trainers.md](trainers.md), Building a trainer's Pokémon) with the trainer's AI flags and the critical-hit draw off, as
+in the first trainer battle (O38). A turn with a held item on either side is refused, as is a trainer's second Pokémon
+(O44).
+
 **From the field.** `battle::begin` starts a battle as "The battle's start" says: the seed, then six draws (eight when
 the speeds are equal, Turn order).
 `sim::wild` ([encounters.md](encounters.md), The engine's rule) begins a wild battle after an encounter with the party's
