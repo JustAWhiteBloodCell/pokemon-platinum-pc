@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <expected>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -28,6 +29,20 @@ inline constexpr std::uint16_t firstTemporaryFlag = 0x4000;
 inline constexpr std::uint16_t temporaryFlagCount = 64;
 inline constexpr std::size_t callDepth = 19;
 
+// What a waiting context waits for besides frames (game-scripts.md: 44 and 49, confirmed).
+enum class Until : std::uint8_t {
+	Frames = 0,  // only its frame count
+	MessageOut = 1,  // the message box's text to be all out (command 44)
+	Press = 2,  // a press of A (command 49)
+};
+
+// A message asked for by command 44: message `index` of bank `bank` (a member of pl_msg.narc).
+struct Message {
+	std::uint16_t bank = 0;
+	std::uint16_t index = 0;
+	bool operator==(const Message &) const = default;
+};
+
 // What a comparison left for jump-if and call-if: the first value against the second.
 enum class Compare : std::uint8_t { Less = 0, Equal = 1, Greater = 2 };
 
@@ -39,6 +54,7 @@ struct Context {
 	std::vector<std::uint32_t> stack;  // return positions, at most callDepth
 	Compare compare = Compare::Less;
 	std::uint16_t wait = 0;  // frames before this context runs again
+	Until until = Until::Frames;  // and then what it waits for
 
 	bool operator==(const Context &) const = default;
 };
@@ -51,6 +67,8 @@ struct ScriptState {
 	std::vector<Context> contexts;
 	// Sounds the scripts asked for (command 73), in order, until whoever plays them takes them.
 	std::vector<std::uint16_t> sounds;
+	// The message the scripts last asked for (command 44), for the message box to show.
+	std::optional<Message> message;
 
 	bool operator==(const ScriptState &) const = default;
 };

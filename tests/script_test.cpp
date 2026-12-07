@@ -19,9 +19,9 @@ namespace cmd = formats::command;
 // Command ids of the meanings commands.cpp knows, as the scripts here use them.
 constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 18, setFlag = 30, clearFlag = 31, testFlag = 32,
 						setFlagAt = 35, testFlagAt = 37, add = 38, subtract = 39, setNumber = 40, copy = 41,
-						setValue = 42;
-// A command with no meaning yet.
-constexpr std::uint16_t unknown = 44;
+						setValue = 42, showMessage = 44, waitPress = 49;
+// A command with no meaning yet (3 operand bytes).
+constexpr std::uint16_t unknown = 55;
 
 // A script file under construction: entries first, then commands, with labels patched once known.
 struct Builder {
@@ -123,11 +123,15 @@ void saveAndLoad() {
 	c.stack = {10, 20};
 	c.compare = script::Compare::Greater;
 	c.wait = 6;
+	c.until = script::Until::Press;
 	s.contexts = {c, script::Context{}};
 	s.sounds = {1500, 7};
+	s.message = script::Message{12, 3};
 	auto bytes = script::save(s);
 	auto back = script::load(bytes);
 	PT_CHECK(back && *back == s);
+	s.message.reset();
+	PT_CHECK(script::load(script::save(s)) == s);
 
 	for (std::size_t cut = 0; cut < bytes.size(); cut += 7) {
 		PT_CHECK(!script::load(std::span(bytes).first(cut)));
@@ -263,7 +267,7 @@ void errors() {
 		Builder f(1);
 		f.entry(0);
 		f.op(setNumber).u16(0x4000).u16(1);
-		f.op(unknown).u8(0);
+		f.op(unknown).u8(0).u16(0);
 		f.op(cmd::end);
 		auto s = stops(f, unknown, true);
 		// The context stays, at the unknown command, after what ran before it.
@@ -393,6 +397,37 @@ void waits() {
 	PT_CHECK(s.contexts.empty());
 }
 
+// 44 asks for message n of the context's bank and waits until the box says it is out; 49 then waits for a press.
+// Neither moves on early, and a press before 49 is not kept for it.
+void messages() {
+	Builder f(1);
+	f.entry(0);
+	f.op(showMessage).u8(5);
+	f.op(waitPress);
+	f.op(setNumber).u16(0x4000).u16(1);
+	f.op(cmd::end);
+	const Blob file = f.done();
+	const auto commands = script::Commands::engine();
+	script::ScriptState s;
+	PT_CHECK(script::start(s, one(file), {0, 7, 0}));
+	const auto at = [&](script::Input in) { PT_CHECK(script::step(s, commands, one(file), in)); };
+	at({});
+	PT_CHECK(s.message == (script::Message{7, 5}) && s.contexts.size() == 1);
+	PT_CHECK(s.contexts[0].until == script::Until::MessageOut);
+	at({false, true});  // a press while the text comes out does not end 44
+	at({});
+	PT_CHECK(s.contexts[0].until == script::Until::MessageOut);
+	at({true, false});  // out: 49 runs and waits
+	PT_CHECK(s.contexts[0].until == script::Until::Press && script::variable(s, 0x4000) == 0);
+	at({true, false});
+	at({});
+	PT_CHECK(s.contexts.size() == 1 && script::variable(s, 0x4000) == 0);
+	at({false, true});
+	PT_CHECK(s.contexts.empty() && script::variable(s, 0x4000) == 1);
+	// The message stays asked for: closing the box is another command's (52, not yet known).
+	PT_CHECK(s.message == (script::Message{7, 5}));
+}
+
 // The same state and the same scripts give the same next state, byte for byte.
 void deterministic() {
 	Builder f(1);
@@ -449,8 +484,9 @@ void playersRom() {
 			script::ScriptState s;
 			PT_CHECK(script::start(s, files, {static_cast<std::uint16_t>(i), 0, static_cast<std::uint16_t>(e)}));
 			script::Result<void> r;
+			// Every frame, as if each message came out at once and A were pressed.
 			for (int frame = 0; frame < 16 && r && !s.contexts.empty(); ++frame)
-				r = script::step(s, commands, files);
+				r = script::step(s, commands, files, {true, true});
 			if (r && s.contexts.empty()) {
 				++ended;
 			} else if (!r && r.error().unknown) {
@@ -494,6 +530,7 @@ int main() {
 	flow();
 	errors();
 	waits();
+	messages();
 	deterministic();
 	playersRom();
 	return test::finish("script_test");

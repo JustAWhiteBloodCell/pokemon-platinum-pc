@@ -165,7 +165,8 @@ Result<Flow> run(ScriptState &state, const Commands &commands, std::size_t index
 	return fail(std::format("script file {} entry {}: more than {} commands without yielding", c.file, c.entry, limit));
 }
 
-Result<void> step(ScriptState &state, const Commands &commands, const Files &files, std::size_t limit) {
+Result<void> step(ScriptState &state, const Commands &commands, const Files &files, const Input &input,
+				  std::size_t limit) {
 	std::vector<bool> ended(state.contexts.size(), false);
 	Result<void> out;
 	for (std::size_t i = 0; i < state.contexts.size() && out; ++i) {
@@ -174,6 +175,13 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 			--c.wait;
 			continue;
 		}
+		if (c.until == Until::MessageOut && !input.messageOut) {
+			continue;
+		}
+		if (c.until == Until::Press && !input.press) {
+			continue;
+		}
+		c.until = Until::Frames;
 		auto bytes = files(c.file);
 		if (!bytes) {
 			out = fail(std::format("script file {}: {}", c.file, bytes.error().message));

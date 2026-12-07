@@ -14,6 +14,8 @@ namespace {
 
 namespace id {
 inline constexpr std::uint16_t playSound = 73;
+inline constexpr std::uint16_t showMessage = 44;
+inline constexpr std::uint16_t waitPress = 49;
 inline constexpr std::uint16_t compareNumber = 17;
 inline constexpr std::uint16_t compareVariables = 18;
 inline constexpr std::uint16_t setFlag = 30;
@@ -180,6 +182,23 @@ Commands Commands::engine() {
 		}
 		m.state().sounds.push_back(*n);
 		return Flow::Continue;
+	});
+
+	// Confirmed: the byte is the message the game's text routine is given, from the script's own bank, and the
+	// script goes on only once the message is all out (each page takes a press; the box says when).
+	c.set(id::showMessage, [](Machine &m) -> Result<Flow> {
+		auto index = m.u8();
+		if (!index) {
+			return std::unexpected(index.error());
+		}
+		m.state().message = Message{m.context().messages, *index};
+		m.context().until = Until::MessageOut;
+		return Flow::Yield;
+	});
+	// Confirmed: the script goes on at the next press of A.
+	c.set(id::waitPress, [](Machine &m) -> Result<Flow> {
+		m.context().until = Until::Press;
+		return Flow::Yield;
 	});
 
 	// A variable against a plain number (the second operand is not looked up), and a variable against a variable.

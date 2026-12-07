@@ -9,9 +9,11 @@ Everything a running script touches is one value, `script::ScriptState`, saved a
 field state:
 
 - **Contexts**, one per running script: the file and entry it came from, the position in the file, a call stack of
-  return positions (at most 19, as the game's own, `likely`), the last comparison result, and a wait (frames left).
+  return positions (at most 19, as the game's own, `likely`), the last comparison result, and a wait: frames left,
+  then what else it waits for (nothing, the message to be out, or a press of A).
 - **Variables**: 288 saved variables (0x4000-0x411F) and 14 temporaries (0x8000-0x800D), shared by all contexts.
 - **Sounds** asked for and not yet taken (command 73).
+- **The message** last asked for (command 44): bank and index, for the message box to show.
 - **Flags**: saved flags 1-2911 (364 bytes) and 64 temporary flags (0x4000-0x403F). Flag 0 is no flag: it reads clear
   and cannot be set.
 
@@ -21,6 +23,9 @@ is an error in the engine; the game itself calls what is likely an assertion.
 ## Running
 
 `script::step` advances every context once, in order, as one frame: each runs commands until it ends, waits, or fails.
+It takes a `script::Input` for the frame: whether the message box's text is all out, and whether A was pressed. A
+context waiting for one of them does nothing until it comes. The message box's printing (its speed, its pages, each
+page waiting for A) is not modelled in the runner: whoever shows the message says when it is out.
 A command limit per frame turns a script that never yields into an error rather than a hang. Commands are taken from
 the bytes of the script file, read through bounds-checked operand readers; a jump or a call outside the file, a
 return with nothing to return to, or a full call stack is an error naming the command and its offset.
@@ -50,11 +55,13 @@ world stays in Lua until the world it drives is C++.
 
 ## Coverage
 
-The meanings in C++ today: commands 2, 17, 18, 22, 26-32, 35-42 and 73. Command 73 asks for a sound: the number goes
-to `ScriptState::sounds`, saved with the state, for whoever plays sounds to take each frame.
+The meanings in C++ today: commands 2, 17, 18, 22, 26-32, 35-42, 44, 49 and 73. Command 73 asks for a sound: the
+number goes to `ScriptState::sounds`, saved with the state, for whoever plays sounds to take each frame. Command 44
+sets `ScriptState::message` to message *n* of the context's bank and waits until the message is out; 49 waits for a
+press. The message stays set: closing the box is another command (52, a guess).
 
 
 With `PT_ROM` set, `script_test` starts every entry of every script file on a fresh state and runs it until it ends or
 stops. It reports how many end and, for those that stop on an unknown command, which commands block the most. That
 list is the harness's question queue, most blocking first. A fresh state takes one branch of each jump-if; other
-branches are not covered by this pass.
+branches are not covered by this pass. Each frame of the pass says the message is out and A is pressed.

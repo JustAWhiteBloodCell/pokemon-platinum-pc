@@ -11,7 +11,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 2;
+constexpr std::uint32_t kVersion = 3;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -139,6 +139,7 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 		put(out, c.position, 4);
 		put(out, static_cast<std::uint8_t>(c.compare), 1);
 		put(out, c.wait, 2);
+		put(out, static_cast<std::uint8_t>(c.until), 1);
 		put(out, c.stack.size(), 1);
 		for (const std::uint32_t r : c.stack) {
 			put(out, r, 4);
@@ -148,6 +149,9 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	for (const std::uint16_t v : s.sounds) {
 		put(out, v, 2);
 	}
+	put(out, s.message ? 1 : 0, 1);
+	put(out, s.message ? s.message->bank : 0, 2);
+	put(out, s.message ? s.message->index : 0, 2);
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -190,11 +194,13 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		c.position = static_cast<std::uint32_t>(r.get(4));
 		const auto compare = r.get(1);
 		c.wait = static_cast<std::uint16_t>(r.get(2));
+		const auto until = r.get(1);
 		const auto depth = r.get(1);
-		if (compare > 2 || depth > callDepth) {
-			return fail("the script state has a comparison or a call stack out of range");
+		if (compare > 2 || until > 2 || depth > callDepth) {
+			return fail("the script state has a comparison, a wait or a call stack out of range");
 		}
 		c.compare = static_cast<Compare>(compare);
+		c.until = static_cast<Until>(until);
 		for (std::uint64_t d = 0; d < depth; ++d) {
 			c.stack.push_back(static_cast<std::uint32_t>(r.get(4)));
 		}
@@ -206,6 +212,14 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	}
 	for (std::uint64_t i = 0; i < sounds && !r.past; ++i) {
 		s.sounds.push_back(static_cast<std::uint16_t>(r.get(2)));
+	}
+	const auto shown = r.get(1);
+	const Message message{static_cast<std::uint16_t>(r.get(2)), static_cast<std::uint16_t>(r.get(2))};
+	if (shown > 1 || (shown == 0 && message != Message{})) {
+		return fail("the script state has a damaged message");
+	}
+	if (shown == 1) {
+		s.message = message;
 	}
 	if (r.past || r.at != body.size()) {
 		return fail("the script state has the wrong length");

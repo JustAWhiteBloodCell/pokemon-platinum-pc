@@ -68,6 +68,13 @@ private:
 	std::array<Meaning, formats::command::count> table_;
 };
 
+// What the rest of the game tells the scripts each frame. Both come from outside the runner: the message box decides
+// when its text is out (its printing is not modelled here), and the pad when A is pressed.
+struct Input {
+	bool messageOut = false;  // the message box's text is all out
+	bool press = false;  // A was pressed this frame
+};
+
 // More commands than this in one context in one frame is a script that never yields: an error, not a hang.
 inline constexpr std::size_t commandsPerFrame = 4096;
 
@@ -78,9 +85,9 @@ Result<void> start(ScriptState &state, const Files &files, const formats::Script
 Result<Flow> run(ScriptState &state, const Commands &commands, std::size_t index, rom::Bytes file,
 				 std::size_t limit = commandsPerFrame);
 
-// One frame: every context in order counts its wait down or runs, and contexts that end are removed. The first
-// failure stops the frame and is returned; its context stays, at the command that failed.
-Result<void> step(ScriptState &state, const Commands &commands, const Files &files,
+// One frame: every context in order counts its wait down, keeps waiting for what it waits for, or runs; contexts that
+// end are removed. The first failure stops the frame and is returned; its context stays, at the command that failed.
+Result<void> step(ScriptState &state, const Commands &commands, const Files &files, const Input &input = {},
 				  std::size_t limit = commandsPerFrame);
 
 }  // namespace pt::script

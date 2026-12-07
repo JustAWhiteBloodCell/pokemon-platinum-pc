@@ -182,8 +182,8 @@ what each waits for is not known.
 `tests/gamescript_test.cpp` builds files in the test. With `PT_ROM` set, it also walks every command file of the ROM.
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
-Variables and flags. Run from a fresh state, of the 4,079 entries of the ROM's command files 289 end, and 3,790 stop
-at a command with no meaning yet (82 different commands). The commands that stop the most entries:
+Variables and flags, and 44 and 49. Run from a fresh state, of the 4,079 entries of the ROM's command files 289 end, 3,787
+stop at a command with no meaning yet (87 different commands), and 3 at a return with no call (which the game does not check). The commands that stop the most entries:
 
 | Command | Entries stopped |
 |---|---|
@@ -194,9 +194,9 @@ at a command with no meaning yet (82 different commands). The commands that stop
 | 55 | 25 |
 | 20 | 20 |
 | 645 | 20 |
-| 44 | 14 |
 | 568 | 13 |
 | 394 | 12 |
+| 205 | 11 |
 
 `script_test` prints the full list.
 
