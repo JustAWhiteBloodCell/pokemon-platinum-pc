@@ -29,7 +29,7 @@ from nds import ROOT, Nds, lcg_draws  # noqa: E402
 WORK = ROOT / ".harness" / "work"
 HERE = Path(__file__).resolve().parent
 # The draws that open a choice: a wild one's, a trainer's, and the trainer's switch-out test before it (battle.md).
-CHOICE_LRS = {0x02260E1B, 0x0221FC97, 0x02223CA7, 0x02223BC1, 0x02223DD3}
+CHOICE_LRS = {0x02260E1B, 0x0221FC97, 0x02223CA7, 0x02223BC1, 0x02223DD3, 0x02224023}
 CRIT_LR = 0x0225AF91
 FLAGS_STORED = 0x0221FCDA             # the instruction after the trainer choice stores its flags word
 AI_FLAGS_AT = (BATTLE_RNG - 0x2448 + 0x30, 0x360)   # pointer to the AI's work area, and the flags word in it
@@ -109,6 +109,12 @@ CASES.update({f"trainer-pick-{kind}{k}": Case(TRAINER, (0x7A000000 + 0x1F3B5D7 *
 CASES.update({f"trainer-lead-peck{k}": Case(TRAINER, (0x3C000000 + 0x2D4F1A3 * k) & 0xFFFFFFFF, None, 6,
                                              {(1, 0x0C): u16(64), (1, LEVEL): bytes([2]), **{(0, f): u16(200) for f in (HP, MAX_HP)}},
                                              switch="enemy", reserves=((16, (64, 33)),)) for k in range(3)})
+# Test h: one reserve, a Gastly with Ember, immune to the player's Tackle and super effective against the Turtwig: a
+# draw % 2 from the second turn on, where 0 switches. Seeds where the game kept its lead in.
+IMMUNE = [0, 1, 2, 3, 4, 5, 6, 7]
+CASES.update({f"trainer-immune{k}": Case(TRAINER, (0x6A000000 + 0x3B9ACA07 * k) & 0xFFFFFFFF, None, 3,
+                                         {(1, LEVEL): bytes([2]), **{(0, f): u16(200) for f in (HP, MAX_HP)}},
+                                         switch="enemy", reserves=((92, (52,)),)) for k in IMMUNE})
 # The trainer's party in RAM (two copies; the count is the word before each), in battle-jit.dst.
 TRAINER_PARTIES = (0x022A94D4, 0x022C9FF8)
 ENTRY = 236

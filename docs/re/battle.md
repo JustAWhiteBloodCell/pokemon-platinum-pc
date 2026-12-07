@@ -285,7 +285,7 @@ In a single battle where both sides use a move, the battle generator draws, in t
    frames apart) when the move hit, one pair when it missed.
 4. One more pair from 0x0225B88F as the turn ends.
 
-`confirmed` by the engine's replay below: 407 turns. A miss's single pair was found by forcing the accuracy draw to miss
+`confirmed` by the engine's replay below: 426 turns. A miss's single pair was found by forcing the accuracy draw to miss
 the second mover and both movers, in both battles (a scratch script, not kept). What the 0x0224C6D5 and 0x0225B88F
 draws decide is not known; they are drawn and nothing seen depends on them. The 0x0225B88F pairs are passes of the
 switch-in ability routine, one draw per battler whose foe is alive (the explainer's reading, `likely`): exec hooks at
@@ -461,42 +461,61 @@ picks the same member in all six, and all six match turn by turn, with the switc
 ## The trainer's switch-out test
 
 Before each choice of a move, a trainer's AI tests whether to switch its Pokémon out. The explainer read it (overlay
-14, 0x022243BC and 0x022241A4) as a chain of tests, the first that decides winning. What the harness showed
-(`confirmed`, scratch script `.harness/work/sw1.py`, not kept, and the recorded cases below):
+14, 0x022243BC and 0x022241A4) as a chain of tests in a fixed order, the first that decides winning; the readings
+below are `likely` except where a run is named. Runs: scratch script `.harness/work/sw1.py` (not kept), and the
+recorded cases at the end.
 
-- It runs only while the trainer has a member that could come in: not out, not fainted. With none, no draw. With one
-  or more, it runs from the first turn: a lead with Peck against the grass Turtwig and one reserve drew twice before
-  each choice; with no reserve it drew nothing.
-- The absorbing-ability test (0x02223C8C) comes first among the tests that draw. When the Pokémon out has a move that
-  is super effective against the opponent (as in [the trainer's next Pokémon](#the-trainers-next-pokémon): the type
-  product above 1, a status move by its type), it draws a number and takes it mod 3 (LR 0x02223CA7). Not 0 ends this
-  test. On 0, or with no super-effective move, it looks for a reserve that absorbs the type of the move last used
-  against the Pokémon out (Fire: Flash Fire, 18; Water: Water Absorb, 11; Electric: Volt Absorb, 10). For each such
-  reserve, it draws a number and takes bit 0 (LR 0x02223DD3); on 1 the trainer switches to it. Shown: with the mod 3
-  draw pinned to 0, Water Gun (55) written as that last move and a Lapras with Water Absorb among the reserves, bit 0
-  pinned to 1 brought the Lapras in, and pinned to 0 kept Pidgey in.
-- The stay-in test (0x02223B34) comes next among them: for each of the Pokémon's moves that is super effective, in slot
-  order, it draws a number and takes it mod 10 (LR 0x02223BC1). Not 0 keeps the Pokémon in and ends the test; on 0
-  the next move is tried. Shown: Pidgey with Peck and Tackle drew it once; pinned to 0, Tackle (not super effective)
-  drew nothing more.
-- With both draws pinned to 0, Pidgey stayed in and nothing else drew before the choice, with a reserve (Charmander)
-  whose Ember is super effective. With Squirtle (no super-effective move) nothing drew either.
-- With bit 0x2000 of the battler's word +0x70 set (the explainer reads it, with 0x4000, 0x8000 and 0x04000000, and bit
-  0x0400 of +0x80, as states that keep a Pokémon from switching), nothing drew.
+**Effectiveness flags.** The tests ask a helper for a move's flags against a battler: 2 super effective, 4 not very
+effective, 8 no effect. They start at 0 and are built row by row in the chart's order: a ×0 row sets 8 and clears 2
+and 4; a ×0.5 row clears 2 if it is set, else sets 4; a ×2 row clears 4 if it is set, else sets 2. Levitate against
+a Ground move sets 8; Wonder Guard sets 8 unless the move is super effective.
 
-The explainer reads more tests that drew nothing in these runs (`likely`, not shown): a switch when Perish Song is
-about to end; against Wonder Guard (25), to a reserve with a super-effective move; one on the Pokémon's status and
-Natural Cure (30) that draws bit 0; after the stay-in test, one that keeps the Pokémon in, and one that draws 1 in 2
-and then 1 in 3 to switch to a reserve whose move is effective. No test is read on the opponent's Shadow Tag (23) or
-Arena Trap (71), or Magnet Pull (42) against a Steel type: the test then does not run.
+**The last move.** Two tests read the move last used on the trainer's Pokémon (`ctx` + 0x3064 + 2 × battler) and who
+used it (+0x306C). Read at each decision (`confirmed`): 0 and 0xFF when the battle starts and after a new Pokémon
+comes in, then the player's move and 0 after the player used one, Tackle hit or missed.
 
-`battle::chooseEnemy` plays the test for a trainer before its move choice: the mod 3 draw and the mod 10 draws, ending
-in a stay. It refuses a reserve that absorbs (the move last used against the Pokémon is not kept), the opponent's
-Shadow Tag, Arena Trap, Wonder Guard and Magnet Pull against Steel, Natural Cure, and a Ground move against Levitate.
-`sim::wild` gives the battle the trainer's members that could come in, and after a faint picks the next one with
-`battle::nextMember` from those left; a pick after the player's Pokémon rose a level is refused (not measured).
-`tools/harness/battle_turns.py` counts the test's draws with the choice they come before, and records three cases
-with the Peck lead (trainer-lead-peck0 to 2); they and the six above match turn by turn.
+**The chain**, in order:
+
+1. Nothing is tested while no member could come in (not out, not fainted): `confirmed`, a lead with Peck drew twice
+   before each choice with one reserve, and nothing with none. A state that keeps the Pokémon from switching (the
+   battler's word +0x70 bits 0x2000, 0x4000, 0x8000, 0x04000000, or +0x80 bit 0x0400; the explainer's reading) ends
+   it: `confirmed` for 0x2000, nothing drew. So do the opponent's Shadow Tag (23) or Arena Trap (71), and Magnet Pull
+   (42) against a Steel type.
+2. Perish Song about to end: switch, no draw.
+3. Against Wonder Guard (25), when no move is super effective: switch to a reserve with one, no draw.
+4. Test c: when every damaging move has no effect on the opponent and there are two or more, a reserve's move that is
+   super effective draws % 3 (0 or 1 switches to it), and then one that is neutral draws % 2 (0 switches).
+5. The absorbing-ability test (0x02223C8C): when a move is super effective, a draw % 3 (LR 0x02223CA7); not 0 ends the
+   test. On 0, or with no such move: when the last move used on the Pokémon is Fire, Water or Electric with power,
+   each reserve with Flash Fire (18), Water Absorb (11) or Volt Absorb (10) to match draws bit 0 (LR 0x02223DD3), and
+   1 switches to it. `confirmed`: with the % 3 draw pinned to 0, Water Gun written as the last move and a Lapras with
+   Water Absorb in reserve, bit 0 pinned to 1 brought the Lapras in, and pinned to 0 kept Pidgey in.
+6. Test e: only when the Pokémon is asleep, has Natural Cure (30) and at least half its HP; up to three bit-0 draws.
+7. The stay-in test (0x02223B34): each move that is super effective, in slot order, draws % 10 (LR 0x02223BC1); not 0
+   keeps the Pokémon in. `confirmed`: Pidgey with Peck and Tackle drew once; pinned to 0, Tackle drew nothing more.
+8. Test g: the Pokémon's eight stages, each above 6 counted by how far: 4 or more keep it in, no draw. `confirmed`:
+   with Attack and Defence at 8, Pidgey stayed where the run without them switched (below).
+9. Test h: with a last move that has power, first each reserve that the move does not affect, then each that resists
+   it: for each of that reserve's moves that is super effective against the opponent, a draw % 2 in the first pass
+   and % 3 in the second (LR 0x02224023); 0 switches to it. `confirmed`: with the stay-in draw pinned to 0 and Tackle
+   as the last move, a Gastly with Ember in reserve came in on Pidgey's second decision (none on its first, after it
+   came in). With Squirtle out, or a Charmander and a Rattata in reserve, nothing drew.
+10. Otherwise it stays.
+
+**In the engine.** `battle::chooseEnemy` plays the chain for a trainer before its move choice, with `BattleState`
+holding the reserves (abilities, types, moves, items) and the last move. Tests 2, 3 and 6 cannot apply: Perish Song,
+sleep and Wonder Guard's battles are not played. It refuses what is not measured: a switch out once the chain decides
+one (the game's switch is not played), test c's draws, the opponent's Shadow Tag, Arena Trap, Wonder Guard, Levitate,
+Normalize or Magnet Pull against Steel, a reserve holding an item or with Wonder Guard, Levitate or Normalize, and the
+last move after the player's own switch, when a test would read it. `sim::wild` gives the battle the trainer's
+members that could come in, and after a faint picks the next one with `battle::nextMember` from those left; a pick
+after the player's Pokémon rose a level is refused (which battler the estimate then reads is not measured).
+
+**Recorded cases.** `tools/harness/battle_turns.py` counts the chain's draws with the choice they come before. Three
+cases have a lead with Peck and one reserve (trainer-lead-peck0 to 2), and eight a lead with Scratch and Leer and one
+reserve, a Gastly with Ember (trainer-immune0 to 7): from the second turn, test h draws. In two the game kept its
+lead in, and they match turn by turn; in six it switched to the Gastly, and the engine refuses on the very turn of the
+switch, having drawn the same until then.
 
 ## Prize money
 
@@ -552,7 +571,7 @@ choice after the AI has drawn, turn order, damage with stages and critical hits,
 Anything not measured is refused with an error that names it: other move effects, a speed tie, a speed stage, an
 accuracy stage whose ratio is not measured, lowering a stage at 0, a trainer flag not in the table, a fleeing trainer.
 
-**Test.** `tools/harness/battle_turns.py compare ROM` plays 82 cases in the game (interpreter, the battle generator
+**Test.** `tools/harness/battle_turns.py compare ROM` plays 90 cases in the game (interpreter, the battle generator
 pinned, the player using slot 0 every turn, the enemy forced in 4 of them): wild and trainer, as the battles come, with
 the trainer's four moves, with the player at level 30 and attack 60, and with both sides at 200 HP for long battles;
 12 wild cases where the player touches Run every turn: speed 50 or 30 against 100, 150 against 100, and Run Away;
@@ -560,13 +579,14 @@ and, from `two-wild-interp.dst` (a party of two, made by `battle_turns.py state 
 first turn and 10 that send the second member in after a faint (Switching, Fainting); and 6 trainer cases where the
 trainer has a copy of its Pokémon as a second (written into both copies of its party in RAM, 0x022A94D4 and
 0x022C9FF8, the count in the word before each), its first at level 2 and 1 HP (Fainting); 6 more like those with
-three reserves (The trainer's next Pokémon); and 3 whose first has Peck and one reserve (The trainer's switch-out
-test).
+three reserves (The trainer's next Pokémon); and 11 with one reserve and a first that tests a switch out (The
+trainer's switch-out test).
 It records the battlers and the generator at the end of every turn; `tests/battle_test.cpp` then plays each case in
 the engine from the same start and seed and compares, turn by turn, both battlers (HP, PP, stages and every other
 field), who moved first or whether the player got away, and the generator (not when a faint ends the battle). Last
-run: **407 of 407 turns the same**, among them 15 critical hits, 24 misses, 63 faints, 5 turns forced against the
-AI's choice, 31 runs of which 12 got away, 6 switches and 25 send-ins after a faint; none refused.
+run: **426 of 426 turns the same**, among them 15 critical hits, 25 misses, 63 faints, 5 turns forced against the
+AI's choice, 31 runs of which 12 got away, 6 switches and 25 send-ins after a faint, and 6 trainer switches out that
+the engine refuses on the turn the game made them; none refused otherwise.
 
 **Trainers.** `sim::wild::beginTrainer` begins a single battle against a trainer's first Pokémon
 ([trainers.md](trainers.md), Building a trainer's Pokémon) with the trainer's AI flags and the critical-hit draw off, as
@@ -594,7 +614,7 @@ same**, the steps, the battle, both battlers at the start and after the first tu
 - The field that says the enemy will switch.
 - How the battle generator is seeded at the start of a battle.
 - Doubles: whether battlers 2 and 3 follow at the same stride.
-- The switch-out test's steps that drew nothing in the runs above, and what the game does when it decides to switch.
+- The switch-out test's steps 2, 3, 4 and 6 (not run), and what the turn does when the trainer switches out.
 - The next-Pokémon estimate with weather, screens, the abilities that change it, and held items.
 - The "will you switch?" question when the trainer's next Pokémon comes in: the explainer reads it as coming only in
   the Shift style (bit 6 of the options word clear), and `battle-jit.dst` gave none (`guess`; its options not read).

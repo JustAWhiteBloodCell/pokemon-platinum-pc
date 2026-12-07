@@ -91,63 +91,162 @@ Result<std::uint16_t> estimate(const Battler &attacker, const Battler &defender,
 	return damage(attacker, defender, m, data.types, false, 100);
 }
 
-// Whether `move` is super effective against `defender`'s types: the chart's product above 1, a status move by its type.
-bool superEffective(const Move &move, const Battler &defender, const TypeTable &types) {
-	std::uint32_t score = 10;
+// The game's effectiveness flags for a move of type `attack` against `defender` (battle.md, The trainer's switch-out
+// test): 2 super effective, 4 not very effective, 8 no effect, built row by row in the chart's order.
+enum : std::uint8_t { superFlag = 2, weakFlag = 4, noneFlag = 8 };
+std::uint8_t effectFlags(std::uint8_t attack, const std::array<std::uint8_t, 2> &defender, const TypeTable &types) {
+	std::uint8_t flags = 0;
 	for (const auto &row : types.rows) {
-		if (row.attacker == move.type && (row.defender == defender.types[0] || row.defender == defender.types[1])) {
-			score = score * row.factor / 10;
+		if (row.attacker != attack || (row.defender != defender[0] && row.defender != defender[1])) {
+			continue;
+		}
+		if (row.factor == 0) {
+			flags = static_cast<std::uint8_t>((flags | noneFlag) & ~(superFlag | weakFlag));
+		} else if (row.factor < 10) {
+			flags = (flags & superFlag) != 0 ? static_cast<std::uint8_t>(flags & ~superFlag) : flags | weakFlag;
+		} else if (row.factor > 10) {
+			flags = (flags & weakFlag) != 0 ? static_cast<std::uint8_t>(flags & ~weakFlag) : flags | superFlag;
 		}
 	}
-	return score > 10;
+	return flags;
 }
 
-// The trainer AI's test whether to switch out, before its move choice (battle.md, The trainer's switch-out test). Only
-// what the harness showed is played: the draws of the absorbing-ability test and of the stay-in test, ending in a
-// stay; a path where the game may switch, or whose draws are not measured, is refused.
+bool superEffective(const Move &move, const Battler &defender, const TypeTable &types) {
+	return (effectFlags(move.type, defender.types, types) & superFlag) != 0;
+}
+
+// The trainer AI's test whether to switch out, before its move choice (battle.md, The trainer's switch-out test): its
+// tests in the game's order, with their draws. A decision to switch is refused: the switch is not played.
 Result<void> switchTest(BattleState &state, const Data &data) {
 	if (state.reserves == 0) {
 		return {};
 	}
 	const Battler &self = state.battlers[1], &target = state.battlers[0];
-	constexpr std::uint8_t shadowTag = 23, arenaTrap = 71, magnetPull = 42, wonderGuard = 25, naturalCure = 30,
-	                       levitate = 26, steel = 8, ground = 4;
-	constexpr std::array<std::uint8_t, 3> absorbing{10, 11, 18};  // Volt Absorb, Water Absorb, Flash Fire
+	const std::span<const Reserve> reserves(state.reserve.data(), state.reserves);
+	constexpr std::uint8_t shadowTag = 23, arenaTrap = 71, magnetPull = 42, wonderGuard = 25, levitate = 26,
+	                       normalize = 96, steel = 8;
 	if (target.ability == shadowTag || target.ability == arenaTrap || target.ability == wonderGuard ||
-	    (target.ability == magnetPull && (self.types[0] == steel || self.types[1] == steel)) ||
-	    self.ability == naturalCure) {
-		return fail(std::format("battle: the trainer's switch-out test against ability {} or with ability {} is not "
-		                        "measured", target.ability, self.ability));
+	    target.ability == levitate || target.ability == normalize ||
+	    (target.ability == magnetPull && (self.types[0] == steel || self.types[1] == steel))) {
+		return fail(std::format("battle: the trainer's switch-out test against ability {} is not measured",
+		                        target.ability));
 	}
+	for (const Reserve &r : reserves) {
+		if (r.item != 0 || r.ability == wonderGuard || r.ability == levitate || r.ability == normalize) {
+			return fail("battle: the trainer's switch-out test with a reserve holding an item, or with Wonder Guard, "
+			            "Levitate or Normalize, is not measured");
+		}
+	}
+	auto moveAt = [&](std::uint16_t id) { return moveOf(data, id); };
+	const auto switching = [] {
+		return fail("battle: the trainer switches its Pokémon out, which is not played");
+	};
+	// Test c: every damaging move has no effect, and there are two or more.
+	std::size_t useless = 0, touching = 0;
 	std::array<bool, 4> effective{};
 	bool any = false;
 	for (std::size_t s = 0; s < 4; ++s) {
 		if (self.moves[s] == 0) {
 			continue;
 		}
-		auto m = moveOf(data, self.moves[s]);
+		auto m = moveAt(self.moves[s]);
 		if (!m) {
 			return std::unexpected(m.error());
 		}
-		if (target.ability == levitate && (*m)->type == ground) {
-			return fail("battle: the trainer's switch-out test with a Ground move against Levitate is not measured");
+		const std::uint8_t flags = effectFlags((*m)->type, target.types, data.types);
+		if ((*m)->power != 0) {
+			((flags & noneFlag) != 0 ? useless : touching) += 1;
 		}
-		effective[s] = superEffective(**m, target, data.types);
+		effective[s] = (flags & superFlag) != 0;
 		any = any || effective[s];
 	}
-	// The absorbing-ability test: with a super-effective move, 1 in 3 goes on to look for a reserve that absorbs the
-	// move last used against it.
-	if (!any || state.rng.next() % 3 == 0) {
-		for (std::size_t r = 0; r < state.reserves; ++r) {
-			if (std::ranges::find(absorbing, state.reserveAbilities[r]) != absorbing.end()) {
-				return fail("battle: the trainer's switch to a reserve that absorbs the last move is not played");
+	if (touching == 0 && useless >= 2) {
+		return fail("battle: the trainer's test of moves that cannot touch the opponent is not played");
+	}
+	// The last move used on the battler, for the absorbing-ability test and test h.
+	const Move *last = nullptr;
+	if (state.lastMove != 0) {
+		auto m = moveAt(state.lastMove);
+		if (!m) {
+			return std::unexpected(m.error());
+		}
+		last = (*m)->power != 0 ? *m : nullptr;
+	}
+	const auto known = [&]() -> Result<void> {
+		if (state.lastMoveUnknown) {
+			return fail("battle: the trainer's switch-out test after the player's switch is not measured");
+		}
+		return {};
+	};
+	// The absorbing-ability test: with a super-effective move, 1 in 3 goes on.
+	constexpr std::array<std::uint8_t, 3> absorbing{10, 11, 18};  // Volt Absorb, Water Absorb, Flash Fire
+	const bool absorber = std::ranges::any_of(reserves, [&](const Reserve &r) {
+		return std::ranges::find(absorbing, r.ability) != absorbing.end();
+	});
+	if ((!any || state.rng.next() % 3 == 0) && absorber) {
+		if (auto k = known(); !k) {
+			return k;
+		}
+		constexpr std::array<std::pair<std::uint8_t, std::uint8_t>, 3> absorbs{{{10, 18}, {11, 11}, {13, 10}}};
+		const auto ability = last == nullptr ? absorbs.end() : std::ranges::find(absorbs, last->type, &std::pair<std::uint8_t, std::uint8_t>::first);
+		if (ability != absorbs.end() && self.ability != ability->second) {
+			for (const Reserve &r : reserves) {
+				if (r.ability == ability->second && (state.rng.next() & 1) == 1) {
+					return switching();
+				}
 			}
 		}
 	}
-	// The stay-in test: each super-effective move keeps the battler in 9 times in 10.
+	// Test e needs a sleeping Pokémon, which no battle here has. The stay-in test: each super-effective move keeps
+	// the battler in 9 times in 10.
 	for (std::size_t s = 0; s < 4; ++s) {
 		if (effective[s] && state.rng.next() % 10 != 0) {
 			return {};
+		}
+	}
+	// Test g: stages raised by 4 or more in all keep it in.
+	int raised = 0;
+	for (const std::uint8_t stage : self.stages) {
+		raised += stage > neutralStage ? stage - neutralStage : 0;
+	}
+	if (raised >= 4) {
+		return {};
+	}
+	// Test h: a reserve that takes the last move with no effect (1 in 2), then one that resists it (1 in 3), and has a
+	// move super effective against the opponent.
+	std::vector<std::array<bool, 4>> hits;
+	bool hitter = false;
+	for (const Reserve &r : reserves) {
+		std::array<bool, 4> h{};
+		for (std::size_t k = 0; k < 4; ++k) {
+			if (r.moves[k] == 0) {
+				continue;
+			}
+			auto m = moveAt(r.moves[k]);
+			if (!m) {
+				return std::unexpected(m.error());
+			}
+			h[k] = superEffective(**m, target, data.types);
+			hitter = hitter || h[k];
+		}
+		hits.push_back(h);
+	}
+	if (!hitter || last == nullptr) {
+		return hitter ? known() : Result<void>{};
+	}
+	if (auto k = known(); !k) {
+		return k;
+	}
+	for (const auto &[flag, divisor] : {std::pair<std::uint8_t, std::uint32_t>{noneFlag, 2}, {weakFlag, 3}}) {
+		for (std::size_t r = 0; r < reserves.size(); ++r) {
+			if ((effectFlags(last->type, reserves[r].types, data.types) & flag) == 0) {
+				continue;
+			}
+			for (const bool h : hits[r]) {
+				if (h && state.rng.next() % divisor == 0) {
+					return switching();
+				}
+			}
 		}
 	}
 	return {};
@@ -337,7 +436,7 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'S'};
-constexpr std::uint32_t kVersion = 8;
+constexpr std::uint32_t kVersion = 9;
 
 void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes) {
 	for (int i = 0; i < bytes; ++i) {
@@ -362,7 +461,7 @@ std::uint32_t checksum(std::span<const std::uint8_t> bytes) {
 	return h;
 }
 
-constexpr std::size_t kSize = 4 + 4 + 1 + 2 * battlerBytes + 4 + 4 + 1 + 4 + 1 + 1 + 1 + 1 + 5 + 4;
+constexpr std::size_t kSize = 4 + 4 + 1 + 2 * battlerBytes + 4 + 4 + 1 + 4 + 1 + 1 + 1 + 1 + 5 * 13 + 2 + 1 + 4;
 
 }  // namespace
 
@@ -802,6 +901,7 @@ Result<Turn> run(BattleState &state, std::uint8_t enemySlot, const Data &data, T
 
 // The player's switch, after the enemy's choice (battle.md, Switching): the newcomer in, one pair, the enemy's move.
 Result<Turn> switched(BattleState &state, const Battler &newcomer, std::uint8_t enemySlot, const Data &data, Turn turn) {
+	state.lastMoveUnknown = true;
 	BattleState next = state;
 	for (int i = 0; i < 4; ++i) {
 		next.rng.next();  // the turn's opening draws (0x0224C6D5)
@@ -911,6 +1011,10 @@ Result<void> sendIn(BattleState &state, const Battler &newcomer, std::uint8_t si
 	}
 	state.battlers[side] = newcomer;
 	state.battlers[side].stages.fill(neutralStage);
+	if (side == 1) {
+		state.lastMove = 0;
+		state.lastMoveUnknown = false;
+	}
 	state.over = false;
 	state.rng.next();  // its ability pass (0x0225B88F)
 	state.rng.next();
@@ -1007,6 +1111,10 @@ Result<Turn> step(BattleState &state, const TurnInput &input, const Data &data) 
 		auto r = play(state, who, slot[who], data, turn);
 		if (!r) {
 			return std::unexpected(r.error());
+		}
+		if (who == 0 && !turn.actions.empty() && turn.actions.back().battler == 0) {
+			state.lastMove = turn.actions.back().move;  // missed or not
+			state.lastMoveUnknown = false;
 		}
 		if (state.over) {
 			if (who == first) {
@@ -1126,9 +1234,17 @@ std::vector<std::uint8_t> save(const BattleState &s) {
 	put(out, s.escapes, 1);
 	put(out, s.ran ? 1 : 0, 1);
 	put(out, s.reserves, 1);
-	for (const std::uint8_t a : s.reserveAbilities) {
-		put(out, a, 1);
+	for (const Reserve &r : s.reserve) {
+		put(out, r.ability, 1);
+		put(out, r.types[0], 1);
+		put(out, r.types[1], 1);
+		for (const std::uint16_t m : r.moves) {
+			put(out, m, 2);
+		}
+		put(out, r.item, 2);
 	}
+	put(out, s.lastMove, 2);
+	put(out, s.lastMoveUnknown ? 1 : 0, 1);
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -1166,10 +1282,22 @@ Result<BattleState> load(std::span<const std::uint8_t> bytes) {
 	s.escapes = static_cast<std::uint8_t>(get(bytes, at, 1));
 	const auto ran = get(bytes, at, 1);
 	s.reserves = static_cast<std::uint8_t>(get(bytes, at, 1));
-	for (std::uint8_t &a : s.reserveAbilities) {
-		a = static_cast<std::uint8_t>(get(bytes, at, 1));
+	for (Reserve &r : s.reserve) {
+		r.ability = static_cast<std::uint8_t>(get(bytes, at, 1));
+		r.types[0] = static_cast<std::uint8_t>(get(bytes, at, 1));
+		r.types[1] = static_cast<std::uint8_t>(get(bytes, at, 1));
+		for (std::uint16_t &m : r.moves) {
+			m = static_cast<std::uint16_t>(get(bytes, at, 2));
+		}
+		r.item = static_cast<std::uint16_t>(get(bytes, at, 2));
 	}
-	if (s.reserves > s.reserveAbilities.size()) {
+	s.lastMove = static_cast<std::uint16_t>(get(bytes, at, 2));
+	const auto unknown = get(bytes, at, 1);
+	if (unknown > 1) {
+		return fail("the battle state has a damaged flag");
+	}
+	s.lastMoveUnknown = unknown == 1;
+	if (s.reserves > s.reserve.size()) {
 		return fail("the battle state has more reserves than a party holds");
 	}
 	if (criticals > 1 || over > 1 || ran > 1 || (ran == 1 && over == 0)) {

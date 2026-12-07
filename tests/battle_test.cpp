@@ -221,7 +221,7 @@ void switchOut() {
 		s.battlers[1].pp = {30, 30, 30, 30};
 		BattleState with = s;
 		with.reserves = 1;
-		with.reserveAbilities[0] = 66;
+		with.reserve[0].ability = 66;
 		Lcg r{s.rng.state};
 		r.next();
 		for (int m = 0; m < 4 && r.next() % 10 == 0; ++m) {
@@ -239,18 +239,61 @@ void switchOut() {
 	BattleState none = s;
 	none.reserves = 2;
 	PT_CHECK(chooseEnemy(s, d) && chooseEnemy(none, d) && none.rng.state == s.rng.state);
-	// Refused: a reserve that absorbs (reached without a super-effective move), the player's Shadow Tag, and Natural Cure.
-	BattleState absorbs = none;
-	absorbs.reserveAbilities[1] = 11;
-	PT_CHECK(!chooseEnemy(absorbs, d));
+	PT_CHECK(load(save(none)) == none);
+
+	// Test h: the player's last move (Normal) has no effect on a reserve of type 7 whose Normal move is super
+	// effective against type 6: a draw % 2, 0 switches (refused, not played); else the resist pass draws nothing.
+	Data h = d;
+	h.moves[60] = mv(0, 0, 40, 1, 100);  // a plain move of a type with no chart row
+	BattleState base = wild(9);
+	base.kind = Kind::Trainer;
+	base.battlers[0].types = {6, 6};
+	base.battlers[1].moves = {60, 0, 0, 0};
+	base.battlers[1].pp = {30, 0, 0, 0};
+	base.reserves = 1;
+	base.reserve[0] = {.ability = 1, .types = {7, 7}, .moves = {10, 0, 0, 0}};
+	base.lastMove = 10;
+	std::size_t switched = 0, stayed = 0;
+	for (std::uint32_t seed = 0; seed < 32; ++seed) {
+		BattleState t = base;
+		t.rng = Lcg{seed * 0x9E3779B9u};
+		Lcg r = t.rng;
+		const bool goes = r.next() % 2 == 0;
+		BattleState plain = t;
+		plain.reserves = 0;
+		plain.rng = r;
+		auto got = chooseEnemy(t, h);
+		auto want = chooseEnemy(plain, h);
+		if (goes) {
+			PT_CHECK(!got);
+			++switched;
+		} else {
+			PT_CHECK(got && want && *got == *want && t.rng.state == plain.rng.state);
+			++stayed;
+		}
+	}
+	PT_CHECK(switched > 0 && stayed > 0);
+	// No draw: with no last move, or test g with stages raised by 4.
+	for (const auto change : {+[](BattleState &x) { x.lastMove = 0; },
+	                          +[](BattleState &x) { x.battlers[1].stages[Attack] = 8, x.battlers[1].stages[Speed] = 8; }}) {
+		BattleState t = base;
+		change(t);
+		BattleState plain = t;
+		plain.reserves = 0;
+		PT_CHECK(chooseEnemy(t, h) && chooseEnemy(plain, h) && t.rng.state == plain.rng.state);
+	}
+	// Refused: the last move unknown after a switch, two moves with no effect (test c), the player's Shadow Tag.
+	BattleState unknown = base;
+	unknown.lastMoveUnknown = true;
+	PT_CHECK(!chooseEnemy(unknown, h));
+	BattleState useless = base;
+	useless.battlers[0].types = {7, 7};
+	useless.battlers[1].moves = {10, 33, 0, 0};
+	useless.battlers[1].pp = {30, 30, 0, 0};
+	PT_CHECK(!chooseEnemy(useless, h));
 	BattleState trapped = none;
 	trapped.battlers[0].ability = 23;
 	PT_CHECK(!chooseEnemy(trapped, d));
-	BattleState cured = none;
-	cured.battlers[1].ability = 30;
-	PT_CHECK(!chooseEnemy(cured, d));
-	auto back = load(save(absorbs));
-	PT_CHECK(back && back->reserves == 2 && back->reserveAbilities[1] == 11);
 }
 
 void turns() {
@@ -625,7 +668,7 @@ void saveAndLoad() {
 	PT_CHECK(!load(damaged));
 	PT_CHECK(!load(std::vector<std::uint8_t>(bytes.begin(), bytes.end() - 1)));
 	auto other = bytes;
-	other[4] = 9;
+	other[4] ^= 0x40;
 	PT_CHECK(!load(other));
 	BattleState high = s;
 	high.battlers[1].stages[Speed] = 13;
@@ -748,7 +791,7 @@ void gamesTurns() {
 	if (!d)
 		return;
 	std::size_t played = 0, same = 0, refused = 0, criticals = 0, misses = 0, faints = 0, forcedAway = 0, runs = 0,
-	            escapes = 0, switches = 0, sentIn = 0;
+	            escapes = 0, switches = 0, sentIn = 0, switchedOut = 0;
 	for (const Recorded &r : readTurns(turnsPath)) {
 		BattleState s = r.start;
 		bool enemySent = false;  // the trainer has one more
@@ -766,9 +809,9 @@ void gamesTurns() {
 			reserves.push_back(*r.member);
 		auto setReserves = [&] {
 			s.reserves = static_cast<std::uint8_t>(reserves.size());
-			s.reserveAbilities.fill(0);
+			s.reserve.fill({});
 			for (std::size_t i = 0; i < reserves.size(); ++i)
-				s.reserveAbilities[i] = reserves[i].ability;
+				s.reserve[i] = reserveOf(reserves[i]);
 		};
 		setReserves();
 		for (std::size_t k = 0; k < r.turns.size(); ++k) {
@@ -794,6 +837,14 @@ void gamesTurns() {
 				++sentIn;
 			}
 			++played;
+			// The trainer switching out is not played: the engine refuses on the turn the game's enemy changes with
+			// no faint.
+			if (!t && t.error().message.find("switches its Pokémon out") != std::string::npos &&
+			    want.battlers[1].species != r.start.battlers[1].species && want.battlers[1].hp > 0) {
+				++same;
+				++switchedOut;
+				break;
+			}
 			if (!t) {
 				++refused;
 				std::printf("battle_test: %s turn %zu refused: %s\n", r.name.c_str(), k + 1, t.error().message.c_str());
@@ -822,8 +873,8 @@ void gamesTurns() {
 	PT_CHECK(played > 0 && same == played);
 	std::printf("battle_test: the game's turns: %zu played, %zu the same, %zu refused; among them %zu critical hits, %zu "
 	            "misses, %zu faints, %zu forced against the AI's choice, %zu runs, %zu escapes, %zu switches, %zu sent in "
-	            "after a faint\n",
-	            played, same, refused, criticals, misses, faints, forcedAway, runs, escapes, switches, sentIn);
+	            "after a faint, %zu trainer switches out refused where the game made them\n",
+	            played, same, refused, criticals, misses, faints, forcedAway, runs, escapes, switches, sentIn, switchedOut);
 }
 
 void gamesWild() {

@@ -49,6 +49,16 @@ struct Battler {
 
 enum class Kind : std::uint8_t { Wild = 0, Trainer = 1 };
 
+// What the trainer's switch-out test reads of a member that could come in.
+struct Reserve {
+	std::uint8_t ability = 0;
+	std::array<std::uint8_t, 2> types{};
+	std::array<std::uint16_t, 4> moves{};
+	std::uint16_t item = 0;
+	bool operator==(const Reserve &) const = default;
+};
+[[nodiscard]] inline Reserve reserveOf(const Battler &b) { return {b.ability, b.types, b.moves, b.item}; }
+
 struct BattleState {
 	Kind kind = Kind::Wild;
 	std::array<Battler, 2> battlers{};  // 0 the player's, 1 the enemy's
@@ -59,10 +69,14 @@ struct BattleState {
 	bool criticals = true;
 	std::uint32_t turns = 0;
 	std::uint8_t escapes = 0;  // tries to run that reached the draw (battle.md, Running)
-	// The enemy trainer's members that could come in, the one out not counted, and their abilities in party order:
-	// the switch-out test reads them (battle.md, The trainer's switch-out test).
+	// The enemy trainer's members that could come in, the one out not counted, in party order: the switch-out test
+	// reads them (battle.md, The trainer's switch-out test).
 	std::uint8_t reserves = 0;
-	std::array<std::uint8_t, 5> reserveAbilities{};
+	std::array<Reserve, 5> reserve{};
+	// The player's last move used on the enemy, hit or missed, 0 after a new enemy comes in; unknown after the
+	// player's switch, where what the game keeps is not measured.
+	std::uint16_t lastMove = 0;
+	bool lastMoveUnknown = false;
 	bool over = false;  // a battler fainted or the player ran; after a faint the game's draws are not known
 	bool ran = false;
 	bool operator==(const BattleState &) const = default;

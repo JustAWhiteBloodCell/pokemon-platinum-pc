@@ -16,10 +16,10 @@ std::unexpected<Error> fail(std::string message) {
 // The trainer's members that could come in, for the AI's switch-out test: neither out nor fainted, in party order.
 void setReserves(battle::BattleState &b, std::span<const battle::Battler> party, std::uint8_t out, std::uint8_t down) {
 	b.reserves = 0;
-	b.reserveAbilities.fill(0);
-	for (std::size_t m = 0; m < party.size() && b.reserves < b.reserveAbilities.size(); ++m) {
+	b.reserve.fill({});
+	for (std::size_t m = 0; m < party.size() && b.reserves < b.reserve.size(); ++m) {
 		if (m != out && (unsigned{down} >> m & 1u) == 0 && party[m].hp > 0) {
-			b.reserveAbilities[b.reserves++] = party[m].ability;
+			b.reserve[b.reserves++] = battle::reserveOf(party[m]);
 		}
 	}
 }
