@@ -194,9 +194,12 @@ player's in turn, 0 then 2, with the game's question (message 921 with that batt
 commands and moves; only Fight is played (O84). A move at one foe then shows our one-screen target grid: the other
 side's battlers 3 and 1 in the top row, the player's 0 and 2 below, as the game's lower screen places them; the cursor
 starts on battler 3, or 1 when 3 has fainted, and only a standing foe is taken. A move at both foes (Growl, Leer)
-needs no target. Cancel goes back a menu, from battler 2's commands to battler 0's moves. `likely`, from the game's
-lower screen in `doubles-trainer-interp.dst` (the grid, its first cursor, Right to Magnemite, B back to the moves then
-the commands); the grid's look is ours. Both choices go to `Game::chooseDouble`; the turn is played as the single
+needs no target. Cancel goes back a menu. On battler 2's commands the fourth command is CANCEL (message 928) in place
+of RUN, and it or B goes back to battler 0's commands. `likely`, from the game's lower screen in
+`doubles-trainer-interp.dst` (the grid, its first cursor, Right to Magnemite, B back to the moves then the commands;
+after battler 0's target, battler 2's commands with CANCEL, and B there back to battler 0's commands with RUN); that
+the game's word is message 928 is a `guess` (928 reads CANCEL, after the command words 924-927); the grid's look is
+ours. Both choices go to `Game::chooseDouble`; the turn is played as the single
 battle's beats (the move's line once, then for each target its drain, critical hit, effectiveness or miss, and faint),
 then each battler's experience and levels. A fainted battler's sprite and box are not drawn. The pacing is the single
 battle's (`likely`, not measured in a double battle).

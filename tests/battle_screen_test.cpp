@@ -376,8 +376,11 @@ void doubles() {
 	PT_CHECK(!step(s, {Action::Up}) && !step(s, {Action::Right}) && s.target == 1);
 	PT_CHECK(!step(s, {Action::Confirm}) && s.asking == 2 && s.menu == apps::BattleMenu::Commands);
 	PT_CHECK(s.chosen[0] == (sim::battle::doubles::Choice{0, 1}));
-	PT_CHECK(!step(s, {Action::Cancel}) && s.asking == 0 && s.menu == apps::BattleMenu::Moves);
-	PT_CHECK(!step(s, {Action::Confirm}) && !step(s, {Action::Confirm}) && s.asking == 2);  // Tackle at 3 again
+	PT_CHECK(!step(s, {Action::Cancel}) && s.asking == 0 && s.menu == apps::BattleMenu::Commands);
+	PT_CHECK(!step(s, {Action::Confirm}) && !step(s, {Action::Confirm}) && !step(s, {Action::Confirm}) && s.asking == 2);
+	s.command = 3;  // Cancel in place of Run
+	PT_CHECK(!step(s, {Action::Confirm}) && s.asking == 0 && s.menu == apps::BattleMenu::Commands && s.command == 0);
+	PT_CHECK(!step(s, {Action::Confirm}) && !step(s, {Action::Confirm}) && !step(s, {Action::Confirm}) && s.asking == 2);
 	PT_CHECK(!step(s, {Action::Confirm}) && !step(s, {Action::Right}) && s.move == 1);
 	auto both = step(s, {Action::Confirm});  // Growl: no target grid
 	PT_CHECK(both && (*both)[0] == (sim::battle::doubles::Choice{0, 3}) && (*both)[1].slot == 1 &&

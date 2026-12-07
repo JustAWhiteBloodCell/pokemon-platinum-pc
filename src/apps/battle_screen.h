@@ -164,7 +164,8 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 // A double battle as the player sees and drives it (battle-view.md, Double battles): each standing battler of the
 // player's, 0 then 2, is asked for a command; Fight leads to its moves, and a move that aims at one foe to the target
 // grid (the other side's 3 and 1 above, the player's 0 and 2 below, only a standing foe taken). Cancel goes back a
-// menu, from battler 2's commands to battler 0's moves. Beat sides are battlers.
+// menu; on battler 2's commands, Cancel or its fourth command (Cancel in place of Run) goes back to battler 0's
+// commands. Beat sides are battlers.
 struct DoubleScreen {
 	sim::battle::doubles::DoubleState shown;  // what is drawn: HP as drained so far
 	std::array<std::uint32_t, 4> drainHp{};   // in 1/256

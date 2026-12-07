@@ -21,7 +21,7 @@ using sim::battle::BattleState;
 constexpr std::uint16_t kWildAppeared = 965, kGo = 979, kWhatWill = 921, kCommandWords = 924, kPpWord = 938,
 						kHpNumbers = 937, kMissed = 12, kNoEffect = 27, kFainted = 30, kCritical = 774,
 						kNotVery = 779, kSuper = 780, kGotAway = 781, kNoRunning = 793, kGained = 1,
-						kBoosted = 2, kGrew = 3, kComeBack = 985, kThrew = 857, kBrokeFree = 863, kCaught = 867;
+						kBoosted = 2, kGrew = 3, kComeBack = 985, kCancelWord = 928, kThrew = 857, kBrokeFree = 863, kCaught = 867;
 // The throw's sounds and its frames from the throw's sound (battle-view.md, Catching).
 constexpr std::uint16_t kThrowSound = 0x70A, kOpenSound = 0x708, kShakeSound = 0x5FE, kBreakSound = 0x706,
 						kClickSound = 0x709;
@@ -630,13 +630,14 @@ std::vector<std::uint16_t> plainCodes(std::string_view text) {
 	return out;
 }
 
-// The command menu: Fight, Bag, Pokémon and Run in two rows, the cursor at `cursor`.
-void drawCommands(render::Picture &out, const Pen &pen, const BattleText &text, std::uint8_t cursor) {
+// The command menu: Fight, Bag, Pokémon and Run (or Cancel) in two rows, the cursor at `cursor`.
+void drawCommands(render::Picture &out, const Pen &pen, const BattleText &text, std::uint8_t cursor, bool cancel = false) {
 	panel(out, text.box, 18, 18, 14, 6);
 	for (std::uint8_t k = 0; k < 4; ++k) {
 		const std::int64_t x = k % 2 == 0 ? 160 : 208, y = k < 2 ? 156 : 172;
-		if (std::size_t{kCommandWords} + k < text.battle.size()) {
-			pen.write(charactersOf(text.battle[std::size_t{kCommandWords} + k]), x, y);
+		const std::size_t word = k == 3 && cancel ? kCancelWord : std::size_t{kCommandWords} + k;
+		if (word < text.battle.size()) {
+			pen.write(charactersOf(text.battle[word]), x, y);
 		}
 		if (k == cursor) {
 			pen.cursor(x - 8, y + 4);
@@ -839,14 +840,15 @@ std::optional<std::array<sim::battle::doubles::Choice, 2>> stepDoubleScreen(Doub
 			cursor ^= 1;
 		}
 		if (screen.menu == BattleMenu::Commands) {
+			// The second battler's fourth command is Cancel in place of Run, as B: back to the first's commands.
+			const bool back = screen.asking == 2 && screen.shown.battlers[0].hp > 0;
 			if (confirm && screen.command == 0) {
 				screen.menu = BattleMenu::Moves;
+			} else if (back && (cancel || (confirm && screen.command == 3))) {
+				screen.asking = 0;
+				screen.command = 0;
 			} else if (confirm) {
 				screen.notice = true;  // Bag, Pokémon and Run are not played in a double battle (O84)
-			} else if (cancel && screen.asking == 2 && screen.shown.battlers[0].hp > 0) {
-				screen.asking = 0;
-				screen.menu = BattleMenu::Moves;
-				screen.move = screen.chosen[0].slot;
 			}
 			return std::nullopt;
 		}
@@ -1022,7 +1024,7 @@ render::Picture doubleScreenPicture(const DoubleScreen &screen, const DoubleArt 
 	const Pen pen{out, text.font, rgba(text.box.windowColors[1]), rgba(text.box.windowColors[2])};
 	const std::size_t k = screen.asking / 2u & 1u;
 	if (screen.menu == BattleMenu::Commands) {
-		drawCommands(out, pen, text, screen.command);
+		drawCommands(out, pen, text, screen.command, screen.asking == 2 && screen.shown.battlers[0].hp > 0);
 	} else if (screen.menu == BattleMenu::Moves) {
 		drawMoves(out, pen, text, screen.shown.battlers[screen.asking & 3], screen.move, screen.looks[k].maxPp,
 				  screen.looks[k].moveTypes);
