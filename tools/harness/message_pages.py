@@ -110,7 +110,7 @@ def main() -> int:
 
 	check(tile() == (4, 7) and calls[:1] == [0], f"talk from {tile()}: message {calls[:1]}")
 	check(pages == EXPECTED, f"pages before the box closes: {len(pages)}, lines {pages}")
-	nds.close()  # left open, the library crashes as Python exits and the exit code is lost
+	nds.close()
 	return 1 if failed else 0
 
 
