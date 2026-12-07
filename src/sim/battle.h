@@ -249,9 +249,11 @@ struct StatChange {
                                 std::uint16_t draw);
 // The trainer AI's score of each of `self`'s slots against `target` (battle.md, The enemy's choice): 100 for a move,
 // -1 for an empty slot, then each set flag of `flags`, lowest first, drawing the chance draws as it goes. Neither the
-// four values before nor the tie-break after are drawn here. Refused: a move without PP, an effect or flag not measured.
+// four values before nor the tie-break after are drawn here. In a double battle `partner` is self's ally: flag 7's
+// strongest move must beat its moves too. Refused: a move without PP, an effect or flag not measured.
 [[nodiscard]] Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battler &target,
-                                                    std::uint32_t flags, const Data &data);
+                                                    std::uint32_t flags, const Data &data,
+                                                    const Battler *partner = nullptr);
 
 // The damage formula (battle.md, "Damage"), stages applied to the stats first. `random` is 85-100.
 [[nodiscard]] Result<std::uint16_t> damage(const Battler &attacker, const Battler &defender,

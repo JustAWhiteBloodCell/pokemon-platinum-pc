@@ -102,6 +102,9 @@ CASES.update({f"guard{k}": Case((0x52000000 + 0x3E5F7A1 * k) & 0xFFFFFFFF, 10, G
 # 9 (battle.md, Double battles: sorting by speed). Flag 7 with Quick Attack in the AI is not measured (O90).
 QUICK_DOUBLES = {**moves(0, 98, 98), **moves(2, 98, 98), **PLAIN_FOES, **LONG}
 CASES.update({f"quick{k}": Case((0x54000000 + 0x2B3C4D7 * k) & 0xFFFFFFFF, 8, QUICK_DOUBLES) for k in range(6)})
+# Ralts with Quick Attack beside Tackle, scored under flag 7 (O90).
+QUICK_AI = {**PLAYER, **moves(1, 33, 45), **moves(3, 33, 98), **LONG}
+CASES.update({f"quick-ai{k}": Case((0x55000000 + 0x3C4D5E9 * k) & 0xFFFFFFFF, 10, QUICK_AI) for k in range(10)})
 # A replacement (battle.md, Double battles: a replacement): battler 0 or 2 at 1 HP, so it falls and the third member
 # comes in after the turn.
 CASES.update({f"replace{k}": Case((0x53000000 + 0x1A2B3C5 * k) & 0xFFFFFFFF, 6,

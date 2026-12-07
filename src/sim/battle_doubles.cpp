@@ -281,7 +281,9 @@ Result<Choice> chooseEnemy(DoubleState &state, std::uint8_t battler, const Data 
 			state.rng.next();  // the ally's tie-break; it is never the target (battle.md, Double battles: the AI)
 			continue;
 		}
-		auto scored = scoreMoves(state.rng, self, state.battlers[i], state.aiFlags | doubleFlag, data);
+		const std::uint8_t ally = battler ^ 2u;
+		auto scored = scoreMoves(state.rng, self, state.battlers[i], state.aiFlags | doubleFlag, data,
+		                         standing(state, ally) ? &state.battlers[ally] : nullptr);
 		if (!scored) {
 			return std::unexpected(scored.error());
 		}

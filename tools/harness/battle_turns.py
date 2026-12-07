@@ -182,6 +182,11 @@ CASES.update({
 	                           {**LONG, **ENEMY_QUICK, (1, SPEED): u16(5)}) for k in range(4)},
 	**{f"quick-trainer{k}": Case(TRAINER, (0x5F000000 + 0x3F4A5B9 * k) & 0xFFFFFFFF, None, 8,
 	                             {**LONG, **ENEMY_QUICK, (1, SPEED): u16(5)}) for k in range(4)},
+	# Both knock the player out: Quick Attack, weaker than Mega Punch (5, plain, 80), wins only with flag 1's +2 more
+	# for a knock-out by effect 103 (battle.md, Quick Attack).
+	**{f"quick-ko{k}": Case(TRAINER, (0x61000000 + 0x5B6C7DF * k) & 0xFFFFFFFF, None, 1,
+	                        {(0, HP): u16(1), (1, 0x0C): u16(5) + u16(QUICK), (1, 0x2C): bytes([15, 30])})
+	   for k in range(4)},
 	**{f"quick-tie{k}": Case(WILD, (0x60000000 + 0x4A5B6CB * k) & 0xFFFFFFFF, None, 8,
 	                         {**LONG, **player_move(QUICK), (0, SPEED): u16(30), (1, SPEED): u16(30)}) for k in range(4)},
 })

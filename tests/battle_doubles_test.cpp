@@ -6,6 +6,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <format>
+#include <map>
+#include <set>
 #include <fstream>
 #include <sstream>
 #include <string>
@@ -500,6 +502,64 @@ void gamesTurns() {
 	PT_CHECK(played > 0 && same == played);
 }
 
+// With PT_ROM: what each trainer of battle kind 2 uses that a double battle does not play (battle.md, Double battles:
+// the ROM's trainers).
+void trainersSurvey() {
+	const char *rom = std::getenv("PT_ROM");
+	if (rom == nullptr)
+		return;
+	auto image = rom::Image::load(rom);
+	auto d = image ? readData(*image) : Result<Data>(std::unexpected(Error{"no ROM"}));
+	PT_CHECK(d.has_value());
+	if (!d)
+		return;
+	std::map<std::string, int> blockers;
+	int doubles = 0, playable = 0;
+	for (std::uint16_t t = 1; t < d->trainers.size(); ++t) {
+		if (d->trainers[t].battleKind != 2)
+			continue;
+		++doubles;
+		auto party = trainerParty(t, *d);
+		std::set<std::string> why;
+		if (!party) {
+			why.insert(party.error().message);
+		} else {
+			if (party->size() != 2)
+				why.insert("not two Pokémon");
+			for (const Battler &b : *party) {
+				for (std::uint16_t m : b.moves) {
+					if (m == 0)
+						continue;
+					if (auto ok = doubles::played(m, *d); !ok)
+						why.insert(std::format("effect {}", d->moves[m].effect));
+				}
+				if (b.item != 0)
+					why.insert("a held item");
+			}
+			if (why.empty()) {  // the AI's first choices, against two plain stand-ins
+				DoubleState st;
+				st.battlers = {fighter(9), (*party)[0], fighter(9), (*party)[1]};
+				st.aiFlags = d->trainers[t].aiFlags;
+				for (std::uint8_t e : {std::uint8_t{1}, std::uint8_t{3}}) {
+					if (auto c = chooseEnemy(st, e, *d); !c)
+						why.insert(c.error().message);
+				}
+			}
+		}
+		for (const std::string &w : why)
+			++blockers[w];
+		playable += why.empty();
+		std::string list;
+		for (const std::string &w : why)
+			list += " " + w + ";";
+		std::printf("battle_doubles_test: trainer %u flags %#x:%s\n", t, d->trainers[t].aiFlags,
+		            why.empty() ? " plays" : list.c_str());
+	}
+	std::printf("battle_doubles_test: %d trainers of battle kind 2, %d with only what is played\n", doubles, playable);
+	for (const auto &[w, n] : blockers)
+		std::printf("battle_doubles_test:   %3d %s\n", n, w.c_str());
+}
+
 }  // namespace
 
 int main() {
@@ -512,5 +572,6 @@ int main() {
 	menuChecks();
 	saveAndLoad();
 	gamesTurns();
+	trainersSurvey();
 	return test::finish("battle_doubles_test");
 }

@@ -1481,7 +1481,7 @@ Result<BattleState> load(std::span<const std::uint8_t> bytes) {
 }
 
 Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battler &target, std::uint32_t flags,
-                                      const Data &data) {
+                                      const Data &data, const Battler *partner) {
 	std::array<int, 4> score{};
 	std::array<const Move *, 4> moves{};
 	for (std::size_t s = 0; s < 4; ++s) {
@@ -1530,12 +1530,19 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 			best = std::max(best, *d);
 		}
 	}
-	if ((flags >> 7 & 1) != 0) {
-		for (const Move *m : moves) {
-			if (m != nullptr && m->effect == priorityDamage) {
-				// The game scores it higher than flag 7's chance alone (battle.md, Double battles: Quick Attack; O90).
-				return fail("battle: trainer AI flag 7 with a priority move (effect 103) is not measured");
+	// Flag 7's strongest move is at least as strong as the partner's moves too (battle.md, Flag 7 and Quick Attack).
+	std::uint16_t strongest = best;
+	for (std::size_t s = 0; partner != nullptr && s < 4; ++s) {
+		auto m = partner->moves[s] == 0 ? Result<const Move *>(nullptr) : moveOf(data, partner->moves[s]);
+		if (!m) {
+			return std::unexpected(m.error());
+		}
+		if (*m != nullptr && (*m)->power > 0 && (*m)->kind != 2) {
+			auto d = estimate(*partner, target, **m, data);
+			if (!d) {
+				return std::unexpected(d.error());
 			}
+			strongest = std::max(strongest, *d);
 		}
 	}
 	if ((flags >> 7 & 1) != 0 && best == 0) {
@@ -1596,7 +1603,7 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 						score[s] -= 1;
 					}
 					if (estimated[s] >= target.hp) {
-						score[s] += 4;
+						score[s] += m->effect == priorityDamage ? 6 : 4;  // a knock-out first: +2 more
 					}
 				}
 				break;
@@ -1611,8 +1618,12 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 				}
 				break;
 			case 7:
-				if (!lowers && estimated[s] == best) {
-					chance(s, 128, 1);
+				if (!lowers && !status && estimated[s] == strongest) {
+					if ((effectFlags(m->type, target.types, data.types) & superFlag) != 0) {
+						// A failed draw goes on to a super-effective chance (battle.md, Flag 7 and Quick Attack).
+						return fail("battle: trainer AI flag 7 with a super-effective strongest move is not measured");
+					}
+					chance(s, m->effect == priorityDamage ? 50 : 128, 1);
 				}
 				break;
 			case 9: score[s] += 5; break;

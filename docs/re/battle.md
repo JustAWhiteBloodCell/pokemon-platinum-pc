@@ -832,8 +832,7 @@ battler's speed is quartered in the sort (`likely`: a paralysed Turtwig, status 
 its tie draws stopped). **Priority**: the sort after the choices, which gives the turn's order, puts a standing
 battler with a higher priority first and draws a tie only between equal priorities; the other sorts are by speed
 alone (`confirmed`: the quick cases, both player battlers with Quick Attack, 48 turns the same, generator and all).
-With Quick Attack beside Tackle, trainer 368's Ralts chose Quick Attack more often than flag 7's chance predicts, with
-the same draws (11 of 48 turns differed in its slot or target only): flag 7 with effect 103 is refused (O90).
+With Quick Attack beside Tackle, Ralts' choices follow Flag 7 and Quick Attack (below).
 
 **Passes.** A pass from 0x0225B88F draws once for each standing battler whose opposite battler stands: 4 while all
 four stand, 2 once Ralts is down, in the turn it falls too. After a move, one pass from 0x0224FFA2 for each target hit,
@@ -867,6 +866,22 @@ only; the explainer reads a rule that an ally needs a score of 100 or more (`lik
 damaging move, as with Growl: the status move gets no chance draw (`confirmed`, 9 picks of Metal Sound and every
 other choice of the metal cases), and flag 0 takes 10 from it once the target's special defence is at 0, as in a single
 battle (seen once). Flag 7 with no damaging move beside a stat move is refused (O90).
+
+**Flag 7 and Quick Attack.** The explainer reads flag 7's strongest-move step (AI command 105, 0x02222648; its
+answer in `~/pt-explainer/out/ai-flag7-effect103.txt`) as: a move whose estimate is at least that of each of the
+attacker's moves and, in a double battle, each of its partner's, gets +1 on a chance draw, low byte 50 or more for
+effect 103 and 128 or more for the rest (none for effect 7); a failed draw goes on to a super-effective chance. Flag 1
+adds 2 more to the knock-out bonus of a move of effect 103 (+6). The engine plays this, with the partner's moves
+counted while it stands; a super-effective strongest move under flag 7 is refused. `confirmed`: the quick-ai cases,
+Ralts with Tackle and Quick Attack beside Magnemite, 100 turns the same, 200 enemy choices; and `battle_turns.py`'s
+quick-ko cases, the trainer's Mega Punch (80) and Quick Attack both knocking the player out at 1 HP: Quick Attack
+chosen 4 times of 4, as only the +6 predicts. That a partner's stronger move takes the bonus away is `likely` (not
+set up).
+
+**The ROM's trainers.** `battle_doubles_test` (with PT_ROM) lists, for each of the 28 trainers of battle kind 2, the
+moves a double battle does not play and the AI's refusals on its first choice. 10 have none: 112, 155, 165, 182,
+207, 223 and 795-798. The rest use, most often, effect 6 (paralysis chance, 9 trainers), 17 (5), 72 and 76 (4 each),
+and 34 other effects (1 to 3 each); trainer 368 lacks effects 6 and 76 (Thunder Shock, Confusion).
 
 **The end.** A battler that faints has its stat stages set back to 6 (`confirmed`: the record shows its stages
 neutral at the turn's end, in the win, loss and one-each cases). When both battlers of a side are down the battle
