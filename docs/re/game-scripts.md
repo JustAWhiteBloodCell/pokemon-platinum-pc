@@ -1011,11 +1011,11 @@ the Pokémon's fields). Operands: species, level and item (values), then a varia
 and level holding the item and adds it to the party: 387 became the party's only member, species 387 in its first
 entry. The variable gets 1 when it was added and 0 when the party was full (count set to 6: it stayed 6; the
 explainer: the Pokémon goes to no box). The next command runs 3 frames after 150, full party or not. The field
-generator (0x021BFB14) steps 4 times: by the explainer's reading the PID's low and high halves, then two words of
-IVs (HP, Attack and Defense in bits 0-14 of the first, the other three in the second). That the Pokémon gets the
-player as its trainer, the zone as its met place, ball 4, no nickname, and is marked in the Pokédex, is the
-explainer's reading (`likely`; not run). Route 201 gives the starter with it. The engine sets `ScriptState::gift`,
-holds the script `giftFrames` and waits until whoever keeps the party calls `script::giftTaken` (O87).
+generator (0x021BFB14) steps 4 times. What the draws become (the personality value and the IVs) and the entry's
+other fields (the player as its trainer, the zone as its met place, ball 4, the Pokédex marks) are
+`confirmed` in [saves.md](saves.md), A given Pokémon's entry. Route 201 gives the starter with it. The engine sets
+`ScriptState::gift`, holds the script `giftFrames` and waits until whoever keeps the party calls `script::giftTaken`
+(O87); `sim::wild::receive` builds the entry.
 
 **Command 293** (`confirmed` by `tools/harness/script_rivalbattle.py`, from `battle-jit.dst`, the opening's battle on
 Route 201, which script 12 started with `293 0x353`; the explainer named the routines and the steps). One operand, a
