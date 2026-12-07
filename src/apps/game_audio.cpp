@@ -122,6 +122,7 @@ AudioCue AudioCues::next(const Game &game, bool stepped, std::span<const std::ui
 		}
 	}
 	cue.sounds.insert(cue.sounds.end(), more.begin(), more.end());
+	cue.paused = game.scripts().musicPaused;
 	zone_ = s.zone;
 	x_ = s.x;
 	z_ = s.z;
@@ -154,6 +155,7 @@ Result<std::unique_ptr<GameAudio::Voice>> GameAudio::voice(std::uint16_t sequenc
 }
 
 Result<void> GameAudio::hear(const AudioCue &cue) {
+	paused_ = cue.paused;
 	if (cue.music && cue.music != music_) {
 		music_ = cue.music;
 		// The music before fades out, then the new one starts from the render that ends the fade.
@@ -201,7 +203,7 @@ Result<void> GameAudio::add(Voice &v, std::span<std::int32_t> sum, double gain) 
 Result<void> GameAudio::render(std::span<std::int16_t> stereo) {
 	std::vector<std::int32_t> sum(stereo.size(), 0);
 	Result<void> out;
-	if (field_ && !battle_) {
+	if (field_ && !battle_ && !paused_) {
 		// A linear fade over the samples of this render, by its first sample's place (play-audio.md, Field music).
 		const double gain = fadeTotal_ == 0 ? 1.0 : static_cast<double>(fadeLeft_) / static_cast<double>(fadeTotal_);
 		out = add(*field_, sum, gain);

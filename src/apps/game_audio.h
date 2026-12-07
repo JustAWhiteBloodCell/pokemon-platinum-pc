@@ -24,6 +24,7 @@ struct AudioCue {
 	std::uint16_t fade = 0;               // frames the field's music before fades out over, when `music` is new
 	std::optional<std::uint16_t> battle;  // the battle's music or its victory; while set the field's music is held
 	std::vector<std::uint16_t> sounds;    // sequences started this step, in order
+	bool paused = false;                  // a jingle holds the field's music (78 until 79)
 	bool operator==(const AudioCue &) const = default;
 };
 
@@ -88,6 +89,7 @@ private:
 	std::unique_ptr<Voice> field_, battle_;
 	std::map<std::uint8_t, std::unique_ptr<Voice>> sounds_;  // by player
 	std::optional<std::uint16_t> music_;    // the field's music asked for last
+	bool paused_ = false;
 	std::uint64_t fadeLeft_ = 0, fadeTotal_ = 0;  // in samples, while the field's music fades out
 	std::vector<std::int16_t> scratch_;
 };

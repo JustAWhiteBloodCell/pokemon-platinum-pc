@@ -28,7 +28,7 @@ void classes() {
 			 apps::trainerVictory(2) == 0x468 && apps::trainerVictory(0x3F) == 0x468);
 }
 
-// A zone's music fading to the next one's; a battle holding the field's music, which goes on after it.
+// A zone's music fading to the next one's; a battle or a jingle holding the field's music, which goes on after it.
 void music2(const fs::Tree &tree, std::uint16_t first, std::uint16_t second) {
 	auto a = apps::GameAudio::create(tree);
 	auto b = apps::GameAudio::create(tree);
@@ -50,6 +50,12 @@ void music2(const fs::Tree &tree, std::uint16_t first, std::uint16_t second) {
 	PT_CHECK(b->hear({first, 0, std::nullopt, {}}) && !b->battle() && b->render(after));
 	auto c = apps::GameAudio::create(tree);
 	PT_CHECK(c && c->hear({first, 0, std::nullopt, {}}) && c->render(x) && c->render(plain) && plain == after && during != plain);
+	// A jingle (78 until 79) holds it the same way.
+	auto d = apps::GameAudio::create(tree);
+	std::vector<std::int16_t> jingle(second1), resumed(second1);
+	PT_CHECK(d && d->hear({first, 0, std::nullopt, {}}) && d->render(x));
+	PT_CHECK(d->hear({first, 0, std::nullopt, {apps::kPageSound}, true}) && d->render(jingle) && jingle != plain);
+	PT_CHECK(d->hear({first, 0, std::nullopt, {}}) && d->render(resumed) && resumed == plain);
 }
 
 void playersRom() {

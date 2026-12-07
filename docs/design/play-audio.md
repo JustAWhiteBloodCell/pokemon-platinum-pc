@@ -18,7 +18,9 @@ After each step, `apps::AudioCues::next` reads the game and what it showed the s
   the player starts to bump into something, and the menus' (`FieldMenus::sounds`).
 
 `apps::GameAudio::hear` takes the cue. The field's music and the battle's have a voice each; while the battle's plays,
-the field's is held where it is and goes on after the battle. Any other sequence starts on the sound player its
+the field's is held where it is and goes on after the battle. It is held the same way while `ScriptState::musicPaused`
+is set (78 until 79 lets its script go on; game-scripts.md, Commands 75, 78 and 79), and the jingle plays on its own
+player. Any other sequence starts on the sound player its
 archive record names (the INFO record's player byte), in place of what that player plays. Music asked again while it
 plays goes on. Each sequence is read once and kept. A sequence that cannot be read or played is reported once by
 `pt_play` and play goes on.
@@ -42,7 +44,7 @@ each run below, and the field's music matches the zone's record).
 - Menus: X opens the field menu with 1533; moving its cursor plays 1504; choosing an entry (Exit too) plays 1500; in
   the party screen, moving the cursor and going back play 1500; B closing the field menu plays none.
 
-Not done: jingles holding the music (78, 79), cries, the YES/NO menu's sound, bumps repeating while the player
+Not done: cries, the YES/NO menu's sound, bumps repeating while the player
 pushes, special battles' music (legendary Pokémon), surfing and cycling music, the scripts' own music commands.
 
 ## Speed
@@ -59,5 +61,5 @@ mean rendering ten times as many samples a second. Not a setting yet.
 `tests/game_audio_test.cpp`: the classes' music and victories; with `PT_ROM`, the zones' music read; Route 201's
 music renders sound; asking for it again gives the same samples as never asking again; the page sound plays on its
 own player (4, the music's is 1), ends, and the music goes on; a border's fade keeps the old music for half a second
-and then plays the new; a battle holds the field's music, which then goes on as if there had been no battle; an
+and then plays the new; a battle, and a jingle with the cue's pause, hold the field's music, which then goes on as if there had been none; an
 unknown sequence is an error. `field_menu_test` checks the menus' sounds. Not heard by a person.
