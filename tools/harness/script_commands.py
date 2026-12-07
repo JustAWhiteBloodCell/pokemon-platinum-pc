@@ -21,7 +21,8 @@ to command 30 on flag 0x6E. Each case changes one thing and checks what the game
   routine (0x02005844) is given by 76;
 - the gender byte of the player's profile (0x0227E230) flipped before talking: what 333 leaves for her compares and
   which message she shows; the player's name (the profile's start, 0x0227E218) changed, with 205's buffer as found
-  and moved to 3: whether the drawn box follows the name;
+  and moved to 3: whether the drawn box follows the name; the same for 206 and the name at block 0 + 0x27E8, with
+  206's buffer as found (1) and moved to 3;
 - 228 written after her 73, then 76 on the same variable: what the cry routine is given, with the started script's
   number in the event's environment (0x022A64E0 in this state, the u16 at +0x0A) as found and changed as 228 starts;
 - 20 1 written after her 73, then 76 25: the called script (her own again) is moved, at its 73, to a stub that cries
@@ -131,11 +132,13 @@ def replaced(nds: Nds, command: int | None) -> tuple[int, tuple[int, int], bool]
 
 CRY = 0x02005844
 GENDER, PROFILE = 0x0227E230, 0x0227E218
+# The other name the save keeps: block 0 (RAM 0x0227E1B0 in this state, the profile at +0x68) + 0x27E8 (saves.md).
+RIVAL = 0x0227E1B0 + 0x27E8
 
 
-def gendered(nds: Nds, before=None, buffer=None) -> tuple[list[tuple], str]:
+def gendered(nds: Nds, before=None, buffer=None, command=205) -> tuple[list[tuple], str]:
     """Talks to her: the comparisons after 333 and the messages shown, then a hash of the top screen two seconds on.
-    `before(nds)` changes memory first; `buffer` replaces 205's byte as its handler starts."""
+    `before(nds)` changes memory first; `buffer` replaces the byte of `command` (205 or 206) as its handler starts."""
     nds.load(str(HOUSE))
     keys(nds, TO_HER)
     if before:
@@ -149,7 +152,7 @@ def gendered(nds: Nds, before=None, buffer=None) -> tuple[list[tuple], str]:
         if buffer is not None:
             nds.write(nds.u32(nds.register("r0") + 8), bytes([buffer]))
 
-    hooks = {handler(nds, 333): on333, handler(nds, 205): on205,
+    hooks = {handler(nds, 333): on333, handler(nds, command): on205,
              COMPARE: lambda a, n: after[0] and log.append(("compare", nds.register("r0"), nds.register("r1"))),
              TEXT: lambda a, n: log.append(("text", nds.register("r2")))}
     for a, f in hooks.items():
@@ -441,6 +444,13 @@ def main() -> int:
     named = [gendered(nds)[1], gendered(nds, before=rename)[1]]
     moved = [gendered(nds, buffer=3)[1], gendered(nds, before=rename, buffer=3)[1]]
     check("205 puts the player's name in its buffer", named[0] != named[1] and moved[0] == moved[1]
+          and moved[0] != named[0], [h[:8] for h in named + moved])
+    # 206 puts the save's other name (block 0 + 0x27E8, the rival's) into its buffer: with 206 on buffer 1 (as found)
+    # the box follows that name; moved to buffer 3, it does not.
+    rename = lambda d: d.w16(RIVAL, d.u16(RIVAL) + 1)  # noqa: E731
+    named = [gendered(nds)[1], gendered(nds, before=rename)[1]]
+    moved = [gendered(nds, buffer=3, command=206)[1], gendered(nds, before=rename, buffer=3, command=206)[1]]
+    check("206 puts the rival's name in its buffer", named[0] != named[1] and moved[0] == moved[1]
           and moved[0] != named[0], [h[:8] for h in named + moved])
     # 228 puts the number the event was started with, less 2999 (less 4999 from 5000 on), into its variable: her
     # script is number 1, so 1 - 2999 in 16 bits; changed as 228 starts, the result moves with it.

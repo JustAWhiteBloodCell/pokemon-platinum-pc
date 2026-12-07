@@ -45,6 +45,8 @@ struct PlayOptions {
 	// into a message buffer. None unless a save gives it. It moves into the scripts' state with the runner's own
 	// buffers (O35).
 	std::array<std::uint16_t, 8> playerName = filledName();
+	// The save's other name (block 0's 0x27E8), the rival's, which command 206 puts into a message buffer; as above.
+	std::array<std::uint16_t, 8> rivalName = filledName();
 
 	static constexpr std::array<std::uint16_t, 8> filledName() {
 		std::array<std::uint16_t, 8> out{};
@@ -138,8 +140,9 @@ public:
 	const std::filesystem::path &rules() const { return rules_; }
 
 private:
-	Game(std::unique_ptr<sim::FieldWorld> world, std::filesystem::path rules, std::array<std::uint16_t, 8> playerName)
-		: world_(std::move(world)), rules_(std::move(rules)), playerName_(playerName) {}
+	Game(std::unique_ptr<sim::FieldWorld> world, std::filesystem::path rules, std::array<std::uint16_t, 8> playerName,
+		 std::array<std::uint16_t, 8> rivalName)
+		: world_(std::move(world)), rules_(std::move(rules)), playerName_(playerName), rivalName_(rivalName) {}
 	// What the scripts' buffers hold now, in character codes.
 	MessageBuffers buffersOf(const script::ScriptState &scripts) const;
 	// The box for the message the scripts show now: kept if it is the one shown, else from its first page.
@@ -149,6 +152,7 @@ private:
 	std::optional<sim::Field> field_;
 	std::filesystem::path rules_;
 	std::array<std::uint16_t, 8> playerName_;
+	std::array<std::uint16_t, 8> rivalName_;
 	script::Files files_;
 	script::Commands commands_ = script::Commands::engine();
 	std::function<rom::Result<rom::Bytes>(std::uint16_t)> banks_;  // members of pl_msg.narc

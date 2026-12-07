@@ -249,7 +249,7 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	s.turnToPlayer = turn == 1;
 	for (Text &t : s.buffers) {
 		const auto v = r.get(1);
-		if (v > 1) {
+		if (v > 2) {
 			return fail("the script state has a message buffer out of range");
 		}
 		t = static_cast<Text>(v);

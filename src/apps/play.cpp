@@ -43,7 +43,7 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(Error{"tile " + std::to_string(at[0]) + "," + std::to_string(at[1]) + " is off zone " +
 									 std::to_string(options.zone) + "'s grid"});
 	}
-	std::unique_ptr<Game> game(new Game(std::move(world), options.rules, options.playerName));
+	std::unique_ptr<Game> game(new Game(std::move(world), options.rules, options.playerName, options.rivalName));
 	sim::FieldState start;
 	start.zone = options.zone;
 	start.x = at[0];
@@ -385,8 +385,11 @@ rom::Result<MessageBox> Game::boxFor(const script::ScriptState &scripts, const M
 MessageBuffers Game::buffersOf(const script::ScriptState &scripts) const {
 	MessageBuffers out;
 	for (std::size_t n = 0; n < scripts.buffers.size(); ++n) {
-		if (scripts.buffers[n] == script::Text::PlayerName) {
-			for (const std::uint16_t code : playerName_) {
+		const auto *name = scripts.buffers[n] == script::Text::PlayerName  ? &playerName_
+						   : scripts.buffers[n] == script::Text::RivalName ? &rivalName_
+																		   : nullptr;
+		if (name != nullptr) {
+			for (const std::uint16_t code : *name) {
 				if (code == 0xFFFF) {
 					break;
 				}
@@ -538,6 +541,7 @@ rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options)
 	options.at = std::array<std::int32_t, 2>{save.x, save.y};
 	options.facing = static_cast<sim::Facing>(save.facing);
 	options.playerName = save.name;
+	options.rivalName = save.rivalName;
 	options.scripts = {};
 	options.scripts.saved = save.variables;
 	options.scripts.flags = save.flags;

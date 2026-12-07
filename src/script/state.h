@@ -49,6 +49,7 @@ struct Message {
 enum class Text : std::uint8_t {
 	None = 0,
 	PlayerName = 1,  // 205
+	RivalName = 2,  // 206: the save's other name (block 0 + 0x27E8)
 };
 // The scripts name buffers 0-4; the game's own count is not known.
 inline constexpr std::size_t bufferCount = 8;

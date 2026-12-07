@@ -185,14 +185,14 @@ name (block 0 + 0x68) for buffer 0 and the name at block 0 + 0x27E8 (the rival's
 group 0x01 are drawn the same way, a `guess` that the low byte only says what was put in the buffer. The box takes
 the buffers' text when the message is shown (`MessageBox::buffers`, taken again from the scripts on load): a buffer
 the scripts mark with the player's name (command 205) holds `PlayOptions::playerName`, from the save's block 0 +
-0x68 (`startFromSave`, which also gives the scripts the player's gender from 0x80). The rival's name is read by
-`formats::readSave` but no buffer holds it until the runner runs command 206 (O35). `PlayDrawing` puts the picture at the bottom of the screen, a textured quad
+0x68 (`startFromSave`, which also gives the scripts the player's gender from 0x80), and one marked with the rival's
+(command 206) holds `PlayOptions::rivalName`, from block 0 + 0x27E8. `PlayDrawing` puts the picture at the bottom of the screen, a textured quad
 placed through the inverse of the field's view.
 
 A script that stops on a command with no meaning yet drops every running script, so the player is not held for
 ever; `Game::scriptError` keeps the error, `pt_play` prints it and shows it in the title. In a new game's state the
-friend's mother (zone 412) stops before any message, at a command with no meaning yet (206 today); the person at (5, 5) of zone 417 talks through four
-pages to the end (`tests/play_test.cpp`). `pt_play --picture OUT --talk --facing up --zone 417 --at 5,6 --steps 30`
+friend's mother (zone 412) shows her first message, the rival's name in buffer 1, through its four pages to the end
+of her script; the person at (5, 5) of zone 417 talks through four pages to the end (`tests/play_test.cpp`). `pt_play --picture OUT --talk --facing up --zone 417 --at 5,6 --steps 30`
 draws that talk's first page.
 
 `Game::heard()` gives the sounds and cries of the last step: the scripts' and sound 1500 on each page turn, none on the

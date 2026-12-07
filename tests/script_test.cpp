@@ -21,7 +21,8 @@ constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 1
 						setFlagAt = 35, testFlagAt = 37, add = 38, subtract = 39, setNumber = 40, copy = 41,
 						setValue = 42, showMessage = 44, waitPress = 49, closeMessage = 52, playCry = 76, holdPeople = 96, releasePeople = 97, facePlayer = 104,
 						bufferPlayerName = 205, getGender = 333, getStartedIndex = 228,
-						callScript = 20, endCalled = 21, getMovement = 685;
+						callScript = 20, endCalled = 21, getMovement = 685,
+						bufferRivalName = 206;
 // A command with no meaning yet (3 operand bytes).
 constexpr std::uint16_t unknown = 55;
 
@@ -133,6 +134,7 @@ void saveAndLoad() {
 	s.held = true;
 	s.turnToPlayer = true;
 	s.buffers[4] = script::Text::PlayerName;
+	s.buffers[1] = script::Text::RivalName;
 	s.gender = 1;
 	s.number = 3005;
 	s.calling = true;
@@ -252,11 +254,13 @@ void flow() {
 	PT_CHECK(runAll(cried, cf));
 	PT_CHECK(cried.cries == (std::vector<std::uint16_t>{25, 54}) && cried.sounds.empty());
 
-	// 333 gives the gender; 205 names buffer n as the player's name, and a buffer past those kept is an error.
+	// 333 gives the gender; 205 and 206 name buffer n as the player's or the rival's name; a buffer past those kept is
+	// an error.
 	Builder g(2);
 	g.entry(0);
 	g.op(getGender).u16(0x800C);
 	g.op(bufferPlayerName).u8(4);
+	g.op(bufferRivalName).u8(1);
 	g.op(cmd::end);
 	g.entry(1);
 	g.op(bufferPlayerName).u8(8);
@@ -266,6 +270,7 @@ void flow() {
 	girl.gender = 1;
 	PT_CHECK(runAll(girl, gf));
 	PT_CHECK(script::variable(girl, 0x800C) == 1 && girl.buffers[4] == script::Text::PlayerName);
+	PT_CHECK(girl.buffers[1] == script::Text::RivalName);
 	PT_CHECK(girl.buffers[0] == script::Text::None);
 	script::ScriptState past;
 	PT_CHECK(!runAll(past, gf, 1));

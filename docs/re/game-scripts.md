@@ -182,16 +182,16 @@ what each waits for is not known.
 `tests/gamescript_test.cpp` builds files in the test. With `PT_ROM` set, it also walks every command file of the ROM.
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
-Variables and flags, and 20, 21, 44, 49, 52, 76, 96, 97, 104, 205, 228, 333 and 685. Run from a fresh state, of the 4,079
-entries of the ROM's command files 1,178 end, 2,873 stop at a command with no meaning yet (174 different commands), and
-28 at a return with no call (which the game does not check). The commands that stop the most entries:
+Variables and flags, and 20, 21, 44, 49, 52, 76, 96, 97, 104, 205, 206, 228, 333 and 685. Run from a fresh state, of the 4,079
+entries of the ROM's command files 1,187 end, 2,861 stop at a command with no meaning yet (173 different commands), and
+31 at a return with no call (which the game does not check). The commands that stop the most entries:
 
 | Command | Entries stopped |
 |---|---|
 | 233 | 928 |
 | 75 | 670 |
-| 54 | 148 |
-| 94 | 134 |
+| 54 | 149 |
+| 94 | 138 |
 | 62 | 81 |
 | 105 | 51 |
 | 53 | 48 |
@@ -239,16 +239,16 @@ Two checks are exact, over every use, and make their rows `likely`:
 | 568 | value, variable | Numbers 2-19; result in 0x4000 in 21 of 22 uses; 17 always follows | Read something numbered into a variable to compare (guess) |
 | 394 | 2, 2, 2 | Numbers only: 0-6, 1-783, 1-840; often in runs of 394s | Unknown |
 
-**Commands 205 and 333** (`confirmed` by `script_commands.py`, in the mother's script, which runs 333 0x800C, compares
+**Commands 205, 206 and 333** (`confirmed` by `script_commands.py`, in the mother's script, which runs 333 0x800C, compares
 0x800C with 0 and with 1, then 205 0, 206 1 and a message):
 
 | Id | Operands | Does |
 |---|---|---|
 | 333 | variable | Put the player's gender, the profile byte at RAM 0x0227E230 in that state, into the variable: with the byte at 0 she compares 0 and shows message 0; flipped to 1, she compares 1 and shows message 1 |
 | 205 | 1 byte | Put the player's name (the profile's start, 0x0227E218) into message buffer *n*: with 205 on buffer 0 as found, changing a character of the name changes the drawn box; with 205 moved to buffer 3, the name no longer changes it |
+| 206 | 1 byte | Put the save's other name, the rival's (block 0 + 0x27E8, RAM 0x02280998 in that state), into message buffer *n*: with 206 on buffer 1 as found, changing a character of that name changes the drawn box; with 206 moved to buffer 3, it no longer does |
 
-206 (a second name, from elsewhere in the save) and 207 (a name chosen by the gender byte) fill buffers the same way
-(`likely`, from the explainer; not yet run). The scripts name buffers 0-4.
+207 (a name chosen by the gender byte) fills a buffer the same way (`likely`, from the explainer; not yet run). The scripts name buffers 0-4.
 
 **Command 228** (`confirmed` by `script_commands.py`: 228 0x8004 and then 76 0x8004 written after the mother's 73,
 so that the cry routine shows what 228 left): its one operand is a variable, which gets the number the event was

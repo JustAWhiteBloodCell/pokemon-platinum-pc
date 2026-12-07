@@ -22,6 +22,7 @@ inline constexpr std::uint16_t holdPeople = 96;
 inline constexpr std::uint16_t releasePeople = 97;
 inline constexpr std::uint16_t facePlayer = 104;
 inline constexpr std::uint16_t bufferPlayerName = 205;
+inline constexpr std::uint16_t bufferRivalName = 206;
 inline constexpr std::uint16_t getGender = 333;
 inline constexpr std::uint16_t getStartedIndex = 228;
 inline constexpr std::uint16_t callScript = 20;
@@ -229,18 +230,21 @@ Commands Commands::engine() {
 		m.state().turnToPlayer = true;
 		return Flow::Continue;
 	});
-	// Confirmed: the player's name goes into message buffer n.
-	c.set(id::bufferPlayerName, [](Machine &m) -> Result<Flow> {
-		auto n = m.u8();
-		if (!n) {
-			return std::unexpected(n.error());
-		}
-		if (*n >= bufferCount) {
-			return std::unexpected(Error{std::format("message buffer {} is past the {} kept", *n, bufferCount)});
-		}
-		m.state().buffers[*n] = Text::PlayerName;
-		return Flow::Continue;
-	});
+	// Confirmed: the player's name (205) or the rival's (206) goes into message buffer n.
+	for (const auto &[command, text] : {std::pair{id::bufferPlayerName, Text::PlayerName},
+									   std::pair{id::bufferRivalName, Text::RivalName}}) {
+		c.set(command, [text](Machine &m) -> Result<Flow> {
+			auto n = m.u8();
+			if (!n) {
+				return std::unexpected(n.error());
+			}
+			if (*n >= bufferCount) {
+				return std::unexpected(Error{std::format("message buffer {} is past the {} kept", *n, bufferCount)});
+			}
+			m.state().buffers[*n] = text;
+			return Flow::Continue;
+		});
+	}
 	// Confirmed: the variable gets the player's gender.
 	c.set(id::getGender, [](Machine &m) -> Result<Flow> {
 		auto id = m.u16();
