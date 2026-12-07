@@ -991,7 +991,18 @@ void facingTiles() {
 	PT_CHECK(started(24, 11, Facing::Up, {}) == 0);
 }
 
+// 193's ask puts the player two tiles ahead, past the waterfall, on the ground there (game-scripts.md, Command 193).
+void waterfall() {
+	Run r;
+	r.state = {0, 3, 27, 0, Facing::Up, Motion::Stand, 0, 0, 1};
+	r.state.ride = sim::Ride::Surf;
+	r.scripts.waterfallAsked = true;
+	PT_CHECK(r.world.place(r.state, r.scripts).has_value() && !r.scripts.waterfallAsked);
+	PT_CHECK(r.state.x == 3 && r.state.z == 25 && r.state.ride == sim::Ride::Surf && r.state.motion == Motion::Stand);
+}
+
 int main() {
+	waterfall();
 	facingTiles();
 	surfing();
 	doors();

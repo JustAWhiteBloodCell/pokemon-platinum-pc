@@ -954,6 +954,22 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 		state.motion = Motion::Hop;
 		state.frame = state.length = 0;
 	}
+	// 193 (game-scripts.md, Command 193): two tiles ahead at once, on the ground there nearest the player's height.
+	if (std::exchange(scripts.waterfallAsked, false)) {
+		const auto [dx, dz] = ahead(state.facing);
+		const std::int32_t x = state.x + 2 * dx, z = state.z + 2 * dz;
+		auto ground = height(state.zone, x, z, state.y);
+		if (!ground) {
+			return std::unexpected(ground.error());
+		}
+		state.x = x;
+		state.z = z;
+		if (*ground != noHeight) {
+			state.y = static_cast<std::int32_t>(*ground);
+		}
+		state.motion = Motion::Stand;
+		state.frame = state.length = 0;
+	}
 	// 190 (game-scripts.md, Command 190): at once, as a walked warp; the game's fade and load are not made (O70).
 	if (const auto to = std::exchange(scripts.warpTo, std::nullopt)) {
 		auto ground = height(to->zone, to->x, to->z, 0);

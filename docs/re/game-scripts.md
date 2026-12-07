@@ -841,12 +841,23 @@ the routines). One operand, the party slot, a value or a variable (the scripts g
 the cut-in's cry, of the slot's species, at 75; the player's state, two words that read 2 from then on (RAM 0x0227F4C0
 in the save's block, and 0x022A6454, the player record + 0x1C by the explainer's reading), at 125; the player on the
 faced tile at 141; the script going on at 143. The movement on the water that follows is in
-[field-movement.md](field-movement.md), Surfing. By the explainer's reading (`likely`) 191 (Rock Climb) and 193
-(Waterfall) are built the same way, a cut-in and then a movement, and hold their script until it is over; 191 run from
-the house held it 166 frames and 193 there called the error routine (no waterfall), which says nothing of a real run.
-The engine runs 192: `ScriptState::mount` (slot, species, frames) starts the cut-in (`cutIn`) 2 frames in, so its cry
-falls at 75, sets `surfAsked` at 125 for the field to make the player surf and hop onto the faced tile, and holds the
-script `mountFrames` (143); it fails on a slot past the party. 191 and 193 are not in the engine (O94).
+[field-movement.md](field-movement.md), Surfing. By the explainer's reading (`likely`) 191 (Rock Climb) is built the
+same way, a cut-in and then a movement, and holds its script until it is over; it is not in the engine (O94).
+The engine runs 192: `ScriptState::mount` (slot, species, frames, kind) starts the cut-in (`cutIn`) 2 frames in, so its
+cry falls at 75, sets `surfAsked` at 125 for the field to make the player surf and hop onto the faced tile, and holds
+the script `mountFrames` (143); it fails on a slot past the party.
+
+**Command 193: Waterfall** (`confirmed` by `tools/harness/field_climb.py`, from the game's own facing script 10006 at
+the waterfall of zone 172, the player surfing on the tile before it, A pressed to start the script and answer YES; the
+explainer named the routines). One operand, the party slot, as 192's. Frames from 193: the cut-in's cry at 75; the
+player on the tile two ahead, past the waterfall, at 316, going up (from (843, 570) to (843, 568)) or down (the
+reverse), with no tile between on the record, still surfing; the script going on in frame 316. Between, in one run going up (`likely`, read once and
+not checked by the script): the drawn height (record + 0x74) rises 3.5 units every 2 frames from frame 126 to 252, 14
+tiles in all, while the drawn position moves a unit every 4 frames toward the far tile from frame 190, and lands on it
+at 316. Nothing draws this yet (O94). Called from the house, with no waterfall, 193 calls the error
+routine. The engine runs 193 as 192 with the kind `Waterfall`: the cut-in at 2, `waterfallAsked` at `waterfallFrames`
+(316), when the field puts the player two tiles ahead on the ground there nearest their height, and the script held
+315 frames, so that it goes on in frame 316.
 
 **Commands 305-308: the Pokétch** (`confirmed` by `tools/harness/script_watch.py`, from the test-bed script, reading
 save section 5 at block 0 + 0x1160, RAM 0x0227F310, after each run; the explainer named the routines and the layout).

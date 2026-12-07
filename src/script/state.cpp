@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 63;
+constexpr std::uint32_t kVersion = 64;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -199,7 +199,9 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.mount ? s.mount->slot : 0, 1);
 	put(out, s.mount ? s.mount->species : 0, 2);
 	put(out, s.mount ? s.mount->elapsed : 0, 2);
+	put(out, s.mount ? static_cast<std::uint8_t>(s.mount->kind) : 0, 1);
 	put(out, s.surfAsked ? 1 : 0, 1);
+	put(out, s.waterfallAsked ? 1 : 0, 1);
 	put(out, s.breakEffect ? 1 : 0, 1);
 	put(out, s.breakEffect ? s.breakEffect->kind : 0, 1);
 	put(out, s.breakEffect ? s.breakEffect->variable : 0, 2);
@@ -517,15 +519,20 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	const auto mountSlot = r.get(1);
 	const auto mountSpecies = r.get(2);
 	const auto mountElapsed = r.get(2);
+	const auto mountKind = r.get(1);
 	const auto surfAsked = r.get(1);
-	if (hasMount > 1 || mountSlot >= noMember || mountElapsed >= mountFrames || surfAsked > 1) {
-		return fail("the script state has a bad Surf");
+	const auto waterfallAsked = r.get(1);
+	const bool waterfall = mountKind == static_cast<std::uint8_t>(MountKind::Waterfall);
+	if (hasMount > 1 || mountSlot >= noMember || (mountKind != 0 && !waterfall) ||
+		mountElapsed >= (waterfall ? waterfallFrames : mountFrames) || surfAsked > 1 || waterfallAsked > 1) {
+		return fail("the script state has a bad Surf or Waterfall");
 	}
 	if (hasMount == 1) {
 		s.mount = Mount{static_cast<std::uint8_t>(mountSlot), static_cast<std::uint16_t>(mountSpecies),
-						static_cast<std::uint16_t>(mountElapsed)};
+						static_cast<std::uint16_t>(mountElapsed), static_cast<MountKind>(mountKind)};
 	}
 	s.surfAsked = surfAsked == 1;
+	s.waterfallAsked = waterfallAsked == 1;
 	const auto hasBreak = r.get(1);
 	const auto breakKind = r.get(1);
 	const auto breakVariable = r.get(2);

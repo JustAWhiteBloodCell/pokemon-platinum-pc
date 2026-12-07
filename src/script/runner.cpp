@@ -282,10 +282,13 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 		if (++m.elapsed == mountCutInFrame) {
 			state.cutIn = CutIn{m.slot, m.species, 0};
 		}
-		if (m.elapsed == mountRideFrame) {
+		if (m.kind == MountKind::Surf && m.elapsed == mountRideFrame) {
 			state.surfAsked = true;
 		}
-		if (m.elapsed >= mountFrames) {
+		if (m.kind == MountKind::Waterfall && m.elapsed == waterfallFrames) {
+			state.waterfallAsked = true;
+		}
+		if (m.elapsed >= (m.kind == MountKind::Surf ? mountFrames : waterfallFrames)) {
 			state.mount.reset();
 		}
 	}

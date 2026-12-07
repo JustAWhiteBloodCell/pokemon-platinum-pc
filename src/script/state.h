@@ -207,16 +207,20 @@ struct CutIn {
 };
 // 197 holds its script `cutInFrames` frames, and the cut-in asks for the Pokémon's cry `cutInCryFrame` frames in.
 inline constexpr std::uint16_t cutInFrames = 122, cutInCryFrame = 73;
-// 192's Surf (game-scripts.md, Command 192): the party slot and its species, and frames since 192. Its cut-in starts
-// `mountCutInFrame` frames in, the field puts the player on the water from `mountRideFrame`, and the script goes on
-// after `mountFrames`.
+// Which field move a Mount plays.
+enum class MountKind : std::uint8_t { Surf = 0, Waterfall = 2 };
+// 192's Surf or 193's Waterfall (game-scripts.md, Commands 192 and 193): the party slot and its species, and frames
+// since the command. The cut-in starts `mountCutInFrame` frames in. Surf: the field puts the player on the water from
+// `mountRideFrame`, and the script goes on after `mountFrames`. Waterfall: at `waterfallFrames` the field carries the
+// player over the waterfall and the script goes on.
 struct Mount {
 	std::uint8_t slot = 0;
 	std::uint16_t species = 0;
 	std::uint16_t elapsed = 0;
+	MountKind kind = MountKind::Surf;
 	bool operator==(const Mount &) const = default;
 };
-inline constexpr std::uint16_t mountCutInFrame = 2, mountRideFrame = 125, mountFrames = 143;
+inline constexpr std::uint16_t mountCutInFrame = 2, mountRideFrame = 125, mountFrames = 143, waterfallFrames = 316;
 // The break 670 starts (game-scripts.md, Command 670): its kind (0 Cut, 1 Rock Smash, 2 file 215's), the variable it
 // sets to 1 `breakFrames` frames after 670, and frames since it started.
 struct Break {
@@ -434,10 +438,12 @@ struct ScriptState {
 	std::uint32_t watchApps = 1;
 	// The cut-in 197 started, for whoever draws it, until it is over.
 	std::optional<CutIn> cutIn;
-	// 192's Surf, until its script goes on.
+	// 192's Surf or 193's Waterfall, until its script goes on.
 	std::optional<Mount> mount;
 	// Asked at `mountRideFrame`: the field makes the player surf and hop onto the faced tile, and clears this.
 	bool surfAsked = false;
+	// Asked at `waterfallFrames`: the field puts the player two tiles ahead, past the waterfall, and clears this.
+	bool waterfallAsked = false;
 	// The break 670 started, for whoever draws it, until it is over.
 	std::optional<Break> breakEffect;
 	// 109's changes, in order, for the field to apply.
