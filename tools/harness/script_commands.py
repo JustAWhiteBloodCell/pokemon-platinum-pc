@@ -32,7 +32,12 @@ to command 30 on flag 0x6E. Each case changes one thing and checks what the game
   +0x14 set to 51 or 7 first, given directly or through a variable, with bit 0x02000000 set in her flag word, an id
   no one has, and the player's 255;
 - 233 written after her 73, then 76 on its result, with the event's number set as 233 starts to name trainers whose
-  record (trdata.narc, read from the ROM here) has a zero or a non-zero word at +0x10, through either base.
+  record (trdata.narc, read from the ROM here) has a zero or a non-zero word at +0x10, through either base;
+- 234 written after her 73 with trainers of four classes, given directly or through a variable: what the music routine
+  (0x02004950) is given, against the class's entry in the table of (class, music) pairs at 0x020EC3E0, with the
+  entry's music changed, and with its class changed so that no entry matches;
+- 238 written after her 73, then 76 on its result: as found (no Pokémon) and with the routine that counts the party's
+  Pokémon able to fight (0x02054A10) replaced by one that returns 0, 1, 2, 3 or 6.
 
 Runs without the JIT (exec hooks need the interpreter), so the house state is loaded into that mode; every case starts
 from the same load. Prints one line a case, exits 1 if any differs. About 15 s. usage: run.sh
@@ -284,6 +289,28 @@ def doubled(nds: Nds, number: int) -> list[int]:
     return [e[1] for e in log if e[0] == "cry"]
 
 
+MUSIC, MUSIC_TABLE, MUSIC_PAIRS, FIGHTERS = 0x02004950, 0x020EC3E0, 79, 0x02054A10
+
+
+def music(nds: Nds, patch: bytes, before=None) -> list[int]:
+    """`patch` (with a 234) written after her 73: what the music routine is given."""
+    calls = []
+    nds.hook("exec", MUSIC, lambda a, n: calls.append(nds.register("r0")))
+    patched(nds, patch, before=before)
+    nds.hook("exec", MUSIC, None)
+    return calls
+
+
+def music_slot(nds: Nds, cls: int) -> int:
+    """The address of the music table's pair for a trainer class."""
+    return next(MUSIC_TABLE + 4 * i for i in range(MUSIC_PAIRS) if nds.u16(MUSIC_TABLE + 4 * i) == cls)
+
+
+def fighters(n: int):
+    """Replaces the count of the party's Pokémon able to fight by `return n` (Thumb: mov r0, #n; bx lr)."""
+    return lambda nds: nds.write(FIGHTERS, words(0x2000 | n, 0x4770))
+
+
 def words(*halves: int) -> bytes:
     return struct.pack("<" + "H" * len(halves), *halves)
 
@@ -510,6 +537,24 @@ def main() -> int:
     got = [doubled(nds, n) for n in numbers]
     check("233 gives whether the trainer's record has a battle kind word", got == want and {1, 0} <= {g[0] for g in got},
           list(zip(numbers, got)))
+    # 234 gives the music routine the music the table pairs with the trainer's class (trdata byte 1), 1101 when no
+    # pair has the class; the operand is looked up.
+    rom = Rom(Path(sys.argv[1]).read_bytes())
+    trdata = Narc(rom.file({p: i for i, p in rom.names.items()}["poketool/trainer/trdata.narc"]))
+    nds.load(str(HOUSE))
+    table = {nds.u16(MUSIC_TABLE + 4 * i): nds.u16(MUSIC_TABLE + 4 * i + 2) for i in range(MUSIC_PAIRS)}
+    trainers = [1, 5, 14, 300]
+    want = [[table.get(trdata.member(t)[1], 1101)] for t in trainers] + [[1111], [1101], [table[7]]]
+    got = [music(nds, words(234, t, 2)) for t in trainers] + [
+        music(nds, words(234, 14, 2), before=lambda n: n.w16(music_slot(n, 7) + 2, 1111)),
+        music(nds, words(234, 14, 2), before=lambda n: n.w16(music_slot(n, 7), 0x3FF)),
+        music(nds, words(40, 0x8004, 14, 234, 0x8004, 2))]
+    check("234 plays the music paired with the trainer's class", got == want and len({g[0] for g in got}) > 2,
+          [trdata.member(14)[1], got])
+    # 238 gives 1 when the party has 2 or more Pokémon able to fight, else 0.
+    got = [[e[1] for e in patched(nds, words(238, 0x8004, 76, 0x8004, 0, 2), before=b) if e[0] == "cry"]
+           for b in (None, fighters(0), fighters(1), fighters(2), fighters(3), fighters(6))]
+    check("238 gives whether two or more of the party can fight", got == [[0], [0], [0], [1], [1], [1]], got)
     return 1 if failed else 0
 
 

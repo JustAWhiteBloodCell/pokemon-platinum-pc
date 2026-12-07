@@ -30,6 +30,7 @@ inline constexpr std::uint16_t callScript = 20;
 inline constexpr std::uint16_t endCalled = 21;
 inline constexpr std::uint16_t getMovement = 685;
 inline constexpr std::uint16_t getDoubleTrainer = 233;
+inline constexpr std::uint16_t trainerMusic = 234, canFightDouble = 238;
 inline constexpr std::uint16_t move = 94;
 inline constexpr std::uint16_t waitMoves = 95;
 inline constexpr std::uint16_t compareNumber = 17;
@@ -321,6 +322,28 @@ Commands Commands::engine() {
 			return fail(std::format("233: event number {} names trainer {}, past the trainer archive", n, index));
 		}
 		auto set = setVariable(m.state(), *out, *kind != 0 ? 1 : 0);
+		return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+	});
+	// Confirmed: asks for the encounter music of the trainer named (looked up); the game plays the music its table
+	// pairs with the trainer's class at once, and the script goes on.
+	c.set(id::trainerMusic, [](Machine &m) -> Result<Flow> {
+		auto trainer = m.u16().and_then([&](std::uint16_t operand) { return value(m.state(), operand); });
+		if (!trainer) {
+			return std::unexpected(trainer.error());
+		}
+		m.state().trainerMusic = *trainer;
+		return Flow::Continue;
+	});
+	// Confirmed: the variable gets 1 if two or more of the party's Pokémon can fight (a double battle), else 0.
+	c.set(id::canFightDouble, [](Machine &m) -> Result<Flow> {
+		auto out = m.u16();
+		if (!out) {
+			return std::unexpected(out.error());
+		}
+		if (!m.input().fighters) {
+			return fail("238 asks how many of the party can fight, and no party is given here");
+		}
+		auto set = setVariable(m.state(), *out, *m.input().fighters >= 2 ? 1 : 0);
 		return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 	});
 	// Confirmed: hands the movement list at the offset (from the command's end) to the field for the object named (a

@@ -22,6 +22,7 @@ field state:
 - **A call in progress**: 20 set it and no 21 has cleared it yet (`calling`), which the caller waits on.
 - **Movements**: the lists 94 asked for and the field has not taken yet (`moves`, each a person and its actions), and
   how many are running (`moving`), which 95 waits on.
+- **Trainer music**: the trainer whose encounter music 234 asked for last (`trainerMusic`).
 - **The event's number**: what the running event was started with, for 228; set by whoever starts it (the field's
   talk sets the person's script number).
 - **Flags**: saved flags 1-2911 (364 bytes) and 64 temporary flags (0x4000-0x403F). Flag 0 is no flag: it reads clear
@@ -66,7 +67,7 @@ world stays in Lua until the world it drives is C++.
 
 ## Coverage
 
-The meanings in C++ today: commands 2, 17, 18, 22, 26-32, 35-42, 44, 49, 52, 73, 76, 96, 97, 104, 205, 206, 228, 233, 333, 20, 21, 94, 95 and 685. Command 73 asks for a sound: the
+The meanings in C++ today: commands 2, 17, 18, 22, 26-32, 35-42, 44, 49, 52, 73, 76, 96, 97, 104, 205, 206, 228, 233, 234, 238, 333, 20, 21, 94, 95 and 685. Command 73 asks for a sound: the
 number goes to `ScriptState::sounds`, saved with the state, for whoever plays sounds to take each frame. Command 44
 sets `ScriptState::message` to message *n* of the context's bank and waits until the message is out; 49 waits for a
 press; 52 closes the box (clears the message) and goes on. 96 sets `held` and waits until no one is mid-step (the
@@ -77,7 +78,9 @@ more) in a new context, which runs in the same frame, sets `calling` and waits (
 the caller then goes on at its next frame, where the game takes 4 (O37). 685 asks `Input::movementOf` for the
 movement code of the person with a local id (the field answers with `sim::movementOf`; 0 when no one has it); where
 no field answers, 685 fails. 233 asks `Input::trainerKind` for the word at +0x10 of the trainer the event's number
-names and puts whether it is non-zero into a variable; with no trainer data, or past the archive, it fails. 94 reads the person (looked up) and the list at its offset, refuses an action with no measured meaning
+names and puts whether it is non-zero into a variable; 234 keeps the trainer whose encounter music it asks for in
+`trainerMusic`, for whoever plays music; 238 puts whether `Input::fighters` (the party's Pokémon able to fight) is 2
+or more into a variable, and fails where no party is given; with no trainer data, or past the archive, it fails. 94 reads the person (looked up) and the list at its offset, refuses an action with no measured meaning
 and the special objects 0xF1 and 0xF2, puts the request in `moves` and adds 1 to `moving`; the field takes the
 requests and lowers the count as each list ends (field-movement.md). 95 waits (`Until::Moved`) until `moving` is 0
 and goes on at its next frame, where the game took 3 in the run (O40). The ROM pass of `script_test` has no field: it

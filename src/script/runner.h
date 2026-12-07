@@ -30,6 +30,9 @@ struct Input {
 	bool still = false;  // the player and the people are not in the middle of a step
 	MovementOf movementOf = {};  // asked by 685 as it runs; empty where no field is, and 685 then fails
 	TrainerKind trainerKind = {};  // asked by 233; empty where no trainer data is, and 233 then fails
+	// How many of the party's Pokémon can fight (not eggs, not fainted), asked by 238; none where no party is given,
+	// and 238 then fails.
+	std::optional<std::uint8_t> fighters = {};
 };
 
 // What a command leaves its script to do next.

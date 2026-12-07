@@ -24,7 +24,8 @@ constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 1
 						setValue = 42, showMessage = 44, waitPress = 49, closeMessage = 52, playCry = 76, holdPeople = 96, releasePeople = 97, facePlayer = 104,
 						bufferPlayerName = 205, getGender = 333, getStartedIndex = 228,
 						callScript = 20, endCalled = 21, getMovement = 685,
-						bufferRivalName = 206, getDoubleTrainer = 233, move = 94, waitMoves = 95;
+						bufferRivalName = 206, getDoubleTrainer = 233, move = 94, waitMoves = 95,
+						trainerMusic = 234, canFightDouble = 238;
 // A command with no meaning yet (3 operand bytes).
 constexpr std::uint16_t unknown = 55;
 
@@ -142,6 +143,7 @@ void saveAndLoad() {
 	s.calling = true;
 	s.moves = {script::MoveRequest{4, {{12, 2}, {1, 1}}}, script::MoveRequest{255, {}}};
 	s.moving = 3;
+	s.trainerMusic = 300;
 	auto bytes = script::save(s);
 	auto back = script::load(bytes);
 	PT_CHECK(back && *back == s);
@@ -383,6 +385,31 @@ void flow() {
 	script::ScriptState noData;
 	noData.number = 3014;
 	PT_CHECK(script::start(noData, one(tkf), {0, 0, 0}) && !script::step(noData, commands, one(tkf)));
+
+	// 234 asks for a trainer's music (the operand looked up) and goes on.
+	Builder mu(1);
+	mu.entry(0);
+	mu.op(setNumber).u16(0x8004).u16(14);
+	mu.op(trainerMusic).u16(0x8004);
+	mu.op(cmd::end);
+	script::ScriptState sung;
+	PT_CHECK(runAll(sung, mu.done()) && sung.trainerMusic == 14);
+
+	// 238 gives 1 when two or more of the party can fight, else 0, and fails where no party is given.
+	Builder fd(1);
+	fd.entry(0);
+	fd.op(canFightDouble).u16(0x8004);
+	fd.op(cmd::end);
+	const Blob fdf = fd.done();
+	for (const auto &[count, want] : {std::pair<int, int>{0, 0}, {1, 0}, {2, 1}, {6, 1}}) {
+		script::ScriptState e;
+		script::Input party;
+		party.fighters = static_cast<std::uint8_t>(count);
+		PT_CHECK(script::start(e, one(fdf), {0, 0, 0}) && script::step(e, commands, one(fdf), party));
+		PT_CHECK(script::variable(e, 0x8004) == want && e.contexts.empty());
+	}
+	script::ScriptState noParty;
+	PT_CHECK(script::start(noParty, one(fdf), {0, 0, 0}) && !script::step(noParty, commands, one(fdf)));
 
 	// Subtraction wraps at 16 bits.
 	Builder w(1);
@@ -669,9 +696,9 @@ void playersRom() {
 			PT_CHECK(script::start(s, files, {static_cast<std::uint16_t>(i), 0, static_cast<std::uint16_t>(e)}));
 			script::Result<void> r;
 			// Every frame, as if each message came out at once, A were pressed, no one were mid-step and no one
-			// present (685 gives 0).
+			// present (685 gives 0), and the party had no Pokémon (238 gives 0).
 			const script::Input every{true, true, true, [](std::uint16_t) { return std::optional<std::uint16_t>{}; },
-									  kindOf};
+									  kindOf, 0};
 			for (int frame = 0; frame < 16 && r && !s.contexts.empty(); ++frame) {
 				r = script::step(s, commands, files, every);
 				// No field here: every movement 94 gives ends at once.

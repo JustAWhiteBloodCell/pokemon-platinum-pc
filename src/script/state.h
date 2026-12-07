@@ -118,6 +118,9 @@ struct ScriptState {
 	// Movements started and not yet ended (the game's environment byte +0x06): 94 adds one, the field takes one off
 	// when a list is done, and 95 waits for 0.
 	std::uint8_t moving = 0;
+	// The trainer whose encounter music 234 asked for last, for whoever plays music to take (the game pairs the
+	// trainer's class with a music number, game-scripts.md).
+	std::optional<std::uint16_t> trainerMusic;
 
 	bool operator==(const ScriptState &) const = default;
 };

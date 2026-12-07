@@ -13,7 +13,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 10;
+constexpr std::uint32_t kVersion = 11;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -176,6 +176,8 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 		}
 	}
 	put(out, s.moving, 1);
+	put(out, s.trainerMusic ? 1 : 0, 1);
+	put(out, s.trainerMusic.value_or(0), 2);
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -297,6 +299,14 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		s.moves.push_back(std::move(m));
 	}
 	s.moving = static_cast<std::uint8_t>(r.get(1));
+	const auto music = r.get(1);
+	const auto trainer = static_cast<std::uint16_t>(r.get(2));
+	if (music > 1 || (music == 0 && trainer != 0)) {
+		return fail("the script state has a bad trainer music request");
+	}
+	if (music == 1) {
+		s.trainerMusic = trainer;
+	}
 	if (r.past || r.at != body.size()) {
 		return fail("the script state has the wrong length");
 	}

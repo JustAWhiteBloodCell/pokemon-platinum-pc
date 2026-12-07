@@ -214,15 +214,15 @@ pointer, `likely`, not run).
 `tests/gamescript_test.cpp` builds files in the test. With `PT_ROM` set, it also walks every command file of the ROM.
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
-Variables and flags, and 20, 21, 44, 49, 52, 76, 94, 95, 96, 97, 104, 205, 206, 228, 233, 333 and 685. Run from a fresh state,
-with each movement counted done at once, of the 4,079 entries of the ROM's command files 1,219 end, 2,813 stop at a
-command with no meaning yet (181 different commands), 43 at a return with no call (which the game does not check), 2
-at movement action 74, 1 at a 94 on object 0xF2, and 1 at a 233 whose number names a trainer past the archive (event
-number 3927). The commands that stop the most entries:
+Variables and flags, and 20, 21, 44, 49, 52, 76, 94, 95, 96, 97, 104, 205, 206, 228, 233, 234, 238, 333 and 685. Run from a fresh state,
+with each movement counted done at once and no Pokémon in the party, of the 4,079 entries of the ROM's command files
+1,220 end, 2,810 stop at a command with no meaning yet (180 different commands), 44 at a return with no call (which
+the game does not check), 2 at movement action 74 and 1 at 71, 1 at a 94 on object 0xF2, and 1 at a 233 whose number
+names a trainer past the archive (event number 3927). The commands that stop the most entries:
 
 | Command | Entries stopped |
 |---|---|
-| 234 | 907 |
+| 51 | 927 |
 | 75 | 670 |
 | 54 | 149 |
 | 62 | 83 |
@@ -233,9 +233,7 @@ number 3927). The commands that stop the most entries:
 | 125 | 35 |
 | 126 | 34 |
 
-234 and 238 come after 228, 685 and 233 in the trainers' routine of file 1114: 234 stops 907 entries,
-single-battle trainers' scripts, and 238 stops 29, double-battle ones (the pass starts each script with the number that starts it in
-the game, for 228 and 233). 75 is confirmed but waits on a
+51 comes after 228, 685, 233 and 234 in the trainers' routine of file 1114. 75 is confirmed but waits on a
 sound's length, which the simulation does not have yet (O34).
 
 `script_test` prints the full list.
@@ -298,9 +296,24 @@ number set as 233 starts): its one operand is a variable, which gets 1 if the tr
 counted as 228 counts it, has a non-zero word at +0x10 of its 20-byte record in `poketool/trainer/trdata.narc`, and 0
 if it is zero. The case reads the records from the ROM and picks two trainers of each kind: numbers 3014 and 3054
 give 1, 3000 and 3001 give 0, and through the other base 5014 gives 1 and 5000 gives 0. 900 trainers have 0 there and
-28 have 2; the word reads as single or double battle (`guess`; the scripts compare 233's result to pick 234 or 238).
+28 have 2; the word reads as single or double battle (`guess`; the explainer says the battle setup ORs it into the
+battle type, `likely`, not run).
 A number past the archive gives what the game's loader leaves (1 in the runs), which the runner refuses. (The
 explainer said where it reads, [README.md](README.md).)
+
+**Command 234** (`confirmed` by `script_commands.py`: 234 written after the mother's 73, the music routine at
+0x02004950 watched): its one operand is a trainer number, looked up (a value or a variable). The music routine gets the
+music the table at 0x020EC3E0 pairs with the trainer's class (byte +0x01 of its trdata record): 79 pairs of u16 class
+and u16 music. Trainers 1, 5, 14 and 300 (classes 2, 4, 7 and 52) give 1100, 1100, 1104 and 1102 as the table says;
+with class 7's music changed in the table to 1111, trainer 14 gives 1111; with that pair's class changed so that no pair
+matches, it gives 1101. The script goes on at once. It does not start a battle (the explainer, who names 229, 239 and
+672 for that, `likely`).
+
+**Command 238** (`confirmed` by `script_commands.py`: 238 0x8004 and then 76 0x8004 after the mother's 73): its one
+operand is a variable, which gets 1 if the routine at 0x02054A10 returns 2 or more, else 0. In the house the player has
+no Pokémon (block 0 +0x9C is 0) and it gives 0; with the routine replaced by one that returns 0, 1, 2, 3 or 6 it gives
+0, 0, 1, 1, 1. That the routine counts the party's Pokémon that are neither eggs nor fainted is the explainer's
+reading (`likely`, not run). Scripts use it before a double battle.
 
 **Commands 20 and 21** (`confirmed` by `script_commands.py`: 20 1 and then 76 25 written after the mother's 73; the
 script 20 starts is her own again, sent at its 73 to a stub that cries 54 and then runs 21, or does not):
