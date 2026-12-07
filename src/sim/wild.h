@@ -50,9 +50,15 @@ struct World {
 	std::vector<std::uint8_t> itemPockets;  // by item: its bag pocket (sim::bag)
 	std::vector<formats::item::Item> items;  // by item: its record (items.md), price and party-use bytes among them
 	std::vector<std::uint8_t> zonePlaces;  // by zone: the place a catch there was met (the header's +0x12, saves.md)
+	std::vector<std::uint8_t> zoneBackgrounds;  // by zone: the battle background (the header's +0x16, bits 7-11)
+	std::array<std::uint8_t, 23> backgroundTerrains{};  // by background: a catch's terrain where the tile has none
 	std::array<std::uint16_t, formats::item::machineCount> machineMoves{};  // by item - formats::item::firstMachine
 };
 [[nodiscard]] Result<World> readWorld(const rom::Image &image);
+
+// The terrain a catch on a tile of `behaviour` in a zone of `background` is met on (saves.md, A caught Pokémon's
+// entry): a few behaviours have their own, the rest the background's. None for a background past the table.
+[[nodiscard]] std::optional<std::uint8_t> terrainOf(const World &world, std::uint8_t behaviour, std::uint8_t background);
 
 enum class Outcome : std::uint8_t { Won = 1, Lost = 2, Ran = 4, Caught = 8 };
 
@@ -71,7 +77,7 @@ struct Catch {
 	std::uint32_t personality = 0;
 	std::uint16_t ball = 0;
 	std::uint8_t place = 0;  // the zone's (World::zonePlaces)
-	std::optional<std::uint8_t> terrain;  // none where the tile's terrain is not known
+	std::optional<std::uint8_t> terrain;  // none where it is not known (terrainOf)
 	std::uint8_t level = 0;
 	bool operator==(const Catch &) const = default;
 };

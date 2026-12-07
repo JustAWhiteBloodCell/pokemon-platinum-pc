@@ -552,6 +552,11 @@ void itemPockets() {
 	}
 	PT_CHECK(w->itemPockets.size() == 468 && w->items.size() == 468);
 	PT_CHECK(w->items[17].price == 300 && w->items[4].price == 200);  // Potion, Poké Ball
+	// Route 201: place 16, background 0; the terrain table as the harness read it (saves.md).
+	PT_CHECK(w->zonePlaces.size() > 342 && w->zonePlaces[342] == 16 && w->zoneBackgrounds[342] == 0);
+	PT_CHECK((std::array<std::uint8_t, 6>{w->backgroundTerrains[0], w->backgroundTerrains[1], w->backgroundTerrains[2],
+	                                      w->backgroundTerrains[3], w->backgroundTerrains[4], w->backgroundTerrains[5]} ==
+	          std::array<std::uint8_t, 6>{0, 7, 9, 2, 4, 6}));
 	const std::pair<std::uint16_t, std::uint8_t> known[] = {{17, 1}, {4, 2}};  // Potion: Medicine, Poké Ball: Poké Balls
 	for (const auto &[item, pocket] : known) {
 		PT_CHECK(w->itemPockets.size() > item && w->itemPockets[item] == pocket);
@@ -563,7 +568,20 @@ void itemPockets() {
 
 }  // namespace
 
+// A catch's terrain (saves.md, A caught Pokémon's entry): the behaviours with their own, water, then the background's.
+void terrains() {
+	wild::World w;
+	w.tiles[0x50] = wild::waterBit;
+	for (std::size_t i = 0; i < w.backgroundTerrains.size(); ++i)
+		w.backgroundTerrains[i] = static_cast<std::uint8_t>(i + 100);
+	PT_CHECK(wild::terrainOf(w, 0x02, 4) == 2 && wild::terrainOf(w, 0x03, 4) == 2 && wild::terrainOf(w, 0x20, 4) == 8);
+	PT_CHECK(wild::terrainOf(w, 0x21, 4) == 1 && wild::terrainOf(w, 0xA8, 4) == 6 && wild::terrainOf(w, 0xA6, 4) == 0x0A);
+	PT_CHECK(wild::terrainOf(w, 0x08, 4) == 5 && wild::terrainOf(w, 0x50, 4) == 7);
+	PT_CHECK(wild::terrainOf(w, 0x00, 4) == 104 && wild::terrainOf(w, 0x05, 22) == 122 && !wild::terrainOf(w, 0x05, 23));
+}
+
 int main() {
+	terrains();
 	tiles();
 	meeting();
 	turnsAndReturn();

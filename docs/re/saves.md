@@ -157,9 +157,14 @@ shows.
 The met location is the low byte of the zone header's u16 at +0x12 ([encounter-tables.md](encounter-tables.md)), the
 place whose name the map shows: `confirmed` by c2, the same catch with zone 342's +0x12 written 0x0311 in RAM before
 the encounter, which met it at 17 in D +0x18 and B +0x1E. The terrain comes from the behaviour of the tile the player
-stood on: 2 for grass (behaviours 2 and 3), `confirmed` for one tile of behaviour 2; for other tiles the explainer
-reads a list of behaviours and a table by the battle's background, not run. The engine gives grass 2 and builds no
-entry where the terrain is not known.
+stood on, the first that matches of: 0x20 gives 8; 0x02 and 0x03 (grass) 2; 0x21 1; 0xA1-0xA3 and 0xA8 6; 0xA4-0xA7
+0x0A; 0x08 5; a water behaviour (bit 0 of the tile attributes, [encounters.md](encounters.md#encounter-tiles)) 7; else
+the u32 at 0x020EC294 + 4 × the zone's battle background (the header's u16 at +0x16, bits 7-11; 23 entries, 0, 7, 9,
+2, 4, 6, …). The list is the explainer's reading (`likely`). `confirmed`: grass gives 2 (c1); with behaviour 0x00
+made an encounter tile in the attribute table and the step taken onto it, a catch on Route 201 (background 0) got
+terrain 0, and with the header's background bits written 4, terrain 4 (t1, t2, `.harness/work/terrain0.py`). Of the
+land encounter behaviours, 0x05, 0x06, 0x0B, 0x24, 0x25, 0x72, 0x77 and 0x7B take the background's
+(`sim::wild::terrainOf`).
 
 | Field | Where | c1 |
 |---|---|---|
@@ -299,8 +304,8 @@ A Pokémon caught in play, in the party or a box, gets the entry the game builds
 entry](#a-caught-pokémons-entry)): its species' name from message bank 412, the player's name and gender, the
 ball, place, terrain and level kept at the catch (`sim::wild::Catch`), the date of `PlayOptions::date` (the
 harness's clock by default), and the battle values after the stats as c1 found them. The catch sets the species'
-caught and seen bits, which are written. Refused: a new game (no file), a battle on, and a catch whose terrain is not
-known. The field menu's Save entry calls it.
+caught and seen bits, which are written. Refused: a new game (no file), a battle on, and a catch in a zone whose background is past
+the table. The field menu's Save entry calls it.
 
 `confirmed` by p1: from the p0 save, `play_test` (with `PT_SAVE` and `PT_SAVE_OUT`) gives a Master Ball, steps into
 the grass, catches a Starly and saves; `tools/harness/save_load.py --party` boots the file, continues, and finds two
@@ -312,8 +317,7 @@ player's clock.
 ## Next
 
 1. A second save of the same game made in the game, to see the halves alternate and the footer's first word grow.
-2. The terrain of tiles other than grass.
-3. Counting play time in play.
+2. Counting play time in play.
 
 ## The reader
 

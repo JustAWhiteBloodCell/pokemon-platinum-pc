@@ -96,6 +96,18 @@ Result<World> readWorld(const rom::Image &image) {
 		return fail("wild: the tile attribute table lies outside the ARM9 code");
 	}
 	std::copy_n(code.begin() + (tileAttributesAddress - arm9.ramAddress), 256, world.tiles.begin());
+	constexpr std::uint32_t terrainTableAddress = 0x020EC294;  // u32 by background (saves.md)
+	const std::size_t terrainAt = terrainTableAddress - arm9.ramAddress;
+	if (terrainTableAddress < arm9.ramAddress || !rom::fits(code, terrainAt, 4 * world.backgroundTerrains.size())) {
+		return fail("wild: the terrain table lies outside the ARM9 code");
+	}
+	for (std::size_t i = 0; i < world.backgroundTerrains.size(); ++i) {
+		const std::uint32_t v = rom::le32(code, terrainAt + 4 * i);
+		if (v > 0xFF) {
+			return fail(std::format("wild: background {}'s terrain {} is past a byte", i, v));
+		}
+		world.backgroundTerrains[i] = static_cast<std::uint8_t>(v);
+	}
 	const fs::Tree tree(image);
 	auto records = tree.archive("fielddata/encountdata/pl_enc_data.narc");
 	if (!records) {
@@ -116,6 +128,7 @@ Result<World> readWorld(const rom::Image &image) {
 	for (const formats::Zone &z : *zones) {
 		world.zoneRecords.push_back(z.encounters);
 		world.zonePlaces.push_back(z.rest[0]);
+		world.zoneBackgrounds.push_back(static_cast<std::uint8_t>((z.rest[4] | z.rest[5] << 8) >> 7 & 31));
 	}
 	world.records.resize(records->size());
 	for (std::size_t i = 0; i < records->size(); ++i) {
@@ -176,6 +189,25 @@ void markDex(DexBits &bits, std::uint16_t species) {
 
 }  // namespace
 
+std::optional<std::uint8_t> terrainOf(const World &world, std::uint8_t behaviour, std::uint8_t background) {
+	switch (behaviour) {
+	case 0x20: return 8;
+	case 0x02: case 0x03: return 2;
+	case 0x21: return 1;
+	case 0xA1: case 0xA2: case 0xA3: case 0xA8: return 6;
+	case 0xA4: case 0xA5: case 0xA6: case 0xA7: return 0x0A;
+	case 0x08: return 5;
+	default: break;
+	}
+	if ((world.tiles[behaviour] & waterBit) != 0) {
+		return 7;
+	}
+	if (background >= world.backgroundTerrains.size()) {
+		return std::nullopt;
+	}
+	return world.backgroundTerrains[background];
+}
+
 Result<bool> arrive(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour, std::uint8_t hour) {
 	if (state.battle) {
 		return fail("wild: the field stepped during a battle");
@@ -224,8 +256,7 @@ Result<bool> arrive(State &state, const World &world, std::uint16_t zone, std::u
 	next.battle = battle::begin(battle::Kind::Wild, *player, *enemy, seed, true);
 	markDex(next.dexSeen, enemy->species);  // the battle's copy goes back to the save at its end (saves.md, Pokédex)
 	next.battlePlace = zone < world.zonePlaces.size() ? world.zonePlaces[zone] : 0;
-	// Grass gives terrain 2 (saves.md, A caught Pokémon's entry); other tiles' is not measured.
-	next.battleTerrain = behaviour == 2 || behaviour == 3 ? std::optional<std::uint8_t>{2} : std::nullopt;
+	next.battleTerrain = terrainOf(world, behaviour, zone < world.zoneBackgrounds.size() ? world.zoneBackgrounds[zone] : 0xFF);
 	next.steps = 0;  // encounters.md, Encounter tiles
 	next.fighting = *fighter;
 	next.participants = static_cast<std::uint8_t>(1u << *fighter);
