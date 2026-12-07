@@ -216,9 +216,9 @@ pointer, `likely`, not run).
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
 Variables and flags, and 20, 21, 44, 49, 52, 75, 76, 77, 78, 79, 94, 95, 96, 97, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 56, 3, 53, 57, 58, 59, 62, 105, 188, 189, 203, 204,
-228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 334, 347, 410, 461, 513, 523, 571, 672, 674 and 685. Run from a fresh state
+228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 334, 347, 410, 461, 513, 523, 566, 571, 672, 674 and 685. Run from a fresh state
 for up to 64 frames, with each movement counted done at once, each sound, fade, count down (3) and healing machine (571) over at once, each battle won at once, A pressed each step (so YES
-at every 62), no Pokémon in the party, no badge, zone 0, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 2,472 end,
+at every 62), no Pokémon in the party, no badge, zone 0 with place 0, the clock at Monday 1 January 2024, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 2,472 end,
 1,197 stop at a command with no meaning yet (206 different commands), 1 at a 56 with no board, 394 at a
 230 whose trainer has no line of that kind (the pass starts the trainers' shared routine with every trainer's number;
 trainers without such a line have scripts of their own, `guess`), 10 at movement actions 74, 71, 70, 67 and 64, 1 at a 94 on object 0xF2, 1 at a 233 whose number names a trainer
@@ -226,7 +226,7 @@ past the archive (event number 3927), and 3 still run. The commands that stop th
 
 | Command | Entries stopped |
 |---|---|
-| 566 | 284 |
+| 34 | 284 |
 | 568 | 33 |
 | 445, 813 | 29 |
 | 48 | 26 |
@@ -234,7 +234,8 @@ past the archive (event number 3927), and 3 still run. The commands that stop th
 | 328 | 22 |
 | 64, 65, 390, 812 | 21 |
 
-Most of the entries 101 held stopped at 674, 828, 679, 210 and 461 in turn, and now end.
+Most of the entries 101 held stopped at 674, 828, 679, 210 and 461 in turn, and now end. The 284 entries 566 held
+now stop at the 34 after it.
 
 `script_test` prints the full list.
 
@@ -440,6 +441,16 @@ the journal's day, a `guess`): kinds 16, 17 and 36-40 add k, kinds 18, 19 and 21
 nothing. The command after a 461 starts at the next even frame (1 frame after a 461 on an odd frame, 2 on an even one).
 In the house state the object is null and 0x0202B758 writes nothing; the run points it at spare memory. When the game
 has the object is not known (O58).
+
+**Command 566** (`confirmed` by `tools/harness/script_story.py`, from the mother's script: `566 v` and a cry, with
+save section 27 changed before 73 starts; the explainer named the routine and the section's layout). Its operand is a
+value v. Group 2 of save section 27, from +0x0C, holds four entries of 0x30 bytes: +0 a kind, +1 a count, +4 the date
+(weekday, day, month, year - 2000), +8 a halfword value and +10 a halfword place. Into an empty group, 566 writes
+entry 0: kind 6, count 0, the date, v and the place (1 in the house's zone, 412). With an entry of kind 6 already there,
+a second 566 changes nothing while its count is under 3; with the count set to 3 the entry is written again, count 0
+and the new v. With kind 5 in entry 0, entry 1 is written. The script goes on in the same frame. The date is the game
+clock's (the explainer's reading, `likely`); the place is the low byte of the zone header's halfword at +0x12 (the
+explainer's reading, `likely`: 1 in zone 412 fits it). What 566 does with all four entries taken was not run (O59).
 
 **Command 210** (`confirmed` by `tools/harness/script_names.py`, as for 209). Its operands are those of 209, the
 second a bag pocket, 0-7, as 128 gives it. It puts entry `pocket` of message bank 396, the pockets' names, into buffer

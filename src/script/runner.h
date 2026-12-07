@@ -84,6 +84,10 @@ struct Input {
 	ItemRoom itemRoom = {};
 	FlagOf flagOf = {};  // asked by 101; empty where no field is, and 101 then fails
 	ItemPocket itemPocket = {};  // asked by 128; empty where no item data is given, and 128 then fails
+	// The game clock's date (weekday, day, month, year - 2000), asked by 566; none where no clock is given.
+	std::optional<std::array<std::uint8_t, 4>> date = {};
+	// The low byte of the zone header's halfword at +0x12, asked by 566; none where no field is given.
+	std::optional<std::uint8_t> place = {};
 };
 
 // What a command leaves its script to do next.

@@ -23,7 +23,7 @@ namespace cmd = formats::command;
 constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 18, setFlag = 30, clearFlag = 31, testFlag = 32,
 						setFlagAt = 35, testFlagAt = 37, add = 38, subtract = 39, setNumber = 40, copy = 41,
 						setValue = 42, showMessage = 44, waitPress = 49, closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, waitFade = 189, countDown = 3,
-						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, removePerson = 101, markSection12 = 674, addJournal = 461, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, hatchedCount = 410,
+						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, removePerson = 101, markSection12 = 674, addJournal = 461, addRecord = 566, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, hatchedCount = 410,
 						zoneNumber = 513, healMachine = 571, playCry = 76, holdPeople = 96, releasePeople = 97, facePlayer = 104,
 						bufferPlayerName = 205, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, getGender = 333, getStartedIndex = 228,
 						callScript = 20, endCalled = 21, getMovement = 685,
@@ -173,6 +173,7 @@ void saveAndLoad() {
 	s.musicPaused = true;
 	s.section12Mark = true;
 	s.journal = {0x10, 0x50013, 0, 0};
+	s.records[1] = script::Record{6, 2, {4, 1, 1, 26}, 5, 1};
 	s.buffers[2] = script::Text::ItemWithArticle;
 	s.bufferValues[2] = 17;
 	auto bytes = script::save(s);
@@ -1202,10 +1203,12 @@ void playersRom() {
 			script::Result<void> r;
 			// Every frame, as if each message came out at once, A were pressed, no one were mid-step and no one
 			// present (685 gives 0), the party had no Pokémon (238 and 410 give 0), the player stood on tile (0, 0)
-			// of zone 0, had no badge, and had an empty bag with room for anything, every item going in pocket 0.
+			// of zone 0, had no badge, and had an empty bag with room for anything, every item going in pocket 0; the clock showed
+			// Monday 1 January 2024 and the zone's place was 0.
 			const script::Input every{true, true, true, [](std::uint16_t) { return std::optional<std::uint16_t>{}; },
 									  kindOf, 0, 0, lineOf, script::pad::a,
-									  std::array<std::uint16_t, 2>{0, 0}, 0, 0, 0, soundOf, cryOf, noItem, room, nobody, firstPocket};
+									  std::array<std::uint16_t, 2>{0, 0}, 0, 0, 0, soundOf, cryOf, noItem, room, nobody, firstPocket,
+									  std::array<std::uint8_t, 4>{1, 1, 1, 24}, 0};
 			for (int frame = 0; frame < 64 && r && !s.contexts.empty(); ++frame) {
 				r = script::step(s, commands, files, every);
 				// No field here: every movement 94 gives ends at once.
@@ -1504,6 +1507,38 @@ void bagTests() {
 		}
 		PT_CHECK(got == want && !s.contexts.empty());
 		PT_CHECK(script::step(s, commands, one(file), {}) && s.contexts.empty());
+	}
+	// 566: the cases tools/harness/script_story.py ran, both 566s in one step.
+	{
+		auto run = [&](std::array<script::Record, 4> before, std::uint16_t second, bool told)
+			-> std::optional<std::array<script::Record, 4>> {
+			Builder f(1);
+			f.entry(0);
+			f.op(addRecord).u16(5).op(addRecord).u16(second).op(cmd::end);
+			const Blob file = f.done();
+			script::ScriptState s;
+			s.records = before;
+			PT_CHECK(script::start(s, one(file), {0, 0, 0}));
+			script::Input in;
+			if (told) {
+				in.date = std::array<std::uint8_t, 4>{6, 4, 1, 26};
+				in.place = 1;
+			}
+			if (!script::step(s, commands, one(file), in)) {
+				return std::nullopt;
+			}
+			PT_CHECK(s.contexts.empty());
+			return s.records;
+		};
+		using Records = std::array<script::Record, 4>;
+		const script::Record five{6, 0, {6, 4, 1, 26}, 5, 1};
+		PT_CHECK((run({}, 2, true) == Records{five, {}, {}, {}}));
+		const script::Record old{6, 3, {1, 1, 1, 20}, 9, 7};
+		PT_CHECK((run({old}, 2, true) == Records{five, {}, {}, {}}));
+		const script::Record other{5, 1, {}, 0, 0};
+		PT_CHECK((run({other}, 2, true) == Records{other, five, {}, {}}));
+		PT_CHECK((!run({other, other, other, other}, 2, true)));
+		PT_CHECK(!run({}, 2, false));
 	}
 	// 674: 135 or 136 (a value) sets the section 12 mark; other values leave it.
 	for (const auto &[v, marks] : {std::pair{135, true}, {136, true}, {0x4010, false}, {134, false}, {137, false}}) {

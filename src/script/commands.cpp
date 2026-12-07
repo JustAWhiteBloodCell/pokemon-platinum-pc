@@ -19,7 +19,7 @@ inline constexpr std::uint16_t showMessage = 44;
 inline constexpr std::uint16_t playCry = 76;
 inline constexpr std::uint16_t waitPress = 49;
 inline constexpr std::uint16_t closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, countDown = 3, changePlayer = 203, applyPlayer = 204,
-						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, removePerson = 101, markSection12 = 674, addJournal = 461, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
+						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, removePerson = 101, markSection12 = 674, addJournal = 461, addRecord = 566, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
 						waitFade = 189;
 inline constexpr std::uint16_t holdPeople = 96;
 inline constexpr std::uint16_t releasePeople = 97;
@@ -726,6 +726,30 @@ Commands Commands::engine() {
 			list.back() = word;
 		}
 		return Flow::Yield;
+	});
+	// 566 (game-scripts.md, Command 566).
+	c.set(id::addRecord, [](Machine &m) -> Result<Flow> {
+		auto v = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+		if (!v) {
+			return std::unexpected(v.error());
+		}
+		if (!m.input().date || !m.input().place) {
+			return fail("566 needs the game clock's date and the zone's place");
+		}
+		constexpr std::uint8_t kind = 6, renewAt = 3;
+		auto &list = m.state().records;
+		auto at = std::ranges::find(list, kind, &Record::kind);
+		if (at != list.end() && at->count < renewAt) {
+			return Flow::Continue;
+		}
+		if (at == list.end()) {
+			at = std::ranges::find(list, std::uint8_t{0}, &Record::kind);
+		}
+		if (at == list.end()) {
+			return fail("566 with no free entry: what the game reuses is not known (O59)");
+		}
+		*at = Record{kind, 0, *m.input().date, *v, *m.input().place};
+		return Flow::Continue;
 	});
 	c.set(id::markSection12, [](Machine &m) -> Result<Flow> {
 		constexpr std::uint16_t first = 135, second = 136;

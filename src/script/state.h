@@ -62,6 +62,17 @@ inline constexpr std::uint8_t boardFrames = 6;
 
 // A screen fade (command 188; game-scripts.md, Command 188): both screens to the colour or back from it, in `steps`
 // equal steps of 2 × `stepFrames` frames. It stays after it is over: the screen keeps the colour after a fade out.
+// An entry of the list 566 writes (game-scripts.md, Command 566).
+struct Record {
+	std::uint8_t kind = 0;  // 0: empty
+	std::uint8_t count = 0;
+	std::array<std::uint8_t, 4> date{};  // weekday, day, month, year - 2000
+	std::uint16_t value = 0;
+	std::uint8_t place = 0;
+
+	bool operator==(const Record &) const = default;
+};
+
 struct Fade {
 	bool in = false;  // from the colour back to the picture; else to the colour
 	bool white = false;  // else black
@@ -239,6 +250,8 @@ struct ScriptState {
 	bool section12Mark = false;
 	// The list 461 writes (game-scripts.md, Command 461): up to four words, kind | parameter << 16, oldest first.
 	std::array<std::uint32_t, 4> journal{};
+	// The list 566 writes (game-scripts.md, Command 566), save section 27's group 2.
+	std::array<Record, 4> records{};
 	// The battle asked for and not yet over: whoever runs battles takes it, and clears it when the battle is over,
 	// with the outcome in `battleResult`.
 	std::optional<BattleRequest> battle;

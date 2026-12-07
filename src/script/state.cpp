@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 28;
+constexpr std::uint32_t kVersion = 29;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -233,6 +233,15 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.section12Mark ? 1 : 0, 1);
 	for (const std::uint32_t w : s.journal) {
 		put(out, w, 4);
+	}
+	for (const Record &e : s.records) {
+		put(out, e.kind, 1);
+		put(out, e.count, 1);
+		for (const std::uint8_t d : e.date) {
+			put(out, d, 1);
+		}
+		put(out, e.value, 2);
+		put(out, e.place, 1);
 	}
 	put(out, checksum(out), 4);
 	return out;
@@ -477,6 +486,15 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	s.section12Mark = mark == 1;
 	for (std::uint32_t &w : s.journal) {
 		w = static_cast<std::uint32_t>(r.get(4));
+	}
+	for (Record &e : s.records) {
+		e.kind = static_cast<std::uint8_t>(r.get(1));
+		e.count = static_cast<std::uint8_t>(r.get(1));
+		for (std::uint8_t &d : e.date) {
+			d = static_cast<std::uint8_t>(r.get(1));
+		}
+		e.value = static_cast<std::uint16_t>(r.get(2));
+		e.place = static_cast<std::uint8_t>(r.get(1));
 	}
 	if (s.soundCycles >= formats::sound::updateCycles) {
 		return fail("the script state's sound clock is past an update");
