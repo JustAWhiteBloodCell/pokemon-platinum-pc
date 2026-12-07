@@ -237,6 +237,8 @@ struct ScriptState {
 	bool musicPaused = false;
 	// Save section 12's byte +0x9D, set by 674 with 135 or 136 (game-scripts.md, Command 674); no reader is known.
 	bool section12Mark = false;
+	// The list 461 writes (game-scripts.md, Command 461): up to four words, kind | parameter << 16, oldest first.
+	std::array<std::uint32_t, 4> journal{};
 	// The battle asked for and not yet over: whoever runs battles takes it, and clears it when the battle is over,
 	// with the outcome in `battleResult`.
 	std::optional<BattleRequest> battle;

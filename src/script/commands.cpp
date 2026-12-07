@@ -1,6 +1,7 @@
 // The meanings the engine knows, in C++ (docs/design/script-runner.md). What each command does, with its evidence, is
 // in docs/re/game-scripts.md.
 
+#include <algorithm>
 #include <array>
 #include <format>
 #include <utility>
@@ -18,7 +19,7 @@ inline constexpr std::uint16_t showMessage = 44;
 inline constexpr std::uint16_t playCry = 76;
 inline constexpr std::uint16_t waitPress = 49;
 inline constexpr std::uint16_t closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, countDown = 3, changePlayer = 203, applyPlayer = 204,
-						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, removePerson = 101, markSection12 = 674, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
+						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, removePerson = 101, markSection12 = 674, addJournal = 461, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
 						waitFade = 189;
 inline constexpr std::uint16_t holdPeople = 96;
 inline constexpr std::uint16_t releasePeople = 97;
@@ -693,6 +694,38 @@ Commands Commands::engine() {
 			m.state().removed.push_back(*who);
 		}
 		return Flow::Continue;
+	});
+	// 461 (game-scripts.md, Command 461): five values, the first two a kind and a parameter.
+	c.set(id::addJournal, [](Machine &m) -> Result<Flow> {
+		std::array<std::uint16_t, 5> v{};
+		for (std::uint16_t &x : v) {
+			auto got = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+			if (!got) {
+				return std::unexpected(got.error());
+			}
+			x = *got;
+		}
+		const std::uint16_t kind = v[0];
+		const bool plain = kind == 16 || kind == 17 || (kind >= 36 && kind <= 40);
+		const bool withParameter = kind == 18 || kind == 19 || (kind >= 21 && kind <= 26);
+		if (!plain && !withParameter) {
+			return Flow::Yield;
+		}
+		const std::uint32_t word = kind | (withParameter ? std::uint32_t{v[1]} << 16 : 0);
+		constexpr std::uint32_t kindBits = 0x3F;
+		auto &list = m.state().journal;
+		const auto used = std::ranges::find_if(list, [](std::uint32_t w) { return (w & kindBits) == 0; });
+		const std::size_t count = static_cast<std::size_t>(used - list.begin());
+		if (count > 0 && list[count - 1] == word) {
+			return Flow::Yield;
+		}
+		if (count < list.size()) {
+			list[count] = word;
+		} else {
+			std::shift_left(list.begin(), list.end(), 1);
+			list.back() = word;
+		}
+		return Flow::Yield;
 	});
 	c.set(id::markSection12, [](Machine &m) -> Result<Flow> {
 		constexpr std::uint16_t first = 135, second = 136;
