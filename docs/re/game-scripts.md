@@ -232,7 +232,7 @@ routine with her code as found or 0x30; what 0xF1 names is not known, and the en
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
 Variables and flags, and 34, 20, 21, 44, 45, 48, 49, 52, 75, 76, 77, 78, 79, 81, 82, 84, 85, 87, 94, 95, 96, 97, 100, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 55, 56, 3, 53, 57, 58, 59, 62, 64, 65, 66, 67, 105, 188, 189, 190, 203, 204,
-228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 281, 302, 327, 328, 333, 334, 347, 354, 390, 391, 392, 393, 394, 410, 411, 438, 439, 445, 461, 505, 513, 523, 566, 568, 571, 645, 672, 674, 685, 702, 754, 787, 812, 813, 814, 824, 825, 826, 827, 300, 301, 397, 398, 399, 400, 557, 360, 361, 362, 363, 364, 345, 346, 643, 600, 601, 705, 706, 109, 180, 181, 161, 337, 207, 222, 293, 150, 220, 98, 99, 80, 408 and 286. Run from a fresh state
+228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 281, 302, 327, 328, 333, 334, 347, 354, 390, 391, 392, 393, 394, 410, 411, 438, 439, 445, 461, 505, 513, 523, 566, 568, 571, 645, 672, 674, 685, 702, 754, 787, 812, 813, 814, 824, 825, 826, 827, 300, 301, 397, 398, 399, 400, 557, 360, 361, 362, 363, 364, 345, 346, 643, 600, 601, 705, 706, 109, 180, 181, 161, 337, 207, 222, 293, 150, 220, 98, 99, 80, 408, 286 and 213. Run from a fresh state
 for up to 64 frames, with each movement counted done at once, each sound, volume fade (84, 85), screen fade, count down (3) and healing machine (571) over at once, each battle won at once (229, 239, 672, 293), each shop closed at once, each starter screen closed at once on the first starter, each start of the field map (161) over at once, each Pokémon given (150) taken at once, each warp (190) made at once, each save (301) ended at once unwritten with a save present (300 gives 3), a door wherever 360 looks, A pressed each step (so YES
 at every 62, and the first option of every choice menu), no Pokémon in the party (none marked for 281), no record of save section 14 in use, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, none of 702's saved counts, the field generator at 0, the clock at 12 o'clock, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 3,134 end,
 521 stop at a command with no meaning yet (191 different commands), 1 at a 56 with no board, 9 at a 109 (no one is present), 394 at a
@@ -746,6 +746,12 @@ ending, raise player 7's count in 87's frame and keep it up for the 120 frames c
 1142, 1143, 1200) name never-ending sequences on player 7; three follow an 81. By the explainer's reading the game
 keeps n in a sound slot (0x0A) for a later command (`likely`; not looked at). The engine plays it as 73 does, on
 player 7 only, and fails without the sounds' lengths.
+
+**Command 213** (`confirmed` by `tools/harness/script_number.py`, from the mother's script: `213 b v` and a cry
+after her 73, the routine that puts a string in a message buffer watched). A byte, the buffer, and a value (a number
+or a variable's). The buffer gets the value's decimal digits, codes 0x121 + digit, with no leading zeros: 0 gives one
+digit and 65535 five. It goes on in the same frame. 213 is in 60 places; the lab's script runs it after 286. The
+engine sets the buffer to `Text::Number` with the value (O86).
 
 **Commands 408 and 286** (`confirmed` by `tools/harness/script_party_dex.py`, from the mother's script with
 Turtwig and Piplup given by 150 first, and a cry of the result plus 1 after her 73, or the result copied to a saved
