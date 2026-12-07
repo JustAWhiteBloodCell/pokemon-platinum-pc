@@ -266,4 +266,37 @@ Blocks freshBlocks(const RomTables &tables, const Clock &clock) {
 	return out;
 }
 
+rom::Result<std::vector<std::uint8_t>> newGameFile(const RomTables &tables, const Clock &clock, const Player &player) {
+	if (player.name.empty() || player.name.size() > 7) {
+		return std::unexpected(Error{"a new game's name takes 1 to 7 characters"});
+	}
+	const Blocks blocks = freshBlocks(tables, clock);
+	std::vector<std::uint8_t> chip(2 * formats::saveHalfSize, 0xFF);
+	for (std::size_t id = 0; id < 2; ++id) {
+		const auto &data = id == 0 ? blocks.block0 : blocks.block1;
+		// Block 1 ends in eight zero bytes before its footer, as in the game's saves.
+		const std::size_t from = formats::saveBlockOffset[id];
+		const std::size_t footer = from + formats::saveBlockSize[id] - formats::saveFooterSize;
+		std::copy(data.begin(), data.end(), chip.begin() + static_cast<std::ptrdiff_t>(from));
+		put32(chip, footer, 0);
+		put32(chip, footer + 4, 1);
+		put32(chip, footer + 8, static_cast<std::uint32_t>(formats::saveBlockSize[id]));
+		put32(chip, footer + 12, formats::saveFooterMagic);
+		put16(chip, footer + 16, static_cast<std::uint16_t>(id));
+		std::fill(chip.begin() + static_cast<std::ptrdiff_t>(from + data.size()), chip.begin() + static_cast<std::ptrdiff_t>(footer), 0);
+		put16(chip, footer + 18, formats::saveCrc16(rom::Bytes(chip).subspan(from, footer - from)));
+	}
+	auto save = formats::readSave(chip);
+	if (!save) {
+		return std::unexpected(save.error());
+	}
+	save->name.fill(0xFFFF);
+	std::copy(player.name.begin(), player.name.end(), save->name.begin());
+	save->gender = player.girl ? 1 : 0;
+	save->zone = startZone;
+	save->x = startX;
+	save->y = startY;
+	return formats::writeSave(chip, *save);
+}
+
 }  // namespace pt::sim::new_game

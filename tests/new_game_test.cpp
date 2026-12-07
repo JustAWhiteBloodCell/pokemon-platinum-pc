@@ -65,11 +65,34 @@ void blocks() {
 	PT_CHECK(out.block1[0x121B4 + 17] == 1);
 }
 
+// The file a new game writes: readSave takes it, with the player, the start and the fresh money.
+void file() {
+	ng::RomTables t;
+	PT_CHECK(!ng::newGameFile(t, {}, {{}, false}));
+	PT_CHECK(!ng::newGameFile(t, {}, {std::vector<std::uint16_t>(8, 0x12B), false}));
+	const auto chip = ng::newGameFile(t, {}, {{0x12B, 0x12C}, true});
+	PT_CHECK(chip && chip->size() == 0x80000);
+	if (!chip) {
+		return;
+	}
+	const auto save = formats::readSave(*chip);
+	PT_CHECK(save.has_value());
+	if (!save) {
+		return;
+	}
+	PT_CHECK(save->name[0] == 0x12B && save->name[1] == 0x12C && save->name[2] == 0xFFFF);
+	PT_CHECK(save->gender == 1);
+	PT_CHECK(save->zone == 415 && save->x == 4 && save->y == 6);
+	PT_CHECK(save->money == 3000);
+	PT_CHECK(save->party.empty());
+}
+
 }  // namespace
 
 int main() {
 	dayCounts();
 	layout();
 	blocks();
+	file();
 	return test::finish("new_game_test");
 }

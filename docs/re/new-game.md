@@ -34,9 +34,18 @@ Sections 27, 28, 30, 31, 33, 34 and 35 end with the save's CRC-16 ([saves.md](sa
 zero bytes after it, stored at data size + 4. Block 1 holds 18 boxes of 30 blank box entries, the box names (text
 bank 18, entries 6–23) at 0x11EE4, 0x28 bytes each, and the wallpapers (box i has i mod 16) at 0x121B4.
 
+## The first step
+
+After the intro the field starts in zone 415, the bedroom, at tile (4, 6): `likely`, as `newgame-jit.dst` (made by
+playing a new game to its first frame in the field) stands there ([saves.md](saves.md)). `pt_play --save FILE
+--new-game NAME` writes a chip image to FILE and starts from it: the fresh blocks with their footers in half 0
+(block 1 ends in eight zero bytes before its footer, as in every save seen), and in half 1 the same with the name,
+the gender and that start written as a save writes them ([saves.md](saves.md#writing)).
+
 ## Not built
 
 Five ranges of block 0 differ from run to run and are drawn from the game's seed (the clock and the frame count at
 the new game): 0x3CF4 (4 bytes), 0x61B4 (0x1B8), 0x7F24 (8), 0x9BFC (12) and 0x9C34 (4). The engine leaves them zero
-([O82](../open-items.md)). Nor is what the intro and the step after it write (name, look, trainer id, the console's
-data, play time) built yet.
+([O82](../open-items.md)). Nor is the intro (Rowan, the naming screen, the choice of look) or what the step after it
+writes but the name, gender and start: the trainer id stays 0, the console's data, the look and the play time are not
+written, and the facing at the start is left as the fresh block has it.

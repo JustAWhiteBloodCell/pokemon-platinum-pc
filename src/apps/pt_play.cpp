@@ -2,12 +2,14 @@
 // step is the Lua rules of scripts/field/, reloaded when a file changes; the zone is drawn around the player through
 // the field camera, which follows them; warps change zones.
 //
-// usage: pt_play [--rom ROM] [--save FILE] [--zone N] [--at X,Z] [--look N] [--rules FOLDER] [--api vulkan|opengl] [--mode accurate|enhanced]
+// usage: pt_play [--rom ROM] [--save FILE [--new-game NAME[,girl]]] [--zone N] [--at X,Z] [--look N] [--rules FOLDER] [--api vulkan|opengl] [--mode accurate|enhanced]
 //                [--speed N] [--steps N] [--tour] [--picture OUT.ppm [--talk] [--facing up|down|left|right] [--message B,M,P [--buffer N=C,C...]]] [--bench SECONDS [--frame N] [--scale N] [--pace N] [--load-now]]
 //                [--software] [--hp-drain game|fast] [--hp-drain-ms N] [--mute]
 //   --rom       the player's ROM; PT_ROM by default
 //   --save      a battery save (the chip's bytes, or DeSmuME's .dsv): start where it does, with its flags and
 //               variables, which place the zones' people; --zone and --at then do not apply
+//   --new-game  writes a new game's save (docs/re/new-game.md) to --save's FILE, which must not exist, and starts it
+//               in the bedroom; NAME is the player's, capitals A-Z, the boy's unless ",girl" follows
 //   --zone      where to start, a zone of the zone table; 3 by default
 //   --at        the tile to start on, from the zone's grid's top-left; the zone's first warp by default
 //   --rules     the field's rules; scripts/field by default
@@ -59,6 +61,7 @@
 #include "input/field_input.h"
 #include "platform/pacing.h"
 #include "platform/window.h"
+#include "sim/new_game.h"
 #include "user/directories.h"
 
 using namespace pt;
@@ -125,6 +128,7 @@ int main(int argc, char **argv) {
 	options.zone = 3;
 	std::string romPath = std::getenv("PT_ROM") != nullptr ? std::getenv("PT_ROM") : "";
 	std::string picture, savePath;
+	std::optional<sim::new_game::Player> newGame;
 	std::optional<std::array<std::uint16_t, 3>> messageAsked;  // bank, message, page
 	apps::MessageBuffers buffers;
 	bool software = false, touring = false, loadNow = false, talk = false, mute = false;
@@ -163,6 +167,17 @@ int main(int argc, char **argv) {
 			romPath = value;
 		} else if (arg == "--save") {
 			savePath = value;
+		} else if (arg == "--new-game") {
+			const std::size_t comma = value.find(',');
+			const std::string name = value.substr(0, comma);
+			newGame.emplace();
+			newGame->girl = comma != std::string::npos && value.substr(comma + 1) == "girl";
+			for (const char c : name) {
+				if (c < 'A' || c > 'Z') {
+					return fail("--new-game: the name takes capitals A-Z");
+				}
+				newGame->name.push_back(static_cast<std::uint16_t>(0x12B + (c - 'A')));  // text.md, Characters
+			}
 		} else if (arg == "--zone") {
 			options.zone = static_cast<std::uint16_t>(std::strtoul(value.c_str(), nullptr, 10));
 		} else if (arg == "--at") {
@@ -276,6 +291,19 @@ int main(int argc, char **argv) {
 			}
 		}
 		return writePpm(picture, box) ? 0 : fail("cannot write " + picture);
+	}
+	if (newGame) {
+		if (savePath.empty() || std::filesystem::exists(savePath)) {
+			return fail("--new-game writes to --save FILE, a file that does not exist yet");
+		}
+		auto tables = sim::new_game::readRomTables(tree);
+		auto chip = tables ? sim::new_game::newGameFile(*tables, {}, *newGame) : std::unexpected(tables.error());
+		if (!chip) {
+			return fail("new game: " + chip.error().message);
+		}
+		if (auto written = writeAtomically(savePath, *chip); !written) {
+			return fail(written.error().message);
+		}
 	}
 	if (!savePath.empty()) {
 		std::ifstream file(savePath, std::ios::binary);

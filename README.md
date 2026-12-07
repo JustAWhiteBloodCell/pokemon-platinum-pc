@@ -37,7 +37,7 @@ Pictures of our engine (not an emulator) drawing your ROM:
 | 🟡 | Encounters | The grass rule matches 600 of the game's trials; 24 of 24 recorded walks into grass reach the same battle and first turn in play. The field's other draws and the battle seed are the game's only when pinned (O39, O43) ([encounters](docs/re/encounters.md)) |
 | 🟡 | Sound | Sequences play offline (`pt_listen`); in play, the zone's music, battle music and victories, jingles that hold the music, and the sounds of menus, bumps and scripts, at 1x whatever the speed; no cries yet ([play audio](docs/design/play-audio.md)) |
 | 🟡 | Menus | The YES/NO menu, signboards, the field menu, the party screen, the bag's screen and the mart's screen drawn as the game draws them, in play and by `pt_menu`; the bag's pockets, cursor and sounds as the game's; in battle the same screen throws balls; no other item can be used; marts buy and sell in play; SAVE writes the battery save through the game's save script, its window drawn as the game's ([field menus](docs/design/field-menus.md), [bag](docs/design/pocket-screen.md), [mart](docs/design/shop-screen.md)) |
-| 🟡 | Title and new game | The title's top screen and the main menu's CONTINUE and NEW GAME drawn as the game draws them, PRESS START blinking and the cursor's frame pulsing at the game's pace (`pt_title`); a new game's fresh save blocks built byte for byte as the game builds them (`pt_new_game`), but for its random parts; not in play yet, no intro, and no bottom screen, music or Wi-Fi rows ([title screen](docs/design/title-screen.md)) |
+| 🟡 | Title and new game | The title's top screen and the main menu's CONTINUE and NEW GAME drawn as the game draws them, PRESS START blinking and the cursor's frame pulsing at the game's pace (`pt_title`); a new game's fresh save blocks built byte for byte as the game builds them (`pt_new_game`), but for its random parts, and `pt_play --save FILE --new-game NAME` starts a new game in the bedroom from them; the title is not in play yet, no intro, and no bottom screen, music or Wi-Fi rows ([title screen](docs/design/title-screen.md)) |
 | ❌ | Not started | Menus behind the field menu's other entries (Pokédex, trainer card, options), the intro (the professor and naming), surfing and other field moves |
 
 ## Develop
@@ -87,7 +87,8 @@ flatpak run --filesystem=$PWD --filesystem=/path/to/your.nds:ro --device=dri --s
 
 Play: walk the player around your ROM's overworld and talk to people (docs/design/play.md). Your controls as in
 `pt_view`, Confirm talks; warps change zones. `--save FILE` continues from your battery save (the 512 KB chip image, or a
-DeSmuME `.dsv`; add `--filesystem=FILE:ro` to the command); otherwise `--zone N` and `--at X,Z` choose where to start:
+DeSmuME `.dsv`; add `--filesystem=FILE:ro` to the command); `--save NEW.sav --new-game NAME` (capitals, `,girl` for the
+girl) writes a new game's save there and starts it in the bedroom; otherwise `--zone N` and `--at X,Z` choose where to start:
 
 ```bash
 flatpak run --filesystem=$PWD --filesystem=/path/to/your.nds:ro --device=dri --socket=wayland --socket=fallback-x11 --share=ipc --command=build/bench/pt_play org.freedesktop.Sdk//26.08 --rom /path/to/your.nds

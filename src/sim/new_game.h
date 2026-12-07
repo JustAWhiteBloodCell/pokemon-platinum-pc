@@ -42,6 +42,22 @@ struct Blocks {
 };
 [[nodiscard]] Blocks freshBlocks(const RomTables &tables, const Clock &clock);
 
+// The player the intro would make: name in the game's character codes (at most 7), and gender.
+struct Player {
+	std::vector<std::uint16_t> name;
+	bool girl = false;
+};
+
+// Where the field starts after the intro (new-game.md, The first step): zone 415, the bedroom, tile (4, 6).
+inline constexpr std::uint32_t startZone = 415;
+inline constexpr std::uint16_t startX = 4, startY = 6;
+
+// A chip image (0x80000 bytes) a new game would leave: the fresh blocks with their footers in half 0, and in half 1
+// the same with `player`, the start zone and tile written as formats::writeSave writes a save. What the intro and the
+// step after it draw at random (the trainer id among them) is not built: new-game.md, Not built.
+[[nodiscard]] rom::Result<std::vector<std::uint8_t>> newGameFile(const RomTables &tables, const Clock &clock,
+																	 const Player &player);
+
 // The offsets of block 0 that freshBlocks leaves zero where the game writes values drawn from the seed.
 [[nodiscard]] std::vector<std::pair<std::uint32_t, std::uint32_t>> seededRanges();
 
