@@ -417,7 +417,7 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 		const auto hidden = get(bytes, at, 1);
 		const auto grounded = get(bytes, at, 1);
 		const auto paused = get(bytes, at, 1);
-		if (pf > 3 || pl > 1 || pm > 4 || pc > kMostCycle || hidden > 1 || grounded > 1 || paused > 1) {
+		if (pf > 3 || pl > 1 || (pm > 4 && pm != 6) || pc > kMostCycle || hidden > 1 || grounded > 1 || paused > 1) {
 			return fail("the field state has a person out of range");
 		}
 		p.facing = static_cast<Facing>(pf);
@@ -555,6 +555,10 @@ std::array<std::int32_t, 3> position(const FieldState &s) {
 }
 
 std::array<std::int32_t, 3> position(const Person &p) {
+	if (p.motion == Motion::Push && p.length > 0) {
+		// A pushed boulder slides 1/16 tile every 2 frames (field-movement.md, Strength).
+		return drawnAt(p.x, p.z, p.y, p.facing, Motion::Walk, static_cast<std::uint16_t>((p.frame + 1) / 2), 16);
+	}
 	return drawnAt(p.x, p.z, p.y, p.facing, p.motion, p.frame, p.length);
 }
 
@@ -1729,7 +1733,7 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &given,
 			return fail("the rules push a boulder where there is none");
 		}
 		b->facing = next.facing;
-		b->motion = Motion::Walk;
+		b->motion = Motion::Push;
 		b->frame = 0;
 		b->length = boulderFrames;
 		next.push = Push{b->index, 0};

@@ -1200,6 +1200,52 @@ void fieldMoveStart(const rom::Image &image, apps::PlayOptions options) {
 	PT_CHECK(!starts(0, true));
 }
 
+// Strength in play (field-movement.md, Strength): the boulder's own script, talked to with a member that knows
+// Strength, sets flag 0x962, and holding down then pushes the boulder a tile.
+void strengthPush(const rom::Image &image, apps::PlayOptions options) {
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 245;
+	options.at = std::array<std::int32_t, 2>{41, 33};
+	options.facing = sim::Facing::Down;
+	options.scripts = {};
+	options.badges = 0xFF;
+	sim::battle::Battler member;
+	member.species = 387;
+	member.level = 30;
+	member.hp = member.maxHp = 80;
+	member.moves = {33, 70, 0, 0};
+	options.party = {member};
+	auto made = apps::Game::create(image, options);
+	PT_CHECK(made.has_value());
+	if (!made) {
+		return;
+	}
+	apps::Game &g = **made;
+	const auto first = std::ranges::find_if(g.state().people, [](const sim::Person &p) {
+		return p.look == sim::boulderLook && p.x == 41 && p.z == 34;
+	});
+	PT_CHECK(first != g.state().people.end());
+	if (first == g.state().people.end()) {
+		return;
+	}
+	const std::uint16_t index = first->index;
+	const auto boulder = [&] {
+		return std::ranges::find_if(g.state().people, [&](const sim::Person &p) { return p.index == index; });
+	};
+	PT_CHECK(g.step({}, true).has_value());
+	PT_CHECK(!g.scripts().contexts.empty());
+	for (int k = 0; k < 2000 && !g.scripts().contexts.empty(); ++k) {
+		PT_CHECK(g.step({}, k % 8 == 0).has_value());
+	}
+	PT_CHECK(g.scripts().contexts.empty() && g.scriptError().empty());
+	PT_CHECK(script::flag(g.scripts(), sim::strengthFlag).value_or(false));
+	int frames = 0;
+	for (; frames < 200 && boulder()->z == 34; ++frames) {
+		PT_CHECK(g.step({0, 1}).has_value());
+	}
+	PT_CHECK(boulder()->z == 35 && frames < 60);
+}
+
 void mart(const rom::Image &image, apps::PlayOptions options) {
 	options.scripts.shop = script::Shop{false, 8};
 	options.money = 1000;
@@ -1507,6 +1553,7 @@ void playersRom() {
 	playersSaveCatch(*image, options);
 	talking(*image, options);
 	fieldMoveStart(*image, options);
+	strengthPush(*image, options);
 	mart(*image, options);
 	saveScript(*image, options);
 	starterPick(*image, options);

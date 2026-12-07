@@ -110,7 +110,8 @@ In the engine: the rules (`scripts/field/step.lua`) get, for each tile beside th
 there (`beside0`-`beside3`: 1 a person, 2 a boulder of look 84 with no one past it) and flag 0x962 (`strength`). A
 person blocks as a bump; a boulder with Strength and an open tile past it (bit 15 clear) starts `Motion::Push`
 (`FRAMES.push`, 34 frames), and the field slides the boulder (`FieldState::push`) onto the next tile `boulderFrames`
-(31) frames in. A step into another zone sets `FieldState::arrived`, on which `FieldWorld::place` clears flag 0x962;
+(31) frames in; while it slides, the boulder's `Motion::Push` makes `sim::position` draw it 1/16 tile further every 2
+frames. In play, talking to the boulder runs its script 10002, which sets the flag (`play_test`, zone 245). A step into another zone sets `FieldState::arrived`, on which `FieldWorld::place` clears flag 0x962;
 190's warp clears it too. A pushed boulder is kept in the field state, saved with it, and placed anew from the events
 on entering its zone.
 

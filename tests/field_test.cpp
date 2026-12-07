@@ -1101,12 +1101,24 @@ void strength() {
 	PT_CHECK(r.state.motion == Motion::Push && r.state.push == (sim::Push{50, 0}));
 	PT_CHECK(sim::load(sim::save(r.state)) == r.state);
 	int frames = 1, movedAt = 0;
+	constexpr std::int32_t tile = sim::FieldWorld::tileUnits;
+	std::vector<std::int32_t> drawn{sim::position(r.state.people.back())[0]};
 	while (r.state.motion != Motion::Stand && frames < 100) {
 		r.step(right);
 		++frames;
 		movedAt = movedAt == 0 && r.state.people.back().x == 22 ? frames - 1 : movedAt;
+		drawn.push_back(sim::position(r.state.people.back())[0]);
+		if (frames == 10) {
+			PT_CHECK(sim::load(sim::save(r.state)) == r.state);
+		}
 	}
 	PT_CHECK(frames == 34 && movedAt == 31 && r.state.x == 20 && !r.state.push);
+	// The boulder's drawn place: 1/16 tile every 2 frames, from 21's centre to 22's.
+	bool slides = drawn.size() == 34 && drawn.front() == 21 * tile + tile / 2 && drawn.back() == 22 * tile + tile / 2;
+	for (std::size_t f = 1; slides && f < 32; ++f) {
+		slides = drawn[f] == 21 * tile + tile / 2 + static_cast<std::int32_t>(tile * ((f + 1) / 2) / 16);
+	}
+	PT_CHECK(slides);
 	PT_CHECK(r.hold(right) == 16 && r.state.x == 21);  // the player walks after it
 	// Someone past the boulder: no push.
 	sim::Person other;
