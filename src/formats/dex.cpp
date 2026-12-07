@@ -1,0 +1,90 @@
+#include "formats/dex.h"
+
+#include <algorithm>
+#include <format>
+
+#include "rom/bytes.h"
+
+namespace pt::formats::dex {
+namespace {
+
+std::unexpected<rom::Error> fail(std::string what) { return std::unexpected(rom::Error{"dex: " + std::move(what)}); }
+
+// A list of species words: each 1-493 and once.
+Result<Species> speciesList(Bytes data, std::string_view what) {
+	if (data.size() % 2 != 0) {
+		return fail(std::format("{} has an odd size", what));
+	}
+	Species out;
+	std::vector<bool> listed(speciesCount + 1, false);
+	for (std::size_t at = 0; at < data.size(); at += 2) {
+		const std::uint16_t s = rom::le16(data, at);
+		if (s == 0 || s > speciesCount || listed[s]) {
+			return fail(std::format("{} lists species {} out of range or twice", what, s));
+		}
+		listed[s] = true;
+		out.push_back(s);
+	}
+	return out;
+}
+
+}  // namespace
+
+Result<Lists> readLists(std::span<const Bytes> m) {
+	if (m.size() != listMembers) {
+		return fail(std::format("{} list members, not {}", m.size(), listMembers));
+	}
+	constexpr std::size_t bySpecies = speciesCount + 1;
+	for (std::size_t i = 0; i < 2; ++i) {
+		if (m[i].size() != 4 * bySpecies) {
+			return fail(std::format("member {} is not a u32 a species", i));
+		}
+	}
+	if (m[2].size() != bySpecies) {
+		return fail("member 2 is not a byte a species");
+	}
+	Lists l;
+	for (std::size_t s = 0; s < bySpecies; ++s) {
+		l.height.push_back(rom::le32(m[0], 4 * s));
+		l.weight.push_back(rom::le32(m[1], 4 * s));
+		if (m[2][s] >= shapeCount) {
+			return fail(std::format("species {} has shape {}", s, m[2][s]));
+		}
+		l.shape.push_back(m[2][s]);
+	}
+	const auto list = [&](std::size_t i, Species &into) -> Result<void> {
+		auto r = speciesList(m[i], std::format("member {}", i));
+		if (!r) {
+			return std::unexpected(r.error());
+		}
+		into = std::move(*r);
+		return {};
+	};
+	const std::array<std::pair<std::size_t, Species *>, 7> named{
+		{{11, &l.national}, {12, &l.regional}, {13, &l.byName}, {14, &l.heaviest}, {15, &l.lightest}, {16, &l.tallest},
+		 {17, &l.shortest}}};
+	for (const auto &[i, into] : named) {
+		if (auto r = list(i, *into); !r) {
+			return std::unexpected(r.error());
+		}
+	}
+	std::size_t i = 18;
+	for (const std::span<Species> groups :
+		 std::array{std::span<Species>(l.initials), std::span<Species>(l.types), std::span<Species>(l.shapes)}) {
+		for (Species &g : groups) {
+			if (auto r = list(i++, g); !r) {
+				return std::unexpected(r.error());
+			}
+		}
+	}
+	return l;
+}
+
+Result<Species> readRegionalOrder(Bytes data) {
+	if (data.size() < 4) {
+		return fail("the regional order is shorter than two words");
+	}
+	return speciesList(data.subspan(2), "the regional order");
+}
+
+}  // namespace pt::formats::dex

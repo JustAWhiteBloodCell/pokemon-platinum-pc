@@ -83,6 +83,12 @@ add_test(NAME encounters COMMAND encounters_test)
 add_executable(species_test tests/species_test.cpp)
 target_link_libraries(species_test PRIVATE pt_species pt_fs)
 add_test(NAME species COMMAND species_test)
+# The Pokédex's lists (docs/re/pokedex.md).
+add_library(pt_dex STATIC src/formats/dex.cpp)
+target_link_libraries(pt_dex PUBLIC pt_rom)
+add_executable(dex_test tests/dex_test.cpp)
+target_link_libraries(dex_test PRIVATE pt_dex pt_fs)
+add_test(NAME dex COMMAND dex_test)
 # Zone events and the game's scripts (docs/re/events.md, game-scripts.md).
 add_library(pt_events STATIC src/formats/event.cpp src/formats/gamescript.cpp)
 target_link_libraries(pt_events PUBLIC pt_rom)
