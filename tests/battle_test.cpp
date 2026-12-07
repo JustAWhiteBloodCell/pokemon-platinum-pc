@@ -595,7 +595,8 @@ void saveAndLoad() {
 // then one "turn" line per turn the game played: the generator and both battlers after it, and who moved first (2: the
 // player ran away). ACTION is "move" (slot 0), "run", "turn1" (a switch to the "member" line's Pokémon on the first turn,
 // then slot 0), "faint" (slot 0, and the member sent in after the player's faints, before the next turn's line) or
-// "enemy" (slot 0, and the trainer's member sent in after its first faints).
+// "enemy" (slot 0, and the trainer's member sent in after its first faints: the "member" line's, or with "reserve"
+// lines, the one nextMember picks of those).
 struct Recorded {
 	std::string name;
 	BattleState start;
@@ -603,6 +604,12 @@ struct Recorded {
 	bool run = false;
 	std::string action;
 	std::optional<Battler> member;
+	struct Reserve {
+		std::uint16_t species;
+		std::array<std::uint16_t, 4> moves;
+		std::uint32_t personality;
+	};
+	std::vector<Reserve> reserves;
 	struct After {
 		std::uint32_t rng;
 		std::array<Battler, 2> battlers;
@@ -662,6 +669,14 @@ std::vector<Recorded> readTurns(const char *path) {
 			Battler m;
 			PT_CHECK(readBattler(in, m));
 			out.back().member = m;
+		} else if (word == "reserve" && !out.empty()) {
+			unsigned species = 0, personality = 0;
+			std::array<unsigned, 4> moves{};
+			in >> species >> moves[0] >> moves[1] >> moves[2] >> moves[3] >> personality;
+			out.back().reserves.push_back({std::uint16_t(species),
+			                               {std::uint16_t(moves[0]), std::uint16_t(moves[1]), std::uint16_t(moves[2]),
+			                                std::uint16_t(moves[3])},
+			                               personality});
 		} else if (word == "battler" && !out.empty()) {
 			int i = 0;
 			in >> i;
@@ -703,7 +718,21 @@ void gamesTurns() {
 			faints += t && s.over && !s.ran;
 			if (t && r.action == "enemy" && r.member && !enemySent && s.over && s.battlers[1].hp == 0 && s.battlers[0].hp > 0) {
 				enemySent = true;
-				PT_CHECK(sendIn(s, *r.member, 1).has_value());
+				// Each reserve: the member's copy with its species, types and moves (battle_turns.py). The ability stays
+				// the copied entry's, as the game's battler shows.
+				std::vector<Battler> reserves;
+				for (const Recorded::Reserve &v : r.reserves) {
+					Battler b = *r.member;
+					b.species = v.species;
+					b.types = d->species[v.species].types;
+					b.moves = v.moves;
+					reserves.push_back(b);
+				}
+				if (reserves.empty())
+					reserves.push_back(*r.member);
+				auto pick = nextMember(reserves, s.battlers[1], s.battlers[0], *d);
+				PT_CHECK(pick.has_value());
+				PT_CHECK(sendIn(s, reserves[pick.value_or(0)], 1).has_value());
 				++sentIn;
 			}
 			if (t && r.action == "faint" && r.member && s.over && s.battlers[0].hp == 0 && s.battlers[1].hp > 0) {
@@ -887,8 +916,109 @@ void gamesTrainers() {
 	std::printf("battle_test: the game's trainers: %d recorded, %d built the same, %d refused\n", built, same, refused);
 }
 
+// The trainer's next Pokémon (battle.md, The trainer's next Pokémon), with types numbered as the ROM's: 0 normal,
+// 10 fire, 11 water, 12 grass.
+void nextMembers() {
+	Data d = data();
+	d.types.rows.insert(d.types.rows.end(), {{10, 12, 20}, {12, 12, 5}, {11, 12, 5}, {12, 11, 20}, {10, 11, 5}});
+	d.moves[111] = mv(0, 2, 0, 10, 100);  // a fire status move
+	const auto member = [](std::uint8_t type, std::uint16_t move, std::uint16_t hp = 20) {
+		Battler b;
+		b.types = {type, type};
+		b.moves = {move, 0, 0, 0};
+		b.level = 50;
+		b.attack = b.spAttack = b.defence = b.spDefence = 20;
+		b.hp = b.maxHp = hp;
+		return b;
+	};
+	Battler grass;
+	grass.types = {12, 12};
+	grass.defence = grass.spDefence = 20;
+	Battler mixed = grass;
+	mixed.types = {12, 11};
+	Battler out = member(0, 10, 0);  // the fainted one, whose stats and types the estimate uses
+	using V = std::vector<Battler>;
+	// Phase 1: the fire member, scoring 160, has Ember, super effective.
+	PT_CHECK(nextMember(V{member(0, 33), member(10, 52)}, out, grass, d) == 1u);
+	// A status move counts by its type.
+	PT_CHECK(nextMember(V{member(0, 33), member(10, 111)}, out, grass, d) == 1u);
+	// Struck out with no super-effective move: phase 2, the most damage by the fainted one's stats, the earlier on a
+	// tie.
+	PT_CHECK(nextMember(V{member(10, 33), member(0, 10)}, out, grass, d) == 1u);
+	PT_CHECK(nextMember(V{member(10, 10), member(0, 10)}, out, grass, d) == 0u);
+	// ×2 then ×0.5 is not super effective; damage then picks Scratch, with the fainted one's same-type bonus, over
+	// Ember's 40 × 1.
+	PT_CHECK(nextMember(V{member(0, 10), member(10, 52)}, out, mixed, d) == 0u);
+	// Fainted members are passed over; with no damaging move, the first that can fight.
+	PT_CHECK(nextMember(V{member(10, 52, 0), member(0, 43), member(0, 45)}, out, grass, d) == 1u);
+	PT_CHECK(!nextMember(V{member(0, 10, 0)}, out, grass, d));
+	PT_CHECK(!nextMember(V{member(0, 500)}, out, grass, d));
+}
+
+// With PT_ROM: the cases of tools/harness/battle_next.py, whose answers the game gave. Only the reserves' types and
+// moves count: the estimate takes the rest from the fainted battler.
+void gamesNextMembers() {
+	const char *rom = std::getenv("PT_ROM");
+	if (rom == nullptr)
+		return;
+	auto image = rom::Image::load(rom);
+	auto d = image ? readData(*image) : Result<Data>(std::unexpected(image.error()));
+	PT_CHECK(d.has_value());
+	if (!d)
+		return;
+	struct Case {
+		std::vector<std::pair<std::uint16_t, std::array<std::uint16_t, 4>>> reserves;
+		std::array<std::uint8_t, 2> opponent;
+		std::uint16_t sent;
+	};
+	const std::array<std::uint8_t, 2> grass{12, 12}, ground{4, 4}, grassWater{12, 11};
+	const Case cases[] = {
+		{{{1, {10, 43}}, {4, {10, 43}}}, grass, 1},   {{{4, {10, 43}}, {1, {10, 43}}}, grass, 4},
+		{{{1, {10, 43}}, {4, {52, 43}}}, grass, 4},   {{{4, {52, 43}}, {1, {10, 43}}}, grass, 4},
+		{{{1, {52, 43}}, {4, {52, 43}}}, grass, 4},   {{{1, {52, 43}}, {4, {10, 43}}}, grass, 1},
+		{{{1, {33}}, {4, {34}}}, grass, 4},           {{{1, {34}}, {4, {33}}}, grass, 1},
+		{{{1, {43, 45}}, {4, {39}}}, grass, 1},       {{{1, {10, 43}}, {4, {33}}, {7, {34}}}, grass, 7},
+		{{{19, {55}}, {170, {55}}}, ground, 19},      {{{170, {55}}, {19, {55}}}, ground, 170},
+		{{{19, {33}}, {4, {241}}}, grass, 4},         {{{19, {34}}, {1, {52}}}, grassWater, 19},
+		{{{19, {33}}, {1, {1}}}, grass, 1},           {{{1, {1}}, {19, {33}}}, grass, 1},
+	};
+	std::size_t same = 0;
+	for (const Case &c : cases) {
+		std::vector<Battler> party;
+		for (const auto &[species, moves] : c.reserves) {
+			Battler b;
+			b.species = species;
+			b.types = d->species[species].types;
+			b.moves = moves;
+			b.hp = b.maxHp = 19;
+			party.push_back(b);
+		}
+		// The fainted Chimchar and the player's Turtwig as the battle's first turn left them: Turtwig's defence one
+		// stage down from Leer (battle.md, The trainer's next Pokémon).
+		Battler fainted;
+		fainted.types = {10, 10};
+		fainted.level = 2;
+		fainted.attack = 9;
+		fainted.spAttack = 10;
+		Battler opponent;
+		opponent.types = c.opponent;
+		opponent.defence = 11;
+		opponent.spDefence = 11;
+		opponent.stages[Defence] = 5;
+		auto pick = nextMember(party, fainted, opponent, *d);
+		const bool ok = pick && party[*pick].species == c.sent;
+		same += ok;
+		if (!ok)
+			std::printf("battle_test: next Pokémon: %u expected, %u picked\n", c.sent, pick ? party[*pick].species : 0u);
+	}
+	PT_CHECK(same == std::size(cases));
+	std::printf("battle_test: the trainer's next Pokémon: %zu of %zu as the game picked\n", same, std::size(cases));
+}
+
 int main() {
 	generator();
+	nextMembers();
+	gamesNextMembers();
 	damageAndStages();
 	choices();
 	turns();

@@ -414,8 +414,52 @@ those turns without the generator.
 
 A trainer's Pokémon that faints with one more in the party is followed by it with no prompt in `battle-jit.dst`, and
 the same draws: one pair as it comes in, then the next choice (`confirmed`, 6 cases, trainer-next0 to trainer-next5,
-31 turns). The experience for the fainted one is given at once: a level-up showed before the next came in. Which of
-several comes next, and when the game asks "will you switch?", are open (Not known, below).
+31 turns). The experience for the fainted one is given at once: a level-up showed before the next came in. When the
+game asks "will you switch?" is open (Not known, below). Which of several comes next: the next section.
+
+## The trainer's next Pokémon
+
+When a trainer's Pokémon faints in a single battle and two or more members can still fight, the game picks one in two
+phases. The explainer read the rule (overlay 16, 0x0225BA88); the cases below confirm it. No draw from the battle
+generator is made between the faint and the send-in.
+- **Phase 1, the type score.** Each member that can fight gets a score: 40 × each chart factor of its first type
+  against the opponent's types, ÷ 10 at each step, plus the same for its second type. A single-typed member counts its
+  type twice. A single-typed opponent's type counts once. The member with the highest score, the earlier on a tie, is
+  sent in if one of its moves is super effective against the opponent. Otherwise it is struck out, and the next highest
+  is tried.
+- **What counts as super effective:** the move's type against the opponent's types, the factors multiplied. A status
+  move counts by its type. A move that is ×2 against one type and ×0.5 against the other does not count.
+- **Phase 2, the damage.** When every member is struck out, each member's best move is scored by a damage estimate,
+  and the highest comes in, the earlier on a tie. If every score is 0, the first in order that can fight comes in.
+  The estimate takes only the moves from the member. The rest comes from the fainted Pokémon, still in its battler
+  slot: its level, Attack or Special Attack with its stage, and its types for the same-type bonus. Against it stand the
+  opponent's Defence or Special Defence with its stage, and its types. The steps, each with integer division:
+  stat × power × (level × 2 / 5 + 2), then ÷ the defence, ÷ 50, + 2, then × 15 / 10 for the same type, then each
+  chart factor ÷ 10. There is no random factor and no critical hit. A status move scores 0, and a move of power 1 is
+  skipped. Weather, screens, Flash Fire, Adaptability, Normalize, Levitate and held items change it in the
+  explainer's reading (`likely`); the engine refuses those.
+
+Evidence (`confirmed`): `tools/harness/battle_next.py` runs 16 cases from `ai-trainer-interp.dst`, all as the rule
+says. The trainer's party is edited to copies of its first member with other species and moves. The first member is
+put at 1 HP, and the player's Turtwig (grass) knocks it out:
+- Charmander with Ember beat Bulbasaur in either order. Bulbasaur beat Charmander when neither had a super-effective
+  move.
+- Mega Punch from Squirtle beat Tackle and Scratch.
+- With the player's types written to ground, Rattata beat Chinchou on a tie of 80 when Rattata came first, and
+  Chinchou beat Rattata when Chinchou came first.
+- Sunny Day made Charmander count.
+- Against grass and water, Ember did not make Bulbasaur count: Rattata's Body Slam won.
+- Pound from Bulbasaur beat Tackle from Rattata in either order. In that battle the Chimchar had used Leer on turn 1,
+  so the Turtwig's Defence stood at stage 5. The game's estimate, read where it returns, was 4 for Pound and 3 for
+  Tackle, as the steps above give (scratch script, not kept). Without the stage, both would be 3.
+`battle_test` checks `battle::nextMember` on the same 16 cases with the ROM's data, and all 16 agree.
+Six cases with three reserves were recorded as `tools/harness/battle_turns.py` records turns: two where damage picks
+Squirtle, two where the type score picks Pidgey (Charmander, Rattata, Pidgey), and two where it picks the first of two
+Pidgeys. `battle::nextMember` picks the same member in all six. The two Squirtle cases, trainer-pick-damage0 and 1,
+are in `battle_turns.py` and match turn by turn. After Pidgey comes in, the game draws twice more before the
+trainer's next choice (LR 0x02223CA7, then 0x02223BC1), and the engine does not. So those four are left out of the
+recorded cases until that check is known (Not known, below), and `sim::wild::choose` still refuses a trainer with two
+or more left.
 
 ## Prize money
 
@@ -471,14 +515,15 @@ choice after the AI has drawn, turn order, damage with stages and critical hits,
 Anything not measured is refused with an error that names it: other move effects, a speed tie, a speed stage, an
 accuracy stage whose ratio is not measured, lowering a stage at 0, a trainer flag not in the table, a fleeing trainer.
 
-**Test.** `tools/harness/battle_turns.py compare ROM` plays 73 cases in the game (interpreter, the battle generator
+**Test.** `tools/harness/battle_turns.py compare ROM` plays 75 cases in the game (interpreter, the battle generator
 pinned, the player using slot 0 every turn, the enemy forced in 4 of them): wild and trainer, as the battles come, with
 the trainer's four moves, with the player at level 30 and attack 60, and with both sides at 200 HP for long battles;
 12 wild cases where the player touches Run every turn: speed 50 or 30 against 100, 150 against 100, and Run Away;
 and, from `two-wild-interp.dst` (a party of two, made by `battle_turns.py state ROM`), 6 cases that switch on the
 first turn and 10 that send the second member in after a faint (Switching, Fainting); and 6 trainer cases where the
 trainer has a copy of its Pokémon as a second (written into both copies of its party in RAM, 0x022A94D4 and
-0x022C9FF8, the count in the word before each), its first at level 2 and 1 HP (Fainting).
+0x022C9FF8, the count in the word before each), its first at level 2 and 1 HP (Fainting); and 2 more like those with
+three reserves, from which the damage estimate picks Squirtle (The trainer's next Pokémon).
 It records the battlers and the generator at the end of every turn; `tests/battle_test.cpp` then plays each case in
 the engine from the same start and seed and compares, turn by turn, both battlers (HP, PP, stages and every other
 field), who moved first or whether the player got away, and the generator (not when a faint ends the battle). Last
@@ -511,9 +556,9 @@ same**, the steps, the battle, both battlers at the start and after the first tu
 - The field that says the enemy will switch.
 - How the battle generator is seeded at the start of a battle.
 - Doubles: whether battlers 2 and 3 follow at the same stride.
-- Which of a trainer's Pokémon comes next when two or more are left. The explainer reads a score of each one's types,
-  then its moves, against the player's Pokémon, with ties to the earlier one and no draw in singles (`guess` until a
-  run with three Pokémon shows it).
+- The trainer AI's two draws at 0x02223CA7 and 0x02223BC1 before its choice, seen with Pidgey out and two reserves
+  left, and not with Squirtle: what they decide (perhaps a switch out) and when they come.
+- The next-Pokémon estimate with weather, screens, the abilities that change it, and held items.
 - The "will you switch?" question when the trainer's next Pokémon comes in: the explainer reads it as coming only in
   the Shift style (bit 6 of the options word clear), and `battle-jit.dst` gave none (`guess`; its options not read).
 - The prize's level for a party of more than one: the explainer reads the trainer data's last member (`guess`). An

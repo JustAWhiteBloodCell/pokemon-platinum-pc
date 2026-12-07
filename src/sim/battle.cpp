@@ -349,6 +349,112 @@ Result<std::uint16_t> damage(const Battler &attacker, const Battler &defender, c
 	return static_cast<std::uint16_t>(std::min<std::uint64_t>(x, 0xFFFF));
 }
 
+
+namespace {
+
+// The product of the chart's factors for `attack` against the defender's types, each row once, in tenths ×
+// `start` / 10 at each step, as the game's helper multiplies (battle.md, The trainer's next Pokémon).
+std::uint32_t typeScore(std::uint8_t attack, const std::array<std::uint8_t, 2> &defender, const TypeTable &types,
+                        std::uint32_t start) {
+	std::uint32_t score = start;
+	for (const auto &row : types.rows) {
+		if (row.attacker == attack && (row.defender == defender[0] || row.defender == defender[1])) {
+			score = score * row.factor / 10;
+		}
+	}
+	return score;
+}
+
+// The damage the trainer's AI expects a move to deal (battle.md, The trainer's next Pokémon): the fainted battler's
+// level, stats, stages and types, the opponent's, no random factor and no critical hit.
+std::uint32_t estimate(const Battler &attacker, const Battler &defender, const Move &move, const TypeTable &types) {
+	const bool physical = move.kind == 0;
+	const std::uint64_t attack =
+		staged(physical ? attacker.attack : attacker.spAttack, attacker.stages[physical ? Attack : SpAttack]);
+	const std::uint64_t defence =
+		staged(physical ? defender.defence : defender.spDefence, defender.stages[physical ? Defence : SpDefence]);
+	std::uint64_t x = attack * move.power * (attacker.level * 2u / 5 + 2);
+	x = (defence == 0 ? 0 : x / defence) / 50 + 2;
+	if (move.type == attacker.types[0] || move.type == attacker.types[1]) {
+		x = x * 15 / 10;
+	}
+	for (const auto &row : types.rows) {
+		if (row.attacker == move.type && (row.defender == defender.types[0] || row.defender == defender.types[1])) {
+			x = x * row.factor / 10;
+		}
+	}
+	return static_cast<std::uint32_t>(std::min<std::uint64_t>(x, 0xFFFFFFFF));
+}
+
+}  // namespace
+
+Result<std::size_t> nextMember(std::span<const Battler> party, const Battler &fainted, const Battler &opponent,
+                               const Data &data) {
+	std::vector<std::size_t> left;
+	for (std::size_t i = 0; i < party.size(); ++i) {
+		if (party[i].hp > 0) {
+			left.push_back(i);
+		}
+	}
+	if (left.empty()) {
+		return fail("battle: no member of the trainer's party can fight");
+	}
+	constexpr std::uint8_t levitate = 26, adaptability = 91, normalize = 96;
+	if (fainted.item != 0 || opponent.item != 0 || fainted.ability == adaptability || fainted.ability == normalize ||
+	    opponent.ability == levitate || fainted.stages[Attack] > 12 || fainted.stages[SpAttack] > 12 ||
+	    opponent.stages[Defence] > 12 || opponent.stages[SpDefence] > 12) {
+		return fail("battle: the trainer's estimate with a held item, Adaptability, Normalize, Levitate or a stage above "
+		            "12 is not played");
+	}
+	for (const Battler &b : party) {
+		for (const std::uint16_t m : b.moves) {
+			if (m >= data.moves.size()) {
+				return fail(std::format("battle: move {} is not in the data", m));
+			}
+		}
+	}
+	// Phase 1: the best type matchup, if it has a move that is super effective against the opponent.
+	std::vector<std::size_t> standing = left;
+	while (!standing.empty()) {
+		std::size_t best = 0;
+		std::uint32_t bestScore = 0;
+		for (std::size_t k = 0; k < standing.size(); ++k) {
+			const Battler &b = party[standing[k]];
+			const std::uint32_t score =
+				typeScore(b.types[0], opponent.types, data.types, 40) + typeScore(b.types[1], opponent.types, data.types, 40);
+			if (k == 0 || score > bestScore) {
+				best = k;
+				bestScore = score;
+			}
+		}
+		const Battler &b = party[standing[best]];
+		for (const std::uint16_t m : b.moves) {
+			if (m != 0 && typeScore(data.moves[m].type, opponent.types, data.types, 10) > 10) {
+				return standing[best];
+			}
+		}
+		standing.erase(standing.begin() + static_cast<std::ptrdiff_t>(best));
+	}
+	// Phase 2: the most damage from any one move; all 0 gives the first in order.
+	std::size_t chosen = left.front();
+	std::uint32_t most = 0;
+	for (const std::size_t i : left) {
+		for (const std::uint16_t m : party[i].moves) {
+			const Move &move = data.moves[m];
+			// Power 1 marks damage the formula does not give; status moves score nothing.
+			if (m == 0 || move.kind > 1 || move.power <= 1) {
+				continue;
+			}
+			const std::uint32_t hit = estimate(fainted, opponent, move, data.types);
+			if (hit > most) {
+				most = hit;
+				chosen = i;
+			}
+		}
+	}
+	return chosen;
+}
+
 Result<Data> readData(const rom::Image &image) {
 	const fs::Tree tree(image);
 	auto archive = tree.archive("poketool/waza/pl_waza_tbl.narc");

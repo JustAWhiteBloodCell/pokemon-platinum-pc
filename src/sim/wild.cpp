@@ -339,7 +339,8 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 			}
 			const std::size_t after = std::size_t{next.enemyMember} + 1;
 			if (after + 1 < party->size()) {
-				return fail(std::format("wild: trainer {} has {} Pokémon left; which comes next is not known (O44)",
+				return fail(std::format("wild: trainer {} has {} Pokémon left; the AI's draws before its choice with "
+				                        "reserves (0x02223CA7) are not played (O44)",
 				                        next.trainer, party->size() - after));
 			}
 			if (after < party->size()) {

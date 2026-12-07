@@ -16,6 +16,7 @@ generator before that draw, both battlers, and who used a move first. Interprete
 minute a case, several at once. Prints numbers and ids only."""
 import argparse
 import os
+import struct
 import subprocess
 import sys
 from pathlib import Path
@@ -48,6 +49,7 @@ class Case(NamedTuple):
 	run: bool = False   # touch Run in place of A
 	switch: str = ""    # "turn1": switch to party member 1 on the first turn; "faint": send member 1 in after a faint;
 	                    # "enemy": the trainer has a copy of its Pokémon as a second, sent in after the first faints
+	reserves: tuple = ()  # with "enemy": the trainer's members after the first, each a copy with (species, moves)
 
 
 def u16(v: int) -> bytes:
@@ -88,9 +90,45 @@ CASES = {
 	**{f"trainer-next{k}": Case(TRAINER, (0x9E000000 + 0x2B7E151 * k) & 0xFFFFFFFF, None, 6, {(1, HP): u16(1), (1, LEVEL): bytes([2]), **{(0, f): u16(200) for f in (HP, MAX_HP)}},
 	   switch="enemy") for k in range(6)},
 }
+NEXT = {(1, HP): u16(1), (1, LEVEL): bytes([2]), **{(0, f): u16(200) for f in (HP, MAX_HP)}}
+# The trainer's choice of its next Pokémon (battle.md, The trainer's next Pokémon), against the player's Turtwig: none
+# of the three has a super-effective move, so the damage picks Squirtle's Mega Punch. With Pidgey's Peck picked by
+# type, the AI draws twice more before its next choice, which the engine does not play yet (Not known).
+RESERVES = {
+	"damage": ((19, (33,)), (4, (10,)), (7, (5,))),
+}
+CASES.update({f"trainer-pick-{kind}{k}": Case(TRAINER, (0x7A000000 + 0x1F3B5D7 * (3 * k + i)) & 0xFFFFFFFF, None, 5, NEXT,
+                                              switch="enemy", reserves=r)
+              for i, (kind, r) in enumerate(RESERVES.items()) for k in range(2)})
 # The trainer's party in RAM (two copies; the count is the word before each), in battle-jit.dst.
 TRAINER_PARTIES = (0x022A94D4, 0x022C9FF8)
 ENTRY = 236
+
+
+ORDERS = ["ABCD", "ABDC", "ACBD", "ACDB", "ADBC", "ADCB", "BACD", "BADC", "BCAD", "BCDA", "BDAC", "BDCA",
+          "CABD", "CADB", "CBAD", "CBDA", "CDAB", "CDBA", "DABC", "DACB", "DBAC", "DBCA", "DCAB", "DCBA"]
+
+
+def crypt(halves: list[int], seed: int) -> list[int]:
+	"""saves.md, Party entry: each u16 XORed with the high half of the LCG's next value."""
+	out = []
+	for h in halves:
+		seed = (seed * 0x41C64E6D + 0x6073) & 0xFFFFFFFF
+		out.append(h ^ (seed >> 16))
+	return out
+
+
+def edited(entry: bytes, species: int, moves: tuple) -> bytes:
+	"""A party entry with section A's species and section B's moves replaced (unused slots 0), its checksum redone."""
+	pid, flags, check = struct.unpack_from("<IHH", entry)
+	sections = crypt(list(struct.unpack_from("<64H", entry, 8)), check)
+	order = ORDERS[(pid >> 13 & 31) % 24]
+	a, b = 16 * order.index("A"), 16 * order.index("B")
+	sections[a] = species
+	for k in range(4):
+		sections[b + k] = moves[k] if k < len(moves) else 0
+	check = sum(sections) & 0xFFFF
+	return struct.pack("<IHH", pid, flags, check) + struct.pack("<64H", *crypt(sections, check)) + entry[0x88:]
 
 
 def battler_line(n: Nds, i: int) -> str:
@@ -107,15 +145,21 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	n.load(STATES / case.state)
 	member = battler_line(n, 1 if case.switch == "enemy" else 0)   # member 1 is a copy of member 0 as the battle began
 	if case.switch == "enemy":
+		first = n.read(TRAINER_PARTIES[0], ENTRY)
+		extra = [edited(first, s, m) for s, m in case.reserves] or [first]
 		for a in TRAINER_PARTIES:
-			n.write(a + ENTRY, n.read(a, ENTRY))
-			n.w32(a - 4, 2)
+			for k, e in enumerate(extra, 1):
+				n.write(a + ENTRY * k, e)
+			n.w32(a - 4, 1 + len(extra))
 	for (who, offset), data in case.edits.items():
 		n.write(BATTLERS + BATTLER_SIZE * who + offset, data)
 	n.w32(BATTLE_RNG, case.seed)
 	lines = [f"battler {i} {battler_line(n, i)}" for i in (0, 1)]
 	if case.switch:
 		lines.append(f"member {member}")
+	pid = n.u32(TRAINER_PARTIES[0])
+	for species, moves in case.reserves:   # species, four moves, the personality value (the copied entry's)
+		lines.append("reserve " + " ".join(str(v) for v in (species, *moves, *[0] * (4 - len(moves)), pid)))
 	turns: list[str] = []
 	flags: list[int] = []
 	crits = [0]

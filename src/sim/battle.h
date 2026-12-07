@@ -150,6 +150,11 @@ inline constexpr std::uint32_t classGendersAddress = 0x020F0714;
 // The ability by abilityOf.
 // Refused: a form, a non-zero byte 1. A held item is kept.
 [[nodiscard]] Result<std::vector<Battler>> trainerParty(std::uint16_t trainer, const Data &data);
+// Which of `party` a trainer sends in after `fainted` faints in a single battle, against `opponent` (battle.md, The
+// trainer's next Pokémon); members at 0 HP are passed over. No draw. Refused: no member able to fight, a move the data
+// does not have, and what the damage estimate does not play (held items and the abilities that change it).
+[[nodiscard]] Result<std::size_t> nextMember(std::span<const Battler> party, const Battler &fainted,
+                                             const Battler &opponent, const Data &data);
 // The enemy's choice of slot, drawing from the battle's generator as the game does (battle.md, "The enemy's choice").
 [[nodiscard]] Result<std::uint8_t> chooseEnemy(BattleState &state, const Data &data);
 

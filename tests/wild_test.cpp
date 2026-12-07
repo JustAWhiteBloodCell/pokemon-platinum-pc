@@ -303,8 +303,8 @@ void trainers() {
 	PT_CHECK(!s.battle && s.last == wild::Outcome::Won && s.trainer == 0);
 	PT_CHECK(prize == 25u * 4 * 3 && s.money == 999999);  // the class's rate × 4 × level 3, money stops at 999,999
 	// A trainer with a second Pokémon: when the first faints, the experience is given and the second comes in; the
-	// battle is won when it faints too. A trainer with three is refused at the first faint: which comes next is not
-	// known.
+	// battle is won when it faints too. A trainer with three is refused at the first faint: the AI's draws with
+	// reserves left are not played.
 	wild::State two = walker(1);
 	PT_CHECK(wild::beginTrainer(two, w, {.enemy1 = 2}));
 	const std::uint32_t exp0 = two.party[0].experience;
