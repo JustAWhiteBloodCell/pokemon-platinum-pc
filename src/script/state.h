@@ -164,6 +164,14 @@ struct PropAnimation {
 	bool operator==(const PropAnimation &) const = default;
 };
 
+// A sound player's volume asked for by 643 (game-scripts.md, Command 643): the player that plays the sequence.
+struct SequenceVolume {
+	std::uint16_t sequence = 0;
+	std::uint8_t volume = 0;
+	bool operator==(const SequenceVolume &) const = default;
+};
+inline constexpr std::uint8_t maxSequenceVolume = 127;
+
 inline constexpr std::array<std::uint16_t, 6> group1Kinds{2, 7, 11, 13, 14, 19};
 
 // An entry of save section 27's groups 1 and 2 (game-scripts.md, Commands 566 and 568).
@@ -407,6 +415,11 @@ struct ScriptState {
 	// 557 sets (game-scripts.md, Command 557); whoever loads or saves the game carries them (O78).
 	std::uint8_t section7Mark = 0;
 	bool profileMark = false;
+	// The running shoes (save section 6 + 0x8E), which 346 gives and 345 reads (game-scripts.md, Commands 345 and 346;
+	// O80).
+	bool runningShoes = false;
+	// The last volume 643 asked for, until whoever plays sounds takes it (O80).
+	std::optional<SequenceVolume> sequenceVolume;
 	// Save section 12's byte +0x9D, set by 674 with 135 or 136 (game-scripts.md, Command 674); no reader is known.
 	bool section12Mark = false;
 	// The list 461 writes (game-scripts.md, Command 461): up to four words, kind | parameter << 16, oldest first.

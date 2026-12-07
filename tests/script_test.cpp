@@ -2559,6 +2559,33 @@ void propAnimations() {
 	PT_CHECK(script::start(t, one(far), {0, 0, 0}) && !script::step(t, commands, one(far), {}));
 }
 
+// 346 gives the running shoes and 345 reads them; 643 asks for a sequence's player's volume, at most 127; each goes
+// on in its step (tools/harness/script_shoes.py, script_volume.py).
+void shoesAndVolume() {
+	const auto commands = script::Commands::engine();
+	constexpr std::uint16_t readShoes = 345, giveShoes = 346, setVolume = 643, setNumber = 40;
+	Builder f(1);
+	f.entry(0);
+	f.op(readShoes).u16(0x8004).op(giveShoes).op(readShoes).u16(0x8005).op(setVolume).u16(0x8006).u16(200);
+	f.op(setVolume).u16(1030).u16(50).op(setNumber).u16(0x4000).u16(1).op(cmd::end);
+	const Blob file = f.done();
+	script::ScriptState s;
+	PT_CHECK(script::setVariable(s, 0x8006, 1004) && script::start(s, one(file), {0, 0, 0}));
+	Builder g(1);
+	g.entry(0);
+	g.op(readShoes).u16(0x8004).op(giveShoes).op(readShoes).u16(0x8005).op(setVolume).u16(0x8006).u16(200);
+	g.op(cmd::end);
+	const Blob first = g.done();
+	script::ScriptState t;
+	PT_CHECK(script::setVariable(t, 0x8006, 1004) && script::start(t, one(first), {0, 0, 0}));
+	PT_CHECK(script::step(t, commands, one(first), {}) && t.contexts.empty() && t.runningShoes);
+	PT_CHECK(script::variable(t, 0x8004) == 0 && script::variable(t, 0x8005) == 1);
+	PT_CHECK((t.sequenceVolume == script::SequenceVolume{1004, 127}));
+	PT_CHECK(script::load(script::save(t)) == t);
+	PT_CHECK(script::step(s, commands, one(file), {}) && s.contexts.empty() && script::variable(s, 0x4000) == 1);
+	PT_CHECK((s.sequenceVolume == script::SequenceVolume{1030, 50}));
+}
+
 int main() {
 	variablesAndFlags();
 	saveAndLoad();
@@ -2576,5 +2603,6 @@ int main() {
 	saveScript();
 	section7Marks();
 	propAnimations();
+	shoesAndVolume();
 	return test::finish("script_test");
 }
