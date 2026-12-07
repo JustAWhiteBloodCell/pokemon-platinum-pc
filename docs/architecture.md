@@ -26,6 +26,23 @@ for the simulation. The harness runs ([harness.md](harness.md)).
 | `platform` | SDL3 window, input events named as `input` controls, presenting the picture letterboxed, pacing | everything above |
 | `apps` | Programs: the game, viewers, checkers | everything above |
 
+## Tools
+
+Each runs in the Flatpak SDK like `pt_play` in the README, with `--rom /path/to/your.nds`.
+
+| Program | What it does |
+|---|---|
+| `pt_play` | The game ([play.md](design/play.md)) |
+| `pt_view` | The test pattern; `--rules scripts/pattern` runs a Lua step that reloads on save ([scripting.md](design/scripting.md)) |
+| `pt_zone` | One zone through the field camera: arrows walk, [ ] turn, O from above, N P next zone ([overworld-view.md](design/overworld-view.md)) |
+| `pt_model` | One model: arrows turn, = - zoom, N P next model, T texture frame, Space plays the clip; `--model ARCHIVE:N` |
+| `pt_menu`, `pt_title`, `pt_battle_view` | Menus, the title and the battle screen alone ([field-menus.md](design/field-menus.md), [title-screen.md](design/title-screen.md), [battle-view.md](design/battle-view.md)) |
+| `pt_listen` | Sequences, played offline ([sound.md](re/sound.md)) |
+| `pt_save_edit` | Prints a battery save, or writes an edited copy as the game would ([saves.md](re/saves.md)) |
+| `pt_controls` | Rebinds the controls ([controls.md](design/controls.md)) |
+| `tools/bench.py` | Speed with every step drawn; `--play 3 --require 10 --rom ROM` is R1's check ([pc.md](design/pc.md)) |
+| `tools/harness/run.sh` | Runs a harness script, for example `smoke.py ROM` ([harness.md](harness.md)) |
+
 ## Decisions
 
 - **D1** SDL3, and Vulkan or OpenGL, only.
