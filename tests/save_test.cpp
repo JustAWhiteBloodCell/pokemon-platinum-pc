@@ -275,8 +275,12 @@ void boxes() {
 	auto r = formats::readSave(*out);
 	PT_CHECK(r && r->half == 0 && r->currentBox == 17 && !r->boxes[3 * formats::boxSlots + 2] &&
 	         r->boxes.back() && r->boxes.back()->personality == 0x01020304);
-	PT_CHECK(std::ranges::all_of(std::span(*out).subspan(saveBlockOffset[1] + boxesAt + 3 * boxStride + 2 * boxEntrySize, boxEntrySize),
-	                                    [](std::uint8_t b) { return b == 0; }));
+	// A vacated slot holds the blank entry, as the game's empty slots do; so do the party's past its count.
+	const auto blank = formats::writeBoxMember(formats::PartyMember{});
+	PT_CHECK(std::ranges::equal(std::span(*out).subspan(saveBlockOffset[1] + boxesAt + 3 * boxStride + 2 * boxEntrySize, boxEntrySize), blank));
+	PT_CHECK(blank[0] == 0 && blank[6] == 0 && blank[0x0A] != 0);
+	const auto blankParty = formats::writePartyMember(formats::PartyMember{});
+	PT_CHECK(std::ranges::equal(std::span(*out).subspan(0xA0 + 2 * formats::partyEntrySize, formats::partyEntrySize), blankParty));
 	formats::Save bad = *s;
 	bad.currentBox = formats::boxCount;
 	PT_CHECK(!formats::writeSave(c, bad));

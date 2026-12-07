@@ -274,8 +274,9 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 	for (std::size_t i = 0; i < s.rivalName.size(); ++i)
 		put16(b + rivalNameAt + 2 * i, s.rivalName[i]);
 	put32(b + partyCountAt, static_cast<std::uint32_t>(s.party.size()));
-	for (std::size_t i = 0; i < s.party.size(); ++i) {
-		const auto e = writePartyMember(s.party[i]);
+	// An empty slot holds an all-zero entry, encrypted (saves.md, Empty slots).
+	for (std::size_t i = 0; i < partyMax; ++i) {
+		const auto e = writePartyMember(i < s.party.size() ? s.party[i] : PartyMember{});
 		std::copy(e.begin(), e.end(), b + partyAt + partyEntrySize * i);
 	}
 	for (std::size_t p = 0; p < pocketCount; ++p) {
@@ -302,11 +303,8 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 	put32(storage + currentBoxAt, s.currentBox);
 	for (std::size_t i = 0; i < s.boxes.size(); ++i) {
 		std::uint8_t *at = storage + boxesAt + boxStride * (i / boxSlots) + boxEntrySize * (i % boxSlots);
-		std::fill_n(at, boxEntrySize, 0);
-		if (s.boxes[i]) {
-			const auto e = writeBoxMember(*s.boxes[i]);
-			std::copy(e.begin(), e.end(), at);
-		}
+		const auto e = writeBoxMember(s.boxes[i] ? *s.boxes[i] : PartyMember{});
+		std::copy(e.begin(), e.end(), at);
 	}
 	for (std::size_t id = 0; id < 2; ++id) {
 		std::uint8_t *block = b + saveBlockOffset[id];

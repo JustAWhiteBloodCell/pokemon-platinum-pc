@@ -22,6 +22,7 @@ import battle_turns as bt  # noqa: E402
 
 FOLDER = Path(__file__).resolve().parents[2] / ".harness" / "battery" / "load"
 BLOCK0 = 0x0227E1B0        # block 0's copy in RAM (saves.md)
+BLOCK1 = 0x0228B0DC        # block 1's (saves.md, Boxes)
 FACING = 0x022A1A18 + 0x28  # the player's record's facing (saves.md, fa)
 
 
@@ -62,6 +63,10 @@ def main() -> int:
 			species = plain[16 * order.index("A")]
 			print("entry", i, "species", species, "checksum", "holds" if sum(plain) & 0xFFFF == ck else "fails",
 			      "file", "same" if raw == half[0xA0 + 236 * i:0xA0 + 236 * (i + 1)] else "differs")
+		boxes = n.read(BLOCK1 + 4, 18 * 0xFF0)
+		file_boxes = half[0xCF2C + 4:0xCF2C + 4 + 18 * 0xFF0]
+		print("box slots the file's", sum(1 for k in range(540) if boxes[(k // 30) * 0xFF0 + (k % 30) * 0x88:][:0x88]
+		                                  == file_boxes[(k // 30) * 0xFF0 + (k % 30) * 0x88:][:0x88]), "of 540")
 		dex = n.read(BLOCK0 + 0x132C, 0x80)
 		print("dex caught", sum(bin(b).count("1") for b in dex[:0x40]), "seen", sum(bin(b).count("1") for b in dex[0x40:]))
 	if a.battle:
