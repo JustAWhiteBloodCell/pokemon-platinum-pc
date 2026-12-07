@@ -20,8 +20,8 @@ Pictures of our engine (not an emulator) drawing your ROM:
 | A city, Enhanced: drawn at four times the DS's size | The same, Accurate: the DS's own picture (here doubled) |
 | <img src="docs/screenshots/talking.png" width="420"> | <img src="docs/screenshots/route.png" width="420"> |
 | Talking: the person's script runs, in the game's message box and font | A route, with the girl as the player |
-| <img src="docs/screenshots/pokemon-center.png" width="420"> | <img src="docs/screenshots/zone-overview.png" width="420"> |
-| Inside a building, its people placed as the game places them | `pt_zone`: a whole zone from above |
+| <img src="docs/screenshots/pokemon-center.png" width="420"> | <img src="docs/screenshots/title.png" width="420"> |
+| Inside a building, its people placed as the game places them | The title's top screen, drawn by `pt_title` as the game draws it |
 | <img src="docs/screenshots/bag.png" width="420"> | <img src="docs/screenshots/battle.png" width="420"> |
 | The bag's screen, as BAG on X opens it in play (`pt_menu --bag 0,2,4 --items 12`), its pockets, items and words read from the ROM | The battle screen of `pt_play`, its command menu on the one screen (`pt_battle_view --screen commands`) |
 
