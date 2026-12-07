@@ -21,7 +21,7 @@ inline constexpr std::uint16_t playCry = 76;
 inline constexpr std::uint16_t waitPress = 49;
 inline constexpr std::uint16_t waitKey = 48;
 inline constexpr std::uint16_t closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, countDown = 3, changePlayer = 203, applyPlayer = 204,
-						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, removePerson = 101, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, setTemplateFacing = 393, randomBelow = 439, showMessageBy = 45, anyVirus = 281, clearFlag961 = 354, moveWarp = 394, playOnPlayer7 = 87, fadeMusic = 84, unfadeMusic = 85, resetSpecialSlot = 754, recordUsed = 302, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
+						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, removePerson = 101, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, setTemplateFacing = 393, randomBelow = 439, showMessageBy = 45, anyVirus = 281, clearFlag961 = 354, moveWarp = 394, playOnPlayer7 = 87, fadeMusic = 84, unfadeMusic = 85, resetSpecialSlot = 754, recordUsed = 302, checkHeaps = 787, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
 						waitFade = 189;
 inline constexpr std::uint16_t holdPeople = 96;
 inline constexpr std::uint16_t releasePeople = 97;
@@ -1280,6 +1280,14 @@ Commands Commands::engine() {
 			out = *got;
 		}
 		m.state().warpMoves.push_back(WarpMove{v[0], v[1], v[2]});
+		return Flow::Continue;
+	});
+	// 787 (game-scripts.md, Command 787): the game's heap check shows nothing, and the engine keeps no heaps.
+	c.set(id::checkHeaps, [](Machine &m) -> Result<Flow> {
+		auto mode = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+		if (!mode) {
+			return std::unexpected(mode.error());
+		}
 		return Flow::Continue;
 	});
 	// 754 (game-scripts.md, Command 754): tag 9, the rest cleared.
