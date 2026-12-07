@@ -178,7 +178,8 @@ target_link_libraries(pt_model PRIVATE pt_convert pt_fs pt_user pt_platform)
 add_executable(pt_g2d src/apps/pt_g2d.cpp)
 target_link_libraries(pt_g2d PRIVATE pt_convert pt_fs pt_user pt_platform)
 # A zone of the overworld as one scene, and its viewer (docs/design/overworld-view.md).
-add_library(pt_assets STATIC src/assets/zone.cpp src/assets/zone_camera.cpp src/assets/zone_people.cpp)
+add_library(pt_assets STATIC src/assets/zone.cpp src/assets/zone_camera.cpp src/assets/zone_people.cpp
+            src/assets/battle_art.cpp)
 target_link_libraries(pt_assets PUBLIC pt_convert pt_fs pt_map pt_species pt_events)
 add_library(pt_zone_draw STATIC src/apps/pt_zone_draw.cpp)
 target_link_libraries(pt_zone_draw PUBLIC pt_assets pt_render)
@@ -257,6 +258,14 @@ target_compile_definitions(play_test PRIVATE PT_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
 add_test(NAME play COMMAND play_test)
 # play_test draws on a software device too.
 set_tests_properties(play PROPERTIES ENVIRONMENT "VK_LOADER_DISABLE_DYNAMIC_LIBRARY_UNLOADING=1;LIBGL_ALWAYS_SOFTWARE=1")
+# A battle drawn on one screen (docs/design/battle-view.md).
+add_library(pt_battle_view_core STATIC src/apps/battle_view.cpp)
+target_link_libraries(pt_battle_view_core PUBLIC pt_assets pt_render)
+add_executable(pt_battle_view src/apps/pt_battle_view.cpp)
+target_link_libraries(pt_battle_view PRIVATE pt_battle_view_core)
+add_executable(battle_view_test tests/battle_view_test.cpp)
+target_link_libraries(battle_view_test PRIVATE pt_battle_view_core)
+add_test(NAME battle_view COMMAND battle_view_test)
 add_executable(controls_test tests/controls_test.cpp)
 target_link_libraries(controls_test PRIVATE pt_input pt_sim pt_platform)
 add_test(NAME controls COMMAND controls_test)
