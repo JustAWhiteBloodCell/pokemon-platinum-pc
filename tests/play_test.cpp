@@ -508,6 +508,46 @@ void grassToBattle(const rom::Image &image) {
 	PT_CHECK(g.step({.dx = 1}) && g.state().motion != sim::Motion::Stand);
 	std::printf("play_test: into the grass, a battle with species %u, won in %d turn(s)\n", enemy.species, turns);
 
+	// Lost (battle.md, Losing): the player wakes at home, the respawn of a new game, facing up, with 8 × level 6 less
+	// money; flag 0x961 is cleared, variable 0x403F set to 0, and home's script (0x7E4) runs.
+	apps::PlayOptions weak = options;
+	weak.party[0].hp = 1;
+	weak.party[0].attack = 1;
+	weak.money = 3500;
+	PT_CHECK(script::setFlag(weak.scripts, 0x961, true) && script::setVariable(weak.scripts, 0x403F, 7));
+	auto losing = apps::Game::create(image, weak);
+	PT_CHECK(losing.has_value());
+	if (!losing) {
+		return;
+	}
+	apps::Game &l = **losing;
+	l.pin({.field = 0x23C4E90Au, .battleSeed = 0x310CFF19u, .steps = 5});
+	for (int i = 0; i < 60 && !l.battle(); ++i) {
+		PT_CHECK(l.step({.dx = 1}));
+	}
+	std::uint32_t paid = 0;
+	for (int i = 0; i < 30 && l.battle(); ++i) {
+		auto turn = l.choose({});
+		PT_CHECK(turn.has_value());
+		if (!turn) {
+			std::fprintf(stderr, "%s\n", turn.error().message.c_str());
+			return;
+		}
+		paid = turn->moneyLost;
+	}
+	PT_CHECK(!l.battle() && l.wild().last == sim::wild::Outcome::Lost);
+	PT_CHECK(l.state().zone == 414 && l.state().x == 8 && l.state().z == 8 && l.state().facing == sim::Facing::Up);
+	PT_CHECK(paid == 48 && l.wild().money == 3500 - 48 && l.wild().respawn == sim::wild::homeRespawn);
+	PT_CHECK(!*script::flag(l.scripts(), 0x961) && *script::variable(l.scripts(), 0x403F) == 0);
+	PT_CHECK(!l.scripts().contexts.empty() && l.scripts().number == 0x7E4);
+	int woke = 0;
+	for (; woke < 3000 && !l.scripts().contexts.empty(); ++woke) {
+		PT_CHECK(l.step({}, woke % 8 == 0));
+	}
+	std::printf("play_test: lost, woke in zone %u at (%d, %d); home's script %s after %d frames%s%s; HP %u\n",
+	            l.state().zone, l.state().x, l.state().z, l.scripts().contexts.empty() ? "ended" : "still runs", woke,
+	            l.scriptError().empty() ? "" : ", error: ", l.scriptError().c_str(), l.wild().party[0].hp);
+
 	// A script's request for a trainer's battle (as 229 makes): the battle begins at once, the field waits, and its end
 	// gives the scripts the result and ends their wait. The trainer: the first single one with one Pokémon, no item,
 	// and only moves of plain damage (effect 0), which the trainer AI plays; the enemy is held to its first move.

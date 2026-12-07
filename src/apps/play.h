@@ -52,6 +52,9 @@ struct PlayOptions {
 	// taken from the ROM when a battle starts.
 	std::vector<sim::battle::Battler> party;
 	std::uint32_t trainerId = 0;  // the player's, from the save
+	std::uint32_t money = 0;
+	std::uint8_t badges = 0;                                // a bit per badge
+	std::uint16_t respawn = sim::wild::homeRespawn;         // where a lost battle wakes the player
 	// The game's clock: the hour picks the wild species, and only 12 is measured (sim::grassStep).
 	std::uint8_t hour = 12;
 	// The field generator's state at the start. The game's is not known (O39).
@@ -135,7 +138,9 @@ public:
 	// the scripts wait: a step changes nothing.
 	[[nodiscard]] rom::Result<void> step(const sim::FieldInput &input, bool confirm = false);
 	// One turn of the battle that is on, with the player's choice (sim::wild::choose). When it ends, the field goes on
-	// from where it stood; HP and PP are back in the party. On an error the state is unchanged.
+	// from where it stood; HP and PP are back in the party. A lost wild battle wakes the player at the respawn
+	// (battle.md, Losing): the field moves there facing up, flag 0x961 is cleared, variable 0x403F set to 0, and the
+	// field script of home (0x7E4) or the Pokémon Center (0x7E5) starts. On an error the state is unchanged.
 	[[nodiscard]] rom::Result<sim::battle::Turn> choose(const sim::wild::Choice &choice);
 	// Pins for a test (CLAUDE.md, Randomness): the field generator, the step counter, the seed of the next battle.
 	struct Pins {
@@ -166,6 +171,8 @@ public:
 	const std::filesystem::path &rules() const { return rules_; }
 
 private:
+	// The white-out after a lost wild battle, on copies; see choose().
+	[[nodiscard]] rom::Result<void> wakeUp(sim::FieldState &state, script::ScriptState &scripts) const;
 	Game(std::unique_ptr<sim::FieldWorld> world, std::filesystem::path rules, std::array<std::uint16_t, 8> playerName,
 		 std::array<std::uint16_t, 8> rivalName)
 		: world_(std::move(world)), rules_(std::move(rules)), playerName_(playerName), rivalName_(rivalName) {}

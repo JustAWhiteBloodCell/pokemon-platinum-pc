@@ -114,6 +114,9 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	}
 	game->wild_.party = options.party;
 	game->wild_.trainerId = options.trainerId;
+	game->wild_.money = options.money;
+	game->wild_.badges = options.badges;
+	game->wild_.respawn = options.respawn;
 	game->wild_.field.state = options.fieldSeed;
 	game->hour_ = options.hour;
 	game->state_ = std::move(start);
@@ -435,6 +438,18 @@ MessageBuffers Game::buffersOf(const script::ScriptState &scripts) const {
 	return out;
 }
 
+namespace {
+
+// The player's tile as command 105 reads it; none off the 16-bit range.
+std::optional<std::array<std::uint16_t, 2>> tileOf(const sim::FieldState &state) {
+	if (state.x < 0 || state.z < 0 || state.x > 0xFFFF || state.z > 0xFFFF) {
+		return std::nullopt;
+	}
+	return std::array{static_cast<std::uint16_t>(state.x), static_cast<std::uint16_t>(state.z)};
+}
+
+}  // namespace
+
 rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 	if (!field_) {
 		return std::unexpected(Error{"no rules loaded"});
@@ -465,7 +480,8 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 	const script::Input told{box.out(), press, state.motion == sim::Motion::Stand,
 							 [&](std::uint16_t id) { return sim::movementOf(state, id); },
 							 trainerKind_, fighters, 0, trainerText_,
-							 static_cast<std::uint16_t>(padPressed(input, before, false) | (press ? script::pad::a : 0))};
+							 static_cast<std::uint16_t>(padPressed(input, before, false) | (press ? script::pad::a : 0)),
+							 tileOf(state)};
 	if (auto ran = script::step(scripts, commands_, files_, told); !ran) {
 		const script::Error &e = ran.error();
 		scriptError_ = "command " + std::to_string(e.command) + (e.unknown ? " (no meaning yet)" : "") + ": " + e.message;
@@ -511,6 +527,9 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 			}
 		}
 	}
+	if (next->zone != state.zone) {
+		sim::wild::entered(wild, *wildWorld_, next->zone);
+	}
 	state_ = std::move(*next);
 	wild_ = std::move(wild);
 	scripts_ = std::move(scripts);
@@ -521,13 +540,67 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 
 rom::Result<sim::battle::Turn> Game::choose(const sim::wild::Choice &choice) {
 	const bool asked = scripts_.battle.has_value();
-	auto turn = sim::wild::choose(wild_, *wildWorld_, choice);
-	if (turn && asked && !wild_.battle && wild_.last) {
-		// The script's wait ends, with the result 236 and 237 read: 1 won, 2 lost (game-scripts.md).
-		scripts_.battleResult = static_cast<std::uint32_t>(*wild_.last);
-		scripts_.battle.reset();
+	sim::wild::State wild = wild_;
+	auto turn = sim::wild::choose(wild, *wildWorld_, choice);
+	if (!turn) {
+		return turn;
 	}
+	sim::FieldState state = state_;
+	script::ScriptState scripts = scripts_;
+	if (asked && !wild.battle && wild.last) {
+		// The script's wait ends, with the result 236 and 237 read: 1 won, 2 lost (game-scripts.md).
+		scripts.battleResult = static_cast<std::uint32_t>(*wild.last);
+		scripts.battle.reset();
+	} else if (!wild.battle && wild.last == sim::wild::Outcome::Lost) {
+		auto respawn = sim::wild::respawnOf(wild, *wildWorld_);
+		if (!respawn) {
+			return std::unexpected(respawn.error());
+		}
+		state = {};
+		state.zone = respawn->zone;
+		state.x = respawn->x;
+		state.z = respawn->z;
+		state.facing = sim::Facing::Up;
+		if (auto woke = wakeUp(state, scripts); !woke) {
+			return std::unexpected(woke.error());
+		}
+		box_ = {};
+	}
+	state_ = std::move(state);
+	scripts_ = std::move(scripts);
+	wild_ = std::move(wild);
 	return turn;
+}
+
+rom::Result<void> Game::wakeUp(sim::FieldState &state, script::ScriptState &scripts) const {
+	constexpr std::uint16_t clearedFlag = 0x961, zeroedVariable = 0x403F;
+	constexpr std::uint16_t homeScript = 0x7E4, centreScript = 0x7E5;
+	auto y = world_->height(state.zone, state.x, state.z, 0);
+	if (!y) {
+		return std::unexpected(y.error());
+	}
+	if (*y != sim::FieldWorld::noHeight) {
+		state.y = static_cast<std::int32_t>(*y);
+	}
+	if (auto entered = world_->enter(state, scripts); !entered) {
+		return std::unexpected(entered.error());
+	}
+	if (auto set = script::setFlag(scripts, clearedFlag, false); !set) {
+		return std::unexpected(Error{set.error().message});
+	}
+	if (auto set = script::setVariable(scripts, zeroedVariable, 0); !set) {
+		return std::unexpected(Error{set.error().message});
+	}
+	scripts.contexts.clear();
+	scripts.held = false;
+	scripts.turnToPlayer = false;
+	scripts.message.reset();
+	const std::uint16_t number = wild_.respawn == sim::wild::homeRespawn ? homeScript : centreScript;
+	if (auto started = script::start(scripts, files_, formats::resolveScript(number, 0, 0)); !started) {
+		return std::unexpected(Error{"the white-out's script: " + started.error().message});
+	}
+	scripts.number = number;
+	return {};
 }
 
 void Game::pin(const Pins &pins) {
@@ -669,6 +742,9 @@ rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options)
 	options.scripts.gender = save.gender;
 	options.party.clear();
 	options.trainerId = save.trainerId;
+	options.money = save.money;
+	options.badges = save.badges;
+	options.respawn = save.respawn;
 	for (const formats::PartyMember &m : save.party) {
 		sim::battle::Battler b;
 		b.species = m.species();
