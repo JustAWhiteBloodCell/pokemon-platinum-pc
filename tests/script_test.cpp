@@ -23,7 +23,7 @@ namespace cmd = formats::command;
 constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 18, setFlag = 30, clearFlag = 31, testFlag = 32,
 						setFlagAt = 35, testFlagAt = 37, add = 38, subtract = 39, setNumber = 40, copy = 41,
 						setValue = 42, showMessage = 44, waitPress = 49, closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, waitFade = 189, countDown = 3,
-						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, removePerson = 101, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, setFlagNamed = 34, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, hatchedCount = 410,
+						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, removePerson = 101, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, setFlagNamed = 34, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, hatchedCount = 410,
 						zoneNumber = 513, healMachine = 571, playCry = 76, holdPeople = 96, releasePeople = 97, facePlayer = 104,
 						bufferPlayerName = 205, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, getGender = 333, getStartedIndex = 228,
 						callScript = 20, endCalled = 21, getMovement = 685,
@@ -1206,11 +1206,12 @@ void playersRom() {
 			// Every frame, as if each message came out at once, A were pressed, no one were mid-step and no one
 			// present (685 gives 0), the party had no Pokémon (238 and 410 give 0), the player stood on tile (0, 0)
 			// of zone 0, had no badge, and had an empty bag with room for anything, every item going in pocket 0;
-			// the clock showed Monday 1 January 2024, the zone's place was 0 and the player faced down.
+			// the clock showed Monday 1 January 2024, the zone's place was 0, the player faced down and
+			// everyone had ground.
 			const script::Input every{true, true, true, [](std::uint16_t) { return std::optional<std::uint16_t>{}; },
 									  kindOf, 0, 0, lineOf, script::pad::a,
 									  std::array<std::uint16_t, 2>{0, 0}, 0, 0, 0, soundOf, cryOf, noItem, room, nobody, firstPocket,
-									  std::array<std::uint8_t, 4>{1, 1, 1, 24}, 0, 1};
+									  std::array<std::uint8_t, 4>{1, 1, 1, 24}, 0, 1, false};
 			for (int frame = 0; frame < 64 && r && !s.contexts.empty(); ++frame) {
 				r = script::step(s, commands, files, every);
 				// No field here: every movement 94 gives ends at once.
@@ -1578,6 +1579,19 @@ void bagTests() {
 		in.facing = way;
 		PT_CHECK(script::step(s, commands, one(file), in) && s.contexts.empty() && script::variable(s, 0x8004) == way);
 		PT_CHECK(!script::step(blind, commands, one(file), {}));
+	}
+	// 813: goes on in the same frame while everyone has ground; fails with someone without, or with no field.
+	for (const auto ungrounded : {std::optional<bool>{false}, std::optional<bool>{true}, std::optional<bool>{}}) {
+		Builder f(1);
+		f.entry(0);
+		f.op(showPeople).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}));
+		script::Input in;
+		in.ungrounded = ungrounded;
+		const bool ran = script::step(s, commands, one(file), in).has_value();
+		PT_CHECK(ran == (ungrounded == false) && (!ran || s.contexts.empty()));
 	}
 	// 568: the cases tools/harness/script_room.py ran.
 	{

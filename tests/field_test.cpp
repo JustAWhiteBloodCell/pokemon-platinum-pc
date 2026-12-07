@@ -177,6 +177,15 @@ void people() {
 	PT_CHECK(!sim::movementOf(hid, 4));
 	// 101's lookup: a person's event flag by local id, none for an id no one has or a hidden person.
 	PT_CHECK(sim::flagOf(r.state, 4) == a.flag && !sim::flagOf(r.state, 77) && !sim::flagOf(hid, 4));
+	// 813's check: every person here has ground; one without counts unless hidden.
+	PT_CHECK(a.grounded && !sim::anyUngrounded(r.state));
+	auto lost = r.state;
+	lost.people[1].grounded = false;
+	PT_CHECK(sim::anyUngrounded(lost));
+	lost.people[1].hidden = true;
+	PT_CHECK(!sim::anyUngrounded(lost));
+	lost.people[1].hidden = false;
+	PT_CHECK(sim::load(sim::save(lost)) == lost);
 	const auto drawn = sim::position(a);
 	PT_CHECK(drawn[0] == fx(7 * 16 + 8) && drawn[2] == fx(7 * 16 + 8));
 
@@ -581,15 +590,16 @@ void playersRom() {
 				open);
 	PT_CHECK(warps > 1000);
 	// Every zone's people can be placed from a new game's script state: their flags and look variables are in range.
-	std::size_t placed = 0, failedZones = 0;
+	std::size_t placed = 0, failedZones = 0, groundless = 0;
 	for (std::uint16_t zone = 0; zone < 593; ++zone) {
 		auto p = world.people(zone, script::ScriptState{});
 		failedZones += !p;
 		placed += p ? p->size() : 0;
+		groundless += p ? static_cast<std::size_t>(std::ranges::count(*p, false, &sim::Person::grounded)) : 0;
 		if (!p)
 			std::fprintf(stderr, "field_test: %s\n", p.error().message.c_str());
 	}
-	std::printf("field_test: player's ROM: %zu people placed in a new game\n", placed);
+	std::printf("field_test: player's ROM: %zu people placed in a new game, %zu with no ground\n", placed, groundless);
 	PT_CHECK(failedZones == 0 && placed > 1000);
 	// Talking to the friend's mother (zone 412, at (4, 6)) from below starts script file 1053, entry 0, as the
 	// harness shows (game-scripts.md).

@@ -19,7 +19,7 @@ inline constexpr std::uint16_t showMessage = 44;
 inline constexpr std::uint16_t playCry = 76;
 inline constexpr std::uint16_t waitPress = 49;
 inline constexpr std::uint16_t closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, countDown = 3, changePlayer = 203, applyPlayer = 204,
-						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, removePerson = 101, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
+						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, removePerson = 101, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
 						waitFade = 189;
 inline constexpr std::uint16_t holdPeople = 96;
 inline constexpr std::uint16_t releasePeople = 97;
@@ -763,6 +763,17 @@ Commands Commands::engine() {
 		}
 		if (auto set = setVariable(m.state(), *out, *m.input().facing); !set) {
 			return std::unexpected(set.error());
+		}
+		return Flow::Continue;
+	});
+	// 813 (game-scripts.md, Command 813): its status bit only shows people with no ground, whom the engine does not
+	// hide or hold.
+	c.set(id::showPeople, [](Machine &m) -> Result<Flow> {
+		if (!m.input().ungrounded) {
+			return fail("813 needs the field's people");
+		}
+		if (*m.input().ungrounded) {
+			return fail("813 with a person who has no ground: the engine does not hide them (O61)");
 		}
 		return Flow::Continue;
 	});

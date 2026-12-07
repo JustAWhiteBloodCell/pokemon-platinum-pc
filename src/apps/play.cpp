@@ -542,6 +542,7 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 	told.hatched = static_cast<std::uint8_t>(wild_.party.size());  // no eggs are played yet
 	told.zone = state.zone;
 	told.facing = static_cast<std::uint8_t>(state.facing);
+	told.ungrounded = sim::anyUngrounded(state);
 	told.flagOf = [&](std::uint16_t id) { return sim::flagOf(state, id); };
 	told.soundOf = soundOf_;
 	told.cryOf = cryOf_;

@@ -16,12 +16,12 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'F', 'S'};
-constexpr std::uint32_t kVersion = 7;
+constexpr std::uint32_t kVersion = 8;
 // The player's local id: the first record, before the people's (game-scripts.md, 685).
 constexpr std::uint16_t kPlayerId = 255;
 // The player's part, then a count of people, each kPersonSize bytes, then the checksum.
 constexpr std::size_t kSize = 4 + 4 + 2 + 4 + 4 + 4 + 1 + 1 + 2 + 2 + 1 + 8 + 1 + 2;
-constexpr std::size_t kPersonSize = 2 + 2 + 2 + 2 + 2 + 4 + 4 + 4 + 1 + 1 + 2 + 2 + 1 + 1;
+constexpr std::size_t kPersonSize = 2 + 2 + 2 + 2 + 2 + 4 + 4 + 4 + 1 + 1 + 2 + 2 + 1 + 1 + 1;
 constexpr std::uint64_t kMostCycle = 31;
 // More people than this in a save is damage: an event file holds at most a few dozen.
 constexpr std::size_t kMostPeople = 1024;
@@ -216,6 +216,7 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 		put(out, p.length, 2);
 		put(out, p.cycle, 1);
 		put(out, p.hidden ? 1 : 0, 1);
+		put(out, p.grounded ? 1 : 0, 1);
 	}
 	put(out, s.scripted.size(), 2);
 	for (const Scripted &m : s.scripted) {
@@ -288,13 +289,15 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 		p.length = static_cast<std::uint16_t>(get(bytes, at, 2));
 		const auto pc = get(bytes, at, 1);
 		const auto hidden = get(bytes, at, 1);
-		if (pf > 3 || pm > 4 || pc > kMostCycle || hidden > 1) {
+		const auto grounded = get(bytes, at, 1);
+		if (pf > 3 || pm > 4 || pc > kMostCycle || hidden > 1 || grounded > 1) {
 			return fail("the field state has a person out of range");
 		}
 		p.facing = static_cast<Facing>(pf);
 		p.motion = static_cast<Motion>(pm);
 		p.cycle = static_cast<std::uint8_t>(pc);
 		p.hidden = hidden == 1;
+		p.grounded = grounded == 1;
 		s.people.push_back(p);
 	}
 	const std::size_t end = bytes.size() - 4;
@@ -582,7 +585,8 @@ Result<std::vector<Person>> FieldWorld::people(std::uint16_t zone, const script:
 		if (!ground) {
 			return std::unexpected(ground.error());
 		}
-		p.y = *ground == noHeight ? given : static_cast<std::int32_t>(*ground);
+		p.grounded = *ground != noHeight;
+		p.y = p.grounded ? static_cast<std::int32_t>(*ground) : given;
 		out.push_back(p);
 	}
 	return out;
@@ -660,6 +664,10 @@ std::optional<std::uint16_t> flagOf(const FieldState &state, std::uint16_t id) {
 		}
 	}
 	return std::nullopt;
+}
+
+bool anyUngrounded(const FieldState &state) {
+	return std::ranges::any_of(state.people, [](const Person &p) { return !p.hidden && !p.grounded; });
 }
 
 std::optional<std::uint16_t> movementOf(const FieldState &state, std::uint16_t id) {

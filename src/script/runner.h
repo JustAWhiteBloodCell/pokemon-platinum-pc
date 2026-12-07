@@ -90,6 +90,8 @@ struct Input {
 	std::optional<std::uint8_t> place = {};
 	// The way the player faces (0 up, 1 down, 2 left, 3 right), asked by 445; none where no field is given.
 	std::optional<std::uint8_t> facing = {};
+	// Whether a person present has no ground under them, asked by 813; none where no field is given.
+	std::optional<bool> ungrounded = {};
 };
 
 // What a command leaves its script to do next.

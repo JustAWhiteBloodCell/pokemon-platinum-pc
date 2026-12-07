@@ -43,6 +43,8 @@ struct Person {
 	std::uint16_t frame = 0, length = 0;
 	std::uint8_t cycle = 0;  // as FieldState::cycle; people do not move yet, so it stays as placed
 	bool hidden = false;  // hidden by a script; nothing sets it yet (a person whose event flag is set is not placed)
+	// Ground was found under the person when placed; the game hides and holds still those without (O61).
+	bool grounded = true;
 	bool operator==(const Person &) const = default;
 };
 
@@ -81,6 +83,8 @@ struct FieldState {
 std::optional<std::uint16_t> movementOf(const FieldState &state, std::uint16_t id);
 // The event flag of the first person present with local id `id`, not hidden; none if no one is (command 101).
 std::optional<std::uint16_t> flagOf(const FieldState &state, std::uint16_t id);
+// Whether a person present, not hidden, was placed with no ground under them (command 813, O61).
+bool anyUngrounded(const FieldState &state);
 
 // What the player holds during one step.
 struct FieldInput {
