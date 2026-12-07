@@ -577,6 +577,47 @@ void confusion() {
 	PT_CHECK(back && back->battlers[1].condition == 4);
 }
 
+// Drain (battle.md, Drain): half the HP the target lost, at least 1, up to the user's maximum.
+void drainHeal() {
+	Battler user;
+	user.hp = 50;
+	user.maxHp = 60;
+	PT_CHECK(drained(user, 9) == 4 && drained(user, 1) == 1 && drained(user, 0) == 1 && drained(user, 30) == 10);
+	user.hp = 60;
+	PT_CHECK(drained(user, 8) == 0);
+}
+
+// Sleep (battle.md, Sleep): a length of 2-5 drawn once, the counter falling with no draw before each move, a wake and
+// a move at 0; Thunder Wave and Hypnosis fail on a battler with a status.
+void sleepAndWave() {
+	const Data d = data();
+	formats::move::Move hypnosis{.effect = putToSleep, .kind = 2, .accuracy = 60};
+	formats::move::Move wave{.effect = paralyse, .kind = 2, .type = 13, .accuracy = 100};
+	for (std::uint32_t seed = 0; seed < 32; ++seed) {
+		Battler b;
+		Lcg r{seed};
+		auto put = inflict(r, b, hypnosis, d.types);
+		PT_CHECK(put && *put && r.state == after(seed, 1));
+		const std::uint32_t length = b.status;
+		PT_CHECK(length >= 2 && length <= 5);
+		for (std::uint32_t turn = 1; turn < length; ++turn)
+			PT_CHECK(sleeps(b));
+		PT_CHECK(!sleeps(b) && b.status == 0 && !sleeps(b));
+		Lcg again{seed};
+		Battler para;
+		para.status = paralysed;
+		auto failed = inflict(again, para, hypnosis, d.types);
+		PT_CHECK(failed && !*failed && again.state == seed && para.status == paralysed);
+		Battler fresh;
+		auto shocked = inflict(again, fresh, wave, d.types);
+		PT_CHECK(shocked && *shocked && fresh.status == paralysed && again.state == seed);
+	}
+	Battler insomniac;
+	insomniac.ability = 15;
+	Lcg r{1};
+	PT_CHECK(!inflict(r, insomniac, hypnosis, d.types));
+}
+
 // The generator's state `draws` draws before `state`.
 std::uint32_t before(std::uint32_t state, int draws) {
 	constexpr std::uint32_t inverse = 0xEEB9EB65;  // of 0x41C64E6D mod 2^32
@@ -1137,7 +1178,7 @@ void gamesTurns() {
 		return;
 	std::size_t played = 0, same = 0, refused = 0, criticals = 0, misses = 0, faints = 0, forcedAway = 0, runs = 0,
 	            escapes = 0, switches = 0, sentIn = 0, switchedOut = 0, throws = 0, caught = 0, shakes = 0, heals = 0,
-	            paralyses = 0, fullyParalysed = 0, confused = 0, hurt = 0;
+	            paralyses = 0, fullyParalysed = 0, confused = 0, hurt = 0, drains = 0, inflicted = 0, slept = 0, flinches = 0, strikes = 0, recoils = 0;
 	for (const Recorded &r : readTurns(turnsPath)) {
 		BattleState s = r.start;
 		bool enemySent = false;  // the trainer has one more
@@ -1198,7 +1239,13 @@ void gamesTurns() {
 				misses += !a.hit;
 				paralyses += a.paralysedTarget;
 				confused += a.confusedTarget;
+				drains += a.drained > 0;
+				inflicted += a.statusTarget;
+				strikes += a.strikes;
+				recoils += a.recoiled > 0;
 			}
+			slept += std::size_t{t->slept[0]} + t->slept[1];
+			flinches += std::size_t{t->flinched[0]} + t->flinched[1];
 			fullyParalysed += std::size_t{t->fullyParalysed[0]} + t->fullyParalysed[1];
 			hurt += std::size_t{t->hurtItself[0]} + t->hurtItself[1];
 			runs += r.run;
@@ -1226,9 +1273,9 @@ void gamesTurns() {
 	std::printf("battle_test: the game's turns: %zu played, %zu the same, %zu refused; among them %zu critical hits, %zu "
 	            "misses, %zu faints, %zu forced against the AI's choice, %zu runs, %zu escapes, %zu switches, %zu sent in "
 	            "after a faint, %zu trainer switches out, %zu balls thrown, %zu shakes, %zu caught, %zu items used, %zu "
-	            "paralysed, %zu fully paralysed, %zu confused, %zu hurt in confusion\n",
+	            "paralysed, %zu fully paralysed, %zu confused, %zu hurt in confusion, %zu drains, %zu put to sleep or paralysed by a status move, %zu turns asleep, %zu flinch chances passed, %zu strikes of multi-hit moves, %zu recoils\n",
 	            played, same, refused, criticals, misses, faints, forcedAway, runs, escapes, switches, sentIn, switchedOut,
-	            throws, shakes, caught, heals, paralyses, fullyParalysed, confused, hurt);
+	            throws, shakes, caught, heals, paralyses, fullyParalysed, confused, hurt, drains, inflicted, slept, flinches, strikes, recoils);
 }
 
 void gamesWild() {
@@ -1484,6 +1531,8 @@ int main() {
 	turns();
 	paralysis();
 	confusion();
+	drainHeal();
+	sleepAndWave();
 	running();
 	catching();
 	healing();

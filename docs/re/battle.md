@@ -37,7 +37,7 @@ one for a stat-lowering move).
 | 0x4C | 2 | HP | `confirmed` (falls by the damage of a hit) |
 | 0x50 | 2 | Maximum HP | `likely` |
 | 0x68 | 4 | Personality value | `likely` |
-| 0x6C | 4 | Status: 0x40 paralysed (Paralysis) | `confirmed` for 0x40; other bits not read |
+| 0x6C | 4 | Status: 0x40 paralysed (Paralysis); bits 0-2 the sleep counter (Sleep) | `confirmed` for these; other bits not read |
 | 0x70 | 4 | Condition: bits 0-2 the confusion counter (Confusion); 0x40000000 set by Defense Curl (effect 156; guess: Rollout's doubling) | `confirmed` for bits 0-2 and that Defense Curl sets 0x40000000 (stat-defense-curl cases); other bits not read |
 
 ## The turn's chosen actions
@@ -297,6 +297,113 @@ and the paralysis draw only after it moves), a self-hit that knocks the battler 
 Shield Dust (19) and Serene Grace (32) with Confusion, Supersonic under flags 2, 8 or 10 or on Own Tempo, Supersonic
 in a double battle, other condition bits, and a run, switch, ball or item while a battler is confused. The explainer
 also reads a substitute and Safeguard as blocking both moves; neither is played.
+
+## Drain
+
+**The heal.** A move of effect 3 (Absorb, Mega Drain, Leech Life and two others) deals damage as plain damage, with
+the same draws, and no draw of its own. After a hit the user regains half the HP the target lost (rounded down, at
+least 1, and not past its maximum). `confirmed`: the drain cases below. Against a Starly of 1 HP the boosted Absorb
+(damage 4 or more) gave back 1: half the HP lost, not half the damage. A miss gives nothing (`confirmed` in the
+cases' misses). The explainer reads the same (drain answer), and Liquid Ooze (64) on the target as hurting the user
+by the same amount, Big Root as raising the heal and Heal Block as stopping it (`likely`).
+
+**Pinch abilities.** Overgrow (65) raises a Grass move's power by half when its user has a third of its maximum HP or
+less (power x 15 / 10, before the formula). `confirmed`: the player's Turtwig at 60 of 200 HP; without the boost all six
+drain-player cases differ on their first turn. Blaze (66, Fire), Torrent (67, Water) and Swarm (68, Bug) are
+played the same way, `guess` (no case uses them).
+
+**The trainer's AI.** Effect 3 scores as a damaging move under the flags measured (the trainer cases below, flags
+0x23, match). The explainer reads flag 2 as taking 3 off a resisted drain move on a draw of 50 or more (`likely`); the
+engine refuses that until measured.
+
+**Cases.** `battle_turns.py`'s drain cases: the player's Absorb at 60 of 200 HP against a Starly of special defence
+5; the same against a Starly of 1 HP, knocked out; the Starly's Absorb beside Tackle; and the trainer's. 24 cases, 150
+turns, 71 drains, all the same. `battle_doubles.py`'s drain cases: Absorb for both player battlers at 60 HP, and for
+both foes beside Tackle: 12 cases, 96 of 96 turns the same.
+
+**Not measured, refused by the engine:** Liquid Ooze on the target, and AI flag 2 with a resisted drain move. Held
+items (Big Root) are refused everywhere; Heal Block and substitutes are not played.
+
+## Sleep and Thunder Wave
+
+**Landing.** Hypnosis (95, effect 1) and Thunder Wave (86, effect 67) draw for accuracy as any move. When one lands on
+a target with no status, sleep makes one draw from 0x02242C91, the draw confusion's length uses (Confusion), and sets
+bits 0-2 of the status word (+0x6C) to the draw mod 4 plus 2; Thunder Wave makes no draw and sets 0x40 (Paralysis).
+Then the two pairs of a hit follow. On a target with a status either lands without effect, and the one pair of a miss
+follows. `confirmed` by the cases below.
+
+**Asleep.** Before a sleeping battler's move the counter falls by 1, with no draw. While it stays above 0 the battler
+sleeps: no PP, and the one pair of a miss. At 0 it wakes and moves in the same turn. So a length of c sleeps c-1
+turns. `confirmed` by the cases below; the explainer reads the same (status-paralysis-sleep answer).
+
+**The trainer's AI.** Under flag 0 either move scores -10 on a target with a status; flag 5's +2 applies as to other
+status moves (`confirmed`: the trainer cases, flags 0x23). The explainer reads more -10s for Insomnia (15) and Vital
+Spirit (72) against sleep, and for a Ground target, Limber (7), Volt Absorb (10), Motor Drive (78) or Magic Guard (98)
+against Thunder Wave; the engine refuses those.
+
+**Cases.** `battle_turns.py`'s sleep and wave cases: the player's Hypnosis or Thunder Wave against the wild Starly with
+Tackle in both slots, the Starly's beside Tackle, and the trainer's beside Tackle. 36 cases, 360 of 360 turns the
+same: 61 statuses landed, 91 turns asleep, 33 stops by full paralysis.
+
+**Not measured, refused by the engine:** the abilities above against the move, Synchronize against Thunder Wave, a
+Ground target of Thunder Wave, a battler both asleep and confused, both moves in a double battle. The explainer also
+reads Leaf Guard in sun, a substitute, Safeguard and Uproar as blocking them; none of those is played.
+
+## Flinching
+
+**The chance.** A move of effect 31 (Bite, Headbutt, Stomp, Astonish and others) deals damage as plain damage and after
+a hit draws from 0x022538B3, the paralysis chance's draw (Paralysis): below the record's chance (30 for Bite) mod 100,
+with the target standing, the target flinches. A target that has not moved yet this turn then loses its move: no PP,
+no draw, and the one pair of a miss (in a double battle, the move's end pass). A target that has moved already loses
+nothing. `confirmed` by the cases below, in singles and doubles.
+
+**Cases.** `battle_turns.py`'s flinch cases: the player's Bite against the slower wild Starly with Tackle in both
+slots, a faster Starly's Bite beside Tackle, and the trainer's faster Pokémon's (flags 0x23). 18 cases, 180 of 180
+turns the same, 50 chances passed. `battle_doubles.py`'s flinch cases: Bite for both player battlers (5 turns: by the
+sixth a foe is knocked out, and the level gained rebuilds the player battlers' HP from the party, which the 200-HP
+cases do not match), and for both foes beside Tackle: 12 cases, 78 of 78 turns the same, 39 chances passed.
+
+**Not measured, refused by the engine:** Inner Focus (39) and Shield Dust (19) on the target, Serene Grace (32) on the
+user, a flinch on a battler with a status or confusion (which check comes first is not measured), and an effect-31
+move on a target its type cannot touch.
+
+## Fixed damage
+
+**Effect 87** (Night Shade, Seismic Toss) draws for accuracy only: no critical or random factor draw. On a hit the
+target loses HP equal to the user's level, whatever the types' factors, up to its HP; then the two pairs of a hit, or
+the one draw after a knock-out, as for any move. `confirmed`: `battle_turns.py`'s fixed cases, the player's Seismic
+Toss against the wild Starly (Normal and Flying), the Starly's beside Tackle, and the player's against a Starly of
+12 HP, knocked out in two hits: 18 cases, 108 of 108 turns the same.
+
+**Not measured, refused by the engine:** a target the move's type cannot touch (Night Shade on a Normal type), the
+trainer's AI with effect 87, and effect 87 in a double battle.
+
+## Multi-hit moves
+
+**The count.** A move of effect 29 (Fury Attack, Double Slap, Pin Missile and others) first draws from 0x022422D9: mod
+4 below 2 gives that plus 2 strikes; otherwise a second draw from 0x022422EB gives mod 4 plus 2, so 2-5 in all, the
+first draw's 0 and 1 favouring 2 and 3. `confirmed`: every count in the probes and the cases below.
+
+**The strikes.** Each strike draws for a critical hit and the random factor, as plain damage (A move's draws); the
+first also draws for accuracy, and a miss there ends the move with the one pair of a miss. Each strike that leaves the
+target standing is followed by a pair, and the last by one more, so a single strike's draws match a plain hit's. A
+strike that knocks the target out ends the move (the draws after are not compared: a faint ends a single battle).
+`confirmed`: `battle_turns.py`'s multi cases, the player's Fury Attack against the wild Starly, the Starly's beside
+Tackle, and the player's against a Starly of 10 HP: 18 cases, 108 of 108 turns the same, 179 strikes.
+
+**Not measured, refused by the engine:** a target the move's type cannot touch, the trainer's AI with effect 29, and
+effect 29 in a double battle.
+
+## Recoil
+
+**Effect 48** (Take Down, Submission) deals damage as plain damage, with the same draws and none of its own. After a
+hit the user loses a quarter of the HP the target lost, rounded down, at least 1. `confirmed`: `battle_turns.py`'s
+recoil cases, the player's Take Down against the wild Starly, the Starly's beside Tackle, and the player's against a
+Starly of 6 HP, knocked out, where the player lost 1, a quarter of the HP lost and not of the damage: 18 cases, 103 of
+103 turns the same, 63 recoils. The minimum of 1 is `likely`: no case dealt less than 4.
+
+**Not measured, refused by the engine:** Rock Head (69) and Magic Guard (98) on the user, recoil that knocks the user
+out, the trainer's AI with effect 48, and effect 48 in a double battle.
 
 ## The enemy's choice
 
@@ -833,18 +940,20 @@ items).
 It records the battlers and the generator at the end of every turn; `tests/battle_test.cpp` then plays each case in
 the engine from the same start and seed and compares, turn by turn, both battlers (HP, PP, stages and every other
 field, the status word too), who moved first or whether the player got away or caught the Pokémon, and the generator (not when a faint ends the battle). Last
-run, every case of the file at once (these and the stat-stage, Quick Attack, paralysis and confusion cases: 244
-cases): **1571 of 1571 turns the same**, among them 83 critical hits, 181 misses, 68 faints, 53 turns forced against
+run, every case of the file at once (these and the stat-stage, Quick Attack, paralysis, confusion, drain, sleep and
+Thunder Wave, flinch, fixed-damage, multi-hit and recoil cases: 376 cases): **2580 of 2580 turns the same**, among
+them 160 critical hits, 312 misses, 92 faints, 53 turns forced against
 the AI's choice, 31 runs of which 12 got away, 6 switches, 26 send-ins after a faint, 11 trainer switches out, 64
-balls thrown (155 shakes, 29 caught), 78 items used, 8 paralysed, 9 fully paralysed, 51 confused and 57 self-hits;
-none refused.
+balls thrown (155 shakes, 29 caught), 78 items used, 8 paralysed by Thunder Shock, 42 fully paralysed, 51 confused, 57
+self-hits, 71 drains, 61 put to sleep or paralysed by a status move, 91 turns asleep, 50 flinch chances passed, 179 strikes of multi-hit moves and 63 recoils; none refused.
 
 **Stat-stage cases.** `battle_turns.py record ROM --cases stat-` plays the stat-stage cases alone (Stat-stage moves):
 48 cases, 18 moves used by the player, and the wild Starly's or the trainer's stat moves (flags 0x23). Last run:
 **408 of 408 turns the same**.
 
-**Move coverage.** Single battles play 91 of the ROM's 470 move records: 55 damaging moves (30 of effect 0, 8 of
-effect 103, 10 of effect 6, 7 of effect 76), the 33 stat-stage moves and the 3 of effect 49 (wild_test's moveSurvey
+**Move coverage.** Single battles play 137 of the ROM's 470 move records: 77 damaging moves (30 of effect 0, 8 of
+effect 103, 10 of effect 6, 7 of effect 76, 5 of effect 3, 15 of effect 31, 2 of effect 48), the 33 stat-stage moves, the 3 of effect 49, the 10
+of effects 1 and 67, the 2 of effect 87 and the 12 of effect 29 (wild_test's moveSurvey
 prints the count). `tests/wild_test.cpp` (moveSurvey, with PT_ROM) counts which effects the early game's Pokémon use:
 273 wild Pokémon (grass slots of level 15 or less, their last four moves) and 414 trainers' Pokémon (trainers whose
 Pokémon are all level 22 or less). A Pokémon counts once per effect. The most used: plain damage 430, effect 19
@@ -882,7 +991,7 @@ three callers of the passes below), pressing A every second, and touching Magnem
 target menu's cursor rests on the empty box, where A does nothing): 4 with the moves as they come, 8 with the enemies'
 moves set to Tackle and Growl (Magnemite) and Tackle and Leer (Ralts) and the players' to Tackle in both slots, and 4
 of those with every battler at 200 HP; 24 more for the battle's end and the stat-stage moves, and 6 for a
-replacement (below); then the Quick Attack, paralysis and confusion cases (their sections). 686 turns compared, the
+replacement (below); then the Quick Attack, paralysis, confusion, drain and flinch cases (their sections). 860 turns compared, the
 natural cases not. The players aim at Ralts (battler 3), or Magnemite once Ralts is down. A level-up rebuilds a player battler's
 moves and HP from its party entry, so `record` copies the case's moves, PP and HP (within the entry's maximum) into
 the battle's copy of the party too.

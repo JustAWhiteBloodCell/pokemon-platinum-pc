@@ -45,6 +45,7 @@ struct Action {
 	std::uint16_t damage = 0;
 	bool paralysedTarget = false;  // the move's chance paralysed the target
 	bool confusedTarget = false;   // the move's chance confused the target
+	std::uint16_t drained = 0;     // HP the user regained (battle.md, Drain)
 	bool operator==(const Action &) const = default;
 };
 
@@ -53,6 +54,7 @@ struct Turn {
 	std::vector<Action> actions;
 	std::array<bool, 4> fullyParalysed{};  // by battler; such a battler has no action (battle.md, Paralysis)
 	std::array<bool, 4> hurtItself{};      // by battler, in its confusion; no action either (battle.md, Confusion)
+	std::array<bool, 4> flinched{};        // by battler: a flinch chance passed against it (battle.md, Flinching)
 	struct Gained {
 		std::uint8_t battler = 0;  // 0 or 2
 		Gain gain;

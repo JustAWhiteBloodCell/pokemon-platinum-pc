@@ -408,7 +408,7 @@ void gamesTurns() {
 		return;
 	std::size_t played = 0, same = 0, refused = 0, levels = 0, choices = 0, retargets = 0, spread = 0, misses = 0, criticals = 0,
 	            faints = 0, threes = 0, replacements = 0,
-	            paralyses = 0, fullyParalysed = 0, confused = 0, hurt = 0;
+	            paralyses = 0, fullyParalysed = 0, confused = 0, hurt = 0, drains = 0, flinches = 0;
 	for (const Recorded &r : readRecord(path)) {
 		if (r.name.starts_with("natural"))
 			continue;  // their moves have effects the engine does not play
@@ -483,11 +483,14 @@ void gamesTurns() {
 				criticals += a.critical;
 				paralyses += a.paralysedTarget;
 				confused += a.confusedTarget;
+				drains += a.drained > 0;
 			}
 			for (bool f : t->fullyParalysed)
 				fullyParalysed += f;
 			for (bool h : t->hurtItself)
 				hurt += h;
+			for (bool f : t->flinched)
+				flinches += f;
 			same += ok;
 			if (!ok)
 				std::printf("battle_doubles_test: %s turn %zu differs:%s\n", r.name.c_str(), k + 1, why.c_str());
@@ -496,9 +499,9 @@ void gamesTurns() {
 	std::printf("battle_doubles_test: %zu of %zu recorded turns the same, %zu refused; %zu levels gained, "
 	            "%zu enemy choices, %zu "
 	            "retargets, %zu spread hits, %zu misses, %zu critical hits, %zu faints, %zu turns with a battler down, "
-	            "%zu replacements, %zu paralysed, %zu fully paralysed, %zu confused, %zu hurt in confusion\n",
+	            "%zu replacements, %zu paralysed, %zu fully paralysed, %zu confused, %zu hurt in confusion, %zu drains, %zu flinch chances passed\n",
 	            same, played, refused, levels, choices, retargets, spread, misses, criticals, faints, threes,
-	            replacements, paralyses, fullyParalysed, confused, hurt);
+	            replacements, paralyses, fullyParalysed, confused, hurt, drains, flinches);
 	PT_CHECK(played > 0 && same == played);
 }
 

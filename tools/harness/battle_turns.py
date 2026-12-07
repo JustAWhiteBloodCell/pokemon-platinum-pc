@@ -218,6 +218,89 @@ CASES.update({
 	                            {**LONG, (1, 0x0C): u16(33) + u16(SUPERSONIC), (1, 0x2C): bytes([30, 30])})
 	   for k in range(6)},
 })
+# Absorb (71, effect 3: the user regains half the damage) from a hurt player against a Starly of special defence 5,
+# with Overgrow's boost at 60 of 200 HP; against a Starly of 1 HP with the boost too, so the heal shows whether it is
+# half the damage or half the HP lost; and the Starly's Absorb beside Tackle. The trainer's Absorb beside Tackle,
+# scored by its flags.
+ABSORB = 71
+SOFT = {(1, 0x0A): u16(5)}
+CASES.update({
+	**{f"drain-player{k}": Case(WILD, (0x69000000 + 0x2B3C4D9 * k) & 0xFFFFFFFF, None, 8,
+	                            {**LONG, **player_move(ABSORB), **SOFT, (0, HP): u16(60)}) for k in range(6)},
+	**{f"drain-ko{k}": Case(WILD, (0x6A000000 + 0x3C4D5EB * k) & 0xFFFFFFFF, None, 2,
+	                        {**player_move(ABSORB), **SOFT, (0, HP): u16(7), (1, HP): u16(1)}) for k in range(6)},
+	**{f"drain-enemy{k}": Case(WILD, (0x6B000000 + 0x4D5E6FD * k) & 0xFFFFFFFF, None, 8,
+	                           {**LONG, (1, 0x0C): u16(33) + u16(ABSORB), (1, 0x2C): bytes([30, 30]), (1, HP): u16(90),
+	                            (0, 0x0A): u16(4)}) for k in range(6)},
+	**{f"drain-trainer{k}": Case(TRAINER, (0x6C000000 + 0x5E6F70F * k) & 0xFFFFFFFF, None, 8,
+	                             {**LONG, (1, 0x0C): u16(33) + u16(ABSORB), (1, 0x2C): bytes([30, 30]), (1, HP): u16(90),
+	                              (0, 0x0A): u16(4)}) for k in range(6)},
+})
+# Hypnosis (95, effect 1: sleep) and Thunder Wave (86, effect 67: paralysis) for the player against the wild Starly
+# with Tackle in both slots, for the Starly beside Tackle, and for the trainer's Pokémon beside Tackle.
+HYPNOSIS, WAVE = 95, 86
+
+
+def status_cases(name: str, move: int, base: int) -> dict:
+	enemy = {(1, 0x0C): u16(33) + u16(move), (1, 0x2C): bytes([30, 30])}
+	return {
+		**{f"{name}-player{k}": Case(WILD, (base + 0x2A3B4C1 * k) & 0xFFFFFFFF, None, 10,
+		                             {**LONG, **player_move(move), (1, 0x0C): u16(33) + u16(33)}) for k in range(6)},
+		**{f"{name}-enemy{k}": Case(WILD, (base + 0x1000000 + 0x3B4C5D3 * k) & 0xFFFFFFFF, None, 10, {**LONG, **enemy})
+		   for k in range(6)},
+		**{f"{name}-trainer{k}": Case(TRAINER, (base + 0x2000000 + 0x4C5D6E5 * k) & 0xFFFFFFFF, None, 10,
+		                              {**LONG, **enemy}) for k in range(6)},
+	}
+
+
+CASES.update({**status_cases("sleep", HYPNOSIS, 0x6D000000), **status_cases("wave", WAVE, 0x70000000)})
+# Bite (44, effect 31: a 30% chance to flinch) for the player against the slower wild Starly with Tackle in both slots,
+# for a faster Starly beside Tackle, and for the trainer's faster Pokémon beside Tackle.
+BITE = 44
+FAST_FOE = {(1, SPEED): u16(30), (1, 0x0C): u16(33) + u16(BITE), (1, 0x2C): bytes([30, 30])}
+CASES.update({
+	**{f"flinch-player{k}": Case(WILD, (0x73000000 + 0x2A3B4C1 * k) & 0xFFFFFFFF, None, 10,
+	                             {**LONG, **player_move(BITE), (1, 0x0C): u16(33) + u16(33)}) for k in range(6)},
+	**{f"flinch-enemy{k}": Case(WILD, (0x74000000 + 0x3B4C5D3 * k) & 0xFFFFFFFF, None, 10, {**LONG, **FAST_FOE})
+	   for k in range(6)},
+	**{f"flinch-trainer{k}": Case(TRAINER, (0x75000000 + 0x4C5D6E5 * k) & 0xFFFFFFFF, None, 10, {**LONG, **FAST_FOE})
+	   for k in range(6)},
+})
+# Seismic Toss (69, effect 87: damage equal to the user's level) for the player against the wild Starly with Tackle in
+# both slots, and for the Starly beside Tackle; against 12 HP, so it knocks the Starly out.
+TOSS = 69
+CASES.update({
+	**{f"fixed-player{k}": Case(WILD, (0x76000000 + 0x2A3B4C1 * k) & 0xFFFFFFFF, None, 8,
+	                            {**LONG, **player_move(TOSS), (1, 0x0C): u16(33) + u16(33)}) for k in range(6)},
+	**{f"fixed-enemy{k}": Case(WILD, (0x77000000 + 0x3B4C5D3 * k) & 0xFFFFFFFF, None, 8,
+	                           {**LONG, (1, 0x0C): u16(33) + u16(TOSS), (1, 0x2C): bytes([30, 30])}) for k in range(6)},
+	**{f"fixed-ko{k}": Case(WILD, (0x78000000 + 0x4C5D6E5 * k) & 0xFFFFFFFF, None, 4,
+	                        {**player_move(TOSS), (1, HP): u16(12)}) for k in range(6)},
+})
+# Fury Attack (31, effect 29: 2-5 strikes) for the player against the wild Starly with Tackle in both slots, for the
+# Starly beside Tackle, and against a Starly of 10 HP, so a strike before the last can knock it out.
+FURY = 31
+CASES.update({
+	**{f"multi-player{k}": Case(WILD, (0x79000000 + 0x2A3B4C1 * k) & 0xFFFFFFFF, None, 8,
+	                            {**LONG, **player_move(FURY), (1, 0x0C): u16(33) + u16(33)}) for k in range(6)},
+	**{f"multi-enemy{k}": Case(WILD, (0x7A800000 + 0x3B4C5D3 * k) & 0xFFFFFFFF, None, 8,
+	                           {**LONG, (1, 0x0C): u16(33) + u16(FURY), (1, 0x2C): bytes([30, 30])}) for k in range(6)},
+	**{f"multi-ko{k}": Case(WILD, (0x7B800000 + 0x4C5D6E5 * k) & 0xFFFFFFFF, None, 3,
+	                        {**player_move(FURY), (1, HP): u16(10)}) for k in range(6)},
+})
+# Take Down (36, effect 48: the user loses a quarter of the damage) for the player against the wild Starly with Tackle
+# in both slots, for the Starly beside Tackle, and against a Starly of 6 HP, so the recoil shows whether it is a quarter
+# of the damage or of the HP lost.
+TAKE_DOWN = 36
+CASES.update({
+	**{f"recoil-player{k}": Case(WILD, (0x7C800000 + 0x2A3B4C1 * k) & 0xFFFFFFFF, None, 8,
+	                             {**LONG, **player_move(TAKE_DOWN), (1, 0x0C): u16(33) + u16(33)}) for k in range(6)},
+	**{f"recoil-enemy{k}": Case(WILD, (0x7D800000 + 0x3B4C5D3 * k) & 0xFFFFFFFF, None, 8,
+	                            {**LONG, (1, 0x0C): u16(33) + u16(TAKE_DOWN), (1, 0x2C): bytes([30, 30])})
+	   for k in range(6)},
+	**{f"recoil-ko{k}": Case(WILD, (0x7E800000 + 0x4C5D6E5 * k) & 0xFFFFFFFF, None, 3,
+	                         {**player_move(TAKE_DOWN), (1, HP): u16(6)}) for k in range(6)},
+})
 
 # The trainer's party in RAM (two copies; the count is the word before each), in battle-jit.dst.
 TRAINER_PARTIES = (0x022A94D4, 0x022C9FF8)

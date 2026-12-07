@@ -28,6 +28,14 @@ inline constexpr std::uint32_t confusionTurns = 0x7;  // the condition word's co
 inline constexpr std::uint32_t curled = 0x40000000;   // the condition word's bit Defense Curl sets (battle.md, Battlers)
 inline constexpr std::uint16_t confuse = 49;           // the effect: confuse the target
 inline constexpr std::uint16_t confusionChance = 76;   // the effect: damage, then the record's chance to confuse
+inline constexpr std::uint16_t drain = 3;              // the effect: damage, and the user regains half of it
+inline constexpr std::uint32_t sleepTurns = 0x7;      // the status word's sleep counter (battle.md, Sleep)
+inline constexpr std::uint16_t putToSleep = 1;         // the effect: the target falls asleep
+inline constexpr std::uint16_t paralyse = 67;          // the effect: the target is paralysed (Thunder Wave)
+inline constexpr std::uint16_t flinchChance = 31;      // the effect: damage, then the record's chance to flinch
+inline constexpr std::uint16_t levelDamage = 87;       // the effect: damage equal to the user's level
+inline constexpr std::uint16_t multiHit = 29;          // the effect: 2-5 strikes of damage
+inline constexpr std::uint16_t recoil = 48;            // the effect: damage, and the user loses a quarter of it
 enum Stage : std::uint8_t { Hp = 0, Attack, Defence, Speed, SpAttack, SpDefence, Accuracy, Evasion };
 
 // The fields of a battler the turn reads and writes, as the game keeps them (battle.md, "Battlers").
@@ -44,7 +52,7 @@ struct Battler {
 	std::uint32_t ivs = 0;          // battler +0x14: HP, attack, defence, speed, special attack, special defence, 5 bits each
 	std::uint16_t item = 0;         // held; a turn with one is refused
 	std::uint8_t ability = 0;       // battler +0x27
-	std::uint32_t status = 0;       // battler +0x6C: 0 or paralysed; other conditions are refused
+	std::uint32_t status = 0;       // battler +0x6C: paralysed or the sleep counter; other conditions are refused
 	std::uint32_t condition = 0;    // battler +0x70: the confusion counter and `curled`; other bits are refused. Not kept after
 	                                // the battle or a switch
 	std::uint32_t experience = 0;   // the party entry's total (battle.md, Experience); 0 for a foe
@@ -106,6 +114,10 @@ struct Action {
 	std::uint16_t damage = 0;
 	bool paralysedTarget = false;  // the move's chance paralysed the target
 	bool confusedTarget = false;   // the move confused the target
+	std::uint16_t drained = 0;     // HP the user regained (battle.md, Drain)
+	bool statusTarget = false;     // a status move put the target to sleep or paralysed it
+	std::uint8_t strikes = 0;      // the strikes that landed, for a multi-hit move
+	std::uint16_t recoiled = 0;    // HP the user lost to recoil (battle.md, Recoil)
 	bool operator==(const Action &) const = default;
 };
 
@@ -121,6 +133,8 @@ struct Turn {
 	std::vector<Action> actions;  // the moves used, in order; a battler fully paralysed has none
 	std::array<bool, 2> fullyParalysed{};  // by side (battle.md, Paralysis)
 	std::array<bool, 2> hurtItself{};      // by side, in its confusion (battle.md, Confusion)
+	std::array<bool, 2> slept{};           // by side: asleep as its move came (battle.md, Sleep)
+	std::array<bool, 2> flinched{};        // by side: a flinch chance passed against it this turn (battle.md, Flinching)
 	std::optional<Gain> gain{};  // set by sim::wild when the player's side wins: the fighter's
 	struct MemberGain {
 		std::uint8_t member = 0;  // of the party
@@ -260,11 +274,24 @@ struct StatChange {
 // A paralysis-chance move's draw after it hits (battle.md, Paralysis): true when it paralysed the target, and
 // Synchronize paralyses `user` too. A target with a status, or knocked out, still takes the draw.
 [[nodiscard]] Result<bool> chanceToParalyse(Lcg &rng, Battler &user, Battler &target, const formats::move::Move &move);
+// Whether `battler` sleeps through its move: the counter falls by 1, with no draw, and at 0 it wakes and moves
+// (battle.md, Sleep).
+[[nodiscard]] bool sleeps(Battler &battler);
+// A status move's effect on `target` once it lands (battle.md, Sleep; Paralysis): false when it fails on a target
+// with a status. Sleep draws its length. Refused: the abilities and types that block it, until measured.
+[[nodiscard]] Result<bool> inflict(Lcg &rng, Battler &target, const formats::move::Move &move,
+                                   const formats::move::TypeTable &types);
+// What a drain move's user regains for `dealt` HP of damage (battle.md, Drain).
+[[nodiscard]] std::uint16_t drained(const Battler &user, std::uint16_t dealt);
 // A confused battler's turn as its move begins (battle.md, Confusion): the counter falls, and while it lasts a draw
 // decides whether it hurts itself instead of moving. True when it did. Refused: a battler that knocks itself out.
 [[nodiscard]] Result<bool> hurtsItself(Lcg &rng, Battler &battler, const formats::move::TypeTable &types);
 // Confuses `target` for 2-5 turns, drawing the length (battle.md, Confusion). Refused: Own Tempo.
 [[nodiscard]] Result<void> confuseTarget(Lcg &rng, Battler &target);
+// A flinch-chance move's draw after it hits (battle.md, Flinching): true when the target loses its move this turn,
+// if it has not moved. The draw is made for a target knocked out too.
+[[nodiscard]] Result<bool> chanceToFlinch(Lcg &rng, const Battler &user, const Battler &target,
+                                          const formats::move::Move &move);
 // A confusion-chance move's draw after it hits (battle.md, Confusion): true when it confused the target.
 [[nodiscard]] Result<bool> chanceToConfuse(Lcg &rng, const Battler &user, Battler &target, const formats::move::Move &move);
 // Whether the target's ability keeps a foe from lowering `stage` (battle.md, Stat-stage moves): Keen Eye (51) its

@@ -91,6 +91,14 @@ Result<void> playDamage(DoubleState &s, std::uint8_t who, const Choice &choice, 
 		}
 		a.damage = std::min(*d, foe.hp);
 		foe.hp -= a.damage;
+		if (m.effect == drain) {
+			constexpr std::uint8_t liquidOoze = 64;
+			if (foe.ability == liquidOoze) {
+				return fail(std::format("doubles: a drain move on battler {} with Liquid Ooze is not measured", target));
+			}
+			a.drained = drained(self, a.damage);
+			self.hp += a.drained;
+		}
 		if (m.effect == paralysisChance) {
 			auto paralysedNow = chanceToParalyse(s.rng, self, foe, m);
 			if (!paralysedNow) {
@@ -104,6 +112,13 @@ Result<void> playDamage(DoubleState &s, std::uint8_t who, const Choice &choice, 
 				return std::unexpected(confusedNow.error());
 			}
 			a.confusedTarget = *confusedNow;
+		}
+		if (m.effect == flinchChance) {
+			auto flinchedNow = chanceToFlinch(s.rng, self, foe, m);
+			if (!flinchedNow) {
+				return std::unexpected(flinchedNow.error());
+			}
+			turn.flinched[target] = turn.flinched[target] || *flinchedNow;
 		}
 		if (foe.hp == 0) {
 			foe.stages.fill(neutralStage);  // battle.md, Double battles: the end
@@ -406,6 +421,13 @@ Result<Turn> step(DoubleState &live, const TurnInput &input, const Data &data) {
 		Battler &self = state.battlers[who];
 		if ((self.condition & confusionTurns) != 0 && self.status != 0) {
 			return fail(std::format("doubles: battler {} both confused and paralysed is not measured", who));
+		}
+		if (turn.flinched[who]) {  // no PP used; the move's end still passes
+			if (self.status != 0 || (self.condition & confusionTurns) != 0) {
+				return fail(std::format("doubles: a flinch of battler {} with a status or confusion is not measured", who));
+			}
+			pass(state);
+			continue;
 		}
 		auto hurt = hurtsItself(state.rng, self, data.types);
 		if (!hurt) {

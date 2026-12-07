@@ -132,6 +132,26 @@ CASES.update({
 	**{f"conf-foes{k}": Case((0x5A000000 + 0x3E4F509 * k) & 0xFFFFFFFF, 10,
 	                         {**PLAYER, **moves(1, 33, CONFUSION), **moves(3, CONFUSION, 33), **LONG}) for k in range(6)},
 })
+# Absorb (71, effect 3: the user regains half the HP lost) for both player battlers at 60 of 200 HP, so Overgrow
+# raises it too; and for both foes beside Tackle, at 90 HP.
+ABSORB = 71
+CASES.update({
+	**{f"drain-player{k}": Case((0x5B000000 + 0x2E3F40B * k) & 0xFFFFFFFF, 8,
+	                            {**moves(0, ABSORB, ABSORB), **moves(2, ABSORB, ABSORB), **PLAIN_FOES, **LONG,
+	                             (0, HP): u16(60), (2, HP): u16(60)}) for k in range(6)},
+	**{f"drain-foes{k}": Case((0x5C000000 + 0x3F4051D * k) & 0xFFFFFFFF, 8,
+	                          {**PLAYER, **moves(1, 33, ABSORB), **moves(3, ABSORB, 33), **LONG, (1, HP): u16(90),
+	                           (3, HP): u16(90)}) for k in range(6)},
+})
+# Bite (44, effect 31: a 30% chance to flinch) for both player battlers, and for both foes beside Tackle. The
+# players' Bites for 5 turns: by the sixth they knock a foe out, and the level gained rebuilds HP from the party.
+BITE = 44
+CASES.update({
+	**{f"flinch-player{k}": Case((0x5D000000 + 0x2F4051F * k) & 0xFFFFFFFF, 5,
+	                             {**moves(0, BITE, BITE), **moves(2, BITE, BITE), **PLAIN_FOES, **LONG}) for k in range(6)},
+	**{f"flinch-foes{k}": Case((0x5E000000 + 0x30516A1 * k) & 0xFFFFFFFF, 8,
+	                           {**PLAYER, **moves(1, 33, BITE), **moves(3, BITE, 33), **LONG}) for k in range(6)},
+})
 
 SLOTS: dict[int, int] = {}   # each player battler's party slot, read while it stands: a fainted battler's byte changes
 
