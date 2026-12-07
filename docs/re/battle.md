@@ -415,9 +415,7 @@ those turns without the generator.
 A trainer's Pokémon that faints with one more in the party is followed by it with no prompt in `battle-jit.dst`, and
 the same draws: one pair as it comes in, then the next choice (`confirmed`, 6 cases, trainer-next0 to trainer-next5,
 31 turns). The experience for the fainted one is given at once: a level-up showed before the next came in. Which of
-several comes next, and the "will you switch?" question of the Shift style, are the explainer's reading only: a score
-of types and moves against the player's Pokémon, and a question that comes only in that style (`likely`, not
-measured); the battle style of `battle-jit.dst`'s save is not read.
+several comes next, and when the game asks "will you switch?", are open (Not known, below).
 
 ## Prize money
 
@@ -425,10 +423,8 @@ Beating a trainer pays the class's prize rate × 4 × a level (`confirmed` for t
 `.harness/work/pz*.py`, not kept). The rates are one byte per trainer class at 0x02270B20 (overlay 16). Winning
 `battle-jit.dst` paid 500 (3,000 to 3,500): class 63's rate is 25, and the Pokémon was level 5. With the rates of
 classes 63, 95 and 96 written as 30, 40 and 50 in RAM, it paid 600, so the rival is class 63. With the beaten
-battler's level (+0x34) written as 10, it still paid 500: the level is not the battler's. That it is the level of the
-last member of the trainer's party as the trainer data gives it is the explainer's reading, `likely`; the one member
-seen is the last. Also the explainer's reading, not measured: an item held by the player's Pokémon that doubles it
-(hold effect 0x3A), a second doubling in double battles, and money stopping at 999,999.
+battler's level (+0x34) written as 10, it still paid 500: the level is not the battler's. Which level it is when the
+trainer has more than one Pokémon, and what else multiplies the prize, are open (Not known, below).
 
 ## Losing
 
@@ -451,7 +447,8 @@ When the player's last Pokémon able to fight faints, the battle is lost (`confi
   allowed entry's inside zone makes it the respawn (`confirmed`, one run: after waking in zone 420, the id written to
   3, the player walked out to zone 418 and back in, and the id was 2 again).
 - **After the warp.** A black screen says the player scurried away, and waits for A. Then a field script runs: number
-  0x7E4 for id 1, 0x7E5 otherwise (the explainer's reading, `likely`). At the Pokémon Center the nurse speaks, and
+  at home or at the Pokémon Center (which script number, and what picks it, is open: Not known, below). At the
+  Pokémon Center the nurse speaks, and
   the party's HP is full about 569 frames after the A press (`confirmed`): the script heals, not the warp, since the
   party is still at 0 HP 2,000 frames after the warp while the message waits.
 - **Script state.** Flag 0x961 is cleared and variable 0x403F set to 0: written as set and 7 before the loss, both were
@@ -507,3 +504,14 @@ same**, the steps, the battle, both battlers at the start and after the first tu
 - The field that says the enemy will switch.
 - How the battle generator is seeded at the start of a battle.
 - Doubles: whether battlers 2 and 3 follow at the same stride.
+- Which of a trainer's Pokémon comes next when two or more are left. The explainer reads a score of each one's types,
+  then its moves, against the player's Pokémon, with ties to the earlier one and no draw in singles (`guess` until a
+  run with three Pokémon shows it).
+- The "will you switch?" question when the trainer's next Pokémon comes in: the explainer reads it as coming only in
+  the Shift style (bit 6 of the options word clear), and `battle-jit.dst` gave none (`guess`; its options not read).
+- The prize's level for a party of more than one: the explainer reads the trainer data's last member (`guess`). An
+  item held by the player's Pokémon that doubles it (hold effect 0x3A), a second doubling in double battles, and
+  money stopping at 999,999, as the engine does (`guess`).
+- The white-out's field script: the engine starts 0x7E4 for respawn id 1 and 0x7E5 for the others, as the explainer
+  reads it (`guess`); in play 0x7E5 at zone 420 speaks and heals as the game did, but the game's own choice of script
+  is not watched.
