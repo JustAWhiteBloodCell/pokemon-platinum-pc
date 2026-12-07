@@ -1,0 +1,211 @@
+#!/usr/bin/env python3
+"""Double battles' turns, recorded for the engine to replay (docs/re/battle.md, Double battles).
+
+	battle_doubles.py state ROM                 make doubles-trainer-interp.dst, 5 frames before the first choice
+	battle_doubles.py record ROM [--out FILE]   play every case below; write the start and each turn's draws and end
+
+The start: the house state (script_commands.py) with two-wild-interp.dst's party of two copied into the save in RAM,
+and command 229 written into the mother's script to start trainer 368, a double battle of two level-6 Pokemon. Each
+case writes its battler fields, pins the battle generator and presses A every second: each player battler uses its
+first move on the target the menu offers, or, once Ralts is down, a touch picks Magnemite. A turn begins with an
+enemy's foe pick (0x0225705B) that the AI's setup draws follow; the record ends after case.turns turns or IDLE frames
+with no draw. Recorded per turn: the generator before its first draw, the slots and targets chosen, each draw's return
+address with the attacker and target the battle context holds then (and call:ADDR where a pass is called), and the
+four battlers after. Interpreter; each case runs in its own process. Prints numbers and ids only."""
+import argparse
+import os
+import subprocess
+import sys
+from pathlib import Path
+from typing import NamedTuple
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from battle_force import BATTLE_RNG, BATTLERS, BATTLER_SIZE, STATES  # noqa: E402
+from nds import ROOT, Nds  # noqa: E402
+
+HERE = Path(__file__).resolve().parent
+WORK = ROOT / ".harness" / "work"
+STATE = "doubles-trainer-interp.dst"
+BLOCK0 = 0x0227E1B0
+PARTY_SECTION, PARTY_BYTES = 0x98, 0x598
+TRAINER = 368
+CONTEXT = BATTLERS - 0x2D40       # the battle context: battlers at +0x2D40 (battle.md)
+ATTACKER, TARGET = 0x64, 0x6C     # in the context, as each action plays
+CHOSEN_TARGET = 0x21AC            # + 16 × battler: the target chosen for the turn
+MOVE_SLOTS = 0x022C5AD0           # u16 by battler: the slot chosen
+FIRST_CHOICE = 0x0225705B         # the foe pick: each enemy's choice opens with it
+SETUP = 0x0221FC97                # the AI's four values per target
+AI_DRAWS = {FIRST_CHOICE, SETUP, 0x022201A9, 0x0221FF5D, 0x0221FFE9}
+PASS_CALLS = (0x0224FFA2, 0x02250618, 0x0224BAAE)   # where the 0x0225B88F passes are called (battle.md, A whole turn)
+MAGNEMITE_BOX = (190, 45)         # the top-right box of the target menu, battler 1
+LEAD = 5
+TYPES, ABILITY, LEVEL, HP, MAX_HP, STATUS = 0x24, 0x27, 0x34, 0x4C, 0x50, 0x6C
+MOVES, PP = 0x0C, 0x2C
+IDLE = 2400   # frames with no draw: the battle has ended or waits for something A does not give
+
+
+class Case(NamedTuple):
+	seed: int
+	turns: int
+	edits: dict   # (battler, offset) -> bytes
+
+
+def u16(v: int) -> bytes:
+	return v.to_bytes(2, "little")
+
+
+def moves(battler: int, *ids: int) -> dict:
+	"""The battler's moves, full PP (the engine plays plain damage and Attack or Defence drops only)."""
+	ids = (*ids, 0, 0, 0, 0)[:4]
+	return {(battler, MOVES): b"".join(u16(m) for m in ids), (battler, PP): bytes(35 if m else 0 for m in ids)}
+
+
+LONG = {(i, f): u16(200) for i in range(4) for f in (HP, MAX_HP)}
+# Tackle in the player's second slot too: a touch on the top-right box in the move menu picks it.
+PLAYER = {**moves(0, 33, 33), **moves(2, 33, 33)}
+PLAIN = {**PLAYER, **moves(1, 33, 45), **moves(3, 33, 43)}   # Tackle and Growl, Tackle and Leer
+CASES = {
+	**{f"natural{k}": Case((0x6D000000 + 0x1F3A5C7 * k) & 0xFFFFFFFF, 6, PLAYER) for k in range(4)},
+	**{f"plain{k}": Case((0x5C000000 + 0x3A5C7E1 * k) & 0xFFFFFFFF, 8, PLAIN) for k in range(8)},
+	**{f"long{k}": Case((0x7D000000 + 0x2B4C6E1 * k) & 0xFFFFFFFF, 6, {**PLAIN, **LONG}) for k in range(4)},
+}
+
+
+def battler_line(n: Nds, i: int) -> str:
+	b = n.read(BATTLERS + BATTLER_SIZE * i, BATTLER_SIZE)
+	w = lambda o: b[o] | b[o + 1] << 8  # noqa: E731
+	fields = [w(0), b[TYPES], b[TYPES + 1], b[LEVEL], *(w(0x02 + 2 * k) for k in range(5)), w(HP), w(MAX_HP),
+	          *(w(0x0C + 2 * k) for k in range(4)), *b[0x2C:0x30], *b[0x18:0x20], b[ABILITY],
+	          int.from_bytes(b[STATUS:STATUS + 4], "little")]
+	return " ".join(str(v) for v in fields)
+
+
+def start(n: Nds) -> None:
+	"""From the house state, starts trainer 368's double battle with two-wild's party; returns at the battle's start."""
+	from script_commands import patched, words
+	n.load(STATES / "two-wild-interp.dst")
+	party = n.read(BLOCK0 + PARTY_SECTION, PARTY_BYTES)
+	patched(n, words(229, TRAINER, 0, 2), before=lambda m: m.write(BLOCK0 + PARTY_SECTION, party))
+
+
+def make_state(rom: str) -> None:
+	n = Nds(rom, jit=False, battery=ROOT / ".harness/battery/field_timing")
+	start(n)
+	begin = WORK / "doubles-begin.dst"
+	WORK.mkdir(parents=True, exist_ok=True)
+	n.save(begin)
+	begun = n.frame
+	first = []
+	n.hook("write", BATTLE_RNG, lambda a, s: first.append(n.frame) if not first and n.register("r14") == FIRST_CHOICE
+	       else None, size=4)
+	while not first and n.frame - begun < 3000:
+		n.run(1)
+	n.hook("write", BATTLE_RNG, None)
+	if not first:
+		sys.exit("battle_doubles: no enemy choice in 3000 frames")
+	n.load(begin)
+	n.run(first[0] - begun - LEAD)
+	species = [n.u16(BATTLERS + BATTLER_SIZE * i) for i in range(4)]
+	if 0 in species:
+		sys.exit(f"battle_doubles: battlers not set {LEAD} frames before the first choice: {species}")
+	n.save(STATES / STATE)
+	print(f"saved {STATE}: {first[0] - begun - LEAD} frames after the battle's script started; species {species}")
+	n.close()
+
+
+def run_case(rom: str, name: str, out: Path) -> None:
+	case = CASES[name]
+	n = Nds(rom, jit=False)
+	n.load(STATES / STATE)
+	for (who, offset), data in case.edits.items():
+		n.write(BATTLERS + BATTLER_SIZE * who + offset, data)
+	n.w32(BATTLE_RNG, case.seed)
+	lines = [f"case {name}"] + [f"battler {i} {battler_line(n, i)}" for i in range(4)]
+	turns: list[str] = []
+	st = {"rng": case.seed, "draws": [], "drawn": n.frame, "acted": False}
+
+	def on_draw(a, s):
+		lr = n.register("r14")
+		# The foe pick also retargets a move whose target fainted: only a pick the AI's setup follows opens a turn.
+		if lr == SETUP and st["acted"] and st["draws"] and st["draws"][-1].startswith(f"{FIRST_CHOICE:08x}:"):
+			pick = st["draws"].pop()
+			close()
+			st["draws"].append(pick)
+			st["rng0"] = st["before_pick"]
+		if lr == FIRST_CHOICE:
+			st["before_pick"] = st["rng"]
+		st["acted"] = st["acted"] or lr not in AI_DRAWS
+		st["draws"].append(f"{lr:08x}:{n.read(CONTEXT + ATTACKER, 1)[0]}:{n.read(CONTEXT + TARGET, 1)[0]}")
+		st["rng"] = n.u32(BATTLE_RNG)
+		st["drawn"] = n.frame
+
+	def close():
+		targets = [n.u32(CONTEXT + CHOSEN_TARGET + 16 * b) for b in range(4)]
+		slots = [n.u16(MOVE_SLOTS + 2 * b) for b in range(4)]
+		turns.append(f"turn {st.get('rng0', case.seed):08x} slots {' '.join(map(str, slots))} targets "
+		             f"{' '.join(map(str, targets))}\ndraws {' '.join(st['draws'])}\n"
+		             + "\n".join(f"end {i} {battler_line(n, i)}" for i in range(4)))
+		st["draws"] = []
+		st["acted"] = False
+
+	n.hook("write", BATTLE_RNG, on_draw, size=4)
+	for call in PASS_CALLS:
+		n.hook("exec", call, lambda a, s: st["draws"].append(f"call:{a:08x}"))
+	give_up = n.frame + 30000
+	while len(turns) < case.turns and n.frame < give_up:
+		n.hold("a")
+		n.run(4)
+		n.hold()
+		n.run(26)
+		if n.u16(BATTLERS + BATTLER_SIZE * 3 + HP) == 0:
+			# The target menu's cursor rests on the fainted battler's empty box, where A does nothing.
+			n.touch(*MAGNEMITE_BOX)
+			n.run(4)
+			n.touch(None)
+		n.run(26)
+		if n.frame - st["drawn"] > IDLE:
+			if st["draws"]:
+				close()
+			break
+	out.write_text("\n".join(lines + turns) + "\n")
+	n.close()
+
+
+def record(rom: str, out: Path) -> None:
+	WORK.mkdir(parents=True, exist_ok=True)
+	jobs = []
+	for name in CASES:
+		part = WORK / f"doubles-{name}.txt"
+		jobs.append((part, subprocess.Popen([sys.executable, "-I", str(HERE / "battle_doubles.py"), "case", rom, name,
+		                                     str(part)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)))
+		if len([j for j in jobs if j[1].poll() is None]) >= max(2, (os.cpu_count() or 4) // 2):
+			jobs[0][1].wait()
+	for part, p in jobs:
+		p.wait()
+	out.write_text("".join(part.read_text() for part, _ in jobs if part.exists()))
+	print(f"wrote {out}: {sum(1 for part, _ in jobs if part.exists())} of {len(jobs)} cases")
+
+
+def main() -> None:
+	p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+	sub = p.add_subparsers(dest="command", required=True)
+	s = sub.add_parser("state")
+	s.add_argument("rom")
+	r = sub.add_parser("record")
+	r.add_argument("rom")
+	r.add_argument("--out", type=Path, default=WORK / "doubles.txt")
+	c = sub.add_parser("case")
+	c.add_argument("rom")
+	c.add_argument("name")
+	c.add_argument("out", type=Path)
+	a = p.parse_args()
+	if a.command == "state":
+		make_state(a.rom)
+	elif a.command == "case":
+		run_case(a.rom, a.name, a.out)
+	else:
+		record(a.rom, a.out)
+
+
+if __name__ == "__main__":
+	main()

@@ -151,7 +151,7 @@ class Nds:
 		self.lib.desmume_resume()
 		self._keys = 0
 		self._regions: dict[str, memoryview] = {}
-		self._hooks: dict[tuple[str, int], object] = {}  # keeps callbacks alive while registered
+		self._hooks: dict[tuple[str, int], tuple[object, int]] = {}  # keeps callbacks alive while registered
 		self.jit = jit
 
 	def close(self) -> None:
@@ -265,12 +265,13 @@ class Nds:
 		if kind == "exec" and self.jit:
 			raise RuntimeError("exec hooks need Nds(jit=False): the JIT does not call them")
 		reg = getattr(self.lib, f"desmume_memory_register_{kind}")
-		cb = HOOK(lambda a, n: (fn(a, n), 1)[1]) if fn else ctypes.cast(None, HOOK)
-		reg(addr, size, cb)
 		if fn:
-			self._hooks[(kind, addr)] = cb
-		else:
-			self._hooks.pop((kind, addr), None)
+			cb = HOOK(lambda a, n: (fn(a, n), 1)[1])
+			reg(addr, size, cb)
+			self._hooks[(kind, addr)] = (cb, size)
+		elif (kind, addr) in self._hooks:
+			# Clear every byte it was set on: a byte left set would call the freed callback.
+			reg(addr, self._hooks.pop((kind, addr))[1], ctypes.cast(None, HOOK))
 
 	def register(self, name: str) -> int:
 		return self.lib.desmume_memory_read_register(name.encode())

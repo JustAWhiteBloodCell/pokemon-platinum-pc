@@ -722,13 +722,97 @@ only when pinned (O43). `tools/harness/battle_walk.py` records 24 walks into Rou
 the battle each starts; `tests/play_test.cpp` replays them through `apps::Game` with the same pins: **24 of 24 the
 same**, the steps, the battle, both battlers at the start and after the first turn, three of them speed ties.
 
+## Double battles
+
+**The runs.** `tools/harness/battle_doubles.py state ROM` starts trainer 368 (battle kind 2, AI flags 1: flag 0
+alone; trainers.md) from the house state with command 229, after copying `two-wild-interp.dst`'s party of two
+Turtwigs (387, level 6) into the save in RAM, and saves `doubles-trainer-interp.dst` five frames before the first
+draw of the first enemy choice. The trainer's Magnemite (81) and Ralts (280) are level 6 too. `record ROM` plays 16
+cases from that state (interpreter, the battle generator pinned, a write hook on it reading `r14`, exec hooks on the
+three callers of the passes below), pressing A every second, and touching Magnemite's box once Ralts is down (the
+target menu's cursor rests on the empty box, where A does nothing): 4 with the moves as they come, 8 with the enemies'
+moves set to Tackle and Growl (Magnemite) and Tackle and Leer (Ralts) and the players' to Tackle in both slots, and 4
+of those with every battler at 200 HP. 107 turns in all. The players aim at Ralts (battler 3), or Magnemite once Ralts
+is down.
+
+**Battlers.** Four records at the same stride, 0xC0 from 0x022C5754: 0 and 2 the player's, 1 and 3 the trainer's
+(`confirmed`: species 387, 81, 387 and 280 read there, and every HP, PP and stage change below lands on them). The
+battler opposite b is b XOR 1 for the passes below. The trainer has no third Pokémon: a battler that faints stays down,
+and the battle goes on three against two.
+
+**A whole turn.** In every recorded turn (`confirmed`, 107 turns), the battle generator draws in this order:
+
+1. Battler 1's choice, then battler 3's, each standing one (The AI, below).
+2. A sort by speed (below). Its order is the turn's order.
+3. Four draws from 0x0224C6D5, three battlers standing or four.
+4. For each of the four places in the turn's order: a sort, then that battler's move. A battler down by then makes no
+   move and draws only the move's closing pass (from 0x02250618, below): it is at the end of the order when it was
+   down as the turn began, and keeps its place when it fell during the turn.
+5. Two sorts, the closing pass from 0x0224BAAE, and a sort.
+
+**Sorting by speed.** From the list 0, 1, 2, 3, every pair of places i < j in turn: the later battler goes before the
+earlier when it is faster or the earlier is down; when both stand at the same speed, one draw from 0x022535C7, and
+the later goes first on an odd draw. A battler that is down draws no tie. The same pair can be compared twice, as
+the list changes. `confirmed`: with speeds 9, 10, 9 and 9 every sort drew three times, and once Ralts was down once;
+the rule gives the order and the draws of all 79 turns the engine's replay below compares. A paralysed
+battler's speed is quartered in the sort (`likely`: a paralysed Turtwig, status 0x40 at battler +0x6C, moved last and
+its tie draws stopped). Move priority is not tried: every move recorded has priority 0.
+
+**Passes.** A pass from 0x0225B88F draws once for each standing battler whose opposite battler stands: 4 while all
+four stand, 2 once Ralts is down, in the turn it falls too. After a move, one pass from 0x0224FFA2 for each target hit,
+then one from 0x02250618; a miss gives only the second. `confirmed` in every recorded turn, each pass marked by its
+caller.
+
+**Moves.** A damaging move at one foe draws as in a single battle: critical hit, random factor, accuracy. When its
+target is down, one draw from 0x0225705B comes first and the move goes to the foe still standing (`confirmed`, 5
+times; with one foe standing the draw decides nothing that can be seen). Growl and Leer (target field 0x04, both
+foes) draw for accuracy once for each standing foe, in the order of the sort before the move, with a pass after each
+hit and one at the end, for one PP (`confirmed`, 18 targets in the compared turns). The damage of a move aimed at both foes (the 3/4 the
+explainer reads) is not tried. **PP**: the players picked their Tackle in slot 1 (with a touch on the move menu), and
+the game took the PP from slot 0 every time: the PP comes off the first slot holding the move (`confirmed` in every
+such turn; with two different moves the two are the same slot).
+
+**The AI.** Each enemy's choice draws: one value from 0x0225705B, four from 0x0221FC97; then, for each other standing
+battler in index order, four values from 0x0221FC97 and, for a foe, the flag scripts' chance draws (here flag 7's from
+0x022201A9: the double battle adds flag 7, bit 0x80, to the trainer's flags) and the move tie-break from 0x0221FF5D
+among the slots with the highest score; for the ally, the four values and the tie-break only. Then one tie-break from
+0x0221FFE9 among the foes with the highest best score, in index order, and the move is that foe's best slot. The
+scores are those of a single battle (The enemy's choice), against that foe. `confirmed`: from each turn's pinned
+generator this predicts every enemy choice, slot and target, of the 83 turns of the cases with set moves (a Python
+model over the records, then the engine below); with the ally a candidate at a score of 100 it mispredicts 17 turns. That the ally is never a target is shown for these moves
+only; the explainer reads a rule that an ally needs a score of 100 or more (`likely`).
+
+**Experience.** When an enemy faints, both player battlers get their experience at once: in two cases both Turtwigs
+rose to level 7 as Ralts fell, and the later Tackle on Magnemite did 2 HP instead of 1 (`confirmed`, from the
+battlers' levels and HP). How the experience is shared in a double battle is not measured (O84).
+
+**Other effects seen.** Thunder Shock and Confusion draw once more after damage, from 0x022538B3 (their effect's
+chance), and a paralysed battler draws from 0x0224EC8F before its move (`likely`, 14 and 3 draws in the cases with the
+moves as they come). Not played.
+
+**The engine.** `src/sim/battle_doubles.cpp` plays a turn by these rules: both enemies' choices, the sorts, the
+passes, damage at one foe with the retarget, and Growl and Leer at both. It refuses, by name, any other move effect
+or target field, a move with priority, a speed stage, a held item, an aim at the ally, two battlers down, a move with
+no effect on its target, and a foe's faint before a later move of the player's side (the level-up it may give is not
+played); a refused turn changes nothing. It gives no experience. `tests/battle_doubles_test.cpp` plays each recorded
+turn of the 12 cases with set moves from the recorded battlers and generator (`PT_BATTLE_DOUBLES`, the file `record`
+writes) and compares the enemies' choices, every battler's HP, PP and stages, and the generator after the turn. Last
+run: **79 of 83 turns the same**, 4 refused for the experience and none otherwise; 119 enemy choices, 18 Growl and
+Leer targets, 10 misses, 19 critical hits; 39 of the 83 turns began with Ralts down.
+
+**The explainer's checks** (`~/pt-explainer/out/doubles.txt`): (c) the retarget draw, `confirmed` with one foe
+standing; (e) the per-target order, `confirmed` for Growl and Leer; (f) the AI's draws, `confirmed`; (g) the ally
+rule, `confirmed` for these moves; (a) positions, (b) send-outs with a fainted member, (d) the 3/4 damage and (h)
+replacements (the trainer has none) are not run.
+
 ## Not known
 
 - What each trainer flag scores beyond this battle's situations, flag 30, and what a flee (flags 29 and 31) does
   to the turn.
 - The field that says the enemy will switch.
 - How the battle generator is seeded at the start of a battle.
-- Doubles: whether battlers 2 and 3 follow at the same stride.
+- Doubles: the AI's choice when Ralts was at level 1 (a scratch case): it took Leer over Tackle where the table's
+  scores tie and the tie-break drew for Tackle; what scored it is not known.
 - The switch-out test's steps 2, 3, 4 and 6 (not run), and a trainer's switch out at equal speeds.
 - The next-Pokémon estimate with weather, screens, the abilities that change it, and held items.
 - The "will you switch?" question when the trainer's next Pokémon comes in: the explainer reads it as coming only in

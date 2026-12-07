@@ -51,6 +51,8 @@ Result<const Move *> moveOf(const Data &data, std::uint16_t id) {
 	return &data.moves[id];
 }
 
+}  // namespace
+
 bool statLowering(const Move &m) {
 	return m.effect == lowerAttack || m.effect == lowerDefence;
 }
@@ -59,7 +61,6 @@ bool damaging(const Move &m) {
 	return m.effect == plainDamage && m.kind != 2 && m.power > 0;
 }
 
-// Whether the hit lands for this accuracy draw (battle.md, "Accuracy and evasion").
 Result<bool> hits(const Battler &attacker, const Battler &defender, const Move &move, std::uint16_t draw) {
 	if (move.accuracy == 0) {
 		return fail("battle: a move without an accuracy (never misses?) is not measured");
@@ -85,6 +86,8 @@ Result<bool> hits(const Battler &attacker, const Battler &defender, const Move &
 	}
 	return draw % 100 < std::min<std::uint32_t>(chance, 100);
 }
+
+namespace {
 
 // The trainer AI's damage estimate for flags 1 and 7: no critical hit, the highest random factor (battle.md, flags).
 Result<std::uint16_t> estimate(const Battler &attacker, const Battler &defender, const Move &m, const Data &data) {
@@ -262,118 +265,20 @@ Result<std::uint8_t> chooseTrainer(BattleState &state, const Data &data, std::op
 		*switchTo = *tested;
 		return 0;
 	}
-	const Battler &self = state.battlers[1], &target = state.battlers[0];
 	for (int i = 0; i < 4; ++i) {
 		state.rng.next();  // one per slot; nothing seen depended on them (battle.md, the trainer's draw 1)
 	}
-	std::array<int, 4> score{};
-	std::array<const Move *, 4> moves{};
-	for (std::size_t s = 0; s < 4; ++s) {
-		if (self.moves[s] == 0) {
-			score[s] = -1;
-			continue;
-		}
-		if (self.pp[s] == 0) {
-			return fail("battle: a trainer's move without PP is not measured");
-		}
-		auto m = moveOf(data, self.moves[s]);
-		if (!m) {
-			return std::unexpected(m.error());
-		}
-		if (!damaging(**m) && !statLowering(**m)) {
-			return fail(std::format("battle: the trainer AI with a move of effect {} is not measured", (*m)->effect));
-		}
-		moves[s] = *m;
-		score[s] = 100;
+	auto scored = scoreMoves(state.rng, state.battlers[1], state.battlers[0], state.aiFlags, data);
+	if (!scored) {
+		return std::unexpected(scored.error());
 	}
-	std::array<std::uint16_t, 4> estimated{};
-	std::uint16_t best = 0;
-	for (std::size_t s = 0; s < 4; ++s) {
-		if (moves[s] != nullptr && damaging(*moves[s])) {
-			auto d = estimate(self, target, *moves[s], data);
-			if (!d) {
-				return std::unexpected(d.error());
-			}
-			estimated[s] = *d;
-			best = std::max(best, *d);
-		}
-	}
-	auto chance = [&](std::size_t s, std::uint8_t threshold, int change) {
-		if ((state.rng.next() & 0xFF) >= threshold) {
-			score[s] += change;
-		}
-	};
-	for (std::uint32_t flag = 0; flag < 32; ++flag) {
-		if ((state.aiFlags >> flag & 1) == 0) {
-			continue;
-		}
-		switch (flag) {
-		case 2:
-		case 4:
-		case 6:
-		case 8: break;  // nothing, for these effects
-		case 0:
-		case 1:
-		case 3:
-		case 5:
-		case 7:
-		case 9:
-		case 10: break;
-		default: return fail(std::format("battle: trainer AI flag {} is not measured", flag));
-		}
-		for (std::size_t s = 0; s < 4; ++s) {
-			const Move *m = moves[s];
-			if (m == nullptr) {
-				continue;
-			}
-			const bool lowers = statLowering(*m);
-			switch (flag) {
-			case 0:
-				if ((m->effect == lowerAttack && target.stages[Attack] == 0) ||
-				    (m->effect == lowerDefence && target.stages[Defence] == 0)) {
-					score[s] -= 10;
-				}
-				break;
-			case 1:
-				if (!lowers) {
-					if (estimated[s] < best) {
-						score[s] -= 1;
-					}
-					if (estimated[s] >= target.hp) {
-						score[s] += 4;
-					}
-				}
-				break;
-			case 3:
-				if (lowers) {
-					chance(s, 80, 2);
-				}
-				break;
-			case 5:
-				if (lowers) {
-					chance(s, 100, 2);
-				}
-				break;
-			case 7:
-				if (!lowers && estimated[s] == best) {
-					chance(s, 128, 1);
-				}
-				break;
-			case 9: score[s] += 5; break;
-			case 10:
-				if (lowers) {
-					chance(s, 128, 2);
-				}
-				break;
-			default: break;
-			}
-		}
-	}
+	const std::array<int, 4> &score = *scored;
+	const Battler &self = state.battlers[1];
 	const int top = *std::max_element(score.begin(), score.end());
 	std::array<std::uint8_t, 4> tied{};
 	std::uint8_t count = 0;
 	for (std::uint8_t s = 0; s < 4; ++s) {
-		if (score[s] == top && moves[s] != nullptr) {
+		if (score[s] == top && self.moves[s] != 0) {
 			tied[count++] = s;
 		}
 	}
@@ -1531,6 +1436,114 @@ Result<BattleState> load(std::span<const std::uint8_t> bytes) {
 	s.ran = ran == 1;
 	s.caught = caught == 1;
 	return s;
+}
+
+Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battler &target, std::uint32_t flags,
+                                      const Data &data) {
+	std::array<int, 4> score{};
+	std::array<const Move *, 4> moves{};
+	for (std::size_t s = 0; s < 4; ++s) {
+		if (self.moves[s] == 0) {
+			score[s] = -1;
+			continue;
+		}
+		if (self.pp[s] == 0) {
+			return fail("battle: a trainer's move without PP is not measured");
+		}
+		auto m = moveOf(data, self.moves[s]);
+		if (!m) {
+			return std::unexpected(m.error());
+		}
+		if (!damaging(**m) && !statLowering(**m)) {
+			return fail(std::format("battle: the trainer AI with a move of effect {} is not measured", (*m)->effect));
+		}
+		moves[s] = *m;
+		score[s] = 100;
+	}
+	std::array<std::uint16_t, 4> estimated{};
+	std::uint16_t best = 0;
+	for (std::size_t s = 0; s < 4; ++s) {
+		if (moves[s] != nullptr && damaging(*moves[s])) {
+			auto d = estimate(self, target, *moves[s], data);
+			if (!d) {
+				return std::unexpected(d.error());
+			}
+			estimated[s] = *d;
+			best = std::max(best, *d);
+		}
+	}
+	auto chance = [&](std::size_t s, std::uint8_t threshold, int change) {
+		if ((rng.next() & 0xFF) >= threshold) {
+			score[s] += change;
+		}
+	};
+	for (std::uint32_t flag = 0; flag < 32; ++flag) {
+		if ((flags >> flag & 1) == 0) {
+			continue;
+		}
+		switch (flag) {
+		case 2:
+		case 4:
+		case 6:
+		case 8: break;  // nothing, for these effects
+		case 0:
+		case 1:
+		case 3:
+		case 5:
+		case 7:
+		case 9:
+		case 10: break;
+		default: return fail(std::format("battle: trainer AI flag {} is not measured", flag));
+		}
+		for (std::size_t s = 0; s < 4; ++s) {
+			const Move *m = moves[s];
+			if (m == nullptr) {
+				continue;
+			}
+			const bool lowers = statLowering(*m);
+			switch (flag) {
+			case 0:
+				if ((m->effect == lowerAttack && target.stages[Attack] == 0) ||
+				    (m->effect == lowerDefence && target.stages[Defence] == 0)) {
+					score[s] -= 10;
+				}
+				break;
+			case 1:
+				if (!lowers) {
+					if (estimated[s] < best) {
+						score[s] -= 1;
+					}
+					if (estimated[s] >= target.hp) {
+						score[s] += 4;
+					}
+				}
+				break;
+			case 3:
+				if (lowers) {
+					chance(s, 80, 2);
+				}
+				break;
+			case 5:
+				if (lowers) {
+					chance(s, 100, 2);
+				}
+				break;
+			case 7:
+				if (!lowers && estimated[s] == best) {
+					chance(s, 128, 1);
+				}
+				break;
+			case 9: score[s] += 5; break;
+			case 10:
+				if (lowers) {
+					chance(s, 128, 2);
+				}
+				break;
+			default: break;
+			}
+		}
+	}
+	return score;
 }
 
 }  // namespace pt::sim::battle

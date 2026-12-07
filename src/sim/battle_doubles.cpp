@@ -1,0 +1,390 @@
+#include "sim/battle_doubles.h"
+
+#include <algorithm>
+#include <format>
+#include <string>
+
+namespace pt::sim::battle::doubles {
+namespace {
+
+using formats::move::Move;
+
+std::unexpected<Error> fail(std::string message) {
+	return std::unexpected(Error{std::move(message)});
+}
+
+// The target fields of the move records the turn plays (moves.md): one chosen battler, or both foes.
+constexpr std::uint16_t chosenTarget = 0x00, bothFoes = 0x04;
+constexpr std::uint16_t lowerAttack = 18;  // the effect; the other one played lowers Defence
+constexpr std::uint32_t doubleFlag = 0x80;  // ORed into the trainer's flags in a double battle: flag 7
+
+bool standing(const DoubleState &s, std::uint8_t b) {
+	return s.battlers[b].hp > 0;
+}
+
+// The foes of `b` in battler order: 1 and 3 for the player's, 0 and 2 for the trainer's.
+std::array<std::uint8_t, 2> foesOf(std::uint8_t b) {
+	return b % 2 == 0 ? std::array<std::uint8_t, 2>{1, 3} : std::array<std::uint8_t, 2>{0, 2};
+}
+
+Result<const Move *> moveOf(const Data &data, std::uint16_t id) {
+	if (id == 0 || id >= data.moves.size()) {
+		return fail(std::format("doubles: no move {}", id));
+	}
+	return &data.moves[id];
+}
+
+void pass(DoubleState &s) {
+	for (std::uint8_t i = passDraws(s); i > 0; --i) {
+		s.rng.next();
+	}
+}
+
+Result<void> playDamage(DoubleState &s, std::uint8_t who, const Choice &choice, const Move &m, const Data &data,
+                        Turn &turn) {
+	std::uint8_t target = choice.target;
+	if (!standing(s, target)) {
+		// A retarget: the draw's low bit picks a foe, the other when that one is down (battle.md, Double battles).
+		const auto foes = foesOf(who);
+		target = foes[s.rng.next() & 1];
+		if (!standing(s, target)) {
+			target = foes[0] == target ? foes[1] : foes[0];
+		}
+	}
+	Battler &self = s.battlers[who], &foe = s.battlers[target];
+	Action a{.battler = who, .slot = choice.slot, .target = target, .move = self.moves[choice.slot]};
+	if (s.criticals) {
+		a.critical = s.rng.next() % 16 == 0;
+	}
+	const auto random = static_cast<std::uint8_t>(100 - s.rng.next() % 16);
+	auto hit = hits(self, foe, m, s.rng.next());
+	if (!hit) {
+		return std::unexpected(hit.error());
+	}
+	a.hit = *hit;
+	if (a.hit) {
+		auto d = damage(self, foe, m, data.types, a.critical, random);
+		if (!d) {
+			return std::unexpected(d.error());
+		}
+		if (*d == 0) {
+			return fail(std::format("doubles: move {} has no effect on battler {}, not measured", a.move, target));
+		}
+		a.damage = std::min(*d, foe.hp);
+		foe.hp -= a.damage;
+		pass(s);  // from 0x0224FFA2, after a target is hit
+	}
+	pass(s);  // from 0x02250618, after the move
+	turn.actions.push_back(a);
+	return {};
+}
+
+Result<void> playLowering(DoubleState &s, std::uint8_t who, const Choice &choice, const Move &m,
+                          const std::array<std::uint8_t, 4> &speedOrder, Turn &turn) {
+	Battler &self = s.battlers[who];
+	for (std::uint8_t target : speedOrder) {
+		if (target % 2 == who % 2 || !standing(s, target)) {
+			continue;
+		}
+		Battler &foe = s.battlers[target];
+		Action a{.battler = who, .slot = choice.slot, .target = target, .move = self.moves[choice.slot]};
+		auto hit = hits(self, foe, m, s.rng.next());
+		if (!hit) {
+			return std::unexpected(hit.error());
+		}
+		a.hit = *hit;
+		if (a.hit) {
+			std::uint8_t &stage = foe.stages[m.effect == lowerAttack ? Attack : Defence];
+			if (stage == 0) {
+				return fail("doubles: lowering a stage already at its lowest is not measured");
+			}
+			stage -= 1;
+			pass(s);
+		}
+		turn.actions.push_back(a);
+	}
+	pass(s);
+	return {};
+}
+
+Result<const Move *> checked(const DoubleState &s, std::uint8_t b, const Choice &c, const Data &data) {
+	const Battler &self = s.battlers[b];
+	if (c.slot >= 4 || self.moves[c.slot] == 0 || self.pp[c.slot] == 0) {
+		return fail(std::format("doubles: battler {} has no usable move in slot {}", b, c.slot));
+	}
+	auto m = moveOf(data, self.moves[c.slot]);
+	if (!m) {
+		return m;
+	}
+	const Move &move = **m;
+	if (move.priority != 0) {
+		return fail(std::format("doubles: move {} has priority {}, not measured", self.moves[c.slot], move.priority));
+	}
+	if (damaging(move) && move.target == chosenTarget) {
+		if (c.target > 3 || c.target % 2 == b % 2) {
+			return fail(std::format("doubles: battler {} aims at battler {}, not a foe; not measured", b, c.target));
+		}
+		return m;
+	}
+	if (statLowering(move) && move.target == bothFoes) {
+		return m;
+	}
+	return fail(std::format("doubles: move {} (effect {}, target field {:#x}) is not played", self.moves[c.slot],
+	                        move.effect, move.target));
+}
+
+}  // namespace
+
+std::array<std::uint8_t, 4> sortBySpeed(DoubleState &state) {
+	std::array<std::uint8_t, 4> order{0, 1, 2, 3};
+	for (std::size_t i = 0; i < 4; ++i) {
+		for (std::size_t j = i + 1; j < 4; ++j) {
+			const std::uint8_t a = order[i], c = order[j];
+			const bool aUp = standing(state, a), cUp = standing(state, c);
+			const std::uint16_t sa = state.battlers[a].speed, sc = state.battlers[c].speed;
+			if (cUp && (!aUp || sc > sa)) {
+				std::swap(order[i], order[j]);
+			} else if (aUp && cUp && sc == sa && (state.rng.next() & 1) != 0) {
+				std::swap(order[i], order[j]);
+			}
+		}
+	}
+	return order;
+}
+
+std::uint8_t passDraws(const DoubleState &state) {
+	std::uint8_t n = 0;
+	for (std::uint8_t b = 0; b < 4; ++b) {
+		if (standing(state, b) && standing(state, static_cast<std::uint8_t>(b ^ 1))) {
+			++n;
+		}
+	}
+	return n;
+}
+
+Result<Choice> chooseEnemy(DoubleState &state, std::uint8_t battler, const Data &data) {
+	if (battler % 2 == 0 || battler > 3 || !standing(state, battler)) {
+		return fail(std::format("doubles: battler {} is not a standing enemy", battler));
+	}
+	state.rng.next();  // the foe pick (0x0225705B); the choice does not read it
+	for (int i = 0; i < 4; ++i) {
+		state.rng.next();
+	}
+	const Battler &self = state.battlers[battler];
+	std::array<int, 4> best{-1, -1, -1, -1};
+	std::array<std::uint8_t, 4> bestSlot{};
+	for (std::uint8_t i = 0; i < 4; ++i) {
+		if (i == battler || !standing(state, i)) {
+			continue;
+		}
+		for (int k = 0; k < 4; ++k) {
+			state.rng.next();
+		}
+		if (i == (battler ^ 2u)) {
+			state.rng.next();  // the ally's tie-break; it is never the target (battle.md, Double battles: the AI)
+			continue;
+		}
+		auto scored = scoreMoves(state.rng, self, state.battlers[i], state.aiFlags | doubleFlag, data);
+		if (!scored) {
+			return std::unexpected(scored.error());
+		}
+		const int top = *std::max_element(scored->begin(), scored->end());
+		std::array<std::uint8_t, 4> tied{};
+		std::uint8_t count = 0;
+		for (std::uint8_t s = 0; s < 4; ++s) {
+			if ((*scored)[s] == top && self.moves[s] != 0) {
+				tied[count++] = s;
+			}
+		}
+		if (count == 0) {
+			return fail("doubles: the trainer's battler has no move");
+		}
+		bestSlot[i] = tied[static_cast<std::size_t>(state.rng.next() % count)];
+		best[i] = top;
+	}
+	const int top = *std::max_element(best.begin(), best.end());
+	std::array<std::uint8_t, 4> tied{};
+	std::uint8_t count = 0;
+	for (std::uint8_t i = 0; i < 4; ++i) {
+		if (best[i] == top && top >= 0) {
+			tied[count++] = i;
+		}
+	}
+	if (count == 0) {
+		return fail("doubles: the trainer's battler has no foe standing");
+	}
+	const std::uint8_t target = tied[static_cast<std::size_t>(state.rng.next() % count)];
+	return Choice{.slot = bestSlot[target], .target = target};
+}
+
+Result<Turn> step(DoubleState &live, const TurnInput &input, const Data &data) {
+	DoubleState state = live;  // a refusal leaves the battle as it was
+	if (state.over) {
+		return fail("doubles: the battle is over");
+	}
+	std::uint8_t down = 0;
+	for (std::uint8_t b = 0; b < 4; ++b) {
+		const Battler &x = state.battlers[b];
+		if (!standing(state, b)) {
+			++down;
+			continue;
+		}
+		if (x.item != 0) {
+			return fail(std::format("doubles: battler {} holds an item, not measured", b));
+		}
+		if (x.stages[Speed] != neutralStage) {
+			return fail(std::format("doubles: battler {} has a speed stage, not measured", b));
+		}
+	}
+	if (down > 1) {
+		return fail("doubles: two battlers down is not measured");
+	}
+	Turn turn;
+	std::array<Choice, 4> choice{input.player[0], {}, input.player[1], {}};
+	for (std::uint8_t e : {std::uint8_t{1}, std::uint8_t{3}}) {
+		if (standing(state, e)) {
+			auto c = chooseEnemy(state, e, data);
+			if (!c) {
+				return std::unexpected(c.error());
+			}
+			choice[e] = *c;
+			turn.enemy[e / 2] = *c;
+		}
+	}
+	std::array<const Move *, 4> moves{};
+	for (std::uint8_t b = 0; b < 4; ++b) {
+		if (standing(state, b)) {
+			auto m = checked(state, b, choice[b], data);
+			if (!m) {
+				return std::unexpected(m.error());
+			}
+			moves[b] = *m;
+		}
+	}
+	const auto order = sortBySpeed(state);
+	for (int i = 0; i < 4; ++i) {
+		state.rng.next();  // the turn's opening draws (0x0224C6D5)
+	}
+	for (std::size_t place = 0; place < order.size(); ++place) {
+		const std::uint8_t who = order[place];
+		const auto speedOrder = sortBySpeed(state);  // before each place in the order, the speed list again
+		if (!standing(state, who)) {
+			pass(state);  // a battler down still reaches the move's end (battle.md, Double battles: a whole turn)
+			continue;
+		}
+		Battler &self = state.battlers[who];
+		// The PP comes off the first slot holding the move, not always the slot chosen (battle.md, Double battles).
+		const auto spent = std::find(self.moves.begin(), self.moves.end(), self.moves[choice[who].slot]);
+		self.pp[static_cast<std::size_t>(spent - self.moves.begin())] -= 1;
+		auto played = damaging(*moves[who]) ? playDamage(state, who, choice[who], *moves[who], data, turn)
+		                                    : playLowering(state, who, choice[who], *moves[who], speedOrder, turn);
+		if (!played) {
+			return std::unexpected(played.error());
+		}
+		const bool playerDown = !standing(state, 0) && !standing(state, 2);
+		const bool enemyDown = !standing(state, 1) && !standing(state, 3);
+		if (playerDown || enemyDown) {
+			state.over = true;  // what the game draws after the last faint is not known
+			state.turns += 1;
+			live = state;
+			return turn;
+		}
+		// A foe's faint gives experience at once; a level-up then changes a later move of the player's side.
+		const bool foeFell = (standing(live, 1) && !standing(state, 1)) || (standing(live, 3) && !standing(state, 3));
+		const bool playerLater = std::any_of(order.begin() + static_cast<std::ptrdiff_t>(place) + 1, order.end(),
+		                                     [&](std::uint8_t b) { return b % 2 == 0 && standing(state, b); });
+		if (foeFell && playerLater) {
+			return fail("doubles: experience before a move of the player's side later in the turn is not played");
+		}
+	}
+	// The turn's end (battle.md, Double battles: a whole turn): two sorts, the closing pass from 0x0224BAAE, a sort.
+	(void)sortBySpeed(state);
+	(void)sortBySpeed(state);
+	pass(state);
+	(void)sortBySpeed(state);
+	state.turns += 1;
+	live = state;
+	return turn;
+}
+
+namespace {
+
+constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'D'};
+constexpr std::uint32_t kVersion = 1;
+constexpr std::size_t kSize = 4 + 4 + 4 * battlerBytes + 4 + 4 + 1 + 4 + 1 + 4;
+
+void put(std::vector<std::uint8_t> &out, std::uint32_t v, int bytes) {
+	for (int i = 0; i < bytes; ++i) {
+		out.push_back(static_cast<std::uint8_t>(v >> (8 * i)));
+	}
+}
+
+std::uint32_t get(std::span<const std::uint8_t> in, std::size_t &at, int bytes) {
+	std::uint32_t v = 0;
+	for (int i = 0; i < bytes; ++i) {
+		v |= std::uint32_t{in[at++]} << (8 * i);
+	}
+	return v;
+}
+
+// FNV-1a: catches damage, not tampering.
+std::uint32_t checksum(std::span<const std::uint8_t> bytes) {
+	std::uint32_t h = 2166136261u;
+	for (std::uint8_t b : bytes) {
+		h = (h ^ b) * 16777619u;
+	}
+	return h;
+}
+
+}  // namespace
+
+std::vector<std::uint8_t> save(const DoubleState &s) {
+	std::vector<std::uint8_t> out(kMagic.begin(), kMagic.end());
+	out.reserve(kSize);
+	put(out, kVersion, 4);
+	for (const Battler &b : s.battlers) {
+		saveBattler(out, b);
+	}
+	put(out, s.rng.state, 4);
+	put(out, s.aiFlags, 4);
+	put(out, s.criticals ? 1 : 0, 1);
+	put(out, s.turns, 4);
+	put(out, s.over ? 1 : 0, 1);
+	put(out, checksum(out), 4);
+	return out;
+}
+
+Result<DoubleState> load(std::span<const std::uint8_t> bytes) {
+	if (bytes.size() != kSize || !std::equal(kMagic.begin(), kMagic.end(), bytes.begin())) {
+		return fail("not a double battle state");
+	}
+	std::size_t at = bytes.size() - 4;
+	if (get(bytes, at, 4) != checksum(bytes.first(bytes.size() - 4))) {
+		return fail("the double battle state is damaged");
+	}
+	at = 4;
+	if (get(bytes, at, 4) != kVersion) {
+		return fail("a double battle state of another version");
+	}
+	DoubleState s;
+	for (Battler &b : s.battlers) {
+		auto read = loadBattler(bytes, at);
+		if (!read) {
+			return std::unexpected(read.error());
+		}
+		b = *read;
+	}
+	s.rng.state = get(bytes, at, 4);
+	s.aiFlags = get(bytes, at, 4);
+	const auto criticals = get(bytes, at, 1);
+	s.criticals = criticals != 0;
+	s.turns = get(bytes, at, 4);
+	const auto ended = get(bytes, at, 1);
+	if (criticals > 1 || ended > 1) {
+		return fail("the double battle state has a flag that is not 0 or 1");
+	}
+	s.over = ended != 0;
+	return s;
+}
+
+}  // namespace pt::sim::battle::doubles

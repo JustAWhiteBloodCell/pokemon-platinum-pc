@@ -1,0 +1,75 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <span>
+#include <vector>
+
+#include "sim/battle.h"
+
+// A double battle against a trainer, two Pokémon a side, turn by turn (docs/re/battle.md, Double battles). Battlers 0
+// and 2 are the player's, 1 and 3 the trainer's; the battler opposite b is b XOR 1. Only what the harness has shown is
+// played: plain damage to one foe and the Attack and Defence drops that hit both, no switches, items or experience.
+// Anything else is refused with an error that names it.
+namespace pt::sim::battle::doubles {
+
+struct DoubleState {
+	std::array<Battler, 4> battlers{};
+	Lcg rng{};
+	std::uint32_t aiFlags = 0;  // the trainer's; the double battle adds flag 7 as it chooses
+	bool criticals = true;      // as BattleState's
+	std::uint32_t turns = 0;
+	bool over = false;  // one side has no battler standing
+	bool operator==(const DoubleState &) const = default;
+};
+
+// A battler's choice: its move slot and the battler it aims at. A move that hits both foes ignores the target.
+struct Choice {
+	std::uint8_t slot = 0;
+	std::uint8_t target = 1;
+	bool operator==(const Choice &) const = default;
+};
+
+struct TurnInput {
+	std::array<Choice, 2> player{};  // battlers 0 and 2; a fainted battler's is ignored
+};
+
+// One move as it was played, in order: one per target it reached.
+struct Action {
+	std::uint8_t battler = 0, slot = 0, target = 0;
+	std::uint16_t move = 0;
+	bool critical = false, hit = false;
+	std::uint16_t damage = 0;
+	bool operator==(const Action &) const = default;
+};
+
+struct Turn {
+	std::array<Choice, 2> enemy{};  // battlers 1 and 3, as the AI chose; a fainted battler's is left at its default
+	std::vector<Action> actions;
+};
+
+// The enemy battler's choice, drawing as the game does (battle.md, Double battles: the AI): the foe pick, four values,
+// then for each other standing battler four values and its slots' scores (scoreMoves, flag 7 added), and a tie-break
+// among its best; then a tie-break among the foes with the highest best score. The ally is not a target: with the moves
+// played, its score never reaches the foes'.
+[[nodiscard]] Result<Choice> chooseEnemy(DoubleState &state, std::uint8_t battler, const Data &data);
+
+// One turn: both enemies' choices, the turn order by speed with a draw for each exact tie, the turn's opening draws,
+// each standing battler's move, and the closing draws. Refused: a move effect not played, a move with priority, a
+// speed stage, a status, a held item, an aim at the ally, two battlers down, a move with no effect on its target, a
+// foe's faint before a later move of the player's side (the experience it gives is not played). A refused turn changes
+// nothing. Experience is the caller's: the turn gives none.
+[[nodiscard]] Result<Turn> step(DoubleState &state, const TurnInput &input, const Data &data);
+
+// The order the battle sorts battlers by speed (battle.md, Double battles: turn order): from 0, 1, 2, 3, every pair i < j
+// in turn; the later goes first when it is faster or the earlier has fainted, and an exact tie between two standing
+// battlers draws, the later first on an odd draw.
+[[nodiscard]] std::array<std::uint8_t, 4> sortBySpeed(DoubleState &state);
+// The draws of one pass of 0x0225B88F: one for each standing battler whose opposite battler stands.
+[[nodiscard]] std::uint8_t passDraws(const DoubleState &state);
+
+// Versioned and checksummed; another version, or a damaged state, is refused whole.
+[[nodiscard]] std::vector<std::uint8_t> save(const DoubleState &state);
+[[nodiscard]] Result<DoubleState> load(std::span<const std::uint8_t> bytes);
+
+}  // namespace pt::sim::battle::doubles

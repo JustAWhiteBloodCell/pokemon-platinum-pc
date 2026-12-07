@@ -224,6 +224,20 @@ inline constexpr std::uint32_t sleepBits = 0x07, freezeBit = 0x20, otherStatusBi
 [[nodiscard]] Result<Gain> gain(Battler &winner, const Battler &foe, Kind kind, const Data &data, bool traded = false,
                                 std::uint8_t share = 1);
 
+// The move effects the turn plays: plain damage (effect 0, a power, not a status move), and lowering the target's
+// Attack (18) or Defence (19) by one stage.
+[[nodiscard]] bool damaging(const formats::move::Move &move);
+[[nodiscard]] bool statLowering(const formats::move::Move &move);
+// Whether the move lands for this accuracy draw (battle.md, "Accuracy and evasion"). Refused: a move without an
+// accuracy, a combined stage whose ratio is not measured.
+[[nodiscard]] Result<bool> hits(const Battler &attacker, const Battler &defender, const formats::move::Move &move,
+                                std::uint16_t draw);
+// The trainer AI's score of each of `self`'s slots against `target` (battle.md, The enemy's choice): 100 for a move,
+// -1 for an empty slot, then each set flag of `flags`, lowest first, drawing the chance draws as it goes. Neither the
+// four values before nor the tie-break after are drawn here. Refused: a move without PP, an effect or flag not measured.
+[[nodiscard]] Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battler &target,
+                                                    std::uint32_t flags, const Data &data);
+
 // The damage formula (battle.md, "Damage"), stages applied to the stats first. `random` is 85-100.
 [[nodiscard]] Result<std::uint16_t> damage(const Battler &attacker, const Battler &defender,
                                            const formats::move::Move &move, const formats::move::TypeTable &types,
