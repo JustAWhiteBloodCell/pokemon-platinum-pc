@@ -30,7 +30,7 @@ struct AudioCue {
 
 // Sequences of the sound archive (play-audio.md).
 inline constexpr std::uint16_t kWildBattleMusic = 1116, kWildVictory = 1127, kBumpSound = 1537;
-// A trainer class's battle music and victory, by the explainer's reading of the game's class tables (`likely`).
+// A trainer class's battle music and victory (play-audio.md, What the game plays).
 [[nodiscard]] std::uint16_t trainerBattleMusic(std::uint8_t trainerClass);
 [[nodiscard]] std::uint16_t trainerVictory(std::uint8_t trainerClass);
 // Frames the field's music fades out over before the next zone's: crossing a border, or through a warp.
