@@ -49,7 +49,10 @@ to command 30 on flag 0x6E. Each case changes one thing and checks what the game
   start to a single trainer and a double one, through either base;
 - 51 and 230 written after her 73 with trainers and message kinds given directly or through a variable: the string
   that the trainer-message routine (0x020792F8) fills (its third argument), against the entry of pl_msg bank 0x269
-  that trtblofs.narc and trtbl.narc give for that trainer and kind, read from the ROM here.
+  that trtblofs.narc and trtbl.narc give for that trainer and kind, read from the ROM here;
+- 54, then 56 with requests and 57, written after her 73, then a cry: the frames of each and of the cry, and the
+  board's request byte (+0x13 of the board the routine at 0x021E1B40 is given), with messages and styles changed, the
+  request marked served as 57 starts, and kept posted.
 
 Runs without the JIT (exec hooks need the interpreter), so the house state is loaded into that mode; every case starts
 from the same load. Prints one line a case, exits 1 if any differs. About 15 s. usage: run.sh
@@ -404,6 +407,56 @@ def trainer_text(nds: Nds, patch: bytes) -> list[int]:
     return list(struct.unpack(f"<{length}H", nds.read(out[0] + 8, 2 * length)))
 
 
+BOARD_REQUEST = 0x021E1B40
+
+
+def board(nds: Nds, patch: bytes, served=None, posted=None) -> tuple[list, list]:
+    """`patch` after her 73, frame by frame for 90 frames: when 54, 56, 57 and the cry run, and each change of the
+    board's bytes +0x10-0x13. `served` is written to the request byte as 57 starts; `posted` from frame 11 on."""
+    nds.load(str(HOUSE))
+    keys(nds, TO_HER)
+    frame, log, at = [0], [], [None]
+
+    def on73(addr, size):
+        nds.write(nds.u32(nds.register("r0") + 8) + 2, patch)
+
+    def on57(addr, size):
+        log.append((57, frame[0]))
+        if served is not None and at[0]:
+            nds.write(at[0] + 0x13, bytes([served]))
+
+    hooks = {handler(nds, 73): on73, CRY: lambda a, n: log.append(("cry", frame[0])),
+             BOARD_REQUEST: lambda a, n: at.__setitem__(0, nds.register("r0")), handler(nds, 57): on57,
+             handler(nds, 54): lambda a, n: log.append((54, frame[0])),
+             handler(nds, 56): lambda a, n: log.append((56, frame[0]))}
+    for a, f in hooks.items():
+        nds.hook("exec", a, f)
+    nds.hold("a")
+    rows, last = [], None
+    for f in range(90):
+        frame[0] = f
+        if f == 4:
+            nds.hold()
+        if posted is not None and at[0] and f >= 11:
+            nds.write(at[0] + 0x13, bytes([posted]))
+        nds.run(1)
+        if at[0]:
+            row = tuple(nds.read(at[0] + 0x10, 4))
+            if row != last:
+                rows.append((f, row[2], row[3]))
+                last = row
+    for a in hooks:
+        nds.hook("exec", a, None)
+    return log, rows
+
+
+def sign(message: int, style: int, *requests: int) -> bytes:
+    out = words(54) + bytes([message, style]) + words(0, 0x800C)
+    for r in requests:
+        out += words(56) + bytes([r]) + words(57)
+    return out + words(76, 25, 0, 2)
+
+
 def words(*halves: int) -> bytes:
     return struct.pack("<" + "H" * len(halves), *halves)
 
@@ -678,6 +731,22 @@ def main() -> int:
     got = [trainer_text(nds, words(51, 230, t, k, 2)) for t, k in asked]
     got.append(trainer_text(nds, words(40, 0x8004, 14, 40, 0x8005, 2, 51, 230, 0x8004, 0x8005, 2)))
     want = [bank[n][:len(g)] if n is not None else None for n, g in zip(lines + [lines[3]], got)]
+    # 54 builds the board (+0x13 bit 7, style at +0x12) and waits while its message prints (longer for a longer one);
+    # 56 posts a request in +0x13's low bits; 57 waits until they clear: open (3) and close (2) are served 6 frames
+    # after they are posted, remove (4) at once (the byte goes to 0); the script goes on 4 frames after the serve, or
+    # in 57's frame when nothing is pending. Served as 57 starts: no wait; kept posted: no end.
+    runs = [board(nds, sign(3, 0, 3)), board(nds, sign(0, 0, 3)), board(nds, sign(11, 0, 3)), board(nds, sign(3, 2, 3)),
+            board(nds, sign(3, 0, 3, 2)), board(nds, sign(3, 0, 3, 4)), board(nds, sign(3, 0, 3), served=0x80),
+            board(nds, sign(3, 0, 3), posted=0x83)]
+    printed = [r[0][1][1] - r[0][0][1] for r in runs[:3]]
+    served = [[f for f, _, b in r[1] if b == 0x80][1:] for r in runs[:5]]
+    ok = (len(set(printed)) == 3 and all(r[1][0][2] == 0 and r[1][1][2] == 0x80 for r in runs[:6]) and runs[3][1][1][1] == 2
+          and all(s and s[0] == next(f for k, f in r[0] if k == 56) + 6 for s, r in zip(served, runs[:5]))
+          and all(next(f for k, f in r[0] if k == "cry") == s[-1] + 4 for s, r in zip(served, runs[:5]))
+          and runs[5][1][-1][2] == 0 and runs[5][0][-1][1] == runs[5][0][-2][1]
+          and runs[6][0][-1] == ("cry", runs[6][0][-2][1]) and not any(k == "cry" for k, _ in runs[7][0]))
+    check("54 builds a signboard, 56 posts a request, 57 waits until it is served", ok, [printed, served, runs[5][0],
+          runs[6][0], runs[7][0]])
     check("230 shows the trainer's line of that kind", all(g and g == w and len(g) + 1 >= len(bank[n])
           for g, w, n in zip(got, want, lines + [lines[3]])) and len(set(lines)) == 5, lines)
     return 1 if failed else 0

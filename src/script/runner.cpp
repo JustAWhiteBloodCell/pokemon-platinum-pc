@@ -170,6 +170,10 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 				  std::size_t limit) {
 	std::vector<bool> ended(state.contexts.size(), false);
 	Result<void> out;
+	if (state.board && state.board->request != 0 && ++state.board->frames >= boardFrames) {
+		state.board->request = 0;
+		state.board->frames = 0;
+	}
 	for (std::size_t i = 0; i < state.contexts.size() && out; ++i) {
 		Context &c = state.contexts[i];
 		if (c.wait > 0) {
@@ -192,6 +196,9 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 			continue;
 		}
 		if (c.until == Until::Battle && state.battle) {
+			continue;
+		}
+		if (c.until == Until::Board && state.board && state.board->request != 0) {
 			continue;
 		}
 		c.until = Until::Frames;

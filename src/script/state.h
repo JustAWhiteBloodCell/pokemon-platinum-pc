@@ -38,7 +38,19 @@ enum class Until : std::uint8_t {
 	Called = 4,  // the script it started to run command 21 (command 20)
 	Moved = 5,  // every movement started by command 94 to have ended (command 95)
 	Battle = 6,  // the battle it asked for to be over (commands 229, 239, 672)
+	Board = 7,  // the signboard's request to be served (command 57)
 };
+
+// A signboard (commands 54-57; game-scripts.md, Signboards): its style and picture, and the request posted to it.
+struct Board {
+	std::uint8_t style = 0;
+	std::uint16_t picture = 0;
+	std::uint8_t request = 0;  // 0 none, 2 close, 3 open (4, remove, is served at once)
+	std::uint8_t frames = 0;  // frames since the request was posted
+	bool operator==(const Board &) const = default;
+};
+// Frames the game takes to serve a close or open request.
+inline constexpr std::uint8_t boardFrames = 6;
 
 // A trainer battle asked for by 229, 239 or 672: trainer numbers, 0 for none. The game's setup takes the battle's kind
 // from them (one enemy, the same enemy twice, two enemies, with a partner; game-scripts.md).
@@ -136,6 +148,8 @@ struct ScriptState {
 	std::optional<std::uint16_t> trainerMusic;
 	// The message window is open (the game's environment byte +0x08): 44, 51 and 230 open it, 52 closes it.
 	bool windowOpen = false;
+	// The signboard 54 built, until 56 removes it.
+	std::optional<Board> board;
 	// The battle asked for and not yet over: whoever runs battles takes it, and clears it when the battle is over,
 	// with the outcome in `battleResult`.
 	std::optional<BattleRequest> battle;

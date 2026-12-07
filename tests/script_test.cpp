@@ -27,6 +27,7 @@ constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 1
 						bufferRivalName = 206, getDoubleTrainer = 233, move = 94, waitMoves = 95,
 						trainerMusic = 234, canFightDouble = 238,
 						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, notLost = 236, notWonOrRan = 237,
+						showBoard = 54, boardRequest = 56, waitBoard = 57,
 						openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232;
 // A command with no meaning yet (3 operand bytes).
 constexpr std::uint16_t unknown = 55;
@@ -149,6 +150,7 @@ void saveAndLoad() {
 	s.battle = script::BattleRequest{5, 9, 14};
 	s.battleResult = 2;
 	s.windowOpen = true;
+	s.board = script::Board{1, 7, 3, 2};
 	auto bytes = script::save(s);
 	auto back = script::load(bytes);
 	PT_CHECK(back && *back == s);
@@ -506,6 +508,48 @@ void flow() {
 		PT_CHECK(script::variable(e, 0x8004) == want[0] && script::variable(e, 0x8005) == want[1] &&
 				 script::variable(e, 0x8006) == want[2]);
 	}
+
+	// 54 builds a board and shows its message, waiting until it is out; 56 3 posts an open, which 57 waits for: it is
+	// served 6 steps after it is posted; 56 4 removes the board, and 57 then does not wait.
+	Builder bd(1);
+	bd.entry(0);
+	bd.op(showBoard).u8(3).u8(1).u16(0).u16(0x800C);
+	bd.op(boardRequest).u8(3);
+	bd.op(waitBoard);
+	bd.op(setNumber).u16(0x8004).u16(1);
+	bd.op(boardRequest).u8(4);
+	bd.op(waitBoard);
+	bd.op(setNumber).u16(0x8005).u16(1);
+	bd.op(cmd::end);
+	const Blob bdf = bd.done();
+	script::ScriptState sb;
+	script::Input out;
+	out.messageOut = true;
+	PT_CHECK(script::start(sb, one(bdf), {0, 0, 0}) && script::step(sb, commands, one(bdf)));
+	PT_CHECK((sb.board == script::Board{1, 0, 0, 0}) && (sb.message == script::Message{0, 3}));
+	PT_CHECK(script::step(sb, commands, one(bdf), out) && sb.board && sb.board->request == 3);
+	int steps = 0;
+	while (steps < 20 && !sb.contexts.empty()) {
+		PT_CHECK(script::step(sb, commands, one(bdf), out));
+		++steps;
+	}
+	PT_CHECK(steps == script::boardFrames && sb.contexts.empty() && !sb.board && !sb.message);
+	PT_CHECK(script::variable(sb, 0x8004) == 1 && script::variable(sb, 0x8005) == 1);
+	for (const auto &bad : {std::pair{std::uint8_t{3}, std::uint8_t{5}}, {std::uint8_t{4}, std::uint8_t{3}}}) {
+		Builder bb(1);
+		bb.entry(0);
+		bb.op(showBoard).u8(0).u8(bad.first).u16(0).u16(0x800C);
+		bb.op(boardRequest).u8(bad.second);
+		bb.op(cmd::end);
+		script::ScriptState e;
+		PT_CHECK(!runAll(e, bb.done()));
+	}
+	Builder nb(1);
+	nb.entry(0);
+	nb.op(boardRequest).u8(3);
+	nb.op(cmd::end);
+	script::ScriptState noBoard;
+	PT_CHECK(!runAll(noBoard, nb.done()));
 
 	// Subtraction wraps at 16 bits.
 	Builder w(1);

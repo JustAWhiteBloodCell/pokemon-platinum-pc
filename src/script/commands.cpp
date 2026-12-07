@@ -34,6 +34,7 @@ inline constexpr std::uint16_t getDoubleTrainer = 233;
 inline constexpr std::uint16_t trainerMusic = 234, canFightDouble = 238;
 inline constexpr std::uint16_t trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672;
 inline constexpr std::uint16_t notLost = 236, notWonOrRan = 237;
+inline constexpr std::uint16_t showBoard = 54, boardRequest = 56, waitBoard = 57;
 inline constexpr std::uint16_t openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232;
 inline constexpr std::uint16_t move = 94;
 inline constexpr std::uint16_t waitMoves = 95;
@@ -452,6 +453,49 @@ Commands Commands::engine() {
 		m.state().message.reset();
 		m.state().windowOpen = false;
 		return Flow::Continue;
+	});
+	// 54, 56, 57: game-scripts.md, Signboards. Nothing draws the board yet (O46).
+	c.set(id::showBoard, [](Machine &m) -> Result<Flow> {
+		auto index = m.u8();
+		auto style = index.and_then([&](std::uint8_t) { return m.u8(); });
+		auto picture = style.and_then([&](std::uint8_t) { return m.u16(); });
+		auto unused = picture.and_then([&](std::uint16_t) { return m.u16(); });
+		if (!unused) {
+			return std::unexpected(unused.error());
+		}
+		if (*style > 2) {
+			return fail(std::format("54: signboard style {} is not one the scripts use", *style));
+		}
+		m.state().board = Board{*style, *picture, 0, 0};
+		m.state().message = Message{m.context().messages, *index};
+		m.context().until = Until::MessageOut;
+		return Flow::Yield;
+	});
+	c.set(id::boardRequest, [](Machine &m) -> Result<Flow> {
+		auto request = m.u8();
+		if (!request) {
+			return std::unexpected(request.error());
+		}
+		if (!m.state().board) {
+			return fail("56: there is no signboard");
+		}
+		if (*request == 4) {
+			m.state().board.reset();
+			m.state().message.reset();
+		} else if (*request == 2 || *request == 3) {
+			m.state().board->request = *request;
+			m.state().board->frames = 0;
+		} else {
+			return fail(std::format("56: signboard request {} has no known meaning", *request));
+		}
+		return Flow::Continue;
+	});
+	c.set(id::waitBoard, [](Machine &m) -> Result<Flow> {
+		if (!m.state().board || m.state().board->request == 0) {
+			return Flow::Continue;
+		}
+		m.context().until = Until::Board;
+		return Flow::Yield;
 	});
 	// Confirmed: an empty window; the script does not wait.
 	c.set(id::openWindow, [](Machine &m) -> Result<Flow> {
