@@ -299,6 +299,61 @@ void turns() {
 	PT_CHECK(ko.over && ko.battlers[1].hp == 0 && !step(ko, {}, d));
 }
 
+// The generator's state `draws` draws before `state`.
+std::uint32_t before(std::uint32_t state, int draws) {
+	constexpr std::uint32_t inverse = 0xEEB9EB65;  // of 0x41C64E6D mod 2^32
+	for (int i = 0; i < draws; ++i)
+		state = (state - 0x6073u) * inverse;
+	return state;
+}
+
+// Running (battle.md, Running): faster or Run Away gets away with no draw; slower, the sixth draw of the turn (after
+// the choice and the four opening ones) mod 256 against speed × 128 / the foe's + 30 × tries, kept to a byte.
+void running() {
+	const Data d = data();
+	auto slow = [](std::uint32_t seed) {
+		BattleState s = wild(seed);
+		s.battlers[0].speed = 50;
+		s.battlers[1].speed = 100;
+		s.battlers[1].moves = {33, 0, 0, 0};
+		s.battlers[1].pp = {35, 0, 0, 0};
+		return s;
+	};
+	auto drawing = [](std::uint16_t value) { return before(std::uint32_t{value} << 16 | 0x1234, 6); };
+	BattleState s = slow(drawing(0x013F));  // 63: below 64
+	auto t = step(s, {.run = true}, d);
+	PT_CHECK(t && t->actions.empty() && s.over && s.ran && s.escapes == 1 && s.rng.state == (0x013Fu << 16 | 0x1234));
+	PT_CHECK(!step(s, {.run = true}, d));  // over
+
+	BattleState f = slow(drawing(0x0040));  // 64 fails: the enemy moves, then the closing pair
+	t = step(f, {.run = true}, d);
+	PT_CHECK(t && t->actions.size() == 1 && t->actions[0].battler == 1 && !f.ran && f.escapes == 1 && f.turns == 1);
+	PT_CHECK(t && f.rng.state == after(0x0040u << 16 | 0x1234, 2 + 3 + (t->actions[0].hit ? 4 : 2) + 2));
+
+	BattleState wrap = slow(drawing(0x0011));  // 64 + 30 × 7 = 274, 18 as a byte
+	wrap.escapes = 7;
+	PT_CHECK(step(wrap, {.run = true}, d) && wrap.ran);
+	wrap = slow(drawing(0x0012));
+	wrap.escapes = 7;
+	PT_CHECK(step(wrap, {.run = true}, d) && !wrap.ran && wrap.escapes == 8);
+
+	BattleState away = slow(0x5EED);
+	away.battlers[0].ability = runAway;
+	PT_CHECK(step(away, {.run = true}, d) && away.ran && away.escapes == 0 && away.rng.state == after(0x5EED, 5));
+	BattleState fast = slow(0x5EED);
+	fast.battlers[0].speed = 101;
+	PT_CHECK(step(fast, {.run = true}, d) && fast.ran && fast.rng.state == after(0x5EED, 5));
+	auto loaded = load(save(fast));
+	PT_CHECK(loaded && *loaded == fast);
+
+	BattleState tie = slow(0x5EED);
+	tie.battlers[0].speed = 100;
+	PT_CHECK(!step(tie, {.run = true}, d));
+	BattleState trainer = slow(0x5EED);
+	trainer.kind = Kind::Trainer;
+	PT_CHECK(!step(trainer, {.run = true}, d));
+}
+
 void wildBuild() {
 	Data d = data();
 	d.species.resize(3);
@@ -359,12 +414,14 @@ void saveAndLoad() {
 	PT_CHECK(!load(save(over)));
 }
 
-// PT_BATTLE_TURNS: lines from battle_turns.py. "case NAME KIND FLAGS CRITS SEED FORCED", two "battler" lines, then one
-// "turn" line per turn the game played: the generator and both battlers after it, and who moved first.
+// PT_BATTLE_TURNS: lines from battle_turns.py. "case NAME KIND FLAGS CRITS SEED FORCED ACTION", two "battler" lines,
+// then one "turn" line per turn the game played: the generator and both battlers after it, and who moved first (2: the
+// player ran away). ACTION is "move" (slot 0) or "run".
 struct Recorded {
 	std::string name;
 	BattleState start;
 	std::optional<std::uint8_t> forced;
+	bool run = false;
 	struct After {
 		std::uint32_t rng;
 		std::array<Battler, 2> battlers;
@@ -374,7 +431,7 @@ struct Recorded {
 };
 
 bool readBattler(std::istringstream &in, Battler &b) {
-	unsigned v[27];
+	unsigned v[28];
 	for (unsigned &x : v)
 		if (!(in >> x))
 			return false;
@@ -394,6 +451,7 @@ bool readBattler(std::istringstream &in, Battler &b) {
 	}
 	for (std::size_t i = 0; i < 8; ++i)
 		b.stages[i] = std::uint8_t(v[19 + i]);
+	b.ability = std::uint8_t(v[27]);
 	return true;
 }
 
@@ -407,9 +465,10 @@ std::vector<Recorded> readTurns(const char *path) {
 		in >> word;
 		if (word == "case") {
 			Recorded r;
-			std::string kind, forced;
+			std::string kind, forced, action;
 			unsigned flags = 0, crits = 0, seed = 0;
-			in >> r.name >> kind >> std::hex >> flags >> std::dec >> crits >> std::hex >> seed >> std::dec >> forced;
+			in >> r.name >> kind >> std::hex >> flags >> std::dec >> crits >> std::hex >> seed >> std::dec >> forced >> action;
+			r.run = action == "run";
 			r.start.kind = kind == "trainer" ? Kind::Trainer : Kind::Wild;
 			r.start.aiFlags = flags;
 			r.start.criticals = crits != 0;
@@ -443,12 +502,13 @@ void gamesTurns() {
 	PT_CHECK(d.has_value());
 	if (!d)
 		return;
-	std::size_t played = 0, same = 0, refused = 0, criticals = 0, misses = 0, faints = 0, forcedAway = 0;
+	std::size_t played = 0, same = 0, refused = 0, criticals = 0, misses = 0, faints = 0, forcedAway = 0, runs = 0,
+	            escapes = 0;
 	for (const Recorded &r : readTurns(turnsPath)) {
 		BattleState s = r.start;
 		for (std::size_t k = 0; k < r.turns.size(); ++k) {
 			const auto &want = r.turns[k];
-			auto t = step(s, {.playerSlot = 0, .enemySlot = r.forced}, *d);
+			auto t = step(s, {.playerSlot = 0, .enemySlot = r.forced, .run = r.run}, *d);
 			++played;
 			if (!t) {
 				++refused;
@@ -459,24 +519,27 @@ void gamesTurns() {
 				criticals += a.critical;
 				misses += !a.hit;
 			}
-			faints += s.over;
+			faints += s.over && !s.ran;
+			runs += r.run;
+			escapes += s.ran;
 			forcedAway += r.forced && *r.forced != t->enemyChoice;
 			// After a faint the game's draws are not known, so the generator is compared only on full turns.
-			const bool ok = s.battlers == want.battlers && (s.over || s.rng.state == want.rng) &&
-			                t->actions.front().battler == want.first;
+			const int first = s.ran ? 2 : t->actions.empty() ? -1 : t->actions.front().battler;
+			const bool ok = s.battlers == want.battlers && ((s.over && !s.ran) || s.rng.state == want.rng) &&
+			                first == want.first;
 			same += ok;
 			if (!ok) {
 				std::printf("battle_test: %s turn %zu differs: hp %u/%u vs %u/%u, rng %08x vs %08x, first %d vs %d\n",
 				            r.name.c_str(), k + 1, s.battlers[0].hp, s.battlers[1].hp, want.battlers[0].hp,
-				            want.battlers[1].hp, s.rng.state, want.rng, t->actions.front().battler, want.first);
+				            want.battlers[1].hp, s.rng.state, want.rng, first, want.first);
 				break;
 			}
 		}
 	}
 	PT_CHECK(played > 0 && same == played);
 	std::printf("battle_test: the game's turns: %zu played, %zu the same, %zu refused; among them %zu critical hits, %zu "
-	            "misses, %zu faints, %zu forced against the AI's choice\n",
-	            played, same, refused, criticals, misses, faints, forcedAway);
+	            "misses, %zu faints, %zu forced against the AI's choice, %zu runs, %zu escapes\n",
+	            played, same, refused, criticals, misses, faints, forcedAway, runs, escapes);
 }
 
 void gamesWild() {
@@ -512,7 +575,7 @@ void gamesWild() {
 		                got->ivs == (u32(0x14) & 0x3FFFFFFF) && got->maxHp == u16(0x50) && got->hp == u16(0x4C) &&
 		                got->attack == u16(2) && got->defence == u16(4) && got->speed == u16(6) &&
 		                got->spAttack == u16(8) && got->spDefence == u16(10) && got->types[0] == b[0x24] &&
-		                got->types[1] == b[0x25] && [&] {
+		                got->types[1] == b[0x25] && got->ability == b[0x27] && [&] {
 			                for (std::size_t i = 0; i < 4; ++i)
 				                if (got->moves[i] != u16(0x0C + 2 * i) || got->pp[i] != b[0x2C + i])
 					                return false;
@@ -628,6 +691,7 @@ int main() {
 	damageAndStages();
 	choices();
 	turns();
+	running();
 	wildBuild();
 	saveAndLoad();
 	gamesTurns();

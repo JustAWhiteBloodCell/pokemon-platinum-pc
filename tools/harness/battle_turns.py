@@ -9,8 +9,9 @@ Run record and compare with the host's Python: each case runs in its own process
 
 Each case starts from ai-wild-interp.dst or ai-trainer-interp.dst (battle_ai.py states), 5 frames before the enemy's
 choice. It writes the case's battler fields, pins the battle generator, and presses A every second: the player uses
-slot 0 every turn; a forced case writes the enemy's slot on every frame (battle_force.force_enemy). A turn ends when
-the next turn's choice makes its first draw, or 300 frames after a battler's HP reaches 0. Recorded per turn: the
+slot 0 every turn, or in a run case touches Run every second; a forced case writes the enemy's slot on every frame (battle_force.force_enemy). A turn ends when
+the next turn's choice makes its first draw, or 300 frames after a battler's HP reaches 0, or 900 frames after the last draw in a run case (the player got
+away). Recorded per turn: the
 generator before that draw, both battlers, and who used a move first. Interpreter (exec and write hooks); about a
 minute a case, several at once. Prints numbers and ids only."""
 import argparse
@@ -30,7 +31,8 @@ CHOICE_LRS = {0x02260E1B, 0x0221FC97}   # the first draw of a wild and of a trai
 CRIT_LR = 0x0225AF91
 FLAGS_STORED = 0x0221FCDA             # the instruction after the trainer choice stores its flags word
 AI_FLAGS_AT = (BATTLE_RNG - 0x2448 + 0x30, 0x360)   # pointer to the AI's work area, and the flags word in it
-TYPES, LEVEL, HP, MAX_HP = 0x24, 0x34, 0x4C, 0x50
+TYPES, ABILITY, LEVEL, HP, MAX_HP = 0x24, 0x27, 0x34, 0x4C, 0x50
+RUN_BUTTON = (128, 178)   # the bottom screen's Run, as touched
 TRAINER, WILD = "ai-trainer-interp.dst", "ai-wild-interp.dst"
 
 
@@ -40,6 +42,7 @@ class Case(NamedTuple):
 	forced: int | None
 	turns: int
 	edits: dict   # (battler, offset) -> bytes
+	run: bool = False   # touch Run in place of A
 
 
 def u16(v: int) -> bytes:
@@ -48,6 +51,8 @@ def u16(v: int) -> bytes:
 
 STRONG = {(0, LEVEL): bytes([30]), (0, 0x02): u16(60), (1, HP): u16(120), (1, MAX_HP): u16(120)}
 LONG = {(i, f): u16(200) for i in (0, 1) for f in (HP, MAX_HP)}   # many turns before anyone faints
+SLOW = {**LONG, (0, 0x06): u16(50), (1, 0x06): u16(100)}   # the player slower: a run draws
+RUN_AWAY = 0x32
 FOUR = {(1, 0x0C): u16(10) + u16(43) + u16(33) + u16(45), (1, 0x2C): bytes([30, 30, 30, 30])}
 CASES = {
 	"wild-1": Case(WILD, 0x12345678, None, 8, {}),
@@ -58,6 +63,11 @@ CASES = {
 	"wild-strong": Case(WILD, 0x5EED0003, None, 8, STRONG),
 	**{f"wild-seed{k}": Case(WILD, 0xA0000000 + 0x1234567 * k, None, 8, STRONG) for k in range(8)},
 	**{f"wild-long{k}": Case(WILD, 0xC0000000 + 0x3141592 * k, None, 10, LONG) for k in range(6)},
+	**{f"run-slow{k}": Case(WILD, 0xE0000000 + 0x1F2E3D4 * k, None, 10, SLOW, True) for k in range(6)},
+	**{f"run-slower{k}": Case(WILD, 0xE8000000 + 0x2E3D4C5 * k, None, 10, {**SLOW, (0, 0x06): u16(30)}, True)
+	   for k in range(4)},
+	"run-fast": Case(WILD, 0xEF000001, None, 2, {**SLOW, (0, 0x06): u16(150)}, True),
+	"run-away": Case(WILD, 0xEF000002, None, 2, {**SLOW, (0, 0x27): bytes([RUN_AWAY])}, True),
 	"trainer-1": Case(TRAINER, 0x12345678, None, 8, {}),
 	**{f"trainer-long{k}": Case(TRAINER, 0xD0000000 + 0x2718281 * k, None, 10, {**FOUR, **LONG}) for k in range(6)},
 	**{f"trainer-seed{k}": Case(TRAINER, 0xB0000000 + 0x7654321 * k, None, 8, {**FOUR, **STRONG}) for k in range(8)},
@@ -72,7 +82,7 @@ def battler_line(n: Nds, i: int) -> str:
 	b = n.read(BATTLERS + BATTLER_SIZE * i, BATTLER_SIZE)
 	w = lambda o: b[o] | b[o + 1] << 8
 	fields = [w(0), b[TYPES], b[TYPES + 1], b[LEVEL], *(w(0x02 + 2 * k) for k in range(5)), w(HP), w(MAX_HP),
-	          *(w(0x0C + 2 * k) for k in range(4)), *b[0x2C:0x30], *b[0x18:0x20]]
+	          *(w(0x0C + 2 * k) for k in range(4)), *b[0x2C:0x30], *b[0x18:0x20], b[ABILITY]]
 	return " ".join(str(v) for v in fields)
 
 
@@ -87,7 +97,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	turns: list[str] = []
 	flags: list[int] = []
 	crits = [0]
-	state = {"rng": case.seed, "in_choice": False, "first": None}
+	state = {"rng": case.seed, "in_choice": False, "first": None, "drawn": n.frame, "lines": ""}
 
 	def on_draw(a, s):
 		lr = n.register("r14")
@@ -101,6 +111,8 @@ def run_case(rom: str, name: str, out: Path) -> None:
 		if lr == CRIT_LR:
 			crits[0] += 1
 		state["rng"] = n.u32(BATTLE_RNG)
+		state["drawn"] = n.frame
+		state["lines"] = f"{battler_line(n, 0)} {battler_line(n, 1)}"
 
 	n.hook("write", BATTLE_RNG, on_draw, size=4)
 	# The flags word, read just after the choice stores it (battle_ai.py).
@@ -114,20 +126,27 @@ def run_case(rom: str, name: str, out: Path) -> None:
 		for k in range(60):
 			if case.forced is not None:
 				force_enemy(n, move=case.forced)
-			n.hold(*(("a",) if k < 6 else ()))
+			if case.run:
+				n.touch(*RUN_BUTTON) if k < 6 else n.touch(None)
+			else:
+				n.hold(*(("a",) if k < 6 else ()))
 			n.run(1)
 			now = (pp(0), pp(1))
 			if state["first"] is None and now != before:
 				state["first"] = 0 if now[0] != before[0] else 1
 			if ended is None and (hp(0) == 0 or hp(1) == 0):
 				ended = n.frame
+		if case.run and state["first"] is None and n.frame - state["drawn"] >= 900:   # away: nothing draws again
+			turns.append(f"turn {state['rng']:08x} 2 {state['lines']}")
+			break
 		if ended is not None and n.frame - ended >= 300:
 			turns.append(f"turn {n.u32(BATTLE_RNG):08x} {state['first']} {battler_line(n, 0)} {battler_line(n, 1)}")
 			break
 	n.hold()
+	n.touch(None)
 	kind = "trainer" if case.state == TRAINER else "wild"
 	head = (f"case {name} {kind} {flags[0] if flags else 0:x} {1 if crits[0] else 0} {case.seed:08x} "
-	        f"{'-' if case.forced is None else case.forced}")
+	        f"{'-' if case.forced is None else case.forced} {'run' if case.run else 'move'}")
 	out.write_text("\n".join([head, *lines, *turns]) + "\n")
 	n.close()
 

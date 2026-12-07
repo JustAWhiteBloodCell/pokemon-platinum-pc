@@ -26,7 +26,7 @@ std::optional<std::uint8_t> lead(const State &state) {
 }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'W', 'S'};
-constexpr std::uint32_t kVersion = 2;
+constexpr std::uint32_t kVersion = 3;
 
 void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes) {
 	for (int i = 0; i < bytes; ++i) {
@@ -154,6 +154,7 @@ Result<bool> arrive(State &state, const World &world, std::uint16_t zone, std::u
 		return fail(std::format("wild: the party's species {} is not one of the ROM's", player.species));
 	}
 	player.types = world.battle.species[player.species].types;
+	player.ability = battle::abilityOf(world.battle.species[player.species], player.personality);
 	player.stages.fill(battle::neutralStage);
 	const std::uint32_t seed = next.battleSeed.value_or(next.field.state);
 	next.battleSeed.reset();
@@ -194,6 +195,7 @@ Result<void> beginTrainer(State &state, const World &world, const TrainerStart &
 		return fail(std::format("wild: the party's species {} is not one of the ROM's", player.species));
 	}
 	player.types = world.battle.species[player.species].types;
+	player.ability = battle::abilityOf(world.battle.species[player.species], player.personality);
 	player.stages.fill(battle::neutralStage);
 	State next = state;
 	const std::uint32_t seed = next.battleSeed.value_or(next.field.state);
@@ -211,11 +213,9 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 	if (!state.battle) {
 		return fail("wild: no battle is on");
 	}
-	if (choice.kind == Choice::Kind::Run) {
-		return fail("wild: running is not played; the escape rule is not known (O44)");
-	}
 	battle::BattleState b = *state.battle;
-	auto turn = battle::step(b, battle::TurnInput{choice.slot, choice.enemySlot}, world.battle);
+	auto turn = battle::step(b, battle::TurnInput{choice.slot, choice.enemySlot, choice.kind == Choice::Kind::Run},
+	                         world.battle);
 	if (!turn) {
 		return std::unexpected(turn.error());
 	}
@@ -229,7 +229,9 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 	battle::Battler &entry = next.party[next.fighting];
 	entry.hp = out.hp;
 	entry.pp = out.pp;
-	if (out.hp == 0) {
+	if (b.ran) {
+		next.last = Outcome::Ran;
+	} else if (out.hp == 0) {
 		if (lead(next)) {
 			return fail("wild: the fighter fainted and another can fight; switching is not played (O44)");
 		}
@@ -317,7 +319,7 @@ Result<State> load(std::span<const std::uint8_t> bytes) {
 	if (r.cut || r.at != r.in.size()) {
 		return fail("the wild state is cut off or too long");
 	}
-	if (pinned > 1 || last > 2 || (s.battle && s.fighting >= s.party.size()) || (s.trainer != 0 && !s.battle)) {
+	if (pinned > 1 || (last != 0 && last != 1 && last != 2 && last != 4) || (s.battle && s.fighting >= s.party.size()) || (s.trainer != 0 && !s.battle)) {
 		return fail("the wild state has a damaged field");
 	}
 	if (pinned == 1) {

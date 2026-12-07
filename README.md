@@ -10,7 +10,7 @@ comes without the game and downloads nothing.
 overworld with the game's timings, people where the game puts them, and talking: their scripts run and the message
 box pages as in the game. It continues from your battery save and runs at up to 10x with every step drawn (Vulkan does
 about 30-40x on the reference VM). Battles and wild encounters run in the engine and match the game turn by turn in
-tests, and a step into tall grass starts a wild battle in play, with HP and PP written back to the party. The battle's background, platforms, both Pokémon, HP boxes and message box are drawn from the ROM; a trainer's script starts a single trainer battle in play, with the trainer's Pokémon built as the game builds them. Showing the battle in play, menus, switching and running are under way. Last updated 2026-12-06.
+tests, and a step into tall grass starts a wild battle in play, with HP and PP written back to the party. The battle's background, platforms, both Pokémon, HP boxes and message box are drawn from the ROM; a trainer's script starts a single trainer battle in play, with the trainer's Pokémon built as the game builds them. The player can run from a wild battle, with the game's escape rule. Showing the battle in play, menus and switching are under way. Last updated 2026-12-07.
 
 Pictures of our engine (not an emulator) drawing your ROM:
 
@@ -33,7 +33,7 @@ Pictures of our engine (not an emulator) drawing your ROM:
 | 🟡 | People and talking | Placed and drawn as the game does; talking runs their scripts, with the game's message box, frame, font and names. Signs can be read, in the plain box: their board is not drawn yet (O46) |
 | 🟡 | Scripts | 1,220 of 4,079 scripts run to their end; trainers' scripts ask for their battle and show their lines ([game-scripts](docs/re/game-scripts.md)) |
 | 🟡 | Saves | Your battery save is read (position, flags, variables, party, names); not written ([saves](docs/re/saves.md)) |
-| 🟡 | Battles | Single battles and the enemy's choices match the game over 199 turns, speed ties included; trainers' Pokémon built the same as the game's for 100 of 102 trainers; background, platforms, sprites, HP boxes and message box drawn (`pt_battle_view`), no menu yet; grass and trainers' scripts start one in play, not yet shown there; no switching or running ([battle](docs/re/battle.md), [trainers](docs/re/trainers.md), [battle view](docs/design/battle-view.md)) |
+| 🟡 | Battles | Single battles and the enemy's choices match the game over 232 turns, speed ties and running away included; trainers' Pokémon built the same as the game's for 100 of 102 trainers; background, platforms, sprites, HP boxes and message box drawn (`pt_battle_view`), no menu yet; grass and trainers' scripts start one in play, not yet shown there; no switching ([battle](docs/re/battle.md), [trainers](docs/re/trainers.md), [battle view](docs/design/battle-view.md)) |
 | 🟡 | Encounters | The grass rule matches 600 of the game's trials; 24 of 24 recorded walks into grass reach the same battle and first turn in play. The field's other draws and the battle seed are the game's only when pinned (O39, O43) ([encounters](docs/re/encounters.md)) |
 | 🟡 | Sound | Sequences play offline (`pt_listen`); no music or effects in play beyond the page sound |
 | ❌ | Not started | Menus (bag, party, Pokédex), writing saves, intro and title, surfing and other field moves |

@@ -31,6 +31,7 @@ one for a stat-lowering move).
 | 0x02 | 2 × 5 | Five stats | `likely` |
 | 0x0C | 2 × 4 | Move ids, 0 for none | `confirmed` (the move used is the one whose PP falls) |
 | 0x18 | 1 × 8 | Stat stages, 6 neutral; a move lowering Attack moved 0x19, one lowering Defense moved 0x1A | `confirmed` for 0x19 and 0x1A, `likely` for the rest |
+| 0x27 | 1 | Ability | `confirmed` (Running, below) |
 | 0x2C | 1 × 4 | PP of each move | `confirmed` |
 | 0x34 | 1 | Level | `confirmed` |
 | 0x4C | 2 | HP | `confirmed` (falls by the damage of a hit) |
@@ -284,7 +285,7 @@ In a single battle where both sides use a move, the battle generator draws, in t
    frames apart) when the move hit, one pair when it missed.
 4. One more pair from 0x0225B88F as the turn ends.
 
-`confirmed` by the engine's replay below: 199 turns. A miss's single pair was found by forcing the accuracy draw to miss
+`confirmed` by the engine's replay below: 232 turns. A miss's single pair was found by forcing the accuracy draw to miss
 the second mover and both movers, in both battles (a scratch script, not kept). What the 0x0224C6D5 and 0x0225B88F
 draws decide is not known; they are drawn and nothing seen depends on them. The 0x0225B88F pairs are passes of the
 switch-in ability routine, one draw per battler whose foe is alive (the explainer's reading, `likely`): exec hooks at
@@ -319,13 +320,42 @@ last four distinct moves of its learnset at or below its level, with their full 
 
 `confirmed`: `tools/harness/battle_wild.py record` made 300 wild battles from `grass-jit.dst` (record 140: species 396
 and 399, levels 2 and 3, all 25 natures); `tests/battle_test.cpp` (with `PT_BATTLE_WILD`) builds each again from the
-generator's state after the slot draw: 300 of 300 the same personality, IVs, stats, types, moves, PP and generator
-state after. The moves rule is only tried on learnsets with two moves by these levels: `likely` beyond that.
+generator's state after the slot draw: 300 of 300 the same personality, IVs, stats, types, ability, moves, PP and
+generator state after. The moves rule is only tried on learnsets with two moves by these levels: `likely` beyond that.
 
 **The battle's start.** The battle generator is seeded once (written from 0x0223C323), then draws 4 times (0x022542D7)
 and makes one ability pass (2 draws, 0x0225B88F) before the first choice (`confirmed`, one battle). The seed is not drawn
 from the field generator: every one of the 300 battles above, started on the same frame, had seed 0x310CFF19, and
 starting 37 frames later gave 0x320CFF3D. It follows the clock and a frame count; the formula is not known (O43).
+
+## Running
+
+The player touches Run in the bottom screen's menu (128, 178) in `wild-jit.dst`; the enemy has already chosen (its
+draw comes as the menu opens). Then, in this order:
+
+1. The turn's four opening draws (0x0224C6D5).
+2. The player gets away with no draw when its ability (battler +0x27) is Run Away (0x32), or when its speed is above
+   the enemy's. Otherwise one draw (returns to 0x02255E83): the player gets away when the value mod 256 is below
+   (speed × 128 / the enemy's speed + 30 × tries) mod 256, divisions rounded down, and the try count (one byte at
+   **0x022C5B32**) goes up by one, whether or not the player got away.
+3. Away: the battle ends and nothing more draws. Not away: one pair (0x0225B88F), then the enemy's move as in A whole
+   turn, then the closing pair.
+
+Evidence (interpreter, a scratch script in `.harness/work/`, not kept): the player's and enemy's speeds written, the
+draw forced by setting the generator at the call (exec hook at 0x02255E7E). Speeds 50 and 100: 0x003F and 0x013F get
+away, 0x0040 and 0x0140 do not (mod 256; odds 64); 30 and 100: 0x25 away, 0x26 not (odds 3840 / 100 = 38). After a
+failed try, the second try's edge is between 0x5D and 0x5E (odds 94), and the byte at 0x022C5B32 reads 0, 1, 2 at
+the next choices; of main RAM only it and 0x022C2B64 do so, and writing 0x022C2B64 changes nothing. Written: 1 moves the edge to 94, 7 to 18 (64 + 210 = 274 kept to
+a byte). Speed 150 against 100 and 100 against 100 got away with no draw; Run Away (0x32) written at battler +0x27
+got away with no draw at speeds 50 and 100, and ability 0x31 did not. The pair and the enemy's move after a failed try
+are `confirmed` by the turn replay in The engine's turn (31 runs, 19 of them failed). Equal speeds escape with no try draw, but whether a speed tie
+draws on such a turn is not measured: the engine refuses it. A held item that lets the player flee, and battle types
+that do, are where the explainer says to look (`likely`); held items are refused before this rule. A trainer battle
+is not tried.
+
+**Ability.** A Pokémon's ability is its species' second (species.md, +0x16) when it has one and the personality value
+is odd, else the first: `confirmed` for wild Pokémon by the wild record below (battler +0x27 compared in all 300);
+the engine gives the player's party the same rule, `likely` (the save's own ability byte is not read).
 
 ## The engine's turn
 
@@ -336,13 +366,15 @@ Anything not measured is refused with an error that names it: other move effects
 accuracy stage whose ratio is not measured, lowering a stage at 0, a trainer flag not in the table, a fleeing trainer.
 After a faint nothing more is played: what the game draws then is not known.
 
-**Test.** `tools/harness/battle_turns.py compare ROM` plays 38 cases in the game (interpreter, the battle generator
+**Test.** `tools/harness/battle_turns.py compare ROM` plays 50 cases in the game (interpreter, the battle generator
 pinned, the player using slot 0 every turn, the enemy forced in 4 of them): wild and trainer, as the battles come, with
-the trainer's four moves, with the player at level 30 and attack 60, and with both sides at 200 HP for long battles.
+the trainer's four moves, with the player at level 30 and attack 60, and with both sides at 200 HP for long battles;
+and 12 wild cases where the player touches Run every turn: speed 50 or 30 against 100, 150 against 100, and Run Away.
 It records the battlers and the generator at the end of every turn; `tests/battle_test.cpp` then plays each case in
 the engine from the same start and seed and compares, turn by turn, both battlers (HP, PP, stages and every other
-field), who moved first, and the generator (not after a faint). Last run: **199 of 199 turns the same**, among them 6
-critical hits, 13 misses, 25 faints, and 5 turns forced against the AI's choice; none refused.
+field), who moved first or whether the player got away, and the generator (not after a faint). Last run: **232 of 232
+turns the same**, among them 7 critical hits, 14 misses, 26 faints, 5 turns forced against the AI's choice, and 31
+runs of which 12 got away; none refused.
 
 **Trainers.** `sim::wild::beginTrainer` begins a single battle against a trainer's first Pokémon
 ([trainers.md](trainers.md), Building a trainer's Pokémon) with the trainer's AI flags and the critical-hit draw off, as
@@ -354,7 +386,8 @@ the speeds are equal, Turn order).
 `sim::wild` ([encounters.md](encounters.md), The engine's rule) begins a wild battle after an encounter with the party's
 first member able to fight (a `guess` for parties of more than one) and the critical-hit draw on (bit 0 of +0x240C is
 clear in every wild battle seen, O38), plays turns with the player's move slot, and when either side faints writes the fighter's HP and PP
-back to its party entry. It refuses running, and a faint while another member can fight (O44). The seed is the game's
+back to its party entry; when the player runs away the battle ends the same way (Running, above). It refuses a faint
+while another member can fight (O44). The seed is the game's
 only when pinned (O43). `tools/harness/battle_walk.py` records 24 walks into Route 201's grass and the first turn of
 the battle each starts; `tests/play_test.cpp` replays them through `apps::Game` with the same pins: **24 of 24 the
 same**, the steps, the battle, both battlers at the start and after the first turn, three of them speed ties.

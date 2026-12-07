@@ -165,7 +165,16 @@ void turnsAndReturn() {
 	wild::State s = walker(seedWhere(true));
 	PT_CHECK(wild::arrive(s, w, 0, grass, 12));
 	const wild::State before = s;
-	PT_CHECK(!wild::choose(s, w, {.kind = wild::Choice::Kind::Run}) && s == before);
+
+	// Faster than the foe, the player gets away at once: the battle ends ran, HP and PP back in the party.
+	wild::State away = s;
+	away.battle->battlers[0].speed = away.battle->battlers[1].speed + 1;
+	away.battle->battlers[0].pp[0] = 7;
+	PT_CHECK(wild::choose(away, w, {.kind = wild::Choice::Kind::Run}));
+	PT_CHECK(!away.battle && away.last == wild::Outcome::Ran && away.party[0].pp[0] == 7);
+	auto reloaded = wild::load(wild::save(away));
+	PT_CHECK(reloaded && *reloaded == away);
+
 	const int turns = fight(s, w);
 	PT_CHECK(!s.battle && s.last == wild::Outcome::Won);
 	PT_CHECK(s.party[0].pp[0] == 30 - turns && s.party[0].hp <= 60 && s.party[0].stages == before.party[0].stages);
@@ -217,6 +226,8 @@ void trainers() {
 	PT_CHECK(wild::beginTrainer(s, w, {.enemy1 = 1}) && s.battle && s.trainer == 1);
 	if (!s.battle)
 		return;
+	const wild::State fighting = s;
+	PT_CHECK(!wild::choose(s, w, {.kind = wild::Choice::Kind::Run}) && s == fighting);  // no running from a trainer
 	auto party = battle::trainerParty(1, w.battle);
 	PT_CHECK(party && s.battle->battlers[1] == party->front() && s.battle->kind == battle::Kind::Trainer);
 	PT_CHECK(s.battle->aiFlags == 1 && !s.battle->criticals && !s.battleSeed && s.field == before.field);

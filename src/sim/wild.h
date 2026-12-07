@@ -34,7 +34,7 @@ struct World {
 };
 [[nodiscard]] Result<World> readWorld(const rom::Image &image);
 
-enum class Outcome : std::uint8_t { Won = 1, Lost = 2 };
+enum class Outcome : std::uint8_t { Won = 1, Lost = 2, Ran = 4 };
 
 // Everything of this part of the game that the simulation reads, saved with the rest of the state.
 struct State {
@@ -79,8 +79,8 @@ struct Choice {
 	std::optional<std::uint8_t> enemySlot{};  // a test's force, as battle::TurnInput
 };
 
-// One turn of the battle. When a side faints the battle ends: the fighter's HP and PP go back to its party entry, its
-// stages are dropped, and `last` says who won. Refused: running (the escape rule is not known, O44), a fainted fighter
+// One turn of the battle. When a side faints or the player runs away the battle ends: the fighter's HP and PP go back to
+// its party entry, its stages are dropped, and `last` says how it ended. Refused: a fainted fighter
 // with another party member able to fight, or a trainer's with another Pokémon left (switching is not played, O44), and
 // whatever battle::step refuses. On an error the state is unchanged.
 [[nodiscard]] Result<battle::Turn> choose(State &state, const World &world, const Choice &choice);

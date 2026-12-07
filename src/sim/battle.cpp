@@ -269,7 +269,7 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'S'};
-constexpr std::uint32_t kVersion = 3;
+constexpr std::uint32_t kVersion = 4;
 
 void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes) {
 	for (int i = 0; i < bytes; ++i) {
@@ -294,7 +294,7 @@ std::uint32_t checksum(std::span<const std::uint8_t> bytes) {
 	return h;
 }
 
-constexpr std::size_t kSize = 4 + 4 + 1 + 2 * battlerBytes + 4 + 4 + 1 + 4 + 1 + 4;
+constexpr std::size_t kSize = 4 + 4 + 1 + 2 * battlerBytes + 4 + 4 + 1 + 4 + 1 + 1 + 1 + 4;
 
 }  // namespace
 
@@ -449,6 +449,7 @@ Result<Battler> built(std::uint16_t species, std::uint8_t level, std::uint32_t p
 	b.types = record.types;
 	b.personality = personality;
 	b.ivs = ivs;
+	b.ability = abilityOf(record, personality);
 	b.maxHp = b.hp = static_cast<std::uint16_t>((2u * record.baseStats[0] + iv(0)) * level / 100 + level + 10);
 	// The base stats are kept in the order HP, attack, defence, speed, special attack, special defence, as the IVs.
 	std::array<std::uint16_t *, 5> stats{&b.attack, &b.defence, &b.speed, &b.spAttack, &b.spDefence};
@@ -553,6 +554,53 @@ Result<std::vector<Battler>> trainerParty(std::uint16_t trainer, const Data &dat
 	return party;
 }
 
+std::uint8_t abilityOf(const formats::SpeciesRecord &species, std::uint32_t personality) {
+	return species.abilities[1] != 0 && personality % 2 == 1 ? species.abilities[1] : species.abilities[0];
+}
+
+namespace {
+
+// The player's run, after the enemy's choice (battle.md, Running).
+Result<Turn> run(BattleState &state, std::uint8_t enemySlot, const Data &data, Turn turn) {
+	const Battler &self = state.battlers[0], &foe = state.battlers[1];
+	if (self.stages[Speed] != neutralStage || foe.stages[Speed] != neutralStage) {
+		return fail("battle: running with a speed stage is not measured");
+	}
+	if (self.speed == foe.speed) {
+		return fail("battle: running at equal speeds is not measured");
+	}
+	BattleState next = state;
+	for (int i = 0; i < 4; ++i) {
+		next.rng.next();  // the turn's opening draws (0x0224C6D5)
+	}
+	bool away = self.ability == runAway || self.speed > foe.speed;
+	if (!away) {
+		const std::uint32_t odds = (self.speed * 128u / foe.speed + 30u * next.escapes) & 0xFF;
+		away = next.rng.next() % 256 < odds;
+		next.escapes += 1;
+	}
+	if (away) {
+		next.over = next.ran = true;
+		state = std::move(next);
+		return turn;
+	}
+	next.rng.next();  // a pair after the failed run (0x0225B88F)
+	next.rng.next();
+	auto r = play(next, 1, enemySlot, data, turn);
+	if (!r) {
+		return std::unexpected(r.error());
+	}
+	if (!next.over) {
+		next.rng.next();  // the turn's closing pair
+		next.rng.next();
+		next.turns += 1;
+	}
+	state = std::move(next);
+	return turn;
+}
+
+}  // namespace
+
 Result<std::uint8_t> chooseEnemy(BattleState &state, const Data &data) {
 	if (state.kind == Kind::Trainer) {
 		return chooseTrainer(state, data);
@@ -575,7 +623,10 @@ Result<Turn> step(BattleState &state, const TurnInput &input, const Data &data) 
 	if (state.over) {
 		return fail("battle: the battle is over");
 	}
-	if (input.playerSlot > 3 || !usable(state.battlers[0], input.playerSlot)) {
+	if (input.run && state.kind == Kind::Trainer) {
+		return fail("battle: running from a trainer battle is not played");
+	}
+	if (!input.run && (input.playerSlot > 3 || !usable(state.battlers[0], input.playerSlot))) {
 		return fail(std::format("battle: the player's slot {} has no move with PP", input.playerSlot));
 	}
 	for (const Battler &b : state.battlers) {
@@ -595,6 +646,9 @@ Result<Turn> step(BattleState &state, const TurnInput &input, const Data &data) 
 			return fail(std::format("battle: the enemy has no move with PP in slot {}", *input.enemySlot));
 		}
 		enemySlot = *input.enemySlot;
+	}
+	if (input.run) {
+		return run(state, enemySlot, data, std::move(turn));
 	}
 	std::array<std::uint8_t, 2> slot{input.playerSlot, enemySlot};
 	std::array<int, 2> priority{};
@@ -667,6 +721,7 @@ void saveBattler(std::vector<std::uint8_t> &out, const Battler &b) {
 	put(out, b.personality, 4);
 	put(out, b.ivs, 4);
 	put(out, b.item, 2);
+	put(out, b.ability, 1);
 }
 
 Result<Battler> loadBattler(std::span<const std::uint8_t> bytes, std::size_t &at) {
@@ -698,6 +753,7 @@ Result<Battler> loadBattler(std::span<const std::uint8_t> bytes, std::size_t &at
 	b.personality = static_cast<std::uint32_t>(get(bytes, at, 4));
 	b.ivs = static_cast<std::uint32_t>(get(bytes, at, 4));
 	b.item = static_cast<std::uint16_t>(get(bytes, at, 2));
+	b.ability = static_cast<std::uint8_t>(get(bytes, at, 1));
 	if (b.hp > b.maxHp) {
 		return fail("a battler has more HP than its maximum");
 	}
@@ -726,6 +782,8 @@ std::vector<std::uint8_t> save(const BattleState &s) {
 	put(out, s.criticals ? 1 : 0, 1);
 	put(out, s.turns, 4);
 	put(out, s.over ? 1 : 0, 1);
+	put(out, s.escapes, 1);
+	put(out, s.ran ? 1 : 0, 1);
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -760,11 +818,14 @@ Result<BattleState> load(std::span<const std::uint8_t> bytes) {
 	const auto criticals = get(bytes, at, 1);
 	s.turns = static_cast<std::uint32_t>(get(bytes, at, 4));
 	const auto over = get(bytes, at, 1);
-	if (criticals > 1 || over > 1) {
+	s.escapes = static_cast<std::uint8_t>(get(bytes, at, 1));
+	const auto ran = get(bytes, at, 1);
+	if (criticals > 1 || over > 1 || ran > 1 || (ran == 1 && over == 0)) {
 		return fail("the battle state has a damaged flag");
 	}
 	s.criticals = criticals == 1;
 	s.over = over == 1;
+	s.ran = ran == 1;
 	return s;
 }
 

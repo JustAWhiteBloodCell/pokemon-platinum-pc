@@ -21,6 +21,7 @@ using rom::Error;
 using rom::Result;
 
 inline constexpr std::uint8_t neutralStage = 6;
+inline constexpr std::uint8_t runAway = 0x32;  // the ability that always escapes (battle.md, Running)
 enum Stage : std::uint8_t { Hp = 0, Attack, Defence, Speed, SpAttack, SpDefence, Accuracy, Evasion };
 
 // The fields of a battler the turn reads and writes, as the game keeps them (battle.md, "Battlers").
@@ -36,6 +37,7 @@ struct Battler {
 	std::uint32_t personality = 0;  // battler +0x68
 	std::uint32_t ivs = 0;          // battler +0x14: HP, attack, defence, speed, special attack, special defence, 5 bits each
 	std::uint16_t item = 0;         // held; a turn with one is refused
+	std::uint8_t ability = 0;       // battler +0x27
 	bool operator==(const Battler &) const = default;
 };
 
@@ -50,7 +52,9 @@ struct BattleState {
 	// first trainer battle, clear in the wild one; what sets it at a battle's start is not known (open-items.md, O38).
 	bool criticals = true;
 	std::uint32_t turns = 0;
-	bool over = false;  // a battler fainted; what the game draws after a faint is not known, so nothing more is played
+	std::uint8_t escapes = 0;  // tries to run that reached the draw (battle.md, Running)
+	bool over = false;  // a battler fainted or the player ran; after a faint the game's draws are not known
+	bool ran = false;
 	bool operator==(const BattleState &) const = default;
 };
 
@@ -59,6 +63,7 @@ struct BattleState {
 struct TurnInput {
 	std::uint8_t playerSlot = 0;
 	std::optional<std::uint8_t> enemySlot{};
+	bool run = false;  // in place of a move
 };
 
 // One move as it was played, in order.
@@ -93,19 +98,25 @@ inline constexpr std::uint32_t classGendersAddress = 0x020F0714;
 
 // A wild Pokémon as the game builds it after the encounter's slot draw, from the field's generator (battle.md, "The
 // wild Pokémon"): its nature, a personality value drawn again until it has that nature, its IVs, then one more draw;
-// stats from base stats, IVs and nature with no effort values, full HP, the last four moves it learns by its level.
+// stats from base stats, IVs and nature with no effort values, full HP, the last four moves it learns by its level;
+// the ability by abilityOf.
 [[nodiscard]] Result<Battler> wildPokemon(Lcg &field, std::uint16_t species, std::uint8_t level, const Data &data);
+
+// The species' second ability when it has one and the personality is odd, else its first (battle.md, Running).
+[[nodiscard]] std::uint8_t abilityOf(const formats::SpeciesRecord &species, std::uint32_t personality);
 
 // A trainer's party as the game builds it (trainers.md, "Building a trainer's Pokémon"): for each member, a generator
 // seeded with difficulty + level + species + the trainer's number gives, at its class-number-th draw, the personality's
 // bits 8-23, and bits 0-7 are 0x78 for a female class and 0x88 otherwise; every IV is difficulty × 31 / 255; stats as a
 // wild Pokémon's with the nature personality mod 25; moves the party's, or else the last four learnt by the level.
+// The ability by abilityOf.
 // Refused: a form, a non-zero byte 1. A held item is kept.
 [[nodiscard]] Result<std::vector<Battler>> trainerParty(std::uint16_t trainer, const Data &data);
 // The enemy's choice of slot, drawing from the battle's generator as the game does (battle.md, "The enemy's choice").
 [[nodiscard]] Result<std::uint8_t> chooseEnemy(BattleState &state, const Data &data);
 
-// One turn: the enemy's choice, the turn's opening draws, both moves in order, the closing draws.
+// One turn: the enemy's choice, the turn's opening draws, both moves in order, the closing draws. A run escapes or
+// fails as battle.md, Running, says; a failed run gives the enemy its move. Refused: running from a trainer.
 [[nodiscard]] Result<Turn> step(BattleState &state, const TurnInput &input, const Data &data);
 
 // The damage formula (battle.md, "Damage"), stages applied to the stats first. `random` is 85-100.
@@ -120,7 +131,7 @@ inline constexpr std::uint32_t classGendersAddress = 0x020F0714;
                                 bool criticals);
 // One battler as bytes, as the battle state keeps it, for a party kept beside a battle; no version or checksum of its
 // own. loadBattler reads at `at` and moves it past.
-inline constexpr std::size_t battlerBytes = 2 + 2 + 1 + 10 + 4 + 8 + 4 + 8 + 4 + 4 + 2;
+inline constexpr std::size_t battlerBytes = 2 + 2 + 1 + 10 + 4 + 8 + 4 + 8 + 4 + 4 + 2 + 1;
 void saveBattler(std::vector<std::uint8_t> &out, const Battler &battler);
 [[nodiscard]] Result<Battler> loadBattler(std::span<const std::uint8_t> bytes, std::size_t &at);
 // Versioned and checksummed; another version, or a damaged state, is refused whole.
