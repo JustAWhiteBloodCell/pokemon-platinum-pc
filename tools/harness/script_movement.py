@@ -9,7 +9,7 @@ For each action of the table below, with counts 1 and 2: the count stays 1 from 
 Then a two-entry list (12 twice, then 1): the count and the cry 3 frames after it reaches 0.
 
 The table is the engine's (src/script/movement.h), written again here as what the game is checked against.
-Prints one line a check, exits 1 if any differs. About 2 minutes. usage: run.sh tools/harness/script_movement.py ROM
+Prints one line a check, exits 1 if any differs. About 3 minutes. usage: run.sh tools/harness/script_movement.py ROM
 """
 import struct
 import sys
@@ -23,8 +23,11 @@ HER, ENV = sc.HER_RECORD, sc.ENVIRONMENT
 STEP = {0: (0, -1), 1: (0, 1), 2: (-1, 0), 3: (1, 0)}
 # action: (kind, direction, frames a repeat, tiles a repeat)
 TABLE = {**{a: ("face", a, 2, 0) for a in range(4)},
+         **{a: ("walk", a - 4, 64, 1) for a in range(4, 8)},
+         **{a: ("walk", a - 8, 32, 1) for a in range(8, 12)},
          **{a: ("walk", a - 12, 16, 1) for a in range(12, 16)},
          **{a: ("walk", a - 16, 8, 1) for a in range(16, 20)},
+         **{a: ("walk", a - 20, 4, 1) for a in range(20, 24)},
          **{a: ("turn", a - 32, 18, 0) for a in range(32, 36)},
          **{a: ("turn", a - 36, 10, 0) for a in range(36, 40)},
          **{a: ("walk", a - 117, 48, 3) for a in range(117, 120)},

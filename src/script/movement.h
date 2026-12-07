@@ -32,10 +32,9 @@ constexpr std::optional<Action> action(std::uint16_t code) {
 	const auto dir = static_cast<std::uint8_t>(code & 3);
 	if (code <= 3)
 		return Action{Act::Face, dir, 2};
-	if (code >= 12 && code <= 15)
-		return Action{Act::Walk, dir, 16};
-	if (code >= 16 && code <= 19)
-		return Action{Act::Walk, dir, 8};
+	// Walks of one tile, from the slowest family to the fastest.
+	if (code >= 4 && code <= 23)
+		return Action{Act::Walk, dir, static_cast<std::uint16_t>(64 >> ((code - 4) / 4))};
 	if (code >= 32 && code <= 35)
 		return Action{Act::Turn, dir, 18};
 	if (code >= 36 && code <= 39)

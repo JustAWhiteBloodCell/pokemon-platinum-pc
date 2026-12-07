@@ -176,7 +176,9 @@ what each waits for is not known.
 `confirmed` by `tools/harness/script_movement.py`: in the friend's house, a 94 on the mother (local id 0) and a 95 are
 written after her script's 73, followed by a list, and each frame the run reads the event environment's
 running-movement count (+0x06 of the environment at RAM 0x022A64E0) and her object record's tile (+0x58, +0x60) and
-facing (+0x28). Every action below is run with a count of 1 and of 2.
+facing (+0x28). Every action below is run with a count of 1 and of 2. That the five walk families move a tile in 32,
+16, 8, 4 and 2 frames with walk animations 1-5, so that a repeat takes twice that, is the explainer's reading of the
+action table at 0x020EE4B8 (`likely`); the frames a repeat are what the runs show.
 
 **94** takes a person (u16, looked up: a value or a variable; 255 is the player) and an s32 offset from the command's
 end to the list. It adds 1 to the running count and goes on at once. **95** waits until the count is 0; the script
@@ -188,8 +190,11 @@ returns to 0 on the frame of the 94 plus the sum of the repeats' lengths plus 2.
 | Actions | Does | Frames a repeat |
 |---|---|---|
 | 0-3 | face up, down, left, right | 2 |
-| 12-15 | walk a tile up, down, left, right, facing that way | 16 |
+| 4-7 | walk a tile up, down, left, right, facing that way, slowest | 64 |
+| 8-11 | the same, faster | 32 |
+| 12-15 | the same, faster | 16 |
 | 16-19 | the same, faster | 8 |
+| 20-23 | the same, fastest | 4 |
 | 32-35 | face the direction, not moving, for a while | 18 |
 | 36-39 | the same, shorter | 10 |
 | 117-119 | walk 3 tiles up, down, left | 48 |
@@ -220,13 +225,14 @@ Variables and flags, and 34, 20, 21, 44, 48, 49, 52, 75, 76, 77, 78, 79, 94, 95,
 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 334, 347, 410, 445, 461, 513, 523, 566, 568, 571, 672, 674, 685, 813 and 824. Run from a fresh state
 for up to 64 frames, with each movement counted done at once, each sound, fade, count down (3) and healing machine (571) over at once, each battle won at once, A pressed each step (so YES
 at every 62), no Pokémon in the party, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 2,804 end,
-829 stop at a command with no meaning yet (206 different commands), 1 at a 56 with no board, 394 at a
+856 stop at a command with no meaning yet (206 different commands), 1 at a 56 with no board, 394 at a
 230 whose trainer has no line of that kind (the pass starts the trainers' shared routine with every trainer's number;
-trainers without such a line have scripts of their own, `guess`), 42 at movement actions 74, 71, 70, 67, 64, 41, 23 and 22, 1 at a 94 on object 0xF2, 1 at a 233 whose number names a trainer
+trainers without such a line have scripts of their own, `guess`), 15 at movement actions 74, 71, 70, 67, 64 and 41, 1 at a 94 on object 0xF2, 1 at a 233 whose number names a trainer
 past the archive (event number 3927), 4 at a 568 of kind 6 or 9 (O60), and 3 still run. The commands that stop the most entries:
 
 | Command | Entries stopped |
 |---|---|
+| 391 | 30 |
 | 55 | 25 |
 | 64 | 23 |
 | 328, 390 | 22 |
@@ -234,7 +240,8 @@ past the archive (event number 3927), 4 at a 568 of kind 6 or 9 (O60), and 3 sti
 
 Most of the entries 101 held stopped at 674, 828, 679, 210 and 461 in turn, and now end. So do the 284 entries 566
 and then 34 held. The 29 that stopped at 813, and then the 27 of
-them that stopped at 824, stop next at movement actions 22 and 23.
+them that stopped at 824, stopped at movement actions 22 and 23, and stop
+next at 391.
 
 `script_test` prints the full list.
 

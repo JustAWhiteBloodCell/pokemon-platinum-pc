@@ -1321,6 +1321,14 @@ void playersRom() {
 // 94 hands its list to whoever moves the objects and counts it running; 95 waits until the count is back to 0. The
 // list is read from the offset after the command; actions without a measured meaning and special objects stop.
 void movements() {
+	// The walk families as tools/harness/script_movement.py measured them: 4-7 64 frames a tile, down to 20-23 4.
+	for (std::uint16_t code = 4; code < 24; ++code) {
+		const auto a = script::action(code);
+		const std::uint16_t want[] = {64, 32, 16, 8, 4};
+		PT_CHECK(a && a->act == script::Act::Walk && a->direction == (code & 3) && a->tiles == 1 &&
+				 a->frames == want[(code - 4) / 4]);
+	}
+	PT_CHECK(!script::action(24));
 	const auto build = [](std::uint16_t who, std::uint16_t action) {
 		Builder f(1);
 		f.entry(0);
