@@ -91,6 +91,13 @@ Result<void> playDamage(DoubleState &s, std::uint8_t who, const Choice &choice, 
 		}
 		a.damage = std::min(*d, foe.hp);
 		foe.hp -= a.damage;
+		if (m.effect == paralysisChance) {
+			auto paralysedNow = chanceToParalyse(s.rng, self, foe, m);
+			if (!paralysedNow) {
+				return std::unexpected(paralysedNow.error());
+			}
+			a.paralysedTarget = *paralysedNow;
+		}
 		if (foe.hp == 0) {
 			foe.stages.fill(neutralStage);  // battle.md, Double battles: the end
 		}
@@ -211,7 +218,7 @@ std::array<std::uint8_t, 4> sortForTurn(DoubleState &state, const std::array<int
 		for (std::size_t j = i + 1; j < 4; ++j) {
 			const std::uint8_t a = order[i], c = order[j];
 			const bool aUp = standing(state, a), cUp = standing(state, c);
-			const std::uint16_t sa = state.battlers[a].speed, sc = state.battlers[c].speed;
+			const std::uint32_t sa = orderSpeed(state.battlers[a]), sc = orderSpeed(state.battlers[c]);
 			if (aUp != cUp) {
 				if (cUp) {
 					std::swap(order[i], order[j]);
@@ -236,7 +243,7 @@ std::array<std::uint8_t, 4> sortBySpeed(DoubleState &state) {
 		for (std::size_t j = i + 1; j < 4; ++j) {
 			const std::uint8_t a = order[i], c = order[j];
 			const bool aUp = standing(state, a), cUp = standing(state, c);
-			const std::uint16_t sa = state.battlers[a].speed, sc = state.battlers[c].speed;
+			const std::uint32_t sa = orderSpeed(state.battlers[a]), sc = orderSpeed(state.battlers[c]);
 			if (aUp != cUp) {
 				if (cUp) {
 					std::swap(order[i], order[j]);
@@ -283,7 +290,7 @@ Result<Choice> chooseEnemy(DoubleState &state, std::uint8_t battler, const Data 
 		}
 		const std::uint8_t ally = battler ^ 2u;
 		auto scored = scoreMoves(state.rng, self, state.battlers[i], state.aiFlags | doubleFlag, data,
-		                         standing(state, ally) ? &state.battlers[ally] : nullptr);
+		                         standing(state, ally) ? &state.battlers[ally] : nullptr, &state.battlers[i ^ 2u]);
 		if (!scored) {
 			return std::unexpected(scored.error());
 		}
@@ -337,6 +344,11 @@ Result<Turn> step(DoubleState &live, const TurnInput &input, const Data &data) {
 		if (x.stages[Speed] != neutralStage) {
 			return fail(std::format("doubles: battler {} has a speed stage, not measured", b));
 		}
+		constexpr std::uint8_t quickFeet = 95, magicGuard = 98;
+		if ((x.status & ~paralysed) != 0 || (x.status != 0 && (x.ability == quickFeet || x.ability == magicGuard))) {
+			return fail(std::format("doubles: battler {} has status {:#x} with ability {}, not played", b, x.status,
+			                        x.ability));
+		}
 	}
 	if (down > 2) {
 		return fail("doubles: three battlers down is not measured");
@@ -378,6 +390,11 @@ Result<Turn> step(DoubleState &live, const TurnInput &input, const Data &data) {
 			continue;
 		}
 		Battler &self = state.battlers[who];
+		if (cannotMove(state.rng, self)) {  // no PP used; the move's end still passes
+			turn.fullyParalysed[who] = true;
+			pass(state);
+			continue;
+		}
 		// The PP comes off the first slot holding the move, not always the slot chosen (battle.md, Double battles).
 		const auto spent = std::find(self.moves.begin(), self.moves.end(), self.moves[choice[who].slot]);
 		self.pp[static_cast<std::size_t>(spent - self.moves.begin())] -= 1;
@@ -438,7 +455,7 @@ Result<void> replace(DoubleState &state, std::uint8_t battler, const Battler &me
 namespace {
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'D'};
-constexpr std::uint32_t kVersion = 3;
+constexpr std::uint32_t kVersion = 4;
 constexpr std::size_t kSize = 4 + 4 + 4 * battlerBytes + 4 + 4 + 1 + 4 + 4 + 1 + 1 + 1 + 4;
 
 void put(std::vector<std::uint8_t> &out, std::uint32_t v, int bytes) {

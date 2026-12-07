@@ -110,6 +110,18 @@ CASES.update({f"quick-ai{k}": Case((0x55000000 + 0x3C4D5E9 * k) & 0xFFFFFFFF, 10
 CASES.update({f"replace{k}": Case((0x53000000 + 0x1A2B3C5 * k) & 0xFFFFFFFF, 6,
                                   {**PLAIN, (k % 2 * 2, HP): u16(1)}, three=True) for k in range(6)})
 
+# Thunder Shock (84, a 10% chance to paralyse; battle.md, Paralysis) for both player battlers, so a paralysed foe's
+# quartered speed changes the order; and for both foes beside Tackle, scored under flag 7.
+SHOCK = 84
+CASES.update({
+	**{f"para-player{k}": Case((0x56000000 + 0x2C3D4E5 * k) & 0xFFFFFFFF, 10,
+	                           {**moves(0, SHOCK, SHOCK), **moves(2, SHOCK, SHOCK), **PLAIN_FOES, **LONG}) for k in range(6)},
+	# Both foes at 8 HP and defence 5, so Thunder Shock knocks them out: the chance's draw after a knock-out.
+	**{f"para-ko{k}": Case((0x58000000 + 0x1F2E3D5 * k) & 0xFFFFFFFF, 6,
+	                       {**moves(0, SHOCK, SHOCK), **moves(2, SHOCK, SHOCK), **PLAIN_FOES, **WEAK_FOES}) for k in range(6)},
+	**{f"para-foes{k}": Case((0x57000000 + 0x3D4E5F7 * k) & 0xFFFFFFFF, 10,
+	                         {**PLAYER, **moves(1, 33, SHOCK), **moves(3, SHOCK, 33), **LONG}) for k in range(6)},
+})
 
 SLOTS: dict[int, int] = {}   # each player battler's party slot, read while it stands: a fainted battler's byte changes
 

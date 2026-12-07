@@ -22,6 +22,8 @@ using rom::Result;
 
 inline constexpr std::uint8_t neutralStage = 6;
 inline constexpr std::uint8_t runAway = 0x32;  // the ability that always escapes (battle.md, Running)
+inline constexpr std::uint32_t paralysed = 0x40;  // the status word's bit (battle.md, Paralysis)
+inline constexpr std::uint16_t paralysisChance = 6;  // the effect: damage, then the record's chance to paralyse
 enum Stage : std::uint8_t { Hp = 0, Attack, Defence, Speed, SpAttack, SpDefence, Accuracy, Evasion };
 
 // The fields of a battler the turn reads and writes, as the game keeps them (battle.md, "Battlers").
@@ -38,6 +40,7 @@ struct Battler {
 	std::uint32_t ivs = 0;          // battler +0x14: HP, attack, defence, speed, special attack, special defence, 5 bits each
 	std::uint16_t item = 0;         // held; a turn with one is refused
 	std::uint8_t ability = 0;       // battler +0x27
+	std::uint32_t status = 0;       // battler +0x6C: 0 or paralysed; other conditions are refused
 	std::uint32_t experience = 0;   // the party entry's total (battle.md, Experience); 0 for a foe
 	std::array<std::uint8_t, 6> effort{};  // effort values, in the IVs' stat order
 	std::uint32_t trainerId = 0;  // the original trainer's (saves.md, Party entry); 0 for a foe
@@ -95,6 +98,7 @@ struct Action {
 	std::uint16_t move = 0;
 	bool critical = false, hit = false;
 	std::uint16_t damage = 0;
+	bool paralysedTarget = false;  // the move's chance paralysed the target
 	bool operator==(const Action &) const = default;
 };
 
@@ -107,7 +111,8 @@ struct Gain {
 };
 struct Turn {
 	std::uint8_t enemyChoice = 0;  // the AI's slot, before any force
-	std::vector<Action> actions;
+	std::vector<Action> actions;  // the moves used, in order; a battler fully paralysed has none
+	std::array<bool, 2> fullyParalysed{};  // by side (battle.md, Paralysis)
 	std::optional<Gain> gain{};  // set by sim::wild when the player's side wins: the fighter's
 	struct MemberGain {
 		std::uint8_t member = 0;  // of the party
@@ -240,6 +245,13 @@ struct StatChange {
 	bool self = false;  // the user's own stage, else the target's
 };
 [[nodiscard]] std::optional<StatChange> statChange(const formats::move::Move &move);
+// The speed the turn order compares: staged, then a quarter when paralysed (battle.md, Paralysis).
+[[nodiscard]] std::uint32_t orderSpeed(const Battler &battler);
+// Whether `battler` is fully paralysed as its move begins; draws only when it is paralysed (battle.md, Paralysis).
+[[nodiscard]] bool cannotMove(Lcg &rng, const Battler &battler);
+// A paralysis-chance move's draw after it hits (battle.md, Paralysis): true when it paralysed the target, and
+// Synchronize paralyses `user` too. A target with a status, or knocked out, still takes the draw.
+[[nodiscard]] Result<bool> chanceToParalyse(Lcg &rng, Battler &user, Battler &target, const formats::move::Move &move);
 // Whether the target's ability keeps a foe from lowering `stage` (battle.md, Stat-stage moves): Keen Eye (51) its
 // accuracy. Refused: abilities said to keep other stages, until measured.
 [[nodiscard]] Result<bool> keptByAbility(const Battler &target, Stage stage);
@@ -250,10 +262,12 @@ struct StatChange {
 // The trainer AI's score of each of `self`'s slots against `target` (battle.md, The enemy's choice): 100 for a move,
 // -1 for an empty slot, then each set flag of `flags`, lowest first, drawing the chance draws as it goes. Neither the
 // four values before nor the tie-break after are drawn here. In a double battle `partner` is self's ally: flag 7's
-// strongest move must beat its moves too. Refused: a move without PP, an effect or flag not measured.
+// strongest move must beat its moves too, and `targetPartner` is the target's ally, whose HP flag 7 reads. Refused: a
+// move without PP, an effect or flag not measured.
 [[nodiscard]] Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battler &target,
                                                     std::uint32_t flags, const Data &data,
-                                                    const Battler *partner = nullptr);
+                                                    const Battler *partner = nullptr,
+                                                    const Battler *targetPartner = nullptr);
 
 // The damage formula (battle.md, "Damage"), stages applied to the stats first. `random` is 85-100.
 [[nodiscard]] Result<std::uint16_t> damage(const Battler &attacker, const Battler &defender,
@@ -267,7 +281,7 @@ struct StatChange {
                                 bool criticals);
 // One battler as bytes, as the battle state keeps it, for a party kept beside a battle; no version or checksum of its
 // own. loadBattler reads at `at` and moves it past.
-inline constexpr std::size_t battlerBytes = 2 + 2 + 1 + 10 + 4 + 8 + 4 + 8 + 4 + 4 + 2 + 1 + 4 + 6 + 4 + 22;
+inline constexpr std::size_t battlerBytes = 2 + 2 + 1 + 10 + 4 + 8 + 4 + 8 + 4 + 4 + 2 + 1 + 4 + 4 + 6 + 4 + 22;
 void saveBattler(std::vector<std::uint8_t> &out, const Battler &battler);
 [[nodiscard]] Result<Battler> loadBattler(std::span<const std::uint8_t> bytes, std::size_t &at);
 // Versioned and checksummed; another version, or a damaged state, is refused whole.

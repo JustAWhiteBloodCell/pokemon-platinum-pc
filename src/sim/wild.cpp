@@ -48,7 +48,7 @@ Result<battle::Battler> fighterOf(const battle::Battler &member, const World &wo
 }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'W', 'S'};
-constexpr std::uint32_t kVersion = 16;
+constexpr std::uint32_t kVersion = 17;
 
 void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes) {
 	for (int i = 0; i < bytes; ++i) {
@@ -572,6 +572,7 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 		battle::Battler &out = next.party[next.fighting];
 		out.hp = b.battlers[0].hp;
 		out.pp = b.battlers[0].pp;
+		out.status = b.battlers[0].status;
 	}
 	auto turn = battle::step(
 		b, battle::TurnInput{choice.slot, choice.enemySlot, choice.kind == Choice::Kind::Run, newcomer, thrown, heal},
@@ -609,6 +610,7 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 	battle::Battler &entry = next.party[next.fighting];
 	entry.hp = out.hp;
 	entry.pp = out.pp;
+	entry.status = out.status;
 	if (b.ran) {
 		next.last = Outcome::Ran;
 	} else if (b.caught) {
@@ -700,6 +702,7 @@ void giveBack(battle::Battler &entry, const battle::Battler &out) {
 	entry.maxHp = out.maxHp;
 	entry.moves = out.moves;
 	entry.pp = out.pp;
+	entry.status = out.status;
 	entry.experience = out.experience;
 	entry.effort = out.effort;
 }

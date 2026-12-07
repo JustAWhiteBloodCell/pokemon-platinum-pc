@@ -315,15 +315,13 @@ struct Recorded {
 		std::uint32_t rng = 0;
 		std::array<std::uint8_t, 4> slots{}, targets{};
 		std::array<Battler, 4> battlers{};
-		std::array<std::uint32_t, 4> status{};
 	};
 	std::string name;
 	std::array<Battler, 4> start{};
-	std::array<std::uint32_t, 4> status{};
 	std::vector<After> turns;
 };
 
-bool readBattler(std::istringstream &in, Battler &b, std::uint32_t &status) {
+bool readBattler(std::istringstream &in, Battler &b) {
 	unsigned v[39];
 	for (unsigned &x : v)
 		if (!(in >> x))
@@ -345,7 +343,7 @@ bool readBattler(std::istringstream &in, Battler &b, std::uint32_t &status) {
 	for (std::size_t i = 0; i < 8; ++i)
 		b.stages[i] = std::uint8_t(v[19 + i]);
 	b.ability = std::uint8_t(v[27]);
-	status = v[28];
+	b.status = v[28];
 	b.personality = v[29];
 	b.ivs = v[30];
 	b.experience = v[31];
@@ -369,7 +367,7 @@ std::vector<Recorded> readRecord(const char *path) {
 		} else if (word == "battler" && !out.empty()) {
 			unsigned i = 0;
 			in >> i;
-			PT_CHECK(i < 4 && readBattler(in, out.back().start[i & 3], out.back().status[i & 3]));
+			PT_CHECK(i < 4 && readBattler(in, out.back().start[i & 3]));
 		} else if (word == "turn" && !out.empty()) {
 			Recorded::After a;
 			std::string label;
@@ -389,8 +387,7 @@ std::vector<Recorded> readRecord(const char *path) {
 		} else if (word == "end" && !out.empty() && !out.back().turns.empty()) {
 			unsigned i = 0;
 			in >> i;
-			PT_CHECK(i < 4 && readBattler(in, out.back().turns.back().battlers[i & 3],
-			                              out.back().turns.back().status[i & 3]));
+			PT_CHECK(i < 4 && readBattler(in, out.back().turns.back().battlers[i & 3]));
 		}
 	}
 	return out;
@@ -409,7 +406,8 @@ void gamesTurns() {
 	if (!d || d->trainers.size() <= 368)
 		return;
 	std::size_t played = 0, same = 0, refused = 0, levels = 0, choices = 0, retargets = 0, spread = 0, misses = 0, criticals = 0,
-	            faints = 0, threes = 0, replacements = 0;
+	            faints = 0, threes = 0, replacements = 0,
+	            paralyses = 0, fullyParalysed = 0;
 	for (const Recorded &r : readRecord(path)) {
 		if (r.name.starts_with("natural"))
 			continue;  // their moves have effects the engine does not play
@@ -418,7 +416,6 @@ void gamesTurns() {
 			const auto &want = r.turns[k];
 			DoubleState s;
 			s.battlers = k == 0 ? r.start : r.turns[k - 1].battlers;
-			const auto &status = k == 0 ? r.status : r.turns[k - 1].status;
 			s.rng.state = want.rng;
 			s.aiFlags = d->trainers[368].aiFlags;
 			s.playerId = r.start[0].trainerId;
@@ -427,10 +424,6 @@ void gamesTurns() {
 			for (std::uint8_t b = 0; b < 4; ++b)
 				down += s.battlers[b].hp == 0;
 			threes += down == 1;
-			if (status != std::array<std::uint32_t, 4>{}) {
-				std::printf("battle_doubles_test: %s turn %zu has a status, not played\n", r.name.c_str(), k + 1);
-				continue;
-			}
 			const std::array<std::uint16_t, 4> was{s.battlers[0].hp, s.battlers[1].hp, s.battlers[2].hp, s.battlers[3].hp};
 			auto t = doubles::step(s, {.player = {Choice{want.slots[0], want.targets[0]}, Choice{want.slots[2], want.targets[2]}}},
 			              *d);
@@ -487,7 +480,10 @@ void gamesTurns() {
 				spread += a.move != 33;
 				misses += !a.hit;
 				criticals += a.critical;
+				paralyses += a.paralysedTarget;
 			}
+			for (bool f : t->fullyParalysed)
+				fullyParalysed += f;
 			same += ok;
 			if (!ok)
 				std::printf("battle_doubles_test: %s turn %zu differs:%s\n", r.name.c_str(), k + 1, why.c_str());
@@ -496,9 +492,9 @@ void gamesTurns() {
 	std::printf("battle_doubles_test: %zu of %zu recorded turns the same, %zu refused; %zu levels gained, "
 	            "%zu enemy choices, %zu "
 	            "retargets, %zu spread hits, %zu misses, %zu critical hits, %zu faints, %zu turns with a battler down, "
-	            "%zu replacements\n",
+	            "%zu replacements, %zu paralysed, %zu fully paralysed\n",
 	            same, played, refused, levels, choices, retargets, spread, misses, criticals, faints, threes,
-	            replacements);
+	            replacements, paralyses, fullyParalysed);
 	PT_CHECK(played > 0 && same == played);
 }
 

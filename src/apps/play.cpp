@@ -654,7 +654,7 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 		scriptError_ = "commands 100, 390, 391 and 645: " + placed.error().message;
 		scripts.contexts.clear();
 	}
-	// Command 334's heal (game-scripts.md): every member, fainted ones too; status is not kept yet.
+	// Command 334's heal (game-scripts.md): every member, fainted ones too, status cleared.
 	sim::wild::State wild = wild_;
 	if (scripts.fieldSeed) {
 		wild.field.state = *std::exchange(scripts.fieldSeed, std::nullopt);
@@ -662,6 +662,7 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 	if (std::exchange(scripts.heal, false)) {
 		for (sim::battle::Battler &b : wild.party) {
 			b.hp = b.maxHp;
+			b.status = 0;
 			for (std::size_t m = 0; m < b.moves.size(); ++m) {
 				const std::uint16_t id = b.moves[m];
 				b.pp[m] = id != 0 && id < wildWorld_->battle.moves.size() ? wildWorld_->battle.moves[id].pp : 0;

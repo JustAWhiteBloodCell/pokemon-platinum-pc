@@ -48,6 +48,8 @@ Data data() {
 	d.moves[43] = mv(19, 2, 0, 0, 100);
 	d.moves[45] = mv(18, 2, 0, 0, 100);
 	d.moves[52] = mv(4, 1, 40, 10, 100);
+	d.moves[84] = mv(paralysisChance, 1, 40, 12, 100);
+	d.moves[84].effectChance = 10;
 	d.moves[98] = mv(103, 0, 40, 0, 100, 1);
 	d.moves[99] = mv(0, 0, 40, 0, 100, 1);  // not the ROM's: plain damage at priority +1
 	d.moves[110] = mv(11, 2, 0, 11, 0);
@@ -408,6 +410,81 @@ void turns() {
 	for (int i = 0; i < 30 && !ko.over; ++i)
 		PT_CHECK(step(ko, {}, d).has_value());
 	PT_CHECK(ko.over && ko.battlers[1].hp == 0 && !step(ko, {}, d));
+}
+
+// Paralysis (battle.md, Paralysis): the chance draw after a hit, a quarter of the speed, and a draw before each move of
+// a paralysed battler that stops it one time in four, its PP kept.
+void paralysis() {
+	const Data d = data();
+	int paralysedSeeds = 0, stopped = 0;
+	for (std::uint32_t seed = 0; seed < 300; ++seed) {
+		BattleState s = wild(seed);
+		s.battlers[0].moves = {84, 0, 0, 0};
+		s.battlers[0].pp = {30, 0, 0, 0};
+		s.battlers[1].hp = s.battlers[1].maxHp = 999;
+		s.battlers[1].moves = {33, 0, 0, 0};
+		s.battlers[1].pp = {35, 0, 0, 0};
+		auto t = step(s, {}, d);
+		PT_CHECK(t && !t->actions.empty());
+		if (!t || t->actions.empty())
+			continue;
+		const Action &shock = t->actions[0];
+		Lcg r{after(seed, 1 + 4 + 3)};
+		const bool chance = shock.hit && r.next() % 100 < 10;
+		PT_CHECK(shock.paralysedTarget == chance && (s.battlers[1].status == paralysed) == chance);
+		// Paralysed by the hit, the Starly draws before its own move the same turn; stopped, one pair follows.
+		const bool stoppedNow = t->fullyParalysed[1];
+		PT_CHECK(t->actions.size() == (stoppedNow ? 1u : 2u) && (!stoppedNow || chance));
+		const int enemyDraws = (chance ? 1 : 0) + (stoppedNow ? 2 : 3 + (t->actions[1].hit ? 4 : 2));
+		PT_CHECK(s.rng.state == after(seed, 1 + 4 + 3 + (shock.hit ? 5 : 2) + enemyDraws + 2));
+		stopped += stoppedNow;
+		PT_CHECK(!stoppedNow || s.battlers[1].pp[0] == 35);
+		paralysedSeeds += chance;
+		// Next turn the paralysed Starly is slower than the player still, and may be stopped.
+		if (!chance)
+			continue;
+		const std::uint32_t at = s.rng.state;
+		auto next = step(s, {}, d);
+		PT_CHECK(next.has_value());
+		if (!next)
+			continue;
+		stopped += next->fullyParalysed[1];
+		PT_CHECK(next->actions.size() == (next->fullyParalysed[1] ? 1u : 2u) && at != s.rng.state);
+	}
+	PT_CHECK(paralysedSeeds > 10 && stopped > 0);
+	// The quartered speed puts a faster battler last.
+	BattleState q = wild(5);
+	q.battlers[1].speed = 40;
+	q.battlers[1].status = paralysed;
+	q.battlers[1].hp = q.battlers[1].maxHp = 999;
+	auto qt = step(q, {}, d);
+	PT_CHECK(qt && !qt->actions.empty() && qt->actions[0].battler == 0);
+	Battler fast;
+	fast.speed = 41;
+	fast.status = paralysed;
+	PT_CHECK(orderSpeed(fast) == 10);
+	// Refused: another status, a run with a status, paralysis through Limber.
+	BattleState poisoned = wild(5);
+	poisoned.battlers[1].status = 0x08;
+	PT_CHECK(!step(poisoned, {}, d));
+	BattleState running = wild(5);
+	running.battlers[0].status = paralysed;
+	PT_CHECK(!step(running, {.run = true}, d));
+	int limberRefused = 0;
+	for (std::uint32_t seed = 0; seed < 300; ++seed) {
+		BattleState l = wild(seed);
+		l.battlers[0].moves = {84, 0, 0, 0};
+		l.battlers[0].pp = {30, 0, 0, 0};
+		l.battlers[1].hp = l.battlers[1].maxHp = 999;
+		l.battlers[1].ability = 7;
+		limberRefused += !step(l, {}, d);
+	}
+	PT_CHECK(limberRefused > 10);
+	// The status word is kept by save and load.
+	BattleState kept = wild(5);
+	kept.battlers[0].status = paralysed;
+	auto back = load(save(kept));
+	PT_CHECK(back && back->battlers[0].status == paralysed);
 }
 
 // The generator's state `draws` draws before `state`.
@@ -882,7 +959,7 @@ struct Recorded {
 };
 
 bool readBattler(std::istringstream &in, Battler &b) {
-	unsigned v[28];
+	unsigned v[29];
 	for (unsigned &x : v)
 		if (!(in >> x))
 			return false;
@@ -903,6 +980,7 @@ bool readBattler(std::istringstream &in, Battler &b) {
 	for (std::size_t i = 0; i < 8; ++i)
 		b.stages[i] = std::uint8_t(v[19 + i]);
 	b.ability = std::uint8_t(v[27]);
+	b.status = v[28];
 	return true;
 }
 
@@ -967,7 +1045,8 @@ void gamesTurns() {
 	if (!d)
 		return;
 	std::size_t played = 0, same = 0, refused = 0, criticals = 0, misses = 0, faints = 0, forcedAway = 0, runs = 0,
-	            escapes = 0, switches = 0, sentIn = 0, switchedOut = 0, throws = 0, caught = 0, shakes = 0, heals = 0;
+	            escapes = 0, switches = 0, sentIn = 0, switchedOut = 0, throws = 0, caught = 0, shakes = 0, heals = 0,
+	            paralyses = 0, fullyParalysed = 0;
 	for (const Recorded &r : readTurns(turnsPath)) {
 		BattleState s = r.start;
 		bool enemySent = false;  // the trainer has one more
@@ -1026,7 +1105,9 @@ void gamesTurns() {
 			for (const Action &a : t->actions) {
 				criticals += a.critical;
 				misses += !a.hit;
+				paralyses += a.paralysedTarget;
 			}
+			fullyParalysed += std::size_t{t->fullyParalysed[0]} + t->fullyParalysed[1];
 			runs += r.run;
 			escapes += s.ran;
 			forcedAway += r.forced && *r.forced != t->enemyChoice;
@@ -1051,9 +1132,10 @@ void gamesTurns() {
 	PT_CHECK(played > 0 && same == played);
 	std::printf("battle_test: the game's turns: %zu played, %zu the same, %zu refused; among them %zu critical hits, %zu "
 	            "misses, %zu faints, %zu forced against the AI's choice, %zu runs, %zu escapes, %zu switches, %zu sent in "
-	            "after a faint, %zu trainer switches out, %zu balls thrown, %zu shakes, %zu caught, %zu items used\n",
+	            "after a faint, %zu trainer switches out, %zu balls thrown, %zu shakes, %zu caught, %zu items used, %zu "
+	            "paralysed, %zu fully paralysed\n",
 	            played, same, refused, criticals, misses, faints, forcedAway, runs, escapes, switches, sentIn, switchedOut,
-	            throws, shakes, caught, heals);
+	            throws, shakes, caught, heals, paralyses, fullyParalysed);
 }
 
 void gamesWild() {
@@ -1307,6 +1389,7 @@ int main() {
 	damageAndStages();
 	choices();
 	turns();
+	paralysis();
 	running();
 	catching();
 	healing();

@@ -37,6 +37,7 @@ one for a stat-lowering move).
 | 0x4C | 2 | HP | `confirmed` (falls by the damage of a hit) |
 | 0x50 | 2 | Maximum HP | `likely` |
 | 0x68 | 4 | Personality value | `likely` |
+| 0x6C | 4 | Status: 0x40 paralysed (Paralysis) | `confirmed` for 0x40; other bits not read |
 
 ## The turn's chosen actions
 
@@ -220,6 +221,44 @@ speeds. `confirmed` by the stat-stage cases with Agility, String Shot and Scary 
 
 A move used loses 1 PP (battler +0x2C + slot), the other slots none: `confirmed` in every turn above, both sides.
 Running out of PP, and PP-draining effects, are not tried.
+
+## Paralysis
+
+**The chance.** A move of effect 6 (ten move records, Thunder Shock's chance 10) deals damage as plain damage, and
+after a hit draws once from 0x022538B3, before the after-move draws (A move's draws): the target is paralysed when the
+draw mod 100 is below the record's chance, it stands and it has no status. A target already paralysed, or knocked out
+by the hit, still takes the draw. Paralysis sets 0x40 in the battler's status word (+0x6C).
+`confirmed`: Thunder Shock probes (the player's, against the wild Starly, three seeds) set +0x6C to 0x40 on the turn
+the draw was 2 mod 100 and on no turn with 13 or more; and the cases below.
+
+**Full paralysis.** Before a paralysed battler's move, a draw from 0x0224EC8F: mod 4 equal to 0 stops it. A stopped
+battler uses no PP and its move is followed by one pass, as a miss (A move's draws). A battler paralysed earlier in
+the same turn draws too. `confirmed` by the cases below; the first probe's stop kept Growl's PP at 38.
+
+**Speed.** The turn order compares a paralysed battler's speed, after its stage, divided by 4 (rounded down), in a
+single battle's order and in every sort of a double battle. `confirmed`: a Starly at speed 20 against the player's 9,
+and the player at 20 against the Starly's 8, move second once paralysed.
+
+**Synchronize.** A target with ability 28 that the chance paralyses paralyses the move's user too, when the user has
+no status (`confirmed`: in the doubles cases Ralts' Synchronize paralysed the Turtwig that hit it, six times of six).
+
+**After the battle.** The status stays on the party member (`sim::wild` writes it back with the HP and PP), and command
+334's heal clears it (game-scripts.md: status to 0).
+
+**Cases.** `battle_turns.py`'s para cases (18, 180 turns): the player's Thunder Shock on a faster Starly, a faster
+player against a Starly with Thunder Shock beside Tackle, and the trainer's Pokémon with Thunder Shock beside Tackle
+(flags 0x23). `battle_doubles.py`'s para cases (18, 138 turns): both player battlers with Thunder Shock; both foes with
+it beside Tackle under flag 7 (Flag 7 and resisted moves, below); and both player battlers with it against foes at
+8 HP, so the shocks knock them out (para-ko). Every turn the same: in the singles 8 paralysed and 9 stops; in the
+doubles 7 paralysed (Ralts each time in the para-player cases, and the Turtwig that hit it by Synchronize) and 17
+stops. Without the draw after a knock-out, 6 of para-ko's 18 turns differ. No foe's Thunder Shock paralysed a player
+battler in the doubles cases.
+
+**Not measured, refused by the engine:** other status bits (sleep, poison, burn, freeze), Quick Feet (95), Limber (7)
+and Shield Dust (19) against the chance, Synchronize onto a user with Limber, a run, switch, ball or item while a
+battler has a status, effect 6 on a target its type cannot touch, Serene Grace (32) on the user, and Magic Guard (98)
+on a paralysed battler. The explainer also reads Leaf Guard in sun, a substitute and Safeguard as blocking it; none
+of those is played.
 
 ## The enemy's choice
 
@@ -755,17 +794,18 @@ trainer's switch-out test); 30 that throw a ball every turn (Catching); and 10 t
 items).
 It records the battlers and the generator at the end of every turn; `tests/battle_test.cpp` then plays each case in
 the engine from the same start and seed and compares, turn by turn, both battlers (HP, PP, stages and every other
-field), who moved first or whether the player got away or caught the Pokémon, and the generator (not when a faint ends the battle). Last
-run: **611 of 611 turns the same**, among them 17 critical hits, 31 misses, 64 faints, 53 turns forced against the
-AI's choice, 31 runs of which 12 got away, 6 switches, 26 send-ins after a faint, 11 trainer switches out, 64 balls
-thrown (155 shakes, 29 caught) and 78 items used; none refused.
+field, the status word too), who moved first or whether the player got away or caught the Pokémon, and the generator (not when a faint ends the battle). Last
+run, every case of the file at once (these and the stat-stage, Quick Attack and paralysis cases: 217 cases):
+**1311 of 1311 turns the same**, among them 66 critical hits, 125 misses, 68 faints, 53 turns forced against the
+AI's choice, 31 runs of which 12 got away, 6 switches, 26 send-ins after a faint, 11 trainer switches out, 62 balls
+thrown (151 shakes, 28 caught), 78 items used, 8 paralysed and 9 fully paralysed; none refused.
 
 **Stat-stage cases.** `battle_turns.py record ROM --cases stat-` plays the stat-stage cases alone (Stat-stage moves):
 48 cases, 18 moves used by the player, and the wild Starly's or the trainer's stat moves (flags 0x23). Last run:
 **408 of 408 turns the same**.
 
-**Move coverage.** Single battles play 71 of the ROM's 470 move records: 38 damaging moves (30 of effect 0, 8 of
-effect 103) and the 33 stat-stage moves (wild_test's moveSurvey prints the count). `tests/wild_test.cpp` (moveSurvey, with PT_ROM) counts which effects the early game's Pokémon use:
+**Move coverage.** Single battles play 81 of the ROM's 470 move records: 48 damaging moves (30 of effect 0, 8 of
+effect 103, 10 of effect 6) and the 33 stat-stage moves (wild_test's moveSurvey prints the count). `tests/wild_test.cpp` (moveSurvey, with PT_ROM) counts which effects the early game's Pokémon use:
 273 wild Pokémon (grass slots of level 15 or less, their last four moves) and 414 trainers' Pokémon (trainers whose
 Pokémon are all level 22 or less). A Pokémon counts once per effect. The most used: plain damage 430, effect 19
 (Leer, Tail Whip) 245, effect 103 (Quick Attack's priority) 244, effect 18 (Growl) 95, effect 3 (drain: Leech Life,
@@ -796,13 +836,14 @@ same**, the steps, the battle, both battlers at the start and after the first tu
 **The runs.** `tools/harness/battle_doubles.py state ROM` starts trainer 368 (battle kind 2, AI flags 1: flag 0
 alone; trainers.md) from the house state with command 229, after copying `two-wild-interp.dst`'s party of two
 Turtwigs (387, level 6) into the save in RAM, and saves `doubles-trainer-interp.dst` five frames before the first
-draw of the first enemy choice. The trainer's Magnemite (81) and Ralts (280) are level 6 too. `record ROM` plays 46
+draw of the first enemy choice. The trainer's Magnemite (81) and Ralts (280) are level 6 too. `record ROM` plays 80
 cases from that state (interpreter, the battle generator pinned, a write hook on it reading `r14`, exec hooks on the
 three callers of the passes below), pressing A every second, and touching Magnemite's box once Ralts is down (the
 target menu's cursor rests on the empty box, where A does nothing): 4 with the moves as they come, 8 with the enemies'
 moves set to Tackle and Growl (Magnemite) and Tackle and Leer (Ralts) and the players' to Tackle in both slots, and 4
 of those with every battler at 200 HP; 24 more for the battle's end and the stat-stage moves, and 6 for a
-replacement (below). 304 turns in all. The players aim at Ralts (battler 3), or Magnemite once Ralts is down. A level-up rebuilds a player battler's
+replacement (below); then the Quick Attack and paralysis cases (their sections). 566 turns compared, the
+natural cases not. The players aim at Ralts (battler 3), or Magnemite once Ralts is down. A level-up rebuilds a player battler's
 moves and HP from its party entry, so `record` copies the case's moves, PP and HP (within the entry's maximum) into
 the battle's copy of the party too.
 
@@ -872,16 +913,25 @@ answer in `~/pt-explainer/out/ai-flag7-effect103.txt`) as: a move whose estimate
 attacker's moves and, in a double battle, each of its partner's, gets +1 on a chance draw, low byte 50 or more for
 effect 103 and 128 or more for the rest (none for effect 7); a failed draw goes on to a super-effective chance. Flag 1
 adds 2 more to the knock-out bonus of a move of effect 103 (+6). The engine plays this, with the partner's moves
-counted while it stands; a super-effective strongest move under flag 7 is refused. `confirmed`: the quick-ai cases,
+counted while it stands. `confirmed`: the quick-ai cases,
 Ralts with Tackle and Quick Attack beside Magnemite, 100 turns the same, 200 enemy choices; and `battle_turns.py`'s
 quick-ko cases, the trainer's Mega Punch (80) and Quick Attack both knocking the player out at 1 HP: Quick Attack
 chosen 4 times of 4, as only the +6 predicts. That a partner's stronger move takes the bonus away is `likely` (not
 set up).
 
+**Flag 7 and resisted moves.** Before the strongest-move step, flag 7 reads the move's effectiveness on the target as
+40 × the chart's factors. At 20 (a half) a chance draw takes 1 off when its low byte is 64 or more, unless the
+estimate knocks the target out or the target's ally is at 0% of its HP (HP × 100 / maximum, rounded down: AI command
+7 with battler selector 2, as the explainer reads it). The explainer reads the same step at 10 (a quarter) taking 2
+off, and a super-effective chance after a failed strongest-move draw (at 80, +1 on 100 or more; at 160, on 64 or
+more); the engine refuses a quarter or super-effective move under flag 7 (O90). `confirmed` for the half step with
+both foes standing: the doubles para-foes cases, Thunder Shock (Electric) against the Turtwigs (Grass), 60 turns, 120
+enemy choices the same. The ally at 0% is `likely` (no case has a fallen player battler then).
+
 **The ROM's trainers.** `battle_doubles_test` (with PT_ROM) lists, for each of the 28 trainers of battle kind 2, the
 moves a double battle does not play and the AI's refusals on its first choice. 10 have none: 112, 155, 165, 182,
-207, 223 and 795-798. The rest use, most often, effect 6 (paralysis chance, 9 trainers), 17 (5), 72 and 76 (4 each),
-and 34 other effects (1 to 3 each); trainer 368 lacks effects 6 and 76 (Thunder Shock, Confusion).
+207, 223 and 795-798. The rest use, most often, effect 17 (5 trainers), 6, 72 and 76 (4 each: effect 6 there in
+moves aimed at more than one battler), and 34 other effects (1 to 3 each); trainer 368 lacks effect 76 (Confusion).
 `tests/play_test.cpp` (doublesThrough) plays trainer 112's battle from a script's request through `apps::Game`, as
 pt_play does, against three level 30 Turtwigs, the first at 1 HP: a win in 3 turns, the third Turtwig sent in for
 the first, the result given to the scripts. Synthetic members and a pinned seed: the game's own run of it is not

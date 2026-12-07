@@ -191,6 +191,20 @@ CASES.update({
 	                         {**LONG, **player_move(QUICK), (0, SPEED): u16(30), (1, SPEED): u16(30)}) for k in range(4)},
 })
 
+# Thunder Shock (84, effect 6, a 10% chance to paralyse; battle.md, Paralysis): the player's in slot 0 on a faster
+# Starly, so a paralysed Starly's quartered speed puts it last; the faster Starly's beside Tackle; the trainer's beside
+# Tackle.
+SHOCK = 84
+ENEMY_SHOCK = {(1, 0x0C): u16(33) + u16(SHOCK), (1, 0x2C): bytes([30, 30])}
+CASES.update({
+	**{f"para-player{k}": Case(WILD, (0x62000000 + 0x1A2B3C5 * k) & 0xFFFFFFFF, None, 10,
+	                           {**LONG, **player_move(SHOCK), (1, SPEED): u16(20)}) for k in range(6)},
+	**{f"para-enemy{k}": Case(WILD, (0x63000000 + 0x2B3C4D7 * k) & 0xFFFFFFFF, None, 10,
+	                          {**LONG, **ENEMY_SHOCK, (0, SPEED): u16(20)}) for k in range(6)},
+	**{f"para-trainer{k}": Case(TRAINER, (0x64000000 + 0x3C4D5E9 * k) & 0xFFFFFFFF, None, 10,
+	                            {**LONG, **ENEMY_SHOCK}) for k in range(6)},
+})
+
 # The trainer's party in RAM (two copies; the count is the word before each), in battle-jit.dst.
 TRAINER_PARTIES = (0x022A94D4, 0x022C9FF8)
 ENTRY = 236
@@ -245,11 +259,19 @@ def battler_line(n: Nds, i: int) -> str:
 	return " ".join(str(v) for v in fields)
 
 
+STATUS = 0x6C   # the battler's status word: 0x40 paralysed (battle.md, Paralysis)
+
+
+def fighter(n: Nds, i: int) -> str:
+	"""battler_line and the status word, as the records carry them."""
+	return f"{battler_line(n, i)} {n.u32(BATTLERS + BATTLER_SIZE * i + STATUS)}"
+
+
 def run_case(rom: str, name: str, out: Path) -> None:
 	case = CASES[name]
 	n = Nds(rom, jit=False)
 	n.load(STATES / case.state)
-	member = battler_line(n, 1 if case.switch == "enemy" else 0)   # member 1 is a copy of member 0 as the battle began
+	member = fighter(n, 1 if case.switch == "enemy" else 0)   # member 1 is a copy of member 0 as the battle began
 	if case.switch == "enemy":
 		first = n.read(TRAINER_PARTIES[0], ENTRY)
 		extra = [edited(first, s, m) for s, m in case.reserves] or [first]
@@ -262,7 +284,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	for (who, offset), data in case.edits.items():
 		n.write(BATTLERS + BATTLER_SIZE * who + offset, data)
 	n.w32(BATTLE_RNG, case.seed)
-	lines = [f"battler {i} {battler_line(n, i)}" for i in (0, 1)]
+	lines = [f"battler {i} {fighter(n, i)}" for i in (0, 1)]
 	if case.switch:
 		lines.append(f"member {member}")
 	pid = n.u32(TRAINER_PARTIES[0])
@@ -278,7 +300,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 		if lr in CHOICE_LRS and not state["in_choice"]:
 			state["in_choice"] = True
 			if state["first"] is not None:   # the turn before this choice is over
-				turns.append(f"turn {state['rng']:08x} {state['first']} {battler_line(n, 0)} {battler_line(n, 1)}")
+				turns.append(f"turn {state['rng']:08x} {state['first']} {fighter(n, 0)} {fighter(n, 1)}")
 				state["first"] = None
 		elif lr not in CHOICE_LRS:
 			state["in_choice"] = False
@@ -286,7 +308,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 			crits[0] += 1
 		state["rng"] = n.u32(BATTLE_RNG)
 		state["drawn"] = n.frame
-		state["lines"] = f"{battler_line(n, 0)} {battler_line(n, 1)}"
+		state["lines"] = f"{fighter(n, 0)} {fighter(n, 1)}"
 
 	n.hook("write", BATTLE_RNG, on_draw, size=4)
 	# The flags word, read just after the choice stores it (battle_ai.py).
@@ -353,7 +375,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 			watched[0] = None
 			if hp(0) == 0:   # a faint ends the case
 				frames(300)
-				turns.append(f"turn {n.u32(BATTLE_RNG):08x} {state['first']} {battler_line(n, 0)} {battler_line(n, 1)}")
+				turns.append(f"turn {n.u32(BATTLE_RNG):08x} {state['first']} {fighter(n, 0)} {fighter(n, 1)}")
 				break
 			continue
 		if case.switch == "turn1" and not switched and state["in_choice"] and n.frame - state["drawn"] >= 60:
@@ -392,7 +414,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 			turns.append(f"turn {state['rng']:08x} 2 {state['lines']}")
 			break
 		if ended is not None and n.frame - ended >= 300 and not (case.switch == "faint" and not switched and hp(0) == 0):
-			turns.append(f"turn {n.u32(BATTLE_RNG):08x} {state['first']} {battler_line(n, 0)} {battler_line(n, 1)}")
+			turns.append(f"turn {n.u32(BATTLE_RNG):08x} {state['first']} {fighter(n, 0)} {fighter(n, 1)}")
 			break
 	n.hold()
 	n.touch(None)
