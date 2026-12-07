@@ -775,6 +775,13 @@ void giveBag(script::Input &input, const sim::bag::Bag &bag, std::span<const std
 		}
 		return *held != 0 ? std::optional<std::uint16_t>{*held} : std::nullopt;
 	};
+	// Items past the table read as item 0, as the game reads them (game-scripts.md, Commands 127 and 128).
+	input.itemPocket = [pockets](std::uint16_t item) -> rom::Result<std::uint8_t> {
+		if (pockets.empty()) {
+			return std::unexpected(Error{"there is no item table"});
+		}
+		return pockets[item < pockets.size() ? item : 0];
+	};
 	input.itemRoom = [&bag, pockets](std::uint16_t item, std::uint16_t n,
 									 std::span<const script::ItemChange> pending) -> rom::Result<bool> {
 		sim::bag::Bag now = bag;

@@ -23,7 +23,7 @@ namespace cmd = formats::command;
 constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 18, setFlag = 30, clearFlag = 31, testFlag = 32,
 						setFlagAt = 35, testFlagAt = 37, add = 38, subtract = 39, setNumber = 40, copy = 41,
 						setValue = 42, showMessage = 44, waitPress = 49, closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, waitFade = 189, countDown = 3,
-						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, healParty = 334, hasBadge = 347, hatchedCount = 410,
+						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, hatchedCount = 410,
 						zoneNumber = 513, healMachine = 571, playCry = 76, holdPeople = 96, releasePeople = 97, facePlayer = 104,
 						bufferPlayerName = 205, getGender = 333, getStartedIndex = 228,
 						callScript = 20, endCalled = 21, getMovement = 685,
@@ -1153,6 +1153,7 @@ void playersRom() {
 		-> rom::Result<std::optional<std::uint16_t>> { return std::nullopt; };
 	const script::ItemRoom room = [](std::uint16_t, std::uint16_t, std::span<const script::ItemChange>)
 		-> rom::Result<bool> { return true; };
+	const script::ItemPocket firstPocket = [](std::uint16_t) -> rom::Result<std::uint8_t> { return 0; };
 	const script::Files files = [&](std::uint16_t n) -> rom::Result<rom::Bytes> {
 		auto m = archive->member(n);
 		if (!m) {
@@ -1186,10 +1187,10 @@ void playersRom() {
 			script::Result<void> r;
 			// Every frame, as if each message came out at once, A were pressed, no one were mid-step and no one
 			// present (685 gives 0), the party had no Pokémon (238 and 410 give 0), the player stood on tile (0, 0)
-			// of zone 0, had no badge, and had an empty bag with room for anything.
+			// of zone 0, had no badge, and had an empty bag with room for anything, every item going in pocket 0.
 			const script::Input every{true, true, true, [](std::uint16_t) { return std::optional<std::uint16_t>{}; },
 									  kindOf, 0, 0, lineOf, script::pad::a,
-									  std::array<std::uint16_t, 2>{0, 0}, 0, 0, 0, soundOf, cryOf, noItem, room};
+									  std::array<std::uint16_t, 2>{0, 0}, 0, 0, 0, soundOf, cryOf, noItem, room, firstPocket};
 			for (int frame = 0; frame < 64 && r && !s.contexts.empty(); ++frame) {
 				r = script::step(s, commands, files, every);
 				// No field here: every movement 94 gives ends at once.
@@ -1422,6 +1423,32 @@ void bagTests() {
 	for (const std::uint16_t command : {giveItem, takeItem, bagRoom, bagHas}) {
 		PT_CHECK(!answers({{command, 9, 1}}, bag) && !answers({{command, 17, 1}}, {}));
 	}
+	// 127 and 128 take an item and a variable.
+	const auto single = [&](std::uint16_t command, std::uint16_t item, const script::Input &input) -> std::optional<std::uint32_t> {
+		Builder f(1);
+		f.entry(0);
+		f.op(command).u16(item).u16(0x8000);
+		f.op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::setVariable(s, 0x4010, 17));
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}));
+		if (!script::step(s, commands, one(file), input) || !s.contexts.empty()) {
+			return std::nullopt;
+		}
+		return *script::variable(s, 0x8000);
+	};
+	script::Input items;
+	items.itemPocket = [](std::uint16_t item) -> rom::Result<std::uint8_t> {
+		if (item == 9) {
+			return std::unexpected(rom::Error{"no item 9"});
+		}
+		return static_cast<std::uint8_t>(item == 17 ? 1 : 3);
+	};
+	PT_CHECK(single(itemPocket, 17, items) == 1u && single(itemPocket, 0x4010, items) == 1u && single(itemPocket, 328, items) == 3u);
+	PT_CHECK(!single(itemPocket, 9, items) && !single(itemPocket, 17, {}));
+	PT_CHECK(single(isMachine, 327, {}) == 0u && single(isMachine, 328, {}) == 1u && single(isMachine, 427, {}) == 1u &&
+			 single(isMachine, 428, {}) == 0u);
 }
 
 void soundWaits() {

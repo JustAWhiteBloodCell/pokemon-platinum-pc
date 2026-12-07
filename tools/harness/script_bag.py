@@ -12,8 +12,12 @@ after 73 rewritten to `125 or 126 item n 0x8004`, then a cry of 0x8004. Checked,
   berries' pockets are then sorted by item, the others not;
 - 124 (take) takes n from the first slot holding the item, gives 0 and changes nothing when it holds fewer, and closes
   an emptied slot up, the others keeping their order;
-- 123 and 124 go on in their own frame.
-About 5 min. usage: run.sh script_bag.py ROM
+- 123 and 124 go on in their own frame;
+- 128 writes the item's pocket, read through the ARM9's item table (0x020F0CC4, 8 bytes an item, its first halfword
+  the member of pl_item_data.narc): Potion 1, Poké Ball 2, TM01 3, item 428 7; 17's member changed to 4's gives 2; an
+  item past 0x1D3 gives item 0's; 127 gives 1 for items 328-427 and 0 around them; both through variables, and both
+  go on in their frame.
+About 6 min. usage: run.sh script_bag.py ROM
 """
 import struct
 import sys
@@ -30,7 +34,7 @@ POTION, TM01 = 17, 328
 
 
 def asked(nds: Nds, patch: bytes, slots: list[tuple[int, int, int]], pocket: int | None = None,
-          commands=(125, 126)) -> tuple:
+          commands=(125, 126), before=None) -> tuple:
     """The cry's argument after `patch` with the bag holding `slots` (offset, item, count), the frames from the
     command to the cry, and the first 4 slots of the pocket at `pocket` as the cry comes."""
     nds.load(str(sc.HOUSE))
@@ -38,6 +42,8 @@ def asked(nds: Nds, patch: bytes, slots: list[tuple[int, int, int]], pocket: int
     frame, log = [0], []
 
     def on73(addr, size):
+        if before:
+            before(nds)
         nds.write(BAG, bytes(0x770))
         for off, item, count in slots:
             nds.write(BAG + off, struct.pack("<HH", item, count))
@@ -136,6 +142,24 @@ def main() -> int:
         (1, [(18, 4), (POTION, 3), empty, empty])], got)
     gaps |= more
     check("123 and 124 go on in their frame", gaps == {0}, gaps)
+    table = 0x020F0CC4
+
+    def pocket(item, before=None, command=128):
+        return asked(nds, words(command, item, 0x8004), [], commands=(command,), before=before)[:2]
+
+    got = [pocket(i) for i in (POTION, 4, TM01, 428, 0, 0x1D4, 0xFFFF)]
+    check("128 gives the item's pocket", [a for a, _ in got][:4] == [1, 2, 3, 7] and got[5][0] == got[4][0]
+          and got[6][0] == got[4][0], got)
+    gaps = {g for _, g in got}
+    moved = pocket(POTION, lambda n: n.w16(table + 8 * POTION, nds.u16(table + 8 * 4)))
+    check("128 reads the item table", moved[0] == 2, moved)
+    got = [asked(nds, words(40, 0x8005, item, c, 0x8005, 0x8004), [], commands=(c,))[0]
+           for c, item in ((128, POTION), (127, TM01))]
+    check("127 and 128 take a variable", got == [1, 1], got)
+    got = [pocket(i, command=127) for i in (327, TM01, 427, 428)]
+    check("127 gives 1 for items 328-427", [a for a, _ in got] == [0, 1, 1, 0], got)
+    gaps |= {g for _, g in got} | {moved[1]}
+    check("127 and 128 go on in their frame", gaps == {0}, gaps)
     return 1 if failed else 0
 
 

@@ -67,10 +67,13 @@ void bagAnswers() {
 	pockets[19] = 3;
 	script::Input input;
 	apps::giveBag(input, bag, pockets);
-	PT_CHECK(input.itemCount && input.itemRoom);
-	if (!input.itemCount || !input.itemRoom) {
+	PT_CHECK(input.itemCount && input.itemRoom && input.itemPocket);
+	if (!input.itemCount || !input.itemRoom || !input.itemPocket) {
 		return;
 	}
+	// Items past the table read as item 0.
+	const auto potion = input.itemPocket(17), machine = input.itemPocket(19), past = input.itemPocket(500);
+	PT_CHECK(potion && *potion == 1 && machine && *machine == 3 && past && *past == pockets[0]);
 	const auto potions = input.itemCount(17, {}), none = input.itemCount(18, {});
 	PT_CHECK(potions && *potions == std::optional<std::uint16_t>{3} && none && !*none && !input.itemCount(40, {}));
 	const auto fits = input.itemRoom(17, 996, {}), over = input.itemRoom(17, 997, {}),

@@ -85,8 +85,8 @@ struct SoundLengths {
 // Makes the bag changes scripts asked for (123, 124), in order; stops at the first one the bag refuses.
 [[nodiscard]] rom::Result<void> applyItems(sim::bag::Bag &bag, std::span<const std::uint8_t> pockets,
 										   std::span<const script::ItemChange> changes);
-// Sets the bag's answers for 123-126 (game-scripts.md, Commands 123 and 124, Commands 125 and 126), with the changes
-// still pending made first. `bag` and `pockets` must outlive `input`'s use.
+// Sets the bag's answers for 123-126 and 128 (game-scripts.md, Commands 123 and 124, 125 and 126, 127 and 128),
+// with the changes still pending made first. `bag` and `pockets` must outlive `input`'s use.
 void giveBag(script::Input &input, const sim::bag::Bag &bag, std::span<const std::uint8_t> pockets);
 
 // The message box as the simulation sees it (play.md, Talking): the message the scripts asked for, its page and how

@@ -40,6 +40,8 @@ using SoundOf = std::function<rom::Result<std::optional<SoundLength>>(std::uint1
 // changes not yet applied made first; an error for an item with no pocket.
 using ItemCount =
 	std::function<rom::Result<std::optional<std::uint16_t>>(std::uint16_t item, std::span<const ItemChange> pending)>;
+// The bag pocket an item goes in, 0-7 (128), as the item table gives it.
+using ItemPocket = std::function<rom::Result<std::uint8_t>(std::uint16_t item)>;
 // Whether `n` more of the item fit in the bag (123, 125), with the changes not yet applied made first; an error for an
 // item with no pocket.
 using ItemRoom =
@@ -78,6 +80,7 @@ struct Input {
 	// The bag, asked by 123-126; empty where no bag is given, and they then fail.
 	ItemCount itemCount = {};
 	ItemRoom itemRoom = {};
+	ItemPocket itemPocket = {};  // asked by 128; empty where no item data is given, and 128 then fails
 };
 
 // What a command leaves its script to do next.

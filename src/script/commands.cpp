@@ -18,7 +18,7 @@ inline constexpr std::uint16_t showMessage = 44;
 inline constexpr std::uint16_t playCry = 76;
 inline constexpr std::uint16_t waitPress = 49;
 inline constexpr std::uint16_t closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, countDown = 3, changePlayer = 203, applyPlayer = 204,
-						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
+						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
 						waitFade = 189;
 inline constexpr std::uint16_t holdPeople = 96;
 inline constexpr std::uint16_t releasePeople = 97;
@@ -652,6 +652,29 @@ Commands Commands::engine() {
 			return fail(std::format("126: {}", held.error().message));
 		}
 		return static_cast<std::uint16_t>(*held && **held >= asked->second);
+	}));
+	// 127 and 128 (game-scripts.md, Commands 127 and 128): an item, a value.
+	c.set(id::isMachine, given(127, [](Machine &m) -> Result<std::uint16_t> {
+		constexpr std::uint16_t firstMachine = 328, lastMachine = 427;
+		auto item = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+		if (!item) {
+			return std::unexpected(item.error());
+		}
+		return static_cast<std::uint16_t>(*item >= firstMachine && *item <= lastMachine);
+	}));
+	c.set(id::itemPocket, given(128, [](Machine &m) -> Result<std::uint16_t> {
+		auto item = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+		if (!item) {
+			return std::unexpected(item.error());
+		}
+		if (!m.input().itemPocket) {
+			return fail("128 asks for the item data, and none is given here");
+		}
+		auto pocket = m.input().itemPocket(*item);
+		if (!pocket) {
+			return fail(std::format("128: {}", pocket.error().message));
+		}
+		return std::uint16_t{*pocket};
 	}));
 	c.set(id::hatchedCount, given(410, [](Machine &m) -> Result<std::uint16_t> {
 		if (!m.input().hatched) {

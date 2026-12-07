@@ -215,18 +215,20 @@ pointer, `likely`, not run).
 `tests/gamescript_test.cpp` builds files in the test. With `PT_ROM` set, it also walks every command file of the ROM.
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
-Variables and flags, and 20, 21, 44, 49, 52, 75, 76, 77, 78, 79, 94, 95, 96, 97, 104, 123, 124, 125, 126, 205, 206, 51, 54, 56, 3, 53, 57, 58, 59, 62, 105, 188, 189, 203, 204,
+Variables and flags, and 20, 21, 44, 49, 52, 75, 76, 77, 78, 79, 94, 95, 96, 97, 104, 123, 124, 125, 126, 127, 128, 205, 206, 51, 54, 56, 3, 53, 57, 58, 59, 62, 105, 188, 189, 203, 204,
 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 334, 347, 410, 513, 523, 571, 672 and 685. Run from a fresh state
 for up to 64 frames, with each movement counted done at once, each sound, fade, count down (3) and healing machine (571) over at once, each battle won at once, A pressed each step (so YES
-at every 62), no Pokémon in the party, no badge, zone 0 and an empty bag with room for anything, of the 4,079 entries of the ROM's command files 2,077 end,
-1,594 stop at a command with no meaning yet (205 different commands), 1 at a 56 with no board, 394 at a
+at every 62), no Pokémon in the party, no badge, zone 0, an empty bag with room for anything and every item in pocket 0, of the 4,079 entries of the ROM's command files 2,078 end,
+1,593 stop at a command with no meaning yet (205 different commands), 1 at a 56 with no board, 394 at a
 230 whose trainer has no line of that kind (the pass starts the trainers' shared routine with every trainer's number;
 trainers without such a line have scripts of their own, `guess`), 10 at movement actions 74, 71, 70, 67 and 64, 1 at a 94 on object 0xF2, 1 at a 233 whose number names a trainer
 past the archive (event number 3927), and 1 still runs. The commands that stop the most entries:
 
 | Command | Entries stopped |
 |---|---|
-| 128 | 663 |
+| 101 | 347 |
+| 566 | 284 |
+| 209 | 60 |
 | 568 | 33 |
 | 813 | 29 |
 | 445 | 27 |
@@ -235,7 +237,7 @@ past the archive (event number 3927), and 1 still runs. The commands that stop t
 | 328 | 22 |
 | 65, 812 | 21 |
 
-Most of the entries 125 held now stop at 128.
+Most of the entries 128 held now stop at 101 and 566.
 
 `script_test` prints the full list.
 
@@ -437,6 +439,16 @@ item, n (values) and a variable that gets 1 or 0. Both go on in the same frame a
 - 124 takes n from the first slot holding the item: Potion slots of 2 then 5 give 0 for 3 and change nothing. An
   emptied slot is closed up, the slots after it moving up in order: (Potion 1, Antidote 4, Burn Heal 2) less 1 Potion
   is (Antidote 4, Burn Heal 2).
+
+**Commands 127 and 128** (`confirmed` by `tools/harness/script_bag.py`, as for 125 and 126 below; the explainer named
+the routines). Each takes an item (a value; a variable works in its place) and a variable, writes a number and goes on
+in the same frame; neither touches the bag.
+- 128 writes the item's bag pocket, 0-7, from its record in pl_item_data.narc, the record named by the ARM9's item
+  table (0x020F0CC4, 8 bytes an item, the record number in its first halfword): Potion (17) 1, Poké Ball (4) 2, TM01
+  (328) 3, item 428 7. With 17's record number changed to 4's, a Potion gives 2. Items 0x1D4 and up give item 0's
+  pocket, 0.
+- 127 writes 1 for items 328-427 and 0 for the others (327 and 428 give 0): whether the item is a TM or HM, by its
+  number alone (the explainer's reading of what the range means, `likely`).
 
 **Commands 125 and 126** (`confirmed` by `tools/harness/script_bag.py`, from the mother's script: the bag at block 0 +
 0x630 written as 73 starts, then `125` or `126 item n 0x8004` and a cry of 0x8004; the explainer named the routines and

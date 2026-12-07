@@ -75,7 +75,7 @@ world stays in Lua until the world it drives is C++.
 
 ## Coverage
 
-The meanings in C++ today: commands 2, 17, 18, 22, 26-32, 35-42, 44, 49, 52, 73, 75, 76, 77, 78, 79, 96, 97, 104, 123, 124, 125, 126, 205, 206, 51, 54, 56, 3, 53, 57, 58, 59, 62, 105, 188, 189, 203, 204, 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 334, 347, 410, 513, 523, 571, 672, 20, 21, 94, 95 and 685. Command 73 asks for a sound: the
+The meanings in C++ today: commands 2, 17, 18, 22, 26-32, 35-42, 44, 49, 52, 73, 75, 76, 77, 78, 79, 96, 97, 104, 123, 124, 125, 126, 127, 128, 205, 206, 51, 54, 56, 3, 53, 57, 58, 59, 62, 105, 188, 189, 203, 204, 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 334, 347, 410, 513, 523, 571, 672, 20, 21, 94, 95 and 685. Command 73 asks for a sound: the
 number goes to `ScriptState::sounds`, saved with the state, for whoever plays sounds to take each frame. Command 44
 sets `ScriptState::message` to message *n* of the context's bank and waits until the message is out; 49 waits for a
 press; 52 closes the box (clears the message) and goes on. 96 sets `held` and waits until no one is mid-step (the
@@ -116,7 +116,8 @@ The bag's commands ask the runner's input: 123 and 125 call `Input::itemRoom` (i
 or 0 to its variable and goes on (game-scripts.md, Commands 123 and 124, Commands 125 and 126). Without them all four
 fail. 123 and 124 do not change the bag: when they succeed they add an `ItemChange` to `ScriptState::items`, and both
 answers see those changes on top of the bag, so a later command in the same step sees them too. Play gives the answers
-with `sim::bag`'s rules (`apps::giveBag`) and applies the changes to the bag after each step (`apps::applyItems`).
+with `sim::bag`'s rules (`apps::giveBag`, which also answers 128's `Input::itemPocket` from the item table; 127
+needs no input) and applies the changes to the bag after each step (`apps::applyItems`).
 
 Sounds hold their player (docs/re/sound.md, Length). `ScriptState::playing` keeps the updates each of the 8 sound
 players has left, and `soundCycles` the sound clock: each step adds a frame's 560,190 cycles and takes an update off
