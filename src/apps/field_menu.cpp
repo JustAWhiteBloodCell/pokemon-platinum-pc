@@ -261,6 +261,7 @@ std::optional<FieldEntry> stepFieldMenu(FieldMenu &menu, const input::Actions &p
 }
 
 bool FieldMenus::step(const Game &game, const input::Actions &pressed) {
+	sounds_.clear();
 	members_.assign(6, std::nullopt);
 	const auto &party = game.wild().party;
 	for (std::size_t n = 0; n < std::min<std::size_t>(party.size(), 6); ++n) {
@@ -284,13 +285,18 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed) {
 		const auto stops = static_cast<std::uint8_t>(std::min<std::size_t>(party.size(), 6) + 1);
 		std::uint8_t &cursor = *partyCursor_;
 		++partyFrames_;
+		const std::uint8_t before = cursor;
 		if (input::has(pressed, Action::Up) || input::has(pressed, Action::Left)) {
 			cursor = static_cast<std::uint8_t>((cursor + stops - 1) % stops);
 		}
 		if (input::has(pressed, Action::Down) || input::has(pressed, Action::Right)) {
 			cursor = static_cast<std::uint8_t>((cursor + 1) % stops);
 		}
-		if (input::has(pressed, Action::Cancel) || (input::has(pressed, Action::Confirm) && cursor + 1 == stops)) {
+		const bool back = input::has(pressed, Action::Cancel) || (input::has(pressed, Action::Confirm) && cursor + 1 == stops);
+		if (cursor != before || back) {
+			sounds_.push_back(kChoiceSound);
+		}
+		if (back) {
 			partyCursor_.reset();
 		}
 		return true;
@@ -301,13 +307,23 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed) {
 		if (!still || !input::has(pressed, input::Action::Menu)) {
 			return false;
 		}
+		sounds_.push_back(kOpenSound);
 		FieldMenu opened{fieldEntries(!game.wild().party.empty())};
 		const auto at = std::ranges::find(opened.entries, last_);
 		opened.cursor = at == opened.entries.end() ? 0 : static_cast<std::uint8_t>(at - opened.entries.begin());
 		open_ = std::move(opened);
 		return true;
 	}
-	if (auto chosen = stepFieldMenu(*open_, pressed)) {
+	const std::uint8_t before = open_->cursor;
+	const bool exit = input::has(pressed, input::Action::Confirm) && open_->cursor < open_->entries.size() &&
+					  open_->entries[open_->cursor] == FieldEntry::Exit;
+	auto chosen = stepFieldMenu(*open_, pressed);
+	if (chosen || exit) {
+		sounds_.push_back(kChoiceSound);
+	} else if (open_->cursor != before) {
+		sounds_.push_back(kCursorSound);
+	}
+	if (chosen) {
 		last_ = *chosen;
 		if (*chosen == FieldEntry::Pokemon) {
 			partyCursor_ = 0;

@@ -1,6 +1,7 @@
 #include "apps/game_audio.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <limits>
 #include <string>
 
@@ -18,7 +19,62 @@ std::size_t members(const fs::Tree &tree, std::string_view path) {
 	return archive ? archive->size() : 0;
 }
 
+bool in(std::uint8_t c, std::uint8_t first, std::uint8_t last) { return c >= first && c <= last; }
+
+// The DS's pictures a second (O9), for frames counted in samples.
+constexpr double kFramesPerSecond = 33'513'982.0 / 560'190.0;
+
 }  // namespace
+
+std::uint16_t trainerBattleMusic(std::uint8_t c) {
+	if (c == 0x3E || c == 0x40 || in(c, 0x4A, 0x4F)) {
+		return 0x45D;
+	}
+	if (c == 0x3F) {
+		return 0x464;
+	}
+	if (in(c, 0x41, 0x44)) {
+		return 0x470;
+	}
+	if (c == 0x45) {
+		return 0x462;
+	}
+	if (c == 0x48 || c == 0x57 || c == 0x58) {
+		return 0x46E;
+	}
+	if (c == 0x49 || c == 0x59) {
+		return 0x463;
+	}
+	if (c == 0x56) {
+		return 0x460;
+	}
+	if (c == 0x61 || in(c, 0x63, 0x66)) {
+		return 0x4B2;
+	}
+	return 0x45F;
+}
+
+std::uint16_t trainerVictory(std::uint8_t c) {
+	if (c == 0x3E || c == 0x40 || in(c, 0x4A, 0x4F)) {
+		return 0x469;
+	}
+	if (in(c, 0x41, 0x44)) {
+		return 0x46D;
+	}
+	if (c == 0x45) {
+		return 0x46A;
+	}
+	if (c == 0x48 || c == 0x49 || in(c, 0x57, 0x59)) {
+		return 0x46B;
+	}
+	if (c == 0x56) {
+		return 0x46C;
+	}
+	if (c == 0x61 || in(c, 0x63, 0x66)) {
+		return 0x4B3;
+	}
+	return 0x468;
+}
 
 Result<std::vector<std::array<std::uint16_t, 2>>> zoneMusic(const fs::Tree &tree) {
 	const rom::Image &image = tree.image();
@@ -43,12 +99,33 @@ Result<std::vector<std::array<std::uint16_t, 2>>> zoneMusic(const fs::Tree &tree
 	return out;
 }
 
-AudioCue cueOf(const Game &game, std::span<const std::array<std::uint16_t, 2>> zones) {
+AudioCue AudioCues::next(const Game &game, bool stepped, std::span<const std::uint16_t> more) {
 	AudioCue cue;
-	if (!game.battle() && game.state().zone < zones.size()) {
-		cue.music = zones[game.state().zone][0];
+	const sim::FieldState &s = game.state();
+	if (s.zone < zones_.size()) {
+		cue.music = zones_[s.zone][0];
+		if (zone_ && *zone_ < zones_.size() && zones_[*zone_][0] != *cue.music) {
+			const bool warped = std::abs(s.x - x_) + std::abs(s.z - z_) > 1;
+			cue.fade = warped ? kWarpFade : kBorderFade;
+		}
 	}
-	cue.sounds = game.heard().sounds;
+	if (const auto &battle = game.battle()) {
+		const bool trainer = game.wild().trainer != 0 && data_ != nullptr && game.wild().trainer < data_->trainers.size();
+		const std::uint8_t c = trainer ? data_->trainers[game.wild().trainer].trainerClass : 0;
+		const bool won = battle->over && !battle->ran && battle->battlers[1].hp == 0;
+		cue.battle = won ? (trainer ? trainerVictory(c) : kWildVictory) : (trainer ? trainerBattleMusic(c) : kWildBattleMusic);
+	}
+	if (stepped) {
+		cue.sounds = game.heard().sounds;
+		if (s.motion == sim::Motion::Bump && motion_ != sim::Motion::Bump) {
+			cue.sounds.push_back(kBumpSound);
+		}
+	}
+	cue.sounds.insert(cue.sounds.end(), more.begin(), more.end());
+	zone_ = s.zone;
+	x_ = s.x;
+	z_ = s.z;
+	motion_ = s.motion;
 	return cue;
 }
 
@@ -64,7 +141,7 @@ Result<GameAudio> GameAudio::create(const fs::Tree &tree) {
 	return GameAudio(std::move(*archive));
 }
 
-Result<void> GameAudio::start(std::uint16_t sequence) {
+Result<std::unique_ptr<GameAudio::Voice>> GameAudio::voice(std::uint16_t sequence) {
 	auto song = songs_.find(sequence);
 	if (song == songs_.end()) {
 		auto loaded = audio::loadSong(archive_, sequence);
@@ -73,52 +150,98 @@ Result<void> GameAudio::start(std::uint16_t sequence) {
 		}
 		song = songs_.emplace(sequence, std::make_unique<const audio::LoadedSong>(std::move(*loaded))).first;
 	}
-	const std::uint8_t player = archive_.sequences()[sequence]->player;
-	voices_[player] = Voice{sequence, std::make_unique<audio::Player>(song->second->song())};
-	return {};
+	return std::make_unique<Voice>(Voice{sequence, archive_.sequences()[sequence]->player, std::make_unique<audio::Player>(song->second->song())});
 }
 
 Result<void> GameAudio::hear(const AudioCue &cue) {
 	if (cue.music && cue.music != music_) {
 		music_ = cue.music;
-		if (auto started = start(*cue.music); !started) {
-			return started;
+		// The music before fades out, then the new one starts from the render that ends the fade.
+		fadeTotal_ = field_ ? static_cast<std::uint64_t>(cue.fade * audio::kSampleRate / kFramesPerSecond) : 0;
+		fadeLeft_ = fadeTotal_;
+		if (fadeTotal_ == 0) {
+			auto made = voice(*cue.music);
+			if (!made) {
+				return std::unexpected(made.error());
+			}
+			field_ = std::move(*made);
 		}
 	}
-	for (const std::uint16_t s : cue.sounds) {
-		if (auto started = start(s); !started) {
-			return started;
+	if (cue.battle && (!battle_ || battle_->sequence != *cue.battle)) {
+		auto made = voice(*cue.battle);
+		if (!made) {
+			return std::unexpected(made.error());
 		}
+		battle_ = std::move(*made);
+	} else if (!cue.battle) {
+		battle_.reset();
+	}
+	for (const std::uint16_t s : cue.sounds) {
+		auto made = voice(s);
+		if (!made) {
+			return std::unexpected(made.error());
+		}
+		const std::uint8_t player = (*made)->player;
+		sounds_[player] = std::move(*made);
+	}
+	return {};
+}
+
+Result<void> GameAudio::add(Voice &v, std::span<std::int32_t> sum, double gain) {
+	scratch_.resize(sum.size());
+	if (auto rendered = v.sound->render(scratch_); !rendered) {
+		return std::unexpected(Error{"sequence " + std::to_string(v.sequence) + ": " + rendered.error().message});
+	}
+	for (std::size_t i = 0; i < sum.size(); ++i) {
+		sum[i] += static_cast<std::int32_t>(scratch_[i] * gain);
 	}
 	return {};
 }
 
 Result<void> GameAudio::render(std::span<std::int16_t> stereo) {
-	std::ranges::fill(stereo, std::int16_t{0});
-	scratch_.resize(stereo.size());
 	std::vector<std::int32_t> sum(stereo.size(), 0);
-	for (auto it = voices_.begin(); it != voices_.end();) {
-		if (auto rendered = it->second.player->render(scratch_); !rendered) {
-			const std::uint16_t sequence = it->second.sequence;
-			voices_.erase(it);
-			return std::unexpected(Error{"sequence " + std::to_string(sequence) + ": " + rendered.error().message});
+	Result<void> out;
+	if (field_ && !battle_) {
+		// A linear fade over the samples of this render, by its first sample's place (play-audio.md, Field music).
+		const double gain = fadeTotal_ == 0 ? 1.0 : static_cast<double>(fadeLeft_) / static_cast<double>(fadeTotal_);
+		out = add(*field_, sum, gain);
+		if (fadeTotal_ != 0) {
+			fadeLeft_ -= std::min<std::uint64_t>(fadeLeft_, stereo.size() / 2);
+			if (fadeLeft_ == 0 && music_) {
+				fadeTotal_ = 0;
+				auto made = voice(*music_);
+				field_.reset();
+				if (!made) {
+					out = std::unexpected(made.error());
+				} else {
+					field_ = std::move(*made);
+				}
+			}
 		}
-		for (std::size_t i = 0; i < sum.size(); ++i) {
-			sum[i] += scratch_[i];
-		}
-		// A finished sequence lets its player go; music that ends is not started again.
-		it = it->second.player->finished() ? voices_.erase(it) : std::next(it);
+	}
+	if (battle_ && out) {
+		out = add(*battle_, sum, 1.0);
+	}
+	for (auto it = sounds_.begin(); it != sounds_.end() && out;) {
+		out = add(*it->second, sum, 1.0);
+		it = it->second->sound->finished() || !out ? sounds_.erase(it) : std::next(it);
 	}
 	for (std::size_t i = 0; i < sum.size(); ++i) {
 		stereo[i] = static_cast<std::int16_t>(std::clamp<std::int32_t>(sum[i], std::numeric_limits<std::int16_t>::min(),
 																	  std::numeric_limits<std::int16_t>::max()));
 	}
-	return {};
+	return out;
 }
 
 std::optional<std::uint16_t> GameAudio::playing(std::uint8_t player) const {
-	const auto it = voices_.find(player);
-	return it == voices_.end() ? std::nullopt : std::optional<std::uint16_t>(it->second.sequence);
+	if (field_ && field_->player == player) {
+		return field_->sequence;
+	}
+	if (battle_ && battle_->player == player) {
+		return battle_->sequence;
+	}
+	const auto it = sounds_.find(player);
+	return it == sounds_.end() ? std::nullopt : std::optional<std::uint16_t>(it->second->sequence);
 }
 
 }  // namespace pt::apps

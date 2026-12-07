@@ -16,6 +16,42 @@ std::size_t loud(const std::vector<std::int16_t> &samples) {
 	return static_cast<std::size_t>(std::ranges::count_if(samples, [](std::int16_t s) { return s != 0; }));
 }
 
+// The trainer classes' music and victories, as read from the game's tables (play-audio.md, Battles).
+void classes() {
+	PT_CHECK(apps::trainerBattleMusic(0x3E) == 0x45D && apps::trainerBattleMusic(0x3F) == 0x464 &&
+			 apps::trainerBattleMusic(0x43) == 0x470 && apps::trainerBattleMusic(0x45) == 0x462 &&
+			 apps::trainerBattleMusic(0x58) == 0x46E && apps::trainerBattleMusic(0x59) == 0x463 &&
+			 apps::trainerBattleMusic(0x56) == 0x460 && apps::trainerBattleMusic(0x65) == 0x4B2 &&
+			 apps::trainerBattleMusic(2) == 0x45F && apps::trainerBattleMusic(0x62) == 0x45F);
+	PT_CHECK(apps::trainerVictory(0x4F) == 0x469 && apps::trainerVictory(0x41) == 0x46D && apps::trainerVictory(0x45) == 0x46A &&
+			 apps::trainerVictory(0x49) == 0x46B && apps::trainerVictory(0x56) == 0x46C && apps::trainerVictory(0x61) == 0x4B3 &&
+			 apps::trainerVictory(2) == 0x468 && apps::trainerVictory(0x3F) == 0x468);
+}
+
+// A zone's music fading to the next one's; a battle holding the field's music, which goes on after it.
+void music2(const fs::Tree &tree, std::uint16_t first, std::uint16_t second) {
+	auto a = apps::GameAudio::create(tree);
+	auto b = apps::GameAudio::create(tree);
+	if (!a || !b) {
+		PT_CHECK(false);
+		return;
+	}
+	const std::size_t second1 = 2 * audio::kSampleRate;
+	std::vector<std::int16_t> x(second1), y(second1);
+	PT_CHECK(a->hear({first, 0, std::nullopt, {}}) && a->render(x));
+	PT_CHECK(a->hear({second, apps::kBorderFade, std::nullopt, {}}) && a->music() == second && a->playing(1) == first);
+	std::vector<std::int16_t> half(audio::kSampleRate / 2 * 2);  // half a second: the 60 frames are not over
+	PT_CHECK(a->render(half) && a->playing(1) == first);
+	PT_CHECK(a->render(x) && a->playing(1) == second);
+	// A battle holds the field's music: after it, the music goes on as if it had not been.
+	PT_CHECK(b->hear({first, 0, std::nullopt, {}}) && b->render(x));
+	std::vector<std::int16_t> after(second1), plain(second1), during(second1);
+	PT_CHECK(b->hear({first, 0, apps::kWildBattleMusic, {}}) && b->battle() == apps::kWildBattleMusic && b->render(during));
+	PT_CHECK(b->hear({first, 0, std::nullopt, {}}) && !b->battle() && b->render(after));
+	auto c = apps::GameAudio::create(tree);
+	PT_CHECK(c && c->hear({first, 0, std::nullopt, {}}) && c->render(x) && c->render(plain) && plain == after && during != plain);
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -39,10 +75,10 @@ void playersRom() {
 	const std::uint16_t music = (*zones)[342][0];  // Route 201 by day
 	std::printf("game_audio_test: Route 201's music is sequence %u by day, %u by night\n", music, (*zones)[342][1]);
 	std::vector<std::int16_t> first(2 * audio::kSampleRate), again(first.size()), other(first.size());
-	PT_CHECK(a->hear({music, {}}) && a->render(first) && loud(first) > first.size() / 4);
+	PT_CHECK(a->hear({music, 0, std::nullopt, {}}) && a->render(first) && loud(first) > first.size() / 4);
 	// Asked again, the music goes on: the same samples as music never asked again.
-	PT_CHECK(a->hear({music, {}}) && a->render(again));
-	PT_CHECK(b->hear({music, {}}) && b->render(other) && b->render(other));
+	PT_CHECK(a->hear({music, 0, std::nullopt, {}}) && a->render(again));
+	PT_CHECK(b->hear({music, 0, std::nullopt, {}}) && b->render(other) && b->render(other));
 	PT_CHECK(again == other);
 	// The page sound plays on its own player, ends, and the music goes on.
 	const auto player = [&](std::uint16_t s) {
@@ -54,15 +90,17 @@ void playersRom() {
 		}
 		return false;
 	};
-	PT_CHECK(a->hear({std::nullopt, {apps::kPageSound}}) && player(apps::kPageSound) && player(music));
+	PT_CHECK(a->hear({std::nullopt, 0, std::nullopt, {apps::kPageSound}}) && player(apps::kPageSound) && player(music));
 	PT_CHECK(a->render(first) && !player(apps::kPageSound) && player(music) && a->music() == music);
 	PT_CHECK(b->render(other) && first != other);  // the sound was heard
-	PT_CHECK(!a->hear({std::uint16_t{0xFFF0}, {}}));  // no such sequence
+	PT_CHECK(!a->hear({std::uint16_t{0xFFF0}, 0, std::nullopt, {}}));  // no such sequence
+	music2(tree, music, (*zones)[412][0]);
 }
 
 }  // namespace
 
 int main() {
+	classes();
 	playersRom();
 	return test::finish("game_audio_test");
 }

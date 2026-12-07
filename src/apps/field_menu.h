@@ -100,6 +100,10 @@ struct BoardArt {
 // The fade's colour at `level` sixteenths, to mix over the whole screen.
 [[nodiscard]] render::Picture fadePicture(bool white, std::uint8_t level);
 
+// The menus' sounds (play-audio.md, Menus): the field menu opening, its cursor moving, and an entry chosen or the
+// party screen's cursor moving or going back.
+inline constexpr std::uint16_t kOpenSound = 1533, kCursorSound = 1504, kChoiceSound = 1500;
+
 // The menus over play's field (field-menus.md, In play): the YES/NO menu while the scripts wait for its answer, and the
 // signboard in the message box's place while one is built and a message is shown, and a script's fade over all of
 // it. Reads the scripts; never changes
@@ -122,6 +126,8 @@ public:
 	// then waiting. Pokémon opens the party screen; entries other than Exit say they are not there yet.
 	bool step(const Game &game, const input::Actions &pressed);
 	[[nodiscard]] const std::optional<FieldMenu> &menu() const { return open_; }
+	// The sounds the last step asked for (play-audio.md, Menus): the menu opening, its cursor moving, an entry chosen.
+	[[nodiscard]] const std::vector<std::uint16_t> &sounds() const { return sounds_; }
 	// The party screen's cursor while it is open: a member, or the member count for CANCEL.
 	[[nodiscard]] std::optional<std::uint8_t> party() const { return partyCursor_; }
 	void pictureEnded();
@@ -148,6 +154,7 @@ private:
 	std::vector<formats::Message> entries_;  // bank 367
 	std::vector<std::uint16_t> playerName_;
 	std::optional<FieldMenu> open_;
+	std::vector<std::uint16_t> sounds_;
 	FieldEntry last_ = FieldEntry::Pokemon;  // the entry chosen last, where the cursor starts
 	std::optional<FieldMenu> menuDrawn_;
 	PartyArt partyArt_;

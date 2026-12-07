@@ -224,8 +224,11 @@ void drawnInPlay(const rom::Image &image) {
 	using input::Action;
 	PT_CHECK(!withName->step(**game, {}) && !withName->menu());
 	PT_CHECK(withName->step(**game, press(Action::Menu)) && withName->menu() && withName->menu()->cursor == 0);
+	using Sounds = std::vector<std::uint16_t>;
+	PT_CHECK(withName->sounds() == Sounds{apps::kOpenSound});
 	PT_CHECK(withName->menu()->entries.size() == 6);  // the party's first member: Pokémon is shown
 	PT_CHECK(withName->step(**game, press(Action::Down)) && withName->menu()->cursor == 1);
+	PT_CHECK(withName->sounds() == Sounds{apps::kCursorSound});
 	auto shown = withName->overlays(*renderer, {}, {});
 	PT_CHECK(shown && shown->size() == 1 && (*shown)[0].at == (std::array<float, 2>{152, 0}) &&
 			 (*shown)[0].size == (std::array<float, 2>{104, 160}));
@@ -260,6 +263,7 @@ void drawnInPlay(const rom::Image &image) {
 	// Pokémon opens the party screen over the whole screen, the first member chosen; CANCEL goes back to the menu.
 	PT_CHECK(withName->step(**game, press(Action::Up)) && withName->menu()->cursor == 0);
 	PT_CHECK(withName->step(**game, press(Action::Confirm)) && withName->party() == 0 && !withName->menu()->notice);
+	PT_CHECK(withName->sounds() == Sounds{apps::kChoiceSound});
 	shown = withName->overlays(*renderer, {}, {});
 	PT_CHECK(shown && shown->size() == 1 && (*shown)[0].size == (std::array<float, 2>{256, 192}));
 	auto partyArt = apps::readPartyArt(tree);
@@ -304,10 +308,11 @@ void drawnInPlay(const rom::Image &image) {
 		PT_CHECK(apart > 0);
 	}
 	PT_CHECK(withName->step(**game, press(Action::Down)) && withName->party() == 1);  // CANCEL, after the one member
+	PT_CHECK(withName->sounds() == Sounds{apps::kChoiceSound});
 	PT_CHECK(withName->step(**game, press(Action::Confirm)) && !withName->party() && withName->menu());
 	PT_CHECK(withName->step(**game, press(Action::Confirm)) && withName->party() == 0);
 	PT_CHECK(withName->step(**game, press(Action::Cancel)) && !withName->party() && withName->menu());
-	PT_CHECK(withName->step(**game, press(Action::Cancel)) && !withName->menu());
+	PT_CHECK(withName->step(**game, press(Action::Cancel)) && !withName->menu() && withName->sounds().empty());
 	withName->forget();
 }
 

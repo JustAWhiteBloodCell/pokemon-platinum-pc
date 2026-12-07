@@ -12,27 +12,53 @@
 #include "audio/player.h"
 #include "formats/sound.h"
 #include "fs/tree.h"
+#include "sim/battle.h"
 
 // The audio of play (docs/design/play-audio.md): what the simulation's state asks to be heard, played through
 // src/audio's player. It reads the state, as drawing does; the simulation never waits on it.
 namespace pt::apps {
 
-// What one simulation step asks to be heard.
+// What one step asks to be heard.
 struct AudioCue {
-	std::optional<std::uint16_t> music;  // the sequence the field or the battle plays now; none: what plays goes on
-	std::vector<std::uint16_t> sounds;   // sequences started this step, in order
+	std::optional<std::uint16_t> music;   // the field's music now; none: what plays goes on
+	std::uint16_t fade = 0;               // frames the field's music before fades out over, when `music` is new
+	std::optional<std::uint16_t> battle;  // the battle's music or its victory; while set the field's music is held
+	std::vector<std::uint16_t> sounds;    // sequences started this step, in order
 	bool operator==(const AudioCue &) const = default;
 };
 
-// Each zone's music by day and by night (the zone table's +0x0A), by zone number.
+// Sequences of the sound archive (play-audio.md).
+inline constexpr std::uint16_t kWildBattleMusic = 1116, kWildVictory = 1127, kBumpSound = 1537;
+// A trainer class's battle music and victory, by the explainer's reading of the game's class tables (`likely`).
+[[nodiscard]] std::uint16_t trainerBattleMusic(std::uint8_t trainerClass);
+[[nodiscard]] std::uint16_t trainerVictory(std::uint8_t trainerClass);
+// Frames the field's music fades out over before the next zone's: crossing a border, or through a warp.
+inline constexpr std::uint16_t kBorderFade = 60, kWarpFade = 40;
+
+// Each zone's music by day and by night (the zone table's +0x0A and +0x0C), by zone number.
 [[nodiscard]] rom::Result<std::vector<std::array<std::uint16_t, 2>>> zoneMusic(const fs::Tree &tree);
 
-// The cue of the game's last step: its zone's day music, and the sounds the step asked for.
-[[nodiscard]] AudioCue cueOf(const Game &game, std::span<const std::array<std::uint16_t, 2>> zones);
+// Makes each step's cue from the game, remembering what the step before showed.
+class AudioCues {
+public:
+	// `data` (the trainers' classes) outlives this.
+	AudioCues(std::vector<std::array<std::uint16_t, 2>> zones, const sim::battle::Data *data)
+		: zones_(std::move(zones)), data_(data) {}
+	// The cue after a step of the game. `stepped` says whether the game itself stepped, so its heard sounds are this
+	// step's; `more` are other sounds of the step (the menus').
+	[[nodiscard]] AudioCue next(const Game &game, bool stepped, std::span<const std::uint16_t> more = {});
 
-// The players of the sound archive, mixed. A sequence starts on the player its record names, in place of what that
-// player plays; music that is already playing goes on. Deterministic: the same cues and render calls give the same
-// samples.
+private:
+	std::vector<std::array<std::uint16_t, 2>> zones_;
+	const sim::battle::Data *data_;
+	std::optional<std::uint16_t> zone_;
+	std::int32_t x_ = 0, z_ = 0;
+	sim::Motion motion_ = sim::Motion::Stand;
+};
+
+// The players of the sound archive, mixed. The field's music and the battle's have a player each; any other sequence
+// starts on the player its record names, in place of what that player plays. Music asked again while it plays goes
+// on. Deterministic: the same cues and render calls give the same samples.
 class GameAudio {
 public:
 	// The archive's bytes are views into the tree's image, which must outlive this.
@@ -42,22 +68,27 @@ public:
 	[[nodiscard]] rom::Result<void> hear(const AudioCue &cue);
 	// The next samples of every player, added (left, right, left, ...).
 	[[nodiscard]] rom::Result<void> render(std::span<std::int16_t> stereo);
-	// The sequence a player plays, if any.
+	// The sequence a player plays, if any; the field's music is reported on its record's player, held or not.
 	[[nodiscard]] std::optional<std::uint16_t> playing(std::uint8_t player) const;
 	[[nodiscard]] std::optional<std::uint16_t> music() const { return music_; }
+	[[nodiscard]] std::optional<std::uint16_t> battle() const { return battle_ ? std::optional(battle_->sequence) : std::nullopt; }
 
 private:
 	struct Voice {
 		std::uint16_t sequence = 0;
-		std::unique_ptr<audio::Player> player;
+		std::uint8_t player = 0;
+		std::unique_ptr<audio::Player> sound;
 	};
 	explicit GameAudio(formats::sound::Archive archive) : archive_(std::move(archive)) {}
-	rom::Result<void> start(std::uint16_t sequence);
+	rom::Result<std::unique_ptr<Voice>> voice(std::uint16_t sequence);
+	rom::Result<void> add(Voice &voice, std::span<std::int32_t> sum, double gain);
 
 	formats::sound::Archive archive_;
 	std::map<std::uint16_t, std::unique_ptr<const audio::LoadedSong>> songs_;  // by sequence, read once
-	std::map<std::uint8_t, Voice> voices_;  // by player
-	std::optional<std::uint16_t> music_;
+	std::unique_ptr<Voice> field_, battle_;
+	std::map<std::uint8_t, std::unique_ptr<Voice>> sounds_;  // by player
+	std::optional<std::uint16_t> music_;    // the field's music asked for last
+	std::uint64_t fadeLeft_ = 0, fadeTotal_ = 0;  // in samples, while the field's music fades out
 	std::vector<std::int16_t> scratch_;
 };
 

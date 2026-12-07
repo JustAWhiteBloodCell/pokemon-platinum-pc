@@ -31,8 +31,8 @@ picture, the cursor on YES and then, after Down, on NO, equals the game's (2,636
 X opens it in the field (`apps::fieldMenuPicture`, `apps::FieldMenus::step`). Its words are bank 367's entries: 0
 POKéDEX, 1 POKéMON, 2 BAG, 3 the player's name (buffer 0), 4 SAVE, 5 OPTIONS, 6 EXIT, 7 CHAT, 8 RETIRE; the game lists
 those it shows in the order 8, 7, 0, 1, 2, 3, 4, 5, 6, hiding 7 and 8 in normal play, and the cursor goes round from one
-end to the other; B and X close it, and it opens on the entry chosen last, and which sound it plays is open (0x5FD,
-`likely`, not run). The window is 11 x 3n tiles for n entries at tile (20, 1), so its picture 104 x (24n + 16) at (152, 0); each
+end to the other; B and X close it, and it opens on the entry chosen last, with sound 1533 (0x5FD; its sounds are in
+[play-audio.md](play-audio.md), Menus). The window is 11 x 3n tiles for n entries at tile (20, 1), so its picture 104 x (24n + 16) at (152, 0); each
 entry's words at the window's (28, 4 + 24 x row). Its frame is `graphic/pl_winframe.narc` member 1's nine tiles, not
 member 0's, in member 24's colours (BG palette 11), and its window's colours are `graphic/pl_font.narc` member 7's (BG
 palette 12): both read in palette RAM with the menu open and found in the ROM by their bytes (`apps::MenuStyle::List`).
@@ -165,6 +165,6 @@ sequences and that a whole black fade over Route 201, the board and the YES/NO m
 
 ## Not done
 
-No sound for the YES/NO menu or the field menu: play plays none (O50). Eggs' and forms' icons, the status and
+No sound for the YES/NO menu (O50). Eggs' and forms' icons, the status and
 held-item sprites and the party screen's member menu, the bag, the trainer card, saving and the options are not done
 (O49). A fade is not drawn over the battle or the party screen, and a script stopped by an error after a fade out leaves the screen at the colour (O52).

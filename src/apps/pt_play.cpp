@@ -445,7 +445,7 @@ int main(int argc, char **argv) {
 	// Audio runs at 1x on the device's clock whatever the speed: it reads the cues the steps leave and never holds a
 	// step (play-audio.md, Speed).
 	std::optional<apps::GameAudio> audio;
-	std::vector<std::array<std::uint16_t, 2>> zoneTunes;
+	std::optional<apps::AudioCues> cues;
 	SDL_AudioStream *audioOut = nullptr;
 	std::string audioError;
 	if (!mute) {
@@ -459,7 +459,7 @@ int main(int argc, char **argv) {
 			std::fprintf(stderr, "pt_play: no audio device: %s\n", SDL_GetError());
 		} else {
 			audio = std::move(*made);
-			zoneTunes = std::move(*tunes);
+			cues.emplace(std::move(*tunes), &battle->data());
 			SDL_ResumeAudioStreamDevice(audioOut);
 		}
 	}
@@ -540,6 +540,7 @@ int main(int argc, char **argv) {
 		const sim::FieldInput input = input::fieldInput(controls.held());
 		input::Actions battlePressed = pressed;  // the menu takes a press once, on the picture's first step
 		for (std::uint64_t i = 0; i < due && running; ++i) {
+			bool fieldStepped = false, menuStepped = false;
 			if (battle->active(**game)) {
 				// The battle has the frame: the field waits (pc.md R2, R3).
 				confirm = false;
@@ -549,12 +550,17 @@ int main(int argc, char **argv) {
 			} else if (menus->step(**game, std::exchange(battlePressed, {}))) {
 				// The field menu has the frame: the field waits.
 				confirm = false;
+				menuStepped = true;
 			} else if (auto stepped = (*game)->step(touring ? tour.next((*game)->state()) : input, std::exchange(confirm, false)); !stepped) {
 				std::fprintf(stderr, "pt_play: the rules failed; fix them and save: %s\n", stepped.error().message.c_str());
 				broken = true;
 				break;
-			} else if (audio) {
-				if (auto heard = audio->hear(apps::cueOf(**game, zoneTunes)); !heard) {
+			} else {
+				fieldStepped = true;
+			}
+			if (audio) {
+				const auto more = menuStepped ? std::span<const std::uint16_t>(menus->sounds()) : std::span<const std::uint16_t>();
+				if (auto heard = audio->hear(cues->next(**game, fieldStepped, more)); !heard) {
 					audioFailed(heard.error());
 				}
 			}

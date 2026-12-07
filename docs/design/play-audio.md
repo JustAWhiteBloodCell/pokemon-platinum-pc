@@ -6,28 +6,44 @@
 
 ## Cues
 
-After each step of the field, `apps::cueOf` reads the game:
+After each step, `apps::AudioCues::next` reads the game and what it showed the step before:
 
-- the music: the day music word of the zone's record in the zone table (+0x0A), while no battle is on;
-- the sounds the step asked for (`Game::heard`): the scripts' command 73 and the message box's page sound.
+- the field's music: the day music word of the zone's record in the zone table (+0x0A); when it differs from the
+  zone before's, the old music fades out first, over 40 frames after a warp (the player moved more than a tile) and
+  60 after a walk across a border;
+- the battle's music while a battle is on: a wild battle's 1116; a trainer battle's by the trainer's class
+  (`apps::trainerBattleMusic`); once the enemy has fainted, the victory: 1127 for a wild battle, by class for a
+  trainer (`apps::trainerVictory`);
+- the sounds of the step: those the game asked for (`Game::heard`: the scripts' command 73, the page sound), 1537 when
+  the player starts to bump into something, and the menus' (`FieldMenus::sounds`).
 
-`apps::GameAudio::hear` takes the cue. A sequence starts on the sound player its archive record names (the INFO
-record's player byte), in place of what that player plays; music asked again while it plays goes on. Each sequence is
-read once and kept. A sequence that cannot be read or played is reported once by `pt_play` and play goes on.
+`apps::GameAudio::hear` takes the cue. The field's music and the battle's have a voice each; while the battle's plays,
+the field's is held where it is and goes on after the battle. Any other sequence starts on the sound player its
+archive record names (the INFO record's player byte), in place of what that player plays. Music asked again while it
+plays goes on. Each sequence is read once and kept. A sequence that cannot be read or played is reported once by
+`pt_play` and play goes on.
 
-## Field music
+## What the game plays
 
-`tools/harness/audio_zone.py` reads the zone the game is in and finds which sequences' files are in main RAM, the
-sequence player playing from there. On Route 201 (zone 342) sequence 1021 is loaded, the record's +0x0A word, and the
-+0x0C word (1050) is not; in the player's house (zones 412 and 415) 1004, the +0x0A word, and not 1033. So +0x0A is
-the music of the zone by day (`likely`: the file being loaded shows it is read, not that it plays; not changed in
-memory to see the music change). +0x0C is taken as the night's (`guess`); the engine's clock stays at noon, so only
-the day's plays. In a Pokémon Center (zone 420) right after a white-out the game still has 1021 loaded, not the
-record's 1085: when the game changes the music is not known.
+`tools/harness/audio_play.py` logs the game's sequence players frame by frame: 16 of 0x44 bytes from 0x021CAF90,
+word +0x00 bit 0 set while one plays, +0x0C its sequence number (`confirmed`: the numbers match the sounds started in
+each run below, and the field's music matches the zone's record).
 
-Not done: how the game moves from one zone's music to the next (a fade, a cut, or going on where two zones share it),
-battle music and the victory jingles, cries, the menus' sounds, the night. Until then the music cuts to the new zone's
-at once, and battles keep the field's music.
+- Field music: on Route 201 (zone 342) 1021 plays, the record's +0x0A word; in the player's house (412, 415) 1004
+  is loaded (`tools/harness/audio_zone.py`), the +0x0A word, not the +0x0C one. `likely`: writing another sequence
+  into zone 334's record before walking into it changed nothing, so what the border walk reads is not proven. The
+  +0x0C word as the night's music (20:00 to 3:59), the fades of 60 and 40 frames, and what plays after a battle are
+  the explainer's reading, not run (`likely`; `guess` for after a battle); the engine's clock stays at noon.
+- Battles: stepping into Route 201's grass starts 1116 while 1021 stays in its player (held); the first trainer
+  battle's states play 1124, which the class table gives the rival's class. The other classes' music and every
+  victory are the explainer's reading of the game's tables (`likely`, not run).
+- Field: walking into a wall plays 1537, again every 33 or 34 frames while the player keeps pushing (the engine plays
+  it when a bump starts).
+- Menus: X opens the field menu with 1533; moving its cursor plays 1504; choosing an entry (Exit too) plays 1500; in
+  the party screen, moving the cursor and going back play 1500; B closing the field menu plays none.
+
+Not done: jingles holding the music (78, 79), cries, the YES/NO menu's sound, bumps repeating while the player
+pushes, special battles' music (legendary Pokémon), surfing and cycling music, the scripts' own music commands.
 
 ## Speed
 
@@ -40,6 +56,8 @@ mean rendering ten times as many samples a second. Not a setting yet.
 
 ## Tests
 
-`tests/game_audio_test.cpp`, with `PT_ROM`: the zones' music read; Route 201's music renders sound; asking for it
-again gives the same samples as never asking again; the page sound plays on its own player (4, the music's is 1),
-ends, and the music goes on; an unknown sequence is an error. Not heard by a person in this change.
+`tests/game_audio_test.cpp`: the classes' music and victories; with `PT_ROM`, the zones' music read; Route 201's
+music renders sound; asking for it again gives the same samples as never asking again; the page sound plays on its
+own player (4, the music's is 1), ends, and the music goes on; a border's fade keeps the old music for half a second
+and then plays the new; a battle holds the field's music, which then goes on as if there had been no battle; an
+unknown sequence is an error. `field_menu_test` checks the menus' sounds. Not heard by a person.
