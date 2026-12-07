@@ -51,7 +51,7 @@ Bits 7-10 of the word at 0x08 are the item's bag pocket, numbered as the bag's t
 - the Potion (17) reads 1 and the Poké Ball (4) reads 2. `tests/wild_test.cpp` checks these two on the ROM.
 
 123 with one item of each pocket (68, 17, 1, 328, 149, 137, 55, 428) put it in the pocket this rule names
-(`confirmed` for those eight, in the same run as the sorting below).
+(`confirmed` for those eight, by the same check as the sorting below).
 
 ## The bag's rules
 
@@ -68,7 +68,7 @@ and 126 (has) in the house state: it sets the bag at block 0 + 0x630, and reads 
 - 126 says no for an item the bag does not hold, even for a count of 0.
 - 124 closes up an emptied slot, and the later slots keep their order.
 - After 123, the TMs' and the berries' pockets are sorted by item, and the other six keep the new item at the end.
-  Run once per pocket through script_bag.py's `asked`: a lower item given beside one 2 higher.
+  script_bag.py's check "123 sorts pockets 3 and 4 only" gives a lower item beside one 2 higher in each pocket.
 - 123 and 124 change nothing when they refuse, and neither waits.
 
 Ours keeps a pocket's full slots in order, without empty ones, so a gap that a save holds is closed when it is read.
