@@ -25,7 +25,7 @@ namespace cmd = formats::command;
 constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 18, setFlag = 30, clearFlag = 31, testFlag = 32,
 						setFlagAt = 35, testFlagAt = 37, add = 38, subtract = 39, setNumber = 40, copy = 41,
 						setValue = 42, showMessage = 44, waitPress = 49, waitKey = 48, closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, waitFade = 189, countDown = 3,
-						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, removePerson = 101, setMovement = 109, openStarters = 180, takeStarter = 181, restartField = 161, blankScreens = 337, bufferOtherName = 207, readStarter = 222, rivalBattle = 293, givePokemon = 150, bufferRivalStarter = 220, pauseMovement = 98, resumeMovement = 99, playMusic = 80, partyMemberSpecies = 408, bufferNumber = 213, makeStandIn = 776, dropStandIn = 777, setUpList = 68, partyCount = 375, memberWithMove = 154, bufferMemberName = 214, cutIn = 197, startBreak = 670, giveWatch = 305, hasWatch = 306, addWatchApp = 307, hasWatchApp = 308, addListOption = 70, showList = 71, regionalSeenCount = 286, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, setTemplateFacing = 393, randomBelow = 439, showMessageBy = 45, anyVirus = 281, clearFlag961 = 354, moveWarp = 394, playOnPlayer7 = 87, fadeMusic = 84, unfadeMusic = 85, resetSpecialSlot = 754, recordUsed = 302, checkHeaps = 787, restartMusic = 82, menuFromRight = 826, menuFromBottom = 827, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, setFlagNamed = 34, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, hatchedCount = 410,
+						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, removePerson = 101, setMovement = 109, openStarters = 180, takeStarter = 181, restartField = 161, blankScreens = 337, bufferOtherName = 207, readStarter = 222, rivalBattle = 293, givePokemon = 150, bufferRivalStarter = 220, pauseMovement = 98, resumeMovement = 99, playMusic = 80, partyMemberSpecies = 408, bufferNumber = 213, makeStandIn = 776, dropStandIn = 777, setUpList = 68, partyCount = 375, memberWithMove = 154, bufferMemberName = 214, cutIn = 197, startBreak = 670, strengthFlag = 463, flashFlag = 464, defogFlag = 465, readFlag961 = 352, setFlag961 = 353, giveWatch = 305, hasWatch = 306, addWatchApp = 307, hasWatchApp = 308, addListOption = 70, showList = 71, regionalSeenCount = 286, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, setTemplateFacing = 393, randomBelow = 439, showMessageBy = 45, anyVirus = 281, clearFlag961 = 354, moveWarp = 394, playOnPlayer7 = 87, fadeMusic = 84, unfadeMusic = 85, resetSpecialSlot = 754, recordUsed = 302, checkHeaps = 787, restartMusic = 82, menuFromRight = 826, menuFromBottom = 827, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, setFlagNamed = 34, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, hatchedCount = 410,
 						zoneNumber = 513, healMachine = 571, playCry = 76, holdPeople = 96, releasePeople = 97, facePlayer = 104,
 						bufferPlayerName = 205, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, getGender = 333, getStartedIndex = 228,
 						callScript = 20, endCalled = 21, getMovement = 685,
@@ -2576,6 +2576,27 @@ void soundWaits() {
 			return script::start(t, one(g), {0, 0, 0}) && !script::step(t, commands, one(g), i2);
 		};
 		PT_CHECK(fails(bufferMemberName, true) && fails(cutIn, true) && fails(memberWithMove, false) && !fails(memberWithMove, true));
+	}
+	// 463-465 set, clear or read one flag each by a mode byte; 352 reads flag 0x961 and 353 sets it
+	// (tools/harness/script_moveflags.py).
+	{
+		Builder b(1);
+		b.entry(0);
+		b.op(strengthFlag).u8(1).op(flashFlag).u8(1).op(flashFlag).u8(0).op(defogFlag).u8(1);
+		b.op(strengthFlag).u8(2).u16(0x8000).op(flashFlag).u8(2).u16(0x8001).op(defogFlag).u8(2).u16(0x8002);
+		b.op(readFlag961).u16(0x8003).op(setFlag961).op(readFlag961).u16(0x8004).op(cmd::end);
+		const Blob f = b.done();
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(f), {0, 0, 0}) && script::step(s, commands, one(f), input) && s.contexts.empty());
+		PT_CHECK(*script::flag(s, 0x962) && !*script::flag(s, 0x97A) && *script::flag(s, 0x97B) && *script::flag(s, 0x961));
+		PT_CHECK(*script::variable(s, 0x8000) == 1 && *script::variable(s, 0x8001) == 0 && *script::variable(s, 0x8002) == 1);
+		PT_CHECK(*script::variable(s, 0x8003) == 0 && *script::variable(s, 0x8004) == 1);
+		Builder e(1);
+		e.entry(0);
+		e.op(strengthFlag).u8(3).op(cmd::end);
+		const Blob g = e.done();
+		script::ScriptState t;
+		PT_CHECK(script::start(t, one(g), {0, 0, 0}) && !script::step(t, commands, one(g), input));
 	}
 	// 670 sets its variable to 0, goes on the next frame, and sets it to 1 92 frames after it
 	// (tools/harness/script_break.py).

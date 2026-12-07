@@ -21,7 +21,7 @@ inline constexpr std::uint16_t playCry = 76;
 inline constexpr std::uint16_t waitPress = 49;
 inline constexpr std::uint16_t waitKey = 48;
 inline constexpr std::uint16_t closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, countDown = 3, changePlayer = 203, applyPlayer = 204,
-						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, removePerson = 101, setMovement = 109, openStarters = 180, takeStarter = 181, restartField = 161, blankScreens = 337, bufferOtherName = 207, readStarter = 222, rivalBattle = 293, givePokemon = 150, bufferRivalStarter = 220, pauseMovement = 98, resumeMovement = 99, playMusic = 80, partyMemberSpecies = 408, bufferNumber = 213, makeStandIn = 776, dropStandIn = 777, setUpList = 68, partyCount = 375, memberWithMove = 154, bufferMemberName = 214, cutIn = 197, startBreak = 670, giveWatch = 305, hasWatch = 306, addWatchApp = 307, hasWatchApp = 308, addListOption = 70, showList = 71, regionalSeenCount = 286, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, setTemplateFacing = 393, randomBelow = 439, showMessageBy = 45, anyVirus = 281, clearFlag961 = 354, moveWarp = 394, playOnPlayer7 = 87, fadeMusic = 84, unfadeMusic = 85, resetSpecialSlot = 754, recordUsed = 302, checkHeaps = 787, restartMusic = 82, menuFromRight = 826, menuFromBottom = 827, saveStatus = 300, section7Mark = 557, setUpDoor = 360, freeDoor = 362, openDoor = 363, closeDoor = 364, waitDoor = 361, readShoes = 345, giveShoes = 346, setVolume = 643, writeSave = 301, showClock = 397, hideClock = 398, giveReply = 399, pause = 400, wearSavingLook = 600, dropSavingLook = 601, showSaveInfo = 705, hideSaveInfo = 706, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
+						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, removePerson = 101, setMovement = 109, openStarters = 180, takeStarter = 181, restartField = 161, blankScreens = 337, bufferOtherName = 207, readStarter = 222, rivalBattle = 293, givePokemon = 150, bufferRivalStarter = 220, pauseMovement = 98, resumeMovement = 99, playMusic = 80, partyMemberSpecies = 408, bufferNumber = 213, makeStandIn = 776, dropStandIn = 777, setUpList = 68, partyCount = 375, memberWithMove = 154, bufferMemberName = 214, cutIn = 197, startBreak = 670, strengthFlag = 463, flashFlag = 464, defogFlag = 465, readFlag961 = 352, setFlag961 = 353, giveWatch = 305, hasWatch = 306, addWatchApp = 307, hasWatchApp = 308, addListOption = 70, showList = 71, regionalSeenCount = 286, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, setTemplateFacing = 393, randomBelow = 439, showMessageBy = 45, anyVirus = 281, clearFlag961 = 354, moveWarp = 394, playOnPlayer7 = 87, fadeMusic = 84, unfadeMusic = 85, resetSpecialSlot = 754, recordUsed = 302, checkHeaps = 787, restartMusic = 82, menuFromRight = 826, menuFromBottom = 827, saveStatus = 300, section7Mark = 557, setUpDoor = 360, freeDoor = 362, openDoor = 363, closeDoor = 364, waitDoor = 361, readShoes = 345, giveShoes = 346, setVolume = 643, writeSave = 301, showClock = 397, hideClock = 398, giveReply = 399, pause = 400, wearSavingLook = 600, dropSavingLook = 601, showSaveInfo = 705, hideSaveInfo = 706, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
 						waitFade = 189;
 inline constexpr std::uint16_t holdPeople = 96;
 inline constexpr std::uint16_t releasePeople = 97;
@@ -1647,6 +1647,48 @@ Commands Commands::engine() {
 		}
 		return std::uint16_t{*m.input().infected};
 	}));
+	// 352 and 353 (game-scripts.md, Commands 352, 353, 463, 464 and 465).
+	c.set(id::readFlag961, [](Machine &m) -> Result<Flow> {
+		auto target = m.u16();
+		if (!target) {
+			return std::unexpected(target.error());
+		}
+		auto on = flag(m.state(), 0x961);
+		if (!on) {
+			return std::unexpected(on.error());
+		}
+		auto set = setVariable(m.state(), *target, *on ? 1 : 0);
+		return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+	});
+	c.set(id::setFlag961, [](Machine &m) -> Result<Flow> {
+		auto set = setFlag(m.state(), 0x961, true);
+		return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+	});
+	// 463-465: a mode byte (0 clear, 1 set, 2 read into the variable after it) on one flag each.
+	for (const auto &[command, number] : {std::pair{id::strengthFlag, std::uint16_t{0x962}},
+										  std::pair{id::flashFlag, std::uint16_t{0x97A}},
+										  std::pair{id::defogFlag, std::uint16_t{0x97B}}}) {
+		c.set(command, [command, number](Machine &m) -> Result<Flow> {
+			auto mode = m.u8();
+			if (!mode) {
+				return std::unexpected(mode.error());
+			}
+			if (*mode < 2) {
+				auto set = setFlag(m.state(), number, *mode == 1);
+				return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+			}
+			if (*mode > 2) {
+				return fail(std::format("{} has mode {}, past the 3 known", command, *mode));
+			}
+			auto target = m.u16();
+			auto on = flag(m.state(), number);
+			if (!target || !on) {
+				return std::unexpected(!target ? target.error() : on.error());
+			}
+			auto set = setVariable(m.state(), *target, *on ? 1 : 0);
+			return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+		});
+	}
 	c.set(id::clearFlag961, [](Machine &m) -> Result<Flow> {
 		if (auto set = setOff(m, 0x961); !set) {
 			return std::unexpected(set.error());
