@@ -21,7 +21,7 @@ inline constexpr std::uint16_t playCry = 76;
 inline constexpr std::uint16_t waitPress = 49;
 inline constexpr std::uint16_t waitKey = 48;
 inline constexpr std::uint16_t closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, countDown = 3, changePlayer = 203, applyPlayer = 204,
-						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, removePerson = 101, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, setTemplateFacing = 393, randomBelow = 439, showMessageBy = 45, anyVirus = 281, clearFlag961 = 354, moveWarp = 394, playOnPlayer7 = 87, fadeMusic = 84, unfadeMusic = 85, resetSpecialSlot = 754, recordUsed = 302, checkHeaps = 787, restartMusic = 82, menuFromRight = 826, menuFromBottom = 827, saveStatus = 300, section7Mark = 557, animateProp = 360, readShoes = 345, giveShoes = 346, setVolume = 643, writeSave = 301, showClock = 397, hideClock = 398, giveReply = 399, pause = 400, wearSavingLook = 600, dropSavingLook = 601, showSaveInfo = 705, hideSaveInfo = 706, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
+						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, removePerson = 101, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, setTemplateFacing = 393, randomBelow = 439, showMessageBy = 45, anyVirus = 281, clearFlag961 = 354, moveWarp = 394, playOnPlayer7 = 87, fadeMusic = 84, unfadeMusic = 85, resetSpecialSlot = 754, recordUsed = 302, checkHeaps = 787, restartMusic = 82, menuFromRight = 826, menuFromBottom = 827, saveStatus = 300, section7Mark = 557, setUpDoor = 360, freeDoor = 362, openDoor = 363, closeDoor = 364, waitDoor = 361, readShoes = 345, giveShoes = 346, setVolume = 643, writeSave = 301, showClock = 397, hideClock = 398, giveReply = 399, pause = 400, wearSavingLook = 600, dropSavingLook = 601, showSaveInfo = 705, hideSaveInfo = 706, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
 						waitFade = 189;
 inline constexpr std::uint16_t holdPeople = 96;
 inline constexpr std::uint16_t releasePeople = 97;
@@ -1562,9 +1562,8 @@ Commands Commands::engine() {
 			SequenceVolume{v[0], static_cast<std::uint8_t>(std::min<std::uint16_t>(v[1], maxSequenceVolume))};
 		return Flow::Continue;
 	});
-	// 360 (game-scripts.md, Command 360): block x and z as they are, the tiles in the block as values, then the
-	// animation; the field finds the prop.
-	c.set(id::animateProp, [](Machine &m) -> Result<Flow> {
+	// 360-364 (game-scripts.md, Commands 360-364): doors by their tag.
+	c.set(id::setUpDoor, [](Machine &m) -> Result<Flow> {
 		std::array<std::uint16_t, 4> v{};
 		for (std::size_t i = 0; i < v.size(); ++i) {
 			auto got = m.u16();
@@ -1576,17 +1575,85 @@ Commands Commands::engine() {
 			}
 			v[i] = *got;
 		}
-		auto animation = m.u8();
-		if (!animation) {
-			return std::unexpected(animation.error());
+		auto tag = m.u8();
+		if (!tag) {
+			return std::unexpected(tag.error());
 		}
 		constexpr std::uint32_t blockTiles = 32;
 		const std::uint32_t x = v[0] * blockTiles + v[2], z = v[1] * blockTiles + v[3];
 		if (x > 0xFFFF || z > 0xFFFF) {
 			return fail(std::format("360: tile ({}, {}) is past the map's reach", x, z));
 		}
-		m.state().propAnimations.push_back(
-			PropAnimation{static_cast<std::uint16_t>(x), static_cast<std::uint16_t>(z), *animation});
+		if (*tag == 0 || m.state().doors.size() >= mostDoors) {
+			return fail(std::format("360: tag {} with {} doors set up", *tag, m.state().doors.size()));
+		}
+		if (!m.input().doorAt) {
+			return fail("360 looks for a door, and no field is given here");
+		}
+		const auto model = m.input().doorAt(static_cast<std::uint16_t>(x), static_cast<std::uint16_t>(z));
+		if (model) {
+			m.state().doors.push_back(Door{*tag, static_cast<std::uint16_t>(x), static_cast<std::uint16_t>(z), *model,
+										   doorStill, 0});
+		}
+		return Flow::Continue;
+	});
+	const auto tagged = [](Machine &m, std::uint16_t command) -> Result<Door *> {
+		auto tag = m.u8();
+		if (!tag) {
+			return std::unexpected(tag.error());
+		}
+		const auto found = std::ranges::find(m.state().doors, *tag, &Door::tag);
+		if (found == m.state().doors.end()) {
+			return fail(std::format("{}: no door has tag {}", command, *tag));
+		}
+		return &*found;
+	};
+	// The door sounds by the door's model (the explainer's reading; Twinleaf's house door is of the last kind).
+	const auto doorSound = [](std::uint16_t model, std::uint8_t animation) -> std::optional<std::uint16_t> {
+		constexpr std::array<std::uint16_t, 6> heavy{70, 75, 298, 427, 456, 484};
+		constexpr std::uint16_t sliding = 442;
+		const bool isHeavy = std::ranges::contains(heavy, model);
+		if (animation == 0) {
+			return isHeavy ? 1544 : model == sliding ? 1492 : 1541;
+		}
+		if (isHeavy || model == sliding) {
+			return std::nullopt;
+		}
+		return 1543;
+	};
+	const auto animate = [tagged, doorSound](std::uint16_t command, std::uint8_t animation) {
+		return [=](Machine &m) -> Result<Flow> {
+			auto door = tagged(m, command);
+			if (!door) {
+				return std::unexpected(door.error());
+			}
+			(*door)->animation = animation;
+			(*door)->elapsed = 0;
+			if (const auto sound = doorSound((*door)->model, animation)) {
+				if (auto asked = askSound(m, *sound); !asked) {
+					return std::unexpected(asked.error());
+				}
+			}
+			return Flow::Continue;
+		};
+	};
+	c.set(id::openDoor, animate(363, 0));
+	c.set(id::closeDoor, animate(364, 1));
+	c.set(id::waitDoor, [tagged](Machine &m) -> Result<Flow> {
+		auto door = tagged(m, 361);
+		if (!door) {
+			return std::unexpected(door.error());
+		}
+		m.context().answer = (*door)->tag;
+		m.context().until = Until::Door;
+		return Flow::Yield;
+	});
+	c.set(id::freeDoor, [tagged](Machine &m) -> Result<Flow> {
+		auto door = tagged(m, 362);
+		if (!door) {
+			return std::unexpected(door.error());
+		}
+		m.state().doors.erase(m.state().doors.begin() + (*door - m.state().doors.data()));
 		return Flow::Continue;
 	});
 	// 557 (game-scripts.md, Command 557): mode 1 sets the marks, mode 2 reads section 7's; another mode writes

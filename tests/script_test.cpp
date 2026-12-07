@@ -1257,11 +1257,12 @@ void playersRom() {
 			// of zone 0, had no badge, and had an empty bag with room for anything, every item going in pocket 0;
 			// the clock showed Monday 1 January 2024, the zone's place was 0, the player faced down and
 			// everyone had ground, and none of 702's saved counts held, and the field generator was at 0, and the hour was 12;
-			// a save existed, and each save asked for ended at once, not written.
+			// a save existed, and each save asked for ended at once, not written; a door stood wherever 360 looked.
 			const script::Input every{true, true, true, [](std::uint16_t) { return std::optional<std::uint16_t>{}; },
 									  kindOf, 0, 0, lineOf, script::pad::a,
 									  std::array<std::uint16_t, 2>{0, 0}, 0, 0, 0, soundOf, cryOf, noItem, room, nobody, firstPocket,
-									  std::array<std::uint8_t, 4>{1, 1, 1, 24}, 0, 1, false, 0, 0, 12, 0, false, 0, 3};
+									  std::array<std::uint8_t, 4>{1, 1, 1, 24}, 0, 1, false, 0, 0, 12, 0, false, 0, 3,
+									  [](std::uint16_t, std::uint16_t) { return std::optional<std::uint16_t>{66}; }};
 			for (int frame = 0; frame < 64 && r && !s.contexts.empty(); ++frame) {
 				r = script::step(s, commands, files, every);
 				// No field here: every movement 94 gives ends at once.
@@ -2536,27 +2537,71 @@ void section7Marks() {
 	}
 }
 
-// 360 asks the field for a prop's animation at block x 32 + tile x, block z 32 + tile z, the tiles read as values,
-// and goes on in its step (game-scripts.md, Command 360).
-void propAnimations() {
+// 360 sets a door up by its tag where the field finds one; 363 and 364 open and close it with its model's sound, 361
+// waits doorFrames for the animation, 362 frees it; a tag no door has fails (tools/harness/script_door.py).
+void doors() {
 	const auto commands = script::Commands::engine();
-	constexpr std::uint16_t animateProp = 360, setNumber = 40;
+	constexpr std::uint16_t setUpDoor = 360, waitDoor = 361, freeDoor = 362, openDoor = 363, closeDoor = 364,
+							setNumber = 40;
+	script::Input in;
+	std::uint16_t model = 66;
+	in.doorAt = [&model](std::uint16_t x, std::uint16_t z) -> std::optional<std::uint16_t> {
+		if (x == 105 && z == 875) {
+			return model;
+		}
+		return std::nullopt;
+	};
+	const auto tag = [](Builder &f, std::uint16_t command) { f.op(command).u8(77); };
 	Builder f(1);
 	f.entry(0);
-	f.op(animateProp).u16(3).u16(27).u16(0x8004).u16(11).u8(77);
-	f.op(setNumber).u16(0x4000).u16(1).op(cmd::end);
+	f.op(setUpDoor).u16(3).u16(27).u16(0x8004).u16(11).u8(77);
+	tag(f, openDoor);
+	tag(f, waitDoor);
+	f.op(setNumber).u16(0x4000).u16(1);
+	tag(f, closeDoor);
+	tag(f, waitDoor);
+	tag(f, freeDoor);
+	f.op(setNumber).u16(0x4000).u16(2).op(cmd::end);
 	const Blob file = f.done();
-	script::ScriptState s;
-	PT_CHECK(script::setVariable(s, 0x8004, 9) && script::start(s, one(file), {0, 0, 0}));
-	PT_CHECK(script::step(s, commands, one(file), {}) && s.contexts.empty() && script::variable(s, 0x4000) == 1);
-	PT_CHECK((s.propAnimations == std::vector<script::PropAnimation>{{105, 875, 77}}));
-	PT_CHECK(script::load(script::save(s)) == s);
+	for (const std::uint16_t m : {std::uint16_t{66}, std::uint16_t{70}}) {
+		model = m;
+		script::ScriptState s;
+		PT_CHECK(script::setVariable(s, 0x8004, 9) && script::start(s, one(file), {0, 0, 0}));
+		PT_CHECK(script::step(s, commands, one(file), in) && s.doors.size() == 1);
+		PT_CHECK((s.doors[0] == script::Door{77, 105, 875, m, 0, 0}));
+		PT_CHECK((s.sounds == std::vector<std::uint16_t>{static_cast<std::uint16_t>(m == 66 ? 1541 : 1544)}));
+		PT_CHECK(script::load(script::save(s)) == s);
+		int steps = 0;
+		while (script::variable(s, 0x4000) == 0 && steps < 40) {
+			PT_CHECK(script::step(s, commands, one(file), in));
+			++steps;
+		}
+		PT_CHECK(steps == script::doorFrames && s.doors.at(0).animation == 1);
+		PT_CHECK(s.sounds.size() == (m == 66 ? 2u : 1u));
+		steps = 0;
+		while (script::variable(s, 0x4000) == 1 && steps < 40) {
+			PT_CHECK(script::step(s, commands, one(file), in));
+			++steps;
+		}
+		PT_CHECK(steps == script::doorFrames && s.doors.empty() && s.contexts.empty());
+	}
+	// No door near: nothing is set up, and a later 363 fails; no field: 360 fails; tag 0 fails.
 	Builder g(1);
 	g.entry(0);
-	g.op(animateProp).u16(0x4000).u16(0).u16(0).u16(0).u8(77).op(cmd::end);
+	g.op(setUpDoor).u16(3).u16(27).u16(20).u16(20).u8(77);
+	tag(g, openDoor);
+	g.op(cmd::end);
 	const Blob far = g.done();
 	script::ScriptState t;
-	PT_CHECK(script::start(t, one(far), {0, 0, 0}) && !script::step(t, commands, one(far), {}));
+	PT_CHECK(script::start(t, one(far), {0, 0, 0}) && !script::step(t, commands, one(far), in) && t.doors.empty());
+	script::ScriptState u;
+	PT_CHECK(script::start(u, one(far), {0, 0, 0}) && !script::step(u, commands, one(far), {}));
+	Builder h(1);
+	h.entry(0);
+	h.op(setUpDoor).u16(3).u16(27).u16(9).u16(11).u8(0).op(cmd::end);
+	const Blob zero = h.done();
+	script::ScriptState v;
+	PT_CHECK(script::start(v, one(zero), {0, 0, 0}) && !script::step(v, commands, one(zero), in));
 }
 
 // 346 gives the running shoes and 345 reads them; 643 asks for a sequence's player's volume, at most 127; each goes
@@ -2602,7 +2647,7 @@ int main() {
 	playersRom();
 	saveScript();
 	section7Marks();
-	propAnimations();
+	doors();
 	shoesAndVolume();
 	return test::finish("script_test");
 }

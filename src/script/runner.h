@@ -24,6 +24,8 @@ using Files = std::function<rom::Result<rom::Bytes>(std::uint16_t file)>;
 using MovementOf = std::function<std::optional<std::uint16_t>(std::uint16_t id)>;
 // The event flag of the person present with local id `id`, or none if no one is (command 101).
 using FlagOf = std::function<std::optional<std::uint16_t>(std::uint16_t id)>;
+// The model of a door prop near tile (x, z), as 360 searches (game-scripts.md, Commands 360-364), none if there is none.
+using DoorAt = std::function<std::optional<std::uint16_t>(std::uint16_t x, std::uint16_t z)>;
 // The entry of the trainers' message bank holding trainer `trainer`'s line of kind `kind`, none if they have no such
 // line (command 230; trtblofs.narc and trtbl.narc).
 using TrainerText = std::function<std::optional<std::uint16_t>(std::uint16_t trainer, std::uint16_t kind)>;
@@ -111,6 +113,7 @@ struct Input {
 	// What saving would be, asked by 300 (game-scripts.md, Command 300): 0 a save exists and is to be overwritten
 	// whole, 1 no save exists, 2 a full save is due, 3 a save exists; none where no save is given, and 300 then fails.
 	std::optional<std::uint8_t> saveStatus = {};
+	DoorAt doorAt = {};  // asked by 360; empty where no field is, and 360 then fails
 };
 
 // What a command leaves its script to do next.

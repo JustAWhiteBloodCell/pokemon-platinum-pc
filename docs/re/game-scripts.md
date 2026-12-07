@@ -224,25 +224,25 @@ pointer, `likely`, not run).
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
 Variables and flags, and 34, 20, 21, 44, 45, 48, 49, 52, 75, 76, 77, 78, 79, 81, 82, 84, 85, 87, 94, 95, 96, 97, 100, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 55, 56, 3, 53, 57, 58, 59, 62, 64, 65, 66, 67, 105, 188, 189, 190, 203, 204,
-228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 281, 302, 327, 328, 333, 334, 347, 354, 390, 391, 392, 393, 394, 410, 411, 438, 439, 445, 461, 505, 513, 523, 566, 568, 571, 645, 672, 674, 685, 702, 754, 787, 812, 813, 814, 824, 825, 826, 827, 300, 301, 397, 398, 399, 400, 557, 360, 345, 346, 643, 600, 601, 705 and 706. Run from a fresh state
-for up to 64 frames, with each movement counted done at once, each sound, volume fade (84, 85), screen fade, count down (3) and healing machine (571) over at once, each battle won at once, each shop closed at once, each warp (190) made at once, each save (301) ended at once unwritten with a save present (300 gives 3), A pressed each step (so YES
-at every 62, and the first option of every choice menu), no Pokémon in the party (none marked for 281), no record of save section 14 in use, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, none of 702's saved counts, the field generator at 0, the clock at 12 o'clock, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 3,113 end,
-550 stop at a command with no meaning yet (192 different commands), 1 at a 56 with no board, 394 at a
+228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 281, 302, 327, 328, 333, 334, 347, 354, 390, 391, 392, 393, 394, 410, 411, 438, 439, 445, 461, 505, 513, 523, 566, 568, 571, 645, 672, 674, 685, 702, 754, 787, 812, 813, 814, 824, 825, 826, 827, 300, 301, 397, 398, 399, 400, 557, 360, 361, 362, 363, 364, 345, 346, 643, 600, 601, 705 and 706. Run from a fresh state
+for up to 64 frames, with each movement counted done at once, each sound, volume fade (84, 85), screen fade, count down (3) and healing machine (571) over at once, each battle won at once, each shop closed at once, each warp (190) made at once, each save (301) ended at once unwritten with a save present (300 gives 3), a door wherever 360 looks, A pressed each step (so YES
+at every 62, and the first option of every choice menu), no Pokémon in the party (none marked for 281), no record of save section 14 in use, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, none of 702's saved counts, the field generator at 0, the clock at 12 o'clock, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 3,120 end,
+540 stop at a command with no meaning yet (192 different commands), 1 at a 56 with no board, 394 at a
 230 whose trainer has no line of that kind (the pass starts the trainers' shared routine with every trainer's number;
-trainers without such a line have scripts of their own, `guess`), 5 at movement actions 71 and 41, 1 at a 94 on object 0xF2, 1 at a 233 whose number names a trainer
-past the archive (event number 3927), 4 at a 568 of kind 6 or 9 (O60), and 10 still run (A at every choice menu). With `PT_SCRIPT_STOPS` naming a file, the pass writes each entry's outcome there, a line each. The commands that stop the most entries:
+trainers without such a line have scripts of their own, `guess`), 6 at movement actions 71 and 41, 1 at a 94 on object 0xF2, 1 at a 233 whose number names a trainer
+past the archive (event number 3927), 4 at a 568 of kind 6 or 9 (O60), and 12 still run (A at every choice menu). With `PT_SCRIPT_STOPS` naming a file, the pass writes each entry's outcome there, a line each. The commands that stop the most entries:
 
 | Command | Entries stopped |
 |---|---|
-| 363 | 18 |
 | 114 | 12 |
 | 222 | 11 |
 | 527 | 11 |
+| 567 | 11 |
 
 Most of the entries 101 held stopped at 674, 828, 679, 210 and 461 in turn, and now end. So do the 284 entries 566
 and then 34 held. The 29 that stopped at 813, and then the 27 of
 them that stopped at 824, stopped at movement actions 22 and 23 and then
-391, movement action 70, 814 and 825; they now end. The 22 that stopped at 390 now stop at later commands, and the 19 that stopped at 702 stop at 438. The 20 that stopped at 645 now end. Of the 28 that stopped at 438, 9 now end and the others stop at later commands. Of the 19 that stopped at 100, 6 now end, and of the 18 that stopped at 190, 14. Those that stopped at 505 and 392 now stop at later commands, mostly 45 and 393. The 18 that stopped at 411 now end, and the 17 that stopped at 81 stop at 87. Of those that stopped at 393, 45 and 439, most now end; one more reaches movement action 71. Of those that stopped at 281 and 354, 22 now end and the others stop at later commands; the 14 that stopped at 394 now end. Of the 21 that stopped at 87, 7 now end and most of the others stop at 84; those now stop at 82. The 11 that stopped at 302 and the 11 at 754 now end. The 12 that stopped at 787 now stop at later commands, mostly 826. Of the 16 that stopped at 82, 14 now end. The 24 that stopped at 826 now stop at later commands, mostly 300, or still run. The 12 that stopped at 300 now go on: one more entry ends, and 727 and 485 now stop 11 and 9. Of the 17 that stopped at 557, 12 now end. The 18 that stopped at 360 now stop at 363, which follows it. The one that stopped at 643 (the bedroom's) and the one at 346 now end.
+391, movement action 70, 814 and 825; they now end. The 22 that stopped at 390 now stop at later commands, and the 19 that stopped at 702 stop at 438. The 20 that stopped at 645 now end. Of the 28 that stopped at 438, 9 now end and the others stop at later commands. Of the 19 that stopped at 100, 6 now end, and of the 18 that stopped at 190, 14. Those that stopped at 505 and 392 now stop at later commands, mostly 45 and 393. The 18 that stopped at 411 now end, and the 17 that stopped at 81 stop at 87. Of those that stopped at 393, 45 and 439, most now end; one more reaches movement action 71. Of those that stopped at 281 and 354, 22 now end and the others stop at later commands; the 14 that stopped at 394 now end. Of the 21 that stopped at 87, 7 now end and most of the others stop at 84; those now stop at 82. The 11 that stopped at 302 and the 11 at 754 now end. The 12 that stopped at 787 now stop at later commands, mostly 826. Of the 16 that stopped at 82, 14 now end. The 24 that stopped at 826 now stop at later commands, mostly 300, or still run. The 12 that stopped at 300 now go on: one more entry ends, and 727 and 485 now stop 11 and 9. Of the 17 that stopped at 557, 12 now end. The 18 that stopped at 360 and then at 363 now go on: 7 more end. The one that stopped at 643 (the bedroom's) and the one at 346 now end.
 
 `script_test` prints the full list.
 
@@ -586,18 +586,30 @@ the explainer's reading the player comes from the sequence's record in the sound
 is written (`likely`). The engine sets `ScriptState::sequenceVolume` to the last one asked for, for whoever plays
 sounds (O80).
 
-**Command 360** (`confirmed` by `tools/harness/script_prop.py`, from the mother's script: a 190 warp to Twinleaf
-Town below the house's door, a wait, the case's 360 and a cry, with the prop animation routine (overlay 5,
-0x021D41C8) and the error routine hooked; the explainer named the routines, the search and the model list).
-Operands: block x and block z (2 bytes each, read as they are), tile x and tile z in the block (2 bytes each, values
-or variables), and a byte, the animation (77 or 78 in the ROM). The tile is block × 32 + tile. With the house's door
-at (105, 875), as a Twinleaf script names it, the animation routine runs in 360's frame and the next command one
-frame later; with no door near the tile the error routine runs instead, which returns, and the next command comes in
-the same frame. By the explainer's reading the game looks for a prop of the loaded map blocks whose model is one of
-the 20 in the table at overlay 5 0x021F8A94 (`guess`: doors) within tiles x - 1 to x + 2 and z to z + 1, and starts
-the animation on it (`likely`). No change to the screen was seen in the run (O79). 363 follows it in 18 of 43 uses.
-The engine adds a `ScriptState::PropAnimation` (tile and animation) to `propAnimations` and goes on in the same
-step; the field takes them (O79).
+**Commands 360-364**, a door a script opens and closes (`confirmed` by `tools/harness/script_prop.py` and
+`tools/harness/script_door.py`, from the mother's script: a 190 warp to Twinleaf Town below the house's door, a
+wait, then the case's commands and a cry, with the prop routine (overlay 5, 0x021D41C8), the error routine, the sound
+routine (0x02005748) hooked and both screens compared with the same script without the case's commands; the
+explainer named the routines, the search, the door table and the sounds). In the ROM they come as 360 with a tag,
+363, 361, a walk, 364, 361 and 362 with the same tag (77 or 78).
+- 360: block x and block z (2 bytes each, read as they are), tile x and tile z in the block (2 bytes each, values or
+  variables), and the tag (a byte). The tile is block × 32 + tile. At the house's door (105, 875), as a Twinleaf
+  script names it, the prop routine runs; with no door near, the error routine, which returns, and nothing more. The
+  next command comes a frame later when a door is found, in the same frame when not. By the explainer's reading the
+  game looks among the loaded map blocks' props for one whose model is in the table at overlay 5 0x021F8A94
+  (`guess`: doors) within tiles x - 1 to x + 2 and z to z + 1, and keeps it under the tag in a table of 16 doors;
+  tag 0 or a full table goes to the error routine (`likely`).
+- 363: opens the tagged door: the door's box on the top screen changes from the next frame and stays changed, and
+  sound 1541 starts in 363's frame. The script goes on in the same frame.
+- 364: closes it, with sound 1543; on a shut door the door moves and is shut again 30 frames on.
+- 361: holds the script until the door's animation is over: 13 frames after an open, 14 after a close (O75).
+- 362: frees the door; the script goes on in the same frame.
+- By the explainer's reading the sounds go by the door's model: models 70, 75, 298, 427, 456, 484 open with 1544 and
+  close with none, model 442 opens with 1492 and closes with none, the others 1541 and 1543 (`likely`; the house's
+  door is of the others). With no door under a tag, 363, 364, 361 and 362 work on whatever lies near address 0.
+The engine asks `Input::doorAt` for a door's model at the tile, keeps the door in `ScriptState::doors` with its
+animation and the frames since it started, asks for the door's sound, waits `doorFrames` (`Until::Door`) and fails
+for a tag no door has (O79).
 
 **Command 557** (`confirmed` by `tools/harness/script_section7.py`, from the mother's script: the case's 557, then
 the variable + 16 as a cry, with save section 7 and the profile (section 1 + 4) read before and at the cry; the

@@ -1,9 +1,9 @@
-"""Command 360, a map prop's animation (game-scripts.md, Command 360), from the house state of script_commands.py: as
+"""Command 360, which sets a door up (game-scripts.md, Commands 360-364), from the house state of script_commands.py: as
 the mother's 73 starts, her script after 73 is rewritten to `190 411 0 105 876 1` (a warp to Twinleaf Town, below the
-house's door), `400 50` (so the screen is shown), the case's 360 and a cry. The prop animation routine (overlay 5,
+house's door), `400 50` (so the screen is shown), the case's 360 and a cry. The door routine (overlay 5,
 0x021D41C8) and the error routine (0x02022974) are hooked. Checked, each from a fresh load:
 - `360 3 27 9 11 77` (block (3, 27), tile (9, 11): the door at (105, 875), the operands a Twinleaf script uses) and
-  the same with 78: the animation routine runs in 360's frame and the cry comes one frame later;
+  the same with 78: the door routine runs in 360's frame and the cry comes one frame later;
 - `360 3 27 0x8004 11 77` with 0x8004 at 9: the same, the tile read from the variable;
 - `360 3 27 20 20 77`: no door near (116, 884): the error routine runs instead, and the cry comes in 360's frame.
 About 2 min. usage: run.sh script_prop.py ROM

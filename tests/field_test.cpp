@@ -599,8 +599,7 @@ void warps() {
 	t.state = {0, 10, 9, 0, Facing::Down, Motion::Stand, 0, 0, 1};
 	PT_CHECK(t.world.enter(t.state).has_value());
 	scripts.warpMoves = {{0, 4, 4}, {1, 5, 5}, {0, 11, 9}};
-	scripts.propAnimations = {{105, 875, 77}};
-	PT_CHECK(t.world.place(t.state, scripts).has_value() && scripts.warpMoves.empty() && scripts.propAnimations.empty());
+	PT_CHECK(t.world.place(t.state, scripts).has_value() && scripts.warpMoves.empty());
 	PT_CHECK((t.state.movedWarps == std::vector<script::WarpMove>{{0, 11, 9}}));
 	PT_CHECK(sim::load(sim::save(t.state)) == t.state);
 	auto twice = t.state;

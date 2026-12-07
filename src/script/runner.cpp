@@ -258,6 +258,11 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 		state.board->request = 0;
 		state.board->frames = 0;
 	}
+	for (Door &d : state.doors) {
+		if (d.animation != doorStill && d.elapsed < doorFrames) {
+			++d.elapsed;
+		}
+	}
 	state.soundTick = !state.soundTick;
 	if (state.soundTick && state.musicVolume.left > 0) {
 		--state.musicVolume.left;
@@ -337,6 +342,16 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 				c.until = Until::Frames;
 			}
 			continue;
+		}
+		if (c.until == Until::Door) {
+			const auto door = std::ranges::find(state.doors, c.answer, &Door::tag);
+			if (door == state.doors.end()) {
+				out = fail(std::format("361 waits for door {}, which 362 freed", c.answer));
+				break;
+			}
+			if (door->animation != doorStill && door->elapsed < doorFrames) {
+				continue;
+			}
 		}
 		if (c.until == Until::Save) {
 			if (state.saveAsked) {

@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 50;
+constexpr std::uint32_t kVersion = 51;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -318,11 +318,14 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 		put(out, w.x, 2);
 		put(out, w.z, 2);
 	}
-	put(out, s.propAnimations.size(), 4);
-	for (const PropAnimation &a : s.propAnimations) {
-		put(out, a.x, 2);
-		put(out, a.z, 2);
-		put(out, a.animation, 1);
+	put(out, s.doors.size(), 4);
+	for (const Door &d : s.doors) {
+		put(out, d.tag, 1);
+		put(out, d.x, 2);
+		put(out, d.z, 2);
+		put(out, d.model, 2);
+		put(out, d.animation, 1);
+		put(out, d.elapsed, 2);
 	}
 	put(out, s.reply ? 1 : 0, 1);
 	put(out, s.reply.value_or(0), 2);
@@ -747,16 +750,22 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		w.z = static_cast<std::uint16_t>(r.get(2));
 		s.warpMoves.push_back(w);
 	}
-	const auto animations = r.get(4);
-	if (animations > kMostSounds) {
-		return fail(std::format("the script state has {} prop animations", animations));
+	const auto doors = r.get(4);
+	if (doors > mostDoors) {
+		return fail(std::format("the script state has {} doors", doors));
 	}
-	for (std::uint64_t i = 0; i < animations && !r.past; ++i) {
-		PropAnimation a;
-		a.x = static_cast<std::uint16_t>(r.get(2));
-		a.z = static_cast<std::uint16_t>(r.get(2));
-		a.animation = static_cast<std::uint8_t>(r.get(1));
-		s.propAnimations.push_back(a);
+	for (std::uint64_t i = 0; i < doors && !r.past; ++i) {
+		Door d;
+		d.tag = static_cast<std::uint8_t>(r.get(1));
+		d.x = static_cast<std::uint16_t>(r.get(2));
+		d.z = static_cast<std::uint16_t>(r.get(2));
+		d.model = static_cast<std::uint16_t>(r.get(2));
+		d.animation = static_cast<std::uint8_t>(r.get(1));
+		d.elapsed = static_cast<std::uint16_t>(r.get(2));
+		if (d.tag == 0 || (d.animation > 1 && d.animation != doorStill) || d.elapsed > doorFrames) {
+			return fail("the script state has a bad door");
+		}
+		s.doors.push_back(d);
 	}
 	const auto replied = r.get(1);
 	const auto reply = static_cast<std::uint16_t>(r.get(2));

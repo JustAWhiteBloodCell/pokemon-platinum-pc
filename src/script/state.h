@@ -53,8 +53,9 @@ enum class Until : std::uint8_t {
 	Volume = 19,  // the music's volume fade to be over (commands 84 and 85)
 	Timer = 20,  // its count, lowered every other frame, to reach 0, or a press of A or B (command 400)
 	Save = 21,  // whoever saves to have written the game (command 301)
+	Door = 22,  // the animation of the door tagged `answer` to be over (command 361)
 };
-inline constexpr Until lastUntil = Until::Save;
+inline constexpr Until lastUntil = Until::Door;
 // Frames 705 holds its script while the info window is built (game-scripts.md, Commands 705 and 706; O75).
 inline constexpr std::uint16_t saveInfoFrames = 5;
 
@@ -155,14 +156,19 @@ struct WarpMove {
 	bool operator==(const WarpMove &) const = default;
 };
 
-// A map prop's animation asked for by 360 (game-scripts.md, Command 360): the prop nearest tile (x, z) among the
-// game's door models, and the animation's number.
-struct PropAnimation {
-	std::uint16_t x = 0;
-	std::uint16_t z = 0;
-	std::uint8_t animation = 0;
-	bool operator==(const PropAnimation &) const = default;
+// A door a script set up with 360 (game-scripts.md, Commands 360-364), by its tag, for 363 and 364 to open and close.
+struct Door {
+	std::uint8_t tag = 0;
+	std::uint16_t x = 0, z = 0;  // the tile 360 named
+	std::uint16_t model = 0;  // of the prop found
+	std::uint8_t animation = 0;  // 0 opening, 1 closing, `doorStill` none yet
+	std::uint16_t elapsed = 0;  // frames since the animation started, up to `doorFrames`
+	bool operator==(const Door &) const = default;
 };
+inline constexpr std::uint8_t doorStill = 0xFF;
+inline constexpr std::size_t mostDoors = 16;
+// Frames a door's animation takes, measured on Twinleaf's house door (O79).
+inline constexpr std::uint16_t doorFrames = 13;
 
 // A sound player's volume asked for by 643 (game-scripts.md, Command 643): the player that plays the sequence.
 struct SequenceVolume {
@@ -325,8 +331,8 @@ struct ScriptState {
 	std::vector<WarpChange> warpChanges;
 	// Asked by 394, in order; the field keeps them for the zone and clears this.
 	std::vector<WarpMove> warpMoves;
-	// Asked by 360, in order; the field takes them and clears this.
-	std::vector<PropAnimation> propAnimations;
+	// The doors 360 set up, at most `mostDoors`, until 362 frees them, for whoever draws them.
+	std::vector<Door> doors;
 	// The field generator's state after 645's draws, for whoever keeps the generator to take; later draws in the same
 	// step go on from it.
 	std::optional<std::uint32_t> fieldSeed;
