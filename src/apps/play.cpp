@@ -130,6 +130,7 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	game->wild_.bag = options.bag;
 	game->wild_.field.state = options.fieldSeed;
 	game->hour_ = options.hour;
+	game->infected_ = options.infected;
 	game->state_ = std::move(start);
 	game->scripts_ = options.scripts;
 	if (auto loaded = game->reload(); !loaded) {
@@ -552,6 +553,7 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 		}
 	}
 	told.fitSlots = fit;
+	told.infected = infected_;
 	told.flagOf = [&](std::uint16_t id) { return sim::flagOf(state, id); };
 	told.soundOf = soundOf_;
 	told.cryOf = cryOf_;
@@ -945,6 +947,7 @@ rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options)
 	options.trainerId = save.trainerId;
 	options.money = save.money;
 	options.badges = save.badges;
+	options.infected = std::ranges::any_of(save.party, [](const formats::PartyMember &m) { return m.section(3)[0x1A] != 0; });
 	options.respawn = save.respawn;
 	options.bag = save.pockets;
 	for (const formats::PartyMember &m : save.party) {

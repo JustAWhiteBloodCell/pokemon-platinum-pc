@@ -103,6 +103,8 @@ struct Input {
 	// The party's slots that can fight (not an egg, HP not 0), bit i for slot i, asked by 411; none where no party is
 	// given.
 	std::optional<std::uint8_t> fitSlots = {};
+	// Whether any party slot has a non-zero virus byte (section D +0x1A), asked by 281; none where no party is given.
+	std::optional<bool> infected = {};
 };
 
 // What a command leaves its script to do next.

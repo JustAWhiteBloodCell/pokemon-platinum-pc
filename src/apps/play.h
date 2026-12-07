@@ -54,6 +54,8 @@ struct PlayOptions {
 	std::uint32_t trainerId = 0;  // the player's, from the save
 	std::uint32_t money = 0;
 	std::uint8_t badges = 0;                                // a bit per badge
+	// Whether a party member's virus byte is set (saves.md, Party entry); caught ones never have it here.
+	bool infected = false;
 	std::uint16_t respawn = sim::wild::homeRespawn;         // where a lost battle wakes the player
 	std::array<std::vector<formats::ItemSlot>, formats::pocketCount> bag{};
 	// The game's clock: the hour picks the wild species, and only 12 is measured (sim::grassStep).
@@ -207,6 +209,7 @@ private:
 	script::SoundOf soundOf_, cryOf_;  // from the sound archive
 	std::unique_ptr<const sim::wild::World> wildWorld_;
 	std::uint8_t hour_ = 12;
+	bool infected_ = false;
 	sim::FieldInput held_{};  // the input of the frame before, for newly pressed keys
 	std::size_t glyphs_ = 0;  // of the font, which every character code must be within
 	sim::FieldState state_;
