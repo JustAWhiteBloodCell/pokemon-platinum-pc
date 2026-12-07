@@ -215,7 +215,7 @@ pointer, `likely`, not run).
 `tests/gamescript_test.cpp` builds files in the test. With `PT_ROM` set, it also walks every command file of the ROM.
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
-Variables and flags, and 20, 21, 44, 49, 52, 75, 76, 77, 78, 79, 94, 95, 96, 97, 104, 125, 126, 205, 206, 51, 54, 56, 3, 53, 57, 58, 59, 62, 105, 188, 189, 203, 204,
+Variables and flags, and 20, 21, 44, 49, 52, 75, 76, 77, 78, 79, 94, 95, 96, 97, 104, 123, 124, 125, 126, 205, 206, 51, 54, 56, 3, 53, 57, 58, 59, 62, 105, 188, 189, 203, 204,
 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 334, 347, 410, 513, 523, 571, 672 and 685. Run from a fresh state
 for up to 64 frames, with each movement counted done at once, each sound, fade, count down (3) and healing machine (571) over at once, each battle won at once, A pressed each step (so YES
 at every 62), no Pokémon in the party, no badge, zone 0 and an empty bag with room for anything, of the 4,079 entries of the ROM's command files 2,077 end,
@@ -226,7 +226,7 @@ past the archive (event number 3927), and 1 still runs. The commands that stop t
 
 | Command | Entries stopped |
 |---|---|
-| 128 | 662 |
+| 128 | 663 |
 | 568 | 33 |
 | 813 | 29 |
 | 445 | 27 |
@@ -424,6 +424,19 @@ another screen.
 | 347 | badge (value or variable), variable | Writes 1 if the badge byte (block 0 +0x82, 0x0227E232) has that badge's bit: badges 0 and 1 against bytes 0, 1 and 2 give 0, 1, 0, 1; badge 7 against 0x80 gives 1. A badge of 8 or more stops the game at an assertion (the explainer's reading, `likely`; not run) |
 | 571 | balls (value or variable) | Plays the healing machine with that many balls and waits: the next command (a 94) starts 180 + 34 × balls frames after it (214, 248 and 384 frames for 1, 2 and 6). Sound 1166 starts 38 frames in (seen in one run, not checked). Without the machine's model on the map the game stops at an assertion (the explainer's reading, `likely`) |
 | 334 | none | Heals the party and goes on: HP to max (0 to 23), every move's PP to full (33 to 35), status to 0 (8, poison, and 0x40 written first), for every member (a second at 5 HP healed too) |
+
+**Commands 123 and 124** (`confirmed` by `tools/harness/script_bag.py`, as for 125 and 126 below, with the item's
+pocket read as the cry comes; the explainer named the routines and the rules). The operands are those of 125 and 126:
+item, n (values) and a variable that gets 1 or 0. Both go on in the same frame and play no sound.
+- 123 gives n of the item by 125's rule: to the first slot holding it, which must stay at or under the limit (a Potion
+  at 5 becomes 8; at 998, 2 more give 0 and change nothing, 1 more gives 999), or else to the first empty slot when no
+  slot holds it (slots Antidote, empty, Burn Heal: the Potion goes in the empty one). A new slot takes n as asked:
+  1,000 Potions into an empty bag store 1,000. In the TMs' pocket the slots are then sorted by item: TM01 given beside
+  TM51 comes first. That the berries' pocket is sorted too, and the others not, is the explainer's reading (`likely`;
+  Medicine stays unsorted in the runs above).
+- 124 takes n from the first slot holding the item: Potion slots of 2 then 5 give 0 for 3 and change nothing. An
+  emptied slot is closed up, the slots after it moving up in order: (Potion 1, Antidote 4, Burn Heal 2) less 1 Potion
+  is (Antidote 4, Burn Heal 2).
 
 **Commands 125 and 126** (`confirmed` by `tools/harness/script_bag.py`, from the mother's script: the bag at block 0 +
 0x630 written as 73 starts, then `125` or `126 item n 0x8004` and a cry of 0x8004; the explainer named the routines and

@@ -6,8 +6,14 @@ after 73 rewritten to `125 or 126 item n 0x8004`, then a cry of 0x8004. Checked,
 - 125 gives 1 when n more fit: in the first slot holding the item, up to 999 (99 in the TMs' pocket); with no slot
   holding it, in a free slot of its pocket, with no limit on n;
 - item and n may be variables;
-- the cry comes in 125's or 126's frame, so neither waits.
-About 3 min. usage: run.sh script_bag.py ROM
+- the cry comes in 125's or 126's frame, so neither waits;
+- 123 (give) adds n to the first slot holding the item when it stays within the limit, else to the first free slot
+  when none holds it, and gives 0 and changes nothing when neither fits; a new slot takes n as asked; the TMs' and the
+  berries' pockets are then sorted by item, the others not;
+- 124 (take) takes n from the first slot holding the item, gives 0 and changes nothing when it holds fewer, and closes
+  an emptied slot up, the others keeping their order;
+- 123 and 124 go on in their own frame.
+About 5 min. usage: run.sh script_bag.py ROM
 """
 import struct
 import sys
@@ -23,9 +29,10 @@ ITEMS, MEDICINE, MACHINES = 0x000, 0x51C, 0x35C
 POTION, TM01 = 17, 328
 
 
-def asked(nds: Nds, patch: bytes, slots: list[tuple[int, int, int]]) -> tuple[int | None, int | None]:
-    """The cry's argument after `patch` with the bag holding `slots` (offset, item, count), and the frames from the
-    125 or 126 to the cry."""
+def asked(nds: Nds, patch: bytes, slots: list[tuple[int, int, int]], pocket: int | None = None,
+          commands=(125, 126)) -> tuple:
+    """The cry's argument after `patch` with the bag holding `slots` (offset, item, count), the frames from the
+    command to the cry, and the first 4 slots of the pocket at `pocket` as the cry comes."""
     nds.load(str(sc.HOUSE))
     sc.keys(nds, sc.TO_HER)
     frame, log = [0], []
@@ -36,8 +43,15 @@ def asked(nds: Nds, patch: bytes, slots: list[tuple[int, int, int]]) -> tuple[in
             nds.write(BAG + off, struct.pack("<HH", item, count))
         nds.write(nds.u32(nds.register("r0") + 8) + 2, patch + words(76, 0x8004, 0, 2))
 
-    hooks = {sc.handler(nds, 73): on73, sc.CRY: lambda a, n: log.append(("cry", frame[0], nds.register("r0")))}
-    for c in (125, 126):
+    seen = []
+
+    def cried(addr, size):
+        log.append(("cry", frame[0], nds.register("r0")))
+        if pocket is not None and not seen:
+            seen.extend(struct.unpack("<8H", nds.read(BAG + pocket, 16)))
+
+    hooks = {sc.handler(nds, 73): on73, sc.CRY: cried}
+    for c in commands:
         hooks[sc.handler(nds, c)] = lambda a, n: log.append(("test", frame[0], 0))
     for a, f in hooks.items():
         nds.hook("exec", a, f)
@@ -53,7 +67,8 @@ def asked(nds: Nds, patch: bytes, slots: list[tuple[int, int, int]]) -> tuple[in
         nds.hook("exec", a, None)
     test = next((e[1] for e in log if e[0] == "test"), None)
     cry = next((e for e in log if e[0] == "cry"), None)
-    return (cry[2], cry[1] - test) if cry and test is not None else (None, None)
+    slots_after = [tuple(seen[i:i + 2]) for i in range(0, len(seen), 2)]
+    return (cry[2], cry[1] - test, slots_after) if cry and test is not None else (None, None, slots_after)
 
 
 def main() -> int:
@@ -67,7 +82,11 @@ def main() -> int:
 
     def answers(cases):
         got = [asked(nds, words(*c), s) for c, s in cases]
-        return [a for a, _ in got], {g for _, g in got}
+        return [a for a, _, _ in got], {g for _, g, _ in got}
+
+    def changed(cases, pocket):
+        got = [asked(nds, words(*c), s, pocket, (123, 124)) for c, s in cases]
+        return [(a, after) for a, _, after in got], {g for _, g, _ in got}
 
     has = [((126, POTION, 5, 0x8004), [(MEDICINE, POTION, 5)]),
            ((126, POTION, 6, 0x8004), [(MEDICINE, POTION, 5)]),
@@ -94,6 +113,29 @@ def main() -> int:
     check("item and n through variables", got == [1, 0], got)
     gaps |= more
     check("the cry comes in the test's frame", gaps == {0}, gaps)
+    empty = (0, 0)
+    give = [((123, POTION, 3, 0x8004), [(MEDICINE, POTION, 5)]),
+            ((123, POTION, 2, 0x8004), [(MEDICINE, POTION, 998)]),
+            ((123, POTION, 1, 0x8004), [(MEDICINE, POTION, 998)]),
+            ((123, POTION, 1, 0x8004), [(MEDICINE, 18, 1), (MEDICINE + 8, 19, 1)]),
+            ((123, POTION, 1000, 0x8004), [])]
+    got, gaps = changed(give, MEDICINE)
+    check("123 gives into the first slot, else a free one", got == [
+        (1, [(POTION, 8), empty, empty, empty]), (0, [(POTION, 998), empty, empty, empty]),
+        (1, [(POTION, 999), empty, empty, empty]), (1, [(18, 1), (POTION, 1), (19, 1), empty]),
+        (1, [(POTION, 1000), empty, empty, empty])], got)
+    got, more = changed([((123, TM01, 1, 0x8004), [(MACHINES, TM01 + 50, 1)])], MACHINES)
+    check("123 sorts the TMs' pocket", got == [(1, [(TM01, 1), (TM01 + 50, 1), empty, empty])], got)
+    gaps |= more
+    take = [((124, POTION, 3, 0x8004), [(MEDICINE, POTION, 2), (MEDICINE + 4, POTION, 5)]),
+            ((124, POTION, 1, 0x8004), [(MEDICINE, POTION, 1), (MEDICINE + 4, 18, 4), (MEDICINE + 8, 19, 2)]),
+            ((124, POTION, 2, 0x8004), [(MEDICINE, 18, 4), (MEDICINE + 4, POTION, 5)])]
+    got, more = changed(take, MEDICINE)
+    check("124 takes from the first slot and closes it up", got == [
+        (0, [(POTION, 2), (POTION, 5), empty, empty]), (1, [(18, 4), (19, 2), empty, empty]),
+        (1, [(18, 4), (POTION, 3), empty, empty])], got)
+    gaps |= more
+    check("123 and 124 go on in their frame", gaps == {0}, gaps)
     return 1 if failed else 0
 
 

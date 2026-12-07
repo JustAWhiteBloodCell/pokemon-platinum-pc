@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <functional>
 #include <optional>
+#include <span>
 #include <vector>
 
 #include "formats/gamescript.h"
@@ -35,11 +36,14 @@ struct SoundLength {
 };
 // A sound's player and length; none when the archive has no such sound; an error when its sequence cannot be read.
 using SoundOf = std::function<rom::Result<std::optional<SoundLength>>(std::uint16_t number)>;
-// The count in the first slot of the item's own pocket that holds it, none if no slot does (126); an error for an
+// The count in the first slot of the item's own pocket that holds it, none if no slot does (124, 126), with the
+// changes not yet applied made first; an error for an item with no pocket.
+using ItemCount =
+	std::function<rom::Result<std::optional<std::uint16_t>>(std::uint16_t item, std::span<const ItemChange> pending)>;
+// Whether `n` more of the item fit in the bag (123, 125), with the changes not yet applied made first; an error for an
 // item with no pocket.
-using ItemCount = std::function<rom::Result<std::optional<std::uint16_t>>(std::uint16_t item)>;
-// Whether `n` more of the item fit in the bag (125); an error for an item with no pocket.
-using ItemRoom = std::function<rom::Result<bool>(std::uint16_t item, std::uint16_t n)>;
+using ItemRoom =
+	std::function<rom::Result<bool>(std::uint16_t item, std::uint16_t n, std::span<const ItemChange> pending)>;
 
 // The DS's key bits, as `Input::pressed` gives them.
 namespace pad {
@@ -71,7 +75,7 @@ struct Input {
 	SoundOf soundOf = {};
 	// The length of a species' cry, by species, asked by 76; empty where no sound archive is, and 77 then fails.
 	SoundOf cryOf = {};
-	// The bag, asked by 125 and 126; empty where no bag is given, and they then fail.
+	// The bag, asked by 123-126; empty where no bag is given, and they then fail.
 	ItemCount itemCount = {};
 	ItemRoom itemRoom = {};
 };

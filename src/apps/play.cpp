@@ -529,6 +529,11 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 			}
 		}
 	}
+	// The bag changes the scripts made this step (123, 124).
+	if (auto applied = applyItems(wild.bag, wildWorld_->itemPockets, scripts.items); !applied) {
+		return std::unexpected(applied.error());
+	}
+	scripts.items.clear();
 	// A battle a script asked for (229, 239, 672) begins now, and the field waits for it from this frame.
 	if (scripts.battle) {
 		const script::BattleRequest &r = *scripts.battle;
@@ -746,16 +751,37 @@ rom::Result<void> Game::load(std::span<const std::uint8_t> bytes) {
 	return {};
 }
 
+rom::Result<void> applyItems(sim::bag::Bag &bag, std::span<const std::uint8_t> pockets,
+							 std::span<const script::ItemChange> changes) {
+	for (const script::ItemChange &c : changes) {
+		auto done = c.take ? sim::bag::take(bag, pockets, c.item, c.n) : sim::bag::add(bag, pockets, c.item, c.n);
+		if (!done) {
+			return done;
+		}
+	}
+	return {};
+}
+
 void giveBag(script::Input &input, const sim::bag::Bag &bag, std::span<const std::uint8_t> pockets) {
-	input.itemCount = [&bag, pockets](std::uint16_t item) -> rom::Result<std::optional<std::uint16_t>> {
-		auto held = sim::bag::count(bag, pockets, item);
+	input.itemCount = [&bag, pockets](std::uint16_t item, std::span<const script::ItemChange> pending)
+		-> rom::Result<std::optional<std::uint16_t>> {
+		sim::bag::Bag now = bag;
+		if (auto applied = applyItems(now, pockets, pending); !applied) {
+			return std::unexpected(applied.error());
+		}
+		auto held = sim::bag::count(now, pockets, item);
 		if (!held) {
 			return std::unexpected(held.error());
 		}
 		return *held != 0 ? std::optional<std::uint16_t>{*held} : std::nullopt;
 	};
-	input.itemRoom = [&bag, pockets](std::uint16_t item, std::uint16_t n) {
-		return sim::bag::room(bag, pockets, item, n);
+	input.itemRoom = [&bag, pockets](std::uint16_t item, std::uint16_t n,
+									 std::span<const script::ItemChange> pending) -> rom::Result<bool> {
+		sim::bag::Bag now = bag;
+		if (auto applied = applyItems(now, pockets, pending); !applied) {
+			return std::unexpected(applied.error());
+		}
+		return sim::bag::room(now, pockets, item, n);
 	};
 }
 

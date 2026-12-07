@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 21;
+constexpr std::uint32_t kVersion = 22;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -157,6 +157,12 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	for (const std::uint16_t v : s.cries) {
 		put(out, v, 2);
 	}
+	put(out, s.items.size(), 4);
+	for (const ItemChange &c : s.items) {
+		put(out, c.item, 2);
+		put(out, c.n, 2);
+		put(out, c.take ? 1 : 0, 1);
+	}
 	put(out, s.message ? 1 : 0, 1);
 	put(out, s.message ? s.message->bank : 0, 2);
 	put(out, s.message ? s.message->index : 0, 2);
@@ -286,6 +292,19 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	}
 	for (std::uint64_t i = 0; i < cries && !r.past; ++i) {
 		s.cries.push_back(static_cast<std::uint16_t>(r.get(2)));
+	}
+	const auto items = r.get(4);
+	if (items > kMostSounds) {
+		return fail(std::format("the script state has {} bag changes waiting", items));
+	}
+	for (std::uint64_t i = 0; i < items && !r.past; ++i) {
+		ItemChange change{static_cast<std::uint16_t>(r.get(2)), static_cast<std::uint16_t>(r.get(2))};
+		const auto take = r.get(1);
+		if (take > 1) {
+			return fail("the script state has a bad bag change");
+		}
+		change.take = take == 1;
+		s.items.push_back(change);
 	}
 	const auto shown = r.get(1);
 	const Message message{static_cast<std::uint16_t>(r.get(2)), static_cast<std::uint16_t>(r.get(2))};

@@ -18,7 +18,7 @@ inline constexpr std::uint16_t showMessage = 44;
 inline constexpr std::uint16_t playCry = 76;
 inline constexpr std::uint16_t waitPress = 49;
 inline constexpr std::uint16_t closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, countDown = 3, changePlayer = 203, applyPlayer = 204,
-						bagRoom = 125, bagHas = 126, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
+						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
 						waitFade = 189;
 inline constexpr std::uint16_t holdPeople = 96;
 inline constexpr std::uint16_t releasePeople = 97;
@@ -578,7 +578,7 @@ Commands Commands::engine() {
 		}
 		return static_cast<std::uint16_t>((*m.input().badges >> *badge) & 1);
 	}));
-	// 125 and 126 (game-scripts.md, Commands 125 and 126): an item and a count, each a value.
+	// 123-126 (game-scripts.md, Commands 123 and 124, Commands 125 and 126): an item and a count, each a value.
 	const auto itemAndCount = [](Machine &m) -> Result<std::pair<std::uint16_t, std::uint16_t>> {
 		auto item = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
 		if (!item) {
@@ -590,6 +590,41 @@ Commands Commands::engine() {
 		}
 		return std::pair{*item, *n};
 	};
+	c.set(id::giveItem, given(123, [itemAndCount](Machine &m) -> Result<std::uint16_t> {
+		auto asked = itemAndCount(m);
+		if (!asked) {
+			return std::unexpected(asked.error());
+		}
+		if (!m.input().itemRoom) {
+			return fail("123 asks for the bag, and no bag is given here");
+		}
+		auto fits = m.input().itemRoom(asked->first, asked->second, m.state().items);
+		if (!fits) {
+			return fail(std::format("123: {}", fits.error().message));
+		}
+		if (*fits) {
+			m.state().items.push_back({asked->first, asked->second, false});
+		}
+		return static_cast<std::uint16_t>(*fits);
+	}));
+	c.set(id::takeItem, given(124, [itemAndCount](Machine &m) -> Result<std::uint16_t> {
+		auto asked = itemAndCount(m);
+		if (!asked) {
+			return std::unexpected(asked.error());
+		}
+		if (!m.input().itemCount) {
+			return fail("124 asks for the bag, and no bag is given here");
+		}
+		auto held = m.input().itemCount(asked->first, m.state().items);
+		if (!held) {
+			return fail(std::format("124: {}", held.error().message));
+		}
+		const bool enough = *held && **held >= asked->second;
+		if (enough) {
+			m.state().items.push_back({asked->first, asked->second, true});
+		}
+		return static_cast<std::uint16_t>(enough);
+	}));
 	c.set(id::bagRoom, given(125, [itemAndCount](Machine &m) -> Result<std::uint16_t> {
 		auto asked = itemAndCount(m);
 		if (!asked) {
@@ -598,7 +633,7 @@ Commands Commands::engine() {
 		if (!m.input().itemRoom) {
 			return fail("125 asks for the bag, and no bag is given here");
 		}
-		auto fits = m.input().itemRoom(asked->first, asked->second);
+		auto fits = m.input().itemRoom(asked->first, asked->second, m.state().items);
 		if (!fits) {
 			return fail(std::format("125: {}", fits.error().message));
 		}
@@ -612,7 +647,7 @@ Commands Commands::engine() {
 		if (!m.input().itemCount) {
 			return fail("126 asks for the bag, and no bag is given here");
 		}
-		auto held = m.input().itemCount(asked->first);
+		auto held = m.input().itemCount(asked->first, m.state().items);
 		if (!held) {
 			return fail(std::format("126: {}", held.error().message));
 		}

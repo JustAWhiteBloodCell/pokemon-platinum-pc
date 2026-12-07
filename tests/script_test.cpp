@@ -23,7 +23,7 @@ namespace cmd = formats::command;
 constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 18, setFlag = 30, clearFlag = 31, testFlag = 32,
 						setFlagAt = 35, testFlagAt = 37, add = 38, subtract = 39, setNumber = 40, copy = 41,
 						setValue = 42, showMessage = 44, waitPress = 49, closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, waitFade = 189, countDown = 3,
-						changePlayer = 203, applyPlayer = 204, bagRoom = 125, bagHas = 126, healParty = 334, hasBadge = 347, hatchedCount = 410,
+						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, healParty = 334, hasBadge = 347, hatchedCount = 410,
 						zoneNumber = 513, healMachine = 571, playCry = 76, holdPeople = 96, releasePeople = 97, facePlayer = 104,
 						bufferPlayerName = 205, getGender = 333, getStartedIndex = 228,
 						callScript = 20, endCalled = 21, getMovement = 685,
@@ -142,6 +142,7 @@ void saveAndLoad() {
 	s.contexts = {c, script::Context{}};
 	s.sounds = {1500, 7};
 	s.cries = {25};
+	s.items = {script::ItemChange{17, 3, false}, script::ItemChange{4, 1, true}};
 	s.message = script::Message{12, 3};
 	s.held = true;
 	s.turnToPlayer = true;
@@ -1148,10 +1149,10 @@ void playersRom() {
 			return std::unexpected(updates.error());
 		return script::SoundLength{info.player, *updates};
 	};
-	const script::ItemCount noItem = [](std::uint16_t) -> rom::Result<std::optional<std::uint16_t>> {
-		return std::nullopt;
-	};
-	const script::ItemRoom room = [](std::uint16_t, std::uint16_t) -> rom::Result<bool> { return true; };
+	const script::ItemCount noItem = [](std::uint16_t, std::span<const script::ItemChange>)
+		-> rom::Result<std::optional<std::uint16_t>> { return std::nullopt; };
+	const script::ItemRoom room = [](std::uint16_t, std::uint16_t, std::span<const script::ItemChange>)
+		-> rom::Result<bool> { return true; };
 	const script::Files files = [&](std::uint16_t n) -> rom::Result<rom::Bytes> {
 		auto m = archive->member(n);
 		if (!m) {
@@ -1351,46 +1352,76 @@ void movements() {
 // an update against 560,190 a frame, and a sound plays from 2 updates after its frame. 75 goes on 2 steps after the
 // step its player goes quiet, or 3 after it on a quiet player; 78 starts a jingle on player 2 with a countdown of 15,
 // and 79 waits as 75 does on player 2, then 2 steps for each count (docs/re/sound.md, Length).
-// 125 and 126 ask the bag (game-scripts.md, Commands 125 and 126): room for n more, and at least n in the first slot;
-// item and n may be variables; neither waits.
+// 123-126 ask the bag (game-scripts.md, Commands 123 and 124, Commands 125 and 126): 123 gives n when they fit and
+// 124 takes n when the first slot holds them, each as a change the bag's answers see at once; 125 tests room and 126
+// at least n in the first slot; item and n may be variables; none waits.
 void bagTests() {
 	const auto commands = script::Commands::engine();
-	const auto build = [](std::uint16_t command, std::uint16_t item, std::uint16_t n) {
+	const auto build = [](std::vector<std::array<std::uint16_t, 3>> asks) {
 		Builder f(1);
 		f.entry(0);
-		f.op(command).u16(item).u16(n).u16(0x8004);
+		std::uint16_t into = 0x8000;
+		for (const auto &[command, item, n] : asks) {
+			f.op(command).u16(item).u16(n).u16(into++);
+		}
 		f.op(cmd::end);
 		return f.done();
 	};
+	// 5 of item 17 in the bag, with pending changes on top; room for up to 7 of anything; item 9 has no pocket.
+	const auto held = [](std::uint16_t item, std::span<const script::ItemChange> pending) {
+		std::int32_t n = item == 17 ? 5 : 0;
+		for (const script::ItemChange &c : pending) {
+			n += c.item == item ? (c.take ? -c.n : c.n) : 0;
+		}
+		return n;
+	};
 	script::Input bag;
-	bag.itemCount = [](std::uint16_t item) -> rom::Result<std::optional<std::uint16_t>> {
+	bag.itemCount = [&](std::uint16_t item,
+						std::span<const script::ItemChange> pending) -> rom::Result<std::optional<std::uint16_t>> {
 		if (item == 9) {
 			return std::unexpected(rom::Error{"item 9 has no pocket"});
 		}
-		return item == 17 ? std::optional<std::uint16_t>{5} : std::nullopt;
+		const auto n = held(item, pending);
+		return n > 0 ? std::optional<std::uint16_t>{static_cast<std::uint16_t>(n)} : std::nullopt;
 	};
-	bag.itemRoom = [](std::uint16_t item, std::uint16_t n) -> rom::Result<bool> {
+	bag.itemRoom = [&](std::uint16_t item, std::uint16_t n,
+					   std::span<const script::ItemChange> pending) -> rom::Result<bool> {
 		if (item == 9) {
 			return std::unexpected(rom::Error{"item 9 has no pocket"});
 		}
-		return n <= 2;
+		return held(item, pending) + n <= 7;
 	};
-	const auto answer = [&](std::uint16_t command, std::uint16_t item, std::uint16_t n,
-							const script::Input &input) -> std::optional<std::uint32_t> {
-		const Blob file = build(command, item, n);
+	// The variables 0x8000 on get each answer in turn; none if the script does not end in its first step.
+	const auto answers = [&](std::vector<std::array<std::uint16_t, 3>> asks, const script::Input &input,
+							 std::vector<script::ItemChange> *changes = nullptr) -> std::optional<std::vector<std::uint16_t>> {
+		const Blob file = build(asks);
 		script::ScriptState s;
-		PT_CHECK(script::setVariable(s, 0x8005, 17) && script::setVariable(s, 0x8006, 6));
+		PT_CHECK(script::setVariable(s, 0x4010, 17) && script::setVariable(s, 0x4011, 6));
 		PT_CHECK(script::start(s, one(file), {0, 0, 0}));
 		if (!script::step(s, commands, one(file), input) || !s.contexts.empty()) {
 			return std::nullopt;
 		}
-		return *script::variable(s, 0x8004);
+		if (changes) {
+			*changes = s.items;
+		}
+		std::vector<std::uint16_t> got;
+		for (std::size_t k = 0; k < asks.size(); ++k) {
+			got.push_back(*script::variable(s, static_cast<std::uint16_t>(0x8000 + k)));
+		}
+		return got;
 	};
-	PT_CHECK(answer(bagHas, 17, 5, bag) == 1u && answer(bagHas, 17, 6, bag) == 0u);
-	PT_CHECK(answer(bagHas, 18, 0, bag) == 0u && answer(bagHas, 0x8005, 0x8006, bag) == 0u);
-	PT_CHECK(answer(bagRoom, 17, 2, bag) == 1u && answer(bagRoom, 17, 3, bag) == 0u && answer(bagRoom, 0x8005, 0x8006, bag) == 0u);
-	PT_CHECK(!answer(bagHas, 9, 1, bag) && !answer(bagRoom, 9, 1, bag));
-	PT_CHECK(!answer(bagHas, 17, 1, {}) && !answer(bagRoom, 17, 1, {}));
+	using Got = std::optional<std::vector<std::uint16_t>>;
+	PT_CHECK((answers({{bagHas, 17, 5}, {bagHas, 17, 6}, {bagHas, 18, 0}, {bagHas, 0x4010, 0x4011}}, bag) ==
+			  Got{{1, 0, 0, 0}}));
+	PT_CHECK((answers({{bagRoom, 17, 2}, {bagRoom, 17, 3}, {bagRoom, 0x4010, 0x4011}}, bag) == Got{{1, 0, 0}}));
+	std::vector<script::ItemChange> changes;
+	PT_CHECK((answers({{giveItem, 17, 2}, {giveItem, 17, 1}, {bagHas, 17, 7}, {takeItem, 17, 8}, {takeItem, 17, 7},
+					   {bagHas, 17, 1}, {takeItem, 18, 0}},
+					  bag, &changes) == Got{{1, 0, 1, 0, 1, 0, 0}}));
+	PT_CHECK((changes == std::vector<script::ItemChange>{{17, 2, false}, {17, 7, true}}));
+	for (const std::uint16_t command : {giveItem, takeItem, bagRoom, bagHas}) {
+		PT_CHECK(!answers({{command, 9, 1}}, bag) && !answers({{command, 17, 1}}, {}));
+	}
 }
 
 void soundWaits() {

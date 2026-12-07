@@ -89,6 +89,14 @@ inline constexpr std::uint32_t endless = 0xFFFFFFFF;
 inline constexpr std::uint32_t soundTail = 2, quietSoundFrames = 3;
 inline constexpr std::uint8_t jingleCountdown = 15;
 
+// A change a script made to the bag: 123 gives `n` of the item, 124 takes them (game-scripts.md, Commands 123 and 124).
+struct ItemChange {
+	std::uint16_t item = 0;
+	std::uint16_t n = 0;
+	bool take = false;
+	bool operator==(const ItemChange &) const = default;
+};
+
 // A trainer battle asked for by 229, 239 or 672: trainer numbers, 0 for none. The game's setup takes the battle's kind
 // from them (one enemy, the same enemy twice, two enemies, with a partner; game-scripts.md).
 struct BattleRequest {
@@ -158,6 +166,8 @@ struct ScriptState {
 	std::vector<std::uint16_t> sounds;
 	// Cries the scripts asked for (command 76), by species, until whoever plays them takes them.
 	std::vector<std::uint16_t> cries;
+	// Changes to the bag (123, 124), in order, until whoever keeps the bag applies them; the bag's answers see them.
+	std::vector<ItemChange> items;
 	// The message the scripts last asked for (command 44), for the message box to show.
 	std::optional<Message> message;
 	// The player and the people are held still by a script (from command 96 to command 97): the game's bit 0x40 on
