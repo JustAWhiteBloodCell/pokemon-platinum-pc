@@ -456,7 +456,11 @@ void grassToBattle(const rom::Image &image) {
 	PT_CHECK(g.step({.dx = 1}) && g.state() == field && g.battle());
 	const auto bytes = g.save();
 	PT_CHECK(g.load(bytes) && g.save() == bytes);
-	PT_CHECK(!g.choose({.kind = sim::wild::Choice::Kind::Run}) && g.save() == bytes);
+	// Running: away ends the battle ran, back on the same field; a failed try leaves the battle on. Then the saved
+	// battle is taken back to fight it out.
+	PT_CHECK(g.choose({.kind = sim::wild::Choice::Kind::Run}));
+	PT_CHECK(g.battle() || (g.wild().last == sim::wild::Outcome::Ran && g.state() == field));
+	PT_CHECK(g.load(bytes) && g.save() == bytes);
 	int turns = 0;
 	for (; turns < 30 && g.battle(); ++turns) {
 		auto t = g.choose({});
