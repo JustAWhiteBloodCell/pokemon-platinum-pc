@@ -106,7 +106,7 @@ AudioCue AudioCues::next(const Game &game, bool stepped, std::span<const std::ui
 	cue.restart = starts_ && *starts_ != game.scripts().musicStarts;
 	starts_ = game.scripts().musicStarts;
 	if (s.zone < zones_.size() && !cue.stopped) {
-		cue.music = zones_[s.zone][0];
+		cue.music = game.scripts().music.value_or(zones_[s.zone][0]);
 		if (zone_ && *zone_ < zones_.size() && zones_[*zone_][0] != *cue.music) {
 			const bool warped = std::abs(s.x - x_) + std::abs(s.z - z_) > 1;
 			cue.fade = warped ? kWarpFade : kBorderFade;
