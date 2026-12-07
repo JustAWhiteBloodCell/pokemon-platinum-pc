@@ -482,6 +482,9 @@ void catching() {
 	PT_CHECK(value(13, greatBall) == 175 && value(12, ultraBall) == 255 && value(16, ultraBall) == 170);
 	PT_CHECK(value(12, pokeBall, 1) == 2 * 127 && value(16, pokeBall, freezeBit) == 170 && value(16, pokeBall, 0x40) == 127);
 	PT_CHECK(value(16, 6) == 0xFFFFFFFFu);  // a Net Ball: not measured
+	foe.hp = 14;
+	auto onix = catchValue(foe, greatBall, 45, 0);  // 45 × 15 ÷ 10 = 67 first: 67 × 20 ÷ 48 = 27, not 28
+	PT_CHECK(onix && *onix == 27 && shakeThreshold(27) == 0x9248);
 	foe.maxHp = 0;
 	PT_CHECK(!catchValue(foe, pokeBall, 255, 0));
 	PT_CHECK(shakeThreshold(85) == 0xC30B && shakeThreshold(170) == 0xF0F0 && shakeThreshold(233) == 0xFFFF);

@@ -1122,7 +1122,7 @@ Result<std::uint32_t> catchValue(const Battler &foe, std::uint16_t ball, std::ui
 	if (foe.maxHp == 0 || foe.hp > foe.maxHp) {
 		return fail("battle: a catch needs an HP within a maximum above 0");
 	}
-	std::uint32_t a = (3u * foe.maxHp - 2u * foe.hp) * rate * tenths / (30u * foe.maxHp);
+	std::uint32_t a = rate * tenths / 10 * (3u * foe.maxHp - 2u * foe.hp) / (3u * foe.maxHp);
 	if ((status & (sleepBits | freezeBit)) != 0) {
 		a *= 2;
 	} else if ((status & otherStatusBits) != 0) {

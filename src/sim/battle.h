@@ -192,8 +192,9 @@ inline constexpr std::uint16_t masterBall = 1, ultraBall = 2, greatBall = 3, pok
 // A status as the game's battler keeps it at +0x6C: bits 0-2 sleep's turns, then poison, burn, freeze, paralysis and
 // bad poison (battle.md, Catching).
 inline constexpr std::uint32_t sleepBits = 0x07, freezeBit = 0x20, otherStatusBits = 0xD8;
-// The catch value (battle.md, Catching): (3 × maximum HP − 2 × HP) × the species' rate × the ball's rate in tenths,
-// ÷ (30 × maximum HP), rounded down, then × 2 for sleep or freeze or × 3 ÷ 2 for the other statuses. 255 or more
+// The catch value (battle.md, Catching): the species' rate × the ball's rate in tenths ÷ 10, rounded down, then
+// × (3 × maximum HP − 2 × HP) ÷ (3 × maximum HP), rounded down, then × 2 for sleep or freeze or × 3 ÷ 2 for the other
+// statuses. 255 or more
 // catches with no draw. Refused: a ball whose rate is not measured, a maximum HP of 0.
 [[nodiscard]] Result<std::uint32_t> catchValue(const Battler &foe, std::uint16_t ball, std::uint8_t rate,
                                                std::uint32_t status);

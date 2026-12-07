@@ -366,9 +366,9 @@ The player opens Bag in the bottom screen's menu (40, 175), the ball pocket (190
 the enemy has already chosen. Then, in this order (`confirmed`, the replay below):
 
 1. The turn's four opening draws (0x0224C6D5).
-2. The catch value **a** = (3 × maximum HP − 2 × HP) × the species' catch rate ([species.md](species.md)) × the
-   ball's rate in tenths ÷ (30 × maximum HP), rounded down; then × 2 when the wild Pokémon sleeps or is frozen, or
-   × 3 ÷ 2 (rounded down) for poison, burn, paralysis or bad poison. Ball rates: Poké Ball 10, Great Ball 15, Ultra
+2. The catch value **a**: the species' catch rate ([species.md](species.md)) × the ball's rate in tenths ÷ 10,
+   rounded down; then × (3 × maximum HP − 2 × HP) ÷ (3 × maximum HP), rounded down; then × 2 when the wild Pokémon
+   sleeps or is frozen, or × 3 ÷ 2 (rounded down) for poison, burn, paralysis or bad poison. Ball rates: Poké Ball 10, Great Ball 15, Ultra
    Ball 20.
 3. When a is 255 or more, the ball catches with no draw. Otherwise the shake threshold is **b** = 1048560 ÷ the
    integer square root, taken twice, of 16711680 ÷ a. One draw a shake (returns to 0x0224A939); a shake passes when
@@ -383,12 +383,13 @@ hooked the shake's call (exec 0x0224A938), where r7 holds b and r0 the draw, wit
 (battler +0x6C) written before the throw. Poké Ball at HP 16, 15, 13, 11, 7, 5, 3 and 2: b = 0xC30B, 0xCCCC, 0xD793,
 0xE38D, 0xF0F0, 0xFFFF, 0xFFFF and 0xFFFF, as the rule gives. Great Ball at 16: 0xD793; Ultra Ball at 16: 0xF0F0.
 Ultra Ball at 1 HP and at 12 HP made no shake draw (a = 488 and exactly 255); Poké Ball at 12 HP with sleep made
-draws (a = 254), which rules out rounding the ball's rate before the division or the status inside it. Status words
-1 (sleep) and 0x20 (freeze) gave b of a × 2; 0x08, 0x10, 0x40 and 0x80 gave b of a × 3 ÷ 2. The square roots and the
-order of the rounding are `likely`: they fit every b measured, and other orders that differ were ruled out where a
-run could tell them apart. The catch rate is the species record's +0x08: with the wild battler's species written as
+draws (a = 254), which rules out applying the status before the division. The ball's product is rounded before the
+HP factor: Onix (rate 45) at 14 of 16 HP and Snorlax (25) at 6 of 16 with a Great Ball gave b = 0x9248 (a = 27, from
+67 and 37 first), where one division at the end would give a = 28 and b = 0x97B3. The explainer read the same order
+in the code (0x0224A724). Status words
+1 (sleep) and 0x20 (freeze) gave b of a × 2; 0x08, 0x10, 0x40 and 0x80 gave b of a × 3 ÷ 2. The integer square roots are `likely`: they fit every b measured. The catch rate is the species record's +0x08: with the wild battler's species written as
 Onix (95), Snorlax (143) and Bibarel (400), whose bytes read 45, 25 and 127, b was 0x7FFF, 0x6BC9 and 0xA3D6, as the
-rule gives from those bytes. The Master Ball's b of 0x4103 fits a = 1, but why is not known.
+rule gives from those bytes. The Master Ball's b of 0x4103 fits a = 1; the explainer reads a ball rate of 0 for it (the byte before the rate table), and the result forced to a catch after the shakes (`guess` for how 0 becomes 0x4103).
 
 **The catch.** The game adds the wild Pokémon to the end of the party after the Pokédex page and the nickname
 question (No at (128, 140)). In the run that caught Starly at 6 of 13 HP (after a Tackle), the party's third entry
