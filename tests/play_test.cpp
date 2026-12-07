@@ -420,6 +420,27 @@ void talking(const rom::Image &image, apps::PlayOptions options) {
 		PT_CHECK(pages == 4 && g.scripts().contexts.empty() && !g.state().talking && g.scriptError().empty());
 		PT_CHECK(walksAgain(g));
 	}
+	// A sign (look 91 at (176, 744) of zone 3; its script shows the board, then waits at 59 for a key): A, B or a
+	// direction lets the player go, and a direction also walks away.
+	const auto sign = [&](sim::FieldInput leave, bool confirm) {
+		auto game = begin(3, 176, 745);
+		if (!game) {
+			return false;
+		}
+		apps::Game &g = **game;
+		for (int k = 0; k < 60; ++k) {
+			PT_CHECK(g.step({}).has_value());
+		}
+		const bool waiting = !g.scripts().contexts.empty() && g.box().shown && g.scriptError().empty();
+		PT_CHECK(waiting);
+		for (int k = 0; k < 30 && !g.scripts().contexts.empty(); ++k) {
+			PT_CHECK(g.step(k == 0 ? leave : sim::FieldInput{}, k == 0 && confirm).has_value());
+		}
+		PT_CHECK(g.scripts().contexts.empty() && g.scriptError().empty());
+		return waiting && walksAgain(g);
+	};
+	PT_CHECK(sign({.dz = 1}, false) && sign({}, true) && sign({.run = true}, false));
+	std::printf("play_test: zone 3's sign: let go by a direction, A and B\n");
 }
 
 // Into Route 201's grass from the tile beside it (zone 342, harness.md's grass-jit.dst) with a field seed whose rate
