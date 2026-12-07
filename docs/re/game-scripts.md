@@ -810,7 +810,8 @@ party.
 script with Turtwig and Piplup given by 150 first; the explainer named the routines). The field-move scripts are the
 common file 409 (numbers 10000 on): facing scripts for Cut, Rock Smash, Strength, Rock Climb, Surf, Defog and Waterfall,
 and the party menu's. They find the member with the move (154), name it (214) and show it (197) before the move's own
-command.
+command. The field starts 10003, 10004 and 10006 from the faced tile ([field-movement.md](field-movement.md), Facing a
+field move's tile).
 
 | Id | Operands | Does |
 |---|---|---|

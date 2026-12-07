@@ -3,7 +3,7 @@
 -- harness has shown and which are still guesses is in field-movement.md.
 --
 -- The world answers through host functions (src/sim/field.cpp): permission(zone, x, z), height(zone, x, z, y),
--- zone_at(zone, x, z), warp_at(zone, x, z), warp_zone/warp_arrival/warp_x/warp_z(zone, warp).
+-- zone_at(zone, x, z), warp_at(zone, x, z), warp_zone/warp_arrival/warp_x/warp_z(zone, warp), is_water(behaviour).
 
 local STAND, TURN, WALK, RUN, BUMP, HOP = 0, 1, 2, 3, 4, 5
 local ON_FOOT, SURFING = 0, 2
@@ -14,13 +14,6 @@ local BLOCKED = 0x8000  -- bit 15 of the permission word (maps.md: a guess)
 -- Tiles whose warp is taken by walking off them in one direction, not by stepping on: the exit mat (down) and the two
 -- kinds of stairs (field-movement.md, Warps: confirmed for the mat, likely for the stairs).
 local EXITS = { [0x65] = DOWN, [0x5E] = RIGHT, [0x5F] = LEFT }  -- behaviour -> the direction that takes the warp
-
--- Water: behaviours a walker cannot enter and a surfer can (field-movement.md, Surfing: 0x10 confirmed, the rest the
--- explainer's reading). 0x73, 0x78 and 0x7C are water only away from bridges, which is not modelled (O94).
-local WATER = {}
-for _, b in ipairs({ 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x19, 0x22, 0x2A, 0x50, 0x51, 0x52, 0x53, 0x73, 0x78, 0x7C }) do
-	WATER[b] = true
-end
 
 local DX = { [UP] = 0, [DOWN] = 0, [LEFT] = -1, [RIGHT] = 1 }
 local DZ = { [UP] = -1, [DOWN] = 1, [LEFT] = 0, [RIGHT] = 0 }
@@ -43,9 +36,10 @@ local function blocked(zone, x, z)
 	return (p & BLOCKED) ~= 0 and warp_at(zone, x, z) == NONE
 end
 
+-- Water: tiles a walker cannot enter and a surfer can (field-movement.md, Surfing).
 local function water(zone, x, z)
 	local p = permission(zone, x, z)
-	return p ~= NONE and WATER[p & 0xFF] == true
+	return p ~= NONE and is_water(p & 0xFF) == 1
 end
 
 local function settle(state)

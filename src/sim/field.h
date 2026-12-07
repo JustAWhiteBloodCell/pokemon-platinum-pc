@@ -104,6 +104,15 @@ std::optional<std::uint16_t> flagOf(const FieldState &state, std::uint16_t id);
 // Whether a person present, not hidden, was placed with no ground under them (command 813, O61).
 bool anyUngrounded(const FieldState &state);
 
+// What the facing check needs to know of the player's team.
+struct Party {
+	std::uint8_t badges = 0;  // a bit per badge
+	bool surfer = false;      // a member knows Surf (move 57)
+};
+
+// Whether a tile's behaviour (the permission word's low byte) is water (field-movement.md, Surfing).
+[[nodiscard]] bool isWater(std::uint8_t behaviour);
+
 // What the player holds during one step.
 struct FieldInput {
 	std::int8_t dx = 0, dz = 0;  // the direction pad: -1, 0 or 1; only one axis counts, z first
@@ -183,8 +192,11 @@ public:
 
 	// Talking, called when A is pressed: if the player stands and no script runs, and a person stands on the tile
 	// the player faces with a script, that script is started in `scripts` and `state.talking` names the person.
-	// Returns whether a talk started.
-	Result<bool> talk(FieldState &state, script::ScriptState &scripts, const script::Files &files);
+	// With no one there, the faced tile's behaviour may start a field move's script (field-movement.md, Facing a
+	// field move's tile): a waterfall 10006, a climb wall 10003, and water 10004 for a walker with `party`'s badge 3
+	// and Surf. Returns whether a script started.
+	Result<bool> talk(FieldState &state, script::ScriptState &scripts, const script::Files &files,
+					  const Party &party = {});
 	// After the scripts' frame: makes what they asked of the field (104: the person talked to turns to face the
 	// player; 523: the person talked to gets movement code 14 + facing; 58, 59: the player turns; 94: movement
 	// lists, played a frame a call, each taking one off `scripts.moving` when done) and forgets the talk once no

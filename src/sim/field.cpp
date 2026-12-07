@@ -773,6 +773,10 @@ std::vector<lua::HostFunction> FieldWorld::hostFunctions() {
 		{"warp_zone", 2, [=](Args a) { return warpField(a, 0); }},
 		{"warp_arrival", 2, [=](Args a) { return warpField(a, 1); }},
 		{"warp_x", 2, [=](Args a) { return warpField(a, 2); }},
+		{"is_water", 1,
+		 [](Args a) -> std::expected<std::int64_t, lua::Error> {
+			 return a[0] >= 0 && a[0] <= 0xFF && isWater(static_cast<std::uint8_t>(a[0])) ? 1 : 0;
+		 }},
 		{"warp_z", 2, [=](Args a) { return warpField(a, 3); }},
 	};
 }
@@ -989,16 +993,70 @@ std::optional<std::uint16_t> movementOf(const FieldState &state, std::uint16_t i
 	return std::nullopt;
 }
 
-Result<bool> FieldWorld::talk(FieldState &state, script::ScriptState &scripts, const script::Files &files) {
+bool isWater(std::uint8_t behaviour) {
+	constexpr std::array<std::uint8_t, 16> water{0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x19, 0x22,
+												 0x2A, 0x50, 0x51, 0x52, 0x53, 0x73, 0x78, 0x7C};
+	return std::ranges::contains(water, behaviour);
+}
+
+namespace {
+
+// The field move's script the faced tile's behaviour starts, if any (field-movement.md, Facing a field move's tile).
+std::optional<std::uint16_t> facingScript(const FieldState &state, std::uint8_t behaviour, const Party &party) {
+	constexpr std::uint8_t waterfall = 0x13, wallUpDown = 0x4B, wallSideways = 0x4C;
+	constexpr std::uint8_t surfBadge = 3;
+	if (behaviour == waterfall) {
+		return 10006;
+	}
+	const bool upDown = state.facing == Facing::Up || state.facing == Facing::Down;
+	if (behaviour == (upDown ? wallUpDown : wallSideways)) {
+		return 10003;
+	}
+	if (state.ride != Ride::Surf && isWater(behaviour) && (party.badges >> surfBadge & 1) != 0 && party.surfer) {
+		return 10004;
+	}
+	return std::nullopt;
+}
+
+}  // namespace
+
+Result<bool> FieldWorld::talk(FieldState &state, script::ScriptState &scripts, const script::Files &files,
+							  const Party &party) {
 	if (state.motion != Motion::Stand || !scripts.contexts.empty()) {
 		return false;
 	}
 	const auto [dx, dz] = ahead(state.facing);
-	const auto at = std::ranges::find_if(state.people, [&](const Person &p) {
-		return !p.hidden && p.x == state.x + dx && p.z == state.z + dz;
-	});
+	const std::int32_t x = state.x + dx, z = state.z + dz;
+	// Starts script `number`; `what` names the starter in an error.
+	const auto run = [&](std::uint16_t number, const std::string &what) -> Result<void> {
+		auto own = source_->zoneScripts(state.zone);
+		if (!own) {
+			return std::unexpected(own.error());
+		}
+		if (auto started = script::start(scripts, files, formats::resolveScript(number, own->file, own->messages));
+			!started) {
+			return fail(std::format("zone {} {}: script {}: {}", state.zone, what, number, started.error().message));
+		}
+		// The script's number, which command 228 reads; set only once the script has started.
+		scripts.number = number;
+		return {};
+	};
+	const auto at =
+		std::ranges::find_if(state.people, [&](const Person &p) { return !p.hidden && p.x == x && p.z == z; });
 	if (at == state.people.end()) {
-		return false;
+		auto permission = this->permission(state.zone, x, z);
+		if (!permission) {
+			return std::unexpected(permission.error());
+		}
+		const auto number =
+			*permission == none ? std::nullopt : facingScript(state, static_cast<std::uint8_t>(*permission), party);
+		if (!number) {
+			return false;
+		}
+		if (auto ran = run(*number, std::format("tile ({}, {})", x, z)); !ran) {
+			return std::unexpected(ran.error());
+		}
+		return true;
 	}
 	auto events = source_->people(state.zone);
 	if (!events) {
@@ -1011,17 +1069,9 @@ Result<bool> FieldWorld::talk(FieldState &state, script::ScriptState &scripts, c
 	if (number == 0 || number == formats::Person::noScript) {
 		return false;
 	}
-	auto own = source_->zoneScripts(state.zone);
-	if (!own) {
-		return std::unexpected(own.error());
+	if (auto ran = run(number, std::format("person {}", at->index)); !ran) {
+		return std::unexpected(ran.error());
 	}
-	if (auto started = script::start(scripts, files, formats::resolveScript(number, own->file, own->messages));
-		!started) {
-		return fail(std::format("zone {} person {}: script {}: {}", state.zone, at->index, number,
-								started.error().message));
-	}
-	// The event's number, which command 228 reads; set only once the script has started.
-	scripts.number = number;
 	state.talking = at->index;
 	return true;
 }

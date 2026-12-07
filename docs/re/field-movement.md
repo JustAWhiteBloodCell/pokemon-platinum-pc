@@ -64,6 +64,28 @@ onto water takes `FRAMES.surf` (8 frames a tile, as a run), and onto a tile a wa
 player surf at once and hop onto the faced tile, on it 16 frames later, as the harness shows. Bridges (0x73, 0x78 and
 0x7C) count as water everywhere (O94).
 
+## Facing a field move's tile
+
+`confirmed` by `tools/harness/field_facing.py` (from the test-bed script, the player warped by command 190, with a party
+of one written to the save, the badge byte set, and A pressed with no one on the faced tile; which script starts is
+told by its first message): with no person in the way, A starts a field move's script from the faced tile's
+behaviour, all three from file 409 ([game-scripts.md](game-scripts.md), Commands 154, 214 and 197):
+
+- a waterfall (0x13) starts 10006, Waterfall's, even for a walker with no badge (zone 172, standing on water);
+- a climb wall starts 10003, Rock Climb's: 0x4B facing up (zone 132), 0x4C facing left (zone 336), with no badge and no
+  member who knows Rock Climb. The explainer's reading (`likely`) is that 0x4B counts only facing up or down and 0x4C
+  only facing left or right; the ROM places no open tile beside a wall on its other sides, so this was not run;
+- water (0x10, Twinleaf's pond) starts 10004, Surf's, only with badge 3 (bit 3 of the badge byte) and a member who
+  knows Surf (move 57), and not while already surfing; without either, nothing starts, and A facing land starts
+  nothing.
+
+Each script then makes its own checks (154, 347) before asking. Which number the game keeps for command 228 in these
+scripts was not read; the engine gives the script's number (`guess`). By the explainer's reading (`likely`), Surf is
+not offered from a bridge over water; the engine has no bridges (O94).
+
+In the engine, `FieldWorld::talk` makes this check after looking for a person, with the badges and whether a member
+knows Surf given as `sim::Party`; `sim::isWater` holds the water behaviours, for the rules too.
+
 ## Warps
 
 `confirmed` by `field_timing.py` and by `make_states.py`'s run, which walks through these tiles and checks where the

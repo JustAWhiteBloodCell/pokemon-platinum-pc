@@ -57,6 +57,11 @@ public:
 			auto b = std::make_shared<formats::Block>(*block({{5, 4}}, 0, fx(8)));
 			for (std::size_t t = 25 * 32; t < 28 * 32; ++t)
 				b->permissions[t] = 0x0010;
+			// A climb wall for facing up or down at (20, 10), one for facing sideways at (22, 10), a waterfall at
+			// (24, 10).
+			b->permissions[10 * 32 + 20] = 0x004B;
+			b->permissions[10 * 32 + 22] = 0x004C;
+			b->permissions[10 * 32 + 24] = 0x8013;
 			return sim::FieldGrid{1, 1, {}, {b}};
 		}
 		if (number == 1) {
@@ -108,6 +113,27 @@ script::Files talkFiles() {
 		if (n != 0)
 			return std::unexpected(rom::Error{"no such file"});
 		return rom::Bytes(talkScript);
+	};
+}
+
+// File 409 of the field moves' scripts: seven entries that each only end.
+const std::vector<std::uint8_t> fieldMoveScripts = [] {
+	constexpr std::size_t entries = 7, code = entries * 4 + 2;
+	std::vector<std::uint8_t> file;
+	for (std::size_t i = 0; i < entries; ++i) {
+		const auto offset = static_cast<std::uint32_t>(code - (i * 4 + 4));
+		for (unsigned k = 0; k < 4; ++k)
+			file.push_back(static_cast<std::uint8_t>(offset >> 8 * k));
+	}
+	file.insert(file.end(), {0x13, 0xFD, 2, 0});
+	return file;
+}();
+
+script::Files fieldMoveFiles() {
+	return [](std::uint16_t n) -> rom::Result<rom::Bytes> {
+		if (n != 409)
+			return std::unexpected(rom::Error{"no such file"});
+		return rom::Bytes(fieldMoveScripts);
 	};
 }
 
@@ -933,7 +959,40 @@ void surfing() {
 	PT_CHECK(r.state.ride == sim::Ride::Walk);
 }
 
+// The faced tile starts a field move's script with no one on it: a waterfall 10006, a climb wall facing its way 10003,
+// water 10004 only for a walker with badge 3 and a Surf user (field-movement.md, Facing a field move's tile).
+void facingTiles() {
+	Run r;
+	const auto files = fieldMoveFiles();
+	const sim::Party able{0x08, true};
+	const auto started = [&](std::int32_t x, std::int32_t z, Facing facing, sim::Party party) -> std::uint16_t {
+		script::ScriptState scripts;
+		r.state.x = x, r.state.z = z, r.state.facing = facing;
+		auto talked = r.world.talk(r.state, scripts, files, party);
+		PT_CHECK(talked.has_value());
+		const bool ran = talked && *talked;
+		PT_CHECK(ran == (scripts.contexts.size() == 1) && !r.state.talking);
+		return ran ? scripts.number : 0;
+	};
+	r.state = {0, 3, 24, 0, Facing::Down, Motion::Stand, 0, 0, 1};
+	PT_CHECK(started(3, 24, Facing::Down, able) == 10004);
+	PT_CHECK(started(3, 24, Facing::Down, {0xF7, true}) == 0);
+	PT_CHECK(started(3, 24, Facing::Down, {0x08, false}) == 0);
+	PT_CHECK(started(3, 24, Facing::Up, able) == 0);  // land
+	r.state.ride = sim::Ride::Surf;
+	PT_CHECK(started(3, 25, Facing::Down, able) == 0);
+	r.state.ride = sim::Ride::Walk;
+	PT_CHECK(started(20, 11, Facing::Up, {}) == 10003);
+	PT_CHECK(started(21, 10, Facing::Left, {}) == 0);  // 0x4B is climbed facing up or down
+	PT_CHECK(started(21, 10, Facing::Right, {}) == 10003);
+	PT_CHECK(started(22, 11, Facing::Up, {}) == 0);
+	PT_CHECK(started(24, 11, Facing::Up, {}) == 10006);
+	r.state.motion = Motion::Walk;
+	PT_CHECK(started(24, 11, Facing::Up, {}) == 0);
+}
+
 int main() {
+	facingTiles();
 	surfing();
 	doors();
 	saveAndLoad();
