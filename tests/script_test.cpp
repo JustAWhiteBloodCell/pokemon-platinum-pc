@@ -1250,6 +1250,42 @@ void playersRom() {
 	std::printf("\n");
 	for (const auto &[what, n] : otherErrors)
 		std::printf("script_test: %zu stop with: %s\n", n, what.c_str());
+
+	// Home's white-out script (0x7E4; game-scripts.md, Home's white-out script), each message out at once, A pressed
+	// every frame and each movement over at once: the game's commands in the game's order, and 79 lets the script go
+	// on within a frame of the game's 150 after 78 (the sound clock's phase, O54).
+	script::Commands traced = commands;
+	std::vector<std::pair<int, std::uint16_t>> ran;
+	int frame = 0;
+	for (const std::uint16_t id : commands.known()) {
+		traced.set(id, [&, meaning = *commands.find(id)](script::Machine &m) {
+			ran.emplace_back(frame, m.command());
+			return meaning(m);
+		});
+	}
+	script::ScriptState home;
+	home.number = 0x7E4;
+	const script::Input atHome{true, true, true, {}, kindOf, 0, 0, lineOf, script::pad::a, std::nullopt, 0, 1, 414,
+							   soundOf, cryOf};
+	PT_CHECK(script::start(home, files, formats::resolveScript(0x7E4, 0, 0)));
+	script::Result<void> r = {};
+	for (; frame < 600 && r && !home.contexts.empty(); ++frame) {
+		r = script::step(home, traced, files, atHome);
+		home.moving = static_cast<std::uint8_t>(home.moving - home.moves.size());
+		home.moves.clear();
+	}
+	std::vector<std::uint16_t> homeOrder;
+	std::map<std::uint16_t, int> first;
+	for (const auto &[f, c] : ran) {
+		homeOrder.push_back(c);
+		first.emplace(c, f);
+	}
+	const std::vector<std::uint16_t> game{96, 94, 94, 95, 188, 189, 205, 44, 188, 189, 52, 78, 79, 334, 188, 189,
+										  32, 29, 32, 29, 44, 27, 49, 52, 97, 2};
+	PT_CHECK(r && home.contexts.empty() && home.heal && homeOrder == game);
+	PT_CHECK(first.contains(334) && first.contains(78) && std::abs(first[334] - first[78] - 150) <= 1);
+	std::printf("script_test: home's white-out script: %zu commands%s, 334 %d frames after 78\n", homeOrder.size(),
+				homeOrder == game ? " as the game runs them" : ", not the game's", first[334] - first[78]);
 }
 
 }  // namespace

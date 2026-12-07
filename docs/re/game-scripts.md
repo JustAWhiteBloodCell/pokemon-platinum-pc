@@ -426,6 +426,17 @@ another screen.
 | 571 | balls (value or variable) | Plays the healing machine with that many balls and waits: the next command (a 94) starts 180 + 34 × balls frames after it (214, 248 and 384 frames for 1, 2 and 6). Sound 1166 starts 38 frames in (seen in one run, not checked). Without the machine's model on the map the game stops at an assertion (the explainer's reading, `likely`) |
 | 334 | none | Heals the party and goes on: HP to max (0 to 23), every move's PP to full (33 to 35), status to 0 (8, poison, and 0x40 written first), for every member (a second at 5 HP healed too) |
 
+**Home's white-out script** (`confirmed` by `tools/harness/script_home.py`, from `whiteout-home.dst`, made by
+harness-rng's white-out runs: the player has lost, woken at home in zone 414 with respawn id 1, one Pokémon at 0 HP,
+and pressed A; A then pressed for 2 frames every 20). The script that runs is common script 2020 (0x7E4): its 26
+commands, from 96 to the end, are those the engine reads in 0x7E4, in that order (`script_test` runs it from the ROM
+and checks the order). The game does not start it as the player lands, but after the A press on the black screen
+(battle.md, Losing). Frames from the first command: two fades (188, 189) at 9 and 529, a message (44) from 25, 52, 78
+and 79 at 545, then 334 at 695, which heals the party (HP 0 to 23, PP 33 to 35), a second message from 711, 49 at 1633
+and the end at 1645. 79 lets the script go on 150 frames after 78; the engine gives 149, within a frame (O54). How long
+each message stays up is the box's (O34): the engine, with A every 20 frames, ends the script at frame 341, the game at
+1645.
+
 **Commands 188 and 189** (`confirmed` by `script_commands.py`: 188 with its operands changed, then 189, then a cry,
 after the mother's 73, and each alone; the word at 0x021BF5B4 +0x0C, which the explainer names as the fade's busy
 flag, and the master brightness registers 0x0400006C and 0x0400106C read each frame):
