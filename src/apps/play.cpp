@@ -627,7 +627,11 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 		}
 	}
 	if (press) {
-		if (auto talked = world_->talk(state, scripts, files_); !talked) {
+		// What the facing check needs (field-movement.md, Facing a field move's tile): move 57 is Surf.
+		const bool surfer = std::ranges::any_of(wild_.party, [](const sim::battle::Battler &b) {
+			return std::ranges::find(b.moves, std::uint16_t{57}) != b.moves.end();
+		});
+		if (auto talked = world_->talk(state, scripts, files_, sim::Party{wild_.badges, surfer}); !talked) {
 			return std::unexpected(talked.error());
 		}
 	}

@@ -1169,6 +1169,35 @@ void gamesWalks(const rom::Image &image) {
 
 // The mart in play (shop-screen.md, In play): list 8's stock as tools/harness/script_shop.py read it, 327's by the
 // badges, a purchase and a sale through the game, and the close that lets the script go on.
+// A facing the pond in Twinleaf starts Surf's script (10004) only with badge 3 and a member who knows Surf
+// (field-movement.md, Facing a field move's tile).
+void fieldMoveStart(const rom::Image &image, apps::PlayOptions options) {
+	options.zone = 411;
+	options.at = std::array<std::int32_t, 2>{108, 890};
+	options.facing = sim::Facing::Down;
+	options.scripts = {};
+	sim::battle::Battler member;
+	member.species = 387;
+	member.level = 30;
+	member.hp = member.maxHp = 80;
+	member.moves = {33, 57, 0, 0};
+	const auto starts = [&](std::uint8_t badges, bool surfer) {
+		options.badges = badges;
+		member.moves[1] = surfer ? 57 : 0;
+		options.party = {member};
+		auto game = apps::Game::create(image, options);
+		PT_CHECK(game.has_value());
+		if (!game) {
+			return false;
+		}
+		PT_CHECK((*game)->step({}, true).has_value());
+		return !(*game)->scripts().contexts.empty() && (*game)->scripts().number == 10004;
+	};
+	PT_CHECK(starts(1u << 3, true));
+	PT_CHECK(!starts(1u << 3, false));
+	PT_CHECK(!starts(0, true));
+}
+
 void mart(const rom::Image &image, apps::PlayOptions options) {
 	options.scripts.shop = script::Shop{false, 8};
 	options.money = 1000;
@@ -1475,6 +1504,7 @@ void playersRom() {
 	savesFromPlay(*image, options);
 	playersSaveCatch(*image, options);
 	talking(*image, options);
+	fieldMoveStart(*image, options);
 	mart(*image, options);
 	saveScript(*image, options);
 	starterPick(*image, options);

@@ -156,7 +156,8 @@ is drawn.
 
 1. Confirm pressed: if the message box has pages after the one shown, it turns the page and goes no further.
    Otherwise the field is asked to talk (`FieldWorld::talk`: the person ahead's script starts if the player stands
-   and none runs), and the press is the scripts' too.
+   and none runs, or with no one there a field move's script by the faced tile, given the badges and whether a party
+   member knows Surf; field-movement.md, Facing a field move's tile), and the press is the scripts' too.
 2. The scripts' frame (`script::step`), told that the message is out when the box shows its last page, the press,
    and that the player is still when standing; it may ask a present person's movement code (`sim::movementOf`,
    command 685) and a trainer's battle kind word (`trainerKinds`, the word at +0x10 of the trainer's record in
