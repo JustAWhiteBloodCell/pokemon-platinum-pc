@@ -227,8 +227,17 @@ void sectionOrders() {
 			const std::size_t at = 8 + 32 * slot;
 			const char which = order[slot];
 			test::put16(e, at + 30, static_cast<std::uint32_t>(0x7700 + which));  // a mark in every section
-			if (which == 'A')
+			if (which == 'A') {
 				test::put16(e, at, 387);
+				test::put16(e, at + 4, 0x7175);  // the trainer id
+				test::put16(e, at + 6, 0xC8CE);
+				test::put16(e, at + 8, 204);  // experience
+				e[at + 0x13] = 2;           // speed's effort value
+			}
+			if (which == 'C') {
+				test::put16(e, at, 0x13E);  // the name, one letter
+				test::put16(e, at + 2, 0xFFFF);
+			}
 			if (which == 'B') {
 				test::put16(e, at, 33);
 				test::put16(e, at + 2, 110);
@@ -245,6 +254,8 @@ void sectionOrders() {
 		auto m = formats::readPartyMember(e);
 		PT_CHECK(m && m->species() == 387 && m->move(0) == 33 && m->move(1) == 110 && m->move(2) == 0 &&
 		         m->pp(0) == 35 && m->pp(1) == 40);
+		PT_CHECK(m && m->trainerId() == 0xC8CE7175 && m->experience() == 204 && m->effort(3) == 2 &&
+		         m->nickname()[0] == 0x13E && m->nickname()[1] == 0xFFFF);
 		for (std::size_t which = 0; m && which < 4; ++which)
 			PT_CHECK(m->section(which)[30] == static_cast<std::uint8_t>('A' + which));
 	}

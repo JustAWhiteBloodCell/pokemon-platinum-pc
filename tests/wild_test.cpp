@@ -263,6 +263,9 @@ void saveAndLoad() {
 	PT_CHECK(wild::arrive(s, w, 0, grass, 12));
 	s.battleSeed = 0x1234;
 	s.last = wild::Outcome::Lost;
+	s.trainerId = 0xC8CE7175;
+	s.party[0].nickname = {0x13E, 0xFFFF};
+	s.party[0].trainerId = 0xC8CE7175;
 	const auto bytes = wild::save(s);
 	auto back = wild::load(bytes);
 	PT_CHECK(back && *back == s);

@@ -40,6 +40,10 @@ struct Battler {
 	std::uint8_t ability = 0;       // battler +0x27
 	std::uint32_t experience = 0;   // the party entry's total (battle.md, Experience); 0 for a foe
 	std::array<std::uint8_t, 6> effort{};  // effort values, in the IVs' stat order
+	std::uint32_t trainerId = 0;  // the original trainer's (saves.md, Party entry); 0 for a foe
+	// The party entry's name in the game's character codes, 0xFFFF after the last (saves.md); all 0 for none, where
+	// the species' name stands.
+	std::array<std::uint16_t, 11> nickname{};
 	bool operator==(const Battler &) const = default;
 };
 
@@ -148,7 +152,7 @@ inline constexpr std::uint32_t classGendersAddress = 0x020F0714;
                                 bool criticals);
 // One battler as bytes, as the battle state keeps it, for a party kept beside a battle; no version or checksum of its
 // own. loadBattler reads at `at` and moves it past.
-inline constexpr std::size_t battlerBytes = 2 + 2 + 1 + 10 + 4 + 8 + 4 + 8 + 4 + 4 + 2 + 1 + 4 + 6;
+inline constexpr std::size_t battlerBytes = 2 + 2 + 1 + 10 + 4 + 8 + 4 + 8 + 4 + 4 + 2 + 1 + 4 + 6 + 4 + 22;
 void saveBattler(std::vector<std::uint8_t> &out, const Battler &battler);
 [[nodiscard]] Result<Battler> loadBattler(std::span<const std::uint8_t> bytes, std::size_t &at);
 // Versioned and checksummed; another version, or a damaged state, is refused whole.

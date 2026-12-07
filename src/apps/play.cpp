@@ -113,6 +113,7 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(Error{"a party of " + std::to_string(options.party.size()) + ": six at most"});
 	}
 	game->wild_.party = options.party;
+	game->wild_.trainerId = options.trainerId;
 	game->wild_.field.state = options.fieldSeed;
 	game->hour_ = options.hour;
 	game->state_ = std::move(start);
@@ -662,6 +663,7 @@ rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options)
 	options.scripts.flags = save.flags;
 	options.scripts.gender = save.gender;
 	options.party.clear();
+	options.trainerId = save.trainerId;
 	for (const formats::PartyMember &m : save.party) {
 		sim::battle::Battler b;
 		b.species = m.species();
@@ -680,6 +682,8 @@ rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options)
 		b.personality = m.personality;
 		b.ivs = m.ivs();
 		b.experience = m.experience();
+		b.trainerId = m.trainerId();
+		b.nickname = m.nickname();
 		for (std::size_t i = 0; i < 6; ++i) {
 			b.effort[i] = m.effort(i);
 		}

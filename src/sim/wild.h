@@ -50,6 +50,7 @@ struct State {
 	std::optional<std::uint32_t> battleSeed;
 	std::optional<Outcome> last;  // how the last battle ended
 	std::uint16_t trainer = 0;    // the enemy trainer of the battle that is on, 0 in a wild battle
+	std::uint32_t trainerId = 0;  // the player's (saves.md), against which a Pokémon is the player's own or traded
 	bool operator==(const State &) const = default;
 };
 

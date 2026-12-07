@@ -26,7 +26,7 @@ std::optional<std::uint8_t> lead(const State &state) {
 }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'W', 'S'};
-constexpr std::uint32_t kVersion = 4;
+constexpr std::uint32_t kVersion = 5;
 
 void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes) {
 	for (int i = 0; i < bytes; ++i) {
@@ -274,6 +274,7 @@ std::vector<std::uint8_t> save(const State &s) {
 	put(out, s.battleSeed.value_or(0), 4);
 	put(out, s.last ? static_cast<std::uint8_t>(*s.last) : 0, 1);
 	put(out, s.trainer, 2);
+	put(out, s.trainerId, 4);
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -321,6 +322,7 @@ Result<State> load(std::span<const std::uint8_t> bytes) {
 	const auto seed = static_cast<std::uint32_t>(r.get(4));
 	const auto last = r.get(1);
 	s.trainer = static_cast<std::uint16_t>(r.get(2));
+	s.trainerId = static_cast<std::uint32_t>(r.get(4));
 	if (r.cut || r.at != r.in.size()) {
 		return fail("the wild state is cut off or too long");
 	}

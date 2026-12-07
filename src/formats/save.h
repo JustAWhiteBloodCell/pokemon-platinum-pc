@@ -55,6 +55,17 @@ struct PartyMember {
 		return static_cast<std::uint32_t>(word(section(0), 8)) | static_cast<std::uint32_t>(word(section(0), 10)) << 16;
 	}
 	std::uint8_t effort(std::size_t stat) const { return section(0)[0x10 + stat]; }
+	// The original trainer's id (A +0x04) and the name (C +0, 11 character codes): saves.md.
+	std::uint32_t trainerId() const {
+		return static_cast<std::uint32_t>(word(section(0), 4)) | static_cast<std::uint32_t>(word(section(0), 6)) << 16;
+	}
+	std::array<std::uint16_t, 11> nickname() const {
+		std::array<std::uint16_t, 11> out{};
+		for (std::size_t i = 0; i < out.size(); ++i) {
+			out[i] = word(section(2), 2 * i);
+		}
+		return out;
+	}
 	std::uint16_t move(std::size_t slot) const { return word(section(1), 2 * slot); }
 	std::uint8_t pp(std::size_t slot) const { return section(1)[8 + slot]; }
 	// The IVs, 5 bits each from bit 0: HP, attack, defence, speed, special attack, special defence (B +0x10, the

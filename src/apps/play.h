@@ -51,6 +51,7 @@ struct PlayOptions {
 	// The player's party, in order, as battlers (docs/re/saves.md, Party entry): none unless a save gives it. Types are
 	// taken from the ROM when a battle starts.
 	std::vector<sim::battle::Battler> party;
+	std::uint32_t trainerId = 0;  // the player's, from the save
 	// The game's clock: the hour picks the wild species, and only 12 is measured (sim::grassStep).
 	std::uint8_t hour = 12;
 	// The field generator's state at the start. The game's is not known (O39).

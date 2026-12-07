@@ -269,7 +269,7 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'S'};
-constexpr std::uint32_t kVersion = 5;
+constexpr std::uint32_t kVersion = 6;
 
 void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes) {
 	for (int i = 0; i < bytes; ++i) {
@@ -796,6 +796,10 @@ void saveBattler(std::vector<std::uint8_t> &out, const Battler &b) {
 	put(out, b.ability, 1);
 	put(out, b.experience, 4);
 	out.insert(out.end(), b.effort.begin(), b.effort.end());
+	put(out, b.trainerId, 4);
+	for (std::uint16_t ch : b.nickname) {
+		put(out, ch, 2);
+	}
 }
 
 Result<Battler> loadBattler(std::span<const std::uint8_t> bytes, std::size_t &at) {
@@ -831,6 +835,10 @@ Result<Battler> loadBattler(std::span<const std::uint8_t> bytes, std::size_t &at
 	b.experience = static_cast<std::uint32_t>(get(bytes, at, 4));
 	for (std::uint8_t &e : b.effort) {
 		e = static_cast<std::uint8_t>(get(bytes, at, 1));
+	}
+	b.trainerId = static_cast<std::uint32_t>(get(bytes, at, 4));
+	for (std::uint16_t &ch : b.nickname) {
+		ch = static_cast<std::uint16_t>(get(bytes, at, 2));
 	}
 	if (b.hp > b.maxHp) {
 		return fail("a battler has more HP than its maximum");

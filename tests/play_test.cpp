@@ -203,6 +203,7 @@ void fromSave(const rom::Image &image, const apps::PlayOptions &base) {
 	save.name.fill(0xFFFF);
 	save.name[0] = 0x12C;
 	save.gender = 1;
+	save.trainerId = 0xC8CE7175;
 	apps::PlayOptions options = base;
 	PT_CHECK(apps::startFromSave(save, options).has_value());
 	PT_CHECK(options.zone == 342 && options.at == (std::array<std::int32_t, 2>{115, 854}) &&
@@ -213,6 +214,7 @@ void fromSave(const rom::Image &image, const apps::PlayOptions &base) {
 	if (!game) {
 		return;
 	}
+	PT_CHECK((*game)->wild().trainerId == 0xC8CE7175);
 	const auto &s = (*game)->state();
 	PT_CHECK(s.zone == 342 && s.x == 115 && s.z == 854 && s.facing == sim::Facing::Right);
 	const auto has = [](const sim::FieldState &state, std::uint16_t id, std::uint16_t look) {
