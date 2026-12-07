@@ -59,7 +59,9 @@ to command 30 on flag 0x6E. Each case changes one thing and checks what the game
   press to the cry, the variable, the player's facing and the board's bytes, for A, B, each direction, two at once, X
   and no key;
 - 62 writing a saved variable, then a cry, after her 73, with keys pressed in turn: the frames from the last press to
-  the cry, and the variable.
+  the cry, and the variable;
+- 105 writing two saved variables after her 73, with the player's record +0x64 and +0x6C changed as it starts;
+- 44 with her message 11, then 53 or 52, then a cry: the window flag and the box's tiles on background 3.
 
 Runs without the JIT (exec hooks need the interpreter), so the house state is loaded into that mode; every case starts
 from the same load. Prints one line a case, exits 1 if any differs. About 15 s. usage: run.sh
@@ -557,6 +559,44 @@ def answered(nds: Nds, presses: list[str], gap=12) -> tuple:
     return (seen["cry"] - max(at) if "cry" in seen and at else seen.get("cry")), nds.u16(variable(LEFT_SIGN))
 
 
+def player_tile(nds: Nds, at=None) -> tuple[list, int, int]:
+    """105 writing LEFT_SIGN and the next variable, then a cry, after her 73: the player's record at +0x58, +0x60,
+    +0x64, +0x6C as 105 starts, and the two variables. `at` (x, z) is written to +0x64 and +0x6C as it starts."""
+    seen = []
+
+    def on105(addr, size):
+        seen.extend(nds.u32(PLAYER_RECORD + o) for o in (0x58, 0x60, 0x64, 0x6C))
+        if at:
+            nds.write(PLAYER_RECORD + 0x64, struct.pack("<I", at[0]))
+            nds.write(PLAYER_RECORD + 0x6C, struct.pack("<I", at[1]))
+
+    nds.hook("exec", handler(nds, 105), on105)
+    patched(nds, words(105, LEFT_SIGN, LEFT_SIGN + 1, 76, 25, 0, 2))
+    nds.hook("exec", handler(nds, 105), None)
+    return seen, nds.u16(variable(LEFT_SIGN)), nds.u16(variable(LEFT_SIGN + 1))
+
+
+def box_tiles(nds: Nds) -> int:
+    """How many tilemap entries of the main engine's background 3, rows 17-23, are not blank."""
+    dispcnt, bg3 = nds.u32(0x04000000), nds.u16(0x0400000E)
+    screen = 0x06000000 + (bg3 >> 8 & 31) * 0x800 + (dispcnt >> 27 & 7) * 0x10000
+    return sum(1 for r in range(17, 24) for c in range(32) if nds.u16(screen + 2 * (32 * r + c)) & 0x3FF)
+
+
+def closed(nds: Nds, command: int) -> tuple[list, int, int, list]:
+    """44 with her message 11, then `command` (52 or 53), then a cry, after her 73: the environment's +0x08 and the
+    box's tiles as each of them starts, and both 400 frames on, and the cries."""
+    seen = []
+    hooks = {handler(nds, c): (lambda a, n, c=c: seen.append((c, nds.u8(ENVIRONMENT + 8), box_tiles(nds))))
+             for c in (44, command, 76)}
+    for a, f in hooks.items():
+        nds.hook("exec", a, f)
+    log = patched(nds, words(44) + bytes([11]) + words(command, 76, 25, 0, 2))
+    for a in hooks:
+        nds.hook("exec", a, None)
+    return seen, nds.u8(ENVIRONMENT + 8), box_tiles(nds), [e[1] for e in log if e[0] == "cry"]
+
+
 def sign(message: int, style: int, *requests: int) -> bytes:
     out = words(54) + bytes([message, style]) + words(0, 0x800C)
     for r in requests:
@@ -882,6 +922,17 @@ def main() -> int:
     got = [answered(nds, p) for p in asked]
     check("62 asks YES or NO", got == [(3, 0), (3, 1), (3, 1), (3, 1), (3, 0), (3, 0), (3, 0)] + [(None, 0xFFFF)] * 3,
           list(zip(asked, got)))
+    # 105 writes the player's tile x and z, from their record's +0x64 and +0x6C (here the same as +0x58 and +0x60).
+    got = [player_tile(nds), player_tile(nds, (7, 9)), player_tile(nds, (300, 2))]
+    here = got[0][0]
+    check("105 gives the player's tile", here[:2] == here[2:] and got[0][1:] == tuple(here[2:]) and got[1][1:] == (7, 9)
+          and got[2][1:] == (300, 2), got)
+    # 53 closes the window (+0x08 to 0) and goes on, leaving the box's tiles on the screen; 52 clears them.
+    got = [closed(nds, 53), closed(nds, 52)]
+    drop, close = got
+    check("53 closes the window and leaves its picture", drop[1] == 0 and close[1] == 0 and drop[0][1][1] == 1
+          and drop[0][1][2] > 0 and drop[0][2][2] == drop[0][1][2] and drop[2] == drop[0][1][2] and close[0][2][2] == 0
+          and close[2] == 0 and drop[3] == close[3] == [25], got)
     return 1 if failed else 0
 
 

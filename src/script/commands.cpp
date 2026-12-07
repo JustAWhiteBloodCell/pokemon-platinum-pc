@@ -17,7 +17,7 @@ inline constexpr std::uint16_t playSound = 73;
 inline constexpr std::uint16_t showMessage = 44;
 inline constexpr std::uint16_t playCry = 76;
 inline constexpr std::uint16_t waitPress = 49;
-inline constexpr std::uint16_t closeMessage = 52;
+inline constexpr std::uint16_t closeMessage = 52, dropWindow = 53, playerTile = 105;
 inline constexpr std::uint16_t holdPeople = 96;
 inline constexpr std::uint16_t releasePeople = 97;
 inline constexpr std::uint16_t facePlayer = 104;
@@ -431,6 +431,26 @@ Commands Commands::engine() {
 	c.set(id::closeMessage, [](Machine &m) -> Result<Flow> {
 		m.state().message.reset();
 		m.state().windowOpen = false;
+		return Flow::Continue;
+	});
+	// The box's last picture stays where it was drawn, so the message is kept for whoever draws it.
+	c.set(id::dropWindow, [](Machine &m) -> Result<Flow> {
+		m.state().windowOpen = false;
+		return Flow::Continue;
+	});
+	c.set(id::playerTile, [](Machine &m) -> Result<Flow> {
+		auto ops = pair(m);
+		if (!ops) {
+			return std::unexpected(ops.error());
+		}
+		if (!m.input().playerAt) {
+			return fail("105 asks for the player's tile, and no field is given here");
+		}
+		const auto [x, z] = *m.input().playerAt;
+		auto set = setVariable(m.state(), ops->first, x).and_then([&] { return setVariable(m.state(), ops->second, z); });
+		if (!set) {
+			return fail(std::format("105: {}", set.error().message));
+		}
 		return Flow::Continue;
 	});
 	// The field makes the change: it knows who was talked to.

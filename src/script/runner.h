@@ -44,7 +44,9 @@ struct Input {
 	// The trainer number of the player's travelling partner, 0 for none; 229 puts it in the battle it asks for.
 	std::uint16_t partner = 0;
 	TrainerText trainerText = {};  // asked by 230; empty where no trainer messages are, and 230 then fails
-	std::uint16_t pressed = 0;  // the keys newly pressed this frame, as `pad` bits; read by 58 and 59
+	std::uint16_t pressed = 0;  // the keys newly pressed this frame, as `pad` bits; read by 58, 59 and 62
+	// The player's tile x and z on the zone's grid, asked by 105; none where no field is, and 105 then fails.
+	std::optional<std::array<std::uint16_t, 2>> playerAt = {};
 };
 
 // What a command leaves its script to do next.

@@ -21,7 +21,7 @@ namespace cmd = formats::command;
 // Command ids of the meanings commands.cpp knows, as the scripts here use them.
 constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 18, setFlag = 30, clearFlag = 31, testFlag = 32,
 						setFlagAt = 35, testFlagAt = 37, add = 38, subtract = 39, setNumber = 40, copy = 41,
-						setValue = 42, showMessage = 44, waitPress = 49, closeMessage = 52, playCry = 76, holdPeople = 96, releasePeople = 97, facePlayer = 104,
+						setValue = 42, showMessage = 44, waitPress = 49, closeMessage = 52, dropWindow = 53, playerTile = 105, playCry = 76, holdPeople = 96, releasePeople = 97, facePlayer = 104,
 						bufferPlayerName = 205, getGender = 333, getStartedIndex = 228,
 						callScript = 20, endCalled = 21, getMovement = 685,
 						bufferRivalName = 206, getDoubleTrainer = 233, move = 94, waitMoves = 95,
@@ -646,6 +646,34 @@ void flow() {
 	script::ScriptState noAnswer;
 	PT_CHECK(!runAll(noAnswer, nq.done()));
 
+	// 105 writes the player's tile x and z; with no field it fails.
+	Builder pt(1);
+	pt.entry(0);
+	pt.op(playerTile).u16(0x8004).u16(0x4080);
+	pt.op(cmd::end);
+	const Blob ptf = pt.done();
+	script::ScriptState at;
+	script::Input onField;
+	onField.playerAt = std::array<std::uint16_t, 2>{300, 7};
+	PT_CHECK(script::start(at, one(ptf), {0, 0, 0}) && script::step(at, commands, one(ptf), onField));
+	PT_CHECK(at.contexts.empty() && script::variable(at, 0x8004) == 300 && script::variable(at, 0x4080) == 7);
+	script::ScriptState noField;
+	PT_CHECK(!runAll(noField, ptf));
+
+	// 53 closes the window and keeps the message, whose picture stays; 52 drops both.
+	Builder dw(1);
+	dw.entry(0);
+	dw.op(showMessage).u8(5);
+	dw.op(dropWindow);
+	dw.op(cmd::end);
+	const Blob dwf = dw.done();
+	script::ScriptState dropped;
+	script::Input textOut;
+	textOut.messageOut = true;
+	PT_CHECK(script::start(dropped, one(dwf), {0, 0, 0}) && script::step(dropped, commands, one(dwf), textOut) &&
+			 script::step(dropped, commands, one(dwf), textOut));
+	PT_CHECK(dropped.contexts.empty() && !dropped.windowOpen && (dropped.message == script::Message{0, 5}));
+
 	// 523 asks the field to settle the person talked to, and goes on.
 	Builder st(1);
 	st.entry(0);
@@ -952,7 +980,8 @@ void playersRom() {
 			// Every frame, as if each message came out at once, A were pressed, no one were mid-step and no one
 			// present (685 gives 0), and the party had no Pokémon (238 gives 0).
 			const script::Input every{true, true, true, [](std::uint16_t) { return std::optional<std::uint16_t>{}; },
-									  kindOf, 0, 0, lineOf, script::pad::a};
+									  kindOf, 0, 0, lineOf, script::pad::a,
+									  std::array<std::uint16_t, 2>{0, 0}};
 			for (int frame = 0; frame < 32 && r && !s.contexts.empty(); ++frame) {
 				r = script::step(s, commands, files, every);
 				// No field here: every movement 94 gives ends at once.

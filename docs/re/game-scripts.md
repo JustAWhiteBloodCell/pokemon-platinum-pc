@@ -214,27 +214,27 @@ pointer, `likely`, not run).
 `tests/gamescript_test.cpp` builds files in the test. With `PT_ROM` set, it also walks every command file of the ROM.
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
-Variables and flags, and 20, 21, 44, 49, 52, 76, 94, 95, 96, 97, 104, 205, 206, 51, 54, 56, 57, 58, 59, 62, 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 523, 672 and 685. Run from a fresh state,
+Variables and flags, and 20, 21, 44, 49, 52, 76, 94, 95, 96, 97, 104, 205, 206, 51, 54, 56, 53, 57, 58, 59, 62, 105, 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 523, 672 and 685. Run from a fresh state,
 with each movement counted done at once, each battle won at once, A pressed each step (so YES at every 62) and no Pokémon in the party, of
-the 4,079 entries of the ROM's command files 1,906 end, 1,724 stop at a command with no meaning yet (180 different
+the 4,079 entries of the ROM's command files 1,930 end, 1,696 stop at a command with no meaning yet (186 different
 commands), 1 at a 56 with no board, 394 at a
 230 whose trainer has no line of that kind (the pass starts the trainers' shared routine with every trainer's number;
-trainers without such a line have scripts of their own, `guess`), 49 at a return with no call (which the game does
-not check), 3 at movement actions 74 and 71, 1 at a 94 on object 0xF2, and 1 at a 233 whose number names a trainer
+trainers without such a line have scripts of their own, `guess`), 51 at a return with no call (which the game does
+not check), 5 at movement actions 74 and 71, 1 at a 94 on object 0xF2, and 1 at a 233 whose number names a trainer
 past the archive (event number 3927). The commands that stop the most entries:
 
 | Command | Entries stopped |
 |---|---|
 | 75 | 670 |
 | 188 | 77 |
-| 105 | 66 |
-| 53 | 48 |
 | 125 | 36 |
 | 347 | 36 |
 | 126 | 34 |
 | 568 | 33 |
 | 55 | 25 |
 | 48 | 24 |
+| 328 | 22 |
+| 445 | 21 |
 
 75 is confirmed but waits on a sound's length, which the simulation does not
 have yet (O34).
@@ -400,6 +400,18 @@ move, the script is still waiting 300 frames later. The cry comes 3 frames after
 frame later than after 59. The entries are pl_msg bank 361's entries 41 and 42, the window is at tile (25, 13), 6 × 4
 tiles, and A, B and a move play sound 1500 (`likely`, the explainer's reading; not drawn or played here, O50). The
 message window stays open; a later 52 closes it.
+
+**Command 105** (`confirmed` by `script_commands.py`: 105 writing two saved variables after the mother's 73): two
+operands, variables. The first gets the player's tile x and the second their tile z, from the player's record at +0x64
+and +0x6C; those written as 105 starts (7 and 9, 300 and 2) are what the variables get. In the house state they equal
++0x58 and +0x60 (4 and 7), the words the movement runs compare with the field's tile. The script goes on.
+
+**Command 53** (`confirmed` by `script_commands.py`: 44 with her message 11, then 53 or 52, then a cry, after the
+mother's 73): no operands. Like 52 it closes the message window (the environment's +0x08 goes from 1 to 0, and its
+pointer at +0x14 to 0) and the script goes on, but it leaves the box's picture: the 192 non-blank tilemap entries of
+background 3, rows 17-23, are still there at the cry and 400 frames later, where after 52 there are none. The
+explainer reads 53 as freeing the window without clearing its tiles (`likely`); a script uses it before a fade or
+another screen.
 
 **Command 523** (`confirmed` by `script_commands.py`: 523 and then a cry after the mother's 73): no operands. The
 person the event's environment points to at +0x2C (the person talked to; her record here) gets the movement code 14 +
