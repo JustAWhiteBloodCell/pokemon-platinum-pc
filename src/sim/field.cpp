@@ -838,6 +838,7 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 			}
 		}
 	}
+	scripts.propAnimations.clear();  // nothing plays prop animations yet (O79)
 	const auto warpMoves = std::exchange(scripts.warpMoves, {});
 	if (!warpMoves.empty()) {
 		auto w = warpsOf(state.zone);

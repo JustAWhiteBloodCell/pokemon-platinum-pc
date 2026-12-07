@@ -2536,6 +2536,29 @@ void section7Marks() {
 	}
 }
 
+// 360 asks the field for a prop's animation at block x 32 + tile x, block z 32 + tile z, the tiles read as values,
+// and goes on in its step (game-scripts.md, Command 360).
+void propAnimations() {
+	const auto commands = script::Commands::engine();
+	constexpr std::uint16_t animateProp = 360, setNumber = 40;
+	Builder f(1);
+	f.entry(0);
+	f.op(animateProp).u16(3).u16(27).u16(0x8004).u16(11).u8(77);
+	f.op(setNumber).u16(0x4000).u16(1).op(cmd::end);
+	const Blob file = f.done();
+	script::ScriptState s;
+	PT_CHECK(script::setVariable(s, 0x8004, 9) && script::start(s, one(file), {0, 0, 0}));
+	PT_CHECK(script::step(s, commands, one(file), {}) && s.contexts.empty() && script::variable(s, 0x4000) == 1);
+	PT_CHECK((s.propAnimations == std::vector<script::PropAnimation>{{105, 875, 77}}));
+	PT_CHECK(script::load(script::save(s)) == s);
+	Builder g(1);
+	g.entry(0);
+	g.op(animateProp).u16(0x4000).u16(0).u16(0).u16(0).u8(77).op(cmd::end);
+	const Blob far = g.done();
+	script::ScriptState t;
+	PT_CHECK(script::start(t, one(far), {0, 0, 0}) && !script::step(t, commands, one(far), {}));
+}
+
 int main() {
 	variablesAndFlags();
 	saveAndLoad();
@@ -2552,5 +2575,6 @@ int main() {
 	playersRom();
 	saveScript();
 	section7Marks();
+	propAnimations();
 	return test::finish("script_test");
 }

@@ -155,6 +155,15 @@ struct WarpMove {
 	bool operator==(const WarpMove &) const = default;
 };
 
+// A map prop's animation asked for by 360 (game-scripts.md, Command 360): the prop nearest tile (x, z) among the
+// game's door models, and the animation's number.
+struct PropAnimation {
+	std::uint16_t x = 0;
+	std::uint16_t z = 0;
+	std::uint8_t animation = 0;
+	bool operator==(const PropAnimation &) const = default;
+};
+
 inline constexpr std::array<std::uint16_t, 6> group1Kinds{2, 7, 11, 13, 14, 19};
 
 // An entry of save section 27's groups 1 and 2 (game-scripts.md, Commands 566 and 568).
@@ -308,6 +317,8 @@ struct ScriptState {
 	std::vector<WarpChange> warpChanges;
 	// Asked by 394, in order; the field keeps them for the zone and clears this.
 	std::vector<WarpMove> warpMoves;
+	// Asked by 360, in order; the field takes them and clears this.
+	std::vector<PropAnimation> propAnimations;
 	// The field generator's state after 645's draws, for whoever keeps the generator to take; later draws in the same
 	// step go on from it.
 	std::optional<std::uint32_t> fieldSeed;
