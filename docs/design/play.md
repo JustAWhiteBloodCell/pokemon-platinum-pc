@@ -177,7 +177,8 @@ rows into the box, 16 apart). A wait to scroll (0x25BD) is taken as a new page, 
 corner. `confirmed` for style 0 by `tools/harness/message_frame.py`: the game's tile map, tiles and palettes as
 said, and with `pt_play --message 555,0,2 --picture OUT` the engine's box equals the game's, pixel for pixel, but
 for the arrow the game shows while pages follow, which we do not draw (O35). The style is 0; the player's choice in
-the save's options is not read (O35).
+the save's options is not read (O35). The archive holds 20 frame tile sets and 20 palettes, so the engine offers styles
+0-19, though the option's 5 bits could name 32: that 20 are offered is a `guess`.
 
 Names: a buffer command in the text (group 0x01, `docs/re/text.md`) draws the message buffer its first parameter
 names, where it stands, in the same font. `confirmed` for command 0x0103 by `tools/harness/message_names.py`: with

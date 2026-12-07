@@ -18,8 +18,7 @@
 
 // The field: where the player stands and how they move (docs/re/field-movement.md). The state is one value that saves
 // and loads whole; the movement rules are Lua (scripts/field/, docs/design/scripting.md) over that state, asking the
-// world about permissions, heights, zones and warps through host functions. Which timings and rules are the game's
-// and which are still guesses is in field-movement.md.
+// world about permissions, heights, zones and warps through host functions. Their evidence: field-movement.md.
 namespace pt::sim {
 
 using rom::Error;
@@ -33,7 +32,7 @@ enum class Motion : std::uint8_t { Stand = 0, Turn = 1, Walk = 2, Run = 3, Bump 
 // zone's event file on entering the zone.
 struct Person {
 	std::uint16_t index = 0;  // in the zone's event file
-	std::uint16_t id = 0;     // the event's id, what scripts name the person by (events.md: a guess)
+	std::uint16_t id = 0;     // the event's id, what scripts name the person by (events.md)
 	std::uint16_t look = 0;   // which character (looks.md), resolved: never a look that names a variable
 	std::uint16_t movement = 0;  // the event's word 4, which the game keeps in the person's record (+0x14) for 685
 	std::int32_t x = 0, z = 0;  // tile on the zone's grid

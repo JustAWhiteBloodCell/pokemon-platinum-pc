@@ -1,5 +1,5 @@
 // Shows a zone of the player's ROM: its map blocks and the buildings placed on them, with their textures, through
-// the field camera (docs/design/overworld-view.md). The camera's values are guesses until the harness reads the game's.
+// the field camera (docs/design/overworld-view.md, The field camera).
 //
 // usage: pt_zone [--rom ROM] --zone N [--api vulkan|opengl] [--mode accurate|enhanced] [--no-buildings]
 //                [--at X,Y,Z] [--around R] [--game-camera SIN,COS,ASPECT,NEAR,FAR,EX,EY,EZ,TX,TY,TZ] [--overview]

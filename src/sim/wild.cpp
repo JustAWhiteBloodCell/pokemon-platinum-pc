@@ -15,7 +15,7 @@ std::unexpected<Error> fail(std::string message) {
 constexpr std::size_t speciesCount = 493;  // species.md
 constexpr std::size_t partyLimit = 6;
 
-// The first party member able to fight: the one the game sends out (`guess`: every run so far had one Pokémon).
+// The first party member able to fight, sent out first (battle.md, The engine's turn).
 std::optional<std::uint8_t> lead(const State &state) {
 	for (std::size_t i = 0; i < state.party.size(); ++i) {
 		if (state.party[i].hp > 0) {
@@ -124,7 +124,7 @@ Result<bool> arrive(State &state, const World &world, std::uint16_t zone, std::u
 	}
 	const auto fighter = lead(state);
 	if (!fighter) {
-		return false;  // nobody to fight: no draw is made (a guess; the game keeps a party-less player out of grass)
+		return false;  // nobody to fight: no draw (encounters.md, The engine's rule)
 	}
 	if (zone >= world.zoneRecords.size()) {
 		return fail(std::format("wild: zone {} is past the zone table", zone));

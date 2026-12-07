@@ -217,8 +217,8 @@ Result<ZoneScene> loadZone(const rom::Image &image, const fs::Tree &tree, cache:
 	if (!grid) {
 		return std::unexpected(grid.error());
 	}
-	// Each area's two texture sets, read when a cell of it is first drawn: for buildings (by the area's building list:
-	// a guess) and for the ground.
+	// Each area's two texture sets, read when a cell of it is first drawn: for buildings (by the area's building list,
+	// overworld-view.md) and for the ground.
 	struct AreaSets {
 		Set buildings, map;
 	};

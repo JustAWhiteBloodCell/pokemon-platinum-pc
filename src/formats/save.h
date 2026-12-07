@@ -27,7 +27,7 @@ inline constexpr std::uint32_t saveFooterMagic = 0x20060623;
 std::uint16_t saveCrc16(Bytes data);
 
 struct SaveFooter {
-	std::uint32_t first = 0;   // 1 in every save seen; a save counter is a guess
+	std::uint32_t first = 0;   // what it counts: saves.md
 	std::uint32_t second = 0;  // 1 in every save seen
 	std::uint32_t size = 0;
 	std::uint32_t magic = 0;
@@ -47,8 +47,7 @@ struct PartyMember {
 	std::array<std::array<std::uint8_t, 32>, 4> sections{};
 	// Decrypted battle values: 0x64 bytes.
 	std::array<std::uint8_t, 0x64> battle{};
-	// Section 0-3 (A-D): where it is stored, by ((personality >> 13) & 31) mod 24 (docs/re/saves.md). Where A and B
-	// are is confirmed for all 24 orders; C and D are placed by the same table, a guess.
+	// Section 0-3 (A-D): where it is stored, by ((personality >> 13) & 31) mod 24 (docs/re/saves.md).
 	const std::array<std::uint8_t, 32> &section(std::size_t which) const;
 	std::uint16_t species() const { return word(section(0), 0); }
 	std::uint16_t move(std::size_t slot) const { return word(section(1), 2 * slot); }
@@ -107,8 +106,8 @@ struct Save {
 };
 
 // A chip image of 0x80000 bytes, or a .dsv file (the same, then DeSmuME's footer). The half read is the one whose
-// two blocks are both valid; when both halves are, the one whose block 0 footer has the larger first word (a guess
-// that this word counts saves), and equal words are refused.
+// two blocks are both valid; when both halves are, the one whose block 0 footer has the larger first word
+// (docs/re/saves.md), and equal words are refused.
 Result<Save> readSave(Bytes file);
 
 }  // namespace pt::formats

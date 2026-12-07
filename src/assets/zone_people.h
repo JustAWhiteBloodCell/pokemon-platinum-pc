@@ -19,8 +19,7 @@ namespace pt::assets {
 using rom::Error;
 using rom::Result;
 
-// The look table: pairs {u32 look, u32 texture set's member}, ending with look 0xFFFF, in overlay 5 (`likely`:
-// found by its structure; look 0 is the player's boy, 263 the girl).
+// The look table: pairs {u32 look, u32 texture set's member}, ending with look 0xFFFF, in overlay 5 (docs/re/looks.md).
 inline constexpr std::uint32_t kLookOverlay = 5;
 inline constexpr std::uint32_t kLookTableAddress = 0x021FC9B4;
 
@@ -32,7 +31,7 @@ Result<std::map<std::uint16_t, std::uint32_t>> readLooks(const rom::Image &image
 Result<std::map<std::string, std::uint32_t>> characterModels(const fs::Tree &tree);
 
 // The character of a texture set of mmodel.narc: drawn on the model named as the set's first palette if there is
-// one (a rock, a tree), else on the billboard (a `guess`, docs/design/play.md).
+// one (a rock, a tree), else on the billboard (docs/design/play.md).
 Result<Character> loadLook(const fs::Tree &tree, cache::Store *store, std::uint32_t textures,
 						   const std::map<std::string, std::uint32_t> &models);
 
@@ -41,8 +40,8 @@ inline constexpr std::uint32_t kBillboardModel = 421;
 
 // Boards (signboards, mailboxes and the like: looks 91-96, 183, 209, 262) are not in the look table. Each is a model of
 // data/mmodel/fldeff.narc, by a table in overlay 5 of nine pairs {u32 look, u32 member}, and is drawn moved from its
-// tile by a vector of a second table, of {u32 look, then x, y, z in 20.12}, ending with look 0xFFFF (`confirmed`,
-// docs/re/looks.md).
+// tile by a vector of a second table, of {u32 look, then x, y, z in 20.12}, ending with look 0xFFFF
+// (docs/re/looks.md).
 inline constexpr std::uint32_t kBoardTableAddress = 0x02200230;
 inline constexpr std::size_t kBoardCount = 9;
 inline constexpr std::uint32_t kBoardOffsetAddress = 0x021FB51C;
@@ -57,7 +56,7 @@ Result<std::map<std::uint16_t, Board>> readBoards(rom::Bytes overlay, std::uint3
 Result<std::map<std::uint16_t, Board>> readBoards(const rom::Image &image, const fs::Tree &tree);
 
 // Looks 101 to 116 stand for the look in saved variables 0x4020 to 0x402F, read when the person is placed
-// (`confirmed`, docs/re/looks.md). Placement resolves them, not drawing.
+// (docs/re/looks.md). Placement resolves them, not drawing.
 inline constexpr std::uint16_t kFirstVariableLook = 101;
 inline constexpr std::uint16_t kLastVariableLook = 116;
 inline constexpr std::uint16_t kFirstLookVariable = 0x4020;

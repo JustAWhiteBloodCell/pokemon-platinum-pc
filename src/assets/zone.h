@@ -52,13 +52,12 @@ struct ZoneScene {
 	std::vector<std::string> notes;  // what was left out, and why: a model refused, a texture not found
 };
 
-// Where the centre of a grid's cell is. Rows run along z (maps.md, a guess); the grid's height plane is not applied
+// Where the centre of a grid's cell is. Rows run along z (maps.md); the grid's height plane is not applied
 // (open-items.md O22).
 std::array<float, 3> blockCentre(std::size_t column, std::size_t row);
 
 // The first of the texture sets, in order, that has both the material's texture and its palette (a texture without a
-// palette, format 7, needs only the texture). Which sets the game searches, and in which order, is a guess
-// (docs/design/overworld-view.md).
+// palette, format 7, needs only the texture); the sets and their order: docs/design/overworld-view.md.
 std::optional<std::size_t> lookUp(std::span<const formats::TextureSet *const> sets, const convert::MeshMaterial &material);
 
 // Collects instances of models into one scene. Each model's images are made once.

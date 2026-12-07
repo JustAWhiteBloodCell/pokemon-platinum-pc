@@ -14,7 +14,7 @@
 
 // A single battle, one Pokémon a side, turn by turn (docs/re/battle.md). Only what the harness has shown is played;
 // anything else (a move effect, a speed tie, a stage whose accuracy ratio is unmeasured, a trainer AI flag or a
-// situation nobody has run) is refused with an error that names it, never guessed.
+// situation nobody has run) is refused with an error that names it.
 namespace pt::sim::battle {
 
 using rom::Error;

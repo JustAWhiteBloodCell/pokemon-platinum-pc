@@ -73,8 +73,7 @@ struct PlayOptions {
 [[nodiscard]] rom::Result<script::TrainerKind> trainerKinds(const fs::Tree &tree);
 
 // The message box as the simulation sees it (play.md, Talking): the message the scripts asked for, its page and how
-// many it has. Text is out at once (O34); a page ends at a wait for a new box (confirmed, play.md) or a scroll (a
-// guess, O35), and a press of Confirm on any but the last turns the page instead of reaching the
+// many it has. Text is out at once (O34); a page ends at a wait for a new box or a scroll (play.md, O35), and a press of Confirm on any but the last turns the page instead of reaching the
 // scripts.
 // What each message buffer holds as the message is shown, in the game's character codes: a buffer command (group
 // 0x01) in the text draws buffer n, its first parameter.
@@ -107,7 +106,7 @@ struct MessageArt {
 	std::array<std::uint16_t, 16> frameColors{}, windowColors{};
 };
 // Styles 0-19: the archive holds 20 frame tile sets of one size (members 2-21) and 20 palettes (25-44); the option's
-// 5 bits could name 32 (a guess that 20 are offered).
+// 5 bits could name 32 (play.md, Talking).
 inline constexpr std::uint8_t kFrameStyles = 20;
 [[nodiscard]] rom::Result<MessageArt> readMessageArt(const fs::Tree &tree, std::uint8_t style = 0);
 
@@ -196,7 +195,7 @@ private:
 };
 
 // Which of a character's `frames` shows the state, from 0. Sets of 16 frames or more: four a facing, in the order up,
-// down, left, right, the running ones from 16 (`likely`); the walk cycle is a `guess`. Sets of 4 to 15: one a facing.
+// down, left, right, the running ones from 16 (play.md). Sets of 4 to 15: one a facing.
 // Fewer: the first.
 std::size_t characterFrame(const sim::FieldState &state, std::size_t frames = 32);
 std::size_t characterFrame(const sim::Person &person, std::size_t frames = 32);
@@ -253,7 +252,7 @@ public:
 	static constexpr std::int32_t kWarpNear = 16;
 	// A billboard stands 6 units south of its feet and 16 toward the camera along its line of sight: in the game's
 	// pictures the sprite is 5 pixels lower than on the feet, one row taller, and in front of a doorway's wall
-	// (play.md, O31; the split between the two is a guess).
+	// (play.md, O31).
 	static constexpr float kBillboardForward = 6;
 	static constexpr float kBillboardNearer = 16;
 	// When false, every load is made on the spot, as before O30: for measuring the difference.
