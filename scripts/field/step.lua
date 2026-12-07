@@ -46,6 +46,19 @@ local function behaviour(zone, x, z)
 	return p & 0xFF
 end
 
+-- The warp on the player's tile: one a script moved (command 394) stands on its new tile only. Moved ones are looked
+-- at first; the game's order where two warps share a tile is not known.
+local MOVED = 8
+local function warp_here(state, input)
+	local tile = state.x | state.z << 16
+	for w = 0, MOVED - 1 do
+		if input["moved" .. w] == tile then return w end
+	end
+	local w = warp_at(state.zone, state.x, state.z)
+	if w ~= NONE and w < MOVED and input["moved" .. w] ~= NONE then return NONE end
+	return w
+end
+
 -- A warp a script sent elsewhere (command 645) leads to the zone it was given, from the same arrival.
 local function follow(state, input, w)
 	local sent = w <= 3 and input["warp" .. w] or NONE
@@ -62,7 +75,7 @@ end
 local function arrive(state, input)
 	state.zone = zone_at(state.zone, state.x, state.z)
 	settle(state)
-	local w = warp_at(state.zone, state.x, state.z)
+	local w = warp_here(state, input)
 	if w == NONE or EXITS[behaviour(state.zone, state.x, state.z)] ~= nil then return end
 	follow(state, input, w)
 end
@@ -133,7 +146,7 @@ function step(state, input)
 		begin(state, TURN, FRAMES.turn)
 		return
 	end
-	local w = warp_at(state.zone, state.x, state.z)
+	local w = warp_here(state, input)
 	if w ~= NONE and EXITS[behaviour(state.zone, state.x, state.z)] == dir then
 		-- How long the exit takes (the fade) is not modelled yet: the player is moved at once (O25).
 		follow(state, input, w)

@@ -577,6 +577,28 @@ void warps() {
 	PT_CHECK(!sim::load(sim::save(bad)).has_value());
 	s.hold(down);
 	PT_CHECK(s.state.zone == 3 && s.state.x == 40 && s.state.z == 1 && s.state.warps.empty());
+
+	// 394: a moved warp is taken on its new tile and not on its old one; a move of a warp the zone does not have is
+	// dropped, a later move of the same warp wins; the save holds the moves, and a new zone drops them.
+	Run t;
+	t.state = {0, 10, 9, 0, Facing::Down, Motion::Stand, 0, 0, 1};
+	PT_CHECK(t.world.enter(t.state).has_value());
+	scripts.warpMoves = {{0, 4, 4}, {1, 5, 5}, {0, 11, 9}};
+	PT_CHECK(t.world.place(t.state, scripts).has_value() && scripts.warpMoves.empty());
+	PT_CHECK((t.state.movedWarps == std::vector<script::WarpMove>{{0, 11, 9}}));
+	PT_CHECK(sim::load(sim::save(t.state)) == t.state);
+	auto twice = t.state;
+	twice.movedWarps = {{0, 11, 9}, {0, 2, 2}};
+	PT_CHECK(!sim::load(sim::save(twice)).has_value());
+	twice.movedWarps = {{8, 11, 9}};
+	PT_CHECK(!sim::load(sim::save(twice)).has_value());
+	const auto moved = t.state;
+	t.hold(down);
+	PT_CHECK(t.state.zone == 0 && t.state.x == 10 && t.state.z == 10);
+	t.state = moved;
+	t.state.facing = Facing::Right;
+	t.hold(right);
+	PT_CHECK(t.state.zone == 1 && t.state.x == 3 && t.state.z == 7 && t.state.movedWarps.empty());
 }
 
 // The pad is read every other frame: a press held only on an odd frame does nothing.

@@ -16,7 +16,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'F', 'S'};
-constexpr std::uint32_t kVersion = 12;
+constexpr std::uint32_t kVersion = 13;
 // The player's local id: the first record, before the people's (game-scripts.md, 685).
 constexpr std::uint16_t kPlayerId = 255;
 // The player's part, then a count of people, each kPersonSize bytes, then the checksum.
@@ -241,6 +241,12 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 		put(out, w.index, 1);
 		put(out, w.zone, 2);
 	}
+	put(out, s.movedWarps.size(), 2);
+	for (const script::WarpMove &w : s.movedWarps) {
+		put(out, w.index, 2);
+		put(out, w.x, 2);
+		put(out, w.z, 2);
+	}
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -384,8 +390,26 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 		w.index = static_cast<std::uint8_t>(index);
 		s.warps.push_back(w);
 	}
+	if (!fits(2)) {
+		return fail("the field state ends before its moved warps");
+	}
+	const auto moved = get(bytes, at, 2);
+	if (moved > movableWarps || !fits(6 * moved)) {
+		return fail("the field state has too many moved warps");
+	}
+	for (std::uint64_t i = 0; i < moved; ++i) {
+		script::WarpMove w;
+		w.index = static_cast<std::uint16_t>(get(bytes, at, 2));
+		w.x = static_cast<std::uint16_t>(get(bytes, at, 2));
+		w.z = static_cast<std::uint16_t>(get(bytes, at, 2));
+		if (w.index >= movableWarps ||
+			std::ranges::any_of(s.movedWarps, [&](const script::WarpMove &o) { return o.index == w.index; })) {
+			return fail("the field state has a bad moved warp");
+		}
+		s.movedWarps.push_back(w);
+	}
 	if (at != end) {
-		return fail("the field state has bytes after its warps");
+		return fail("the field state has bytes after its moved warps");
 	}
 	return s;
 }
@@ -667,6 +691,7 @@ Result<void> FieldWorld::enter(FieldState &state, const script::ScriptState &scr
 	state.people = std::move(*p);
 	state.templates.clear();
 	state.warps.clear();
+	state.movedWarps.clear();
 	return {};
 }
 
@@ -810,6 +835,28 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 				state.warps.push_back(c);
 			} else {
 				*kept = c;
+			}
+		}
+	}
+	const auto warpMoves = std::exchange(scripts.warpMoves, {});
+	if (!warpMoves.empty()) {
+		auto w = warpsOf(state.zone);
+		if (!w) {
+			return std::unexpected(w.error());
+		}
+		for (const script::WarpMove &m : warpMoves) {
+			if (m.index >= (*w)->size()) {
+				continue;  // the game writes past the zone's warps (O68)
+			}
+			if (m.index >= movableWarps) {
+				return fail(std::format("394 moves warp {} of zone {}; the field rules take warps 0-{}", m.index,
+										state.zone, movableWarps - 1));
+			}
+			const auto kept = std::ranges::find_if(state.movedWarps, [&](const script::WarpMove &o) { return o.index == m.index; });
+			if (kept == state.movedWarps.end()) {
+				state.movedWarps.push_back(m);
+			} else {
+				*kept = m;
 			}
 		}
 	}
@@ -1089,13 +1136,29 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &given,
 	for (const script::WarpChange &w : state.warps) {
 		sent.at(w.index) = w.zone;
 	}
-	const std::array<lua::Field, 7> in{{{"dx", std::clamp<std::int64_t>(input.dx, -1, 1), -1, 1},
+	// A warp 394 moved stands on its new tile, x | z << 16; -1 where it was not moved.
+	std::array<std::int64_t, movableWarps> moved{};
+	moved.fill(-1);
+	for (const script::WarpMove &w : state.movedWarps) {
+		moved.at(w.index) = w.x | static_cast<std::int64_t>(w.z) << 16;
+	}
+	constexpr std::int64_t tileMost = 0xFFFFFFFF;
+	static_assert(movableWarps == 8, "one input per moved warp below");
+	const std::array<lua::Field, 7 + movableWarps> in{{{"dx", std::clamp<std::int64_t>(input.dx, -1, 1), -1, 1},
 										{"dz", std::clamp<std::int64_t>(input.dz, -1, 1), -1, 1},
 										{"run", input.run ? 1 : 0, 0, 1},
 										{"warp0", sent[0], -1, 0xFFFF},
 										{"warp1", sent[1], -1, 0xFFFF},
 										{"warp2", sent[2], -1, 0xFFFF},
-										{"warp3", sent[3], -1, 0xFFFF}}};
+										{"warp3", sent[3], -1, 0xFFFF},
+										{"moved0", moved[0], -1, tileMost},
+										{"moved1", moved[1], -1, tileMost},
+										{"moved2", moved[2], -1, tileMost},
+										{"moved3", moved[3], -1, tileMost},
+										{"moved4", moved[4], -1, tileMost},
+										{"moved5", moved[5], -1, tileMost},
+										{"moved6", moved[6], -1, tileMost},
+										{"moved7", moved[7], -1, tileMost}}};
 	if (auto r = rules_.step(fields, in); !r) {
 		return fail(r.error().message);
 	}
@@ -1105,6 +1168,7 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &given,
 	next.scripted = state.scripted;
 	next.templates = state.templates;
 	next.warps = state.warps;
+	next.movedWarps = state.movedWarps;
 	if (next.zone != state.zone) {
 		next.talking.reset();
 		next.scripted.clear();  // the zone's people are placed anew; a list left running is dropped (O40)

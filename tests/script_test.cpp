@@ -23,7 +23,7 @@ namespace cmd = formats::command;
 constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 18, setFlag = 30, clearFlag = 31, testFlag = 32,
 						setFlagAt = 35, testFlagAt = 37, add = 38, subtract = 39, setNumber = 40, copy = 41,
 						setValue = 42, showMessage = 44, waitPress = 49, waitKey = 48, closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, waitFade = 189, countDown = 3,
-						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, removePerson = 101, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, setTemplateFacing = 393, randomBelow = 439, showMessageBy = 45, anyVirus = 281, clearFlag961 = 354, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, setFlagNamed = 34, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, hatchedCount = 410,
+						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, removePerson = 101, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, setTemplateFacing = 393, randomBelow = 439, showMessageBy = 45, anyVirus = 281, clearFlag961 = 354, moveWarp = 394, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, setFlagNamed = 34, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, hatchedCount = 410,
 						zoneNumber = 513, healMachine = 571, playCry = 76, holdPeople = 96, releasePeople = 97, facePlayer = 104,
 						bufferPlayerName = 205, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, getGender = 333, getStartedIndex = 228,
 						callScript = 20, endCalled = 21, getMovement = 685,
@@ -177,6 +177,7 @@ void saveAndLoad() {
 	s.placements = {{0, 6, 0, 7, 3}, {255, 1, 2, 3, 0}};
 	s.templateMoves = {{0, 6, 7}, {3, 0, 0, script::TemplateMove::What::Movement, 15}};
 	s.warpChanges = {{1, 273}, {3, 270}};
+	s.warpMoves = {{1, 7, 9}, {20, 0, 0xFFFF}};
 	s.additions = {{0, 0}, {4, 2}};
 	s.fieldSeed = 0x12345678;
 	s.shop = script::Shop{false, 8};
@@ -1894,6 +1895,17 @@ void bagTests() {
 			PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), {}) && s.contexts.empty());
 			PT_CHECK(script::flag(s, 0x960) == true && script::flag(s, 0x961) == false && script::flag(s, 0x962) == true);
 		}
+	}
+	// 394 asks for a warp's new tile, its three operands values (tools/harness/script_movewarp.py).
+	{
+		Builder f(1);
+		f.entry(0);
+		f.op(moveWarp).u16(1).u16(7).u16(9).op(moveWarp).u16(0x8006).u16(0x8004).u16(0x8005).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::setVariable(s, 0x8004, 3) && script::setVariable(s, 0x8005, 4) && script::setVariable(s, 0x8006, 0));
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), {}) && s.contexts.empty());
+		PT_CHECK((s.warpMoves == std::vector<script::WarpMove>{{1, 7, 9}, {0, 3, 4}}));
 	}
 	// 393 asks for a template's facing (values); 439 draws once from the field generator, writes the draw's high half
 	// % n and goes on at the next step, failing for n 0 or with no generator; 45 shows the message its value's low byte

@@ -139,6 +139,14 @@ struct WarpChange {
 	bool operator==(const WarpChange &) const = default;
 };
 
+// A new tile for a warp of the zone (game-scripts.md, Command 394).
+struct WarpMove {
+	std::uint16_t index = 0;
+	std::uint16_t x = 0;
+	std::uint16_t z = 0;
+	bool operator==(const WarpMove &) const = default;
+};
+
 inline constexpr std::array<std::uint16_t, 6> group1Kinds{2, 7, 11, 13, 14, 19};
 
 // An entry of save section 27's groups 1 and 2 (game-scripts.md, Commands 566 and 568).
@@ -271,6 +279,8 @@ struct ScriptState {
 	std::vector<Addition> additions;
 	// Asked by 645, in order; the field keeps them for the zone and clears this.
 	std::vector<WarpChange> warpChanges;
+	// Asked by 394, in order; the field keeps them for the zone and clears this.
+	std::vector<WarpMove> warpMoves;
 	// The field generator's state after 645's draws, for whoever keeps the generator to take; later draws in the same
 	// step go on from it.
 	std::optional<std::uint32_t> fieldSeed;

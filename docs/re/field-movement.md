@@ -97,7 +97,8 @@ unused zone with stale data, not a rule to follow.
 - `scripts/field/step.lua`: the movement rules in Lua over that state ([scripting.md](../design/scripting.md)), with
   the world's answers as host functions, and the inputs `warp0`-`warp3`: the zone a warp of the zone leads to after
   command 645 sent it elsewhere, -1 for one as the event file has it ([game-scripts.md](game-scripts.md), Command
-  645). `scripts/field/timing.lua`: the frames each motion takes, from [Timings](#timings).
+  645), and `moved0`-`moved7`: the tile (x | z << 16) a warp stands on after command 394 moved it, -1 for one where
+  the event file has it (Command 394). `scripts/field/timing.lua`: the frames each motion takes, from [Timings](#timings).
 - The rules as they stand: a press in a new direction turns in place; a press in the facing direction
   walks (runs with B) one tile, unless the tile is blocked (off the grid, or bit 15 set and no warp), when the player
   bumps; on arriving, the zone becomes the cell's zone, the height that of the plate under the tile's middle nearest

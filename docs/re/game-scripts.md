@@ -224,10 +224,10 @@ pointer, `likely`, not run).
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
 Variables and flags, and 34, 20, 21, 44, 45, 48, 49, 52, 75, 76, 77, 78, 79, 81, 94, 95, 96, 97, 100, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 55, 56, 3, 53, 57, 58, 59, 62, 64, 65, 66, 67, 105, 188, 189, 190, 203, 204,
-228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 281, 327, 328, 333, 334, 347, 354, 390, 391, 392, 393, 410, 411, 438, 439, 445, 461, 505, 513, 523, 566, 568, 571, 645, 672, 674, 685, 702, 812, 813, 814, 824 and 825. Run from a fresh state
+228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 281, 327, 328, 333, 334, 347, 354, 390, 391, 392, 393, 394, 410, 411, 438, 439, 445, 461, 505, 513, 523, 566, 568, 571, 645, 672, 674, 685, 702, 812, 813, 814, 824 and 825. Run from a fresh state
 for up to 64 frames, with each movement counted done at once, each sound, fade, count down (3) and healing machine (571) over at once, each battle won at once, each shop closed at once, each warp (190) made at once, A pressed each step (so YES
-at every 62, and the first option of every choice menu), no Pokémon in the party (none marked for 281), no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, none of 702's saved counts, the field generator at 0, the clock at 12 o'clock, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 3,041 end,
-627 stop at a command with no meaning yet (199 different commands), 1 at a 56 with no board, 394 at a
+at every 62, and the first option of every choice menu), no Pokémon in the party (none marked for 281), no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, none of 702's saved counts, the field generator at 0, the clock at 12 o'clock, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 3,055 end,
+613 stop at a command with no meaning yet (198 different commands), 1 at a 56 with no board, 394 at a
 230 whose trainer has no line of that kind (the pass starts the trainers' shared routine with every trainer's number;
 trainers without such a line have scripts of their own, `guess`), 5 at movement actions 71 and 41, 1 at a 94 on object 0xF2, 1 at a 233 whose number names a trainer
 past the archive (event number 3927), 4 at a 568 of kind 6 or 9 (O60), and 5 still run (A at every choice menu). The commands that stop the most entries:
@@ -240,7 +240,7 @@ past the archive (event number 3927), 4 at a 568 of kind 6 or 9 (O60), and 5 sti
 Most of the entries 101 held stopped at 674, 828, 679, 210 and 461 in turn, and now end. So do the 284 entries 566
 and then 34 held. The 29 that stopped at 813, and then the 27 of
 them that stopped at 824, stopped at movement actions 22 and 23 and then
-391, movement action 70, 814 and 825; they now end. The 22 that stopped at 390 now stop at later commands, and the 19 that stopped at 702 stop at 438. The 20 that stopped at 645 now end. Of the 28 that stopped at 438, 9 now end and the others stop at later commands. Of the 19 that stopped at 100, 6 now end, and of the 18 that stopped at 190, 14. Those that stopped at 505 and 392 now stop at later commands, mostly 45 and 393. The 18 that stopped at 411 now end, and the 17 that stopped at 81 stop at 87. Of those that stopped at 393, 45 and 439, most now end; one more reaches movement action 71. Of those that stopped at 281 and 354, 22 now end and the others stop at later commands.
+391, movement action 70, 814 and 825; they now end. The 22 that stopped at 390 now stop at later commands, and the 19 that stopped at 702 stop at 438. The 20 that stopped at 645 now end. Of the 28 that stopped at 438, 9 now end and the others stop at later commands. Of the 19 that stopped at 100, 6 now end, and of the 18 that stopped at 190, 14. Those that stopped at 505 and 392 now stop at later commands, mostly 45 and 393. The 18 that stopped at 411 now end, and the 17 that stopped at 81 stop at 87. Of those that stopped at 393, 45 and 439, most now end; one more reaches movement action 71. Of those that stopped at 281 and 354, 22 now end and the others stop at later commands; the 14 that stopped at 394 now end.
 
 `script_test` prints the full list.
 
@@ -277,7 +277,7 @@ Two checks are exact, over every use, and make their rows `likely`:
 | 188 | 2, 2, 2, 2 | First always 6; always followed by 189, which only waits. Calls a routine only it calls | Start a screen fade; 189 waits for it to end (guess) |
 | 645 | variable, variable | The same two saved variables (0x410B, 0x410C) in all 20 uses; 38 before it in 14 | Unknown |
 | 568 | value, variable | Numbers 2-19; result in 0x4000 in 21 of 22 uses; 17 always follows | Read something numbered into a variable to compare (guess) |
-| 394 | 2, 2, 2 | Numbers only: 0-6, 1-783, 1-840; often in runs of 394s | Unknown |
+| 394 | 2, 2, 2 | Numbers only: 0-6, 1-783, 1-840; often in runs of 394s | Moves a warp (Command 394, `confirmed`) |
 
 **Commands 205, 206 and 333** (`confirmed` by `script_commands.py`, in the mother's script, which runs 333 0x800C, compares
 0x800C with 0 and with 1, then 205 0, 206 1 and a message):
@@ -643,6 +643,16 @@ by the byte table at ARM9 0x020E5418:
 
 Run for each hour 0-23. The script goes on in the same frame. The names morning, day, evening, night and late night
 are a `guess`. The engine takes the hour from `Input::hour`, and play gives its clock's hour.
+
+**Command 394** (`confirmed` by `tools/harness/script_movewarp.py`, from the mother's script: `394 w x z` and a cry;
+the explainer named the routine). Three values (a variable works in their place): warp w of the zone's event data
+(the warp list at the pointer at event data + 0x18, 12 bytes each) gets x at +0 and z at +2, every other byte kept.
+Run with `394 1 7 9` and through variables (warp 0 to 3, 4) in the house, whose event data has 2 warps (the count at
++8). The script goes on in the same frame. After a `190` to the house's own zone the warp is back where the event
+file has it: the move lasts until the zone's events are read again. By the explainer's reading w is not checked
+against the warp count, as for 645 (O68). That a walk onto the new tile takes the warp, and not one onto the old, is
+`likely` (the game looks warps up in that list); the engine keeps the moves in `FieldState::movedWarps` and the
+field rules take moved warps 0-7 there (O71).
 
 **Command 645** (`confirmed` by `tools/harness/script_warps.py`, from the mother's script: `645 a b` and a cry, with
 the player's tile set in the location record before 73 starts and the field generator pinned as 645 starts; the

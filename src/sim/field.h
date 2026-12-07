@@ -82,6 +82,9 @@ struct FieldState {
 	// Warps of this zone that command 645 sent elsewhere, by index: the zone each now leads to. Dropped when the zone's
 	// events are read again (game-scripts.md, Command 645).
 	std::vector<script::WarpChange> warps{};
+	// Warps of this zone that command 394 moved, by index, one each at most: the tile each now stands on. Dropped when
+	// the zone's events are read again (game-scripts.md, Command 394).
+	std::vector<script::WarpMove> movedWarps{};
 	bool operator==(const FieldState &) const = default;
 };
 
@@ -118,6 +121,9 @@ struct FieldGrid {
 };
 
 // Where the world's data comes from: the ROM, or a test's own.
+// The field rules take moved warps 0-7 (scripts/field/step.lua, `moved0`-`moved7`).
+inline constexpr std::size_t movableWarps = 8;
+
 class FieldSource {
 public:
 	virtual ~FieldSource() = default;
