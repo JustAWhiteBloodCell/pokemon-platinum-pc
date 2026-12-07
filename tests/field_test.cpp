@@ -304,6 +304,22 @@ void settlesTheTalker() {
 	scripts.turnPlayer = 3;
 	r.world.follow(r.state, scripts);
 	PT_CHECK(r.state.facing == Facing::Right && !scripts.turnPlayer);
+	// 824: person 0xF goes to the height their tile x picks (tools/harness/script_lift.py); with no person 0xF,
+	// nothing changes.
+	for (const auto &[x, tiles] : {std::pair{0x1C, 6}, {0x26, 5}, {0x28, 3}, {0x30, 2}, {5, 4}}) {
+		auto lifted = r.state;
+		lifted.people[1].id = 0xF;
+		lifted.people[1].x = x;
+		scripts.lift = true;
+		r.world.follow(lifted, scripts);
+		PT_CHECK(lifted.people[1].y == tiles << 16 && lifted.people[0].y == r.state.people[0].y && !scripts.lift);
+	}
+	{
+		auto none = r.state;
+		scripts.lift = true;
+		r.world.follow(none, scripts);
+		PT_CHECK(none.people == r.state.people && !scripts.lift);
+	}
 	// 101: the first person present with each id removed goes; an id no one has changes nothing.
 	const auto first = r.state.people[0].id;
 	const auto count = r.state.people.size();

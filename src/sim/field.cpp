@@ -814,6 +814,15 @@ void FieldWorld::follow(FieldState &state, script::ScriptState &scripts) const {
 		}
 	}
 	scripts.removed.clear();
+	// 824's lift (game-scripts.md, Command 824): person 0xF's height by their tile x, in tiles.
+	if (std::exchange(scripts.lift, false)) {
+		constexpr std::uint16_t lifted = 0xF;
+		const auto who = std::ranges::find_if(state.people, [](const Person &p) { return p.id == lifted && !p.hidden; });
+		if (who != state.people.end()) {
+			const std::int32_t tiles = who->x == 0x1C ? 6 : who->x == 0x26 ? 5 : who->x == 0x28 ? 3 : who->x == 0x30 ? 2 : 4;
+			who->y = tiles << 16;
+		}
+	}
 	if (scripts.turnPlayer) {
 		state.facing = static_cast<Facing>(*scripts.turnPlayer);
 		scripts.turnPlayer.reset();

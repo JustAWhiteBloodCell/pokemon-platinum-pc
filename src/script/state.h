@@ -184,6 +184,8 @@ struct ScriptState {
 	std::vector<std::uint16_t> sounds;
 	// Cries the scripts asked for (command 76), by species, until whoever plays them takes them.
 	std::vector<std::uint16_t> cries;
+	// Asked by 824: person 0xF is lifted to a height set by their tile x; the field makes it and clears this.
+	bool lift = false;
 	// Local ids of people 101 removed, for the field to take away.
 	std::vector<std::uint16_t> removed;
 	// Changes to the bag (123, 124), in order, until whoever keeps the bag applies them; the bag's answers see them.
