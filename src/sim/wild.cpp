@@ -48,7 +48,7 @@ Result<battle::Battler> fighterOf(const battle::Battler &member, const World &wo
 }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'W', 'S'};
-constexpr std::uint32_t kVersion = 13;
+constexpr std::uint32_t kVersion = 14;
 
 void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes) {
 	for (int i = 0; i < bytes; ++i) {
@@ -115,6 +115,7 @@ Result<World> readWorld(const rom::Image &image) {
 	}
 	for (const formats::Zone &z : *zones) {
 		world.zoneRecords.push_back(z.encounters);
+		world.zonePlaces.push_back(z.rest[0]);
 	}
 	world.records.resize(records->size());
 	for (std::size_t i = 0; i < records->size(); ++i) {
@@ -210,6 +211,9 @@ Result<bool> arrive(State &state, const World &world, std::uint16_t zone, std::u
 	next.battleSeed.reset();
 	// Wild battles draw for critical hits (battle.md, A whole turn; O38).
 	next.battle = battle::begin(battle::Kind::Wild, *player, *enemy, seed, true);
+	next.battlePlace = zone < world.zonePlaces.size() ? world.zonePlaces[zone] : 0;
+	// Grass gives terrain 2 (saves.md, A caught Pokémon's entry); other tiles' is not measured.
+	next.battleTerrain = behaviour == 2 || behaviour == 3 ? std::optional<std::uint8_t>{2} : std::nullopt;
 	next.steps = 0;  // encounters.md, Encounter tiles
 	next.fighting = *fighter;
 	next.participants = static_cast<std::uint8_t>(1u << *fighter);
@@ -318,7 +322,7 @@ Result<void> usable(const State &state, const World &world, std::uint16_t item, 
 	return {};
 }
 
-Result<void> catchInto(State &state, const World &world, const battle::Battler &foe) {
+Result<void> catchInto(State &state, const World &world, const battle::Battler &foe, std::uint16_t ball) {
 	std::optional<std::size_t> slot;
 	if (state.party.size() >= partyLimit) {
 		for (std::size_t i = 0; i < boxSlotCount && !slot; ++i) {
@@ -344,6 +348,12 @@ Result<void> catchInto(State &state, const World &world, const battle::Battler &
 	member.experience = world.battle.growth[rate][foe.level];
 	member.effort = {};
 	member.nickname = {};
+	state.caught.push_back({foe.personality, ball, state.battlePlace, state.battleTerrain, foe.level});
+	for (DexBits *bits : {&state.dexCaught, &state.dexSeen}) {
+		if (foe.species <= bits->size() * 8) {
+			(*bits)[(foe.species - 1u) / 8] = static_cast<std::uint8_t>((*bits)[(foe.species - 1u) / 8] | 1u << ((foe.species - 1u) % 8));
+		}
+	}
 	if (!slot) {
 		state.party.push_back(member);
 		return {};
@@ -453,7 +463,7 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 	if (b.ran) {
 		next.last = Outcome::Ran;
 	} else if (b.caught) {
-		if (auto r = catchInto(next, world, b.battlers[1]); !r) {
+		if (auto r = catchInto(next, world, b.battlers[1], thrown.value_or(0)); !r) {
 			return std::unexpected(r.error());
 		}
 		next.last = Outcome::Caught;
@@ -594,6 +604,23 @@ std::vector<std::uint8_t> save(const State &s) {
 		put(out, b.slot, 2);
 		battle::saveBattler(out, b.pokemon);
 	}
+	put(out, s.caught.size(), 2);
+	for (const Catch &k : s.caught) {
+		put(out, k.personality, 4);
+		put(out, k.ball, 2);
+		put(out, k.place, 1);
+		put(out, k.terrain ? 1 : 0, 1);
+		put(out, k.terrain.value_or(0), 1);
+		put(out, k.level, 1);
+	}
+	for (const DexBits *bits : {&s.dexCaught, &s.dexSeen}) {
+		for (const std::uint8_t b : *bits) {
+			put(out, b, 1);
+		}
+	}
+	put(out, s.battlePlace, 1);
+	put(out, s.battleTerrain ? 1 : 0, 1);
+	put(out, s.battleTerrain.value_or(0), 1);
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -682,6 +709,39 @@ Result<State> load(std::span<const std::uint8_t> bytes) {
 			return fail("the wild state has a boxed catch in a slot it does not fill, or two in one");
 		}
 		s.boxed.push_back({slot, *b});
+	}
+	const auto catches = r.get(2);
+	if (catches > partyLimit + boxSlotCount) {
+		return fail("the wild state has more catches than room");
+	}
+	bool badTerrain = false;
+	for (std::uint64_t i = 0; i < catches && !r.cut; ++i) {
+		Catch k;
+		k.personality = static_cast<std::uint32_t>(r.get(4));
+		k.ball = static_cast<std::uint16_t>(r.get(2));
+		k.place = static_cast<std::uint8_t>(r.get(1));
+		const auto known = r.get(1);
+		const auto terrain = static_cast<std::uint8_t>(r.get(1));
+		k.level = static_cast<std::uint8_t>(r.get(1));
+		badTerrain = badTerrain || known > 1;
+		if (known == 1) {
+			k.terrain = terrain;
+		}
+		s.caught.push_back(k);
+	}
+	for (DexBits *bits : {&s.dexCaught, &s.dexSeen}) {
+		for (std::uint8_t &b : *bits) {
+			b = static_cast<std::uint8_t>(r.get(1));
+		}
+	}
+	s.battlePlace = static_cast<std::uint8_t>(r.get(1));
+	const auto battleKnown = r.get(1);
+	const auto battleTerrain = static_cast<std::uint8_t>(r.get(1));
+	if (badTerrain || battleKnown > 1) {
+		return fail("the wild state has a damaged terrain");
+	}
+	if (battleKnown == 1) {
+		s.battleTerrain = battleTerrain;
 	}
 	if (r.cut || r.at != r.in.size()) {
 		return fail("the wild state is cut off or too long");

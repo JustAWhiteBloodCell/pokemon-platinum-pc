@@ -9,6 +9,7 @@ first eight slots of the Items pocket, from RAM. With --battle it then starts a 
 save_party.py does and prints the player's battler: species, level, moves and PP. Prints numbers only.
 Run through tools/harness/run.sh."""
 import argparse
+import struct
 import shutil
 import sys
 from pathlib import Path
@@ -17,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from nds import Nds, lcg_draws  # noqa: E402
 from battle_force import BATTLERS, tile  # noqa: E402
 import save_boot as sb  # noqa: E402
+import battle_turns as bt  # noqa: E402
 
 FOLDER = Path(__file__).resolve().parents[2] / ".harness" / "battery" / "load"
 BLOCK0 = 0x0227E1B0        # block 0's copy in RAM (saves.md)
@@ -28,6 +30,8 @@ def main() -> int:
 	ap.add_argument("rom")
 	ap.add_argument("dsv")
 	ap.add_argument("--battle", action="store_true")
+	ap.add_argument("--party", action="store_true", help="also each party entry: its species, whether its checksum "
+	                "holds, and whether its bytes are the file's; and the Pokédex's caught and seen counts")
 	a = ap.parse_args()
 	shutil.rmtree(FOLDER, ignore_errors=True)
 	(FOLDER / "desmume").mkdir(parents=True)
@@ -41,6 +45,25 @@ def main() -> int:
 	print("money", n.u32(BLOCK0 + 0x7C), "badges", n.read(BLOCK0 + 0x82, 1)[0])
 	print("var 0x411F", n.u16(BLOCK0 + 0xDAC + 2 * 0x11F), "flags 2904-2911", n.read(BLOCK0 + 0xFEC + 363, 1)[0])
 	print("items", *(f"{n.u16(BLOCK0 + 0x630 + 4 * i)}x{n.u16(BLOCK0 + 0x632 + 4 * i)}" for i in range(8)))
+	if a.party:
+		data = Path(a.dsv).read_bytes()
+		halves = [data[h * 0x40000:(h + 1) * 0x40000] for h in (0, 1)]
+		# The newer half: block 0's footer holds the magic and the larger first word (saves.md, Halves and blocks).
+		first = [struct.unpack_from("<I", h, 0xCF2C - 0x14)[0]
+		         if struct.unpack_from("<I", h, 0xCF2C - 0x08)[0] == 0x20060623 else -1 for h in halves]
+		half = halves[0 if first[0] > first[1] else 1]
+		count = n.u32(BLOCK0 + 0x9C)
+		print("party", count)
+		for i in range(count):
+			raw = n.read(BLOCK0 + 0xA0 + 236 * i, 236)
+			pid, _, ck = struct.unpack_from("<IHH", raw, 0)
+			plain = bt.crypt(list(struct.unpack_from("<64H", raw, 8)), ck)
+			order = bt.ORDERS[(pid >> 13 & 31) % 24]
+			species = plain[16 * order.index("A")]
+			print("entry", i, "species", species, "checksum", "holds" if sum(plain) & 0xFFFF == ck else "fails",
+			      "file", "same" if raw == half[0xA0 + 236 * i:0xA0 + 236 * (i + 1)] else "differs")
+		dex = n.read(BLOCK0 + 0x132C, 0x80)
+		print("dex caught", sum(bin(b).count("1") for b in dex[:0x40]), "seen", sum(bin(b).count("1") for b in dex[0x40:]))
 	if a.battle:
 		# Counter at 5, the quiet seed for the step's own draws, then a seed that starts a battle (battle_wild.py).
 		n.write(0x0229F9F0, bytes([5]))

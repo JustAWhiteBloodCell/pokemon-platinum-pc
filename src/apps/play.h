@@ -62,6 +62,9 @@ struct PlayOptions {
 	std::array<bool, sim::wild::boxSlotCount> boxFilled{};  // the PC's slots that hold a Pokémon, from the save
 	// The battery save play started from, as read and as its file's bytes, which Game::saveBytes saves into. None
 	// for a new game.
+	sim::wild::DexBits dexCaught{}, dexSeen{};  // the Pokédex's bits, from the save
+	// The game clock's date (year - 2000, month, day), which a catch is met on; the harness's clock by default.
+	std::array<std::uint8_t, 3> date{26, 1, 1};
 	std::optional<formats::Save> startSave;
 	std::vector<std::uint8_t> saveFile;
 	// The game's clock: the hour picks the wild species, and only 12 is measured (sim::grassStep).
@@ -206,11 +209,15 @@ public:
 	const formats::Save *startSave() const { return startSave_ ? &*startSave_ : nullptr; }
 	// The battery save file with play saved in it as the game saves (formats::writeSave): the place, facing, saved
 	// variables and flags, money, badges, respawn, bag, party and current box (docs/re/saves.md, Saving from play).
-	// The caller writes the file. Refused: no save to start from, a battle on, and a Pokémon the save did not hold
-	// (a catch: its entry is not built yet, O44).
+	// A Pokémon caught in play gets the entry the game builds for a catch. The Pokédex's bits are written.
+	// The caller writes the file. Refused: no save to start from, a battle on, and a catch
+	// whose saved entry cannot be built (its tile's terrain not measured, saves.md, A caught Pokémon's entry).
 	[[nodiscard]] rom::Result<std::vector<std::uint8_t>> saveBytes() const;
 
 private:
+	// The entry the game builds for `b`, caught as `k` (saves.md, A caught Pokémon's entry).
+	[[nodiscard]] rom::Result<formats::PartyMember> caughtEntry(const sim::battle::Battler &b, const sim::wild::Catch &k) const;
+	static constexpr std::uint16_t speciesNameBank = 412;
 	// The white-out after a lost wild battle, on copies; see choose().
 	[[nodiscard]] rom::Result<void> wakeUp(sim::FieldState &state, script::ScriptState &scripts) const;
 	Game(std::unique_ptr<sim::FieldWorld> world, std::filesystem::path rules, std::array<std::uint16_t, 8> playerName,
@@ -245,6 +252,7 @@ private:
 	MessageBox box_;
 	sim::wild::State wild_;
 	std::optional<formats::Save> startSave_;
+	std::array<std::uint8_t, 3> date_{};
 	std::vector<std::uint8_t> saveFile_;
 	Heard heard_;
 	std::string scriptError_;

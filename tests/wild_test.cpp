@@ -370,6 +370,11 @@ void saveAndLoad() {
 	s.currentBox = 5;
 	s.boxFilled[0] = s.boxFilled[539] = true;
 	s.boxed = {{539, s.party[0]}};
+	s.caught = {{0x1234, 4, 16, 2, 5}, {0x5678, 1, 17, std::nullopt, 9}};
+	s.dexCaught[49] = 0x08;
+	s.dexSeen[63] = 0x80;
+	s.battlePlace = 16;
+	s.battleTerrain = 2;
 	const auto bytes = wild::save(s);
 	auto back = wild::load(bytes);
 	PT_CHECK(back && *back == s);
@@ -440,6 +445,11 @@ void catching() {
 	auto t = wild::choose(master, w, {.kind = wild::Choice::Kind::Item, .item = battle::masterBall});
 	PT_CHECK(t && t->thrown && t->thrown->caught && !master.battle && master.last == wild::Outcome::Caught);
 	PT_CHECK(master.bag[2].size() == 1 && master.party.size() == 2 && master.participants == 0);
+	PT_CHECK(master.caught.size() == 1 && master.caught[0].ball == battle::masterBall &&
+	         master.caught[0].personality == foe.personality && master.caught[0].terrain == 2 &&
+	         master.caught[0].level == foe.level && master.caught[0].place == s.battlePlace);
+	const auto bit = [&](const wild::DexBits &bits) { return bits[(foe.species - 1u) / 8] >> ((foe.species - 1u) % 8) & 1; };
+	PT_CHECK(bit(master.dexCaught) == 1 && bit(master.dexSeen) == 1 && bit(s.dexCaught) == 0);
 	const Battler &got = master.party[1];
 	PT_CHECK(got.species == foe.species && got.hp == foe.hp && got.pp == foe.pp && got.trainerId == 0xC8CE7175);
 	PT_CHECK(got.experience == w.battle.growth[0][foe.level] && got.level == foe.level);

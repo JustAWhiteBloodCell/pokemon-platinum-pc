@@ -149,6 +149,9 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	game->wild_.currentBox = options.currentBox;
 	game->wild_.boxFilled = options.boxFilled;
 	game->startSave_ = options.startSave;
+	game->date_ = options.date;
+	game->wild_.dexCaught = options.dexCaught;
+	game->wild_.dexSeen = options.dexSeen;
 	game->saveFile_ = options.saveFile;
 	game->wild_.field.state = options.fieldSeed;
 	game->hour_ = options.hour;
@@ -1001,6 +1004,8 @@ rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options)
 	options.respawn = save.respawn;
 	options.bag = save.pockets;
 	options.startSave = save;
+	options.dexCaught = save.dexCaught;
+	options.dexSeen = save.dexSeen;
 	options.currentBox = static_cast<std::uint8_t>(save.currentBox);
 	for (std::size_t i = 0; i < save.boxes.size() && i < options.boxFilled.size(); ++i) {
 		options.boxFilled[i] = save.boxes[i].has_value();

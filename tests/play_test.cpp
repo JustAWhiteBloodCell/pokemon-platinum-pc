@@ -328,7 +328,10 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 	m.battle[4] = 6;
 	m.battle[6] = 20;
 	m.battle[8] = 23;
+	for (std::size_t i = 0; i < 5; ++i)
+		m.battle[0x0A + 2 * i] = static_cast<std::uint8_t>(std::array{14, 13, 9, 11, 13}[i]);
 	s.party = {m};
+	s.pockets[2] = {{1, 2}};  // two Master Balls
 	auto file = formats::writeSave(blankChip(), s);
 	PT_CHECK(file.has_value());
 	auto save = file ? formats::readSave(*file) : blank;
@@ -359,6 +362,96 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 		PT_CHECK(p.species() == 387 && p.hp() == 20 && p.maxHp() == 23 && p.move(0) == 33 && p.pp(0) == 35 &&
 		         p.section(3) == m.section(3));
 	}
+
+	// A catch in the grass east of the start: its entry as the game builds it, in the party or, with six, a box.
+	const auto catchAndSave = [&](std::size_t members) -> std::optional<formats::Save> {
+		formats::Save with = s;
+		with.party.assign(members, m);
+		auto f = formats::writeSave(blankChip(), with);
+		auto start = f ? formats::readSave(*f) : std::unexpected(f.error());
+		apps::PlayOptions o = base;
+		if (!start || !apps::startFromSave(*start, o))
+			return std::nullopt;
+		o.saveFile = *f;
+		auto g = apps::Game::create(image, o);
+		if (!g)
+			return std::nullopt;
+		(*g)->pin({.field = 0x23C4E90Au, .battleSeed = 0x310CFF19u, .steps = 5});
+		for (int i = 0; i < 60 && !(*g)->battle(); ++i)
+			PT_CHECK((*g)->step({.dx = 1}));
+		PT_CHECK((*g)->battle().has_value());
+		if (!(*g)->battle())
+			return std::nullopt;
+		auto t = (*g)->choose({.kind = sim::wild::Choice::Kind::Item, .item = 1});
+		PT_CHECK(t && (*g)->wild().last == sim::wild::Outcome::Caught && (*g)->wild().caught.size() == 1);
+		auto written = (*g)->saveBytes();
+		PT_CHECK(written.has_value());
+		if (!written) {
+			std::fprintf(stderr, "%s\n", written.error().message.c_str());
+			return std::nullopt;
+		}
+		auto r = formats::readSave(*written);
+		return r ? std::optional{*r} : std::nullopt;
+	};
+	const auto checkCaught = [&](const formats::PartyMember &c, const formats::Save &r) {
+		PT_CHECK(c.species() != 0 && c.trainerId() == 0xC8CE7175 && c.section(0)[0x0F] == 2 && c.section(2)[0x17] == 12);
+		PT_CHECK(c.section(3)[0x18] == 16 && c.section(1)[0x1E] == 16);  // Route 201's place (saves.md)
+		PT_CHECK(c.section(3)[0x1B] == 1 && c.section(3)[0x1D] == 2 && (c.section(3)[0x1C] & 0x7F) >= 2);
+		PT_CHECK(c.nickname()[0] != 0 && std::ranges::count(c.nickname(), 0xFFFF) == 1);
+		PT_CHECK((r.dexCaught[(c.species() - 1u) / 8] >> ((c.species() - 1u) % 8) & 1) == 1);
+	};
+	auto one = catchAndSave(1);
+	PT_CHECK(one && one->party.size() == 2);
+	if (one && one->party.size() == 2) {
+		const formats::PartyMember &c = one->party[1];
+		checkCaught(c, *one);
+		PT_CHECK(c.level() == c.section(3)[0x1C] && c.hp() > 0 && c.hp() <= c.maxHp() && c.stat(0) > 0);
+		PT_CHECK(c.battle[0x19] == 0x02 && c.battle[0x1A] == 0x0C);  // the empty mail's bytes as the game's
+	}
+	auto six = catchAndSave(6);
+	PT_CHECK(six && six->party.size() == 6 && six->boxes[0].has_value());
+	if (six && six->boxes[0])
+		checkCaught(*six->boxes[0], *six);
+}
+
+// With PT_SAVE and PT_SAVE_OUT set: the player's save, a Master Ball given, a step east into the grass from where it
+// stands and a catch, saved by play into PT_SAVE_OUT for the harness to load (saves.md, Saving from play).
+void playersSaveCatch(const rom::Image &image, const apps::PlayOptions &base) {
+	const char *in = std::getenv("PT_SAVE");
+	const char *out = std::getenv("PT_SAVE_OUT");
+	if (!in || !out)
+		return;
+	std::ifstream file(in, std::ios::binary);
+	const std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+	auto save = formats::readSave(bytes);
+	PT_CHECK(save.has_value());
+	if (!save) {
+		std::fprintf(stderr, "play_test: PT_SAVE: %s\n", save.error().message.c_str());
+		return;
+	}
+	save->pockets[2].push_back({1, 1});
+	auto given = formats::writeSave(bytes, *save);
+	auto start = given ? formats::readSave(*given) : std::unexpected(given.error());
+	apps::PlayOptions o = base;
+	PT_CHECK(start && apps::startFromSave(*start, o));
+	if (!start)
+		return;
+	o.saveFile = *given;
+	auto g = apps::Game::create(image, o);
+	PT_CHECK(g.has_value());
+	if (!g)
+		return;
+	(*g)->pin({.field = 0x23C4E90Au, .battleSeed = 0x310CFF19u, .steps = 5});
+	for (int i = 0; i < 60 && !(*g)->battle(); ++i)
+		PT_CHECK((*g)->step({.dx = 1}));
+	PT_CHECK((*g)->battle() && (*g)->choose({.kind = sim::wild::Choice::Kind::Item, .item = 1}));
+	auto written = (*g)->saveBytes();
+	PT_CHECK(written.has_value());
+	if (!written)
+		return;
+	std::ofstream(out, std::ios::binary).write(reinterpret_cast<const char *>(written->data()),
+	                                           static_cast<std::streamsize>(written->size()));
+	std::printf("play_test: a catch of species %u saved into %s\n", (*g)->wild().party.back().species, out);
 }
 
 // The box's pages end at waits that have text after them; a page shows its two lines in the font, and only its own.
@@ -1069,6 +1162,7 @@ void playersRom() {
 	drawnTour(*image, tree, options);
 	fromSave(*image, options);
 	savesFromPlay(*image, options);
+	playersSaveCatch(*image, options);
 	talking(*image, options);
 	mart(*image, options);
 }

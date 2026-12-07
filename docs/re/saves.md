@@ -75,7 +75,7 @@ flags are byte for byte the same. So the script runner's block at RAM 0x0227EF5C
 | 0x27E8 | 16 | The rival's name, codes as the player's | `confirmed`: written in the save, the same codes are at RAM 0x02280998 after Continue (r2); written there before the first rival battle, the battle opens with a three-character name, seven in the control (r1) |
 | 0x1328 | 4 | 0xBEEFCAFE, the Pokédex's mark | `likely`: in RAM (0x0227F4D8, c1) |
 | 0x132C | 0x40 | The Pokédex's caught bits: species *n* at bit (*n* - 1) mod 8 of byte (*n* - 1) / 8 | `confirmed` in RAM: Starly's (396) bit went from 0 to 1 when it was caught, after the throw and before any save (c1) |
-| 0x136C | 0x40 | The seen bits, the same way | `confirmed` in RAM as the caught bits (c1); the explainer reads that a wild Pokémon's appearance alone sets it too, not run |
+| 0x136C | 0x40 | The seen bits, the same way | `confirmed` in RAM as the caught bits (c1). The explainer reads that a wild Pokémon's appearance sets it, but in c2, with the bit cleared before the encounter, it stayed clear through the battle's start and the throw, and was set with the caught bit at the catch: when an uncaught Pokémon is marked seen is not known |
 | 0x0E20, 0x0E40, 0x1830, 0x61B0 | | Each went up by one with the one step | `guess`: step counters |
 
 ### The bag
@@ -152,7 +152,14 @@ writes them. The engine keeps both in the party's battlers, and the save's train
 Run c1 (`.harness/work/caught0.py`, from `balls-wild-interp.dst`): a Master Ball catches the wild level-2 Starly on
 Route 201 (zone 342) with two in the party, and the third entry is decoded. Each field below is the explainer's
 reading of the code that builds the entry, and the run's value agrees with it: `confirmed` by c1 as far as one catch
-shows; how the met location and the terrain are chosen is not known yet.
+shows.
+
+The met location is the low byte of the zone header's u16 at +0x12 ([encounter-tables.md](encounter-tables.md)), the
+place whose name the map shows: `confirmed` by c2, the same catch with zone 342's +0x12 written 0x0311 in RAM before
+the encounter, which met it at 17 in D +0x18 and B +0x1E. The terrain comes from the behaviour of the tile the player
+stood on: 2 for grass (behaviours 2 and 3), `confirmed` for one tile of behaviour 2; for other tiles the explainer
+reads a list of behaviours and a table by the battle's background, not run. The engine gives grass 2 and builds no
+entry where the terrain is not known.
 
 | Field | Where | c1 |
 |---|---|---|
@@ -274,16 +281,25 @@ start, sets the zone, the player's tile and facing, the saved variables and flag
 and the current box from the game's state, and gives `writeSave` the file's bytes. Each party battler goes back into
 the saved entry with the same personality, trainer id and species: its level, HP, maximum HP, stats, experience,
 effort values, moves and PP are written there, and the rest of the entry (names, ball, met data) stays as it was.
-A new game (no file), a battle on, and a Pokémon caught in play, in the party or a box, are refused: the entry the
-game builds for a catch is not read yet (O44). The field menu's Save entry calls it.
+A Pokémon caught in play, in the party or a box, gets the entry the game builds ([A caught Pokémon's
+entry](#a-caught-pokémons-entry)): its species' name from message bank 412, the player's name and gender, the
+ball, place, terrain and level kept at the catch (`sim::wild::Catch`), the date of `PlayOptions::date` (the
+harness's clock by default), and the battle values after the stats as c1 found them. The catch sets the species'
+caught and seen bits, which are written. Refused: a new game (no file), a battle on, and a catch whose terrain is not
+known. The field menu's Save entry calls it.
 
-Not verified: a save written this way loaded by the game (`writeSave`'s own fields are, [Writing](#writing)); play's
-own play time is not counted (the start save's is written back), and play does not set the Pokédex's bits.
+`confirmed` by p1: from the p0 save, `play_test` (with `PT_SAVE` and `PT_SAVE_OUT`) gives a Master Ball, steps into
+the grass, catches a Starly and saves; `tools/harness/save_load.py --party` boots the file, continues, and finds two
+party entries in RAM, each byte for byte the file's with its checksum holding, and one more species caught.
+
+Not verified: play's own play time is not counted (the start save's is written back); the met date is not the
+player's clock.
 
 ## Next
 
 1. A second save of the same game made in the game, to see the halves alternate and the footer's first word grow.
-2. How a catch's met location and terrain are chosen, so that catches can be saved.
+2. The terrain of tiles other than grass, and when a Pokémon that is not caught is marked seen.
+3. Counting play time in play.
 
 ## The reader
 

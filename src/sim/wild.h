@@ -49,6 +49,7 @@ struct World {
 	std::vector<Respawn> respawns;  // by id - 1
 	std::vector<std::uint8_t> itemPockets;  // by item: its bag pocket (sim::bag)
 	std::vector<formats::item::Item> items;  // by item: its record (items.md), price and party-use bytes among them
+	std::vector<std::uint8_t> zonePlaces;  // by zone: the place a catch there was met (the header's +0x12, saves.md)
 	std::array<std::uint16_t, formats::item::machineCount> machineMoves{};  // by item - formats::item::firstMachine
 };
 [[nodiscard]] Result<World> readWorld(const rom::Image &image);
@@ -64,6 +65,19 @@ struct Boxed {
 	battle::Battler pokemon{};
 	bool operator==(const Boxed &) const = default;
 };
+
+// Where and how a Pokémon was caught, for its saved entry (saves.md, A caught Pokémon's entry).
+struct Catch {
+	std::uint32_t personality = 0;
+	std::uint16_t ball = 0;
+	std::uint8_t place = 0;  // the zone's (World::zonePlaces)
+	std::optional<std::uint8_t> terrain;  // none where the tile's terrain is not known
+	std::uint8_t level = 0;
+	bool operator==(const Catch &) const = default;
+};
+
+// The Pokédex's bits, 64 bytes: species n at bit (n - 1) % 8 of byte (n - 1) / 8 (saves.md).
+using DexBits = std::array<std::uint8_t, 0x40>;
 
 // Everything of this part of the game that the simulation reads, saved with the rest of the state.
 struct State {
@@ -89,6 +103,11 @@ struct State {
 	std::uint8_t currentBox = 0;                 // the PC's box shown first
 	std::array<bool, boxSlotCount> boxFilled{};  // the slots that hold a Pokémon, the save's and `boxed`
 	std::vector<Boxed> boxed;                    // in the order caught
+	std::vector<Catch> caught;                   // every catch since the start, in the party or a box
+	DexBits dexCaught{}, dexSeen{};
+	// The battle's place and terrain (Catch), set when a wild battle starts.
+	std::uint8_t battlePlace = 0;
+	std::optional<std::uint8_t> battleTerrain;
 	bool operator==(const State &) const = default;
 };
 
@@ -152,7 +171,8 @@ struct Choice {
 // It joins the party, or with six there, goes to the first empty box slot from the current box on, wrapping after
 // the last, and that slot's box becomes the current box (saves.md, Boxes). Refused: a full party and every slot
 // filled, a species or growth rate the data does not have.
-[[nodiscard]] Result<void> catchInto(State &state, const World &world, const battle::Battler &foe);
+// `ball` and the battle's place and terrain go into State::caught, and the species' caught and seen bits are set.
+[[nodiscard]] Result<void> catchInto(State &state, const World &world, const battle::Battler &foe, std::uint16_t ball);
 
 // Where a loss wakes the player: the respawn entry of `state.respawn`. Refused: an id outside 1-20.
 [[nodiscard]] Result<Respawn> respawnOf(const State &state, const World &world);
