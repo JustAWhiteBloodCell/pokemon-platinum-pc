@@ -15,6 +15,7 @@ from ndsfs import Narc, Rom
 
 PATHS = 0x02100498
 ITEM_TABLE, ITEM_COUNT = 0x020F0CC4, 468  # items.md, Item numbers and records
+MACHINE_MOVES = 0x020F0BFC  # items.md, TMs' moves
 FILES = {"moves": (9, "poketool/waza/pl_waza_tbl.narc"), "items": (15, "itemtool/itemdata/pl_item_data.narc"),
          "trainers": (57, "poketool/trainer/trdata.narc"), "parties": (58, "poketool/trainer/trpoke.narc")}
 LEFTOVERS = ("poketool/waza/waza_tbl.narc", "itemtool/itemdata/item_data.narc")
@@ -97,6 +98,10 @@ def main():
 		if record < len(items):
 			claim(struct.unpack_from("<H", items[record], 8)[0] >> 7 & 15 < 8, "item table: every item's pocket is 0-7")
 	claim(set(table) == set(range(len(items))), "item table: every record is named by an item")
+	taught = struct.unpack_from("<100H", arm9, MACHINE_MOVES - base)
+	claim(all(0 < m < len(moves) for m in taught), "TMs' moves: each of the 100 is a move")
+	claim(len(set(taught)) == 100, "TMs' moves: no move twice")
+	claim(MACHINE_MOVES + 200 == ITEM_TABLE, "TMs' moves: the table ends where the item table starts")
 
 	trainers = records(FILES["trainers"][1], TRAINER_SIZE)
 	parties = records(FILES["parties"][1])

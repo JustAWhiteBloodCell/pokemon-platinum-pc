@@ -39,6 +39,15 @@ struct Item {
 inline constexpr std::uint32_t tableAddress = 0x020F0CC4;
 inline constexpr std::size_t itemCount = 468, tableEntrySize = 8;
 
+// The move each TM and HM teaches, items 328-427 in order: a u16 each, just before the item table (items.md).
+inline constexpr std::uint32_t machineMovesAddress = 0x020F0BFC;
+inline constexpr std::uint16_t firstMachine = 328;
+inline constexpr std::size_t machineCount = 100;
+
+// Refuses a table outside the code, and a move of 0 or of `moves` or more.
+[[nodiscard]] Result<std::array<std::uint16_t, machineCount>> readMachineMoves(Bytes arm9, std::uint32_t ramAddress,
+                                                                               std::size_t moves);
+
 // The record of each item, from the ARM9 code loaded at `ramAddress`. Refuses a table outside the code and a record
 // number of `records` or more.
 [[nodiscard]] Result<std::vector<std::uint16_t>> readTable(Bytes arm9, std::uint32_t ramAddress, std::size_t records);

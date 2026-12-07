@@ -100,6 +100,17 @@ void items() {
 	PT_CHECK(!item::readTable(code, loaded, 4));                      // record 4 of 4
 	PT_CHECK(!item::readTable(Blob(code.begin(), code.end() - 1), loaded, 5));  // cut
 	PT_CHECK(!item::readTable(code, item::tableAddress + 2, 5));      // loaded past the table
+	// The TMs' moves: move i + 1 for machine i.
+	Blob moves(item::machineMovesAddress - loaded + 2 * item::machineCount, 0);
+	for (std::size_t i = 0; i < item::machineCount; ++i) {
+		test::put16(moves, item::machineMovesAddress - loaded + 2 * i, static_cast<std::uint32_t>(i + 1));
+	}
+	auto taught = item::readMachineMoves(moves, loaded, 101);
+	PT_CHECK(taught && (*taught)[0] == 1 && (*taught)[99] == 100);
+	PT_CHECK(!item::readMachineMoves(moves, loaded, 100));  // move 100 of 100
+	PT_CHECK(!item::readMachineMoves(Blob(moves.begin(), moves.end() - 1), loaded, 101));
+	test::put16(moves, item::machineMovesAddress - loaded + 10, 0);
+	PT_CHECK(!item::readMachineMoves(moves, loaded, 101));  // no move
 }
 
 Blob trainerRecord(std::uint8_t format, std::uint8_t count) {

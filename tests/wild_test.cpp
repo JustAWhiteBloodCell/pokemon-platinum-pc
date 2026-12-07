@@ -404,6 +404,9 @@ void itemPockets() {
 	for (const auto &[item, pocket] : known) {
 		PT_CHECK(w->itemPockets.size() > item && w->itemPockets[item] == pocket);
 	}
+	// TM01, TM02, HM01 and HM08 (items 328, 329, 420, 427): items.md, TMs' moves.
+	const auto &m = w->machineMoves;
+	PT_CHECK(m[0] == 264 && m[1] == 337 && m[92] == 15 && m[99] == 431);
 }
 
 }  // namespace

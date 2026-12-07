@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "formats/encounters.h"
+#include "formats/item.h"
 #include "formats/save.h"
 #include "rom/rom.h"
 #include "sim/bag.h"
@@ -47,6 +48,7 @@ struct World {
 	battle::Data battle;
 	std::vector<Respawn> respawns;  // by id - 1
 	std::vector<std::uint8_t> itemPockets;  // by item: its bag pocket (sim::bag)
+	std::array<std::uint16_t, formats::item::machineCount> machineMoves{};  // by item - formats::item::firstMachine
 };
 [[nodiscard]] Result<World> readWorld(const rom::Image &image);
 

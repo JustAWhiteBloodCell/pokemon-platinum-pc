@@ -63,4 +63,19 @@ Result<std::vector<std::uint16_t>> readTable(Bytes arm9, std::uint32_t ramAddres
 	return out;
 }
 
+Result<std::array<std::uint16_t, machineCount>> readMachineMoves(Bytes arm9, std::uint32_t ramAddress, std::size_t moves) {
+	if (machineMovesAddress < ramAddress || !rom::fits(arm9, machineMovesAddress - ramAddress, 2 * machineCount)) {
+		return fail("item: the TMs' move table lies outside the ARM9 code");
+	}
+	std::array<std::uint16_t, machineCount> out{};
+	for (std::size_t i = 0; i < machineCount; ++i) {
+		out[i] = rom::le16(arm9, machineMovesAddress - ramAddress + 2 * i);
+		if (out[i] == 0 || out[i] >= moves) {
+			return fail("item: item " + std::to_string(firstMachine + i) + " teaches move " + std::to_string(out[i]) +
+						" of " + std::to_string(moves));
+		}
+	}
+	return out;
+}
+
 }  // namespace pt::formats::item

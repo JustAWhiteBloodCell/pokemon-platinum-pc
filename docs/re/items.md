@@ -53,6 +53,15 @@ Bits 7-10 of the word at 0x08 are the item's bag pocket, numbered as the bag's t
 123 with one item of each pocket (68, 17, 1, 328, 149, 137, 55, 428) put it in the pocket this rule names
 (`confirmed` for those eight, by the same check as the sorting below).
 
+## TMs' moves
+
+The move each TM and HM teaches is a u16 in an ARM9 table at 0x020F0BFC, one for each of items 328-427 (TM01-TM92,
+then HM01-HM08) in order. The table's 200 bytes end where the item table starts. Its layout is `confirmed` (static,
+`check_battle_data.py`): every entry is a move, and no move appears twice. TM01 teaches move 264, TM02 337, HM01 15
+and HM08 431; `tests/wild_test.cpp` checks these four on the ROM. That the game reads the move from here is the
+explainer's reading (`likely`); rom-files' run of command 211 tests it. Reader: `formats::item::readMachineMoves`,
+kept in `sim::wild::World::machineMoves`.
+
 ## The bag's rules
 
 `sim::bag` plays these rules. rom-files' `tools/harness/script_bag.py` runs commands 123 (give), 124 (take), 125 (room)
