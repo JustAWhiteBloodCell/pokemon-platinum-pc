@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check every claim marked confirmed in docs/re/pokedex.md about the Pokédex's files: the regional order, the list
-archive (zukan_data.narc and its Giratina twin) with its heights, weights, shapes, orders and groups. Prints counts
+archive (zukan_data.narc and its Giratina twin) with its heights, weights, shapes, orders and groups, and the area
+files' shape. Prints counts
 only, never the data. Usage: check_dex.py ROM.nds"""
 import collections
 import pathlib
@@ -25,6 +26,8 @@ INITIALS = range(18, 27)
 TYPE_GROUPS = range(27, 44)
 TYPES = [t for t in range(18) if t != 9]  # 9 is no species' type
 SHAPES = range(44, 58)
+AREAS = [f"application/zukanlist/zkn_data/zukan_enc_{g}.narc" for g in ("platinum", "diamond", "pearl")]
+AREA_GROUPS, AREA_FIRST, AREA_COUNT, AREA_RECORD = 10, 4, 51, 0x24
 
 
 def words(b):
@@ -88,6 +91,16 @@ def main():
 			same = all(m[k][j:j + w] == plain[n][j:j + w] for n, (k, w) in enumerate(((HEIGHT, 4), (WEIGHT, 4), (SHAPE, 1)))
 					   for j in range(0, len(plain[n]), w) if j != GIRATINA * w)
 			claim(same, "Giratina's lists: heights, weights and shapes differ only for species 487")
+	for path in AREAS:
+		a = archive(path)
+		name = path.rsplit("/", 1)[1]
+		claim(a.count == AREA_FIRST + AREA_GROUPS * (SPECIES + 2), f"{name}: 4 members, then 10 groups of 495")
+		claim(len(a.member(2)) == AREA_COUNT * AREA_RECORD, f"{name}: member 2, 51 records of 0x24 bytes")
+		for i in range(AREA_FIRST, a.count):
+			b = a.member(i)
+			w = list(struct.unpack(f"<{len(b) // 4}I", b)) if len(b) % 4 == 0 else []
+			claim(bool(w) and w[-1] == 0 and all(0 < x < AREA_COUNT for x in w[:-1]) and w[:-1] == sorted(set(w[:-1])),
+				  f"{name}: area lists, u32 numbers 1-50 rising, then 0")
 	print(f"{count} regional numbers, {SPECIES} species")
 	for what, n in seen.items():
 		print(f"  {'ok ' if not bad[what] else 'BAD'} {what}: {n - bad[what]} of {n}")

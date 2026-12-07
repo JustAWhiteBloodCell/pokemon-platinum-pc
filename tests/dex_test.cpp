@@ -1,5 +1,5 @@
-// The Pokédex's lists and regional order on synthetic data built here; and, when PT_ROM names the player's ROM, its
-// own.
+// The Pokédex's lists and regional order, and what the screen lists, on synthetic data built here; and, when PT_ROM
+// names the player's ROM, its own, with the cases tools/harness/dex_list.py ran.
 
 #include <algorithm>
 #include <cstdlib>
@@ -8,6 +8,7 @@
 #include "formats/dex.h"
 #include "fs/tree.h"
 #include "rom_fixture.h"
+#include "sim/dex.h"
 
 using namespace pt;
 using test::Blob;
@@ -88,6 +89,106 @@ void regionalOrder() {
 	PT_CHECK(!dex::readRegionalOrder(odd));
 }
 
+sim::dex::Bits bits(std::initializer_list<std::uint16_t> species) {
+	sim::dex::Bits b{};
+	for (const std::uint16_t s : species)
+		sim::dex::mark(b, s);
+	return b;
+}
+
+std::vector<std::uint16_t> speciesOf(const sim::dex::Listing &l) {
+	std::vector<std::uint16_t> out;
+	for (const auto &e : l.entries)
+		out.push_back(e.species);
+	return out;
+}
+
+using Rows = std::vector<std::optional<std::uint16_t>>;
+
+void listing() {
+	using sim::dex::Search;
+	using sim::dex::Sort;
+	dex::Lists l;
+	l.national = {1, 2, 3, 4, 5, 6};
+	l.regional = {3, 1, 5, 2};
+	l.byName = {5, 3, 1, 2, 4, 6};
+	l.heaviest = {2, 1, 3, 4, 5, 6};
+	l.lightest = l.tallest = l.shortest = l.national;
+	l.initials[0] = {5, 1};
+	l.types[0] = {1, 2, 3};
+	l.shapes[0] = {3, 5};
+	const auto seen = bits({1, 2, 3, 5}), caught = bits({2, 3, 4});
+
+	auto regional = sim::dex::list(l, seen, caught, false, {}, false);
+	PT_CHECK(regional && regional->entries == (std::vector<sim::dex::Entry>{{3, true}, {1, false}, {5, false}, {2, true}}));
+	PT_CHECK(regional && regional->rows == (Rows{0, 1, 2, 3}) && regional->caught() == 2);
+	auto national = sim::dex::list(l, seen, caught, true, {}, false);
+	PT_CHECK(national && speciesOf(*national) == (std::vector<std::uint16_t>{1, 2, 3, 5}));
+	PT_CHECK(national && national->rows == (Rows{0, 1, 2, std::nullopt, 3}));
+	auto searching = sim::dex::list(l, seen, caught, true, {}, true);
+	PT_CHECK(searching && searching->rows == (Rows{0, 1, 2, 3}));
+
+	auto name = sim::dex::list(l, seen, caught, true, {.sort = Sort::name}, false);
+	PT_CHECK(name && speciesOf(*name) == (std::vector<std::uint16_t>{5, 3, 1, 2}) && name->rows == (Rows{0, 1, 2, 3}));
+	auto heavy = sim::dex::list(l, seen, caught, true, {.sort = Sort::heaviest}, false);
+	PT_CHECK(heavy && speciesOf(*heavy) == (std::vector<std::uint16_t>{2, 3}));
+	auto initials = sim::dex::list(l, seen, caught, true, {.initials = 1}, false);
+	PT_CHECK(initials && speciesOf(*initials) == (std::vector<std::uint16_t>{1, 5}));
+	auto type = sim::dex::list(l, seen, caught, true, {.sort = Sort::name, .type1 = 1}, false);
+	PT_CHECK(type && speciesOf(*type) == (std::vector<std::uint16_t>{3, 2}));
+	auto shape = sim::dex::list(l, seen, caught, false, {.shape = 1}, false);
+	PT_CHECK(shape && speciesOf(*shape) == (std::vector<std::uint16_t>{3, 5}));
+	auto none = sim::dex::list(l, seen, caught, true, {.type2 = 2}, false);
+	PT_CHECK(none && none->entries.empty() && none->rows.empty());
+	auto unseen = sim::dex::list(l, {}, caught, true, {}, false);
+	PT_CHECK(unseen && unseen->rows.empty());
+
+	PT_CHECK(!sim::dex::list(l, seen, caught, true, {.initials = 10}, false));
+	PT_CHECK(!sim::dex::list(l, seen, caught, true, {.type1 = 18}, false));
+	PT_CHECK(!sim::dex::list(l, seen, caught, true, {.shape = 15}, false));
+	PT_CHECK(!sim::dex::list(l, seen, caught, true, {.sort = static_cast<Sort>(6)}, false));
+	sim::dex::Bits b{};
+	sim::dex::mark(b, 0);
+	sim::dex::mark(b, 513);
+	PT_CHECK(b == sim::dex::Bits{} && !sim::dex::marked(b, 0) && !sim::dex::marked(b, 513));
+}
+
+// The lists dex_list.py saw the game build: Turtwig, Piplup and Psyduck caught; Chimchar, Starly and Bidoof seen;
+// Shinx's caught bit without its seen bit.
+void romListing(const dex::Lists &l) {
+	using sim::dex::Search;
+	using sim::dex::Sort;
+	using V = std::vector<std::uint16_t>;
+	const auto seen = bits({387, 390, 393, 396, 399, 54}), caught = bits({387, 393, 54, 403});
+	const auto got = [&](bool national, Search s, bool searching = false) {
+		auto r = sim::dex::list(l, seen, caught, national, s, searching);
+		PT_CHECK(r.has_value());
+		return r ? *r : sim::dex::Listing{};
+	};
+	auto regional = got(false, {});
+	PT_CHECK(speciesOf(regional) == (V{387, 390, 393, 396, 399, 54}) && regional.caught() == 3);
+	const auto psyduck = static_cast<std::size_t>(std::ranges::find(l.regional, 54) - l.regional.begin());
+	PT_CHECK(regional.rows.size() == psyduck + 1 && regional.rows[3] == 1 && !regional.rows[4] && regional.rows[12] == 4);
+	PT_CHECK(regional.rows.back() == 5);
+	auto national = got(true, {});
+	PT_CHECK(speciesOf(national) == (V{54, 387, 390, 393, 396, 399}) && national.rows.size() == 399);
+	PT_CHECK(national.rows[53] == 0 && national.rows[386] == 1 && !national.rows[0]);
+	PT_CHECK(speciesOf(got(true, {.sort = Sort::name})) == (V{399, 390, 393, 54, 396, 387}));
+	PT_CHECK(speciesOf(got(true, {.sort = Sort::heaviest})) == (V{54, 387, 393}));
+	PT_CHECK(speciesOf(got(true, {.sort = Sort::lightest})) == (V{393, 387, 54}));
+	PT_CHECK(speciesOf(got(true, {.sort = Sort::tallest})) == (V{54, 387, 393}));
+	PT_CHECK(speciesOf(got(true, {.sort = Sort::shortest})) == (V{387, 393, 54}));
+	PT_CHECK(got(false, {}, true).rows.size() == 6);
+	PT_CHECK(speciesOf(got(false, {.type1 = 12})) == (V{387}) && speciesOf(got(false, {.type2 = 12})) == (V{387}));
+	PT_CHECK(got(false, {.type1 = 10}).entries.empty() && got(false, {.type1 = 11, .type2 = 12}).entries.empty());
+	PT_CHECK(speciesOf(got(true, {.sort = Sort::name, .type1 = 11})) == (V{393, 54}));
+	PT_CHECK(speciesOf(got(false, {.initials = 1})) == (V{390, 399}));
+	PT_CHECK(speciesOf(got(true, {.sort = Sort::name, .initials = 6})) == (V{393, 54}));
+	PT_CHECK(got(false, {.initials = 5}).entries.empty());
+	const auto starly = static_cast<std::uint8_t>(l.shape[396] + 1);
+	PT_CHECK(speciesOf(got(false, {.shape = starly})) == (V{396}));
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -121,6 +222,7 @@ void playersRom() {
 		auto order = tree.member("poketool/shinzukan.narc", 0);
 		auto regional = order ? dex::readRegionalOrder(*order) : std::unexpected(order.error());
 		PT_CHECK(regional && *regional == l->regional);
+		romListing(*l);
 	}
 }
 
@@ -129,6 +231,7 @@ void playersRom() {
 int main() {
 	lists();
 	regionalOrder();
+	listing();
 	playersRom();
 	return test::finish("dex_test");
 }
