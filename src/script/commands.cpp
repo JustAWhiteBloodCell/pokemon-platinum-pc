@@ -15,6 +15,7 @@ namespace {
 namespace id {
 inline constexpr std::uint16_t playSound = 73;
 inline constexpr std::uint16_t showMessage = 44;
+inline constexpr std::uint16_t playCry = 76;
 inline constexpr std::uint16_t waitPress = 49;
 inline constexpr std::uint16_t closeMessage = 52;
 inline constexpr std::uint16_t holdPeople = 96;
@@ -218,6 +219,22 @@ Commands Commands::engine() {
 	// Confirmed: the message box closes, and the script goes on at once.
 	c.set(id::closeMessage, [](Machine &m) -> Result<Flow> {
 		m.state().message.reset();
+		return Flow::Continue;
+	});
+
+	// Confirmed: the species (looked up) is what the game's cry routine is given; the second operand is read and not
+	// used (looked up, so a bad variable is still an error).
+	c.set(id::playCry, [](Machine &m) -> Result<Flow> {
+		auto ops = pair(m);
+		if (!ops) {
+			return std::unexpected(ops.error());
+		}
+		auto species = value(m.state(), ops->first);
+		auto unused = value(m.state(), ops->second);
+		if (!species || !unused) {
+			return std::unexpected(species ? unused.error() : species.error());
+		}
+		m.state().cries.push_back(*species);
 		return Flow::Continue;
 	});
 

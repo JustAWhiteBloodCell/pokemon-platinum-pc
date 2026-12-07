@@ -19,7 +19,7 @@ namespace cmd = formats::command;
 // Command ids of the meanings commands.cpp knows, as the scripts here use them.
 constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 18, setFlag = 30, clearFlag = 31, testFlag = 32,
 						setFlagAt = 35, testFlagAt = 37, add = 38, subtract = 39, setNumber = 40, copy = 41,
-						setValue = 42, showMessage = 44, waitPress = 49, closeMessage = 52, holdPeople = 96, releasePeople = 97;
+						setValue = 42, showMessage = 44, waitPress = 49, closeMessage = 52, playCry = 76, holdPeople = 96, releasePeople = 97;
 // A command with no meaning yet (3 operand bytes).
 constexpr std::uint16_t unknown = 55;
 
@@ -126,6 +126,7 @@ void saveAndLoad() {
 	c.until = script::Until::Press;
 	s.contexts = {c, script::Context{}};
 	s.sounds = {1500, 7};
+	s.cries = {25};
 	s.message = script::Message{12, 3};
 	s.held = true;
 	auto bytes = script::save(s);
@@ -231,6 +232,18 @@ void flow() {
 	script::ScriptState heard;
 	PT_CHECK(runAll(heard, sf));
 	PT_CHECK(heard.sounds == (std::vector<std::uint16_t>{1500, 1502}));
+
+	// 76 asks for a cry by species, a number or a variable's value; its second operand is not used.
+	Builder cry(1);
+	cry.entry(0);
+	cry.op(setNumber).u16(0x4010).u16(54);
+	cry.op(playCry).u16(25).u16(7);
+	cry.op(playCry).u16(0x4010).u16(0);
+	cry.op(cmd::end);
+	const Blob cf = cry.done();
+	script::ScriptState cried;
+	PT_CHECK(runAll(cried, cf));
+	PT_CHECK(cried.cries == (std::vector<std::uint16_t>{25, 54}) && cried.sounds.empty());
 
 	// Subtraction wraps at 16 bits.
 	Builder w(1);

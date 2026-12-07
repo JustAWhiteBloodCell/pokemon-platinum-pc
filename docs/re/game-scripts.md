@@ -182,7 +182,7 @@ what each waits for is not known.
 `tests/gamescript_test.cpp` builds files in the test. With `PT_ROM` set, it also walks every command file of the ROM.
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
-Variables and flags, and 44, 49, 52, 96 and 97. Run from a fresh state, of the 4,079 entries of the ROM's command files 439
+Variables and flags, and 44, 49, 52, 76, 96 and 97. Run from a fresh state, of the 4,079 entries of the ROM's command files 439
 end, 3,631 stop at a command with no meaning yet (133 different commands), and 9 at a return with no call (which the game
 does not check). The commands that stop the most entries:
 
@@ -227,8 +227,8 @@ Two checks are exact, over every use, and make their rows `likely`:
 | 96 | none | Follows 73 in 1,494 of 1,733 uses; 104 next in 1,193. Waits | Set bit 0x40 in the flag word of the records, the player's and the mother's at least. `confirmed` by the 49-97 case: both are clear before talking and set from 96 until 97. What the bit does is open: the player walks with it set, by hand with no script and after a script that skipped 97; the player is kept still while a script runs by something else (the explainer points at the pad being read only while no script runs: `likely`, not yet run). Whether it stops people who walk about is not yet run |
 | 104 | none | Follows 96 in 1,193 of 1,293. Calls 0x0205EA78, shared with 191-193 and 445 | The person whose script runs turns to face the player. `confirmed`: talked to from below, from her left and from her right, the mother's facing word becomes 1, 2 and 3 (down, left, right), from 1 as placed |
 | 105 | variable, variable | Both always temporaries or saved variables (0x8004/0x8005 in 122 of 144); 17 follows in 119. Calls two routines next to 104's, used by nothing else | Put the player's tile x and z in the two variables (guess) |
-| 75 | value | Numbers 1493-1634, the range of 73's sounds (73: 1480-1634). Waits; does not call 73's sound routine | Play a sound and wait for it, or a fanfare (guess) |
-| 76 | value, 2 bytes | First: numbers 25-493 (the species numbers' range) or a variable; second 0 in 97 of 98. Calls 0x02005844, next to 73's sound routine 0x02005748; 75 comes before it in 55, 44 after it in 84 | Play a Pokémon's cry (guess) |
+| 75 | value | Numbers 1493-1634, the range of 73's sounds (73: 1480-1634). Waits; does not call 73's sound routine | Wait until the sound of that number is over. `confirmed` by writing 75 into the mother's script after her 73 (1500): `75 1500` holds the script until frame 16, against frame 4 for `75 1539` or after 73 played 0; a variable holding 1500 waits as 1500 does. Which sounds share a wait (the explainer: those played by the same sound player) is `likely` |
+| 76 | value, value | First: numbers 25-493 (the species numbers' range) or a variable; second 0 in 97 of 98 uses. 75 comes before it in 55, 44 after it in 84 | Play a species' cry. `confirmed`: written into the mother's script, 76 gives the cry routine (0x02005844) the species, looked up from a variable too, and 0 as its second argument, with the second operand 0 or 7. That the routine plays the cry is `likely` |
 | 54 | 1 byte, 1 byte, 2, variable | Third always 0, fourth always 0x800C, in 150 uses; always followed by 56, then 57 | Open a menu whose choice goes to 0x800C (guess) |
 | 55 | 1 byte, 2 | Shares routines with 54; always followed by 56 | Another way to open the same kind of menu (guess) |
 | 56 | 1 byte | After 54 or 55 in 176 of 179 uses; 57 next | Add to or show that menu (guess) |
@@ -249,8 +249,7 @@ needs people to hold and turn.
 ## Harness questions
 
 1. Each reading in [The queue, read statically](#the-queue-read-statically), one change a case, in the order of
-   the runner's table: 96 (does bit 0x40 stop a person who walks about? is the pad read while a script runs?), 75 and 76 (what the sound routines
-   receive), 54-56 (what ends in 0x800C), 188 and 189, 20 (does the named script run, and the caller wait?), 105,
+   the runner's table: 96 (does bit 0x40 stop a person who walks about? is the pad read while a script runs?), 54-56 (what ends in 0x800C), 188 and 189, 20 (does the named script run, and the caller wait?), 105,
    645, 568 and 394.
 2. Confirm the rest of [Variables and flags](#variables-and-flags): 18, 31, 35-42, conditions 0, 2, 3 and 5, and
    the sizes at their edges. `script_commands.py` shows how: a script that uses them, one change a case.

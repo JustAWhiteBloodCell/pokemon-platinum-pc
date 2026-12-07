@@ -15,13 +15,17 @@ to command 30 on flag 0x6E. Each case changes one thing and checks what the game
 - which of 49, 52, 97 and the end run after the message, with A held through its pages and then not pressed, then
   pressed: 49 waits for the press. The flag words of the player's record and hers are logged at each, for bit 0x40;
 - the box and those words with 52, or 97, replaced by an end in the script's copy in RAM: 52 closes the box, 97
-  clears bit 0x40, and the player walks afterwards either way.
+  clears bit 0x40, and the player walks afterwards either way;
+- 75 and 76 written into her script in RAM right after her 73 (in place of 96 and 104): the frame the next flag
+  test comes with 75 waiting on the sound 73 started, on another number, or after 73 played 0; and what the cry
+  routine (0x02005844) is given by 76.
 
 Runs without the JIT (exec hooks need the interpreter), so the house state is loaded into that mode; every case starts
 from the same load. Prints one line a case, exits 1 if any differs. About 15 s. usage: run.sh
 tools/harness/script_commands.py ROM
 """
 import hashlib
+import struct
 import sys
 from pathlib import Path
 
@@ -112,6 +116,50 @@ def replaced(nds: Nds, command: int | None) -> tuple[int, tuple[int, int], bool]
     z = nds.u32(PLAYER_RECORD + 0x60)
     keys(nds, "down:40,none:10")
     return box, words, nds.u32(PLAYER_RECORD + 0x60) > z
+
+
+CRY = 0x02005844
+
+
+def patched(nds: Nds, patch: bytes, sound=None, before=None) -> list[tuple]:
+    """Talks to her with `patch` written over her script right after 73's operand (and 73's operand set to `sound`),
+    as 73's handler starts. A is held for 4 frames, then 400 frames run one by one. Returns, by frame: 75 starting, the
+    script's flag tests, and the cry routine's two arguments."""
+    nds.load(str(HOUSE))
+    keys(nds, TO_HER)
+    if before:
+        before(nds)
+    frame, log = [0], []
+
+    def on73(addr, size):
+        at = nds.u32(nds.register("r0") + 8)
+        if sound is not None:
+            nds.w16(at, sound)
+        nds.write(at + 2, patch)
+
+    hooks = {handler(nds, 73): on73, handler(nds, 75): lambda a, n: log.append(("75", frame[0])),
+             FLAG_TEST: lambda a, n: log.append(("flag", frame[0], nds.register("r1"))),
+             CRY: lambda a, n: log.append(("cry", nds.register("r0"), nds.register("r1")))}
+    for a, f in hooks.items():
+        nds.hook("exec", a, f)
+    nds.hold("a")
+    for f in range(400):
+        frame[0] = f
+        if f == 4:
+            nds.hold()
+        nds.run(1)
+    for a in hooks:
+        nds.hook("exec", a, None)
+    return [e for e in log if not (e[0] == "flag" and e[2] in BACKGROUND_FLAGS)]
+
+
+def words(*halves: int) -> bytes:
+    return struct.pack("<" + "H" * len(halves), *halves)
+
+
+def resumes(log: list[tuple]) -> int | None:
+    """The frame of the first flag test after 75 started, or None."""
+    return next((e[1] for e in log if e[0] == "flag"), None) if log and log[0][0] == "75" else None
 
 
 def message(nds: Nds, byte=None) -> tuple[list[int], str]:
@@ -259,6 +307,19 @@ def main() -> int:
           and all(w & 0x40 for w in no97[1] + no52[1]), [[hex(w) for w in c[1]] for c in (whole, no52, no97)])
     check("the bit does not hold the player once the script is over", whole[2] and no52[2] and no97[2],
           [whole[2], no52[2], no97[2]])
+    # 75 waits until the sound player of its number is quiet: after 73 1500, 75 1500 holds the script longer than
+    # 75 on another number, or than after 73 played 0; a variable naming 1500 waits as 1500 does.
+    playing = resumes(patched(nds, words(75, 1500)))
+    named = resumes(patched(nds, words(75, 0x4095), before=lambda d: d.w16(variable(0x4095), 1500)))
+    other = resumes(patched(nds, words(75, 1539)))
+    silent = resumes(patched(nds, words(75, 1500), sound=0))
+    check("75 waits for the sound 73 started", None not in (playing, named, other, silent) and playing == named
+          and playing >= other + 8 and other == silent, [playing, named, other, silent])
+    # 76 gives the cry routine the species (looked up) and 0, whatever its second operand.
+    cries = [patched(nds, words(76, 25, 0, 2)), patched(nds, words(76, 25, 7, 2)),
+             patched(nds, words(76, 0x4095, 0, 2), before=lambda d: d.w16(variable(0x4095), 54))]
+    got = [[e[1:] for e in c if e[0] == "cry"] for c in cries]
+    check("76 plays a species' cry, its second operand unused", got == [[(25, 0)], [(25, 0)], [(54, 0)]], got)
     return 1 if failed else 0
 
 

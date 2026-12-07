@@ -68,6 +68,8 @@ struct ScriptState {
 	std::vector<Context> contexts;
 	// Sounds the scripts asked for (command 73), in order, until whoever plays them takes them.
 	std::vector<std::uint16_t> sounds;
+	// Cries the scripts asked for (command 76), by species, until whoever plays them takes them.
+	std::vector<std::uint16_t> cries;
 	// The message the scripts last asked for (command 44), for the message box to show.
 	std::optional<Message> message;
 	// The player and the people are held still by a script (from command 96 to command 97): the game's bit 0x40 on
