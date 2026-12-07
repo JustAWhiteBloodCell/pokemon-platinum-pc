@@ -234,6 +234,12 @@ add_executable(field_test tests/field_test.cpp)
 target_link_libraries(field_test PRIVATE pt_sim)
 target_compile_definitions(field_test PRIVATE PT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 add_test(NAME field COMMAND field_test)
+# A single battle, turn by turn (docs/re/battle.md).
+add_library(pt_battle STATIC src/sim/battle.cpp)
+target_link_libraries(pt_battle PUBLIC pt_battledata pt_fs)
+add_executable(battle_test tests/battle_test.cpp)
+target_link_libraries(battle_test PRIVATE pt_battle)
+add_test(NAME battle COMMAND battle_test)
 # The first playable build: the field, the zone around the player and the player (docs/design/play.md).
 add_library(pt_play_core STATIC src/apps/play.cpp)
 target_link_libraries(pt_play_core PUBLIC pt_sim pt_assets pt_render pt_save pt_text)

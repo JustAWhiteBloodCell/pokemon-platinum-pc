@@ -116,6 +116,20 @@ stage 0 is `likely`; where the stage is kept and how it changes the test is not 
 **Random factor.** Forced 0-15, the factor is 100 - value percent (`confirmed`, in the 100 trials); 65535 gave 85 %
 (`confirmed`), so the value is taken mod 16 (`likely`, 65535 is the one value above 15 tried).
 
+## Stages
+
+Attack, defence, special attack and special defence stages (battler +0x19, +0x1A, +0x1C, +0x1D; 6 neutral) scale the
+stat before the damage formula, rounding down: stage *s* multiplies by 10/(40 - 5*s) below 6 and by (10 + 5*(s - 6))/10
+above, that is 10/40, 10/35, ... 10/15, 10/10, 15/10, ... 40/10. `confirmed`: interpreter, the player's move 33 (physical,
+power 35) and 52 (special, power 40), level 50, stat 137 against 91, random factor and accuracy forced, every stage 0-12
+of each of the four: 52 of 52 damages equal the rule (a scratch script, not kept). So +0x1C and +0x1D are the special
+stages (`confirmed` by the same runs).
+
+**With a critical hit**, the attacker's stage counts only when it is above 6 and the defender's only when it is below 6:
+attack stages 0, 3, 5, 6 all gave 50 (twice the neutral 25), 7, 9, 12 gave 72, 118, 188; defence stages 0, 3, 5 gave
+194, 120, 74, and 6, 7, 9, 12 gave 50. `confirmed` for the physical stages, 14 of 14; the special ones are not tried
+(the engine treats them alike, `likely`).
+
 ## Accuracy and evasion
 
 A hit when the accuracy draw mod 100 is below floor(accuracy x ratio / 100), where the ratio depends on the attacker's
@@ -252,6 +266,42 @@ slot and draw count predicted; run under `tools/harness/run.sh`, under two minut
 | wild-pp (slots 1, 3 at 0 PP) | 1 | 143, –, 157, – (150 each) | 0.65, 1 | 0.419 |
 
 The chi-square test is a second check on the generator's spread; the seed-by-seed predictions are the proof.
+
+## A whole turn
+
+In a single battle where both sides use a move, the battle generator draws, in this order:
+
+1. The enemy's choice ([below](#the-enemys-choice)): one draw wild, five or more for a trainer.
+2. Four draws (returning to 0x0224C6D5) as the turn starts.
+3. For each move, in turn order: a damaging move draws for a critical hit (when the battle makes that draw, below), the
+   random factor and accuracy; a stat-lowering move draws for accuracy only. Then 0x0225B88F draws two pairs (6 to 8
+   frames apart) when the move hit, one pair when it missed.
+4. One more pair from 0x0225B88F as the turn ends.
+
+`confirmed` by the engine's replay below: 199 turns. A miss's single pair was found by forcing the accuracy draw to miss
+the second mover and both movers, in both battles (a scratch script, not kept). What the 0x0224C6D5 and 0x0225B88F
+draws decide is not known; they are drawn and nothing seen depends on them.
+
+**Critical-hit draws.** The wild battle makes one for every damaging move; the first trainer battle never does, on any
+turn, either side (in 106 recorded turns). What decides it is not known (open-items.md, O38): the engine takes it as a
+property of the battle.
+
+## The engine's turn
+
+`src/sim/battle.cpp` plays a single battle a turn at a time from the rules on this page: the enemy's choice (wild, and
+the trainer flags of the table above for moves of effect 0, 18 and 19), `force_enemy` as an input that replaces the
+choice after the AI has drawn, turn order, damage with stages and critical hits, accuracy, PP and the draws of a turn.
+Anything not measured is refused with an error that names it: other move effects, a speed tie, a speed stage, an
+accuracy stage whose ratio is not measured, lowering a stage at 0, a trainer flag not in the table, a fleeing trainer.
+After a faint nothing more is played: what the game draws then is not known.
+
+**Test.** `tools/harness/battle_turns.py compare ROM` plays 38 cases in the game (interpreter, the battle generator
+pinned, the player using slot 0 every turn, the enemy forced in 4 of them): wild and trainer, as the battles come, with
+the trainer's four moves, with the player at level 30 and attack 60, and with both sides at 200 HP for long battles.
+It records the battlers and the generator at the end of every turn; `tests/battle_test.cpp` then plays each case in
+the engine from the same start and seed and compares, turn by turn, both battlers (HP, PP, stages and every other
+field), who moved first, and the generator (not after a faint). Last run: **199 of 199 turns the same**, among them 6
+critical hits, 13 misses, 25 faints, and 5 turns forced against the AI's choice; none refused.
 
 ## Not known
 

@@ -1,0 +1,425 @@
+// The battle turn on synthetic moves built here (docs/re/battle.md): the generator, damage with stages and critical
+// hits as the harness measured them, the enemy's choice, the turn's draws, refusals, and the state's save and load.
+// With PT_ROM and PT_BATTLE_TURNS set (tools/harness/battle_turns.py writes the file), every recorded turn of the
+// game is played by the engine from the same state and must end the same.
+
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <map>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include "rom/rom.h"
+#include "rom_fixture.h"
+#include "sim/battle.h"
+#include "sim/rng.h"
+
+using namespace pt;
+using namespace pt::sim::battle;
+using formats::move::Move;
+using sim::Lcg;
+
+namespace {
+
+Move mv(std::uint16_t effect, std::uint8_t kind, std::uint8_t power, std::uint8_t type, std::uint8_t accuracy,
+        std::int8_t priority = 0) {
+	Move m;
+	m.effect = effect;
+	m.kind = kind;
+	m.power = power;
+	m.type = type;
+	m.accuracy = accuracy;
+	m.pp = 30;
+	m.priority = priority;
+	return m;
+}
+
+// Moves numbered as the ROM's, with the fields the harness runs used.
+Data data() {
+	Data d;
+	d.moves.resize(120);
+	d.moves[10] = mv(0, 0, 40, 0, 100);
+	d.moves[33] = mv(0, 0, 35, 0, 95);
+	d.moves[43] = mv(19, 2, 0, 0, 100);
+	d.moves[45] = mv(18, 2, 0, 0, 100);
+	d.moves[52] = mv(4, 1, 40, 10, 100);
+	d.moves[98] = mv(103, 0, 40, 0, 100, 1);
+	d.moves[99] = mv(0, 0, 40, 0, 100, 1);  // not the ROM's: plain damage at priority +1
+	d.moves[110] = mv(11, 2, 0, 11, 0);
+	d.types.rows = {{0, 5, 5}, {0, 6, 20}, {0, 7, 0}};
+	d.types.split = 3;
+	return d;
+}
+
+Battler measured() {  // the stage runs' attacker and defender (battle.md, "Stages")
+	Battler b;
+	b.level = 50;
+	b.attack = b.spAttack = 137;
+	b.defence = b.spDefence = 91;
+	b.types = {1, 1};
+	b.hp = b.maxHp = 999;
+	return b;
+}
+
+void generator() {
+	Lcg r{0};
+	PT_CHECK(r.next() == 0 && r.state == 0x6073);
+	Lcg s{1};
+	PT_CHECK(s.next() == 0x41C6 && s.state == 0x41C6AEE0);
+}
+
+void damageAndStages() {
+	const Data d = data();
+	Battler a = measured(), t = measured();
+	t.types = {0, 0};
+	auto at = [&](Stage stage, std::uint8_t value, std::uint16_t moveId, bool critical) {
+		Battler x = a, y = t;
+		(stage == Attack || stage == SpAttack ? x : y).stages[stage] = value;
+		auto r = damage(x, y, d.moves[moveId], d.types, critical, 100);
+		return r ? int(*r) : -1;
+	};
+	// Every stage, both classes, as the game did them (Tackle-like power 35, Ember-like power 40).
+	const int attack[13] = {7, 8, 9, 11, 13, 17, 25, 36, 48, 59, 71, 83, 94};
+	const int defence[13] = {97, 83, 72, 60, 48, 37, 25, 17, 13, 11, 9, 8, 7};
+	const int spAttack[13] = {8, 9, 10, 12, 15, 19, 28, 41, 54, 68, 81, 94, 107};
+	const int spDefence[13] = {111, 94, 82, 68, 55, 42, 28, 19, 15, 12, 10, 9, 8};
+	for (std::uint8_t s = 0; s <= 12; ++s) {
+		PT_CHECK(at(Attack, s, 33, false) == attack[s]);
+		PT_CHECK(at(Defence, s, 33, false) == defence[s]);
+		PT_CHECK(at(SpAttack, s, 52, false) == spAttack[s]);
+		PT_CHECK(at(SpDefence, s, 52, false) == spDefence[s]);
+	}
+	// A critical hit ignores a lowered attack and a raised defence, and keeps the others.
+	const std::map<int, int> critAttack{{0, 50}, {3, 50}, {5, 50}, {6, 50}, {7, 72}, {9, 118}, {12, 188}};
+	const std::map<int, int> critDefence{{0, 194}, {3, 120}, {5, 74}, {6, 50}, {7, 50}, {9, 50}, {12, 50}};
+	for (auto [s, want] : critAttack)
+		PT_CHECK(at(Attack, static_cast<std::uint8_t>(s), 33, true) == want);
+	for (auto [s, want] : critDefence)
+		PT_CHECK(at(Defence, static_cast<std::uint8_t>(s), 33, true) == want);
+	// The random factor, same type, and type rows one at a time, rounding down each time.
+	auto r85 = damage(a, t, d.moves[33], d.types, false, 85);
+	PT_CHECK(r85 && *r85 == 25 * 85 / 100);
+	Battler same = a;
+	same.types = {0, 3};
+	auto stab = damage(same, t, d.moves[33], d.types, false, 100);
+	PT_CHECK(stab && *stab == 37);
+	Battler two = t;
+	two.types = {5, 6};
+	auto rows = damage(a, two, d.moves[33], d.types, false, 100);
+	PT_CHECK(rows && *rows == 24);  // 25 → 12 → 24, not 25 at once
+	Battler immune = t;
+	immune.types = {7, 7};
+	auto none = damage(a, immune, d.moves[33], d.types, false, 100);
+	PT_CHECK(none && *none == 0);
+	Battler weak = a;
+	weak.level = 1;
+	weak.attack = 1;
+	Battler resists = t;
+	resists.types = {5, 5};
+	resists.defence = 999;
+	auto least = damage(weak, resists, d.moves[33], d.types, false, 85);
+	PT_CHECK(least && *least == 1);
+	PT_CHECK(!damage(a, t, d.moves[43], d.types, false, 100));
+	PT_CHECK(!damage(a, t, d.moves[33], d.types, false, 84));
+}
+
+BattleState wild(std::uint32_t seed) {
+	BattleState s;
+	s.rng.state = seed;
+	Battler p, e;
+	p.level = 6;
+	p.attack = p.defence = p.spAttack = p.spDefence = 12;
+	p.speed = 13;
+	p.hp = p.maxHp = 23;
+	p.moves = {33, 110, 0, 0};
+	p.pp = {35, 40, 0, 0};
+	e.level = 3;
+	e.attack = e.defence = e.spAttack = e.spDefence = 8;
+	e.speed = 7;
+	e.hp = e.maxHp = 16;
+	e.moves = {33, 45, 0, 0};
+	e.pp = {35, 40, 0, 0};
+	s.battlers = {p, e};
+	return s;
+}
+
+std::uint32_t after(std::uint32_t seed, int draws) {
+	Lcg r{seed};
+	for (int i = 0; i < draws; ++i)
+		r.next();
+	return r.state;
+}
+
+void choices() {
+	const Data d = data();
+	// Wild: one draw, the value mod the usable moves, in slot order.
+	for (std::uint32_t seed : {1u, 0x12345678u, 0xF2A74DE4u}) {
+		BattleState s = wild(seed);
+		s.battlers[1].moves = {33, 45, 10, 43};
+		s.battlers[1].pp = {30, 0, 30, 0};
+		Lcg r{seed};
+		const std::uint8_t want = (r.next() % 2) * 2;
+		auto got = chooseEnemy(s, d);
+		PT_CHECK(got && *got == want && s.rng.state == r.state);
+	}
+	// Trainer, flags 0x23 (0, 1, 5), moves 10, 43, 33, 45: four setup draws, a chance draw for 43 then 45 (low byte
+	// >= 100 adds 2), and the tie-break among the top scores.
+	for (std::uint32_t seed = 0; seed < 64; ++seed) {
+		BattleState s = wild(seed * 0x9E3779B9u);
+		s.kind = Kind::Trainer;
+		s.aiFlags = 0x23;
+		s.battlers[1].moves = {10, 43, 33, 45};
+		s.battlers[1].pp = {30, 30, 30, 30};
+		Lcg r{s.rng.state};
+		for (int i = 0; i < 4; ++i)
+			r.next();
+		int score[4] = {100, 100, 100, 100};
+		score[1] += (r.next() & 0xFF) >= 100 ? 2 : 0;
+		score[3] += (r.next() & 0xFF) >= 100 ? 2 : 0;
+		const int top = std::max(std::max(score[0], score[1]), std::max(score[2], score[3]));
+		std::vector<std::uint8_t> tied;
+		for (std::uint8_t i = 0; i < 4; ++i)
+			if (score[i] == top)
+				tied.push_back(i);
+		const std::uint8_t want = tied[r.next() % tied.size()];
+		auto got = chooseEnemy(s, d);
+		PT_CHECK(got && *got == want && s.rng.state == r.state);
+	}
+	// Flag 0 at the lowest stage, flag 9, and flags not measured.
+	BattleState s = wild(7);
+	s.kind = Kind::Trainer;
+	s.aiFlags = 1;
+	s.battlers[1].moves = {10, 43, 33, 45};
+	s.battlers[1].pp = {30, 30, 30, 30};
+	s.battlers[0].stages[Defence] = 0;
+	for (int i = 0; i < 20; ++i) {
+		auto got = chooseEnemy(s, d);
+		PT_CHECK(got && *got != 1);
+	}
+	s.aiFlags = 1u << 11;
+	PT_CHECK(!chooseEnemy(s, d));
+	s.aiFlags = 1u << 29;
+	PT_CHECK(!chooseEnemy(s, d));
+	s.aiFlags = 0;
+	s.battlers[1].moves[2] = 52;  // an effect the AI is not measured with
+	PT_CHECK(!chooseEnemy(s, d));
+}
+
+void turns() {
+	const Data d = data();
+	// Wild, two damaging moves: 1 choice + 4 + (crit, random, accuracy, 4) twice + 2 = 21 draws.
+	BattleState s = wild(0x12345678);
+	s.battlers[1].moves = {33, 0, 0, 0};
+	s.battlers[1].pp = {35, 0, 0, 0};
+	auto t = step(s, {}, d);
+	PT_CHECK(t && t->actions.size() == 2 && t->actions[0].hit && t->actions[1].hit &&
+	         s.rng.state == after(0x12345678, 21) && s.turns == 1);
+	PT_CHECK(t && t->actions[0].battler == 0 && s.battlers[0].pp[0] == 34 && s.battlers[1].pp[0] == 34);
+	// A miss is followed by one pair, not two.
+	for (std::uint32_t seed = 0; seed < 200; ++seed) {
+		BattleState m = wild(seed);
+		m.battlers[1].moves = {33, 0, 0, 0};
+		m.battlers[1].pp = {35, 0, 0, 0};
+		auto mt = step(m, {}, d);
+		PT_CHECK(mt.has_value());
+		if (!mt || m.over)
+			continue;
+		PT_CHECK(m.rng.state == after(seed, 1 + 4 + 3 + (mt->actions[0].hit ? 4 : 2) + 3 +
+		                                           (mt->actions[1].hit ? 4 : 2) + 2));
+	}
+	// Without critical-hit draws (the first trainer battle): 19.
+	BattleState n = wild(0x12345678);
+	n.criticals = false;
+	n.battlers[1].moves = {33, 0, 0, 0};
+	n.battlers[1].pp = {35, 0, 0, 0};
+	auto nt = step(n, {}, d);
+	PT_CHECK(nt && nt->actions[0].hit && nt->actions[1].hit && n.rng.state == after(0x12345678, 19));
+	// A stat-lowering move draws for accuracy only; it lowers the stage when it hits.
+	BattleState g = wild(0xF2A74DE4);
+	auto gt = step(g, {.playerSlot = 0, .enemySlot = 1}, d);
+	PT_CHECK(gt && gt->actions.size() == 2 && gt->actions[1].move == 45);
+	PT_CHECK(gt && g.rng.state == after(0xF2A74DE4, 1 + 4 + (gt->actions[0].hit ? 7 : 5) + (gt->actions[1].hit ? 5 : 3) + 2));
+	PT_CHECK(gt && g.battlers[0].stages[Attack] == (gt->actions[1].hit ? 5 : 6));
+	// Priority before speed.
+	BattleState q = wild(3);
+	q.battlers[1].moves = {99, 0, 0, 0};
+	q.battlers[1].pp = {30, 0, 0, 0};
+	auto qt = step(q, {}, d);
+	PT_CHECK(qt && qt->actions[0].battler == 1);
+	// Refused: a speed tie, an unmeasured effect, a forced slot without a move, a slot without PP, a finished battle.
+	BattleState tie = wild(3);
+	tie.battlers[1].speed = tie.battlers[0].speed;
+	PT_CHECK(!step(tie, {}, d));
+	BattleState eff = wild(3);
+	eff.battlers[0].moves[0] = 52;
+	PT_CHECK(!step(eff, {}, d));
+	BattleState forced = wild(3);
+	PT_CHECK(!step(forced, {.playerSlot = 0, .enemySlot = 2}, d));
+	PT_CHECK(!step(forced, {.playerSlot = 2}, d));
+	BattleState ko = wild(3);
+	ko.battlers[1].hp = 1;
+	ko.battlers[1].moves = {33, 0, 0, 0};
+	ko.battlers[1].pp = {35, 0, 0, 0};
+	for (int i = 0; i < 30 && !ko.over; ++i)
+		PT_CHECK(step(ko, {}, d).has_value());
+	PT_CHECK(ko.over && ko.battlers[1].hp == 0 && !step(ko, {}, d));
+}
+
+void saveAndLoad() {
+	BattleState s = wild(0xDEADBEEF);
+	s.kind = Kind::Trainer;
+	s.aiFlags = 0x23;
+	s.criticals = false;
+	s.turns = 3;
+	s.battlers[0].stages[Attack] = 4;
+	auto bytes = save(s);
+	auto back = load(bytes);
+	PT_CHECK(back && *back == s);
+	auto damaged = bytes;
+	damaged[20] ^= 1;
+	PT_CHECK(!load(damaged));
+	PT_CHECK(!load(std::vector<std::uint8_t>(bytes.begin(), bytes.end() - 1)));
+	auto other = bytes;
+	other[4] = 9;
+	PT_CHECK(!load(other));
+	BattleState high = s;
+	high.battlers[1].stages[Speed] = 13;
+	PT_CHECK(!load(save(high)));
+	BattleState over = s;
+	over.battlers[0].hp = over.battlers[0].maxHp + 1;
+	PT_CHECK(!load(save(over)));
+}
+
+// PT_BATTLE_TURNS: lines from battle_turns.py. "case NAME KIND FLAGS CRITS SEED FORCED", two "battler" lines, then one
+// "turn" line per turn the game played: the generator and both battlers after it, and who moved first.
+struct Recorded {
+	std::string name;
+	BattleState start;
+	std::optional<std::uint8_t> forced;
+	struct After {
+		std::uint32_t rng;
+		std::array<Battler, 2> battlers;
+		int first;
+	};
+	std::vector<After> turns;
+};
+
+bool readBattler(std::istringstream &in, Battler &b) {
+	unsigned v[27];
+	for (unsigned &x : v)
+		if (!(in >> x))
+			return false;
+	b.species = std::uint16_t(v[0]);
+	b.types = {std::uint8_t(v[1]), std::uint8_t(v[2])};
+	b.level = std::uint8_t(v[3]);
+	b.attack = std::uint16_t(v[4]);
+	b.defence = std::uint16_t(v[5]);
+	b.speed = std::uint16_t(v[6]);
+	b.spAttack = std::uint16_t(v[7]);
+	b.spDefence = std::uint16_t(v[8]);
+	b.hp = std::uint16_t(v[9]);
+	b.maxHp = std::uint16_t(v[10]);
+	for (std::size_t i = 0; i < 4; ++i) {
+		b.moves[i] = std::uint16_t(v[11 + i]);
+		b.pp[i] = std::uint8_t(v[15 + i]);
+	}
+	for (std::size_t i = 0; i < 8; ++i)
+		b.stages[i] = std::uint8_t(v[19 + i]);
+	return true;
+}
+
+std::vector<Recorded> readTurns(const char *path) {
+	std::vector<Recorded> out;
+	std::ifstream file(path);
+	std::string line;
+	while (std::getline(file, line)) {
+		std::istringstream in(line);
+		std::string word;
+		in >> word;
+		if (word == "case") {
+			Recorded r;
+			std::string kind, forced;
+			unsigned flags = 0, crits = 0, seed = 0;
+			in >> r.name >> kind >> std::hex >> flags >> std::dec >> crits >> std::hex >> seed >> std::dec >> forced;
+			r.start.kind = kind == "trainer" ? Kind::Trainer : Kind::Wild;
+			r.start.aiFlags = flags;
+			r.start.criticals = crits != 0;
+			r.start.rng.state = seed;
+			if (forced != "-")
+				r.forced = std::uint8_t(std::stoi(forced));
+			out.push_back(r);
+		} else if (word == "battler" && !out.empty()) {
+			int i = 0;
+			in >> i;
+			PT_CHECK(readBattler(in, out.back().start.battlers[i & 1]));
+		} else if (word == "turn" && !out.empty()) {
+			Recorded::After a{};
+			in >> std::hex >> a.rng >> std::dec >> a.first;
+			PT_CHECK(readBattler(in, a.battlers[0]) && readBattler(in, a.battlers[1]));
+			out.back().turns.push_back(a);
+		}
+	}
+	return out;
+}
+
+void gamesTurns() {
+	const char *rom = std::getenv("PT_ROM"), *turnsPath = std::getenv("PT_BATTLE_TURNS");
+	if (rom == nullptr || turnsPath == nullptr)
+		return;
+	auto image = rom::Image::load(rom);
+	PT_CHECK(image.has_value());
+	if (!image)
+		return;
+	auto d = readData(*image);
+	PT_CHECK(d.has_value());
+	if (!d)
+		return;
+	std::size_t played = 0, same = 0, refused = 0, criticals = 0, misses = 0, faints = 0, forcedAway = 0;
+	for (const Recorded &r : readTurns(turnsPath)) {
+		BattleState s = r.start;
+		for (std::size_t k = 0; k < r.turns.size(); ++k) {
+			const auto &want = r.turns[k];
+			auto t = step(s, {.playerSlot = 0, .enemySlot = r.forced}, *d);
+			++played;
+			if (!t) {
+				++refused;
+				std::printf("battle_test: %s turn %zu refused: %s\n", r.name.c_str(), k + 1, t.error().message.c_str());
+				break;
+			}
+			for (const Action &a : t->actions) {
+				criticals += a.critical;
+				misses += !a.hit;
+			}
+			faints += s.over;
+			forcedAway += r.forced && *r.forced != t->enemyChoice;
+			// After a faint the game's draws are not known, so the generator is compared only on full turns.
+			const bool ok = s.battlers == want.battlers && (s.over || s.rng.state == want.rng) &&
+			                t->actions.front().battler == want.first;
+			same += ok;
+			if (!ok) {
+				std::printf("battle_test: %s turn %zu differs: hp %u/%u vs %u/%u, rng %08x vs %08x, first %d vs %d\n",
+				            r.name.c_str(), k + 1, s.battlers[0].hp, s.battlers[1].hp, want.battlers[0].hp,
+				            want.battlers[1].hp, s.rng.state, want.rng, t->actions.front().battler, want.first);
+				break;
+			}
+		}
+	}
+	PT_CHECK(played > 0 && same == played);
+	std::printf("battle_test: the game's turns: %zu played, %zu the same, %zu refused; among them %zu critical hits, %zu "
+	            "misses, %zu faints, %zu forced against the AI's choice\n",
+	            played, same, refused, criticals, misses, faints, forcedAway);
+}
+
+}  // namespace
+
+int main() {
+	generator();
+	damageAndStages();
+	choices();
+	turns();
+	saveAndLoad();
+	gamesTurns();
+	return test::finish("battle_test");
+}

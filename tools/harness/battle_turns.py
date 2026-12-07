@@ -1,0 +1,191 @@
+#!/usr/bin/env python3
+"""Whole turns of the game's battles, recorded for the engine to replay (docs/re/battle.md, "The engine's turn").
+
+	battle_turns.py record ROM [--out FILE]   play every case below in the game; write the start and each turn's end
+	battle_turns.py compare ROM               record, then run the engine's battle_test on the record (built first by
+	                                          tools/check.py), which plays each turn from the same start and seed
+
+Run record and compare with the host's Python: each case runs in its own process through tools/harness/run.sh.
+
+Each case starts from ai-wild-interp.dst or ai-trainer-interp.dst (battle_ai.py states), 5 frames before the enemy's
+choice. It writes the case's battler fields, pins the battle generator, and presses A every second: the player uses
+slot 0 every turn; a forced case writes the enemy's slot on every frame (battle_force.force_enemy). A turn ends when
+the next turn's choice makes its first draw, or 300 frames after a battler's HP reaches 0. Recorded per turn: the
+generator before that draw, both battlers, and who used a move first. Interpreter (exec and write hooks); about a
+minute a case, several at once. Prints numbers and ids only."""
+import argparse
+import os
+import subprocess
+import sys
+from pathlib import Path
+from typing import NamedTuple
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from battle_force import BATTLE_RNG, BATTLERS, BATTLER_SIZE, ENEMY, STATES, force_enemy  # noqa: E402
+from nds import ROOT, Nds  # noqa: E402
+
+WORK = ROOT / ".harness" / "work"
+HERE = Path(__file__).resolve().parent
+CHOICE_LRS = {0x02260E1B, 0x0221FC97}   # the first draw of a wild and of a trainer choice (battle.md)
+CRIT_LR = 0x0225AF91
+FLAGS_STORED = 0x0221FCDA             # the instruction after the trainer choice stores its flags word
+AI_FLAGS_AT = (BATTLE_RNG - 0x2448 + 0x30, 0x360)   # pointer to the AI's work area, and the flags word in it
+TYPES, LEVEL, HP, MAX_HP = 0x24, 0x34, 0x4C, 0x50
+TRAINER, WILD = "ai-trainer-interp.dst", "ai-wild-interp.dst"
+
+
+class Case(NamedTuple):
+	state: str
+	seed: int
+	forced: int | None
+	turns: int
+	edits: dict   # (battler, offset) -> bytes
+
+
+def u16(v: int) -> bytes:
+	return v.to_bytes(2, "little")
+
+
+STRONG = {(0, LEVEL): bytes([30]), (0, 0x02): u16(60), (1, HP): u16(120), (1, MAX_HP): u16(120)}
+LONG = {(i, f): u16(200) for i in (0, 1) for f in (HP, MAX_HP)}   # many turns before anyone faints
+FOUR = {(1, 0x0C): u16(10) + u16(43) + u16(33) + u16(45), (1, 0x2C): bytes([30, 30, 30, 30])}
+CASES = {
+	"wild-1": Case(WILD, 0x12345678, None, 8, {}),
+	"wild-2": Case(WILD, 0xF2A74DE4, None, 8, {}),
+	"wild-3": Case(WILD, 0x0BADF00D, None, 8, {}),
+	"wild-force0": Case(WILD, 0x5EED0001, 0, 8, {}),
+	"wild-force1": Case(WILD, 0x5EED0002, 1, 5, {}),
+	"wild-strong": Case(WILD, 0x5EED0003, None, 8, STRONG),
+	**{f"wild-seed{k}": Case(WILD, 0xA0000000 + 0x1234567 * k, None, 8, STRONG) for k in range(8)},
+	**{f"wild-long{k}": Case(WILD, 0xC0000000 + 0x3141592 * k, None, 10, LONG) for k in range(6)},
+	"trainer-1": Case(TRAINER, 0x12345678, None, 8, {}),
+	**{f"trainer-long{k}": Case(TRAINER, 0xD0000000 + 0x2718281 * k, None, 10, {**FOUR, **LONG}) for k in range(6)},
+	**{f"trainer-seed{k}": Case(TRAINER, 0xB0000000 + 0x7654321 * k, None, 8, {**FOUR, **STRONG}) for k in range(8)},
+	"trainer-2": Case(TRAINER, 0xF2A74DE4, None, 8, {}),
+	"trainer-force0": Case(TRAINER, 0x5EED0004, 0, 8, {}),
+	"trainer-four": Case(TRAINER, 0x5EED0005, None, 8, FOUR),
+	"trainer-strong": Case(TRAINER, 0x5EED0006, None, 8, {**FOUR, **STRONG}),
+}
+
+
+def battler_line(n: Nds, i: int) -> str:
+	b = n.read(BATTLERS + BATTLER_SIZE * i, BATTLER_SIZE)
+	w = lambda o: b[o] | b[o + 1] << 8
+	fields = [w(0), b[TYPES], b[TYPES + 1], b[LEVEL], *(w(0x02 + 2 * k) for k in range(5)), w(HP), w(MAX_HP),
+	          *(w(0x0C + 2 * k) for k in range(4)), *b[0x2C:0x30], *b[0x18:0x20]]
+	return " ".join(str(v) for v in fields)
+
+
+def run_case(rom: str, name: str, out: Path) -> None:
+	case = CASES[name]
+	n = Nds(rom, jit=False)
+	n.load(STATES / case.state)
+	for (who, offset), data in case.edits.items():
+		n.write(BATTLERS + BATTLER_SIZE * who + offset, data)
+	n.w32(BATTLE_RNG, case.seed)
+	lines = [f"battler {i} {battler_line(n, i)}" for i in (0, 1)]
+	turns: list[str] = []
+	flags: list[int] = []
+	crits = [0]
+	state = {"rng": case.seed, "in_choice": False, "first": None}
+
+	def on_draw(a, s):
+		lr = n.register("r14")
+		if lr in CHOICE_LRS and not state["in_choice"]:
+			state["in_choice"] = True
+			if state["first"] is not None:   # the turn before this choice is over
+				turns.append(f"turn {state['rng']:08x} {state['first']} {battler_line(n, 0)} {battler_line(n, 1)}")
+				state["first"] = None
+		elif lr not in CHOICE_LRS:
+			state["in_choice"] = False
+		if lr == CRIT_LR:
+			crits[0] += 1
+		state["rng"] = n.u32(BATTLE_RNG)
+
+	n.hook("write", BATTLE_RNG, on_draw, size=4)
+	# The flags word, read just after the choice stores it (battle_ai.py).
+	n.hook("exec", FLAGS_STORED, lambda a, s: flags.append(n.u32(n.u32(AI_FLAGS_AT[0]) + AI_FLAGS_AT[1]))
+	       if not flags else None)
+	pp = lambda i: n.read(BATTLERS + BATTLER_SIZE * i + 0x2C, 4)
+	hp = lambda i: n.u16(BATTLERS + BATTLER_SIZE * i + HP)
+	ended = None
+	while len(turns) < case.turns and n.frame < 10**9:
+		before = (pp(0), pp(1))
+		for k in range(60):
+			if case.forced is not None:
+				force_enemy(n, move=case.forced)
+			n.hold(*(("a",) if k < 6 else ()))
+			n.run(1)
+			now = (pp(0), pp(1))
+			if state["first"] is None and now != before:
+				state["first"] = 0 if now[0] != before[0] else 1
+			if ended is None and (hp(0) == 0 or hp(1) == 0):
+				ended = n.frame
+		if ended is not None and n.frame - ended >= 300:
+			turns.append(f"turn {n.u32(BATTLE_RNG):08x} {state['first']} {battler_line(n, 0)} {battler_line(n, 1)}")
+			break
+	n.hold()
+	kind = "trainer" if case.state == TRAINER else "wild"
+	head = (f"case {name} {kind} {flags[0] if flags else 0:x} {1 if crits[0] else 0} {case.seed:08x} "
+	        f"{'-' if case.forced is None else case.forced}")
+	out.write_text("\n".join([head, *lines, *turns]) + "\n")
+	n.close()
+
+
+def record(rom: str, out: Path) -> int:
+	WORK.mkdir(parents=True, exist_ok=True)
+	parts = {name: WORK / f"battle_turns-{name}.txt" for name in CASES}
+	running: dict[str, subprocess.Popen] = {}
+	failed = []
+	queue = list(CASES)
+	for p in parts.values():
+		p.unlink(missing_ok=True)
+	while queue or running:
+		while queue and len(running) < max(1, (os.cpu_count() or 2) // 2):
+			name = queue.pop(0)
+			running[name] = subprocess.Popen([str(HERE / "run.sh"), __file__, "case", rom, name, "--out", str(parts[name])],
+			                                 stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+		name = next(iter(running))
+		_, err = running[name].communicate()
+		if running.pop(name).returncode != 0 or not parts[name].exists():
+			failed.append(name)
+			print(f"{name}: the run failed\n{err[-1500:]}")
+	text = "".join(parts[name].read_text() for name in CASES if parts[name].exists())
+	out.write_text(text)
+	turns = text.count("\nturn ")
+	print(f"recorded {len(CASES) - len(failed)} cases, {turns} turns, in {out}")
+	return 1 if failed else 0
+
+
+def compare(rom: str, out: Path) -> int:
+	if record(rom, out):
+		return 1
+	test = ROOT / "build" / "check-sdk" / "battle_test"
+	if not test.exists():
+		print(f"{test} is missing: run tools/check.py first")
+		return 1
+	sys.path.insert(0, str(ROOT / "tools"))
+	import check  # noqa: E402
+	os.environ["PT_ROM"] = rom   # check.sdk() shows the ROM to the sandbox
+	return subprocess.run([*check.sdk(), "env", f"PT_ROM={Path(rom).resolve()}", f"PT_BATTLE_TURNS={out}",
+	                       str(test)]).returncode
+
+
+def main() -> int:
+	ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+	ap.add_argument("command", choices=["record", "compare", "case"])
+	ap.add_argument("rom")
+	ap.add_argument("name", nargs="?", choices=list(CASES))
+	# In build/, which the build's sandbox sees (.harness may be a link it does not follow).
+	ap.add_argument("--out", type=Path, default=ROOT / "build" / "battle_turns.txt")
+	a = ap.parse_args()
+	if a.command == "case":
+		run_case(a.rom, a.name, a.out)
+		return 0
+	if a.command == "record":
+		return record(a.rom, a.out)
+	return compare(a.rom, a.out)
+
+
+if __name__ == "__main__":
+	sys.exit(main())

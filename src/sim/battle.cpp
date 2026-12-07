@@ -1,0 +1,548 @@
+#include "sim/battle.h"
+
+#include <algorithm>
+#include <array>
+#include <format>
+#include <string>
+
+#include "fs/tree.h"
+
+namespace pt::sim::battle {
+namespace {
+
+std::unexpected<Error> fail(std::string message) {
+	return std::unexpected(Error{std::move(message)});
+}
+
+using formats::move::Move;
+using formats::move::TypeTable;
+
+// Move effects the turn plays (moves.md: the record's effect word). Anything else is refused.
+constexpr std::uint16_t plainDamage = 0, lowerAttack = 18, lowerDefence = 19;
+
+// A stage scales a stat by tenths, rounded down (battle.md, "Stages"): 10/40 at stage 0 up to 40/10 at 12.
+constexpr std::array<std::array<std::uint8_t, 2>, 13> stageRatio{{{10, 40},
+                                                                  {10, 35},
+                                                                  {10, 30},
+                                                                  {10, 25},
+                                                                  {10, 20},
+                                                                  {10, 15},
+                                                                  {10, 10},
+                                                                  {15, 10},
+                                                                  {20, 10},
+                                                                  {25, 10},
+                                                                  {30, 10},
+                                                                  {35, 10},
+                                                                  {40, 10}}};
+
+std::uint32_t staged(std::uint32_t stat, std::uint8_t stage) {
+	return stat * stageRatio[stage][0] / stageRatio[stage][1];
+}
+
+bool usable(const Battler &b, std::size_t slot) {
+	return b.moves[slot] != 0 && b.pp[slot] > 0;
+}
+
+Result<const Move *> moveOf(const Data &data, std::uint16_t id) {
+	if (id == 0 || id >= data.moves.size()) {
+		return fail(std::format("battle: no move {}", id));
+	}
+	return &data.moves[id];
+}
+
+bool statLowering(const Move &m) {
+	return m.effect == lowerAttack || m.effect == lowerDefence;
+}
+
+bool damaging(const Move &m) {
+	return m.effect == plainDamage && m.kind != 2 && m.power > 0;
+}
+
+// Whether the hit lands for this accuracy draw (battle.md, "Accuracy and evasion").
+Result<bool> hits(const Battler &attacker, const Battler &defender, const Move &move, std::uint16_t draw) {
+	if (move.accuracy == 0) {
+		return fail("battle: a move without an accuracy (never misses?) is not measured");
+	}
+	const int stage = attacker.stages[Accuracy] - defender.stages[Evasion] + neutralStage;
+	std::uint32_t chance = 0;
+	switch (stage) {
+	case 0: chance = move.accuracy * 33u / 100; break;
+	case 3: chance = move.accuracy * 50u / 100; break;
+	case 4: chance = move.accuracy * 60u / 100; break;
+	case 5: chance = move.accuracy * 75u / 100; break;
+	case 6: chance = move.accuracy; break;
+	case 7: chance = move.accuracy * 133u / 100; break;
+	case 8:
+	case 12:
+		// Measured only for accuracies 75 and 95: every draw hit. The ratio is at least 134, so 75 and up is sure.
+		if (move.accuracy < 75) {
+			return fail(std::format("battle: accuracy {} at combined stage {} is not measured", move.accuracy, stage));
+		}
+		chance = 100;
+		break;
+	default: return fail(std::format("battle: the accuracy ratio at combined stage {} is not measured", stage));
+	}
+	return draw % 100 < std::min<std::uint32_t>(chance, 100);
+}
+
+// The trainer AI's damage estimate for flags 1 and 7: no critical hit, the highest random factor (battle.md, flags).
+Result<std::uint16_t> estimate(const Battler &attacker, const Battler &defender, const Move &m, const Data &data) {
+	return damage(attacker, defender, m, data.types, false, 100);
+}
+
+// Every flag's rule is what battle_ai.py showed for moves of effects 0, 18 and 19; other effects are refused.
+Result<std::uint8_t> chooseTrainer(BattleState &state, const Data &data) {
+	const Battler &self = state.battlers[1], &target = state.battlers[0];
+	for (int i = 0; i < 4; ++i) {
+		state.rng.next();  // one per slot; nothing seen depended on them (battle.md, the trainer's draw 1)
+	}
+	std::array<int, 4> score{};
+	std::array<const Move *, 4> moves{};
+	for (std::size_t s = 0; s < 4; ++s) {
+		if (self.moves[s] == 0) {
+			score[s] = -1;
+			continue;
+		}
+		if (self.pp[s] == 0) {
+			return fail("battle: a trainer's move without PP is not measured");
+		}
+		auto m = moveOf(data, self.moves[s]);
+		if (!m) {
+			return std::unexpected(m.error());
+		}
+		if (!damaging(**m) && !statLowering(**m)) {
+			return fail(std::format("battle: the trainer AI with a move of effect {} is not measured", (*m)->effect));
+		}
+		moves[s] = *m;
+		score[s] = 100;
+	}
+	std::array<std::uint16_t, 4> estimated{};
+	std::uint16_t best = 0;
+	for (std::size_t s = 0; s < 4; ++s) {
+		if (moves[s] != nullptr && damaging(*moves[s])) {
+			auto d = estimate(self, target, *moves[s], data);
+			if (!d) {
+				return std::unexpected(d.error());
+			}
+			estimated[s] = *d;
+			best = std::max(best, *d);
+		}
+	}
+	auto chance = [&](std::size_t s, std::uint8_t threshold, int change) {
+		if ((state.rng.next() & 0xFF) >= threshold) {
+			score[s] += change;
+		}
+	};
+	for (std::uint32_t flag = 0; flag < 32; ++flag) {
+		if ((state.aiFlags >> flag & 1) == 0) {
+			continue;
+		}
+		switch (flag) {
+		case 2:
+		case 4:
+		case 6:
+		case 8: break;  // nothing, for these effects
+		case 0:
+		case 1:
+		case 3:
+		case 5:
+		case 7:
+		case 9:
+		case 10: break;
+		default: return fail(std::format("battle: trainer AI flag {} is not measured", flag));
+		}
+		for (std::size_t s = 0; s < 4; ++s) {
+			const Move *m = moves[s];
+			if (m == nullptr) {
+				continue;
+			}
+			const bool lowers = statLowering(*m);
+			switch (flag) {
+			case 0:
+				if ((m->effect == lowerAttack && target.stages[Attack] == 0) ||
+				    (m->effect == lowerDefence && target.stages[Defence] == 0)) {
+					score[s] -= 10;
+				}
+				break;
+			case 1:
+				if (!lowers) {
+					if (estimated[s] < best) {
+						score[s] -= 1;
+					}
+					if (estimated[s] >= target.hp) {
+						score[s] += 4;
+					}
+				}
+				break;
+			case 3:
+				if (lowers) {
+					chance(s, 80, 2);
+				}
+				break;
+			case 5:
+				if (lowers) {
+					chance(s, 100, 2);
+				}
+				break;
+			case 7:
+				if (!lowers && estimated[s] == best) {
+					chance(s, 128, 1);
+				}
+				break;
+			case 9: score[s] += 5; break;
+			case 10:
+				if (lowers) {
+					chance(s, 128, 2);
+				}
+				break;
+			default: break;
+			}
+		}
+	}
+	const int top = *std::max_element(score.begin(), score.end());
+	std::array<std::uint8_t, 4> tied{};
+	std::uint8_t count = 0;
+	for (std::uint8_t s = 0; s < 4; ++s) {
+		if (score[s] == top && moves[s] != nullptr) {
+			tied[count++] = s;
+		}
+	}
+	if (count == 0) {
+		return fail("battle: the trainer has no move");
+	}
+	return tied[static_cast<std::size_t>(state.rng.next() % count)];
+}
+
+Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const Data &data, Turn &turn) {
+	Battler &self = state.battlers[who];
+	Battler &target = state.battlers[1 - who];
+	auto found = moveOf(data, self.moves[slot]);
+	if (!found) {
+		return std::unexpected(found.error());
+	}
+	const Move &m = **found;
+	Action a{.battler = who, .slot = slot, .move = self.moves[slot]};
+	self.pp[slot] -= 1;
+	if (damaging(m)) {
+		if (state.criticals) {
+			a.critical = state.rng.next() % 16 == 0;  // at stage 0 (battle.md, "Critical hits")
+		}
+		const auto random = static_cast<std::uint8_t>(100 - state.rng.next() % 16);
+		auto hit = hits(self, target, m, state.rng.next());
+		if (!hit) {
+			return std::unexpected(hit.error());
+		}
+		a.hit = *hit;
+		if (a.hit) {
+			auto d = damage(self, target, m, data.types, a.critical, random);
+			if (!d) {
+				return std::unexpected(d.error());
+			}
+			a.damage = std::min(*d, target.hp);
+			target.hp -= a.damage;
+		}
+	} else if (statLowering(m)) {
+		auto hit = hits(self, target, m, state.rng.next());
+		if (!hit) {
+			return std::unexpected(hit.error());
+		}
+		a.hit = *hit;
+		if (a.hit) {
+			std::uint8_t &stage = target.stages[m.effect == lowerAttack ? Attack : Defence];
+			if (stage == 0) {
+				return fail("battle: lowering a stage already at its lowest is not measured");
+			}
+			stage -= 1;
+		}
+	} else {
+		return fail(std::format("battle: move {} has effect {}, not measured", a.move, m.effect));
+	}
+	// After a move, two pairs from 0x0225B88F when it hit, one when it missed; what they decide is not known.
+	for (int i = 0; i < (a.hit ? 4 : 2); ++i) {
+		state.rng.next();
+	}
+	turn.actions.push_back(a);
+	if (target.hp == 0) {
+		state.over = true;
+	}
+	return {};
+}
+
+constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'S'};
+constexpr std::uint32_t kVersion = 1;
+
+void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes) {
+	for (int i = 0; i < bytes; ++i) {
+		out.push_back(static_cast<std::uint8_t>(v >> (8 * i)));
+	}
+}
+
+std::uint64_t get(std::span<const std::uint8_t> in, std::size_t &at, int bytes) {
+	std::uint64_t v = 0;
+	for (int i = 0; i < bytes; ++i) {
+		v |= std::uint64_t{in[at++]} << (8 * i);
+	}
+	return v;
+}
+
+// FNV-1a: catches damage, not tampering.
+std::uint32_t checksum(std::span<const std::uint8_t> bytes) {
+	std::uint32_t h = 2166136261u;
+	for (std::uint8_t b : bytes) {
+		h = (h ^ b) * 16777619u;
+	}
+	return h;
+}
+
+constexpr std::size_t kBattlerSize = 2 + 2 + 1 + 10 + 4 + 8 + 4 + 8;
+constexpr std::size_t kSize = 4 + 4 + 1 + 2 * kBattlerSize + 4 + 4 + 1 + 4 + 1 + 4;
+
+}  // namespace
+
+Result<std::uint16_t> damage(const Battler &attacker, const Battler &defender, const Move &move,
+                             const TypeTable &types, bool critical, std::uint8_t random) {
+	if (move.kind > 1 || move.power == 0) {
+		return fail("battle: damage of a status move");
+	}
+	if (random < 85 || random > 100) {
+		return fail(std::format("battle: a random factor of {}", random));
+	}
+	const bool physical = move.kind == 0;
+	const Stage as = physical ? Attack : SpAttack, ds = physical ? Defence : SpDefence;
+	std::uint8_t a = attacker.stages[as], d = defender.stages[ds];
+	if (a > 12 || d > 12) {
+		return fail("battle: a stage above 12");
+	}
+	// A critical hit ignores the attacker's lowered stage and the defender's raised one (battle.md, "Stages").
+	if (critical) {
+		a = std::max(a, neutralStage);
+		d = std::min(d, neutralStage);
+	}
+	const std::uint64_t attack = staged(physical ? attacker.attack : attacker.spAttack, a);
+	const std::uint64_t defence = staged(physical ? defender.defence : defender.spDefence, d);
+	if (defence == 0) {
+		return fail("battle: a defence of 0");
+	}
+	std::uint64_t x = (attacker.level * 2u / 5 + 2) * std::uint64_t{move.power} * attack / defence / 50 + 2;
+	if (critical) {
+		x *= 2;
+	}
+	x = x * random / 100;
+	if (move.type == attacker.types[0] || move.type == attacker.types[1]) {
+		x = x * 15 / 10;
+	}
+	bool immune = false;
+	for (const auto &row : types.rows) {
+		if (row.attacker != move.type) {
+			continue;
+		}
+		if (row.defender == defender.types[0] || row.defender == defender.types[1]) {
+			x = x * row.factor / 10;
+			immune = immune || row.factor == 0;
+		}
+	}
+	if (x == 0 && !immune) {
+		x = 1;
+	}
+	return static_cast<std::uint16_t>(std::min<std::uint64_t>(x, 0xFFFF));
+}
+
+Result<Data> readData(const rom::Image &image) {
+	const fs::Tree tree(image);
+	auto archive = tree.archive("poketool/waza/pl_waza_tbl.narc");
+	if (!archive) {
+		return std::unexpected(archive.error());
+	}
+	Data data;
+	data.moves.resize(archive->size());
+	for (std::size_t i = 1; i < archive->size(); ++i) {  // member 0 is no move
+		auto bytes = archive->member(i);
+		auto m = bytes ? formats::move::readMove(*bytes) : Result<Move>(std::unexpected(bytes.error()));
+		if (!m) {
+			return fail(std::format("move {}: {}", i, m.error().message));
+		}
+		data.moves[i] = *m;
+	}
+	const auto &overlays = image.overlays();
+	const auto ov = std::find_if(overlays.begin(), overlays.end(), [](const rom::Overlay &o) {
+		return o.id == formats::move::typeTableOverlay;
+	});
+	if (ov == overlays.end() || ov->compressed) {
+		return fail("battle: the type table's overlay is missing or compressed");
+	}
+	auto code = image.file(ov->fileId);
+	if (!code) {
+		return std::unexpected(code.error());
+	}
+	auto types = formats::move::readTypeTable(*code, formats::move::typeTableAddress - ov->ramAddress);
+	if (!types) {
+		return std::unexpected(types.error());
+	}
+	data.types = std::move(*types);
+	return data;
+}
+
+Result<std::uint8_t> chooseEnemy(BattleState &state, const Data &data) {
+	if (state.kind == Kind::Trainer) {
+		return chooseTrainer(state, data);
+	}
+	const Battler &self = state.battlers[1];
+	std::array<std::uint8_t, 4> slots{};
+	std::uint8_t count = 0;
+	for (std::uint8_t s = 0; s < 4; ++s) {
+		if (usable(self, s)) {
+			slots[count++] = s;
+		}
+	}
+	if (count == 0) {
+		return fail("battle: the wild Pokémon has no move with PP");
+	}
+	return slots[static_cast<std::size_t>(state.rng.next() % count)];
+}
+
+Result<Turn> step(BattleState &state, const TurnInput &input, const Data &data) {
+	if (state.over) {
+		return fail("battle: the battle is over");
+	}
+	if (input.playerSlot > 3 || !usable(state.battlers[0], input.playerSlot)) {
+		return fail(std::format("battle: the player's slot {} has no move with PP", input.playerSlot));
+	}
+	Turn turn;
+	auto chosen = chooseEnemy(state, data);
+	if (!chosen) {
+		return std::unexpected(chosen.error());
+	}
+	turn.enemyChoice = *chosen;
+	std::uint8_t enemySlot = *chosen;
+	if (input.enemySlot) {
+		if (*input.enemySlot > 3 || !usable(state.battlers[1], *input.enemySlot)) {
+			return fail(std::format("battle: the enemy has no move with PP in slot {}", *input.enemySlot));
+		}
+		enemySlot = *input.enemySlot;
+	}
+	for (int i = 0; i < 4; ++i) {
+		state.rng.next();  // the turn's opening draws (0x0224C6D5); what they decide is not known
+	}
+	std::array<std::uint8_t, 2> slot{input.playerSlot, enemySlot};
+	std::array<int, 2> priority{};
+	for (std::size_t who = 0; who < 2; ++who) {
+		auto m = moveOf(data, state.battlers[who].moves[slot[who]]);
+		if (!m) {
+			return std::unexpected(m.error());
+		}
+		priority[who] = (*m)->priority;
+		if (state.battlers[who].stages[Speed] != neutralStage) {
+			return fail("battle: turn order with a speed stage is not measured");
+		}
+	}
+	std::uint8_t first = 0;
+	if (priority[0] != priority[1]) {
+		first = priority[0] > priority[1] ? 0 : 1;
+	} else if (state.battlers[0].speed != state.battlers[1].speed) {
+		first = state.battlers[0].speed > state.battlers[1].speed ? 0 : 1;
+	} else {
+		return fail("battle: a speed tie: which draw decides it is not known");
+	}
+	for (std::uint8_t who : {first, static_cast<std::uint8_t>(1 - first)}) {
+		auto r = play(state, who, slot[who], data, turn);
+		if (!r) {
+			return std::unexpected(r.error());
+		}
+		if (state.over) {
+			return turn;
+		}
+	}
+	state.rng.next();  // the turn's closing pair (0x0225B88F)
+	state.rng.next();
+	state.turns += 1;
+	return turn;
+}
+
+std::vector<std::uint8_t> save(const BattleState &s) {
+	std::vector<std::uint8_t> out(kMagic.begin(), kMagic.end());
+	out.reserve(kSize);
+	put(out, kVersion, 4);
+	put(out, static_cast<std::uint8_t>(s.kind), 1);
+	for (const Battler &b : s.battlers) {
+		put(out, b.species, 2);
+		put(out, b.types[0], 1);
+		put(out, b.types[1], 1);
+		put(out, b.level, 1);
+		for (std::uint16_t v : {b.attack, b.defence, b.speed, b.spAttack, b.spDefence}) {
+			put(out, v, 2);
+		}
+		put(out, b.hp, 2);
+		put(out, b.maxHp, 2);
+		for (std::uint16_t m : b.moves) {
+			put(out, m, 2);
+		}
+		out.insert(out.end(), b.pp.begin(), b.pp.end());
+		out.insert(out.end(), b.stages.begin(), b.stages.end());
+	}
+	put(out, s.rng.state, 4);
+	put(out, s.aiFlags, 4);
+	put(out, s.criticals ? 1 : 0, 1);
+	put(out, s.turns, 4);
+	put(out, s.over ? 1 : 0, 1);
+	put(out, checksum(out), 4);
+	return out;
+}
+
+Result<BattleState> load(std::span<const std::uint8_t> bytes) {
+	if (bytes.size() != kSize || !std::equal(kMagic.begin(), kMagic.end(), bytes.begin())) {
+		return fail("not a battle state");
+	}
+	std::size_t at = bytes.size() - 4;
+	if (get(bytes, at, 4) != checksum(bytes.first(bytes.size() - 4))) {
+		return fail("the battle state is damaged");
+	}
+	at = 4;
+	if (get(bytes, at, 4) != kVersion) {
+		return fail("a battle state of another version");
+	}
+	BattleState s;
+	const auto kind = get(bytes, at, 1);
+	if (kind > 1) {
+		return fail("the battle state has an unknown kind");
+	}
+	s.kind = static_cast<Kind>(kind);
+	for (Battler &b : s.battlers) {
+		b.species = static_cast<std::uint16_t>(get(bytes, at, 2));
+		b.types[0] = static_cast<std::uint8_t>(get(bytes, at, 1));
+		b.types[1] = static_cast<std::uint8_t>(get(bytes, at, 1));
+		b.level = static_cast<std::uint8_t>(get(bytes, at, 1));
+		for (std::uint16_t *v : {&b.attack, &b.defence, &b.speed, &b.spAttack, &b.spDefence}) {
+			*v = static_cast<std::uint16_t>(get(bytes, at, 2));
+		}
+		b.hp = static_cast<std::uint16_t>(get(bytes, at, 2));
+		b.maxHp = static_cast<std::uint16_t>(get(bytes, at, 2));
+		for (std::uint16_t &m : b.moves) {
+			m = static_cast<std::uint16_t>(get(bytes, at, 2));
+		}
+		for (std::uint8_t &p : b.pp) {
+			p = static_cast<std::uint8_t>(get(bytes, at, 1));
+		}
+		for (std::uint8_t &st : b.stages) {
+			st = static_cast<std::uint8_t>(get(bytes, at, 1));
+			if (st > 12) {
+				return fail("the battle state has a stage above 12");
+			}
+		}
+		if (b.hp > b.maxHp) {
+			return fail("the battle state has more HP than its maximum");
+		}
+	}
+	s.rng.state = static_cast<std::uint32_t>(get(bytes, at, 4));
+	s.aiFlags = static_cast<std::uint32_t>(get(bytes, at, 4));
+	const auto criticals = get(bytes, at, 1);
+	s.turns = static_cast<std::uint32_t>(get(bytes, at, 4));
+	const auto over = get(bytes, at, 1);
+	if (criticals > 1 || over > 1) {
+		return fail("the battle state has a damaged flag");
+	}
+	s.criticals = criticals == 1;
+	s.over = over == 1;
+	return s;
+}
+
+}  // namespace pt::sim::battle

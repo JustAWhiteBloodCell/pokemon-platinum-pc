@@ -1,0 +1,97 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <vector>
+
+#include "formats/move.h"
+#include "rom/rom.h"
+#include "sim/rng.h"
+
+// A single battle, one Pokémon a side, turn by turn (docs/re/battle.md). Only what the harness has shown is played;
+// anything else (a move effect, a speed tie, a stage whose accuracy ratio is unmeasured, a trainer AI flag or a
+// situation nobody has run) is refused with an error that names it, never guessed.
+namespace pt::sim::battle {
+
+using rom::Error;
+using rom::Result;
+
+inline constexpr std::uint8_t neutralStage = 6;
+enum Stage : std::uint8_t { Hp = 0, Attack, Defence, Speed, SpAttack, SpDefence, Accuracy, Evasion };
+
+// The fields of a battler the turn reads and writes, as the game keeps them (battle.md, "Battlers").
+struct Battler {
+	std::uint16_t species = 0;
+	std::array<std::uint8_t, 2> types{};
+	std::uint8_t level = 1;
+	std::uint16_t attack = 0, defence = 0, speed = 0, spAttack = 0, spDefence = 0;
+	std::uint16_t hp = 0, maxHp = 0;
+	std::array<std::uint16_t, 4> moves{};  // move ids, 0 for none
+	std::array<std::uint8_t, 4> pp{};
+	std::array<std::uint8_t, 8> stages{6, 6, 6, 6, 6, 6, 6, 6};  // indexed by Stage, 6 neutral
+	bool operator==(const Battler &) const = default;
+};
+
+enum class Kind : std::uint8_t { Wild = 0, Trainer = 1 };
+
+struct BattleState {
+	Kind kind = Kind::Wild;
+	std::array<Battler, 2> battlers{};  // 0 the player's, 1 the enemy's
+	Lcg rng{};                          // the battle's own generator (0x022C1DE0 in the game)
+	std::uint32_t aiFlags = 0;          // the trainer's (trainers.md); 0 for a wild battle
+	// Whether a damaging move draws for a critical hit. The first trainer battle never made that draw, the wild
+	// battle always did; what decides it is not known (open-items.md, O38).
+	bool criticals = true;
+	std::uint32_t turns = 0;
+	bool over = false;  // a battler fainted; what the game draws after a faint is not known, so nothing more is played
+	bool operator==(const BattleState &) const = default;
+};
+
+// What the player chose, and optionally what the enemy must do this turn (force_enemy, as the harness's): the AI
+// still chooses, drawing as it would, and the forced slot replaces its choice.
+struct TurnInput {
+	std::uint8_t playerSlot = 0;
+	std::optional<std::uint8_t> enemySlot{};
+};
+
+// One move as it was played, in order.
+struct Action {
+	std::uint8_t battler = 0, slot = 0;
+	std::uint16_t move = 0;
+	bool critical = false, hit = false;
+	std::uint16_t damage = 0;
+	bool operator==(const Action &) const = default;
+};
+
+struct Turn {
+	std::uint8_t enemyChoice = 0;  // the AI's slot, before any force
+	std::vector<Action> actions;
+};
+
+// The ROM's data a battle reads: move records by id and the type table (moves.md).
+struct Data {
+	std::vector<formats::move::Move> moves;
+	formats::move::TypeTable types;
+};
+
+// Every move record and the type table, from the player's ROM.
+[[nodiscard]] Result<Data> readData(const rom::Image &image);
+
+// The enemy's choice of slot, drawing from the battle's generator as the game does (battle.md, "The enemy's choice").
+[[nodiscard]] Result<std::uint8_t> chooseEnemy(BattleState &state, const Data &data);
+
+// One turn: the enemy's choice, the turn's opening draws, both moves in order, the closing draws.
+[[nodiscard]] Result<Turn> step(BattleState &state, const TurnInput &input, const Data &data);
+
+// The damage formula (battle.md, "Damage"), stages applied to the stats first. `random` is 85-100.
+[[nodiscard]] Result<std::uint16_t> damage(const Battler &attacker, const Battler &defender,
+                                           const formats::move::Move &move, const formats::move::TypeTable &types,
+                                           bool critical, std::uint8_t random);
+
+// Versioned and checksummed; another version, or a damaged state, is refused whole.
+[[nodiscard]] std::vector<std::uint8_t> save(const BattleState &state);
+[[nodiscard]] Result<BattleState> load(std::span<const std::uint8_t> bytes);
+
+}  // namespace pt::sim::battle
