@@ -16,12 +16,12 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'F', 'S'};
-constexpr std::uint32_t kVersion = 14;
+constexpr std::uint32_t kVersion = 15;
 // The player's local id: the first record, before the people's (game-scripts.md, 685).
 constexpr std::uint16_t kPlayerId = 255;
 // The player's part, then a count of people, each kPersonSize bytes, then the checksum.
 constexpr std::size_t kSize = 4 + 4 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 8 + 1 + 2;
-constexpr std::size_t kPersonSize = 2 + 2 + 2 + 2 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 1 + 1;
+constexpr std::size_t kPersonSize = 2 + 2 + 2 + 2 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 1 + 1 + 1;
 constexpr std::uint64_t kMostCycle = 31;
 // More people than this in a save is damage: an event file holds at most a few dozen.
 constexpr std::size_t kMostPeople = 1024;
@@ -219,6 +219,7 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 		put(out, p.cycle, 1);
 		put(out, p.hidden ? 1 : 0, 1);
 		put(out, p.grounded ? 1 : 0, 1);
+		put(out, p.paused ? 1 : 0, 1);
 	}
 	put(out, s.scripted.size(), 2);
 	for (const Scripted &m : s.scripted) {
@@ -312,7 +313,8 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 		const auto pc = get(bytes, at, 1);
 		const auto hidden = get(bytes, at, 1);
 		const auto grounded = get(bytes, at, 1);
-		if (pf > 3 || pl > 1 || pm > 4 || pc > kMostCycle || hidden > 1 || grounded > 1) {
+		const auto paused = get(bytes, at, 1);
+		if (pf > 3 || pl > 1 || pm > 4 || pc > kMostCycle || hidden > 1 || grounded > 1 || paused > 1) {
 			return fail("the field state has a person out of range");
 		}
 		p.facing = static_cast<Facing>(pf);
@@ -321,6 +323,7 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 		p.cycle = static_cast<std::uint8_t>(pc);
 		p.hidden = hidden == 1;
 		p.grounded = grounded == 1;
+		p.paused = paused == 1;
 		s.people.push_back(p);
 	}
 	const std::size_t end = bytes.size() - 4;
@@ -1121,6 +1124,13 @@ void FieldWorld::follow(FieldState &state, script::ScriptState &scripts) const {
 		}
 	}
 	scripts.movementSets.clear();
+	for (const script::PauseSet &set : scripts.pauses) {
+		const auto who = std::ranges::find_if(state.people, [&](const Person &p) { return p.id == set.id && !p.hidden; });
+		if (who != state.people.end()) {
+			who->paused = set.paused;
+		}
+	}
+	scripts.pauses.clear();
 	// 824's lift (game-scripts.md, Command 824): person 0xF's height by their tile x, in tiles.
 	if (std::exchange(scripts.lift, false)) {
 		constexpr std::uint16_t lifted = 0xF;

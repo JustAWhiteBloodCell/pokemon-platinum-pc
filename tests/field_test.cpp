@@ -330,6 +330,18 @@ void settlesTheTalker() {
 	r.world.follow(r.state, scripts);
 	PT_CHECK(r.state.people[0].movement == 16 && r.state.people[0].facing == Facing::Left);
 	PT_CHECK(r.state.people[1].movement == 48 && r.state.people[1].facing == other && scripts.movementSets.empty());
+	// 98 and 99: the person with the id is paused and let go; an id no one has changes no one
+	// (tools/harness/script_pause.py).
+	scripts.pauses = {{r.state.people[0].id, true}, {0x7777, true}};
+	r.world.follow(r.state, scripts);
+	PT_CHECK(r.state.people[0].paused && !r.state.people[1].paused && scripts.pauses.empty());
+	{
+		auto back = sim::load(sim::save(r.state));
+		PT_CHECK(back && back->people[0].paused);
+	}
+	scripts.pauses = {{r.state.people[0].id, false}};
+	r.world.follow(r.state, scripts);
+	PT_CHECK(!r.state.people[0].paused);
 	// 58, 59: the player turns as a sign is left.
 	scripts.turnPlayer = 3;
 	r.world.follow(r.state, scripts);

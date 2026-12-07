@@ -46,6 +46,7 @@ struct Person {
 	// Ground was found under the person when placed; the game hides and holds still those without (O61).
 	bool grounded = true;
 	bool facingLocked = false;  // movement actions 71 and 72 (game-scripts.md, Movement lists)
+	bool paused = false;        // the person's own movement, by commands 98 and 99 (game-scripts.md)
 	bool operator==(const Person &) const = default;
 };
 

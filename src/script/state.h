@@ -182,6 +182,13 @@ struct Gift {
 	bool operator==(const Gift &) const = default;
 };
 
+// A person's own movement paused (98) or let go on (99) (game-scripts.md, Commands 98 and 99).
+struct PauseSet {
+	std::uint16_t id = 0;
+	bool paused = false;
+	bool operator==(const PauseSet &) const = default;
+};
+
 // A door a script set up with 360 (game-scripts.md, Commands 360-364), by its tag, for 363 and 364 to open and close.
 struct Door {
 	std::uint8_t tag = 0;
@@ -368,6 +375,8 @@ struct ScriptState {
 	std::optional<std::uint32_t> fieldSeed;
 	// Local ids of people 101 removed, for the field to take away.
 	std::vector<std::uint16_t> removed;
+	// 98's and 99's changes, in order, for the field to apply.
+	std::vector<PauseSet> pauses;
 	// 109's changes, in order, for the field to apply.
 	std::vector<MovementSet> movementSets;
 	// Changes to the bag (123, 124), in order, until whoever keeps the bag applies them; the bag's answers see them.

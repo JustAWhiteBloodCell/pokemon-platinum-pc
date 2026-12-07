@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 55;
+constexpr std::uint32_t kVersion = 56;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -181,6 +181,11 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.removed.size(), 4);
 	for (const std::uint16_t id : s.removed) {
 		put(out, id, 2);
+	}
+	put(out, s.pauses.size(), 4);
+	for (const PauseSet &p : s.pauses) {
+		put(out, p.id, 2);
+		put(out, p.paused ? 1 : 0, 1);
 	}
 	put(out, s.movementSets.size(), 4);
 	for (const MovementSet &m : s.movementSets) {
@@ -448,6 +453,20 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	}
 	for (std::uint64_t i = 0; i < removed && !r.past; ++i) {
 		s.removed.push_back(static_cast<std::uint16_t>(r.get(2)));
+	}
+	const auto pauses = r.get(4);
+	if (pauses > kMostSounds) {
+		return fail(std::format("the script state has {} pauses", pauses));
+	}
+	for (std::uint64_t i = 0; i < pauses && !r.past; ++i) {
+		PauseSet p;
+		p.id = static_cast<std::uint16_t>(r.get(2));
+		const auto paused = r.get(1);
+		if (paused > 1) {
+			return fail("the script state has a bad pause");
+		}
+		p.paused = paused == 1;
+		s.pauses.push_back(p);
 	}
 	const auto sets = r.get(4);
 	if (sets > kMostSounds) {
