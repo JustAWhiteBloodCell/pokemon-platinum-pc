@@ -222,25 +222,24 @@ pointer, `likely`, not run).
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
 Variables and flags, and 34, 20, 21, 44, 48, 49, 52, 75, 76, 77, 78, 79, 94, 95, 96, 97, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 55, 56, 3, 53, 57, 58, 59, 62, 105, 188, 189, 203, 204,
-228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 334, 347, 410, 445, 461, 513, 523, 566, 568, 571, 672, 674, 685, 813 and 824. Run from a fresh state
+228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 334, 347, 391, 410, 445, 461, 513, 523, 566, 568, 571, 672, 674, 685, 813 and 824. Run from a fresh state
 for up to 64 frames, with each movement counted done at once, each sound, fade, count down (3) and healing machine (571) over at once, each battle won at once, A pressed each step (so YES
-at every 62), no Pokémon in the party, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 2,829 end,
-831 stop at a command with no meaning yet (205 different commands), 1 at a 56 with no board, 394 at a
+at every 62), no Pokémon in the party, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 2,832 end,
+801 stop at a command with no meaning yet (204 different commands), 1 at a 56 with no board, 394 at a
 230 whose trainer has no line of that kind (the pass starts the trainers' shared routine with every trainer's number;
-trainers without such a line have scripts of their own, `guess`), 15 at movement actions 74, 71, 70, 67, 64 and 41, 1 at a 94 on object 0xF2, 1 at a 233 whose number names a trainer
+trainers without such a line have scripts of their own, `guess`), 42 at movement actions 74, 71, 70, 67, 64 and 41, 1 at a 94 on object 0xF2, 1 at a 233 whose number names a trainer
 past the archive (event number 3927), 4 at a 568 of kind 6 or 9 (O60), and 3 still run. The commands that stop the most entries:
 
 | Command | Entries stopped |
 |---|---|
-| 391 | 30 |
 | 64 | 23 |
 | 328, 390 | 22 |
 | 65, 812 | 21 |
 
 Most of the entries 101 held stopped at 674, 828, 679, 210 and 461 in turn, and now end. So do the 284 entries 566
 and then 34 held. The 29 that stopped at 813, and then the 27 of
-them that stopped at 824, stopped at movement actions 22 and 23, and stop
-next at 391.
+them that stopped at 824, stopped at movement actions 22 and 23 and then
+391; most stop next at movement action 70.
 
 `script_test` prints the full list.
 
@@ -482,6 +481,16 @@ operands. The first person with id 0xF goes up to a height chosen by their tile 
 to the status (Command 813), and nothing else of the first 0x80 bytes of the person or the player changes. With no
 person 0xF nothing changes. The script goes on in the same frame. The engine asks the field (`ScriptState::lift`),
 which sets the person's height after the step.
+
+**Command 391** (`confirmed` by `tools/harness/script_place.py`, from the mother's script: `391 id x y z facing` and
+a cry; the explainer named the routine). Five values (a variable works in their place): an id (255 the player), a
+tile x, a height y in half tiles, a tile z and a facing. It puts the person there at once: tile x and z (+0x64, +0x6C)
+take the values and +0x70 and +0x78 each value << 16 + 0x8000, the facing (+0x28) takes the value with the old one in
++0x30, and the height stays on the floor. Run on her and on the player with x + 2 and z + 1 and facing 3. The script
+goes on in the same frame. That y is written as y << 15 and then moved to the ground under the tile, that it ends a
+walk in progress, and that the game does not check the id names someone, are the explainer's reading (`likely`).
+The engine asks the field (`ScriptState::placements`, made by `FieldWorld::place`), which fails for an id no one
+present has and does not end a scripted walk (O62).
 
 **Command 568** (`confirmed` by `tools/harness/script_room.py`, from the mother's script: `568 kind 0x8004` and a
 cry of 0x8004, with save section 27 changed before 73 starts; the explainer named the routine, the group and the

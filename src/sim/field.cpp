@@ -666,6 +666,43 @@ std::optional<std::uint16_t> flagOf(const FieldState &state, std::uint16_t id) {
 	return std::nullopt;
 }
 
+Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) {
+	const auto asked = std::exchange(scripts.placements, {});
+	for (const script::Placement &pl : asked) {
+		const std::int32_t x = pl.x, z = pl.z;
+		// y counts half tiles (game-scripts.md, Command 391).
+		const std::int32_t given = static_cast<std::int32_t>(pl.y) << 15;
+		auto ground = height(state.zone, x, z, given);
+		if (!ground) {
+			return std::unexpected(ground.error());
+		}
+		const bool grounded = *ground != noHeight;
+		const std::int32_t y = grounded ? static_cast<std::int32_t>(*ground) : given;
+		const auto facing = static_cast<Facing>(pl.facing);
+		if (pl.id == kPlayerId) {
+			state.x = x;
+			state.z = z;
+			state.y = y;
+			state.facing = facing;
+			state.motion = Motion::Stand;
+			state.frame = state.length = 0;
+			continue;
+		}
+		const auto who = std::ranges::find_if(state.people, [&](const Person &p) { return p.id == pl.id && !p.hidden; });
+		if (who == state.people.end()) {
+			return fail(std::format("391 on id {}, whom no one present has", pl.id));
+		}
+		who->x = x;
+		who->z = z;
+		who->y = y;
+		who->grounded = grounded;
+		who->facing = facing;
+		who->motion = Motion::Stand;
+		who->frame = who->length = 0;
+	}
+	return {};
+}
+
 bool anyUngrounded(const FieldState &state) {
 	return std::ranges::any_of(state.people, [](const Person &p) { return !p.hidden && !p.grounded; });
 }

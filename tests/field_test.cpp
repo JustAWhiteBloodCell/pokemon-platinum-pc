@@ -320,6 +320,18 @@ void settlesTheTalker() {
 		r.world.follow(none, scripts);
 		PT_CHECK(none.people == r.state.people && !scripts.lift);
 	}
+	// 391: a person and the player go to their tiles, on the ground nearest the height asked, standing and facing as
+	// asked (tools/harness/script_place.py); an id no one has fails.
+	{
+		auto moved = r.state;
+		scripts.placements = {{4, 20, 0, 9, 3}, {255, 6, 4, 6, 0}};
+		PT_CHECK(r.world.place(moved, scripts).has_value() && scripts.placements.empty());
+		const sim::Person &p = moved.people[0];
+		PT_CHECK(p.x == 20 && p.z == 9 && p.y == fx(8) && p.facing == Facing::Right && p.motion == Motion::Stand);
+		PT_CHECK(moved.x == 6 && moved.z == 6 && moved.y == 0 && moved.facing == Facing::Up);
+		scripts.placements = {{77, 1, 0, 1, 0}};
+		PT_CHECK(!r.world.place(moved, scripts).has_value() && scripts.placements.empty());
+	}
 	// 101: the first person present with each id removed goes; an id no one has changes nothing.
 	const auto first = r.state.people[0].id;
 	const auto count = r.state.people.size();

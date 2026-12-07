@@ -164,6 +164,9 @@ public:
 	// lists, played a frame a call, each taking one off `scripts.moving` when done) and forgets the talk once no
 	// script runs.
 	void follow(FieldState &state, script::ScriptState &scripts) const;
+	// After `follow`: puts the people and the player 391 asked for on their tiles, on the ground nearest the height
+	// given, standing and facing as asked; fails for an id no one present has.
+	Result<void> place(FieldState &state, script::ScriptState &scripts);
 
 	// The functions rules call, by these names.
 	std::vector<lua::HostFunction> hostFunctions();

@@ -556,6 +556,10 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 		scripts.message.reset();
 	}
 	world_->follow(state, scripts);
+	if (auto placed = world_->place(state, scripts); !placed) {
+		scriptError_ = "command 391: " + placed.error().message;
+		scripts.contexts.clear();
+	}
 	// Command 334's heal (game-scripts.md): every member, fainted ones too; status is not kept yet.
 	sim::wild::State wild = wild_;
 	if (std::exchange(scripts.heal, false)) {

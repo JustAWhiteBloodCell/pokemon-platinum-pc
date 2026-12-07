@@ -62,6 +62,14 @@ inline constexpr std::uint8_t boardFrames = 6;
 
 // A screen fade (command 188; game-scripts.md, Command 188): both screens to the colour or back from it, in `steps`
 // equal steps of 2 × `stepFrames` frames. It stays after it is over: the screen keeps the colour after a fade out.
+// A person (or the player, 255) put on a tile by 391, for the field to make (game-scripts.md, Command 391).
+struct Placement {
+	std::uint16_t id = 0;
+	std::uint16_t x = 0, y = 0, z = 0;  // tile x and z, and y in half tiles
+	std::uint8_t facing = 0;
+	bool operator==(const Placement &) const = default;
+};
+
 inline constexpr std::array<std::uint16_t, 6> group1Kinds{2, 7, 11, 13, 14, 19};
 
 // An entry of save section 27's groups 1 and 2 (game-scripts.md, Commands 566 and 568).
@@ -186,6 +194,8 @@ struct ScriptState {
 	std::vector<std::uint16_t> cries;
 	// Asked by 824: person 0xF is lifted to a height set by their tile x; the field makes it and clears this.
 	bool lift = false;
+	// Asked by 391, in order; the field makes them and clears this.
+	std::vector<Placement> placements;
 	// Local ids of people 101 removed, for the field to take away.
 	std::vector<std::uint16_t> removed;
 	// Changes to the bag (123, 124), in order, until whoever keeps the bag applies them; the bag's answers see them.
