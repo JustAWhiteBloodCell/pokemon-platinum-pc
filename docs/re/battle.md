@@ -450,8 +450,8 @@ of 144 turns the same. In a double battle, Faint Attack (one target) for both pl
 Double Team or Sand Attack beside Tackle, and for the foes beside Tackle (flags 0x81): `battle_doubles.py`'s sure
 cases, 12 cases, 72 of 72 turns the same. The trainer's AI scores it as a damaging move under flags 0, 1, 5 and 7.
 
-**Not measured, refused by the engine:** the trainer's AI with effect 17 under other flags; Swift itself in a double
-battle (it aims at both foes); a semi-invulnerable target.
+**Not measured, refused by the engine:** the trainer's AI with effect 17 under other flags; a semi-invulnerable
+target. Swift in a double battle aims at both foes (Double battles: spread moves).
 
 ## The enemy's choice
 
@@ -1041,8 +1041,8 @@ three callers of the passes below), pressing A every second, and touching Magnem
 target menu's cursor rests on the empty box, where A does nothing): 4 with the moves as they come, 8 with the enemies'
 moves set to Tackle and Growl (Magnemite) and Tackle and Leer (Ralts) and the players' to Tackle in both slots, and 4
 of those with every battler at 200 HP; 24 more for the battle's end and the stat-stage moves, and 6 for a
-replacement (below); then the Quick Attack, paralysis, confusion, drain, flinch, sure, burn, poison and stomp cases (their sections). 1112
-turns compared, the
+replacement (below); then the Quick Attack, paralysis, confusion, drain, flinch, sure, burn, poison, stomp and swift cases (their sections).
+1172 turns compared, the
 natural cases not. The players aim at Ralts (battler 3), or Magnemite once Ralts is down. A level-up rebuilds a player battler's
 moves and HP from its party entry, so `record` copies the case's moves, PP and HP (within the entry's maximum) into
 the battle's copy of the party too.
@@ -1088,8 +1088,16 @@ hit and one at the end, for one PP (`confirmed`, 18 targets in the compared turn
 moves) draw the same way at their targets: one aimed at one foe, Metal Sound, draws for accuracy at it (with the
 retarget when it is down), a pass if it lands and one at the end; one on the user, Withdraw, draws no accuracy, a pass
 and one at the end. At the limit the stage stays and the draws are the same (`confirmed`: the metal and guard cases
-below, Withdraw to 12 and 20 turns past it, and Ralts' Withdraw). The damage of a move aimed at both foes (the 3/4 the
-explainer reads) is not tried. **PP**: the players picked their Tackle in slot 1 (with a touch on the move menu), and
+below, Withdraw to 12 and 20 turns past it, and Ralts' Withdraw). **Spread moves.** A damaging move aimed at both
+foes (target field 0x04, Swift) hits each standing foe in the order of the sort before the move, each with its own
+critical-hit and random-factor draws (and accuracy, for a move that has it), a pass after each hit and one at the end.
+Its damage is 3/4 of the base, after a burn's half and before the 2 is added, while the target's partner stands at
+that hit. `confirmed`: `battle_doubles.py`'s swift cases, Swift for both player battlers and for the foes beside
+Tackle, 12 cases, 60 of 60 turns the same, the foes' Swift under flag 7 too. A move aimed at every other battler (0x08,
+Discharge, Earthquake, Surf) is refused: in the discharge runs Ralts' Synchronize passed paralysis back to the user in
+two turns and not in two others (in both, the user's ally was already paralysed), and the foes chose Discharge more
+often than the engine's AI; both are open. A spread move with a status chance at a foe with Synchronize is refused
+too. **PP**: the players picked their Tackle in slot 1 (with a touch on the move menu), and
 the game took the PP from slot 0 every time: the PP comes off the first slot holding the move (`confirmed` in every
 such turn; with two different moves the two are the same slot).
 
@@ -1132,8 +1140,8 @@ the Turtwigs (Grass), 60 turns, 120 enemy choices the same; for the double step:
 **The ROM's trainers.** `battle_doubles_test` (with PT_ROM) lists, for each of the 28 trainers of battle kind 2, the
 moves a double battle does not play and the AI's refusals on its first choice. 12 have none: 112, 155, 165, 182,
 207, 223, 368, 533 and 795-798. The rest use, most often, effects 6 and 72 (4 trainers each: effect 6 there in moves
-aimed at more than one battler), 73, 148, 192, 211 and 265 (3 each), and other effects (1 or 2 each, Swift among
-them); trainer 290 lacks only effect 42.
+aimed at every other battler, Discharge), 73, 148, 192, 211 and 265 (3 each), and other effects (1 or 2 each);
+trainer 290 lacks only effect 42.
 `tests/play_test.cpp` (doublesThrough) plays trainer 112's battle from a script's request through `apps::Game`, as
 pt_play does, against three level 30 Turtwigs, the first at 1 HP: a win in 3 turns, the third Turtwig sent in for
 the first, the result given to the scripts. Synthetic members and a pinned seed: the game's own run of it is not

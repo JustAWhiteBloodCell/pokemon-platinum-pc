@@ -67,9 +67,9 @@ std::uint8_t aimAt(DoubleState &s, std::uint8_t who, std::uint8_t chosen) {
 	return standing(s, target) ? target : (foes[0] == target ? foes[1] : foes[0]);
 }
 
-Result<void> playDamage(DoubleState &s, std::uint8_t who, const Choice &choice, const Move &m, const Data &data,
-                        Turn &turn) {
-	const std::uint8_t target = aimAt(s, who, choice.target);
+// One target of a damaging move: the draws, the damage, the chances (battle.md, Double battles).
+Result<void> hitOne(DoubleState &s, std::uint8_t who, std::uint8_t target, const Choice &choice, const Move &m,
+                    const Data &data, Turn &turn) {
 	Battler &self = s.battlers[who], &foe = s.battlers[target];
 	Action a{.battler = who, .slot = choice.slot, .target = target, .move = self.moves[choice.slot]};
 	if (s.criticals) {
@@ -86,7 +86,9 @@ Result<void> playDamage(DoubleState &s, std::uint8_t who, const Choice &choice, 
 		a.hit = *hit;
 	}
 	if (a.hit) {
-		auto d = damage(self, foe, m, data.types, a.critical, random);
+		// The 3/4 while the target's partner stands, counted at this hit (battle.md, Double battles: spread moves).
+		const bool spread = m.target == bothFoes && standing(s, static_cast<std::uint8_t>(target ^ 2));
+		auto d = damage(self, foe, m, data.types, a.critical, random, spread);
 		if (!d) {
 			return std::unexpected(d.error());
 		}
@@ -143,8 +145,38 @@ Result<void> playDamage(DoubleState &s, std::uint8_t who, const Choice &choice, 
 		}
 		pass(s);  // from 0x0224FFA2, after a target is hit
 	}
-	pass(s);  // from 0x02250618, after the move
 	turn.actions.push_back(a);
+	return {};
+}
+
+// A damaging move at its chosen foe, or at each standing foe in speed order (battle.md, Double battles: spread
+// moves).
+Result<void> playDamage(DoubleState &s, std::uint8_t who, const Choice &choice, const Move &m, const Data &data,
+                        const std::array<std::uint8_t, 4> &speedOrder, Turn &turn) {
+	if (m.target == chosenTarget) {
+		auto r = hitOne(s, who, aimAt(s, who, choice.target), choice, m, data, turn);
+		if (!r) {
+			return r;
+		}
+	} else {
+		constexpr std::uint8_t synchronize = 28;
+		const bool chance = m.effect == paralysisChance || m.effect == poisonChance || m.effect == burnChance ||
+		                    m.effect == burnAndThaw;
+		for (std::uint8_t target : speedOrder) {
+			if (chance && target % 2 != who % 2 && standing(s, target) && s.battlers[target].ability == synchronize) {
+				return fail("doubles: Synchronize on a target of a move that reaches more than one is not measured");
+			}
+		}
+		for (std::uint8_t target : speedOrder) {
+			if (standing(s, target) && target % 2 != who % 2) {
+				auto r = hitOne(s, who, target, choice, m, data, turn);
+				if (!r) {
+					return r;
+				}
+			}
+		}
+	}
+	pass(s);  // from 0x02250618, after the move
 	return {};
 }
 
@@ -224,7 +256,7 @@ Result<void> played(std::uint16_t move, const Data &data) {
 	}
 	const Move &mv = **m;
 	const auto change = statChange(mv);
-	if ((damaging(mv) && mv.target == chosenTarget) ||
+	if ((damaging(mv) && (mv.target == chosenTarget || mv.target == bothFoes)) ||
 	    (change && (change->self ? mv.target == user : mv.target == chosenTarget || mv.target == bothFoes))) {
 		return {};
 	}
@@ -455,7 +487,7 @@ Result<Turn> step(DoubleState &live, const TurnInput &input, const Data &data) {
 		self.pp[static_cast<std::size_t>(spent - self.moves.begin())] -= 1;
 		const auto change = statChange(*moves[who]);
 		auto played = change ? playStat(state, who, choice[who], *moves[who], *change, speedOrder, turn)
-		                     : playDamage(state, who, choice[who], *moves[who], data, turn);
+		                     : playDamage(state, who, choice[who], *moves[who], data, speedOrder, turn);
 		if (!played) {
 			return std::unexpected(played.error());
 		}

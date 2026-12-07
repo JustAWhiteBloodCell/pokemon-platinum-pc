@@ -323,10 +323,11 @@ struct StatChange {
                                                     const Battler *partner = nullptr,
                                                     const Battler *targetPartner = nullptr);
 
-// The damage formula (battle.md, "Damage"), stages applied to the stats first. `random` is 85-100.
+// The damage formula (battle.md, "Damage"), stages applied to the stats first. `random` is 85-100. `spread`: a
+// double battle's 3/4 for a move that reaches more than one battler (battle.md, Double battles: spread moves).
 [[nodiscard]] Result<std::uint16_t> damage(const Battler &attacker, const Battler &defender,
                                            const formats::move::Move &move, const formats::move::TypeTable &types,
-                                           bool critical, std::uint8_t random);
+                                           bool critical, std::uint8_t random, bool spread = false);
 
 // A battle's start (battle.md, "The battle's start"): the generator from `seed`, then the four draws as the battle
 // opens and one ability pass's two, with a draw before and after the pass when the speeds are equal, so the first

@@ -768,7 +768,7 @@ constexpr std::size_t kSize = 4 + 4 + 1 + 2 * battlerBytes + 4 + 4 + 1 + 4 + 1 +
 }  // namespace
 
 Result<std::uint16_t> damage(const Battler &attacker, const Battler &defender, const Move &move,
-                             const TypeTable &types, bool critical, std::uint8_t random) {
+                             const TypeTable &types, bool critical, std::uint8_t random, bool spread) {
 	if (move.kind > 1 || move.power == 0) {
 		return fail("battle: damage of a status move");
 	}
@@ -807,6 +807,9 @@ Result<std::uint16_t> damage(const Battler &attacker, const Battler &defender, c
 	}
 	if (physical && (attacker.status & burned) != 0) {
 		x /= 2;  // battle.md, Burn and poison
+	}
+	if (spread) {
+		x = x * 3 / 4;
 	}
 	x += 2;
 	if (critical) {

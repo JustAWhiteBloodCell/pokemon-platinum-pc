@@ -688,6 +688,11 @@ void burnAndPoison() {
 	PT_CHECK(unburnedSpecial && burnedSpecial && *unburnedSpecial == *burnedSpecial);
 	attacker.ability = 62;  // Guts
 	PT_CHECK(!damage(attacker, defender, tackle, d.types, false, 100));
+	// A double battle's spread move: 3/4 of the base, after the burn's half, before the 2 (battle.md, Double battles).
+	auto spread = damage(measured(), defender, tackle, d.types, false, 100, true);
+	attacker.ability = 0;
+	auto burnedSpread = damage(attacker, defender, tackle, d.types, false, 100, true);
+	PT_CHECK(spread && *spread == base * 3 / 4 + 2 && burnedSpread && *burnedSpread == base / 2 * 3 / 4 + 2);
 }
 
 // The generator's state `draws` draws before `state`.
