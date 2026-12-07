@@ -676,6 +676,9 @@ int main(int argc, char **argv) {
 	// The field with the scripts' menus over it; the board takes the message box's place.
 	const auto fieldScene = [&]() -> rom::Result<render::Scene> {
 		const apps::Game &g = **game;
+		if (g.scripts().screensBlank) {
+			return render::Scene{};  // both screens only the black backdrop (game-scripts.md, Command 337)
+		}
 		if (starter) {
 			return starterDrawing->scene(*starter, kAspect);
 		}

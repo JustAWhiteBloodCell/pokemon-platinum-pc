@@ -627,6 +627,13 @@ void talking(const rom::Image &image, apps::PlayOptions options) {
 		// 211's: TM01's move, 264 (game-scripts.md, Command 211), from bank 647.
 		named.scripts.buffers[6] = script::Text::MachineMove;
 		named.scripts.bufferValues[6] = 328;
+		// 207's, 220's and 213's: entry 1 of bank 553, species 387's name from bank 412, and 1024 in digits.
+		named.scripts.buffers[0] = script::Text::OtherName;
+		named.scripts.bufferValues[0] = 1;
+		named.scripts.buffers[1] = script::Text::SpeciesName;
+		named.scripts.bufferValues[1] = 387;
+		named.scripts.buffers[7] = script::Text::Number;
+		named.scripts.bufferValues[7] = 1024;
 		const fs::Tree tree(image);
 		auto banks = tree.archive("msgdata/pl_msg.narc");
 		auto fonts = tree.archive("graphic/pl_font.narc");
@@ -645,6 +652,8 @@ void talking(const rom::Image &image, apps::PlayOptions options) {
 			return out;
 		};
 		const auto name = letters(392), withArticle = letters(393), pocket = letters(396, 3), move = letters(647, 264);
+		const auto other = letters(553, 1), species = letters(412, 387);
+		PT_CHECK(!other.empty() && species == (std::vector<std::uint16_t>{0x13E, 0x13F, 0x13C, 0x13E, 0x141, 0x133, 0x131}));
 		PT_CHECK(!move.empty() && !pocket.empty() && !name.empty() && withArticle.size() > name.size() &&
 				 std::equal(name.rbegin(), name.rend(), withArticle.rbegin()));
 		named.playerName = apps::PlayOptions::filledName();
@@ -662,6 +671,9 @@ void talking(const rom::Image &image, apps::PlayOptions options) {
 			expected[4] = withArticle;
 			expected[5] = pocket;
 			expected[6] = move;
+			expected[0] = other;
+			expected[1] = species;
+			expected[7] = {0x122, 0x121, 0x123, 0x125};
 			return g.box().shown && g.box().buffers == expected;
 		};
 		PT_CHECK(game && has(**game));
@@ -898,6 +910,22 @@ void grassToBattle(const rom::Image &image) {
 	PT_CHECK(!t.battle() && !t.scripts().battle && t.scripts().battleResult == static_cast<std::uint32_t>(*t.wild().last));
 	std::printf("play_test: trainer %u's battle from a script's request, result %u in %d turn(s)\n", chosen,
 				t.scripts().battleResult, turns);
+	// A script's gift (150): it joins the party on the next frame and the scripts learn it was added; with six in the
+	// party it is dropped and they learn that.
+	for (const std::size_t members : {std::size_t{1}, std::size_t{6}}) {
+		apps::PlayOptions gifted = options;
+		gifted.scripts = {};
+		gifted.scripts.gift = script::Gift{396, 3, 0};
+		gifted.party.assign(members, options.party.front());
+		auto giving = apps::Game::create(image, gifted);
+		PT_CHECK(giving.has_value());
+		if (!giving) {
+			return;
+		}
+		apps::Game &k = **giving;
+		PT_CHECK(k.step({}).has_value() && !k.scripts().gift && k.scripts().giftAdded == (members == 1));
+		PT_CHECK(k.wild().party.size() == (members == 1 ? 2u : 6u) && k.wild().party.back().species == (members == 1 ? 396 : options.party.front().species));
+	}
 }
 
 // A battler as battle_walk.py prints it: species, types, level, the five stats, HP, maximum HP, moves, PP, stages.

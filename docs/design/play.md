@@ -189,7 +189,9 @@ group 0x01 are drawn the same way, a `guess` that the low byte only says what wa
 the buffers' text when the message is shown (`MessageBox::buffers`, taken again from the scripts on load): a buffer
 the scripts mark with the player's name (command 205) holds `PlayOptions::playerName`, from the save's block 0 +
 0x68 (`startFromSave`, which also gives the scripts the player's gender from 0x80), and one marked with the rival's
-(command 206) holds `PlayOptions::rivalName`, from block 0 + 0x27E8. Colours: the colour command (0xFF00) draws
+(command 206) holds `PlayOptions::rivalName`, from block 0 + 0x27E8. A buffer marked by 207 or 220 holds the
+letters of its entry of bank 553 or 412 (the species' name), and one marked by 213 its value in decimal digits
+(game-scripts.md, Commands 207, 220 and 213). Colours: the colour command (0xFF00) draws
 the letters after it in the window's colours 2p+1 and 2p+2, and 255 goes back to 1 and 2, as the signboard does
 (field-menus.md). `confirmed` on the starter screen's question, whose species is red in the game's picture and the
 engine's ([starter-screen.md](starter-screen.md), Checked). `PlayDrawing` puts the picture at the bottom of the screen, a textured quad
@@ -218,7 +220,10 @@ state it stood in, and the party holds the HP and PP the battle left. `battle()`
 reads. A battle a script asks for (`ScriptState::battle`, commands 229, 239 and 672) begins on the frame after the
 script's, as a single trainer battle, or a double one for a trainer of battle kind 2 (`doubles()`, whose turns
 `chooseDouble` plays, the field waiting as for a single one); when it ends, `battleResult` gets 1 (won) or 2 (lost) and the request is cleared,
-which ends the script's wait. A lost wild battle wakes the player at the respawn (battle.md, Losing): `choose` takes
+which ends the script's wait. A Pokémon a script gives (command 150, `ScriptState::gift`) is built and added
+(`sim::wild::receive`) on the next frame, or dropped with six in the party, and `script::giftTaken` tells the
+scripts which. While `ScriptState::screensBlank` is set (command 337 until a fade starts), `pt_play` draws both
+screens black. A lost wild battle wakes the player at the respawn (battle.md, Losing): `choose` takes
 the money, moves the field to the respawn entry's tile facing up, clears flag 0x961, sets variable 0x403F to 0 and
 starts field script 0x7E4 (home) or 0x7E5; entering a zone updates the respawn id (`sim::wild::entered`). The black
 screen that waits for A first is not drawn. The Pokémon Center's script runs to its end, and its heal (command 334,

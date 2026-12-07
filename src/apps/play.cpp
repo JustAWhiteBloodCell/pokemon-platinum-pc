@@ -488,20 +488,31 @@ rom::Result<MessageBox> Game::boxFor(const script::ScriptState &scripts, const M
 }
 
 rom::Result<MessageBuffers> Game::buffersOf(const script::ScriptState &scripts) const {
+	constexpr std::uint16_t kDigitZero = 0x121;  // the font's '0' (text.md, Characters)
 	MessageBuffers out;
 	for (std::size_t n = 0; n < scripts.buffers.size(); ++n) {
 		const script::Text kind = scripts.buffers[n];
+		if (kind == script::Text::Number) {
+			std::uint32_t value = scripts.bufferValues[n];
+			do {
+				out[n].insert(out[n].begin(), static_cast<std::uint16_t>(kDigitZero + value % 10));
+				value /= 10;
+			} while (value != 0);
+			continue;
+		}
 		if (kind == script::Text::ItemName || kind == script::Text::ItemWithArticle || kind == script::Text::PocketName ||
-			kind == script::Text::MachineMove) {
+			kind == script::Text::MachineMove || kind == script::Text::OtherName || kind == script::Text::SpeciesName) {
 			// The entry's letters and signs; its colour commands are not drawn (O35).
 			const std::uint16_t number = kind == script::Text::ItemName		   ? script::itemNameBank
 										 : kind == script::Text::ItemWithArticle ? script::itemWithArticleBank
 										 : kind == script::Text::PocketName	   ? script::pocketNameBank
+										 : kind == script::Text::OtherName	   ? script::otherNameBank
+										 : kind == script::Text::SpeciesName	   ? script::speciesNameBank
 																				 : script::moveNameBank;
 			auto bytes = banks_(number);
 			auto bank = bytes ? formats::readBank(*bytes, glyphs_) : std::unexpected(Error{bytes.error().message});
 			if (!bank) {
-				return std::unexpected(Error{"item names: " + bank.error().message});
+				return std::unexpected(Error{std::format("message buffer {}: {}", n, bank.error().message)});
 			}
 			std::uint16_t item = scripts.bufferValues[n];
 			if (kind == script::Text::MachineMove) {
@@ -512,7 +523,7 @@ rom::Result<MessageBuffers> Game::buffersOf(const script::ScriptState &scripts) 
 						   : 0;
 			}
 			if (item >= bank->size()) {
-				return std::unexpected(Error{std::format("item names: no entry {} in bank {}", item, number)});
+				return std::unexpected(Error{std::format("message buffer {}: no entry {} in bank {}", n, item, number)});
 			}
 			for (const formats::Token &t : (*bank)[item].tokens) {
 				if (t.kind == formats::Token::Kind::Character) {
@@ -663,7 +674,19 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 			return std::unexpected(begun.error());
 		}
 	}
-	auto next = wild.battle ? rom::Result<sim::FieldState>(state) : field_->step(state, input, scripts);
+	// A Pokémon a script gives (150) joins the party now, or is dropped when it is full.
+	if (scripts.gift) {
+		const script::Gift gift = *scripts.gift;
+		auto added = sim::wild::receive(wild, *wildWorld_, static_cast<std::uint16_t>(state.zone), gift.species,
+										gift.level, gift.item);
+		if (!added) {
+			return std::unexpected(added.error());
+		}
+		if (auto taken = script::giftTaken(scripts, *added); !taken) {
+			return std::unexpected(Error{taken.error().message});
+		}
+	}
+	auto next = wild.battle || wild.doubles ? rom::Result<sim::FieldState>(state) : field_->step(state, input, scripts);
 	if (!next) {
 		return std::unexpected(next.error());
 	}
