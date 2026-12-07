@@ -88,6 +88,8 @@ struct Input {
 	std::optional<std::array<std::uint8_t, 4>> date = {};
 	// The low byte of the zone header's halfword at +0x12, asked by 566; none where no field is given.
 	std::optional<std::uint8_t> place = {};
+	// The way the player faces (0 up, 1 down, 2 left, 3 right), asked by 445; none where no field is given.
+	std::optional<std::uint8_t> facing = {};
 };
 
 // What a command leaves its script to do next.

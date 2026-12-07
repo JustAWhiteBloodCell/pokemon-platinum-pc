@@ -19,7 +19,7 @@ inline constexpr std::uint16_t showMessage = 44;
 inline constexpr std::uint16_t playCry = 76;
 inline constexpr std::uint16_t waitPress = 49;
 inline constexpr std::uint16_t closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, countDown = 3, changePlayer = 203, applyPlayer = 204,
-						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, removePerson = 101, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
+						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, removePerson = 101, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
 						waitFade = 189;
 inline constexpr std::uint16_t holdPeople = 96;
 inline constexpr std::uint16_t releasePeople = 97;
@@ -750,6 +750,20 @@ Commands Commands::engine() {
 			return fail("566 with no free entry: what the game reuses is not known (O59)");
 		}
 		*at = Record{kind, 0, *m.input().date, *v, *m.input().place};
+		return Flow::Continue;
+	});
+	// 445 (game-scripts.md, Command 445).
+	c.set(id::playerFacing, [](Machine &m) -> Result<Flow> {
+		auto out = m.u16();
+		if (!out) {
+			return std::unexpected(out.error());
+		}
+		if (!m.input().facing) {
+			return fail("445 needs the player's facing");
+		}
+		if (auto set = setVariable(m.state(), *out, *m.input().facing); !set) {
+			return std::unexpected(set.error());
+		}
 		return Flow::Continue;
 	});
 	// 568 (game-scripts.md, Command 568).
