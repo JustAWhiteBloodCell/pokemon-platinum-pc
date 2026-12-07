@@ -344,6 +344,8 @@ struct ScriptState {
 	std::uint8_t jingleWait = 0;
 	// The field music is paused, from 78 until the step 79 lets its script go on, for whoever plays music.
 	bool musicPaused = false;
+	// The field music is stopped by 81, for whoever plays music, until the player is in another zone.
+	bool musicStopped = false;
 	// Save section 12's byte +0x9D, set by 674 with 135 or 136 (game-scripts.md, Command 674); no reader is known.
 	bool section12Mark = false;
 	// The list 461 writes (game-scripts.md, Command 461): up to four words, kind | parameter << 16, oldest first.

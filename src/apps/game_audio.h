@@ -25,6 +25,7 @@ struct AudioCue {
 	std::optional<std::uint16_t> battle;  // the battle's music or its victory; while set the field's music is held
 	std::vector<std::uint16_t> sounds;    // sequences started this step, in order
 	bool paused = false;                  // a jingle holds the field's music (78 until 79)
+	bool stopped = false;                 // a script stopped the field's music (81); a later `music` starts it anew
 	bool operator==(const AudioCue &) const = default;
 };
 

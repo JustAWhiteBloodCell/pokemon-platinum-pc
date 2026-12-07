@@ -102,7 +102,8 @@ Result<std::vector<std::array<std::uint16_t, 2>>> zoneMusic(const fs::Tree &tree
 AudioCue AudioCues::next(const Game &game, bool stepped, std::span<const std::uint16_t> more) {
 	AudioCue cue;
 	const sim::FieldState &s = game.state();
-	if (s.zone < zones_.size()) {
+	cue.stopped = game.scripts().musicStopped;
+	if (s.zone < zones_.size() && !cue.stopped) {
 		cue.music = zones_[s.zone][0];
 		if (zone_ && *zone_ < zones_.size() && zones_[*zone_][0] != *cue.music) {
 			const bool warped = std::abs(s.x - x_) + std::abs(s.z - z_) > 1;
@@ -156,6 +157,11 @@ Result<std::unique_ptr<GameAudio::Voice>> GameAudio::voice(std::uint16_t sequenc
 
 Result<void> GameAudio::hear(const AudioCue &cue) {
 	paused_ = cue.paused;
+	if (cue.stopped) {
+		field_.reset();
+		music_.reset();
+		fadeTotal_ = fadeLeft_ = 0;
+	}
 	if (cue.music && cue.music != music_) {
 		music_ = cue.music;
 		// The music before fades out, then the new one starts from the render that ends the fade.

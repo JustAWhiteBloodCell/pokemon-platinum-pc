@@ -223,11 +223,11 @@ pointer, `likely`, not run).
 `tests/gamescript_test.cpp` builds files in the test. With `PT_ROM` set, it also walks every command file of the ROM.
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
-Variables and flags, and 34, 20, 21, 44, 48, 49, 52, 75, 76, 77, 78, 79, 94, 95, 96, 97, 100, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 55, 56, 3, 53, 57, 58, 59, 62, 64, 65, 66, 67, 105, 188, 189, 190, 203, 204,
+Variables and flags, and 34, 20, 21, 44, 48, 49, 52, 75, 76, 77, 78, 79, 81, 94, 95, 96, 97, 100, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 55, 56, 3, 53, 57, 58, 59, 62, 64, 65, 66, 67, 105, 188, 189, 190, 203, 204,
 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 327, 328, 333, 334, 347, 390, 391, 392, 410, 411, 438, 445, 461, 505, 513, 523, 566, 568, 571, 645, 672, 674, 685, 702, 812, 813, 814, 824 and 825. Run from a fresh state
 for up to 64 frames, with each movement counted done at once, each sound, fade, count down (3) and healing machine (571) over at once, each battle won at once, each shop closed at once, each warp (190) made at once, A pressed each step (so YES
 at every 62, and the first option of every choice menu), no Pokémon in the party, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, none of 702's saved counts, the field generator at 0, the clock at 12 o'clock, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 2,993 end,
-676 stop at a command with no meaning yet (201 different commands), 1 at a 56 with no board, 394 at a
+676 stop at a command with no meaning yet (200 different commands), 1 at a 56 with no board, 394 at a
 230 whose trainer has no line of that kind (the pass starts the trainers' shared routine with every trainer's number;
 trainers without such a line have scripts of their own, `guess`), 4 at movement actions 71 and 41, 1 at a 94 on object 0xF2, 1 at a 233 whose number names a trainer
 past the archive (event number 3927), 4 at a 568 of kind 6 or 9 (O60), and 5 still run (A at every choice menu). The commands that stop the most entries:
@@ -236,12 +236,12 @@ past the archive (event number 3927), 4 at a 568 of kind 6 or 9 (O60), and 5 sti
 |---|---|
 | 393 | 23 |
 | 45 | 19 |
-| 81 | 17 |
+| 87 | 17 |
 
 Most of the entries 101 held stopped at 674, 828, 679, 210 and 461 in turn, and now end. So do the 284 entries 566
 and then 34 held. The 29 that stopped at 813, and then the 27 of
 them that stopped at 824, stopped at movement actions 22 and 23 and then
-391, movement action 70, 814 and 825; they now end. The 22 that stopped at 390 now stop at later commands, and the 19 that stopped at 702 stop at 438. The 20 that stopped at 645 now end. Of the 28 that stopped at 438, 9 now end and the others stop at later commands. Of the 19 that stopped at 100, 6 now end, and of the 18 that stopped at 190, 14. Those that stopped at 505 and 392 now stop at later commands, mostly 45 and 393. The 18 that stopped at 411 now end.
+391, movement action 70, 814 and 825; they now end. The 22 that stopped at 390 now stop at later commands, and the 19 that stopped at 702 stop at 438. The 20 that stopped at 645 now end. Of the 28 that stopped at 438, 9 now end and the others stop at later commands. Of the 19 that stopped at 100, 6 now end, and of the 18 that stopped at 190, 14. Those that stopped at 505 and 392 now stop at later commands, mostly 45 and 393. The 18 that stopped at 411 now end, and the 17 that stopped at 81 stop at 87.
 
 `script_test` prints the full list.
 
@@ -550,6 +550,15 @@ walking into another zone, or a game load), and command 100, which places one pe
 at the new tile; that a battle or a menu keeps it is a `guess`. The engine asks the field
 (`ScriptState::templateMoves`), and `FieldWorld::place` keeps each move for a template of the zone in
 `FieldState::templates` until the zone's people are placed again; 100 reads them (Command 100).
+
+**Command 81** (`confirmed` by `tools/harness/script_quiet.py`, from the mother's script: `81 v` and a cry; the
+explainer named the routine). One operand, read and not used. The field's music stops in 81's frame: of the bits of
+the sequences playing (the word at [0x021CEB80] + 4), the music's (0x10 in the house, the one set as found) clears
+at once and stays clear for the 120 frames checked, with v 0 and 0x1234. The script goes on in the same frame. After
+81 and a 190 warp to zone 3 a sequence played from the warp to the end of the run (260 frames), most likely the new
+zone's music (`likely`: the sequence was not named); the bits of a warp within music of the same kind were not clear
+enough to read. The engine sets `ScriptState::musicStopped`; play's audio drops the field's music while it is set,
+and play clears it when the player is in another zone.
 
 **Command 100** (`confirmed` by `tools/harness/script_add.py`, from the mother's script: the case's commands and a
 cry, with her template and record changed before 73 starts; the explainer named the routines and the record's

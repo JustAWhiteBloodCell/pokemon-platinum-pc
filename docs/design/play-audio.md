@@ -20,7 +20,9 @@ After each step, `apps::AudioCues::next` reads the game and what it showed the s
 `apps::GameAudio::hear` takes the cue. The field's music and the battle's have a voice each; while the battle's plays,
 the field's is held where it is and goes on after the battle. It is held the same way while `ScriptState::musicPaused`
 is set (78 until 79 lets its script go on; game-scripts.md, Commands 75, 78 and 79), and the jingle plays on its own
-player. Any other sequence starts on the sound player its
+player. While `ScriptState::musicStopped` is set (81, until play sees the player in another zone; game-scripts.md,
+Command 81) the cue has no music and says `stopped`: the field's voice is dropped, and the next zone's music starts
+from its beginning. Any other sequence starts on the sound player its
 archive record names (the INFO record's player byte), in place of what that player plays. Music asked again while it
 plays goes on. Each sequence is read once and kept. A sequence that cannot be read or played is reported once by
 `pt_play` and play goes on.

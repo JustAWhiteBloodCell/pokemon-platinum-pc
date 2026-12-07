@@ -667,6 +667,9 @@ rom::Result<sim::battle::Turn> Game::choose(const sim::wild::Choice &choice) {
 		}
 		box_ = {};
 	}
+	if (state.zone != state_.zone) {
+		scripts.musicStopped = false;  // the new zone's music starts (game-scripts.md, Command 81)
+	}
 	state_ = std::move(state);
 	scripts_ = std::move(scripts);
 	wild_ = std::move(wild);

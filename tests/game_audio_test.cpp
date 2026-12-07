@@ -56,6 +56,15 @@ void music2(const fs::Tree &tree, std::uint16_t first, std::uint16_t second) {
 	PT_CHECK(d && d->hear({first, 0, std::nullopt, {}}) && d->render(x));
 	PT_CHECK(d->hear({first, 0, std::nullopt, {apps::kPageSound}, true}) && d->render(jingle) && jingle != plain);
 	PT_CHECK(d->hear({first, 0, std::nullopt, {}}) && d->render(resumed) && resumed == plain);
+	// A script's stop (81) silences it; the music heard after starts from its beginning.
+	auto e = apps::GameAudio::create(tree);
+	auto fresh = apps::GameAudio::create(tree);
+	std::vector<std::int16_t> quiet(second1), begun(second1), start(second1);
+	PT_CHECK(e && fresh && e->hear({first, 0, std::nullopt, {}}) && e->render(x));
+	PT_CHECK(e->hear({std::nullopt, 0, std::nullopt, {}, false, true}) && !e->music() && e->render(quiet));
+	PT_CHECK(std::ranges::all_of(quiet, [](std::int16_t v) { return v == 0; }));
+	PT_CHECK(e->hear({first, 0, std::nullopt, {}}) && e->music() == first && e->render(begun));
+	PT_CHECK(fresh->hear({first, 0, std::nullopt, {}}) && fresh->render(start) && begun == start);
 }
 
 void playersRom() {
