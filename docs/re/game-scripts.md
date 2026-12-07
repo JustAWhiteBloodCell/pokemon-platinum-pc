@@ -156,6 +156,7 @@ table (ARM9 0x020EABA6), indexed by that result:
 | 30 | flag | Set the flag. `confirmed` |
 | 31 | flag | Clear the flag |
 | 32 | flag | Test the flag: the comparison result becomes 1 if set, else 0. `confirmed` with 28 on condition 1 |
+| 34 | variable | Set the flag the variable holds; it goes on in the same frame. `confirmed` by `tools/harness/script_flagvar.py`: 1000 sets bit 0 of the save's flag byte 125 (block + 0x240 + 125) and nothing else, 0x4001 bit 1 of the temporary flags at 0x021C07F4 and nothing in the save, 0 nothing. The operand is always read as a variable: below 0x4000 the game reads address 0 (the explainer's reading, `likely`), and the engine fails |
 | 73 | value | Ask the game's sound routine (ARM9 0x02005748) to play the value (looked up). `confirmed`: a changed number, or a variable in its place, is what the routine receives. The routine is the one a bump into a wall calls (with 1537), so it plays a sound effect (`likely`) |
 | 35, 36, 37 | value | As 30, 31, 32 on flag 1360 + the value (looked up) |
 | 38, 39 | variable, value | Add, subtract the value (looked up); the result is kept to 16 bits |
@@ -215,18 +216,17 @@ pointer, `likely`, not run).
 `tests/gamescript_test.cpp` builds files in the test. With `PT_ROM` set, it also walks every command file of the ROM.
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
-Variables and flags, and 20, 21, 44, 49, 52, 75, 76, 77, 78, 79, 94, 95, 96, 97, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 56, 3, 53, 57, 58, 59, 62, 105, 188, 189, 203, 204,
+Variables and flags, and 34, 20, 21, 44, 49, 52, 75, 76, 77, 78, 79, 94, 95, 96, 97, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 56, 3, 53, 57, 58, 59, 62, 105, 188, 189, 203, 204,
 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 334, 347, 410, 461, 513, 523, 566, 571, 672, 674 and 685. Run from a fresh state
 for up to 64 frames, with each movement counted done at once, each sound, fade, count down (3) and healing machine (571) over at once, each battle won at once, A pressed each step (so YES
-at every 62), no Pokémon in the party, no badge, zone 0 with place 0, the clock at Monday 1 January 2024, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 2,472 end,
-1,197 stop at a command with no meaning yet (206 different commands), 1 at a 56 with no board, 394 at a
+at every 62), no Pokémon in the party, no badge, zone 0 with place 0, the clock at Monday 1 January 2024, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 2,756 end,
+913 stop at a command with no meaning yet (205 different commands), 1 at a 56 with no board, 394 at a
 230 whose trainer has no line of that kind (the pass starts the trainers' shared routine with every trainer's number;
 trainers without such a line have scripts of their own, `guess`), 10 at movement actions 74, 71, 70, 67 and 64, 1 at a 94 on object 0xF2, 1 at a 233 whose number names a trainer
 past the archive (event number 3927), and 3 still run. The commands that stop the most entries:
 
 | Command | Entries stopped |
 |---|---|
-| 34 | 284 |
 | 568 | 33 |
 | 445, 813 | 29 |
 | 48 | 26 |
@@ -234,8 +234,8 @@ past the archive (event number 3927), and 3 still run. The commands that stop th
 | 328 | 22 |
 | 64, 65, 390, 812 | 21 |
 
-Most of the entries 101 held stopped at 674, 828, 679, 210 and 461 in turn, and now end. The 284 entries 566 held
-now stop at the 34 after it.
+Most of the entries 101 held stopped at 674, 828, 679, 210 and 461 in turn, and now end. So do the 284 entries 566
+and then 34 held.
 
 `script_test` prints the full list.
 

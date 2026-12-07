@@ -45,6 +45,7 @@ inline constexpr std::uint16_t compareVariables = 18;
 inline constexpr std::uint16_t setFlag = 30;
 inline constexpr std::uint16_t clearFlag = 31;
 inline constexpr std::uint16_t testFlag = 32;
+inline constexpr std::uint16_t setFlagNamed = 34;
 inline constexpr std::uint16_t setFlagAt = 35;
 inline constexpr std::uint16_t clearFlagAt = 36;
 inline constexpr std::uint16_t testFlagAt = 37;
@@ -1087,6 +1088,17 @@ Commands Commands::engine() {
 	c.set(id::clearFlag, [](Machine &m) { return onFlag(m, 0, false, setOff); });
 	c.set(id::testFlag, [](Machine &m) { return onFlag(m, 0, false, test); });
 	c.set(id::setFlagAt, [](Machine &m) { return onFlag(m, flagAtBase, true, setOn); });
+	// 34: the operand is always a variable, never a number (game-scripts.md, Variables and flags).
+	c.set(id::setFlagNamed, [](Machine &m) -> Result<Flow> {
+		auto n = m.u16().and_then([&](std::uint16_t v) { return variable(m.state(), v); });
+		if (!n) {
+			return std::unexpected(n.error());
+		}
+		if (auto set = setOn(m, *n); !set) {
+			return std::unexpected(set.error());
+		}
+		return Flow::Continue;
+	});
 	c.set(id::clearFlagAt, [](Machine &m) { return onFlag(m, flagAtBase, true, setOff); });
 	c.set(id::testFlagAt, [](Machine &m) { return onFlag(m, flagAtBase, true, test); });
 
