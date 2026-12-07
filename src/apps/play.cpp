@@ -112,7 +112,8 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	if (!sounds) {
 		return std::unexpected(sounds.error());
 	}
-	game->soundOf_ = std::move(*sounds);
+	game->soundOf_ = std::move(sounds->sounds);
+	game->cryOf_ = std::move(sounds->cries);
 	auto wild = sim::wild::readWorld(image);
 	if (!wild) {
 		return std::unexpected(Error{"wild encounters: " + wild.error().message});
@@ -506,6 +507,7 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 	told.hatched = static_cast<std::uint8_t>(wild_.party.size());  // no eggs are played yet
 	told.zone = state.zone;
 	told.soundOf = soundOf_;
+	told.cryOf = cryOf_;
 	if (auto ran = script::step(scripts, commands_, files_, told); !ran) {
 		const script::Error &e = ran.error();
 		scriptError_ = "command " + std::to_string(e.command) + (e.unknown ? " (no meaning yet)" : "") + ": " + e.message;
@@ -743,7 +745,7 @@ rom::Result<void> Game::load(std::span<const std::uint8_t> bytes) {
 	return {};
 }
 
-rom::Result<script::SoundOf> soundLengths(const fs::Tree &tree) {
+rom::Result<SoundLengths> soundLengths(const fs::Tree &tree) {
 	auto data = tree.file("data/sound/pl_sound_data.sdat");
 	if (!data) {
 		return std::unexpected(Error{"the sound archive: " + data.error().message});
@@ -752,30 +754,47 @@ rom::Result<script::SoundOf> soundLengths(const fs::Tree &tree) {
 	if (!archive) {
 		return std::unexpected(Error{"the sound archive: " + archive.error().message});
 	}
-	// Each sequence is walked once, when first asked for: a sequence that loops takes a while to be found endless.
+	// Each sound and cry is walked once, when first asked for: a sequence that loops takes a while to be found endless.
 	struct Lengths {
 		formats::sound::Archive archive;
-		std::map<std::uint16_t, std::optional<script::SoundLength>> known;
+		std::map<std::uint16_t, std::optional<script::SoundLength>> sounds, cries;
 	};
-	auto lengths = std::make_shared<Lengths>(Lengths{std::move(*archive), {}});
-	return [lengths](std::uint16_t n) -> rom::Result<std::optional<script::SoundLength>> {
-		if (auto known = lengths->known.find(n); known != lengths->known.end()) {
-			return known->second;
-		}
+	auto lengths = std::make_shared<Lengths>(Lengths{std::move(*archive), {}, {}});
+	const auto measure = [lengths](std::size_t n, const formats::sound::NoteCycles &waves)
+		-> rom::Result<std::optional<script::SoundLength>> {
 		const auto &infos = lengths->archive.sequences();
-		std::optional<script::SoundLength> length;
-		if (n < infos.size() && infos[n]) {
-			auto file = lengths->archive.file(infos[n]->file);
-			auto sequence = file ? formats::sound::readSequence(*file) : std::unexpected(file.error());
-			auto updates = sequence ? formats::sound::updatesToEnd(*sequence) : std::unexpected(sequence.error());
-			if (!updates) {
-				return std::unexpected(Error{std::format("sound {}: {}", n, updates.error().message)});
-			}
-			length = script::SoundLength{infos[n]->player, *updates};
+		if (n >= infos.size() || !infos[n]) {
+			return std::nullopt;
 		}
-		lengths->known.emplace(n, length);
-		return length;
+		auto file = lengths->archive.file(infos[n]->file);
+		auto sequence = file ? formats::sound::readSequence(*file) : std::unexpected(file.error());
+		auto updates = sequence ? formats::sound::updatesToEnd(*sequence, waves) : std::unexpected(sequence.error());
+		if (!updates) {
+			return std::unexpected(Error{std::format("sound {}: {}", n, updates.error().message)});
+		}
+		return script::SoundLength{infos[n]->player, *updates};
 	};
+	const auto cached = [](auto &known, std::uint16_t key, auto &&make) -> rom::Result<std::optional<script::SoundLength>> {
+		if (auto found = known.find(key); found != known.end()) {
+			return found->second;
+		}
+		auto made = make();
+		if (made) {
+			known.emplace(key, *made);
+		}
+		return made;
+	};
+	SoundLengths out;
+	out.sounds = [lengths, measure, cached](std::uint16_t n) {
+		return cached(lengths->sounds, n, [&] { return measure(n, {}); });
+	};
+	out.cries = [lengths, measure, cached](std::uint16_t species) {
+		return cached(lengths->cries, species, [&] {
+			return measure(formats::sound::crySequence,
+						   formats::sound::waveCycles(lengths->archive, formats::sound::cryBank(species)));
+		});
+	};
+	return out;
 }
 
 rom::Result<script::TrainerKind> trainerKinds(const fs::Tree &tree) {

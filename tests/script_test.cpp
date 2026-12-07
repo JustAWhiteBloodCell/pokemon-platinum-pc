@@ -33,7 +33,7 @@ constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 1
 						showBoard = 54, boardRequest = 56, waitBoard = 57, boardPage = 58, leaveSign = 59, yesNo = 62,
 						settleTalker = 523,
 						openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232,
-						waitSound = 75, playJingle = 78, waitJingle = 79;
+						waitSound = 75, waitCry = 77, playJingle = 78, waitJingle = 79;
 // A command with no meaning yet (3 operand bytes).
 constexpr std::uint16_t unknown = 55;
 
@@ -1137,6 +1137,17 @@ void playersRom() {
 		lengths.emplace(n, length);
 		return length;
 	};
+	const script::SoundOf cryOf = [&](std::uint16_t species) -> rom::Result<std::optional<script::SoundLength>> {
+		const auto &info = *sounds->sequences()[formats::sound::crySequence];
+		auto file = sounds->file(info.file);
+		auto sequence = file ? formats::sound::readSequence(*file) : std::unexpected(file.error());
+		auto updates = sequence ? formats::sound::updatesToEnd(
+									  *sequence, formats::sound::waveCycles(*sounds, formats::sound::cryBank(species)))
+								: std::unexpected(sequence.error());
+		if (!updates)
+			return std::unexpected(updates.error());
+		return script::SoundLength{info.player, *updates};
+	};
 	const script::Files files = [&](std::uint16_t n) -> rom::Result<rom::Bytes> {
 		auto m = archive->member(n);
 		if (!m) {
@@ -1173,7 +1184,7 @@ void playersRom() {
 			// of zone 0 and had no badge.
 			const script::Input every{true, true, true, [](std::uint16_t) { return std::optional<std::uint16_t>{}; },
 									  kindOf, 0, 0, lineOf, script::pad::a,
-									  std::array<std::uint16_t, 2>{0, 0}, 0, 0, 0, soundOf};
+									  std::array<std::uint16_t, 2>{0, 0}, 0, 0, 0, soundOf, cryOf};
 			for (int frame = 0; frame < 64 && r && !s.contexts.empty(); ++frame) {
 				r = script::step(s, commands, files, every);
 				// No field here: every movement 94 gives ends at once.
@@ -1383,6 +1394,18 @@ void soundWaits() {
 	script::ScriptState done;
 	done.jingleWait = script::jingleCountdown;
 	PT_CHECK(after([](Builder &b) { b.op(waitJingle); }, input, done) == 33);
+	// 76 starts the species' cry on player 0 and 77 waits for it as 75 does; with none playing, on at step 3.
+	input.cryOf = [](std::uint16_t species) -> rom::Result<std::optional<script::SoundLength>> {
+		if (species == 9)
+			return std::unexpected(rom::Error{"a bad wave"});
+		return script::SoundLength{script::cryPlayer, 38};
+	};
+	const auto cry = [](Builder &b) { b.op(playCry).u16(25).u16(0).op(waitCry); };
+	PT_CHECK(after(cry, input) == 15);
+	PT_CHECK(after([](Builder &b) { b.op(waitCry); }, input) == 3);
+	PT_CHECK(!after([](Builder &b) { b.op(playCry).u16(9).u16(0); }, input));
+	PT_CHECK(!after([](Builder &b) { b.op(waitCry); }, script::Input{}));
+	PT_CHECK(after([](Builder &b) { b.op(playCry).u16(25).u16(0); }, script::Input{}) == 0);
 	// Errors: no lengths given, a sequence that cannot be read, a player past the last, a jingle that does not exist.
 	PT_CHECK(!after(playWait(1, 1), script::Input{}));
 	PT_CHECK(after([](Builder &b) { b.op(playSound).u16(1); }, script::Input{}) == 0);

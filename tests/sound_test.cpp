@@ -214,7 +214,8 @@ void playersRom() {
 	PT_CHECK(sequences.size() == 967 && banks.size() == 521 && waveArchives.size() == 521);
 	std::printf("sound_test: player's ROM: %zu sequences, %zu banks, %zu wave archives; %zu refused\n",
 				sequences.size(), banks.size(), waveArchives.size(), refused);
-	std::printf("sound_test: lengths: %zu sequences end, %zu never end, %zu only known as they play\n", ending, endless,
+	std::printf("sound_test: lengths: %zu sequences end, %zu never end, %zu are not timed alone (a value known only as "
+				"they play, or a note held until its wave ends)\n", ending, endless,
 				unmeasured);
 }
 
@@ -242,6 +243,22 @@ void measuresLength() {
 	PT_CHECK(updates({0xE1, 240, 0, 0xC7, 0, 60, 100, 50, 0x80, 5, 0xFF}) == 6);
 	// A call and its return.
 	PT_CHECK(updates({0xE1, 240, 0, 0x95, 8, 0, 0, 0xFF, 0x80, 3, 0xFD}) == 4);
+	// A note of length 0 holds its track until its wave ends: 10 updates' cycles from the note's update, at tempo 240
+	// the end at the first tick in or after update 11; a wave that loops never ends; with no waves, an error.
+	const auto held = [](std::optional<std::uint64_t> cycles, bool waves = true) -> std::int64_t {
+		snd::NoteCycles timing;
+		if (waves)
+			timing = [cycles](std::uint16_t program, std::uint8_t key) -> rom::Result<std::optional<std::uint64_t>> {
+				PT_CHECK(program == 3 && key == 62);
+				return cycles;
+			};
+		auto n = snd::updatesToEnd(snd::Sequence{{0xE1, 240, 0, 0x81, 3, 0xC3, 2, 60, 100, 0, 0xFF}}, timing);
+		return !n ? -2 : *n ? std::int64_t{**n} : -1;
+	};
+	PT_CHECK(held(10ull * snd::updateCycles) == 11);
+	PT_CHECK(held(10ull * snd::updateCycles + 1) == 12);
+	PT_CHECK(held(std::nullopt) == -1);
+	PT_CHECK(held(0, false) == -2);
 	// A loop, one with no wait in it, and a tempo of 0, never end.
 	PT_CHECK(updates({0x80, 5, 0x94, 0, 0, 0}) == -1);
 	PT_CHECK(updates({0x94, 0, 0, 0}) == -1);

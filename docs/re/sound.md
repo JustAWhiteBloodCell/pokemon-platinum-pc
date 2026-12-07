@@ -156,6 +156,16 @@ game counts each player's sequences at 0x021CB3AC + 0x24 × player (a halfword, 
 and falls to 0 at the first even frame at or after the bit clears, in every run above). The scripts' sounds (73) are on
 players 3, 4 and 5; the jingles of 78 on player 2; the page sound of the message box (1500) on player 4.
 
+**Cries** (`confirmed` within a frame by `tools/harness/script_sound.py`, 2026-12-07; the explainer's reading of the
+cry routine at 0x02005844 named the sequence and bank, `likely`): a cry is sequence 2 on player 0, played with the bank
+of the species' number (0, or a number over 0x1EF, gives bank 1), and bank n draws from wave archive n. Its note has a
+length of 0 in note-wait mode, so the track waits until the wave has played once: 2 × timer × samples cycles, the
+note's key being the wave's own. For 14 species (1-493, 49 to 309 updates) the frame the cry's bit clears is within a
+frame of ceil((U × 174,592 + K) / 560,190) for one K (about 992,000), U the updates the engine counts, while the tick
+count at the end matches within one tick. 11 of 14 fit exactly; 54 and 384 end a frame sooner and 493 a frame later
+than the formula says, which is not explained (O54). Chatot's recorded cry and the forms' cries (the
+routine's other paths) are not read.
+
 **What decides nothing:** 764 of the 967 sequences end; 201 never end (a track takes the same jump twice with the same
 calls, so it repeats for ever); 2 hold a random or variable value, and their length is only known as they play.
 
@@ -164,7 +174,8 @@ calls, so it repeats for ever); 2 hold a random or variable value, and their len
 - `src/formats/sound.*` reads the archive and its records, sequences, banks and wave archives, with bounds checks on
   every read, and decodes waves to 16-bit samples. `updatesToEnd` walks a sequence's tracks as the clock above runs
   them and gives the updates until it ends, none for a sequence that never ends, or an error naming a command whose
-  timing is not known. `pt_listen --updates` prints it with the sequence's player.
+  timing is not known. Given `waveCycles` for a bank, a note of length 0 holds its track until the wave ends (Cries
+  above). `pt_listen --updates` prints it with the sequence's player, and `--cry SPECIES` plays a cry.
 - `src/audio` holds a sequence player (`audio::Player`). It renders a sequence to 16-bit stereo samples at
   32,768 Hz offline, with no device or clock: the same song, seed and calls give the same samples, whatever the buffer
   sizes. It runs 16 tracks over 16 channels: notes, rests, programs, opening tracks, jumps, calls (3 deep), tempo,

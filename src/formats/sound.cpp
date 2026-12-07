@@ -200,9 +200,15 @@ struct Walker {
 	std::uint32_t pc = 0, wait = 0;
 	std::vector<std::uint32_t> calls;
 	bool noteWait = true;
+	std::uint16_t program = 0;
+	std::int8_t transpose = 0;
+	// The cycle its channel's wave ends, while a note of length 0 holds it (kForever for a wave that loops).
+	std::optional<std::uint64_t> heldUntil;
 	// Each jump taken, as its target, then the calls it was taken in: a track that takes one twice repeats for ever.
 	std::set<std::vector<std::uint32_t>> jumps;
 };
+
+constexpr std::uint64_t kForever = ~std::uint64_t{0};
 
 // A safety bound on a walk, past any sequence that ends: over two hours at the slowest tempo the ROM uses.
 constexpr std::uint64_t kMostTicks = 1u << 20;
@@ -211,10 +217,10 @@ constexpr std::size_t kCommandsPerTick = 4096;
 // Runs one track's commands for a tick until it waits or ends; true when it is found to loop. Only what decides
 // timing is kept.
 Result<bool> walkTrack(const std::vector<std::uint8_t> &e, std::array<Walker, 16> &tracks, std::size_t t,
-					   std::uint16_t &tempo) {
+					   std::uint16_t &tempo, std::uint64_t now, const NoteCycles &noteCycles) {
 	Walker &w = tracks[t];
 	for (std::size_t n = 0; n < kCommandsPerTick; ++n) {
-		if (!w.active || w.wait > 0) {
+		if (!w.active || w.wait > 0 || w.heldUntil) {
 			return false;
 		}
 		std::uint32_t pc = w.pc;
@@ -255,14 +261,27 @@ Result<bool> walkTrack(const std::vector<std::uint8_t> &e, std::array<Walker, 16
 			if (w.noteWait) {
 				w.wait = length;
 			}
+			if (w.noteWait && length == 0 && !bad) {
+				if (!noteCycles) {
+					return fail("sequence: a note held until its wave ends, and no waves to time it");
+				}
+				const auto key = static_cast<std::uint8_t>(std::clamp(static_cast<int>(cmd) + w.transpose, 0, 127));
+				auto cycles = noteCycles(w.program, key);
+				if (!cycles) {
+					return std::unexpected(cycles.error());
+				}
+				w.heldUntil = *cycles ? now + **cycles : kForever;
+			}
 		} else if (cmd == 0x80) {
 			w.wait = varlen();
 		} else if (cmd == 0x81) {
-			(void)varlen();
+			w.program = static_cast<std::uint16_t>(varlen());
+		} else if (cmd == 0xC3) {
+			w.transpose = static_cast<std::int8_t>(u8());
 		} else if (cmd == 0x93) {
 			const std::size_t which = u8() % tracks.size();
 			const std::uint32_t at = fixed(3);
-			tracks[which] = Walker{true, at, 0, {}, true, {}};
+			tracks[which] = Walker{true, at, 0, {}, true, 0, 0, {}, {}};
 		} else if (cmd == 0x94) {
 			pc = fixed(3);
 			std::vector<std::uint32_t> taken{pc};
@@ -307,7 +326,7 @@ Result<bool> walkTrack(const std::vector<std::uint8_t> &e, std::array<Walker, 16
 
 }  // namespace
 
-Result<std::optional<std::uint32_t>> updatesToEnd(const Sequence &sequence) {
+Result<std::optional<std::uint32_t>> updatesToEnd(const Sequence &sequence, const NoteCycles &noteCycles) {
 	std::array<Walker, 16> tracks{};
 	tracks[0].active = true;
 	std::uint16_t tempo = 120;
@@ -316,12 +335,22 @@ Result<std::optional<std::uint32_t>> updatesToEnd(const Sequence &sequence) {
 	for (std::uint64_t ticks = 0; ticks < kMostTicks;) {
 		++updates;
 		for (; counter >= 240; counter -= 240, ++ticks) {
+			const std::uint64_t now = std::uint64_t{updates} * updateCycles;
 			for (std::size_t t = 0; t < tracks.size(); ++t) {
 				Walker &w = tracks[t];
+				if (w.active && w.heldUntil) {
+					if (*w.heldUntil == kForever) {
+						return std::nullopt;
+					}
+					if (now < *w.heldUntil) {
+						continue;
+					}
+					w.heldUntil.reset();
+				}
 				if (w.active && w.wait > 0 && --w.wait > 0) {
 					continue;
 				}
-				auto loops = walkTrack(sequence.events, tracks, t, tempo);
+				auto loops = walkTrack(sequence.events, tracks, t, tempo, now, noteCycles);
 				if (!loops) {
 					return std::unexpected(loops.error());
 				}
@@ -339,6 +368,49 @@ Result<std::optional<std::uint32_t>> updatesToEnd(const Sequence &sequence) {
 		counter += tempo;
 	}
 	return std::nullopt;
+}
+
+std::size_t cryBank(std::uint16_t species) { return species == 0 || species > 0x1EF ? 1 : species; }
+
+NoteCycles waveCycles(const Archive &archive, std::size_t bank) {
+	return [&archive, bank](std::uint16_t program, std::uint8_t key) -> Result<std::optional<std::uint64_t>> {
+		const auto &banks = archive.banks();
+		if (bank >= banks.size() || !banks[bank]) {
+			return fail(std::format("bank {} is not in the archive", bank));
+		}
+		auto file = archive.file(banks[bank]->file);
+		auto read = file ? readBank(*file) : std::unexpected(file.error());
+		if (!read) {
+			return std::unexpected(read.error());
+		}
+		const Sound *sound = program < read->instruments.size() ? read->instruments[program].soundFor(key) : nullptr;
+		if (sound == nullptr || sound->kind != SoundKind::Wave) {
+			return fail(std::format("bank {}: program {} key {} plays no wave", bank, program, key));
+		}
+		if (sound->baseKey != key) {
+			return fail(std::format("bank {}: program {} plays key {} off its base key {}", bank, program, key,
+									sound->baseKey));
+		}
+		const std::uint16_t slot = banks[bank]->waveArchives[sound->slot];
+		const auto &archives = archive.waveArchives();
+		if (slot >= archives.size() || !archives[slot]) {
+			return fail(std::format("bank {}: wave archive {} is not in the archive", bank, slot));
+		}
+		auto waves = archive.file(*archives[slot]);
+		auto decoded = waves ? readWaveArchive(*waves) : std::unexpected(waves.error());
+		if (!decoded) {
+			return std::unexpected(decoded.error());
+		}
+		if (sound->wave >= decoded->size()) {
+			return fail(std::format("wave archive {} has no wave {}", slot, sound->wave));
+		}
+		const Wave &w = (*decoded)[sound->wave];
+		if (w.loops) {
+			return std::optional<std::uint64_t>{};
+		}
+		// Each sample lasts `timer` ticks of the half-speed clock: twice as many cycles.
+		return std::optional<std::uint64_t>{2ull * w.timer * w.samples.size()};
+	};
 }
 
 Result<Bank> readBank(Bytes file) {

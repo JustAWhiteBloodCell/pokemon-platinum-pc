@@ -53,6 +53,7 @@ inline constexpr std::uint16_t setNumber = 40;
 inline constexpr std::uint16_t copy = 41;
 inline constexpr std::uint16_t setValue = 42;
 inline constexpr std::uint16_t waitSound = 75;
+inline constexpr std::uint16_t waitCry = 77;
 inline constexpr std::uint16_t playJingle = 78;
 inline constexpr std::uint16_t waitJingle = 79;
 }  // namespace id
@@ -812,7 +813,32 @@ Commands Commands::engine() {
 			return std::unexpected(species ? unused.error() : species.error());
 		}
 		m.state().cries.push_back(*species);
+		if (!m.input().cryOf) {
+			return Flow::Continue;
+		}
+		auto length = m.input().cryOf(*species);
+		if (!length) {
+			return fail(length.error().message);
+		}
+		if (*length) {
+			if (auto started = startSound(m.state(), **length); !started) {
+				return std::unexpected(started.error());
+			}
+		}
 		return Flow::Continue;
+	});
+	// 77 waits for the cries' player as 75 does for a sound's (game-scripts.md, Command 77).
+	c.set(id::waitCry, [](Machine &m) -> Result<Flow> {
+		if (!m.input().cryOf) {
+			return fail("77 needs the cries' lengths, and none are given");
+		}
+		if (m.state().playing[cryPlayer] == 0) {
+			m.context().wait = quietSoundFrames - 1;
+			return Flow::Yield;
+		}
+		m.context().until = Until::Sound;
+		m.context().answer = cryPlayer;
+		return Flow::Yield;
 	});
 
 	// A variable against a plain number (the second operand is not looked up), and a variable against a variable.

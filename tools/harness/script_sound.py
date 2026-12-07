@@ -7,6 +7,10 @@ active sequence bits in the sound work ([0x021CEB80] + 4) and the frame the scri
 - 75 goes on 2 frames after the player's count drops; 79 goes on 32 frames after player 2's count drops;
 - a sound that never ends holds 75 for the whole run;
 - on a quiet player, 75 goes on 3 frames after it, and so does 79 with no 78 before it (counted from 73's frame);
+- for a spread of species, a cry (76 S, 77, then a cry of 25 as the marker): the cry's bit clears within one frame
+  of ceil((U x 174,592 + K) / 560,190) for one K, U the updates `pt_listen --sequence 2 --cry S --updates` gives (the
+  note holds its track until the species' wave ends); 77 goes on 2 frames after player 0's count drops, and 3 frames
+  after itself with no cry playing;
 - the field's music (the sequence already playing, its ticks at [0x021CEB80] + 0x40 + 0x24 x slot) counts no tick from
   78 until 79 lets the script go, then counts on from where it stopped.
 Needs build/check-sdk/pt_listen (tools/check.py builds it). About 6 min. usage: run.sh script_sound.py ROM
@@ -30,21 +34,24 @@ UPDATE, FRAME = 174592, 560190
 EFFECTS = [1493, 1500, 1501, 1510, 1515, 1520, 1527, 1530, 1539, 1545, 1550, 1557, 1560, 1568, 1575, 1584, 1590,
            1600, 1606, 1615, 1622, 1630, 1634, 1480, 1483, 1528, 1605]
 JINGLES = [1155, 1158, 1166, 1167, 1221]
+SPECIES = [1, 4, 25, 39, 54, 94, 129, 143, 151, 252, 384, 441, 448, 493]
 ENDLESS = 1625
 
 
-def length(rom: str, n: int) -> tuple[int, int | None]:
-    """The engine's player and updates for sequence n (None: it never ends)."""
-    out = subprocess.run([str(LISTEN), "--rom", rom, "--sequence", str(n), "--updates"], capture_output=True,
+def length(rom: str, n: int, cry: int | None = None) -> tuple[int, int | None]:
+    """The engine's player and updates for sequence n, playing species `cry`'s cry if given (None: it never ends)."""
+    extra = ["--cry", str(cry)] if cry is not None else []
+    out = subprocess.run([str(LISTEN), "--rom", rom, "--sequence", str(n), "--updates", *extra], capture_output=True,
                          text=True, env={**os.environ, "ASAN_OPTIONS": "detect_leaks=0"}, check=True).stdout
     m = re.search(r"player (\d+), (?:(\d+) updates|never ends)", out)
     return int(m.group(1)), int(m.group(2)) if m.group(2) else None
 
 
-def played(nds: Nds, patch: bytes, player: int, frames: int, sound: int = 0) -> tuple[int | None, ...]:
-    """Talks to her with 73's sound set to `sound` and `patch` after it. Returns the frame the new sequence's bit clears,
-    the frame `player`'s count drops to 0 after it rose, the frame of the first cry or flag test after the patch, and
-    the frame of 73."""
+def played(nds: Nds, patch: bytes, player: int, frames: int, sound: int = 0,
+           skip: int = 0) -> tuple[int | None, ...]:
+    """Talks to her with 73's sound set to `sound` and `patch` after it. Returns the frame the new sequence's bit
+    clears, the frame `player`'s count drops to 0 after it rose, the frame of the first cry or flag test after the patch
+    (after `skip` of them), and the frame of 73."""
     nds.load(str(sc.HOUSE))
     sc.keys(nds, sc.TO_HER)
     frame, log, start = [0], [], []
@@ -76,15 +83,16 @@ def played(nds: Nds, patch: bytes, player: int, frames: int, sound: int = 0) -> 
         rose = rose or count > 0
         if rose and dropped is None and count == 0:
             dropped = f
-        if log:
+        if len(log) > skip:
             break
     for a in hooks:
         nds.hook("exec", a, None)
-    return cleared, dropped, log[0] if log else None, start[0] if start else None
+    return cleared, dropped, log[skip] if len(log) > skip else None, start[0] if start else None
 
 
 def music(nds: Nds, jingle: int, frames: int) -> list[int]:
-    """78 `jingle`, 79 and a cry after her 73: the field music's tick count on each frame until 4 frames after the cry."""
+    """78 `jingle`, 79 and a cry after her 73: the field music's tick count on each frame until 4 frames after
+    the cry."""
     nds.load(str(sc.HOUSE))
     sc.keys(nds, sc.TO_HER)
     frame, cried, ticks = [0], [], []
@@ -151,6 +159,20 @@ def main() -> int:
     _, _, jingle_went, jingle_start = played(nds, words(79, 76, 25, 0, 2), 2, 120)
     got = [None if None in (a, b) else a - b for a, b in ((sound_went, sound_start), (jingle_went, jingle_start))]
     check("on a quiet player 75 and 79 go on 3 frames after them", got == [3, 3], got)
+    cries = []
+    for s in SPECIES:
+        _, updates = length(rom, 2, s)
+        cries.append((s, updates, *played(nds, words(76, s, 0, 77, 76, 25, 0, 2), 0, updates // 3 + 40, skip=1)))
+    for r in cries:
+        print("    ", r, flush=True)
+    fits = [k for k in range(0, 2 * FRAME, 1000)
+            if all(c is not None and abs(math.ceil((u * UPDATE + k) / FRAME) - c) <= 1 for _, u, c, _, _, _ in cries)]
+    check("each cry ends within a frame of where the engine's updates put it, for one K", bool(fits),
+          f"K {fits[0]}-{fits[-1]}" if fits else [r[:3] for r in cries])
+    gaps = sorted({None if d is None or g is None else g - d for _, _, _, d, g, _ in cries})
+    _, _, went, start = played(nds, words(77, 76, 25, 0, 2), 0, 60)
+    check("77 goes on 2 frames after player 0's count drops, 3 after itself with no cry",
+          gaps == [2] and None not in (went, start) and went - start == 3, (gaps, went, start))
     ticks, cried = music(nds, 1155, 200)
     held = cried is not None and len(set(ticks[2:cried + 1])) == 1
     check("78 pauses the field music until 79 lets go, and it goes on from there",

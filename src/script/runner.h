@@ -64,6 +64,8 @@ struct Input {
 	std::optional<std::uint16_t> zone = {};
 	// The sounds' lengths, asked by 73, 75 and 78; empty where no sound archive is, and 75 and 78 then fail.
 	SoundOf soundOf = {};
+	// The length of a species' cry, by species, asked by 76; empty where no sound archive is, and 77 then fails.
+	SoundOf cryOf = {};
 };
 
 // What a command leaves its script to do next.

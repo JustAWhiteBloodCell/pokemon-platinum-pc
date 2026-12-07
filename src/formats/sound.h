@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <functional>
 #include <cstdint>
 #include <optional>
 #include <vector>
@@ -93,9 +94,21 @@ struct Wave {
 // (docs/re/sound.md, Length).
 inline constexpr std::uint32_t updateCycles = 174592, frameCycles = 560190;
 
+// How long the wave a note plays lasts, in cycles, for a note of length 0 that holds its track until its channel ends;
+// none for a wave that loops.
+using NoteCycles = std::function<Result<std::optional<std::uint64_t>>(std::uint16_t program, std::uint8_t key)>;
+
 // How many sequencer updates a sequence plays, from its start to the tick its last track ends; none when a track never
-// ends. An error names a command whose timing is not known, or a value only known as it plays (random, variables).
-[[nodiscard]] Result<std::optional<std::uint32_t>> updatesToEnd(const Sequence &sequence);
+// ends. An error names a command whose timing is not known, a value only known as it plays (random, variables), or a
+// note of length 0 with no `noteCycles` to time it.
+[[nodiscard]] Result<std::optional<std::uint32_t>> updatesToEnd(const Sequence &sequence, const NoteCycles &noteCycles = {});
+
+// The cycles each note of bank `bank`'s instruments plays its wave, read from the archive, which must outlive it.
+[[nodiscard]] NoteCycles waveCycles(const Archive &archive, std::size_t bank);
+
+// The bank, and wave archive, of a species' cry (docs/re/sound.md, Cries); its sequence is `crySequence`.
+inline constexpr std::size_t crySequence = 2;
+[[nodiscard]] std::size_t cryBank(std::uint16_t species);
 [[nodiscard]] Result<Bank> readBank(Bytes file);
 [[nodiscard]] Result<std::vector<Wave>> readWaveArchive(Bytes file);
 

@@ -215,19 +215,18 @@ pointer, `likely`, not run).
 `tests/gamescript_test.cpp` builds files in the test. With `PT_ROM` set, it also walks every command file of the ROM.
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
-Variables and flags, and 20, 21, 44, 49, 52, 75, 76, 78, 79, 94, 95, 96, 97, 104, 205, 206, 51, 54, 56, 3, 53, 57, 58, 59, 62, 105, 188, 189, 203, 204,
+Variables and flags, and 20, 21, 44, 49, 52, 75, 76, 77, 78, 79, 94, 95, 96, 97, 104, 205, 206, 51, 54, 56, 3, 53, 57, 58, 59, 62, 105, 188, 189, 203, 204,
 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 334, 347, 410, 513, 523, 571, 672 and 685. Run from a fresh state
 for up to 64 frames, with each movement counted done at once, each sound, fade, count down (3) and healing machine (571) over at once, each battle won at once, A pressed each step (so YES
-at every 62), no Pokémon in the party, no badge and zone 0, of the 4,079 entries of the ROM's command files 1,994 end,
-1,681 stop at a command with no meaning yet (206 different commands), 1 at a 56 with no board, 394 at a
+at every 62), no Pokémon in the party, no badge and zone 0, of the 4,079 entries of the ROM's command files 2,047 end,
+1,625 stop at a command with no meaning yet (206 different commands), 1 at a 56 with no board, 394 at a
 230 whose trainer has no line of that kind (the pass starts the trainers' shared routine with every trainer's number;
-trainers without such a line have scripts of their own, `guess`), 6 at movement actions 74, 71 and 70, 1 at a 94 on object 0xF2, 1 at a 233 whose number names a trainer
+trainers without such a line have scripts of their own, `guess`), 9 at movement actions 74, 71, 70 and 67, 1 at a 94 on object 0xF2, 1 at a 233 whose number names a trainer
 past the archive (event number 3927), and 1 still runs. The commands that stop the most entries:
 
 | Command | Entries stopped |
 |---|---|
 | 125 | 648 |
-| 77 | 64 |
 | 126 | 34 |
 | 568 | 33 |
 | 813 | 29 |
@@ -237,7 +236,7 @@ past the archive (event number 3927), and 1 still runs. The commands that stop t
 | 328 | 22 |
 | 65, 812 | 21 |
 
-Most of the entries 75 held now stop at 125, a test of the bag.
+Most of the entries 75 and 77 held now stop at 125, a test of the bag.
 
 `script_test` prints the full list.
 
@@ -456,6 +455,11 @@ named the routines and addresses, sound.md, Length). The waits are on a sound **
   goes on from where it stopped, not from the start.
 - 79 (no operands) waits as 75 does on player 2, then the countdown on every other frame: for 5 jingles the script
   goes on 32 frames after player 2's count drops. With no 78 before it, it goes on 3 frames after the 79.
+
+**Commands 76 and 77** (`confirmed` by `tools/harness/script_sound.py`, from the mother's script as for 75: 76 S,
+77, then a cry of 25 as the marker, for 14 species from 1 to 493). 76 plays the cry on player 0; 77 (no operands) waits
+as 75 does on player 0: the script goes on 2 frames after the frame its count drops to 0, and 3 frames after the 77
+when no cry plays. How long a cry plays is in sound.md, Cries.
 
 **Command 3** (`confirmed` by `script_commands.py`: 3 counting a saved variable down, then a cry, after the mother's
 73): a u16 count (a value) and a variable. The variable gets the count; then it is lowered by 1 on every other frame

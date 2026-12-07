@@ -1,13 +1,14 @@
 // Plays one sequence of the player's sound archive with the offline player (docs/re/sound.md): renders it, then writes
 // a WAV file or plays it on the default audio device.
 //
-// usage: pt_listen [--rom ROM] --sequence N [--seconds S] [--seed N] [--wav OUT.wav] [--play] [--updates]
+// usage: pt_listen [--rom ROM] --sequence N [--seconds S] [--seed N] [--wav OUT.wav] [--play] [--updates] [--cry SPECIES]
 //   --sequence  the sequence's record number in the archive
 //   --seconds   how much to render (10 by default); rendering stops early when the song ends
 //   --seed      the seed of the player's random commands (0 by default)
 //   --wav       writes the samples as a 16-bit stereo WAV file
 //   --play      plays them (the default when --wav is not given)
 //   --updates   prints how many sequencer updates the sequence plays before it ends, and nothing else
+//   --cry       with --updates: the species whose cry the sequence plays, its bank and waves
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -63,6 +64,7 @@ int main(int argc, char **argv) {
 	std::uint32_t seed = 0;
 	std::string wavPath;
 	bool playIt = false, updates = false;
+	long cry = -1;
 	for (int i = 1; i < argc; ++i) {
 		const std::string_view arg = argv[i];
 		if (arg == "--play") {
@@ -85,6 +87,8 @@ int main(int argc, char **argv) {
 			seconds = std::strtod(value, nullptr);
 		} else if (arg == "--seed") {
 			seed = static_cast<std::uint32_t>(std::strtoul(value, nullptr, 10));
+		} else if (arg == "--cry") {
+			cry = std::strtol(value, nullptr, 10);
 		} else if (arg == "--wav") {
 			wavPath = value;
 		} else {
@@ -114,7 +118,10 @@ int main(int argc, char **argv) {
 		}
 		auto file = archive->file(infos[static_cast<std::size_t>(sequence)]->file);
 		auto read = file ? formats::sound::readSequence(*file) : std::unexpected(file.error());
-		auto n = read ? formats::sound::updatesToEnd(*read) : std::unexpected(read.error());
+		const auto waves = cry >= 0 ? formats::sound::waveCycles(
+										  *archive, formats::sound::cryBank(static_cast<std::uint16_t>(cry)))
+									: formats::sound::NoteCycles{};
+		auto n = read ? formats::sound::updatesToEnd(*read, waves) : std::unexpected(read.error());
 		if (!n) {
 			return fail("sequence " + std::to_string(sequence) + ": " + n.error().message);
 		}
