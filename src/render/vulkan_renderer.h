@@ -1,5 +1,6 @@
 #pragma once
 
+#include <deque>
 #include <functional>
 #include <optional>
 
@@ -22,8 +23,10 @@ struct VulkanTexture final : TextureData {
 
 class VulkanRenderer final : public Backend {
 public:
-	// So many pictures can be under way at a time. At 10x, several steps are drawn for each one shown.
-	static constexpr std::size_t kFrames = 3;
+	// So many draws can be under way at a time: more than one picture's at 10x (10 steps drawn for each one shown), so
+	// that a draw rarely waits for the device, only endPicture for the picture before. Through a virtual GPU (Venus)
+	// 3 held Vulkan to 11x, each draw waiting on one three back; 12 gives 42x (play.md, R1).
+	static constexpr std::size_t kFrames = 12;
 
 	~VulkanRenderer() override { device_->settle(); }
 	[[nodiscard]] static std::expected<std::unique_ptr<VulkanRenderer>, Error> make(const VulkanDevice &device,
@@ -47,6 +50,13 @@ private:
 	void record(VkCommandBuffer commands, const Scene &scene, VkBuffer vertices, VkBuffer indices);
 	// Records with the function, submits, and waits for the device.
 	[[nodiscard]] std::expected<void, Error> run(const std::function<void(VkCommandBuffer)> &recorder);
+	// Room for `size` bytes in the staging ring, waiting only for copies that still read that room; its offset.
+	[[nodiscard]] std::expected<VkDeviceSize, Error> stage(VkDeviceSize size);
+	// Records with the function and submits, not waiting: a texture's copy from the staging ring.
+	[[nodiscard]] std::expected<void, Error> submitCopy(const std::function<void(VkCommandBuffer)> &recorder,
+														VkDeviceSize begin, VkDeviceSize end);
+	// Lets go of the copies the device is done with.
+	[[nodiscard]] std::expected<void, Error> retireCopies();
 
 	const VulkanDevice *device_;
 	Settings settings_;
@@ -72,6 +82,19 @@ private:
 	PoolHandle framePool_;
 	PoolHandle pool_;  // for run
 	FenceHandle fence_;
+	// Textures are copied from one staging ring, each copy submitted without a wait: through a virtual GPU (Venus)
+	// a host buffer costs some 140 ms to make and a wait for the device some 90 ms (play.md, R1).
+	static constexpr VkDeviceSize kStaging = VkDeviceSize{16} << 20;
+	struct Copy {
+		VkCommandBuffer commands = VK_NULL_HANDLE;
+		FenceHandle done;
+		VkDeviceSize begin = 0, end = 0;  // of the ring, read by the copy
+	};
+	std::optional<Buffer> staging_;
+	VkDeviceSize head_ = 0;
+	std::deque<Copy> copies_;  // oldest first
+	std::vector<FenceHandle> spareFences_;
+	PoolHandle copyPool_;
 	std::unique_ptr<TextureData> white_;
 };
 

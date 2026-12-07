@@ -204,6 +204,17 @@ Vulkan on llvmpipe draws on the processor, inside its draw calls, so ending a pi
 before). In `tools/check.py`, beside the build and tests, the same runs gave 28.5x and 10.6x: llvmpipe is the one near
 the floor on this VM, and it has no graphics card to measure; Vulkan on a real one is O33's.
 
+**Vulkan through Venus.** Once the VM's Vulkan reached its GPU (Virtio-GPU Venus, 2026-12-06), the bench made 10
+steps in 72 s: 7.1 s a step in the scene, all of it the first call making the zone's 316 textures. Each texture made
+its own host buffer to copy from, about 140 ms through Venus, and waited for its copy, about 90 ms (the image itself,
+1.8 ms). Textures are now copied from one 16 MB staging ring made with the renderer, each copy submitted without a
+wait; the ring waits only when it comes round to a copy still under way, and a texture larger than it gets a buffer
+of its own as before. That gave 676 and 683 steps/s (11.3x, 11.4x), 1.40 ms a step in the draw calls, which were
+waiting on the device, not copying (with the vertex copy left out they were no faster): with 3 frames each draw waits
+for the one three back. Vulkan now keeps 12 draws under way, more than a picture's 10 at 10x, so only `endPicture`
+waits, for the picture before (6 frames gave 29x). Zone 3, 3 seconds, scale 1, two runs through `tools/bench.py`:
+Vulkan (Venus) 2,174 and 2,456 steps/s (36.3x, 41.1x), 0.41-0.46 ms a step; OpenGL (virgl) 28.6x and 27.8x.
+
 Measured 2026-12-06 on the machine `docs/harness.md` names (Intel Iris Pro Graphics 580), 10 seconds, Lua 5.4, before loading ahead (the longest scene load was then a stall of the step):
 
 | From zone | Up to triangles | Scene loads (longest) | Scale | Vulkan | OpenGL |

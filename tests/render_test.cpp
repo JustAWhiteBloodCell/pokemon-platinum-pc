@@ -176,6 +176,35 @@ void testBasics(const render::Device &device, const render::Settings &settings, 
 		check(p && pixel(*p, width / 2, height / 2) == kRed, name + ": a transparent texel hides nothing");
 	}
 
+	// More texture bytes than Vulkan's staging ring holds (16 MB), and one texture larger than it: each texture keeps
+	// its own texels while the ring is reused under them.
+	{
+		const std::array<Color, 6> colors{kRed, kGreen, kBlue, kWhite, kBlack, Color{255, 255, 0, 255}};
+		std::vector<render::Texture> made;
+		for (std::size_t i = 0; i <= colors.size(); ++i) {
+			const std::uint32_t side = i < colors.size() ? 1024 : 2100;  // 4 MB each, then 17 MB
+			const Color c = colors[i % colors.size()];
+			Picture solid{{side, side}, std::vector<std::uint8_t>(std::size_t{side} * side * 4)};
+			for (std::size_t k = 0; k < solid.rgba.size(); k += 4) {
+				std::ranges::copy(c, solid.rgba.begin() + static_cast<std::ptrdiff_t>(k));
+			}
+			auto texture = renderer->makeTexture(solid, {});
+			check(texture.has_value(), name + ": a large texture");
+			if (texture) {
+				made.push_back(std::move(*texture));
+			}
+		}
+		bool kept = made.size() == colors.size() + 1;
+		for (std::size_t i = 0; kept && i < made.size(); ++i) {
+			vertices.clear();
+			indices.clear();
+			quad(vertices, indices, -1, -1, 1, 1, 0.5f, kWhite, {1, 1});
+			p = draw(*renderer, vertices, indices, {.texture = &made[i]});
+			kept = p && pixel(*p, width / 2, height / 2) == colors[i % colors.size()];
+		}
+		check(kept, name + ": textures past the staging ring keep their texels");
+	}
+
 	// The scene's screens: with one, only the main; with both, the other below it.
 	vertices.clear();
 	indices.clear();
