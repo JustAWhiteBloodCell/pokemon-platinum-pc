@@ -283,8 +283,12 @@ the second mover and both movers, in both battles (a scratch script, not kept). 
 draws decide is not known; they are drawn and nothing seen depends on them.
 
 **Critical-hit draws.** The wild battle makes one for every damaging move; the first trainer battle never does, on any
-turn, either side (in 106 recorded turns). What decides it is not known (open-items.md, O38): the engine takes it as a
-property of the battle.
+turn, either side (in 106 recorded turns). Bit 0 of the word at battle +0x240C (0x022C1DE0 - 0x2448 + 0x240C) decides
+it: 1 in `battle-jit.dst`, 0 in `wild-jit.dst`; cleared before a turn of the trainer battle, both moves drew for a
+critical hit; set in the wild battle, neither did; left alone, each battle as before (`confirmed`, one turn each way,
+where to look from the explainer). The battle-type word at +0x2C is 1 in the trainer battle and 0 in the wild one. What
+sets the +0x240C bit when a battle starts is not known (open-items.md, O38): the engine takes it as a property of the
+battle.
 
 ## The engine's turn
 

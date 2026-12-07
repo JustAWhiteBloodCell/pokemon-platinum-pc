@@ -41,8 +41,8 @@ struct BattleState {
 	std::array<Battler, 2> battlers{};  // 0 the player's, 1 the enemy's
 	Lcg rng{};                          // the battle's own generator (0x022C1DE0 in the game)
 	std::uint32_t aiFlags = 0;          // the trainer's (trainers.md); 0 for a wild battle
-	// Whether a damaging move draws for a critical hit. The first trainer battle never made that draw, the wild
-	// battle always did; what decides it is not known (open-items.md, O38).
+	// Whether a damaging move draws for a critical hit: bit 0 of the game's battle word +0x240C, clear. Set in the
+	// first trainer battle, clear in the wild one; what sets it at a battle's start is not known (open-items.md, O38).
 	bool criticals = true;
 	std::uint32_t turns = 0;
 	bool over = false;  // a battler fainted; what the game draws after a faint is not known, so nothing more is played
