@@ -48,6 +48,7 @@ enum class Until : std::uint8_t {
 	Jingle = 14,  // the jingle's player to be quiet (command 79)
 	Resume = 15,  // its frame count, then the field music goes on (command 79)
 	Menu = 16,  // the player to answer the choice menu (command 67)
+	Shop = 17,  // the shop 328 opened to close
 };
 
 // A signboard (commands 54-57; game-scripts.md, Signboards): its style and picture, and the request posted to it.
@@ -63,6 +64,9 @@ inline constexpr std::uint8_t boardFrames = 6;
 
 // A screen fade (command 188; game-scripts.md, Command 188): both screens to the colour or back from it, in `steps`
 // equal steps of 2 × `stepFrames` frames. It stays after it is over: the screen keeps the colour after a fade out.
+// The shop lists 328 can open: item lists of the ARM9's table at 0x02100B1C (game-scripts.md, Command 328).
+inline constexpr std::uint16_t shopLists = 20;
+
 // An option of the choice menu (command 66): an entry of the menu's bank, and the value an A on it gives.
 struct MenuOption {
 	std::uint8_t entry = 0, value = 0;
@@ -261,6 +265,8 @@ struct ScriptState {
 	// Asked by 58 and 59: the player turns to face this way (0 up, 1 down, 2 left, 3 right); the field makes it and
 	// clears this.
 	std::optional<std::uint8_t> turnPlayer;
+	// The shop list 328 opened (game-scripts.md, Command 328), until whoever runs the shop closes it and clears this.
+	std::optional<std::uint16_t> shop;
 	// The choice menu, from 64 or 65 until it is answered.
 	std::optional<Menu> menu;
 	// The YES/NO menu 62 shows, by its cursor (0 YES, 1 NO), until it is answered.

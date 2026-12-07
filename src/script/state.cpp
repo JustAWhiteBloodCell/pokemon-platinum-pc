@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 33;
+constexpr std::uint32_t kVersion = 34;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -219,6 +219,8 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.turnPlayer.value_or(0), 1);
 	put(out, s.choice ? 1 : 0, 1);
 	put(out, s.choice.value_or(0), 1);
+	put(out, s.shop ? 1 : 0, 1);
+	put(out, s.shop.value_or(0), 2);
 	put(out, s.menu ? 1 : 0, 1);
 	const Menu menu = s.menu.value_or(Menu{});
 	put(out, menu.x, 1);
@@ -317,7 +319,7 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		const auto until = r.get(1);
 		c.answer = static_cast<std::uint16_t>(r.get(2));
 		const auto depth = r.get(1);
-		if (compare > 2 || until > 16 || depth > callDepth ||
+		if (compare > 2 || until > 17 || depth > callDepth ||
 			(until == static_cast<std::uint8_t>(Until::Sound) && c.answer >= soundPlayers)) {
 			return fail("the script state has a comparison, a wait or a call stack out of range");
 		}
@@ -490,6 +492,13 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	}
 	if (asking == 1) {
 		s.choice = static_cast<std::uint8_t>(cursor);
+	}
+	const auto shopOn = r.get(1), shopList = r.get(2);
+	if (shopOn > 1 || (shopOn == 0 && shopList != 0) || shopList >= shopLists) {
+		return fail("the script state has a bad shop");
+	}
+	if (shopOn == 1) {
+		s.shop = static_cast<std::uint16_t>(shopList);
 	}
 	const auto menuOn = r.get(1);
 	Menu menu;

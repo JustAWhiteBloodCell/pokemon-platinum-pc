@@ -556,6 +556,11 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 		scripts.message.reset();
 	}
 	world_->follow(state, scripts);
+	if (scripts.shop) {
+		scriptError_ = "command 328: no shop screen yet (O65)";
+		scripts.shop.reset();
+		scripts.contexts.clear();
+	}
 	if (auto placed = world_->place(state, scripts); !placed) {
 		scriptError_ = "command 391: " + placed.error().message;
 		scripts.contexts.clear();
