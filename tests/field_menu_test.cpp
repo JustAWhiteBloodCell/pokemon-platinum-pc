@@ -514,41 +514,36 @@ void flyByMap(const rom::Image &image) {
 	if (!game || !menus) {
 		return;
 	}
-	const auto press = [&](input::Action a, const input::Actions &held = {}) {
+	// As pt_play runs the menus (apps::stepMenusInPlay), the game making what they hand on.
+	std::vector<std::string> errors;
+	const auto press = [&](std::optional<input::Action> a, const input::Actions &held = {}) {
 		input::Actions pressed;
-		pressed.set(static_cast<std::size_t>(a));
-		return menus->step(**game, pressed, held);
+		if (a) {
+			pressed.set(static_cast<std::size_t>(*a));
+		}
+		return apps::stepMenusInPlay(*menus, **game, pressed, held, errors);
 	};
-	const auto fly = [&] {
-		PT_CHECK(press(input::Action::Menu) && press(input::Action::Confirm) && press(input::Action::Confirm));
-		PT_CHECK(press(input::Action::Confirm));
-		const auto picked = menus->takeUse();
-		PT_CHECK(picked && picked->first == sim::PartyUse::Fly);
-		PT_CHECK((*game)->checkUse(sim::PartyUse::Fly) == sim::UseCheck::Allowed);
-		PT_CHECK(menus->flyFrom(**game, 0).has_value());
+	using input::Action;
+	const auto openMap = [&] {
+		PT_CHECK(press(Action::Menu) && press(Action::Confirm) && press(Action::Confirm) && press(Action::Confirm));
 	};
-	fly();
+	openMap();
 	PT_CHECK(menus->townMap() && menus->townMap()->x == 3 && menus->townMap()->z == 26 && !menus->party());
-	PT_CHECK(press(input::Action::Cancel) && !menus->townMap() && menus->party() == 0u);
-	PT_CHECK(press(input::Action::Cancel) && press(input::Action::Cancel));
+	PT_CHECK(press(Action::Cancel) && !menus->townMap() && menus->party() == 0u);
+	PT_CHECK(press(Action::Cancel) && press(Action::Cancel));
 	PT_CHECK(!menus->party() && !menus->menu());
-	fly();
+	openMap();
 	input::Actions down;
-	down.set(static_cast<std::size_t>(input::Action::Down));
-	PT_CHECK(menus->step(**game, {}, down));
+	down.set(static_cast<std::size_t>(Action::Down));
+	PT_CHECK(press(std::nullopt, down));
 	for (int f = 0; f < 10; ++f) {
-		PT_CHECK(menus->step(**game, {}, {}));
+		PT_CHECK(press(std::nullopt));
 	}
 	PT_CHECK(menus->townMap() && menus->townMap()->z == 27 && menus->townMap()->selected == 0u);
-	PT_CHECK(press(input::Action::Confirm) && !menus->townMap());
-	const auto flight = menus->takeFly();
-	PT_CHECK(flight && flight->second == (sim::Location{411, 116, 886, sim::Facing::Down}));
-	if (!flight) {
-		return;
-	}
-	PT_CHECK((*game)->use(sim::PartyUse::Fly, flight->first, flight->second).has_value());
+	PT_CHECK(press(Action::Confirm) && !menus->townMap() && !menus->takeFly());  // the use is made
+	PT_CHECK(errors.empty());
 	for (int frame = 1; frame < sim::flyFrames; ++frame) {
-		PT_CHECK((*game)->step({}).has_value());
+		PT_CHECK(!press(std::nullopt) && (*game)->step({}).has_value());
 	}
 	PT_CHECK((*game)->state().zone == 342);
 	PT_CHECK((*game)->step({}).has_value());

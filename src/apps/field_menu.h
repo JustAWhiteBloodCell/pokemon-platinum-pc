@@ -6,6 +6,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <string>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -265,5 +266,11 @@ private:
 	std::vector<std::shared_ptr<const render::Texture>> leaving_, gone_;
 	std::vector<PlayDrawing::Overlay> overlays_;
 };
+
+// One frame of the field's menus in play: the menus' step, then what they hand on made in the game: Save's script,
+// a field move after the game's check (Fly through the town map), and Fly's chosen town. Returns whether the menus
+// had the frame; what failed is in `errors`, the frame going on.
+bool stepMenusInPlay(FieldMenus &menus, Game &game, const input::Actions &pressed, const input::Actions &held,
+					 std::vector<std::string> &errors);
 
 }  // namespace pt::apps

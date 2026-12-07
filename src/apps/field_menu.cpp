@@ -903,4 +903,37 @@ void FieldMenus::forget() {
 	overlays_.clear();
 }
 
+bool stepMenusInPlay(FieldMenus &menus, Game &game, const input::Actions &pressed, const input::Actions &held,
+					 std::vector<std::string> &errors) {
+	if (!menus.step(game, pressed, held)) {
+		return false;
+	}
+	const auto failed = [&](const rom::Result<void> &r) {
+		if (!r) {
+			errors.push_back(r.error().message);
+		}
+	};
+	if (menus.takeSave()) {
+		failed(game.startScript(kSaveScript, 0));
+	}
+	if (const auto picked = menus.takeUse()) {
+		// The party menu's check, then the use on the frame of the A (field-movement.md, From the party menu).
+		auto check = game.checkUse(picked->first);
+		if (!check) {
+			errors.push_back(check.error().message);
+		} else if (*check == sim::UseCheck::Allowed && picked->first == sim::PartyUse::Fly) {
+			failed(menus.flyFrom(game, picked->second));
+		} else {
+			menus.answerUse(*check);
+			if (*check == sim::UseCheck::Allowed) {
+				failed(game.use(picked->first, picked->second));
+			}
+		}
+	}
+	if (const auto flight = menus.takeFly()) {
+		failed(game.use(sim::PartyUse::Fly, flight->first, flight->second));
+	}
+	return true;
+}
+
 }  // namespace pt::apps

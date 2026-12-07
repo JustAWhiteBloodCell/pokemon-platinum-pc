@@ -882,6 +882,7 @@ int main(int argc, char **argv) {
 	bool broken = false;  // the rules failed: the field waits until they are fixed
 	bool confirm = false;  // pressed, for the next step: a picture with no step keeps it
 	std::string scriptError;
+	std::vector<std::string> menuErrors;
 	using input::Action;
 	for (bool running = true; running;) {
 		for (const platform::Event &event : window->events()) {
@@ -976,38 +977,12 @@ int main(int argc, char **argv) {
 				battlePressed = {};
 				confirm = false;
 				shopStepped = true;
-			} else if (menus->step(**game, std::exchange(battlePressed, {}), controls->held())) {
+			} else if (apps::stepMenusInPlay(*menus, **game, std::exchange(battlePressed, {}), controls->held(), menuErrors)) {
 				// The field menu has the frame: the field waits.
 				confirm = false;
 				menuStepped = true;
-				if (menus->takeSave()) {
-					if (auto started = (*game)->startScript(apps::kSaveScript, 0); !started) {
-						std::fprintf(stderr, "pt_play: %s\n", started.error().message.c_str());
-					}
-				}
-				if (const auto picked = menus->takeUse()) {
-					// The party menu's check, then the use on the frame of the A (field-movement.md, From the party menu).
-					auto check = (*game)->checkUse(picked->first);
-					if (!check) {
-						std::fprintf(stderr, "pt_play: %s\n", check.error().message.c_str());
-					} else if (*check == sim::UseCheck::Allowed && picked->first == sim::PartyUse::Fly) {
-						// Fly asks the town map where to (town-map.md); the use comes with its choice.
-						if (auto flying = menus->flyFrom(**game, picked->second); !flying) {
-							std::fprintf(stderr, "pt_play: %s\n", flying.error().message.c_str());
-						}
-					} else {
-						menus->answerUse(*check);
-						if (*check == sim::UseCheck::Allowed) {
-							if (auto used = (*game)->use(picked->first, picked->second); !used) {
-								std::fprintf(stderr, "pt_play: %s\n", used.error().message.c_str());
-							}
-						}
-					}
-				}
-				if (const auto flight = menus->takeFly()) {
-					if (auto used = (*game)->use(sim::PartyUse::Fly, flight->first, flight->second); !used) {
-						std::fprintf(stderr, "pt_play: %s\n", used.error().message.c_str());
-					}
+				for (const std::string &e : std::exchange(menuErrors, {})) {
+					std::fprintf(stderr, "pt_play: %s\n", e.c_str());
 				}
 			} else if (auto stepped = (*game)->step(touring ? tour.next((*game)->state()) : input, std::exchange(confirm, false)); !stepped) {
 				std::fprintf(stderr, "pt_play: the rules failed; fix them and save: %s\n", stepped.error().message.c_str());
