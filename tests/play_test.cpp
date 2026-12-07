@@ -280,6 +280,87 @@ void fromSave(const rom::Image &image, const apps::PlayOptions &base) {
 	PT_CHECK(!apps::startFromSave(save, options));
 }
 
+// A chip whose upper half holds both blocks, zero but for their footers (saves.md, Halves and blocks).
+std::vector<std::uint8_t> blankChip() {
+	std::vector<std::uint8_t> chip(formats::saveChipSize, 0xFF);
+	std::fill(chip.begin() + formats::saveHalfSize, chip.end(), 0);
+	for (std::size_t id = 0; id < 2; ++id) {
+		const std::size_t base = formats::saveHalfSize + formats::saveBlockOffset[id];
+		const std::size_t at = base + formats::saveBlockSize[id] - formats::saveFooterSize;
+		const auto put = [&](std::size_t to, std::uint32_t v, std::size_t n) {
+			for (std::size_t i = 0; i < n; ++i)
+				chip[to + i] = static_cast<std::uint8_t>(v >> 8 * i);
+		};
+		put(at, 1, 4);
+		put(at + 4, 1, 4);
+		put(at + 8, static_cast<std::uint32_t>(formats::saveBlockSize[id]), 4);
+		put(at + 12, formats::saveFooterMagic, 4);
+		put(at + 16, static_cast<std::uint32_t>(id), 2);
+		put(at + 18, formats::saveCrc16(std::span(chip).subspan(base, formats::saveBlockSize[id] - formats::saveFooterSize)), 2);
+	}
+	return chip;
+}
+
+// Game::saveBytes: play's place, flags and party saved into the file play started from, read back as the game would.
+void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
+	auto blank = formats::readSave(blankChip());
+	PT_CHECK(blank.has_value());
+	if (!blank)
+		return;
+	formats::Save s = *blank;
+	s.zone = 342;
+	s.x = 115;
+	s.y = 854;
+	s.facing = 3;
+	s.name.fill(0xFFFF);
+	s.trainerId = 0xC8CE7175;
+	s.money = 3000;
+	s.pockets[1] = {{17, 3}};
+	formats::PartyMember m;
+	m.personality = 0x8F5A81AF;
+	m.section(0)[0] = 387 & 0xFF;
+	m.section(0)[1] = 387 >> 8;
+	for (std::size_t i = 0; i < 4; ++i)
+		m.section(0)[4 + i] = static_cast<std::uint8_t>(0xC8CE7175u >> 8 * i);
+	m.section(1)[0] = 33;
+	m.section(1)[8] = 35;
+	m.section(3)[0x1C] = 4;  // the ball: kept as it was
+	m.battle[4] = 6;
+	m.battle[6] = 20;
+	m.battle[8] = 23;
+	s.party = {m};
+	auto file = formats::writeSave(blankChip(), s);
+	PT_CHECK(file.has_value());
+	auto save = file ? formats::readSave(*file) : blank;
+	PT_CHECK(save && save->party.size() == 1);
+	if (!file || !save)
+		return;
+	apps::PlayOptions options = base;
+	PT_CHECK(!(*apps::Game::create(image, options))->saveBytes());  // a new game: nothing to save into
+	PT_CHECK(apps::startFromSave(*save, options).has_value());
+	options.saveFile = *file;
+	auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	if (!game)
+		return;
+	PT_CHECK((*game)->startSave() && (*game)->startSave()->money == 3000);
+	for (int i = 0; i < 40; ++i)
+		PT_CHECK((*game)->step({.dx = static_cast<std::int8_t>(i < 8 ? -1 : 0)}).has_value());
+	const sim::FieldState &field = (*game)->state();
+	PT_CHECK(field.x != 115 || field.facing != sim::Facing::Right);
+	auto out = (*game)->saveBytes();
+	PT_CHECK(out.has_value());
+	auto back = out ? formats::readSave(*out) : save;
+	PT_CHECK(back && back->half != save->half && back->zone == 342 && back->x == field.x && back->y == field.z &&
+	         back->facing == static_cast<std::uint32_t>(field.facing) && back->flags == (*game)->scripts().flags &&
+	         back->money == 3000 && back->pockets[1] == save->pockets[1] && back->party.size() == 1);
+	if (back && back->party.size() == 1) {
+		const formats::PartyMember &p = back->party[0];
+		PT_CHECK(p.species() == 387 && p.hp() == 20 && p.maxHp() == 23 && p.move(0) == 33 && p.pp(0) == 35 &&
+		         p.section(3) == m.section(3));
+	}
+}
+
 // The box's pages end at waits that have text after them; a page shows its two lines in the font, and only its own.
 void messageBox() {
 	using formats::Token;
@@ -987,6 +1068,7 @@ void playersRom() {
 	PT_CHECK(models && models->contains("billboad") && models->at("billboad") == assets::kBillboardModel);
 	drawnTour(*image, tree, options);
 	fromSave(*image, options);
+	savesFromPlay(*image, options);
 	talking(*image, options);
 	mart(*image, options);
 }

@@ -60,6 +60,10 @@ struct PlayOptions {
 	std::array<std::vector<formats::ItemSlot>, formats::pocketCount> bag{};
 	std::uint8_t currentBox = 0;                            // the PC's, from the save
 	std::array<bool, sim::wild::boxSlotCount> boxFilled{};  // the PC's slots that hold a Pokémon, from the save
+	// The battery save play started from, as read and as its file's bytes, which Game::saveBytes saves into. None
+	// for a new game.
+	std::optional<formats::Save> startSave;
+	std::vector<std::uint8_t> saveFile;
 	// The game's clock: the hour picks the wild species, and only 12 is measured (sim::grassStep).
 	std::uint8_t hour = 12;
 	// The field generator's state at the start. The game's is not known (O39).
@@ -74,7 +78,7 @@ struct PlayOptions {
 
 // Where a battery save's player stands and its flags and variables (docs/re/saves.md), into `options`: the zone,
 // the tile the game starts the player on when the save is continued, the facing, the player's name and gender, and the
-// party. The rest of `options` is kept.
+// party, the PC boxes; `options.startSave` keeps the save. The rest of `options` is kept.
 [[nodiscard]] rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options);
 
 // Command 233's answer for the scripts (script::Input::trainerKind): the word at +0x10 of trainer `index`'s record
@@ -198,6 +202,13 @@ public:
 	[[nodiscard]] std::vector<std::uint8_t> save() const;
 	[[nodiscard]] rom::Result<void> load(std::span<const std::uint8_t> bytes);
 	const std::filesystem::path &rules() const { return rules_; }
+	// The battery save play started from (PlayOptions::startSave), or null for a new game.
+	const formats::Save *startSave() const { return startSave_ ? &*startSave_ : nullptr; }
+	// The battery save file with play saved in it as the game saves (formats::writeSave): the place, facing, saved
+	// variables and flags, money, badges, respawn, bag, party and current box (docs/re/saves.md, Saving from play).
+	// The caller writes the file. Refused: no save to start from, a battle on, and a Pokémon the save did not hold
+	// (a catch: its entry is not built yet, O44).
+	[[nodiscard]] rom::Result<std::vector<std::uint8_t>> saveBytes() const;
 
 private:
 	// The white-out after a lost wild battle, on copies; see choose().
@@ -233,6 +244,8 @@ private:
 	script::ScriptState scripts_;
 	MessageBox box_;
 	sim::wild::State wild_;
+	std::optional<formats::Save> startSave_;
+	std::vector<std::uint8_t> saveFile_;
 	Heard heard_;
 	std::string scriptError_;
 };

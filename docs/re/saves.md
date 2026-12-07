@@ -229,10 +229,24 @@ So the game reads the party entry as encrypted by the engine, block 0's CRC as m
 with only its footer word and CRC new. Not proven: what the game does with the location tile apart from the start
 tile when only the tile changes (writeSave sets both, as in t5), and the other footer words.
 
+## Saving from play
+
+`apps::Game::saveBytes` saves play into the file it started from (`pt_play --save`): it takes the `Save` read at the
+start, sets the zone, the player's tile and facing, the saved variables and flags, money, badges, respawn, the bag
+and the current box from the game's state, and gives `writeSave` the file's bytes. Each party battler goes back into
+the saved entry with the same personality, trainer id and species: its level, HP, maximum HP, stats, experience,
+effort values, moves and PP are written there, and the rest of the entry (names, ball, met data) stays as it was.
+A new game (no file), a battle on, and a Pokémon caught in play, in the party or a box, are refused: the entry the
+game builds for a catch is not read yet (O44). The field menu's Save entry calls it.
+
+Not verified: a save written this way loaded by the game (`writeSave`'s own fields are, [Writing](#writing)); the
+play time and the Pokédex are not written.
+
 ## Next
 
 1. A second save of the same game made in the game, to see the halves alternate and the footer's first word grow.
-2. Saving from play: the field menu's save entry, writing the engine's state into a `Save`.
+2. The entry the game builds for a caught Pokémon, so that catches can be saved.
+3. The play time and the Pokédex.
 
 ## The reader
 

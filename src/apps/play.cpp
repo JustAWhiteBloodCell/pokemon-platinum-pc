@@ -148,6 +148,8 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	game->wild_.bag = options.bag;
 	game->wild_.currentBox = options.currentBox;
 	game->wild_.boxFilled = options.boxFilled;
+	game->startSave_ = options.startSave;
+	game->saveFile_ = options.saveFile;
 	game->wild_.field.state = options.fieldSeed;
 	game->hour_ = options.hour;
 	game->infected_ = options.infected;
@@ -998,6 +1000,7 @@ rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options)
 	options.infected = std::ranges::any_of(save.party, [](const formats::PartyMember &m) { return m.section(3)[0x1A] != 0; });
 	options.respawn = save.respawn;
 	options.bag = save.pockets;
+	options.startSave = save;
 	options.currentBox = static_cast<std::uint8_t>(save.currentBox);
 	for (std::size_t i = 0; i < save.boxes.size() && i < options.boxFilled.size(); ++i) {
 		options.boxFilled[i] = save.boxes[i].has_value();

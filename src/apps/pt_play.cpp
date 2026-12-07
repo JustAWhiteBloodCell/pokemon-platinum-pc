@@ -268,6 +268,7 @@ int main(int argc, char **argv) {
 		if (auto started = apps::startFromSave(*save, options); !started) {
 			return fail(savePath + ": " + started.error().message);
 		}
+		options.saveFile = bytes;
 	}
 	apps::Tour tour;
 	auto game = apps::Game::create(*image, options);
