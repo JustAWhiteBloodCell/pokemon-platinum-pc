@@ -33,7 +33,7 @@ inline constexpr std::uint16_t trainerMusic = 234, canFightDouble = 238;
 inline constexpr std::uint16_t trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672;
 inline constexpr std::uint16_t notLost = 236, notWonOrRan = 237;
 inline constexpr std::uint16_t settleTalker = 523;
-inline constexpr std::uint16_t showBoard = 54, boardRequest = 56, waitBoard = 57, boardPage = 58, leaveSign = 59;
+inline constexpr std::uint16_t showBoard = 54, boardRequest = 56, waitBoard = 57, boardPage = 58, leaveSign = 59, yesNo = 62;
 inline constexpr std::uint16_t openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232;
 inline constexpr std::uint16_t move = 94;
 inline constexpr std::uint16_t waitMoves = 95;
@@ -512,6 +512,19 @@ Commands Commands::engine() {
 	};
 	c.set(id::boardPage, waitSign(58, Until::Page));
 	c.set(id::leaveSign, waitSign(59, Until::Leave));
+	c.set(id::yesNo, [](Machine &m) -> Result<Flow> {
+		auto answer = m.u16();
+		if (!answer) {
+			return std::unexpected(answer.error());
+		}
+		if (auto known = variable(m.state(), *answer); !known) {
+			return fail(std::format("62: {}", known.error().message));
+		}
+		m.state().choice = 0;
+		m.context().answer = *answer;
+		m.context().until = Until::Choice;
+		return Flow::Yield;
+	});
 	c.set(id::openWindow, [](Machine &m) -> Result<Flow> {
 		m.state().windowOpen = true;
 		return Flow::Continue;

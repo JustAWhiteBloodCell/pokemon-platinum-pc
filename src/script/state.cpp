@@ -13,7 +13,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 16;
+constexpr std::uint32_t kVersion = 17;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -195,6 +195,8 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.settleTalker ? 1 : 0, 1);
 	put(out, s.turnPlayer ? 1 : 0, 1);
 	put(out, s.turnPlayer.value_or(0), 1);
+	put(out, s.choice ? 1 : 0, 1);
+	put(out, s.choice.value_or(0), 1);
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -240,7 +242,7 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		const auto until = r.get(1);
 		c.answer = static_cast<std::uint16_t>(r.get(2));
 		const auto depth = r.get(1);
-		if (compare > 2 || until > 9 || depth > callDepth) {
+		if (compare > 2 || until > 10 || depth > callDepth) {
 			return fail("the script state has a comparison, a wait or a call stack out of range");
 		}
 		c.compare = static_cast<Compare>(compare);
@@ -366,6 +368,13 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	}
 	if (turning == 1) {
 		s.turnPlayer = static_cast<std::uint8_t>(facing);
+	}
+	const auto asking = r.get(1), cursor = r.get(1);
+	if (asking > 1 || cursor > 1 || (asking == 0 && cursor != 0)) {
+		return fail("the script state has a bad YES/NO menu");
+	}
+	if (asking == 1) {
+		s.choice = static_cast<std::uint8_t>(cursor);
 	}
 	if (r.past || r.at != body.size()) {
 		return fail("the script state has the wrong length");

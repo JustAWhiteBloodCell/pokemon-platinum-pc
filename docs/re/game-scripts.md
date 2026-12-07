@@ -214,27 +214,27 @@ pointer, `likely`, not run).
 `tests/gamescript_test.cpp` builds files in the test. With `PT_ROM` set, it also walks every command file of the ROM.
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
-Variables and flags, and 20, 21, 44, 49, 52, 76, 94, 95, 96, 97, 104, 205, 206, 51, 54, 56, 57, 58, 59, 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 523, 672 and 685. Run from a fresh state,
-with each movement counted done at once, each battle won at once, A pressed each step and no Pokémon in the party, of
-the 4,079 entries of the ROM's command files 1,885 end, 1,747 stop at a command with no meaning yet (177 different
+Variables and flags, and 20, 21, 44, 49, 52, 76, 94, 95, 96, 97, 104, 205, 206, 51, 54, 56, 57, 58, 59, 62, 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 523, 672 and 685. Run from a fresh state,
+with each movement counted done at once, each battle won at once, A pressed each step (so YES at every 62) and no Pokémon in the party, of
+the 4,079 entries of the ROM's command files 1,906 end, 1,724 stop at a command with no meaning yet (180 different
 commands), 1 at a 56 with no board, 394 at a
 230 whose trainer has no line of that kind (the pass starts the trainers' shared routine with every trainer's number;
-trainers without such a line have scripts of their own, `guess`), 47 at a return with no call (which the game does
+trainers without such a line have scripts of their own, `guess`), 49 at a return with no call (which the game does
 not check), 3 at movement actions 74 and 71, 1 at a 94 on object 0xF2, and 1 at a 233 whose number names a trainer
 past the archive (event number 3927). The commands that stop the most entries:
 
 | Command | Entries stopped |
 |---|---|
 | 75 | 670 |
-| 62 | 83 |
+| 188 | 77 |
 | 105 | 66 |
-| 188 | 51 |
 | 53 | 48 |
+| 125 | 36 |
 | 347 | 36 |
-| 125 | 35 |
 | 126 | 34 |
 | 568 | 33 |
 | 55 | 25 |
+| 48 | 24 |
 
 75 is confirmed but waits on a sound's length, which the simulation does not
 have yet (O34).
@@ -391,6 +391,15 @@ and that the key word read is the keys newly pressed this frame (at 0x021BF67C +
 (`likely`: up, down, left, right in that order). The engine's runner ends the wait in the step whose input has the key.
 The explainer reads 60 (no operands, goes on) as asking the field menu to open once the script ends, which the scripts
 run after an answer of 1 (`guess`; O49).
+
+**Command 62** (`confirmed` by `script_commands.py`: 62 writing a saved variable, then a cry, after the mother's 73,
+with keys held for 2 frames, 12 frames apart): one operand, a variable. Shows the YES/NO menu, its cursor on YES, and
+waits for the answer: A gives 0 on YES and 1 on NO, B gives 1. Down moves the cursor to NO and up back to YES; a second
+down leaves it on NO, and up on YES leaves it on YES. Left, right and X do nothing; with no key, or only a cursor
+move, the script is still waiting 300 frames later. The cry comes 3 frames after the answering key goes down, one
+frame later than after 59. The entries are pl_msg bank 361's entries 41 and 42, the window is at tile (25, 13), 6 × 4
+tiles, and A, B and a move play sound 1500 (`likely`, the explainer's reading; not drawn or played here, O50). The
+message window stays open; a later 52 closes it.
 
 **Command 523** (`confirmed` by `script_commands.py`: 523 and then a cry after the mother's 73): no operands. The
 person the event's environment points to at +0x2C (the person talked to; her record here) gets the movement code 14 +

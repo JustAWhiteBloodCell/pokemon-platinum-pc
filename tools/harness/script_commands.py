@@ -57,7 +57,9 @@ to command 30 on flag 0x6E. Each case changes one thing and checks what the game
   0-3 as it starts, and with the environment's pointer to the person talked to (+0x2C) cleared;
 - a sign built and opened, then 59 or 58 writing a saved variable, then a cry, after her 73: the frames from a key's
   press to the cry, the variable, the player's facing and the board's bytes, for A, B, each direction, two at once, X
-  and no key.
+  and no key;
+- 62 writing a saved variable, then a cry, after her 73, with keys pressed in turn: the frames from the last press to
+  the cry, and the variable.
 
 Runs without the JIT (exec hooks need the interpreter), so the house state is loaded into that mode; every case starts
 from the same load. Prints one line a case, exits 1 if any differs. About 15 s. usage: run.sh
@@ -518,6 +520,43 @@ def left_sign(nds: Nds, wait: bytes, key: str | None, at=30) -> tuple:
             nds.u16(variable(LEFT_SIGN)), cry[1] if cry else nds.u32(PLAYER), still)
 
 
+def answered(nds: Nds, presses: list[str], gap=12) -> tuple:
+    """62 writing LEFT_SIGN, then a cry, after her 73. Each key of `presses` is held for 2 frames, `gap` frames apart,
+    from 30 frames after 62 starts. Returns the frames from the last press to the cry (None for no cry 300 frames
+    after it) and the variable."""
+    nds.load(str(HOUSE))
+    keys(nds, TO_HER)
+    nds.write(variable(LEFT_SIGN), words(0xFFFF))
+    frame, seen = [0], {}
+
+    def on73(addr, size):
+        nds.write(nds.u32(nds.register("r0") + 8) + 2, words(62, LEFT_SIGN, 76, 25, 0, 2))
+
+    hooks = {handler(nds, 73): on73, handler(nds, 62): lambda a, n: seen.setdefault("wait", frame[0]),
+             CRY: lambda a, n: seen.setdefault("cry", frame[0])}
+    for a, f in hooks.items():
+        nds.hook("exec", a, f)
+    nds.hold("a")
+    at = {}
+    for f in range(900):
+        frame[0] = f
+        if f == 4:
+            nds.hold()
+        if "wait" in seen and not at:
+            at = {seen["wait"] + 30 + gap * i: k for i, k in enumerate(presses)}
+        if f in at:
+            nds.hold(*at[f].split("+"))
+        if any(f == p + 2 for p in at):
+            nds.hold()
+        nds.run(1)
+        last = max(at) if at else (seen["wait"] + 30 if "wait" in seen else None)
+        if "cry" in seen or (last is not None and f > last + 300):
+            break
+    for a in hooks:
+        nds.hook("exec", a, None)
+    return (seen["cry"] - max(at) if "cry" in seen and at else seen.get("cry")), nds.u16(variable(LEFT_SIGN))
+
+
 def sign(message: int, style: int, *requests: int) -> bytes:
     out = words(54) + bytes([message, style]) + words(0, 0x800C)
     for r in requests:
@@ -835,6 +874,14 @@ def main() -> int:
     got = [left_sign(nds, page(3), k, at=2) for k in ["left", "x", None]] + [left_sign(nds, page(11), None)]
     check("58 shows a page on the board and waits for it or for the player to leave", got[:3] == [(2, 0, 2, True),
           (2, 1, 0, True), (None, 0xFFFF, 0, True)] and got[3][1] == 2, got)
+    # 62 shows the YES/NO menu and waits for the answer: A gives the entry under the cursor (0 YES, 1 NO), B 1; down
+    # and up move the cursor, which stops at the ends; left, right and X do nothing. The script goes on 3 frames
+    # after the key goes down.
+    asked = [["a"], ["b"], ["down", "a"], ["down", "down", "a"], ["down", "up", "a"], ["up", "a"], ["right", "a"],
+             ["x"], ["down"], []]
+    got = [answered(nds, p) for p in asked]
+    check("62 asks YES or NO", got == [(3, 0), (3, 1), (3, 1), (3, 1), (3, 0), (3, 0), (3, 0)] + [(None, 0xFFFF)] * 3,
+          list(zip(asked, got)))
     return 1 if failed else 0
 
 

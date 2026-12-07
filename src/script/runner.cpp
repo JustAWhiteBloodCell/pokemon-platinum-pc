@@ -34,6 +34,24 @@ std::optional<std::uint16_t> leftSign(ScriptState &state, Until until, const Inp
 	return std::nullopt;
 }
 
+// What the YES/NO menu gives this frame, if it is answered (game-scripts.md, Command 62): A the entry under the
+// cursor, B NO; up and down move the cursor, which stops at the ends.
+std::optional<std::uint16_t> chosen(ScriptState &state, const Input &input) {
+	std::uint8_t &cursor = *state.choice;
+	if ((input.pressed & pad::a) != 0) {
+		return cursor;
+	}
+	if ((input.pressed & pad::b) != 0) {
+		return 1;
+	}
+	if ((input.pressed & pad::up) != 0) {
+		cursor = 0;
+	} else if ((input.pressed & pad::down) != 0) {
+		cursor = 1;
+	}
+	return std::nullopt;
+}
+
 }  // namespace
 
 Result<std::uint8_t> Machine::u8() {
@@ -221,6 +239,24 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 			continue;
 		}
 		if (c.until == Until::Board && state.board && state.board->request != 0) {
+			continue;
+		}
+		if (c.until == Until::Choice) {
+			if (!state.choice) {
+				out = fail("62 waits for a YES/NO menu that is not there");
+				break;
+			}
+			const auto answer = chosen(state, input);
+			if (!answer) {
+				continue;
+			}
+			state.choice.reset();
+			if (auto set = setVariable(state, c.answer, *answer); !set) {
+				out = std::unexpected(std::move(set.error()));
+				break;
+			}
+			// The script goes on in the next frame.
+			c.until = Until::Frames;
 			continue;
 		}
 		if (c.until == Until::Leave || c.until == Until::Page) {

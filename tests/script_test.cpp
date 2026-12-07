@@ -27,7 +27,7 @@ constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 1
 						bufferRivalName = 206, getDoubleTrainer = 233, move = 94, waitMoves = 95,
 						trainerMusic = 234, canFightDouble = 238,
 						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, notLost = 236, notWonOrRan = 237,
-						showBoard = 54, boardRequest = 56, waitBoard = 57, boardPage = 58, leaveSign = 59,
+						showBoard = 54, boardRequest = 56, waitBoard = 57, boardPage = 58, leaveSign = 59, yesNo = 62,
 						settleTalker = 523,
 						openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232;
 // A command with no meaning yet (3 operand bytes).
@@ -155,6 +155,7 @@ void saveAndLoad() {
 	s.board = script::Board{1, 7, 3, 2};
 	s.settleTalker = true;
 	s.turnPlayer = 2;
+	s.choice = 1;
 	auto bytes = script::save(s);
 	auto back = script::load(bytes);
 	PT_CHECK(back && *back == s);
@@ -615,6 +616,36 @@ void flow() {
 	script::ScriptState noVariable;
 	PT_CHECK(!runAll(noVariable, nv.done()));
 
+	// 62 shows the YES/NO menu and waits: A gives the entry under the cursor (0 YES, 1 NO), B gives 1; up and down
+	// move the cursor and stop at the ends; the script goes on a step after the answer.
+	const auto ask = [&](std::vector<std::uint16_t> frames) {
+		Builder yn(1);
+		yn.entry(0);
+		yn.op(yesNo).u16(0x8004);
+		yn.op(cmd::end);
+		const Blob ynf = yn.done();
+		script::ScriptState e;
+		PT_CHECK(script::start(e, one(ynf), {0, 0, 0}) && script::step(e, commands, one(ynf)));
+		PT_CHECK(e.choice == 0);
+		for (const std::uint16_t k : frames) {
+			PT_CHECK(script::step(e, commands, one(ynf), keys(k)));
+		}
+		return e;
+	};
+	PT_CHECK(answer(ask({0, x, left, right, 0})) == -1);
+	PT_CHECK(answer(ask({a, 0})) == 0 && answer(ask({b, 0})) == 1 && answer(ask({down, a, 0})) == 1);
+	PT_CHECK(answer(ask({down, down, a, 0})) == 1 && answer(ask({down, up, a, 0})) == 0 && answer(ask({up, a, 0})) == 0);
+	const auto oneStep = ask({a});
+	PT_CHECK(!oneStep.choice && !oneStep.contexts.empty() && script::variable(oneStep, 0x8004) == 0);
+	const auto onNo = ask({down});
+	PT_CHECK(onNo.choice == 1 && !onNo.contexts.empty());
+	Builder nq(1);
+	nq.entry(0);
+	nq.op(yesNo).u16(0x1234);
+	nq.op(cmd::end);
+	script::ScriptState noAnswer;
+	PT_CHECK(!runAll(noAnswer, nq.done()));
+
 	// 523 asks the field to settle the person talked to, and goes on.
 	Builder st(1);
 	st.entry(0);
@@ -922,7 +953,7 @@ void playersRom() {
 			// present (685 gives 0), and the party had no Pokémon (238 gives 0).
 			const script::Input every{true, true, true, [](std::uint16_t) { return std::optional<std::uint16_t>{}; },
 									  kindOf, 0, 0, lineOf, script::pad::a};
-			for (int frame = 0; frame < 16 && r && !s.contexts.empty(); ++frame) {
+			for (int frame = 0; frame < 32 && r && !s.contexts.empty(); ++frame) {
 				r = script::step(s, commands, files, every);
 				// No field here: every movement 94 gives ends at once.
 				s.moving = static_cast<std::uint8_t>(s.moving - s.moves.size());
