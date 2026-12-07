@@ -15,6 +15,7 @@ cry comes:
 - the same with +0x1C another zone (0x19D): a record taken;
 - `392 0 0x0F` then `100 0`: her template's +4 becomes 0x0F, her record's +0x14 stays, and the record taken has
   +0x14 0x0F;
+- `393 0 2` then `100 0`: her record's facing (+0x24) stays, and the record taken has +0x24 2;
 - the cry comes in the frame of the last 100.
 About 2 min. usage: run.sh script_add.py ROM
 """
@@ -45,10 +46,10 @@ def added(nds: Nds, patch: bytes, template=(), flag=None, her_status=0, her_word
     def record(i):
         at = sc.PLAYER_RECORD + RECORD * i
         return (i, nds.u32(at + 8), *(nds.u32(at + o) for o in (0x4C, 0x58, 0x64, 0x54, 0x60, 0x6C, 0x70, 0x78, 0x28)),
-                nds.u32(at) & 0x5, nds.u32(at + 0x14))
+                nds.u32(at) & 0x5, nds.u32(at + 0x14), nds.u32(at + 0x24))
 
     def her():
-        return tuple(nds.u32(sc.HER_RECORD + o) for o in (0, 0x64, 0x6C, 0xC, 0x14, 0x1C, 0x20))
+        return tuple(nds.u32(sc.HER_RECORD + o) for o in (0, 0x64, 0x6C, 0xC, 0x14, 0x1C, 0x20, 0x24))
 
     def on73(addr, size):
         events = nds.u32(nds.u32(nds.u32(nds.register("r0") + FIELD) + 0x14) + 0x14)
@@ -103,7 +104,7 @@ def main() -> int:
         print(f"{'ok  ' if ok else 'FAIL'} {name}: {got}", flush=True)
 
     def placed_at(record, x, z):
-        _, who, *tiles, px, pz, _, bits, _ = record
+        _, who, *tiles, px, pz, _, bits, _, _ = record
         return who == 0 and tiles == [x, x, x, z, z, z] and px == (x << 16) + 0x8000 and pz == (z << 16) + 0x8000 \
             and bits == 0x5
 
@@ -135,8 +136,11 @@ def main() -> int:
     check("her record of another zone", len(got[0]) == 1, got)
     got = added(nds, words(392, 0, 0x0F) + words(100, 0))
     taken, before, after, _, frames = got
-    check("392 0 0x0F, then 100 0", len(taken) == 1 and taken[0][-1] == 0x0F and after[4] == before[4] and frames == 0,
+    check("392 0 0x0F, then 100 0", len(taken) == 1 and taken[0][-2] == 0x0F and after[4] == before[4] and frames == 0,
           got)
+    got = added(nds, words(393, 0, 2) + words(100, 0))
+    taken, before, after, _, frames = got
+    check("393 0 2, then 100 0", len(taken) == 1 and taken[0][-1] == 2 and after[7] == before[7] and frames == 0, got)
     return 1 if failed else 0
 
 

@@ -16,7 +16,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'F', 'S'};
-constexpr std::uint32_t kVersion = 11;
+constexpr std::uint32_t kVersion = 12;
 // The player's local id: the first record, before the people's (game-scripts.md, 685).
 constexpr std::uint16_t kPlayerId = 255;
 // The player's part, then a count of people, each kPersonSize bytes, then the checksum.
@@ -358,7 +358,7 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 		t.z = static_cast<std::uint16_t>(get(bytes, at, 2));
 		const auto what = get(bytes, at, 1);
 		t.movement = static_cast<std::uint16_t>(get(bytes, at, 2));
-		if (what > 1) {
+		if (what > 2) {
 			return fail("the field state has a bad template change");
 		}
 		t.what = static_cast<script::TemplateMove::What>(what);
@@ -767,7 +767,7 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 				continue;
 			}
 			formats::Person from = *e;
-			// 390 and 392 changed the first template with the id, which may be one 100 does not take.
+			// 390, 392 and 393 changed the first template with the id, which may be one 100 does not take.
 			if (first(a.id, false) == e) {
 				for (const script::TemplateMove &t : state.templates) {
 					if (t.id != a.id) {
@@ -776,8 +776,10 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 					if (t.what == script::TemplateMove::What::Tile) {
 						from.x = t.x;
 						from.z = t.z;
-					} else {
+					} else if (t.what == script::TemplateMove::What::Movement) {
 						from.movement = t.movement;
+					} else {
+						from.facing = t.movement;
 					}
 				}
 			}

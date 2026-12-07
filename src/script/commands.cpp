@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <format>
+#include <string_view>
 #include <utility>
 
 #include "script/movement.h"
@@ -20,7 +21,7 @@ inline constexpr std::uint16_t playCry = 76;
 inline constexpr std::uint16_t waitPress = 49;
 inline constexpr std::uint16_t waitKey = 48;
 inline constexpr std::uint16_t closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, countDown = 3, changePlayer = 203, applyPlayer = 204,
-						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, removePerson = 101, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
+						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, removePerson = 101, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, setTemplateFacing = 393, randomBelow = 439, showMessageBy = 45, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
 						waitFade = 189;
 inline constexpr std::uint16_t holdPeople = 96;
 inline constexpr std::uint16_t releasePeople = 97;
@@ -155,6 +156,18 @@ template <class Flag> Result<Flow> onFlag(Machine &m, std::uint16_t base, bool t
 
 // Asks for sound effect `n` as the game's sound routine does (73, 812), starting it on its player when its length is
 // known.
+// One draw from the field generator (docs/re/rng.md, G1): the new state's high half. It goes on from an earlier draw of
+// the step, and leaves the state in `fieldSeed` for whoever keeps the generator.
+Result<std::uint16_t> fieldDraw(Machine &m, std::string_view command) {
+	const auto from = m.state().fieldSeed ? m.state().fieldSeed : m.input().fieldSeed;
+	if (!from) {
+		return fail(std::format("{} needs the field's generator", command));
+	}
+	const std::uint32_t seed = *from * 0x41C64E6Du + 0x6073u;
+	m.state().fieldSeed = seed;
+	return static_cast<std::uint16_t>(seed >> 16);
+}
+
 Result<void> askSound(Machine &m, std::uint16_t n) {
 	m.state().sounds.push_back(n);
 	if (!m.input().soundOf) {
@@ -297,6 +310,17 @@ Commands Commands::engine() {
 			return std::unexpected(index.error());
 		}
 		m.state().message = Message{m.context().messages, *index};
+		m.state().windowOpen = true;
+		m.context().until = Until::MessageOut;
+		return Flow::Yield;
+	});
+	// 45 (game-scripts.md, Command 45): 44 with the message's number in a value, of which the low byte counts.
+	c.set(id::showMessageBy, [](Machine &m) -> Result<Flow> {
+		auto index = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+		if (!index) {
+			return std::unexpected(index.error());
+		}
+		m.state().message = Message{m.context().messages, static_cast<std::uint8_t>(*index & 0xFF)};
 		m.state().windowOpen = true;
 		m.context().until = Until::MessageOut;
 		return Flow::Yield;
@@ -844,28 +868,29 @@ Commands Commands::engine() {
 			x = *got;
 		}
 		const auto at = m.input().playerAt;
-		const auto from = m.state().fieldSeed ? m.state().fieldSeed : m.input().fieldSeed;
-		if (!at || !from) {
-			return fail("645 needs the player's tile and the field's generator");
+		if (!at) {
+			return fail("645 needs the player's tile");
 		}
-		std::uint32_t seed = *from;
-		bool drew = false;
-		// The generator (docs/re/rng.md, G1): a draw is the new state's high half.
-		const auto draw = [&] {
-			seed = seed * 0x41C64E6Du + 0x6073u;
-			drew = true;
-			return static_cast<std::uint16_t>(seed >> 16);
-		};
 		const auto [a, b] = v;
 		std::uint16_t zone = 0;
 		if (a >= 3) {
 			zone = 270;
 		} else if (b >= 30) {
 			zone = 268;
-		} else if (draw() % 100 < 25) {
-			zone = 269;
 		} else {
-			zone = rows.at(a).at(draw() % 6);
+			auto first = fieldDraw(m, "645");
+			if (!first) {
+				return std::unexpected(first.error());
+			}
+			if (*first % 100 < 25) {
+				zone = 269;
+			} else {
+				auto second = fieldDraw(m, "645");
+				if (!second) {
+					return std::unexpected(second.error());
+				}
+				zone = rows.at(a).at(*second % 6);
+			}
 		}
 		const auto [x, z] = *at;
 		const std::uint8_t kept = x == 11 ? (z == 1 ? 0 : z == 20 ? 2 : noneKept) : x == 20 ? 1 : 3;
@@ -873,9 +898,6 @@ Commands Commands::engine() {
 			if (i != kept) {
 				m.state().warpChanges.push_back(WarpChange{i, zone});
 			}
-		}
-		if (drew) {
-			m.state().fieldSeed = seed;
 		}
 		return Flow::Continue;
 	});
@@ -891,6 +913,42 @@ Commands Commands::engine() {
 		}
 		m.state().templateMoves.push_back(TemplateMove{v[0], 0, 0, TemplateMove::What::Movement, v[1]});
 		return Flow::Continue;
+	});
+	// 393 (game-scripts.md, Command 393): an id and a facing, each a value.
+	c.set(id::setTemplateFacing, [](Machine &m) -> Result<Flow> {
+		std::array<std::uint16_t, 2> v{};
+		for (std::uint16_t &x : v) {
+			auto got = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+			if (!got) {
+				return std::unexpected(got.error());
+			}
+			x = *got;
+		}
+		m.state().templateMoves.push_back(TemplateMove{v[0], 0, 0, TemplateMove::What::Facing, v[1]});
+		return Flow::Continue;
+	});
+	// 439 (game-scripts.md, Command 439): a variable and n (a value); goes on at the next step.
+	c.set(id::randomBelow, [](Machine &m) -> Result<Flow> {
+		auto out = m.u16();
+		if (!out) {
+			return std::unexpected(out.error());
+		}
+		auto n = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+		if (!n) {
+			return std::unexpected(n.error());
+		}
+		if (*n == 0) {
+			return fail("439: a random number below 0");
+		}
+		auto drawn = fieldDraw(m, "439");
+		if (!drawn) {
+			return std::unexpected(drawn.error());
+		}
+		if (auto set = setVariable(m.state(), *out, static_cast<std::uint16_t>(*drawn % *n)); !set) {
+			return std::unexpected(set.error());
+		}
+		m.context().until = Until::Frames;
+		return Flow::Yield;
 	});
 	// 505 (game-scripts.md, Command 505): its value is read and nothing is done.
 	c.set(id::nothing505, [](Machine &m) -> Result<Flow> {

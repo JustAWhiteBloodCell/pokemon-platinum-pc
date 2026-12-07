@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 40;
+constexpr std::uint32_t kVersion = 41;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -437,7 +437,7 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		t.z = static_cast<std::uint16_t>(r.get(2));
 		const auto what = r.get(1);
 		t.movement = static_cast<std::uint16_t>(r.get(2));
-		if (what > 1) {
+		if (what > 2) {
 			return fail("the script state has a bad template change");
 		}
 		t.what = static_cast<TemplateMove::What>(what);

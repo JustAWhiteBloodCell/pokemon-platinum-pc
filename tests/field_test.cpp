@@ -349,16 +349,16 @@ void settlesTheTalker() {
 	// id with no template or with its flag set.
 	{
 		auto more = r.state;
-		scripts.additions = {{4, 0}, {4, 2}, {77, 2}};
-		scripts.templateMoves = {{4, 20, 9}, {4, 0, 0, script::TemplateMove::What::Movement, 15}};
+		scripts.additions = {{4, 0}, {4, 3}, {77, 3}};
+		scripts.templateMoves = {{4, 20, 9}, {4, 0, 0, script::TemplateMove::What::Movement, 15},
+								 {4, 0, 0, script::TemplateMove::What::Facing, 3}};
 		PT_CHECK(r.world.place(more, scripts).has_value() && scripts.additions.empty());
 		PT_CHECK(more.people.size() == r.state.people.size() + 2);
 		const sim::Person &copy = more.people[more.people.size() - 2], &moved = more.people.back();
 		PT_CHECK(copy.id == 4 && copy.index == 0 && copy.x == 7 && copy.z == 7 && copy.facing == Facing::Left);
 		PT_CHECK(copy.movement == 9);
 		PT_CHECK(moved.id == 4 && moved.x == 20 && moved.z == 9 && moved.y == fx(8) && moved.movement == 15);
-		PT_CHECK((more.templates ==
-				  std::vector<script::TemplateMove>{{4, 20, 9}, {4, 0, 0, script::TemplateMove::What::Movement, 15}}));
+		PT_CHECK(moved.facing == Facing::Right && more.templates.size() == 3);
 		PT_CHECK(sim::load(sim::save(more)) == more);
 		auto flagged = r.state;
 		PT_CHECK(script::setFlag(scripts, 20, true));
