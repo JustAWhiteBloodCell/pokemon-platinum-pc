@@ -108,7 +108,7 @@ has the save's layout and encryption; after a win its +0x08 rose by the gain bat
 **Trainer id and name** (`likely`, one entry). Section A +0x04 holds the original trainer's id (u32), and section C
 starts with the Pokémon's name: up to 11 character codes, 0xFFFF after the last. In the party entry in RAM
 (`wild-jit.dst`), A +0x04 is the trainer id at battler +0x74, and C's first seven codes and 0xFFFF are the name the
-battler holds at +0x4E; D starts with the trainer's name, the battler's +0x60. Not changed and seen again: no run
+battler holds at +0x36; D starts with the trainer's name, the battler's +0x54. Not changed and seen again: no run
 writes them. The engine keeps both in the party's battlers, and the save's trainer id in `sim::wild::State`.
 
 ## Proof by the game
