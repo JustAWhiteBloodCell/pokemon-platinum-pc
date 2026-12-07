@@ -182,24 +182,25 @@ what each waits for is not known.
 `tests/gamescript_test.cpp` builds files in the test. With `PT_ROM` set, it also walks every command file of the ROM.
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
-Variables and flags, and 44, 49, 52, 76, 96 and 97. Run from a fresh state, of the 4,079 entries of the ROM's command files 439
-end, 3,631 stop at a command with no meaning yet (133 different commands), and 9 at a return with no call (which the game
-does not check). The commands that stop the most entries:
+Variables and flags, and 44, 49, 52, 76, 96, 97 and 104. Run from a fresh state, of the 4,079 entries of the ROM's
+command files 1,140 end, 2,916 stop at a command with no meaning yet (175 different commands), and 23 at a return with
+no call (which the game does not check). The commands that stop the most entries:
 
 | Command | Entries stopped |
 |---|---|
-| 104 | 2,460 |
-| 75 | 292 |
+| 228 | 928 |
+| 75 | 670 |
 | 54 | 147 |
-| 94 | 102 |
-| 105 | 49 |
-| 188 | 42 |
-| 55 | 25 |
-| 205 | 23 |
-| 62 | 22 |
-| 20 | 20 |
+| 94 | 130 |
+| 62 | 73 |
+| 20 | 68 |
+| 105 | 50 |
+| 205 | 50 |
+| 188 | 44 |
+| 347 | 36 |
 
-104 is confirmed but needs the field (which person was talked to); 94 gives a movement list to a person.
+228 is used twice in the files but reached by many scripts through a call or jump. 75 is confirmed but waits on a
+sound's length, which the simulation does not have yet (O34). 94 gives a movement list to a person.
 
 `script_test` prints the full list.
 

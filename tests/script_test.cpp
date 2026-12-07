@@ -19,7 +19,7 @@ namespace cmd = formats::command;
 // Command ids of the meanings commands.cpp knows, as the scripts here use them.
 constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 18, setFlag = 30, clearFlag = 31, testFlag = 32,
 						setFlagAt = 35, testFlagAt = 37, add = 38, subtract = 39, setNumber = 40, copy = 41,
-						setValue = 42, showMessage = 44, waitPress = 49, closeMessage = 52, playCry = 76, holdPeople = 96, releasePeople = 97;
+						setValue = 42, showMessage = 44, waitPress = 49, closeMessage = 52, playCry = 76, holdPeople = 96, releasePeople = 97, facePlayer = 104;
 // A command with no meaning yet (3 operand bytes).
 constexpr std::uint16_t unknown = 55;
 
@@ -129,6 +129,7 @@ void saveAndLoad() {
 	s.cries = {25};
 	s.message = script::Message{12, 3};
 	s.held = true;
+	s.turnToPlayer = true;
 	auto bytes = script::save(s);
 	auto back = script::load(bytes);
 	PT_CHECK(back && *back == s);
@@ -417,6 +418,7 @@ void messages() {
 	Builder f(1);
 	f.entry(0);
 	f.op(holdPeople);
+	f.op(facePlayer);
 	f.op(showMessage).u8(5);
 	f.op(waitPress);
 	f.op(setNumber).u16(0x4000).u16(1);
@@ -435,6 +437,8 @@ void messages() {
 	at({true, true, false});
 	PT_CHECK(s.contexts[0].until == script::Until::Still && !s.message);
 	at({false, false, true});
+	// Once no one is mid-step, 104 asks for the turn and 44 runs in the same frame.
+	PT_CHECK(s.turnToPlayer && s.message == (script::Message{7, 5}));
 	PT_CHECK(s.message == (script::Message{7, 5}) && s.contexts.size() == 1);
 	PT_CHECK(s.contexts[0].until == script::Until::MessageOut);
 	at({false, true, false});  // a press while the text comes out does not end 44

@@ -15,6 +15,7 @@ field state:
 - **Sounds** asked for and not yet taken (command 73), and **cries** by species (command 76).
 - **The message** last asked for (command 44): bank and index, for the message box to show.
 - **Held**: whether the player and the people are held still (from 96 to 97), for the field to honour.
+- **Turn to the player**: asked by 104, for the field to make (it knows who was talked to) and clear.
 - **Flags**: saved flags 1-2911 (364 bytes) and 64 temporary flags (0x4000-0x403F). Flag 0 is no flag: it reads clear
   and cannot be set.
 
@@ -57,11 +58,12 @@ world stays in Lua until the world it drives is C++.
 
 ## Coverage
 
-The meanings in C++ today: commands 2, 17, 18, 22, 26-32, 35-42, 44, 49, 52, 73, 76, 96 and 97. Command 73 asks for a sound: the
+The meanings in C++ today: commands 2, 17, 18, 22, 26-32, 35-42, 44, 49, 52, 73, 76, 96, 97 and 104. Command 73 asks for a sound: the
 number goes to `ScriptState::sounds`, saved with the state, for whoever plays sounds to take each frame. Command 44
 sets `ScriptState::message` to message *n* of the context's bank and waits until the message is out; 49 waits for a
 press; 52 closes the box (clears the message) and goes on. 96 sets `held` and waits until no one is mid-step (the
-wait is `likely`, not yet run); 97 clears it. 76 puts a species in `ScriptState::cries`. 75 (wait for a sound) is
+wait is `likely`, not yet run); 97 clears it. 76 puts a species in `ScriptState::cries`. 104 sets `turnToPlayer` and goes on; the field does not take it
+yet (the talked-to person is not in the field state). 75 (wait for a sound) is
 not run: how long a sound plays is not in the simulation yet (O34).
 
 

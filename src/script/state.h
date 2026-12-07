@@ -75,6 +75,9 @@ struct ScriptState {
 	// The player and the people are held still by a script (from command 96 to command 97): the game's bit 0x40 on
 	// every object record (game-scripts.md).
 	bool held = false;
+	// The person whose script runs is to turn to face the player (command 104), until the field does it and clears
+	// this: the field knows who was talked to.
+	bool turnToPlayer = false;
 
 	bool operator==(const ScriptState &) const = default;
 };

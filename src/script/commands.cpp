@@ -20,6 +20,7 @@ inline constexpr std::uint16_t waitPress = 49;
 inline constexpr std::uint16_t closeMessage = 52;
 inline constexpr std::uint16_t holdPeople = 96;
 inline constexpr std::uint16_t releasePeople = 97;
+inline constexpr std::uint16_t facePlayer = 104;
 inline constexpr std::uint16_t compareNumber = 17;
 inline constexpr std::uint16_t compareVariables = 18;
 inline constexpr std::uint16_t setFlag = 30;
@@ -214,6 +215,12 @@ Commands Commands::engine() {
 	// Confirmed: the hold bit is cleared; the script goes on at once.
 	c.set(id::releasePeople, [](Machine &m) -> Result<Flow> {
 		m.state().held = false;
+		return Flow::Continue;
+	});
+	// Confirmed: the person talked to turns to face the player, and the script goes on in the same frame. The turn is
+	// the field's to make.
+	c.set(id::facePlayer, [](Machine &m) -> Result<Flow> {
+		m.state().turnToPlayer = true;
 		return Flow::Continue;
 	});
 	// Confirmed: the message box closes, and the script goes on at once.
