@@ -72,6 +72,12 @@ void fillHalf(Blob &chip, std::size_t half, std::uint32_t money, std::uint32_t f
 	test::put16(chip, b + 0x68 + 14, 0xFFFF);
 	test::put32(chip, b + 0x78, 0x12345678);
 	test::put32(chip, b + 0x7C, money);
+	test::put16(chip, b + 0x8A, 12);  // play time 12:34:56
+	chip[b + 0x8C] = 34;
+	chip[b + 0x8D] = 56;
+	chip[b + 0x132C + 49] = 0x08;  // species 396 caught
+	chip[b + 0x136C + 49] = 0x0C;  // 396 and 395 seen
+	chip[b + 0x136C] = 0x01;       // and 1
 	chip[b + 0x80] = 1;
 	chip[b + 0x82] = 0x05;
 	test::put16(chip, b + 0x12E8, 2);
@@ -123,6 +129,8 @@ void readsBack() {
 	PT_CHECK(s->rivalName[0] == 0x12C && s->rivalName[2] == 0x12E && s->rivalName[3] == 0xFFFF);
 	PT_CHECK(s->trainerId == 0x12345678 && s->money == 3500 && s->badges == 0x05 && s->respawn == 2);
 	PT_CHECK(s->zone == 342 && s->x == 118 && s->y == 854 && s->facing == 3);
+	PT_CHECK(s->playHours == 12 && s->playMinutes == 34 && s->playSeconds == 56);
+	PT_CHECK(s->dexCaughtCount() == 1 && s->dexSeenCount() == 3 && (s->dexCaught[49] & 0x08) != 0);
 	PT_CHECK(s->party.size() == 2);
 	if (s->party.size() == 2) {
 		const auto &m = s->party[0];
@@ -186,6 +194,12 @@ void writes() {
 	s->party[0].battle[4] = 9;
 	s->party[1].sections[1][0] = 0x55;  // whichever section is stored second
 	s->party.pop_back();
+	s->playHours = 999;
+	s->playSeconds = 59;
+	formats::setDexBit(s->dexCaught, 1);
+	formats::setDexBit(s->dexSeen, 512);  // the last bit
+	formats::setDexBit(s->dexSeen, 513);  // past the bits: nothing
+	formats::setDexBit(s->dexSeen, 0);
 	auto out = formats::writeSave(base, *s);
 	PT_CHECK(out.has_value());
 	if (!out)
@@ -202,6 +216,8 @@ void writes() {
 	PT_CHECK((r->pockets[0] == std::vector<formats::ItemSlot>{{1, 5}}) && r->pockets[7].empty() &&
 	         r->pockets[1] == s->pockets[1] && rom::le32(rom::Bytes(*out), 0x630 + 8) == 0);
 	PT_CHECK(r->party.size() == 1 && r->party[0].level() == 9 && r->party[0].sections == s->party[0].sections);
+	PT_CHECK(r->playHours == 999 && r->playMinutes == 34 && r->playSeconds == 59 && r->dexCaughtCount() == 2 &&
+	         r->dexSeenCount() == 4 && r->dexSeen[63] == 0x80 && r->dexCaught == s->dexCaught);
 	PT_CHECK(r->name == s->name && r->rivalName == s->rivalName && r->trainerId == s->trainerId && r->respawn == 2);
 
 	// Written again, it goes back to the upper half; the place unchanged leaves the location tile as it is.

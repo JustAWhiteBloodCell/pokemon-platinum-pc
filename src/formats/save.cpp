@@ -1,6 +1,7 @@
 #include "formats/save.h"
 
 #include <algorithm>
+#include <bit>
 #include <format>
 #include <string>
 
@@ -13,6 +14,8 @@ using rom::le32;
 
 // Block 0 (docs/re/saves.md).
 constexpr std::size_t nameAt = 0x68, trainerIdAt = 0x78, moneyAt = 0x7C, genderAt = 0x80, badgesAt = 0x82;
+constexpr std::size_t playTimeAt = 0x8A;  // hours u16, minutes, seconds (docs/re/saves.md)
+constexpr std::size_t dexCaughtAt = 0x132C, dexSeenAt = 0x136C;
 constexpr std::size_t respawnAt = 0x12E8;  // where a lost battle wakes the player (docs/re/saves.md)
 constexpr std::size_t partyCountAt = 0x9C, partyAt = 0xA0, rivalNameAt = 0x27E8;
 constexpr std::size_t variablesAt = 0xDAC, flagsAt = variablesAt + 2 * savedVariableCount;
@@ -180,6 +183,11 @@ Result<Save> readSave(Bytes file) {
 	s.gender = b[genderAt];
 	s.badges = b[badgesAt];
 	s.respawn = le16(b, respawnAt);
+	s.playHours = le16(b, playTimeAt);
+	s.playMinutes = b[playTimeAt + 2];
+	s.playSeconds = b[playTimeAt + 3];
+	std::copy_n(b.begin() + dexCaughtAt, dexBytes, s.dexCaught.begin());
+	std::copy_n(b.begin() + dexSeenAt, dexBytes, s.dexSeen.begin());
 	for (std::size_t i = 0; i < s.rivalName.size(); ++i)
 		s.rivalName[i] = le16(b, rivalNameAt + 2 * i);
 	std::uint32_t count = le32(b, partyCountAt);
@@ -258,6 +266,11 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 	b[genderAt] = s.gender;
 	b[badgesAt] = s.badges;
 	put16(b + respawnAt, s.respawn);
+	put16(b + playTimeAt, s.playHours);
+	b[playTimeAt + 2] = s.playMinutes;
+	b[playTimeAt + 3] = s.playSeconds;
+	std::ranges::copy(s.dexCaught, b + dexCaughtAt);
+	std::ranges::copy(s.dexSeen, b + dexSeenAt);
 	for (std::size_t i = 0; i < s.rivalName.size(); ++i)
 		put16(b + rivalNameAt + 2 * i, s.rivalName[i]);
 	put32(b + partyCountAt, static_cast<std::uint32_t>(s.party.size()));
@@ -323,6 +336,20 @@ Result<bool> Save::flag(std::uint16_t n) const {
 	if (n / 8u >= flags.size())
 		return fail(std::format("save: flag {} is past the saved flags (0-2911)", n));
 	return n != 0 && (flags[n / 8u] >> (n % 8u) & 1) != 0;
+}
+
+std::size_t Save::dexCaughtCount() const {
+	return static_cast<std::size_t>(std::ranges::fold_left(dexCaught, 0, [](int n, std::uint8_t b) { return n + std::popcount(b); }));
+}
+
+std::size_t Save::dexSeenCount() const {
+	return static_cast<std::size_t>(std::ranges::fold_left(dexSeen, 0, [](int n, std::uint8_t b) { return n + std::popcount(b); }));
+}
+
+void setDexBit(std::array<std::uint8_t, dexBytes> &bits, std::uint16_t species) {
+	if (species == 0 || species > dexBytes * 8)
+		return;
+	bits[(species - 1u) / 8] = static_cast<std::uint8_t>(bits[(species - 1u) / 8] | 1u << ((species - 1u) % 8));
 }
 
 }  // namespace pt::formats

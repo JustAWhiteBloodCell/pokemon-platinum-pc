@@ -131,6 +131,9 @@ Result<PartyMember> readPartyMember(Bytes entry);
 // The entry's 236 bytes, encrypted, with the checksum made again from the sections.
 std::array<std::uint8_t, partyEntrySize> writePartyMember(const PartyMember &m);
 
+// The Pokédex's caught and seen bits (saves.md, Pokédex): species n at bit (n - 1) % 8 of byte (n - 1) / 8.
+inline constexpr std::size_t dexBytes = 0x40;
+
 struct Save {
 	std::size_t half = 0;  // the half read: 0 or 1
 	std::array<SaveFooter, 2> footers{};
@@ -140,6 +143,9 @@ struct Save {
 	std::uint8_t gender = 0;  // the player's: 0 the boy, 1 the girl (only these two seen)
 	std::uint8_t badges = 0;  // a bit per badge
 	std::uint16_t respawn = 0;  // where a lost battle wakes the player: 1-20 (docs/re/battle.md, Losing)
+	std::uint16_t playHours = 0;  // the play time (saves.md)
+	std::uint8_t playMinutes = 0, playSeconds = 0;
+	std::array<std::uint8_t, dexBytes> dexCaught{}, dexSeen{};
 	std::array<std::uint16_t, 8> rivalName{};  // as name
 	std::vector<PartyMember> party;
 	std::uint32_t zone = 0;
@@ -161,7 +167,13 @@ struct Save {
 	Result<std::uint16_t> variable(std::uint16_t id) const;
 	// Flag `n`, 0-2911; flag 0 reads clear. A higher number is refused.
 	Result<bool> flag(std::uint16_t n) const;
+	// How many species the Pokédex has caught, or seen.
+	std::size_t dexCaughtCount() const;
+	std::size_t dexSeenCount() const;
 };
+
+// Sets species `species`' bit in `bits`; species 0 and those past the bits are left alone.
+void setDexBit(std::array<std::uint8_t, dexBytes> &bits, std::uint16_t species);
 
 // A chip image of 0x80000 bytes, or a .dsv file (the same, then DeSmuME's footer). The half read is the one whose
 // two blocks are both valid; when both halves are, the one whose block 0 footer has the larger first word

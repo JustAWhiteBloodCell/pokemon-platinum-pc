@@ -55,6 +55,7 @@ flags are byte for byte the same. So the script runner's block at RAM 0x0227EF5C
 | 0x007C | 4 | Money | `confirmed`: 3,000 in the new game, 3,500 after the first battles; set to 123,456, the game's RAM holds it ([proof](#proof-by-the-game)) |
 | 0x0080 | 1 | The player's gender: 0 the boy, 1 the girl | `confirmed`: 0 in the three saves; set to 1, the girl stands on the field after Continue (g1) |
 | 0x0082 | 1 | Badges, one bit each: a loss's money counts the set bits ([battle.md](battle.md#losing)) | `confirmed` in RAM (block 0 + 0x82, 0x0227E232, and the battle's copies): written 3 and 0xFF, a loss cost the rate of 2 and of 8 badges; the save's byte is read as a copy of RAM, `likely` |
+| 0x008A | 4 | Play time: hours u16, minutes u8, seconds u8 | `likely`: in RAM (0x0227E23A) the seconds went from 10 to 12 in 120 frames (c1); the explainer reads a carry into minutes and hours that stops at 999:59:59, not run |
 | 0x009C | 4 | Party count | `likely`: 1 with one Pokémon, 0 before the first |
 | 0x00A0 | 6 × 0xEC | Party, entry below | `likely` |
 | 0x0630 | 0x770 | The bag: eight pockets of 4-byte slots, [below](#the-bag) | `confirmed`, below |
@@ -72,6 +73,9 @@ flags are byte for byte the same. So the script runner's block at RAM 0x0227EF5C
 | 0x2882 | 2 | Tile y beside it (854) | `confirmed` with x: set to (4, 6) with the bedroom's location, the player stands at (4, 6) (t5) |
 | 0x2858-0x2890 | | The player's record as saved: facing and tile above; 0x50 at 0x2878, 843 at 0x287C, 2 at 0x2880 | `guess` for the rest |
 | 0x27E8 | 16 | The rival's name, codes as the player's | `confirmed`: written in the save, the same codes are at RAM 0x02280998 after Continue (r2); written there before the first rival battle, the battle opens with a three-character name, seven in the control (r1) |
+| 0x1328 | 4 | 0xBEEFCAFE, the Pokédex's mark | `likely`: in RAM (0x0227F4D8, c1) |
+| 0x132C | 0x40 | The Pokédex's caught bits: species *n* at bit (*n* - 1) mod 8 of byte (*n* - 1) / 8 | `confirmed` in RAM: Starly's (396) bit went from 0 to 1 when it was caught, after the throw and before any save (c1) |
+| 0x136C | 0x40 | The seen bits, the same way | `confirmed` in RAM as the caught bits (c1); the explainer reads that a wild Pokémon's appearance alone sets it too, not run |
 | 0x0E20, 0x0E40, 0x1830, 0x61B0 | | Each went up by one with the one step | `guess`: step counters |
 
 ### The bag
@@ -143,6 +147,40 @@ starts with the Pokémon's name: up to 11 character codes, 0xFFFF after the last
 battler holds at +0x36; D starts with the trainer's name, the battler's +0x54. Not changed and seen again: no run
 writes them. The engine keeps both in the party's battlers, and the save's trainer id in `sim::wild::State`.
 
+### A caught Pokémon's entry
+
+Run c1 (`.harness/work/caught0.py`, from `balls-wild-interp.dst`): a Master Ball catches the wild level-2 Starly on
+Route 201 (zone 342) with two in the party, and the third entry is decoded. Each field below is the explainer's
+reading of the code that builds the entry, and the run's value agrees with it: `confirmed` by c1 as far as one catch
+shows; how the met location and the terrain are chosen is not known yet.
+
+| Field | Where | c1 |
+|---|---|---|
+| Header flags | +0x04 | 0 |
+| Held item | A +0x02 | 0 |
+| Experience | A +0x08 | 9, level 2's |
+| Friendship | A +0x0C | 70, the species' base friendship (personal byte 0x14) |
+| Ability | A +0x0D | 51: the species' second ability when it has one and the personality is odd, else the first |
+| Markings, effort values | A +0x0E, A +0x10-0x15 | 0 |
+| Language | A +0x0F | 2 |
+| Moves, PP | B +0x00, +0x08 | the level's moves, full PP |
+| PP ups | B +0x0C | 0 |
+| IVs | B +0x10 | bits 30 (egg) and 31 (nicknamed) clear |
+| Gender bits | B +0x18 | 0x02 |
+| Met location (copy) | B +0x1E | 16 |
+| Name | C +0x00 | the species' name, 0xFFFF after it |
+| Origin game | C +0x17 | 12 |
+| Trainer's name | D +0x00 | the player's |
+| Met date | D +0x13-0x15 | year − 2000, month, day: 26, 1, 1 (the harness's clock) |
+| Met location | D +0x18 | 16 |
+| Pokérus | D +0x1A | 0 |
+| Ball | D +0x1B | 1, the Master Ball; the save's own Pokémon has 4, the Poké Ball |
+| Met level, trainer's gender | D +0x1C bits 0-6, bit 7 | 2, 0 |
+| Terrain | D +0x1D | 2; 0x18 for the save's own Pokémon |
+
+The battle values from +0x14 to the end (0x50 bytes: an empty mail and the seal places) are byte for byte those of
+the save's own Pokémon.
+
 ## Boxes
 
 Block 1 holds the PC's boxes. In RAM it sits at 0x0228B0DC, right after block 0's copy (0x0227E1B0 + 0xCF2C), as
@@ -165,7 +203,7 @@ screens that follow:
 
 | Run | Before | Found |
 |---|---|---|
-| b1 | current box 0, all empty | The Pokémon's personality at 0x0228B0E0 (box 0, slot 0) and nowhere else in the party; its sections decrypt with the checksum right, D +0x1C = 4 (the Poké Ball, [battle.md](battle.md#catching)) |
+| b1 | current box 0, all empty | The Pokémon's personality at 0x0228B0E0 (box 0, slot 0) and nowhere else in the party; its sections decrypt with the checksum right |
 | b2 | current box 3, slots 0 and 1 filled | Box 3, slot 2 (0x0228E1C0); current box 3 |
 | b3 | current box 17, all 30 filled | Box 0, slot 0; current box 0 |
 
@@ -239,19 +277,18 @@ effort values, moves and PP are written there, and the rest of the entry (names,
 A new game (no file), a battle on, and a Pokémon caught in play, in the party or a box, are refused: the entry the
 game builds for a catch is not read yet (O44). The field menu's Save entry calls it.
 
-Not verified: a save written this way loaded by the game (`writeSave`'s own fields are, [Writing](#writing)); the
-play time and the Pokédex are not written.
+Not verified: a save written this way loaded by the game (`writeSave`'s own fields are, [Writing](#writing)); play's
+own play time is not counted (the start save's is written back), and play does not set the Pokédex's bits.
 
 ## Next
 
 1. A second save of the same game made in the game, to see the halves alternate and the footer's first word grow.
-2. The entry the game builds for a caught Pokémon, so that catches can be saved.
-3. The play time and the Pokédex.
+2. How a catch's met location and terrain are chosen, so that catches can be saved.
 
 ## The reader
 
 `src/formats/save.cpp` reads a chip image or a `.dsv`: both blocks of each half with their footers and CRCs, block
-0's fields above (the player's and the rival's names, the gender, the saved variables and flags among them), the bag's pockets without their empty slots, and party entries decrypted and checked against their checksum; from block 1, the current box and every box slot, checked the same way, and `writeSave` writes them back. `PartyMember::section` undoes the order, and `species`, `move` and `pp` read A and B; `tests/save_test.cpp` lays all 32 index values out and reads them back.
+0's fields above (the player's and the rival's names, the gender, the saved variables and flags among them), the bag's pockets without their empty slots, the play time, the Pokédex's caught and seen bits, and party entries decrypted and checked against their checksum; from block 1, the current box and every box slot, checked the same way, and `writeSave` writes them back. `PartyMember::section` undoes the order, and `species`, `move` and `pp` read A and B; `tests/save_test.cpp` lays all 32 index values out and reads them back.
 It reads the half whose two blocks are valid; when both are, the one with the larger first footer word, which
 assumes that word counts saves (`guess`). `tests/save_test.cpp` runs it on synthetic chips; with `PT_SAVE` set to a
 `.dsv`, on that too. On the five harness saves: the three first saves and p3e read with the zone and tile RAM shows,
