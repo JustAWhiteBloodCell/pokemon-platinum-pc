@@ -433,6 +433,7 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 	if (!field_) {
 		return std::unexpected(Error{"no rules loaded"});
 	}
+	const sim::FieldInput before = std::exchange(held_, input);
 	if (wild_.battle) {
 		heard_ = {};
 		return {};
@@ -457,7 +458,8 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 	// The travelling partner is not read from the save yet: 0, none.
 	const script::Input told{box.out(), press, state.motion == sim::Motion::Stand,
 							 [&](std::uint16_t id) { return sim::movementOf(state, id); },
-							 trainerKind_, fighters, 0, trainerText_};
+							 trainerKind_, fighters, 0, trainerText_,
+							 static_cast<std::uint16_t>(padPressed(input, before, false) | (press ? script::pad::a : 0))};
 	if (auto ran = script::step(scripts, commands_, files_, told); !ran) {
 		const script::Error &e = ran.error();
 		scriptError_ = "command " + std::to_string(e.command) + (e.unknown ? " (no meaning yet)" : "") + ": " + e.message;
@@ -692,6 +694,28 @@ rom::Result<void> Game::reload() {
 	}
 	field_ = std::move(*field);
 	return {};
+}
+
+std::uint16_t padHeld(const sim::FieldInput &input) {
+	std::uint16_t keys = 0;
+	if (input.dx > 0) {
+		keys |= script::pad::right;
+	} else if (input.dx < 0) {
+		keys |= script::pad::left;
+	}
+	if (input.dz > 0) {
+		keys |= script::pad::down;
+	} else if (input.dz < 0) {
+		keys |= script::pad::up;
+	}
+	if (input.run) {
+		keys |= script::pad::b;
+	}
+	return keys;
+}
+
+std::uint16_t padPressed(const sim::FieldInput &now, const sim::FieldInput &before, bool confirm) {
+	return static_cast<std::uint16_t>((padHeld(now) & ~padHeld(before)) | (confirm ? script::pad::a : 0));
 }
 
 std::size_t characterFrame(const sim::FieldState &state, std::size_t frames) {

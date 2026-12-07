@@ -185,6 +185,7 @@ private:
 	script::TrainerText trainerText_;  // from trtblofs.narc and trtbl.narc
 	std::unique_ptr<const sim::wild::World> wildWorld_;
 	std::uint8_t hour_ = 12;
+	sim::FieldInput held_{};  // the input of the frame before, for newly pressed keys
 	std::size_t glyphs_ = 0;  // of the font, which every character code must be within
 	sim::FieldState state_;
 	script::ScriptState scripts_;
@@ -197,6 +198,11 @@ private:
 // Which of a character's `frames` shows the state, from 0. Sets of 16 frames or more: four a facing, in the order up,
 // down, left, right, the running ones from 16 (play.md). Sets of 4 to 15: one a facing.
 // Fewer: the first.
+// The keys a field input holds, as script::pad bits: the direction pad (+z is down) and run as B.
+[[nodiscard]] std::uint16_t padHeld(const sim::FieldInput &input);
+// The keys newly pressed this frame: those held now and not on the frame before, and A when confirm is pressed.
+[[nodiscard]] std::uint16_t padPressed(const sim::FieldInput &now, const sim::FieldInput &before, bool confirm);
+
 std::size_t characterFrame(const sim::FieldState &state, std::size_t frames = 32);
 std::size_t characterFrame(const sim::Person &person, std::size_t frames = 32);
 

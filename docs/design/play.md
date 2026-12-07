@@ -201,6 +201,10 @@ draws that talk's first page.
 `Game::heard()` gives the sounds and cries of the last step: the scripts' and sound 1500 on each page turn, none on the
 press that closes the box (`confirmed`, `message_frame.py`). Nothing plays them yet (O35).
 
+The scripts see the keys newly pressed each step (`script::Input::pressed`, read by signs' 58 and 59): a direction or
+run (as B) on the step it is first held, and A when a confirm press is not taken by turning a page. The field input
+has no X (O48).
+
 ## Wild battles
 
 `Game` keeps the party (from the save, `startFromSave`), the field generator and the battle in `sim::wild::State`, saved

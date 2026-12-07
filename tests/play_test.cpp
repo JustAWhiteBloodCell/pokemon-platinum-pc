@@ -48,6 +48,16 @@ void frames() {
 	PT_CHECK(apps::characterFrame(at(Facing::Right, Motion::Stand, 16 + 12)) == 14);
 }
 
+// The keys the scripts see as newly pressed (58, 59): a direction or B on the frame it is first held, and A with confirm.
+void padKeys() {
+	namespace pad = script::pad;
+	PT_CHECK(apps::padHeld({.dx = 1}) == pad::right && apps::padHeld({.dx = -1, .run = true}) == (pad::left | pad::b));
+	PT_CHECK(apps::padHeld({.dz = -1}) == pad::up && apps::padHeld({.dz = 1}) == pad::down && apps::padHeld({}) == 0);
+	PT_CHECK(apps::padPressed({.dz = 1}, {}, false) == pad::down);
+	PT_CHECK(apps::padPressed({.dz = 1}, {.dz = 1}, false) == 0);  // held, not new
+	PT_CHECK(apps::padPressed({.dz = 1, .run = true}, {.dz = 1}, true) == (pad::b | pad::a));
+}
+
 void smallSets() {
 	using sim::Facing;
 	using sim::Motion;
@@ -791,6 +801,7 @@ void playersRom() {
 }  // namespace
 
 int main() {
+	padKeys();
 	frames();
 	smallSets();
 	looks();
