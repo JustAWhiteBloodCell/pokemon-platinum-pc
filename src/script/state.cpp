@@ -540,7 +540,7 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	s.turnToPlayer = turn == 1;
 	for (Text &t : s.buffers) {
 		const auto v = r.get(1);
-		if (v > static_cast<std::uint8_t>(Text::PocketName)) {
+		if (v > static_cast<std::uint8_t>(lastText)) {
 			return fail("the script state has a message buffer out of range");
 		}
 		t = static_cast<Text>(v);

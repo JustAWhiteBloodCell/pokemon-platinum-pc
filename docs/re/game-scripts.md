@@ -232,10 +232,10 @@ routine with her code as found or 0x30; what 0xF1 names is not known, and the en
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
 Variables and flags, and 34, 20, 21, 44, 45, 48, 49, 52, 75, 76, 77, 78, 79, 81, 82, 84, 85, 87, 94, 95, 96, 97, 100, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 55, 56, 3, 53, 57, 58, 59, 62, 64, 65, 66, 67, 105, 188, 189, 190, 203, 204,
-228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 281, 302, 327, 328, 333, 334, 347, 354, 390, 391, 392, 393, 394, 410, 411, 438, 439, 445, 461, 505, 513, 523, 566, 568, 571, 645, 672, 674, 685, 702, 754, 787, 812, 813, 814, 824, 825, 826, 827, 300, 301, 397, 398, 399, 400, 557, 360, 361, 362, 363, 364, 345, 346, 643, 600, 601, 705, 706, 109, 180, 181, 161 and 337. Run from a fresh state
+228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 281, 302, 327, 328, 333, 334, 347, 354, 390, 391, 392, 393, 394, 410, 411, 438, 439, 445, 461, 505, 513, 523, 566, 568, 571, 645, 672, 674, 685, 702, 754, 787, 812, 813, 814, 824, 825, 826, 827, 300, 301, 397, 398, 399, 400, 557, 360, 361, 362, 363, 364, 345, 346, 643, 600, 601, 705, 706, 109, 180, 181, 161, 337 and 207. Run from a fresh state
 for up to 64 frames, with each movement counted done at once, each sound, volume fade (84, 85), screen fade, count down (3) and healing machine (571) over at once, each battle won at once, each shop closed at once, each starter screen closed at once on the first starter, each start of the field map (161) over at once, each warp (190) made at once, each save (301) ended at once unwritten with a save present (300 gives 3), a door wherever 360 looks, A pressed each step (so YES
-at every 62, and the first option of every choice menu), no Pokémon in the party (none marked for 281), no record of save section 14 in use, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, none of 702's saved counts, the field generator at 0, the clock at 12 o'clock, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 3,127 end,
-529 stop at a command with no meaning yet (189 different commands), 1 at a 56 with no board, 9 at a 109 (no one is present), 394 at a
+at every 62, and the first option of every choice menu), no Pokémon in the party (none marked for 281), no record of save section 14 in use, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, none of 702's saved counts, the field generator at 0, the clock at 12 o'clock, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 3,129 end,
+527 stop at a command with no meaning yet (190 different commands), 1 at a 56 with no board, 9 at a 109 (no one is present), 394 at a
 230 whose trainer has no line of that kind (the pass starts the trainers' shared routine with every trainer's number;
 trainers without such a line have scripts of their own, `guess`), 2 at movement action 41, 1 at a 233 whose number names a trainer
 past the archive (event number 3927), 4 at a 568 of kind 6 or 9 (O60), and 12 still run (A at every choice menu). With `PT_SCRIPT_STOPS` naming a file, the pass writes each entry's outcome there, a line each. The commands that stop the most entries:
@@ -298,7 +298,11 @@ Two checks are exact, over every use, and make their rows `likely`:
 | 205 | 1 byte | Put the player's name (the profile's start, 0x0227E218) into message buffer *n*: with 205 on buffer 0 as found, changing a character of the name changes the drawn box; with 205 moved to buffer 3, the name no longer changes it |
 | 206 | 1 byte | Put the save's other name, the rival's (block 0 + 0x27E8, RAM 0x02280998 in that state), into message buffer *n*: with 206 on buffer 1 as found, changing a character of that name changes the drawn box; with 206 moved to buffer 3, it no longer does |
 
-207 (a name chosen by the gender byte) fills a buffer the same way (`likely`, from the explainer; not yet run). The scripts name buffers 0-4.
+**Command 207** (`confirmed` by `tools/harness/script_othername.py`, from the mother's script: the gender byte set and
+`207 2` written after her 73; the explainer named the routines). One byte, a buffer. It puts the other character's
+name, from message bank 553, into the buffer: entry 1 for a boy (gender byte 0) and entry 0 for a girl (1), the
+string the game puts in buffer 2 being that entry's codes. It goes on in the same frame. The engine sets the buffer to
+`Text::OtherName` with the entry as its value (O86). The scripts name buffers 0-4.
 
 **Command 228** (`confirmed` by `script_commands.py`: 228 0x8004 and then 76 0x8004 written after the mother's 73,
 so that the cry routine shows what 228 left): its one operand is a variable, which gets the number the event was

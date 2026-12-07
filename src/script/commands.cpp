@@ -21,7 +21,7 @@ inline constexpr std::uint16_t playCry = 76;
 inline constexpr std::uint16_t waitPress = 49;
 inline constexpr std::uint16_t waitKey = 48;
 inline constexpr std::uint16_t closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, countDown = 3, changePlayer = 203, applyPlayer = 204,
-						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, removePerson = 101, setMovement = 109, openStarters = 180, takeStarter = 181, restartField = 161, blankScreens = 337, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, setTemplateFacing = 393, randomBelow = 439, showMessageBy = 45, anyVirus = 281, clearFlag961 = 354, moveWarp = 394, playOnPlayer7 = 87, fadeMusic = 84, unfadeMusic = 85, resetSpecialSlot = 754, recordUsed = 302, checkHeaps = 787, restartMusic = 82, menuFromRight = 826, menuFromBottom = 827, saveStatus = 300, section7Mark = 557, setUpDoor = 360, freeDoor = 362, openDoor = 363, closeDoor = 364, waitDoor = 361, readShoes = 345, giveShoes = 346, setVolume = 643, writeSave = 301, showClock = 397, hideClock = 398, giveReply = 399, pause = 400, wearSavingLook = 600, dropSavingLook = 601, showSaveInfo = 705, hideSaveInfo = 706, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
+						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, removePerson = 101, setMovement = 109, openStarters = 180, takeStarter = 181, restartField = 161, blankScreens = 337, bufferOtherName = 207, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, setTemplateFacing = 393, randomBelow = 439, showMessageBy = 45, anyVirus = 281, clearFlag961 = 354, moveWarp = 394, playOnPlayer7 = 87, fadeMusic = 84, unfadeMusic = 85, resetSpecialSlot = 754, recordUsed = 302, checkHeaps = 787, restartMusic = 82, menuFromRight = 826, menuFromBottom = 827, saveStatus = 300, section7Mark = 557, setUpDoor = 360, freeDoor = 362, openDoor = 363, closeDoor = 364, waitDoor = 361, readShoes = 345, giveShoes = 346, setVolume = 643, writeSave = 301, showClock = 397, hideClock = 398, giveReply = 399, pause = 400, wearSavingLook = 600, dropSavingLook = 601, showSaveInfo = 705, hideSaveInfo = 706, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
 						waitFade = 189;
 inline constexpr std::uint16_t holdPeople = 96;
 inline constexpr std::uint16_t releasePeople = 97;
@@ -421,6 +421,19 @@ Commands Commands::engine() {
 			return Flow::Continue;
 		});
 	}
+	// 207 (game-scripts.md, Command 207): a boy's other character is entry 1, a girl's entry 0.
+	c.set(id::bufferOtherName, [](Machine &m) -> Result<Flow> {
+		auto n = m.u8();
+		if (!n) {
+			return std::unexpected(n.error());
+		}
+		if (*n >= bufferCount) {
+			return std::unexpected(Error{std::format("message buffer {} is past the {} kept", *n, bufferCount)});
+		}
+		m.state().buffers[*n] = Text::OtherName;
+		m.state().bufferValues[*n] = m.state().gender == 0 ? 1 : 0;
+		return Flow::Continue;
+	});
 	// 209-211 and 828 (game-scripts.md, Commands 209 and 828, Command 210, Command 211): a buffer (a byte, never a
 	// variable) and an item or a pocket (a value).
 	for (const auto &[command, text] : {std::pair{id::bufferItem, Text::ItemName},
