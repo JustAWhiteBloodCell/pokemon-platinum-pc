@@ -58,5 +58,4 @@ The names reach the save at block 0 offset 0x68 (the player) and 0x27E8 (the riv
 says: a run that typed C, M and OK saved 0x12D 0x137 0xFFFF there, and the rival's B saved 0x12C 0xFFFF (`confirmed`,
 one run each).
 
-The keypad bits differ from `tools/harness/nds.py`'s names for START and SELECT: the library reads bit 2 as SELECT
-and bit 3 as START, so the checker presses those by bit.
+The checker presses START and SELECT by their bits in the library's keypad word: bit 2 is SELECT and bit 3 START.
