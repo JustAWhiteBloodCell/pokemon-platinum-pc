@@ -528,11 +528,22 @@ void flyByMap(const rom::Image &image) {
 		PT_CHECK(press(Action::Menu) && press(Action::Confirm) && press(Action::Confirm) && press(Action::Confirm));
 	};
 	openMap();
-	PT_CHECK(menus->townMap() && menus->townMap()->x == 3 && menus->townMap()->z == 26 && !menus->party());
-	PT_CHECK(press(Action::Cancel) && !menus->townMap() && menus->party() == 0u);
+	PT_CHECK(menus->townMap() && menus->townMap()->x == 3 && menus->townMap()->z == 26 && menus->party() == 0u);
+	// Keys do nothing on the way in; B from kMapInput closes, the menus keeping every frame until the party is back.
+	for (std::uint16_t age = 2; age < apps::kMapInput; ++age) {
+		PT_CHECK(press(Action::Cancel) && menus->townMap() && menus->townMap()->ending == apps::TownMapEnd::None);
+	}
+	PT_CHECK(press(Action::Cancel) && menus->townMap() && menus->townMap()->ending == apps::TownMapEnd::Closed);
+	for (std::uint16_t closing = 2; closing < apps::kMapPartyBack + 2 * apps::kMapCoverSteps - 1; ++closing) {
+		PT_CHECK(press(std::nullopt) && menus->townMap());
+	}
+	PT_CHECK(press(std::nullopt) && !menus->townMap() && menus->party() == 0u);
 	PT_CHECK(press(Action::Cancel) && press(Action::Cancel));
 	PT_CHECK(!menus->party() && !menus->menu());
 	openMap();
+	for (std::uint16_t age = 2; age < apps::kMapInput; ++age) {
+		PT_CHECK(press(std::nullopt));
+	}
 	input::Actions down;
 	down.set(static_cast<std::size_t>(Action::Down));
 	PT_CHECK(press(std::nullopt, down));
@@ -540,11 +551,13 @@ void flyByMap(const rom::Image &image) {
 		PT_CHECK(press(std::nullopt));
 	}
 	PT_CHECK(menus->townMap() && menus->townMap()->z == 27 && menus->townMap()->selected == 0u);
-	PT_CHECK(press(Action::Confirm) && !menus->townMap() && !menus->takeFly());  // the use is made
+	// The use is made on the A; the field runs under the map's way out.
+	PT_CHECK(press(Action::Confirm) && menus->townMap() && !menus->party() && !menus->takeFly());
 	PT_CHECK(errors.empty());
 	for (int frame = 1; frame < sim::flyFrames; ++frame) {
 		PT_CHECK(!press(std::nullopt) && (*game)->step({}).has_value());
 	}
+	PT_CHECK(!menus->townMap());
 	PT_CHECK((*game)->state().zone == 342);
 	PT_CHECK((*game)->step({}).has_value());
 	PT_CHECK((*game)->state().zone == 411 && (*game)->state().x == 116 && (*game)->state().z == 886);

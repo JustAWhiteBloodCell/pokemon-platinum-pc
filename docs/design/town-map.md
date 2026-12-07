@@ -18,19 +18,33 @@ selected icon chooses it; B closes. `apps::townMapLanding` finds the open town's
 for zone 172, the one in the cursor's block) among `Game::flyTowns`.
 
 `apps::townMapPicture` draws the top screen: the map, the roads blended over it, the icons in their colour rows (the
-selected one flashing), the player and the cursor, the question (bank 615 entry 0) and the block's place name. In one
-run its picture matched the game's but for 12 pixels where the cursor meets Twinleaf's icon.
+selected one flashing), the player, the cursor in its cell for the map's age (`apps::townMapCursorCell`), the
+question (bank 615 entry 0) and the block's place name. In one run its picture matched the game's but for 12 pixels where the cursor meets Twinleaf's icon.
+
+## The way in and out
+
+`TownMap::age` counts frames from the A on Fly (1), and `TownMap::closing` from the map's A or B. `apps::townMapCover`
+gives what shows on each frame, as town-map.md, Fades measured. First the party screen under a black cover of 2 to 16
+sixteenths. Then the map in a circle (`apps::townMapIris`, black outside) of radius 42, 85 and 127, then whole. The
+way out is the circle at 128, 85 and 42, then black, then the party screen or the field under a cover that fades
+back. `apps::stepTownMap` takes no keys before age 72, and none after A or B. `apps::townMapDone` says when the cover
+is gone: closing 66 after B, 115 after A. `town_map_test` checks every change of the cover against the run's frames,
+the circle's rows at radius 42, and the cursor's cell on both sides of each change.
 
 ## In play
 
-When the party menu's check allows Fly, `FieldMenus::flyFrom` hides the menus and opens the map; `FieldMenus::step`
-then gives it the frame, with the held keys. B brings the party screen back. A on a town closes it and hands the
-member and the landing to `pt_play` (`FieldMenus::takeFly`), which makes the use (`Game::use` with Fly and the tile);
-`field_menu_test` flies from Route 201 to Twinleaf, which it reaches on frame 346.
+When the party menu's check allows Fly, `FieldMenus::flyFrom` closes the member menu and opens the map over the party
+screen; `FieldMenus::step` then gives it the frame, with the held keys. B: the menus keep every frame until the way
+out ends, and the party screen is back. A on a town hands the member and the landing to `pt_play`
+(`FieldMenus::takeFly`), which makes the use (`Game::use` with Fly and the tile) on that frame. The party screen
+closes, and the field runs under the map's way out, which `FieldMenus::overlays` draws over it. `field_menu_test`
+drives the whole of it through `apps::stepMenusInPlay`, as pt_play does. It flies from Route 201 to Twinleaf and
+reaches it on frame 346, and checks the frames on which B's way out gives the party screen back. None of it has been
+seen in a window.
 
 ## Not done
 
-O98: the footprints, the bottom screen, the fades and sounds, the cursor's step drawn between blocks, the cursor's
-animation (cell 1 is always drawn), which blocks the unlock bits name and what sets them (no masked block is named),
-and slot 17 (Route 221), whose flag is not its heal point row's: it can be selected while the row's flag is clear,
+O98: the footprints, the bottom screen, the sounds, OAM 6's moving sprite, row 0 keeping the circle's frame before,
+the cursor's sprite lagging its block by a frame or two, which blocks the unlock bits name and what sets them (no
+masked block is named), and slot 17 (Route 221), whose flag is not its heal point row's: it can be selected while the row's flag is clear,
 and A then does nothing.

@@ -44,6 +44,7 @@ void cursor() {
 	const apps::TownMapData d = synthetic();
 	apps::TownMap m;
 	m.x = 5, m.z = 25;
+	m.age = apps::kMapInput;
 	using input::Action;
 	// Held right: a step on the first frame, then one each kMapStepFrames, stopping at x 28.
 	std::vector<int> steps;
@@ -76,6 +77,7 @@ void choosing() {
 	};
 	apps::TownMap m;
 	m.x = 5, m.z = 25;
+	m.age = apps::kMapInput;
 	(void)apps::stepTownMap(m, d, keys({Action::Up}), {});
 	PT_CHECK(m.z == 24 && !m.selected);  // the town is closed
 	settle(m);
@@ -90,11 +92,15 @@ void choosing() {
 	PT_CHECK(apps::stepTownMap(m, d, {}, keys({Action::Confirm})) == apps::TownMapEnd::Chosen);
 	const std::vector<sim::Location> open{{9, 0, 0}, {2, 180, 777, sim::Facing::Down}};
 	PT_CHECK(apps::townMapLanding(m, d, open) == open[1]);
+	PT_CHECK(m.ending == apps::TownMapEnd::Chosen && m.closing == 1);
+	PT_CHECK(apps::stepTownMap(m, d, {}, keys({Action::Cancel})) == apps::TownMapEnd::None && m.closing == 2);
+	m.ending = apps::TownMapEnd::None;
 	PT_CHECK(apps::stepTownMap(m, d, {}, keys({Action::Cancel})) == apps::TownMapEnd::Closed);
 
 	// A block-kind icon: only its block; with two open towns of its zone, the one in the cursor's block.
 	apps::TownMap league;
 	league.x = 26, league.z = 18;
+	league.age = apps::kMapInput;
 	league.open[18] = true;
 	(void)apps::stepTownMap(league, d, keys({Action::Up}), {});
 	PT_CHECK(!league.selected);
@@ -110,6 +116,73 @@ void choosing() {
 	PT_CHECK(apps::townMapBlock(d, far) == nullptr);
 	far.unlock = 8;
 	PT_CHECK(apps::townMapBlock(d, far) != nullptr);
+}
+
+// The way in and out (town-map.md, Fades), frame by frame as one run measured them, and the cursor's two cells.
+void ways() {
+	const apps::TownMapData d = synthetic();
+	apps::TownMap m;
+	m.x = 5, m.z = 25;
+	m.age = 1;
+	using input::Action;
+	using Cover = apps::TownMapCover;
+	std::vector<std::pair<std::uint16_t, Cover>> in;
+	for (std::uint16_t age = 1; age <= 80; ++age) {
+		if (age > 1) {
+			PT_CHECK(apps::stepTownMap(m, d, keys({Action::Down}), keys({Action::Cancel})) == apps::TownMapEnd::None ||
+					 age >= apps::kMapInput);
+		}
+		if (m.ending != apps::TownMapEnd::None) {
+			break;
+		}
+		const Cover c = apps::townMapCover(m);
+		if (in.empty() || in.back().second != c) {
+			in.emplace_back(age, c);
+		}
+	}
+	// B pressed every frame closes on kMapInput, and the cursor did not move before.
+	PT_CHECK(m.ending == apps::TownMapEnd::Closed && m.age == apps::kMapInput && m.z == 25);
+	const std::vector<std::pair<std::uint16_t, Cover>> wantIn{
+		{1, {false, std::nullopt, 0}},  {6, {false, std::nullopt, 2}},  {8, {false, std::nullopt, 5}},
+		{10, {false, std::nullopt, 7}}, {12, {false, std::nullopt, 10}}, {14, {false, std::nullopt, 13}},
+		{16, {false, std::nullopt, 16}}, {45, {true, 42, 0}},            {47, {true, 85, 0}},
+		{49, {true, 127, 0}},           {51, {true, std::nullopt, 0}}};
+	PT_CHECK(in == wantIn);
+	std::vector<std::pair<std::uint16_t, Cover>> out{{1, apps::townMapCover(m)}};
+	while (!apps::townMapDone(m)) {
+		(void)apps::stepTownMap(m, d, {}, keys({Action::Confirm}));
+		const Cover c = apps::townMapCover(m);
+		if (out.back().second != c) {
+			out.emplace_back(m.closing, c);
+		}
+	}
+	const std::vector<std::pair<std::uint16_t, Cover>> wantOut{
+		{1, {true, std::nullopt, 0}},    {23, {true, 128, 0}},           {25, {true, 85, 0}},
+		{27, {true, 42, 0}},             {29, {false, std::nullopt, 16}}, {56, {false, std::nullopt, 13}},
+		{58, {false, std::nullopt, 10}}, {60, {false, std::nullopt, 8}},  {62, {false, std::nullopt, 5}},
+		{64, {false, std::nullopt, 2}},  {66, {false, std::nullopt, 0}}};
+	PT_CHECK(out == wantOut && m.closing == 66);
+	m.ending = apps::TownMapEnd::Chosen;
+	m.closing = 104;
+	PT_CHECK(!apps::townMapDone(m) && apps::townMapCover(m).dark == 16);
+	m.closing = 105;
+	PT_CHECK(apps::townMapCover(m).dark == 13);
+	m.closing = 115;
+	PT_CHECK(apps::townMapDone(m) && apps::townMapCover(m).dark == 0);
+
+	// The circle: row 96 from x 86 to 169 at radius 42, row 55 from 119 to 136, row 54 and row 138 black.
+	const render::Picture iris = apps::townMapIris(42);
+	const auto clear = [&](std::size_t x, std::size_t y) { return iris.rgba[(y * 256 + x) * 4 + 3] == 0; };
+	PT_CHECK(clear(86, 96) && clear(169, 96) && !clear(85, 96) && !clear(170, 96));
+	PT_CHECK(clear(119, 55) && clear(136, 55) && !clear(118, 55) && !clear(137, 55));
+	PT_CHECK(!clear(128, 54) && !clear(128, 138) && clear(128, 137));
+
+	apps::TownMap c;
+	for (const auto &[age, cell] : std::vector<std::pair<std::uint16_t, std::size_t>>{
+			 {45, 1}, {46, 0}, {79, 0}, {80, 1}, {113, 1}, {114, 0}, {148, 1}}) {
+		c.age = age;
+		PT_CHECK(apps::townMapCursorCell(c) == cell);
+	}
 }
 
 void playersRom() {
@@ -167,6 +240,7 @@ void playersRom() {
 int main() {
 	cursor();
 	choosing();
+	ways();
 	playersRom();
 	return test::finish("town_map_test");
 }

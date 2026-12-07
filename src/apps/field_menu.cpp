@@ -408,10 +408,7 @@ rom::Result<void> FieldMenus::flyFrom(const Game &game, std::uint8_t slot) {
 	if (!towns) {
 		return std::unexpected(towns.error());
 	}
-	hidden_ = {open_, partyCursor_, memberMenu_};
 	memberMenu_.reset();
-	partyCursor_.reset();
-	open_.reset();
 	townMap_ = *map;
 	flier_ = slot;
 	flyTowns_ = std::move(*towns);
@@ -421,26 +418,22 @@ rom::Result<void> FieldMenus::flyFrom(const Game &game, std::uint8_t slot) {
 bool FieldMenus::step(const Game &game, const input::Actions &pressed, const input::Actions &held) {
 	sounds_.clear();
 	if (townMap_) {
-		switch (stepTownMap(*townMap_, mapData_, held, pressed)) {
-		case TownMapEnd::Chosen:
+		if (stepTownMap(*townMap_, mapData_, held, pressed) == TownMapEnd::Chosen) {
 			if (const auto landing = townMapLanding(*townMap_, mapData_, flyTowns_)) {
 				flight_ = {flier_, *landing};
-				hidden_.reset();
-				townMap_.reset();
+				open_.reset();
+				partyCursor_.reset();
+			} else {
+				townMap_->ending = TownMapEnd::None;
+				townMap_->closing = 0;
 			}
-			break;
-		case TownMapEnd::Closed:
-			if (hidden_) {
-				std::tie(open_, partyCursor_, memberMenu_) = *hidden_;
-				memberMenu_.reset();
-			}
-			hidden_.reset();
-			townMap_.reset();
-			break;
-		case TownMapEnd::None:
-			break;
+			return true;
 		}
-		return true;
+		const bool flying = townMap_->ending == TownMapEnd::Chosen;
+		if (townMapDone(*townMap_)) {
+			townMap_.reset();
+		}
+		return !flying;
 	}
 	members_.assign(6, std::nullopt);
 	const auto &party = game.wild().party;
@@ -689,10 +682,11 @@ rom::Result<std::span<const PlayDrawing::Overlay>> FieldMenus::overlays(render::
 																		const script::ScriptState &scripts,
 																		const MessageBox &box) {
 	overlays_.clear();
-	if (townMap_) {
+	const std::optional<TownMapCover> cover = townMap_ ? std::optional(townMapCover(*townMap_)) : std::nullopt;
+	if (cover && cover->map) {
 		const TownMap &m = *townMap_;
-		const std::tuple<std::uint8_t, std::uint8_t, std::optional<std::uint8_t>, bool> key{m.x, m.z, m.selected,
-																							 townMapFlash(m)};
+		const std::tuple<std::uint8_t, std::uint8_t, std::optional<std::uint8_t>, bool, std::size_t> key{
+			m.x, m.z, m.selected, townMapFlash(m), townMapCursorCell(m)};
 		if (mapDrawn_ != key || !mapTexture_) {
 			std::vector<std::uint16_t> name;
 			const std::uint16_t zone = townMapZone(mapData_, m.x, m.z);
@@ -706,8 +700,34 @@ rom::Result<std::span<const PlayDrawing::Overlay>> FieldMenus::overlays(render::
 			mapDrawn_ = key;
 		}
 		overlays_.push_back({{0, 0}, {256, 192}, mapTexture_.get()});
+		if (cover->radius) {
+			if (irisDrawn_ != cover->radius || !irisTexture_) {
+				if (auto kept = keep(renderer, irisTexture_, townMapIris(*cover->radius)); !kept) {
+					return std::unexpected(kept.error());
+				}
+				irisDrawn_ = cover->radius;
+			}
+			overlays_.push_back({{0, 0}, {256, 192}, irisTexture_.get()});
+		}
 		return std::span<const PlayDrawing::Overlay>(overlays_);
 	}
+	if (auto under = menuOverlays(renderer, scripts, box); !under) {
+		return std::unexpected(under.error());
+	}
+	if (cover && cover->dark > 0) {
+		if (coverDrawn_ != cover->dark || !coverTexture_) {
+			if (auto kept = keep(renderer, coverTexture_, fadePicture(false, cover->dark)); !kept) {
+				return std::unexpected(kept.error());
+			}
+			coverDrawn_ = cover->dark;
+		}
+		overlays_.push_back({{0, 0}, {256, 192}, coverTexture_.get()});
+	}
+	return std::span<const PlayDrawing::Overlay>(overlays_);
+}
+
+rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const script::ScriptState &scripts,
+										   const MessageBox &box) {
 	if (pockets_) {
 		const std::optional<std::uint16_t> item = shownItem(bag_, *pockets_);
 		auto icon = itemIcons_.find(item);
@@ -725,7 +745,7 @@ rom::Result<std::span<const PlayDrawing::Overlay>> FieldMenus::overlays(render::
 			pocketsDrawn_ = {pockets_->at, bag_};
 		}
 		overlays_.push_back({{0, 0}, {256, 192}, pocketTexture_.get()});
-		return std::span<const PlayDrawing::Overlay>(overlays_);
+		return {};
 	}
 	if (partyCursor_) {
 		std::array<const PartyIcon *, 6> icons{};
@@ -768,7 +788,7 @@ rom::Result<std::span<const PlayDrawing::Overlay>> FieldMenus::overlays(render::
 			const auto w = static_cast<float>((kMemberMenuColumns + 2) * 8), h = static_cast<float>((2 * rows.size() + 2) * 8);
 			overlays_.push_back({{256 - w, 192 - h}, {w, h}, memberTexture_.get()});
 		}
-		return std::span<const PlayDrawing::Overlay>(overlays_);
+		return {};
 	}
 	if (boardShown(scripts, box)) {
 		// The request and its frames do not change the picture.
@@ -851,7 +871,7 @@ rom::Result<std::span<const PlayDrawing::Overlay>> FieldMenus::overlays(render::
 			overlays_.push_back({{0, 0}, {256, 192}, fadeTexture_.get()});
 		}
 	}
-	return std::span<const PlayDrawing::Overlay>(overlays_);
+	return {};
 }
 
 std::uint8_t fadeLevel(const script::Fade &fade) {
@@ -883,6 +903,10 @@ void FieldMenus::pictureEnded() {
 void FieldMenus::forget() {
 	yesNo_.reset();
 	mapTexture_.reset();
+	irisTexture_.reset();
+	coverTexture_.reset();
+	irisDrawn_.reset();
+	coverDrawn_.reset();
 	mapDrawn_.reset();
 	memberTexture_.reset();
 	memberDrawn_.reset();

@@ -57,7 +57,7 @@ engine's picture pixel by pixel in 5-bit colour; 12 pixels differ, where the cur
   colour and a quarter of the map's under it, each 5-bit channel at most 31.
 - **Sprites,** in palette 2: the icons (cells of member 17, tiles 16) in colour row 5 when closed, 6 + town or city
   (6 blue, 7 red) when open; the player (member 11, tiles 10; cell 0 or 1 by gender, `likely`); the cursor (member
-  8, tiles 7; its cell 1 matched, and its animation alternates cells 0 and 1, `guess` at what rate). A block's
+  8, tiles 7; its cell 1 matched; for its animation see Fades). A block's
   centre is at (7 x + 25, 7 z - 34); an icon's at its own x + 25, y - 34. Icons with pick kinds 1 or 2 are not drawn
   while closed (`likely`).
 - **The flash.** The open icon under the cursor changes to colour row 8 + town or city for 32 frames, then back for
@@ -65,7 +65,33 @@ engine's picture pixel by pixel in 5-bit colour; 12 pixels differ, where the cur
 - **The bar.** Bank 615 entry 0 from x 24 and the block's place name (bank 433, the zone's place byte) from x 146, the
   font's top row at y 174, ink 0x296B and shadow 0x5EF5. A block that is not in the table names nothing (`likely`).
 
+## Fades
+
+`confirmed` by `tools/harness/town_map_ways.py` (29 checks, from the same state with Sandgem open; B, then Down and A
+on Twinleaf). It reads the main engine's master brightness (0x0400006C), each row's lit span on the top screen, the
+cursor's OAM entry (4) and the step routine's calls. Frame 1 is the first frame of the A on Fly, and after it the
+first frame of the map's A or B. The game reads keys every other frame, so a press's frame parity can move what
+follows by one frame: a run with the A 4 frames sooner saw the landing on 345.
+
+- **The way in.** The party screen darkens by the screen fades' rule (field-menus.md, Screen fades): 6 steps of 2
+  frames, 2, 5, 7, 10, 13 and 16 sixteenths on frames 6, 8, ... 16. On 44 the brightness is back to 0 with nothing
+  drawn. The map then shows in a circle about (128, 96): a row's lit span runs from 128 − h to 128 + h − 1, h the
+  whole part of √(r² − (y − 96)²). r is 42 on frames 45-46, 85 on 47-48 and 127 on 49-50, and all of the map shows
+  from 51. Row 0 keeps the frame before's span. The step routine first runs on frame 72, so the keys do nothing
+  before it.
+- **The way out**, the same after A and B: the map whole to frame 22, then the circle at r 128, 85 and 42 on 23, 25
+  and 27, black from 29. After B, the party screen fades back in by the same rule, its first step on 56, whole on 66.
+  After A, the field fades in from 105. The location changes on 346 (field-movement.md, Fly).
+- **The cursor's cells.** Its OAM tile is 0 or 4, cells 0 and 1 of member 8: 4 on 80-113, 0 on 114 and on 79.
+  Member 9's animation holds each cell 34 frames. Over one run of 470 frames the changes came every 32 to 34 frames,
+  moving by a frame or two while a key was held. Cell 1 from frame 12, 46, 80, ... is our extrapolation back from 80
+  (`likely`).
+- **The cursor's step** (one run, `likely`): the sprite moves the whole 7 pixels 2 or 3 frames after the block
+  changes, with nothing drawn between blocks.
+- **Another sprite** (OAM 6, tiles 16, palette row 2) moves 7 pixels each way, between (42, 151) and (35, 144),
+  every 52 frames or so. What it is is not known.
+
 ## Not known
 
-Footprints (`guess`: the last places walked, at buffer +0x20), the bottom screen's picture, the fades, the cursor's
-step drawn between blocks, which unlock bit names which far block, and what sets the unlock bits.
+Footprints (`guess`: the last places walked, at buffer +0x20), the bottom screen's picture, the sounds, OAM 6's
+sprite, which unlock bit names which far block, and what sets the unlock bits.

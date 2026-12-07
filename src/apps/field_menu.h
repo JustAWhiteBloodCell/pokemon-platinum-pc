@@ -181,7 +181,9 @@ public:
 	// Allowed closes every menu, the caller then making the use (Game::use); another answer keeps the member menu
 	// open, without the game's message (O97).
 	void answerUse(sim::UseCheck check);
-	// Fly allowed for member `slot`: the menus hide and the town map opens (town-map.md). B on it brings them back.
+	// Fly allowed for member `slot`: the party screen fades and the town map opens (town-map.md, Fades); the menus have
+	// every frame of it but those after the map's A, when the field runs under the map's way out. B on it brings the
+	// party screen back.
 	[[nodiscard]] rom::Result<void> flyFrom(const Game &game, std::uint8_t slot);
 	// The town Fly chose on the map since the last call, and the member: the caller makes the use (Game::use).
 	[[nodiscard]] std::optional<std::pair<std::uint8_t, sim::Location>> takeFly() { return std::exchange(flight_, std::nullopt); }
@@ -247,16 +249,18 @@ private:
 	std::optional<std::tuple<PocketMemory, sim::bag::Bag>> pocketsDrawn_;
 	std::shared_ptr<const render::Texture> pocketTexture_;
 	// Fly's town map: its tables and pictures, the question (bank 615 entry 0), the menus it hid, and what it chose.
+	rom::Result<void> menuOverlays(render::Renderer &renderer, const script::ScriptState &scripts, const MessageBox &box);
 	TownMapData mapData_;
 	TownMapArt mapArt_;
 	std::vector<std::uint16_t> flyQuestion_;
 	std::optional<TownMap> townMap_;
 	std::uint8_t flier_ = 0;
 	std::vector<sim::Location> flyTowns_;
-	std::optional<std::tuple<std::optional<FieldMenu>, std::optional<std::uint8_t>, std::optional<MemberMenu>>> hidden_;
 	std::optional<std::pair<std::uint8_t, sim::Location>> flight_;
-	std::optional<std::tuple<std::uint8_t, std::uint8_t, std::optional<std::uint8_t>, bool>> mapDrawn_;
-	std::shared_ptr<const render::Texture> mapTexture_;
+	std::optional<std::tuple<std::uint8_t, std::uint8_t, std::optional<std::uint8_t>, bool, std::size_t>> mapDrawn_;
+	std::optional<std::uint16_t> irisDrawn_;
+	std::optional<std::uint8_t> coverDrawn_;
+	std::shared_ptr<const render::Texture> mapTexture_, irisTexture_, coverTexture_;
 	std::shared_ptr<const render::Texture> menuTexture_, noticeTexture_;
 	std::optional<std::uint8_t> yesNoDrawn_;
 	std::optional<std::pair<script::Board, MessageBox>> boardDrawn_;

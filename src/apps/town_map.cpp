@@ -152,6 +152,7 @@ rom::Result<TownMap> openTownMap(const TownMapData &data, const sim::FieldState 
 		map.open[i] = *open;
 	}
 	map.female = scripts.gender == 1;
+	map.age = 1;
 	map.selected = iconAt(data, map);
 	return map;
 }
@@ -182,15 +183,28 @@ TownMapEnd stepTownMap(TownMap &map, const TownMapData &data, const input::Actio
 	using input::Action;
 	const auto on = [](const input::Actions &a, Action action) { return a.test(static_cast<std::size_t>(action)); };
 	++map.frames;
+	++map.age;
+	if (map.ending != TownMapEnd::None) {
+		++map.closing;
+		return TownMapEnd::None;
+	}
+	if (map.age < kMapInput) {
+		return TownMapEnd::None;
+	}
 	if (map.wait > 0) {
 		--map.wait;
 		return TownMapEnd::None;
 	}
+	const auto end = [&](TownMapEnd e) {
+		map.ending = e;
+		map.closing = 1;
+		return e;
+	};
 	if (on(pressed, Action::Confirm) && map.selected && townMapBlock(data, map) != nullptr) {
-		return TownMapEnd::Chosen;
+		return end(TownMapEnd::Chosen);
 	}
 	if (on(pressed, Action::Cancel)) {
-		return TownMapEnd::Closed;
+		return end(TownMapEnd::Closed);
 	}
 	int dx = on(held, Action::Right) ? 1 : on(held, Action::Left) ? -1 : 0;
 	int dz = on(held, Action::Down) ? 1 : on(held, Action::Up) ? -1 : 0;
@@ -205,6 +219,73 @@ TownMapEnd stepTownMap(TownMap &map, const TownMapData &data, const input::Actio
 	map.selected = iconAt(data, map);
 	map.frames = 0;
 	return TownMapEnd::None;
+}
+
+namespace {
+
+// A fade of kMapCoverSteps steps of 2 frames, `elapsed` frames in: sixteenths toward black (field-menus.md, Screen
+// fades, the same rule).
+std::uint8_t coverLevel(bool in, std::uint32_t elapsed) {
+	const std::uint32_t done = std::min<std::uint32_t>(kMapCoverSteps, (elapsed + 1) / 2);
+	if (done == kMapCoverSteps) {
+		return in ? 0 : 16;
+	}
+	const std::uint32_t share = done * (4096 / kMapCoverSteps);
+	return static_cast<std::uint8_t>((in ? 4096 - share : share) >> 8);
+}
+
+// The circle's radius on each 2-frame step of the way in, and of the way out (town-map.md, Fades).
+constexpr std::array<std::uint16_t, 3> kIrisIn{42, 85, 127}, kIrisOut{128, 85, 42};
+
+std::uint16_t back(const TownMap &map) { return map.ending == TownMapEnd::Chosen ? kMapFieldBack : kMapPartyBack; }
+
+}  // namespace
+
+bool townMapDone(const TownMap &map) {
+	return map.ending != TownMapEnd::None && map.closing >= back(map) + 2 * kMapCoverSteps - 1;
+}
+
+TownMapCover townMapCover(const TownMap &map) {
+	if (map.ending == TownMapEnd::None) {
+		if (map.age < kMapShown) {
+			return {false, std::nullopt, coverLevel(false, map.age > 5 ? map.age - 5u : 0u)};
+		}
+		if (map.age < kMapShown + 6) {
+			return {true, kIrisIn[(map.age - kMapShown) / 2u], 0};
+		}
+		return {true, std::nullopt, 0};
+	}
+	if (map.closing < kMapNarrows) {
+		return {true, std::nullopt, 0};
+	}
+	if (map.closing < kMapNarrows + 6) {
+		return {true, kIrisOut[(map.closing - kMapNarrows) / 2u], 0};
+	}
+	return {false, std::nullopt, map.closing <= back(map) ? std::uint8_t{16} : coverLevel(true, map.closing - back(map))};
+}
+
+render::Picture townMapIris(std::uint16_t radius) {
+	render::Picture out;
+	out.extent = {256, 192};
+	out.rgba.assign(std::size_t{256} * 192 * 4, 0);
+	const std::int32_t r2 = std::int32_t{radius} * radius;
+	for (std::int32_t y = 0; y < 192; ++y) {
+		const std::int32_t left = r2 - (y - 96) * (y - 96);
+		std::int32_t half = 0;
+		while (left > 0 && (half + 1) * (half + 1) <= left) {
+			++half;
+		}
+		for (std::int32_t x = 0; x < 256; ++x) {
+			if (x < 128 - half || x >= 128 + half) {
+				out.rgba[(static_cast<std::size_t>(y) * 256 + static_cast<std::size_t>(x)) * 4 + 3] = 255;
+			}
+		}
+	}
+	return out;
+}
+
+std::size_t townMapCursorCell(const TownMap &map) {
+	return map.age >= kMapCursorFrom && (map.age - kMapCursorFrom) / kMapCursorFrames % 2 == 0 ? 1 : 0;
 }
 
 std::optional<sim::Location> townMapLanding(const TownMap &map, const TownMapData &data,
@@ -297,7 +378,7 @@ render::Picture townMapPicture(const TownMapArt &art, const TownMap &map, const 
 	}
 	drawCellAt(out, art.player, map.female ? 1 : 0, art.playerTiles, art.spriteColors, blockX(map.playerX),
 			   blockY(map.playerZ));
-	drawCellAt(out, art.cursor, 1, art.cursorTiles, art.spriteColors, blockX(map.x), blockY(map.z));
+	drawCellAt(out, art.cursor, std::min(townMapCursorCell(map), art.cursor.cells.size() - 1), art.cursorTiles, art.spriteColors, blockX(map.x), blockY(map.z));
 	writeLetters(out, font, question, kBarX, kBarY, kInk, kShadow);
 	writeLetters(out, font, name, kNameX, kBarY, kInk, kShadow);
 	return out;
