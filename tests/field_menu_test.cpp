@@ -446,6 +446,56 @@ void fieldMenu() {
 			 at(p, 8 + 12, 8 + 4) == rgba(30001));
 }
 
+// The party screen's member menu on Route 201 (field-movement.md, From the party menu): a member's Flash and Teleport,
+// not Fly; Teleport picked, the check allows it, the menus close and the warp to home's outside tile comes on frame 405.
+void partyUses(const rom::Image &image) {
+	const fs::Tree tree(image);
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 342;
+	options.at = std::array<std::int32_t, 2>{115, 854};
+	options.party = {sim::battle::Battler{.species = 387, .level = 20, .hp = 50, .maxHp = 50}};
+	options.party[0].moves = {148, 19, 100, 33};
+	auto game = apps::Game::create(image, options);
+	auto menus = apps::FieldMenus::create(tree);
+	PT_CHECK(game && menus);
+	if (!game || !menus) {
+		return;
+	}
+	const auto press = [&](input::Action a) {
+		input::Actions pressed;
+		pressed.set(static_cast<std::size_t>(a));
+		return menus->step(**game, pressed);
+	};
+	PT_CHECK(press(input::Action::Menu) && press(input::Action::Confirm) && menus->party() == 0u);
+	PT_CHECK(press(input::Action::Confirm) && menus->memberMenu());
+	if (!menus->memberMenu()) {
+		return;
+	}
+	const std::vector<std::pair<sim::PartyUse, std::uint16_t>> uses{{sim::PartyUse::Flash, 148}, {sim::PartyUse::Teleport, 100}};
+	PT_CHECK(menus->memberMenu()->uses == uses);
+	PT_CHECK(press(input::Action::Down) && press(input::Action::Confirm));
+	const auto picked = menus->takeUse();
+	PT_CHECK(picked == (std::pair{sim::PartyUse::Teleport, std::uint8_t{0}}) && menus->memberMenu());
+	if (!picked) {
+		return;
+	}
+	auto check = (*game)->checkUse(picked->first);
+	PT_CHECK(check == sim::UseCheck::Allowed);
+	menus->answerUse(*check);
+	PT_CHECK(!menus->memberMenu() && !menus->party() && !menus->menu());
+	PT_CHECK((*game)->use(picked->first, picked->second).has_value());
+	PT_CHECK(!(*game)->use(sim::PartyUse::SweetScent, 0).has_value());
+	for (int frame = 1; frame < sim::teleportFrames; ++frame) {
+		PT_CHECK((*game)->step({}).has_value());
+	}
+	PT_CHECK((*game)->state().zone == 342);
+	PT_CHECK((*game)->step({}).has_value());
+	PT_CHECK((*game)->state().zone == 411 && (*game)->state().x == 116 && (*game)->state().z == 886);
+	std::printf("field_menu_test: Teleport from the member menu: zone %u (%d, %d)\n", (*game)->state().zone,
+				(*game)->state().x, (*game)->state().z);
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -463,6 +513,7 @@ void playersRom() {
 	PT_CHECK(b && b->frame.count() >= 18 && b->colors.size() >= 48);
 	PT_CHECK(apps::readBoardPicture(fs::Tree(*image), 0, 0).has_value() && !apps::readBoardPicture(fs::Tree(*image), 2, 0));
 	drawnInPlay(*image);
+	partyUses(*image);
 }
 
 }  // namespace

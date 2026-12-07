@@ -597,6 +597,18 @@ std::optional<std::array<std::uint16_t, 2>> tileOf(const sim::FieldState &state)
 
 }  // namespace
 
+namespace {
+
+sim::Party partyOf(const sim::wild::State &wild) {
+	// Move 57 is Surf.
+	const bool surfer = std::ranges::any_of(wild.party, [](const sim::battle::Battler &b) {
+		return std::ranges::find(b.moves, std::uint16_t{57}) != b.moves.end();
+	});
+	return {wild.badges, surfer};
+}
+
+}  // namespace
+
 rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 	if (!field_) {
 		return std::unexpected(Error{"no rules loaded"});
@@ -627,11 +639,8 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 		}
 	}
 	if (press) {
-		// What the facing check needs (field-movement.md, Facing a field move's tile): move 57 is Surf.
-		const bool surfer = std::ranges::any_of(wild_.party, [](const sim::battle::Battler &b) {
-			return std::ranges::find(b.moves, std::uint16_t{57}) != b.moves.end();
-		});
-		if (auto talked = world_->talk(state, scripts, files_, sim::Party{wild_.badges, surfer}); !talked) {
+		// The facing check needs the party (field-movement.md, Facing a field move's tile).
+		if (auto talked = world_->talk(state, scripts, files_, partyOf(wild_)); !talked) {
 			return std::unexpected(talked.error());
 		}
 	}
@@ -808,6 +817,32 @@ rom::Result<void> Game::startScript(std::uint16_t number, std::optional<std::uin
 	return {};
 }
 
+rom::Result<sim::UseCheck> Game::checkUse(sim::PartyUse use) const {
+	return world_->check(state_, scripts_, partyOf(wild_), use);
+}
+
+rom::Result<void> Game::use(sim::PartyUse use, std::uint8_t slot) {
+	if (use == sim::PartyUse::SweetScent) {
+		return std::unexpected(Error{"Sweet Scent: the battle it starts is not built (O97)"});
+	}
+	std::optional<sim::Location> to;
+	if (use == sim::PartyUse::Teleport) {
+		auto respawn = sim::wild::respawnOf(wild_, *wildWorld_);
+		if (!respawn) {
+			return std::unexpected(respawn.error());
+		}
+		to = sim::Location{respawn->outsideZone, respawn->outsideX, respawn->outsideZ, sim::Facing::Down};
+	}
+	sim::FieldState state = state_;
+	script::ScriptState scripts = scripts_;
+	if (auto used = world_->use(state, scripts, files_, partyOf(wild_), use, slot, to); !used) {
+		return std::unexpected(used.error());
+	}
+	state_ = std::move(state);
+	scripts_ = std::move(scripts);
+	return {};
+}
+
 void Game::saveFinished(std::optional<std::vector<std::uint8_t>> written) {
 	scripts_.saveAsked = false;
 	scripts_.saveWritten = written.has_value();
@@ -876,7 +911,9 @@ rom::Result<void> Game::afterTurn(sim::wild::State wild) {
 		if (!respawn) {
 			return std::unexpected(respawn.error());
 		}
+		// A white-out makes the town's outside tile the escape location (field-movement.md, From the party menu).
 		state = {};
+		state.escape = sim::Location{respawn->outsideZone, respawn->outsideX, respawn->outsideZ, sim::Facing::Down};
 		state.zone = respawn->zone;
 		state.x = respawn->x;
 		state.z = respawn->z;

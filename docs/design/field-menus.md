@@ -104,8 +104,21 @@ member, an egg or a form (their icons are not read: none is drawn), another spec
 the lower screen. When the screen opens is not matched: the game takes about 38 frames to show it.
 
 In play, its keys are ours (the game's cursor is not read): Up and Left go back through the members and CANCEL, Down
-and Right on; B, or A on CANCEL, goes back to the field menu. A on a member does nothing yet. `field_menu_test` opens it
+and Right on; B, or A on CANCEL, goes back to the field menu. `field_menu_test` opens it
 from the field menu over Route 201 and finds the picture in place on a software device.
+
+### A member's menu
+
+A on a member opens our own menu for it (`apps::MemberMenu`), not the game's, whose picture and entries were not read:
+the member's field moves that play makes, in its move order, by their names in bank 648, then CANCEL (bank 453's 1),
+in the field menu's list window (`MenuArt`, `MenuStyle::List`) 9 tiles wide at the screen's bottom right, the cursor
+the font's arrow. Up and Down move round it; B, or A on CANCEL, goes back to the party screen. A on a move hands it
+to play, which asks the game's check (`Game::checkUse`, field-movement.md, From the party menu): allowed, every menu
+closes and the use starts on that frame (`Game::use`); otherwise the menu stays open, without the game's message.
+Flash, Defog, Teleport and Dig are offered; Fly (its town map is not built) and Sweet Scent are not (O97). Teleport goes to the outside tile of
+the place to wake (`sim::wild::respawnOf`), and a white-out in play sets `FieldState::escape`, Dig's way out, to that
+tile facing down, as the game does (field-movement.md, The saved words). `field_menu_test` picks Teleport on Route 201 and finds the player at
+home's outside tile on frame 405.
 
 ## Signboard
 
@@ -199,5 +212,5 @@ other half, and the reply is 1.
 ## Not done
 
 No sound for the YES/NO menu (O50). Eggs' and forms' icons, the status and
-held-item sprites and the party screen's member menu, the trainer card, saving and the options are not done
+held-item sprites, the game's own member menu and SUMMARY, SWITCH and ITEM, the trainer card, saving and the options are not done
 (O49). A fade is not drawn over the battle or the party screen, and a script stopped by an error after a fade out leaves the screen at the colour (O52).

@@ -18,6 +18,7 @@
 #include "fs/tree.h"
 #include "input/controls.h"
 #include "sim/battle.h"
+#include "sim/field.h"
 #include "render/renderer.h"
 #include "render/types.h"
 #include "script/state.h"
@@ -131,6 +132,22 @@ struct SaveInfo {
 // Each zone's place byte (+0x12 of its header): the entry of bank 433 that names it.
 [[nodiscard]] rom::Result<std::vector<std::uint8_t>> placesOfZones(const fs::Tree &tree);
 
+// The party screen's menu for a member (field-menus.md, Party screen, A member's menu): the member's field moves that
+// play makes (sim::partyUseOf, but Fly and Sweet Scent, O97) with their move numbers, then CANCEL.
+struct MemberMenu {
+	std::uint8_t member = 0;
+	std::vector<std::pair<sim::PartyUse, std::uint16_t>> uses;
+	std::uint8_t cursor = 0;
+	bool operator==(const MemberMenu &) const = default;
+};
+[[nodiscard]] MemberMenu memberMenuOf(std::uint8_t member, const sim::battle::Battler &b);
+// Bank 648 holds the moves' names (as battle_screen.h).
+inline constexpr std::uint16_t kMoveNameBank = 648;
+// The member menu's window: 9 tiles wide, two rows of tiles an entry, at the screen's bottom right.
+inline constexpr std::uint32_t kMemberMenuColumns = 9;
+[[nodiscard]] render::Picture memberMenuPicture(const MenuArt &art, const formats::Font &font,
+												std::span<const std::vector<std::uint16_t>> rows, std::uint8_t cursor);
+
 class FieldMenus {
 public:
 	// `playerName` is the player's, in character codes, for the field menu's player entry; `data`, the species for the
@@ -153,6 +170,14 @@ public:
 	[[nodiscard]] const std::vector<std::uint16_t> &sounds() const { return sounds_; }
 	// The party screen's cursor while it is open: a member, or the member count for CANCEL.
 	[[nodiscard]] std::optional<std::uint8_t> party() const { return partyCursor_; }
+	// The member menu while it is open over the party screen.
+	[[nodiscard]] const std::optional<MemberMenu> &memberMenu() const { return memberMenu_; }
+	// A field move picked in the member menu since the last call, and the member: the caller asks the game's check
+	// (Game::checkUse) and answers with answerUse.
+	[[nodiscard]] std::optional<std::pair<sim::PartyUse, std::uint8_t>> takeUse() { return std::exchange(picked_, std::nullopt); }
+	// Allowed closes every menu, the caller then making the use (Game::use); another answer keeps the member menu
+	// open, without the game's message (O97).
+	void answerUse(sim::UseCheck check);
 	// Save was chosen since the last call: the caller starts kSaveScript, and the menu has closed.
 	[[nodiscard]] bool takeSave() { return std::exchange(saveChosen_, false); }
 	// The bag's screen while it is open (pocket-screen.md).
@@ -196,6 +221,10 @@ private:
 	std::vector<formats::Message> species_;  // bank 412, the species' names
 	const sim::battle::Data *data_;
 	std::optional<std::uint8_t> partyCursor_;
+	std::optional<MemberMenu> memberMenu_, memberDrawn_;
+	std::optional<std::pair<sim::PartyUse, std::uint8_t>> picked_;
+	std::vector<formats::Message> moveNames_;  // bank 648
+	std::shared_ptr<const render::Texture> memberTexture_;
 	std::vector<std::optional<PartyMemberShown>> members_;  // the party as the last step saw it
 	std::uint32_t partyFrames_ = 0;  // since the party screen opened
 	std::map<std::uint16_t, std::optional<PartyIcon>> icons_;  // by species; none where none is read

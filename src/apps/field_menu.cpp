@@ -370,6 +370,38 @@ std::optional<FieldEntry> stepFieldMenu(FieldMenu &menu, const input::Actions &p
 	return std::nullopt;
 }
 
+MemberMenu memberMenuOf(std::uint8_t member, const sim::battle::Battler &b) {
+	MemberMenu out{member, {}, 0};
+	for (const std::uint16_t move : b.moves) {
+		const auto use = sim::partyUseOf(move);
+		if (use && *use != sim::PartyUse::Fly && *use != sim::PartyUse::SweetScent) {
+			out.uses.emplace_back(*use, move);
+		}
+	}
+	return out;
+}
+
+render::Picture memberMenuPicture(const MenuArt &art, const formats::Font &font,
+								  std::span<const std::vector<std::uint16_t>> rows, std::uint8_t cursor) {
+	render::Picture out = menuWindow(art, kMemberMenuColumns, static_cast<std::uint32_t>(2 * rows.size()));
+	for (std::size_t r = 0; r < rows.size(); ++r) {
+		writeLetters(out, font, rows[r], 8 + 12, 8 + 16 * static_cast<std::int64_t>(r), art.windowColors[1],
+					 art.windowColors[2]);
+	}
+	const std::uint16_t arrow = kMenuCursor;
+	writeLetters(out, font, std::span(&arrow, 1), 8, 8 + 16 * std::int64_t{cursor}, art.windowColors[1], art.windowColors[2]);
+	return out;
+}
+
+void FieldMenus::answerUse(sim::UseCheck check) {
+	if (check != sim::UseCheck::Allowed) {
+		return;
+	}
+	memberMenu_.reset();
+	partyCursor_.reset();
+	open_.reset();
+}
+
 bool FieldMenus::step(const Game &game, const input::Actions &pressed) {
 	sounds_.clear();
 	members_.assign(6, std::nullopt);
@@ -399,6 +431,29 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed) {
 		}
 		return true;
 	}
+	if (memberMenu_) {
+		using input::Action;
+		MemberMenu &m = *memberMenu_;
+		++partyFrames_;
+		const auto rows = static_cast<std::uint8_t>(m.uses.size() + 1);
+		const std::uint8_t before = m.cursor;
+		if (input::has(pressed, Action::Up)) {
+			m.cursor = static_cast<std::uint8_t>((m.cursor + rows - 1) % rows);
+		}
+		if (input::has(pressed, Action::Down)) {
+			m.cursor = static_cast<std::uint8_t>((m.cursor + 1) % rows);
+		}
+		const bool confirm = input::has(pressed, Action::Confirm);
+		if (m.cursor != before || input::has(pressed, Action::Cancel) || confirm) {
+			sounds_.push_back(kChoiceSound);
+		}
+		if (input::has(pressed, Action::Cancel) || (confirm && m.cursor + 1 == rows)) {
+			memberMenu_.reset();
+		} else if (confirm) {
+			picked_ = {m.uses[m.cursor].first, m.member};
+		}
+		return true;
+	}
 	if (partyCursor_) {
 		// Our keys, not the game's (O49): Up and Left go back through the members and CANCEL, Down and Right on.
 		using input::Action;
@@ -418,6 +473,9 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed) {
 		}
 		if (back) {
 			partyCursor_.reset();
+		} else if (input::has(pressed, Action::Confirm) && cursor < party.size()) {
+			memberMenu_ = memberMenuOf(cursor, party[cursor]);
+			sounds_.push_back(kChoiceSound);
 		}
 		return true;
 	}
@@ -514,6 +572,12 @@ rom::Result<FieldMenus> FieldMenus::create(const fs::Tree &tree, std::vector<std
 	FieldMenus out(tree, std::move(*font), std::move(*menu), std::move(*list), std::move(*board), std::move(*text),
 				   charactersOf((*bank)[kYesEntry]), charactersOf((*bank)[kNoEntry]), std::move(*entries),
 				   std::move(playerName), std::move(*party), std::move(*species), std::move(*pocketArt), data);
+	auto movesFile = banks->member(kMoveNameBank);
+	auto moves = movesFile ? formats::readBank(*movesFile, out.font_.glyphs.size()) : std::unexpected(movesFile.error());
+	if (!moves) {
+		return std::unexpected(rom::Error{"the moves' names, bank " + std::to_string(kMoveNameBank) + ": " + moves.error().message});
+	}
+	out.moveNames_ = std::move(*moves);
 	out.saveInfoBank_ = std::move(*info);
 	out.placeNames_ = std::move(*placeNames);
 	out.places_ = std::move(*places);
@@ -621,6 +685,22 @@ rom::Result<std::span<const PlayDrawing::Overlay>> FieldMenus::overlays(render::
 			partyDrawn_ = {*partyCursor_, members_, frames};
 		}
 		overlays_.push_back({{0, 0}, {256, 192}, partyTexture_.get()});
+		if (memberMenu_) {
+			std::vector<std::vector<std::uint16_t>> rows;
+			for (const auto &[use, move] : memberMenu_->uses) {
+				rows.push_back(move < moveNames_.size() ? charactersOf(moveNames_[move]) : std::vector<std::uint16_t>{});
+			}
+			rows.push_back(partyArt_.cancel);
+			if (memberDrawn_ != memberMenu_ || !memberTexture_) {
+				if (auto kept = keep(renderer, memberTexture_, memberMenuPicture(list_, font_, rows, memberMenu_->cursor)); !kept) {
+					return std::unexpected(kept.error());
+				}
+				memberDrawn_ = memberMenu_;
+			}
+			// The window's frame is a tile wider all round (menuWindow).
+			const auto w = static_cast<float>((kMemberMenuColumns + 2) * 8), h = static_cast<float>((2 * rows.size() + 2) * 8);
+			overlays_.push_back({{256 - w, 192 - h}, {w, h}, memberTexture_.get()});
+		}
 		return std::span<const PlayDrawing::Overlay>(overlays_);
 	}
 	if (boardShown(scripts, box)) {
@@ -735,6 +815,8 @@ void FieldMenus::pictureEnded() {
 
 void FieldMenus::forget() {
 	yesNo_.reset();
+	memberTexture_.reset();
+	memberDrawn_.reset();
 	boardTexture_.reset();
 	fadeTexture_.reset();
 	fadeDrawn_.reset();

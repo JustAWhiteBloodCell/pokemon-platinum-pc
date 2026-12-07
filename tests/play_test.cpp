@@ -843,6 +843,8 @@ void grassToBattle(const rom::Image &image) {
 	}
 	PT_CHECK(!l.battle() && l.wild().last == sim::wild::Outcome::Lost);
 	PT_CHECK(l.state().zone == 414 && l.state().x == 8 && l.state().z == 8 && l.state().facing == sim::Facing::Up);
+	// The white-out makes home's outside tile the escape location (field-movement.md, From the party menu).
+	PT_CHECK(l.state().escape == (sim::Location{411, 116, 886, sim::Facing::Down}));
 	PT_CHECK(paid == 48 && l.wild().money == 3500 - 48 && l.wild().respawn == sim::wild::homeRespawn);
 	PT_CHECK(!*script::flag(l.scripts(), 0x961) && *script::variable(l.scripts(), 0x403F) == 0);
 	PT_CHECK(!l.scripts().contexts.empty() && l.scripts().number == 0x7E4);

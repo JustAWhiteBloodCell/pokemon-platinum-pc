@@ -985,6 +985,20 @@ int main(int argc, char **argv) {
 						std::fprintf(stderr, "pt_play: %s\n", started.error().message.c_str());
 					}
 				}
+				if (const auto picked = menus->takeUse()) {
+					// The party menu's check, then the use on the frame of the A (field-movement.md, From the party menu).
+					auto check = (*game)->checkUse(picked->first);
+					if (!check) {
+						std::fprintf(stderr, "pt_play: %s\n", check.error().message.c_str());
+					} else {
+						menus->answerUse(*check);
+						if (*check == sim::UseCheck::Allowed) {
+							if (auto used = (*game)->use(picked->first, picked->second); !used) {
+								std::fprintf(stderr, "pt_play: %s\n", used.error().message.c_str());
+							}
+						}
+					}
+				}
 			} else if (auto stepped = (*game)->step(touring ? tour.next((*game)->state()) : input, std::exchange(confirm, false)); !stepped) {
 				std::fprintf(stderr, "pt_play: the rules failed; fix them and save: %s\n", stepped.error().message.c_str());
 				broken = true;

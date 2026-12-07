@@ -7,7 +7,7 @@ gamepad, up to 10x speed with every frame drawn. Not an emulator, and it comes w
 
 You can start a new game or continue your save, walk the overworld, talk to people, choose a starter, fight wild and
 trainer battles, catch Pokémon, shop and save. In play, A starts Surf, Rock
-Climb and Waterfall; Strength's boulders and the party menu's field moves work in the engine but not yet in play. The Pokédex is not done. Last updated 2026-12-07.
+Climb and Waterfall, and the party screen uses Flash, Defog, Teleport and Dig; Strength's boulders are not yet in play. The Pokédex is not done. Last updated 2026-12-07.
 
 | | |
 |---|---|
@@ -29,7 +29,7 @@ Climb and Waterfall; Strength's boulders and the party menu's field moves work i
 | 🟡 | Title and new game | Title, main menu, Rowan's talk, naming screens and a new game's save; talk text timed, figures unanimated ([intro](docs/design/intro.md)) |
 | 🟡 | Saves | Read and written as the game does ([saves](docs/re/saves.md)) |
 | 🟡 | Sound | Music and sound effects; no cries yet ([play audio](docs/design/play-audio.md)) |
-| 🟡 | Field moves | Surf, Rock Climb and Waterfall play; Strength and party-menu moves work in the engine only ([field moves](docs/design/field-moves.md)) |
+| 🟡 | Field moves | Surf, Rock Climb, Waterfall and the party screen's Flash, Defog, Teleport and Dig play; not Fly or Sweet Scent ([field moves](docs/design/field-moves.md)) |
 | ❌ | Not started | Pokédex, trainer card, options |
 
 ## Play
