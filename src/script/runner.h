@@ -47,6 +47,12 @@ struct Input {
 	std::uint16_t pressed = 0;  // the keys newly pressed this frame, as `pad` bits; read by 58, 59 and 62
 	// The player's tile x and z on the zone's grid, asked by 105; none where no field is, and 105 then fails.
 	std::optional<std::array<std::uint16_t, 2>> playerAt = {};
+	// The badges, one bit each (badge 0 the lowest), asked by 347; none where no save is given, and 347 then fails.
+	std::optional<std::uint8_t> badges = {};
+	// How many of the party's Pokémon are not eggs, fainted ones counted, asked by 410; none where no party is given.
+	std::optional<std::uint8_t> hatched = {};
+	// The zone the player is in, asked by 513; none where no field is given.
+	std::optional<std::uint16_t> zone = {};
 };
 
 // What a command leaves its script to do next.

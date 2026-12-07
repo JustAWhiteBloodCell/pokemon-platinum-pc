@@ -62,6 +62,16 @@ constexpr std::optional<Action> action(std::uint16_t code) {
 		return Action{Act::Wait, 0, 2};
 	case 75:
 		return Action{Act::Wait, 0, 78};
+	case 100:
+		return Action{Act::Wait, 0, 20};
+	case 101:
+		return Action{Act::Wait, 0, 18};
+	case 102:
+		return Action{Act::Wait, 0, 44};
+	case 103:
+		return Action{Act::Wait, 0, 78};
+	case 104:
+		return Action{Act::Wait, 0, 44};
 	default:
 		return std::nullopt;
 	}

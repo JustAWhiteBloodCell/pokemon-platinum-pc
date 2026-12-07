@@ -21,7 +21,9 @@ namespace cmd = formats::command;
 // Command ids of the meanings commands.cpp knows, as the scripts here use them.
 constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 18, setFlag = 30, clearFlag = 31, testFlag = 32,
 						setFlagAt = 35, testFlagAt = 37, add = 38, subtract = 39, setNumber = 40, copy = 41,
-						setValue = 42, showMessage = 44, waitPress = 49, closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, waitFade = 189, countDown = 3, playCry = 76, holdPeople = 96, releasePeople = 97, facePlayer = 104,
+						setValue = 42, showMessage = 44, waitPress = 49, closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, waitFade = 189, countDown = 3,
+						changePlayer = 203, applyPlayer = 204, healParty = 334, hasBadge = 347, hatchedCount = 410,
+						zoneNumber = 513, healMachine = 571, playCry = 76, holdPeople = 96, releasePeople = 97, facePlayer = 104,
 						bufferPlayerName = 205, getGender = 333, getStartedIndex = 228,
 						callScript = 20, endCalled = 21, getMovement = 685,
 						bufferRivalName = 206, getDoubleTrainer = 233, move = 94, waitMoves = 95,
@@ -157,6 +159,10 @@ void saveAndLoad() {
 	s.turnPlayer = 2;
 	s.choice = 1;
 	s.fade = script::Fade{true, true, 4, 2, 9};
+	s.heal = true;
+	s.playerChanges = 0x101;
+	s.playerChange = 0x100;
+	s.healMachine = 3;
 	auto bytes = script::save(s);
 	auto back = script::load(bytes);
 	PT_CHECK(back && *back == s);
@@ -719,6 +725,67 @@ void flow() {
 	PT_CHECK(counts(30, {}).first == 61 && counts(30, std::pair{5, std::uint16_t{1}}).first == 7);
 	PT_CHECK(counts(0, {}).first == 200 && counts(0, {}).second.front() == 0xFFFF);
 
+	// A Pokémon Center's commands: 203 gathers changes to the player's look and goes on two steps later, 204 hands
+	// them over; 513, 410 and 347 write the zone, the party's count of non-eggs and a badge; 571 asks for the
+	// healing machine and waits 180 + 34 × balls steps; 334 asks for the heal.
+	Builder pc(1);
+	pc.entry(0);
+	pc.op(changePlayer).u16(0x100);
+	pc.op(applyPlayer);
+	pc.op(zoneNumber).u16(0x8004);
+	pc.op(hatchedCount).u16(0x8005);
+	pc.op(hasBadge).u16(0x8007).u16(0x8006);
+	pc.op(healMachine).u16(0x8005);
+	pc.op(healParty);
+	pc.op(cmd::end);
+	const Blob pcf = pc.done();
+	script::ScriptState center;
+	PT_CHECK(script::setVariable(center, 0x8007, 2));
+	script::Input atCenter;
+	atCenter.zone = 420;
+	atCenter.hatched = 2;
+	atCenter.badges = 0x05;
+	PT_CHECK(script::start(center, one(pcf), {0, 0, 0}) && script::step(center, commands, one(pcf), atCenter));
+	PT_CHECK(center.playerChanges == 0x100 && !center.playerChange);
+	PT_CHECK(script::step(center, commands, one(pcf), atCenter) && center.playerChanges == 0x100);
+	PT_CHECK(script::step(center, commands, one(pcf), atCenter) && center.playerChange == 0x100 && center.playerChanges == 0);
+	PT_CHECK(script::variable(center, 0x8004) == 420 && script::variable(center, 0x8005) == 2 &&
+			 script::variable(center, 0x8006) == 1 && center.healMachine == 2 && !center.heal);
+	int machine = 0;
+	for (; machine < 400 && !center.heal; ++machine) {
+		PT_CHECK(script::step(center, commands, one(pcf), atCenter));
+	}
+	PT_CHECK(machine == 180 + 34 * 2 && center.contexts.empty());
+	for (const auto &[badge, gives] : {std::pair{0, 1}, {1, 0}, {2, 1}}) {
+		Builder bg(1);
+		bg.entry(0);
+		bg.op(hasBadge).u16(static_cast<std::uint16_t>(badge)).u16(0x8004);
+		bg.op(cmd::end);
+		const Blob bgf = bg.done();
+		script::ScriptState e;
+		PT_CHECK(script::start(e, one(bgf), {0, 0, 0}) && script::step(e, commands, one(bgf), atCenter));
+		PT_CHECK(script::variable(e, 0x8004) == gives);
+	}
+	for (const auto &missing : {std::pair{hasBadge, 2}, {hatchedCount, 1}, {zoneNumber, 1}}) {
+		Builder nb2(1);
+		nb2.entry(0);
+		nb2.op(missing.first);
+		if (missing.second == 2) {
+			nb2.u16(0);
+		}
+		nb2.u16(0x8004);
+		nb2.op(cmd::end);
+		script::ScriptState e;
+		PT_CHECK(!runAll(e, nb2.done()));
+	}
+	Builder b8(1);
+	b8.entry(0);
+	b8.op(hasBadge).u16(8).u16(0x8004);
+	b8.op(cmd::end);
+	const Blob b8f = b8.done();
+	script::ScriptState noBadge8;
+	PT_CHECK(script::start(noBadge8, one(b8f), {0, 0, 0}) && !script::step(noBadge8, commands, one(b8f), atCenter));
+
 	// 105 writes the player's tile x and z; with no field it fails.
 	Builder pt(1);
 	pt.entry(0);
@@ -965,6 +1032,25 @@ void messages() {
 	PT_CHECK(!s.message.has_value() && !s.held);
 }
 
+// A wait inside a call keeps the call: the return after it goes back to the caller.
+void waitInCall() {
+	Builder f(1);
+	f.entry(0);
+	f.op(cmd::call).to("sub");
+	f.op(setNumber).u16(0x4001).u16(1);
+	f.op(cmd::end);
+	f.label("sub");
+	f.op(waitFade);
+	f.op(cmd::back);
+	const Blob file = f.done();
+	script::ScriptState s;
+	PT_CHECK(script::start(s, one(file), {0, 0, 0}));
+	for (int n = 0; n < 10 && !s.contexts.empty(); ++n) {
+		PT_CHECK(script::step(s, script::Commands::engine(), one(file)));
+	}
+	PT_CHECK(s.contexts.empty() && script::variable(s, 0x4001) == 1);
+}
+
 // The same state and the same scripts give the same next state, byte for byte.
 void deterministic() {
 	Builder f(1);
@@ -1051,10 +1137,11 @@ void playersRom() {
 			PT_CHECK(script::start(s, files, {static_cast<std::uint16_t>(i), 0, static_cast<std::uint16_t>(e)}));
 			script::Result<void> r;
 			// Every frame, as if each message came out at once, A were pressed, no one were mid-step and no one
-			// present (685 gives 0), and the party had no Pokémon (238 gives 0).
+			// present (685 gives 0), the party had no Pokémon (238 and 410 give 0), the player stood on tile (0, 0)
+			// of zone 0 and had no badge.
 			const script::Input every{true, true, true, [](std::uint16_t) { return std::optional<std::uint16_t>{}; },
 									  kindOf, 0, 0, lineOf, script::pad::a,
-									  std::array<std::uint16_t, 2>{0, 0}};
+									  std::array<std::uint16_t, 2>{0, 0}, 0, 0, 0};
 			for (int frame = 0; frame < 32 && r && !s.contexts.empty(); ++frame) {
 				r = script::step(s, commands, files, every);
 				// No field here: every movement 94 gives ends at once.
@@ -1064,6 +1151,13 @@ void playersRom() {
 				for (const script::Context &c : s.contexts) {
 					if (c.until == script::Until::Count) {
 						PT_CHECK(script::setVariable(s, c.answer, 1));
+					}
+				}
+				// Nor a healing machine: its animation (571) is over at once.
+				if (s.healMachine) {
+					s.healMachine.reset();
+					for (script::Context &c : s.contexts) {
+						c.wait = 0;
 					}
 				}
 				// No screen here: each fade is over at once.
@@ -1174,6 +1268,7 @@ int main() {
 	waits();
 	messages();
 	movements();
+	waitInCall();
 	deterministic();
 	playersRom();
 	return test::finish("script_test");

@@ -13,7 +13,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 18;
+constexpr std::uint32_t kVersion = 19;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -204,6 +204,12 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, fade.steps, 2);
 	put(out, fade.stepFrames, 2);
 	put(out, fade.elapsed, 4);
+	put(out, s.heal ? 1 : 0, 1);
+	put(out, s.playerChanges, 2);
+	put(out, s.playerChange ? 1 : 0, 1);
+	put(out, s.playerChange.value_or(0), 2);
+	put(out, s.healMachine ? 1 : 0, 1);
+	put(out, s.healMachine.value_or(0), 1);
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -392,6 +398,19 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	}
 	if (fading == 1) {
 		s.fade = fade;
+	}
+	const auto heal = r.get(1);
+	s.playerChanges = static_cast<std::uint16_t>(r.get(2));
+	const auto changing = r.get(1), change = r.get(2), machine = r.get(1), balls = r.get(1);
+	if (heal > 1 || changing > 1 || (changing == 0 && change != 0) || machine > 1 || (machine == 0 && balls != 0)) {
+		return fail("the script state has a bad request to the party or the player");
+	}
+	s.heal = heal == 1;
+	if (changing == 1) {
+		s.playerChange = static_cast<std::uint16_t>(change);
+	}
+	if (machine == 1) {
+		s.healMachine = static_cast<std::uint8_t>(balls);
 	}
 	if (r.past || r.at != body.size()) {
 		return fail("the script state has the wrong length");

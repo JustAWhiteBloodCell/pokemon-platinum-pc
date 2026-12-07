@@ -312,7 +312,10 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 	std::size_t keep = 0;
 	for (std::size_t i = 0; i < state.contexts.size(); ++i) {
 		if (!ended[i]) {
-			state.contexts[keep++] = std::move(state.contexts[i]);
+			if (keep != i) {
+				state.contexts[keep] = std::move(state.contexts[i]);
+			}
+			++keep;
 		}
 	}
 	state.contexts.resize(keep);

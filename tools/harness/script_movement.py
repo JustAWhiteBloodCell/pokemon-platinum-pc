@@ -30,7 +30,8 @@ TABLE = {**{a: ("face", a, 2, 0) for a in range(4)},
          **{a: ("walk", a - 117, 48, 3) for a in range(117, 120)},
          61: ("wait", None, 6, 0), 62: ("wait", None, 10, 0), 63: ("wait", None, 18, 0), 65: ("wait", None, 34, 0),
          66: ("wait", None, 66, 0), 69: ("wait", None, 2, 0), 73: ("wait", None, 2, 0), 75: ("wait", None, 78, 0),
-         153: ("wait", None, 84, 0)}
+         100: ("wait", None, 20, 0), 101: ("wait", None, 18, 0), 102: ("wait", None, 44, 0), 103: ("wait", None, 78, 0),
+         104: ("wait", None, 44, 0), 153: ("wait", None, 84, 0)}
 
 
 def body(nds: Nds) -> tuple[tuple[int, int], int]:

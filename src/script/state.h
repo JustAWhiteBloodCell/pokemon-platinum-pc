@@ -67,6 +67,8 @@ struct Fade {
 	std::uint32_t elapsed = 0;  // frames since 188, up to `fadeFrames`
 	bool operator==(const Fade &) const = default;
 };
+// 571 lets the script go on this many frames after it, and this many more for each ball.
+inline constexpr std::uint16_t healMachineFrames = 180, healMachineBallFrames = 34;
 // 189 lets the script go on this many frames after the fade's last step.
 inline constexpr std::uint32_t fadeTail = 3;
 // The frames from 188 until 189 lets the script go on.
@@ -181,6 +183,16 @@ struct ScriptState {
 	std::optional<std::uint8_t> choice;
 	// The last screen fade 188 started, for whoever draws the screen.
 	std::optional<Fade> fade;
+	// Asked by 334: the party's HP, PP and status are restored, fainted members included; whoever holds the party
+	// makes it and clears this.
+	bool heal = false;
+	// Changes to the player's look gathered by 203 (bits of the game's request word), until 204 hands them over.
+	std::uint16_t playerChanges = 0;
+	// Handed over by 204, for the field to make and clear: bit 8 the pose of handing over the Pokémon, bit 0 back to
+	// the usual look (game-scripts.md, Commands 203 and 204).
+	std::optional<std::uint16_t> playerChange;
+	// Asked by 571: the healing machine's animation with this many balls, for whoever draws it to take.
+	std::optional<std::uint8_t> healMachine;
 	// The battle asked for and not yet over: whoever runs battles takes it, and clears it when the battle is over,
 	// with the outcome in `battleResult`.
 	std::optional<BattleRequest> battle;

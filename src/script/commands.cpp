@@ -17,7 +17,8 @@ inline constexpr std::uint16_t playSound = 73;
 inline constexpr std::uint16_t showMessage = 44;
 inline constexpr std::uint16_t playCry = 76;
 inline constexpr std::uint16_t waitPress = 49;
-inline constexpr std::uint16_t closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, countDown = 3,
+inline constexpr std::uint16_t closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, countDown = 3, changePlayer = 203, applyPlayer = 204,
+						healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
 						waitFade = 189;
 inline constexpr std::uint16_t holdPeople = 96;
 inline constexpr std::uint16_t releasePeople = 97;
@@ -449,6 +450,81 @@ Commands Commands::engine() {
 		}
 		m.context().answer = ops->second;
 		m.context().until = Until::Count;
+		return Flow::Yield;
+	});
+	c.set(id::changePlayer, [](Machine &m) -> Result<Flow> {
+		auto mask = m.u16();
+		if (!mask) {
+			return std::unexpected(mask.error());
+		}
+		m.state().playerChanges |= *mask;
+		// The game goes on at its next script frame, two frames on.
+		m.context().wait = 1;
+		return Flow::Yield;
+	});
+	c.set(id::applyPlayer, [](Machine &m) -> Result<Flow> {
+		if (m.state().playerChanges != 0) {
+			m.state().playerChange = m.state().playerChanges;
+			m.state().playerChanges = 0;
+		}
+		return Flow::Continue;
+	});
+	c.set(id::healParty, [](Machine &m) -> Result<Flow> {
+		m.state().heal = true;
+		return Flow::Continue;
+	});
+	// 347, 410, 513: an answer from what the runner is given into a variable.
+	const auto given = [](std::uint16_t command, auto answer) {
+		return [command, answer](Machine &m) -> Result<Flow> {
+			auto got = answer(m);
+			if (!got) {
+				return std::unexpected(got.error());
+			}
+			auto target = m.u16();
+			if (!target) {
+				return std::unexpected(target.error());
+			}
+			if (auto set = setVariable(m.state(), *target, *got); !set) {
+				return fail(std::format("{}: {}", command, set.error().message));
+			}
+			return Flow::Continue;
+		};
+	};
+	c.set(id::hasBadge, given(347, [](Machine &m) -> Result<std::uint16_t> {
+		auto operand = m.u16();
+		auto badge = operand.and_then([&](std::uint16_t o) { return value(m.state(), o); });
+		if (!badge) {
+			return std::unexpected(badge.error());
+		}
+		if (*badge >= 8) {
+			return fail(std::format("347: there is no badge {}", *badge));
+		}
+		if (!m.input().badges) {
+			return fail("347 asks for the badges, and no save is given here");
+		}
+		return static_cast<std::uint16_t>((*m.input().badges >> *badge) & 1);
+	}));
+	c.set(id::hatchedCount, given(410, [](Machine &m) -> Result<std::uint16_t> {
+		if (!m.input().hatched) {
+			return fail("410 asks for the party, and no party is given here");
+		}
+		return std::uint16_t{*m.input().hatched};
+	}));
+	c.set(id::zoneNumber, given(513, [](Machine &m) -> Result<std::uint16_t> {
+		if (!m.input().zone) {
+			return fail("513 asks for the zone, and no field is given here");
+		}
+		return *m.input().zone;
+	}));
+	c.set(id::healMachine, [](Machine &m) -> Result<Flow> {
+		auto operand = m.u16();
+		auto balls = operand.and_then([&](std::uint16_t o) { return value(m.state(), o); });
+		if (!balls) {
+			return std::unexpected(balls.error());
+		}
+		const auto count = static_cast<std::uint8_t>(*balls & 0xFF);
+		m.state().healMachine = count;
+		m.context().wait = static_cast<std::uint16_t>(healMachineFrames + healMachineBallFrames * count - 1);
 		return Flow::Yield;
 	});
 	c.set(id::startFade, [](Machine &m) -> Result<Flow> {

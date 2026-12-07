@@ -194,6 +194,7 @@ returns to 0 on the frame of the 94 plus the sum of the repeats' lengths plus 2.
 | 117-119 | walk 3 tiles up, down, left | 48 |
 | 61, 62, 63, 65, 66 | nothing seen in the record: wait | 6, 10, 18, 34, 66 |
 | 69, 73, 75, 153 | the same | 2, 2, 78, 84 |
+| 100, 101, 102, 103, 104 | the same | 20, 18, 44, 78, 44 |
 
 The tile and facing after each list match the table: a walk of count *n* ends *n* (or 3*n*) tiles on. A wait leaves
 the facing as it was. A scripted walk does not check collision (the mother walked onto the player's tile in an
@@ -214,27 +215,27 @@ pointer, `likely`, not run).
 `tests/gamescript_test.cpp` builds files in the test. With `PT_ROM` set, it also walks every command file of the ROM.
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
-Variables and flags, and 20, 21, 44, 49, 52, 76, 94, 95, 96, 97, 104, 205, 206, 51, 54, 56, 3, 53, 57, 58, 59, 62, 105, 188, 189, 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 523, 672 and 685. Run from a fresh state,
-with each movement counted done at once, each fade and count down (3) over at once, each battle won at once, A pressed each step (so YES at every 62) and no Pokémon in the party, of
-the 4,079 entries of the ROM's command files 1,934 end, 1,691 stop at a command with no meaning yet (199 different
-commands), 1 at a 56 with no board, 394 at a
+Variables and flags, and 20, 21, 44, 49, 52, 76, 94, 95, 96, 97, 104, 205, 206, 51, 54, 56, 3, 53, 57, 58, 59, 62, 105, 188, 189, 203, 204,
+228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 334, 347, 410, 513, 523, 571, 672 and 685. Run from a fresh state,
+with each movement counted done at once, each fade, count down (3) and healing machine (571) over at once, each battle won at once, A pressed each step (so YES
+at every 62), no Pokémon in the party, no badge and zone 0, of the 4,079 entries of the ROM's command files 1,987 end,
+1,689 stop at a command with no meaning yet (200 different commands), 1 at a 56 with no board, 394 at a
 230 whose trainer has no line of that kind (the pass starts the trainers' shared routine with every trainer's number;
-trainers without such a line have scripts of their own, `guess`), 51 at a return with no call (which the game does
-not check), 6 at movement actions 74, 71 and 70, 1 at a 94 on object 0xF2, and 1 at a 233 whose number names a trainer
+trainers without such a line have scripts of their own, `guess`), 6 at movement actions 74, 71 and 70, 1 at a 94 on object 0xF2, and 1 at a 233 whose number names a trainer
 past the archive (event number 3927). The commands that stop the most entries:
 
 | Command | Entries stopped |
 |---|---|
 | 75 | 673 |
 | 125 | 36 |
-| 347 | 36 |
 | 126 | 34 |
 | 568 | 33 |
 | 813 | 29 |
-| 48 | 25 |
+| 48 | 26 |
 | 55 | 25 |
-| 445 | 24 |
+| 445 | 25 |
 | 328 | 22 |
+| 78 | 21 |
 
 75 is confirmed but waits on a sound's length, which the simulation does not
 have yet (O34).
@@ -413,6 +414,20 @@ background 3, rows 17-23, are still there at the cry and 400 frames later, where
 explainer reads 53 as freeing the window without clearing its tiles (`likely`); a script uses it before a fade or
 another screen.
 
+**A Pokémon Center's commands: 203, 204, 334, 347, 410, 513, 571** (`confirmed` by `script_center.py`, from
+`whiteout-center.dst`: the player has just woken in a Pokémon Center, zone 420, after a lost battle, with one Pokémon at
+0 HP; A pressed every 20 frames, the nurse's script, common script 2021, runs to its heal at frame 543):
+
+| Id | Operands | Does |
+|---|---|---|
+| 203 | u16 mask (a value) | Gathers changes to the player's look; the script goes on 2 frames later (204 at frame 97 after 203 at 95) |
+| 204 | none | Makes them: after 203 0x100 and 204 the player's record +0x10 is 200 (the pose of handing the Pokémon over); with the mask 0 or 1 in its place it stays 0. Later in the script 203 0x0001 and 204 bring the usual look back. That the mask's bits each name a change (8 the pose, 0 the usual look) is the explainer's reading (`likely`) |
+| 513 | variable | Writes the zone: 420 here; 421 written to the live zone word (0x0227F430) as 513 starts gives 421 |
+| 410 | variable | Writes how many Pokémon of the party are not eggs, fainted ones counted: 1 here, 2 with member 0 copied to slot 1 and the count set to 2. That eggs are left out is the explainer's reading (`likely`; no egg tried) |
+| 347 | badge (value or variable), variable | Writes 1 if the badge byte (block 0 +0x82, 0x0227E232) has that badge's bit: badges 0 and 1 against bytes 0, 1 and 2 give 0, 1, 0, 1; badge 7 against 0x80 gives 1. A badge of 8 or more stops the game at an assertion (the explainer's reading, `likely`; not run) |
+| 571 | balls (value or variable) | Plays the healing machine with that many balls and waits: the next command (a 94) starts 180 + 34 × balls frames after it (214, 248 and 384 frames for 1, 2 and 6). Sound 1166 starts 38 frames in (seen in one run, not checked). Without the machine's model on the map the game stops at an assertion (the explainer's reading, `likely`) |
+| 334 | none | Heals the party and goes on: HP to max (0 to 23), every move's PP to full (33 to 35), status to 0 (8, poison, and 0x40 written first), for every member (a second at 5 HP healed too) |
+
 **Commands 188 and 189** (`confirmed` by `script_commands.py`: 188 with its operands changed, then 189, then a cry,
 after the mother's 73, and each alone; the word at 0x021BF5B4 +0x0C, which the explainer names as the fade's busy
 flag, and the master brightness registers 0x0400006C and 0x0400106C read each frame):
@@ -428,8 +443,8 @@ The brightness moves in steps: with 6 steps of 1 frame it reads 2, 5, 7, 10, 13 
 2 and 3 also run (twice as long for 1 step of 1 frame, the brightness changing only at the end); no script uses them,
 and the engine refuses them. A step count or step frames of 0 stops the game at an assertion (the explainer's reading,
 `likely`; not run), and the engine refuses them. The ROM's scripts use kinds 0 and 1 only (the ROM pass refuses no 188).
-How the brightness moves between steps (a rounding of 16 × step / steps) is not modelled; whoever draws the screen
-takes `ScriptState::fade` (O52).
+How the brightness moves between steps is in [field-menus.md](../design/field-menus.md), Screen fades, which draws
+`ScriptState::fade`.
 
 **Command 3** (`confirmed` by `script_commands.py`: 3 counting a saved variable down, then a cry, after the mother's
 73): a u16 count (a value) and a variable. The variable gets the count; then it is lowered by 1 on every other frame
