@@ -303,13 +303,13 @@ Two checks are exact, over every use, and make their rows `likely`:
 name of the rival's starter into the buffer, the species after the player's in the round 387, 390, 393: with 0x4030 at
 387 the buffer gets entry 390 of message bank 412 (the species' names, entry n for species n), at 390 entry 393, at
 393 or any other value entry 387. It goes on in the same frame. The engine sets the buffer to `Text::SpeciesName`
-with the species as its value (O86).
+with the species as its value, and play shows the name.
 
 **Command 207** (`confirmed` by `tools/harness/script_othername.py`, from the test-bed script: the gender byte set and
 `207 2` written after its 73; the explainer named the routines). One byte, a buffer. It puts the other character's
 name, from message bank 553, into the buffer: entry 1 for a boy (gender byte 0) and entry 0 for a girl (1), the
 string the game puts in buffer 2 being that entry's codes. It goes on in the same frame. The engine sets the buffer to
-`Text::OtherName` with the entry as its value (O86). The scripts name buffers 0-4.
+`Text::OtherName` with the entry as its value, and play shows the name. The scripts name buffers 0-4.
 
 **Command 228** (`confirmed` by `script_commands.py`: 228 0x8004 and then 76 0x8004 written after the test-bed script's 73,
 so that the cry routine shows what 228 left): its one operand is a variable, which gets the number the event was
@@ -751,7 +751,7 @@ player 7 only, and fails without the sounds' lengths.
 after its 73, the routine that puts a string in a message buffer watched). A byte, the buffer, and a value (a number
 or a variable's). The buffer gets the value's decimal digits, codes 0x121 + digit, with no leading zeros: 0 gives one
 digit and 65535 five. It goes on in the same frame. 213 is in 60 places; the lab's script runs it after 286. The
-engine sets the buffer to `Text::Number` with the value (O86).
+engine sets the buffer to `Text::Number` with the value, and play shows the digits.
 
 **Commands 408 and 286** (`confirmed` by `tools/harness/script_party_dex.py`, from the test-bed script with
 Turtwig and Piplup given by 150 first, and a cry of the result plus 1 after its 73, or the result copied to a saved
@@ -1014,8 +1014,8 @@ explainer: the Pokémon goes to no box). The next command runs 3 frames after 15
 generator (0x021BFB14) steps 4 times. What the draws become (the personality value and the IVs) and the entry's
 other fields (the player as its trainer, the zone as its met place, ball 4, the Pokédex marks) are
 `confirmed` in [saves.md](saves.md), A given Pokémon's entry. Route 201 gives the starter with it. The engine sets
-`ScriptState::gift`, holds the script `giftFrames` and waits until whoever keeps the party calls `script::giftTaken`
-(O87); `sim::wild::receive` builds the entry.
+`ScriptState::gift` and holds the script `giftFrames`; play builds the entry with `sim::wild::receive` and lets the
+script go on with `script::giftTaken`. A held item is refused (O87).
 
 **Command 293** (`confirmed` by `tools/harness/script_rivalbattle.py`, from `battle-jit.dst`, the opening's battle on
 Route 201, which script 12 started with `293 0x353`; the explainer named the routines and the steps). One operand, a
@@ -1044,7 +1044,7 @@ explainer named the routine and its V-blank work). No operands; the whole level 
 frames run. The backdrop is black (it was already, as found). The script goes on in the same frame. A fade (188) after
 it turns window 0 off again on both engines, with WININ and WINOUT 0 (run with a fade out and then in). That 337
 also builds communication records when a link is up is the explainer's reading (`likely`). The engine sets
-`ScriptState::screensBlank` for whoever draws, and a 188 clears it.
+`ScriptState::screensBlank`, play draws both screens black while it is set, and a 188 clears it.
 
 **Commands 123 and 124** (`confirmed` by `tools/harness/script_bag.py`, as for 125 and 126 below, with the item's
 pocket read as the cry comes; the explainer named the routines and the rules). The operands are those of 125 and 126:
