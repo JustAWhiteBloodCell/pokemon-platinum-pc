@@ -6,8 +6,8 @@ gamepad, up to 10x speed with every frame drawn. Not an emulator, and it comes w
 ## Status
 
 You can start a new game or continue your save, walk the overworld, talk to people, choose a starter, fight wild and
-trainer battles, catch Pokémon, shop and save. Surf, Rock Climb, Waterfall and Strength's
-boulders work in the engine, but play cannot start them yet. The Pokédex is not done. Last updated 2026-12-07.
+trainer battles, catch Pokémon, shop and save. Surf, Rock Climb, Waterfall, Strength's
+boulders and the party menu's field moves work in the engine, but play cannot start them yet. The Pokédex is not done. Last updated 2026-12-07.
 
 | | |
 |---|---|
@@ -29,7 +29,7 @@ boulders work in the engine, but play cannot start them yet. The Pokédex is not
 | 🟡 | Title and new game | Title, main menu, Rowan's talk, naming screens and a new game's save; talk unanimated ([intro](docs/design/intro.md)) |
 | 🟡 | Saves | Read and written as the game does ([saves](docs/re/saves.md)) |
 | 🟡 | Sound | Music and sound effects; no cries yet ([play audio](docs/design/play-audio.md)) |
-| 🟡 | Field moves | Surf, Rock Climb, Waterfall and Strength work in the engine; play cannot start them yet; cut-in, break and surfing player drawn ([field moves](docs/design/field-moves.md)) |
+| 🟡 | Field moves | Surf, Rock Climb, Waterfall, Strength and the party menu's uses work in the engine; play cannot start them yet; cut-in, break and surfing player drawn ([field moves](docs/design/field-moves.md)) |
 | ❌ | Not started | Pokédex, trainer card, options |
 
 ## Play

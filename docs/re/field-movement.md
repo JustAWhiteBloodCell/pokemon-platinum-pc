@@ -114,6 +114,71 @@ person blocks as a bump; a boulder with Strength and an open tile past it (bit 1
 190's warp clears it too. A pushed boulder is kept in the field state, saved with it, and placed anew from the events
 on entering its zone.
 
+## From the party menu
+
+`confirmed` by `tools/harness/field_party_use.py` unless marked (from `grass-jit.dst`, Route 201, with party member 0's
+moves rewritten; the explainer named the routines and addresses). A frame number counts the first frame of the A that
+picks the move as 1.
+
+**The check.** Picking a field move runs the party menu's check for it; 0 closes the menu and uses the move, 1, 2 and 3
+keep it open with a message (`likely`: "can't use here", "a badge is needed", "not with a companion"). The zone header's
+u16 at +0x16 (the zone table in ARM9, 24 bytes a zone) holds the map type in bits 0-6, bit 14 (Dig) and bit 15 (Fly
+and Teleport).
+
+| Move | Result, in this order |
+|---|---|
+| Fly (19) | 2 without badge 2 (badge byte bit 2); 1 without header bit 15; 3 with flag 0x961; 1 with flag 0x967 or 0x979; else 0 |
+| Teleport (100) | 1 without bit 15, or with map type 1; 3 with flag 0x961; 1 with 0x967 or 0x979; else 0 |
+| Dig (91) | 1 unless the map type is 3 and bit 14 is set; 3 with flag 0x961; else 0 |
+| Sweet Scent (230) | 1 with flag 0x979; else 0 |
+| Flash (148) | 0 when the weather word (game-scripts.md, Commands 195 and 196) is 16; else 1. No badge |
+| Defog (432) | 2 without badge 4; 0 when the weather word is 14; else 1 |
+
+Run: every move on Route 201 with no badge (Fly 2, Defog 2, Flash 1, Teleport 0, Dig 1, Sweet Scent 0); every badge
+(Fly 0, Defog 1); the weather word 14 with every badge (Defog 0) and 16 (Flash 0); flag 0x961 (Teleport 3); bit 15
+cleared or map type 1 (Teleport 1); map type 3 with and without bit 14 (Dig 0 and 1), the header changed in the RAM
+copy of the zone table. Flags 0x967 and 0x979 change the start menu, so the run did not reach the check with them:
+their results, and the order of the tests, are `likely` (the explainer's reading). A check that also refuses during a
+link (field system +0x70) is not played.
+
+**What each does.**
+- **Flash and Defog** start scripts 10015 and 10014 (file 409, as the faced tile's), with the member's party slot in
+  variable 0x8000, which their 214 and 197 read. Run: both start, and the weather word is 0 afterwards (A pressed
+  through their messages).
+- **Teleport** warps on frame 405 to the outside tile of heal point *n* (*n* the u16 at the zone word's record +0x68,
+  RAM 0x0227F498): heal point 1's (zone 411, (116, 886)), and with +0x68 set to 2 heal point 2's (418, (177, 843)).
+  The location record's facing is 1. The player then spins and stops facing down; the pad is read again from frame
+  702 (left held, the turn shows on 703).
+- **Dig** warps on frame 406 to the escape location, the zone word's record +0x50 (RAM 0x0227F480, 20 bytes: zone,
+  warp -1, x, z, facing), here (411, (105, 876)). The spin and the end facing down are as Teleport's; the pad is read
+  again from frame 704 (left held, the turn shows on 705): the first frame the pad is read 297 or more frames after
+  the warp, as Teleport's 702.
+- **Sweet Scent** on a grass tile draws the encounter slot on frame 320 and a wild battle starts, with the field
+  generator pinned after the menu to five values: no rate check. On plain ground it draws nothing and starts script
+  2028 ("nothing here"; the running event's number, game-scripts.md, Command 228; the explainer read 2029). That the
+  slot and Pokémon are drawn as a step's is `likely`.
+- **Fly** opens the town map; the cut-in and the warp to the chosen heal point's outside tile are the explainer's
+  reading (`likely`, not run).
+
+**The saved words.**
+- +0x68, the heal point: 190 into a Pokémon Center's zone (420) makes it that heal point's index (2). The heal points
+  are the table at ARM9 0x020E97B4, 20 rows of 16 bytes (battle.md, Losing, reads the same table).
+- +0x50, the escape location: walking up through a door from (106, 886) and from (116, 876) of zone 411 (outdoors:
+  grid 0) makes it (411, -1, x, z, 0), the tile walked from and the facing; 190 from a house into zone 411 leaves it.
+  A white-out sets it to the heal point's outside tile with facing 1 (both white-out states). By the explainer's
+  reading only a warp tile from an outdoor zone into one that is not writes it (`likely`): 190 into a building from
+  outdoors is not run.
+
+In the engine: `sim::partyUseOf` names a move's use, `FieldWorld::check` answers the table above from the zone's
+header flags (`FieldSource::zoneFlags`), the badges and the flags, and `FieldWorld::use` makes the use on the frame of
+the A: Flash and Defog start their scripts with the slot in 0x8000; Teleport (to a tile the caller gives, the heal
+point's outside), Dig (to `FieldState::escape`) and Sweet Scent keep `FieldState::partyUse`, during which the pad and
+the rules wait. The warp is made on frame `teleportFrames` (405) or `digFrames` (406), facing down, and the pad is read
+again `partyArrivalFrames` (297) frames after it. Sweet Scent sets `FieldState::scented` on frame `sweetScentFrames`
+(320) for one step: the caller draws the slot with `sim::scentDraw` on an encounter tile, or starts script 2028. A
+warp the rules make from a grid-0 zone into a zone of another grid keeps the tile left and its facing in
+`FieldState::escape` (saved, field state version 20). Fly is refused (O97).
+
 ## Warps
 
 `confirmed` by `field_timing.py` and by `make_states.py`'s run, which walks through these tiles and checks where the

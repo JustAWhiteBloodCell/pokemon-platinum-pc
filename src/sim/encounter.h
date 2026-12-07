@@ -24,4 +24,9 @@ struct WildEncounter {
                                                                   const formats::EncounterRecord &record,
                                                                   std::uint8_t hour);
 
+// Sweet Scent's draw on grass (field-movement.md, From the party menu): the slot draw alone, with no gate or rate
+// check, none when the record's grass rate is 0. `hour` as grassStep.
+[[nodiscard]] rom::Result<std::optional<WildEncounter>> scentDraw(Lcg &field, const formats::EncounterRecord &record,
+																  std::uint8_t hour);
+
 }  // namespace pt::sim

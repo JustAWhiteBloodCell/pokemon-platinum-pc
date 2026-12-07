@@ -110,6 +110,13 @@ public:
 			return std::unexpected(rom::Error{"no zone " + std::to_string(zone)});
 		return static_cast<std::uint8_t>(zone == 1 ? 14 : 0);
 	}
+	// Zone 0 lets Fly and Teleport go, zone 1 is a cave Dig leaves, zone 2 is of map type 1.
+	Result<std::uint16_t> zoneFlags(std::uint16_t zone) override {
+		constexpr std::array<std::uint16_t, 4> flags{0x8000, 0x4003, 0x8001, 0};
+		if (zone > 3)
+			return std::unexpected(rom::Error{"no zone " + std::to_string(zone)});
+		return flags[zone];
+	}
 };
 
 // Script file 0: one entry, as a person's talk runs in the game: hold everyone, turn to the player, a message, wait
@@ -124,9 +131,9 @@ script::Files talkFiles() {
 	};
 }
 
-// File 409 of the field moves' scripts: seven entries that each only end.
+// File 409 of the field moves' scripts: sixteen entries that each only end.
 const std::vector<std::uint8_t> fieldMoveScripts = [] {
-	constexpr std::size_t entries = 7, code = entries * 4 + 2;
+	constexpr std::size_t entries = 16, code = entries * 4 + 2;
 	std::vector<std::uint8_t> file;
 	for (std::size_t i = 0; i < entries; ++i) {
 		const auto offset = static_cast<std::uint32_t>(code - (i * 4 + 4));
@@ -1088,7 +1095,94 @@ void strength() {
 	PT_CHECK(!*script::flag(r.scripts, sim::strengthFlag));
 }
 
+// The party menu's field uses (field-movement.md, From the party menu): each use's check, the escape location a warp
+// from outdoors keeps, Dig's and Teleport's warps and the spin after, Sweet Scent's wait, Flash's script.
+void partyUses() {
+	using sim::PartyUse, sim::UseCheck;
+	Run r;
+	r.state = {0, 10, 8, 0, Facing::Down, Motion::Stand, 0, 0, 1};
+	PT_CHECK(r.world.enter(r.state, r.scripts).has_value());
+	const auto check = [&](PartyUse use, std::uint8_t badges) {
+		auto c = r.world.check(r.state, r.scripts, sim::Party{badges, false}, use);
+		PT_CHECK(c.has_value());
+		return c ? *c : UseCheck::NotHere;
+	};
+	PT_CHECK(check(PartyUse::Fly, 0) == UseCheck::NoBadge && check(PartyUse::Fly, 0xFF) == UseCheck::Allowed);
+	PT_CHECK(check(PartyUse::Teleport, 0) == UseCheck::Allowed && check(PartyUse::Dig, 0xFF) == UseCheck::NotHere);
+	PT_CHECK(check(PartyUse::SweetScent, 0) == UseCheck::Allowed && check(PartyUse::Flash, 0xFF) == UseCheck::NotHere);
+	PT_CHECK(check(PartyUse::Defog, 0) == UseCheck::NoBadge && check(PartyUse::Defog, 0xFF) == UseCheck::NotHere);
+	r.state.weather = sim::fogWeather;
+	PT_CHECK(check(PartyUse::Defog, 0x10) == UseCheck::Allowed);
+	r.state.weather = sim::darkWeather;
+	PT_CHECK(check(PartyUse::Flash, 0) == UseCheck::Allowed);
+	PT_CHECK(script::setFlag(r.scripts, sim::companionFlag, true).has_value());
+	PT_CHECK(check(PartyUse::Teleport, 0) == UseCheck::Companion && check(PartyUse::Fly, 0xFF) == UseCheck::Companion);
+	PT_CHECK(script::setFlag(r.scripts, sim::companionFlag, false).has_value());
+	PT_CHECK(script::setFlag(r.scripts, 0x979, true).has_value());
+	PT_CHECK(check(PartyUse::SweetScent, 0) == UseCheck::NotHere && check(PartyUse::Teleport, 0) == UseCheck::NotHere);
+	PT_CHECK(script::setFlag(r.scripts, 0x979, false).has_value());
+	r.state.zone = 2;
+	PT_CHECK(check(PartyUse::Teleport, 0) == UseCheck::NotHere);
+	r.state.zone = 0;
+	PT_CHECK(sim::partyUseOf(91) == PartyUse::Dig && sim::partyUseOf(230) == PartyUse::SweetScent && !sim::partyUseOf(57));
+
+	// Flash starts its script with the member's slot in 0x8000.
+	const auto files = fieldMoveFiles();
+	PT_CHECK(r.world.use(r.state, r.scripts, files, {}, PartyUse::Flash, 2).has_value());
+	PT_CHECK(!r.scripts.contexts.empty() && r.scripts.number == sim::flashScript);
+	PT_CHECK(*script::variable(r.scripts, sim::partySlotVariable) == 2);
+	r.scripts = Run::shod();
+	PT_CHECK(!r.world.use(r.state, r.scripts, files, {}, PartyUse::Fly, 0).has_value());
+	PT_CHECK(!r.world.use(r.state, r.scripts, files, {}, PartyUse::Teleport, 0).has_value());  // nowhere to go
+	PT_CHECK(!r.world.use(r.state, r.scripts, files, {}, PartyUse::Dig, 0).has_value());       // not a cave
+
+	// A warp from outdoors (zone 0, grid 0) into zone 1 keeps the tile it was taken from; the way back out does not.
+	PT_CHECK(!r.state.escape);
+	r.hold(down);
+	r.hold(down);
+	PT_CHECK(r.state.zone == 1 && (r.state.escape == sim::Location{0, 10, 9, Facing::Down}));
+	r.state.x = 20, r.state.z = 20;
+
+	// Dig from the cave: the pad is not read; the warp on frame 406 to the escape tile facing down, the pad read again
+	// from frame 406 + 297.
+	PT_CHECK(r.world.use(r.state, r.scripts, files, {}, PartyUse::Dig, 0).has_value());
+	PT_CHECK(sim::load(sim::save(r.state)) == r.state);
+	for (int f = 1; f < sim::digFrames; ++f)
+		r.step(up);
+	PT_CHECK(r.state.zone == 1 && r.state.x == 20 && r.state.motion == Motion::Stand);
+	r.step(up);
+	PT_CHECK(r.state.zone == 0 && r.state.x == 10 && r.state.z == 9 && r.state.facing == Facing::Down);
+	PT_CHECK(r.state.partyUse.has_value() && sim::load(sim::save(r.state)) == r.state);
+	for (int f = 1; f < sim::partyArrivalFrames; ++f)
+		r.step(left);
+	PT_CHECK(!r.state.partyUse && r.state.facing == Facing::Down && r.state.motion == Motion::Stand);
+	r.step(left);
+	r.step(left);
+	PT_CHECK(r.state.facing == Facing::Left);
+	while (r.state.motion != Motion::Stand)
+		r.step({});
+
+	// Teleport to the heal point's outside tile, on frame 405.
+	PT_CHECK(r.world.use(r.state, r.scripts, files, {}, PartyUse::Teleport, 0, sim::Location{0, 4, 4, Facing::Down})
+				 .has_value());
+	for (int f = 0; f < sim::teleportFrames; ++f)
+		r.step({});
+	PT_CHECK(r.state.x == 4 && r.state.z == 4);
+
+	// Sweet Scent: the wait ends on frame 320, for one step.
+	r.state.partyUse.reset();
+	PT_CHECK(r.world.use(r.state, r.scripts, files, {}, PartyUse::SweetScent, 0).has_value());
+	for (int f = 1; f < sim::sweetScentFrames; ++f)
+		r.step({});
+	PT_CHECK(!r.state.scented && r.state.partyUse);
+	r.step({});
+	PT_CHECK(r.state.scented && !r.state.partyUse && sim::load(sim::save(r.state)) == r.state);
+	r.step({});
+	PT_CHECK(!r.state.scented);
+}
+
 int main() {
+	partyUses();
 	strength();
 	weather();
 	climbing();

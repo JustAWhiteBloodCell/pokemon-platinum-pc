@@ -83,6 +83,35 @@ struct Push {
 inline constexpr std::uint16_t boulderLook = 84, boulderFrames = 31;
 inline constexpr std::uint16_t strengthFlag = 0x962;
 
+// A place the player is sent: the game's location record without its warp word (field-movement.md, From the party
+// menu).
+struct Location {
+	std::uint16_t zone = 0;
+	std::int32_t x = 0, z = 0;
+	Facing facing = Facing::Down;
+	bool operator==(const Location &) const = default;
+};
+
+// A field move the party menu uses (field-movement.md, From the party menu); our own numbering.
+enum class PartyUse : std::uint8_t { Fly = 0, Defog = 1, Flash = 2, Teleport = 3, Dig = 4, SweetScent = 5 };
+// The party menu's check: `Allowed` closes the menu and uses the move; the others keep it open with a message.
+enum class UseCheck : std::uint8_t { Allowed = 0, NotHere = 1, NoBadge = 2, Companion = 3 };
+// The frame, counting the A that picks the move as 1, of Teleport's and Dig's warp and of Sweet Scent's encounter or
+// script; and from the warp, the frames until the first the pad is read on (the player spins meanwhile and stops facing
+// down).
+inline constexpr std::uint16_t teleportFrames = 405, digFrames = 406, sweetScentFrames = 320, partyArrivalFrames = 297;
+inline constexpr std::uint16_t flashScript = 10015, defogScript = 10014, scentNothingScript = 2028;
+inline constexpr std::uint16_t partySlotVariable = 0x8000;  // the member the scripts name and show
+inline constexpr std::uint16_t companionFlag = 0x961;
+inline constexpr std::uint8_t darkWeather = 16, fogWeather = 14;
+// A party menu use being played: frames since the A, and where a warp goes.
+struct Using {
+	PartyUse use = PartyUse::Teleport;
+	std::uint16_t elapsed = 0;
+	Location to{};
+	bool operator==(const Using &) const = default;
+};
+
 struct FieldState {
 	std::uint16_t zone = 0;
 	std::int32_t x = 0, z = 0;  // tile on the zone's grid, from its top-left corner
@@ -103,6 +132,13 @@ struct FieldState {
 	std::optional<Push> push{};
 	// The step entered another zone by walking: `FieldWorld::place` then clears Strength's flag.
 	bool arrived = false;
+	// Where Dig leads: the tile a warp from an outdoor zone into another was taken from (field-movement.md, From the
+	// party menu). None until such a warp.
+	std::optional<Location> escape{};
+	std::optional<Using> partyUse{};  // while it plays, the pad and the rules leave the player alone
+	// Sweet Scent's wait ended this step: whoever holds the wild state draws the encounter (sim::scentDraw) on an
+	// encounter tile, and otherwise starts `scentNothingScript`.
+	bool scented = false;
 	std::vector<Person> people{};  // the zone's, rebuilt when the zone changes
 	// The person the player is talking to (their event index), from the talk's start until no script runs.
 	std::optional<std::uint16_t> talking{};
@@ -135,6 +171,9 @@ struct Party {
 	std::uint8_t badges = 0;  // a bit per badge
 	bool surfer = false;      // a member knows Surf (move 57)
 };
+
+// The party menu's use of a move: none for a move it does not use on the field, or one not built.
+[[nodiscard]] std::optional<PartyUse> partyUseOf(std::uint16_t move);
 
 // Whether a tile's behaviour (the permission word's low byte) is water (field-movement.md, Surfing).
 [[nodiscard]] bool isWater(std::uint8_t behaviour);
@@ -178,6 +217,9 @@ public:
 	virtual Result<formats::ScriptRef> zoneScripts(std::uint16_t zone) = 0;
 	// The zone's weather, its header's byte 0x14 (encounter-tables.md).
 	virtual Result<std::uint8_t> weather(std::uint16_t zone) = 0;
+	// The zone header's u16 at +0x16: the map type in bits 0-6, Dig allowed bit 14, Fly and Teleport bit 15
+	// (field-movement.md, From the party menu).
+	virtual Result<std::uint16_t> zoneFlags(std::uint16_t zone) = 0;
 };
 
 // The ROM's zone table, grids, blocks and event files.
@@ -225,6 +267,21 @@ public:
 	// and Surf. Returns whether a script started.
 	Result<bool> talk(FieldState &state, script::ScriptState &scripts, const script::Files &files,
 					  const Party &party = {});
+	// The party menu's check of a use in the player's zone, with `party`'s badges and the flags in `scripts`.
+	Result<UseCheck> check(const FieldState &state, const script::ScriptState &scripts, const Party &party, PartyUse use);
+	// Uses a move from the party menu, on the frame of the A that picks it, for party member `slot`: Flash and Defog
+	// start their scripts with the slot in `partySlotVariable`; Teleport (to `to`, the heal point's outside tile),
+	// Dig (to `state.escape`) and Sweet Scent start `state.partyUse`. Refused: a use the check does not allow, a player
+	// not standing or a script running, Teleport without `to`, Dig with no escape, and Fly, whose town map is not
+	// built (O97).
+	Result<void> use(FieldState &state, script::ScriptState &scripts, const script::Files &files, const Party &party,
+					 PartyUse use, std::uint8_t slot, std::optional<Location> to = {});
+	// Starts script `number` from the field, as the party menu and the faced tile do.
+	Result<void> startScript(const FieldState &state, script::ScriptState &scripts, const script::Files &files,
+							 std::uint16_t number);
+	// Whether the zone is outdoors: its grid is the overworld's (0).
+	Result<bool> outdoors(std::uint16_t zone);
+
 	// After the scripts' frame: makes what they asked of the field (104: the person talked to turns to face the
 	// player; 523: the person talked to gets movement code 14 + facing; 58, 59: the player turns; 94: movement
 	// lists, played a frame a call, each taking one off `scripts.moving` when done) and forgets the talk once no
@@ -271,6 +328,8 @@ public:
 
 private:
 	Field(lua::Rules rules, FieldWorld &world) : rules_(std::move(rules)), world_(&world) {}
+	// A step while a party menu use plays: Sweet Scent's wait, or the warp of Teleport or Dig and the arrival after.
+	Result<FieldState> playUse(const FieldState &state, const script::ScriptState &scripts);
 	lua::Rules rules_;
 	FieldWorld *world_;  // not owned: outlives the field
 };

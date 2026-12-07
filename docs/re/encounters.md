@@ -117,6 +117,15 @@ plays every trial of the distribution run again from its seed (record 140 read f
 600 of 600 the same, battle or not and the slot. Eight battle trials of that run were made again with a longer wait
 for the battle to start (the first run gave up too soon); the replay takes each seed's last run.
 
+## Sweet Scent
+
+`confirmed` by `tools/harness/field_party_use.py` ([field-movement.md](field-movement.md), From the party menu): used
+from the party menu on a grass tile of Route 201, with the field generator pinned to five values, the encounter slot
+is drawn 320 frames after the A every time, and a wild battle starts: there is no first-steps gate and no rate check.
+On plain ground nothing is drawn. The explainer's reading (`likely`): the tile must be an encounter tile and the
+record's rate (grass, or surf on water) non-zero; the slot and Pokémon are drawn as a step's. The engine:
+`sim::scentDraw`, the slot draw alone, none at rate 0.
+
 ## Not tried
 
 - What resets the step counter; whether it counts steps anywhere or only in grass.

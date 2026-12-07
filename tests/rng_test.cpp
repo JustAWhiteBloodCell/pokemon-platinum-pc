@@ -122,6 +122,26 @@ void refuses() {
 	PT_CHECK(none && !none->has_value() && r.state == 1);
 }
 
+// Sweet Scent (field-movement.md, From the party menu): one draw, the slot's, whatever its value; none at rate 0, with
+// no draw; hours other than 12 refused.
+void scent() {
+	const auto rec = record(10);
+	for (std::uint32_t seed : {0u, 0x12345678u, 0xFFFFFFFFu, 0x9ABCDEF0u}) {
+		Lcg r{seed}, copy{seed};
+		auto e = sim::scentDraw(r, rec, 12);
+		PT_CHECK(e && e->has_value() && draws(seed, r.state) == 1);
+		std::uint32_t bucket = copy.next() / 656u, slot = 0;
+		constexpr std::array<std::uint32_t, 11> starts{20, 40, 50, 60, 70, 80, 85, 90, 94, 98, 99};
+		while (slot < starts.size() && bucket >= starts[slot])
+			++slot;
+		PT_CHECK(e && *e && (*e)->slot == slot);
+	}
+	Lcg r{7};
+	auto none = sim::scentDraw(r, record(0), 12);
+	PT_CHECK(none && !none->has_value() && r.state == 7);
+	PT_CHECK(!sim::scentDraw(r, rec, 20));
+}
+
 void gamesTrials() {
 	const char *rom = std::getenv("PT_ROM"), *path = std::getenv("PT_ENCOUNTER_TRIALS");
 	if (rom == nullptr || path == nullptr)
@@ -170,6 +190,7 @@ int main() {
 	edges();
 	slots();
 	refuses();
+	scent();
 	gamesTrials();
 	return test::finish("rng_test");
 }

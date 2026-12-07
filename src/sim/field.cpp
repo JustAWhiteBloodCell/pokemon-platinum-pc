@@ -16,13 +16,13 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'F', 'S'};
-constexpr std::uint32_t kVersion = 19;
+constexpr std::uint32_t kVersion = 20;
 // The player's local id: the first record, before the people's (game-scripts.md, 685).
 constexpr std::uint16_t kPlayerId = 255;
 // 776's stand-in: an index past any event file's people (51 at most in the ROM), and the look the game gives it.
 constexpr std::uint16_t kStandInIndex = 0xF1, kStandInLook = 0x2000;
 // The player's part, then a count of people, each kPersonSize bytes, then the checksum.
-constexpr std::size_t kSize = 4 + 4 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 8 + 1 + 6 + 2 + 5 + 1 + 2 + 1;
+constexpr std::size_t kSize = 4 + 4 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 8 + 1 + 6 + 2 + 5 + 1 + 12 + 16 + 1 + 2 + 1;
 constexpr std::size_t kPersonSize = 2 + 2 + 2 + 2 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 1 + 1 + 1;
 constexpr std::uint64_t kMostCycle = 31;
 // More people than this in a save is damage: an event file holds at most a few dozen.
@@ -174,6 +174,13 @@ public:
 		constexpr std::size_t weatherByte = 2;  // of the bytes from 0x12
 		return zones_[zone].rest[weatherByte];
 	}
+	Result<std::uint16_t> zoneFlags(std::uint16_t zone) override {
+		if (zone >= zones_.size()) {
+			return fail("no zone " + std::to_string(zone));
+		}
+		constexpr std::size_t flagsByte = 4;  // of the bytes from 0x12
+		return static_cast<std::uint16_t>(zones_[zone].rest[flagsByte] | zones_[zone].rest[flagsByte + 1] << 8);
+	}
 
 private:
 	Result<formats::Events> events(std::uint16_t zone) const {
@@ -226,6 +233,18 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 	put(out, s.push ? s.push->person : 0, 2);
 	put(out, s.push ? s.push->elapsed : 0, 2);
 	put(out, s.arrived ? 1 : 0, 1);
+	const auto location = [&](const std::optional<Location> &l) {
+		put(out, l ? 1 : 0, 1);
+		put(out, l ? l->zone : 0, 2);
+		put(out, static_cast<std::uint32_t>(l ? l->x : 0), 4);
+		put(out, static_cast<std::uint32_t>(l ? l->z : 0), 4);
+		put(out, l ? static_cast<std::uint8_t>(l->facing) : 0, 1);
+	};
+	location(s.escape);
+	put(out, s.partyUse ? static_cast<std::uint8_t>(s.partyUse->use) : 0, 1);
+	put(out, s.partyUse ? s.partyUse->elapsed : 0, 2);
+	location(s.partyUse ? std::optional<Location>(s.partyUse->to) : std::nullopt);
+	put(out, s.scented ? 1 : 0, 1);
 	put(out, s.talking ? 1 : 0, 1);
 	put(out, s.talking.value_or(0), 2);
 	put(out, s.people.size(), 2);
@@ -338,6 +357,35 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 		s.push = Push{static_cast<std::uint16_t>(pushed), static_cast<std::uint16_t>(pushElapsed)};
 	}
 	s.arrived = arrived == 1;
+	// A location's flag, zone, x, z and facing; none when the flag is 0 and the rest is 0.
+	const auto location = [&](std::optional<Location> &l) -> bool {
+		const auto there = get(bytes, at, 1), lz = get(bytes, at, 2), lx = get(bytes, at, 4), ly = get(bytes, at, 4),
+				   lf = get(bytes, at, 1);
+		if (there > 1 || lf > 3 || (there == 0 && (lz | lx | ly | lf) != 0)) {
+			return false;
+		}
+		if (there == 1) {
+			l = Location{static_cast<std::uint16_t>(lz), static_cast<std::int32_t>(lx), static_cast<std::int32_t>(ly),
+						 static_cast<Facing>(lf)};
+		}
+		return true;
+	};
+	if (!location(s.escape)) {
+		return fail("the field state has a damaged escape location");
+	}
+	const auto use = get(bytes, at, 1), elapsed = get(bytes, at, 2);
+	std::optional<Location> to;
+	if (!location(to) || use > static_cast<std::uint8_t>(PartyUse::SweetScent) || (!to && (use | elapsed) != 0)) {
+		return fail("the field state has a damaged party menu use");
+	}
+	if (to) {
+		s.partyUse = Using{static_cast<PartyUse>(use), static_cast<std::uint16_t>(elapsed), *to};
+	}
+	const auto scented = get(bytes, at, 1);
+	if (scented > 1) {
+		return fail("the field state has a damaged Sweet Scent");
+	}
+	s.scented = scented == 1;
 	const auto talking = get(bytes, at, 1), talked = get(bytes, at, 2);
 	if (talking > 1 || (talking == 0 && talked != 0)) {
 		return fail("the field state has a damaged talk");
@@ -1136,16 +1184,9 @@ Result<bool> FieldWorld::talk(FieldState &state, script::ScriptState &scripts, c
 	const std::int32_t x = state.x + dx, z = state.z + dz;
 	// Starts script `number`; `what` names the starter in an error.
 	const auto run = [&](std::uint16_t number, const std::string &what) -> Result<void> {
-		auto own = source_->zoneScripts(state.zone);
-		if (!own) {
-			return std::unexpected(own.error());
+		if (auto started = startScript(state, scripts, files, number); !started) {
+			return fail(std::format("zone {} {}: {}", state.zone, what, started.error().message));
 		}
-		if (auto started = script::start(scripts, files, formats::resolveScript(number, own->file, own->messages));
-			!started) {
-			return fail(std::format("zone {} {}: script {}: {}", state.zone, what, number, started.error().message));
-		}
-		// The script's number, which command 228 reads; set only once the script has started.
-		scripts.number = number;
 		return {};
 	};
 	const auto at =
@@ -1181,6 +1222,134 @@ Result<bool> FieldWorld::talk(FieldState &state, script::ScriptState &scripts, c
 	}
 	state.talking = at->index;
 	return true;
+}
+
+Result<void> FieldWorld::startScript(const FieldState &state, script::ScriptState &scripts, const script::Files &files,
+									 std::uint16_t number) {
+	auto own = source_->zoneScripts(state.zone);
+	if (!own) {
+		return std::unexpected(own.error());
+	}
+	if (auto started = script::start(scripts, files, formats::resolveScript(number, own->file, own->messages));
+		!started) {
+		return fail(std::format("script {}: {}", number, started.error().message));
+	}
+	// The script's number, which command 228 reads; set only once the script has started.
+	scripts.number = number;
+	return {};
+}
+
+Result<bool> FieldWorld::outdoors(std::uint16_t zone) {
+	auto grid = source_->gridOf(zone);
+	if (!grid) {
+		return std::unexpected(grid.error());
+	}
+	return *grid == 0;
+}
+
+std::optional<PartyUse> partyUseOf(std::uint16_t move) {
+	switch (move) {
+	case 19: return PartyUse::Fly;
+	case 91: return PartyUse::Dig;
+	case 100: return PartyUse::Teleport;
+	case 148: return PartyUse::Flash;
+	case 230: return PartyUse::SweetScent;
+	case 432: return PartyUse::Defog;
+	default: return std::nullopt;
+	}
+}
+
+Result<UseCheck> FieldWorld::check(const FieldState &state, const script::ScriptState &scripts, const Party &party,
+								   PartyUse use) {
+	auto flags = source_->zoneFlags(state.zone);
+	if (!flags) {
+		return std::unexpected(flags.error());
+	}
+	// Flags 0x967 and 0x979 are a guess's Safari Zone and Pal Park (field-movement.md, From the party menu).
+	constexpr std::uint16_t retireFlag = 0x967, parkFlag = 0x979;
+	std::array<bool, 3> on{};
+	for (std::size_t i = 0; const std::uint16_t f : {companionFlag, retireFlag, parkFlag}) {
+		auto set = script::flag(scripts, f);
+		if (!set) {
+			return fail(set.error().message);
+		}
+		on[i++] = *set;
+	}
+	const auto [companion, retire, park] = on;
+	constexpr std::uint16_t typeMask = 0x7F, digBit = 0x4000, flyBit = 0x8000;
+	constexpr std::uint8_t cave = 3, typeOne = 1, flyBadge = 2, defogBadge = 4;
+	const std::uint16_t type = *flags & typeMask;
+	const bool fly = (*flags & flyBit) != 0;
+	const auto badge = [&](std::uint8_t b) { return (party.badges >> b & 1) != 0; };
+	switch (use) {
+	case PartyUse::Fly:
+		return !badge(flyBadge) ? UseCheck::NoBadge
+			   : !fly           ? UseCheck::NotHere
+			   : companion      ? UseCheck::Companion
+			   : retire || park ? UseCheck::NotHere
+								: UseCheck::Allowed;
+	case PartyUse::Teleport:
+		return !fly || type == typeOne ? UseCheck::NotHere
+			   : companion             ? UseCheck::Companion
+			   : retire || park        ? UseCheck::NotHere
+									   : UseCheck::Allowed;
+	case PartyUse::Dig:
+		return type != cave || (*flags & digBit) == 0 ? UseCheck::NotHere
+			   : companion                            ? UseCheck::Companion
+													  : UseCheck::Allowed;
+	case PartyUse::SweetScent: return park ? UseCheck::NotHere : UseCheck::Allowed;
+	case PartyUse::Flash: return state.weather == darkWeather ? UseCheck::Allowed : UseCheck::NotHere;
+	case PartyUse::Defog:
+		return !badge(defogBadge)             ? UseCheck::NoBadge
+			   : state.weather == fogWeather ? UseCheck::Allowed
+											 : UseCheck::NotHere;
+	}
+	return fail("an unknown party menu use");
+}
+
+Result<void> FieldWorld::use(FieldState &state, script::ScriptState &scripts, const script::Files &files,
+							 const Party &party, PartyUse use, std::uint8_t slot, std::optional<Location> to) {
+	if (use == PartyUse::Fly) {
+		return fail("Fly: the town map that picks where it goes is not built (O97)");
+	}
+	if (state.motion != Motion::Stand || !scripts.contexts.empty() || state.partyUse || state.climb) {
+		return fail("a party menu use while the player moves or a script runs");
+	}
+	auto allowed = check(state, scripts, party, use);
+	if (!allowed) {
+		return std::unexpected(allowed.error());
+	}
+	if (*allowed != UseCheck::Allowed) {
+		return fail(std::format("the party menu does not allow this use here (check {})", static_cast<int>(*allowed)));
+	}
+	switch (use) {
+	case PartyUse::Flash:
+	case PartyUse::Defog: {
+		if (auto started = startScript(state, scripts, files, use == PartyUse::Flash ? flashScript : defogScript);
+			!started) {
+			return started;
+		}
+		if (auto set = script::setVariable(scripts, partySlotVariable, slot); !set) {
+			return fail(set.error().message);
+		}
+		return {};
+	}
+	case PartyUse::Teleport:
+		if (!to) {
+			return fail("Teleport: no heal point to go to");
+		}
+		state.partyUse = Using{use, 0, *to};
+		return {};
+	case PartyUse::Dig:
+		if (!state.escape) {
+			return fail("Dig: no escape location yet");
+		}
+		state.partyUse = Using{use, 0, *state.escape};
+		return {};
+	case PartyUse::SweetScent: state.partyUse = Using{use, 0, {}}; return {};
+	case PartyUse::Fly: break;
+	}
+	return fail("an unknown party menu use");
 }
 
 namespace {
@@ -1385,6 +1554,9 @@ void FieldWorld::follow(FieldState &state, script::ScriptState &scripts) const {
 }
 
 Result<FieldState> Field::step(const FieldState &state, const FieldInput &given, const script::ScriptState &scripts) {
+	if (state.partyUse) {
+		return playUse(state, scripts);
+	}
 	if (state.climb || std::ranges::any_of(state.scripted, [](const Scripted &m) { return m.object == kPlayerId; })) {
 		// A script moves the player (94, or 191's climb): the rules and the pad wait; the frame count goes on, as the pad's
 		// every-other-frame reading counts by it.
@@ -1496,7 +1668,18 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &given,
 		b->length = boulderFrames;
 		next.push = Push{b->index, 0};
 	}
+	next.escape = state.escape;
 	if (next.zone != state.zone) {
+		// A warp from outdoors into another zone keeps the tile it was taken from for Dig (field-movement.md, From the
+		// party menu); a step between the overworld's zones is outdoors on both sides.
+		auto from = world_->outdoors(state.zone);
+		auto into = world_->outdoors(next.zone);
+		if (!from || !into) {
+			return std::unexpected(!from ? from.error() : into.error());
+		}
+		if (*from && !*into) {
+			next.escape = Location{state.zone, state.x, state.z, state.facing};
+		}
 		next.arrived = true;
 		next.push.reset();
 		next.talking.reset();
@@ -1504,6 +1687,48 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &given,
 		if (auto entered = world_->enter(next, scripts); !entered) {
 			return std::unexpected(entered.error());
 		}
+	}
+	return next;
+}
+
+Result<FieldState> Field::playUse(const FieldState &state, const script::ScriptState &scripts) {
+	FieldState next = state;
+	++next.frames;
+	next.scented = false;
+	const Using u{next.partyUse->use, static_cast<std::uint16_t>(next.partyUse->elapsed + 1), next.partyUse->to};
+	next.partyUse = u;
+	if (u.use == PartyUse::SweetScent) {
+		if (u.elapsed == sweetScentFrames) {
+			next.partyUse.reset();
+			next.scented = true;
+		}
+		return next;
+	}
+	const std::uint16_t warpFrame = u.use == PartyUse::Dig ? digFrames : teleportFrames;
+	if (u.elapsed + 1 == warpFrame + partyArrivalFrames) {
+		next.partyUse.reset();
+	}
+	if (u.elapsed != warpFrame) {
+		return next;
+	}
+	auto ground = world_->height(u.to.zone, u.to.x, u.to.z, 0);
+	if (!ground) {
+		return std::unexpected(ground.error());
+	}
+	next.zone = u.to.zone;
+	next.x = u.to.x;
+	next.z = u.to.z;
+	next.y = *ground != FieldWorld::noHeight ? static_cast<std::int32_t>(*ground) : 0;
+	next.facing = Facing::Down;
+	next.motion = Motion::Stand;
+	next.frame = next.length = 0;
+	next.ride = Ride::Walk;
+	next.arrived = true;
+	next.push.reset();
+	next.talking.reset();
+	next.scripted.clear();
+	if (auto entered = world_->enter(next, scripts); !entered) {
+		return std::unexpected(entered.error());
 	}
 	return next;
 }
