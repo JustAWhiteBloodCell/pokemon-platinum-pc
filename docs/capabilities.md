@@ -43,7 +43,7 @@ Paths: `*` matches anything. Files under `shared` need no claim: change few line
 | field-menus | yes/no menu, signboard, field menu, party screen | docs/design/field-menus.md src/apps/field_menu* src/apps/menu_draw* src/apps/party_screen* src/apps/pt_menu* tests/field_menu_test.cpp tools/harness/menu_* |
 | pocket-screen | pocket screen, pocket list | docs/design/pocket-screen.md src/apps/pocket_screen* tests/pocket_screen_test.cpp tools/harness/pockets_* |
 | shop-screen | mart screen, shop screen, buy and sell | docs/design/shop-screen.md src/apps/shop_screen* src/sim/mart* tests/shop_screen_test.cpp tests/mart_test.cpp tools/harness/shop_* |
-| title-screen | title screen, main menu, new game, continue | docs/design/title-screen.md src/apps/title_screen* src/apps/pt_title* src/sim/new_game* tests/title_screen_test.cpp tests/new_game_test.cpp tools/harness/title_* |
+| title-screen | title screen, main menu, new game, continue | docs/design/title-screen.md docs/re/new-game.md src/apps/title_screen* src/apps/pt_title* src/apps/pt_new_game* src/sim/new_game* tests/title_screen_test.cpp tests/new_game_test.cpp tools/harness/title_* |
 | play-audio | audio in play, audio device, jingle | docs/design/play-audio.md src/apps/game_audio* tests/game_audio_test.cpp tools/harness/audio_* |
 | saves | battery save, save file, checksum, party, bag | docs/re/saves.md src/formats/save* tests/save_test.cpp tools/harness/save_* src/sim/bag* tests/bag_test.cpp src/apps/pt_save_edit.cpp |
 | field-sim | field simulation, player movement, walk, warp, tile collision | docs/re/field-movement.md src/sim/field* scripts/field/* tests/field_test.cpp tools/harness/field_* |
