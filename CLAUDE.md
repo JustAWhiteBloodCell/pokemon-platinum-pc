@@ -54,9 +54,20 @@ RE workflow: [docs/re/README.md](docs/re/README.md). Harness: [docs/harness.md](
 
 - C++23, warnings are errors, no exceptions across module boundaries. RAII only, no owning raw pointers.
 - Small modules under `src/<module>/` with one-way dependencies. No `utils` or `common` dumping grounds.
-- Comments say why. No commented-out code, and no TODO without an entry in `docs/open-items.md`.
+- Comments say why, in a few words, where the code cannot. No comment that restates the code, tells the history of a
+  change ("now", "no longer", "was", "fixed"), or copies evidence or reasoning that belongs in `docs/`: name the doc
+  instead. No commented-out code, and no TODO without an entry in `docs/open-items.md`.
 - No stubs that pretend to work: unsupported paths return an error that names what is missing.
 - Fix causes. If a workaround is unavoidable, record it in `docs/open-items.md`.
+
+## Commits
+
+- **First line**: the change, said simply, in ASD-STE100 Simplified Technical English: approved simple words, active
+  voice, present tense, one statement. `Area: what changes`, at most 72 characters, no full stop. For example
+  `Battles: start a wild battle from grass`, not a list of every result.
+- **Then a blank line and the body**: as long as it needs to be. Say what changed and why, the evidence, and what is
+  not verified.
+- `.githooks/commit-msg` checks the first line's length, its full stop, and the blank line.
 
 ## Harness discipline
 
