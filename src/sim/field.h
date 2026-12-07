@@ -63,6 +63,17 @@ struct Scripted {
 	bool operator==(const Scripted &) const = default;
 };
 
+// 191's climb (game-scripts.md, Command 191): frames since it started, the frame of the next tile, and whether that
+// tile is the last.
+struct Climb {
+	std::uint16_t elapsed = 0, next = 0;
+	bool last = false;
+	bool operator==(const Climb &) const = default;
+};
+// Frames from the climb's start to its first tile, to its second, between the tiles of the wall after, and to the tile
+// past the wall.
+inline constexpr std::uint16_t climbFirst = 16, climbSecond = 10, climbStep = 8, climbLast = 16;
+
 struct FieldState {
 	std::uint16_t zone = 0;
 	std::int32_t x = 0, z = 0;  // tile on the zone's grid, from its top-left corner
@@ -77,6 +88,7 @@ struct FieldState {
 	std::uint8_t cycle = 0;
 	bool facingLocked = false;  // as Person::facingLocked
 	Ride ride = Ride::Walk;
+	std::optional<Climb> climb{};  // while 191 climbs a wall: the pad and the rules leave the player alone
 	std::vector<Person> people{};  // the zone's, rebuilt when the zone changes
 	// The person the player is talking to (their event index), from the talk's start until no script runs.
 	std::optional<std::uint16_t> talking{};

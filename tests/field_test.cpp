@@ -62,6 +62,9 @@ public:
 			b->permissions[10 * 32 + 20] = 0x004B;
 			b->permissions[10 * 32 + 22] = 0x004C;
 			b->permissions[10 * 32 + 24] = 0x8013;
+			// A wall of three for facing up at (30, 8)-(30, 10).
+			for (std::size_t z = 8; z <= 10; ++z)
+				b->permissions[z * 32 + 30] = 0x004B;
 			return sim::FieldGrid{1, 1, {}, {b}};
 		}
 		if (number == 1) {
@@ -1001,7 +1004,35 @@ void waterfall() {
 	PT_CHECK(r.state.x == 3 && r.state.z == 25 && r.state.ride == sim::Ride::Surf && r.state.motion == Motion::Stand);
 }
 
+// 191's climb: tiles at fixed frames, the second whatever it is, then on while a wall is ahead, then the tile past it;
+// the mount ends with the last tile (tools/harness/field_climb.py).
+void climbing() {
+	Run r;
+	const auto climb = [&](std::int32_t x, std::int32_t z) {
+		r.state = {0, x, z, 0, Facing::Up, Motion::Stand, 0, 0, 1};
+		r.scripts.mount = script::Mount{0, 387, 125, script::MountKind::Climb};
+		r.scripts.climbAsked = true;
+		std::vector<std::pair<int, std::int32_t>> tiles;
+		for (int frame = 0; frame < 100 && r.scripts.mount; ++frame) {
+			const auto before = r.state.z;
+			PT_CHECK(r.world.place(r.state, r.scripts).has_value() && !r.scripts.climbAsked);
+			if (frame == 20)
+				PT_CHECK(sim::load(sim::save(r.state)) == r.state);
+			if (r.state.climb)
+				r.step({0, -1, false});  // held up: the climb leaves the player to it
+			if (r.state.z != before)
+				tiles.emplace_back(frame, r.state.z);
+		}
+		PT_CHECK(!r.state.climb && r.state.x == x && r.state.motion == Motion::Stand);
+		return tiles;
+	};
+	// One wall tile at (20, 10): the open tile past it is the second, unchecked, and the climb ends one beyond.
+	PT_CHECK((climb(20, 11) == std::vector<std::pair<int, std::int32_t>>{{16, 10}, {26, 9}, {42, 8}}));
+	PT_CHECK((climb(30, 11) == std::vector<std::pair<int, std::int32_t>>{{16, 10}, {26, 9}, {34, 8}, {50, 7}}));
+}
+
 int main() {
+	climbing();
 	waterfall();
 	facingTiles();
 	surfing();

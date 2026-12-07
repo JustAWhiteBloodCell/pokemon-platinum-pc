@@ -57,8 +57,9 @@ enum class Until : std::uint8_t {
 	Starter = 23,  // the starter screen 180 opened to close
 	Field = 24,  // its frame count, the field map starting again after a screen (command 161)
 	Gift = 25,  // its frame count, then whoever keeps the party to take the Pokémon 150 gives (`answer`: the variable)
+	Mount = 26,  // the field to end the field move's motion and drop `mount` (command 191)
 };
-inline constexpr Until lastUntil = Until::Gift;
+inline constexpr Until lastUntil = Until::Mount;
 // Frames 150 holds its script (game-scripts.md, Command 150).
 inline constexpr std::uint16_t giftFrames = 3;
 // Frames 161 holds its script while the field map starts again; Route 201's (game-scripts.md, Command 161; O85).
@@ -208,11 +209,12 @@ struct CutIn {
 // 197 holds its script `cutInFrames` frames, and the cut-in asks for the Pokémon's cry `cutInCryFrame` frames in.
 inline constexpr std::uint16_t cutInFrames = 122, cutInCryFrame = 73;
 // Which field move a Mount plays.
-enum class MountKind : std::uint8_t { Surf = 0, Waterfall = 2 };
-// 192's Surf or 193's Waterfall (game-scripts.md, Commands 192 and 193): the party slot and its species, and frames
-// since the command. The cut-in starts `mountCutInFrame` frames in. Surf: the field puts the player on the water from
-// `mountRideFrame`, and the script goes on after `mountFrames`. Waterfall: at `waterfallFrames` the field carries the
-// player over the waterfall and the script goes on.
+enum class MountKind : std::uint8_t { Surf = 0, Climb = 1, Waterfall = 2 };
+// 192's Surf, 191's Rock Climb or 193's Waterfall (game-scripts.md, Commands 191, 192 and 193): the party slot and its
+// species, and frames since the command. The cut-in starts `mountCutInFrame` frames in. Surf: the field puts the
+// player on the water from `mountRideFrame`, and the script goes on after `mountFrames`. Rock Climb: the field starts
+// the climb at `mountRideFrame` and drops the mount when it ends. Waterfall: at `waterfallFrames` the field carries
+// the player over the waterfall and the script goes on.
 struct Mount {
 	std::uint8_t slot = 0;
 	std::uint16_t species = 0;
@@ -438,12 +440,14 @@ struct ScriptState {
 	std::uint32_t watchApps = 1;
 	// The cut-in 197 started, for whoever draws it, until it is over.
 	std::optional<CutIn> cutIn;
-	// 192's Surf or 193's Waterfall, until its script goes on.
+	// 192's Surf, 191's Rock Climb or 193's Waterfall, until its script goes on.
 	std::optional<Mount> mount;
 	// Asked at `mountRideFrame`: the field makes the player surf and hop onto the faced tile, and clears this.
 	bool surfAsked = false;
 	// Asked at `waterfallFrames`: the field puts the player two tiles ahead, past the waterfall, and clears this.
 	bool waterfallAsked = false;
+	// Asked at `mountRideFrame` of a climb: the field starts the climb and clears this.
+	bool climbAsked = false;
 	// The break 670 started, for whoever draws it, until it is over.
 	std::optional<Break> breakEffect;
 	// 109's changes, in order, for the field to apply.

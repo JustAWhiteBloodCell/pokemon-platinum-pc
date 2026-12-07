@@ -841,11 +841,24 @@ the routines). One operand, the party slot, a value or a variable (the scripts g
 the cut-in's cry, of the slot's species, at 75; the player's state, two words that read 2 from then on (RAM 0x0227F4C0
 in the save's block, and 0x022A6454, the player record + 0x1C by the explainer's reading), at 125; the player on the
 faced tile at 141; the script going on at 143. The movement on the water that follows is in
-[field-movement.md](field-movement.md), Surfing. By the explainer's reading (`likely`) 191 (Rock Climb) is built the
-same way, a cut-in and then a movement, and holds its script until it is over; it is not in the engine (O94).
+[field-movement.md](field-movement.md), Surfing.
 The engine runs 192: `ScriptState::mount` (slot, species, frames, kind) starts the cut-in (`cutIn`) 2 frames in, so its
 cry falls at 75, sets `surfAsked` at 125 for the field to make the player surf and hop onto the faced tile, and holds
 the script `mountFrames` (143); it fails on a slot past the party.
+
+**Command 191: Rock Climb** (`confirmed` by `tools/harness/field_climb.py`, from the game's own facing script 10003
+at walls of 1, 2, 4 and 8 tiles in zones 132, 262, 336 and 469, A pressed to start it and answer YES; the explainer
+named the routines and gave the rule, `likely` by its reading, which every run fits). One operand, the party slot, as
+192's. The cut-in's cry at 75 (76 in zone 132), then the player moves a tile at a time along the facing: the first tile
+at frame F, the second 10 frames later whatever its behaviour, then a tile 8 frames later for as long as the tile ahead
+is a climb wall for the facing (0x4B up or down, 0x4C left or right), and last the tile past the wall 16 frames later
+(15 in zone 132). The script goes on the frame after the last tile. So a wall of L tiles moves the player L + 1 tiles,
+and a wall of 1 moves them 3. F is 141 in two runs, 142 in two and 144 in zone 132 (cry at 76): the engine takes 141.
+The player is never surfing. By the explainer's reading (`likely`) no move checks collision. Facing down, and left
+along 0x4C, give the same frames. The engine: `MountKind::Climb`, the cut-in at 2, `climbAsked` at 125, when the field
+starts `FieldState::climb` (`climbFirst` 16, `climbSecond` 10, `climbStep` 8, `climbLast` 16 frames), each tile on the
+ground nearest the player's height; the field drops the mount on the last tile, which 191's wait (`Until::Mount`)
+ends on. Nothing draws the climb (O94).
 
 **Command 193: Waterfall** (`confirmed` by `tools/harness/field_climb.py`, from the game's own facing script 10006 at
 the waterfall of zone 172, the player surfing on the tile before it, A pressed to start the script and answer YES; the

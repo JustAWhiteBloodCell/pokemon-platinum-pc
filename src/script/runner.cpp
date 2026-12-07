@@ -285,10 +285,13 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 		if (m.kind == MountKind::Surf && m.elapsed == mountRideFrame) {
 			state.surfAsked = true;
 		}
+		if (m.kind == MountKind::Climb && m.elapsed == mountRideFrame) {
+			state.climbAsked = true;
+		}
 		if (m.kind == MountKind::Waterfall && m.elapsed == waterfallFrames) {
 			state.waterfallAsked = true;
 		}
-		if (m.elapsed >= (m.kind == MountKind::Surf ? mountFrames : waterfallFrames)) {
+		if (m.kind != MountKind::Climb && m.elapsed >= (m.kind == MountKind::Surf ? mountFrames : waterfallFrames)) {
 			state.mount.reset();
 		}
 	}
@@ -337,6 +340,9 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 			continue;
 		}
 		if (c.until == Until::Warp && state.warpTo) {
+			continue;
+		}
+		if (c.until == Until::Mount && state.mount) {
 			continue;
 		}
 		if (c.until == Until::Fade && state.fade && state.fade->elapsed < fadeFrames(*state.fade)) {

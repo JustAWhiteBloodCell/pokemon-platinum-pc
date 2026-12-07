@@ -16,13 +16,13 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'F', 'S'};
-constexpr std::uint32_t kVersion = 16;
+constexpr std::uint32_t kVersion = 17;
 // The player's local id: the first record, before the people's (game-scripts.md, 685).
 constexpr std::uint16_t kPlayerId = 255;
 // 776's stand-in: an index past any event file's people (51 at most in the ROM), and the look the game gives it.
 constexpr std::uint16_t kStandInIndex = 0xF1, kStandInLook = 0x2000;
 // The player's part, then a count of people, each kPersonSize bytes, then the checksum.
-constexpr std::size_t kSize = 4 + 4 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 8 + 1 + 2 + 1;
+constexpr std::size_t kSize = 4 + 4 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 8 + 1 + 6 + 2 + 1;
 constexpr std::size_t kPersonSize = 2 + 2 + 2 + 2 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 1 + 1 + 1;
 constexpr std::uint64_t kMostCycle = 31;
 // More people than this in a save is damage: an event file holds at most a few dozen.
@@ -50,6 +50,12 @@ std::uint64_t get(std::span<const std::uint8_t> bytes, std::size_t &at, int coun
 		value |= std::uint64_t{bytes[at++]} << (8 * i);
 	}
 	return value;
+}
+
+// A climb wall for the facing (field-movement.md, Facing a field move's tile).
+bool isClimbWall(std::uint8_t behaviour, Facing facing) {
+	constexpr std::uint8_t wallUpDown = 0x4B, wallSideways = 0x4C;
+	return behaviour == (facing == Facing::Up || facing == Facing::Down ? wallUpDown : wallSideways);
 }
 
 // The facing's step on the grid.
@@ -204,6 +210,10 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 	put(out, s.cycle, 1);
 	put(out, s.frames, 8);
 	put(out, static_cast<std::uint8_t>(s.ride), 1);
+	put(out, s.climb ? 1 : 0, 1);
+	put(out, s.climb ? s.climb->elapsed : 0, 2);
+	put(out, s.climb ? s.climb->next : 0, 2);
+	put(out, s.climb && s.climb->last ? 1 : 0, 1);
 	put(out, s.talking ? 1 : 0, 1);
 	put(out, s.talking.value_or(0), 2);
 	put(out, s.people.size(), 2);
@@ -296,6 +306,15 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 		return fail("the field state has a ride out of range");
 	}
 	s.ride = static_cast<Ride>(ride);
+	const auto climbing = get(bytes, at, 1), climbed = get(bytes, at, 2), savedNext = get(bytes, at, 2),
+			   savedLast = get(bytes, at, 1);
+	if (climbing > 1 || savedLast > 1 || (climbing == 1 && climbed >= savedNext) ||
+		(climbing == 0 && (climbed != 0 || savedNext != 0 || savedLast != 0))) {
+		return fail("the field state has a damaged climb");
+	}
+	if (climbing == 1) {
+		s.climb = Climb{static_cast<std::uint16_t>(climbed), static_cast<std::uint16_t>(savedNext), savedLast == 1};
+	}
 	const auto talking = get(bytes, at, 1), talked = get(bytes, at, 2);
 	if (talking > 1 || (talking == 0 && talked != 0)) {
 		return fail("the field state has a damaged talk");
@@ -954,6 +973,37 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 		state.motion = Motion::Hop;
 		state.frame = state.length = 0;
 	}
+	// 191 (game-scripts.md, Command 191): a tile at a time on fixed frames, the second tile whatever it is, then on while
+	// the tile ahead is a wall for the facing, then the tile past it; the mount ends with the last.
+	if (std::exchange(scripts.climbAsked, false)) {
+		state.climb = Climb{0, climbFirst, false};
+	} else if (state.climb && ++state.climb->elapsed == state.climb->next) {
+		Climb &c = *state.climb;
+		const auto [dx, dz] = ahead(state.facing);
+		state.x += dx;
+		state.z += dz;
+		auto ground = height(state.zone, state.x, state.z, state.y);
+		if (!ground) {
+			return std::unexpected(ground.error());
+		}
+		if (*ground != noHeight) {
+			state.y = static_cast<std::int32_t>(*ground);
+		}
+		if (c.last) {
+			state.climb.reset();
+			scripts.mount.reset();
+		} else if (c.elapsed == climbFirst) {
+			c.next = climbFirst + climbSecond;
+		} else {
+			auto beyond = permission(state.zone, state.x + dx, state.z + dz);
+			if (!beyond) {
+				return std::unexpected(beyond.error());
+			}
+			const bool wall = *beyond != none && isClimbWall(static_cast<std::uint8_t>(*beyond), state.facing);
+			c.last = !wall;
+			c.next = static_cast<std::uint16_t>(c.elapsed + (wall ? climbStep : climbLast));
+		}
+	}
 	// 193 (game-scripts.md, Command 193): two tiles ahead at once, on the ground there nearest the player's height.
 	if (std::exchange(scripts.waterfallAsked, false)) {
 		const auto [dx, dz] = ahead(state.facing);
@@ -1019,13 +1069,12 @@ namespace {
 
 // The field move's script the faced tile's behaviour starts, if any (field-movement.md, Facing a field move's tile).
 std::optional<std::uint16_t> facingScript(const FieldState &state, std::uint8_t behaviour, const Party &party) {
-	constexpr std::uint8_t waterfall = 0x13, wallUpDown = 0x4B, wallSideways = 0x4C;
+	constexpr std::uint8_t waterfall = 0x13;
 	constexpr std::uint8_t surfBadge = 3;
 	if (behaviour == waterfall) {
 		return 10006;
 	}
-	const bool upDown = state.facing == Facing::Up || state.facing == Facing::Down;
-	if (behaviour == (upDown ? wallUpDown : wallSideways)) {
+	if (isClimbWall(behaviour, state.facing)) {
 		return 10003;
 	}
 	if (state.ride != Ride::Surf && isWater(behaviour) && (party.badges >> surfBadge & 1) != 0 && party.surfer) {
@@ -1294,8 +1343,8 @@ void FieldWorld::follow(FieldState &state, script::ScriptState &scripts) const {
 }
 
 Result<FieldState> Field::step(const FieldState &state, const FieldInput &given, const script::ScriptState &scripts) {
-	if (std::ranges::any_of(state.scripted, [](const Scripted &m) { return m.object == kPlayerId; })) {
-		// A script moves the player (94): the rules and the pad wait; the frame count goes on, as the pad's
+	if (state.climb || std::ranges::any_of(state.scripted, [](const Scripted &m) { return m.object == kPlayerId; })) {
+		// A script moves the player (94, or 191's climb): the rules and the pad wait; the frame count goes on, as the pad's
 		// every-other-frame reading counts by it.
 		FieldState next = state;
 		++next.frames;
@@ -1340,6 +1389,7 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &given,
 	next.facingLocked = state.facingLocked;
 	next.people = state.people;
 	next.talking = state.talking;
+	next.climb = state.climb;
 	next.scripted = state.scripted;
 	next.templates = state.templates;
 	next.warps = state.warps;
