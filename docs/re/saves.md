@@ -197,8 +197,10 @@ the save's own Pokémon.
 of the Pokédex, which goes back over block 0's when the battle ends, whatever the outcome (the explainer's reading).
 Run s1 (`.harness/work/seen0.py`): Starly's seen bit cleared in RAM before the encounter, the battle fought and won
 without a catch; the bit at 0x0227F51C stayed 0 for the first two turns and was 1 once the battle had ended, the
-caught bit still 0. In c2 both bits went from 0 to 1 together after the catch. The engine marks the species seen as
-it comes out (wild or a trainer's, the trainer's not run) and caught at the catch; it cannot be saved mid-battle, so
+caught bit still 0. In c2 both bits went from 0 to 1 together after the catch. Run s2 (`.harness/work/seen1.py`, from `ai-trainer-interp.dst`
+with a Rattata added as the trainer's second Pokémon): the trainer's first (390) and Rattata, both unseen in the
+save, stayed unseen through the battle, Rattata's sending in included, and were both seen once the player had won.
+The engine marks the species seen as it comes out (wild or a trainer's) and caught at the catch; it cannot be saved mid-battle, so
 the time of the mark does not show.
 
 ## Boxes
