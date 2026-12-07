@@ -1,2 +1,4 @@
 #!/bin/sh
-exec python3 "$(git rev-parse --show-toplevel)/tools/commit_msg.py" "$1"
+# The hook runs from the main checkout's .githooks for every worktree, so the check is found beside it, not in the
+# worktree being committed, which may not have it yet.
+exec python3 "$(dirname "$0")/../tools/commit_msg.py" "$1"
