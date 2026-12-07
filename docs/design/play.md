@@ -158,7 +158,9 @@ is drawn.
    Otherwise the field is asked to talk (`FieldWorld::talk`: the person ahead's script starts if the player stands
    and none runs), and the press is the scripts' too.
 2. The scripts' frame (`script::step`), told that the message is out when the box shows its last page, the press,
-   and that the player is still when standing.
+   and that the player is still when standing; it may ask a present person's movement code (`sim::movementOf`,
+   command 685) and a trainer's battle kind word (`trainerKinds`, the word at +0x10 of the trainer's record in
+   `trdata.narc`, command 233).
 3. What the scripts asked of the field (`FieldWorld::follow`: command 104's turn, and forgetting the talk at the end).
 4. The field's step, which reads no pad while a script runs.
 

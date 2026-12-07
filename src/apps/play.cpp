@@ -6,6 +6,7 @@
 #include <set>
 
 #include "assets/zone_people.h"
+#include "rom/bytes.h"
 
 namespace pt::apps {
 
@@ -79,6 +80,11 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(Error{"the font: " + font.error().message});
 	}
 	game->glyphs_ = font->glyphs.size();
+	auto trainerKind = trainerKinds(tree);
+	if (!trainerKind) {
+		return std::unexpected(trainerKind.error());
+	}
+	game->trainerKind_ = std::move(*trainerKind);
 	game->banks_ = [banks = std::move(*banks)](std::uint16_t n) -> Result<rom::Bytes> {
 		auto m = banks.member(n);
 		if (!m) {
@@ -420,7 +426,7 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 		}
 	}
 	const script::Input told{box.out(), press, state.motion == sim::Motion::Stand,
-							 [&](std::uint16_t id) { return sim::movementOf(state, id); }};
+							 [&](std::uint16_t id) { return sim::movementOf(state, id); }, trainerKind_};
 	if (auto ran = script::step(scripts, commands_, files_, told); !ran) {
 		const script::Error &e = ran.error();
 		scriptError_ = "command " + std::to_string(e.command) + (e.unknown ? " (no meaning yet)" : "") + ": " + e.message;
@@ -527,6 +533,20 @@ rom::Result<void> Game::load(std::span<const std::uint8_t> bytes) {
 	scripts_ = std::move(*scripts);
 	box_ = box;
 	return {};
+}
+
+rom::Result<script::TrainerKind> trainerKinds(const fs::Tree &tree) {
+	auto trainers = tree.archive("poketool/trainer/trdata.narc");
+	if (!trainers) {
+		return std::unexpected(Error{"the trainers: " + trainers.error().message});
+	}
+	return [trainers = std::move(*trainers)](std::uint16_t index) -> std::optional<std::uint32_t> {
+		auto m = trainers.member(index);
+		if (!m || !rom::fits(*m, 0x10, 4)) {
+			return std::nullopt;
+		}
+		return rom::le32(*m, 0x10);
+	};
 }
 
 rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options) {

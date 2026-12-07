@@ -60,6 +60,10 @@ struct PlayOptions {
 // rest of `options` is kept.
 [[nodiscard]] rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options);
 
+// Command 233's answer for the scripts (script::Input::trainerKind): the word at +0x10 of trainer `index`'s record
+// in poketool/trainer/trdata.narc (docs/re/game-scripts.md), none past the archive or for a short record.
+[[nodiscard]] rom::Result<script::TrainerKind> trainerKinds(const fs::Tree &tree);
+
 // The message box as the simulation sees it (play.md, Talking): the message the scripts asked for, its page and how
 // many it has. Text is out at once (O34); a page ends at a wait for a new box (confirmed, play.md) or a scroll (a
 // guess, O35), and a press of Confirm on any but the last turns the page instead of reaching the
@@ -156,6 +160,7 @@ private:
 	script::Files files_;
 	script::Commands commands_ = script::Commands::engine();
 	std::function<rom::Result<rom::Bytes>(std::uint16_t)> banks_;  // members of pl_msg.narc
+	script::TrainerKind trainerKind_;  // from trdata.narc
 	std::size_t glyphs_ = 0;  // of the font, which every character code must be within
 	sim::FieldState state_;
 	script::ScriptState scripts_;

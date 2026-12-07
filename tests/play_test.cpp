@@ -469,6 +469,20 @@ void playersRom() {
 	auto art = apps::readMessageArt(tree);
 	PT_CHECK(art && art->frame.count() >= 18 && art->frame.bits == 4);
 	PT_CHECK(apps::readMessageArt(tree, apps::kFrameStyles - 1).has_value() && !apps::readMessageArt(tree, apps::kFrameStyles));
+	// Command 233's trainer words: one a record, 0 or 2 (trainers.md), until the archive ends.
+	auto kinds = apps::trainerKinds(tree);
+	PT_CHECK(kinds.has_value());
+	if (kinds) {
+		std::size_t records = 0, doubles = 0;
+		bool known = true;
+		for (; records < 2000 && (*kinds)(static_cast<std::uint16_t>(records)); ++records) {
+			const std::uint32_t kind = *(*kinds)(static_cast<std::uint16_t>(records));
+			known = known && (kind == 0 || kind == 2);
+			doubles += kind == 2 ? 1 : 0;
+		}
+		std::printf("play_test: %zu trainer records, %zu with kind 2\n", records, doubles);
+		PT_CHECK(known && records > 900 && records < 2000 && doubles > 0);
+	}
 
 	auto table = assets::readLooks(*image, tree);
 	PT_CHECK(table && table->size() == 440 && table->at(0) == 90 && table->at(263) == 91);
