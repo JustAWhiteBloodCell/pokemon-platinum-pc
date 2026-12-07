@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 35;
+constexpr std::uint32_t kVersion = 36;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -169,6 +169,13 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 		put(out, pl.z, 2);
 		put(out, pl.facing, 1);
 	}
+	put(out, s.warpChanges.size(), 4);
+	for (const WarpChange &w : s.warpChanges) {
+		put(out, w.index, 1);
+		put(out, w.zone, 2);
+	}
+	put(out, s.fieldSeed ? 1 : 0, 1);
+	put(out, s.fieldSeed.value_or(0), 4);
 	put(out, s.templateMoves.size(), 4);
 	for (const TemplateMove &t : s.templateMoves) {
 		put(out, t.id, 2);
@@ -373,6 +380,28 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 			return fail("the script state has a placement with a bad facing");
 		}
 		s.placements.push_back(pl);
+	}
+	const auto warpChanges = r.get(4);
+	if (warpChanges > kMostSounds) {
+		return fail(std::format("the script state has {} warp changes", warpChanges));
+	}
+	for (std::uint64_t i = 0; i < warpChanges && !r.past; ++i) {
+		WarpChange w;
+		const auto index = r.get(1);
+		w.zone = static_cast<std::uint16_t>(r.get(2));
+		if (index > 3) {
+			return fail("the script state changes a warp past the fourth");
+		}
+		w.index = static_cast<std::uint8_t>(index);
+		s.warpChanges.push_back(w);
+	}
+	const auto seeded = r.get(1);
+	const auto seed = static_cast<std::uint32_t>(r.get(4));
+	if (seeded > 1 || (seeded == 0 && seed != 0)) {
+		return fail("the script state has a damaged generator state");
+	}
+	if (seeded == 1) {
+		s.fieldSeed = seed;
 	}
 	const auto templateMoves = r.get(4);
 	if (templateMoves > kMostSounds) {

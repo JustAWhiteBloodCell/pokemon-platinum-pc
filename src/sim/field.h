@@ -78,6 +78,9 @@ struct FieldState {
 	// Event templates of this zone that command 390 moved, by local id: what a person built from them would get.
 	// Dropped when the zone's events are read again (game-scripts.md, Command 390).
 	std::vector<script::TemplateMove> templates{};
+	// Warps of this zone that command 645 sent elsewhere, by index: the zone each now leads to. Dropped when the zone's
+	// events are read again (game-scripts.md, Command 645).
+	std::vector<script::WarpChange> warps{};
 	bool operator==(const FieldState &) const = default;
 };
 
@@ -167,7 +170,8 @@ public:
 	// lists, played a frame a call, each taking one off `scripts.moving` when done) and forgets the talk once no
 	// script runs.
 	void follow(FieldState &state, script::ScriptState &scripts) const;
-	// After `follow`: keeps 390's template moves for an id the zone has a template for, and puts the people and the
+	// After `follow`: keeps 390's template moves for an id the zone has a template for and 645's warp changes for a
+	// warp the zone has, and puts the people and the
 	// player 391 asked for on their tiles, on the ground nearest the height given, standing and facing as asked; fails
 	// for a 391 id no one present has.
 	Result<void> place(FieldState &state, script::ScriptState &scripts);

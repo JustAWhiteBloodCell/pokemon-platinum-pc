@@ -66,6 +66,8 @@ public:
 			return std::vector<formats::Warp>{{10, 10, 1, 0}};
 		if (zone == 1)
 			return std::vector<formats::Warp>{{3, 7, 0, 0}};
+		if (zone == 3)
+			return std::vector<formats::Warp>{{40, 1, 0, 0}};
 		return std::vector<formats::Warp>{};
 	}
 	Result<std::vector<formats::Person>> people(std::uint16_t zone) override {
@@ -525,6 +527,22 @@ void warps() {
 	PT_CHECK(r.state.zone == 1 && r.state.facing == Facing::Down);
 	r.step(down);
 	PT_CHECK(r.state.zone == 0 && r.state.x == 10 && r.state.z == 10);
+
+	// 645: a warp sent elsewhere leads to its new zone's warp of the same arrival; a change for a warp the zone does not
+	// have is dropped; the save holds the changes, and a new zone drops them.
+	Run s;
+	s.state = {0, 10, 9, 0, Facing::Down, Motion::Stand, 0, 0, 1};
+	PT_CHECK(s.world.enter(s.state).has_value());
+	script::ScriptState scripts;
+	scripts.warpChanges = {{0, 1}, {2, 1}, {0, 3}};
+	PT_CHECK(s.world.place(s.state, scripts).has_value() && scripts.warpChanges.empty());
+	PT_CHECK((s.state.warps == std::vector<script::WarpChange>{{0, 3}}));
+	PT_CHECK(sim::load(sim::save(s.state)) == s.state);
+	auto bad = s.state;
+	bad.warps = {{0, 3}, {0, 2}};
+	PT_CHECK(!sim::load(sim::save(bad)).has_value());
+	s.hold(down);
+	PT_CHECK(s.state.zone == 3 && s.state.x == 40 && s.state.z == 1 && s.state.warps.empty());
 }
 
 // The pad is read every other frame: a press held only on an odd frame does nothing.

@@ -96,6 +96,8 @@ struct Input {
 	// Pokédex, a save section 23 record at 100 or more, and the section 12 record at 4 (game-scripts.md, Command 702);
 	// none where no one gives them.
 	std::optional<std::uint8_t> savedStars = {};
+	// The field generator's state (docs/re/rng.md, G1), drawn from by 645; none where no field is given.
+	std::optional<std::uint32_t> fieldSeed = {};
 };
 
 // What a command leaves its script to do next.

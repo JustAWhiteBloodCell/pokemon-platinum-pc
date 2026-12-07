@@ -20,7 +20,7 @@ inline constexpr std::uint16_t playCry = 76;
 inline constexpr std::uint16_t waitPress = 49;
 inline constexpr std::uint16_t waitKey = 48;
 inline constexpr std::uint16_t closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, countDown = 3, changePlayer = 203, applyPlayer = 204,
-						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, removePerson = 101, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
+						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, removePerson = 101, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
 						waitFade = 189;
 inline constexpr std::uint16_t holdPeople = 96;
 inline constexpr std::uint16_t releasePeople = 97;
@@ -827,6 +827,56 @@ Commands Commands::engine() {
 			x = *got;
 		}
 		m.state().templateMoves.push_back(TemplateMove{v[0], v[1], v[2]});
+		return Flow::Continue;
+	});
+	// 645 (game-scripts.md, Command 645): a and b, each a value; draws from the field generator as the game does.
+	c.set(id::pickWarps, [](Machine &m) -> Result<Flow> {
+		constexpr std::array<std::array<std::uint16_t, 6>, 3> rows{{{271, 272, 273, 518, 519, 520},
+																	{521, 522, 523, 524, 525, 526},
+																	{527, 528, 529, 530, 531, 532}}};
+		constexpr std::uint8_t noneKept = 4;
+		std::array<std::uint16_t, 2> v{};
+		for (std::uint16_t &x : v) {
+			auto got = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+			if (!got) {
+				return std::unexpected(got.error());
+			}
+			x = *got;
+		}
+		const auto at = m.input().playerAt;
+		const auto from = m.state().fieldSeed ? m.state().fieldSeed : m.input().fieldSeed;
+		if (!at || !from) {
+			return fail("645 needs the player's tile and the field's generator");
+		}
+		std::uint32_t seed = *from;
+		bool drew = false;
+		// The generator (docs/re/rng.md, G1): a draw is the new state's high half.
+		const auto draw = [&] {
+			seed = seed * 0x41C64E6Du + 0x6073u;
+			drew = true;
+			return static_cast<std::uint16_t>(seed >> 16);
+		};
+		const auto [a, b] = v;
+		std::uint16_t zone = 0;
+		if (a >= 3) {
+			zone = 270;
+		} else if (b >= 30) {
+			zone = 268;
+		} else if (draw() % 100 < 25) {
+			zone = 269;
+		} else {
+			zone = rows.at(a).at(draw() % 6);
+		}
+		const auto [x, z] = *at;
+		const std::uint8_t kept = x == 11 ? (z == 1 ? 0 : z == 20 ? 2 : noneKept) : x == 20 ? 1 : 3;
+		for (std::uint8_t i = 0; i < 4; ++i) {
+			if (i != kept) {
+				m.state().warpChanges.push_back(WarpChange{i, zone});
+			}
+		}
+		if (drew) {
+			m.state().fieldSeed = seed;
+		}
 		return Flow::Continue;
 	});
 	// 702 (game-scripts.md, Command 702): the flag counts here, the rest from `Input::savedStars`.

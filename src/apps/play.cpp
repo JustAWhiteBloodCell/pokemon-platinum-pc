@@ -543,6 +543,7 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 	told.zone = state.zone;
 	told.facing = static_cast<std::uint8_t>(state.facing);
 	told.ungrounded = sim::anyUngrounded(state);
+	told.fieldSeed = wild_.field.state;
 	told.flagOf = [&](std::uint16_t id) { return sim::flagOf(state, id); };
 	told.soundOf = soundOf_;
 	told.cryOf = cryOf_;
@@ -562,11 +563,14 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 		scripts.contexts.clear();
 	}
 	if (auto placed = world_->place(state, scripts); !placed) {
-		scriptError_ = "command 391: " + placed.error().message;
+		scriptError_ = "commands 390, 391 and 645: " + placed.error().message;
 		scripts.contexts.clear();
 	}
 	// Command 334's heal (game-scripts.md): every member, fainted ones too; status is not kept yet.
 	sim::wild::State wild = wild_;
+	if (scripts.fieldSeed) {
+		wild.field.state = *std::exchange(scripts.fieldSeed, std::nullopt);
+	}
 	if (std::exchange(scripts.heal, false)) {
 		for (sim::battle::Battler &b : wild.party) {
 			b.hp = b.maxHp;

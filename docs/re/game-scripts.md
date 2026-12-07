@@ -224,10 +224,10 @@ pointer, `likely`, not run).
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
 Variables and flags, and 34, 20, 21, 44, 48, 49, 52, 75, 76, 77, 78, 79, 94, 95, 96, 97, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 55, 56, 3, 53, 57, 58, 59, 62, 64, 65, 66, 67, 105, 188, 189, 203, 204,
-228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 327, 328, 333, 334, 347, 390, 391, 410, 445, 461, 513, 523, 566, 568, 571, 672, 674, 685, 702, 812, 813, 814, 824 and 825. Run from a fresh state
+228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 327, 328, 333, 334, 347, 390, 391, 410, 445, 461, 513, 523, 566, 568, 571, 645, 672, 674, 685, 702, 812, 813, 814, 824 and 825. Run from a fresh state
 for up to 64 frames, with each movement counted done at once, each sound, fade, count down (3) and healing machine (571) over at once, each battle won at once, each shop closed at once, A pressed each step (so YES
-at every 62, and the first option of every choice menu), no Pokémon in the party, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, none of 702's saved counts, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 2,925 end,
-744 stop at a command with no meaning yet (205 different commands), 1 at a 56 with no board, 394 at a
+at every 62, and the first option of every choice menu), no Pokémon in the party, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, none of 702's saved counts, the field generator at 0, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 2,945 end,
+724 stop at a command with no meaning yet (204 different commands), 1 at a 56 with no board, 394 at a
 230 whose trainer has no line of that kind (the pass starts the trainers' shared routine with every trainer's number;
 trainers without such a line have scripts of their own, `guess`), 4 at movement actions 71 and 41, 1 at a 94 on object 0xF2, 1 at a 233 whose number names a trainer
 past the archive (event number 3927), 4 at a 568 of kind 6 or 9 (O60), and 5 still run (A at every choice menu). The commands that stop the most entries:
@@ -235,13 +235,13 @@ past the archive (event number 3927), 4 at a 568 of kind 6 or 9 (O60), and 5 sti
 | Command | Entries stopped |
 |---|---|
 | 438 | 28 |
-| 645 | 20 |
 | 100 | 19 |
+| 190 | 18 |
 
 Most of the entries 101 held stopped at 674, 828, 679, 210 and 461 in turn, and now end. So do the 284 entries 566
 and then 34 held. The 29 that stopped at 813, and then the 27 of
 them that stopped at 824, stopped at movement actions 22 and 23 and then
-391, movement action 70, 814 and 825; they now end. The 22 that stopped at 390 now stop at later commands, and the 19 that stopped at 702 stop at 438.
+391, movement action 70, 814 and 825; they now end. The 22 that stopped at 390 now stop at later commands, and the 19 that stopped at 702 stop at 438. The 20 that stopped at 645 now end.
 
 `script_test` prints the full list.
 
@@ -550,6 +550,34 @@ walking into another zone, or a game load), and command 100, which places one pe
 at the new tile; that a battle or a menu keeps it is a `guess`. The engine asks the field
 (`ScriptState::templateMoves`), and `FieldWorld::place` keeps each move for a template of the zone in
 `FieldState::templates` until the zone's people are placed again; nothing reads them until 100 runs.
+
+**Command 645** (`confirmed` by `tools/harness/script_warps.py`, from the mother's script: `645 a b` and a cry, with
+the player's tile set in the location record before 73 starts and the field generator pinned as 645 starts; the
+explainer named the routine, the table and the cases). Two values (a variable works in their place), a and b. It
+picks one destination zone D and writes it to the zone field (+4) of warps 0-3 of the zone's event data (the warp
+list at the pointer at event data + 0x18, 12 bytes each), all but one warp S kept by the player's tile (the field
+system's location record, at +0x1C: tile x at +8, z at +0xC):
+
+| Player's tile | Warp kept |
+|---|---|
+| x 11, z 1 | 0 |
+| x 11, z 20 | 2 |
+| x 11, other z | none |
+| x 20 | 1 |
+| other x | 3 |
+
+D: a of 3 or more gives 270 with no draw; else b of 30 or more gives 268 with no draw; else a draw from the field
+generator (docs/re/rng.md, G1) % 100 below 25 gives 269 after one draw; else a second draw % 6 picks from row a of
+the table at ARM9 0x020EABFC (3 rows of 6 u16: 271, 272, 273, 518, 519, 520; 521-526; 527-532). Run with a 0 and 1,
+the draws pinned to each case, a 3, b 30, each of the five tiles, and a and b through variables; the table was read
+from memory. The script goes on in the same frame. The game writes the four records whether the zone has them or not
+(the house has two warps, and the bytes after them changed); the engine changes only the zone's own warps (O68). The
+explainer's reading (`likely`): the change lasts until the zone's event data is read again, as with 390; that D is a
+zone the warp leads to, from the same arrival, is how the engine reads the field (+4 is the zone in
+[events.md](events.md)). The engine draws from `Input::fieldSeed` and hands the new state back in
+`ScriptState::fieldSeed`, which play puts in the field generator; it asks the field (`ScriptState::warpChanges`), and
+`FieldWorld::place` keeps the changes in `FieldState::warps` until the zone's people are placed again, which the
+step's rules read as `warp0`-`warp3`.
 
 **Command 702** (`confirmed` in part by `tools/harness/script_stars.py`, from the mother's script: `702 0x8004` and a
 cry of 0x8004, with flags and save section 23 changed before 73 starts; the explainer named the routine and the

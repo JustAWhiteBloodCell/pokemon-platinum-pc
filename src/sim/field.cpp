@@ -16,7 +16,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'F', 'S'};
-constexpr std::uint32_t kVersion = 9;
+constexpr std::uint32_t kVersion = 10;
 // The player's local id: the first record, before the people's (game-scripts.md, 685).
 constexpr std::uint16_t kPlayerId = 255;
 // The player's part, then a count of people, each kPersonSize bytes, then the checksum.
@@ -234,6 +234,11 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 		put(out, t.x, 2);
 		put(out, t.z, 2);
 	}
+	put(out, s.warps.size(), 2);
+	for (const script::WarpChange &w : s.warps) {
+		put(out, w.index, 1);
+		put(out, w.zone, 2);
+	}
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -354,8 +359,25 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 		}
 		s.templates.push_back(t);
 	}
+	if (!fits(2)) {
+		return fail("the field state ends before its warps");
+	}
+	const auto warps = get(bytes, at, 2);
+	if (warps > 4 || !fits(3 * warps)) {
+		return fail("the field state has too many warp changes");
+	}
+	for (std::uint64_t i = 0; i < warps; ++i) {
+		script::WarpChange w;
+		const auto index = get(bytes, at, 1);
+		w.zone = static_cast<std::uint16_t>(get(bytes, at, 2));
+		if (index > 3 || std::ranges::any_of(s.warps, [&](const script::WarpChange &o) { return o.index == index; })) {
+			return fail("the field state has a bad warp change");
+		}
+		w.index = static_cast<std::uint8_t>(index);
+		s.warps.push_back(w);
+	}
 	if (at != end) {
-		return fail("the field state has bytes after its templates");
+		return fail("the field state has bytes after its warps");
 	}
 	return s;
 }
@@ -626,6 +648,7 @@ Result<void> FieldWorld::enter(FieldState &state, const script::ScriptState &scr
 	}
 	state.people = std::move(*p);
 	state.templates.clear();
+	state.warps.clear();
 	return {};
 }
 
@@ -706,6 +729,24 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 				state.templates.push_back(t);
 			} else {
 				*kept = t;
+			}
+		}
+	}
+	const auto changes = std::exchange(scripts.warpChanges, {});
+	if (!changes.empty()) {
+		auto w = warpsOf(state.zone);
+		if (!w) {
+			return std::unexpected(w.error());
+		}
+		for (const script::WarpChange &c : changes) {
+			if (c.index >= (*w)->size()) {
+				continue;  // the game writes past the zone's warps (O68)
+			}
+			const auto kept = std::ranges::find_if(state.warps, [&](const script::WarpChange &o) { return o.index == c.index; });
+			if (kept == state.warps.end()) {
+				state.warps.push_back(c);
+			} else {
+				*kept = c;
 			}
 		}
 	}
@@ -961,9 +1002,18 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &given,
 	}
 	const FieldInput input = scripts.contexts.empty() ? given : FieldInput{};
 	auto fields = fieldsOf(state);
-	const std::array<lua::Field, 3> in{{{"dx", std::clamp<std::int64_t>(input.dx, -1, 1), -1, 1},
+	// A warp 645 sent elsewhere leads to its new zone, -1 for one as the event file has it.
+	std::array<std::int64_t, 4> sent{-1, -1, -1, -1};
+	for (const script::WarpChange &w : state.warps) {
+		sent.at(w.index) = w.zone;
+	}
+	const std::array<lua::Field, 7> in{{{"dx", std::clamp<std::int64_t>(input.dx, -1, 1), -1, 1},
 										{"dz", std::clamp<std::int64_t>(input.dz, -1, 1), -1, 1},
-										{"run", input.run ? 1 : 0, 0, 1}}};
+										{"run", input.run ? 1 : 0, 0, 1},
+										{"warp0", sent[0], -1, 0xFFFF},
+										{"warp1", sent[1], -1, 0xFFFF},
+										{"warp2", sent[2], -1, 0xFFFF},
+										{"warp3", sent[3], -1, 0xFFFF}}};
 	if (auto r = rules_.step(fields, in); !r) {
 		return fail(r.error().message);
 	}
@@ -972,6 +1022,7 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &given,
 	next.talking = state.talking;
 	next.scripted = state.scripted;
 	next.templates = state.templates;
+	next.warps = state.warps;
 	if (next.zone != state.zone) {
 		next.talking.reset();
 		next.scripted.clear();  // the zone's people are placed anew; a list left running is dropped (O40)

@@ -46,8 +46,10 @@ local function behaviour(zone, x, z)
 	return p & 0xFF
 end
 
-local function follow(state, w)
-	local target = warp_zone(state.zone, w)
+-- A warp a script sent elsewhere (command 645) leads to the zone it was given, from the same arrival.
+local function follow(state, input, w)
+	local sent = w <= 3 and input["warp" .. w] or NONE
+	local target = sent ~= NONE and sent or warp_zone(state.zone, w)
 	if target == ELSEWHERE then return end  -- back where the player came from: not followed yet
 	local arrival = warp_arrival(state.zone, w)
 	state.x = warp_x(target, arrival)
@@ -57,12 +59,12 @@ local function follow(state, w)
 end
 
 -- On a new tile: the zone of its cell, the ground's height, and its warp unless it is one taken by walking off.
-local function arrive(state)
+local function arrive(state, input)
 	state.zone = zone_at(state.zone, state.x, state.z)
 	settle(state)
 	local w = warp_at(state.zone, state.x, state.z)
 	if w == NONE or EXITS[behaviour(state.zone, state.x, state.z)] ~= nil then return end
-	follow(state, w)
+	follow(state, input, w)
 end
 
 -- The animation counter (docs/design/play.md, "Which frame, when"; tools/harness/character_cycle.py): the frame within
@@ -114,7 +116,7 @@ function step(state, input)
 		if moved then
 			state.x = state.x + DX[state.facing]
 			state.z = state.z + DZ[state.facing]
-			arrive(state)
+			arrive(state, input)
 		end
 		return
 	end
@@ -134,7 +136,7 @@ function step(state, input)
 	local w = warp_at(state.zone, state.x, state.z)
 	if w ~= NONE and EXITS[behaviour(state.zone, state.x, state.z)] == dir then
 		-- How long the exit takes (the fade) is not modelled yet: the player is moved at once (O25).
-		follow(state, w)
+		follow(state, input, w)
 		return
 	end
 	if blocked(state.zone, state.x + DX[dir], state.z + DZ[dir]) then

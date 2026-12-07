@@ -76,7 +76,7 @@ world stays in Lua until the world it drives is C++.
 
 ## Coverage
 
-The meanings in C++ today: commands 2, 17, 18, 22, 26-32, 34, 35-42, 44, 48, 49, 52, 73, 75, 76, 77, 78, 79, 96, 97, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 55, 56, 3, 53, 57, 58, 59, 62, 64, 65, 66, 67, 105, 188, 189, 203, 204, 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 327, 328, 333, 334, 347, 390, 391, 410, 445, 461, 513, 523, 566, 568, 571, 672, 674, 20, 21, 94, 95, 685, 702, 812, 813, 814, 824 and 825. Command 73 asks for a sound: the
+The meanings in C++ today: commands 2, 17, 18, 22, 26-32, 34, 35-42, 44, 48, 49, 52, 73, 75, 76, 77, 78, 79, 96, 97, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 55, 56, 3, 53, 57, 58, 59, 62, 64, 65, 66, 67, 105, 188, 189, 203, 204, 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 327, 328, 333, 334, 347, 390, 391, 410, 445, 461, 513, 523, 566, 568, 571, 672, 674, 20, 21, 94, 95, 645, 685, 702, 812, 813, 814, 824 and 825. Command 73 asks for a sound: the
 number goes to `ScriptState::sounds`, saved with the state, for whoever plays sounds to take each frame. Command 44
 sets `ScriptState::message` to message *n* of the context's bank and waits until the message is out; 48 and 49 wait for a
 press of A or B; 52 closes the box (clears the message) and goes on. 96 sets `held` and waits until no one is mid-step (the
@@ -123,7 +123,9 @@ O59). 445 writes `Input::facing` to its variable and fails without it; play give
 (O61). 824 sets `lift`, which the field takes, lifting person 0xF (game-scripts.md, Command 824). 391 adds to
 `placements`, which `FieldWorld::place` makes after `follow` (game-scripts.md, Command 391). 390 adds to
 `templateMoves`, which `FieldWorld::place` keeps in `FieldState::templates` until the zone changes (game-scripts.md,
-Command 390). 702 counts flags 0x964 and 0x968-0x96C and adds `Input::savedStars`, and fails without it (O67). 64 and 65 set up
+Command 390). 645 draws from `Input::fieldSeed`, or from `fieldSeed` when an earlier 645 of the step drew, writes the new state to
+`fieldSeed` for play to put in the field generator, and adds to `warpChanges`, which `FieldWorld::place` keeps in
+`FieldState::warps` until the zone changes (game-scripts.md, Command 645). 702 counts flags 0x964 and 0x968-0x96C and adds `Input::savedStars`, and fails without it (O67). 64 and 65 set up
 `menu` and write 0xEEEE to its variable, 66 adds options and 67 shows it and waits (`Until::Menu`): from `menuDeaf`
 steps on, A, B, up and down answer or move the cursor, and the script goes on `menuAfter` steps after the answer
 (game-scripts.md, Choice menus; O64). 328 sets `shop` to its list (0-19), and 327 to the badge mart, and waits (`Until::Shop`) until whoever

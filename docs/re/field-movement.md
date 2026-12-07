@@ -95,7 +95,9 @@ unused zone with stale data, not a rule to follow.
   match the event for the one person compared (the friend's mother), so placement is `likely`; the height and the
   facing for values above 3 are guesses. Nothing hides people yet: that is the script commands' work.
 - `scripts/field/step.lua`: the movement rules in Lua over that state ([scripting.md](../design/scripting.md)), with
-  the world's answers as host functions. `scripts/field/timing.lua`: the frames each motion takes, from [Timings](#timings).
+  the world's answers as host functions, and the inputs `warp0`-`warp3`: the zone a warp of the zone leads to after
+  command 645 sent it elsewhere, -1 for one as the event file has it ([game-scripts.md](game-scripts.md), Command
+  645). `scripts/field/timing.lua`: the frames each motion takes, from [Timings](#timings).
 - The rules as they stand: a press in a new direction turns in place; a press in the facing direction
   walks (runs with B) one tile, unless the tile is blocked (off the grid, or bit 15 set and no warp), when the player
   bumps; on arriving, the zone becomes the cell's zone, the height that of the plate under the tile's middle nearest
