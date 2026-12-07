@@ -494,7 +494,7 @@ no key the next command does not run in 300 frames; with B pressed every 20 fram
 the script goes on (at frame 141 for lists 8 and 2). The shop buys and sells on the bag and the money itself; the
 script reads nothing back. That lists 8-13 and 19 are flagged as plain marts is the explainer's reading (`likely`,
 not seen). The engine sets `ScriptState::shop` to the list and waits (`Until::Shop`) until whoever runs the shop clears
-it; play has no shop screen yet and stops the script with an error (O65).
+it; in play the mart's screen does it ([shop-screen.md](../design/shop-screen.md)).
 
 **Command 327** (`confirmed` by the same run). Its operand (a value) is read and changes nothing (0 and 9 tried). It
 calls the same routine with r3 0 and a list it builds from the badges: with the badge byte (block 0 + 0x82) at 0, 0b111

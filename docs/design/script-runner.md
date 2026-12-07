@@ -134,7 +134,7 @@ step; 45 shows a message as 44 does, by a value (game-scripts.md, Commands 393, 
 steps on, A, B, up and down answer or move the cursor, and the script goes on `menuAfter` steps after the answer
 (game-scripts.md, Choice menus; O64). 826 and 827 set `Menu::fromRight` and `fromBottom`, for whoever draws the menu, and go on at the next step (game-scripts.md, Commands 826 and 827). 328 sets `shop` to its list (0-19), and 327 to the badge mart, and waits (`Until::Shop`) until whoever
 runs the shop clears it; the shop changes the bag and money, and the script reads nothing back (game-scripts.md,
-Command 328; O65). 568 reads `group1` and, for six kinds, `kindBytes`, and fails for kinds 6 and 9 (game-scripts.md, Command 568;
+Command 328; [shop-screen.md](shop-screen.md)). 568 reads `group1` and, for six kinds, `kindBytes`, and fails for kinds 6 and 9 (game-scripts.md, Command 568;
 O60).
 
 The bag's commands ask the runner's input: 123 and 125 call `Input::itemRoom` (item, n) and 124 and 126
