@@ -73,6 +73,17 @@ Result<SaveFooter> readSaveFooter(Bytes block, std::size_t id) {
 	return f;
 }
 
+const std::array<std::uint8_t, 32> &PartyMember::section(std::size_t which) const {
+	// For each order, where sections A, B, C and D are stored.
+	static constexpr std::array<std::array<std::uint8_t, 4>, 24> where{{
+		{0, 1, 2, 3}, {0, 1, 3, 2}, {0, 2, 1, 3}, {0, 3, 1, 2}, {0, 2, 3, 1}, {0, 3, 2, 1},
+		{1, 0, 2, 3}, {1, 0, 3, 2}, {2, 0, 1, 3}, {3, 0, 1, 2}, {2, 0, 3, 1}, {3, 0, 2, 1},
+		{1, 2, 0, 3}, {1, 3, 0, 2}, {2, 1, 0, 3}, {3, 1, 0, 2}, {2, 3, 0, 1}, {3, 2, 0, 1},
+		{1, 2, 3, 0}, {1, 3, 2, 0}, {2, 1, 3, 0}, {3, 1, 2, 0}, {2, 3, 1, 0}, {3, 2, 1, 0},
+	}};
+	return sections[where[(personality >> 13 & 31) % 24][which & 3]];
+}
+
 Result<PartyMember> readPartyMember(Bytes entry) {
 	if (entry.size() != partyEntrySize)
 		return fail(std::format("save: a party entry of {} bytes, not {}", entry.size(), partyEntrySize));

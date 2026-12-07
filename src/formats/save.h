@@ -47,12 +47,23 @@ struct PartyMember {
 	std::array<std::array<std::uint8_t, 32>, 4> sections{};
 	// Decrypted battle values: 0x64 bytes.
 	std::array<std::uint8_t, 0x64> battle{};
+	// Section 0-3 (A-D): where it is stored, by ((personality >> 13) & 31) mod 24 (docs/re/saves.md). Where A and B
+	// are is confirmed for all 24 orders; C and D are placed by the same table, a guess.
+	const std::array<std::uint8_t, 32> &section(std::size_t which) const;
+	std::uint16_t species() const { return word(section(0), 0); }
+	std::uint16_t move(std::size_t slot) const { return word(section(1), 2 * slot); }
+	std::uint8_t pp(std::size_t slot) const { return section(1)[8 + slot]; }
 	std::uint8_t level() const { return battle[4]; }
 	std::uint16_t hp() const { return static_cast<std::uint16_t>(battle[6] | battle[7] << 8); }
 	std::uint16_t maxHp() const { return static_cast<std::uint16_t>(battle[8] | battle[9] << 8); }
 	// Attack, defence, speed, special attack, special defence.
 	std::uint16_t stat(std::size_t i) const {
 		return static_cast<std::uint16_t>(battle[0x0A + 2 * i] | battle[0x0B + 2 * i] << 8);
+	}
+
+private:
+	static std::uint16_t word(const std::array<std::uint8_t, 32> &s, std::size_t at) {
+		return static_cast<std::uint16_t>(s[at] | s[at + 1] << 8);
 	}
 };
 

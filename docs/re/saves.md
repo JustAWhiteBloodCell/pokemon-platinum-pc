@@ -89,9 +89,15 @@ flags are byte for byte the same. So the script runner's block at RAM 0x0227EF5C
 **Evidence** (`likely`, one entry): decrypted with the checksum as the seed, the 64 u16 sum to the stored checksum
 (0xDA2A); the sections hold species 387, moves 33 and 110 and the trainer id, and the battle values hold level 6,
 HP 23 of 23 and stats 14, 13, 9, 11, 13, all equal to the same Pokémon's battler in RAM ([battle.md](battle.md)).
-For this personality value ((value >> 13) & 31) mod 24 is 20, and the sections were, in order: one starting with
-the trainer's name (the same codes as block 0's 0x68), the moves, the species and trainer id, then one with the
-Pokémon's name; the order for the other 23 values is not seen.
+
+**Section order** (`confirmed` for A and B). Call the sections A (species u16 at +0), B (moves, four u16 at +0;
+PP, four u8 at +8; IVs at +0x10), C and D. The order index is ((personality >> 13) & 31) mod 24, and the sections are
+stored in the order of the index-th of the 24 permutations of ABCD listed alphabetically (0 ABCD, 1 ABDC, 2 ACBD, …,
+23 DCBA). For the save's own entry the index is 20 (DBAC): D (starting with the trainer's name), B, A, then C (the Pokémon's name). `tools/harness/save_party.py`
+gives the entry a personality with each index 0-23 in turn, lays its sections in that index's order, fixes the
+checksum and the CRC, boots, and starts a wild battle: in all 24 runs the player's battler has species 387, moves 33
+and 110 and PP 35 and 40. A control that kept index 20's layout under index 5 gave species 33 and move 299. Which of
+C and D is which is only `likely`, from that one layout: no run reads them.
 
 ## Proof by the game
 
@@ -138,7 +144,7 @@ Not proven: the money shown on the trainer card (RAM only), the CRC of block 1, 
 ## The reader
 
 `src/formats/save.cpp` reads a chip image or a `.dsv`: both blocks of each half with their footers and CRCs, block
-0's fields above (the player's and the rival's names, the gender, the saved variables and flags among them), and party entries decrypted and checked against their checksum; the sections stay in stored order.
+0's fields above (the player's and the rival's names, the gender, the saved variables and flags among them), and party entries decrypted and checked against their checksum. `PartyMember::section` undoes the order, and `species`, `move` and `pp` read A and B; `tests/save_test.cpp` lays all 32 index values out and reads them back.
 It reads the half whose two blocks are valid; when both are, the one with the larger first footer word, which
 assumes that word counts saves (`guess`). `tests/save_test.cpp` runs it on synthetic chips; with `PT_SAVE` set to a
 `.dsv`, on that too. On the five harness saves: the three first saves and p3e read with the zone and tile RAM shows,

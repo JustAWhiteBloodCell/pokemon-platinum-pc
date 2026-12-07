@@ -214,8 +214,45 @@ void playersSave() {
 
 }  // namespace
 
+// Sections A-D laid out in each of the 24 orders a personality value picks (saves.md, "Party entry").
+void sectionOrders() {
+	const char *orders[24] = {"ABCD", "ABDC", "ACBD", "ACDB", "ADBC", "ADCB", "BACD", "BADC", "BCAD", "BCDA", "BDAC", "BDCA",
+	                          "CABD", "CADB", "CBAD", "CBDA", "CDAB", "CDBA", "DABC", "DACB", "DBAC", "DBCA", "DCAB", "DCBA"};
+	for (std::uint32_t k = 0; k < 32; ++k) {
+		const std::uint32_t personality = 0x80000123u | k << 13;
+		Blob e(entrySize, 0);
+		test::put32(e, 0, personality);
+		const char *order = orders[k % 24];
+		for (std::size_t slot = 0; slot < 4; ++slot) {
+			const std::size_t at = 8 + 32 * slot;
+			const char which = order[slot];
+			test::put16(e, at + 30, static_cast<std::uint32_t>(0x7700 + which));  // a mark in every section
+			if (which == 'A')
+				test::put16(e, at, 387);
+			if (which == 'B') {
+				test::put16(e, at, 33);
+				test::put16(e, at + 2, 110);
+				e[at + 8] = 35;
+				e[at + 9] = 40;
+			}
+		}
+		std::uint32_t sum = 0;
+		for (std::size_t i = 0; i < 0x80; i += 2)
+			sum += static_cast<std::uint32_t>(e[8 + i] | e[9 + i] << 8);
+		test::put16(e, 6, sum & 0xFFFF);
+		crypt(e, 8, 0x80, sum & 0xFFFF);
+		crypt(e, 0x88, 0x64, personality);
+		auto m = formats::readPartyMember(e);
+		PT_CHECK(m && m->species() == 387 && m->move(0) == 33 && m->move(1) == 110 && m->move(2) == 0 &&
+		         m->pp(0) == 35 && m->pp(1) == 40);
+		for (std::size_t which = 0; m && which < 4; ++which)
+			PT_CHECK(m->section(which)[30] == static_cast<std::uint8_t>('A' + which));
+	}
+}
+
 int main() {
 	crc();
+	sectionOrders();
 	readsBack();
 	picksTheNewerHalf();
 	refuses();
