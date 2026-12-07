@@ -15,9 +15,9 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'F', 'S'};
-constexpr std::uint32_t kVersion = 3;
+constexpr std::uint32_t kVersion = 4;
 // The player's part, then a count of people, each kPersonSize bytes, then the checksum.
-constexpr std::size_t kSize = 4 + 4 + 2 + 4 + 4 + 4 + 1 + 1 + 2 + 2 + 1 + 8;
+constexpr std::size_t kSize = 4 + 4 + 2 + 4 + 4 + 4 + 1 + 1 + 2 + 2 + 1 + 8 + 1 + 2;
 constexpr std::size_t kPersonSize = 2 + 2 + 2 + 4 + 4 + 4 + 1 + 1 + 2 + 2 + 1 + 1;
 constexpr std::uint64_t kMostCycle = 31;
 // More people than this in a save is damage: an event file holds at most a few dozen.
@@ -148,6 +148,13 @@ public:
 		return e->people;
 	}
 
+	Result<formats::ScriptRef> zoneScripts(std::uint16_t zone) override {
+		if (zone >= zones_.size()) {
+			return fail("no zone " + std::to_string(zone));
+		}
+		return formats::ScriptRef{zones_[zone].script, zones_[zone].messages, 0};
+	}
+
 private:
 	Result<formats::Events> events(std::uint16_t zone) const {
 		if (zone >= zones_.size()) {
@@ -188,6 +195,8 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 	put(out, s.length, 2);
 	put(out, s.cycle, 1);
 	put(out, s.frames, 8);
+	put(out, s.talking ? 1 : 0, 1);
+	put(out, s.talking.value_or(0), 2);
 	put(out, s.people.size(), 2);
 	for (const Person &p : s.people) {
 		put(out, p.index, 2);
@@ -238,6 +247,13 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 	}
 	s.cycle = static_cast<std::uint8_t>(cycle);
 	s.frames = get(bytes, at, 8);
+	const auto talking = get(bytes, at, 1), talked = get(bytes, at, 2);
+	if (talking > 1 || (talking == 0 && talked != 0)) {
+		return fail("the field state has a damaged talk");
+	}
+	if (talking == 1) {
+		s.talking = static_cast<std::uint16_t>(talked);
+	}
 	const auto count = static_cast<std::size_t>(get(bytes, at, 2));
 	if (count > kMostPeople || bytes.size() != kSize + 2 + kPersonSize * count + 4) {
 		return fail("the field state has the wrong length for its people");
@@ -290,6 +306,21 @@ std::array<std::int32_t, 3> position(const FieldState &s) {
 
 std::array<std::int32_t, 3> position(const Person &p) {
 	return drawnAt(p.x, p.z, p.y, p.facing, p.motion, p.frame, p.length);
+}
+
+Result<script::Files> scriptFiles(const rom::Image &image) {
+	const fs::Tree tree(image);
+	auto archive = tree.archive("fielddata/script/scr_seq.narc");
+	if (!archive) {
+		return fail("the script files: " + archive.error().message);
+	}
+	return script::Files([files = std::move(*archive)](std::uint16_t n) -> rom::Result<rom::Bytes> {
+		auto m = files.member(n);
+		if (!m) {
+			return std::unexpected(rom::Error{m.error().message});
+		}
+		return *m;
+	});
 }
 
 Result<std::unique_ptr<FieldSource>> romFieldSource(const rom::Image &image) {
@@ -570,7 +601,58 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &input)
 	return step(state, input, script::ScriptState{});
 }
 
-Result<FieldState> Field::step(const FieldState &state, const FieldInput &input, const script::ScriptState &scripts) {
+Result<bool> FieldWorld::talk(FieldState &state, script::ScriptState &scripts, const script::Files &files) {
+	if (state.motion != Motion::Stand || !scripts.contexts.empty()) {
+		return false;
+	}
+	const auto [dx, dz] = ahead(state.facing);
+	const auto at = std::ranges::find_if(state.people, [&](const Person &p) {
+		return !p.hidden && p.x == state.x + dx && p.z == state.z + dz;
+	});
+	if (at == state.people.end()) {
+		return false;
+	}
+	auto events = source_->people(state.zone);
+	if (!events) {
+		return std::unexpected(events.error());
+	}
+	if (at->index >= events->size()) {
+		return fail(std::format("zone {} has no person {}", state.zone, at->index));
+	}
+	const std::uint16_t number = (*events)[at->index].script;
+	if (number == 0 || number == formats::Person::noScript) {
+		return false;
+	}
+	auto own = source_->zoneScripts(state.zone);
+	if (!own) {
+		return std::unexpected(own.error());
+	}
+	if (auto started = script::start(scripts, files, formats::resolveScript(number, own->file, own->messages));
+		!started) {
+		return fail(std::format("zone {} person {}: script {}: {}", state.zone, at->index, number,
+								started.error().message));
+	}
+	state.talking = at->index;
+	return true;
+}
+
+void FieldWorld::follow(FieldState &state, script::ScriptState &scripts) const {
+	if (scripts.turnToPlayer && state.talking) {
+		for (Person &p : state.people) {
+			if (p.index == *state.talking) {
+				// Facing the player: the player's facing turned round (up and down, left and right).
+				p.facing = static_cast<Facing>(static_cast<std::uint8_t>(state.facing) ^ 1);
+			}
+		}
+	}
+	scripts.turnToPlayer = false;
+	if (scripts.contexts.empty()) {
+		state.talking.reset();
+	}
+}
+
+Result<FieldState> Field::step(const FieldState &state, const FieldInput &given, const script::ScriptState &scripts) {
+	const FieldInput input = scripts.contexts.empty() ? given : FieldInput{};
 	auto fields = fieldsOf(state);
 	const std::array<lua::Field, 3> in{{{"dx", std::clamp<std::int64_t>(input.dx, -1, 1), -1, 1},
 										{"dz", std::clamp<std::int64_t>(input.dz, -1, 1), -1, 1},
@@ -580,7 +662,9 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &input,
 	}
 	FieldState next = stateOf(fields);
 	next.people = state.people;
+	next.talking = state.talking;
 	if (next.zone != state.zone) {
+		next.talking.reset();
 		if (auto entered = world_->enter(next, scripts); !entered) {
 			return std::unexpected(entered.error());
 		}

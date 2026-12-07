@@ -13,6 +13,7 @@
 #include "formats/map.h"
 #include "lua/rules.h"
 #include "rom/rom.h"
+#include "script/runner.h"
 #include "script/state.h"
 
 // The field: where the player stands and how they move (docs/re/field-movement.md). The state is one value that saves
@@ -57,6 +58,8 @@ struct FieldState {
 	// 16-frame walk sequence, 0-15, or 16 + the frame within the run sequence. The picture is the frame / 4.
 	std::uint8_t cycle = 0;
 	std::vector<Person> people{};  // the zone's, rebuilt when the zone changes
+	// The person the player is talking to (their event index), from the talk's start until no script runs.
+	std::optional<std::uint16_t> talking{};
 	bool operator==(const FieldState &) const = default;
 };
 
@@ -92,10 +95,14 @@ public:
 	virtual Result<FieldGrid> grid(std::uint16_t number) = 0;
 	virtual Result<std::vector<formats::Warp>> warps(std::uint16_t zone) = 0;
 	virtual Result<std::vector<formats::Person>> people(std::uint16_t zone) = 0;
+	// The zone's own script file and message bank (its header's), for numbers 1-1999.
+	virtual Result<formats::ScriptRef> zoneScripts(std::uint16_t zone) = 0;
 };
 
 // The ROM's zone table, grids, blocks and event files.
 [[nodiscard]] Result<std::unique_ptr<FieldSource>> romFieldSource(const rom::Image &image);
+// The game's script files (scr_seq.narc) of the ROM, for talking and the script runner; valid while `image` is.
+[[nodiscard]] Result<script::Files> scriptFiles(const rom::Image &image);
 
 // The world's answers, read from a source once and kept. Every answer depends only on the arguments and the ROM, so the
 // rules stay functions of the state and the input.
@@ -125,6 +132,14 @@ public:
 	// As above with a new game's script state (no flag set, every variable 0), for callers that keep none yet.
 	Result<void> enter(FieldState &state);
 
+	// Talking, called when A is pressed: if the player stands and no script runs, and a person stands on the tile
+	// the player faces with a script, that script is started in `scripts` and `state.talking` names the person.
+	// Returns whether a talk started.
+	Result<bool> talk(FieldState &state, script::ScriptState &scripts, const script::Files &files);
+	// After the scripts' frame: makes what they asked of the field (104: the person talked to turns to face the
+	// player) and forgets the talk once no script runs.
+	void follow(FieldState &state, script::ScriptState &scripts) const;
+
 	// The functions rules call, by these names.
 	std::vector<lua::HostFunction> hostFunctions();
 
@@ -146,7 +161,8 @@ public:
 	[[nodiscard]] static Result<Field> compile(std::span<const lua::Source> sources, FieldWorld &world);
 
 	// The next state; on an error the state is not changed and the error names the rule's file and line. When the zone
-	// changes, its people are placed anew, by the flags and variables in `scripts`.
+	// changes, its people are placed anew, by the flags and variables in `scripts`. While a script runs the pad is
+	// not read: the input counts as nothing held (game-scripts.md).
 	[[nodiscard]] Result<FieldState> step(const FieldState &state, const FieldInput &input,
 										  const script::ScriptState &scripts);
 	// As above with a new game's script state, for callers that keep none yet.

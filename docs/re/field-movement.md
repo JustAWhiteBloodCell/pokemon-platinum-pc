@@ -101,6 +101,14 @@ unused zone with stale data, not a rule to follow.
   decided on the frame after, so the engine's frames match [Timings](#timings) (`tests/field_test.cpp` replays
   `field_timing.py`'s cases), and the pad is read on even frames of the state's count. Turning, walking, running,
   bumping, input and mats are as the harness shows; blocking, heights, other warps and arrival are guesses.
+- Talking (`FieldWorld::talk`, called on a press of A): when the player stands and no script runs, the person on the
+  tile ahead with a script has it started (`formats::resolveScript` with the zone's own file and bank), and
+  `FieldState::talking` keeps their event index (saved, field state version 4). `FieldWorld::follow`, after each frame
+  of the scripts, makes what they asked of the field, so far 104's turn: the person talked to faces the player, the
+  player's facing turned round (`confirmed` from three sides, game-scripts.md), and forgets the talk once no script
+  runs. While a script runs `Field::step` reads no pad (`confirmed`: during the friend's mother's script the player
+  does not move). With the ROM, talking to her from below starts file 1053 entry 0, the script the harness runs. Which
+  frame of a press starts the talk, and talking across a counter, are not modelled.
 - Heights: block-local, the tile's middle at ((tile × 16 + 8) − 256) units from the block's centre, rows by z
   (maps.md, both guesses). The grid's height plane is not applied (its units are unknown).
 

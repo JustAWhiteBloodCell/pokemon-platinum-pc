@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "script/runner.h"
 #include "sim/field.h"
 #include "rom_fixture.h"
 
@@ -72,13 +73,30 @@ public:
 		if (zone != 0)
 			return std::vector<formats::Person>{};
 		formats::Person a, b;
-		a.id = 4, a.look = 5, a.facing = 2, a.x = 7, a.z = 7, a.height = 9;
+		a.id = 4, a.look = 5, a.facing = 2, a.x = 7, a.z = 7, a.height = 9, a.script = 1;
 		b.id = 1, b.look = 6, b.facing = 4, b.x = 12, b.z = 3, b.height = 3;
 		formats::Person c;
 		c.id = 9, c.look = 101, c.flag = 20, c.x = 2, c.z = 2;
 		return std::vector<formats::Person>{a, b, c};
 	}
+	Result<formats::ScriptRef> zoneScripts(std::uint16_t zone) override {
+		if (zone > 3)
+			return std::unexpected(rom::Error{"no zone " + std::to_string(zone)});
+		return formats::ScriptRef{0, 3, 0};
+	}
 };
+
+// Script file 0: one entry, as a person's talk runs in the game: hold everyone, turn to the player, a message, wait
+// for A, close the box, let go, end (game-scripts.md).
+const std::vector<std::uint8_t> talkScript = {0x02, 0x00, 0x00, 0x00, 0x13, 0xFD, 96, 0, 104, 0, 44, 0, 0, 49, 0, 52, 0, 97, 0, 2, 0};
+
+script::Files talkFiles() {
+	return [](std::uint16_t n) -> rom::Result<rom::Bytes> {
+		if (n != 0)
+			return std::unexpected(rom::Error{"no such file"});
+		return rom::Bytes(talkScript);
+	};
+}
 
 std::string rulesFolder() { return std::string(PT_SOURCE_DIR) + "/scripts/field"; }
 
@@ -198,6 +216,51 @@ void people() {
 			r.state = *next;
 	}
 	PT_CHECK(r.state.zone == 0 && r.state.people.size() == 2);
+}
+
+// Talking: A in front of a person with a script starts it; while it runs the pad is not read; 104 turns the person
+// to the player; the talk ends with the script.
+void talking() {
+	Run r;
+	r.state = {0, 7, 8, 0, Facing::Up, Motion::Stand, 0, 0, 1};
+	PT_CHECK(r.world.enter(r.state).has_value());
+	script::ScriptState scripts;
+	const auto files = talkFiles();
+	const auto commands = script::Commands::engine();
+	const auto frame = [&](FieldInput in, script::Input said) {
+		PT_CHECK(script::step(scripts, commands, files, said).has_value());
+		r.world.follow(r.state, scripts);
+		auto next = r.field->step(r.state, in, scripts);
+		PT_CHECK(next.has_value());
+		if (next)
+			r.state = *next;
+	};
+	// Not facing anyone, and facing a person with no script: no talk.
+	r.state.facing = Facing::Left;
+	PT_CHECK(r.world.talk(r.state, scripts, files) == false);
+	r.state.facing = Facing::Up;
+	auto started = r.world.talk(r.state, scripts, files);
+	PT_CHECK(started && *started && r.state.talking == 0 && scripts.contexts.size() == 1);
+	PT_CHECK(r.world.talk(r.state, scripts, files) == false);  // one talk at a time
+
+	frame(left, {});  // 96 holds and waits
+	PT_CHECK(scripts.held && r.state.x == 7 && r.state.facing == Facing::Up && r.state.motion == Motion::Stand);
+	frame(left, {false, false, true});  // still: 104 and 44 run, the person turns
+	PT_CHECK(r.state.people[0].facing == Facing::Down && scripts.message.has_value());
+	PT_CHECK(r.state.x == 7 && r.state.facing == Facing::Up);
+	frame(down, {true, false, true});  // out: 49 waits
+	frame(down, {false, true, true});  // A: 52, 97, the end
+	PT_CHECK(scripts.contexts.empty() && !scripts.held && !scripts.message && !r.state.talking.has_value());
+	// The pad is read again.
+	for (int k = 0; k < 4; ++k)
+		frame(down, {});
+	PT_CHECK(r.state.facing == Facing::Down);
+
+	// Saved and loaded mid-talk.
+	FieldState mid = r.state;
+	mid.talking = 0;
+	auto back = sim::load(sim::save(mid));
+	PT_CHECK(back && *back == mid);
 }
 
 void turnsThenWalks() {
@@ -487,6 +550,18 @@ void playersRom() {
 	}
 	std::printf("field_test: player's ROM: %zu people placed in a new game\n", placed);
 	PT_CHECK(failedZones == 0 && placed > 1000);
+	// Talking to the friend's mother (zone 412, at (4, 6)) from below starts script file 1053, entry 0, as the
+	// harness shows (game-scripts.md).
+	FieldState house{412, 4, 7, 0, Facing::Up, Motion::Stand, 0, 0, 1};
+	PT_CHECK(world.enter(house).has_value());
+	script::ScriptState scripts;
+	auto scriptArchive = sim::scriptFiles(*image);
+	PT_CHECK(scriptArchive.has_value());
+	if (scriptArchive) {
+		auto talked = world.talk(house, scripts, *scriptArchive);
+		PT_CHECK(talked && *talked && house.talking.has_value());
+		PT_CHECK(scripts.contexts.size() == 1 && scripts.contexts[0].file == 1053 && scripts.contexts[0].entry == 0);
+	}
 	// Walk about from the first warp of zone 3's grid; every step must run.
 	auto f = sim::Field::load(rulesFolder(), world);
 	PT_CHECK(f.has_value());
@@ -516,6 +591,7 @@ int main() {
 	height();
 	warps();
 	people();
+	talking();
 	zonesByCell();
 	everyOtherFrame();
 	sameAcrossSaveAndReload();
