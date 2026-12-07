@@ -31,8 +31,8 @@ picture, the cursor on YES and then, after Down, on NO, equals the game's (2,636
 X opens it in the field (`apps::fieldMenuPicture`, `apps::FieldMenus::step`). Its words are bank 367's entries: 0
 POKéDEX, 1 POKéMON, 2 BAG, 3 the player's name (buffer 0), 4 SAVE, 5 OPTIONS, 6 EXIT, 7 CHAT, 8 RETIRE; the game lists
 those it shows in the order 8, 7, 0, 1, 2, 3, 4, 5, 6, hiding 7 and 8 in normal play, and the cursor goes round from one
-end to the other; B and X close it, and it opens on the entry chosen last, with sound 0x5FD (`likely`, the explainer's
-reading). The window is 11 x 3n tiles for n entries at tile (20, 1), so its picture 104 x (24n + 16) at (152, 0); each
+end to the other; B and X close it, and it opens on the entry chosen last, and which sound it plays is open (0x5FD,
+`likely`, not run). The window is 11 x 3n tiles for n entries at tile (20, 1), so its picture 104 x (24n + 16) at (152, 0); each
 entry's words at the window's (28, 4 + 24 x row). Its frame is `graphic/pl_winframe.narc` member 1's nine tiles, not
 member 0's, in member 24's colours (BG palette 11), and its window's colours are `graphic/pl_font.narc` member 7's (BG
 palette 12): both read in palette RAM with the menu open and found in the ROM by their bytes (`apps::MenuStyle::List`).
@@ -41,7 +41,8 @@ palette 12): both read in palette RAM with the menu open and found in the ROM by
 SAVE, OPTIONS and EXIT, and every pixel of the engine's picture (`pt_menu --field 0`) equals the game's, but for the
 icons' column and the cursor's row with a pixel above and below (9,488 pixels, 0 differ). The game's icons and the
 highlight of the cursor's row are sprites, not read: the engine draws the font's arrow at the window's (12, 4 + 24 x
-cursor) instead. Fonts 0 and 1 of `pl_font.narc` draw these words the same; the engine uses 0 (the explainer reads 1).
+cursor) instead. Fonts 0 and 1 of `pl_font.narc` draw these words the same; the engine uses 0; which one the game uses is
+open (not run).
 
 In play, `FieldMenus::step` opens it on X when the field is still (no battle, script, message, motion or scripted
 move); while it is open the field waits, as for a battle. It shows Pokémon when the party has a member; the Pokédex
@@ -54,7 +55,8 @@ party of one, moves to Bag, finds every opaque pixel of its picture in place, ch
 
 The field menu's Pokémon entry opens it (`apps::partyPicture`, `src/apps/party_screen.*`). On the DS it is the upper
 screen, the main engine (POWCNT1 bit 15 set); the lower screen's art is not drawn. Its background layers, from the
-explainer's reading (`likely`) and the harness's reads of the game's registers, screen maps and palette RAM with it open:
+harness's reads of the game's registers, screen maps and palette RAM with it open (the explainer pointed at the
+members):
 
 - BG 3: `graphic/pl_plist_gra.narc` member 17's screen, member 15's tiles, member 16's colours.
 - BG 2: the panels, 16 x 6 tiles each, two columns of three, the right one a tile lower, at tiles (0, 0), (16, 1),
@@ -97,7 +99,7 @@ engine's picture (`pt_menu --party COUNT --cursor N`) in every pixel (49,152, 0 
 the cursor on the first, second and fourth panel and on CANCEL; with the icons' second frame or another cursor, the
 check finds 390 and 9,498 pixels apart. Not compared: lower HP on the panel's words and bar, a female or genderless
 member, an egg or a form (their icons are not read: none is drawn), another species' icon colour row, a status
-(which replaces the level, and makes the icon shiver, the explainer says), a held item's sprite, the status sprite,
+(open, `guess`: whether it takes the level's place and changes the icon's animation), a held item's sprite, the status sprite,
 the lower screen. When the screen opens is not matched: the game takes about 38 frames to show it.
 
 In play, its keys are ours (the game's cursor is not read): Up and Left go back through the members and CANCEL, Down
