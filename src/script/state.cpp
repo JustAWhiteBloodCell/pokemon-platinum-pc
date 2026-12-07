@@ -13,7 +13,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 17;
+constexpr std::uint32_t kVersion = 18;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -197,6 +197,13 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.turnPlayer.value_or(0), 1);
 	put(out, s.choice ? 1 : 0, 1);
 	put(out, s.choice.value_or(0), 1);
+	put(out, s.fade ? 1 : 0, 1);
+	const Fade fade = s.fade.value_or(Fade{});
+	put(out, fade.in ? 1 : 0, 1);
+	put(out, fade.white ? 1 : 0, 1);
+	put(out, fade.steps, 2);
+	put(out, fade.stepFrames, 2);
+	put(out, fade.elapsed, 4);
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -242,7 +249,7 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		const auto until = r.get(1);
 		c.answer = static_cast<std::uint16_t>(r.get(2));
 		const auto depth = r.get(1);
-		if (compare > 2 || until > 10 || depth > callDepth) {
+		if (compare > 2 || until > 11 || depth > callDepth) {
 			return fail("the script state has a comparison, a wait or a call stack out of range");
 		}
 		c.compare = static_cast<Compare>(compare);
@@ -375,6 +382,16 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	}
 	if (asking == 1) {
 		s.choice = static_cast<std::uint8_t>(cursor);
+	}
+	const auto fading = r.get(1), in = r.get(1), white = r.get(1);
+	Fade fade{in == 1, white == 1, static_cast<std::uint16_t>(r.get(2)), static_cast<std::uint16_t>(r.get(2)),
+			  static_cast<std::uint32_t>(r.get(4))};
+	if (fading > 1 || in > 1 || white > 1 || fade.steps == 0 || fade.stepFrames == 0 ||
+		fade.elapsed > fadeFrames(fade) || (fading == 0 && fade != Fade{})) {
+		return fail("the script state has a bad screen fade");
+	}
+	if (fading == 1) {
+		s.fade = fade;
 	}
 	if (r.past || r.at != body.size()) {
 		return fail("the script state has the wrong length");

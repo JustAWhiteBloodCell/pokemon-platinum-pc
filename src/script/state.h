@@ -42,6 +42,7 @@ enum class Until : std::uint8_t {
 	Leave = 8,  // the player to dismiss the sign: A, B, a direction or X (command 59)
 	Page = 9,  // the board's page to be all out, or a direction or X first (command 58)
 	Choice = 10,  // the player to answer the YES/NO menu (command 62)
+	Fade = 11,  // the screen fade to be over (command 189)
 };
 
 // A signboard (commands 54-57; game-scripts.md, Signboards): its style and picture, and the request posted to it.
@@ -54,6 +55,21 @@ struct Board {
 };
 // Frames the game takes to serve a close or open request.
 inline constexpr std::uint8_t boardFrames = 6;
+
+// A screen fade (command 188; game-scripts.md, Command 188): both screens to the colour or back from it, in `steps`
+// equal steps of 2 × `stepFrames` frames. It stays after it is over: the screen keeps the colour after a fade out.
+struct Fade {
+	bool in = false;  // from the colour back to the picture; else to the colour
+	bool white = false;  // else black
+	std::uint16_t steps = 1;
+	std::uint16_t stepFrames = 1;
+	std::uint32_t elapsed = 0;  // frames since 188, up to `fadeFrames`
+	bool operator==(const Fade &) const = default;
+};
+// 189 lets the script go on this many frames after the fade's last step.
+inline constexpr std::uint32_t fadeTail = 3;
+// The frames from 188 until 189 lets the script go on.
+inline constexpr std::uint32_t fadeFrames(const Fade &f) { return 2u * f.steps * f.stepFrames + fadeTail; }
 
 // A trainer battle asked for by 229, 239 or 672: trainer numbers, 0 for none. The game's setup takes the battle's kind
 // from them (one enemy, the same enemy twice, two enemies, with a partner; game-scripts.md).
@@ -162,6 +178,8 @@ struct ScriptState {
 	std::optional<std::uint8_t> turnPlayer;
 	// The YES/NO menu 62 shows, by its cursor (0 YES, 1 NO), until it is answered.
 	std::optional<std::uint8_t> choice;
+	// The last screen fade 188 started, for whoever draws the screen.
+	std::optional<Fade> fade;
 	// The battle asked for and not yet over: whoever runs battles takes it, and clears it when the battle is over,
 	// with the outcome in `battleResult`.
 	std::optional<BattleRequest> battle;

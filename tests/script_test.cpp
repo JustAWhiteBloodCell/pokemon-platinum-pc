@@ -21,7 +21,7 @@ namespace cmd = formats::command;
 // Command ids of the meanings commands.cpp knows, as the scripts here use them.
 constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 18, setFlag = 30, clearFlag = 31, testFlag = 32,
 						setFlagAt = 35, testFlagAt = 37, add = 38, subtract = 39, setNumber = 40, copy = 41,
-						setValue = 42, showMessage = 44, waitPress = 49, closeMessage = 52, dropWindow = 53, playerTile = 105, playCry = 76, holdPeople = 96, releasePeople = 97, facePlayer = 104,
+						setValue = 42, showMessage = 44, waitPress = 49, closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, waitFade = 189, playCry = 76, holdPeople = 96, releasePeople = 97, facePlayer = 104,
 						bufferPlayerName = 205, getGender = 333, getStartedIndex = 228,
 						callScript = 20, endCalled = 21, getMovement = 685,
 						bufferRivalName = 206, getDoubleTrainer = 233, move = 94, waitMoves = 95,
@@ -156,6 +156,7 @@ void saveAndLoad() {
 	s.settleTalker = true;
 	s.turnPlayer = 2;
 	s.choice = 1;
+	s.fade = script::Fade{true, true, 4, 2, 9};
 	auto bytes = script::save(s);
 	auto back = script::load(bytes);
 	PT_CHECK(back && *back == s);
@@ -646,6 +647,51 @@ void flow() {
 	script::ScriptState noAnswer;
 	PT_CHECK(!runAll(noAnswer, nq.done()));
 
+	// 188 starts a fade and goes on; 189 waits until 2 × steps × step frames + 3 frames after the 188. A colour of
+	// 0x7FFF is white, 0xFFFF keeps the last fade's colour, any other is black.
+	const auto faded = [&](std::uint16_t count, std::uint16_t frames, std::uint16_t kind, std::uint16_t colour,
+						   std::optional<script::Fade> before) {
+		Builder fb(1);
+		fb.entry(0);
+		fb.op(startFade).u16(count).u16(frames).u16(kind).u16(colour);
+		fb.op(waitFade);
+		fb.op(cmd::end);
+		const Blob fbf = fb.done();
+		script::ScriptState e;
+		e.fade = before;
+		PT_CHECK(script::start(e, one(fbf), {0, 0, 0}));
+		int took = 0;
+		for (; took < 100 && !e.contexts.empty(); ++took) {
+			PT_CHECK(script::step(e, commands, one(fbf)));
+		}
+		return std::pair{took - 1, e.fade};
+	};
+	const script::Fade whiteIn{true, true, 1, 1, 0};
+	PT_CHECK(faded(1, 1, 0, 0, {}) == (std::pair{5, std::optional{script::Fade{false, false, 1, 1, 5}}}));
+	PT_CHECK(faded(2, 3, 1, 0x7FFF, {}) == (std::pair{15, std::optional{script::Fade{true, true, 2, 3, 15}}}));
+	PT_CHECK(faded(1, 1, 0, 0xFFFF, whiteIn).second->white && !faded(1, 1, 0, 0xFFFF, {}).second->white);
+	PT_CHECK(!faded(1, 1, 0, 0x001F, whiteIn).second->white);
+	for (const auto &bad : {std::array<std::uint16_t, 3>{0, 1, 0}, {1, 0, 0}, {1, 1, 2}}) {
+		Builder bf(1);
+		bf.entry(0);
+		bf.op(startFade).u16(bad[0]).u16(bad[1]).u16(bad[2]).u16(0);
+		bf.op(cmd::end);
+		script::ScriptState e;
+		PT_CHECK(!runAll(e, bf.done()));
+	}
+	Builder fadeless(1);
+	fadeless.entry(0);
+	fadeless.op(waitFade);
+	fadeless.op(cmd::end);
+	const Blob fadelessFile = fadeless.done();
+	script::ScriptState noFade;
+	PT_CHECK(script::start(noFade, one(fadelessFile), {0, 0, 0}));
+	int fadelessSteps = 0;
+	for (; fadelessSteps < 10 && !noFade.contexts.empty(); ++fadelessSteps) {
+		PT_CHECK(script::step(noFade, commands, one(fadelessFile)));
+	}
+	PT_CHECK(fadelessSteps - 1 == static_cast<int>(script::fadeTail));
+
 	// 105 writes the player's tile x and z; with no field it fails.
 	Builder pt(1);
 	pt.entry(0);
@@ -987,6 +1033,10 @@ void playersRom() {
 				// No field here: every movement 94 gives ends at once.
 				s.moving = static_cast<std::uint8_t>(s.moving - s.moves.size());
 				s.moves.clear();
+				// No screen here: each fade is over at once.
+				if (s.fade) {
+					s.fade->elapsed = script::fadeFrames(*s.fade);
+				}
 				// No battles here: each one asked for is won at once.
 				if (s.battle) {
 					s.battle.reset();

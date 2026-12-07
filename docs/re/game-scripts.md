@@ -214,9 +214,9 @@ pointer, `likely`, not run).
 `tests/gamescript_test.cpp` builds files in the test. With `PT_ROM` set, it also walks every command file of the ROM.
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
-Variables and flags, and 20, 21, 44, 49, 52, 76, 94, 95, 96, 97, 104, 205, 206, 51, 54, 56, 53, 57, 58, 59, 62, 105, 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 523, 672 and 685. Run from a fresh state,
-with each movement counted done at once, each battle won at once, A pressed each step (so YES at every 62) and no Pokémon in the party, of
-the 4,079 entries of the ROM's command files 1,930 end, 1,696 stop at a command with no meaning yet (186 different
+Variables and flags, and 20, 21, 44, 49, 52, 76, 94, 95, 96, 97, 104, 205, 206, 51, 54, 56, 53, 57, 58, 59, 62, 105, 188, 189, 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 523, 672 and 685. Run from a fresh state,
+with each movement counted done at once, each fade over at once, each battle won at once, A pressed each step (so YES at every 62) and no Pokémon in the party, of
+the 4,079 entries of the ROM's command files 1,930 end, 1,696 stop at a command with no meaning yet (197 different
 commands), 1 at a 56 with no board, 394 at a
 230 whose trainer has no line of that kind (the pass starts the trainers' shared routine with every trainer's number;
 trainers without such a line have scripts of their own, `guess`), 51 at a return with no call (which the game does
@@ -226,13 +226,13 @@ past the archive (event number 3927). The commands that stop the most entries:
 | Command | Entries stopped |
 |---|---|
 | 75 | 670 |
-| 188 | 77 |
+| 3 | 46 |
 | 125 | 36 |
 | 347 | 36 |
 | 126 | 34 |
 | 568 | 33 |
+| 48 | 25 |
 | 55 | 25 |
-| 48 | 24 |
 | 328 | 22 |
 | 445 | 21 |
 
@@ -412,6 +412,24 @@ pointer at +0x14 to 0) and the script goes on, but it leaves the box's picture: 
 background 3, rows 17-23, are still there at the cry and 400 frames later, where after 52 there are none. The
 explainer reads 53 as freeing the window without clearing its tiles (`likely`); a script uses it before a fade or
 another screen.
+
+**Commands 188 and 189** (`confirmed` by `script_commands.py`: 188 with its operands changed, then 189, then a cry,
+after the mother's 73, and each alone; the word at 0x021BF5B4 +0x0C, which the explainer names as the fade's busy
+flag, and the master brightness registers 0x0400006C and 0x0400106C read each frame):
+
+| Id | Operands | Does |
+|---|---|---|
+| 188 | u16 steps, u16 step frames, u16 kind, u16 colour (values, not variables) | Fades both screens and goes on in the same frame. The busy word is set from 188's frame through 2 × steps × step frames frames after it. Kind 0 goes to the colour, kind 1 back from it. Colour 0x7FFF is white (master brightness 0x4010 at the end of a fade out), 0xFFFF keeps the last colour (black in the house state), 0 and 0x001F are black (0x8010) |
+| 189 | none | Waits: the script goes on 3 frames after the busy word's last set frame, or 3 frames after 189 when no fade runs |
+
+The brightness moves in steps: with 6 steps of 1 frame it reads 2, 5, 7, 10, 13 and 16 sixteenths on the frames after
+188 numbered 1, 3, 5, 7, 9 and 11; with 4 steps, 4, 8, 12, 16 on frames 1, 3, 5, 7; with 1 step of 2 frames, 16 on frame
+3, and of 4 frames, 16 on frame 7. A fade in starts from the full colour on 188's frame. Both screens change alike. Kinds
+2 and 3 also run (twice as long for 1 step of 1 frame, the brightness changing only at the end); no script uses them,
+and the engine refuses them. A step count or step frames of 0 stops the game at an assertion (the explainer's reading,
+`likely`; not run), and the engine refuses them. The ROM's scripts use kinds 0 and 1 only (the ROM pass refuses no 188).
+How the brightness moves between steps (a rounding of 16 × step / steps) is not modelled; whoever draws the screen
+takes `ScriptState::fade` (O52).
 
 **Command 523** (`confirmed` by `script_commands.py`: 523 and then a cry after the mother's 73): no operands. The
 person the event's environment points to at +0x2C (the person talked to; her record here) gets the movement code 14 +

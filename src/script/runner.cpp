@@ -214,6 +214,9 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 		state.board->request = 0;
 		state.board->frames = 0;
 	}
+	if (state.fade && state.fade->elapsed < fadeFrames(*state.fade)) {
+		++state.fade->elapsed;
+	}
 	for (std::size_t i = 0; i < state.contexts.size() && out; ++i) {
 		Context &c = state.contexts[i];
 		if (c.wait > 0) {
@@ -239,6 +242,9 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 			continue;
 		}
 		if (c.until == Until::Board && state.board && state.board->request != 0) {
+			continue;
+		}
+		if (c.until == Until::Fade && state.fade && state.fade->elapsed < fadeFrames(*state.fade)) {
 			continue;
 		}
 		if (c.until == Until::Choice) {

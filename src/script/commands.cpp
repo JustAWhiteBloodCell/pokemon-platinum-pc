@@ -17,7 +17,8 @@ inline constexpr std::uint16_t playSound = 73;
 inline constexpr std::uint16_t showMessage = 44;
 inline constexpr std::uint16_t playCry = 76;
 inline constexpr std::uint16_t waitPress = 49;
-inline constexpr std::uint16_t closeMessage = 52, dropWindow = 53, playerTile = 105;
+inline constexpr std::uint16_t closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188,
+						waitFade = 189;
 inline constexpr std::uint16_t holdPeople = 96;
 inline constexpr std::uint16_t releasePeople = 97;
 inline constexpr std::uint16_t facePlayer = 104;
@@ -437,6 +438,40 @@ Commands Commands::engine() {
 	c.set(id::dropWindow, [](Machine &m) -> Result<Flow> {
 		m.state().windowOpen = false;
 		return Flow::Continue;
+	});
+	c.set(id::startFade, [](Machine &m) -> Result<Flow> {
+		std::array<std::uint16_t, 4> ops{};
+		for (auto &o : ops) {
+			auto v = m.u16();
+			if (!v) {
+				return std::unexpected(v.error());
+			}
+			o = *v;
+		}
+		const auto [steps, stepFrames, kind, colour] = ops;
+		if (steps == 0 || stepFrames == 0) {
+			return fail("188: a fade needs at least one step of at least one frame");
+		}
+		if (kind > 1) {
+			return fail(std::format("188: fade kind {} is not run yet", kind));
+		}
+		bool white = m.state().fade && m.state().fade->white;
+		if (colour == 0x7FFF) {
+			white = true;
+		} else if (colour != 0xFFFF) {
+			white = false;
+		}
+		m.state().fade = Fade{kind == 1, white, steps, stepFrames, 0};
+		return Flow::Continue;
+	});
+	c.set(id::waitFade, [](Machine &m) -> Result<Flow> {
+		if (!m.state().fade || m.state().fade->elapsed >= fadeFrames(*m.state().fade)) {
+			// With no fade running the game still takes fadeTail frames.
+			m.context().wait = fadeTail - 1;
+			return Flow::Yield;
+		}
+		m.context().until = Until::Fade;
+		return Flow::Yield;
 	});
 	c.set(id::playerTile, [](Machine &m) -> Result<Flow> {
 		auto ops = pair(m);

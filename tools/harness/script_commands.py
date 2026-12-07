@@ -61,7 +61,9 @@ to command 30 on flag 0x6E. Each case changes one thing and checks what the game
 - 62 writing a saved variable, then a cry, after her 73, with keys pressed in turn: the frames from the last press to
   the cry, and the variable;
 - 105 writing two saved variables after her 73, with the player's record +0x64 and +0x6C changed as it starts;
-- 44 with her message 11, then 53 or 52, then a cry: the window flag and the box's tiles on background 3.
+- 44 with her message 11, then 53 or 52, then a cry: the window flag and the box's tiles on background 3;
+- 188 with its operands changed, then 189, then a cry, after her 73 (and each alone): the frames of each and of the cry,
+  how long the fade's busy word stays set, and the master brightness at the end.
 
 Runs without the JIT (exec hooks need the interpreter), so the house state is loaded into that mode; every case starts
 from the same load. Prints one line a case, exits 1 if any differs. About 15 s. usage: run.sh
@@ -597,6 +599,42 @@ def closed(nds: Nds, command: int) -> tuple[list, int, int, list]:
     return seen, nds.u8(ENVIRONMENT + 8), box_tiles(nds), [e[1] for e in log if e[0] == "cry"]
 
 
+FADE_BUSY = 0x021BF5B4 + 0xC
+
+
+def fade(nds: Nds, patch: bytes) -> tuple[dict, int | None, int]:
+    """`patch` (188 and 189, or one of them, then a cry) after her 73: the frames of 189 and the cry after the first of
+    them, the last frame the fade's busy word (FADE_BUSY) is set, and the main engine's master brightness at the cry."""
+    nds.load(str(HOUSE))
+    keys(nds, TO_HER)
+    frame, seen = [0], {}
+
+    def on73(addr, size):
+        nds.write(nds.u32(nds.register("r0") + 8) + 2, patch)
+
+    hooks = {handler(nds, 73): on73, handler(nds, 188): lambda a, n: seen.setdefault(188, frame[0]),
+             handler(nds, 189): lambda a, n: seen.setdefault(189, frame[0]),
+             CRY: lambda a, n: seen.setdefault("cry", frame[0])}
+    for a, f in hooks.items():
+        nds.hook("exec", a, f)
+    nds.hold("a")
+    busy = None
+    for f in range(400):
+        frame[0] = f
+        if f == 4:
+            nds.hold()
+        nds.run(1)
+        if (188 in seen or 189 in seen) and nds.u16(FADE_BUSY):
+            busy = f
+        if "cry" in seen:
+            break
+    for a in hooks:
+        nds.hook("exec", a, None)
+    start = min(v for k, v in seen.items() if k != "cry")
+    return ({k: v - start for k, v in seen.items()}, busy - start if busy is not None else None,
+            nds.u32(0x0400006C) & 0xFFFF)
+
+
 def sign(message: int, style: int, *requests: int) -> bytes:
     out = words(54) + bytes([message, style]) + words(0, 0x800C)
     for r in requests:
@@ -933,6 +971,18 @@ def main() -> int:
     check("53 closes the window and leaves its picture", drop[1] == 0 and close[1] == 0 and drop[0][1][1] == 1
           and drop[0][1][2] > 0 and drop[0][2][2] == drop[0][1][2] and drop[2] == drop[0][1][2] and close[0][2][2] == 0
           and close[2] == 0 and drop[3] == close[3] == [25], got)
+    # 188 (steps, step frames, kind, colour) fades both screens and goes on; the busy word stays set 2 x steps x step
+    # frames frames; 189 lets the script go on 3 frames after that, or 3 frames after 189 when no fade runs. Kind 0 ends at full
+    # black (master brightness 0x8010) or white (0x4010 for 0x7FFF), kind 1 at the picture (0); 0xFFFF keeps the
+    # colour, here black, and 0x001F is black.
+    cases = [(1, 1, 0, 0), (2, 1, 0, 0), (1, 2, 0, 0), (4, 1, 0, 0), (6, 1, 0, 0), (1, 4, 0, 0), (1, 1, 1, 0),
+             (1, 1, 0, 0x7FFF), (1, 1, 0, 0xFFFF), (1, 1, 0, 0x001F)]
+    got = [fade(nds, words(188, *c, 189, 76, 25, 0, 2)) for c in cases]
+    want = [({188: 0, 189: 0, "cry": 2 * a * b + 3}, 2 * a * b, 0 if k else 0x4010 if d == 0x7FFF else 0x8010)
+            for a, b, k, d in cases]
+    alone = [fade(nds, words(188, 1, 1, 0, 0, 76, 25, 0, 2)), fade(nds, words(189, 76, 25, 0, 2))]
+    check("188 fades the screens and 189 waits for the fade", got == want and alone == [({188: 0, "cry": 0}, 0, 0),
+          ({189: 0, "cry": 3}, None, 0)], [list(zip(cases, got)), alone])
     return 1 if failed else 0
 
 

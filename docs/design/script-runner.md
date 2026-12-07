@@ -75,7 +75,7 @@ world stays in Lua until the world it drives is C++.
 
 ## Coverage
 
-The meanings in C++ today: commands 2, 17, 18, 22, 26-32, 35-42, 44, 49, 52, 73, 76, 96, 97, 104, 205, 206, 51, 54, 56, 53, 57, 58, 59, 62, 105, 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 523, 672, 20, 21, 94, 95 and 685. Command 73 asks for a sound: the
+The meanings in C++ today: commands 2, 17, 18, 22, 26-32, 35-42, 44, 49, 52, 73, 76, 96, 97, 104, 205, 206, 51, 54, 56, 53, 57, 58, 59, 62, 105, 188, 189, 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 523, 672, 20, 21, 94, 95 and 685. Command 73 asks for a sound: the
 number goes to `ScriptState::sounds`, saved with the state, for whoever plays sounds to take each frame. Command 44
 sets `ScriptState::message` to message *n* of the context's bank and waits until the message is out; 49 waits for a
 press; 52 closes the box (clears the message) and goes on. 96 sets `held` and waits until no one is mid-step (the
@@ -97,7 +97,8 @@ and 237 put whether `battleResult` is not 2 or 3, and not 1 or 4, into a variabl
 request (4 removes the board and its message); 57 waits (`Until::Board`) while one is posted, and goes on at once
 when none is; 59 waits (`Until::Leave`) and 58 shows a page as 44 does and waits (`Until::Page`), keeping the variable
 in the context's `answer`, until the input's keys or the page being out give the answer, which the runner writes;
-53 clears `windowOpen` and keeps `message`, as the box's picture stays on the screen; 105 writes the
+188 sets `fade` (kind, black or white, steps, step frames), whose `elapsed` the runner counts each step, and goes
+on; 189 waits (`Until::Fade`) until `elapsed` reaches `fadeFrames`, or `fadeTail` steps when no fade runs; 53 clears `windowOpen` and keeps `message`, as the box's picture stays on the screen; 105 writes the
 player's tile from `Input::playerAt`, and fails without one; 62 sets `choice` (the YES/NO menu's cursor) and waits (`Until::Choice`) until A or B answers, the runner moving the
 cursor by up and down meanwhile, then goes on in the next frame; 231 and 232 set three variables to the kinds for the event's trainer, through `Input::trainerKind`; with no trainer data, or past the archive, it fails. 94 reads the person (looked up) and the list at its offset, refuses an action with no measured meaning
 and the special objects 0xF1 and 0xF2, puts the request in `moves` and adds 1 to `moving`; the field takes the
