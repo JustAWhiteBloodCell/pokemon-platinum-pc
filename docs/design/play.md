@@ -68,16 +68,29 @@ By the names in the files:
 | 91 | `pl_girl01c.1` to `.32`: the player as a girl | `likely`, as 90 |
 | 421 | `billboad`: one 32 by 32 unit quad, its node drawn by render command 0x07 (a billboard) | `likely`: render commands `confirmed` by `check_models.py`, the meaning of 0x07 from public documentation of the format |
 
-Frame k of a set is its texture named `NAME.k` in the set's first palette. Looking at member 90's 32 frames drawn on
-member 421 (`pt_model --textures data/mmodel/mmodel.narc:90 --texture-frame K`): frames 1 to 16 walk and 17 to 32 run;
-in each, four frames face up, then down, left and right; of each four, the first and third stand and the second and
-fourth have a foot forward. That order is `likely`, from the pictures; which frame the game shows at which moment of a
-step is a `guess`: here the first half of a walk or run shows a foot forward, the left and right feet on alternate
-tiles, and the second half stands. Turning and bumping show the standing frame.
+Frame k of a set is its texture named `NAME.k` in the set's first palette. In each group of four (up, down, left,
+right; walking 1-16, running 17-32) the first and third frames are the same picture, standing, and the second and
+fourth put one foot or the other forward (`confirmed` for the walk: their texels, and the game shows them so, below).
 
-The quad faces the camera, standing on the player's feet and leaning back along the camera's up, as a billboard does.
-In a doorway it goes into the building's front and is hidden: where the game draws a character relative to its tile is
-not known ([O31](../open-items.md)).
+**Which frame, when** (`tools/harness/character_frames.py`, from `grass-jit.dst`: every frame of a walk drawn, the
+player's 32 frames decoded and matched texel by texel against the picture). The picture trails the game's state by 4
+frames: the facing word and the first move of the position show that much later (`confirmed` by both). Counted from
+the first frame of a step, the one before the position first moves:
+
+- A walk of 16 frames stands for frames 0-6 and puts a foot forward for 7-14, then stands on 15 (`confirmed`: three
+  tiles down and three left, no frame classed against it).
+- The foot: the group's fourth frame leaving a tile whose x + z is odd, its second leaving an even one (`likely`: the
+  three tiles of each walk agree, but both walks start on one tile, so a foot that alternates by step would agree too).
+- A turn shows the second frame of the new facing for two frames once the facing has changed (`likely`, one turn
+  seen). Runs and bumps in proportion to their length are a `guess`.
+
+**Where.** The billboard faces the camera at 1:1 (a 32 unit quad is 32 pixels; the game's is one row taller,
+about 3%). Standing on open ground on Route 201 the game shows the player's sprite 5 pixels lower than a quad on the
+feet would be, with the scenery in the same place (to a pixel); standing in Twinleaf's friend's doorway, the game shows
+the whole sprite in front of the door, at the same place on the screen. The engine moves the quad 6 units south of the
+feet and 16 units toward the camera along its line of sight: that gives the game's place on both screens, a sprite one
+row taller, and the doorway in front (`likely`: two places, one camera). How the game splits it between depth and
+place is a `guess` ([O31](../open-items.md)).
 
 ## People
 

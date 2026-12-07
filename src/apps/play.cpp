@@ -103,9 +103,13 @@ std::size_t characterFrame(const sim::FieldState &state, std::size_t frames) {
 	const bool running = state.motion == sim::Motion::Run && frames >= 32;
 	std::size_t within = 0;  // standing
 	const bool moving = state.motion == sim::Motion::Walk || state.motion == sim::Motion::Run || state.motion == sim::Motion::Bump;
-	if (moving && state.length > 0 && state.frame * 2 < state.length) {
-		// The first half of a step shows a foot forward, the left and right feet on alternate tiles.
+	if (moving && state.length > 0 && state.frame * 16 >= state.length * 7 && state.frame + 1 < state.length) {
+		// A walk stands for its first 7 frames of 16 and puts a foot forward for the next 8, the fourth frame of the
+		// group leaving a tile whose x + z is odd and the second leaving an even one (play.md; runs and bumps in
+		// proportion, a guess).
 		within = ((state.x + state.z) & 1) == 0 ? 1 : 3;
+	} else if (state.motion == sim::Motion::Turn && state.frame >= 1 && state.frame <= 2) {
+		within = 1;  // a turn shows a foot forward for two frames once the facing has changed
 	}
 	return (running ? 16 : 0) + group * 4 + within;
 }
@@ -567,6 +571,8 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 	const auto &o = camera_.offset;
 	const float length = std::hypot(o[1], o[2]);
 	const std::array<float, 3> up{0, o[2] / length, -o[1] / length};
+	const float distance = std::hypot(o[0], o[1], o[2]);
+	const std::array<float, 3> toward{o[0] / distance, o[1] / distance, o[2] / distance};
 	const auto draw = [&](std::uint16_t look, const auto &s) {
 		const auto found = characters_.find(look);
 		if (found == characters_.end() || found->second.empty()) {
@@ -574,7 +580,13 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 		}
 		const std::vector<Frame> &frames = found->second;
 		const Frame &frame = frames[std::min(characterFrame(s, frames.size()), frames.size() - 1)];
-		const auto feet = focusOf(s);
+		auto feet = focusOf(s);
+		if (frame.billboard) {
+			feet[2] += kBillboardForward;
+			for (std::size_t i = 0; i < 3; ++i) {
+				feet[i] += toward[i] * kBillboardNearer;
+			}
+		}
 		const auto base = static_cast<std::uint32_t>(vertices_.size());
 		const auto first = static_cast<std::uint32_t>(indices_.size());
 		for (render::Vertex v : frame.vertices) {

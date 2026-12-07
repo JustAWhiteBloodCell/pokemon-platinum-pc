@@ -30,13 +30,18 @@ void frames() {
 	PT_CHECK(apps::characterFrame(at(Facing::Down, Motion::Stand, 0, 0)) == 4);
 	PT_CHECK(apps::characterFrame(at(Facing::Left, Motion::Stand, 0, 0)) == 8);
 	PT_CHECK(apps::characterFrame(at(Facing::Right, Motion::Stand, 0, 0)) == 12);
-	// A foot forward in the first half of a step, the other foot on the next tile; standing in the second half.
-	PT_CHECK(apps::characterFrame(at(Facing::Down, Motion::Walk, 3, 16)) == 5);
-	PT_CHECK(apps::characterFrame(at(Facing::Down, Motion::Walk, 3, 16, 1)) == 7);
-	PT_CHECK(apps::characterFrame(at(Facing::Down, Motion::Walk, 8, 16)) == 4);
+	// A walk of 16 frames stands for 7, then a foot forward for 8: from an odd tile (x + z) the group's fourth frame,
+	// from an even one its second; it stands again on the last frame.
+	PT_CHECK(apps::characterFrame(at(Facing::Down, Motion::Walk, 3, 16)) == 4);
+	PT_CHECK(apps::characterFrame(at(Facing::Down, Motion::Walk, 6, 16, 1)) == 4);
+	PT_CHECK(apps::characterFrame(at(Facing::Down, Motion::Walk, 7, 16, 1)) == 7);
+	PT_CHECK(apps::characterFrame(at(Facing::Down, Motion::Walk, 14, 16)) == 5);
+	PT_CHECK(apps::characterFrame(at(Facing::Down, Motion::Walk, 15, 16)) == 4);
+	PT_CHECK(apps::characterFrame(at(Facing::Left, Motion::Turn, 1, 6)) == 9);
+	PT_CHECK(apps::characterFrame(at(Facing::Left, Motion::Turn, 3, 6)) == 8);
 	// Running has its own frames, 16 on.
-	PT_CHECK(apps::characterFrame(at(Facing::Right, Motion::Run, 0, 8)) == 29);
-	PT_CHECK(apps::characterFrame(at(Facing::Right, Motion::Run, 4, 8)) == 28);
+	PT_CHECK(apps::characterFrame(at(Facing::Right, Motion::Run, 4, 8)) == 29);
+	PT_CHECK(apps::characterFrame(at(Facing::Right, Motion::Run, 0, 8)) == 28);
 	PT_CHECK(apps::characterFrame(at(Facing::Up, Motion::Turn, 0, 8)) == 0);
 }
 
@@ -45,7 +50,7 @@ void smallSets() {
 	using sim::Motion;
 	PT_CHECK(apps::characterFrame(at(Facing::Left, Motion::Walk, 0, 16), 1) == 0);  // one frame: always it
 	PT_CHECK(apps::characterFrame(at(Facing::Left, Motion::Walk, 0, 16), 4) == 2);  // one a facing
-	PT_CHECK(apps::characterFrame(at(Facing::Right, Motion::Run, 0, 8), 16) == 13);  // no running frames: walking ones
+	PT_CHECK(apps::characterFrame(at(Facing::Right, Motion::Run, 4, 8), 16) == 13);  // no running frames: walking ones
 }
 
 // The look table, as overlay bytes made here: pairs {look, member}, ending with look 0xFFFF.
