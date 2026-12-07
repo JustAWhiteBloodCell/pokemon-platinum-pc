@@ -72,6 +72,11 @@ void music2(const fs::Tree &tree, std::uint16_t first, std::uint16_t second) {
 	silent.volume = 0;
 	PT_CHECK(f && f->hear(silent) && f->render(faded) && std::ranges::all_of(faded, [](std::int16_t v) { return v == 0; }));
 	PT_CHECK(f->hear({first, 0, std::nullopt, {}}) && f->render(back) && fresh->render(along) && back == along);
+	// A restart (82) plays the music from its beginning again.
+	apps::AudioCue again{first, 0, std::nullopt, {}};
+	again.restart = true;
+	std::vector<std::int16_t> restarted(second1);
+	PT_CHECK(f->hear(again) && f->music() == first && f->render(restarted) && restarted == start);
 }
 
 void playersRom() {

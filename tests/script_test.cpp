@@ -23,7 +23,7 @@ namespace cmd = formats::command;
 constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 18, setFlag = 30, clearFlag = 31, testFlag = 32,
 						setFlagAt = 35, testFlagAt = 37, add = 38, subtract = 39, setNumber = 40, copy = 41,
 						setValue = 42, showMessage = 44, waitPress = 49, waitKey = 48, closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, waitFade = 189, countDown = 3,
-						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, removePerson = 101, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, setTemplateFacing = 393, randomBelow = 439, showMessageBy = 45, anyVirus = 281, clearFlag961 = 354, moveWarp = 394, playOnPlayer7 = 87, fadeMusic = 84, unfadeMusic = 85, resetSpecialSlot = 754, recordUsed = 302, checkHeaps = 787, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, setFlagNamed = 34, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, hatchedCount = 410,
+						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, removePerson = 101, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, setTemplateFacing = 393, randomBelow = 439, showMessageBy = 45, anyVirus = 281, clearFlag961 = 354, moveWarp = 394, playOnPlayer7 = 87, fadeMusic = 84, unfadeMusic = 85, resetSpecialSlot = 754, recordUsed = 302, checkHeaps = 787, restartMusic = 82, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, setFlagNamed = 34, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, hatchedCount = 410,
 						zoneNumber = 513, healMachine = 571, playCry = 76, holdPeople = 96, releasePeople = 97, facePlayer = 104,
 						bufferPlayerName = 205, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, getGender = 333, getStartedIndex = 228,
 						callScript = 20, endCalled = 21, getMovement = 685,
@@ -2228,6 +2228,28 @@ void soundWaits() {
 		PT_CHECK(script::volumeNow(script::VolumeFade{}) == 127);
 		half.musicVolume.left = 31;
 		PT_CHECK(!script::load(script::save(half)));
+		// 82 starts the music again at full volume and goes on at once, a running countdown kept
+		// (tools/harness/script_restart.py).
+		Builder b(1);
+		b.entry(0);
+		b.op(stopMusic).u16(0).op(fadeMusic).u16(0).u16(4).op(restartMusic).op(cmd::end);
+		const Blob f = b.done();
+		script::ScriptState s;
+		s.musicStarts = 255;
+		PT_CHECK(script::start(s, one(f), {0, 0, 0}) && script::step(s, commands, one(f), {}) && s.contexts.size() == 1);
+		while (!s.contexts.empty()) {
+			PT_CHECK(script::step(s, commands, one(f), {}));
+		}
+		PT_CHECK(!s.musicStopped && s.musicStarts == 0 && script::volumeNow(s.musicVolume) == 127);
+		PT_CHECK(script::load(script::save(s)) == s);
+		script::ScriptState fading;
+		fading.musicVolume = {127, 0, 30, 15};
+		Builder c(1);
+		c.entry(0);
+		c.op(restartMusic).op(cmd::end);
+		const Blob g = c.done();
+		PT_CHECK(script::start(fading, one(g), {0, 0, 0}) && script::step(fading, commands, one(g), {}));
+		PT_CHECK(fading.musicVolume.left == 14 && script::volumeNow(fading.musicVolume) == 127);
 	}
 	// Jingle 4 lasts 365 + 2 updates: player 2 is quiet at step 115, the script on at 147; with no 78, at 3.
 	const auto jingle = [](Builder &b) { b.op(playJingle).u16(4).op(waitJingle); };

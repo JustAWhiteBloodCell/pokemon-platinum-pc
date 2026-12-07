@@ -27,6 +27,7 @@ struct AudioCue {
 	bool paused = false;                  // a jingle holds the field's music (78 until 79)
 	bool stopped = false;                 // a script stopped the field's music (81); a later `music` starts it anew
 	std::uint8_t volume = script::fullVolume;  // the field music's volume from the scripts (84 and 85), 0-127
+	bool restart = false;  // a script starts the field's music again from its beginning (82)
 	bool operator==(const AudioCue &) const = default;
 };
 
@@ -55,6 +56,7 @@ private:
 	std::vector<std::array<std::uint16_t, 2>> zones_;
 	const sim::battle::Data *data_;
 	std::optional<std::uint16_t> zone_;
+	std::optional<std::uint8_t> starts_;  // the scripts' `musicStarts` at the last cue
 	std::int32_t x_ = 0, z_ = 0;
 	sim::Motion motion_ = sim::Motion::Stand;
 };

@@ -376,6 +376,8 @@ struct ScriptState {
 	bool musicPaused = false;
 	// The field music is stopped by 81, for whoever plays music, until the player is in another zone.
 	bool musicStopped = false;
+	// Counted up by 82, wrapping: a change starts the field music again from its beginning, for whoever plays music.
+	std::uint8_t musicStarts = 0;
 	// Set by 84 and 85, for whoever plays the music.
 	VolumeFade musicVolume;
 	// This step is a sound tick, which lowers `musicVolume.left`; ticks come on every other step.

@@ -103,6 +103,8 @@ AudioCue AudioCues::next(const Game &game, bool stepped, std::span<const std::ui
 	AudioCue cue;
 	const sim::FieldState &s = game.state();
 	cue.stopped = game.scripts().musicStopped;
+	cue.restart = starts_ && *starts_ != game.scripts().musicStarts;
+	starts_ = game.scripts().musicStarts;
 	if (s.zone < zones_.size() && !cue.stopped) {
 		cue.music = zones_[s.zone][0];
 		if (zone_ && *zone_ < zones_.size() && zones_[*zone_][0] != *cue.music) {
@@ -159,7 +161,7 @@ Result<std::unique_ptr<GameAudio::Voice>> GameAudio::voice(std::uint16_t sequenc
 Result<void> GameAudio::hear(const AudioCue &cue) {
 	paused_ = cue.paused;
 	volume_ = cue.volume;
-	if (cue.stopped) {
+	if (cue.stopped || cue.restart) {
 		field_.reset();
 		music_.reset();
 		fadeTotal_ = fadeLeft_ = 0;
