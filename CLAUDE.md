@@ -2,7 +2,7 @@
 
 A native C++ engine that runs Pokémon Platinum on a PC from the player's own ROM, with Vulkan or OpenGL, one screen
 and PC controls. Design: [docs/architecture.md](docs/architecture.md). PC changes: [docs/design/pc.md](docs/design/pc.md).
-RE workflow: [docs/re/README.md](docs/re/README.md). Harness: [docs/harness.md](docs/harness.md).
+RE workflow: [docs/re/README.md](docs/re/README.md). Harness: [docs/harness.md](docs/harness.md). Terms: [docs/glossary.md](docs/glossary.md).
 
 ## Hard rules
 
