@@ -439,17 +439,26 @@ rom::Result<MessageBuffers> Game::buffersOf(const script::ScriptState &scripts) 
 	MessageBuffers out;
 	for (std::size_t n = 0; n < scripts.buffers.size(); ++n) {
 		const script::Text kind = scripts.buffers[n];
-		if (kind == script::Text::ItemName || kind == script::Text::ItemWithArticle || kind == script::Text::PocketName) {
+		if (kind == script::Text::ItemName || kind == script::Text::ItemWithArticle || kind == script::Text::PocketName ||
+			kind == script::Text::MachineMove) {
 			// The entry's letters and signs; its colour commands are not drawn (O35).
 			const std::uint16_t number = kind == script::Text::ItemName		   ? script::itemNameBank
 										 : kind == script::Text::ItemWithArticle ? script::itemWithArticleBank
-																				 : script::pocketNameBank;
+										 : kind == script::Text::PocketName	   ? script::pocketNameBank
+																				 : script::moveNameBank;
 			auto bytes = banks_(number);
 			auto bank = bytes ? formats::readBank(*bytes, glyphs_) : std::unexpected(Error{bytes.error().message});
 			if (!bank) {
 				return std::unexpected(Error{"item names: " + bank.error().message});
 			}
-			const std::uint16_t item = scripts.bufferValues[n];
+			std::uint16_t item = scripts.bufferValues[n];
+			if (kind == script::Text::MachineMove) {
+				// Not a TM or HM: move 0 (game-scripts.md, Command 211).
+				const std::size_t k = item - std::size_t{formats::item::firstMachine};
+				item = item >= formats::item::firstMachine && k < wildWorld_->machineMoves.size()
+						   ? wildWorld_->machineMoves[k]
+						   : 0;
+			}
 			if (item >= bank->size()) {
 				return std::unexpected(Error{std::format("item names: no entry {} in bank {}", item, number)});
 			}
@@ -459,9 +468,6 @@ rom::Result<MessageBuffers> Game::buffersOf(const script::ScriptState &scripts) 
 				}
 			}
 			continue;
-		}
-		if (kind == script::Text::MachineMove) {
-			return std::unexpected(Error{"the moves TMs and HMs teach are not read yet (O57)"});
 		}
 		const auto *name = kind == script::Text::PlayerName  ? &playerName_
 						   : kind == script::Text::RivalName ? &rivalName_

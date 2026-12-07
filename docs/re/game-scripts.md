@@ -442,7 +442,7 @@ draws the sign and the letters, not the colour (O35).
 It puts into buffer n the name of the move a TM or HM teaches, entry `move` of message bank 647 (the moves' names). The
 move is the item's halfword in the ARM9's table at 0x020F0BFC, one for each item from 328 (TM01) to 427 (HM08): TM01
 gives 264, TM02 337, item 420 15, item 427 431; another item (17) gives 0; with the table's first halfword set to 1, TM01
-gives 1. It goes on in the same frame. The engine does not read the table yet (O57).
+gives 1. It goes on in the same frame. Play takes the move from that table (`sim::wild::World::machineMoves`).
 
 **Command 679** (`confirmed` by `tools/harness/script_bag.py`, as for 127): an item (a value; a variable works in its
 place) and a variable. The variable gets 1 for items 298-313 and 0 for others (297 and 314 give 0), written even when

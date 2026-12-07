@@ -415,6 +415,9 @@ void talking(const rom::Image &image, apps::PlayOptions options) {
 		named.scripts.bufferValues[4] = 17;
 		named.scripts.buffers[5] = script::Text::PocketName;
 		named.scripts.bufferValues[5] = 3;
+		// 211's: TM01's move, 264 (game-scripts.md, Command 211), from bank 647.
+		named.scripts.buffers[6] = script::Text::MachineMove;
+		named.scripts.bufferValues[6] = 328;
 		const fs::Tree tree(image);
 		auto banks = tree.archive("msgdata/pl_msg.narc");
 		auto fonts = tree.archive("graphic/pl_font.narc");
@@ -432,8 +435,8 @@ void talking(const rom::Image &image, apps::PlayOptions options) {
 			}
 			return out;
 		};
-		const auto name = letters(392), withArticle = letters(393), pocket = letters(396, 3);
-		PT_CHECK(!pocket.empty() && !name.empty() && withArticle.size() > name.size() &&
+		const auto name = letters(392), withArticle = letters(393), pocket = letters(396, 3), move = letters(647, 264);
+		PT_CHECK(!move.empty() && !pocket.empty() && !name.empty() && withArticle.size() > name.size() &&
 				 std::equal(name.rbegin(), name.rend(), withArticle.rbegin()));
 		named.playerName = apps::PlayOptions::filledName();
 		named.playerName[0] = 0x12C;
@@ -449,6 +452,7 @@ void talking(const rom::Image &image, apps::PlayOptions options) {
 			expected[3] = name;
 			expected[4] = withArticle;
 			expected[5] = pocket;
+			expected[6] = move;
 			return g.box().shown && g.box().buffers == expected;
 		};
 		PT_CHECK(game && has(**game));
