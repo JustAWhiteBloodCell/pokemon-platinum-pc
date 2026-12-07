@@ -79,4 +79,19 @@ struct MainMenu {
 
 [[nodiscard]] render::Picture mainMenuPicture(const MainMenuArt &art, const MainMenu &menu);
 
+// From the title to the game: the title until A, then the main menu, or with no save straight to NEW GAME
+// (title-screen.md, Flow). B in the menu goes back to the title.
+struct TitleFlow {
+	bool inMenu = false;
+	std::uint32_t titleFrame = 0;  // frames since the title appeared
+	MainMenu menu;                 // its save says whether there is one
+	std::uint32_t frames = 0;      // frames since the flow began, which the new game's seeds take
+	bool operator==(const TitleFlow &) const = default;
+};
+
+// One frame with the keys pressed this frame: Continue or NewGame when the flow ends, else None.
+[[nodiscard]] MainMenuChoice stepTitleFlow(TitleFlow &flow, input::Actions pressed);
+
+[[nodiscard]] render::Picture titleFlowPicture(const TitleArt &title, const MainMenuArt &menu, const TitleFlow &flow);
+
 }  // namespace pt::apps

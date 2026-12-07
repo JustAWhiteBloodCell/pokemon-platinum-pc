@@ -308,4 +308,32 @@ render::Picture mainMenuPicture(const MainMenuArt &art, const MainMenu &menu) {
 	return out;
 }
 
+MainMenuChoice stepTitleFlow(TitleFlow &flow, input::Actions pressed) {
+	++flow.frames;
+	if (!flow.inMenu) {
+		++flow.titleFrame;
+		if (!pressed.test(static_cast<std::size_t>(input::Action::Confirm))) {
+			return MainMenuChoice::None;
+		}
+		if (!flow.menu.save) {
+			return MainMenuChoice::NewGame;
+		}
+		flow.inMenu = true;
+		flow.menu.cursor = 0;
+		flow.menu.frame = 0;
+		return MainMenuChoice::None;
+	}
+	const MainMenuChoice choice = stepMainMenu(flow.menu, pressed);
+	if (choice == MainMenuChoice::Back) {
+		flow.inMenu = false;
+		flow.titleFrame = 0;
+		return MainMenuChoice::None;
+	}
+	return choice;
+}
+
+render::Picture titleFlowPicture(const TitleArt &title, const MainMenuArt &menu, const TitleFlow &flow) {
+	return flow.inMenu ? mainMenuPicture(menu, flow.menu) : titlePicture(title, flow.titleFrame);
+}
+
 }  // namespace pt::apps

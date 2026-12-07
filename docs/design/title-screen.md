@@ -58,6 +58,16 @@ after Down, with the cursor on NEW GAME. For a boy's save (0:00, 0 badges) and a
 
 Up and Down move the cursor and stop at the ends. A chooses, and B goes back to the title.
 
+## Flow
+
+`pt_play` opens on the title (`apps::TitleFlow`). Confirm (A) on the title opens the main menu, its cursor on the first
+row; with no save file it starts NEW GAME at once and the menu is never drawn, as the explainer reports of the game
+(`likely`, not run in the harness). B in the menu goes back to the title, whose PRESS START count starts again. A on
+CONTINUE starts from the save; A on NEW GAME builds a new game's save ([new-game.md](../re/new-game.md)) with the
+game clock's date and hour (`PlayOptions::date`, `hour`; minute and second 0) and, for every frame counter, the frames
+the title and menu ran. The title's frames do not count as play time. The flow is tested by `title_screen_test`; the
+window was run with OpenGL, but no key was pressed in it.
+
 ## Not done
 
 - The bottom screen: the 3D model with its animations, and the GAME FREAK line (O81).
@@ -67,3 +77,5 @@ Up and Down move the cursor and stop at the ends. A chooses, and B goes back to 
 - The menu's other rows: the game shows NINTENDO WFC SETTINGS and Wii MESSAGE SETTINGS after NEW GAME, and other rows
   when their conditions hold; the POKéDEX line of CONTINUE; the fade in and out; the sounds; and whether Up and Down
   stop or wrap (O81).
+- In play: the fades between the title, the menu and the field; the wait of at least ten frames and the cry before
+  the title moves on; the intro between NEW GAME and the bedroom (O82).

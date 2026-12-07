@@ -2,14 +2,19 @@
 // step is the Lua rules of scripts/field/, reloaded when a file changes; the zone is drawn around the player through
 // the field camera, which follows them; warps change zones.
 //
-// usage: pt_play [--rom ROM] [--save FILE [--new-game NAME[,girl]]] [--zone N] [--at X,Z] [--look N] [--rules FOLDER] [--api vulkan|opengl] [--mode accurate|enhanced]
+// usage: pt_play [--rom ROM] [--save FILE] [--new-game] [--name NAME] [--rival NAME] [--girl] [--zone N] [--at X,Z] [--look N] [--rules FOLDER] [--api vulkan|opengl] [--mode accurate|enhanced]
 //                [--speed N] [--steps N] [--tour] [--picture OUT.ppm [--talk] [--facing up|down|left|right] [--message B,M,P [--buffer N=C,C...]]] [--bench SECONDS [--frame N] [--scale N] [--pace N] [--load-now]]
 //                [--software] [--hp-drain game|fast] [--hp-drain-ms N] [--mute]
 //   --rom       the player's ROM; PT_ROM by default
-//   --save      a battery save (the chip's bytes, or DeSmuME's .dsv): start where it does, with its flags and
-//               variables, which place the zones' people; --zone and --at then do not apply
-//   --new-game  writes a new game's save (docs/re/new-game.md) to --save's FILE, which must not exist, and starts it
-//               in the bedroom; NAME is the player's, capitals A-Z, the boy's unless ",girl" follows
+//   The window opens on the title, then the main menu: CONTINUE starts from --save's file, NEW GAME starts a new
+//   game (docs/design/title-screen.md, Flow). --zone, --at, --tour and --new-game skip the title.
+//   --save      a battery save (the chip's bytes, or DeSmuME's .dsv): CONTINUE starts where it does, with its flags
+//               and variables, which place the zones' people; --zone and --at then do not apply. SAVE writes here,
+//               and the file need not exist for a new game
+//   --new-game  starts a new game (docs/re/new-game.md) in the bedroom, without the title
+//   --name      a new game's player's name, capitals A-Z: the intro that asks for it is not drawn (O82)
+//   --rival     a new game's rival's name, capitals A-Z; none by default
+//   --girl      a new game's player is the girl
 //   --zone      where to start, a zone of the zone table; 3 by default
 //   --at        the tile to start on, from the zone's grid's top-left; the zone's first warp by default
 //   --rules     the field's rules; scripts/field by default
@@ -37,6 +42,9 @@
 // While a battle is on, its screen takes the place of the field (docs/design/battle-view.md, Playing): the moves of
 // the walk move the menu's cursor, Confirm chooses and Cancel goes back.
 #include <algorithm>
+#include <bit>
+#include <deque>
+#include <span>
 #include <chrono>
 #include <thread>
 #include <cstdio>
@@ -57,6 +65,7 @@
 #include "apps/game_audio.h"
 #include "apps/play.h"
 #include "apps/shop_screen.h"
+#include "apps/title_screen.h"
 #include "input/controls.h"
 #include "input/field_input.h"
 #include "platform/pacing.h"
@@ -119,6 +128,132 @@ rom::Result<void> writeAtomically(const std::filesystem::path &path, std::span<c
 	return {};
 }
 
+// A new game's save file, from the game's clock and the frames the title ran (new-game.md, Inputs), with the player
+// on the start location's tile as the first save writes it.
+rom::Result<std::vector<std::uint8_t>> newGameChip(const fs::Tree &tree, std::span<const std::uint16_t> name,
+												   std::span<const std::uint16_t> rival, bool girl,
+												   const apps::PlayOptions &options, std::uint32_t frames) {
+	namespace ng = sim::new_game;
+	auto tables = ng::readRomTables(tree);
+	if (!tables) {
+		return std::unexpected(tables.error());
+	}
+	ng::NewGame g;
+	g.name.fill(0xFFFF);
+	std::ranges::copy(name, g.name.begin());
+	g.rivalName.fill(0xFFFF);
+	std::ranges::copy(rival, g.rivalName.begin());
+	g.gender = girl ? 1 : 0;
+	ng::Clock clock{options.date[0], options.date[1], options.date[2], 0, options.hour, 0, 0};
+	const auto days = ng::dayCount(clock);
+	if (!days) {
+		return std::unexpected(rom::Error{"the game clock's date is not one the game takes"});
+	}
+	clock.weekday = static_cast<std::uint8_t>((6 + *days) % 7);  // 2000-01-01 was a Saturday
+	g.start = g.afterIntro = clock;
+	g.startFrames = g.section12Frames = g.afterIntroFrames = frames;
+	auto blocks = ng::newGameBlocks(*tables, g);
+	if (!blocks) {
+		return std::unexpected(blocks.error());
+	}
+	const std::vector<std::uint8_t> chip = ng::firstSaveChip(*blocks);
+	auto save = formats::readSave(chip);
+	if (!save) {
+		return std::unexpected(save.error());
+	}
+	const auto word = [&](std::size_t at) {
+		return static_cast<std::uint16_t>(tables->start[at] | tables->start[at + 1] << 8);
+	};
+	save->x = word(8);
+	save->y = word(12);
+	return formats::writeSave(chip, *save);
+}
+
+struct TitleChoice {
+	apps::MainMenuChoice choice;
+	std::uint32_t frames;  // that the title and menu ran
+};
+
+// The title and the main menu in the window until CONTINUE or NEW GAME; none when the player quits.
+rom::Result<std::optional<TitleChoice>> runTitle(platform::Window &window, input::Controls &controls, const fs::Tree &tree,
+												 const std::optional<formats::Save> &save, const render::Settings &settings) {
+	auto title = apps::readTitleArt(tree);
+	auto menu = apps::readMainMenuArt(tree);
+	if (!title || !menu) {
+		return std::unexpected(!title ? title.error() : menu.error());
+	}
+	auto renderer = render::Renderer::create(window.device(), settings);
+	if (!renderer) {
+		return std::unexpected(rom::Error{renderer.error().message});
+	}
+	apps::TitleFlow flow;
+	if (save) {
+		apps::ContinueInfo info{{}, save->gender == 1, save->playHours, save->playMinutes,
+								static_cast<std::uint8_t>(std::popcount(save->badges))};
+		for (const std::uint16_t code : save->name) {
+			if (code == 0xFFFF) {
+				break;
+			}
+			info.player.push_back(code);
+		}
+		flow.menu.save = std::move(info);
+	}
+	const std::array<render::Vertex, 4> vertices{{{{-1, -1, 0.5f}, {255, 255, 255, 255}, {0, 0}},
+												  {{1, -1, 0.5f}, {255, 255, 255, 255}, {1, 0}},
+												  {{1, 1, 0.5f}, {255, 255, 255, 255}, {1, 1}},
+												  {{-1, 1, 0.5f}, {255, 255, 255, 255}, {0, 1}}}};
+	const std::array<std::uint32_t, 6> indices{0, 1, 2, 0, 2, 3};
+	// The picture drawn now and the two before it, which the device may still be reading.
+	std::deque<render::Texture> textures;
+	render::Picture shown;
+	platform::Pacer pacer(platform::Window::now());
+	for (;;) {
+		for (const platform::Event &event : window.events()) {
+			if (event.kind == platform::Event::Kind::Quit) {
+				return std::nullopt;
+			}
+			if (event.kind == platform::Event::Kind::FocusLost) {
+				controls.releaseAll();
+			} else if (const auto change = platform::change(event)) {
+				controls.apply(*change);
+			}
+		}
+		input::Actions pressed = controls.takePressed();
+		if (input::has(pressed, input::Action::Quit)) {
+			return std::nullopt;
+		}
+		for (std::uint64_t due = pacer.due(platform::Window::now()); due > 0; --due) {
+			const apps::MainMenuChoice choice = apps::stepTitleFlow(flow, std::exchange(pressed, {}));
+			if (choice == apps::MainMenuChoice::Continue || choice == apps::MainMenuChoice::NewGame) {
+				return TitleChoice{choice, flow.frames};
+			}
+		}
+		render::Picture picture = apps::titleFlowPicture(*title, *menu, flow);
+		if (textures.empty() || picture.rgba != shown.rgba) {
+			auto texture = renderer->makeTexture(picture, {render::Filter::Nearest, true});
+			if (!texture) {
+				return std::unexpected(rom::Error{texture.error().message});
+			}
+			textures.push_back(std::move(*texture));
+			shown = std::move(picture);
+		}
+		const std::array<render::Batch, 1> batches{{{0, 6, {&textures.back(), render::Blend::None}}}};
+		render::Scene scene{vertices, indices, {batches}, {}};
+		if (auto drawn = renderer->draw(scene); !drawn) {
+			return std::unexpected(rom::Error{drawn.error().message});
+		}
+		if (auto presented = window.present(*renderer); !presented) {
+			return std::unexpected(rom::Error{presented.error().message});
+		}
+		if (auto ended = renderer->endPicture(); !ended) {
+			return std::unexpected(rom::Error{ended.error().message});
+		}
+		while (textures.size() > 3) {
+			textures.pop_front();
+		}
+	}
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -128,7 +263,8 @@ int main(int argc, char **argv) {
 	options.zone = 3;
 	std::string romPath = std::getenv("PT_ROM") != nullptr ? std::getenv("PT_ROM") : "";
 	std::string picture, savePath;
-	std::optional<sim::new_game::Player> newGame;
+	std::vector<std::uint16_t> newName, newRival;
+	bool newGame = false, girl = false, placed = false;
 	std::optional<std::array<std::uint16_t, 3>> messageAsked;  // bank, message, page
 	apps::MessageBuffers buffers;
 	bool software = false, touring = false, loadNow = false, talk = false, mute = false;
@@ -149,6 +285,15 @@ int main(int argc, char **argv) {
 		}
 		if (arg == "--tour") {
 			touring = true;
+			placed = true;
+			continue;
+		}
+		if (arg == "--new-game") {
+			newGame = true;
+			continue;
+		}
+		if (arg == "--girl") {
+			girl = true;
 			continue;
 		}
 		if (arg == "--mute") {
@@ -167,20 +312,20 @@ int main(int argc, char **argv) {
 			romPath = value;
 		} else if (arg == "--save") {
 			savePath = value;
-		} else if (arg == "--new-game") {
-			const std::size_t comma = value.find(',');
-			const std::string name = value.substr(0, comma);
-			newGame.emplace();
-			newGame->girl = comma != std::string::npos && value.substr(comma + 1) == "girl";
-			for (const char c : name) {
-				if (c < 'A' || c > 'Z') {
-					return fail("--new-game: the name takes capitals A-Z");
+		} else if (arg == "--name" || arg == "--rival") {
+			auto &codes = arg == "--name" ? newName : newRival;
+			codes.clear();
+			for (const char c : value) {
+				if (c < 'A' || c > 'Z' || codes.size() == 7) {
+					return fail(std::string(arg) + " takes 1 to 7 capitals A-Z");
 				}
-				newGame->name.push_back(static_cast<std::uint16_t>(0x12B + (c - 'A')));  // text.md, Characters
+				codes.push_back(static_cast<std::uint16_t>(0x12B + (c - 'A')));  // text.md, Characters
 			}
 		} else if (arg == "--zone") {
+			placed = true;
 			options.zone = static_cast<std::uint16_t>(std::strtoul(value.c_str(), nullptr, 10));
 		} else if (arg == "--at") {
+			placed = true;
 			const auto comma = value.find(',');
 			if (comma == std::string::npos) {
 				return fail("--at takes X,Z");
@@ -292,33 +437,76 @@ int main(int argc, char **argv) {
 		}
 		return writePpm(picture, box) ? 0 : fail("cannot write " + picture);
 	}
-	if (newGame) {
-		if (savePath.empty() || std::filesystem::exists(savePath)) {
-			return fail("--new-game writes to --save FILE, a file that does not exist yet");
-		}
-		auto tables = sim::new_game::readRomTables(tree);
-		auto chip = tables ? sim::new_game::newGameFile(*tables, {}, *newGame) : std::unexpected(tables.error());
-		if (!chip) {
-			return fail("new game: " + chip.error().message);
-		}
-		if (auto written = writeAtomically(savePath, *chip); !written) {
-			return fail(written.error().message);
-		}
-	}
-	if (!savePath.empty()) {
+	std::optional<formats::Save> save;
+	std::vector<std::uint8_t> saveBytes;
+	if (!savePath.empty() && std::filesystem::exists(savePath)) {
 		std::ifstream file(savePath, std::ios::binary);
-		const std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+		saveBytes.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
 		if (!file && !file.eof()) {
 			return fail("cannot read " + savePath);
 		}
-		auto save = formats::readSave(bytes);
-		if (!save) {
-			return fail(savePath + ": " + save.error().message);
+		auto read = formats::readSave(saveBytes);
+		if (!read) {
+			return fail(savePath + ": " + read.error().message);
 		}
+		save = std::move(*read);
+	} else if (!savePath.empty() && placed) {
+		return fail("cannot read " + savePath + ": there is no such file");
+	}
+
+	// The window and the controls come before the game, which the title decides.
+	const bool windowed = picture.empty() && benchSeconds <= 0;
+	const bool titled = windowed && !placed && !newGame;
+	if ((newGame || (titled && !save)) && newName.empty()) {
+		return fail("a new game needs --name NAME: the intro, where the game asks for it, is not drawn (O82)");
+	}
+	std::unique_ptr<platform::Window> window;
+	std::optional<input::Controls> controls;
+	if (windowed) {
+		input::Bindings bindings = input::Bindings::defaults();
+		if (const auto config = user::configDirectory(user::processEnvironment())) {
+			if (auto loaded = input::loadBindings(input::bindingsPath(*config))) {
+				bindings = std::move(*loaded);
+			} else {
+				std::fprintf(stderr, "pt_play: default controls used: %s\n", loaded.error().message.c_str());
+			}
+		}
+		controls.emplace(std::move(bindings));
+		auto made = platform::Window::create("pokemon-platinum-pc", {1024, 768}, api);
+		if (!made) {
+			return fail(made.error().message);
+		}
+		window = std::move(*made);
+	}
+	std::uint32_t titleFrames = 0;
+	if (titled) {
+		auto chosen = runTitle(*window, *controls, tree, save, settings);
+		if (!chosen) {
+			return fail(chosen.error().message);
+		}
+		if (!*chosen) {
+			return 0;  // quit on the title
+		}
+		newGame = (*chosen)->choice == apps::MainMenuChoice::NewGame;
+		titleFrames = (*chosen)->frames;
+		if (newGame && newName.empty()) {
+			return fail("NEW GAME needs --name NAME: the intro, where the game asks for it, is not drawn (O82)");
+		}
+	}
+	if (newGame) {
+		auto chip = newGameChip(tree, newName, newRival, girl, options, titleFrames);
+		auto read = chip ? formats::readSave(*chip) : std::unexpected(chip.error());
+		if (!read) {
+			return fail("new game: " + read.error().message);
+		}
+		save = std::move(*read);
+		saveBytes = std::move(*chip);
+	}
+	if (save) {
 		if (auto started = apps::startFromSave(*save, options); !started) {
 			return fail(savePath + ": " + started.error().message);
 		}
-		options.saveFile = bytes;
+		options.saveFile = saveBytes;
 	}
 	apps::Tour tour;
 	auto game = apps::Game::create(*image, options);
@@ -430,20 +618,6 @@ int main(int argc, char **argv) {
 		return writePpm(picture, *drawn) ? 0 : fail("cannot write " + picture);
 	}
 
-	input::Bindings bindings = input::Bindings::defaults();
-	if (const auto config = user::configDirectory(user::processEnvironment())) {
-		if (auto loaded = input::loadBindings(input::bindingsPath(*config))) {
-			bindings = std::move(*loaded);
-		} else {
-			std::fprintf(stderr, "pt_play: default controls used: %s\n", loaded.error().message.c_str());
-		}
-	}
-	input::Controls controls(std::move(bindings));
-
-	auto window = platform::Window::create("pokemon-platinum-pc", {1024, 768}, api);
-	if (!window) {
-		return fail(window.error().message);
-	}
 	// The drawing goes before the renderer whose textures it holds.
 	std::optional<render::Renderer> renderer;
 	std::unique_ptr<apps::PlayDrawing> drawing;
@@ -474,7 +648,7 @@ int main(int argc, char **argv) {
 		shop->forget();
 		drawing.reset();
 		renderer.reset();
-		auto made = render::Renderer::create((*window)->device(), settings);
+		auto made = render::Renderer::create(window->device(), settings);
 		if (!made) {
 			return std::unexpected(rom::Error{made.error().message});
 		}
@@ -546,16 +720,16 @@ int main(int argc, char **argv) {
 	std::string scriptError;
 	using input::Action;
 	for (bool running = true; running;) {
-		for (const platform::Event &event : (*window)->events()) {
+		for (const platform::Event &event : window->events()) {
 			if (event.kind == platform::Event::Kind::Quit) {
 				running = false;
 			} else if (event.kind == platform::Event::Kind::FocusLost) {
-				controls.releaseAll();
+				controls->releaseAll();
 			} else if (const auto change = platform::change(event)) {
-				controls.apply(*change);
+				controls->apply(*change);
 			}
 		}
-		const input::Actions pressed = controls.takePressed();
+		const input::Actions pressed = controls->takePressed();
 		confirm = confirm || input::has(pressed, Action::Confirm);
 		if (input::has(pressed, Action::Quit)) {
 			running = false;
@@ -604,7 +778,7 @@ int main(int argc, char **argv) {
 		}
 		// Every step is drawn, however many there are for this picture (R1).
 		const std::uint64_t due = broken ? 0 : pacer.due(platform::Window::now());
-		const sim::FieldInput input = input::fieldInput(controls.held());
+		const sim::FieldInput input = input::fieldInput(controls->held());
 		input::Actions battlePressed = pressed;  // the menu takes a press once, on the picture's first step
 		for (std::uint64_t i = 0; i < due && running; ++i) {
 			(*game)->countFrame();
@@ -690,7 +864,7 @@ int main(int argc, char **argv) {
 			}
 			SDL_PutAudioStreamData(audioOut, audioChunk.data(), static_cast<int>(audioChunk.size() * sizeof(std::int16_t)));
 		}
-		if (auto shown = (*window)->present(*renderer); !shown) {
+		if (auto shown = window->present(*renderer); !shown) {
 			return fail(shown.error().message);
 		}
 		if (auto ended = renderer->endPicture(); !ended) {
@@ -701,7 +875,7 @@ int main(int argc, char **argv) {
 		menus->pictureEnded();
 		shop->pictureEnded();
 		const sim::FieldState &s = (*game)->state();
-		(*window)->setTitle("pokemon-platinum-pc  zone " + std::to_string(s.zone) + "  " + std::to_string(s.x) + "," +
+		window->setTitle("pokemon-platinum-pc  zone " + std::to_string(s.zone) + "  " + std::to_string(s.x) + "," +
 							std::to_string(s.z) + "  " + std::to_string(pacer.speed()) + "x  " +
 							std::to_string(drawing->triangles()) + " triangles" + (battle->drain() == apps::HpDrain::Fast ? "" : "  HP drain: game") + (broken ? "  rules failed" : "") +
 							(scriptError.empty() ? "" : "  script stopped: " + scriptError));

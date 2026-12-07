@@ -94,6 +94,25 @@ void menuKeys() {
 	PT_CHECK(apps::stepMainMenu(fresh, press(Action::Confirm)) == MainMenuChoice::NewGame);
 }
 
+// The title, then the menu with a save, or NEW GAME at once without one; B goes back to the title.
+void flow() {
+	using apps::MainMenuChoice;
+	using input::Action;
+	apps::TitleFlow none;
+	PT_CHECK(apps::stepTitleFlow(none, {}) == MainMenuChoice::None && none.titleFrame == 1);
+	PT_CHECK(apps::stepTitleFlow(none, press(Action::Confirm)) == MainMenuChoice::NewGame && !none.inMenu);
+	PT_CHECK(none.frames == 2);
+	apps::TitleFlow saved;
+	saved.menu.save = apps::ContinueInfo{};
+	PT_CHECK(apps::stepTitleFlow(saved, press(Action::Confirm)) == MainMenuChoice::None && saved.inMenu);
+	PT_CHECK(apps::stepTitleFlow(saved, press(Action::Down)) == MainMenuChoice::None && saved.menu.cursor == 1);
+	PT_CHECK(apps::stepTitleFlow(saved, press(Action::Cancel)) == MainMenuChoice::None && !saved.inMenu);
+	PT_CHECK(saved.titleFrame == 0);
+	PT_CHECK(apps::stepTitleFlow(saved, press(Action::Confirm)) == MainMenuChoice::None && saved.menu.cursor == 0);
+	PT_CHECK(apps::stepTitleFlow(saved, press(Action::Confirm)) == MainMenuChoice::Continue);
+	PT_CHECK(saved.frames == 5);
+}
+
 void pulse() {
 	PT_CHECK(apps::cursorRed(0) == 1 && apps::cursorRed(1) == 1 && apps::cursorRed(2) == 3);
 	PT_CHECK(apps::cursorRed(29) == 29 && apps::cursorRed(30) == 31 && apps::cursorRed(32) == 29);
@@ -106,6 +125,7 @@ int main() {
 	blink();
 	layers();
 	menuKeys();
+	flow();
 	pulse();
 	return test::finish("title_screen_test");
 }
