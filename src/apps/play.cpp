@@ -477,11 +477,14 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 	const auto fighters = static_cast<std::uint8_t>(std::count_if(
 		wild_.party.begin(), wild_.party.end(), [](const sim::battle::Battler &b) { return b.hp > 0; }));
 	// The travelling partner is not read from the save yet: 0, none.
-	const script::Input told{box.out(), press, state.motion == sim::Motion::Stand,
+	script::Input told{box.out(), press, state.motion == sim::Motion::Stand,
 							 [&](std::uint16_t id) { return sim::movementOf(state, id); },
 							 trainerKind_, fighters, 0, trainerText_,
 							 static_cast<std::uint16_t>(padPressed(input, before, false) | (press ? script::pad::a : 0)),
 							 tileOf(state)};
+	told.badges = wild_.badges;
+	told.hatched = static_cast<std::uint8_t>(wild_.party.size());  // no eggs are played yet
+	told.zone = state.zone;
 	if (auto ran = script::step(scripts, commands_, files_, told); !ran) {
 		const script::Error &e = ran.error();
 		scriptError_ = "command " + std::to_string(e.command) + (e.unknown ? " (no meaning yet)" : "") + ": " + e.message;
@@ -491,8 +494,18 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 		scripts.message.reset();
 	}
 	world_->follow(state, scripts);
-	// A battle a script asked for (229, 239, 672) begins now, and the field waits for it from this frame.
+	// Command 334's heal (game-scripts.md): every member, fainted ones too; status is not kept yet.
 	sim::wild::State wild = wild_;
+	if (std::exchange(scripts.heal, false)) {
+		for (sim::battle::Battler &b : wild.party) {
+			b.hp = b.maxHp;
+			for (std::size_t m = 0; m < b.moves.size(); ++m) {
+				const std::uint16_t id = b.moves[m];
+				b.pp[m] = id != 0 && id < wildWorld_->battle.moves.size() ? wildWorld_->battle.moves[id].pp : 0;
+			}
+		}
+	}
+	// A battle a script asked for (229, 239, 672) begins now, and the field waits for it from this frame.
 	if (scripts.battle) {
 		const script::BattleRequest &r = *scripts.battle;
 		if (auto begun = sim::wild::beginTrainer(wild, *wildWorld_, {r.enemy1, r.partner, r.enemy2}); !begun) {

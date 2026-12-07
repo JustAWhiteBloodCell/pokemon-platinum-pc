@@ -548,6 +548,34 @@ void grassToBattle(const rom::Image &image) {
 	            l.state().zone, l.state().x, l.state().z, l.scripts().contexts.empty() ? "ended" : "still runs", woke,
 	            l.scriptError().empty() ? "" : ", error: ", l.scriptError().c_str(), l.wild().party[0].hp);
 
+	// With respawn id 2 the player wakes in the Pokémon Center of zone 420, whose script (0x7E5) heals the party.
+	weak.respawn = 2;
+	auto atCentre = apps::Game::create(image, weak);
+	PT_CHECK(atCentre.has_value());
+	if (!atCentre) {
+		return;
+	}
+	apps::Game &c = **atCentre;
+	c.pin({.field = 0x23C4E90Au, .battleSeed = 0x310CFF19u, .steps = 5});
+	for (int i = 0; i < 60 && !c.battle(); ++i) {
+		PT_CHECK(c.step({.dx = 1}));
+	}
+	for (int i = 0; i < 30 && c.battle(); ++i) {
+		PT_CHECK(c.choose({}));
+	}
+	PT_CHECK(c.state().zone == 420 && c.state().x == 8 && c.state().z == 6 && c.scripts().number == 0x7E5);
+	PT_CHECK(c.wild().party[0].hp == 0 && c.wild().party[0].pp[0] < 35);
+	int healed = 0;
+	for (; healed < 6000 && !c.scripts().contexts.empty(); ++healed) {
+		PT_CHECK(c.step({}, healed % 8 == 0));
+	}
+	PT_CHECK(c.scripts().contexts.empty() && c.scriptError().empty());
+	PT_CHECK(c.wild().party[0].hp == c.wild().party[0].maxHp && c.wild().party[0].pp[0] == 35 &&
+	         c.wild().party[0].pp[1] == 40);
+	std::printf("play_test: lost, woke in zone 420; the Pokémon Center's script %s after %d frames%s%s; HP %u of %u\n",
+	            c.scripts().contexts.empty() ? "ended" : "still runs", healed, c.scriptError().empty() ? "" : ", error: ",
+	            c.scriptError().c_str(), c.wild().party[0].hp, c.wild().party[0].maxHp);
+
 	// A script's request for a trainer's battle (as 229 makes): the battle begins at once, the field waits, and its end
 	// gives the scripts the result and ends their wait. The trainer: the first single one with one Pokémon, no item,
 	// and only moves of plain damage (effect 0), which the trainer AI plays; the enemy is held to its first move.
