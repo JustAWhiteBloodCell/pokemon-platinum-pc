@@ -14,6 +14,7 @@
 
 #include "assets/zone.h"
 #include "assets/zone_camera.h"
+#include "assets/zone_people.h"
 #include "cache/store.h"
 #include "formats/event.h"
 #include "fs/tree.h"
@@ -162,7 +163,8 @@ private:
 	// Uploads textures of `prepared` until the clock passes `until` (or all, with none); true when all are up.
 	rom::Result<bool> upload(Prepared &prepared, std::optional<std::chrono::steady_clock::time_point> until);
 	rom::Result<std::vector<Frame>> framesOf(const assets::Character &character);
-	rom::Result<Frame> frameOf(const assets::ZoneScene &scene);
+	// A board is a model even when it is one quad (looks 183 and 209).
+	rom::Result<Frame> frameOf(const assets::ZoneScene &scene, bool board = false);
 	// Draws an uploaded scene from now on, and lets go of textures nothing holds.
 	rom::Result<void> swap(Prepared prepared);
 	rom::Result<const formats::Events *> eventsOf(std::uint16_t zone);
@@ -178,6 +180,7 @@ private:
 	std::unique_ptr<sim::FieldSource> grids_;
 	std::map<std::uint16_t, std::uint32_t> looks_;
 	std::map<std::string, std::uint32_t> models_;
+	std::map<std::uint16_t, assets::Board> boards_;
 	std::map<std::uint16_t, formats::Events> events_;  // by zone, read as needed
 	assets::FieldCamera camera_;
 	std::uint16_t playerLook_ = 0;

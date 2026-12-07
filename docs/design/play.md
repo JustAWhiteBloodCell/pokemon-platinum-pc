@@ -120,11 +120,12 @@ and look 263 member 91 (`pl_girl01c`); looks 1 to 12 are members 0 to 11 in orde
 for a table that counts up and names members, and every member it names is a texture set of characters; not yet seen
 used in the harness.
 
-The table has gaps. Looks 91 to 96 are boards (signboards, a mailbox), models 429 to 434 with their own textures,
-drawn upright on their tile; looks from 101 on are a saved variable's look, resolved when the person is placed
-(both [looks.md](../re/looks.md)). The field places them by a script state's flags and variables; `Game` keeps none yet
-and places by a new game's, in which the variables are 0, so those people wear look 0 rather than what the zone's
-level script sets. Looks 100 and 117 to 119 are not known: not drawn, with a note ([O32](../open-items.md)).
+The table has gaps ([looks.md](../re/looks.md)). Boards (looks 91-96, 183, 209, 262: signboards, a mailbox) are
+models of `fldeff.narc` by two tables of overlay 5 (`assets::readBoards`), drawn upright, never as billboards, moved
+from the middle of their tile by the table's offset (2 units north for 91-96). Looks 101 to 116 are a saved variable's
+look, resolved when the person is placed. The field places people by a script state's flags and variables; `Game`
+keeps none yet and places by a new game's, in which the variables are 0, so those people wear look 0 rather than what
+the zone's level script sets. Berry plants (look 100) and look 118 are not drawn, with a note ([O32](../open-items.md)).
 
 A set is drawn on the model of `mmodel.narc` named as the set's first palette, if there is one (`rock`, `breakrock`,
 `seed00_a`, `fishinghero`), else on the billboard, member 421 (a `guess`). A set with no numbered frames is one frame,

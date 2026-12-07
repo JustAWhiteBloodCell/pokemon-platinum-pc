@@ -2,7 +2,7 @@
 
 What a person's look (word 2 of its event, [events.md](events.md)) draws. ROM `CPUE` rev 0; harness at DeSmuME
 `b549f71b`, JIT, from `grass-jit.dst` (Route 201, zone 342). `tools/harness/character_looks.py` reproduces every
-`confirmed` claim below (about 10 s).
+`confirmed` claim below (about 20 s), partly on a copy of the player's ROM that it makes in `.harness/roms`.
 
 ## The look table
 
@@ -23,53 +23,108 @@ and its flag is clear (`likely`: seen, and clearing 377 makes its person appear,
 The field makes its objects again from these records after the party screen: open the menu (X), the party screen (A)
 and come back (B). A look written into a record before that is drawn after it (`confirmed`, as below).
 
-## Boards: looks 91 to 96
+## How an object is made
 
-| Look | Model of mmodel.narc | Seen as |
+What the field makes for a look is chosen once, when the object is made from its record (`likely`: a board's record
+given a character's look, or the reverse, crashes the emulator or draws nothing, below). By look:
+
+| Looks | Made as | Confidence |
 |---|---|---|
-| 91 | 429 `board_a` | A wooden signboard |
-| 92 | 430 `board_b` | A mailbox, before Twinleaf's houses |
-| 93 | 431 `board_c` | A grey notice panel |
-| 94 | 432 `board_d` | A route sign on a post |
-| 95 | 433 `board_e` | |
-| 96 | 434 `board_f` | |
+| In the look table | a character, from mmodel.narc | `confirmed` (play.md) |
+| 91-96, 183, 209, 262 | a board: a model of `data/mmodel/fldeff.narc` | `confirmed` for 91-96 |
+| 101-116 | replaced on placement by a saved variable's value, then as that look | `confirmed` for 101, 102, 116 |
+| 100 | a berry plant, its look from the save's berry patches | `confirmed` |
+| 118 | something of its own (19 people, all in zone 167) | `likely` |
+| 117, 119 | nothing: no person of the ROM uses them | `likely` |
 
-`confirmed`: record 3 of Route 201 is its route sign (look 94, at tile 109, 856). With each of 91 to 96 written there,
-the picture after the party screen shows six different objects, and 94 shows the control's. Each is the model of
-that row, drawn with its own textures, in its own colours and shape (compared by eye with `pt_model` pictures of
-members 429-434). The order 91 + *k* to `board_a` + *k* is how they compare; no table pairing them was found, so the
-game may choose them in code.
+## Boards
+
+Two tables of overlay 5 make a board, read when the field starts again (after the party screen too: the overlay is
+loaded again from the ROM then, and both tables are read in the frames after; a read watch saw them read there):
+
+- **Models**: nine pairs {u32 look, u32 member} at 0x02200230. Members are of `data/mmodel/fldeff.narc`, each a model
+  with its own textures. No end mark follows the nine.
+- **Offsets**: entries of 16 bytes at 0x021FB51C, {u32 look, then x, y, z in 20.12}, in field units (16 a tile, +z
+  south), ending with look 0xFFFF. The board is drawn that far from the middle of its tile.
+
+| Look | fldeff member | Offset (x, y, z) | Seen as |
+|---|---|---|---|
+| 91 | 69 | 0, 0, -2 | A wooden signboard |
+| 92 | 70 | 0, 0, -2 | A mailbox, before Twinleaf's houses |
+| 93 | 71 | 0, 0, -2 | A grey notice panel |
+| 94 | 72 | 0, 0, -2 | A route sign on a post |
+| 95 | 73 | 0, 0, -2 | |
+| 96 | 74 | 0, 0, -2 | |
+| 183 | 79 | 0, 0, 0 | (one flat quad) |
+| 209 | 110 | 0, 0, 0 | (one flat quad) |
+| 262 | 149 | 0, 0, 0 | |
+
+`confirmed`, by `tools/harness/character_looks.py` on Route 201's route sign (record 3, look 94):
+
+- Writing each of 91-96 into the record gives six different pictures after the party screen, and 94 the control's.
+- With look 94's member set to 69 in the model table, in the frame after the overlay is loaded again, the sign's part
+  of the picture is the same, byte for byte, as with look 91 in the record.
+- With look 94's x offset set to 16.0, the sign is drawn 17 pixels east, the record's position unchanged; its z offset
+  set to 16.0 moved it about 17 pixels down the screen (south). Before the overlay's reload a write has no effect: the
+  reload puts the ROM's values back.
+
+Members 69-74 of fldeff.narc have the same bytes as members 429-434 of mmodel.narc (`board_a` to `board_f`; compared
+in the ROM), which is why the boards first looked like those; the engine now draws fldeff's.
+Looks 183, 209 and 262 are not seen in the harness yet. Where they are used: 183 in zones 29, 306, 355, 445, 464 and 571;
+209 in 177, 179, 181 and 183; 262 in 72.
 
 A board record cannot take a character's look, and a character's record cannot take a board's: with 97, 9 or any of
 100-119 written into the sign's record, the emulator crashes on the party screen's return. With 91 or 100-119 in an
-ordinary person's record, nothing is drawn there. So the kind of object (board or character) is chosen when the object
-is made (`likely`).
+ordinary person's record, nothing is drawn there.
 
-## Looks from variables: 101 on
+## Looks from variables: 101 to 116
 
-`confirmed` for look 101: Route 201's person 6 (look 101, flag 377). With flag 377 cleared, walking into Twinleaf and
-back (the route's people are made again from its events) makes a record for that person with look 97, the value of
-saved variable 0x4020 then, and draws the girl character there. With the byte at save block 0 + 0x80 (RAM
-0x0227E230) set to 1, the game writes 0 into variable 0x4020 on entering the route (a write seen by a watch, pc
-0x0203FCF8, the helper that sets variables), and the record is made with look 0, the boy. So look 101 is resolved
-when the person is placed, from variable 0x4020, which the game sets as the route is entered.
+Looks 101 to 116 are replaced when the person is placed by the value of saved variable 0x4020 + (look - 101), and the
+person is made with that look. `confirmed` on a copy of the ROM in which Route 201's hidden people 2 and 12 have looks
+102 and 116 (their flags, and 377 of person 6, cleared): after walking into Twinleaf and back, person 6 (101) is made
+with variable 0x4020's value (97), person 2 with 0x4021's (set to 24) and person 12 with 0x402F's (set to 6). A read
+watch sees 0x4021 and 0x4020 each read once on entering the route, at pc 0x0203F15C.
 
-- That byte is the player's gender (0 boy, 1 girl) is a `guess`: it is what the game's choice of 97 or 0 follows.
-- Looks 102 to 116 as variables 0x4021 to 0x402F, in order, is a `guess` (community knowledge says where to look;
-  not run). In that state those variables are 0.
-- Writing 101 into a record that exists draws nothing: the record holds the resolved look.
-- What 100, 117, 118 and 119 are is not known. 100 is always used with movement 47 (118 people); they draw nothing
-  on a character and crash on a board, as above.
+The game sets 0x4020 itself on entering Route 201: with the byte at save block 0 + 0x80 (RAM 0x0227E230) set to 1, it
+writes 0 there (a write watch saw it, pc 0x0203FCF8, the helper that sets variables), and person 6 is made with look 0,
+the boy. That byte is the player's gender (0 boy, 1 girl) is a `guess`: it is what the game's choice of 97 or 0
+follows. Writing 101 into a record that exists draws nothing: the record holds the resolved look.
+
+## Look 100: berry plants
+
+A look-100 object's picture comes from the save. Its event's word 14 names a berry patch (parameter 0; 118 people
+in 30 zones, numbered 0 on), and patches are 14 bytes apart from RAM 0x02280274 (save block 0 + 0x20C4): byte 0 the
+kind, byte 1 the state. The object's work word (record + 0x108) holds the look it draws, from the state:
+
+| State | Look drawn |
+|---|---|
+| 0, 1 | 0xFFFF: nothing |
+| 2 | 0x1000 |
+| 3, 4, 5 | 0x1001 + 3 (kind - 1) + 0, 1 or 2 |
+
+Those looks are in the look table (0x1000 is member 95, and on). `confirmed` on the ROM copy, whose hidden person 5
+has look 100 and patch 1: with patch 1 set to kind 9 state 4 before entering, the work word is 0x101A; kind 1 state 3
+gives 0x1001, kind 64 state 5 0x10C0, state 2 0x1000, states 0 and 1 0xFFFF. In the picture state 5 is a flowering
+plant, state 2 a sprout, state 0 nothing but the ground's sparkle. Changing the kind alone in a running game changes
+nothing until the state changes (seen). That these are berries and growth stages is a `guess` from the pictures; how
+the game moves a patch from state to state is not known.
+
+## Looks 117 to 119
+
+- 118: made as an object of its own and drawn as a round white thing on its tile (seen on the ROM copy with person 6
+  given look 118); what it is, is not known. All 19 people with it are in zone 167.
+- 117: with person 6 given look 117, the harness run ended (the emulator's process exited) on entering the route:
+  the game cannot make one (`likely`). No person of the ROM has 117 or 119.
 
 ## In the engine
 
-`assets::boardModel` maps 91-96 to models 429-434 and the drawing stands them upright on their tile, unturned (that
-the game does not turn them by facing is a `guess`: every board event faces 0). Looks from variables are resolved at
-placement by the field, which does not keep variables yet; until it does they are not drawn ([O32](../open-items.md)).
+`assets::readBoards` reads both board tables from overlay 5 and the drawing stands each board, a model of
+fldeff.narc, upright on its tile moved by its offset, unturned, never as a billboard even when it is one quad (that the
+game does not turn boards by facing is a `guess`: every board event faces 0). The field resolves looks 101-116 at
+placement from the script state's variables. Look 100 is not drawn: the field keeps no berry patches yet, and 118 is
+not drawn: its model is not known ([O32](../open-items.md)).
 
 ## Questions
 
-1. Looks 100 and 117-119: put one on screen (a zone with one, reached in the harness) and see what the game makes.
-2. Looks 102-116: set variables 0x4021-0x402F and place a person with each look.
-3. Read watches on the variables crash the emulator under both CPU modes (exit 139, seen here): the place where
-   look 101 is read was not found that way.
+1. What look 118 draws, and from which archive (zone 167).
+2. How a berry patch's state and kind change, and where a battery save keeps them (block 0 + 0x20C4 in RAM).

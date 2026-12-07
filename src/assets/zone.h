@@ -108,5 +108,8 @@ struct Character {
 
 // `textures` and `model` are members of mmodel.narc.
 Result<Character> loadCharacter(const fs::Tree &tree, cache::Store *store, std::uint32_t textures, std::uint32_t model);
+// The same from another archive of models and texture sets.
+Result<Character> loadCharacter(const fs::Tree &tree, cache::Store *store, const std::string &archive,
+								std::uint32_t textures, std::uint32_t model);
 
 }  // namespace pt::assets

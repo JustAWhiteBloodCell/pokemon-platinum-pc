@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <map>
 #include <optional>
@@ -38,16 +39,27 @@ Result<Character> loadLook(const fs::Tree &tree, cache::Store *store, std::uint3
 // The billboard most characters are drawn on.
 inline constexpr std::uint32_t kBillboardModel = 421;
 
-// Looks 91 to 96 are not in the look table: they are signboards, a mailbox and the like, drawn as models 429 to 434 of
-// mmodel.narc (board_a to board_f) with their own textures (`confirmed`, docs/re/looks.md).
-inline constexpr std::uint16_t kFirstBoardLook = 91;
-inline constexpr std::uint16_t kBoardLooks = 6;
-inline constexpr std::uint32_t kFirstBoardModel = 429;
-std::optional<std::uint32_t> boardModel(std::uint16_t look);
+// Boards (signboards, mailboxes and the like: looks 91-96, 183, 209, 262) are not in the look table. Each is a model of
+// data/mmodel/fldeff.narc, by a table in overlay 5 of nine pairs {u32 look, u32 member}, and is drawn moved from its
+// tile by a vector of a second table, of {u32 look, then x, y, z in 20.12}, ending with look 0xFFFF (`confirmed`,
+// docs/re/looks.md).
+inline constexpr std::uint32_t kBoardTableAddress = 0x02200230;
+inline constexpr std::size_t kBoardCount = 9;
+inline constexpr std::uint32_t kBoardOffsetAddress = 0x021FB51C;
+inline constexpr const char *kBoardArchive = "data/mmodel/fldeff.narc";
+struct Board {
+	std::uint32_t member = 0;		   // of fldeff.narc: the model, with its own textures
+	std::array<float, 3> offset{};	   // in the field's units, 16 a tile; +z is south
+	bool operator==(const Board &) const = default;
+};
+// Look to board, from the overlay's bytes loaded at `ramAddress`. Every member must be below `members`.
+Result<std::map<std::uint16_t, Board>> readBoards(rom::Bytes overlay, std::uint32_t ramAddress, std::size_t members);
+Result<std::map<std::uint16_t, Board>> readBoards(const rom::Image &image, const fs::Tree &tree);
 
-// Looks 101 on stand for the look in a saved variable, read when the person is placed: look 101 is variable 0x4020's
-// (`confirmed`; 102 to 116 as 0x4021 to 0x402F is a `guess`, docs/re/looks.md). Placement resolves them, not drawing.
+// Looks 101 to 116 stand for the look in saved variables 0x4020 to 0x402F, read when the person is placed
+// (`confirmed`, docs/re/looks.md). Placement resolves them, not drawing.
 inline constexpr std::uint16_t kFirstVariableLook = 101;
+inline constexpr std::uint16_t kLastVariableLook = 116;
 inline constexpr std::uint16_t kFirstLookVariable = 0x4020;
 
 // The zone's events (signs, people, warps, triggers), from the zone table.

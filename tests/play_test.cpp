@@ -77,6 +77,48 @@ void looks() {
 	PT_CHECK(!assets::readLooks({}, base, 100));
 }
 
+// Synthetic overlay bytes from kBoardOffsetAddress: the offsets there, the board pairs at kBoardTableAddress.
+std::vector<std::uint8_t> boardBytes(const std::vector<std::uint32_t> &pairs, const std::vector<std::uint32_t> &offsets) {
+	std::vector<std::uint8_t> bytes(assets::kBoardTableAddress - assets::kBoardOffsetAddress + 8 * pairs.size() / 2, 0);
+	const auto put = [&](std::size_t at, const std::vector<std::uint32_t> &words) {
+		for (const std::uint32_t w : words) {
+			for (int i = 0; i < 4; ++i) {
+				bytes.at(at++) = static_cast<std::uint8_t>(w >> (8 * i));
+			}
+		}
+	};
+	put(0, offsets);
+	put(assets::kBoardTableAddress - assets::kBoardOffsetAddress, pairs);
+	return bytes;
+}
+
+void boards() {
+	constexpr std::uint32_t base = assets::kBoardOffsetAddress;
+	std::vector<std::uint32_t> pairs;
+	for (std::uint32_t i = 0; i < assets::kBoardCount; ++i) {
+		pairs.insert(pairs.end(), {91 + i, 69 + i});
+	}
+	const std::vector<std::uint32_t> offsets{91, 0, 0, 0xFFFFE000, 92, 0x10000, 0x800, 0, 0xFFFF};
+	auto read = assets::readBoards(boardBytes(pairs, offsets), base, 100);
+	PT_CHECK(read && read->size() == assets::kBoardCount);
+	if (read) {
+		PT_CHECK((read->at(91) == assets::Board{69, {0, 0, -2}}));
+		PT_CHECK((read->at(92) == assets::Board{70, {16, 0.5f, 0}}));
+		PT_CHECK((read->at(93) == assets::Board{71, {0, 0, 0}}));
+	}
+	PT_CHECK(!assets::readBoards(boardBytes(pairs, offsets), base, 75));  // a member past the archive
+	auto twice = pairs;
+	twice[2] = 91;
+	PT_CHECK(!assets::readBoards(boardBytes(twice, offsets), base, 100));  // a look twice
+	PT_CHECK(!assets::readBoards(boardBytes(pairs, {90, 0, 0, 0, 0xFFFF}), base, 100));  // an offset for no board
+	PT_CHECK(!assets::readBoards(boardBytes(pairs, {91, 0, 0, 0}), base, 100));  // offsets that do not end
+	auto cut = boardBytes(pairs, offsets);
+	cut.resize(cut.size() - 1);
+	PT_CHECK(!assets::readBoards(cut, base, 100));  // the pairs cut off
+	PT_CHECK(!assets::readBoards(boardBytes(pairs, offsets), base + 4, 100));  // the offsets before the bytes
+	PT_CHECK(!assets::readBoards({}, base, 100));
+}
+
 void focus() {
 	sim::FieldState s;
 	s.x = 2;
@@ -177,13 +219,19 @@ void playersRom() {
 		}
 	}
 	PT_CHECK(!assets::loadCharacter(tree, nullptr, 445, 421));  // a frame table is not a texture set
-	for (std::uint16_t look = assets::kFirstBoardLook; look < assets::kFirstBoardLook + assets::kBoardLooks; ++look) {
-		const auto model = assets::boardModel(look);
-		PT_CHECK(model && *model == assets::kFirstBoardModel + (look - assets::kFirstBoardLook));
-		auto board = model ? assets::loadCharacter(tree, nullptr, *model, *model) : std::unexpected(rom::Error{"no model"});
-		PT_CHECK(board && board->frames.size() == 1 && board->frames[0].vertices.size() > 4);
+	// The game's board tables (docs/re/looks.md): 91-96 are members 69-74 of fldeff.narc, 2 units north of the tile.
+	auto boards = assets::readBoards(*image, tree);
+	PT_CHECK(boards && boards->size() == assets::kBoardCount);
+	if (boards) {
+		for (const auto &[look, board] : *boards) {
+			auto model = assets::loadCharacter(tree, nullptr, assets::kBoardArchive, board.member, board.member);
+			PT_CHECK(model && model->frames.size() == 1 && model->frames[0].vertices.size() >= 4);
+		}
+		for (std::uint16_t look = 91; look <= 96; ++look) {
+			PT_CHECK((boards->contains(look) && boards->at(look) == assets::Board{look - 22u, {0, 0, -2}}));
+		}
+		PT_CHECK(boards->contains(183) && boards->contains(209) && boards->contains(262) && !boards->contains(97));
 	}
-	PT_CHECK(!assets::boardModel(90) && !assets::boardModel(97));
 
 	auto table = assets::readLooks(*image, tree);
 	PT_CHECK(table && table->size() == 440 && table->at(0) == 90 && table->at(263) == 91);
@@ -191,9 +239,9 @@ void playersRom() {
 	auto game = apps::Game::create(*image, options);
 	PT_CHECK(game && !(*game)->state().people.empty());
 	if (game && table) {
-		// Every look of zone 3 is in the table, a board, or a variable's (docs/re/looks.md).
+		// Every look of zone 3's people is in the table or a board; variables' looks are resolved when placed.
 		for (const sim::Person &person : (*game)->state().people) {
-			PT_CHECK(table->contains(person.look) || assets::boardModel(person.look) || person.look >= assets::kFirstVariableLook);
+			PT_CHECK(table->contains(person.look) || (boards && boards->contains(person.look)));
 		}
 	}
 	auto models = assets::characterModels(tree);
@@ -207,6 +255,7 @@ int main() {
 	frames();
 	smallSets();
 	looks();
+	boards();
 	focus();
 	tour();
 	playersRom();

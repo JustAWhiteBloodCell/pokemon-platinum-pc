@@ -14,7 +14,7 @@
 //   --tour      the input is a fixed walk (apps::Tour) instead of the controls
 //   --picture   runs --steps steps without a window, draws the last, writes it as a PPM picture, and quits
 //   --bench     for R1 (docs/design/pc.md): steps on the fixed walk for that long without a window, every step drawn,
-//               the device waited for after every --frame steps (10 by default, 10x at 60 pictures a second), and
+//               a picture ended after every --frame steps (10 by default, 10x at 60 pictures a second), and
 //               prints one line of JSON as pt_bench does. tools/bench.py --play runs it.
 //   --pace N    with --bench, steps at N times the DS's rate, not as fast as they go: stalls as a player meets them
 //   --load-now  scenery is made when it is needed, not ahead on a worker thread: to measure what loading ahead saves

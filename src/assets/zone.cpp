@@ -358,7 +358,12 @@ Result<ZoneScene> loadZone(const rom::Image &image, const fs::Tree &tree, cache:
 }
 
 Result<Character> loadCharacter(const fs::Tree &tree, cache::Store *store, std::uint32_t textures, std::uint32_t model) {
-	auto modelBytes = tree.member(kCharacters, model);
+	return loadCharacter(tree, store, kCharacters, textures, model);
+}
+
+Result<Character> loadCharacter(const fs::Tree &tree, cache::Store *store, const std::string &archive,
+								std::uint32_t textures, std::uint32_t model) {
+	auto modelBytes = tree.member(archive, model);
 	if (!modelBytes) {
 		return std::unexpected(modelBytes.error());
 	}
@@ -366,7 +371,7 @@ Result<Character> loadCharacter(const fs::Tree &tree, cache::Store *store, std::
 	if (!mesh) {
 		return std::unexpected(Error{"character model " + std::to_string(model) + ": " + mesh.error().message});
 	}
-	auto setBytes = tree.member(kCharacters, textures);
+	auto setBytes = tree.member(archive, textures);
 	if (!setBytes) {
 		return std::unexpected(setBytes.error());
 	}

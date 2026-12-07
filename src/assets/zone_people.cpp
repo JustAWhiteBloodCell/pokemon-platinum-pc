@@ -23,6 +23,24 @@ std::size_t count(const fs::Tree &tree, const char *path) {
 	return archive ? archive->size() : 0;
 }
 
+// Overlay 5's bytes and where they are loaded.
+Result<std::pair<rom::Bytes, std::uint32_t>> lookOverlay(const rom::Image &image) {
+	for (const rom::Overlay &overlay : image.overlays()) {
+		if (overlay.id != kLookOverlay) {
+			continue;
+		}
+		if (overlay.compressed) {
+			return std::unexpected(Error{"overlay 5 is compressed: reading it is not supported"});
+		}
+		auto bytes = image.file(overlay.fileId);
+		if (!bytes) {
+			return std::unexpected(bytes.error());
+		}
+		return std::pair{*bytes, overlay.ramAddress};
+	}
+	return std::unexpected(Error{"no overlay 5"});
+}
+
 }  // namespace
 
 Result<std::map<std::uint16_t, std::uint32_t>> readLooks(rom::Bytes overlay, std::uint32_t ramAddress, std::size_t members) {
@@ -51,20 +69,57 @@ Result<std::map<std::uint16_t, std::uint32_t>> readLooks(rom::Bytes overlay, std
 }
 
 Result<std::map<std::uint16_t, std::uint32_t>> readLooks(const rom::Image &image, const fs::Tree &tree) {
-	for (const rom::Overlay &overlay : image.overlays()) {
-		if (overlay.id != kLookOverlay) {
-			continue;
-		}
-		if (overlay.compressed) {
-			return std::unexpected(Error{"overlay 5 is compressed: reading it is not supported"});
-		}
-		auto bytes = image.file(overlay.fileId);
-		if (!bytes) {
-			return std::unexpected(bytes.error());
-		}
-		return readLooks(*bytes, overlay.ramAddress, count(tree, kCharacters));
+	auto overlay = lookOverlay(image);
+	if (!overlay) {
+		return std::unexpected(overlay.error());
 	}
-	return std::unexpected(Error{"no overlay 5"});
+	return readLooks(overlay->first, overlay->second, count(tree, kCharacters));
+}
+
+Result<std::map<std::uint16_t, Board>> readBoards(rom::Bytes overlay, std::uint32_t ramAddress, std::size_t members) {
+	const auto inside = [&](std::uint32_t address, std::size_t size) {
+		return address >= ramAddress && address - ramAddress <= overlay.size() && overlay.size() - (address - ramAddress) >= size;
+	};
+	if (!inside(kBoardTableAddress, 8 * kBoardCount)) {
+		return std::unexpected(Error{"the board table lies outside the overlay"});
+	}
+	std::map<std::uint16_t, Board> boards;
+	for (std::size_t i = 0; i < kBoardCount; ++i) {
+		const std::size_t at = kBoardTableAddress - ramAddress + 8 * i;
+		const std::uint32_t look = word(overlay, at), member = word(overlay, at + 4);
+		if (look >= kEnd || member >= members || boards.contains(static_cast<std::uint16_t>(look))) {
+			return std::unexpected(Error{"board " + std::to_string(i) + ": look " + std::to_string(look) + ", member " +
+										 std::to_string(member) + " of " + std::to_string(members)});
+		}
+		boards[static_cast<std::uint16_t>(look)].member = member;
+	}
+	for (std::size_t n = 0;; ++n) {
+		const std::uint32_t address = kBoardOffsetAddress + static_cast<std::uint32_t>(16 * n);
+		if (!inside(address, 16) || n >= kMostLooks) {
+			return std::unexpected(Error{"the board offsets do not end"});
+		}
+		const std::size_t at = address - ramAddress;
+		const std::uint32_t look = word(overlay, at);
+		if (look == kEnd) {
+			break;
+		}
+		const auto board = look < kEnd ? boards.find(static_cast<std::uint16_t>(look)) : boards.end();
+		if (board == boards.end()) {
+			return std::unexpected(Error{"a board offset for look " + std::to_string(look) + ", which is no board"});
+		}
+		for (std::size_t k = 0; k < 3; ++k) {
+			board->second.offset[k] = static_cast<float>(static_cast<std::int32_t>(word(overlay, at + 4 + 4 * k))) / 4096.0f;
+		}
+	}
+	return boards;
+}
+
+Result<std::map<std::uint16_t, Board>> readBoards(const rom::Image &image, const fs::Tree &tree) {
+	auto overlay = lookOverlay(image);
+	if (!overlay) {
+		return std::unexpected(overlay.error());
+	}
+	return readBoards(overlay->first, overlay->second, count(tree, kBoardArchive));
 }
 
 Result<std::map<std::string, std::uint32_t>> characterModels(const fs::Tree &tree) {
@@ -102,13 +157,6 @@ Result<Character> loadLook(const fs::Tree &tree, cache::Store *store, std::uint3
 		}
 	}
 	return loadCharacter(tree, store, textures, model);
-}
-
-std::optional<std::uint32_t> boardModel(std::uint16_t look) {
-	if (look < kFirstBoardLook || look >= kFirstBoardLook + kBoardLooks) {
-		return std::nullopt;
-	}
-	return kFirstBoardModel + (look - kFirstBoardLook);
 }
 
 Result<formats::Events> zoneEvents(const rom::Image &image, const fs::Tree &tree, std::uint16_t zone) {

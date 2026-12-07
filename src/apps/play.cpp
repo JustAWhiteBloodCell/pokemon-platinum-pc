@@ -190,6 +190,11 @@ rom::Result<std::unique_ptr<PlayDrawing>> PlayDrawing::create(render::Renderer &
 		return std::unexpected(looks.error());
 	}
 	out->looks_ = std::move(*looks);
+	auto boards = assets::readBoards(image, tree);
+	if (!boards) {
+		return std::unexpected(boards.error());
+	}
+	out->boards_ = std::move(*boards);
 	auto models = assets::characterModels(tree);
 	if (!models) {
 		return std::unexpected(models.error());
@@ -233,10 +238,10 @@ rom::Result<std::vector<PlayDrawing::Frame>> PlayDrawing::framesOf(const assets:
 	return frames;
 }
 
-rom::Result<PlayDrawing::Frame> PlayDrawing::frameOf(const assets::ZoneScene &scene) {
+rom::Result<PlayDrawing::Frame> PlayDrawing::frameOf(const assets::ZoneScene &scene, bool board) {
 	Frame frame;
 	// A billboard is one textured quad; anything else is a model in its own right (a board, a rock).
-	frame.billboard = scene.vertices.size() == 4 && scene.indices.size() == 6 && scene.batches.size() == 1 &&
+	frame.billboard = !board && scene.vertices.size() == 4 && scene.indices.size() == 6 && scene.batches.size() == 1 &&
 					  scene.batches[0].image.has_value();
 	for (const assets::ZoneVertex &v : scene.vertices) {
 		frame.vertices.push_back({v.position, v.color, v.uv});
@@ -300,14 +305,15 @@ rom::Result<PlayDrawing::Prepared> PlayDrawing::prepare(std::uint16_t zone, std:
 	}
 	for (const std::uint16_t look : looks) {
 		const auto member = looks_.find(look);
-		const auto board = assets::boardModel(look);
-		if (member == looks_.end() && !board) {
+		const auto board = boards_.find(look);
+		if (member == looks_.end() && board == boards_.end()) {
 			out.scene.notes.push_back("look " + std::to_string(look) + ": not in the look table; not drawn");
 			out.characters.emplace(look, assets::Character{});
 			continue;
 		}
-		auto character = board ? assets::loadCharacter(tree_, store_, *board, *board)
-							   : assets::loadLook(tree_, store_, member->second, models_);
+		auto character = board != boards_.end()
+							 ? assets::loadCharacter(tree_, store_, assets::kBoardArchive, board->second.member, board->second.member)
+							 : assets::loadLook(tree_, store_, member->second, models_);
 		if (!character) {
 			out.scene.notes.push_back("look " + std::to_string(look) + ": " + character.error().message + "; not drawn");
 			out.characters.emplace(look, assets::Character{});
@@ -372,7 +378,7 @@ rom::Result<bool> PlayDrawing::upload(Prepared &prepared, std::optional<std::chr
 			if (spent()) {
 				return false;
 			}
-			auto frame = frameOf(character.frames[frames.size()]);
+			auto frame = frameOf(character.frames[frames.size()], boards_.contains(look));
 			if (!frame) {
 				return std::unexpected(frame.error());
 			}
@@ -612,6 +618,10 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 			feet[2] += kBillboardForward;
 			for (std::size_t i = 0; i < 3; ++i) {
 				feet[i] += toward[i] * kBillboardNearer;
+			}
+		} else if (const auto board = boards_.find(look); board != boards_.end()) {
+			for (std::size_t i = 0; i < 3; ++i) {
+				feet[i] += board->second.offset[i];
 			}
 		}
 		const auto base = static_cast<std::uint32_t>(vertices_.size());
