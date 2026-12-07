@@ -6,7 +6,9 @@ active sequence bits in the sound work ([0x021CEB80] + 4) and the frame the scri
   is ceil((U x 174,592 + K) / 560,190) for every sound, U the updates `pt_listen --updates` gives and one K;
 - 75 goes on 2 frames after the player's count drops; 79 goes on 32 frames after player 2's count drops;
 - a sound that never ends holds 75 for the whole run;
-- on a quiet player, 75 goes on 3 frames after it, and so does 79 with no 78 before it (counted from 73's frame).
+- on a quiet player, 75 goes on 3 frames after it, and so does 79 with no 78 before it (counted from 73's frame);
+- the field's music (the sequence already playing, its ticks at [0x021CEB80] + 0x40 + 0x24 x slot) counts no tick from
+  78 until 79 lets the script go, then counts on from where it stopped.
 Needs build/check-sdk/pt_listen (tools/check.py builds it). About 6 min. usage: run.sh script_sound.py ROM
 """
 import math
@@ -81,6 +83,39 @@ def played(nds: Nds, patch: bytes, player: int, frames: int, sound: int = 0) -> 
     return cleared, dropped, log[0] if log else None, start[0] if start else None
 
 
+def music(nds: Nds, jingle: int, frames: int) -> list[int]:
+    """78 `jingle`, 79 and a cry after her 73: the field music's tick count on each frame until 4 frames after the cry."""
+    nds.load(str(sc.HOUSE))
+    sc.keys(nds, sc.TO_HER)
+    frame, cried, ticks = [0], [], []
+
+    def on73(addr, size):
+        at = nds.u32(nds.register("r0") + 8)
+        nds.w16(at, 0)
+        nds.write(at + 2, words(78, jingle, 79, 76, 25, 0, 2))
+
+    hooks = {sc.handler(nds, 73): on73, sc.CRY: lambda a, k: cried.append(frame[0])}
+    for a, f in hooks.items():
+        nds.hook("exec", a, f)
+    nds.hold("a")
+    slot = None
+    for f in range(frames):
+        frame[0] = f
+        if f == 4:
+            nds.hold()
+        nds.run(1)
+        work = nds.u32(WORK)
+        if slot is None:
+            bits = nds.u32(work + 4)
+            slot = (bits & -bits).bit_length() - 1
+        ticks.append(nds.u32(work + 0x40 + 0x24 * slot))
+        if cried and f >= cried[0] + 4:
+            break
+    for a in hooks:
+        nds.hook("exec", a, None)
+    return ticks, cried[0] if cried else None
+
+
 def main() -> int:
     if not LISTEN.exists():
         print(f"{LISTEN} is missing: run tools/check.py first")
@@ -116,6 +151,11 @@ def main() -> int:
     _, _, jingle_went, jingle_start = played(nds, words(79, 76, 25, 0, 2), 2, 120)
     got = [None if None in (a, b) else a - b for a, b in ((sound_went, sound_start), (jingle_went, jingle_start))]
     check("on a quiet player 75 and 79 go on 3 frames after them", got == [3, 3], got)
+    ticks, cried = music(nds, 1155, 200)
+    held = cried is not None and len(set(ticks[2:cried + 1])) == 1
+    check("78 pauses the field music until 79 lets go, and it goes on from there",
+          held and ticks[0] < ticks[2] and ticks[cried + 1] <= ticks[cried] + 1 < ticks[-1],
+          (ticks[:3], cried, ticks[cried - 1:] if cried else None))
     return 1 if failed else 0
 
 

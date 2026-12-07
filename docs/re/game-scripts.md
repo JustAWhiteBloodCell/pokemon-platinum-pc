@@ -452,8 +452,8 @@ named the routines and addresses, sound.md, Length). The waits are on a sound **
   frame the count drops to 0, for every one of 26 effects; on a player that is quiet it goes on 3 frames after the 75
   (`75 1539` after `73 1500`: 1500 is on player 4, 1539 on player 3). A sound that never ends (1625) holds it for good.
 - 78 (a u16 number, 1153-1221 in the ROM's 96 uses, never a variable; all on player 2) starts a jingle on player 2 and
-  a countdown of 15 (the explainer's reading: it also pauses the field's music, which comes back where it stopped
-  after 79; `likely`, not run).
+  a countdown of 15, and pauses the field's music: its tick count stops from the 78 until 79 lets the script go, then
+  goes on from where it stopped, not from the start.
 - 79 (no operands) waits as 75 does on player 2, then the countdown on every other frame: for 5 jingles the script
   goes on 32 frames after player 2's count drops. With no 78 before it, it goes on 3 frames after the 79.
 
