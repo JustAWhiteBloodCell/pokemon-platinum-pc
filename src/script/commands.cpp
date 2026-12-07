@@ -18,7 +18,7 @@ inline constexpr std::uint16_t showMessage = 44;
 inline constexpr std::uint16_t playCry = 76;
 inline constexpr std::uint16_t waitPress = 49;
 inline constexpr std::uint16_t closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, countDown = 3, changePlayer = 203, applyPlayer = 204,
-						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, removePerson = 101, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
+						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, removePerson = 101, markSection12 = 674, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
 						waitFade = 189;
 inline constexpr std::uint16_t holdPeople = 96;
 inline constexpr std::uint16_t releasePeople = 97;
@@ -668,6 +668,17 @@ Commands Commands::engine() {
 				return fail(std::format("101: {}", set.error().message));
 			}
 			m.state().removed.push_back(*who);
+		}
+		return Flow::Continue;
+	});
+	c.set(id::markSection12, [](Machine &m) -> Result<Flow> {
+		constexpr std::uint16_t first = 135, second = 136;
+		auto v = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+		if (!v) {
+			return std::unexpected(v.error());
+		}
+		if (*v == first || *v == second) {
+			m.state().section12Mark = true;
 		}
 		return Flow::Continue;
 	});

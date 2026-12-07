@@ -229,6 +229,8 @@ struct ScriptState {
 	std::uint8_t jingleWait = 0;
 	// The field music is paused, from 78 until the step 79 lets its script go on, for whoever plays music.
 	bool musicPaused = false;
+	// Save section 12's byte +0x9D, set by 674 with 135 or 136 (game-scripts.md, Command 674); no reader is known.
+	bool section12Mark = false;
 	// The battle asked for and not yet over: whoever runs battles takes it, and clears it when the battle is over,
 	// with the outcome in `battleResult`.
 	std::optional<BattleRequest> battle;

@@ -23,7 +23,7 @@ namespace cmd = formats::command;
 constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 18, setFlag = 30, clearFlag = 31, testFlag = 32,
 						setFlagAt = 35, testFlagAt = 37, add = 38, subtract = 39, setNumber = 40, copy = 41,
 						setValue = 42, showMessage = 44, waitPress = 49, closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, waitFade = 189, countDown = 3,
-						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, removePerson = 101, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, hatchedCount = 410,
+						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, removePerson = 101, markSection12 = 674, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, hatchedCount = 410,
 						zoneNumber = 513, healMachine = 571, playCry = 76, holdPeople = 96, releasePeople = 97, facePlayer = 104,
 						bufferPlayerName = 205, getGender = 333, getStartedIndex = 228,
 						callScript = 20, endCalled = 21, getMovement = 685,
@@ -171,6 +171,7 @@ void saveAndLoad() {
 	s.soundCycles = 1234;
 	s.jingleWait = 15;
 	s.musicPaused = true;
+	s.section12Mark = true;
 	auto bytes = script::save(s);
 	auto back = script::load(bytes);
 	PT_CHECK(back && *back == s);
@@ -1465,6 +1466,17 @@ void bagTests() {
 		PT_CHECK(script::flag(s, 1000) == there && s.removed == (there ? std::vector<std::uint16_t>{3} : std::vector<std::uint16_t>{}));
 		script::ScriptState blind;
 		PT_CHECK(script::start(blind, one(file), {0, 0, 0}) && !script::step(blind, commands, one(file), {}));
+	}
+	// 674: 135 or 136 (a value) sets the section 12 mark; other values leave it.
+	for (const auto &[v, marks] : {std::pair{135, true}, {136, true}, {0x4010, false}, {134, false}, {137, false}}) {
+		Builder f(1);
+		f.entry(0);
+		f.op(markSection12).u16(static_cast<std::uint16_t>(v));
+		f.op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::setVariable(s, 0x4010, 3) && script::start(s, one(file), {0, 0, 0}));
+		PT_CHECK(script::step(s, commands, one(file), {}) && s.contexts.empty() && s.section12Mark == marks);
 	}
 	PT_CHECK(single(isMachine, 327, {}) == 0u && single(isMachine, 328, {}) == 1u && single(isMachine, 427, {}) == 1u &&
 			 single(isMachine, 428, {}) == 0u);
