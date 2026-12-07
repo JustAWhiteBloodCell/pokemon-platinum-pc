@@ -1,5 +1,7 @@
-"""Tests of the harness driver that need neither the ROM nor the library."""
+"""Tests of the harness driver. None needs the ROM; WatchTest needs the built library and Flatpak, and skips without."""
+import shutil
 import struct
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -66,6 +68,39 @@ class LibraryTest(unittest.TestCase):
 		finally:
 			nds.LIB = old
 
+
+
+# In the SDK, through run.sh: init the library with no ROM, watch reads of a word of main RAM, read it from the
+# harness and as the game would. The harness's own reads must not fire the watch, and the watch's look at the value
+# it logs must not fire it again (that recursion crashed every read watch, exit 139).
+WATCH_PROBE = """
+import ctypes, sys
+sys.path.insert(0, sys.argv[1])
+import nds
+lib = nds._load()
+lib.desmume_harness_init(0, sys.argv[2].encode())
+lib.desmume_harness_watch(1, 0x02000100, 4, 1)
+buf = (ctypes.c_ubyte * 4)()
+lib.desmume_harness_read_block(0x02000100, 4, buf)
+out = (ctypes.c_uint * 6)()
+print("harness reads logged:", lib.desmume_harness_drain(out, 1))
+# A data read, as the game's own: logged once, and the hook's look at the value does not fire it again.
+lib.desmume_memory_read_long(0x02000100)
+print("data reads logged:", lib.desmume_harness_drain(out, 6))
+"""
+
+
+@unittest.skipUnless(nds.LIB.exists() and shutil.which("flatpak"), "needs the built library and Flatpak")
+class WatchTest(unittest.TestCase):
+	def test_read_watch_survives_the_harness_reading(self):
+		battery = nds.BATTERY / "test-watch"
+		battery.mkdir(parents=True, exist_ok=True)
+		here = Path(__file__).resolve().parent
+		r = subprocess.run([str(here / "run.sh"), "-c", WATCH_PROBE, str(here), str(battery)], capture_output=True,
+		                   text=True, timeout=120)
+		self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+		self.assertIn("harness reads logged: 0", r.stdout)
+		self.assertIn("data reads logged: 1", r.stdout)
 
 if __name__ == "__main__":
 	unittest.main()

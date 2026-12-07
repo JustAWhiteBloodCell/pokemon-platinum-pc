@@ -36,6 +36,11 @@ The patch (`0001-harness-api.patch`, zero-context so no DeSmuME code is copied h
   in C, drained in bulk.
 - Upstream's library missed its write hooks on 16- and 32-bit stores to main RAM in one path, and reported an 8-bit
   DTCM store as a read; both fixed.
+- Every read watch crashed the library (exit 139): logging a hit reads the watched value, and upstream calls read hooks
+  on its debug reads too, so the hook fired itself until the stack ran out. Debug reads no longer fire read hooks, and
+  the harness's own reads (`read`, `trace`) are debug reads, so they never show up as hits. `test_nds.py` `WatchTest`
+  fails on the old library and passes on this one. Seen after the fix, 60 frames from `grass-jit.dst`: a read watch
+  on the field RNG logs the same 8 reads under the JIT and the interpreter.
 
 ## Use
 

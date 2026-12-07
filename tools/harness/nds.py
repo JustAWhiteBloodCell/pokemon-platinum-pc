@@ -231,7 +231,7 @@ class Nds:
 	def watch(self, kind: str, addr: int, size: int = 1, on: bool = True) -> None:
 		"""Log every ARM9 write, read or exec ("write", "read", "exec") in [addr, addr+size) inside the
 		library; collect with hits(). The fast way to find who touches what. Exec needs Nds(jit=False).
-		Unverified whether the JIT's own loads and stores reach write and read watches: see docs/harness.md."""
+		The harness's own reads never log. Under the JIT not every access path is proven to log: see docs/harness.md."""
 		if kind == "exec" and self.jit and on:
 			raise RuntimeError("exec watches need Nds(jit=False): the JIT does not call them")
 		self.lib.desmume_harness_watch(WATCH_KINDS[kind], addr, size, int(on))
