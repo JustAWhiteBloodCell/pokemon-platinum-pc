@@ -273,10 +273,23 @@ void drawnInPlay(const rom::Image &image) {
 				turtwig.push_back(t.code);
 			}
 		}
-		const std::vector<std::optional<apps::PartyMemberShown>> members{apps::PartyMemberShown{turtwig, std::nullopt, 5, 20, 20}};
+		const std::vector<std::optional<apps::PartyMemberShown>> members{
+			apps::PartyMemberShown{turtwig, std::nullopt, 5, 20, 20, 387}};
+		auto icon = apps::readPartyIcon(tree, *partyArt, 387);
+		PT_CHECK(icon.has_value() && !apps::readPartyIcon(tree, *partyArt, 201));  // Unown's forms are not read
+		const std::array<const apps::PartyIcon *, 6> icons{icon ? &*icon : nullptr};
 		scene = (*drawing)->at((*game)->state(), 4.0f / 3, {}, *shown);
 		drawn = scene ? renderer->render(*scene) : std::unexpected(render::Error{scene.error().message});
-		PT_CHECK(drawn && differing(*drawn, apps::partyPicture(*partyArt, members, 0), {0, 0}) == 0);
+		PT_CHECK(drawn && differing(*drawn, apps::partyPicture(*partyArt, members, 0, icons), {0, 0}) == 0);
+		// Six frames on, the icon shows its second frame and hops.
+		for (int f = 0; f < 6; ++f) {
+			withName->step(**game, {});
+		}
+		shown = withName->overlays(*renderer, {}, {});
+		scene = shown ? (*drawing)->at((*game)->state(), 4.0f / 3, {}, *shown) : std::unexpected(shown.error());
+		drawn = scene ? renderer->render(*scene) : std::unexpected(render::Error{scene.error().message});
+		PT_CHECK(drawn && differing(*drawn, apps::partyPicture(*partyArt, members, 0, icons, {1}), {0, 0}) == 0 &&
+				 differing(*drawn, apps::partyPicture(*partyArt, members, 0, icons), {0, 0}) > 0);
 		// The first panel is the sheet's top piece, the second the one below it, in the same colours with the cursor
 		// on CANCEL (field-menus.md, Party screen).
 		const std::vector<std::optional<apps::PartyMemberShown>> pair{members[0], members[0]};
@@ -323,6 +336,35 @@ void fades() {
 	const render::Picture half = apps::fadePicture(true, 8);
 	PT_CHECK(half.extent.width == 8 && half.rgba[0] == 255 && half.rgba[3] == 128);
 	PT_CHECK(apps::fadePicture(false, 16).rgba[0] == 0 && apps::fadePicture(false, 16).rgba[3] == 255);
+}
+
+// The icon's frame by HP, as tools/harness/menu_party.py's runs show it: 8, 12, 24 and 40 frames a frame, the first
+// 2 short; a fainted member's held.
+void iconFrames() {
+	const auto frames = [](std::uint16_t hp, std::uint32_t count) {
+		std::vector<int> out;
+		for (std::uint32_t f = 0; f < count; ++f) {
+			out.push_back(apps::partyIconFrame(apps::PartyMemberShown{{}, std::nullopt, 6, hp, 23, 387}, f));
+		}
+		return out;
+	};
+	const auto changes = [](const std::vector<int> &v) {
+		std::vector<std::size_t> at;
+		for (std::size_t i = 1; i < v.size(); ++i) {
+			if (v[i] != v[i - 1]) {
+				at.push_back(i);
+			}
+		}
+		return at;
+	};
+	PT_CHECK(changes(frames(23, 40)) == (std::vector<std::size_t>{6, 14, 22, 30, 38}));
+	PT_CHECK(changes(frames(22, 40)) == (std::vector<std::size_t>{10, 22, 34}));
+	PT_CHECK(changes(frames(12, 40)) == (std::vector<std::size_t>{10, 22, 34}));
+	PT_CHECK(changes(frames(11, 80)) == (std::vector<std::size_t>{22, 46, 70}));
+	PT_CHECK(changes(frames(5, 80)) == (std::vector<std::size_t>{22, 46, 70}));
+	PT_CHECK(changes(frames(4, 120)) == (std::vector<std::size_t>{38, 78, 118}));
+	PT_CHECK(changes(frames(1, 120)) == (std::vector<std::size_t>{38, 78, 118}));
+	PT_CHECK(changes(frames(0, 120)).empty());
 }
 
 // The field menu's entries and keys.
@@ -377,6 +419,7 @@ int main() {
 	yesNo();
 	fieldMenu();
 	fades();
+	iconFrames();
 	board();
 	playersRom();
 	return test::finish("field_menu_test");

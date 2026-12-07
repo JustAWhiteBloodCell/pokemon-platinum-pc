@@ -74,11 +74,31 @@ explainer's reading (`likely`) and the harness's reads of the game's registers, 
 - BG 0: the field's message box frame (`MessageArt`) around a window of 20 x 2 tiles at tile (2, 21), 2 frame tiles
   on its left and 3 on its right, with bank 453's 29, the prompt.
 
-`confirmed` by `menu_party.py`: from a save state on Route 201 with one level-6 Turtwig, the four layers rebuilt from
-the game's VRAM equal the engine's picture (`pt_menu --party 1`) in every pixel (49,152, 0 differ). Not compared: more
-than one member, another panel chosen, lower HP, a female or genderless member, an egg, a status (which replaces the
-level, the explainer says). Sprites are not drawn (O49): the Poké Ball and the member's icon at a panel's top left
-(`pl_poke_icon.narc`), the orange frame around the chosen panel, and the CANCEL button.
+Sprites, read from the game's OAM, OBJ VRAM and OBJ palette RAM with the screen open, each placed by its cell's
+centre (the explainer pointed at the templates and tables):
+
+- CANCEL's box: `pl_plist_gra.narc` member 11's tiles, member 10's cells, member 8's colours, centred at (232, 176),
+  cell 0, or cell 1 (lit) while the cursor is on CANCEL. OBJ priority 2: under BG 1, so CANCEL's word shows on it.
+- The cursor's frame: members 7 and 6, centred at (64, 25), (192, 33), (64, 73), (192, 81), (64, 121), (192, 129) by
+  panel; cell 1 on the first panel, cell 0 on the others; hidden on CANCEL.
+- Each member's ball: members 2 and 1, centred at (16, 14), (144, 22), (16, 62), (144, 70), (16, 110), (144, 118);
+  cell 1 (open) on the cursor's panel, cell 0 on the others.
+- Each member's icon: `poketool/icongra/pl_poke_icon.narc` member species + 7's tiles, member 4's cells, member 0's
+  colour row given by the species' byte in the ARM9 code's table at 0x020F0780, centred at (30, 16), (158, 24),
+  (30, 64), (158, 72), (30, 112), (158, 120). On the cursor's panel it sits 2 right and 2 down, and, unless
+  fainted, 3 up on its first frame and 1 down on its second (a hop). Its two frames change every 8 frames at full HP,
+  12 in the green, 24 in the yellow and 40 in the red, the first frame 2 short; a fainted icon holds its first frame
+  (seen on the game's OAM tile with the HP written to 23, 22, 12, 11, 5, 4, 1 and 0 of 23).
+- Priority 1, over BG 1 and under BG 0, the lower OAM entries on top: the icons, then the balls, then the cursor.
+
+`confirmed` by `menu_party.py`: from a save state on Route 201 with one level-6 Turtwig, copied into the next slots,
+the game's BG layers and sprites, composed by priority on a frame where the icons show their first frame, equal the
+engine's picture (`pt_menu --party COUNT --cursor N`) in every pixel (49,152, 0 differ) with 1, 2, 3 and 6 members,
+the cursor on the first, second and fourth panel and on CANCEL; with the icons' second frame or another cursor, the
+check finds 390 and 9,498 pixels apart. Not compared: lower HP on the panel's words and bar, a female or genderless
+member, an egg or a form (their icons are not read: none is drawn), another species' icon colour row, a status
+(which replaces the level, and makes the icon shiver, the explainer says), a held item's sprite, the status sprite,
+the lower screen. When the screen opens is not matched: the game takes about 38 frames to show it.
 
 In play, its keys are ours (the game's cursor is not read): Up and Left go back through the members and CANCEL, Down
 and Right on; B, or A on CANCEL, goes back to the field menu. A on a member does nothing yet. `field_menu_test` opens it
@@ -143,6 +163,6 @@ sequences and that a whole black fade over Route 201, the board and the YES/NO m
 
 ## Not done
 
-No sound for the YES/NO menu or the field menu: play plays none (O50). The party screen's sprites and its member
-menu, the bag, the trainer card, saving and the options are not done (O49). A fade is not drawn over the battle or
-the party screen, and a script stopped by an error after a fade out leaves the screen at the colour (O52).
+No sound for the YES/NO menu or the field menu: play plays none (O50). Eggs' and forms' icons, the status and
+held-item sprites and the party screen's member menu, the bag, the trainer card, saving and the options are not done
+(O49). A fade is not drawn over the battle or the party screen, and a script stopped by an error after a fade out leaves the screen at the colour (O52).

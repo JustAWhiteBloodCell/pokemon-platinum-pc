@@ -276,13 +276,14 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed) {
 			name = charactersOf(species_[b.species]);
 		}
 		members_[n] = PartyMemberShown{std::move(name), data_ != nullptr ? isFemale(b, *data_) : std::nullopt, b.level, b.hp,
-									   b.maxHp};
+									   b.maxHp, b.species};
 	}
 	if (partyCursor_) {
 		// Our keys, not the game's (O49): Up and Left go back through the members and CANCEL, Down and Right on.
 		using input::Action;
 		const auto stops = static_cast<std::uint8_t>(std::min<std::size_t>(party.size(), 6) + 1);
 		std::uint8_t &cursor = *partyCursor_;
+		++partyFrames_;
 		if (input::has(pressed, Action::Up) || input::has(pressed, Action::Left)) {
 			cursor = static_cast<std::uint8_t>((cursor + stops - 1) % stops);
 		}
@@ -310,6 +311,7 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed) {
 		last_ = *chosen;
 		if (*chosen == FieldEntry::Pokemon) {
 			partyCursor_ = 0;
+			partyFrames_ = 0;
 		} else {
 			open_->notice = true;
 		}
@@ -398,11 +400,28 @@ rom::Result<std::span<const PlayDrawing::Overlay>> FieldMenus::overlays(render::
 																		const MessageBox &box) {
 	overlays_.clear();
 	if (partyCursor_) {
-		if (!partyDrawn_ || partyDrawn_->first != *partyCursor_ || partyDrawn_->second != members_ || !partyTexture_) {
-			if (auto kept = keep(renderer, partyTexture_, partyPicture(partyArt_, members_, *partyCursor_)); !kept) {
+		std::array<const PartyIcon *, 6> icons{};
+		std::array<std::uint8_t, 6> frames{};
+		for (std::size_t n = 0; n < members_.size() && n < 6; ++n) {
+			if (!members_[n]) {
+				continue;
+			}
+			auto icon = icons_.find(members_[n]->species);
+			if (icon == icons_.end()) {
+				// Eggs' and forms' icons are not read (O49): those members show none.
+				auto read = readPartyIcon(*tree_, partyArt_, members_[n]->species);
+				icon = icons_.emplace(members_[n]->species, read ? std::optional<PartyIcon>(std::move(*read)) : std::nullopt).first;
+			}
+			icons[n] = icon->second ? &*icon->second : nullptr;
+			frames[n] = partyIconFrame(*members_[n], partyFrames_);
+		}
+		if (!partyDrawn_ || std::get<0>(*partyDrawn_) != *partyCursor_ || std::get<1>(*partyDrawn_) != members_ ||
+			std::get<2>(*partyDrawn_) != frames || !partyTexture_) {
+			if (auto kept = keep(renderer, partyTexture_, partyPicture(partyArt_, members_, *partyCursor_, icons, frames));
+				!kept) {
 				return std::unexpected(kept.error());
 			}
-			partyDrawn_ = {{*partyCursor_, members_}};
+			partyDrawn_ = {*partyCursor_, members_, frames};
 		}
 		overlays_.push_back({{0, 0}, {256, 192}, partyTexture_.get()});
 		return std::span<const PlayDrawing::Overlay>(overlays_);

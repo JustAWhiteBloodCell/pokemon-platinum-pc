@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "apps/battle_view.h"
+#include "convert/g2d.h"
 #include <string>
 
 namespace pt::apps {
@@ -22,6 +23,64 @@ Result<T> member(const fs::Tree &tree, std::size_t n, Result<T> (*read)(rom::Byt
 		return std::unexpected(Error{std::string(kArchive) + " member " + std::to_string(n) + ": " + out.error().message});
 	}
 	return out;
+}
+
+constexpr char kIcons[] = "poketool/icongra/pl_poke_icon.narc";
+// The icons' colour rows, one byte an icon index from 0, in the ARM9 code (field-menus.md, Party screen).
+constexpr std::uint32_t kIconRowsAddress = 0x020F0780, kIconRowsCount = 0x21C;
+// Species whose icon depends on a form: Unown, Deoxys, Burmy, Wormadam, Shellos, Gastrodon, Rotom, Giratina, Shaymin.
+constexpr std::array<std::uint16_t, 9> kFormSpecies{201, 386, 412, 413, 422, 423, 479, 487, 492};
+
+// The sprites' centres, in pixels, by panel: the ball, the icon and the cursor's frame; CANCEL's box.
+constexpr std::array<std::array<std::int32_t, 2>, 6> kBallAt{{{16, 14}, {144, 22}, {16, 62}, {144, 70}, {16, 110}, {144, 118}}};
+constexpr std::array<std::array<std::int32_t, 2>, 6> kIconAt{{{30, 16}, {158, 24}, {30, 64}, {158, 72}, {30, 112}, {158, 120}}};
+constexpr std::array<std::array<std::int32_t, 2>, 6> kCursorAt{{{64, 25}, {192, 33}, {64, 73}, {192, 81}, {64, 121}, {192, 129}}};
+constexpr std::array<std::int32_t, 2> kCancelBoxAt{232, 176};
+
+template <class T>
+Result<T> iconMember(const fs::Tree &tree, std::size_t n, Result<T> (*read)(rom::Bytes)) {
+	auto bytes = tree.member(kIcons, n);
+	auto out = bytes ? read(*bytes) : std::unexpected(Error{bytes.error().message});
+	if (!out) {
+		return std::unexpected(Error{std::string(kIcons) + " member " + std::to_string(n) + ": " + out.error().message});
+	}
+	return out;
+}
+
+Result<SpriteArt> sprite(const fs::Tree &tree, std::size_t tiles, std::size_t cells, std::size_t needed) {
+	auto t = member<formats::g2d::Tiles>(tree, tiles, formats::g2d::readTiles);
+	auto c = member<formats::g2d::Cells>(tree, cells, formats::g2d::readCells);
+	if (!t || !c) {
+		return std::unexpected(!t ? t.error() : c.error());
+	}
+	if (c->cells.size() < needed) {
+		return std::unexpected(Error{std::string(kArchive) + " member " + std::to_string(cells) + ": fewer than " +
+									std::to_string(needed) + " cells"});
+	}
+	return SpriteArt{std::move(*t), std::move(*c)};
+}
+
+std::array<std::uint8_t, 4> rgba(std::uint16_t c);
+
+// A cell's opaque pixels with its centre at (cx, cy), in `colors` (each OAM entry's colour row as stored).
+void drawCell(render::Picture &out, const formats::g2d::Cells &cells, std::size_t cell, const formats::g2d::Tiles &tiles,
+			  const formats::g2d::Palettes &colors, std::int32_t cx, std::int32_t cy) {
+	constexpr std::uint32_t half = 64;
+	auto image = convert::cellImage(cells, cell, tiles, colors, {.half = half});
+	if (!image) {
+		return;  // readPartyArt checked the cells; a short tile set leaves pixels clear.
+	}
+	for (std::uint32_t y = 0; y < image->height; ++y) {
+		for (std::uint32_t x = 0; x < image->width; ++x) {
+			const std::size_t i = (std::size_t{y} * image->width + x) * 4;
+			const std::int64_t px = std::int64_t{cx} - half + x, py = std::int64_t{cy} - half + y;
+			if (image->rgba[i + 3] == 0 || px < 0 || py < 0 || px >= 256 || py >= 192) {
+				continue;
+			}
+			std::copy_n(image->rgba.begin() + static_cast<std::ptrdiff_t>(i), 4,
+						out.rgba.begin() + static_cast<std::ptrdiff_t>((py * 256 + px) * 4));
+		}
+	}
 }
 
 std::array<std::uint8_t, 4> rgba(std::uint16_t c) {
@@ -164,9 +223,46 @@ Result<PartyArt> readPartyArt(const fs::Tree &tree) {
 	if (bank->size() <= kPromptEntry || digits->count() < 13) {
 		return std::unexpected(Error{"the party screen's words: bank 453 or the small digits are short"});
 	}
+	auto ball = sprite(tree, 2, 1, 2);
+	auto cursor = sprite(tree, 7, 6, 2);
+	auto cancelBox = sprite(tree, 11, 10, 2);
+	auto spriteColors = member<formats::g2d::Palettes>(tree, 8, formats::g2d::readPalettes);
+	auto iconCells = iconMember<formats::g2d::Cells>(tree, 4, formats::g2d::readCells);
+	auto iconColors = iconMember<formats::g2d::Palettes>(tree, 0, formats::g2d::readPalettes);
+	if (!ball || !cursor || !cancelBox || !spriteColors || !iconCells || !iconColors) {
+		return std::unexpected(!ball ? ball.error() : !cursor ? cursor.error() : !cancelBox ? cancelBox.error()
+							   : !spriteColors ? spriteColors.error() : !iconCells ? iconCells.error() : iconColors.error());
+	}
+	if (iconCells->cells.size() < 2 || iconColors->colors.size() < 16 * 3 || spriteColors->colors.size() < 16) {
+		return std::unexpected(Error{"the party screen's sprites: too few icon cells or colours"});
+	}
+	const rom::Image &image = tree.image();
+	const auto &arm9 = image.header().arm9;
+	if (std::size_t{arm9.romOffset} + arm9.size > image.bytes().size() || kIconRowsAddress < arm9.ramAddress ||
+		!rom::fits(image.bytes().subspan(arm9.romOffset, arm9.size), kIconRowsAddress - arm9.ramAddress, kIconRowsCount)) {
+		return std::unexpected(Error{"the party screen: the icons' colour rows lie outside the ARM9 code"});
+	}
+	const auto rows = image.bytes().subspan(arm9.romOffset + (kIconRowsAddress - arm9.ramAddress), kIconRowsCount);
 	return PartyArt{std::move(*tiles), std::move(*colors), std::move(*back), std::move(*pieces), std::move(*font),
 					std::move(*digits), charactersOf((*bank)[kCancelEntry]), charactersOf((*bank)[kMaleEntry]),
-					charactersOf((*bank)[kFemaleEntry]), charactersOf((*bank)[kPromptEntry]), std::move(*box)};
+					charactersOf((*bank)[kFemaleEntry]), charactersOf((*bank)[kPromptEntry]), std::move(*box),
+					std::move(*ball), std::move(*cursor), std::move(*cancelBox), std::move(*spriteColors),
+					std::move(*iconCells), std::move(*iconColors), std::vector<std::uint8_t>(rows.begin(), rows.end())};
+}
+
+Result<PartyIcon> readPartyIcon(const fs::Tree &tree, const PartyArt &art, std::uint16_t species) {
+	if (species == 0 || species >= 494 || std::ranges::contains(kFormSpecies, species)) {
+		return std::unexpected(Error{"the party screen: no icon read for species " + std::to_string(species) +
+									" (eggs and forms are not read yet)"});
+	}
+	if (species >= art.iconRows.size() || art.iconRows[species] > 2) {
+		return std::unexpected(Error{"the party screen: species " + std::to_string(species) + " has no icon colour row"});
+	}
+	auto tiles = iconMember<formats::g2d::Tiles>(tree, species + 7u, formats::g2d::readTiles);
+	if (!tiles) {
+		return std::unexpected(tiles.error());
+	}
+	return PartyIcon{std::move(*tiles), art.iconRows[species]};
 }
 
 render::Picture partyBackground(const PartyArt &art, std::span<const PartyPanel, 6> panels) {
@@ -197,8 +293,19 @@ render::Picture partyBackground(const PartyArt &art, std::span<const PartyPanel,
 	return out;
 }
 
+std::uint8_t partyIconFrame(const PartyMemberShown &member, std::uint32_t frames) {
+	const std::uint32_t fill = barFill(member.hp, member.maxHp, 48);
+	if (member.hp == 0 || fill == 0) {
+		return 0;
+	}
+	const std::uint32_t period = member.hp >= member.maxHp ? 8 : fill > 24 ? 12 : fill * 5 >= 48 ? 24 : 40;
+	// The first frame shows 2 frames short of a whole period.
+	return static_cast<std::uint8_t>((frames + 2) / period & 1);
+}
+
 render::Picture partyPicture(const PartyArt &art, std::span<const std::optional<PartyMemberShown>> members,
-							 std::uint8_t cursor) {
+							 std::uint8_t cursor, std::span<const PartyIcon *const> icons,
+							 std::array<std::uint8_t, 6> frames) {
 	std::array<PartyPanel, 6> panels{};
 	for (std::size_t n = 0; n < std::min<std::size_t>(members.size(), 6); ++n) {
 		if (const auto &m = members[n]) {
@@ -209,6 +316,14 @@ render::Picture partyPicture(const PartyArt &art, std::span<const std::optional<
 	render::Picture out = partyBackground(art, panels);
 	const std::vector<std::uint16_t> colors = panelColors(art, panels);
 	const auto c = [&](std::size_t row, std::size_t k) { return colors[row * 16 + k]; };
+	const std::size_t count = std::min<std::size_t>(members.size(), 6);
+	std::size_t shown = 0;
+	for (std::size_t n = 0; n < count; ++n) {
+		shown = members[n] ? n + 1 : shown;
+	}
+	// CANCEL's box, lit while the cursor is past the members.
+	drawCell(out, art.cancelBox.cells, cursor >= shown ? 1 : 0, art.cancelBox.tiles, art.spriteColors, kCancelBoxAt[0],
+			 kCancelBoxAt[1]);
 	// CANCEL, centred in its window of 5 x 2 tiles at tile (26, 21).
 	std::int64_t width = 0;
 	for (const std::uint16_t code : art.cancel) {
@@ -239,6 +354,37 @@ render::Picture partyPicture(const PartyArt &art, std::span<const std::optional<
 				put(out, x + 64 + bx, y + 24 + by, c(3 + n, by == 2 || by == 5 ? 10 : 9));
 			}
 		}
+	}
+	// Sprites over BG 1, the earlier drawn under the later: the cursor's frame, then the balls and the icons from the
+	// last panel up.
+	if (cursor < shown) {
+		drawCell(out, art.cursor.cells, cursor == 0 ? 1 : 0, art.cursor.tiles, art.spriteColors, kCursorAt[cursor][0],
+				 kCursorAt[cursor][1]);
+	}
+	for (std::size_t n = count; n-- > 0;) {
+		if (members[n]) {
+			drawCell(out, art.ball.cells, n == cursor ? 1 : 0, art.ball.tiles, art.spriteColors, kBallAt[n][0], kBallAt[n][1]);
+		}
+	}
+	for (std::size_t n = std::min(count, icons.size()); n-- > 0;) {
+		if (!members[n] || !icons[n]) {
+			continue;
+		}
+		formats::g2d::Palettes row = art.iconColors;
+		for (std::size_t r = 0; r * 16 < row.colors.size(); ++r) {
+			std::copy_n(art.iconColors.colors.begin() + icons[n]->row * 16, 16, row.colors.begin() + static_cast<std::ptrdiff_t>(r * 16));
+		}
+		const std::uint8_t frame = frames[n] & 1;
+		std::int32_t x = kIconAt[n][0], y = kIconAt[n][1];
+		if (n == cursor) {
+			// The chosen icon sits 2 down and right, and hops while its animation moves (field-menus.md).
+			x += 2;
+			y += 2;
+			if (members[n]->hp > 0) {
+				y += frame == 0 ? -3 : 1;
+			}
+		}
+		drawCell(out, art.iconCells, frame, icons[n]->tiles, row, x, y);
 	}
 	// The box: the message box's frame tiles in its scheme (play.md, Talking), 2 on the left and 3 on the right of the
 	// window, its rows the top, middle and bottom bands.

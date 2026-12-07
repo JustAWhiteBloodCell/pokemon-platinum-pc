@@ -2,14 +2,15 @@
 // magenta where it is clear.
 //
 // usage: pt_menu [--rom ROM] --picture OUT.ppm (--yes-no CURSOR | --board STYLE,PICTURE [--message BANK,ENTRY] |
-//                --field CURSOR [--name NAME] | --party COUNT) [--font N]
+//                --field CURSOR [--name NAME] | --party COUNT [--cursor N] [--icon-frame F]) [--font N]
 //   --rom      the player's ROM; PT_ROM by default
 //   --yes-no   the YES/NO menu of command 62, its cursor on YES (0) or NO (1): 64 x 48, drawn at (192, 96)
 //   --board    a signboard of commands 54-57: 256 x 48, drawn at (0, 144); with --message, the first page of that
 //              message of pl_msg.narc on it, else no text
 //   --field    the field menu on X with Pokémon, Bag, the player, Save, Options and Exit, the cursor on that row:
 //              104 x 160, drawn at (152, 0); NAME, in capitals A-Z, is the player's
-//   --party    the party screen's background, layers 3 and 2, with COUNT members at full HP: 256 x 192 at (0, 0)
+//   --party    the party screen with COUNT members at full HP, its cursor on member N (COUNT for CANCEL; 0 by
+//              default) and the icons in frame F (0 or 1): 256 x 192 at (0, 0)
 //   --font     the member of graphic/pl_font.narc to write with; 0 by default
 #include <algorithm>
 #include <array>
@@ -60,6 +61,7 @@ int main(int argc, char **argv) {
 	std::string romPath = std::getenv("PT_ROM") != nullptr ? std::getenv("PT_ROM") : "";
 	std::string picture;
 	std::optional<std::uint8_t> yesNo, field, party;
+	std::uint8_t partyCursor = 0, iconFrame = 0;
 	std::string name;
 	std::uint16_t fontMember = 0;
 	std::optional<std::array<std::uint16_t, 2>> board, message;
@@ -84,6 +86,10 @@ int main(int argc, char **argv) {
 			field = static_cast<std::uint8_t>(std::atoi(value.c_str()));
 		} else if (arg == "--party") {
 			party = static_cast<std::uint8_t>(std::min(6, std::max(0, std::atoi(value.c_str()))));
+		} else if (arg == "--cursor") {
+			partyCursor = static_cast<std::uint8_t>(std::min(6, std::max(0, std::atoi(value.c_str()))));
+		} else if (arg == "--icon-frame") {
+			iconFrame = static_cast<std::uint8_t>(std::atoi(value.c_str()) != 0);
 		} else if (arg == "--name") {
 			name = value;
 		} else if (arg == "--font") {
@@ -123,10 +129,18 @@ int main(int argc, char **argv) {
 		if (!species || species->size() <= 387) {
 			return fail("the species names, bank 412");
 		}
+		auto icon = apps::readPartyIcon(tree, *art, 387);
+		if (!icon) {
+			return fail(icon.error().message);
+		}
+		std::array<const apps::PartyIcon *, 6> icons{};
 		for (std::size_t n = 0; n < *party; ++n) {
 			members[n] = apps::PartyMemberShown{charactersOf((*species)[387]), false, 6, 23, 23};
+			icons[n] = &*icon;
 		}
-		return writePicture(apps::partyPicture(*art, members, 0), picture);
+		std::array<std::uint8_t, 6> frames{};
+		frames.fill(iconFrame);
+		return writePicture(apps::partyPicture(*art, members, partyCursor, icons, frames), picture);
 	}
 	auto art = apps::readMenuArt(tree, field ? apps::MenuStyle::List : apps::MenuStyle::Plain);
 	if (!bank || !art) {

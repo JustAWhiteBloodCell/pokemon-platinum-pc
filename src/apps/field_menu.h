@@ -6,6 +6,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <tuple>
 #include <vector>
 
 #include "apps/party_screen.h"
@@ -154,7 +155,10 @@ private:
 	const sim::battle::Data *data_;
 	std::optional<std::uint8_t> partyCursor_;
 	std::vector<std::optional<PartyMemberShown>> members_;  // the party as the last step saw it
-	std::optional<std::pair<std::uint8_t, std::vector<std::optional<PartyMemberShown>>>> partyDrawn_;
+	std::uint32_t partyFrames_ = 0;  // since the party screen opened
+	std::map<std::uint16_t, std::optional<PartyIcon>> icons_;  // by species; none where none is read
+	std::optional<std::tuple<std::uint8_t, std::vector<std::optional<PartyMemberShown>>, std::array<std::uint8_t, 6>>>
+		partyDrawn_;
 	std::shared_ptr<const render::Texture> partyTexture_;
 	std::shared_ptr<const render::Texture> menuTexture_, noticeTexture_;
 	std::optional<std::uint8_t> yesNoDrawn_;

@@ -20,6 +20,12 @@ namespace pt::apps {
 // layer 3) and member 22's sheet of panel pieces (copied into BG layer 2).
 // The words and letters: pl_font.narc member 0 (the font) and member 4 (the small digits: 0-9, the slash, the level
 // sign), bank 453's CANCEL (1), gender signs (27 male, 28 female) and the prompt (29); the message box's art.
+// A sprite's tiles and cells.
+struct SpriteArt {
+	formats::g2d::Tiles tiles;
+	formats::g2d::Cells cells;
+};
+
 struct PartyArt {
 	formats::g2d::Tiles tiles;
 	formats::g2d::Palettes colors;
@@ -28,9 +34,25 @@ struct PartyArt {
 	formats::g2d::Tiles digits;
 	std::vector<std::uint16_t> cancel, male, female, prompt;
 	MessageArt box;
+	// The sprites (field-menus.md, Party screen): pl_plist_gra members 2 and 1 (the ball), 7 and 6 (the cursor), 11
+	// and 10 (CANCEL's box), all in member 8's colours; the icons' cells (pl_poke_icon member 4), colours (member 0)
+	// and the species' icon colour rows from the ARM9 code.
+	SpriteArt ball, cursor, cancelBox;
+	formats::g2d::Palettes spriteColors;
+	formats::g2d::Cells iconCells;
+	formats::g2d::Palettes iconColors;
+	std::vector<std::uint8_t> iconRows;
 };
 inline constexpr std::uint16_t kPartyBank = 453, kCancelEntry = 1, kMaleEntry = 27, kFemaleEntry = 28, kPromptEntry = 29;
 [[nodiscard]] rom::Result<PartyArt> readPartyArt(const fs::Tree &tree);
+
+// A species' icon: its two frames' tiles (pl_poke_icon member species + 7) and its colour row in member 0.
+struct PartyIcon {
+	formats::g2d::Tiles tiles;
+	std::uint8_t row = 0;
+};
+// Eggs and forms are refused: their icons are not read yet (O49).
+[[nodiscard]] rom::Result<PartyIcon> readPartyIcon(const fs::Tree &tree, const PartyArt &art, std::uint16_t species);
 
 // The six panels' places, in tiles: two columns, the right one a tile lower, six tiles apart; each 16 x 6.
 inline constexpr std::array<std::array<std::uint8_t, 2>, 6> kPartyPanels{{{0, 0}, {16, 1}, {0, 6}, {16, 7}, {0, 12}, {16, 13}}};
@@ -41,8 +63,12 @@ struct PartyMemberShown {
 	std::optional<bool> female;  // none: no sign
 	std::uint8_t level = 1;
 	std::uint16_t hp = 0, maxHp = 0;
+	std::uint16_t species = 0;  // for its icon
 	bool operator==(const PartyMemberShown &) const = default;
 };
+// The frame (0 or 1) a member's icon shows `frames` frames after the screen opened (field-menus.md, Party screen): it
+// changes every 8 frames at full HP, 12 in the green, 24 in the yellow and 40 in the red; a fainted one holds 0.
+[[nodiscard]] std::uint8_t partyIconFrame(const PartyMemberShown &member, std::uint32_t frames);
 
 // What a panel shows: no member, or a member with its HP's colour class (the HP box's rule: 0 none, 1 red, 2
 // yellow, 3 and 4 green).
@@ -62,8 +88,11 @@ struct PartyPanel {
 // name at (6, 1) and its gender sign 64 pixels on, the level at (0, 4) (the sign at pixel (5, 2), three digits from 21),
 // the HP at (7, 4) (now right-aligned in three digits from pixel 4, the slash at 28, the full HP from 36, all 2 down)
 // and the HP bar at (8, 3), 48 pixels wide; the panel at `cursor` chosen. Over them (BG layer 0), the message box's
-// frame around a window of 20 x 2 tiles at tile (2, 21), with the prompt.
+// frame around a window of 20 x 2 tiles at tile (2, 21), with the prompt. The sprites go between the layers as the
+// game's priorities put them: CANCEL's box (lit on the cursor) under BG 1; the cursor's frame, the members' balls
+// (open on the cursor) and their icons (`icons[n]`, in frame `frames[n]`) over it.
 [[nodiscard]] render::Picture partyPicture(const PartyArt &art, std::span<const std::optional<PartyMemberShown>> members,
-										   std::uint8_t cursor);
+										   std::uint8_t cursor, std::span<const PartyIcon *const> icons = {},
+										   std::array<std::uint8_t, 6> frames = {});
 
 }  // namespace pt::apps
