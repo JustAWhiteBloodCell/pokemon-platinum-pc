@@ -110,12 +110,31 @@ pixels, drawn after the message box, their clear pixels showing the field):
   take the answer from A, B, up and down;
 - while `ScriptState::board` is set and a message is shown, the board with the message's page in the message box's
   place, and no message box. The board's open and closed requests are not drawn apart: it shows from 54 to 56's
-  removal whenever a message is up, with no slide.
+  removal whenever a message is up, with no slide;
+- while `ScriptState::fade` is set and not at level 0, the fade's colour over all of it (Screen fades).
 
 Each picture is made again only when what it shows changes. `field_menu_test` draws both over Route 201 on a software
 device with PlayDrawing and finds every opaque pixel of each picture in its place (0 differ). Not seen in a window.
 
+## Screen fades
+
+Command 188 (game-scripts.md, Command 188) leaves `ScriptState::fade`: in or out, black or white, the steps, the step
+frames and the frames since 188. `apps::fadeLevel` gives the master brightness it shows on that frame, in sixteenths
+toward the colour (`confirmed`: `tools/harness/menu_fade.py` reads 0x0400006C on each frame of six fades, out then
+in, of 1, 3, 4, 5, 6 and 7 steps of 1 to 3 frames, black and white, and the rule gives every value of all twelve):
+
+- each step is a share of 4096 / steps, rounded down; step k shows from frame 2 × step frames × k − 1 after 188's;
+- a fade out shows (k × share) / 256 rounded down, and 16 at the last step; a fade in, (4096 − k × share) / 256 rounded
+  down, and 0 at the last step. A fade in shows 16 on 188's own frame.
+
+The DS's master brightness moves each 5-bit colour c toward white by (31 − c) × level / 16, or toward black by
+c × level / 16. Play draws it as the colour at alpha level / 16 over the whole DS screen, after the message box and
+the menus, so a mix with the 8-bit colours that may differ from the DS's by one step of 31 (not compared). Nothing is
+drawn at level 0, and the colour stays after a fade out until a fade in. `field_menu_test` checks the twelve measured
+sequences and that a whole black fade over Route 201, the board and the YES/NO menu leaves every pixel black.
+
 ## Not done
 
 No sound for the YES/NO menu or the field menu: play plays none (O50). The party screen's sprites and its member
-menu, the bag, the trainer card, saving and the options are not done (O49).
+menu, the bag, the trainer card, saving and the options are not done (O49). A fade is not drawn over the battle or
+the party screen, and a script stopped by an error after a fade out leaves the screen at the colour (O52).

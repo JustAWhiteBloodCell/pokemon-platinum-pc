@@ -93,8 +93,15 @@ struct BoardArt {
 [[nodiscard]] render::Picture boardPicture(const BoardArt &art, const formats::g2d::Tiles *picture, std::uint8_t style,
 										   const render::Picture &text, const MessageArt &textArt);
 
+// A script's screen fade (field-menus.md, Screen fades): how far the screen is toward the fade's colour on the fade's frame,
+// in sixteenths, 0 to 16.
+[[nodiscard]] std::uint8_t fadeLevel(const script::Fade &fade);
+// The fade's colour at `level` sixteenths, to mix over the whole screen.
+[[nodiscard]] render::Picture fadePicture(bool white, std::uint8_t level);
+
 // The menus over play's field (field-menus.md, In play): the YES/NO menu while the scripts wait for its answer, and the
-// signboard in the message box's place while one is built and a message is shown. Reads the scripts; never changes
+// signboard in the message box's place while one is built and a message is shown, and a script's fade over all of
+// it. Reads the scripts; never changes
 // them.
 class FieldMenus {
 public:
@@ -153,6 +160,8 @@ private:
 	std::optional<std::uint8_t> yesNoDrawn_;
 	std::optional<std::pair<script::Board, MessageBox>> boardDrawn_;
 	std::shared_ptr<const render::Texture> yesNo_, boardTexture_;
+	std::optional<std::pair<bool, std::uint8_t>> fadeDrawn_;
+	std::shared_ptr<const render::Texture> fadeTexture_;
 	std::vector<std::shared_ptr<const render::Texture>> leaving_, gone_;
 	std::vector<PlayDrawing::Overlay> overlays_;
 };

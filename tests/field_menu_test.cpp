@@ -196,6 +196,21 @@ void drawnInPlay(const rom::Image &image) {
 				differing(*drawn, yesNo, {192, 96}), differing(*drawn, board, {0, 144}));
 	menus->forget();
 
+	// A black fade at its end hides the whole screen, the menus and the box with it.
+	scripts.fade = script::Fade{.steps = 1, .stepFrames = 1, .elapsed = 2};
+	overlays = menus->overlays(*renderer, scripts, box);
+	PT_CHECK(overlays && overlays->size() == 3 && (*overlays)[2].size == (std::array<float, 2>{256, 192}));
+	if (overlays) {
+		scene = (*drawing)->at((*game)->state(), 4.0f / 3, {}, *overlays);
+		drawn = scene ? renderer->render(*scene) : std::unexpected(render::Error{scene.error().message});
+		render::Picture black{render::kDsScreen, std::vector<std::uint8_t>(256 * 192 * 4, 0)};
+		for (std::size_t i = 3; i < black.rgba.size(); i += 4) {
+			black.rgba[i] = 255;
+		}
+		PT_CHECK(drawn && differing(*drawn, black, {0, 0}) == 0);
+	}
+	menus->forget();
+
 	// The field menu on X, on Bag after Down; Bag is not there yet; B closes it. Not while a message shows.
 	const std::vector<std::uint16_t> name{0x12B, 0x12C};
 	auto withName = apps::FieldMenus::create(tree, name);
@@ -271,6 +286,33 @@ void drawnInPlay(const rom::Image &image) {
 	withName->forget();
 }
 
+// A fade's level frame by frame, as the game's master brightness read in tools/harness/menu_fade.py.
+void fades() {
+	const auto levels = [](bool in, std::uint16_t steps, std::uint16_t stepFrames, std::uint32_t frames) {
+		std::vector<int> out;
+		for (std::uint32_t f = 0; f < frames; ++f) {
+			out.push_back(apps::fadeLevel(script::Fade{.in = in, .steps = steps, .stepFrames = stepFrames, .elapsed = f}));
+		}
+		return out;
+	};
+	PT_CHECK(levels(false, 6, 1, 14) == (std::vector<int>{0, 2, 2, 5, 5, 7, 7, 10, 10, 13, 13, 16, 16, 16}));
+	PT_CHECK(levels(true, 6, 1, 14) == (std::vector<int>{16, 13, 13, 10, 10, 8, 8, 5, 5, 2, 2, 0, 0, 0}));
+	PT_CHECK(levels(false, 4, 1, 9) == (std::vector<int>{0, 4, 4, 8, 8, 12, 12, 16, 16}));
+	PT_CHECK(levels(true, 4, 1, 9) == (std::vector<int>{16, 12, 12, 8, 8, 4, 4, 0, 0}));
+	PT_CHECK(levels(false, 7, 1, 15) == (std::vector<int>{0, 2, 2, 4, 4, 6, 6, 9, 9, 11, 11, 13, 13, 16, 16}));
+	PT_CHECK(levels(true, 7, 1, 15) == (std::vector<int>{16, 13, 13, 11, 11, 9, 9, 6, 6, 4, 4, 2, 2, 0, 0}));
+	PT_CHECK(levels(false, 5, 2, 8) == (std::vector<int>{0, 0, 0, 3, 3, 3, 3, 6}));
+	PT_CHECK(levels(true, 5, 2, 21) == (std::vector<int>{16, 16, 16, 12, 12, 12, 12, 9, 9, 9, 9, 6, 6, 6, 6, 3, 3, 3, 3, 0, 0}));
+	PT_CHECK(levels(false, 3, 3, 18) ==
+			 (std::vector<int>{0, 0, 0, 0, 0, 5, 5, 5, 5, 5, 5, 10, 10, 10, 10, 10, 10, 16}));
+	PT_CHECK(levels(true, 3, 3, 18) == (std::vector<int>{16, 16, 16, 16, 16, 10, 10, 10, 10, 10, 10, 5, 5, 5, 5, 5, 5, 0}));
+	PT_CHECK(levels(false, 1, 2, 5) == (std::vector<int>{0, 0, 0, 16, 16}));
+	PT_CHECK(levels(true, 1, 2, 5) == (std::vector<int>{16, 16, 16, 0, 0}));
+	const render::Picture half = apps::fadePicture(true, 8);
+	PT_CHECK(half.extent.width == 8 && half.rgba[0] == 255 && half.rgba[3] == 128);
+	PT_CHECK(apps::fadePicture(false, 16).rgba[0] == 0 && apps::fadePicture(false, 16).rgba[3] == 255);
+}
+
 // The field menu's entries and keys.
 void fieldMenu() {
 	using apps::FieldEntry;
@@ -322,6 +364,7 @@ int main() {
 	window();
 	yesNo();
 	fieldMenu();
+	fades();
 	board();
 	playersRom();
 	return test::finish("field_menu_test");

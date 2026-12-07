@@ -466,7 +466,41 @@ rom::Result<std::span<const PlayDrawing::Overlay>> FieldMenus::overlays(render::
 								 noticeTexture_.get()});
 		}
 	}
+	if (scripts.fade) {
+		const std::pair<bool, std::uint8_t> fade{scripts.fade->white, fadeLevel(*scripts.fade)};
+		if (fade.second > 0) {
+			if (fadeDrawn_ != fade || !fadeTexture_) {
+				if (auto kept = keep(renderer, fadeTexture_, fadePicture(fade.first, fade.second)); !kept) {
+					return std::unexpected(kept.error());
+				}
+				fadeDrawn_ = fade;
+			}
+			overlays_.push_back({{0, 0}, {256, 192}, fadeTexture_.get()});
+		}
+	}
 	return std::span<const PlayDrawing::Overlay>(overlays_);
+}
+
+std::uint8_t fadeLevel(const script::Fade &fade) {
+	const std::uint32_t steps = std::max<std::uint32_t>(fade.steps, 1);
+	const std::uint32_t stepFrames = 2u * std::max<std::uint32_t>(fade.stepFrames, 1);
+	const std::uint32_t done = std::min(steps, (fade.elapsed + 1) / stepFrames);
+	if (done == steps) {
+		return fade.in ? 0 : 16;
+	}
+	const std::uint32_t share = done * (4096 / steps);
+	return static_cast<std::uint8_t>((fade.in ? 4096 - share : share) >> 8);
+}
+
+render::Picture fadePicture(bool white, std::uint8_t level) {
+	// Master brightness moves each colour toward white or black by level / 16 of the way: a mix at that alpha.
+	const std::uint8_t c = white ? 255 : 0;
+	const auto alpha = static_cast<std::uint8_t>((std::min<std::uint32_t>(level, 16) * 255 + 8) / 16);
+	render::Picture out{{8, 8}, {}};
+	for (std::size_t i = 0; i < 64; ++i) {
+		out.rgba.insert(out.rgba.end(), {c, c, c, alpha});
+	}
+	return out;
 }
 
 void FieldMenus::pictureEnded() {
@@ -476,6 +510,8 @@ void FieldMenus::pictureEnded() {
 void FieldMenus::forget() {
 	yesNo_.reset();
 	boardTexture_.reset();
+	fadeTexture_.reset();
+	fadeDrawn_.reset();
 	menuTexture_.reset();
 	noticeTexture_.reset();
 	partyTexture_.reset();
