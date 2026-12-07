@@ -1,0 +1,175 @@
+// The game's generator and the grass encounter rule (docs/re/rng.md, encounters.md), on seeds chosen here: a seed is
+// built backwards from the first value wanted, so the rule's edges can be tried exactly. With PT_ROM and
+// PT_ENCOUNTER_TRIALS (the output of tools/harness/rng_encounters.py dist) set, every trial the game played is played
+// again from its seed: the second step onto grass with record 140, at 12:00.
+
+#include <array>
+#include <charconv>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <sstream>
+#include <string>
+
+#include "fs/tree.h"
+#include "rom/rom.h"
+
+#include "rom_fixture.h"
+#include "sim/encounter.h"
+#include "sim/rng.h"
+
+using namespace pt;
+using sim::Lcg;
+
+namespace {
+
+constexpr std::uint32_t inverse = 0xEEB9EB65u;  // of 0x41C64E6D, mod 2^32
+
+// A state whose next draw gives `value`.
+std::uint32_t before(std::uint16_t value) {
+	const std::uint32_t next = std::uint32_t{value} << 16 | 0x1234u;
+	return (next - 0x6073u) * inverse;
+}
+
+int draws(std::uint32_t from, std::uint32_t to) {
+	Lcg r{from};
+	for (int n = 0; n < 16; ++n) {
+		if (r.state == to)
+			return n;
+		r.next();
+	}
+	return -1;
+}
+
+formats::EncounterRecord record(std::uint32_t rate) {
+	formats::EncounterRecord r;
+	r.grassRate = rate;
+	for (std::uint8_t i = 0; i < 12; ++i)
+		r.grass[i] = {.level = static_cast<std::uint8_t>(2 + i), .species = static_cast<std::uint16_t>(1 + i)};
+	r.day = {101, 102};
+	return r;
+}
+
+void generator() {
+	PT_CHECK(0x41C64E6Du * inverse == 1u);
+	for (std::uint16_t v : std::array<std::uint16_t, 5>{0, 1, 3279, 3280, 65535}) {
+		Lcg r{before(v)};
+		PT_CHECK(r.next() == v);
+	}
+}
+
+void edges() {
+	const auto rec = record(30);
+	// The first-steps gate: bucket < 5 passes (values up to 3279).
+	for (auto [value, passes] : {std::pair{3279, true}, {3280, false}}) {
+		Lcg r{before(static_cast<std::uint16_t>(value))};
+		const std::uint32_t start = r.state;
+		std::uint8_t steps = 0;
+		auto e = sim::grassStep(r, steps, rec, 12);
+		PT_CHECK(e.has_value() && steps == 1);
+		PT_CHECK(passes ? draws(start, r.state) >= 2 : draws(start, r.state) == 1);
+	}
+	// Past five steps no gate: the rate check (30) is the first draw, up to 19679.
+	for (auto [value, passes] : {std::pair{19679, true}, {19680, false}}) {
+		Lcg r{before(static_cast<std::uint16_t>(value))};
+		const std::uint32_t start = r.state;
+		std::uint8_t steps = 5;
+		auto e = sim::grassStep(r, steps, rec, 12);
+		PT_CHECK(e.has_value() && steps == 5);
+		PT_CHECK(passes ? draws(start, r.state) >= 2 : draws(start, r.state) == 1);
+	}
+}
+
+void slots() {
+	// Rate 100: every step past the gate draws the slot; the slot follows the bucket table, slots 2 and 3 take the day
+	// species at their own level.
+	const auto rec = record(100);
+	constexpr std::array<std::uint32_t, 12> weights{20, 20, 10, 10, 10, 10, 5, 5, 4, 4, 1, 1};
+	std::array<int, 12> seen{};
+	int battles = 0;
+	for (std::uint32_t seed = 0; seed < 20000; ++seed) {
+		Lcg r{seed * 2654435761u};
+		Lcg copy = r;
+		std::uint8_t steps = 5;
+		auto e = sim::grassStep(r, steps, rec, 12);
+		PT_CHECK(e.has_value());
+		const bool battle = copy.next() / 656u < 30;
+		copy.next();  // rate 100: always passes
+		if (!e || e->has_value() != battle)
+			continue;
+		if (!battle)
+			continue;
+		++battles;
+		std::uint32_t bucket = copy.next() / 656u, slot = 0, edge = 0;
+		while (bucket >= edge + weights[slot]) {
+			edge += weights[slot];
+			++slot;
+		}
+		const auto &got = **e;
+		const std::uint16_t species = slot == 2 || slot == 3 ? rec.day[slot - 2] : rec.grass[slot].species;
+		PT_CHECK(got.slot == slot && got.species == species && got.level == rec.grass[slot].level);
+		++seen[slot];
+	}
+	PT_CHECK(battles > 5000 && seen[0] > 0 && seen[11] > 0);
+}
+
+void refuses() {
+	Lcg r{1};
+	std::uint8_t steps = 0;
+	PT_CHECK(!sim::grassStep(r, steps, record(30), 20));
+	auto none = sim::grassStep(r, steps, record(0), 12);
+	PT_CHECK(none && !none->has_value() && r.state == 1);
+}
+
+void gamesTrials() {
+	const char *rom = std::getenv("PT_ROM"), *path = std::getenv("PT_ENCOUNTER_TRIALS");
+	if (rom == nullptr || path == nullptr)
+		return;
+	auto image = rom::Image::load(rom);
+	PT_CHECK(image.has_value());
+	if (!image)
+		return;
+	const fs::Tree tree(*image);
+	auto bytes = tree.member("fielddata/encountdata/pl_enc_data.narc", 140);
+	auto rec = bytes ? formats::readEncounterRecord(*bytes, 493) : rom::Result<formats::EncounterRecord>(
+	                                                                      std::unexpected(bytes.error()));
+	PT_CHECK(rec.has_value());
+	if (!rec)
+		return;
+	std::ifstream in(path);
+	std::string line;
+	int trials = 0, same = 0;
+	while (std::getline(in, line)) {
+		std::istringstream words(line);
+		std::string kind, seed, predicted, observed;
+		std::uint32_t value = 0;
+		if (!(words >> kind >> seed >> predicted >> observed) ||
+		    std::from_chars(seed.data(), seed.data() + seed.size(), value, 16).ec != std::errc{}) {
+			PT_CHECK(false);
+			continue;
+		}
+		Lcg r{value};
+		std::uint8_t steps = 1;  // the trials' second step
+		auto e = sim::grassStep(r, steps, *rec, 12);
+		const std::string got = e && e->has_value() ? std::to_string((*e)->slot) : "None";
+		++trials;
+		const bool ok = e && "observed=" + got == observed;
+		same += ok;
+		if (!ok)
+			std::printf("rng_test: %s: the engine says %s, the game %s\n", seed.c_str(), got.c_str(), observed.c_str());
+	}
+	PT_CHECK(trials > 0 && same == trials);
+	std::printf("rng_test: the game's trials: %d played, %d the same\n", trials, same);
+}
+
+}  // namespace
+
+int main() {
+	generator();
+	edges();
+	slots();
+	refuses();
+	gamesTrials();
+	return test::finish("rng_test");
+}

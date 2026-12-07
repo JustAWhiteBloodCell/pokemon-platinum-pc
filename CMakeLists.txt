@@ -240,6 +240,12 @@ target_link_libraries(pt_battle PUBLIC pt_battledata pt_fs)
 add_executable(battle_test tests/battle_test.cpp)
 target_link_libraries(battle_test PRIVATE pt_battle)
 add_test(NAME battle COMMAND battle_test)
+# The grass encounter rule over the field's generator (docs/re/encounters.md).
+add_library(pt_encounter STATIC src/sim/encounter.cpp)
+target_link_libraries(pt_encounter PUBLIC pt_species)
+add_executable(rng_test tests/rng_test.cpp)
+target_link_libraries(rng_test PRIVATE pt_encounter pt_fs)
+add_test(NAME rng COMMAND rng_test)
 # The first playable build: the field, the zone around the player and the player (docs/design/play.md).
 add_library(pt_play_core STATIC src/apps/play.cpp)
 target_link_libraries(pt_play_core PUBLIC pt_sim pt_assets pt_render pt_save pt_text)

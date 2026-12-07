@@ -1,0 +1,27 @@
+#pragma once
+
+#include <cstdint>
+#include <optional>
+
+#include "formats/encounters.h"
+#include "rom/rom.h"
+#include "sim/rng.h"
+
+// Whether a step onto tall grass starts a wild battle, and with what (docs/re/encounters.md, "The rule").
+namespace pt::sim {
+
+struct WildEncounter {
+	std::uint8_t slot = 0;  // 0-11 in the record's grass table
+	std::uint16_t species = 0;
+	std::uint8_t level = 0;
+	bool operator==(const WildEncounter &) const = default;
+};
+
+// The encounter draws of one step onto grass, from the field's generator, on the frame the player arrives. `steps` is
+// the game's step counter (0x0229F9F0): below 5 the first-steps gate draws too, and the step adds one up to 5. `hour`
+// picks the time-of-day species; only 12:00 is measured, other hours are refused.
+[[nodiscard]] rom::Result<std::optional<WildEncounter>> grassStep(Lcg &field, std::uint8_t &steps,
+                                                                  const formats::EncounterRecord &record,
+                                                                  std::uint8_t hour);
+
+}  // namespace pt::sim

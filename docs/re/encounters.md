@@ -81,6 +81,20 @@ Chi-square 13.86, p = 0.18: passes. Slots 7 and 9 are the largest misses, within
 1,000 trials of the second step with seeds pinned at the step's start (`random.Random(2)`, the first 1,000): 3 battles,
 0.3 % (95 % Clopper-Pearson 0.06 % to 0.87 %). On the first step, 60 trials gave none. Both agree with 0.45 % above.
 
+## The engine's rule
+
+`sim::grassStep` (`src/sim/encounter.cpp`) is the rule above over the field's generator: it makes the same draws, keeps
+the step counter, and gives the slot, species and level, or no battle. Only 12:00 is accepted (other hours' species are
+not measured). It does not yet run in the field: the field step does not keep the game's generator (the step's other
+draws, at frames 2, 8 and sometimes 12, are not all explained), which tiles are tall grass is not read from the map, and
+the wild Pokémon's own draws (personality, stats) are not known, so no battle can be built from an encounter yet
+(open-items.md, O39).
+
+**Test.** With `PT_ROM` and `PT_ENCOUNTER_TRIALS` set to the output of `rng_encounters.py dist`, `tests/rng_test.cpp`
+plays every trial of the distribution run again from its seed (record 140 read from the ROM, step counter 1, 12:00):
+600 of 600 the same, battle or not and the slot. Eight battle trials of that run were made again with a longer wait
+for the battle to start (the first run gave up too soon); the replay takes each seed's last run.
+
 ## Not tried
 
 - What resets the step counter; whether it counts steps anywhere or only in grass.
