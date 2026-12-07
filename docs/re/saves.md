@@ -55,13 +55,16 @@ flags are byte for byte the same. So the script runner's block at RAM 0x0227EF5C
 | 0x00A0 | 6 × 0xEC | Party, entry below | `likely` |
 | 0x0DAC | 288 × 2 | The script's saved variables 0x4000-0x411F, in order ([game-scripts.md](game-scripts.md#variables-and-flags)) | `confirmed`: variable 0x411F set to 0xBEEF in the save is 0xBEEF in the script's block after loading ([proof](#proof-by-the-game)); variable 0x4030 holds 387, the first Pokémon's species |
 | 0x0FEC | 364 | The saved flags 0-2911, flag *n* at bit *n* mod 8 of byte *n* / 8 | `confirmed`: flag 2911 set in the save is set in the script's block after loading |
-| 0x1280 | 4 | Zone id | `likely`: 342 on the first route, 415 in the bedroom (zone 342 for that route: [encounter-tables.md](encounter-tables.md)) |
-| 0x1288 | 4 | Tile x | `likely`: 115, 114 after one step left, 4 in the bedroom, as in RAM. Not where the game places the player on loading: changed alone, the player still starts at 115 (`confirmed`) |
-| 0x128C | 4 | Tile y | `likely`: 854; 6 in the bedroom |
-| 0x1290 | 4 | Facing: 3 right, 2 left, 0 in the bedroom | `likely` |
-| 0x287E | 2 | Tile x the player starts at when the save is continued | `confirmed`: set to 118 alone, the player starts at (118, 854) |
-| 0x2882 | 2 | Tile y beside it (854) | `likely`: by its place next to x |
-| 0x2878-0x2883 | | Probably the player's object record: 0x50 at 0x2878, 843 at 0x287C, 2 at 0x2880 | `guess` |
+| 0x1280 | 4 | Zone id the game continues in; the game's live zone word is this word of block 0 in RAM (0x0227F430) | `confirmed`: set to 343 alone, the live zone is 343 after Continue; set to 415 with the tiles below, the bedroom loads (z1, t5) |
+| 0x1284 | 4 | 0xFFFFFFFF in the three saves; a warp number is a `guess` | `guess` |
+| 0x1288 | 4 | Tile x of the location the map is loaded around | `confirmed` with 0x128C: the bedroom loads only when these and the zone agree (t5); x 115, 114 after one step left, 4 in the bedroom. Changed alone it does not move the player (p1e) |
+| 0x128C | 4 | Tile y of that location: 854; 6 in the bedroom | `confirmed` with 0x1288 |
+| 0x1290 | 4 | Facing kept in the location: 3 right, 2 left, 0 in the bedroom | `likely` as a copy; changed alone it does not turn the player (f1) |
+| 0x1294, 0x12A8 | 0x14 each | Two more records of the same shape (zone, -1 or 0, x, y, facing): zone 311 at (46, 54), and zone 311 or 415 | `guess`: other remembered places |
+| 0x2865 | 1 | The player's facing at Continue: 0 up, 1 down, 2 left, 3 right | `confirmed`: set to 2 alone, the player's record in RAM faces left after Continue (fa); 0x2866 beside it holds the same value and changes nothing (fb) |
+| 0x287E | 2 | Tile x the player stands on at Continue | `confirmed`: set to 118 alone, the player starts at (118, 854) |
+| 0x2882 | 2 | Tile y beside it (854) | `confirmed` with x: set to (4, 6) with the bedroom's location, the player stands at (4, 6) (t5) |
+| 0x2858-0x2890 | | The player's record as saved: facing and tile above; 0x50 at 0x2878, 843 at 0x287C, 2 at 0x2880 | `guess` for the rest |
 | 0x0E20, 0x0E40, 0x1830, 0x61B0 | | Each went up by one with the one step | `guess`: step counters |
 
 **The bag** was not found: no item changed between the three saves.
@@ -92,7 +95,9 @@ Pokémon's name; the order for the other 23 values is not seen.
 
 `tools/harness/save_edit.py` writes fields of a block and fixes its CRC; `tools/harness/save_boot.py` boots with a
 battery folder (no save state), presses A through the title and Continue, and reads RAM 3,330 frames after power-on.
-Each run below copies the `grass-jit` save, edits the copy and boots it:
+Each run below copies the `grass-jit` save, edits the copy and boots it. To start somewhere else, a save needs the
+zone and the location tile (0x1280-0x128C) and the player's tile (0x287E, 0x2882) to agree: the game loads the map
+around the location and stands the player on its own tile, and when they disagree nothing is drawn (z4, z5, t6).
 
 | Save | Edit | Result |
 |---|---|---|
@@ -101,6 +106,14 @@ Each run below copies the `grass-jit` save, edits the copy and boots it:
 | p2e | the same, CRC left as it was | Before the menu, the game says the save was corrupt and erased; no Continue, and the field never loads |
 | p3e | money, 0x1288 and 0x287E = 118, CRC fixed | Tile (118, 854) and 123,456 |
 | p4e | 0x287E = 118 only, CRC fixed | Tile (118, 854) |
+| z1 | zone 0x1280 = 343 only | Live zone word 343; tile (115, 854) |
+| z4 | start tile 0x287E/0x2882 = (4, 6) only | Tile (4, 6), live zone word 0, nothing drawn around the player |
+| z5 | zone 415, start tile (4, 6), 0x2878 = 4, 0x287C = 6 | Zone 415, tile (4, 6), nothing drawn |
+| t5 | zone 415, location tile 0x1288/0x128C = (4, 6), start tile (4, 6) | The bedroom, the player at (4, 6) facing right |
+| t6 | zone 415, location tile (4, 6), start tile left at (115, 854) | Tile (115, 854), live zone word 0 |
+| f1 | 0x1290 = 2 | Player still faces right |
+| fa | 0x2865 = 2 | Player faces left (RAM record 0x022A1A18 + 0x28) |
+| fb | 0x2866 = 2 | Player still faces right |
 | p5e | variable 0x411F (0xFEA) = 0xBEEF, flag 2911 (0x1157 bit 7) set, CRC fixed | RAM 0x0227F19A = 0xBEEF and 0x0227F307 = 0x80, both 0 in the control: the script block's last variable and last flag |
 
 Not proven: the money shown on the trainer card (RAM only), the CRC of block 1, and the other footer words.

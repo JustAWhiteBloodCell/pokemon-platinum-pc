@@ -75,7 +75,7 @@ struct Save {
 	std::vector<PartyMember> party;
 	std::uint32_t zone = 0;
 	std::uint16_t x = 0, y = 0;  // where the player starts when the save is continued (block 0, 0x287E and 0x2882)
-	std::uint32_t facing = 0;
+	std::uint32_t facing = 0;  // the player's facing at Continue (0x2865): 0 up, 1 down, 2 left, 3 right
 	std::array<std::uint16_t, savedVariableCount> variables{};  // variable 0x4000 + i
 	std::array<std::uint8_t, savedFlagBytes> flags{};            // flag n at bit n % 8 of byte n / 8
 

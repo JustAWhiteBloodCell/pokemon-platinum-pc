@@ -76,7 +76,8 @@ void fillHalf(Blob &chip, std::size_t half, std::uint32_t money, std::uint32_t f
 	std::copy(e0.begin(), e0.end(), chip.begin() + static_cast<std::ptrdiff_t>(b + 0xA0));
 	std::copy(e1.begin(), e1.end(), chip.begin() + static_cast<std::ptrdiff_t>(b + 0xA0 + entrySize));
 	test::put32(chip, b + 0x1280, 342);
-	test::put32(chip, b + 0x1290, 3);
+	test::put32(chip, b + 0x1290, 1);  // the location record's facing: not what the game continues with
+	chip[b + 0x2865] = 3;
 	test::put16(chip, b + 0x287E, 118);
 	test::put16(chip, b + 0x2882, 854);
 	test::put16(chip, b + 0xDAC, 0x1111);          // variable 0x4000
