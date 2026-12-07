@@ -152,6 +152,21 @@ CASES.update({
 	**{f"flinch-foes{k}": Case((0x5E000000 + 0x30516A1 * k) & 0xFFFFFFFF, 8,
 	                           {**PLAYER, **moves(1, 33, BITE), **moves(3, BITE, 33), **LONG}) for k in range(6)},
 })
+# Burn and poison chances, and Stomp's flinch: Ember (52), Poison Sting (40) or Stomp (23) for both player battlers
+# against the foes with Tackle and Growl or Leer, and for the foes beside Tackle. 300 HP, so five turns of an eighth
+# each and the hits leave everyone standing.
+EMBER, POISON_STING, STOMP = 52, 40, 23
+SOLID = {(i, f): u16(300) for i in range(4) for f in (HP, MAX_HP)}
+CASES.update({
+	**{f"{name}-player{k}": Case((base + 0x2F4051F * k) & 0xFFFFFFFF, 5,
+	                             {**moves(0, move, move), **moves(2, move, move), **PLAIN_FOES, **SOLID})
+	   for k in range(6) for name, move, base in (("burn", EMBER, 0x61000000), ("poison", POISON_STING, 0x62000000),
+	                                              ("stomp", STOMP, 0x63000000))},
+	**{f"{name}-foes{k}": Case((base + 0x30516A1 * k) & 0xFFFFFFFF, 5,
+	                           {**PLAYER, **moves(1, 33, move), **moves(3, move, 33), **SOLID})
+	   for k in range(6) for name, move, base in (("burn", EMBER, 0x64000000), ("poison", POISON_STING, 0x65000000),
+	                                              ("stomp", STOMP, 0x66000000))},
+})
 # Faint Attack (185, effect 17: never misses) for both player battlers while the foes use Double Team or Sand Attack
 # beside Tackle (4 turns: by the fifth a foe can faint, and the level gained rebuilds HP from the party), and for the
 # foes beside Tackle.

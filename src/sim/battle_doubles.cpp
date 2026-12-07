@@ -117,7 +117,14 @@ Result<void> playDamage(DoubleState &s, std::uint8_t who, const Choice &choice, 
 			}
 			a.confusedTarget = *confusedNow;
 		}
-		if (m.effect == flinchChance) {
+		if (m.effect == poisonChance || m.effect == burnChance || m.effect == burnAndThaw) {
+			auto statusNow = chanceToBurnOrPoison(s.rng, self, foe, m);
+			if (!statusNow) {
+				return std::unexpected(statusNow.error());
+			}
+			a.statusTarget = *statusNow;
+		}
+		if (m.effect == flinchChance || m.effect == stomp) {
 			auto flinchedNow = chanceToFlinch(s.rng, self, foe, m);
 			if (!flinchedNow) {
 				return std::unexpected(flinchedNow.error());
@@ -375,7 +382,7 @@ Result<Turn> step(DoubleState &live, const TurnInput &input, const Data &data) {
 			return fail(std::format("doubles: battler {} has a speed stage, not measured", b));
 		}
 		constexpr std::uint8_t quickFeet = 95, magicGuard = 98;
-		if ((x.status & ~paralysed) != 0 || (x.status != 0 && (x.ability == quickFeet || x.ability == magicGuard))) {
+		if ((x.status & ~(paralysed | poisoned | burned)) != 0 || (x.status != 0 && (x.ability == quickFeet || x.ability == magicGuard))) {
 			return fail(std::format("doubles: battler {} has status {:#x} with ability {}, not played", b, x.status,
 			                        x.ability));
 		}
@@ -424,7 +431,7 @@ Result<Turn> step(DoubleState &live, const TurnInput &input, const Data &data) {
 		}
 		Battler &self = state.battlers[who];
 		if ((self.condition & confusionTurns) != 0 && self.status != 0) {
-			return fail(std::format("doubles: battler {} both confused and paralysed is not measured", who));
+			return fail(std::format("doubles: battler {} both confused and with a status is not measured", who));
 		}
 		if (turn.flinched[who]) {  // no PP used; the move's end still passes
 			if (self.status != 0 || (self.condition & confusionTurns) != 0) {
@@ -463,6 +470,16 @@ Result<Turn> step(DoubleState &live, const TurnInput &input, const Data &data) {
 			live = state;
 			return turn;
 		}
+	}
+	// Poison and burn, with no draw (battle.md, Burn and poison).
+	for (std::uint8_t b = 0; b < 4; ++b) {
+		Battler &x = state.battlers[b];
+		const std::uint16_t lost = residual(x);
+		if (lost >= x.hp && lost > 0) {
+			return fail(std::format("doubles: battler {} fainting from poison or a burn is not measured", b));
+		}
+		x.hp = static_cast<std::uint16_t>(x.hp - lost);
+		turn.residual[b] = lost;
 	}
 	// The turn's end (battle.md, Double battles: a whole turn): two sorts, the closing pass from 0x0224BAAE, a sort.
 	(void)sortBySpeed(state);

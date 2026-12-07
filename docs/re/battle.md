@@ -37,7 +37,7 @@ one for a stat-lowering move).
 | 0x4C | 2 | HP | `confirmed` (falls by the damage of a hit) |
 | 0x50 | 2 | Maximum HP | `likely` |
 | 0x68 | 4 | Personality value | `likely` |
-| 0x6C | 4 | Status: 0x40 paralysed (Paralysis); bits 0-2 the sleep counter (Sleep) | `confirmed` for these; other bits not read |
+| 0x6C | 4 | Status: 0x40 paralysed (Paralysis); bits 0-2 the sleep counter (Sleep); 0x08 poisoned, 0x10 burned (Burn and poison) | `confirmed` for these; other bits not read |
 | 0x70 | 4 | Condition: bits 0-2 the confusion counter (Confusion); 0x40000000 set by Defense Curl (effect 156; guess: Rollout's doubling) | `confirmed` for bits 0-2 and that Defense Curl sets 0x40000000 (stat-defense-curl cases); other bits not read |
 
 ## The turn's chosen actions
@@ -366,6 +366,40 @@ cases do not match), and for both foes beside Tackle: 12 cases, 78 of 78 turns t
 **Not measured, refused by the engine:** Inner Focus (39) and Shield Dust (19) on the target, Serene Grace (32) on the
 user, a flinch on a battler with a status or confusion (which check comes first is not measured), and an effect-31
 move on a target its type cannot touch.
+
+**Stomp** (effect 150) plays as effect 31 with Stomp's chance of 30, and its doubled power against a target that used
+Minimize (the target's word +0x80 bit 0x100, as the explainer reads it) cannot come up: the engine plays no Minimize.
+`confirmed` as a flinch chance: `battle_turns.py`'s stomp cases (the player's, and a faster wild Starly's beside
+Tackle) and `battle_doubles.py`'s (both player battlers, and both foes beside Tackle).
+
+## Burn and poison
+
+**The chance.** Ember (effect 4, chance 10), Flame Wheel (effect 125, the same with a frozen user's thaw) and Poison
+Sting (effect 2, chance 30) deal damage as plain damage and after a hit draw from 0x022538B3, the paralysis chance's
+draw: below the chance mod 100, with the target standing, a target with no status and not of a type the status
+cannot reach (Fire for a burn; Poison or Steel for poison) is burned (status bit 0x10) or poisoned (0x08). Synchronize
+(28) on the target passes it back to a user with no status, as it does paralysis.
+
+**The turn's end.** Each battler burned or poisoned loses an eighth of its maximum HP, rounded down, at least 1, with
+no draw, in the turn's order (the explainer reads the speed list, each battler's steps before the next's).
+
+**Damage.** A burned attacker's physical damage is halved before the 2 is added (the base damage, rounded down, then
+halved, rounded down); special moves are not. The explainer reads Guts (62) raising attack by half with any status
+and skipping the halving.
+
+`confirmed`: `battle_turns.py`'s burn, wheel, poison and stomp cases, Ember, Flame Wheel, Poison Sting and Stomp for
+the player against the wild Starly with Tackle in both slots, Ember and Poison Sting for the Starly beside Tackle and
+for the trainer's Pokémon (flags 0x23), Stomp for a faster Starly, every battler at 300 HP: 68 cases, 408 of 408
+turns the same, 31 statuses given and 122 losses at the turn's end, the burned battlers' Tackles halved.
+`battle_doubles.py`'s burn, poison and stomp cases, the moves for both player battlers against the foes with Tackle
+and Growl or Leer (Ralts has Synchronize: the burns and poisons it took came back to the Turtwigs), and for both foes
+beside Tackle (flag 7 with Ember, super effective on the Turtwigs): 36 cases, 180 of 180 turns the same, 26 burned or
+poisoned, 138 losses. The minimum of 1 and the halving's rounding are `likely` (synthetic tests only).
+
+**Not measured, refused by the engine:** Water Veil (41), Immunity (17), Leaf Guard (102) and Shield Dust (19) on the
+target, Serene Grace (32) on the user, Guts, Magic Guard and Quick Feet with a status, Synchronize's status on a user
+it cannot reach, a faint at the turn's end, a frozen Flame Wheel user (freeze is not played), and a run, switch, ball
+or item with a status.
 
 ## Fixed damage
 
@@ -955,18 +989,20 @@ It records the battlers and the generator at the end of every turn; `tests/battl
 the engine from the same start and seed and compares, turn by turn, both battlers (HP, PP, stages and every other
 field, the status word too), who moved first or whether the player got away or caught the Pokémon, and the generator (not when a faint ends the battle). Last
 run, every case of the file at once (these and the stat-stage, Quick Attack, paralysis, confusion, drain, sleep and
-Thunder Wave, flinch, fixed-damage, multi-hit, recoil and swift cases: 394 cases): **2724 of 2724 turns the same**,
-among them 168 critical hits, 334 misses, 92 faints, 53 turns forced against
+Thunder Wave, flinch, fixed-damage, multi-hit, recoil, swift, burn, wheel, poison and stomp cases: 462 cases): **3132
+of 3132 turns the same**, among them 200 critical hits, 359 misses, 92 faints, 53 turns forced against
 the AI's choice, 31 runs of which 12 got away, 6 switches, 26 send-ins after a faint, 11 trainer switches out, 64
 balls thrown (155 shakes, 29 caught), 78 items used, 8 paralysed by Thunder Shock, 42 fully paralysed, 51 confused, 57
-self-hits, 71 drains, 61 put to sleep or paralysed by a status move, 91 turns asleep, 50 flinch chances passed, 179 strikes of multi-hit moves and 63 recoils; none refused.
+self-hits, 71 drains, 92 statuses given by a move, 91 turns asleep, 69 flinch chances passed, 179 strikes of multi-hit
+moves, 63 recoils and 122 losses to poison or a burn; none refused.
 
 **Stat-stage cases.** `battle_turns.py record ROM --cases stat-` plays the stat-stage cases alone (Stat-stage moves):
 48 cases, 18 moves used by the player, and the wild Starly's or the trainer's stat moves (flags 0x23). Last run:
 **408 of 408 turns the same**.
 
-**Move coverage.** Single battles play 145 of the ROM's 470 move records: 85 damaging moves (30 of effect 0, 8 of
-effect 103, 10 of effect 6, 7 of effect 76, 5 of effect 3, 15 of effect 31, 2 of effect 48, 8 of effect 17), the 33 stat-stage moves, the 3 of effect 49, the 10
+**Move coverage.** Single battles play 160 of the ROM's 470 move records: 100 damaging moves (30 of effect 0, 8 of
+effect 103, 10 of effect 6, 7 of effect 76, 5 of effect 3, 15 of effect 31, 2 of effect 48, 8 of effect 17, and 15 of
+effects 2, 4, 125 and 150), the 33 stat-stage moves, the 3 of effect 49, the 10
 of effects 1 and 67, the 2 of effect 87 and the 12 of effect 29 (wild_test's moveSurvey
 prints the count). `tests/wild_test.cpp` (moveSurvey, with PT_ROM) counts which effects the early game's Pokémon use:
 273 wild Pokémon (grass slots of level 15 or less, their last four moves) and 414 trainers' Pokémon (trainers whose
@@ -1005,7 +1041,8 @@ three callers of the passes below), pressing A every second, and touching Magnem
 target menu's cursor rests on the empty box, where A does nothing): 4 with the moves as they come, 8 with the enemies'
 moves set to Tackle and Growl (Magnemite) and Tackle and Leer (Ralts) and the players' to Tackle in both slots, and 4
 of those with every battler at 200 HP; 24 more for the battle's end and the stat-stage moves, and 6 for a
-replacement (below); then the Quick Attack, paralysis, confusion, drain, flinch and sure cases (their sections). 932 turns compared, the
+replacement (below); then the Quick Attack, paralysis, confusion, drain, flinch, sure, burn, poison and stomp cases (their sections). 1112
+turns compared, the
 natural cases not. The players aim at Ralts (battler 3), or Magnemite once Ralts is down. A level-up rebuilds a player battler's
 moves and HP from its party entry, so `record` copies the case's moves, PP and HP (within the entry's maximum) into
 the battle's copy of the party too.
@@ -1086,15 +1123,17 @@ set up).
 40 × the chart's factors. At 20 (a half) a chance draw takes 1 off when its low byte is 64 or more, unless the
 estimate knocks the target out or the target's ally is at 0% of its HP (HP × 100 / maximum, rounded down: AI command
 7 with battler selector 2, as the explainer reads it). The explainer reads the same step at 10 (a quarter) taking 2
-off, and a super-effective chance after a failed strongest-move draw (at 80, +1 on 100 or more; at 160, on 64 or
-more); the engine refuses a quarter or super-effective move under flag 7 (O90). `confirmed` for the half step with
-both foes standing: the doubles para-foes cases, Thunder Shock (Electric) against the Turtwigs (Grass), 60 turns, 120
-enemy choices the same. The ally at 0% is `likely` (no case has a fallen player battler then).
+off, and a super-effective chance after the strongest-move step when it gave nothing (not the strongest, or its draw
+failed): at 80, +1 on 100 or more; at 160, on 64 or more. The engine refuses a quarter under flag 7 (O90).
+`confirmed` for the half step with both foes standing: the doubles para-foes cases, Thunder Shock (Electric) against
+the Turtwigs (Grass), 60 turns, 120 enemy choices the same; for the double step: the doubles burn-foes cases, Ember
+(Fire) against the Turtwigs, 30 turns, 60 enemy choices the same. The four-times step is `likely`. The ally at 0% is `likely` (no case has a fallen player battler then).
 
 **The ROM's trainers.** `battle_doubles_test` (with PT_ROM) lists, for each of the 28 trainers of battle kind 2, the
-moves a double battle does not play and the AI's refusals on its first choice. 11 have none: 112, 155, 165, 182,
-207, 223, 368 and 795-798. The rest use, most often, effect 17 (5 trainers), 6 and 72 (4 each: effect 6 there in
-moves aimed at more than one battler), and other effects (1 to 3 each).
+moves a double battle does not play and the AI's refusals on its first choice. 12 have none: 112, 155, 165, 182,
+207, 223, 368, 533 and 795-798. The rest use, most often, effects 6 and 72 (4 trainers each: effect 6 there in moves
+aimed at more than one battler), 73, 148, 192, 211 and 265 (3 each), and other effects (1 or 2 each, Swift among
+them); trainer 290 lacks only effect 42.
 `tests/play_test.cpp` (doublesThrough) plays trainer 112's battle from a script's request through `apps::Game`, as
 pt_play does, against three level 30 Turtwigs, the first at 1 HP: a win in 3 turns, the third Turtwig sent in for
 the first, the result given to the scripts. Synthetic members and a pinned seed: the game's own run of it is not
@@ -1165,6 +1204,9 @@ trainer's replacements in (h) (trainer 368 has none) are not run; the player's a
   to the turn.
 - The field that says the enemy will switch.
 - How the battle generator is seeded at the start of a battle.
+- The trainer AI's ability reads: the explainer reads flag 0 loading the target's ability for each move it scores and,
+  when the AI has not seen it and the species has two abilities, drawing to pick one (0x02220F49). No case has had a
+  player species with two abilities (Turtwig has one), so the engine draws nothing there (`guess`).
 - Doubles: the AI's choice when Ralts was at level 1 (a scratch case): it took Leer over Tackle where the table's
   scores tie and the tie-break drew for Tackle; what scored it is not known.
 - The switch-out test's steps 2, 3, 4 and 6 (not run), and a trainer's switch out at equal speeds.

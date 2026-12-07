@@ -317,6 +317,29 @@ CASES.update({
 	   for k in range(6)},
 })
 
+# Burn and poison chances: Ember (52, effect 4, chance 10), Flame Wheel (172, effect 125) and Poison Sting (40, effect
+# 2, chance 30) for the player against the wild Starly with Tackle in both slots, for the Starly beside Tackle, and for
+# the trainer's Pokémon beside Tackle. 300 HP, so six turns of an eighth each and the hits leave both standing. Stomp
+# (23, effect 150: a flinch chance of 30) for the player, and for a faster Starly beside Tackle.
+EMBER, FLAME_WHEEL, POISON_STING, STOMP = 52, 172, 40, 23
+SOLID = {(i, f): u16(300) for i in (0, 1) for f in (HP, MAX_HP)}
+FOE_TACKLE = {(1, 0x0C): u16(33) + u16(33)}
+CASES.update({
+	**{f"{name}-player{k}": Case(WILD, (base + 0x2A3B4C1 * k) & 0xFFFFFFFF, None, 6,
+	                             {**SOLID, **player_move(move), **FOE_TACKLE}) for k in range(8)
+	   for name, move, base in (("burn", EMBER, 0x82800000), ("wheel", FLAME_WHEEL, 0x83800000),
+	                            ("poison", POISON_STING, 0x84800000), ("stomp", STOMP, 0x85800000))},
+	**{f"{name}-enemy{k}": Case(WILD, (base + 0x3B4C5D3 * k) & 0xFFFFFFFF, None, 6,
+	                            {**SOLID, (1, 0x0C): u16(33) + u16(move), (1, 0x2C): bytes([30, 30])}) for k in range(8)
+	   for name, move, base in (("burn", EMBER, 0x86800000), ("poison", POISON_STING, 0x87800000))},
+	**{f"{name}-trainer{k}": Case(TRAINER, (base + 0x4C5D6E5 * k) & 0xFFFFFFFF, None, 6,
+	                              {**SOLID, (1, 0x0C): u16(33) + u16(move), (1, 0x2C): bytes([30, 30])})
+	   for k in range(6) for name, move, base in (("burn", EMBER, 0x88800000), ("poison", POISON_STING, 0x89800000))},
+	**{f"stomp-enemy{k}": Case(WILD, (0x8A800000 + 0x3B4C5D3 * k) & 0xFFFFFFFF, None, 6,
+	                           {**SOLID, (1, SPEED): u16(30), (1, 0x0C): u16(33) + u16(STOMP), (1, 0x2C): bytes([30, 30])})
+	   for k in range(8)},
+})
+
 # The trainer's party in RAM (two copies; the count is the word before each), in battle-jit.dst.
 TRAINER_PARTIES = (0x022A94D4, 0x022C9FF8)
 ENTRY = 236

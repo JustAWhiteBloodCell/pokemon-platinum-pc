@@ -37,6 +37,11 @@ inline constexpr std::uint16_t levelDamage = 87;       // the effect: damage equ
 inline constexpr std::uint16_t multiHit = 29;          // the effect: 2-5 strikes of damage
 inline constexpr std::uint16_t recoil = 48;            // the effect: damage, and the user loses a quarter of it
 inline constexpr std::uint16_t neverMiss = 17;         // the effect: damage with no accuracy check (Swift)
+inline constexpr std::uint32_t poisoned = 0x08, burned = 0x10;  // the status word's bits (battle.md, Burn and poison)
+inline constexpr std::uint16_t poisonChance = 2;       // the effect: damage, then the record's chance to poison
+inline constexpr std::uint16_t burnChance = 4;         // the effect: damage, then the record's chance to burn
+inline constexpr std::uint16_t burnAndThaw = 125;      // the effect: as burnChance; a frozen user thaws (Flame Wheel)
+inline constexpr std::uint16_t stomp = 150;            // the effect: damage, then the record's chance to flinch
 enum Stage : std::uint8_t { Hp = 0, Attack, Defence, Speed, SpAttack, SpDefence, Accuracy, Evasion };
 
 // The fields of a battler the turn reads and writes, as the game keeps them (battle.md, "Battlers").
@@ -116,7 +121,7 @@ struct Action {
 	bool paralysedTarget = false;  // the move's chance paralysed the target
 	bool confusedTarget = false;   // the move confused the target
 	std::uint16_t drained = 0;     // HP the user regained (battle.md, Drain)
-	bool statusTarget = false;     // a status move put the target to sleep or paralysed it
+	bool statusTarget = false;     // the target fell asleep, was paralysed by a status move, burned or poisoned
 	std::uint8_t strikes = 0;      // the strikes that landed, for a multi-hit move
 	std::uint16_t recoiled = 0;    // HP the user lost to recoil (battle.md, Recoil)
 	bool operator==(const Action &) const = default;
@@ -136,6 +141,7 @@ struct Turn {
 	std::array<bool, 2> hurtItself{};      // by side, in its confusion (battle.md, Confusion)
 	std::array<bool, 2> slept{};           // by side: asleep as its move came (battle.md, Sleep)
 	std::array<bool, 2> flinched{};        // by side: a flinch chance passed against it this turn (battle.md, Flinching)
+	std::array<std::uint16_t, 2> residual{};  // by side: HP lost to poison or a burn at the turn's end
 	std::optional<Gain> gain{};  // set by sim::wild when the player's side wins: the fighter's
 	struct MemberGain {
 		std::uint8_t member = 0;  // of the party
@@ -295,6 +301,11 @@ struct StatChange {
                                           const formats::move::Move &move);
 // A confusion-chance move's draw after it hits (battle.md, Confusion): true when it confused the target.
 [[nodiscard]] Result<bool> chanceToConfuse(Lcg &rng, const Battler &user, Battler &target, const formats::move::Move &move);
+// A burn or poison chance's draw after a hit, and the status it gives (battle.md, Burn and poison).
+[[nodiscard]] Result<bool> chanceToBurnOrPoison(Lcg &rng, Battler &user, Battler &target,
+                                               const formats::move::Move &move);
+// The HP poison or a burn takes at the turn's end: an eighth of the maximum, at least 1; 0 without them.
+[[nodiscard]] std::uint16_t residual(const Battler &b);
 // Whether the target's ability keeps a foe from lowering `stage` (battle.md, Stat-stage moves): Keen Eye (51) its
 // accuracy. Refused: abilities said to keep other stages, until measured.
 [[nodiscard]] Result<bool> keptByAbility(const Battler &target, Stage stage);

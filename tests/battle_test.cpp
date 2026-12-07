@@ -47,7 +47,7 @@ Data data() {
 	d.moves[33] = mv(0, 0, 35, 0, 95);
 	d.moves[43] = mv(19, 2, 0, 0, 100);
 	d.moves[45] = mv(18, 2, 0, 0, 100);
-	d.moves[52] = mv(4, 1, 40, 10, 100);
+	d.moves[52] = mv(5, 1, 40, 10, 100);  // not the ROM's: a Fire move with a freeze chance, which is not played
 	d.moves[84] = mv(paralysisChance, 1, 40, 12, 100);
 	d.moves[84].effectChance = 10;
 	d.moves[48] = mv(confuse, 2, 0, 0, 55);
@@ -480,9 +480,9 @@ void paralysis() {
 	fast.status = paralysed;
 	PT_CHECK(orderSpeed(fast) == 10);
 	// Refused: another status, a run with a status, paralysis through Limber.
-	BattleState poisoned = wild(5);
-	poisoned.battlers[1].status = 0x08;
-	PT_CHECK(!step(poisoned, {}, d));
+	BattleState frozen = wild(5);
+	frozen.battlers[1].status = 0x20;
+	PT_CHECK(!step(frozen, {}, d));
 	BattleState running = wild(5);
 	running.battlers[0].status = paralysed;
 	PT_CHECK(!step(running, {.run = true}, d));
@@ -631,6 +631,63 @@ void sleepAndWave() {
 	insomniac.ability = 15;
 	Lcg r{1};
 	PT_CHECK(!inflict(r, insomniac, hypnosis, d.types));
+}
+
+// Burn and poison (battle.md, Burn and poison): one draw for the chance, made for a fainted target too; no status on
+// a battler that has one or whose type keeps it off; an eighth of the maximum HP at the turn's end, at least 1; a
+// burned attacker's physical damage halved before the 2 is added.
+void burnAndPoison() {
+	const Data d = data();
+	Move ember = mv(burnChance, 1, 40, 10, 100);
+	ember.effectChance = 10;
+	Move sting = mv(poisonChance, 0, 15, 3, 100);
+	sting.effectChance = 30;
+	int burns = 0;
+	for (std::uint32_t seed = 0; seed < 200; ++seed) {
+		Battler user, target;
+		target.hp = target.maxHp = 40;
+		Lcg r{seed};
+		auto got = chanceToBurnOrPoison(r, user, target, ember);
+		const bool expected = Lcg{seed}.next() % 100 < 10;
+		PT_CHECK(got && *got == expected && r.state == after(seed, 1) && target.status == (expected ? burned : 0u));
+		burns += expected;
+		Battler fire = target, steel = target, sleeping = target, down = target;
+		fire.status = steel.status = sleeping.status = down.status = 0;
+		fire.types = {10, 10};
+		steel.types = {8, 8};
+		sleeping.status = 2;
+		down.hp = 0;
+		for (auto [b, m] : {std::pair{&fire, &ember}, {&steel, &sting}, {&sleeping, &sting}, {&down, &sting}}) {
+			const std::uint32_t was = b->status;
+			Lcg q{seed};
+			auto none = chanceToBurnOrPoison(q, user, *b, *m);
+			PT_CHECK(none && !*none && q.state == after(seed, 1) && b->status == was);
+		}
+	}
+	PT_CHECK(burns > 5 && burns < 40);
+	Battler hurt;
+	hurt.hp = hurt.maxHp = 7;
+	PT_CHECK(residual(hurt) == 0);
+	hurt.status = poisoned;
+	PT_CHECK(residual(hurt) == 1);
+	hurt.status = burned;
+	hurt.maxHp = 80;
+	PT_CHECK(residual(hurt) == 10);
+	hurt.hp = 0;
+	PT_CHECK(residual(hurt) == 0);
+	Battler attacker = measured(), defender = measured();
+	const Move tackle = mv(0, 0, 35, 0, 95);
+	auto plain = damage(attacker, defender, tackle, d.types, false, 100);
+	attacker.status = burned;
+	auto halved = damage(attacker, defender, tackle, d.types, false, 100);
+	const Move special = mv(0, 1, 40, 0, 100);
+	auto unburnedSpecial = damage(measured(), defender, special, d.types, false, 100);
+	auto burnedSpecial = damage(attacker, defender, special, d.types, false, 100);
+	const std::uint64_t base = (50 * 2u / 5 + 2) * 35 * 137 / 91 / 50;
+	PT_CHECK(plain && halved && *plain == base + 2 && *halved == base / 2 + 2);
+	PT_CHECK(unburnedSpecial && burnedSpecial && *unburnedSpecial == *burnedSpecial);
+	attacker.ability = 62;  // Guts
+	PT_CHECK(!damage(attacker, defender, tackle, d.types, false, 100));
 }
 
 // The generator's state `draws` draws before `state`.
@@ -1193,7 +1250,7 @@ void gamesTurns() {
 		return;
 	std::size_t played = 0, same = 0, refused = 0, criticals = 0, misses = 0, faints = 0, forcedAway = 0, runs = 0,
 	            escapes = 0, switches = 0, sentIn = 0, switchedOut = 0, throws = 0, caught = 0, shakes = 0, heals = 0,
-	            paralyses = 0, fullyParalysed = 0, confused = 0, hurt = 0, drains = 0, inflicted = 0, slept = 0, flinches = 0, strikes = 0, recoils = 0;
+	            paralyses = 0, fullyParalysed = 0, confused = 0, hurt = 0, drains = 0, inflicted = 0, slept = 0, flinches = 0, strikes = 0, recoils = 0, residuals = 0;
 	for (const Recorded &r : readTurns(turnsPath)) {
 		BattleState s = r.start;
 		bool enemySent = false;  // the trainer has one more
@@ -1261,6 +1318,7 @@ void gamesTurns() {
 			}
 			slept += std::size_t{t->slept[0]} + t->slept[1];
 			flinches += std::size_t{t->flinched[0]} + t->flinched[1];
+			residuals += std::size_t{t->residual[0] > 0} + (t->residual[1] > 0);
 			fullyParalysed += std::size_t{t->fullyParalysed[0]} + t->fullyParalysed[1];
 			hurt += std::size_t{t->hurtItself[0]} + t->hurtItself[1];
 			runs += r.run;
@@ -1288,9 +1346,9 @@ void gamesTurns() {
 	std::printf("battle_test: the game's turns: %zu played, %zu the same, %zu refused; among them %zu critical hits, %zu "
 	            "misses, %zu faints, %zu forced against the AI's choice, %zu runs, %zu escapes, %zu switches, %zu sent in "
 	            "after a faint, %zu trainer switches out, %zu balls thrown, %zu shakes, %zu caught, %zu items used, %zu "
-	            "paralysed, %zu fully paralysed, %zu confused, %zu hurt in confusion, %zu drains, %zu put to sleep or paralysed by a status move, %zu turns asleep, %zu flinch chances passed, %zu strikes of multi-hit moves, %zu recoils\n",
+	            "paralysed, %zu fully paralysed, %zu confused, %zu hurt in confusion, %zu drains, %zu statuses given by a move, %zu turns asleep, %zu flinch chances passed, %zu strikes of multi-hit moves, %zu recoils, %zu losses to poison or a burn\n",
 	            played, same, refused, criticals, misses, faints, forcedAway, runs, escapes, switches, sentIn, switchedOut,
-	            throws, shakes, caught, heals, paralyses, fullyParalysed, confused, hurt, drains, inflicted, slept, flinches, strikes, recoils);
+	            throws, shakes, caught, heals, paralyses, fullyParalysed, confused, hurt, drains, inflicted, slept, flinches, strikes, recoils, residuals);
 }
 
 void gamesWild() {
@@ -1548,6 +1606,7 @@ int main() {
 	confusion();
 	drainHeal();
 	sleepAndWave();
+	burnAndPoison();
 	running();
 	catching();
 	healing();

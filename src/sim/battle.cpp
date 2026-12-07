@@ -86,7 +86,8 @@ std::optional<StatChange> statChange(const Move &m) {
 
 bool damaging(const Move &m) {
 	return (m.effect == plainDamage || m.effect == priorityDamage || m.effect == paralysisChance ||
-	        m.effect == confusionChance || m.effect == drain || m.effect == flinchChance || m.effect == recoil || m.effect == neverMiss) &&
+	        m.effect == confusionChance || m.effect == drain || m.effect == flinchChance || m.effect == recoil || m.effect == neverMiss || m.effect == poisonChance ||
+	        m.effect == burnChance || m.effect == burnAndThaw || m.effect == stomp) &&
 	       m.kind != 2 &&
 	       m.power > 0;
 }
@@ -186,6 +187,48 @@ Result<bool> chanceToFlinch(Lcg &rng, const Battler &user, const Battler &target
 	}
 	// The draw of a paralysis chance, 0x022538B3 (battle.md, Flinching).
 	return rng.next() % 100 < move.effectChance && target.hp > 0;
+}
+
+Result<bool> chanceToBurnOrPoison(Lcg &rng, Battler &user, Battler &target, const Move &move) {
+	constexpr std::uint8_t sereneGrace = 32;
+	if (user.ability == sereneGrace) {
+		return fail("battle: a burn or poison chance with Serene Grace is not measured");
+	}
+	const bool burn = move.effect != poisonChance;
+	// The draw of a paralysis chance, 0x022538B3, before the target's HP is checked (battle.md, Burn and poison).
+	if (rng.next() % 100 >= move.effectChance || target.hp == 0) {
+		return false;
+	}
+	constexpr std::uint8_t immunity = 17, shieldDust = 19, synchronize = 28, waterVeil = 41, leafGuard = 102;
+	const std::uint8_t keeps = burn ? waterVeil : immunity;
+	if (target.ability == keeps || target.ability == leafGuard || target.ability == shieldDust) {
+		return fail(std::format("battle: a burn or poison chance on a battler with ability {} is not measured",
+		                        target.ability));
+	}
+	constexpr std::uint8_t poisonType = 3, steel = 8, fire = 10;
+	const auto kept = [&](const Battler &b) {
+		const auto is = [&](std::uint8_t type) { return b.types[0] == type || b.types[1] == type; };
+		return burn ? is(fire) : is(poisonType) || is(steel);
+	};
+	if (target.status != 0 || kept(target)) {
+		return false;
+	}
+	const std::uint32_t bit = burn ? burned : poisoned;
+	target.status |= bit;
+	if (target.ability == synchronize && user.status == 0) {  // passed back to the user, as paralysis (battle.md)
+		if (kept(user) || user.ability == keeps || user.ability == leafGuard) {
+			return fail("battle: Synchronize's burn or poison on a battler it cannot reach is not measured");
+		}
+		user.status |= bit;
+	}
+	return true;
+}
+
+std::uint16_t residual(const Battler &b) {
+	if (b.hp == 0 || (b.status & (poisoned | burned)) == 0) {
+		return 0;
+	}
+	return static_cast<std::uint16_t>(std::max(1, b.maxHp / 8));  // battle.md, Burn and poison
 }
 
 Result<bool> chanceToConfuse(Lcg &rng, const Battler &user, Battler &target, const Move &move) {
@@ -589,7 +632,17 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 			}
 			a.confusedTarget = *confusedNow;
 		}
-		if (m.effect == flinchChance && a.hit) {
+		if ((m.effect == poisonChance || m.effect == burnChance || m.effect == burnAndThaw) && a.hit) {
+			if (immune) {
+				return fail(std::format("battle: move {} on a target its type cannot touch is not measured", a.move));
+			}
+			auto statusNow = chanceToBurnOrPoison(state.rng, self, target, m);
+			if (!statusNow) {
+				return std::unexpected(statusNow.error());
+			}
+			a.statusTarget = *statusNow;
+		}
+		if ((m.effect == flinchChance || m.effect == stomp) && a.hit) {
 			if (immune) {
 				return fail(std::format("battle: move {} on a target its type cannot touch is not measured", a.move));
 			}
@@ -747,7 +800,15 @@ Result<std::uint16_t> damage(const Battler &attacker, const Battler &defender, c
 			power = power * 15 / 10;
 		}
 	}
-	std::uint64_t x = (attacker.level * 2u / 5 + 2) * power * attack / defence / 50 + 2;
+	std::uint64_t x = (attacker.level * 2u / 5 + 2) * power * attack / defence / 50;
+	constexpr std::uint8_t guts = 62;
+	if (attacker.ability == guts && attacker.status != 0) {
+		return fail("battle: Guts with a status is not measured");
+	}
+	if (physical && (attacker.status & burned) != 0) {
+		x /= 2;  // battle.md, Burn and poison
+	}
+	x += 2;
 	if (critical) {
 		x *= 2;
 	}
@@ -1535,7 +1596,7 @@ Result<Turn> step(BattleState &state, const TurnInput &input, const Data &data) 
 			return fail(std::format("battle: held items are not played (species {} holds item {})", b.species, b.item));
 		}
 		constexpr std::uint8_t quickFeet = 95, magicGuard = 98;
-		if ((b.status & ~(paralysed | sleepTurns)) != 0 ||
+		if ((b.status & ~(paralysed | sleepTurns | poisoned | burned)) != 0 ||
 		    (b.status != 0 && (b.ability == quickFeet || b.ability == magicGuard))) {
 			return fail(std::format("battle: status {:#x} of species {} with ability {} is not played", b.status,
 			                        b.species, b.ability));
@@ -1626,6 +1687,16 @@ Result<Turn> step(BattleState &state, const TurnInput &input, const Data &data) 
 			state.turns += 1;
 			return turn;
 		}
+	}
+	// Poison and burn at the turn's end, in the turn's order, with no draw (battle.md, Burn and poison).
+	for (std::uint8_t who : {first, static_cast<std::uint8_t>(1 - first)}) {
+		Battler &b = state.battlers[who];
+		const std::uint16_t lost = residual(b);
+		if (lost >= b.hp && lost > 0) {
+			return fail("battle: a faint from poison or a burn is not measured");
+		}
+		b.hp = static_cast<std::uint16_t>(b.hp - lost);
+		turn.residual[who] = lost;
 	}
 	if (tie) {
 		state.rng.next();  // two sorts at the turn's end, before its closing pair, and one after
@@ -1910,9 +1981,11 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 		}
 	}
 	auto chance = [&](std::size_t s, std::uint8_t threshold, int change) {
-		if ((rng.next() & 0xFF) >= threshold) {
+		const bool passed = (rng.next() & 0xFF) >= threshold;
+		if (passed) {
 			score[s] += change;
 		}
+		return passed;
 	};
 	for (std::uint32_t flag = 0; flag < 32; ++flag) {
 		if ((flags >> flag & 1) == 0) {
@@ -1986,7 +2059,7 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 				// Effectiveness as 40 × the chart's factors: 20 a half, 10 a quarter, 80 double, 160 four times
 				// (battle.md, Flag 7).
 				const std::uint32_t effect = typeScore(m->type, target.types, data.types, 40);
-				if (effect == 10 || effect == 80 || effect == 160) {
+				if (effect == 10) {
 					return fail(std::format("battle: trainer AI flag 7 with a move of effectiveness {}/40 is not measured",
 					                        effect));
 				}
@@ -2000,8 +2073,10 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 						chance(s, 64, -1);
 					}
 				}
-				if (estimated[s] == strongest) {
-					chance(s, m->effect == priorityDamage ? 50 : 128, 1);
+				// The strongest move's bonus; without it, the super-effective one (battle.md, Flag 7).
+				const bool bonus = estimated[s] == strongest && chance(s, m->effect == priorityDamage ? 50 : 128, 1);
+				if (!bonus && (effect == 80 || effect == 160)) {
+					chance(s, effect == 80 ? 100 : 64, 1);
 				}
 				break;
 			}
