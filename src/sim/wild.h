@@ -12,6 +12,7 @@
 #include "rom/rom.h"
 #include "sim/bag.h"
 #include "sim/battle.h"
+#include "sim/battle_doubles.h"
 #include "sim/encounter.h"
 #include "sim/rng.h"
 
@@ -105,6 +106,10 @@ struct State {
 	std::uint8_t steps = 0;  // the game's step counter (0x0229F9F0), see sim::grassStep
 	std::vector<battle::Battler> party;  // the player's, in order; battle fields that do not apply are as the save left them
 	std::optional<battle::BattleState> battle;
+	// A trainer's double battle, instead of `battle` (battle.md, Double battles), with the party members out as
+	// battlers 0 and 2.
+	std::optional<battle::doubles::DoubleState> doubles;
+	std::array<std::uint8_t, 2> doublesMembers{};
 	std::uint8_t fighting = 0;  // the party member out in the battle
 	// The seed the next battle starts from, when a test pins it. The game's seed is not known (O43); unpinned, the field
 	// generator's state at the start is used.
@@ -143,9 +148,13 @@ struct TrainerStart {
 };
 
 // Begins a single battle against `enemy1`'s first Pokémon (battle::trainerParty), with the party's first member able to
-// fight, the trainer's AI flags, and the critical-hit draw off, as in the first trainer battle (O38). Refused: a
-// partner, a second enemy or a trainer whose record asks for a double battle (double battles are not played), nobody
-// able to fight, a battle already on, and what trainerParty refuses. On an error the state is unchanged.
+// fight, the trainer's AI flags, and the critical-hit draw off, as in the first trainer battle (O38). A trainer whose
+// record asks for a double battle (battle kind 2) gets one instead (`doubles`): its first two Pokémon against the
+// party's first two able to fight, the critical-hit draw on, as in trainer 368's (battle.md, Double battles); the
+// draws as a double battle starts are not known, and its first turn draws from the seed. Refused: a partner or a second
+// enemy (two trainers together are not played), a double battle's trainer with other than two Pokémon (replacements
+// are not played) or a party with fewer than two able to fight, nobody able to fight, a battle already on, and what
+// trainerParty refuses. On an error the state is unchanged.
 [[nodiscard]] Result<void> beginTrainer(State &state, const World &world, const TrainerStart &start);
 
 // The player's choice in a battle's menu.
@@ -172,6 +181,14 @@ struct Choice {
 // Refused: anything but a Switch while waiting, a trainer's Pokémon fainting with more than one left (which comes
 // next is not known, O44), and whatever battle::step refuses. On an error the state is unchanged.
 [[nodiscard]] Result<battle::Turn> choose(State &state, const World &world, const Choice &choice);
+
+// A turn of the double battle that is on (battle::doubles::step): the moves of battlers 0 and 2, in that order, a
+// fainted one's ignored. Each battler's experience is given as a foe falls. When it ends, the members out take back
+// their HP, PP, level, stats, moves, experience and effort values; a win pays the trainer's prize and a loss costs
+// money, as in a single battle, in `last`. Moves only: running, switching and items are not played in a double
+// battle. On an error the state is unchanged.
+[[nodiscard]] Result<battle::doubles::Turn> chooseDouble(State &state, const World &world,
+                                                         const std::array<battle::doubles::Choice, 2> &choices);
 // The HP `item` restores, when restoring HP is all it does on a party member (items.md, Party use): its amount, or
 // `maxHp` for 255. None for any other item.
 [[nodiscard]] std::optional<std::uint16_t> healing(const World &world, std::uint16_t item, std::uint16_t maxHp);

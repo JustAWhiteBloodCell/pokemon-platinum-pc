@@ -805,6 +805,15 @@ experience and effort values among them), and the generator after the turn. Last
 none refused; 127 enemy choices, 4 retargets, 20 Growl and Leer targets, 10 misses, 21 critical hits, 16 levels
 gained; 39 turns began with Ralts down.
 
+**From a script.** `sim::wild::beginTrainer` begins a double battle for a trainer whose record says battle kind 2: its
+first two Pokémon against the party's first two able to fight, the trainer's AI flags, the critical-hit draw on (as
+in trainer 368's), the first turn drawing from the battle seed (the draws as a double battle opens are not measured;
+the seed is the game's only when pinned, O43). `sim::wild::chooseDouble` plays its turns; at the end the members out
+take back their HP, PP, level, stats, moves, experience and effort values, and a win pays the prize, a loss costs
+money, as in a single battle. Refused: two trainers together (229 with a second trainer or a partner), a trainer of
+kind 2 with other than two Pokémon, and a party with fewer than two able to fight. `tests/wild_test.cpp` plays one to
+a win on synthetic data.
+
 **The explainer's checks** (`~/pt-explainer/out/doubles.txt`): (c) the retarget draw, `confirmed` with one foe
 standing (the replay's 4 retargets); (e) the per-target order, `confirmed` for Growl and Leer; (f) the AI's draws, `confirmed`; (g) the ally
 rule, `confirmed` for these moves; (a) positions, (b) send-outs with a fainted member, (d) the 3/4 damage and (h)

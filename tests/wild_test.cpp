@@ -602,6 +602,56 @@ void terrains() {
 	PT_CHECK(wild::terrainOf(w, 0x00, 4) == 104 && wild::terrainOf(w, 0x05, 22) == 122 && !wild::terrainOf(w, 0x05, 23));
 }
 
+// A trainer of battle kind 2 with two Pokémon: a double battle (battle.md, Double battles), played to its end.
+void doubles() {
+	wild::World w = world();
+	w.battle.trainers.resize(6);
+	w.battle.parties.resize(6);
+	w.battle.classGenders = {0, 0, 1};
+	w.battle.prizeRates = {0, 0, 25};
+	formats::trainer::Member m;
+	m.level = 3;
+	m.species = 2;
+	w.battle.trainers[4].trainerClass = 2;
+	w.battle.trainers[4].aiFlags = 1;
+	w.battle.trainers[4].battleKind = 2;
+	w.battle.parties[4] = {m, m};
+	w.battle.trainers[5] = w.battle.trainers[4];
+	w.battle.parties[5] = {m, m, m};
+	wild::State s = walker(1);
+	s.party.push_back(member(200, 60));
+	s.party.push_back(member(200, 60));
+	s.party[0].hp = 0;  // the first two able to fight go out: members 1 and 2
+	s.battleSeed = 0x2468ACE0;
+	s.money = 100;
+	const wild::State before = s;
+	PT_CHECK(!wild::beginTrainer(s, w, {.enemy1 = 5}) && s == before);  // three Pokémon: replacements not played
+	PT_CHECK(wild::beginTrainer(s, w, {.enemy1 = 4}) && s.doubles && !s.battle && s.trainer == 4);
+	if (!s.doubles)
+		return;
+	PT_CHECK((s.doublesMembers == std::array<std::uint8_t, 2>{1, 2}) && s.doubles->rng.state == 0x2468ACE0);
+	PT_CHECK(s.doubles->criticals && s.doubles->aiFlags == 1 && s.doubles->battlers[1].species == 2);
+	PT_CHECK(!wild::beginTrainer(s, w, {.enemy1 = 4}));
+	PT_CHECK(!wild::choose(s, w, {}));  // not the single battle's menu
+	auto saved = wild::load(wild::save(s));
+	PT_CHECK(saved && *saved == s);
+	const std::uint32_t experience = s.party[1].experience;
+	for (int i = 0; i < 20 && s.doubles; ++i) {
+		auto t = wild::chooseDouble(s, w, {battle::doubles::Choice{0, 1}, battle::doubles::Choice{0, 3}});
+		PT_CHECK(t.has_value());
+		if (!t)
+			return;
+	}
+	PT_CHECK(!s.doubles && s.last == wild::Outcome::Won && s.trainer == 0 && s.money > 100);
+	PT_CHECK(s.party[1].experience > experience && s.party[2].experience > experience && s.party[0].experience == 0);
+	PT_CHECK(!wild::chooseDouble(s, w, {}));
+
+	wild::State one = walker(1);  // one able to fight: refused
+	one.party.push_back(member(200, 60));
+	one.party[1].hp = 0;
+	PT_CHECK(!wild::beginTrainer(one, w, {.enemy1 = 4}) && !one.doubles);
+}
+
 void gifts() {
 	wild::World w = world();
 	w.zonePlaces = {7, 9};
@@ -648,6 +698,7 @@ int main() {
 	catching();
 	healingItems();
 	itemPockets();
+	doubles();
 	gifts();
 	return test::finish("wild_test");
 }
