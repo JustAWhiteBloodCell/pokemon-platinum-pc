@@ -10,8 +10,9 @@ the first movement of the position show that many frames later on the screen); f
 frame of each step, the one before the position first moves.
 
 Claims checked: standing facing right shows frame 13 or 15 (the two standing frames are the same picture) at (113,
-69); a step of 16 frames stands for its frames 0-6 and puts a foot forward for 7-14, the group's fourth frame leaving
-a tile whose x + z is odd and its second leaving an even one. A frame is classed (standing, a foot forward, which
+69); a step of 16 frames stands for its frames 0-6 and puts a foot forward for 7-14: after the turn from right, the
+group's fourth frame on the first step, then the second and fourth by turns (the animation counter's halves,
+character_cycle.py). A frame is classed (standing, a foot forward, which
 foot) only when that class's match leads the other's by MARGIN: on the path the feet blend with the ground and many
 frames are not. No classed frame may disagree, and each of the three steps must show both halves among those classed, in one walk or
 the other. Prints one line a walk and exits 1 if any differs. About
@@ -114,8 +115,7 @@ def expected(positions, at):
 	if at < first:
 		return None
 	step, f = divmod(at - first, 16)
-	x, z = (v >> 16 for v in positions[first + 16 * step])
-	return 3 if f in range(7, 15) and (x + z) % 2 else 1 if f in range(7, 15) else 0
+	return (3 if step % 2 == 0 else 1) if f in range(7, 15) else 0
 
 
 def step_of(positions, at):

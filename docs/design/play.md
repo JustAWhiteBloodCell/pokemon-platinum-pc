@@ -93,10 +93,19 @@ the first frame of a step, the one before the position first moves:
 
 - A walk of 16 frames stands for frames 0-6 and puts a foot forward for 7-14, then stands on 15 (`confirmed`: three
   tiles down and three left, no frame classed against it).
-- The foot: the group's fourth frame leaving a tile whose x + z is odd, its second leaving an even one (`likely`: the
-  three tiles of each walk agree, but both walks start on one tile, so a foot that alternates by step would agree too).
-- A turn shows the second frame of the new facing for two frames once the facing has changed (`likely`, one turn
-  seen). Runs and bumps in proportion to their length are a `guess`.
+- Which foot follows a counter each object keeps, not the tile (`confirmed`, `tools/harness/character_cycle.py`): its
+  billboard's frame (record + 0x108 + 4 points to it; +0xB6 the sequence, +0xB8 the frame) runs through the facing's
+  16-frame sequence, the picture being the frame / 4. Walking it rises 1 every 2 DS frames (the field's objects tick
+  at 30 Hz), 8 a step, wrapping, so steps alternate the halves: standing then the second picture, standing then the
+  fourth. Standing keeps it. A turn sets it to 4, then 8. Facing down on one tile, a walk from frame 24 (as saved)
+  leads with the fourth picture and one from frame 16 (written) with the second.
+- A run uses sequence 4 + the facing (pictures 17-32) at 1 every 2 DS frames, 4 a step, so a run step holds one
+  picture; starting a run keeps the place in the stride (walk frame 24 became run frame 89), stopping goes back to the
+  walk's frame 0. Walking into a wall the player does not move and the frame rises 1 every 4 DS frames (`confirmed`,
+  the same script).
+- The engine draws the foot by the tile's parity (x + z odd: the fourth picture), which agrees with the counter on
+  straight walks from a turn, not after a stop and turn; runs and bumps in proportion to their length. Drawing the
+  counter needs it in the field's state ([O31](../open-items.md)).
 
 **Where.** The billboard faces the camera at 1:1 (a 32 unit quad is 32 pixels; the game's is one row taller,
 about 3%). Standing on open ground on Route 201 the game shows the player's sprite 5 pixels lower than a quad on the
