@@ -20,7 +20,8 @@ using sim::battle::BattleState;
 // a wild one's and a trainer's, one after another.
 constexpr std::uint16_t kWildAppeared = 965, kGo = 979, kWhatWill = 921, kCommandWords = 924, kPpWord = 938,
 						kHpNumbers = 937, kMissed = 12, kNoEffect = 27, kFainted = 30, kCritical = 774,
-						kNotVery = 779, kSuper = 780, kGotAway = 781, kNoRunning = 793;
+						kNotVery = 779, kSuper = 780, kGotAway = 781, kNoRunning = 793, kGained = 1,
+						kGrew = 3;
 constexpr std::uint16_t kBattleBank = kBattleMessages;
 // Character codes (text.md, Characters).
 constexpr std::uint16_t kDigit0 = 0x121, kCapitalA = 0x12B, kSpace = 0x1DE;
@@ -142,6 +143,11 @@ BattleScreen openBattle(const BattleState &state, const sim::battle::Data &data,
 		}
 	}
 	screen.female = {isFemale(state.battlers[0], data), isFemale(state.battlers[1], data)};
+	const std::uint16_t species = state.battlers[0].species;
+	if (species < data.species.size() && data.species[species].growthRate < data.growth.size()) {
+		screen.growth = data.growth[data.species[species].growthRate];
+		screen.exp = state.battlers[0].experience;
+	}
 	for (std::size_t side = 0; side < 2; ++side) {
 		screen.drainHp[side] = std::uint32_t{state.battlers[side].hp} * 256;
 	}
@@ -235,7 +241,18 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, const in
 	}
 	Beat &beat = screen.beats.front();
 	bool finished = false;
-	if (beat.kind == Beat::Kind::Drain) {
+	if (beat.kind == Beat::Kind::Exp) {
+		// One bar pixel of the level's 96 a step (battle-view.md, Playing).
+		const std::uint8_t level = screen.shown.battlers[0].level;
+		const std::uint32_t span = screen.growth && level < 100 ? (*screen.growth)[level + 1] - (*screen.growth)[level] : 0;
+		if (++screen.beatFrame % std::max<std::uint32_t>(1, pacing.expStep) == 0) {
+			screen.exp = std::min(beat.number, screen.exp + std::max<std::uint32_t>(1, span / 96));
+		}
+		finished = screen.exp >= beat.number;
+	} else if (beat.kind == Beat::Kind::Level) {
+		++screen.shown.battlers[0].level;
+		finished = true;
+	} else if (beat.kind == Beat::Kind::Drain) {
 		const std::uint32_t target = std::uint32_t{beat.hp} * 256, max = screen.shown.battlers[beat.side].maxHp;
 		// At least 48 HP: one HP a step; fewer: one bar pixel a step, in 1/256 (battle-view.md, Playing).
 		const std::uint32_t step = max >= 48 ? 256 : std::max<std::uint32_t>(1, max * 256 / 48);
@@ -306,6 +323,26 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 			screen.beats.push_back(line(screen, text, pacing, kBattleBank,
 										static_cast<std::uint16_t>(kFainted + formOf(other, screen.shown)), other, pacing.hold));
 			break;
+		}
+	}
+	if (turn.gain && turn.gain->experience > 0) {
+		std::uint8_t level = screen.shown.battlers[0].level;
+		std::uint32_t total = screen.exp;
+		Beat gained = line(screen, text, pacing, kBattleBank, kGained, 0, pacing.hold);
+		gained.number = turn.gain->experience;
+		screen.beats.push_back(gained);
+		const std::uint32_t to = total + turn.gain->experience;
+		while (screen.growth && level < 100) {
+			const std::uint32_t next = (*screen.growth)[level + 1];
+			screen.beats.push_back({Beat::Kind::Exp, 0, 0, 0, 0, 0, 0, std::min(to, next)});
+			if (to < next) {
+				break;
+			}
+			++level;
+			screen.beats.push_back({Beat::Kind::Level, 0, 0, 0, 0, 0, 0, 0});
+			Beat grew = line(screen, text, pacing, kBattleBank, kGrew, 0, pacing.hold);
+			grew.number = level;
+			screen.beats.push_back(grew);
 		}
 	}
 	if (outcome == sim::wild::Outcome::Ran) {
@@ -424,6 +461,11 @@ render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt 
 		shown.level = b.level;
 		shown.hp = hpOf(screen, side);
 		shown.maxHp = b.maxHp;
+		if (side == 0 && screen.growth && b.level < 100) {
+			const std::uint32_t base = (*screen.growth)[b.level];
+			shown.exp = screen.exp - std::min(screen.exp, base);
+			shown.expToNext = (*screen.growth)[b.level + 1] - base;
+		}
 		drawn.hpBoxes[side] = hpBoxPicture(boxes, text.font, side, shown);
 	}
 	MessageBuffers buffers;
@@ -431,6 +473,7 @@ render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt 
 	if (screen.line) {
 		message = messageOf(text, screen.line->bank, screen.line->entry);
 		buffers[0] = battlerName(screen.shown.battlers[screen.line->side], text);
+		buffers[1] = numberCodes(screen.line->number);
 	} else if (screen.menu != BattleMenu::None) {
 		message = messageOf(text, kBattleBank, kWhatWill);
 		buffers[0] = battlerName(screen.shown.battlers[0], text);

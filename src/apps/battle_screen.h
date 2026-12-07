@@ -43,6 +43,7 @@ struct Pacing {
 	std::uint32_t waited = 150;  // a line that ends in the wait for the player stays this long unless pressed
 	std::uint32_t faint = 106;   // the fainting Pokémon's drop, before its line
 	std::uint32_t sendOut = 173; // the player's Pokémon coming out, after its line
+	std::uint32_t expStep = 1;   // the EXP bar moves one pixel
 };
 
 // How an HP bar drains (pc.md R5): at the DS's rate, a step every few frames as Pacing says, or in a fixed time of
@@ -56,13 +57,14 @@ struct DrainClock {
 
 // One thing the screen shows for a while.
 struct Beat {
-	enum class Kind : std::uint8_t { Line, Drain, Wait };
+	enum class Kind : std::uint8_t { Line, Drain, Wait, Exp, Level };
 	Kind kind = Kind::Line;
 	std::uint16_t bank = 0, entry = 0;  // Line: the message
 	std::uint8_t side = 0;              // Line: whose name buffer 0 holds; Drain: whose HP
 	std::uint16_t hp = 0;               // Drain: the HP it ends at
 	std::uint32_t frames = 0;           // Line and Wait: how long
 	std::uint32_t out = 0;              // Line: when its letters are out; from then Confirm or Cancel ends it
+	std::uint32_t number = 0;           // Line: what buffer 1 holds; Exp: the player's total it fills to
 	bool operator==(const Beat &) const = default;
 };
 
@@ -85,6 +87,9 @@ struct BattleScreen {
 	std::array<std::uint8_t, 4> moveTypes{};
 	std::array<std::uint8_t, 4> maxPp{};
 	std::array<std::optional<bool>, 2> female{};
+	// The player's: the experience drawn, and the totals of its growth rate by level (none: no EXP bar).
+	std::uint32_t exp = 0;
+	std::optional<formats::ExperienceTable> growth;
 };
 
 // A battler's gender by its species' ratio and its personality's low byte (battle-view.md, Playing): none for 255,
@@ -100,7 +105,8 @@ struct BattleScreen {
 // A Fast drain's bar as at `clock.now`, for a picture between steps; the drain still ends in a step.
 void showDrain(BattleScreen &screen, const DrainClock &clock);
 // The turn just played, as beats: each move's message, its HP drain, a critical hit, its effectiveness or a miss, a
-// faint; then the menu, or the end of the battle by `outcome`. `after` is the battle after the turn, none if it ended.
+// faint; after a win, the experience gained, the EXP bar filling and each level reached; then the menu, or the end of
+// the battle by `outcome`. `after` is the battle after the turn, none if it ended.
 void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::optional<sim::battle::BattleState> &after,
 			  std::optional<sim::wild::Outcome> outcome, const sim::battle::Data &data, const BattleText &text,
 			  const Pacing &pacing);

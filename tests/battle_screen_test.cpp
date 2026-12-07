@@ -175,6 +175,27 @@ void turn() {
 	(void)apps::stepBattleScreen(q, {}, pacing, fast);
 	PT_CHECK(q.beats.empty() && q.drainHp[1] == 3 * 256 && q.shown.battlers[1].hp == 3);
 
+	// A win's experience: its line with the amount, the bar to the level's end, the level and its line, then the rest.
+	sim::battle::Data g = d;
+	g.species[387].growthRate = 0;
+	g.growth.resize(1);
+	for (std::size_t level = 0; level <= 100; ++level) {
+		g.growth[0][level] = static_cast<std::uint32_t>(level * level * 10);
+	}
+	auto grower = battle(sim::battle::Kind::Wild);
+	grower.battlers[0].experience = 400;  // level 6 starts at 360, 7 at 490
+	apps::BattleScreen x = apps::openBattle(grower, g, text(), pacing);
+	x.beats.clear();
+	sim::battle::Turn won;
+	won.gain = sim::battle::Gain{.experience = 100, .levels = 1, .learnt = {}};
+	apps::playTurn(x, won, std::nullopt, sim::wild::Outcome::Won, g, text(), pacing);
+	const std::vector<Beat> gains(x.beats.begin(), x.beats.end());
+	PT_CHECK(gains.size() == 5 && gains[0].entry == 1 && gains[0].number == 100 && gains[1].kind == Beat::Kind::Exp &&
+			 gains[1].number == 490 && gains[2].kind == Beat::Kind::Level && gains[3].entry == 3 && gains[3].number == 7 &&
+			 gains[4].kind == Beat::Kind::Exp && gains[4].number == 500);
+	(void)runBeats(x, pacing);
+	PT_CHECK(x.done && x.exp == 500 && x.shown.battlers[0].level == 7);
+
 	// A line's hold is cut by Confirm once its letters are out; the move's line is not.
 	apps::BattleScreen c = apps::openBattle(battle(sim::battle::Kind::Wild), d, text(), pacing);
 	c.beats = {{Beat::Kind::Line, 368, 774, 1, 0, 200, 8}};
@@ -294,6 +315,7 @@ std::vector<std::uint8_t> playFromGrass(const rom::Image &image, const fs::Tree 
 	PT_CHECK(!play->active(g) && !play->screen() && g.wild().last == sim::wild::Outcome::Won);
 	PT_CHECK(choices >= 1 && g.wild().party[0].pp[0] == 35 - choices);
 	PT_CHECK(lines.size() >= 3 && lines[0] == 965 && lines[1] == 979);
+	PT_CHECK(lines.back() == 1);  // the experience gained, last
 	PT_CHECK(std::ranges::count(lines, std::uint16_t{30}) + std::ranges::count(lines, std::uint16_t{31}) +
 				 std::ranges::count(lines, std::uint16_t{32}) == 1);
 	std::printf("battle_screen_test: a battle from the grass in %d frames, %d turns, HP drain %s\n", frames, choices,

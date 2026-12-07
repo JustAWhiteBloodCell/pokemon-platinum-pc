@@ -104,6 +104,12 @@ Starly, from its start to Starly's faint over three turns with no button held be
 - from the sending-out line's fetch to the command menu's, 271 frames: the line, then about 173 frames of the
   Pokémon coming out.
 
+After a win (`Turn::gain`), the experience gained (bank 368, 1; buffer 0 the name, buffer 1 the amount) shows while
+the player's EXP bar fills one pixel of the level's 96 a frame toward the new total; each level reached raises the
+box's level and shows its line (3, buffer 1 the level), and the bar starts again from empty. The line's buffers are
+read from the ROM's message, `confirmed` by drawing it; the bar's pace is a `guess` from the explainer's reading,
+not run. Entry 2, the line for a traded Pokémon's boosted experience, is not used: the trainer id is not known yet.
+
 The HP drain is a drawing setting (pc.md R5): Game drains as above, a step every 2 DS frames, so it is faster at a
 higher speed; Fast, the default, moves the bar and its digits from the old HP to the new in a fixed time of the wall
 clock, 250 ms by default (`pt_play --hp-drain game|fast --hp-drain-ms N`, and F4 switches it). Game's HP is set at once
@@ -124,7 +130,7 @@ background is 0 and the platforms kind 2 (O41). `battle_screen_test` plays a bat
 end through the menu, and checks that the drawn scene is the screen's picture pixel for pixel.
 
 **Not drawn yet** (O41): the shadow, the platforms' slide, the boxes' slide, a line's letters coming out one by one
-(the line shows whole for its time), stat changes, experience and level-ups, nicknames, the bag and party in battle,
+(the line shows whole for its time), stat changes, the stats and moves a level brings, the fainted Pokémon's drop (it stays until the end), nicknames, the bag and party in battle,
 the battle's own background and platforms in play, forms (Unown, Castform, Deoxys, Burmy and Wormadam, Cherrim,
 Shellos and Gastrodon, Rotom, Giratina, Shaymin, Arceus; refused with an error) and Spinda's spots (refused),
 trainers' sprites, shiny sprites in play, and the bob.
