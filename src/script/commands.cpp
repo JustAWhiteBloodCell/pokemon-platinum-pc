@@ -19,7 +19,7 @@ inline constexpr std::uint16_t showMessage = 44;
 inline constexpr std::uint16_t playCry = 76;
 inline constexpr std::uint16_t waitPress = 49;
 inline constexpr std::uint16_t closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, countDown = 3, changePlayer = 203, applyPlayer = 204,
-						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, removePerson = 101, markSection12 = 674, addJournal = 461, addRecord = 566, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
+						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, removePerson = 101, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
 						waitFade = 189;
 inline constexpr std::uint16_t holdPeople = 96;
 inline constexpr std::uint16_t releasePeople = 97;
@@ -738,7 +738,7 @@ Commands Commands::engine() {
 			return fail("566 needs the game clock's date and the zone's place");
 		}
 		constexpr std::uint8_t kind = 6, renewAt = 3;
-		auto &list = m.state().records;
+		auto &list = m.state().group2;
 		auto at = std::ranges::find(list, kind, &Record::kind);
 		if (at != list.end() && at->count < renewAt) {
 			return Flow::Continue;
@@ -750,6 +750,43 @@ Commands Commands::engine() {
 			return fail("566 with no free entry: what the game reuses is not known (O59)");
 		}
 		*at = Record{kind, 0, *m.input().date, *v, *m.input().place};
+		return Flow::Continue;
+	});
+	// 568 (game-scripts.md, Command 568).
+	c.set(id::recordRoom, [](Machine &m) -> Result<Flow> {
+		auto kind = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+		auto out = m.u16();
+		if (!kind || !out) {
+			return std::unexpected(!kind ? kind.error() : out.error());
+		}
+		constexpr std::uint8_t renewAt = 3;
+		constexpr std::uint16_t lastKind = 19;
+		if (*kind == 0 || *kind > lastKind) {
+			return fail(std::format("568: kind {} is past the game's table", *kind));
+		}
+		const auto &list = m.state().group1;
+		const auto same = [&](const Record &e) { return e.kind == *kind; };
+		bool room = false;
+		if (std::ranges::any_of(list, [&](const Record &e) { return same(e) && e.count == 0; })) {
+			room = false;
+		} else if (std::ranges::any_of(list, same)) {
+			room = std::ranges::any_of(list, [&](const Record &e) { return same(e) && e.count >= renewAt; });
+		} else {
+			room = std::ranges::any_of(list, [](const Record &e) { return e.kind == 0 || e.count >= renewAt; });
+		}
+		std::uint16_t answer = room ? 1 : 0;
+		if (room) {
+			constexpr std::array<std::uint16_t, 2> unread{6, 9};
+			if (std::ranges::contains(unread, *kind)) {
+				return fail(std::format("568: kind {}'s own check is not known (O60)", *kind));
+			}
+			if (const auto at = std::ranges::find(group1Kinds, *kind); at != group1Kinds.end()) {
+				answer = m.state().kindBytes[static_cast<std::size_t>(at - group1Kinds.begin())];
+			}
+		}
+		if (auto set = setVariable(m.state(), *out, answer); !set) {
+			return std::unexpected(set.error());
+		}
 		return Flow::Continue;
 	});
 	c.set(id::markSection12, [](Machine &m) -> Result<Flow> {

@@ -62,7 +62,9 @@ inline constexpr std::uint8_t boardFrames = 6;
 
 // A screen fade (command 188; game-scripts.md, Command 188): both screens to the colour or back from it, in `steps`
 // equal steps of 2 × `stepFrames` frames. It stays after it is over: the screen keeps the colour after a fade out.
-// An entry of the list 566 writes (game-scripts.md, Command 566).
+inline constexpr std::array<std::uint16_t, 6> group1Kinds{2, 7, 11, 13, 14, 19};
+
+// An entry of save section 27's groups 1 and 2 (game-scripts.md, Commands 566 and 568).
 struct Record {
 	std::uint8_t kind = 0;  // 0: empty
 	std::uint8_t count = 0;
@@ -250,8 +252,11 @@ struct ScriptState {
 	bool section12Mark = false;
 	// The list 461 writes (game-scripts.md, Command 461): up to four words, kind | parameter << 16, oldest first.
 	std::array<std::uint32_t, 4> journal{};
-	// The list 566 writes (game-scripts.md, Command 566), save section 27's group 2.
-	std::array<Record, 4> records{};
+	// Save section 27's group 1, which 568 reads, and group 2, which 566 writes.
+	std::array<Record, 4> group1{}, group2{};
+	// Section 27's bytes that 568 gives for kinds 2, 7, 11, 13, 14 and 19, in that order (`group1Kinds`); what
+	// writes them is not known (O60).
+	std::array<std::uint8_t, 6> kindBytes{};
 	// The battle asked for and not yet over: whoever runs battles takes it, and clears it when the battle is over,
 	// with the outcome in `battleResult`.
 	std::optional<BattleRequest> battle;

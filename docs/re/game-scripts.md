@@ -217,17 +217,16 @@ pointer, `likely`, not run).
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
 Variables and flags, and 34, 20, 21, 44, 49, 52, 75, 76, 77, 78, 79, 94, 95, 96, 97, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 56, 3, 53, 57, 58, 59, 62, 105, 188, 189, 203, 204,
-228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 334, 347, 410, 461, 513, 523, 566, 571, 672, 674 and 685. Run from a fresh state
+228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 334, 347, 410, 461, 513, 523, 566, 568, 571, 672, 674 and 685. Run from a fresh state
 for up to 64 frames, with each movement counted done at once, each sound, fade, count down (3) and healing machine (571) over at once, each battle won at once, A pressed each step (so YES
-at every 62), no Pokémon in the party, no badge, zone 0 with place 0, the clock at Monday 1 January 2024, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 2,756 end,
-913 stop at a command with no meaning yet (205 different commands), 1 at a 56 with no board, 394 at a
+at every 62), no Pokémon in the party, no badge, zone 0 with place 0, the clock at Monday 1 January 2024, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 2,773 end,
+892 stop at a command with no meaning yet (206 different commands), 1 at a 56 with no board, 394 at a
 230 whose trainer has no line of that kind (the pass starts the trainers' shared routine with every trainer's number;
 trainers without such a line have scripts of their own, `guess`), 10 at movement actions 74, 71, 70, 67 and 64, 1 at a 94 on object 0xF2, 1 at a 233 whose number names a trainer
-past the archive (event number 3927), and 3 still run. The commands that stop the most entries:
+past the archive (event number 3927), 4 at a 568 of kind 6 or 9 (O60), and 3 still run. The commands that stop the most entries:
 
 | Command | Entries stopped |
 |---|---|
-| 568 | 33 |
 | 445, 813 | 29 |
 | 48 | 26 |
 | 55 | 25 |
@@ -451,6 +450,17 @@ a second 566 changes nothing while its count is under 3; with the count set to 3
 and the new v. With kind 5 in entry 0, entry 1 is written. The script goes on in the same frame. The date is the game
 clock's (the explainer's reading, `likely`); the place is the low byte of the zone header's halfword at +0x12 (the
 explainer's reading, `likely`: 1 in zone 412 fits it). What 566 does with all four entries taken was not run (O59).
+
+**Command 568** (`confirmed` by `tools/harness/script_room.py`, from the mother's script: `568 kind 0x8004` and a
+cry of 0x8004, with save section 27 changed before 73 starts; the explainer named the routine, the group and the
+table). Its operands are a kind (a value) and a variable. It reads group 1 of section 27, four entries of 0x30 bytes
+from +0x18C, with 566's layout (kind at +0, count at +1), and writes the variable; the script goes on in the same
+frame. The group has room when: no entry of the kind has count 0, and either an entry of the kind has count 3 or more,
+or, with no entry of the kind, some entry is empty (kind 0) or has count 3 or more. With no room the variable gets 0. With
+room it gets 1, except for kinds 2, 7, 11, 13, 14 and 19, which give the byte at section + 0xB7C, 0xB4C, 0xB7A,
+0xB56, 0xB88 and 0xBA6 as it is (5 gives 5). Kinds 6 and 9 then call routines of their own, which were not read or
+run, and kind 0 or past 19 reads outside the game's table (the explainer's reading, `likely`); the engine fails on
+those (O60). What writes the six bytes is not known.
 
 **Command 210** (`confirmed` by `tools/harness/script_names.py`, as for 209). Its operands are those of 209, the
 second a bag pocket, 0-7, as 128 gives it. It puts entry `pocket` of message bank 396, the pockets' names, into buffer
