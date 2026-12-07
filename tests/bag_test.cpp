@@ -11,8 +11,8 @@ using sim::bag::Bag;
 
 namespace {
 
-// Item 1 in Items, 2 in TMs & HMs, 3 in Medicine, 4 named by no pocket (8).
-const std::vector<std::uint8_t> pockets{0, 0, 3, 1, 8};
+// Item 1 in Items, 2 in TMs & HMs, 3 in Medicine, 4 named by no pocket (8), 5 in TMs & HMs, 6 in Items.
+const std::vector<std::uint8_t> pockets{0, 0, 3, 1, 8, 3, 0};
 
 void counts() {
 	Bag b;
@@ -31,7 +31,7 @@ void room() {
 	PT_CHECK(sim::bag::room(b, pockets, 2, 1) == true && sim::bag::room(b, pockets, 2, 2) == false);
 	b[1].assign(formats::pocketSlots[1], {9, 1});  // Medicine full of another item
 	PT_CHECK(sim::bag::room(b, pockets, 3, 1) == false);
-	PT_CHECK(!sim::bag::room(b, pockets, 4, 1) && !sim::bag::room(b, pockets, 5, 1) && !sim::bag::room(b, pockets, 0, 1));
+	PT_CHECK(!sim::bag::room(b, pockets, 4, 1) && !sim::bag::room(b, pockets, 7, 1) && !sim::bag::room(b, pockets, 0, 1));
 }
 
 void addAndTake() {
@@ -44,6 +44,10 @@ void addAndTake() {
 	PT_CHECK(!sim::bag::take(b, pockets, 3, 7) && !sim::bag::take(b, pockets, 2, 1) && b == before);
 	PT_CHECK(sim::bag::take(b, pockets, 3, 2).has_value() && sim::bag::count(b, pockets, 3) == 4);
 	PT_CHECK(sim::bag::take(b, pockets, 3, 4).has_value() && b[1].empty());
+	// TMs & HMs sorted by item after a give; Items kept in the order given.
+	PT_CHECK(sim::bag::add(b, pockets, 5, 1).has_value() && sim::bag::add(b, pockets, 2, 1).has_value());
+	PT_CHECK(b[3].size() == 2 && b[3][0].item == 2 && b[3][1].item == 5);
+	PT_CHECK(sim::bag::add(b, pockets, 6, 1).has_value() && b[0].size() == 2 && b[0][0].item == 1 && b[0][1].item == 6);
 }
 
 }  // namespace

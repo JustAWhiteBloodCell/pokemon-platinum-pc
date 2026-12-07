@@ -28,7 +28,8 @@ inline constexpr std::uint16_t machineLimit = 99, limit = 999;
 [[nodiscard]] Result<bool> room(const Bag &bag, std::span<const std::uint8_t> pockets, std::uint16_t item,
                                 std::uint16_t n);
 
-// Adds `n` of `item` to the first slot that holds it, or else to a new slot at the pocket's end. Refused when they do
+// Adds `n` of `item` to the first slot that holds it, or else to a new slot at the pocket's end; the TMs' and the
+// berries' pockets are then sorted by item. Refused when they do
 // not fit; the bag is then unchanged.
 [[nodiscard]] Result<void> add(Bag &bag, std::span<const std::uint8_t> pockets, std::uint16_t item, std::uint16_t n);
 

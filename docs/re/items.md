@@ -50,27 +50,30 @@ Bits 7-10 of the word at 0x08 are the item's bag pocket, numbered as the bag's t
 - the items per pocket fit the pockets' sizes: 100 in pocket 3 (100 slots), 64 in pocket 4 (64), 12 in pocket 5 (12);
 - the Potion (17) reads 1 and the Poké Ball (4) reads 2. `tests/wild_test.cpp` checks these two on the ROM.
 
-Not run: giving an item in the game (command 123) and seeing which tab it lands in.
+123 with one item of each pocket (68, 17, 1, 328, 149, 137, 55, 428) put it in the pocket this rule names
+(`confirmed` for those eight, in the same run as the sorting below).
 
 ## The bag's rules
 
-`sim::bag` plays these rules. rom-files' runs of commands 125 (room) and 126 (has) set the bag at block 0 + 0x630 in
-the house state and read the answer through a cry (`tools/harness/script_bag.py`). The `confirmed` rules:
+`sim::bag` plays these rules. rom-files' `tools/harness/script_bag.py` runs commands 123 (give), 124 (take), 125 (room)
+and 126 (has) in the house state: it sets the bag at block 0 + 0x630, and reads each answer through a cry. All
+`confirmed` there, unless said:
 - Only the item's own pocket is looked in. 5 Potions put in the Items pocket do not count for 126.
 - Only the first slot that holds the item counts. For 126, Potion slots of 3 then 10 do not hold 5. For 125, a first
-  Potion slot of 999 gives no room for 1, even with a second slot of 5.
+  Potion slot of 999 gives no room for 1, even with a second slot of 5. 124 with Potions 2 then 5 cannot take 3.
 - A slot that holds the item has room while the count stays within the limit: 99 in pocket 3 (TM01 98 + 1 fits,
   + 2 does not), 999 in the others (Potion 998 + 1 fits, + 2 does not).
-- With no slot holding the item, a free slot gives room, whatever the count: 1,000 Potions fit an empty bag. Medicine
-  full of other items gives no room.
+- With no slot holding the item, the first free slot gives room, whatever the count: 123 stores 1,000 Potions in an
+  empty bag. Medicine full of other items gives no room.
 - 126 says no for an item the bag does not hold, even for a count of 0.
+- 124 closes up an emptied slot, and the later slots keep their order.
+- After 123, the TMs' and the berries' pockets are sorted by item, and the other six keep the new item at the end.
+  Run once per pocket through script_bag.py's `asked`: a lower item given beside one 2 higher.
+- 123 and 124 change nothing when they refuse, and neither waits.
 
-Not run: what 123 stores when it adds over the limit to a new slot (ours stores the count as asked), and taking
-(124). Ours keeps a pocket's full slots in order, without the empty ones. It drops a slot that is emptied and adds a
-new item at the pocket's end. Whether the game closes the gap that an emptied slot leaves is not known.
+Ours keeps a pocket's full slots in order, without empty ones, so a gap that a save holds is closed when it is read.
 
 ## Harness questions
 
-1. Give an item with command 123 and see which tab it lands in and what it stores over the limit; take with 124.
-2. What each field does in battle: hold effects and parameters, the bytes at 0x04 and 0x05, the flags at 0x08, the
+1. What each field does in battle: hold effects and parameters, the bytes at 0x04 and 0x05, the flags at 0x08, the
    uses at 0x0A-0x0C, and the party-use parameters.

@@ -55,6 +55,10 @@ Result<void> add(Bag &bag, std::span<const std::uint8_t> pockets, std::uint16_t 
 	} else {
 		pocket.push_back({item, n});
 	}
+	const auto kind = static_cast<formats::Pocket>(pockets[item]);
+	if (kind == formats::Pocket::machines || kind == formats::Pocket::berries) {
+		std::ranges::stable_sort(pocket, {}, &formats::ItemSlot::item);
+	}
 	return {};
 }
 
