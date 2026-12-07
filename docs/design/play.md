@@ -166,7 +166,7 @@ is drawn.
 
 The box (`apps::MessageBox`) is simulation state: the message the scripts show (command 44 sets it, 52 clears it),
 its page and how many it has. Text is out at once (O34). A page ends at the text's waits for a new box (0x25BC), two lines a
-page (`confirmed`, `tools/harness/message_pages.py`: the friend's mother's message 0, bank 555, is 4 pages of 2, 1,
+page (`confirmed`, `tools/harness/message_pages.py`: the rival's mother's message 0, bank 555, is 4 pages of 2, 1,
 2 and 2 lines in the game, the box closing on the press after the last, as `pagesOf` splits it; the lines start 10
 rows into the box, 16 apart). A wait to scroll (0x25BD) is taken as a new page, a guess (O35).
 
@@ -182,7 +182,7 @@ the save's options is not read (O35). The archive holds 20 frame tile sets and 2
 
 Names: a buffer command in the text (group 0x01, `docs/re/text.md`) draws the message buffer its first parameter
 names, where it stands, in the same font. `confirmed` for command 0x0103 by `tools/harness/message_names.py`: with
-names of our own written into the save in RAM before the talk, the friend's mother's first page shows the player's
+names of our own written into the save in RAM before the talk, the rival's mother's first page shows the player's
 name (block 0 + 0x68) for buffer 0 and the name at block 0 + 0x27E8 (the rival's, by the scene) for buffer 1, and
 `pt_play --message 555,0,0 --buffer 0=... --buffer 1=...` gives the game's page pixel for pixel. The other kinds of
 group 0x01 are drawn the same way, a `guess` that the low byte only says what was put in the buffer. The box takes
@@ -199,7 +199,7 @@ placed through the inverse of the field's view.
 
 A script that stops on a command with no meaning yet drops every running script, so the player is not held for
 ever; `Game::scriptError` keeps the error, `pt_play` prints it and shows it in the title. In a new game's state the
-friend's mother (zone 412) shows her first message, the rival's name in buffer 1, through its four pages to the end
+rival's mother (zone 412) shows her first message, the rival's name in buffer 1, through its four pages to the end
 of her script; the person at (5, 5) of zone 417 talks through four pages to the end (`tests/play_test.cpp`). `pt_play --picture OUT --talk --facing up --zone 417 --at 5,6 --steps 30`
 draws that talk's first page.
 

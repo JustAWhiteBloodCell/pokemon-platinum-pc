@@ -558,7 +558,7 @@ void messageBox() {
 
 // Talking, as play.md (Talking) orders a frame. To the person at (5, 5) of zone 417, from below: the box shows their
 // message and holds the player, presses turn its pages, and the talk ends with the player walking again. To the
-// friend's mother (zone 412, (4, 6)) in a new game's state: her first message, with the rival's name in buffer 1
+// rival's mother (zone 412, (4, 6)) in a new game's state: her first message, with the rival's name in buffer 1
 // (command 206), its pages, and the end of her script.
 void talking(const rom::Image &image, apps::PlayOptions options) {
 	const auto begin = [&](std::uint16_t zone, std::int32_t x, std::int32_t z) {

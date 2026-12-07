@@ -2,7 +2,7 @@
 """Checks names in the field message box (docs/design/play.md, Talking; O35): which name a buffer command shows, and
 that the engine draws it as the game does.
 
-From message_pages.py's place below the friend's mother, before the press: the player's name in block 0 of the save
+From message_pages.py's place below the rival's mother, before the press: the player's name in block 0 of the save
 in RAM (0x0227E1B0, the profile's name at +0x68, saves.md) and a name at +0x27E8 are given names of our own codes,
 PLAYER and RIVAL below. Her first page, bank 555's message 0, starts with a buffer command for buffer 1 and has one
 for buffer 0 on its second line. Claims checked:
@@ -35,7 +35,7 @@ def name(codes):
 
 
 def first_page(rom):
-	nds = mp.below_mother(rom)
+	nds = mp.below_rivals_mother(rom)
 	nds.write(PLAYER_AT, name(PLAYER))
 	nds.write(RIVAL_AT, name(RIVAL))
 	nds.press("a")

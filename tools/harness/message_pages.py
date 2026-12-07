@@ -2,7 +2,7 @@
 """Checks how the game's message box splits a message into pages (docs/design/play.md, Talking; O35), from
 field_timing.py's state inside the friend's house (made from newgame-jit.dst if missing).
 
-The player walks to below the friend's mother and presses A. The text routine (overlay 5, 0x021DD444, game-scripts.md)
+The player walks to below the rival's mother and presses A. The text routine (overlay 5, 0x021DD444, game-scripts.md)
 is hooked for the message number it is given. After each press the run waits until the box's text stops changing,
 counts the lines that hold text, and presses A again, until the box is gone. Claims checked:
 
@@ -55,8 +55,8 @@ def settle(nds: Nds) -> bytes:
 	return last
 
 
-def below_mother(rom: str) -> Nds:
-	"""A run without the JIT, standing below the friend's mother facing her, ready to press A."""
+def below_rivals_mother(rom: str) -> Nds:
+	"""A run without the JIT, standing below the rival's mother facing her, ready to press A."""
 	if not ft.HOUSE.exists():
 		maker = Nds(rom)
 		ft.make_house(maker)
@@ -86,7 +86,7 @@ def main() -> int:
 	if len(sys.argv) != 2:
 		print(__doc__)
 		return 2
-	nds = below_mother(sys.argv[1])
+	nds = below_rivals_mother(sys.argv[1])
 
 	def tile():
 		return nds.u16(ft.TILE_X), nds.u16(ft.TILE_Z)

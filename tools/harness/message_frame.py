@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Checks the field message box's frame, its colours and the page sound (docs/design/play.md, Talking; O35), from the
-friend's mother's message as message_pages.py reaches it.
+rival's mother's message as message_pages.py reaches it.
 
 Read from the DS while her first page shows: the main engine's background 3 (DISPCNT 0x04000000, BG3CNT 0x0400000E),
 its screen in BG VRAM (0x06000000) and its tiles, and background palettes 10 and 12 (0x05000000). Claims checked:
@@ -99,7 +99,7 @@ def main() -> int:
 	rom = Rom(Path(sys.argv[1]).read_bytes())
 	ids = {p: i for i, p in rom.names.items()}
 	frames = Narc(rom.file(ids["graphic/pl_winframe.narc"]))
-	nds = mp.below_mother(sys.argv[1])
+	nds = mp.below_rivals_mother(sys.argv[1])
 	sounds = []
 	nds.hook("exec", SOUND, lambda a, n: sounds.append(nds.register("r0")))
 	nds.press("a")
