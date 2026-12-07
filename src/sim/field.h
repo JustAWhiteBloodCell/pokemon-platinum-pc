@@ -158,6 +158,11 @@ public:
 	Result<std::int64_t> height(std::uint16_t zone, std::int32_t x, std::int32_t z, std::int32_t y);
 	// The zone of the cell the tile is in, where the grid has a zone plane; else the zone itself.
 	Result<std::int64_t> zoneAt(std::uint16_t zone, std::int32_t x, std::int32_t z);
+	// The model of a door near the tile, as 360 looks for one (game-scripts.md, Commands 360-364): the first placement,
+	// block by block in grid order around the tile, whose model is in `doors` and whose tile lies within x - 1 to
+	// x + 2 and z to z + 1. None if there is none.
+	Result<std::optional<std::uint16_t>> doorAt(std::uint16_t zone, std::int32_t x, std::int32_t z,
+												std::span<const std::uint32_t> doors);
 	// The zone's warp on the tile, or `none`.
 	Result<std::int64_t> warpAt(std::uint16_t zone, std::int32_t x, std::int32_t z);
 	Result<formats::Warp> warp(std::uint16_t zone, std::int64_t index);

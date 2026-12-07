@@ -88,6 +88,10 @@ struct PlayOptions {
 // Command 233's answer for the scripts (script::Input::trainerKind): the word at +0x10 of trainer `index`'s record
 // in poketool/trainer/trdata.narc (docs/re/game-scripts.md), none past the archive or for a short record.
 [[nodiscard]] rom::Result<script::TrainerKind> trainerKinds(const fs::Tree &tree);
+
+// The door models 360 looks for: the 20 build_model.narc members in overlay 5's table at 0x021F8A94
+// (game-scripts.md, Commands 360-364).
+[[nodiscard]] rom::Result<std::vector<std::uint32_t>> doorModels(const rom::Image &image);
 // Each sound's player and length, and each species' cry's, from the ROM's sound archive (docs/re/sound.md, Length).
 struct SoundLengths {
 	script::SoundOf sounds, cries;
@@ -247,6 +251,7 @@ private:
 	std::function<rom::Result<rom::Bytes>(std::uint16_t)> banks_;  // members of pl_msg.narc
 	script::TrainerKind trainerKind_;  // from trdata.narc
 	script::TrainerText trainerText_;  // from trtblofs.narc and trtbl.narc
+	std::vector<std::uint32_t> doorModels_;
 	script::SoundOf soundOf_, cryOf_;  // from the sound archive
 	std::unique_ptr<const sim::wild::World> wildWorld_;
 	std::vector<std::uint16_t> prices_;  // by item, from wildWorld_

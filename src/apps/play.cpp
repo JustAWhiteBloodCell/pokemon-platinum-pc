@@ -94,6 +94,11 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(trainerKind.error());
 	}
 	game->trainerKind_ = std::move(*trainerKind);
+	auto doors = doorModels(image);
+	if (!doors) {
+		return std::unexpected(doors.error());
+	}
+	game->doorModels_ = std::move(*doors);
 	auto offsets = tree.member("poketool/trmsg/trtblofs.narc", 0);
 	auto pairs = tree.member("poketool/trmsg/trtbl.narc", 0);
 	if (!offsets || !pairs) {
@@ -584,6 +589,10 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 	told.saveStatus = static_cast<std::uint8_t>(saveFile_.empty() ? 1 : 3);
 	told.flagOf = [&](std::uint16_t id) { return sim::flagOf(state, id); };
 	told.soundOf = soundOf_;
+	told.doorAt = [&](std::uint16_t x, std::uint16_t z) -> std::optional<std::uint16_t> {
+		auto door = world_->doorAt(state.zone, x, z, doorModels_);
+		return door ? *door : std::nullopt;  // a grid that cannot be read has no door; moving on it fails first
+	};
 	told.cryOf = cryOf_;
 	giveBag(told, wild_.bag, wildWorld_->itemPockets);
 	if (auto ran = script::step(scripts, commands_, files_, told); !ran) {
@@ -985,6 +994,28 @@ rom::Result<SoundLengths> soundLengths(const fs::Tree &tree) {
 						   formats::sound::waveCycles(lengths->archive, formats::sound::cryBank(species)));
 		});
 	};
+	return out;
+}
+
+rom::Result<std::vector<std::uint32_t>> doorModels(const rom::Image &image) {
+	constexpr std::uint32_t kOverlay = 5, kTable = 0x021F8A94, kCount = 20;
+	const auto overlay = std::ranges::find(image.overlays(), kOverlay, &rom::Overlay::id);
+	if (overlay == image.overlays().end()) {
+		return std::unexpected(Error{"the door models: the ROM has no overlay 5"});
+	}
+	if (overlay->compressed) {
+		return std::unexpected(Error{"the door models: overlay 5 is compressed, which no reader here undoes"});
+	}
+	auto bytes = image.file(overlay->fileId);
+	if (!bytes || kTable < overlay->ramAddress || !rom::fits(*bytes, kTable - overlay->ramAddress, kCount * 4)) {
+		return std::unexpected(Error{"the door models: overlay 5 does not hold the table at 0x021F8A94"});
+	}
+	std::vector<std::uint32_t> out;
+	for (std::uint32_t i = 0; i < kCount; ++i) {
+		const std::size_t at = kTable - overlay->ramAddress + i * 4;
+		out.push_back(std::uint32_t{(*bytes)[at]} | std::uint32_t{(*bytes)[at + 1]} << 8 |
+					  std::uint32_t{(*bytes)[at + 2]} << 16 | std::uint32_t{(*bytes)[at + 3]} << 24);
+	}
 	return out;
 }
 

@@ -1173,6 +1173,17 @@ void playersRom() {
 	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
 	options.zone = 3;
 	const fs::Tree tree(*image);
+	// The house door Twinleaf's script names for 360 (game-scripts.md, Commands 360-364) is one of the door models.
+	auto doors = apps::doorModels(*image);
+	auto source = sim::romFieldSource(*image);
+	PT_CHECK(doors && doors->size() == 20 && source);
+	if (doors && source) {
+		sim::FieldWorld world(std::move(*source));
+		auto door = world.doorAt(411, 105, 875, *doors);
+		PT_CHECK(door && *door);
+		PT_CHECK(door && !*world.doorAt(411, 105, 865, *doors));
+		std::printf("play_test: the door at Twinleaf's house is model %d\n", door && *door ? **door : -1);
+	}
 	const auto walk = [&]() -> std::optional<sim::FieldState> {
 		auto game = apps::Game::create(*image, options);
 		PT_CHECK(game.has_value());

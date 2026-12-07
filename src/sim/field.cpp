@@ -546,6 +546,40 @@ Result<std::int64_t> FieldWorld::permission(std::uint16_t zone, std::int32_t x, 
 	return (*g)->blocks[at->cell]->permissions[static_cast<std::size_t>(at->lz * kBlockTiles + at->lx)];
 }
 
+Result<std::optional<std::uint16_t>> FieldWorld::doorAt(std::uint16_t zone, std::int32_t x, std::int32_t z,
+															  std::span<const std::uint32_t> doors) {
+	auto g = gridFor(zone);
+	if (!g) {
+		return std::unexpected(g.error());
+	}
+	const FieldGrid &grid = **g;
+	// A placement may lie past its block's edge (maps.md), so the blocks beside the range are searched too.
+	const auto blockOf = [](std::int32_t t) { return t < 0 ? -1 : t / kBlockTiles; };
+	for (std::int32_t bz = blockOf(z) - 1; bz <= blockOf(z + 1) + 1; ++bz) {
+		for (std::int32_t bx = blockOf(x - 1) - 1; bx <= blockOf(x + 2) + 1; ++bx) {
+			if (bx < 0 || bz < 0 || bx >= grid.width || bz >= grid.height) {
+				continue;
+			}
+			const auto &block = grid.blocks[static_cast<std::size_t>(bz) * grid.width + static_cast<std::size_t>(bx)];
+			if (!block) {
+				continue;
+			}
+			for (const formats::Placement &p : block->placements) {
+				if (std::ranges::find(doors, p.model) == doors.end()) {
+					continue;
+				}
+				// From the block's centre in 20.12 units to the tile, 16 units a tile.
+				const std::int64_t tx = bx * kBlockTiles + ((std::int64_t{p.position[0]} + (std::int64_t{256} << 12)) >> 16);
+				const std::int64_t tz = bz * kBlockTiles + ((std::int64_t{p.position[2]} + (std::int64_t{256} << 12)) >> 16);
+				if (tx >= x - 1 && tx <= x + 2 && tz >= z && tz <= z + 1) {
+					return static_cast<std::uint16_t>(p.model);
+				}
+			}
+		}
+	}
+	return std::nullopt;
+}
+
 Result<std::int64_t> FieldWorld::height(std::uint16_t zone, std::int32_t x, std::int32_t z, std::int32_t y) {
 	auto g = gridFor(zone);
 	if (!g) {

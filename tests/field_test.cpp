@@ -4,6 +4,8 @@
 // With PT_ROM set, the ROM's warps are checked against their grids and the player walks on a real zone.
 
 #include <algorithm>
+#include <array>
+#include <span>
 #include <cstdlib>
 #include <string>
 #include <vector>
@@ -59,7 +61,10 @@ public:
 			return sim::FieldGrid{1, 1, {}, {b}};
 		}
 		const auto open = block({}, 0, 0);
-		return sim::FieldGrid{2, 1, {2, 3}, {open, open}};
+		// The right block holds a door, model 7, on its tile (4, 5): tile (36, 5) of the grid.
+		auto door = std::make_shared<formats::Block>(*open);
+		door->placements.push_back({7, {(4 * 16 + 8 - 256) << 12, 0, (5 * 16 + 8 - 256) << 12}, 0});
+		return sim::FieldGrid{2, 1, {2, 3}, {open, door}};
 	}
 	Result<std::vector<formats::Warp>> warps(std::uint16_t zone) override {
 		if (zone == 0)
@@ -690,6 +695,23 @@ void ruleErrors() {
 	PT_CHECK(h && !h->step({}, {}).has_value());
 }
 
+// 360's search: a door whose tile lies within x - 1 to x + 2 and z to z + 1 of the tile asked, by its model.
+void doors() {
+	sim::FieldWorld world{std::make_unique<TestSource>()};
+	const std::array<std::uint32_t, 1> table{7};
+	const auto at = [&](std::int32_t x, std::int32_t z, std::span<const std::uint32_t> models) {
+		auto d = world.doorAt(2, x, z, models);
+		PT_CHECK(d.has_value());
+		return d ? *d : std::nullopt;
+	};
+	PT_CHECK(at(36, 5, table) == 7);
+	PT_CHECK(at(34, 5, table) == 7 && at(37, 5, table) == 7);
+	PT_CHECK(!at(33, 5, table) && !at(38, 5, table));
+	PT_CHECK(at(36, 4, table) == 7 && !at(36, 6, table) && !at(36, 3, table));
+	PT_CHECK(!at(36, 5, std::array<std::uint32_t, 1>{8}));
+	PT_CHECK(!world.doorAt(9, 36, 5, table));  // no such zone
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -838,6 +860,7 @@ void scriptedMovement() {
 }
 
 int main() {
+	doors();
 	saveAndLoad();
 	turnsThenWalks();
 	runsATile();
