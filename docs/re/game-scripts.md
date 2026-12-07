@@ -607,7 +607,7 @@ the V-blank work runs (the count at 0x021BF6AC goes up by the same 1,254 and the
 handle's + 4, + 8 and + 0xC go from 0, 1, 1 to 1, 0, 0. By the explainer's reading it also writes the player's place
 into the field's location record first, and with no backup chip writes nothing and gives 0 (`likely`; not run). The
 engine sets `ScriptState::saveAsked` and waits (`Until::Save`) until whoever saves clears it and sets `saveWritten`;
-the script goes on at the next step with the variable set. How long the write takes is the saver's matter (O76).
+the script goes on at the next step with the variable set. How long the write takes is the saver's matter (O77).
 
 **Commands 397 and 398** (`confirmed` by `tools/harness/script_saveinfo.py`, from the mother's script: her message
 11, the case's commands and a wait for A, both screens measured against the same script without them; the explainer
@@ -637,7 +637,7 @@ pick the look.
 **Commands 705 and 706** (`confirmed` by `tools/harness/script_saveinfo.py`). No operands. 705 draws the SAVE info
 window at (2, 2)-(117, 77) of the top screen and holds its script 5 frames (6 when it starts 3 frames later; O75);
 706 takes it away and the script goes on in the same frame. What the window shows (place, player, badges, play time,
-the Pokédex with one) is the drawer's matter (O76). The engine sets and clears `ScriptState::saveInfo` and
+the Pokédex with one) is in [field-menus.md](../design/field-menus.md), Save. The engine sets and clears `ScriptState::saveInfo` and
 waits `saveInfoFrames`.
 
 **Command 82** (`confirmed` by `tools/harness/script_restart.py`, from the mother's script: `82`, a 76 and a cry,
