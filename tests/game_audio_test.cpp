@@ -1,5 +1,6 @@
 // The audio of play (docs/design/play-audio.md): with PT_ROM, the zones' music, music that goes on when asked again,
 // an effect on its own player that ends and lets the music go on, and samples that depend only on cues and calls.
+#include <cmath>
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -79,6 +80,33 @@ void music2(const fs::Tree &tree, std::uint16_t first, std::uint16_t second) {
 	PT_CHECK(f->hear(again) && f->music() == first && f->render(restarted) && restarted == start);
 }
 
+// 643's volume scales the voice on its sequence's player by the square of the new volume over the sequence's own;
+// one for a sequence whose player plays nothing changes nothing.
+void volume643(const fs::Tree &tree, std::uint16_t music) {
+	auto full = apps::GameAudio::create(tree), quiet = apps::GameAudio::create(tree), other = apps::GameAudio::create(tree);
+	PT_CHECK(full && quiet && other);
+	if (!full || !quiet || !other) {
+		return;
+	}
+	apps::AudioCue cue{music, 0, std::nullopt, {}};
+	PT_CHECK(full->hear(cue) && quiet->hear(cue) && other->hear(cue));
+	apps::AudioCue set;
+	set.sequenceVolume = script::SequenceVolume{music, 50};
+	PT_CHECK(quiet->hear(set));
+	set.sequenceVolume = script::SequenceVolume{apps::kPageSound, 50};
+	PT_CHECK(other->hear(set));
+	std::vector<std::int16_t> a(2 * audio::kSampleRate), b(a.size()), c(a.size());
+	PT_CHECK(full->render(a) && quiet->render(b) && other->render(c));
+	PT_CHECK(a == c);
+	double sumA = 0, sumB = 0;
+	for (std::size_t i = 0; i < a.size(); ++i) {
+		sumA += std::abs(a[i]);
+		sumB += std::abs(b[i]);
+	}
+	std::printf("game_audio_test: 643 at 50 leaves %.3f of the music\n", sumB / sumA);
+	PT_CHECK(sumA > 0 && sumB / sumA > 0.1 && sumB / sumA < 0.2);  // (50 / 127)^2 = 0.155, for a sequence at 127
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -122,6 +150,7 @@ void playersRom() {
 	PT_CHECK(b->render(other) && first != other);  // the sound was heard
 	PT_CHECK(!a->hear({std::uint16_t{0xFFF0}, 0, std::nullopt, {}}));  // no such sequence
 	music2(tree, music, (*zones)[412][0]);
+	volume643(tree, music);
 }
 
 }  // namespace

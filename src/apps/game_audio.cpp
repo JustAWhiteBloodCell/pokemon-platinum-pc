@@ -127,6 +127,10 @@ AudioCue AudioCues::next(const Game &game, bool stepped, std::span<const std::ui
 	cue.sounds.insert(cue.sounds.end(), more.begin(), more.end());
 	cue.paused = game.scripts().musicPaused;
 	cue.volume = script::volumeNow(game.scripts().musicVolume);
+	if (game.scripts().sequenceVolume != sequenceVolume_) {
+		sequenceVolume_ = game.scripts().sequenceVolume;
+		cue.sequenceVolume = sequenceVolume_;
+	}
 	zone_ = s.zone;
 	x_ = s.x;
 	z_ = s.z;
@@ -196,6 +200,21 @@ Result<void> GameAudio::hear(const AudioCue &cue) {
 		const std::uint8_t player = (*made)->player;
 		sounds_[player] = std::move(*made);
 	}
+	if (cue.sequenceVolume) {
+		// The voice on the sequence's player takes it; with none playing there, nothing changes.
+		const auto &[sequence, volume] = *cue.sequenceVolume;
+		const auto &records = archive_.sequences();
+		if (sequence < records.size() && records[sequence]) {
+			const std::uint8_t player = records[sequence]->player;
+			auto sound = sounds_.find(player);
+			Voice *on = sound != sounds_.end() ? sound->second.get() : field_ && field_->player == player ? field_.get() : nullptr;
+			if (on != nullptr) {
+				// The player squares its volume (sound.md); this stands in for the sequence's own.
+				const double own = songs_.at(on->sequence)->volume;
+				on->gain = own == 0 ? 0 : (volume / own) * (volume / own);
+			}
+		}
+	}
 	return {};
 }
 
@@ -204,6 +223,7 @@ Result<void> GameAudio::add(Voice &v, std::span<std::int32_t> sum, double gain) 
 	if (auto rendered = v.sound->render(scratch_); !rendered) {
 		return std::unexpected(Error{"sequence " + std::to_string(v.sequence) + ": " + rendered.error().message});
 	}
+	gain *= v.gain;
 	for (std::size_t i = 0; i < sum.size(); ++i) {
 		sum[i] += static_cast<std::int32_t>(scratch_[i] * gain);
 	}

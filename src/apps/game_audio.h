@@ -28,6 +28,8 @@ struct AudioCue {
 	bool stopped = false;                 // a script stopped the field's music (81); a later `music` starts it anew
 	std::uint8_t volume = script::fullVolume;  // the field music's volume from the scripts (84 and 85), 0-127
 	bool restart = false;  // a script starts the field's music again from its beginning (82)
+	// A volume 643 asked for since the last cue, for the player of its sequence (play-audio.md, Volume)
+	std::optional<script::SequenceVolume> sequenceVolume{};
 	bool operator==(const AudioCue &) const = default;
 };
 
@@ -57,6 +59,7 @@ private:
 	const sim::battle::Data *data_;
 	std::optional<std::uint16_t> zone_;
 	std::optional<std::uint8_t> starts_;  // the scripts' `musicStarts` at the last cue
+	std::optional<script::SequenceVolume> sequenceVolume_;  // the scripts' at the last cue
 	std::int32_t x_ = 0, z_ = 0;
 	sim::Motion motion_ = sim::Motion::Stand;
 };
@@ -83,6 +86,7 @@ private:
 		std::uint16_t sequence = 0;
 		std::uint8_t player = 0;
 		std::unique_ptr<audio::Player> sound;
+		double gain = 1;  // a volume set by 643, in place of the sequence's own
 	};
 	explicit GameAudio(formats::sound::Archive archive) : archive_(std::move(archive)) {}
 	rom::Result<std::unique_ptr<Voice>> voice(std::uint16_t sequence);

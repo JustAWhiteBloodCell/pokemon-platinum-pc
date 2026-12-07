@@ -29,6 +29,16 @@ archive record names (the INFO record's player byte), in place of what that play
 plays goes on. Each sequence is read once and kept. A sequence that cannot be read or played is reported once by
 `pt_play` and play goes on.
 
+### Volume
+
+When the scripts' `sequenceVolume` (643; game-scripts.md, Command 643) changes, the cue carries it once. `hear` gives
+it to the voice on the sequence's player (its archive record's): the sound on that player, else the field's music if
+it is on that player; with nothing there it is dropped, as the game writes nothing without a handle. The voice is
+then scaled by (volume / the sequence's own volume) squared, which is what the player gives a sequence at that
+volume (it squares its volumes); a new voice on the player starts at its own volume again. `game_audio_test` checks
+the scale on Route 201's music. Not checked: the bedroom's TV in play against the game's samples, and a 643 that
+repeats the last one asked for, which the cue does not carry again.
+
 ## What the game plays
 
 `tools/harness/audio_play.py` logs the game's sequence players frame by frame: 16 of 0x44 bytes from 0x021CAF90,
