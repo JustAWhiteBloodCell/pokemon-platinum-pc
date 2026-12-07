@@ -447,7 +447,7 @@ When the player's last Pokémon able to fight faints, the battle is lost (`confi
   allowed entry's inside zone makes it the respawn (`confirmed`, one run: after waking in zone 420, the id written to
   3, the player walked out to zone 418 and back in, and the id was 2 again).
 - **After the warp.** A black screen says the player scurried away, and waits for A. Then a field script runs: number
-  at home or at the Pokémon Center (which script number, and what picks it, is open: Not known, below). At the
+  0x7E4 at home and 0x7E5 at the Pokémon Center (Not known, below, for the other respawn ids). At the
   Pokémon Center the nurse speaks, and
   the party's HP is full about 569 frames after the A press (`confirmed`): the script heals, not the warp, since the
   party is still at 0 HP 2,000 frames after the warp while the message waits.
@@ -519,6 +519,7 @@ same**, the steps, the battle, both battlers at the start and after the first tu
 - The prize's level for a party of more than one: the explainer reads the trainer data's last member (`guess`). An
   item held by the player's Pokémon that doubles it (hold effect 0x3A), a second doubling in double battles, and
   money stopping at 999,999, as the engine does (`guess`).
-- The white-out's field script: the engine starts 0x7E4 for respawn id 1 and 0x7E5 for the others, as the explainer
-  reads it (`guess`); in play 0x7E5 at zone 420 speaks and heals as the game did, but the game's own choice of script
-  is not watched.
+- The white-out's field script: for respawn id 1 the game runs 0x7E4 (`confirmed`: from `whiteout-home.dst`, its 26
+  commands match ours in order, `tools/harness/script_home.py`), and for id 2 the nurse's 0x7E5 (`confirmed`,
+  `tools/harness/script_center.py`). That every id other than 1 runs 0x7E5 is the explainer's reading (`likely`):
+  ids 3-20 are not run.
