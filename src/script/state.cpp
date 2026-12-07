@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 32;
+constexpr std::uint32_t kVersion = 33;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -219,6 +219,21 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.turnPlayer.value_or(0), 1);
 	put(out, s.choice ? 1 : 0, 1);
 	put(out, s.choice.value_or(0), 1);
+	put(out, s.menu ? 1 : 0, 1);
+	const Menu menu = s.menu.value_or(Menu{});
+	put(out, menu.x, 1);
+	put(out, menu.y, 1);
+	put(out, menu.cursor, 1);
+	put(out, menu.cancel ? 1 : 0, 1);
+	put(out, menu.variable, 2);
+	put(out, menu.bank, 2);
+	put(out, menu.shown ? 1 : 0, 1);
+	put(out, menu.age, 2);
+	put(out, menu.options.size(), 1);
+	for (const MenuOption &o : menu.options) {
+		put(out, o.entry, 1);
+		put(out, o.value, 1);
+	}
 	put(out, s.fade ? 1 : 0, 1);
 	const Fade fade = s.fade.value_or(Fade{});
 	put(out, fade.in ? 1 : 0, 1);
@@ -302,7 +317,7 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		const auto until = r.get(1);
 		c.answer = static_cast<std::uint16_t>(r.get(2));
 		const auto depth = r.get(1);
-		if (compare > 2 || until > 15 || depth > callDepth ||
+		if (compare > 2 || until > 16 || depth > callDepth ||
 			(until == static_cast<std::uint8_t>(Until::Sound) && c.answer >= soundPlayers)) {
 			return fail("the script state has a comparison, a wait or a call stack out of range");
 		}
@@ -475,6 +490,33 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	}
 	if (asking == 1) {
 		s.choice = static_cast<std::uint8_t>(cursor);
+	}
+	const auto menuOn = r.get(1);
+	Menu menu;
+	menu.x = static_cast<std::uint8_t>(r.get(1));
+	menu.y = static_cast<std::uint8_t>(r.get(1));
+	menu.cursor = static_cast<std::uint8_t>(r.get(1));
+	const auto cancel = r.get(1);
+	menu.variable = static_cast<std::uint16_t>(r.get(2));
+	menu.bank = static_cast<std::uint16_t>(r.get(2));
+	const auto menuShown = r.get(1);
+	menu.age = static_cast<std::uint16_t>(r.get(2));
+	const auto options = r.get(1);
+	if (menuOn > 1 || cancel > 1 || menuShown > 1 || options > menuMostOptions) {
+		return fail("the script state has a bad choice menu");
+	}
+	menu.cancel = cancel == 1;
+	menu.shown = menuShown == 1;
+	for (std::uint64_t i = 0; i < options && !r.past; ++i) {
+		const auto entry = static_cast<std::uint8_t>(r.get(1));
+		menu.options.push_back(MenuOption{entry, static_cast<std::uint8_t>(r.get(1))});
+	}
+	if ((menuOn == 0 && menu != Menu{}) || (menuOn == 1 && !menu.options.empty() && menu.cursor >= menu.options.size() &&
+											 menu.shown)) {
+		return fail("the script state has a bad choice menu");
+	}
+	if (menuOn == 1) {
+		s.menu = std::move(menu);
 	}
 	const auto fading = r.get(1), in = r.get(1), white = r.get(1);
 	Fade fade{in == 1, white == 1, static_cast<std::uint16_t>(r.get(2)), static_cast<std::uint16_t>(r.get(2)),

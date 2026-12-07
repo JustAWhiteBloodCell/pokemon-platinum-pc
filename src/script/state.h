@@ -47,6 +47,7 @@ enum class Until : std::uint8_t {
 	Sound = 13,  // the sound player in `answer` to be quiet (command 75)
 	Jingle = 14,  // the jingle's player to be quiet (command 79)
 	Resume = 15,  // its frame count, then the field music goes on (command 79)
+	Menu = 16,  // the player to answer the choice menu (command 67)
 };
 
 // A signboard (commands 54-57; game-scripts.md, Signboards): its style and picture, and the request posted to it.
@@ -62,6 +63,29 @@ inline constexpr std::uint8_t boardFrames = 6;
 
 // A screen fade (command 188; game-scripts.md, Command 188): both screens to the colour or back from it, in `steps`
 // equal steps of 2 × `stepFrames` frames. It stays after it is over: the screen keeps the colour after a fade out.
+// An option of the choice menu (command 66): an entry of the menu's bank, and the value an A on it gives.
+struct MenuOption {
+	std::uint8_t entry = 0, value = 0;
+	bool operator==(const MenuOption &) const = default;
+};
+inline constexpr std::size_t menuMostOptions = 28;
+// Frames from 67 before a key counts, and from the answer until the script goes on (game-scripts.md, Choice menus).
+inline constexpr std::uint16_t menuDeaf = 5, menuAfter = 4;
+inline constexpr std::uint16_t menuCancelled = 0xFFFE, menuAsking = 0xEEEE;
+
+// The choice menu 64 or 65 sets up, 66 fills and 67 shows (game-scripts.md, Choice menus).
+struct Menu {
+	std::uint8_t x = 0, y = 0;  // its place in tiles
+	std::uint8_t cursor = 0;
+	bool cancel = false;  // B answers menuCancelled
+	std::uint16_t variable = 0;  // the answer goes here
+	std::uint16_t bank = 0;  // the message bank the options' entries are in
+	std::vector<MenuOption> options;
+	bool shown = false;
+	std::uint16_t age = 0;  // frames since 67 showed it
+	bool operator==(const Menu &) const = default;
+};
+
 // A person (or the player, 255) put on a tile by 391, for the field to make (game-scripts.md, Command 391).
 struct Placement {
 	std::uint16_t id = 0;
@@ -237,6 +261,8 @@ struct ScriptState {
 	// Asked by 58 and 59: the player turns to face this way (0 up, 1 down, 2 left, 3 right); the field makes it and
 	// clears this.
 	std::optional<std::uint8_t> turnPlayer;
+	// The choice menu, from 64 or 65 until it is answered.
+	std::optional<Menu> menu;
 	// The YES/NO menu 62 shows, by its cursor (0 YES, 1 NO), until it is answered.
 	std::optional<std::uint8_t> choice;
 	// The last screen fade 188 started, for whoever draws the screen.

@@ -76,7 +76,7 @@ world stays in Lua until the world it drives is C++.
 
 ## Coverage
 
-The meanings in C++ today: commands 2, 17, 18, 22, 26-32, 34, 35-42, 44, 48, 49, 52, 73, 75, 76, 77, 78, 79, 96, 97, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 55, 56, 3, 53, 57, 58, 59, 62, 105, 188, 189, 203, 204, 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 334, 347, 391, 410, 445, 461, 513, 523, 566, 568, 571, 672, 674, 20, 21, 94, 95, 685, 813, 814, 824 and 825. Command 73 asks for a sound: the
+The meanings in C++ today: commands 2, 17, 18, 22, 26-32, 34, 35-42, 44, 48, 49, 52, 73, 75, 76, 77, 78, 79, 96, 97, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 55, 56, 3, 53, 57, 58, 59, 62, 64, 65, 66, 67, 105, 188, 189, 203, 204, 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 334, 347, 391, 410, 445, 461, 513, 523, 566, 568, 571, 672, 674, 20, 21, 94, 95, 685, 813, 814, 824 and 825. Command 73 asks for a sound: the
 number goes to `ScriptState::sounds`, saved with the state, for whoever plays sounds to take each frame. Command 44
 sets `ScriptState::message` to message *n* of the context's bank and waits until the message is out; 48 and 49 wait for a
 press of A or B; 52 closes the box (clears the message) and goes on. 96 sets `held` and waits until no one is mid-step (the
@@ -121,7 +121,10 @@ header's), and fails without them; play gives neither yet, and a full list fails
 O59). 445 writes `Input::facing` to its variable and fails without it; play gives the field's facing. 813, 814 and 825 go on when
 `Input::ungrounded` says every person present has ground (`sim::anyUngrounded`), and fail otherwise or without it
 (O61). 824 sets `lift`, which the field takes, lifting person 0xF (game-scripts.md, Command 824). 391 adds to
-`placements`, which `FieldWorld::place` makes after `follow` (game-scripts.md, Command 391). 568 reads `group1` and, for six kinds, `kindBytes`, and fails for kinds 6 and 9 (game-scripts.md, Command 568;
+`placements`, which `FieldWorld::place` makes after `follow` (game-scripts.md, Command 391). 64 and 65 set up
+`menu` and write 0xEEEE to its variable, 66 adds options and 67 shows it and waits (`Until::Menu`): from `menuDeaf`
+steps on, A, B, up and down answer or move the cursor, and the script goes on `menuAfter` steps after the answer
+(game-scripts.md, Choice menus; O64). 568 reads `group1` and, for six kinds, `kindBytes`, and fails for kinds 6 and 9 (game-scripts.md, Command 568;
 O60).
 
 The bag's commands ask the runner's input: 123 and 125 call `Input::itemRoom` (item, n) and 124 and 126

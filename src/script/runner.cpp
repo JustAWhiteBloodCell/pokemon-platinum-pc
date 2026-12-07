@@ -14,6 +14,30 @@ std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std
 
 constexpr std::uint16_t entryEnd = 0xFD13;
 
+// The choice menu's answer this frame, if it ends: keys count from `menuDeaf` frames after 67, one a frame, A before B
+// before up before down; up and down wrap only with 4 or more options (game-scripts.md, Choice menus).
+std::optional<std::uint16_t> answered(Menu &menu, const Input &input) {
+	if (++menu.age < menuDeaf) {
+		return std::nullopt;
+	}
+	const auto count = static_cast<std::uint8_t>(menu.options.size());
+	constexpr std::uint8_t wrapsFrom = 4;
+	if (input.press || (input.pressed & pad::a) != 0) {
+		return menu.options[menu.cursor].value;
+	}
+	if ((input.pressed & pad::b) != 0) {
+		return menu.cancel ? std::optional<std::uint16_t>{menuCancelled} : std::nullopt;
+	}
+	if ((input.pressed & pad::up) != 0) {
+		menu.cursor = menu.cursor > 0 ? static_cast<std::uint8_t>(menu.cursor - 1)
+				: count >= wrapsFrom ? static_cast<std::uint8_t>(count - 1) : menu.cursor;
+	} else if ((input.pressed & pad::down) != 0) {
+		menu.cursor = menu.cursor + 1 < count ? static_cast<std::uint8_t>(menu.cursor + 1)
+				: count >= wrapsFrom ? std::uint8_t{0} : menu.cursor;
+	}
+	return std::nullopt;
+}
+
 // What a Leave or Page wait gives this frame, if it ends (game-scripts.md, Commands 58 and 59). A direction turns
 // the player; of several, up comes first, then down, left, right.
 std::optional<std::uint16_t> leftSign(ScriptState &state, Until until, const Input &input) {
@@ -311,6 +335,24 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 			}
 			// The script goes on in the next frame.
 			c.until = Until::Frames;
+			continue;
+		}
+		if (c.until == Until::Menu) {
+			if (!state.menu || !state.menu->shown) {
+				out = fail("67 waits for a choice menu that is not there");
+				break;
+			}
+			const auto answer = answered(*state.menu, input);
+			if (!answer) {
+				continue;
+			}
+			state.menu.reset();
+			if (auto set = setVariable(state, c.answer, *answer); !set) {
+				out = std::unexpected(std::move(set.error()));
+				break;
+			}
+			c.until = Until::Frames;
+			c.wait = menuAfter - 1;
 			continue;
 		}
 		if (c.until == Until::Leave || c.until == Until::Page) {

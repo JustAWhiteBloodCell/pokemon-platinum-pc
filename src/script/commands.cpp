@@ -20,7 +20,7 @@ inline constexpr std::uint16_t playCry = 76;
 inline constexpr std::uint16_t waitPress = 49;
 inline constexpr std::uint16_t waitKey = 48;
 inline constexpr std::uint16_t closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, countDown = 3, changePlayer = 203, applyPlayer = 204,
-						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, removePerson = 101, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
+						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, removePerson = 101, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
 						waitFade = 189;
 inline constexpr std::uint16_t holdPeople = 96;
 inline constexpr std::uint16_t releasePeople = 97;
@@ -1052,6 +1052,63 @@ Commands Commands::engine() {
 	};
 	c.set(id::boardPage, waitSign(58, Until::Page));
 	c.set(id::leaveSign, waitSign(59, Until::Leave));
+	// 64-67: the choice menu (game-scripts.md, Choice menus). 64 takes the options' texts from bank 361, 65 from
+	// the script's own.
+	const auto setUp = [](std::uint16_t command) {
+		return [command](Machine &m) -> Result<Flow> {
+			std::array<std::uint8_t, 4> b{};
+			for (std::uint8_t &x : b) {
+				auto got = m.u8();
+				if (!got) {
+					return std::unexpected(got.error());
+				}
+				x = *got;
+			}
+			auto answer = m.u16();
+			if (!answer) {
+				return std::unexpected(answer.error());
+			}
+			if (auto set = setVariable(m.state(), *answer, menuAsking); !set) {
+				return fail(std::format("{}: {}", command, set.error().message));
+			}
+			constexpr std::uint16_t choiceTexts = 361;
+			const std::uint16_t bank = command == 64 ? choiceTexts : m.context().messages;
+			m.state().menu = Menu{b[0], b[1], b[2], (b[3] & 1) != 0, *answer, bank, {}, false, 0};
+			return Flow::Continue;
+		};
+	};
+	c.set(id::setUpMenu, setUp(64));
+	c.set(id::setUpOwnMenu, setUp(65));
+	c.set(id::addOption, [](Machine &m) -> Result<Flow> {
+		auto entry = m.u8();
+		auto option = entry.and_then([&](std::uint8_t) { return m.u8(); });
+		if (!option) {
+			return std::unexpected(option.error());
+		}
+		auto &menu = m.state().menu;
+		if (!menu || menu->shown) {
+			return fail("66: there is no choice menu being set up");
+		}
+		if (menu->options.size() >= menuMostOptions) {
+			return fail(std::format("66: a choice menu holds at most {} options", menuMostOptions));
+		}
+		menu->options.push_back(MenuOption{*entry, *option});
+		return Flow::Continue;
+	});
+	c.set(id::showMenu, [](Machine &m) -> Result<Flow> {
+		auto &menu = m.state().menu;
+		if (!menu || menu->shown || menu->options.empty()) {
+			return fail("67: there is no choice menu with options to show");
+		}
+		if (menu->cursor >= menu->options.size()) {
+			return fail(std::format("67: the cursor starts at {}, past the {} options", menu->cursor, menu->options.size()));
+		}
+		menu->shown = true;
+		menu->age = 0;
+		m.context().answer = menu->variable;
+		m.context().until = Until::Menu;
+		return Flow::Yield;
+	});
 	c.set(id::yesNo, [](Machine &m) -> Result<Flow> {
 		auto answer = m.u16();
 		if (!answer) {

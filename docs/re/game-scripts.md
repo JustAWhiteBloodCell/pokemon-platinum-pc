@@ -223,20 +223,21 @@ pointer, `likely`, not run).
 `tests/gamescript_test.cpp` builds files in the test. With `PT_ROM` set, it also walks every command file of the ROM.
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
-Variables and flags, and 34, 20, 21, 44, 48, 49, 52, 75, 76, 77, 78, 79, 94, 95, 96, 97, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 55, 56, 3, 53, 57, 58, 59, 62, 105, 188, 189, 203, 204,
+Variables and flags, and 34, 20, 21, 44, 48, 49, 52, 75, 76, 77, 78, 79, 94, 95, 96, 97, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 55, 56, 3, 53, 57, 58, 59, 62, 64, 65, 66, 67, 105, 188, 189, 203, 204,
 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 334, 347, 391, 410, 445, 461, 513, 523, 566, 568, 571, 672, 674, 685, 813, 814, 824 and 825. Run from a fresh state
 for up to 64 frames, with each movement counted done at once, each sound, fade, count down (3) and healing machine (571) over at once, each battle won at once, A pressed each step (so YES
-at every 62), no Pokémon in the party, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 2,862 end,
-809 stop at a command with no meaning yet (205 different commands), 1 at a 56 with no board, 394 at a
+at every 62, and the first option of every choice menu), no Pokémon in the party, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 2,863 end,
+806 stop at a command with no meaning yet (210 different commands), 1 at a 56 with no board, 394 at a
 230 whose trainer has no line of that kind (the pass starts the trainers' shared routine with every trainer's number;
 trainers without such a line have scripts of their own, `guess`), 4 at movement actions 71 and 41, 1 at a 94 on object 0xF2, 1 at a 233 whose number names a trainer
-past the archive (event number 3927), 4 at a 568 of kind 6 or 9 (O60), and 3 still run. The commands that stop the most entries:
+past the archive (event number 3927), 4 at a 568 of kind 6 or 9 (O60), and 5 still run (A at every choice menu). The commands that stop the most entries:
 
 | Command | Entries stopped |
 |---|---|
-| 64 | 23 |
 | 328, 390 | 22 |
-| 65, 812 | 21 |
+| 812 | 21 |
+| 645 | 20 |
+| 327, 702 | 19 |
 
 Most of the entries 101 held stopped at 674, 828, 679, 210 and 461 in turn, and now end. So do the 284 entries 566
 and then 34 held. The 29 that stopped at 813, and then the 27 of
@@ -397,6 +398,24 @@ and that the key word read is the keys newly pressed this frame (at 0x021BF67C +
 (`likely`: up, down, left, right in that order). The engine's runner ends the wait in the step whose input has the key.
 The explainer reads 60 (no operands, goes on) as asking the field menu to open once the script ends, which the scripts
 run after an answer of 1 (`guess`; O49).
+
+**Choice menus: commands 64-67** (`confirmed` by `tools/harness/script_menu.py`, from the mother's script: 64 or 65,
+two 66s, 67 and a cry of the answer's variable, with keys held 2 frames at chosen frames after 67; the explainer named
+the routines and the layout).
+
+| Id | Operands | Does |
+|---|---|---|
+| 64 | u8 x, u8 y, u8 cursor, u8 cancel, u16 variable | Sets up a menu and writes 0xEEEE to the variable; goes on at once. The options' texts are entries of bank 361 (the explainer's reading, `likely`) |
+| 65 | as 64 | The same, with the texts from the script's own bank (`likely`); the same answers |
+| 66 | u8 entry, u8 value | Adds an option; goes on at once |
+| 67 | none | Shows the menu and waits for the answer |
+
+Keys count from 5 frames after 67 (A held at 67 + 0 to 4 does nothing). A writes the value of the option under the
+cursor; down moves the cursor to the next option, and with two options a second down stays; B writes 0xFFFE with
+cancel 1 and does nothing with cancel 0. The script goes on 4 or 5 frames after the press: 4 from a press on an even
+frame after 67 and 5 from an odd one with 64; with 65 one frame later in the cases run. That one key counts a frame
+in the order A, B, up, down, that up and down wrap only with 4 or more options, and that x and y place the window
+are the explainer's reading (`likely`). The engine goes on 4 steps after the press and does not draw the menu (O64).
 
 **Command 62** (`confirmed` by `script_commands.py`: 62 writing a saved variable, then a cry, after the mother's 73,
 with keys held for 2 frames, 12 frames apart): one operand, a variable. Shows the YES/NO menu, its cursor on YES, and
