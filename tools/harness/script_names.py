@@ -5,6 +5,7 @@ a cry. The routines they call are watched: the message bank opened (0x0200B144, 
 - 209 reads entry `item` of bank 392 into buffer n; 828 reads entry `item` of bank 393; the item may be a variable;
 - 211 reads the move a TM or HM teaches from bank 647 (the moves' names) into buffer n: the move from the ARM9's table
   at 0x020F0BFC (a halfword per item from 328), 0 for another item, 1 with the table's first halfword set to 1;
+- 210 reads entry v of bank 396 (the bag pockets' names), v a number or a variable that 128 set from an item;
 - the cry comes in the command's frame, so none of them waits.
 About 1 min. usage: run.sh script_names.py ROM
 """
@@ -80,6 +81,10 @@ def main() -> int:
     check("211 reads bank 647's entry for the TM's move into buffer n",
           moves == [(647, 264, 0, 0), (647, 337, 0, 0), (647, 15, 0, 0), (647, 431, 0, 0), (647, 0, 0, 0),
                     (647, 1, 2, 0)], moves)
+    pockets = [named(nds, words(210) + bytes([0]) + words(3), 210),
+               named(nds, words(128, 17, 0x8005, 210) + bytes([2]) + words(0x8005), 210)]
+    check("210 reads bank 396's entry for the pocket into buffer n", pockets == [(396, 3, 0, 0), (396, 1, 2, 0)],
+          pockets)
     return 1 if failed else 0
 
 

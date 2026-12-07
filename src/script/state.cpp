@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 26;
+constexpr std::uint32_t kVersion = 27;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -338,7 +338,7 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	s.turnToPlayer = turn == 1;
 	for (Text &t : s.buffers) {
 		const auto v = r.get(1);
-		if (v > static_cast<std::uint8_t>(Text::MachineMove)) {
+		if (v > static_cast<std::uint8_t>(Text::PocketName)) {
 			return fail("the script state has a message buffer out of range");
 		}
 		t = static_cast<Text>(v);

@@ -439,10 +439,11 @@ rom::Result<MessageBuffers> Game::buffersOf(const script::ScriptState &scripts) 
 	MessageBuffers out;
 	for (std::size_t n = 0; n < scripts.buffers.size(); ++n) {
 		const script::Text kind = scripts.buffers[n];
-		if (kind == script::Text::ItemName || kind == script::Text::ItemWithArticle) {
-			// The entry's letters; its colour commands around the name are not drawn (O35).
-			const std::uint16_t number =
-				kind == script::Text::ItemName ? script::itemNameBank : script::itemWithArticleBank;
+		if (kind == script::Text::ItemName || kind == script::Text::ItemWithArticle || kind == script::Text::PocketName) {
+			// The entry's letters and signs; its colour commands are not drawn (O35).
+			const std::uint16_t number = kind == script::Text::ItemName		   ? script::itemNameBank
+										 : kind == script::Text::ItemWithArticle ? script::itemWithArticleBank
+																				 : script::pocketNameBank;
 			auto bytes = banks_(number);
 			auto bank = bytes ? formats::readBank(*bytes, glyphs_) : std::unexpected(Error{bytes.error().message});
 			if (!bank) {
@@ -450,7 +451,7 @@ rom::Result<MessageBuffers> Game::buffersOf(const script::ScriptState &scripts) 
 			}
 			const std::uint16_t item = scripts.bufferValues[n];
 			if (item >= bank->size()) {
-				return std::unexpected(Error{std::format("item names: no item {} in bank {}", item, number)});
+				return std::unexpected(Error{std::format("item names: no entry {} in bank {}", item, number)});
 			}
 			for (const formats::Token &t : (*bank)[item].tokens) {
 				if (t.kind == formats::Token::Kind::Character) {

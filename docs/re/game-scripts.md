@@ -215,28 +215,27 @@ pointer, `likely`, not run).
 `tests/gamescript_test.cpp` builds files in the test. With `PT_ROM` set, it also walks every command file of the ROM.
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
-Variables and flags, and 20, 21, 44, 49, 52, 75, 76, 77, 78, 79, 94, 95, 96, 97, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 211, 679, 828, 51, 54, 56, 3, 53, 57, 58, 59, 62, 105, 188, 189, 203, 204,
+Variables and flags, and 20, 21, 44, 49, 52, 75, 76, 77, 78, 79, 94, 95, 96, 97, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 56, 3, 53, 57, 58, 59, 62, 105, 188, 189, 203, 204,
 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 334, 347, 410, 513, 523, 571, 672, 674 and 685. Run from a fresh state
 for up to 64 frames, with each movement counted done at once, each sound, fade, count down (3) and healing machine (571) over at once, each battle won at once, A pressed each step (so YES
-at every 62), no Pokémon in the party, no badge, zone 0, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 2,092 end,
-1,578 stop at a command with no meaning yet (205 different commands), 1 at a 56 with no board, 394 at a
+at every 62), no Pokémon in the party, no badge, zone 0, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 2,141 end,
+1,528 stop at a command with no meaning yet (206 different commands), 1 at a 56 with no board, 394 at a
 230 whose trainer has no line of that kind (the pass starts the trainers' shared routine with every trainer's number;
 trainers without such a line have scripts of their own, `guess`), 10 at movement actions 74, 71, 70, 67 and 64, 1 at a 94 on object 0xF2, 1 at a 233 whose number names a trainer
-past the archive (event number 3927), and 2 still run. The commands that stop the most entries:
+past the archive (event number 3927), and 3 still run. The commands that stop the most entries:
 
 | Command | Entries stopped |
 |---|---|
-| 210 | 384 |
+| 461 | 339 |
 | 566 | 284 |
 | 568 | 33 |
-| 813 | 29 |
-| 445 | 28 |
+| 445, 813 | 29 |
 | 48 | 26 |
 | 55 | 25 |
 | 328 | 22 |
-| 65, 390, 812 | 21 |
+| 64, 65, 390, 812 | 21 |
 
-Most of the entries 101 held stop at 674, then 828, then 679, and now at 210.
+Most of the entries 101 held stopped at 674, 828, 679 and 210 in turn, and now stop at 461.
 
 `script_test` prints the full list.
 
@@ -432,6 +431,12 @@ number n (a byte, never a variable) and an item (a value; a variable works in it
 message bank 392, the items' names, and 828 entry `item` of bank 393, the names after "a" or "an", into buffer n, for a
 later message to show; both go on in the same frame. That bank 393's entries hold the name between two colour
 commands is the explainer's reading (`likely`): the engine draws only their letters (O35).
+
+**Command 210** (`confirmed` by `tools/harness/script_names.py`, as for 209). Its operands are those of 209, the
+second a bag pocket, 0-7, as 128 gives it. It puts entry `pocket` of message bank 396, the pockets' names, into buffer
+n: 210 with 3 reads entry 3, and with a variable 128 set from a Potion, entry 1. It goes on in the same frame. That
+each name starts with the pocket's sign between two colour commands is the explainer's reading (`likely`); the engine
+draws the sign and the letters, not the colour (O35).
 
 **Command 211** (`confirmed` by `tools/harness/script_names.py`, as for 209 and 828). Its operands are those of 209.
 It puts into buffer n the name of the move a TM or HM teaches, entry `move` of message bank 647 (the moves' names). The
