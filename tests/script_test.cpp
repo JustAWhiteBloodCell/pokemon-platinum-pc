@@ -25,7 +25,7 @@ constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 1
 						setValue = 42, showMessage = 44, waitPress = 49, closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, waitFade = 189, countDown = 3,
 						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, removePerson = 101, markSection12 = 674, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, hatchedCount = 410,
 						zoneNumber = 513, healMachine = 571, playCry = 76, holdPeople = 96, releasePeople = 97, facePlayer = 104,
-						bufferPlayerName = 205, getGender = 333, getStartedIndex = 228,
+						bufferPlayerName = 205, bufferItem = 209, bufferItemWithArticle = 828, getGender = 333, getStartedIndex = 228,
 						callScript = 20, endCalled = 21, getMovement = 685,
 						bufferRivalName = 206, getDoubleTrainer = 233, move = 94, waitMoves = 95,
 						trainerMusic = 234, canFightDouble = 238,
@@ -172,6 +172,8 @@ void saveAndLoad() {
 	s.jingleWait = 15;
 	s.musicPaused = true;
 	s.section12Mark = true;
+	s.buffers[2] = script::Text::ItemWithArticle;
+	s.bufferValues[2] = 17;
 	auto bytes = script::save(s);
 	auto back = script::load(bytes);
 	PT_CHECK(back && *back == s);
@@ -295,6 +297,8 @@ void flow() {
 	g.op(getGender).u16(0x800C);
 	g.op(bufferPlayerName).u8(4);
 	g.op(bufferRivalName).u8(1);
+	g.op(bufferItem).u8(2).u16(17);
+	g.op(bufferItemWithArticle).u8(3).u16(0x800C);
 	g.op(cmd::end);
 	g.entry(1);
 	g.op(bufferPlayerName).u8(8);
@@ -305,6 +309,9 @@ void flow() {
 	PT_CHECK(runAll(girl, gf));
 	PT_CHECK(script::variable(girl, 0x800C) == 1 && girl.buffers[4] == script::Text::PlayerName);
 	PT_CHECK(girl.buffers[1] == script::Text::RivalName);
+	// 209 and 828 name buffer n as an item's name, plain or with its article, the item a value.
+	PT_CHECK(girl.buffers[2] == script::Text::ItemName && girl.bufferValues[2] == 17);
+	PT_CHECK(girl.buffers[3] == script::Text::ItemWithArticle && girl.bufferValues[3] == 1);
 	PT_CHECK(girl.buffers[0] == script::Text::None);
 	script::ScriptState past;
 	PT_CHECK(!runAll(past, gf, 1));

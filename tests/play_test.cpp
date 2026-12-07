@@ -408,6 +408,31 @@ void talking(const rom::Image &image, apps::PlayOptions options) {
 		named.facing = sim::Facing::Up;
 		named.scripts = {};
 		named.scripts.buffers[2] = script::Text::PlayerName;
+		// 209's and 828's marks: item 17's name from bank 392, and with its article from bank 393, letters only.
+		named.scripts.buffers[3] = script::Text::ItemName;
+		named.scripts.bufferValues[3] = 17;
+		named.scripts.buffers[4] = script::Text::ItemWithArticle;
+		named.scripts.bufferValues[4] = 17;
+		const fs::Tree tree(image);
+		auto banks = tree.archive("msgdata/pl_msg.narc");
+		auto fonts = tree.archive("graphic/pl_font.narc");
+		auto fontFile = fonts ? fonts->member(0) : std::unexpected(fonts.error());
+		auto font = fontFile ? formats::readFont(*fontFile) : std::unexpected(fontFile.error());
+		const auto letters = [&](std::uint16_t number) {
+			std::vector<std::uint16_t> out;
+			auto file = banks ? banks->member(number) : std::unexpected(banks.error());
+			auto bank = font && file ? formats::readBank(*file, font->glyphs.size()) : std::unexpected(rom::Error{"no bank"});
+			PT_CHECK(bank && bank->size() > 17);
+			for (const formats::Token &tk : bank && bank->size() > 17 ? (*bank)[17].tokens : std::vector<formats::Token>{}) {
+				if (tk.kind == formats::Token::Kind::Character) {
+					out.push_back(tk.code);
+				}
+			}
+			return out;
+		};
+		const auto name = letters(392), withArticle = letters(393);
+		PT_CHECK(!name.empty() && withArticle.size() > name.size() &&
+				 std::equal(name.rbegin(), name.rend(), withArticle.rbegin()));
 		named.playerName = apps::PlayOptions::filledName();
 		named.playerName[0] = 0x12C;
 		named.playerName[1] = 0x12D;
@@ -416,9 +441,11 @@ void talking(const rom::Image &image, apps::PlayOptions options) {
 		for (int k = 0; game && k < 60 && !(*game)->box().shown; ++k) {
 			PT_CHECK((*game)->step({}).has_value());
 		}
-		const auto has = [](const apps::Game &g) {
+		const auto has = [&](const apps::Game &g) {
 			apps::MessageBuffers expected;
 			expected[2] = {0x12C, 0x12D};
+			expected[3] = name;
+			expected[4] = withArticle;
 			return g.box().shown && g.box().buffers == expected;
 		};
 		PT_CHECK(game && has(**game));

@@ -215,20 +215,20 @@ pointer, `likely`, not run).
 `tests/gamescript_test.cpp` builds files in the test. With `PT_ROM` set, it also walks every command file of the ROM.
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
-Variables and flags, and 20, 21, 44, 49, 52, 75, 76, 77, 78, 79, 94, 95, 96, 97, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 51, 54, 56, 3, 53, 57, 58, 59, 62, 105, 188, 189, 203, 204,
+Variables and flags, and 20, 21, 44, 49, 52, 75, 76, 77, 78, 79, 94, 95, 96, 97, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 828, 51, 54, 56, 3, 53, 57, 58, 59, 62, 105, 188, 189, 203, 204,
 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 333, 334, 347, 410, 513, 523, 571, 672, 674 and 685. Run from a fresh state
 for up to 64 frames, with each movement counted done at once, each sound, fade, count down (3) and healing machine (571) over at once, each battle won at once, A pressed each step (so YES
-at every 62), no Pokémon in the party, no badge, zone 0, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 2,087 end,
-1,584 stop at a command with no meaning yet (205 different commands), 1 at a 56 with no board, 394 at a
+at every 62), no Pokémon in the party, no badge, zone 0, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 2,091 end,
+1,579 stop at a command with no meaning yet (206 different commands), 1 at a 56 with no board, 394 at a
 230 whose trainer has no line of that kind (the pass starts the trainers' shared routine with every trainer's number;
 trainers without such a line have scripts of their own, `guess`), 10 at movement actions 74, 71, 70, 67 and 64, 1 at a 94 on object 0xF2, 1 at a 233 whose number names a trainer
-past the archive (event number 3927), and 1 still runs. The commands that stop the most entries:
+past the archive (event number 3927), and 2 still run. The commands that stop the most entries:
 
 | Command | Entries stopped |
 |---|---|
-| 828 | 330 |
+| 679 | 328 |
 | 566 | 284 |
-| 209 | 61 |
+| 211 | 57 |
 | 568 | 33 |
 | 813 | 29 |
 | 445 | 28 |
@@ -237,7 +237,7 @@ past the archive (event number 3927), and 1 still runs. The commands that stop t
 | 328 | 22 |
 | 65, 390, 812 | 21 |
 
-Most of the entries 101 held stop at 674 and then 828.
+Most of the entries 101 held stop at 674, then 828, then 679.
 
 `script_test` prints the full list.
 
@@ -426,6 +426,13 @@ another screen.
 | 347 | badge (value or variable), variable | Writes 1 if the badge byte (block 0 +0x82, 0x0227E232) has that badge's bit: badges 0 and 1 against bytes 0, 1 and 2 give 0, 1, 0, 1; badge 7 against 0x80 gives 1. A badge of 8 or more stops the game at an assertion (the explainer's reading, `likely`; not run) |
 | 571 | balls (value or variable) | Plays the healing machine with that many balls and waits: the next command (a 94) starts 180 + 34 × balls frames after it (214, 248 and 384 frames for 1, 2 and 6). Sound 1166 starts 38 frames in (seen in one run, not checked). Without the machine's model on the map the game stops at an assertion (the explainer's reading, `likely`) |
 | 334 | none | Heals the party and goes on: HP to max (0 to 23), every move's PP to full (33 to 35), status to 0 (8, poison, and 0x40 written first), for every member (a second at 5 HP healed too) |
+
+**Commands 209 and 828** (`confirmed` by `tools/harness/script_names.py`, from the mother's script: `209 n item` or
+`828 n item` and a cry, the game's message routines watched; the explainer named them). The operands are a buffer
+number n (a byte, never a variable) and an item (a value; a variable works in its place). 209 reads entry `item` of
+message bank 392, the items' names, and 828 entry `item` of bank 393, the names after "a" or "an", into buffer n, for a
+later message to show; both go on in the same frame. That bank 393's entries hold the name between two colour
+commands is the explainer's reading (`likely`): the engine draws only their letters (O35).
 
 **Command 674** (`confirmed` by `tools/harness/script_mark.py`, from the mother's script: `674 v` and a cry; the
 explainer named the routine and the byte). Its operand is a value (a variable works in its place). With 135 or 136 it

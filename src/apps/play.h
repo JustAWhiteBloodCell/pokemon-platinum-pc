@@ -190,7 +190,7 @@ private:
 		 std::array<std::uint16_t, 8> rivalName)
 		: world_(std::move(world)), rules_(std::move(rules)), playerName_(playerName), rivalName_(rivalName) {}
 	// What the scripts' buffers hold now, in character codes.
-	MessageBuffers buffersOf(const script::ScriptState &scripts) const;
+	rom::Result<MessageBuffers> buffersOf(const script::ScriptState &scripts) const;
 	// The box for the message the scripts show now: kept if it is the one shown, else from its first page.
 	[[nodiscard]] rom::Result<MessageBox> boxFor(const script::ScriptState &scripts, const MessageBox &box) const;
 

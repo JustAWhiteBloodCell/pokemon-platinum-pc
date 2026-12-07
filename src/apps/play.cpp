@@ -428,15 +428,40 @@ rom::Result<MessageBox> Game::boxFor(const script::ScriptState &scripts, const M
 	if (m.index >= bank->size()) {
 		return std::unexpected(Error{which + ": the bank has " + std::to_string(bank->size())});
 	}
-	return MessageBox{m, 0, pagesOf((*bank)[m.index]), buffersOf(scripts)};
+	auto buffers = buffersOf(scripts);
+	if (!buffers) {
+		return std::unexpected(Error{which + ": " + buffers.error().message});
+	}
+	return MessageBox{m, 0, pagesOf((*bank)[m.index]), std::move(*buffers)};
 }
 
-MessageBuffers Game::buffersOf(const script::ScriptState &scripts) const {
+rom::Result<MessageBuffers> Game::buffersOf(const script::ScriptState &scripts) const {
 	MessageBuffers out;
 	for (std::size_t n = 0; n < scripts.buffers.size(); ++n) {
-		const auto *name = scripts.buffers[n] == script::Text::PlayerName  ? &playerName_
-						   : scripts.buffers[n] == script::Text::RivalName ? &rivalName_
-																		   : nullptr;
+		const script::Text kind = scripts.buffers[n];
+		if (kind == script::Text::ItemName || kind == script::Text::ItemWithArticle) {
+			// The entry's letters; its colour commands around the name are not drawn (O35).
+			const std::uint16_t number =
+				kind == script::Text::ItemName ? script::itemNameBank : script::itemWithArticleBank;
+			auto bytes = banks_(number);
+			auto bank = bytes ? formats::readBank(*bytes, glyphs_) : std::unexpected(Error{bytes.error().message});
+			if (!bank) {
+				return std::unexpected(Error{"item names: " + bank.error().message});
+			}
+			const std::uint16_t item = scripts.bufferValues[n];
+			if (item >= bank->size()) {
+				return std::unexpected(Error{std::format("item names: no item {} in bank {}", item, number)});
+			}
+			for (const formats::Token &t : (*bank)[item].tokens) {
+				if (t.kind == formats::Token::Kind::Character) {
+					out[n].push_back(t.code);
+				}
+			}
+			continue;
+		}
+		const auto *name = kind == script::Text::PlayerName  ? &playerName_
+						   : kind == script::Text::RivalName ? &rivalName_
+															 : nullptr;
 		if (name != nullptr) {
 			for (const std::uint16_t code : *name) {
 				if (code == 0xFFFF) {
@@ -737,7 +762,11 @@ rom::Result<void> Game::load(std::span<const std::uint8_t> bytes) {
 	box.page = u16(5);
 	box.pages = u16(7);
 	if (box.shown) {
-		box.buffers = buffersOf(*scripts);
+		auto buffers = buffersOf(*scripts);
+		if (!buffers) {
+			return fail(buffers.error().message);
+		}
+		box.buffers = std::move(*buffers);
 	}
 	if (box.pages == 0 || box.page >= box.pages || box.shown != scripts->message) {
 		return fail("the message box's page is outside its message, or another message than the scripts'");

@@ -121,7 +121,10 @@ enum class Text : std::uint8_t {
 	None = 0,
 	PlayerName = 1,  // 205
 	RivalName = 2,  // 206: the save's other name (block 0 + 0x27E8)
+	ItemName = 3,  // 209: the item's name, message bank 392, entry the buffer's value
+	ItemWithArticle = 4,  // 828: the item's name after "a" or "an", message bank 393, entry the buffer's value
 };
+inline constexpr std::uint16_t itemNameBank = 392, itemWithArticleBank = 393;
 // The scripts name buffers 0-4; the game's own count is not known.
 inline constexpr std::size_t bufferCount = 8;
 
@@ -180,6 +183,7 @@ struct ScriptState {
 	bool turnToPlayer = false;
 	// What each message buffer holds.
 	std::array<Text, bufferCount> buffers{};
+	std::array<std::uint16_t, bufferCount> bufferValues{};  // the item each item buffer names
 	// The player's gender from the profile (0 or 1; the game's profile byte +0x18), for command 333. Set by whoever
 	// starts or loads the game.
 	std::uint8_t gender = 0;

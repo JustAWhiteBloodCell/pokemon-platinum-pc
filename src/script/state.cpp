@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 24;
+constexpr std::uint32_t kVersion = 25;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -174,6 +174,9 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.turnToPlayer ? 1 : 0, 1);
 	for (const Text t : s.buffers) {
 		put(out, static_cast<std::uint8_t>(t), 1);
+	}
+	for (const std::uint16_t v : s.bufferValues) {
+		put(out, v, 2);
 	}
 	put(out, s.gender, 1);
 	put(out, s.number, 2);
@@ -335,10 +338,13 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	s.turnToPlayer = turn == 1;
 	for (Text &t : s.buffers) {
 		const auto v = r.get(1);
-		if (v > 2) {
+		if (v > static_cast<std::uint8_t>(Text::ItemWithArticle)) {
 			return fail("the script state has a message buffer out of range");
 		}
 		t = static_cast<Text>(v);
+	}
+	for (std::uint16_t &v : s.bufferValues) {
+		v = static_cast<std::uint16_t>(r.get(2));
 	}
 	const auto gender = r.get(1);
 	if (gender > 1) {
