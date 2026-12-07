@@ -9,7 +9,8 @@ RE workflow: [docs/re/README.md](docs/re/README.md). Harness: [docs/harness.md](
 1. **No game content in this repository, in any form.** No ROM, assets, text, maps, scripts, music, screenshots of
    the game or the emulator, save states or battery saves, and no hand-made substitutes for them. Content comes from
    the player's ROM at run time. Derived data lives in the local cache or `.harness/`, both ignored by git. Nothing
-   downloads a ROM. One later exception: up to six small pictures of our own engine's output in `docs/screenshots/`.
+   downloads a ROM. One exception: up to eight small PNG pictures of our own engine's output in `docs/screenshots/` (the gate
+   enforces the count and size).
 2. **No decompiler or disassembly output in this repository, verbatim or reworded**, and nothing copied from
    community decompilations of the game. RE produces a written spec in `docs/re/` (layouts, constants, observed
    behaviour) in our own words. Engine code is written from the spec. Do not port a routine line by line.

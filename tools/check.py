@@ -58,11 +58,25 @@ def tracked():
 	return [p for p in out.decode().split("\0") if p and (ROOT / p).is_file()]
 
 
+# CLAUDE.md rule 1's one exception: a few small pictures of our own engine's output, for the README.
+SCREENSHOTS, MAX_SCREENSHOTS, MAX_SCREENSHOT_BYTES = "docs/screenshots/", 8, 64 * 1024
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+
+
 def lint(paths):
 	problems = []
+	pictures = [p for p in paths if p.startswith(SCREENSHOTS)]
+	if len(pictures) > MAX_SCREENSHOTS:
+		problems.append(f"{SCREENSHOTS}: {len(pictures)} files, at most {MAX_SCREENSHOTS} (CLAUDE.md rule 1)")
 	for p in paths:
 		path = ROOT / p
 		data = path.read_bytes()
+		if p in pictures:
+			if path.suffix != ".png" or not data.startswith(PNG_SIGNATURE):
+				problems.append(f"{p}: only PNG pictures of our engine belong in {SCREENSHOTS}")
+			elif len(data) > MAX_SCREENSHOT_BYTES:
+				problems.append(f"{p}: larger than {MAX_SCREENSHOT_BYTES} bytes")
+			continue
 		if path.suffix not in TEXT and path.name not in TEXT_NAMES:
 			problems.append(f"{p}: not a known text type; game content and binaries never enter the repository")
 			continue

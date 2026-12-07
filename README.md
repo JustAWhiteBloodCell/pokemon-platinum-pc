@@ -12,6 +12,19 @@ box pages as in the game. It continues from your battery save and runs at up to 
 about 30-40x on the reference VM). Battles and wild encounters run in the engine and match the game turn by turn in
 tests; drawing them, and starting them from grass and trainers, are under way. Last updated 2026-12-06.
 
+Pictures of our engine (not an emulator) drawing your ROM:
+
+| | |
+|---|---|
+| <img src="docs/screenshots/city-enhanced.png" width="420"> | <img src="docs/screenshots/city-accurate.png" width="420"> |
+| A city, Enhanced: drawn at four times the DS's size | The same, Accurate: the DS's own picture (here doubled) |
+| <img src="docs/screenshots/talking.png" width="420"> | <img src="docs/screenshots/route.png" width="420"> |
+| Talking: the person's script runs, in the game's message box and font | A route, with the girl as the player |
+| <img src="docs/screenshots/pokemon-center.png" width="420"> | <img src="docs/screenshots/zone-overview.png" width="420"> |
+| Inside a building, its people placed as the game places them | `pt_zone`: a whole zone from above |
+| <img src="docs/screenshots/model.png" width="420"> | <img src="docs/screenshots/sprite.png" width="420"> |
+| `pt_model`: one 3D model of the ROM | `pt_g2d`: a Pokémon's sprite, unscrambled |
+
 | | Part | Now |
 |---|---|---|
 | ✅ | Harness | DeSmuME headless, deterministic within a CPU mode; memory changes prove claims; RNG pinned ([harness](docs/harness.md)) |

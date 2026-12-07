@@ -53,5 +53,32 @@ class SpeedGateTest(unittest.TestCase):
 		                               "vulkan: below 10.0x\n"))
 
 
+
+class ScreenshotsTest(unittest.TestCase):
+	def setUp(self):
+		import tempfile
+		self.dir = tempfile.TemporaryDirectory()
+		self.root, check.ROOT = check.ROOT, Path(self.dir.name)
+		(check.ROOT / "docs" / "screenshots").mkdir(parents=True)
+
+	def tearDown(self):
+		check.ROOT = self.root
+		self.dir.cleanup()
+
+	def write(self, name, data):
+		(check.ROOT / "docs" / "screenshots" / name).write_bytes(data)
+		return f"docs/screenshots/{name}"
+
+	def test_small_pngs_pass(self):
+		self.assertEqual(check.lint([self.write("a.png", check.PNG_SIGNATURE + b"\0" * 100)]), [])
+
+	def test_limits(self):
+		self.assertTrue(check.lint([self.write("a.png", check.PNG_SIGNATURE + b"\0" * check.MAX_SCREENSHOT_BYTES)]))
+		self.assertTrue(check.lint([self.write("a.ppm", b"P6 1 1 255\n\0\0\0")]))
+		self.assertTrue(check.lint([self.write("a.png", b"not a png\0")]))
+		many = [self.write(f"{i}.png", check.PNG_SIGNATURE) for i in range(check.MAX_SCREENSHOTS + 1)]
+		self.assertTrue(check.lint(many))
+
+
 if __name__ == "__main__":
 	unittest.main()
