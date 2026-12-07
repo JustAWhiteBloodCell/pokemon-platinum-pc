@@ -69,7 +69,9 @@ not. That the game reads this table for these purposes is `likely` (structure on
 | 0x0A | 2 × 2 | Unknown; likely music for day and night | |
 | **0x0E** | **2** | **Encounter record: member of `pl_enc_data.narc`, or 0xFFFF for none** | below 183 or 0xFFFF |
 | 0x10 | 2 | Events: member of `fielddata/eventdata/zone_event.narc` | below 534; all 534 used |
-| 0x12 | 6 | Unknown: likely name, weather, camera and flags | |
+| 0x12 | 2 | Unknown: likely name | |
+| 0x14 | 1 | Weather: the zone's weather word takes it on entering (game-scripts.md, Commands 195 and 196: `confirmed` for 12 values by `tools/harness/script_weather.py`) | 0-36 |
+| 0x15 | 3 | Unknown: likely camera and flags | |
 
 All fields `confirmed` as ranges; the meanings in the middle column are `likely` from which archive the values fit
 and `guess` past that. 154 zones name a record; 439 have 0xFFFF. **No record serves two zones** (`confirmed`).

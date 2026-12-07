@@ -105,6 +105,11 @@ public:
 			return std::unexpected(rom::Error{"no zone " + std::to_string(zone)});
 		return formats::ScriptRef{0, 3, 0};
 	}
+	Result<std::uint8_t> weather(std::uint16_t zone) override {
+		if (zone > 3)
+			return std::unexpected(rom::Error{"no zone " + std::to_string(zone)});
+		return static_cast<std::uint8_t>(zone == 1 ? 14 : 0);
+	}
 };
 
 // Script file 0: one entry, as a person's talk runs in the game: hold everyone, turn to the player, a message, wait
@@ -1031,7 +1036,22 @@ void climbing() {
 	PT_CHECK((climb(30, 11) == std::vector<std::pair<int, std::int32_t>>{{16, 10}, {26, 9}, {34, 8}, {50, 7}}));
 }
 
+// The zone's weather comes from its header on entering it; 195's and 196's ask clears it.
+void weather() {
+	Run r;
+	r.state = {1, 3, 7, 0, Facing::Up, Motion::Stand, 0, 0, 1};
+	PT_CHECK(r.world.enter(r.state).has_value() && r.state.weather == 14);
+	PT_CHECK(sim::load(sim::save(r.state)) == r.state);
+	r.step({});
+	PT_CHECK(r.state.weather == 14);
+	r.scripts.clearWeather = true;
+	PT_CHECK(r.world.place(r.state, r.scripts).has_value() && !r.scripts.clearWeather && r.state.weather == 0);
+	r.state.zone = 0;
+	PT_CHECK(r.world.enter(r.state).has_value() && r.state.weather == 0);
+}
+
 int main() {
+	weather();
 	climbing();
 	waterfall();
 	facingTiles();

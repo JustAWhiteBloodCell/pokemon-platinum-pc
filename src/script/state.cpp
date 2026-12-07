@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 65;
+constexpr std::uint32_t kVersion = 66;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -203,6 +203,7 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.surfAsked ? 1 : 0, 1);
 	put(out, s.waterfallAsked ? 1 : 0, 1);
 	put(out, s.climbAsked ? 1 : 0, 1);
+	put(out, s.clearWeather ? 1 : 0, 1);
 	put(out, s.breakEffect ? 1 : 0, 1);
 	put(out, s.breakEffect ? s.breakEffect->kind : 0, 1);
 	put(out, s.breakEffect ? s.breakEffect->variable : 0, 2);
@@ -524,12 +525,13 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	const auto surfAsked = r.get(1);
 	const auto waterfallAsked = r.get(1);
 	const auto climbAsked = r.get(1);
+	const auto clearWeather = r.get(1);
 	const auto kind = static_cast<MountKind>(mountKind);
 	const bool known = kind == MountKind::Surf || kind == MountKind::Climb || kind == MountKind::Waterfall;
 	// A climb lasts as long as its wall; its frames are bounded only by the counter.
 	const bool inTime = kind == MountKind::Climb || mountElapsed < (kind == MountKind::Surf ? mountFrames : waterfallFrames);
 	if (hasMount > 1 || mountSlot >= noMember || !known || !inTime || surfAsked > 1 || waterfallAsked > 1 ||
-		climbAsked > 1) {
+		climbAsked > 1 || clearWeather > 1) {
 		return fail("the script state has a bad field move");
 	}
 	if (hasMount == 1) {
@@ -539,6 +541,7 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	s.surfAsked = surfAsked == 1;
 	s.waterfallAsked = waterfallAsked == 1;
 	s.climbAsked = climbAsked == 1;
+	s.clearWeather = clearWeather == 1;
 	const auto hasBreak = r.get(1);
 	const auto breakKind = r.get(1);
 	const auto breakVariable = r.get(2);

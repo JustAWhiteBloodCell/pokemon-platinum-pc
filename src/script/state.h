@@ -448,6 +448,8 @@ struct ScriptState {
 	bool waterfallAsked = false;
 	// Asked at `mountRideFrame` of a climb: the field starts the climb and clears this.
 	bool climbAsked = false;
+	// Asked by 195 and 196: the field sets the zone's weather to 0 and clears this.
+	bool clearWeather = false;
 	// The break 670 started, for whoever draws it, until it is over.
 	std::optional<Break> breakEffect;
 	// 109's changes, in order, for the field to apply.

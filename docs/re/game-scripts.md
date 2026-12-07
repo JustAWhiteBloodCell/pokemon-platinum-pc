@@ -872,6 +872,16 @@ routine. The engine runs 193 as 192 with the kind `Waterfall`: the cut-in at 2, 
 (316), when the field puts the player two tiles ahead on the ground there nearest their height, and the script held
 315 frames, so that it goes on in frame 316.
 
+**Commands 195 and 196: Flash and Defog** (`confirmed` by `tools/harness/script_weather.py`, from the test-bed script:
+a warp (190) to a zone's first warp tile, then 195 or 196; the explainer named the routines). No operands. Both write 0
+to the zone's weather word, the u16 at block 0 + 0x53A (RAM 0x0227F496, the record of the zone word + 0x66), and go on
+the next frame (one frame, in the house). Entering a zone by a warp sets that word to the zone header's byte 0x14
+([encounter-tables.md](encounter-tables.md)): 12 zones with values 1 to 29 checked, and 0 in the house. After 195 or 196
+in zones 219 (14) and 212 (29) it reads 0. What each value draws (darkness, fog, rain and so on) is not read, nor
+whether walking into another zone's cell sets the word as a warp does, nor how flags 0x97A and 0x97B (464, 465) act on
+entering a zone again (O95). The engine: `FieldState::weather`, set from the header by `FieldWorld::enter`, and 195
+and 196 set `ScriptState::clearWeather`, on which the field sets the weather to 0; nothing draws the weather (O95).
+
 **Commands 305-308: the Pokétch** (`confirmed` by `tools/harness/script_watch.py`, from the test-bed script, reading
 save section 5 at block 0 + 0x1160, RAM 0x0227F310, after each run; the explainer named the routines and the layout).
 Byte 0 holds flags, byte 1 the count of apps, byte 3 + N app N (0 or 1), for N 0-24. The house state, as the states

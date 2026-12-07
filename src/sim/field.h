@@ -89,6 +89,8 @@ struct FieldState {
 	bool facingLocked = false;  // as Person::facingLocked
 	Ride ride = Ride::Walk;
 	std::optional<Climb> climb{};  // while 191 climbs a wall: the pad and the rules leave the player alone
+	// The zone's weather: its header's, set on entering it; 195 and 196 clear it (game-scripts.md, Commands 195 and 196).
+	std::uint16_t weather = 0;
 	std::vector<Person> people{};  // the zone's, rebuilt when the zone changes
 	// The person the player is talking to (their event index), from the talk's start until no script runs.
 	std::optional<std::uint16_t> talking{};
@@ -162,6 +164,8 @@ public:
 	virtual Result<std::vector<formats::Person>> people(std::uint16_t zone) = 0;
 	// The zone's own script file and message bank (its header's), for numbers 1-1999.
 	virtual Result<formats::ScriptRef> zoneScripts(std::uint16_t zone) = 0;
+	// The zone's weather, its header's byte 0x14 (encounter-tables.md).
+	virtual Result<std::uint8_t> weather(std::uint16_t zone) = 0;
 };
 
 // The ROM's zone table, grids, blocks and event files.
@@ -197,7 +201,7 @@ public:
 	// event's height. A person whose event flag is set in `scripts` is not placed; a look that names a saved
 	// variable (101 on) is that variable's value (looks.md).
 	Result<std::vector<Person>> people(std::uint16_t zone, const script::ScriptState &scripts);
-	// Fills `state.people` for its zone: for a state made by hand, as a game's start.
+	// Fills `state.people` and `state.weather` for its zone: for a state made by hand, as a game's start.
 	Result<void> enter(FieldState &state, const script::ScriptState &scripts);
 	// As above with a new game's script state (no flag set, every variable 0), for callers that keep none yet.
 	Result<void> enter(FieldState &state);
@@ -217,7 +221,8 @@ public:
 	// After `follow`: keeps 390's, 392's and 393's template changes for an id the zone has a template for and 645's warp changes for a
 	// warp the zone has; places the people 100 asked for from the zone's templates, with what 390, 392 and 393 changed; puts
 	// the people and the player 391 asked for on their tiles, on the ground nearest the height given, standing and
-	// facing as asked (failing for a 391 id no one present has); and last makes 190's warp, entering its zone.
+	// facing as asked (failing for a 391 id no one present has); makes 191's climb a tile at a time, 192's surf, 193's
+	// carry and 195's and 196's clearing of the weather; and last makes 190's warp, entering its zone.
 	Result<void> place(FieldState &state, script::ScriptState &scripts);
 
 	// The functions rules call, by these names.

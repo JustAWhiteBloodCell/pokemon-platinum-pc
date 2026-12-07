@@ -16,13 +16,13 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'F', 'S'};
-constexpr std::uint32_t kVersion = 17;
+constexpr std::uint32_t kVersion = 18;
 // The player's local id: the first record, before the people's (game-scripts.md, 685).
 constexpr std::uint16_t kPlayerId = 255;
 // 776's stand-in: an index past any event file's people (51 at most in the ROM), and the look the game gives it.
 constexpr std::uint16_t kStandInIndex = 0xF1, kStandInLook = 0x2000;
 // The player's part, then a count of people, each kPersonSize bytes, then the checksum.
-constexpr std::size_t kSize = 4 + 4 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 8 + 1 + 6 + 2 + 1;
+constexpr std::size_t kSize = 4 + 4 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 8 + 1 + 6 + 2 + 2 + 1;
 constexpr std::size_t kPersonSize = 2 + 2 + 2 + 2 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 1 + 1 + 1;
 constexpr std::uint64_t kMostCycle = 31;
 // More people than this in a save is damage: an event file holds at most a few dozen.
@@ -167,6 +167,13 @@ public:
 		}
 		return formats::ScriptRef{zones_[zone].script, zones_[zone].messages, 0};
 	}
+	Result<std::uint8_t> weather(std::uint16_t zone) override {
+		if (zone >= zones_.size()) {
+			return fail("no zone " + std::to_string(zone));
+		}
+		constexpr std::size_t weatherByte = 2;  // of the bytes from 0x12
+		return zones_[zone].rest[weatherByte];
+	}
 
 private:
 	Result<formats::Events> events(std::uint16_t zone) const {
@@ -214,6 +221,7 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 	put(out, s.climb ? s.climb->elapsed : 0, 2);
 	put(out, s.climb ? s.climb->next : 0, 2);
 	put(out, s.climb && s.climb->last ? 1 : 0, 1);
+	put(out, s.weather, 2);
 	put(out, s.talking ? 1 : 0, 1);
 	put(out, s.talking.value_or(0), 2);
 	put(out, s.people.size(), 2);
@@ -315,6 +323,7 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 	if (climbing == 1) {
 		s.climb = Climb{static_cast<std::uint16_t>(climbed), static_cast<std::uint16_t>(savedNext), savedLast == 1};
 	}
+	s.weather = static_cast<std::uint16_t>(get(bytes, at, 2));
 	const auto talking = get(bytes, at, 1), talked = get(bytes, at, 2);
 	if (talking > 1 || (talking == 0 && talked != 0)) {
 		return fail("the field state has a damaged talk");
@@ -759,6 +768,11 @@ Result<void> FieldWorld::enter(FieldState &state, const script::ScriptState &scr
 		return std::unexpected(p.error());
 	}
 	state.people = std::move(*p);
+	auto weather = source_->weather(state.zone);
+	if (!weather) {
+		return std::unexpected(weather.error());
+	}
+	state.weather = *weather;
 	state.templates.clear();
 	state.warps.clear();
 	state.movedWarps.clear();
@@ -1003,6 +1017,10 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 			c.last = !wall;
 			c.next = static_cast<std::uint16_t>(c.elapsed + (wall ? climbStep : climbLast));
 		}
+	}
+	// 195 and 196 (game-scripts.md, Commands 195 and 196).
+	if (std::exchange(scripts.clearWeather, false)) {
+		state.weather = 0;
 	}
 	// 193 (game-scripts.md, Command 193): two tiles ahead at once, on the ground there nearest the player's height.
 	if (std::exchange(scripts.waterfallAsked, false)) {
@@ -1390,6 +1408,7 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &given,
 	next.people = state.people;
 	next.talking = state.talking;
 	next.climb = state.climb;
+	next.weather = state.weather;
 	next.scripted = state.scripted;
 	next.templates = state.templates;
 	next.warps = state.warps;
