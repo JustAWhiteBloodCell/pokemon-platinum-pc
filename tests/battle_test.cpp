@@ -517,6 +517,18 @@ void gamesLosses() {
 	};
 	for (const Case &c : cases)
 		PT_CHECK(moneyLost(c.party, c.badges, c.money, *d) == c.lost);
+	// The first rival battle (battle-jit.dst) paid 500: class 63's rate 25 × 4 × level 5.
+	PT_CHECK(d->prizeRates.size() > 63 && d->prizeRates[63] == 25);
+	int rivals = 0;
+	for (std::uint16_t n = 1; n < d->trainers.size(); ++n) {
+		const auto &party = d->parties[n];
+		if (d->trainers[n].trainerClass == 63 && party.size() == 1 && party[0].species == 390 && party[0].level == 5) {
+			++rivals;
+			PT_CHECK(prize(n, *d) == 500u);
+		}
+	}
+	PT_CHECK(rivals > 0);
+	PT_CHECK(!prize(0, *d));
 }
 
 void wildBuild() {

@@ -338,6 +338,15 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 				return turn;
 			}
 		}
+		if (next.trainer != 0) {
+			auto paid = battle::prize(next.trainer, world.battle);
+			if (!paid) {
+				return std::unexpected(paid.error());
+			}
+			constexpr std::uint32_t moneyLimit = 999999;
+			turn->prize = *paid;
+			next.money = std::min(moneyLimit, next.money + *paid);
+		}
 		next.last = Outcome::Won;
 	}
 	next.battle.reset();

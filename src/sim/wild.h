@@ -103,7 +103,8 @@ struct Choice {
 // the member comes in. When the player's fighter faints and another can fight, the battle waits (`waiting`) until a
 // Switch sends one in. When the foe faints, the player loses or runs away, the battle ends, the fighter's HP and PP go
 // back, and `last` says how; a loss costs money (battle::moneyLost, in Turn::moneyLost); a win gives each member that took part and stands its share of experience
-// (battle::gain), in Turn::gains, the fighter's also in Turn::gain. When a trainer's Pokémon faints and the trainer has
+// (battle::gain), in Turn::gains, the fighter's also in Turn::gain; a beaten trainer pays its prize (battle::prize, in
+// Turn::prize; money stops at 999,999). When a trainer's Pokémon faints and the trainer has
 // one more, the gains are given, the fighter's battler takes them, and the next member comes in (battle::sendIn).
 // Refused: anything but a Switch while waiting, a trainer's Pokémon fainting with more than one left (which comes
 // next is not known, O44), and whatever battle::step refuses. On an error the state is unchanged.

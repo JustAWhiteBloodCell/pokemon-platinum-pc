@@ -419,6 +419,17 @@ several comes next, and the "will you switch?" question of the Shift style, are 
 of types and moves against the player's Pokémon, and a question that comes only in that style (`likely`, not
 measured); the battle style of `battle-jit.dst`'s save is not read.
 
+## Prize money
+
+Beating a trainer pays the class's prize rate × 4 × a level (`confirmed` for the rate, one run each, scratch scripts
+`.harness/work/pz*.py`, not kept). The rates are one byte per trainer class at 0x02270B20 (overlay 16). Winning
+`battle-jit.dst` paid 500 (3,000 to 3,500): class 63's rate is 25, and the Pokémon was level 5. With the rates of
+classes 63, 95 and 96 written as 30, 40 and 50 in RAM, it paid 600, so the rival is class 63. With the beaten
+battler's level (+0x34) written as 10, it still paid 500: the level is not the battler's. That it is the level of the
+last member of the trainer's party as the trainer data gives it is the explainer's reading, `likely`; the one member
+seen is the last. Also the explainer's reading, not measured: an item held by the player's Pokémon that doubles it
+(hold effect 0x3A), a second doubling in double battles, and money stopping at 999,999.
+
 ## Losing
 
 When the player's last Pokémon able to fight faints, the battle is lost (`confirmed`, scratch scripts

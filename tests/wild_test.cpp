@@ -274,7 +274,9 @@ void trainers() {
 	w.battle.trainers[3] = w.battle.trainers[1];
 	w.battle.trainers[3].battleKind = 2;
 	w.battle.parties[3] = {m};
+	w.battle.prizeRates = {0, 0, 25};
 	wild::State s = walker(1);
+	s.money = 999800;
 	s.battleSeed = 0x310CFF19;
 	const wild::State before = s;
 	PT_CHECK(!wild::beginTrainer(s, w, {.enemy1 = 1, .enemy2 = 2}) && s == before);
@@ -290,8 +292,16 @@ void trainers() {
 	PT_CHECK(party && s.battle->battlers[1] == party->front() && s.battle->kind == battle::Kind::Trainer);
 	PT_CHECK(s.battle->aiFlags == 1 && !s.battle->criticals && !s.battleSeed && s.field == before.field);
 	PT_CHECK(!wild::beginTrainer(s, w, {.enemy1 = 1}));
-	fight(s, w);
+	std::uint32_t prize = 0;
+	for (int i = 0; i < 20 && s.battle; ++i) {
+		auto t = wild::choose(s, w, {});
+		PT_CHECK(t.has_value());
+		if (!t)
+			break;
+		prize = t->prize;
+	}
 	PT_CHECK(!s.battle && s.last == wild::Outcome::Won && s.trainer == 0);
+	PT_CHECK(prize == 25u * 4 * 3 && s.money == 999999);  // the class's rate × 4 × level 3, money stops at 999,999
 	// A trainer with a second Pokémon: when the first faints, the experience is given and the second comes in; the
 	// battle is won when it faints too. A trainer with three is refused at the first faint: which comes next is not
 	// known.

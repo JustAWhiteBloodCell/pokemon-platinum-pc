@@ -450,6 +450,11 @@ Result<Data> readData(const rom::Image &image) {
 	}
 	const auto table = image.bytes().subspan(arm9.romOffset + (classGendersAddress - arm9.ramAddress), classes);
 	data.classGenders.assign(table.begin(), table.end());
+	if (prizeRatesAddress < ov->ramAddress || !rom::fits(*code, prizeRatesAddress - ov->ramAddress, classes)) {
+		return fail("battle: the prize rates lie outside the type table's overlay");
+	}
+	const auto rates = code->subspan(prizeRatesAddress - ov->ramAddress, classes);
+	data.prizeRates.assign(rates.begin(), rates.end());
 	return data;
 }
 
@@ -648,6 +653,17 @@ Result<Turn> switched(BattleState &state, const Battler &newcomer, std::uint8_t 
 }
 
 }  // namespace
+
+Result<std::uint32_t> prize(std::uint16_t trainer, const Data &data) {
+	if (trainer == 0 || trainer >= data.trainers.size() || trainer >= data.parties.size() || data.parties[trainer].empty()) {
+		return fail(std::format("battle: trainer {} has no party to pay a prize by", trainer));
+	}
+	const std::uint8_t cls = data.trainers[trainer].trainerClass;
+	if (cls >= data.prizeRates.size()) {
+		return fail(std::format("battle: trainer class {} has no prize rate", cls));
+	}
+	return std::uint32_t{data.prizeRates[cls]} * 4 * data.parties[trainer].back().level;
+}
 
 std::uint32_t moneyLost(std::span<const Battler> party, std::uint8_t badges, std::uint32_t money, const Data &data) {
 	std::uint32_t level = 1;

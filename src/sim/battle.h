@@ -98,7 +98,8 @@ struct Turn {
 		Gain gain;
 	};
 	std::vector<MemberGain> gains{};
-	std::uint32_t moneyLost = 0;  // set by sim::wild when the player loses (battle.md, Losing)  // every member's that took part, the fighter's among them
+	std::uint32_t moneyLost = 0;  // set by sim::wild when the player loses (battle.md, Losing)
+	std::uint32_t prize = 0;      // set by sim::wild when the player beats a trainer (battle.md, Prize money)  // every member's that took part, the fighter's among them
 };
 
 // The ROM's data a battle reads: move records by id and the type table (moves.md).
@@ -112,7 +113,10 @@ struct Data {
 	std::vector<std::uint8_t> classGenders;  // by trainer class: 1 female (trainers.md, Building a trainer's Pokémon)
 	std::vector<formats::ExperienceTable> growth;  // by growth rate (species.md, Experience tables)
 	std::array<std::uint8_t, 9> lossRates{};       // by badge count (battle.md, Losing)
+	std::vector<std::uint8_t> prizeRates;          // by trainer class (battle.md, Prize money)
 };
+// The prize rate of each trainer class, in the type table's overlay (16).
+inline constexpr std::uint32_t prizeRatesAddress = 0x02270B20;
 // The money a loss costs per badge count, in the type table's overlay (16).
 inline constexpr std::uint32_t lossRatesAddress = 0x0226E564;
 // The table of trainer classes' genders in the ARM9 code, one byte a class.
@@ -122,6 +126,10 @@ inline constexpr std::uint32_t classGendersAddress = 0x020F0714;
 // highest level in the party, fainted members included, at least 1; never more than `money`.
 [[nodiscard]] std::uint32_t moneyLost(std::span<const Battler> party, std::uint8_t badges, std::uint32_t money,
                                       const Data &data);
+
+// A beaten trainer's prize (battle.md, Prize money): its class's rate × 4 × the level of the last member of its party
+// as the trainer data gives it. An item that doubles it is not played (held items are refused).
+[[nodiscard]] Result<std::uint32_t> prize(std::uint16_t trainer, const Data &data);
 
 // Every move record and the type table, from the player's ROM.
 [[nodiscard]] Result<Data> readData(const rom::Image &image);
