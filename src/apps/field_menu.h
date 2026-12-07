@@ -13,6 +13,7 @@
 #include "apps/party_screen.h"
 #include "apps/play.h"
 #include "apps/pocket_screen.h"
+#include "apps/town_map.h"
 #include "formats/g2d.h"
 #include "formats/text.h"
 #include "fs/tree.h"
@@ -114,7 +115,7 @@ inline constexpr std::uint16_t kOpenSound = 1533, kCursorSound = 1504, kChoiceSo
 // them.
 // The save prompt's window (field-menus.md, Save): bank 534's labels and values, the place's name from bank 433 by
 // its zone's place byte, in a window 13 tiles wide at tile (1, 1), with a Pokédex row only when `seen` is given.
-inline constexpr std::uint16_t kSaveInfoBank = 534, kPlaceBank = 433;
+inline constexpr std::uint16_t kSaveInfoBank = 534, kPlaceBank = 433, kTownMapBank = 615;
 // The common script the field menu's Save runs (field-menus.md, Save).
 inline constexpr std::uint16_t kSaveScript = 2005;
 inline constexpr std::uint32_t kSaveInfoColumns = 13;
@@ -133,7 +134,7 @@ struct SaveInfo {
 [[nodiscard]] rom::Result<std::vector<std::uint8_t>> placesOfZones(const fs::Tree &tree);
 
 // The party screen's menu for a member (field-menus.md, Party screen, A member's menu): the member's field moves that
-// play makes (sim::partyUseOf, but Fly, O97) with their move numbers, then CANCEL.
+// play makes (sim::partyUseOf) with their move numbers, then CANCEL.
 struct MemberMenu {
 	std::uint8_t member = 0;
 	std::vector<std::pair<sim::PartyUse, std::uint16_t>> uses;
@@ -164,7 +165,8 @@ public:
 	// The field menu on X: one frame of the player's presses. Opens the menu on Menu when the field is still (no
 	// battle, script, message or motion), on the entry chosen last. Returns whether the menu has the frame, the field
 	// then waiting. Pokémon opens the party screen; entries other than Exit say they are not there yet.
-	bool step(const Game &game, const input::Actions &pressed);
+	// `held` moves the town map's cursor.
+	bool step(const Game &game, const input::Actions &pressed, const input::Actions &held = {});
 	[[nodiscard]] const std::optional<FieldMenu> &menu() const { return open_; }
 	// The sounds the last step asked for (play-audio.md, Menus): the menu opening, its cursor moving, an entry chosen.
 	[[nodiscard]] const std::vector<std::uint16_t> &sounds() const { return sounds_; }
@@ -178,6 +180,11 @@ public:
 	// Allowed closes every menu, the caller then making the use (Game::use); another answer keeps the member menu
 	// open, without the game's message (O97).
 	void answerUse(sim::UseCheck check);
+	// Fly allowed for member `slot`: the menus hide and the town map opens (town-map.md). B on it brings them back.
+	[[nodiscard]] rom::Result<void> flyFrom(const Game &game, std::uint8_t slot);
+	// The town Fly chose on the map since the last call, and the member: the caller makes the use (Game::use).
+	[[nodiscard]] std::optional<std::pair<std::uint8_t, sim::Location>> takeFly() { return std::exchange(flight_, std::nullopt); }
+	[[nodiscard]] const std::optional<TownMap> &townMap() const { return townMap_; }
 	// Save was chosen since the last call: the caller starts kSaveScript, and the menu has closed.
 	[[nodiscard]] bool takeSave() { return std::exchange(saveChosen_, false); }
 	// The bag's screen while it is open (pocket-screen.md).
@@ -238,6 +245,17 @@ private:
 	std::map<std::optional<std::uint16_t>, std::optional<ItemIcon>> itemIcons_;  // by item; none where none is read
 	std::optional<std::tuple<PocketMemory, sim::bag::Bag>> pocketsDrawn_;
 	std::shared_ptr<const render::Texture> pocketTexture_;
+	// Fly's town map: its tables and pictures, the question (bank 615 entry 0), the menus it hid, and what it chose.
+	TownMapData mapData_;
+	TownMapArt mapArt_;
+	std::vector<std::uint16_t> flyQuestion_;
+	std::optional<TownMap> townMap_;
+	std::uint8_t flier_ = 0;
+	std::vector<sim::Location> flyTowns_;
+	std::optional<std::tuple<std::optional<FieldMenu>, std::optional<std::uint8_t>, std::optional<MemberMenu>>> hidden_;
+	std::optional<std::pair<std::uint8_t, sim::Location>> flight_;
+	std::optional<std::tuple<std::uint8_t, std::uint8_t, std::optional<std::uint8_t>, bool>> mapDrawn_;
+	std::shared_ptr<const render::Texture> mapTexture_;
 	std::shared_ptr<const render::Texture> menuTexture_, noticeTexture_;
 	std::optional<std::uint8_t> yesNoDrawn_;
 	std::optional<std::pair<script::Board, MessageBox>> boardDrawn_;

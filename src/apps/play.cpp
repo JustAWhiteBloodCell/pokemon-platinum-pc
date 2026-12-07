@@ -842,8 +842,9 @@ rom::Result<sim::UseCheck> Game::checkUse(sim::PartyUse use) const {
 	return world_->check(state_, scripts_, partyOf(wild_), use);
 }
 
-rom::Result<void> Game::use(sim::PartyUse use, std::uint8_t slot) {
-	std::optional<sim::Location> to;
+rom::Result<std::vector<sim::Location>> Game::flyTowns() const { return world_->flyTowns(scripts_); }
+
+rom::Result<void> Game::use(sim::PartyUse use, std::uint8_t slot, std::optional<sim::Location> to) {
 	if (use == sim::PartyUse::Teleport) {
 		auto respawn = sim::wild::respawnOf(wild_, *wildWorld_);
 		if (!respawn) {

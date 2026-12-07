@@ -115,7 +115,7 @@ in the field menu's list window (`MenuArt`, `MenuStyle::List`) 9 tiles wide at t
 the font's arrow. Up and Down move round it; B, or A on CANCEL, goes back to the party screen. A on a move hands it
 to play, which asks the game's check (`Game::checkUse`, field-movement.md, From the party menu): allowed, every menu
 closes and the use starts on that frame (`Game::use`); otherwise the menu stays open, without the game's message.
-Flash, Defog, Teleport, Dig and Sweet Scent are offered; Fly is not, as its town map is not built (O97). Teleport goes to the outside tile of
+Every field move the party menu uses is offered; Fly opens the town map first ([town-map.md](town-map.md)). Teleport goes to the outside tile of
 the place to wake (`sim::wild::respawnOf`), and a white-out in play sets `FieldState::escape`, Dig's way out, to that
 tile facing down, as the game does (field-movement.md, The saved words). `field_menu_test` picks Teleport on Route 201 and finds the player at
 home's outside tile on frame 405. At Sweet Scent's end (`FieldState::scented`), `Game::step` asks `sim::wild::scent`:

@@ -446,8 +446,8 @@ void fieldMenu() {
 			 at(p, 8 + 12, 8 + 4) == rgba(30001));
 }
 
-// The party screen's member menu on Route 201 (field-movement.md, From the party menu): a member's Flash and Teleport,
-// not Fly; Teleport picked, the check allows it, the menus close and the warp to home's outside tile comes on frame 405.
+// The party screen's member menu on Route 201 (field-movement.md, From the party menu): a member's Flash, Fly and
+// Teleport; Teleport picked, the check allows it, the menus close and the warp to home's outside tile comes on frame 405.
 void partyUses(const rom::Image &image) {
 	const fs::Tree tree(image);
 	apps::PlayOptions options;
@@ -472,9 +472,10 @@ void partyUses(const rom::Image &image) {
 	if (!menus->memberMenu()) {
 		return;
 	}
-	const std::vector<std::pair<sim::PartyUse, std::uint16_t>> uses{{sim::PartyUse::Flash, 148}, {sim::PartyUse::Teleport, 100}};
+	const std::vector<std::pair<sim::PartyUse, std::uint16_t>> uses{
+		{sim::PartyUse::Flash, 148}, {sim::PartyUse::Fly, 19}, {sim::PartyUse::Teleport, 100}};
 	PT_CHECK(menus->memberMenu()->uses == uses);
-	PT_CHECK(press(input::Action::Down) && press(input::Action::Confirm));
+	PT_CHECK(press(input::Action::Down) && press(input::Action::Down) && press(input::Action::Confirm));
 	const auto picked = menus->takeUse();
 	PT_CHECK(picked == (std::pair{sim::PartyUse::Teleport, std::uint8_t{0}}) && menus->memberMenu());
 	if (!picked) {
@@ -495,6 +496,65 @@ void partyUses(const rom::Image &image) {
 				(*game)->state().x, (*game)->state().z);
 }
 
+// Fly from the member menu on Route 201 with every badge and Twinleaf open (town-map.md): the map opens on the player's block, B brings
+// the party screen back, and down then A on Twinleaf lands there on frame 346.
+void flyByMap(const rom::Image &image) {
+	const fs::Tree tree(image);
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 342;
+	options.at = std::array<std::int32_t, 2>{115, 854};
+	options.badges = 0xFF;
+	options.party = {sim::battle::Battler{.species = 387, .level = 20, .hp = 50, .maxHp = 50}};
+	options.party[0].moves = {19, 33, 0, 0};
+	PT_CHECK(script::setFlag(options.scripts, sim::firstTownFlag, true).has_value());  // Twinleaf open
+	auto game = apps::Game::create(image, options);
+	auto menus = apps::FieldMenus::create(tree);
+	PT_CHECK(game && menus);
+	if (!game || !menus) {
+		return;
+	}
+	const auto press = [&](input::Action a, const input::Actions &held = {}) {
+		input::Actions pressed;
+		pressed.set(static_cast<std::size_t>(a));
+		return menus->step(**game, pressed, held);
+	};
+	const auto fly = [&] {
+		PT_CHECK(press(input::Action::Menu) && press(input::Action::Confirm) && press(input::Action::Confirm));
+		PT_CHECK(press(input::Action::Confirm));
+		const auto picked = menus->takeUse();
+		PT_CHECK(picked && picked->first == sim::PartyUse::Fly);
+		PT_CHECK((*game)->checkUse(sim::PartyUse::Fly) == sim::UseCheck::Allowed);
+		PT_CHECK(menus->flyFrom(**game, 0).has_value());
+	};
+	fly();
+	PT_CHECK(menus->townMap() && menus->townMap()->x == 3 && menus->townMap()->z == 26 && !menus->party());
+	PT_CHECK(press(input::Action::Cancel) && !menus->townMap() && menus->party() == 0u);
+	PT_CHECK(press(input::Action::Cancel) && press(input::Action::Cancel));
+	PT_CHECK(!menus->party() && !menus->menu());
+	fly();
+	input::Actions down;
+	down.set(static_cast<std::size_t>(input::Action::Down));
+	PT_CHECK(menus->step(**game, {}, down));
+	for (int f = 0; f < 10; ++f) {
+		PT_CHECK(menus->step(**game, {}, {}));
+	}
+	PT_CHECK(menus->townMap() && menus->townMap()->z == 27 && menus->townMap()->selected == 0u);
+	PT_CHECK(press(input::Action::Confirm) && !menus->townMap());
+	const auto flight = menus->takeFly();
+	PT_CHECK(flight && flight->second == (sim::Location{411, 116, 886, sim::Facing::Down}));
+	if (!flight) {
+		return;
+	}
+	PT_CHECK((*game)->use(sim::PartyUse::Fly, flight->first, flight->second).has_value());
+	for (int frame = 1; frame < sim::flyFrames; ++frame) {
+		PT_CHECK((*game)->step({}).has_value());
+	}
+	PT_CHECK((*game)->state().zone == 342);
+	PT_CHECK((*game)->step({}).has_value());
+	PT_CHECK((*game)->state().zone == 411 && (*game)->state().x == 116 && (*game)->state().z == 886);
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -513,6 +573,7 @@ void playersRom() {
 	PT_CHECK(apps::readBoardPicture(fs::Tree(*image), 0, 0).has_value() && !apps::readBoardPicture(fs::Tree(*image), 2, 0));
 	drawnInPlay(*image);
 	partyUses(*image);
+	flyByMap(*image);
 }
 
 }  // namespace

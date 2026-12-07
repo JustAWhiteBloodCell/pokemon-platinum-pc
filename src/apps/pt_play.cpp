@@ -976,7 +976,7 @@ int main(int argc, char **argv) {
 				battlePressed = {};
 				confirm = false;
 				shopStepped = true;
-			} else if (menus->step(**game, std::exchange(battlePressed, {}))) {
+			} else if (menus->step(**game, std::exchange(battlePressed, {}), controls->held())) {
 				// The field menu has the frame: the field waits.
 				confirm = false;
 				menuStepped = true;
@@ -990,6 +990,11 @@ int main(int argc, char **argv) {
 					auto check = (*game)->checkUse(picked->first);
 					if (!check) {
 						std::fprintf(stderr, "pt_play: %s\n", check.error().message.c_str());
+					} else if (*check == sim::UseCheck::Allowed && picked->first == sim::PartyUse::Fly) {
+						// Fly asks the town map where to (town-map.md); the use comes with its choice.
+						if (auto flying = menus->flyFrom(**game, picked->second); !flying) {
+							std::fprintf(stderr, "pt_play: %s\n", flying.error().message.c_str());
+						}
 					} else {
 						menus->answerUse(*check);
 						if (*check == sim::UseCheck::Allowed) {
@@ -997,6 +1002,11 @@ int main(int argc, char **argv) {
 								std::fprintf(stderr, "pt_play: %s\n", used.error().message.c_str());
 							}
 						}
+					}
+				}
+				if (const auto flight = menus->takeFly()) {
+					if (auto used = (*game)->use(sim::PartyUse::Fly, flight->first, flight->second); !used) {
+						std::fprintf(stderr, "pt_play: %s\n", used.error().message.c_str());
 					}
 				}
 			} else if (auto stepped = (*game)->step(touring ? tour.next((*game)->state()) : input, std::exchange(confirm, false)); !stepped) {

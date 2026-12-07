@@ -216,7 +216,10 @@ public:
 	// party member `slot` on the frame of the A that picks it. Teleport goes to the outside tile of the place to wake
 	// (sim::wild::respawnOf). Sweet Scent's end, in step, starts a battle or script 2028.
 	[[nodiscard]] rom::Result<sim::UseCheck> checkUse(sim::PartyUse use) const;
-	[[nodiscard]] rom::Result<void> use(sim::PartyUse use, std::uint8_t slot);
+	// The open towns' outside tiles, where Fly may land (sim::FieldWorld::flyTowns).
+	[[nodiscard]] rom::Result<std::vector<sim::Location>> flyTowns() const;
+	// Fly lands at `to`, the town the map chose.
+	[[nodiscard]] rom::Result<void> use(sim::PartyUse use, std::uint8_t slot, std::optional<sim::Location> to = {});
 	// The answer to 301's request (ScriptState::saveAsked): the bytes the caller wrote to the file, or none when the
 	// write failed. The written bytes are the next save's base, as the game alternates halves.
 	void saveFinished(std::optional<std::vector<std::uint8_t>> written);

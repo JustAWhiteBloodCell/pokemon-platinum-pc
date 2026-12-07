@@ -374,7 +374,7 @@ MemberMenu memberMenuOf(std::uint8_t member, const sim::battle::Battler &b) {
 	MemberMenu out{member, {}, 0};
 	for (const std::uint16_t move : b.moves) {
 		const auto use = sim::partyUseOf(move);
-		if (use && *use != sim::PartyUse::Fly) {
+		if (use) {
 			out.uses.emplace_back(*use, move);
 		}
 	}
@@ -402,8 +402,46 @@ void FieldMenus::answerUse(sim::UseCheck check) {
 	open_.reset();
 }
 
-bool FieldMenus::step(const Game &game, const input::Actions &pressed) {
+rom::Result<void> FieldMenus::flyFrom(const Game &game, std::uint8_t slot) {
+	auto map = openTownMap(mapData_, game.state(), game.scripts());
+	auto towns = map ? game.flyTowns() : std::unexpected(map.error());
+	if (!towns) {
+		return std::unexpected(towns.error());
+	}
+	hidden_ = {open_, partyCursor_, memberMenu_};
+	memberMenu_.reset();
+	partyCursor_.reset();
+	open_.reset();
+	townMap_ = *map;
+	flier_ = slot;
+	flyTowns_ = std::move(*towns);
+	return {};
+}
+
+bool FieldMenus::step(const Game &game, const input::Actions &pressed, const input::Actions &held) {
 	sounds_.clear();
+	if (townMap_) {
+		switch (stepTownMap(*townMap_, mapData_, held, pressed)) {
+		case TownMapEnd::Chosen:
+			if (const auto landing = townMapLanding(*townMap_, mapData_, flyTowns_)) {
+				flight_ = {flier_, *landing};
+				hidden_.reset();
+				townMap_.reset();
+			}
+			break;
+		case TownMapEnd::Closed:
+			if (hidden_) {
+				std::tie(open_, partyCursor_, memberMenu_) = *hidden_;
+				memberMenu_.reset();
+			}
+			hidden_.reset();
+			townMap_.reset();
+			break;
+		case TownMapEnd::None:
+			break;
+		}
+		return true;
+	}
 	members_.assign(6, std::nullopt);
 	const auto &party = game.wild().party;
 	for (std::size_t n = 0; n < std::min<std::size_t>(party.size(), 6); ++n) {
@@ -581,6 +619,16 @@ rom::Result<FieldMenus> FieldMenus::create(const fs::Tree &tree, std::vector<std
 	out.saveInfoBank_ = std::move(*info);
 	out.placeNames_ = std::move(*placeNames);
 	out.places_ = std::move(*places);
+	auto mapData = readTownMapData(tree);
+	auto mapArt = mapData ? readTownMapArt(tree) : std::unexpected(mapData.error());
+	auto mapFile = mapArt ? banks->member(kTownMapBank) : std::unexpected(mapArt.error());
+	auto mapBank = mapFile ? formats::readBank(*mapFile, out.font_.glyphs.size()) : std::unexpected(mapFile.error());
+	if (!mapBank || mapBank->empty()) {
+		return std::unexpected(rom::Error{"the town map: " + (mapBank ? std::string("bank 615 is empty") : mapBank.error().message)});
+	}
+	out.mapData_ = std::move(*mapData);
+	out.mapArt_ = std::move(*mapArt);
+	out.flyQuestion_ = charactersOf((*mapBank)[0]);
 	return out;
 }
 
@@ -641,6 +689,25 @@ rom::Result<std::span<const PlayDrawing::Overlay>> FieldMenus::overlays(render::
 																		const script::ScriptState &scripts,
 																		const MessageBox &box) {
 	overlays_.clear();
+	if (townMap_) {
+		const TownMap &m = *townMap_;
+		const std::tuple<std::uint8_t, std::uint8_t, std::optional<std::uint8_t>, bool> key{m.x, m.z, m.selected,
+																							 townMapFlash(m)};
+		if (mapDrawn_ != key || !mapTexture_) {
+			std::vector<std::uint16_t> name;
+			const std::uint16_t zone = townMapZone(mapData_, m.x, m.z);
+			if (townMapBlock(mapData_, m) != nullptr && zone < places_.size() && places_[zone] < placeNames_.size()) {
+				name = charactersOf(placeNames_[places_[zone]]);
+			}
+			if (auto kept = keep(renderer, mapTexture_, townMapPicture(mapArt_, m, mapData_, font_, flyQuestion_, name));
+				!kept) {
+				return std::unexpected(kept.error());
+			}
+			mapDrawn_ = key;
+		}
+		overlays_.push_back({{0, 0}, {256, 192}, mapTexture_.get()});
+		return std::span<const PlayDrawing::Overlay>(overlays_);
+	}
 	if (pockets_) {
 		const std::optional<std::uint16_t> item = shownItem(bag_, *pockets_);
 		auto icon = itemIcons_.find(item);
@@ -815,6 +882,8 @@ void FieldMenus::pictureEnded() {
 
 void FieldMenus::forget() {
 	yesNo_.reset();
+	mapTexture_.reset();
+	mapDrawn_.reset();
 	memberTexture_.reset();
 	memberDrawn_.reset();
 	boardTexture_.reset();
