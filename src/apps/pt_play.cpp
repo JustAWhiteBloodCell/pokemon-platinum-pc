@@ -29,6 +29,8 @@
 // gamepad's pad or left stick walk, Left Shift or the west button runs; [ and ] lower and raise the speed, 1x to 10x;
 // F2 shows one screen or both; F3 switches Accurate and Enhanced; F5 saves the game's state (the field's and the
 // scripts') in memory and F9 loads it; Escape quits.
+// While a battle is on, its screen takes the place of the field (docs/design/battle-view.md, Playing): the moves of
+// the walk move the menu's cursor, Confirm chooses and Cancel goes back.
 #include <algorithm>
 #include <chrono>
 #include <thread>
@@ -43,6 +45,7 @@
 #include <utility>
 #include <vector>
 
+#include "apps/battle_screen.h"
 #include "apps/play.h"
 #include "input/controls.h"
 #include "input/field_input.h"
@@ -372,7 +375,12 @@ int main(int argc, char **argv) {
 	// The drawing goes before the renderer whose textures it holds.
 	std::optional<render::Renderer> renderer;
 	std::unique_ptr<apps::PlayDrawing> drawing;
+	auto battle = apps::BattlePlay::create(*image, tree);
+	if (!battle) {
+		return fail(battle.error().message);
+	}
 	const auto makeDrawing = [&]() -> rom::Result<void> {
+		battle->forget();
 		drawing.reset();
 		renderer.reset();
 		auto made = render::Renderer::create((*window)->device(), settings);
@@ -455,13 +463,20 @@ int main(int argc, char **argv) {
 		// Every step is drawn, however many there are for this picture (R1).
 		const std::uint64_t due = broken ? 0 : pacer.due(platform::Window::now());
 		const sim::FieldInput input = input::fieldInput(controls.held());
+		input::Actions battlePressed = pressed;  // the menu takes a press once, on the picture's first step
 		for (std::uint64_t i = 0; i < due && running; ++i) {
-			if (auto stepped = (*game)->step(touring ? tour.next((*game)->state()) : input, std::exchange(confirm, false)); !stepped) {
+			if (battle->active(**game)) {
+				// The battle has the frame: the field waits (pc.md R2, R3).
+				confirm = false;
+				if (auto stepped = battle->step(**game, std::exchange(battlePressed, {})); !stepped) {
+					std::fprintf(stderr, "pt_play: %s\n", stepped.error().message.c_str());
+				}
+			} else if (auto stepped = (*game)->step(touring ? tour.next((*game)->state()) : input, std::exchange(confirm, false)); !stepped) {
 				std::fprintf(stderr, "pt_play: the rules failed; fix them and save: %s\n", stepped.error().message.c_str());
 				broken = true;
 				break;
 			}
-			auto scene = drawing->at((*game)->state(), kAspect, (*game)->box());
+			auto scene = battle->active(**game) ? battle->scene(*renderer) : drawing->at((*game)->state(), kAspect, (*game)->box());
 			if (!scene) {
 				return fail(scene.error().message);
 			}
@@ -477,7 +492,7 @@ int main(int argc, char **argv) {
 		}
 		if (due == 0) {
 			// Nothing stepped: the picture still shows where the player is, as after a reload.
-			auto scene = drawing->at((*game)->state(), kAspect, (*game)->box());
+			auto scene = battle->active(**game) ? battle->scene(*renderer) : drawing->at((*game)->state(), kAspect, (*game)->box());
 			if (!scene) {
 				return fail(scene.error().message);
 			}
@@ -492,6 +507,7 @@ int main(int argc, char **argv) {
 			return fail(ended.error().message);
 		}
 		drawing->pictureEnded();
+		battle->pictureEnded();
 		const sim::FieldState &s = (*game)->state();
 		(*window)->setTitle("pokemon-platinum-pc  zone " + std::to_string(s.zone) + "  " + std::to_string(s.x) + "," +
 							std::to_string(s.z) + "  " + std::to_string(pacer.speed()) + "x  " +

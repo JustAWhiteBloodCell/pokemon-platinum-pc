@@ -1,0 +1,288 @@
+// The battle screen in play (docs/design/battle-view.md, Playing): the opening, the menu's choices, a turn's beats and
+// the HP drain's pace, on synthetic data; with PT_ROM, the banks it reads, and a wild battle from Route 201's grass
+// played start to end through the menu.
+
+#include <cstdio>
+#include <algorithm>
+#include <cstdlib>
+#include <string>
+
+#include "apps/battle_screen.h"
+#include "rom_fixture.h"
+
+using namespace pt;
+using test::failures;
+
+namespace {
+
+using apps::Beat;
+using input::Action;
+
+input::Actions press(std::initializer_list<Action> actions) {
+	input::Actions out;
+	for (const Action a : actions) {
+		out.set(static_cast<std::size_t>(a));
+	}
+	return out;
+}
+
+apps::BattleText text() {
+	apps::BattleText t;
+	t.battle.resize(1000);
+	t.moveUse.resize(1500);
+	t.species.resize(494);
+	return t;
+}
+
+sim::battle::Data data() {
+	sim::battle::Data d;
+	d.moves.resize(500);
+	d.moves[33] = {.kind = 0, .power = 35, .type = 0, .accuracy = 95, .pp = 35};
+	d.moves[45] = {.kind = 2, .power = 0, .type = 0, .accuracy = 100, .pp = 40};
+	d.moves[75] = {.kind = 0, .power = 55, .type = 12, .accuracy = 95, .pp = 25};
+	d.types.rows = {{12, 11, 20}, {12, 12, 5}};  // grass against water, against grass
+	d.types.split = 2;
+	d.species.resize(494);
+	d.species[387].genderRatio = 31;
+	d.species[396].genderRatio = 127;
+	return d;
+}
+
+sim::battle::BattleState battle(sim::battle::Kind kind) {
+	sim::battle::BattleState s;
+	s.kind = kind;
+	s.battlers[0] = {.species = 387, .types = {12, 12}, .level = 6, .hp = 23, .maxHp = 23, .moves = {33, 45, 0, 0}, .pp = {35, 0, 0, 0}};
+	s.battlers[1] = {.species = 396, .types = {0, 2}, .level = 3, .hp = 15, .maxHp = 15, .moves = {33, 45, 0, 0}, .pp = {35, 40, 0, 0}};
+	s.battlers[0].personality = 0x80;
+	s.battlers[1].personality = 0x10;
+	return s;
+}
+
+// Steps until the menu shows or the screen is done; returns the frames taken.
+std::uint32_t runBeats(apps::BattleScreen &screen, const apps::Pacing &pacing) {
+	std::uint32_t frames = 0;
+	while (screen.menu == apps::BattleMenu::None && !screen.done && frames < 100000) {
+		(void)apps::stepBattleScreen(screen, {}, pacing);
+		++frames;
+	}
+	return frames;
+}
+
+void opening() {
+	const apps::Pacing pacing;
+	apps::BattleScreen wild = apps::openBattle(battle(sim::battle::Kind::Wild), data(), text(), pacing);
+	PT_CHECK(wild.beats.size() == 2 && wild.beats[0].entry == 965 && wild.beats[0].side == 1 && wild.beats[1].entry == 979 &&
+			 wild.beats[1].side == 0);
+	PT_CHECK(wild.moveTypes[0] == 0 && wild.maxPp[0] == 35 && wild.maxPp[1] == 40);
+	PT_CHECK(wild.female[0] == false && wild.female[1] == true);  // 0x80 is above 31; 0x10 below 127
+	(void)apps::stepBattleScreen(wild, {}, pacing);
+	PT_CHECK(wild.line && wild.line->entry == 965);
+	PT_CHECK(runBeats(wild, pacing) == 2 * pacing.hold + 1 - 1 && wild.menu == apps::BattleMenu::Commands);
+	apps::BattleScreen trainer = apps::openBattle(battle(sim::battle::Kind::Trainer), data(), text(), pacing);
+	PT_CHECK(trainer.beats.size() == 1 && trainer.beats[0].entry == 979);
+}
+
+void menu() {
+	const apps::Pacing pacing;
+	apps::BattleScreen s = apps::openBattle(battle(sim::battle::Kind::Wild), data(), text(), pacing);
+	(void)runBeats(s, pacing);
+	PT_CHECK(!apps::stepBattleScreen(s, press({Action::Right}), pacing) && s.command == 1);
+	PT_CHECK(!apps::stepBattleScreen(s, press({Action::Confirm}), pacing) && s.notice);  // the bag: not there yet
+	PT_CHECK(!apps::stepBattleScreen(s, press({Action::Down}), pacing) && s.command == 3 && !s.notice);
+	auto run = apps::stepBattleScreen(s, press({Action::Confirm}), pacing);
+	PT_CHECK(run && run->kind == sim::wild::Choice::Kind::Run && s.menu == apps::BattleMenu::None);
+
+	apps::BattleScreen t = apps::openBattle(battle(sim::battle::Kind::Trainer), data(), text(), pacing);
+	(void)runBeats(t, pacing);
+	t.command = 3;
+	PT_CHECK(!apps::stepBattleScreen(t, press({Action::Confirm}), pacing) && t.beats.size() == 1 && t.beats[0].entry == 793);
+
+	apps::BattleScreen f = apps::openBattle(battle(sim::battle::Kind::Wild), data(), text(), pacing);
+	(void)runBeats(f, pacing);
+	(void)apps::stepBattleScreen(f, press({Action::Confirm}), pacing);
+	PT_CHECK(f.menu == apps::BattleMenu::Moves);
+	(void)apps::stepBattleScreen(f, press({Action::Right}), pacing);
+	PT_CHECK(f.move == 1 && !apps::stepBattleScreen(f, press({Action::Confirm}), pacing));  // no PP left
+	(void)apps::stepBattleScreen(f, press({Action::Down}), pacing);
+	PT_CHECK(f.move == 3 && !apps::stepBattleScreen(f, press({Action::Confirm}), pacing));  // no move
+	(void)apps::stepBattleScreen(f, press({Action::Cancel}), pacing);
+	PT_CHECK(f.menu == apps::BattleMenu::Commands);
+	(void)apps::stepBattleScreen(f, press({Action::Confirm}), pacing);
+	f.move = 0;
+	auto tackle = apps::stepBattleScreen(f, press({Action::Confirm}), pacing);
+	PT_CHECK(tackle && tackle->kind == sim::wild::Choice::Kind::Move && tackle->slot == 0);
+}
+
+void turn() {
+	const apps::Pacing pacing;
+	const auto d = data();
+	apps::BattleScreen s = apps::openBattle(battle(sim::battle::Kind::Wild), d, text(), pacing);
+	(void)runBeats(s, pacing);
+	s.menu = apps::BattleMenu::None;
+	sim::battle::Turn turn;
+	turn.actions = {{.battler = 0, .slot = 0, .move = 33, .critical = true, .hit = true, .damage = 6},
+					{.battler = 1, .slot = 1, .move = 45, .hit = false}};
+	auto after = battle(sim::battle::Kind::Wild);
+	after.battlers[1].hp = 9;
+	after.battlers[0].pp[0] = 34;
+	apps::playTurn(s, turn, after, std::nullopt, d, text(), pacing);
+	const std::vector<Beat> beats(s.beats.begin(), s.beats.end());
+	PT_CHECK(beats.size() == 6);
+	if (beats.size() == 6) {
+		PT_CHECK(beats[0].kind == Beat::Kind::Line && beats[0].bank == 0 && beats[0].entry == 99 && beats[0].frames == pacing.move);
+		PT_CHECK(beats[1].kind == Beat::Kind::Drain && beats[1].side == 1 && beats[1].hp == 9);
+		PT_CHECK(beats[2].kind == Beat::Kind::Wait && beats[3].entry == 774);
+		PT_CHECK(beats[4].entry == 3 * 45 + 1 && beats[5].entry == 13);  // the wild one's move, its miss
+	}
+	PT_CHECK(s.shown.battlers[1].hp == 15 && s.shown.battlers[0].pp[0] == 34);  // HP waits for the drain
+	// The drain: 15 HP, fewer than 48, so one bar pixel (15 x 256 / 48 = 80) every 2 frames: 20 steps to 9 HP.
+	for (std::uint32_t k = 0; k < pacing.move; ++k) {
+		(void)apps::stepBattleScreen(s, {}, pacing);
+	}
+	std::uint32_t frames = 0;
+	while (!s.beats.empty() && s.beats.front().kind == Beat::Kind::Drain) {
+		(void)apps::stepBattleScreen(s, {}, pacing);
+		++frames;
+	}
+	PT_CHECK(frames == 40 && s.drainHp[1] == 9 * 256 && s.shown.battlers[1].hp == 9);
+	(void)runBeats(s, pacing);
+	PT_CHECK(s.menu == apps::BattleMenu::Commands);
+
+	// Grass against water: super effective; a faint ends the turn's beats; then the battle is over.
+	auto water = battle(sim::battle::Kind::Wild);
+	water.battlers[1].types = {11, 11};
+	apps::BattleScreen w = apps::openBattle(water, d, text(), pacing);
+	w.beats.clear();
+	sim::battle::Turn last;
+	last.actions = {{.battler = 0, .move = 75, .hit = true, .damage = 40}, {.battler = 1, .move = 33, .hit = true, .damage = 3}};
+	apps::playTurn(w, last, std::nullopt, sim::wild::Outcome::Won, d, text(), pacing);
+	const std::vector<Beat> end(w.beats.begin(), w.beats.end());
+	PT_CHECK(end.size() == 5 && end[1].hp == 0 && end[3].entry == 780 && end[4].entry == 31 && w.ending);
+	(void)runBeats(w, pacing);
+	PT_CHECK(w.done);
+
+	apps::BattleScreen r = apps::openBattle(battle(sim::battle::Kind::Wild), d, text(), pacing);
+	r.beats.clear();
+	apps::playTurn(r, {}, std::nullopt, sim::wild::Outcome::Ran, d, text(), pacing);
+	PT_CHECK(r.beats.size() == 1 && r.beats[0].entry == 781 && r.ending);
+}
+
+void playersRom() {
+	const char *path = std::getenv("PT_ROM");
+	if (path == nullptr) {
+		std::printf("battle_screen_test: PT_ROM not set, the player's ROM not read\n");
+		return;
+	}
+	auto image = rom::Image::load(path);
+	PT_CHECK(image.has_value());
+	if (!image) {
+		return;
+	}
+	const fs::Tree tree(*image);
+	auto t = apps::readBattleText(tree);
+	PT_CHECK(t.has_value());
+	if (!t) {
+		return;
+	}
+	PT_CHECK(t->battle.size() > 979 && t->moveUse.size() > 3 * 467 && t->moves.size() > 467 && t->types.size() >= 17);
+	sim::battle::Battler turtwig{.species = 387};
+	PT_CHECK(apps::battlerName(turtwig, *t) == (std::vector<std::uint16_t>{0x13E, 0x13F, 0x13C, 0x13E, 0x141, 0x133, 0x131}));
+	auto d = sim::battle::readData(*image);
+	PT_CHECK(d.has_value());
+	if (d) {
+		PT_CHECK(apps::isFemale({.species = 387, .personality = 0x1E}, *d) == true);
+		PT_CHECK(apps::isFemale({.species = 387, .personality = 0x1F}, *d) == false);
+	}
+}
+
+// The scene BattlePlay draws, on a software device: the menu's picture fills the DS's screen pixel for pixel.
+bool drawnAsPicture(apps::BattlePlay &play, const render::Device &device) {
+	auto renderer = render::Renderer::create(device, render::Settings::accurate());
+	PT_CHECK(renderer.has_value());
+	if (!renderer) {
+		return false;
+	}
+	auto scene = play.scene(*renderer);
+	auto drawn = scene ? renderer->render(*scene) : std::unexpected(render::Error{scene.error().message});
+	const bool right = drawn && drawn->extent == render::kDsScreen;
+	std::size_t differ = 0;
+	for (std::size_t i = 0; right && i < drawn->rgba.size(); i += 4) {
+		differ += std::equal(&drawn->rgba[i], &drawn->rgba[i + 3], &play.drawn().rgba[i]) ? 0u : 1u;
+	}
+	play.forget();
+	return right && differ == 0;
+}
+
+// The grass step of play_test's grassToBattle, with the same pins: the battle is played by pressing Confirm (Fight,
+// then the first move) until the screen lets the field go on. The beats come in the game's order, and Game is left
+// with the battle won.
+void playFromGrass(const rom::Image &image, const fs::Tree &tree, const render::Device &device) {
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 342;
+	options.at = std::array<std::int32_t, 2>{115, 854};
+	options.facing = sim::Facing::Right;
+	const sim::battle::Battler lead{.species = 387, .level = 6, .attack = 14, .defence = 13, .speed = 9, .spAttack = 11,
+									.spDefence = 13, .hp = 23, .maxHp = 23, .moves = {33, 110, 0, 0}, .pp = {35, 40, 0, 0}};
+	options.party = {lead};
+	auto made = apps::Game::create(image, options);
+	auto play = apps::BattlePlay::create(image, tree);
+	PT_CHECK(made.has_value() && play.has_value());
+	if (!made || !play) {
+		return;
+	}
+	apps::Game &g = **made;
+	g.pin({.field = 0x23C4E90Au, .battleSeed = 0x310CFF19u, .steps = 5});
+	for (int frames = 0; frames < 60 && !play->active(g); ++frames) {
+		PT_CHECK(g.step({.dx = 1}));
+	}
+	PT_CHECK(play->active(g) && play->step(g, {}) && play->screen());
+	if (!play->screen()) {
+		return;
+	}
+	PT_CHECK(play->screen()->line && play->screen()->line->entry == 965);
+	std::vector<std::uint16_t> lines;
+	int frames = 0, choices = 0;
+	bool drawnOnce = false, drawnRight = false;
+	for (; frames < 20000 && play->active(g); ++frames) {
+		const auto &screen = *play->screen();
+		if (screen.line && (lines.empty() || lines.back() != screen.line->entry)) {
+			lines.push_back(screen.line->entry);
+		}
+		const bool asking = screen.menu != apps::BattleMenu::None;
+		if (asking && !drawnOnce) {
+			drawnOnce = true;
+			drawnRight = drawnAsPicture(*play, device);
+		}
+		choices += asking && screen.menu == apps::BattleMenu::Moves ? 1 : 0;
+		PT_CHECK(play->step(g, asking ? press({Action::Confirm}) : input::Actions{}));
+	}
+	PT_CHECK(drawnRight);
+	PT_CHECK(!play->active(g) && !play->screen() && g.wild().last == sim::wild::Outcome::Won);
+	PT_CHECK(choices >= 1 && g.wild().party[0].pp[0] == 35 - choices);
+	PT_CHECK(lines.size() >= 3 && lines[0] == 965 && lines[1] == 979);
+	PT_CHECK(std::ranges::count(lines, std::uint16_t{30}) + std::ranges::count(lines, std::uint16_t{31}) +
+				 std::ranges::count(lines, std::uint16_t{32}) == 1);
+	std::printf("battle_screen_test: a battle from the grass in %d frames, %d turns\n", frames, choices);
+}
+
+void playersGame() {
+	const char *path = std::getenv("PT_ROM");
+	auto image = path != nullptr ? rom::Image::load(path) : std::unexpected(rom::Error{"PT_ROM not set"});
+	auto device = render::Device::create({.api = render::Api::Vulkan, .software = true});
+	PT_CHECK(device.has_value());
+	if (image && device) {
+		playFromGrass(*image, fs::Tree(*image), **device);
+	}
+}
+
+}  // namespace
+
+int main() {
+	opening();
+	menu();
+	turn();
+	playersRom();
+	playersGame();
+	return test::finish("battle_screen_test");
+}

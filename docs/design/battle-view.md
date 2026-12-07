@@ -81,6 +81,34 @@ strip's. The other HP colours, the fill rounding, longer numbers, the female and
 are `likely`: read from the game's code by the explainer session, not run. The EXP values given to the engine in the
 check are chosen to fill what the game's bar shows; reading the game's EXP is not done.
 
-**Not drawn yet** (O41): the shadow, the platforms' slide, the boxes' slide and the HP bar's drain, messages other
-than the box's first page, the command menu, forms (Unown, Castform, Deoxys, Burmy and Wormadam, Cherrim, Shellos and Gastrodon, Rotom, Giratina,
-Shaymin, Arceus; refused with an error) and Spinda's spots (refused), trainers' sprites, and the bob.
+**Playing** (`apps::BattleScreen`, `apps::BattlePlay`). While `apps::Game` has a battle, `pt_play` draws the battle
+screen in place of the field, from the battle's state, and the field waits. The screen plays a list of beats, each a
+line in the message box, an HP drain or a wait, then shows the command menu; the menu's choice goes to `Game::choose`,
+and the turn it returns becomes the next beats. In order: the wild Pokémon's appearance (bank 368, 965) and the player's sending out (979) at
+the start; for each move of the turn, its use (bank 0, entry 3 x move + 0 for the player's, 1 for a wild Pokémon's,
+2 for a trainer's), then a miss (12-14), or the target's HP drain, a wait, a critical hit (774), and its
+effectiveness (27-29 none, 779 not very, 780 super); a faint (30-32) ends the turn's moves; the escape line (781)
+after a run that gets away. The battle ends when its beats are shown, and the field goes on.
+
+The pace is measured in frames of the game: the harness logged the frame of each fetch from the message banks (a hook
+on the fetch routine) and the HP bar's tiles each frame through one turn of the wild battle of `wild-jit.dst`, Turtwig's
+Tackle against Starly. A line's letters come out about 4 frames apart and the line stays about 50 frames once it is
+out; a move's use line and its animation take about 125 frames before the drain; the bar moves one step every 2
+frames, a step 1 HP when the max HP is 48 or more, else one of the bar's 48 pixels; the next line comes about 24 frames
+after the drain ends. `likely`: measured on one turn of one battle; how the game times other moves, other animations
+and a line's letters exactly is not run (`apps::Pacing` holds these numbers).
+
+The command menu is drawn on the one screen, as pc.md R2 and R3 ask: the four commands (bank 368, 924-927) in two
+rows over the message box's right part; the first opens the four moves over the whole box, with the cursor's PP
+(938 and 937) and its type's name (bank 624); Cancel goes back. The panels use the message box's frame tiles; the
+DS's lower-screen art is not used. The bag and the party say they are not there yet. Running from a trainer shows the line
+that refuses it (793). A move with no PP cannot be chosen. The menu takes Up, Down, Left, Right,
+Confirm and Cancel from the player's bindings, keyboard or pad. In play the battle's place is not known, so the
+background is 0 and the platforms kind 2 (O41). `battle_screen_test` plays a battle from Route 201's grass start to
+end through the menu, and checks that the drawn scene is the screen's picture pixel for pixel.
+
+**Not drawn yet** (O41): the shadow, the platforms' slide, the boxes' slide, a line's letters coming out one by one
+(the line shows whole for its time), stat changes, experience and level-ups, nicknames, the bag and party in battle,
+the battle's own background and platforms in play, forms (Unown, Castform, Deoxys, Burmy and Wormadam, Cherrim,
+Shellos and Gastrodon, Rotom, Giratina, Shaymin, Arceus; refused with an error) and Spinda's spots (refused),
+trainers' sprites, shiny sprites in play, and the bob.

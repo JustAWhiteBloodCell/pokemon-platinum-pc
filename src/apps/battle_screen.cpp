@@ -1,0 +1,535 @@
+#include "apps/battle_screen.h"
+
+#include <algorithm>
+#include <string>
+#include <span>
+#include <string_view>
+#include <utility>
+
+namespace pt::apps {
+
+namespace {
+
+using input::Action;
+using rom::Error;
+using rom::Result;
+using sim::battle::Battler;
+using sim::battle::BattleState;
+
+// Entries of the battle's bank (battle-view.md, Playing). A message about a battler has three forms, the player's,
+// a wild one's and a trainer's, one after another.
+constexpr std::uint16_t kWildAppeared = 965, kGo = 979, kWhatWill = 921, kCommandWords = 924, kPpWord = 938,
+						kHpNumbers = 937, kMissed = 12, kNoEffect = 27, kFainted = 30, kCritical = 774,
+						kNotVery = 779, kSuper = 780, kGotAway = 781, kNoRunning = 793;
+constexpr std::uint16_t kBattleBank = kBattleMessages;
+// Character codes (text.md, Characters).
+constexpr std::uint16_t kDigit0 = 0x121, kCapitalA = 0x12B, kSpace = 0x1DE;
+
+std::uint16_t formOf(std::uint8_t side, const BattleState &state) {
+	return side == 0 ? 0 : state.kind == sim::battle::Kind::Trainer ? 2 : 1;
+}
+
+std::array<std::uint8_t, 4> rgba(std::uint16_t c) {
+	const auto five = [&](int shift) { return static_cast<std::uint8_t>((c >> shift & 31) << 3 | (c >> shift & 31) >> 2); };
+	return {five(0), five(5), five(10), 255};
+}
+
+std::vector<std::uint16_t> charactersOf(const formats::Message &message) {
+	std::vector<std::uint16_t> out;
+	for (const formats::Token &t : message.tokens) {
+		if (t.kind == formats::Token::Kind::Character) {
+			out.push_back(t.code);
+		}
+	}
+	return out;
+}
+
+const formats::Message *messageOf(const BattleText &text, std::uint16_t bank, std::uint16_t entry) {
+	const std::vector<formats::Message> *b = bank == kBattleBank ? &text.battle : bank == kMoveUseMessages ? &text.moveUse : nullptr;
+	return b != nullptr && entry < b->size() ? &(*b)[entry] : nullptr;
+}
+
+// The letters a line shows, its buffer 0 a battler's name.
+std::uint32_t lettersOf(const BattleText &text, std::uint16_t bank, std::uint16_t entry, std::size_t nameLength) {
+	const formats::Message *m = messageOf(text, bank, entry);
+	if (m == nullptr) {
+		return 0;
+	}
+	std::uint32_t n = 0;
+	for (const formats::Token &t : m->tokens) {
+		n += t.kind == formats::Token::Kind::Character ? 1u
+			 : t.kind == formats::Token::Kind::Command && t.code >> 8 == 0x01 ? static_cast<std::uint32_t>(nameLength)
+																			   : 0u;
+	}
+	return n;
+}
+
+Beat line(const BattleScreen &screen, const BattleText &text, const Pacing &pacing, std::uint16_t bank,
+		  std::uint16_t entry, std::uint8_t side, std::uint32_t after) {
+	const std::size_t name = battlerName(screen.shown.battlers[side], text).size();
+	return {Beat::Kind::Line, bank, entry, side, 0, lettersOf(text, bank, entry, name) * pacing.letter + after};
+}
+
+// The move's factor against the battler, in tenths of tenths: 100 for normal (moves.md, Type table).
+std::uint32_t effectiveness(std::uint8_t type, const Battler &target, const sim::battle::Data &data) {
+	std::uint32_t factor = 100;
+	const std::size_t rows = std::min(data.types.split, data.types.rows.size());
+	for (std::size_t k = 0; k < (target.types[0] == target.types[1] ? 1u : 2u); ++k) {
+		for (std::size_t r = 0; r < rows; ++r) {
+			const formats::move::TypeRow &row = data.types.rows[r];
+			if (row.attacker == type && row.defender == target.types[k]) {
+				factor = factor * row.factor / 10;
+			}
+		}
+	}
+	return factor;
+}
+
+std::uint16_t hpOf(const BattleScreen &screen, std::size_t side) {
+	return static_cast<std::uint16_t>((screen.drainHp[side] + 255) / 256);
+}
+
+}  // namespace
+
+Result<BattleText> readBattleText(const fs::Tree &tree) {
+	auto fonts = tree.archive("graphic/pl_font.narc");
+	auto fontFile = fonts ? fonts->member(0) : std::unexpected(fonts.error());
+	auto font = fontFile ? formats::readFont(*fontFile) : std::unexpected(fontFile.error());
+	auto box = readMessageArt(tree);
+	auto banks = tree.archive("msgdata/pl_msg.narc");
+	if (!font || !box || !banks) {
+		return std::unexpected(!font ? font.error() : !box ? box.error() : banks.error());
+	}
+	BattleText out{std::move(*font), std::move(*box), {}, {}, {}, {}, {}};
+	const std::array<std::pair<std::uint16_t, std::vector<formats::Message> *>, 5> wanted{{
+		{kBattleBank, &out.battle}, {kMoveUseMessages, &out.moveUse}, {kSpeciesNames, &out.species},
+		{kMoveNames, &out.moves}, {kTypeNames, &out.types}}};
+	for (const auto &[n, into] : wanted) {
+		auto file = banks->member(n);
+		auto bank = file ? formats::readBank(*file, out.font.glyphs.size()) : std::unexpected(file.error());
+		if (!bank) {
+			return std::unexpected(Error{"message bank " + std::to_string(n) + ": " + bank.error().message});
+		}
+		*into = std::move(*bank);
+	}
+	return out;
+}
+
+std::vector<std::uint16_t> battlerName(const Battler &battler, const BattleText &text) {
+	return battler.species < text.species.size() ? charactersOf(text.species[battler.species]) : std::vector<std::uint16_t>{};
+}
+
+std::optional<bool> isFemale(const Battler &battler, const sim::battle::Data &data) {
+	const std::uint8_t ratio = battler.species < data.species.size() ? data.species[battler.species].genderRatio : 0;
+	if (ratio == 255) {
+		return std::nullopt;
+	}
+	return ratio == 254 || (ratio != 0 && (battler.personality & 0xFF) < ratio);
+}
+
+BattleScreen openBattle(const BattleState &state, const sim::battle::Data &data, const BattleText &text, const Pacing &pacing) {
+	BattleScreen screen;
+	screen.shown = state;
+	for (std::size_t k = 0; k < 4; ++k) {
+		const std::uint16_t move = state.battlers[0].moves[k];
+		if (move != 0 && move < data.moves.size()) {
+			screen.moveTypes[k] = data.moves[move].type;
+			screen.maxPp[k] = data.moves[move].pp;
+		}
+	}
+	screen.female = {isFemale(state.battlers[0], data), isFemale(state.battlers[1], data)};
+	for (std::size_t side = 0; side < 2; ++side) {
+		screen.drainHp[side] = std::uint32_t{state.battlers[side].hp} * 256;
+	}
+	if (state.kind == sim::battle::Kind::Wild) {
+		screen.beats.push_back(line(screen, text, pacing, kBattleBank, kWildAppeared, 1, pacing.hold));
+	}
+	screen.beats.push_back(line(screen, text, pacing, kBattleBank, kGo, 0, pacing.hold));
+	return screen;
+}
+
+std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, const input::Actions &pressed, const Pacing &pacing) {
+	if (screen.done) {
+		return std::nullopt;
+	}
+	if (screen.menu != BattleMenu::None) {
+		const bool any = pressed.any();
+		std::uint8_t &cursor = screen.menu == BattleMenu::Commands ? screen.command : screen.move;
+		if (input::has(pressed, Action::Up) || input::has(pressed, Action::Down)) {
+			cursor ^= 2;
+		}
+		if (input::has(pressed, Action::Left) || input::has(pressed, Action::Right)) {
+			cursor ^= 1;
+		}
+		if (any) {
+			screen.notice = false;
+		}
+		if (input::has(pressed, Action::Confirm)) {
+			if (screen.menu == BattleMenu::Commands) {
+				if (screen.command == 0) {
+					screen.menu = BattleMenu::Moves;
+				} else if (screen.command == 3) {
+					if (screen.shown.kind == sim::battle::Kind::Trainer) {
+						screen.menu = BattleMenu::None;
+						screen.beats.push_back({Beat::Kind::Line, kBattleBank, kNoRunning, 0, 0, pacing.hold * 2});
+						return std::nullopt;
+					}
+					screen.menu = BattleMenu::None;
+					return sim::wild::Choice{.kind = sim::wild::Choice::Kind::Run};
+				} else {
+					screen.notice = true;
+				}
+			} else {
+				const Battler &self = screen.shown.battlers[0];
+				if (self.moves[screen.move] != 0 && self.pp[screen.move] > 0) {
+					screen.menu = BattleMenu::None;
+					return sim::wild::Choice{.kind = sim::wild::Choice::Kind::Move, .slot = screen.move};
+				}
+			}
+		} else if (input::has(pressed, Action::Cancel) && screen.menu == BattleMenu::Moves) {
+			screen.menu = BattleMenu::Commands;
+		}
+		return std::nullopt;
+	}
+	if (screen.beats.empty()) {
+		screen.line.reset();
+		if (screen.shown.over || screen.ending) {
+			screen.done = true;
+		} else {
+			screen.menu = BattleMenu::Commands;
+		}
+		return std::nullopt;
+	}
+	Beat &beat = screen.beats.front();
+	bool finished = false;
+	if (beat.kind == Beat::Kind::Drain) {
+		const std::uint32_t target = std::uint32_t{beat.hp} * 256, max = screen.shown.battlers[beat.side].maxHp;
+		// At least 48 HP: one HP a step; fewer: one bar pixel a step, in 1/256 (battle-view.md, Playing).
+		const std::uint32_t step = max >= 48 ? 256 : std::max<std::uint32_t>(1, max * 256 / 48);
+		std::uint32_t &hp = screen.drainHp[beat.side];
+		if (++screen.beatFrame % std::max<std::uint32_t>(1, pacing.drainStep) == 0) {
+			hp = hp > target ? std::max(target, hp > step ? hp - step : 0) : std::min(target, hp + step);
+		}
+		finished = hp == target;
+		if (finished) {
+			screen.shown.battlers[beat.side].hp = beat.hp;
+		}
+	} else {
+		if (beat.kind == Beat::Kind::Line) {
+			screen.line = beat;
+		}
+		finished = ++screen.beatFrame >= beat.frames;
+	}
+	if (finished) {
+		screen.beats.pop_front();
+		screen.beatFrame = 0;
+	}
+	return std::nullopt;
+}
+
+void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::optional<BattleState> &after,
+			  std::optional<sim::wild::Outcome> outcome, const sim::battle::Data &data, const BattleText &text,
+			  const Pacing &pacing) {
+	std::array<std::uint16_t, 2> hp{screen.shown.battlers[0].hp, screen.shown.battlers[1].hp};
+	for (const sim::battle::Action &action : turn.actions) {
+		const std::uint8_t self = action.battler & 1, other = self ^ 1;
+		const std::uint16_t form = formOf(self, screen.shown);
+		screen.beats.push_back(line(screen, text, pacing, kMoveUseMessages, static_cast<std::uint16_t>(3 * action.move + form),
+									self, pacing.move));
+		if (!action.hit) {
+			screen.beats.push_back(line(screen, text, pacing, kBattleBank, static_cast<std::uint16_t>(kMissed + form), self, pacing.hold));
+			continue;
+		}
+		const formats::move::Move *move = action.move < data.moves.size() ? &data.moves[action.move] : nullptr;
+		const std::uint32_t factor = move != nullptr && move->power > 0 ? effectiveness(move->type, screen.shown.battlers[other], data) : 100;
+		if (action.damage > 0) {
+			hp[other] = static_cast<std::uint16_t>(hp[other] > action.damage ? hp[other] - action.damage : 0);
+			screen.beats.push_back({Beat::Kind::Drain, 0, 0, other, hp[other], 0});
+			screen.beats.push_back({Beat::Kind::Wait, 0, 0, 0, 0, pacing.afterDrain});
+			if (action.critical) {
+				screen.beats.push_back(line(screen, text, pacing, kBattleBank, kCritical, other, pacing.hold));
+			}
+		}
+		if (factor == 0) {
+			screen.beats.push_back(line(screen, text, pacing, kBattleBank,
+										static_cast<std::uint16_t>(kNoEffect + formOf(other, screen.shown)), other, pacing.hold));
+		} else if (factor > 100 && action.damage > 0) {
+			screen.beats.push_back(line(screen, text, pacing, kBattleBank, kSuper, other, pacing.hold));
+		} else if (factor < 100 && action.damage > 0) {
+			screen.beats.push_back(line(screen, text, pacing, kBattleBank, kNotVery, other, pacing.hold));
+		}
+		if (hp[other] == 0) {
+			screen.beats.push_back(line(screen, text, pacing, kBattleBank,
+										static_cast<std::uint16_t>(kFainted + formOf(other, screen.shown)), other, pacing.hold));
+			break;
+		}
+	}
+	if (outcome == sim::wild::Outcome::Ran) {
+		screen.beats.push_back(line(screen, text, pacing, kBattleBank, kGotAway, 0, pacing.hold));
+	}
+	if (after) {
+		// PP and stages as the turn left them; HP is drawn as the beats drain it.
+		const std::array<std::uint16_t, 2> drawn{screen.shown.battlers[0].hp, screen.shown.battlers[1].hp};
+		screen.shown = *after;
+		screen.shown.battlers[0].hp = drawn[0];
+		screen.shown.battlers[1].hp = drawn[1];
+	} else {
+		screen.ending = true;
+	}
+}
+
+namespace {
+
+void putPixel(render::Picture &out, std::int64_t x, std::int64_t y, const std::array<std::uint8_t, 4> &c) {
+	if (x >= 0 && y >= 0 && x < out.extent.width && y < out.extent.height) {
+		std::ranges::copy(c, out.rgba.begin() + static_cast<std::ptrdiff_t>((static_cast<std::size_t>(y) * out.extent.width + static_cast<std::size_t>(x)) * 4));
+	}
+}
+
+// What the picture draws text with: ink and shadow colours over what is there.
+struct Pen {
+	render::Picture &out;
+	const formats::Font &font;
+	std::array<std::uint8_t, 4> ink, shadow;
+
+	// Returns the x after the text.
+	std::int64_t write(std::span<const std::uint16_t> codes, std::int64_t x, std::int64_t y) const {
+		for (const std::uint16_t code : codes) {
+			if (code < 1 || code > font.glyphs.size()) {
+				continue;
+			}
+			const std::size_t g = code - 1u;
+			for (int gy = 0; gy < formats::Font::cell; ++gy) {
+				for (int gx = 0; gx < formats::Font::cell; ++gx) {
+					const std::uint8_t v = font.glyphs[g][static_cast<std::size_t>(gy * formats::Font::cell + gx)];
+					if (v == 1 || v == 2) {
+						put(x + gx, y + gy, v == 1 ? ink : shadow);
+					}
+				}
+			}
+			x += g < font.widths.size() ? font.widths[g] : formats::Font::cell;
+		}
+		return x;
+	}
+	void put(std::int64_t x, std::int64_t y, const std::array<std::uint8_t, 4> &c) const { putPixel(out, x, y, c); }
+	// The cursor: a small arrow pointing right, in ink, its top left at (x, y).
+	void cursor(std::int64_t x, std::int64_t y) const {
+		for (std::int64_t row = 0; row < 7; ++row) {
+			const std::int64_t length = row < 4 ? row + 1 : 7 - row;
+			for (std::int64_t k = 0; k < length; ++k) {
+				put(x + k, y + row, ink);
+			}
+		}
+	}
+};
+
+// A window in the message box's frame and paper, `columns` x `rows` tiles at tile (left, top) of the screen: the
+// field box's frame tiles, two columns at the left and three at the right, its colour 0 filled as the battle's box.
+void panel(render::Picture &out, const MessageArt &art, std::uint32_t left, std::uint32_t top, std::uint32_t columns,
+		   std::uint32_t rows) {
+	const auto paper = rgba(art.windowColors[15]);
+	for (std::uint32_t r = 0; r < rows; ++r) {
+		const std::size_t band = r == 0 ? 0 : r + 1 == rows ? 12 : 6;
+		for (std::uint32_t c = 0; c < columns; ++c) {
+			std::optional<std::size_t> tile;
+			if (c < 2) {
+				tile = band + c;
+			} else if (c + 3 >= columns) {
+				tile = band + 3 + (c + 3 - columns);
+			} else if (band != 6) {
+				tile = band + 2;
+			}
+			for (unsigned y = 0; y < 8; ++y) {
+				for (unsigned x = 0; x < 8; ++x) {
+					const std::uint8_t v = tile ? art.frame.pixel(*tile, x, y) : 0;
+					putPixel(out, 8 * (left + c) + x, 8 * (top + r) + y,
+							!tile ? paper : rgba(art.frameColors[v == 0 ? kMessageFrameFill : v]));
+				}
+			}
+		}
+	}
+}
+
+std::vector<std::uint16_t> numberCodes(std::uint32_t n) {
+	std::vector<std::uint16_t> out;
+	do {
+		out.insert(out.begin(), static_cast<std::uint16_t>(kDigit0 + n % 10));
+		n /= 10;
+	} while (n != 0);
+	return out;
+}
+
+std::vector<std::uint16_t> plainCodes(std::string_view text) {
+	std::vector<std::uint16_t> out;
+	for (const char c : text) {
+		out.push_back(c >= 'A' && c <= 'Z' ? static_cast<std::uint16_t>(kCapitalA + (c - 'A')) : kSpace);
+	}
+	return out;
+}
+
+}  // namespace
+
+render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt &art, const assets::HpBoxArt &boxes,
+									const BattleText &text) {
+	BattleArt drawn{art.background, art.platforms, art.sprites, {}, text.box.frameColors[kMessageFrameFill], {}};
+	for (std::size_t side = 0; side < 2; ++side) {
+		const Battler &b = screen.shown.battlers[side];
+		HpBoxShown shown;
+		shown.name = battlerName(b, text);
+		shown.female = screen.female[side];
+		shown.level = b.level;
+		shown.hp = hpOf(screen, side);
+		shown.maxHp = b.maxHp;
+		drawn.hpBoxes[side] = hpBoxPicture(boxes, text.font, side, shown);
+	}
+	MessageBuffers buffers;
+	const formats::Message *message = nullptr;
+	if (screen.line) {
+		message = messageOf(text, screen.line->bank, screen.line->entry);
+		buffers[0] = battlerName(screen.shown.battlers[screen.line->side], text);
+	} else if (screen.menu != BattleMenu::None) {
+		message = messageOf(text, kBattleBank, kWhatWill);
+		buffers[0] = battlerName(screen.shown.battlers[0], text);
+	}
+	if (message != nullptr) {
+		drawn.message = messagePicture(*message, 0, text.font, text.box, buffers);
+	}
+	render::Picture out = battlePicture(drawn);
+	const Pen pen{out, text.font, rgba(text.box.windowColors[1]), rgba(text.box.windowColors[2])};
+	if (screen.menu == BattleMenu::Commands) {
+		panel(out, text.box, 18, 18, 14, 6);
+		for (std::uint8_t k = 0; k < 4; ++k) {
+			const std::int64_t x = k % 2 == 0 ? 160 : 208, y = k < 2 ? 156 : 172;
+			if (std::size_t{kCommandWords} + k < text.battle.size()) {
+				pen.write(charactersOf(text.battle[std::size_t{kCommandWords} + k]), x, y);
+			}
+			if (k == screen.command) {
+				pen.cursor(x - 8, y + 4);
+			}
+		}
+	} else if (screen.menu == BattleMenu::Moves) {
+		panel(out, text.box, 0, 18, 22, 6);
+		panel(out, text.box, 22, 18, 10, 6);
+		const Battler &self = screen.shown.battlers[0];
+		for (std::uint8_t k = 0; k < 4; ++k) {
+			const std::int64_t x = k % 2 == 0 ? 24 : 96, y = k < 2 ? 156 : 172;
+			if (self.moves[k] != 0 && self.moves[k] < text.moves.size()) {
+				pen.write(charactersOf(text.moves[self.moves[k]]), x, y);
+			}
+			if (k == screen.move) {
+				pen.cursor(x - 8, y + 4);
+			}
+		}
+		const std::uint16_t move = self.moves[screen.move];
+		if (move != 0) {
+			std::int64_t x = kPpWord < text.battle.size() ? pen.write(charactersOf(text.battle[kPpWord]), 192, 156) + 6 : 214;
+			x = pen.write(numberCodes(self.pp[screen.move]), x, 156);
+			if (kHpNumbers < text.battle.size()) {
+				x = pen.write(charactersOf(text.battle[kHpNumbers]), x, 156);  // the '/' between two numbers
+			}
+			pen.write(numberCodes(screen.maxPp[screen.move]), x, 156);
+			if (screen.moveTypes[screen.move] < text.types.size()) {
+				pen.write(charactersOf(text.types[screen.moveTypes[screen.move]]), 192, 172);
+			}
+		}
+	}
+	if (screen.notice) {
+		panel(out, text.box, 0, 18, 32, 6);
+		pen.write(plainCodes("NOT THERE YET"), 16, 156);
+	}
+	return out;
+}
+
+Result<BattlePlay> BattlePlay::create(const rom::Image &image, const fs::Tree &tree) {
+	auto data = sim::battle::readData(image);
+	auto text = data ? readBattleText(tree) : std::unexpected(data.error());
+	auto boxes = text ? assets::readHpBoxArt(image, tree) : std::unexpected(text.error());
+	auto tables = boxes ? assets::readPlatformTables(image) : std::unexpected(boxes.error());
+	if (!tables) {
+		return std::unexpected(Error{"the battle screen: " + tables.error().message});
+	}
+	return BattlePlay(tree, std::move(*data), std::move(*text), std::move(*boxes), *tables);
+}
+
+Result<void> BattlePlay::step(Game &game, const input::Actions &pressed) {
+	if (!screen_) {
+		if (!game.battle()) {
+			return {};
+		}
+		const BattleState &state = *game.battle();
+		BattleScreen opened = openBattle(state, data_, text_, pacing_);
+		auto ground = assets::battleBackground(*tree_, kBackground);
+		if (!ground) {
+			return std::unexpected(Error{"the battle's background: " + ground.error().message});
+		}
+		BattleArt art{std::move(*ground), {}, {}, {}, 0, {}};
+		for (std::uint8_t side = 0; side < 2; ++side) {
+			auto platform = assets::battlePlatform(*tree_, tables_, kPlatformKind, side);
+			auto sprite = platform ? assets::pokemonSprite(*tree_, {state.battlers[side].species, side == 0,
+																	opened.female[side].value_or(false), false})
+								   : std::unexpected(platform.error());
+			if (!sprite) {
+				return std::unexpected(Error{"the battle's art: " + sprite.error().message});
+			}
+			art.platforms[side] = std::move(*platform);
+			art.sprites[side] = std::move(*sprite);
+		}
+		screen_ = std::move(opened);
+		art_ = std::move(art);
+	}
+	if (auto choice = stepBattleScreen(*screen_, pressed, pacing_)) {
+		auto turn = game.choose(*choice);
+		if (!turn) {
+			screen_->menu = BattleMenu::Commands;
+			return std::unexpected(Error{"the battle refused the choice: " + turn.error().message});
+		}
+		playTurn(*screen_, *turn, game.battle(), game.battle() ? std::nullopt : game.wild().last, data_, text_, pacing_);
+	}
+	if (screen_->done) {
+		screen_.reset();
+	}
+	return {};
+}
+
+Result<render::Scene> BattlePlay::scene(render::Renderer &renderer) {
+	if (screen_) {
+		render::Picture picture = battleScreenPicture(*screen_, art_, boxes_, text_);
+		if (!texture_ || picture.rgba != drawn_.rgba) {
+			auto texture = renderer.makeTexture(picture, {render::Filter::Nearest, true});
+			if (!texture) {
+				return std::unexpected(Error{"the battle's picture: " + texture.error().message});
+			}
+			if (texture_) {
+				leaving_.push_back(std::move(texture_));
+			}
+			texture_ = std::make_shared<const render::Texture>(std::move(*texture));
+			drawn_ = std::move(picture);
+		}
+	}
+	if (!texture_) {
+		return std::unexpected(Error{"the battle screen has nothing to draw: no battle is on"});
+	}
+	// The DS screen in clip space, y down.
+	vertices_ = {{{{-1, -1, 0.5f}, {255, 255, 255, 255}, {0, 0}},
+				  {{1, -1, 0.5f}, {255, 255, 255, 255}, {1, 0}},
+				  {{1, 1, 0.5f}, {255, 255, 255, 255}, {1, 1}},
+				  {{-1, 1, 0.5f}, {255, 255, 255, 255}, {0, 1}}}};
+	batches_[0] = {0, 6, {texture_.get(), render::Blend::None}};
+	render::Scene scene;
+	scene.vertices = vertices_;
+	scene.indices = indices_;
+	scene.main.batches = batches_;
+	return scene;
+}
+
+void BattlePlay::pictureEnded() {
+	gone_ = std::exchange(leaving_, {});
+}
+
+void BattlePlay::forget() {
+	texture_.reset();
+	leaving_.clear();
+	gone_.clear();
+}
+
+}  // namespace pt::apps

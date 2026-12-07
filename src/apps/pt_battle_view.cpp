@@ -13,6 +13,8 @@
 //                 name
 //   --box         draws SIDE's HP box (0 the player's, 1 the other side's): its species' name, gender (male unless
 //                 --female-* or --genderless-*), level, HP and, on the player's, the EXP within the level
+//   --screen MENU  draws the battle screen in play instead, with its menu: commands or moves; the Pokémon built as
+//                 wild ones of --level (5 by default) from a fixed seed
 //   --platform SIDE   instead, the platform of SIDE (0 the player's, 1 the other side's) alone, its cell's origin at
 //                     (128, 128) of a 256 x 256 picture, magenta where it is clear; --kind the platform kind, 0-23
 
@@ -27,6 +29,7 @@
 #include <tuple>
 #include <utility>
 
+#include "apps/battle_screen.h"
 #include "apps/battle_view.h"
 #include "apps/play.h"
 #include "formats/text.h"
@@ -100,6 +103,8 @@ int main(int argc, char **argv) {
 	std::optional<unsigned long> message;
 	std::array<std::optional<apps::HpBoxShown>, 2> boxes;
 	std::array<bool, 2> genderless{};
+	std::string screenMenu;
+	unsigned long level = 5;
 	for (int i = 1; i < argc; ++i) {
 		const std::string_view arg = argv[i];
 		if (arg == "--sprites-only") {
@@ -153,6 +158,10 @@ int main(int argc, char **argv) {
 				shown.expToNext = static_cast<std::uint32_t>(parts[5]);
 			}
 			boxes[parts[0]] = shown;
+		} else if (arg == "--screen") {
+			screenMenu = value;
+		} else if (arg == "--level") {
+			level = number;
 		} else if (arg == "--message") {
 			message = number;
 		} else if (arg == "--time") {
@@ -243,6 +252,28 @@ int main(int argc, char **argv) {
 			boxes[side]->female = genderless[side] ? std::nullopt : std::optional<bool>(choice.female);
 			art.hpBoxes[side] = apps::hpBoxPicture(*boxArt, *font, side, *boxes[side]);
 		}
+	}
+	if (!screenMenu.empty()) {
+		auto data = sim::battle::readData(*image);
+		auto text = data ? apps::readBattleText(tree) : std::unexpected(data.error());
+		auto boxArt = text ? assets::readHpBoxArt(*image, tree) : std::unexpected(text.error());
+		if (!boxArt) {
+			return fail(boxArt.error().message);
+		}
+		sim::Lcg seed{0x12345678};
+		auto mine = sim::battle::wildPokemon(seed, player.species, static_cast<std::uint8_t>(level), *data);
+		auto theirs = mine ? sim::battle::wildPokemon(seed, enemy.species, static_cast<std::uint8_t>(level), *data)
+						   : std::unexpected(mine.error());
+		if (!theirs) {
+			return fail(theirs.error().message);
+		}
+		const apps::Pacing pacing;
+		apps::BattleScreen screen = apps::openBattle(sim::battle::begin(sim::battle::Kind::Wild, *mine, *theirs, 1, true),
+													 *data, *text, pacing);
+		screen.beats.clear();
+		screen.menu = screenMenu == "moves" ? apps::BattleMenu::Moves : apps::BattleMenu::Commands;
+		const render::Picture shown = apps::battleScreenPicture(screen, art, *boxArt, *text);
+		return write(shown.extent.width, shown.extent.height, shown.rgba, false) ? 0 : fail("cannot write " + picture);
 	}
 	const render::Picture drawn = apps::battlePicture(art);
 	return write(drawn.extent.width, drawn.extent.height, drawn.rgba, false) ? 0 : fail("cannot write " + picture);
