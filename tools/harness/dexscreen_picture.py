@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""Checks the engine's picture of the Pokédex's list page (docs/design/pokedex-screen.md) against the game's. From a
+save state, the Pokédex is given (block 0 + 0x1328 + 0x31A); X and A open it, Down is pressed DOWNS times, and the upper
+screen taken 30 frames after. Every pixel of the engine's picture (dex_screen_view with the state's seen and caught
+species and --cursor DOWNS) must equal the game's at 5 bits a colour, but for the boxes SKIP=X0,Y0,X1,Y1 (repeatable).
+The Pokémon's picture, which the game draws in 3D, is one such box. DIFF.ppm, if given, shows the game's screen with
+differing pixels in magenta. SEEN=A,B,... and CAUGHT=A,B,... mark more species before. With --lists, prints the
+caught and seen species for dex_screen_view and stops.
+
+Prints the count and exits 1 if any differs. About 20 s, without the JIT.
+usage: run.sh tools/harness/dexscreen_picture.py ROM STATE.dst (--lists | PICTURE.ppm DOWNS [DIFF.ppm] [SKIP=...])
+       [SEEN=...] [CAUGHT=...]
+"""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from nds import Nds  # noqa: E402
+from menu_yesno import read_ppm  # noqa: E402
+
+DEX = 0x0227F4D8  # the Pokédex's section in block 0
+CAUGHT, SEEN, GIVEN = 0x04, 0x44, 0x31A
+
+
+def species(record: bytes, at: int) -> list[int]:
+    return [s for s in range(1, 494) if record[at + (s - 1) // 8] >> (s - 1) % 8 & 1]
+
+
+def main() -> int:
+    rom, state = sys.argv[1], sys.argv[2]
+    nds = Nds(rom, jit=False)
+    nds.load(state)
+    nds.run(2)
+    for arg in sys.argv[3:]:
+        for key, offsets in (("SEEN=", (SEEN,)), ("CAUGHT=", (SEEN, CAUGHT))):
+            if arg.startswith(key):
+                for s in map(int, arg[len(key):].split(",")):
+                    for at in offsets:
+                        a = DEX + at + (s - 1) // 8
+                        nds.write(a, bytes([nds.u8(a) | 1 << (s - 1) % 8]))
+    options = [a for a in sys.argv[3:] if not a.startswith(("SEEN=", "CAUGHT="))]
+    if options[0] == "--lists":
+        record = nds.read(DEX, 0x100)
+        caught = species(record, CAUGHT)
+        seen = [s for s in species(record, SEEN) if s not in caught]
+        print("--caught", ",".join(map(str, caught)) or "0", "--seen", ",".join(map(str, seen)) or "0")
+        nds.close()
+        return 0
+    w, h, rgb = read_ppm(options[0])
+    downs = int(options[1])
+    diff = next((a for a in options[2:] if not a.startswith("SKIP=")), None)
+    skips = [tuple(int(v) for v in a[5:].split(",")) for a in options[2:] if a.startswith("SKIP=")]
+    nds.write(DEX + GIVEN, b"\x01")
+    nds.press("x", frames=4, release=40)
+    nds.press("a", frames=4, release=200)
+    for _ in range(downs):
+        nds.press("down", frames=4, release=40)
+    nds.run(30, render=1)
+    top = bytearray(nds.screens()[:256 * 192 * 3])
+    shown = differ = 0
+    for y in range(h):
+        for x in range(w):
+            if any(x0 <= x < x1 and y0 <= y < y1 for x0, y0, x1, y1 in skips):
+                continue
+            ours, o = rgb[3 * (y * w + x):3 * (y * w + x) + 3], 3 * (y * 256 + x)
+            shown += 1
+            if any(a >> 3 != b >> 3 for a, b in zip(ours, top[o:o + 3])):
+                differ += 1
+                top[o:o + 3] = b"\xff\x00\xff"
+    print(f"pokedex list page: {differ} of {shown} pixels differ")
+    if diff:
+        Path(diff).write_bytes(b"P6\n256 192\n255\n" + bytes(top))
+    nds.close()
+    return 1 if differ or not shown else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
