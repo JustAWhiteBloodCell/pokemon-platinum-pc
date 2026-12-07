@@ -27,7 +27,7 @@ using rom::Result;
 // Our own numbering, not the game's.
 enum class Facing : std::uint8_t { Up = 0, Down = 1, Left = 2, Right = 3 };  // up is -z, left is -x
 // Hop: the jump between the bank and the water, which moves a tile as a walk does (field-movement.md, Surfing).
-enum class Motion : std::uint8_t { Stand = 0, Turn = 1, Walk = 2, Run = 3, Bump = 4, Hop = 5 };
+enum class Motion : std::uint8_t { Stand = 0, Turn = 1, Walk = 2, Run = 3, Bump = 4, Hop = 5, Push = 6 };
 // How the player goes: the game's player state word, 2 while surfing (field-movement.md, Surfing). 1, the bike, is
 // not built.
 enum class Ride : std::uint8_t { Walk = 0, Surf = 2 };
@@ -74,6 +74,15 @@ struct Climb {
 // past the wall.
 inline constexpr std::uint16_t climbFirst = 16, climbSecond = 10, climbStep = 8, climbLast = 16;
 
+// A boulder the player pushes with Strength (field-movement.md, Strength): the person by event index, and frames since
+// the push began. It is on the next tile `boulderFrames` frames in.
+struct Push {
+	std::uint16_t person = 0, elapsed = 0;
+	bool operator==(const Push &) const = default;
+};
+inline constexpr std::uint16_t boulderLook = 84, boulderFrames = 31;
+inline constexpr std::uint16_t strengthFlag = 0x962;
+
 struct FieldState {
 	std::uint16_t zone = 0;
 	std::int32_t x = 0, z = 0;  // tile on the zone's grid, from its top-left corner
@@ -91,6 +100,9 @@ struct FieldState {
 	std::optional<Climb> climb{};  // while 191 climbs a wall: the pad and the rules leave the player alone
 	// The zone's weather: its header's, set on entering it; 195 and 196 clear it (game-scripts.md, Commands 195 and 196).
 	std::uint16_t weather = 0;
+	std::optional<Push> push{};
+	// The step entered another zone by walking: `FieldWorld::place` then clears Strength's flag.
+	bool arrived = false;
 	std::vector<Person> people{};  // the zone's, rebuilt when the zone changes
 	// The person the player is talking to (their event index), from the talk's start until no script runs.
 	std::optional<std::uint16_t> talking{};
@@ -222,7 +234,8 @@ public:
 	// warp the zone has; places the people 100 asked for from the zone's templates, with what 390, 392 and 393 changed; puts
 	// the people and the player 391 asked for on their tiles, on the ground nearest the height given, standing and
 	// facing as asked (failing for a 391 id no one present has); makes 191's climb a tile at a time, 192's surf, 193's
-	// carry and 195's and 196's clearing of the weather; and last makes 190's warp, entering its zone.
+	// carry and 195's and 196's clearing of the weather; clears Strength's flag after a step into another zone; and
+	// last makes 190's warp, entering its zone, which clears it too.
 	Result<void> place(FieldState &state, script::ScriptState &scripts);
 
 	// The functions rules call, by these names.

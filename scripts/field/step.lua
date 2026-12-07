@@ -5,11 +5,12 @@
 -- The world answers through host functions (src/sim/field.cpp): permission(zone, x, z), height(zone, x, z, y),
 -- zone_at(zone, x, z), warp_at(zone, x, z), warp_zone/warp_arrival/warp_x/warp_z(zone, warp), is_water(behaviour).
 
-local STAND, TURN, WALK, RUN, BUMP, HOP = 0, 1, 2, 3, 4, 5
+local STAND, TURN, WALK, RUN, BUMP, HOP, PUSH = 0, 1, 2, 3, 4, 5, 6
 local ON_FOOT, SURFING = 0, 2
 local UP, DOWN, LEFT, RIGHT = 0, 1, 2, 3
 local NONE, NO_HEIGHT = -1, -2147483648
 local ELSEWHERE = 0xFFF
+local NOBODY, BOULDER = 0, 2  -- the input's beside0-beside3: who stands on the tile beside, by direction
 local BLOCKED = 0x8000  -- bit 15 of the permission word (maps.md: a guess)
 -- Tiles whose warp is taken by walking off them in one direction, not by stepping on: the exit mat (down) and the two
 -- kinds of stairs (field-movement.md, Warps: confirmed for the mat, likely for the stairs).
@@ -167,6 +168,18 @@ function step(state, input)
 		return
 	end
 	local tx, tz = state.x + DX[dir], state.z + DZ[dir]
+	-- Who stands there (field-movement.md, Strength): a person blocks; a boulder moves on with Strength when the tile
+	-- past it is open.
+	local who = input["beside" .. dir]
+	local open = not blocked(state.zone, tx + DX[dir], tz + DZ[dir])
+	if who == BOULDER and input.strength == 1 and state.ride ~= SURFING and open then
+		begin(state, PUSH, FRAMES.push)
+		return
+	end
+	if who ~= NOBODY then
+		begin(state, BUMP, FRAMES.bump)
+		return
+	end
 	if state.ride == SURFING then
 		-- Surfing ignores the running shoes; a step onto land is the hop back to the bank.
 		if blocked(state.zone, tx, tz) then

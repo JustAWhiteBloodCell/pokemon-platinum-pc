@@ -86,6 +86,33 @@ not offered from a bridge over water; the engine has no bridges (O94).
 In the engine, `FieldWorld::talk` makes this check after looking for a person, with the badges and whether a member
 knows Surf given as `sim::Party`; `sim::isWater` holds the water behaviours, for the rules too.
 
+## Strength
+
+`confirmed` by `tools/harness/field_strength.py` (zone 245, a boulder on (41, 34) with the player above it facing down;
+Strength turned on by the boulder's own script 10002, whose 463 sets flag 0x962; the explainer named the routines):
+
+- Without flag 0x962, walking into the boulder moves neither the boulder nor the player: a boulder is a person, and a
+  person blocks.
+- With it, held down: the boulder's tile changes every 50 frames, the player's 18 frames after each. The boulder's
+  drawn position slides 1/16 tile every 2 frames over the 32 frames before its tile changes, and the player stands
+  still meanwhile, then walks into the tile it left (a walk's 16 frames). So the push is a motion of 34 frames, as a
+  bump, with the boulder on its new tile 31 frames in.
+
+By the explainer's reading (`likely`, not run): a push needs only that the person ahead has look 84 (not its script
+or movement code) and that the tile past it has no collision, no blocking behaviour, no height step and no person;
+pushes add 1 to game record 0x37; nothing is written about the boulder, so it is back on its template tile when the
+zone is entered again, while a save in the zone keeps it where it was pushed; any zone change, by warp or by walking
+over a border, clears flag 0x962, and battles do not. In the Distortion World (zones 579 and 580) boulders fall into
+holes; the engine has none of that (O96).
+
+In the engine: the rules (`scripts/field/step.lua`) get, for each tile beside the player, whether a person stands
+there (`beside0`-`beside3`: 1 a person, 2 a boulder of look 84 with no one past it) and flag 0x962 (`strength`). A
+person blocks as a bump; a boulder with Strength and an open tile past it (bit 15 clear) starts `Motion::Push`
+(`FRAMES.push`, 34 frames), and the field slides the boulder (`FieldState::push`) onto the next tile `boulderFrames`
+(31) frames in. A step into another zone sets `FieldState::arrived`, on which `FieldWorld::place` clears flag 0x962;
+190's warp clears it too. A pushed boulder is kept in the field state, saved with it, and placed anew from the events
+on entering its zone.
+
 ## Warps
 
 `confirmed` by `field_timing.py` and by `make_states.py`'s run, which walks through these tiles and checks where the

@@ -13,4 +13,6 @@ FRAMES = {
 	-- 192's hop onto the water, from the frame the field begins it: on the water 16 frames after the player's state
 	-- turns 2, which is that frame.
 	mount = 17,
+	-- A push with Strength: the player stays while the boulder slides a tile (field-movement.md, Strength).
+	push = 33,
 }

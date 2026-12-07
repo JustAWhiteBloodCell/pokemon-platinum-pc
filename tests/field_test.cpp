@@ -1050,7 +1050,46 @@ void weather() {
 	PT_CHECK(r.world.enter(r.state).has_value() && r.state.weather == 0);
 }
 
+// Strength (field-movement.md, Strength): a person blocks; a boulder (look 84) moves on a tile with Strength's flag and
+// an open tile past it, 31 frames into the player's 34-frame push; the flag ends on entering another zone.
+void strength() {
+	Run r;
+	r.state = {0, 20, 20, 0, Facing::Right, Motion::Stand, 0, 0, 1};
+	sim::Person boulder;
+	boulder.index = 50, boulder.look = sim::boulderLook, boulder.x = 21, boulder.z = 20;
+	r.state.people.push_back(boulder);
+	PT_CHECK(r.hold(right) == 34 && r.state.x == 20 && r.state.people.back().x == 21);  // a bump: no Strength
+	PT_CHECK(script::setFlag(r.scripts, sim::strengthFlag, true).has_value());
+	const auto even = [&] {  // the next step reads the pad
+		if (r.state.frames % 2 == 0)
+			r.step({});
+	};
+	even();
+	r.step(right);
+	PT_CHECK(r.state.motion == Motion::Push && r.state.push == (sim::Push{50, 0}));
+	PT_CHECK(sim::load(sim::save(r.state)) == r.state);
+	int frames = 1, movedAt = 0;
+	while (r.state.motion != Motion::Stand && frames < 100) {
+		r.step(right);
+		++frames;
+		movedAt = movedAt == 0 && r.state.people.back().x == 22 ? frames - 1 : movedAt;
+	}
+	PT_CHECK(frames == 34 && movedAt == 31 && r.state.x == 20 && !r.state.push);
+	PT_CHECK(r.hold(right) == 16 && r.state.x == 21);  // the player walks after it
+	// Someone past the boulder: no push.
+	sim::Person other;
+	other.index = 51, other.look = 5, other.x = 23, other.z = 20;
+	r.state.people.push_back(other);
+	even();
+	PT_CHECK(r.hold(right) == 34 && r.state.motion == Motion::Stand && r.state.people[r.state.people.size() - 2].x == 22);
+	// Entering another zone ends Strength at the next place().
+	r.state.arrived = true;
+	PT_CHECK(r.world.place(r.state, r.scripts).has_value() && !r.state.arrived);
+	PT_CHECK(!*script::flag(r.scripts, sim::strengthFlag));
+}
+
 int main() {
+	strength();
 	weather();
 	climbing();
 	waterfall();

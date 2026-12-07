@@ -16,13 +16,13 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'F', 'S'};
-constexpr std::uint32_t kVersion = 18;
+constexpr std::uint32_t kVersion = 19;
 // The player's local id: the first record, before the people's (game-scripts.md, 685).
 constexpr std::uint16_t kPlayerId = 255;
 // 776's stand-in: an index past any event file's people (51 at most in the ROM), and the look the game gives it.
 constexpr std::uint16_t kStandInIndex = 0xF1, kStandInLook = 0x2000;
 // The player's part, then a count of people, each kPersonSize bytes, then the checksum.
-constexpr std::size_t kSize = 4 + 4 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 8 + 1 + 6 + 2 + 2 + 1;
+constexpr std::size_t kSize = 4 + 4 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 8 + 1 + 6 + 2 + 5 + 1 + 2 + 1;
 constexpr std::size_t kPersonSize = 2 + 2 + 2 + 2 + 2 + 4 + 4 + 4 + 1 + 1 + 1 + 2 + 2 + 1 + 1 + 1 + 1;
 constexpr std::uint64_t kMostCycle = 31;
 // More people than this in a save is damage: an event file holds at most a few dozen.
@@ -76,7 +76,7 @@ std::array<lua::Field, 11> fieldsOf(const FieldState &s) {
 			 {"z", s.z, INT32_MIN, INT32_MAX},
 			 {"y", s.y, INT32_MIN, INT32_MAX},
 			 {"facing", static_cast<std::int64_t>(s.facing), 0, 3},
-			 {"motion", static_cast<std::int64_t>(s.motion), 0, 5},
+			 {"motion", static_cast<std::int64_t>(s.motion), 0, 6},
 			 {"frame", s.frame, 0, 0xFFFF},
 			 {"length", s.length, 0, 0xFFFF},
 			 {"frames", static_cast<std::int64_t>(s.frames), 0, INT64_MAX},
@@ -222,6 +222,10 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 	put(out, s.climb ? s.climb->next : 0, 2);
 	put(out, s.climb && s.climb->last ? 1 : 0, 1);
 	put(out, s.weather, 2);
+	put(out, s.push ? 1 : 0, 1);
+	put(out, s.push ? s.push->person : 0, 2);
+	put(out, s.push ? s.push->elapsed : 0, 2);
+	put(out, s.arrived ? 1 : 0, 1);
 	put(out, s.talking ? 1 : 0, 1);
 	put(out, s.talking.value_or(0), 2);
 	put(out, s.people.size(), 2);
@@ -295,7 +299,7 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 	s.z = static_cast<std::int32_t>(get(bytes, at, 4));
 	s.y = static_cast<std::int32_t>(get(bytes, at, 4));
 	const auto facing = get(bytes, at, 1), locked = get(bytes, at, 1), motion = get(bytes, at, 1);
-	if (facing > 3 || locked > 1 || motion > 5) {
+	if (facing > 3 || locked > 1 || motion > 6) {
 		return fail("the field state has a facing or motion out of range");
 	}
 	s.facing = static_cast<Facing>(facing);
@@ -324,6 +328,16 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 		s.climb = Climb{static_cast<std::uint16_t>(climbed), static_cast<std::uint16_t>(savedNext), savedLast == 1};
 	}
 	s.weather = static_cast<std::uint16_t>(get(bytes, at, 2));
+	const auto pushing = get(bytes, at, 1), pushed = get(bytes, at, 2), pushElapsed = get(bytes, at, 2),
+			   arrived = get(bytes, at, 1);
+	if (pushing > 1 || arrived > 1 || (pushing == 1 && pushElapsed >= boulderFrames) ||
+		(pushing == 0 && (pushed != 0 || pushElapsed != 0))) {
+		return fail("the field state has a damaged push");
+	}
+	if (pushing == 1) {
+		s.push = Push{static_cast<std::uint16_t>(pushed), static_cast<std::uint16_t>(pushElapsed)};
+	}
+	s.arrived = arrived == 1;
 	const auto talking = get(bytes, at, 1), talked = get(bytes, at, 2);
 	if (talking > 1 || (talking == 0 && talked != 0)) {
 		return fail("the field state has a damaged talk");
@@ -1018,6 +1032,12 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 			c.next = static_cast<std::uint16_t>(c.elapsed + (wall ? climbStep : climbLast));
 		}
 	}
+	// Strength ends on entering another zone (field-movement.md, Strength).
+	if (std::exchange(state.arrived, false)) {
+		if (auto cleared = script::setFlag(scripts, strengthFlag, false); !cleared) {
+			return fail(cleared.error().message);
+		}
+	}
 	// 195 and 196 (game-scripts.md, Commands 195 and 196).
 	if (std::exchange(scripts.clearWeather, false)) {
 		state.weather = 0;
@@ -1053,8 +1073,12 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 		state.frame = state.length = 0;
 		state.talking.reset();
 		state.scripted.clear();
+		state.push.reset();
 		if (auto entered = enter(state, scripts); !entered) {
 			return std::unexpected(entered.error());
+		}
+		if (auto cleared = script::setFlag(scripts, strengthFlag, false); !cleared) {
+			return fail(cleared.error().message);
 		}
 	}
 	return {};
@@ -1384,8 +1408,27 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &given,
 		moved.at(w.index) = w.x | static_cast<std::int64_t>(w.z) << 16;
 	}
 	constexpr std::int64_t tileMost = 0xFFFFFFFF;
+	// Who stands on each tile beside the player (field-movement.md, Strength): 0 no one, 1 a person, who blocks, 2 a
+	// boulder with no one on the tile past it.
+	const auto standing = [&](std::int32_t x, std::int32_t z) {
+		return std::ranges::find_if(state.people,
+									[&](const Person &p) { return !p.hidden && p.grounded && p.x == x && p.z == z; });
+	};
+	std::array<std::int64_t, 4> beside{};
+	for (std::uint8_t f = 0; f < 4; ++f) {
+		const auto [dx, dz] = ahead(static_cast<Facing>(f));
+		const auto who = standing(state.x + dx, state.z + dz);
+		if (who != state.people.end()) {
+			const bool boulder = who->look == boulderLook && standing(state.x + 2 * dx, state.z + 2 * dz) == state.people.end();
+			beside[f] = boulder ? 2 : 1;
+		}
+	}
+	auto strength = script::flag(scripts, strengthFlag);
+	if (!strength) {
+		return fail(strength.error().message);
+	}
 	static_assert(movableWarps == 8, "one input per moved warp below");
-	const std::array<lua::Field, 7 + movableWarps> in{{{"dx", std::clamp<std::int64_t>(input.dx, -1, 1), -1, 1},
+	const std::array<lua::Field, 12 + movableWarps> in{{{"dx", std::clamp<std::int64_t>(input.dx, -1, 1), -1, 1},
 										{"dz", std::clamp<std::int64_t>(input.dz, -1, 1), -1, 1},
 										{"run", input.run ? 1 : 0, 0, 1},
 										{"warp0", sent[0], -1, 0xFFFF},
@@ -1399,7 +1442,12 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &given,
 										{"moved4", moved[4], -1, tileMost},
 										{"moved5", moved[5], -1, tileMost},
 										{"moved6", moved[6], -1, tileMost},
-										{"moved7", moved[7], -1, tileMost}}};
+										{"moved7", moved[7], -1, tileMost},
+										{"strength", *strength ? 1 : 0, 0, 1},
+										{"beside0", beside[0], 0, 2},
+										{"beside1", beside[1], 0, 2},
+										{"beside2", beside[2], 0, 2},
+										{"beside3", beside[3], 0, 2}}};
 	if (auto r = rules_.step(fields, in); !r) {
 		return fail(r.error().message);
 	}
@@ -1409,11 +1457,48 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &given,
 	next.talking = state.talking;
 	next.climb = state.climb;
 	next.weather = state.weather;
+	next.push = state.push;
+	next.arrived = state.arrived;
 	next.scripted = state.scripted;
 	next.templates = state.templates;
 	next.warps = state.warps;
 	next.movedWarps = state.movedWarps;
+	// The boulder being pushed slides on; one the rules just began pushing starts.
+	const auto boulder = [&](std::uint16_t index) {
+		return std::ranges::find_if(next.people, [&](const Person &p) { return p.index == index; });
+	};
+	if (next.push) {
+		const auto b = boulder(next.push->person);
+		if (b == next.people.end()) {
+			next.push.reset();
+		} else if (++next.push->elapsed < boulderFrames) {
+			b->frame = next.push->elapsed;
+		} else {
+			const auto [dx, dz] = ahead(b->facing);
+			b->x += dx;
+			b->z += dz;
+			b->motion = Motion::Stand;
+			b->frame = b->length = 0;
+			next.push.reset();
+		}
+	}
+	if (next.motion == Motion::Push && state.motion != Motion::Push) {
+		const auto [dx, dz] = ahead(next.facing);
+		const auto b = std::ranges::find_if(next.people, [&](const Person &p) {
+			return !p.hidden && p.grounded && p.x == next.x + dx && p.z == next.z + dz;
+		});
+		if (b == next.people.end()) {
+			return fail("the rules push a boulder where there is none");
+		}
+		b->facing = next.facing;
+		b->motion = Motion::Walk;
+		b->frame = 0;
+		b->length = boulderFrames;
+		next.push = Push{b->index, 0};
+	}
 	if (next.zone != state.zone) {
+		next.arrived = true;
+		next.push.reset();
 		next.talking.reset();
 		next.scripted.clear();  // the zone's people are placed anew; a list left running is dropped (O40)
 		if (auto entered = world_->enter(next, scripts); !entered) {
