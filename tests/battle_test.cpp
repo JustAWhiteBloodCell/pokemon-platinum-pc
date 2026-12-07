@@ -222,6 +222,7 @@ void switchOut() {
 		BattleState with = s;
 		with.reserves = 1;
 		with.reserve[0].ability = 66;
+		with.reserve[0].hp = 10;
 		Lcg r{s.rng.state};
 		r.next();
 		for (int m = 0; m < 4 && r.next() % 10 == 0; ++m) {
@@ -251,7 +252,9 @@ void switchOut() {
 	base.battlers[1].moves = {60, 0, 0, 0};
 	base.battlers[1].pp = {30, 0, 0, 0};
 	base.reserves = 1;
-	base.reserve[0] = {.ability = 1, .types = {7, 7}, .moves = {10, 0, 0, 0}};
+	base.reserve[0].ability = 1;
+	base.reserve[0].types = {7, 7};
+	base.reserve[0].moves = {10, 0, 0, 0};
 	base.lastMove = 10;
 	std::size_t switched = 0, stayed = 0;
 	for (std::uint32_t seed = 0; seed < 32; ++seed) {
@@ -273,6 +276,25 @@ void switchOut() {
 		}
 	}
 	PT_CHECK(switched > 0 && stayed > 0);
+	// step plays the switch: the reserve comes in, the one out takes its place, and the player's move follows.
+	for (std::uint32_t seed = 0; seed < 8; ++seed) {
+		BattleState t = base;
+		t.rng = Lcg{seed * 0x9E3779B9u};
+		t.reserve[0].species = 7;
+		t.reserve[0].hp = t.reserve[0].maxHp = 30;
+		t.reserve[0].speed = 3;
+		t.reserve[0].defence = t.reserve[0].spDefence = 10;
+		t.reserveMember[0] = 1;
+		t.battlers[0].speed = 5;
+		const Battler out = t.battlers[1];
+		Lcg r = t.rng;
+		if (r.next() % 2 != 0)
+			continue;
+		auto turn = step(t, {.playerSlot = 0}, h);
+		PT_CHECK(turn && turn->enemySwitched == 1 && t.battlers[1].species == 7 && t.enemyMember == 1);
+		PT_CHECK(t.reserves == 1 && t.reserve[0].species == out.species && t.reserveMember[0] == 0 && t.lastMove != 0);
+		PT_CHECK(turn && turn->actions.size() == 1 && turn->actions[0].battler == 0);
+	}
 	// No draw: with no last move, or test g with stages raised by 4.
 	for (const auto change : {+[](BattleState &x) { x.lastMove = 0; },
 	                          +[](BattleState &x) { x.battlers[1].stages[Attack] = 8, x.battlers[1].stages[Speed] = 8; }}) {
@@ -807,13 +829,11 @@ void gamesTurns() {
 		}
 		if (r.action == "enemy" && r.member && reserves.empty())
 			reserves.push_back(*r.member);
-		auto setReserves = [&] {
-			s.reserves = static_cast<std::uint8_t>(reserves.size());
-			s.reserve.fill({});
-			for (std::size_t i = 0; i < reserves.size(); ++i)
-				s.reserve[i] = reserveOf(reserves[i]);
-		};
-		setReserves();
+		s.reserves = static_cast<std::uint8_t>(reserves.size());
+		for (std::size_t i = 0; i < reserves.size(); ++i) {
+			s.reserve[i] = reserves[i];
+			s.reserveMember[i] = static_cast<std::uint8_t>(i + 1);
+		}
 		for (std::size_t k = 0; k < r.turns.size(); ++k) {
 			const auto &want = r.turns[k];
 			std::optional<Battler> switchTo;
@@ -824,27 +844,15 @@ void gamesTurns() {
 			faints += t && s.over && !s.ran;
 			if (t && r.action == "enemy" && r.member && !enemySent && s.over && s.battlers[1].hp == 0 && s.battlers[0].hp > 0) {
 				enemySent = true;
-				auto pick = nextMember(reserves, s.battlers[1], s.battlers[0], *d);
-				PT_CHECK(pick.has_value());
-				const std::size_t chosen = pick.value_or(0);
-				PT_CHECK(sendIn(s, reserves[chosen], 1).has_value());
-				reserves.erase(reserves.begin() + static_cast<std::ptrdiff_t>(chosen));
-				setReserves();
+				PT_CHECK(sendInNext(s, *d).has_value());
 				++sentIn;
 			}
+			switchedOut += t && t->enemySwitched.has_value();
 			if (t && r.action == "faint" && r.member && s.over && s.battlers[0].hp == 0 && s.battlers[1].hp > 0) {
 				PT_CHECK(sendIn(s, *r.member).has_value());
 				++sentIn;
 			}
 			++played;
-			// The trainer switching out is not played: the engine refuses on the turn the game's enemy changes with
-			// no faint.
-			if (!t && t.error().message.find("switches its Pokémon out") != std::string::npos &&
-			    want.battlers[1].species != r.start.battlers[1].species && want.battlers[1].hp > 0) {
-				++same;
-				++switchedOut;
-				break;
-			}
 			if (!t) {
 				++refused;
 				std::printf("battle_test: %s turn %zu refused: %s\n", r.name.c_str(), k + 1, t.error().message.c_str());
@@ -873,7 +881,7 @@ void gamesTurns() {
 	PT_CHECK(played > 0 && same == played);
 	std::printf("battle_test: the game's turns: %zu played, %zu the same, %zu refused; among them %zu critical hits, %zu "
 	            "misses, %zu faints, %zu forced against the AI's choice, %zu runs, %zu escapes, %zu switches, %zu sent in "
-	            "after a faint, %zu trainer switches out refused where the game made them\n",
+	            "after a faint, %zu trainer switches out\n",
 	            played, same, refused, criticals, misses, faints, forcedAway, runs, escapes, switches, sentIn, switchedOut);
 }
 

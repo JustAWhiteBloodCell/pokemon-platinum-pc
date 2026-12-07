@@ -109,12 +109,12 @@ CASES.update({f"trainer-pick-{kind}{k}": Case(TRAINER, (0x7A000000 + 0x1F3B5D7 *
 CASES.update({f"trainer-lead-peck{k}": Case(TRAINER, (0x3C000000 + 0x2D4F1A3 * k) & 0xFFFFFFFF, None, 6,
                                              {(1, 0x0C): u16(64), (1, LEVEL): bytes([2]), **{(0, f): u16(200) for f in (HP, MAX_HP)}},
                                              switch="enemy", reserves=((16, (64, 33)),)) for k in range(3)})
-# Test h: one reserve, a Gastly with Ember, immune to the player's Tackle and super effective against the Turtwig: a
-# draw % 2 from the second turn on, where 0 switches. Seeds where the game kept its lead in.
-IMMUNE = [0, 1, 2, 3, 4, 5, 6, 7]
-CASES.update({f"trainer-immune{k}": Case(TRAINER, (0x6A000000 + 0x3B9ACA07 * k) & 0xFFFFFFFF, None, 3,
+# Test h: one reserve with Peck, super effective against the Turtwig: a Gastly, immune to the player's Tackle (a draw
+# % 2 from the second turn on), or a Geodude, which resists it (% 3). On 0 the trainer switches out.
+CASES.update({f"trainer-{name}{k}": Case(TRAINER, (0x6A000000 + 0x3B9ACA07 * k) & 0xFFFFFFFF, None, 5,
                                          {(1, LEVEL): bytes([2]), **{(0, f): u16(200) for f in (HP, MAX_HP)}},
-                                         switch="enemy", reserves=((92, (52,)),)) for k in IMMUNE})
+                                         switch="enemy", reserves=((species, (64,)),))
+              for name, species in (("immune", 92), ("resist", 74)) for k in range(6)})
 # The trainer's party in RAM (two copies; the count is the word before each), in battle-jit.dst.
 TRAINER_PARTIES = (0x022A94D4, 0x022C9FF8)
 ENTRY = 236
@@ -199,7 +199,9 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	# The flags word, read just after the choice stores it (battle_ai.py).
 	n.hook("exec", FLAGS_STORED, lambda a, s: flags.append(n.u32(n.u32(AI_FLAGS_AT[0]) + AI_FLAGS_AT[1]))
 	       if not flags else None)
-	pp = lambda i: n.read(BATTLERS + BATTLER_SIZE * i + 0x2C, 4)
+	# A battler's PP, or None while the trainer's battler is not the one the turn began with (a switch out).
+	species = [0]
+	pp = lambda i: n.read(BATTLERS + BATTLER_SIZE * i + 0x2C, 4) if i == 0 or n.u16(BATTLERS + BATTLER_SIZE) == species[0] else None
 	hp = lambda i: n.u16(BATTLERS + BATTLER_SIZE * i + HP)
 	ended = None
 	switched = False
@@ -221,6 +223,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 			touches(NEXT_BUTTON, SECOND_MEMBER, SHIFT_BUTTON)
 			switched, ended = True, None
 			continue
+		species[0] = n.u16(BATTLERS + BATTLER_SIZE)
 		before = (pp(0), pp(1))
 		for k in range(60):
 			if case.forced is not None:
@@ -232,7 +235,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 				n.hold(*(("a",) if k < 6 and not waits else ()))
 			n.run(1)
 			now = (pp(0), pp(1))
-			if state["first"] is None and now != before:
+			if state["first"] is None and (now[0] != before[0] or (now[1] is not None and now[1] != before[1])):
 				state["first"] = 0 if now[0] != before[0] else 1
 			if case.switch == "enemy" and not switched:
 				if hp(1) == 0:

@@ -49,15 +49,6 @@ struct Battler {
 
 enum class Kind : std::uint8_t { Wild = 0, Trainer = 1 };
 
-// What the trainer's switch-out test reads of a member that could come in.
-struct Reserve {
-	std::uint8_t ability = 0;
-	std::array<std::uint8_t, 2> types{};
-	std::array<std::uint16_t, 4> moves{};
-	std::uint16_t item = 0;
-	bool operator==(const Reserve &) const = default;
-};
-[[nodiscard]] inline Reserve reserveOf(const Battler &b) { return {b.ability, b.types, b.moves, b.item}; }
 
 struct BattleState {
 	Kind kind = Kind::Wild;
@@ -72,7 +63,9 @@ struct BattleState {
 	// The enemy trainer's members that could come in, the one out not counted, in party order: the switch-out test
 	// reads them (battle.md, The trainer's switch-out test).
 	std::uint8_t reserves = 0;
-	std::array<Reserve, 5> reserve{};
+	std::array<Battler, 5> reserve{};
+	std::array<std::uint8_t, 5> reserveMember{};  // each one's place in the trainer's party
+	std::uint8_t enemyMember = 0;                 // the place of the one out
 	// The player's last move used on the enemy, hit or missed, 0 after a new enemy comes in; unknown after the
 	// player's switch, where what the game keeps is not measured.
 	std::uint16_t lastMove = 0;
@@ -117,6 +110,7 @@ struct Turn {
 	};
 	std::vector<MemberGain> gains{};
 	std::uint32_t moneyLost = 0;  // set by sim::wild when the player loses (battle.md, Losing)
+	std::optional<std::uint8_t> enemySwitched{};  // the trainer's member it switched to, by party place
 	std::uint32_t prize = 0;      // set by sim::wild when the player beats a trainer (battle.md, Prize money)  // every member's that took part, the fighter's among them
 };
 
@@ -179,6 +173,9 @@ inline constexpr std::uint32_t classGendersAddress = 0x020F0714;
 // After side `side`'s Pokémon fainted with the other standing: `newcomer` in, and its ability pass's two draws
 // (battle.md, Switching, Fainting), so the battle goes on. Side 1 only in a trainer battle.
 [[nodiscard]] Result<void> sendIn(BattleState &state, const Battler &newcomer, std::uint8_t side = 0);
+// After the trainer's Pokémon fainted: the reserve battle::nextMember picks comes in (sendIn, side 1) and leaves the
+// reserves. Returns its party place.
+[[nodiscard]] Result<std::uint8_t> sendInNext(BattleState &state, const Data &data);
 
 // One turn: the enemy's choice, the turn's opening draws, both moves in order, the closing draws. A run escapes or
 // fails as battle.md, Running, says; a failed run gives the enemy its move, as a switch does (Switching). Refused:

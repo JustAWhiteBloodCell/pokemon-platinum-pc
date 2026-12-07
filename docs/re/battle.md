@@ -282,10 +282,11 @@ In a single battle where both sides use a move, the battle generator draws, in t
 2. Four draws (returning to 0x0224C6D5) as the turn starts.
 3. For each move, in turn order: a damaging move draws for a critical hit (when the battle makes that draw, below), the
    random factor and accuracy; a stat-lowering move draws for accuracy only. Then 0x0225B88F draws two pairs (6 to 8
-   frames apart) when the move hit, one pair when it missed.
+   frames apart) when the move hit, one pair when it missed or had no effect (a type with ×0 against the target).
 4. One more pair from 0x0225B88F as the turn ends.
 
-`confirmed` by the engine's replay below: 426 turns. A miss's single pair was found by forcing the accuracy draw to miss
+`confirmed` by the engine's replay below: 467 turns. A move with no effect draws its random factor and accuracy and
+then one pair: the player's Tackle against a Gastly, in the cases with a Gastly below. A miss's single pair was found by forcing the accuracy draw to miss
 the second mover and both movers, in both battles (a scratch script, not kept). What the 0x0224C6D5 and 0x0225B88F
 draws decide is not known; they are drawn and nothing seen depends on them. The 0x0225B88F pairs are passes of the
 switch-in ability routine, one draw per battler whose foe is alive (the explainer's reading, `likely`): exec hooks at
@@ -502,20 +503,29 @@ comes in, then the player's move and 0 after the player used one, Tackle hit or 
    came in). With Squirtle out, or a Charmander and a Rattata in reserve, nothing drew.
 10. Otherwise it stays.
 
-**In the engine.** `battle::chooseEnemy` plays the chain for a trainer before its move choice, with `BattleState`
-holding the reserves (abilities, types, moves, items) and the last move. Tests 2, 3 and 6 cannot apply: Perish Song,
-sleep and Wonder Guard's battles are not played. It refuses what is not measured: a switch out once the chain decides
-one (the game's switch is not played), test c's draws, the opponent's Shadow Tag, Arena Trap, Wonder Guard, Levitate,
-Normalize or Magnet Pull against Steel, a reserve holding an item or with Wonder Guard, Levitate or Normalize, and the
-last move after the player's own switch, when a test would read it. `sim::wild` gives the battle the trainer's
-members that could come in, and after a faint picks the next one with `battle::nextMember` from those left; a pick
-after the player's Pokémon rose a level is refused (which battler the estimate then reads is not measured).
+**The switch out.** When the chain decides a switch, the trainer chooses no move: the AI's move-choice draws
+(0x0221FC97) do not come. The turn is the player's own switch the other way round (`confirmed`, the recorded cases
+below, and logs of the draws in `.harness/work/sw1.py`): the turn's four opening draws, the newcomer's ability pass
+(one pair from 0x0225B88F), the player's move against the newcomer, the closing pair. The explainer reads the order
+and the steps (the switch goes before any move, its action state 15 draws nothing, the speeds are sorted
+again before each action with a draw only at equal speeds; `likely`). The newcomer's stages start at neutral; the
+one that went out keeps its HP and PP. The last move used on the trainer's Pokémon goes back to 0 with the newcomer.
+
+**In the engine.** `battle::step` plays the chain for a trainer before its move choice, and a switch out it decides,
+with `BattleState` holding the reserves (battlers with their HP and PP, and their places in the trainer's party) and
+the last move; `battle::chooseEnemy` alone refuses a switch. Tests 2, 3 and 6 cannot apply: Perish Song, sleep and
+Wonder Guard's battles are not played. It refuses what is not measured: test c's draws, a switch at equal speeds or
+with a forced enemy move, the opponent's Shadow Tag, Arena Trap, Wonder Guard, Levitate, Normalize or Magnet Pull
+against Steel, a reserve holding an item or with Wonder Guard, Levitate or Normalize, and the last move after the
+player's own switch, when a test would read it. After a faint, `battle::sendInNext` picks the next one with
+`battle::nextMember` from the reserves; `sim::wild` refuses a pick after the player's Pokémon rose a level (which
+battler the estimate then reads is not measured).
 
 **Recorded cases.** `tools/harness/battle_turns.py` counts the chain's draws with the choice they come before. Three
-cases have a lead with Peck and one reserve (trainer-lead-peck0 to 2), and eight a lead with Scratch and Leer and one
-reserve, a Gastly with Ember (trainer-immune0 to 7): from the second turn, test h draws. In two the game kept its
-lead in, and they match turn by turn; in six it switched to the Gastly, and the engine refuses on the very turn of the
-switch, having drawn the same until then.
+cases have a lead with Peck and one reserve (trainer-lead-peck0 to 2), and twelve a lead with Scratch and Leer and one
+reserve with Peck: a Gastly, which the player's Tackle cannot touch (trainer-immune0 to 5, test h's % 2), or a Geodude,
+which resists it (trainer-resist0 to 5, % 3). In all twelve the game switched out at some turn, and the turns after
+the switch were recorded too: they match turn by turn.
 
 ## Prize money
 
@@ -571,7 +581,7 @@ choice after the AI has drawn, turn order, damage with stages and critical hits,
 Anything not measured is refused with an error that names it: other move effects, a speed tie, a speed stage, an
 accuracy stage whose ratio is not measured, lowering a stage at 0, a trainer flag not in the table, a fleeing trainer.
 
-**Test.** `tools/harness/battle_turns.py compare ROM` plays 90 cases in the game (interpreter, the battle generator
+**Test.** `tools/harness/battle_turns.py compare ROM` plays 94 cases in the game (interpreter, the battle generator
 pinned, the player using slot 0 every turn, the enemy forced in 4 of them): wild and trainer, as the battles come, with
 the trainer's four moves, with the player at level 30 and attack 60, and with both sides at 200 HP for long battles;
 12 wild cases where the player touches Run every turn: speed 50 or 30 against 100, 150 against 100, and Run Away;
@@ -579,14 +589,14 @@ and, from `two-wild-interp.dst` (a party of two, made by `battle_turns.py state 
 first turn and 10 that send the second member in after a faint (Switching, Fainting); and 6 trainer cases where the
 trainer has a copy of its Pokémon as a second (written into both copies of its party in RAM, 0x022A94D4 and
 0x022C9FF8, the count in the word before each), its first at level 2 and 1 HP (Fainting); 6 more like those with
-three reserves (The trainer's next Pokémon); and 11 with one reserve and a first that tests a switch out (The
+three reserves (The trainer's next Pokémon); and 15 with one reserve and a first that tests a switch out (The
 trainer's switch-out test).
 It records the battlers and the generator at the end of every turn; `tests/battle_test.cpp` then plays each case in
 the engine from the same start and seed and compares, turn by turn, both battlers (HP, PP, stages and every other
 field), who moved first or whether the player got away, and the generator (not when a faint ends the battle). Last
-run: **426 of 426 turns the same**, among them 15 critical hits, 25 misses, 63 faints, 5 turns forced against the
-AI's choice, 31 runs of which 12 got away, 6 switches and 25 send-ins after a faint, and 6 trainer switches out that
-the engine refuses on the turn the game made them; none refused otherwise.
+run: **467 of 467 turns the same**, among them 15 critical hits, 26 misses, 64 faints, 5 turns forced against the
+AI's choice, 31 runs of which 12 got away, 6 switches, 26 send-ins after a faint and 11 trainer switches out; none
+refused.
 
 **Trainers.** `sim::wild::beginTrainer` begins a single battle against a trainer's first Pokémon
 ([trainers.md](trainers.md), Building a trainer's Pokémon) with the trainer's AI flags and the critical-hit draw off, as
@@ -614,7 +624,7 @@ same**, the steps, the battle, both battlers at the start and after the first tu
 - The field that says the enemy will switch.
 - How the battle generator is seeded at the start of a battle.
 - Doubles: whether battlers 2 and 3 follow at the same stride.
-- The switch-out test's steps 2, 3, 4 and 6 (not run), and what the turn does when the trainer switches out.
+- The switch-out test's steps 2, 3, 4 and 6 (not run), and a trainer's switch out at equal speeds.
 - The next-Pokémon estimate with weather, screens, the abilities that change it, and held items.
 - The "will you switch?" question when the trainer's next Pokémon comes in: the explainer reads it as coming only in
   the Shift style (bit 6 of the options word clear), and `battle-jit.dst` gave none (`guess`; its options not read).

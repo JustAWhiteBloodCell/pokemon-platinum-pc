@@ -116,31 +116,29 @@ bool superEffective(const Move &move, const Battler &defender, const TypeTable &
 }
 
 // The trainer AI's test whether to switch out, before its move choice (battle.md, The trainer's switch-out test): its
-// tests in the game's order, with their draws. A decision to switch is refused: the switch is not played.
-Result<void> switchTest(BattleState &state, const Data &data) {
+// tests in the game's order, with their draws. The reserve it switches to, if it does.
+Result<std::optional<std::size_t>> switchTest(BattleState &state, const Data &data) {
+	using Decision = std::optional<std::size_t>;
 	if (state.reserves == 0) {
-		return {};
+		return Decision{};
 	}
 	const Battler &self = state.battlers[1], &target = state.battlers[0];
-	const std::span<const Reserve> reserves(state.reserve.data(), state.reserves);
+	const std::span<const Battler> reserves(state.reserve.data(), state.reserves);
 	constexpr std::uint8_t shadowTag = 23, arenaTrap = 71, magnetPull = 42, wonderGuard = 25, levitate = 26,
 	                       normalize = 96, steel = 8;
 	if (target.ability == shadowTag || target.ability == arenaTrap || target.ability == wonderGuard ||
 	    target.ability == levitate || target.ability == normalize ||
 	    (target.ability == magnetPull && (self.types[0] == steel || self.types[1] == steel))) {
-		return fail(std::format("battle: the trainer's switch-out test against ability {} is not measured",
-		                        target.ability));
+		return std::unexpected(Error{std::format(
+			"battle: the trainer's switch-out test against ability {} is not measured", target.ability)});
 	}
-	for (const Reserve &r : reserves) {
+	for (const Battler &r : reserves) {
 		if (r.item != 0 || r.ability == wonderGuard || r.ability == levitate || r.ability == normalize) {
-			return fail("battle: the trainer's switch-out test with a reserve holding an item, or with Wonder Guard, "
-			            "Levitate or Normalize, is not measured");
+			return std::unexpected(Error{"battle: the trainer's switch-out test with a reserve holding an item, or with "
+			                             "Wonder Guard, Levitate or Normalize, is not measured"});
 		}
 	}
 	auto moveAt = [&](std::uint16_t id) { return moveOf(data, id); };
-	const auto switching = [] {
-		return fail("battle: the trainer switches its Pokémon out, which is not played");
-	};
 	// Test c: every damaging move has no effect, and there are two or more.
 	std::size_t useless = 0, touching = 0;
 	std::array<bool, 4> effective{};
@@ -161,7 +159,7 @@ Result<void> switchTest(BattleState &state, const Data &data) {
 		any = any || effective[s];
 	}
 	if (touching == 0 && useless >= 2) {
-		return fail("battle: the trainer's test of moves that cannot touch the opponent is not played");
+		return std::unexpected(Error{"battle: the trainer's test of moves that cannot touch the opponent is not played"});
 	}
 	// The last move used on the battler, for the absorbing-ability test and test h.
 	const Move *last = nullptr;
@@ -172,27 +170,24 @@ Result<void> switchTest(BattleState &state, const Data &data) {
 		}
 		last = (*m)->power != 0 ? *m : nullptr;
 	}
-	const auto known = [&]() -> Result<void> {
-		if (state.lastMoveUnknown) {
-			return fail("battle: the trainer's switch-out test after the player's switch is not measured");
-		}
-		return {};
+	const auto unknown = [] {
+		return std::unexpected(Error{"battle: the trainer's switch-out test after the player's switch is not measured"});
 	};
 	// The absorbing-ability test: with a super-effective move, 1 in 3 goes on.
 	constexpr std::array<std::uint8_t, 3> absorbing{10, 11, 18};  // Volt Absorb, Water Absorb, Flash Fire
-	const bool absorber = std::ranges::any_of(reserves, [&](const Reserve &r) {
+	const bool absorber = std::ranges::any_of(reserves, [&](const Battler &r) {
 		return std::ranges::find(absorbing, r.ability) != absorbing.end();
 	});
 	if ((!any || state.rng.next() % 3 == 0) && absorber) {
-		if (auto k = known(); !k) {
-			return k;
+		if (state.lastMoveUnknown) {
+			return unknown();
 		}
 		constexpr std::array<std::pair<std::uint8_t, std::uint8_t>, 3> absorbs{{{10, 18}, {11, 11}, {13, 10}}};
 		const auto ability = last == nullptr ? absorbs.end() : std::ranges::find(absorbs, last->type, &std::pair<std::uint8_t, std::uint8_t>::first);
 		if (ability != absorbs.end() && self.ability != ability->second) {
-			for (const Reserve &r : reserves) {
-				if (r.ability == ability->second && (state.rng.next() & 1) == 1) {
-					return switching();
+			for (std::size_t r = 0; r < reserves.size(); ++r) {
+				if (reserves[r].ability == ability->second && (state.rng.next() & 1) == 1) {
+					return Decision{r};
 				}
 			}
 		}
@@ -201,7 +196,7 @@ Result<void> switchTest(BattleState &state, const Data &data) {
 	// the battler in 9 times in 10.
 	for (std::size_t s = 0; s < 4; ++s) {
 		if (effective[s] && state.rng.next() % 10 != 0) {
-			return {};
+			return Decision{};
 		}
 	}
 	// Test g: stages raised by 4 or more in all keep it in.
@@ -210,13 +205,13 @@ Result<void> switchTest(BattleState &state, const Data &data) {
 		raised += stage > neutralStage ? stage - neutralStage : 0;
 	}
 	if (raised >= 4) {
-		return {};
+		return Decision{};
 	}
 	// Test h: a reserve that takes the last move with no effect (1 in 2), then one that resists it (1 in 3), and has a
 	// move super effective against the opponent.
 	std::vector<std::array<bool, 4>> hits;
 	bool hitter = false;
-	for (const Reserve &r : reserves) {
+	for (const Battler &r : reserves) {
 		std::array<bool, 4> h{};
 		for (std::size_t k = 0; k < 4; ++k) {
 			if (r.moves[k] == 0) {
@@ -231,11 +226,11 @@ Result<void> switchTest(BattleState &state, const Data &data) {
 		}
 		hits.push_back(h);
 	}
-	if (!hitter || last == nullptr) {
-		return hitter ? known() : Result<void>{};
+	if (hitter && state.lastMoveUnknown) {
+		return unknown();
 	}
-	if (auto k = known(); !k) {
-		return k;
+	if (!hitter || last == nullptr) {
+		return Decision{};
 	}
 	for (const auto &[flag, divisor] : {std::pair<std::uint8_t, std::uint32_t>{noneFlag, 2}, {weakFlag, 3}}) {
 		for (std::size_t r = 0; r < reserves.size(); ++r) {
@@ -244,18 +239,28 @@ Result<void> switchTest(BattleState &state, const Data &data) {
 			}
 			for (const bool h : hits[r]) {
 				if (h && state.rng.next() % divisor == 0) {
-					return switching();
+					return Decision{r};
 				}
 			}
 		}
 	}
-	return {};
+	return Decision{};
 }
 
-// Every flag's rule is what battle_ai.py showed for moves of effects 0, 18 and 19; other effects are refused.
-Result<std::uint8_t> chooseTrainer(BattleState &state, const Data &data) {
-	if (auto tested = switchTest(state, data); !tested) {
+// Every flag's rule is what battle_ai.py showed for moves of effects 0, 18 and 19; other effects are refused. When the
+// switch-out test decides a switch, the reserve goes to `switchTo` and no move is chosen; without `switchTo` it is
+// refused.
+Result<std::uint8_t> chooseTrainer(BattleState &state, const Data &data, std::optional<std::size_t> *switchTo) {
+	auto tested = switchTest(state, data);
+	if (!tested) {
 		return std::unexpected(tested.error());
+	}
+	if (*tested) {
+		if (switchTo == nullptr) {
+			return fail("battle: the trainer switches its Pokémon out, which step plays");
+		}
+		*switchTo = *tested;
+		return 0;
 	}
 	const Battler &self = state.battlers[1], &target = state.battlers[0];
 	for (int i = 0; i < 4; ++i) {
@@ -422,9 +427,10 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 	} else {
 		return fail(std::format("battle: move {} has effect {}, not measured", a.move, m.effect));
 	}
-	// After a move, two pairs from 0x0225B88F when it hit, one when it missed, one draw when it fainted the target
-	// (battle.md, Fainting); what they decide is not known.
-	const int after = target.hp == 0 ? 1 : a.hit ? 4 : 2;
+	// After a move, two pairs from 0x0225B88F when it hit, one when it missed or had no effect, one draw when it
+	// fainted the target (battle.md, Fainting); what they decide is not known.
+	const bool none = (effectFlags(m.type, target.types, data.types) & noneFlag) != 0;
+	const int after = target.hp == 0 ? 1 : a.hit && !none ? 4 : 2;
 	for (int i = 0; i < after; ++i) {
 		state.rng.next();
 	}
@@ -436,7 +442,7 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'S'};
-constexpr std::uint32_t kVersion = 9;
+constexpr std::uint32_t kVersion = 10;
 
 void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes) {
 	for (int i = 0; i < bytes; ++i) {
@@ -461,7 +467,7 @@ std::uint32_t checksum(std::span<const std::uint8_t> bytes) {
 	return h;
 }
 
-constexpr std::size_t kSize = 4 + 4 + 1 + 2 * battlerBytes + 4 + 4 + 1 + 4 + 1 + 1 + 1 + 1 + 5 * 13 + 2 + 1 + 4;
+constexpr std::size_t kSize = 4 + 4 + 1 + 2 * battlerBytes + 4 + 4 + 1 + 4 + 1 + 1 + 1 + 1 + 5 * (battlerBytes + 1) + 1 + 2 + 1 + 4;
 
 }  // namespace
 
@@ -923,6 +929,54 @@ Result<Turn> switched(BattleState &state, const Battler &newcomer, std::uint8_t 
 	return turn;
 }
 
+// The player's move after the reserve `index` comes in, as the player's own switch the other way round (battle.md,
+// The trainer's switch out): the turn's opening draws, the newcomer's ability pass, the player's move, the closing pair.
+Result<Turn> enemySwitched(BattleState &state, std::size_t index, std::uint8_t playerSlot, const Data &data, Turn turn) {
+	BattleState next = state;
+	const Battler newcomer = next.reserve[index];
+	if (next.battlers[0].speed == next.battlers[1].speed || next.battlers[0].speed == newcomer.speed) {
+		return fail("battle: the trainer's switch out at equal speeds is not measured");
+	}
+	for (int i = 0; i < 4; ++i) {
+		next.rng.next();  // the turn's opening draws (0x0224C6D5)
+	}
+	const std::uint8_t member = next.reserveMember[index];
+	// The one going out keeps its HP and PP and takes its place again among the reserves, in party order.
+	next.reserve[index] = next.battlers[1];
+	next.reserve[index].stages.fill(neutralStage);
+	next.reserveMember[index] = next.enemyMember;
+	for (std::size_t i = index; i + 1 < next.reserves && next.reserveMember[i] > next.reserveMember[i + 1]; ++i) {
+		std::swap(next.reserve[i], next.reserve[i + 1]);
+		std::swap(next.reserveMember[i], next.reserveMember[i + 1]);
+	}
+	for (std::size_t i = index; i > 0 && next.reserveMember[i - 1] > next.reserveMember[i]; --i) {
+		std::swap(next.reserve[i], next.reserve[i - 1]);
+		std::swap(next.reserveMember[i], next.reserveMember[i - 1]);
+	}
+	next.battlers[1] = newcomer;
+	next.battlers[1].stages.fill(neutralStage);
+	next.enemyMember = member;
+	next.lastMove = 0;
+	next.lastMoveUnknown = false;
+	next.rng.next();  // the newcomer's ability pass (0x0225B88F)
+	next.rng.next();
+	auto r = play(next, 0, playerSlot, data, turn);
+	if (!r) {
+		return std::unexpected(r.error());
+	}
+	if (!turn.actions.empty() && turn.actions.back().battler == 0) {
+		next.lastMove = turn.actions.back().move;
+	}
+	next.rng.next();  // the turn's closing pair, one draw after a faint
+	if (!next.over) {
+		next.rng.next();
+	}
+	next.turns += 1;
+	turn.enemySwitched = member;
+	state = std::move(next);
+	return turn;
+}
+
 }  // namespace
 
 Result<std::uint32_t> prize(std::uint16_t trainer, const Data &data) {
@@ -1021,9 +1075,37 @@ Result<void> sendIn(BattleState &state, const Battler &newcomer, std::uint8_t si
 	return {};
 }
 
+Result<std::uint8_t> sendInNext(BattleState &state, const Data &data) {
+	if (state.reserves == 0) {
+		return fail("battle: the trainer has no Pokémon left to send in");
+	}
+	auto picked = state.reserves == 1 ? Result<std::size_t>{0} :
+	              nextMember(std::span<const Battler>(state.reserve.data(), state.reserves), state.battlers[1],
+	                         state.battlers[0], data);
+	if (!picked) {
+		return std::unexpected(picked.error());
+	}
+	const std::size_t at = *picked;
+	const std::uint8_t member = state.reserveMember[at];
+	BattleState next = state;
+	if (auto r = sendIn(next, state.reserve[at], 1); !r) {
+		return std::unexpected(r.error());
+	}
+	for (std::size_t i = at; i + 1 < next.reserves; ++i) {
+		next.reserve[i] = next.reserve[i + 1];
+		next.reserveMember[i] = next.reserveMember[i + 1];
+	}
+	next.reserves -= 1;
+	next.reserve[next.reserves] = {};
+	next.reserveMember[next.reserves] = 0;
+	next.enemyMember = member;
+	state = std::move(next);
+	return member;
+}
+
 Result<std::uint8_t> chooseEnemy(BattleState &state, const Data &data) {
 	if (state.kind == Kind::Trainer) {
-		return chooseTrainer(state, data);
+		return chooseTrainer(state, data, nullptr);
 	}
 	const Battler &self = state.battlers[1];
 	std::array<std::uint8_t, 4> slots{};
@@ -1058,9 +1140,17 @@ Result<Turn> step(BattleState &state, const TurnInput &input, const Data &data) 
 		}
 	}
 	Turn turn;
-	auto chosen = chooseEnemy(state, data);
+	std::optional<std::size_t> enemySwitch;
+	auto chosen = state.kind == Kind::Trainer ? chooseTrainer(state, data, &enemySwitch) : chooseEnemy(state, data);
 	if (!chosen) {
 		return std::unexpected(chosen.error());
+	}
+	if (enemySwitch) {
+		if (input.enemySlot || input.run || input.switchTo) {
+			return fail("battle: the trainer's switch out with a forced move or the player's run or switch is not "
+			            "measured");
+		}
+		return enemySwitched(state, *enemySwitch, input.playerSlot, data, std::move(turn));
 	}
 	turn.enemyChoice = *chosen;
 	std::uint8_t enemySlot = *chosen;
@@ -1234,15 +1324,11 @@ std::vector<std::uint8_t> save(const BattleState &s) {
 	put(out, s.escapes, 1);
 	put(out, s.ran ? 1 : 0, 1);
 	put(out, s.reserves, 1);
-	for (const Reserve &r : s.reserve) {
-		put(out, r.ability, 1);
-		put(out, r.types[0], 1);
-		put(out, r.types[1], 1);
-		for (const std::uint16_t m : r.moves) {
-			put(out, m, 2);
-		}
-		put(out, r.item, 2);
+	for (std::size_t i = 0; i < s.reserve.size(); ++i) {
+		saveBattler(out, s.reserve[i]);
+		put(out, s.reserveMember[i], 1);
 	}
+	put(out, s.enemyMember, 1);
 	put(out, s.lastMove, 2);
 	put(out, s.lastMoveUnknown ? 1 : 0, 1);
 	put(out, checksum(out), 4);
@@ -1282,15 +1368,15 @@ Result<BattleState> load(std::span<const std::uint8_t> bytes) {
 	s.escapes = static_cast<std::uint8_t>(get(bytes, at, 1));
 	const auto ran = get(bytes, at, 1);
 	s.reserves = static_cast<std::uint8_t>(get(bytes, at, 1));
-	for (Reserve &r : s.reserve) {
-		r.ability = static_cast<std::uint8_t>(get(bytes, at, 1));
-		r.types[0] = static_cast<std::uint8_t>(get(bytes, at, 1));
-		r.types[1] = static_cast<std::uint8_t>(get(bytes, at, 1));
-		for (std::uint16_t &m : r.moves) {
-			m = static_cast<std::uint16_t>(get(bytes, at, 2));
+	for (std::size_t i = 0; i < s.reserve.size(); ++i) {
+		auto read = loadBattler(bytes, at);
+		if (!read) {
+			return std::unexpected(read.error());
 		}
-		r.item = static_cast<std::uint16_t>(get(bytes, at, 2));
+		s.reserve[i] = *read;
+		s.reserveMember[i] = static_cast<std::uint8_t>(get(bytes, at, 1));
 	}
+	s.enemyMember = static_cast<std::uint8_t>(get(bytes, at, 1));
 	s.lastMove = static_cast<std::uint16_t>(get(bytes, at, 2));
 	const auto unknown = get(bytes, at, 1);
 	if (unknown > 1) {

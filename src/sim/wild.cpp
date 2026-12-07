@@ -13,14 +13,12 @@ std::unexpected<Error> fail(std::string message) {
 	return std::unexpected(Error{std::move(message)});
 }
 
-// The trainer's members that could come in, for the AI's switch-out test: neither out nor fainted, in party order.
-void setReserves(battle::BattleState &b, std::span<const battle::Battler> party, std::uint8_t out, std::uint8_t down) {
+// The trainer's members behind the first, in party order: they wait in the battle as reserves.
+void setReserves(battle::BattleState &b, std::span<const battle::Battler> party) {
 	b.reserves = 0;
-	b.reserve.fill({});
-	for (std::size_t m = 0; m < party.size() && b.reserves < b.reserve.size(); ++m) {
-		if (m != out && (unsigned{down} >> m & 1u) == 0 && party[m].hp > 0) {
-			b.reserve[b.reserves++] = battle::reserveOf(party[m]);
-		}
+	for (std::size_t m = 1; m < party.size() && b.reserves < b.reserve.size(); ++m) {
+		b.reserveMember[b.reserves] = static_cast<std::uint8_t>(m);
+		b.reserve[b.reserves++] = party[m];
 	}
 }
 
@@ -50,7 +48,7 @@ Result<battle::Battler> fighterOf(const battle::Battler &member, const World &wo
 }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'W', 'S'};
-constexpr std::uint32_t kVersion = 10;
+constexpr std::uint32_t kVersion = 11;
 
 void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes) {
 	for (int i = 0; i < bytes; ++i) {
@@ -251,12 +249,11 @@ Result<void> beginTrainer(State &state, const World &world, const TrainerStart &
 	next.battleSeed.reset();
 	next.battle = battle::begin(battle::Kind::Trainer, *player, party->front(), seed, false);
 	next.battle->aiFlags = trainer.aiFlags;
-	setReserves(*next.battle, *party, 0, 0);
+	setReserves(*next.battle, *party);
 	next.fighting = *fighter;
 	next.participants = static_cast<std::uint8_t>(1u << *fighter);
 	next.trainer = start.enemy1;
 	next.enemyMember = 0;
-	next.enemyDown = 0;
 	next.last.reset();
 	state = std::move(next);
 	return {};
@@ -306,6 +303,10 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 		next.fighting = choice.member;
 		next.participants = static_cast<std::uint8_t>(next.participants | 1u << choice.member);
 	}
+	if (turn->enemySwitched) {
+		next.enemyMember = *turn->enemySwitched;
+		next.participants = static_cast<std::uint8_t>(1u << next.fighting);
+	}
 	if (!b.over) {
 		next.battle = std::move(b);
 		state = std::move(next);
@@ -345,48 +346,27 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 			}
 			turn->gains.push_back({static_cast<std::uint8_t>(m), std::move(*gained)});
 		}
-		if (next.trainer != 0) {
-			auto party = battle::trainerParty(next.trainer, world.battle);
-			if (!party) {
-				return std::unexpected(party.error());
+		if (next.trainer != 0 && b.reserves > 0) {
+			// The fighter as its gains left it, the battle's stages kept (battle.md, Fainting).
+			auto fighter = fighterOf(next.party[next.fighting], world);
+			if (!fighter) {
+				return std::unexpected(fighter.error());
 			}
-			next.enemyDown = static_cast<std::uint8_t>(next.enemyDown | 1u << next.enemyMember);
-			std::vector<battle::Battler> left;
-			std::vector<std::uint8_t> members;
-			for (std::size_t m = 0; m < party->size(); ++m) {
-				if ((unsigned{next.enemyDown} >> m & 1u) == 0) {
-					left.push_back((*party)[m]);
-					members.push_back(static_cast<std::uint8_t>(m));
-				}
+			if (b.reserves > 1 && fighter->level != b.battlers[0].level) {
+				return fail("wild: a trainer's choice of its next Pokémon after the player's rose a level is not "
+				            "measured (O44)");
 			}
-			if (!left.empty()) {
-				// The fighter as its gains left it, the battle's stages kept (battle.md, Fainting).
-				auto fighter = fighterOf(next.party[next.fighting], world);
-				if (!fighter) {
-					return std::unexpected(fighter.error());
-				}
-				if (left.size() > 1 && fighter->level != b.battlers[0].level) {
-					return fail("wild: a trainer's choice of its next Pokémon after the player's rose a level is not "
-					            "measured (O44)");
-				}
-				auto picked = left.size() == 1 ? Result<std::size_t>{0} :
-				                                 battle::nextMember(left, b.battlers[1], b.battlers[0], world.battle);
-				if (!picked) {
-					return std::unexpected(picked.error());
-				}
-				const std::uint8_t after = members[*picked];
-				fighter->stages = b.battlers[0].stages;
-				b.battlers[0] = *fighter;
-				if (auto r = battle::sendIn(b, (*party)[after], 1); !r) {
-					return std::unexpected(r.error());
-				}
-				setReserves(b, *party, after, next.enemyDown);
-				next.enemyMember = after;
-				next.participants = static_cast<std::uint8_t>(1u << next.fighting);
-				next.battle = std::move(b);
-				state = std::move(next);
-				return turn;
+			auto member = battle::sendInNext(b, world.battle);
+			if (!member) {
+				return std::unexpected(member.error());
 			}
+			fighter->stages = b.battlers[0].stages;
+			b.battlers[0] = *fighter;
+			next.enemyMember = *member;
+			next.participants = static_cast<std::uint8_t>(1u << next.fighting);
+			next.battle = std::move(b);
+			state = std::move(next);
+			return turn;
 		}
 		if (next.trainer != 0) {
 			auto paid = battle::prize(next.trainer, world.battle);
@@ -402,7 +382,6 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 	next.battle.reset();
 	next.trainer = 0;
 	next.enemyMember = 0;
-	next.enemyDown = 0;
 	next.participants = 0;
 	state = std::move(next);
 	return turn;
@@ -456,7 +435,6 @@ std::vector<std::uint8_t> save(const State &s) {
 	put(out, s.badges, 1);
 	put(out, s.respawn, 2);
 	put(out, s.enemyMember, 1);
-	put(out, s.enemyDown, 1);
 	for (const auto &pocket : s.bag) {
 		put(out, pocket.size(), 2);
 		for (const formats::ItemSlot &slot : pocket) {
@@ -517,7 +495,6 @@ Result<State> load(std::span<const std::uint8_t> bytes) {
 	s.badges = static_cast<std::uint8_t>(r.get(1));
 	s.respawn = static_cast<std::uint16_t>(r.get(2));
 	s.enemyMember = static_cast<std::uint8_t>(r.get(1));
-	s.enemyDown = static_cast<std::uint8_t>(r.get(1));
 	for (std::size_t p = 0; p < formats::pocketCount && !r.cut; ++p) {
 		const auto slots = r.get(2);
 		if (slots > formats::pocketSlots[p]) {

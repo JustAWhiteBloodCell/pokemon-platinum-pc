@@ -314,12 +314,12 @@ void trainers() {
 		if (two.battle && two.enemyMember == 1 && !second) {
 			second = true;
 			PT_CHECK(two.battle->battlers[1].hp == two.battle->battlers[1].maxHp && two.party[0].experience > exp0);
-			PT_CHECK(two.enemyDown == 1 && two.battle->reserves == 0);
+			PT_CHECK(two.battle->reserves == 0 && two.battle->enemyMember == 1);
 			auto back = wild::load(wild::save(two));
 			PT_CHECK(back && *back == two);
 		}
 	}
-	PT_CHECK(second && !two.battle && two.last == wild::Outcome::Won && two.enemyMember == 0 && two.enemyDown == 0);
+	PT_CHECK(second && !two.battle && two.last == wild::Outcome::Won && two.enemyMember == 0);
 	// Three: each next one is picked by battle::nextMember from those left, and all three faint before the win.
 	w.battle.parties[2] = {m, m, m};
 	wild::State three = walker(1);
@@ -328,9 +328,9 @@ void trainers() {
 	std::uint8_t seen = 0;
 	for (int i = 0; i < 60 && three.battle; ++i) {
 		PT_CHECK(wild::choose(three, w, {}));
-		seen = static_cast<std::uint8_t>(seen | three.enemyDown);
+		seen = static_cast<std::uint8_t>(seen | 1u << three.enemyMember);
 	}
-	PT_CHECK(!three.battle && three.last == wild::Outcome::Won && seen == 3);
+	PT_CHECK(!three.battle && three.last == wild::Outcome::Won && seen == 7);
 }
 
 // Where a loss wakes the player, and entering a zone that changes it.
