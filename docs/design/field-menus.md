@@ -130,6 +130,11 @@ in, of 1, 3, 4, 5, 6 and 7 steps of 1 to 3 frames, black and white, and the rule
 - a fade out shows (k × share) / 256 rounded down, and 16 at the last step; a fade in, (4096 − k × share) / 256 rounded
   down, and 0 at the last step. A fade in shows 16 on 188's own frame.
 
+The explainer reads the same rule in the game's code (`likely`): the level is kept in 128ths of a sixteenth, and each
+step adds (end − start) × 128 / steps, rounded toward zero, with the end value set exactly at the last step. The fade
+counts in ticks of two frames, because the game's main loop runs once every other frame. The register is written after
+that pass's waits for the picture, which is the frame less.
+
 The DS's master brightness moves each 5-bit colour c toward white by (31 − c) × level / 16, or toward black by
 c × level / 16. Play draws it as the colour at alpha level / 16 over the whole DS screen, after the message box and
 the menus, so a mix with the 8-bit colours that may differ from the DS's by one step of 31 (not compared). Nothing is
