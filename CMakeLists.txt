@@ -229,7 +229,7 @@ endforeach()
 
 # The field: the player's state and its step, the rules in Lua 5.4 (docs/re/field-movement.md).
 add_library(pt_sim STATIC src/sim/field.cpp)
-target_link_libraries(pt_sim PUBLIC pt_lua54 pt_map pt_events pt_species pt_fs)
+target_link_libraries(pt_sim PUBLIC pt_lua54 pt_map pt_events pt_species pt_fs pt_script)
 add_executable(field_test tests/field_test.cpp)
 target_link_libraries(field_test PRIVATE pt_sim)
 target_compile_definitions(field_test PRIVATE PT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")

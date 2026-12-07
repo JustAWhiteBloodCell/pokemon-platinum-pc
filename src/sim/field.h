@@ -13,6 +13,7 @@
 #include "formats/map.h"
 #include "lua/rules.h"
 #include "rom/rom.h"
+#include "script/state.h"
 
 // The field: where the player stands and how they move (docs/re/field-movement.md). The state is one value that saves
 // and loads whole; the movement rules are Lua (scripts/field/, docs/design/scripting.md) over that state, asking the
@@ -32,13 +33,13 @@ enum class Motion : std::uint8_t { Stand = 0, Turn = 1, Walk = 2, Run = 3, Bump 
 struct Person {
 	std::uint16_t index = 0;  // in the zone's event file
 	std::uint16_t id = 0;     // the event's id, what scripts name the person by (events.md: a guess)
-	std::uint16_t look = 0;   // which character (events.md)
+	std::uint16_t look = 0;   // which character (looks.md), resolved: never a look that names a variable
 	std::int32_t x = 0, z = 0;  // tile on the zone's grid
 	std::int32_t y = 0;         // height, 20.12 fixed point
 	Facing facing = Facing::Down;  // the event's facing word, 0 up, 1 down, 2 left, 3 right (field-movement.md)
 	Motion motion = Motion::Stand;
 	std::uint16_t frame = 0, length = 0;
-	bool hidden = false;  // hidden by a flag or removed; nothing sets it yet
+	bool hidden = false;  // hidden by a script; nothing sets it yet (a person whose event flag is set is not placed)
 	bool operator==(const Person &) const = default;
 };
 
@@ -112,9 +113,12 @@ public:
 	Result<std::int64_t> warpAt(std::uint16_t zone, std::int32_t x, std::int32_t z);
 	Result<formats::Warp> warp(std::uint16_t zone, std::int64_t index);
 	// The zone's people as placed by its event file: standing, facing as the event says, on the ground nearest the
-	// event's height.
-	Result<std::vector<Person>> people(std::uint16_t zone);
+	// event's height. A person whose event flag is set in `scripts` is not placed (looks.md, likely); a look that
+	// names a saved variable (101 on) is that variable's value (looks.md: 101 confirmed, 102-116 a guess).
+	Result<std::vector<Person>> people(std::uint16_t zone, const script::ScriptState &scripts);
 	// Fills `state.people` for its zone: for a state made by hand, as a game's start.
+	Result<void> enter(FieldState &state, const script::ScriptState &scripts);
+	// As above with a new game's script state (no flag set, every variable 0), for callers that keep none yet.
 	Result<void> enter(FieldState &state);
 
 	// The functions rules call, by these names.
@@ -138,7 +142,10 @@ public:
 	[[nodiscard]] static Result<Field> compile(std::span<const lua::Source> sources, FieldWorld &world);
 
 	// The next state; on an error the state is not changed and the error names the rule's file and line. When the zone
-	// changes, its people are placed anew.
+	// changes, its people are placed anew, by the flags and variables in `scripts`.
+	[[nodiscard]] Result<FieldState> step(const FieldState &state, const FieldInput &input,
+										  const script::ScriptState &scripts);
+	// As above with a new game's script state, for callers that keep none yet.
 	[[nodiscard]] Result<FieldState> step(const FieldState &state, const FieldInput &input);
 
 private:

@@ -82,7 +82,11 @@ unused zone with stale data, not a rule to follow.
   zone, by a warp or by a cell of another zone, places them anew from its event file: standing, on the ground nearest
   the event's height word read as the high half of a 16.16 value, facing as the event's facing word with 0 up, 1
   down, 2 left, 3 right, and down for any other value. `FieldWorld::enter` places them for a state made by hand, as a
-  game's start. `sim::position` gives where to draw a person. The facing values are `confirmed` (the game's people
+  game's start. Placing reads the script state (`script::ScriptState`, passed to `FieldWorld::enter` and
+  `Field::step`): a person whose event flag (word 8) is set is not placed, as the game makes no record for them
+  (`likely`, [looks.md](looks.md)), and a look of 101-116 is replaced by saved variable 0x4020-0x402F (101 `confirmed`,
+  the rest a guess, looks.md). The overloads without a script state use a new game's (no flag set, every variable 0)
+  for callers that keep none yet. With the ROM, every zone's people place from a new game's state (3,555 people). `sim::position` gives where to draw a person. The facing values are `confirmed` (the game's people
   records use the player's encoding, [game-scripts.md](game-scripts.md), command 104). Tile and facing as placed
   match the event for the one person compared (the friend's mother), so placement is `likely`; the height and the
   facing for values above 3 are guesses. Nothing moves or hides people yet: that is the script commands' work.

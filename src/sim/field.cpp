@@ -1,6 +1,7 @@
 #include "sim/field.h"
 
 #include <algorithm>
+#include <format>
 #include <string>
 #include <utility>
 
@@ -447,7 +448,11 @@ Result<formats::Warp> FieldWorld::warp(std::uint16_t zone, std::int64_t index) {
 	return (**w)[static_cast<std::size_t>(index)];
 }
 
-Result<std::vector<Person>> FieldWorld::people(std::uint16_t zone) {
+// Looks from here on name a saved variable, which holds the look (looks.md: 101 and 0x4020 confirmed, the rest of
+// the range by a guess).
+constexpr std::uint16_t kFirstVariableLook = 101, kLastVariableLook = 116, kFirstLookVariable = 0x4020;
+
+Result<std::vector<Person>> FieldWorld::people(std::uint16_t zone, const script::ScriptState &scripts) {
 	auto events = source_->people(zone);
 	if (!events) {
 		return std::unexpected(events.error());
@@ -455,10 +460,24 @@ Result<std::vector<Person>> FieldWorld::people(std::uint16_t zone) {
 	std::vector<Person> out;
 	for (std::size_t i = 0; i < events->size(); ++i) {
 		const formats::Person &e = (*events)[i];
+		auto flagged = script::flag(scripts, e.flag);
+		if (!flagged) {
+			return fail(std::format("zone {} person {}: {}", zone, i, flagged.error().message));
+		}
+		if (*flagged) {
+			continue;
+		}
 		Person p;
 		p.index = static_cast<std::uint16_t>(i);
 		p.id = e.id;
 		p.look = e.look;
+		if (e.look >= kFirstVariableLook && e.look <= kLastVariableLook) {
+			auto look = script::variable(scripts, static_cast<std::uint16_t>(kFirstLookVariable + e.look - kFirstVariableLook));
+			if (!look) {
+				return fail(std::format("zone {} person {}: {}", zone, i, look.error().message));
+			}
+			p.look = *look;
+		}
 		p.x = e.x;
 		p.z = e.z;
 		p.facing = e.facing <= 3 ? static_cast<Facing>(e.facing) : Facing::Down;
@@ -475,7 +494,11 @@ Result<std::vector<Person>> FieldWorld::people(std::uint16_t zone) {
 }
 
 Result<void> FieldWorld::enter(FieldState &state) {
-	auto p = people(state.zone);
+	return enter(state, script::ScriptState{});
+}
+
+Result<void> FieldWorld::enter(FieldState &state, const script::ScriptState &scripts) {
+	auto p = people(state.zone, scripts);
 	if (!p) {
 		return std::unexpected(p.error());
 	}
@@ -532,6 +555,10 @@ Result<Field> Field::compile(std::span<const lua::Source> sources, FieldWorld &w
 }
 
 Result<FieldState> Field::step(const FieldState &state, const FieldInput &input) {
+	return step(state, input, script::ScriptState{});
+}
+
+Result<FieldState> Field::step(const FieldState &state, const FieldInput &input, const script::ScriptState &scripts) {
 	auto fields = fieldsOf(state);
 	const std::array<lua::Field, 3> in{{{"dx", std::clamp<std::int64_t>(input.dx, -1, 1), -1, 1},
 										{"dz", std::clamp<std::int64_t>(input.dz, -1, 1), -1, 1},
@@ -542,7 +569,7 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &input)
 	FieldState next = stateOf(fields);
 	next.people = state.people;
 	if (next.zone != state.zone) {
-		if (auto entered = world_->enter(next); !entered) {
+		if (auto entered = world_->enter(next, scripts); !entered) {
 			return std::unexpected(entered.error());
 		}
 	}

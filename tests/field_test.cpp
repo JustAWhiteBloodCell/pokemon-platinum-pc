@@ -37,8 +37,9 @@ std::shared_ptr<const formats::Block> block(std::vector<std::pair<int, int>> wal
 }
 
 // Zone 0 on grid 0, with a wall at (5, 4) and a warp at (10, 10) to zone 1. Zone 1 on grid 1, with a warp back at
-// (3, 7) on an exit mat. Zones 2 and 3 share grid 2, two blocks wide, by its zone plane. Zone 0 has two people:
-// one at (7, 7) facing left on the ground, one at (12, 3) facing a value past right, given a height of 3.
+// (3, 7) on an exit mat. Zones 2 and 3 share grid 2, two blocks wide, by its zone plane. Zone 0 has three people:
+// one at (7, 7) facing left on the ground, one at (12, 3) facing a value past right, given a height of 3, and one at
+// (2, 2) placed only while flag 20 is clear, whose look (101) names variable 0x4020.
 class TestSource final : public sim::FieldSource {
 public:
 	Result<std::uint16_t> gridOf(std::uint16_t zone) override {
@@ -73,7 +74,9 @@ public:
 		formats::Person a, b;
 		a.id = 4, a.look = 5, a.facing = 2, a.x = 7, a.z = 7, a.height = 9;
 		b.id = 1, b.look = 6, b.facing = 4, b.x = 12, b.z = 3, b.height = 3;
-		return std::vector<formats::Person>{a, b};
+		formats::Person c;
+		c.id = 9, c.look = 101, c.flag = 20, c.x = 2, c.z = 2;
+		return std::vector<formats::Person>{a, b, c};
 	}
 };
 
@@ -133,14 +136,16 @@ void people() {
 	Run r;
 	r.state = {0, 10, 9, 0, Facing::Down, Motion::Stand, 0, 0, 1};
 	PT_CHECK(r.world.enter(r.state).has_value());
-	PT_CHECK(r.state.people.size() == 2);
-	if (r.state.people.size() != 2)
+	PT_CHECK(r.state.people.size() == 3);
+	if (r.state.people.size() != 3)
 		return;
 	const sim::Person &a = r.state.people[0], &b = r.state.people[1];
 	PT_CHECK(a.index == 0 && a.id == 4 && a.look == 5 && a.x == 7 && a.z == 7 && a.facing == Facing::Left);
 	// Grid 0 is flat at 0 for x < 16: the ground wins over the event's height.
 	PT_CHECK(a.y == 0 && a.motion == Motion::Stand && !a.hidden);
 	PT_CHECK(b.index == 1 && b.facing == Facing::Down && b.y == 0);
+	// A new game's state: no flag set, the look from variable 0x4020 at 0.
+	PT_CHECK(r.state.people[2].index == 2 && r.state.people[2].look == 0);
 	const auto drawn = sim::position(a);
 	PT_CHECK(drawn[0] == fx(7 * 16 + 8) && drawn[2] == fx(7 * 16 + 8));
 
@@ -156,6 +161,14 @@ void people() {
 	for (std::size_t n = 0; n < bytes.size(); ++n)
 		PT_CHECK(!sim::load(std::span(bytes).first(n)).has_value());
 
+	// With the flag set the third person is not placed; with the variable at 97 the look is 97.
+	script::ScriptState scripts;
+	PT_CHECK(script::setVariable(scripts, 0x4020, 97));
+	auto other = r.state;
+	PT_CHECK(r.world.enter(other, scripts) && other.people.size() == 3 && other.people[2].look == 97);
+	PT_CHECK(script::setFlag(scripts, 20, true));
+	PT_CHECK(r.world.enter(other, scripts) && other.people.size() == 2 && other.people[1].index == 1);
+
 	r.step(left);
 	PT_CHECK(r.state.zone == 0 && r.state.people == before);
 	r.hold(left);
@@ -165,6 +178,23 @@ void people() {
 	for (int k = 0; k < 100 && r.state.zone == 1; ++k)
 		r.step(down);
 	PT_CHECK(r.state.zone == 0 && r.state.people == before);
+	// Through the warp and back with the flag set: the zone's people are placed by it.
+	r.state.x = 10, r.state.z = 9, r.state.facing = Facing::Down;
+	for (int k = 0; k < 200 && (r.state.zone == 0 || k < 2); ++k) {
+		auto next = r.field->step(r.state, down, scripts);
+		PT_CHECK(next.has_value());
+		if (next)
+			r.state = *next;
+		if (r.state.zone == 1)
+			break;
+	}
+	for (int k = 0; k < 200 && r.state.zone == 1; ++k) {
+		auto next = r.field->step(r.state, down, scripts);
+		PT_CHECK(next.has_value());
+		if (next)
+			r.state = *next;
+	}
+	PT_CHECK(r.state.zone == 0 && r.state.people.size() == 2);
 }
 
 void turnsThenWalks() {
@@ -388,6 +418,17 @@ void playersRom() {
 	std::printf("field_test: player's ROM: %zu warps, %zu off their zone's grid, %zu on an open tile\n", warps, outside,
 				open);
 	PT_CHECK(warps > 1000);
+	// Every zone's people can be placed from a new game's script state: their flags and look variables are in range.
+	std::size_t placed = 0, failedZones = 0;
+	for (std::uint16_t zone = 0; zone < 593; ++zone) {
+		auto p = world.people(zone, script::ScriptState{});
+		failedZones += !p;
+		placed += p ? p->size() : 0;
+		if (!p)
+			std::fprintf(stderr, "field_test: %s\n", p.error().message.c_str());
+	}
+	std::printf("field_test: player's ROM: %zu people placed in a new game\n", placed);
+	PT_CHECK(failedZones == 0 && placed > 1000);
 	// Walk about from the first warp of zone 3's grid; every step must run.
 	auto f = sim::Field::load(rulesFolder(), world);
 	PT_CHECK(f.has_value());
