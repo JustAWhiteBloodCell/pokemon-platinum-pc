@@ -1,6 +1,7 @@
 // The trade demo's timeline (trade.md, The demo): its phases, sounds, cries and messages at the harness's frames, and
 // its end.
 #include <cstdio>
+#include <algorithm>
 #include <cstdlib>
 #include <string>
 #include <utility>
@@ -8,6 +9,7 @@
 
 #include "apps/menu_draw.h"
 #include "apps/play.h"
+#include "apps/trade_screen_play.h"
 #include "apps/trade_screen_view.h"
 #include "formats/trade.h"
 #include "rom_fixture.h"
@@ -119,6 +121,58 @@ constexpr Compared kCompared[] = {{"t2-0254", 2, 93, 254}, {"t2-2504", 2, 93, 25
 constexpr std::uint16_t kGiven = 387;
 constexpr std::uint16_t kSpeciesNames = 412;  // the species names' message bank (text.md)
 
+// 553's trade in play (trade.md, In play): Machop (66) for Abra (63). The demo has the screen from 30 frames after
+// 553 for its 2825 frames, with its music, the fanfare and both cries on the timeline's frames, then the field again.
+void inPlay(const rom::Image &image) {
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 342;
+	options.at = std::array<std::int32_t, 2>{115, 854};
+	sim::battle::Battler lead;
+	lead.species = 66;
+	lead.level = 12;
+	lead.hp = lead.maxHp = 34;
+	lead.moves = {2, 0, 0, 0};
+	options.party = {lead};
+	options.scripts.tradeDemo = script::TradeDemo{};
+	auto game = apps::Game::create(image, options);
+	const fs::Tree tree(image);  // outlives the play, which reads the sprites from it
+	auto play = apps::TradePlay::create(tree);
+	PT_CHECK(game && play);
+	if (!game || !play) {
+		std::printf("trade_screen_test: %s\n", (!game ? game.error() : play.error()).message.c_str());
+		return;
+	}
+	apps::Game &g = **game;
+	std::vector<std::uint32_t> shown, fanfares, cries;
+	std::optional<std::uint16_t> music;
+	for (std::uint32_t frame = 0; frame < script::kTradeFrames + 4; ++frame) {
+		PT_CHECK(g.step({}).has_value());
+		auto stepped = play->step(g);
+		PT_CHECK(stepped.has_value());
+		if (!stepped || !*stepped) {
+			continue;
+		}
+		const std::uint32_t demo = play->screen()->frame - 1;
+		shown.push_back(demo);
+		music = play->screen()->music;
+		if (std::ranges::find(play->sounds(), apps::kTradeFanfare) != play->sounds().end()) {
+			fanfares.push_back(demo);
+		}
+		for (const std::uint16_t cry : play->cries()) {
+			cries.push_back(cry);
+			cries.push_back(demo);
+		}
+	}
+	PT_CHECK(shown.size() == apps::kTradeFrames && shown.front() == 0 && shown.back() == apps::kTradeFrames - 1);
+	PT_CHECK(std::ranges::adjacent_find(shown, [](auto a, auto b) { return b != a + 1; }) == shown.end());
+	PT_CHECK(music == apps::kTradeMusic && fanfares == std::vector<std::uint32_t>{2369});
+	PT_CHECK((cries == std::vector<std::uint32_t>{66, 187, 63, 2281}));
+	PT_CHECK(!g.scripts().tradeDemo && !play->screen());
+	std::printf("trade_screen_test: in play, the demo shown for %zu frames from 553's frame %u\n", shown.size(),
+				apps::kTradeDemoDelay);
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -181,6 +235,7 @@ void playersRom() {
 		const render::Picture white = apps::tradePicture(*art, crossing, *sprite, *sprite, nullptr);
 		PT_CHECK(white.rgba[0] == 0xFF && white.rgba[1] == 0xFF);  // phase 3 starts in white (trade.md, The demo)
 	}
+	inPlay(*image);
 }
 
 }  // namespace

@@ -12,7 +12,7 @@ The engine's side of [trade.md](../re/trade.md): a person offers their Pokémon 
 
 - `apps::stepTrade` steps the demo's logic a frame at a time (trade.md, The demo): a table of the harness's frames
   starts each phase, sound, cry, message and the fanfare, and ends it at frame 2825. `trade_screen_test` checks each
-  against the table in trade.md. Nothing draws it yet, and play does not open it.
+  against the table in trade.md.
 
 ## The picture
 
@@ -29,11 +29,19 @@ game's: trade 2 at frames 254 (phase 0, the second message), 2504 (phase 6, the 
 way), and trade 0 at 2504 (Abra). 0 px differ in all four. Not compared: the platform's and the sprite's first and
 last frames, and frames with the ball.
 
+## In play
+
+`apps::TradePlay` follows 553's request (`script::TradeDemo`, which `Game::trade` fills on 553's step and the game
+clears 2928 frames later, game-scripts.md, Commands 550-554). From the request's frame 30 the demo has the whole
+screen for its 2825 frames, stepped to the request's frame on each game step; the field and its script wait under it,
+and the script goes on when the request ends, 74 frames after the demo. Its music holds the field's as a battle's
+does, and its sounds, fanfare and cries go to the cues. The message box shows the given Pokémon's species name in
+buffer 0 (not its nickname), the received one's nickname in 1 and the trainer's name in 2; the sprites are drawn plain
+(no gender or shiny form), and a message shows whole at once, not printed letter by letter. `trade_screen_test` runs a
+trade in play and finds the demo on 2825 frames in order, the music, the fanfare at 2369 and the cries at 187 and 2281.
+Not run: pt_play on a real trader with a window (the field's frames before and after are play_test's).
+
 ## Not built yet
 
-- Play does not show this screen yet: 553's request (`script::TradeDemo`, set by the script runner, with the demo's
-  frame `frames - 30`) is there, and the field waits through it.
-- Keeping `Traded` in the saved state, and writing a traded Pokémon's save entry (met place 2001, ball 4, terrain 0,
-  the trainer's name, gender and language, the contest values, the held item).
 - The demo's picture past phases 0 and 6, and in them: the ball (member 27, 3D), the glows and flashes
   (cells of members 7-10) and the light streaks (11-14).

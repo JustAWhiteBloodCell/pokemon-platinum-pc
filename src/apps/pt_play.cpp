@@ -71,6 +71,7 @@
 #include "apps/starter_screen.h"
 #include "apps/play.h"
 #include "apps/shop_screen.h"
+#include "apps/trade_screen_play.h"
 #include "apps/cut_in.h"
 #include "apps/intro_screen.h"
 #include "apps/naming_screen.h"
@@ -844,6 +845,10 @@ int main(int argc, char **argv) {
 	if (!shop) {
 		return fail(shop.error().message);
 	}
+	auto trade = apps::TradePlay::create(tree);
+	if (!trade) {
+		return fail(trade.error().message);
+	}
 	auto cutIn = apps::CutInPlay::create(*image, tree);
 	if (!cutIn) {
 		return fail(cutIn.error().message);
@@ -852,6 +857,7 @@ int main(int argc, char **argv) {
 		battle->forget();
 		menus->forget();
 		shop->forget();
+		trade->forget();
 		cutIn->forget();
 		drawing.reset();
 		starterDrawing.reset();
@@ -885,6 +891,14 @@ int main(int argc, char **argv) {
 		}
 		if (starter) {
 			return starterDrawing->scene(*starter, kAspect);
+		}
+		if (trade->screen()) {
+			// The trade demo has the whole screen (trade.md, In play).
+			auto overlays = trade->overlays(*renderer);
+			if (!overlays) {
+				return std::unexpected(overlays.error());
+			}
+			return drawing->at(g.state(), kAspect, apps::MessageBox{}, *overlays);
 		}
 		drawing->wearSavingLook(g.scripts().savingLook);
 		drawing->showDoors(g.scripts().doors);
@@ -1053,8 +1067,15 @@ int main(int argc, char **argv) {
 					(*game)->saveFinished(written ? std::optional(std::move(*bytes)) : std::nullopt);
 				}
 			}
+			// 553's demo follows the request the step left (trade.md, In play).
+			auto traded = trade->step(**game);
+			if (!traded) {
+				std::fprintf(stderr, "pt_play: %s\n", traded.error().message.c_str());
+			}
+			const bool tradeShown = traded && *traded;
 			if (cues) {
-				const auto more = starter         ? std::span<const std::uint16_t>(starter->sounds)
+				const auto more = tradeShown      ? std::span<const std::uint16_t>(trade->sounds())
+								  : starter       ? std::span<const std::uint16_t>(starter->sounds)
 								  : menuStepped   ? std::span<const std::uint16_t>(menus->sounds())
 								  : battleStepped ? std::span<const std::uint16_t>(battle->sounds())
 								  : shopStepped   ? std::span<const std::uint16_t>(shop->sounds())
@@ -1062,6 +1083,11 @@ int main(int argc, char **argv) {
 				apps::AudioCue cue = cues->next(**game, fieldStepped, more);
 				if (starter && starter->cry) {
 					cue.cries.push_back(*starter->cry);
+				}
+				if (tradeShown) {
+					// The demo's music holds the field's, as a battle's does.
+					cue.battle = trade->screen()->music;
+					cue.cries.insert(cue.cries.end(), trade->cries().begin(), trade->cries().end());
 				}
 				if (battleStepped) {
 					cue.cries.insert(cue.cries.end(), battle->cries().begin(), battle->cries().end());
@@ -1105,6 +1131,7 @@ int main(int argc, char **argv) {
 		battle->pictureEnded();
 		menus->pictureEnded();
 		shop->pictureEnded();
+		trade->pictureEnded();
 		cutIn->pictureEnded();
 		const sim::FieldState &s = (*game)->state();
 		window->setTitle("pokemon-platinum-pc  zone " + std::to_string(s.zone) + "  " + std::to_string(s.x) + "," +
