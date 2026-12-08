@@ -125,7 +125,8 @@ struct BattleState {
 	// By side, then Reflect and Light Screen (kReflect, kLightScreen): the screen's turns left, 0 for none (battle.md, Reflect and Light
 	// Screen).
 	std::array<std::array<std::uint8_t, 2>, 2> screens{};
-	// By battler: the move it last used, which Mimic copies (battle.md, Mimic); 0 for none since it came in.
+	// By battler: the move it last used, which Mimic copies and Spite cuts (battle.md, Mimic; Spite); 0 for none since
+	// it came in, or when its last action ran no move.
 	std::array<std::uint16_t, 4> used{};
 	std::uint8_t gravity = 0;  // Gravity's turns left, 0 for none (battle.md, Gravity)
 	std::array<std::uint8_t, 2> safeguard{};  // Safeguard's turns left by side, 0 for none (battle.md, Safeguard)

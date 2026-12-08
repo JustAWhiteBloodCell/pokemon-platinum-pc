@@ -684,6 +684,18 @@ CASES.update({
 	                           **SOLID, **GHOSTLY(1)})
 	   for k in range(8)},
 })
+# Spite (180, effect 100): after the accuracy draw, the target's last move loses 4 PP, or what it has left. For the
+# player battlers (Spite beside Tackle, Tackle beside Spite) against Tackle and Growl or Leer; and for Magnemite and
+# Ralts with the same against Tackle in both slots, so the first slot holding it pays. Eight turns at 300 HP.
+SPITE = 180
+CASES.update({
+	**{f"spite-player{k}": Case((0xAA000000 + 0x2F4051F * k) & 0xFFFFFFFF, 8,
+	                            {**moves(0, SPITE, 33), **moves(2, 33, SPITE), **PLAIN_FOES, **SOLID})
+	   for k in range(6)},
+	**{f"spite-foes{k}": Case((0xAB000000 + 0x30516A1 * k) & 0xFFFFFFFF, 8,
+	                          {**PLAYER, **moves(1, SPITE, 33), **moves(3, 33, SPITE), **SOLID})
+	   for k in range(6)},
+})
 # Gyro Ball (360, effect 219: power 25 x the target's speed / the user's + 1, at most 150, from the speeds the last
 # turn-order compare stored). For both player battlers against Tackle and Growl or Leer, at their own speed and at speed
 # 20 (the turn's first compare stores it before any move); and for Magnemite beside Ralts with Gyro Ball and Tackle.

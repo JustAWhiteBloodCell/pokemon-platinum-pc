@@ -546,6 +546,30 @@ void curse() {
 	PT_CHECK(again && !again->hit && g.battlers[0].hp == paid);
 }
 
+// Spite (battle.md, Spite): the target's last move loses 4 PP, or what it has left; with no last move it fails.
+void spite() {
+	Data d = data();
+	constexpr std::uint16_t kSpiteMove = 91;  // not the ROM's number
+	constexpr std::uint8_t kLow = 2;
+	d.moves[kSpiteMove] = mv(raw(Effect::Spite), raw(MoveKind::Status), 0, raw(Target::Chosen));
+	BattleState s = four(20, 10, 19, 9, 0x5917);
+	s.battlers[0].moves = {kSpiteMove, 0, 0, 0};
+	s.battlers[2].moves = {45, 0, 0, 0};
+	s.battlers[1].moves = s.battlers[3].moves = {33, 0, 0, 0};
+	auto t = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);  // battler 1 has not moved yet: it fails
+	const auto first = actionBy(t, 0);
+	PT_CHECK(first && !first->hit && s.used[1] == 33);
+	const std::uint8_t pp = s.battlers[1].pp[0];
+	t = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+	const auto second = actionBy(t, 0);
+	PT_CHECK(second && second->hit && s.battlers[1].pp[0] == pp - kSpitePp - 1);  // its own use takes 1 too
+	s.battlers[1].pp[0] = kLow;
+	s.battlers[1].speed = 30;  // first now: its Tackle leaves 1, and Spite takes that
+	t = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+	const auto third = actionBy(t, 0);
+	PT_CHECK(third && third->hit && s.battlers[1].pp[0] == 0);
+}
+
 // Toxic (battle.md, Toxic): the counter rises before each turn's end loss of 1/16 of the maximum HP times it; at
 // Synchronize the user gets plain poison.
 void toxic() {
@@ -1328,6 +1352,7 @@ int main() {
 	protect();
 	taunt();
 	curse();
+	spite();
 	flail();
 	ai();
 	flagsPerFoe();

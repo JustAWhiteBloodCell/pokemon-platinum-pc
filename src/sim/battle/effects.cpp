@@ -1646,6 +1646,30 @@ Result<void> playCurse(Context &c) {
 	return {};
 }
 
+// Spite (battle.md, Spite): after the accuracy draw, the target's last move, in the first slot that holds it, loses
+// 4 PP or what it has left; it fails when the target has no last move, no longer holds it, or has no PP left for it.
+// A pass if it takes, and one at the end.
+Result<void> playSpite(Context &c) {
+	BattleState &s = c.state;
+	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
+	Battler &foe = s.battlers[target];
+	Action a = actionOf(c, target);
+	auto hit = aimHits(c, target, c.move);
+	if (!hit) {
+		return std::unexpected(hit.error());
+	}
+	const std::uint16_t last = s.used[target];
+	const auto slot = static_cast<std::size_t>(std::ranges::find(foe.moves, last) - foe.moves.begin());
+	a.hit = *hit && last != 0 && slot < foe.moves.size() && foe.pp[slot] != 0;
+	if (a.hit) {
+		foe.pp[slot] = static_cast<std::uint8_t>(foe.pp[slot] - std::min(foe.pp[slot], kSpitePp));
+		pass(s);
+	}
+	c.turn.actions.push_back(a);
+	pass(s);
+	return {};
+}
+
 // Taunt (battle.md, Taunt): after the accuracy draw it fails at a target already taunted; else one draw sets the
 // target's turns, 3 to 5, with a pass. A pass at the end.
 Result<void> playTaunt(Context &c) {
@@ -1803,6 +1827,7 @@ const Family kFeintFamily{.handler = playFeint, .chosen = true, .aimed = true};
 const Family kProtectFamily{.handler = playProtect, .user = true};
 const Family kTauntFamily{.handler = playTaunt, .chosen = true, .aimed = true};
 const Family kCurseFamily{.handler = playCurse, .chosen = true};
+const Family kSpiteFamily{.handler = playSpite, .chosen = true, .aimed = true};
 const Family kSuckerFamily{.handler = playSuckerPunch, .chosen = true, .aimed = true};
 const Family kSwaggerFamily{.handler = playSwagger, .chosen = true, .aimed = true};
 const Family kRechargeFamily{.handler = playRecharge, .chosen = true, .aimed = true};
@@ -1822,7 +1847,7 @@ const Family kMetronomeFamily{.handler = playMetronome, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 95> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 96> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -1905,6 +1930,7 @@ const std::array<std::pair<Effect, const Family *>, 95> kFamilies{{
 	{Effect::Protect, &kProtectFamily},
 	{Effect::Taunt, &kTauntFamily},
 	{Effect::Curse, &kCurseFamily},
+	{Effect::Spite, &kSpiteFamily},
 	{Effect::SuckerPunch, &kSuckerFamily},
 	{Effect::Swagger, &kSwaggerFamily},
 	{Effect::Recharge, &kRechargeFamily},
@@ -2172,6 +2198,7 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 		return std::unexpected(moves.error());
 	}
 	if (!*moves) {
+		state.used[who] = 0;  // no move ran: the last move is cleared (battle.md, Spite)
 		pass(state);  // the move's end still passes
 		return {};
 	}

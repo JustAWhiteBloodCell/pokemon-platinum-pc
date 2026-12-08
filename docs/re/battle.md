@@ -1338,6 +1338,24 @@ change, 29; without the pass when a Ghost's Curse takes, 11.
 switching out or Baton Pass; the AI's -10 at a target already cursed (`likely`: no record's choice turned on it),
 Simple and Magic Guard (refused), and flag 2.
 
+## Spite
+
+**Effect 100** (Spite 180, Ghost, accuracy 100, flags 0x12 so Protect stops it) takes PP from the target's last move:
+after the accuracy draw, the first slot holding that move loses 4 PP, or what it has left. No draw of its own. It
+fails when the target has no last move, no longer holds it, or has no PP left for it. A pass if it takes, then the
+pass at the end. The last move is the one Mimic reads (ctx+0x307C + 2 x battler); it is 0 after a battler comes in,
+and after an action that ran no move (asleep, frozen, flinched, fully paralysed, recharging), which the engine
+plays (`likely`: no record turned on it). The lost PP stays after the battle. The AI scores it as a status move: the
+sound load under flag 0, nothing under flags 1, 2 and 7 (`~/pt-explainer/out/effect-100.txt`).
+
+`confirmed`: `battle_doubles.py`'s spite cases, Spite beside Tackle and Tackle beside Spite for the player battlers
+against Tackle and Growl or Leer, and for Magnemite and Ralts with the same against Tackle in both slots, eight turns
+at 300 HP: 12 cases, 93 of 93 turns played the same, 3 refused where a move ran out of PP (Struggle is not played).
+With 3 PP taken, 52 of them differ; without the pass when it takes, 50.
+
+**Not measured:** the last move after an action that ran no move; a single battle, which plays it the same way
+(`likely`); the AI under flags past 0, 1 and 7 (refused).
+
 ## Taunt
 
 **Effect 175** (Taunt 269, Dark, accuracy 100, flags 0x52 so Protect stops it) bars the target's moves of power 0 for

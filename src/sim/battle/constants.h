@@ -89,6 +89,7 @@ enum class Effect : std::uint16_t {
 	Flail = 99,       // Flail and Reversal: power from the user's HP left
 	Protect = 111,    // Protect and Detect: moves that respect it miss the user this turn
 	Taunt = 175,      // the target cannot use moves of power 0 for 3 to 5 turns
+	Spite = 100,      // the target's last move loses 4 PP, or what it has left
 	Curse = 109,      // a Ghost's: half its HP for a curse on the target; else Speed down, Attack and Defense up
 	Earthquake = 147,  // every other battler, the partner too; double power underground (Dig, not played)
 	DefenseCurl = 156,
@@ -331,6 +332,7 @@ inline constexpr std::array<std::uint16_t, 4> kProtectOdds{0xFFFF, 0x7FFF, 0x3FF
 // Curse (battle.md, Curse): a Ghost user pays its maximum HP over this, a cursed battler loses its maximum HP over
 // that at each turn's end, each at least 1.
 inline constexpr std::uint16_t kCurseCostShare = 2, kCurseLossShare = 4;
+inline constexpr std::uint8_t kSpitePp = 4;  // the PP Spite takes, at most (battle.md, Spite)
 // Taunt's turns: the least, and the draw's spread above it, so 3 to 5; the turn's end of the use counts (battle.md,
 // Taunt).
 inline constexpr std::uint8_t kTauntLeast = 3, kTauntSpread = 3, kTauntMost = kTauntLeast + kTauntSpread - 1;
