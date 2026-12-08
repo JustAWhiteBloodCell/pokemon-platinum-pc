@@ -29,6 +29,7 @@ enum class Effect : std::uint16_t {
 	LowerEvasion = 24,
 	Haze = 25,
 	Bide = 26,
+	Recharge = 80,  // damage, then the user's next turn spent recharging
 	MultiHit = 29,
 	FlinchChance = 31,
 	Trap = 42,  // Wrap, Bind
@@ -222,6 +223,8 @@ inline constexpr std::uint32_t kToxicShift = 8;
 // Defense Curl.
 inline constexpr std::uint32_t kConfusionTurns = 0x7, kBideTurn = 0x100, kBideTurns = 0x300, kBideLock = 0x1000;
 inline constexpr std::uint32_t kTrapTurn = 0x2000, kTrapTurns = 0xE000, kCurled = 0x40000000;
+// The mark a recharge move's hit leaves on its user: its next action is spent recharging (battle.md, Recharge).
+inline constexpr std::uint32_t kRecharging = 0x00400000;
 // Haze clears Focus Energy's bit; Mean Look's hold; Foresight's identified mark (battle.md: Haze; Mean Look; Foresight).
 inline constexpr std::uint32_t kFocused = 0x00100000, kHeld = 0x04000000, kIdentified = 0x20000000;
 inline constexpr std::uint32_t kBideStart = 2 * kBideTurn;  // Bide's two turns of storing (battle.md, Bide)

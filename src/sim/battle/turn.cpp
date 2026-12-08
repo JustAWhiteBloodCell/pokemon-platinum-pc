@@ -81,7 +81,7 @@ Result<void> playable(const Battler &b, const Data &data) {
 		return fail(std::format("battle: status {:#x} of species {} with ability {} is not played", b.status, b.species,
 		                        b.ability));
 	}
-	if ((b.condition & ~(kConfusionTurns | kCurled | kTrapTurns | kBideLock | kBideTurns | kHeld | kIdentified | kFocused)) !=
+	if ((b.condition & ~(kConfusionTurns | kCurled | kTrapTurns | kBideLock | kBideTurns | kHeld | kIdentified | kFocused | kRecharging)) !=
 	    0) {
 		return fail(std::format("battle: condition {:#x} of species {} is not played", b.condition, b.species));
 	}
@@ -94,11 +94,17 @@ Result<void> playable(const Battler &b, const Data &data) {
 	return {};
 }
 
+// The target of a battler that is not asked: itself in Bide's turns; while recharging, the foe across, as the recharge
+// move takes a foe and the turn is spent before it aims (battle.md, Recharge).
+std::uint8_t lockedTarget(const Battler &b, std::uint8_t who) {
+	return (b.condition & kRecharging) != 0 ? static_cast<std::uint8_t>(who ^ 1) : who;
+}
+
 // The move of battler `b`'s choice, if the engine plays it there: a slot with PP (or Bide's, on its later turns), aimed
 // at a foe when the move takes one.
 Result<const Move *> checked(const BattleState &s, std::uint8_t b, const Choice &c, const Data &data) {
 	const Battler &self = s.battlers[b];
-	const bool biding = bideSlot(self, data) == c.slot;
+	const bool biding = lockedSlot(self, data) == c.slot;  // Bide's later turns or a recharge: PP not needed
 	if (c.slot >= self.moves.size() || self.moves[c.slot] == 0 || (self.pp[c.slot] == 0 && !biding)) {
 		return fail(std::format("battle: battler {} has no usable move in slot {}", b, c.slot));
 	}
@@ -643,8 +649,8 @@ Result<Turn> stepSingle(BattleState &state, const TurnInput &input, const Data &
 	}
 	Turn turn;
 	std::optional<std::size_t> enemySwitch;
-	// A battler in Bide's turns is not asked: its AI makes no draw (battle.md, Bide).
-	const auto enemyLocked = bideSlot(state.battlers[1], data);
+	// A battler in Bide's turns or recharging is not asked: its AI makes no draw (battle.md, Bide; Recharge).
+	const auto enemyLocked = lockedSlot(state.battlers[1], data);
 	auto chosen = enemyLocked ? Result<std::uint8_t>(*enemyLocked)
 	              : state.kind == Kind::Trainer ? chooseTrainer(state, data, &enemySwitch)
 	                                            : chooseEnemy(state, data);
@@ -679,7 +685,7 @@ Result<Turn> stepSingle(BattleState &state, const TurnInput &input, const Data &
 		return switched(state, *input.switchTo, enemySlot, data, std::move(turn));
 	}
 	std::array<Choice, 4> choice{};
-	choice[0] = {.slot = bideSlot(state.battlers[0], data).value_or(input.player[0].slot), .target = 1};
+	choice[0] = {.slot = lockedSlot(state.battlers[0], data).value_or(input.player[0].slot), .target = 1};
 	choice[1] = {.slot = enemySlot, .target = 0};
 	if (auto r = fight(state, choice, data, turn); !r) {
 		return std::unexpected(r.error());
@@ -709,8 +715,8 @@ Result<Turn> stepDouble(BattleState &state, const TurnInput &input, const Data &
 	Turn turn;
 	std::array<Choice, 4> choice{input.player[0], {}, input.player[1], {}};
 	for (std::uint8_t b : {std::uint8_t{0}, std::uint8_t{2}}) {
-		if (const auto locked = bideSlot(state.battlers[b], data)) {
-			choice[b] = {.slot = *locked, .target = b};
+		if (const auto locked = lockedSlot(state.battlers[b], data)) {
+			choice[b] = {.slot = *locked, .target = lockedTarget(state.battlers[b], b)};
 		}
 	}
 	// The AI chooses for battlers 1, 2 and 3 in that order; battler 2 is the AI's only in a multi battle (battle.md,
@@ -720,8 +726,8 @@ Result<Turn> stepDouble(BattleState &state, const TurnInput &input, const Data &
 		if (!standing(state, e) || (partner && !state.multi)) {
 			continue;
 		}
-		if (const auto locked = bideSlot(state.battlers[e], data)) {
-			choice[e] = {.slot = *locked, .target = e};  // not asked: no AI draw (battle.md, Bide)
+		if (const auto locked = lockedSlot(state.battlers[e], data)) {
+			choice[e] = {.slot = *locked, .target = lockedTarget(state.battlers[e], e)};  // not asked: no AI draw (battle.md, Bide; Recharge)
 		} else {
 			auto c = chooseEnemy(state, e, data);
 			if (!c) {

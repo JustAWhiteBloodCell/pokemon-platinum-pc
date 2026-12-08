@@ -565,6 +565,19 @@ CASES.update({
 	                            {**PLAYER, **moves(1, SWAGGER, 33), **moves(3, 33, SWAGGER), **SOLID})
 	   for k in range(6)},
 })
+# Hyper Beam (63, effect 80): damage, then a turn spent recharging. Beside Tackle for the player battlers against
+# Tackle and Growl or Leer; and for Magnemite or Ralts, beside the other with Tackle and Growl or Leer, so one foe's
+# choice opens every turn (a foe recharging makes no draw). Six turns at 300 HP.
+HYPER_BEAM = 63
+CASES.update({
+	**{f"recharge-player{k}": Case((0x96000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+	                               {**moves(0, HYPER_BEAM, 33), **moves(2, 33, HYPER_BEAM), **PLAIN_FOES, **SOLID})
+	   for k in range(6)},
+	**{f"recharge-foes{k}": Case((0x97000000 + 0x30516A1 * k) & 0xFFFFFFFF, 6,
+	                             {**PLAYER, **PLAIN_FOES, **(moves(1, HYPER_BEAM, 33) if k % 2 == 0 else moves(3, 33, HYPER_BEAM)),
+	                              **SOLID})
+	   for k in range(6)},
+})
 # Gyro Ball (360, effect 219: power 25 x the target's speed / the user's + 1, at most 150, from the speeds the last
 # turn-order compare stored). For both player battlers against Tackle and Growl or Leer, at their own speed and at speed
 # 20 (the turn's first compare stores it before any move); and for Magnemite beside Ralts with Gyro Ball and Tackle.

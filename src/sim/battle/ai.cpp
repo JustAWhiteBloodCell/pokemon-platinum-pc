@@ -59,8 +59,8 @@ std::uint32_t moveScore(const Move &m, const Battler &target, const Data &data) 
 	return lifted(m, target) ? 0 : typeScore(m.type, target.types, data.types, kNeutralScore);
 }
 
-// The damaging moves the AI estimates at 0 damage, so they are never its strongest (battle.md, Sucker Punch).
-constexpr std::array kUnestimated{Effect::SuckerPunch};
+// The damaging moves the AI estimates at 0 damage, so they are never its strongest (battle.md, Sucker Punch; Recharge).
+constexpr std::array kUnestimated{Effect::SuckerPunch, Effect::Recharge};
 
 // The moves whose power the AI works out from the compared speeds, as the battle does (battle.md, Gyro Ball).
 constexpr std::array kSpeedPowered{Effect::GyroBall};
@@ -576,7 +576,7 @@ constexpr std::array kChantFlagsOnly{Effect::NeverMiss,   Effect::LuckyChant,   
 // Screen; Morning Sun; Feint).
 constexpr std::array kBasicFlagsOnly{Effect::FocusEnergy, Effect::Poison, Effect::Toxic, Effect::FakeOut, Effect::Minimize,
                                      Effect::WakeUpSlap, Effect::Reflect, Effect::LightScreen, Effect::MorningSun,
-                                     Effect::Feint, Effect::Revenge, Effect::Swagger};
+                                     Effect::Feint, Effect::Revenge, Effect::Swagger, Effect::Recharge};
 // Mud Sport, AncientPower, Metal Claw, Low Kick and Follow Me are measured under flags 0, 1, 2, 3 and 7 (battle.md, Mud
 // Sport; AncientPower; Metal Claw; Low Kick and Grass Knot; Follow Me).
 constexpr std::uint32_t kSportFlags = aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) |
@@ -816,7 +816,7 @@ constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::LowerAttack, Effect
                                 Effect::RaiseAllChance, Effect::WakeUpSlap, Effect::FollowMe, Effect::Metronome,
                                 Effect::RaiseAttackChance, Effect::Reflect, Effect::LightScreen, Effect::MorningSun,
                                 Effect::Feint, Effect::Gravity, Effect::Mimic, Effect::HighCritical,
-                                Effect::Earthquake, Effect::Revenge, Effect::SuckerPunch};
+                                Effect::Earthquake, Effect::Revenge, Effect::SuckerPunch, Effect::Recharge};
 // The abilities the AI always knows: a load reads them with no draw.
 constexpr std::array<Ability, 3> kAlwaysKnown{Ability::ShadowTag, Ability::MagnetPull, Ability::ArenaTrap};
 

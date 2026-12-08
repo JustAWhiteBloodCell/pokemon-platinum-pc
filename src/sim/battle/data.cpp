@@ -30,14 +30,20 @@ Result<const Move *> moveOf(const Data &data, std::uint16_t id) {
 	return &data.moves[id];
 }
 
-// The slot a battler in Bide's turns must use, the first holding a move of effect 26 (battle.md, Bide).
-std::optional<std::uint8_t> bideSlot(const Battler &b, const Data &data) {
-	if ((b.condition & kBideTurns) == 0) {
-		return std::nullopt;
-	}
-	for (std::uint8_t s = 0; s < 4; ++s) {
-		if (b.moves[s] != 0 && b.moves[s] < data.moves.size() && data.moves[b.moves[s]].effect == Effect::Bide) {
-			return s;
+// The condition bits that take a battler's choice from it, and the effect of the move it must use (battle.md, Bide;
+// Recharge).
+constexpr std::array<std::pair<std::uint32_t, Effect>, 2> kLocks{{{kBideTurns, Effect::Bide},
+                                                                  {kRecharging, Effect::Recharge}}};
+
+std::optional<std::uint8_t> lockedSlot(const Battler &b, const Data &data) {
+	for (const auto &[bits, effect] : kLocks) {
+		if ((b.condition & bits) == 0) {
+			continue;
+		}
+		for (std::uint8_t s = 0; s < 4; ++s) {
+			if (b.moves[s] != 0 && b.moves[s] < data.moves.size() && data.moves[b.moves[s]].effect == effect) {
+				return s;
+			}
 		}
 	}
 	return std::nullopt;
@@ -87,7 +93,7 @@ constexpr std::array kDamagingEffects{
     Effect::PoisonChance, Effect::BurnChance,   Effect::BurnAndThaw,     Effect::Stomp,           Effect::Trap,
     Effect::Twister,      Effect::IceFang,        Effect::CrashOnMiss,     Effect::Pursuit,         Effect::GyroBall,
     Effect::FakeOut,      Effect::RaiseAllChance, Effect::WakeUpSlap,   Effect::WeightPower, Effect::RaiseAttackChance, Effect::HighCritical,
-    Effect::Earthquake, Effect::Revenge, Effect::SuckerPunch,
+    Effect::Earthquake, Effect::Revenge, Effect::SuckerPunch, Effect::Recharge,
 };
 
 bool attracted(const Battler &one, const Battler &other, const Data &data) {

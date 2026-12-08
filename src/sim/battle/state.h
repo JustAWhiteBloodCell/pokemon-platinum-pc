@@ -187,6 +187,7 @@ struct Turn {
 	std::array<bool, 4> hurtItself{};      // by battler, in its confusion (battle.md, Confusion)
 	std::array<bool, 4> slept{};           // by battler: asleep as its move came (battle.md, Sleep)
 	std::array<bool, 4> frozen{};          // by battler: frozen as its move came (battle.md, Freeze)
+	std::array<bool, 4> recharged{};       // by battler: its action spent recharging (battle.md, Recharge)
 	std::array<bool, 4> flinched{};        // by battler: a flinch chance passed against it (battle.md, Flinching)
 	std::array<std::uint16_t, 4> residual{};  // by battler: HP lost to poison or a burn at the turn's end
 	std::array<std::uint16_t, 4> squeezed{};  // by battler: HP lost to a trap at the turn's end

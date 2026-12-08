@@ -72,8 +72,9 @@ struct StatChange {
 // false when either is genderless or its species is not in the data.
 [[nodiscard]] bool attracted(const Battler &one, const Battler &other, const Data &data);
 
-// The slot a battler in Bide's turns must use: the first holding a move of effect 26 (battle.md, Bide).
-[[nodiscard]] std::optional<std::uint8_t> bideSlot(const Battler &battler, const Data &data);
+// The slot a battler that is not asked must use: in Bide's turns the first holding a move of effect 26, and with the
+// recharge mark the first holding a move of effect 80 (battle.md, Bide; Recharge).
+[[nodiscard]] std::optional<std::uint8_t> lockedSlot(const Battler &battler, const Data &data);
 
 // The move in `data` with id `id`. Refused: 0 or an id past the data's.
 [[nodiscard]] Result<const formats::move::Move *> moveOf(const Data &data, std::uint16_t id);

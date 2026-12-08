@@ -331,6 +331,34 @@ void swagger() {
 	PT_CHECK(failed && !failed->hit && still == kMaxStage);
 }
 
+// A recharge move (battle.md, Recharge): a hit marks the user, a miss does not; the next action is spent
+// with no draw and no PP, and a recharging foe is not asked.
+void recharge() {
+	Data d = data();
+	constexpr std::uint16_t kBeamMove = 94;  // not the ROM's number
+	d.moves[kBeamMove] = mv(raw(Effect::Recharge), raw(MoveKind::Physical), 150, raw(Target::Chosen));
+	BattleState s = four(20, 10, 19, 9, 0x8EA4);
+	s.battlers[0].moves = {kBeamMove, 33, 0, 0};
+	s.battlers[0].pp = {5, 35, 0, 0};
+	s.battlers[2].moves = {33, 0, 0, 0};
+	auto t = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+	PT_CHECK(t && (s.battlers[0].condition & kRecharging) != 0 && s.battlers[0].pp[0] == 4);
+	t = step(s, {.player = {Choice{1, 1}, Choice{0, 1}}}, d);  // Tackle asked for: the turn is spent
+	const auto spent = actionBy(t, 0);
+	PT_CHECK(t && t->recharged[0] && !spent && s.battlers[0].pp == (std::array<std::uint8_t, 4>{4, 35, 0, 0}));
+	PT_CHECK((s.battlers[0].condition & kRecharging) == 0);
+	BattleState g = four(20, 10, 19, 9, 0x8EA4);
+	g.battlers[0].moves = {kBeamMove, 0, 0, 0};
+	Data missing = d;
+	missing.moves[kBeamMove].accuracy = 1;  // a miss: no mark
+	PT_CHECK(step(g, {.player = {Choice{0, 1}, Choice{0, 1}}}, missing) && (g.battlers[0].condition & kRecharging) == 0);
+	BattleState f = four(20, 10, 19, 9, 0x8EA4);
+	f.battlers[1].moves = {33, kBeamMove, 0, 0};
+	f.battlers[1].condition |= kRecharging;
+	t = step(f, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+	PT_CHECK(t && t->recharged[1] && t->enemy[0].slot == 1);
+}
+
 // Toxic (battle.md, Toxic): the counter rises before each turn's end loss of 1/16 of the maximum HP times it; at
 // Synchronize the user gets plain poison.
 void toxic() {
@@ -824,11 +852,12 @@ void gamesTurns() {
 				down += s.battlers[b].hp == 0;
 			threes += down == 1;
 			const std::array<std::uint16_t, 4> was{s.battlers[0].hp, s.battlers[1].hp, s.battlers[2].hp, s.battlers[3].hp};
-			// A foe's target is not compared in Bide's turns, where the game's record keeps an old one (battle.md, Bide),
+			// A foe's target is not compared in Bide's turns or recharging, where the game's record keeps an old one
+			// (battle.md, Bide; Recharge),
 			// nor for Metronome, which picks its own (battle.md, Metronome).
 			const auto aimless = [&](std::uint8_t b) {
 				const std::uint16_t chosen = s.battlers[b].moves[want.slots[b] % 4];
-				return (s.battlers[b].condition & kBideTurns) != 0 ||
+				return (s.battlers[b].condition & (kBideTurns | kRecharging)) != 0 ||
 				       (chosen < d->moves.size() && d->moves[chosen].effect == Effect::Metronome);
 			};
 			const std::array<bool, 4> locked{false, aimless(1), false, aimless(3)};
@@ -1085,6 +1114,7 @@ int main() {
 	revenge();
 	suckerPunch();
 	swagger();
+	recharge();
 	ai();
 	flagsPerFoe();
 	turns();

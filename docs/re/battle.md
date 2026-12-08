@@ -1153,8 +1153,8 @@ with no critical or damage-roll draw, as Feint's failure does. When it works it 
 each battler's chosen move until the battler acts (`~/pt-explainer/out/effect-248-118.txt`).
 
 The AI: its damage estimate of Sucker Punch is 0, so under flag 7 it is never the strongest move, and beside Tackle
-the foe takes Tackle about 3 times in 4. Why the estimate is 0 is not known (`guess`: the estimate reads the
-target's chosen move, which is not set when the AI chooses). Flag 1 has draws of its own for it and flag 2 a block
+the foe takes Tackle about 3 times in 4. Why the estimate is 0 is not known (`guess`: a list of effects the
+estimate skips, as it skips the recharge moves too: see Recharge). Flag 1 has draws of its own for it and flag 2 a block
 with a draw; both are refused.
 
 `confirmed`: `battle_doubles.py`'s sucker cases, Sucker Punch beside Tackle and Tackle beside Sucker Punch for the
@@ -1163,6 +1163,29 @@ player battlers against Tackle and Growl or Leer, and for Magnemite and Ralts, s
 on most turns.
 
 **Not measured:** flags 1 and 2; a target's chosen move with variable power.
+
+## Recharge
+
+**Effect 80** (Hyper Beam 63, Blast Burn 307, Hydro Cannon 308, Frenzy Plant 338, Giga Impact 416, Rock Wrecker
+439, Roar of Time 459) is plain damage, with the same draws, and then marks its user: bit 0x00400000 of the battler's
+word at +0x70. A hit sets it, a knock-out too; a miss, no effect or a failure does not. The next turn the battler is
+not asked: no menu and no AI draw. It keeps its place in the turn order, and its action ends after the sleep and
+freeze checks with the bit cleared, a message, no PP used and no draw. The game also clears the bit at the end of
+the turn after the one that set it, so a battler kept from acting does not carry it on (`~/pt-explainer/out/effect-80.txt`).
+The game's record keeps the recharging battler's old target; the replay does not compare it.
+
+The AI: its damage estimate of a recharge move is 0, as for Sucker Punch, so under flag 7 it is never the strongest,
+and beside Tackle the foe takes Tackle about 3 times in 4. Flag 0 scores it as any damaging move; flag 1 as plain
+damage (`likely`, from the explainer); flag 2 has a block with HP thresholds and a draw for Truant, and is refused.
+
+`confirmed`: `battle_doubles.py`'s recharge cases, Hyper Beam beside Tackle and Tackle beside Hyper Beam for the
+player battlers against Tackle and Growl or Leer, and for Magnemite or Ralts beside the other with Tackle and Growl or
+Leer, six turns at 300 HP: 12 cases, 72 of 72 turns the same, 22 of them with the mark set at the turn's end. With
+the AI estimating it as plain damage, 36 of them differ. Two foes recharging together make no AI draw, which is the
+harness's mark of a turn's start, so each foe case has one Hyper Beam user.
+
+**Not measured:** a recharging battler asleep or frozen (refused); flag 2; a substitute; a switch or faint between
+the hit and the recharge.
 
 ## Swagger
 

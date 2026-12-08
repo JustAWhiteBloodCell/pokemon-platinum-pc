@@ -1486,6 +1486,20 @@ Result<void> playSuckerPunch(Context &c) {
 	return playFeint(c);
 }
 
+// A recharge move (battle.md, Recharge): plain damage; a hit that lands marks the user, a miss or no effect does not.
+Result<void> playRecharge(Context &c) {
+	const std::size_t before = c.turn.actions.size();
+	if (auto r = playDamage(c); !r) {
+		return r;
+	}
+	const bool landed = std::any_of(c.turn.actions.begin() + static_cast<std::ptrdiff_t>(before), c.turn.actions.end(),
+	                                [&](const Action &a) { return a.battler == c.who && a.hit && a.damage > 0; });
+	if (landed) {
+		c.state.battlers[c.who].condition |= kRecharging;
+	}
+	return {};
+}
+
 // Swagger (battle.md, Swagger): after the accuracy draw, the target's Attack two stages up unless at the top, then
 // confusion unless confused; it fails at the top and confused.
 Result<void> playSwagger(Context &c) {
@@ -1594,6 +1608,7 @@ const Family kMorningSunFamily{.handler = playMorningSun, .user = true};
 const Family kFeintFamily{.handler = playFeint, .chosen = true};
 const Family kSuckerFamily{.handler = playSuckerPunch, .chosen = true};
 const Family kSwaggerFamily{.handler = playSwagger, .chosen = true};
+const Family kRechargeFamily{.handler = playRecharge, .chosen = true};
 const Family kGravityFamily{.handler = playGravity, .field = true};
 const Family kMimicFamily{.handler = playMimic, .chosen = true};
 const Family kFocusFamily{.handler = playFocus, .user = true};
@@ -1610,7 +1625,7 @@ const Family kMetronomeFamily{.handler = playMetronome, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 87> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 88> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -1688,6 +1703,7 @@ const std::array<std::pair<Effect, const Family *>, 87> kFamilies{{
 	{Effect::Feint, &kFeintFamily},
 	{Effect::SuckerPunch, &kSuckerFamily},
 	{Effect::Swagger, &kSwaggerFamily},
+	{Effect::Recharge, &kRechargeFamily},
 	{Effect::Gravity, &kGravityFamily},
 	{Effect::Mimic, &kMimicFamily},
 	{Effect::LightScreen, &kScreenFamily},
@@ -1753,6 +1769,16 @@ Result<bool> beforeMove(BattleState &s, std::uint8_t who, const Move &m, const D
 	}
 	if (biding && (confused || (self.status & (kSleepTurns | kFreezeBit)) != 0)) {
 		return fail(std::format("battle: Bide's turns of battler {} confused, asleep or frozen are not measured", who));
+	}
+	// The recharge comes after the sleep and freeze checks and before the others, and spends the action with no draw;
+	// asleep or frozen the mark would wait for the turn's end (battle.md, Recharge).
+	if ((self.condition & kRecharging) != 0) {
+		if ((self.status & (kSleepTurns | kFreezeBit)) != 0) {
+			return fail(std::format("battle: battler {} recharging while asleep or frozen is not measured", who));
+		}
+		self.condition &= ~kRecharging;
+		turn.recharged[who] = true;
+		return false;
 	}
 	if (staysFrozen(s.rng, self, m)) {  // before a flinch (battle.md, Freeze)
 		turn.frozen[who] = true;
