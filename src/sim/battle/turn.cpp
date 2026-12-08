@@ -322,6 +322,14 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 	}
 	for (std::uint8_t b = 0; b < state.count; ++b) {
 		state.aimedAt[b] = choice[b].target;
+		// A raging battler that chose another move keeps only the rage bit of its condition word: the game's AND
+		// wipes the others (battle.md, Rage). The bit itself goes as it acts.
+		Battler &x = state.battlers[b];
+		const std::uint16_t chosen = x.moves[choice[b].slot];
+		const bool rage = chosen < data.moves.size() && data.moves[chosen].effect == raw(Effect::Rage);
+		if ((x.condition & kRaging) != 0 && !rage) {
+			x.condition &= kRaging;
+		}
 	}
 	const auto order = sortForTurn(state, priority);
 	opening(state);

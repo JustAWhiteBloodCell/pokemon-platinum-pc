@@ -745,6 +745,15 @@ CASES.update({
 	                         {**PLAYER, **moves(1, RAGE, 33), **moves(3, 33, RAGE), **SOLID})
 	   for k in range(6)},
 })
+# Rage's clear with another bit of +0x70 set: the rage-foes cases with Defense Curl's bit (0x40000000) on both foes,
+# which must survive the clear (battle.md, Rage).
+CURLED = (0x40000000).to_bytes(4, "little")
+CASES.update({
+	f"rage-curled{k}": Case((0xBE000000 + 0x30516A1 * k) & 0xFFFFFFFF, 6,
+	                        {**PLAYER, **moves(1, RAGE, 33), **moves(3, 33, RAGE), **SOLID,
+	                         (1, CONDITION): CURLED, (3, CONDITION): CURLED})
+	for k in range(6)
+})
 # Hidden Power (237, effect 135: type and power from the IVs, battler +0x14) beside Tackle for the player battlers, at
 # six IV words, against Tackle and Growl or Leer; and for Magnemite and Ralts against Growl. Encore (227, effect 90: the
 # target repeats its last move) the same way, six turns at 300 HP.

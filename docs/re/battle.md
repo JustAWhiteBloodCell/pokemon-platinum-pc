@@ -1475,19 +1475,21 @@ keeps the HP as it was, even above the new maximum, which the engine does not pl
 **Effect 81** (Rage 99, Normal, physical, power 20, at one chosen battler) plays as plain damage: accuracy, critical
 hit and random factor. A hit sets bit 0x800000 of the user's condition word (+0x70), the rage mark; a miss clears it
 (`likely`: no record has a Rage miss). Each damaging hit a marked battler takes while it still stands raises its attack
-stage by 1, up to 12, with no draw and no pass, from any attacker. The mark goes as its battler acts with another move
-that turn, so hits it takes before then still raise its attack; a switch clears it, Baton Pass too
-(`~/pt-explainer/out/effect-81.txt`). The explainer read the clear as an AND that would keep the bit and wipe the
-others; the records show the bit gone at the turn's end.
+stage by 1, up to 12, with no draw and no pass, from any attacker. When a marked battler chooses another move, the
+game's start-of-turn clear ANDs its condition word with 0x800000: the rage bit stays and every other bit of the word
+goes (confusion, Defense Curl, a curse, a hold and the rest), a bug in the game. The rage bit then goes as the
+battler acts, so hits it takes before then still raise its attack; a switch clears it, Baton Pass too
+(`~/pt-explainer/out/effect-81.txt`).
 
 The AI scores it as plain damage of power 20: no flag reads the mark.
 
 `confirmed`: `battle_doubles.py`'s rage cases, Rage beside Tackle and Tackle beside Rage for the player battlers
 against Tackle and Growl or Leer, and for Magnemite and Ralts against Tackle, six turns at 300 HP: 12 cases, 72 of 72
 turns the same. With no attack raise, 26 of them differ; with the mark kept after another move, 8; with the mark
-cleared as the turn starts in place of as its battler acts, 2.
+cleared as the turn starts in place of as its battler acts, 2. The rage-curled cases, the foe cases with Defense
+Curl's bit set on both foes: 6 cases, 36 of 36 turns the same; with the other bits kept, 5 differ.
 
-**Not measured:** a Rage miss; a switch while raging; the other bits of the condition word at the clear.
+**Not measured:** a Rage miss; a switch while raging; the wipe in a single battle.
 
 ## Hidden Power
 

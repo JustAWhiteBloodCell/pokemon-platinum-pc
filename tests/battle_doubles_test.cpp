@@ -664,8 +664,9 @@ void rage() {
 	PT_CHECK(step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d).has_value());
 	const std::uint8_t raised = s.battlers[0].stages[Attack];
 	PT_CHECK((s.battlers[0].condition & kRaging) != 0 && raised > kNeutralStage && s.battlers[0].hp < 100);
+	s.battlers[0].condition |= kCurled;  // wiped as the raging battler chooses another move (battle.md, Rage)
 	PT_CHECK(step(s, {.player = {Choice{1, 1}, Choice{0, 1}}}, d).has_value());
-	PT_CHECK((s.battlers[0].condition & kRaging) == 0 && s.battlers[0].stages[Attack] >= raised);
+	PT_CHECK(s.battlers[0].condition == 0 && s.battlers[0].stages[Attack] >= raised);
 }
 
 // Hidden Power (battle.md, Hidden Power): its type and power from the IVs.
