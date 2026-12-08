@@ -1511,6 +1511,34 @@ Result<void> playMetronome(Context &c) {
 	return play(calledContext, m);
 }
 
+// Copycat (battle.md, Copycat): the last move any battler used, unless none was or it is on Metronome's list, which
+// fails with no draw and a pass at the end; else that move as if chosen, at a foe drawn when it takes one.
+Result<void> playCopycat(Context &c) {
+	BattleState &s = c.state;
+	const std::uint16_t copied = s.battleLast;
+	const bool barred = copied == 0 || std::ranges::contains(c.data.uncallable, copied);
+	if (s.count != kDoubleCount) {
+		return fail("battle: Copycat in a single battle is not measured");
+	}
+	if (barred) {
+		Action a = actionOf(c, c.who);
+		a.hit = false;
+		c.turn.actions.push_back(a);
+		pass(s);
+		return {};
+	}
+	if (auto p = played(copied, c.data); !p) {
+		return fail(std::format("battle: Copycat called move {}, which is not played: {}", copied, p.error().message));
+	}
+	const Move &m = c.data.moves[copied];
+	const Move used = sported(charged(hidden(m, s.battlers[c.who]), s.battlers[c.who]), sportsOn(std::span(s.battlers).first(s.count)));
+	const std::uint8_t target = m.target == Target::Chosen ? pickFoe(s, c.who) : c.choice.target;
+	Context calledContext{.state = s, .who = c.who, .choice = Choice{c.choice.slot, target},
+	                      .move = used, .data = c.data, .speedOrder = c.speedOrder, .turn = c.turn, .biding = false,
+	                      .id = copied};
+	return play(calledContext, m);
+}
+
 // Follow Me (battle.md, Follow Me): no draw and no failure; the user's side takes it as its Follow Me user, the last
 // one this turn, for the rest of the turn.
 Result<void> playFollowMe(Context &c) {
@@ -2033,10 +2061,11 @@ const Family kRiseFamily{.handler = playMagnetRise, .user = true};
 const Family kMudSportFamily{.handler = playMark, .field = true};
 const Family kFollowFamily{.handler = playFollowMe, .user = true};
 const Family kMetronomeFamily{.handler = playMetronome, .varies = true};
+const Family kCopycatFamily{.handler = playCopycat, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 109> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 110> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -2142,6 +2171,7 @@ const std::array<std::pair<Effect, const Family *>, 109> kFamilies{{
 	{Effect::WeightPower, &kDamageFamily},
 	{Effect::FollowMe, &kFollowFamily},
 	{Effect::Metronome, &kMetronomeFamily},
+	{Effect::Copycat, &kCopycatFamily},
 	{Effect::RaiseAllChance, &kDamageFamily},
 	{Effect::RaiseAttackChance, &kDamageFamily},
 	{Effect::HighCritical, &kDamageFamily},
@@ -2432,7 +2462,9 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 	Context c{.state = state, .who = who, .choice = choice, .move = used, .data = data, .speedOrder = speedOrder,
 	          .turn = turn, .biding = biding, .id = id,
 	          .previous = previous};
-	return play(c, m);
+	auto r = play(c, m);
+	state.battleLast = id;  // after the move: Copycat reads the one before it (battle.md, Copycat)
+	return r;
 }
 
 // Future Sight at a turn's end (battle.md, Future Sight): each slot's countdown falls, and at 0 the move lands on

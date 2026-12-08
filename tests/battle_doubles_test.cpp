@@ -3,6 +3,7 @@
 // PT_BATTLE_DOUBLES set (tools/harness/battle_doubles.py record writes the file), every recorded turn of the game's
 // cases with the moves the engine plays is played from the same state and seed and must end the same.
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <format>
@@ -787,6 +788,31 @@ void leechSeed() {
 	PT_CHECK(grass.count == 4 && grass.battlers[1].moveEffects == 0);
 }
 
+// Copycat (battle.md, Copycat): it fails before any move is used, and later plays the last one used, by any battler.
+void copycat() {
+	Data d = data();
+	constexpr std::uint16_t kCopycatMove = 78;  // not the ROM's number
+	d.moves[kCopycatMove] = mv(raw(Effect::Copycat), raw(MoveKind::Status), 0, raw(Target::Varies));
+	d.moves[kCopycatMove].accuracy = 0;
+	BattleState s = four(1, 10, 19, 9, 0xC0CA);  // the slowest: the Growls come first
+	s.battlers[0].moves = {kCopycatMove, 0, 0, 0};
+	s.battlers[0].pp = {20, 0, 0, 0};
+	s.battlers[2].moves = {45, 0, 0, 0};
+	s.battlers[1].moves = s.battlers[3].moves = {45, 0, 0, 0};
+	auto first = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+	PT_CHECK(first.has_value());
+	const bool copied = first && std::ranges::any_of(first->actions, [](const Action &a) {
+		return a.battler == 0 && a.move == 45;
+	});
+	PT_CHECK(copied && s.battleLast != 0);
+	BattleState fresh = s;  // the fastest, before any move this battle: it fails
+	fresh.battleLast = 0;
+	fresh.battlers[0].speed = 60;
+	auto failed = step(fresh, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+	PT_CHECK(failed && !failed->actions.empty() && failed->actions.front().battler == 0 &&
+	         !failed->actions.front().hit);
+}
+
 // Toxic (battle.md, Toxic): the counter rises before each turn's end loss of 1/16 of the maximum HP times it; at
 // Synchronize the user gets plain poison.
 void toxic() {
@@ -1279,6 +1305,7 @@ void gamesTurns() {
 			s.encoreLeft = carried.encoreLeft;
 			s.aimedAt = carried.aimedAt;
 			s.rolls = carried.rolls;
+			s.battleLast = carried.battleLast;
 			s.locked = carried.locked;
 			s.lockedBy = carried.lockedBy;
 			s.foreseen = carried.foreseen;
@@ -1308,11 +1335,12 @@ void gamesTurns() {
 			const std::array<std::uint16_t, 4> was{s.battlers[0].hp, s.battlers[1].hp, s.battlers[2].hp, s.battlers[3].hp};
 			// A foe's target is not compared in Bide's turns or recharging, where the game's record keeps an old one
 			// (battle.md, Bide; Recharge),
-			// nor for Metronome, which picks its own (battle.md, Metronome).
+			// nor for Metronome or Copycat, which pick their own and write it there (battle.md, Metronome; Copycat).
 			const auto aimless = [&](std::uint8_t b) {
 				const std::uint16_t chosen = s.battlers[b].moves[want.slots[b] % 4];
 				return (s.battlers[b].condition & (kBideTurns | kRecharging)) != 0 ||
-				       (chosen < d->moves.size() && d->moves[chosen].effect == Effect::Metronome);
+				       (chosen < d->moves.size() && (d->moves[chosen].effect == Effect::Metronome ||
+				                                     d->moves[chosen].effect == Effect::Copycat));
 			};
 			const std::array<bool, 4> locked{false, aimless(1), false, aimless(3)};
 			auto t = step(s, {.player = {Choice{want.slots[0], want.targets[0]},
@@ -1587,6 +1615,7 @@ int main() {
 	rollout();
 	endure();
 	leechSeed();
+	copycat();
 	flail();
 	ai();
 	flagsPerFoe();

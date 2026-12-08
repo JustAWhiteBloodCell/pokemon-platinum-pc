@@ -62,6 +62,7 @@ enum class Effect : std::uint16_t {
 	ConfusionChance = 76,
 	Paralyse = 67,  // Thunder Wave
 	Metronome = 83,  // a move picked by draws, played as if chosen
+	Copycat = 242,   // the last move any battler used, played as if chosen
 	LevelDamage = 87,
 	LockOn = 94,
 	MeanLook = 106,

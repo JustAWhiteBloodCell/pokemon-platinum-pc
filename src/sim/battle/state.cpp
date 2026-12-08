@@ -20,7 +20,7 @@ constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'S'};
 
 namespace {
 
-constexpr std::uint32_t kVersion = 34;
+constexpr std::uint32_t kVersion = 35;
 
 }  // namespace
 
@@ -63,7 +63,7 @@ namespace {
 
 constexpr std::size_t kSize = 4 + 4 + 1 + 1 + 4 * kBattlerBytes + 4 + 4 + 1 + 4 + 4 + 1 + 4 + 1 + 1 + 1 + 4 + 1 + 1 +
                               5 * (kBattlerBytes + 1) + 1 + 2 + 1 + 1 + 1 + 4 + 4 * 2 + 4 + 2 + 4 * 2 + 4 * 6 + 2 + 4 * 4 + 4 * 4 + 2 + 2 * 2 + 4 * 2 + 1 + 2 + 4 + 4 + 4 +
-                              4 + 4 * 2 + 4 + 4 + 4 + 4;
+                              4 + 4 * 2 + 4 + 4 + 4 + 4 + 2;
 
 }  // namespace
 
@@ -251,6 +251,7 @@ std::vector<std::uint8_t> save(const BattleState &s) {
 	for (std::uint8_t left : s.rolls) {
 		put(out, left, 1);
 	}
+	put(out, s.battleLast, 2);
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -397,6 +398,7 @@ Result<void> loadDouble(std::span<const std::uint8_t> bytes, std::size_t &at, Ba
 			return fail("the battle state has Rollout with 5 or more uses left");
 		}
 	}
+	s.battleLast = static_cast<std::uint16_t>(get(bytes, at, 2));
 	if (s.replacing != 0 && s.replacing != 2 && s.replacing != kNoBattler) {
 		return fail(std::format("the battle state has battler {} waiting for a member", s.replacing));
 	}

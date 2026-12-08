@@ -144,6 +144,8 @@ struct BattleState {
 	std::array<std::uint8_t, 4> aimedAt{};
 	// By battler: Rollout's uses left in its chain, while the lock is on (battle.md, Rollout); none as it comes in.
 	std::array<std::uint8_t, 4> rolls{};
+	// The last move any battler used, which Copycat calls; 0 before the first (battle.md, Copycat).
+	std::uint16_t battleLast = 0;
 	bool operator==(const BattleState &) const = default;
 };
 

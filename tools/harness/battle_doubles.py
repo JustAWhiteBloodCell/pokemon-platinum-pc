@@ -810,6 +810,27 @@ CASES.update({
 	                               {**PLAYER, **PLAIN_FOES, **moves(b, ROLLOUT, 33), **BIG})
 	   for b in (1, 3) for k in range(6)},
 })
+# Copycat (383, effect 242: the battle's last move used) beside Tackle for the player battlers against Tackle and Growl
+# or Leer, and for Magnemite and Ralts against Tackle; Stockpile (254, effect 160), Spit Up (255, effect 161) and
+# Swallow (256, effect 162) for the foes beside Tackle, at half their HP so Swallow heals, and Stockpile alone for the
+# player battlers. Six turns at 999 HP.
+COPYCAT, STOCKPILE, SPIT_UP, SWALLOW = 383, 254, 255, 256
+HALF_FOES = {(i, HP): u16(500) for i in (1, 3)}
+CASES.update({
+	**{f"copycat-player{k}": Case((0xC9000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+	                              {**moves(0, COPYCAT, 33), **moves(2, 33, COPYCAT), **PLAIN_FOES, **BIG})
+	   for k in range(6)},
+	**{f"copycat-foes{k}": Case((0xCA000000 + 0x30516A1 * k) & 0xFFFFFFFF, 6,
+	                            {**PLAYER, **moves(1, COPYCAT, 33), **moves(3, 33, COPYCAT), **BIG})
+	   for k in range(6)},
+	**{f"stockpile-player{k}": Case((0xCB000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+	                                {**moves(0, STOCKPILE, 33), **moves(2, 33, STOCKPILE), **PLAIN_FOES, **BIG})
+	   for k in range(6)},
+	**{f"stockpile-foes{k}": Case((0xCC000000 + 0x30516A1 * k) & 0xFFFFFFFF, 6,
+	                              {**PLAYER, **moves(1, STOCKPILE, SPIT_UP, SWALLOW, 33),
+	                               **moves(3, 33, STOCKPILE, SPIT_UP, SWALLOW), **BIG, **HALF_FOES})
+	   for k in range(12)},
+})
 # Gyro Ball (360, effect 219: power 25 x the target's speed / the user's + 1, at most 150, from the speeds the last
 # turn-order compare stored). For both player battlers against Tackle and Growl or Leer, at their own speed and at speed
 # 20 (the turn's first compare stores it before any move); and for Magnemite beside Ralts with Gyro Ball and Tackle.

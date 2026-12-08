@@ -1544,6 +1544,26 @@ the AI asked under Encore, 26 (and 9 refused); without flag 0's -8, 3.
 **Not measured:** an Encore on a move with no PP left or a barred effect; a switch; flag 2's block (refused); Encore
 in a single battle (refused).
 
+## Copycat
+
+**Effect 242** (Copycat 383, Normal, status, target 0x01) plays the last move any battler used in the battle (ctx
++0x3048, `guess` from the code; the engine keeps it in `BattleState::battleLast`, set as each move ends, so Copycat's
+own use counts as the last after it). With no move used yet, or a move on the ROM's list Metronome reads, it fails
+with no draw and a pass. Else the move plays as if chosen, Copycat's PP spent, the called move's not; a move at one
+chosen battler takes a foe drawn then (LR 0x02253BC5), as Metronome's pick does, and the game writes that target into
+the user's chosen-target slot (`~/pt-explainer/out/effect-242.txt`).
+
+The AI's flag 0 gives -10 when no move has been used yet and the AI moves first (`likely`: the records cannot tell it
+apart, the AI's battler never wanting Copycat on the first turn either way).
+
+`confirmed`: `battle_doubles.py`'s copycat cases, Copycat beside Tackle and Tackle beside Copycat for the player
+battlers against Tackle and Growl or Leer, and for Magnemite and Ralts against Tackle, six turns at 999 HP: 72 of 72
+turns the same. With the last move taken before Copycat's own use, 29 of them are the same; without the drawn foe,
+35.
+
+**Not measured:** a copied move on Metronome's list other than Copycat itself (`likely`); a copied move the engine
+does not play (refused); Copycat in a single battle (refused); flag 2's block (refused).
+
 ## Leech Seed
 
 **Effect 84** (Leech Seed 73, Grass, status, accuracy 90, at one chosen battler) seeds the target. After the accuracy
