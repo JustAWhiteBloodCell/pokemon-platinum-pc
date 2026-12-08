@@ -28,6 +28,16 @@ struct TradeScreen {
 	bool operator==(const TradeScreen &) const = default;
 };
 
+// The master brightness on the screen with the ball, the Pokémon and the messages (trade.md, The demo): toward black or
+// white by `level` sixteenths.
+enum class TradeFade : std::uint8_t { Black, White };
+struct TradeBrightness {
+	TradeFade toward = TradeFade::Black;
+	std::uint8_t level = 0;  // 0 (none) to 16 (all black or all white)
+	bool operator==(const TradeBrightness &) const = default;
+};
+[[nodiscard]] TradeBrightness tradeBrightness(std::uint32_t frame);
+
 // One DS frame. A screen that is done stays as it is.
 void stepTrade(TradeScreen &screen);
 

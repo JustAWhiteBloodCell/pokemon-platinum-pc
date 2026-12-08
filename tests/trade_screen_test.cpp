@@ -55,10 +55,45 @@ void timeline() {
 	using Heard = std::pair<std::uint32_t, std::uint16_t>;
 	PT_CHECK(sounds.size() == 18 && (sounds.front() == Heard{353, 1704}) && (sounds[1] == Heard{427, 1510}));
 	PT_CHECK((sounds[16] == Heard{2231, 1510}) && (sounds[17] == Heard{2369, apps::kTradeFanfare}) && s.fanfare);
-	PT_CHECK((shown == std::vector<std::uint32_t>{68, 191, 312, 2371, 2645}) && s.message == 3);
+	PT_CHECK((shown == std::vector<std::uint32_t>{68, 191, 312, 2371, 2645, 2766}) && !s.message);
 	auto after = s;
 	apps::stepTrade(after);
 	PT_CHECK(after == s);
+}
+
+// trade_swap.py's log of engine A's master brightness in trade 2: (frame, level), toward black (B) or white (W) at
+// each change. The level holds until the next.
+struct Logged {
+	std::uint32_t frame;
+	char toward;
+	std::uint8_t level;
+};
+constexpr Logged kBrightness[] = {
+	{0, 'B', 16},    {10, 'B', 15},   {38, 'B', 1},    {40, 'B', 0},    {463, 'B', 1},   {467, 'B', 2},
+	{469, 'B', 3},   {473, 'B', 4},   {475, 'B', 5},   {479, 'B', 6},   {481, 'B', 7},   {485, 'B', 8},
+	{487, 'B', 9},   {491, 'B', 10},  {493, 'B', 11},  {497, 'B', 12},  {499, 'B', 13},  {503, 'B', 14},
+	{505, 'B', 15},  {507, 'B', 16},  {545, 'B', 14},  {557, 'B', 2},   {559, 'B', 0},   {1147, 'W', 4},
+	{1153, 'W', 16}, {1163, 'W', 10}, {1165, 'W', 5},  {1167, 'W', 0},  {1371, 'W', 1},  {1401, 'W', 16},
+	{1414, 'W', 14}, {1428, 'W', 0},  {1494, 'W', 1},  {1524, 'W', 16}, {1534, 'W', 14}, {1548, 'W', 0},
+	{1744, 'W', 1},  {1774, 'W', 16}, {1785, 'W', 14}, {1799, 'W', 0},  {2085, 'B', 2},  {2099, 'B', 16},
+	{2111, 'B', 15}, {2141, 'B', 0},  {2789, 'B', 1},  {2819, 'B', 16},
+};
+
+// Each listed frame shows its level; through 40-544 every change is listed, so each frame there shows the
+// level of the last listed frame at or before it.
+void brightness() {
+	const auto towardOf = [](char c) { return c == 'W' ? apps::TradeFade::White : apps::TradeFade::Black; };
+	for (const Logged &l : kBrightness) {
+		const apps::TradeBrightness b = apps::tradeBrightness(l.frame);
+		PT_CHECK(b.level == l.level && (l.level == 0 || b.toward == towardOf(l.toward)));
+	}
+	for (std::uint32_t f = 40; f < 545; ++f) {
+		const Logged *last = nullptr;
+		for (const Logged &l : kBrightness) {
+			last = l.frame <= f ? &l : last;
+		}
+		PT_CHECK(last != nullptr && apps::tradeBrightness(f).level == last->level);
+	}
 }
 
 void write(const std::string &path, const render::Picture &p) {
@@ -79,7 +114,8 @@ struct Compared {
 	std::uint16_t received;
 	std::uint32_t frame;
 };
-constexpr Compared kCompared[] = {{"t2-0254", 2, 93, 254}, {"t2-2504", 2, 93, 2504}, {"t0-2504", 0, 63, 2504}};
+constexpr Compared kCompared[] = {{"t2-0254", 2, 93, 254}, {"t2-2504", 2, 93, 2504}, {"t2-2804", 2, 93, 2804},
+								 {"t0-2504", 0, 63, 2504}};
 constexpr std::uint16_t kGiven = 387;
 constexpr std::uint16_t kSpeciesNames = 412;  // the species names' message bank (text.md)
 
@@ -128,9 +164,8 @@ void playersRom() {
 		buffers[0] = apps::characters((*species)[kGiven]);
 		buffers[1] = apps::characters((*traders)[c.trade]);
 		buffers[2] = apps::characters((*traders)[c.trade + formats::trade::kTrainerNameOffset]);
-		PT_CHECK(s.message.has_value());
 		const render::Picture box = apps::messagePicture((*lines)[s.message.value_or(0)], 0, *font, *messageArt, buffers);
-		const render::Picture p = apps::tradePicture(*art, s, *given, *received, &box);
+		const render::Picture p = apps::tradePicture(*art, s, *given, *received, s.message ? &box : nullptr);
 		PT_CHECK(p.rgba != apps::blackScreen().rgba);
 		if (folder != nullptr) {
 			write(folder + std::string("/") + c.name + ".ppm", p);
@@ -141,13 +176,18 @@ void playersRom() {
 		apps::stepTrade(crossing);
 	}
 	auto sprite = assets::pokemonSprite(tree, {kGiven, false, false, false});
-	PT_CHECK(sprite && apps::tradePicture(*art, crossing, *sprite, *sprite, nullptr).rgba == apps::blackScreen().rgba);
+	PT_CHECK(sprite.has_value());
+	if (sprite) {
+		const render::Picture white = apps::tradePicture(*art, crossing, *sprite, *sprite, nullptr);
+		PT_CHECK(white.rgba[0] == 0xFF && white.rgba[1] == 0xFF);  // phase 3 starts in white (trade.md, The demo)
+	}
 }
 
 }  // namespace
 
 int main() {
 	timeline();
+	brightness();
 	playersRom();
 	return test::finish("trade_screen_test");
 }

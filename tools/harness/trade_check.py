@@ -23,7 +23,7 @@ SHOT_LEAD = 4      # a shot named S is the demo's frame S + 4
 WIDTH, HEIGHT = 256, 192
 PHASE6 = 2103      # from this frame engine A is on the top screen
 CLEAR = b"\xff\x00\xff"
-COMPARED = {2: (254, 2504), 0: (2504,)}
+COMPARED = {2: (254, 2504, 2804), 0: (2504,)}
 
 
 def png(path: Path) -> bytes:

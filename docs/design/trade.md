@@ -21,12 +21,13 @@ the flat backdrop (members 21-23), the platform (cell 7 of members 7-10, centred
 front sprite until the ball takes it at 353 or the received one's from its cry at 2281, and the message box the
 caller makes with `messagePicture` (bank 350, the given Pokémon's name in buffer 0, the received one's in 1, the
 other trainer's in 2). The sprite's top is row 41 plus its blank rows below, at x 128: the game's rule for Turtwig,
-Haunter and Abra, whose heights and rises differ; the rise is not used. The other phases are black.
+Haunter and Abra, whose heights and rises differ; the rise is not used. The other phases are black. Over every phase the master brightness of `apps::tradeBrightness` (trade.md, Fades)
+darkens or whitens the picture.
 
 `tools/harness/trade_check.py` compares the pictures `trade_screen_test` writes (`PT_TRADE_PICTURES`) with the
-game's: trade 2 at frames 254 (phase 0, the second message) and 2504 (phase 6, the third), and trade 0 at 2504 (Abra).
-0 px differ in all three. Not compared: the fades, the platform's and the sprite's first and last frames, and
-frames with the ball.
+game's: trade 2 at frames 254 (phase 0, the second message), 2504 (phase 6, the third) and 2804 (the last fade, half
+way), and trade 0 at 2504 (Abra). 0 px differ in all four. Not compared: the platform's and the sprite's first and
+last frames, and frames with the ball.
 
 ## Not built yet
 
@@ -34,5 +35,5 @@ frames with the ball.
   they are in the script runner.
 - Keeping `Traded` in the saved state, and writing a traded Pokémon's save entry (met place 2001, ball 4, terrain 0,
   the trainer's name, gender and language, the contest values, the held item).
-- The demo's picture past phases 0 and 6, and in them: the fades, the ball (member 27, 3D), the glows and flashes
+- The demo's picture past phases 0 and 6, and in them: the ball (member 27, 3D), the glows and flashes
   (cells of members 7-10) and the light streaks (11-14); and the request from 553 that opens it in play.

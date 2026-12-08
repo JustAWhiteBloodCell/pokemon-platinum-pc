@@ -45,12 +45,28 @@ void drawSprite(render::Picture &out, const assets::PokemonSprite &s) {
 	pasteOpaque(out, s.picture.rgba, s.picture.width, s.picture.height, kSpriteX - half, kSpriteTop + std::int64_t{s.height});
 }
 
+// The DS's master brightness: each 5-bit channel `level` sixteenths of the way to black or to white, rounded down.
+void brighten(render::Picture &out, TradeBrightness b) {
+	if (b.level == 0) {
+		return;
+	}
+	for (std::size_t i = 0; i < out.rgba.size(); i += render::kRgbaBytes) {
+		for (std::size_t c = 0; c < render::kColorChannels; ++c) {
+			const unsigned five = narrow8(out.rgba[i + c]);
+			const unsigned moved = b.toward == TradeFade::Black ? five - five * b.level / kBlendFull
+																: five + (kChannelMask - five) * b.level / kBlendFull;
+			out.rgba[i + c] = widen5(moved);
+		}
+	}
+}
+
 }  // namespace
 
 render::Picture tradePicture(const TradeArt &art, const TradeScreen &screen, const assets::PokemonSprite &given,
 							 const assets::PokemonSprite &received, const render::Picture *message) {
 	render::Picture out = blackScreen();
 	if (screen.phase != kGivenPhase && screen.phase != kReceivedPhase) {
+		brighten(out, tradeBrightness(screen.frame));
 		return out;
 	}
 	drawLayer(out, art.stage.screen, art.stage.tiles, art.stage.colors.colors);
@@ -64,6 +80,7 @@ render::Picture tradePicture(const TradeArt &art, const TradeScreen &screen, con
 	if (message != nullptr) {
 		pasteOpaque(out, *message, kMessageBoxAt[0], kMessageBoxAt[1]);
 	}
+	brighten(out, tradeBrightness(screen.frame));
 	return out;
 }
 

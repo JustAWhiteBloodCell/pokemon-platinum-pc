@@ -76,13 +76,34 @@ starts the swap and runs 2825 frames. In frames from its init:
 
 With every frame drawn (`PT_TRADE_CHANGES`, trade 2), the bottom screen fades in one step every other frame from
 11 to 43, and its message box changes 4 frames after each print: the first message shows at 68, the second at 191,
-and the box is cleared at 312 (`confirmed` for these three; the last two are taken to show 4 frames after their print
-as well, `likely`). The four messages are entries 0-3 of message bank 350, printed whole at once (`likely`): the given Pokémon's
+and the box is cleared at 312; on the top screen the third shows at 2371, the fourth at 2645, and the box is cleared at
+2766 (`confirmed`). The four messages are entries 0-3 of message bank 350, printed whole at once (`likely`): the given Pokémon's
 nickname, the received one's and the other trainer's name stand in them. The given and the received Pokémon are
 front sprites that do not move, x-centred on 128 with their top at row 41 plus the sprite's blank rows below, over a
 platform that is cell 7 of members 7-10 centred at (128, 100) (`confirmed` by `trade_check.py`, 0 px differ at three
 frames in phases 0 and 6; [trade.md](../design/trade.md)). The ball is the archive's one 3D model, member 27 (`likely`); its paths
 are computed, not animated from a file.
+
+**Fades** (`confirmed` by `trade_swap.py`, both engines' master brightness read each frame, and by `trade_check.py`
+at frame 2804). Each fade steps every 2 frames from its first step: the level, kept in 4096ths of a sixteenth, moves
+by (to − from) × 4096 ÷ steps, rounded toward zero; the brightness shown is its whole part, and the last step lands on
+the target. In frames from the demo's init, black (B) or white (W), from level to level in steps:
+
+| First step | Toward | Levels | Steps |
+|---|---|---|---|
+| 10 | B | 16 → 0 | 16 |
+| 461 | B | 0 → 16 | 24 |
+| 545 | B | 16 → 0 | 8 |
+| 1147 | W | 0 → 16 | 4 |
+| 1163 | W | 16 → 0 | 3 |
+| 1371, 1494, 1744 | W | 0 → 16 | 16 |
+| 1414, 1534, 1785 | W | 16 → 0 | 8 |
+| 2085 | B | 0 → 16 | 8 |
+| 2111 | B | 16 → 0 | 16 |
+| 2789 | B | 0 → 16 | 16 |
+
+Before frame 10 both screens are black. Both engines fade alike but for phase 6, where the screen without the
+Pokémon stays black from 2099.
 
 Which screen shows the 3D ball, the sprites and the text (bit 15 of 0x04000304, read each frame): the bottom from
 phase 0's start, the top from 758 (inside phase 1, as the ball climbs), the bottom again at 1158 (phase 2), the top

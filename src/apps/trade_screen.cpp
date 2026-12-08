@@ -54,6 +54,7 @@ constexpr std::array kEvents{
 	Event{2369, Kind::Fanfare},
 	Event{2371, Kind::Message, 2},
 	Event{2645, Kind::Message, 3},
+	Event{2766, Kind::Clear},
 	Event{kTradeFrames, Kind::End},
 };
 
@@ -77,7 +78,48 @@ constexpr std::array<Handler, kKinds> kHandlers{
 	[](TradeScreen &s, std::uint16_t) { s.done = true; },
 };
 
+// A fade (trade.md, The demo): from `first` on, a step every kFadeStepFrames frames moves the level from `from` to
+// `to` in `steps` steps. The level is kept in 4096ths and moves by (to - from) / steps each step, rounded toward zero;
+// the shown level is its whole part, and the last step lands on `to`.
+struct Fade {
+	std::uint32_t first = 0;
+	TradeFade toward = TradeFade::Black;
+	std::uint8_t from = 0, to = 0, steps = 1;
+};
+constexpr std::uint32_t kFadeStepFrames = 2;
+constexpr std::int32_t kFadeOne = 4096;
+constexpr std::uint8_t kFull = 16;
+constexpr auto kBlack = TradeFade::Black, kWhite = TradeFade::White;
+
+// The harness's fades in order (trade_swap.py, engine A's master brightness); black before the first.
+constexpr std::array kFades{
+	Fade{10, kBlack, kFull, 0, 16},  Fade{461, kBlack, 0, kFull, 24},  Fade{545, kBlack, kFull, 0, 8},
+	Fade{1147, kWhite, 0, kFull, 4}, Fade{1163, kWhite, kFull, 0, 3},  Fade{1371, kWhite, 0, kFull, 16},
+	Fade{1414, kWhite, kFull, 0, 8}, Fade{1494, kWhite, 0, kFull, 16}, Fade{1534, kWhite, kFull, 0, 8},
+	Fade{1744, kWhite, 0, kFull, 16}, Fade{1785, kWhite, kFull, 0, 8}, Fade{2085, kBlack, 0, kFull, 8},
+	Fade{2111, kBlack, kFull, 0, 16}, Fade{2789, kBlack, 0, kFull, 16},
+};
+
 }  // namespace
+
+TradeBrightness tradeBrightness(std::uint32_t frame) {
+	const Fade *on = nullptr;
+	for (const Fade &f : kFades) {
+		if (f.first <= frame) {
+			on = &f;
+		}
+	}
+	if (on == nullptr) {
+		return {TradeFade::Black, kFull};
+	}
+	const std::uint32_t step = (frame - on->first) / kFadeStepFrames + 1;
+	if (step >= on->steps) {
+		return {on->toward, on->to};
+	}
+	const std::int32_t each = (std::int32_t{on->to} - on->from) * kFadeOne / on->steps;
+	const std::int32_t level = (std::int32_t{on->from} * kFadeOne + each * static_cast<std::int32_t>(step)) / kFadeOne;
+	return {on->toward, static_cast<std::uint8_t>(level)};
+}
 
 void stepTrade(TradeScreen &screen) {
 	screen.sounds.clear();

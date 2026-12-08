@@ -4,7 +4,8 @@ party, then trade n's Pokémon replaces it with no talk and no party screen. Log
 received Pokémon's build (0x02246254) and the party write (0x02246234), the demo's init and exit (overlay 95, 0x02246C20 and 0x02246E1C), every sequence started (0x02005748),
 every cry (0x0200590C, r0 and r1), the music's change (0x02004550, r1 the sequence), the fanfare (0x02006150), each
 message printed (0x0201D738), the start of each of the demo's seven phases, and each change of bit 15 of 0x04000304
-(which screen engine A draws on). With PT_TRADE_CHANGES set, every frame is drawn and the frames (from the
+(which screen engine A draws on), and each change of either engine's master brightness, with frames from the demo's
+init. With PT_TRADE_CHANGES set, every frame is drawn and the frames (from the
 demo's init) on which each screen's picture or message box changed are printed as runs. With PT_TRADE_HOLD set to a key name, that key is held through the demo.
 
 When the script has ended, party entry 0 is decrypted and compared with fld_trade.narc member n: species, held item,
@@ -37,6 +38,7 @@ BUILD, WRITE, INIT, EXIT = 0x02246254, 0x02246234, 0x02246C20, 0x02246E1C
 SEQUENCE, CRY, MUSIC = 0x02005748, 0x0200590C, 0x02004550
 PHASES = (0x02247B6C, 0x02248590, 0x02249740, 0x02249F90, 0x0224A390, 0x0224ABC0, 0x0224B3D8)   # overlay 95
 FANFARE, PRINT, POWER = 0x02006150, 0x0201D738, 0x04000304   # POWER bit 15: engine A on the top screen
+BRIGHT = {"A": 0x0400006C, "B": 0x0400106C}   # each engine's master brightness: bits 0-4 the level, 14-15 the mode
 TRADES, MESSAGES, BANK = "fielddata/pokemon_trade/fld_trade.narc", "msgdata/pl_msg.narc", 370
 FRAMES = 3000
 ROW, DEMO_LEAD = 256 * 3, 34   # bytes a screen row; the demo's init, frames after the 73
@@ -106,10 +108,15 @@ def case(rom_path: str, trade: int) -> bool:
     held = os.environ.get("PT_TRADE_HOLD")
     nds.hold("a")
     shots, swaps = os.environ.get("PT_TRADE_SHOTS"), []
+    bright = {name: [] for name in BRIGHT}
     changes = {} if os.environ.get("PT_TRADE_CHANGES") else None
     for f in range(FRAMES):
         if f == 4:
             nds.hold(*([held] if held else []))
+        for name, reg in BRIGHT.items():
+            v = nds.u16(reg)
+            if not bright[name] or bright[name][-1][1] != v:
+                bright[name].append((nds.frame - start[0] - DEMO_LEAD, v))
         top = nds.u16(POWER) >> 15 & 1
         if not swaps or swaps[-1][1] != top:
             swaps.append((nds.frame - start[0], top))
@@ -128,6 +135,8 @@ def case(rom_path: str, trade: int) -> bool:
     for line in log:
         print(trade, *line)
     print(trade, "engine A on top (frame, bit):", swaps)
+    for name, changes_ in bright.items():
+        print(trade, "brightness", name, " ".join(f"{f}:{v:04x}" for f, v in changes_))
     if changes is not None:
         changes.pop("last", None)
         for name, frames in changes.items():
