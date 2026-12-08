@@ -168,6 +168,8 @@ struct Input {
 	// The field's previous zone and return zone (sim::FieldState), asked by 512 and 284.
 	std::uint16_t previousZone = 0, returnZone = 0;
 	bool onBicycle = false;  // asked by 199
+	// The player's money (save block 0 + 0x7C), asked by 113; none where no save is given, and 113 then fails.
+	std::optional<std::uint32_t> money = {};
 };
 
 // What a command leaves its script to do next.

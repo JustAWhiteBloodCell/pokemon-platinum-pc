@@ -501,6 +501,21 @@ Result<Flow> onGetGender(Machine &m) {
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
 
+// 113 (game-scripts.md, Command 113): a variable out, then an amount of four bytes, never a variable. The variable
+// gets 1 if the player has at least that much money, else 0.
+Result<Flow> onHasMoney(Machine &m) {
+	auto out = m.u16();
+	auto amount = out.and_then([&](std::uint16_t) { return m.s32(); });
+	if (!amount) {
+		return std::unexpected(amount.error());
+	}
+	if (!m.input().money) {
+		return fail("113 asks for the money, and no save is given");
+	}
+	auto set = setVariable(m.state(), *out, *m.input().money >= static_cast<std::uint32_t>(*amount) ? 1 : 0);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
 // The money box's window in tiles, and the screen's, which the box with its frame (a tile all round) must fit.
 constexpr std::uint16_t kMoneyBoxColumns = 10, kMoneyBoxRows = 4, kScreenColumns = 32, kScreenRows = 24;
 
@@ -541,6 +556,7 @@ Result<Flow> onRedrawMoneyBox(Machine &m) {
 }  // namespace
 
 void addTextCommands(Commands &c) {
+	c.set(Command::HasMoney, onHasMoney);
 	c.set(Command::OpenMoneyBox, onOpenMoneyBox);
 	c.set(Command::CloseMoneyBox, onCloseMoneyBox);
 	c.set(Command::RedrawMoneyBox, onRedrawMoneyBox);

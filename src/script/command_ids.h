@@ -73,6 +73,7 @@ enum class Command : std::uint16_t {
 	PlayerTile = 105,
 	KeepPerson = 108,
 	SetMovement = 109,
+	HasMoney = 113,
 	OpenMoneyBox = 114,
 	CloseMoneyBox = 115,
 	RedrawMoneyBox = 116,
