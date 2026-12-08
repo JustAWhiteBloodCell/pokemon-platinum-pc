@@ -66,6 +66,8 @@ struct Look {
 	std::uint16_t trainerClass = 0;
 };
 inline constexpr std::size_t kLookRows = 4;
+// A Pokémon's contest conditions: cool, beauty, cute, smart and tough (game-scripts.md, Command 641).
+inline constexpr std::size_t kConditions = 5;
 
 // The DS's key bits, as `Input::pressed` gives them.
 namespace pad {
@@ -182,6 +184,9 @@ struct Input {
 	// How many of the PC's 540 box slots hold a Pokémon, asked by 594; none where no save gives the boxes, and 594
 	// then fails.
 	std::optional<std::uint16_t> filledBoxSlots = {};
+	// Each party member's five contest conditions (game-scripts.md, Command 641), in party order, asked by 641; none
+	// where no party is given, and 641 then fails.
+	std::optional<std::vector<std::array<std::uint8_t, kConditions>>> partyConditions = {};
 };
 
 // What a command leaves its script to do next.

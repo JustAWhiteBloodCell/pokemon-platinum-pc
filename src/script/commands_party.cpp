@@ -501,6 +501,31 @@ Result<Flow> onFriendship(Machine &m) {
 	return Flow::Continue;
 }
 
+// 641 (game-scripts.md, Command 641): a party slot and a condition (values), then a variable, which gets the member's
+// condition. The game checks neither value; here a slot past the party or a condition past the five is refused.
+Result<Flow> onCondition(Machine &m) {
+	auto read = values<2>(m);
+	if (!read) {
+		return std::unexpected(read.error());
+	}
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	const auto [slot, condition] = *read;
+	const auto &conditions = m.input().partyConditions;
+	if (!conditions) {
+		return fail("641 asks for the party, and no party is given here");
+	}
+	if (slot >= conditions->size() || condition >= kConditions) {
+		return fail(std::format("641 reads condition {} of party slot {} of {}", condition, slot, conditions->size()));
+	}
+	if (auto set = setVariable(m.state(), *out, (*conditions)[slot][condition]); !set) {
+		return fail(std::format("641: {}", set.error().message));
+	}
+	return Flow::Continue;
+}
+
 // 448 (game-scripts.md, Command 448): 1 if a party member that is not an egg is of the species (a value), else 0.
 Result<Flow> onPartyHasSpecies(Machine &m) {
 	auto out = m.u16();
@@ -613,6 +638,7 @@ void addPartyCommands(Commands &c) {
 	c.set(Command::NotPlayersMember, given(Command::NotPlayersMember, notPlayersAnswer));
 	c.set(Command::PartyHasSpecies, onPartyHasSpecies);
 	c.set(Command::Friendship, onFriendship);
+	c.set(Command::Condition, onCondition);
 	c.set(Command::LoadTrade, onLoadTrade);
 	c.set(Command::TradeWanted, given(Command::TradeWanted, tradeWantedAnswer));
 	c.set(Command::MakeTrade, onMakeTrade);
