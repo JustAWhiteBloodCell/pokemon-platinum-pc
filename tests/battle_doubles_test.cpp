@@ -941,6 +941,32 @@ void payback() {
 	PT_CHECK(damageAt(kPaybackMove, 30) == damageAt(kFifty, 30));
 }
 
+// Bug Bite and Knock Off with no item held (battle.md, Bug Bite and Pluck; Knock Off): the plain hit of their
+// power.
+void itemless() {
+	Data d = data();
+	// Not the ROM's numbers.
+	constexpr std::uint16_t kBiteMove = 84, kKnockMove = 85, kSixty = 86, kTwenty = 87;
+	d.moves[kBiteMove] = mv(raw(Effect::BugBite), raw(MoveKind::Physical), 60, raw(Target::Chosen));
+	d.moves[kKnockMove] = mv(raw(Effect::KnockOff), raw(MoveKind::Physical), 20, raw(Target::Chosen));
+	d.moves[kSixty] = mv(raw(Effect::PlainDamage), raw(MoveKind::Physical), 60, raw(Target::Chosen));
+	d.moves[kTwenty] = mv(raw(Effect::PlainDamage), raw(MoveKind::Physical), 20, raw(Target::Chosen));
+	const auto played = [&](std::uint16_t move) {
+		BattleState s = four(30, 10, 19, 9, 0xB17E);
+		s.battlers[0].moves = {move, 0, 0, 0};
+		s.battlers[1].moves = s.battlers[2].moves = s.battlers[3].moves = {45, 0, 0, 0};
+		const bool ok = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d).has_value();
+		const auto low = static_cast<std::uint16_t>(s.rng.state);
+		return std::pair{ok, std::array{s.battlers[1].hp, s.battlers[3].hp, low}};
+	};
+	const auto [bit, bitten] = played(kBiteMove);
+	const auto [hit, plain] = played(kSixty);
+	PT_CHECK(bit && hit && bitten == plain);
+	const auto [knocked, knock] = played(kKnockMove);
+	const auto [struck, weak] = played(kTwenty);
+	PT_CHECK(knocked && struck && knock == weak);
+}
+
 // Tickle (battle.md, Tickle): the target's Attack and Defense one stage down each; with both at -6 it fails.
 void tickle() {
 	Data d = data();
@@ -1926,6 +1952,7 @@ int main() {
 	tailwind();
 	sandstorm();
 	stealthRock();
+	itemless();
 	protect();
 	taunt();
 	curse();

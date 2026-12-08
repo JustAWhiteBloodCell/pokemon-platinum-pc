@@ -1901,6 +1901,35 @@ raises friendship, which the engine does not play.
 **Not measured:** the shares other than the neutral one; a faint from the rocks; a single battle's switches
 onto rocks (refused); Magic Guard; Rapid Spin and Defog.
 
+## Bug Bite and Pluck
+
+**Effect 224** (Bug Bite 450, Bug; Pluck 365, Flying; physical, power 60, accuracy 100) is a plain hit, and
+after the damage, at a target holding a berry, the user eats it and takes its effect; Sticky Hold keeps it
+(`~/pt-explainer/out/effects-266-224-188.txt`, part 2). The engine refuses every turn with a held item, so it
+plays the hit alone. The AI: flags 0, 1 and 7 score it as any damaging move; flag 2 (-1 when resisted, else
+one or two draws) and flag 3 are refused.
+
+`confirmed`: `battle_doubles.py`'s bite cases (below, with Knock Off).
+
+**Not measured:** a berry eaten and its effects (Starf's draws among them); Sticky Hold; flag 2.
+
+## Knock Off
+
+**Effect 188** (Knock Off 282, Dark, physical, power 20, accuracy 100) is a plain hit with no power change,
+and after the damage the target's item is knocked off, unless the target has Sticky Hold or Multitype, holds
+the Griseous Orb, or the hit struck a substitute (`~/pt-explainer/out/effects-266-224-188.txt`, part 3). With
+no item held, as the engine plays every turn, it is the hit alone. The AI: flag 0 gives -10 at a target with
+no item or with Sticky Hold; flags 1 and 7 score it as any damaging move; flag 2 (a draw at 180 for +1 unless
+the target is below 30% HP) and flag 3 are refused.
+
+`confirmed`: `battle_doubles.py`'s bite cases, Bug Bite beside Tackle and Pluck beside Knock Off for the
+player battlers against Tackle and Growl or Leer, and Bug Bite beside Knock Off and Knock Off beside Pluck for
+the foes, every battler at 999 HP, six turns: 12 cases, 72 of 72 turns the same. Without flag 0's -10 at a
+target with no item, 71 of them are the same.
+
+**Not measured:** an item knocked off, and what that bars later (Thief, Trick); whether it comes back after
+the battle; flag 2.
+
 ## Endure
 
 **Effect 116** (Endure 203, Normal, status, at the user, priority +3) has Protect's success rule, and shares its

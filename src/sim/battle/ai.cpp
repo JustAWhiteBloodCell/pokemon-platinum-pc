@@ -650,6 +650,7 @@ constexpr std::array kBasicFlagsOnly{Effect::FocusEnergy, Effect::Poison, Effect
                                      Effect::Selfdestruct, Effect::Rollout, Effect::Endure, Effect::LeechSeed,
                                      Effect::Copycat, Effect::Stockpile, Effect::SpitUp, Effect::Swallow,
                                      Effect::Return, Effect::Frustration, Effect::Payback, Effect::Tickle,
+                                     Effect::BugBite, Effect::KnockOff,
                                      Effect::FuryCutter, Effect::Disable, Effect::WorrySeed,
                                      Effect::HelpingHand, Effect::Tailwind};
 // Mud Sport, AncientPower, Metal Claw, Low Kick and Follow Me are measured under flags 0, 1, 2, 3 and 7 (battle.md, Mud
@@ -877,7 +878,7 @@ struct Useless {
 	UselessTest test;
 	int change = score::kUseless;
 };
-const std::array<Useless, 47> kUselessWhen{{
+const std::array<Useless, 48> kUselessWhen{{
 	// Endeavor at a type it cannot touch (battle.md, Endeavor); Hidden Power again (battle.md, Hidden Power).
 	{Effect::Endeavor, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
 	{Effect::HiddenPower, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
@@ -968,6 +969,10 @@ const std::array<Useless, 47> kUselessWhen{{
 	{Effect::Safeguard, [](const Scoring &c, const Move &) { return c.guarded; }, score::kSafeguardUp},
 	{Effect::Tailwind, [](const Scoring &c, const Move &) { return c.winds[0]; }},  // battle.md, Tailwind
 	{Effect::Sandstorm, [](const Scoring &c, const Move &) { return c.sand; }, score::kSandUp},  // battle.md
+	// Knock Off at a target with no item, or with Sticky Hold (battle.md, Knock Off).
+	{Effect::KnockOff, [](const Scoring &c, const Move &) {
+		 return c.target.item == 0 || c.target.ability == Ability::StickyHold;
+	 }},
 	// Stealth Rock with rocks already on the target's side, or no member there to come in (battle.md, Stealth
 	// Rock).
 	{Effect::StealthRock,
@@ -1033,6 +1038,7 @@ constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::LowerAttack, Effect
                                 Effect::Encore, Effect::Selfdestruct, Effect::Rollout, Effect::Endure,
                                 Effect::Copycat, Effect::Stockpile, Effect::SpitUp, Effect::Swallow,
                                 Effect::Payback, Effect::FuryCutter, Effect::Disable, Effect::HelpingHand,
+                                Effect::BugBite, Effect::KnockOff,
                                 Effect::Tailwind, Effect::Sandstorm, Effect::StealthRock};
 // The abilities the AI always knows: a load reads them with no draw.
 constexpr std::array<Ability, 3> kAlwaysKnown{Ability::ShadowTag, Ability::MagnetPull, Ability::ArenaTrap};

@@ -2398,7 +2398,7 @@ const Family kCopycatFamily{.handler = playCopycat, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 128> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 130> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -2484,6 +2484,8 @@ const std::array<std::pair<Effect, const Family *>, 128> kFamilies{{
 	{Effect::WakeUpSlap, &kDamageFamily},
 	{Effect::Revenge, &kDamageFamily},
 	{Effect::Payback, &kDamageFamily},
+	{Effect::BugBite, &kDamageFamily},  // battle.md, Bug Bite and Pluck
+	{Effect::KnockOff, &kDamageFamily},  // battle.md, Knock Off
 	{Effect::FuryCutter, &kDamageFamily},
 	{Effect::Reflect, &kScreenFamily},
 	{Effect::MorningSun, &kMorningSunFamily},

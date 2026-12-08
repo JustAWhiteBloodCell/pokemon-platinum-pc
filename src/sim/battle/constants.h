@@ -129,6 +129,8 @@ enum class Effect : std::uint16_t {
 	HelpingHand = 176,  // the partner's moves this turn at one and a half times the power
 	Tickle = 205,     // the target's Attack and Defense one stage down each
 	Payback = 230,    // double power at a target that has acted this turn
+	BugBite = 224,    // Bug Bite and Pluck: the target's berry eaten; plain damage where no item is held
+	KnockOff = 188,   // the target's item knocked off; plain damage where no item is held
 	GyroBall = 219,  // power from the target's speed over the user's
 	LuckyChant = 240,
 	AquaRing = 251,  // the user heals at each turn's end while it carries the mark
@@ -155,6 +157,7 @@ enum class Ability : std::uint8_t {
 	Oblivious = 12,
 	CompoundEyes = 14,
 	SandVeil = 8,
+	StickyHold = 60,
 	CloudNine = 13,
 	AirLock = 76,
 	WaterAbsorb = 11,

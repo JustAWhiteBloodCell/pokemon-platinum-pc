@@ -944,6 +944,18 @@ CASES.update({
 	                             **BIG})
 	   for k in range(6)},
 })
+# Bug Bite (450) and Pluck (365), effect 224, and Knock Off (282, effect 188), with no item held anywhere:
+# beside Tackle for the player battlers against Tackle and Growl or Leer, and for the foes, every battler at 999
+# HP.
+BUG_BITE, PLUCK, KNOCK_OFF = 450, 365, 282
+CASES.update({
+	**{f"bite-player{k}": Case((0xF3000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+	                           {**moves(0, BUG_BITE, 33), **moves(2, PLUCK, KNOCK_OFF), **PLAIN_FOES, **BIG})
+	   for k in range(6)},
+	**{f"bite-foes{k}": Case((0xF4000000 + 0x30516A1 * k) & 0xFFFFFFFF, 6,
+	                         {**PLAYER, **moves(1, BUG_BITE, KNOCK_OFF), **moves(3, KNOCK_OFF, PLUCK), **BIG})
+	   for k in range(6)},
+})
 # Gyro Ball (360, effect 219: power 25 x the target's speed / the user's + 1, at most 150, from the speeds the last
 # turn-order compare stored). For both player battlers against Tackle and Growl or Leer, at their own speed and at speed
 # 20 (the turn's first compare stores it before any move); and for Magnemite beside Ralts with Gyro Ball and Tackle.
