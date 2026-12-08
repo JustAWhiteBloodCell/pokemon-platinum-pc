@@ -1,6 +1,7 @@
 #pragma once
 
 #include "apps/trade_screen.h"
+#include "apps/trade_screen_path.h"
 #include "assets/battle_art.h"
 #include "formats/g2d.h"
 #include "fs/tree.h"
@@ -29,12 +30,13 @@ struct TradeSprites {
 struct TradeArt {
 	TradeLayer stage;      // the backdrop of phases 0 and 6
 	TradeSprites objects;  // the platform and the ball's sprites
+	TradePathArt path;     // phase 1's
 };
 
 [[nodiscard]] rom::Result<TradeArt> readTradeArt(const fs::Tree &tree);
 
-// The screen that shows the ball, the Pokémon and the messages, 256 x 192: phases 0 and 6 so far (the stage, the
-// Pokémon's front sprite and `message`, the message box picture or none), black in the others.
+// The screen that shows the ball, the Pokémon and the messages, 256 x 192: phases 0 and 6 (the stage, the Pokémon's
+// front sprite and `message`, the message box picture or none), phase 1's backdrop, black in the others.
 [[nodiscard]] render::Picture tradePicture(const TradeArt &art, const TradeScreen &screen,
                                            const assets::PokemonSprite &given, const assets::PokemonSprite &received,
                                            const render::Picture *message);

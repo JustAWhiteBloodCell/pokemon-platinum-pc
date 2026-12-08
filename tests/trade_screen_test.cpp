@@ -122,7 +122,8 @@ struct Compared {
 // trade_check.py's frames: the static ones, the fade, the whitening and the burst (trade.md, The glows).
 constexpr Compared kCompared[] = {
 	{"t2-0254", 2, 93, 254},   {"t2-0360", 2, 93, 360},   {"t2-0368", 2, 93, 368},   {"t2-0372", 2, 93, 372},
-	{"t2-0380", 2, 93, 380},   {"t2-2258", 2, 93, 2258},  {"t2-2262", 2, 93, 2262},  {"t2-2266", 2, 93, 2266},
+	{"t2-0380", 2, 93, 380},   {"t2-0548", 2, 93, 548},   {"t2-0560", 2, 93, 560},   {"t2-0576", 2, 93, 576},
+	{"t2-0590", 2, 93, 590},   {"t2-2258", 2, 93, 2258},  {"t2-2262", 2, 93, 2262},  {"t2-2266", 2, 93, 2266},
 	{"t2-2276", 2, 93, 2276},  {"t2-2504", 2, 93, 2504},  {"t2-2804", 2, 93, 2804},  {"t0-2504", 0, 63, 2504}};
 constexpr std::uint16_t kGiven = 387;
 constexpr std::uint16_t kSpeciesNames = 412;  // the species names' message bank (text.md)
@@ -252,6 +253,21 @@ void drawnBall(const rom::Image &image, const char *folder) {
 // The burst shows from 367 to 386 in phase 0 and 2249 to 2268 in phase 6 (trade.md, The glows): the picture changes
 // as it starts and as it ends, and not on the frame after. The given Pokémon whitens before it and goes at 369; the
 // received one shows from 2273, coming back from white by 2283.
+// Phase 1's backdrop (trade.md, Phase 1's backdrop): the zoom from 0x480 to 1:1, the first wave's colour 0 lit on
+// 550-553 and 1 from 554, no light after the swap, and the scroll from 790.
+void pathView() {
+	PT_CHECK(apps::tradePathView(543).zoom == 0x480);
+	PT_CHECK(apps::tradePathView(545).zoom > 0x480);
+	PT_CHECK(apps::tradePathView(590).zoom == 0x1000);
+	const auto lit = [](std::uint32_t frame, std::size_t m) {
+		const apps::TradePathView v = apps::tradePathView(frame);
+		return v.lit && (*v.lit)[m];
+	};
+	PT_CHECK(!lit(549, 0) && lit(550, 0) && lit(553, 0) && !lit(554, 0) && lit(554, 1));
+	PT_CHECK(!apps::tradePathView(758).mapY && !apps::tradePathView(759).lit);
+	PT_CHECK(apps::tradePathView(789).mapY == -256 && apps::tradePathView(790).mapY == -257);
+}
+
 void glows(const apps::TradeArt &art, const assets::PokemonSprite &sprite) {
 	const auto at = [&](std::uint32_t frame) {
 		apps::TradeScreen s;
@@ -344,6 +360,7 @@ int main() {
 	timeline();
 	brightness();
 	ball();
+	pathView();
 	playersRom();
 	return test::finish("trade_screen_test");
 }

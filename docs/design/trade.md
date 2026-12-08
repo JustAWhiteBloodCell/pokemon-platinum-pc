@@ -16,21 +16,21 @@ The engine's side of [trade.md](../re/trade.md): a person offers their Pokémon 
 
 ## The picture
 
-`apps::tradePicture` draws the screen that holds the ball, the Pokémon and the messages, in phases 0 and 6 only:
+`apps::tradePicture` draws the screen that holds the ball, the Pokémon and the messages, in phases 0 and 6:
 the flat backdrop (members 21-23), the platform (cell 7 of members 7-10, centred at (128, 100)), the burst (their
 animation 0 from 367 in phase 0 and 2 from 2249 in phase 6, at (128, 90)), the given Pokémon's front sprite
 whitening from 355 until the ball takes it at 369 or the received one's from 2273, coming back from white by 2283
 (trade.md, The glows), and the message box the
 caller makes with `messagePicture` (bank 350, the given Pokémon's name in buffer 0, the received one's in 1, the
 other trainer's in 2). The sprite's top is row 41 plus its blank rows below, at x 128: the game's rule for Turtwig,
-Haunter and Abra, whose heights and rises differ; the rise is not used. The other phases are black. Over every phase the master brightness of `apps::tradeBrightness` (trade.md, Fades)
+Haunter and Abra, whose heights and rises differ; the rise is not used. In phase 1 `apps::tradePathPicture` draws the drawn DS (trade.md, Phase 1's backdrop): BG 2 zoomed, the light waves on BG 3 under it until the swap at 759, and the map scrolled up after it; the ball and the streaks are not drawn yet, and the time of day is always 0. The other phases are black. Over every phase the master brightness of `apps::tradeBrightness` (trade.md, Fades)
 darkens or whitens the picture.
 
 `tools/harness/trade_check.py` compares the pictures `trade_screen_test` writes (`PT_TRADE_PICTURES`) with the
 game's: trade 2 at frames 254 (phase 0, the second message), 360 and 368 (the whitening, the burst), 372 and 380
-(the burst), 2258, 2262 and 2266 (the burst closing), 2276 (the received Pokémon coming back from white), 2504
+(the burst), 548, 560, 576 and 590 (phase 1's zoom and waves), 2258, 2262 and 2266 (the burst closing), 2276 (the received Pokémon coming back from white), 2504
 (phase 6, the third message) and 2804 (the last fade, half way), and trade 0 at 2504 (Abra). 0 px differ in all
-twelve. Not compared: the platform's first frames, and frames with the ball.
+sixteen. Not compared: the platform's first frames, and frames with the ball.
 
 ## The ball
 
@@ -63,5 +63,5 @@ Not run: pt_play on a real trader with a window (the field's frames before and a
 ## Not built yet
 
 - The ball's lighting, above.
-- The demo's picture past phases 0 and 6, with phase 1's light streaks (members 11-14) and the flashes of phases 2
-  and 4 (animation 3 of members 7-10).
+- Phase 1's ball and light streaks (members 11-14, drawn from the twister: trade.md, The twister), the time of day,
+  and the demo's picture in phases 2 to 5, with the flashes of phases 2 and 4 (animation 3 of members 7-10).

@@ -1,0 +1,181 @@
+#include "apps/trade_screen_path.h"
+
+#include "apps/menu_draw.h"
+#include "apps/trade_screen_view.h"
+
+#include <algorithm>
+#include <string>
+#include <utility>
+
+namespace pt::apps {
+
+namespace {
+
+using formats::g2d::Error;
+
+// Archive members (trade.md, Phase 1's backdrop).
+constexpr std::size_t kMapScreen = 0, kMapTiles = 2, kPathColors = 3, kLightScreen = 4, kLightTiles = 5;
+
+// The map's zoom (trade.md, Phase 1's backdrop): one step a frame, the first shown on kZoomFirst (each picture shows
+// the steps run the frame before). Each step the zoom gains (zoom x rate) / 4096 / 32 and the rate gains
+// kZoomRateStep, until it reaches 1:1.
+constexpr std::uint32_t kZoomFirst = 544, kZoomFrom = 0x480, kZoomTo = 0x1000, kZoomRateStep = 0x128;
+constexpr std::uint32_t kZoomDivisor = 32;
+// The zoom's centre on the screen.
+constexpr std::int32_t kCentreX = 128, kCentreY = 144;
+
+// The waves (trade.md, Phase 1's backdrop): one starts every kWaveEvery frames from kWaveFirst, the last at
+// kWaveLast. A wave lights colour m of the light kWaveLead + kWaveStep x m frames after it starts, for kWaveStep frames, m 0-14.
+constexpr std::uint32_t kWaveFirst = 544, kWaveEvery = 60, kWaveLast = 724, kWaveLead = 6, kWaveStep = 4;
+constexpr std::uint32_t kWaveLength = 15;
+
+// After the swap engine A shows the map from row kTopRow; the scroll (one step a frame, the first shown on kScrollFirst,
+// kScrollSteps steps) adds kScrollAccel to its speed each step, in 4096ths of a pixel, and moves the map up by the speed.
+constexpr std::int32_t kTopRow = -256;
+constexpr std::uint32_t kScrollFirst = 790, kScrollSteps = 121, kScrollAccel = 0x120;
+
+constexpr unsigned kMapSize = 1024, kLightSize = 256, kTile = 8;
+constexpr unsigned kFixedBits = 12, kAffineBits = 8;  // 4096ths, and the hardware's 256ths
+// The light's colours, extended palette 0 of slot 3: lit ones white, the rest black.
+constexpr std::uint16_t kLit = 0x7FFF, kUnlit = 0;
+// The blend (trade.md, Phase 1's backdrop): the map over the light, the light's colour added at kLightShare sixteenths.
+constexpr unsigned kLightShare = 8, kBlendFullShare = 16;
+constexpr std::size_t kFixedColors = 16, kTimeColors = 32;
+
+template <typename T, typename Reader>
+rom::Result<T> readMember(const fs::Tree &tree, std::size_t n, Reader reader) {
+	auto bytes = tree.member(kTradeArchive, n);
+	if (!bytes) {
+		return std::unexpected(Error{std::string(kTradeArchive) + ": " + bytes.error().message});
+	}
+	auto got = reader(*bytes);
+	if (!got) {
+		return std::unexpected(Error{std::string(kTradeArchive) + " member " + std::to_string(n) + ": " +
+									 got.error().message});
+	}
+	return std::move(*got);
+}
+
+std::uint32_t zoomAt(std::uint32_t frame) {
+	std::uint32_t zoom = kZoomFrom, rate = 1;
+	for (std::uint32_t k = kZoomFirst; k <= frame && zoom < kZoomTo; ++k) {
+		zoom += ((zoom * rate) >> kFixedBits) / kZoomDivisor;
+		rate += kZoomRateStep;
+	}
+	return std::min(zoom, kZoomTo);
+}
+
+std::int32_t mapRowAt(std::uint32_t frame) {
+	if (frame < kPathSwap) {
+		return 0;
+	}
+	const std::uint32_t steps = frame < kScrollFirst ? 0 : std::min(kScrollSteps, frame - kScrollFirst + 1);
+	const std::int32_t moved = static_cast<std::int32_t>(kScrollAccel * steps * (steps + 1) / 2);
+	return ((kTopRow << kFixedBits) - moved) >> kFixedBits;
+}
+
+std::array<bool, kWaveColors> litAt(std::uint32_t frame) {
+	std::array<bool, kWaveColors> lit{};
+	for (std::uint32_t start = kWaveFirst; start <= kWaveLast && start + kWaveLead <= frame; start += kWaveEvery) {
+		const std::uint32_t m = (frame - start - kWaveLead) / kWaveStep;
+		if (m < kWaveLength) {
+			lit[m] = true;
+		}
+	}
+	return lit;
+}
+
+// The map's colours: 0-15 fixed, 16-47 by the time of day, the rest as the member has them.
+std::vector<std::uint16_t> mapColors(const formats::g2d::Palettes &p, std::uint8_t timeOfDay) {
+	std::vector<std::uint16_t> c = p.colors;
+	const std::size_t from = kFixedColors + kTimeColors * std::min<std::uint8_t>(timeOfDay, 3);
+	for (std::size_t i = 0; i < kTimeColors && from + i < p.colors.size() && kFixedColors + i < c.size(); ++i) {
+		c[kFixedColors + i] = p.colors[from + i];
+	}
+	return c;
+}
+
+std::uint8_t tilePixel(const formats::g2d::Screen &s, const formats::g2d::Tiles &t, unsigned x, unsigned y,
+					   std::uint8_t &palette) {
+	if (s.entries.empty()) {
+		return 0;
+	}
+	const formats::g2d::ScreenEntry &e = s.at(x / kTile, y / kTile);
+	palette = e.palette;
+	const unsigned px = x % kTile, py = y % kTile;
+	return t.pixel(e.tile, e.flipX ? kTile - 1 - px : px, e.flipY ? kTile - 1 - py : py);
+}
+
+std::uint16_t blend(std::uint16_t top, std::uint16_t under) {
+	std::uint16_t out = 0;
+	for (unsigned shift = 0; shift < 3 * kChannelBits; shift += kChannelBits) {
+		const unsigned a = (top >> shift) & kChannelMask, b = (under >> shift) & kChannelMask;
+		out |= static_cast<std::uint16_t>(std::min<unsigned>(kChannelMask, (a * kBlendFullShare + b * kLightShare) /
+																			   kBlendFullShare) << shift);
+	}
+	return out;
+}
+
+}  // namespace
+
+TradePathView tradePathView(std::uint32_t frame) {
+	TradePathView v;
+	v.zoom = zoomAt(frame);
+	v.mapY = mapRowAt(frame);
+	if (frame < kPathSwap) {
+		v.lit = litAt(frame);
+	}
+	return v;
+}
+
+render::Picture tradePathPicture(const TradePathArt &art, const TradePathView &view, std::uint8_t timeOfDay) {
+	render::Picture out = blackScreen();
+	const std::vector<std::uint16_t> colors = mapColors(art.colors, timeOfDay);
+	// The affine map: screen (x, y) reads the map at the centre plus (x, y) from the centre times the zoom, in the
+	// hardware's 256ths. The origin is worked out from the zoom before it is cut to 256ths (the four frames of
+	// trade_check.py match only that way).
+	constexpr unsigned kCut = kFixedBits - kAffineBits;
+	const std::int64_t step = view.zoom >> kCut;
+	const std::int64_t originX = (std::int64_t{kCentreX} << kAffineBits) - ((std::int64_t{view.zoom} * kCentreX) >> kCut);
+	const std::int64_t originY =
+		(std::int64_t{kCentreY + view.mapY} << kAffineBits) - ((std::int64_t{view.zoom} * kCentreY) >> kCut);
+	for (unsigned y = 0; y < out.extent.height; ++y) {
+		for (unsigned x = 0; x < out.extent.width; ++x) {
+			const auto mx = static_cast<unsigned>(((originX + step * x) >> kAffineBits) & (kMapSize - 1));
+			const auto my = static_cast<unsigned>(((originY + step * y) >> kAffineBits) & (kMapSize - 1));
+			std::uint8_t palette = 0, lightPalette = 0;
+			const std::uint8_t m = tilePixel(art.map, art.mapTiles, mx, my, palette);
+			const std::uint8_t l = view.lit ? tilePixel(art.light, art.lightTiles, x % kLightSize, y % kLightSize, lightPalette) : 0;
+			const std::uint16_t light =
+				view.lit && lightPalette == 0 && l < kWaveColors && (*view.lit)[l] ? kLit : kUnlit;
+			std::uint16_t c = colors.empty() ? 0 : colors[0];
+			if (m != 0 && m < colors.size()) {
+				c = l != 0 ? blend(colors[m], light) : colors[m];
+			} else if (l != 0) {
+				c = light;
+			}
+			putPixel15(out, x, y, c);
+		}
+	}
+	return out;
+}
+
+rom::Result<TradePathArt> readTradePathArt(const fs::Tree &tree) {
+	namespace g2d = formats::g2d;
+	auto mapTiles = readMember<g2d::Tiles>(tree, kMapTiles, g2d::readTiles);
+	auto map = mapTiles ? readMember<g2d::Screen>(tree, kMapScreen, g2d::readScreen) : std::unexpected(mapTiles.error());
+	auto lightTiles = map ? readMember<g2d::Tiles>(tree, kLightTiles, g2d::readTiles) : std::unexpected(map.error());
+	auto light = lightTiles ? readMember<g2d::Screen>(tree, kLightScreen, g2d::readScreen)
+							: std::unexpected(lightTiles.error());
+	auto colors = light ? readMember<g2d::Palettes>(tree, kPathColors, g2d::readPalettes) : std::unexpected(light.error());
+	if (!colors) {
+		return std::unexpected(colors.error());
+	}
+	if (map->width != kMapSize || map->height != kMapSize || light->width != kLightSize || light->height != kLightSize) {
+		return std::unexpected(Error{std::string(kTradeArchive) + ": phase 1's screens are not 1024 and 256 square"});
+	}
+	return TradePathArt{std::move(*mapTiles), std::move(*map), std::move(*lightTiles), std::move(*light),
+						std::move(*colors)};
+}
+
+}  // namespace pt::apps

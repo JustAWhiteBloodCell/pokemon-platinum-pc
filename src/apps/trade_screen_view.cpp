@@ -44,7 +44,9 @@ constexpr std::int32_t kPlatformX = 128, kPlatformY = 100;
 constexpr std::size_t kBurstOpens = 0, kBurstCloses = 2;
 constexpr std::uint32_t kBurstOpensAt = 367, kBurstClosesAt = 2249;
 constexpr std::int32_t kBurstX = 128, kBurstY = 90;
-constexpr std::uint8_t kGivenPhase = 0, kReceivedPhase = 6;
+constexpr std::uint8_t kGivenPhase = 0, kPathPhase = 1, kReceivedPhase = 6;
+// The time of day the demo is given (trade.md, Phase 1's backdrop): not yet read from play; 0 matches the harness.
+constexpr std::uint8_t kTimeOfDay = 0;
 // The 3D layer, on which the Pokémon is drawn, brightens to white in kRampSteps frames from kGivenWhitens (1704's
 // ramp) and the given Pokémon goes on kGivenGone; the received one shows from kReceivedShown, the layer coming back
 // from white in kRampSteps frames from kReceivedWhite (trade.md, The glows).
@@ -114,6 +116,9 @@ void drawSprite(render::Picture &out, const assets::PokemonSprite &s, std::uint8
 render::Picture tradePicture(const TradeArt &art, const TradeScreen &screen, const assets::PokemonSprite &given,
 							 const assets::PokemonSprite &received, const render::Picture *message) {
 	render::Picture out = blackScreen();
+	if (screen.phase == kPathPhase) {
+		out = tradePathPicture(art.path, tradePathView(screen.frame), kTimeOfDay);
+	}
 	if (screen.phase != kGivenPhase && screen.phase != kReceivedPhase) {
 		brighten(out.rgba, tradeBrightness(screen.frame));
 		return out;
@@ -150,6 +155,11 @@ rom::Result<TradeArt> readTradeArt(const fs::Tree &tree) {
 	if (!objectColors) {
 		return std::unexpected(objectColors.error());
 	}
+	auto path = readTradePathArt(tree);
+	if (!path) {
+		return std::unexpected(path.error());
+	}
+	art.path = std::move(*path);
 	art.stage = {std::move(*tiles), std::move(*screen), std::move(*colors)};
 	art.objects = {std::move(*cells), std::move(*animations), std::move(*objectTiles), std::move(*objectColors)};
 	return art;

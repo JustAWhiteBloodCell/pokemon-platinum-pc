@@ -24,7 +24,7 @@ PHASE6 = 2103      # from this frame engine A is on the top screen
 CLEAR = b"\xff\x00\xff"
 # trade_screen_test's kCompared: the static frames, the fade, and the whitening and the burst in phases 0 and 6 (before
 # 2257 the game's 3D ball still covers part of the burst).
-COMPARED = {2: (254, 360, 368, 372, 380, 2258, 2262, 2266, 2276, 2504, 2804), 0: (2504,)}
+COMPARED = {2: (254, 360, 368, 372, 380, 548, 560, 576, 590, 2258, 2262, 2266, 2276, 2504, 2804), 0: (2504,)}
 
 
 def png(path: Path) -> bytes:

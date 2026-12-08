@@ -154,6 +154,26 @@ material lights it by light 0 alone, with diffuse and ambient (25, 25, 25) of 31
 blend registers (alpha blend of the 3D layer over BG 2, then brightening to white at the bounce and back as the
 Pokémon shows) darken nothing.
 
+**Phase 1's backdrop** (`confirmed` by `tools/harness/trade_check.py`: the engine's frames 548, 560, 576 and 590
+equal the game's bottom screen; the task runs are logged by `tools/harness/trade_phase1.py`; the layout is the
+explainer's reading, out/trade-phase1.txt, `likely` where not shown). BG 2 is a 1024 × 1024 affine map of 256
+colours that wraps (members 2 and 0), BG 3 a 256 × 256 extended affine map (members 5 and 4) whose colours 0-47 are
+extended palette 0 of slot 3; member 3's colours 0-15 are fixed and 16-47 are 32 from offset 32 + 64 × the time of
+day (the harness's state matches with 0; which period that is was not read). BG 2 is blended over BG 3 at 16/16
+plus 8/16 of BG 3.
+- The zoom: BG 2's matrix is diag(v, v) about the centre (128, 144); v starts at 0x480 and each step adds
+  ((v × rate) >> 12) / 32, then rate (from 1) gains 0x128, until v holds at 0x1000. The task steps every frame
+  from 543; the picture of frame N shows the steps up to N − 1 (first on 544). The hardware's step is v >> 4, and
+  the reference point is the centre less (v × centre) >> 4, taken before v is cut: the frames match only so.
+- The light waves: a spawner and each wave step every 2 frames from 544; a wave starts every 30 spawner steps (544,
+  604, 664 and 724, with sound 1710) and lights one colour of 0-14 at a time in white, the rest black, moving one
+  colour every 2 of its steps. The picture of frame N shows colour m of the wave started on s when N is in
+  s + 6 + 4m to s + 9 + 4m.
+- The swap at 759: engine A goes to the top with BG 2 from row −256, and BG 3 is hidden on it. The scroll steps every
+  frame from 789 for 121 steps, its speed gaining 0x120 a step (in 4096ths of a pixel) and moving the map up by the
+  speed; the picture of frame N shows the steps up to N − 1. Frames 804 and 854 differ from the game's top screen
+  only where the ball is.
+
 **The twister** (`confirmed`: `tools/harness/trade_mt.py`, trade 2, reads the Mersenne twister of
 [rng.md](rng.md), G2, on the demo's frames 500, 1150 and 2900, once as the game left it and once with a chosen table written at
 500). Before phase 1 the
