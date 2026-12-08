@@ -344,6 +344,16 @@ struct PropAnimation {
 	bool operator==(const PropAnimation &) const = default;
 };
 inline constexpr std::uint16_t kPropAnimationFrames = 316;
+// A Great Marsh visit (game-scripts.md, Commands 514 and 795): save section 6's balls left (+ 0x98) and steps
+// (+ 0x96), and the 8-byte record at save section 27 + 0xB80, whose byte `kMarshVisiting` 514 sets as a visit starts
+// and whose byte `kMarshCatches` counts the visit's catches.
+struct Marsh {
+	std::uint16_t balls = 0, steps = 0;
+	std::array<std::uint8_t, 8> record{};
+	bool operator==(const Marsh &) const = default;
+};
+inline constexpr std::uint16_t kMarshBalls = 30, kMarshFlag = 0x967;  // a visit's balls; the flag set during a visit
+inline constexpr std::size_t kMarshVisiting = 0, kMarshCatches = 7;
 // Frames a door's animation takes (game-scripts.md, Commands 360-364; O79).
 inline constexpr std::uint16_t kDoorFrames = 13;
 
@@ -824,6 +834,8 @@ struct ScriptState {
 	// Commands 367 and 372); none while the block holds another kind. 367 sets it to kStartingWaterLevel. Nothing
 	// draws the water or changes which tiles can be walked yet (O115).
 	std::optional<std::uint8_t> waterLevel;
+	// The Great Marsh's balls, steps and record. Nothing walks the Marsh, counts its steps or catches yet (O123).
+	Marsh marsh;
 
 	bool operator==(const ScriptState &) const = default;
 };

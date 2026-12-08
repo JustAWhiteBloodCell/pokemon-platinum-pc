@@ -76,6 +76,8 @@ enum class Command : std::uint16_t {
 	HasMoney = 113,
 	EggWaiting = 447,
 	FreeBoxSlots = 594,
+	VisitMarsh = 514,
+	MarshCatches = 795,
 	OpenMoneyBox = 114,
 	CloseMoneyBox = 115,
 	RedrawMoneyBox = 116,

@@ -305,6 +305,34 @@ Result<std::uint16_t> freeBoxSlotsAnswer(Machine &m) {
 	return static_cast<std::uint16_t>(kBoxSlots - *m.input().filledBoxSlots);
 }
 
+// 514 (game-scripts.md, Command 514): a byte; 0 starts a Great Marsh visit, 1 ends it, any other does nothing.
+Result<Flow> onVisitMarsh(Machine &m) {
+	constexpr std::uint8_t kStart = 0, kEnd = 1;
+	auto mode = m.u8();
+	if (!mode) {
+		return std::unexpected(mode.error());
+	}
+	if (*mode != kStart && *mode != kEnd) {
+		return Flow::Continue;
+	}
+	Marsh &marsh = m.state().marsh;
+	if (*mode == kStart) {
+		marsh.balls = kMarshBalls;
+		marsh.record[kMarshVisiting] = 1;
+		marsh.record[kMarshCatches] = 0;
+	} else {
+		marsh.balls = 0;
+	}
+	marsh.steps = 0;
+	auto set = setFlag(m.state(), kMarshFlag, *mode == kStart);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
+// 795 (game-scripts.md, Command 795): the Great Marsh visit's catches.
+Result<std::uint16_t> marshCatchesAnswer(Machine &m) {
+	return std::uint16_t{m.state().marsh.record[kMarshCatches]};
+}
+
 Result<Flow> onRecordUsed(Machine &m) {
 	constexpr std::uint16_t kRecords = 11;
 	return recordInUse(m, kRecords, m.input().usedRecords);
@@ -533,6 +561,8 @@ void addSaveCommands(Commands &c) {
 	c.set(Command::SaveStatus, given(Command::SaveStatus, saveStatusAnswer));
 	c.set(Command::StoreRoom, given(Command::StoreRoom, storeRoomAnswer));
 	c.set(Command::FreeBoxSlots, given(Command::FreeBoxSlots, freeBoxSlotsAnswer));
+	c.set(Command::VisitMarsh, onVisitMarsh);
+	c.set(Command::MarshCatches, given(Command::MarshCatches, marshCatchesAnswer));
 	c.set(Command::Section12Count, given(Command::Section12Count, section12CountAnswer));
 	c.set(Command::WriteSave, onWriteSave);
 	c.set(Command::ShowClock, onShowClock);
