@@ -123,7 +123,7 @@ struct Compared {
 constexpr Compared kCompared[] = {
 	{"t2-0254", 2, 93, 254},   {"t2-0360", 2, 93, 360},   {"t2-0368", 2, 93, 368},   {"t2-0372", 2, 93, 372},
 	{"t2-0380", 2, 93, 380},   {"t2-0548", 2, 93, 548},   {"t2-0560", 2, 93, 560},   {"t2-0576", 2, 93, 576},
-	{"t2-0590", 2, 93, 590},   {"t2-2258", 2, 93, 2258},  {"t2-2262", 2, 93, 2262},  {"t2-2266", 2, 93, 2266},
+	{"t2-0590", 2, 93, 590},   {"t2-0760", 2, 93, 760},   {"t2-2258", 2, 93, 2258},  {"t2-2262", 2, 93, 2262},  {"t2-2266", 2, 93, 2266},
 	{"t2-2276", 2, 93, 2276},  {"t2-2504", 2, 93, 2504},  {"t2-2804", 2, 93, 2804},  {"t0-2504", 0, 63, 2504}};
 constexpr std::uint16_t kGiven = 387;
 constexpr std::uint16_t kSpeciesNames = 412;  // the species names' message bank (text.md)
@@ -201,11 +201,21 @@ void ball() {
 			 tradeBall(2184)->alpha == apps::kBallOpaque);
 	PT_CHECK(angles(2144)[1] == 0 && angles(2186)[1] == 0x5000 && angles(2188)[1] == 0x5F85 && angles(2244)[1] == 0x4EFF);
 	PT_CHECK((at(2210) == std::array<std::int32_t, 3>{0, 0x13000, 0x78000}) && at(2212)[1] == 0x12880);
+	// Phase 1, from trade_phase1.py's log (trade.md, The ball in phase 1; the log's frames are these + 1).
+	PT_CHECK(!tradeBall(597) && tradeBall(751) && !tradeBall(752) && !tradeBall(757) && tradeBall(1155) &&
+			 !tradeBall(1156));
+	PT_CHECK((tradeBall(598) == apps::TradeBall{{0x3D2, -0x35EAB, 0x153F}, {0, 0x3C9A, 0}, 1, 0x1C00, 0xEBE0}));
+	PT_CHECK((at(626) == std::array<std::int32_t, 3>{0xD285, -0x1FC05, -0x8842}));
+	PT_CHECK(tradeBall(640)->alpha == 28 && tradeBall(644)->alpha == apps::kBallOpaque);
+	PT_CHECK((tradeBall(758) == apps::TradeBall{{-0x25F9, -0x74E68, -0x5CDF}, {0xE474, 0xB522, 5}, 31, 0x2000, 0}));
+	PT_CHECK((tradeBall(1144) == apps::TradeBall{{0, 0xA582D, 0}, {0xE474, 0x66A6, 0xA7ED}, 31, 0x2000, 0}));
+	PT_CHECK(tradeBall(1155) == tradeBall(1144));
 	PT_CHECK(at(2232)[1] == -0xBF00 && at(2234)[1] == -0x6500 && at(2242)[1] == 0x10300 && at(2244)[1] == 0x13000);
 }
 
-// The demo with its ball (TradeDrawing) on a software device, trade 2 at frames trade_check.py compares: phase 0's roll
-// (454) and phase 6's spin (2204). The ball's pixels are drawn over the 2D picture.
+// The demo with its ball (TradeDrawing) on a software device, trade 2 at trade_check.py's BALL frames: phase 0's roll
+// (454), phase 1's circling (654, 704) and its return after the swap with the streaks (804, 904, 1104), and phase
+// 6's spin (2204). The ball's pixels are drawn over the 2D picture.
 void drawnBall(const rom::Image &image, const char *folder) {
 	const fs::Tree tree(image);
 	auto device = render::Device::create({.api = render::Api::Vulkan, .software = true});
@@ -219,7 +229,7 @@ void drawnBall(const rom::Image &image, const char *folder) {
 	if (!renderer || !drawing || !art || !given || !received) {
 		return;
 	}
-	for (const std::uint32_t frame : {454u, 2204u}) {
+	for (const std::uint32_t frame : {454u, 654u, 704u, 804u, 904u, 1104u, 2204u}) {
 		apps::TradeScreen s;
 		s.given = kGiven;
 		s.received = 93;

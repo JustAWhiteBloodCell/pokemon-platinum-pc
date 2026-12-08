@@ -18,9 +18,10 @@ namespace pt::apps {
 
 inline constexpr std::uint32_t kTradeBallModel = 27;
 
-// The demo's camera (trade.md, The ball): from (0, 0, 300) toward the origin, half the field of view 0xFA4 of 65536,
-// aspect 4:3; the clip planes 1 and 1000 (the game's near plane, 0, has no place in a projection).
-[[nodiscard]] render::Matrix tradeView();
+// The demo's camera (trade.md, The ball): from (0, 0, 300) turned `tilt` (65536ths of a turn) about x round the
+// origin, toward the origin, half the field of view 0xFA4 of 65536, aspect 4:3; the clip planes 1 and 1000 (the
+// game's near plane, 0, has no place in a projection).
+[[nodiscard]] render::Matrix tradeView(std::uint16_t tilt);
 
 class TradeDrawing {
 public:

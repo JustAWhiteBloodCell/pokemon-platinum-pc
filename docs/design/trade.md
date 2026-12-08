@@ -23,30 +23,35 @@ whitening from 355 until the ball takes it at 369 or the received one's from 227
 (trade.md, The glows), and the message box the
 caller makes with `messagePicture` (bank 350, the given Pokémon's name in buffer 0, the received one's in 1, the
 other trainer's in 2). The sprite's top is row 41 plus its blank rows below, at x 128: the game's rule for Turtwig,
-Haunter and Abra, whose heights and rises differ; the rise is not used. In phase 1 `apps::tradePathPicture` draws the drawn DS (trade.md, Phase 1's backdrop): BG 2 zoomed, the light waves on BG 3 under it until the swap at 759, and the map scrolled up after it; the ball and the streaks are not drawn yet, and the time of day is always 0. The other phases are black. Over every phase the master brightness of `apps::tradeBrightness` (trade.md, Fades)
-darkens or whitens the picture.
+Haunter and Abra, whose heights and rises differ; the rise is not used. In phase 1 `apps::tradePathPicture` draws
+the drawn DS (trade.md, Phase 1's backdrop): BG 2 zoomed, the light waves on BG 3 under it until the swap at 759, the
+map scrolled up after it, and the streaks over it (trade.md, The streaks, from `sim::Twister`); the time of day is
+always 0. The other phases are black. Over every phase the master brightness of `apps::tradeBrightness` (trade.md,
+Fades) darkens or whitens the picture.
 
 `tools/harness/trade_check.py` compares the pictures `trade_screen_test` writes (`PT_TRADE_PICTURES`) with the
 game's: trade 2 at frames 254 (phase 0, the second message), 360 and 368 (the whitening, the burst), 372 and 380
-(the burst), 548, 560, 576 and 590 (phase 1's zoom and waves), 2258, 2262 and 2266 (the burst closing), 2276 (the received Pokémon coming back from white), 2504
-(phase 6, the third message) and 2804 (the last fade, half way), and trade 0 at 2504 (Abra). 0 px differ in all
-sixteen. Not compared: the platform's first frames, and frames with the ball.
+(the burst), 548, 560, 576 and 590 (phase 1's zoom and waves), 760 (after the swap), 2258, 2262 and 2266 (the burst
+closing), 2276 (the received Pokémon coming back from white), 2504 (phase 6, the third message) and 2804 (the last
+fade, half way), and trade 0 at 2504 (Abra). 0 px differ in all seventeen. Not compared: the platform's first frames.
+Frames with the ball are counted, not failed (The ball).
 
 ## The ball
 
-`apps::tradeBall(frame)` gives the 3D ball's place, angles and alpha on a demo frame of phases 0 and 6, or none while
-it is not shown, by the rules of trade.md (The ball), stepped from the phase's start. `trade_screen_test` checks it at
-30 frames of the harness's log: the throw, the three bounces and the roll, and phase 6's fade in, spin, drop and rise.
+`apps::tradeBall(frame)` gives the 3D ball's place, angles, scale, alpha and the camera's tilt on a demo frame of
+phases 0, 1 and 6, or none while it is not shown, by the rules of trade.md (The ball, The ball in phase 1), stepped
+from the phase's start. `trade_screen_test` checks it at frames of the harness's logs: the throw, the three bounces
+and the roll, phase 1's circling, its return after the swap and its end, and phase 6's fade in, spin, drop and rise.
 
-`apps::TradeDrawing` draws it: model 27 (`assets::loadPosedModel`), turned about x, then y, then z and moved to its
-place, through the demo's camera (`apps::tradeView`: from (0, 0, 300) toward the origin, half the field of view 0xFA4,
-aspect 4:3, clip planes 1 and 1000 where the game's near plane is 0), over the 2D picture as a quad at the far end of
-the view; its alpha below 31 mixes it. In play `TradePlay::scene` draws the demo's frame this way.
-The picture of frame N draws the ball of N − 5 (`tradeBallShown`; trade.md, Pictures and frames).
-`tools/harness/trade_ball.py` with `PT_BALL_SHOTS` and the engine's pictures compares them with the game's screen:
-the ball has the game's place, size and turn, and 336 px differ at 454 and 221 at 2204, all on the ball's white half,
-which the game lights and shades grey: model 27 is lit by light 0 (the explainer's reading, trade.md, The ball), and
-our models carry no normals yet, so ours is unlit.
+`apps::TradeDrawing` draws it: model 27 (`assets::loadPosedModel`) scaled, turned about z, then y, then x and moved
+to its place, through the demo's camera (`apps::tradeView`: from (0, 0, 300) turned by the tilt about x round the
+origin, toward the origin, half the field of view 0xFA4, aspect 4:3, clip planes 1 and 1000 where the game's near
+plane is 0), over the 2D picture as a quad at the far end of the view; its alpha below 31 mixes it. In play
+`TradePlay::scene` draws the demo's frame this way. The picture of frame N draws the ball of N − 5 (`tradeBallShown`;
+trade.md, Pictures and frames). `trade_check.py` counts the pixels of `trade_screen_test`'s pictures with the ball
+that differ from the game's: 314 at 454, 334 and 328 at 654 and 704, 466, 455 and 463 at 804, 904 and 1104 (with the
+streaks) and 221 at 2204, all on the ball, whose white half the game lights and shades grey: model 27 is lit by light
+0 (the explainer's reading, trade.md, Light), and our models carry no normals yet, so ours is unlit.
 
 ## In play
 
@@ -63,5 +68,5 @@ Not run: pt_play on a real trader with a window (the field's frames before and a
 ## Not built yet
 
 - The ball's lighting, above.
-- Phase 1's ball and light streaks (members 11-14, drawn from the twister: trade.md, The twister), the time of day,
-  and the demo's picture in phases 2 to 5, with the flashes of phases 2 and 4 (animation 3 of members 7-10).
+- The time of day, and the demo's picture in phases 2 to 5, with the flashes of phases 2 and 4 (animation 3 of
+  members 7-10). The streaks' part on the bottom screen: the engine shows one screen.

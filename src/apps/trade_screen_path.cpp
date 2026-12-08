@@ -2,6 +2,7 @@
 
 #include "apps/menu_draw.h"
 #include "apps/trade_screen_view.h"
+#include "sim/rng.h"
 
 #include <algorithm>
 #include <string>
@@ -15,6 +16,7 @@ using formats::g2d::Error;
 
 // Archive members (trade.md, Phase 1's backdrop).
 constexpr std::size_t kMapScreen = 0, kMapTiles = 2, kPathColors = 3, kLightScreen = 4, kLightTiles = 5;
+constexpr std::size_t kStreakCells = 11, kStreakTiles = 13, kStreakColors = 14;
 
 // The map's zoom (trade.md, Phase 1's backdrop): one step a frame, the first shown on kZoomFirst (each picture shows
 // the steps run the frame before). Each step the zoom gains (zoom x rate) / 4096 / 32 and the rate gains
@@ -33,6 +35,15 @@ constexpr std::uint32_t kWaveLength = 15;
 // kScrollSteps steps) adds kScrollAccel to its speed each step, in 4096ths of a pixel, and moves the map up by the speed.
 constexpr std::int32_t kTopRow = -256;
 constexpr std::uint32_t kScrollFirst = 790, kScrollSteps = 121, kScrollAccel = 0x120;
+
+// The streaks (trade.md, The streaks): kStreakPairs pairs placed by twister draws after seeding it with kStreakSeed,
+// x = r % kStreakXRange + kStreakLeft and y = r % kStreakWrap - kStreakAbove. Their task steps every kStepFrames
+// frames, the first shown on kStreakFirst: every kArmSteps steps one more pair is armed, in order; each step every
+// pair falls kStreakFall px, and from kStreakBottom it goes back up kStreakWrap px, shown from then on if armed.
+constexpr std::uint32_t kStreakSeed = 0x035947D1, kStreakFirst = 849, kStepFrames = 2, kArmSteps = 13;
+constexpr std::uint32_t kStreakPairs = 20, kStreakXRange = 232, kStreakWrap = 452;
+constexpr std::int32_t kStreakLeft = 12, kStreakAbove = 28, kStreakFall = 33, kStreakBottom = 424, kStreakGap = 56;
+constexpr std::size_t kStreakUpper = 0, kStreakLower = 1;
 
 constexpr unsigned kMapSize = 1024, kLightSize = 256, kTile = 8;
 constexpr unsigned kFixedBits = 12, kAffineBits = 8;  // 4096ths, and the hardware's 256ths
@@ -116,6 +127,41 @@ std::uint16_t blend(std::uint16_t top, std::uint16_t under) {
 	return out;
 }
 
+std::vector<TradeStreak> streaksAt(std::uint32_t frame) {
+	struct Pair {
+		TradeStreak at;
+		bool armed = false, shown = false;
+	};
+	std::vector<Pair> pairs(kStreakPairs);
+	sim::Twister twister(kStreakSeed);
+	for (Pair &p : pairs) {
+		p.at.x = static_cast<std::int32_t>(twister.next() % kStreakXRange) + kStreakLeft;
+		p.at.y = static_cast<std::int32_t>(twister.next() % kStreakWrap) - kStreakAbove;
+	}
+	const std::uint32_t last = std::min(frame, kPathEnd - 1);
+	const std::uint32_t steps = last < kStreakFirst ? 0 : (last - kStreakFirst) / kStepFrames + 1;
+	std::size_t armed = 0;
+	for (std::uint32_t n = 1; n <= steps; ++n) {
+		if (n % kArmSteps == 0 && armed < pairs.size()) {
+			pairs[armed++].armed = true;
+		}
+		for (Pair &p : pairs) {
+			p.at.y += kStreakFall;
+			if (p.at.y >= kStreakBottom) {
+				p.at.y -= static_cast<std::int32_t>(kStreakWrap);
+				p.shown = p.shown || p.armed;
+			}
+		}
+	}
+	std::vector<TradeStreak> out;
+	for (const Pair &p : pairs) {
+		if (p.shown) {
+			out.push_back(p.at);
+		}
+	}
+	return out;
+}
+
 }  // namespace
 
 TradePathView tradePathView(std::uint32_t frame) {
@@ -125,6 +171,7 @@ TradePathView tradePathView(std::uint32_t frame) {
 	if (frame < kPathSwap) {
 		v.lit = litAt(frame);
 	}
+	v.streaks = streaksAt(frame);
 	return v;
 }
 
@@ -157,6 +204,10 @@ render::Picture tradePathPicture(const TradePathArt &art, const TradePathView &v
 			putPixel15(out, x, y, c);
 		}
 	}
+	for (const TradeStreak &s : view.streaks) {
+		drawCellAt(out, art.streakCells, kStreakUpper, art.streakTiles, art.streakColors, s.x, s.y);
+		drawCellAt(out, art.streakCells, kStreakLower, art.streakTiles, art.streakColors, s.x, s.y + kStreakGap);
+	}
 	return out;
 }
 
@@ -168,14 +219,18 @@ rom::Result<TradePathArt> readTradePathArt(const fs::Tree &tree) {
 	auto light = lightTiles ? readMember<g2d::Screen>(tree, kLightScreen, g2d::readScreen)
 							: std::unexpected(lightTiles.error());
 	auto colors = light ? readMember<g2d::Palettes>(tree, kPathColors, g2d::readPalettes) : std::unexpected(light.error());
-	if (!colors) {
-		return std::unexpected(colors.error());
+	auto cells = colors ? readMember<g2d::Cells>(tree, kStreakCells, g2d::readCells) : std::unexpected(colors.error());
+	auto streakTiles = cells ? readMember<g2d::Tiles>(tree, kStreakTiles, g2d::readTiles) : std::unexpected(cells.error());
+	auto streakColors = streakTiles ? readMember<g2d::Palettes>(tree, kStreakColors, g2d::readPalettes)
+									: std::unexpected(streakTiles.error());
+	if (!streakColors) {
+		return std::unexpected(streakColors.error());
 	}
 	if (map->width != kMapSize || map->height != kMapSize || light->width != kLightSize || light->height != kLightSize) {
 		return std::unexpected(Error{std::string(kTradeArchive) + ": phase 1's screens are not 1024 and 256 square"});
 	}
-	return TradePathArt{std::move(*mapTiles), std::move(*map), std::move(*lightTiles), std::move(*light),
-						std::move(*colors)};
+	return TradePathArt{std::move(*mapTiles), std::move(*map),   std::move(*lightTiles),  std::move(*light),
+						std::move(*colors),   std::move(*cells), std::move(*streakTiles), std::move(*streakColors)};
 }
 
 }  // namespace pt::apps

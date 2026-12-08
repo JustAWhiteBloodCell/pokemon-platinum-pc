@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <vector>
 
 #include "formats/g2d.h"
 #include "fs/tree.h"
@@ -19,6 +20,9 @@ struct TradePathArt {
 	formats::g2d::Tiles lightTiles;  // member 5, 256 colours
 	formats::g2d::Screen light;      // member 4, extended affine, 256 x 256
 	formats::g2d::Palettes colors;   // member 3
+	formats::g2d::Cells streakCells;     // member 11: cell 0 a streak's upper half, 1 its lower
+	formats::g2d::Tiles streakTiles;     // member 13
+	formats::g2d::Palettes streakColors; // member 14
 };
 [[nodiscard]] rom::Result<TradePathArt> readTradePathArt(const fs::Tree &tree);
 
@@ -29,14 +33,19 @@ inline constexpr std::uint32_t kPathFirst = 539, kPathSwap = 759, kPathEnd = 115
 // What frame `frame` of phase 1 shows: the map's zoom (4096ths: 4096 is 1:1) and its first row, and the light's
 // colours 0-47 lit by the waves, or none once the light is on the other screen.
 inline constexpr std::size_t kWaveColors = 48;
+// A streak's pair: its upper half's centre on the top screen (the lower half 56 px under it).
+struct TradeStreak {
+	std::int32_t x = 0, y = 0;
+};
 struct TradePathView {
 	std::uint32_t zoom = 0;
 	std::int32_t mapY = 0;
 	std::optional<std::array<bool, kWaveColors>> lit;
+	std::vector<TradeStreak> streaks;
 };
 [[nodiscard]] TradePathView tradePathView(std::uint32_t frame);
 
-// The phase's picture without the ball and the streaks. `timeOfDay` 0-3 picks colours 16-47 of the map.
+// The phase's picture without the ball. `timeOfDay` 0-3 picks colours 16-47 of the map.
 [[nodiscard]] render::Picture tradePathPicture(const TradePathArt &art, const TradePathView &view, std::uint8_t timeOfDay);
 
 }  // namespace pt::apps

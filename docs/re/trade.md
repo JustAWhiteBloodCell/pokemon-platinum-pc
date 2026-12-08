@@ -109,9 +109,11 @@ Pokémon stays black from 2099.
 one word of main RAM that holds 26.5 from frame 20 to 350, logs it each frame from 340 to 540 and 2095 to 2330, and
 compares it with these rules: they give every frame's shown flag, place, angles and alpha but 2246 and 2247; the
 rules are the explainer's reading, out/trade-ball.txt, and `apps::tradeBall` follows them). Frames from the demo's
-init; places in fx32 (4096ths), angles in 65536ths of a turn about x, y and z, applied in that order; the record
-holds a shown flag, x, y, z, three scales of 1.0 (never changed), the three angles and an alpha of 0-31. The ball
-moves a step every 2 frames.
+init; places in fx32 (4096ths), angles in 65536ths of a turn about x, y and z; the record holds a shown flag, x, y,
+z, three scales of 1.0 (in phases 0 and 6), the three angles and an alpha of 0-31. The ball moves a step every 2
+frames. The model is turned about z first, then y, then x (`likely`: of that order and x, y, z, it is the one with
+fewer pixels differing from the game's at all seven frames `trade_check.py` counts, 314 against 336 at 454 and 466
+against 762 at 804; the rest is the game's lighting).
 
 - Phase 0, shown from 388 to 535: from (0, 26.5, 115.5), turned 0xF000 about y, opaque. Its speed starts at 0x2F60;
   each step y goes up by the speed, then the speed goes down by 0x780. At y −4.0 or below it is set on −4.0 and its
@@ -128,6 +130,36 @@ its turn rate from a word of its work area that nothing writes, so leftover memo
 reading, not read in the harness). It shows for that one step; the ball opens at 2248. The engine keeps the eased rate.
 
 The explainer's first start of (0, 26.5, 26.5) for phase 0 gave z wrongly; its later reading has 115.5.
+
+**The ball in phase 1** (`confirmed`: `tools/harness/trade_phase1.py` finds the record as the one word that holds
+y −55.5 with three scales of 1.75 after it, logs it each frame from 540 to 1160 and compares it with these rules: every
+frame agrees; the path's work area, read in the harness, showed the order of a step; the legs are the explainer's
+reading, out/trade-phase1.txt and trade-phase1b.txt). Frames from the demo's init. The ball steps every 2 frames from
+598 at scale 1.75, its alpha 31 × k / 24 on step k up to 31, while the camera is turned 0xEBE0 about x round the
+origin (`likely`: the explainer's reading; with it the ball's place on the picture matches the game's at 654 and 704).
+Easing a value to a target over n steps takes (target − value) / n, rounded toward zero, each step, and the last step
+sets the target; the radii and the orbit's speed take their first step when the easing starts.
+- It circles: each step the orbit's speed (from 0x4000, eased to 0xD00 over 30 steps) is added to its turn and to
+  the ball's turn about y; x is the x radius times the cosine and z the z radius times the sine of the turn's whole
+  degrees (turn / 0xB6), each rounded (+0x800) >> 12. The sine is the hardware's table of 4096 steps a turn at step
+  round(degrees × 65536 / 360) >> 4 (`confirmed`: this gives every logged x and z; the degree's own sine does not).
+- It rises 30 steps from y −55.5 to −8.0 (0x1955 a step) with the radii eased from 0 to 41.0 and 20.0; on the 30th
+  step its speed is set to 0 and it then gains 0x200 a step, the radii are eased to 4.0 over 60 steps and its turn
+  rate about x to −0x800 over 30. Its last step, on 752, hides it.
+- After the swap, from 758, it starts again at y −0x7A734 and scale 2.0 with the camera level: the radii are eased
+  to 0 over 20 steps, its extra turn about y to minus the orbit's speed over 30 (so it stops turning about y) and
+  about z to 0x100 over 50. It rises 0x58CC a step for 20 steps, holds 111 steps, sinks to −58.5 in 53 steps of
+  (−0x3A800 − y) / 53, waits 2 steps and rises 2.0 a step; after its step on 1142 (y 165.4) it moves no more, and
+  it is hidden on 1156, the phase's last frame.
+
+**The streaks** (`confirmed` by the harness: `trade_phase1.py` logs their task each 2 frames from 847; the engine's
+picture of 1104 differs from the game's only on the ball, in `trade_check.py`'s count and by eye; the rules are the
+explainer's reading, out/trade-demo-light.txt). Phase 1 seeds the twister with 0x035947D1 and draws 20 pairs: x =
+r % 232 + 12, y = r % 452 − 28, two draws a pair. A pair is a streak's upper half (cell 0 of member 11) at (x, y) and
+its lower half (cell 1) 56 px under it, in tiles 13 and colours 14. Their task starts when the scroll has moved 128
+px (its 60th step) and steps every 2 frames: every 13th step one more pair is armed, in order; each step every pair
+falls 33 px, and from 424 it goes back up 452 px and is shown from then on if armed. y 0-191 is the top screen and
+232-423 the bottom one (the explainer's reading, out/trade-phase1b.txt, `likely`); the engine draws the top one.
 
 **Pictures and frames** (`confirmed` by `tools/harness/trade_check.py` and `trade_ball.py`). The picture the game
 shows after it runs demo frame d is the engine's frame d + 1: the fade at 2804 matches only so, and the static

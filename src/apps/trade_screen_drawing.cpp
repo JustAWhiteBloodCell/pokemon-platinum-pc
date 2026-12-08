@@ -23,24 +23,27 @@ constexpr float kScreenWidth = 256, kScreenHeight = 192;
 
 std::int32_t fx(double v) { return static_cast<std::int32_t>(std::lround(v * kFx32One)); }
 
-// A point of the model turned about x, then y, then z by the ball's angles, then moved to its place.
+// A point of the model scaled, turned about z, then y, then x by the ball's angles (the order that matches the game's
+// pictures, trade.md, The ball), then moved to its place.
 std::array<float, 3> posed(const std::array<float, 3> &p, const TradeBall &ball) {
 	const auto radians = [](std::uint16_t a) { return static_cast<float>(a * 2 * std::numbers::pi / kTurn); };
 	const float ax = radians(ball.angles[0]), ay = radians(ball.angles[1]), az = radians(ball.angles[2]);
-	float x = p[0], y = p[1], z = p[2];
-	const float y1 = y * std::cos(ax) - z * std::sin(ax), z1 = y * std::sin(ax) + z * std::cos(ax);
-	const float x2 = x * std::cos(ay) + z1 * std::sin(ay), z2 = -x * std::sin(ay) + z1 * std::cos(ay);
-	const float x3 = x2 * std::cos(az) - y1 * std::sin(az), y3 = x2 * std::sin(az) + y1 * std::cos(az);
+	const float size = static_cast<float>(ball.scale) / kFx32One;
+	const float x = p[0] * size, y = p[1] * size, z = p[2] * size;
+	const float x1 = x * std::cos(az) - y * std::sin(az), y1 = x * std::sin(az) + y * std::cos(az);
+	const float x2 = x1 * std::cos(ay) + z * std::sin(ay), z2 = -x1 * std::sin(ay) + z * std::cos(ay);
+	const float y3 = y1 * std::cos(ax) - z2 * std::sin(ax), z3 = y1 * std::sin(ax) + z2 * std::cos(ax);
 	const auto units = [](std::int32_t v) { return static_cast<float>(v) / kFx32One; };
-	return {x3 + units(ball.at[0]), y3 + units(ball.at[1]), z2 + units(ball.at[2])};
+	return {x2 + units(ball.at[0]), y3 + units(ball.at[1]), z3 + units(ball.at[2])};
 }
 
 }  // namespace
 
-render::Matrix tradeView() {
+render::Matrix tradeView(std::uint16_t tilt) {
 	const double half = kHalfFov * 2 * std::numbers::pi / kTurn;
+	const double turn = tilt * 2 * std::numbers::pi / kTurn;
 	assets::GameCamera camera;
-	camera.eye = {0, 0, kEyeDistance * kFx32One};
+	camera.eye = {0, fx(-kEyeDistance * std::sin(turn)), fx(kEyeDistance * std::cos(turn))};
 	camera.sin = fx(std::sin(half));
 	camera.cos = fx(std::cos(half));
 	camera.aspect = kAspect;
@@ -70,7 +73,7 @@ Result<render::Scene> TradeDrawing::scene(render::Renderer &renderer, const rend
 			textures_.push_back(std::make_shared<const render::Texture>(std::move(*made)));
 		}
 	}
-	const render::Matrix view = tradeView();
+	const render::Matrix view = tradeView(ball ? ball->tilt : 0);
 	const auto undo = inverse(view);
 	if (!undo) {
 		return std::unexpected(rom::Error{"the trade demo's view has no inverse"});
