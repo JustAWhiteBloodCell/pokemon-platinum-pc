@@ -20,7 +20,7 @@ constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'S'};
 
 namespace {
 
-constexpr std::uint32_t kVersion = 40;
+constexpr std::uint32_t kVersion = 41;
 
 }  // namespace
 
@@ -63,7 +63,7 @@ namespace {
 
 constexpr std::size_t kSize = 4 + 4 + 1 + 1 + 4 * kBattlerBytes + 4 + 4 + 1 + 4 + 4 + 1 + 4 + 1 + 1 + 1 + 4 + 1 + 1 +
                               5 * (kBattlerBytes + 1) + 1 + 2 + 1 + 1 + 1 + 4 + 4 * 2 + 4 + 2 + 4 * 2 + 4 * 6 + 2 + 4 * 4 + 4 * 4 + 2 + 2 * 2 + 4 * 2 + 1 + 2 + 4 + 4 + 4 +
-                              4 + 4 * 2 + 4 + 4 + 4 + 4 + 2 + 4 * 3 + 4 * 3 + 4 + 2 + 2;
+                              4 + 4 * 2 + 4 + 4 + 4 + 4 + 2 + 4 * 3 + 4 * 3 + 4 + 2 + 2 + 2;
 
 }  // namespace
 
@@ -269,6 +269,9 @@ std::vector<std::uint8_t> save(const BattleState &s) {
 	}
 	put(out, static_cast<std::uint8_t>(s.weather), 1);
 	put(out, s.weatherLeft, 1);
+	for (bool side : s.rocks) {
+		put(out, side ? 1 : 0, 1);
+	}
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -450,6 +453,13 @@ Result<void> loadDouble(std::span<const std::uint8_t> bytes, std::size_t &at, Ba
 		return fail("the battle state has an unknown weather, or a weather's count past 5 or without it");
 	}
 	s.weather = static_cast<Weather>(weather);
+	for (bool &side : s.rocks) {
+		const auto v = get(bytes, at, 1);
+		if (v > 1) {
+			return fail("the battle state has a damaged Stealth Rock mark");
+		}
+		side = v == 1;
+	}
 	if (s.replacing != 0 && s.replacing != 2 && s.replacing != kNoBattler) {
 		return fail(std::format("the battle state has battler {} waiting for a member", s.replacing));
 	}

@@ -158,6 +158,7 @@ struct BattleState {
 	std::array<std::uint8_t, 2> tailwind{};  // Tailwind's turn ends left by side, 0 for none (battle.md, Tailwind)
 	Weather weather = Weather::None;  // the field's weather, and its turn ends left (battle.md, Sandstorm)
 	std::uint8_t weatherLeft = 0;
+	std::array<bool, 2> rocks{};  // by side: Stealth Rock's rocks lie there (battle.md, Stealth Rock)
 	bool operator==(const BattleState &) const = default;
 };
 

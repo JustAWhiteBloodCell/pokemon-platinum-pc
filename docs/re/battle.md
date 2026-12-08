@@ -1029,6 +1029,7 @@ turns: 12 cases, 96 of 96 turns the same, 43 heals, every foe choice the game's.
 
 **Not measured:** sun, rain and hail; Cloud Nine and Air Lock; the AI with these moves under flags 2 and 3,
 which the engine refuses.
+
 ## Feint
 
 **Effect 223** (Feint 364, power 50, priority 2) deals damage only at a target that protected itself this turn (bit
@@ -1865,6 +1866,41 @@ up, 78; with Rock and Steel taking the loss, 76; without the pass when it takes,
 **Not measured:** a faint from sand; Cloud Nine and Air Lock (no record has them); Mold Breaker at Sand Veil;
 Sand Stream's permanent sand; Smooth Rock; a battler underground or underwater (the engine plays neither);
 Solar Beam (halved in sand) and Weather Ball (a power 100 Rock move in sand), which the engine does not play.
+
+## Stealth Rock
+
+**Effect 266** (Stealth Rock 446, Rock, status, accuracy 0, target 0x80: the foes' side) sets bit 0x80 of the
+foes' side word. It fails while the bit is set. No count: nothing in the engine clears it (Rapid Spin and
+Defog are not played). In a double battle the game makes one draw as the move starts, whether it takes or not:
+the foe picker every move at the foes' side goes through (Spikes and Toxic Spikes too); a single battle has no
+draw (`~/pt-explainer/out/effect-266-draw.txt`). Then a pass when it takes and one at the
+end, as Safeguard (`~/pt-explainer/out/effects-266-224-188.txt`, part 1).
+
+A battler coming in on a side with rocks loses its maximum HP over a share set by the chart's score for Rock
+against its types: 2 at four times, 4 at twice, 8 at neutral, 16 at half, 32 at a quarter; at least 1, and
+nothing at a score of 0 or with Magic Guard. Flying, Levitate and Magnet Rise do not avoid it. It comes right
+after the send-out, before the faint check. The engine plays it for a double battle's replacement; a faint
+from it, and the single battle's switches onto rocks, are refused.
+
+The AI:
+- flag 0: -10 with rocks already on the target's side, or (`likely`: no record turns on it) with no member
+  there left to come in;
+- flag 1: no change; at a target four times weak to Rock it is refused (a draw there is a `guess`);
+- flag 2: a draw at 128 for +1, and after a pass, when the AI knows Roar or Whirlwind, a draw at 64 for +1
+  (`likely`: no record reaches it);
+- flags 3 and 7: no change.
+
+`confirmed`: `battle_doubles.py`'s rocks cases, Stealth Rock beside Tackle for the foes with player battler 0
+or 2 at 8 to 24 HP, so it falls and the third member comes in onto the rocks, and for the player battlers
+against Tackle and Growl or Leer at 999 HP, eight turns: 12 cases, 96 of 96 turns the same, 3 members coming
+in onto rocks at a neutral score. Without the first draw, 41 of them are the same; with no failure while the
+rocks lie, 51; without the pass when it takes, 84; with the neutral share 4, 93; with no loss on coming in,
+93; without flag 0's -10 for rocks already there, 92. The foes are at 999 HP so none falls: a level gained
+raises friendship, which the engine does not play.
+
+**Not measured:** the shares other than the neutral one; a faint from the rocks; a single battle's switches
+onto rocks (refused); Magic Guard; Rapid Spin and Defog.
+
 ## Endure
 
 **Effect 116** (Endure 203, Normal, status, at the user, priority +3) has Protect's success rule, and shares its

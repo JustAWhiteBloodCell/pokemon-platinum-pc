@@ -929,6 +929,21 @@ CASES.update({
 	                         (2, HP): u16(300)})
 	   for k in range(6)},
 })
+# Stealth Rock (446, effect 266): for the foes beside Tackle at 999 HP, with player battler 0 or 2 at 8 to 24
+# HP so it falls and the third member comes in onto the rocks; and for the player battlers beside Tackle against
+# Tackle and Growl or Leer, every battler at 999 HP, eight turns, so a second use fails.
+STEALTH_ROCK = 446
+BIG_FOES = {(i, f): u16(999) for i in (1, 3) for f in (HP, MAX_HP)}   # no foe falls, so no level is gained
+CASES.update({
+	**{f"rocks-foes{k}": Case((0xF1000000 + 0x2F4051F * k) & 0xFFFFFFFF, 8,
+	                          {**PLAYER, **moves(1, STEALTH_ROCK, 33), **moves(3, 33, STEALTH_ROCK),
+	                           **BIG_FOES, (k % 2 * 2, HP): u16(8 + 8 * (k % 3))}, three=True)
+	   for k in range(6)},
+	**{f"rocks-player{k}": Case((0xF2000000 + 0x30516A1 * k) & 0xFFFFFFFF, 8,
+	                            {**moves(0, STEALTH_ROCK, 33), **moves(2, 33, STEALTH_ROCK), **PLAIN_FOES,
+	                             **BIG})
+	   for k in range(6)},
+})
 # Gyro Ball (360, effect 219: power 25 x the target's speed / the user's + 1, at most 150, from the speeds the last
 # turn-order compare stored). For both player battlers against Tackle and Growl or Leer, at their own speed and at speed
 # 20 (the turn's first compare stores it before any move); and for Magnemite beside Ralts with Gyro Ball and Tackle.

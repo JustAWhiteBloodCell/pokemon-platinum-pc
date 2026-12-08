@@ -84,6 +84,7 @@ enum class Effect : std::uint16_t {
 	Acupressure = 226,  // one stage below +6, drawn, of the user or its partner +2
 	Tailwind = 225,     // the user's side's speed doubled for three turn ends
 	Sandstorm = 115,    // sand for five turn ends: a sixteenth of the maximum HP lost at each
+	StealthRock = 266,  // rocks on the foes' side: each battler coming in there loses HP by its Rock weakness
 	FuryCutter = 119,  // power doubled for each hit in a row before it, up to 16 times
 	MorningSun = 132,  // Morning Sun, Synthesis, Moonlight: the user heals by the weather
 	RaiseAllChance = 140,  // AncientPower: a chance to raise the user's five stats by one
@@ -247,6 +248,8 @@ enum class MoveId : std::uint16_t {
 	SleepTalk = 214,
 	Acupressure = 367,
 	Tailwind = 366,
+	Roar = 46,
+	Whirlwind = 18,
 	Snore = 173,
 	Imprison = 286,
 	DoomDesire = 353,
@@ -266,6 +269,7 @@ enum class Target : std::uint16_t {
 	User = 0x10,
 	UserSide = 0x20,
 	Field = 0x40,
+	FoeSide = 0x80,  // the foes' side (Stealth Rock)
 	Ally = 0x100,  // the user's partner (Helping Hand)
 	UserOrAlly = 0x200  // the user, or its partner when chosen (Acupressure)
 };
@@ -551,6 +555,10 @@ inline constexpr std::uint32_t kChanceMask = 0xFF;
 
 // Effectiveness as the AI scores it: 40 × the chart's factors (battle.md, Flag 7).
 inline constexpr std::uint32_t kNeutralScore = 40, kHalfScore = 20, kQuarterScore = 10, kDoubleScore = 80, kFourTimesScore = 160;
+// Stealth Rock (battle.md, Stealth Rock): the share of the maximum HP a battler coming in loses, at least 1,
+// by the chart's score for Rock against it; a score of 0 loses nothing.
+inline constexpr std::array<std::pair<std::uint32_t, std::uint16_t>, 5> kRockShares{
+	{{kFourTimesScore, 2}, {kDoubleScore, 4}, {kNeutralScore, 8}, {kHalfScore, 16}, {kQuarterScore, 32}}};
 // The chart's factors are in tenths (moves.md, Type table).
 inline constexpr std::uint8_t kFactorUnit = 10;
 

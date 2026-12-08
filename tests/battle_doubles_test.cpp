@@ -468,6 +468,37 @@ void sandstorm() {
 	PT_CHECK(t && s.weather == Weather::None && s.weatherLeft == 0 && t->sanded[0] == 0);
 }
 
+// Stealth Rock (battle.md, Stealth Rock): rocks on the foes' side, failing while there; a member coming in
+// there loses its maximum HP over 8 at a neutral Rock score, over 2 at four times; nothing with Magic Guard.
+void stealthRock() {
+	Data d = data();
+	constexpr std::uint16_t kRockMove = 97;  // not the ROM's number
+	d.moves[kRockMove] = mv(raw(Effect::StealthRock), raw(MoveKind::Status), 0, raw(Target::FoeSide));
+	BattleState s = four(20, 30, 19, 9, 0x5704);
+	s.battlers[1].moves = {kRockMove, 0, 0, 0};
+	s.battlers[1].pp = {5, 0, 0, 0};
+	s.battlers[3].moves = {45, 0, 0, 0};
+	auto t = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+	PT_CHECK(t && s.rocks[0] && !s.rocks[1]);
+	s.battlers[0].hp = 0;
+	s.replacing = 0;
+	s.playerReserves = 2;
+	PT_CHECK(replace(s, 0, fighter(9), d) && s.battlers[0].hp == 100 - 100 / 8);
+	constexpr std::uint8_t kSuper = 20;  // the chart's factor in tenths
+	d.types.rows = {{raw(Type::Rock), raw(Type::Fire), kSuper}, {raw(Type::Rock), raw(Type::Flying), kSuper}};
+	Battler weak = fighter(9);
+	weak.types = {raw(Type::Fire), raw(Type::Flying)};
+	s.battlers[0].hp = 0;
+	s.replacing = 0;
+	PT_CHECK(replace(s, 0, weak, d) && s.battlers[0].hp == 100 / 2);
+	Battler guarded = fighter(9);
+	guarded.ability = raw(Ability::MagicGuard);
+	s.battlers[0].hp = 0;
+	s.replacing = 0;
+	s.playerReserves = 1;
+	PT_CHECK(replace(s, 0, guarded, d) && s.battlers[0].hp == 100);
+}
+
 // Flail and Reversal (battle.md, Flail and Reversal): the less HP the user has left, the more power.
 void flail() {
 	Data d = data();
@@ -1327,12 +1358,13 @@ void replacements() {
 		// Two more sorts, then the wait: no closing pass or sort yet.
 		PT_CHECK(t.replacing == 0 && u.replacing == 4 && !step(t, {}, d));
 		Battler fresh = fighter(30);
-		PT_CHECK(!replace(t, 2, fresh));
+		PT_CHECK(!replace(t, 2, fresh, d));
 		fresh.hp = 0;
-		PT_CHECK(!replace(t, 0, fresh));
+		PT_CHECK(!replace(t, 0, fresh, d));
 		fresh.hp = 77;
-		PT_CHECK(replace(t, 0, fresh) && t.battlers[0].hp == 77 && t.playerReserves == 0 && t.replacing == 4);
-		PT_CHECK(!replace(t, 0, fresh) && step(t, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
+		PT_CHECK(replace(t, 0, fresh, d) && t.battlers[0].hp == 77 && t.playerReserves == 0 &&
+		         t.replacing == 4);
+		PT_CHECK(!replace(t, 0, fresh, d) && step(t, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
 	}
 	PT_CHECK(fell);
 	BattleState both = four(30, 20, 10, 5, 0x55);  // both player battlers down with a member left: refused
@@ -1398,7 +1430,7 @@ void heldUntilReplaced() {
 	s.trapper[1] = 0;
 	s.battlers[3].condition = 2u << 13;
 	s.trapper[3] = 2;
-	PT_CHECK(replace(s, 0, fighter(9)).has_value());
+	PT_CHECK(replace(s, 0, fighter(9), data()).has_value());
 	PT_CHECK(s.battlers[1].condition == 0 && s.trapper[1] == 4);
 	PT_CHECK(s.battlers[3].condition == 2u << 13 && s.trapper[3] == 2);
 }
@@ -1417,6 +1449,7 @@ void saveAndLoad() {
 	s.tailwind = {0, 2};
 	s.weather = Weather::Sand;
 	s.weatherLeft = 4;
+	s.rocks = {false, true};
 	s.locked = {0, 2, 0, 0};
 	s.lockedBy = {4, 2, 4, 4};
 	auto bytes = save(s);
@@ -1551,7 +1584,9 @@ void gamesTurns() {
 		// battle_doubles.py's multi battle: trainer 613 beside the player against 414 and 415, the player's second
 		// member in reserve unless the case put it down.
 		const bool multi = r.name.starts_with("multi");
-		std::uint8_t reserves = r.name.starts_with("replace") || (multi && !r.name.starts_with("multi-lose")) ? 1 : 0;
+		// The cases recorded from STATE3, with a third member (battle_doubles.py, `three`).
+		const bool three = r.name.starts_with("replace") || r.name.starts_with("rocks-foes");
+		std::uint8_t reserves = three || (multi && !r.name.starts_with("multi-lose")) ? 1 : 0;
 		// What the record does not hold, from the engine's last turn: the holds, Bide's stores, Lucky Chant,
 		// the screens, the last moves used, Gravity, Safeguard, Protect's counters, Taunt's, Charge's,
 		// Encore's and Disable's turns, Lock-On, Future Sight, the compared speeds, the turn count and when
@@ -1586,6 +1621,7 @@ void gamesTurns() {
 			s.tailwind = carried.tailwind;
 			s.weather = carried.weather;
 			s.weatherLeft = carried.weatherLeft;
+			s.rocks = carried.rocks;
 			s.locked = carried.locked;
 			s.lockedBy = carried.lockedBy;
 			s.foreseen = carried.foreseen;
@@ -1643,7 +1679,13 @@ void gamesTurns() {
 			if (s.replacing != 4 && !unrecorded) {
 				++replacements;
 				reserves = 0;
-				if (auto in = replace(s, s.replacing, want.battlers[s.replacing]); !in) {
+				// The harness's third member comes in at full HP (battle_doubles.py): before Stealth Rock, it
+				// had all.
+				Battler member = want.battlers[s.replacing];
+				if (s.rocks[s.replacing % kSides]) {
+					member.hp = member.maxHp;
+				}
+				if (auto in = replace(s, s.replacing, member, *d); !in) {
 					ok = false;
 					why += " replacement refused: " + in.error().message + ";";
 				}
@@ -1882,6 +1924,7 @@ int main() {
 	safeguard();
 	tailwind();
 	sandstorm();
+	stealthRock();
 	protect();
 	taunt();
 	curse();

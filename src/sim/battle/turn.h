@@ -43,10 +43,12 @@ namespace pt::sim::battle {
 // when the move takes one. step itself takes a fainted foe and retargets, as the game does mid-turn.
 [[nodiscard]] Result<void> aimed(const BattleState &state, std::uint8_t battler, const Choice &choice, const Data &data);
 
-// In a double battle, the fainted player battler that step left waiting (`replacing`) replaced by a party member
-// (battle.md, Double battles: a replacement): the member takes its place, then the turn's closing pass and a sort.
-// Refused: no battler waiting or another one, a member with no HP.
-[[nodiscard]] Result<void> replace(BattleState &state, std::uint8_t battler, const Battler &member);
+// In a double battle, the fainted player battler that step left waiting (`replacing`) replaced by a party
+// member (battle.md, Double battles: a replacement): the member takes its place and loses to Stealth Rock
+// there, then the turn's closing pass and a sort. Refused: no battler waiting or another one, a member with
+// no HP.
+[[nodiscard]] Result<void> replace(BattleState &state, std::uint8_t battler, const Battler &member,
+                                  const Data &data);
 
 // The order the battle sorts battlers by speed (battle.md, Double battles: sorting by speed): from 0, 1, ..., every
 // pair i < j in turn; the later goes first when it stands and the earlier has fainted, or else when it is faster, and

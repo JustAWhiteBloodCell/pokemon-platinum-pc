@@ -641,6 +641,9 @@ namespace {
 Result<Turn> enemySwitched(BattleState &state, std::size_t index, std::uint8_t playerSlot, const Data &data, Turn turn) {
 	BattleState next = state;
 	const Battler newcomer = next.reserve[index];
+	if (next.rocks[1]) {
+		return fail("battle: the trainer's switch out onto Stealth Rock is not measured");
+	}
 	if (next.battlers[0].speed == next.battlers[1].speed || next.battlers[0].speed == newcomer.speed) {
 		return fail("battle: the trainer's switch out at equal speeds is not measured");
 	}
@@ -713,6 +716,9 @@ Result<void> sendIn(BattleState &state, const Battler &newcomer, std::uint8_t si
 	    state.battlers[side].hp != 0 || state.battlers[1 - side].hp == 0 || newcomer.hp == 0) {
 		return fail("battle: a Pokémon is sent in only after its side's fainted, to one able to fight");
 	}
+	if (state.rocks[side]) {
+		return fail("battle: a Pokémon sent in onto Stealth Rock in a single battle is not measured");
+	}
 	enter(state, newcomer, side);
 	state.over = false;
 	state.rng.next();  // its ability pass
@@ -723,6 +729,9 @@ Result<void> sendIn(BattleState &state, const Battler &newcomer, std::uint8_t si
 Result<void> shiftIn(BattleState &state, const Battler &newcomer) {
 	if (state.kind != Kind::Trainer || state.over || newcomer.hp == 0) {
 		return fail("battle: a free switch is made only in a trainer battle that goes on, to one able to fight");
+	}
+	if (state.rocks[0]) {
+		return fail("battle: a free switch onto Stealth Rock is not measured");
 	}
 	enter(state, newcomer, 0);
 	return {};
@@ -790,6 +799,9 @@ Result<std::uint32_t> admitted(const BattleState &state, const TurnInput &input,
 	}
 	if (input.switchTo && (state.battlers[0].condition & kHeld) != 0) {
 		return fail("battle: a switch while held by Mean Look is not measured");
+	}
+	if (input.switchTo && state.rocks[0]) {
+		return fail("battle: a switch onto Stealth Rock is not measured");
 	}
 	if (input.switchTo && (input.run || state.kind == Kind::Trainer || input.switchTo->hp == 0)) {
 		return fail("battle: a switch is played only alone, in a wild battle, to a Pokémon able to fight");
@@ -952,7 +964,7 @@ Result<void> aimed(const BattleState &state, std::uint8_t battler, const Choice 
 	return {};
 }
 
-Result<void> replace(BattleState &state, std::uint8_t battler, const Battler &member) {
+Result<void> replace(BattleState &state, std::uint8_t battler, const Battler &member, const Data &data) {
 	if (state.count != 4 || state.replacing != battler || battler >= state.count) {
 		return fail(std::format("battle: battler {} does not wait for a member", battler));
 	}
@@ -965,6 +977,11 @@ Result<void> replace(BattleState &state, std::uint8_t battler, const Battler &me
 	unlock(state, battler);
 	state.playerReserves -= 1;
 	state.replacing = kNoBattler;
+	auto rocked = rocksIn(state, battler, data);  // battle.md, Stealth Rock
+	if (!rocked) {
+		return std::unexpected(rocked.error());
+	}
+	state.battlers[battler].hp = static_cast<std::uint16_t>(state.battlers[battler].hp - *rocked);
 	pass(state);  // the turn's closing pass
 	(void)sortBySpeed(state);
 	return {};

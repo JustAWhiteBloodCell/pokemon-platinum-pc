@@ -108,6 +108,11 @@ void unlock(BattleState &state, std::uint8_t battler);
 // Sandstorm).
 [[nodiscard]] bool veiled(const BattleState &state, std::uint8_t user, std::uint8_t target);
 
+// What `battler`, just come in, loses to Stealth Rock on its side (battle.md, Stealth Rock): its maximum HP
+// over the share for the chart's Rock score against it, at least 1; nothing with Magic Guard or at a score of
+// 0. A faint from it is refused.
+[[nodiscard]] Result<std::uint16_t> rocksIn(const BattleState &state, std::uint8_t battler, const Data &data);
+
 // `battler`'s speed in the turn-order compare: orderSpeed, doubled while Tailwind blows on its side (battle.md,
 // Tailwind).
 [[nodiscard]] std::uint32_t turnSpeed(const BattleState &state, std::uint8_t battler);

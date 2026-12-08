@@ -347,7 +347,7 @@ Lasting lastingFor(const BattleState &state, std::uint8_t self, std::uint8_t tar
 	        .targetScreens = screensAt(state, target), .gravity = state.gravity != 0,
 	        .guarded = state.safeguard[self % kSides] != 0, .targetGuarded = state.safeguard[target % kSides] != 0,
 	        .winds = {state.tailwind[self % kSides] != 0, state.tailwind[target % kSides] != 0},
-	        .sand = state.weather == Weather::Sand,
+	        .sand = state.weather == Weather::Sand, .targetRocks = state.rocks[target % kSides],
 	        .taunted = state.taunted[self] != 0, .disabled = state.disabled[self],
 	        .targetEncored = state.encoreLeft[target] != 0, .targetDisabled = state.disableLeft[target] != 0,
 	        .nothingUsed = state.battleLast == 0, .stockpile = state.stockpile[self],
@@ -557,6 +557,9 @@ constexpr int kResistedDrain = -3;
 
 // The chance steps' thresholds (battle.md, Flag 2; Flag 3; Flag 5; Flag 7; Flag 10): a step passes when the draw's low
 // byte is at least it.
+// Flag 2's Stealth Rock draws: the first, and the second with Roar or Whirlwind known (battle.md, Stealth
+// Rock).
+constexpr std::uint8_t kRockOdds = 128, kRoarOdds = 64;
 constexpr std::uint8_t kHalfOdds = 128, kFlag2Odds = 50, kSpeedOdds = 70, kAccuracyHurtOdds = 70, kAccuracyOdds = 100, kOwnAccuracyOdds = 80,
                        kSetupOdds = 80, kStatusOdds = 100, kResistedOdds = 64, kQuickOdds = 50, kSuperOdds = 100,
                        kFourTimesOdds = 64;
@@ -589,6 +592,7 @@ struct Scoring {
 	bool guarded, targetGuarded;
 	std::array<bool, 2> winds;
 	bool sand;
+	bool targetRocks;
 	bool targetEncored;
 	bool targetDisabled;
 	bool nothingUsed;
@@ -664,7 +668,7 @@ constexpr std::uint32_t kGravityFlags =
 	aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) | aiFlag::mask(aiFlag::Bit::Strongest);
 // Magnitude is measured under flags 0, 1, 2 and 7 (battle.md, Magnitude).
 constexpr std::uint32_t kMagnitudeFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 13> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 14> kMeasuredFlags{{
 	{Effect::MudSport, kSportFlags},
 	{Effect::WaterSport, kSportFlags},
 	{Effect::Metronome, kSportFlags},
@@ -677,6 +681,7 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 13> kMeasuredFlags{{
 	{Effect::Magnitude, kMagnitudeFlags},
 	{Effect::Mimic, kSportFlags},
 	{Effect::Sandstorm, kSportFlags},  // battle.md, Sandstorm
+	{Effect::StealthRock, kSportFlags},  // battle.md, Stealth Rock
 	// Sucker Punch under flags 0 and 7: flags 1 and 2 have draws of their own for it (battle.md, Sucker Punch).
 	{Effect::SuckerPunch, aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Strongest)},
 }};
@@ -696,15 +701,16 @@ constexpr std::array kStatusMeasured{Effect::Confuse, Effect::Swagger, Effect::P
                                      Effect::Endeavor, Effect::Encore, Effect::Endure, Effect::LeechSeed,
                                      Effect::Copycat, Effect::Stockpile, Effect::Swallow, Effect::Disable,
                                      Effect::WorrySeed, Effect::HelpingHand, Effect::Tailwind,
-                                     Effect::Sandstorm};
+                                     Effect::Sandstorm, Effect::StealthRock};
 
 Result<void> measured(const Battler &self, const Battler &target, std::uint16_t id, const Move &m, std::uint32_t flags,
                       const Data &data, const Lasting &lasting) {
 	const bool targetGuarded = lasting.targetGuarded;
-	if (m.effect == Effect::Sandstorm && aiFlag::has(flags, aiFlag::Bit::Attack) &&
+	const bool rockStatus = m.effect == Effect::Sandstorm || m.effect == Effect::StealthRock;
+	if (rockStatus && aiFlag::has(flags, aiFlag::Bit::Attack) &&
 	    typeScore(raw(Type::Rock), target.types, data.types, kNeutralScore) == kFourTimesScore) {
-		return fail("battle: trainer AI flag 1 with Sandstorm at a target four times weak to Rock is not "
-		            "measured");
+		return fail("battle: trainer AI flag 1 with a Rock status move at a target four times weak to Rock "
+		            "is not measured");
 	}
 	const std::uint16_t e = m.effect;
 	// Flag 0 reads Safeguard for confusion and Will-O-Wisp; for the other status moves it is not measured (battle.md,
@@ -871,7 +877,7 @@ struct Useless {
 	UselessTest test;
 	int change = score::kUseless;
 };
-const std::array<Useless, 46> kUselessWhen{{
+const std::array<Useless, 47> kUselessWhen{{
 	// Endeavor at a type it cannot touch (battle.md, Endeavor); Hidden Power again (battle.md, Hidden Power).
 	{Effect::Endeavor, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
 	{Effect::HiddenPower, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
@@ -962,6 +968,10 @@ const std::array<Useless, 46> kUselessWhen{{
 	{Effect::Safeguard, [](const Scoring &c, const Move &) { return c.guarded; }, score::kSafeguardUp},
 	{Effect::Tailwind, [](const Scoring &c, const Move &) { return c.winds[0]; }},  // battle.md, Tailwind
 	{Effect::Sandstorm, [](const Scoring &c, const Move &) { return c.sand; }, score::kSandUp},  // battle.md
+	// Stealth Rock with rocks already on the target's side, or no member there to come in (battle.md, Stealth
+	// Rock).
+	{Effect::StealthRock,
+	 [](const Scoring &c, const Move &) { return c.targetRocks || c.targetReserves == 0; }},
 	{Effect::LeechSeed, [](const Scoring &c, const Move &) { return seedless(c.target); }},  // battle.md, Leech Seed
 	// Curse: a Ghost's at a target already cursed; another's with its Attack stage at the limit, else its Defence's
 	// (battle.md, Curse).
@@ -1023,7 +1033,7 @@ constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::LowerAttack, Effect
                                 Effect::Encore, Effect::Selfdestruct, Effect::Rollout, Effect::Endure,
                                 Effect::Copycat, Effect::Stockpile, Effect::SpitUp, Effect::Swallow,
                                 Effect::Payback, Effect::FuryCutter, Effect::Disable, Effect::HelpingHand,
-                                Effect::Tailwind, Effect::Sandstorm};
+                                Effect::Tailwind, Effect::Sandstorm, Effect::StealthRock};
 // The abilities the AI always knows: a load reads them with no draw.
 constexpr std::array<Ability, 3> kAlwaysKnown{Ability::ShadowTag, Ability::MagnetPull, Ability::ArenaTrap};
 
@@ -1191,6 +1201,13 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 			const bool hit = std::ranges::contains(target.types, raw(weakened));
 			c.score[s] += own >= kSportHealthy && hit ? kSportChange : -kSportChange;
 		}
+	}
+	// Stealth Rock: a draw for +1, and on a pass a second for +1 when the AI knows Roar or Whirlwind
+	// (battle.md, Stealth Rock).
+	if (m.effect == Effect::StealthRock && c.chance(s, kRockOdds, 1) &&
+	    std::ranges::any_of(self.moves,
+	                        [](std::uint16_t k) { return k == MoveId::Roar || k == MoveId::Whirlwind; })) {
+		c.chance(s, kRoarOdds, 1);
 	}
 	const auto change = statChange(m);
 	if (!change || change->self) {
@@ -1563,7 +1580,7 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 	Scoring c{.rng = rng, .self = self, .target = target, .partner = partner, .targetPartner = targetPartner,
 	          .fallenPartner = lasting.fallenPartner, .turn = turn,
 	          .data = data, .chanting = lasting.chanting, .targetLocked = lasting.targetLocked,
-	          .foreseeing = lasting.foreseeing, .settled = lasting.settled, .sports = lasting.sports, .screened = lasting.screened, .targetScreens = lasting.targetScreens, .gravity = lasting.gravity, .guarded = lasting.guarded, .targetGuarded = lasting.targetGuarded, .winds = lasting.winds, .sand = lasting.sand, .targetEncored = lasting.targetEncored, .targetDisabled = lasting.targetDisabled, .nothingUsed = lasting.nothingUsed, .stockpile = lasting.stockpile,
+	          .foreseeing = lasting.foreseeing, .settled = lasting.settled, .sports = lasting.sports, .screened = lasting.screened, .targetScreens = lasting.targetScreens, .gravity = lasting.gravity, .guarded = lasting.guarded, .targetGuarded = lasting.targetGuarded, .winds = lasting.winds, .sand = lasting.sand, .targetRocks = lasting.targetRocks, .targetEncored = lasting.targetEncored, .targetDisabled = lasting.targetDisabled, .nothingUsed = lasting.nothingUsed, .stockpile = lasting.stockpile,
 	          .selfReserves = lasting.selfReserves, .targetReserves = lasting.targetReserves, .selfSpeed = lasting.selfSpeed, .targetSpeed = lasting.targetSpeed,
 	          .partnerSpeed = lasting.partnerSpeed};
 	for (std::size_t s = 0; s < self.moves.size(); ++s) {

@@ -917,7 +917,7 @@ Result<void> replaceDouble(State &state, const World &world, std::uint8_t member
 	State next = state;
 	const std::uint8_t b = next.doubles->replacing;
 	giveBack(next.party[next.doublesMembers[b / 2]], next.doubles->battlers[b]);
-	if (auto in = battle::replace(*next.doubles, b, *fighter); !in) {
+	if (auto in = battle::replace(*next.doubles, b, *fighter, world.battle); !in) {
 		return std::unexpected(in.error());
 	}
 	next.doublesMembers[b / 2] = member;

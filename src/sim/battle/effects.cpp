@@ -383,6 +383,27 @@ bool veiled(const BattleState &state, std::uint8_t user, std::uint8_t target) {
 	       state.battlers[user].ability != Ability::MoldBreaker;
 }
 
+Result<std::uint16_t> rocksIn(const BattleState &state, std::uint8_t battler, const Data &data) {
+	const Battler &x = state.battlers[battler];
+	if (!state.rocks[battler % kSides] || x.hp == 0 || x.ability == Ability::MagicGuard) {
+		return 0;
+	}
+	const std::uint32_t factor = typeScore(raw(Type::Rock), x.types, data.types, kNeutralScore);
+	if (factor == 0) {
+		return 0;
+	}
+	const auto *share =
+		std::ranges::find_if(kRockShares, [&](const auto &row) { return row.first == factor; });
+	if (share == kRockShares.end()) {
+		return fail(std::format("battle: Stealth Rock at a chart score of {}", factor));
+	}
+	const auto loss = static_cast<std::uint16_t>(std::max(x.maxHp / share->second, 1));
+	if (loss >= x.hp) {
+		return fail(std::format("battle: battler {} fainting to Stealth Rock is not measured", battler));
+	}
+	return loss;
+}
+
 std::uint32_t turnSpeed(const BattleState &state, std::uint8_t battler) {
 	const std::uint32_t speed = orderSpeed(state.battlers[battler]);
 	return state.tailwind[battler % kSides] != 0 ? speed * kTailwindFactor : speed;
@@ -1789,6 +1810,24 @@ Result<void> playSandstorm(Context &c) {
 	return {};
 }
 
+// Stealth Rock (battle.md, Stealth Rock): in a double battle, the foe pick's draw first, taken or not; rocks on
+// the foes' side, a pass if it takes and one at the end, as Safeguard; it fails while they lie there.
+Result<void> playStealthRock(Context &c) {
+	bool &rocks = c.state.rocks[(c.who + 1u) % kSides];
+	if (c.state.count == kDoubleCount) {
+		c.state.rng.next();  // the foe it is aimed at, which changes nothing it does
+	}
+	Action a = actionOf(c, c.who);
+	a.hit = !rocks;
+	if (a.hit) {
+		rocks = true;
+		pass(c.state);
+	}
+	c.turn.actions.push_back(a);
+	pass(c.state);
+	return {};
+}
+
 // Tailwind (battle.md, Tailwind): no draw; three turn ends on the user's side, a pass if it takes and one at the end,
 // as Safeguard; it fails while the side has it.
 Result<void> playTailwind(Context &c) {
@@ -2299,7 +2338,7 @@ Result<void> playTeleport(Context &c) {
 struct Family {
 	Handler handler;
 	bool chosen = false, bothFoes = false, allOthers = false, user = false, userSide = false, field = false,
-	     varies = false, ally = false, userOrAlly = false;
+	     varies = false, ally = false, userOrAlly = false, foeSide = false;
 	bool aimed = false;  // its handler's accuracy draw meets a protection (battle.md, Protect and Detect)
 };
 
@@ -2314,6 +2353,7 @@ const Family kChantFamily{.handler = playChant, .userSide = true};
 const Family kSafeguardFamily{.handler = playSafeguard, .userSide = true};
 const Family kTailwindFamily{.handler = playTailwind, .userSide = true};
 const Family kSandstormFamily{.handler = playSandstorm, .field = true};
+const Family kStealthRockFamily{.handler = playStealthRock, .foeSide = true};
 const Family kScreenFamily{.handler = playScreen, .userSide = true};
 const Family kMorningSunFamily{.handler = playMorningSun, .user = true};
 const Family kRefreshFamily{.handler = playRefresh, .user = true};
@@ -2358,7 +2398,7 @@ const Family kCopycatFamily{.handler = playCopycat, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 127> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 128> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -2425,6 +2465,7 @@ const std::array<std::pair<Effect, const Family *>, 127> kFamilies{{
 	{Effect::Safeguard, &kSafeguardFamily},
 	{Effect::Tailwind, &kTailwindFamily},
 	{Effect::Sandstorm, &kSandstormFamily},
+	{Effect::StealthRock, &kStealthRockFamily},
 	{Effect::FocusEnergy, &kFocusFamily},
 	{Effect::Poison, &kStatusFamily},
 	{Effect::Toxic, &kStatusFamily},
@@ -2518,13 +2559,14 @@ Result<void> play(Context &c, const Move &m) {
 // a multi-hit one a kind that deals damage, a stat move on the user aims at the user and one on a foe at foes.
 bool fits(const Family &f, const Move &m) {
 	// The family's flag for each target field.
-	constexpr std::array<std::pair<Target, bool Family::*>, 9> kAims{{{Target::Chosen, &Family::chosen},
+	constexpr std::array<std::pair<Target, bool Family::*>, 10> kAims{{{Target::Chosen, &Family::chosen},
 	                                                                  {Target::Varies, &Family::varies},
 	                                                                  {Target::BothFoes, &Family::bothFoes},
 	                                                                  {Target::AllOthers, &Family::allOthers},
 	                                                                  {Target::User, &Family::user},
 	                                                                  {Target::UserSide, &Family::userSide},
 	                                                                  {Target::Field, &Family::field},
+	                                                                  {Target::FoeSide, &Family::foeSide},
 	                                                                  {Target::Ally, &Family::ally},
 	                                                                  {Target::UserOrAlly,
 	                                                                   &Family::userOrAlly}}};
