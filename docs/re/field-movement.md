@@ -404,7 +404,7 @@ A zone's level script file (game-scripts.md, Level scripts) holds entries of fou
 |---|---|---|
 | 2 | every zone change, by warp or by walking across a border, before the zone's people are made | at once, to its end |
 | 4 | each start of the field: after a warp, a load, a battle, a screen that closed the field | at once, to its end |
-| 3 | the same starts when type 4 started no script, once the map is built and its music started | at once, to its end |
+| 3 | the same starts, after 4, once the map is built and its music started | at once, to its end |
 | 1 | each idle frame, before talking, signs, steps and the menu: the first row whose variable holds its value | as an event |
 
 Types 2-4 take the first entry of the type; its value's low half is the script number. A script run at once runs in its
@@ -424,11 +424,12 @@ routine (0x0203EB20, r2) hooked, with a zone's level script file changed by writ
   script; 0x40A4 0, script 2 four frames after type 2's; 0x410F 1 alone or with 0x40A4 3, script 11; 0x40A4 0 and
   0x410F 1, script 2, the first. Written mid-walk, 0x40A4 0 starts script 2 on the next frame.
 - In Twinleaf with 917 (type 3 script 2, no type 4), the bag opened and closed: the runner for type 4, then 47 frames
-  later for type 3, which starts the script; no 2. With 907, 713 or 1045 (a type 4 entry, script 2; 713 and 1045 have a
-  type 3 too): type 4 starts its script and the runner is not called for type 3. Why, is not known (asked of the
-  explainer).
+  later for type 3, which starts the script; no 2. With 1045 (types 2, 4 and 3), its type 4 entry changed in RAM to
+  Twinleaf's script 1, which ends at once: type 4 starts it, and type 3 follows on the same frame as with 917. Left at
+  script 2, an event that waits, type 4 never ends and the field's start stops there: type 3 is never called (also
+  with 907 and 713). The game's own type 4 scripts end at once.
 - From `whiteout-center.dst`, out of the Pokémon Center's door into 418 with 907 or 917: type 2 the frame after the
-  zone changes, 4 thirteen frames later, and with 917 3 sixty frames after the zone (with 907, no 3). With 985 and its row holding, script 2 starts
+  zone changes, 4 thirteen frames later, and with 917 3 sixty frames after the zone. With 985 and its row holding, script 2 starts
   only once the walk out of the door is over (about 200 frames after the zone).
 
 The routines and the field's conditions came from the explainer (`likely`): run at once by 0x0203F5A4, type 2 at the end
@@ -438,7 +439,7 @@ party, the Pokédex, the trainer card, the options); the bag is seen.
 
 In the engine: `sim::FieldWorld::levelScript` gives the number for a kind (`sim::LevelKind`); `apps::Game` runs Entry on
 every zone change (the field's step, 190's warp, a white-out, a game not loaded from a save) and places the zone's people
-again after it, Start, or with none Built, after a warp, a battle's end, a start and `fieldStarted` (the field menu's screens), and
+again after it, Start and Built after a warp, a battle's end, a start and `fieldStarted` (the field menu's screens), and
 the rows on a frame with no script, no message and no party use, before talking. A script run at once that waits on more
 than frames, or fails, is dropped with its error kept (`scriptError`), and the zone is entered all the same. Entering each
 zone from a new game, 40 zones' scripts fail so: 34 on a command with no meaning yet, 3 on 811 with no party event

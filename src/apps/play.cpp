@@ -825,22 +825,22 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 	return told;
 }
 
-rom::Result<bool> Game::runLevel(const sim::FieldState &state, script::ScriptState &scripts,
+rom::Result<void> Game::runLevel(const sim::FieldState &state, script::ScriptState &scripts,
 								 sim::LevelKind kind) const {
 	auto number = world_->levelScript(state.zone, kind, scripts);
 	if (!number) {
 		return std::unexpected(number.error());
 	}
 	if (!*number) {
-		return false;
+		return {};
 	}
 	std::size_t index = 0;
 	// A script that fails is dropped and its error kept, as step does; the zone is entered all the same.
-	const auto failed = [&](const std::string &why) -> rom::Result<bool> {
+	const auto failed = [&](const std::string &why) -> rom::Result<void> {
 		scriptError_ = std::format("zone {}'s level script {} (type {}): {}", state.zone, **number, static_cast<int>(kind),
 								   why);
 		scripts.contexts.erase(scripts.contexts.begin() + static_cast<std::ptrdiff_t>(index));
-		return true;
+		return {};
 	};
 	const std::uint16_t running = scripts.number;
 	if (auto started = world_->startScript(state, scripts, files_, **number); !started) {
@@ -871,12 +871,12 @@ rom::Result<bool> Game::runLevel(const sim::FieldState &state, script::ScriptSta
 		return failed("it never ends");
 	}
 	scripts.contexts.erase(scripts.contexts.begin() + static_cast<std::ptrdiff_t>(index));
-	return true;
+	return {};
 }
 
 rom::Result<void> Game::enterZone(sim::FieldState &state, script::ScriptState &scripts) const {
 	if (auto ran = runLevel(state, scripts, sim::LevelKind::Entry); !ran) {
-		return std::unexpected(ran.error());
+		return ran;
 	}
 	std::vector<sim::Person> carried;
 	std::ranges::copy_if(state.people, std::back_inserter(carried), [](const sim::Person &p) { return p.kept; });
@@ -884,13 +884,10 @@ rom::Result<void> Game::enterZone(sim::FieldState &state, script::ScriptState &s
 }
 
 rom::Result<void> Game::startField(const sim::FieldState &state, script::ScriptState &scripts) const {
-	// Built runs only when Start ran no script (field-movement.md, Level scripts).
-	auto ran = runLevel(state, scripts, sim::LevelKind::Start);
-	if (!ran || *ran) {
-		return ran ? rom::Result<void>{} : std::unexpected(ran.error());
-	}
-	if (auto built = runLevel(state, scripts, sim::LevelKind::Built); !built) {
-		return std::unexpected(built.error());
+	for (const sim::LevelKind kind : {sim::LevelKind::Start, sim::LevelKind::Built}) {
+		if (auto ran = runLevel(state, scripts, kind); !ran) {
+			return ran;
+		}
 	}
 	return {};
 }

@@ -335,7 +335,7 @@ struct FieldGrid {
 enum class LevelKind : std::uint8_t {
 	Rows = 1,  // the first row whose variable holds its value, checked on each idle frame
 	Entry = 2,  // every zone change, by warp or by walking, before the zone's people are placed
-	Built = 3,  // each start of the field whose Start ran none, after its map is built
+	Built = 3,  // each start of the field, after Start, once its map is built
 	Start = 4,  // each start of the field, first: after a warp, a load, a battle, a screen that closed the field
 };
 

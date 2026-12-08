@@ -360,7 +360,7 @@ public:
 	// The rules again from their folder; on an error the old rules stay.
 	[[nodiscard]] rom::Result<void> reload();
 	// A screen that closed the field (the bag, the party, the Pokédex) closed: the field starts again, and the zone's
-	// Start level script runs, or with none its Built one (field-movement.md, Level scripts). On an error the state is unchanged.
+	// Start and Built level scripts run (field-movement.md, Level scripts). On an error the state is unchanged.
 	[[nodiscard]] rom::Result<void> fieldStarted();
 
 	const sim::FieldState &state() const { return state_; }
@@ -426,14 +426,13 @@ private:
 											bool press, std::uint16_t pad) const;
 	// Runs the zone's level script of `kind` (Entry, Built or Start), if it has one, to its end at once, as the game
 	// does inside one call (field-movement.md, Level scripts), each wait of frames a call. One that fails or waits on
-	// more than frames is dropped with its error kept (scriptError). The number 228 reads stays. Returns whether the
-	// zone had a script of the kind.
-	[[nodiscard]] rom::Result<bool> runLevel(const sim::FieldState &state, script::ScriptState &scripts,
+	// more than frames is dropped with its error kept (scriptError). The number 228 reads stays.
+	[[nodiscard]] rom::Result<void> runLevel(const sim::FieldState &state, script::ScriptState &scripts,
 											 sim::LevelKind kind) const;
 	// The player entered `state.zone`, by warp or walk: its Entry script runs, then its people are placed again by the
 	// flags and variables that set, with those 108 kept.
 	[[nodiscard]] rom::Result<void> enterZone(sim::FieldState &state, script::ScriptState &scripts) const;
-	// The field starts: the zone's Start script, or with none its Built script.
+	// The field starts: the zone's Start script, then its Built script.
 	[[nodiscard]] rom::Result<void> startField(const sim::FieldState &state, script::ScriptState &scripts) const;
 	// What the scripts' buffers hold now, in character codes.
 	rom::Result<MessageBuffers> buffersOf(const script::ScriptState &scripts) const;
