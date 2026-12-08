@@ -101,9 +101,9 @@ enum class Effect : std::uint16_t {
 	HiddenPower = 135,  // type and power from the user's IVs
 	Rage = 81,        // damage; while the mark lasts, each hit the user takes raises its attack
 	LeechSeed = 84,   // the target loses an eighth of its maximum HP at each turn's end to the seeder's slot
-	Endure = 116,
+	Endure = 116,     // Protect's success rule; the user keeps 1 HP through this turn's hits
 	Return = 121,       // power from the user's friendship
-	Frustration = 123,  // power from 255 less the user's friendship     // Protect's success rule; the user keeps 1 HP through this turn's hits
+	Frustration = 123,  // power from 255 less the user's friendship
 	Rollout = 117,    // locked for five uses, the power doubling at each; twice more after Defense Curl
 	Endeavor = 189,   // the target's HP down to the user's; fails at a target with no more HP
 	Charge = 174,     // sp. def +1; the user's Electric moves at double power to the next turn's end

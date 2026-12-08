@@ -49,8 +49,8 @@ struct Lasting {
 	std::uint16_t disabled = 0;  // the move Disable bars for self, 0 for none (battle.md, Disable)
 	bool targetEncored = false;  // Encore's count on the target is not 0 (battle.md, Encore)
 	bool targetDisabled = false;  // Disable's count on the target is not 0 (battle.md, Disable)
-	bool nothingUsed = false;
-	std::uint8_t stockpile = 0;  // self's Stockpile count (battle.md, Stockpile, Spit Up and Swallow)    // no battler has used a move yet, so Copycat has none (battle.md, Copycat)
+	bool nothingUsed = false;  // no battler has used a move yet, so Copycat has none (battle.md, Copycat)
+	std::uint8_t stockpile = 0;  // self's Stockpile count (battle.md, Stockpile, Spit Up and Swallow)
 	// Each side's party members that could come in, self's and the target's (battle.md, Self-Destruct).
 	std::uint8_t selfReserves = 0, targetReserves = 0;
 };
