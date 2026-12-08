@@ -111,14 +111,23 @@ bool lifted(const Move &move, const Battler &target) {
 	return move.type == Type::Ground && (target.counters & kRiseTurns) != 0;
 }
 
-bool mudSported(std::span<const Battler> battlers) {
-	return std::ranges::any_of(battlers, [](const Battler &b) { return (b.moveEffects & kMudSport) != 0; });
+// Each Sport's mark and the type whose power it halves (battle.md, Mud Sport; Water Sport).
+constexpr std::array<std::pair<std::uint32_t, Type>, 2> kSports{{{kMudSport, Type::Electric}, {kWaterSport, Type::Fire}}};
+
+std::uint32_t sportsOn(std::span<const Battler> battlers) {
+	std::uint32_t on = 0;
+	for (const Battler &b : battlers) {
+		on |= b.moveEffects & (kMudSport | kWaterSport);
+	}
+	return on;
 }
 
-Move sported(const Move &move, bool mudSport) {
+Move sported(const Move &move, std::uint32_t sports) {
 	Move used = move;
-	if (mudSport && used.type == Type::Electric) {
-		used.power = static_cast<std::uint8_t>(used.power / kMudSportShare);
+	for (const auto &[mark, type] : kSports) {
+		if ((sports & mark) != 0 && used.type == type) {
+			used.power = static_cast<std::uint8_t>(used.power / kMudSportShare);
+		}
 	}
 	return used;
 }

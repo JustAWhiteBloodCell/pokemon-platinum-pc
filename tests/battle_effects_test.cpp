@@ -779,8 +779,20 @@ void mudSport() {
 		return r ? 300 - e.battlers[1].hp : -1;
 	};
 	PT_CHECK(struck(true) > 0 && struck(true) < struck(false));
-	PT_CHECK(sported(d.moves[134], true).power == 20 && sported(d.moves[134], false).power == 40 &&
-	         sported(d.moves[33], true).power == d.moves[33].power);
+	PT_CHECK(sported(d.moves[134], kMudSport).power == 20 && sported(d.moves[134], 0).power == 40 &&
+	         sported(d.moves[33], kMudSport).power == d.moves[33].power);
+	// Water Sport (battle.md, Water Sport): the same with its own mark, for Fire moves; each Sport halves its type once.
+	d.moves[136] = mv(Effect::WaterSport, 2, 0, raw(Type::Water), 0);  // not the ROM's number
+	d.moves[136].target = raw(Target::Field);
+	d.moves[137] = mv(Effect::PlainDamage, 1, 41, raw(Type::Fire), 100);  // not the ROM's number: an odd power
+	BattleState w = wild(16);
+	w.battlers[0].moves = {136, 0, 0, 0};
+	w.battlers[0].pp = {15, 0, 0, 0};
+	w.battlers[1].moves = {45, 0, 0, 0};
+	PT_CHECK(step(w, {.enemySlot = 0}, d) && (w.battlers[0].moveEffects & kWaterSport) != 0);
+	PT_CHECK(sported(d.moves[137], kWaterSport).power == 20 && sported(d.moves[137], kMudSport).power == 41 &&
+	         sported(d.moves[137], kMudSport | kWaterSport).power == 20 &&
+	         sported(d.moves[134], kWaterSport).power == 40);
 }
 
 // AncientPower (battle.md, AncientPower): after the hit, the chance's draw; when it passes, each of the user's five

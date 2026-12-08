@@ -96,6 +96,7 @@ enum class Effect : std::uint16_t {
 	FakeOut = 158,
 	WeightPower = 196,  // Low Kick and Grass Knot: power from the target's weight
 	MudSport = 201,  // while its user carries the mark, Electric moves' power is halved
+	WaterSport = 210,  // while its user carries the mark, Fire moves' power is halved
 	CalmMind = 211,
 	GyroBall = 219,  // power from the target's speed over the user's
 	LuckyChant = 240,
@@ -250,9 +251,9 @@ inline constexpr std::uint32_t kImprisoning = 0x2000, kImprisonSeen = 0x40000000
 // Magnet Rise's bit in the move-effect word; 0x0400 (guess: Ingrain) keeps a battler on the ground (battle.md, Magnet
 // Rise).
 inline constexpr std::uint32_t kMagnetRisen = 0x08000000, kRooted = 0x0400;
-// Mud Sport's mark in the move-effect word (battle.md, Mud Sport).
-inline constexpr std::uint32_t kMudSport = 0x10000;
-// What an Electric move's power is divided by under Mud Sport, rounded down (battle.md, Mud Sport).
+// Mud Sport's and Water Sport's marks in the move-effect word (battle.md, Mud Sport; Water Sport).
+inline constexpr std::uint32_t kMudSport = 0x10000, kWaterSport = 0x20000;
+// What a move's power is divided by under the Sport of its type, rounded down (battle.md, Mud Sport).
 inline constexpr std::uint8_t kMudSportShare = 2;
 // Wake-Up Slap's power at a sleeping target, in tenths of the move's (battle.md, Wake-Up Slap).
 inline constexpr std::uint16_t kSlapTenths = 20, kTenths = 10;

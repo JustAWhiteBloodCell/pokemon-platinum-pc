@@ -1402,7 +1402,7 @@ Result<void> playMetronome(Context &c) {
 		return fail(std::format("battle: Metronome called move {}, which is not played: {}", called, p.error().message));
 	}
 	const Move &m = c.data.moves[called];
-	const Move used = sported(m, mudSported(std::span(s.battlers).first(s.count)));
+	const Move used = sported(m, sportsOn(std::span(s.battlers).first(s.count)));
 	std::uint8_t target = c.choice.target;
 	if (m.target == Target::Chosen) {
 		target = pickFoe(s, c.who);
@@ -1425,13 +1425,14 @@ Result<void> playFollowMe(Context &c) {
 	return {};
 }
 
-// The mark each self-marking move sets in its user's move-effect word (battle.md: Mud Sport; Aqua Ring).
-constexpr std::array<std::pair<Effect, std::uint32_t>, 2> kMarks{{
+// The mark each self-marking move sets in its user's move-effect word (battle.md: Mud Sport; Water Sport; Aqua Ring).
+constexpr std::array<std::pair<Effect, std::uint32_t>, 3> kMarks{{
 	{Effect::MudSport, kMudSport},
+	{Effect::WaterSport, kWaterSport},
 	{Effect::AquaRing, kAquaRing},
 }};
 
-// Mud Sport and Aqua Ring (battle.md, Mud Sport; Aqua Ring): no draw; it fails while its user carries the move's mark,
+// Mud Sport, Water Sport and Aqua Ring (battle.md, Mud Sport; Water Sport; Aqua Ring): no draw; it fails while its user carries the move's mark,
 // else the mark is set.
 Result<void> playMark(Context &c) {
 	const auto found = std::ranges::find(kMarks, static_cast<Effect>(c.move.effect), &std::pair<Effect, std::uint32_t>::first);
@@ -1847,7 +1848,7 @@ const Family kMetronomeFamily{.handler = playMetronome, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 96> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 97> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -1920,6 +1921,7 @@ const std::array<std::pair<Effect, const Family *>, 96> kFamilies{{
 	{Effect::Imprison, &kImprisonFamily},
 	{Effect::MagnetRise, &kRiseFamily},
 	{Effect::MudSport, &kMudSportFamily},
+	{Effect::WaterSport, &kMudSportFamily},
 	{Effect::AquaRing, &kAquaRingFamily},
 	{Effect::Minimize, &kStatFamily},
 	{Effect::WakeUpSlap, &kDamageFamily},
@@ -2214,7 +2216,7 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 	}
 	const std::uint16_t previous = state.used[who];
 	state.used[who] = id;
-	const Move used = sported(m, mudSported(std::span(state.battlers).first(state.count)));
+	const Move used = sported(m, sportsOn(std::span(state.battlers).first(state.count)));
 	Context c{.state = state, .who = who, .choice = choice, .move = used, .data = data, .speedOrder = speedOrder,
 	          .turn = turn, .biding = biding, .id = id,
 	          .previous = previous};

@@ -696,6 +696,17 @@ CASES.update({
 	                          {**PLAYER, **moves(1, SPITE, 33), **moves(3, 33, SPITE), **SOLID})
 	   for k in range(6)},
 })
+# Water Sport (346, effect 210): Mud Sport's twin, with its own mark, halving Fire moves. As the mud cases with Ember
+# (52, Fire) in place of ThunderShock. Six turns.
+WATER_SPORT = 346
+CASES.update({
+	**{f"water-player{k}": Case((0xAC000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+	                            {**moves(0, WATER_SPORT, 33), **moves(2, WATER_SPORT, 33), **moves(1, EMBER, 33),
+	                             **moves(3, 33, 45), **SOLID}) for k in range(6)},
+	**{f"water-foes{k}": Case((0xAD000000 + 0x30516A1 * k) & 0xFFFFFFFF, 6,
+	                          {**PLAYER, **moves(1, WATER_SPORT, EMBER), **moves(3, 33, WATER_SPORT), **SOLID})
+	   for k in range(6)},
+})
 # Gyro Ball (360, effect 219: power 25 x the target's speed / the user's + 1, at most 150, from the speeds the last
 # turn-order compare stored). For both player battlers against Tackle and Growl or Leer, at their own speed and at speed
 # 20 (the turn's first compare stores it before any move); and for Magnemite beside Ralts with Gyro Ball and Tackle.

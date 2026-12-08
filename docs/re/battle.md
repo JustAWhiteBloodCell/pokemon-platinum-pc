@@ -679,6 +679,20 @@ the bit. Flag 2 gives -1 when the AI's HP is under half, else +1 at an Electric 
 and 7 do nothing for it. The explainer's reading; the cases' choices replay with it, but no case puts the AI under
 half its HP, so flag 2's -1 there is `likely`. The engine refuses Mud Sport under flags other than 0, 1, 2, 3 and 7.
 
+## Water Sport
+
+**Effect 210** (Water Sport, move 346, a field move) is Mud Sport's twin: bit 0x20000 of the user's move-effect word,
+and Fire moves' power halved, rounded down, while any battler carries it, at the same step of the damage routine. The
+same draws (none) and passes, failure while the user carries its own bit, and AI: flag 0's -10 when the AI's own
+battler carries the bit, flag 2's +1 at a Fire target, else -1, and -1 under half HP. A Fire move under both Sports is
+halved once; an Electric one too. Baton Pass keeps both marks (`guess` from the code; Baton Pass is not played)
+(`~/pt-explainer/out/effect-210.txt`).
+
+`confirmed`: `battle_doubles.py`'s water cases, the mud cases with Ember in place of ThunderShock: 12 cases, 72 of
+72 turns the same. With no Fire halving, 51 of them differ.
+
+**Not measured:** the halving in the AI's estimate (`likely`: no record's choice turned on it); flag 2 under half HP.
+
 ## AncientPower
 
 **Effect 140** (AncientPower 246, Silver Wind 318, Ominous Wind 466; chance 10) deals damage as plain damage. After a
