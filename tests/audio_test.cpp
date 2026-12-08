@@ -3,6 +3,7 @@
 // of the player's sound archive is played and none may fail.
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <map>
 #include <string>
@@ -168,6 +169,21 @@ void tunes() {
 	PT_CHECK(edges >= 50 && edges <= 58 && !right);
 }
 
+// Mono puts a hard-left channel at the centre: both sides sound, about equally (play-audio.md, Mono).
+void mono() {
+	Fixture hardLeft({0xC0, 0, 60, 127, 24, 0xFF});
+	audio::Player player(hardLeft.song());
+	player.setMono(true);
+	std::vector<std::int16_t> out(kSecond / 4 * 2);
+	PT_CHECK(player.render(out).has_value());
+	double left = 0, right = 0;
+	for (std::size_t i = 0; i < out.size(); i += 2) {
+		left += std::abs(out[i]);
+		right += std::abs(out[i + 1]);
+	}
+	PT_CHECK(left > 0 && right > 0.95 * left && right < 1.05 * left);
+}
+
 void callsAndReturns() {
 	// Call a note at 8 twice, then end; the subroutine returns with FD.
 	Fixture called({0x95, 9, 0, 0, 0x95, 9, 0, 0, 0xFF, 60, 127, 24, 0xFD});
@@ -321,6 +337,7 @@ int main() {
 	pans();
 	squareAndNoise();
 	tunes();
+	mono();
 	callsAndReturns();
 	opensTracks();
 	randomIsSeeded();

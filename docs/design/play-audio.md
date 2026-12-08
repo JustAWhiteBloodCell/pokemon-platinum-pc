@@ -103,6 +103,24 @@ line asks for its sound with the scene on and none with it off.
 Rowan's talk is heard through `talkCue` ([intro.md](intro.md)), and the starter screen's cry joins the field's cue. Not done: the hit sounds (1788-1790, by effectiveness), double battles' cries and move sounds, Chatot's recorded cry and the forms' cries, the YES/NO menu's sound, bumps repeating while the player
 pushes, special battles' music (legendary Pokémon), surfing and cycling music, the scripts' own music commands.
 
+## Mono
+
+The options' sound row (options.md, bits 4-5 of the word) set to MONO puts every voice at the centre: the cue carries
+`mono` from the options word, and `GameAudio` tells each player (`audio::Player::setMono`), whose every channel then
+takes pan 64 from its next update, whatever its own; the levels stay, so a sound panned to one side keeps about half
+its loudness on that side. Going back to STEREO gives each channel its own pan again.
+
+`confirmed` by `tools/harness/audio_mono.py` (the OPTIONS screen from grass-jit.dst, an exec hook on 0x02004FB8):
+each change of the row calls that routine at once with the new value (Right MONO 1, Left STEREO 0), and the mode it
+keeps (0x021BEB80) follows; the word holds MONO only after YES. What the routine does on the sound processor is the
+explainer's reading (`likely`; the harness cannot read the ARM7's registers): it sets a master pan of 64 that every
+channel's pan register takes, live, until STEREO clears it; the sequences' own pans and volumes are not changed, and
+L and R are not summed. A saved MONO applies from boot (`likely`).
+
+The engine applies the word, so the options screen's row is heard only after YES, not as the cursor changes it as in
+the game. `audio_test` checks that a hard-left channel sounds about equally on both sides in mono, and
+`game_audio_test` the foe's cry at the centre.
+
 ## Speed
 
 Audio is skipped, not pitched (pc.md R1). The device takes samples at 1x on its own clock: after each picture,

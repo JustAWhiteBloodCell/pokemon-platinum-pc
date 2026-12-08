@@ -142,7 +142,7 @@ void cries(const fs::Tree &tree) {
 }
 
 // A cry's mode and pan (play-audio.md, Cries): the faint's lower pitch makes it longer, mode 1 cuts it off after 20
-// frames, and the foe's pan puts it to the right. Samples are rendered a frame at a time.
+// frames, and the foe's pan puts it to the right, but to the centre in mono. Samples are rendered a frame at a time.
 void cryModes(const fs::Tree &tree) {
 	constexpr std::uint16_t starly = 396;
 	constexpr std::size_t frame = audio::kSampleRate / 60;
@@ -150,12 +150,14 @@ void cryModes(const fs::Tree &tree) {
 		std::size_t frames = 0;
 		double left = 0, right = 0;
 	};
+	bool mono = false;
 	const auto hear = [&](apps::Cry cry) {
 		Heard out;
 		auto a = apps::GameAudio::create(tree);
 		PT_CHECK(a.has_value());
 		apps::AudioCue cue;
 		cue.cries = {cry};
+		cue.mono = mono;
 		if (!a || !a->hear(cue)) {
 			return out;
 		}
@@ -180,12 +182,16 @@ void cryModes(const fs::Tree &tree) {
 	};
 	const Heard plain = hear({starly}), faint = hear({starly, apps::kCryFaint}), cut = hear({starly, 1});
 	const Heard foe = hear({starly, apps::kCryPlain, apps::kCryPanFoe});
+	mono = true;
+	const Heard centred = hear({starly, apps::kCryPlain, apps::kCryPanFoe});
 	std::printf("game_audio_test: Starly's cry lasts %zu frames, %zu fainting, %zu in mode 1\n", plain.frames, faint.frames,
 				cut.frames);
 	// 3.5 semitones down plays the wave 1.22 times as long.
 	PT_CHECK(faint.frames * 10 > plain.frames * 11 && faint.frames * 10 < plain.frames * 14);
 	PT_CHECK(cut.frames >= 20 && cut.frames <= 21 && cut.frames < plain.frames);
 	PT_CHECK(plain.left > 0 && foe.right > 4 * foe.left);
+	// In mono the foe's cry is at the centre (play-audio.md, Mono).
+	PT_CHECK(centred.left > 0 && centred.right > 0.95 * centred.left && centred.right < 1.05 * centred.left);
 }
 
 void playersRom() {

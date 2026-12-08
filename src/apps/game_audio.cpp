@@ -7,6 +7,7 @@
 #include <string>
 
 #include "formats/encounters.h"
+#include "sim/options.h"
 
 namespace pt::apps {
 
@@ -130,6 +131,7 @@ AudioCue AudioCues::next(const Game &game, bool stepped, std::span<const std::ui
 	}
 	cue.sounds.insert(cue.sounds.end(), more.begin(), more.end());
 	cue.paused = game.scripts().musicPaused;
+	cue.mono = sim::options::fromWord(game.scripts().options).at(sim::options::Row::Sound) == kSoundMono;
 	cue.volume = script::volumeNow(game.scripts().musicVolume);
 	if (game.scripts().sequenceVolume != sequenceVolume_) {
 		sequenceVolume_ = game.scripts().sequenceVolume;
@@ -185,12 +187,25 @@ Result<std::unique_ptr<GameAudio::Voice>> GameAudio::cry(const Cry &asked) {
 }
 
 std::unique_ptr<GameAudio::Voice> GameAudio::voiceOf(std::uint16_t sequence, const audio::LoadedSong &song) const {
-	return std::make_unique<Voice>(
+	auto voice = std::make_unique<Voice>(
 		Voice{sequence, archive_.sequences()[sequence]->player, std::make_unique<audio::Player>(song.song()), 1, song.volume});
+	voice->sound->setMono(mono_);
+	return voice;
 }
 
 Result<void> GameAudio::hear(const AudioCue &cue) {
 	paused_ = cue.paused;
+	if (cue.mono != mono_) {
+		mono_ = cue.mono;
+		for (Voice *v : {field_.get(), battle_.get()}) {
+			if (v != nullptr) {
+				v->sound->setMono(mono_);
+			}
+		}
+		for (auto &[player, v] : sounds_) {
+			v->sound->setMono(mono_);
+		}
+	}
 	volume_ = cue.volume;
 	if (cue.stopped || cue.restart) {
 		field_.reset();

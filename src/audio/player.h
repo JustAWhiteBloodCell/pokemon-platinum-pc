@@ -47,6 +47,9 @@ public:
 		pitch_ = pitch;
 		pan_ = pan;
 	}
+	// Mono: every channel is put at the centre, from the next update on, whatever its own pan; the levels stay
+	// (play-audio.md, Mono).
+	void setMono(bool mono) { mono_ = mono; }
 
 private:
 	struct Track {
@@ -95,6 +98,7 @@ private:
 	std::uint32_t rng_;
 	std::int16_t pitch_ = 0;  // tune(): 64 a semitone
 	std::int8_t pan_ = 0;     // tune(): added to each channel's pan
+	bool mono_ = false;
 	std::uint16_t tempo_ = 120;
 	std::uint32_t tempoCounter_ = 0;
 	std::uint64_t samples_ = 0, updates_ = 0, ticks_ = 0, notes_ = 0;

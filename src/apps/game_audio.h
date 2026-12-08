@@ -68,6 +68,7 @@ struct AudioCue {
 	// A volume 643 asked for since the last cue, for the player of its sequence (play-audio.md, Volume)
 	std::optional<script::SequenceVolume> sequenceVolume{};
 	std::vector<Cry> cries{};  // cries started this step, in order, after the sounds
+	bool mono = false;         // the options' sound is MONO: every voice at the centre
 	bool operator==(const AudioCue &) const = default;
 };
 
@@ -76,6 +77,8 @@ inline constexpr std::uint16_t kWildBattleMusic = 1116, kWildVictory = 1127, kBu
 // A trainer class's battle music and victory (play-audio.md, What the game plays).
 [[nodiscard]] std::uint16_t trainerBattleMusic(std::uint8_t trainerClass);
 [[nodiscard]] std::uint16_t trainerVictory(std::uint8_t trainerClass);
+// The options' Sound value for MONO; 0 is STEREO (options.md).
+inline constexpr std::uint8_t kSoundMono = 1;
 // Frames the field's music fades out over before the next zone's: crossing a border, or through a warp.
 inline constexpr std::uint16_t kBorderFade = 60, kWarpFade = 40;
 
@@ -141,6 +144,7 @@ private:
 	std::map<std::uint8_t, std::unique_ptr<Voice>> sounds_;  // by player
 	std::optional<std::uint16_t> music_;    // the field's music asked for last
 	bool paused_ = false;
+	bool mono_ = false;
 	std::uint8_t volume_ = script::fullVolume;
 	std::uint64_t fadeLeft_ = 0, fadeTotal_ = 0;  // in samples, while the field's music fades out
 	std::vector<std::int16_t> scratch_;

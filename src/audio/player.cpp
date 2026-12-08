@@ -19,6 +19,7 @@ constexpr std::uint64_t kUpdateCycles = 64 * 2728;
 constexpr std::uint32_t kTickAt = 240;
 // A track that runs this many commands without waiting is stuck in a loop.
 constexpr int kCommandsPerTick = 4096;
+constexpr int kCentre = 64;     // a pan's middle, of 0 (left) to 127
 constexpr double kSilent = 72;  // dB of attenuation at which a released channel stops
 
 std::string hex(unsigned v) {
@@ -190,7 +191,7 @@ void Player::setGain(Channel &c) {
 	const double envelope = c.attacking ? c.level : std::pow(10.0, -c.attenuation / 20);
 	const double gain = envelope * square(c.velocity / 127.0) * square(t.volume / 127.0) *
 						square(t.expression / 127.0) * square(song_.volume / 127.0);
-	const int pan = std::clamp(int{c.sound.pan} + int{t.pan} - 64 + pan_, 0, 127);
+	const int pan = mono_ ? kCentre : std::clamp(int{c.sound.pan} + int{t.pan} - kCentre + pan_, 0, 127);
 	c.gainLeft = gain * std::sqrt((127 - pan) / 127.0);
 	c.gainRight = gain * std::sqrt(pan / 127.0);
 }
