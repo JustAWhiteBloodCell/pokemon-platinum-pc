@@ -550,9 +550,10 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	const auto climbAsked = r.get(1);
 	const auto clearWeather = r.get(1);
 	const auto kind = static_cast<MountKind>(mountKind);
-	const bool known = kind == MountKind::Surf || kind == MountKind::Climb || kind == MountKind::Waterfall;
+	const bool known = mountKind < mountEnds.size();
 	// A climb lasts as long as its wall; its frames are bounded only by the counter.
-	const bool inTime = kind == MountKind::Climb || mountElapsed < (kind == MountKind::Surf ? mountFrames : waterfallFrames);
+	const auto mountEnd = known ? mountEnds[static_cast<std::size_t>(kind)] : std::nullopt;
+	const bool inTime = !mountEnd || mountElapsed < *mountEnd;
 	if (hasMount > 1 || mountSlot >= noMember || !known || !inTime || surfAsked > 1 || waterfallAsked > 1 ||
 		climbAsked > 1 || clearWeather > 1) {
 		return fail("the script state has a bad field move");

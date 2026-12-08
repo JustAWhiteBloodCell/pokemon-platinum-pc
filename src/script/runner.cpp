@@ -79,6 +79,186 @@ std::optional<std::uint16_t> chosen(ScriptState &state, const Input &input) {
 	return std::nullopt;
 }
 
+
+// What a waiting context does on a frame its wait is over (`Until`): hold, or go on to run.
+enum class Next : std::uint8_t { Hold, Go };
+using Wait = Result<Next> (*)(ScriptState &, Context &, const Input &);
+
+Next holdIf(bool hold) { return hold ? Next::Hold : Next::Go; }
+bool aOrB(const Input &input) { return input.press || (input.pressed & pad::b) != 0; }
+
+Result<Next> afterFrames(ScriptState &, Context &, const Input &) { return Next::Go; }
+Result<Next> afterMessage(ScriptState &, Context &, const Input &input) { return holdIf(!input.messageOut); }
+Result<Next> afterPress(ScriptState &, Context &, const Input &input) { return holdIf(!aOrB(input)); }
+Result<Next> afterStill(ScriptState &, Context &, const Input &input) { return holdIf(!input.still); }
+Result<Next> afterCalled(ScriptState &state, Context &, const Input &) { return holdIf(state.calling); }
+Result<Next> afterMoved(ScriptState &state, Context &, const Input &) { return holdIf(state.moving > 0); }
+Result<Next> afterBattle(ScriptState &state, Context &, const Input &) { return holdIf(state.battle.has_value()); }
+Result<Next> afterBoard(ScriptState &state, Context &, const Input &) {
+	return holdIf(state.board && state.board->request != boardRequest::none);
+}
+Result<Next> afterShop(ScriptState &state, Context &, const Input &) { return holdIf(state.shop.has_value()); }
+Result<Next> afterStarter(ScriptState &state, Context &, const Input &) { return holdIf(state.starterScreen); }
+Result<Next> afterWarp(ScriptState &state, Context &, const Input &) { return holdIf(state.warpTo.has_value()); }
+Result<Next> afterMount(ScriptState &state, Context &, const Input &) { return holdIf(state.mount.has_value()); }
+Result<Next> afterFade(ScriptState &state, Context &, const Input &) {
+	return holdIf(state.fade && state.fade->elapsed < fadeFrames(*state.fade));
+}
+
+// The game goes on 2 frames after the fade's last tick.
+Result<Next> afterVolume(ScriptState &state, Context &c, const Input &) {
+	if (state.musicVolume.left == 0) {
+		c.wait = 1;
+		c.until = Until::Frames;
+	}
+	return Next::Hold;
+}
+
+// The game lowers the variable on every other frame and goes on at the next of them after 0.
+Result<Next> afterCount(ScriptState &state, Context &c, const Input &) {
+	auto left = variable(state, c.answer);
+	if (!left) {
+		return std::unexpected(std::move(left.error()));
+	}
+	const auto lowered = static_cast<std::uint16_t>(*left - 1);
+	if (auto set = setVariable(state, c.answer, lowered); !set) {
+		return std::unexpected(std::move(set.error()));
+	}
+	c.wait = 1;
+	if (lowered == 0) {
+		c.until = Until::Frames;
+	}
+	return Next::Hold;
+}
+
+Result<Next> afterTimer(ScriptState &, Context &c, const Input &) {
+	c.wait = 1;
+	if (--c.answer == 0) {
+		c.until = Until::Frames;
+	}
+	return Next::Hold;
+}
+
+Result<Next> afterDoor(ScriptState &state, Context &c, const Input &) {
+	const auto door = std::ranges::find(state.doors, c.answer, &Door::tag);
+	if (door == state.doors.end()) {
+		return fail(std::format("361 waits for door {}, which 362 freed", c.answer));
+	}
+	return holdIf(door->animation != doorStill && door->elapsed < doorFrames);
+}
+
+// Once `waiting` is over, the variable in `answer` gets `result`.
+Result<Next> answerWhenDone(ScriptState &state, Context &c, bool waiting, bool result) {
+	if (waiting) {
+		return Next::Hold;
+	}
+	if (auto set = setVariable(state, c.answer, result ? 1 : 0); !set) {
+		return std::unexpected(std::move(set.error()));
+	}
+	return Next::Go;
+}
+Result<Next> afterGift(ScriptState &state, Context &c, const Input &) {
+	return answerWhenDone(state, c, state.gift.has_value(), state.giftAdded);
+}
+Result<Next> afterSave(ScriptState &state, Context &c, const Input &) {
+	return answerWhenDone(state, c, state.saveAsked, state.saveWritten);
+}
+
+// 75 waits on its player and 79 on the jingle's, then the sound's tail; 79 also waits out 78's countdown.
+Result<Next> afterSound(ScriptState &state, Context &c, const Input &) {
+	const bool jingle = c.until == Until::Jingle;
+	const std::size_t player = jingle ? jinglePlayer : c.answer;
+	if (player < soundPlayers && state.playing[player] > 0) {
+		return Next::Hold;
+	}
+	const std::uint32_t countdown = jingle ? std::exchange(state.jingleWait, 0) : 0;
+	c.wait = static_cast<std::uint16_t>(soundTail - 1 + jingleCountFrames * countdown);
+	c.until = jingle ? Until::Resume : Until::Frames;
+	return Next::Hold;
+}
+
+// The answer goes to the variable in `answer`; the script goes on in the next frame.
+Result<Next> answerThen(ScriptState &state, Context &c, std::optional<std::uint16_t> answer, std::uint16_t after) {
+	if (!answer) {
+		return Next::Hold;
+	}
+	if (auto set = setVariable(state, c.answer, *answer); !set) {
+		return std::unexpected(std::move(set.error()));
+	}
+	c.until = Until::Frames;
+	c.wait = after;
+	return Next::Hold;
+}
+Result<Next> afterChoice(ScriptState &state, Context &c, const Input &input) {
+	if (!state.choice) {
+		return fail("62 waits for a YES/NO menu that is not there");
+	}
+	const auto answer = chosen(state, input);
+	if (answer) {
+		state.choice.reset();
+	}
+	return answerThen(state, c, answer, 0);
+}
+Result<Next> afterMenu(ScriptState &state, Context &c, const Input &input) {
+	if (!state.menu || !state.menu->shown) {
+		return fail("67 waits for a choice menu that is not there");
+	}
+	const auto answer = answered(*state.menu, input);
+	if (answer) {
+		state.menu.reset();
+	}
+	return answerThen(state, c, answer, menuAfter - 1);
+}
+
+Result<Next> afterSign(ScriptState &state, Context &c, const Input &input) {
+	const auto left = leftSign(state, c.until, input);
+	if (!left) {
+		return Next::Hold;
+	}
+	if (auto set = setVariable(state, c.answer, *left); !set) {
+		return std::unexpected(std::move(set.error()));
+	}
+	return Next::Go;
+}
+
+Result<Next> afterResume(ScriptState &state, Context &, const Input &) {
+	state.musicPaused = false;
+	return Next::Go;
+}
+
+// Each wait's check, by `Until`.
+constexpr std::array<Wait, static_cast<std::size_t>(lastUntil) + 1> kWaits = [] {
+	std::array<Wait, static_cast<std::size_t>(lastUntil) + 1> w{};
+	w.fill(afterFrames);
+	const auto at = [&w](Until u, Wait f) { w[static_cast<std::size_t>(u)] = f; };
+	at(Until::MessageOut, afterMessage);
+	at(Until::Press, afterPress);
+	at(Until::Still, afterStill);
+	at(Until::Called, afterCalled);
+	at(Until::Moved, afterMoved);
+	at(Until::Battle, afterBattle);
+	at(Until::Board, afterBoard);
+	at(Until::Leave, afterSign);
+	at(Until::Page, afterSign);
+	at(Until::Choice, afterChoice);
+	at(Until::Fade, afterFade);
+	at(Until::Count, afterCount);
+	at(Until::Sound, afterSound);
+	at(Until::Jingle, afterSound);
+	at(Until::Resume, afterResume);
+	at(Until::Menu, afterMenu);
+	at(Until::Shop, afterShop);
+	at(Until::Warp, afterWarp);
+	at(Until::Volume, afterVolume);
+	at(Until::Timer, afterTimer);
+	at(Until::Save, afterSave);
+	at(Until::Door, afterDoor);
+	at(Until::Starter, afterStarter);
+	at(Until::Gift, afterGift);
+	at(Until::Mount, afterMount);
+	return w;
+}();
+
 }  // namespace
 
 Result<std::uint8_t> Machine::u8() {
@@ -282,16 +462,14 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 		if (++m.elapsed == mountCutInFrame) {
 			state.cutIn = CutIn{m.slot, m.species, 0};
 		}
-		if (m.kind == MountKind::Surf && m.elapsed == mountRideFrame) {
-			state.surfAsked = true;
+		// By MountKind: what the field is asked for.
+		constexpr std::array<bool ScriptState::*, 3> asks{&ScriptState::surfAsked, &ScriptState::climbAsked,
+														  &ScriptState::waterfallAsked};
+		const auto kind = static_cast<std::size_t>(m.kind);
+		if (m.elapsed == mountAsks[kind]) {
+			state.*asks[kind] = true;
 		}
-		if (m.kind == MountKind::Climb && m.elapsed == mountRideFrame) {
-			state.climbAsked = true;
-		}
-		if (m.kind == MountKind::Waterfall && m.elapsed == waterfallFrames) {
-			state.waterfallAsked = true;
-		}
-		if (m.kind != MountKind::Climb && m.elapsed >= (m.kind == MountKind::Surf ? mountFrames : waterfallFrames)) {
+		if (const auto end = mountEnds[kind]; end && m.elapsed >= *end) {
 			state.mount.reset();
 		}
 	}
@@ -305,168 +483,20 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 	for (std::size_t i = 0; i < state.contexts.size() && out; ++i) {
 		Context &c = state.contexts[i];
 		// A press on any frame ends 400's count at its next lowering.
-		if (c.until == Until::Timer && (input.press || (input.pressed & pad::b) != 0)) {
+		if (c.until == Until::Timer && aOrB(input)) {
 			c.answer = 1;
 		}
 		if (c.wait > 0) {
 			--c.wait;
 			continue;
 		}
-		if (c.until == Until::MessageOut && !input.messageOut) {
+		auto next = kWaits[static_cast<std::size_t>(c.until)](state, c, input);
+		if (!next) {
+			out = std::unexpected(std::move(next.error()));
+			break;
+		}
+		if (*next == Next::Hold) {
 			continue;
-		}
-		if (c.until == Until::Press && !input.press && (input.pressed & pad::b) == 0) {
-			continue;
-		}
-		if (c.until == Until::Still && !input.still) {
-			continue;
-		}
-		if (c.until == Until::Called && state.calling) {
-			continue;
-		}
-		if (c.until == Until::Moved && state.moving > 0) {
-			continue;
-		}
-		if (c.until == Until::Battle && state.battle) {
-			continue;
-		}
-		if (c.until == Until::Board && state.board && state.board->request != boardRequest::none) {
-			continue;
-		}
-		if (c.until == Until::Shop && state.shop) {
-			continue;
-		}
-		if (c.until == Until::Starter && state.starterScreen) {
-			continue;
-		}
-		if (c.until == Until::Warp && state.warpTo) {
-			continue;
-		}
-		if (c.until == Until::Mount && state.mount) {
-			continue;
-		}
-		if (c.until == Until::Fade && state.fade && state.fade->elapsed < fadeFrames(*state.fade)) {
-			continue;
-		}
-		if (c.until == Until::Volume) {
-			// The game goes on 2 frames after the fade's last tick.
-			if (state.musicVolume.left == 0) {
-				c.wait = 1;
-				c.until = Until::Frames;
-			}
-			continue;
-		}
-		if (c.until == Until::Count) {
-			auto left = variable(state, c.answer);
-			if (!left) {
-				out = std::unexpected(std::move(left.error()));
-				break;
-			}
-			const auto lowered = static_cast<std::uint16_t>(*left - 1);
-			if (auto set = setVariable(state, c.answer, lowered); !set) {
-				out = std::unexpected(std::move(set.error()));
-				break;
-			}
-			// The game lowers it on every other frame and goes on at the next of them after 0.
-			c.wait = 1;
-			if (lowered == 0) {
-				c.until = Until::Frames;
-			}
-			continue;
-		}
-		if (c.until == Until::Timer) {
-			c.wait = 1;
-			if (--c.answer == 0) {
-				c.until = Until::Frames;
-			}
-			continue;
-		}
-		if (c.until == Until::Door) {
-			const auto door = std::ranges::find(state.doors, c.answer, &Door::tag);
-			if (door == state.doors.end()) {
-				out = fail(std::format("361 waits for door {}, which 362 freed", c.answer));
-				break;
-			}
-			if (door->animation != doorStill && door->elapsed < doorFrames) {
-				continue;
-			}
-		}
-		if (c.until == Until::Gift) {
-			if (state.gift) {
-				continue;
-			}
-			if (auto set = setVariable(state, c.answer, state.giftAdded ? 1 : 0); !set) {
-				out = std::unexpected(std::move(set.error()));
-				break;
-			}
-		}
-		if (c.until == Until::Save) {
-			if (state.saveAsked) {
-				continue;
-			}
-			if (auto set = setVariable(state, c.answer, state.saveWritten ? 1 : 0); !set) {
-				out = std::unexpected(std::move(set.error()));
-				break;
-			}
-		}
-		if (c.until == Until::Sound || c.until == Until::Jingle) {
-			const std::size_t player = c.until == Until::Sound ? c.answer : jinglePlayer;
-			if (player < soundPlayers && state.playing[player] > 0) {
-				continue;
-			}
-			const std::uint32_t countdown = c.until == Until::Jingle ? std::exchange(state.jingleWait, 0) : 0;
-			c.wait = static_cast<std::uint16_t>(soundTail - 1 + 2 * countdown);
-			c.until = c.until == Until::Jingle ? Until::Resume : Until::Frames;
-			continue;
-		}
-		if (c.until == Until::Choice) {
-			if (!state.choice) {
-				out = fail("62 waits for a YES/NO menu that is not there");
-				break;
-			}
-			const auto answer = chosen(state, input);
-			if (!answer) {
-				continue;
-			}
-			state.choice.reset();
-			if (auto set = setVariable(state, c.answer, *answer); !set) {
-				out = std::unexpected(std::move(set.error()));
-				break;
-			}
-			// The script goes on in the next frame.
-			c.until = Until::Frames;
-			continue;
-		}
-		if (c.until == Until::Menu) {
-			if (!state.menu || !state.menu->shown) {
-				out = fail("67 waits for a choice menu that is not there");
-				break;
-			}
-			const auto answer = answered(*state.menu, input);
-			if (!answer) {
-				continue;
-			}
-			state.menu.reset();
-			if (auto set = setVariable(state, c.answer, *answer); !set) {
-				out = std::unexpected(std::move(set.error()));
-				break;
-			}
-			c.until = Until::Frames;
-			c.wait = menuAfter - 1;
-			continue;
-		}
-		if (c.until == Until::Leave || c.until == Until::Page) {
-			const auto left = leftSign(state, c.until, input);
-			if (!left) {
-				continue;
-			}
-			if (auto set = setVariable(state, c.answer, *left); !set) {
-				out = std::unexpected(std::move(set.error()));
-				break;
-			}
-		}
-		if (c.until == Until::Resume) {
-			state.musicPaused = false;
 		}
 		c.until = Until::Frames;
 		auto bytes = files(c.file);

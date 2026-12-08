@@ -30,8 +30,14 @@ Result<Flow> onAddJournal(Machine &m) {
 	}
 	const std::array<std::uint16_t, 5> v = *read;
 	const std::uint16_t kind = v[0];
-	const bool plain = kind == 16 || kind == 17 || (kind >= 36 && kind <= 40);
-	const bool withParameter = kind == 18 || kind == 19 || (kind >= 21 && kind <= 26);
+	// The kinds kept as they are, and those kept with their parameter, as ranges (game-scripts.md, Command 461).
+	using Kinds = std::array<std::array<std::uint16_t, 2>, 2>;
+	constexpr Kinds plainKinds{{{16, 17}, {36, 40}}}, parameterKinds{{{18, 19}, {21, 26}}};
+	const auto within = [kind](const Kinds &ranges) {
+		return std::ranges::any_of(ranges, [kind](const auto &r) { return kind >= r[0] && kind <= r[1]; });
+	};
+	const bool plain = within(plainKinds);
+	const bool withParameter = within(parameterKinds);
 	if (!plain && !withParameter) {
 		return Flow::Yield;
 	}

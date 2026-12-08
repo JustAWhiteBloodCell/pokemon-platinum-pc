@@ -186,7 +186,7 @@ Result<Flow> onAddWatchApp(Machine &m) {
 }
 
 // 345 and 346 (game-scripts.md, Commands 345 and 346).
-// 343 and 344 (game-scripts.md, Commands 343 and 344): the Pokédex given, section 7's byte + 0x31A.
+// 343 and 344 (game-scripts.md, Commands 343 and 344): the Pokédex given, a byte of save section 7.
 Result<Flow> onGiveDex(Machine &m) {
 	m.state().dexGiven = true;
 	return Flow::Continue;

@@ -21,6 +21,8 @@ struct Error {
 template <class T> using Result = std::expected<T, Error>;
 
 inline constexpr std::uint16_t firstSaved = 0x4000;
+// The options word of a new game (options.md).
+inline constexpr std::uint16_t kNewGameOptions = 1;
 inline constexpr std::uint16_t savedCount = 288;
 inline constexpr std::uint16_t firstTemporary = 0x8000;
 inline constexpr std::uint16_t temporaryCount = 14;
@@ -90,11 +92,11 @@ inline constexpr std::uint8_t boardFrames = 6;
 
 // A screen fade (command 188; game-scripts.md, Command 188): both screens to the colour or back from it, in `steps`
 // equal steps of 2 × `stepFrames` frames. It stays after it is over: the screen keeps the colour after a fade out.
-// The shop lists 328 can open: item lists of the ARM9's table at 0x02100B1C (game-scripts.md, Command 328).
+// The shop lists 328 can open: item lists of an ARM9 table (game-scripts.md, Command 328).
 inline constexpr std::uint16_t shopLists = 20;
 
 // A shop 328 or 327 opened: one of the fixed lists, or (327) the mart whose stock grows with the badges, from the
-// ARM9's table of 19 (item, level) pairs at 0x020EBAFC.
+// ARM9's table of 19 (item, level) pairs (game-scripts.md, Command 327).
 struct Shop {
 	bool byBadges = false;
 	std::uint16_t list = 0;  // for a fixed list
@@ -238,6 +240,9 @@ struct Mount {
 	bool operator==(const Mount &) const = default;
 };
 inline constexpr std::uint16_t mountCutInFrame = 2, mountRideFrame = 125, mountFrames = 143, waterfallFrames = 316;
+// By MountKind: the frame the field is asked for the ride, and the frame the script goes on (none: the field ends it).
+inline constexpr std::array<std::uint16_t, 3> mountAsks{mountRideFrame, mountRideFrame, waterfallFrames};
+inline constexpr std::array<std::optional<std::uint16_t>, 3> mountEnds{mountFrames, std::nullopt, waterfallFrames};
 // The break 670 starts (game-scripts.md, Command 670): its kind (0 Cut, 1 Rock Smash, 2 file 215's), the variable it
 // sets to 1 `breakFrames` frames after 670, and frames since it started.
 struct Break {
@@ -384,14 +389,14 @@ struct Message {
 enum class Text : std::uint8_t {
 	None = 0,
 	PlayerName = 1,  // 205
-	RivalName = 2,  // 206: the save's other name (block 0 + 0x27E8)
+	RivalName = 2,  // 206: the save's other name (saves.md)
 	ItemName = 3,  // 209: the item's name, message bank 392, entry the buffer's value
 	ItemWithArticle = 4,  // 828: the item's name after "a" or "an", message bank 393, entry the buffer's value
 	MachineMove = 5,  // 211: the name of the move the TM or HM item (the buffer's value) teaches, message bank 647
 	PocketName = 6,  // 210: the name of bag pocket 0-7 (the buffer's value), message bank 396
 	OtherName = 7,  // 207: the other character's name, message bank 553, entry the buffer's value
 	SpeciesName = 8,  // 220: a species' name, message bank 412, entry the species (the buffer's value)
-	Number = 9,  // 213: the buffer's value in decimal digits, codes 0x121-0x12A, with no leading zeros
+	Number = 9,  // 213: the buffer's value in decimal digits, the font's digit codes, with no leading zeros
 	MemberName = 10,  // 214: the nickname of the party member in slot `the buffer's value`
 };
 inline constexpr Text lastText = Text::MemberName;
@@ -563,10 +568,10 @@ struct ScriptState {
 	VolumeFade musicVolume;
 	// This step is a sound tick, which lowers `musicVolume.left`; ticks come on every other step.
 	bool soundTick = false;
-	// Save section 10's special slot, + 0x700 to + 0x723 (game-scripts.md, Command 754): none until 754 writes it,
+	// Save section 10's special slot (game-scripts.md, Command 754): none until 754 writes it,
 	// since no save gives it here.
 	std::optional<std::array<std::uint8_t, specialSlotSize>> specialSlot;
-	// Save section 7's byte + 0x31B, which 557 sets to 1 and reads, and bit 0x02 of the profile's byte + 0x1D, which
+	// Save section 7's byte, which 557 sets to 1 and reads, and the profile's bit, which
 	// 557 sets (game-scripts.md, Command 557); play loads and saves them.
 	std::uint8_t section7Mark = 0;
 	bool profileMark = false;
@@ -575,7 +580,7 @@ struct ScriptState {
 	bool runningShoes = false;
 	bool dexGiven = false;
 	// The options word (block 0 + 0x64, options.md); the options screen changes it, play loads and saves it.
-	std::uint16_t options = 0x0001;
+	std::uint16_t options = kNewGameOptions;
 	// The last volume 643 asked for, until whoever plays sounds takes it (O80).
 	std::optional<SequenceVolume> sequenceVolume;
 	// Save section 12's byte +0x9D, set by 674 with 135 or 136 (game-scripts.md, Command 674); no reader is known.
@@ -622,13 +627,13 @@ Result<void> giftTaken(ScriptState &s, bool added);
 // Closes the starter screen 180 opened with the starter at `cursor` (0-2) picked.
 Result<void> chooseStarter(ScriptState &s, std::uint8_t cursor);
 
-// A variable by id (0x4000-0x411F saved, 0x8000-0x800D temporary); any other id is an error.
+// A variable by id (`firstSaved` and `firstTemporary` on); any other id is an error.
 Result<std::uint16_t> variable(const ScriptState &s, std::uint16_t id);
 Result<void> setVariable(ScriptState &s, std::uint16_t id, std::uint16_t value);
-// An operand that may name a variable: below 0x4000 it is the number itself.
+// An operand that may name a variable: below `firstSaved` it is the number itself.
 Result<std::uint16_t> value(const ScriptState &s, std::uint16_t operand);
 
-// A flag by id (1-2911 saved, 0x4000-0x403F temporary). Flag 0 reads clear and setting it does nothing, as in the
+// A flag by id (below `savedFlagCount` saved, `firstTemporaryFlag` on temporary). Flag 0 reads clear and setting it does nothing, as in the
 // game; any other id is an error.
 Result<bool> flag(const ScriptState &s, std::uint16_t id);
 Result<void> setFlag(ScriptState &s, std::uint16_t id, bool on);
