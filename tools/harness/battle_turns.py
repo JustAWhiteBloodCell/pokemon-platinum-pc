@@ -437,6 +437,18 @@ CASES.update({
 	                              switch="turn1") for k in range(6)},
 })
 
+# Future Sight (248, effect 148: the damage worked out at use lands on the slot two turns' ends later; it fails while
+# one is due). For the player against the wild Starly with Tackle, every turn; for the trainer's Pokemon beside Tackle.
+FUTURE_SIGHT = 248
+CASES.update({
+	**{f"future-player{k}": Case(WILD, (0x2A000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 8,
+	                             {**LONG, **player_move(FUTURE_SIGHT, 20), (1, 0x0C): u16(33) + u16(33),
+	                              (1, 0x2C): bytes([30, 30])}) for k in range(6)},
+	**{f"future-trainer{k}": Case(TRAINER, (0x2B000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 8,
+	                              {**LONG, (1, 0x0C): u16(33) + u16(FUTURE_SIGHT), (1, 0x2C): bytes([30, 20])})
+	   for k in range(6)},
+})
+
 # Swift (129, effect 17: never misses) for the player against the wild Starly using Double Team and Sand Attack, so its
 # evasion rises and the player's accuracy falls; for the Starly beside Double Team; and for the trainer beside Tackle.
 SWIFT = 129

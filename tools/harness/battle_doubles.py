@@ -290,6 +290,16 @@ CASES.update({
 	                            {**moves(0, DISCHARGE, DISCHARGE), **moves(2, DISCHARGE, DISCHARGE), **PLAIN_FOES,
 	                             **WEAK_FOES, **CALM_RALTS}) for k in range(6)},
 })
+# Future Sight (248, effect 148) for both player battlers, so the second at the same slot fails while the first is
+# due, against the foes with Tackle and Growl or Leer; and for Ralts beside Tackle, so flag 0's -12 reads both sides.
+FUTURE_SIGHT = 248
+CASES.update({
+	**{f"future-player{k}": Case((0x6E000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+	                             {**moves(0, FUTURE_SIGHT, FUTURE_SIGHT), **moves(2, FUTURE_SIGHT, FUTURE_SIGHT),
+	                              **PLAIN_FOES, **SOLID}) for k in range(6)},
+	**{f"future-foes{k}": Case((0x6F000000 + 0x30516A1 * k) & 0xFFFFFFFF, 6,
+	                           {**PLAYER, **moves(3, FUTURE_SIGHT, 33), **SOLID}) for k in range(6)},
+})
 
 SLOTS: dict[int, int] = {}   # each player battler's party slot, read while it stands: a fainted battler's byte changes
 

@@ -25,6 +25,11 @@ namespace pt::sim::battle {
                                            const formats::move::Move &move, const formats::move::TypeTable &types,
                                            bool critical, std::uint8_t random, bool spread = false);
 
+// Future Sight's damage at its use (battle.md, Future Sight): the formula with no critical hit and the random factor,
+// without the same-type boost or the chart.
+[[nodiscard]] Result<std::uint16_t> foreseenDamage(const Battler &attacker, const Battler &defender,
+                                                   const formats::move::Move &move, std::uint8_t random);
+
 // A stat at a stage, by the stage's ratio in tenths, rounded down (battle.md, Stages).
 [[nodiscard]] std::uint32_t staged(std::uint32_t stat, std::uint8_t stage);
 // The game's effectiveness flags for a move of type `attack` against `defender` (battle.md, The trainer's switch-out

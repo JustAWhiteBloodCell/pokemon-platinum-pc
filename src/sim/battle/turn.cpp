@@ -115,8 +115,8 @@ std::array<std::uint8_t, 4> sortForTurn(BattleState &state, const std::array<int
 }
 
 // Poison and burn, then a hold, at the turn's end, with no draw (battle.md, Burn and poison; Wrap and Bind), and the
-// lasting effects' turns (Lucky Chant; Lock-On).
-Result<void> endOfTurn(BattleState &state, Turn &turn) {
+// Future Sight's landing (its place in the order is a guess), and the lasting effects' turns (Lucky Chant; Lock-On).
+Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn) {
 	for (std::uint8_t b = 0; b < state.count; ++b) {
 		Battler &x = state.battlers[b];
 		const std::uint16_t lost = residual(x);
@@ -138,12 +138,15 @@ Result<void> endOfTurn(BattleState &state, Turn &turn) {
 			state.trapper[b] = kNoBattler;
 		}
 	}
+	if (auto r = foreseenLanding(state, data, turn); !r) {
+		return r;
+	}
 	for (std::uint8_t &left : state.chant) {
 		if (left != 0) {
 			--left;
 		}
 	}
-	for (std::uint8_t b = 0; b < state.count; ++b) {
+	for (std::size_t b = 0; b < std::min<std::size_t>(state.count, std::size(state.locked)); ++b) {
 		if (state.locked[b] != 0 && --state.locked[b] == 0) {
 			state.lockedBy[b] = kNoBattler;
 		}
@@ -156,11 +159,13 @@ Result<void> endOfTurn(BattleState &state, Turn &turn) {
 // pass, a sort. A single battle ends at a faint (battle.md, Fainting); a double one waits for the player's member
 // when one of its battlers is down with one left (Double battles: a replacement).
 // The turn's end after every battler acted: end-of-turn effects, the sorts the game makes, and a replacement wait.
-Result<void> closeTurn(BattleState &state, Turn &turn) {
-	if (auto r = endOfTurn(state, turn); !r) {
+Result<void> closeTurn(BattleState &state, const Data &data, Turn &turn) {
+	(void)sortBySpeed(state);
+	// The end-of-turn effects come after the first sort: Future Sight's accuracy draw falls between the two
+	// (battle.md, Future Sight).
+	if (auto r = endOfTurn(state, data, turn); !r) {
 		return r;
 	}
-	(void)sortBySpeed(state);
 	(void)sortBySpeed(state);
 	for (std::uint8_t b : {std::uint8_t{0}, std::uint8_t{2}}) {
 		if (b < state.count && !standing(state, b) && state.playerReserves > 0) {
@@ -224,7 +229,7 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 			return {};
 		}
 	}
-	return closeTurn(state, turn);
+	return closeTurn(state, data, turn);
 }
 
 }  // namespace

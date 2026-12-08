@@ -500,6 +500,34 @@ void meanLook() {
 	PT_CHECK(run && !s.ran && !s.over && s.turns == turns && s.battlers[1].pp[0] == pp);
 }
 
+// Future Sight (battle.md, Future Sight): the random factor drawn at use, failing while one is due on the slot; the
+// stored damage lands at the end of the turn two after, with one accuracy draw.
+void futureSight() {
+	const Data d = data();
+	BattleState s = wild(9);
+	s.battlers[0].moves = {125, 0, 0, 0};
+	s.battlers[0].pp = {10, 0, 0, 0};
+	s.battlers[1].hp = s.battlers[1].maxHp = 200;
+	s.battlers[0].hp = s.battlers[0].maxHp = 200;
+	auto used = step(s, {.enemySlot = 1}, d);
+	PT_CHECK(used && s.foreseen[1] == kForeseeTurns - 1 && s.foreseenDamage[1] > 0 && s.foreseeing[1]);
+	const std::uint16_t stored = s.foreseenDamage[1];
+	auto again = step(s, {.enemySlot = 1}, d);
+	bool failed = false;
+	for (const Action &a : again ? again->actions : std::vector<Action>{})
+		failed = failed || (a.battler == 0 && !a.hit);
+	PT_CHECK(again && failed && s.foreseen[1] == 1 && s.foreseenDamage[1] == stored);
+	const std::uint16_t before = s.battlers[1].hp;
+	auto landed = step(s, {.enemySlot = 1}, d);
+	PT_CHECK(landed && s.foreseen[1] == 0 && !s.foreseeing[1]);
+	bool hit = false;
+	for (const Action &a : landed ? landed->actions : std::vector<Action>{})
+		hit = hit || (a.battler == 0 && a.target == 1 && a.damage == stored);
+	PT_CHECK(hit == (s.battlers[1].hp == before - stored));
+	const auto saved = load(save(s));
+	PT_CHECK(saved && *saved == s);
+}
+
 // Haze (battle.md, Haze): every battler's stages back to neutral, no draw.
 void haze() {
 	const Data d = data();
@@ -650,6 +678,7 @@ int main() {
 	doubleHit();
 	foresight();
 	meanLook();
+	futureSight();
 	haze();
 	jumpKick();
 	pursuit();

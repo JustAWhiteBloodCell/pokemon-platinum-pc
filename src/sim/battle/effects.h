@@ -102,4 +102,7 @@ void unlock(BattleState &state, std::uint8_t battler);
 [[nodiscard]] Result<void> pursue(BattleState &state, std::uint8_t who, std::uint8_t slot, std::uint8_t target,
                                   const Data &data, Turn &turn);
 
+// Future Sight's step at a turn's end (battle.md, Future Sight): the countdowns fall, and one at 0 lands.
+[[nodiscard]] Result<void> foreseenLanding(BattleState &state, const Data &data, Turn &turn);
+
 }  // namespace pt::sim::battle

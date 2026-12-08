@@ -141,8 +141,11 @@ std::uint64_t typeFactored(std::uint64_t x, std::uint8_t type, const Battler &de
 
 }  // namespace
 
-Result<std::uint16_t> damage(const Battler &attacker, const Battler &defender, const Move &move,
-                             const TypeTable &types, bool critical, std::uint8_t random, bool spread) {
+namespace {
+
+// The formula up to the random factor: stats, power, a burn, the spread 3/4, the 2 added and a critical hit.
+Result<std::uint64_t> baseDamage(const Battler &attacker, const Battler &defender, const Move &move, bool critical,
+                                 std::uint8_t random, bool spread) {
 	if (move.kind == MoveKind::Status || move.power == 0) {
 		return fail("battle: damage of a status move");
 	}
@@ -180,12 +183,33 @@ Result<std::uint16_t> damage(const Battler &attacker, const Battler &defender, c
 	if (critical) {
 		x *= kCriticalFactor;
 	}
-	x = x * random / kPercent;
+	return x;
+}
+
+}  // namespace
+
+Result<std::uint16_t> damage(const Battler &attacker, const Battler &defender, const Move &move,
+                             const TypeTable &types, bool critical, std::uint8_t random, bool spread) {
+	auto base = baseDamage(attacker, defender, move, critical, random, spread);
+	if (!base) {
+		return std::unexpected(base.error());
+	}
+	std::uint64_t x = *base * random / kPercent;
 	if (move.type == attacker.types[0] || move.type == attacker.types[1]) {
 		x = x * kBoostTenths / kFactorUnit;
 	}
 	x = typeFactored(x, move.type, defender, types);
 	return static_cast<std::uint16_t>(std::min<std::uint64_t>(x, std::numeric_limits<std::uint16_t>::max()));
+}
+
+Result<std::uint16_t> foreseenDamage(const Battler &attacker, const Battler &defender, const Move &move,
+                                     std::uint8_t random) {
+	auto base = baseDamage(attacker, defender, move, false, random, false);
+	if (!base) {
+		return std::unexpected(base.error());
+	}
+	return static_cast<std::uint16_t>(std::min<std::uint64_t>(*base * random / kPercent,
+	                                                         std::numeric_limits<std::uint16_t>::max()));
 }
 
 // The product of the chart's factors for `attack` against the defender's types, each row once, in tenths ×

@@ -602,6 +602,29 @@ the same.
 knock-out by Pursuit at a switch, the player's Pursuit at the trainer's switch, and the trainer's AI with effect 128
 under flags past 0, 1, 5 and 7.
 
+## Future Sight
+
+**Effect 148** (Future Sight; Doom Desire is `likely` the same) works out its damage at use and deals it to the
+target's slot at the end of the turn two turns later. At use, while none is due on that slot, it makes one draw, the
+random factor (0x0225AEC3), and stores the damage: the formula with no critical hit and that factor, without the
+same-type boost or the type chart. It passes for its message and at its end. While one is due on the slot it fails
+after an accuracy draw (0x0224F231), with one pass. At each turn's end the slot's countdown (3 at use) falls by one;
+at 0 the move lands on whoever stands in the slot: one accuracy draw for the stored user, then the stored damage, with
+no type factor (a Psychic-type Ralts took it unhalved). That draw comes after the first of the turn's closing sorts
+(A whole turn, below). `confirmed`: `battle_turns.py`'s future cases, the player's Future Sight every turn against
+the wild Starly, and the trainer's Pokémon's beside Tackle, 12 cases, 96 of 96 turns the same; and
+`battle_doubles.py`'s future cases, both player battlers' Future Sight at the same foe (the second fails) and Ralts'
+beside Tackle, 12 cases, 72 of 72 turns the same.
+
+**The AI.** It estimates Future Sight as an ordinary hit landing now. Flag 0 gives -12 while one is due on either
+side (a type the move cannot touch gives -10 first). This rule and the -12 are the explainer's reading (`likely`), and
+the AI's choices in the cases above agree with it.
+
+**Not measured, refused by the engine:** a landing on a type immune to the move or weak to it, a landing that knocks
+the target out, a Future Sight due on a slot or from a user that is down, two landing at one turn's end, flag 7 beside
+a partner that knows Future Sight or Doom Desire, and the trainer's AI with effect 148 under flags past 0, 1, 5 and 7.
+The explainer reads the slot's countdown as kept by the slot, so a newcomer takes the hit (`likely`, no case).
+
 ## Swift
 
 **Effect 17** (Swift, Faint Attack, Aerial Ace and others; the moves have accuracy 0) deals damage as plain damage
@@ -1335,10 +1358,11 @@ moves, 63 recoils, 122 losses to poison or a burn, 67 to a hold, 81 stat drops b
 48 cases, 18 moves used by the player, and the wild Starly's or the trainer's stat moves (flags 0x23). Last run:
 **408 of 408 turns the same**.
 
-**Move coverage.** Single battles play 214 of the ROM's 470 move records: 141 damaging moves (among them effects 0,
+**Move coverage.** Single battles play 216 of the ROM's 470 move records: 141 damaging moves (among them effects 0,
 103, 6, 76, 3, 31, 48, 17, 2, 4, 125, 150, 42, 68-73, 146, 274, 198, 229, 44, 45 and 128), the 34 stat-stage moves, the 3 of effect 49, the 10 of
 effects 1 and 67, the 2 of effect 87, SonicBoom, the 12 of effect 29, Bide, Lucky Chant, Lock-On, Teleport, and the 6 of
-effects 113, 106 and 25 (wild_test's moveSurvey prints the count). `tests/wild_test.cpp` (moveSurvey, with PT_ROM) counts which effects the early game's Pokémon use:
+effects 113, 106 and 25, and the 2 of effect 148 (Future Sight, Doom Desire) (wild_test's moveSurvey prints the
+count). `tests/wild_test.cpp` (moveSurvey, with PT_ROM) counts which effects the early game's Pokémon use:
 273 wild Pokémon (grass slots of level 15 or less, their last four moves) and 414 trainers' Pokémon (trainers whose
 Pokémon are all level 22 or less). A Pokémon counts once per effect. The most used: plain damage 430, effect 19
 (Leer, Tail Whip) 245, effect 103 (Quick Attack's priority) 244, effect 18 (Growl) 95, effect 3 (drain: Leech Life,
@@ -1394,7 +1418,8 @@ and the battle goes on three against two.
 4. For each of the four places in the turn's order: a sort, then that battler's move. A battler down by then makes no
    move and draws only the move's closing pass (from 0x02250618, below): it is at the end of the order when it was
    down as the turn began, and keeps its place when it fell during the turn.
-5. Two sorts, the closing pass from 0x0224BAAE, and a sort.
+5. A sort, the end-of-turn effects (Future Sight's accuracy draw), a sort, the closing pass from 0x0224BAAE, and a
+   sort.
 
 **Sorting by speed.** From the list 0, 1, 2, 3, every pair of places i < j in turn: the later battler goes before the
 earlier when it is faster or the earlier is down; when both stand at the same speed, one draw from 0x022535C7, and

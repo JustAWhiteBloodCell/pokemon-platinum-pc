@@ -941,6 +941,32 @@ Result<void> playMeanLook(Context &c) {
 	return {};
 }
 
+// Future Sight at its use (battle.md, Future Sight): while one is due on the target's slot it fails after an accuracy
+// draw; else one draw, the random factor, gives the damage it will deal, and the slot's countdown starts.
+Result<void> playFutureSight(Context &c) {
+	BattleState &s = c.state;
+	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
+	Action a = actionOf(c, target);
+	a.hit = s.foreseen[target] == 0;
+	if (!a.hit) {
+		(void)s.rng.next();  // the accuracy draw; it fails either way
+	} else {
+		auto d = foreseenDamage(s.battlers[c.who], s.battlers[target], c.move, randomFactor(s));
+		if (!d) {
+			return std::unexpected(d.error());
+		}
+		s.foreseen[target] = kForeseeTurns;
+		s.foreseenBy[target] = c.who;
+		s.foreseenMove[target] = a.move;
+		s.foreseenDamage[target] = *d;
+		s.foreseeing[target % 2] = true;
+		pass(s);
+	}
+	c.turn.actions.push_back(a);
+	pass(s);
+	return {};
+}
+
 // Haze: no draw and no failure; every battler's stages back to neutral and Focus Energy cleared (battle.md, Haze).
 Result<void> playHaze(Context &c) {
 	for (std::uint8_t b = 0; b < c.state.count; ++b) {
@@ -999,9 +1025,10 @@ const Family kTeleportFamily{.handler = playTeleport, .user = true};
 const Family kForesightFamily{.handler = playForesight, .chosen = true};
 const Family kMeanLookFamily{.handler = playMeanLook, .chosen = true};
 const Family kHazeFamily{.handler = playHaze, .field = true};
+const Family kForeseeFamily{.handler = playFutureSight, .chosen = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 58> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 59> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -1060,6 +1087,7 @@ const std::array<std::pair<Effect, const Family *>, 58> kFamilies{{
 	{Effect::Foresight, &kForesightFamily},
 	{Effect::MeanLook, &kMeanLookFamily},
 	{Effect::Haze, &kHazeFamily},
+	{Effect::FutureSight, &kForeseeFamily},
 }};
 
 const Family *familyOf(const Move &m) {
@@ -1228,6 +1256,52 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 	Context c{.state = state, .who = who, .choice = choice, .move = m, .data = data, .speedOrder = speedOrder,
 	          .turn = turn, .biding = biding};
 	return familyOf(m)->handler(c);
+}
+
+// Future Sight at a turn's end (battle.md, Future Sight): each slot's countdown falls, and at 0 the move lands on
+// whoever stands there: one accuracy draw for the stored user, then the stored damage, with no type factor.
+Result<void> foreseenLanding(BattleState &s, const Data &data, Turn &turn) {
+	std::uint8_t landed = 0;
+	for (std::uint8_t b = 0; b < s.count; ++b) {
+		if (s.foreseen[b] == 0) {
+			continue;
+		}
+		Battler &foe = s.battlers[b];
+		const std::uint8_t by = s.foreseenBy[b];
+		if (foe.hp == 0 || s.battlers[by].hp == 0) {
+			return fail("battle: Future Sight due on a slot, or from a user, that is down is not measured");
+		}
+		if (--s.foreseen[b] != 0) {
+			continue;
+		}
+		if (++landed > 1) {
+			return fail("battle: two Future Sights landing at one turn's end are not measured");
+		}
+		s.foreseeing[b % 2] = false;
+		auto m = moveOf(data, s.foreseenMove[b]);
+		if (!m) {
+			return std::unexpected(m.error());
+		}
+		const std::uint32_t factor = typeScore((*m)->type, foe.types, data.types, kNeutralScore);
+		if (factor == 0 || factor > kNeutralScore) {
+			return fail("battle: Future Sight landing on a type immune to it or weak to it is not measured");
+		}
+		Action a{.battler = by, .slot = 0, .target = b, .move = s.foreseenMove[b]};
+		auto hit = hits(s.battlers[by], foe, **m, static_cast<std::uint16_t>(s.rng.next()));
+		if (!hit) {
+			return std::unexpected(hit.error());
+		}
+		a.hit = *hit;
+		if (a.hit) {
+			if (s.foreseenDamage[b] >= foe.hp) {
+				return fail("battle: a knock-out by Future Sight is not measured");
+			}
+			a.damage = s.foreseenDamage[b];
+			foe.hp = static_cast<std::uint16_t>(foe.hp - a.damage);
+		}
+		turn.actions.push_back(a);
+	}
+	return {};
 }
 
 }  // namespace pt::sim::battle

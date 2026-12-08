@@ -89,6 +89,13 @@ struct BattleState {
 	// By battler: Lock-On's turns left on it, and the battler whose lock it is (battle.md, Lock-On).
 	std::array<std::uint8_t, 4> locked{};
 	std::array<std::uint8_t, 4> lockedBy{kNoBattler, kNoBattler, kNoBattler, kNoBattler};
+	// By slot: Future Sight's turns left before it lands there, its user, its move and the damage worked out at use
+	// (battle.md, Future Sight). The slot is hit, whoever stands in it then.
+	std::array<std::uint8_t, 4> foreseen{};
+	std::array<std::uint8_t, 4> foreseenBy{kNoBattler, kNoBattler, kNoBattler, kNoBattler};
+	std::array<std::uint16_t, 4> foreseenMove{}, foreseenDamage{};
+	// By side: a Future Sight is due there (the side word's 0x10). Kept when it would land on an empty slot.
+	std::array<bool, 2> foreseeing{};
 	bool operator==(const BattleState &) const = default;
 };
 

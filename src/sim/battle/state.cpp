@@ -20,7 +20,7 @@ constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'S'};
 
 namespace {
 
-constexpr std::uint32_t kVersion = 17;
+constexpr std::uint32_t kVersion = 18;
 
 }  // namespace
 
@@ -62,7 +62,7 @@ std::uint32_t checksum(std::span<const std::uint8_t> bytes) {
 namespace {
 
 constexpr std::size_t kSize = 4 + 4 + 1 + 1 + 4 * kBattlerBytes + 4 + 4 + 1 + 4 + 1 + 1 + 1 + 4 + 1 + 1 +
-                              5 * (kBattlerBytes + 1) + 1 + 2 + 1 + 1 + 1 + 4 + 4 * 2 + 4 + 2 + 4 * 2 + 4;
+                              5 * (kBattlerBytes + 1) + 1 + 2 + 1 + 1 + 1 + 4 + 4 * 2 + 4 + 2 + 4 * 2 + 4 * 6 + 2 + 4;
 
 }  // namespace
 
@@ -185,6 +185,15 @@ std::vector<std::uint8_t> save(const BattleState &s) {
 		put(out, s.locked[b], 1);
 		put(out, s.lockedBy[b], 1);
 	}
+	for (std::size_t b = 0; b < s.foreseen.size(); ++b) {
+		put(out, s.foreseen[b], 1);
+		put(out, s.foreseenBy[b], 1);
+		put(out, s.foreseenMove[b], 2);
+		put(out, s.foreseenDamage[b], 2);
+	}
+	for (bool side : s.foreseeing) {
+		put(out, side ? 1 : 0, 1);
+	}
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -212,7 +221,7 @@ Result<void> loadSingle(std::span<const std::uint8_t> bytes, std::size_t &at, Ba
 	return {};
 }
 
-// A double battle's part of the state: the replacement, holds, Bide's stores, Lucky Chant and Lock-On.
+// A double battle's part of the state: the replacement, holds, Bide's stores, Lucky Chant, Lock-On and Future Sight.
 Result<void> loadDouble(std::span<const std::uint8_t> bytes, std::size_t &at, BattleState &s) {
 	s.playerReserves = static_cast<std::uint8_t>(get(bytes, at, 1));
 	s.replacing = static_cast<std::uint8_t>(get(bytes, at, 1));
@@ -243,6 +252,22 @@ Result<void> loadDouble(std::span<const std::uint8_t> bytes, std::size_t &at, Ba
 		if (s.locked[b] > kLockTurns || s.lockedBy[b] > kNoBattler) {
 			return fail(std::format("the battle state has a damaged Lock-On on battler {}", b));
 		}
+	}
+	for (std::size_t b = 0; b < s.foreseen.size(); ++b) {
+		s.foreseen[b] = static_cast<std::uint8_t>(get(bytes, at, 1));
+		s.foreseenBy[b] = static_cast<std::uint8_t>(get(bytes, at, 1));
+		s.foreseenMove[b] = static_cast<std::uint16_t>(get(bytes, at, 2));
+		s.foreseenDamage[b] = static_cast<std::uint16_t>(get(bytes, at, 2));
+		if (s.foreseen[b] > kForeseeTurns || s.foreseenBy[b] > kNoBattler) {
+			return fail(std::format("the battle state has a damaged Future Sight on slot {}", b));
+		}
+	}
+	for (bool &side : s.foreseeing) {
+		const auto v = get(bytes, at, 1);
+		if (v > 1) {
+			return fail("the battle state has a damaged Future Sight mark");
+		}
+		side = v == 1;
 	}
 	if (s.replacing != 0 && s.replacing != 2 && s.replacing != kNoBattler) {
 		return fail(std::format("the battle state has battler {} waiting for a member", s.replacing));

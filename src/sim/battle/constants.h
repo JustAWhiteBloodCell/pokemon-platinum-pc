@@ -58,6 +58,7 @@ enum class Effect : std::uint16_t {
 	MeanLook = 106,
 	Foresight = 113,
 	Pursuit = 128,  // double power at a battler switching out
+	FutureSight = 148,  // damage worked out now, dealt to the slot two turns' ends later
 	PriorityDamage = 103,  // Quick Attack: plain damage at the record's priority
 	BurnAndThaw = 125,     // Flame Wheel, Sacred Fire
 	SonicBoom = 130,
@@ -145,6 +146,8 @@ enum class MoveId : std::uint16_t {
 	SonicBoom = 49,
 	SeismicToss = 69,
 	NightShade = 101,
+	FutureSight = 248,
+	DoomDesire = 353,
 	Discharge = 435,
 };
 
@@ -207,6 +210,8 @@ inline constexpr unsigned kPursuitFactor = 2;  // Pursuit's power at a battler s
 
 // Lasting effects' turns (battle.md, Lucky Chant; Lock-On).
 inline constexpr std::uint8_t kChantTurns = 5, kLockTurns = 2;
+// Future Sight's countdown, set at use and lowered at each turn's end: it lands at 0 (battle.md, Future Sight).
+inline constexpr std::uint8_t kForeseeTurns = 3;
 // SonicBoom's damage (battle.md, Fixed damage).
 inline constexpr std::uint16_t kSonicBoomDamage = 20;
 // Confusion's hit on itself: typeless, physical, power 40 (battle.md, Confusion).
@@ -250,6 +255,7 @@ inline constexpr int kKnockOut = 4, kQuickKnockOut = 6, kWeaker = -1;  // flag 1
 inline constexpr int kFlag9 = 5;
 // Flag 7's partner term for Discharge (battle.md, Discharge): a partner it cannot hurt, one weak to it, any other.
 inline constexpr int kPartnerSafe = 3, kPartnerWeak = -10, kPartnerHit = -3;
+inline constexpr int kForeseen = -12;  // flag 0: Future Sight while one is due on either side
 }  // namespace score
 
 // The AI's chance steps pass when draw & 0xFF is at least the threshold (battle.md, The enemy's choice).

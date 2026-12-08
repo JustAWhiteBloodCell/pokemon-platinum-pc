@@ -62,6 +62,7 @@ inline Data data() {
 	d.moves[122].target = raw(Target::Field);
 	d.moves[123] = mv(Effect::CrashOnMiss, 0, 85, 1, 1);          // not the ROM's: Jump Kick at accuracy 1
 	d.moves[124] = mv(Effect::Pursuit, 1, 40, 0, 100);            // not the ROM's number: Pursuit, as Normal
+	d.moves[125] = mv(Effect::FutureSight, 1, 80, 0, 100);        // not the ROM's number: Future Sight, as Normal
 	for (const std::size_t self : {110u, 112u, 117u}) {
 		d.moves[self].target = raw(Target::User);
 	}

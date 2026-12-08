@@ -25,12 +25,16 @@ namespace pt::sim::battle {
 // four values before nor the tie-break after are drawn here. In a double battle `partner` is self's ally: flag 7's
 // strongest move must beat its moves too, and `targetPartner` is the target's ally, whose HP flag 7 reads. Refused: a
 // move without PP, an effect or flag not measured. `turn` is the battle's turn, 0 for the first (flag 3 reads it).
-// `chanting`: Lucky Chant is on self's side; `targetLocked`: anyone's Lock-On is on the target.
+// `lasting`: the lasting effects flag 0 reads.
+struct Lasting {
+	bool chanting = false;      // Lucky Chant is on self's side
+	bool targetLocked = false;  // anyone's Lock-On is on the target
+	bool foreseeing = false;    // a Future Sight is due on either side
+};
 [[nodiscard]] Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battler &target,
                                                     std::uint32_t flags, std::uint32_t turn, const Data &data,
                                                     const Battler *partner = nullptr,
-                                                    const Battler *targetPartner = nullptr, bool chanting = false,
-                                                    bool targetLocked = false);
+                                                    const Battler *targetPartner = nullptr, Lasting lasting = {});
 
 // The trainer's choice in a single battle (battle.md, The enemy's choice), after its switch-out test. When the test
 // decides a switch, the reserve goes to `switchTo` and no move is chosen; without `switchTo` it is refused.
