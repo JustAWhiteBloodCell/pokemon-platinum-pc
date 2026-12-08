@@ -43,7 +43,12 @@ constexpr std::uint16_t kNothing = 0, kBicycle = 450, kItemOffFlag = 0x979, kNoI
 constexpr std::uint16_t kFieldItemBank = 7, kRegisterEntry = 99, kCantGetOffEntry = 56, kCompanionEntry = 111;
 constexpr std::uint16_t kNotNowBank = 213, kNotNowEntry = 36;
 
-// One frame of the box's printing at `each` frames a letter (options.md, Text speed).
+std::array<float, 3> tileMiddle(std::int32_t x, std::int32_t z, float y = 0) {
+	return {static_cast<float>(x) * 16 + 8, y, static_cast<float>(z) * 16 + 8};
+}
+
+}  // namespace
+
 void printFrame(MessageBox &box, std::uint8_t each, bool held) {
 	bool forced = false;
 	if (box.sped) {
@@ -65,12 +70,6 @@ void printFrame(MessageBox &box, std::uint8_t each, bool held) {
 	}
 	box.held = held;
 }
-
-std::array<float, 3> tileMiddle(std::int32_t x, std::int32_t z, float y = 0) {
-	return {static_cast<float>(x) * 16 + 8, y, static_cast<float>(z) * 16 + 8};
-}
-
-}  // namespace
 
 rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const PlayOptions &options) {
 	auto source = sim::romFieldSource(image);
@@ -1160,6 +1159,13 @@ std::optional<script::Message> Game::bikeRefusal(sim::BikeCheck check) {
 		break;
 	}
 	return script::Message{kNotNowBank, kNotNowEntry};
+}
+
+rom::Result<void> Game::throwAway(std::uint16_t item, std::uint16_t count) {
+	if (auto taken = sim::bag::take(wild_.bag, itemPockets(), item, count); !taken) {
+		return std::unexpected(Error{"the bag's TRASH: " + taken.error().message});
+	}
+	return {};
 }
 
 rom::Result<void> Game::pressItem() {

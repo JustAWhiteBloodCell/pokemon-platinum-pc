@@ -169,15 +169,54 @@ In play (`apps::FieldMenus`), the choices:
 - REGISTER and DESELECT set the item the Y button uses, or none (`takeRegister`, `Game::setRegistered`), and go back
   to the list.
 - CANCEL and B go back to the list.
-- CHECK TAG, CHECK, OPEN, GIVE and TRASH go back to the list (not done).
+- TRASH asks how many and whether to throw them away (Trash, below); play takes them out (`takeTrash`,
+  `Game::throwAway`).
+- CHECK TAG, CHECK, OPEN and GIVE go back to the list (not done).
 
 `pocket_screen_test` checks the entries for synthetic records and for the harness's items in the player's ROM, and the
 cursor's steps. `field_menu_test` checks REGISTER, DESELECT, USE, a refusal and an allowed use, and the Bicycle's use
 through play's step. Not run: whether the game
 goes back to the list after REGISTER.
 
+## Trash
+
+TRASH (`apps::openTrash`, `apps::stepTrash`, `apps::drawTrash`; frames count from the A, frame 1):
+
+- The item menu stays until frame 11 (`kTrashCounterAt`); at frame 10 the bag's box shows bank 7's entry 52, "Throw
+  away how many <item>(s)?", buffer 0 the item's name. Keys wait.
+- From frame 11, the counter: a window at tile (24, 19), 7 x 4, in the menu frame and the bag's row 3, with entry 84
+  ("x" and buffer 0) and the count in 3 digits at the window's (16, 8). Its arrows are cells 0 (up) and 4 (down) of
+  `graphic/shop_gra.narc`, centred at (220, 156) and (220, 180); they move out by 2, 3, 0 and 1 pixels, 8 frames
+  each, from the counter's first frame. Up and Down add and take 1, going round between 1 and the stack; Left and
+  Right take and add 10, stopping at 1 and the stack. A change plays 0x638; no change, no sound. B plays 0x5DC and
+  goes back to the list. A stack of 1 has no counter.
+- A plays 0x5DC and prints entry 54, "Throw away <count> <item(s)>?", in the full message box (the field's, tile (2,
+  19), 27 x 4) at the text speed: buffer 1 the count, buffer 0 the name from bank 392, or 394 (the plural) when the
+  count is not 1. YES/NO opens at tile (23, 13), 7 x 4 (bank 361's entries 41 and 42): Up and Down move without
+  going round, B is NO, each with 0x5DC. NO goes back to the list.
+- YES plays 0x5DC and prints entry 53, "Threw away <count> <item(s)>.". The items go one frame after it is done;
+  then A or B goes back to the list, without a sound.
+
+The printing is play's (`printFrame`), started as if `max(0, L - 2)` frames before the A, L the frames a letter (8, 4
+and 1 at SLOW, MID and FAST); no letter shows before frame 3. A message is done L frames after its last letter;
+YES/NO opens 2 frames after the question is done.
+
+Evidence, `confirmed` by `tools/harness/pockets_trash.py` from `grass-jit.dst`, on 15 Repels at each text speed:
+
+- The counter: the count's halfword after Up, Up, Down, Left, Right, Right and Right (2, 3, 2, 1, 11, 15, 15) and
+  0x638 for each change but the last. The counter's frame and the arrows' moves: the screen each frame after the A.
+- The question: its letters change from frame 3 to 242, 122 and 31; YES/NO opens at 252, 128 and 34.
+- YES: the answer's last letter at 147, 75 and 20; the slot's count drops to 13 at 156, 80 and 22.
+- The pictures (`pt_menu --bag 0,0,1 --item 79 --trash N,STAGE`): the counter, the question with YES/NO and the
+  answer, 0 of 48,768 pixels differ from the game's upper screen at MID.
+
+Where to look came from the explainer (the entries, the windows, the arrows' archive, the buffers, the keys).
+`pocket_screen_test` checks the counter's keys and every frame number above against the ROM's messages;
+`field_menu_test` checks that play takes the items out. Not run: the stack of 1 (whether the question also waits 10
+frames), the counter's keys held down (the game repeats them), A or B held to print faster.
+
 ## Not done
 
-The item menu's CHECK TAG, CHECK, OPEN, GIVE (the party screen in its give mode) and TRASH (a count and a YES/NO
-question), PLANT, and USE of items other than the Bicycle; the fades, the movements above, and the game's own battle bag, a touch screen on the lower
-screen, which is not drawn (O66).
+The item menu's CHECK TAG, CHECK, OPEN, GIVE (the party screen in its give mode), PLANT, held keys in TRASH's counter,
+and USE of items other than the Bicycle; the fades, the movements above, and the game's own battle bag, a touch screen
+on the lower screen, which is not drawn (O66).

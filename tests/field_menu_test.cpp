@@ -8,6 +8,7 @@
 
 #include "apps/field_menu.h"
 #include "assets/battle_art.h"
+#include "sim/bag.h"
 #include "rom_fixture.h"
 
 using namespace pt;
@@ -918,6 +919,47 @@ void itemMenuInPlay(const rom::Image &image) {
 	}
 }
 
+// TRASH in play (pocket-screen.md, Trash): 2 of 15 Repels, YES; play's step takes them out of the bag when the
+// answer is done, and A then closes it.
+void trashInPlay(const rom::Image &image) {
+	const fs::Tree tree(image);
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 342;
+	options.at = std::array<std::int32_t, 2>{115, 854};
+	constexpr std::uint16_t kRepel = 79, kStack = 15, kThrown = 2;
+	options.bag[static_cast<std::size_t>(formats::Pocket::items)] = {{kRepel, kStack}};
+	auto game = apps::Game::create(image, options);
+	auto menus = apps::FieldMenus::create(tree);
+	PT_CHECK(game && menus);
+	if (!game || !menus) {
+		return;
+	}
+	using input::Action;
+	std::vector<std::string> errors;
+	const auto step = [&](Action a) { return apps::stepMenusInPlay(*menus, **game, press(a), {}, errors); };
+	const auto wait = [&] { return apps::stepMenusInPlay(*menus, **game, {}, {}, errors); };
+	const auto repels = [&] { return sim::bag::count((*game)->wild().bag, (*game)->itemPockets(), kRepel).value_or(0); };
+	PT_CHECK(step(Action::Menu) && step(Action::Confirm) && menus->pockets() && step(Action::Confirm) &&
+			 menus->itemMenu() && menus->itemMenu()->choices[2] == apps::ItemChoice::Trash);
+	PT_CHECK(step(Action::Down) && step(Action::Down) && step(Action::Confirm) && menus->trash() &&
+			 menus->trash()->most == kStack && menus->itemMenu());
+	for (int i = 0; i < 1000 && menus->trash()->stage == apps::TrashStage::Opening; ++i) {
+		(void)wait();
+	}
+	PT_CHECK(!menus->itemMenu());
+	PT_CHECK(step(Action::Up) && step(Action::Confirm) && menus->trash()->count == kThrown);
+	for (int i = 0; i < 1000 && menus->trash()->stage != apps::TrashStage::Choosing; ++i) {
+		(void)wait();
+	}
+	PT_CHECK(step(Action::Confirm) && menus->trash()->stage == apps::TrashStage::Thrown);
+	for (int i = 0; i < 1000 && repels() == kStack; ++i) {
+		(void)wait();
+	}
+	PT_CHECK(repels() == kStack - kThrown && errors.empty());
+	PT_CHECK(step(Action::Confirm) && !menus->trash() && menus->pockets());
+}
+
 void namingInPlay(const rom::Image &image) {
 	const fs::Tree tree(image);
 	apps::PlayOptions options;
@@ -1004,6 +1046,7 @@ void playersRom() {
 	partyPickInPlay(*image);
 	namingInPlay(*image);
 	itemMenuInPlay(*image);
+	trashInPlay(*image);
 }
 
 }  // namespace

@@ -10,6 +10,7 @@
 #include "formats/save.h"
 #include "fs/tree.h"
 #include "apps/menu_window.h"
+#include "apps/pocket_screen.h"
 #include "apps/play.h"
 #include "input/controls.h"
 #include "render/types.h"
@@ -24,8 +25,8 @@ inline constexpr std::uint16_t kItemNoGive = 1u << 5, kItemRegistrable = 1u << 6
 inline constexpr std::uint16_t kPoffinCase = 449, kBicycle = 450;  // their uses are called OPEN, and WALK when riding
 
 // The entries for `item` in `pocket`: CHECK TAG in Berries; a use entry when the item has a field use (CHECK for Mail,
-// OPEN for the Poffin Case, WALK for the Bicycle while `riding`, USE otherwise); GIVE and, outside TMs & HMs, TRASH unless the record says no; REGISTER when
-// the record allows it, or DESELECT when `item` is `registered`; CANCEL.
+// OPEN for the Poffin Case, WALK for the Bicycle while `riding`, USE otherwise); GIVE and, outside TMs & HMs, TRASH,
+// unless the record says no; REGISTER when the record allows it, or DESELECT when `item` is `registered`; CANCEL.
 [[nodiscard]] std::vector<ItemChoice> itemChoices(const formats::item::Item &record, formats::Pocket pocket,
 												  std::uint16_t item, std::uint16_t registered, bool riding = false);
 
@@ -62,6 +63,12 @@ struct ItemMenuArt {
 	formats::Message selected;
 	MessageArt box;
 	std::vector<formats::item::Item> records;
+	formats::Message howMany, ask, thrown;  // TRASH's (kHowManyEntry, kAskEntry, kThrownEntry)
+	std::vector<std::vector<std::uint16_t>> names, plurals;  // the items' names (banks 392 and 394)
+	std::vector<std::uint16_t> times, yes, no;  // the counter's sign (bank 7's entry 84), YES and NO (bank 361)
+	// The counter's arrows: graphic/shop_gra.narc's cells 5 and tiles 4 (cell 0 up, the last down), colours 10.
+	PocketArt::Sprite arrows;
+	formats::g2d::Palettes arrowColors;
 };
 [[nodiscard]] rom::Result<ItemMenuArt> readItemMenuArt(const fs::Tree &tree, std::span<const std::uint16_t> bagColors,
 													   std::size_t glyphs);
@@ -79,5 +86,62 @@ void drawBagMessage(render::Picture &out, const ItemMenuArt &art, const formats:
 // (its buffer 0 being `itemName`) and the menu's window.
 void drawItemMenu(render::Picture &out, const ItemMenuArt &art, const formats::Font &font, const ItemMenu &menu,
 				  formats::Pocket pocket, const std::vector<std::uint16_t> &itemName);
+
+// TRASH (pocket-screen.md, Trash): the count asked for in the bag's box (bank 7's entry 52) with the counter, the
+// question (54) printed in the full message box, YES/NO, and the answer (53).
+inline constexpr std::uint16_t kHowManyEntry = 52, kThrownEntry = 53, kAskEntry = 54;
+inline constexpr std::uint16_t kItemPluralBank = 394;  // the items' names for a count other than 1
+inline constexpr std::uint16_t kCountSound = 0x638;     // the counter's change
+inline constexpr std::uint16_t kCountStep = 10;         // Left and Right
+// Opening: the item menu stays until the counter shows, kTrashCounterAt frames after the A (frame 1); the box asks
+// from the frame before.
+enum class TrashStage : std::uint8_t { Opening, Counting, Asking, Choosing, Thrown };
+inline constexpr std::uint16_t kTrashCounterAt = 11;
+struct Trash {
+	std::uint16_t item = 0, count = 1, most = 1;
+	TrashStage stage = TrashStage::Opening;
+	MessageBox box;            // the question's or the answer's printing
+	std::uint16_t frames = 0;  // Opening: since the A (frame 1); Counting: since the counter showed (frame 0);
+							   // after: since the press that started the box's message (frame 1)
+	std::uint8_t after = 0;    // frames since its last letter
+	std::uint8_t cursor = 0;   // YES 0, NO 1
+	std::vector<std::uint16_t> sounds;  // asked for by the last step
+	bool operator==(const Trash &) const = default;
+};
+// TRASH's printing (pocket-screen.md, Trash): the box's message prints as play's box does (printFrame) from
+// max(0, L - kTrashLead) frames before the press, its letters drawn from frame kTrashShownFrom; it is done L frames
+// after its last letter. The items go kTrashThrowAfter frames after that, and YES/NO opens kTrashYesNoAfter after.
+inline constexpr std::uint8_t kTrashLead = 2, kTrashShownFrom = 3, kTrashThrowAfter = 1, kTrashYesNoAfter = 2;
+// What a step of TRASH ends in: back to the list, or the count to throw away now (the answer has printed).
+enum class TrashEnd : std::uint8_t { Back, Throw };
+
+// Opens TRASH on `item`, a stack of `most`: the counter, or for a stack of 1 the question at once.
+[[nodiscard]] Trash openTrash(const ItemMenuArt &art, std::uint16_t item, std::uint16_t most, std::uint8_t each);
+// The buffers of 53 and 54: the item's name (plural unless the count is 1) and the count's digits.
+[[nodiscard]] MessageBuffers trashBuffers(const ItemMenuArt &art, const Trash &trash);
+// One frame of TRASH. Counting: Up and Down change the count by 1, round from the most to 1; Left and Right by 10,
+// stopping at 1 and the most; each change plays kCountSound; Confirm asks, Cancel goes back. Asking: the question
+// prints at `each` frames a letter (L), then YES/NO opens. Choosing: Up and Down move the cursor, not round; YES
+// prints the answer, and the count is thrown away when it is done; NO or Cancel goes back. Thrown: once the count is
+// thrown away, Confirm or Cancel goes back, without a sound.
+[[nodiscard]] std::optional<TrashEnd> stepTrash(Trash &trash, const ItemMenuArt &art, const input::Actions &pressed,
+												std::uint8_t each);
+
+// TRASH's picture over the bag's (drawn with an item chosen). Counting: bank 7's entry 52 in the description box, the
+// counter's window at tile (24, 19), 7 x 4, in the menu frame, the sign and the count's 3 digits at the window's
+// (16, 8), and the arrows centred at (220, 156) and (220, 180). Asking, Choosing and Thrown: the box's message in the
+// full message box (tile (2, 19), 27 x 4) as far as it has printed; Choosing adds YES/NO, its window at tile (23, 13),
+// 7 x 4.
+inline constexpr std::uint32_t kCounterColumn = 24, kCounterRow = 19, kCounterWidth = 7, kCounterHeight = 4;
+inline constexpr std::int64_t kCounterTextX = 16, kCounterTextY = 8;
+inline constexpr std::array<std::int32_t, 2> kUpArrowAt{220, 156}, kDownArrowAt{220, 180};
+// The arrows move out from those by kArrowBob's pixels in turn, kArrowBobFrames frames each, from the counter's
+// first frame.
+inline constexpr std::array<std::uint8_t, 4> kArrowBob{2, 3, 0, 1};
+inline constexpr std::uint16_t kArrowBobFrames = 8;
+inline constexpr std::uint32_t kTrashYesNoColumn = 23, kTrashYesNoRow = 13, kTrashYesNoWidth = 7;
+inline constexpr std::size_t kCountDigits = 3;
+void drawTrash(render::Picture &out, const ItemMenuArt &art, const formats::Font &font, const Trash &trash,
+			   formats::Pocket pocket);
 
 }  // namespace pt::apps

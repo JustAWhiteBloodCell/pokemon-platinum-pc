@@ -196,6 +196,12 @@ public:
 	// Allowed closes every menu, the caller then making the use; otherwise the bag stays open, showing `refusal`
 	// (bank, entry of pl_msg.narc, its buffer 0 the player's name) in its description box until Confirm or Cancel.
 	void answerItemUse(bool allowed, std::optional<std::pair<std::uint16_t, std::uint16_t>> refusal = {});
+	// TRASH while it is open over the bag.
+	[[nodiscard]] const std::optional<Trash> &trash() const { return trash_; }
+	// The item and count TRASH threw away since the last call: the caller takes them out (Game::throwAway).
+	[[nodiscard]] std::optional<std::pair<std::uint16_t, std::uint16_t>> takeTrash() {
+		return std::exchange(thrown_, std::nullopt);
+	}
 	// REGISTER or DESELECT chosen since the last call: the item the Y button is to use, 0 for none.
 	[[nodiscard]] std::optional<std::uint16_t> takeRegister() { return std::exchange(register_, std::nullopt); }
 	// The Pokédex's screen while it is open (pokedex-screen.md), and the entry page shown on it.
@@ -227,6 +233,7 @@ private:
 		  data_(data), pocketArt_(std::move(pocketArt)) {}
 	void openItemMenu(const Game &game, std::uint16_t item);
 	void stepItemMenuInBag(const input::Actions &pressed);
+	void stepTrashInBag(const input::Actions &pressed);
 	rom::Result<render::Picture> boardOf(const script::Board &board, const MessageBox &box);
 	rom::Result<void> keep(render::Renderer &renderer, std::shared_ptr<const render::Texture> &texture,
 						   const render::Picture &picture);
@@ -275,11 +282,14 @@ private:
 	PocketMemory pocketMemory_;  // kept between openings while play runs, as the game keeps it
 	sim::bag::Bag bag_;          // the bag as the last step saw it
 	std::map<std::optional<std::uint16_t>, std::optional<ItemIcon>> itemIcons_;  // by item; none where none is read
-	std::optional<std::tuple<PocketMemory, sim::bag::Bag, std::optional<ItemMenu>, bool>> pocketsDrawn_;
+	std::optional<std::tuple<PocketMemory, sim::bag::Bag, std::optional<ItemMenu>, bool, std::optional<Trash>>> pocketsDrawn_;
 	std::optional<ItemMenu> itemMenu_;
 	std::optional<ItemMenuArt> itemMenuArt_;  // read when the item menu first opens
 	std::optional<std::uint16_t> itemUse_, register_;
 	std::optional<std::uint16_t> usedItem_;  // the last USE handed out, until answered
+	std::optional<Trash> trash_;
+	std::optional<std::pair<std::uint16_t, std::uint16_t>> thrown_;
+	std::uint8_t letterFrames_ = 1;  // the player's text speed, as the last step saw it
 	std::optional<formats::Message> bagMessage_;  // a refusal shown in the bag, its buffer 0 the player's name
 	std::shared_ptr<const render::Texture> pocketTexture_;
 	DexArt dexArt_;

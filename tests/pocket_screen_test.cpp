@@ -126,6 +126,73 @@ void itemMenu() {
 	PT_CHECK(!apps::stepItemMenu(menu, {}) && menu.sounds.empty());
 }
 
+// TRASH on 15 Repels, 2 thrown away, against tools/harness/pockets_trash.py: the counter shows at frame 11 after the A
+// (frame 1); at SLOW, MID and FAST its keys, then YES/NO opens 252, 128 and 34 frames after the A on the count, and
+// the items go 156, 80 and 22 frames after YES.
+void trashTiming(const fs::Tree &tree) {
+	auto pocketArt = apps::readPocketArt(tree);
+	auto art = pocketArt ? apps::readItemMenuArt(tree, pocketArt->colors, pocketArt->font.glyphs.size())
+						 : std::unexpected(pocketArt.error());
+	PT_CHECK(art.has_value());
+	if (!art) {
+		return;
+	}
+	using input::Action;
+	using Sounds = std::vector<std::uint16_t>;
+	constexpr std::uint16_t kRepel = 79, kStack = 15;
+	struct Speed {
+		std::uint8_t each;
+		int yesNo, thrown;
+	};
+	for (const Speed speed : {Speed{8, 252, 156}, Speed{4, 128, 80}, Speed{1, 34, 22}}) {
+		apps::Trash t = apps::openTrash(*art, kRepel, kStack, speed.each);
+		int frame = 1;
+		while (t.stage == apps::TrashStage::Opening && frame < 1000) {
+			PT_CHECK(!apps::stepTrash(t, *art, press(Action::Up), speed.each) && t.count == 1);  // keys wait
+			++frame;
+		}
+		PT_CHECK(frame == apps::kTrashCounterAt && t.stage == apps::TrashStage::Counting && t.frames == 0);
+		for (const auto &[key, count] : {std::pair{Action::Up, 2}, {Action::Up, 3}, {Action::Down, 2}, {Action::Left, 1},
+										 {Action::Right, 11}, {Action::Right, 15}, {Action::Up, 1}, {Action::Down, 15}}) {
+			PT_CHECK(!apps::stepTrash(t, *art, press(key), speed.each) && t.count == count &&
+					 t.sounds == Sounds{apps::kCountSound});
+		}
+		PT_CHECK(!apps::stepTrash(t, *art, press(Action::Right), speed.each) && t.count == 15 && t.sounds.empty());
+		(void)apps::stepTrash(t, *art, press(Action::Left), speed.each);
+		for (int i = 0; i < 3; ++i) {
+			(void)apps::stepTrash(t, *art, press(Action::Down), speed.each);
+		}
+		PT_CHECK(t.count == 2);
+		PT_CHECK(!apps::stepTrash(t, *art, press(Action::Confirm), speed.each) && t.stage == apps::TrashStage::Asking);
+		frame = 1;
+		while (t.stage == apps::TrashStage::Asking && frame < 1000) {
+			(void)apps::stepTrash(t, *art, {}, speed.each);
+			++frame;
+		}
+		PT_CHECK(frame == speed.yesNo);
+		PT_CHECK(!apps::stepTrash(t, *art, press(Action::Down), speed.each) && t.cursor == 1);
+		PT_CHECK(!apps::stepTrash(t, *art, press(Action::Down), speed.each) && t.cursor == 1 && t.sounds.empty());
+		PT_CHECK(!apps::stepTrash(t, *art, press(Action::Up), speed.each) && t.cursor == 0);
+		PT_CHECK(!apps::stepTrash(t, *art, press(Action::Confirm), speed.each) && t.stage == apps::TrashStage::Thrown &&
+				 t.sounds == Sounds{apps::kPocketChoiceSound});
+		frame = 1;
+		std::optional<apps::TrashEnd> end;
+		while (!end && frame < 1000) {
+			end = apps::stepTrash(t, *art, {}, speed.each);
+			++frame;
+		}
+		PT_CHECK(end == apps::TrashEnd::Throw && frame == speed.thrown);
+		PT_CHECK(apps::stepTrash(t, *art, press(Action::Cancel), speed.each) == apps::TrashEnd::Back && t.sounds.empty());
+	}
+	// A stack of 1 asks at once; NO and Cancel go back.
+	apps::Trash one = apps::openTrash(*art, kRepel, 1, 4);
+	PT_CHECK(one.stage == apps::TrashStage::Asking);
+	apps::Trash counting = apps::openTrash(*art, kRepel, kStack, 4);
+	counting.stage = apps::TrashStage::Counting;
+	PT_CHECK(apps::stepTrash(counting, *art, press(Action::Cancel), 4) == apps::TrashEnd::Back &&
+			 counting.sounds == Sounds{apps::kPocketChoiceSound});
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -155,6 +222,7 @@ void playersRom() {
 		PT_CHECK(apps::itemChoices(r[449], Pocket::key, 449, 0) == (std::vector{C::Open, C::Register, C::Cancel}));
 		PT_CHECK(apps::itemChoices(r[450], Pocket::key, 450, 450) == (std::vector{C::Use, C::Deselect, C::Cancel}));
 	}
+	trashTiming(tree);
 	auto art = apps::readPocketArt(tree);
 	PT_CHECK(art.has_value());
 	if (!art) {

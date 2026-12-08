@@ -3,7 +3,7 @@
 //
 // usage: pt_menu [--rom ROM] --picture OUT.ppm (--yes-no CURSOR | --board STYLE,PICTURE [--message BANK,ENTRY] |
 //                --field CURSOR [--name NAME] | --party COUNT [--cursor N] [--icon-frame F] |
-//                --bag P,S,R (--items COUNT | --item ITEM [--menu CURSOR]) | --shop STAGE,S,R --stock A,B,... [--money M] [--count N] |
+//                --bag P,S,R (--items COUNT | --item ITEM [--menu CURSOR | --trash N,STAGE]) | --shop STAGE,S,R --stock A,B,... [--money M] [--count N] |
 //                --save-info ZONE,BADGES,HOURS,MINUTES[,SEEN] [--name NAME]) [--font N]
 //   --rom      the player's ROM; PT_ROM by default
 //   --yes-no   the YES/NO menu of command 62, its cursor on YES (0) or NO (1): 64 x 48, drawn at (192, 96)
@@ -16,7 +16,9 @@
 //   --bag      the bag's screen on pocket P, its list scrolled by S with the cursor on row R (pocket-screen.md), with
 //              COUNT items in pocket P: items 17 on, counts 1, 10, 19, ... as tools/harness/pockets_list.py gives them:
 //              256 x 192 at (0, 0); with --item, the pocket holds 5 of ITEM alone, and with --menu its item menu is open
-//              (pocket-screen.md, The item menu), the cursor on that entry
+//              (pocket-screen.md, The item menu), the cursor on that entry, or with --trash TRASH at N of a stack of 15:
+//              STAGE 0 the counter (as tools/harness/pockets_trash.py takes it, kCounterShot frames after it shows),
+//              1 the question printed with YES/NO, 2 the answer printed, the N items gone (pocket-screen.md, Trash)
 //   --shop     the mart's screen (shop-screen.md) at STAGE (0 the menu, 1 the list, 2 the quantity, 3 YES/NO), its
 //              list of the items A, B, ... scrolled by S with the cursor on row R, the money M (3000 by default) and
 //              the quantity N (1): 256 x 192 at (0, 0)
@@ -83,6 +85,7 @@ int main(int argc, char **argv) {
 	std::optional<std::array<std::uint8_t, 3>> bag;
 	std::optional<std::uint16_t> bagItem;
 	std::optional<std::uint8_t> menuCursor;
+	std::optional<std::array<std::uint8_t, 2>> trashAt;
 	std::uint16_t items = 0;
 	std::optional<std::array<std::uint16_t, 2>> shopAt;
 	std::vector<int> saveInfo;
@@ -130,6 +133,10 @@ int main(int argc, char **argv) {
 			bag = v;
 		} else if (arg == "--item") {
 			bagItem = static_cast<std::uint16_t>(std::atoi(value.c_str()));
+		} else if (arg == "--trash") {
+			const std::size_t comma = value.find(',');
+			trashAt = std::array<std::uint8_t, 2>{static_cast<std::uint8_t>(std::atoi(value.substr(0, comma).c_str())),
+												  static_cast<std::uint8_t>(comma == std::string::npos ? 0 : std::atoi(value.substr(comma + 1).c_str()))};
 		} else if (arg == "--menu") {
 			menuCursor = static_cast<std::uint8_t>(std::atoi(value.c_str()));
 		} else if (arg == "--items") {
@@ -221,7 +228,7 @@ int main(int argc, char **argv) {
 		if (!icon) {
 			return fail(icon.error().message);
 		}
-		if (!bagItem || !menuCursor) {
+		if (!bagItem || (!menuCursor && !trashAt)) {
 			return writePicture(apps::pocketPicture(*art, shown, screen, &*icon), picture);
 		}
 		auto menuArt = apps::readItemMenuArt(tree, art->colors, art->font.glyphs.size());
@@ -232,6 +239,26 @@ int main(int argc, char **argv) {
 			return fail("no item " + std::to_string(*bagItem));
 		}
 		const auto kind = static_cast<formats::Pocket>(pocket);
+		if (trashAt) {
+			constexpr std::uint16_t kStack = 15, kCounterShot = 32;
+			auto drawnIcon = apps::readItemIcon(tree, *art, *bagItem);
+			constexpr std::uint8_t kMid = 4;
+			apps::Trash trash = apps::openTrash(*menuArt, *bagItem, kStack, kMid);
+			trash.count = std::clamp<std::uint16_t>((*trashAt)[0], 1, kStack);
+			shown[pocket].back().count = (*trashAt)[1] == 2 ? kStack - trash.count : kStack;
+			trash.stage = apps::TrashStage::Counting;
+			trash.frames = kCounterShot;
+			if ((*trashAt)[1] > 0) {
+				trash.stage = (*trashAt)[1] == 1 ? apps::TrashStage::Choosing : apps::TrashStage::Thrown;
+				const formats::Message &m = (*trashAt)[1] == 1 ? menuArt->ask : menuArt->thrown;
+				trash.box.breaks = apps::lineBreaksOf(m, 0, apps::trashBuffers(*menuArt, trash));
+				trash.box.letters = static_cast<std::uint16_t>(trash.box.breaks.size());
+				trash.frames = apps::kTrashShownFrom;
+			}
+			render::Picture out = apps::pocketPicture(*art, shown, screen, drawnIcon ? &*drawnIcon : nullptr, false, true);
+			apps::drawTrash(out, *menuArt, art->font, trash, kind);
+			return writePicture(out, picture);
+		}
 		apps::ItemMenu menu{*bagItem, apps::itemChoices(menuArt->records[*bagItem], kind, *bagItem, 0), *menuCursor, {}};
 		render::Picture out = apps::pocketPicture(*art, shown, screen, &*icon, false, true);
 		apps::drawItemMenu(out, *menuArt, art->font, menu, kind, apps::characters(art->names[*bagItem]));

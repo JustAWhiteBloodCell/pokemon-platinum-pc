@@ -7,7 +7,8 @@ gamepad, up to 10x speed with every frame drawn. Not an emulator, and it comes w
 
 You can start a new game or continue your save, walk the overworld, talk to people, choose a starter, fight wild and
 trainer battles, catch Pokémon, shop and save. In play, A starts Surf, Rock
-Climb, Waterfall and Strength, and the party screen uses Fly (by the town map), Flash, Defog, Teleport, Dig and Sweet Scent. The Pokédex, the trainer card and the options open from the menu, drawn as the game's. Last updated 2026-12-08.
+Climb, Waterfall and Strength, and the party screen uses Fly (by the town map), Flash, Defog, Teleport, Dig and Sweet Scent. The Pokédex, the trainer card and the options open from the menu, drawn as the game's; the bag registers items for Y
+and throws them away. Last updated 2026-12-08.
 
 | | |
 |---|---|

@@ -391,14 +391,37 @@ void FieldMenus::stepItemMenuInBag(const input::Actions &pressed) {
 		return;
 	}
 	const std::uint16_t item = itemMenu_->item;
+	const ItemMenu chosenMenu = *itemMenu_;
 	itemMenu_.reset();
 	if (*chosen == ItemChoice::Use || *chosen == ItemChoice::Walk) {
 		itemUse_ = item;
 		usedItem_ = item;
 	} else if (*chosen == ItemChoice::Register || *chosen == ItemChoice::Deselect) {
 		register_ = *chosen == ItemChoice::Register ? item : std::uint16_t{0};
+	} else if (*chosen == ItemChoice::Trash) {
+		const auto &slots = bag_[pockets_->at.pocket];
+		const auto slot = std::find_if(slots.begin(), slots.end(), [&](const formats::ItemSlot &s) { return s.item == item; });
+		if (slot != slots.end()) {
+			trash_ = openTrash(*itemMenuArt_, item, slot->count, letterFrames_);
+			if (trash_->stage == TrashStage::Opening) {
+				itemMenu_ = chosenMenu;  // shown until the counter
+			}
+		}
 	}
-	// CHECK TAG, CHECK, OPEN, GIVE and TRASH go back to the list: not done (pocket-screen.md, The item menu).
+	// CHECK TAG, CHECK, OPEN and GIVE go back to the list: not done (pocket-screen.md, The item menu).
+}
+
+void FieldMenus::stepTrashInBag(const input::Actions &pressed) {
+	const std::optional<TrashEnd> end = stepTrash(*trash_, *itemMenuArt_, pressed, letterFrames_);
+	sounds_.insert(sounds_.end(), trash_->sounds.begin(), trash_->sounds.end());
+	if (trash_->stage != TrashStage::Opening) {
+		itemMenu_.reset();
+	}
+	if (end == TrashEnd::Throw) {
+		thrown_ = {trash_->item, trash_->count};
+	} else if (end == TrashEnd::Back) {
+		trash_.reset();
+	}
 }
 
 void FieldMenus::answerItemUse(bool allowed, std::optional<std::pair<std::uint16_t, std::uint16_t>> refusal) {
@@ -471,6 +494,7 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 									   b.maxHp, b.species};
 	}
 	bag_ = game.wild().bag;
+	letterFrames_ = sim::options::letterFrames(sim::options::fromWord(game.scripts().options).at(sim::options::Row::TextSpeed));
 	if (picking_ && !game.scripts().partyScreen) {
 		// A state loaded without 677's screen closes it.
 		partyCursor_.reset();
@@ -582,6 +606,10 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 			sounds_.push_back(kPocketChoiceSound);
 			bagMessage_.reset();
 		}
+		return true;
+	}
+	if (pockets_ && trash_) {
+		stepTrashInBag(pressed);
 		return true;
 	}
 	if (pockets_ && itemMenu_) {
@@ -1035,21 +1063,26 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 		}
 		if (!pocketsDrawn_ || std::get<0>(*pocketsDrawn_) != pockets_->at || std::get<1>(*pocketsDrawn_) != bag_ ||
 			std::get<2>(*pocketsDrawn_) != itemMenu_ || std::get<3>(*pocketsDrawn_) != bagMessage_.has_value() ||
-			!pocketTexture_) {
-			const bool menu = itemMenu_ && itemMenuArt_, message = bagMessage_ && itemMenuArt_;
+			std::get<4>(*pocketsDrawn_) != trash_ || !pocketTexture_) {
+			const bool menu = (itemMenu_ || trash_) && itemMenuArt_, message = bagMessage_ && itemMenuArt_;
 			render::Picture picture = pocketPicture(pocketArt_, bag_, *pockets_, icon->second ? &*icon->second : nullptr,
 													false, menu || message);
 			const auto pocket = static_cast<formats::Pocket>(pockets_->at.pocket);
 			if (message) {
 				drawBagMessage(picture, *itemMenuArt_, pocketArt_.font, *bagMessage_, pocket, playerName_);
-			} else if (menu && itemMenu_->item < pocketArt_.names.size()) {
-				drawItemMenu(picture, *itemMenuArt_, pocketArt_.font, *itemMenu_,
-							 pocket, characters(pocketArt_.names[itemMenu_->item]));
+			} else if (menu) {
+				if (itemMenu_ && itemMenu_->item < pocketArt_.names.size()) {
+					drawItemMenu(picture, *itemMenuArt_, pocketArt_.font, *itemMenu_, pocket,
+								 characters(pocketArt_.names[itemMenu_->item]));
+				}
+				if (trash_) {  // over the item menu while it opens
+					drawTrash(picture, *itemMenuArt_, pocketArt_.font, *trash_, pocket);
+				}
 			}
 			if (auto kept = keep(renderer, pocketTexture_, picture); !kept) {
 				return std::unexpected(kept.error());
 			}
-			pocketsDrawn_ = {pockets_->at, bag_, itemMenu_, bagMessage_.has_value()};
+			pocketsDrawn_ = {pockets_->at, bag_, itemMenu_, bagMessage_.has_value(), trash_};
 		}
 		overlays_.push_back({{0, 0}, {256, 192}, pocketTexture_.get()});
 		return {};
@@ -1343,6 +1376,9 @@ bool stepMenusInPlay(FieldMenus &menus, Game &game, const input::Actions &presse
 				failed(game.useBike());
 			}
 		}
+	}
+	if (const auto thrown = menus.takeTrash()) {
+		failed(game.throwAway(thrown->first, thrown->second));
 	}
 	if (const auto item = menus.takeRegister()) {
 		game.setRegistered(*item);

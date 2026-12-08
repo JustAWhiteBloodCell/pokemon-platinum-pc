@@ -181,6 +181,10 @@ struct MessageWindow {
 render::Picture messagePicture(const formats::Message &message, std::uint16_t page, const formats::Font &font,
 							   const MessageArt &art, const MessageBuffers &buffers = {}, MessageWindow window = {},
 							   std::size_t letters = std::numeric_limits<std::size_t>::max());
+// One frame of a box's printing at `each` frames a letter (options.md, Text speed; sim::options::letterFrames);
+// `held`, Confirm held this frame.
+void printFrame(MessageBox &box, std::uint8_t each, bool held);
+
 // How many letters page `page` of `message` prints, one at a time: its characters, a buffer's characters where it
 // stands, and each line break.
 [[nodiscard]] std::size_t lettersOf(const formats::Message &message, std::uint16_t page, const MessageBuffers &buffers = {});
@@ -262,6 +266,8 @@ public:
 	// The item on Y (sim::FieldState::registered), and the bag's REGISTER setting it (0 for none).
 	[[nodiscard]] std::uint16_t registered() const { return state_.registered; }
 	void setRegistered(std::uint16_t item) { state_.registered = item; }
+	// The bag's TRASH: takes `count` of `item` out of the bag (pocket-screen.md, Trash).
+	[[nodiscard]] rom::Result<void> throwAway(std::uint16_t item, std::uint16_t count);
 	// The Bicycle's check here, and its use: on or off the bike (sim::FieldWorld::bikeCheck and useBike).
 	[[nodiscard]] rom::Result<sim::BikeCheck> checkBike() const;
 	[[nodiscard]] rom::Result<void> useBike();

@@ -2,11 +2,114 @@
 
 #include <algorithm>
 #include <string>
+#include <tuple>
 
 #include "apps/menu_draw.h"
 #include "apps/pocket_screen.h"
 
 namespace pt::apps {
+
+namespace {
+
+constexpr std::uint16_t kFirstDigit = 0x121;  // the font's 0
+
+// Starts printing `message` with TRASH's buffers in the box.
+void startPrinting(Trash &trash, const ItemMenuArt &art, TrashStage stage, const formats::Message &message,
+				   std::uint8_t each) {
+	trash.stage = stage;
+	trash.box = MessageBox{};
+	trash.box.breaks = lineBreaksOf(message, 0, trashBuffers(art, trash));
+	trash.frames = 1;
+	trash.after = 0;
+	for (std::uint8_t lead = each > kTrashLead ? each - kTrashLead : 0; lead > 0 && !trash.box.printed(); --lead) {
+		printFrame(trash.box, each, false);
+	}
+}
+
+// One frame of the box's message: a letter as play's box prints them, or a frame more after the last. Returns the
+// frames since the message was done.
+std::uint8_t printTrashFrame(Trash &trash, std::uint8_t each) {
+	++trash.frames;
+	if (!trash.box.printed()) {
+		printFrame(trash.box, each, false);
+		return 0;
+	}
+	trash.after = static_cast<std::uint8_t>(std::min<unsigned>(trash.after + 1, 255));
+	return trash.after > each ? static_cast<std::uint8_t>(trash.after - each) : 0;
+}
+
+std::optional<TrashEnd> stepCounter(Trash &trash, const ItemMenuArt &art, const input::Actions &pressed,
+									std::uint8_t each) {
+	using input::Action;
+	if (input::has(pressed, Action::Cancel)) {
+		trash.sounds.push_back(kPocketChoiceSound);
+		return TrashEnd::Back;
+	}
+	if (input::has(pressed, Action::Confirm)) {
+		trash.sounds.push_back(kPocketChoiceSound);
+		startPrinting(trash, art, TrashStage::Asking, art.ask, each);
+		return std::nullopt;
+	}
+	const std::uint16_t before = trash.count, most = trash.most;
+	if (input::has(pressed, Action::Up)) {
+		trash.count = static_cast<std::uint16_t>(trash.count >= most ? 1 : trash.count + 1);
+	} else if (input::has(pressed, Action::Down)) {
+		trash.count = static_cast<std::uint16_t>(trash.count <= 1 ? most : trash.count - 1);
+	} else if (input::has(pressed, Action::Left)) {
+		trash.count = static_cast<std::uint16_t>(trash.count > kCountStep ? trash.count - kCountStep : 1);
+	} else if (input::has(pressed, Action::Right)) {
+		trash.count = static_cast<std::uint16_t>(std::min<unsigned>(trash.count + kCountStep, most));
+	}
+	if (trash.count != before) {
+		trash.sounds.push_back(kCountSound);
+	}
+	return std::nullopt;
+}
+
+std::optional<TrashEnd> stepYesNo(Trash &trash, const ItemMenuArt &art, const input::Actions &pressed,
+								  std::uint8_t each) {
+	using input::Action;
+	constexpr std::uint8_t kYes = 0, kNo = 1;
+	if (input::has(pressed, Action::Up) || input::has(pressed, Action::Down)) {
+		const std::uint8_t before = trash.cursor;
+		trash.cursor = input::has(pressed, Action::Up) ? kYes : kNo;
+		if (trash.cursor != before) {
+			trash.sounds.push_back(kPocketChoiceSound);
+		}
+		return std::nullopt;
+	}
+	const bool yes = input::has(pressed, Action::Confirm) && trash.cursor == kYes;
+	if (!yes && !input::has(pressed, Action::Confirm) && !input::has(pressed, Action::Cancel)) {
+		return std::nullopt;
+	}
+	trash.sounds.push_back(kPocketChoiceSound);
+	if (!yes) {
+		return TrashEnd::Back;
+	}
+	startPrinting(trash, art, TrashStage::Thrown, art.thrown, each);
+	return std::nullopt;
+}
+
+// The counter's arrows (shop_gra.narc's cells 5, tiles 4, colours 10).
+rom::Result<std::pair<PocketArt::Sprite, formats::g2d::Palettes>> readArrows(const fs::Tree &tree) {
+	constexpr char kShop[] = "graphic/shop_gra.narc";
+	constexpr std::size_t kCells = 5, kTiles = 4, kColors = 10;
+	auto cellBytes = tree.member(kShop, kCells);
+	auto cells = cellBytes ? formats::g2d::readCells(*cellBytes) : std::unexpected(rom::Error{cellBytes.error().message});
+	auto tileBytes = cells ? tree.member(kShop, kTiles) : std::unexpected(cells.error());
+	auto tiles = tileBytes ? formats::g2d::readTiles(*tileBytes) : std::unexpected(rom::Error{tileBytes.error().message});
+	auto colorBytes = tiles ? tree.member(kShop, kColors) : std::unexpected(tiles.error());
+	auto colors = colorBytes ? formats::g2d::readPalettes(*colorBytes) : std::unexpected(rom::Error{colorBytes.error().message});
+	if (!colors) {
+		return std::unexpected(rom::Error{std::string(kShop) + ": " + colors.error().message});
+	}
+	if (cells->cells.empty()) {
+		return std::unexpected(rom::Error{std::string(kShop) + " member 5: no cells"});
+	}
+	return std::pair{PocketArt::Sprite{std::move(*cells), std::move(*tiles)}, std::move(*colors)};
+}
+
+}  // namespace
 
 std::vector<ItemChoice> itemChoices(const formats::item::Item &record, formats::Pocket pocket, std::uint16_t item,
 									std::uint16_t registered, bool riding) {
@@ -98,7 +201,10 @@ rom::Result<ItemMenuArt> readItemMenuArt(const fs::Tree &tree, std::span<const s
 	if (!records) {
 		return std::unexpected(rom::Error{"the item menu: " + records.error().message});
 	}
-	ItemMenuArt out{std::move(*window), {}, {}, std::move(*box), std::move(*records)};
+	ItemMenuArt out;
+	out.window = std::move(*window);
+	out.box = std::move(*box);
+	out.records = std::move(*records);
 	std::copy_n(bagColors.begin() + kRow * kRowSize, kRowSize, out.window.windowColors.begin());
 	for (std::size_t i = 0; i < kItemChoiceLabels.size(); ++i) {
 		if (kItemChoiceLabels[i] >= words->size()) {
@@ -106,11 +212,92 @@ rom::Result<ItemMenuArt> readItemMenuArt(const fs::Tree &tree, std::span<const s
 		}
 		out.labels[i] = characters((*words)[kItemChoiceLabels[i]]);
 	}
-	if (kSelectedEntry >= words->size()) {
-		return std::unexpected(rom::Error{"the item menu: bank 7 has no entry 42"});
+	if (std::max(kSelectedEntry, kAskEntry) >= words->size()) {
+		return std::unexpected(rom::Error{"the item menu: bank 7 has too few entries"});
 	}
+	constexpr std::uint16_t kCounterSignEntry = 84;
 	out.selected = (*words)[kSelectedEntry];
+	out.times = characters((*words)[kCounterSignEntry]);
+	out.howMany = (*words)[kHowManyEntry];
+	out.ask = (*words)[kAskEntry];
+	out.thrown = (*words)[kThrownEntry];
+	for (const auto &[bank, names] : {std::pair{kItemNameBank, &out.names}, std::pair{kItemPluralBank, &out.plurals}}) {
+		auto bytes = tree.member("msgdata/pl_msg.narc", bank);
+		auto read = bytes ? formats::readBank(*bytes, glyphs) : std::unexpected(rom::Error{bytes.error().message});
+		if (!read) {
+			return std::unexpected(rom::Error{"the item menu: bank " + std::to_string(bank) + ": " + read.error().message});
+		}
+		for (const formats::Message &m : *read) {
+			names->push_back(characters(m));
+		}
+	}
+	auto yesNo = tree.member("msgdata/pl_msg.narc", kYesNoBank);
+	auto yesNoWords = yesNo ? formats::readBank(*yesNo, glyphs) : std::unexpected(rom::Error{yesNo.error().message});
+	if (!yesNoWords || yesNoWords->size() <= kNoEntry) {
+		return std::unexpected(rom::Error{"the item menu: YES and NO: " +
+										  (yesNoWords ? std::string("too few entries") : yesNoWords.error().message)});
+	}
+	out.yes = characters((*yesNoWords)[kYesEntry]);
+	out.no = characters((*yesNoWords)[kNoEntry]);
+	auto arrows = readArrows(tree);
+	if (!arrows) {
+		return std::unexpected(rom::Error{"the item menu: " + arrows.error().message});
+	}
+	std::tie(out.arrows, out.arrowColors) = std::move(*arrows);
 	return out;
+}
+
+Trash openTrash(const ItemMenuArt &art, std::uint16_t item, std::uint16_t most, std::uint8_t each) {
+	Trash out{item, 1, most, TrashStage::Opening, {}, 1, 0, 0, {}};
+	if (most <= 1) {
+		startPrinting(out, art, TrashStage::Asking, art.ask, each);
+	}
+	return out;
+}
+
+MessageBuffers trashBuffers(const ItemMenuArt &art, const Trash &trash) {
+	MessageBuffers out;
+	const auto &names = trash.count == 1 ? art.names : art.plurals;
+	if (trash.item < names.size()) {
+		out[0] = names[trash.item];
+	}
+	for (const char d : std::to_string(trash.count)) {
+		out[1].push_back(static_cast<std::uint16_t>(kFirstDigit + (d - '0')));
+	}
+	return out;
+}
+
+std::optional<TrashEnd> stepTrash(Trash &trash, const ItemMenuArt &art, const input::Actions &pressed,
+								  std::uint8_t each) {
+	using input::Action;
+	trash.sounds.clear();
+	switch (trash.stage) {
+	case TrashStage::Opening:
+		if (++trash.frames == kTrashCounterAt) {
+			trash.stage = TrashStage::Counting;
+			trash.frames = 0;
+		}
+		return std::nullopt;
+	case TrashStage::Counting:
+		++trash.frames;
+		return stepCounter(trash, art, pressed, each);
+	case TrashStage::Asking:
+		if (printTrashFrame(trash, each) >= kTrashYesNoAfter) {
+			trash.stage = TrashStage::Choosing;
+		}
+		return std::nullopt;
+	case TrashStage::Choosing:
+		return stepYesNo(trash, art, pressed, each);
+	case TrashStage::Thrown: {
+		const bool thrown = trash.after > each + kTrashThrowAfter - 1;
+		if (!thrown) {
+			return printTrashFrame(trash, each) == kTrashThrowAfter ? std::optional(TrashEnd::Throw) : std::nullopt;
+		}
+		return input::has(pressed, Action::Confirm) || input::has(pressed, Action::Cancel) ? std::optional(TrashEnd::Back)
+																						   : std::nullopt;
+	}
+	}
+	return std::nullopt;
 }
 
 void drawBagMessage(render::Picture &out, const ItemMenuArt &art, const formats::Font &font, const formats::Message &message,
@@ -140,6 +327,46 @@ void drawItemMenu(render::Picture &out, const ItemMenuArt &art, const formats::F
 	const std::array<std::uint16_t, 1> cursor{kMenuCursor};
 	writeLetters(window, font, cursor, kFrame, kFrame + kLine * menu.cursor, ink, shadow);
 	pasteOpaque(out, window, std::int64_t{column - 1} * 8, std::int64_t{kItemMenuEnd - rows - 1} * 8);
+}
+
+void drawTrash(render::Picture &out, const ItemMenuArt &art, const formats::Font &font, const Trash &trash,
+			   formats::Pocket pocket) {
+	const MessageBuffers buffers = trashBuffers(art, trash);
+	const std::vector<std::uint16_t> name = trash.item < art.names.size() ? art.names[trash.item]
+																			 : std::vector<std::uint16_t>{};
+	if (trash.stage == TrashStage::Opening) {
+		if (trash.frames + 1 >= kTrashCounterAt) {
+			drawBagMessage(out, art, font, art.howMany, pocket, name);
+		}
+		return;
+	}
+	if (trash.stage != TrashStage::Counting) {
+		const formats::Message &message = trash.stage == TrashStage::Thrown ? art.thrown : art.ask;
+		const std::size_t letters = trash.frames >= kTrashShownFrom ? trash.box.letters : 0;
+		pasteOpaque(out, messagePicture(message, 0, font, art.box, buffers, {}, letters), kMessageBoxAt[0],
+					kMessageBoxAt[1]);
+		if (trash.stage == TrashStage::Choosing) {
+			pasteOpaque(out, yesNoPicture(art.window, font, art.yes, art.no, trash.cursor, kTrashYesNoWidth),
+						std::int64_t{kTrashYesNoColumn - 1} * 8, std::int64_t{kTrashYesNoRow - 1} * 8);
+		}
+		return;
+	}
+	drawBagMessage(out, art, font, art.howMany, pocket, name);
+	render::Picture counter = menuWindow(art.window, kCounterWidth, kCounterHeight);
+	std::vector<std::uint16_t> codes = art.times;
+	std::string digits = std::to_string(trash.count);
+	digits.insert(0, kCountDigits > digits.size() ? kCountDigits - digits.size() : 0, '0');
+	for (const char d : digits) {
+		codes.push_back(static_cast<std::uint16_t>(kFirstDigit + (d - '0')));
+	}
+	constexpr std::int64_t kFrame = 8;
+	writeLetters(counter, font, codes, kFrame + kCounterTextX, kFrame + kCounterTextY, art.window.windowColors[1],
+				 art.window.windowColors[2]);
+	pasteOpaque(out, counter, std::int64_t{kCounterColumn - 1} * 8, std::int64_t{kCounterRow - 1} * 8);
+	const std::int32_t bob = kArrowBob[(trash.frames / kArrowBobFrames) % kArrowBob.size()];
+	drawCellAt(out, art.arrows.cells, 0, art.arrows.tiles, art.arrowColors, kUpArrowAt[0], kUpArrowAt[1] - bob);
+	drawCellAt(out, art.arrows.cells, art.arrows.cells.cells.size() - 1, art.arrows.tiles, art.arrowColors,
+			   kDownArrowAt[0], kDownArrowAt[1] + bob);
 }
 
 }  // namespace pt::apps
