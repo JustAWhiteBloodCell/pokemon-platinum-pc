@@ -493,6 +493,9 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 			++d.elapsed;
 		}
 	}
+	if (state.propAnimation && ++state.propAnimation->elapsed >= kPropAnimationFrames) {
+		state.propAnimation.reset();
+	}
 	state.soundTick = !state.soundTick;
 	if (state.soundTick && state.musicVolume.left > 0) {
 		--state.musicVolume.left;

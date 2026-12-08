@@ -544,17 +544,19 @@ Result<Flow> onShake(Machine &m) {
 }
 
 // 572 (game-scripts.md, Command 572): an animation A (0 or 1) and a set B (values; their low bytes) for the zone's
-// prop of model 0x1F2. The script waits kPropAnimationFrames, as in Hearthome City; nothing draws the animation or
-// plays its sounds yet (O114).
+// prop of model 0x1F2, kept in `propAnimation` for whoever draws it. The script waits kPropAnimationFrames, as in
+// Hearthome City (O114).
 Result<Flow> onPropAnimation(Machine &m) {
-	constexpr std::uint16_t kPropAnimationFrames = 316, kLowByte = 0xFF, kAnimations = 2;
+	constexpr std::uint16_t kLowByte = 0xFF, kAnimations = 2;
 	auto read = values<2>(m);
 	if (!read) {
 		return std::unexpected(read.error());
 	}
-	if (((*read)[0] & kLowByte) >= kAnimations) {
-		return fail(std::format("572: animation {} of a prop that has {}", (*read)[0] & kLowByte, kAnimations));
+	const auto animation = static_cast<std::uint8_t>((*read)[0] & kLowByte);
+	if (animation >= kAnimations) {
+		return fail(std::format("572: animation {} of a prop that has {}", animation, kAnimations));
 	}
+	m.state().propAnimation = PropAnimation{animation, static_cast<std::uint8_t>((*read)[1] & kLowByte), 0};
 	m.context().until = Until::Frames;
 	m.context().wait = kPropAnimationFrames - 1;
 	return Flow::Yield;

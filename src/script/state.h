@@ -335,6 +335,15 @@ struct Door {
 };
 inline constexpr std::uint8_t kDoorOpens = 0, kDoorCloses = 1, kDoorStill = 0xFF;
 inline constexpr std::size_t kMostDoors = 16;
+// The animation of a zone's prop of model 0x1F2 that 572 started (game-scripts.md, Command 572), for whoever draws it
+// and plays its sounds: the animation (0 or 1), the set the command named, and the frames since it started, up to
+// `kPropAnimationFrames`, when it ends.
+struct PropAnimation {
+	std::uint8_t animation = 0, set = 0;
+	std::uint16_t elapsed = 0;
+	bool operator==(const PropAnimation &) const = default;
+};
+inline constexpr std::uint16_t kPropAnimationFrames = 316;
 // Frames a door's animation takes (game-scripts.md, Commands 360-364; O79).
 inline constexpr std::uint16_t kDoorFrames = 13;
 
@@ -776,6 +785,8 @@ struct ScriptState {
 		bool operator==(const Lift &) const = default;
 	};
 	std::optional<Lift> rideLift;
+	// The prop animation 572 started, until it ends.
+	std::optional<PropAnimation> propAnimation;
 	// 200's ask (game-scripts.md, Command 200): true to get on the bike, false to get off, for the field.
 	std::optional<bool> bikeAsked;
 	// The message is the field's, not a script's: the registered item's (field-movement.md, The bicycle). It

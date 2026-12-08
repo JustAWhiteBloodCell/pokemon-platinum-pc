@@ -959,9 +959,10 @@ animation A (0 or 1) and a set B (4 in six of its seven uses, 3 in the Battle To
 low bytes. It plays animation A of the zone's prop of model 0x1F2 and holds the script: sound 0x612 started 4 frames
 after the 572 and sound 0x5F1 250 frames after the 572, and the next command ran 316 frames after the 572, for A 0
 and A 1 alike. By the explainer's reading the wait is the animation and then sound 0x5F1 to its end, a map without
-the prop goes to the error routine, and so does an A other than 0 or 1 (`likely`, not run). The engine holds the
-script 316 frames and refuses an A other than 0 or 1; it does not draw the animation or play its sounds, and the
-wait in other zones and with set 3 is not measured (O114).
+the prop goes to the error routine, and so does an A other than 0 or 1 (`likely`, not run). The engine keeps the
+animation and its set in `ScriptState::propAnimation` for 316 frames, holds the script 316 frames and refuses an A
+other than 0 or 1; it does not draw the animation or play its sounds, and the wait in other zones and with set 3 is
+not measured (O114).
 
 **Command 671** (`confirmed` by `tools/harness/script_shake.py`, from the test-bed script: `671 K`, then a cry; the
 explainer named the routines). One value, a shake K, 0 or 1 in all 9 uses (Pastoria City's, zone 120, entries 19 and
