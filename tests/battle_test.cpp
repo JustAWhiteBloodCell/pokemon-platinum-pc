@@ -60,6 +60,10 @@ Data data() {
 	d.moves[113] = mv(effect::luckyChant, 2, 0, 0, 0);  // not the ROM's number: Lucky Chant
 	d.moves[114] = mv(effect::lockOn, 2, 0, 0, 0);       // not the ROM's number: Lock-On
 	d.moves[115] = mv(0, 0, 40, 0, 1);           // not the ROM's: plain damage at accuracy 1
+	for (const std::size_t self : {110u, 112u, 117u}) {
+		d.moves[self].target = target::user;
+	}
+	d.moves[113].target = target::userSide;
 	d.types.rows = {{0, 5, 5}, {0, 6, 20}, {0, 7, 0}};
 	d.types.split = 3;
 	return d;
@@ -300,7 +304,7 @@ void switchOut() {
 		Lcg r = t.rng;
 		if (r.next() % 2 != 0)
 			continue;
-		auto turn = step(t, {.playerSlot = 0}, h);
+		auto turn = step(t, {.player = {Choice{.slot = 0}}}, h);
 		PT_CHECK(turn && turn->enemySwitched == 1 && t.battlers[1].species == 7 && t.enemyMember == 1);
 		PT_CHECK(t.reserves == 1 && t.reserve[0].species == out.species && t.reserveMember[0] == 0 && t.lastMove != 0);
 		PT_CHECK(turn && turn->actions.size() == 1 && turn->actions[0].battler == 0);
@@ -359,7 +363,7 @@ void turns() {
 	PT_CHECK(nt && nt->actions[0].hit && nt->actions[1].hit && n.rng.state == after(0x12345678, 19));
 	// A stat-lowering move draws for accuracy only; it lowers the stage when it hits.
 	BattleState g = wild(0xF2A74DE4);
-	auto gt = step(g, {.playerSlot = 0, .enemySlot = 1}, d);
+	auto gt = step(g, {.player = {Choice{.slot = 0}}, .enemySlot = 1}, d);
 	PT_CHECK(gt && gt->actions.size() == 2 && gt->actions[1].move == 45);
 	PT_CHECK(gt && g.rng.state == after(0xF2A74DE4, 1 + 4 + (gt->actions[0].hit ? 7 : 5) + (gt->actions[1].hit ? 5 : 3) + 2));
 	PT_CHECK(gt && g.battlers[0].stages[Attack] == (gt->actions[1].hit ? 5 : 6));
@@ -422,8 +426,8 @@ void turns() {
 	eff.battlers[0].moves[0] = 52;
 	PT_CHECK(!step(eff, {}, d));
 	BattleState forced = wild(3);
-	PT_CHECK(!step(forced, {.playerSlot = 0, .enemySlot = 2}, d));
-	PT_CHECK(!step(forced, {.playerSlot = 2}, d));
+	PT_CHECK(!step(forced, {.player = {Choice{.slot = 0}}, .enemySlot = 2}, d));
+	PT_CHECK(!step(forced, {.player = {Choice{.slot = 2}}}, d));
 	BattleState ko = wild(3);
 	ko.battlers[1].hp = 1;
 	ko.battlers[1].moves = {33, 0, 0, 0};
@@ -809,13 +813,13 @@ void lockOnTurns() {
 		s.battlers[0].moves = {114, 115, 0, 0};
 		s.battlers[0].pp = {30, 30, 0, 0};
 		s.battlers[0].hp = s.battlers[0].maxHp = s.battlers[1].hp = s.battlers[1].maxHp = 300;
-		auto lock = step(s, {.playerSlot = 0, .enemySlot = 0}, d);
+		auto lock = step(s, {.player = {Choice{.slot = 0}}, .enemySlot = 0}, d);
 		PT_CHECK(lock && s.locked[1] == 1 && s.locked[0] == 0);
-		auto locked = step(s, {.playerSlot = 1, .enemySlot = 0}, d);
+		auto locked = step(s, {.player = {Choice{.slot = 1}}, .enemySlot = 0}, d);
 		PT_CHECK(locked && s.locked[1] == 0);
 		for (const Action &a : locked ? locked->actions : std::vector<Action>{})
 			hitLocked += a.battler == 0 && a.hit;
-		auto after = step(s, {.playerSlot = 1, .enemySlot = 0}, d);
+		auto after = step(s, {.player = {Choice{.slot = 1}}, .enemySlot = 0}, d);
 		for (const Action &a : after ? after->actions : std::vector<Action>{})
 			hitAfter += a.battler == 0 && a.hit;
 	}
@@ -1496,7 +1500,7 @@ void gamesTurns() {
 				heal = amounts.at(std::stoi(r.action.substr(4)));
 			}
 			auto t = step(s,
-			              {.playerSlot = 0, .enemySlot = r.forced, .run = r.run, .switchTo = switchTo, .ball = ball,
+			              {.player = {Choice{.slot = 0}}, .enemySlot = r.forced, .run = r.run, .switchTo = switchTo, .ball = ball,
 			               .heal = heal},
 			              *d);
 			switches += switchTo.has_value();
@@ -1546,7 +1550,7 @@ void gamesTurns() {
 				shakes += t->thrown->shakes;
 			// A battle that ends in a faint is compared without the generator (battle.md, Fainting).
 			const int first = s.ran ? 2 : s.caught ? 3 : t->actions.empty() ? -1 : t->actions.front().battler;
-			const bool ok = s.battlers == want.battlers && ((s.over && !s.ran && !s.caught) || s.rng.state == want.rng) &&
+			const bool ok = s.battlers[0] == want.battlers[0] && s.battlers[1] == want.battlers[1] && ((s.over && !s.ran && !s.caught) || s.rng.state == want.rng) &&
 			                first == want.first;
 			same += ok;
 			if (!ok) {
@@ -1561,7 +1565,7 @@ void gamesTurns() {
 	std::printf("battle_test: the game's turns: %zu played, %zu the same, %zu refused; among them %zu critical hits, %zu "
 	            "misses, %zu faints, %zu forced against the AI's choice, %zu runs, %zu escapes, %zu switches, %zu sent in "
 	            "after a faint, %zu trainer switches out, %zu balls thrown, %zu shakes, %zu caught, %zu items used, %zu "
-	            "paralysed, %zu fully paralysed, %zu confused, %zu hurt in confusion, %zu drains, %zu statuses given by a move, %zu turns asleep, %zu turns frozen, %zu flinch chances passed, %zu strikes of multi-hit moves, %zu recoils, %zu losses to poison or a burn, %zu to a effect::trap, %zu stat drops by chance, %zu Bide releases\n",
+	            "paralysed, %zu fully paralysed, %zu confused, %zu hurt in confusion, %zu drains, %zu statuses given by a move, %zu turns asleep, %zu turns frozen, %zu flinch chances passed, %zu strikes of multi-hit moves, %zu recoils, %zu losses to poison or a burn, %zu to a hold, %zu stat drops by chance, %zu Bide releases\n",
 	            played, same, refused, criticals, misses, faints, forcedAway, runs, escapes, switches, sentIn, switchedOut,
 	            throws, shakes, caught, heals, paralyses, fullyParalysed, confused, hurt, drains, inflicted, slept, frozen, flinches, strikes, recoils, residuals, squeezes, drops, bides);
 }

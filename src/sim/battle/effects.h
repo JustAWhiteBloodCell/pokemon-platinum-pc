@@ -1,8 +1,9 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 
-#include "sim/battle/damage.h"
+#include "sim/battle/party.h"
 
 // Move effects and the checks around them (battle.md, A move's draws).
 namespace pt::sim::battle {
@@ -68,12 +69,32 @@ namespace pt::sim::battle {
 // Wrap's or Bind's hold after a hit on a standing target not already held: the length draw, r % 4 + 3.
 void hold(Lcg &rng, Battler &target);
 
-// Whether the target's ability keeps a foe from lowering `stage` (battle.md, Stat-stage moves): Keen Eye (51) its
+// Whether the target's ability keeps a foe from lowering `stage` (battle.md, Stat-stage moves): Keen Eye its
 // accuracy. Refused: abilities said to keep other stages, until measured.
 [[nodiscard]] Result<bool> keptByAbility(const Battler &target, Stage stage);
 
-// One battler's move in a single battle (battle.md, A move's draws): the before-move checks, the move's draws and
-// effect, and the draws after it.
-[[nodiscard]] Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const Data &data, Turn &turn);
+// Whether `battler` is one of the battle's and has HP left.
+[[nodiscard]] bool standing(const BattleState &state, std::uint8_t battler);
+
+// A pass's draws: one for each standing battler whose opposite battler stands (battle.md, Double battles: passes). With
+// two battlers both standing it is a single battle's pair.
+[[nodiscard]] std::uint8_t passDraws(const BattleState &state);
+void pass(BattleState &state);
+
+// The holds `battler` has on others end, as it faints or leaves (battle.md, Wrap and Bind).
+void let(BattleState &state, std::uint8_t battler);
+
+// The Lock-On on `battler` and by it end, as it leaves (battle.md, Lock-On).
+void unlock(BattleState &state, std::uint8_t battler);
+
+// Whether the engine plays move `move`: a handler for its effect that plays its target field. Refused with the effect
+// or target field named.
+[[nodiscard]] Result<void> played(std::uint16_t move, const Data &data);
+
+// One battler's move (docs/design/battle-engine.md, Hooks): the before-move hooks, a pass when it does not move, its
+// PP, then its effect's handler with the passes after it. `speedOrder` is the battlers by speed, for a move that
+// reaches more than one.
+[[nodiscard]] Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data &data,
+                               const std::array<std::uint8_t, 4> &speedOrder, Turn &turn);
 
 }  // namespace pt::sim::battle

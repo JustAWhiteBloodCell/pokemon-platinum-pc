@@ -501,7 +501,10 @@ Starly of 6 HP, knocked out, where the player lost 1, a quarter of the HP lost a
 103 turns the same, 63 recoils. The minimum of 1 is `likely`: no case dealt less than 4.
 
 **Not measured, refused by the engine:** Rock Head (69) and Magic Guard (98) on the user, recoil that knocks the user
-out, the trainer's AI with effect 48, and effect 48 in a double battle.
+out, and the trainer's AI with effect 48.
+
+In a double battle the same: `confirmed` by `battle_doubles.py`'s takedown cases, both player battlers with Take Down
+against the trainer's two: 6 cases, 36 of 36 turns the same.
 
 ## Swift
 
@@ -585,7 +588,7 @@ random factor, at the last battler that dealt it (in a double battle, a foe draw
 down, the explainer reads). With no damage taken it fails. A flinch or full paralysis on a later turn clears both
 bits. The draws after the move are those of a move that lands (4 in a single battle; in a double battle a pass after
 the user and one at the move's end), on every turn. The engine keeps the store and the last attacker in the battle
-state (`BattleState::stored`, `DoubleState::stored` and `struckBy`), as the game keeps them outside the battler
+state (`BattleState::stored` and `struckBy`), as the game keeps them outside the battler
 (ctx+0x30E4 and ctx+0x30F4 per battler, the explainer reads).
 
 The trainer's AI (the explainer's reading, `likely`): flag 0 takes 10 off at a Ghost type or Wonder Guard (25); flag 2
@@ -613,7 +616,7 @@ burn, each held battler's counter falls by 1; while it is not 0, the battler los
 rounded down, at least 1, with no draw; at 0 it is let go with no loss. So a hold costs 2-5 losses. The hold ends at
 once when the battler that holds faints or its place is filled by another Pokémon (a switch, a send-in or, in a double
 battle, a replacement): in a single battle the other side's counter is cleared, and in a double battle the engine
-keeps, for each battler, which one holds it (`DoubleState::trapper`, saved with the battle). A held trainer's Pokémon
+keeps, for each battler, which one holds it (`BattleState::trapper`, saved with the battle). A held trainer's Pokémon
 does not test a switch out (The trainer's switch-out test, 0x2000 to 0x8000).
 
 `confirmed`: `battle_turns.py`'s wrap cases, Wrap for the player against the wild Starly with Tackle in both slots,
@@ -1403,9 +1406,9 @@ included, but a gain that crosses a limit is not tried).
 chance), and a paralysed battler draws from 0x0224EC8F before its move (`likely`, 14 and 3 draws in the cases with the
 moves as they come). Not played.
 
-**The engine.** `src/sim/battle/doubles.cpp` plays a turn by these rules: both enemies' choices, the sorts, the
+**The engine.** `src/sim/battle/turn.cpp` plays a turn of 4 battlers by these rules (the design: docs/design/battle-engine.md): both enemies' choices, the sorts, the
 passes, damage at one foe with the retarget, the stat-stage moves at the user, one foe or both, the stages reset at
-a faint, the end when a side is down, a player's replacement (`doubles::replace`, after step leaves the battler
+a faint, the end when a side is down, a player's replacement (`battle::replace`, after step leaves the battler
 `replacing`), and the experience of each foe as it falls (`battle::gain`). It refuses, by
 name, any other move effect or target field, a held item, an aim at the ally,
 three battlers down, both player battlers down with a member left, and a move with no effect on its target; a
@@ -1427,8 +1430,8 @@ brings in a member able to fight that is not out, and the fainted one takes back
 it. Refused: two trainers together (229 with a second trainer or a partner), a trainer of
 kind 2 with other than two Pokémon, and a party with fewer than two able to fight. `tests/wild_test.cpp` plays one to
 a win on synthetic data. Before a turn, `chooseDouble` also refuses a standing member's choice aimed at a fainted foe
-or the ally (`battle::doubles::aimed`): the game retargets only a foe that falls during the turn, and play offers only
-standing foes. `battle::doubles::played` says whether a move is one the engine plays, so a menu can leave out the rest.
+or the ally (`battle::aimed`): the game retargets only a foe that falls during the turn, and play offers only
+standing foes. `battle::played` says whether a move is one the engine plays, so a menu can leave out the rest.
 
 **The explainer's checks** (`~/pt-explainer/out/doubles.txt`): (c) the retarget draw, `confirmed` with one foe
 standing (the replay's 4 retargets); (e) the per-target order, `confirmed` for Growl and Leer; (f) the AI's draws, `confirmed`; (g) the ally

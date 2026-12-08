@@ -41,7 +41,10 @@ enum Id : std::uint16_t {
 	harshlyLowerSpeed = 60,
 	harshlyLowerSpDefence = 62,
 	lowerAttackChance = 68,  // 68-73: a chance to lower one stage, in lowerChanceStages' order
+	lowerDefenceChance = 69,
 	lowerSpeedChance = 70,
+	lowerSpAttackChance = 71,
+	lowerSpDefenceChance = 72,
 	lowerAccuracyChance = 73,
 	confusionChance = 76,
 	paralyse = 67,  // Thunder Wave
@@ -174,6 +177,11 @@ inline constexpr std::uint32_t lengthSpan = 4;         // sleep and confusion: 2
 inline constexpr std::uint32_t sleepShortest = 2, confusionShortest = 2, holdShortest = 3;
 inline constexpr std::uint32_t multiHitSpan = 4;       // 2-5 strikes (battle.md, Multi-hit moves)
 inline constexpr std::uint32_t multiHitFewest = 2;
+
+// Shares of HP, as divisors: a hold's loss and poison's or a burn's of the maximum, a drain's and recoil's of the
+// damage (battle.md, Wrap and Bind; Burn and poison; Drain; Recoil).
+inline constexpr int trapShare = 16, residualShare = 8;
+inline constexpr std::uint16_t drainShare = 2, recoilShare = 4;
 
 // Lasting effects' turns (battle.md, Lucky Chant; Lock-On).
 inline constexpr std::uint8_t chantTurns = 5, lockTurns = 2;

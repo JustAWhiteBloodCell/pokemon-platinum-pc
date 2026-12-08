@@ -16,6 +16,8 @@ The two formats differ only where the game differs, and the turn reads the battl
 - **The player's other actions.** Run, ball, switch and item exist in a single battle only.
 - **A faint.** It ends a single battle, with its measured draws. In a double battle the turn goes on, with
   experience and a replacement.
+- **What is measured.** A single battle plays a plain hit on a target its type cannot touch, a faint from any move,
+  and the last move used (for the switch-out test); a double battle refuses these until a record shows them.
 
 ## Modules
 
@@ -23,29 +25,30 @@ These live under `src/sim/battle/`. Each module depends only on the ones before 
 
 | Module | Holds |
 |---|---|
-| `constants.h` | Named effect ids (`Effect`), stages, status and condition bits, abilities and types the engine reads, odds and denominators, AI flags and scores, move targets |
-| `state` | `Battler`, `State`, `Turn`, `Action`, inputs; save and load |
+| `constants.h` | Named effect ids (`effect::Id`), stages, status and condition bits, abilities and types the engine reads, odds and denominators, AI flags and scores, move targets |
+| `state` | `Battler`, `BattleState`, `Choice`, `TurnInput`, `Turn`, `Action`; save and load |
 | `data` | `Data` and `readData`: move records, the type table, species, trainers, rates |
 | `damage` | Stat stages, type effectiveness, accuracy, the critical-hit draw, the damage formula |
 | `party` | Wild, given and trainer Pokémon; experience and level-ups; prize, loss money, catch value and shakes |
-| `effects` | One handler for each family of move effects, in a table keyed by `Effect` |
+| `effects` | The before-move hooks, `act`, and one handler for each family of move effects, in a table keyed by `effect::Id` |
 | `ai` | The damage estimate, the move scores (one unit per flag), the choices, the switch-out test, the next member |
-| `turn` | `step`: choices, order, the before-move checks, the handlers, the hooks, the end of the turn |
+| `turn` | `step`: the single battle's other actions, the choices, the order, each battler's `act`, the end of the turn; `replace`, `aimed` |
 
 A module may use one listed above it, never one below. `sim/wild` and the apps use `turn`, `party`, `data` and
-`state`; until they are moved to the modules' own headers, `sim/battle.h` and `sim/battle_doubles.h` include them.
-The double battle's turn is in `doubles` until it becomes the one turn.
+`state` through `sim/battle.h`. `sim/battle_doubles.h` keeps the apps' older names (`doubles::DoubleState`,
+`Turn::Gained`) as aliases until the apps take the engine's own.
 
 ## Move effects
 
-`effects` maps each `Effect` to a handler:
+`effects` maps each `effect::Id` to a family, and each family to a handler and the target fields it plays:
 
 - **damage**: plain damage with its after-hit chances (flinch, paralysis, burn, poison, freeze, confusion, stat drop,
   hold), drain and recoil;
 - **multi-hit**, **fixed** (level, 20 HP), **status** (sleep, paralysis, confusion), **stat** (one or two stages);
 - **Bide**, **Lucky Chant**, **Lock-On** and **Teleport**.
 
-An effect with no handler is refused with an error that names it. A handler gets a context: the state, the user,
+An effect with no handler, or a target field its family does not play, is refused with an error that names it
+(`played`, which a menu reads too). A handler gets a context: the state, the user,
 its choice, the move, the targets in speed order, and the turn to report into. It calls the shared steps (aim,
 accuracy, critical, random factor, damage, pass) in the game's order. Handlers do not stack: one effect runs one
 handler.
@@ -63,7 +66,8 @@ the draws stay in that order:
 | after hit | Bide's store; a Fire hit thaws |
 | end of turn | poison and burn, a hold, then Lucky Chant and Lock-On counting down |
 
-Each hook is one function, called at its point by `turn` or by the shared steps. A new ability or item adds to the
+Each hook is one function, called at its point by `act`, a handler or `turn`: `beforeMove`, `aimHits`,
+`criticalHit`, `strike` and `fainted`, `secondary`, `endOfTurn`. A new ability or item adds to the
 hook it needs.
 
 ## Constants

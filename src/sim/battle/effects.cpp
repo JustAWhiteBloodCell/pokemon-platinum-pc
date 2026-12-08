@@ -23,7 +23,7 @@ Result<bool> keptByAbility(const Battler &target, Stage stage) {
 }
 
 bool cannotMove(Lcg &rng, const Battler &b) {
-	return (b.status & paralysed) != 0 && rng.next() % 4 == 0;
+	return (b.status & paralysed) != 0 && rng.next() % fullParalysisOdds == 0;
 }
 
 Result<bool> chanceToParalyse(Lcg &rng, Battler &user, Battler &target, const Move &move) {
@@ -31,7 +31,7 @@ Result<bool> chanceToParalyse(Lcg &rng, Battler &user, Battler &target, const Mo
 		return fail("battle: a paralysis chance with Serene Grace is not measured");
 	}
 	// Drawn before the target's HP and status are checked (battle.md, Paralysis).
-	if (rng.next() % 100 >= move.effectChance || target.status != 0 || target.hp == 0) {
+	if (rng.next() % percent >= move.effectChance || target.status != 0 || target.hp == 0) {
 		return false;
 	}
 	if (target.ability == ability::limber || target.ability == ability::shieldDust) {
@@ -51,7 +51,7 @@ bool staysFrozen(Lcg &rng, Battler &b, const Move &m) {
 	if ((b.status & freezeBit) == 0) {
 		return false;
 	}
-	if (rng.next() % 5 != 0 && m.effect != effect::burnAndThaw && m.effect != effect::flareBlitz) {
+	if (rng.next() % thawOdds != 0 && m.effect != effect::burnAndThaw && m.effect != effect::flareBlitz) {
 		return true;
 	}
 	b.status &= ~freezeBit;
@@ -63,7 +63,7 @@ Result<bool> chanceToFreeze(Lcg &rng, const Battler &user, Battler &target, cons
 		return fail("battle: a freeze chance with Serene Grace is not measured");
 	}
 	// Drawn before the target's HP is checked (battle.md, Freeze).
-	if (rng.next() % 100 >= move.effectChance || target.hp == 0) {
+	if (rng.next() % percent >= move.effectChance || target.hp == 0) {
 		return false;
 	}
 	if (target.ability == ability::magmaArmor || target.ability == ability::shieldDust || target.types[0] == type::ice ||
@@ -83,7 +83,7 @@ bool sleeps(Battler &b) {
 }
 
 std::uint16_t drained(const Battler &user, std::uint16_t dealt) {
-	const std::uint16_t half = std::max<std::uint16_t>(1, dealt / 2);
+	const std::uint16_t half = std::max<std::uint16_t>(1, dealt / drainShare);
 	return std::min<std::uint16_t>(half, user.maxHp - user.hp);
 }
 
@@ -95,12 +95,12 @@ Result<bool> hurtsItself(Lcg &rng, Battler &b, const formats::move::TypeTable &t
 	if ((b.condition & confusionTurns) == 0) {
 		return false;  // snapped out, without a draw
 	}
-	if (rng.next() % 2 != 0) {
+	if (rng.next() % confusionCoin != 0) {
 		return false;
 	}
 	// A typeless physical hit of power 40 on itself, with a random factor and no critical draw (battle.md, Confusion).
 	const Move self{.kind = kind::physical, .power = confusionPower, .type = type::typeless};
-	const auto random = static_cast<std::uint8_t>(100 - rng.next() % 16);
+	const auto random = static_cast<std::uint8_t>(randomTop - rng.next() % randomSpan);
 	auto d = damage(b, b, self, types, false, random);
 	if (!d) {
 		return std::unexpected(d.error());
@@ -116,7 +116,7 @@ Result<void> confuseTarget(Lcg &rng, Battler &target) {
 	if (target.ability == ability::ownTempo) {
 		return fail("battle: confusing a battler with Own Tempo is not measured");
 	}
-	target.condition |= rng.next() % 4 + 2u;
+	target.condition |= rng.next() % lengthSpan + confusionShortest;
 	return {};
 }
 
@@ -126,7 +126,7 @@ Result<bool> chanceToFlinch(Lcg &rng, const Battler &user, const Battler &target
 		                        target.ability));
 	}
 	// The draw of a paralysis chance (battle.md, Flinching).
-	return rng.next() % 100 < move.effectChance && target.hp > 0;
+	return rng.next() % percent < move.effectChance && target.hp > 0;
 }
 
 Result<bool> chanceToLower(Lcg &rng, const Battler &user, Battler &target, const Move &move) {
@@ -137,14 +137,14 @@ Result<bool> chanceToLower(Lcg &rng, const Battler &user, Battler &target, const
 	constexpr std::array<Stage, 6> stages{Attack, Defence, Speed, SpAttack, SpDefence, Accuracy};
 	const Stage stage = stages[static_cast<std::size_t>(move.effect - effect::lowerAttackChance)];
 	// The draw of a paralysis chance, before the target's HP is checked (battle.md, Stat drops by chance).
-	if (rng.next() % 100 >= move.effectChance || target.hp == 0) {
+	if (rng.next() % percent >= move.effectChance || target.hp == 0) {
 		return false;
 	}
 	auto kept = keptByAbility(target, stage);
 	if (!kept) {
 		return std::unexpected(kept.error());
 	}
-	if (*kept || target.stages[stage] == 0) {
+	if (*kept || target.stages[stage] == minStage) {
 		return false;
 	}
 	--target.stages[stage];
@@ -157,7 +157,7 @@ Result<bool> chanceToBurnOrPoison(Lcg &rng, Battler &user, Battler &target, cons
 	}
 	const bool burn = move.effect != effect::poisonChance;
 	// The draw of a paralysis chance, before the target's HP is checked (battle.md, Burn and poison).
-	if (rng.next() % 100 >= move.effectChance || target.hp == 0) {
+	if (rng.next() % percent >= move.effectChance || target.hp == 0) {
 		return false;
 	}
 	const std::uint8_t keeps = burn ? ability::waterVeil : ability::immunity;
@@ -188,28 +188,28 @@ Result<std::uint16_t> squeeze(Battler &b) {
 		return std::uint16_t{0};
 	}
 	if (b.ability == ability::magicGuard) {
-		return fail("battle: a effect::trap on a battler with Magic Guard is not measured");
+		return fail("battle: a hold on a battler with Magic Guard is not measured");
 	}
-	b.condition -= 0x2000;
+	b.condition -= trapTurn;
 	if ((b.condition & trapTurns) == 0) {
 		return std::uint16_t{0};  // let go, with no loss
 	}
-	return static_cast<std::uint16_t>(std::max(1, b.maxHp / 16));
+	return static_cast<std::uint16_t>(std::max(1, b.maxHp / trapShare));
 }
 
 void hold(Lcg &rng, Battler &target) {
 	if (target.hp == 0 || (target.condition & trapTurns) != 0) {
 		return;
 	}
-	const std::uint32_t turns = rng.next() % 4 + 3;  // the confusion and sleep length's draw
-	target.condition |= turns << 13;
+	const std::uint32_t turns = rng.next() % lengthSpan + holdShortest;  // the confusion and sleep length's draw
+	target.condition |= turns << trapShift;
 }
 
 std::uint16_t residual(const Battler &b) {
 	if (b.hp == 0 || (b.status & (poisoned | burned)) == 0) {
 		return 0;
 	}
-	return static_cast<std::uint16_t>(std::max(1, b.maxHp / 8));  // battle.md, Burn and poison
+	return static_cast<std::uint16_t>(std::max(1, b.maxHp / residualShare));  // battle.md, Burn and poison
 }
 
 Result<bool> chanceToConfuse(Lcg &rng, const Battler &user, Battler &target, const Move &move) {
@@ -218,7 +218,7 @@ Result<bool> chanceToConfuse(Lcg &rng, const Battler &user, Battler &target, con
 		                        target.ability));
 	}
 	// The draw of a paralysis chance (battle.md, Confusion).
-	if (rng.next() % 100 >= move.effectChance || (target.condition & confusionTurns) != 0 || target.hp == 0) {
+	if (rng.next() % percent >= move.effectChance || (target.condition & confusionTurns) != 0 || target.hp == 0) {
 		return false;
 	}
 	auto r = confuseTarget(rng, target);
@@ -245,371 +245,752 @@ Result<bool> inflict(Lcg &rng, Battler &target, const Move &move, const formats:
 		return false;
 	}
 	if (move.effect == effect::putToSleep) {
-		target.status = rng.next() % 4 + 2u;  // as confusion's length
+		target.status = rng.next() % lengthSpan + sleepShortest;  // as confusion's length
 	} else {
 		target.status = paralysed;
 	}
 	return true;
 }
 
+
+bool standing(const BattleState &state, std::uint8_t battler) {
+	return battler < state.count && state.battlers[battler].hp > 0;
+}
+
+std::uint8_t passDraws(const BattleState &state) {
+	std::uint8_t n = 0;
+	for (std::uint8_t b = 0; b < state.count; ++b) {
+		if (standing(state, b) && standing(state, static_cast<std::uint8_t>(b ^ 1))) {
+			++n;
+		}
+	}
+	return n;
+}
+
+void pass(BattleState &state) {
+	for (std::uint8_t i = passDraws(state); i > 0; --i) {
+		state.rng.next();
+	}
+}
+
+void let(BattleState &state, std::uint8_t battler) {
+	for (std::size_t held = 0; held < state.trapper.size(); ++held) {
+		if (state.trapper[held] == battler) {
+			state.battlers[held].condition &= ~trapTurns;
+			state.trapper[held] = noBattler;
+		}
+	}
+}
+
+void unlock(BattleState &state, std::uint8_t battler) {
+	for (std::size_t b = 0; b < state.locked.size(); ++b) {
+		if (b == battler || state.lockedBy[b] == battler) {
+			state.locked[b] = 0;
+			state.lockedBy[b] = noBattler;
+		}
+	}
+}
+
 namespace {
 
-// The accuracy draw at the other battler; under the user's Lock-On a miss still hits (battle.md, Lock-On).
-Result<bool> aimHits(BattleState &state, std::uint8_t who, const Move &m) {
-	auto hit = hits(state.battlers[who], state.battlers[1 - who], m, state.rng.next());
-	if (hit && state.locked[1 - who] != 0) {
+// What a handler reads and writes: one battler's move, after the before-move hooks and its PP.
+struct Context {
+	BattleState &state;
+	std::uint8_t who;
+	Choice choice;
+	const Move &move;
+	const Data &data;
+	const std::array<std::uint8_t, 4> &speedOrder;
+	Turn &turn;
+	bool biding;  // a later turn of Bide
+};
+
+using Handler = Result<void> (*)(Context &);
+
+// The foes of `b` in battler order.
+std::array<std::uint8_t, 2> foesOf(std::uint8_t b) {
+	return b % 2 == 0 ? std::array<std::uint8_t, 2>{1, 3} : std::array<std::uint8_t, 2>{0, 2};
+}
+
+// The chosen foe, or when it is down a retarget: the draw's low bit picks a foe, the other when that one is down
+// (battle.md, Double battles).
+std::uint8_t aimAt(BattleState &s, std::uint8_t who, std::uint8_t chosen) {
+	if (standing(s, chosen)) {
+		return chosen;
+	}
+	const auto foes = foesOf(who);
+	const std::uint8_t target = foes[s.rng.next() & 1];
+	return standing(s, target) ? target : (foes[0] == target ? foes[1] : foes[0]);
+}
+
+// The accuracy hook: the draw at `target`; under `who`'s Lock-On a miss still hits (battle.md, Lock-On).
+Result<bool> aimHits(BattleState &s, std::uint8_t who, std::uint8_t target, const Move &m) {
+	auto hit = hits(s.battlers[who], s.battlers[target], m, static_cast<std::uint16_t>(s.rng.next()));
+	if (hit && s.locked[target] != 0 && s.lockedBy[target] == who) {
 		return true;
 	}
 	return hit;
 }
 
-}  // namespace
+// The damage hook's critical hit: the draw at stage 0, which Lucky Chant on the target's side ignores (battle.md,
+// Critical hits; Lucky Chant).
+bool criticalHit(BattleState &s, std::uint8_t target) {
+	return s.rng.next() % criticalOdds == 0 && s.chant[target % 2] == 0;
+}
 
-Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const Data &data, Turn &turn) {
-	Battler &self = state.battlers[who];
-	Battler &target = state.battlers[1 - who];
-	auto found = moveOf(data, self.moves[slot]);
-	if (!found) {
-		return std::unexpected(found.error());
+std::uint8_t randomFactor(BattleState &s) {
+	return static_cast<std::uint8_t>(randomTop - s.rng.next() % randomSpan);
+}
+
+// A foe's experience, shared between the player's standing battlers (battle.md, Double battles: experience).
+Result<void> giveExperience(BattleState &s, const Battler &foe, const Data &data, Turn &turn) {
+	const auto share = static_cast<std::uint8_t>(standing(s, 0) + standing(s, 2));
+	for (std::uint8_t b : {std::uint8_t{0}, std::uint8_t{2}}) {
+		Battler &winner = s.battlers[b];
+		if (!standing(s, b)) {
+			continue;
+		}
+		auto gained = gain(winner, foe, Kind::Trainer, data, winner.trainerId != s.playerId, share);
+		if (!gained) {
+			return std::unexpected(gained.error());
+		}
+		turn.gains.push_back({.battler = b, .gain = std::move(*gained)});
 	}
-	const Move &m = **found;
-	if ((self.condition & confusionTurns) != 0 && self.status != 0) {
-		return fail("battle: a battler both confused and with a status is not measured");
+	return {};
+}
+
+// Damage dealt to `target`, with the hooks after it: Bide's store (battle.md, Bide).
+void strike(Context &c, std::uint8_t target, std::uint16_t dealt) {
+	BattleState &s = c.state;
+	Battler &foe = s.battlers[target];
+	foe.hp = static_cast<std::uint16_t>(foe.hp - dealt);
+	if ((foe.condition & bideTurns) != 0) {
+		s.stored[target] = static_cast<std::uint16_t>(s.stored[target] + dealt);
+		s.struckBy[target] = c.who;
 	}
-	if ((self.condition & bideTurns) != 0 && ((self.condition & confusionTurns) != 0 || (self.status & sleepTurns) != 0)) {
-		return fail("battle: Bide's turns of a battler confused or asleep are not measured");
+}
+
+// In a double battle a battler that faints is reset at once, its holds end and the experience is given (battle.md,
+// Double battles: the end). A single battle ends instead.
+Result<void> fainted(Context &c, std::uint8_t target) {
+	BattleState &s = c.state;
+	Battler &foe = s.battlers[target];
+	if (foe.hp != 0 || s.count != 4) {
+		return {};
 	}
-	if (turn.flinched[who] && self.status == freezeBit && (self.condition & confusionTurns) == 0) {
-		if (staysFrozen(state.rng, self, m)) {
-			turn.frozen[who] = true;
+	foe.stages.fill(neutralStage);
+	foe.condition = 0;
+	let(s, target);
+	s.trapper[target] = noBattler;
+	return target % 2 == 1 ? giveExperience(s, foe, c.data, c.turn) : Result<void>{};
+}
+
+Action actionOf(const Context &c, std::uint8_t target) {
+	return Action{.battler = c.who, .slot = c.choice.slot, .target = target,
+	              .move = c.state.battlers[c.who].moves[c.choice.slot]};
+}
+
+std::unexpected<Error> untouchable(const Context &c, std::uint8_t target) {
+	return fail(std::format("battle: move {} on battler {}, which its type cannot touch, is not measured",
+	                        c.state.battlers[c.who].moves[c.choice.slot], target));
+}
+
+bool hasChance(effect::Id e) {
+	return e != effect::plainDamage && e != effect::priorityDamage && e != effect::neverMiss && e != effect::drain &&
+	       e != effect::recoil;
+}
+
+// The chance after a damaging hit, by the move's effect (battle.md: Paralysis, Confusion, Burn and poison, Stat drops
+// by chance, Wrap and Bind, Freeze, Flinching), then the after-hit hook of a Fire hit on a frozen target.
+Result<void> secondary(Context &c, std::uint8_t target, Action &a) {
+	BattleState &s = c.state;
+	Battler &self = s.battlers[c.who], &foe = s.battlers[target];
+	const Move &m = c.move;
+	const auto e = static_cast<effect::Id>(m.effect);
+	const auto take = [](Result<bool> r, bool &into) -> Result<void> {
+		if (!r) {
+			return std::unexpected(r.error());
+		}
+		into = *r;
+		return {};
+	};
+	Result<void> r{};
+	if (e == effect::paralysisChance) {
+		r = take(chanceToParalyse(s.rng, self, foe, m), a.paralysedTarget);
+	} else if (e == effect::confusionChance) {
+		r = take(chanceToConfuse(s.rng, self, foe, m), a.confusedTarget);
+	} else if (e == effect::poisonChance || e == effect::burnChance || e == effect::burnAndThaw) {
+		Lcg peek = s.rng;
+		if ((foe.status & freezeBit) != 0 && peek.next() % percent < m.effectChance) {
+			return fail("battle: a burn chance passed on a frozen target is not measured: which comes first, the burn "
+			            "or the thaw");
+		}
+		r = take(chanceToBurnOrPoison(s.rng, self, foe, m), a.statusTarget);
+	} else if (e >= effect::lowerAttackChance && e <= effect::lowerAccuracyChance) {
+		r = take(chanceToLower(s.rng, self, foe, m), a.lowered);
+	} else if (e == effect::trap) {
+		if ((foe.condition & trapTurns) == 0) {
+			hold(s.rng, foe);
+			if ((foe.condition & trapTurns) != 0) {
+				s.trapper[target] = c.who;
+			}
+		}
+	} else if (e == effect::iceFang) {
+		r = take(chanceToFreeze(s.rng, self, foe, m), a.statusTarget);
+	}
+	if (!r) {
+		return r;
+	}
+	if (e == effect::flinchChance || e == effect::stomp || e == effect::twister || e == effect::iceFang) {
+		bool flinched = false;
+		if (auto f = take(chanceToFlinch(s.rng, self, foe, m), flinched); !f) {
+			return f;
+		}
+		c.turn.flinched[target] = c.turn.flinched[target] || flinched;
+	}
+	if (m.type == type::fire && a.damage > 0 && foe.hp > 0 && (foe.status & freezeBit) != 0) {
+		if (self.ability == ability::normalize) {
+			return fail("battle: a Fire move with Normalize on a frozen target is not measured");
+		}
+		foe.status &= ~freezeBit;  // battle.md, Freeze
+	}
+	return {};
+}
+
+// One target of a damaging move: the critical, random factor and accuracy draws, the damage, drain or recoil, the
+// chance, and a pass after a hit (battle.md, A move's draws; Double battles: passes). A single battle plays a hit on
+// a target its type cannot touch, with no pass after.
+Result<void> hitOne(Context &c, std::uint8_t target) {
+	BattleState &s = c.state;
+	Battler &self = s.battlers[c.who], &foe = s.battlers[target];
+	const Move &m = c.move;
+	Action a = actionOf(c, target);
+	if (s.criticals) {
+		a.critical = criticalHit(s, target);
+	}
+	const std::uint8_t random = randomFactor(s);
+	if (m.effect == effect::neverMiss) {
+		a.hit = true;  // no accuracy draw (battle.md, Swift)
+	} else {
+		auto hit = aimHits(s, c.who, target, m);
+		if (!hit) {
+			return std::unexpected(hit.error());
+		}
+		a.hit = *hit;
+	}
+	if (a.hit && untouched(m, foe, c.data.types)) {
+		if (s.count == 4 || hasChance(static_cast<effect::Id>(m.effect))) {
+			return untouchable(c, target);
+		}
+		c.turn.actions.push_back(a);
+		return {};
+	}
+	if (a.hit) {
+		// The 3/4 while the target's partner stands, counted at this hit (battle.md, Double battles: spread moves).
+		const bool spread = m.target == target::bothFoes && standing(s, static_cast<std::uint8_t>(target ^ 2));
+		auto d = damage(self, foe, m, c.data.types, a.critical, random, spread);
+		if (!d) {
+			return std::unexpected(d.error());
+		}
+		a.damage = std::min(*d, foe.hp);
+		strike(c, target, a.damage);
+		if (m.effect == effect::drain && a.damage > 0) {
+			if (foe.ability == ability::liquidOoze) {
+				return fail("battle: a drain move on a battler with Liquid Ooze is not measured");
+			}
+			a.drained = drained(self, a.damage);
+			self.hp = static_cast<std::uint16_t>(self.hp + a.drained);
+		}
+		if (m.effect == effect::recoil && a.damage > 0) {
+			a.recoiled = std::max<std::uint16_t>(1, a.damage / recoilShare);  // battle.md, Recoil
+			if (self.ability == ability::rockHead || self.ability == ability::magicGuard || a.recoiled >= self.hp) {
+				return fail("battle: recoil with Rock Head or Magic Guard, or that knocks the user out, is not measured");
+			}
+			self.hp = static_cast<std::uint16_t>(self.hp - a.recoiled);
+		}
+		if (auto r = secondary(c, target, a); !r) {
+			return r;
+		}
+		if (auto r = fainted(c, target); !r) {
+			return r;
+		}
+		pass(s);
+	}
+	c.turn.actions.push_back(a);
+	return {};
+}
+
+// A damaging move at its chosen foe, or at each standing foe in speed order (battle.md, Double battles: spread
+// moves), then the pass at the move's end.
+Result<void> playDamage(Context &c) {
+	if (c.move.target == target::chosen) {
+		if (auto r = hitOne(c, aimAt(c.state, c.who, c.choice.target)); !r) {
+			return r;
+		}
+	} else {
+		const auto e = c.move.effect;
+		const bool chance = e == effect::paralysisChance || e == effect::poisonChance || e == effect::burnChance ||
+		                    e == effect::burnAndThaw;
+		for (std::uint8_t target : c.speedOrder) {
+			if (chance && target % 2 != c.who % 2 && standing(c.state, target) &&
+			    c.state.battlers[target].ability == ability::synchronize) {
+				return fail("battle: Synchronize on a target of a move that reaches more than one is not measured");
+			}
+		}
+		for (std::uint8_t target : c.speedOrder) {
+			if (standing(c.state, target) && target % 2 != c.who % 2) {
+				if (auto r = hitOne(c, target); !r) {
+					return r;
+				}
+			}
 		}
 	}
-	if (turn.flinched[who]) {  // no PP used, no draw; one pair, as after a miss
-		if ((self.status & ~freezeBit) != 0 || (self.condition & confusionTurns) != 0) {
-			return fail("battle: a flinch of a battler with a status or confusion is not measured");
+	pass(c.state);
+	return {};
+}
+
+// A multi-hit move (battle.md, Multi-hit moves): the count from one or two draws, then for each strike a critical
+// and random factor, the accuracy draw at the first, and a pass after each strike while the target stands.
+Result<void> playMultiHit(Context &c) {
+	BattleState &s = c.state;
+	Battler &self = s.battlers[c.who];
+	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
+	Battler &foe = s.battlers[target];
+	Action a = actionOf(c, target);
+	if (untouched(c.move, foe, c.data.types)) {
+		return untouchable(c, target);
+	}
+	const std::uint32_t first = s.rng.next() % multiHitSpan;
+	const std::uint32_t count = first < multiHitFewest ? first + multiHitFewest
+	                                                   : s.rng.next() % multiHitSpan + multiHitFewest;
+	for (std::uint32_t i = 0; i < count && foe.hp > 0; ++i) {
+		const bool critical = s.criticals && criticalHit(s, target);
+		const std::uint8_t random = randomFactor(s);
+		if (i == 0) {
+			auto hit = aimHits(s, c.who, target, c.move);
+			if (!hit) {
+				return std::unexpected(hit.error());
+			}
+			a.hit = *hit;
+			if (!a.hit) {
+				break;
+			}
+		}
+		auto d = damage(self, foe, c.move, c.data.types, critical, random);
+		if (!d) {
+			return std::unexpected(d.error());
+		}
+		const std::uint16_t dealt = std::min(*d, foe.hp);
+		if (dealt == foe.hp && s.count == 4) {
+			return fail(std::format("battle: a faint from a multi-hit move in a double battle is not measured "
+			                        "(battler {})", target));
+		}
+		strike(c, target, dealt);
+		a.damage = static_cast<std::uint16_t>(a.damage + dealt);
+		a.critical = a.critical || critical;
+		a.strikes += 1;
+		if (foe.hp > 0) {
+			pass(s);
+		}
+	}
+	c.turn.actions.push_back(a);
+	pass(s);
+	return {};
+}
+
+// The user's level as damage, or SonicBoom's 20 (battle.md, Fixed damage): one accuracy draw, a pass after a hit.
+Result<void> playFixed(Context &c) {
+	BattleState &s = c.state;
+	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
+	Battler &foe = s.battlers[target];
+	Action a = actionOf(c, target);
+	auto hit = aimHits(s, c.who, target, c.move);
+	if (!hit) {
+		return std::unexpected(hit.error());
+	}
+	a.hit = *hit;
+	if (untouched(c.move, foe, c.data.types)) {
+		return untouchable(c, target);
+	}
+	if (a.hit) {
+		const std::uint16_t fixed = c.move.effect == effect::sonicBoom ? sonicBoomDamage : s.battlers[c.who].level;
+		a.damage = std::min(fixed, foe.hp);
+		if (a.damage == foe.hp && s.count == 4) {
+			return fail(std::format("battle: a faint from fixed damage in a double battle is not measured (battler {})",
+			                        target));
+		}
+		strike(c, target, a.damage);
+		pass(s);
+	}
+	c.turn.actions.push_back(a);
+	pass(s);
+	return {};
+}
+
+// Sleep, Thunder Wave and confusion (battle.md, Sleep; Paralysis; Confusion): one accuracy draw, the status if it
+// takes, a pass when it took.
+Result<void> playStatus(Context &c) {
+	BattleState &s = c.state;
+	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
+	Battler &foe = s.battlers[target];
+	Action a = actionOf(c, target);
+	auto hit = aimHits(s, c.who, target, c.move);
+	if (!hit) {
+		return std::unexpected(hit.error());
+	}
+	a.hit = *hit;
+	if (a.hit) {
+		if (c.move.effect == effect::confuse) {
+			if ((foe.condition & confusionTurns) == 0) {
+				if (auto r = confuseTarget(s.rng, foe); !r) {
+					return std::unexpected(r.error());
+				}
+				a.inflicted = a.confusedTarget = true;
+			}
+		} else {
+			auto landed = inflict(s.rng, foe, c.move, c.data.types);
+			if (!landed) {
+				return std::unexpected(landed.error());
+			}
+			a.inflicted = a.statusTarget = *landed;
+		}
+		if (a.inflicted) {
+			pass(s);
+		}
+	}
+	c.turn.actions.push_back(a);
+	pass(s);
+	return {};
+}
+
+// A stat-stage move on the user, the chosen foe, or each standing foe in speed order (battle.md, Stat-stage moves;
+// Double battles: stat-stage moves): an accuracy draw for each foe, a pass after each that lands, a pass after the
+// move.
+Result<void> playStat(Context &c) {
+	BattleState &s = c.state;
+	const StatChange change = *statChange(c.move);
+	Battler &self = s.battlers[c.who];
+	if (c.move.effect == effect::defenseCurl) {
+		self.condition |= curled;  // battle.md, Battlers
+	}
+	std::array<std::uint8_t, 4> targets{};
+	std::size_t count = 0;
+	if (change.self) {
+		targets[count++] = c.who;
+	} else if (c.move.target == target::chosen) {
+		targets[count++] = aimAt(s, c.who, c.choice.target);
+	} else {
+		for (std::uint8_t target : c.speedOrder) {
+			if (target % 2 != c.who % 2 && standing(s, target)) {
+				targets[count++] = target;
+			}
+		}
+	}
+	for (std::size_t i = 0; i < count; ++i) {
+		Battler &whose = s.battlers[targets[i]];
+		Action a = actionOf(c, targets[i]);
+		a.hit = true;
+		bool kept = false;  // by the target's ability: the move still lands, with the same draws after
+		if (!change.self) {
+			auto hit = aimHits(s, c.who, targets[i], c.move);
+			if (!hit) {
+				return std::unexpected(hit.error());
+			}
+			a.hit = *hit;
+			if (a.hit) {
+				auto blocked = keptByAbility(whose, change.stage);
+				if (!blocked) {
+					return std::unexpected(blocked.error());
+				}
+				kept = *blocked;
+			}
+		}
+		// Both stages at the limit: the move fails, with a miss's draws (battle.md, Calm Mind).
+		const bool failed =
+			change.also != Hp && whose.stages[change.stage] == maxStage && whose.stages[change.also] == maxStage;
+		if (a.hit && !failed) {
+			// Each stage on its own: one at the limit does not stop the other (battle.md, Stat stages).
+			for (const Stage st : {change.stage, change.also}) {
+				if (!kept && st != Hp) {
+					std::uint8_t &stage = whose.stages[st];
+					stage = static_cast<std::uint8_t>(std::clamp<int>(stage + change.amount, minStage, maxStage));
+				}
+			}
+			pass(s);
+		}
+		c.turn.actions.push_back(a);
+	}
+	pass(s);
+	return {};
+}
+
+// Bide (battle.md, Bide): the lock, a turn of storing, then twice the damage taken at the last battler that dealt it,
+// or a foe drawn when that one is down. No draw of its own; a pass on each turn as for a move that lands, and at the
+// end.
+Result<void> playBide(Context &c) {
+	BattleState &s = c.state;
+	Battler &self = s.battlers[c.who];
+	Action a = actionOf(c, c.who);
+	a.hit = true;
+	if (!c.biding) {
+		self.condition |= bideLock | bideStart;
+		s.stored[c.who] = 0;
+		s.struckBy[c.who] = noBattler;
+	} else if (((self.condition -= bideTurn) & bideTurns) == 0) {
+		self.condition &= ~bideLock;
+		if (s.stored[c.who] == 0 || s.struckBy[c.who] == noBattler) {
+			a.hit = false;
+		} else {
+			const std::uint8_t target = aimAt(s, c.who, s.struckBy[c.who]);
+			Battler &foe = s.battlers[target];
+			if (foe.types[0] == type::ghost || foe.types[1] == type::ghost || !standing(s, target)) {
+				return fail("battle: Bide's release at a Ghost type or with both foes down is not measured");
+			}
+			a.target = target;
+			a.damage = static_cast<std::uint16_t>(std::min<std::uint32_t>(2u * s.stored[c.who], foe.hp));
+			if (a.damage == foe.hp && s.count == 4) {
+				return fail("battle: a faint from Bide in a double battle is not measured");
+			}
+			strike(c, target, a.damage);
+		}
+	}
+	if (a.hit) {
+		pass(s);
+	}
+	c.turn.actions.push_back(a);
+	pass(s);
+	return {};
+}
+
+// Lock-On: no draw (its accuracy is 0), the lock on the target, a pass and one at the end (battle.md, Lock-On).
+Result<void> playLock(Context &c) {
+	const std::uint8_t target = aimAt(c.state, c.who, c.choice.target);
+	Action a = actionOf(c, target);
+	a.hit = true;
+	c.state.locked[target] = lockTurns;
+	c.state.lockedBy[target] = c.who;
+	pass(c.state);
+	c.turn.actions.push_back(a);
+	pass(c.state);
+	return {};
+}
+
+// Lucky Chant: no draw, a pass if it takes and one at the end; it fails while the side has it (battle.md, Lucky
+// Chant).
+Result<void> playChant(Context &c) {
+	Action a = actionOf(c, c.who);
+	a.hit = c.state.chant[c.who % 2] == 0;
+	if (a.hit) {
+		c.state.chant[c.who % 2] = chantTurns;
+		pass(c.state);
+	}
+	c.turn.actions.push_back(a);
+	pass(c.state);
+	return {};
+}
+
+// Teleport fails in a trainer's battle: no draw, the pass at the end (battle.md, Teleport).
+Result<void> playTeleport(Context &c) {
+	if (c.state.kind != Kind::Trainer) {
+		return fail("battle: Teleport outside a trainer battle is not measured");
+	}
+	Action a = actionOf(c, c.who);
+	a.hit = true;
+	c.turn.actions.push_back(a);
+	pass(c.state);
+	return {};
+}
+
+// An effect family: its handler, and the target fields it plays.
+struct Family {
+	Handler handler;
+	bool chosen = false, bothFoes = false, user = false, userSide = false;
+};
+
+const Family damageFamily{.handler = playDamage, .chosen = true, .bothFoes = true};
+const Family multiHitFamily{.handler = playMultiHit, .chosen = true};
+const Family fixedFamily{.handler = playFixed, .chosen = true};
+const Family statusFamily{.handler = playStatus, .chosen = true};
+const Family statFamily{.handler = playStat, .chosen = true, .bothFoes = true, .user = true};
+const Family bideFamily{.handler = playBide, .user = true};
+const Family lockFamily{.handler = playLock, .chosen = true};
+const Family chantFamily{.handler = playChant, .userSide = true};
+const Family teleportFamily{.handler = playTeleport, .user = true};
+
+// The handlers by effect (docs/design/battle-engine.md, Move effects).
+const std::array<std::pair<effect::Id, const Family *>, 50> families{{
+	{effect::plainDamage, &damageFamily},
+	{effect::priorityDamage, &damageFamily},
+	{effect::neverMiss, &damageFamily},
+	{effect::drain, &damageFamily},
+	{effect::recoil, &damageFamily},
+	{effect::paralysisChance, &damageFamily},
+	{effect::confusionChance, &damageFamily},
+	{effect::poisonChance, &damageFamily},
+	{effect::burnChance, &damageFamily},
+	{effect::burnAndThaw, &damageFamily},
+	{effect::flinchChance, &damageFamily},
+	{effect::stomp, &damageFamily},
+	{effect::twister, &damageFamily},
+	{effect::iceFang, &damageFamily},
+	{effect::trap, &damageFamily},
+	{effect::lowerAttackChance, &damageFamily},
+	{effect::lowerDefenceChance, &damageFamily},
+	{effect::lowerSpeedChance, &damageFamily},
+	{effect::lowerSpAttackChance, &damageFamily},
+	{effect::lowerSpDefenceChance, &damageFamily},
+	{effect::lowerAccuracyChance, &damageFamily},
+	{effect::multiHit, &multiHitFamily},
+	{effect::levelDamage, &fixedFamily},
+	{effect::sonicBoom, &fixedFamily},
+	{effect::putToSleep, &statusFamily},
+	{effect::paralyse, &statusFamily},
+	{effect::confuse, &statusFamily},
+	{effect::raiseAttack, &statFamily},
+	{effect::raiseDefence, &statFamily},
+	{effect::raiseSpAttack, &statFamily},
+	{effect::raiseEvasion, &statFamily},
+	{effect::lowerAttack, &statFamily},
+	{effect::lowerDefence, &statFamily},
+	{effect::lowerSpeed, &statFamily},
+	{effect::lowerAccuracy, &statFamily},
+	{effect::lowerEvasion, &statFamily},
+	{effect::sharplyRaiseAttack, &statFamily},
+	{effect::sharplyRaiseDefence, &statFamily},
+	{effect::sharplyRaiseSpeed, &statFamily},
+	{effect::sharplyRaiseSpAttack, &statFamily},
+	{effect::sharplyRaiseSpDefence, &statFamily},
+	{effect::harshlyLowerAttack, &statFamily},
+	{effect::harshlyLowerDefence, &statFamily},
+	{effect::harshlyLowerSpeed, &statFamily},
+	{effect::harshlyLowerSpDefence, &statFamily},
+	{effect::defenseCurl, &statFamily},
+	{effect::calmMind, &statFamily},
+	{effect::bide, &bideFamily},
+	{effect::lockOn, &lockFamily},
+	{effect::luckyChant, &chantFamily},
+}};
+
+const Family *familyOf(const Move &m) {
+	if (m.effect == effect::teleport) {
+		return &teleportFamily;
+	}
+	for (const auto &[e, f] : families) {
+		if (e == m.effect) {
+			return f;
+		}
+	}
+	return nullptr;
+}
+
+// Whether the family plays the move at its target field: a damaging one needs power and a kind that deals damage,
+// a multi-hit one a kind that deals damage, a stat move on the user aims at the user and one on a foe at foes.
+bool fits(const Family &f, const Move &m) {
+	const bool aimed = m.target == target::chosen     ? f.chosen
+	                   : m.target == target::bothFoes ? f.bothFoes
+	                   : m.target == target::user     ? f.user
+	                   : m.target == target::userSide && f.userSide;
+	if (!aimed) {
+		return false;
+	}
+	if (&f == &damageFamily) {
+		return damaging(m);
+	}
+	if (&f == &multiHitFamily) {
+		return m.kind != kind::status;
+	}
+	if (&f == &statFamily) {
+		return statChange(m)->self == (m.target == target::user);
+	}
+	return true;
+}
+
+// The before-move hooks, in the game's order (battle.md, Freeze; Flinching; Sleep; Confusion; Paralysis): false when
+// the battler does not move. A battler that does not move uses no PP.
+Result<bool> beforeMove(BattleState &s, std::uint8_t who, const Move &m, const Data &data, Turn &turn) {
+	Battler &self = s.battlers[who];
+	const bool confused = (self.condition & confusionTurns) != 0, biding = (self.condition & bideTurns) != 0;
+	if (confused && self.status != 0) {
+		return fail(std::format("battle: battler {} both confused and with a status is not measured", who));
+	}
+	if (biding && (confused || (self.status & (sleepTurns | freezeBit)) != 0)) {
+		return fail(std::format("battle: Bide's turns of battler {} confused, asleep or frozen are not measured", who));
+	}
+	if (staysFrozen(s.rng, self, m)) {  // before a flinch (battle.md, Freeze)
+		turn.frozen[who] = true;
+		return false;
+	}
+	if (turn.flinched[who]) {
+		if (self.status != 0 || confused) {
+			return fail(std::format("battle: a flinch of battler {} with a status or confusion is not measured", who));
 		}
 		self.condition &= ~(bideLock | bideTurns);  // a flinch ends Bide (battle.md, Bide)
-		state.rng.next();
-		state.rng.next();
-		return {};
+		return false;
 	}
-	if (sleeps(self)) {  // no PP used
+	if (sleeps(self)) {
 		turn.slept[who] = true;
-		state.rng.next();  // one pair after, as after a miss
-		state.rng.next();
-		return {};
+		return false;
 	}
-	if (staysFrozen(state.rng, self, m)) {  // no PP used
-		turn.frozen[who] = true;
-		state.rng.next();  // one pair after, as after a miss
-		state.rng.next();
-		return {};
-	}
-	auto hurt = hurtsItself(state.rng, self, data.types);
+	auto hurt = hurtsItself(s.rng, self, data.types);
 	if (!hurt) {
 		return std::unexpected(hurt.error());
 	}
 	turn.hurtItself[who] = *hurt;
-	if (*hurt || cannotMove(state.rng, self)) {  // no PP used
+	if (*hurt || cannotMove(s.rng, self)) {
 		turn.fullyParalysed[who] = !*hurt;
 		self.condition &= ~(bideLock | bideTurns);  // full paralysis ends Bide (battle.md, Bide)
-		state.rng.next();  // one pair after, as after a miss
-		state.rng.next();
-		return {};
+		return false;
 	}
-	Action a{.battler = who, .slot = slot, .move = self.moves[slot]};
-	bool failed = false;  // landed without an effect: the draws after are a miss's
-	// The PP comes off the first slot holding the move (battle.md, Double battles).
-	const auto spent = static_cast<std::size_t>(std::find(self.moves.begin(), self.moves.end(), self.moves[slot]) -
-	                                            self.moves.begin());
-	const bool biding = m.effect == effect::bide && (self.condition & bideTurns) != 0;  // no PP on its later turns
-	if (self.pp[spent] == 0 && !biding) {
-		return fail(std::format("battle: move {} chosen from slot {} while slot {} holds it without PP is not measured",
-		                        a.move, slot, spent));
+	return true;
+}
+
+}  // namespace
+
+Result<void> played(std::uint16_t id, const Data &data) {
+	auto found = moveOf(data, id);
+	if (!found) {
+		return std::unexpected(found.error());
 	}
-	if (!biding) {
-		self.pp[spent] -= 1;
+	const Move &m = **found;
+	const Family *f = familyOf(m);
+	if (f == nullptr) {
+		return fail(std::format("battle: move {} has effect {}, which no handler plays", id, m.effect));
 	}
-	const std::uint16_t hpBefore = target.hp;
-	if (m.effect == effect::multiHit) {
-		if ((effectFlags(m.type, target.types, data.types) & noneFlag) != 0) {
-			return fail(std::format("battle: move {} on a target its type cannot touch is not measured", a.move));
-		}
-		// The count: 2 or 3 from one draw, else 2-5 from a second (battle.md, Multi-hit moves).
-		const std::uint16_t first = state.rng.next() % 4;
-		const int count = first < 2 ? first + 2 : state.rng.next() % 4 + 2;
-		for (int i = 0; i < count && target.hp > 0; ++i) {
-			// Lucky Chant on the target's side: the draw is still taken (battle.md, Lucky Chant).
-			const bool critical = state.criticals && state.rng.next() % 16 == 0 && state.chant[1 - who] == 0;
-			const auto random = static_cast<std::uint8_t>(100 - state.rng.next() % 16);
-			if (i == 0) {  // accuracy once, at the first strike
-				auto hit = aimHits(state, who, m);
-				if (!hit) {
-					return std::unexpected(hit.error());
-				}
-				a.hit = *hit;
-				if (!a.hit) {
-					break;
-				}
-			}
-			auto d = damage(self, target, m, data.types, critical, random);
-			if (!d) {
-				return std::unexpected(d.error());
-			}
-			const std::uint16_t dealt = std::min(*d, target.hp);
-			target.hp -= dealt;
-			a.damage = static_cast<std::uint16_t>(a.damage + dealt);
-			a.critical = a.critical || critical;
-			a.strikes += 1;
-			if (target.hp > 0) {
-				state.rng.next();  // a pair after each strike
-				state.rng.next();
-			}
-		}
-	} else if (damaging(m)) {
-		if (state.criticals) {
-			// At stage 0 (battle.md, "Critical hits"); Lucky Chant ignores the draw (battle.md, Lucky Chant).
-			a.critical = state.rng.next() % 16 == 0 && state.chant[1 - who] == 0;
-		}
-		const auto random = static_cast<std::uint8_t>(100 - state.rng.next() % 16);
-		if (m.effect == effect::neverMiss) {
-			a.hit = true;  // no accuracy draw (battle.md, Swift)
-		} else {
-			auto hit = aimHits(state, who, m);
-			if (!hit) {
-				return std::unexpected(hit.error());
-			}
-			a.hit = *hit;
-		}
-		if (a.hit) {
-			auto d = damage(self, target, m, data.types, a.critical, random);
-			if (!d) {
-				return std::unexpected(d.error());
-			}
-			a.damage = std::min(*d, target.hp);
-			target.hp -= a.damage;
-			if (m.effect == effect::drain && a.damage > 0) {
-				if (target.ability == ability::liquidOoze) {
-					return fail("battle: a effect::drain move on a battler with Liquid Ooze is not measured");
-				}
-				a.drained = drained(self, a.damage);
-				self.hp += a.drained;
-			}
-			if (m.effect == effect::recoil && a.damage > 0) {
-				a.recoiled = std::max<std::uint16_t>(1, a.damage / 4);  // battle.md, Recoil
-				if (self.ability == ability::rockHead || self.ability == ability::magicGuard || a.recoiled >= self.hp) {
-					return fail("battle: effect::recoil with Rock Head or Magic Guard, or that knocks the user out, is not measured");
-				}
-				self.hp -= a.recoiled;
-			}
-		}
-		const bool immune = (effectFlags(m.type, target.types, data.types) & noneFlag) != 0;
-		if (m.effect == effect::paralysisChance && a.hit) {
-			if (immune) {
-				return fail(std::format("battle: move {} on a target its type cannot touch is not measured", a.move));
-			}
-			auto paralysedNow = chanceToParalyse(state.rng, self, target, m);
-			if (!paralysedNow) {
-				return std::unexpected(paralysedNow.error());
-			}
-			a.paralysedTarget = *paralysedNow;
-		}
-		if (m.effect == effect::confusionChance && a.hit) {
-			if (immune) {
-				return fail(std::format("battle: move {} on a target its type cannot touch is not measured", a.move));
-			}
-			auto confusedNow = chanceToConfuse(state.rng, self, target, m);
-			if (!confusedNow) {
-				return std::unexpected(confusedNow.error());
-			}
-			a.confusedTarget = *confusedNow;
-		}
-		if ((m.effect == effect::poisonChance || m.effect == effect::burnChance || m.effect == effect::burnAndThaw) && a.hit) {
-			if (immune) {
-				return fail(std::format("battle: move {} on a target its type cannot touch is not measured", a.move));
-			}
-			Lcg peek = state.rng;
-			if ((target.status & freezeBit) != 0 && peek.next() % 100 < m.effectChance) {
-				return fail("battle: a burn chance passed on a frozen target is not measured: which comes first, the "
-				            "burn or the thaw");
-			}
-			auto statusNow = chanceToBurnOrPoison(state.rng, self, target, m);
-			if (!statusNow) {
-				return std::unexpected(statusNow.error());
-			}
-			a.statusTarget = *statusNow;
-		}
-		if (m.effect >= effect::lowerAttackChance && m.effect <= effect::lowerAccuracyChance && a.hit) {
-			if (immune) {
-				return fail(std::format("battle: move {} on a target its type cannot touch is not measured", a.move));
-			}
-			auto loweredNow = chanceToLower(state.rng, self, target, m);
-			if (!loweredNow) {
-				return std::unexpected(loweredNow.error());
-			}
-			a.lowered = *loweredNow;
-		}
-		if (m.effect == effect::trap && a.hit) {
-			if (immune) {
-				return fail(std::format("battle: move {} on a target its type cannot touch is not measured", a.move));
-			}
-			hold(state.rng, target);
-		}
-		if (m.effect == effect::iceFang && a.hit) {
-			if (immune) {
-				return fail(std::format("battle: move {} on a target its type cannot touch is not measured", a.move));
-			}
-			auto frozenNow = chanceToFreeze(state.rng, self, target, m);
-			if (!frozenNow) {
-				return std::unexpected(frozenNow.error());
-			}
-			a.statusTarget = *frozenNow;
-		}
-		if ((m.effect == effect::flinchChance || m.effect == effect::stomp || m.effect == effect::twister || m.effect == effect::iceFang) && a.hit) {
-			if (immune) {
-				return fail(std::format("battle: move {} on a target its type cannot touch is not measured", a.move));
-			}
-			auto flinchedNow = chanceToFlinch(state.rng, self, target, m);
-			if (!flinchedNow) {
-				return std::unexpected(flinchedNow.error());
-			}
-			turn.flinched[1 - who] = turn.flinched[1 - who] || *flinchedNow;
-		}
-		if (m.type == type::fire && a.damage > 0 && target.hp > 0 && (target.status & freezeBit) != 0) {
-			if (self.ability == ability::normalize) {
-				return fail("battle: a Fire move with Normalize on a frozen target is not measured");
-			}
-			target.status &= ~freezeBit;  // a Fire hit thaws the target (battle.md, Freeze)
-		}
-	} else if (m.effect == effect::levelDamage || m.effect == effect::sonicBoom) {
-		// One accuracy draw, no critical or random factor (battle.md, Fixed damage).
-		auto hit = aimHits(state, who, m);
-		if (!hit) {
-			return std::unexpected(hit.error());
-		}
-		a.hit = *hit;
-		if ((effectFlags(m.type, target.types, data.types) & noneFlag) != 0) {
-			return fail(std::format("battle: move {} on a target its type cannot touch is not measured", a.move));
-		}
-		if (a.hit) {
-			a.damage = std::min<std::uint16_t>(m.effect == effect::sonicBoom ? 20 : self.level, target.hp);
-			target.hp -= a.damage;
-		}
-	} else if (m.effect == effect::putToSleep || m.effect == effect::paralyse) {
-		auto hit = aimHits(state, who, m);
-		if (!hit) {
-			return std::unexpected(hit.error());
-		}
-		a.hit = *hit;
-		if (a.hit) {
-			auto landed = inflict(state.rng, target, m, data.types);
-			if (!landed) {
-				return std::unexpected(landed.error());
-			}
-			failed = !*landed;
-			a.statusTarget = *landed;
-		}
-	} else if (m.effect == effect::confuse) {
-		auto hit = aimHits(state, who, m);
-		if (!hit) {
-			return std::unexpected(hit.error());
-		}
-		a.hit = *hit;
-		failed = (target.condition & confusionTurns) != 0;
-		if (a.hit && !failed) {
-			auto r = confuseTarget(state.rng, target);
-			if (!r) {
-				return std::unexpected(r.error());
-			}
-			a.confusedTarget = true;
-		}
-	} else if (const auto change = statChange(m)) {
-		Battler &whose = change->self ? self : target;
-		if (change->self) {
-			a.hit = true;
-		} else {
-			auto hit = aimHits(state, who, m);
-			if (!hit) {
-				return std::unexpected(hit.error());
-			}
-			a.hit = *hit;
-		}
-		bool kept = false;  // by the target's ability: the move still lands, with the same draws after
-		if (!change->self && a.hit) {
-			auto blocked = keptByAbility(target, change->stage);
-			if (!blocked) {
-				return std::unexpected(blocked.error());
-			}
-			kept = *blocked;
-		}
-		if (m.effect == effect::defenseCurl) {
-			self.condition |= curled;  // battle.md, Battlers
-		}
-		if (change->also != Hp && whose.stages[change->stage] == 12 && whose.stages[change->also] == 12) {
-			failed = true;  // both at the limit: a miss's draws after, unlike one stage at its limit (battle.md, Stat stages)
-		}
-		if (a.hit && !kept) {
-			// Each stage on its own: one at the limit does not stop the other (battle.md, Stat stages).
-			for (const Stage st : {change->stage, change->also}) {
-				if (st != Hp) {
-					std::uint8_t &stage = whose.stages[st];
-					stage = static_cast<std::uint8_t>(std::clamp(stage + change->amount, 0, 12));  // at the limit, no change
-				}
-			}
-		}
-	} else if (m.effect == effect::teleport) {
-		if (state.kind != Kind::Trainer) {
-			return fail("battle: Teleport outside a trainer battle is not measured");
-		}
-		failed = true;  // no draw; it fails in a trainer battle (battle.md, Teleport)
-		a.hit = true;
-	} else if (m.effect == effect::lockOn) {
-		// No draw: its accuracy is 0 (battle.md, Lock-On).
-		a.hit = true;
-		state.locked[1 - who] = 2;
-	} else if (m.effect == effect::luckyChant) {
-		// No draw; it fails while the side has it (battle.md, Lucky Chant).
-		a.hit = true;
-		failed = state.chant[who] != 0;
-		if (!failed) {
-			state.chant[who] = 5;
-		}
-	} else if (m.effect == effect::bide) {
-		// No draw on any of its turns (battle.md, Bide).
-		a.hit = true;
-		if (!biding) {
-			self.condition |= bideLock | 0x200;
-			state.stored[who] = 0;
-		} else if (((self.condition -= 0x100) & bideTurns) == 0) {
-			self.condition &= ~bideLock;
-			if (state.stored[who] == 0) {
-				failed = true;
-			} else {
-				if (target.types[0] == type::ghost || target.types[1] == type::ghost) {
-					return fail("battle: Bide's release at a Ghost type is not measured");
-				}
-				a.damage = static_cast<std::uint16_t>(std::min<std::uint32_t>(2u * state.stored[who], target.hp));
-				target.hp -= a.damage;
-			}
-		}
-	} else {
-		return fail(std::format("battle: move {} has effect {}, not measured", a.move, m.effect));
-	}
-	if ((target.condition & bideTurns) != 0) {
-		state.stored[1 - who] = static_cast<std::uint16_t>(state.stored[1 - who] + (hpBefore - target.hp));
-	}
-	// After a move, two pairs when it hit, one when it missed or had no effect, one draw when it
-	// fainted the target (battle.md, Fainting); what they decide is not known.
-	const bool none = damaging(m) && (effectFlags(m.type, target.types, data.types) & noneFlag) != 0;
-	const int after = target.hp == 0 ? 1 : m.effect == effect::multiHit || !a.hit || none || failed ? 2 : 4;
-	for (int i = 0; i < after; ++i) {
-		state.rng.next();
-	}
-	turn.actions.push_back(a);
-	if (target.hp == 0) {
-		state.over = true;
+	if (!fits(*f, m)) {
+		return fail(std::format("battle: move {} (effect {}, target field {:#x}) is not played", id, m.effect, m.target));
 	}
 	return {};
+}
+
+Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data &data,
+                 const std::array<std::uint8_t, 4> &speedOrder, Turn &turn) {
+	Battler &self = state.battlers[who];
+	const std::uint16_t id = self.moves[choice.slot];
+	if (auto p = played(id, data); !p) {
+		return p;
+	}
+	const Move &m = data.moves[id];
+	auto moves = beforeMove(state, who, m, data, turn);
+	if (!moves) {
+		return std::unexpected(moves.error());
+	}
+	if (!*moves) {
+		pass(state);  // the move's end still passes
+		return {};
+	}
+	// The PP comes off the first slot holding the move (battle.md, Double battles).
+	const auto spent = static_cast<std::size_t>(std::find(self.moves.begin(), self.moves.end(), id) - self.moves.begin());
+	const bool biding = m.effect == effect::bide && (self.condition & bideTurns) != 0;  // no PP on its later turns
+	if (!biding) {
+		if (self.pp[spent] == 0) {
+			return fail(std::format("battle: move {} chosen from slot {} while slot {} holds it without PP is not "
+			                        "measured", id, choice.slot, spent));
+		}
+		self.pp[spent] -= 1;
+	}
+	Context c{.state = state, .who = who, .choice = choice, .move = m, .data = data, .speedOrder = speedOrder,
+	          .turn = turn, .biding = biding};
+	return familyOf(m)->handler(c);
 }
 
 }  // namespace pt::sim::battle

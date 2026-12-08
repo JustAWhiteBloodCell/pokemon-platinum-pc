@@ -37,4 +37,10 @@ namespace pt::sim::battle {
 [[nodiscard]] Result<std::uint8_t> chooseTrainer(BattleState &state, const Data &data,
                                                  std::optional<std::size_t> *switchTo);
 
+// A double battle's enemy battler `battler`, drawing as the game does (battle.md, Double battles: the AI): the foe
+// pick, four values, then for each other standing battler four values and its slots' scores (scoreMoves, flag 7
+// added), and a tie-break among its best; then a tie-break among the foes with the highest best score. The ally is not
+// a target: with the moves played, its score never reaches the foes'.
+[[nodiscard]] Result<Choice> chooseEnemy(BattleState &state, std::uint8_t battler, const Data &data);
+
 }  // namespace pt::sim::battle

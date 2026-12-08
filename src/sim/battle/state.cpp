@@ -1,6 +1,7 @@
 #include "sim/battle/state.h"
 
 #include <algorithm>
+#include <format>
 
 namespace pt::sim::battle {
 namespace {
@@ -19,7 +20,7 @@ constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'S'};
 
 namespace {
 
-constexpr std::uint32_t kVersion = 16;
+constexpr std::uint32_t kVersion = 17;
 
 }  // namespace
 
@@ -60,7 +61,8 @@ std::uint32_t checksum(std::span<const std::uint8_t> bytes) {
 
 namespace {
 
-constexpr std::size_t kSize = 4 + 4 + 1 + 2 * battlerBytes + 4 + 4 + 1 + 4 + 1 + 1 + 1 + 1 + 5 * (battlerBytes + 1) + 1 + 2 + 1 + 1 + 2 * 2 + 2 + 2 + 4;
+constexpr std::size_t kSize = 4 + 4 + 1 + 1 + 4 * battlerBytes + 4 + 4 + 1 + 4 + 1 + 1 + 1 + 4 + 1 + 1 +
+                              5 * (battlerBytes + 1) + 1 + 2 + 1 + 1 + 1 + 4 + 4 * 2 + 4 + 2 + 4 * 2 + 4;
 
 }  // namespace
 
@@ -115,7 +117,7 @@ Result<Battler> loadBattler(std::span<const std::uint8_t> bytes, std::size_t &at
 	}
 	for (std::uint8_t &st : b.stages) {
 		st = static_cast<std::uint8_t>(get(bytes, at, 1));
-		if (st > 12) {
+		if (st > maxStage) {
 			return fail("a battler has a stage above 12");
 		}
 	}
@@ -144,6 +146,7 @@ std::vector<std::uint8_t> save(const BattleState &s) {
 	out.reserve(kSize);
 	put(out, kVersion, 4);
 	put(out, static_cast<std::uint8_t>(s.kind), 1);
+	put(out, s.count, 1);
 	for (const Battler &b : s.battlers) {
 		saveBattler(out, b);
 	}
@@ -152,8 +155,10 @@ std::vector<std::uint8_t> save(const BattleState &s) {
 	put(out, s.criticals ? 1 : 0, 1);
 	put(out, s.turns, 4);
 	put(out, s.over ? 1 : 0, 1);
-	put(out, s.escapes, 1);
 	put(out, s.ran ? 1 : 0, 1);
+	put(out, s.caught ? 1 : 0, 1);
+	put(out, s.playerId, 4);
+	put(out, s.escapes, 1);
 	put(out, s.reserves, 1);
 	for (std::size_t i = 0; i < s.reserve.size(); ++i) {
 		saveBattler(out, s.reserve[i]);
@@ -162,15 +167,23 @@ std::vector<std::uint8_t> save(const BattleState &s) {
 	put(out, s.enemyMember, 1);
 	put(out, s.lastMove, 2);
 	put(out, s.lastMoveUnknown ? 1 : 0, 1);
-	put(out, s.caught ? 1 : 0, 1);
+	put(out, s.playerReserves, 1);
+	put(out, s.replacing, 1);
+	for (std::uint8_t t : s.trapper) {
+		put(out, t, 1);
+	}
 	for (std::uint16_t v : s.stored) {
 		put(out, v, 2);
+	}
+	for (std::uint8_t b : s.struckBy) {
+		put(out, b, 1);
 	}
 	for (std::uint8_t v : s.chant) {
 		put(out, v, 1);
 	}
-	for (std::uint8_t v : s.locked) {
-		put(out, v, 1);
+	for (std::size_t b = 0; b < s.locked.size(); ++b) {
+		put(out, s.locked[b], 1);
+		put(out, s.lockedBy[b], 1);
 	}
 	put(out, checksum(out), 4);
 	return out;
@@ -194,6 +207,10 @@ Result<BattleState> load(std::span<const std::uint8_t> bytes) {
 		return fail("the battle state has an unknown kind");
 	}
 	s.kind = static_cast<Kind>(kind);
+	s.count = static_cast<std::uint8_t>(get(bytes, at, 1));
+	if (s.count != 2 && s.count != 4) {
+		return fail(std::format("the battle state has {} battlers", s.count));
+	}
 	for (Battler &b : s.battlers) {
 		auto read = loadBattler(bytes, at);
 		if (!read) {
@@ -206,8 +223,10 @@ Result<BattleState> load(std::span<const std::uint8_t> bytes) {
 	const auto criticals = get(bytes, at, 1);
 	s.turns = static_cast<std::uint32_t>(get(bytes, at, 4));
 	const auto over = get(bytes, at, 1);
-	s.escapes = static_cast<std::uint8_t>(get(bytes, at, 1));
 	const auto ran = get(bytes, at, 1);
+	const auto caught = get(bytes, at, 1);
+	s.playerId = static_cast<std::uint32_t>(get(bytes, at, 4));
+	s.escapes = static_cast<std::uint8_t>(get(bytes, at, 1));
 	s.reserves = static_cast<std::uint8_t>(get(bytes, at, 1));
 	for (std::size_t i = 0; i < s.reserve.size(); ++i) {
 		auto read = loadBattler(bytes, at);
@@ -220,36 +239,51 @@ Result<BattleState> load(std::span<const std::uint8_t> bytes) {
 	s.enemyMember = static_cast<std::uint8_t>(get(bytes, at, 1));
 	s.lastMove = static_cast<std::uint16_t>(get(bytes, at, 2));
 	const auto unknown = get(bytes, at, 1);
-	const auto caught = get(bytes, at, 1);
+	s.playerReserves = static_cast<std::uint8_t>(get(bytes, at, 1));
+	s.replacing = static_cast<std::uint8_t>(get(bytes, at, 1));
+	for (std::uint8_t &t : s.trapper) {
+		t = static_cast<std::uint8_t>(get(bytes, at, 1));
+		if (t > noBattler) {
+			return fail(std::format("the battle state names battler {} as a trapper", t));
+		}
+	}
 	for (std::uint16_t &v : s.stored) {
 		v = static_cast<std::uint16_t>(get(bytes, at, 2));
 	}
+	for (std::uint8_t &b : s.struckBy) {
+		b = static_cast<std::uint8_t>(get(bytes, at, 1));
+		if (b > noBattler) {
+			return fail(std::format("the battle state names battler {} as a Bide's last attacker", b));
+		}
+	}
 	for (std::uint8_t &v : s.chant) {
 		v = static_cast<std::uint8_t>(get(bytes, at, 1));
-		if (v > 5) {
+		if (v > chantTurns) {
 			return fail("the battle state has a Lucky Chant past 5 turns");
 		}
 	}
-	for (std::uint8_t &v : s.locked) {
-		v = static_cast<std::uint8_t>(get(bytes, at, 1));
-		if (v > 2) {
-			return fail("the battle state has a Lock-On past 2 turns");
+	for (std::size_t b = 0; b < s.locked.size(); ++b) {
+		s.locked[b] = static_cast<std::uint8_t>(get(bytes, at, 1));
+		s.lockedBy[b] = static_cast<std::uint8_t>(get(bytes, at, 1));
+		if (s.locked[b] > lockTurns || s.lockedBy[b] > noBattler) {
+			return fail(std::format("the battle state has a damaged Lock-On on battler {}", b));
 		}
 	}
-	if (unknown > 1 || caught > 1 || (caught == 1 && (over == 0 || ran == 1))) {
+	if (criticals > 1 || over > 1 || ran > 1 || caught > 1 || unknown > 1 || (ran == 1 && over == 0) ||
+	    (caught == 1 && (over == 0 || ran == 1))) {
 		return fail("the battle state has a damaged flag");
 	}
-	s.lastMoveUnknown = unknown == 1;
 	if (s.reserves > s.reserve.size()) {
 		return fail("the battle state has more reserves than a party holds");
 	}
-	if (criticals > 1 || over > 1 || ran > 1 || (ran == 1 && over == 0)) {
-		return fail("the battle state has a damaged flag");
+	if (s.replacing != 0 && s.replacing != 2 && s.replacing != noBattler) {
+		return fail(std::format("the battle state has battler {} waiting for a member", s.replacing));
 	}
 	s.criticals = criticals == 1;
 	s.over = over == 1;
 	s.ran = ran == 1;
 	s.caught = caught == 1;
+	s.lastMoveUnknown = unknown == 1;
 	return s;
 }
 

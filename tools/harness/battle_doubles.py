@@ -122,6 +122,9 @@ CASES.update({
 	**{f"twister{k}": Case((0x57000000 + 0x2E6F7B1 * k) & 0xFFFFFFFF, 6, TWIST) for k in range(6)},
 	**{f"fang{k}": Case((0x58000000 + 0x2E6F7B1 * k) & 0xFFFFFFFF, 7, FANG) for k in range(6)},
 })
+# Take Down (36, effect 48: a quarter of the damage back) for both player battlers.
+TAKE_DOWN = {**moves(0, 36, 36), **moves(2, 36, 36), **PLAIN_FOES, **LONG}
+CASES.update({f"takedown{k}": Case((0x5C800000 + 0x2E6F7B1 * k) & 0xFFFFFFFF, 6, TAKE_DOWN) for k in range(6)})
 # Quick Attack (98, priority +1) for both player battlers: the turn's order puts priority first, at speeds 9, 10, 9 and
 # 9 (battle.md, Double battles: sorting by speed). Flag 7 with Quick Attack in the AI is not measured (O90).
 QUICK_DOUBLES = {**moves(0, 98, 98), **moves(2, 98, 98), **PLAIN_FOES, **LONG}

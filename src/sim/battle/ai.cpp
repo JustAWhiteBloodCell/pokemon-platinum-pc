@@ -360,7 +360,7 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 			return fail(std::format("battle: the trainer AI with a move of effect {} is not measured", (*m)->effect));
 		}
 		if (e == effect::recoil) {
-			return fail("battle: the trainer AI with a effect::recoil move is not measured");
+			return fail("battle: the trainer AI with a recoil move is not measured");
 		}
 		if ((e == effect::luckyChant || e == effect::lockOn || e == effect::teleport) && (flags & ~0xA3u) != 0) {
 			return fail("battle: the trainer AI with Lucky Chant, Lock-On or Teleport under flags past 0, 1, 5 and 7 "
@@ -389,7 +389,7 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 			return fail("battle: trainer AI flag 2 with a speed-drop chance (effect 70) is not measured");
 		}
 		if ((*m)->effect == effect::drain && (flags >> 2 & 1) != 0 && typeScore((*m)->type, target.types, data.types, 40) <= 20) {
-			return fail("battle: trainer AI flag 2 with a resisted effect::drain move is not measured");
+			return fail("battle: trainer AI flag 2 with a resisted drain move is not measured");
 		}
 		constexpr std::array<std::uint8_t, 6> blocks{ability::insomnia, ability::vitalSpirit, ability::limber,
 		                                                ability::voltAbsorb, ability::motorDrive, ability::magicGuard};  // abilities flag 0 reads (battle.md, Sleep)
@@ -663,6 +663,79 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 		}
 	}
 	return score;
+}
+
+namespace {
+
+// ORed into the trainer's flags in a double battle (battle.md, Double battles: the AI).
+constexpr std::uint32_t doubleFlag = aiFlag::mask(aiFlag::strongest);
+// The values the AI draws before a target's scores and before each target's (battle.md, Double battles: the AI).
+constexpr std::size_t aiValues = 4;
+
+}  // namespace
+
+Result<Choice> chooseEnemy(BattleState &state, std::uint8_t battler, const Data &data) {
+	if (state.count != 4 || battler % 2 == 0 || !standing(state, battler)) {
+		return fail(std::format("battle: battler {} is not a standing enemy", battler));
+	}
+	state.rng.next();  // the foe pick; the choice does not read it
+	for (std::size_t i = 0; i < aiValues; ++i) {
+		state.rng.next();
+	}
+	const Battler &self = state.battlers[battler];
+	std::array<int, 4> best{score::empty, score::empty, score::empty, score::empty};
+	std::array<std::uint8_t, 4> bestSlot{};
+	for (std::uint8_t i = 0; i < 4; ++i) {
+		if (i == battler || !standing(state, i)) {
+			continue;
+		}
+		for (std::size_t k = 0; k < aiValues; ++k) {
+			state.rng.next();
+		}
+		if (i == (battler ^ 2u)) {
+			state.rng.next();  // the ally's tie-break; it is never the target (battle.md, Double battles: the AI)
+			continue;
+		}
+		const std::uint8_t ally = battler ^ 2u;
+		// The second battler of a one-trainer double reads no flags of the trainer's (battle.md, Double battles: the AI).
+		const std::uint32_t flags = (battler == 1 ? state.aiFlags : 0) | doubleFlag;
+		auto scored = scoreMoves(state.rng, self, state.battlers[i], flags, state.turns, data,
+		                         standing(state, ally) ? &state.battlers[ally] : nullptr, &state.battlers[i ^ 2u],
+		                         state.chant[battler % 2] != 0, state.locked[i] != 0);
+		if (!scored) {
+			return std::unexpected(scored.error());
+		}
+		const int top = *std::max_element(scored->begin(), scored->end());
+		std::array<std::uint8_t, 4> tied{};
+		std::uint8_t count = 0;
+		for (std::uint8_t s = 0; s < 4; ++s) {
+			if ((*scored)[s] == top && self.moves[s] != 0) {
+				tied[count++] = s;
+			}
+		}
+		if (count == 0) {
+			return fail("battle: the trainer's battler has no move");
+		}
+		if (top < 0) {
+			// The game keeps each target's best as an unsigned byte (battle.md, Double battles: the AI).
+			return fail("battle: the trainer AI with a best score below 0 is not measured");
+		}
+		bestSlot[i] = tied[static_cast<std::size_t>(state.rng.next() % count)];
+		best[i] = top;
+	}
+	const int top = *std::max_element(best.begin(), best.end());
+	std::array<std::uint8_t, 4> tied{};
+	std::uint8_t count = 0;
+	for (std::uint8_t i = 0; i < 4; ++i) {
+		if (best[i] == top && top >= 0) {
+			tied[count++] = i;
+		}
+	}
+	if (count == 0) {
+		return fail("battle: the trainer's battler has no foe standing");
+	}
+	const std::uint8_t target = tied[static_cast<std::size_t>(state.rng.next() % count)];
+	return Choice{.slot = bestSlot[target], .target = target};
 }
 
 }  // namespace pt::sim::battle

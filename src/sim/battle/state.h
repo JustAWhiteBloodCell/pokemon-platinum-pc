@@ -32,7 +32,7 @@ struct Battler {
 	std::uint32_t ivs = 0;          // battler +0x14: HP, attack, defence, speed, special attack, special defence, 5 bits each
 	std::uint16_t item = 0;         // held; a turn with one is refused
 	std::uint8_t ability = 0;       // battler +0x27
-	std::uint32_t status = 0;       // battler +0x6C: paralysed or the sleep counter; other conditions are refused
+	std::uint32_t status = 0;       // battler +0x6C: the status bits (constants.h); others are refused
 	std::uint32_t condition = 0;    // battler +0x70: the confusion counter and `curled`; other bits are refused. Not kept after
 	                                // the battle or a switch
 	std::uint32_t experience = 0;   // the party entry's total (battle.md, Experience); 0 for a foe
@@ -46,15 +46,25 @@ struct Battler {
 
 enum class Kind : std::uint8_t { Wild = 0, Trainer = 1 };
 
+inline constexpr std::uint8_t noBattler = 4;  // in a field that names a battler: none
+
+// A battle of 2 or 4 battlers (docs/design/battle-engine.md, One engine). Even battlers are the player's, odd ones the
+// foe's; the battler opposite b is b ^ 1. A single battle uses battlers 0 and 1 only.
 struct BattleState {
 	Kind kind = Kind::Wild;
-	std::array<Battler, 2> battlers{};  // 0 the player's, 1 the enemy's
-	Lcg rng{};                          // the battle's own generator
+	std::uint8_t count = 2;             // 2 or 4
+	std::array<Battler, 4> battlers{};  // 0 and 2 the player's, 1 and 3 the foe's
+	Lcg rng{};                          // the battle's own generator (battle.md, The battle's generator)
 	std::uint32_t aiFlags = 0;          // the trainer's (trainers.md); 0 for a wild battle
 	// Whether a damaging move draws for a critical hit: bit 0 of the game's battle word +0x240C, clear. Set in the
 	// first trainer battle, clear in the wild one; what sets it at a battle's start is not known (open-items.md, O38).
 	bool criticals = true;
 	std::uint32_t turns = 0;
+	bool over = false;  // one side has no battler standing, or the player ran or caught the foe
+	bool ran = false;
+	bool caught = false;  // the player's ball caught the wild Pokémon; `over` is set too
+	std::uint32_t playerId = 0;  // the player's trainer id: a member with another's gains the traded bonus
+	// A single battle.
 	std::uint8_t escapes = 0;  // tries to run that reached the draw (battle.md, Running)
 	// The enemy trainer's members that could come in, the one out not counted, in party order: the switch-out test
 	// reads them (battle.md, The trainer's switch-out test).
@@ -66,20 +76,35 @@ struct BattleState {
 	// player's switch, where what the game keeps is not measured.
 	std::uint16_t lastMove = 0;
 	bool lastMoveUnknown = false;
-	bool over = false;  // a battler fainted or the player ran; after a faint the game's draws are not known
-	bool ran = false;
-	bool caught = false;  // the player's ball caught the wild Pokémon; `over` is set too
-	std::array<std::uint16_t, 2> stored{};  // the damage each battler took while it bides (battle.md, Bide)
-	std::array<std::uint8_t, 2> chant{};     // Lucky Chant's turns left on each side (battle.md, Lucky Chant)
-	std::array<std::uint8_t, 2> locked{};    // Lock-On's turns left on each battler, by the other (battle.md, Lock-On)
+	// A double battle.
+	std::uint8_t playerReserves = 0;      // the player's members able to come in for a fainted battler
+	std::uint8_t replacing = noBattler;   // the fainted player battler waiting for a member (replace)
+	// By battler: who holds it with Wrap or Bind; the hold ends when that battler faints or leaves (battle.md, Wrap
+	// and Bind).
+	std::array<std::uint8_t, 4> trapper{noBattler, noBattler, noBattler, noBattler};
+	// By battler, while it bides: the damage taken, and the last battler that dealt it (battle.md, Bide).
+	std::array<std::uint16_t, 4> stored{};
+	std::array<std::uint8_t, 4> struckBy{noBattler, noBattler, noBattler, noBattler};
+	std::array<std::uint8_t, 2> chant{};  // Lucky Chant's turns left by side (battle.md, Lucky Chant)
+	// By battler: Lock-On's turns left on it, and the battler whose lock it is (battle.md, Lock-On).
+	std::array<std::uint8_t, 4> locked{};
+	std::array<std::uint8_t, 4> lockedBy{noBattler, noBattler, noBattler, noBattler};
 	bool operator==(const BattleState &) const = default;
 };
 
+// A battler's choice: its move slot and the battler it aims at. A move that takes no target ignores it.
+struct Choice {
+	std::uint8_t slot = 0;
+	std::uint8_t target = 1;
+	bool operator==(const Choice &) const = default;
+};
+
 // What the player chose, and optionally what the enemy must do this turn (force_enemy, as the harness's): the AI
-// still chooses, drawing as it would, and the forced slot replaces its choice.
+// still chooses, drawing as it would, and the forced slot replaces its choice. A run, a switch, a ball or an item is
+// a single battle's only.
 struct TurnInput {
-	std::uint8_t playerSlot = 0;
-	std::optional<std::uint8_t> enemySlot{};
+	std::array<Choice, 2> player{};  // battlers 0 and 2; a fainted battler's is ignored
+	std::optional<std::uint8_t> enemySlot{};  // battler 1's, in a single battle
 	bool run = false;  // in place of a move
 	std::optional<Battler> switchTo{};  // in place of a move: the party's Pokémon to send in (wild battles)
 	std::optional<std::uint16_t> ball{};  // in place of a move: the ball's item thrown (wild battles)
@@ -88,17 +113,18 @@ struct TurnInput {
 	std::optional<std::uint16_t> heal{};
 };
 
-// One move as it was played, in order.
+// One move as it was played, in order: one per target it reached.
 struct Action {
-	std::uint8_t battler = 0, slot = 0;
+	std::uint8_t battler = 0, slot = 0, target = 1;
 	std::uint16_t move = 0;
 	bool critical = false, hit = false;
 	std::uint16_t damage = 0;
 	bool paralysedTarget = false;  // the move's chance paralysed the target
 	bool confusedTarget = false;   // the move confused the target
 	std::uint16_t drained = 0;     // HP the user regained (battle.md, Drain)
-	bool statusTarget = false;     // the target fell asleep, was paralysed by a status move, burned or poisoned
+	bool statusTarget = false;     // the target fell asleep, was paralysed by a status move, burned, poisoned or frozen
 	bool lowered = false;          // the move's chance lowered one of the target's stages
+	bool inflicted = false;        // a status move put the target to sleep, paralysed or confused it
 	std::uint8_t strikes = 0;      // the strikes that landed, for a multi-hit move
 	std::uint16_t recoiled = 0;    // HP the user lost to recoil (battle.md, Recoil)
 	bool operator==(const Action &) const = default;
@@ -113,21 +139,26 @@ struct Gain {
 };
 
 struct Turn {
-	std::uint8_t enemyChoice = 0;  // the AI's slot, before any force
-	std::vector<Action> actions;  // the moves used, in order; a battler fully paralysed has none
-	std::array<bool, 2> fullyParalysed{};  // by side (battle.md, Paralysis)
-	std::array<bool, 2> hurtItself{};      // by side, in its confusion (battle.md, Confusion)
-	std::array<bool, 2> slept{};           // by side: asleep as its move came (battle.md, Sleep)
-	std::array<bool, 2> frozen{};          // by side: frozen as its move came (battle.md, Freeze)
-	std::array<bool, 2> flinched{};        // by side: a flinch chance passed against it this turn (battle.md, Flinching)
-	std::array<std::uint16_t, 2> residual{};  // by side: HP lost to poison or a burn at the turn's end
-	std::array<std::uint16_t, 2> squeezed{};  // by side: HP lost to a trap at the turn's end
-	std::optional<Gain> gain{};  // set by sim::wild when the player's side wins: the fighter's
+	std::uint8_t enemyChoice = 0;  // a single battle's AI slot, before any force
+	std::array<Choice, 2> enemy{};  // a double battle's battlers 1 and 3, as the AI chose
+	std::vector<Action> actions;  // the moves used, in order; a battler that did not move has none
+	std::array<bool, 4> fullyParalysed{};  // by battler (battle.md, Paralysis)
+	std::array<bool, 4> hurtItself{};      // by battler, in its confusion (battle.md, Confusion)
+	std::array<bool, 4> slept{};           // by battler: asleep as its move came (battle.md, Sleep)
+	std::array<bool, 4> frozen{};          // by battler: frozen as its move came (battle.md, Freeze)
+	std::array<bool, 4> flinched{};        // by battler: a flinch chance passed against it (battle.md, Flinching)
+	std::array<std::uint16_t, 4> residual{};  // by battler: HP lost to poison or a burn at the turn's end
+	std::array<std::uint16_t, 4> squeezed{};  // by battler: HP lost to a trap at the turn's end
+	std::optional<Gain> gain{};  // set by sim::wild when the player's side wins a single battle: the fighter's
+	// Experience given: in a double battle by the engine as each foe falls, to each standing player battler; in a
+	// single battle by sim::wild, to each party member that took part.
 	struct MemberGain {
-		std::uint8_t member = 0;  // of the party
+		std::uint8_t battler = 0;  // 0 or 2, in a double battle
 		Gain gain;
+		std::uint8_t member = 0;  // of the party, in a single battle
 	};
 	std::vector<MemberGain> gains{};
+	using Gained = MemberGain;  // the apps' name (docs/design/battle-engine.md, One engine)
 	std::uint32_t moneyLost = 0;  // set by sim::wild when the player loses (battle.md, Losing)
 	std::optional<std::uint8_t> enemySwitched{};  // the trainer's member it switched to, by party place
 	std::uint32_t prize = 0;      // set by sim::wild when the player beats a trainer (battle.md, Prize money)

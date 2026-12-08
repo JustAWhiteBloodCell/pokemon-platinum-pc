@@ -5,9 +5,9 @@
 #include "sim/battle/ai.h"
 #include "sim/battle/party.h"
 
-// A single battle, one Pokémon a side, turn by turn (docs/re/battle.md). Only what the harness has shown is played;
-// anything else (a move effect, a speed tie, a stage whose accuracy ratio is unmeasured, a trainer AI flag or a
-// situation nobody has run) is refused with an error that names it.
+// A battle turn by turn, of 2 battlers or 4 (docs/re/battle.md; docs/design/battle-engine.md, One engine). Only what
+// the harness has shown is played; anything else (a move effect, a stage whose accuracy ratio is unmeasured, a trainer
+// AI flag or a situation nobody has run) is refused with an error that names it.
 namespace pt::sim::battle {
 
 // After side `side`'s Pokémon fainted with the other standing: `newcomer` in, and its ability pass's two draws
@@ -18,14 +18,35 @@ namespace pt::sim::battle {
 // reserves. Returns its party place.
 [[nodiscard]] Result<std::uint8_t> sendInNext(BattleState &state, const Data &data);
 
-// One turn: the enemy's choice, the turn's opening draws, both moves in order, the closing draws. A run escapes or
+// One turn; a refused turn changes nothing. In a single battle: the enemy's choice, the turn's opening draws, both moves in order, the closing draws. A run escapes or
 // fails as battle.md, Running, says; a failed run gives the enemy its move, as a switch does (Switching). A ball
 // draws for its shakes (battle.md, Catching) and, when it does not catch, gives the enemy its move as a failed run
 // does. The enemy's status is taken as none, as the engine plays none. Refused: running from or throwing a ball in a
 // trainer battle, switching in a trainer battle, a ball at equal speeds. An item heals the fighter at once, within its
 // maximum, and the turn goes on as a failed ball's (battle.md, Healing items); refused at equal speeds and with a
 // speed stage.
+// In a double battle: both enemies' choices, the turn order by priority and speed with a draw for each exact tie, the
+// turn's opening draws, each battler's move, and the closing draws. With a player battler down and `playerReserves`
+// left, the turn stops after two more sorts with that battler `replacing`, and replace plays the rest. When a foe
+// faints, each standing player battler gets its share of the experience at once (gain, shared between them), so a
+// level-up changes the moves after it. Refused: a run, switch, ball or item, a held item, an aim at the ally, three
+// battlers down, a move with no effect on its target, a replacement waiting, both player battlers down with a member
+// left, and what gain refuses.
 [[nodiscard]] Result<Turn> step(BattleState &state, const TurnInput &input, const Data &data);
+
+// Whether `battler` may make `choice` as the turn begins: a usable slot whose move is played, aimed at a standing foe
+// when the move takes one. step itself takes a fainted foe and retargets, as the game does mid-turn.
+[[nodiscard]] Result<void> aimed(const BattleState &state, std::uint8_t battler, const Choice &choice, const Data &data);
+
+// In a double battle, the fainted player battler that step left waiting (`replacing`) replaced by a party member
+// (battle.md, Double battles: a replacement): the member takes its place, then the turn's closing pass and a sort.
+// Refused: no battler waiting or another one, a member with no HP.
+[[nodiscard]] Result<void> replace(BattleState &state, std::uint8_t battler, const Battler &member);
+
+// The order the battle sorts battlers by speed (battle.md, Double battles: sorting by speed): from 0, 1, ..., every
+// pair i < j in turn; the later goes first when it stands and the earlier has fainted, or else when it is faster, and
+// an exact tie between two standing or two fainted battlers draws, the later first on an odd draw.
+[[nodiscard]] std::array<std::uint8_t, 4> sortBySpeed(BattleState &state);
 
 // A battle's start (battle.md, "The battle's start"): the generator from `seed`, then the four draws as the battle
 // opens and one ability pass's two, with a draw before and after the pass when the speeds are equal, so the first

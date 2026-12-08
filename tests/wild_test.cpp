@@ -783,7 +783,7 @@ void doubles() {
 	three.party[0].attack = 2;
 	three.party[0].hp = 1;
 	three.battleSeed = 0x13579BDF;
-	PT_CHECK(wild::beginTrainer(three, w, {.enemy1 = 4}) && three.doubles && three.doubles->reserves == 1);
+	PT_CHECK(wild::beginTrainer(three, w, {.enemy1 = 4}) && three.doubles && three.doubles->playerReserves == 1);
 	auto aim = [&] {  // at a standing foe
 		const std::uint8_t foe = three.doubles->battlers[1].hp > 0 ? 1 : 3;
 		return std::array<battle::doubles::Choice, 2>{battle::doubles::Choice{0, foe}, battle::doubles::Choice{0, foe}};
@@ -797,7 +797,7 @@ void doubles() {
 	PT_CHECK(!wild::chooseDouble(three, w, {}) && three == waiting);
 	PT_CHECK(!wild::replaceDouble(three, w, 0) && !wild::replaceDouble(three, w, 1) && !wild::replaceDouble(three, w, 9));
 	PT_CHECK(wild::replaceDouble(three, w, 2) && three.party[0].hp == 0 && three.doublesMembers[0] == 2);
-	PT_CHECK(three.doubles->battlers[0].hp == three.party[2].hp && three.doubles->reserves == 0);
+	PT_CHECK(three.doubles->battlers[0].hp == three.party[2].hp && three.doubles->playerReserves == 0);
 	PT_CHECK(!wild::replaceDouble(three, w, 2));
 	for (int i = 0; i < 30 && three.doubles; ++i)
 		PT_CHECK(wild::chooseDouble(three, w, aim()));

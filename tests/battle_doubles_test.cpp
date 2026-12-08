@@ -15,7 +15,7 @@
 
 #include "rom/rom.h"
 #include "rom_fixture.h"
-#include "sim/battle/doubles.h"
+#include "sim/battle_doubles.h"
 
 using namespace pt;
 using namespace pt::sim::battle;
@@ -100,7 +100,7 @@ Battler fighter(std::uint16_t speed, std::uint16_t move = 33) {
 }
 
 DoubleState four(std::uint16_t s0, std::uint16_t s1, std::uint16_t s2, std::uint16_t s3, std::uint32_t seed) {
-	DoubleState s;
+	DoubleState s{.kind = Kind::Trainer, .count = 4};
 	s.battlers = {fighter(s0), fighter(s1), fighter(s2), fighter(s3)};
 	s.rng.state = seed;
 	s.aiFlags = 1;
@@ -264,11 +264,11 @@ void statMoves() {
 void replacements() {
 	const Data d = data();
 	DoubleState s = four(30, 20, 10, 5, 0x55);
-	s.reserves = 1;
+	s.playerReserves = 1;
 	s.battlers[0].hp = 1;
 	s.battlers[1].moves[0] = s.battlers[3].moves[0] = 33;
 	DoubleState none = s;
-	none.reserves = 0;
+	none.playerReserves = 0;
 	bool fell = false;
 	for (std::uint32_t seed = 0; seed < 64 && !fell; ++seed) {
 		DoubleState t = s;
@@ -287,12 +287,12 @@ void replacements() {
 		fresh.hp = 0;
 		PT_CHECK(!doubles::replace(t, 0, fresh));
 		fresh.hp = 77;
-		PT_CHECK(doubles::replace(t, 0, fresh) && t.battlers[0].hp == 77 && t.reserves == 0 && t.replacing == 4);
+		PT_CHECK(doubles::replace(t, 0, fresh) && t.battlers[0].hp == 77 && t.playerReserves == 0 && t.replacing == 4);
 		PT_CHECK(!doubles::replace(t, 0, fresh) && step(t, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
 	}
 	PT_CHECK(fell);
 	DoubleState both = four(30, 20, 10, 5, 0x55);  // both player battlers down with a member left: refused
-	both.reserves = 1;
+	both.playerReserves = 1;
 	both.battlers[0].hp = both.battlers[2].hp = 1;
 	both.battlers[0].speed = both.battlers[2].speed = 1;
 	both.battlers[1].attack = both.battlers[3].attack = 200;
@@ -320,7 +320,7 @@ void heldUntilReplaced() {
 	DoubleState s = four(9, 10, 9, 9, 0x1234);
 	s.battlers[0].hp = 0;
 	s.replacing = 0;
-	s.reserves = 1;
+	s.playerReserves = 1;
 	s.battlers[1].condition = 3u << 13;
 	s.trapper[1] = 0;
 	s.battlers[3].condition = 2u << 13;
@@ -336,7 +336,7 @@ void saveAndLoad() {
 	s.criticals = false;
 	s.playerId = 0x12345678;
 	s.battlers[2].stages[Defence] = 4;
-	s.reserves = 2;
+	s.playerReserves = 2;
 	s.replacing = 2;
 	s.trapper = {4, 0, 4, 2};
 	s.chant = {0, 5};
@@ -455,10 +455,10 @@ void gamesTurns() {
 		if (r.name.starts_with("natural"))
 			continue;  // their moves have effects the engine does not play
 		std::uint8_t reserves = r.name.starts_with("replace") ? 1 : 0;  // battle_doubles.py's third member
-		DoubleState carried;  // what the record does not hold: the holds, Bide's stores, Lucky Chant and Lock-On, from the engine's last turn
+		DoubleState carried{.kind = Kind::Trainer, .count = 4};  // what the record does not hold: the holds, Bide's stores, Lucky Chant and Lock-On, from the engine's last turn
 		for (std::size_t k = 0; k < r.turns.size(); ++k) {
 			const auto &want = r.turns[k];
-			DoubleState s;
+			DoubleState s{.kind = Kind::Trainer, .count = 4};
 			s.trapper = carried.trapper;
 			s.stored = carried.stored;
 			s.struckBy = carried.struckBy;
@@ -469,7 +469,7 @@ void gamesTurns() {
 			s.rng.state = want.rng;
 			s.aiFlags = d->trainers[368].aiFlags;
 			s.playerId = r.start[0].trainerId;
-			s.reserves = reserves;
+			s.playerReserves = reserves;
 			std::uint8_t down = 0;
 			for (std::uint8_t b = 0; b < 4; ++b)
 				down += s.battlers[b].hp == 0;
@@ -565,7 +565,7 @@ void gamesTurns() {
 	std::printf("battle_doubles_test: %zu of %zu recorded turns the same, %zu refused; %zu levels gained, "
 	            "%zu enemy choices, %zu "
 	            "retargets, %zu spread hits, %zu misses, %zu critical hits, %zu faints, %zu turns with a battler down, "
-	            "%zu replacements, %zu paralysed, %zu fully paralysed, %zu confused, %zu hurt in confusion, %zu drains, %zu flinch chances passed, %zu burned or poisoned, %zu losses to poison or a burn, %zu to a effect::trap, %zu stat drops by chance, %zu Bide releases, %zu put to sleep, paralysed or confused by a status move, %zu strikes of multi-hit moves, %zu turns asleep, %zu turns frozen\n",
+	            "%zu replacements, %zu paralysed, %zu fully paralysed, %zu confused, %zu hurt in confusion, %zu drains, %zu flinch chances passed, %zu burned or poisoned, %zu losses to poison or a burn, %zu to a hold, %zu stat drops by chance, %zu Bide releases, %zu put to sleep, paralysed or confused by a status move, %zu strikes of multi-hit moves, %zu turns asleep, %zu turns frozen\n",
 	            same, played, refused, levels, choices, retargets, spread, misses, criticals, faints, threes,
 	            replacements, paralyses, fullyParalysed, confused, hurt, drains, flinches, statuses, residuals, squeezes, drops, bides, inflicted, strikes, slept, frozen);
 	PT_CHECK(played > 0 && same == played);
@@ -606,7 +606,7 @@ void trainersSurvey() {
 					why.insert("a held item");
 			}
 			if (why.empty()) {  // the AI's first choices, against two plain stand-ins
-				DoubleState st;
+				DoubleState st{.kind = Kind::Trainer, .count = 4};
 				st.battlers = {fighter(9), (*party)[0], fighter(9), (*party)[1]};
 				st.aiFlags = d->trainers[t].aiFlags;
 				for (std::uint8_t e : {std::uint8_t{1}, std::uint8_t{3}}) {

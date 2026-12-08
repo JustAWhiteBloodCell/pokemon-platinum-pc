@@ -324,9 +324,9 @@ Result<void> beginDouble(State &state, const World &world, std::uint16_t number,
 		return fail(std::format("wild: trainer {} has {} Pokémon: a double battle's replacements are not played", number,
 		                        party->size()));
 	}
-	battle::doubles::DoubleState d;
+	battle::BattleState d{.kind = battle::Kind::Trainer, .count = 4};
 	for (std::size_t i = 0; i < state.party.size(); ++i) {
-		d.reserves += state.party[i].hp > 0 && i != members[0] && i != members[1];
+		d.playerReserves += state.party[i].hp > 0 && i != members[0] && i != members[1];
 	}
 	for (std::size_t k = 0; k < 2; ++k) {
 		auto mine = fighterOf(state.party[members[k]], world);
@@ -592,7 +592,12 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 		out.status = b.battlers[0].status;
 	}
 	auto turn = battle::step(
-		b, battle::TurnInput{choice.slot, choice.enemySlot, choice.kind == Choice::Kind::Run, newcomer, thrown, heal},
+		b, battle::TurnInput{.player = {battle::Choice{.slot = choice.slot}},
+		                  .enemySlot = choice.enemySlot,
+		                  .run = choice.kind == Choice::Kind::Run,
+		                  .switchTo = newcomer,
+		                  .ball = thrown,
+		                  .heal = heal},
 		world.battle);
 	if (!turn) {
 		return std::unexpected(turn.error());
@@ -661,7 +666,7 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 			if (m == next.fighting) {
 				turn->gain = *gained;
 			}
-			turn->gains.push_back({static_cast<std::uint8_t>(m), std::move(*gained)});
+			turn->gains.push_back({.gain = std::move(*gained), .member = static_cast<std::uint8_t>(m)});
 		}
 		if (next.trainer != 0 && b.reserves > 0) {
 			// The fighter as its gains left it, the battle's stages kept (battle.md, Fainting).
@@ -727,7 +732,7 @@ void giveBack(battle::Battler &entry, const battle::Battler &out) {
 }  // namespace
 
 Result<void> replaceDouble(State &state, const World &world, std::uint8_t member) {
-	if (!state.doubles || state.doubles->replacing == 4) {
+	if (!state.doubles || state.doubles->replacing == battle::noBattler) {
 		return fail("wild: no battler waits for a member to come in");
 	}
 	if (member >= state.party.size() || state.party[member].hp == 0 || member == state.doublesMembers[0] ||
@@ -755,7 +760,7 @@ Result<battle::doubles::Turn> chooseDouble(State &state, const World &world,
 	if (!state.doubles) {
 		return fail("wild: no double battle is on");
 	}
-	if (state.doubles->replacing != 4) {
+	if (state.doubles->replacing != battle::noBattler) {
 		return fail("wild: a member must come in before the next turn");
 	}
 	for (std::size_t k = 0; k < 2; ++k) {
