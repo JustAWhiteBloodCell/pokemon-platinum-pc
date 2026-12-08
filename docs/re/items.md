@@ -82,7 +82,7 @@ Parlyz Heal 0x10, Full Heal and Full Restore 0x3F); byte 1's 0x01 revives (Reviv
 Revive's 255); byte 5's 0x01 and 0x02 restore one move's or every move's PP, by byte 14 (10, or 127 for all); bytes
 15-17 change friendship (Energy Powder −5, −5, −10). `sim::wild::healing` plays only items whose bytes are those of
 HP alone, with byte 0 0 or 0x3F (no status is played). Byte 0's cures and byte 1's revive are `confirmed` by
-`tools/harness/menu_medicine.py` ([field-menus.md](../design/field-menus.md), Using medicine): each item named there
+`tools/harness/menu_medicine.py` ([field-menus.md](../design/field-menus.md), Medicine): each item named there
 cured its status, the Antidote nothing else, and the Revive gave 11 of 23 HP; the PP and friendship bytes stay a
 `guess`.
 

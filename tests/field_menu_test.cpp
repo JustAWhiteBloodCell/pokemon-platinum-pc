@@ -960,6 +960,46 @@ void trashInPlay(const rom::Image &image) {
 	PT_CHECK(step(Action::Confirm) && !menus->trash() && menus->pockets());
 }
 
+// USE on a repel and the Escape Rope in play (field-menus.md, Repel and Escape Rope), on Route 201 (not a cave): the
+// Repel plays the pick's sound and kRepelSound, works at once and leaves the bag when its message closes, without a sound; a second is
+// refused while it works, with the pick's sound alone, and stays; the Escape Rope is refused, stays and its message closes without a sound.
+void repelInPlay(const rom::Image &image) {
+	const fs::Tree tree(image);
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 342;
+	options.at = std::array<std::int32_t, 2>{115, 854};
+	constexpr std::uint16_t kRepel = 79, kRepels = 3, kRopes = 2;
+	options.bag[static_cast<std::size_t>(formats::Pocket::items)] = {{kRepel, kRepels}, {apps::Game::kEscapeRope, kRopes}};
+	auto game = apps::Game::create(image, options);
+	auto menus = apps::FieldMenus::create(tree);
+	PT_CHECK(game && menus);
+	if (!game || !menus) {
+		return;
+	}
+	using input::Action;
+	std::vector<std::string> errors;
+	const auto step = [&](Action a) { return apps::stepMenusInPlay(*menus, **game, press(a), {}, errors); };
+	const auto count = [&](std::uint16_t item) {
+		return sim::bag::count((*game)->wild().bag, (*game)->itemPockets(), item).value_or(0);
+	};
+	PT_CHECK(step(Action::Menu) && step(Action::Confirm) && menus->pockets() && step(Action::Confirm) &&
+			 menus->itemMenu() && menus->itemMenu()->choices[0] == apps::ItemChoice::Use);
+	const std::vector<std::uint16_t> pick{apps::kPocketChoiceSound};
+	PT_CHECK(step(Action::Confirm) &&
+			 menus->sounds() == (std::vector<std::uint16_t>{apps::kPocketChoiceSound, apps::FieldMenus::kRepelSound}));
+	PT_CHECK((*game)->repelWorks() && (*game)->wild().repel == 100 && count(kRepel) == kRepels && menus->pockets());
+	PT_CHECK(step(Action::Confirm) && menus->sounds().empty() && count(kRepel) == kRepels - 1 && menus->pockets());
+	PT_CHECK(step(Action::Confirm) && step(Action::Confirm) && menus->sounds() == pick && menus->pockets());
+	PT_CHECK(step(Action::Confirm) && menus->sounds().empty() && count(kRepel) == kRepels - 1);
+	PT_CHECK(step(Action::Down) && step(Action::Confirm) && menus->itemMenu() && step(Action::Confirm));
+	PT_CHECK(menus->pockets() && count(apps::Game::kEscapeRope) == kRopes && !(*game)->state().partyUse);
+	PT_CHECK(step(Action::Confirm) && menus->sounds().empty() && menus->pockets() && !menus->itemMenu() && errors.empty());
+	const auto refusal = apps::Game::ropeRefusal(sim::UseCheck::NotHere);
+	PT_CHECK(refusal && refusal->bank == 213 && refusal->index == 36);
+	PT_CHECK(!apps::Game::ropeRefusal(sim::UseCheck::Allowed));
+}
+
 void namingInPlay(const rom::Image &image) {
 	const fs::Tree tree(image);
 	apps::PlayOptions options;
@@ -1207,6 +1247,7 @@ void playersRom() {
 	medicineTiming(fs::Tree(*image));
 	giveInPlay(*image);
 	trashInPlay(*image);
+	repelInPlay(*image);
 }
 
 }  // namespace

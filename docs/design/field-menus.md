@@ -174,7 +174,7 @@ in the bag (the game says entry 83 and undoes both: refused here), giving Mail (
 the bag stays), the Griseous Orb's form change. A held item the battles do not play refuses their turns
 ([battle.md](../re/battle.md), Held items).
 
-### Using medicine
+### Medicine
 
 USE in the field bag's item menu on an item of party use 1 (`sim::medicine::played`: HP, cures and revives) opens
 the party screen in its medicine mode over the bag (`apps::Medicine`, `src/apps/party_medicine.*`), with bank 453's
@@ -203,6 +203,45 @@ pixels differ in each case but the Potion at 5 HP, still printing there; the ico
 to look came from the explainer (field use 1, the record's bytes). Not run: Max Revive, a revive or Full Restore on
 a fainted member past Revive, an egg, confusion's cure (not a field status), PP and friendship items (not played:
 the bag stays). The panel's status mark (O49) is not drawn, so a cure does not change the panel.
+
+### Repel
+
+USE on a Repel, Super Repel or Max Repel (items 79, 76 and 77) is made in the bag, as the game makes it for these
+items by their number (the explainer's reading). A pick plays 0x5DC. While a repel's steps are left, bank 7's entry
+62 ("Since a Repel's effects still linger…") shows and nothing is used. Otherwise the steps become the item's record
+byte 3 (100, 200, 250: `Game::useRepel`, `sim::wild::State::repel`), 0x600 plays and entry 61 ("<player> used the
+<item>.") shows; the item leaves the bag as the message closes (`takeUsedUp`). The bag stays open, and A or B closes
+either message without a sound. Each step that ends on a tile takes a step off (`sim::wild::repelStep`); the step that
+ends them meets nothing and starts script 2032, which plays 1500 and prints bank 213's entry 79 ("Repel's effect wore
+off..."). While steps are left, a wild Pokémon whose level is below the lead's (the first member with HP that is not
+an egg) is kept off after the step's draws (`sim::wild::arrive`).
+
+Evidence, `confirmed` by `tools/harness/bag_use.py` from `grass-jit.dst` at MID, a frame counting the A on USE as 1:
+the step byte (RAM 0x02286223, the byte that went from 0 to 100, which the explainer places at save block 0x19
++ 0x14F) is 100 and 0x600 plays on frame 9, the message's letters from 10; on the closing A the count drops on frame 3,
+with no sound; a Super Repel then shows entry 62, nothing taken, no sound but the pick's, nor on its closing A; with
+the byte 2 a step left makes it 1, and with 1 makes it 0 on the step's frame 25 (the walk's last), playing 1500 then,
+and the field shows entry 79. The entries match the game's upper screen by eye (`pt_menu --board 0,0 --message
+BANK,ENTRY`). `likely`, from the explainer's reading, not run: the level rule and the fainted lead, no encounter on the
+step that ends it, and a repel's count replacing rather than adding. The engine shows the messages whole at once
+(the game prints them from frame 10), sets the steps on the pick's frame and plays 1500 from the script. A battery
+save's repel byte is not read (a loaded game starts with none).
+
+### Escape Rope
+
+USE on the Escape Rope (item 78) makes Dig's check (`sim::PartyUse::EscapeRope`; field-movement.md, From the party
+menu): in a zone whose header has map type 3 and bit 14 it closes the bag and the field menu, takes one Escape Rope
+(`Game::useRope`) and warps to Dig's escape tile on frame 289, the pad read again from frame 289 + 140
+(`sim::kRopeFrames`, `kRopeArrivalFrames`), with none of Dig's cut-in. Elsewhere bank 213's entry 36 (the
+professor's words, as the Bicycle's) shows in the bag; with someone along (flag 0x961) bank 7's entry 111. A or B
+closes it without a sound.
+
+Evidence, `confirmed` by `tools/harness/bag_use.py` (as Repel's): on Route 201 entry 36 from frame 8, nothing taken,
+no sound but the pick's, nor on the closing A; with the RAM zone header's map type 3 and bit 14 the count drops on
+frame 33, 0x603 plays on 107, the location becomes the escape location (411, 105, 876) on 289, and with left held from
+10 frames after, the facing first changes on frame 430. Not run: someone along (with flag 0x961 set the field menu did
+not open, so entry 111 is the explainer's reading, `likely`). The engine takes the Escape Rope on the A's frame (the
+game after its bag closes, on 33); the spin, the white fade and 0x603 are not drawn or played, as for Dig.
 
 ### Naming a member
 

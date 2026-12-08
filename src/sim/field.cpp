@@ -435,7 +435,7 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 	}
 	const auto use = get(bytes, at, 1), elapsed = get(bytes, at, 2);
 	std::optional<Location> to;
-	if (!location(to) || use > static_cast<std::uint8_t>(PartyUse::SweetScent) || (!to && (use | elapsed) != 0)) {
+	if (!location(to) || use > static_cast<std::uint8_t>(PartyUse::EscapeRope) || (!to && (use | elapsed) != 0)) {
 		return fail("the field state has a damaged party menu use");
 	}
 	if (to) {
@@ -1563,6 +1563,7 @@ Result<UseCheck> FieldWorld::check(const FieldState &state, const script::Script
 			   : retire || park        ? UseCheck::NotHere
 									   : UseCheck::Allowed;
 	case PartyUse::Dig:
+	case PartyUse::EscapeRope:
 		return type != kCave || (*flags & kDigBit) == 0 ? UseCheck::NotHere
 			   : companion                            ? UseCheck::Companion
 													  : UseCheck::Allowed;
@@ -1607,8 +1608,9 @@ Result<void> FieldWorld::use(FieldState &state, script::ScriptState &scripts, co
 		state.partyUse = Using{use, 0, *to};
 		return {};
 	case PartyUse::Dig:
+	case PartyUse::EscapeRope:
 		if (!state.escape) {
-			return fail("Dig: no escape location yet");
+			return fail("Dig or the Escape Rope: no escape location yet");
 		}
 		state.partyUse = Using{use, 0, *state.escape};
 		return {};
@@ -2033,6 +2035,24 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &given,
 	return next;
 }
 
+namespace {
+
+// A warping use's frames: of its warp, counting the A as 1, and from the warp to the first the pad is read on.
+std::pair<std::uint16_t, std::uint16_t> warpFrames(PartyUse use) {
+	switch (use) {
+	case PartyUse::Dig: return {kDigFrames, kPartyArrivalFrames};
+	case PartyUse::Fly: return {flyFrames, kFlyArrivalFrames};
+	case PartyUse::EscapeRope: return {kRopeFrames, kRopeArrivalFrames};
+	case PartyUse::Teleport:
+	case PartyUse::Defog:
+	case PartyUse::Flash:
+	case PartyUse::SweetScent: break;
+	}
+	return {teleportFrames, kPartyArrivalFrames};
+}
+
+}  // namespace
+
 Result<FieldState> Field::playUse(const FieldState &state, const script::ScriptState &scripts) {
 	FieldState next = state;
 	++next.frames;
@@ -2046,8 +2066,7 @@ Result<FieldState> Field::playUse(const FieldState &state, const script::ScriptS
 		}
 		return next;
 	}
-	const std::uint16_t warpFrame = u.use == PartyUse::Dig ? kDigFrames : u.use == PartyUse::Fly ? flyFrames : teleportFrames;
-	const std::uint16_t arrival = u.use == PartyUse::Fly ? kFlyArrivalFrames : kPartyArrivalFrames;
+	const auto [warpFrame, arrival] = warpFrames(u.use);
 	if (u.elapsed + 1 == warpFrame + arrival) {
 		next.partyUse.reset();
 	}

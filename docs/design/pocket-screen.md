@@ -165,8 +165,8 @@ In play (`apps::FieldMenus`), the choices:
 - USE and WALK hand the item to play (`takeItemUse`; `stepMenusInPlay`). On the Bicycle play makes its check
   (`Game::checkBike`) and answers with `answerItemUse`: allowed closes the bag and the field menu, and play gets on or
   off (`Game::useBike`); refused shows the check's message (`Game::bikeRefusal`) in the bag's box until A or B.
-  Medicine opens the party screen ([field-menus.md](field-menus.md), Using medicine). Other items' uses are not
-  done: the bag stays open.
+  Medicine opens the party screen; repels and the Escape Rope are used as [field-menus.md](field-menus.md) says
+  (Medicine, Repel, Escape Rope). Other items' uses are not done: the bag stays open.
 - REGISTER and DESELECT set the item the Y button uses, or none (`takeRegister`, `Game::setRegistered`), and go back
   to the list.
 - CANCEL and B go back to the list.

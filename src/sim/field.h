@@ -101,8 +101,17 @@ struct Location {
 	bool operator==(const Location &) const = default;
 };
 
-// A field move the party menu uses (field-movement.md, From the party menu); our own numbering.
-enum class PartyUse : std::uint8_t { Fly = 0, Defog = 1, Flash = 2, Teleport = 3, Dig = 4, SweetScent = 5 };
+// A field move the party menu uses (field-movement.md, From the party menu), or the bag's Escape Rope, which checks
+// and warps as Dig without its cut-in (field-menus.md, Escape Rope); our own numbering.
+enum class PartyUse : std::uint8_t {
+	Fly = 0,
+	Defog = 1,
+	Flash = 2,
+	Teleport = 3,
+	Dig = 4,
+	SweetScent = 5,
+	EscapeRope = 6
+};
 // The party menu's check: `Allowed` closes the menu and uses the move; the others keep it open with a message.
 enum class UseCheck : std::uint8_t { Allowed = 0, NotHere = 1, NoBadge = 2, Companion = 3 };
 // The frame, counting the A that picks the move as 1 (for Fly, the town map's A), of Teleport's, Dig's and Fly's warp
@@ -110,6 +119,8 @@ enum class UseCheck : std::uint8_t { Allowed = 0, NotHere = 1, NoBadge = 2, Comp
 // player spins or lands meanwhile and ends facing down).
 inline constexpr std::uint16_t teleportFrames = 405, kDigFrames = 406, flyFrames = 346, sweetScentFrames = 320;
 inline constexpr std::uint16_t kPartyArrivalFrames = 297, kFlyArrivalFrames = 291;
+// The same for the Escape Rope, counting the A on USE as 1.
+inline constexpr std::uint16_t kRopeFrames = 289, kRopeArrivalFrames = 140;
 
 // A heal point's town as Fly sees it (field-movement.md, Fly): its outside tile, whether entering that zone opens it,
 // and its number, whose event flag `firstTownFlag` + number marks it open.
@@ -341,8 +352,8 @@ public:
 	Result<UseCheck> check(const FieldState &state, const script::ScriptState &scripts, const Party &party, PartyUse use);
 	// Uses a move from the party menu, on the frame of the A that picks it, for party member `slot`: Flash and Defog
 	// start their scripts with the slot in `kPartySlotVariable`; Teleport (to `to`, the heal point's outside tile),
-	// Dig (to `state.escape`), Fly (to `to`, one of `flyTowns`, on the frame of the town map's A) and Sweet Scent start
-	// `state.partyUse`. Refused: a use the check does not allow, a player not standing or a script running, Teleport
+	// Dig and the Escape Rope (to `state.escape`), Fly (to `to`, one of `flyTowns`, on the frame of the town map's A) and
+	// Sweet Scent start `state.partyUse`. Refused: a use the check does not allow, a player not standing or a script running, Teleport
 	// without `to`, Fly to a tile that is not an open town's, and Dig with no escape.
 	Result<void> use(FieldState &state, script::ScriptState &scripts, const script::Files &files, const Party &party,
 					 PartyUse use, std::uint8_t slot, std::optional<Location> to = {});

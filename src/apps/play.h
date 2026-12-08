@@ -274,6 +274,20 @@ public:
 	// USE on medicine for party member `member` (field-menus.md, Medicine): one item leaves the bag and its effect is
 	// made (sim::medicine::effect). An error where it would have no effect.
 	[[nodiscard]] rom::Result<void> useMedicine(std::uint8_t member, std::uint16_t item);
+	// The repels (Repel, Super Repel, Max Repel), which the bag uses itself, by their item numbers, and the Escape
+	// Rope (field-menus.md, Repel and Escape Rope).
+	static constexpr std::array<std::uint16_t, 3> kRepels{79, 76, 77};
+	static constexpr std::uint16_t kEscapeRope = 78;
+	// Whether a repel's steps are left (sim::wild::State::repel).
+	[[nodiscard]] bool repelWorks() const { return wild_.repel != 0; }
+	// USE on a repel: its steps are its record's byte 3 (100, 200 or 250). Refused while one works, and for an item
+	// that is not a repel. The item leaves the bag when its message closes (FieldMenus::takeUsedUp, throwAway).
+	[[nodiscard]] rom::Result<void> useRepel(std::uint16_t item);
+	// USE on the Escape Rope, after its check (checkUse with sim::PartyUse::EscapeRope) allowed it: one leaves the bag,
+	// and the field warps as Dig does.
+	[[nodiscard]] rom::Result<void> useRope();
+	// The message the Escape Rope's check gives for `check` (bank, entry); none when it is allowed.
+	[[nodiscard]] static std::optional<script::Message> ropeRefusal(sim::UseCheck check);
 	// The Bicycle's check here, and its use: on or off the bike (sim::FieldWorld::bikeCheck and useBike).
 	[[nodiscard]] rom::Result<sim::BikeCheck> checkBike() const;
 	[[nodiscard]] rom::Result<void> useBike();

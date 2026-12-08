@@ -196,8 +196,17 @@ public:
 	// USE or WALK chosen on an item since the last call: the caller checks the use and answers with answerItemUse.
 	[[nodiscard]] std::optional<std::uint16_t> takeItemUse() { return std::exchange(itemUse_, std::nullopt); }
 	// Allowed closes every menu, the caller then making the use; otherwise the bag stays open, showing `refusal`
-	// (bank, entry of pl_msg.narc, its buffer 0 the player's name) in its description box until Confirm or Cancel.
-	void answerItemUse(bool allowed, std::optional<std::pair<std::uint16_t, std::uint16_t>> refusal = {});
+	// (bank, entry of pl_msg.narc, its buffer 0 the player's name) in its description box until Confirm or Cancel,
+	// which play kPocketChoiceSound unless `quiet`.
+	void answerItemUse(bool allowed, std::optional<std::pair<std::uint16_t, std::uint16_t>> refusal = {},
+					   bool quiet = false);
+	// The bag's USE on a repel, as play answers it (field-menus.md, Repel): `used` plays kRepelSound and shows bank 7's
+	// entry 61 (the player used the item), and closing it uses one up (takeUsedUp); otherwise entry 62 (one still
+	// works). The bag stays open; closing either message plays no sound.
+	void answerRepel(bool used);
+	static constexpr std::uint16_t kRepelSound = 0x600;
+	// The item a closed message used up since the last call: the caller takes one out (Game::throwAway).
+	[[nodiscard]] std::optional<std::uint16_t> takeUsedUp() { return std::exchange(usedUp_, std::nullopt); }
 	// TRASH while it is open over the bag.
 	[[nodiscard]] const std::optional<Trash> &trash() const { return trash_; }
 	// The item and count TRASH threw away since the last call: the caller takes them out (Game::throwAway).
@@ -237,6 +246,8 @@ public:
 	void forget();
 
 private:
+	// Entry `at.second` of bank `at.first`, none where it does not read.
+	std::optional<formats::Message> messageOf(std::pair<std::uint16_t, std::uint16_t> at) const;
 	FieldMenus(const fs::Tree &tree, formats::Font font, MenuArt menu, MenuArt list, BoardArt board, MessageArt text,
 			   std::vector<std::uint16_t> yes, std::vector<std::uint16_t> no, std::vector<formats::Message> entries,
 			   std::vector<std::uint16_t> playerName, PartyArt partyArt, std::vector<formats::Message> species,
@@ -318,7 +329,15 @@ private:
 	std::optional<MedicineArt> medicineArt_;  // read when USE on medicine first opens
 	std::optional<std::pair<std::uint8_t, std::uint16_t>> medicineUsed_;
 	std::uint8_t letterFrames_ = 1;  // the player's text speed, as the last step saw it
-	std::optional<formats::Message> bagMessage_;  // a refusal shown in the bag, its buffer 0 the player's name
+	// A message shown in the bag until Confirm or Cancel: its buffer 0 the player's name, buffer 1 the item's.
+	struct BagMessage {
+		formats::Message message;
+		std::vector<std::uint16_t> item;
+		bool quiet = false;                 // closing plays no sound
+		std::optional<std::uint16_t> used;  // closing uses one of this item up
+	};
+	std::optional<BagMessage> bagMessage_;
+	std::optional<std::uint16_t> usedUp_;
 	std::shared_ptr<const render::Texture> pocketTexture_;
 	DexArt dexArt_;
 	DexEntryArt dexPage_;

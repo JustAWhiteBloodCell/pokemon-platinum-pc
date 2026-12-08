@@ -1505,6 +1505,7 @@ void partyUses() {
 	PT_CHECK(!r.world.use(r.state, r.scripts, files, {}, PartyUse::Fly, 0).has_value());
 	PT_CHECK(!r.world.use(r.state, r.scripts, files, {}, PartyUse::Teleport, 0).has_value());  // nowhere to go
 	PT_CHECK(!r.world.use(r.state, r.scripts, files, {}, PartyUse::Dig, 0).has_value());       // not a cave
+	PT_CHECK(!r.world.use(r.state, r.scripts, files, {}, PartyUse::EscapeRope, 0).has_value());
 
 	// A warp from outdoors (zone 0, grid 0) into zone 1 keeps the tile it was taken from; the way back out does not.
 	PT_CHECK(!r.state.escape);
@@ -1526,6 +1527,24 @@ void partyUses() {
 	for (int f = 1; f < sim::kPartyArrivalFrames; ++f)
 		r.step(left);
 	PT_CHECK(!r.state.partyUse && r.state.facing == Facing::Down && r.state.motion == Motion::Stand);
+	r.step(left);
+	r.step(left);
+	PT_CHECK(r.state.facing == Facing::Left);
+	while (r.state.motion != Motion::Stand)
+		r.step({});
+
+	// The Escape Rope from the cave again: the warp on frame 289, the pad read again from frame 289 + 140.
+	r.state.zone = 1, r.state.x = 20, r.state.z = 20;
+	PT_CHECK(r.world.use(r.state, r.scripts, files, {}, PartyUse::EscapeRope, 0).has_value());
+	PT_CHECK(sim::load(sim::save(r.state)) == r.state);
+	for (int f = 1; f < sim::kRopeFrames; ++f)
+		r.step(up);
+	PT_CHECK(r.state.zone == 1 && r.state.x == 20);
+	r.step(up);
+	PT_CHECK(r.state.zone == 0 && r.state.x == 10 && r.state.z == 9 && r.state.facing == Facing::Down);
+	for (int f = 1; f < sim::kRopeArrivalFrames; ++f)
+		r.step(left);
+	PT_CHECK(!r.state.partyUse && r.state.facing == Facing::Down);
 	r.step(left);
 	r.step(left);
 	PT_CHECK(r.state.facing == Facing::Left);

@@ -1009,7 +1009,16 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	const auto moved = std::abs(next->x - state.x) + std::abs(next->z - state.z);
 	// A ledge's landing runs the step's end as a walk's does (the explainer's reading, field-movement.md, Ledges).
 	const bool landed = moved == 1 || (moved == sim::kLedgeTiles && state.motion == sim::Motion::Jump);
-	if (landed && next->motion == sim::Motion::Stand && state.scripted.empty() && scripts.contexts.empty()) {
+	// A repel's count loses a step first; the step that ends it meets nothing and starts its script (field-menus.md,
+	// Repel).
+	const bool stepped = landed && next->motion == sim::Motion::Stand && state.scripted.empty() && scripts.contexts.empty();
+	if (stepped && sim::wild::repelStep(wild)) {
+		if (auto started = script::start(scripts, files_, formats::resolveScript(sim::wild::repelEndScript, 0, 0));
+			!started) {
+			return std::unexpected(Error{"the repel's end: " + started.error().message});
+		}
+		scripts.number = sim::wild::repelEndScript;
+	} else if (stepped) {
 		auto permission = world_->permission(next->zone, next->x, next->z);
 		if (!permission) {
 			return std::unexpected(permission.error());
@@ -1209,6 +1218,36 @@ rom::Result<void> Game::useMedicine(std::uint8_t member, std::uint16_t item) {
 	wild_.party[member].hp = effect->hp;
 	wild_.party[member].status = effect->status;
 	return {};
+}
+
+rom::Result<void> Game::useRepel(std::uint16_t item) {
+	if (!std::ranges::contains(kRepels, item) || item >= wildWorld_->items.size() || wild_.repel != 0) {
+		return std::unexpected(Error{"USE: item " + std::to_string(item) + " is not a repel, or a repel still works"});
+	}
+	wild_.repel = wildWorld_->items[item].holdParameter;
+	return {};
+}
+
+rom::Result<void> Game::useRope() {
+	sim::bag::Bag bag = wild_.bag;
+	if (auto taken = sim::bag::take(bag, itemPockets(), kEscapeRope, 1); !taken) {
+		return std::unexpected(Error{"USE: " + taken.error().message});
+	}
+	if (auto used = use(sim::PartyUse::EscapeRope, 0); !used) {
+		return used;
+	}
+	wild_.bag = std::move(bag);
+	return {};
+}
+
+std::optional<script::Message> Game::ropeRefusal(sim::UseCheck check) {
+	switch (check) {
+	case sim::UseCheck::Allowed: return std::nullopt;
+	case sim::UseCheck::Companion: return script::Message{kFieldItemBank, kCompanionEntry};
+	case sim::UseCheck::NotHere:
+	case sim::UseCheck::NoBadge: break;
+	}
+	return script::Message{kNotNowBank, kNotNowEntry};
 }
 
 rom::Result<void> Game::pressItem() {

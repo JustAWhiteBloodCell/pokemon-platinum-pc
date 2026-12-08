@@ -8,7 +8,7 @@ gamepad, up to 10x speed with every frame drawn. Not an emulator, and it comes w
 You can start a new game or continue your save, walk the overworld, talk to people, choose a starter, fight wild and
 trainer battles, catch Pokémon, shop and save. In play, A starts Surf, Rock
 Climb, Waterfall and Strength, and the party screen uses Fly (by the town map), Flash, Defog, Teleport, Dig and Sweet Scent. The Pokédex, the trainer card and the options open from the menu, drawn as the game's; the bag registers items for Y,
-gives them to the party, uses medicine on it and throws them away. Last updated 2026-12-08.
+gives them to the party, uses medicine, repels and the Escape Rope, and throws them away. Last updated 2026-12-08.
 
 | | |
 |---|---|
@@ -27,7 +27,7 @@ gives them to the party, uses medicine on it and throws them away. Last updated 
 | 🟡 | People and scripts | 3,243 of 4,079 scripts run to their end ([game-scripts](docs/re/game-scripts.md)) |
 | 🟡 | Battles | Singles, catching, items, held berries and 284 of 470 moves match the game turn by turn; doubles play for all 28 double trainers, Jubilife's multi battle plays to its end ([battle](docs/re/battle.md)) |
 | 🟡 | Trades | In-game trades: pick, swap, save and the demo, its backdrops as the game draws them, with a lit ball ([trade](docs/design/trade.md)) |
-| 🟡 | Menus | Field menu, party (also a trade script's pick), bag (with medicine), mart, save, starter and nickname screens ([field menus](docs/design/field-menus.md)) |
+| 🟡 | Menus | Field menu, party (also a trade script's pick), bag (medicine, repels, Escape Rope), mart, save, starter and nickname screens ([field menus](docs/design/field-menus.md)) |
 | 🟡 | Title and new game | Title, main menu, Rowan's talk, naming screens and a new game's save; talk text, figure fades and the ball's Pokémon and closing shrink timed ([intro](docs/design/intro.md)) |
 | 🟡 | Saves | Read and written as the game does, records, score and Fashion Case included ([saves](docs/re/saves.md)) |
 | 🟡 | Sound | Music, sound effects and cries in the field, Rowan's talk, the starter choice and battles, moves' sounds included ([play audio](docs/design/play-audio.md)) |

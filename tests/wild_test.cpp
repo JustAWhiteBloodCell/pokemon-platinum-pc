@@ -106,6 +106,36 @@ wild::State walker(std::uint32_t seed) {
 	return s;
 }
 
+// A repel (field-menus.md, Repel): its count loses a step at a time and says so when it ends; while it works, a wild
+// Pokémon below the lead's level is kept off after its draws, one of the lead's level is met, and a fainted first
+// member is not the lead. The count is saved.
+void repel() {
+	const wild::World w = world();
+	wild::State s = walker(seedWhere(true));
+	s.repel = 2;
+	PT_CHECK(!wild::repelStep(s) && s.repel == 1 && wild::repelStep(s) && s.repel == 0 && !wild::repelStep(s));
+	PT_CHECK(wild::load(wild::save(walker(1))) == walker(1));
+	wild::State kept = walker(seedWhere(true));
+	kept.repel = 1;
+	PT_CHECK(wild::load(wild::save(kept)) == kept);
+	const wild::State before = kept;
+	auto r = wild::arrive(kept, w, 0, grass, 12);  // the wild level 3, the lead's 20
+	Lcg three{seedWhere(true)};
+	for (int i = 0; i < 3; ++i)
+		three.next();
+	PT_CHECK(r && !*r && !kept.battle && kept.field == three && kept.repel == before.repel);
+	wild::State low = before;
+	low.party[0].level = 3;
+	r = wild::arrive(low, w, 0, grass, 12);
+	PT_CHECK(r && *r && low.battle);
+	wild::State fainted = before;
+	fainted.party.insert(fainted.party.begin(), fainted.party[0]);
+	fainted.party[0].level = 3;
+	fainted.party[0].hp = 0;
+	r = wild::arrive(fainted, w, 0, grass, 12);
+	PT_CHECK(r && !*r && !fainted.battle);
+}
+
 void tiles() {
 	const wild::World w = world();
 	wild::State s = walker(seedWhere(true));
@@ -1009,6 +1039,7 @@ int main() {
 	playTime();
 	tiles();
 	meeting();
+	repel();
 	sweetScent();
 	turnsAndReturn();
 	trainers();

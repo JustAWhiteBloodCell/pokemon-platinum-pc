@@ -107,6 +107,8 @@ struct State {
 	// the game makes while walking are not known (O39), so it goes out of step with the game's after the first step.
 	Lcg field{};
 	std::uint8_t steps = 0;  // the game's step counter, see sim::grassStep
+	// A repel's steps left, 0 for none: save block 0x19's byte + 0x14F (field-menus.md, Repel).
+	std::uint8_t repel = 0;
 	std::vector<battle::Battler> party;  // the player's, in order; battle fields that do not apply are as the save left them
 	std::optional<battle::BattleState> battle;
 	// A trainer's double battle, instead of `battle` (battle.md, Double battles), with the party members out as
@@ -147,9 +149,15 @@ struct State {
 	bool operator==(const State &) const = default;
 };
 
+// A step that ended on a tile, before `arrive`: a repel's count loses one. Returns whether that ended it; that step
+// then meets nothing and the caller starts `repelEndScript` (field-menus.md, Repel).
+inline constexpr std::uint16_t repelEndScript = 2032;
+[[nodiscard]] bool repelStep(State &state);
+
 // After the field's step: the player arrived on a tile of `zone` with `behaviour`. On a tile that meets wild Pokémon
 // on land, with a party member able to fight, the encounter rule draws; if it starts a battle, the wild Pokémon is
-// built and the battle begins. Water tiles are refused (surfing is not played). `hour` as sim::grassStep. Returns
+// built and the battle begins; while a repel works, not when the wild level is below the lead's. Water tiles are
+// refused (surfing is not played). `hour` as sim::grassStep. Returns
 // whether a battle began. On an error the state is unchanged.
 [[nodiscard]] Result<bool> arrive(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour,
                                   std::uint8_t hour);

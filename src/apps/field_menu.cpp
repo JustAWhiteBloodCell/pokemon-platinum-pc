@@ -27,6 +27,9 @@ std::vector<std::uint16_t> charactersOf(const formats::Message &message) {
 	return out;
 }
 
+// The repels' messages in bank 7 (field-menus.md, Repel): used, and refused while one works.
+constexpr std::uint16_t kFieldItemBank = 7, kRepelUsedEntry = 61, kRepelWorksEntry = 62;
+
 // Character codes (text.md, Characters).
 constexpr std::uint16_t kCapitalA = 0x12B, kSpace = 0x1DE;
 // 187's screen (field-menus.md, Naming a member): the icon (32 x 32) and the gender sign kNamingGap px from the name's
@@ -537,15 +540,23 @@ void FieldMenus::stepTrashInBag(const input::Actions &pressed) {
 	}
 }
 
-void FieldMenus::answerItemUse(bool allowed, std::optional<std::pair<std::uint16_t, std::uint16_t>> refusal) {
+std::optional<formats::Message> FieldMenus::messageOf(std::pair<std::uint16_t, std::uint16_t> at) const {
+	auto file = tree_->member("msgdata/pl_msg.narc", at.first);
+	auto bank = file ? formats::readBank(*file, font_.glyphs.size()) : std::unexpected(rom::Error{});
+	if (!bank || at.second >= bank->size()) {
+		return std::nullopt;
+	}
+	return (*bank)[at.second];
+}
+
+void FieldMenus::answerItemUse(bool allowed, std::optional<std::pair<std::uint16_t, std::uint16_t>> refusal,
+							   bool quiet) {
 	if (!pockets_ || !usedItem_) {
 		return;
 	}
 	if (!allowed) {
-		auto file = refusal ? tree_->member("msgdata/pl_msg.narc", refusal->first) : std::unexpected(rom::Error{});
-		auto bank = file ? formats::readBank(*file, font_.glyphs.size()) : std::unexpected(rom::Error{});
-		if (bank && refusal->second < bank->size()) {
-			bagMessage_ = (*bank)[refusal->second];
+		if (auto message = refusal ? messageOf(*refusal) : std::nullopt) {
+			bagMessage_ = BagMessage{std::move(*message), {}, quiet, std::nullopt};
 		}
 		usedItem_.reset();
 		return;
@@ -554,6 +565,23 @@ void FieldMenus::answerItemUse(bool allowed, std::optional<std::pair<std::uint16
 	pocketMemory_ = pockets_->at;
 	pockets_.reset();
 	open_.reset();
+}
+
+void FieldMenus::answerRepel(bool used) {
+	if (!pockets_ || !usedItem_) {
+		return;
+	}
+	const std::uint16_t item = *std::exchange(usedItem_, std::nullopt);
+	if (auto message = messageOf({kFieldItemBank, used ? kRepelUsedEntry : kRepelWorksEntry})) {
+		std::vector<std::uint16_t> name;
+		if (item < pocketArt_.names.size()) {
+			name = characters(pocketArt_.names[item]);
+		}
+		bagMessage_ = BagMessage{std::move(*message), std::move(name), true, used ? std::optional(item) : std::nullopt};
+	}
+	if (used) {
+		sounds_.push_back(kRepelSound);
+	}
 }
 
 rom::Result<void> FieldMenus::flyFrom(const Game &game, std::uint8_t slot) {
@@ -719,7 +747,10 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 	}
 	if (pockets_ && bagMessage_) {
 		if (input::has(pressed, input::Action::Confirm) || input::has(pressed, input::Action::Cancel)) {
-			sounds_.push_back(kPocketChoiceSound);
+			if (!bagMessage_->quiet) {
+				sounds_.push_back(kPocketChoiceSound);
+			}
+			usedUp_ = bagMessage_->used;
 			bagMessage_.reset();
 		}
 		return true;
@@ -1179,7 +1210,8 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 													false, menu || message);
 			const auto pocket = static_cast<formats::Pocket>(pockets_->at.pocket);
 			if (message) {
-				drawBagMessage(picture, *itemMenuArt_, pocketArt_.font, *bagMessage_, pocket, playerName_);
+				drawBagMessage(picture, *itemMenuArt_, pocketArt_.font, bagMessage_->message, pocket, playerName_,
+							   bagMessage_->item);
 			} else if (menu) {
 				if (itemMenu_ && itemMenu_->item < pocketArt_.names.size()) {
 					drawItemMenu(picture, *itemMenuArt_, pocketArt_.font, *itemMenu_, pocket,
@@ -1487,7 +1519,27 @@ bool stepMenusInPlay(FieldMenus &menus, Game &game, const input::Actions &presse
 	if (const auto flight = menus.takeFly()) {
 		failed(game.use(sim::PartyUse::Fly, flight->first, flight->second));
 	}
-	if (const auto item = menus.takeItemUse(); item && *item != kBicycle) {
+	const auto item = menus.takeItemUse();
+	if (item && std::ranges::contains(Game::kRepels, *item)) {
+		const bool works = game.repelWorks();
+		menus.answerRepel(!works);
+		if (!works) {
+			failed(game.useRepel(*item));
+		}
+	} else if (item && *item == Game::kEscapeRope) {
+		// Its check as Dig's; allowed closes the bag and the field warps, else the refusal shows in the bag.
+		auto check = game.checkUse(sim::PartyUse::EscapeRope);
+		if (!check) {
+			errors.push_back(check.error().message);
+		} else {
+			const std::optional<script::Message> refusal = Game::ropeRefusal(*check);
+			menus.answerItemUse(!refusal, refusal ? std::optional(std::pair{refusal->bank, refusal->index}) : std::nullopt,
+								true);
+			if (!refusal) {
+				failed(game.useRope());
+			}
+		}
+	} else if (item && *item != kBicycle) {
 		menus.answerItemUse(false);  // other items' uses are not done (pocket-screen.md, The item menu)
 	} else if (item) {
 		// The bag's USE on the Bicycle: its check, then its use or the refusal shown in the bag.
@@ -1509,11 +1561,14 @@ bool stepMenusInPlay(FieldMenus &menus, Game &game, const input::Actions &presse
 	if (const auto used = menus.takeMedicine()) {
 		failed(game.useMedicine(used->first, used->second));
 	}
+	if (const auto used = menus.takeUsedUp()) {
+		failed(game.throwAway(*used, 1));
+	}
 	if (const auto thrown = menus.takeTrash()) {
 		failed(game.throwAway(thrown->first, thrown->second));
 	}
-	if (const auto item = menus.takeRegister()) {
-		game.setRegistered(*item);
+	if (const auto registered = menus.takeRegister()) {
+		game.setRegistered(*registered);
 	}
 	return true;
 }

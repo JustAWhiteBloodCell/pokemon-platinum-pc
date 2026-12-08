@@ -78,10 +78,11 @@ struct ItemMenuArt {
 inline constexpr std::uint32_t kItemMenuColumn = 24, kItemMenuWidth = 7, kItemMenuEnd = 23, kItemMenuTextX = 8;
 // The description box's window: tile (6, 19), 14 x 4 (Berries: 13 wide), in the message box's frame.
 inline constexpr MessageWindow kSelectedWindow{6, 14};
-// Draws `message` in the description box over the bag's picture `out` (drawn without its description), its buffer 0
-// being `buffer0`.
+// Draws `message` in the description box over the bag's picture `out` (drawn without its description), its buffers 0
+// and 1 being `buffer0` and `buffer1`.
 void drawBagMessage(render::Picture &out, const ItemMenuArt &art, const formats::Font &font, const formats::Message &message,
-					formats::Pocket pocket, const std::vector<std::uint16_t> &buffer0);
+					formats::Pocket pocket, const std::vector<std::uint16_t> &buffer0,
+					const std::vector<std::uint16_t> &buffer1 = {});
 // Draws the menu over the bag's picture `out` (drawn without its description): the description box with `selected`
 // (its buffer 0 being `itemName`) and the menu's window.
 void drawItemMenu(render::Picture &out, const ItemMenuArt &art, const formats::Font &font, const ItemMenu &menu,

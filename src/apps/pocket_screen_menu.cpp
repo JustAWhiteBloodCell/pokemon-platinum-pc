@@ -313,9 +313,11 @@ std::optional<TrashEnd> stepTrash(Trash &trash, const ItemMenuArt &art, const in
 }
 
 void drawBagMessage(render::Picture &out, const ItemMenuArt &art, const formats::Font &font, const formats::Message &message,
-					formats::Pocket pocket, const std::vector<std::uint16_t> &buffer0) {
+					formats::Pocket pocket, const std::vector<std::uint16_t> &buffer0,
+					const std::vector<std::uint16_t> &buffer1) {
 	MessageBuffers buffers;
 	buffers[0] = buffer0;
+	buffers[1] = buffer1;
 	MessageWindow window = kSelectedWindow;
 	window.width -= pocket == formats::Pocket::berries ? 1 : 0;
 	pasteOpaque(out, messagePicture(message, 0, font, art.box, buffers, window), kMessageBoxAt[0], kMessageBoxAt[1]);

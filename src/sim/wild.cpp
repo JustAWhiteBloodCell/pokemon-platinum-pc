@@ -48,7 +48,7 @@ Result<battle::Battler> fighterOf(const battle::Battler &member, const World &wo
 }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'W', 'S'};
-constexpr std::uint32_t kVersion = 29;
+constexpr std::uint32_t kVersion = 30;
 constexpr unsigned kShiftBit = 1, kOfferedBit = 2;  // the save's style byte
 
 void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes) {
@@ -290,7 +290,8 @@ Result<bool> meet(State &state, const World &world, std::uint16_t zone, std::uin
 	if (!met) {
 		return std::unexpected(met.error());
 	}
-	if (!*met) {
+	// A repel keeps off a wild Pokémon of a lower level than the lead, after its draws (field-menus.md, Repel).
+	if (!*met || (how == Draw::Step && state.repel != 0 && (*met)->level < state.party[*fighter].level)) {
 		state = std::move(next);
 		return false;
 	}
@@ -303,6 +304,14 @@ Result<bool> meet(State &state, const World &world, std::uint16_t zone, std::uin
 }
 
 }  // namespace
+
+bool repelStep(State &state) {
+	if (state.repel == 0) {
+		return false;
+	}
+	--state.repel;
+	return state.repel == 0;
+}
 
 Result<bool> arrive(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour, std::uint8_t hour) {
 	return meet(state, world, zone, behaviour, hour, Draw::Step);
@@ -1003,6 +1012,7 @@ std::vector<std::uint8_t> save(const State &s) {
 	put(out, kVersion, 4);
 	put(out, s.field.state, 4);
 	put(out, s.steps, 1);
+	put(out, s.repel, 1);
 	put(out, s.party.size(), 1);
 	for (const battle::Battler &b : s.party) {
 		battle::saveBattler(out, b);
@@ -1110,6 +1120,7 @@ Result<State> load(std::span<const std::uint8_t> bytes) {
 	State s;
 	s.field.state = static_cast<std::uint32_t>(r.get(4));
 	s.steps = static_cast<std::uint8_t>(r.get(1));
+	s.repel = static_cast<std::uint8_t>(r.get(1));
 	const auto members = r.get(1);
 	if (members > partyLimit) {
 		return fail("the wild state's party has more than six");
