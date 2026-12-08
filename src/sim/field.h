@@ -357,8 +357,8 @@ public:
 	// Uses a move from the party menu, on the frame of the A that picks it, for party member `slot`: Flash and Defog
 	// start their scripts with the slot in `kPartySlotVariable`; Teleport (to `to`, the heal point's outside tile),
 	// Dig and the Escape Rope (to `state.escape`), Fly (to `to`, one of `flyTowns`, on the frame of the town map's A) and
-	// Sweet Scent start `state.partyUse`. Refused: a use the check does not allow, a player not standing or a script running, Teleport
-	// without `to`, Fly to a tile that is not an open town's, and Dig with no escape.
+	// Sweet Scent start `state.partyUse`. Refused: a use the check does not allow, a player not standing or a script
+	// running, Teleport without `to`, Fly to a tile that is not an open town's, and Dig with no escape.
 	Result<void> use(FieldState &state, script::ScriptState &scripts, const script::Files &files, const Party &party,
 					 PartyUse use, std::uint8_t slot, std::optional<Location> to = {});
 	// The Bicycle's check in the player's place, with the flags in `scripts`.

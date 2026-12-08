@@ -961,8 +961,9 @@ void trashInPlay(const rom::Image &image) {
 }
 
 // USE on a repel and the Escape Rope in play (field-menus.md, Repel and Escape Rope), on Route 201 (not a cave): the
-// Repel plays the pick's sound and kRepelSound, works at once and leaves the bag when its message closes, without a sound; a second is
-// refused while it works, with the pick's sound alone, and stays; the Escape Rope is refused, stays and its message closes without a sound.
+// Repel plays the pick's sound and kRepelSound, works at once and leaves the bag when its message closes, without a
+// sound; a second is refused while it works, with the pick's sound alone, and stays; the Escape Rope is refused, stays
+// and its message closes without a sound.
 void repelInPlay(const rom::Image &image) {
 	const fs::Tree tree(image);
 	apps::PlayOptions options;

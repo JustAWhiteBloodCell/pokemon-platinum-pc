@@ -225,7 +225,7 @@ and the field shows entry 79. The entries match the game's upper screen by eye (
 BANK,ENTRY`). `likely`, from the explainer's reading, not run: the level rule and the fainted lead, no encounter on the
 step that ends it, and a repel's count replacing rather than adding. The engine shows the messages whole at once
 (the game prints them from frame 10), sets the steps on the pick's frame and plays 1500 from the script. A battery
-save's repel byte is not read (a loaded game starts with none).
+save's repel byte is not read (a loaded game starts with none; O122).
 
 ### Escape Rope
 
@@ -241,7 +241,7 @@ no sound but the pick's, nor on the closing A; with the RAM zone header's map ty
 frame 33, 0x603 plays on 107, the location becomes the escape location (411, 105, 876) on 289, and with left held from
 10 frames after, the facing first changes on frame 430. Not run: someone along (with flag 0x961 set the field menu did
 not open, so entry 111 is the explainer's reading, `likely`). The engine takes the Escape Rope on the A's frame (the
-game after its bag closes, on 33); the spin, the white fade and 0x603 are not drawn or played, as for Dig.
+game after its bag closes, on 33); the spin, the white fade and 0x603 are not drawn or played, as for Dig (O122).
 
 ### Naming a member
 
