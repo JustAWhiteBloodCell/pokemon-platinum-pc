@@ -290,21 +290,35 @@ Result<Flow> onSetUpList(Machine &m) {
 	return set;
 }
 
+Result<Flow> addOption(Machine &m, Command command, MenuOption option) {
+	auto &menu = m.state().menu;
+	if (!menu || menu->shown) {
+		return fail(std::format("{}: there is no choice menu being set up", command));
+	}
+	if (menu->options.size() >= kMenuMostOptions) {
+		return fail(std::format("{}: a choice menu holds at most {} options", command, kMenuMostOptions));
+	}
+	menu->options.push_back(option);
+	return Flow::Continue;
+}
+
+// 66's entry and value are bytes.
 Result<Flow> onAddOption(Machine &m) {
 	auto entry = m.u8();
 	auto option = entry.and_then([&](std::uint8_t) { return m.u8(); });
 	if (!option) {
 		return std::unexpected(option.error());
 	}
-	auto &menu = m.state().menu;
-	if (!menu || menu->shown) {
-		return fail("66: there is no choice menu being set up");
+	return addOption(m, Command::AddOption, MenuOption{*entry, *option});
+}
+
+// 669 (game-scripts.md, Choice menus): 66 with the entry and value as values, kept whole.
+Result<Flow> onAddValuesOption(Machine &m) {
+	auto read = values<2>(m);
+	if (!read) {
+		return std::unexpected(read.error());
 	}
-	if (menu->options.size() >= kMenuMostOptions) {
-		return fail(std::format("66: a choice menu holds at most {} options", kMenuMostOptions));
-	}
-	menu->options.push_back(MenuOption{*entry, *option});
-	return Flow::Continue;
+	return addOption(m, Command::AddValuesOption, MenuOption{(*read)[0], (*read)[1]});
 }
 
 // 70's entry, help and value are values, of which the low bytes count.
@@ -638,6 +652,7 @@ void addTextCommands(Commands &c) {
 	c.set(Command::MenuFromRight, edge(Command::MenuFromRight, &Menu::fromRight));
 	c.set(Command::MenuFromBottom, edge(Command::MenuFromBottom, &Menu::fromBottom));
 	c.set(Command::AddOption, onAddOption);
+	c.set(Command::AddValuesOption, onAddValuesOption);
 	c.set(Command::AddListOption, onAddListOption);
 	c.set(Command::ShowMenu, show(Command::ShowMenu, false));
 	c.set(Command::ShowList, show(Command::ShowList, true));

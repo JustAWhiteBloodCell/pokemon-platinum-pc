@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 95;
+constexpr std::uint32_t kVersion = 96;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -389,8 +389,8 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, packed({menu.fromRight, menu.fromBottom, menu.list}), 1);
 	put(out, menu.options.size(), 1);
 	for (const MenuOption &o : menu.options) {
-		put(out, o.entry, 1);
-		put(out, o.value, 1);
+		put(out, o.entry, 2);
+		put(out, o.value, 2);
 		put(out, o.help, 1);
 	}
 	put(out, s.fade ? 1 : 0, 1);
@@ -981,8 +981,8 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	menu.cancel = cancel == 1;
 	menu.shown = menuShown == 1;
 	for (std::uint64_t i = 0; i < options && !r.past; ++i) {
-		const auto entry = static_cast<std::uint8_t>(r.get(1));
-		const auto optionValue = static_cast<std::uint8_t>(r.get(1));
+		const auto entry = static_cast<std::uint16_t>(r.get(2));
+		const auto optionValue = static_cast<std::uint16_t>(r.get(2));
 		menu.options.push_back(MenuOption{entry, optionValue, static_cast<std::uint8_t>(r.get(1))});
 	}
 	if ((menuOn == 0 && menu != Menu{}) || (menuOn == 1 && !menu.options.empty() && menu.cursor >= menu.options.size() &&

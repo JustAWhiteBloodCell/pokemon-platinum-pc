@@ -240,6 +240,7 @@ enum class Command : std::uint16_t {
 	UndergroundCountD = 648,
 	UndergroundCountA = 659,
 	LookId = 668,
+	AddValuesOption = 669,
 	StartBreak = 670,
 	PartnerBattle = 672,
 	MarkSection12 = 674,

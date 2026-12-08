@@ -131,7 +131,7 @@ inline constexpr std::array<std::uint8_t, kLastGoodsKind> kGoodsLists{2, 7};  //
 // An option of the choice menu (command 66): an entry of the menu's bank, and the value an A on it gives.
 inline constexpr std::uint8_t kNoHelp = 0xFF;
 struct MenuOption {
-	std::uint8_t entry = 0, value = 0;
+	std::uint16_t entry = 0, value = 0;  // 669's are whole values; 66's and 70's are bytes
 	std::uint8_t help = kNoHelp;  // 70's help entry, shown while the cursor is on the option
 	bool operator==(const MenuOption &) const = default;
 };
