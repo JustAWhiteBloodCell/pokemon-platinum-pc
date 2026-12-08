@@ -1104,11 +1104,9 @@ moves, 63 recoils, 122 losses to poison or a burn, 67 to a hold, 81 stat drops b
 48 cases, 18 moves used by the player, and the wild Starly's or the trainer's stat moves (flags 0x23). Last run:
 **408 of 408 turns the same**.
 
-**Move coverage.** Single battles play 160 of the ROM's 470 move records: 100 damaging moves (30 of effect 0, 8 of
-effect 103, 10 of effect 6, 7 of effect 76, 5 of effect 3, 15 of effect 31, 2 of effect 48, 8 of effect 17, and 15 of
-effects 2, 4, 125 and 150), the 33 stat-stage moves, the 3 of effect 49, the 10
-of effects 1 and 67, the 2 of effect 87 and the 12 of effect 29 (wild_test's moveSurvey
-prints the count). `tests/wild_test.cpp` (moveSurvey, with PT_ROM) counts which effects the early game's Pokémon use:
+**Move coverage.** Single battles play 193 of the ROM's 470 move records: 132 damaging moves (among them effects 0,
+103, 6, 76, 3, 31, 48, 17, 2, 4, 125, 150, 42 and 68-73), the 33 stat-stage moves, the 3 of effect 49, the 10 of
+effects 1 and 67, the 2 of effect 87, the 12 of effect 29 and Bide (wild_test's moveSurvey prints the count). `tests/wild_test.cpp` (moveSurvey, with PT_ROM) counts which effects the early game's Pokémon use:
 273 wild Pokémon (grass slots of level 15 or less, their last four moves) and 414 trainers' Pokémon (trainers whose
 Pokémon are all level 22 or less). A Pokémon counts once per effect. The most used: plain damage 430, effect 19
 (Leer, Tail Whip) 245, effect 103 (Quick Attack's priority) 244, effect 18 (Growl) 95, effect 3 (drain: Leech Life,
@@ -1145,8 +1143,8 @@ three callers of the passes below), pressing A every second, and touching Magnem
 target menu's cursor rests on the empty box, where A does nothing): 4 with the moves as they come, 8 with the enemies'
 moves set to Tackle and Growl (Magnemite) and Tackle and Leer (Ralts) and the players' to Tackle in both slots, and 4
 of those with every battler at 200 HP; 24 more for the battle's end and the stat-stage moves, and 6 for a
-replacement (below); then the Quick Attack, paralysis, confusion, drain, flinch, sure, burn, poison, stomp, swift, wrap, drop and bide cases (their sections).
-1364 turns compared, the
+replacement (below); then the Quick Attack, paralysis, confusion, drain, flinch, sure, burn, poison, stomp, swift, wrap, drop, bide and other cases (their sections).
+1454 turns compared, the
 natural cases not. The players aim at Ralts (battler 3), or Magnemite once Ralts is down. A level-up rebuilds a player battler's
 moves and HP from its party entry, so `record` copies the case's moves, PP and HP (within the entry's maximum) into
 the battle's copy of the party too.
@@ -1203,7 +1201,18 @@ two turns and not in two others (in both, the user's ally was already paralysed)
 often than the engine's AI; both are open. A spread move with a status chance at a foe with Synchronize is refused
 too. **PP**: the players picked their Tackle in slot 1 (with a touch on the move menu), and
 the game took the PP from slot 0 every time: the PP comes off the first slot holding the move (`confirmed` in every
-such turn; with two different moves the two are the same slot).
+such turn; with two different moves the two are the same slot). **Other moves at one foe** play as in a single
+battle, with the retarget: Hypnosis (sleep), Supersonic (confusion) and Thunder Wave draw for accuracy, then the
+status's own draws, a pass when the status takes and one at the end; Night Shade (the user's level) draws for
+accuracy, a pass after the hit and one at the end; Fury Attack (multi-hit) draws its count, then each strike's
+critical-hit and random-factor draws (accuracy at the first), a pass after each strike and one at the end. A sleeping
+battler counts down and passes once, as a flinch. `confirmed`: `battle_doubles.py`'s other cases, Hypnosis, Fury
+Attack, Supersonic and Night Shade for the player battlers against the foes with Tackle and Growl or Leer, and
+Supersonic for Magnemite beside Tackle (flags 0x81), 18 cases, 90 of 90 turns the same, 17 turns asleep, 70 strikes.
+With Ralts's Hypnosis beside Tackle (flag 0x81), the game's AI chose Hypnosis at a sleeping battler once where the
+engine's scoring (flag 0 takes 10 off a sleep move at a target with a status) chose Tackle, and matched it in 12
+other such turns: the engine refuses a doubles AI sleep move at a battler with a status until this is known
+(explainer asked). The trainer's AI with effects 29 and 87 is not measured, in either battle.
 
 **The AI.** Each enemy's choice draws: one value from 0x0225705B, four from 0x0221FC97; then, for each other standing
 battler in index order, four values from 0x0221FC97 and, for a foe, the flag scripts' chance draws (here flag 7's from

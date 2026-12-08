@@ -425,7 +425,7 @@ void gamesTurns() {
 		return;
 	std::size_t played = 0, same = 0, refused = 0, levels = 0, choices = 0, retargets = 0, spread = 0, misses = 0, criticals = 0,
 	            faints = 0, threes = 0, replacements = 0,
-	            paralyses = 0, fullyParalysed = 0, confused = 0, hurt = 0, drains = 0, flinches = 0, statuses = 0, residuals = 0, squeezes = 0, drops = 0, bides = 0;
+	            paralyses = 0, fullyParalysed = 0, confused = 0, hurt = 0, drains = 0, flinches = 0, statuses = 0, residuals = 0, squeezes = 0, drops = 0, bides = 0, inflicted = 0, strikes = 0, slept = 0;
 	for (const Recorded &r : readRecord(path)) {
 		if (r.name.starts_with("natural"))
 			continue;  // their moves have effects the engine does not play
@@ -512,6 +512,8 @@ void gamesTurns() {
 				statuses += a.statusTarget;
 				drops += a.lowered;
 				bides += a.move == 117 && a.damage > 0;
+				inflicted += a.inflicted;
+				strikes += a.strikes;
 			}
 			for (std::uint16_t lost : t->residual)
 				residuals += lost > 0;
@@ -523,6 +525,8 @@ void gamesTurns() {
 				hurt += h;
 			for (bool f : t->flinched)
 				flinches += f;
+			for (bool z : t->slept)
+				slept += z;
 			same += ok;
 			if (!ok)
 				std::printf("battle_doubles_test: %s turn %zu differs:%s\n", r.name.c_str(), k + 1, why.c_str());
@@ -531,9 +535,9 @@ void gamesTurns() {
 	std::printf("battle_doubles_test: %zu of %zu recorded turns the same, %zu refused; %zu levels gained, "
 	            "%zu enemy choices, %zu "
 	            "retargets, %zu spread hits, %zu misses, %zu critical hits, %zu faints, %zu turns with a battler down, "
-	            "%zu replacements, %zu paralysed, %zu fully paralysed, %zu confused, %zu hurt in confusion, %zu drains, %zu flinch chances passed, %zu burned or poisoned, %zu losses to poison or a burn, %zu to a trap, %zu stat drops by chance, %zu Bide releases\n",
+	            "%zu replacements, %zu paralysed, %zu fully paralysed, %zu confused, %zu hurt in confusion, %zu drains, %zu flinch chances passed, %zu burned or poisoned, %zu losses to poison or a burn, %zu to a trap, %zu stat drops by chance, %zu Bide releases, %zu put to sleep, paralysed or confused by a status move, %zu strikes of multi-hit moves, %zu turns asleep\n",
 	            same, played, refused, levels, choices, retargets, spread, misses, criticals, faints, threes,
-	            replacements, paralyses, fullyParalysed, confused, hurt, drains, flinches, statuses, residuals, squeezes, drops, bides);
+	            replacements, paralyses, fullyParalysed, confused, hurt, drains, flinches, statuses, residuals, squeezes, drops, bides, inflicted, strikes, slept);
 	PT_CHECK(played > 0 && same == played);
 }
 

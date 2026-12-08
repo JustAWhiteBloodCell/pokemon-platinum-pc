@@ -301,6 +301,107 @@ Result<void> playBide(DoubleState &s, std::uint8_t who, const Choice &choice, bo
 	return {};
 }
 
+// Damage to `target`, with Bide's store (battle.md, Bide).
+void strike(DoubleState &s, std::uint8_t who, std::uint8_t target, std::uint16_t dealt) {
+	Battler &foe = s.battlers[target];
+	foe.hp -= dealt;
+	if ((foe.condition & bideTurns) != 0) {
+		s.stored[target] = static_cast<std::uint16_t>(s.stored[target] + dealt);
+		s.struckBy[target] = who;
+	}
+}
+
+// A move at one chosen foe that a single battle plays on its own terms: sleep, confusion and Thunder Wave (status
+// moves), the user's level as damage, and multi-hit moves (battle.md, Double battles: other moves). One accuracy
+// draw; a pass after a status move that takes, after the fixed damage, or after each strike while the foe stands; a
+// pass at the end.
+Result<void> playOther(DoubleState &s, std::uint8_t who, const Choice &choice, const Move &m, const Data &data,
+                       Turn &turn) {
+	Battler &self = s.battlers[who];
+	const std::uint8_t target = aimAt(s, who, choice.target);
+	Battler &foe = s.battlers[target];
+	Action a{.battler = who, .slot = choice.slot, .target = target, .move = self.moves[choice.slot]};
+	const bool immune = untouched(m, foe, data.types);
+	if (m.effect == multiHit) {
+		if (immune) {
+			return fail(std::format("doubles: move {} on battler {}, which its type cannot touch, is not measured", a.move,
+			                        target));
+		}
+		const std::uint16_t first = s.rng.next() % 4;  // 0x022422D9, as in a single battle (battle.md, Multi-hit moves)
+		const int count = first < 2 ? first + 2 : s.rng.next() % 4 + 2;
+		for (int i = 0; i < count && foe.hp > 0; ++i) {
+			const bool critical = s.criticals && s.rng.next() % 16 == 0;
+			const auto random = static_cast<std::uint8_t>(100 - s.rng.next() % 16);
+			if (i == 0) {
+				auto hit = hits(self, foe, m, s.rng.next());
+				if (!hit) {
+					return std::unexpected(hit.error());
+				}
+				a.hit = *hit;
+				if (!a.hit) {
+					break;
+				}
+			}
+			const bool spread = false;
+			auto d = damage(self, foe, m, data.types, critical, random, spread);
+			if (!d) {
+				return std::unexpected(d.error());
+			}
+			const std::uint16_t dealt = std::min(*d, foe.hp);
+			strike(s, who, target, dealt);
+			a.damage = static_cast<std::uint16_t>(a.damage + dealt);
+			a.critical = a.critical || critical;
+			a.strikes += 1;
+			if (foe.hp == 0) {
+				return fail(std::format("doubles: a faint from a multi-hit move is not measured (battler {})", target));
+			}
+			pass(s);
+		}
+	} else {
+		auto hit = hits(self, foe, m, s.rng.next());
+		if (!hit) {
+			return std::unexpected(hit.error());
+		}
+		a.hit = *hit;
+		if (m.effect == levelDamage) {
+			if (immune) {
+				return fail(std::format("doubles: move {} on battler {}, which its type cannot touch, is not measured",
+				                        a.move, target));
+			}
+			if (a.hit) {
+				a.damage = std::min<std::uint16_t>(self.level, foe.hp);
+				strike(s, who, target, a.damage);
+				if (foe.hp == 0) {
+					return fail(std::format("doubles: a faint from fixed damage is not measured (battler {})", target));
+				}
+				pass(s);
+			}
+		} else if (a.hit) {
+			if (m.effect == confuse) {
+				if ((foe.condition & confusionTurns) == 0) {
+					auto r = confuseTarget(s.rng, foe);
+					if (!r) {
+						return std::unexpected(r.error());
+					}
+					a.inflicted = true;
+				}
+			} else {
+				auto landed = inflict(s.rng, foe, m, data.types);
+				if (!landed) {
+					return std::unexpected(landed.error());
+				}
+				a.inflicted = *landed;
+			}
+			if (a.inflicted) {
+				pass(s);
+			}
+		}
+	}
+	turn.actions.push_back(a);
+	pass(s);
+	return {};
+}
+
 Result<const Move *> checked(const DoubleState &s, std::uint8_t b, const Choice &c, const Data &data) {
 	const Battler &self = s.battlers[b];
 	if (c.slot >= 4 || self.moves[c.slot] == 0 || self.pp[c.slot] == 0) {
@@ -327,7 +428,10 @@ Result<void> played(std::uint16_t move, const Data &data) {
 	const auto change = statChange(mv);
 	if ((damaging(mv) && (mv.target == chosenTarget || mv.target == bothFoes)) ||
 	    (change && (change->self ? mv.target == user : mv.target == chosenTarget || mv.target == bothFoes)) ||
-	    (mv.effect == bide && mv.target == user)) {
+	    (mv.effect == bide && mv.target == user) ||
+	    ((mv.effect == putToSleep || mv.effect == confuse || mv.effect == paralyse || mv.effect == levelDamage ||
+	      (mv.effect == multiHit && mv.kind < 2)) &&
+	     mv.target == chosenTarget)) {
 		return {};
 	}
 	return fail(std::format("doubles: move {} (effect {}, target field {:#x}) is not played", move, mv.effect, mv.target));
@@ -481,7 +585,7 @@ Result<Turn> step(DoubleState &live, const TurnInput &input, const Data &data) {
 			return fail(std::format("doubles: battler {} holds an item, not measured", b));
 		}
 		constexpr std::uint8_t quickFeet = 95, magicGuard = 98;
-		if ((x.status & ~(paralysed | poisoned | burned)) != 0 || (x.status != 0 && (x.ability == quickFeet || x.ability == magicGuard))) {
+		if ((x.status & ~(paralysed | poisoned | burned | sleepTurns)) != 0 || (x.status != 0 && (x.ability == quickFeet || x.ability == magicGuard))) {
 			return fail(std::format("doubles: battler {} has status {:#x} with ability {}, not played", b, x.status,
 			                        x.ability));
 		}
@@ -551,6 +655,14 @@ Result<Turn> step(DoubleState &live, const TurnInput &input, const Data &data) {
 			pass(state);
 			continue;
 		}
+		if ((self.status & sleepTurns) != 0 && (self.condition & (confusionTurns | bideTurns)) != 0) {
+			return fail(std::format("doubles: battler {} asleep and confused or in Bide is not measured", who));
+		}
+		if (sleeps(self)) {  // no PP used; the move's end still passes (battle.md, Sleep)
+			turn.slept[who] = true;
+			pass(state);
+			continue;
+		}
 		auto hurt = hurtsItself(state.rng, self, data.types);
 		if (!hurt) {
 			return std::unexpected(hurt.error());
@@ -569,7 +681,10 @@ Result<Turn> step(DoubleState &live, const TurnInput &input, const Data &data) {
 			self.pp[static_cast<std::size_t>(spent - self.moves.begin())] -= 1;
 		}
 		const auto change = statChange(*moves[who]);
-		auto played = moves[who]->effect == bide ? playBide(state, who, choice[who], biding, turn)
+		const std::uint16_t e = moves[who]->effect;
+		const bool other = e == putToSleep || e == confuse || e == paralyse || e == levelDamage || e == multiHit;
+		auto played = e == bide ? playBide(state, who, choice[who], biding, turn)
+		              : other ? playOther(state, who, choice[who], *moves[who], data, turn)
 		              : change ? playStat(state, who, choice[who], *moves[who], *change, speedOrder, turn)
 		                       : playDamage(state, who, choice[who], *moves[who], data, speedOrder, turn);
 		if (!played) {

@@ -286,6 +286,8 @@ struct StatChange {
 [[nodiscard]] std::optional<StatChange> statChange(const formats::move::Move &move);
 // The slot a battler in Bide's turns must use: the first holding a move of effect 26 (battle.md, Bide).
 [[nodiscard]] std::optional<std::uint8_t> bideSlot(const Battler &battler, const Data &data);
+// Whether the type chart gives `move` no effect on `target` (battle.md, Damage).
+[[nodiscard]] bool untouched(const formats::move::Move &move, const Battler &target, const formats::move::TypeTable &types);
 // The speed the turn order compares: staged, then a quarter when paralysed (battle.md, Paralysis).
 [[nodiscard]] std::uint32_t orderSpeed(const Battler &battler);
 // Whether `battler` is fully paralysed as its move begins; draws only when it is paralysed (battle.md, Paralysis).

@@ -197,6 +197,26 @@ CASES.update({
 	**{f"bide-foes{k}": Case((0x71000000 + 0x30516A1 * k) & 0xFFFFFFFF, 6,
 	                         {**PLAYER, **moves(1, 33, BIDE), **moves(3, 33, 45), **SOLID}) for k in range(6)},
 })
+# Moves a single battle plays, at one foe: Hypnosis (95, sleep), Fury Attack (31, multi-hit), Supersonic (48,
+# confusion), Night Shade (101, the user's level) and Thunder Wave (86). For the player battlers (Hypnosis and Fury
+# Attack, or Supersonic and Night Shade) against the foes with Tackle and Growl or Leer; for the foes (Magnemite with
+# Tackle and Thunder Wave, Ralts with Hypnosis and Tackle; or Magnemite with Tackle and Supersonic, Ralts with Tackle
+# and Leer). 300 HP, five turns.
+HYPNOSIS, FURY_ATTACK, SUPERSONIC, NIGHT_SHADE, THUNDER_WAVE = 95, 31, 48, 101, 86
+CASES.update({
+	**{f"other-player{k}": Case((0x72000000 + 0x2F4051F * k) & 0xFFFFFFFF, 5,
+	                            {**moves(0, HYPNOSIS, HYPNOSIS), **moves(2, FURY_ATTACK, FURY_ATTACK), **PLAIN_FOES,
+	                             **SOLID}) for k in range(6)},
+	**{f"other-player-b{k}": Case((0x73000000 + 0x2F4051F * k) & 0xFFFFFFFF, 5,
+	                              {**moves(0, SUPERSONIC, SUPERSONIC), **moves(2, NIGHT_SHADE, NIGHT_SHADE),
+	                               **PLAIN_FOES, **SOLID}) for k in range(6)},
+	**{f"other-foes{k}": Case((0x74000000 + 0x30516A1 * k) & 0xFFFFFFFF, 5,
+	                          {**PLAYER, **moves(1, 33, THUNDER_WAVE), **moves(3, HYPNOSIS, 33), **SOLID})
+	   for k in range(6)},
+	**{f"other-foes-b{k}": Case((0x75000000 + 0x30516A1 * k) & 0xFFFFFFFF, 5,
+	                            {**PLAYER, **moves(1, 33, SUPERSONIC), **moves(3, 33, 43), **SOLID})
+	   for k in range(6)},
+})
 # A move that reaches both foes: Swift (129) for both player battlers against the foes with Tackle and Growl or Leer,
 # and for the foes beside Tackle. 300 HP, five turns.
 SWIFT = 129

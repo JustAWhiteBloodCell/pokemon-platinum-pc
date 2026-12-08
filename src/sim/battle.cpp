@@ -349,6 +349,14 @@ std::uint8_t effectFlags(std::uint8_t attack, const std::array<std::uint8_t, 2> 
 	return flags;
 }
 
+}  // namespace
+
+bool untouched(const Move &move, const Battler &target, const TypeTable &types) {
+	return (effectFlags(move.type, target.types, types) & noneFlag) != 0;
+}
+
+namespace {
+
 bool superEffective(const Move &move, const Battler &defender, const TypeTable &types) {
 	return (effectFlags(move.type, defender.types, types) & superFlag) != 0;
 }
@@ -2066,6 +2074,11 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 		     (e == paralyse && (effectFlags((*m)->type, target.types, data.types) & noneFlag) != 0))) {
 			return fail(std::format("battle: the trainer AI with effect {} on ability {} or an immune type is not "
 			                        "measured", e, target.ability));
+		}
+		if (e == putToSleep && targetPartner != nullptr && target.status != 0) {
+			// The game's AI chose Hypnosis at a sleeping battler where this scoring takes 10 off (battle.md, Double
+			// battles: other moves).
+			return fail("doubles: the trainer AI with a sleep move at a battler with a status is not measured");
 		}
 		constexpr std::uint8_t ownTempo = 20;
 		if ((*m)->effect == confuse && ((flags & (1u << 2 | 1u << 8 | 1u << 10)) != 0 || target.ability == ownTempo)) {
