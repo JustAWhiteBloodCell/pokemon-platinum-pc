@@ -30,6 +30,7 @@
 #include "script/runner.h"
 #include "script/state.h"
 #include "sim/field.h"
+#include "sim/form.h"
 #include "sim/traded.h"
 #include "sim/wild.h"
 
@@ -424,6 +425,9 @@ private:
 	// outlive it.
 	[[nodiscard]] script::Input scriptInput(const sim::FieldState &state, const script::ScriptState &scripts, bool out,
 											bool press, std::uint16_t pad) const;
+	// Every Giratina of `party` takes its form by `rule` (sim::form::setGiratinaForms): after 808 and a white-out.
+	[[nodiscard]] rom::Result<void> giratinaForms(std::vector<sim::battle::Battler> &party,
+												  script::GiratinaForms rule) const;
 	// Runs the zone's level script of `kind` (Entry, Built or Start), if it has one, to its end at once, as the game
 	// does inside one call (field-movement.md, Level scripts), each wait of frames a call. One that fails or waits on
 	// more than frames is dropped with its error kept (scriptError). The number 228 reads stays.
@@ -460,6 +464,7 @@ private:
 	std::vector<std::uint32_t> recordCaps_;   // 485's cap for each game record, from the ARM9 code
 	std::vector<formats::trade::Record> trades_;  // fld_trade.narc's records, by trade
 	std::vector<std::uint16_t> tradeWanted_;      // each trade's wanted species, for 550 and 552
+	sim::form::Records formRecords_;  // the forms' own personal records (saves.md, Forms)
 	std::vector<std::uint16_t> regionalDex_;  // each species' regional Pokédex number, from pl_pokezukan.narc
 	std::unique_ptr<const sim::wild::World> wildWorld_;
 	std::vector<std::uint16_t> prices_;  // by item, from wildWorld_

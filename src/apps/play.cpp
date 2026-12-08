@@ -216,6 +216,11 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	for (const formats::trade::Record &record : game->trades_) {
 		game->tradeWanted_.push_back(record.wanted);
 	}
+	auto forms = sim::form::readRecords(image);
+	if (!forms) {
+		return std::unexpected(Error{"the forms' records: " + forms.error().message});
+	}
+	game->formRecords_ = std::move(*forms);
 	for (std::uint8_t badges = 0; badges <= 8; ++badges) {
 		game->badgeMarts_.push_back(script::shopItems(code, arm9.ramAddress, script::Shop{true, 0},
 													  static_cast<std::uint8_t>((1u << badges) - 1)));
@@ -825,6 +830,13 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 	return told;
 }
 
+rom::Result<void> Game::giratinaForms(std::vector<sim::battle::Battler> &party, script::GiratinaForms rule) const {
+	if (!sim::form::setGiratinaForms(party, rule, wildWorld_->battle.species, formRecords_)) {
+		return std::unexpected(Error{"Giratina's forms: a form's record is missing"});
+	}
+	return {};
+}
+
 rom::Result<void> Game::runLevel(const sim::FieldState &state, script::ScriptState &scripts,
 								 sim::LevelKind kind) const {
 	auto number = world_->levelScript(state.zone, kind, scripts);
@@ -1026,10 +1038,19 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 			}
 		}
 	}
+	// 808's forms (game-scripts.md, Command 808; saves.md, Forms).
+	if (const auto rule = std::exchange(scripts.giratinaForms, std::nullopt)) {
+		if (auto set = giratinaForms(wild.party, *rule); !set) {
+			return set;
+		}
+	}
 	// 235's white-out (game-scripts.md, Command 235): as a lost battle's, in place of the script.
 	if (std::exchange(scripts.whiteOut, false)) {
 		if (auto woke = whiteOut(wild, state, scripts); !woke) {
 			return std::unexpected(woke.error());
+		}
+		if (auto set = giratinaForms(wild.party, script::GiratinaForms::ByItem); !set) {
+			return set;
 		}
 		scripts.musicStopped = false;  // the new zone's music starts (game-scripts.md, Commands 80 and 81)
 		scripts.music.reset();
@@ -1546,6 +1567,9 @@ rom::Result<void> Game::afterTurn(sim::wild::State wild) {
 		if (auto woke = whiteOut(wild, state, scripts); !woke) {
 			return std::unexpected(woke.error());
 		}
+		if (auto set = giratinaForms(wild.party, script::GiratinaForms::ByItem); !set) {
+			return set;
+		}
 		box_ = {};
 		box_.frame = frameOf(scripts.options);
 	}
@@ -2030,6 +2054,11 @@ rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options)
 		for (std::size_t i = 0; i < 6; ++i) {
 			b.effort[i] = m.effort(i);
 		}
+		// The ability (A + 0x0D) and the form (B + 0x18 bits 3-7) (saves.md, Party entry).
+		constexpr std::size_t kAbilityAt = 0x0D, kFormAt = 0x18;
+		constexpr unsigned kFormShift = 3;
+		b.ability = m.section(0)[kAbilityAt];
+		b.form = static_cast<std::uint8_t>(m.section(1)[kFormAt] >> kFormShift);
 		if (b.hp > b.maxHp) {
 			return std::unexpected(Error{"the save's party has a Pokémon with more HP than its maximum"});
 		}

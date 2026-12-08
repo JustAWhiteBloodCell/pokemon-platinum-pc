@@ -399,6 +399,23 @@ battles), from the save's value; `play_test` adds 5,983 frames to 12:59:30 and s
 Not verified: play's saved play time loaded in the game; the part of a second the save drops (the game keeps it in
 RAM only); the met date is not the player's clock.
 
+## Forms
+
+A party member's form is section B + 0x18 bits 3-7, beside the gender bits 0-2; its ability is section A + 0x0D.
+`sim::form` reads the form records: Giratina's second form is the personal record of member 501 (the others: Deoxys
+496-498, Wormadam 499-500, Shaymin 502, Rotom 503-507). Setting a form takes the stats, types and ability from that
+record, and HP becomes the old HP plus the new maximum less the old one; a fainted member stays at 0, Shedinja at 1,
+and a sum of 0 is not written. Play applies command 808 (Giratina's forms, by the rule asked) before 235's white-out,
+and after a white-out sets each Giratina's form by the item it holds (the Griseous Orb gives the second). The save
+writes the ability and the form bits back and keeps the gender bits.
+
+`confirmed` for the stats and ability: `tools/harness/save_form_stats.py` gives the house state a level-5 Giratina
+(personality 0xD9E2A6AC, IV word 0x0A818BD9) and runs 808: before, HP 31/31, attack to special defence 17, 15, 14,
+15, 17, ability 46; after the second form, 19, 13, 14, 17, 15, ability 26, form bits 1. `form_test` reads the ROM's
+records and makes the same numbers; `play_test` runs 808 in play and saves a form that it reads back.
+`likely` (the explainer): the member map, the HP rule and its exceptions, and the white-out's setting by item. Not
+verified: the Pokédex's form record, a held item given or taken setting the form (`guess`), forms in the boxes.
+
 ## Next
 
 1. A second save of the same game made in the game, to see the halves alternate and the footer's first word grow.

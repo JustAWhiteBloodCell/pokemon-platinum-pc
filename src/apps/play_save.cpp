@@ -31,6 +31,13 @@ void update(formats::PartyMember &m, const sim::battle::Battler &b) {
 	}
 	auto &a = m.section(0);
 	put16(&a[2], b.item);
+	// The ability (A + 0x0D) and the form (B + 0x18 bits 3-7), which a form change rewrites (saves.md, Forms).
+	constexpr std::size_t kAbilityAt = 0x0D, kFormAt = 0x18;
+	constexpr unsigned kFormShift = 3;
+	constexpr std::uint8_t kBelowForm = 0x07;
+	a[kAbilityAt] = b.ability;
+	auto &flags = m.section(1)[kFormAt];
+	flags = static_cast<std::uint8_t>((flags & kBelowForm) | b.form << kFormShift);
 	put16(&a[8], static_cast<std::uint16_t>(b.experience));
 	put16(&a[10], static_cast<std::uint16_t>(b.experience >> 16));
 	std::ranges::copy(b.effort, a.begin() + 0x10);

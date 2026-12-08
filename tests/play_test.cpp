@@ -500,6 +500,9 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 	m.section(1)[0] = 33;
 	m.section(1)[8] = 35;
 	m.section(3)[0x1C] = 4;  // the ball: kept as it was
+	constexpr std::uint8_t kOvergrow = 65, kFemaleBit = 0x02;
+	m.section(0)[0x0D] = kOvergrow;  // the ability, read and written back
+	m.section(1)[0x18] = kFemaleBit;  // below the form's bits: kept
 	m.battle[4] = 6;
 	m.battle[6] = 20;
 	m.battle[8] = 23;
@@ -542,6 +545,9 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 	options.saveFile = *file;
 	constexpr std::uint16_t kRepel = 79;
 	options.party[0].item = kRepel;  // as GIVE would leave it: the entry's A + 2 (saves.md, Party entry)
+	PT_CHECK(options.party[0].ability == kOvergrow && options.party[0].form == 0);
+	constexpr std::uint8_t kForm = 3;
+	options.party[0].form = kForm;  // as a form change would leave it: B + 0x18 bits 3-7 (saves.md, Forms)
 	auto game = apps::Game::create(image, options);
 	PT_CHECK(game.has_value());
 	if (!game)
@@ -572,9 +578,10 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 		PT_CHECK(p.species() == 387 && p.hp() == 20 && p.maxHp() == 23 && p.move(0) == 33 && p.pp(0) == 35 &&
 		         p.section(3) == m.section(3));
 		PT_CHECK(p.section(0)[2] == kRepel && p.section(0)[3] == 0);
+		PT_CHECK(p.section(0)[0x0D] == kOvergrow && p.section(1)[0x18] == (kFemaleBit | kForm << 3));
 		apps::PlayOptions again;
 		PT_CHECK(apps::startFromSave(*back, again).has_value() && again.party.size() == 1 &&
-		         again.party[0].item == kRepel);  // and read back for play and its battles
+		         again.party[0].item == kRepel && again.party[0].form == kForm);  // and read back for play and its battles
 	}
 
 	// A catch in the grass east of the start: its entry as the game builds it, in the party or, with six, a box.
@@ -1960,6 +1967,32 @@ void windworksDrifloon(const rom::Image &image, apps::PlayOptions options) {
 	PT_CHECK(g.scripts().contexts.empty() && beaten && *beaten && g.scriptError().empty());
 }
 
+// 808's forms in play (game-scripts.md, Command 808; saves.md, Forms): the harness's level-5 Giratina takes Origin
+// at the next step, with its stats and ability, and 808's request is cleared.
+void giratinaFormed(const rom::Image &image, apps::PlayOptions options) {
+	auto data = sim::battle::readData(image);
+	PT_CHECK(data.has_value());
+	if (!data) {
+		return;
+	}
+	auto giratina = sim::battle::fixedPokemon(487, 5, 0xD9E2A6AC, 0x0A818BD9, *data);
+	PT_CHECK(giratina.has_value());
+	if (!giratina) {
+		return;
+	}
+	options.party = {*giratina};
+	options.scripts = {};
+	options.scripts.giratinaForms = script::GiratinaForms::Other;
+	auto g = apps::Game::create(image, options);
+	PT_CHECK(g.has_value());
+	if (!g) {
+		return;
+	}
+	PT_CHECK((*g)->step({}).has_value());
+	const sim::battle::Battler &b = (*g)->wild().party.front();
+	PT_CHECK(!(*g)->scripts().giratinaForms && b.form == 1 && b.ability == 26 && b.attack == 19 && b.spDefence == 15);
+}
+
 // A zone's level scripts (field-movement.md, Level scripts): the Valley Windworks' entry script places Drifloon on a
 // Friday only, before its people are placed; Sandgem's row (variable 0x4071 at 1) starts script 3 on the first idle
 // frame, and with the variable 0 nothing starts; the Sunyshore Gym's sets its walkways up.
@@ -2356,6 +2389,7 @@ void playersRom() {
 	namesMember(*image, options);
 	windworksDrifloon(*image, options);
 	levelScripts(*image, options);
+	giratinaFormed(*image, options);
 	friendshipChecker(*image, options);
 	opening(*image, options);
 	saveThrough(*image, options);
