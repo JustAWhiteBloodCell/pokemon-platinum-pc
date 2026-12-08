@@ -570,6 +570,25 @@ void spite() {
 	PT_CHECK(third && third->hit && s.battlers[1].pp[0] == 0);
 }
 
+// Gust (battle.md, Gust) is plain damage while no battler is in the air; Splash (battle.md, Splash) does nothing.
+void gustAndSplash() {
+	Data d = data();
+	constexpr std::uint16_t kGustMove = 90, kSplashMove = 89;  // not the ROM's numbers
+	d.moves[kGustMove] = mv(raw(Effect::Gust), raw(MoveKind::Physical), 35, raw(Target::Chosen));
+	d.moves[kSplashMove] = mv(raw(Effect::Splash), raw(MoveKind::Status), 0, raw(Target::User));
+	d.moves[kSplashMove].accuracy = 0;
+	const auto run = [&](std::uint16_t move) {
+		BattleState s = four(20, 10, 19, 9, 0x6057);
+		s.battlers[0].moves = {move, 0, 0, 0};
+		s.battlers[2].moves = s.battlers[1].moves = s.battlers[3].moves = {45, 0, 0, 0};
+		auto t = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+		return t ? s : BattleState{};
+	};
+	const BattleState gust = run(kGustMove), tackle = run(33), splash = run(kSplashMove);
+	PT_CHECK(gust.count == 4 && gust.battlers[1].hp == tackle.battlers[1].hp && gust.battlers[1].hp < 100);
+	PT_CHECK(splash.count == 4 && splash.battlers[1].hp == 100 && splash.battlers[0].stages == tackle.battlers[0].stages);
+}
+
 // Toxic (battle.md, Toxic): the counter rises before each turn's end loss of 1/16 of the maximum HP times it; at
 // Synchronize the user gets plain poison.
 void toxic() {
@@ -1353,6 +1372,7 @@ int main() {
 	taunt();
 	curse();
 	spite();
+	gustAndSplash();
 	flail();
 	ai();
 	flagsPerFoe();

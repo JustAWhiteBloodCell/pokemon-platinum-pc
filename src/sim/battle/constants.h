@@ -78,6 +78,7 @@ enum class Effect : std::uint16_t {
 	RaiseAllChance = 140,  // AncientPower: a chance to raise the user's five stats by one
 	RaiseAttackChance = 139,  // Metal Claw: a chance to raise the user's attack by one
 	Twister = 146,
+	Gust = 149,  // plain damage; double at a target in the air (Fly, Bounce: not played)
 	Stomp = 150,
 	Teleport = 153,
 	SuckerPunch = 248,  // damage only at a target about to use a move with power
@@ -89,6 +90,7 @@ enum class Effect : std::uint16_t {
 	Flail = 99,       // Flail and Reversal: power from the user's HP left
 	Protect = 111,    // Protect and Detect: moves that respect it miss the user this turn
 	Taunt = 175,      // the target cannot use moves of power 0 for 3 to 5 turns
+	Splash = 85,      // nothing happens
 	Spite = 100,      // the target's last move loses 4 PP, or what it has left
 	Curse = 109,      // a Ghost's: half its HP for a curse on the target; else Speed down, Attack and Defense up
 	Earthquake = 147,  // every other battler, the partner too; double power underground (Dig, not played)

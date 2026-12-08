@@ -457,6 +457,15 @@ of them differ. Safeguard also blocks it (see Safeguard); sun cannot come up: th
 `battle_turns.py`'s twister cases (48 of 48 turns the same) and `battle_doubles.py`'s for both player battlers (36 of
 36, 27 flinches). Its doubled power against a battler in Fly or Bounce cannot come up: the engine plays neither.
 
+**Gust** (move 16, effect 149, Flying, power 40) plays as plain damage: its doubled power at a battler in Fly or
+Bounce cannot come up, as for Twister. The AI scores it as plain damage (the sound load under flag 0). `confirmed`:
+`battle_doubles.py`'s gust cases, Gust beside Tackle for the player battlers against Tackle and Growl or Leer, and for
+Magnemite and Ralts against Tackle, five turns at 999 HP: 12 cases, 60 of 60 turns the same.
+
+**Splash** (move 150, effect 85) does nothing: no draw, a pass as for a move that takes, and the pass at the end. The
+AI scores it as a status move (the sound load under flag 0). `confirmed`: `battle_doubles.py`'s splash cases, as the
+gust cases with Splash: 12 cases, 60 of 60 turns the same; with only the pass at the end, 31 of them differ.
+
 **The trainer's AI.** No flag tests either effect, as the explainer reads it: they score as damaging moves,
 `confirmed` by the trainer's Ice Fang cases. A frozen target counts as one with any status (`likely`: no case has a
 status move aimed at a frozen target).

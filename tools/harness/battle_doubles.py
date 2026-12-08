@@ -707,6 +707,23 @@ CASES.update({
 	                          {**PLAYER, **moves(1, WATER_SPORT, EMBER), **moves(3, 33, WATER_SPORT), **SOLID})
 	   for k in range(6)},
 })
+# Gust (16, effect 149), Splash (150, effect 85), Magnitude (222, effect 126, at every other battler) and Charge (268,
+# effect 174, with ThunderShock). Each beside Tackle (Charge beside ThunderShock) for the player battlers against
+# Tackle and Growl or Leer, and for Magnemite and Ralts against Tackle. At 999 HP, so Magnitude knocks no one out.
+GUST, SPLASH, MAGNITUDE, CHARGE = 16, 150, 222, 268
+BIG = {(i, f): u16(999) for i in range(4) for f in (HP, MAX_HP)}
+CASES.update({
+	**{f"{name}-player{k}": Case((base + 0x2F4051F * k) & 0xFFFFFFFF, 5,
+	                             {**moves(0, move, other), **moves(2, other, move), **PLAIN_FOES, **BIG})
+	   for k in range(6) for name, move, other, base in (("gust", GUST, 33, 0xAE000000), ("splash", SPLASH, 33, 0xB0000000),
+	                                                     ("magnitude", MAGNITUDE, 33, 0xB2000000),
+	                                                     ("charge", CHARGE, THUNDERSHOCK, 0xB4000000))},
+	**{f"{name}-foes{k}": Case((base + 0x30516A1 * k) & 0xFFFFFFFF, 5,
+	                           {**PLAYER, **moves(1, move, other), **moves(3, other, move), **BIG})
+	   for k in range(6) for name, move, other, base in (("gust", GUST, 33, 0xAF000000), ("splash", SPLASH, 33, 0xB1000000),
+	                                                     ("magnitude", MAGNITUDE, 33, 0xB3000000),
+	                                                     ("charge", CHARGE, THUNDERSHOCK, 0xB5000000))},
+})
 # Gyro Ball (360, effect 219: power 25 x the target's speed / the user's + 1, at most 150, from the speeds the last
 # turn-order compare stored). For both player battlers against Tackle and Growl or Leer, at their own speed and at speed
 # 20 (the turn's first compare stores it before any move); and for Magnemite beside Ralts with Gyro Ball and Tackle.

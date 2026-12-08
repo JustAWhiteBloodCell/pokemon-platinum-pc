@@ -588,7 +588,8 @@ constexpr std::array kBasicFlagsOnly{Effect::FocusEnergy, Effect::Poison, Effect
                                      Effect::WakeUpSlap, Effect::Reflect, Effect::LightScreen, Effect::MorningSun,
                                      Effect::Feint, Effect::Revenge, Effect::Swagger, Effect::Recharge,
                                      Effect::Safeguard, Effect::Flail, Effect::Protect,
-                                     Effect::Taunt, Effect::Curse, Effect::Spite};
+                                     Effect::Taunt, Effect::Curse, Effect::Spite,
+                                     Effect::Splash};
 // Mud Sport, AncientPower, Metal Claw, Low Kick and Follow Me are measured under flags 0, 1, 2, 3 and 7 (battle.md, Mud
 // Sport; AncientPower; Metal Claw; Low Kick and Grass Knot; Follow Me).
 constexpr std::uint32_t kSportFlags = aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) |
@@ -627,7 +628,8 @@ constexpr std::array kStatusMeasured{Effect::Confuse,     Effect::Swagger,    Ef
                                      Effect::AquaRing,    Effect::FollowMe,   Effect::Metronome,  Effect::Reflect,
                                      Effect::LightScreen, Effect::MorningSun, Effect::Gravity,    Effect::Mimic,
                                      Effect::Toxic,       Effect::WillOWisp,  Effect::Safeguard,  Effect::Protect,
-                                     Effect::Taunt,       Effect::Curse,      Effect::Spite};
+                                     Effect::Taunt,       Effect::Curse,      Effect::Spite,
+                                     Effect::Splash};
 
 Result<void> measured(const Battler &self, const Battler &target, std::uint16_t id, const Move &m, std::uint32_t flags,
                       const Data &data, bool targetGuarded) {
@@ -877,7 +879,7 @@ constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::LowerAttack, Effect
                                 Effect::Feint, Effect::Gravity, Effect::Mimic, Effect::HighCritical,
                                 Effect::Earthquake, Effect::Revenge, Effect::SuckerPunch, Effect::Recharge,
                                 Effect::Safeguard, Effect::Flail, Effect::Protect, Effect::Taunt,
-                                Effect::Spite};
+                                Effect::Spite, Effect::Gust, Effect::Splash};
 // The abilities the AI always knows: a load reads them with no draw.
 constexpr std::array<Ability, 3> kAlwaysKnown{Ability::ShadowTag, Ability::MagnetPull, Ability::ArenaTrap};
 

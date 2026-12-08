@@ -1432,8 +1432,8 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 3> kMarks{{
 	{Effect::AquaRing, kAquaRing},
 }};
 
-// Mud Sport, Water Sport and Aqua Ring (battle.md, Mud Sport; Water Sport; Aqua Ring): no draw; it fails while its user carries the move's mark,
-// else the mark is set.
+// Mud Sport, Water Sport and Aqua Ring (battle.md, Mud Sport; Water Sport; Aqua Ring): no draw; it fails while its
+// user carries the move's mark, else the mark is set.
 Result<void> playMark(Context &c) {
 	const auto found = std::ranges::find(kMarks, static_cast<Effect>(c.move.effect), &std::pair<Effect, std::uint32_t>::first);
 	if (found == kMarks.end()) {
@@ -1793,6 +1793,16 @@ Result<void> playMimic(Context &c) {
 	return {};
 }
 
+// Splash (battle.md, Splash): nothing happens; no draw, a pass as for a move that takes, and the pass at the end.
+Result<void> playSplash(Context &c) {
+	Action a = actionOf(c, c.who);
+	a.hit = true;
+	pass(c.state);
+	c.turn.actions.push_back(a);
+	pass(c.state);
+	return {};
+}
+
 // Teleport fails in a trainer's battle: no draw, the pass at the end (battle.md, Teleport).
 Result<void> playTeleport(Context &c) {
 	if (c.state.kind != Kind::Trainer) {
@@ -1828,6 +1838,7 @@ const Family kFeintFamily{.handler = playFeint, .chosen = true, .aimed = true};
 const Family kProtectFamily{.handler = playProtect, .user = true};
 const Family kTauntFamily{.handler = playTaunt, .chosen = true, .aimed = true};
 const Family kCurseFamily{.handler = playCurse, .chosen = true};
+const Family kSplashFamily{.handler = playSplash, .user = true};
 const Family kSpiteFamily{.handler = playSpite, .chosen = true, .aimed = true};
 const Family kSuckerFamily{.handler = playSuckerPunch, .chosen = true, .aimed = true};
 const Family kSwaggerFamily{.handler = playSwagger, .chosen = true, .aimed = true};
@@ -1848,7 +1859,7 @@ const Family kMetronomeFamily{.handler = playMetronome, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 97> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 99> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -1869,6 +1880,7 @@ const std::array<std::pair<Effect, const Family *>, 97> kFamilies{{
 	{Effect::FakeOut, &kDamageFamily},
 	{Effect::Stomp, &kDamageFamily},
 	{Effect::Twister, &kDamageFamily},
+	{Effect::Gust, &kDamageFamily},
 	{Effect::IceFang, &kDamageFamily},
 	{Effect::Trap, &kDamageFamily},
 	{Effect::LowerAttackChance, &kDamageFamily},
@@ -1933,6 +1945,7 @@ const std::array<std::pair<Effect, const Family *>, 97> kFamilies{{
 	{Effect::Taunt, &kTauntFamily},
 	{Effect::Curse, &kCurseFamily},
 	{Effect::Spite, &kSpiteFamily},
+	{Effect::Splash, &kSplashFamily},
 	{Effect::SuckerPunch, &kSuckerFamily},
 	{Effect::Swagger, &kSwaggerFamily},
 	{Effect::Recharge, &kRechargeFamily},
