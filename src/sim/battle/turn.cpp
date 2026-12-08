@@ -83,7 +83,7 @@ Result<void> playable(const Battler &b, const Data &data) {
 		                        b.ability));
 	}
 	constexpr std::uint32_t kPlayedConditions = kConfusionTurns | kCurled | kTrapTurns | kBideLock | kBideTurns | kHeld |
-	                                            kIdentified | kFocused | kRecharging | kCursed;
+	                                            kIdentified | kFocused | kRecharging | kCursed | kRaging;
 	if ((b.condition & ~kPlayedConditions) != 0) {
 		return fail(std::format("battle: condition {:#x} of species {} is not played", b.condition, b.species));
 	}
@@ -320,6 +320,11 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 		if (!standing(state, who)) {
 			pass(state);  // a battler down still reaches the move's end (battle.md, Double battles: a whole turn)
 			continue;
+		}
+		// Rage's mark goes as a battler that chose another move acts (battle.md, Rage).
+		const std::uint16_t chosen = state.battlers[who].moves[choice[who].slot];
+		if (chosen >= data.moves.size() || data.moves[chosen].effect != raw(Effect::Rage)) {
+			state.battlers[who].condition &= ~kRaging;
 		}
 		const std::size_t from = turn.actions.size();
 		if (auto r = act(state, who, choice[who], data, speedOrder, turn); !r) {

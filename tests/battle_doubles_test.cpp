@@ -649,6 +649,25 @@ void endeavor() {
 	PT_CHECK(even.count == 4 && even.battlers[1].hp == 100);
 }
 
+// Rage (battle.md, Rage): a hit leaves the mark, each later hit on the user raises its attack, and the mark goes as it
+// acts with another move; the attack it gained stays.
+void rage() {
+	Data d = data();
+	constexpr std::uint16_t kRageMove = 84;  // not the ROM's number
+	d.moves[kRageMove] = mv(raw(Effect::Rage), raw(MoveKind::Physical), 20, raw(Target::Chosen));
+	BattleState s = four(20, 10, 19, 9, 0x2A6E);
+	s.battlers[0].moves = {kRageMove, 33, 0, 0};
+	s.battlers[0].pp = {20, 35, 0, 0};
+	s.battlers[2].moves = {45, 0, 0, 0};
+	s.battlers[1].moves = s.battlers[3].moves = {33, 0, 0, 0};
+	s.battlers[1].speed = s.battlers[3].speed = 5;  // the foes strike after the Rage
+	PT_CHECK(step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d).has_value());
+	const std::uint8_t raised = s.battlers[0].stages[Attack];
+	PT_CHECK((s.battlers[0].condition & kRaging) != 0 && raised > kNeutralStage && s.battlers[0].hp < 100);
+	PT_CHECK(step(s, {.player = {Choice{1, 1}, Choice{0, 1}}}, d).has_value());
+	PT_CHECK((s.battlers[0].condition & kRaging) == 0 && s.battlers[0].stages[Attack] >= raised);
+}
+
 // Toxic (battle.md, Toxic): the counter rises before each turn's end loss of 1/16 of the maximum HP times it; at
 // Synchronize the user gets plain poison.
 void toxic() {
@@ -1437,6 +1456,7 @@ int main() {
 	charge();
 	magnitude();
 	endeavor();
+	rage();
 	flail();
 	ai();
 	flagsPerFoe();

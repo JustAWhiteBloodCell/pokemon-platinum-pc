@@ -570,6 +570,10 @@ void strike(Context &c, std::uint8_t target, std::uint16_t dealt) {
 		s.stored[target] = static_cast<std::uint16_t>(s.stored[target] + dealt);
 		s.struckBy[target] = c.who;
 	}
+	// A raging battler still standing gains an attack stage, with no draw (battle.md, Rage).
+	if ((foe.condition & kRaging) != 0 && foe.hp > 0 && foe.stages[Attack] != kMaxStage) {
+		++foe.stages[Attack];
+	}
 }
 
 Result<void> fainted(Context &c, std::uint8_t target) {
@@ -999,6 +1003,16 @@ Result<void> playMagnitude(Context &c) {
 	                      .speedOrder = c.speedOrder, .turn = c.turn, .biding = c.biding, .id = c.id,
 	                      .previous = c.previous};
 	return playDamage(rolledContext);
+}
+
+// Rage (battle.md, Rage): plain damage; a hit leaves the mark on the user, a miss clears it.
+Result<void> playRage(Context &c) {
+	if (auto r = playDamage(c); !r) {
+		return r;
+	}
+	std::uint32_t &condition = c.state.battlers[c.who].condition;
+	condition = c.turn.actions.back().hit ? condition | kRaging : condition & ~kRaging;
+	return {};
 }
 
 // The strikes of a multi-hit move: Double Hit's two with no draw, else 2-5 from one or two draws (battle.md,
@@ -1884,6 +1898,7 @@ const Family kProtectFamily{.handler = playProtect, .user = true};
 const Family kTauntFamily{.handler = playTaunt, .chosen = true, .aimed = true};
 const Family kCurseFamily{.handler = playCurse, .chosen = true};
 const Family kSplashFamily{.handler = playSplash, .user = true};
+const Family kRageFamily{.handler = playRage, .chosen = true, .aimed = true};
 const Family kMagnitudeFamily{.handler = playMagnitude, .allOthers = true, .aimed = true};
 const Family kChargeFamily{.handler = playCharge, .user = true};
 const Family kSpiteFamily{.handler = playSpite, .chosen = true, .aimed = true};
@@ -1906,7 +1921,7 @@ const Family kMetronomeFamily{.handler = playMetronome, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 102> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 103> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -1996,6 +2011,7 @@ const std::array<std::pair<Effect, const Family *>, 102> kFamilies{{
 	{Effect::Splash, &kSplashFamily},
 	{Effect::Charge, &kChargeFamily},
 	{Effect::Magnitude, &kMagnitudeFamily},
+	{Effect::Rage, &kRageFamily},
 	{Effect::SuckerPunch, &kSuckerFamily},
 	{Effect::Swagger, &kSwaggerFamily},
 	{Effect::Recharge, &kRechargeFamily},

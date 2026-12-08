@@ -92,6 +92,7 @@ enum class Effect : std::uint16_t {
 	Taunt = 175,      // the target cannot use moves of power 0 for 3 to 5 turns
 	Splash = 85,      // nothing happens
 	Magnitude = 126,  // every other battler, at a power one draw per use picks from 10 to 150
+	Rage = 81,        // damage; while the mark lasts, each hit the user takes raises its attack
 	Endeavor = 189,   // the target's HP down to the user's; fails at a target with no more HP
 	Charge = 174,     // sp. def +1; the user's Electric moves at double power to the next turn's end
 	Spite = 100,      // the target's last move loses 4 PP, or what it has left
@@ -247,6 +248,8 @@ inline constexpr std::uint32_t kRecharging = 0x00400000;
 inline constexpr std::uint32_t kFocused = 0x00100000, kHeld = 0x04000000, kIdentified = 0x20000000;
 // A Ghost's Curse on the battler: it loses a quarter of its maximum HP at each turn's end (battle.md, Curse).
 inline constexpr std::uint32_t kCursed = 0x10000000;
+// Rage's mark on its user: each damaging hit it takes raises its attack by 1 (battle.md, Rage).
+inline constexpr std::uint32_t kRaging = 0x00800000;
 inline constexpr std::uint32_t kBideStart = 2 * kBideTurn;  // Bide's two turns of storing (battle.md, Bide)
 inline constexpr unsigned kTrapShift = 13;                 // the hold's counter, bits 13-15
 // Gyro Ball's power: 25 times the target's speed over the user's, plus 1, at most 150 (battle.md, Gyro Ball).

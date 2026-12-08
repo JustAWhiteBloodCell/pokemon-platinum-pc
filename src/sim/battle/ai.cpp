@@ -892,7 +892,7 @@ constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::LowerAttack, Effect
                                 Effect::Earthquake, Effect::Revenge, Effect::SuckerPunch, Effect::Recharge,
                                 Effect::Safeguard, Effect::Flail, Effect::Protect, Effect::Taunt,
                                 Effect::Spite, Effect::Gust, Effect::Splash, Effect::Charge,
-                                Effect::Endeavor};
+                                Effect::Endeavor, Effect::Rage};
 // The abilities the AI always knows: a load reads them with no draw.
 constexpr std::array<Ability, 3> kAlwaysKnown{Ability::ShadowTag, Ability::MagnetPull, Ability::ArenaTrap};
 

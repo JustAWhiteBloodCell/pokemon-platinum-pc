@@ -1470,6 +1470,25 @@ keeps the HP as it was, even above the new maximum, which the engine does not pl
 
 **Not measured:** a Ghost target (refused in a double battle); flag 2's HP rules (refused); Wonder Guard (refused).
 
+## Rage
+
+**Effect 81** (Rage 99, Normal, physical, power 20, at one chosen battler) plays as plain damage: accuracy, critical
+hit and random factor. A hit sets bit 0x800000 of the user's condition word (+0x70), the rage mark; a miss clears it
+(`likely`: no record has a Rage miss). Each damaging hit a marked battler takes while it still stands raises its attack
+stage by 1, up to 12, with no draw and no pass, from any attacker. The mark goes as its battler acts with another move
+that turn, so hits it takes before then still raise its attack; a switch clears it, Baton Pass too
+(`~/pt-explainer/out/effect-81.txt`). The explainer read the clear as an AND that would keep the bit and wipe the
+others; the records show the bit gone at the turn's end.
+
+The AI scores it as plain damage of power 20: no flag reads the mark.
+
+`confirmed`: `battle_doubles.py`'s rage cases, Rage beside Tackle and Tackle beside Rage for the player battlers
+against Tackle and Growl or Leer, and for Magnemite and Ralts against Tackle, six turns at 300 HP: 12 cases, 72 of 72
+turns the same. With no attack raise, 26 of them differ; with the mark kept after another move, 8; with the mark
+cleared as the turn starts in place of as its battler acts, 2.
+
+**Not measured:** a Rage miss; a switch while raging; the other bits of the condition word at the clear.
+
 ## Mimic
 
 **Effect 82** (Mimic 102) makes no draw. It copies the target's last used move (ctx+0x307C + 2 x battler) into the
