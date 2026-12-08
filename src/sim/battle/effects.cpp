@@ -1950,6 +1950,28 @@ Result<void> playEncore(Context &c) {
 	return {};
 }
 
+// Leech Seed (battle.md, Leech Seed): after the accuracy draw it fails at a Grass target or one already seeded; else
+// the target gets the mark and the user's battler. A pass if it takes, and one at the end.
+Result<void> playLeechSeed(Context &c) {
+	BattleState &s = c.state;
+	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
+	Battler &foe = s.battlers[target];
+	Action a = actionOf(c, target);
+	auto hit = aimHits(c, target, c.move);
+	if (!hit) {
+		return std::unexpected(hit.error());
+	}
+	const bool grass = foe.types[0] == Type::Grass || foe.types[1] == Type::Grass;
+	a.hit = *hit && !grass && (foe.moveEffects & kSeeded) == 0;
+	if (a.hit) {
+		foe.moveEffects |= kSeeded | c.who;
+		pass(s);
+	}
+	c.turn.actions.push_back(a);
+	pass(s);
+	return {};
+}
+
 // Teleport fails in a trainer's battle: no draw, the pass at the end (battle.md, Teleport).
 Result<void> playTeleport(Context &c) {
 	if (c.state.kind != Kind::Trainer) {
@@ -1987,6 +2009,7 @@ const Family kTauntFamily{.handler = playTaunt, .chosen = true, .aimed = true};
 const Family kCurseFamily{.handler = playCurse, .chosen = true};
 const Family kSplashFamily{.handler = playSplash, .user = true};
 const Family kRageFamily{.handler = playRage, .chosen = true, .aimed = true};
+const Family kLeechSeedFamily{.handler = playLeechSeed, .chosen = true, .aimed = true};
 const Family kEndureFamily{.handler = playProtect, .user = true};
 const Family kRolloutFamily{.handler = playRollout, .chosen = true, .aimed = true};
 const Family kSelfdestructFamily{.handler = playSelfdestruct, .allOthers = true, .aimed = true};
@@ -2013,7 +2036,7 @@ const Family kMetronomeFamily{.handler = playMetronome, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 108> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 109> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -2106,6 +2129,7 @@ const std::array<std::pair<Effect, const Family *>, 108> kFamilies{{
 	{Effect::Rage, &kRageFamily},
 	{Effect::Rollout, &kRolloutFamily},
 	{Effect::Endure, &kEndureFamily},
+	{Effect::LeechSeed, &kLeechSeedFamily},
 	{Effect::HiddenPower, &kDamageFamily},
 	{Effect::Encore, &kEncoreFamily},
 	{Effect::Selfdestruct, &kSelfdestructFamily},

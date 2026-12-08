@@ -1544,6 +1544,27 @@ the AI asked under Encore, 26 (and 9 refused); without flag 0's -8, 3.
 **Not measured:** an Encore on a move with no PP left or a barred effect; a switch; flag 2's block (refused); Encore
 in a single battle (refused).
 
+## Leech Seed
+
+**Effect 84** (Leech Seed 73, Grass, status, accuracy 90, at one chosen battler) seeds the target. After the accuracy
+draw it fails at a Grass target or one already seeded. Else it sets the target's mark (battler +0x80 bit 0x04) and
+the user's battler number in bits 0-1, with a pass; a pass at the end either way. At each turn's end, after the held
+items' check and before poison, a seeded battler still standing loses an eighth of its maximum HP (at least 1), and
+the battler in the stored slot, while it stands, gains the same, up to its maximum. Magic Guard keeps the loss off. A
+switch clears the mark (`~/pt-explainer/out/effect-84.txt`).
+
+The AI's flag 0 gives -10 at a target already seeded or Grass; past those tests it loads the target's ability, and
+Magic Guard gives -10.
+
+`confirmed`: `battle_doubles.py`'s leech cases, Leech Seed beside Tackle and Tackle beside Leech Seed for the player
+battlers against Tackle and Growl or Leer, and for Magnemite and Ralts against Tackle (the Turtwigs are Grass), six
+turns at 999 HP: 72 of 72 turns the same. Without the loss, 36 of them are the same; without the gain, 54; with no
+failure at a Grass target, 66; with a seeded target seeded again, 50; without flag 0's tests, 68.
+
+**Not measured:** a seeded battler that faints from the loss, and Liquid Ooze (both refused); Magic Guard on either
+side (refused for the AI); Big Root and Heal Block; a substitute (`likely`: it fails); the seeder switched out
+(`guess`: whoever stands in its slot gains); Baton Pass; flag 2's block (refused).
+
 ## Endure
 
 **Effect 116** (Endure 203, Normal, status, at the user, priority +3) has Protect's success rule, and shares its

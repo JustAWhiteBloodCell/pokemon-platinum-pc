@@ -59,6 +59,11 @@ std::uint32_t moveScore(const Move &m, const Battler &target, const Data &data) 
 	return lifted(m, target) ? 0 : typeScore(m.type, target.types, data.types, kNeutralScore);
 }
 
+// A target Leech Seed cannot take: already seeded, or Grass (battle.md, Leech Seed).
+bool seedless(const Battler &b) {
+	return (b.moveEffects & kSeeded) != 0 || b.types[0] == Type::Grass || b.types[1] == Type::Grass;
+}
+
 // The damaging moves the AI estimates at 0 damage, so they are never its strongest (battle.md, Sucker Punch; Recharge;
 // Magnitude; Self-Destruct).
 constexpr std::array kUnestimated{Effect::SuckerPunch, Effect::Recharge, Effect::Flail, Effect::Magnitude,
@@ -597,7 +602,7 @@ constexpr std::array kBasicFlagsOnly{Effect::FocusEnergy, Effect::Poison, Effect
                                      Effect::Safeguard, Effect::Flail, Effect::Protect,
                                      Effect::Taunt, Effect::Curse, Effect::Spite,
                                      Effect::Splash, Effect::Charge, Effect::Endeavor, Effect::Encore,
-                                     Effect::Selfdestruct, Effect::Rollout, Effect::Endure};
+                                     Effect::Selfdestruct, Effect::Rollout, Effect::Endure, Effect::LeechSeed};
 // Mud Sport, AncientPower, Metal Claw, Low Kick and Follow Me are measured under flags 0, 1, 2, 3 and 7 (battle.md, Mud
 // Sport; AncientPower; Metal Claw; Low Kick and Grass Knot; Follow Me).
 constexpr std::uint32_t kSportFlags = aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) |
@@ -641,7 +646,7 @@ constexpr std::array kStatusMeasured{Effect::Confuse,     Effect::Swagger,    Ef
                                      Effect::Toxic,       Effect::WillOWisp,  Effect::Safeguard,  Effect::Protect,
                                      Effect::Taunt,       Effect::Curse,      Effect::Spite,
                                      Effect::Splash,      Effect::Charge,     Effect::Endeavor,
-                                     Effect::Encore,      Effect::Endure};
+                                     Effect::Encore,      Effect::Endure,     Effect::LeechSeed};
 
 Result<void> measured(const Battler &self, const Battler &target, std::uint16_t id, const Move &m, std::uint32_t flags,
                       const Data &data, bool targetGuarded) {
@@ -699,6 +704,10 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	      typeScore(m.type, target.types, data.types, kNeutralScore) == kFourTimesScore))) {
 		return fail(std::format("battle: the trainer AI with Will-O-Wisp at ability {} or a target 4 times weak to "
 		                        "Fire is not measured", target.ability));
+	}
+	// Leech Seed: flag 0's -10 at Magic Guard (battle.md, Leech Seed).
+	if (e == Effect::LeechSeed && target.ability == Ability::MagicGuard) {
+		return fail("battle: the trainer AI with Leech Seed at Magic Guard is not measured");
 	}
 	// Curse: flag 0's tests with Simple, and its -10 at Magic Guard for a Ghost (battle.md, Curse).
 	if (e == Effect::Curse && (self.ability == Ability::Simple || target.ability == Ability::MagicGuard)) {
@@ -805,7 +814,7 @@ struct Useless {
 	UselessTest test;
 	int change = score::kUseless;
 };
-const std::array<Useless, 31> kUselessWhen{{
+const std::array<Useless, 32> kUselessWhen{{
 	// Endeavor at a type it cannot touch (battle.md, Endeavor); Hidden Power again (battle.md, Hidden Power).
 	{Effect::Endeavor, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
 	{Effect::HiddenPower, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
@@ -857,6 +866,7 @@ const std::array<Useless, 31> kUselessWhen{{
 		        });
 	 }},
 	{Effect::Safeguard, [](const Scoring &c, const Move &) { return c.guarded; }, score::kSafeguardUp},
+	{Effect::LeechSeed, [](const Scoring &c, const Move &) { return seedless(c.target); }},  // battle.md, Leech Seed
 	// Curse: a Ghost's at a target already cursed; another's with its Attack stage at the limit, else its Defence's
 	// (battle.md, Curse).
 	{Effect::Curse,
@@ -951,6 +961,11 @@ Result<void> guessAbilities(Scoring &c, std::size_t s, const Move &m) {
 	} else if (m.effect == Effect::Curse) {
 		// A Ghost's Curse loads the target's again unless it is already cursed (battle.md, Curse).
 		if (ghostly(c.self) && (target.condition & kCursed) == 0) {
+			loads[count++] = &kCurseLoad;
+		}
+	} else if (m.effect == Effect::LeechSeed) {
+		// Only past the seeded and Grass tests (battle.md, Leech Seed).
+		if (!seedless(target)) {
 			loads[count++] = &kCurseLoad;
 		}
 	} else if (m.effect == Effect::Minimize) {

@@ -88,7 +88,7 @@ Result<void> playable(const Battler &b, const Data &data) {
 		return fail(std::format("battle: condition {:#x} of species {} is not played", b.condition, b.species));
 	}
 	if ((b.moveEffects & ~(kImprisoning | kImprisonSeen | kMagnetRisen | kMudSport | kWaterSport | kAquaRing | kMinimized |
-	                       kCharged)) != 0) {
+	                       kCharged | kSeeded | kSeeder)) != 0) {
 		return fail(std::format("battle: move effects {:#x} of species {} are not played", b.moveEffects, b.species));
 	}
 	if ((b.counters & ~(kRiseTurns | kMimicked)) != 0) {
@@ -166,6 +166,28 @@ std::array<std::uint8_t, 4> sortForTurn(BattleState &state, const std::array<int
 	return order;
 }
 
+// Leech Seed's loss at the turn's end, after the held items and before poison: an eighth of the maximum HP, at least
+// 1, to the battler in the seeder's slot while it stands; none with Magic Guard (battle.md, Leech Seed).
+Result<void> sapped(BattleState &state, std::uint8_t b, Turn &turn) {
+	Battler &x = state.battlers[b];
+	const auto seeder = static_cast<std::uint8_t>(x.moveEffects & kSeeder);
+	if ((x.moveEffects & kSeeded) == 0 || x.hp == 0 || x.ability == Ability::MagicGuard || !standing(state, seeder)) {
+		return {};
+	}
+	Battler &gainer = state.battlers[seeder];
+	if (x.ability == Ability::LiquidOoze) {
+		return fail("battle: Leech Seed at Liquid Ooze is not measured");
+	}
+	const auto loss = static_cast<std::uint16_t>(std::max(x.maxHp / kSeedShare, 1));
+	if (loss >= x.hp) {
+		return fail(std::format("battle: battler {} fainting from Leech Seed is not measured", b));
+	}
+	x.hp = static_cast<std::uint16_t>(x.hp - loss);
+	turn.sapped[b] = loss;
+	gainer.hp = static_cast<std::uint16_t>(std::min<std::uint32_t>(gainer.hp + loss, gainer.maxHp));
+	return {};
+}
+
 // Poison and burn, then a hold, at the turn's end, with no draw (battle.md, Burn and poison; Wrap and Bind), and the
 // Future Sight's landing (its place in the order is a guess), and the lasting effects' turns (Lucky Chant; Lock-On).
 Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn) {
@@ -178,6 +200,9 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn) {
 		}
 		// The held items' check comes after Aqua Ring, before the losses (battle.md, Held items).
 		turn.berried[b] = static_cast<std::uint16_t>(turn.berried[b] + heldHeal(x, data));
+		if (auto r = sapped(state, b, turn); !r) {
+			return r;
+		}
 		const std::uint16_t lost = residual(x);
 		if (lost >= x.hp && lost > 0 && state.count != 4) {
 			return fail(std::format("battle: battler {} fainting from poison or a burn in a single battle is not "

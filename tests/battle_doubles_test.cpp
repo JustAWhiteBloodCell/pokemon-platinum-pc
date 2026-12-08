@@ -764,6 +764,29 @@ void endure() {
 	PT_CHECK(s.battlers[0].hp == 1);
 }
 
+// Leech Seed (battle.md, Leech Seed): the mark and the seeder's battler on the target, an eighth of its maximum HP to
+// the seeder at the turn's end, and a failure at a Grass target.
+void leechSeed() {
+	Data d = data();
+	constexpr std::uint16_t kSeedMove = 79;  // not the ROM's number
+	d.moves[kSeedMove] = mv(raw(Effect::LeechSeed), raw(MoveKind::Status), 0, raw(Target::Chosen));
+	const auto run = [&](std::uint8_t type) {
+		BattleState s = four(20, 10, 19, 9, 0x5EED);
+		s.battlers[2].moves = {kSeedMove, 0, 0, 0};
+		s.battlers[2].pp = {10, 0, 0, 0};
+		s.battlers[2].hp = 50;
+		s.battlers[0].moves = s.battlers[1].moves = s.battlers[3].moves = {45, 0, 0, 0};
+		s.battlers[1].types = {type, type};
+		auto t = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+		return t ? s : BattleState{};
+	};
+	const BattleState seeded = run(raw(Type::Normal)), grass = run(raw(Type::Grass));
+	const Battler &foe = seeded.battlers[1];
+	PT_CHECK(seeded.count == 4 && foe.moveEffects == (kSeeded | 2));
+	PT_CHECK(foe.hp == foe.maxHp - foe.maxHp / kSeedShare && seeded.battlers[2].hp == 50 + foe.maxHp / kSeedShare);
+	PT_CHECK(grass.count == 4 && grass.battlers[1].moveEffects == 0);
+}
+
 // Toxic (battle.md, Toxic): the counter rises before each turn's end loss of 1/16 of the maximum HP times it; at
 // Synchronize the user gets plain poison.
 void toxic() {
@@ -1563,6 +1586,7 @@ int main() {
 	selfdestruct();
 	rollout();
 	endure();
+	leechSeed();
 	flail();
 	ai();
 	flagsPerFoe();
