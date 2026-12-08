@@ -241,7 +241,17 @@ no sound but the pick's, nor on the closing A; with the RAM zone header's map ty
 frame 33, 0x603 plays on 107, the location becomes the escape location (411, 105, 876) on 289, and with left held from
 10 frames after, the facing first changes on frame 430. Not run: someone along (with flag 0x961 set the field menu did
 not open, so entry 111 is the explainer's reading, `likely`). The engine takes the Escape Rope on the A's frame (the
-game after its bag closes, on 33); the spin, the white fade and 0x603 are not drawn or played, as for Dig (O122).
+game after its bag closes, on 33).
+
+The sequence, `confirmed` by `tools/harness/bag_use_rope.py` (the same cave case, every frame to 650): the bag fades
+to black over frames 1-19, stays black, and the field fades back in over 92-102. 0x603 starts on 107. The player then
+spins down, left, up, right: a turn every 10 frames from 108, every 6 from 148, every 2 from 172; from 190 the turns
+come in tens (up, right, down and left 2 frames apart, left held 4), the last on 272, and up again on 287. The screen
+fades to white over 262-272 (mean brightness 148, 168, 183, 203, 224, then all white), stays white through the warp on
+289, and fades back in over 430-440, two frames a step, as the pad is read again. After the warp the player faces the
+escape location's way (0, up, here). The engine plays the spin from `sim::kRopeSpin`, 0x603 on 107
+(`sim::kRopeSoundFrame`) and the white fade in six steps of two frames each way (`apps::ropeWhite`; the steps' levels
+are `likely`, from the brightness). It does not draw the bag's black fade, and the field shows at once (O122).
 
 ### Naming a member
 

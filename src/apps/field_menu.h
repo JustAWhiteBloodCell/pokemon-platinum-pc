@@ -152,11 +152,12 @@ public:
 														const sim::battle::Data *data = nullptr);
 	// Whether the board takes the message box's place: play then draws no box.
 	[[nodiscard]] static bool boardShown(const script::ScriptState &scripts, const MessageBox &box);
-	// The pictures to draw over the field, in order. Their textures are the renderer's, kept until the picture after
+	// The pictures to draw over the field, in order, the last a fade `white` levels of 16 toward white if any. Their textures are the renderer's, kept until the picture after
 	// the one that draws them has ended; forget() lets go of them before the renderer goes.
 	[[nodiscard]] rom::Result<std::span<const PlayDrawing::Overlay>> overlays(render::Renderer &renderer,
 																			  const script::ScriptState &scripts,
-																			  const MessageBox &box);
+																			  const MessageBox &box,
+																			  std::uint8_t white = 0);
 	// The field menu on X: one frame of the player's presses. Opens the menu on Menu when the field is still (no
 	// battle, script, message or motion), on the entry chosen last. Returns whether the menu has the frame, the field
 	// then waiting. Pokémon opens the party screen; entries other than Exit say they are not there yet.
@@ -417,6 +418,8 @@ private:
 	std::shared_ptr<const render::Texture> yesNo_, boardTexture_;
 	std::optional<std::pair<bool, std::uint8_t>> fadeDrawn_;
 	std::shared_ptr<const render::Texture> fadeTexture_;
+	std::optional<std::uint8_t> whiteDrawn_;  // the Escape Rope's white (Game::ropeWhite)
+	std::shared_ptr<const render::Texture> whiteTexture_;
 	std::vector<std::shared_ptr<const render::Texture>> leaving_, gone_;
 	std::vector<PlayDrawing::Overlay> overlays_;
 };

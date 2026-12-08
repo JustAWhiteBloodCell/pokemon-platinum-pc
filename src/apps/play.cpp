@@ -702,6 +702,22 @@ sim::Party partyOf(const sim::wild::State &wild) {
 
 }  // namespace
 
+std::uint8_t ropeWhite(const sim::FieldState &state, std::optional<std::uint64_t> endedOn) {
+	const auto level = [](std::uint32_t steps) {
+		return static_cast<std::uint8_t>(kFadeLevels * std::min(steps, kRopeWhiteSteps) / kRopeWhiteSteps);
+	};
+	if (state.partyUse && state.partyUse->use == sim::PartyUse::EscapeRope) {
+		const std::uint16_t e = state.partyUse->elapsed;
+		return e < kRopeWhiteFrom ? 0 : level((std::uint32_t{e} - kRopeWhiteFrom) / kRopeWhiteStepFrames);
+	}
+	if (!endedOn || state.frames < *endedOn) {
+		return 0;
+	}
+	const std::uint64_t since = state.frames - *endedOn;
+	return static_cast<std::uint8_t>(
+		kFadeLevels - level(static_cast<std::uint32_t>(std::min<std::uint64_t>(since + 1, kFadeLevels) / kRopeWhiteStepFrames)));
+}
+
 rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool held) {
 	if (!field_) {
 		return std::unexpected(Error{"no rules loaded"});
@@ -964,6 +980,13 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	}
 	// What the step asked to be heard leaves the state with it, for whoever plays it (nothing yet, O35).
 	sounds.insert(sounds.end(), scripts.sounds.begin(), scripts.sounds.end());
+	if (next->partyUse && next->partyUse->use == sim::PartyUse::EscapeRope &&
+		next->partyUse->elapsed == sim::kRopeSoundFrame) {
+		sounds.push_back(sim::kRopeSound);
+	}
+	if (state.partyUse && state.partyUse->use == sim::PartyUse::EscapeRope && !next->partyUse) {
+		ropeEnded_ = next->frames;
+	}
 	std::vector<std::uint16_t> cries = std::move(scripts.cries);
 	scripts.sounds.clear();
 	scripts.cries.clear();

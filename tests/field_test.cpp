@@ -1588,18 +1588,28 @@ void partyUses() {
 	while (r.state.motion != Motion::Stand)
 		r.step({});
 
-	// The Escape Rope from the cave again: the warp on frame 289, the pad read again from frame 289 + 140.
+	// The Escape Rope from the cave again: the player spins as kRopeSpin says, the warp on frame 289 leaves the player
+	// facing the escape location's way, and the pad is read again from frame 289 + 140.
 	r.state.zone = 1, r.state.x = 20, r.state.z = 20;
+	r.state.escape->facing = Facing::Up;
 	PT_CHECK(r.world.use(r.state, r.scripts, files, {}, PartyUse::EscapeRope, 0).has_value());
 	PT_CHECK(sim::load(sim::save(r.state)) == r.state);
-	for (int f = 1; f < sim::kRopeFrames; ++f)
+	bool spun = true;
+	for (int f = 1; f < sim::kRopeFrames; ++f) {
 		r.step(up);
-	PT_CHECK(r.state.zone == 1 && r.state.x == 20);
+		for (std::size_t k = 0; k < sim::kRopeSpin.size(); ++k) {
+			const bool last = k + 1 == sim::kRopeSpin.size();
+			if (sim::kRopeSpin[k].frame <= f && (last || f < sim::kRopeSpin[k + 1].frame)) {
+				spun = spun && r.state.facing == sim::kRopeSpin[k].facing;
+			}
+		}
+	}
+	PT_CHECK(spun && r.state.zone == 1 && r.state.x == 20);
 	r.step(up);
-	PT_CHECK(r.state.zone == 0 && r.state.x == 10 && r.state.z == 9 && r.state.facing == Facing::Down);
+	PT_CHECK(r.state.zone == 0 && r.state.x == 10 && r.state.z == 9 && r.state.facing == Facing::Up);
 	for (int f = 1; f < sim::kRopeArrivalFrames; ++f)
 		r.step(left);
-	PT_CHECK(!r.state.partyUse && r.state.facing == Facing::Down);
+	PT_CHECK(!r.state.partyUse && r.state.facing == Facing::Up);
 	r.step(left);
 	r.step(left);
 	PT_CHECK(r.state.facing == Facing::Left);

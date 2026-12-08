@@ -2079,6 +2079,13 @@ Result<FieldState> Field::playUse(const FieldState &state, const script::ScriptS
 		return next;
 	}
 	const auto [warpFrame, arrival] = warpFrames(u.use);
+	if (u.use == PartyUse::EscapeRope && u.elapsed < warpFrame) {
+		for (const SpinStep &step : kRopeSpin) {
+			if (step.frame == u.elapsed) {
+				next.facing = step.facing;
+			}
+		}
+	}
 	if (u.elapsed + 1 == warpFrame + arrival) {
 		next.partyUse.reset();
 	}
@@ -2094,7 +2101,7 @@ Result<FieldState> Field::playUse(const FieldState &state, const script::ScriptS
 	next.x = u.to.x;
 	next.z = u.to.z;
 	next.y = *ground != FieldWorld::noHeight ? static_cast<std::int32_t>(*ground) : 0;
-	next.facing = Facing::Down;
+	next.facing = u.use == PartyUse::EscapeRope ? u.to.facing : Facing::Down;
 	next.motion = Motion::Stand;
 	next.frame = next.length = 0;
 	next.ride = Ride::Walk;

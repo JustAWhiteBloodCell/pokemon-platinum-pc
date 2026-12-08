@@ -122,6 +122,28 @@ inline constexpr std::uint16_t kPartyArrivalFrames = 297, kFlyArrivalFrames = 29
 // The same for the Escape Rope, counting the A on USE as 1.
 inline constexpr std::uint16_t kRopeFrames = 289, kRopeArrivalFrames = 140;
 
+// The Escape Rope's spin (field-menus.md, Escape Rope): from each frame on, counting the A on USE as 1, the player
+// faces the way given, as the harness saw it (tools/harness/bag_use_rope.py); its sound starts on kRopeSoundFrame.
+// After the warp the player faces the escape location's way.
+struct SpinStep {
+	std::uint16_t frame = 0;
+	Facing facing = Facing::Down;
+};
+inline constexpr std::array<SpinStep, 51> kRopeSpin{{
+	{108, Facing::Down}, {118, Facing::Left}, {128, Facing::Up}, {138, Facing::Right}, {148, Facing::Down},
+	{154, Facing::Left}, {160, Facing::Up}, {166, Facing::Right}, {172, Facing::Down}, {174, Facing::Left},
+	{176, Facing::Up}, {178, Facing::Right}, {180, Facing::Down}, {182, Facing::Left}, {184, Facing::Up},
+	{186, Facing::Right}, {190, Facing::Up}, {192, Facing::Right}, {194, Facing::Down}, {196, Facing::Left},
+	{200, Facing::Up}, {202, Facing::Right}, {204, Facing::Down}, {206, Facing::Left}, {210, Facing::Up},
+	{212, Facing::Right}, {214, Facing::Down}, {216, Facing::Left}, {220, Facing::Up}, {222, Facing::Right},
+	{224, Facing::Down}, {226, Facing::Left}, {230, Facing::Up}, {232, Facing::Right}, {234, Facing::Down},
+	{236, Facing::Left}, {240, Facing::Up}, {242, Facing::Right}, {244, Facing::Down}, {246, Facing::Left},
+	{250, Facing::Up}, {252, Facing::Right}, {254, Facing::Down}, {256, Facing::Left}, {260, Facing::Up},
+	{262, Facing::Right}, {264, Facing::Down}, {266, Facing::Left}, {270, Facing::Up}, {272, Facing::Right},
+	{287, Facing::Up}
+}};
+inline constexpr std::uint16_t kRopeSound = 0x603, kRopeSoundFrame = 107;
+
 // A heal point's town as Fly sees it (field-movement.md, Fly): its outside tile, whether entering that zone opens it,
 // and its number, whose event flag `firstTownFlag` + number marks it open.
 struct Town {

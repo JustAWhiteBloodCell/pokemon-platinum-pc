@@ -116,6 +116,13 @@ inline constexpr std::uint32_t kDoorModelCount = 20;
 // The prop whose texture animations 572 plays (game-scripts.md, Command 572): loaded with its poses as doors are. Its
 // pose steps every kPropPoseFrames frames from kPropFirstFrame after the 572 and goes round kPropLoops times.
 inline constexpr std::uint32_t kAnimatedPropModel = 0x1F2;
+// The Escape Rope's white fade (Game::ropeWhite), as tools/harness/bag_use_rope.py saw it.
+inline constexpr std::uint16_t kRopeWhiteFrom = 260;
+inline constexpr std::uint32_t kRopeWhiteSteps = 6, kRopeWhiteStepFrames = 2, kFadeLevels = 16;
+// How far the screen is faded to white, 0-16, for the Escape Rope (field-menus.md, Escape Rope): from kRopeWhiteFrom
+// frames after the A on USE, a step every kRopeWhiteStepFrames up to white; white through the warp; after the rope ended
+// on field frame `endedOn`, back in the same steps.
+[[nodiscard]] std::uint8_t ropeWhite(const sim::FieldState &state, std::optional<std::uint64_t> endedOn);
 inline constexpr std::uint16_t kPropFirstFrame = 5, kPropPoseFrames = 2, kPropLoops = 4;
 [[nodiscard]] rom::Result<std::vector<std::uint32_t>> doorModels(const rom::Image &image);
 // Each sound's player and length, and each species' cry's, from the ROM's sound archive (docs/re/sound.md, Length).
@@ -328,6 +335,8 @@ public:
 	[[nodiscard]] rom::Result<void> reload();
 
 	const sim::FieldState &state() const { return state_; }
+	// The Escape Rope's white now (apps::ropeWhite). The frame it ended on is not in the saved state.
+	[[nodiscard]] std::uint8_t ropeWhite() const { return apps::ropeWhite(state_, ropeEnded_); }
 	const script::ScriptState &scripts() const { return scripts_; }
 	const MessageBox &box() const { return box_; }
 	// The party, the field generator and the battle that is on, if one is: what battle drawing reads.
@@ -423,6 +432,7 @@ private:
 	std::optional<formats::Save> startSave_;
 	std::array<std::uint8_t, 3> date_{};
 	std::vector<std::uint8_t> saveFile_;
+	std::optional<std::uint64_t> ropeEnded_;  // the field frame the last Escape Rope ended on (ropeWhite)
 	Heard heard_;
 	std::string scriptError_;
 };

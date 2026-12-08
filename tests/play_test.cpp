@@ -243,6 +243,26 @@ void drawnTour(const rom::Image &image, const fs::Tree &tree, apps::PlayOptions 
 	PT_CHECK(!usual.empty() && usual.size() == saving.size() && usual.back() != saving.back() && textures() == usual);
 }
 
+// The Escape Rope's white (tools/harness/bag_use_rope.py): none before frame 262, a step every 2 frames to white on
+// 272, white through the warp, and back in the same steps after it ends, clear 11 frames on.
+void ropeWhitened() {
+	sim::FieldState state;
+	const auto at = [&](std::uint16_t elapsed) {
+		state.partyUse = sim::Using{sim::PartyUse::EscapeRope, elapsed, {}};
+		return apps::ropeWhite(state, std::nullopt);
+	};
+	PT_CHECK(at(261) == 0 && at(262) > 0 && at(264) > at(262) && at(271) < apps::kFadeLevels);
+	PT_CHECK(at(272) == apps::kFadeLevels && at(sim::kRopeFrames + 1) == apps::kFadeLevels);
+	state.partyUse.reset();
+	constexpr std::uint64_t kEnded = 1000;
+	const auto after = [&](std::uint64_t frames) {
+		state.frames = kEnded + frames;
+		return apps::ropeWhite(state, kEnded);
+	};
+	PT_CHECK(after(0) == apps::kFadeLevels && after(1) < apps::kFadeLevels && after(10) > 0 && after(11) == 0);
+	PT_CHECK(apps::ropeWhite(state, std::nullopt) == 0);
+}
+
 // A shop of goods closes at once in play, nothing bought (O125).
 void goodsShopClosed() {
 	script::ScriptState scripts;
@@ -2216,6 +2236,7 @@ void playersRom() {
 	propAnimated(*image, tree, options);
 	boxSlotsCounted();
 	goodsShopClosed();
+	ropeWhitened();
 	conditionsGiven();
 	fromSave(*image, options);
 	savesFromPlay(*image, options);
