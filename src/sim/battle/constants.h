@@ -92,6 +92,7 @@ enum class Effect : std::uint16_t {
 	Taunt = 175,      // the target cannot use moves of power 0 for 3 to 5 turns
 	Splash = 85,      // nothing happens
 	Magnitude = 126,  // every other battler, at a power one draw per use picks from 10 to 150
+	HiddenPower = 135,  // type and power from the user's IVs
 	Rage = 81,        // damage; while the mark lasts, each hit the user takes raises its attack
 	Endeavor = 189,   // the target's HP down to the user's; fails at a target with no more HP
 	Charge = 174,     // sp. def +1; the user's Electric moves at double power to the next turn's end
@@ -289,6 +290,13 @@ inline constexpr std::uint16_t kAquaRingShare = 16;
 inline constexpr std::uint32_t kMagnitudeSpan = 100;
 inline constexpr std::array<std::pair<std::uint8_t, std::uint8_t>, 7> kMagnitudeBands{
 	{{5, 10}, {15, 30}, {35, 50}, {65, 70}, {85, 90}, {95, 110}, {100, 150}}};
+// Hidden Power (battle.md, Hidden Power): from each IV a bit, weighted 1 for HP up to 32 for sp. def, summed to 0-63;
+// the power is the least plus the second bits' sum x the span / the top; the type is 1 plus the lowest bits' sum x the
+// types / the top, one more from the skipped type (9, none) on.
+inline constexpr std::uint32_t kHiddenLeast = 30, kHiddenSpan = 40, kHiddenTypes = 15, kHiddenTop = 63;
+inline constexpr std::uint8_t kHiddenSkipped = 9;
+// The IV word, battler +0x14: six IVs of five bits, HP first.
+inline constexpr std::uint32_t kIvCount = 6, kIvBits = 5, kIvMask = 31;
 // Charge's mark in the move-effect word: the user's Electric moves at double power; and the turn ends it lasts, the
 // use's included (battle.md, Charge).
 inline constexpr std::uint32_t kCharged = 0x200;

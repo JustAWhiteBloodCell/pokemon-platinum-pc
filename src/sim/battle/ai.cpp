@@ -551,6 +551,7 @@ struct Scoring {
 	bool guarded, targetGuarded;
 	std::uint32_t selfSpeed, targetSpeed, partnerSpeed;
 	std::array<const Move *, 4> moves{};
+	std::array<Move, 4> own{};  // each slot's move as the AI reads it: Hidden Power's type and power (battle.md)
 	std::array<std::uint16_t, 4> estimated{};
 	std::uint16_t best = 0, strongest = 0;
 	std::array<int, 4> score{};
@@ -655,7 +656,8 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 		                        target.ability));
 	}
 	// Flag 0's -10 at a Wonder Guard target the move is not super effective at (battle.md, Magnitude; Endeavor).
-	if ((e == Effect::Magnitude || e == Effect::Endeavor) && target.ability == Ability::WonderGuard) {
+	if ((e == Effect::Magnitude || e == Effect::Endeavor || e == Effect::HiddenPower) &&
+	    target.ability == Ability::WonderGuard) {
 		return fail(std::format("battle: the trainer AI with effect {} at Wonder Guard is not measured", e));
 	}
 	if (std::ranges::any_of(kChantFlagsOnly, [&](Effect only) { return e == only; }) &&
@@ -796,9 +798,10 @@ struct Useless {
 	UselessTest test;
 	int change = score::kUseless;
 };
-const std::array<Useless, 26> kUselessWhen{{
-	// Endeavor at a type it cannot touch (battle.md, Endeavor).
+const std::array<Useless, 27> kUselessWhen{{
+	// Endeavor at a type it cannot touch (battle.md, Endeavor); Hidden Power again (battle.md, Hidden Power).
 	{Effect::Endeavor, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
+	{Effect::HiddenPower, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
 	{Effect::Teleport, [](const Scoring &, const Move &) { return true; }},
 	{Effect::LuckyChant, [](const Scoring &c, const Move &) { return c.chanting; }},
 	{Effect::LockOn,
@@ -892,7 +895,7 @@ constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::LowerAttack, Effect
                                 Effect::Earthquake, Effect::Revenge, Effect::SuckerPunch, Effect::Recharge,
                                 Effect::Safeguard, Effect::Flail, Effect::Protect, Effect::Taunt,
                                 Effect::Spite, Effect::Gust, Effect::Splash, Effect::Charge,
-                                Effect::Endeavor, Effect::Rage};
+                                Effect::Endeavor, Effect::Rage, Effect::HiddenPower};
 // The abilities the AI always knows: a load reads them with no draw.
 constexpr std::array<Ability, 3> kAlwaysKnown{Ability::ShadowTag, Ability::MagnetPull, Ability::ArenaTrap};
 
@@ -1344,7 +1347,7 @@ Result<void> estimateAll(Scoring &c, const Battler *partner, std::uint32_t flags
 			return fail(std::format("battle: the trainer AI beside move {} of effect 87 is not measured", id));
 		}
 		if ((*m)->effect == Effect::LevelDamage || ((*m)->power > 0 && (*m)->kind != MoveKind::Status)) {
-			const Move used = sported(charged(**m, *partner), c.sports);
+			const Move used = sported(charged(hidden(**m, *partner), *partner), c.sports);
 			auto d = aiEstimate(*partner, c.target, used, c.data, c.partnerSpeed, c.targetSpeed, c.targetScreens,
 			                    c.targetPartner != nullptr);
 			if (!d) {
@@ -1389,10 +1392,11 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 			c.score[s] = score::kBarred;
 			continue;
 		}
-		if (auto r = measured(self, target, self.moves[s], **m, flags, data, lasting.targetGuarded); !r) {
+		c.own[s] = hidden(**m, self);
+		if (auto r = measured(self, target, self.moves[s], c.own[s], flags, data, lasting.targetGuarded); !r) {
 			return std::unexpected(r.error());
 		}
-		c.moves[s] = *m;
+		c.moves[s] = &c.own[s];
 		c.score[s] = score::kUsable;
 	}
 	if (auto r = estimateAll(c, partner != nullptr ? partner : lasting.fallenPartner, flags); !r) {

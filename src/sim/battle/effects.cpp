@@ -1443,7 +1443,7 @@ Result<void> playMetronome(Context &c) {
 		return fail(std::format("battle: Metronome called move {}, which is not played: {}", called, p.error().message));
 	}
 	const Move &m = c.data.moves[called];
-	const Move used = sported(charged(m, s.battlers[c.who]), sportsOn(std::span(s.battlers).first(s.count)));
+	const Move used = sported(charged(hidden(m, s.battlers[c.who]), s.battlers[c.who]), sportsOn(std::span(s.battlers).first(s.count)));
 	std::uint8_t target = c.choice.target;
 	if (m.target == Target::Chosen) {
 		target = pickFoe(s, c.who);
@@ -1921,7 +1921,7 @@ const Family kMetronomeFamily{.handler = playMetronome, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 103> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 104> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -2012,6 +2012,7 @@ const std::array<std::pair<Effect, const Family *>, 103> kFamilies{{
 	{Effect::Charge, &kChargeFamily},
 	{Effect::Magnitude, &kMagnitudeFamily},
 	{Effect::Rage, &kRageFamily},
+	{Effect::HiddenPower, &kDamageFamily},
 	{Effect::SuckerPunch, &kSuckerFamily},
 	{Effect::Swagger, &kSwaggerFamily},
 	{Effect::Recharge, &kRechargeFamily},
@@ -2295,7 +2296,7 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 	}
 	const std::uint16_t previous = state.used[who];
 	state.used[who] = id;
-	const Move used = sported(charged(m, self), sportsOn(std::span(state.battlers).first(state.count)));
+	const Move used = sported(charged(hidden(m, self), self), sportsOn(std::span(state.battlers).first(state.count)));
 	Context c{.state = state, .who = who, .choice = choice, .move = used, .data = data, .speedOrder = speedOrder,
 	          .turn = turn, .biding = biding, .id = id,
 	          .previous = previous};

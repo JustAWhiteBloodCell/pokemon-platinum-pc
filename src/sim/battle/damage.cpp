@@ -122,6 +122,23 @@ std::uint32_t sportsOn(std::span<const Battler> battlers) {
 	return on;
 }
 
+Move hidden(const Move &move, const Battler &user) {
+	Move used = move;
+	if (used.effect != Effect::HiddenPower) {
+		return used;
+	}
+	std::uint32_t low = 0, second = 0;
+	for (unsigned i = 0; i < kIvCount; ++i) {
+		const std::uint32_t iv = user.ivs >> (kIvBits * i) & kIvMask;
+		low |= (iv & 1u) << i;
+		second |= (iv >> 1 & 1u) << i;
+	}
+	used.power = static_cast<std::uint8_t>(kHiddenLeast + second * kHiddenSpan / kHiddenTop);
+	std::uint32_t type = 1 + low * kHiddenTypes / kHiddenTop;
+	used.type = static_cast<std::uint8_t>(type >= kHiddenSkipped ? type + 1 : type);
+	return used;
+}
+
 Move charged(const Move &move, const Battler &user) {
 	Move used = move;
 	if ((user.moveEffects & kCharged) != 0 && used.type == Type::Electric) {

@@ -668,6 +668,20 @@ void rage() {
 	PT_CHECK((s.battlers[0].condition & kRaging) == 0 && s.battlers[0].stages[Attack] >= raised);
 }
 
+// Hidden Power (battle.md, Hidden Power): its type and power from the IVs.
+void hiddenPower() {
+	Move m = mv(raw(Effect::HiddenPower), raw(MoveKind::Special), 1, raw(Target::Chosen));
+	Battler b = fighter(10);
+	b.ivs = 0;
+	PT_CHECK(hidden(m, b).power == 30 && hidden(m, b).type == 1);
+	b.ivs = 0x3FFFFFFF;  // every IV 31
+	PT_CHECK(hidden(m, b).power == 70 && hidden(m, b).type == raw(Type::Dark));
+	b.ivs = 2u << 25;  // only sp. def's second bit
+	PT_CHECK(hidden(m, b).power == 50 && hidden(m, b).type == 1);
+	b.ivs = 0x0F0F0F0F;
+	PT_CHECK(hidden(mv(0, 0, 35, 0x00), b).power == 35);
+}
+
 // Toxic (battle.md, Toxic): the counter rises before each turn's end loss of 1/16 of the maximum HP times it; at
 // Synchronize the user gets plain poison.
 void toxic() {
@@ -1457,6 +1471,7 @@ int main() {
 	magnitude();
 	endeavor();
 	rage();
+	hiddenPower();
 	flail();
 	ai();
 	flagsPerFoe();

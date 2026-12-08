@@ -16,6 +16,8 @@ namespace pt::sim::battle {
 [[nodiscard]] std::uint32_t sportsOn(std::span<const Battler> battlers);
 // The move as the battle and the AI's estimate use it: an Electric move's power halved, rounded down, under Mud Sport,
 // and a Fire move's under Water Sport.
+// Hidden Power's type and power from `user`'s IVs; any other move as it is (battle.md, Hidden Power).
+[[nodiscard]] formats::move::Move hidden(const formats::move::Move &move, const Battler &user);
 // The move with an Electric move's power doubled while `user` carries Charge's mark, before the Sports (battle.md,
 // Charge).
 [[nodiscard]] formats::move::Move charged(const formats::move::Move &move, const Battler &user);

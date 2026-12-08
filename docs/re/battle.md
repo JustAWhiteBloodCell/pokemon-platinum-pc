@@ -1489,6 +1489,29 @@ cleared as the turn starts in place of as its battler acts, 2.
 
 **Not measured:** a Rage miss; a switch while raging; the other bits of the condition word at the clear.
 
+## Hidden Power
+
+**Effect 135** (Hidden Power 237, special, power 1 and Normal in the record, at one chosen battler) takes its type and
+power from the user's IV word (+0x14, five bits each, HP first). From each IV it takes a bit, weighted 1 for HP, 2
+attack, 4 defence, 8 speed, 16 sp. atk and 32 sp. def, summed to 0-63:
+- the power: 30 + (the sum of the second-lowest bits) x 40 / 63, rounded down, so 30 to 70;
+- the type: 1 + (the sum of the lowest bits) x 15 / 63, rounded down, plus 1 from 9 on, so 1 to 17 and never Normal
+  or type 9.
+
+Then it plays as plain damage: accuracy, critical hit and random factor (`~/pt-explainer/out/effect-135.txt`). The
+engine works the type and power out as the move is used, before Charge and the Sports.
+
+The AI estimates it at its real type and power, and scores its effectiveness by that type. Flag 0 gives -10 at a type
+it cannot touch a second time, from its own block. Flag 2 has no block for it.
+
+`confirmed`: `battle_doubles.py`'s hidden cases, Hidden Power beside Tackle and Tackle beside Hidden Power for the
+player battlers at six IV words (0, all 31, and four patterns), against Tackle and Growl or Leer; and for Magnemite and
+Ralts against Growl, four turns at 300 HP: 12 cases, 48 of 48 turns the same. With the type Normal, 44 of them differ;
+without the skip past type 9, 16; with the power always 30, 44; with the AI reading the record's type and power, 24.
+
+**Not measured:** flag 0's second -10 (no record's target is untouched); Wonder Guard (refused); flag 7's type test,
+which reads the record's Normal (`likely`).
+
 ## Mimic
 
 **Effect 82** (Mimic 102) makes no draw. It copies the target's last used move (ctx+0x307C + 2 x battler) into the
