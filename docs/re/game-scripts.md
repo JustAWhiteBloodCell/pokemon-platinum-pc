@@ -1456,7 +1456,7 @@ its 73; the explainer named the routine). A variable, then an amount of four byt
 the variable gets 1 if the money (save block 0 +0x7C) is at least the amount, else 0, and the script goes on in the
 same frame. With an amount of 500, money 499, 500 and 501 gave 0, 1 and 1; with 0x4000, 0x3FFF and 0x4000 gave 0 and
 1; with 0x10000, 0xFFFF and 0x10000 gave 0 and 1. It has 48 uses, among them Floaroma Meadow's (zone 256, file 277,
-entry 4). The engine reads the money from `Input::money`.
+entry 4). The engine reads the money from `Input::money`, which play fills from the player's money each frame.
 
 **Commands 114, 115 and 116** (`confirmed` by `tools/harness/script_moneybox.py`, from the test-bed script, reading
 the top screen's BG3 map and the box's tiles 12 frames on; the explainer named the routines). **114** has two

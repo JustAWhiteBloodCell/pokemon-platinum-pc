@@ -820,6 +820,7 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	told.zone = state.zone;
 	told.previousZone = state.previousZone;
 	told.onBicycle = state.ride == sim::Ride::Bike;
+	told.money = wild_.money;
 	told.returnZone = state.returnZone;
 	told.facing = static_cast<std::uint8_t>(state.facing);
 	told.ungrounded = sim::anyUngrounded(state);
