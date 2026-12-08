@@ -16,6 +16,7 @@ enum class Effect : std::uint16_t {
 	PoisonChance = 2,
 	Drain = 3,
 	BurnChance = 4,
+	FreezeChance = 5,  // damage, then a chance to freeze
 	ParalysisChance = 6,
 	RaiseAttack = 10,
 	RaiseDefence = 11,

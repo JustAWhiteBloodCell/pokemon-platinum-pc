@@ -658,7 +658,7 @@ Result<void> secondary(Context &c, std::uint8_t target, Action &a) {
 				s.trapper[target] = c.who;
 			}
 		}
-	} else if (e == Effect::IceFang) {
+	} else if (e == Effect::IceFang || e == Effect::FreezeChance) {
 		r = take(chanceToFreeze(s.rng, self, foe, m), a.statusTarget);
 	} else if (const RaiseChance *raise = raiseChanceOf(m)) {
 		r = take(chanceToRaise(s.rng, self, foe, m, *raise), a.raisedSelf);
@@ -1625,7 +1625,7 @@ const Family kMetronomeFamily{.handler = playMetronome, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 88> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 89> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -1639,6 +1639,7 @@ const std::array<std::pair<Effect, const Family *>, 88> kFamilies{{
 	{Effect::ConfusionChance, &kDamageFamily},
 	{Effect::PoisonChance, &kDamageFamily},
 	{Effect::BurnChance, &kDamageFamily},
+	{Effect::FreezeChance, &kDamageFamily},
 	{Effect::BurnAndThaw, &kDamageFamily},
 	{Effect::FlinchChance, &kDamageFamily},
 	{Effect::FakeOut, &kDamageFamily},

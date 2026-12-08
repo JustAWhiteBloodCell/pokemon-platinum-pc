@@ -578,6 +578,17 @@ CASES.update({
 	                              **SOLID})
 	   for k in range(6)},
 })
+# Powder Snow (181, at both foes) and Ice Beam (58), effect 5: damage, then a 10% freeze. Beside Tackle for the player
+# battlers against Tackle and Growl or Leer, and for Magnemite and Ralts. Eight cases each, six turns at 300 HP.
+POWDER_SNOW, ICE_BEAM = 181, 58
+CASES.update({
+	**{f"freeze-player{k}": Case((0x98000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+	                             {**moves(0, POWDER_SNOW, 33), **moves(2, 33, ICE_BEAM), **PLAIN_FOES, **SOLID})
+	   for k in range(8)},
+	**{f"freeze-foes{k}": Case((0x99000000 + 0x30516A1 * k) & 0xFFFFFFFF, 6,
+	                           {**PLAYER, **moves(1, POWDER_SNOW, 33), **moves(3, 33, ICE_BEAM), **SOLID})
+	   for k in range(8)},
+})
 # Gyro Ball (360, effect 219: power 25 x the target's speed / the user's + 1, at most 150, from the speeds the last
 # turn-order compare stored). For both player battlers against Tackle and Growl or Leer, at their own speed and at speed
 # 20 (the turn's first compare stores it before any move); and for Magnemite beside Ralts with Gyro Ball and Tackle.

@@ -359,6 +359,23 @@ void recharge() {
 	PT_CHECK(t && t->recharged[1] && t->enemy[0].slot == 1);
 }
 
+// A freeze chance (battle.md, Freeze): after a hit, below the chance; not at an Ice type.
+void freezeChance() {
+	Data d = data();
+	constexpr std::uint16_t kBeamMove = 95;  // not the ROM's number
+	d.moves[kBeamMove] = mv(raw(Effect::FreezeChance), raw(MoveKind::Special), 40, raw(Target::Chosen));
+	d.moves[kBeamMove].effectChance = 100;
+	const auto frozen = [&](std::uint8_t type) {
+		BattleState s = four(20, 10, 19, 9, 0x1CE5);
+		s.battlers[0].moves = {kBeamMove, 0, 0, 0};
+		s.battlers[2].moves = {45, 0, 0, 0};
+		s.battlers[1].types = {type, type};
+		auto t = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+		return t && (s.battlers[1].status & kFreezeBit) != 0;
+	};
+	PT_CHECK(frozen(raw(Type::Normal)) && !frozen(raw(Type::Ice)));
+}
+
 // Toxic (battle.md, Toxic): the counter rises before each turn's end loss of 1/16 of the maximum HP times it; at
 // Synchronize the user gets plain poison.
 void toxic() {
@@ -1115,6 +1132,7 @@ int main() {
 	suckerPunch();
 	swagger();
 	recharge();
+	freezeChance();
 	ai();
 	flagsPerFoe();
 	turns();

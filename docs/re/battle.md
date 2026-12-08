@@ -443,6 +443,16 @@ and the trainer's beside Tackle), 112 of 112 turns the same with 24 frozen turns
 `battle_doubles.py`'s fang cases (both foes beside Tackle), 42 of 42 turns the same with 10 frozen turns. Sun and
 Safeguard, which also block it as the explainer reads it, cannot come up: the engine plays neither.
 
+**The freeze chance** (effect 5: Ice Punch 8, Ice Beam 58, Powder Snow 181 at both foes, each chance 10) deals
+damage as plain damage, then after each hit makes the burn chance's draw (0x022538B3): below the chance mod 100 a
+standing target with no status, neither type Ice, and not Magma Armor or Shield Dust is frozen. The draw is made even
+when nothing can follow. Synchronize does not pass it back. Powder Snow plays each foe in full, the chance included,
+before the next (`~/pt-explainer/out/effect-5.txt`). The AI has no block for it under flags 0, 1, 2 and 7: it is a
+damaging move (`likely`, from the explainer). `confirmed`: `battle_doubles.py`'s freeze cases, Powder Snow beside
+Tackle and Tackle beside Ice Beam for the player battlers against Tackle and Growl or Leer, and for Magnemite and
+Ralts, six turns at 300 HP: 16 cases, 96 of 96 turns the same, 13 freezes and 23 frozen turns. Without the draw, 88
+of them differ. Sun and Safeguard, which also block it, cannot come up: the engine plays neither.
+
 **Twister** (move 239, effect 146, at both foes) plays as a flinch chance of 20 (Flinching). `confirmed`:
 `battle_turns.py`'s twister cases (48 of 48 turns the same) and `battle_doubles.py`'s for both player battlers (36 of
 36, 27 flinches). Its doubled power against a battler in Fly or Bounce cannot come up: the engine plays neither.
