@@ -631,6 +631,28 @@ CASES.update({
 	                           (1, HP): u16(FLAIL_HP[k]), (3, HP): u16(FLAIL_HP[-1 - k])})
 	   for k in range(6)},
 })
+# Protect (182) and Detect (197), effect 111: priority +3, one draw against a chance halved by each use in a row; it
+# fails for the last battler to act. For the player battlers (Protect beside Tackle, Tackle beside Detect) against
+# Tackle and Growl or Leer; for Magnemite and Ralts with the same; and Feint (364) beside Tackle for the player battlers
+# against them, which lifts a protection. Eight turns at 300 HP; the player battlers use Growl against the foes'. And
+# Protect or Detect alone for all four, six turns, so the last to act fails.
+PROTECT, DETECT = 182, 197
+CASES.update({
+	**{f"protect-player{k}": Case((0xA2000000 + 0x2F4051F * k) & 0xFFFFFFFF, 8,
+	                              {**moves(0, PROTECT, 33), **moves(2, 33, DETECT), **PLAIN_FOES, **SOLID})
+	   for k in range(6)},
+	**{f"protect-foes{k}": Case((0xA3000000 + 0x30516A1 * k) & 0xFFFFFFFF, 8,
+	                            {**moves(0, 45, 45), **moves(2, 45, 45), **moves(1, PROTECT, 33), **moves(3, 33, DETECT),
+	                             **SOLID})
+	   for k in range(6)},
+	**{f"protect-last{k}": Case((0xA5000000 + 0x30516A1 * k) & 0xFFFFFFFF, 6,
+	                            {**moves(0, PROTECT), **moves(2, DETECT), **moves(1, PROTECT), **moves(3, DETECT), **SOLID})
+	   for k in range(4)},
+	**{f"protect-feint{k}": Case((0xA4000000 + 0x30516A1 * k) & 0xFFFFFFFF, 8,
+	                             {**moves(0, FEINT, 45), **moves(2, 45, FEINT), **moves(1, PROTECT, 33), **moves(3, 33, DETECT),
+	                              **SOLID})
+	   for k in range(6)},
+})
 # Gyro Ball (360, effect 219: power 25 x the target's speed / the user's + 1, at most 150, from the speeds the last
 # turn-order compare stored). For both player battlers against Tackle and Growl or Leer, at their own speed and at speed
 # 20 (the turn's first compare stores it before any move); and for Magnemite beside Ralts with Gyro Ball and Tackle.

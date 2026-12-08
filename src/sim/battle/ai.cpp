@@ -582,7 +582,7 @@ constexpr std::array kChantFlagsOnly{Effect::NeverMiss,   Effect::LuckyChant,   
 constexpr std::array kBasicFlagsOnly{Effect::FocusEnergy, Effect::Poison, Effect::Toxic, Effect::FakeOut, Effect::Minimize,
                                      Effect::WakeUpSlap, Effect::Reflect, Effect::LightScreen, Effect::MorningSun,
                                      Effect::Feint, Effect::Revenge, Effect::Swagger, Effect::Recharge,
-                                     Effect::Safeguard, Effect::Flail};
+                                     Effect::Safeguard, Effect::Flail, Effect::Protect};
 // Mud Sport, AncientPower, Metal Claw, Low Kick and Follow Me are measured under flags 0, 1, 2, 3 and 7 (battle.md, Mud
 // Sport; AncientPower; Metal Claw; Low Kick and Grass Knot; Follow Me).
 constexpr std::uint32_t kSportFlags = aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) |
@@ -619,7 +619,7 @@ constexpr std::array kStatusMeasured{Effect::Confuse,     Effect::Swagger,    Ef
                                      Effect::MagnetRise,  Effect::FocusEnergy, Effect::Poison,    Effect::MudSport,
                                      Effect::AquaRing,    Effect::FollowMe,   Effect::Metronome,  Effect::Reflect,
                                      Effect::LightScreen, Effect::MorningSun, Effect::Gravity,    Effect::Mimic,
-                                     Effect::Toxic,       Effect::WillOWisp,  Effect::Safeguard};
+                                     Effect::Toxic,       Effect::WillOWisp,  Effect::Safeguard,  Effect::Protect};
 
 Result<void> measured(const Battler &self, const Battler &target, std::uint16_t id, const Move &m, std::uint32_t flags,
                       const Data &data, bool targetGuarded) {
@@ -673,10 +673,11 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 		return fail(std::format("battle: the trainer AI with Will-O-Wisp at ability {} or a target 4 times weak to "
 		                        "Fire is not measured", target.ability));
 	}
-	// Flag 1's draw for Reversal at a target 4 times weak to it (battle.md, Flail and Reversal).
-	if (e == Effect::Flail && aiFlag::has(flags, aiFlag::Bit::Attack) &&
+	// Flag 1's draw for Reversal at a target 4 times weak to it, and for Detect (battle.md, Flail and Reversal;
+	// Protect and Detect).
+	if ((e == Effect::Flail || e == Effect::Protect) && aiFlag::has(flags, aiFlag::Bit::Attack) &&
 	    typeScore(m.type, target.types, data.types, kNeutralScore) == kFourTimesScore) {
-		return fail("battle: the trainer AI with Reversal at a target 4 times weak to it is not measured");
+		return fail("battle: the trainer AI with Reversal or Detect at a target 4 times weak to it is not measured");
 	}
 	if (e == Effect::LevelDamage && id != MoveId::SeismicToss && id != MoveId::NightShade) {
 		return fail(std::format("battle: the trainer AI with move {} of effect 87 is not measured", id));
@@ -853,7 +854,7 @@ constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::LowerAttack, Effect
                                 Effect::RaiseAttackChance, Effect::Reflect, Effect::LightScreen, Effect::MorningSun,
                                 Effect::Feint, Effect::Gravity, Effect::Mimic, Effect::HighCritical,
                                 Effect::Earthquake, Effect::Revenge, Effect::SuckerPunch, Effect::Recharge,
-                                Effect::Safeguard, Effect::Flail};
+                                Effect::Safeguard, Effect::Flail, Effect::Protect};
 // The abilities the AI always knows: a load reads them with no draw.
 constexpr std::array<Ability, 3> kAlwaysKnown{Ability::ShadowTag, Ability::MagnetPull, Ability::ArenaTrap};
 

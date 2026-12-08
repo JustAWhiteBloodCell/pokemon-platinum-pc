@@ -20,7 +20,7 @@ constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'S'};
 
 namespace {
 
-constexpr std::uint32_t kVersion = 29;
+constexpr std::uint32_t kVersion = 30;
 
 }  // namespace
 
@@ -62,7 +62,7 @@ std::uint32_t checksum(std::span<const std::uint8_t> bytes) {
 namespace {
 
 constexpr std::size_t kSize = 4 + 4 + 1 + 1 + 4 * kBattlerBytes + 4 + 4 + 1 + 4 + 4 + 1 + 4 + 1 + 1 + 1 + 4 + 1 + 1 +
-                              5 * (kBattlerBytes + 1) + 1 + 2 + 1 + 1 + 1 + 4 + 4 * 2 + 4 + 2 + 4 * 2 + 4 * 6 + 2 + 4 * 4 + 4 * 4 + 2 + 2 * 2 + 4 * 2 + 1 + 2 + 4;
+                              5 * (kBattlerBytes + 1) + 1 + 2 + 1 + 1 + 1 + 4 + 4 * 2 + 4 + 2 + 4 * 2 + 4 * 6 + 2 + 4 * 4 + 4 * 4 + 2 + 2 * 2 + 4 * 2 + 1 + 2 + 4 + 4;
 
 }  // namespace
 
@@ -230,6 +230,9 @@ std::vector<std::uint8_t> save(const BattleState &s) {
 	for (std::uint8_t left : s.safeguard) {
 		put(out, left, 1);
 	}
+	for (std::uint8_t uses : s.protects) {
+		put(out, uses, 1);
+	}
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -336,6 +339,12 @@ Result<void> loadDouble(std::span<const std::uint8_t> bytes, std::size_t &at, Ba
 		left = static_cast<std::uint8_t>(get(bytes, at, 1));
 		if (left > kSafeguardTurns) {
 			return fail("the battle state has Safeguard past 5 turns");
+		}
+	}
+	for (std::uint8_t &uses : s.protects) {
+		uses = static_cast<std::uint8_t>(get(bytes, at, 1));
+		if (uses >= kProtectOdds.size()) {
+			return fail("the battle state has Protect used past 3 times in a row");
 		}
 	}
 	if (s.replacing != 0 && s.replacing != 2 && s.replacing != kNoBattler) {

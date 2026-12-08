@@ -129,6 +129,8 @@ struct BattleState {
 	std::array<std::uint16_t, 4> used{};
 	std::uint8_t gravity = 0;  // Gravity's turns left, 0 for none (battle.md, Gravity)
 	std::array<std::uint8_t, 2> safeguard{};  // Safeguard's turns left by side, 0 for none (battle.md, Safeguard)
+	// By battler: Protect's uses in a row, 0-3 (battle.md, Protect and Detect); 0 as a battler comes in.
+	std::array<std::uint8_t, 4> protects{};
 	bool operator==(const BattleState &) const = default;
 };
 
@@ -195,6 +197,11 @@ struct Turn {
 	std::array<std::uint16_t, 4> ringed{};    // by battler: HP Aqua Ring gave back at the turn's end
 	// By battler: the move it chose this turn and has not used yet, 0 for none (battle.md, Sucker Punch).
 	std::array<std::uint16_t, 4> pending{};
+	// By battler: protected this turn by Protect or Detect, until Feint lifts it (battle.md, Protect and Detect).
+	std::array<bool, 4> shielded{};
+	// By battler: the battlers still to act when its move came, itself counted; 0 where not counted (battle.md,
+	// Protect and Detect).
+	std::array<std::uint8_t, 4> left{};
 	std::array<std::uint16_t, 4> berried{};   // by battler: HP a held item gave back (battle.md, Held items)
 	std::optional<Gain> gain{};  // set by sim::wild when the player's side wins a single battle: the fighter's
 	// Experience given: in a double battle by the engine as each foe falls, to each standing player battler; in a

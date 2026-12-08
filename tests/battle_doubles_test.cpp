@@ -440,6 +440,51 @@ void flail() {
 	PT_CHECK(full > 0 && mid > full && low > mid && least > low);
 }
 
+// Protect and Detect (battle.md, Protect and Detect): a protected battler is missed by a move that respects it; each use
+// in a row halves the chance, and a failure starts the count again; the last to act fails; Feint lifts it.
+void protect() {
+	Data d = data();
+	constexpr auto kProtectMove = static_cast<std::uint16_t>(MoveId::Protect);
+	constexpr std::uint16_t kFeintMove = 94;  // not the ROM's number
+	constexpr std::int8_t kProtectPriority = 3, kFeintPriority = 2;
+	d.moves.resize(kProtectMove + 1u);
+	d.moves[kProtectMove] = mv(raw(Effect::Protect), raw(MoveKind::Status), 0, raw(Target::User), kProtectPriority);
+	d.moves[kFeintMove] = mv(raw(Effect::Feint), raw(MoveKind::Physical), 50, raw(Target::Chosen), kFeintPriority);
+	d.moves[33].flags = kProtectable;
+	BattleState s = four(20, 10, 19, 9, 0x9707);
+	s.battlers[0].moves = {kProtectMove, 0, 0, 0};
+	s.battlers[2].moves = {45, 0, 0, 0};
+	s.battlers[1].moves = s.battlers[3].moves = {33, 0, 0, 0};
+	std::uint8_t uses = 0;
+	bool failed = false;
+	for (int turn = 0; turn < 8; ++turn) {
+		const std::uint16_t hp = s.battlers[0].hp;
+		auto t = step(s, {.player = {Choice{0, 0}, Choice{0, 1}}}, d);
+		const auto a = actionBy(t, 0);
+		PT_CHECK(a.has_value());
+		if (!a) {
+			return;
+		}
+		failed = failed || !a->hit;
+		uses = a->hit ? static_cast<std::uint8_t>(std::min(uses + 1, 3)) : 0;
+		PT_CHECK(s.protects[0] == uses && (!a->hit || s.battlers[0].hp == hp));
+	}
+	PT_CHECK(failed);
+	BattleState last = four(20, 10, 19, 9, 0x9707);
+	for (Battler &b : last.battlers) {
+		b.moves = {kProtectMove, 0, 0, 0};
+	}
+	auto t = step(last, {.player = {Choice{0, 0}, Choice{0, 2}}}, d);
+	const auto slowest = actionBy(t, 3);
+	PT_CHECK(slowest && !slowest->hit && last.protects[3] == 0);
+	BattleState feint = four(20, 10, 19, 9, 0x9707);
+	feint.battlers[0].moves = feint.battlers[2].moves = {kProtectMove, 0, 0, 0};
+	feint.battlers[1].moves = feint.battlers[3].moves = {kFeintMove, 0, 0, 0};
+	t = step(feint, {.player = {Choice{0, 0}, Choice{0, 2}}}, d);
+	const auto struck = actionBy(t, 1);  // the faster foe's Feint meets a protection, whichever it aims at
+	PT_CHECK(struck && struck->hit && struck->damage > 0);
+}
+
 // Toxic (battle.md, Toxic): the counter rises before each turn's end loss of 1/16 of the maximum HP times it; at
 // Synchronize the user gets plain poison.
 void toxic() {
@@ -911,6 +956,7 @@ void gamesTurns() {
 			s.used = carried.used;
 			s.gravity = carried.gravity;
 			s.safeguard = carried.safeguard;
+			s.protects = carried.protects;
 			s.locked = carried.locked;
 			s.lockedBy = carried.lockedBy;
 			s.foreseen = carried.foreseen;
@@ -1204,6 +1250,7 @@ int main() {
 	freezeChance();
 	willOWisp();
 	safeguard();
+	protect();
 	flail();
 	ai();
 	flagsPerFoe();

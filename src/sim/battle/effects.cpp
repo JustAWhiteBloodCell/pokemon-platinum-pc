@@ -421,6 +421,7 @@ void pass(BattleState &state) {
 void let(BattleState &state, std::uint8_t battler) {
 	state.arrived[battler] = state.turns;
 	state.used[battler] = 0;  // `guess`: the slot's last move is cleared as a battler comes in (battle.md, Mimic)
+	state.protects[battler] = 0;  // `guess`: so is Protect's counter (battle.md, Protect and Detect)
 	for (std::size_t held = 0; held < state.trapper.size(); ++held) {
 		if (state.trapper[held] == battler) {
 			state.battlers[held].condition &= ~kTrapTurns;
@@ -452,6 +453,7 @@ struct Context {
 	bool biding;       // a later turn of Bide
 	std::uint16_t id;  // the move's number: the chosen one's, or the move Metronome called
 	std::uint8_t reached = 0;  // the targets the move has struck before this one (battle.md, Slash)
+	std::uint16_t previous = 0;  // the move the user last used before this one (battle.md, Protect and Detect)
 };
 
 using Handler = Result<void> (*)(Context &);
@@ -478,10 +480,22 @@ std::uint8_t aimAt(BattleState &s, std::uint8_t who, std::uint8_t chosen) {
 }
 
 // The accuracy hook: the draw at `target`; under `who`'s Lock-On a miss still hits (battle.md, Lock-On).
-Result<bool> aimHits(BattleState &s, std::uint8_t who, std::uint8_t target, const Move &m) {
+// Whether the target's protection stops the move: it protected itself this turn and the move respects it (battle.md,
+// Protect and Detect).
+bool shielded(const Context &c, std::uint8_t target, const Move &m) {
+	return target != c.who && c.turn.shielded[target] && (m.flags & kProtectable) != 0;
+}
+
+// The accuracy draw; a protection makes the move miss after it.
+Result<bool> aimHits(Context &c, std::uint8_t target, const Move &m) {
+	BattleState &s = c.state;
+	const std::uint8_t who = c.who;
 	auto hit = hits(s.battlers[who], s.battlers[target], m, static_cast<std::uint16_t>(s.rng.next()), s.gravity != 0);
 	if (hit && s.locked[target] != 0 && s.lockedBy[target] == who) {
-		return true;
+		hit = true;
+	}
+	if (hit && shielded(c, target, m)) {
+		return false;
 	}
 	return hit;
 }
@@ -891,9 +905,9 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 	}
 	const std::uint8_t random = randomFactor(s);
 	if (m.effect == Effect::NeverMiss) {
-		a.hit = true;  // no accuracy draw (battle.md, Swift)
+		a.hit = !shielded(c, target, m);  // no accuracy draw (battle.md, Swift)
 	} else {
-		auto hit = aimHits(s, c.who, target, m);
+		auto hit = aimHits(c, target, m);
 		if (!hit) {
 			return std::unexpected(hit.error());
 		}
@@ -1003,7 +1017,7 @@ Result<void> playMultiHit(Context &c) {
 		const bool critical = *drawn;
 		const std::uint8_t random = randomFactor(s);
 		if (i == 0) {
-			auto hit = aimHits(s, c.who, target, c.move);
+			auto hit = aimHits(c, target, c.move);
 			if (!hit) {
 				return std::unexpected(hit.error());
 			}
@@ -1038,7 +1052,7 @@ Result<void> playFixed(Context &c) {
 	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
 	Battler &foe = s.battlers[target];
 	Action a = actionOf(c, target);
-	auto hit = aimHits(s, c.who, target, c.move);
+	auto hit = aimHits(c, target, c.move);
 	if (!hit) {
 		return std::unexpected(hit.error());
 	}
@@ -1073,7 +1087,7 @@ Result<void> playStatus(Context &c) {
 	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
 	Battler &foe = s.battlers[target];
 	Action a = actionOf(c, target);
-	auto hit = aimHits(s, c.who, target, c.move);
+	auto hit = aimHits(c, target, c.move);
 	if (!hit) {
 		return std::unexpected(hit.error());
 	}
@@ -1174,7 +1188,7 @@ Result<void> playStat(Context &c) {
 		bool kept = false;  // by the target's ability: the move still lands, with the same draws after
 		bool gated = false;  // the move's own test at the foe failed (Captivate)
 		if (!change.self) {
-			auto hit = aimHits(s, c.who, targets[i], c.move);
+			auto hit = aimHits(c, targets[i], c.move);
 			if (!hit) {
 				return std::unexpected(hit.error());
 			}
@@ -1346,7 +1360,7 @@ Result<void> playImprison(Context &c) {
 	return {};
 }
 
-Handler handlerOf(const Move &m);
+Result<void> play(Context &c, const Move &m);
 
 // The foe a move without a chosen target strikes (battle.md, Metronome): the other side's Follow Me user while it stands;
 // else with both foes standing one draw, whose low bit picks the foe; else the standing one.
@@ -1395,7 +1409,7 @@ Result<void> playMetronome(Context &c) {
 	Context calledContext{.state = s, .who = c.who, .choice = Choice{c.choice.slot, target},
 	                      .move = used, .data = c.data, .speedOrder = c.speedOrder, .turn = c.turn, .biding = false,
 	                      .id = called};
-	return handlerOf(m)(calledContext);
+	return play(calledContext, m);
 }
 
 // Follow Me (battle.md, Follow Me): no draw and no failure; the user's side takes it as its Follow Me user, the last
@@ -1542,15 +1556,52 @@ Result<void> playMorningSun(Context &c) {
 	return {};
 }
 
-// Feint works only at a target that protected itself this turn; the engine plays no Protect, so it fails after the
-// accuracy draw, with the pass at the end (battle.md, Feint).
-Result<void> playFeint(Context &c) {
+// A move that fails after the accuracy draw, with the pass at the end (battle.md, Feint).
+Result<void> playFailed(Context &c) {
 	const std::uint8_t target = aimAt(c.state, c.who, c.choice.target);
 	Action a = actionOf(c, target);
 	a.hit = false;
 	(void)c.state.rng.next();  // the accuracy draw; it fails either way
 	c.turn.actions.push_back(a);
 	pass(c.state);
+	return {};
+}
+
+// Feint works only at a target that protected itself this turn: it lifts the protection, then deals plain damage;
+// elsewhere it fails (battle.md, Feint).
+Result<void> playFeint(Context &c) {
+	const std::uint8_t target = aimAt(c.state, c.who, c.choice.target);
+	if (!c.turn.shielded[target]) {
+		return playFailed(c);
+	}
+	c.turn.shielded[target] = false;
+	return playDamage(c);
+}
+
+// Protect and Detect (battle.md, Protect and Detect): the counter is cleared unless the user's last move was one of
+// the chain; then one 16-bit draw, which must not pass the counter's top, and the user must not be the last to act.
+// Success marks the user for the turn and counts up, with a pass; failure clears the counter. A pass at the end.
+Result<void> playProtect(Context &c) {
+	BattleState &s = c.state;
+	std::uint8_t &uses = s.protects[c.who];
+	if (!std::ranges::contains(kProtectChain, static_cast<MoveId>(c.previous))) {
+		uses = 0;
+	}
+	if (c.turn.left[c.who] == 0) {
+		return fail("battle: Protect outside a turn of moves is not measured");
+	}
+	const auto draw = static_cast<std::uint16_t>(s.rng.next());
+	Action a = actionOf(c, c.who);
+	a.hit = draw <= kProtectOdds[uses] && c.turn.left[c.who] > 1;
+	if (a.hit) {
+		c.turn.shielded[c.who] = true;
+		uses = static_cast<std::uint8_t>(std::min<std::size_t>(uses + 1u, kProtectOdds.size() - 1));
+		pass(s);
+	} else {
+		uses = 0;
+	}
+	c.turn.actions.push_back(a);
+	pass(s);
 	return {};
 }
 
@@ -1562,7 +1613,7 @@ Result<void> playSuckerPunch(Context &c) {
 	if (coming != 0 && coming < c.data.moves.size() && c.data.moves[coming].power > 0) {
 		return playDamage(c);
 	}
-	return playFeint(c);
+	return playFailed(c);
 }
 
 // A recharge move (battle.md, Recharge): plain damage; a hit that lands marks the user, a miss or no effect does not.
@@ -1586,7 +1637,7 @@ Result<void> playSwagger(Context &c) {
 	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
 	Battler &foe = s.battlers[target];
 	Action a = actionOf(c, target);
-	auto hit = aimHits(s, c.who, target, c.move);
+	auto hit = aimHits(c, target, c.move);
 	if (!hit) {
 		return std::unexpected(hit.error());
 	}
@@ -1672,23 +1723,25 @@ struct Family {
 	Handler handler;
 	bool chosen = false, bothFoes = false, allOthers = false, user = false, userSide = false, field = false,
 	     varies = false;
+	bool aimed = false;  // its handler's accuracy draw meets a protection (battle.md, Protect and Detect)
 };
 
-const Family kDamageFamily{.handler = playDamage, .chosen = true, .bothFoes = true, .allOthers = true};
-const Family kMultiHitFamily{.handler = playMultiHit, .chosen = true};
-const Family kFixedFamily{.handler = playFixed, .chosen = true};
-const Family kStatusFamily{.handler = playStatus, .chosen = true};
-const Family kStatFamily{.handler = playStat, .chosen = true, .bothFoes = true, .user = true};
+const Family kDamageFamily{.handler = playDamage, .chosen = true, .bothFoes = true, .allOthers = true, .aimed = true};
+const Family kMultiHitFamily{.handler = playMultiHit, .chosen = true, .aimed = true};
+const Family kFixedFamily{.handler = playFixed, .chosen = true, .aimed = true};
+const Family kStatusFamily{.handler = playStatus, .chosen = true, .aimed = true};
+const Family kStatFamily{.handler = playStat, .chosen = true, .bothFoes = true, .user = true, .aimed = true};
 const Family kBideFamily{.handler = playBide, .user = true};
 const Family kLockFamily{.handler = playLock, .chosen = true};
 const Family kChantFamily{.handler = playChant, .userSide = true};
 const Family kSafeguardFamily{.handler = playSafeguard, .userSide = true};
 const Family kScreenFamily{.handler = playScreen, .userSide = true};
 const Family kMorningSunFamily{.handler = playMorningSun, .user = true};
-const Family kFeintFamily{.handler = playFeint, .chosen = true};
-const Family kSuckerFamily{.handler = playSuckerPunch, .chosen = true};
-const Family kSwaggerFamily{.handler = playSwagger, .chosen = true};
-const Family kRechargeFamily{.handler = playRecharge, .chosen = true};
+const Family kFeintFamily{.handler = playFeint, .chosen = true, .aimed = true};
+const Family kProtectFamily{.handler = playProtect, .user = true};
+const Family kSuckerFamily{.handler = playSuckerPunch, .chosen = true, .aimed = true};
+const Family kSwaggerFamily{.handler = playSwagger, .chosen = true, .aimed = true};
+const Family kRechargeFamily{.handler = playRecharge, .chosen = true, .aimed = true};
 const Family kGravityFamily{.handler = playGravity, .field = true};
 const Family kMimicFamily{.handler = playMimic, .chosen = true};
 const Family kFocusFamily{.handler = playFocus, .user = true};
@@ -1705,7 +1758,7 @@ const Family kMetronomeFamily{.handler = playMetronome, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 92> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 93> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -1785,6 +1838,7 @@ const std::array<std::pair<Effect, const Family *>, 92> kFamilies{{
 	{Effect::Reflect, &kScreenFamily},
 	{Effect::MorningSun, &kMorningSunFamily},
 	{Effect::Feint, &kFeintFamily},
+	{Effect::Protect, &kProtectFamily},
 	{Effect::SuckerPunch, &kSuckerFamily},
 	{Effect::Swagger, &kSwaggerFamily},
 	{Effect::Recharge, &kRechargeFamily},
@@ -1812,8 +1866,18 @@ const Family *familyOf(const Move &m) {
 	return nullptr;
 }
 
-Handler handlerOf(const Move &m) {
-	return familyOf(m)->handler;
+// The move's family plays it. A move a protection stops, of a family whose handler does not test it, is refused
+// while another battler is protected (battle.md, Protect and Detect).
+Result<void> play(Context &c, const Move &m) {
+	const Family *family = familyOf(m);
+	bool guarded = false;
+	for (std::uint8_t b = 0; b < c.state.count; ++b) {
+		guarded = guarded || (b != c.who && c.turn.shielded[b]);
+	}
+	if (!family->aimed && (m.flags & kProtectable) != 0 && guarded) {
+		return fail(std::format("battle: move of effect {} beside a protected battler is not measured", m.effect));
+	}
+	return family->handler(c);
 }
 
 // Whether the family plays the move at its target field: a damaging one needs power and a kind that deals damage,
@@ -2051,11 +2115,13 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 		}
 		self.pp[spent] -= 1;
 	}
+	const std::uint16_t previous = state.used[who];
 	state.used[who] = id;
 	const Move used = sported(m, mudSported(std::span(state.battlers).first(state.count)));
 	Context c{.state = state, .who = who, .choice = choice, .move = used, .data = data, .speedOrder = speedOrder,
-	          .turn = turn, .biding = biding, .id = id};
-	return familyOf(m)->handler(c);
+	          .turn = turn, .biding = biding, .id = id,
+	          .previous = previous};
+	return play(c, m);
 }
 
 // Future Sight at a turn's end (battle.md, Future Sight): each slot's countdown falls, and at 0 the move lands on
@@ -2078,6 +2144,9 @@ Result<void> foreseenLanding(BattleState &s, const Data &data, Turn &turn) {
 			return fail("battle: two Future Sights landing at one turn's end are not measured");
 		}
 		s.foreseeing[b % 2] = false;
+		if (turn.shielded[b]) {
+			return fail("battle: Future Sight landing on a protected battler is not measured");
+		}
 		auto m = moveOf(data, s.foreseenMove[b]);
 		if (!m) {
 			return std::unexpected(m.error());

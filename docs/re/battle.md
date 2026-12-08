@@ -1002,14 +1002,16 @@ refuses.
 ## Feint
 
 **Effect 223** (Feint 364, power 50, priority 2) deals damage only at a target that protected itself this turn (bit
-0x04 of the target's word at ctx+0x1D4 + 0x40 x target), lifting the protection. The engine plays no Protect, so Feint
-always fails: one draw at 0x0224F231, the accuracy draw, then the pass at the end. The AI scores it as plain damage:
+0x04 of the target's word at ctx+0x1D4 + 0x40 x target), lifting the protection, and then is plain damage. At any
+other target it fails: one draw at 0x0224F231, the accuracy draw, then the pass at the end. The AI scores it as plain damage:
 two loads under flag 0, its estimate under flags 1 and 7 (`~/pt-explainer/out/effect-223.txt`).
 
 `confirmed`: `battle_doubles.py`'s feint cases, Feint beside Tackle for the player battlers against Tackle and Growl or
 Leer, and for Magnemite and Ralts, six turns at 300 HP: 12 cases, 72 of 72 turns the same, every foe choice the game's.
 
-**Not measured:** Feint at a protected target (no Protect in the engine); the AI's flag 2 block for it (up to three
+Feint at a protected target is measured with Protect (see Protect and Detect).
+
+**Not measured:** the AI's flag 2 block for it (up to three
 draws, `guess`: whether the target will protect), which the engine refuses with flag 3.
 
 ## Slash
@@ -1275,6 +1277,37 @@ battlers against Tackle and Growl or Leer, and for Magnemite and Ralts against G
 them differ; with the AI estimating it as plain damage, 18.
 
 **Not measured:** flag 2; flag 1 at a 4 times weakness.
+
+## Protect and Detect
+
+**Effect 111** (Protect 182, Normal; Detect 197, Fighting; priority +3, at the user) protects the user for the rest of
+the turn. Each battler has a counter of uses in a row, 0-3 (`guess` from the code: bits 11-12 of the battler's word
++0x88; the engine keeps it in `BattleState::protects`). As the move is used:
+
+- the counter is cleared unless the user's last used move was Protect, Detect or Endure (203);
+- one 16-bit draw is made (LR 0x02244A71), always;
+- it works when the draw is at most 0xFFFF, 0x7FFF, 0x3FFF or 0x1FFF for a counter of 0, 1, 2 or 3, and the user is not
+  the last battler to act this turn (the battlers standing as the turn's moves start, each counted until its turn
+  comes);
+- on success the user is protected and the counter goes up, at most 3, with a pass; on failure the counter is cleared.
+  The pass at the end comes either way.
+
+A move with bit 0x02 of its flag byte (Tackle, Growl, Flail and others) misses a protected battler other than its user
+after its accuracy draw, as a miss: Swift, which draws none, misses too. Feint (flags 0) is not stopped and lifts the
+protection (see Feint). The protection ends with the turn. A battler that comes in starts with the counter at 0
+(`guess`). The AI scores it as a status move: the sound load under flag 0, nothing under flags 1 and 7
+(`~/pt-explainer/out/effect-99-111.txt`).
+
+`confirmed`: `battle_doubles.py`'s protect cases: Protect beside Tackle and Tackle beside Detect for the player
+battlers against Tackle and Growl or Leer, and for Magnemite and Ralts against Growl; Feint beside Growl for the player
+battlers against them; eight turns at 300 HP, 18 cases; and Protect or Detect alone for all four battlers, six turns,
+4 cases: 168 of 168 turns the same, Feint lifting a protection 6 times. Without the halving, 28 of them differ; without
+the last-to-act failure, 13.
+
+**Not measured:** Endure; the counter after a switch, a turn without a move or a move called by Metronome; a move that
+respects protection but does not draw for accuracy through the common test (refused); Future Sight landing on a
+protected battler (refused); the AI's flag 2 block (0-4 draws), and flag 1's draw for Detect at a target 4 times weak
+to it (refused).
 
 ## Mimic
 

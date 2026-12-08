@@ -87,6 +87,7 @@ enum class Effect : std::uint16_t {
 	WillOWisp = 167,  // a burn
 	Safeguard = 124,  // five turns on the user's side: no status or confusion from moves
 	Flail = 99,       // Flail and Reversal: power from the user's HP left
+	Protect = 111,    // Protect and Detect: moves that respect it miss the user this turn
 	Earthquake = 147,  // every other battler, the partner too; double power underground (Dig, not played)
 	DefenseCurl = 156,
 	FakeOut = 158,
@@ -200,6 +201,9 @@ enum class MoveId : std::uint16_t {
 	Imprison = 286,
 	DoomDesire = 353,
 	Discharge = 435,
+	Protect = 182,
+	Endure = 203,
+	Detect = 197,
 };
 
 // A move record's target field (moves.md): one chosen battler, both foes, every battler but the user, the user, or
@@ -316,6 +320,12 @@ inline constexpr std::uint8_t kSafeguardTurns = 5;  // battle.md, Safeguard
 inline constexpr std::uint32_t kFlailScale = 64;
 inline constexpr std::array<std::pair<std::uint8_t, std::uint8_t>, 6> kFlailBands{
 	{{1, 200}, {5, 150}, {12, 100}, {21, 80}, {42, 40}, {64, 20}}};
+// Protect and Detect (battle.md, Protect and Detect): the move flag of the moves a protection stops, and the 16-bit
+// draw's top for each use in a row, the counter's 2 bits; the counter stops at the last.
+inline constexpr std::uint8_t kProtectable = 0x02;
+inline constexpr std::array<std::uint16_t, 4> kProtectOdds{0xFFFF, 0x7FFF, 0x3FFF, 0x1FFF};
+// The moves that keep the counter when they were the user's last: Protect, Detect, Endure.
+inline constexpr std::array<MoveId, 3> kProtectChain{MoveId::Protect, MoveId::Detect, MoveId::Endure};
 // Gravity's turns, and its accuracy factor, applied last: accuracy x 10 / 6 (battle.md, Gravity).
 inline constexpr std::uint8_t kGravityTurns = 5;
 inline constexpr std::uint32_t kGravityAccuracyTop = 10, kGravityAccuracyShare = 6;
