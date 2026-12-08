@@ -1716,7 +1716,8 @@ rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options)
 		b.experience = m.experience();
 		b.trainerId = m.trainerId();
 		b.nickname = m.nickname();
-		constexpr std::size_t kFriendshipAt = 0x0C;  // section A (saves.md, Party entry)
+		constexpr std::size_t kHeldItemAt = 0x02, kFriendshipAt = 0x0C;  // section A (saves.md, Party entry)
+		b.item = static_cast<std::uint16_t>(m.section(0)[kHeldItemAt] | m.section(0)[kHeldItemAt + 1] << 8);
 		b.friendship = m.section(0)[kFriendshipAt];
 		b.egg = m.egg();
 		for (std::size_t i = 0; i < 6; ++i) {

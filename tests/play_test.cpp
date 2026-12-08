@@ -423,6 +423,9 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 		PT_CHECK(p.species() == 387 && p.hp() == 20 && p.maxHp() == 23 && p.move(0) == 33 && p.pp(0) == 35 &&
 		         p.section(3) == m.section(3));
 		PT_CHECK(p.section(0)[2] == kRepel && p.section(0)[3] == 0);
+		apps::PlayOptions again;
+		PT_CHECK(apps::startFromSave(*back, again).has_value() && again.party.size() == 1 &&
+		         again.party[0].item == kRepel);  // and read back for play and its battles
 	}
 
 	// A catch in the grass east of the start: its entry as the game builds it, in the party or, with six, a box.
