@@ -386,7 +386,7 @@ Result<ZoneScene> loadZone(const rom::Image &image, const fs::Tree &tree, cache:
 				cells.push_back(cell);
 			}
 		}
-	} else {
+	} else if (options.cells) {
 		cells = formats::zoneCells(*grid, zone);
 	}
 
@@ -509,6 +509,42 @@ Result<ZoneScene> loadZone(const rom::Image &image, const fs::Tree &tree, cache:
 		}
 	}
 	ZoneScene scene = builder.finish();
+	if (!options.props.empty()) {
+		auto areaSets = setsOf(header.area);
+		if (!areaSets) {
+			return std::unexpected(areaSets.error());
+		}
+		for (const std::uint32_t model : options.props) {
+			auto modelBytes = tree.member(kBuildings, model);
+			if (!modelBytes) {
+				notes.push_back("prop " + std::to_string(model) + ": " + modelBytes.error().message);
+				continue;
+			}
+			auto mesh = meshOf(store, *modelBytes, false);
+			if (!mesh) {
+				notes.push_back("prop " + std::to_string(model) + " refused: " + mesh.error().message);
+				continue;
+			}
+			Set own;
+			if (auto read = readSet(own, std::move(*modelBytes)); !read) {
+				own.set.reset();  // no textures of its own: the area's serve
+			}
+			std::vector<const formats::TextureSet *> sets;
+			std::vector<std::string> sources;
+			for (const Set *s : std::array<const Set *, 3>{&own, &(*areaSets)->buildings, &(*areaSets)->map}) {
+				if (s->set) {
+					sets.push_back(&*s->set);
+					sources.push_back(s->source);
+				}
+			}
+			ZoneBuilder alone(store);
+			if (auto added = alone.add(*mesh, {0, 0, 0}, sets, sources); !added) {
+				return std::unexpected(added.error());
+			}
+			scene.props.push_back({model, {}});
+			scene.props.back().scene.push_back(alone.finish());
+		}
+	}
 	scene.notes.insert(scene.notes.begin(), notes.begin(), notes.end());
 	scene.blocks = blocks;
 	scene.buildings = buildings;

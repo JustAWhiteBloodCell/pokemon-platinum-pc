@@ -4,9 +4,11 @@
 // each of the game's recorded walks into Route 201's grass is walked again by the Game with the same pins: the same
 // steps, the same step counter, the same step starts the battle, with the same battlers, and the first turn ends the same.
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <numbers>
 #include <optional>
 #include <sstream>
 #include <string>
@@ -275,6 +277,17 @@ void goodsShopClosed() {
 void battleWords() {
 	PT_CHECK(apps::battleResult(sim::wild::Outcome::Won) == 1 && apps::battleResult(sim::wild::Outcome::Lost) == 2);
 	PT_CHECK(apps::battleResult(sim::wild::Outcome::Caught) == 4 && apps::battleResult(sim::wild::Outcome::Ran) == 5);
+}
+
+// A walkway prop's place: room 0's middle prop (460 at (8, 0, 8), flags 6: two quarter turns, taken back) and room
+// 1's raised one (463 at (15, 3, 8), flags 0xD: turned about x), at rotation 1 (field-movement.md, Walkways).
+void walkwayPlaced() {
+	constexpr float kQuarter = std::numbers::pi_v<float> / 2;
+	const apps::WalkwayPlace middle = apps::walkwayPlace({460, 8, 0, 8, 6}, 1);
+	PT_CHECK(middle.at == (std::array<float, 3>{136, 0, 136}) && !middle.aboutX);
+	PT_CHECK(std::abs(middle.angle - kQuarter) < 1e-6f);
+	const apps::WalkwayPlace raised = apps::walkwayPlace({463, 15, 3, 8, 0xD}, 1);
+	PT_CHECK(raised.at == (std::array<float, 3>{248, 56, 136}) && raised.aboutX && std::abs(raised.angle) < 1e-6f);
 }
 
 // A Great Marsh step, as tools/harness/field_marsh_steps.py saw it: nothing without flag 0x967; with it a step, the
@@ -2264,6 +2277,7 @@ void playersRom() {
 	goodsShopClosed();
 	marshStepped();
 	battleWords();
+	walkwayPlaced();
 	ropeWhitened();
 	conditionsGiven();
 	fromSave(*image, options);

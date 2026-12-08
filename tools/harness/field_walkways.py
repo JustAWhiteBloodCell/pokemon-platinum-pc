@@ -5,7 +5,8 @@ the house state of script_commands.py, the test-bed script after 73 is rewritten
 gives rotation 2. After the cry, a direction is held for STEP frames and released
 for STEP: the player's tile then. Expected from overlay 8's tables (the explainer named them): a tile of a rectangle
 that the rotation lists is blocked. Prints, by rotation and direction, the tile reached and whether it matches.
-About 3 min. usage: run.sh field_walkways.py ROM
+With SHOTS, a folder, instead the upper screen at each rotation as walkways-R.png. About 3 min.
+usage: run.sh field_walkways.py ROM [SHOTS]
 """
 import struct
 import sys
@@ -14,7 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import script_commands as sc  # noqa: E402
 from field_water import where  # noqa: E402
-from nds import ROOT, Nds  # noqa: E402
+from nds import ROOT, Nds, write_png  # noqa: E402
 from script_commands import words  # noqa: E402
 
 ZONE, START = 154, (3, 8)
@@ -70,6 +71,12 @@ def stepped(nds: Nds, rotation: int, key: str) -> tuple:
 
 def main() -> int:
     nds = Nds(sys.argv[1], jit=False, battery=ROOT / ".harness/battery/field_timing")
+    if len(sys.argv) > 2:
+        for rotation in SETUPS:
+            stepped(nds, rotation, "b")
+            nds.run(2, render=2)
+            write_png(Path(sys.argv[2]) / f"walkways-{rotation}.png", 256, 192, bytes(nds.screens()[:256 * 192 * 3]))
+        return 0
     failed = 0
     for rotation in SETUPS:
         for key, (dx, dz) in DIRECTIONS.items():

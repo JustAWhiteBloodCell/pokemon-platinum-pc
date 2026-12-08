@@ -63,6 +63,16 @@ frame 5 or 6 is `likely`, because a frame's picture can lag its frame by one. Th
 after the 572 and 0x5F1 250 frames after it (`ScriptState::sounds`), as measured. Not measured: animation 1, set 3, and
 zones other than 105.
 
+### The Sunyshore Gym's walkways
+
+The walkways' props are not in the zone's map: the game's code places them while the map block holds the walkways
+(field-movement.md, Walkways). While `ScriptState::walkways` is set, play loads the room's models alone with the zone's
+textures (`assets::ZoneOptions::props`, the first time in a zone) and draws each prop where `apps::walkwayPlace` puts
+it at the rotation. Compared by eye with the game's upper screen in zone 154, from room 0's first prop's tile at each of
+the four rotations (`tools/harness/field_walkways.py ROM SHOTS`, after 373 and a 374): the walkways' arms lie the same
+way in all four, with the camera framed a little differently. That run drew play's props with the walkways set by hand,
+since play runs no level scripts and so no 373 (O32). The turn itself is not drawn yet (O129).
+
 ## The field camera
 
 Read in the harness on Route 201 (`grass-jit.dst`, zone 342) by `tools/harness/zone_camera.py`. The game keeps a camera

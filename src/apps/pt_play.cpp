@@ -898,6 +898,7 @@ int main(int argc, char **argv) {
 		drawing->wearSavingLook(g.scripts().savingLook);
 		drawing->showDoors(g.scripts().doors);
 		drawing->showPropAnimation(g.scripts().propAnimation);
+		drawing->showWalkways(g.scripts().walkways);
 		drawing->showBreak(g.scripts().breakEffect);
 		if (shop->open()) {
 			// The mart draws its own lines.

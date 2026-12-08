@@ -75,6 +75,12 @@ struct ZoneDoor {
 	std::array<std::vector<ZoneScene>, 2> poses;
 };
 
+// A building model loaded alone (ZoneOptions::props): `scene` holds one model at the origin.
+struct ZoneProp {
+	std::uint32_t model = 0;
+	std::vector<ZoneScene> scene;  // one
+};
+
 struct ZoneScene {
 	std::vector<ZoneVertex> vertices;
 	std::vector<std::uint32_t> indices;  // triangles
@@ -83,6 +89,7 @@ struct ZoneScene {
 	std::array<float, 3> low{}, high{};  // bounds of every vertex
 	std::size_t blocks = 0, buildings = 0;
 	std::vector<ZoneDoor> doors;
+	std::vector<ZoneProp> props;  // ZoneOptions::props in order; a model refused is left out
 	std::vector<std::string> notes;  // what was left out, and why: a model refused, a texture not found
 };
 
@@ -144,6 +151,11 @@ struct ZoneOptions {
 	// zone it belongs to: what the camera can see from there.
 	std::optional<std::array<float, 2>> around;
 	float radius = 0;
+	// With false, no cell is drawn: the scene holds the props alone.
+	bool cells = true;
+	// Building models to load alone, at the origin and at rest, with their own textures and then the zone's area's,
+	// as the scene's props (the walkways the code places, field-movement.md, Walkways).
+	std::vector<std::uint32_t> props;
 };
 
 // Zone `zone` of the zone table (docs/re/encounter-tables.md) of the player's ROM.

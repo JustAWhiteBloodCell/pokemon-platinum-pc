@@ -8,6 +8,7 @@
 #include <format>
 #include <map>
 #include <memory>
+#include <numbers>
 #include <set>
 
 #include "apps/pt_zone_draw.h"
@@ -1745,6 +1746,17 @@ std::uint32_t battleResult(sim::wild::Outcome outcome) {
 	return script::battleEnd::kWon;
 }
 
+WalkwayPlace walkwayPlace(const sim::WalkwayProp &prop, std::uint8_t rotation) {
+	constexpr float kTile = 16, kHalfTile = kTile / 2;
+	constexpr float kQuarterTurn = std::numbers::pi_v<float> / 2;
+	const bool aboutX = (prop.flags & kWalkwayAboutX) != 0;
+	const int turns = (prop.flags & kWalkwayBack) != 0 ? -int{rotation} : int{rotation};
+	return {{static_cast<float>(prop.x) * kTile + kHalfTile, static_cast<float>(prop.y) * kTile + (aboutX ? kHalfTile : 0),
+			 static_cast<float>(prop.z) * kTile + kHalfTile},
+			static_cast<float>((prop.flags & kWalkwayQuarters) + turns) * kQuarterTurn,
+			aboutX};
+}
+
 rom::Result<std::optional<std::uint16_t>> marshStep(script::ScriptState &scripts) {
 	auto visiting = script::flag(scripts, script::kMarshFlag);
 	if (!visiting) {
@@ -2155,6 +2167,63 @@ rom::Result<std::vector<PlayDrawing::Frame>> PlayDrawing::framesOfGroups(const a
 		frame.parts.push_back({first, part.count, part.texture, part.blend, part.polygonId});
 	}
 	return frames;
+}
+
+rom::Result<void> PlayDrawing::drawWalkways(std::uint16_t zone) {
+	if (!shownWalkways_ || shownWalkways_->room >= script::kWalkwayRooms) {
+		return {};
+	}
+	if (!walkwayRooms_) {
+		auto read = sim::readWalkways(image_);
+		if (!read) {
+			return std::unexpected(Error{read.error().message});
+		}
+		walkwayRooms_ = std::move(*read);
+	}
+	const sim::WalkwayRoom &room = (*walkwayRooms_)[shownWalkways_->room];
+	if (walkwayZone_ != zone) {
+		assets::ZoneOptions options;
+		options.cells = false;
+		for (const sim::WalkwayProp &p : room.props) {
+			if (!std::ranges::contains(options.props, p.model)) {
+				options.props.push_back(p.model);
+			}
+		}
+		auto loaded = assets::loadZone(image_, tree_, store_, zone, options);
+		if (!loaded) {
+			return std::unexpected(Error{"the walkways in zone " + std::to_string(zone) + ": " + loaded.error().message});
+		}
+		walkwayFrames_.clear();
+		for (const assets::ZoneProp &prop : loaded->props) {
+			auto frame = frameOf(prop.scene.front(), true);
+			if (!frame) {
+				return std::unexpected(frame.error());
+			}
+			walkwayFrames_.emplace_back(prop.model, std::move(*frame));
+		}
+		walkwayZone_ = zone;
+	}
+	for (const sim::WalkwayProp &p : room.props) {
+		const auto frame = std::ranges::find(walkwayFrames_, p.model, &std::pair<std::uint32_t, Frame>::first);
+		if (frame == walkwayFrames_.end()) {
+			continue;  // refused when loaded, with a note
+		}
+		const WalkwayPlace place = walkwayPlace(p, shownWalkways_->rotation);
+		const float c = std::cos(place.angle), s = std::sin(place.angle);
+		addFrame(frame->second, [&](render::Vertex v) {
+			auto &[x, y, z] = v.position;
+			if (place.aboutX) {
+				v.position = {x, y * c - z * s, y * s + z * c};
+			} else {
+				v.position = {x * c + z * s, y, -x * s + z * c};
+			}
+			for (std::size_t k = 0; k < place.at.size(); ++k) {
+				v.position[k] += place.at[k];
+			}
+			return v;
+		}, batches_);
+	}
+	return {};
 }
 
 rom::Result<void> PlayDrawing::drawBreak(const sim::FieldState &state) {
@@ -2868,6 +2937,9 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 				pose(d, poses[std::min(step, poses.size() * kPropLoops) % poses.size()]);
 			}
 		}
+	}
+	if (auto drawn = drawWalkways(state.zone); !drawn) {
+		return std::unexpected(drawn.error());
 	}
 	if (auto drawn = drawBreak(state); !drawn) {
 		return std::unexpected(drawn.error());

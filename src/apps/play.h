@@ -105,6 +105,17 @@ void closeGoodsShop(script::ScriptState &scripts);
 // 700): a catch 4 and a run 5, as tools/harness/view_battle_caught.py saw the battle's own result.
 [[nodiscard]] std::uint32_t battleResult(sim::wild::Outcome outcome);
 
+// Where a walkway prop stands and how it is turned at `rotation` (field-movement.md, Walkways): at its tile's middle,
+// in scene units, raised half a tile with flag bit 3, and turned about y, or x with bit 3, by its flags' quarter turns
+// (bits 0-1) and the rotation's, taken away with bit 2; the angle in radians.
+inline constexpr std::uint8_t kWalkwayQuarters = 0x3, kWalkwayBack = 0x4, kWalkwayAboutX = 0x8;
+struct WalkwayPlace {
+	std::array<float, 3> at{};
+	float angle = 0;
+	bool aboutX = false;
+};
+[[nodiscard]] WalkwayPlace walkwayPlace(const sim::WalkwayProp &prop, std::uint8_t rotation);
+
 // A Great Marsh visit's end by steps or balls (game-scripts.md, Commands 514 and 795): kMarshTimeUpScript once a step
 // brings the steps to kMarshStepLimit, kMarshNoBallsScript for a step taken with no balls left.
 inline constexpr std::uint16_t kMarshStepLimit = 500, kMarshTimeUpScript = 8801, kMarshNoBallsScript = 8802;
@@ -571,6 +582,9 @@ public:
 	void showDoors(std::span<const script::Door> doors) { shownDoors_.assign(doors.begin(), doors.end()); }
 	// Draws the animation 572 started on the zone's prop of kAnimatedPropModel (ScriptState::propAnimation), from now on.
 	void showPropAnimation(std::optional<script::PropAnimation> shown) { shownProp_ = shown; }
+	// Draws the Sunyshore Gym's walkway props (ScriptState::walkways) at rest at their rotation, from now on; none draws
+	// none (field-movement.md, Walkways).
+	void showWalkways(std::optional<script::Walkways> shown) { shownWalkways_ = shown; }
 	// Draws 670's break of a tree or rock (ScriptState::breakEffect) on the tile the player faces, from now on; none
 	// draws nothing (docs/design/field-moves.md, Break).
 	void showBreak(std::optional<script::Break> shown) { shownBreak_ = shown; }
@@ -642,6 +656,8 @@ private:
 	// Draws the break shown, loading its frames the first time a kind is shown.
 	rom::Result<void> drawBreak(const sim::FieldState &state);
 	rom::Result<void> drawSurf(const sim::FieldState &state);
+	// Draws the walkway props shown, loading their models with the zone's textures the first time.
+	rom::Result<void> drawWalkways(std::uint16_t zone);
 	// Adds a frame's triangles, each vertex placed by `place`, its batches to `batches`.
 	void addFrame(const Frame &frame, const std::function<render::Vertex(render::Vertex)> &place,
 				  std::vector<render::Batch> &batches);
@@ -715,6 +731,10 @@ private:
 	std::vector<std::uint32_t> doorModels_;
 	std::vector<script::Door> shownDoors_;
 	std::optional<script::PropAnimation> shownProp_;
+	std::optional<script::Walkways> shownWalkways_;
+	std::optional<sim::WalkwayRooms> walkwayRooms_;  // read when walkways are first shown
+	std::optional<std::uint16_t> walkwayZone_;  // the zone whose textures walkwayFrames_ wear
+	std::vector<std::pair<std::uint32_t, Frame>> walkwayFrames_;  // by model
 	// The drawn scene's doors with their poses, and each zone batch's door and indices.
 	std::vector<assets::ZoneDoor> sceneDoors_;
 	std::vector<std::array<std::vector<Frame>, 2>> doorFrames_;

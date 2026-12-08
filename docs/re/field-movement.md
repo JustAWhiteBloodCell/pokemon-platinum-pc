@@ -369,7 +369,8 @@ rotation; the map's own collision is not changed. Overlay 8 (loaded at 0x0224996
 
 While the map block is the walkways' (kind 5), a tile inside a listed rectangle is blocked, ahead of the map's own
 test, which then decides the others. The rectangles lie on each side of a prop's tile, so a rotation leaves two of
-its four sides open. In the engine, `FieldWorld::walkwayBlocks`, from the rules' `walkways` input.
+its four sides open. In the engine, `FieldWorld::walkwayBlocks`, from the rules' `walkways` input; play draws the
+props by the same tables (overworld-view.md, The Sunyshore Gym's walkways).
 
 Evidence, `confirmed` by `tools/harness/field_walkways.py`: in zone 154, from room 0's first prop's tile (3, 8), at
 each rotation (373's 2, then `374` 0, 1 or 2 for 3, 1 and 0), a step each way: the 16 steps moved or stayed as the
