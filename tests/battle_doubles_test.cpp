@@ -749,6 +749,21 @@ void rollout() {
 	PT_CHECK(s.battlers[0].pp[0] == 19 && s.battlers[0].pp[1] == 35);
 }
 
+// Endure (battle.md, Endure): taken first, it leaves the user 1 HP through a hit that would knock it out.
+void endure() {
+	Data d = data();
+	constexpr std::uint16_t kEndureMove = 80;  // not the ROM's number
+	d.moves[kEndureMove] = mv(raw(Effect::Endure), raw(MoveKind::Status), 0, raw(Target::User), 3);
+	BattleState s = four(20, 10, 19, 9, 0xE7D0);
+	s.battlers[0].moves = {kEndureMove, 0, 0, 0};
+	s.battlers[0].pp = {10, 0, 0, 0};
+	s.battlers[0].hp = 1;
+	s.battlers[2].moves = {45, 0, 0, 0};
+	s.battlers[1].moves = s.battlers[3].moves = {33, 0, 0, 0};
+	PT_CHECK(step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d).has_value());
+	PT_CHECK(s.battlers[0].hp == 1);
+}
+
 // Toxic (battle.md, Toxic): the counter rises before each turn's end loss of 1/16 of the maximum HP times it; at
 // Synchronize the user gets plain poison.
 void toxic() {
@@ -1547,6 +1562,7 @@ int main() {
 	encore();
 	selfdestruct();
 	rollout();
+	endure();
 	flail();
 	ai();
 	flagsPerFoe();

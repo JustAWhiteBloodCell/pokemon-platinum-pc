@@ -1544,6 +1544,25 @@ the AI asked under Encore, 26 (and 9 refused); without flag 0's -8, 3.
 **Not measured:** an Encore on a move with no PP left or a barred effect; a switch; flag 2's block (refused); Encore
 in a single battle (refused).
 
+## Endure
+
+**Effect 116** (Endure 203, Normal, status, at the user, priority +3) has Protect's success rule, and shares its
+counter: the chain of Protect, Detect and Endure, one 16-bit draw, and failure for the last to act. On success it
+marks the user for the rest of the turn (the turn record's bit 0x200, `guess` from the code; the engine keeps it in
+`Turn::endured`), and each hit that would knock it out leaves it 1 HP instead. It does not stop a move, so moves that
+respect Protect still hit (`~/pt-explainer/out/effect-116.txt`).
+
+The AI scores it as a status move with no entry under flags 0, 1 and 7.
+
+`confirmed`: `battle_doubles.py`'s endure cases, Endure beside Tackle and Tackle beside Endure for the player battlers
+against Tackle and Growl or Leer, and for Magnemite and Ralts against Tackle, six turns at 999 HP (12 cases), and the
+same for three turns with the Endure users at 3 HP (12 cases): 96 of 102 turns the same. The other 6 follow a foe's
+faint, which gives the player battlers a level from their real experience, and the game keeps the HP above the
+made-up maximum. Without the 1 HP kept, 93 are the same; with Endure out of the chain, 80.
+
+**Not measured:** Focus Band and Focus Sash (refused, as held items the engine does not play); Endure against Self-Destruct, a
+multi-hit move, Bide or a fixed amount (`likely`: every hit takes the same step); flag 2's block (refused).
+
 ## Rollout
 
 **Effect 117** (Rollout 205, Rock, physical, power 30, accuracy 90; Ice Ball 301, Ice) locks the user into the move

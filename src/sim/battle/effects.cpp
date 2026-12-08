@@ -463,6 +463,16 @@ struct Context {
 
 using Handler = Result<void> (*)(Context &);
 
+// The HP a hit of `amount` takes from `target`: at most what it has, and one short of that after Endure took this turn
+// (battle.md, Endure).
+std::uint16_t taken(const Context &c, std::uint8_t target, std::uint32_t amount) {
+	const std::uint16_t hp = c.state.battlers[target].hp;
+	if (amount < hp) {
+		return static_cast<std::uint16_t>(amount);
+	}
+	return c.turn.endured[target] && hp > 0 ? static_cast<std::uint16_t>(hp - 1) : hp;
+}
+
 // The foes of `b` in battler order.
 std::array<std::uint8_t, 2> foesOf(std::uint8_t b) {
 	return b % 2 == 0 ? std::array<std::uint8_t, 2>{1, 3} : std::array<std::uint8_t, 2>{0, 2};
@@ -946,7 +956,7 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 		if (!d) {
 			return std::unexpected(d.error());
 		}
-		a.damage = std::min(*d, foe.hp);
+		a.damage = taken(c, target, *d);
 		strike(c, target, a.damage);
 		if (auto r = afterHit(c, target, a); !r) {
 			return r;
@@ -1105,7 +1115,7 @@ Result<void> playMultiHit(Context &c) {
 		if (!d) {
 			return std::unexpected(d.error());
 		}
-		const std::uint16_t dealt = std::min(*d, foe.hp);
+		const std::uint16_t dealt = taken(c, target, *d);
 		strike(c, target, dealt);
 		a.damage = static_cast<std::uint16_t>(a.damage + dealt);
 		a.critical = a.critical || critical;
@@ -1156,7 +1166,7 @@ Result<void> playFixed(Context &c) {
 	const std::uint16_t fixed = amount->second(c, target);
 	a.hit = a.hit && fixed != 0;  // Endeavor fails at a target with no more HP than its user
 	if (a.hit) {
-		a.damage = std::min(fixed, foe.hp);
+		a.damage = taken(c, target, fixed);
 		if (a.damage == foe.hp && s.count == 4) {
 			return fail(std::format("battle: a faint from fixed damage in a double battle is not measured (battler {})",
 			                        target));
@@ -1337,7 +1347,7 @@ Result<void> playBide(Context &c) {
 				return fail("battle: Bide's release at a Ghost type or with both foes down is not measured");
 			}
 			a.target = target;
-			a.damage = static_cast<std::uint16_t>(std::min<std::uint32_t>(2u * s.stored[c.who], foe.hp));
+			a.damage = taken(c, target, 2u * s.stored[c.who]);
 			if (a.damage == foe.hp && s.count == 4) {
 				return fail("battle: a faint from Bide in a double battle is not measured");
 			}
@@ -1684,7 +1694,7 @@ Result<void> playProtect(Context &c) {
 	Action a = actionOf(c, c.who);
 	a.hit = draw <= kProtectOdds[uses] && c.turn.left[c.who] > 1;
 	if (a.hit) {
-		c.turn.shielded[c.who] = true;
+		(c.move.effect == Effect::Endure ? c.turn.endured : c.turn.shielded)[c.who] = true;
 		uses = static_cast<std::uint8_t>(std::min<std::size_t>(uses + 1u, kProtectOdds.size() - 1));
 		pass(s);
 	} else {
@@ -1977,6 +1987,7 @@ const Family kTauntFamily{.handler = playTaunt, .chosen = true, .aimed = true};
 const Family kCurseFamily{.handler = playCurse, .chosen = true};
 const Family kSplashFamily{.handler = playSplash, .user = true};
 const Family kRageFamily{.handler = playRage, .chosen = true, .aimed = true};
+const Family kEndureFamily{.handler = playProtect, .user = true};
 const Family kRolloutFamily{.handler = playRollout, .chosen = true, .aimed = true};
 const Family kSelfdestructFamily{.handler = playSelfdestruct, .allOthers = true, .aimed = true};
 const Family kMagnitudeFamily{.handler = playMagnitude, .allOthers = true, .aimed = true};
@@ -2002,7 +2013,7 @@ const Family kMetronomeFamily{.handler = playMetronome, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 107> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 108> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -2094,6 +2105,7 @@ const std::array<std::pair<Effect, const Family *>, 107> kFamilies{{
 	{Effect::Magnitude, &kMagnitudeFamily},
 	{Effect::Rage, &kRageFamily},
 	{Effect::Rollout, &kRolloutFamily},
+	{Effect::Endure, &kEndureFamily},
 	{Effect::HiddenPower, &kDamageFamily},
 	{Effect::Encore, &kEncoreFamily},
 	{Effect::Selfdestruct, &kSelfdestructFamily},
@@ -2272,7 +2284,7 @@ Result<void> pursue(BattleState &state, std::uint8_t who, std::uint8_t slot, std
 	if (!d) {
 		return std::unexpected(d.error());
 	}
-	a.damage = std::min(*d, foe.hp);
+	a.damage = taken(c, target, *d);
 	if (a.damage == foe.hp) {
 		return fail("battle: a knock-out by Pursuit at a switch is not measured");
 	}

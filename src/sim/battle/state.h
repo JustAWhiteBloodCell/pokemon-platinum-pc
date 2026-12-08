@@ -213,6 +213,7 @@ struct Turn {
 	std::array<std::uint16_t, 4> pending{};
 	// By battler: protected this turn by Protect or Detect, until Feint lifts it (battle.md, Protect and Detect).
 	std::array<bool, 4> shielded{};
+	std::array<bool, 4> endured{};  // by battler: Endure took this turn, so a hit leaves it 1 HP (battle.md, Endure)
 	std::array<bool, 4> barred{};  // by battler: its move, of power 0, was barred by Taunt as it came (battle.md, Taunt)
 	// By battler: the battlers still to act when its move came, itself counted; 0 where not counted (battle.md,
 	// Protect and Detect).

@@ -96,6 +96,7 @@ enum class Effect : std::uint16_t {
 	Encore = 90,      // the target repeats its last move: a count of 3-7, so 4-8 turn ends, the use's included
 	HiddenPower = 135,  // type and power from the user's IVs
 	Rage = 81,        // damage; while the mark lasts, each hit the user takes raises its attack
+	Endure = 116,     // Protect's success rule; the user keeps 1 HP through this turn's hits
 	Rollout = 117,    // locked for five uses, the power doubling at each; twice more after Defense Curl
 	Endeavor = 189,   // the target's HP down to the user's; fails at a target with no more HP
 	Charge = 174,     // sp. def +1; the user's Electric moves at double power to the next turn's end
