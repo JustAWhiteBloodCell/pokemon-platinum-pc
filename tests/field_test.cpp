@@ -722,8 +722,28 @@ void everyOtherFrame() {
 void zonesByCell() {
 	Run r;
 	r.state = {2, 31, 5, 0, Facing::Right, Motion::Stand, 0, 0, 1};
+	// 108: a kept person walks with the player into the next zone; one let go stays behind.
+	script::ScriptState scripts;
+	sim::Person a, b;
+	a.id = 6, a.x = 30, a.z = 5;
+	b.id = 7, b.x = 30, b.z = 6;
+	r.state.people = {a, b};
+	scripts.keeps = {{6, true}, {7, true}, {7, false}, {8, true}};
+	r.world.follow(r.state, scripts);
+	PT_CHECK(scripts.keeps.empty() && r.state.people[0].kept && !r.state.people[1].kept);
+	PT_CHECK(sim::load(sim::save(r.state)) == r.state);
+	const auto before = r.state;
 	r.hold(right);
 	PT_CHECK(r.state.x == 32 && r.state.zone == 3);
+	PT_CHECK(r.state.people.size() == 1 && r.state.people[0].id == 6 && r.state.people[0].kept);
+	// A warp places the new zone's people anew, the kept one too.
+	r.hold(left);
+	r.hold(left);
+	PT_CHECK(r.state.zone == 2 && r.state.people.size() == 1);
+	r.state = before;
+	r.state.zone = 3, r.state.x = 40, r.state.z = 2, r.state.facing = Facing::Up;
+	r.hold(up);
+	PT_CHECK(r.state.zone == 0 && r.state.people.size() == 3);
 }
 
 std::vector<FieldInput> script() {

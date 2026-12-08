@@ -296,6 +296,21 @@ Result<Flow> onSetMovement(Machine &m) {
 	return Flow::Continue;
 }
 
+// 108 (game-scripts.md, Command 108): a local id (a value) and a byte, 1 to keep the person when the player walks
+// into another zone, 0 to let them go with it.
+Result<Flow> onKeepPerson(Machine &m) {
+	auto who = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	if (!who) {
+		return std::unexpected(who.error());
+	}
+	auto kept = m.u8();
+	if (!kept) {
+		return std::unexpected(kept.error());
+	}
+	m.state().keeps.push_back({*who, *kept != 0});
+	return Flow::Continue;
+}
+
 // 98 and 99 (game-scripts.md, Commands 98 and 99): a local id, as written.
 Commands::Meaning pauseBy(bool paused) {
 	return [paused](Machine &m) -> Result<Flow> {
@@ -323,6 +338,7 @@ void addPeopleCommands(Commands &c) {
 	c.set(Command::MakeStandIn, onMakeStandIn);
 	c.set(Command::DropStandIn, onDropStandIn);
 	c.set(Command::PauseMovement, pauseBy(true));
+	c.set(Command::KeepPerson, onKeepPerson);
 	c.set(Command::ResumeMovement, pauseBy(false));
 	c.set(Command::SetMovement, onSetMovement);
 	c.set(Command::PlayerFacing, onPlayerFacing);

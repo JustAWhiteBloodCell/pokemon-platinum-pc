@@ -69,6 +69,7 @@ enum class Command : std::uint16_t {
 	RemovePerson = 101,
 	FacePlayer = 104,
 	PlayerTile = 105,
+	KeepPerson = 108,
 	SetMovement = 109,
 	GiveItem = 123,
 	TakeItem = 124,

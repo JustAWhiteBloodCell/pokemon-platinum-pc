@@ -51,6 +51,7 @@ struct Person {
 	bool grounded = true;
 	bool facingLocked = false;  // movement actions 71 and 72 (game-scripts.md, Movement lists)
 	bool paused = false;        // the person's own movement, by commands 98 and 99 (game-scripts.md)
+	bool kept = false;          // stays when the player walks into another zone, by command 108 (game-scripts.md)
 	bool operator==(const Person &) const = default;
 };
 
@@ -276,8 +277,9 @@ public:
 	// event's height. A person whose event flag is set in `scripts` is not placed; a look that names a saved
 	// variable (101 on) is that variable's value (looks.md).
 	Result<std::vector<Person>> people(std::uint16_t zone, const script::ScriptState &scripts);
-	// Fills `state.people` and `state.weather` for its zone: for a state made by hand, as a game's start.
-	Result<void> enter(FieldState &state, const script::ScriptState &scripts);
+	// Fills `state.people` and `state.weather` for its zone: for a state made by hand, as a game's start. `carried`
+	// are people 108 kept, walked in from the zone before; they follow the zone's own.
+	Result<void> enter(FieldState &state, const script::ScriptState &scripts, std::span<const Person> carried = {});
 	// As above with a new game's script state (no flag set, every variable 0), for callers that keep none yet.
 	Result<void> enter(FieldState &state);
 

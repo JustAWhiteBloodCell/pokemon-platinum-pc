@@ -261,6 +261,13 @@ struct PauseSet {
 	bool operator==(const PauseSet &) const = default;
 };
 
+// Whether a person (by local id) stays when the player walks into another zone, as command 108 sets it.
+struct KeepSet {
+	std::uint16_t id = 0;
+	bool kept = false;
+	bool operator==(const KeepSet &) const = default;
+};
+
 // A door a script set up with 360 (game-scripts.md, Commands 360-364), by its tag, for 363 and 364 to open and close.
 struct Door {
 	std::uint8_t tag = 0;
@@ -468,6 +475,8 @@ struct ScriptState {
 	std::vector<WarpChange> warpChanges;
 	// Asked by 394, in order; the field keeps them for the zone and clears this.
 	std::vector<WarpMove> warpMoves;
+	// Asked by 108, in order; the field marks the people and clears this.
+	std::vector<KeepSet> keeps;
 	// Asked by 395 (a sign's index and its new tile, as 394's), in order; the field keeps them for the zone and clears
 	// this.
 	std::vector<WarpMove> signMoves;

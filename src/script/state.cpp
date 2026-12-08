@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 73;
+constexpr std::uint32_t kVersion = 74;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -431,6 +431,11 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.badgesGiven, 1);
 	put(out, s.score, 4);
 	put(out, s.look, 1);
+	put(out, s.keeps.size(), 4);
+	for (const KeepSet &k : s.keeps) {
+		put(out, k.id, 2);
+		put(out, k.kept ? 1 : 0, 1);
+	}
 	put(out, s.signMoves.size(), 4);
 	for (const WarpMove &w : s.signMoves) {
 		put(out, w.index, 2);
@@ -1041,6 +1046,20 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	s.badgesGiven = static_cast<std::uint8_t>(r.get(1));
 	s.score = static_cast<std::uint32_t>(r.get(4));
 	s.look = static_cast<std::uint8_t>(r.get(1));
+	const auto keeps = r.get(4);
+	if (keeps > kMostSounds) {
+		return fail(std::format("the script state has {} keeps", keeps));
+	}
+	for (std::uint64_t i = 0; i < keeps && !r.past; ++i) {
+		KeepSet k;
+		k.id = static_cast<std::uint16_t>(r.get(2));
+		const auto kept = r.get(1);
+		if (kept > 1) {
+			return fail("the script state has a bad keep");
+		}
+		k.kept = kept == 1;
+		s.keeps.push_back(k);
+	}
 	const auto signMoves = r.get(4);
 	if (signMoves > kMostSounds) {
 		return fail(std::format("the script state has {} sign moves", signMoves));
