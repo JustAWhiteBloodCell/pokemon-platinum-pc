@@ -19,6 +19,7 @@
 #include "script/score.h"
 #include "script/shop.h"
 #include "sim/mart.h"
+#include "sim/medicine.h"
 #include "sim/new_game.h"
 #include "sim/options.h"
 #include "sim/trade.h"
@@ -1189,6 +1190,24 @@ rom::Result<void> Game::giveItem(std::uint8_t member, std::uint16_t item) {
 	}
 	wild_.bag = std::move(bag);
 	wild_.party[member].item = item;
+	return {};
+}
+
+rom::Result<void> Game::useMedicine(std::uint8_t member, std::uint16_t item) {
+	if (member >= wild_.party.size() || item >= wildWorld_->items.size()) {
+		return std::unexpected(Error{"USE: no party member " + std::to_string(member) + " or item " + std::to_string(item)});
+	}
+	const std::optional<sim::medicine::Effect> effect = sim::medicine::effect(wild_.party[member], wildWorld_->items[item]);
+	if (!effect) {
+		return std::unexpected(Error{"USE: item " + std::to_string(item) + " would have no effect"});
+	}
+	sim::bag::Bag bag = wild_.bag;
+	if (auto taken = sim::bag::take(bag, itemPockets(), item, 1); !taken) {
+		return std::unexpected(Error{"USE: " + taken.error().message});
+	}
+	wild_.bag = std::move(bag);
+	wild_.party[member].hp = effect->hp;
+	wild_.party[member].status = effect->status;
 	return {};
 }
 

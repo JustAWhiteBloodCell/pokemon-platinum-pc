@@ -76,12 +76,15 @@ kept in `sim::wild::World::machineMoves`.
 The 18 bytes from 0x0E, numbered 0-17 here. For the items that restore HP: byte 5 holds 0x04 and byte 13 the HP,
 255 for all of it (`confirmed`: [battle.md](battle.md), Healing items, saw 20, 50 and 200 and full for the Potion
 (13: 0x14), Super Potion (0x32), Hyper Potion (0xC8), Max Potion and Full Restore (0xFF)). The rest is read from the
-records of the medicine pocket and is a `guess` until a run uses it: byte 0 the statuses cured (0x02 poison, 0x04
+records of the medicine pocket: byte 0 the statuses cured (0x02 poison, 0x04
 burn, 0x08 freeze, 0x01 sleep, 0x10 paralysis, 0x3F all: Antidote 0x02, Burn Heal 0x04, Ice Heal 0x08, Awakening 0x01,
 Parlyz Heal 0x10, Full Heal and Full Restore 0x3F); byte 1's 0x01 revives (Revive's byte 13 is 254, the half, Max
 Revive's 255); byte 5's 0x01 and 0x02 restore one move's or every move's PP, by byte 14 (10, or 127 for all); bytes
 15-17 change friendship (Energy Powder −5, −5, −10). `sim::wild::healing` plays only items whose bytes are those of
-HP alone, with byte 0 0 or 0x3F (no status is played).
+HP alone, with byte 0 0 or 0x3F (no status is played). Byte 0's cures and byte 1's revive are `confirmed` by
+`tools/harness/menu_medicine.py` ([field-menus.md](../design/field-menus.md), Using medicine): each item named there
+cured its status, the Antidote nothing else, and the Revive gave 11 of 23 HP; the PP and friendship bytes stay a
+`guess`.
 
 ## Mart lists
 

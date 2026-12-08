@@ -1071,6 +1071,63 @@ void giveTiming(const fs::Tree &tree) {
 	}
 }
 
+// USE on medicine (field-menus.md, Medicine), against tools/harness/menu_medicine.py at MID, from the pick (frame 1):
+// the item used on frame 3; a Potion on Turtwig at 3 of 23 HP plays kHealSound on 5, its HP shown rising a point then
+// and every 2 frames to 23 on 43, its answer's letters from 45; a Full Restore at full HP on a poisoned Turtwig, the
+// sound on 5 and the letters from 7; an Antidote, both on 6; a Potion at full HP, "no effect" from 3, nothing used.
+// Once printed, A goes back, without a sound.
+void medicineTiming(const fs::Tree &tree) {
+	auto pocketArt = apps::readPocketArt(tree);
+	auto items = pocketArt ? apps::readItemMenuArt(tree, pocketArt->colors, pocketArt->font.glyphs.size())
+						   : std::unexpected(pocketArt.error());
+	auto art = items ? apps::readMedicineArt(tree, pocketArt->font.glyphs.size()) : std::unexpected(items.error());
+	PT_CHECK(art.has_value());
+	if (!art) {
+		return;
+	}
+	constexpr std::uint16_t kPotion = 17, kAntidote = 18, kFullRestore = 23, kMaxHp = 23;
+	constexpr std::uint8_t kMid = 4;
+	struct Case {
+		std::uint16_t item, hp;
+		std::uint32_t status;
+		int sound, letters, used;  // frames, 0 for none
+		std::uint16_t entry;
+	};
+	for (const Case c : {Case{kPotion, 3, 0, 5, 45, 3, apps::kRestoredEntry},
+						 Case{kFullRestore, kMaxHp, sim::battle::kPoisoned, 5, 7, 3, apps::kHealthyEntry},
+						 Case{kAntidote, kMaxHp, sim::battle::kPoisoned, 6, 6, 3, apps::kPoisonCuredEntry},
+						 Case{kPotion, kMaxHp, 0, 0, 3, 0, apps::kNoEffectEntry}}) {
+		sim::battle::Battler member;
+		member.hp = c.hp;
+		member.maxHp = kMaxHp;
+		member.status = c.status;
+		const formats::item::Item &record = items->records[c.item];
+		apps::Medicine m;
+		m.item = c.item;
+		apps::pickForMedicine(m, *art, record, 0, member, sim::medicine::effect(member, record), {1, 2, 3}, kMid);
+		PT_CHECK(m.sounds == std::vector<std::uint16_t>{apps::kPocketChoiceSound});
+		int sound = 0, letters = 0, used = 0, full = 0;
+		for (int frame = 2; frame < 200; ++frame) {
+			if (apps::stepMedicine(m, *art, {}, kMid) == apps::MedicineEnd::Used) {
+				used = frame;
+			}
+			if (m.sounds == std::vector<std::uint16_t>{apps::kHealSound}) {
+				sound = frame;
+			}
+			if (letters == 0 && apps::bagLettersShown(m.print) > 0) {
+				letters = frame;
+			}
+			if (full == 0 && apps::medicineHpShown(m) == kMaxHp) {
+				full = frame;
+			}
+		}
+		PT_CHECK(sound == c.sound && letters == c.letters && used == c.used && m.entry == c.entry);
+		PT_CHECK(c.hp == kMaxHp || full == 43);
+		PT_CHECK(apps::stepMedicine(m, *art, press(input::Action::Confirm), kMid) == apps::MedicineEnd::Back &&
+				 m.sounds.empty());
+	}
+}
+
 // GIVE in play (field-menus.md, Giving an item): B on the party screen goes back to the bag; a Repel to Turtwig
 // holding nothing leaves the bag at the A; a Super Repel then asks to switch, and YES puts the Repel back.
 void giveInPlay(const rom::Image &image) {
@@ -1147,6 +1204,7 @@ void playersRom() {
 	namingInPlay(*image);
 	itemMenuInPlay(*image);
 	giveTiming(fs::Tree(*image));
+	medicineTiming(fs::Tree(*image));
 	giveInPlay(*image);
 	trashInPlay(*image);
 }

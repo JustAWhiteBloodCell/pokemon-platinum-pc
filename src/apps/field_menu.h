@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "apps/party_give.h"
+#include "apps/party_medicine.h"
 #include "apps/party_screen.h"
 #include "apps/play.h"
 #include "apps/card_screen.h"
@@ -209,6 +210,12 @@ public:
 	[[nodiscard]] std::optional<std::pair<std::uint8_t, std::uint16_t>> takeGive() {
 		return std::exchange(given_, std::nullopt);
 	}
+	// USE on medicine while the party screen is open for it (field-menus.md, Medicine).
+	[[nodiscard]] const std::optional<Medicine> &medicine() const { return medicine_; }
+	// The member and the medicine USE used since the last call: the caller makes its effect (Game::useMedicine).
+	[[nodiscard]] std::optional<std::pair<std::uint8_t, std::uint16_t>> takeMedicine() {
+		return std::exchange(medicineUsed_, std::nullopt);
+	}
 	// REGISTER or DESELECT chosen since the last call: the item the Y button is to use, 0 for none.
 	[[nodiscard]] std::optional<std::uint16_t> takeRegister() { return std::exchange(register_, std::nullopt); }
 	// The Pokédex's screen while it is open (pokedex-screen.md), and the entry page shown on it.
@@ -246,6 +253,8 @@ private:
 	std::pair<bool, bool> stepPartyCursor(std::size_t members, const input::Actions &pressed);
 	void openGive(std::uint16_t item);
 	void stepGiveInParty(const std::vector<sim::battle::Battler> &party, const input::Actions &pressed);
+	void openMedicine(std::uint16_t item);
+	void stepMedicineInParty(const std::vector<sim::battle::Battler> &party, const input::Actions &pressed);
 	rom::Result<render::Picture> boardOf(const script::Board &board, const MessageBox &box);
 	rom::Result<void> keep(render::Renderer &renderer, std::shared_ptr<const render::Texture> &texture,
 						   const render::Picture &picture);
@@ -287,7 +296,7 @@ private:
 	std::uint32_t partyFrames_ = 0;  // since the party screen opened
 	std::map<std::uint16_t, std::optional<PartyIcon>> icons_;  // by species; none where none is read
 	std::optional<std::tuple<std::uint8_t, std::vector<std::optional<PartyMemberShown>>, std::array<std::uint8_t, 6>,
-							 std::optional<Give>>>
+							 std::optional<Give>, std::optional<Medicine>>>
 		partyDrawn_;
 	std::shared_ptr<const render::Texture> partyTexture_;
 	PocketArt pocketArt_;
@@ -305,6 +314,9 @@ private:
 	std::optional<Give> give_;
 	std::optional<GiveArt> giveArt_;  // read when GIVE first opens
 	std::optional<std::pair<std::uint8_t, std::uint16_t>> given_;
+	std::optional<Medicine> medicine_;
+	std::optional<MedicineArt> medicineArt_;  // read when USE on medicine first opens
+	std::optional<std::pair<std::uint8_t, std::uint16_t>> medicineUsed_;
 	std::uint8_t letterFrames_ = 1;  // the player's text speed, as the last step saw it
 	std::optional<formats::Message> bagMessage_;  // a refusal shown in the bag, its buffer 0 the player's name
 	std::shared_ptr<const render::Texture> pocketTexture_;

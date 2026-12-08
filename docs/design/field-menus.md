@@ -174,6 +174,36 @@ in the bag (the game says entry 83 and undoes both: refused here), giving Mail (
 the bag stays), the Griseous Orb's form change. A held item the battles do not play refuses their turns
 ([battle.md](../re/battle.md), Held items).
 
+### Using medicine
+
+USE in the field bag's item menu on an item of party use 1 (`sim::medicine::played`: HP, cures and revives) opens
+the party screen in its medicine mode over the bag (`apps::Medicine`, `src/apps/party_medicine.*`), with bank 453's
+entry 32 as the prompt. The cursor, B and CANCEL are as in give mode. A on a member plays 0x5DC, and
+`sim::medicine::effect` decides from the item's record ([items.md](../re/items.md), Party use) and the member:
+
+- no effect (an egg, HP full for an HP item, a status it does not cure, a revive on a member with HP): entry 105
+  prints from the pick, nothing is used and no other sound plays;
+- else the item leaves the bag on frame 3 after the pick (frame 1) (`takeMedicine`, `Game::useMedicine`) and the
+  member's HP and status change then. For HP, 0x5EC plays on frame 5 and the panel's HP rises a point then and
+  every 2 frames; the answer, entry 64 ("… HP was restored by N point(s).", buffer 1 the N) or 70 for a revive,
+  prints from frame 3 + 2N. For a cure without HP, 0x5EC plays on frame 6 and the answer prints from frame 4: 65
+  poison, 66 paralysis, 67 burn, 68 freeze, 91 sleep, 71 ("became healthy") for an item that cures more than one.
+
+Once the answer is printed, A or B goes back to the bag's list, without a sound. The box and its letters are as
+GIVE's.
+
+Evidence, `confirmed` by `tools/harness/menu_medicine.py` from `grass-jit.dst` at MID, Turtwig (23 HP) with one item
+in the medicine pocket a case: Potion at full HP, at 20 and at 5 HP; Revive at 0 (11 HP after); Antidote on a
+poisoned and a healthy member; Burn Heal, Ice Heal, Awakening and Parlyz Heal on their statuses; Full Heal and Full
+Restore on a poisoned member, and Full Restore at 10 HP. The sounds, the count's frame and the letters' first frame
+are as above, except that Full Heal's and a Full Restore's "became healthy" prints a frame later in the game (from
+frame 7: the engine 6 for Full Heal; Full Restore at full HP matches, 7). The entries were found by drawing them
+(`pt_menu --medicine ENTRY,HP,POINTS`) against the game's upper screen at frame 160: the message box 0 of 49,152
+pixels differ in each case but the Potion at 5 HP, still printing there; the icons differ only by their frame. Where
+to look came from the explainer (field use 1, the record's bytes). Not run: Max Revive, a revive or Full Restore on
+a fainted member past Revive, an egg, confusion's cure (not a field status), PP and friendship items (not played:
+the bag stays). The panel's status mark (O49) is not drawn, so a cure does not change the panel.
+
 ### Naming a member
 
 Command 187 (game-scripts.md, Command 187) opens our naming screen ([intro.md](intro.md), Our screen) over the field

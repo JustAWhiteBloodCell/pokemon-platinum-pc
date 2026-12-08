@@ -271,6 +271,9 @@ public:
 	// GIVE (field-menus.md, Giving an item): 1 of `item` leaves the bag for party member `member`, whose old item goes
 	// back into the bag. Refused, and nothing changes, when the bag holds none or the old item does not fit.
 	[[nodiscard]] rom::Result<void> giveItem(std::uint8_t member, std::uint16_t item);
+	// USE on medicine for party member `member` (field-menus.md, Medicine): one item leaves the bag and its effect is
+	// made (sim::medicine::effect). An error where it would have no effect.
+	[[nodiscard]] rom::Result<void> useMedicine(std::uint8_t member, std::uint16_t item);
 	// The Bicycle's check here, and its use: on or off the bike (sim::FieldWorld::bikeCheck and useBike).
 	[[nodiscard]] rom::Result<sim::BikeCheck> checkBike() const;
 	[[nodiscard]] rom::Result<void> useBike();

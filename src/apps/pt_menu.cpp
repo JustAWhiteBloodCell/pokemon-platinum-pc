@@ -15,7 +15,9 @@
 //              default) and the icons in frame F (0 or 1): 256 x 192 at (0, 0); with --held, the first member holds
 //              item H; with --give, the screen in GIVE's mode for ITEM at STAGE (0 the prompt, 1 the answer printed,
 //              2 and 3 the question's pages printed, 3 with YES/NO, 4 the swap's answer printed), the first member
-//              holding OLD before (field-menus.md, Giving an item)
+//              holding OLD before (field-menus.md, Giving an item); with --medicine, the screen in USE's mode on
+//              medicine with the first member's HP shown as HP, and bank 453's ENTRY printed whole for POINTS restored
+//              (ENTRY 0: the prompt) (field-menus.md, Medicine)
 //   --bag      the bag's screen on pocket P, its list scrolled by S with the cursor on row R (pocket-screen.md), with
 //              COUNT items in pocket P: items 17 on, counts 1, 10, 19, ... as tools/harness/pockets_list.py gives them:
 //              256 x 192 at (0, 0); with --item, the pocket holds 5 of ITEM alone, and with --menu its item menu is open
@@ -40,6 +42,7 @@
 
 #include "apps/field_menu.h"
 #include "apps/party_give.h"
+#include "apps/party_medicine.h"
 #include "apps/party_screen.h"
 #include "apps/shop_screen.h"
 #include "apps/pocket_screen.h"
@@ -112,6 +115,34 @@ int givePicture(const fs::Tree &tree, const apps::PartyArt &art, std::vector<std
 	return writePicture(out, path);
 }
 
+// USE's picture on medicine (--medicine): the answer printed whole, its first letter shown, for the first member.
+int medicinePicture(const fs::Tree &tree, const apps::PartyArt &art,
+					std::vector<std::optional<apps::PartyMemberShown>> members, std::uint8_t cursor,
+					std::span<const apps::PartyIcon *const> icons, std::array<std::uint8_t, 6> frames,
+					std::array<std::uint16_t, 3> at, const std::string &path) {
+	auto medicine = apps::readMedicineArt(tree, art.font.glyphs.size());
+	if (!medicine || !members[0]) {
+		return fail(medicine ? "no member" : medicine.error().message);
+	}
+	const auto [entry, hp, points] = at;
+	members[0]->hp = hp;
+	apps::Medicine m;
+	m.name = members[0]->name;
+	m.from = static_cast<std::uint16_t>(hp - std::min(hp, points));
+	m.to = hp;
+	if (entry != 0 && entry < medicine->entries.size()) {
+		m.stage = apps::MedicineStage::Answer;
+		m.entry = entry;
+		m.print.box.breaks = apps::lineBreaksOf(medicine->entries[entry], 0, apps::medicineBuffers(m));
+		m.print.box.letters = static_cast<std::uint16_t>(m.print.box.breaks.size());
+		m.print.frames = apps::kTrashShownFrom;
+	}
+	render::Picture out = apps::partyPicture(art, members, cursor, icons, frames, &medicine->prompt,
+											 m.stage != apps::MedicineStage::Choosing);
+	apps::drawMedicine(out, *medicine, art.font, art.box, m);
+	return writePicture(out, path);
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -120,7 +151,8 @@ int main(int argc, char **argv) {
 	std::optional<std::uint8_t> yesNo, field, party;
 	std::uint8_t partyCursor = 0, iconFrame = 0;
 	std::uint16_t held = 0;
-	std::optional<std::array<std::uint16_t, 3>> giveAt;  // ITEM, STAGE, OLD
+	std::optional<std::array<std::uint16_t, 3>> giveAt;      // ITEM, STAGE, OLD
+	std::optional<std::array<std::uint16_t, 3>> medicineAt;  // ENTRY, HP, POINTS
 	std::string name;
 	std::uint16_t fontMember = 0;
 	std::optional<std::array<std::uint16_t, 2>> board, message;
@@ -158,7 +190,7 @@ int main(int argc, char **argv) {
 			party = static_cast<std::uint8_t>(std::min(6, std::max(0, std::atoi(value.c_str()))));
 		} else if (arg == "--held") {
 			held = static_cast<std::uint16_t>(std::atoi(value.c_str()));
-		} else if (arg == "--give") {
+		} else if (arg == "--give" || arg == "--medicine") {
 			std::array<std::uint16_t, 3> v{};
 			std::size_t from = 0;
 			for (std::uint16_t &x : v) {
@@ -166,7 +198,7 @@ int main(int argc, char **argv) {
 				x = static_cast<std::uint16_t>(std::atoi(value.substr(from, comma - from).c_str()));
 				from = comma == std::string::npos ? value.size() : comma + 1;
 			}
-			giveAt = v;
+			(arg == "--give" ? giveAt : medicineAt) = v;
 		} else if (arg == "--cursor") {
 			partyCursor = static_cast<std::uint8_t>(std::min(6, std::max(0, std::atoi(value.c_str()))));
 		} else if (arg == "--icon-frame") {
@@ -349,6 +381,9 @@ int main(int argc, char **argv) {
 		frames.fill(iconFrame);
 		if (members[0] && held != 0) {
 			members[0]->held = apps::HeldMark::Item;
+		}
+		if (medicineAt) {
+			return medicinePicture(tree, *art, members, partyCursor, icons, frames, *medicineAt, picture);
 		}
 		if (!giveAt) {
 			return writePicture(apps::partyPicture(*art, members, partyCursor, icons, frames), picture);

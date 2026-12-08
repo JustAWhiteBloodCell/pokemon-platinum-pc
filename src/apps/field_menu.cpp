@@ -393,7 +393,10 @@ void FieldMenus::stepItemMenuInBag(const input::Actions &pressed) {
 	const std::uint16_t item = itemMenu_->item;
 	const ItemMenu chosenMenu = *itemMenu_;
 	itemMenu_.reset();
-	if (*chosen == ItemChoice::Use || *chosen == ItemChoice::Walk) {
+	const bool medicine = item < itemMenuArt_->records.size() && sim::medicine::played(itemMenuArt_->records[item]);
+	if (*chosen == ItemChoice::Use && medicine) {
+		openMedicine(item);
+	} else if (*chosen == ItemChoice::Use || *chosen == ItemChoice::Walk) {
 		itemUse_ = item;
 		usedItem_ = item;
 	} else if (*chosen == ItemChoice::Register || *chosen == ItemChoice::Deselect) {
@@ -430,6 +433,48 @@ void FieldMenus::openGive(std::uint16_t item) {
 	give_->item = item;
 	partyCursor_ = 0;
 	partyFrames_ = 0;
+}
+
+void FieldMenus::openMedicine(std::uint16_t item) {
+	if (!medicineArt_) {
+		auto art = readMedicineArt(*tree_, pocketArt_.font.glyphs.size());
+		if (!art) {
+			return;  // the bag stays, as for a choice not done
+		}
+		medicineArt_ = std::move(*art);
+	}
+	medicine_ = Medicine{};
+	medicine_->item = item;
+	partyCursor_ = 0;
+	partyFrames_ = 0;
+}
+
+void FieldMenus::stepMedicineInParty(const std::vector<sim::battle::Battler> &party, const input::Actions &pressed) {
+	++partyFrames_;
+	std::optional<MedicineEnd> end;
+	if (medicine_->stage == MedicineStage::Choosing) {
+		const auto [back, pick] = stepPartyCursor(party.size(), pressed);
+		const std::uint8_t member = *partyCursor_;
+		if (back) {
+			end = MedicineEnd::Back;
+		} else if (pick) {
+			const formats::item::Item &record = itemMenuArt_->records[medicine_->item];
+			const bool shown = member < members_.size() && members_[member];
+			pickForMedicine(*medicine_, *medicineArt_, record, member, party[member],
+							sim::medicine::effect(party[member], record),
+							shown ? members_[member]->name : std::vector<std::uint16_t>{}, letterFrames_);
+		}
+	} else {
+		end = stepMedicine(*medicine_, *medicineArt_, pressed, letterFrames_);
+	}
+	sounds_.insert(sounds_.end(), medicine_->sounds.begin(), medicine_->sounds.end());
+	medicine_->sounds.clear();
+	if (end == MedicineEnd::Used) {
+		medicineUsed_ = {medicine_->member, medicine_->item};
+	} else if (end == MedicineEnd::Back) {
+		medicine_.reset();
+		partyCursor_.reset();
+	}
 }
 
 std::pair<bool, bool> FieldMenus::stepPartyCursor(std::size_t members, const input::Actions &pressed) {
@@ -681,6 +726,10 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 	}
 	if (pockets_ && give_) {
 		stepGiveInParty(party, pressed);
+		return true;
+	}
+	if (pockets_ && medicine_) {
+		stepMedicineInParty(party, pressed);
 		return true;
 	}
 	if (pockets_ && trash_) {
@@ -1115,7 +1164,7 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 		overlays_.push_back({{0, 0}, {256, 192}, dexTexture_.get()});
 		return {};
 	}
-	if (pockets_ && !give_) {
+	if (pockets_ && !give_ && !medicine_) {
 		const std::optional<std::uint16_t> item = shownItem(bag_, *pockets_);
 		auto icon = itemIcons_.find(item);
 		if (icon == itemIcons_.end()) {
@@ -1158,18 +1207,29 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 			icons[n] = iconOf(members_[n]->species);
 			frames[n] = partyIconFrame(*members_[n], partyFrames_);
 		}
-		if (!partyDrawn_ || std::get<0>(*partyDrawn_) != *partyCursor_ || std::get<1>(*partyDrawn_) != members_ ||
-			std::get<2>(*partyDrawn_) != frames || std::get<3>(*partyDrawn_) != give_ || !partyTexture_) {
-			render::Picture picture = partyPicture(partyArt_, members_, *partyCursor_, icons, frames,
-												   give_ && giveArt_ ? &giveArt_->prompt : nullptr,
-												   give_ && give_->stage != GiveStage::Choosing);
+		std::vector<std::optional<PartyMemberShown>> shown = members_;
+		if (medicine_ && medicine_->member < shown.size() && shown[medicine_->member]) {
+			shown[medicine_->member]->hp = medicineHpShown(*medicine_);
+		}
+		if (!partyDrawn_ || std::get<0>(*partyDrawn_) != *partyCursor_ || std::get<1>(*partyDrawn_) != shown ||
+			std::get<2>(*partyDrawn_) != frames || std::get<3>(*partyDrawn_) != give_ ||
+			std::get<4>(*partyDrawn_) != medicine_ || !partyTexture_) {
+			const std::vector<std::uint16_t> *prompt = give_ && giveArt_			   ? &giveArt_->prompt
+													   : medicine_ && medicineArt_ ? &medicineArt_->prompt
+																				   : nullptr;
+			const bool picked = (give_ && give_->stage != GiveStage::Choosing) ||
+								(medicine_ && medicine_->stage != MedicineStage::Choosing);
+			render::Picture picture = partyPicture(partyArt_, shown, *partyCursor_, icons, frames, prompt, picked);
 			if (give_ && giveArt_ && itemMenuArt_) {
 				drawGive(picture, *giveArt_, *itemMenuArt_, partyArt_.font, partyArt_.box, *give_);
+			}
+			if (medicine_ && medicineArt_) {
+				drawMedicine(picture, *medicineArt_, partyArt_.font, partyArt_.box, *medicine_);
 			}
 			if (auto kept = keep(renderer, partyTexture_, picture); !kept) {
 				return std::unexpected(kept.error());
 			}
-			partyDrawn_ = {*partyCursor_, members_, frames, give_};
+			partyDrawn_ = {*partyCursor_, shown, frames, give_, medicine_};
 		}
 		overlays_.push_back({{0, 0}, {256, 192}, partyTexture_.get()});
 		if (memberMenu_) {
@@ -1445,6 +1505,9 @@ bool stepMenusInPlay(FieldMenus &menus, Game &game, const input::Actions &presse
 	}
 	if (const auto given = menus.takeGive()) {
 		failed(game.giveItem(given->first, given->second));
+	}
+	if (const auto used = menus.takeMedicine()) {
+		failed(game.useMedicine(used->first, used->second));
 	}
 	if (const auto thrown = menus.takeTrash()) {
 		failed(game.throwAway(thrown->first, thrown->second));

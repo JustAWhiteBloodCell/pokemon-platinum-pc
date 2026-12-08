@@ -12,7 +12,6 @@ namespace pt::apps {
 
 namespace {
 
-constexpr std::uint16_t kFirstDigit = 0x121;  // the font's 0
 
 // Starts printing `message` with TRASH's buffers in the box.
 void startPrinting(Trash &trash, const ItemMenuArt &art, TrashStage stage, const formats::Message &message,

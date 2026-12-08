@@ -93,6 +93,7 @@ inline constexpr std::uint16_t kHowManyEntry = 52, kThrownEntry = 53, kAskEntry 
 inline constexpr std::uint16_t kItemPluralBank = 394;  // the items' names for a count other than 1
 inline constexpr std::uint16_t kCountSound = 0x638;     // the counter's change
 inline constexpr std::uint16_t kCountStep = 10;         // Left and Right
+inline constexpr std::uint16_t kFirstDigit = 0x121;     // the font's 0, the digits after it
 // The bag's printer (pocket-screen.md, Trash): a message prints as play's box does (printFrame) from
 // max(0, L - kTrashLead) frames before the press that starts it (frame 1), its letters drawn from frame
 // kTrashShownFrom; it is done L frames after its last letter.
