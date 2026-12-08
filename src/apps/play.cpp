@@ -15,6 +15,7 @@
 #include "formats/sound.h"
 #include "formats/species.h"
 #include "rom/bytes.h"
+#include "script/score.h"
 #include "script/shop.h"
 #include "sim/mart.h"
 #include "sim/options.h"
@@ -176,6 +177,11 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	for (std::uint16_t list = 0; list < formats::item::martListCount; ++list) {
 		game->martLists_.push_back(script::shopItems(code, arm9.ramAddress, script::Shop{false, list}, 0));
 	}
+	auto points = script::scorePoints(code);
+	if (!points) {
+		return std::unexpected(Error{points.error().message});
+	}
+	game->scorePoints_ = std::move(*points);
 	for (std::uint8_t badges = 0; badges <= 8; ++badges) {
 		game->badgeMarts_.push_back(script::shopItems(code, arm9.ramAddress, script::Shop{true, 0},
 													  static_cast<std::uint8_t>((1u << badges) - 1)));
@@ -765,6 +771,7 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 		return door ? *door : std::nullopt;  // a grid that cannot be read has no door; moving on it fails first
 	};
 	told.cryOf = cryOf_;
+	told.scorePoints = scorePoints_;
 	giveBag(told, wild_.bag, wildWorld_->itemPockets);
 	if (auto ran = script::step(scripts, commands_, files_, told); !ran) {
 		const script::Error &e = ran.error();

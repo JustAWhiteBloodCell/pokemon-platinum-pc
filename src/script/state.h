@@ -347,6 +347,8 @@ inline constexpr std::size_t kSpecialSlotSize = 0x24;
 // it was got in, or `kBackdropNotOwned`.
 inline constexpr std::size_t kAccessoryIds = 61, kAccessoryLimit = 100, kBackdropCount = 18;
 inline constexpr std::uint8_t kAccessoryMax = 9, kBackdropNotOwned = 0x12;
+// The trainer score's cap (game-scripts.md, Command 608).
+inline constexpr std::uint32_t kScoreMax = 99'999'999;
 // The volume now, on a straight line from `from` to `to` (O72).
 [[nodiscard]] constexpr std::uint8_t volumeNow(const VolumeFade &f) {
 	if (f.left == 0 || f.ticks == 0) {
@@ -607,6 +609,8 @@ struct ScriptState {
 		none.fill(kBackdropNotOwned);
 		return none;
 	}();
+	// The trainer score (game record 1), which 608 adds to.
+	std::uint32_t score = 0;
 	// The badges 348 gave, a bit each, for whoever holds the badges to add and clear; 347 counts them as held.
 	std::uint8_t badgesGiven = 0;
 	// Asked by 235: the white-out a lost battle gives (wake at the respawn, its common script), for whoever runs the

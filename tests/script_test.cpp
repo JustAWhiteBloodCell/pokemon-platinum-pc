@@ -12,6 +12,7 @@
 #include "formats/item.h"
 #include "script/movement.h"
 #include "script/runner.h"
+#include "script/score.h"
 #include "script/shop.h"
 
 using namespace pt;
@@ -25,7 +26,7 @@ namespace cmd = formats::command;
 constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 18, setFlag = 30, clearFlag = 31, testFlag = 32,
 						setFlagAt = 35, testFlagAt = 37, add = 38, subtract = 39, setNumber = 40, copy = 41,
 						setValue = 42, showMessage = 44, waitPress = 49, waitKey = 48, closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, waitFade = 189, countDown = 3,
-						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, removePerson = 101, setMovement = 109, openStarters = 180, takeStarter = 181, restartField = 161, blankScreens = 337, bufferOtherName = 207, readStarter = 222, rivalBattle = 293, givePokemon = 150, bufferRivalStarter = 220, pauseMovement = 98, resumeMovement = 99, playMusic = 80, partyMemberSpecies = 408, bufferNumber = 213, makeStandIn = 776, dropStandIn = 777, setUpList = 68, partyCount = 375, memberWithMove = 154, bufferMemberName = 214, cutIn = 197, startBreak = 670, surf = 192, waterfall = 193, rockClimb = 191, flash = 195, defog = 196, strengthFlag = 463, flashFlag = 464, defogFlag = 465, readFlag961 = 352, setFlag961 = 353, giveWatch = 305, hasWatch = 306, addWatchApp = 307, hasWatchApp = 308, addListOption = 70, showList = 71, regionalSeenCount = 286, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, setTemplateFacing = 393, randomBelow = 439, showMessageBy = 45, anyVirus = 281, clearFlag961 = 354, moveWarp = 394, playOnPlayer7 = 87, fadeMusic = 84, unfadeMusic = 85, resetSpecialSlot = 754, recordUsed = 302, checkHeaps = 787, restartMusic = 82, menuFromRight = 826, menuFromBottom = 827, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, setFlagNamed = 34, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, giveBadge = 348, hatchedCount = 410,
+						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, removePerson = 101, setMovement = 109, openStarters = 180, takeStarter = 181, restartField = 161, blankScreens = 337, bufferOtherName = 207, readStarter = 222, rivalBattle = 293, givePokemon = 150, bufferRivalStarter = 220, pauseMovement = 98, resumeMovement = 99, playMusic = 80, partyMemberSpecies = 408, bufferNumber = 213, makeStandIn = 776, dropStandIn = 777, setUpList = 68, partyCount = 375, memberWithMove = 154, bufferMemberName = 214, cutIn = 197, startBreak = 670, surf = 192, waterfall = 193, rockClimb = 191, flash = 195, defog = 196, strengthFlag = 463, flashFlag = 464, defogFlag = 465, readFlag961 = 352, setFlag961 = 353, giveWatch = 305, hasWatch = 306, addWatchApp = 307, hasWatchApp = 308, addListOption = 70, showList = 71, regionalSeenCount = 286, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, setTemplateFacing = 393, randomBelow = 439, showMessageBy = 45, anyVirus = 281, clearFlag961 = 354, moveWarp = 394, playOnPlayer7 = 87, fadeMusic = 84, unfadeMusic = 85, resetSpecialSlot = 754, recordUsed = 302, checkHeaps = 787, restartMusic = 82, menuFromRight = 826, menuFromBottom = 827, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, setFlagNamed = 34, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, giveBadge = 348, addScore = 608, hatchedCount = 410,
 						zoneNumber = 513, healMachine = 571, playCry = 76, holdPeople = 96, releasePeople = 97, facePlayer = 104,
 						bufferPlayerName = 205, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, getGender = 333, getStartedIndex = 228,
 						callScript = 20, endCalled = 21, getMovement = 685,
@@ -895,6 +896,35 @@ void flow() {
 	const Blob b8f = b8.done();
 	script::ScriptState noBadge8;
 	PT_CHECK(script::start(noBadge8, one(b8f), {0, 0, 0}) && !script::step(noBadge8, commands, one(b8f), atCenter));
+	// 608 adds an event's points (a plain number) to the score, up to 99,999,999; an event past the table (0x8004 is
+	// not read as a variable), or no table, is refused.
+	{
+		const std::array<std::uint16_t, 3> pointsTable{1, 2, 30};
+		script::Input in;
+		in.scorePoints = pointsTable;
+		Builder scoreScript(1);
+		scoreScript.entry(0);
+		scoreScript.op(addScore).u16(2);
+		scoreScript.op(addScore).u16(0);
+		scoreScript.op(cmd::end);
+		const Blob scoreFile = scoreScript.done();
+		script::ScriptState e;
+		PT_CHECK(script::start(e, one(scoreFile), {0, 0, 0}) && script::step(e, commands, one(scoreFile), in));
+		PT_CHECK(e.score == 31 && e.contexts.empty());
+		script::ScriptState nearCap;
+		nearCap.score = script::kScoreMax - 10;
+		PT_CHECK(script::start(nearCap, one(scoreFile), {0, 0, 0}) && script::step(nearCap, commands, one(scoreFile), in) &&
+				 nearCap.score == script::kScoreMax);
+		PT_CHECK(script::load(script::save(nearCap)) == nearCap);
+		Builder pastEnd(1);
+		pastEnd.entry(0);
+		pastEnd.op(addScore).u16(0x8004);  // a plain number, never a variable
+		pastEnd.op(cmd::end);
+		const Blob pastf = pastEnd.done();
+		script::ScriptState pastTable, noTable;
+		PT_CHECK(script::start(pastTable, one(pastf), {0, 0, 0}) && !script::step(pastTable, commands, one(pastf), in));
+		PT_CHECK(script::start(noTable, one(scoreFile), {0, 0, 0}) && !script::step(noTable, commands, one(scoreFile), {}));
+	}
 	// 348 gives a badge (a value) for the field to add; 347 counts it as held at once. Badge 8 is refused.
 	{
 		Builder gb(1);
@@ -1227,6 +1257,17 @@ void playersRom() {
 			PT_CHECK(items && !items->empty());
 		}
 	}
+	// 608's points (tools/harness/script_score.py): events 0, 23 and 26 give 1, 30 and 500.
+	std::vector<std::uint16_t> points;
+	{
+		const auto &arm9 = image->header().arm9;
+		auto read = script::scorePoints(image->bytes().subspan(arm9.romOffset, arm9.size));
+		PT_CHECK(read && read->size() == script::kScoreEvents);
+		if (read) {
+			points = std::move(*read);
+			PT_CHECK(points[0] == 1 && points[23] == 30 && points[26] == 500);
+		}
+	}
 	fs::Tree tree(*image);
 	auto archive = tree.archive("fielddata/script/scr_seq.narc");
 	PT_CHECK(archive.has_value());
@@ -1343,7 +1384,7 @@ void playersRom() {
 									  std::array<std::uint8_t, 4>{1, 1, 1, 24}, 0, 1, false, 0, 0, 12, 0, false, 0, 3,
 									  [](std::uint16_t, std::uint16_t) { return std::optional<std::uint16_t>{66}; },
 									  std::vector<std::uint16_t>{}, 0,
-									  std::vector<std::array<std::uint16_t, 4>>{}};
+									  std::vector<std::array<std::uint16_t, 4>>{}, points};
 			for (int frame = 0; frame < 64 && r && !s.contexts.empty(); ++frame) {
 				r = script::step(s, commands, files, every);
 				// No field here: every movement 94 gives ends at once.

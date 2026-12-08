@@ -174,6 +174,7 @@ enum class Command : std::uint16_t {
 	HealMachine = 571,
 	WearSavingLook = 600,
 	DropSavingLook = 601,
+	AddScore = 608,
 	SetVolume = 643,
 	PickWarps = 645,
 	StartBreak = 670,

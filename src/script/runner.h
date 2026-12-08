@@ -123,6 +123,8 @@ struct Input {
 	std::optional<std::uint16_t> regionalSeen = {};
 	// Each party member's four moves, in party order, asked by 154; none where no party is given.
 	std::optional<std::vector<std::array<std::uint16_t, 4>>> partyMoves = {};
+	// The trainer score's points by event, asked by 608; empty where no code is given, and 608 then fails.
+	std::span<const std::uint16_t> scorePoints = {};
 };
 
 // What a command leaves its script to do next.
