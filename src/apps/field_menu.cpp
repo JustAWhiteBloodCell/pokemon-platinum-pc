@@ -699,6 +699,7 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 		}
 		if (dex_->closed) {
 			dex_.reset();
+			fieldBack_ = true;
 		}
 		return true;
 	}
@@ -725,6 +726,7 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 				optionsChosen_ = optionsWordAfter(*options_, game.scripts().options);
 			}
 			options_.reset();
+			fieldBack_ = true;
 		}
 		return true;
 	}
@@ -742,6 +744,7 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 		if (card_->closed) {
 			sounds_.push_back(kCardCloseSound);
 			card_.reset();
+			fieldBack_ = true;
 		}
 		return true;
 	}
@@ -780,6 +783,7 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 		if (pockets_->closed) {
 			pocketMemory_ = pockets_->at;
 			pockets_.reset();
+			fieldBack_ = true;
 		}
 		return true;
 	}
@@ -816,6 +820,7 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 			picking_ = false;
 		} else if (back) {
 			partyCursor_.reset();
+			fieldBack_ = true;
 		} else if (pick) {
 			memberMenu_ = memberMenuOf(cursor, party[cursor]);
 			sounds_.push_back(kChoiceSound);
@@ -1503,6 +1508,9 @@ bool stepMenusInPlay(FieldMenus &menus, Game &game, const input::Actions &presse
 	};
 	if (const auto word = menus.takeOptions()) {
 		game.setOptions(*word);
+	}
+	if (menus.takeFieldBack()) {
+		failed(game.fieldStarted());  // the zone's level scripts of a field start (field-movement.md, Level scripts)
 	}
 	if (menus.takeSave()) {
 		failed(game.startScript(kSaveScript, 0));

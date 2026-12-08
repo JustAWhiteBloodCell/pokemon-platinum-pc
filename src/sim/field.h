@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "formats/event.h"
+#include "formats/gamescript.h"
 #include "formats/map.h"
 #include "lua/rules.h"
 #include "rom/rom.h"
@@ -329,6 +330,15 @@ struct FieldGrid {
 	std::vector<std::shared_ptr<const formats::Block>> blocks;  // per cell, null for none
 };
 
+// The kinds of a zone's level script entries, and when the game runs each (field-movement.md, Level scripts). Types
+// 2-4 run at once, to their end, inside the frame; type 1 starts an event.
+enum class LevelKind : std::uint8_t {
+	Rows = 1,  // the first row whose variable holds its value, checked on each idle frame
+	Entry = 2,  // every zone change, by warp or by walking, before the zone's people are placed
+	Built = 3,  // each start of the field whose Start ran none, after its map is built
+	Start = 4,  // each start of the field, first: after a warp, a load, a battle, a screen that closed the field
+};
+
 // Where the world's data comes from: the ROM, or a test's own.
 // The field rules take moved warps 0-7 (scripts/field/step.lua, `moved0`-`moved7`).
 inline constexpr std::size_t kMovableWarps = 8;
@@ -355,6 +365,8 @@ public:
 	virtual Result<GymGrid> gymGrid() = 0;
 	// The Sunyshore Gym's walkways (`readWalkways`).
 	virtual Result<WalkwayRooms> walkways() = 0;
+	// The zone's level scripts: the script file its header's +6 names (game-scripts.md, Level scripts).
+	virtual Result<formats::LevelScripts> levelScripts(std::uint16_t zone) = 0;
 };
 
 // The ROM's zone table, grids, blocks and event files.
@@ -433,6 +445,11 @@ public:
 	Result<std::vector<Location>> flyTowns(const script::ScriptState &scripts);
 	// Whether the zone is outdoors: its grid is the overworld's (0).
 	Result<bool> outdoors(std::uint16_t zone);
+	// The script number the zone's level scripts give for `kind`, if any: for Entry, Built and Start the first entry of
+	// the kind (its value's low half); for Rows the first row whose variable holds its value, both read as operands
+	// (`script::value`).
+	Result<std::optional<std::uint16_t>> levelScript(std::uint16_t zone, LevelKind kind,
+													 const script::ScriptState &scripts);
 
 	// After the scripts' frame: makes what they asked of the field (104: the person talked to turns to face the
 	// player; 523: the person talked to gets movement code 14 + facing; 58, 59: the player turns; 94: movement
@@ -469,6 +486,7 @@ private:
 	std::optional<WalkwayRooms> walkways_;
 	std::map<std::uint16_t, FieldGrid> grids_;
 	std::map<std::uint16_t, std::vector<formats::Warp>> warps_;
+	std::map<std::uint16_t, formats::LevelScripts> levels_;
 };
 
 // The step: the rules over the state, with the world's answers.

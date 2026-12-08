@@ -146,6 +146,17 @@ public:
 		rooms[0].blocking = {{{0}, {0, 1}, {}, {}}};
 		return rooms;
 	}
+	// Zone 0: Entry 5 and Start 0x10006 (its low half is the number), then rows; zone 1 none; zone 2 unreadable.
+	Result<formats::LevelScripts> levelScripts(std::uint16_t zone) override {
+		if (zone == 2)
+			return std::unexpected(rom::Error{"no level scripts"});
+		formats::LevelScripts l;
+		if (zone == 0) {
+			l.entries = {{2, 5}, {1, 0}, {4, 0x10006}, {2, 9}};
+			l.rows = {{0x4001, 3, 7}, {0x4002, 0x4003, 8}, {0x4001, 0, 9}};
+		}
+		return l;
+	}
 };
 
 // Script file 0: one entry, as a person's talk runs in the game: hold everyone, turn to the player, a message, wait
@@ -704,6 +715,29 @@ void walkways() {
 	PT_CHECK(r.world.walkwayBlocks(13, 18, 1) == true && r.world.walkwayBlocks(14, 18, 1) == false);
 	PT_CHECK(r.world.walkwayBlocks(30, 30, 0) == true && r.world.walkwayBlocks(30, 30, 2) == false);
 	PT_CHECK(r.world.walkwayBlocks(12, 18, 4) == false && r.world.walkwayBlocks(12, 18, 12) == false);
+}
+
+// The first entry of a kind gives its number; rows give the first whose variable holds its value, read as operands.
+void levelScripts() {
+	Run r;
+	using sim::LevelKind;
+	constexpr int none = -1, failed = -2;
+	auto number = [&](std::uint16_t zone, LevelKind kind) {
+		auto n = r.world.levelScript(zone, kind, r.scripts);
+		return !n ? failed : *n ? int{**n} : none;
+	};
+	PT_CHECK(number(0, LevelKind::Entry) == 5);
+	PT_CHECK(number(0, LevelKind::Start) == 6);
+	PT_CHECK(number(0, LevelKind::Built) == none);
+	PT_CHECK(number(1, LevelKind::Entry) == none);
+	PT_CHECK(number(2, LevelKind::Entry) == failed);
+	// Every variable 0: rows 2 (0x4002 = 0x4003) and 3 hold; the first of them wins.
+	PT_CHECK(number(0, LevelKind::Rows) == 8);
+	PT_CHECK(script::setVariable(r.scripts, 0x4001, 3).has_value());
+	PT_CHECK(number(0, LevelKind::Rows) == 7);
+	PT_CHECK(script::setVariable(r.scripts, 0x4001, 1).has_value());
+	PT_CHECK(script::setVariable(r.scripts, 0x4003, 2).has_value());
+	PT_CHECK(number(0, LevelKind::Rows) == none);
 }
 
 // Overlay 8's walkway tables: a synthetic overlay, read; then a pointer outside it and a list past its rectangles.
@@ -1772,6 +1806,7 @@ int main() {
 	gymGrid();
 	walkways();
 	walkwayTables();
+	levelScripts();
 	height();
 	warps();
 	people();

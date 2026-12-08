@@ -396,6 +396,55 @@ not reach it when an earlier event of the step fires or the player's state bit 0
 moves); after a Marsh battle, a result of 4 starts 8802 and any other 8809 (O123). `guess`: the order against the
 repel's step and the encounter.
 
+## Level scripts
+
+A zone's level script file (game-scripts.md, Level scripts) holds entries of four types. The game runs them so:
+
+| Type | When | How |
+|---|---|---|
+| 2 | every zone change, by warp or by walking across a border, before the zone's people are made | at once, to its end |
+| 4 | each start of the field: after a warp, a load, a battle, a screen that closed the field | at once, to its end |
+| 3 | the same starts when type 4 started no script, once the map is built and its music started | at once, to its end |
+| 1 | each idle frame, before talking, signs, steps and the menu: the first row whose variable holds its value | as an event |
+
+Types 2-4 take the first entry of the type; its value's low half is the script number. A script run at once runs in its
+own context, its step called until it ends, inside one frame. A walk across a border runs only type 2: the field does not
+start again. A load from a save runs 4 and 3, not 2 (`likely`, the explainer: 2 also runs there when a flag at 0x0206ADBC
+says the game starts elsewhere). Type 1 runs only while no screen is over the field, the field's start is over and no
+field task runs: not during the fade-in or the walk out of a door. Nothing marks a row done: one whose script leaves its
+variable runs again on the next idle frame.
+
+Evidence, `confirmed` by `tools/harness/field_level_scripts.py`, the runner (0x0203F5C0, r1 the type) and the number
+routine (0x0203EB20, r2) hooked, with a zone's level script file changed by writing its header's +6 before entering:
+
+- From `grass-jit.dst`, walking down from Route 201 (342) into Twinleaf (411): the zone word changes on the frame the
+  player reaches the first tile, type 2 runs the frame after and starts Twinleaf's script 1, and no type 3 or 4 runs
+  (also with files 907 and 917, which hold them). That step takes 19 frames, not 16; with file 897 (no entries) 18.
+- With file 985 (type 2, and rows 0x40A4 = 0 for script 2, 0x410F = 1 for 11, 0x40A4 = 3 for 3): no row holding, no
+  script; 0x40A4 0, script 2 four frames after type 2's; 0x410F 1 alone or with 0x40A4 3, script 11; 0x40A4 0 and
+  0x410F 1, script 2, the first. Written mid-walk, 0x40A4 0 starts script 2 on the next frame.
+- In Twinleaf with 917 (type 3 script 2, no type 4), the bag opened and closed: the runner for type 4, then 47 frames
+  later for type 3, which starts the script; no 2. With 907, 713 or 1045 (a type 4 entry, script 2; 713 and 1045 have a
+  type 3 too): type 4 starts its script and the runner is not called for type 3. Why, is not known (asked of the
+  explainer).
+- From `whiteout-center.dst`, out of the Pokémon Center's door into 418 with 907 or 917: type 2 the frame after the
+  zone changes, 4 thirteen frames later, and with 917 3 sixty frames after the zone (with 907, no 3). With 985 and its row holding, script 2 starts
+  only once the walk out of the door is over (about 200 frames after the zone).
+
+The routines and the field's conditions came from the explainer (`likely`): run at once by 0x0203F5A4, type 2 at the end
+of the zone entry 0x020531C0 before the people are made (0x02053320), types 4 and 3 in the field's start 0x021D0DA4
+(overlay 5), type 1 from the field's per-frame control 0x0203CF5C. `guess`: which other screens close the field (the
+party, the Pokédex, the trainer card, the options); the bag is seen.
+
+In the engine: `sim::FieldWorld::levelScript` gives the number for a kind (`sim::LevelKind`); `apps::Game` runs Entry on
+every zone change (the field's step, 190's warp, a white-out, a game not loaded from a save) and places the zone's people
+again after it, Start, or with none Built, after a warp, a battle's end, a start and `fieldStarted` (the field menu's screens), and
+the rows on a frame with no script, no message and no party use, before talking. A script run at once that waits on more
+than frames, or fails, is dropped with its error kept (`scriptError`), and the zone is entered all the same. Entering each
+zone from a new game, 40 zones' scripts fail so: 34 on a command with no meaning yet, 3 on 811 with no party event
+bits (O132), 2 on 568's kinds with no check (O60), 1 on 447 with no save. Not made: the frames a border crossing adds to the step (O32), and the wait for the fade
+and the door's walk, which play does not model (O25).
+
 ## In the engine
 
 - `src/sim/field.*`: the state (`sim::FieldState`: zone, tile x and z on the zone's grid, height y in 20.12, facing,

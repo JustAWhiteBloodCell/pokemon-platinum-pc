@@ -139,8 +139,9 @@ The table has gaps ([looks.md](../re/looks.md)). Boards (looks 91-96, 183, 209, 
 models of `fldeff.narc` by two tables of overlay 5 (`assets::readBoards`), drawn upright, never as billboards, moved
 from the middle of their tile by the table's offset (2 units north for 91-96). Looks 101 to 116 are a saved variable's
 look, resolved when the person is placed. The field places people by `Game`'s script state: a save's flags hide people
-and its variables give them their looks. Level scripts do not run yet, so a variable a zone's level script sets on
-entering (as Route 201 sets 0x4020) keeps the save's value, and from a new game every such look is 0. Berry plants (look 100) and look 118 are not drawn, with a note ([O32](../open-items.md)).
+and its variables give them their looks. A zone's level scripts run as the game runs them, the entry's before its
+people are placed ([field-movement.md](../re/field-movement.md#level-scripts)), so a variable one sets on entering (as
+Route 201 sets 0x4020) gives its look. Berry plants (look 100) and look 118 are not drawn, with a note ([O32](../open-items.md)).
 
 A set is drawn on the model of `mmodel.narc` named as the set's first palette, if there is one (`rock`, `breakrock`,
 `seed00_a`, `fishinghero`), else on the billboard, member 421 (a `guess`). A set with no numbered frames is one frame,

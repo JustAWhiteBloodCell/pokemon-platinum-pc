@@ -70,8 +70,8 @@ The walkways' props are not in the zone's map: the game's code places them while
 textures (`assets::ZoneOptions::props`, the first time in a zone) and draws each prop where `apps::walkwayPlace` puts
 it at the rotation. Compared by eye with the game's upper screen in zone 154, from room 0's first prop's tile at each of
 the four rotations (`tools/harness/field_walkways.py ROM SHOTS`, after 373 and a 374): the walkways' arms lie the same
-way in all four, with the camera framed a little differently. That run drew play's props with the walkways set by hand,
-since play runs no level scripts and so no 373 (O32). The turn itself is not drawn yet (O129).
+way in all four, with the camera framed a little differently. That run drew play's props with the walkways set by hand;
+play sets them up as the game does, by the zones' entry scripts (373). The turn itself is not drawn yet (O129).
 
 ## The field camera
 

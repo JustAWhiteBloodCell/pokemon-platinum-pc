@@ -1915,9 +1915,13 @@ void windworksDrifloon(const rom::Image &image, apps::PlayOptions options) {
 	lead.moves = {33, 0, 0, 0};
 	options.party = {lead};
 	options.zone = 200;
+	// The zone's entry script shows Drifloon on a Friday once variable 0x4089 is 2 (game-scripts.md, Command 564).
+	constexpr std::uint16_t kWindworksVariable = 0x4089, kWindworksDone = 2;
+	options.date = {26, 1, 2};
 	options.at = std::array<std::int32_t, 2>{241, 661};
 	options.facing = sim::Facing::Up;
 	options.scripts = {};
+	PT_CHECK(script::setVariable(options.scripts, kWindworksVariable, kWindworksDone).has_value());
 	auto made = apps::Game::create(image, options);
 	PT_CHECK(made.has_value());
 	if (!made) {
@@ -1944,6 +1948,51 @@ void windworksDrifloon(const rom::Image &image, apps::PlayOptions options) {
 	}
 	const auto beaten = script::flag(g.scripts(), kBeaten);
 	PT_CHECK(g.scripts().contexts.empty() && beaten && *beaten && g.scriptError().empty());
+}
+
+// A zone's level scripts (field-movement.md, Level scripts): the Valley Windworks' entry script places Drifloon on a
+// Friday only, before its people are placed; Sandgem's row (variable 0x4071 at 1) starts script 3 on the first idle
+// frame, and with the variable 0 nothing starts; the Sunyshore Gym's sets its walkways up.
+void levelScripts(const rom::Image &image, apps::PlayOptions options) {
+	constexpr std::uint16_t kDrifloonPerson = 4, kWindworksVariable = 0x4089, kWindworksDone = 2;
+	options.scripts = {};
+	PT_CHECK(script::setVariable(options.scripts, kWindworksVariable, kWindworksDone).has_value());
+	options.zone = 200;
+	options.at = std::array<std::int32_t, 2>{241, 661};
+	constexpr std::uint8_t kThursday = 1, kFriday = 2;  // of January 2026
+	for (const auto &[day, shown] : {std::pair{kThursday, false}, std::pair{kFriday, true}}) {
+		options.date = {26, 1, day};
+		auto g = apps::Game::create(image, options);
+		PT_CHECK(g.has_value());
+		if (g) {
+			const auto &people = (*g)->state().people;
+			PT_CHECK(std::ranges::contains(people, kDrifloonPerson, &sim::Person::id) == shown);
+		}
+	}
+	constexpr std::uint16_t kRowZone = 418, kRowVariable = 0x4071, kRowScript = 3;
+	options.zone = kRowZone;
+	options.at.reset();
+	for (const std::uint16_t value : {std::uint16_t{0}, std::uint16_t{1}}) {
+		options.scripts = {};
+		PT_CHECK(script::setVariable(options.scripts, kRowVariable, value).has_value());
+		auto g = apps::Game::create(image, options);
+		PT_CHECK(g && (*g)->scripts().contexts.empty());
+		if (!g) {
+			continue;
+		}
+		PT_CHECK((*g)->step({}).has_value());
+		const bool started = !(*g)->scripts().contexts.empty();
+		PT_CHECK(started == (value == 1) && (!started || (*g)->scripts().number == kRowScript));
+		PT_CHECK((*g)->scriptError().empty());
+	}
+	// The Sunyshore Gym's entry script (373) sets its walkways up (game-scripts.md, Commands 373 and 374).
+	constexpr std::uint16_t kGymZone = 154;
+	options.zone = kGymZone;
+	options.scripts = {};
+	auto gym = apps::Game::create(image, options);
+	PT_CHECK(gym && (*gym)->scripts().walkways.has_value() && (*gym)->scriptError().empty());
+	std::printf("play_test: level scripts: Drifloon by the weekday, zone %u's row starting script %u\n", kRowZone,
+				kRowScript);
 }
 
 // The opening's first battle, end to end: Route 201's briefcase (zone 342's person 12, script 13), the starter screen,
@@ -2296,6 +2345,7 @@ void playersRom() {
 	oreburghTradeSaved(*image, options);
 	namesMember(*image, options);
 	windworksDrifloon(*image, options);
+	levelScripts(*image, options);
 	friendshipChecker(*image, options);
 	opening(*image, options);
 	saveThrough(*image, options);

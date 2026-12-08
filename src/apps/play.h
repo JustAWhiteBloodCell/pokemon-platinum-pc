@@ -355,6 +355,9 @@ public:
 	void pin(const Pins &pins);
 	// The rules again from their folder; on an error the old rules stay.
 	[[nodiscard]] rom::Result<void> reload();
+	// A screen that closed the field (the bag, the party, the Pokédex) closed: the field starts again, and the zone's
+	// Start level script runs, or with none its Built one (field-movement.md, Level scripts). On an error the state is unchanged.
+	[[nodiscard]] rom::Result<void> fieldStarted();
 
 	const sim::FieldState &state() const { return state_; }
 	// The Escape Rope's white now (apps::ropeWhite). The frame it ended on is not in the saved state.
@@ -412,6 +415,22 @@ private:
 	// Takes `wild` after a battle's turn: when the battle ended, a script that started it reads its result, and a lost
 	// wild battle wakes the player (choose).
 	[[nodiscard]] rom::Result<void> afterTurn(sim::wild::State wild);
+	// What the scripts are told on a frame with the player in `state`: `out` whether the box's text is out, `press`
+	// whether A is the scripts' press, `pad` the pad's new presses (script::pad). It refers to `state`, which must
+	// outlive it.
+	[[nodiscard]] script::Input scriptInput(const sim::FieldState &state, const script::ScriptState &scripts, bool out,
+											bool press, std::uint16_t pad) const;
+	// Runs the zone's level script of `kind` (Entry, Built or Start), if it has one, to its end at once, as the game
+	// does inside one call (field-movement.md, Level scripts), each wait of frames a call. One that fails or waits on
+	// more than frames is dropped with its error kept (scriptError). The number 228 reads stays. Returns whether the
+	// zone had a script of the kind.
+	[[nodiscard]] rom::Result<bool> runLevel(const sim::FieldState &state, script::ScriptState &scripts,
+											 sim::LevelKind kind) const;
+	// The player entered `state.zone`, by warp or walk: its Entry script runs, then its people are placed again by the
+	// flags and variables that set, with those 108 kept.
+	[[nodiscard]] rom::Result<void> enterZone(sim::FieldState &state, script::ScriptState &scripts) const;
+	// The field starts: the zone's Start script, or with none its Built script.
+	[[nodiscard]] rom::Result<void> startField(const sim::FieldState &state, script::ScriptState &scripts) const;
 	// What the scripts' buffers hold now, in character codes.
 	rom::Result<MessageBuffers> buffersOf(const script::ScriptState &scripts) const;
 	// The box for the message the scripts show now: kept if it is the one shown, else from its first page.
@@ -456,7 +475,7 @@ private:
 	std::vector<std::uint8_t> saveFile_;
 	std::optional<std::uint64_t> ropeEnded_;  // the field frame the last Escape Rope ended on (ropeWhite)
 	Heard heard_;
-	std::string scriptError_;
+	mutable std::string scriptError_;  // a record for the player, not state: kept by const runs of level scripts too
 };
 
 // Which of a character's `frames` shows the state, from 0. Sets of 16 frames or more: four a facing, in the order up,

@@ -210,6 +210,20 @@ public:
 		}
 		return formats::ScriptRef{zones_[zone].script, zones_[zone].messages, 0};
 	}
+	Result<formats::LevelScripts> levelScripts(std::uint16_t zone) override {
+		if (zone >= zones_.size()) {
+			return fail("no zone " + std::to_string(zone));
+		}
+		auto bytes = tree_.member(kScripts, zones_[zone].levelScript);
+		if (!bytes) {
+			return std::unexpected(bytes.error());
+		}
+		auto read = formats::readLevelScripts(*bytes);
+		if (!read) {
+			return fail("zone " + std::to_string(zone) + ": " + read.error().message);
+		}
+		return *read;
+	}
 	Result<std::uint8_t> weather(std::uint16_t zone) override {
 		if (zone >= zones_.size()) {
 			return fail("no zone " + std::to_string(zone));
@@ -239,6 +253,7 @@ private:
 
 	static constexpr const char *kBlocks = "fielddata/land_data/land_data.narc";
 	static constexpr const char *kGrids = "fielddata/mapmatrix/map_matrix.narc";
+	static constexpr const char *kScripts = "fielddata/script/scr_seq.narc";
 
 	std::size_t count(const char *path) const {
 		auto a = tree_.archive(path);
@@ -1587,6 +1602,38 @@ Result<bool> FieldWorld::outdoors(std::uint16_t zone) {
 		return std::unexpected(grid.error());
 	}
 	return *grid == 0;
+}
+
+Result<std::optional<std::uint16_t>> FieldWorld::levelScript(std::uint16_t zone, LevelKind kind,
+															 const script::ScriptState &scripts) {
+	if (!levels_.contains(zone)) {
+		auto read = source_->levelScripts(zone);
+		if (!read) {
+			return std::unexpected(read.error());
+		}
+		levels_[zone] = std::move(*read);
+	}
+	const formats::LevelScripts &levels = levels_.at(zone);
+	if (kind != LevelKind::Rows) {
+		constexpr std::uint32_t kNumberMask = 0xFFFF;  // the game reads the value's low half
+		const auto entry = std::ranges::find(levels.entries, static_cast<std::uint8_t>(kind),
+											 &formats::LevelScripts::Entry::type);
+		if (entry == levels.entries.end()) {
+			return std::nullopt;
+		}
+		return static_cast<std::uint16_t>(entry->value & kNumberMask);
+	}
+	for (const formats::LevelScriptRow &row : levels.rows) {
+		auto held = script::value(scripts, row.variable);
+		auto wanted = held ? script::value(scripts, row.value) : held;
+		if (!wanted) {
+			return fail("zone " + std::to_string(zone) + "'s level script rows: " + wanted.error().message);
+		}
+		if (*held == *wanted) {
+			return row.script;
+		}
+	}
+	return std::nullopt;
 }
 
 Result<BikeCheck> FieldWorld::bikeCheck(const FieldState &state, const script::ScriptState &scripts) {

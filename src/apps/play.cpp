@@ -247,6 +247,16 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	if (auto loaded = game->reload(); !loaded) {
 		return std::unexpected(loaded.error());
 	}
+	// The field starts; a game not loaded from a save enters its zone first, as a warp does. A load keeps the saved
+	// people and runs no entry (field-movement.md, Level scripts).
+	if (!game->startSave_) {
+		if (auto entered = game->enterZone(game->state_, game->scripts_); !entered) {
+			return std::unexpected(entered.error());
+		}
+	}
+	if (auto started = game->startField(game->state_, game->scripts_); !started) {
+		return std::unexpected(started.error());
+	}
 	return game;
 }
 
@@ -719,83 +729,14 @@ std::uint8_t ropeWhite(const sim::FieldState &state, std::optional<std::uint64_t
 		kFadeLevels - level(static_cast<std::uint32_t>(std::min<std::uint64_t>(since + 1, kFadeLevels) / kRopeWhiteStepFrames)));
 }
 
-rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool held) {
-	if (!field_) {
-		return std::unexpected(Error{"no rules loaded"});
-	}
-	const sim::FieldInput before = std::exchange(held_, input);
-	if (wild_.battle || wild_.doubles) {
-		heard_ = {};
-		return {};
-	}
-	sim::FieldState state = state_;
-	script::ScriptState scripts = scripts_;
-	MessageBox box = box_;
-	bool press = confirm;
-	std::vector<std::uint16_t> sounds;
-	const std::uint8_t each = sim::options::letterFrames(sim::options::fromWord(scripts.options).at(sim::options::Row::TextSpeed));
-	const bool keyHeld = held || input.run, fresh = confirm || (input.run && !before.run);
-	// The field's own message (Y's) turns its pages with B too (field-movement.md, The bicycle).
-	const bool noted = scripts.fieldNote;
-	if (noted) {
-		press = fresh;
-	}
-	if (box.shown && !box.printed()) {
-		if (fresh && !box.sped) {
-			box.sped = kSpedAfter + 1;  // counted down from this frame
-		}
-		printFrame(box, each, keyHeld);
-		press = false;
-	} else if (press && box.shown && !box.out()) {
-		++box.page;
-		auto breaks = breaksOf(box);
-		if (!breaks) {
-			return std::unexpected(breaks.error());
-		}
-		box.breaks = std::move(*breaks);
-		box.letters = 0;
-		box.wait = static_cast<std::uint8_t>(each == 1 ? kTurnWait - 1 : kTurnWait);
-		box.sped = kSpedAfter;
-		box.held = keyHeld;
-		press = false;
-		sounds.push_back(kPageSound);
-		// The page sound holds its player like a script's sound, so a 75 after it waits for it.
-		auto length = soundOf_(kPageSound);
-		if (!length) {
-			return std::unexpected(length.error());
-		}
-		if (*length) {
-			if (auto started = script::startSound(scripts, **length); !started) {
-				return std::unexpected(Error{started.error().message});
-			}
-		}
-	} else {
-		box.held = keyHeld;
-	}
-	if (noted) {
-		// Out, the field's message closes with A, B or a new direction.
-		const bool turned = (input.dx != 0 && input.dx != before.dx) || (input.dz != 0 && input.dz != before.dz);
-		if (box.shown && box.out() && (press || turned)) {
-			scripts.message.reset();
-			scripts.windowOpen = false;
-			scripts.fieldNote = false;
-		}
-		press = false;
-	}
-	if (press) {
-		// The facing check needs the party (field-movement.md, Facing a field move's tile).
-		if (auto talked = world_->talk(state, scripts, files_, partyOf(wild_)); !talked) {
-			return std::unexpected(talked.error());
-		}
-	}
+script::Input Game::scriptInput(const sim::FieldState &state, const script::ScriptState &scripts, bool out, bool press,
+							   std::uint16_t pad) const {
 	const auto fighters = static_cast<std::uint8_t>(std::count_if(
 		wild_.party.begin(), wild_.party.end(), [](const sim::battle::Battler &b) { return sim::battle::able(b); }));
 	// The travelling partner is not read from the save yet: 0, none.
-	script::Input told{box.out(), press, state.motion == sim::Motion::Stand,
-							 [&](std::uint16_t id) { return sim::movementOf(state, id); },
-							 trainerKind_, fighters, 0, trainerText_,
-							 static_cast<std::uint16_t>(padPressed(input, before, false) | (press ? script::pad::a : 0)),
-							 tileOf(state)};
+	script::Input told{out, press, state.motion == sim::Motion::Stand,
+					   [&state](std::uint16_t id) { return sim::movementOf(state, id); },
+					   trainerKind_, fighters, 0, trainerText_, pad, tileOf(state)};
 	told.badges = wild_.badges;
 	told.hatched = static_cast<std::uint8_t>(
 		std::ranges::count(wild_.party, false, &sim::battle::Battler::egg));
@@ -881,6 +822,174 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 		told.offeredLooks = script::offeredLooks(looks_, wild_.trainerId, scripts.gender);
 	}
 	giveBag(told, wild_.bag, wildWorld_->itemPockets);
+	return told;
+}
+
+rom::Result<bool> Game::runLevel(const sim::FieldState &state, script::ScriptState &scripts,
+								 sim::LevelKind kind) const {
+	auto number = world_->levelScript(state.zone, kind, scripts);
+	if (!number) {
+		return std::unexpected(number.error());
+	}
+	if (!*number) {
+		return false;
+	}
+	std::size_t index = 0;
+	// A script that fails is dropped and its error kept, as step does; the zone is entered all the same.
+	const auto failed = [&](const std::string &why) -> rom::Result<bool> {
+		scriptError_ = std::format("zone {}'s level script {} (type {}): {}", state.zone, **number, static_cast<int>(kind),
+								   why);
+		scripts.contexts.erase(scripts.contexts.begin() + static_cast<std::ptrdiff_t>(index));
+		return true;
+	};
+	const std::uint16_t running = scripts.number;
+	if (auto started = world_->startScript(state, scripts, files_, **number); !started) {
+		return std::unexpected(started.error());
+	}
+	scripts.number = running;
+	index = scripts.contexts.size() - 1;
+	auto bytes = files_(scripts.contexts[index].file);
+	if (!bytes) {
+		return std::unexpected(bytes.error());
+	}
+	const script::Input told = scriptInput(state, scripts, true, false, 0);
+	// The game calls the script's step until it ends, so a wait of frames is a call each; a wait on anything else
+	// (a message, movement, a key) would never end there.
+	auto flow = script::run(scripts, commands_, files_, told, index, *bytes);
+	for (std::size_t calls = 0; flow && *flow == script::Flow::Yield && calls < script::kCommandsPerFrame; ++calls) {
+		script::Context &c = scripts.contexts[index];
+		if (c.until != script::Until::Frames) {
+			return failed(std::format("it waits at {:#x} on more than frames", c.position));
+		}
+		c.wait = 0;
+		flow = script::run(scripts, commands_, files_, told, index, *bytes);
+	}
+	if (!flow) {
+		return failed(flow.error().message);
+	}
+	if (*flow != script::Flow::End) {
+		return failed("it never ends");
+	}
+	scripts.contexts.erase(scripts.contexts.begin() + static_cast<std::ptrdiff_t>(index));
+	return true;
+}
+
+rom::Result<void> Game::enterZone(sim::FieldState &state, script::ScriptState &scripts) const {
+	if (auto ran = runLevel(state, scripts, sim::LevelKind::Entry); !ran) {
+		return std::unexpected(ran.error());
+	}
+	std::vector<sim::Person> carried;
+	std::ranges::copy_if(state.people, std::back_inserter(carried), [](const sim::Person &p) { return p.kept; });
+	return world_->enter(state, scripts, carried);
+}
+
+rom::Result<void> Game::startField(const sim::FieldState &state, script::ScriptState &scripts) const {
+	// Built runs only when Start ran no script (field-movement.md, Level scripts).
+	auto ran = runLevel(state, scripts, sim::LevelKind::Start);
+	if (!ran || *ran) {
+		return ran ? rom::Result<void>{} : std::unexpected(ran.error());
+	}
+	if (auto built = runLevel(state, scripts, sim::LevelKind::Built); !built) {
+		return std::unexpected(built.error());
+	}
+	return {};
+}
+
+rom::Result<void> Game::fieldStarted() {
+	script::ScriptState scripts = scripts_;
+	if (auto ran = startField(state_, scripts); !ran) {
+		return ran;
+	}
+	scripts_ = std::move(scripts);
+	return {};
+}
+
+rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool held) {
+	if (!field_) {
+		return std::unexpected(Error{"no rules loaded"});
+	}
+	const sim::FieldInput before = std::exchange(held_, input);
+	if (wild_.battle || wild_.doubles) {
+		heard_ = {};
+		return {};
+	}
+	sim::FieldState state = state_;
+	script::ScriptState scripts = scripts_;
+	MessageBox box = box_;
+	bool press = confirm;
+	std::vector<std::uint16_t> sounds;
+	const std::uint8_t each = sim::options::letterFrames(sim::options::fromWord(scripts.options).at(sim::options::Row::TextSpeed));
+	const bool keyHeld = held || input.run, fresh = confirm || (input.run && !before.run);
+	// The field's own message (Y's) turns its pages with B too (field-movement.md, The bicycle).
+	const bool noted = scripts.fieldNote;
+	if (noted) {
+		press = fresh;
+	}
+	if (box.shown && !box.printed()) {
+		if (fresh && !box.sped) {
+			box.sped = kSpedAfter + 1;  // counted down from this frame
+		}
+		printFrame(box, each, keyHeld);
+		press = false;
+	} else if (press && box.shown && !box.out()) {
+		++box.page;
+		auto breaks = breaksOf(box);
+		if (!breaks) {
+			return std::unexpected(breaks.error());
+		}
+		box.breaks = std::move(*breaks);
+		box.letters = 0;
+		box.wait = static_cast<std::uint8_t>(each == 1 ? kTurnWait - 1 : kTurnWait);
+		box.sped = kSpedAfter;
+		box.held = keyHeld;
+		press = false;
+		sounds.push_back(kPageSound);
+		// The page sound holds its player like a script's sound, so a 75 after it waits for it.
+		auto length = soundOf_(kPageSound);
+		if (!length) {
+			return std::unexpected(length.error());
+		}
+		if (*length) {
+			if (auto started = script::startSound(scripts, **length); !started) {
+				return std::unexpected(Error{started.error().message});
+			}
+		}
+	} else {
+		box.held = keyHeld;
+	}
+	if (noted) {
+		// Out, the field's message closes with A, B or a new direction.
+		const bool turned = (input.dx != 0 && input.dx != before.dx) || (input.dz != 0 && input.dz != before.dz);
+		if (box.shown && box.out() && (press || turned)) {
+			scripts.message.reset();
+			scripts.windowOpen = false;
+			scripts.fieldNote = false;
+		}
+		press = false;
+	}
+	// On an idle frame the zone's level script rows come first; a script they start is all the frame checks
+	// (field-movement.md, Level scripts).
+	if (scripts.contexts.empty() && !box.shown && !state.partyUse) {
+		auto row = world_->levelScript(state.zone, sim::LevelKind::Rows, scripts);
+		if (!row) {
+			return std::unexpected(row.error());
+		}
+		if (*row) {
+			if (auto started = world_->startScript(state, scripts, files_, **row); !started) {
+				return std::unexpected(started.error());
+			}
+			press = false;
+		}
+	}
+	if (press) {
+		// The facing check needs the party (field-movement.md, Facing a field move's tile).
+		if (auto talked = world_->talk(state, scripts, files_, partyOf(wild_)); !talked) {
+			return std::unexpected(talked.error());
+		}
+	}
+	const script::Input told = scriptInput(
+		state, scripts, box.out(), press,
+		static_cast<std::uint16_t>(padPressed(input, before, false) | (press ? script::pad::a : 0)));
 	if (auto ran = script::step(scripts, commands_, files_, told); !ran) {
 		const script::Error &e = ran.error();
 		scriptError_ = "command " + std::to_string(e.command) + (e.unknown ? " (no meaning yet)" : "") + ": " + e.message;
@@ -891,9 +1000,19 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	}
 	closeGoodsShop(scripts);
 	world_->follow(state, scripts);
+	const std::uint16_t zoneBefore = state.zone;
 	if (auto placed = world_->place(state, scripts); !placed) {
 		scriptError_ = "commands 100, 390, 391 and 645: " + placed.error().message;
 		scripts.contexts.clear();
+	}
+	// 190's warp, as any warp: the zone's entry, then the field's start (field-movement.md, Level scripts).
+	if (state.zone != zoneBefore) {
+		if (auto entered = enterZone(state, scripts); !entered) {
+			return entered;
+		}
+		if (auto started = startField(state, scripts); !started) {
+			return started;
+		}
 	}
 	// Command 334's heal (game-scripts.md): every member, fainted ones too, status cleared.
 	sim::wild::State wild = wild_;
@@ -980,6 +1099,19 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	auto next = wild.battle || wild.doubles ? rom::Result<sim::FieldState>(state) : field_->step(state, pad, scripts);
 	if (!next) {
 		return std::unexpected(next.error());
+	}
+	// Into another zone: its entry, and after a warp (not a walk across the border) the field's start
+	// (field-movement.md, Level scripts).
+	if (next->zone != state.zone) {
+		if (auto entered = enterZone(*next, scripts); !entered) {
+			return entered;
+		}
+		const bool walked = std::abs(next->x - state.x) + std::abs(next->z - state.z) == 1;
+		if (!walked) {
+			if (auto started = startField(*next, scripts); !started) {
+				return started;
+			}
+		}
 	}
 	// What the step asked to be heard leaves the state with it, for whoever plays it (nothing yet, O35).
 	sounds.insert(sounds.end(), scripts.sounds.begin(), scripts.sounds.end());
@@ -1420,6 +1552,14 @@ rom::Result<void> Game::afterTurn(sim::wild::State wild) {
 		box_ = {};
 		box_.frame = frameOf(scripts.options);
 	}
+	// A battle that ended gives the field back, which starts again (field-movement.md, Level scripts); a white-out's
+	// start was its warp's.
+	const bool ended = !on && (wild_.battle || wild_.doubles);
+	if (ended && !(wild.last == sim::wild::Outcome::Lost && !asked)) {
+		if (auto started = startField(state, scripts); !started) {
+			return started;
+		}
+	}
 	if (state.zone != state_.zone) {
 		scripts.musicStopped = false;  // the new zone's music starts (game-scripts.md, Commands 80 and 81)
 		scripts.music.reset();
@@ -1468,6 +1608,13 @@ rom::Result<void> Game::whiteOut(const sim::wild::State &wild, sim::FieldState &
 	scripts.held = false;
 	scripts.turnToPlayer = false;
 	scripts.message.reset();
+	// The respawn is a warp: the zone's entry and the field's start (field-movement.md, Level scripts).
+	if (auto entered = enterZone(state, scripts); !entered) {
+		return entered;
+	}
+	if (auto started = startField(state, scripts); !started) {
+		return started;
+	}
 	const std::uint16_t number = wild.respawn == sim::wild::homeRespawn ? homeScript : centreScript;
 	if (auto started = script::start(scripts, files_, formats::resolveScript(number, 0, 0)); !started) {
 		return std::unexpected(Error{"the white-out's script: " + started.error().message});
