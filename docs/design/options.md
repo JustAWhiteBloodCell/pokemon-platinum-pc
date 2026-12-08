@@ -35,7 +35,8 @@ and drops a frame change.
   against the harness's frames.
 - **Battle style**: under SHIFT, play's battle screen asks whether to switch when a trainer sends in its next
   Pokémon (battle-view.md, Battle style); under SET it does not.
-- Sound, battle scene and button mode are kept in the word but play does not use them yet (O101).
+- **Button mode** does nothing on a PC (pc.md, R3): the controls are rebindable. The screen keeps it in the save.
+- Sound and battle scene are kept in the word but play does not use them yet (O101).
 
 ## Checking
 
