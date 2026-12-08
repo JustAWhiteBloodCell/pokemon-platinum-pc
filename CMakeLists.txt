@@ -125,7 +125,8 @@ add_executable(trade_test tests/trade_test.cpp)
 target_link_libraries(trade_test PRIVATE pt_trade)
 add_test(NAME trade COMMAND trade_test)
 # The trade demo's logic (docs/design/trade.md).
-add_library(pt_trade_screen STATIC src/apps/trade_screen.cpp src/apps/trade_screen_ball.cpp)
+add_library(pt_trade_screen STATIC src/apps/trade_screen.cpp src/apps/trade_screen_ball.cpp
+			src/apps/trade_screen_flight.cpp)
 target_link_libraries(pt_trade_screen PUBLIC pt_rom)
 add_library(pt_trade_view STATIC src/apps/trade_screen_view.cpp src/apps/trade_screen_path.cpp
 			src/apps/trade_screen_sky.cpp)

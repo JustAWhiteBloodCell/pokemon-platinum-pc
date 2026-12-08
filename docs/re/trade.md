@@ -219,6 +219,29 @@ scrolled at any frame from 1414 to 1498 (every 4th compared at every x offset). 
 Pokémon's front sprites cross it, one on each screen (not read yet). Engine A's screen in the pictures follows the
 register a frame late: at 1200 the ball and the sky's rows 256-447 are still on the bottom screen.
 
+**The flights** (`confirmed`: `tools/harness/trade_flight.py` logs the ball's record and the step tasks' runs, and
+every logged record from 1192 to 1327, 1580 to 1722 and 1806 to 2105 equals these rules, the engine's frame being
+the log's − 1; the camera is fitted to the game's pictures, the ball's centre within half a pixel at 51 frames; the
+start values are the explainer's reading, out/trade-phases25.txt). In phases 2 and 4 the ball circles a base: x is
+radius x × the table cosine and y gets radius z × the table sine of the orbit's turn in whole degrees (turn / 0xB6),
+products rounded to the nearest 4096th; z gets no circle. The orbit starts at 0xD870 and moves 2736 a step after the
+place is set, down in phase 2 and up in phase 4; the ball turns 0x300 a step about x from 0x2000, up in phase 2 and
+down in phase 4, before it is placed, and holds 0xE000 about y. A step runs twice on the flight's first frame, then
+every 2 frames, but the step 2 frames before the screens' swap is lost (1198 and 1705).
+- Phase 2: steps from 1184, base (0, −175.125, 226.0) moving (0, +19.2979, −11.1665) after each of the first 59
+  places, radii 18.5 and 24.75, scale 1.0. From step 61 the radii shrink to 0.5 and the scale to 0.125 in 12 steps
+  of (end − start) / 12 (toward zero); step 72 (1326) hides it. The screens swap on 1200.
+- Phase 4: steps from 1571, base (0, 982.75, −444.0), radii 0.5 and scale 0.125 grown to 18.5, 24.75 and 1.0 over
+  the first 12 steps; the base moves (0, −16.8267, +9.2141) before each place from step 8; step 76 (1721) hides it.
+  The screens swap on 1707.
+- The camera: from 300 turned 0x18E3 about x round the origin, half field of view 0x7D2. Phase 2's swap turns it
+  0x1150 further about x where it stands, and phase 4's turns it back; it does not move. The far ball (up to 1,311
+  from the camera) is drawn, so the far plane is not the 1000 the explainer read, or is not applied (`guess`).
+- Phase 5: shown from 1780 at (0, 140, 0), scale 2.0, turned 0x1000 about y every 2 frames from 1780; from 1800 it
+  drops 5.625 every 2 frames for 16 steps to 50.0; from 1924 its alpha falls by 3174 4096ths every 2 frames from 31
+  (40 steps, the last 0); it is hidden from 2102. The camera is phase 0's (no tilt, half field of view 0xFA4): the
+  ball's place matches the game's at 1840 and 1960 (`likely`, two pictures).
+
 **The twister** (`confirmed`: `tools/harness/trade_mt.py`, trade 2, reads the Mersenne twister of
 [rng.md](rng.md), G2, on the demo's frames 500, 1150 and 2900, once as the game left it and once with a chosen table written at
 500). Before phase 1 the

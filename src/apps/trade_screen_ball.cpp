@@ -51,7 +51,8 @@ constexpr std::int32_t kComeSpeed = 0x58CC, kComeBelow = 0x80000, kComeSteps = 2
 constexpr std::int32_t kSpinZ = 0x100, kSpinZSteps = 50, kStopYSteps = 30;
 constexpr std::int32_t kHoldSteps = 110, kSinkTo = -0x3A800, kSinkSteps = 53, kWaitSteps = 1, kLeaveSpeed = 0x20000;
 // The orbit's turn in degrees is turn / kDegree; sine and cosine are the hardware table's, 4096 steps to a turn.
-constexpr std::int32_t kDegree = 0xB6, kDegrees = 360, kTurnUnits = 65536, kTableShift = 4, kTableSteps = 4096;
+constexpr std::int32_t kTurnUnits = 65536, kTableShift = 4, kTableSteps = 4096;
+constexpr unsigned kFx32Bits = 12;
 
 // A value eased to `target` in `steps` equal steps (the step rounded toward zero), the last setting the target. A
 // primed one takes its first step when it starts.
@@ -81,17 +82,6 @@ struct Path {
 	std::array<Ease, 3> spin;
 	std::uint16_t turn = 0;
 };
-
-// The hardware's sine of `degrees`, in 4096ths.
-std::int32_t tableSin(std::int32_t degrees) {
-	const std::int32_t index = ((degrees * kTurnUnits + kDegrees / 2) / kDegrees) >> kTableShift;
-	return static_cast<std::int32_t>(std::lround(std::sin(2 * std::numbers::pi * index / kTableSteps) * kFx32One));
-}
-std::int32_t tableCos(std::int32_t degrees) { return tableSin((degrees + kDegrees / 4) % kDegrees); }
-constexpr unsigned kFx32Bits = 12;
-std::int32_t times(std::int32_t a, std::int32_t b) {
-	return static_cast<std::int32_t>((std::int64_t{a} * b + kFx32One / 2) >> kFx32Bits);
-}
 
 // Each leg's move of a step, and what it starts when it ends.
 using LegMove = void (*)(Path &);
@@ -243,6 +233,16 @@ TradeBall landed(std::uint32_t steps) {
 
 }  // namespace
 
+// The hardware's sine of `degrees`, in 4096ths.
+std::int32_t tableSin(std::int32_t degrees) {
+	const std::int32_t index = ((degrees * kTurnUnits + kDegrees / 2) / kDegrees) >> kTableShift;
+	return static_cast<std::int32_t>(std::lround(std::sin(2 * std::numbers::pi * index / kTableSteps) * kFx32One));
+}
+std::int32_t tableCos(std::int32_t degrees) { return tableSin((degrees + kDegrees / 4) % kDegrees); }
+std::int32_t times(std::int32_t a, std::int32_t b) {
+	return static_cast<std::int32_t>((std::int64_t{a} * b + kFx32One / 2) >> kFx32Bits);
+}
+
 std::optional<TradeBall> tradeBall(std::uint32_t frame) {
 	if (frame >= kDropFirst && frame < kDropEnd) {
 		return dropped((frame - kDropFirst) / kStepFrames + 1);
@@ -256,7 +256,7 @@ std::optional<TradeBall> tradeBall(std::uint32_t frame) {
 	if (frame >= kLandFirst && frame < kLandEnd) {
 		return landed((frame - kLandFirst) / kStepFrames);
 	}
-	return std::nullopt;
+	return flightBall(frame);
 }
 
 std::optional<TradeBall> tradeBallShown(std::uint32_t frame) {

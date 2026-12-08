@@ -15,10 +15,10 @@ namespace {
 
 using rom::Result;
 
-constexpr std::int32_t kEyeDistance = 300, kNear = 1, kFar = 1000;
-constexpr double kHalfFov = 0xFA4, kTurn = 65536;
+constexpr std::int32_t kEyeDistance = 300, kNear = 1, kFar = 4000;
+constexpr double kTurn = 65536;
 constexpr std::int32_t kAspect = 0x1555;   // 4:3 in 4096ths
-constexpr float kBehind = 0.999f;          // the picture's depth in clip space, behind the ball
+constexpr float kBehind = 0.99999f;        // the picture's depth in clip space, behind the ball
 constexpr float kScreenWidth = 256, kScreenHeight = 192;
 
 std::int32_t fx(double v) { return static_cast<std::int32_t>(std::lround(v * kFx32One)); }
@@ -47,11 +47,13 @@ std::array<float, 3> posed(const std::array<float, 3> &p, const TradeBall &ball)
 
 }  // namespace
 
-render::Matrix tradeView(std::uint16_t tilt) {
-	const double half = kHalfFov * 2 * std::numbers::pi / kTurn;
-	const double turn = tilt * 2 * std::numbers::pi / kTurn;
+render::Matrix tradeView(std::uint16_t tilt, std::uint16_t fov, std::uint16_t turn) {
+	const double half = fov * 2 * std::numbers::pi / kTurn;
+	const double eye = tilt * 2 * std::numbers::pi / kTurn, look = (tilt + turn) * 2 * std::numbers::pi / kTurn;
 	assets::GameCamera camera;
-	camera.eye = {0, fx(-kEyeDistance * std::sin(turn)), fx(kEyeDistance * std::cos(turn))};
+	camera.eye = {0, fx(-kEyeDistance * std::sin(eye)), fx(kEyeDistance * std::cos(eye))};
+	camera.target = {0, camera.eye[1] + fx(kEyeDistance * std::sin(look)),
+					 camera.eye[2] - fx(kEyeDistance * std::cos(look))};
 	camera.sin = fx(std::sin(half));
 	camera.cos = fx(std::cos(half));
 	camera.aspect = kAspect;
@@ -81,7 +83,7 @@ Result<render::Scene> TradeDrawing::scene(render::Renderer &renderer, const rend
 			textures_.push_back(std::make_shared<const render::Texture>(std::move(*made)));
 		}
 	}
-	const render::Matrix view = tradeView(ball ? ball->tilt : 0);
+	const render::Matrix view = tradeView(ball ? ball->tilt : 0, ball ? ball->fov : kTradeFov, ball ? ball->turn : 0);
 	const auto undo = inverse(view);
 	if (!undo) {
 		return std::unexpected(rom::Error{"the trade demo's view has no inverse"});

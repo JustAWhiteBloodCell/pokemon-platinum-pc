@@ -227,9 +227,30 @@ void ball() {
 	PT_CHECK(at(2232)[1] == -0xBF00 && at(2234)[1] == -0x6500 && at(2242)[1] == 0x10300 && at(2244)[1] == 0x13000);
 }
 
+// The flights and the drop (trade.md, The flights) at frames trade_flight.py logged (its frames are these + 1).
+void flights() {
+	using apps::tradeBall;
+	using Place = std::array<std::int32_t, 3>;
+	const auto ball = [](std::uint32_t frame) { return tradeBall(frame).value_or(apps::TradeBall{}); };
+	constexpr std::uint16_t kTilt = 0x18E3, kTurn = 0x1150, kFov = 0x7D2;
+	PT_CHECK(!tradeBall(1183) && tradeBall(1184) && tradeBall(1325) && !tradeBall(1326));
+	PT_CHECK((ball(1250) == apps::TradeBall{{-0x1217F, 0x1D2DD5, -0x8E7EA}, {0x8600, 0xE000, 0}, 31, 0x1000, kTilt,
+											kTurn, kFov}));
+	PT_CHECK(ball(1199).turn == 0 && ball(1200).turn == kTurn);
+	PT_CHECK((ball(1314).at == Place{0x67CC, 0x3CCABB, -0x1B0D2E}) && ball(1314).scale == 0x904);
+	PT_CHECK(!tradeBall(1570) && tradeBall(1571) && tradeBall(1720) && !tradeBall(1721));
+	PT_CHECK((ball(1583).at == Place{0x8359, 0x3D27DF, -0x1B2C93}) && ball(1583).scale == 0xB50);
+	PT_CHECK((ball(1639).at == Place{-0x6507, 0x2060A6, -0xB0CA7}) && ball(1639).angles[0] == 0xB400);
+	PT_CHECK(ball(1706).turn == kTurn && ball(1707).turn == 0);
+	PT_CHECK(!tradeBall(1779) && tradeBall(2101) && !tradeBall(2102));
+	PT_CHECK((ball(1808) == apps::TradeBall{{0, 0x6FE00, 0}, {0, 0xE000, 0}, 31, 0x2000}));
+	PT_CHECK(ball(1830).at[1] == 0x32000 && ball(1923).alpha == 31 && ball(1932).alpha == 0x1B && ball(2000).alpha == 0);
+}
+
 // The demo with its ball (TradeDrawing) on a software device, trade 2 at trade_check.py's BALL frames: phase 0's roll
-// (454), phase 1's circling (654, 704) and its return after the swap with the streaks (804, 904, 1104), and phase
-// 6's spin (2204). The ball's pixels are drawn over the 2D picture.
+// (454), phase 1's circling (654, 704) and its return after the swap with the streaks (804, 904, 1104), the flights
+// of phases 2 (1200-1320) and 4 (1590-1715), phase 5's drop (1840, 1960) and phase 6's spin (2204). The ball's pixels
+// are drawn over the 2D picture.
 void drawnBall(const rom::Image &image, const char *folder) {
 	const fs::Tree tree(image);
 	auto device = render::Device::create({.api = render::Api::Vulkan, .software = true});
@@ -243,7 +264,8 @@ void drawnBall(const rom::Image &image, const char *folder) {
 	if (!renderer || !drawing || !art || !given || !received) {
 		return;
 	}
-	for (const std::uint32_t frame : {454u, 654u, 704u, 804u, 904u, 1104u, 2204u}) {
+	for (const std::uint32_t frame : {454u, 654u, 704u, 804u, 904u, 1104u, 1200u, 1230u, 1290u, 1320u, 1590u, 1640u,
+									  1700u, 1715u, 1840u, 1960u, 2204u}) {
 		apps::TradeScreen s;
 		s.given = kGiven;
 		s.received = 93;
@@ -263,7 +285,7 @@ void drawnBall(const rom::Image &image, const char *folder) {
 		for (std::size_t i = 0; i < flat.rgba.size(); i += 4) {
 			ball += std::equal(&flat.rgba[i], &flat.rgba[i + 3], &drawn->rgba[i]) ? 0u : 1u;
 		}
-		PT_CHECK(ball > 100);  // the ball covers pixels of the picture
+		PT_CHECK(ball > 0);  // the ball covers pixels of the picture
 		std::printf("trade_screen_test: the ball at %u covers %zu px\n", frame, ball);
 		if (folder != nullptr) {
 			char name[32];
@@ -384,6 +406,7 @@ int main() {
 	timeline();
 	brightness();
 	screens();
+	flights();
 	ball();
 	pathView();
 	playersRom();

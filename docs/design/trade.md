@@ -41,19 +41,25 @@ Frames with the ball are counted, not failed (The ball).
 
 ## The ball
 
-`apps::tradeBall(frame)` gives the 3D ball's place, angles, scale, alpha and the camera's tilt on a demo frame of
-phases 0, 1 and 6, or none while it is not shown, by the rules of trade.md (The ball, The ball in phase 1), stepped
-from the phase's start. `trade_screen_test` checks it at frames of the harness's logs: the throw, the three bounces
-and the roll, phase 1's circling, its return after the swap and its end, and phase 6's fade in, spin, drop and rise.
+`apps::tradeBall(frame)` gives the 3D ball's place, angles, scale, alpha and the camera's tilt, turn and field of
+view on a demo frame, or none while it is not shown, by the rules of trade.md (The ball, The ball in phase 1, The
+flights), stepped from the phase's start; `apps::flightBall` holds phases 2, 4 and 5. `trade_screen_test` checks it
+at frames of the harness's logs: the throw, the three bounces and the roll, phase 1's circling, its return after the
+swap and its end, both flights with their ramps and swaps, phase 5's drop and fade, and phase 6's fade in, spin, drop
+and rise.
 
 `apps::TradeDrawing` draws it: model 27 (`assets::loadPosedModel`) scaled, turned about z, then y, then x and moved
 to its place, through the demo's camera (`apps::tradeView`: from (0, 0, 300) turned by the tilt about x round the
-origin, toward the origin, half the field of view 0xFA4, aspect 4:3, clip planes 1 and 1000 where the game's near
-plane is 0), over the 2D picture as a quad at the far end of the view; its alpha below 31 mixes it. In play
+origin, toward the origin, then turned in place by the turn, aspect 4:3, clip planes 1 and 4000 where the game's near
+plane is 0 and its far plane would hide the far ball of phases 2 and 4), over the 2D picture as a quad at the far end
+of the view; its alpha below 31 mixes it. In play
 `TradePlay::scene` draws the demo's frame this way. The picture of frame N draws the ball of N − 5 (`tradeBallShown`;
 trade.md, Pictures and frames). `trade_check.py` counts the pixels of `trade_screen_test`'s pictures with the ball
 that differ from the game's: 188 at 454, 294 and 310 at 654 and 704, 476, 351 and 440 at 804, 904 and 1104 (with the
-streaks) and 123 at 2204, all on the ball. The ball is lit: model 27's normals (`convert::MeshVertex::normal`), turned
+streaks), 117, 293, 75 and 22 at 1200, 1230, 1290 and 1320 (phase 2), 29, 110, 791 and 2075 at 1590, 1640, 1700
+and 1715 (phase 4, the last two a large ball near the swap, and at 1715 the sky behind it) and 123 at 2204, all on
+the ball; at 1840 and 1960 (phase 5) the backdrop is not drawn yet. The game also edges the ball in white near the
+camera (its 3D edge marking), which ours does not. The ball is lit: model 27's normals (`convert::MeshVertex::normal`), turned
 as the ball is, are lit by light 0 (`assets::lit`; models.md, Lighting; trade.md, Light). What still differs: the
 ball's edges, and colors one step darker than the game's where the texture is not white, because the renderer
 multiplies texture and vertex colors in 8 bits where the DS rounds them in 6 (open-items.md O21).
@@ -73,5 +79,5 @@ Not run: pt_play on a real trader with a window (the field's frames before and a
 ## Not built yet
 
 - The DS's own rounding when the ball's lit color modulates its texture, above.
-- The time of day; the ball in phases 2, 4 and 5 and the Pokémon crossing in phase 3 (asked of the explainer);
-  phase 5's picture. The streaks' part on the bottom screen: the engine shows one screen.
+- The time of day; the Pokémon crossing in phase 3; phase 5's picture (the drawn DS scrolled in, its waves); the 3D
+  edge marking. The streaks' part on the bottom screen: the engine shows one screen.
