@@ -78,6 +78,7 @@ flags are byte for byte the same. So the script runner's block at RAM 0x0227EF5C
 | 0x1294, 0x12A8 | 0x14 each | Two more records of the same shape (zone, -1 or 0, x, y, facing): zone 311 at (46, 54), and zone 311 or 415 | `guess`: other remembered places |
 | 0x12E8 | 2 | Respawn id, 1-20: where a lost battle wakes the player ([battle.md](battle.md#losing)); 1 in a new game | `confirmed` in RAM (0x0227F498): written 2, a loss woke the player in zone 420; written 3, walking back into zone 420 set it to 2; the save's word is read as a copy of RAM, `likely` |
 | 0x2865 | 1 | The player's facing at Continue: 0 up, 1 down, 2 left, 3 right | `confirmed`: set to 2 alone, the player's record in RAM faces left after Continue (fa); 0x2866 beside it holds the same value and changes nothing (fb) |
+| 0x8073 | 1 | A repel's steps left, 0 for none (section 0x19 + 0x14F) | `likely`: block 0's copy in RAM starts at 0x0227E1B0, and the RAM byte 0x02286223 is the repel's count, `confirmed` by `tools/harness/bag_use.py` (field-menus.md, Repel); the byte has not been changed in a save file and loaded |
 | 0x287E | 2 | Tile x the player stands on at Continue | `confirmed`: set to 118 alone, the player starts at (118, 854) |
 | 0x2882 | 2 | Tile y beside it (854) | `confirmed` with x: set to (4, 6) with the bedroom's location, the player stands at (4, 6) (t5) |
 | 0x2858-0x2890 | | The player's record as saved: facing and tile above; 0x50 at 0x2878, 843 at 0x287C, 2 at 0x2880 | `guess` for the rest |

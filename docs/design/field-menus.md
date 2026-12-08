@@ -225,7 +225,7 @@ and the field shows entry 79. The entries match the game's upper screen by eye (
 BANK,ENTRY`). `likely`, from the explainer's reading, not run: the level rule and the fainted lead, no encounter on the
 step that ends it, and a repel's count replacing rather than adding. The engine shows the messages whole at once
 (the game prints them from frame 10), sets the steps on the pick's frame and plays 1500 from the script. A battery
-save's repel byte is not read (a loaded game starts with none; O122).
+save's repel byte (saves.md, 0x8073) is read on load and written on save.
 
 ### Escape Rope
 

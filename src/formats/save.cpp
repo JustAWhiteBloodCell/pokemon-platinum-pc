@@ -23,6 +23,7 @@ constexpr std::size_t accessoriesPerWord = 8, accessoryBits = 4;
 constexpr std::size_t profileFlagsAt = 0x85;  // the profile's byte + 0x1D
 constexpr std::uint8_t profileMarkBit = 0x02;
 constexpr std::size_t respawnAt = 0x12E8;  // where a lost battle wakes the player (docs/re/saves.md)
+constexpr std::size_t repelAt = 0x8073;    // a repel's steps left (docs/re/saves.md)
 constexpr std::size_t partyCountAt = 0x9C, partyAt = 0xA0, rivalNameAt = 0x27E8;
 constexpr std::size_t variablesAt = 0xDAC, flagsAt = variablesAt + 2 * savedVariableCount;
 // The zone the game continues in, and the player's record: its facing byte and its tile (docs/re/saves.md).
@@ -78,6 +79,7 @@ Result<void> readBlockInto(Bytes b, Save &s) {
 	s.badges = b[badgesAt];
 	s.look = b[lookAt];
 	s.respawn = le16(b, respawnAt);
+	s.repel = b[repelAt];
 	s.playHours = le16(b, playTimeAt);
 	s.playMinutes = b[playTimeAt + 2];
 	s.playSeconds = b[playTimeAt + 3];
@@ -363,6 +365,7 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 	b[badgesAt] = s.badges;
 	b[lookAt] = s.look;
 	put16(b + respawnAt, s.respawn);
+	b[repelAt] = s.repel;
 	put16(b + playTimeAt, s.playHours);
 	put16(b + optionsAt, s.options);
 	b[playTimeAt + 2] = s.playMinutes;

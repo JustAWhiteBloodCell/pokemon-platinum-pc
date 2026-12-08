@@ -267,6 +267,7 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 	s.money = wild_.money;
 	s.badges = wild_.badges;
 	s.respawn = wild_.respawn;
+	s.repel = wild_.repel;
 	s.pockets = wild_.bag;
 	s.currentBox = wild_.currentBox;
 	s.dexCaught = wild_.dexCaught;

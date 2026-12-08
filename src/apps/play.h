@@ -64,6 +64,7 @@ struct PlayOptions {
 	// Whether a party member's virus byte is set (saves.md, Party entry); caught ones never have it here.
 	bool infected = false;
 	std::uint16_t respawn = sim::wild::homeRespawn;         // where a lost battle wakes the player
+	std::uint8_t repel = 0;                                 // a repel's steps left
 	std::array<std::vector<formats::ItemSlot>, formats::pocketCount> bag{};
 	std::uint8_t currentBox = 0;                            // the PC's, from the save
 	std::array<bool, sim::wild::boxSlotCount> boxFilled{};  // the PC's slots that hold a Pokémon, from the save

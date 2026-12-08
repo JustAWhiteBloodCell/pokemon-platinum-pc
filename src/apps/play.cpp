@@ -227,6 +227,7 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	game->wild_.money = options.money;
 	game->wild_.badges = options.badges;
 	game->wild_.respawn = options.respawn;
+	game->wild_.repel = options.repel;
 	game->wild_.bag = options.bag;
 	game->wild_.currentBox = options.currentBox;
 	game->wild_.boxFilled = options.boxFilled;
@@ -1734,6 +1735,7 @@ rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options)
 	options.badges = save.badges;
 	options.infected = std::ranges::any_of(save.party, [](const formats::PartyMember &m) { return m.section(3)[0x1A] != 0; });
 	options.respawn = save.respawn;
+	options.repel = save.repel;
 	options.bag = save.pockets;
 	options.startSave = save;
 	options.dexCaught = save.dexCaught;
