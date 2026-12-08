@@ -199,6 +199,9 @@ struct Input {
 	// Bit K set when the prop that 573 of kind K moves is near the player (game-scripts.md, Command 573: model 0x21A
 	// for kind 2, 0x22 for kind 3), asked by 573 of kind 2 or 3; none where no field gives it, and 573 then fails.
 	std::optional<std::uint8_t> sailProps = {};
+	// How many Unown forms the Pokédex has seen: the bytes of save section 7 + 0x10C before the first 0xFF, 0 to 28
+	// (game-scripts.md, Command 644), asked by 644; none where no Pokédex is given, and 644 then fails.
+	std::optional<std::uint8_t> unownSeen = {};
 };
 
 // What a command leaves its script to do next.

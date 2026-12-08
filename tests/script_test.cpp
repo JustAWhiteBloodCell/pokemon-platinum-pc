@@ -34,7 +34,7 @@ constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 1
 						callScript = 20, endCalled = 21, getMovement = 685,
 						bufferRivalName = 206, getDoubleTrainer = 233, move = 94, waitMoves = 95,
 						trainerMusic = 234, canFightDouble = 238,
-						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808, waitKeyOrWay = 50, hasSpecies = 610, hasEventMember = 811, setUpOwnMenuToo = 69, makeExtraSave = 726, hasBadEgg = 695, closeField = 504, addToRecord = 821, bufferPaddedNumber = 757, rideTram = 527, sail = 573, showRecords = 437, addListedPerson = 785, removeListedPerson = 786,
+						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808, waitKeyOrWay = 50, hasSpecies = 610, hasEventMember = 811, setUpOwnMenuToo = 69, makeExtraSave = 726, hasBadEgg = 695, closeField = 504, addToRecord = 821, bufferPaddedNumber = 757, rideTram = 527, sail = 573, showRecords = 437, unownSeenCount = 644, addListedPerson = 785, removeListedPerson = 786,
 						showBoard = 54, buildBoard = 55, boardRequest = 56, waitBoard = 57, boardPage = 58, leaveSign = 59, yesNo = 62,
 						settleTalker = 523,
 						openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232,
@@ -1449,6 +1449,23 @@ void flow() {
 		};
 		PT_CHECK(shown(0) == 0 && shown(5) == 5 && shown(0x8004) == 2 && !shown(6));
 	}
+	// 644 writes the count of Unown forms seen into its variable in the same frame; with no Pokédex given it is refused
+	// (tools/harness/script_unown_seen.py).
+	{
+		Builder ub(1);
+		ub.entry(0);
+		ub.op(unownSeenCount).u16(0x8004).op(cmd::end);
+		const Blob uf = ub.done();
+		for (const std::uint8_t count : std::array<std::uint8_t, 3>{0, 3, 28}) {
+			script::ScriptState us;
+			script::Input in;
+			in.unownSeen = count;
+			PT_CHECK(script::start(us, one(uf), {0, 0, 0}) && script::step(us, commands, one(uf), in) &&
+					 us.contexts.empty() && script::variable(us, 0x8004) == count);
+		}
+		script::ScriptState none;
+		PT_CHECK(!runAll(none, uf));
+	}
 	// 785 and 786 ask the field to add and remove people of the zone's own list, in order, by a value each, in the same
 	// frame; more than 19 at once is refused (tools/harness/script_listed_people.py).
 	{
@@ -2629,6 +2646,7 @@ void playersRom() {
 			every.partyEventSlots = 0;
 			every.partyBadSlots = 0;
 			every.sailProps = 0xFF;  // each trip's prop near the player
+			every.unownSeen = 0;
 			for (int frame = 0; frame < 64 && r && !s.contexts.empty(); ++frame) {
 				r = script::step(s, commands, files, every);
 				// No field here: every movement 94 gives ends at once.

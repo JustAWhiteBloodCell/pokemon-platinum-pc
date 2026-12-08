@@ -274,6 +274,7 @@ enum class Command : std::uint16_t {
 	RideTram = 527,
 	Sail = 573,
 	ShowRecords = 437,
+	UnownSeenCount = 644,
 	HasBadEgg = 695,
 	HasEventMember = 811,
 	SetUpLift = 603,

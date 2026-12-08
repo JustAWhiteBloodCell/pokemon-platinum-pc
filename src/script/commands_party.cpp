@@ -674,6 +674,14 @@ Result<std::uint16_t> seenCountAnswer(Machine &m) {
 	return *m.input().seen;
 }
 
+// 644 (game-scripts.md, Command 644).
+Result<std::uint16_t> unownSeenCountAnswer(Machine &m) {
+	if (!m.input().unownSeen) {
+		return fail("644 asks for the Pokédex, and none is given here");
+	}
+	return *m.input().unownSeen;
+}
+
 Result<std::uint16_t> hatchedCountAnswer(Machine &m) {
 	if (!m.input().hatched) {
 		return fail("410 asks for the party, and no party is given here");
@@ -748,6 +756,7 @@ void addPartyCommands(Commands &c) {
 	c.set(Command::HasWatchApp, given(Command::HasWatchApp, hasWatchAppAnswer));
 	c.set(Command::RegionalSeenCount, given(Command::RegionalSeenCount, regionalSeenCountAnswer));
 	c.set(Command::SeenCount, given(Command::SeenCount, seenCountAnswer));
+	c.set(Command::UnownSeenCount, given(Command::UnownSeenCount, unownSeenCountAnswer));
 	c.set(Command::HatchedCount, given(Command::HatchedCount, hatchedCountAnswer));
 	c.set(Command::AnyVirus, given(Command::AnyVirus, anyVirusAnswer));
 	c.set(Command::GiveDex, onGiveDex);
