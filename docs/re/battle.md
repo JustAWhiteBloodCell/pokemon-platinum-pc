@@ -1976,6 +1976,23 @@ target with no item, 71 of them are the same.
 **Not measured:** an item knocked off, and what that bars later (Thief, Trick); whether it comes back after
 the battle; flag 2.
 
+## Chatter
+
+**Effect 267** (Chatter 448, Flying, special, power 60, accuracy 100, a sound move) is plain damage. After a
+hit, a user that is Chatot (species 441) and not transformed, at a living target, makes one draw and confuses
+the target when the draw % 100 is at most a chance of 0, 10 or 30, set by the loudness of the cry the player
+recorded (`likely`: `~/pt-explainer/out/effects-137-267-159.txt`, part 2). Any other user makes no draw. The
+engine does not keep the recorded cry, so it refuses Chatter by Chatot.
+
+The AI scores it as a plain damaging move; flag 0's Soundproof test for sound moves is the only other term
+(`likely`). The engine measures it under flags 0, 1 and 7, as Bug Bite.
+
+`confirmed`: `battle_doubles.py`'s chatter cases, Chatter beside Tackle for the player battlers against Tackle
+and Growl or Leer, and for the foes, every battler at 999 HP, six turns: 12 cases, 72 of 72 turns the same.
+With a draw after the hit, 5 of them are the same.
+
+**Not measured:** Chatter by Chatot, and its chance by cry; a transformed Chatot; Soundproof; flags 2 and 3.
+
 ## Endure
 
 **Effect 116** (Endure 203, Normal, status, at the user, priority +3) has Protect's success rule, and shares its

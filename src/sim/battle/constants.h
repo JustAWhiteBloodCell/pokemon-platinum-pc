@@ -131,6 +131,7 @@ enum class Effect : std::uint16_t {
 	Tickle = 205,     // the target's Attack and Defense one stage down each
 	Payback = 230,    // double power at a target that has acted this turn
 	BugBite = 224,    // Bug Bite and Pluck: the target's berry eaten; plain damage where no item is held
+	Chatter = 267,    // plain damage; a Chatot's confusion chance by its recorded cry
 	KnockOff = 188,   // the target's item knocked off; plain damage where no item is held
 	GyroBall = 219,  // power from the target's speed over the user's
 	LuckyChant = 240,
@@ -483,6 +484,8 @@ inline constexpr std::uint32_t kHealPercent = 100, kBerryShare = 2;
 inline constexpr std::uint8_t kKlutz = 103;  // its holder's item does nothing (battle.md, Held items)
 // Morning Sun's heal with no weather: the maximum HP over this (battle.md, Morning Sun).
 inline constexpr std::uint16_t kSunlessHealShare = 2;
+// Chatot, whose Chatter can confuse (battle.md, Chatter).
+inline constexpr std::uint16_t kChatot = 441;
 // A screen halves the damage, or in a double battle with both battlers of the defender's side standing takes it to 2/3.
 inline constexpr std::uint64_t kScreenShare = 2, kDoubleScreenTop = 2, kDoubleScreenShare = 3;
 // Future Sight's countdown, set at use and lowered at each turn's end: it lands at 0 (battle.md, Future Sight).

@@ -504,6 +504,21 @@ void sunnyDay() {
 	PT_CHECK(t && s.weather == Weather::Sand && s.weatherLeft == kWeatherTurns - 1);
 }
 
+// Chatter (battle.md, Chatter): plain damage by a battler that is not Chatot; Chatot's is refused.
+void chatter() {
+	Data d = data();
+	constexpr std::uint16_t kChatterMove = 97;  // not the ROM's number
+	d.moves[kChatterMove] = mv(raw(Effect::Chatter), raw(MoveKind::Special), 60, raw(Target::Chosen));
+	BattleState s = four(20, 10, 19, 9, 0xC4A7);
+	s.battlers[0].moves = {kChatterMove, 0, 0, 0};
+	s.battlers[2].moves = {45, 0, 0, 0};
+	BattleState chatot = s;
+	const auto a = actionBy(step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d), 0);
+	PT_CHECK(a && a->hit && a->damage > 0 && s.battlers[1].condition == 0);
+	chatot.battlers[0].species = kChatot;
+	PT_CHECK(!step(chatot, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
+}
+
 // Stealth Rock (battle.md, Stealth Rock): rocks on the foes' side, failing while there; a member coming in
 // there loses its maximum HP over 8 at a neutral Rock score, over 2 at four times; nothing with Magic Guard.
 void stealthRock() {
@@ -1988,6 +2003,7 @@ int main() {
 	tailwind();
 	sandstorm();
 	sunnyDay();
+	chatter();
 	stealthRock();
 	itemless();
 	protect();

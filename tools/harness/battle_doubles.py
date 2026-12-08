@@ -972,6 +972,17 @@ CASES.update({
 	                         (2, HP): u16(300)})
 	   for k in range(6)},
 })
+# Chatter (448, effect 267) by a battler that is not Chatot: beside Tackle for the player battlers against
+# Tackle and Growl or Leer, and for the foes, every battler at 999 HP.
+CHATTER = 448
+CASES.update({
+	**{f"chatter-player{k}": Case((0xFB000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+	                              {**moves(0, CHATTER, 33), **moves(2, CHATTER, 33), **PLAIN_FOES, **BIG})
+	   for k in range(6)},
+	**{f"chatter-foes{k}": Case((0xFC000000 + 0x30516A1 * k) & 0xFFFFFFFF, 6,
+	                            {**PLAYER, **moves(1, CHATTER, 33), **moves(3, 33, CHATTER), **BIG})
+	   for k in range(6)},
+})
 # Bug Bite (450) and Pluck (365), effect 224, and Knock Off (282, effect 188), with no item held anywhere:
 # beside Tackle for the player battlers against Tackle and Growl or Leer, and for the foes, every battler at 999
 # HP.

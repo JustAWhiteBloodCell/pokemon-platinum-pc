@@ -1802,6 +1802,15 @@ Result<void> playSafeguard(Context &c) {
 	return {};
 }
 
+// Chatter (battle.md, Chatter): plain damage with no draw. A Chatot's confusion chance is refused: its odds
+// come from the cry the player recorded, which the engine does not keep.
+Result<void> playChatter(Context &c) {
+	if (c.state.battlers[c.who].species == kChatot) {
+		return fail("battle: Chatter by Chatot is not measured");
+	}
+	return playDamage(c);
+}
+
 // The weather each weather move sets (battle.md, Sandstorm; Sunny Day).
 constexpr std::array<std::pair<Effect, Weather>, 2> kWeatherMoves{
 	{{Effect::Sandstorm, Weather::Sand}, {Effect::SunnyDay, Weather::Sun}}};
@@ -2361,6 +2370,7 @@ struct Family {
 };
 
 const Family kDamageFamily{.handler = playDamage, .chosen = true, .bothFoes = true, .allOthers = true, .aimed = true};
+const Family kChatterFamily{.handler = playChatter, .chosen = true, .aimed = true};
 const Family kMultiHitFamily{.handler = playMultiHit, .chosen = true, .aimed = true};
 const Family kFixedFamily{.handler = playFixed, .chosen = true, .aimed = true};
 const Family kStatusFamily{.handler = playStatus, .chosen = true, .aimed = true};
@@ -2416,7 +2426,7 @@ const Family kCopycatFamily{.handler = playCopycat, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 131> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 132> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -2505,6 +2515,7 @@ const std::array<std::pair<Effect, const Family *>, 131> kFamilies{{
 	{Effect::Payback, &kDamageFamily},
 	{Effect::BugBite, &kDamageFamily},  // battle.md, Bug Bite and Pluck
 	{Effect::KnockOff, &kDamageFamily},  // battle.md, Knock Off
+	{Effect::Chatter, &kChatterFamily},
 	{Effect::FuryCutter, &kDamageFamily},
 	{Effect::Reflect, &kScreenFamily},
 	{Effect::MorningSun, &kMorningSunFamily},
