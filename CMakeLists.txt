@@ -127,8 +127,10 @@ add_test(NAME trade COMMAND trade_test)
 # The trade demo's logic (docs/design/trade.md).
 add_library(pt_trade_screen STATIC src/apps/trade_screen.cpp)
 target_link_libraries(pt_trade_screen PUBLIC pt_rom)
+add_library(pt_trade_view STATIC src/apps/trade_screen_view.cpp)
+target_link_libraries(pt_trade_view PUBLIC pt_trade_screen pt_menu_draw pt_assets)
 add_executable(trade_screen_test tests/trade_screen_test.cpp)
-target_link_libraries(trade_screen_test PRIVATE pt_trade_screen pt_rom)
+target_link_libraries(trade_screen_test PRIVATE pt_trade_view pt_trade)
 add_test(NAME trade_screen COMMAND trade_screen_test)
 # The game's battery save: blocks, footers, checksums, block 0's fields and party entries (docs/re/saves.md).
 # Set PT_SAVE to a .dsv the game wrote to read it as well.

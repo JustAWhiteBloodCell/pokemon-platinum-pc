@@ -79,7 +79,9 @@ With every frame drawn (`PT_TRADE_CHANGES`, trade 2), the bottom screen fades in
 and the box is cleared at 312 (`confirmed` for these three; the last two are taken to show 4 frames after their print
 as well, `likely`). The four messages are entries 0-3 of message bank 350, printed whole at once (`likely`): the given Pokémon's
 nickname, the received one's and the other trainer's name stand in them. The given and the received Pokémon are
-front sprites that do not move (`likely`). The ball is the archive's one 3D model, member 27 (`likely`); its paths
+front sprites that do not move, x-centred on 128 with their top at row 41 plus the sprite's blank rows below, over a
+platform that is cell 7 of members 7-10 centred at (128, 100) (`confirmed` by `trade_check.py`, 0 px differ at three
+frames in phases 0 and 6; [trade.md](../design/trade.md)). The ball is the archive's one 3D model, member 27 (`likely`); its paths
 are computed, not animated from a file.
 
 Which screen shows the 3D ball, the sprites and the text (bit 15 of 0x04000304, read each frame): the bottom from
