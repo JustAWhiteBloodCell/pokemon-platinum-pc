@@ -235,6 +235,22 @@ map row 0:
   from above the top screen, and both stop with their top at row 48. The scroll registers read back 0, so their
   values are not logged; the explainer's start values for the two are the other way round.
 
+**Phase 5's backdrop** (`confirmed` by `tools/harness/trade_check.py`: the engine's frames 1800, 2040, 2060, 2064,
+2070, 2080 and 2090 equal the game's top screen, and 1840 and 1960 differ only on the ball; the rise's and the waves'
+frames are fitted to the game's shots of every frame from 1780 to 1868 and every 2nd to 2104;
+`tools/harness/trade_scroll.py` logs the zoom and its rate, found by scanning RAM; that BG 2's map is member 1 with
+phase 1's tiles, colours and light is the explainer's reading, out/trade-phases25.txt). Engine A, on the top screen,
+shows phase 1's layers and blend (Phase 1's backdrop) with member 1, also 1024 × 1024, as BG 2's map:
+- The rise: run n of the scroll shows on 1819 + n, for 40 runs; the map's first row is −384 + n × 0x9999 / 4096,
+  rounded down, so the drawn DS comes up 9.6 rows a frame (the explainer read 0.6). From 1860 the row is 0. Engine
+  B's map runs 192 rows behind, so the DS rises from the bottom screen; the engine shows only the top one.
+- The waves: one starts with each sound 1710, at 1863, 1923 and 1983. From 6 frames after it the wave lights colour
+  15 of the light, then every 4 frames the next one in, down to colour 1, so the rings close on the ball. The
+  light's row 67 is at the screen's top; its columns are not moved.
+- The zoom: phase 1's zoom run the other way. v starts at 0x1000; each step v loses ((v × rate) >> 12) / 32, then
+  rate (from 1) gains 0x128, until v holds at 0x400. One step a frame from 2056 (the first, with rate 1, changes
+  nothing; the log shows 0xFF7 on 2057 and 0x400 from 2091), about the centre (128, 56).
+
 **The flights** (`confirmed`: `tools/harness/trade_flight.py` logs the ball's record and the step tasks' runs, and
 every logged record from 1192 to 1327, 1580 to 1722 and 1806 to 2105 equals these rules, the engine's frame being
 the log's − 1; the camera is fitted to the game's pictures, the ball's centre within half a pixel at 51 frames; the

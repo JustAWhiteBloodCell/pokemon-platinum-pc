@@ -2,7 +2,8 @@
 as trade_flight.py, trade 2 from the house state. Logs, by the engine's frame (the picture after the game runs demo
 frame d is the engine's d + 1), from FIRST to LAST, DISPCNT, BG0-3CNT, BLDCNT and BLDALPHA of both engines at each
 change, and each BG scroll write (the scroll registers read back 0, so the log shows when they are written, not
-the value; the values come from the shots, trade.md). About 1 minute.
+the value; the values come from the shots, trade.md), and phase 5's zoom and its rate (ZOOM, found by scanning RAM
+for a word that changes every frame of the zoom) from ZOOM_FROM at each change. About 1 minute.
 usage: run.sh trade_scroll.py ROM
 """
 import struct
@@ -20,6 +21,8 @@ ENGINES = {"main": 0x04000000, "sub": 0x04001000}
 SCROLLS, SCROLL_BYTES = 0x10, 16  # BG0 X, BG0 Y, ... BG3 Y, a half-word each
 CONTROLS = 0x08  # BG0CNT to BG3CNT
 BLEND = 0x50  # BLDCNT, BLDALPHA
+ZOOM = {"zoom": 0x022C59D8, "rate": 0x022C59E0}
+ZOOM_FROM = 2050  # before it the words hold other data
 
 
 def main() -> int:
@@ -59,6 +62,11 @@ def main() -> int:
                             bg, axis = divmod(key[1], 2)
                             print(f"{f} {name} BG{bg} {'XY'[axis]} = {value & 0x1FF}")
                             last[key] = value
+        for name, addr in ZOOM.items() if f >= ZOOM_FROM else ():
+            value = nds.u32(addr)
+            if last.get((name, 0)) != value:
+                print(f"{f} {name} {value:#x}")
+                last[(name, 0)] = value
         for name, base in ENGINES.items():
             got = ((nds.u32(base),) + struct.unpack("<4H", nds.read(base + CONTROLS, 8)) +
                    struct.unpack("<2H", nds.read(base + BLEND, 4)))

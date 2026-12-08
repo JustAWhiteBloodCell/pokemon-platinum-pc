@@ -24,9 +24,10 @@ WIDTH, HEIGHT = 256, 192
 ON_TOP = ((759, 1158), (1201, 1708), (1780, 2825))
 CLEAR = b"\xff\x00\xff"
 # trade_screen_test's kCompared: the static frames, the fade, the whitening and the burst in phases 0 and 6 (before
-# 2257 the game's 3D ball still covers part of the burst).
+# 2257 the game's 3D ball still covers part of the burst), and phases 1 to 5's backdrops.
 COMPARED = {2: (254, 360, 368, 372, 380, 548, 560, 576, 590, 760, 1180, 1347, 1355, 1363, 1430, 1436, 1460, 1490,
-               1491, 1500, 1550, 1558, 1566, 1720, 2258, 2262, 2266, 2276, 2504, 2804), 0: (2504,)}
+               1491, 1500, 1550, 1558, 1566, 1720, 1800, 2040, 2060, 2064, 2070, 2080, 2090, 2258, 2262, 2266, 2276,
+               2504, 2804), 0: (2504,)}
 # trade_screen_test's drawnBall: pictures with the 3D ball (phases 0, 1 and 6, and phase 1's streaks), counted and
 # printed, not failed: the ball's edges and some colours differ (design/trade.md, The ball).
 BALL = {2: (454, 654, 704, 804, 904, 1104, 1200, 1230, 1290, 1320, 1590, 1640, 1700, 1715, 1840, 1960, 2204)}

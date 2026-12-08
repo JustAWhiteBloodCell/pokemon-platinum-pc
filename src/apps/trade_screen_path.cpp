@@ -15,7 +15,7 @@ namespace {
 using formats::g2d::Error;
 
 // Archive members (trade.md, Phase 1's backdrop).
-constexpr std::size_t kMapScreen = 0, kMapTiles = 2, kPathColors = 3, kLightScreen = 4, kLightTiles = 5;
+constexpr std::size_t kMapScreen = 0, kFinaleScreen = 1, kMapTiles = 2, kPathColors = 3, kLightScreen = 4, kLightTiles = 5;
 constexpr std::size_t kStreakCells = 11, kStreakTiles = 13, kStreakColors = 14;
 
 // The map's zoom (trade.md, Phase 1's backdrop): one step a frame, the first shown on kZoomFirst (each picture shows
@@ -24,7 +24,8 @@ constexpr std::size_t kStreakCells = 11, kStreakTiles = 13, kStreakColors = 14;
 constexpr std::uint32_t kZoomFirst = 544, kZoomFrom = 0x480, kZoomTo = 0x1000, kZoomRateStep = 0x128;
 constexpr std::uint32_t kZoomDivisor = 32;
 // The zoom's centre on the screen.
-constexpr std::int32_t kCentreX = 128, kCentreY = 144;
+// The zoom's centre on the screen (phase 1's y is TradePathView's default).
+constexpr std::int32_t kCentreX = 128;
 
 // The waves (trade.md, Phase 1's backdrop): one starts every kWaveEvery frames from kWaveFirst, the last at
 // kWaveLast. A wave lights colour m of the light kWaveLead + kWaveStep x m frames after it starts, for kWaveStep frames, m 0-14.
@@ -60,6 +61,38 @@ std::uint32_t zoomAt(std::uint32_t frame) {
 		rate += kZoomRateStep;
 	}
 	return std::min(zoom, kZoomTo);
+}
+
+// Phase 5's waves (trade.md, Phase 5's backdrop): one starts every kWaveEvery frames from kFinaleWaveFirst, the last
+// at kFinaleWaveLast; kWaveLead frames after it starts it lights colour kFinaleOuter of the light, then each
+// kWaveStep frames the next one in, kFinaleRings in all. The light's first row on the screen is kFinaleLightY.
+constexpr std::uint32_t kFinaleWaveFirst = 1863, kFinaleWaveLast = 1983, kFinaleOuter = 15, kFinaleRings = 15;
+constexpr std::int32_t kFinaleLightY = 67;
+
+std::array<bool, kWaveColors> finaleLitAt(std::uint32_t frame) {
+	std::array<bool, kWaveColors> lit{};
+	for (std::uint32_t start = kFinaleWaveFirst; start <= kFinaleWaveLast && start + kWaveLead <= frame;
+		 start += kWaveEvery) {
+		const std::uint32_t k = (frame - start - kWaveLead) / kWaveStep;
+		if (k < kFinaleRings) {
+			lit[kFinaleOuter - k] = true;
+		}
+	}
+	return lit;
+}
+
+// Phase 5's zoom (trade.md, Phase 5's backdrop): one step a frame, the first (with rate 1, no change) on kShrinkFirst;
+// each step the zoom loses (zoom x rate) / 4096 / 32 and the rate gains kZoomRateStep, until it is kShrinkTo. Its
+// centre on the screen is (kCentreX, kShrinkCentreY).
+constexpr std::uint32_t kShrinkFirst = 2056, kShrinkTo = 0x400;
+constexpr std::int32_t kShrinkCentreY = 56;
+std::uint32_t shrinkAt(std::uint32_t frame) {
+	std::uint32_t zoom = kZoomTo, rate = 1;
+	for (std::uint32_t k = kShrinkFirst; k <= frame && zoom > kShrinkTo; ++k) {
+		zoom -= ((zoom * rate) >> kFixedBits) / kZoomDivisor;
+		rate += kZoomRateStep;
+	}
+	return std::max(zoom, kShrinkTo);
 }
 
 std::int32_t mapRowAt(std::uint32_t frame) {
@@ -161,6 +194,23 @@ TradePathView tradePathView(std::uint32_t frame) {
 	return v;
 }
 
+TradePathView tradeFinaleView(std::uint32_t frame) {
+	// The rise (trade.md, Phase 5's backdrop): run n of the scroll shows on kRiseFirst + n, for kRiseRuns runs; the map's
+	// first row is kRiseFrom + n x kRiseStep in 4096ths, rounded down, and run kRiseRuns + 1 sets it to 0.
+	constexpr std::uint32_t kRiseFirst = 1819, kRiseRuns = 40;
+	constexpr std::int64_t kRiseFrom = std::int64_t{-384} << kFixedBits, kRiseStep = 0x9999;
+	TradePathView v;
+	v.finale = true;
+	v.zoom = shrinkAt(frame);
+	v.centreY = kShrinkCentreY;
+	const std::int64_t runs = frame <= kRiseFirst ? 0 : frame - kRiseFirst;
+	const std::int64_t row = runs > kRiseRuns ? 0 : kRiseFrom + runs * kRiseStep;
+	v.mapY = static_cast<std::int32_t>(row >= 0 ? row >> kFixedBits : -((-row + (1 << kFixedBits) - 1) >> kFixedBits));
+	v.lit = finaleLitAt(frame);
+	v.lightY = kFinaleLightY;
+	return v;
+}
+
 render::Picture tradePathPicture(const TradePathArt &art, const TradePathView &view, std::uint8_t timeOfDay) {
 	render::Picture out = blackScreen();
 	const std::vector<std::uint16_t> colors = mapColors(art.colors, timeOfDay);
@@ -169,16 +219,18 @@ render::Picture tradePathPicture(const TradePathArt &art, const TradePathView &v
 	// trade_check.py match only that way).
 	constexpr unsigned kCut = kFixedBits - kAffineBits;
 	const std::int64_t step = view.zoom >> kCut;
+	const std::int64_t centreY = view.centreY;
 	const std::int64_t originX = (std::int64_t{kCentreX} << kAffineBits) - ((std::int64_t{view.zoom} * kCentreX) >> kCut);
 	const std::int64_t originY =
-		(std::int64_t{kCentreY + view.mapY} << kAffineBits) - ((std::int64_t{view.zoom} * kCentreY) >> kCut);
+		((centreY + view.mapY) << kAffineBits) - ((std::int64_t{view.zoom} * centreY) >> kCut);
 	for (unsigned y = 0; y < out.extent.height; ++y) {
 		for (unsigned x = 0; x < out.extent.width; ++x) {
 			const auto mx = static_cast<unsigned>(((originX + step * x) >> kAffineBits) & (kMapSize - 1));
 			const auto my = static_cast<unsigned>(((originY + step * y) >> kAffineBits) & (kMapSize - 1));
 			std::uint8_t palette = 0, lightPalette = 0;
-			const std::uint8_t m = tilePixel(art.map, art.mapTiles, mx, my, palette);
-			const std::uint8_t l = view.lit ? tilePixel(art.light, art.lightTiles, x % kLightSize, y % kLightSize, lightPalette) : 0;
+			const std::uint8_t m = tilePixel(view.finale ? art.finale : art.map, art.mapTiles, mx, my, palette);
+			const std::uint8_t l = view.lit ? tilePixel(art.light, art.lightTiles, x % kLightSize,
+																	   static_cast<unsigned>(static_cast<std::int32_t>(y) + view.lightY) % kLightSize, lightPalette) : 0;
 			const std::uint16_t light =
 				view.lit && lightPalette == 0 && l < kWaveColors && (*view.lit)[l] ? kLit : kUnlit;
 			std::uint16_t c = colors.empty() ? 0 : colors[0];
@@ -201,7 +253,8 @@ rom::Result<TradePathArt> readTradePathArt(const fs::Tree &tree) {
 	namespace g2d = formats::g2d;
 	auto mapTiles = readTradeMember<g2d::Tiles>(tree, kMapTiles, g2d::readTiles);
 	auto map = mapTiles ? readTradeMember<g2d::Screen>(tree, kMapScreen, g2d::readScreen) : std::unexpected(mapTiles.error());
-	auto lightTiles = map ? readTradeMember<g2d::Tiles>(tree, kLightTiles, g2d::readTiles) : std::unexpected(map.error());
+	auto finale = map ? readTradeMember<g2d::Screen>(tree, kFinaleScreen, g2d::readScreen) : std::unexpected(map.error());
+	auto lightTiles = finale ? readTradeMember<g2d::Tiles>(tree, kLightTiles, g2d::readTiles) : std::unexpected(finale.error());
 	auto light = lightTiles ? readTradeMember<g2d::Screen>(tree, kLightScreen, g2d::readScreen)
 							: std::unexpected(lightTiles.error());
 	auto colors = light ? readTradeMember<g2d::Palettes>(tree, kPathColors, g2d::readPalettes) : std::unexpected(light.error());
@@ -212,10 +265,11 @@ rom::Result<TradePathArt> readTradePathArt(const fs::Tree &tree) {
 	if (!streakColors) {
 		return std::unexpected(streakColors.error());
 	}
-	if (map->width != kMapSize || map->height != kMapSize || light->width != kLightSize || light->height != kLightSize) {
+	if (map->width != kMapSize || map->height != kMapSize || finale->width != kMapSize || finale->height != kMapSize ||
+		light->width != kLightSize || light->height != kLightSize) {
 		return std::unexpected(Error{std::string(kTradeArchive) + ": phase 1's screens are not 1024 and 256 square"});
 	}
-	return TradePathArt{std::move(*mapTiles), std::move(*map),   std::move(*lightTiles),  std::move(*light),
+	return TradePathArt{std::move(*mapTiles), std::move(*map),   std::move(*finale), std::move(*lightTiles),  std::move(*light),
 						std::move(*colors),   std::move(*cells), std::move(*streakTiles), std::move(*streakColors)};
 }
 

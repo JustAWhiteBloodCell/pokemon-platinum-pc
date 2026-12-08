@@ -17,6 +17,7 @@ namespace pt::apps {
 struct TradePathArt {
 	formats::g2d::Tiles mapTiles;    // member 2, 256 colours
 	formats::g2d::Screen map;        // member 0, affine, 1024 x 1024
+	formats::g2d::Screen finale;     // member 1, phase 5's map, the same size
 	formats::g2d::Tiles lightTiles;  // member 5, 256 colours
 	formats::g2d::Screen light;      // member 4, extended affine, 256 x 256
 	formats::g2d::Palettes colors;   // member 3
@@ -42,8 +43,13 @@ struct TradePathView {
 	std::int32_t mapY = 0;
 	std::optional<std::array<bool, kWaveColors>> lit;
 	std::vector<TradeStreak> streaks;
+	bool finale = false;         // phase 5's map
+	std::int32_t lightY = 0;     // the light's row at the screen's top
+	std::int32_t centreY = 144;  // the zoom's centre on the screen
 };
 [[nodiscard]] TradePathView tradePathView(std::uint32_t frame);
+// What frame `frame` of phase 5 shows (trade.md, Phase 5's backdrop): its map rising into view, the waves, the zoom.
+[[nodiscard]] TradePathView tradeFinaleView(std::uint32_t frame);
 
 // The phase's picture without the ball. `timeOfDay` 0-3 picks colours 16-47 of the map.
 [[nodiscard]] render::Picture tradePathPicture(const TradePathArt &art, const TradePathView &view, std::uint8_t timeOfDay);

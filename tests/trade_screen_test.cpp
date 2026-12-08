@@ -145,7 +145,7 @@ struct Compared {
 	std::uint32_t frame;
 };
 // trade_check.py's frames: the static ones, the fade, the whitening and the burst (trade.md, The glows), the sky, the
-// crossing with its Pokémon and the flashes.
+// crossing with its Pokémon, the flashes, and phase 5's map and zoom.
 constexpr Compared kCompared[] = {
 	{"t2-0254", 2, 93, 254},   {"t2-0360", 2, 93, 360},   {"t2-0368", 2, 93, 368},   {"t2-0372", 2, 93, 372},
 	{"t2-0380", 2, 93, 380},   {"t2-0548", 2, 93, 548},   {"t2-0560", 2, 93, 560},   {"t2-0576", 2, 93, 576},
@@ -153,7 +153,9 @@ constexpr Compared kCompared[] = {
 	{"t2-1355", 2, 93, 1355},  {"t2-1363", 2, 93, 1363},  {"t2-1430", 2, 93, 1430},  {"t2-1436", 2, 93, 1436},
 	{"t2-1460", 2, 93, 1460},  {"t2-1490", 2, 93, 1490},  {"t2-1491", 2, 93, 1491},  {"t2-1500", 2, 93, 1500},
 	{"t2-1550", 2, 93, 1550},
-	{"t2-1558", 2, 93, 1558},  {"t2-1566", 2, 93, 1566},  {"t2-1720", 2, 93, 1720},  {"t2-2258", 2, 93, 2258},
+	{"t2-1558", 2, 93, 1558},  {"t2-1566", 2, 93, 1566},  {"t2-1720", 2, 93, 1720},  {"t2-1800", 2, 93, 1800},  {"t2-2040", 2, 93, 2040},
+	{"t2-2060", 2, 93, 2060},  {"t2-2064", 2, 93, 2064},  {"t2-2070", 2, 93, 2070},  {"t2-2080", 2, 93, 2080},
+	{"t2-2090", 2, 93, 2090},  {"t2-2258", 2, 93, 2258},
 	{"t2-2262", 2, 93, 2262},  {"t2-2266", 2, 93, 2266},  {"t2-2276", 2, 93, 2276},  {"t2-2504", 2, 93, 2504},
 	{"t2-2804", 2, 93, 2804},  {"t0-2504", 0, 63, 2504}};
 constexpr std::uint16_t kGiven = 387;
@@ -331,6 +333,21 @@ void pathView() {
 	PT_CHECK(apps::tradePathView(789).mapY == -256 && apps::tradePathView(790).mapY == -257);
 }
 
+// Phase 5's backdrop (trade.md, Phase 5's backdrop): the map rising from row -384 to -1 at 1859 and 0 from 1860, the
+// first wave's colour 15 lit on 1869-1872 and 14 from 1873, and the zoom from 1:1 at 2056 to 0x400 from 2091
+// (trade_scroll.py's log).
+void finaleView() {
+	PT_CHECK(apps::tradeFinaleView(1819).mapY == -384 && apps::tradeFinaleView(1820).mapY == -375);
+	PT_CHECK(apps::tradeFinaleView(1859).mapY == -1 && apps::tradeFinaleView(1860).mapY == 0);
+	const auto lit = [](std::uint32_t frame, std::size_t m) {
+		const apps::TradePathView v = apps::tradeFinaleView(frame);
+		return v.lit && (*v.lit)[m];
+	};
+	PT_CHECK(!lit(1868, 15) && lit(1869, 15) && lit(1872, 15) && !lit(1873, 15) && lit(1873, 14) && lit(1925, 1));
+	PT_CHECK(apps::tradeFinaleView(2056).zoom == 0x1000 && apps::tradeFinaleView(2057).zoom == 0xFF7);
+	PT_CHECK(apps::tradeFinaleView(2090).zoom == 0x40D && apps::tradeFinaleView(2091).zoom == 0x400);
+}
+
 void glows(const apps::TradeArt &art, const assets::PokemonSprite &sprite) {
 	const auto at = [&](std::uint32_t frame) {
 		apps::TradeScreen s;
@@ -427,6 +444,7 @@ int main() {
 	flights();
 	ball();
 	pathView();
+	finaleView();
 	playersRom();
 	return test::finish("trade_screen_test");
 }

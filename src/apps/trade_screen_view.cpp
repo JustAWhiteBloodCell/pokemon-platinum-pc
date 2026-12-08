@@ -34,6 +34,7 @@ constexpr std::size_t kBurstOpens = 0, kBurstCloses = 2;
 constexpr std::uint32_t kBurstOpensAt = 367, kBurstClosesAt = 2249;
 constexpr std::int32_t kBurstX = 128, kBurstY = 90;
 constexpr std::uint8_t kGivenPhase = 0, kPathPhase = 1, kLeavesPhase = 2, kCrossingPhase = 3, kArrivesPhase = 4,
+						 kFinalePhase = 5,
 						 kReceivedPhase = 6;
 // The flash (trade.md, The sky and the crossing): the objects' animation kFlash at kFlashAt, from kFlashLeaves in phase 2
 // as the ball is gone and from kFlashArrives in phase 4 before it comes, one animation unit a frame, played once.
@@ -165,6 +166,8 @@ render::Picture tradePicture(const TradeArt &art, const TradeScreen &screen, con
 	render::Picture out = blackScreen();
 	if (screen.phase == kPathPhase) {
 		out = tradePathPicture(art.path, tradePathView(screen.frame), kTimeOfDay);
+	} else if (screen.phase == kFinalePhase) {
+		out = tradePathPicture(art.path, tradeFinaleView(screen.frame), kTimeOfDay);
 	} else if (screen.phase == kCrossingPhase) {
 		out = tradeCrossingPicture(art.sky);
 		drawCrossing(out, screen.frame, given, received);

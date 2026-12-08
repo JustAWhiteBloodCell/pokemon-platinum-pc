@@ -57,7 +57,7 @@ struct TradeArt {
 
 // The screen that shows the ball, the Pokémon and the messages, 256 x 192: phases 0 and 6 (the stage, the Pokémon's
 // front sprite and `message`, the message box picture or none), phase 1's backdrop, the sky and the crossing of phases
-// 2 to 4 with the flashes of 2 and 4 and the two Pokémon of 3, and phase 5 black.
+// 2 to 4 with the flashes of 2 and 4 and the two Pokémon of 3, and phase 5's map, waves and zoom.
 [[nodiscard]] render::Picture tradePicture(const TradeArt &art, const TradeScreen &screen,
                                            const assets::PokemonSprite &given, const assets::PokemonSprite &received,
                                            const render::Picture *message);

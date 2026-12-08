@@ -29,16 +29,18 @@ map scrolled up after it, and the streaks over it (trade.md, The streaks, from `
 always 0. In phases 2 and 4 `apps::tradeSkyPicture` draws the sky, its rows as the screen with engine A shows them
 (`apps::tradeOnTop`), and `tradePicture` the flash over it; in phase 3 `apps::tradeCrossingPicture` draws the crossing
 (trade.md, The sky and the crossing) and `tradePicture` the two Pokémon over it where `apps::tradeCrossingTops` puts
-them (trade.md, The crossing's Pokémon). Phase 5 is black. Over every phase the master brightness of `apps::tradeBrightness` (trade.md,
-Fades) darkens or whitens the picture.
+them (trade.md, The crossing's Pokémon). In phase 5 `tradePathPicture` draws phase 1's layers with phase 5's map
+as `apps::tradeFinaleView` gives them: the map rising, the waves closing on the ball and the zoom at the end
+(trade.md, Phase 5's backdrop). Over every phase the master brightness of `apps::tradeBrightness` (trade.md, Fades)
+darkens or whitens the picture.
 
 `tools/harness/trade_check.py` compares the pictures `trade_screen_test` writes (`PT_TRADE_PICTURES`) with the
 game's: trade 2 at frames 254 (phase 0, the second message), 360 and 368 (the whitening, the burst), 372 and 380
 (the burst), 548, 560, 576 and 590 (phase 1's zoom and waves), 760 (after the swap), 2258, 2262 and 2266 (the burst
 closing), 2276 (the received Pokémon coming back from white), 2504 (phase 6, the third message) and 2804 (the last
 fade, half way), 1180 and 1720 (the sky on the bottom screen), 1347, 1355, 1363, 1550, 1558 and 1566 (the
-flashes), 1430 (the crossing), 1436, 1460, 1490, 1491 and 1500 (its Pokémon), and trade 0 at 2504 (Abra). 0 px
-differ in all thirty-one. Not compared: the platform's first frames.
+flashes), 1430 (the crossing), 1436, 1460, 1490, 1491 and 1500 (its Pokémon), 1800, 2040, 2060, 2064, 2070, 2080
+and 2090 (phase 5's map and zoom), and trade 0 at 2504 (Abra). 0 px differ in all thirty-eight. Not compared: the platform's first frames.
 Frames with the ball are counted, not failed (The ball).
 
 ## The ball
@@ -59,8 +61,8 @@ of the view; its alpha below 31 mixes it. In play
 trade.md, Pictures and frames). `trade_check.py` counts the pixels of `trade_screen_test`'s pictures with the ball
 that differ from the game's: 188 at 454, 294 and 310 at 654 and 704, 476, 351 and 440 at 804, 904 and 1104 (with the
 streaks), 117, 293, 75 and 22 at 1200, 1230, 1290 and 1320 (phase 2), 29, 110, 791 and 2075 at 1590, 1640, 1700
-and 1715 (phase 4, the last two a large ball near the swap, and at 1715 the sky behind it) and 123 at 2204, all on
-the ball; at 1840 and 1960 (phase 5) the backdrop is not drawn yet. The game also edges the ball in white near the
+and 1715 (phase 4, the last two a large ball near the swap, and at 1715 the sky behind it), 373 and 671 at 1840
+and 1960 (phase 5, the second with a wave) and 123 at 2204, all on the ball. The game also edges the ball in white near the
 camera (its 3D edge marking), which ours does not. The ball is lit: model 27's normals (`convert::MeshVertex::normal`), turned
 as the ball is, are lit by light 0 (`assets::lit`; models.md, Lighting; trade.md, Light). What still differs: the
 ball's edges, and colors one step darker than the game's where the texture is not white, because the renderer
@@ -81,5 +83,4 @@ Not run: pt_play on a real trader with a window (the field's frames before and a
 ## Not built yet
 
 - The DS's own rounding when the ball's lit color modulates its texture, above.
-- The time of day; the Pokémon crossing in phase 3; phase 5's picture (the drawn DS scrolled in, its waves); the 3D
-  edge marking. The streaks' part on the bottom screen: the engine shows one screen.
+- The time of day; the 3D edge marking. The streaks' part on the bottom screen: the engine shows one screen.
