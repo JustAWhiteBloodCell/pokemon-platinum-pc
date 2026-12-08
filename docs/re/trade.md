@@ -118,11 +118,14 @@ moves a step every 2 frames.
   speed turns back at 44/100, rounded toward zero; 1510 starts the frame before (427, 455, 471). The first bounce
   starts a roll at 0xB0 a step; the third, or a speed under 0xFA0, adds 0x50 and settles the ball. Each step of the
   roll moves x and z by 5 × the rate and turns it about x by the rate and about z by minus the rate; once settled
-  the rate goes down by 14 a step for 30 steps (the last move at 532, where the explainer read 31).
+  the rate goes down by 14 a step for 30 steps after the settling one (the last move at 532; the explainer's 31
+counts the settling step).
 - Phase 6, shown from 2144 to 2247 at (0, 19.0, 120.0), turned 0xF000 about y: its alpha is (k + 1) × 0x18CC >> 12 on
   step k, to 31. It turns about y by 0x1000 a step, and from 2188 by 123 less each step. From 2210 it falls from rest
   as in phase 0; below −0xB000 (2232, 1510 at 2231) its speed turns back whole and it rises at that speed to 19.0
-  (2244). On 2246 the y angle jumps (0x9D42 where the rules give 0x5095): not explained, the ball opens at 2248.
+  (2244). On 2246 the y angle jumps (0x9D42 where the rules give 0x5095): at the ease's end the game takes
+its turn rate from a word of its work area that nothing writes, so leftover memory (`guess`, the explainer's
+reading, not read in the harness). It shows for that one step; the ball opens at 2248. The engine keeps the eased rate.
 
 The explainer's first start of (0, 26.5, 26.5) for phase 0 gave z wrongly; its later reading has 115.5.
 
