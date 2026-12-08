@@ -94,6 +94,40 @@ void opening() {
 	PT_CHECK(apps::openBattle(weak, data(), text(), pacing).beats[0].entry == apps::kCryPlain);
 }
 
+// A move's line split where its animation's sounds come, from its letters being out and 10 frames on; a cry is the
+// attacker's, and a cry wait stands for 28 frames; with the scene OFF the line is whole and silent.
+void moveSounds() {
+	using Sound = formats::move_animation::Sound;
+	using SK = formats::move_animation::SoundKind;
+	using Kind = apps::Beat::Kind;
+	apps::MoveSounds sounds;
+	sounds[0].resize(34);
+	sounds[0][33] = {Sound{0, SK::Sequence, 1833, 0, 117, 0}, Sound{6, SK::Cry, 0, 9, 117, 100}, Sound{6, SK::CryWait},
+					 Sound{6, SK::Sequence, 1790}};
+	sim::battle::Turn turn;
+	turn.actions = {{.battler = 0, .move = 33, .hit = false}};
+	const apps::Pacing pacing;
+	apps::BattleScreen s = apps::openBattle(battle(sim::battle::Kind::Wild), data(), text(), pacing);
+	s.beats.clear();
+	apps::playTurn(s, turn, battle(sim::battle::Kind::Wild), std::nullopt, data(), text(), pacing, &sounds);
+	const std::vector<apps::Beat> b(s.beats.begin(), s.beats.end());
+	PT_CHECK(b.size() >= 8);
+	if (b.size() < 8) {
+		return;
+	}
+	const std::uint32_t lead = b[0].frames, total = lead + b[2].frames + b[4].frames + b[6].frames;
+	PT_CHECK(b[0].kind == Kind::Line && b[0].out == lead && b[1].kind == Kind::Sound && b[1].number == 1833);
+	PT_CHECK(b[2].kind == Kind::Wait && b[2].frames == 6 && b[3].kind == Kind::Cry && b[3].number == 387 && b[3].entry == 9);
+	PT_CHECK(b[4].kind == Kind::Wait && b[4].frames == 28 && b[5].kind == Kind::Sound && b[5].number == 1790);
+	PT_CHECK(b[6].kind == Kind::Wait && total == lead - 10 + pacing.move && b[7].entry == 12);  // then the miss
+	apps::Pacing off;
+	off.move = off.moveNoScene;
+	apps::BattleScreen quiet = apps::openBattle(battle(sim::battle::Kind::Wild), data(), text(), off);
+	quiet.beats.clear();
+	apps::playTurn(quiet, turn, battle(sim::battle::Kind::Wild), std::nullopt, data(), text(), off, &sounds);
+	PT_CHECK(quiet.beats.size() == 2 && quiet.beats[0].frames == quiet.beats[0].out);
+}
+
 void menu() {
 	const apps::Pacing pacing;
 	apps::BattleScreen s = apps::openBattle(battle(sim::battle::Kind::Wild), data(), text(), pacing);
@@ -870,22 +904,35 @@ void sceneFromOptions(const rom::Image &image, const fs::Tree &tree) {
 		g.pin({.battleSeed = 0x310CFF19u});
 		PT_CHECK(g.step({}) && g.battle());
 		play->setDrain(apps::HpDrain::Game, 0);
-		std::optional<apps::Beat> used;
+		// The move's line with the waits its animation's sounds split it into.
+		std::optional<std::uint32_t> used;
+		std::size_t sounds = 0;
 		for (int frames = 0; frames < 5000 && !used && play->active(g); ++frames) {
 			const auto &screen = play->screen();
 			const bool menu = screen && screen->menu != apps::BattleMenu::None;
 			PT_CHECK(play->step(g, menu ? press({Action::Confirm}) : input::Actions{}).has_value());
-			if (play->screen()) {
-				for (const apps::Beat &b : play->screen()->beats) {
-					if (b.kind == Beat::Kind::Line && b.bank == apps::kMoveUseMessages) {
-						used = b;
-						break;
-					}
+			if (!play->screen()) {
+				continue;
+			}
+			const auto &beats = play->screen()->beats;
+			for (auto b = beats.begin(); b != beats.end() && !used; ++b) {
+				if (b->kind != Beat::Kind::Line || b->bank != apps::kMoveUseMessages) {
+					continue;
 				}
+				used = b->frames;
+				for (++b; b != beats.end() && (b->kind == Beat::Kind::Wait || b->kind == Beat::Kind::Sound ||
+											   b->kind == Beat::Kind::Cry);
+					 ++b) {
+					*used += b->frames;
+					sounds += b->kind != Beat::Kind::Wait;
+				}
+				break;
 			}
 		}
 		PT_CHECK(used.has_value());
-		moveFrames[off ? 1 : 0] = used ? used->frames : 0;
+		// The scene's animation asks for its sounds (Tackle's 1833); with the scene OFF none.
+		PT_CHECK(off ? sounds == 0 : sounds > 0);
+		moveFrames[off ? 1 : 0] = used.value_or(0);
 	}
 	const apps::Pacing pacing;
 	PT_CHECK(moveFrames[1] > 0 && moveFrames[0] == moveFrames[1] + pacing.move - pacing.moveNoScene);
@@ -915,6 +962,7 @@ void playersGame() {
 int main() {
 	doubles();
 	opening();
+	moveSounds();
 	menu();
 	turn();
 	throwing();

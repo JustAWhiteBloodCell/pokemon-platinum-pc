@@ -10,6 +10,7 @@
 
 #include "apps/battle_view.h"
 #include "apps/game_audio.h"
+#include "formats/move_animation.h"
 #include "apps/play.h"
 #include "apps/pocket_screen.h"
 #include "formats/text.h"
@@ -162,14 +163,20 @@ void showDrain(BattleScreen &screen, const DrainClock &clock);
 // called back; then the member comes out (a SendIn beat) and its line. `looks` is the member's.
 void playSwitch(BattleScreen &screen, std::uint8_t member, const FighterLooks &looks, const BattleText &text,
 				const Pacing &pacing);
+// Each move's animation's sounds, by the attacker's side (0 the player's, 1 the foe's) and move number
+// (move-animations.md); a move whose script was refused has none.
+using MoveSounds = std::array<std::vector<std::vector<formats::move_animation::Sound>>, 2>;
+[[nodiscard]] rom::Result<MoveSounds> readMoveSounds(const fs::Tree &tree);
+
 // The turn just played, as beats: a thrown ball first (battle-view.md, Catching): the throw's line, the ball's sounds,
 // the foe drawn into it, its shakes, then the catch's line or the foe breaking out and the line for the shakes; each
 // move's message, its HP drain, a critical hit, its effectiveness or a miss, a
 // faint; after a win, the experience gained, the EXP bar filling and each level reached; then the menu, or the end of
-// the battle by `outcome`. `after` is the battle after the turn, none if it ended.
+// the battle by `outcome`. `after` is the battle after the turn, none if it ended. With `sounds` and the battle scene
+// on, each move's line asks for its animation's sounds as they come (play-audio.md, Move sounds).
 void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::optional<sim::battle::BattleState> &after,
 			  std::optional<sim::wild::Outcome> outcome, const sim::battle::Data &data, const BattleText &text,
-			  const Pacing &pacing);
+			  const Pacing &pacing, const MoveSounds *sounds = nullptr);
 
 // A battler's name in character codes: its nickname, or its species' name when it has none (a foe).
 [[nodiscard]] std::vector<std::uint16_t> battlerName(const sim::battle::Battler &battler, const BattleText &text);
@@ -276,9 +283,9 @@ public:
 
 private:
 	BattlePlay(const fs::Tree &tree, sim::battle::Data data, BattleText text, assets::HpBoxArt boxes,
-			   assets::PlatformTables tables, PocketArt pocketArt)
+			   assets::PlatformTables tables, PocketArt pocketArt, MoveSounds moveSounds)
 		: tree_(&tree), data_(std::move(data)), text_(std::move(text)), boxes_(std::move(boxes)), tables_(tables),
-		  pocketArt_(std::move(pocketArt)) {}
+		  pocketArt_(std::move(pocketArt)), moveSounds_(std::move(moveSounds)) {}
 	// The pocket screen's frame: Confirm on an item is the choice, which Game may refuse (sim::wild::usable).
 	[[nodiscard]] std::optional<sim::wild::Choice> stepPockets(const Game &game, const input::Actions &pressed);
 	// step for a double battle: opens its screen and art, steps it, and plays both choices through Game::chooseDouble.
@@ -297,6 +304,7 @@ private:
 	std::vector<std::uint16_t> playerName_;
 	std::vector<std::uint16_t> sounds_;
 	std::vector<Cry> cries_;
+	MoveSounds moveSounds_;
 	Pacing pacing_;
 	DrainClock drain_{.mode = HpDrain::Fast};
 	std::optional<BattleScreen> screen_;

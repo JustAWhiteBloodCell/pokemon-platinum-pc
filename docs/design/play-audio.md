@@ -89,10 +89,18 @@ fainting battler (mode 5) before the faint's wait; `BattlePlay::cries` gives the
 the screen's beats is ours, not measured against the game's frames, and double battles ask for none.
 `battle_screen_test` checks the beats.
 
-The move animations' sounds come from their scripts in `wazaeffect/we.arc` (the explainer's reading, `likely`); the
-engine does not read them yet.
+### Move sounds
 
-Rowan's talk is heard through `talkCue` ([intro.md](intro.md)), and the starter screen's cry joins the field's cue. Not done: the move sounds of battles and the hit sounds, double battles' cries, Chatot's recorded cry and the forms' cries, the YES/NO menu's sound, bumps repeating while the player
+A move's animation asks for its sounds through its script ([move-animations.md](../re/move-animations.md)).
+`readMoveSounds` reads every script for both sides as the battle screen is made, and `playTurn` splits the move's
+line where they come: from the line's letters being out, 10 frames (Tackle's and Growl's opening wait, `likely`, from
+one harness run), then each sound at its frame, a sequence as a Sound beat and a cry as the attacker's Cry beat; a cry
+wait (66) stands for 28 frames, Starly's cry in mode 9 (`guess` for others). With the battle scene OFF there is no
+animation and no sound. Not done: a sequence's pan and its stop (44), sounds a task replays (35, 36), and the line's
+own timing against the game's. `battle_screen_test` checks the split on a synthetic script, and in play that Tackle's
+line asks for its sound with the scene on and none with it off.
+
+Rowan's talk is heard through `talkCue` ([intro.md](intro.md)), and the starter screen's cry joins the field's cue. Not done: the hit sounds (1788-1790, by effectiveness), double battles' cries and move sounds, Chatot's recorded cry and the forms' cries, the YES/NO menu's sound, bumps repeating while the player
 pushes, special battles' music (legendary Pokémon), surfing and cycling music, the scripts' own music commands.
 
 ## Speed

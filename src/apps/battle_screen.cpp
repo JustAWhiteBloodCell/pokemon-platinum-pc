@@ -31,6 +31,10 @@ constexpr std::array<std::pair<std::uint32_t, std::uint16_t>, 5> kDropSounds{
 	{{186, 0x5E6}, {200, 0x5E6}, {212, 0x5E7}, {220, 0x5E8}, {224, 0x5E9}}};
 constexpr std::uint32_t kThrowAfterLine = 8, kOpenAt = 39, kInBallAt = 62, kFirstShakeAt = 272, kShakeEvery = 70,
 						kClickAfterShake = 64, kCaughtLineAfter = 54, kBreakAfterLine = 80;
+// A move's animation (play-audio.md, Move sounds): frames from its line's letters being out to its script's time 0,
+// as Tackle's and Growl's opening commands wait; and the frames a cry wait (command 66) stands for, Starly's cry in
+// mode 9.
+constexpr std::uint32_t kAnimationLead = 10, kCryWaitFrames = 28;
 // When the ball breaks open after `shakes` shakes, from the throw's sound.
 constexpr std::array<std::uint32_t, 4> kBreakAt{285, 355, 425, 505};
 constexpr std::uint16_t kBattleBank = kBattleMessages;
@@ -516,9 +520,64 @@ void playSwitch(BattleScreen &screen, std::uint8_t member, const FighterLooks &l
 	screen.beats.push_back({Beat::Kind::Wait, 0, 0, 0, 0, pacing.sendOut});
 }
 
+Result<MoveSounds> readMoveSounds(const fs::Tree &tree) {
+	auto scripts = tree.archive(formats::move_animation::kArchive);
+	if (!scripts) {
+		return std::unexpected(Error{"the move animations: " + scripts.error().message});
+	}
+	MoveSounds out;
+	for (std::size_t side = 0; side < out.size(); ++side) {
+		for (std::size_t move = 0; move < scripts->size(); ++move) {
+			auto script = scripts->member(move);
+			auto sounds = script ? formats::move_animation::soundsOf(*script, side == 1) : std::unexpected(script.error());
+			out[side].push_back(sounds ? std::move(*sounds) : std::vector<formats::move_animation::Sound>{});
+		}
+	}
+	return out;
+}
+
+namespace {
+
+// The move's line `used`, split where its animation's sounds come: the line until the first, then waits between them;
+// the line stays shown through the waits. The animation starts as the line's letters are out.
+void playUsed(BattleScreen &screen, Beat used, const std::vector<formats::move_animation::Sound> &sounds,
+			  std::uint8_t side) {
+	using Kind = formats::move_animation::SoundKind;
+	const std::uint32_t total = used.frames, start = used.out + kAnimationLead;
+	std::uint32_t now = 0, waited = 0;
+	bool first = true;
+	for (const formats::move_animation::Sound &s : sounds) {
+		if (s.kind == Kind::CryWait) {
+			waited += kCryWaitFrames;
+			continue;
+		}
+		if (s.kind == Kind::Stop) {
+			continue;
+		}
+		const std::uint32_t at = std::min(total, start + s.frame + waited);
+		if (first) {
+			used.frames = used.out = at;
+			screen.beats.push_back(used);
+			first = false;
+		} else if (at > now) {
+			screen.beats.push_back(wait(at - now));
+		}
+		now = std::max(now, at);
+		screen.beats.push_back(s.kind == Kind::Cry ? cry(screen.shown.battlers[side].species, s.mode, side) : sound(s.number));
+	}
+	if (first) {
+		used.out = used.frames;  // the move's animation is not cut short
+		screen.beats.push_back(used);
+	} else if (total > now) {
+		screen.beats.push_back(wait(total - now));
+	}
+}
+
+}  // namespace
+
 void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::optional<BattleState> &after,
 			  std::optional<sim::wild::Outcome> outcome, const sim::battle::Data &data, const BattleText &text,
-			  const Pacing &pacing) {
+			  const Pacing &pacing, const MoveSounds *sounds) {
 	std::array<std::uint16_t, 2> hp{screen.coming ? screen.coming->hp : screen.shown.battlers[0].hp, screen.shown.battlers[1].hp};
 	if (turn.thrown) {
 		playThrow(screen, *turn.thrown, text, pacing);
@@ -528,8 +587,8 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 		const std::uint16_t form = formOf(self, screen.shown);
 		Beat used = line(screen, text, pacing, kMoveUseMessages, static_cast<std::uint16_t>(3 * action.move + form), self,
 						 pacing.move);
-		used.out = used.frames;  // the move's animation is not cut short
-		screen.beats.push_back(used);
+		const bool animated = sounds != nullptr && pacing.move != pacing.moveNoScene && action.move < (*sounds)[self].size();
+		playUsed(screen, used, animated ? (*sounds)[self][action.move] : std::vector<formats::move_animation::Sound>{}, self);
 		if (!action.hit) {
 			screen.beats.push_back(line(screen, text, pacing, kBattleBank, static_cast<std::uint16_t>(kMissed + form), self, pacing.hold));
 			continue;
@@ -1204,10 +1263,12 @@ Result<BattlePlay> BattlePlay::create(const rom::Image &image, const fs::Tree &t
 	auto boxes = text ? assets::readHpBoxArt(image, tree) : std::unexpected(text.error());
 	auto tables = boxes ? assets::readPlatformTables(image) : std::unexpected(boxes.error());
 	auto pockets = tables ? readPocketArt(tree) : std::unexpected(tables.error());
-	if (!pockets) {
-		return std::unexpected(Error{"the battle screen: " + pockets.error().message});
+	auto sounds = pockets ? readMoveSounds(tree) : std::unexpected(pockets.error());
+	if (!sounds) {
+		return std::unexpected(Error{"the battle screen: " + sounds.error().message});
 	}
-	return BattlePlay(tree, std::move(*data), std::move(*text), std::move(*boxes), *tables, std::move(*pockets));
+	return BattlePlay(tree, std::move(*data), std::move(*text), std::move(*boxes), *tables, std::move(*pockets),
+					  std::move(*sounds));
 }
 
 std::optional<sim::wild::Choice> BattlePlay::stepPockets(const Game &game, const input::Actions &pressed) {
@@ -1363,7 +1424,8 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 			playSwitch(*screen_, choice->member, fighterLooks(member, data_, member.trainerId != game.wild().trainerId),
 					   text_, pacing_);
 		}
-		playTurn(*screen_, *turn, game.battle(), game.battle() ? std::nullopt : game.wild().last, data_, text_, pacing_);
+		playTurn(*screen_, *turn, game.battle(), game.battle() ? std::nullopt : game.wild().last, data_, text_, pacing_,
+				 &moveSounds_);
 		screen_->mustSwitch = sim::wild::waiting(game.wild());
 		if (game.wild().switchOffered) {
 			askSwitch(*screen_, game.wild().trainer, data_, text_, pacing_);
