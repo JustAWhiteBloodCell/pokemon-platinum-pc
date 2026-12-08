@@ -10,6 +10,7 @@
 #include "fs/tree.h"
 #include "rom_fixture.h"
 #include "formats/item.h"
+#include "formats/trade.h"
 #include "script/movement.h"
 #include "script/runner.h"
 #include "script/looks.h"
@@ -27,7 +28,7 @@ namespace cmd = formats::command;
 constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 18, setFlag = 30, clearFlag = 31, testFlag = 32,
 						setFlagAt = 35, testFlagAt = 37, add = 38, subtract = 39, setNumber = 40, copy = 41,
 						setValue = 42, showMessage = 44, waitPress = 49, waitKey = 48, closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, waitFade = 189, countDown = 3,
-						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, removePerson = 101, setMovement = 109, openStarters = 180, takeStarter = 181, restartField = 161, blankScreens = 337, bufferOtherName = 207, readStarter = 222, rivalBattle = 293, givePokemon = 150, bufferRivalStarter = 220, pauseMovement = 98, resumeMovement = 99, playMusic = 80, partyMemberSpecies = 408, bufferNumber = 213, makeStandIn = 776, dropStandIn = 777, setUpList = 68, partyCount = 375, memberWithMove = 154, bufferMemberName = 214, cutIn = 197, startBreak = 670, surf = 192, waterfall = 193, rockClimb = 191, flash = 195, defog = 196, strengthFlag = 463, flashFlag = 464, defogFlag = 465, readFlag961 = 352, setFlag961 = 353, giveWatch = 305, hasWatch = 306, addWatchApp = 307, hasWatchApp = 308, addListOption = 70, showList = 71, regionalSeenCount = 286, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, setTemplateFacing = 393, randomBelow = 439, showMessageBy = 45, anyVirus = 281, clearFlag961 = 354, moveWarp = 394, playOnPlayer7 = 87, fadeMusic = 84, unfadeMusic = 85, resetSpecialSlot = 754, recordUsed = 302, checkHeaps = 787, restartMusic = 82, menuFromRight = 826, menuFromBottom = 827, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, setFlagNamed = 34, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, giveBadge = 348, addScore = 608, moveSign = 395, bufferAccessory = 609, bike = 200, weekday = 564, hour = 616, bufferLook = 217, bufferLooks = 340, lookClass = 341, setLook = 342, lookId = 668, bufferClass = 836, clearBuffer = 838, hatchedCount = 410, keepPerson = 108,
+						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, removePerson = 101, setMovement = 109, openStarters = 180, takeStarter = 181, restartField = 161, blankScreens = 337, bufferOtherName = 207, readStarter = 222, rivalBattle = 293, givePokemon = 150, bufferRivalStarter = 220, pauseMovement = 98, resumeMovement = 99, playMusic = 80, partyMemberSpecies = 408, bufferNumber = 213, makeStandIn = 776, dropStandIn = 777, setUpList = 68, partyCount = 375, memberWithMove = 154, bufferMemberName = 214, cutIn = 197, startBreak = 670, surf = 192, waterfall = 193, rockClimb = 191, flash = 195, defog = 196, strengthFlag = 463, flashFlag = 464, defogFlag = 465, readFlag961 = 352, setFlag961 = 353, giveWatch = 305, hasWatch = 306, addWatchApp = 307, hasWatchApp = 308, addListOption = 70, showList = 71, regionalSeenCount = 286, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, setTemplateFacing = 393, randomBelow = 439, showMessageBy = 45, anyVirus = 281, clearFlag961 = 354, moveWarp = 394, playOnPlayer7 = 87, fadeMusic = 84, unfadeMusic = 85, resetSpecialSlot = 754, recordUsed = 302, checkHeaps = 787, restartMusic = 82, menuFromRight = 826, menuFromBottom = 827, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, setFlagNamed = 34, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, giveBadge = 348, addScore = 608, moveSign = 395, bufferAccessory = 609, bike = 200, weekday = 564, hour = 616, bufferLook = 217, bufferLooks = 340, lookClass = 341, setLook = 342, lookId = 668, bufferClass = 836, clearBuffer = 838, hatchedCount = 410, keepPerson = 108, loadTrade = 550, tradeWanted = 552, makeTrade = 553, endTrade = 554, openPartyPick = 677, partyPick = 403,
 						zoneNumber = 513, healMachine = 571, playCry = 76, holdPeople = 96, releasePeople = 97, facePlayer = 104,
 						bufferPlayerName = 205, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, getGender = 333, getStartedIndex = 228,
 						callScript = 20, endCalled = 21, getMovement = 685,
@@ -994,6 +995,61 @@ void flow() {
 		script::ScriptState noClock;
 		PT_CHECK(script::start(noClock, one(ckf), {0, 0, 0}) && !script::step(noClock, commands, one(ckf), {}));
 	}
+	// 550-554, 677 and 403: a trade loaded by number, the wanted species, a party pick, the trade asked for and held
+	// until it is made and its demo over, and the record let go.
+	{
+		const std::array<std::uint16_t, script::kTradeCount> wants{66, 418, 308, 456};
+		script::Input in;
+		in.tradeWanted = wants;
+		Builder tr(1);
+		tr.entry(0);
+		tr.op(loadTrade).u8(2);
+		tr.op(tradeWanted).u16(0x8005);
+		tr.op(openPartyPick);
+		tr.op(partyPick).u16(0x800C);
+		tr.op(makeTrade).u16(0x800C);
+		tr.op(endTrade);
+		tr.op(tradeWanted).u16(0x8005);
+		tr.op(cmd::end);
+		const Blob trf = tr.done();
+		script::ScriptState e;
+		PT_CHECK(script::start(e, one(trf), {0, 0, 0}) && script::step(e, commands, one(trf), in));
+		PT_CHECK(e.trade == 2 && script::variable(e, 0x8005) == 308 && e.partyScreen);
+		PT_CHECK(script::load(script::save(e)) == e);
+		PT_CHECK(!script::choosePartyMember(e, 6) && script::choosePartyMember(e, 3));
+		PT_CHECK(!script::choosePartyMember(e, 3));  // closed
+		PT_CHECK(script::step(e, commands, one(trf), in));
+		PT_CHECK(script::variable(e, 0x800C) == 3 && e.tradeDemo && e.tradeDemo->trade == 2 && e.tradeDemo->slot == 3);
+		PT_CHECK(!e.contexts.empty());
+		script::tradeFrame(e);  // not made yet: nothing counts
+		PT_CHECK(e.tradeDemo && e.tradeDemo->frames == 0);
+		PT_CHECK(!script::tradeMade(e, 74, 308, std::vector<std::uint16_t>(12), {}));
+		PT_CHECK(script::tradeMade(e, 74, 308, {0x12C, 0x13D}, {0x131}) && !script::tradeMade(e, 74, 308, {}, {}));
+		PT_CHECK(script::load(script::save(e)) == e);
+		// 553 ran on step 0 and the trade was made then; 554 runs on step kTradeFrames.
+		for (std::uint16_t frame = 1; frame < script::kTradeFrames; ++frame) {
+			PT_CHECK(script::step(e, commands, one(trf), in) && e.tradeDemo);
+			script::tradeFrame(e);
+		}
+		PT_CHECK(!e.tradeDemo && e.trade);
+		// After 554, 552 has no record to read: the game reads a freed block.
+		PT_CHECK(!script::step(e, commands, one(trf), in));
+		// Left with no member, 403 gives 0xFF, which 553 refuses as a slot; a trade past the records given is refused, as
+		// 553 with none loaded.
+		script::ScriptState cancel;
+		PT_CHECK(script::start(cancel, one(trf), {0, 0, 0}) && script::step(cancel, commands, one(trf), in));
+		PT_CHECK(script::choosePartyMember(cancel, std::nullopt) && !script::step(cancel, commands, one(trf), in));
+		PT_CHECK(script::variable(cancel, 0x800C) == script::kNoPartyPick);
+		script::ScriptState none;
+		PT_CHECK(script::start(none, one(trf), {0, 0, 0}) && !script::step(none, commands, one(trf), {}));
+		Builder bare(1);
+		bare.entry(0);
+		bare.op(makeTrade).u16(0);
+		bare.op(cmd::end);
+		const Blob baref = bare.done();
+		script::ScriptState noTrade;
+		PT_CHECK(script::start(noTrade, one(baref), {0, 0, 0}) && !script::step(noTrade, commands, one(baref), in));
+	}
 	// 108 asks the field to keep a person (a value) across a walk into another zone, or let them go.
 	{
 		Builder kp(1);
@@ -1388,6 +1444,14 @@ void playersRom() {
 		}
 	}
 	fs::Tree tree(*image);
+	// The species each trade's trainer wants (trade.md, The records), for 550 and 552.
+	std::vector<std::uint16_t> wanted;
+	if (auto records = formats::trade::readRecords(tree); records) {
+		for (const formats::trade::Record &record : *records) {
+			wanted.push_back(record.wanted);
+		}
+	}
+	PT_CHECK((wanted == std::vector<std::uint16_t>{66, 418, 308, 456}));
 	auto archive = tree.archive("fielddata/script/scr_seq.narc");
 	PT_CHECK(archive.has_value());
 	if (!archive)
@@ -1496,7 +1560,8 @@ void playersRom() {
 			// seen nothing (286 gives 0), the player stood on tile (0, 0) of zone 0, had no badge, and had an empty bag with room for anything, every item going in pocket 0;
 			// the clock showed Monday 1 January 2024, the zone's place was 0, the player faced down and
 			// everyone had ground, and none of 702's saved counts held, and the field generator was at 0, and the hour was 12;
-			// a save existed, and each save asked for ended at once, not written; a door stood wherever 360 looked.
+			// a save existed, and each save asked for ended at once, not written; a door stood wherever 360 looked; the
+			// trades' records were the ROM's.
 			const script::Input every{true, true, true, [](std::uint16_t) { return std::optional<std::uint16_t>{}; },
 									  kindOf, 0, 0, lineOf, script::pad::a,
 									  std::array<std::uint16_t, 2>{0, 0}, 0, 0, 0, soundOf, cryOf, noItem, room, nobody, firstPocket,
@@ -1504,7 +1569,7 @@ void playersRom() {
 									  [](std::uint16_t, std::uint16_t) { return std::optional<std::uint16_t>{66}; },
 									  std::vector<std::uint16_t>{}, 0,
 									  std::vector<std::array<std::uint16_t, 4>>{}, points,
-									  romLooks.looks[0], script::offeredLooks(romLooks, 0, 0)};
+									  romLooks.looks[0], script::offeredLooks(romLooks, 0, 0), wanted};
 			for (int frame = 0; frame < 64 && r && !s.contexts.empty(); ++frame) {
 				r = script::step(s, commands, files, every);
 				// No field here: every movement 94 gives ends at once.
@@ -1547,6 +1612,14 @@ void playersRom() {
 				// No starter screen here: the first starter is picked at once.
 				if (s.starterScreen) {
 					PT_CHECK(script::chooseStarter(s, 0).has_value());
+				}
+				// No party screen here: it is left with no member picked. A trade asked for is made and over at once.
+				if (s.partyScreen) {
+					PT_CHECK(script::choosePartyMember(s, std::nullopt).has_value());
+				}
+				if (s.tradeDemo) {
+					PT_CHECK(script::tradeMade(s, 0, 0, {}, {}).has_value());
+					s.tradeDemo.reset();
 				}
 				// No battles here: each one asked for is won at once.
 				if (s.battle) {

@@ -60,8 +60,10 @@ enum class Until : std::uint8_t {
 	Field = 24,  // its frame count, the field map starting again after a screen (command 161)
 	Gift = 25,  // its frame count, then whoever keeps the party to take the Pokémon 150 gives (`answer`: the variable)
 	Mount = 26,  // the field to end the field move's motion and drop `mount` (command 191)
+	PartyPick = 27,  // the party screen 677 opened to close
+	Trade = 28,  // the trade 553 asked for to be made and its demo to be over
 };
-inline constexpr Until kLastUntil = Until::Mount;
+inline constexpr Until kLastUntil = Until::Trade;
 // Frames 150 holds its script (game-scripts.md, Command 150).
 inline constexpr std::uint16_t kGiftFrames = 3;
 // Frames 161 holds its script while the field map starts again; Route 201's (game-scripts.md, Command 161; O85).
@@ -184,6 +186,27 @@ struct MovementSet {
 	std::uint16_t id = 0;
 	std::uint16_t code = 0;
 	bool operator==(const MovementSet &) const = default;
+};
+
+// The in-game trades (game-scripts.md, Commands 550-554; trade.md): how many records there are, what 403 gives when the
+// party screen is left with no member, and the frames from 553 to the next command: 30 to the demo, its 2825, and 74
+// back to the field.
+inline constexpr std::uint8_t kTradeCount = 4;
+inline constexpr std::uint8_t kPartySize = 6;
+inline constexpr std::uint8_t kNoPartyPick = 0xFF;
+inline constexpr std::uint16_t kTradeFrames = 30 + 2825 + 74;
+inline constexpr std::size_t kTradeNameLength = 11;  // the longest name the demo is given, nickname or trainer's
+
+// The trade 553 asked for: the record and the party slot, then, once whoever keeps the party has made it, the two
+// species and the names (character codes) the demo shows, and the frames since 553.
+struct TradeDemo {
+	std::uint8_t trade = 0;
+	std::uint8_t slot = 0;
+	bool made = false;
+	std::uint16_t given = 0, received = 0;
+	std::vector<std::uint16_t> nickname, trainerName;
+	std::uint16_t frames = 0;
+	bool operator==(const TradeDemo &) const = default;
 };
 
 // A Pokémon command 150 gives (game-scripts.md, Command 150), for whoever keeps the party to build and add.
@@ -656,6 +679,13 @@ struct ScriptState {
 	// From 180 until whoever runs the starter screen calls chooseStarter, which sets the pick that 181 takes.
 	bool starterScreen = false;
 	std::optional<std::uint16_t> starterPick;
+	// The trade 550 loaded, until 554.
+	std::optional<std::uint8_t> trade;
+	// From 677 until whoever runs the party screen calls choosePartyMember, which sets the pick that 403 reads.
+	bool partyScreen = false;
+	std::optional<std::uint8_t> partyPick;
+	// From 553 until kTradeFrames after it (tradeMade, then tradeFrame).
+	std::optional<TradeDemo> tradeDemo;
 
 	bool operator==(const ScriptState &) const = default;
 };
@@ -665,6 +695,18 @@ Result<void> giftTaken(ScriptState &s, bool added);
 
 // Closes the starter screen 180 opened with the starter at `cursor` (0-2) picked.
 Result<void> chooseStarter(ScriptState &s, std::uint8_t cursor);
+
+// Closes the party screen 677 opened with member `slot` picked, or none (403 then gives kNoPartyPick).
+Result<void> choosePartyMember(ScriptState &s, std::optional<std::uint8_t> slot);
+
+// Answers 553: the trade is made, the party member given was `given` and `received` took its place; the names are the
+// received Pokémon's nickname and its trainer's, character codes without their end.
+Result<void> tradeMade(ScriptState &s, std::uint16_t given, std::uint16_t received, std::vector<std::uint16_t> nickname,
+					   std::vector<std::uint16_t> trainerName);
+
+// Counts a frame after 553 once its trade is made; the request ends on the frame before the script goes on, so that the
+// next command runs kTradeFrames after 553.
+void tradeFrame(ScriptState &s);
 
 // A variable by id (`kFirstSaved` and `kFirstTemporary` on); any other id is an error.
 Result<std::uint16_t> variable(const ScriptState &s, std::uint16_t id);

@@ -21,6 +21,7 @@
 #include "sim/mart.h"
 #include "sim/new_game.h"
 #include "sim/options.h"
+#include "sim/trade.h"
 
 namespace pt::apps {
 
@@ -189,6 +190,14 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(Error{looks.error().message});
 	}
 	game->looks_ = *looks;
+	auto trades = formats::trade::readRecords(tree);
+	if (!trades) {
+		return std::unexpected(Error{"the in-game trades: " + trades.error().message});
+	}
+	game->trades_ = std::move(*trades);
+	for (const formats::trade::Record &record : game->trades_) {
+		game->tradeWanted_.push_back(record.wanted);
+	}
 	for (std::uint8_t badges = 0; badges <= 8; ++badges) {
 		game->badgeMarts_.push_back(script::shopItems(code, arm9.ramAddress, script::Shop{true, 0},
 													  static_cast<std::uint8_t>((1u << badges) - 1)));
@@ -798,6 +807,7 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	};
 	told.cryOf = cryOf_;
 	told.scorePoints = scorePoints_;
+	told.tradeWanted = tradeWanted_;
 	if (scripts.gender < script::kLookGenders) {
 		told.looks = looks_.looks[scripts.gender];
 		told.offeredLooks = script::offeredLooks(looks_, wild_.trainerId, scripts.gender);
@@ -868,6 +878,14 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 			return std::unexpected(Error{taken.error().message});
 		}
 	}
+	// The trade 553 asks for is made now, before any frame of its demo, which then counts its frames (trade.md).
+	if (scripts.tradeDemo && !scripts.tradeDemo->made) {
+		if (auto traded = trade(wild, scripts); !traded) {
+			return std::unexpected(traded.error());
+		}
+	} else {
+		script::tradeFrame(scripts);
+	}
 	auto next = wild.battle || wild.doubles ? rom::Result<sim::FieldState>(state) : field_->step(state, input, scripts);
 	if (!next) {
 		return std::unexpected(next.error());
@@ -926,6 +944,53 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	box_ = *shown;
 	box_.frame = frameOf(scripts_.options);
 	heard_ = {std::move(sounds), std::move(cries)};
+	return {};
+}
+
+rom::Result<void> Game::trade(sim::wild::State &wild, script::ScriptState &scripts) const {
+	const script::TradeDemo &asked = *scripts.tradeDemo;
+	const std::string which = "trade " + std::to_string(asked.trade);
+	if (asked.trade >= trades_.size() || asked.slot >= wild.party.size()) {
+		return std::unexpected(Error{which + ": no record or no party member " + std::to_string(asked.slot)});
+	}
+	// The nickname is entry n of the trades' bank and the trainer's name entry n + 4 (trade.md, The records).
+	auto bytes = banks_(formats::trade::kNameBank);
+	auto bank = bytes ? formats::readBank(*bytes, glyphs_) : std::unexpected(Error{bytes.error().message});
+	const std::size_t trainerEntry = asked.trade + formats::trade::kTrainerNameOffset;
+	if (!bank || trainerEntry >= bank->size()) {
+		return std::unexpected(Error{which + "'s names: " + (bank ? "past the bank" : bank.error().message)});
+	}
+	const auto letters = [](const formats::Message &m) {
+		std::vector<std::uint16_t> codes;
+		for (const formats::Token &t : m.tokens) {
+			if (t.kind == formats::Token::Kind::Character) {
+				codes.push_back(t.code);
+			}
+		}
+		return codes;
+	};
+	std::vector<std::uint16_t> nickname = letters((*bank)[asked.trade]), trainerName = letters((*bank)[trainerEntry]);
+	const formats::trade::Record &record = trades_[asked.trade];
+	const std::uint16_t given = wild.party[asked.slot].species;
+	// What the save keeps of the received Pokémon beyond its battler is not kept yet (O104).
+	auto traded = sim::trade::swap(wild, asked.slot, record, nickname, trainerName, wildWorld_->battle);
+	if (!traded) {
+		return std::unexpected(Error{which + ": " + traded.error().message});
+	}
+	if (auto made = script::tradeMade(scripts, given, record.species, std::move(nickname), std::move(trainerName));
+		!made) {
+		return std::unexpected(Error{which + ": " + made.error().message});
+	}
+	return {};
+}
+
+rom::Result<void> Game::choosePartyMember(std::optional<std::uint8_t> slot) {
+	if (slot && *slot >= wild_.party.size()) {
+		return std::unexpected(Error{"the party pick: no member " + std::to_string(*slot)});
+	}
+	if (auto chosen = script::choosePartyMember(scripts_, slot); !chosen) {
+		return std::unexpected(Error{"the party pick: " + chosen.error().message});
+	}
 	return {};
 }
 

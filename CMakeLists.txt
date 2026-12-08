@@ -107,7 +107,7 @@ add_library(pt_script STATIC src/script/state.cpp src/script/runner.cpp src/scri
 	src/script/commands_battle.cpp src/script/shop.cpp src/script/score.cpp src/script/looks.cpp)
 target_link_libraries(pt_script PUBLIC pt_events pt_sound pt_battledata)
 add_executable(script_test tests/script_test.cpp)
-target_link_libraries(script_test PRIVATE pt_script pt_fs)
+target_link_libraries(script_test PRIVATE pt_script pt_fs pt_trade)
 add_test(NAME script COMMAND script_test)
 
 # Moves, items, the type table, trainers and their parties, and battle scripts (docs/re/moves.md, items.md,
@@ -292,7 +292,7 @@ target_link_libraries(bag_test PRIVATE pt_wild)
 add_test(NAME bag COMMAND bag_test)
 # The first playable build: the field, the zone around the player and the player (docs/design/play.md).
 add_library(pt_play_core STATIC src/apps/play.cpp src/apps/play_save.cpp)
-target_link_libraries(pt_play_core PUBLIC pt_sim pt_wild pt_mart pt_assets pt_render pt_save pt_text pt_player_options pt_new_game)
+target_link_libraries(pt_play_core PUBLIC pt_sim pt_wild pt_mart pt_assets pt_render pt_save pt_text pt_player_options pt_new_game pt_trade)
 add_executable(pt_play src/apps/pt_play.cpp)
 target_link_libraries(pt_play PRIVATE pt_new_game pt_cut_in pt_intro_screen pt_naming_screen pt_title_screen pt_starter_screen pt_battle_screen pt_field_menu pt_shop_screen pt_game_audio pt_play_core pt_input pt_user pt_platform)
 add_executable(play_test tests/play_test.cpp)

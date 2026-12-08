@@ -1375,6 +1375,45 @@ void starterPick(const rom::Image &image, apps::PlayOptions options) {
 	PT_CHECK(g.chooseStarter(1).has_value() && !g.scripts().starterScreen && g.scripts().starterPick == 390);
 }
 
+// 553's trade, from play: the swap on the step that sees it, the demo's frames until kTradeFrames or its exit; 677's
+// party screen closed with a member or none (game-scripts.md, Commands 550-554).
+void tradeFromPlay(const rom::Image &image, apps::PlayOptions options) {
+	sim::battle::Battler lead;
+	lead.species = 66;
+	lead.level = 12;
+	lead.hp = lead.maxHp = 34;
+	lead.moves = {2, 0, 0, 0};
+	options.party = {lead};
+	options.scripts.partyScreen = true;
+	script::TradeDemo asked;
+	asked.trade = 0;
+	asked.slot = 0;
+	options.scripts.tradeDemo = asked;
+	auto made = apps::Game::create(image, options);
+	PT_CHECK(made.has_value());
+	if (!made) {
+		return;
+	}
+	apps::Game &g = **made;
+	PT_CHECK(!g.choosePartyMember(1) && g.scripts().partyScreen);
+	PT_CHECK(g.choosePartyMember(0).has_value() && g.scripts().partyPick == 0 && !g.choosePartyMember(0));
+	PT_CHECK(g.step({}).has_value());
+	const auto &demo = g.scripts().tradeDemo;
+	PT_CHECK(demo && demo->made && demo->given == 66 && demo->received == 63 && demo->frames == 0);
+	PT_CHECK(demo && !demo->nickname.empty() && !demo->trainerName.empty());
+	PT_CHECK(g.wild().party.size() == 1 && g.wild().party[0].species == 63 && g.wild().party[0].level == 12);
+	int steps = 1;
+	for (; g.scripts().tradeDemo && steps < script::kTradeFrames + 10; ++steps) {
+		PT_CHECK(g.step({}).has_value());
+	}
+	PT_CHECK(steps == script::kTradeFrames);  // 553's step and the 2928 after it: the script goes on at the next
+	// A slot past the party is refused.
+	options.scripts.partyScreen = false;
+	options.scripts.tradeDemo->slot = 2;
+	auto past = apps::Game::create(image, options);
+	PT_CHECK(past && !(*past)->step({}));
+}
+
 // The opening's first battle, end to end: Route 201's briefcase (zone 342's person 12, script 13), the starter screen,
 // the starter given by 150, the rival's battle by 293, and what its script does after a win or a loss
 // (game-scripts.md, Command 293; battle.md, Losing).
@@ -1711,6 +1750,7 @@ void playersRom() {
 	mart(*image, options);
 	saveScript(*image, options);
 	starterPick(*image, options);
+	tradeFromPlay(*image, options);
 	opening(*image, options);
 	saveThrough(*image, options);
 }

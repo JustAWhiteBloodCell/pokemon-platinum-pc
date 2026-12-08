@@ -118,6 +118,8 @@ Result<Next> afterBoard(ScriptState &state, Context &, const Input &) {
 }
 Result<Next> afterShop(ScriptState &state, Context &, const Input &) { return holdIf(state.shop.has_value()); }
 Result<Next> afterStarter(ScriptState &state, Context &, const Input &) { return holdIf(state.starterScreen); }
+Result<Next> afterPartyPick(ScriptState &state, Context &, const Input &) { return holdIf(state.partyScreen); }
+Result<Next> afterTrade(ScriptState &state, Context &, const Input &) { return holdIf(state.tradeDemo.has_value()); }
 Result<Next> afterWarp(ScriptState &state, Context &, const Input &) { return holdIf(state.warpTo.has_value()); }
 Result<Next> afterMount(ScriptState &state, Context &, const Input &) { return holdIf(state.mount.has_value()); }
 Result<Next> afterFade(ScriptState &state, Context &, const Input &) {
@@ -275,6 +277,8 @@ constexpr std::array<Wait, static_cast<std::size_t>(kLastUntil) + 1> kWaits = []
 	at(Until::Starter, afterStarter);
 	at(Until::Gift, afterGift);
 	at(Until::Mount, afterMount);
+	at(Until::PartyPick, afterPartyPick);
+	at(Until::Trade, afterTrade);
 	return w;
 }();
 

@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 74;
+constexpr std::uint32_t kVersion = 75;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -126,6 +126,44 @@ Result<void> chooseStarter(ScriptState &s, std::uint8_t cursor) {
 	s.starterPick = kStarters[cursor];
 	s.starterScreen = false;
 	return {};
+}
+
+Result<void> choosePartyMember(ScriptState &s, std::optional<std::uint8_t> slot) {
+	if (!s.partyScreen) {
+		return fail("no party screen is open");
+	}
+	if (slot && *slot >= kPartySize) {
+		return fail(std::format("the party has no slot {}", *slot));
+	}
+	s.partyPick = slot.value_or(kNoPartyPick);
+	s.partyScreen = false;
+	return {};
+}
+
+Result<void> tradeMade(ScriptState &s, std::uint16_t given, std::uint16_t received, std::vector<std::uint16_t> nickname,
+					   std::vector<std::uint16_t> trainerName) {
+	if (!s.tradeDemo || s.tradeDemo->made) {
+		return fail("no trade is asked for");
+	}
+	if (nickname.size() > kTradeNameLength || trainerName.size() > kTradeNameLength) {
+		return fail("a trade's name is too long for the demo");
+	}
+	TradeDemo &d = *s.tradeDemo;
+	d.made = true;
+	d.given = given;
+	d.received = received;
+	d.nickname = std::move(nickname);
+	d.trainerName = std::move(trainerName);
+	return {};
+}
+
+void tradeFrame(ScriptState &s) {
+	if (!s.tradeDemo || !s.tradeDemo->made) {
+		return;
+	}
+	if (++s.tradeDemo->frames >= kTradeFrames - 1) {
+		s.tradeDemo.reset();
+	}
 }
 
 Result<void> setVariable(ScriptState &s, std::uint16_t id, std::uint16_t value) {
@@ -448,6 +486,25 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	for (const std::uint8_t backdrop : s.backdrops) {
 		put(out, backdrop, 1);
 	}
+	put(out, s.trade ? 1 : 0, 1);
+	put(out, s.trade.value_or(0), 1);
+	put(out, s.partyScreen ? 1 : 0, 1);
+	put(out, s.partyPick ? 1 : 0, 1);
+	put(out, s.partyPick.value_or(0), 1);
+	put(out, s.tradeDemo ? 1 : 0, 1);
+	const TradeDemo demo = s.tradeDemo.value_or(TradeDemo{});
+	put(out, demo.trade, 1);
+	put(out, demo.slot, 1);
+	put(out, demo.made ? 1 : 0, 1);
+	put(out, demo.given, 2);
+	put(out, demo.received, 2);
+	for (const auto *name : {&demo.nickname, &demo.trainerName}) {
+		put(out, name->size(), 1);
+		for (const std::uint16_t c : *name) {
+			put(out, c, 2);
+		}
+	}
+	put(out, demo.frames, 2);
 	put(out, checksum(out), kChecksumBytes);
 	return out;
 }
@@ -1083,6 +1140,44 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	if (std::ranges::any_of(s.accessories, [](std::uint8_t c) { return c > kAccessoryMax; }) ||
 		std::ranges::any_of(s.backdrops, [](std::uint8_t d) { return d > kBackdropNotOwned; })) {
 		return fail("the script state has a bad Fashion Case");
+	}
+	const auto hasTrade = r.get(1);
+	const auto trade = r.get(1);
+	const auto partyScreen = r.get(1);
+	const auto hasPick = r.get(1);
+	const auto partyPick = r.get(1);
+	const auto hasDemo = r.get(1);
+	TradeDemo demo;
+	demo.trade = static_cast<std::uint8_t>(r.get(1));
+	demo.slot = static_cast<std::uint8_t>(r.get(1));
+	const auto made = r.get(1);
+	demo.given = static_cast<std::uint16_t>(r.get(2));
+	demo.received = static_cast<std::uint16_t>(r.get(2));
+	for (auto *name : {&demo.nickname, &demo.trainerName}) {
+		const auto length = r.get(1);
+		if (length > kTradeNameLength) {
+			return fail("the script state has a trade name too long");
+		}
+		for (std::uint64_t i = 0; i < length && !r.past; ++i) {
+			name->push_back(static_cast<std::uint16_t>(r.get(2)));
+		}
+	}
+	demo.frames = static_cast<std::uint16_t>(r.get(2));
+	if (hasTrade > 1 || trade >= kTradeCount || partyScreen > 1 || hasPick > 1 ||
+		(partyPick >= kPartySize && partyPick != kNoPartyPick) || hasDemo > 1 || made > 1 || demo.trade >= kTradeCount ||
+		demo.slot >= kPartySize || demo.frames >= kTradeFrames) {
+		return fail("the script state has a bad trade");
+	}
+	if (hasTrade == 1) {
+		s.trade = static_cast<std::uint8_t>(trade);
+	}
+	s.partyScreen = partyScreen == 1;
+	if (hasPick == 1) {
+		s.partyPick = static_cast<std::uint8_t>(partyPick);
+	}
+	demo.made = made == 1;
+	if (hasDemo == 1) {
+		s.tradeDemo = std::move(demo);
 	}
 	if (s.soundCycles >= formats::sound::updateCycles) {
 		return fail("the script state's sound clock is past an update");

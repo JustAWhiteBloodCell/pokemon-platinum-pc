@@ -22,6 +22,7 @@
 #include "formats/save.h"
 #include "formats/g2d.h"
 #include "formats/text.h"
+#include "formats/trade.h"
 #include "fs/tree.h"
 #include "render/renderer.h"
 #include "rom/rom.h"
@@ -237,6 +238,9 @@ public:
 	// The starter screen 180 opened closes with the ball at `cursor` (0-2) picked (script::chooseStarter); its script
 	// goes on at the next step. Refused with no screen open or a cursor past 2.
 	[[nodiscard]] rom::Result<void> chooseStarter(std::uint8_t cursor);
+	// The party screen 677 opened closes with member `slot` picked, or none (script::choosePartyMember); its script
+	// goes on at the next step. Refused with no screen open or a slot past the party.
+	[[nodiscard]] rom::Result<void> choosePartyMember(std::optional<std::uint8_t> slot);
 	// Starts common script `number` (the field menu's Save runs one), from the next step, with `reply` for its 399 to
 	// write (game-scripts.md, The SAVE script). Refused while a script runs or a battle is on.
 	[[nodiscard]] rom::Result<void> startScript(std::uint16_t number, std::optional<std::uint16_t> reply = {});
@@ -326,7 +330,11 @@ private:
 	std::vector<std::uint32_t> doorModels_;
 	script::SoundOf soundOf_, cryOf_;  // from the sound archive
 	script::LookTables looks_;  // 217 and 340-342's looks, from the ARM9 code
+	// Makes the trade 553 asked for in `wild`'s party (sim::trade::swap) and tells the script (script::tradeMade).
+	[[nodiscard]] rom::Result<void> trade(sim::wild::State &wild, script::ScriptState &scripts) const;
 	std::vector<std::uint16_t> scorePoints_;  // 608's points by event, from the ARM9 code
+	std::vector<formats::trade::Record> trades_;  // fld_trade.narc's records, by trade
+	std::vector<std::uint16_t> tradeWanted_;      // each trade's wanted species, for 550 and 552
 	std::vector<std::uint16_t> regionalDex_;  // each species' regional Pokédex number, from pl_pokezukan.narc
 	std::unique_ptr<const sim::wild::World> wildWorld_;
 	std::vector<std::uint16_t> prices_;  // by item, from wildWorld_

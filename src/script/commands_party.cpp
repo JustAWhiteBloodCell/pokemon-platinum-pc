@@ -74,6 +74,67 @@ Result<Flow> onGivePokemon(Machine &m) {
 	return Flow::Yield;
 }
 
+// 550-554, 677 and 403 (game-scripts.md, Commands 550-554): an in-game trade. 550 loads a record by its number (a
+// byte), 552 gives the species its trainer wants, 553 trades a party member (a value) for it, 554 lets the record go.
+Result<Flow> onLoadTrade(Machine &m) {
+	auto n = m.u8();
+	if (!n) {
+		return std::unexpected(n.error());
+	}
+	if (*n >= m.input().tradeWanted.size()) {
+		return fail(std::format("550 loads trade {}, and {} records are given here", *n, m.input().tradeWanted.size()));
+	}
+	m.state().trade = *n;
+	return Flow::Continue;
+}
+
+Result<std::uint16_t> tradeWantedAnswer(Machine &m) {
+	const std::optional<std::uint8_t> trade = m.state().trade;
+	if (!trade || *trade >= m.input().tradeWanted.size()) {
+		return fail("552 with no trade loaded: the game reads a freed block there");
+	}
+	return m.input().tradeWanted[*trade];
+}
+
+Result<Flow> onMakeTrade(Machine &m) {
+	auto slot = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	if (!slot) {
+		return std::unexpected(slot.error());
+	}
+	if (!m.state().trade) {
+		return fail("553 with no trade loaded: the game reads a freed block there");
+	}
+	if (*slot >= kPartySize) {
+		return fail(std::format("553 trades party slot {}", *slot));
+	}
+	TradeDemo asked;
+	asked.trade = *m.state().trade;
+	asked.slot = static_cast<std::uint8_t>(*slot);
+	m.state().tradeDemo = std::move(asked);
+	m.context().until = Until::Trade;
+	return Flow::Yield;
+}
+
+Result<Flow> onEndTrade(Machine &m) {
+	m.state().trade.reset();
+	return Flow::Continue;
+}
+
+// 677 opens the party screen to pick a member; 403 gives the pick, or kNoPartyPick.
+Result<Flow> onOpenPartyPick(Machine &m) {
+	m.state().partyScreen = true;
+	m.state().partyPick.reset();
+	m.context().until = Until::PartyPick;
+	return Flow::Yield;
+}
+
+Result<std::uint16_t> partyPickAnswer(Machine &m) {
+	if (!m.state().partyPick) {
+		return fail("403 with no party screen closed before it");
+	}
+	return *m.state().partyPick;
+}
+
 // 222 (game-scripts.md, Command 222): the variable gets kStarterVariable's value.
 Result<Flow> onReadStarter(Machine &m) {
 	auto out = m.u16();
@@ -417,6 +478,12 @@ void addPartyCommands(Commands &c) {
 	c.set(Command::PartyMemberSpecies, given(Command::PartyMemberSpecies, partyMemberSpeciesAnswer));
 	c.set(Command::MemberWithMove, onMemberWithMove);
 	c.set(Command::PartyCount, given(Command::PartyCount, partyCountAnswer));
+	c.set(Command::LoadTrade, onLoadTrade);
+	c.set(Command::TradeWanted, given(Command::TradeWanted, tradeWantedAnswer));
+	c.set(Command::MakeTrade, onMakeTrade);
+	c.set(Command::EndTrade, onEndTrade);
+	c.set(Command::OpenPartyPick, onOpenPartyPick);
+	c.set(Command::PartyPick, given(Command::PartyPick, partyPickAnswer));
 	c.set(Command::GiveWatch, onGiveWatch);
 	c.set(Command::HasWatch, given(Command::HasWatch, hasWatchAnswer));
 	c.set(Command::AddWatchApp, onAddWatchApp);

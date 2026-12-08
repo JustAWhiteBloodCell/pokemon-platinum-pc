@@ -137,6 +137,9 @@ struct Input {
 	// The four looks the player's trainer id offers, in their rows, asked by 340, 341 and 668; none where no code is
 	// given, and they then fail.
 	std::optional<std::array<Look, kLookRows>> offeredLooks = {};
+	// The species each in-game trade's trainer wants, by trade (kTradeCount), asked by 550 and 552; empty where no
+	// records are given, and they then fail.
+	std::span<const std::uint16_t> tradeWanted = {};
 };
 
 // What a command leaves its script to do next.
