@@ -41,8 +41,7 @@ sprites and palettes were found by dumping VRAM, OAM and palette RAM in the same
 text bitmap's tiles with each font's glyphs.
 
 Not run: a list longer than 54 rows (the knob's division), the game's repeat while Up or Down is held, and what the
-list does at its ends. The harness's screenshots do not show the 3D layer, so the Pokémon's
-picture in the box is not compared and the engine draws none (open item O99).
+list does at its ends.
 
 ## The entry page
 
@@ -79,8 +78,23 @@ come from opening one caught species of each of the 17 types in one run and matc
 with member 90. The category's x fits five species of widths 82 to 111. The title and category messages were found by
 matching the text bitmaps' tiles with each message drawn in font 2.
 
-Not run: an entry text 240 or more wide, another language's banks, Giratina's second form, the Pokémon's picture (3D, as
-on the list; the explainer's reading puts it at (48, 72)), the page's lower screen and its buttons, and Up and Down on the page.
+Not run: an entry text 240 or more wide, another language's banks, Giratina's second form, the page's lower screen and
+its buttons, and Up and Down on the page.
+
+## The Pokémon's picture
+
+The game draws it on the 3D layer (BG0), which the harness shows when it renders two frames or more (the layer comes a
+frame late). It is the species' front battle sprite (`assets::pokemonSprite`, the male's), its 80 x 80 sheet's top
+left at (16, 41) on the list page and (8, 33) on the entry page, the same for every species: no height or rise moves
+it. On the list it is the middle row's species, seen or caught. `dex_screen_view` draws it, and `dex_screen_test`
+checks where a sheet's pixel lands.
+
+Evidence, `confirmed` by `tools/harness/dexscreen_picture.py` with no box skipped: 0 pixels differ on the list page at
+cursors 0 (Turtwig caught), 3 (Chimchar seen only) and 9 (Starly caught), in the national order at cursor 5
+(Charizard), and on the entry pages of Chimchar, Starly and Bulbasaur (national).
+
+Not run: female sprites (the game may show the female's for a species seen only as female), forms, Spinda, and
+whether the picture turns or moves (only still frames 30 frames after opening were compared).
 
 ## Keys
 

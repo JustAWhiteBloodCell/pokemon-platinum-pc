@@ -3,7 +3,7 @@
 game's. From a save state, the Pokédex is given (block 0 + 0x1328 + 0x31A); X and A open it, Down is pressed DOWNS
 times, with ENTRY A opens that row's entry page, and the upper screen is taken 30 frames after. Every pixel of the engine's picture (dex_screen_view with the state's seen and caught
 species and --cursor DOWNS) must equal the game's at 5 bits a colour, but for the boxes SKIP=X0,Y0,X1,Y1 (repeatable).
-The Pokémon's picture, which the game draws in 3D, is one such box. DIFF.ppm, if given, shows the game's screen with
+Two frames are rendered, so the game's 3D layer (the Pokémon's picture) shows. DIFF.ppm, if given, shows the game's screen with
 differing pixels in magenta; GAME=PATH.ppm, the game's screen as it is. SEEN=A,B,... and CAUGHT=A,B,... mark more species before;
 NATIONAL sets the national flag (+0x31B). With --lists, prints the
 caught and seen species for dex_screen_view and stops.
@@ -62,7 +62,7 @@ def main() -> int:
         nds.press("down", frames=4, release=40)
     if entry:
         nds.press("a", frames=4, release=200)
-    nds.run(30, render=1)
+    nds.run(30, render=2)  # two frames: the 3D layer (the Pokémon's picture) shows a frame late
     top = bytearray(nds.screens()[:256 * 192 * 3])
     if game:
         Path(game).write_bytes(b"P6\n256 192\n255\n" + bytes(top))

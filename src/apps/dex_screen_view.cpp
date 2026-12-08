@@ -10,10 +10,12 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <optional>
 #include <string>
 #include <string_view>
 
 #include "apps/dex_screen.h"
+#include "assets/battle_art.h"
 #include "formats/species.h"
 #include "rom/rom.h"
 
@@ -87,6 +89,14 @@ int main(int argc, char **argv) {
 	if (!art) {
 		return fail(art.error().message);
 	}
+	// The Pokémon's picture: its front battle sprite, if the ROM gives one.
+	const auto sheet = [&](std::uint16_t species) -> std::optional<formats::Image> {
+		if (species == 0) {
+			return std::nullopt;
+		}
+		auto sprite = assets::pokemonSprite(tree, assets::SpriteChoice{species});
+		return sprite ? std::optional(sprite->picture) : std::nullopt;
+	};
 	if (entry != 0) {
 		auto page = apps::readDexEntryArt(tree);
 		auto personal = tree.archive("poketool/personal/pl_personal.narc");
@@ -105,7 +115,8 @@ int main(int argc, char **argv) {
 		if (!shown) {
 			return fail(shown.error().message);
 		}
-		return write(apps::dexEntryPicture(*art, *page, *shown), picture);
+		const auto shownSheet = sheet(entry);
+		return write(apps::dexEntryPicture(*art, *page, *shown, shownSheet ? &*shownSheet : nullptr), picture);
 	}
 	auto screen = apps::openDexScreen(*art, seen, caught, national);
 	if (!screen) {
@@ -114,5 +125,9 @@ int main(int argc, char **argv) {
 	if (!screen->listing.rows.empty()) {
 		screen->cursor = std::min<std::uint16_t>(cursor, static_cast<std::uint16_t>(screen->listing.rows.size() - 1));
 	}
-	return write(apps::dexListPicture(*art, *screen), picture);
+	const auto &rows = screen->listing.rows;
+	const auto middle = screen->cursor < rows.size() && rows[screen->cursor]
+							? sheet(screen->listing.entries[*rows[screen->cursor]].species)
+							: std::nullopt;
+	return write(apps::dexListPicture(*art, *screen, middle ? &*middle : nullptr), picture);
 }

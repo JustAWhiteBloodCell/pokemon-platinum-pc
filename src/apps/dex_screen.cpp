@@ -231,7 +231,26 @@ void stepDexScreen(DexScreen &screen, const input::Actions &pressed) {
 	}
 }
 
-render::Picture dexListPicture(const DexArt &art, const DexScreen &screen) {
+namespace {
+
+// The 3D layer's sheet: its opaque pixels over the picture.
+void putSheet(render::Picture &out, const formats::Image &sheet, std::int32_t x0, std::int32_t y0) {
+	for (std::uint32_t y = 0; y < sheet.height; ++y) {
+		for (std::uint32_t x = 0; x < sheet.width; ++x) {
+			const std::size_t from = (std::size_t{y} * sheet.width + x) * 4;
+			const std::int64_t tx = std::int64_t{x0} + x, ty = std::int64_t{y0} + y;
+			if (from + 3 >= sheet.rgba.size() || sheet.rgba[from + 3] == 0 || tx < 0 || ty < 0 || tx >= 256 || ty >= 192) {
+				continue;
+			}
+			const std::size_t to = (static_cast<std::size_t>(ty) * 256 + static_cast<std::size_t>(tx)) * 4;
+			std::copy_n(sheet.rgba.begin() + static_cast<std::ptrdiff_t>(from), 4, out.rgba.begin() + static_cast<std::ptrdiff_t>(to));
+		}
+	}
+}
+
+}  // namespace
+
+render::Picture dexListPicture(const DexArt &art, const DexScreen &screen, const formats::Image *picture) {
 	render::Picture out{{256, 192}, std::vector<std::uint8_t>(256 * 192 * 4)};
 	const auto background = rgbaOf15(art.colors[0]);
 	for (std::size_t i = 0; i < out.rgba.size(); i += 4) {
@@ -239,6 +258,9 @@ render::Picture dexListPicture(const DexArt &art, const DexScreen &screen) {
 	}
 	drawPart(out, art.back, art.tiles, art.colors, 0, 24, 0, 0);
 	drawPart(out, art.inset, art.tiles, art.colors, 0, art.inset.height / 8, 1, 4);
+	if (picture != nullptr) {
+		putSheet(out, *picture, kDexPictureX, kDexPictureY);
+	}
 
 	// The rows, the farthest from the centre first, so that nearer ones lie over them.
 	const auto &rows = screen.listing.rows;
@@ -389,7 +411,8 @@ Result<DexEntry> readDexEntry(const fs::Tree &tree, const DexArt &art, std::uint
 					(*weight)[measured], std::move(*footprint)};
 }
 
-render::Picture dexEntryPicture(const DexArt &art, const DexEntryArt &page, const DexEntry &entry) {
+render::Picture dexEntryPicture(const DexArt &art, const DexEntryArt &page, const DexEntry &entry,
+								const formats::Image *picture) {
 	std::vector<std::uint16_t> colors = page.colors;
 	if (entry.national) {
 		std::ranges::copy(page.nationalRow, colors.begin());
@@ -404,6 +427,9 @@ render::Picture dexEntryPicture(const DexArt &art, const DexEntryArt &page, cons
 	drawPart(out, page.ring, page.tiles, colors, 0, page.ring.height / 8, 12, 8);
 	drawPart(out, page.box, page.tiles, colors, 0, page.box.height / 8, 0, 16);
 	drawPart(out, page.bars, page.tiles, colors, 0, 24, 0, 0);
+	if (picture != nullptr) {
+		putSheet(out, *picture, kDexPictureX + kDexEntryShift, kDexPictureY + kDexEntryShift);
+	}
 
 	// Layer 1's words: the height and weight, and the entry, its lines from one x that centres the widest.
 	const std::uint16_t ink = color(colors, 2), shadow = color(colors, 1);

@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "formats/g2d.h"
+#include "formats/model_texture.h"
 #include "formats/text.h"
 #include "fs/tree.h"
 #include "input/controls.h"
@@ -62,10 +63,16 @@ struct DexScreen {
 // page, and Cancel closes the screen; on the entry page, Cancel goes back to the list.
 void stepDexScreen(DexScreen &screen, const input::Actions &pressed);
 
-// The list page, 256 x 192, opaque, without the Pokémon's picture: layer 3 (screen 38, and 39 at tile (1, 4)); the
+// Where the Pokémon's picture's 80 x 80 sheet stands, its top left, on the list page; the entry page's is
+// kDexEntryShift further on each axis (pokedex-screen.md, The Pokémon's picture).
+inline constexpr std::int32_t kDexPictureX = 16, kDexPictureY = 41, kDexEntryShift = -8;
+
+// The list page, 256 x 192, opaque, with the middle row's Pokémon's picture if given (its front battle sprite,
+// assets::pokemonSprite): layer 3 (screen 38, and 39 at tile (1, 4)); the
 // rows' sprites and the scroll knob; layer 2 (screen 40, or 42 in the national order: its rows 29-31 at the top, rows
 // 0-5 from row 18); the counts' words on layer 1.
-[[nodiscard]] render::Picture dexListPicture(const DexArt &art, const DexScreen &screen);
+[[nodiscard]] render::Picture dexListPicture(const DexArt &art, const DexScreen &screen,
+											 const formats::Image *picture = nullptr);
 
 // The entry page's own art (pokedex-screen.md, The entry page): colours 6, tiles 33 with screens 50, 51, 52, 54 and
 // 57; the sprites' colours as the page loads them; the type icons' tiles 90 and cells 88; the
@@ -94,8 +101,9 @@ struct DexEntry {
 												 std::uint16_t number, bool caught, bool national,
 												 std::array<std::uint8_t, 2> types, const sim::dex::EntryText &banks);
 
-// The entry page, 256 x 192, opaque, without the Pokémon's picture; the entry's text, footprint and types only for
+// The entry page, 256 x 192, opaque, with the Pokémon's picture if given; the entry's text, footprint and types only for
 // a species caught.
-[[nodiscard]] render::Picture dexEntryPicture(const DexArt &art, const DexEntryArt &page, const DexEntry &entry);
+[[nodiscard]] render::Picture dexEntryPicture(const DexArt &art, const DexEntryArt &page, const DexEntry &entry,
+											  const formats::Image *picture = nullptr);
 
 }  // namespace pt::apps

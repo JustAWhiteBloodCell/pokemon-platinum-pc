@@ -118,6 +118,25 @@ void playersRom() {
 		opaque = opaque && shown.rgba[i] == 255;
 	}
 	PT_CHECK(opaque && apps::dexEntryPicture(*art, *page, *seenPage).rgba != shown.rgba);
+
+	// The Pokémon's picture: a sheet's opaque pixel lands at the sheet's place plus its own; clear ones show nothing.
+	formats::Image sheet{80, 80, std::vector<std::uint8_t>(80 * 80 * 4, 0)};
+	const std::size_t dot = (std::size_t{50} * 80 + 30) * 4;
+	sheet.rgba[dot] = 255, sheet.rgba[dot + 3] = 255;
+	const auto red = [](const render::Picture &p, std::int32_t x, std::int32_t y) {
+		const std::size_t i = (static_cast<std::size_t>(y) * 256 + static_cast<std::size_t>(x)) * 4;
+		return p.rgba[i] == 255 && p.rgba[i + 1] == 0 && p.rgba[i + 2] == 0;
+	};
+	s->cursor = 0;  // a species, so no mark in the box
+	const render::Picture list = apps::dexListPicture(*art, *s, &sheet), entryShown = apps::dexEntryPicture(*art, *page, *caughtPage, &sheet);
+	PT_CHECK(red(list, apps::kDexPictureX + 30, apps::kDexPictureY + 50));
+	PT_CHECK(red(entryShown, apps::kDexPictureX + apps::kDexEntryShift + 30, apps::kDexPictureY + apps::kDexEntryShift + 50));
+	std::size_t changed = 0;
+	const render::Picture bare = apps::dexListPicture(*art, *s);
+	for (std::size_t i = 0; i < bare.rgba.size(); ++i) {
+		changed += bare.rgba[i] != list.rgba[i];
+	}
+	PT_CHECK(changed <= 3);
 }
 
 }  // namespace
