@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 104;
+constexpr std::uint32_t kVersion = 105;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -582,6 +582,12 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.tramRide ? s.tramRide->from : 0, 1);
 	put(out, s.tramRide ? s.tramRide->to : 0, 1);
 	put(out, s.tramRide && s.tramRide->aboard ? 1 : 0, 1);
+	put(out, s.sail ? 1 : 0, 1);
+	put(out, s.sail ? s.sail->kind : 0, 1);
+	put(out, s.sail ? s.sail->facing : 0, 1);
+	put(out, s.sail ? s.sail->zone : 0, 2);
+	put(out, s.sail ? s.sail->x : 0, 2);
+	put(out, s.sail ? s.sail->z : 0, 2);
 	put(out, s.walkways ? 1 : 0, 1);
 	put(out, s.walkways ? s.walkways->room : 0, 1);
 	put(out, s.walkways ? s.walkways->rotation : 0, 1);
@@ -1381,6 +1387,15 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	}
 	if (riding == 1) {
 		s.tramRide = TramRide{static_cast<std::uint8_t>(rideFrom), static_cast<std::uint8_t>(rideTo), aboard == 1};
+	}
+	const auto sailing = r.get(1), sailKind = r.get(1), sailFacing = r.get(1);
+	const auto sailZone = r.get(2), sailX = r.get(2), sailZ = r.get(2);
+	if (sailing > 1 || sailKind >= kSailKinds || sailFacing >= kFacings) {
+		return fail("the script state has a bad trip");
+	}
+	if (sailing == 1) {
+		s.sail = Sail{static_cast<std::uint8_t>(sailKind), static_cast<std::uint8_t>(sailFacing),
+					  static_cast<std::uint16_t>(sailZone), static_cast<std::uint16_t>(sailX), static_cast<std::uint16_t>(sailZ)};
 	}
 	const auto walked = r.get(1), walkwayRoom = r.get(1), rotation = r.get(1);
 	const auto walkwaysTurning = r.get(1), turnKind = r.get(1), turnElapsed = r.get(2);

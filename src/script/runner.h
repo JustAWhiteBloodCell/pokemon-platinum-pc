@@ -196,6 +196,9 @@ struct Input {
 	// Bit X set when party slot X's data is marked bad: its checksum fails or bit 2 of its word at + 4 is set
 	// (game-scripts.md, Command 695), asked by 695; none where no party is given, and 695 then fails.
 	std::optional<std::uint8_t> partyBadSlots = {};
+	// Bit K set when the prop that 573 of kind K moves is near the player (game-scripts.md, Command 573: model 0x21A
+	// for kind 2, 0x22 for kind 3), asked by 573 of kind 2 or 3; none where no field gives it, and 573 then fails.
+	std::optional<std::uint8_t> sailProps = {};
 };
 
 // What a command leaves its script to do next.

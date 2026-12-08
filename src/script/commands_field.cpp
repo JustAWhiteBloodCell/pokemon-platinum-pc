@@ -465,9 +465,9 @@ Result<Flow> onTramAt(Machine &m) {
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
 
-// 527 (game-scripts.md, Command 527): a variable holding the stop asked for, then a mode as written: 3 the tram alone, 4 with
-// the player aboard. The stop changes at once by kNextStop, which leaves the stop the tram is at even when asked for
-// it; the script waits until the field has made the ride.
+// 527 (game-scripts.md, Command 527): a variable holding the stop asked for, then a mode as written: 3 the tram
+// alone, 4 with the player aboard. The stop changes at once by kNextStop, which leaves the stop the tram is at even
+// when asked for it; the script waits until the field has made the ride.
 Result<Flow> onRideTram(Machine &m) {
 	constexpr std::uint16_t kAlone = 3, kAboard = 4;
 	// The next stop by the stop the tram is at and the one asked for (0, 1, or any other).
@@ -488,6 +488,37 @@ Result<Flow> onRideTram(Machine &m) {
 	m.state().tramStop = to;
 	m.state().tramRide = TramRide{from, to, *mode == kAboard};
 	m.context().until = Until::TramRide;
+	return Flow::Yield;
+}
+
+// 573 (game-scripts.md, Command 573): a kind and a facing, each a byte, then a zone, x and z as written. The script
+// waits until the field has made the trip and left the player there. A kind that moves a prop (2 or 3) with that prop
+// not near the player makes the game call its error routine: nothing moves, and the script goes on in the next frame.
+Result<Flow> onSail(Machine &m) {
+	constexpr std::uint8_t kFirstPropKind = 2;
+	auto kind = m.u8();
+	auto facing = kind ? m.u8() : std::unexpected(kind.error());
+	auto zone = facing ? m.u16() : std::unexpected(facing.error());
+	auto x = zone ? m.u16() : std::unexpected(zone.error());
+	auto z = x ? m.u16() : std::unexpected(x.error());
+	if (!z) {
+		return std::unexpected(z.error());
+	}
+	if (*kind >= kSailKinds || *facing >= kFacings) {
+		return fail(std::format("573 with kind {} and facing {}: only kinds 0-3 and facings 0-3 are known", *kind, *facing));
+	}
+	if (*kind >= kFirstPropKind) {
+		if (!m.input().sailProps) {
+			return fail("573 needs to know whether its prop is near the player");
+		}
+		if ((*m.input().sailProps >> *kind & 1) == 0) {
+			m.context().until = Until::Frames;
+			m.context().wait = 0;
+			return Flow::Yield;
+		}
+	}
+	m.state().sail = Sail{*kind, *facing, *zone, *x, *z};
+	m.context().until = Until::Sail;
 	return Flow::Yield;
 }
 
@@ -717,6 +748,7 @@ void addFieldCommands(Commands &c) {
 	c.set(Command::SetUpTram, onSetUpTram);
 	c.set(Command::TramAt, onTramAt);
 	c.set(Command::RideTram, onRideTram);
+	c.set(Command::Sail, onSail);
 	c.set(Command::SetUpWalkways, onSetUpWalkways);
 	c.set(Command::TurnWalkways, onTurnWalkways);
 	c.set(Command::PickWarps, onPickWarps);

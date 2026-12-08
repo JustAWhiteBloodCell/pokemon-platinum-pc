@@ -34,7 +34,7 @@ constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 1
 						callScript = 20, endCalled = 21, getMovement = 685,
 						bufferRivalName = 206, getDoubleTrainer = 233, move = 94, waitMoves = 95,
 						trainerMusic = 234, canFightDouble = 238,
-						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808, waitKeyOrWay = 50, hasSpecies = 610, hasEventMember = 811, setUpOwnMenuToo = 69, makeExtraSave = 726, hasBadEgg = 695, closeField = 504, addToRecord = 821, bufferPaddedNumber = 757, rideTram = 527, addListedPerson = 785, removeListedPerson = 786,
+						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808, waitKeyOrWay = 50, hasSpecies = 610, hasEventMember = 811, setUpOwnMenuToo = 69, makeExtraSave = 726, hasBadEgg = 695, closeField = 504, addToRecord = 821, bufferPaddedNumber = 757, rideTram = 527, sail = 573, addListedPerson = 785, removeListedPerson = 786,
 						showBoard = 54, buildBoard = 55, boardRequest = 56, waitBoard = 57, boardPage = 58, leaveSign = 59, yesNo = 62,
 						settleTalker = 523,
 						openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232,
@@ -193,6 +193,7 @@ void saveAndLoad() {
 	s.giratinaForms = script::GiratinaForms::Other;
 	s.listedPeople = {{131, false}, {130, true}};
 	s.warpTo = script::WarpTo{411, 5, 6, 3};
+	s.sail = script::Sail{3, 3, 288, 100, 502};
 	s.menu = script::Menu{20, 1, 1, true, 0x8004, 361, {{0, 7}, {1, 9}}, true, 3, true, false};
 	s.journal = {0x10, 0x50013, 0, 0};
 	s.group1[0] = script::Record{1, 3, {}, 0, 0};
@@ -1391,6 +1392,41 @@ void flow() {
 		PT_CHECK((ride(0, 7, 3) == std::pair{std::uint8_t{2}, TramRide{0, 2, false}}));
 		PT_CHECK(!ride(2, 0, 5) && !ride(std::nullopt, 0, 3));
 	}
+	// 573 asks the field for a trip to a zone, tile and facing and waits until it is made; kind 2 or 3 with its prop not
+	// near the player goes on in the next frame with no trip; a kind or facing past 3, or no word on the props, is
+	// refused (tools/harness/script_sail.py).
+	{
+		const auto trip = [&](std::uint8_t kind, std::uint8_t facing, std::optional<std::uint8_t> props) {
+			Builder voyage(1);
+			voyage.entry(0);
+			voyage.op(sail).u8(kind).u8(facing).u16(288).u16(100).u16(502).op(setNumber).u16(0x4000).u16(1).op(cmd::end);
+			const Blob voyageFile = voyage.done();
+			script::ScriptState ss;
+			script::Input in;
+			in.sailProps = props;
+			if (!script::start(ss, one(voyageFile), {0, 0, 0}) || !script::step(ss, commands, one(voyageFile), in)) {
+				return std::optional<std::pair<std::optional<script::Sail>, int>>{};
+			}
+			const std::optional<script::Sail> asked = ss.sail;
+			PT_CHECK(script::load(script::save(ss)) == ss);
+			int frames = 1;
+			for (; !ss.contexts.empty() && frames < 4; ++frames) {
+				PT_CHECK(script::step(ss, commands, one(voyageFile), in));
+				ss.sail.reset();
+			}
+			PT_CHECK(ss.contexts.empty() && script::variable(ss, 0x4000) == 1);
+			return std::optional{std::pair{asked, frames}};
+		};
+		using script::Sail;
+		const auto made = [](std::uint8_t kind, std::uint8_t facing) {
+			return std::optional{std::pair{std::optional{Sail{kind, facing, 288, 100, 502}}, 3}};
+		};
+		PT_CHECK(trip(0, 2, std::nullopt) == made(0, 2) && trip(1, 0, std::nullopt) == made(1, 0));
+		PT_CHECK(trip(3, 3, std::uint8_t{1 << 3}) == made(3, 3) && trip(2, 1, std::uint8_t{1 << 2}) == made(2, 1));
+		const auto skipped = std::optional{std::pair{std::optional<Sail>{}, 2}};
+		PT_CHECK(trip(3, 3, std::uint8_t{1 << 2}) == skipped && trip(2, 0, std::uint8_t{0}) == skipped);
+		PT_CHECK(!trip(4, 0, std::nullopt) && !trip(0, 4, std::nullopt) && !trip(3, 0, std::nullopt));
+	}
 	// 785 and 786 ask the field to add and remove people of the zone's own list, in order, by a value each, in the same
 	// frame; more than 19 at once is refused (tools/harness/script_listed_people.py).
 	{
@@ -2570,6 +2606,7 @@ void playersRom() {
 			every.extraSaveMade = false;
 			every.partyEventSlots = 0;
 			every.partyBadSlots = 0;
+			every.sailProps = 0xFF;  // each trip's prop near the player
 			for (int frame = 0; frame < 64 && r && !s.contexts.empty(); ++frame) {
 				r = script::step(s, commands, files, every);
 				// No field here: every movement 94 gives ends at once.
@@ -2594,6 +2631,7 @@ void playersRom() {
 				s.saveAsked = false;
 				s.extraSaveAsked = false;  // the extra save data is made at once
 				s.tramRide.reset();  // and each tram ride
+				s.sail.reset();  // and each trip of 573
 				// No screen here: each fade is over at once.
 				if (s.fade) {
 					s.fade->elapsed = script::fadeFrames(*s.fade);
