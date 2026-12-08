@@ -131,31 +131,31 @@ struct Words {
 	std::uint32_t value;
 };
 constexpr std::array<Words, 25> kWords{{
-	{0x10, 0, 1, 4, 1},
-	{0x64, 0, 1, 2, 1},  // the options
-	{0x7C, 0, 1, 4, 3000},  // money
-	{0x81, 0, 1, 1, 2},
-	{0x84, 0, 1, 1, 12},
-	{0x98, 0, 1, 4, kPartySlots},  // the party's capacity
-	{0x1118, 0, 1, 1, 1},  // flag 2400
-	{0x1161, 0, 1, 1, 1},
-	{0x1163, 0, 1, 1, 1},
-	{0x1208, 0, 1, 1, 1},
-	{0x12E8, 0, 1, 2, 1},  // the respawn id
-	{0x1328, 0, 1, 4, 0xBEEFCAFE},  // the Pokédex's magic
-	{0x2818, 0, 1, 2, 4},
-	{0x4610, 0, 1, 1, 1},
-	{0x4644, 0x74, 12, 2, 0x1234},
-	{0x4BD8, 0x98, 4, 2, 0x1234},
-	{0x5B88, 4, 8, 4, 0x8C},
-	{0x7237, 0, 1, 1, 1},
-	{0x7F30, 0, 1, 2, 0xFFFF},
-	{0x7F32, 0, 1, 2, 0xFFFF},
-	{0x7F34, 0, 1, 4, 0x15},
-	{0x9BF8, 0, 1, 4, kWifiSize},
-	{0xCEB0, 0, 1, 1, 2},
-	{0xCEF4, 0, 1, 1, 1},
-	{0xCF08, 0, 1, 4, 0xFFFFFFFF},
+	{0x10, 0, 1, 4, 1},  // section 0 + 0x10: after the firmware's birthday
+	{0x64, 0, 1, 2, 1},  // section 1: the options
+	{0x7C, 0, 1, 4, 3000},  // section 1 + 0x18: money
+	{0x81, 0, 1, 1, 2},  // section 1 + 0x1D: the region byte the trainer card copies
+	{0x84, 0, 1, 1, 12},  // section 1 + 0x20
+	{0x98, 0, 1, 4, kPartySlots},  // section 2: the party's capacity
+	{0x1118, 0, 1, 1, 1},  // section 4 + 0x36C: flag 2400
+	{0x1161, 0, 1, 1, 1},  // section 5 + 0x1
+	{0x1163, 0, 1, 1, 1},  // section 5 + 0x3
+	{0x1208, 0, 1, 1, 1},  // section 5 + 0xA8: before its twelve markers
+	{0x12E8, 0, 1, 2, 1},  // section 6 + 0x68: the respawn id
+	{0x1328, 0, 1, 4, 0xBEEFCAFE},  // section 7: the Pokédex's magic
+	{0x2818, 0, 1, 2, 4},  // section 10 + 0x754: before the bank word
+	{0x4610, 0, 1, 1, 1},  // section 12 + 0x9B0
+	{0x4644, 0x74, 12, 2, 0x1234},  // section 14: 12 records of 0x74
+	{0x4BD8, 0x98, 4, 2, 0x1234},  // section 14 + 0x594: 4 records of 0x98
+	{0x5B88, 4, 8, 4, 0x8C},  // section 19: the badges' polish
+	{0x7237, 0, 1, 1, 1},  // section 23 + 0x957: before the later seed
+	{0x7F30, 0, 1, 2, 0xFFFF},  // section 25 + 0xC: after the new game's draws
+	{0x7F32, 0, 1, 2, 0xFFFF},  // section 25 + 0xE
+	{0x7F34, 0, 1, 4, 0x15},  // section 25 + 0x10
+	{0x9BF8, 0, 1, 4, kWifiSize},  // section 29: the Wi-Fi user data's size
+	{0xCEB0, 0, 1, 1, 2},  // section 34
+	{0xCEF4, 0, 1, 1, 1},  // section 35 + 0x34
+	{0xCF08, 0, 1, 4, 0xFFFFFFFF},  // section 36
 }};
 
 // `length` bytes of `byte` the new game writes, `count` times every `stride` bytes from `at` (new-game.md, Block 0).
@@ -164,25 +164,25 @@ struct Fill {
 	std::uint8_t byte;
 };
 constexpr std::array<Fill, 19> kFills{{
-	{0x136B, 0, 1, 1, 0xFF},
-	{0x13AB, 0, 1, 1, 0xFF},
-	{0x1430, 0, 1, 0x20, 0xFF},
-	{0x1644, 0, 1, 6, 0xFF},
-	{0x183C, 0x88, 16, 2, 0xFF},
-	{0x27F8, 0, 1, 12, 0xFF},
-	{0x281E, 0, 1, 0x2A, 0xFF},
-	{0x4E60, 0, 1, 18, 0x12},
-	{0x4E85, 0x38, 20, 1, 2},
-	{0x4E86, 0x38, 20, 1, 0x0C},
-	{0x4E87, 0x38, 20, 23, 0xFF},
-	{0x4EA0, 0x38, 20, 2, 0xFF},
-	{0x4EA4, 0x38, 20, 6, 0xFF},
-	{0x4EAC, 0x38, 20, 6, 0xFF},
-	{0x4EB4, 0x38, 20, 4, 0xFF},
-	{0x52E8, 8, 100, 1, 0x1E},
-	{0x5610, 0x2C, 6, 2, 0xFF},
-	{0x5620, 0x2C, 6, 2, 0xFF},
-	{0x8D58, 0x18, 156, 16, 0xFF},
+	{0x136B, 0, 1, 1, 0xFF},  // section 7 + 0x43: the caught bits' last byte
+	{0x13AB, 0, 1, 1, 0xFF},  // section 7 + 0x83: the seen bits' last byte
+	{0x1430, 0, 1, 0x20, 0xFF},  // section 7 + 0x108
+	{0x1644, 0, 1, 6, 0xFF},  // section 7 + 0x31C
+	{0x183C, 0x88, 16, 2, 0xFF},  // section 9
+	{0x27F8, 0, 1, 12, 0xFF},  // section 10 + 0x734: after the rival's name
+	{0x281E, 0, 1, 0x2A, 0xFF},  // section 10 + 0x75A: after the bank word
+	{0x4E60, 0, 1, 18, 0x12},  // section 14 + 0x81C
+	{0x4E85, 0x38, 20, 1, 2},  // section 15 + 0x5: 20 records of 0x38
+	{0x4E86, 0x38, 20, 1, 0x0C},  // section 15 + 0x6
+	{0x4E87, 0x38, 20, 23, 0xFF},  // section 15 + 0x7
+	{0x4EA0, 0x38, 20, 2, 0xFF},  // section 15 + 0x20
+	{0x4EA4, 0x38, 20, 6, 0xFF},  // section 15 + 0x24
+	{0x4EAC, 0x38, 20, 6, 0xFF},  // section 15 + 0x2C
+	{0x4EB4, 0x38, 20, 4, 0xFF},  // section 15 + 0x34
+	{0x52E8, 8, 100, 1, 0x1E},  // section 16
+	{0x5610, 0x2C, 6, 2, 0xFF},  // section 17
+	{0x5620, 0x2C, 6, 2, 0xFF},  // section 17 + 0x10
+	{0x8D58, 0x18, 156, 16, 0xFF},  // section 28 + 0x8
 }};
 // Section 29's 32 Wi-Fi records after the user data.
 constexpr std::size_t kWifiRecordsAt = kSectionAt[29] + 0x1C0, kWifiRecordSize = 0x38, kWifiRecords = 32;

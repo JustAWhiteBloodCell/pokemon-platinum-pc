@@ -133,7 +133,8 @@ The tables above that the engine reads from the game's code, as `src/sim/new_gam
 | `kBerryPairs` | overlay 57 | 0x220 | the berry pairs |
 | `kBerryPairsPast` | overlay 73 | 0x400 | the 8 pairs read past overlay 57's end |
 
-The values a new game writes where they stand (the `likely` rows of Block 0) are the tables `kWords` and `kFills`.
+The values a new game writes where they stand (the `likely` rows of Block 0) are the tables `kWords` and `kFills`;
+each row names its section, and its meaning where saves.md or this page gives one.
 
 ## Block 1
 
