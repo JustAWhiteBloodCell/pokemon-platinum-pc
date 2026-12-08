@@ -610,12 +610,13 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 10> kMeasuredFlags{{
 // The status moves flag 0 may read Safeguard for, not measured at a side under it (battle.md, Safeguard).
 constexpr std::array kGuardUnmeasured{Effect::PutToSleep, Effect::Paralyse, Effect::Poison, Effect::Toxic};
 // The status moves the AI is measured with (battle.md, The enemy's choice).
-constexpr std::array kStatusMeasured{Effect::Confuse,  Effect::Swagger, Effect::PutToSleep, Effect::Paralyse, Effect::Bide,
-                                     Effect::LuckyChant, Effect::LockOn,  Effect::Teleport, Effect::Foresight,
-                                     Effect::MeanLook,  Effect::Haze,       Effect::Imprison, Effect::MagnetRise,
-                                     Effect::FocusEnergy, Effect::Poison, Effect::MudSport, Effect::AquaRing,
-                                     Effect::FollowMe, Effect::Metronome, Effect::Reflect, Effect::LightScreen,
-                                     Effect::MorningSun, Effect::Gravity, Effect::Mimic, Effect::Toxic, Effect::WillOWisp, Effect::Safeguard};
+constexpr std::array kStatusMeasured{Effect::Confuse,     Effect::Swagger,    Effect::PutToSleep, Effect::Paralyse,
+                                     Effect::Bide,        Effect::LuckyChant, Effect::LockOn,     Effect::Teleport,
+                                     Effect::Foresight,   Effect::MeanLook,   Effect::Haze,       Effect::Imprison,
+                                     Effect::MagnetRise,  Effect::FocusEnergy, Effect::Poison,    Effect::MudSport,
+                                     Effect::AquaRing,    Effect::FollowMe,   Effect::Metronome,  Effect::Reflect,
+                                     Effect::LightScreen, Effect::MorningSun, Effect::Gravity,    Effect::Mimic,
+                                     Effect::Toxic,       Effect::WillOWisp,  Effect::Safeguard};
 
 Result<void> measured(const Battler &self, const Battler &target, std::uint16_t id, const Move &m, std::uint32_t flags,
                       const Data &data, bool targetGuarded) {
@@ -696,8 +697,9 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 		return fail(std::format("battle: the trainer AI with effect {} on ability {} or an immune type is not measured",
 		                        e, target.ability));
 	}
-	if ((e == Effect::Confuse || e == Effect::Swagger) && (expert || aiFlag::has(flags, aiFlag::Bit::Flag8) || aiFlag::has(flags, aiFlag::Bit::SetupList) ||
-	                             target.ability == Ability::OwnTempo)) {
+	if ((e == Effect::Confuse || e == Effect::Swagger) &&
+	    (expert || aiFlag::has(flags, aiFlag::Bit::Flag8) || aiFlag::has(flags, aiFlag::Bit::SetupList) ||
+	     target.ability == Ability::OwnTempo)) {
 		return fail("battle: the trainer AI with a confusing move under flag 2, 8 or 10, or on Own Tempo, is not "
 		            "measured");
 	}

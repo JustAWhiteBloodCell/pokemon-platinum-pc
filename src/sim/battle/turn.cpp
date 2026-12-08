@@ -81,8 +81,9 @@ Result<void> playable(const Battler &b, const Data &data) {
 		return fail(std::format("battle: status {:#x} of species {} with ability {} is not played", b.status, b.species,
 		                        b.ability));
 	}
-	if ((b.condition & ~(kConfusionTurns | kCurled | kTrapTurns | kBideLock | kBideTurns | kHeld | kIdentified | kFocused | kRecharging)) !=
-	    0) {
+	constexpr std::uint32_t kPlayedConditions = kConfusionTurns | kCurled | kTrapTurns | kBideLock | kBideTurns | kHeld |
+	                                            kIdentified | kFocused | kRecharging;
+	if ((b.condition & ~kPlayedConditions) != 0) {
 		return fail(std::format("battle: condition {:#x} of species {} is not played", b.condition, b.species));
 	}
 	if ((b.moveEffects & ~(kImprisoning | kImprisonSeen | kMagnetRisen | kMudSport | kAquaRing | kMinimized)) != 0) {
@@ -732,7 +733,8 @@ Result<Turn> stepDouble(BattleState &state, const TurnInput &input, const Data &
 			continue;
 		}
 		if (const auto locked = lockedSlot(state.battlers[e], data)) {
-			choice[e] = {.slot = *locked, .target = lockedTarget(state.battlers[e], e)};  // not asked: no AI draw (battle.md, Bide; Recharge)
+			// Not asked: no AI draw (battle.md, Bide; Recharge).
+			choice[e] = {.slot = *locked, .target = lockedTarget(state.battlers[e], e)};
 		} else {
 			auto c = chooseEnemy(state, e, data);
 			if (!c) {

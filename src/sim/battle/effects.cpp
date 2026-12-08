@@ -344,7 +344,8 @@ Result<bool> inflict(Lcg &rng, Battler &target, const Move &move, const formats:
 	if (move.effect == Effect::PutToSleep) {
 		target.status = rng.next() % kLengthSpan + kSleepShortest;  // as confusion's length
 	} else {
-		const auto *row = std::ranges::find(kInflicted, static_cast<Effect>(move.effect), &std::pair<Effect, std::uint32_t>::first);
+		const auto *row =
+			std::ranges::find(kInflicted, static_cast<Effect>(move.effect), &std::pair<Effect, std::uint32_t>::first);
 		if (row == kInflicted.end()) {
 			return fail(std::format("battle: status move of effect {} has no status", move.effect));
 		}

@@ -83,9 +83,9 @@ enum class Effect : std::uint16_t {
 	SuckerPunch = 248,  // damage only at a target about to use a move with power
 	Swagger = 118,      // the target's Attack two stages up, then confused
 	Revenge = 185,  // Revenge and Avalanche: double power after damage from the target this turn
-	Toxic = 33,
+	Toxic = 33,  // badly poisoned: each turn's end loses 1/16 of the maximum HP times a counter that rises
 	WillOWisp = 167,  // a burn
-	Safeguard = 124,  // five turns on the user's side: no status or confusion from moves  // badly poisoned: each turn's end loses 1/16 of the maximum HP times a counter that rises
+	Safeguard = 124,  // five turns on the user's side: no status or confusion from moves
 	Earthquake = 147,  // every other battler, the partner too; double power underground (Dig, not played)
 	DefenseCurl = 156,
 	FakeOut = 158,
