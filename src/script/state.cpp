@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 80;
+constexpr std::uint32_t kVersion = 81;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -424,6 +424,12 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 			}
 			put(out, e.value, 2);
 			put(out, e.place, 1);
+			put(out, e.gender, 1);
+			put(out, e.language, 1);
+			put(out, e.version, 1);
+			for (const std::uint16_t c : e.name) {
+				put(out, c, 2);
+			}
 		}
 	}
 	put(out, s.musicVolume.from, 1);
@@ -1008,6 +1014,12 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 			}
 			e.value = static_cast<std::uint16_t>(r.get(2));
 			e.place = static_cast<std::uint8_t>(r.get(1));
+			e.gender = static_cast<std::uint8_t>(r.get(1));
+			e.language = static_cast<std::uint8_t>(r.get(1));
+			e.version = static_cast<std::uint8_t>(r.get(1));
+			for (std::uint16_t &c : e.name) {
+				c = static_cast<std::uint16_t>(r.get(2));
+			}
 		}
 	}
 	s.musicVolume.from = static_cast<std::uint8_t>(r.get(1));

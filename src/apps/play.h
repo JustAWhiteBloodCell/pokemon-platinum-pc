@@ -302,6 +302,10 @@ public:
 
 private:
 	// The entry the game builds for `b`, caught as `k` (saves.md, A caught Pokémon's entry).
+	// The name a new entry gets: its species' name, with an egg's written over it (saves.md, An egg's entry).
+	[[nodiscard]] rom::Result<std::array<std::uint16_t, 11>> speciesName(const sim::battle::Battler &b) const;
+	// Party slot `slot` as 696 records it; none past the party.
+	[[nodiscard]] std::optional<script::MemberNote> memberNote(std::uint16_t slot) const;
 	[[nodiscard]] rom::Result<formats::PartyMember> caughtEntry(const sim::battle::Battler &b, const sim::wild::Catch &k) const;
 	// A traded Pokémon's saved entry (trade.md, The swap): met in place 2001, the trade's trainer, language and contest
 	// values, its held item and nickname.

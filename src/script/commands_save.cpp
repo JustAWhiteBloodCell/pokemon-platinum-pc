@@ -75,6 +75,25 @@ Result<Flow> onAddJournal(Machine &m) {
 }
 
 // 566 (game-scripts.md, Command 566).
+// 566 and 696 (game-scripts.md, Command 566): an entry of group 2 of the record's kind stays while its count is under 3;
+// otherwise it, or the first free entry, takes the record.
+Result<void> writeGroup2(ScriptState &s, const Record &r) {
+	constexpr std::uint8_t kRenewAt = 3;
+	auto &list = s.group2;
+	auto at = std::ranges::find(list, r.kind, &Record::kind);
+	if (at != list.end() && at->count < kRenewAt) {
+		return {};
+	}
+	if (at == list.end()) {
+		at = std::ranges::find(list, std::uint8_t{0}, &Record::kind);
+	}
+	if (at == list.end()) {
+		return fail("with no free entry: what the game reuses is not known (O59)");
+	}
+	*at = r;
+	return {};
+}
+
 Result<Flow> onAddRecord(Machine &m) {
 	auto v = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
 	if (!v) {
@@ -83,19 +102,35 @@ Result<Flow> onAddRecord(Machine &m) {
 	if (!m.input().date || !m.input().place) {
 		return fail("566 needs the game clock's date and the zone's place");
 	}
-	constexpr std::uint8_t kKind = 6, kRenewAt = 3;
-	auto &list = m.state().group2;
-	auto at = std::ranges::find(list, kKind, &Record::kind);
-	if (at != list.end() && at->count < kRenewAt) {
-		return Flow::Continue;
+	constexpr std::uint8_t kKind = 6;
+	if (auto put = writeGroup2(m.state(), Record{kKind, 0, *m.input().date, *v, *m.input().place}); !put) {
+		return fail(std::format("566 {}", put.error().message));
 	}
-	if (at == list.end()) {
-		at = std::ranges::find(list, std::uint8_t{0}, &Record::kind);
+	return Flow::Continue;
+}
+
+// 696 (game-scripts.md, Command 696): a record of kind 10 of the party slot (a value), written as 566 writes its own.
+Result<Flow> onRecordMember(Machine &m) {
+	auto slot = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	if (!slot) {
+		return std::unexpected(slot.error());
 	}
-	if (at == list.end()) {
-		return fail("566 with no free entry: what the game reuses is not known (O59)");
+	if (!m.input().date || !m.input().memberNote) {
+		return fail("696 needs the game clock's date and the party");
 	}
-	*at = Record{kKind, 0, *m.input().date, *v, *m.input().place};
+	const std::optional<MemberNote> note = m.input().memberNote(*slot);
+	if (!note) {
+		return fail(std::format("696 records party slot {}, past the party", *slot));
+	}
+	constexpr std::uint8_t kKind = 10;
+	Record r{kKind, 0, *m.input().date, note->species, 0};
+	r.gender = note->gender;
+	r.language = note->language;
+	r.version = note->version;
+	r.name = note->name;
+	if (auto put = writeGroup2(m.state(), r); !put) {
+		return fail(std::format("696 {}", put.error().message));
+	}
 	return Flow::Continue;
 }
 
@@ -412,6 +447,7 @@ void addSaveCommands(Commands &c) {
 	c.set(Command::AddScore, onAddScore);
 	c.set(Command::AddRecord, onAddRecord);
 	c.set(Command::CountRecord, onCountRecord);
+	c.set(Command::RecordMember, onRecordMember);
 	c.set(Command::CountStars, onCountStars);
 	c.set(Command::RecordRoom, onRecordRoom);
 	c.set(Command::MarkSection12, onMarkSection12);

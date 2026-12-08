@@ -823,6 +823,7 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	told.cryOf = cryOf_;
 	told.scorePoints = scorePoints_;
 	told.recordCaps = recordCaps_;
+	told.memberNote = [this](std::uint16_t slot) { return memberNote(slot); };
 	told.tradeWanted = tradeWanted_;
 	std::vector<std::uint8_t> friendship;
 	for (const sim::battle::Battler &b : wild_.party) {

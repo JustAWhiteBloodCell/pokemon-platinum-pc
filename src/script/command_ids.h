@@ -84,6 +84,7 @@ enum class Command : std::uint16_t {
 	GiveEgg = 151,
 	NotPlayersMember = 409,
 	CountRecord = 485,
+	RecordMember = 696,
 	MemberWithMove = 154,
 	RestartField = 161,
 	OpenStarters = 180,

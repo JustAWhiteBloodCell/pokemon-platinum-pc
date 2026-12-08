@@ -41,6 +41,13 @@ struct SoundLength {
 	std::optional<std::uint32_t> updates;
 };
 // A sound's player and length; none when the archive has no such sound; an error when its sequence cannot be read.
+// A party member as 696 records it (game-scripts.md, Command 696): none for a slot past the party.
+struct MemberNote {
+	std::uint16_t species = 0;
+	std::uint8_t gender = 0, language = 0, version = 0;
+	std::array<std::uint16_t, 11> name{};  // 0xFFFF after the last
+};
+using MemberNoteOf = std::function<std::optional<MemberNote>(std::uint16_t slot)>;
 using SoundOf = std::function<rom::Result<std::optional<SoundLength>>(std::uint16_t number)>;
 // The count in the first slot of the item's own pocket that holds it, none if no slot does (124, 126), with the
 // changes not yet applied made first; an error for an item with no pocket.
@@ -153,6 +160,9 @@ struct Input {
 	std::optional<std::uint8_t> playersSlots = {};
 	// Each game record's cap (`recordCaps`), asked by 485; empty where no code is given, and 485 then fails.
 	std::span<const std::uint32_t> recordCaps = {};
+	// A party slot's species, gender, language, game and name, asked by 696; empty where no party is given, and 696
+	// then fails.
+	MemberNoteOf memberNote = {};
 };
 
 // What a command leaves its script to do next.

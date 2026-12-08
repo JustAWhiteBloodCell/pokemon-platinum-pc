@@ -341,6 +341,9 @@ struct Record {
 	std::array<std::uint8_t, 4> date{};  // weekday, day, month, year - 2000
 	std::uint16_t value = 0;
 	std::uint8_t place = 0;
+	// A party member's, for kind 10 (696; value is its species): its gender, language and game, and its name.
+	std::uint8_t gender = 0, language = 0, version = 0;
+	std::array<std::uint16_t, 11> name{};
 
 	bool operator==(const Record &) const = default;
 };

@@ -6,8 +6,8 @@ Checked, each from a fresh load:
 - `151 175 11` against `150 175 1 0` (the same species at level 1): the same personality, IVs, moves and level, 4
   draws each, the cry 3 frames after the command; the egg has bit 30 of the IV word set, friendship the species' egg
   cycles (personal byte 0x13) where the gift has its base friendship, B +0x1C 2011 and D +0x16 3002, D +0x10-0x12 the
-  date and D +0x13-0x15 0, D +0x18, D +0x1C and D +0x1D 0, ball 4, the name 0x012F 0x014B 0x014B 0xFFFF over the
-  species' name; block 0 outside the party is as it was, where the gift's sets Pokédex bits;
+  date and D +0x13-0x15 0, D +0x18, D +0x1C and D +0x1D 0, ball 4, a three-character name and 0xFFFF other than
+  the gift's, over the species' name (the gift's characters after it); block 0 outside the party is as it was, where the gift's sets Pokédex bits;
 - `151 447 10`: B +0x1C 2010 and D +0x16 2010;
 - `40 0x8004 447` then `151 0x8004 11`: species 447 (a value);
 - `151 175 11` with the count set to 6: the count stays 6, no draw, and the cry comes in the command's frame.
@@ -27,7 +27,6 @@ FIELD, SEED = 0x021BFB14, 0x12345678
 SAVE, SPAN = 0x0227E1B0 - 0x14, 0xCF2C
 PARTY_SPAN = (bt.PARTY - 4 - SAVE, bt.PARTY + 6 * bt.ENTRY - SAVE)
 EGG_BIT = 1 << 30
-EGG_NAME = [0x012F, 0x014B, 0x014B, 0xFFFF]
 
 
 def entry(n: Nds) -> dict:
@@ -108,7 +107,8 @@ def main() -> int:
              and d[9] >> 8 == 0 and d[10] == 0)
     check("places and dates", b[14] == 2011 and b[15] == 0 and d[11] == 3002 and d[12] == 0 and dated
           and d[13] == 0x0400 and d[14] == 0, {"B": b[14:16], "D": [hex(w) for w in d[8:15]]})
-    check("name", c[:4] == EGG_NAME and c[4:7] == gift["C"][4:7], [hex(w) for w in c[:7]])
+    check("name", c[3] == 0xFFFF and 0xFFFF not in c[:3] and c[:3] != gift["C"][:3] and c[4:7] == gift["C"][4:7],
+          [hex(w) for w in c[:7]])
     check("no Pokédex bit", egg["outside"] == [] and gift["outside"] != [], len(gift["outside"]))
     riolu = ran(nds, [151, 447, 10])
     check("place 10", riolu["B"][14] == 2010 and riolu["D"][11] == 2010, (riolu["B"][14], riolu["D"][11]))

@@ -54,29 +54,27 @@ constexpr std::uint8_t englishLanguage = 2, platinumOrigin = 12;
 constexpr std::uint16_t kEggName = 494, kLastSharedPlace = 2010, kFarAwayPlace = 3002;
 constexpr std::uint8_t kEggBit = 0x40;  // in B +0x13
 constexpr std::size_t kNameSlots = 11;  // C +0x00: 10 characters and 0xFFFF
+// A Pokémon's gender by its species' ratio and its personality's low byte (saves.md, A caught Pokémon's entry):
+// 0 male, 1 female, 2 none.
+constexpr std::uint8_t kFemale = 1, kGenderless = 2;
+constexpr std::uint8_t kAllMale = 0, kAllFemale = 254, kNoGender = 255;
+std::uint8_t genderOf(const formats::SpeciesRecord &record, std::uint32_t personality) {
+	if (record.genderRatio == kNoGender) {
+		return kGenderless;
+	}
+	const bool female = record.genderRatio == kAllFemale ||
+						(record.genderRatio != kAllMale && (personality & 0xFF) < record.genderRatio);
+	return female ? kFemale : 0;
+}
 constexpr std::uint16_t kNameEnd = 0xFFFF;
 
 }  // namespace
 
-rom::Result<formats::PartyMember> Game::caughtEntry(const sim::battle::Battler &b, const sim::wild::Catch &k) const {
-	const auto refuse = [&](std::string why) {
-		return std::unexpected(rom::Error{std::format("species {} caught in play: {}", b.species, why)});
-	};
-	if (!k.terrain) {
-		return refuse("its zone's background is past the terrain table (saves.md, A caught Pokémon's entry)");
-	}
-	const auto &species = wildWorld_->battle.species;
-	if (b.species == 0 || b.species >= species.size()) {
-		return refuse("no species record");
-	}
-	if (b.egg != k.eggPlace.has_value()) {
-		return refuse("an egg without its place, or a place without an egg");
-	}
-	const formats::SpeciesRecord &record = species[b.species];
+rom::Result<std::array<std::uint16_t, 11>> Game::speciesName(const sim::battle::Battler &b) const {
 	auto bank = banks_(speciesNameBank);
 	auto names = bank ? formats::readBank(*bank, glyphs_) : std::unexpected(rom::Error{bank.error().message});
 	if (!names || b.species >= names->size() || kEggName >= names->size()) {
-		return refuse("its name is not in message bank " + std::to_string(speciesNameBank));
+		return std::unexpected(rom::Error{"its name is not in message bank " + std::to_string(speciesNameBank)});
 	}
 	// The name as the game writes it: the species' with 0xFFFF after it and 0 to the end; an egg's name, with its
 	// 0xFFFF, is then written over the start.
@@ -96,13 +94,56 @@ rom::Result<formats::PartyMember> Game::caughtEntry(const sim::battle::Battler &
 		return {};
 	};
 	if (auto w = write(b.species); !w) {
-		return refuse(w.error().message);
+		return std::unexpected(w.error());
 	}
 	if (b.egg) {
 		if (auto w = write(kEggName); !w) {
-			return refuse(w.error().message);
+			return std::unexpected(w.error());
 		}
 	}
+	return name;
+}
+
+std::optional<script::MemberNote> Game::memberNote(std::uint16_t slot) const {
+	if (slot >= wild_.party.size()) {
+		return std::nullopt;
+	}
+	const sim::battle::Battler &b = wild_.party[slot];
+	const auto &species = wildWorld_->battle.species;
+	if (b.species == 0 || b.species >= species.size()) {
+		return std::nullopt;
+	}
+	script::MemberNote note{b.species, genderOf(species[b.species], b.personality), englishLanguage, platinumOrigin, b.nickname};
+	if (std::ranges::all_of(b.nickname, [](std::uint16_t c) { return c == 0; })) {
+		auto shown = speciesName(b);
+		if (!shown) {
+			return std::nullopt;
+		}
+		note.name = *shown;
+	}
+	return note;
+}
+
+rom::Result<formats::PartyMember> Game::caughtEntry(const sim::battle::Battler &b, const sim::wild::Catch &k) const {
+	const auto refuse = [&](std::string why) {
+		return std::unexpected(rom::Error{std::format("species {} caught in play: {}", b.species, why)});
+	};
+	if (!k.terrain) {
+		return refuse("its zone's background is past the terrain table (saves.md, A caught Pokémon's entry)");
+	}
+	const auto &species = wildWorld_->battle.species;
+	if (b.species == 0 || b.species >= species.size()) {
+		return refuse("no species record");
+	}
+	if (b.egg != k.eggPlace.has_value()) {
+		return refuse("an egg without its place, or a place without an egg");
+	}
+	const formats::SpeciesRecord &record = species[b.species];
+	auto shown = speciesName(b);
+	if (!shown) {
+		return refuse(shown.error().message);
+	}
+	const std::array<std::uint16_t, kNameSlots> name = *shown;
 
 	formats::PartyMember m;
 	m.personality = b.personality;
@@ -117,9 +158,9 @@ rom::Result<formats::PartyMember> Game::caughtEntry(const sim::battle::Battler &
 		const std::uint32_t iv = (b.ivs & 0x3FFFFFFFu) >> 8 * i;
 		moves[0x10 + i] = static_cast<std::uint8_t>(iv);
 	}
-	const bool genderless = record.genderRatio == 255;
-	const bool female = !genderless && (record.genderRatio == 254 || (record.genderRatio != 0 && (b.personality & 0xFF) < record.genderRatio));
-	moves[0x18] = static_cast<std::uint8_t>((female ? 2 : 0) | (genderless ? 4 : 0));
+	constexpr std::uint8_t kFemaleBit = 2, kGenderlessBit = 4;
+	const std::uint8_t gender = genderOf(record, b.personality);
+	moves[0x18] = gender == kFemale ? kFemaleBit : gender == kGenderless ? kGenderlessBit : 0;
 	put16(&moves[0x1E], k.place);
 	if (k.eggPlace) {
 		moves[0x13] = static_cast<std::uint8_t>(moves[0x13] | kEggBit);
