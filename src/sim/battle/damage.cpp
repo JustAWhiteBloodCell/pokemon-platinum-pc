@@ -92,6 +92,13 @@ std::uint8_t effectFlags(std::uint8_t attack, const std::array<std::uint8_t, 2> 
 	return flags;
 }
 
+Result<std::uint16_t> gyroPower(std::uint32_t user, std::uint32_t target) {
+	if (user == 0) {
+		return fail("battle: Gyro Ball from a user of speed 0 is not measured");
+	}
+	return static_cast<std::uint16_t>(std::min<std::uint64_t>(std::uint64_t{kGyroScale} * target / user + 1, kGyroCap));
+}
+
 bool lifted(const Move &move, const Battler &target) {
 	return move.type == Type::Ground && (target.counters & kRiseTurns) != 0;
 }

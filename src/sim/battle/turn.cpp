@@ -101,6 +101,7 @@ Result<const Move *> checked(const BattleState &s, std::uint8_t b, const Choice 
 // when it is faster, and an exact tie between two standing or two fainted battlers draws, the later first on an odd
 // draw. `priority` empty: by speed alone. Battlers past the battle's count keep their places.
 std::array<std::uint8_t, 4> sortForTurn(BattleState &state, const std::array<int, 4> &priority) {
+	noteSpeeds(state);
 	std::array<std::uint8_t, 4> order = kInOrder;
 	for (std::size_t i = 0; i < state.count; ++i) {
 		for (std::size_t j = i + 1; j < state.count; ++j) {
@@ -727,6 +728,7 @@ Result<void> replace(BattleState &state, std::uint8_t battler, const Battler &me
 
 BattleState begin(Kind kind, const Battler &player, const Battler &enemy, std::uint32_t seed, bool criticals) {
 	BattleState s{.kind = kind, .battlers = {player, enemy}, .rng = {seed}, .criticals = criticals};
+	noteSpeeds(s);  // the sorts as the battle opens
 	const int sorts = player.speed == enemy.speed ? 1 : 0;  // a speed sort before the ability pass and after it
 	for (int i = 0; i < 4 + sorts + 2 + sorts; ++i) {  // four as the battle opens, the pass's two
 		s.rng.next();

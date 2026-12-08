@@ -99,6 +99,9 @@ struct BattleState {
 	std::array<std::uint16_t, 4> foreseenMove{}, foreseenDamage{};
 	// By side: a Future Sight is due there (the side word's 0x10). Kept when it would land on an empty slot.
 	std::array<bool, 2> foreseeing{};
+	// Each slot's speed as the last turn-order compare stored it; Gyro Ball reads these (battle.md, Gyro Ball). 0 until
+	// the first compare.
+	std::array<std::uint32_t, 4> compared{};
 	bool operator==(const BattleState &) const = default;
 };
 

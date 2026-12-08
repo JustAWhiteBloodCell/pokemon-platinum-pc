@@ -342,6 +342,7 @@ Result<void> beginDouble(State &state, const World &world, std::uint16_t number,
 	next.battleSeed.reset();
 	d.aiFlags = trainer.aiFlags;
 	d.criticals = true;  // trainer 368's double battle draws for critical hits (battle.md, Double battles)
+	battle::noteSpeeds(d);  // the sorts as the battle opens
 	d.playerId = next.trainerId;
 	for (const battle::Battler &foe : *party) {
 		markDex(next.dexSeen, foe.species);

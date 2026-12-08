@@ -669,6 +669,22 @@ keeps a battler on the ground and makes Magnet Rise fail), flag 7 with an Electr
 and the trainer's AI with effect 252 under flags past 0, 1, 5 and 7. A switch or a faint clears both words (`guess`:
 no case switched). Gravity and Iron Ball are not played.
 
+## Gyro Ball
+
+**Effect 219** (Gyro Ball, move 360) is a damaging move whose power is worked out at each target before the draws: 25
+times the target's speed over the user's, plus 1, an integer divide, at most 150. The speeds are not read fresh: they
+are the ones the last turn-order compare stored for each slot. Every speed sort stores them for every battler it
+compares, so the turn's first sort, before any move, stores the speeds the move then reads. Then it draws and hits
+as plain damage, with no chance. The AI's estimate uses the same power from the same stored speeds. `confirmed`:
+`battle_doubles.py`'s gyro cases. In gyro-player, both player battlers use Gyro Ball at their own speed. In gyro-slow
+they use it at speed 20, set after the battle opened, so only the turn's compare stores it. In gyro-foes, Magnemite
+and Ralts use it beside Tackle. 18 cases, 90 of 90 turns the same. The stored speeds are the explainer's reading
+(`likely`): every case's speeds stayed the same within a turn.
+
+**Not measured, refused by the engine:** a speed changed since the last compare (the explainer reads a second sort
+after a speed change as a `guess`), a user of speed 0, and the trainer's AI with effect 219 under flags past 0, 1, 5
+and 7.
+
 ## Swift
 
 **Effect 17** (Swift, Faint Attack, Aerial Ace and others; the moves have accuracy 0) deals damage as plain damage
@@ -1402,8 +1418,8 @@ moves, 63 recoils, 122 losses to poison or a burn, 67 to a hold, 81 stat drops b
 48 cases, 18 moves used by the player, and the wild Starly's or the trainer's stat moves (flags 0x23). Last run:
 **408 of 408 turns the same**.
 
-**Move coverage.** Single battles play 218 of the ROM's 470 move records: 141 damaging moves (among them effects 0,
-103, 6, 76, 3, 31, 48, 17, 2, 4, 125, 150, 42, 68-73, 146, 274, 198, 229, 44, 45 and 128), the 34 stat-stage moves, the 3 of effect 49, the 10 of
+**Move coverage.** Single battles play 219 of the ROM's 470 move records: 142 damaging moves (among them effects 0,
+103, 6, 76, 3, 31, 48, 17, 2, 4, 125, 150, 42, 68-73, 146, 274, 198, 229, 44, 45, 128 and 219), the 34 stat-stage moves, the 3 of effect 49, the 10 of
 effects 1 and 67, the 2 of effect 87, SonicBoom, the 12 of effect 29, Bide, Lucky Chant, Lock-On, Teleport, and the 6 of
 effects 113, 106 and 25, the 2 of effect 148 (Future Sight, Doom Desire), Imprison and Magnet Rise (wild_test's moveSurvey prints the
 count). `tests/wild_test.cpp` (moveSurvey, with PT_ROM) counts which effects the early game's Pokémon use:

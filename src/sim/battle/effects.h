@@ -87,6 +87,9 @@ void let(BattleState &state, std::uint8_t battler);
 // The Lock-On on `battler` and by it end, as it leaves (battle.md, Lock-On).
 void unlock(BattleState &state, std::uint8_t battler);
 
+// A turn-order compare's record of each standing battler's speed, which Gyro Ball reads (battle.md, Gyro Ball).
+void noteSpeeds(BattleState &state);
+
 // Whether move `move` is blocked for `battler`: a battler on the other side has Imprison's mark and knows it, standing or
 // not (battle.md, Imprison).
 [[nodiscard]] bool imprisoned(const BattleState &state, std::uint8_t battler, std::uint16_t move);

@@ -30,6 +30,9 @@ struct Lasting {
 	bool chanting = false;      // Lucky Chant is on self's side
 	bool targetLocked = false;  // anyone's Lock-On is on the target
 	bool foreseeing = false;    // a Future Sight is due on either side
+	// The speeds the last turn-order compare stored for self, the target and self's partner: Gyro Ball's power reads
+	// them (battle.md, Gyro Ball).
+	std::uint32_t selfSpeed = 0, targetSpeed = 0, partnerSpeed = 0;
 };
 [[nodiscard]] Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battler &target,
                                                     std::uint32_t flags, std::uint32_t turn, const Data &data,

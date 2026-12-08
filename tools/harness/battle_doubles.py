@@ -326,6 +326,21 @@ CASES.update({
 	                           {**moves(0, MAGNET_RISE, 33), **moves(2, MAGNET_RISE, 33), **moves(1, 33, 45),
 	                            **moves(3, MUD_SLAP, 33), **SOLID}) for k in range(6)},
 })
+# Gyro Ball (360, effect 219: power 25 x the target's speed / the user's + 1, at most 150, from the speeds the last
+# turn-order compare stored). For both player battlers against Tackle and Growl or Leer, at their own speed and at speed
+# 20 (the turn's first compare stores it before any move); and for Magnemite beside Ralts with Gyro Ball and Tackle.
+GYRO_BALL, SPEED = 360, 0x06
+CASES.update({
+	**{f"gyro-player{k}": Case((0x7A000000 + 0x2F4051F * k) & 0xFFFFFFFF, 5,
+	                           {**moves(0, GYRO_BALL, 33), **moves(2, GYRO_BALL, 33), **PLAIN_FOES, **SOLID})
+	   for k in range(6)},
+	**{f"gyro-slow{k}": Case((0x7B000000 + 0x2F4051F * k) & 0xFFFFFFFF, 5,
+	                         {**moves(0, GYRO_BALL, 33), **moves(2, GYRO_BALL, 33), **PLAIN_FOES, **SOLID,
+	                          (0, SPEED): u16(20), (2, SPEED): u16(20)}) for k in range(6)},
+	**{f"gyro-foes{k}": Case((0x7C000000 + 0x30516A1 * k) & 0xFFFFFFFF, 5,
+	                         {**PLAYER, **moves(1, GYRO_BALL, 33), **moves(3, GYRO_BALL, 33), **SOLID})
+	   for k in range(6)},
+})
 
 SLOTS: dict[int, int] = {}   # each player battler's party slot, read while it stands: a fainted battler's byte changes
 

@@ -592,6 +592,28 @@ void magnetRise() {
 	PT_CHECK(none && floating.battlers[0].counters == 0);
 }
 
+// Gyro Ball (battle.md, Gyro Ball): 25 times the target's compared speed over the user's, plus 1, at most 150; the
+// turn's first sort stores the speeds before the move.
+void gyroBall() {
+	PT_CHECK(gyroPower(40, 120) == 76u && gyroPower(10, 100) == kGyroCap && gyroPower(120, 40) == 9u && !gyroPower(0, 40));
+	const Data d = data();
+	BattleState s = wild(14);
+	s.battlers[0].moves = {128, 0, 0, 0};
+	s.battlers[0].pp = {10, 0, 0, 0};
+	s.battlers[1].moves = {45, 0, 0, 0};
+	s.battlers[0].hp = s.battlers[0].maxHp = s.battlers[1].hp = s.battlers[1].maxHp = 300;
+	s.battlers[0].speed = 10;
+	s.battlers[1].speed = 40;
+	auto t = step(s, {.enemySlot = 0}, d);
+	PT_CHECK(t && s.compared[0] == 10 && s.compared[1] == 40);
+	std::uint16_t dealt = 0;
+	for (const Action &a : t ? t->actions : std::vector<Action>{})
+		dealt = a.battler == 0 && a.hit ? a.damage : dealt;
+	PT_CHECK(dealt > 0);
+	const auto saved = load(save(s));
+	PT_CHECK(saved && *saved == s);
+}
+
 // Haze (battle.md, Haze): every battler's stages back to neutral, no draw.
 void haze() {
 	const Data d = data();
@@ -745,6 +767,7 @@ int main() {
 	futureSight();
 	imprison();
 	magnetRise();
+	gyroBall();
 	haze();
 	jumpKick();
 	pursuit();

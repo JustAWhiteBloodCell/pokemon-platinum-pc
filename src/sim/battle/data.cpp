@@ -81,7 +81,7 @@ constexpr std::array kDamagingEffects{
     Effect::PlainDamage, Effect::PriorityDamage, Effect::ParalysisChance, Effect::ConfusionChance, Effect::Drain,
     Effect::FlinchChance, Effect::Recoil,       Effect::RecoilThird,     Effect::LowerOwnDefences, Effect::NeverMiss,
     Effect::PoisonChance, Effect::BurnChance,   Effect::BurnAndThaw,     Effect::Stomp,           Effect::Trap,
-    Effect::Twister,      Effect::IceFang,        Effect::CrashOnMiss,     Effect::Pursuit,
+    Effect::Twister,      Effect::IceFang,        Effect::CrashOnMiss,     Effect::Pursuit,         Effect::GyroBall,
 };
 
 bool damaging(const Move &m) {

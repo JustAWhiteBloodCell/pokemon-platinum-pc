@@ -51,9 +51,22 @@ std::uint32_t moveScore(const Move &m, const Battler &target, const Data &data) 
 	return lifted(m, target) ? 0 : typeScore(m.type, target.types, data.types, kNeutralScore);
 }
 
-Result<std::uint16_t> aiEstimate(const Battler &attacker, const Battler &defender, const Move &m, const Data &data) {
+// The moves whose power the AI works out from the compared speeds, as the battle does (battle.md, Gyro Ball).
+constexpr std::array kSpeedPowered{Effect::GyroBall};
+
+Result<std::uint16_t> aiEstimate(const Battler &attacker, const Battler &defender, const Move &m, const Data &data,
+                                 std::uint32_t attackerSpeed, std::uint32_t defenderSpeed) {
 	if (lifted(m, defender)) {
 		return 0;
+	}
+	if (std::ranges::find(kSpeedPowered, static_cast<Effect>(m.effect)) != kSpeedPowered.end()) {
+		auto power = gyroPower(attackerSpeed, defenderSpeed);
+		if (!power) {
+			return std::unexpected(power.error());
+		}
+		Move powered = m;
+		powered.power = static_cast<std::uint8_t>(*power);
+		return estimate(attacker, defender, powered, data);
 	}
 	// A fixed value is 0 at a type the move cannot touch (battle.md, The enemy's choice: multi-hit and level damage).
 	const bool fixed = m.effect == Effect::LevelDamage || m.effect == Effect::SonicBoom;
@@ -276,7 +289,8 @@ Result<void> unblocked(const BattleState &state, std::uint8_t battler) {
 // What flag 0 reads of the lasting effects for `self` scoring against `target`.
 Lasting lastingFor(const BattleState &state, std::uint8_t self, std::uint8_t target) {
 	return {.chanting = state.chant[self % 2] != 0, .targetLocked = state.locked[target] != 0,
-	        .foreseeing = state.foreseeing[0] || state.foreseeing[1]};
+	        .foreseeing = state.foreseeing[0] || state.foreseeing[1], .selfSpeed = state.compared[self],
+	        .targetSpeed = state.compared[target], .partnerSpeed = state.compared[self ^ 2u]};
 }
 
 }  // namespace
@@ -485,6 +499,7 @@ struct Scoring {
 	std::uint32_t turn;
 	const Data &data;
 	bool chanting, targetLocked, foreseeing;
+	std::uint32_t selfSpeed, targetSpeed, partnerSpeed;
 	std::array<const Move *, 4> moves{};
 	std::array<std::uint16_t, 4> estimated{};
 	std::uint16_t best = 0, strongest = 0;
@@ -512,11 +527,11 @@ Result<void> measuredStatMove(const Battler &self, const Battler &target, const 
                               const Data &data);
 
 // The effects the AI is measured with only under flags 0, 1, 5 and 7 (battle.md: Swift; Lucky Chant; Lock-On;
-// Teleport; Brave Bird; Close Combat; Double Hit; Imprison; Magnet Rise).
+// Teleport; Brave Bird; Close Combat; Double Hit; Imprison; Magnet Rise; Gyro Ball).
 constexpr std::array kChantFlagsOnly{Effect::NeverMiss,   Effect::LuckyChant,       Effect::LockOn,    Effect::Teleport,
                                      Effect::RecoilThird, Effect::LowerOwnDefences, Effect::DoubleHit, Effect::Foresight,
                                      Effect::MeanLook,    Effect::Haze,             Effect::CrashOnMiss, Effect::Pursuit,
-                                     Effect::FutureSight, Effect::Imprison,         Effect::MagnetRise};
+                                     Effect::FutureSight, Effect::Imprison,         Effect::MagnetRise, Effect::GyroBall};
 // The status moves the AI is measured with (battle.md, The enemy's choice).
 constexpr std::array kStatusMeasured{Effect::Confuse,  Effect::PutToSleep, Effect::Paralyse, Effect::Bide,
                                      Effect::LuckyChant, Effect::LockOn,  Effect::Teleport, Effect::Foresight,
@@ -900,7 +915,7 @@ constexpr std::array<FlagUnit, 11> kFlagUnits{scoreBasic,   scoreAttack,  scoreE
 Result<void> estimateAll(Scoring &c, const Battler *partner, std::uint32_t flags) {
 	for (std::size_t s = 0; s < c.moves.size(); ++s) {
 		if (c.moves[s] != nullptr && aiDamaging(*c.moves[s])) {
-			auto d = aiEstimate(c.self, c.target, *c.moves[s], c.data);
+			auto d = aiEstimate(c.self, c.target, *c.moves[s], c.data, c.selfSpeed, c.targetSpeed);
 			if (!d) {
 				return std::unexpected(d.error());
 			}
@@ -922,7 +937,7 @@ Result<void> estimateAll(Scoring &c, const Battler *partner, std::uint32_t flags
 			return fail(std::format("battle: the trainer AI beside move {} of effect 87 is not measured", id));
 		}
 		if ((*m)->effect == Effect::LevelDamage || ((*m)->power > 0 && (*m)->kind != MoveKind::Status)) {
-			auto d = aiEstimate(*partner, c.target, **m, c.data);
+			auto d = aiEstimate(*partner, c.target, **m, c.data, c.partnerSpeed, c.targetSpeed);
 			if (!d) {
 				return std::unexpected(d.error());
 			}
@@ -946,7 +961,8 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
                                       const Battler *targetPartner, Lasting lasting) {
 	Scoring c{.rng = rng, .self = self, .target = target, .partner = partner, .targetPartner = targetPartner, .turn = turn,
 	          .data = data, .chanting = lasting.chanting, .targetLocked = lasting.targetLocked,
-	          .foreseeing = lasting.foreseeing};
+	          .foreseeing = lasting.foreseeing, .selfSpeed = lasting.selfSpeed, .targetSpeed = lasting.targetSpeed,
+	          .partnerSpeed = lasting.partnerSpeed};
 	for (std::size_t s = 0; s < self.moves.size(); ++s) {
 		if (self.moves[s] == 0) {
 			c.score[s] = score::kEmpty;

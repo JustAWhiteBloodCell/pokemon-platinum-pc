@@ -258,6 +258,14 @@ bool standing(const BattleState &state, std::uint8_t battler) {
 	return battler < state.count && state.battlers[battler].hp > 0;
 }
 
+void noteSpeeds(BattleState &state) {
+	for (std::uint8_t b = 0; b < state.count; ++b) {
+		if (standing(state, b)) {
+			state.compared[b] = orderSpeed(state.battlers[b]);
+		}
+	}
+}
+
 bool imprisoned(const BattleState &state, std::uint8_t battler, std::uint16_t move) {
 	for (std::size_t b = (battler + 1u) % 2; b < state.count; b += 2) {
 		const Battler &foe = state.battlers[b];
@@ -409,8 +417,9 @@ std::unexpected<Error> untouchable(const Context &c, std::uint8_t target) {
 }
 
 // The damaging effects with no chance after the hit.
-constexpr std::array kNoChance{Effect::PlainDamage, Effect::PriorityDamage, Effect::NeverMiss,       Effect::Drain,
-                               Effect::Recoil,      Effect::RecoilThird,    Effect::LowerOwnDefences, Effect::Pursuit};
+constexpr std::array kNoChance{Effect::PlainDamage, Effect::PriorityDamage,   Effect::NeverMiss, Effect::Drain,
+                               Effect::Recoil,      Effect::RecoilThird,      Effect::LowerOwnDefences,
+                               Effect::Pursuit,     Effect::GyroBall};
 
 bool hasChance(Effect e) {
 	return std::ranges::find(kNoChance, e) == kNoChance.end();
@@ -596,6 +605,37 @@ bool spreadHit(const BattleState &s, std::uint8_t who, std::uint8_t target, cons
 	return others >= kOthersForSpread;
 }
 
+// Gyro Ball's power at `target` (battle.md, Gyro Ball), from the speeds the last compare stored. A speed changed since
+// that compare is refused: whether the game compares again first is not measured.
+Result<std::uint16_t> gyroBallPower(const BattleState &s, std::uint8_t who, std::uint8_t target) {
+	for (std::uint8_t b : {who, target}) {
+		if (s.compared[b] != orderSpeed(s.battlers[b])) {
+			return fail(std::format("battle: Gyro Ball with battler {}'s speed changed since the last compare is not "
+			                        "measured", b));
+		}
+	}
+	return gyroPower(s.compared[who], s.compared[target]);
+}
+
+// The moves whose power is worked out at their use.
+using PowerHook = Result<std::uint16_t> (*)(const BattleState &, std::uint8_t who, std::uint8_t target);
+constexpr std::array<std::pair<Effect, PowerHook>, 1> kPowerHooks{{{Effect::GyroBall, gyroBallPower}}};
+
+// The move as it strikes `target`: its record, with the power a hook works out.
+Result<Move> poweredAt(const Context &c, std::uint8_t target) {
+	Move m = c.move;
+	for (const auto &[effect, hook] : kPowerHooks) {
+		if (m.effect == effect) {
+			auto power = hook(c.state, c.who, target);
+			if (!power) {
+				return std::unexpected(power.error());
+			}
+			m.power = static_cast<std::uint8_t>(*power);
+		}
+	}
+	return m;
+}
+
 // One target of a damaging move: the critical, random factor and accuracy draws, the damage, drain or recoil, the
 // chance, and a pass after a hit (battle.md, A move's draws; Double battles: passes). A single battle plays a hit on
 // a target its type cannot touch, with no pass after.
@@ -636,7 +676,11 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 	}
 	if (a.hit) {
 		const bool spread = spreadHit(s, c.who, target, m);
-		auto d = damage(self, foe, m, c.data.types, a.critical, random, spread);
+		auto struck = poweredAt(c, target);
+		if (!struck) {
+			return std::unexpected(struck.error());
+		}
+		auto d = damage(self, foe, *struck, c.data.types, a.critical, random, spread);
 		if (!d) {
 			return std::unexpected(d.error());
 		}
@@ -1084,7 +1128,7 @@ const Family kImprisonFamily{.handler = playImprison, .user = true};
 const Family kRiseFamily{.handler = playMagnetRise, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 61> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 62> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -1144,6 +1188,7 @@ const std::array<std::pair<Effect, const Family *>, 61> kFamilies{{
 	{Effect::MeanLook, &kMeanLookFamily},
 	{Effect::Haze, &kHazeFamily},
 	{Effect::FutureSight, &kForeseeFamily},
+	{Effect::GyroBall, &kDamageFamily},
 	{Effect::Imprison, &kImprisonFamily},
 	{Effect::MagnetRise, &kRiseFamily},
 }};

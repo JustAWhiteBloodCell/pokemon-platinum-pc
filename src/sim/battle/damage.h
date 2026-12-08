@@ -28,6 +28,10 @@ namespace pt::sim::battle {
                                            const formats::move::Move &move, const formats::move::TypeTable &types,
                                            bool critical, std::uint8_t random, bool spread = false);
 
+// Gyro Ball's power from the user's and the target's compared speeds (battle.md, Gyro Ball): 25 times the target's
+// over the user's, plus 1, at most 150. A user of speed 0 is refused.
+[[nodiscard]] Result<std::uint16_t> gyroPower(std::uint32_t user, std::uint32_t target);
+
 // Future Sight's damage at its use (battle.md, Future Sight): the formula with no critical hit and the random factor,
 // without the same-type boost or the chart.
 [[nodiscard]] Result<std::uint16_t> foreseenDamage(const Battler &attacker, const Battler &defender,

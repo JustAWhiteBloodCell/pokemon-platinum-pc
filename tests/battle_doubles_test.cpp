@@ -489,7 +489,7 @@ void gamesTurns() {
 		if (r.name.starts_with("natural"))
 			continue;  // their moves have effects the engine does not play
 		std::uint8_t reserves = r.name.starts_with("replace") ? 1 : 0;  // battle_doubles.py's third member
-		BattleState carried{.kind = Kind::Trainer, .count = 4};  // what the record does not hold: the holds, Bide's stores, Lucky Chant, Lock-On and Future Sight, from the engine's last turn
+		BattleState carried{.kind = Kind::Trainer, .count = 4};  // what the record does not hold: the holds, Bide's stores, Lucky Chant, Lock-On, Future Sight and the compared speeds, from the engine's last turn
 		for (std::size_t k = 0; k < r.turns.size(); ++k) {
 			const auto &want = r.turns[k];
 			BattleState s{.kind = Kind::Trainer, .count = 4};
@@ -504,7 +504,10 @@ void gamesTurns() {
 			s.foreseenMove = carried.foreseenMove;
 			s.foreseenDamage = carried.foreseenDamage;
 			s.foreseeing = carried.foreseeing;
+			s.compared = carried.compared;
 			s.battlers = k == 0 ? r.start : r.turns[k - 1].battlers;
+			if (k == 0)
+				noteSpeeds(s);  // the sorts as the battle opens; the cases do not change a speed
 			s.rng.state = want.rng;
 			s.aiFlags = d->trainers[368].aiFlags;
 			s.playerId = r.start[0].trainerId;

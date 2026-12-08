@@ -68,6 +68,7 @@ enum class Effect : std::uint16_t {
 	Teleport = 153,
 	DefenseCurl = 156,
 	CalmMind = 211,
+	GyroBall = 219,  // power from the target's speed over the user's
 	LuckyChant = 240,
 	MagnetRise = 252,  // the user is out of Ground moves' reach for five turns
 	FlareBlitz = 253,
@@ -180,6 +181,8 @@ inline constexpr std::uint32_t kTrapTurn = 0x2000, kTrapTurns = 0xE000, kCurled 
 inline constexpr std::uint32_t kFocused = 0x00100000, kHeld = 0x04000000, kIdentified = 0x20000000;
 inline constexpr std::uint32_t kBideStart = 2 * kBideTurn;  // Bide's two turns of storing (battle.md, Bide)
 inline constexpr unsigned kTrapShift = 13;                 // the hold's counter, bits 13-15
+// Gyro Ball's power: 25 times the target's speed over the user's, plus 1, at most 150 (battle.md, Gyro Ball).
+inline constexpr std::uint32_t kGyroScale = 25, kGyroCap = 150;
 // The move-effect word, battler +0x80 (battle.md, Battlers): Imprison's mark on its user, and the mark every use of it
 // leaves on both foes (battle.md, Imprison).
 inline constexpr std::uint32_t kImprisoning = 0x2000, kImprisonSeen = 0x40000000;
