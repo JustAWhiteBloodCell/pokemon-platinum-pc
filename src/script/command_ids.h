@@ -170,6 +170,7 @@ enum class Command : std::uint16_t {
 	HideClock = 398,
 	GiveReply = 399,
 	Pause = 400,
+	OpenPlainPick = 401,
 	PartyPick = 403,
 	PartyMemberSpecies = 408,
 	HatchedCount = 410,

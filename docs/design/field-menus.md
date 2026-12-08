@@ -129,7 +129,7 @@ on an encounter tile a battle starts, otherwise script 2028 runs; `play_test` fi
 
 ### Picking a member
 
-Command 677 (an in-game trade's script, game-scripts.md, Commands 550-554) opens the same party screen over the field
+Command 677 (an in-game trade's script, game-scripts.md, Commands 550-554), and 401 (game-scripts.md, Command 401), open the same party screen over the field
 while its script waits (`ScriptState::partyScreen`), with `FieldMenus::picking()` set. The cursor moves as above. A
 on a member closes it with that member picked, and B or A on CANCEL with none: `stepMenusInPlay` hands the answer to
 `Game::choosePartyMember`, and the script goes on at the next step. No member menu opens. `field_menu_test` picks the

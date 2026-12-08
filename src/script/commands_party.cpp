@@ -163,7 +163,8 @@ Result<Flow> onEndTrade(Machine &m) {
 	return Flow::Continue;
 }
 
-// 677 opens the party screen to pick a member; 403 gives the pick, or kNoPartyPick.
+// 677 opens the party screen to pick a member; 403 gives the pick, or kNoPartyPick. 401 opens the same screen
+// without 677's check on the member picked, which the engine does not make either (game-scripts.md, Command 401).
 Result<Flow> onOpenPartyPick(Machine &m) {
 	m.state().partyScreen = true;
 	m.state().partyPick.reset();
@@ -599,6 +600,7 @@ void addPartyCommands(Commands &c) {
 	c.set(Command::MakeTrade, onMakeTrade);
 	c.set(Command::EndTrade, onEndTrade);
 	c.set(Command::OpenPartyPick, onOpenPartyPick);
+	c.set(Command::OpenPlainPick, onOpenPartyPick);
 	c.set(Command::PartyPick, given(Command::PartyPick, partyPickAnswer));
 	c.set(Command::GiveWatch, onGiveWatch);
 	c.set(Command::HasWatch, given(Command::HasWatch, hasWatchAnswer));
