@@ -2337,6 +2337,7 @@ rom::Result<PlayDrawing::Prepared> PlayDrawing::prepare(std::uint16_t zone, std:
 	options.around = std::array<float, 2>{around[0], around[2]};
 	options.radius = kRadius;
 	options.doors = doorModels_;
+	options.doors.push_back(kAnimatedPropModel);
 	auto scene = assets::loadZone(image_, tree_, store_, zone, options);
 	if (!scene) {
 		return std::unexpected(Error{"zone " + std::to_string(zone) + ": " + scene.error().message});
@@ -2746,11 +2747,28 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 	if (failed) {
 		return std::unexpected(*failed);
 	}
-	// A door a script animates: its still copy is hidden and its pose drawn. The animation steps every other frame
-	// (O79), held on its last frame.
+	// A door or prop a script animates: its still copy is hidden and its pose drawn, held on its last frame.
 	for (std::size_t i = 0; i < zoneBatches_; ++i) {
 		batches_[i].count = batchCount_[i];
 	}
+	const auto pose = [&](std::size_t d, const Frame &frame) {
+		for (std::size_t i = 0; i < zoneBatches_; ++i) {
+			if (batchDoor_[i] == d) {
+				batches_[i].count = 0;
+			}
+		}
+		const auto base = static_cast<std::uint32_t>(vertices_.size());
+		const auto first = static_cast<std::uint32_t>(indices_.size());
+		vertices_.insert(vertices_.end(), frame.vertices.begin(), frame.vertices.end());
+		for (const std::uint32_t i : frame.indices) {
+			indices_.push_back(base + i);
+		}
+		for (const Frame::Part &part : frame.parts) {
+			batches_.push_back({first + part.first, part.count,
+								{part.texture.get(), part.blend ? render::Blend::Mix : render::Blend::None, part.polygonId}});
+		}
+	};
+	// A door's animation steps every other frame (O79).
 	for (const script::Door &door : shownDoors_) {
 		if (door.animation > 1) {
 			continue;
@@ -2762,23 +2780,18 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 				placed.z > door.z + 1 || poses.empty()) {
 				continue;
 			}
-			for (std::size_t i = 0; i < zoneBatches_; ++i) {
-				if (batchDoor_[i] == d) {
-					batches_[i].count = 0;
-				}
-			}
-			const Frame &pose = poses[std::min<std::size_t>((door.elapsed + 1u) / 2, poses.size() - 1)];
-			const auto base = static_cast<std::uint32_t>(vertices_.size());
-			const auto first = static_cast<std::uint32_t>(indices_.size());
-			vertices_.insert(vertices_.end(), pose.vertices.begin(), pose.vertices.end());
-			for (const std::uint32_t i : pose.indices) {
-				indices_.push_back(base + i);
-			}
-			for (const Frame::Part &part : pose.parts) {
-				batches_.push_back({first + part.first, part.count,
-									{part.texture.get(), part.blend ? render::Blend::Mix : render::Blend::None, part.polygonId}});
-			}
+			pose(d, poses[std::min<std::size_t>((door.elapsed + 1u) / 2, poses.size() - 1)]);
 			break;
+		}
+	}
+	// 572's prop: every prop of the model in the scene, round its poses kPropLoops times and back to the first.
+	if (shownProp_ && shownProp_->animation <= 1 && shownProp_->elapsed >= kPropFirstFrame) {
+		const std::size_t step = (std::size_t{shownProp_->elapsed} - kPropFirstFrame) / kPropPoseFrames;
+		for (std::size_t d = 0; d < sceneDoors_.size() && d < doorFrames_.size(); ++d) {
+			const auto &poses = doorFrames_[d][shownProp_->animation];
+			if (sceneDoors_[d].model == kAnimatedPropModel && !poses.empty()) {
+				pose(d, poses[std::min(step, poses.size() * kPropLoops) % poses.size()]);
+			}
 		}
 	}
 	if (auto drawn = drawBreak(state); !drawn) {

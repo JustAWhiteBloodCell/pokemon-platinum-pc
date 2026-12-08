@@ -243,6 +243,51 @@ void drawnTour(const rom::Image &image, const fs::Tree &tree, apps::PlayOptions 
 	PT_CHECK(!usual.empty() && usual.size() == saving.size() && usual.back() != saving.back() && textures() == usual);
 }
 
+// 572's prop in Hearthome City's zone 105 (game-scripts.md, Command 572): still until kPropFirstFrame, then a new pose
+// every kPropPoseFrames frames, and after kPropLoops rounds of its poses back on the first and still.
+void propAnimated(const rom::Image &image, const fs::Tree &tree, apps::PlayOptions options) {
+	auto device = render::Device::create({.api = render::Api::Vulkan, .software = true});
+	PT_CHECK(device.has_value());
+	if (!device) {
+		return;
+	}
+	auto renderer = render::Renderer::create(**device, render::Settings::accurate());
+	PT_CHECK(renderer.has_value());
+	if (!renderer) {
+		return;
+	}
+	options.zone = 105;
+	auto game = apps::Game::create(image, options);
+	auto drawing = apps::PlayDrawing::create(*renderer, image, tree, nullptr, options);
+	PT_CHECK(game && drawing);
+	if (!game || !drawing) {
+		return;
+	}
+	const auto uvs = [&](std::optional<std::uint16_t> elapsed) {
+		(*drawing)->showPropAnimation(elapsed ? std::optional(script::PropAnimation{0, 4, *elapsed}) : std::nullopt);
+		auto scene = (*drawing)->at((*game)->state(), 4.0f / 3);
+		std::vector<std::array<float, 2>> out;
+		if (scene) {
+			for (const render::Vertex &v : scene->vertices) {
+				out.push_back(v.uv);
+			}
+		}
+		return out;
+	};
+	constexpr std::uint16_t kFirst = apps::kPropFirstFrame, kStep = apps::kPropPoseFrames;
+	const auto still = uvs(std::nullopt), before = uvs(kFirst - 1), first = uvs(kFirst), second = uvs(kFirst + kStep);
+	PT_CHECK(!still.empty() && before == still && first.size() > still.size() && second.size() == first.size() &&
+			 second != first && uvs(kFirst + 1) == first);
+	// The poses come round again: the last step shows the first pose, and so does every frame after it.
+	std::uint16_t poses = 1;
+	while (poses < 100 && uvs(static_cast<std::uint16_t>(kFirst + poses * kStep)) != first) {
+		++poses;
+	}
+	const auto last = static_cast<std::uint16_t>(kFirst + poses * kStep * apps::kPropLoops);
+	PT_CHECK(poses > 1 && poses < 100 && uvs(last) == first && uvs(last + kStep) == first &&
+			 uvs(last - kStep) != first);
+}
+
 // A battery save's place, flags and variables start the game (docs/re/saves.md), people placed by them; the game's
 // whole state saves and loads.
 void fromSave(const rom::Image &image, const apps::PlayOptions &base) {
@@ -2133,6 +2178,7 @@ void playersRom() {
 	auto models = assets::characterModels(tree);
 	PT_CHECK(models && models->contains("billboad") && models->at("billboad") == assets::kBillboardModel);
 	drawnTour(*image, tree, options);
+	propAnimated(*image, tree, options);
 	fromSave(*image, options);
 	savesFromPlay(*image, options);
 	playersSaveCatch(*image, options);

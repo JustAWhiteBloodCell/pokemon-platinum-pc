@@ -100,6 +100,10 @@ struct PlayOptions {
 // 360-364).
 inline constexpr rom::CodeTable kDoorModelTable{5, 0x27D14};
 inline constexpr std::uint32_t kDoorModelCount = 20;
+// The prop whose texture animations 572 plays (game-scripts.md, Command 572): loaded with its poses as doors are. Its
+// pose steps every kPropPoseFrames frames from kPropFirstFrame after the 572 and goes round kPropLoops times.
+inline constexpr std::uint32_t kAnimatedPropModel = 0x1F2;
+inline constexpr std::uint16_t kPropFirstFrame = 5, kPropPoseFrames = 2, kPropLoops = 4;
 [[nodiscard]] rom::Result<std::vector<std::uint32_t>> doorModels(const rom::Image &image);
 // Each sound's player and length, and each species' cry's, from the ROM's sound archive (docs/re/sound.md, Length).
 struct SoundLengths {
@@ -531,6 +535,8 @@ public:
 	void wearSavingLook(bool saving) { saving_ = saving; }
 	// Draws the doors scripts open and shut (ScriptState::doors; O79) from now on.
 	void showDoors(std::span<const script::Door> doors) { shownDoors_.assign(doors.begin(), doors.end()); }
+	// Draws the animation 572 started on the zone's prop of kAnimatedPropModel (ScriptState::propAnimation), from now on.
+	void showPropAnimation(std::optional<script::PropAnimation> shown) { shownProp_ = shown; }
 	// Draws 670's break of a tree or rock (ScriptState::breakEffect) on the tile the player faces, from now on; none
 	// draws nothing (docs/design/field-moves.md, Break).
 	void showBreak(std::optional<script::Break> shown) { shownBreak_ = shown; }
@@ -674,6 +680,7 @@ private:
 	std::map<std::uint16_t, std::vector<Frame>> characters_;  // by look; empty for a look that cannot be drawn
 	std::vector<std::uint32_t> doorModels_;
 	std::vector<script::Door> shownDoors_;
+	std::optional<script::PropAnimation> shownProp_;
 	// The drawn scene's doors with their poses, and each zone batch's door and indices.
 	std::vector<assets::ZoneDoor> sceneDoors_;
 	std::vector<std::array<std::vector<Frame>, 2>> doorFrames_;

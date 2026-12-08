@@ -256,11 +256,21 @@ ZoneScene ZoneBuilder::finish() {
 
 namespace {
 
-// The joint animations door `model` plays when a script opens (0) and shuts (1) it: bm_anime_list.narc's member for
-// the model holds four s32 members of bm_anime.narc from +4, -1 for none (O79). Each read file is kept in `bytes`,
-// which the animations view. One that is not a joint animation (BCA0) is refused.
-Result<std::array<std::optional<formats::JointAnimation>, 2>> doorAnimationsOf(
-	const fs::Tree &tree, std::uint32_t model, std::vector<std::vector<std::uint8_t>> &bytes) {
+// One of a door's or prop's two animations: its joints' or its textures' moves, or neither.
+struct DoorAnimation {
+	std::optional<formats::JointAnimation> joints;
+	std::optional<formats::TextureSrtAnimation> srt;
+	std::uint32_t frames() const { return joints ? joints->frames() : srt ? srt->frames() : 0; }
+};
+using DoorAnimations = std::array<DoorAnimation, 2>;
+constexpr std::string_view kSrtTag = "BTA0";
+
+// The animations door `model` plays when a script opens (0) and shuts (1) it, or prop 0x1F2 plays for 572's A: its
+// bm_anime_list.narc member holds four s32 members of bm_anime.narc from +4, -1 for none (O79). Each read file is kept
+// in `bytes`, which the animations view. A texture SRT animation (BTA0) is read as one, anything else as a joint
+// animation (BCA0), or refused.
+Result<DoorAnimations> doorAnimationsOf(const fs::Tree &tree, std::uint32_t model,
+										std::vector<std::vector<std::uint8_t>> &bytes) {
 	auto list = tree.member("arc/bm_anime_list.narc", model);
 	if (!list) {
 		return std::unexpected(list.error());
@@ -268,8 +278,8 @@ Result<std::array<std::optional<formats::JointAnimation>, 2>> doorAnimationsOf(
 	if (!rom::fits(*list, 4, 8)) {
 		return std::unexpected(Error{"its bm_anime_list entry is short"});
 	}
-	std::array<std::optional<formats::JointAnimation>, 2> out;
-	for (std::size_t k = 0; k < 2; ++k) {
+	DoorAnimations out;
+	for (std::size_t k = 0; k < out.size(); ++k) {
 		const std::size_t at = 4 + k * 4;
 		const auto member = static_cast<std::int32_t>(std::uint32_t{(*list)[at]} | std::uint32_t{(*list)[at + 1]} << 8 |
 													 std::uint32_t{(*list)[at + 2]} << 16 | std::uint32_t{(*list)[at + 3]} << 24);
@@ -281,11 +291,21 @@ Result<std::array<std::optional<formats::JointAnimation>, 2>> doorAnimationsOf(
 			return std::unexpected(file.error());
 		}
 		bytes.emplace_back(file->begin(), file->end());
+		const std::string name = "bm_anime member " + std::to_string(member) + ": ";
+		// A door's animations move its joints; the 572 prop's move its textures (game-scripts.md, Command 572).
+		if (bytes.back().size() >= 4 && std::equal(kSrtTag.begin(), kSrtTag.end(), bytes.back().begin())) {
+			auto animation = formats::TextureSrtAnimation::readFile(bytes.back());
+			if (!animation) {
+				return std::unexpected(Error{name + animation.error().message});
+			}
+			out[k].srt = std::move(*animation);
+			continue;
+		}
 		auto animation = formats::JointAnimation::readFile(bytes.back());
 		if (!animation) {
-			return std::unexpected(Error{"bm_anime member " + std::to_string(member) + ": " + animation.error().message});
+			return std::unexpected(Error{name + animation.error().message});
 		}
-		out[k] = std::move(*animation);
+		out[k].joints = std::move(*animation);
 	}
 	return out;
 }
@@ -373,7 +393,7 @@ Result<ZoneScene> loadZone(const rom::Image &image, const fs::Tree &tree, cache:
 	ZoneBuilder builder(store);
 	std::size_t blocks = 0, buildings = 0;
 	std::vector<ZoneDoor> doors;
-	std::map<std::uint32_t, std::array<std::optional<formats::JointAnimation>, 2>> doorAnimations;  // by model
+	std::map<std::uint32_t, DoorAnimations> doorAnimations;  // by model
 	std::vector<std::vector<std::uint8_t>> animationBytes;  // the animations view them
 	std::map<std::uint32_t, std::optional<std::pair<convert::Mesh, Set>>> buildingModels;  // by member; none: refused
 	for (const std::size_t cell : cells) {
@@ -460,7 +480,7 @@ Result<ZoneScene> loadZone(const rom::Image &image, const fs::Tree &tree, cache:
 				d.z = static_cast<std::int32_t>(cell / grid->width) * 32 + ((p.position[2] + (256 << 12)) >> 16);
 				auto animations = doorAnimations.find(p.model);
 				if (animations == doorAnimations.end()) {
-					animations = doorAnimations.emplace(p.model, std::array<std::optional<formats::JointAnimation>, 2>{}).first;
+					animations = doorAnimations.emplace(p.model, DoorAnimations{}).first;
 					auto read = doorAnimationsOf(tree, p.model, animationBytes);
 					if (!read) {
 						builder.notes().push_back("door " + std::to_string(p.model) + " drawn shut: " + read.error().message);
@@ -468,13 +488,13 @@ Result<ZoneScene> loadZone(const rom::Image &image, const fs::Tree &tree, cache:
 						animations->second = std::move(*read);
 					}
 				}
-				for (std::size_t k = 0; k < 2; ++k) {
-					if (!animations->second[k]) {
-						continue;
-					}
-					for (std::uint32_t f = 0; f < animations->second[k]->frames(); ++f) {
+				for (std::size_t k = 0; k < d.poses.size(); ++k) {
+					const DoorAnimation &a = animations->second[k];
+					const formats::JointAnimation *joints = a.joints ? &*a.joints : nullptr;
+					const PoseOptions more{nullptr, a.srt ? &*a.srt : nullptr};
+					for (std::uint32_t f = 0; f < a.frames(); ++f) {
 						ZoneBuilder posed(store);
-						if (auto added = posed.add(instance, at, sets, sources, &*animations->second[k], f); !added) {
+						if (auto added = posed.add(instance, at, sets, sources, joints, f, std::nullopt, more); !added) {
 							return std::unexpected(added.error());
 						}
 						d.poses[k].push_back(posed.finish());

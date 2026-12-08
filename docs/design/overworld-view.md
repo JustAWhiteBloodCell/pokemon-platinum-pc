@@ -42,8 +42,26 @@ Twinleaf's house door, the members are 7 and 8, eight frames each. By the explai
 the harness): each animation plays forward once and holds its last frame, one step per field tick; with no script on
 it the door has no animation and is drawn at rest. Play draws a door `ScriptState::doors` names, from 363 on, at the
 pose of (frames since the animation started + 1) / 2, held at the last, in place of its still copy; that a field tick
-is two frames is a `guess` that fits 361's wait of 13 (O79). A door whose animation is not a BCA0 file (model 75's
-are texture patterns, BTP0, by the explainer) stays drawn shut, with a note.
+is two frames is a `guess` that fits 361's wait of 13 (O79). An animation that is a texture SRT animation (BTA0) is
+read as one and moves the textures; any other that is not a BCA0 file (model 75's are texture patterns, BTP0, by the
+explainer) leaves the door drawn shut, with a note.
+
+### 572's prop
+
+Command 572 (game-scripts.md, Command 572) plays animation A of the zone's prop of model 0x1F2. Play loads that model
+as a door (`kAnimatedPropModel`), so the prop has its poses. Its bm_anime_list entry names bm_anime members 35 and 36,
+both BTA0 (texture moves), of 31 poses each.
+
+Measured with `.harness/work`'s copy of `script_prop_animation.py`'s run, 572 0 4 in zone 105, counting the
+top-screen pixels that change each frame (`confirmed` for that run): the prop first changes 7 frames after the 572,
+then every other frame, with the same counts every 62 frames (31 poses, two frames each). The last change is 253
+frames after the 572, then nothing but a 44-pixel change every 64 frames that is not the prop. So the poses go round
+four times, and the last step comes back to the first pose. Play draws the prop still until 5 frames after the 572
+(`kPropFirstFrame`). From then it draws pose (frames - 5) / 2, wrapping round the poses, and after four rounds
+(`kPropLoops`) it holds the first pose until the animation ends at 316 frames. Whether the first pose is shown on
+frame 5 or 6 is `likely`, because a frame's picture can lag its frame by one. The script asks for sounds 0x612 4 frames
+after the 572 and 0x5F1 250 frames after it (`ScriptState::sounds`), as measured. Not measured: animation 1, set 3, and
+zones other than 105.
 
 ## The field camera
 

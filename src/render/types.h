@@ -75,7 +75,8 @@ inline constexpr std::size_t kBlends = 2;
 struct Material {
 	const Texture *texture = nullptr;  // none: plain vertex colors. Made by the renderer that draws the scene.
 	Blend blend = Blend::None;
-	// The DS's polygon ID, 0-63, which edge marking compares (EdgeMarking). A pixel that is not opaque keeps the ID beneath.
+	// The DS's polygon ID, 0-63, which edge marking compares (EdgeMarking). A pixel that is not opaque keeps the ID
+	// beneath.
 	std::uint8_t polygonId = 0;
 	bool operator==(const Material &) const = default;
 };
