@@ -1440,7 +1440,9 @@ random factor per target, the spread 3/4, and double power at a battler undergro
 The AI does not estimate it (power 1): its estimate is 0, as for Flail, so flags 1 and 7 score it as a status move.
 Flag 7's move list still gives Earthquake's term for the AI's partner. Flag 0 loads the target's ability up to three
 times: the sound load, a load for Levitate (-10) after a Mold Breaker test, and one for Wonder Guard (-10 unless super
-effective); -10 also at a type it cannot touch. Flag 2 has no block for it.
+effective); -10 also at a type it cannot touch. Flag 2 has no block for it. Flag 1 gives no -1 for a weaker move to a
+move estimated at 0, Flail's and Sucker Punch's too (`likely`, from the explainer: every record plays the same either
+way).
 
 `confirmed`: `battle_doubles.py`'s magnitude cases, as the gust cases with Magnitude: 12 cases, 60 of 60 turns the
 same. With no draw, 30 of them differ; with every band off by one, 2; with the power always 70, 20; without the

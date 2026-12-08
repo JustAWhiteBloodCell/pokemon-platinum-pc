@@ -1007,7 +1007,8 @@ Result<void> scoreAttack(Scoring &c, std::size_t s, const Move &m) {
 	}
 	if (c.estimated[s] >= c.target.hp) {
 		c.score[s] += m.effect == Effect::PriorityDamage ? score::kQuickKnockOut : score::kKnockOut;
-	} else if (c.estimated[s] < c.best) {
+	} else if (c.estimated[s] != 0 && c.estimated[s] < c.best) {
+		// -1 for a weaker move, not for one estimated at 0 (battle.md, Magnitude).
 		c.score[s] += score::kWeaker;
 	} else if (moveScore(m, c.target, c.data) == kFourTimesScore) {
 		return fail("battle: trainer AI flag 1 with a four-times effective move short of a knock-out is not measured");
