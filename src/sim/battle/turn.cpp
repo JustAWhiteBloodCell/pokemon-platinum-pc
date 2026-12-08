@@ -173,6 +173,7 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn) {
 			state.lockedBy[b] = kNoBattler;
 		}
 	}
+	state.followed.fill(kNoBattler);  // Follow Me lasts the turn (battle.md, Follow Me)
 	// Magnet Rise's turns (battle.md, Magnet Rise): at 0 its bit goes.
 	for (std::size_t b = 0; b < std::min<std::size_t>(state.count, std::size(state.battlers)); ++b) {
 		Battler &x = state.battlers[b];

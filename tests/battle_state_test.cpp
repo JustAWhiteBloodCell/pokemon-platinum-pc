@@ -32,6 +32,7 @@ void saveAndLoad() {
 	s.battlers[0].stages[Attack] = 4;
 	s.chant = {3, 0};
 	s.arrived = {0, 2, 0, 0};
+	s.followed = {kNoBattler, 1};
 	auto bytes = save(s);
 	auto back = load(bytes);
 	PT_CHECK(back && *back == s);

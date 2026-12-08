@@ -545,7 +545,8 @@ constexpr std::array kChantFlagsOnly{Effect::NeverMiss,   Effect::LuckyChant,   
 // flag 3 draws for them (battle.md: Focus Energy; Poison Gas; Fake Out; Minimize; Wake-Up Slap).
 constexpr std::array kBasicFlagsOnly{Effect::FocusEnergy, Effect::Poison, Effect::FakeOut, Effect::Minimize,
                                      Effect::WakeUpSlap};
-// Mud Sport and AncientPower are measured under flags 0, 1, 2, 3 and 7 (battle.md, Mud Sport; AncientPower).
+// Mud Sport, AncientPower and Follow Me are measured under flags 0, 1, 2, 3 and 7 (battle.md, Mud Sport; AncientPower;
+// Follow Me).
 constexpr std::uint32_t kSportFlags = aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) |
                                       aiFlag::mask(aiFlag::Bit::Expert) | aiFlag::mask(aiFlag::Bit::Setup) |
                                       aiFlag::mask(aiFlag::Bit::Strongest);
@@ -553,9 +554,10 @@ constexpr std::uint32_t kBasicFlags =
 	aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) | aiFlag::mask(aiFlag::Bit::Strongest);
 // Aqua Ring is measured under flags 0, 1, 3 and 7: flag 2's draw is not (battle.md, Aqua Ring).
 constexpr std::uint32_t kRingFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Setup);
-// The flags each of these effects is measured under (battle.md: Mud Sport; AncientPower; Aqua Ring).
-constexpr std::array<std::pair<Effect, std::uint32_t>, 3> kMeasuredFlags{{
+// The flags each of these effects is measured under (battle.md: Mud Sport; Follow Me; AncientPower; Aqua Ring).
+constexpr std::array<std::pair<Effect, std::uint32_t>, 4> kMeasuredFlags{{
 	{Effect::MudSport, kSportFlags},
+	{Effect::FollowMe, kSportFlags},
 	{Effect::RaiseAllChance, kSportFlags},
 	{Effect::AquaRing, kRingFlags},
 }};
@@ -563,7 +565,8 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 3> kMeasuredFlags{{
 constexpr std::array kStatusMeasured{Effect::Confuse,  Effect::PutToSleep, Effect::Paralyse, Effect::Bide,
                                      Effect::LuckyChant, Effect::LockOn,  Effect::Teleport, Effect::Foresight,
                                      Effect::MeanLook,  Effect::Haze,       Effect::Imprison, Effect::MagnetRise,
-                                     Effect::FocusEnergy, Effect::Poison, Effect::MudSport, Effect::AquaRing};
+                                     Effect::FocusEnergy, Effect::Poison, Effect::MudSport, Effect::AquaRing,
+                                     Effect::FollowMe};
 
 Result<void> measured(const Battler &self, const Battler &target, std::uint16_t id, const Move &m, std::uint32_t flags,
                       const Data &data) {
@@ -755,7 +758,7 @@ constexpr AbilityLoad kNoGuardLoad{{Ability::NoGuard}, 1};
 // The effects whose guess is the sound load alone (battle.md, The AI's ability guess).
 constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::LowerAttack, Effect::Poison,   Effect::FocusEnergy,
                                 Effect::FakeOut,     Effect::Drain,       Effect::MudSport, Effect::AquaRing,
-                                Effect::RaiseAllChance, Effect::WakeUpSlap};
+                                Effect::RaiseAllChance, Effect::WakeUpSlap, Effect::FollowMe};
 // The abilities the AI always knows: a load reads them with no draw.
 constexpr std::array<Ability, 3> kAlwaysKnown{Ability::ShadowTag, Ability::MagnetPull, Ability::ArenaTrap};
 
@@ -977,6 +980,22 @@ using PartnerTerm = Result<int> (*)(const Battler *partner);
 constexpr std::array<std::pair<MoveId, PartnerTerm>, 2> kPartnerTerms{
 	{{MoveId::Discharge, dischargePartner}, {MoveId::FutureSight, futureSightPartner}}};
 
+// Follow Me under flag 7 (battle.md, Follow Me): one draw, and on 64 or more a change by the AI's own HP band and its
+// partner's, each band above 30%, 50% and 90% of the HP. Rows are the AI's band, columns its partner's, lowest first.
+constexpr std::uint8_t kFollowOdds = 64;
+constexpr std::array<std::uint32_t, 3> kFollowBands{30, 50, 90};
+constexpr std::array<std::array<int, 4>, 4> kFollowChange{{
+	{-5, -5, -5, -5},
+	{2, 1, -2, -2},
+	{2, 1, -1, -2},
+	{3, 2, 1, -1},
+}};
+
+std::size_t followBand(const Battler *b) {
+	const std::uint32_t percent = b == nullptr || b->maxHp == 0 ? 0 : hpPercent(*b);
+	return static_cast<std::size_t>(std::ranges::count_if(kFollowBands, [&](std::uint32_t edge) { return percent > edge; }));
+}
+
 // Flag 7: the strongest move, then effectiveness as 40 × the chart's factors (battle.md, Flag 7).
 Result<void> scoreStrongest(Scoring &c, std::size_t s, const Move &m) {
 	const auto partnerHelps = [&] {
@@ -990,6 +1009,10 @@ Result<void> scoreStrongest(Scoring &c, std::size_t s, const Move &m) {
 	const auto rod = [](const Battler *b) { return b != nullptr && b->ability == Ability::LightningRod; };
 	if (m.kind == MoveKind::Status && m.type == Type::Electric && (rod(c.partner) || rod(c.targetPartner))) {
 		return fail("battle: trainer AI flag 7 with an Electric status move beside Lightning Rod is not measured");
+	}
+	if (m.effect == Effect::FollowMe) {
+		c.chance(s, kFollowOdds, kFollowChange[followBand(&c.self)][followBand(c.partner)]);
+		return {};
 	}
 	if (statLowering(m) || !aiDamaging(m)) {
 		return {};

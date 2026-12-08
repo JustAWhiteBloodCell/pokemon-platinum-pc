@@ -75,6 +75,8 @@ Data data() {
 	d.moves[62] = mv(62, 2, 0, 0x00);     // one foe's special defence -2
 	d.moves[63] = mv(11, 2, 0, 0x00);     // the user's stage, at a chosen battler: not played
 	d.moves[95] = mv(1, 2, 0, 0x00);      // sleep at one foe
+	d.moves[96] = mv(172, 2, 0, 0x10, 3);  // Follow Me (not the ROM's number)
+	d.moves[96].accuracy = 0;
 	d.species.resize(2);
 	d.learnsets.resize(2);
 	d.species[1].baseStats = {50, 50, 50, 50, 50, 50};
@@ -139,6 +141,17 @@ void passes() {
 	s.battlers[2].hp = s.battlers[3].hp = 4;
 	s.battlers[1].ability = static_cast<std::uint8_t>(Ability::Trace);  // a foe Trace refuses
 	PT_CHECK(passDraws(s) == 2);
+}
+
+// Follow Me (battle.md, Follow Me): the other side's moves at one foe go to its user for the rest of the turn.
+void followMe() {
+	const Data d = data();
+	BattleState s = four(9, 10, 9, 9, 0x2468ACE0);
+	s.battlers[1].moves = {96, 0, 0, 0};
+	s.battlers[3].moves = {45, 0, 0, 0};
+	auto t = step(s, {.player = {Choice{0, 3}, Choice{0, 3}}}, d);
+	PT_CHECK(t && s.battlers[3].hp == s.battlers[3].maxHp && s.battlers[1].hp < s.battlers[1].maxHp);
+	PT_CHECK(s.followed[0] == kNoBattler && s.followed[1] == kNoBattler);  // cleared at the turn's end
 }
 
 void ai() {
@@ -783,6 +796,7 @@ void multis() {
 int main() {
 	sorting();
 	passes();
+	followMe();
 	ai();
 	flagsPerFoe();
 	turns();

@@ -59,6 +59,7 @@ enum class Effect : std::uint16_t {
 	MeanLook = 106,
 	Minimize = 108,  // evasion one stage up, and the user marked
 	Foresight = 113,
+	FollowMe = 172,  // the other side's single-target moves go to the user this turn
 	Imprison = 192,  // the user's moves blocked for its foes while it stays in
 	Pursuit = 128,  // double power at a battler switching out
 	FutureSight = 148,  // damage worked out now, dealt to the slot two turns' ends later

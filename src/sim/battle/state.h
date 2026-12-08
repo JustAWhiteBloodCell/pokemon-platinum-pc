@@ -54,6 +54,7 @@ enum class Kind : std::uint8_t { Wild = 0, Trainer = 1 };
 
 inline constexpr std::uint8_t kNoBattler = 4;  // in a field that names a battler: none
 inline constexpr std::uint8_t kDoubleCount = 4;  // the battlers of a double battle
+inline constexpr std::uint8_t kSides = 2;  // the player's side (even battlers) and the foes' (odd)
 
 // A battle of 2 or 4 battlers (docs/design/battle-engine.md, One engine). Even battlers are the player's, odd ones the
 // foe's; the battler opposite b is b ^ 1. A single battle uses battlers 0 and 1 only.
@@ -113,6 +114,8 @@ struct BattleState {
 	std::array<std::uint32_t, 4> compared{};
 	// By battler: the turn it came in on, which Fake Out's test compares with `turns` (battle.md, Fake Out).
 	std::array<std::uint32_t, 4> arrived{};
+	// By side: the battler whose Follow Me draws the other side's single-target moves this turn (battle.md, Follow Me).
+	std::array<std::uint8_t, 2> followed{kNoBattler, kNoBattler};
 	bool operator==(const BattleState &) const = default;
 };
 

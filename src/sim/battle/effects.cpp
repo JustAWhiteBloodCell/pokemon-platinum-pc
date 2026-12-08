@@ -376,6 +376,11 @@ std::array<std::uint8_t, 2> foesOf(std::uint8_t b) {
 // The chosen foe, or when it is down a retarget: the draw's low bit picks a foe, the other when that one is down
 // (battle.md, Double battles).
 std::uint8_t aimAt(BattleState &s, std::uint8_t who, std::uint8_t chosen) {
+	// Follow Me on the other side draws the move to its user while it stands (battle.md, Follow Me).
+	const std::uint8_t follow = s.followed[(who + 1u) % kSides];
+	if (follow != kNoBattler && standing(s, follow)) {
+		return follow;
+	}
 	if (standing(s, chosen)) {
 		return chosen;
 	}
@@ -1170,6 +1175,18 @@ Result<void> playImprison(Context &c) {
 	return {};
 }
 
+// Follow Me (battle.md, Follow Me): no draw and no failure; the user's side takes it as its Follow Me user, the last
+// one this turn, for the rest of the turn.
+Result<void> playFollowMe(Context &c) {
+	c.state.followed[c.who % kSides] = c.who;
+	Action a = actionOf(c, c.who);
+	a.hit = true;
+	pass(c.state);
+	c.turn.actions.push_back(a);
+	pass(c.state);
+	return {};
+}
+
 // The mark each self-marking move sets in its user's move-effect word (battle.md: Mud Sport; Aqua Ring).
 constexpr std::array<std::pair<Effect, std::uint32_t>, 2> kMarks{{
 	{Effect::MudSport, kMudSport},
@@ -1288,10 +1305,11 @@ const Family kForeseeFamily{.handler = playFutureSight, .chosen = true};
 const Family kImprisonFamily{.handler = playImprison, .user = true};
 const Family kRiseFamily{.handler = playMagnetRise, .user = true};
 const Family kMudSportFamily{.handler = playMark, .field = true};
+const Family kFollowFamily{.handler = playFollowMe, .user = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 71> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 72> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -1362,6 +1380,7 @@ const std::array<std::pair<Effect, const Family *>, 71> kFamilies{{
 	{Effect::AquaRing, &kAquaRingFamily},
 	{Effect::Minimize, &kStatFamily},
 	{Effect::WakeUpSlap, &kDamageFamily},
+	{Effect::FollowMe, &kFollowFamily},
 	{Effect::RaiseAllChance, &kDamageFamily},
 }};
 

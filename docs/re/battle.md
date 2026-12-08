@@ -732,6 +732,29 @@ at 300 HP: 12 cases, 72 of 72 turns the same, foes' choices included.
 **Not measured, refused by the engine:** the AI with Wake-Up Slap under flags past 0, 1 and 7 (flag 2 scores it by the
 type chart and the target's sleep).
 
+## Follow Me
+
+**Effect 172** (Follow Me, move 266, priority 3, on the user) makes no draw and cannot fail. It marks its user's side
+(bit 0x100000 of the side record at ctx+0x1C4 + 8 x side, the user in bits 21-22; a second user that turn replaces
+the first), with two passes, as Aqua Ring's success. For the rest of the turn a move of the other side aimed at one
+battler goes to the marked battler while it stands, with no draw; spread moves and moves at the user or its side are
+not redirected. The mark is cleared after the turn's end effects, at every turn's end, and not at a faint or a switch.
+The explainer's reading is `~/pt-explainer/out/effect-172.txt` and `follow-me-wakeup.txt`.
+
+**The AI.** Flag 0 loads the target's ability once (as Mud Sport); flags 1, 2 and 3 do nothing. Flag 7 makes one
+draw: on 64 or more (of 256) the score changes by the AI's own HP and its partner's, each in bands above 30%, 50% and
+90% of the HP (floored percent, strictly above): own at 30% or less -5; own above 90% with the partner above 90%, 51-90,
+31-50 or at most 30: -1, +1, +2, +3; own 51-90: -2, -1, +1, +2; own 31-50: -2 (partner above 50), +1, +2.
+
+`confirmed`: `battle_doubles.py`'s follow cases, Follow Me beside Tackle for Magnemite next to Ralts with Tackle and
+Growl, the two foes' HP set per case so 10 of the table's band pairs come up, and Follow Me beside Tackle for both
+player battlers against Tackle and Growl or Leer, six turns: 12 cases, 72 of 72 turns the same, 34 moves redirected,
+every foe choice the game's.
+
+**Not measured:** a move aimed at one foe at random (target kind 2, which the engine does not play), read as
+redirected too without its draw; a move aimed at the user's own ally, which the engine redirects as the explainer
+guesses; Lightning Rod beside it.
+
 ## Magnet Rise
 
 **Effect 252** (Magnet Rise, move 393) makes no draw. It fails while the user's turns of it run (bits 13-15 of the

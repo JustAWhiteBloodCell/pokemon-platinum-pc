@@ -383,6 +383,18 @@ CASES.update({
 	                         {**PLAYER, **moves(1, WAKE_UP_SLAP, 33), **moves(3, 33, WAKE_UP_SLAP), **SOLID,
 	                          (0, STATUS): ASLEEP, (2, STATUS): ASLEEP}) for k in range(6)},
 })
+# Follow Me (266, effect 172, priority 3: the other side's single-target moves go to its user this turn). For Magnemite
+# beside Ralts with Tackle and Growl, Magnemite's and Ralts' HP set per case so flag 7's table comes up in its bands; and
+# for both player battlers beside Tackle against Tackle and Growl or Leer. Six turns at 300 maximum HP.
+FOLLOW_ME = 266
+FOLLOW_HP = [(300, 300), (200, 300), (120, 300), (80, 300), (300, 120), (300, 60)]
+CASES.update({
+	**{f"follow-foes{k}": Case((0x48000000 + 0x30516A1 * k) & 0xFFFFFFFF, 6,
+	                           {**PLAYER, **moves(1, FOLLOW_ME, 33), **moves(3, 33, 45), **SOLID,
+	                            (1, HP): u16(FOLLOW_HP[k][0]), (3, HP): u16(FOLLOW_HP[k][1])}) for k in range(6)},
+	**{f"follow-player{k}": Case((0x49000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+	                             {**moves(0, FOLLOW_ME, 33), **moves(2, FOLLOW_ME, 33), **SOLID}) for k in range(6)},
+})
 # Gyro Ball (360, effect 219: power 25 x the target's speed / the user's + 1, at most 150, from the speeds the last
 # turn-order compare stored). For both player battlers against Tackle and Growl or Leer, at their own speed and at speed
 # 20 (the turn's first compare stores it before any move); and for Magnemite beside Ralts with Gyro Ball and Tackle.
