@@ -425,12 +425,21 @@ Toss against the wild Starly (Normal and Flying), the Starly's beside Tackle, an
 
 **Effect 130** (SonicBoom, move 49) draws and plays the same way, for 20 HP. In a double battle it draws as effect 87:
 accuracy, a pass after the hit and one at the end. The trainer's scoring estimates it at 20, as a damaging move for
-flags 0, 1 and 5 (the explainer's reading of the estimate, by move id). `confirmed`: `battle_turns.py`'s sonic cases,
+flags 0, 1, 5 and 7, and flag 7 skips its resisted and super-effective steps, as for effect 87 (the explainer's
+reading). `confirmed` in doubles: `battle_doubles.py`'s sonic cases, battler 2's SonicBoom and Magnemite's beside
+Tackle under flags 0 and 7 (chosen 39 times in 42), with Ralts's Teleport beside Tackle: 6 cases, 42 of 42 turns. `confirmed`: `battle_turns.py`'s sonic cases,
 the player's SonicBoom against the wild Starly, and the trainer's Pokémon's beside Tackle under flags 0x23 (where
 flag 1's −1 for the weaker Tackle made it choose SonicBoom every turn): 9 cases, 72 of 72 turns the same.
 
 **Not measured, refused by the engine:** a target the move's type cannot touch (Night Shade on a Normal type), and the
-trainer's AI with effect 130 under flag 7 or on another move id.
+trainer's AI with effect 130 on another move id.
+
+**Teleport** (move 100, effect 153) fails in a trainer battle, for either side: no draw, the PP spent, then a miss's 2
+draws in a single battle, or only the pass at the end in a double battle. Flag 0 takes 10 off it always; flag 5
+takes its chance as on any status move (the explainer's reading). `confirmed`: `battle_turns.py`'s tele cases, the
+trainer's Pokémon with Tackle beside Teleport under flags 0x23 (never chosen, as the 10 off predicts) and the
+player's Teleport in the trainer battle: 9 cases, 66 of 66 turns; and Ralts's Teleport in the doubles sonic cases
+(chosen 20 times in 42, under flag 7 alone). In a wild battle it flees, which is refused.
 
 ## Multi-hit moves
 
@@ -1173,9 +1182,9 @@ moves, 63 recoils, 122 losses to poison or a burn, 67 to a hold, 81 stat drops b
 48 cases, 18 moves used by the player, and the wild Starly's or the trainer's stat moves (flags 0x23). Last run:
 **408 of 408 turns the same**.
 
-**Move coverage.** Single battles play 198 of the ROM's 470 move records: 132 damaging moves (among them effects 0,
+**Move coverage.** Single battles play 199 of the ROM's 470 move records: 132 damaging moves (among them effects 0,
 103, 6, 76, 3, 31, 48, 17, 2, 4, 125, 150, 42 and 68-73), the 34 stat-stage moves, the 3 of effect 49, the 10 of
-effects 1 and 67, the 2 of effect 87, SonicBoom, the 12 of effect 29, Bide, Lucky Chant and Lock-On (wild_test's moveSurvey prints the count). `tests/wild_test.cpp` (moveSurvey, with PT_ROM) counts which effects the early game's Pokémon use:
+effects 1 and 67, the 2 of effect 87, SonicBoom, the 12 of effect 29, Bide, Lucky Chant, Lock-On and Teleport (wild_test's moveSurvey prints the count). `tests/wild_test.cpp` (moveSurvey, with PT_ROM) counts which effects the early game's Pokémon use:
 273 wild Pokémon (grass slots of level 15 or less, their last four moves) and 414 trainers' Pokémon (trainers whose
 Pokémon are all level 22 or less). A Pokémon counts once per effect. The most used: plain damage 430, effect 19
 (Leer, Tail Whip) 245, effect 103 (Quick Attack's priority) 244, effect 18 (Growl) 95, effect 3 (drain: Leech Life,
@@ -1324,8 +1333,8 @@ the Turtwigs (Grass), 60 turns, 120 enemy choices the same; for the double step:
 (Fire) against the Turtwigs, 30 turns, 60 enemy choices the same. The four-times step is `likely`. The ally at 0% is `likely` (no case has a fallen player battler then).
 
 **The ROM's trainers.** `battle_doubles_test` (with PT_ROM) lists, for each of the 28 trainers of battle kind 2, the
-moves a double battle does not play and the AI's refusals on its first choice. 15 have none: 15, 112, 155, 165,
-182, 207, 223, 290, 368, 533, 795-798 and 884. The rest use, most often, effect 6 (4 trainers: there in moves aimed
+moves a double battle does not play and the AI's refusals on its first choice. 16 have none: 15, 112, 155, 165,
+182, 207, 223, 290, 368, 533, 795-798, 883 and 884. The rest use, most often, effect 6 (4 trainers: there in moves aimed
 at every other battler, Discharge), 148, 192 and 265 (3 each), and other effects (1 or 2 each).
 `tests/play_test.cpp` (doublesThrough) plays trainer 112's battle from a script's request through `apps::Game`, as
 pt_play does, against three level 30 Turtwigs, the first at 1 HP: a win in 3 turns, the third Turtwig sent in for

@@ -466,7 +466,7 @@ Result<void> played(std::uint16_t move, const Data &data) {
 	const auto change = statChange(mv);
 	if ((damaging(mv) && (mv.target == chosenTarget || mv.target == bothFoes)) ||
 	    (change && (change->self ? mv.target == user : mv.target == chosenTarget || mv.target == bothFoes)) ||
-	    (mv.effect == bide && mv.target == user) || (mv.effect == luckyChant && mv.target == userSide) ||
+	    (mv.effect == bide && mv.target == user) || (mv.effect == luckyChant && mv.target == userSide) || (mv.effect == teleport && mv.target == user) ||
 	    (mv.effect == lockOn && mv.target == chosenTarget) ||
 	    ((mv.effect == putToSleep || mv.effect == confuse || mv.effect == paralyse || mv.effect == levelDamage ||
 	      mv.effect == sonicBoom ||
@@ -737,6 +737,13 @@ Result<Turn> step(DoubleState &live, const TurnInput &input, const Data &data) {
 		}
 		if (e == lockOn) {
 			playLock(state, who, choice[who], turn);
+			continue;
+		}
+		if (e == teleport) {
+			// It fails in a trainer's battle: no draw, the pass at the end (battle.md, Teleport).
+			turn.actions.push_back(Action{.battler = who, .slot = choice[who].slot, .target = who,
+			                              .move = self.moves[choice[who].slot]});
+			pass(state);
 			continue;
 		}
 		auto played = e == bide ? playBide(state, who, choice[who], biding, turn)

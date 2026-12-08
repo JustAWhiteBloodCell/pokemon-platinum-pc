@@ -658,10 +658,11 @@ void moveSurvey() {
 		fixed += d.moves[m].effect == battle::levelDamage || d.moves[m].effect == battle::sonicBoom;
 		multi += d.moves[m].effect == battle::multiHit && d.moves[m].kind < 2;
 		bides += d.moves[m].effect == battle::bide;
-		chants += d.moves[m].effect == battle::luckyChant || d.moves[m].effect == battle::lockOn;
+		chants += d.moves[m].effect == battle::luckyChant || d.moves[m].effect == battle::lockOn ||
+		          d.moves[m].effect == battle::teleport;
 	}
 	std::printf("wild_test: single battles play %d of %d move records: %d damaging, %d stat-stage, %d confusing, %d "
-	            "putting to sleep or paralysing, %d of fixed damage, %d multi-hit, %d Bide, %d Lucky Chant or Lock-On\n",
+	            "putting to sleep or paralysing, %d of fixed damage, %d multi-hit, %d Bide, %d Lucky Chant, Lock-On or Teleport\n",
 	            damage + stat + confusing + statusMoves + fixed + multi + bides + chants, records, damage, stat, confusing,
 	            statusMoves, fixed, multi, bides, chants);
 	PT_CHECK(wildCount > 0 && trainerCount > 0);

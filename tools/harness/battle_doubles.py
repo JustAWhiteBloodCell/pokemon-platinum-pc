@@ -111,9 +111,9 @@ LOCK = {**moves(0, 33, 33), **moves(2, 33, 33), **moves(1, 33, 199), **moves(3, 
         (1, 0x1E): bytes([0]), (3, 0x1E): bytes([0])}  # accuracy stages
 CASES.update({f"lock{k}": Case((0x55000000 + 0x2E6F7B1 * k) & 0xFFFFFFFF, 10, LOCK) for k in range(6)})
 # SonicBoom (49, effect 130) for battler 2 and beside Tackle for Magnemite; Teleport (100, effect 153) beside Tackle
-# for Ralts.
+# for Ralts. Seven turns: by the eighth a foe can faint, and the level gained rebuilds HP from the party.
 SONIC = {**moves(0, 33, 33), **moves(2, 49), **moves(1, 33, 49), **moves(3, 33, 100), **LONG}
-CASES.update({f"sonic{k}": Case((0x56000000 + 0x2E6F7B1 * k) & 0xFFFFFFFF, 8, SONIC) for k in range(6)})
+CASES.update({f"sonic{k}": Case((0x56000000 + 0x2E6F7B1 * k) & 0xFFFFFFFF, 7, SONIC) for k in range(6)})
 # Quick Attack (98, priority +1) for both player battlers: the turn's order puts priority first, at speeds 9, 10, 9 and
 # 9 (battle.md, Double battles: sorting by speed). Flag 7 with Quick Attack in the AI is not measured (O90).
 QUICK_DOUBLES = {**moves(0, 98, 98), **moves(2, 98, 98), **PLAIN_FOES, **LONG}

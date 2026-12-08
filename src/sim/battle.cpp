@@ -854,6 +854,12 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 				}
 			}
 		}
+	} else if (m.effect == teleport) {
+		if (state.kind != Kind::Trainer) {
+			return fail("battle: Teleport outside a trainer battle is not measured");
+		}
+		failed = true;  // no draw; it fails in a trainer battle (battle.md, Teleport)
+		a.hit = true;
 	} else if (m.effect == lockOn) {
 		// No draw: its accuracy is 0 (battle.md, Lock-On).
 		a.hit = true;
@@ -2129,23 +2135,22 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 		}
 		const std::uint16_t e = (*m)->effect;
 		if (!aiDamaging(**m) && !statChange(**m) && e != confuse && e != putToSleep && e != paralyse && e != bide &&
-		    e != luckyChant && e != lockOn) {
+		    e != luckyChant && e != lockOn && e != teleport) {
 			return fail(std::format("battle: the trainer AI with a move of effect {} is not measured", (*m)->effect));
 		}
 		if (e == recoil) {
 			return fail("battle: the trainer AI with a recoil move is not measured");
 		}
-		if ((e == luckyChant || e == lockOn) && (flags & ~0xA3u) != 0) {
-			return fail("battle: the trainer AI with Lucky Chant or Lock-On under flags past 0, 1, 5 and 7 is not "
-			            "measured");
+		if ((e == luckyChant || e == lockOn || e == teleport) && (flags & ~0xA3u) != 0) {
+			return fail("battle: the trainer AI with Lucky Chant, Lock-On or Teleport under flags past 0, 1, 5 and 7 "
+			            "is not measured");
 		}
 		constexpr std::uint16_t seismicToss = 69, nightShade = 101;
 		if (e == levelDamage && self.moves[s] != seismicToss && self.moves[s] != nightShade) {
 			return fail(std::format("battle: the trainer AI with move {} of effect 87 is not measured", self.moves[s]));
 		}
-		if (e == sonicBoom && (self.moves[s] != 49 || (flags >> 7 & 1) != 0)) {
-			return fail(std::format("battle: the trainer AI with move {} of effect 130, or under flag 7, is not "
-			                        "measured", self.moves[s]));
+		if (e == sonicBoom && self.moves[s] != 49) {
+			return fail(std::format("battle: the trainer AI with move {} of effect 130 is not measured", self.moves[s]));
 		}
 		if ((e == multiHit || e == levelDamage || e == sonicBoom) &&
 		    (untouched(**m, target, data.types) || target.ability == 25)) {
@@ -2295,6 +2300,9 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 				if ((m->effect == putToSleep || m->effect == paralyse) && target.status != 0) {
 					score[s] -= 10;  // battle.md, Sleep
 				}
+				if (m->effect == teleport) {
+					score[s] -= 10;  // battle.md, Teleport
+				}
 				if (m->effect == luckyChant && chanting) {
 					score[s] -= 10;  // battle.md, Lucky Chant
 				}
@@ -2401,11 +2409,11 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 				// Effectiveness as 40 × the chart's factors: 20 a half, 10 a quarter, 80 double, 160 four times
 				// (battle.md, Flag 7).
 				const std::uint32_t effect = typeScore(m->type, target.types, data.types, 40);
-				if (effect == 10 && m->effect != levelDamage) {
+				const bool chart = m->effect != levelDamage && m->effect != sonicBoom;  // (battle.md, Flag 7)
+				if (effect == 10 && chart) {
 					return fail(std::format("battle: trainer AI flag 7 with a move of effectiveness {}/40 is not measured",
 					                        effect));
 				}
-				const bool chart = m->effect != levelDamage;  // level damage skips both chart steps (battle.md, Flag 7)
 				if (chart && effect == 20) {
 					if (targetPartner == nullptr) {
 						return fail("battle: trainer AI flag 7 with a resisted move outside a double battle is not measured");
