@@ -1,6 +1,7 @@
 #include "sim/battle/damage.h"
 
 #include <algorithm>
+#include <limits>
 #include <format>
 
 namespace pt::sim::battle {
@@ -83,6 +84,47 @@ bool superEffective(const Move &move, const Battler &defender, const TypeTable &
 	return (effectFlags(move.type, defender.types, types) & superFlag) != 0;
 }
 
+namespace {
+
+// The move's power after a pinch ability's boost.
+std::uint64_t pinchPower(const Battler &attacker, const Move &move) {
+	// Overgrow, Blaze, Torrent and Swarm raise their type's power by half at a third of the HP or less (battle.md,
+	// Pinch abilities).
+	struct Pinch {
+		Ability ability;
+		Type type;
+	};
+	constexpr std::array<Pinch, 4> pinch{
+	    {{Ability::Overgrow, Type::Grass}, {Ability::Blaze, Type::Fire}, {Ability::Torrent, Type::Water}, {Ability::Swarm, Type::Bug}}};
+	std::uint64_t power = move.power;
+	for (const auto &[ability, type] : pinch) {
+		if (attacker.ability == ability && move.type == type && attacker.hp <= attacker.maxHp / kPinchShare) {
+			power = power * kBoostTenths / kFactorUnit;
+		}
+	}
+	return power;
+}
+
+// The damage after the type chart's factors against each of the defender's types; at least 1 unless immune.
+std::uint64_t typeFactored(std::uint64_t x, std::uint8_t type, const Battler &defender, const TypeTable &types) {
+	bool immune = false;
+	for (const auto &row : types.rows) {
+		if (row.attacker != type) {
+			continue;
+		}
+		if (row.defender == defender.types[0] || row.defender == defender.types[1]) {
+			x = x * row.factor / kFactorUnit;
+			immune = immune || row.factor == 0;
+		}
+	}
+	if (x == 0 && !immune) {
+		x = 1;
+	}
+	return x;
+}
+
+}  // namespace
+
 Result<std::uint16_t> damage(const Battler &attacker, const Battler &defender, const Move &move,
                              const TypeTable &types, bool critical, std::uint8_t random, bool spread) {
 	if (move.kind == MoveKind::Status || move.power == 0) {
@@ -107,20 +149,7 @@ Result<std::uint16_t> damage(const Battler &attacker, const Battler &defender, c
 	if (defence == 0) {
 		return fail("battle: a defence of 0");
 	}
-	// Overgrow, Blaze, Torrent and Swarm raise their type's power by half at a third of the HP or less (battle.md,
-	// Pinch abilities).
-	struct Pinch {
-		Ability ability;
-		Type type;
-	};
-	constexpr std::array<Pinch, 4> pinch{
-	    {{Ability::Overgrow, Type::Grass}, {Ability::Blaze, Type::Fire}, {Ability::Torrent, Type::Water}, {Ability::Swarm, Type::Bug}}};
-	std::uint64_t power = move.power;
-	for (const auto &[ability, type] : pinch) {
-		if (attacker.ability == ability && move.type == type && attacker.hp <= attacker.maxHp / kPinchShare) {
-			power = power * kBoostTenths / kFactorUnit;
-		}
-	}
+	const std::uint64_t power = pinchPower(attacker, move);
 	std::uint64_t x = (attacker.level * kLevelScale / kLevelShare + kLevelBase) * power * attack / defence / kFormulaDivisor;
 	if (attacker.ability == Ability::Guts && attacker.status != 0) {
 		return fail("battle: Guts with a status is not measured");
@@ -139,20 +168,8 @@ Result<std::uint16_t> damage(const Battler &attacker, const Battler &defender, c
 	if (move.type == attacker.types[0] || move.type == attacker.types[1]) {
 		x = x * kBoostTenths / kFactorUnit;
 	}
-	bool immune = false;
-	for (const auto &row : types.rows) {
-		if (row.attacker != move.type) {
-			continue;
-		}
-		if (row.defender == defender.types[0] || row.defender == defender.types[1]) {
-			x = x * row.factor / kFactorUnit;
-			immune = immune || row.factor == 0;
-		}
-	}
-	if (x == 0 && !immune) {
-		x = 1;
-	}
-	return static_cast<std::uint16_t>(std::min<std::uint64_t>(x, 0xFFFF));
+	x = typeFactored(x, move.type, defender, types);
+	return static_cast<std::uint16_t>(std::min<std::uint64_t>(x, std::numeric_limits<std::uint16_t>::max()));
 }
 
 // The product of the chart's factors for `attack` against the defender's types, each row once, in tenths ×

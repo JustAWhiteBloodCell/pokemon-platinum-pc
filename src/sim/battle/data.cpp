@@ -85,13 +85,14 @@ bool damaging(const Move &m) {
 	       m.power > 0;
 }
 
-Result<Data> readData(const rom::Image &image) {
-	const fs::Tree tree(image);
+namespace {
+
+// Every move record (moves.md).
+Result<void> readMoves(const fs::Tree &tree, Data &data) {
 	auto archive = tree.archive("poketool/waza/pl_waza_tbl.narc");
 	if (!archive) {
 		return std::unexpected(archive.error());
 	}
-	Data data;
 	data.moves.resize(archive->size());
 	for (std::size_t i = 1; i < archive->size(); ++i) {  // member 0 is no move
 		auto bytes = archive->member(i);
@@ -101,6 +102,11 @@ Result<Data> readData(const rom::Image &image) {
 		}
 		data.moves[i] = *m;
 	}
+	return {};
+}
+
+// The type table's overlay: the type table and the loss rates; the prize rates once the classes are known.
+Result<rom::Bytes> readOverlay(const rom::Image &image, Data &data) {
 	const auto &overlays = image.overlays();
 	const auto ov = std::find_if(overlays.begin(), overlays.end(), [](const rom::Overlay &o) {
 		return o.id == formats::move::kTypeTableOverlay;
@@ -121,6 +127,11 @@ Result<Data> readData(const rom::Image &image) {
 		return fail("battle: the loss rates lie outside the type table's overlay");
 	}
 	std::copy_n(code->begin() + kLossRatesOffset, data.lossRates.size(), data.lossRates.begin());
+	return *code;
+}
+
+// Species, learnsets and growth tables (species.md).
+Result<void> readSpecies(const fs::Tree &tree, Data &data) {
 	auto personal = tree.archive("poketool/personal/pl_personal.narc");
 	auto learnsets = tree.archive("poketool/personal/wotbl.narc");
 	auto items = tree.archive("itemtool/itemdata/pl_item_data.narc");
@@ -157,6 +168,11 @@ Result<Data> readData(const rom::Image &image) {
 		}
 		data.growth.push_back(*table);
 	}
+	return {};
+}
+
+// Trainers and their parties (trainers.md). Returns the number of trainer classes.
+Result<std::uint8_t> readTrainers(const fs::Tree &tree, Data &data) {
 	auto records = tree.archive("poketool/trainer/trdata.narc");
 	auto parties = tree.archive("poketool/trainer/trpoke.narc");
 	if (!records || !parties) {
@@ -179,6 +195,12 @@ Result<Data> readData(const rom::Image &image) {
 		data.trainers.push_back(*t);
 		data.parties.push_back(std::move(*party));
 	}
+	return classes;
+}
+
+// The tables by trainer class: genders in the ARM9 code, prize rates in the type table's overlay.
+Result<void> readClassTables(const rom::Image &image, rom::Bytes overlay, std::uint8_t classes,
+                             Data &data) {
 	const auto &arm9 = image.header().arm9;
 	if (std::size_t{arm9.romOffset} + arm9.size > image.bytes().size() ||
 	    !rom::fits(image.bytes().subspan(arm9.romOffset, arm9.size), kClassGendersOffset, classes)) {
@@ -186,11 +208,36 @@ Result<Data> readData(const rom::Image &image) {
 	}
 	const auto table = image.bytes().subspan(arm9.romOffset + kClassGendersOffset, classes);
 	data.classGenders.assign(table.begin(), table.end());
-	if (!rom::fits(*code, kPrizeRatesOffset, classes)) {
+	if (!rom::fits(overlay, kPrizeRatesOffset, classes)) {
 		return fail("battle: the prize rates lie outside the type table's overlay");
 	}
-	const auto rates = code->subspan(kPrizeRatesOffset, classes);
+	const auto rates = overlay.subspan(kPrizeRatesOffset, classes);
 	data.prizeRates.assign(rates.begin(), rates.end());
+	return {};
+}
+
+}  // namespace
+
+Result<Data> readData(const rom::Image &image) {
+	const fs::Tree tree(image);
+	Data data;
+	if (auto r = readMoves(tree, data); !r) {
+		return std::unexpected(r.error());
+	}
+	auto overlay = readOverlay(image, data);
+	if (!overlay) {
+		return std::unexpected(overlay.error());
+	}
+	if (auto r = readSpecies(tree, data); !r) {
+		return std::unexpected(r.error());
+	}
+	auto classes = readTrainers(tree, data);
+	if (!classes) {
+		return std::unexpected(classes.error());
+	}
+	if (auto r = readClassTables(image, *overlay, *classes, data); !r) {
+		return std::unexpected(r.error());
+	}
 	return data;
 }
 

@@ -155,6 +155,29 @@ Result<void> endOfTurn(BattleState &state, Turn &turn) {
 // opening draws, each battler's move after a sort by speed, the end of the turn, and its closing draws: two sorts, a
 // pass, a sort. A single battle ends at a faint (battle.md, Fainting); a double one waits for the player's member
 // when one of its battlers is down with one left (Double battles: a replacement).
+// The turn's end after every battler acted: end-of-turn effects, the sorts the game makes, and a replacement wait.
+Result<void> closeTurn(BattleState &state, Turn &turn) {
+	if (auto r = endOfTurn(state, turn); !r) {
+		return r;
+	}
+	(void)sortBySpeed(state);
+	(void)sortBySpeed(state);
+	for (std::uint8_t b : {std::uint8_t{0}, std::uint8_t{2}}) {
+		if (b < state.count && !standing(state, b) && state.playerReserves > 0) {
+			// The game sorts twice more and waits for the member (battle.md, Double battles: a replacement).
+			(void)sortBySpeed(state);
+			(void)sortBySpeed(state);
+			state.replacing = b;
+			state.turns += 1;
+			return {};
+		}
+	}
+	pass(state);
+	(void)sortBySpeed(state);
+	state.turns += 1;
+	return {};
+}
+
 Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, const Data &data, Turn &turn) {
 	std::array<int, 4> priority{};
 	for (std::uint8_t b = 0; b < state.count; ++b) {
@@ -201,25 +224,7 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 			return {};
 		}
 	}
-	if (auto r = endOfTurn(state, turn); !r) {
-		return r;
-	}
-	(void)sortBySpeed(state);
-	(void)sortBySpeed(state);
-	for (std::uint8_t b : {std::uint8_t{0}, std::uint8_t{2}}) {
-		if (b < state.count && !standing(state, b) && state.playerReserves > 0) {
-			// The game sorts twice more and waits for the member (battle.md, Double battles: a replacement).
-			(void)sortBySpeed(state);
-			(void)sortBySpeed(state);
-			state.replacing = b;
-			state.turns += 1;
-			return {};
-		}
-	}
-	pass(state);
-	(void)sortBySpeed(state);
-	state.turns += 1;
-	return {};
+	return closeTurn(state, turn);
 }
 
 }  // namespace
@@ -462,7 +467,8 @@ Result<std::uint8_t> sendInNext(BattleState &state, const Data &data) {
 namespace {
 
 // A single battle's turn before the fight: the run, switch, ball and item, the enemy's choice or the trainer's switch.
-Result<Turn> stepSingle(BattleState &state, const TurnInput &input, const Data &data) {
+// Checks a single battle turn's input; returns the thrown ball's catch value, or 0.
+Result<std::uint32_t> admitted(const BattleState &state, const TurnInput &input, const Data &data) {
 	if (input.run && state.kind == Kind::Trainer) {
 		return fail("battle: running from a trainer battle is not played");
 	}
@@ -505,6 +511,14 @@ Result<Turn> stepSingle(BattleState &state, const TurnInput &input, const Data &
 			return fail("battle: a run, a switch, a ball or an item with a status condition is not measured");
 		}
 	}
+	return value;
+}
+
+Result<Turn> stepSingle(BattleState &state, const TurnInput &input, const Data &data) {
+	const auto value = admitted(state, input, data);
+	if (!value) {
+		return std::unexpected(value.error());
+	}
 	Turn turn;
 	std::optional<std::size_t> enemySwitch;
 	// A battler in Bide's turns is not asked: its AI makes no draw (battle.md, Bide).
@@ -537,7 +551,7 @@ Result<Turn> stepSingle(BattleState &state, const TurnInput &input, const Data &
 		return healed(state, *input.heal, enemySlot, data, std::move(turn));
 	}
 	if (input.ball) {
-		return thrown(state, *input.ball, value, enemySlot, data, std::move(turn));
+		return thrown(state, *input.ball, *value, enemySlot, data, std::move(turn));
 	}
 	if (input.switchTo) {
 		return switched(state, *input.switchTo, enemySlot, data, std::move(turn));

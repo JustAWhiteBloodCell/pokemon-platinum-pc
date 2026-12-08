@@ -189,6 +189,69 @@ std::vector<std::uint8_t> save(const BattleState &s) {
 	return out;
 }
 
+namespace {
+
+// A single battle's part of the state: escapes, the trainer's reserves, the last move.
+Result<void> loadSingle(std::span<const std::uint8_t> bytes, std::size_t &at, BattleState &s, std::uint32_t &unknown) {
+	s.escapes = static_cast<std::uint8_t>(get(bytes, at, 1));
+	s.reserves = static_cast<std::uint8_t>(get(bytes, at, 1));
+	for (std::size_t i = 0; i < s.reserve.size(); ++i) {
+		auto read = loadBattler(bytes, at);
+		if (!read) {
+			return std::unexpected(read.error());
+		}
+		s.reserve[i] = *read;
+		s.reserveMember[i] = static_cast<std::uint8_t>(get(bytes, at, 1));
+	}
+	s.enemyMember = static_cast<std::uint8_t>(get(bytes, at, 1));
+	s.lastMove = static_cast<std::uint16_t>(get(bytes, at, 2));
+	unknown = static_cast<std::uint32_t>(get(bytes, at, 1));
+	if (s.reserves > s.reserve.size()) {
+		return fail("the battle state has more reserves than a party holds");
+	}
+	return {};
+}
+
+// A double battle's part of the state: the replacement, holds, Bide's stores, Lucky Chant and Lock-On.
+Result<void> loadDouble(std::span<const std::uint8_t> bytes, std::size_t &at, BattleState &s) {
+	s.playerReserves = static_cast<std::uint8_t>(get(bytes, at, 1));
+	s.replacing = static_cast<std::uint8_t>(get(bytes, at, 1));
+	for (std::uint8_t &t : s.trapper) {
+		t = static_cast<std::uint8_t>(get(bytes, at, 1));
+		if (t > kNoBattler) {
+			return fail(std::format("the battle state names battler {} as a trapper", t));
+		}
+	}
+	for (std::uint16_t &v : s.stored) {
+		v = static_cast<std::uint16_t>(get(bytes, at, 2));
+	}
+	for (std::uint8_t &b : s.struckBy) {
+		b = static_cast<std::uint8_t>(get(bytes, at, 1));
+		if (b > kNoBattler) {
+			return fail(std::format("the battle state names battler {} as a Bide's last attacker", b));
+		}
+	}
+	for (std::uint8_t &v : s.chant) {
+		v = static_cast<std::uint8_t>(get(bytes, at, 1));
+		if (v > kChantTurns) {
+			return fail("the battle state has a Lucky Chant past 5 turns");
+		}
+	}
+	for (std::size_t b = 0; b < s.locked.size(); ++b) {
+		s.locked[b] = static_cast<std::uint8_t>(get(bytes, at, 1));
+		s.lockedBy[b] = static_cast<std::uint8_t>(get(bytes, at, 1));
+		if (s.locked[b] > kLockTurns || s.lockedBy[b] > kNoBattler) {
+			return fail(std::format("the battle state has a damaged Lock-On on battler {}", b));
+		}
+	}
+	if (s.replacing != 0 && s.replacing != 2 && s.replacing != kNoBattler) {
+		return fail(std::format("the battle state has battler {} waiting for a member", s.replacing));
+	}
+	return {};
+}
+
+}  // namespace
+
 Result<BattleState> load(std::span<const std::uint8_t> bytes) {
 	if (bytes.size() != kSize || !std::equal(kMagic.begin(), kMagic.end(), bytes.begin())) {
 		return fail("not a battle state");
@@ -226,58 +289,16 @@ Result<BattleState> load(std::span<const std::uint8_t> bytes) {
 	const auto ran = get(bytes, at, 1);
 	const auto caught = get(bytes, at, 1);
 	s.playerId = static_cast<std::uint32_t>(get(bytes, at, 4));
-	s.escapes = static_cast<std::uint8_t>(get(bytes, at, 1));
-	s.reserves = static_cast<std::uint8_t>(get(bytes, at, 1));
-	for (std::size_t i = 0; i < s.reserve.size(); ++i) {
-		auto read = loadBattler(bytes, at);
-		if (!read) {
-			return std::unexpected(read.error());
-		}
-		s.reserve[i] = *read;
-		s.reserveMember[i] = static_cast<std::uint8_t>(get(bytes, at, 1));
+	std::uint32_t unknown = 0;
+	if (auto r = loadSingle(bytes, at, s, unknown); !r) {
+		return std::unexpected(r.error());
 	}
-	s.enemyMember = static_cast<std::uint8_t>(get(bytes, at, 1));
-	s.lastMove = static_cast<std::uint16_t>(get(bytes, at, 2));
-	const auto unknown = get(bytes, at, 1);
-	s.playerReserves = static_cast<std::uint8_t>(get(bytes, at, 1));
-	s.replacing = static_cast<std::uint8_t>(get(bytes, at, 1));
-	for (std::uint8_t &t : s.trapper) {
-		t = static_cast<std::uint8_t>(get(bytes, at, 1));
-		if (t > kNoBattler) {
-			return fail(std::format("the battle state names battler {} as a trapper", t));
-		}
-	}
-	for (std::uint16_t &v : s.stored) {
-		v = static_cast<std::uint16_t>(get(bytes, at, 2));
-	}
-	for (std::uint8_t &b : s.struckBy) {
-		b = static_cast<std::uint8_t>(get(bytes, at, 1));
-		if (b > kNoBattler) {
-			return fail(std::format("the battle state names battler {} as a Bide's last attacker", b));
-		}
-	}
-	for (std::uint8_t &v : s.chant) {
-		v = static_cast<std::uint8_t>(get(bytes, at, 1));
-		if (v > kChantTurns) {
-			return fail("the battle state has a Lucky Chant past 5 turns");
-		}
-	}
-	for (std::size_t b = 0; b < s.locked.size(); ++b) {
-		s.locked[b] = static_cast<std::uint8_t>(get(bytes, at, 1));
-		s.lockedBy[b] = static_cast<std::uint8_t>(get(bytes, at, 1));
-		if (s.locked[b] > kLockTurns || s.lockedBy[b] > kNoBattler) {
-			return fail(std::format("the battle state has a damaged Lock-On on battler {}", b));
-		}
+	if (auto r = loadDouble(bytes, at, s); !r) {
+		return std::unexpected(r.error());
 	}
 	if (criticals > 1 || over > 1 || ran > 1 || caught > 1 || unknown > 1 || (ran == 1 && over == 0) ||
 	    (caught == 1 && (over == 0 || ran == 1))) {
 		return fail("the battle state has a damaged flag");
-	}
-	if (s.reserves > s.reserve.size()) {
-		return fail("the battle state has more reserves than a party holds");
-	}
-	if (s.replacing != 0 && s.replacing != 2 && s.replacing != kNoBattler) {
-		return fail(std::format("the battle state has battler {} waiting for a member", s.replacing));
 	}
 	s.criticals = criticals == 1;
 	s.over = over == 1;
