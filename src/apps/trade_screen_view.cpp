@@ -17,20 +17,6 @@ using formats::g2d::Error;
 constexpr std::size_t kStageScreen = 21, kStageTiles = 22, kStageColors = 23;
 constexpr std::size_t kObjectCells = 7, kObjectAnimations = 8, kObjectTiles = 9, kObjectColors = 10;
 
-template <typename T, typename Reader>
-rom::Result<T> readMember(const fs::Tree &tree, std::size_t n, Reader reader) {
-	auto bytes = tree.member(kTradeArchive, n);
-	if (!bytes) {
-		return std::unexpected(Error{std::string(kTradeArchive) + ": " + bytes.error().message});
-	}
-	auto got = reader(*bytes);
-	if (!got) {
-		return std::unexpected(Error{std::string(kTradeArchive) + " member " + std::to_string(n) + ": " +
-									 got.error().message});
-	}
-	return std::move(*got);
-}
-
 // The Pokémon's front sprite: its 80 x 80 picture centred on x kSpriteX, with its top kSpriteTop + its blank rows
 // below (trade.md, The demo: the same for three species of different heights and rises; the rise is not used). The
 // given one shows in phase 0 until the ball takes it, the received one in phase 6 from its cry.
@@ -44,7 +30,13 @@ constexpr std::int32_t kPlatformX = 128, kPlatformY = 100;
 constexpr std::size_t kBurstOpens = 0, kBurstCloses = 2;
 constexpr std::uint32_t kBurstOpensAt = 367, kBurstClosesAt = 2249;
 constexpr std::int32_t kBurstX = 128, kBurstY = 90;
-constexpr std::uint8_t kGivenPhase = 0, kPathPhase = 1, kReceivedPhase = 6;
+constexpr std::uint8_t kGivenPhase = 0, kPathPhase = 1, kLeavesPhase = 2, kCrossingPhase = 3, kArrivesPhase = 4,
+						 kReceivedPhase = 6;
+// The flash (trade.md, The sky and the crossing): the objects' animation kFlash at kFlashAt, from kFlashLeaves in phase 2
+// as the ball is gone and from kFlashArrives in phase 4 before it comes, one animation unit a frame, played once.
+constexpr std::size_t kFlash = 3;
+constexpr std::uint32_t kFlashLeaves = 1347, kFlashArrives = 1550;
+constexpr std::int32_t kFlashX = 128, kFlashY = 96;
 // The time of day the demo is given (trade.md, Phase 1's backdrop): not yet read from play; 0 matches the harness.
 constexpr std::uint8_t kTimeOfDay = 0;
 // The 3D layer, on which the Pokémon is drawn, brightens to white in kRampSteps frames from kGivenWhitens (1704's
@@ -118,6 +110,15 @@ render::Picture tradePicture(const TradeArt &art, const TradeScreen &screen, con
 	render::Picture out = blackScreen();
 	if (screen.phase == kPathPhase) {
 		out = tradePathPicture(art.path, tradePathView(screen.frame), kTimeOfDay);
+	} else if (screen.phase == kCrossingPhase) {
+		out = tradeCrossingPicture(art.sky);
+	} else if (screen.phase == kLeavesPhase || screen.phase == kArrivesPhase) {
+		out = tradeSkyPicture(art.sky, tradeOnTop(screen.frame));
+		const auto cell = cellOnce(art.objects.animations, kFlash, screen.frame,
+								   screen.phase == kLeavesPhase ? kFlashLeaves : kFlashArrives);
+		if (cell && *cell < art.objects.cells.cells.size()) {
+			drawCellAt(out, art.objects.cells, *cell, art.objects.tiles, art.objects.colors, kFlashX, kFlashY);
+		}
 	}
 	if (screen.phase != kGivenPhase && screen.phase != kReceivedPhase) {
 		brighten(out.rgba, tradeBrightness(screen.frame));
@@ -142,15 +143,15 @@ render::Picture tradePicture(const TradeArt &art, const TradeScreen &screen, con
 rom::Result<TradeArt> readTradeArt(const fs::Tree &tree) {
 	namespace g2d = formats::g2d;
 	TradeArt art;
-	auto tiles = readMember<g2d::Tiles>(tree, kStageTiles, g2d::readTiles);
-	auto screen = tiles ? readMember<g2d::Screen>(tree, kStageScreen, g2d::readScreen) : std::unexpected(tiles.error());
-	auto colors = screen ? readMember<g2d::Palettes>(tree, kStageColors, g2d::readPalettes) : std::unexpected(screen.error());
-	auto cells = colors ? readMember<g2d::Cells>(tree, kObjectCells, g2d::readCells) : std::unexpected(colors.error());
-	auto animations = cells ? readMember<g2d::Animations>(tree, kObjectAnimations, g2d::readAnimations)
+	auto tiles = readTradeMember<g2d::Tiles>(tree, kStageTiles, g2d::readTiles);
+	auto screen = tiles ? readTradeMember<g2d::Screen>(tree, kStageScreen, g2d::readScreen) : std::unexpected(tiles.error());
+	auto colors = screen ? readTradeMember<g2d::Palettes>(tree, kStageColors, g2d::readPalettes) : std::unexpected(screen.error());
+	auto cells = colors ? readTradeMember<g2d::Cells>(tree, kObjectCells, g2d::readCells) : std::unexpected(colors.error());
+	auto animations = cells ? readTradeMember<g2d::Animations>(tree, kObjectAnimations, g2d::readAnimations)
 							: std::unexpected(cells.error());
-	auto objectTiles = animations ? readMember<g2d::Tiles>(tree, kObjectTiles, g2d::readTiles)
+	auto objectTiles = animations ? readTradeMember<g2d::Tiles>(tree, kObjectTiles, g2d::readTiles)
 								  : std::unexpected(animations.error());
-	auto objectColors = objectTiles ? readMember<g2d::Palettes>(tree, kObjectColors, g2d::readPalettes)
+	auto objectColors = objectTiles ? readTradeMember<g2d::Palettes>(tree, kObjectColors, g2d::readPalettes)
 									: std::unexpected(objectTiles.error());
 	if (!objectColors) {
 		return std::unexpected(objectColors.error());
@@ -159,7 +160,12 @@ rom::Result<TradeArt> readTradeArt(const fs::Tree &tree) {
 	if (!path) {
 		return std::unexpected(path.error());
 	}
+	auto sky = readTradeSkyArt(tree);
+	if (!sky) {
+		return std::unexpected(sky.error());
+	}
 	art.path = std::move(*path);
+	art.sky = std::move(*sky);
 	art.stage = {std::move(*tiles), std::move(*screen), std::move(*colors)};
 	art.objects = {std::move(*cells), std::move(*animations), std::move(*objectTiles), std::move(*objectColors)};
 	return art;

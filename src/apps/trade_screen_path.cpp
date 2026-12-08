@@ -53,20 +53,6 @@ constexpr std::uint16_t kLit = 0x7FFF, kUnlit = 0;
 constexpr unsigned kLightShare = 8, kBlendFullShare = 16;
 constexpr std::size_t kFixedColors = 16, kTimeColors = 32;
 
-template <typename T, typename Reader>
-rom::Result<T> readMember(const fs::Tree &tree, std::size_t n, Reader reader) {
-	auto bytes = tree.member(kTradeArchive, n);
-	if (!bytes) {
-		return std::unexpected(Error{std::string(kTradeArchive) + ": " + bytes.error().message});
-	}
-	auto got = reader(*bytes);
-	if (!got) {
-		return std::unexpected(Error{std::string(kTradeArchive) + " member " + std::to_string(n) + ": " +
-									 got.error().message});
-	}
-	return std::move(*got);
-}
-
 std::uint32_t zoomAt(std::uint32_t frame) {
 	std::uint32_t zoom = kZoomFrom, rate = 1;
 	for (std::uint32_t k = kZoomFirst; k <= frame && zoom < kZoomTo; ++k) {
@@ -213,15 +199,15 @@ render::Picture tradePathPicture(const TradePathArt &art, const TradePathView &v
 
 rom::Result<TradePathArt> readTradePathArt(const fs::Tree &tree) {
 	namespace g2d = formats::g2d;
-	auto mapTiles = readMember<g2d::Tiles>(tree, kMapTiles, g2d::readTiles);
-	auto map = mapTiles ? readMember<g2d::Screen>(tree, kMapScreen, g2d::readScreen) : std::unexpected(mapTiles.error());
-	auto lightTiles = map ? readMember<g2d::Tiles>(tree, kLightTiles, g2d::readTiles) : std::unexpected(map.error());
-	auto light = lightTiles ? readMember<g2d::Screen>(tree, kLightScreen, g2d::readScreen)
+	auto mapTiles = readTradeMember<g2d::Tiles>(tree, kMapTiles, g2d::readTiles);
+	auto map = mapTiles ? readTradeMember<g2d::Screen>(tree, kMapScreen, g2d::readScreen) : std::unexpected(mapTiles.error());
+	auto lightTiles = map ? readTradeMember<g2d::Tiles>(tree, kLightTiles, g2d::readTiles) : std::unexpected(map.error());
+	auto light = lightTiles ? readTradeMember<g2d::Screen>(tree, kLightScreen, g2d::readScreen)
 							: std::unexpected(lightTiles.error());
-	auto colors = light ? readMember<g2d::Palettes>(tree, kPathColors, g2d::readPalettes) : std::unexpected(light.error());
-	auto cells = colors ? readMember<g2d::Cells>(tree, kStreakCells, g2d::readCells) : std::unexpected(colors.error());
-	auto streakTiles = cells ? readMember<g2d::Tiles>(tree, kStreakTiles, g2d::readTiles) : std::unexpected(cells.error());
-	auto streakColors = streakTiles ? readMember<g2d::Palettes>(tree, kStreakColors, g2d::readPalettes)
+	auto colors = light ? readTradeMember<g2d::Palettes>(tree, kPathColors, g2d::readPalettes) : std::unexpected(light.error());
+	auto cells = colors ? readTradeMember<g2d::Cells>(tree, kStreakCells, g2d::readCells) : std::unexpected(colors.error());
+	auto streakTiles = cells ? readTradeMember<g2d::Tiles>(tree, kStreakTiles, g2d::readTiles) : std::unexpected(cells.error());
+	auto streakColors = streakTiles ? readTradeMember<g2d::Palettes>(tree, kStreakColors, g2d::readPalettes)
 									: std::unexpected(streakTiles.error());
 	if (!streakColors) {
 		return std::unexpected(streakColors.error());

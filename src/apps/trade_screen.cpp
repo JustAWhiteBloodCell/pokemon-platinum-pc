@@ -1,5 +1,6 @@
 #include "apps/trade_screen.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 
@@ -101,6 +102,16 @@ constexpr std::array kFades{
 };
 
 }  // namespace
+
+bool tradeOnTop(std::uint32_t frame) {
+	// Engine A's frames on the top screen, the first and the one after the last: a frame after the register says so
+	// (trade.md, The demo), as the screens show it.
+	struct Span {
+		std::uint32_t first = 0, end = 0;
+	};
+	constexpr std::array kOnTop{Span{759, 1158}, Span{1201, 1708}, Span{1780, kTradeFrames}};
+	return std::ranges::any_of(kOnTop, [&](const Span &s) { return frame >= s.first && frame < s.end; });
+}
 
 TradeBrightness tradeBrightness(std::uint32_t frame) {
 	const Fade *on = nullptr;

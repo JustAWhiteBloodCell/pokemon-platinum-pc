@@ -208,6 +208,17 @@ plus 8/16 of BG 3.
   speed; the picture of frame N shows the steps up to N − 1. Frames 804 and 854 differ from the game's top screen
   only where the ball is.
 
+**The sky and the crossing** (`confirmed` by `tools/harness/trade_check.py`: the engine's frames 1180, 1347, 1355,
+1363, 1430, 1550, 1558, 1566 and 1720 equal the game's screen with engine A, the time of day 0; the members are the
+explainer's reading, out/trade-demo.txt). Phases 2 and 4 show the sky, member 15 (256 × 512, tiles 16, colours 17),
+not scrolled: the top screen shows its rows 0-191, the bottom one its rows 256-447, its colour 0 where the tiles are
+clear. The flash is animation 3 of members 7-10 (cells 10 to 14, 4 frames each, then nothing), centred at (128, 96)
+on the top screen, from 1347 in phase 2 (2 frames after 1709, with the ball gone) and from 1550 in phase 4 (as the
+fade from white ends, 20 frames before 1707). Phase 3 shows member 18 (tiles 19, colours 20) on both screens, not
+scrolled at any frame from 1414 to 1498 (every 4th compared at every x offset). From about 1434 to 1490 both
+Pokémon's front sprites cross it, one on each screen (not read yet). Engine A's screen in the pictures follows the
+register a frame late: at 1200 the ball and the sky's rows 256-447 are still on the bottom screen.
+
 **The twister** (`confirmed`: `tools/harness/trade_mt.py`, trade 2, reads the Mersenne twister of
 [rng.md](rng.md), G2, on the demo's frames 500, 1150 and 2900, once as the game left it and once with a chosen table written at
 500). Before phase 1 the

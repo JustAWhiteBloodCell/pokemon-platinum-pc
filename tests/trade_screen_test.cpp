@@ -101,6 +101,16 @@ void brightness() {
 	}
 }
 
+// Engine A's screen as the game's pictures show it (trade.md, The sky and the crossing): the bottom until 759, the top
+// to 1157, the bottom from 1158 to 1200 (the ball still there on 1200), the top to 1707, the bottom to 1779.
+void screens() {
+	for (const auto &[frame, top] : {std::pair{0u, false}, {758u, false}, {759u, true}, {1157u, true}, {1158u, false},
+									{1200u, false}, {1201u, true}, {1707u, true}, {1708u, false}, {1779u, false},
+									{1780u, true}, {2824u, true}}) {
+		PT_CHECK(apps::tradeOnTop(frame) == top);
+	}
+}
+
 void write(const std::string &path, const render::Picture &p) {
 	if (std::FILE *f = std::fopen(path.c_str(), "wb")) {
 		std::fprintf(f, "P6 %u %u 255\n", p.extent.width, p.extent.height);
@@ -119,12 +129,16 @@ struct Compared {
 	std::uint16_t received;
 	std::uint32_t frame;
 };
-// trade_check.py's frames: the static ones, the fade, the whitening and the burst (trade.md, The glows).
+// trade_check.py's frames: the static ones, the fade, the whitening and the burst (trade.md, The glows), the sky, the
+// crossing and the flashes.
 constexpr Compared kCompared[] = {
 	{"t2-0254", 2, 93, 254},   {"t2-0360", 2, 93, 360},   {"t2-0368", 2, 93, 368},   {"t2-0372", 2, 93, 372},
 	{"t2-0380", 2, 93, 380},   {"t2-0548", 2, 93, 548},   {"t2-0560", 2, 93, 560},   {"t2-0576", 2, 93, 576},
-	{"t2-0590", 2, 93, 590},   {"t2-0760", 2, 93, 760},   {"t2-2258", 2, 93, 2258},  {"t2-2262", 2, 93, 2262},  {"t2-2266", 2, 93, 2266},
-	{"t2-2276", 2, 93, 2276},  {"t2-2504", 2, 93, 2504},  {"t2-2804", 2, 93, 2804},  {"t0-2504", 0, 63, 2504}};
+	{"t2-0590", 2, 93, 590},   {"t2-0760", 2, 93, 760},   {"t2-1180", 2, 93, 1180},  {"t2-1347", 2, 93, 1347},
+	{"t2-1355", 2, 93, 1355},  {"t2-1363", 2, 93, 1363},  {"t2-1430", 2, 93, 1430},  {"t2-1550", 2, 93, 1550},
+	{"t2-1558", 2, 93, 1558},  {"t2-1566", 2, 93, 1566},  {"t2-1720", 2, 93, 1720},  {"t2-2258", 2, 93, 2258},
+	{"t2-2262", 2, 93, 2262},  {"t2-2266", 2, 93, 2266},  {"t2-2276", 2, 93, 2276},  {"t2-2504", 2, 93, 2504},
+	{"t2-2804", 2, 93, 2804},  {"t0-2504", 0, 63, 2504}};
 constexpr std::uint16_t kGiven = 387;
 constexpr std::uint16_t kSpeciesNames = 412;  // the species names' message bank (text.md)
 
@@ -369,6 +383,7 @@ void playersRom() {
 int main() {
 	timeline();
 	brightness();
+	screens();
 	ball();
 	pathView();
 	playersRom();

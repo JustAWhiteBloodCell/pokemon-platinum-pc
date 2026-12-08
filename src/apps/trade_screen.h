@@ -38,6 +38,10 @@ struct TradeBrightness {
 };
 [[nodiscard]] TradeBrightness tradeBrightness(std::uint32_t frame);
 
+// Whether engine A, which draws the ball, the Pokémon and the messages, shows on the top screen on `frame` (trade.md,
+// The demo: bit 15 of 0x04000304); else on the bottom one.
+[[nodiscard]] bool tradeOnTop(std::uint32_t frame);
+
 // One DS frame. A screen that is done stays as it is.
 void stepTrade(TradeScreen &screen);
 

@@ -26,14 +26,17 @@ other trainer's in 2). The sprite's top is row 41 plus its blank rows below, at 
 Haunter and Abra, whose heights and rises differ; the rise is not used. In phase 1 `apps::tradePathPicture` draws
 the drawn DS (trade.md, Phase 1's backdrop): BG 2 zoomed, the light waves on BG 3 under it until the swap at 759, the
 map scrolled up after it, and the streaks over it (trade.md, The streaks, from `sim::Twister`); the time of day is
-always 0. The other phases are black. Over every phase the master brightness of `apps::tradeBrightness` (trade.md,
+always 0. In phases 2 and 4 `apps::tradeSkyPicture` draws the sky, its rows as the screen with engine A shows them
+(`apps::tradeOnTop`), and `tradePicture` the flash over it; in phase 3 `apps::tradeCrossingPicture` draws the crossing
+(trade.md, The sky and the crossing). Phase 5 is black. Over every phase the master brightness of `apps::tradeBrightness` (trade.md,
 Fades) darkens or whitens the picture.
 
 `tools/harness/trade_check.py` compares the pictures `trade_screen_test` writes (`PT_TRADE_PICTURES`) with the
 game's: trade 2 at frames 254 (phase 0, the second message), 360 and 368 (the whitening, the burst), 372 and 380
 (the burst), 548, 560, 576 and 590 (phase 1's zoom and waves), 760 (after the swap), 2258, 2262 and 2266 (the burst
 closing), 2276 (the received Pokémon coming back from white), 2504 (phase 6, the third message) and 2804 (the last
-fade, half way), and trade 0 at 2504 (Abra). 0 px differ in all seventeen. Not compared: the platform's first frames.
+fade, half way), 1180 and 1720 (the sky on the bottom screen), 1347, 1355, 1363, 1550, 1558 and 1566 (the
+flashes) and 1430 (the crossing), and trade 0 at 2504 (Abra). 0 px differ in all twenty-six. Not compared: the platform's first frames.
 Frames with the ball are counted, not failed (The ball).
 
 ## The ball
@@ -70,5 +73,5 @@ Not run: pt_play on a real trader with a window (the field's frames before and a
 ## Not built yet
 
 - The DS's own rounding when the ball's lit color modulates its texture, above.
-- The time of day, and the demo's picture in phases 2 to 5, with the flashes of phases 2 and 4 (animation 3 of
-  members 7-10). The streaks' part on the bottom screen: the engine shows one screen.
+- The time of day; the ball in phases 2, 4 and 5 and the Pokémon crossing in phase 3 (asked of the explainer);
+  phase 5's picture. The streaks' part on the bottom screen: the engine shows one screen.

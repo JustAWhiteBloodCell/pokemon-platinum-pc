@@ -20,13 +20,15 @@ sys.path.insert(0, str(HERE))
 from nds import ROOT  # noqa: E402
 
 WIDTH, HEIGHT = 256, 192
-SWAP, PHASE2, PHASE6 = 759, 1158, 2103  # engine A is on the top screen from SWAP to PHASE2 and from PHASE6
+# Engine A's frames on the top screen (apps::tradeOnTop): the first and the one after the last.
+ON_TOP = ((759, 1158), (1201, 1708), (1780, 2825))
 CLEAR = b"\xff\x00\xff"
-# trade_screen_test's kCompared: the static frames, the fade, and the whitening and the burst in phases 0 and 6 (before
+# trade_screen_test's kCompared: the static frames, the fade, the whitening and the burst in phases 0 and 6 (before
 # 2257 the game's 3D ball still covers part of the burst).
-COMPARED = {2: (254, 360, 368, 372, 380, 548, 560, 576, 590, 760, 2258, 2262, 2266, 2276, 2504, 2804), 0: (2504,)}
+COMPARED = {2: (254, 360, 368, 372, 380, 548, 560, 576, 590, 760, 1180, 1347, 1355, 1363, 1430, 1550, 1558, 1566,
+               1720, 2258, 2262, 2266, 2276, 2504, 2804), 0: (2504,)}
 # trade_screen_test's drawnBall: pictures with the 3D ball (phases 0, 1 and 6, and phase 1's streaks), counted and
-# printed, not failed: the game lights the ball's white half, ours is unlit (design/trade.md, The ball).
+# printed, not failed: the ball's edges and some colours differ (design/trade.md, The ball).
 BALL = {2: (454, 654, 704, 804, 904, 1104, 2204)}
 
 
@@ -85,7 +87,7 @@ def main() -> int:
 def compare(shot: Path, picture: Path, frame: int) -> int:
     """The pixels of the engine's picture (not clear) that differ from the screen engine A is on at `frame`."""
     game, mine = png(shot), ppm(picture)
-    top = 0 if SWAP <= frame < PHASE2 or frame >= PHASE6 else HEIGHT
+    top = 0 if any(first <= frame < end for first, end in ON_TOP) else HEIGHT
     differ = 0
     for i in range(WIDTH * HEIGHT):
         e = mine[3 * i:3 * i + 3]
