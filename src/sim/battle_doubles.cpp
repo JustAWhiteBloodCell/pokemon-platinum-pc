@@ -77,6 +77,15 @@ std::uint8_t aimAt(DoubleState &s, std::uint8_t who, std::uint8_t chosen) {
 	return standing(s, target) ? target : (foes[0] == target ? foes[1] : foes[0]);
 }
 
+// The accuracy draw at `target`; under `who`'s Lock-On a miss still hits (battle.md, Lock-On).
+Result<bool> aimHits(DoubleState &s, std::uint8_t who, std::uint8_t target, const Move &m) {
+	auto hit = hits(s.battlers[who], s.battlers[target], m, s.rng.next());
+	if (hit && s.locked[target] != 0 && s.lockedBy[target] == who) {
+		return true;
+	}
+	return hit;
+}
+
 // One target of a damaging move: the draws, the damage, the chances (battle.md, Double battles).
 Result<void> hitOne(DoubleState &s, std::uint8_t who, std::uint8_t target, const Choice &choice, const Move &m,
                     const Data &data, Turn &turn) {
@@ -89,7 +98,7 @@ Result<void> hitOne(DoubleState &s, std::uint8_t who, std::uint8_t target, const
 	if (m.effect == neverMiss) {
 		a.hit = true;  // no accuracy draw (battle.md, Swift)
 	} else {
-		auto hit = hits(self, foe, m, s.rng.next());
+		auto hit = aimHits(s, who, target, m);
 		if (!hit) {
 			return std::unexpected(hit.error());
 		}
@@ -235,7 +244,7 @@ Result<void> playStat(DoubleState &s, std::uint8_t who, const Choice &choice, co
 		Action a{.battler = who, .slot = choice.slot, .target = targets[i], .move = self.moves[choice.slot], .hit = true};
 		bool kept = false;
 		if (!change.self) {
-			auto hit = hits(self, whose, m, s.rng.next());
+			auto hit = aimHits(s, who, targets[i], m);
 			if (!hit) {
 				return std::unexpected(hit.error());
 			}
@@ -305,6 +314,18 @@ Result<void> playBide(DoubleState &s, std::uint8_t who, const Choice &choice, bo
 	return {};
 }
 
+// Lock-On: no draw (its accuracy is 0), the lock on the target, a pass and one at the end (battle.md, Lock-On).
+void playLock(DoubleState &s, std::uint8_t who, const Choice &choice, Turn &turn) {
+	const std::uint8_t target = aimAt(s, who, choice.target);
+	Action a{.battler = who, .slot = choice.slot, .target = target, .move = s.battlers[who].moves[choice.slot],
+	         .hit = true};
+	s.locked[target] = 2;
+	s.lockedBy[target] = who;
+	pass(s);
+	turn.actions.push_back(a);
+	pass(s);
+}
+
 // Lucky Chant: no draw, a pass if it takes and one at the end; it fails while the side has it (battle.md, Lucky
 // Chant).
 void playChant(DoubleState &s, std::uint8_t who, const Choice &choice, Turn &turn) {
@@ -350,7 +371,7 @@ Result<void> playOther(DoubleState &s, std::uint8_t who, const Choice &choice, c
 			const bool critical = s.criticals && s.rng.next() % 16 == 0 && s.chant[target % 2] == 0;
 			const auto random = static_cast<std::uint8_t>(100 - s.rng.next() % 16);
 			if (i == 0) {
-				auto hit = hits(self, foe, m, s.rng.next());
+				auto hit = aimHits(s, who, target, m);
 				if (!hit) {
 					return std::unexpected(hit.error());
 				}
@@ -375,7 +396,7 @@ Result<void> playOther(DoubleState &s, std::uint8_t who, const Choice &choice, c
 			pass(s);
 		}
 	} else {
-		auto hit = hits(self, foe, m, s.rng.next());
+		auto hit = aimHits(s, who, target, m);
 		if (!hit) {
 			return std::unexpected(hit.error());
 		}
@@ -446,6 +467,7 @@ Result<void> played(std::uint16_t move, const Data &data) {
 	if ((damaging(mv) && (mv.target == chosenTarget || mv.target == bothFoes)) ||
 	    (change && (change->self ? mv.target == user : mv.target == chosenTarget || mv.target == bothFoes)) ||
 	    (mv.effect == bide && mv.target == user) || (mv.effect == luckyChant && mv.target == userSide) ||
+	    (mv.effect == lockOn && mv.target == chosenTarget) ||
 	    ((mv.effect == putToSleep || mv.effect == confuse || mv.effect == paralyse || mv.effect == levelDamage ||
 	      (mv.effect == multiHit && mv.kind < 2)) &&
 	     mv.target == chosenTarget)) {
@@ -553,7 +575,7 @@ Result<Choice> chooseEnemy(DoubleState &state, std::uint8_t battler, const Data 
 		const std::uint32_t flags = (battler == 1 ? state.aiFlags : 0) | doubleFlag;
 		auto scored = scoreMoves(state.rng, self, state.battlers[i], flags, state.turns, data,
 		                         standing(state, ally) ? &state.battlers[ally] : nullptr, &state.battlers[i ^ 2u],
-		                         state.chant[battler % 2] != 0);
+		                         state.chant[battler % 2] != 0, state.locked[i] != 0);
 		if (!scored) {
 			return std::unexpected(scored.error());
 		}
@@ -711,6 +733,10 @@ Result<Turn> step(DoubleState &live, const TurnInput &input, const Data &data) {
 			playChant(state, who, choice[who], turn);
 			continue;
 		}
+		if (e == lockOn) {
+			playLock(state, who, choice[who], turn);
+			continue;
+		}
 		auto played = e == bide ? playBide(state, who, choice[who], biding, turn)
 		              : other ? playOther(state, who, choice[who], *moves[who], data, turn)
 		              : change ? playStat(state, who, choice[who], *moves[who], *change, speedOrder, turn)
@@ -757,6 +783,11 @@ Result<Turn> step(DoubleState &live, const TurnInput &input, const Data &data) {
 			--left;  // battle.md, Lucky Chant
 		}
 	}
+	for (std::size_t b = 0; b < 4; ++b) {
+		if (state.locked[b] != 0 && --state.locked[b] == 0) {
+			state.lockedBy[b] = 4;  // battle.md, Lock-On
+		}
+	}
 	// The turn's end (battle.md, Double battles: a whole turn): two sorts, the closing pass from 0x0224BAAE, a sort.
 	(void)sortBySpeed(state);
 	(void)sortBySpeed(state);
@@ -788,6 +819,12 @@ Result<void> replace(DoubleState &state, std::uint8_t battler, const Battler &me
 	state.battlers[battler] = member;
 	let(state, battler);
 	state.trapper[battler] = 4;
+	for (std::size_t b = 0; b < 4; ++b) {
+		if (b == battler || state.lockedBy[b] == battler) {
+			state.locked[b] = 0;  // a lock on or by the one leaving ends (battle.md, Lock-On)
+			state.lockedBy[b] = 4;
+		}
+	}
 	state.reserves -= 1;
 	state.replacing = 4;
 	pass(state);  // the turn's closing pass, from 0x0224BAAE
@@ -798,8 +835,8 @@ Result<void> replace(DoubleState &state, std::uint8_t battler, const Battler &me
 namespace {
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'D'};
-constexpr std::uint32_t kVersion = 8;
-constexpr std::size_t kSize = 4 + 4 + 4 * battlerBytes + 4 + 4 + 1 + 4 + 4 + 1 + 1 + 1 + 4 + 4 * 2 + 4 + 2 + 4;
+constexpr std::uint32_t kVersion = 9;
+constexpr std::size_t kSize = 4 + 4 + 4 * battlerBytes + 4 + 4 + 1 + 4 + 4 + 1 + 1 + 1 + 4 + 4 * 2 + 4 + 2 + 4 + 4 + 4;
 
 void put(std::vector<std::uint8_t> &out, std::uint32_t v, int bytes) {
 	for (int i = 0; i < bytes; ++i) {
@@ -853,6 +890,10 @@ std::vector<std::uint8_t> save(const DoubleState &s) {
 	for (std::uint8_t v : s.chant) {
 		put(out, v, 1);
 	}
+	for (std::size_t b = 0; b < 4; ++b) {
+		put(out, s.locked[b], 1);
+		put(out, s.lockedBy[b], 1);
+	}
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -905,6 +946,13 @@ Result<DoubleState> load(std::span<const std::uint8_t> bytes) {
 		v = static_cast<std::uint8_t>(get(bytes, at, 1));
 		if (v > 5) {
 			return fail("the double battle state has a Lucky Chant past 5 turns");
+		}
+	}
+	for (std::size_t b = 0; b < 4; ++b) {
+		s.locked[b] = static_cast<std::uint8_t>(get(bytes, at, 1));
+		s.lockedBy[b] = static_cast<std::uint8_t>(get(bytes, at, 1));
+		if (s.locked[b] > 2 || s.lockedBy[b] > 4 || (s.locked[b] != 0) != (s.lockedBy[b] != 4)) {
+			return fail(std::format("the double battle state has a damaged Lock-On on battler {}", b));
 		}
 	}
 	if (criticals > 1 || ended > 1) {

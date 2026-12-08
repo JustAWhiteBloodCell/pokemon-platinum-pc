@@ -207,6 +207,15 @@ CASES.update({
 	                              {**LONG, **player_move(33), (1, 0x0C): u16(33) + u16(LUCKY_CHANT),
 	                               (1, 0x2C): bytes([30, 30])}) for k in range(6)},
 })
+# Lock-On (199, effect 94: the user's next move at the target hits whatever the accuracy draw): the wild Starly's
+# and the trainer's Pokémon's beside Tackle, with their accuracy stage at 0 so most of their other hits would miss.
+LOCK_ON = 199
+ENEMY_LOCK = {**LONG, (1, 0x0C): u16(33) + u16(LOCK_ON), (1, 0x2C): bytes([30, 30]), (1, 0x1E): bytes([0])}
+CASES.update({
+	**{f"lock-wild{k}": Case(WILD, (0x5F500000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 10, ENEMY_LOCK) for k in range(8)},
+	**{f"lock-trainer{k}": Case(TRAINER, (0x5F600000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 10, ENEMY_LOCK)
+	   for k in range(6)},
+})
 # Quick Attack (98, effect 103, priority +1; battle.md, Turn order): the slower player's in slot 0, the slower Starly's
 # or the trainer's Pokémon's beside Tackle, and both at one speed, where the priorities differ on a tie.
 QUICK, SPEED = 98, 0x06

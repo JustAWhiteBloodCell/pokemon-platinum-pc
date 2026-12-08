@@ -490,7 +490,6 @@ double battle's turn order. The synthetic tests cover Keen Eye and a fallen targ
 **Not measured, refused by the engine:** Serene Grace on the user, Shield Dust, Clear Body, White Smoke and Hyper
 Cutter (attack) on the target, and AI flag 2 with effect 70.
 
-
 ## Lucky Chant
 
 Lucky Chant (move 381, effect 240) makes no draw. It sets a counter of 5 on the user's side (the explainer reads it as
@@ -508,6 +507,21 @@ Lucky Chant against the Starly and the Starly's beside Tackle against the player
 the same, and with the critical hits not stopped, 4 turns differ. `battle_doubles.py`'s chant cases: battler 2's
 Lucky Chant every turn, and both foes with Tackle beside it: 6 cases, 60 of 60 turns; with the critical hits not
 stopped, 8 differ; with a pass after a failed one, every case differs on its second turn.
+
+## Lock-On
+
+Lock-On (move 199, effect 94) makes no draw: its accuracy is 0. It puts a lock of 2 turns on the target, for the
+user (the explainer reads bits 3-4 of the target's word +0x80, and its +0x8C for the user, `likely`). Each turn's end
+takes 1, so the lock covers the rest of its turn and the next. While it lasts, the user's moves at that target still
+take their accuracy draw, but a miss hits. Using the lock does not end it. A switch or a replacement ends a lock on the
+battler leaving and its own locks. A double battle draws a pass after it and one at the end. In the trainer's
+scoring, flag 0 takes 10 off with a lock already on the target, or with No Guard (99) on either side (the
+explainer's reading). Flags other than 0, 1, 5 and 7 are refused with it.
+
+`confirmed`: `battle_turns.py`'s lock cases, the wild Starly's and the trainer's Pokémon's Lock-On beside Tackle with
+their accuracy stage at 0: 14 cases, 140 of 140 turns the same; with a miss not turned into a hit, 13 of the first 65
+differ. `battle_doubles.py`'s lock cases, both foes with Lock-On beside Tackle, accuracy stage 0: 6 cases, 60 of 60
+turns; without the lock's hit, 6 differ. A lock ended by a switch is not measured.
 
 ## Bide
 
@@ -1152,9 +1166,9 @@ moves, 63 recoils, 122 losses to poison or a burn, 67 to a hold, 81 stat drops b
 48 cases, 18 moves used by the player, and the wild Starly's or the trainer's stat moves (flags 0x23). Last run:
 **408 of 408 turns the same**.
 
-**Move coverage.** Single battles play 195 of the ROM's 470 move records: 132 damaging moves (among them effects 0,
+**Move coverage.** Single battles play 196 of the ROM's 470 move records: 132 damaging moves (among them effects 0,
 103, 6, 76, 3, 31, 48, 17, 2, 4, 125, 150, 42 and 68-73), the 34 stat-stage moves, the 3 of effect 49, the 10 of
-effects 1 and 67, the 2 of effect 87, the 12 of effect 29, Bide and Lucky Chant (wild_test's moveSurvey prints the count). `tests/wild_test.cpp` (moveSurvey, with PT_ROM) counts which effects the early game's Pokémon use:
+effects 1 and 67, the 2 of effect 87, the 12 of effect 29, Bide, Lucky Chant and Lock-On (wild_test's moveSurvey prints the count). `tests/wild_test.cpp` (moveSurvey, with PT_ROM) counts which effects the early game's Pokémon use:
 273 wild Pokémon (grass slots of level 15 or less, their last four moves) and 414 trainers' Pokémon (trainers whose
 Pokémon are all level 22 or less). A Pokémon counts once per effect. The most used: plain damage 430, effect 19
 (Leer, Tail Whip) 245, effect 103 (Quick Attack's priority) 244, effect 18 (Growl) 95, effect 3 (drain: Leech Life,
@@ -1303,9 +1317,9 @@ the Turtwigs (Grass), 60 turns, 120 enemy choices the same; for the double step:
 (Fire) against the Turtwigs, 30 turns, 60 enemy choices the same. The four-times step is `likely`. The ally at 0% is `likely` (no case has a fallen player battler then).
 
 **The ROM's trainers.** `battle_doubles_test` (with PT_ROM) lists, for each of the 28 trainers of battle kind 2, the
-moves a double battle does not play and the AI's refusals on its first choice. 14 have none: 15, 112, 155, 165,
-182, 207, 223, 290, 368, 533 and 795-798. The rest use, most often, effect 6 (4 trainers: there in moves aimed at
-every other battler, Discharge), 148, 192, 211 and 265 (3 each), and other effects (1 or 2 each).
+moves a double battle does not play and the AI's refusals on its first choice. 15 have none: 15, 112, 155, 165,
+182, 207, 223, 290, 368, 533, 795-798 and 884. The rest use, most often, effect 6 (4 trainers: there in moves aimed
+at every other battler, Discharge), 148, 192 and 265 (3 each), and other effects (1 or 2 each).
 `tests/play_test.cpp` (doublesThrough) plays trainer 112's battle from a script's request through `apps::Game`, as
 pt_play does, against three level 30 Turtwigs, the first at 1 HP: a win in 3 turns, the third Turtwig sent in for
 the first, the result given to the scripts. Synthetic members and a pinned seed: the game's own run of it is not

@@ -106,6 +106,10 @@ CASES.update({f"calm{k}": Case((0x53000000 + 0x2E6F7B1 * k) & 0xFFFFFFFF, 10, CA
 # Tackle for both foes.
 CHANT = {**moves(0, 33, 33), **moves(2, 381), **moves(1, 33, 381), **moves(3, 33, 381), **LONG}
 CASES.update({f"chant{k}": Case((0x54000000 + 0x2E6F7B1 * k) & 0xFFFFFFFF, 10, CHANT) for k in range(6)})
+# Lock-On (199, effect 94) beside Tackle for both foes, their accuracy stage at 0.
+LOCK = {**moves(0, 33, 33), **moves(2, 33, 33), **moves(1, 33, 199), **moves(3, 33, 199), **LONG,
+        (1, 0x1E): bytes([0]), (3, 0x1E): bytes([0])}  # accuracy stages
+CASES.update({f"lock{k}": Case((0x55000000 + 0x2E6F7B1 * k) & 0xFFFFFFFF, 10, LOCK) for k in range(6)})
 # Quick Attack (98, priority +1) for both player battlers: the turn's order puts priority first, at speeds 9, 10, 9 and
 # 9 (battle.md, Double battles: sorting by speed). Flag 7 with Quick Attack in the AI is not measured (O90).
 QUICK_DOUBLES = {**moves(0, 98, 98), **moves(2, 98, 98), **PLAIN_FOES, **LONG}

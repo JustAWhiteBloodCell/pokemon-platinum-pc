@@ -30,6 +30,9 @@ struct DoubleState {
 	std::array<std::uint16_t, 4> stored{};
 	std::array<std::uint8_t, 4> struckBy{4, 4, 4, 4};
 	std::array<std::uint8_t, 2> chant{};  // Lucky Chant's turns left on the player's side and the trainer's
+	// By battler: Lock-On's turns left on it, and the battler whose lock it is, 4 for none (battle.md, Lock-On).
+	std::array<std::uint8_t, 4> locked{};
+	std::array<std::uint8_t, 4> lockedBy{4, 4, 4, 4};
 	bool operator==(const DoubleState &) const = default;
 };
 

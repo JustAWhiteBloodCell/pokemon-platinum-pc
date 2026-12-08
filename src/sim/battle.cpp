@@ -529,7 +529,7 @@ Result<std::uint8_t> chooseTrainer(BattleState &state, const Data &data, std::op
 		state.rng.next();  // one per slot; nothing seen depended on them (battle.md, the trainer's draw 1)
 	}
 	auto scored = scoreMoves(state.rng, state.battlers[1], state.battlers[0], state.aiFlags, state.turns, data, nullptr,
-	                         nullptr, state.chant[1] != 0);
+	                         nullptr, state.chant[1] != 0, state.locked[0] != 0);
 	if (!scored) {
 		return std::unexpected(scored.error());
 	}
@@ -579,6 +579,15 @@ Result<bool> inflict(Lcg &rng, Battler &target, const Move &move, const formats:
 
 namespace {
 
+
+// The accuracy draw at the other battler; under the user's Lock-On a miss still hits (battle.md, Lock-On).
+Result<bool> aimHits(BattleState &state, std::uint8_t who, const Move &m) {
+	auto hit = hits(state.battlers[who], state.battlers[1 - who], m, state.rng.next());
+	if (hit && state.locked[1 - who] != 0) {
+		return true;
+	}
+	return hit;
+}
 Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const Data &data, Turn &turn) {
 	Battler &self = state.battlers[who];
 	Battler &target = state.battlers[1 - who];
@@ -646,7 +655,7 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 			const bool critical = state.criticals && state.rng.next() % 16 == 0 && state.chant[1 - who] == 0;
 			const auto random = static_cast<std::uint8_t>(100 - state.rng.next() % 16);
 			if (i == 0) {  // accuracy once, at the first strike
-				auto hit = hits(self, target, m, state.rng.next());
+				auto hit = aimHits(state, who, m);
 				if (!hit) {
 					return std::unexpected(hit.error());
 				}
@@ -678,7 +687,7 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 		if (m.effect == neverMiss) {
 			a.hit = true;  // no accuracy draw (battle.md, Swift)
 		} else {
-			auto hit = hits(self, target, m, state.rng.next());
+			auto hit = aimHits(state, who, m);
 			if (!hit) {
 				return std::unexpected(hit.error());
 			}
@@ -767,7 +776,7 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 		}
 	} else if (m.effect == levelDamage) {
 		// One accuracy draw, no critical or random factor (battle.md, Fixed damage).
-		auto hit = hits(self, target, m, state.rng.next());
+		auto hit = aimHits(state, who, m);
 		if (!hit) {
 			return std::unexpected(hit.error());
 		}
@@ -780,7 +789,7 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 			target.hp -= a.damage;
 		}
 	} else if (m.effect == putToSleep || m.effect == paralyse) {
-		auto hit = hits(self, target, m, state.rng.next());
+		auto hit = aimHits(state, who, m);
 		if (!hit) {
 			return std::unexpected(hit.error());
 		}
@@ -794,7 +803,7 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 			a.statusTarget = *landed;
 		}
 	} else if (m.effect == confuse) {
-		auto hit = hits(self, target, m, state.rng.next());
+		auto hit = aimHits(state, who, m);
 		if (!hit) {
 			return std::unexpected(hit.error());
 		}
@@ -812,7 +821,7 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 		if (change->self) {
 			a.hit = true;
 		} else {
-			auto hit = hits(self, target, m, state.rng.next());
+			auto hit = aimHits(state, who, m);
 			if (!hit) {
 				return std::unexpected(hit.error());
 			}
@@ -841,6 +850,10 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 				}
 			}
 		}
+	} else if (m.effect == lockOn) {
+		// No draw: its accuracy is 0 (battle.md, Lock-On).
+		a.hit = true;
+		state.locked[1 - who] = 2;
 	} else if (m.effect == luckyChant) {
 		// No draw; it fails while the side has it (battle.md, Lucky Chant).
 		a.hit = true;
@@ -888,7 +901,7 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'S'};
-constexpr std::uint32_t kVersion = 15;
+constexpr std::uint32_t kVersion = 16;
 
 void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes) {
 	for (int i = 0; i < bytes; ++i) {
@@ -913,7 +926,7 @@ std::uint32_t checksum(std::span<const std::uint8_t> bytes) {
 	return h;
 }
 
-constexpr std::size_t kSize = 4 + 4 + 1 + 2 * battlerBytes + 4 + 4 + 1 + 4 + 1 + 1 + 1 + 1 + 5 * (battlerBytes + 1) + 1 + 2 + 1 + 1 + 2 * 2 + 2 + 4;
+constexpr std::size_t kSize = 4 + 4 + 1 + 2 * battlerBytes + 4 + 4 + 1 + 4 + 1 + 1 + 1 + 1 + 5 * (battlerBytes + 1) + 1 + 2 + 1 + 1 + 2 * 2 + 2 + 2 + 4;
 
 }  // namespace
 
@@ -1463,6 +1476,7 @@ Result<Turn> switched(BattleState &state, const Battler &newcomer, std::uint8_t 
 	}
 	next.battlers[0] = newcomer;
 	next.battlers[0].stages.fill(neutralStage);
+	next.locked = {};  // a lock on or by the one leaving ends (battle.md, Lock-On)
 	next.battlers[0].condition = 0;
 	next.battlers[1].condition &= ~trapTurns;  // its trapper gone (battle.md, Wrap and Bind)
 	next.rng.next();  // the newcomer's ability pass (0x0225B88F)
@@ -1507,6 +1521,7 @@ Result<Turn> enemySwitched(BattleState &state, std::size_t index, std::uint8_t p
 	}
 	next.battlers[1] = newcomer;
 	next.battlers[1].stages.fill(neutralStage);
+	next.locked = {};  // a lock on or by the one leaving ends (battle.md, Lock-On)
 	next.battlers[1].condition = 0;
 	next.battlers[0].condition &= ~trapTurns;  // its trapper gone (battle.md, Wrap and Bind)
 	next.enemyMember = member;
@@ -1652,6 +1667,7 @@ Result<void> sendIn(BattleState &state, const Battler &newcomer, std::uint8_t si
 	}
 	state.battlers[side] = newcomer;
 	state.battlers[side].stages.fill(neutralStage);
+	state.locked = {};  // a lock on or by the one leaving ends (battle.md, Lock-On)
 	state.battlers[side].condition = 0;
 	state.battlers[1 - side].condition &= ~trapTurns;  // its trapper gone (battle.md, Wrap and Bind)
 	if (side == 1) {
@@ -1873,6 +1889,11 @@ Result<Turn> step(BattleState &state, const TurnInput &input, const Data &data) 
 			--left;  // battle.md, Lucky Chant
 		}
 	}
+	for (std::uint8_t &left : state.locked) {
+		if (left != 0) {
+			--left;  // battle.md, Lock-On
+		}
+	}
 	if (tie) {
 		state.rng.next();  // two sorts at the turn's end, before its closing pair, and one after
 		state.rng.next();
@@ -2000,6 +2021,9 @@ std::vector<std::uint8_t> save(const BattleState &s) {
 	for (std::uint8_t v : s.chant) {
 		put(out, v, 1);
 	}
+	for (std::uint8_t v : s.locked) {
+		put(out, v, 1);
+	}
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -2058,6 +2082,12 @@ Result<BattleState> load(std::span<const std::uint8_t> bytes) {
 			return fail("the battle state has a Lucky Chant past 5 turns");
 		}
 	}
+	for (std::uint8_t &v : s.locked) {
+		v = static_cast<std::uint8_t>(get(bytes, at, 1));
+		if (v > 2) {
+			return fail("the battle state has a Lock-On past 2 turns");
+		}
+	}
 	if (unknown > 1 || caught > 1 || (caught == 1 && (over == 0 || ran == 1))) {
 		return fail("the battle state has a damaged flag");
 	}
@@ -2078,7 +2108,7 @@ Result<BattleState> load(std::span<const std::uint8_t> bytes) {
 Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battler &target, std::uint32_t flags,
                                       std::uint32_t turn,
                                       const Data &data, const Battler *partner, const Battler *targetPartner,
-                                      bool chanting) {
+                                      bool chanting, bool targetLocked) {
 	std::array<int, 4> score{};
 	std::array<const Move *, 4> moves{};
 	for (std::size_t s = 0; s < 4; ++s) {
@@ -2095,14 +2125,15 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 		}
 		const std::uint16_t e = (*m)->effect;
 		if (!aiDamaging(**m) && !statChange(**m) && e != confuse && e != putToSleep && e != paralyse && e != bide &&
-		    e != luckyChant) {
+		    e != luckyChant && e != lockOn) {
 			return fail(std::format("battle: the trainer AI with a move of effect {} is not measured", (*m)->effect));
 		}
 		if (e == recoil) {
 			return fail("battle: the trainer AI with a recoil move is not measured");
 		}
-		if (e == luckyChant && (flags & ~0xA3u) != 0) {
-			return fail("battle: the trainer AI with Lucky Chant under flags past 0, 1, 5 and 7 is not measured");
+		if ((e == luckyChant || e == lockOn) && (flags & ~0xA3u) != 0) {
+			return fail("battle: the trainer AI with Lucky Chant or Lock-On under flags past 0, 1, 5 and 7 is not "
+			            "measured");
 		}
 		constexpr std::uint16_t seismicToss = 69, nightShade = 101;
 		if (e == levelDamage && self.moves[s] != seismicToss && self.moves[s] != nightShade) {
@@ -2257,6 +2288,9 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 				}
 				if (m->effect == luckyChant && chanting) {
 					score[s] -= 10;  // battle.md, Lucky Chant
+				}
+				if (m->effect == lockOn && (targetLocked || self.ability == 99 || target.ability == 99)) {  // No Guard
+					score[s] -= 10;  // battle.md, Lock-On
 				}
 				// A stat move that cannot change anything (battle.md, The enemy's choice: stat-stage moves).
 				if (const auto change = statChange(*m)) {

@@ -58,6 +58,8 @@ Data data() {
 	d.moves[117] = mv(bide, 0, 1, 0, 0, 1);
 	d.moves[112] = mv(211, 2, 0, 14, 0);  // not the ROM's number: Calm Mind
 	d.moves[113] = mv(luckyChant, 2, 0, 0, 0);  // not the ROM's number: Lucky Chant
+	d.moves[114] = mv(lockOn, 2, 0, 0, 0);       // not the ROM's number: Lock-On
+	d.moves[115] = mv(0, 0, 40, 0, 1);           // not the ROM's: plain damage at accuracy 1
 	d.types.rows = {{0, 5, 5}, {0, 6, 20}, {0, 7, 0}};
 	d.types.split = 3;
 	return d;
@@ -798,6 +800,28 @@ void luckyChantTurns() {
 	PT_CHECK(step(s, {.enemySlot = 0}, d) && s.chant[0] == 4);
 }
 
+// Lock-On (battle.md, Lock-On): the next turn the user's move hits whatever its accuracy draw; then it has ended.
+void lockOnTurns() {
+	const Data d = data();
+	int hitLocked = 0, hitAfter = 0;
+	for (std::uint32_t seed = 0; seed < 20; ++seed) {
+		BattleState s = wild(seed);
+		s.battlers[0].moves = {114, 115, 0, 0};
+		s.battlers[0].pp = {30, 30, 0, 0};
+		s.battlers[0].hp = s.battlers[0].maxHp = s.battlers[1].hp = s.battlers[1].maxHp = 300;
+		auto lock = step(s, {.playerSlot = 0, .enemySlot = 0}, d);
+		PT_CHECK(lock && s.locked[1] == 1 && s.locked[0] == 0);
+		auto locked = step(s, {.playerSlot = 1, .enemySlot = 0}, d);
+		PT_CHECK(locked && s.locked[1] == 0);
+		for (const Action &a : locked ? locked->actions : std::vector<Action>{})
+			hitLocked += a.battler == 0 && a.hit;
+		auto after = step(s, {.playerSlot = 1, .enemySlot = 0}, d);
+		for (const Action &a : after ? after->actions : std::vector<Action>{})
+			hitAfter += a.battler == 0 && a.hit;
+	}
+	PT_CHECK(hitLocked == 20 && hitAfter < 5);
+}
+
 // Wrap and Bind (battle.md, Wrap and Bind): one draw, r % 4 + 3, into the condition's bits 13-15, none for a target
 // already held or down; at each turn end the counter falls and, while not 0, a sixteenth of the maximum HP is lost.
 void wrapAndBind() {
@@ -1277,6 +1301,9 @@ void saveAndLoad() {
 	BattleState chanted = s;
 	chanted.chant[1] = 6;
 	PT_CHECK(!load(save(chanted)));
+	BattleState locked = s;
+	locked.locked[0] = 3;
+	PT_CHECK(!load(save(locked)));
 	BattleState over = s;
 	over.battlers[0].hp = over.battlers[0].maxHp + 1;
 	PT_CHECK(!load(save(over)));
@@ -1763,6 +1790,7 @@ int main() {
 	bideTurns3();
 	calmMind();
 	luckyChantTurns();
+	lockOnTurns();
 	running();
 	catching();
 	healing();
