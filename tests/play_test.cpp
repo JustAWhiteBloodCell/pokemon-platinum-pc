@@ -243,6 +243,14 @@ void drawnTour(const rom::Image &image, const fs::Tree &tree, apps::PlayOptions 
 	PT_CHECK(!usual.empty() && usual.size() == saving.size() && usual.back() != saving.back() && textures() == usual);
 }
 
+// A shop of goods closes at once in play, nothing bought (O125).
+void goodsShopClosed() {
+	script::ScriptState scripts;
+	scripts.goodsShop = script::GoodsShop{};
+	apps::closeGoodsShop(scripts);
+	PT_CHECK(!scripts.goodsShop);
+}
+
 // 594's count is the box slots that hold a Pokémon: none, then slots 0, 31 and 539, as the harness checked
 // (game-scripts.md, Command 594).
 void boxSlotsCounted() {
@@ -2207,6 +2215,7 @@ void playersRom() {
 	drawnTour(*image, tree, options);
 	propAnimated(*image, tree, options);
 	boxSlotsCounted();
+	goodsShopClosed();
 	conditionsGiven();
 	fromSave(*image, options);
 	savesFromPlay(*image, options);

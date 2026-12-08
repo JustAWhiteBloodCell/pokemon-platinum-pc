@@ -96,6 +96,10 @@ struct PlayOptions {
 // in poketool/trainer/trdata.narc (docs/re/game-scripts.md), none past the archive or for a short record.
 [[nodiscard]] rom::Result<script::TrainerKind> trainerKinds(const fs::Tree &tree);
 
+// The shop of goods 329 or 330 opened (ScriptState::goodsShop): play draws none yet, so it closes in the frame it
+// opens, with nothing bought, and its script goes on the frame after (O125).
+void closeGoodsShop(script::ScriptState &scripts);
+
 // How many of the PC's box slots hold a Pokémon, for 594 (game-scripts.md, Command 594).
 [[nodiscard]] std::uint16_t filledBoxSlots(const sim::wild::State &wild);
 

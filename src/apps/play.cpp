@@ -869,6 +869,7 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 		scripts.turnToPlayer = false;
 		scripts.message.reset();
 	}
+	closeGoodsShop(scripts);
 	world_->follow(state, scripts);
 	if (auto placed = world_->place(state, scripts); !placed) {
 		scriptError_ = "commands 100, 390, 391 and 645: " + placed.error().message;
@@ -1658,6 +1659,10 @@ rom::Result<SoundLengths> soundLengths(const fs::Tree &tree) {
 		});
 	};
 	return out;
+}
+
+void closeGoodsShop(script::ScriptState &scripts) {
+	scripts.goodsShop.reset();
 }
 
 std::uint16_t filledBoxSlots(const sim::wild::State &wild) {
