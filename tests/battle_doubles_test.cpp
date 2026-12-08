@@ -1450,6 +1450,7 @@ void saveAndLoad() {
 	s.weather = Weather::Sand;
 	s.weatherLeft = 4;
 	s.rocks = {false, true};
+	s.battlers[1].form = 1;
 	s.locked = {0, 2, 0, 0};
 	s.lockedBy = {4, 2, 4, 4};
 	auto bytes = save(s);

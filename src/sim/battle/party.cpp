@@ -16,11 +16,6 @@ using formats::move::TypeTable;
 
 }  // namespace
 
-namespace {
-
-// Stats from base stats, IVs, effort values, level and nature (personality mod 25) (battle.md, The wild Pokémon and
-// Experience). The base stats are kept in the order HP, attack, defence, speed, special attack, special defence, as
-// the IVs.
 void setStats(Battler &b, const formats::SpeciesRecord &record) {
 	auto part = [&](std::size_t i) { return 2u * record.baseStats[i] + (b.ivs >> (5 * i) & 31u) + b.effort[i] / 4u; };
 	b.maxHp = static_cast<std::uint16_t>(part(0) * b.level / 100 + b.level + 10);
@@ -34,8 +29,6 @@ void setStats(Battler &b, const formats::SpeciesRecord &record) {
 		*stats[i] = static_cast<std::uint16_t>(v);
 	}
 }
-
-}  // namespace
 
 namespace {
 

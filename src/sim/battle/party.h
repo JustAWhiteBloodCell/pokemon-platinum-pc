@@ -34,6 +34,11 @@ namespace pt::sim::battle {
                                            std::uint32_t ivs, const Data &data);
 
 // The species' second ability when it has one and the personality is odd, else its first (battle.md, Running).
+// Stats from base stats, IVs, effort values, level and nature (personality mod 25) (battle.md, The wild Pokémon and
+// Experience). The base stats are kept in the order HP, attack, defence, speed, special attack, special defence, as
+// the IVs.
+void setStats(Battler &b, const formats::SpeciesRecord &record);
+
 [[nodiscard]] std::uint8_t abilityOf(const formats::SpeciesRecord &species, std::uint32_t personality);
 
 // A trainer's party as the game builds it (trainers.md, "Building a trainer's Pokémon"): for each member, a generator

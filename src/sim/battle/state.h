@@ -50,6 +50,7 @@ struct Battler {
 	// An egg (saves.md, Party entry: bit 30 of the IV word), as 151 gives one (game-scripts.md, Command 151); its
 	// friendship counts the egg's cycles. An egg never fights.
 	bool egg = false;
+	std::uint8_t form = 0;  // its form (saves.md, Party entry: B + 0x18 bits 3-7); 0 for most species
 	bool operator==(const Battler &) const = default;
 };
 
@@ -59,6 +60,7 @@ struct Battler {
 enum class Kind : std::uint8_t { Wild = 0, Trainer = 1 };
 
 inline constexpr std::uint8_t kNoBattler = 4;  // in a field that names a battler: none
+inline constexpr std::uint8_t kFormMost = 31;  // a form is 5 bits (saves.md, Party entry)
 inline constexpr std::uint8_t kDoubleCount = 4;  // the battlers of a double battle
 inline constexpr std::uint8_t kSides = 2;  // the player's side (even battlers) and the foes' (odd)
 
@@ -265,7 +267,8 @@ struct Turn {
 
 // One battler as bytes, as the battle state keeps it, for a party kept beside a battle; no version or checksum of its
 // own. loadBattler reads at `at` and moves it past.
-inline constexpr std::size_t kBattlerBytes = 2 + 2 + 1 + 10 + 4 + 8 + 4 + 8 + 4 + 4 + 2 + 1 + 4 + 4 + 4 + 4 + 4 + 6 + 4 + 22 + 1 + 1;
+inline constexpr std::size_t kBattlerBytes =
+	2 + 2 + 1 + 10 + 4 + 8 + 4 + 8 + 4 + 4 + 2 + 1 + 4 + 4 + 4 + 4 + 4 + 6 + 4 + 22 + 1 + 1 + 1;
 
 void saveBattler(std::vector<std::uint8_t> &out, const Battler &battler);
 
