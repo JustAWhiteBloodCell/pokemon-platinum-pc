@@ -439,12 +439,15 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 		return true;
 	}
 	if (card_) {
-		const bool turning = card_->flip != 0;
+		const bool turning = card_->flip != 0, lidStill = card_->lidMoving == 0;
 		card_->card.hours = game.wild().playTime.hours;
 		card_->card.minutes = game.wild().playTime.minutes;
 		stepCardScreen(*card_, pressed);
 		if (card_->flip != 0 && !turning) {
 			sounds_.push_back(kCardTurnSound);
+		}
+		if (card_->lidMoving != 0 && lidStill) {
+			sounds_.push_back(kCardLidSound);
 		}
 		if (card_->closed) {
 			sounds_.push_back(kCardCloseSound);
@@ -819,9 +822,11 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 		return {};
 	}
 	if (card_) {
-		const auto key = std::tuple{card_->back, cardFlipScale(card_->flip), card_->colon, card_->card.hours, card_->card.minutes};
+		const auto key = std::tuple{card_->back, cardFlipScale(card_->flip), card_->colon, card_->card.hours,
+									card_->card.minutes, card_->showCase, card_->lid, card_->frames};
 		if (cardDrawn_ != key || !cardTexture_) {
-			if (auto kept = keep(renderer, cardTexture_, cardPicture(cardArt_, *card_)); !kept) {
+			if (auto kept = keep(renderer, cardTexture_,
+								   card_->showCase ? badgeCasePicture(cardArt_, *card_) : cardPicture(cardArt_, *card_)); !kept) {
 				return std::unexpected(kept.error());
 			}
 			cardDrawn_ = key;

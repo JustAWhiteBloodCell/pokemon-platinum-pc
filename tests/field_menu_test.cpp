@@ -717,6 +717,22 @@ void cardInPlay(const rom::Image &image) {
 	PT_CHECK(menus->card()->back && menus->card()->flip == 0);
 	expected = *menus->card();
 	PT_CHECK(shownIs(apps::cardPicture(*art, expected)));
+	// Down shows the badge case; Confirm opens its lid with its sound, each frame drawn as badgeCasePicture draws it.
+	for (int i = 0; i < 2 && !menus->card()->showCase; ++i) {
+		(void)menus->step(**game, press(Action::Down));
+	}
+	PT_CHECK(menus->card()->showCase && shownIs(apps::badgeCasePicture(*art, *menus->card())));
+	bool lidSound = false;
+	for (int i = 0; i < 64 && menus->card()->lid < apps::kCardLidSteps; ++i) {
+		(void)menus->step(**game, i == 0 ? press(Action::Confirm) : input::Actions{});
+		lidSound = lidSound || std::ranges::find(menus->sounds(), apps::kCardLidSound) != menus->sounds().end();
+	}
+	PT_CHECK(lidSound && menus->card()->lid == apps::kCardLidSteps);
+	PT_CHECK(shownIs(apps::badgeCasePicture(*art, *menus->card())));
+	for (int i = 0; i < 2 && menus->card()->showCase; ++i) {
+		(void)menus->step(**game, press(Action::Up));
+	}
+	PT_CHECK(!menus->card()->showCase && shownIs(apps::cardPicture(*art, *menus->card())));
 	PT_CHECK(menus->step(**game, press(Action::Cancel)) && menus->card());  // not a tick
 	PT_CHECK(menus->step(**game, {}) && !menus->card() && menus->menu());
 	menus->forget();

@@ -254,7 +254,8 @@ private:
 	CardArt cardArt_;
 	std::optional<CardScreen> card_;
 	std::optional<rom::Error> cardError_;  // building the card failed; overlays() returns it
-	std::optional<std::tuple<bool, std::int32_t, bool, std::uint16_t, std::uint8_t>> cardDrawn_;
+	std::optional<std::tuple<bool, std::int32_t, bool, std::uint16_t, std::uint8_t, bool, std::uint8_t, std::uint32_t>>
+		cardDrawn_;
 	std::shared_ptr<const render::Texture> cardTexture_;
 	// Fly's town map: its tables and pictures, the question (bank 615 entry 0), the menus it hid, and what it chose.
 	rom::Result<void> menuOverlays(render::Renderer &renderer, const script::ScriptState &scripts, const MessageBox &box);
