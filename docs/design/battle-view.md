@@ -198,6 +198,19 @@ field generator are the simulation's ([battle.md](../re/battle.md), Catching), n
 `battle_screen_test` plays Route 201's grass with a Master Ball in the bag through Bag, the ball pocket and Confirm:
 the throw's sounds, three shakes, lines 857 and 867, the Pokémon added to the party and the ball taken from the bag.
 
+**Held items** ([battle.md](../re/battle.md), Held items). A berry the turn used up (`Turn::berried`, the item gone
+from the battler after the turn) shows where the game eats it: after a move, for the user and then the target, if
+it stands at half its maximum or less, and otherwise at the turn's end; before a fainted line. With the scene on,
+from the end of the line before it: sequences 2026 at 11 and 59 and 1807 at 107 frames (the item's animation, not
+drawn), then from 186 the HP bar fills, 6 frames after it stops line 899 shows (900 for a wild one, 901 for a
+trainer's) with the item's name in buffer 1, and the turn goes on 30 frames after its letters are out. With the
+scene off, the bar fills at once after that line. `confirmed` by `tools/harness/view_battle_berry.py self`
+(trainer 195's battle, Turtwig at half holding a Sitrus Berry, Tackle: the sounds at 429, 477 and 525 from the touch,
+the line before printed at 256 and ending at 418 as it does without a berry, the bar moving from 606 to 624, HP and line 899 at 630, the next line at 888; with a
+50-HP heal the line comes 74 frames later, as the longer fill). The order, the 30 frames and the scene off are the
+explainer's reading (out/berry-heal.txt, `likely`); the scene off is not run. `battle_screen_test` checks the beats
+in singles; doubles use the same beats, not run against the game.
+
 **Double battles** (`apps::doubleBattlePicture`, `apps::doubleHpBoxPicture`). Battlers 0 and 2 are the player's
 (left and right), 1 and 3 the other side's ([battle.md](../re/battle.md#double-battles)). Each battler's box is two
 64 x 64 objects as in a single battle, from its own tiles member of `battle/graphic/pl_batt_obj.narc`: 200, 194, 203

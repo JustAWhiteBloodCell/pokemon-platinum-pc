@@ -598,6 +598,43 @@ void playUsed(std::deque<Beat> &beats, Beat used, const std::vector<formats::mov
 	}
 }
 
+// A held berry's heal (battle-view.md, Held items): with the battle scene on, its animation's sounds at these frames
+// from the line before it ending; the HP bar fills from kBerryDrainAt, and kBerryAfterDrain later its line shows,
+// for kBerryHold once its letters are out.
+constexpr std::uint16_t kRestoredWith = 899;
+constexpr std::array<std::pair<std::uint32_t, std::uint16_t>, 3> kBerrySounds{{{11, 2026}, {59, 2026}, {107, 1807}}};
+constexpr std::uint32_t kBerryDrainAt = 186, kBerryAfterDrain = 6, kBerryHold = 30;
+
+// The HP battler `b` (drawn as `shown`, at `hp` so far this turn) ends at if it eats its berry now: it holds an item
+// the turn used up (or the battle ended), it got HP back from it, and it stands at half its maximum or less.
+std::optional<std::uint16_t> berryHeal(const Battler &shown, const std::optional<BattleState> &after, std::size_t b,
+									   std::uint16_t hp, std::uint16_t berried) {
+	const bool usedUp = !after || after->battlers[b].item == 0;
+	if (berried == 0 || shown.item == 0 || !usedUp || hp == 0 || 2u * hp > shown.maxHp) {
+		return std::nullopt;
+	}
+	return static_cast<std::uint16_t>(std::min<std::uint32_t>(shown.maxHp, std::uint32_t{hp} + berried));
+}
+
+void playBerry(std::deque<Beat> &beats, const BattleText &text, const Pacing &pacing, std::uint8_t battler,
+			   std::uint16_t form, std::size_t nameLength, std::uint16_t item, std::uint16_t hp) {
+	if (pacing.move != pacing.moveNoScene) {
+		std::uint32_t now = 0;
+		for (const auto &[at, number] : kBerrySounds) {
+			beats.push_back(wait(at - now));
+			beats.push_back(sound(number));
+			now = at;
+		}
+		beats.push_back(wait(kBerryDrainAt - now));
+	}
+	beats.push_back({Beat::Kind::Drain, 0, 0, battler, hp, 0});
+	beats.push_back(wait(kBerryAfterDrain));
+	Beat said = line(text, pacing, kBattleBank, static_cast<std::uint16_t>(kRestoredWith + form), battler, kBerryHold,
+					 nameLength, itemName(text, item).size());
+	said.item = item;
+	beats.push_back(said);
+}
+
 }  // namespace
 
 void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::optional<BattleState> &after,
@@ -607,6 +644,18 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 	if (turn.thrown) {
 		playThrow(screen, *turn.thrown, text, pacing);
 	}
+	// After a move the user's berry, then the target's; at the turn's end any other (battle.md, Held items).
+	std::array<bool, 2> eaten{};
+	const auto eat = [&](std::uint8_t side) {
+		const Battler &b = screen.shown.battlers[side];
+		const bool other = eaten[side] || (side == 0 && screen.coming);  // a switch's newcomer is not drawn yet
+		const auto to = other ? std::nullopt : berryHeal(b, after, side, hp[side], turn.berried[side]);
+		if (to) {
+			playBerry(screen.beats, text, pacing, side, formOf(side, screen.shown), battlerName(b, text).size(), b.item, *to);
+			hp[side] = *to;
+			eaten[side] = true;
+		}
+	};
 	for (const sim::battle::Action &action : turn.actions) {
 		const std::uint8_t self = action.battler & 1, other = self ^ 1;
 		const std::uint16_t form = formOf(self, screen.shown);
@@ -617,6 +666,7 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 				 screen.shown.battlers[self].species, self);
 		if (!action.hit) {
 			screen.beats.push_back(line(screen, text, pacing, kBattleBank, static_cast<std::uint16_t>(kMissed + form), self, pacing.hold));
+			eat(self);
 			continue;
 		}
 		const formats::move::Move *move = action.move < data.moves.size() ? &data.moves[action.move] : nullptr;
@@ -638,6 +688,8 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 		} else if (factor < 100 && action.damage > 0) {
 			screen.beats.push_back(line(screen, text, pacing, kBattleBank, kNotVery, other, pacing.hold));
 		}
+		eat(self);
+		eat(other);
 		if (hp[other] == 0) {
 			const Battler &fainted = other == 0 && screen.coming ? *screen.coming : screen.shown.battlers[other];
 			screen.beats.push_back(cry(fainted.species, kCryFaint, other));
@@ -647,6 +699,8 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 			break;
 		}
 	}
+	eat(0);
+	eat(1);
 	if (turn.gain && turn.gain->experience > 0) {
 		std::uint8_t level = screen.shown.battlers[0].level;
 		std::uint32_t total = screen.exp;
@@ -1154,6 +1208,16 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 	for (std::size_t b = 0; b < 4; ++b) {
 		hp[b] = screen.shown.battlers[b].hp;
 	}
+	std::array<bool, 4> eaten{};
+	const auto eat = [&](std::uint8_t b) {
+		const Battler &x = screen.shown.battlers[b];
+		const auto to = eaten[b] ? std::nullopt : berryHeal(x, after, b, hp[b], turn.berried[b]);
+		if (to) {
+			playBerry(screen.beats, text, pacing, b, doubleForm(b), battlerName(x, text).size(), x.item, *to);
+			hp[b] = *to;
+			eaten[b] = true;
+		}
+	};
 	std::optional<std::uint8_t> lastUser;
 	for (const sim::battle::Action &action : turn.actions) {
 		const std::uint8_t self = action.battler & 3, other = action.target & 3;
@@ -1171,6 +1235,7 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 		if (!action.hit) {
 			screen.beats.push_back(doubleLine(screen, text, pacing, kBattleBank,
 											  static_cast<std::uint16_t>(kMissed + doubleForm(self)), self, pacing.hold));
+			eat(self);
 			continue;
 		}
 		const formats::move::Move *move = action.move < data.moves.size() ? &data.moves[action.move] : nullptr;
@@ -1193,12 +1258,17 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 		} else if (factor < 100 && action.damage > 0) {
 			screen.beats.push_back(doubleLine(screen, text, pacing, kBattleBank, kNotVery, other, pacing.hold));
 		}
+		eat(self);
+		eat(other);
 		if (action.damage > 0 && hp[other] == 0) {
 			screen.beats.push_back(cry(screen.shown.battlers[other].species, kCryFaint, other));
 			screen.beats.push_back({Beat::Kind::Wait, 0, 0, 0, 0, pacing.faint});
 			screen.beats.push_back(doubleLine(screen, text, pacing, kBattleBank,
 											  static_cast<std::uint16_t>(kFainted + doubleForm(other)), other, pacing.hold));
 		}
+	}
+	for (std::uint8_t b = 0; b < 4; ++b) {
+		eat(b);
 	}
 	std::array<std::uint8_t, 4> level{};
 	for (std::size_t b = 0; b < 4; ++b) {
@@ -1265,7 +1335,7 @@ render::Picture doubleScreenPicture(const DoubleScreen &screen, const DoubleArt 
 	if (screen.line) {
 		message = messageOf(text, screen.line->bank, screen.line->entry);
 		buffers[0] = battlerName(screen.shown.battlers[screen.line->side & 3], text);
-		buffers[1] = numberCodes(screen.line->number);
+		buffers[1] = screen.line->item != 0 ? itemName(text, screen.line->item) : numberCodes(screen.line->number);
 	} else if (screen.menu != BattleMenu::None) {
 		message = messageOf(text, kBattleBank, kWhatWill);
 		buffers[0] = battlerName(screen.shown.battlers[screen.asking & 3], text);

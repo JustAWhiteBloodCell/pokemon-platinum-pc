@@ -319,6 +319,68 @@ Thrown playThrown(const sim::battle::Turn::Throw &thrown) {
 	return out;
 }
 
+// A held berry (battle-view.md, Held items): after the holder's own move, its animation's sounds, the bar filling,
+// then its line with the item's name; then the target's; with the scene off, no animation; at the turn's end for one
+// no move reached, to its maximum at most.
+void berry() {
+	const auto d = data();
+	auto start = battle(sim::battle::Kind::Wild);
+	start.battlers[0].hp = 11;
+	start.battlers[0].item = 158;
+	start.battlers[1].hp = 7;
+	start.battlers[1].item = 155;
+	sim::battle::Turn turn;
+	turn.actions = {{.battler = 0, .move = 33, .hit = true, .damage = 1}};
+	turn.berried = {5, 8, 0, 0};
+	auto after = start;
+	after.battlers[0].item = after.battlers[1].item = 0;
+	for (const bool scene : {true, false}) {
+		apps::Pacing pacing;
+		if (!scene) {
+			pacing.move = pacing.moveNoScene;
+		}
+		apps::BattleScreen s = apps::openBattle(start, d, text(), pacing);
+		s.beats.clear();
+		apps::playTurn(s, turn, after, std::nullopt, d, text(), pacing);
+		std::vector<Beat> beats(s.beats.begin(), s.beats.end());
+		// The move's line, its sound, the drain and its wait: then the user's berry.
+		const std::size_t first = 4;
+		const std::size_t each = scene ? 10 : 3;
+		PT_CHECK(beats.size() == first + 2 * each);
+		if (beats.size() != first + 2 * each) {
+			continue;
+		}
+		if (scene) {
+			PT_CHECK(beats[first].kind == Beat::Kind::Wait && beats[first].frames == 11);
+			PT_CHECK(beats[first + 1].kind == Beat::Kind::Sound && beats[first + 1].number == 2026);
+			PT_CHECK(beats[first + 5].number == 1807 && beats[first + 6].frames == 79);
+		}
+		const Beat &fill = beats[first + each - 3], &said = beats[first + each - 1];
+		PT_CHECK(fill.kind == Beat::Kind::Drain && fill.side == 0 && fill.hp == 16);
+		PT_CHECK(beats[first + each - 2].frames == 6);
+		PT_CHECK(said.entry == 899 && said.side == 0 && said.item == 158 && said.frames == said.out + 30);
+		// Then the target's, the hit having left it at 6: the wild one's line.
+		const Beat &foeFill = beats[first + 2 * each - 3], &foeSaid = beats[first + 2 * each - 1];
+		PT_CHECK(foeFill.side == 1 && foeFill.hp == 14 && foeSaid.entry == 900 && foeSaid.item == 155);
+	}
+	// Not eaten: above half, or the item still held after the turn.
+	apps::Pacing pacing;
+	auto kept = after;
+	kept.battlers[0].item = 158;
+	apps::BattleScreen k = apps::openBattle(start, d, text(), pacing);
+	k.beats.clear();
+	sim::battle::Turn none = turn;
+	none.berried = {5, 0, 0, 0};
+	apps::playTurn(k, none, kept, std::nullopt, d, text(), pacing);
+	PT_CHECK(k.beats.size() == 4);
+	apps::BattleScreen e = apps::openBattle(start, d, text(), pacing);
+	e.beats.clear();
+	sim::battle::Turn idle;
+	idle.berried = {0, 9, 0, 0};
+	apps::playTurn(e, idle, after, std::nullopt, d, text(), pacing);
+	PT_CHECK(e.beats.size() == 10 && e.beats[7].hp == 15 && e.beats[9].entry == 900);
+}
+
 void throwing() {
 	// Two shakes and out: the game's frames from the throw's sound (battle-view.md, Catching).
 	const Thrown two = playThrown({.ball = 4, .shakes = 2, .caught = false});
@@ -1048,6 +1110,7 @@ int main() {
 	moveSounds();
 	menu();
 	turn();
+	berry();
 	throwing();
 	switching();
 	question();
