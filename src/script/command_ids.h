@@ -230,6 +230,7 @@ enum class Command : std::uint16_t {
 	ResetLift = 369,
 	ResetGym = 713,
 	TurnGym = 714,
+	DrawWeather = 717,
 	ShowSaveInfo = 705,
 	HideSaveInfo = 706,
 	ResetSpecialSlot = 754,

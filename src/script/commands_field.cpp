@@ -420,6 +420,13 @@ Result<Flow> onSetRespawn(Machine &m) {
 	return Flow::Continue;
 }
 
+// 717 (game-scripts.md, Command 717): no operands. The drawn weather becomes effect 26; the script yields a frame.
+Result<Flow> onDrawWeather(Machine &m) {
+	constexpr std::uint8_t kEffect = 26;
+	m.state().drawnWeather = kEffect;
+	return Flow::Yield;
+}
+
 // 713 (game-scripts.md, Commands 713 and 714): the game zeroes the gym's saved count, and the gym's set-up, which runs
 // after it on every entry, copies kGymTurnVariable over it. The engine keeps only the variable, so nothing changes.
 Result<Flow> onResetGym(Machine &) { return Flow::Continue; }
@@ -450,6 +457,7 @@ void addFieldCommands(Commands &c) {
 	c.set(Command::RestartField, onRestartField);
 	c.set(Command::BlankScreens, onBlankScreens);
 	c.set(Command::SetRespawn, onSetRespawn);
+	c.set(Command::DrawWeather, onDrawWeather);
 	c.set(Command::PickWarps, onPickWarps);
 	c.set(Command::WarpPlayer, onWarpPlayer);
 	c.set(Command::MarkSpot, onMarkSpot);

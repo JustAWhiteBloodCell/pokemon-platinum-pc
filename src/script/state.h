@@ -425,6 +425,8 @@ inline constexpr std::size_t kScoreRecord = 1;
 // The game records (trainer-card.md, Records; game-scripts.md, Command 485): ids below kWideRecords are u32, the rest
 // u16, and each stops at one of two caps by a flag in the ARM9 code (`recordCaps`).
 inline constexpr std::size_t kRecordCount = 0x94, kWideRecords = 0x47;
+// The weather effects the field can draw, 0 to this less 1 (game-scripts.md, Command 717).
+inline constexpr std::uint8_t kWeatherEffects = 0x1F;
 inline constexpr std::uint32_t kWideCap = 999'999, kWideLargerCap = 999'999'999, kNarrowCap = 9'999,
 							   kNarrowLargerCap = 65'535;
 // The volume now, on a straight line from `from` to `to` (O72).
@@ -767,6 +769,9 @@ struct ScriptState {
 	// Asked by 332: the respawn id a loss wakes the player at (0: none asked), for whoever holds it to take and clear
 	// (game-scripts.md, Command 332).
 	std::uint16_t respawnGiven = 0;
+	// The weather effect 717 asked to draw in place of the zone's; the zone's weather word does not change. Nothing
+	// draws or clears it yet (O95; game-scripts.md, Command 717).
+	std::optional<std::uint8_t> drawnWeather;
 
 	bool operator==(const ScriptState &) const = default;
 };
