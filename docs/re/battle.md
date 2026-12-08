@@ -378,7 +378,7 @@ sixth a foe is knocked out, and the level gained rebuilds the player battlers' H
 cases do not match), and for both foes beside Tackle: 12 cases, 78 of 78 turns the same, 39 chances passed.
 
 **Not measured, refused by the engine:** Inner Focus (39) and Shield Dust (19) on the target, Serene Grace (32) on the
-user, a flinch on a battler with a status or confusion (which check comes first is not measured), and an effect-31
+user, a flinch on a battler with a status other than freeze, or confusion (which check comes first is not measured), and an effect-31
 move on a target its type cannot touch.
 
 **Stomp** (effect 150) plays as effect 31 with Stomp's chance of 30, and its doubled power against a target that used
@@ -414,6 +414,41 @@ poisoned, 138 losses. The minimum of 1 and the halving's rounding are `likely` (
 target, Serene Grace (32) on the user, Guts, Magic Guard and Quick Feet with a status, Synchronize's status on a user
 it cannot reach, a faint at the turn's end, a frozen Flame Wheel user (freeze is not played), and a run, switch, ball
 or item with a status.
+
+## Freeze
+
+**The thaw.** A frozen battler (status bit 0x20) draws once at its move attempt, after the sleep check and before the
+confusion coin: with r % 5 == 0 it thaws and moves; otherwise it uses no PP, makes no other draw and the action ends
+with the one pair of a miss (in a double battle, the move's end pass). Flame Wheel and Sacred Fire (effect 125) and
+Flare Blitz (253) still take the draw, and on a failure thaw the user and go on. The draw comes before a flinch: a
+battler both frozen and flinched draws, then loses its move either way. There is no draw at the turn's end.
+`confirmed`: `battle_turns.py`'s frozen cases (the wild Starly frozen at the start against the player's Tackle or
+Ember, and the player frozen against the Starly), 84 of 84 turns the same with 34 frozen turns; and two Ice Fang turns
+where a frozen battler also flinched, which differ when the flinch is played first. The explainer's reading
+(`likely`) said where to look and named Flare Blitz, which is not measured.
+
+**A Fire hit thaws.** A damaging Fire move that hits a frozen target and leaves it standing thaws it, with no draw.
+`confirmed` by the frozen-ember cases (Ember thawed the Starly).
+
+**Ice Fang** (move 423, effect 274) deals damage as plain damage, then after a hit draws twice from 0x02247E5D, each
+below the record's chance of 10 mod 100: first a freeze, then a flinch (as Flinching). Both draws are made even when the
+first passes or the target fainted. The freeze needs a standing target with no status, neither type Ice, and not Magma
+Armor (40) or Shield Dust (19); both can happen at once. `confirmed`: `battle_turns.py`'s fang cases (the player's,
+and the trainer's beside Tackle), 112 of 112 turns the same with 24 frozen turns and 19 flinches;
+`battle_doubles.py`'s fang cases (both foes beside Tackle), 42 of 42 turns the same with 10 frozen turns. Sun and
+Safeguard, which also block it as the explainer reads it, cannot come up: the engine plays neither.
+
+**Twister** (move 239, effect 146, at both foes) plays as a flinch chance of 20 (Flinching). `confirmed`:
+`battle_turns.py`'s twister cases (48 of 48 turns the same) and `battle_doubles.py`'s for both player battlers (36 of
+36, 27 flinches). Its doubled power against a battler in Fly or Bounce cannot come up: the engine plays neither.
+
+**The trainer's AI.** No flag tests either effect, as the explainer reads it: they score as damaging moves,
+`confirmed` by the trainer's Ice Fang cases. A frozen target counts as one with any status (`likely`: no case has a
+status move aimed at a frozen target).
+
+**Not measured, refused by the engine:** a burn chance whose draw passes against a frozen target (whether the thaw or
+the burn check comes first), a Fire move with Normalize (96) on a frozen target, Serene Grace on Ice Fang's user, and a
+frozen battler that is confused or in Bide.
 
 ## Fixed damage
 
@@ -1182,8 +1217,8 @@ moves, 63 recoils, 122 losses to poison or a burn, 67 to a hold, 81 stat drops b
 48 cases, 18 moves used by the player, and the wild Starly's or the trainer's stat moves (flags 0x23). Last run:
 **408 of 408 turns the same**.
 
-**Move coverage.** Single battles play 199 of the ROM's 470 move records: 132 damaging moves (among them effects 0,
-103, 6, 76, 3, 31, 48, 17, 2, 4, 125, 150, 42 and 68-73), the 34 stat-stage moves, the 3 of effect 49, the 10 of
+**Move coverage.** Single battles play 201 of the ROM's 470 move records: 134 damaging moves (among them effects 0,
+103, 6, 76, 3, 31, 48, 17, 2, 4, 125, 150, 42, 68-73, 146 and 274), the 34 stat-stage moves, the 3 of effect 49, the 10 of
 effects 1 and 67, the 2 of effect 87, SonicBoom, the 12 of effect 29, Bide, Lucky Chant, Lock-On and Teleport (wild_test's moveSurvey prints the count). `tests/wild_test.cpp` (moveSurvey, with PT_ROM) counts which effects the early game's Pokémon use:
 273 wild Pokémon (grass slots of level 15 or less, their last four moves) and 414 trainers' Pokémon (trainers whose
 Pokémon are all level 22 or less). A Pokémon counts once per effect. The most used: plain damage 430, effect 19
@@ -1333,7 +1368,7 @@ the Turtwigs (Grass), 60 turns, 120 enemy choices the same; for the double step:
 (Fire) against the Turtwigs, 30 turns, 60 enemy choices the same. The four-times step is `likely`. The ally at 0% is `likely` (no case has a fallen player battler then).
 
 **The ROM's trainers.** `battle_doubles_test` (with PT_ROM) lists, for each of the 28 trainers of battle kind 2, the
-moves a double battle does not play and the AI's refusals on its first choice. 16 have none: 15, 112, 155, 165,
+moves a double battle does not play and the AI's refusals on its first choice. 17 have none: 15, 75, 112, 155, 165,
 182, 207, 223, 290, 368, 533, 795-798, 883 and 884. The rest use, most often, effect 6 (4 trainers: there in moves aimed
 at every other battler, Discharge), 148, 192 and 265 (3 each), and other effects (1 or 2 each).
 `tests/play_test.cpp` (doublesThrough) plays trainer 112's battle from a script's request through `apps::Game`, as

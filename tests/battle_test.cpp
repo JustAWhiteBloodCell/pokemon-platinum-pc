@@ -485,9 +485,9 @@ void paralysis() {
 	fast.status = paralysed;
 	PT_CHECK(orderSpeed(fast) == 10);
 	// Refused: another status, a run with a status, paralysis through Limber.
-	BattleState frozen = wild(5);
-	frozen.battlers[1].status = 0x20;
-	PT_CHECK(!step(frozen, {}, d));
+	BattleState toxic = wild(5);
+	toxic.battlers[1].status = 0x80;
+	PT_CHECK(!step(toxic, {}, d));
 	BattleState running = wild(5);
 	running.battlers[0].status = paralysed;
 	PT_CHECK(!step(running, {.run = true}, d));
@@ -820,6 +820,42 @@ void lockOnTurns() {
 			hitAfter += a.battler == 0 && a.hit;
 	}
 	PT_CHECK(hitLocked == 20 && hitAfter < 5);
+}
+
+// Freeze (battle.md, Freeze): one draw at the frozen battler's move, r % 5 == 0 thaws; Flame Wheel thaws it whatever
+// the draw. Ice Fang's chance draws before the target's HP, status and type are read.
+void freezing() {
+	const Move plain{.effect = 0, .kind = 0, .power = 40}, wheel{.effect = burnAndThaw, .kind = 0, .power = 60};
+	const Move fang{.effect = iceFang, .kind = 0, .power = 65, .type = 15, .effectChance = 10};
+	int thawed = 0;
+	for (std::uint32_t seed = 0; seed < 64; ++seed) {
+		Battler b;
+		b.status = freezeBit;
+		Lcg r{seed};
+		const bool stays = staysFrozen(r, b, plain);
+		PT_CHECK(r.state == after(seed, 1) && stays == (Lcg{seed}.next() % 5 != 0) && ((b.status & freezeBit) != 0) == stays);
+		thawed += !stays;
+		Battler w;
+		w.status = freezeBit;
+		Lcg rw{seed};
+		PT_CHECK(!staysFrozen(rw, w, wheel) && rw.state == after(seed, 1) && w.status == 0);
+		Battler awake;
+		Lcg none{seed};
+		PT_CHECK(!staysFrozen(none, awake, plain) && none.state == seed);
+
+		Battler user, target, ice, down, burnt;
+		target.hp = ice.hp = burnt.hp = 10;
+		ice.types = {15, 15};
+		burnt.status = burned;
+		const bool chance = Lcg{seed}.next() % 100 < 10;
+		for (Battler *t : {&target, &ice, &down, &burnt}) {
+			Lcg rf{seed};
+			auto frozen = chanceToFreeze(rf, user, *t, fang);
+			PT_CHECK(frozen && rf.state == after(seed, 1) && *frozen == (chance && t == &target));
+		}
+		PT_CHECK(((target.status & freezeBit) != 0) == chance && ice.status == 0 && burnt.status == burned);
+	}
+	PT_CHECK(thawed > 0 && thawed < 64);
 }
 
 // Wrap and Bind (battle.md, Wrap and Bind): one draw, r % 4 + 3, into the condition's bits 13-15, none for a target
@@ -1425,7 +1461,7 @@ void gamesTurns() {
 		return;
 	std::size_t played = 0, same = 0, refused = 0, criticals = 0, misses = 0, faints = 0, forcedAway = 0, runs = 0,
 	            escapes = 0, switches = 0, sentIn = 0, switchedOut = 0, throws = 0, caught = 0, shakes = 0, heals = 0,
-	            paralyses = 0, fullyParalysed = 0, confused = 0, hurt = 0, drains = 0, inflicted = 0, slept = 0, flinches = 0, strikes = 0, recoils = 0, residuals = 0, squeezes = 0, drops = 0, bides = 0;
+	            paralyses = 0, fullyParalysed = 0, confused = 0, hurt = 0, drains = 0, inflicted = 0, slept = 0, frozen = 0, flinches = 0, strikes = 0, recoils = 0, residuals = 0, squeezes = 0, drops = 0, bides = 0;
 	for (const Recorded &r : readTurns(turnsPath)) {
 		BattleState s = r.start;
 		bool enemySent = false;  // the trainer has one more
@@ -1494,6 +1530,7 @@ void gamesTurns() {
 				recoils += a.recoiled > 0;
 			}
 			slept += std::size_t{t->slept[0]} + t->slept[1];
+			frozen += std::size_t{t->frozen[0]} + t->frozen[1];
 			flinches += std::size_t{t->flinched[0]} + t->flinched[1];
 			residuals += std::size_t{t->residual[0] > 0} + (t->residual[1] > 0);
 			squeezes += std::size_t{t->squeezed[0] > 0} + (t->squeezed[1] > 0);
@@ -1524,9 +1561,9 @@ void gamesTurns() {
 	std::printf("battle_test: the game's turns: %zu played, %zu the same, %zu refused; among them %zu critical hits, %zu "
 	            "misses, %zu faints, %zu forced against the AI's choice, %zu runs, %zu escapes, %zu switches, %zu sent in "
 	            "after a faint, %zu trainer switches out, %zu balls thrown, %zu shakes, %zu caught, %zu items used, %zu "
-	            "paralysed, %zu fully paralysed, %zu confused, %zu hurt in confusion, %zu drains, %zu statuses given by a move, %zu turns asleep, %zu flinch chances passed, %zu strikes of multi-hit moves, %zu recoils, %zu losses to poison or a burn, %zu to a trap, %zu stat drops by chance, %zu Bide releases\n",
+	            "paralysed, %zu fully paralysed, %zu confused, %zu hurt in confusion, %zu drains, %zu statuses given by a move, %zu turns asleep, %zu turns frozen, %zu flinch chances passed, %zu strikes of multi-hit moves, %zu recoils, %zu losses to poison or a burn, %zu to a trap, %zu stat drops by chance, %zu Bide releases\n",
 	            played, same, refused, criticals, misses, faints, forcedAway, runs, escapes, switches, sentIn, switchedOut,
-	            throws, shakes, caught, heals, paralyses, fullyParalysed, confused, hurt, drains, inflicted, slept, flinches, strikes, recoils, residuals, squeezes, drops, bides);
+	            throws, shakes, caught, heals, paralyses, fullyParalysed, confused, hurt, drains, inflicted, slept, frozen, flinches, strikes, recoils, residuals, squeezes, drops, bides);
 }
 
 void gamesWild() {
@@ -1786,6 +1823,7 @@ int main() {
 	sleepAndWave();
 	burnAndPoison();
 	wrapAndBind();
+	freezing();
 	dropsByChance();
 	bideTurns3();
 	calmMind();

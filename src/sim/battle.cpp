@@ -101,7 +101,8 @@ std::optional<StatChange> statChange(const Move &m) {
 bool damaging(const Move &m) {
 	return (m.effect == plainDamage || m.effect == priorityDamage || m.effect == paralysisChance ||
 	        m.effect == confusionChance || m.effect == drain || m.effect == flinchChance || m.effect == recoil || m.effect == neverMiss || m.effect == poisonChance ||
-	        m.effect == burnChance || m.effect == burnAndThaw || m.effect == stomp || m.effect == trap ||
+	        m.effect == burnChance || m.effect == burnAndThaw || m.effect == stomp || m.effect == trap || m.effect == twister ||
+	        m.effect == iceFang ||
 	        (m.effect >= lowerChanceFirst && m.effect <= lowerChanceLast)) &&
 	       m.kind != 2 &&
 	       m.power > 0;
@@ -144,6 +145,34 @@ Result<bool> chanceToParalyse(Lcg &rng, Battler &user, Battler &target, const Mo
 		}
 		user.status |= paralysed;
 	}
+	return true;
+}
+
+bool staysFrozen(Lcg &rng, Battler &b, const Move &m) {
+	if ((b.status & freezeBit) == 0) {
+		return false;
+	}
+	if (rng.next() % 5 != 0 && m.effect != burnAndThaw && m.effect != flareBlitz) {  // 0x0224E92F
+		return true;
+	}
+	b.status &= ~freezeBit;
+	return false;
+}
+
+Result<bool> chanceToFreeze(Lcg &rng, const Battler &user, Battler &target, const Move &move) {
+	constexpr std::uint8_t sereneGrace = 32, shieldDust = 19, magmaArmor = 40, ice = 15;
+	if (user.ability == sereneGrace) {
+		return fail("battle: a freeze chance with Serene Grace is not measured");
+	}
+	// Drawn before the target's HP is checked (battle.md, Freeze).
+	if (rng.next() % 100 >= move.effectChance || target.hp == 0) {
+		return false;
+	}
+	if (target.ability == magmaArmor || target.ability == shieldDust || target.types[0] == ice ||
+	    target.types[1] == ice || target.status != 0) {
+		return false;
+	}
+	target.status |= freezeBit;
 	return true;
 }
 
@@ -606,8 +635,13 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 	if ((self.condition & bideTurns) != 0 && ((self.condition & confusionTurns) != 0 || (self.status & sleepTurns) != 0)) {
 		return fail("battle: Bide's turns of a battler confused or asleep are not measured");
 	}
+	if (turn.flinched[who] && self.status == freezeBit && (self.condition & confusionTurns) == 0) {
+		if (staysFrozen(state.rng, self, m)) {
+			turn.frozen[who] = true;
+		}
+	}
 	if (turn.flinched[who]) {  // no PP used, no draw; one pair, as after a miss
-		if (self.status != 0 || (self.condition & confusionTurns) != 0) {
+		if ((self.status & ~freezeBit) != 0 || (self.condition & confusionTurns) != 0) {
 			return fail("battle: a flinch of a battler with a status or confusion is not measured");
 		}
 		self.condition &= ~(bideLock | bideTurns);  // a flinch ends Bide (battle.md, Bide)
@@ -617,6 +651,12 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 	}
 	if (sleeps(self)) {  // no PP used
 		turn.slept[who] = true;
+		state.rng.next();  // one pair after, as after a miss
+		state.rng.next();
+		return {};
+	}
+	if (staysFrozen(state.rng, self, m)) {  // no PP used
+		turn.frozen[who] = true;
 		state.rng.next();  // one pair after, as after a miss
 		state.rng.next();
 		return {};
@@ -746,6 +786,11 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 			if (immune) {
 				return fail(std::format("battle: move {} on a target its type cannot touch is not measured", a.move));
 			}
+			Lcg peek = state.rng;
+			if ((target.status & freezeBit) != 0 && peek.next() % 100 < m.effectChance) {
+				return fail("battle: a burn chance passed on a frozen target is not measured: which comes first, the "
+				            "burn or the thaw");
+			}
 			auto statusNow = chanceToBurnOrPoison(state.rng, self, target, m);
 			if (!statusNow) {
 				return std::unexpected(statusNow.error());
@@ -768,7 +813,17 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 			}
 			hold(state.rng, target);
 		}
-		if ((m.effect == flinchChance || m.effect == stomp) && a.hit) {
+		if (m.effect == iceFang && a.hit) {
+			if (immune) {
+				return fail(std::format("battle: move {} on a target its type cannot touch is not measured", a.move));
+			}
+			auto frozenNow = chanceToFreeze(state.rng, self, target, m);
+			if (!frozenNow) {
+				return std::unexpected(frozenNow.error());
+			}
+			a.statusTarget = *frozenNow;
+		}
+		if ((m.effect == flinchChance || m.effect == stomp || m.effect == twister || m.effect == iceFang) && a.hit) {
 			if (immune) {
 				return fail(std::format("battle: move {} on a target its type cannot touch is not measured", a.move));
 			}
@@ -777,6 +832,13 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 				return std::unexpected(flinchedNow.error());
 			}
 			turn.flinched[1 - who] = turn.flinched[1 - who] || *flinchedNow;
+		}
+		constexpr std::uint8_t fire = 10, normalize = 96;
+		if (m.type == fire && a.damage > 0 && target.hp > 0 && (target.status & freezeBit) != 0) {
+			if (self.ability == normalize) {
+				return fail("battle: a Fire move with Normalize on a frozen target is not measured");
+			}
+			target.status &= ~freezeBit;  // a Fire hit thaws the target (battle.md, Freeze)
 		}
 	} else if (m.effect == levelDamage || m.effect == sonicBoom) {
 		// One accuracy draw, no critical or random factor (battle.md, Fixed damage).
@@ -1778,7 +1840,7 @@ Result<Turn> step(BattleState &state, const TurnInput &input, const Data &data) 
 			return fail(std::format("battle: held items are not played (species {} holds item {})", b.species, b.item));
 		}
 		constexpr std::uint8_t quickFeet = 95, magicGuard = 98;
-		if ((b.status & ~(paralysed | sleepTurns | poisoned | burned)) != 0 ||
+		if ((b.status & ~(paralysed | sleepTurns | poisoned | burned | freezeBit)) != 0 ||
 		    (b.status != 0 && (b.ability == quickFeet || b.ability == magicGuard))) {
 			return fail(std::format("battle: status {:#x} of species {} with ability {} is not played", b.status,
 			                        b.species, b.ability));

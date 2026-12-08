@@ -46,6 +46,9 @@ inline constexpr std::uint16_t poisonChance = 2;       // the effect: damage, th
 inline constexpr std::uint16_t burnChance = 4;         // the effect: damage, then the record's chance to burn
 inline constexpr std::uint16_t burnAndThaw = 125;      // the effect: as burnChance; a frozen user thaws (Flame Wheel)
 inline constexpr std::uint16_t stomp = 150;            // the effect: damage, then the record's chance to flinch
+inline constexpr std::uint16_t twister = 146;          // the effect: damage, then the record's chance to flinch
+inline constexpr std::uint16_t iceFang = 274;          // the effect: damage, then a chance to freeze and one to flinch
+inline constexpr std::uint16_t flareBlitz = 253;       // the effect: recoil and a burn chance; a frozen user thaws
 inline constexpr std::uint16_t trap = 42;              // the effect: damage, then the target is held (Wrap, Bind)
 inline constexpr std::uint32_t trapTurns = 0xE000;     // the condition word's trap counter (battle.md, Wrap and Bind)
 inline constexpr std::uint16_t bide = 26;              // the effect: two turns of storing damage, then twice it back
@@ -155,6 +158,7 @@ struct Turn {
 	std::array<bool, 2> fullyParalysed{};  // by side (battle.md, Paralysis)
 	std::array<bool, 2> hurtItself{};      // by side, in its confusion (battle.md, Confusion)
 	std::array<bool, 2> slept{};           // by side: asleep as its move came (battle.md, Sleep)
+	std::array<bool, 2> frozen{};          // by side: frozen as its move came (battle.md, Freeze)
 	std::array<bool, 2> flinched{};        // by side: a flinch chance passed against it this turn (battle.md, Flinching)
 	std::array<std::uint16_t, 2> residual{};  // by side: HP lost to poison or a burn at the turn's end
 	std::array<std::uint16_t, 2> squeezed{};  // by side: HP lost to a trap at the turn's end
@@ -305,6 +309,12 @@ struct StatChange {
 // Whether `battler` sleeps through its move: the counter falls by 1, with no draw, and at 0 it wakes and moves
 // (battle.md, Sleep).
 [[nodiscard]] bool sleeps(Battler &battler);
+// Whether a frozen `battler` stays frozen through its move `move` (battle.md, Freeze): one draw, 1 in 5 thaws, and
+// Flame Wheel, Sacred Fire and Flare Blitz thaw it whatever the draw. False for a battler not frozen, with no draw.
+[[nodiscard]] bool staysFrozen(Lcg &rng, Battler &battler, const formats::move::Move &move);
+// Ice Fang's freeze chance after a hit (battle.md, Freeze): one draw, made for a target knocked out too.
+[[nodiscard]] Result<bool> chanceToFreeze(Lcg &rng, const Battler &user, Battler &target,
+                                          const formats::move::Move &move);
 // A status move's effect on `target` once it lands (battle.md, Sleep; Paralysis): false when it fails on a target
 // with a status. Sleep draws its length. Refused: the abilities and types that block it, until measured.
 [[nodiscard]] Result<bool> inflict(Lcg &rng, Battler &target, const formats::move::Move &move,

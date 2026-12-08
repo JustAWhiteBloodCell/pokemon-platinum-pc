@@ -143,6 +143,11 @@ Result<void> hitOne(DoubleState &s, std::uint8_t who, std::uint8_t target, const
 			a.confusedTarget = *confusedNow;
 		}
 		if (m.effect == poisonChance || m.effect == burnChance || m.effect == burnAndThaw) {
+			Lcg peek = s.rng;
+			if ((foe.status & freezeBit) != 0 && peek.next() % 100 < m.effectChance) {
+				return fail("doubles: a burn chance passed on a frozen target is not measured: which comes first, the "
+				            "burn or the thaw");
+			}
 			auto statusNow = chanceToBurnOrPoison(s.rng, self, foe, m);
 			if (!statusNow) {
 				return std::unexpected(statusNow.error());
@@ -162,12 +167,26 @@ Result<void> hitOne(DoubleState &s, std::uint8_t who, std::uint8_t target, const
 				s.trapper[target] = who;
 			}
 		}
-		if (m.effect == flinchChance || m.effect == stomp) {
+		if (m.effect == iceFang) {
+			auto frozenNow = chanceToFreeze(s.rng, self, foe, m);
+			if (!frozenNow) {
+				return std::unexpected(frozenNow.error());
+			}
+			a.statusTarget = *frozenNow;
+		}
+		if (m.effect == flinchChance || m.effect == stomp || m.effect == twister || m.effect == iceFang) {
 			auto flinchedNow = chanceToFlinch(s.rng, self, foe, m);
 			if (!flinchedNow) {
 				return std::unexpected(flinchedNow.error());
 			}
 			turn.flinched[target] = turn.flinched[target] || *flinchedNow;
+		}
+		constexpr std::uint8_t fire = 10, normalize = 96;
+		if (m.type == fire && foe.hp > 0 && (foe.status & freezeBit) != 0) {
+			if (self.ability == normalize) {
+				return fail("doubles: a Fire move with Normalize on a frozen target is not measured");
+			}
+			foe.status &= ~freezeBit;  // a Fire hit thaws the target (battle.md, Freeze)
 		}
 		if (foe.hp == 0) {
 			foe.stages.fill(neutralStage);  // battle.md, Double battles: the end
@@ -632,7 +651,7 @@ Result<Turn> step(DoubleState &live, const TurnInput &input, const Data &data) {
 			return fail(std::format("doubles: battler {} holds an item, not measured", b));
 		}
 		constexpr std::uint8_t quickFeet = 95, magicGuard = 98;
-		if ((x.status & ~(paralysed | poisoned | burned | sleepTurns)) != 0 || (x.status != 0 && (x.ability == quickFeet || x.ability == magicGuard))) {
+		if ((x.status & ~(paralysed | poisoned | burned | sleepTurns | freezeBit)) != 0 || (x.status != 0 && (x.ability == quickFeet || x.ability == magicGuard))) {
 			return fail(std::format("doubles: battler {} has status {:#x} with ability {}, not played", b, x.status,
 			                        x.ability));
 		}
@@ -693,6 +712,15 @@ Result<Turn> step(DoubleState &live, const TurnInput &input, const Data &data) {
 		}
 		if ((self.condition & bideTurns) != 0 && (self.condition & confusionTurns) != 0) {
 			return fail(std::format("doubles: Bide's turns of battler {} while confused are not measured", who));
+		}
+		const bool frozen = (self.status & freezeBit) != 0;
+		if (frozen && (self.condition & (confusionTurns | bideTurns)) != 0) {
+			return fail(std::format("doubles: battler {} frozen and confused or in Bide is not measured", who));
+		}
+		if (frozen && staysFrozen(state.rng, self, *moves[who])) {  // before a flinch (battle.md, Freeze)
+			turn.frozen[who] = true;
+			pass(state);
+			continue;
 		}
 		if (turn.flinched[who]) {  // no PP used; the move's end still passes
 			if (self.status != 0 || (self.condition & confusionTurns) != 0) {

@@ -114,6 +114,14 @@ CASES.update({f"lock{k}": Case((0x55000000 + 0x2E6F7B1 * k) & 0xFFFFFFFF, 10, LO
 # for Ralts. Seven turns: by the eighth a foe can faint, and the level gained rebuilds HP from the party.
 SONIC = {**moves(0, 33, 33), **moves(2, 49), **moves(1, 33, 49), **moves(3, 33, 100), **LONG}
 CASES.update({f"sonic{k}": Case((0x56000000 + 0x2E6F7B1 * k) & 0xFFFFFFFF, 7, SONIC) for k in range(6)})
+# Twister (239, effect 146: both foes, flinch chance 20%) for both player battlers; Ice Fang (423, effect 274) beside
+# Tackle for both foes.
+TWIST = {**moves(0, 239, 239), **moves(2, 239, 239), **PLAIN_FOES, **LONG}
+FANG = {**PLAYER, **moves(1, 33, 423), **moves(3, 423, 33), **LONG}
+CASES.update({
+	**{f"twister{k}": Case((0x57000000 + 0x2E6F7B1 * k) & 0xFFFFFFFF, 6, TWIST) for k in range(6)},
+	**{f"fang{k}": Case((0x58000000 + 0x2E6F7B1 * k) & 0xFFFFFFFF, 7, FANG) for k in range(6)},
+})
 # Quick Attack (98, priority +1) for both player battlers: the turn's order puts priority first, at speeds 9, 10, 9 and
 # 9 (battle.md, Double battles: sorting by speed). Flag 7 with Quick Attack in the AI is not measured (O90).
 QUICK_DOUBLES = {**moves(0, 98, 98), **moves(2, 98, 98), **PLAIN_FOES, **LONG}

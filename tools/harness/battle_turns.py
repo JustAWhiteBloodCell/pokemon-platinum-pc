@@ -231,6 +231,28 @@ CASES.update({
 	**{f"tele-player{k}": Case(TRAINER, (0x5FA00000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6,
 	                           {**LONG, **player_move(TELEPORT, 20)}) for k in range(3)},
 })
+# Freeze (status 0x20; battle.md, Freeze): Ice Fang (423, effect 274: freeze and flinch chances of 10%) for the player
+# and the trainer's Pokémon beside Tackle; the wild Starly frozen at the start against the player's Tackle or Ember
+# (a Fire hit thaws it), and the player frozen against the Starly. Twister (239, effect 146: flinch chance 20%) for
+# the player.
+ICE_FANG, TWISTER = 423, 239
+FROZEN = 0x20
+CASES.update({
+	**{f"fang-player{k}": Case(WILD, (0x60100000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 8,
+	                           {**LONG, **player_move(ICE_FANG, 15)}) for k in range(8)},
+	**{f"fang-trainer{k}": Case(TRAINER, (0x60200000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 8,
+	                            {**LONG, (1, 0x0C): u16(33) + u16(ICE_FANG), (1, 0x2C): bytes([30, 15])})
+	   for k in range(6)},
+	**{f"frozen-foe{k}": Case(WILD, (0x60300000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6,
+	                          {**LONG, (1, 0x6C): FROZEN.to_bytes(4, "little")}) for k in range(6)},
+	**{f"frozen-ember{k}": Case(WILD, (0x60400000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 4,
+	                            {**LONG, **player_move(52, 25), (1, 0x6C): FROZEN.to_bytes(4, "little")})
+	   for k in range(4)},
+	**{f"frozen-player{k}": Case(WILD, (0x60500000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6,
+	                             {**LONG, (0, 0x6C): FROZEN.to_bytes(4, "little")}) for k in range(6)},
+	**{f"twister-player{k}": Case(WILD, (0x60600000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 8,
+	                              {**LONG, **player_move(TWISTER, 20)}) for k in range(6)},
+})
 # Quick Attack (98, effect 103, priority +1; battle.md, Turn order): the slower player's in slot 0, the slower Starly's
 # or the trainer's Pokémon's beside Tackle, and both at one speed, where the priorities differ on a tie.
 QUICK, SPEED = 98, 0x06
