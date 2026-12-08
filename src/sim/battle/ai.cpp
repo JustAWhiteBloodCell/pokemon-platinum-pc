@@ -544,17 +544,25 @@ constexpr std::array kChantFlagsOnly{Effect::NeverMiss,   Effect::LuckyChant,   
 // The effects the AI is measured with only under flags 0, 1 and 7: flag 2 changes their scores in ways not measured and
 // flag 3 draws for them (battle.md: Focus Energy; Poison Gas; Fake Out).
 constexpr std::array kBasicFlagsOnly{Effect::FocusEnergy, Effect::Poison, Effect::FakeOut};
-// Mud Sport is measured under flags 0, 1, 2, 3 and 7 (battle.md, Mud Sport).
+// Mud Sport and AncientPower are measured under flags 0, 1, 2, 3 and 7 (battle.md, Mud Sport; AncientPower).
 constexpr std::uint32_t kSportFlags = aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) |
                                       aiFlag::mask(aiFlag::Bit::Expert) | aiFlag::mask(aiFlag::Bit::Setup) |
                                       aiFlag::mask(aiFlag::Bit::Strongest);
 constexpr std::uint32_t kBasicFlags =
 	aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) | aiFlag::mask(aiFlag::Bit::Strongest);
+// Aqua Ring is measured under flags 0, 1, 3 and 7: flag 2's draw is not (battle.md, Aqua Ring).
+constexpr std::uint32_t kRingFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Setup);
+// The flags each of these effects is measured under (battle.md: Mud Sport; AncientPower; Aqua Ring).
+constexpr std::array<std::pair<Effect, std::uint32_t>, 3> kMeasuredFlags{{
+	{Effect::MudSport, kSportFlags},
+	{Effect::RaiseAllChance, kSportFlags},
+	{Effect::AquaRing, kRingFlags},
+}};
 // The status moves the AI is measured with (battle.md, The enemy's choice).
 constexpr std::array kStatusMeasured{Effect::Confuse,  Effect::PutToSleep, Effect::Paralyse, Effect::Bide,
                                      Effect::LuckyChant, Effect::LockOn,  Effect::Teleport, Effect::Foresight,
                                      Effect::MeanLook,  Effect::Haze,       Effect::Imprison, Effect::MagnetRise,
-                                     Effect::FocusEnergy, Effect::Poison, Effect::MudSport};
+                                     Effect::FocusEnergy, Effect::Poison, Effect::MudSport, Effect::AquaRing};
 
 Result<void> measured(const Battler &self, const Battler &target, std::uint16_t id, const Move &m, std::uint32_t flags,
                       const Data &data) {
@@ -582,8 +590,10 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 		                        "measured",
 		                        e));
 	}
-	if (e == Effect::MudSport && (flags & ~kSportFlags) != 0) {
-		return fail("battle: the trainer AI with Mud Sport under flags past 0, 1, 2, 3 and 7 is not measured");
+	if (const auto limit = std::ranges::find(kMeasuredFlags, static_cast<Effect>(e), &std::pair<Effect, std::uint32_t>::first);
+	    limit != kMeasuredFlags.end() && (flags & ~limit->second) != 0) {
+		return fail(std::format("battle: the trainer AI with a move of effect {} under flags {:#x} is not measured", e,
+		                        flags));
 	}
 	if (e == Effect::Poison &&
 	    (target.ability == Ability::Immunity || target.ability == Ability::MagicGuard ||
@@ -686,7 +696,7 @@ struct Useless {
 	UselessTest test;
 	int change = score::kUseless;
 };
-const std::array<Useless, 14> kUselessWhen{{
+const std::array<Useless, 15> kUselessWhen{{
 	{Effect::Teleport, [](const Scoring &, const Move &) { return true; }},
 	{Effect::LuckyChant, [](const Scoring &c, const Move &) { return c.chanting; }},
 	{Effect::LockOn,
@@ -710,6 +720,7 @@ const std::array<Useless, 14> kUselessWhen{{
 	{Effect::FocusEnergy, [](const Scoring &c, const Move &) { return (c.self.condition & kFocused) != 0; }},
 	{Effect::FakeOut, [](const Scoring &c, const Move &) { return c.settled; }},
 	{Effect::MudSport, [](const Scoring &c, const Move &) { return (c.self.moveEffects & kMudSport) != 0; }},
+	{Effect::AquaRing, [](const Scoring &c, const Move &) { return (c.self.moveEffects & kAquaRing) != 0; }},
 	{Effect::Poison,
 	 [](const Scoring &c, const Move &) {
 		 return c.target.status != 0 || std::ranges::any_of(c.target.types, [](std::uint8_t t) {
@@ -776,7 +787,7 @@ Result<void> guessAbilities(Scoring &c, std::size_t s, const Move &m) {
 		loads[count++] = &kRainLoad;
 	} else if (m.effect != Effect::PlainDamage && m.effect != Effect::LowerAttack && m.effect != Effect::Poison &&
 	           m.effect != Effect::FocusEnergy && m.effect != Effect::FakeOut && m.effect != Effect::Drain &&
-	           m.effect != Effect::MudSport) {
+	           m.effect != Effect::MudSport && m.effect != Effect::AquaRing && m.effect != Effect::RaiseAllChance) {
 		return fail(std::format("battle: the trainer AI's ability guess with a move of effect {} is not measured",
 		                        static_cast<int>(m.effect)));
 	}

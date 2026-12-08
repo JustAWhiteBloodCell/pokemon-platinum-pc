@@ -148,6 +148,7 @@ struct Action {
 	std::uint16_t drained = 0;     // HP the user regained (battle.md, Drain)
 	bool statusTarget = false;     // the target fell asleep, was kParalysed by a status move, kBurned, kPoisoned or frozen
 	bool lowered = false;          // the move's chance lowered one of the target's stages
+	bool raisedSelf = false;       // the move's chance raised the user's five stats
 	bool inflicted = false;        // a status move put the target to sleep, kParalysed or confused it
 	std::uint8_t strikes = 0;      // the strikes that landed, for a multi-hit move
 	std::uint16_t recoiled = 0;    // HP the user lost to recoil (battle.md, Recoil)
@@ -174,6 +175,7 @@ struct Turn {
 	std::array<bool, 4> flinched{};        // by battler: a flinch chance passed against it (battle.md, Flinching)
 	std::array<std::uint16_t, 4> residual{};  // by battler: HP lost to poison or a burn at the turn's end
 	std::array<std::uint16_t, 4> squeezed{};  // by battler: HP lost to a trap at the turn's end
+	std::array<std::uint16_t, 4> ringed{};    // by battler: HP Aqua Ring gave back at the turn's end
 	std::optional<Gain> gain{};  // set by sim::wild when the player's side wins a single battle: the fighter's
 	// Experience given: in a double battle by the engine as each foe falls, to each standing player battler; in a
 	// single battle by sim::wild, to each party member that took part.

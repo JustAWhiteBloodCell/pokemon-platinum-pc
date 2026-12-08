@@ -344,6 +344,24 @@ CASES.update({
 	                        {**PLAYER, **moves(1, MUD_SPORT, THUNDERSHOCK), **moves(3, 33, MUD_SPORT), **SOLID})
 	   for k in range(6)},
 })
+# AncientPower (246) and Silver Wind (318), effect 140: a 10% chance after the hit to raise the user's five stats by 1.
+# For the player battlers against Tackle and Growl or Leer; for Magnemite and Ralts beside Tackle. Eight turns.
+# Aqua Ring (392, effect 251) beside Tackle, every battler at 150 of 300 HP, for the player battlers and for the foes.
+ANCIENT_POWER, SILVER_WIND, AQUA_RING = 246, 318, 392
+HALF = {(i, HP): u16(150) for i in range(4)}
+CASES.update({
+	**{f"ancient-player{k}": Case((0x40000000 + 0x2F4051F * k) & 0xFFFFFFFF, 8,
+	                              {**moves(0, ANCIENT_POWER, 33), **moves(2, SILVER_WIND, 33), **SOLID})
+	   for k in range(6)},
+	**{f"ancient-foes{k}": Case((0x41000000 + 0x30516A1 * k) & 0xFFFFFFFF, 8,
+	                            {**PLAYER, **moves(1, ANCIENT_POWER, 33), **moves(3, SILVER_WIND, 33), **SOLID})
+	   for k in range(6)},
+	**{f"aqua-player{k}": Case((0x42000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+	                           {**moves(0, AQUA_RING, 33), **moves(2, AQUA_RING, 33), **SOLID, **HALF}) for k in range(6)},
+	**{f"aqua-foes{k}": Case((0x43000000 + 0x30516A1 * k) & 0xFFFFFFFF, 6,
+	                         {**PLAYER, **moves(1, AQUA_RING, 33), **moves(3, 33, AQUA_RING), **SOLID, **HALF})
+	   for k in range(6)},
+})
 # Gyro Ball (360, effect 219: power 25 x the target's speed / the user's + 1, at most 150, from the speeds the last
 # turn-order compare stored). For both player battlers against Tackle and Growl or Leer, at their own speed and at speed
 # 20 (the turn's first compare stores it before any move); and for Magnemite beside Ralts with Gyro Ball and Tackle.

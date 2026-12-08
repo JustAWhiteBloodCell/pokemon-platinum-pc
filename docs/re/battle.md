@@ -669,6 +669,39 @@ the bit. Flag 2 gives -1 when the AI's HP is under half, else +1 at an Electric 
 and 7 do nothing for it. The explainer's reading; the cases' choices replay with it, but no case puts the AI under
 half its HP, so flag 2's -1 there is `likely`. The engine refuses Mud Sport under flags other than 0, 1, 2, 3 and 7.
 
+## AncientPower
+
+**Effect 140** (AncientPower 246, Silver Wind 318, Ominous Wind 466; chance 10) deals damage as plain damage. After a
+hit, one draw from 0x022538B3, the paralysis chance's draw: below the chance mod 100, with the target standing, the
+user's attack, defence, speed, special attack and special defence each rise by 1; one at 12 stays there. The raise
+adds no pass. The explainer reads Serene Grace doubling the chance, and the AI scoring it as plain damage under every
+flag, the chance not valued (`~/pt-explainer/out/effect-140.txt`).
+
+`confirmed`: `battle_doubles.py`'s ancient cases, AncientPower and Silver Wind for the player battlers against Tackle
+and Growl or Leer, and for Magnemite and Ralts beside Tackle, eight turns at 300 HP: 12 cases, 96 of 96 turns the
+same, 17 raises.
+
+**Not measured, refused by the engine:** Serene Grace on the user; the AI with these moves under flags other than 0,
+1, 2, 3 and 7.
+
+## Aqua Ring
+
+**Effect 251** (Aqua Ring, move 392, on the user) makes no draw. It fails while its user carries bit 0x1000000 of its
+move-effect word (+0x80), with one pass; otherwise it sets the bit, with two passes, as Mud Sport. At each turn's end
+a standing battler with the bit gets back a sixteenth of its maximum HP (at least 1), at most what it lacks; the
+engine heals before poison, a burn or a hold takes HP (`guess`: no case has both).
+
+`confirmed`: `battle_doubles.py`'s aqua cases, every battler at 150 of 300 HP: Aqua Ring beside Tackle for both player
+battlers against Tackle and Growl or Leer, and for Magnemite and Ralts beside Tackle: 12 cases, 72 of 72 turns the
+same, each marked battler 18 HP up at each turn's end.
+
+**The AI.** Flag 0 loads the target's ability once (as Mud Sport) and gives -10 when its own battler carries the bit.
+The explainer reads flag 2 drawing once when the AI's HP is 30% or more (+1 on a draw of 128 or more,
+`~/pt-explainer/out/effect-251.txt`); flags 1, 3 and 7 do nothing. The cases' choices replay with flags 0 and 7.
+
+**Not measured, refused by the engine:** the AI under flag 2 or flags past 0, 1, 3 and 7; that the bit goes when its
+user leaves the field.
+
 ## Magnet Rise
 
 **Effect 252** (Magnet Rise, move 393) makes no draw. It fails while the user's turns of it run (bits 13-15 of the

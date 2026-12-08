@@ -64,6 +64,7 @@ enum class Effect : std::uint16_t {
 	PriorityDamage = 103,  // Quick Attack: plain damage at the record's priority
 	BurnAndThaw = 125,     // Flame Wheel, Sacred Fire
 	SonicBoom = 130,
+	RaiseAllChance = 140,  // AncientPower: a chance to raise the user's five stats by one
 	Twister = 146,
 	Stomp = 150,
 	Teleport = 153,
@@ -73,6 +74,7 @@ enum class Effect : std::uint16_t {
 	CalmMind = 211,
 	GyroBall = 219,  // power from the target's speed over the user's
 	LuckyChant = 240,
+	AquaRing = 251,  // the user heals at each turn's end while it carries the mark
 	MagnetRise = 252,  // the user is out of Ground moves' reach for five turns
 	Captivate = 265,   // the special attack of a foe of the other gender, two stages down
 	FlareBlitz = 253,
@@ -207,6 +209,10 @@ inline constexpr std::uint32_t kMagnetRisen = 0x08000000, kRooted = 0x0400;
 inline constexpr std::uint32_t kMudSport = 0x10000;
 // What an Electric move's power is divided by under Mud Sport, rounded down (battle.md, Mud Sport).
 inline constexpr std::uint8_t kMudSportShare = 2;
+// Aqua Ring's mark in the move-effect word, and the share of maximum HP it heals at each turn's end (battle.md, Aqua
+// Ring).
+inline constexpr std::uint32_t kAquaRing = 0x1000000;
+inline constexpr std::uint16_t kAquaRingShare = 16;
 // The counter word, battler +0x8C (battle.md, Battlers): Magnet Rise's turns in bits 13-15, 5 at its use.
 inline constexpr std::uint32_t kRiseTurn = 0x2000, kRiseTurns = 0xE000, kRiseStart = 5 * kRiseTurn;
 

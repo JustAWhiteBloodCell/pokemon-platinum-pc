@@ -782,6 +782,51 @@ void mudSport() {
 	         sported(d.moves[33], true).power == d.moves[33].power);
 }
 
+// AncientPower (battle.md, AncientPower): after the hit, the chance's draw; when it passes, each of the user's five
+// stats one stage up, one at the top left there.
+void ancientPower() {
+	Data d = data();
+	d.moves[135] = mv(Effect::RaiseAllChance, 1, 60, raw(Type::Rock), 100);  // not the ROM's number
+	d.moves[135].effectChance = 100;  // not the ROM's chance: every hit raises
+	BattleState s = wild(18);
+	s.battlers[0].moves = {135, 0, 0, 0};
+	s.battlers[0].pp = {5, 0, 0, 0};
+	s.battlers[0].stages[Speed] = kMaxStage;
+	s.battlers[1].hp = s.battlers[1].maxHp = 300;
+	s.battlers[1].moves = {45, 0, 0, 0};
+	auto t = step(s, {.enemySlot = 0}, d);
+	PT_CHECK(t && s.battlers[1].hp < 300);
+	PT_CHECK(s.battlers[0].stages[Defence] == kNeutralStage + 1 && s.battlers[0].stages[SpDefence] == kNeutralStage + 1);
+	PT_CHECK(s.battlers[0].stages[Speed] == kMaxStage);
+	bool raised = false;
+	for (const Action &a : t ? t->actions : std::vector<Action>{})
+		raised = raised || (a.battler == 0 && a.raisedSelf);
+	PT_CHECK(raised);
+}
+
+// Aqua Ring (battle.md, Aqua Ring): no draw; it marks its user and fails while the mark is there. A marked battler
+// gets a sixteenth of its maximum HP back at the turn's end, at most what it lacks.
+void aquaRing() {
+	Data d = data();
+	d.moves[136] = mv(Effect::AquaRing, 2, 0, raw(Type::Water), 0);  // not the ROM's number
+	d.moves[136].target = raw(Target::User);
+	BattleState s = wild(19);
+	s.battlers[0].moves = {136, 0, 0, 0};
+	s.battlers[0].pp = {20, 0, 0, 0};
+	s.battlers[0].maxHp = 160;
+	s.battlers[0].hp = 100;
+	s.battlers[1].moves = {45, 0, 0, 0};
+	auto t = step(s, {.enemySlot = 0}, d);
+	PT_CHECK(t && (s.battlers[0].moveEffects & kAquaRing) != 0);
+	PT_CHECK(t && t->ringed[0] == 10 && s.battlers[0].hp == 110);
+	s.battlers[0].hp = 155;
+	t = step(s, {.enemySlot = 0}, d);
+	bool failed = false;
+	for (const Action &a : t ? t->actions : std::vector<Action>{})
+		failed = failed || (a.battler == 0 && !a.hit);
+	PT_CHECK(t && failed && t->ringed[0] == 5 && s.battlers[0].hp == 160);
+}
+
 // Freeze (battle.md, Freeze): one draw at the frozen battler's move, r % 5 == 0 thaws; Flame Wheel thaws it whatever
 // the draw. Ice Fang's chance draws before the target's HP, status and type are read.
 void freezing() {
@@ -887,5 +932,7 @@ int main() {
 	poisonGas();
 	fakeOut();
 	mudSport();
+	ancientPower();
+	aquaRing();
 	return test::finish("battle_effects_test");
 }

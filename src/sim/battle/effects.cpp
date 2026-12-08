@@ -153,6 +153,23 @@ Result<bool> chanceToLower(Lcg &rng, const Battler &user, Battler &target, const
 	return true;
 }
 
+// AncientPower's chance: the paralysis chance's draw, then each of the user's five stats one stage up, one at the top
+// left as it is (battle.md, AncientPower).
+Result<bool> chanceToRaiseAll(Lcg &rng, Battler &user, const Battler &target, const Move &move) {
+	if (user.ability == Ability::SereneGrace) {
+		return fail("battle: AncientPower's chance with Serene Grace is not measured");
+	}
+	if (rng.next() % kPercent >= move.effectChance || target.hp == 0) {
+		return false;
+	}
+	for (Stage stage : {Attack, Defence, Speed, SpAttack, SpDefence}) {
+		if (user.stages[stage] < kMaxStage) {
+			++user.stages[stage];
+		}
+	}
+	return true;
+}
+
 Result<bool> chanceToBurnOrPoison(Lcg &rng, Battler &user, Battler &target, const Move &move) {
 	if (user.ability == Ability::SereneGrace) {
 		return fail("battle: a burn or poison chance with Serene Grace is not measured");
@@ -570,6 +587,8 @@ Result<void> secondary(Context &c, std::uint8_t target, Action &a) {
 		}
 	} else if (e == Effect::IceFang) {
 		r = take(chanceToFreeze(s.rng, self, foe, m), a.statusTarget);
+	} else if (e == Effect::RaiseAllChance) {
+		r = take(chanceToRaiseAll(s.rng, self, foe, m), a.raisedSelf);
 	}
 	if (!r) {
 		return r;
@@ -1116,13 +1135,24 @@ Result<void> playImprison(Context &c) {
 	return {};
 }
 
-// Mud Sport (battle.md, Mud Sport): no draw; it fails while its user carries the mark, else the mark is set.
-Result<void> playMudSport(Context &c) {
+// The mark each self-marking move sets in its user's move-effect word (battle.md: Mud Sport; Aqua Ring).
+constexpr std::array<std::pair<Effect, std::uint32_t>, 2> kMarks{{
+	{Effect::MudSport, kMudSport},
+	{Effect::AquaRing, kAquaRing},
+}};
+
+// Mud Sport and Aqua Ring (battle.md, Mud Sport; Aqua Ring): no draw; it fails while its user carries the move's mark,
+// else the mark is set.
+Result<void> playMark(Context &c) {
+	const auto found = std::ranges::find(kMarks, static_cast<Effect>(c.move.effect), &std::pair<Effect, std::uint32_t>::first);
+	if (found == kMarks.end()) {
+		return fail(std::format("battle: effect {} sets no mark", c.move.effect));
+	}
 	Battler &self = c.state.battlers[c.who];
 	Action a = actionOf(c, c.who);
-	a.hit = (self.moveEffects & kMudSport) == 0;
+	a.hit = (self.moveEffects & found->second) == 0;
 	if (a.hit) {
-		self.moveEffects |= kMudSport;
+		self.moveEffects |= found->second;
 		pass(c.state);
 	}
 	c.turn.actions.push_back(a);
@@ -1222,10 +1252,11 @@ const Family kHazeFamily{.handler = playHaze, .field = true};
 const Family kForeseeFamily{.handler = playFutureSight, .chosen = true};
 const Family kImprisonFamily{.handler = playImprison, .user = true};
 const Family kRiseFamily{.handler = playMagnetRise, .user = true};
-const Family kMudSportFamily{.handler = playMudSport, .field = true};
+const Family kMudSportFamily{.handler = playMark, .field = true};
+const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 67> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 69> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -1293,6 +1324,8 @@ const std::array<std::pair<Effect, const Family *>, 67> kFamilies{{
 	{Effect::Imprison, &kImprisonFamily},
 	{Effect::MagnetRise, &kRiseFamily},
 	{Effect::MudSport, &kMudSportFamily},
+	{Effect::AquaRing, &kAquaRingFamily},
+	{Effect::RaiseAllChance, &kDamageFamily},
 }};
 
 const Family *familyOf(const Move &m) {

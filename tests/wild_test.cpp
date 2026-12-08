@@ -694,7 +694,7 @@ void moveSurvey() {
 		bides += d.moves[m].effect == battle::Effect::Bide;
 		chants += d.moves[m].effect == battle::Effect::LuckyChant || d.moves[m].effect == battle::Effect::LockOn ||
 		          d.moves[m].effect == battle::Effect::Teleport || d.moves[m].effect == battle::Effect::FocusEnergy ||
-		          d.moves[m].effect == battle::Effect::MudSport;
+		          d.moves[m].effect == battle::Effect::MudSport || d.moves[m].effect == battle::Effect::AquaRing;
 		marks += d.moves[m].effect == battle::Effect::Foresight || d.moves[m].effect == battle::Effect::MeanLook ||
 		         d.moves[m].effect == battle::Effect::Haze;
 		foreseen += d.moves[m].effect == battle::Effect::FutureSight;
@@ -703,7 +703,7 @@ void moveSurvey() {
 	}
 	std::printf("wild_test: single battles play %d of %d move records: %d damaging, %d stat-stage, %d confusing, %d "
 	            "putting to sleep, paralysing or poisoning, %d of fixed damage, %d multi-hit, %d Bide, %d Lucky Chant, Lock-On, "
-	            "Teleport, Focus Energy or Mud Sport, %d Foresight, Mean Look or Haze, %d Future Sight, %d Imprison, %d Magnet Rise\n",
+	            "Teleport, Focus Energy, Mud Sport or Aqua Ring, %d Foresight, Mean Look or Haze, %d Future Sight, %d Imprison, %d Magnet Rise\n",
 	            damage + stat + confusing + statusMoves + fixed + multi + bides + chants + marks + foreseen + imprisons + rises, records, damage,
 	            stat, confusing, statusMoves, fixed, multi, bides, chants, marks, foreseen, imprisons, rises);
 	PT_CHECK(wildCount > 0 && trainerCount > 0);

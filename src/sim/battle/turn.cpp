@@ -67,7 +67,7 @@ Result<void> playable(const Battler &b) {
 	    0) {
 		return fail(std::format("battle: condition {:#x} of species {} is not played", b.condition, b.species));
 	}
-	if ((b.moveEffects & ~(kImprisoning | kImprisonSeen | kMagnetRisen | kMudSport)) != 0) {
+	if ((b.moveEffects & ~(kImprisoning | kImprisonSeen | kMagnetRisen | kMudSport | kAquaRing)) != 0) {
 		return fail(std::format("battle: move effects {:#x} of species {} are not played", b.moveEffects, b.species));
 	}
 	if ((b.counters & ~kRiseTurns) != 0) {
@@ -130,6 +130,11 @@ std::array<std::uint8_t, 4> sortForTurn(BattleState &state, const std::array<int
 Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn) {
 	for (std::uint8_t b = 0; b < state.count; ++b) {
 		Battler &x = state.battlers[b];
+		// Aqua Ring heals before the losses (battle.md, Aqua Ring).
+		if ((x.moveEffects & kAquaRing) != 0 && x.hp > 0) {
+			turn.ringed[b] = std::min<std::uint16_t>(std::max<std::uint16_t>(x.maxHp / kAquaRingShare, 1), x.maxHp - x.hp);
+			x.hp = static_cast<std::uint16_t>(x.hp + turn.ringed[b]);
+		}
 		const std::uint16_t lost = residual(x);
 		if (lost >= x.hp && lost > 0 && state.count != 4) {
 			return fail(std::format("battle: battler {} fainting from poison or a burn in a single battle is not "
