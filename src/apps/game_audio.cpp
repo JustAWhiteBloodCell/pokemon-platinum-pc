@@ -258,6 +258,15 @@ Result<void> GameAudio::hear(const AudioCue &cue) {
 			return started;
 		}
 	}
+	for (const PannedSound &p : cue.panned) {
+		auto made = voice(p.sequence);
+		if (made) {
+			(*made)->sound->tune(0, static_cast<std::int8_t>(p.pan / 2));
+		}
+		if (auto started = start(std::move(made)); !started) {
+			return started;
+		}
+	}
 	if (cue.sequenceVolume) {
 		// The voice on the sequence's player takes it; with none playing there, nothing changes.
 		const auto &[sequence, volume] = *cue.sequenceVolume;

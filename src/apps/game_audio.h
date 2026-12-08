@@ -54,6 +54,14 @@ inline constexpr std::array<CryMode, 15> kCryModes{{{0, 0},
 inline constexpr std::uint8_t kCryPlain = 0, kCryFaint = 5, kCryWeak = 11;
 inline constexpr std::int8_t kCryPanFoe = 117, kCryPanPlayer = -117;
 
+// A sequence started at the game's pan, -127 (left) to 127 (right); played as half of it from the centre, as a cry's
+// (play-audio.md, Pans).
+struct PannedSound {
+	std::uint16_t sequence = 0;
+	std::int8_t pan = 0;
+	bool operator==(const PannedSound &) const = default;
+};
+
 // What one step asks to be heard.
 struct AudioCue {
 	std::optional<std::uint16_t> music;   // the field's music now; none: what plays goes on
@@ -68,6 +76,7 @@ struct AudioCue {
 	// A volume 643 asked for since the last cue, for the player of its sequence (play-audio.md, Volume)
 	std::optional<script::SequenceVolume> sequenceVolume{};
 	std::vector<Cry> cries{};  // cries started this step, in order, after the sounds
+	std::vector<PannedSound> panned{};  // sequences started this step with a pan, after the cries
 	bool mono = false;         // the options' sound is MONO: every voice at the centre
 	bool operator==(const AudioCue &) const = default;
 };

@@ -116,7 +116,7 @@ void moveSounds() {
 		return;
 	}
 	const std::uint32_t lead = b[0].frames, total = lead + b[2].frames + b[4].frames + b[6].frames;
-	PT_CHECK(b[0].kind == Kind::Line && b[0].out == lead && b[1].kind == Kind::Sound && b[1].number == 1833);
+	PT_CHECK(b[0].kind == Kind::Line && b[0].out == lead && b[1].kind == Kind::Sound && b[1].number == 1833 && b[1].pan == 117);
 	PT_CHECK(b[2].kind == Kind::Wait && b[2].frames == 6 && b[3].kind == Kind::Cry && b[3].number == 387 && b[3].entry == 9);
 	PT_CHECK(b[4].kind == Kind::Wait && b[4].frames == 28 && b[5].kind == Kind::Sound && b[5].number == 1790);
 	PT_CHECK(b[6].kind == Kind::Wait && total == lead - 10 + pacing.move && b[7].entry == 12);  // then the miss
@@ -179,7 +179,7 @@ void turn() {
 	if (beats.size() == 7) {
 		PT_CHECK(beats[0].kind == Beat::Kind::Line && beats[0].bank == 0 && beats[0].entry == 99 && beats[0].frames == pacing.move);
 		// The hit's sound by its effectiveness: Tackle on a Normal and Flying foe, 1790.
-		PT_CHECK(beats[1].kind == Beat::Kind::Sound && beats[1].number == 1790);
+		PT_CHECK(beats[1].kind == Beat::Kind::Sound && beats[1].number == 1790 && beats[1].pan == apps::kCryPanFoe);
 		PT_CHECK(beats[2].kind == Beat::Kind::Drain && beats[2].side == 1 && beats[2].hp == 9);
 		PT_CHECK(beats[3].kind == Beat::Kind::Wait && beats[4].entry == 774);
 		PT_CHECK(beats[5].entry == 3 * 45 + 1 && beats[6].entry == 13);  // the wild one's move, its miss

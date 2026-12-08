@@ -98,7 +98,7 @@ A move's animation asks for its sounds through its script ([move-animations.md](
 line where they come: from the line's letters being out, 10 frames (Tackle's and Growl's opening wait, `likely`, from
 one harness run), then each sound at its frame, a sequence as a Sound beat and a cry as the attacker's Cry beat; a cry
 wait (66) stands for 28 frames, Starly's cry in mode 9 (`guess` for others). With the battle scene OFF there is no
-animation and no sound. Not done: a sequence's pan and its stop (44), sounds a task replays (35, 36), and the line's
+animation and no sound. Not done: a sequence's stop (44), sounds a task replays (35, 36), and the line's
 own timing against the game's. A double battle's moves ask for theirs the same way, the script of the attacker's
 side. `battle_screen_test` checks the split on a synthetic script, and in play that Tackle's
 line asks for its sound with the scene on and none with it off.
@@ -112,8 +112,17 @@ A hit plays 1790, or 1789 when not very effective, or 1788 when super effective,
 (`confirmed` by `tools/harness/audio_battle.py`: the player's Tackle on the Starly plays 1790 at pan 117, 65 frames
 after Tackle's 1833; with the Starly made Rock, 1789; Rock Throw on it, 1788; an exec hook on 0x02005728, the
 sound with a pan). The battle screen asks for the hit's sound as the target's HP starts to drain, in single and
-double battles; the sound's pan is not played, and its frame is ours (the drain follows the move's line).
+double battles; its frame is ours (the drain follows the move's line).
 `battle_screen_test` checks the sounds of a plain and a super-effective hit.
+
+### Pans
+
+A hit's sound and a move's sequences carry the game's pan: a hit's at the place of the battler hit (117 for the foe's
+side, -117 for the player's; `confirmed` for the foe's by `audio_battle.py`), a move's as its script gives it, turned
+for the foe's side ([move-animations.md](../re/move-animations.md)). The cue's `panned` sounds start like the others
+and are played at half the game's pan from the centre, as a cry's (`guess`: the harness cannot read the sound
+processor's pan). `game_audio_test` checks that a sound at 117 sounds on the right, `battle_screen_test` the beats'
+pans. The menus' and the ball's sounds stay unpanned.
 
 ## Mono
 

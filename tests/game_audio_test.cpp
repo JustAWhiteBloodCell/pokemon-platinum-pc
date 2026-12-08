@@ -141,6 +141,26 @@ void cries(const fs::Tree &tree) {
 	PT_CHECK(a->render(rest) && !on());
 }
 
+// A sequence with the game's pan of 117 sounds on the right (play-audio.md, Pans).
+void pannedSound(const fs::Tree &tree) {
+	auto a = apps::GameAudio::create(tree);
+	PT_CHECK(a.has_value());
+	if (!a) {
+		return;
+	}
+	apps::AudioCue cue;
+	cue.panned = {{apps::kPageSound, apps::kCryPanFoe}};
+	PT_CHECK(a->hear(cue));
+	std::vector<std::int16_t> samples(2 * audio::kSampleRate / 4);
+	PT_CHECK(a->render(samples));
+	double left = 0, right = 0;
+	for (std::size_t i = 0; i < samples.size(); i += 2) {
+		left += std::abs(samples[i]);
+		right += std::abs(samples[i + 1]);
+	}
+	PT_CHECK(right > 0 && right > 4 * left);
+}
+
 // A cry's mode and pan (play-audio.md, Cries): the faint's lower pitch makes it longer, mode 1 cuts it off after 20
 // frames, and the foe's pan puts it to the right, but to the centre in mono. Samples are rendered a frame at a time.
 void cryModes(const fs::Tree &tree) {
@@ -240,6 +260,7 @@ void playersRom() {
 	volume643(tree, music);
 	cries(tree);
 	cryModes(tree);
+	pannedSound(tree);
 }
 
 }  // namespace

@@ -103,8 +103,13 @@ std::vector<std::uint16_t> itemName(const BattleText &text, std::uint16_t item) 
 	return item < text.items.size() ? charactersOf(text.items[item]) : std::vector<std::uint16_t>{};
 }
 
-Beat sound(std::uint16_t id) {
-	return {Beat::Kind::Sound, 0, 0, 0, 0, 0, 0, id};
+Beat sound(std::uint16_t id, std::int8_t pan = 0) {
+	return {Beat::Kind::Sound, 0, 0, 0, 0, 0, 0, id, 0, pan};
+}
+
+// The game's pan of battler `side`'s place: the player's side on the left.
+std::int8_t panOf(std::uint8_t side) {
+	return (side & 1) == 0 ? kCryPanPlayer : kCryPanFoe;
 }
 
 // Species `species`'s cry, in `mode`, from `side`'s place.
@@ -112,9 +117,18 @@ Beat cry(std::uint16_t species, std::uint8_t mode, std::uint8_t side) {
 	return {Beat::Kind::Cry, 0, mode, side, 0, 0, 0, species};
 }
 
-// The sound of a hit whose effectiveness is `factor` percent.
-Beat hitSound(std::uint32_t factor) {
-	return sound(factor > 100 ? kSuperHitSound : factor < 100 ? kNotVeryHitSound : kHitSound);
+// The sound of a hit on battler `target` whose effectiveness is `factor` percent, from the target's place.
+Beat hitSound(std::uint32_t factor, std::uint8_t target) {
+	return sound(factor > 100 ? kSuperHitSound : factor < 100 ? kNotVeryHitSound : kHitSound, panOf(target));
+}
+
+// A Sound beat heard: unpanned with `sounds`, else with `panned`.
+void hear(std::vector<std::uint16_t> &sounds, std::vector<PannedSound> &panned, const Beat &beat) {
+	if (beat.pan == 0) {
+		sounds.push_back(static_cast<std::uint16_t>(beat.number));
+	} else {
+		panned.push_back({static_cast<std::uint16_t>(beat.number), beat.pan});
+	}
 }
 
 // A Pokémon appears with a weak cry at half its HP or less (play-audio.md, Cries).
@@ -337,6 +351,7 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, const in
 												  const DrainClock &clock) {
 	screen.sounds.clear();
 	screen.cries.clear();
+	screen.panned.clear();
 	if (screen.done || screen.menu == BattleMenu::Pockets) {
 		return std::nullopt;
 	}
@@ -428,10 +443,10 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, const in
 			screen.beats.front().kind == Beat::Kind::Cry)) {
 		const Beat &instant = screen.beats.front();
 		if (instant.kind == Beat::Kind::Sound) {
-			screen.sounds.push_back(static_cast<std::uint16_t>(instant.number));
+			hear(screen.sounds, screen.panned, instant);
 		} else if (instant.kind == Beat::Kind::Cry) {
 			screen.cries.push_back({static_cast<std::uint16_t>(instant.number), static_cast<std::uint8_t>(instant.entry),
-									(instant.side & 1) == 0 ? kCryPanPlayer : kCryPanFoe});
+									panOf(instant.side)});
 		} else {
 			screen.foeHidden = instant.number == 0;
 		}
@@ -572,7 +587,8 @@ void playUsed(std::deque<Beat> &beats, Beat used, const std::vector<formats::mov
 			beats.push_back(wait(at - now));
 		}
 		now = std::max(now, at);
-		beats.push_back(s.kind == Kind::Cry ? cry(species, s.mode, side) : sound(s.number));
+		beats.push_back(s.kind == Kind::Cry ? cry(species, s.mode, side)
+															   : sound(s.number, static_cast<std::int8_t>(std::clamp(s.pan, -127, 127))));
 	}
 	if (first) {
 		used.out = used.frames;  // the move's animation is not cut short
@@ -607,7 +623,7 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 		const std::uint32_t factor = move != nullptr && move->power > 0 ? effectiveness(move->type, screen.shown.battlers[other], data) : 100;
 		if (action.damage > 0) {
 			hp[other] = static_cast<std::uint16_t>(hp[other] > action.damage ? hp[other] - action.damage : 0);
-			screen.beats.push_back(hitSound(factor));
+			screen.beats.push_back(hitSound(factor, other));
 			screen.beats.push_back({Beat::Kind::Drain, 0, 0, other, hp[other], 0});
 			screen.beats.push_back({Beat::Kind::Wait, 0, 0, 0, 0, pacing.afterDrain});
 			if (action.critical) {
@@ -978,6 +994,7 @@ std::optional<std::array<sim::battle::Choice, 2>> stepDoubleScreen(DoubleScreen 
 																			const DrainClock &clock) {
 	screen.sounds.clear();
 	screen.cries.clear();
+	screen.panned.clear();
 	if (screen.done) {
 		return std::nullopt;
 	}
@@ -1072,10 +1089,10 @@ std::optional<std::array<sim::battle::Choice, 2>> stepDoubleScreen(DoubleScreen 
 		   (screen.beats.front().kind == Beat::Kind::Sound || screen.beats.front().kind == Beat::Kind::Cry)) {
 		const Beat &instant = screen.beats.front();
 		if (instant.kind == Beat::Kind::Sound) {
-			screen.sounds.push_back(static_cast<std::uint16_t>(instant.number));
+			hear(screen.sounds, screen.panned, instant);
 		} else {
 			screen.cries.push_back({static_cast<std::uint16_t>(instant.number), static_cast<std::uint8_t>(instant.entry),
-									(instant.side & 1) == 0 ? kCryPanPlayer : kCryPanFoe});
+									panOf(instant.side)});
 		}
 		screen.beats.pop_front();
 	}
@@ -1159,7 +1176,7 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 			move != nullptr && move->power > 0 ? effectiveness(move->type, screen.shown.battlers[other], data) : 100;
 		if (action.damage > 0) {
 			hp[other] = static_cast<std::uint16_t>(hp[other] > action.damage ? hp[other] - action.damage : 0);
-			screen.beats.push_back(hitSound(factor));
+			screen.beats.push_back(hitSound(factor, other));
 			screen.beats.push_back({Beat::Kind::Drain, 0, 0, other, hp[other], 0});
 			screen.beats.push_back({Beat::Kind::Wait, 0, 0, 0, 0, pacing.afterDrain});
 			if (action.critical) {
@@ -1361,6 +1378,7 @@ Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed) {
 	const auto choices = stepDoubleScreen(*doubleScreen_, pressed, data_, pacing_, drain_);
 	sounds_ = doubleScreen_->sounds;
 	cries_ = doubleScreen_->cries;
+	panned_ = doubleScreen_->panned;
 	if (choices) {
 		auto turn = game.chooseDouble(*choices);
 		if (!turn) {
@@ -1438,11 +1456,16 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 	screen_->playerName = playerName_;
 	bag_ = game.wild().bag;
 	sounds_.clear();
+	// The pocket screen's frame does not step the battle screen: what it last asked for is not asked again.
+	screen_->sounds.clear();
+	screen_->cries.clear();
+	screen_->panned.clear();
 	std::optional<sim::wild::Choice> choice = screen_->menu == BattleMenu::Pockets
 												  ? stepPockets(game, pressed)
 												  : stepBattleScreen(*screen_, pressed, pacing_, drain_);
 	sounds_.insert(sounds_.end(), screen_->sounds.begin(), screen_->sounds.end());
 	cries_ = screen_->cries;
+	panned_ = screen_->panned;
 	if (choice) {
 		const bool switching = choice->kind == sim::wild::Choice::Kind::Switch;
 		const bool waited = sim::wild::waiting(game.wild());

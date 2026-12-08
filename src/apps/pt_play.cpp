@@ -1065,6 +1065,7 @@ int main(int argc, char **argv) {
 				}
 				if (battleStepped) {
 					cue.cries.insert(cue.cries.end(), battle->cries().begin(), battle->cries().end());
+					cue.panned.insert(cue.panned.end(), battle->panned().begin(), battle->panned().end());
 				}
 				speaker.hear(cue);
 			}
