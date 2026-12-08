@@ -28,7 +28,7 @@ namespace cmd = formats::command;
 constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 18, setFlag = 30, clearFlag = 31, testFlag = 32,
 						setFlagAt = 35, testFlagAt = 37, add = 38, subtract = 39, setNumber = 40, copy = 41,
 						setValue = 42, showMessage = 44, waitPress = 49, waitKey = 48, closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, waitFade = 189, countDown = 3,
-						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, removePerson = 101, setMovement = 109, openStarters = 180, takeStarter = 181, restartField = 161, blankScreens = 337, bufferOtherName = 207, readStarter = 222, rivalBattle = 293, givePokemon = 150, bufferRivalStarter = 220, pauseMovement = 98, resumeMovement = 99, playMusic = 80, partyMemberSpecies = 408, bufferNumber = 213, makeStandIn = 776, dropStandIn = 777, setUpList = 68, partyCount = 375, memberWithMove = 154, bufferMemberName = 214, cutIn = 197, startBreak = 670, surf = 192, waterfall = 193, rockClimb = 191, flash = 195, defog = 196, strengthFlag = 463, flashFlag = 464, defogFlag = 465, readFlag961 = 352, setFlag961 = 353, giveWatch = 305, hasWatch = 306, addWatchApp = 307, hasWatchApp = 308, addListOption = 70, showList = 71, regionalSeenCount = 286, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, setTemplateFacing = 393, randomBelow = 439, showMessageBy = 45, anyVirus = 281, clearFlag961 = 354, moveWarp = 394, playOnPlayer7 = 87, fadeMusic = 84, unfadeMusic = 85, resetSpecialSlot = 754, recordUsed = 302, checkHeaps = 787, restartMusic = 82, menuFromRight = 826, menuFromBottom = 827, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, setFlagNamed = 34, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, giveBadge = 348, addScore = 608, moveSign = 395, bufferAccessory = 609, bike = 200, weekday = 564, hour = 616, bufferLook = 217, bufferLooks = 340, lookClass = 341, setLook = 342, lookId = 668, bufferClass = 836, clearBuffer = 838, hatchedCount = 410, keepPerson = 108, loadTrade = 550, tradeWanted = 552, makeTrade = 553, endTrade = 554, openPartyPick = 677, partyPick = 403, firstNotEgg = 583,
+						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, removePerson = 101, setMovement = 109, openStarters = 180, takeStarter = 181, restartField = 161, blankScreens = 337, bufferOtherName = 207, readStarter = 222, rivalBattle = 293, givePokemon = 150, bufferRivalStarter = 220, pauseMovement = 98, resumeMovement = 99, playMusic = 80, partyMemberSpecies = 408, bufferNumber = 213, makeStandIn = 776, dropStandIn = 777, setUpList = 68, partyCount = 375, memberWithMove = 154, bufferMemberName = 214, cutIn = 197, startBreak = 670, surf = 192, waterfall = 193, rockClimb = 191, flash = 195, defog = 196, strengthFlag = 463, flashFlag = 464, defogFlag = 465, readFlag961 = 352, setFlag961 = 353, giveWatch = 305, hasWatch = 306, addWatchApp = 307, hasWatchApp = 308, addListOption = 70, showList = 71, regionalSeenCount = 286, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, setTemplateFacing = 393, randomBelow = 439, showMessageBy = 45, anyVirus = 281, clearFlag961 = 354, moveWarp = 394, playOnPlayer7 = 87, fadeMusic = 84, unfadeMusic = 85, resetSpecialSlot = 754, recordUsed = 302, checkHeaps = 787, restartMusic = 82, menuFromRight = 826, menuFromBottom = 827, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, setFlagNamed = 34, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, giveBadge = 348, addScore = 608, moveSign = 395, bufferAccessory = 609, bike = 200, weekday = 564, hour = 616, bufferLook = 217, bufferLooks = 340, lookClass = 341, setLook = 342, lookId = 668, bufferClass = 836, clearBuffer = 838, hatchedCount = 410, keepPerson = 108, loadTrade = 550, tradeWanted = 552, makeTrade = 553, endTrade = 554, openPartyPick = 677, partyPick = 403, firstNotEgg = 583, friendship = 441,
 						zoneNumber = 513, healMachine = 571, playCry = 76, holdPeople = 96, releasePeople = 97, facePlayer = 104,
 						bufferPlayerName = 205, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, getGender = 333, getStartedIndex = 228,
 						callScript = 20, endCalled = 21, getMovement = 685,
@@ -1049,6 +1049,26 @@ void flow() {
 		const Blob baref = bare.done();
 		script::ScriptState noTrade;
 		PT_CHECK(script::start(noTrade, one(baref), {0, 0, 0}) && !script::step(noTrade, commands, one(baref), in));
+	}
+	// 441 gives a party member's friendship (the slot a value); a slot past the party is refused.
+	{
+		Builder fr(1);
+		fr.entry(0);
+		fr.op(setNumber).u16(0x8000).u16(1);
+		fr.op(friendship).u16(0x800C).u16(0x8000);
+		fr.op(friendship).u16(0x800D).u16(0);
+		fr.op(cmd::end);
+		const Blob frf = fr.done();
+		script::Input in;
+		in.partyFriendship = std::vector<std::uint8_t>{70, 160};
+		script::ScriptState e;
+		PT_CHECK(script::start(e, one(frf), {0, 0, 0}) && script::step(e, commands, one(frf), in));
+		PT_CHECK(script::variable(e, 0x800C) == 160 && script::variable(e, 0x800D) == 70);
+		in.partyFriendship = std::vector<std::uint8_t>{70};
+		script::ScriptState beyond;
+		PT_CHECK(script::start(beyond, one(frf), {0, 0, 0}) && !script::step(beyond, commands, one(frf), in));
+		script::ScriptState none;
+		PT_CHECK(script::start(none, one(frf), {0, 0, 0}) && !script::step(none, commands, one(frf), {}));
 	}
 	// 583 gives the first party slot that is not an egg (species 0 here), or 0 with none.
 	{

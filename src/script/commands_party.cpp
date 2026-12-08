@@ -410,6 +410,29 @@ Result<std::uint16_t> partyCountAnswer(Machine &m) {
 	return static_cast<std::uint16_t>(m.input().partySpecies->size());
 }
 
+// 441 (game-scripts.md, Command 441): a variable, then a party slot (a value); the variable gets the member's friendship.
+Result<Flow> onFriendship(Machine &m) {
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	auto slot = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	if (!slot) {
+		return std::unexpected(slot.error());
+	}
+	const auto &friendship = m.input().partyFriendship;
+	if (!friendship) {
+		return fail("441 asks for the party, and no party is given here");
+	}
+	if (*slot >= friendship->size()) {
+		return fail(std::format("441 reads party slot {} of {}", *slot, friendship->size()));
+	}
+	if (auto set = setVariable(m.state(), *out, (*friendship)[*slot]); !set) {
+		return fail(std::format("441: {}", set.error().message));
+	}
+	return Flow::Continue;
+}
+
 // 583 (game-scripts.md, Command 583): the first party slot that is not an egg, or 0 with none.
 Result<std::uint16_t> firstNotEggAnswer(Machine &m) {
 	if (!m.input().partySpecies) {
@@ -489,6 +512,7 @@ void addPartyCommands(Commands &c) {
 	c.set(Command::MemberWithMove, onMemberWithMove);
 	c.set(Command::PartyCount, given(Command::PartyCount, partyCountAnswer));
 	c.set(Command::FirstNotEgg, given(Command::FirstNotEgg, firstNotEggAnswer));
+	c.set(Command::Friendship, onFriendship);
 	c.set(Command::LoadTrade, onLoadTrade);
 	c.set(Command::TradeWanted, given(Command::TradeWanted, tradeWantedAnswer));
 	c.set(Command::MakeTrade, onMakeTrade);

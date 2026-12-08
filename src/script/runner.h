@@ -140,6 +140,8 @@ struct Input {
 	// The species each in-game trade's trainer wants, by trade (kTradeCount), asked by 550 and 552; empty where no
 	// records are given, and they then fail.
 	std::span<const std::uint16_t> tradeWanted = {};
+	// Each party member's friendship (party entry A +0x0C), in party order, asked by 441; none where no party is given.
+	std::optional<std::vector<std::uint8_t>> partyFriendship = {};
 };
 
 // What a command leaves its script to do next.

@@ -166,6 +166,7 @@ enum class Command : std::uint16_t {
 	CountFitBut = 411,
 	TimeOfDay = 438,
 	RandomBelow = 439,
+	Friendship = 441,
 	PlayerFacing = 445,
 	AddJournal = 461,
 	StrengthFlag = 463,
