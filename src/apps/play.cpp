@@ -91,6 +91,8 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	auto game = std::make_unique<Game>(Made{}, std::move(world), options.rules, options.playerName, options.rivalName);
 	sim::FieldState start;
 	start.zone = options.zone;
+	start.previousZone = options.previousZone;
+	start.returnZone = options.returnZone;
 	start.x = at[0];
 	start.z = at[1];
 	start.facing = options.facing;
@@ -793,6 +795,8 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	}
 	told.seen = seenAll;
 	told.zone = state.zone;
+	told.previousZone = state.previousZone;
+	told.returnZone = state.returnZone;
 	told.facing = static_cast<std::uint8_t>(state.facing);
 	told.ungrounded = sim::anyUngrounded(state);
 	told.fieldSeed = wild_.field.state;
@@ -1223,7 +1227,10 @@ rom::Result<void> Game::whiteOut(const sim::wild::State &wild, sim::FieldState &
 		return std::unexpected(respawn.error());
 	}
 	// A white-out makes the town's outside tile the escape location (field-movement.md, From the party menu).
+	const sim::FieldState left = state;
 	state = {};
+	state.previousZone = left.zone;
+	state.returnZone = left.returnZone;
 	state.escape = sim::Location{respawn->outsideZone, respawn->outsideX, respawn->outsideZ, sim::Facing::Down};
 	state.zone = respawn->zone;
 	state.x = respawn->x;
@@ -1519,6 +1526,9 @@ rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options)
 	}
 	static_assert(formats::savedVariableCount == script::savedCount && formats::savedFlagBytes == script::savedFlagCount / 8);
 	options.zone = static_cast<std::uint16_t>(save.zone);
+	// Zone ids are 16 bits wide in the game's records; the high half is dropped as 512 drops it.
+	options.previousZone = static_cast<std::uint16_t>(save.previousZone);
+	options.returnZone = static_cast<std::uint16_t>(save.returnZone);
 	options.at = std::array<std::int32_t, 2>{save.x, save.y};
 	options.facing = static_cast<sim::Facing>(save.facing);
 	options.playerName = save.name;

@@ -165,6 +165,8 @@ struct Input {
 	MemberNoteOf memberNote = {};
 	// How many species 1-493 the Pokédex has seen, asked by 288; none where no Pokédex is given.
 	std::optional<std::uint16_t> seen = {};
+	// The field's previous zone and return zone (sim::FieldState), asked by 512 and 284.
+	std::uint16_t previousZone = 0, returnZone = 0;
 };
 
 // What a command leaves its script to do next.

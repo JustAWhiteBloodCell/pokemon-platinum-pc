@@ -284,6 +284,9 @@ unused zone with stale data, not a rule to follow.
   facing and 72 frees it (`facingLocked`, saved, field state version 14): while locked, faces, walks and turns keep
   the facing (`confirmed`, `script_movement.py`; game-scripts.md, Movement lists). While a list moves the player
   `Field::step` runs no rules and reads no pad. A warp drops the running lists (O40).
+- `FieldState::previousZone` and `returnZone` are save section 6's records 2 and 3 (game-scripts.md, Commands 512 and
+  284): a warp (a move of more than one tile into another zone), 190, a party move and a white-out set the previous
+  zone to the zone left; a walk across a border does not. The return zone comes from the save only (O111).
 - Heights: block-local, the tile's middle at ((tile × 16 + 8) − 256) units from the block's centre, rows by z
   (maps.md, both guesses). The grid's height plane is not applied (its units are unknown).
 

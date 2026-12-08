@@ -355,6 +355,25 @@ Result<Flow> onFreeDoor(Machine &m) {
 	return Flow::Continue;
 }
 
+// 512 (game-scripts.md, Commands 512 and 284): the zone the last map change left.
+Result<std::uint16_t> previousZoneAnswer(Machine &m) { return m.input().previousZone; }
+
+// 284: the floor of a lift's building that the return zone is, counted down to 0 at one end; 1 for any other zone.
+struct Floor {
+	std::uint16_t zone;
+	std::uint8_t floor;
+};
+constexpr std::array<Floor, 18> kFloors{{{11, 3}, {12, 2}, {13, 1}, {14, 0}, {103, 1}, {104, 0}, {112, 1}, {113, 0},
+										 {137, 4}, {138, 3}, {139, 2}, {140, 1}, {141, 0}, {150, 1}, {164, 0}, {461, 1},
+										 {462, 0}, {566, 5}}};
+constexpr std::uint8_t kOtherFloor = 1;
+
+Result<std::uint16_t> floorFromAnswer(Machine &m) {
+	const auto zone = m.input().returnZone;
+	const auto *found = std::ranges::find(kFloors, zone, &Floor::zone);
+	return std::uint16_t{found != kFloors.end() ? found->floor : kOtherFloor};
+}
+
 Result<std::uint16_t> zoneNumberAnswer(Machine &m) {
 	if (!m.input().zone) {
 		return fail("513 asks for the zone, and no field is given here");
@@ -436,6 +455,8 @@ void addFieldCommands(Commands &c) {
 	c.set(Command::MoveWarp, onMoveWarp);
 	c.set(Command::MoveSign, onMoveSign);
 	c.set(Command::ZoneNumber, given(Command::ZoneNumber, zoneNumberAnswer));
+	c.set(Command::PreviousZone, given(Command::PreviousZone, previousZoneAnswer));
+	c.set(Command::FloorFrom, given(Command::FloorFrom, floorFromAnswer));
 	c.set(Command::HealMachine, onHealMachine);
 	c.set(Command::StartFade, onStartFade);
 	c.set(Command::WaitFade, onWaitFade);

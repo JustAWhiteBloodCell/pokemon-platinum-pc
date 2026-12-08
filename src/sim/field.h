@@ -154,6 +154,10 @@ struct FieldState {
 	std::optional<Climb> climb{};  // while 191 climbs a wall: the pad and the rules leave the player alone
 	// The zone's weather: its header's, set on entering it; 195 and 196 clear it (game-scripts.md, Commands 195 and 196).
 	std::uint16_t weather = 0;
+	// Save section 6's records 2 and 3 (game-scripts.md, Commands 512 and 284): the zone a map change left, set by
+	// every warp, 190 and party move but not by a walk across a border; and the zone the last exit back leads to,
+	// which only the save gives yet (exits back are not followed: O111).
+	std::uint16_t previousZone = 0, returnZone = 0;
 	std::optional<Push> push{};
 	// The step entered another zone by walking: `FieldWorld::place` then clears Strength's flag.
 	bool arrived = false;

@@ -16,7 +16,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'F', 'S'};
-constexpr std::uint32_t kVersion = 23;
+constexpr std::uint32_t kVersion = 24;
 // The player's local id: the first record, before the people's (game-scripts.md, 685).
 constexpr std::uint16_t kPlayerId = 255;
 // Movement code 0x30: the person follows the player (game-scripts.md, Movement 0x30).
@@ -269,6 +269,8 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 	put(out, s.push ? s.push->person : 0, 2);
 	put(out, s.push ? s.push->elapsed : 0, 2);
 	put(out, s.arrived ? 1 : 0, 1);
+	put(out, s.previousZone, 2);
+	put(out, s.returnZone, 2);
 	const auto location = [&](const std::optional<Location> &l) {
 		put(out, l ? 1 : 0, 1);
 		put(out, l ? l->zone : 0, 2);
@@ -397,6 +399,8 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 		s.push = Push{static_cast<std::uint16_t>(pushed), static_cast<std::uint16_t>(pushElapsed)};
 	}
 	s.arrived = arrived == 1;
+	s.previousZone = static_cast<std::uint16_t>(get(bytes, at, 2));
+	s.returnZone = static_cast<std::uint16_t>(get(bytes, at, 2));
 	// A location's flag, zone, x, z and facing; none when the flag is 0 and the rest is 0.
 	const auto location = [&](std::optional<Location> &l) -> bool {
 		const auto there = get(bytes, at, 1), lz = get(bytes, at, 2), lx = get(bytes, at, 4), ly = get(bytes, at, 4),
@@ -1259,6 +1263,7 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 		if (!ground) {
 			return std::unexpected(ground.error());
 		}
+		state.previousZone = state.zone;
 		state.zone = to->zone;
 		state.x = to->x;
 		state.z = to->z;
@@ -1936,7 +1941,11 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &given,
 		// A walk across the border keeps the people 108 kept; a warp places everyone anew (game-scripts.md, Command
 		// 108).
 		std::vector<Person> carried;
-		if (std::abs(next.x - state.x) + std::abs(next.z - state.z) == 1) {
+		const bool walked = std::abs(next.x - state.x) + std::abs(next.z - state.z) == 1;
+		if (!walked) {
+			next.previousZone = state.zone;  // a warp is a map change; a walk across the border is not
+		}
+		if (walked) {
 			std::ranges::copy_if(state.people, std::back_inserter(carried), [](const Person &p) { return p.kept; });
 		}
 		if (auto entered = world_->enter(next, scripts, carried); !entered) {
@@ -1971,6 +1980,7 @@ Result<FieldState> Field::playUse(const FieldState &state, const script::ScriptS
 	if (!ground) {
 		return std::unexpected(ground.error());
 	}
+	next.previousZone = next.zone;
 	next.zone = u.to.zone;
 	next.x = u.to.x;
 	next.z = u.to.z;

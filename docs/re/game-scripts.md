@@ -253,10 +253,10 @@ the player's run frames (O103).
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
 Variables and flags, and 34, 20, 21, 44, 45, 48, 49, 52, 75, 76, 77, 78, 79, 81, 82, 84, 85, 87, 94, 95, 96, 97, 100, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 55, 56, 3, 53, 57, 58, 59, 62, 64, 65, 66, 67, 105, 188, 189, 190, 203, 204,
-228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 281, 302, 327, 328, 333, 334, 347, 354, 390, 391, 392, 393, 394, 410, 411, 438, 439, 445, 460, 461, 505, 513, 523, 566, 568, 571, 645, 672, 674, 685, 702, 754, 787, 812, 813, 814, 824, 825, 826, 827, 300, 301, 397, 398, 399, 400, 557, 360, 361, 362, 363, 364, 345, 346, 643, 600, 601, 705, 706, 109, 180, 181, 161, 337, 207, 222, 293, 150, 220, 98, 99, 80, 408, 286, 213, 776, 777, 68, 70, 71, 375, 305, 306, 307, 308, 154, 214, 197, 670, 352, 353, 463, 464, 465, 235, 466, 469, 348, 608, 217, 340, 341, 342, 668, 836, 838, 564, 616, 395, 609, 200, 108, 550, 552, 553, 554, 677, 403, 583, 441, 701, 133, 586, 713, 714, 208, 215, 448, 102, 103, 817, 818, 151, 409, 485, 696, 187, 401, 369, 349, 288, 199, 114, 115, 116 and 192. Run from a fresh state
+228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 281, 302, 327, 328, 333, 334, 347, 354, 390, 391, 392, 393, 394, 410, 411, 438, 439, 445, 460, 461, 505, 513, 523, 566, 568, 571, 645, 672, 674, 685, 702, 754, 787, 812, 813, 814, 824, 825, 826, 827, 300, 301, 397, 398, 399, 400, 557, 360, 361, 362, 363, 364, 345, 346, 643, 600, 601, 705, 706, 109, 180, 181, 161, 337, 207, 222, 293, 150, 220, 98, 99, 80, 408, 286, 213, 776, 777, 68, 70, 71, 375, 305, 306, 307, 308, 154, 214, 197, 670, 352, 353, 463, 464, 465, 235, 466, 469, 348, 608, 217, 340, 341, 342, 668, 836, 838, 564, 616, 395, 609, 200, 108, 550, 552, 553, 554, 677, 403, 583, 441, 701, 133, 586, 713, 714, 208, 215, 448, 102, 103, 817, 818, 151, 409, 485, 696, 187, 401, 369, 349, 288, 199, 114, 115, 116, 512, 284 and 192. Run from a fresh state
 for up to 64 frames, with each movement counted done at once, each sound, volume fade (84, 85), screen fade, count down (3) and healing machine (571) over at once, each battle won at once (229, 239, 672, 293), each shop closed at once, each starter screen closed at once on the first starter, each naming screen closed at once with the name kept, each start of the field map (161) over at once, each Pokémon given (150) taken at once, each warp (190) made at once, each save (301) ended at once unwritten with a save present (300 gives 3), a door wherever 360 looks, A pressed each step (so YES
-at every 62, and the first option of every choice menu), no Pokémon in the party (none marked for 281), no record of save section 14 in use, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, none of 702's saved counts, the field generator at 0, the clock at 12 o'clock, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), the looks a boy of trainer id 0 is offered, 608's points and the trades' records as the ROM gives them, each party screen left with no member and each trade made and over at once, save section 12 as a new game's (an empty store and a count of 0), each gym turn (714) shown at once, of the 4,079 entries of the ROM's command files 3,223 end,
-387 stop at a command with no meaning yet (165 different commands), 436 at another error, most of them (394) at a
+at every 62, and the first option of every choice menu), no Pokémon in the party (none marked for 281), no record of save section 14 in use, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, none of 702's saved counts, the field generator at 0, the clock at 12 o'clock, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), the looks a boy of trainer id 0 is offered, 608's points and the trades' records as the ROM gives them, each party screen left with no member and each trade made and over at once, save section 12 as a new game's (an empty store and a count of 0), each gym turn (714) shown at once, of the 4,079 entries of the ROM's command files 3,224 end,
+386 stop at a command with no meaning yet (164 different commands), 436 at another error, most of them (394) at a
 230 whose trainer has no line of that kind (the pass starts the trainers' shared routine with every trainer's number;
 trainers without such a line have scripts of their own, `guess`), the rest at a 187, 208, 214 or 408 naming a party slot past an
 empty party, people not present, movement action 41, a 233 whose number names a trainer past the archive (event
@@ -1449,6 +1449,21 @@ with that money from the start. Each goes on in its own frame. The explainer saw
 7. The engine keeps the box's tile in `ScriptState::moneyBox`, with a count of 116s; it refuses a box that leaves
 the screen and 115 or 116 with no box. The field menus draw it with the menu's window, reading the money as 114
 opens it and at each 116.
+
+**Commands 512 and 284** (`confirmed` by `tools/harness/script_zones.py`, from the test-bed script with the answer
+cried after its 73; the explainer named the routines and the records). Each has one variable and goes on in its own
+frame. Both read save section 6's location records (block 0 + 0x1280, five of 0x14 bytes: zone, warp, x, z, facing).
+**512** gets record 2's zone, the zone the last map change left: 411 in the house entered by Twinleaf's door, 412
+after a 190 warp out of the house (which set record 2 to the house's tile and left records 1, 3 and 4), and 0x1234
+when that is written there. The explainer reads that every warp, 190, Fly, Dig, Escape Rope, Teleport and a
+white-out set record 2, and a walk across a zone's border does not (`likely`; only 190 and a door were run). **284**
+gets the floor that record 3's zone is in a lift's building, counted down to 0 at one end: zones 11-14 give 3-0, 103
+1, 104 0, 112 1, 113 0, 137-141 4-0, 150 1, 164 0, 461 1, 462 0, 566 5 and any other zone 1 (8 of them run: 139,
+566, 1, 11, 103, 164, 141 and 461). By the explainer's reading record 3 is set when the player arrives through a
+warp that leads back (destination 0x100), from record 1, the last warp tile stepped on, and by command 283
+(`likely`). The lift scripts (files 107 and 116) run 284 between 3 and 283. The engine keeps the zones in
+`sim::FieldState::previousZone` and `returnZone`, read from the save and saved; each warp, 190, party move and
+white-out sets the previous zone. The return zone changes only by a save, as exits back are not followed (O111).
 
 **Command 608** (`confirmed` by `tools/harness/script_score.py`, from the test-bed script; the explainer named the
 routines and the table). One plain number, never a variable: an event. It adds that event's points to the trainer

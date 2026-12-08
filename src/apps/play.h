@@ -41,6 +41,7 @@ namespace pt::apps {
 struct PlayOptions {
 	std::filesystem::path rules = "scripts/field";
 	std::uint16_t zone = 0;
+	std::uint16_t previousZone = 0, returnZone = 0;  // as sim::FieldState's, from the save
 	std::optional<std::array<std::int32_t, 2>> at;  // a tile; by default the zone's first warp
 	std::uint16_t look = 0;  // the player's character, by the look table: 0 the boy, 263 the girl
 	sim::Facing facing = sim::Facing::Down;

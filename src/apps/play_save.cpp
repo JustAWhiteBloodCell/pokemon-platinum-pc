@@ -251,6 +251,8 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 	}
 	formats::Save s = *startSave_;
 	s.zone = state_.zone;
+	s.previousZone = state_.previousZone;
+	s.returnZone = state_.returnZone;
 	if (state_.x < 0 || state_.z < 0 || state_.x > 0xFFFF || state_.z > 0xFFFF) {
 		return fail(std::format("the player's tile ({}, {}) cannot be saved", state_.x, state_.z));
 	}

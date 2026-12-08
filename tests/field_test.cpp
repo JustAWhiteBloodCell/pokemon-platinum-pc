@@ -295,9 +295,14 @@ void people() {
 	r.state.x = 10, r.state.facing = Facing::Down;
 	r.hold(down);
 	PT_CHECK(r.state.zone == 1 && r.state.people.empty() && r.state.templates.empty());
+	// A warp keeps the zone it left as the previous zone (game-scripts.md, Commands 512 and 284), saved with the rest.
+	PT_CHECK(r.state.previousZone == 0);
+	auto marked = r.state;
+	marked.returnZone = 139;
+	PT_CHECK(sim::load(sim::save(marked)) == marked);
 	for (int k = 0; k < 100 && r.state.zone == 1; ++k)
 		r.step(down);
-	PT_CHECK(r.state.zone == 0 && r.state.people == before);
+	PT_CHECK(r.state.zone == 0 && r.state.people == before && r.state.previousZone == 1);
 	// Through the warp and back with the flag set: the zone's people are placed by it.
 	r.state.x = 10, r.state.z = 9, r.state.facing = Facing::Down;
 	for (int k = 0; k < 200 && (r.state.zone == 0 || k < 2); ++k) {
@@ -471,12 +476,14 @@ void settlesTheTalker() {
 	// and the old zone's template moves and warp changes are dropped.
 	{
 		auto away = r.state;
+		away.zone = 0;
 		away.templates = {{4, 1, 1}};
 		away.warps = {{0, 3}};
 		away.talking = 0;
 		scripts.warpTo = script::WarpTo{1, 2, 7, 0};
 		PT_CHECK(r.world.place(away, scripts).has_value() && !scripts.warpTo);
 		PT_CHECK(away.zone == 1 && away.x == 2 && away.z == 7 && away.facing == Facing::Up && away.motion == Motion::Stand);
+		PT_CHECK(away.previousZone == 0);
 		PT_CHECK(away.people.empty() && away.templates.empty() && away.warps.empty() && !away.talking);
 	}
 	// 101: the first person present with each id removed goes; an id no one has changes nothing.
