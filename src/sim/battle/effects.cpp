@@ -832,9 +832,21 @@ Result<std::uint16_t> revengePower(const Context &c, const Move &m, std::uint8_t
 	return static_cast<std::uint16_t>(struck ? m.power * kRevengeTenths / kTenths : m.power);
 }
 
+// Flail and Reversal's power from the user's HP at its use (battle.md, Flail and Reversal).
+Result<std::uint16_t> flailPower(const Context &c, const Move &, std::uint8_t) {
+	const Battler &self = c.state.battlers[c.who];
+	if (self.maxHp == 0) {
+		return fail("battle: Flail by a battler with no maximum HP");
+	}
+	const std::uint32_t share = std::max<std::uint32_t>(self.hp * kFlailScale / self.maxHp, self.hp > 0 ? 1 : 0);
+	const auto *band = std::ranges::find_if(kFlailBands, [&](const auto &b) { return share <= b.first; });
+	return band == kFlailBands.end() ? kFlailBands.back().second : band->second;
+}
+
 // The moves whose power is worked out at their use.
 using PowerHook = Result<std::uint16_t> (*)(const Context &, const Move &, std::uint8_t target);
-constexpr std::array<std::pair<Effect, PowerHook>, 4> kPowerHooks{{
+constexpr std::array<std::pair<Effect, PowerHook>, 5> kPowerHooks{{
+	{Effect::Flail, flailPower},
 	{Effect::GyroBall, gyroBallPower},
 	{Effect::Revenge, revengePower},
 	{Effect::WakeUpSlap, slapPower},
@@ -1693,7 +1705,7 @@ const Family kMetronomeFamily{.handler = playMetronome, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 91> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 92> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -1708,6 +1720,7 @@ const std::array<std::pair<Effect, const Family *>, 91> kFamilies{{
 	{Effect::PoisonChance, &kDamageFamily},
 	{Effect::BurnChance, &kDamageFamily},
 	{Effect::FreezeChance, &kDamageFamily},
+	{Effect::Flail, &kDamageFamily},
 	{Effect::BurnAndThaw, &kDamageFamily},
 	{Effect::FlinchChance, &kDamageFamily},
 	{Effect::FakeOut, &kDamageFamily},

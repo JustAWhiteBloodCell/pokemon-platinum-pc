@@ -418,6 +418,28 @@ void safeguard() {
 	PT_CHECK(t && s.safeguard[0] == 0);
 }
 
+// Flail and Reversal (battle.md, Flail and Reversal): the less HP the user has left, the more power.
+void flail() {
+	Data d = data();
+	constexpr std::uint16_t kFlailMove = 99;  // not the ROM's number
+	d.moves[kFlailMove] = mv(raw(Effect::Flail), raw(MoveKind::Physical), 1, raw(Target::Chosen));
+	const auto dealt = [&](std::uint16_t hp) {
+		BattleState s = four(20, 10, 19, 9, 0xF1A1);
+		for (Battler &b : s.battlers) {
+			b.maxHp = 300;
+			b.hp = 300;
+		}
+		s.battlers[0].hp = hp;
+		s.battlers[0].moves = {kFlailMove, 0, 0, 0};
+		s.battlers[2].moves = s.battlers[1].moves = s.battlers[3].moves = {45, 0, 0, 0};
+		const auto a = actionBy(step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d), 0);
+		return a ? int(a->damage) : -1;
+	};
+	// 64ths of 300: 4 HP gives 0, raised to 1 (200); 20 gives 4 (150); 100 gives 21 (80); 300 gives 64 (20).
+	const int least = dealt(4), low = dealt(20), mid = dealt(100), full = dealt(300);
+	PT_CHECK(full > 0 && mid > full && low > mid && least > low);
+}
+
 // Toxic (battle.md, Toxic): the counter rises before each turn's end loss of 1/16 of the maximum HP times it; at
 // Synchronize the user gets plain poison.
 void toxic() {
@@ -1182,6 +1204,7 @@ int main() {
 	freezeChance();
 	willOWisp();
 	safeguard();
+	flail();
 	ai();
 	flagsPerFoe();
 	turns();

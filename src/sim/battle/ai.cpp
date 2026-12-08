@@ -60,7 +60,10 @@ std::uint32_t moveScore(const Move &m, const Battler &target, const Data &data) 
 }
 
 // The damaging moves the AI estimates at 0 damage, so they are never its strongest (battle.md, Sucker Punch; Recharge).
-constexpr std::array kUnestimated{Effect::SuckerPunch, Effect::Recharge};
+constexpr std::array kUnestimated{Effect::SuckerPunch, Effect::Recharge, Effect::Flail};
+bool unestimated(const Move &m) {
+	return std::ranges::find(kUnestimated, static_cast<Effect>(m.effect)) != kUnestimated.end();
+}
 
 // The moves whose power the AI works out from the compared speeds, as the battle does (battle.md, Gyro Ball).
 constexpr std::array kSpeedPowered{Effect::GyroBall};
@@ -68,7 +71,7 @@ constexpr std::array kSpeedPowered{Effect::GyroBall};
 Result<std::uint16_t> aiEstimate(const Battler &attacker, const Battler &defender, const Move &m, const Data &data,
                                  std::uint32_t attackerSpeed, std::uint32_t defenderSpeed, const Screens &screens,
                                  bool doubles = false) {
-	if (lifted(m, defender) || std::ranges::find(kUnestimated, static_cast<Effect>(m.effect)) != kUnestimated.end()) {
+	if (lifted(m, defender) || unestimated(m)) {
 		return 0;
 	}
 	if (std::ranges::find(kSpeedPowered, static_cast<Effect>(m.effect)) != kSpeedPowered.end()) {
@@ -579,7 +582,7 @@ constexpr std::array kChantFlagsOnly{Effect::NeverMiss,   Effect::LuckyChant,   
 constexpr std::array kBasicFlagsOnly{Effect::FocusEnergy, Effect::Poison, Effect::Toxic, Effect::FakeOut, Effect::Minimize,
                                      Effect::WakeUpSlap, Effect::Reflect, Effect::LightScreen, Effect::MorningSun,
                                      Effect::Feint, Effect::Revenge, Effect::Swagger, Effect::Recharge,
-                                     Effect::Safeguard};
+                                     Effect::Safeguard, Effect::Flail};
 // Mud Sport, AncientPower, Metal Claw, Low Kick and Follow Me are measured under flags 0, 1, 2, 3 and 7 (battle.md, Mud
 // Sport; AncientPower; Metal Claw; Low Kick and Grass Knot; Follow Me).
 constexpr std::uint32_t kSportFlags = aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) |
@@ -669,6 +672,11 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	      typeScore(m.type, target.types, data.types, kNeutralScore) == kFourTimesScore))) {
 		return fail(std::format("battle: the trainer AI with Will-O-Wisp at ability {} or a target 4 times weak to "
 		                        "Fire is not measured", target.ability));
+	}
+	// Flag 1's draw for Reversal at a target 4 times weak to it (battle.md, Flail and Reversal).
+	if (e == Effect::Flail && aiFlag::has(flags, aiFlag::Bit::Attack) &&
+	    typeScore(m.type, target.types, data.types, kNeutralScore) == kFourTimesScore) {
+		return fail("battle: the trainer AI with Reversal at a target 4 times weak to it is not measured");
 	}
 	if (e == Effect::LevelDamage && id != MoveId::SeismicToss && id != MoveId::NightShade) {
 		return fail(std::format("battle: the trainer AI with move {} of effect 87 is not measured", id));
@@ -845,7 +853,7 @@ constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::LowerAttack, Effect
                                 Effect::RaiseAttackChance, Effect::Reflect, Effect::LightScreen, Effect::MorningSun,
                                 Effect::Feint, Effect::Gravity, Effect::Mimic, Effect::HighCritical,
                                 Effect::Earthquake, Effect::Revenge, Effect::SuckerPunch, Effect::Recharge,
-                                Effect::Safeguard};
+                                Effect::Safeguard, Effect::Flail};
 // The abilities the AI always knows: a load reads them with no draw.
 constexpr std::array<Ability, 3> kAlwaysKnown{Ability::ShadowTag, Ability::MagnetPull, Ability::ArenaTrap};
 
@@ -1185,7 +1193,8 @@ Result<void> scoreStrongest(Scoring &c, std::size_t s, const Move &m) {
 	    t != kStatusTerms.end()) {
 		return t->second(c, s);
 	}
-	if (statLowering(m) || !aiDamaging(m)) {
+	// A move the AI estimates at 0 goes the status moves' way (battle.md, Flail and Reversal).
+	if (statLowering(m) || !aiDamaging(m) || unestimated(m)) {
 		return {};
 	}
 	const std::uint32_t factor = moveScore(m, c.target, c.data);

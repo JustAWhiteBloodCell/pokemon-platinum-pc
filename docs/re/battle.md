@@ -1256,6 +1256,26 @@ blocking nothing, 24 of them differ. The count at each turn's end is the engine'
 
 **Not measured:** the AI's status moves other than confusion and Will-O-Wisp at a side under it; Defog.
 
+## Flail and Reversal
+
+**Effect 99** (Flail 175, Normal; Reversal 179, Fighting; power 1 in the record) takes its power from the user's HP
+as it is used: r = HP x 64 / maximum HP, rounded down, at least 1 while it stands, and the power is that of the first
+band r does not pass: 1 gives 200, 5 gives 150, 12 gives 100, 21 gives 80, 42 gives 40, 64 gives 20. Its draws are
+plain damage's: accuracy, critical, random factor (`~/pt-explainer/out/effect-99-111.txt`).
+
+The AI: its damage estimate is 0, as for Sucker Punch, so flags 0, 1 and 7 score it as a status move: no strongest
+bonus, no knock-out gain, and flag 7's effectiveness draws do not come. This also holds for Sucker Punch and the
+recharge moves (`likely`: the records hold no resisted or super-effective case for those). Flag 0 still takes -10 at
+a type it cannot touch. Flag 1's draw for Reversal at a target 4 times weak to it and flag 2's HP-based block are
+refused.
+
+`confirmed`: `battle_doubles.py`'s flail cases, Flail beside Tackle and Tackle beside Reversal for the player
+battlers against Tackle and Growl or Leer, and for Magnemite and Ralts against Growl, with the user's HP from 300 of
+300 down to 12 across the cases, four turns: 12 cases, 48 of 48 turns the same. With the record's power of 1, 26 of
+them differ; with the AI estimating it as plain damage, 18.
+
+**Not measured:** flag 2; flag 1 at a 4 times weakness.
+
 ## Mimic
 
 **Effect 82** (Mimic 102) makes no draw. It copies the target's last used move (ctx+0x307C + 2 x battler) into the

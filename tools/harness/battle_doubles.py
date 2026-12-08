@@ -615,6 +615,22 @@ CASES.update({
 	                               **moves(3, 33, SAFEGUARD), **SOLID})
 	   for k in range(6)},
 })
+# Flail (175) and Reversal (179), effect 99: power from the user's HP left. For the player battlers (Flail beside Tackle,
+# Tackle beside Reversal) against Tackle and Growl or Leer, and for Magnemite and Ralts; the user's HP from full down to
+# low across the cases, so each power band comes up. The player battlers use Growl against the foes' Flail, so no foe
+# faints (a level gained there reads the party's HP, which the case does not set).
+FLAIL, REVERSAL = 175, 179
+FLAIL_HP = (300, 200, 120, 60, 30, 12)
+CASES.update({
+	**{f"flail-player{k}": Case((0xA0000000 + 0x2F4051F * k) & 0xFFFFFFFF, 4,
+	                            {**moves(0, FLAIL, 33), **moves(2, 33, REVERSAL), **PLAIN_FOES, **SOLID,
+	                             (0, HP): u16(FLAIL_HP[k]), (2, HP): u16(FLAIL_HP[-1 - k])})
+	   for k in range(6)},
+	**{f"flail-foes{k}": Case((0xA1000000 + 0x30516A1 * k) & 0xFFFFFFFF, 4,
+	                          {**moves(0, 45, 45), **moves(2, 45, 45), **moves(1, FLAIL, 33), **moves(3, 33, REVERSAL), **SOLID,
+	                           (1, HP): u16(FLAIL_HP[k]), (3, HP): u16(FLAIL_HP[-1 - k])})
+	   for k in range(6)},
+})
 # Gyro Ball (360, effect 219: power 25 x the target's speed / the user's + 1, at most 150, from the speeds the last
 # turn-order compare stored). For both player battlers against Tackle and Growl or Leer, at their own speed and at speed
 # 20 (the turn's first compare stores it before any move); and for Magnemite beside Ralts with Gyro Ball and Tackle.

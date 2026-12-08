@@ -86,6 +86,7 @@ enum class Effect : std::uint16_t {
 	Toxic = 33,  // badly poisoned: each turn's end loses 1/16 of the maximum HP times a counter that rises
 	WillOWisp = 167,  // a burn
 	Safeguard = 124,  // five turns on the user's side: no status or confusion from moves
+	Flail = 99,       // Flail and Reversal: power from the user's HP left
 	Earthquake = 147,  // every other battler, the partner too; double power underground (Dig, not played)
 	DefenseCurl = 156,
 	FakeOut = 158,
@@ -310,6 +311,11 @@ inline constexpr std::uint8_t kChantTurns = 5, kLockTurns = 2;
 enum Screen : std::uint8_t { kReflect = 0, kLightScreen = 1 };
 inline constexpr std::uint8_t kScreenTurns = 5;
 inline constexpr std::uint8_t kSafeguardTurns = 5;  // battle.md, Safeguard
+// Flail and Reversal (battle.md, Flail and Reversal): the user's HP in 64ths of its maximum, at least 1 while it
+// stands, and the power of the first band whose top it does not pass.
+inline constexpr std::uint32_t kFlailScale = 64;
+inline constexpr std::array<std::pair<std::uint8_t, std::uint8_t>, 6> kFlailBands{
+	{{1, 200}, {5, 150}, {12, 100}, {21, 80}, {42, 40}, {64, 20}}};
 // Gravity's turns, and its accuracy factor, applied last: accuracy x 10 / 6 (battle.md, Gravity).
 inline constexpr std::uint8_t kGravityTurns = 5;
 inline constexpr std::uint32_t kGravityAccuracyTop = 10, kGravityAccuracyShare = 6;
