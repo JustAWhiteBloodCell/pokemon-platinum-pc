@@ -111,9 +111,9 @@ target_link_libraries(script_test PRIVATE pt_script pt_fs)
 add_test(NAME script COMMAND script_test)
 
 # Moves, items, the type table, trainers and their parties, and battle scripts (docs/re/moves.md, items.md,
-# trainers.md, battle-scripts.md).
+# trainers.md, battle-scripts.md), and the move animations' sounds (move-animations.md).
 add_library(pt_battledata STATIC src/formats/move.cpp src/formats/item.cpp src/formats/trainer.cpp
-	src/formats/battlescript.cpp)
+	src/formats/battlescript.cpp src/formats/move_animation.cpp)
 target_link_libraries(pt_battledata PUBLIC pt_rom)
 add_executable(battledata_test tests/battledata_test.cpp)
 target_link_libraries(battledata_test PRIVATE pt_battledata pt_fs)

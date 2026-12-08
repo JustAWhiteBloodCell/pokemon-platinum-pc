@@ -1,0 +1,192 @@
+#include "formats/move_animation.h"
+
+#include <array>
+#include <optional>
+#include <string>
+
+namespace pt::formats::move_animation {
+
+namespace {
+
+constexpr std::size_t kWord = 4;
+constexpr std::uint32_t kMaxCommands = 65536;
+constexpr std::size_t kDepth = 3;  // loops and calls each
+
+enum Command : std::uint32_t {
+	kWait = 0, kLoop = 2, kLoopEnd = 3, kEnd = 4, kPlay = 5, kCall = 10, kReturn = 11, kBySide = 13, kIfEqual = 14,
+	kJump = 15, kPlayPanned = 22, kPlaySwept = 24, kStop = 44, kList = 45, kBlock = 55, kIfKind = 64, kCry = 65,
+	kCryWait = 66, kSwitch = 70, kIfTrue = 71, kIfSame = 72, kLongList = 78,
+};
+constexpr std::uint32_t kCommandCount = 85;
+constexpr std::uint8_t kNotReached = 0xFF;  // a command that does not move on, which no script may reach
+// Operand words after each command word (move-animations.md, Commands); 45 and 78 add a count of their own.
+constexpr std::array<std::uint8_t, kCommandCount> kOperands{
+	1, 0, 1, 0, 0, 1, kNotReached, kNotReached, 2, kNotReached, 1, 0, 2, 2, 2, 1, 2, 2, 2, 0, 0,  // 0-20
+	1, 2, 1, 5, 4, 3, kNotReached, kNotReached, 0, 3, 2, 1, 1, 3, 5, 5,                            // 21-36
+	kNotReached, kNotReached, kNotReached, kNotReached, kNotReached, kNotReached, kNotReached,    // 37-43
+	1, 2, 3, 4, 8, 6, 0, 2, 2, 1, kNotReached, 0, 0, 1, 4, 0, 1, 1, 2, 2, 3,                       // 44-64
+	3, 1, 0, 1, 1, 5, 1, 1, 2, 2, 3, 2, 2, 9, 2, 1, 2, 3, 1, 0,                                    // 65-84
+};
+constexpr std::size_t kListCount = 2, kLongListCount = 9;  // the operand that holds 45's and 78's own count
+
+struct Walk {
+	Bytes script;
+	std::size_t words = 0;
+	std::size_t at = 0;  // in words
+	std::uint32_t frame = 0;
+	std::array<std::size_t, kDepth> calls{};
+	std::size_t callDepth = 0;
+	struct Loop {
+		std::size_t start = 0;
+		std::uint32_t left = 0;
+	};
+	std::array<Loop, kDepth> loops{};
+	std::size_t loopDepth = 0;
+
+	std::optional<std::uint32_t> word(std::size_t i) const {
+		return i < words ? std::optional(rom::le32(script, i * kWord)) : std::nullopt;
+	}
+	std::int32_t signedWord(std::size_t i) const { return static_cast<std::int32_t>(*word(i)); }
+	// The place a relative offset at word `i` names: counted in words from that word.
+	std::optional<std::size_t> target(std::size_t i) const {
+		const std::int64_t to = static_cast<std::int64_t>(i) + signedWord(i);
+		return to >= 0 && static_cast<std::size_t>(to) < words ? std::optional(static_cast<std::size_t>(to)) : std::nullopt;
+	}
+};
+
+Error at(const Walk &w, const std::string &what) {
+	return Error{"move animation: word " + std::to_string(w.at) + ": " + what};
+}
+
+// The operand words of the command at w.at, or none for one outside the table.
+std::optional<std::size_t> operandsOf(const Walk &w, std::uint32_t command) {
+	if (command >= kCommandCount || kOperands[command] == kNotReached) {
+		return std::nullopt;
+	}
+	const std::size_t own = command == kList ? kListCount : command == kLongList ? kLongListCount : 0;
+	if (own == 0) {
+		return kOperands[command];
+	}
+	const auto count = w.word(w.at + own);
+	return count && *count < w.words ? std::optional(kOperands[command] + std::size_t{*count}) : std::nullopt;
+}
+
+// A side's pan: the script's is for an attacker on the player's side, turned for the foe's.
+std::int32_t panOf(const Walk &w, std::size_t i, bool foe) {
+	return foe ? -w.signedWord(i) : w.signedWord(i);
+}
+
+void hear(const Walk &w, std::uint32_t command, bool foe, std::vector<Sound> &out) {
+	const std::size_t a = w.at + 1;
+	const auto number = [&](std::size_t i) { return static_cast<std::uint16_t>(*w.word(i)); };
+	if (command == kPlay) {
+		out.push_back({w.frame, SoundKind::Sequence, number(a), 0, 0, 0});
+	} else if (command == kPlayPanned || command == kPlaySwept) {
+		out.push_back({w.frame, SoundKind::Sequence, number(a), 0, panOf(w, a + 1, foe), 0});
+	} else if (command == kStop) {
+		out.push_back({w.frame, SoundKind::Stop, number(a), 0, 0, 0});
+	} else if (command == kCry) {
+		out.push_back({w.frame, SoundKind::Cry, 0, static_cast<std::uint8_t>(*w.word(a)), panOf(w, a + 1, foe),
+					   static_cast<std::uint8_t>(*w.word(a + 2))});
+	} else if (command == kCryWait) {
+		out.push_back({w.frame, SoundKind::CryWait, 0, 0, 0, 0});
+	}
+}
+
+// Moves w.at past the command, following the flow commands; false at the script's end; an error for a bad target.
+Result<bool> advance(Walk &w, std::uint32_t command, std::size_t operands, bool foe) {
+	const std::size_t a = w.at + 1, after = a + operands;
+	const auto jump = [&](std::size_t i) -> Result<bool> {
+		const auto to = w.target(i);
+		if (!to) {
+			return std::unexpected(at(w, "a jump outside the script"));
+		}
+		w.at = *to;
+		return true;
+	};
+	switch (command) {
+	case kEnd:
+		return false;
+	case kWait:
+		w.frame += *w.word(a) + 1;
+		break;
+	case kLoop:
+		if (w.loopDepth == kDepth) {
+			return std::unexpected(at(w, "loops nested more than 3 deep"));
+		}
+		w.loops[w.loopDepth++] = {after, *w.word(a)};
+		break;
+	case kLoopEnd:
+		if (w.loopDepth > 0 && w.loops[w.loopDepth - 1].left > 1) {
+			--w.loops[w.loopDepth - 1].left;
+			w.at = w.loops[w.loopDepth - 1].start;
+			return true;
+		}
+		w.loopDepth -= w.loopDepth > 0;
+		break;
+	case kCall:
+		if (w.callDepth == kDepth) {
+			return std::unexpected(at(w, "calls nested more than 3 deep"));
+		}
+		w.calls[w.callDepth++] = after;
+		return jump(a);
+	case kReturn:
+		if (w.callDepth == 0) {
+			return false;
+		}
+		w.at = w.calls[--w.callDepth];
+		return true;
+	case kJump:
+	case kSwitch:
+	case kIfKind:
+		return jump(a + (command == kIfKind ? 1 : 0));
+	case kBySide:
+		return jump(foe ? a + 1 : a);
+	default:
+		break;
+	}
+	w.at = after;
+	return true;
+}
+
+}  // namespace
+
+Result<std::vector<Sound>> soundsOf(Bytes script, bool foe) {
+	if (script.size() % kWord != 0) {
+		return std::unexpected(Error{"move animation: " + std::to_string(script.size()) + " bytes, not whole words"});
+	}
+	Walk w{script, script.size() / kWord};
+	std::vector<Sound> out;
+	for (std::uint32_t n = 0; n < kMaxCommands; ++n) {
+		const auto command = w.word(w.at);
+		if (!command) {
+			return std::unexpected(at(w, "past the script's end"));
+		}
+		if (*command == kBlock) {
+			const auto count = w.word(w.at + 1);
+			if (!count || *count >= w.words) {
+				return std::unexpected(at(w, "an argument block past the end"));
+			}
+			w.at += 2 + *count;
+			continue;
+		}
+		const auto operands = operandsOf(w, *command);
+		if (!operands) {
+			return std::unexpected(at(w, "command " + std::to_string(*command) + ", not in the table"));
+		}
+		if (w.at + *operands >= w.words) {
+			return std::unexpected(at(w, "operands past the script's end"));
+		}
+		hear(w, *command, foe, out);
+		auto more = advance(w, *command, *operands, foe);
+		if (!more) {
+			return std::unexpected(more.error());
+		}
+		if (!*more) {
+			return out;
+		}
+	}
+	return std::unexpected(Error{"move animation: no end after 65536 commands"});
+}
+
+}  // namespace pt::formats::move_animation

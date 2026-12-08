@@ -1,5 +1,5 @@
 // The battle data readers on synthetic records built here: moves, the type table, items, trainers and parties, and
-// battle scripts, on good, truncated and corrupt input. With PT_ROM set, every record and script of the player's ROM
+// battle scripts, and the move animations' sounds, on good, truncated and corrupt input. With PT_ROM set, every record and script of the player's ROM
 // is read.
 
 #include <algorithm>
@@ -10,6 +10,7 @@
 #include "formats/battlescript.h"
 #include "formats/item.h"
 #include "formats/move.h"
+#include "formats/move_animation.h"
 #include "formats/trainer.h"
 #include "fs/tree.h"
 #include "rom/rom.h"
@@ -21,6 +22,7 @@ namespace move = formats::move;
 namespace item = formats::item;
 namespace trainer = formats::trainer;
 namespace bs = formats::battlescript;
+namespace anim = formats::move_animation;
 
 namespace {
 
@@ -229,6 +231,45 @@ void scripts() {
 	}
 }
 
+Blob words(std::initializer_list<std::int32_t> list) {
+	Blob b;
+	for (const std::int32_t w : list) {
+		test::append32(b, static_cast<std::uint32_t>(w));
+	}
+	return b;
+}
+
+// A move animation's sounds: when each comes, its pan turned for the foe's side, loops, calls, argument blocks, and
+// errors (move-animations.md).
+void animationSounds() {
+	using Kind = anim::SoundKind;
+	const Blob plain = words({22, 1833, 117, 0, 5, 5, 1500, 4});
+	auto mine = anim::soundsOf(plain, false), foes = anim::soundsOf(plain, true);
+	PT_CHECK((mine && mine->size() == 2 && (*mine)[0] == anim::Sound{0, Kind::Sequence, 1833, 0, 117, 0} &&
+			  (*mine)[1] == anim::Sound{6, Kind::Sequence, 1500, 0, 0, 0}));
+	PT_CHECK(foes && foes->size() == 2 && (*foes)[0].pan == -117);
+	auto loop = anim::soundsOf(words({2, 3, 22, 10, 0, 0, 1, 3, 4}), false);
+	PT_CHECK(loop && loop->size() == 3 && (*loop)[1].frame == 2 && (*loop)[2].frame == 4);
+	// A call to word 3: the cry, its wait, and back to the end.
+	auto call = anim::soundsOf(words({10, 2, 4, 65, 9, -117, 100, 66, 0, 11}), true);
+	PT_CHECK((call && call->size() == 2 && (*call)[0] == anim::Sound{0, Kind::Cry, 0, 9, 117, 100} &&
+			  (*call)[1].kind == Kind::CryWait));
+	auto block = anim::soundsOf(words({55, 2, 7, 7, 5, 9, 4}), false);
+	PT_CHECK(block && block->size() == 1 && (*block)[0].number == 9);
+	// 13 takes its first way for the player's side and its second for the foe's.
+	const Blob bySide = words({13, 2, 3, 4, 4, 5, 1, 4});
+	auto near = anim::soundsOf(bySide, false), far = anim::soundsOf(bySide, true);
+	PT_CHECK(near && near->empty() && far && far->size() == 1);
+	PT_CHECK(!anim::soundsOf(words({22, 1833}), false));          // operands past the end
+	PT_CHECK(!anim::soundsOf(words({6, 4}), false));              // a command no script may reach
+	PT_CHECK(!anim::soundsOf(words({15, 100}), false));           // a jump outside
+	PT_CHECK(!anim::soundsOf(words({15, 0}), false));             // no end
+	PT_CHECK(!anim::soundsOf(words({55, 100, 4}), false));        // a block past the end
+	PT_CHECK(!anim::soundsOf(words({45, 1, 1000000, 4}), false));  // a count past the end
+	PT_CHECK(!anim::soundsOf(Blob{4, 0, 0}, false));              // not whole words
+	PT_CHECK(!anim::soundsOf(Blob{}, false));
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -292,6 +333,23 @@ void playersRom() {
 			sold += list ? list->size() : 0;
 		}
 	}
+	auto animations = tree.archive(anim::kArchive);
+	PT_CHECK(animations.has_value());
+	std::size_t animated = 0;
+	for (std::size_t i = 0; animations && i < animations->size(); ++i) {
+		auto m = animations->member(i);
+		animated += m && anim::soundsOf(*m, false) && anim::soundsOf(*m, true);
+	}
+	PT_CHECK(animations && animated == animations->size());
+	constexpr std::size_t tackle = 33, growl = 45;
+	auto t = animations ? animations->member(tackle) : rom::Result<rom::Bytes>(std::unexpected(rom::Error{""}));
+	auto g = animations ? animations->member(growl) : rom::Result<rom::Bytes>(std::unexpected(rom::Error{""}));
+	auto tackled = t ? anim::soundsOf(*t, false) : std::unexpected(t.error());
+	auto growled = g ? anim::soundsOf(*g, true) : std::unexpected(g.error());
+	PT_CHECK(tackled && std::ranges::any_of(*tackled, [](const anim::Sound &s) { return s.number == 1833 && s.pan == 117; }));
+	PT_CHECK(growled && growled->size() >= 3 && (*growled)[0].kind == anim::SoundKind::Cry && (*growled)[0].mode == 9 &&
+			 (*growled)[0].pan == 117 && (*growled)[1].kind == anim::SoundKind::CryWait && (*growled)[2].mode == 10);
+	std::printf("battledata_test: player's ROM: %zu move animations read for both sides\n", animated);
 	PT_CHECK(refused == 0 && members == 1878 && scripts == 1075);
 	std::printf("battledata_test: player's ROM: %zu mart lists, %zu items in them\n", item::martListCount, sold);
 	std::printf("battledata_test: player's ROM: %zu records and scripts read, %zu party members, %zu refused\n", read,
@@ -307,6 +365,7 @@ int main() {
 	martLists();
 	trainers();
 	scripts();
+	animationSounds();
 	playersRom();
 	return test::finish("battledata_test");
 }
