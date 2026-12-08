@@ -600,6 +600,21 @@ CASES.update({
 	                         {**PLAYER, **moves(1, WILL_O_WISP, 33), **moves(3, 33, WILL_O_WISP), **SOLID})
 	   for k in range(6)},
 })
+# Safeguard (219, effect 124): five turns on the user's side, blocking status and confusion from moves. For the player
+# battlers (Safeguard beside Tackle, Tackle beside Safeguard) against Magnemite with Tackle and Supersonic and Ralts with
+# Tackle and Confuse Ray; and for the foes (Safeguard beside Tackle, Tackle beside Safeguard) against Confuse Ray and
+# Tackle. Eight turns at 300 HP, so it ends.
+SAFEGUARD, SUPERSONIC_MOVE, CONFUSE_RAY_MOVE = 219, 48, 109
+CASES.update({
+	**{f"safeguard-player{k}": Case((0x9C000000 + 0x2F4051F * k) & 0xFFFFFFFF, 8,
+	                                {**moves(0, SAFEGUARD, 33), **moves(2, 33, SAFEGUARD), **moves(1, 33, SUPERSONIC_MOVE),
+	                                 **moves(3, 33, CONFUSE_RAY_MOVE), **SOLID})
+	   for k in range(6)},
+	**{f"safeguard-foes{k}": Case((0x9D000000 + 0x30516A1 * k) & 0xFFFFFFFF, 8,
+	                              {**moves(0, CONFUSE_RAY_MOVE, 33), **moves(2, 33, 33), **moves(1, SAFEGUARD, 33),
+	                               **moves(3, 33, SAFEGUARD), **SOLID})
+	   for k in range(6)},
+})
 # Gyro Ball (360, effect 219: power 25 x the target's speed / the user's + 1, at most 150, from the speeds the last
 # turn-order compare stored). For both player battlers against Tackle and Growl or Leer, at their own speed and at speed
 # 20 (the turn's first compare stores it before any move); and for Magnemite beside Ralts with Gyro Ball and Tackle.

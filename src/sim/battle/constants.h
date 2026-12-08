@@ -84,7 +84,8 @@ enum class Effect : std::uint16_t {
 	Swagger = 118,      // the target's Attack two stages up, then confused
 	Revenge = 185,  // Revenge and Avalanche: double power after damage from the target this turn
 	Toxic = 33,
-	WillOWisp = 167,  // a burn  // badly poisoned: each turn's end loses 1/16 of the maximum HP times a counter that rises
+	WillOWisp = 167,  // a burn
+	Safeguard = 124,  // five turns on the user's side: no status or confusion from moves  // badly poisoned: each turn's end loses 1/16 of the maximum HP times a counter that rises
 	Earthquake = 147,  // every other battler, the partner too; double power underground (Dig, not played)
 	DefenseCurl = 156,
 	FakeOut = 158,
@@ -308,6 +309,7 @@ inline constexpr std::uint8_t kChantTurns = 5, kLockTurns = 2;
 // Light Clay (item 269) adds 3 turns; the engine refuses it.
 enum Screen : std::uint8_t { kReflect = 0, kLightScreen = 1 };
 inline constexpr std::uint8_t kScreenTurns = 5;
+inline constexpr std::uint8_t kSafeguardTurns = 5;  // battle.md, Safeguard
 // Gravity's turns, and its accuracy factor, applied last: accuracy x 10 / 6 (battle.md, Gravity).
 inline constexpr std::uint8_t kGravityTurns = 5;
 inline constexpr std::uint32_t kGravityAccuracyTop = 10, kGravityAccuracyShare = 6;
@@ -371,6 +373,7 @@ inline constexpr int kCalmMindHalf = -8;  // flag 0: Calm Mind with only its sec
 inline constexpr int kConfused = -5;      // flag 0: confusing a confused target
 inline constexpr int kScreenUp = -8;      // flag 0: a screen already on the side
 inline constexpr int kFullHp = -8;        // flag 0: Morning Sun at full HP
+inline constexpr int kSafeguardUp = -8;   // flag 0: Safeguard already on the side
 inline constexpr int kKnockOut = 4, kQuickKnockOut = 6, kWeaker = -1;  // flag 1
 inline constexpr int kFlag9 = 5;
 // Flag 7's partner term for Discharge (battle.md, Discharge): a partner it cannot hurt, one weak to it, any other.

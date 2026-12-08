@@ -580,6 +580,16 @@ bool hasChance(Effect e) {
 using AfterHit = Result<void> (*)(Context &, std::uint8_t target, Action &);
 
 // Drain: the user gains half the HP the target lost (battle.md, Drain).
+// Whether Safeguard covers `target`'s side (battle.md, Safeguard).
+bool guarded(const BattleState &s, std::uint8_t target) {
+	return s.safeguard[target % kSides] != 0;
+}
+
+// The secondary chances Safeguard stops after their draw (battle.md, Safeguard).
+constexpr std::array kStatusChances{Effect::ParalysisChance, Effect::ConfusionChance, Effect::PoisonChance,
+                                    Effect::BurnChance,      Effect::BurnAndThaw,     Effect::FreezeChance,
+                                    Effect::IceFang};
+
 Result<void> drainAfter(Context &c, std::uint8_t target, Action &a) {
 	Battler &self = c.state.battlers[c.who];
 	if (a.damage == 0) {
@@ -675,7 +685,9 @@ Result<void> secondary(Context &c, std::uint8_t target, Action &a) {
 		return {};
 	};
 	Result<void> r{};
-	if (e == Effect::ParalysisChance) {
+	if (guarded(s, target) && std::ranges::find(kStatusChances, e) != kStatusChances.end()) {
+		s.rng.next();  // the chance's draw is made; Safeguard stops what it would give (battle.md, Safeguard)
+	} else if (e == Effect::ParalysisChance) {
 		r = take(chanceToParalyse(s.rng, self, foe, m), a.paralysedTarget);
 	} else if (e == Effect::ConfusionChance) {
 		r = take(chanceToConfuse(s.rng, self, foe, m), a.confusedTarget);
@@ -1053,7 +1065,9 @@ Result<void> playStatus(Context &c) {
 		return std::unexpected(hit.error());
 	}
 	a.hit = *hit;
-	if (a.hit) {
+	if (a.hit && guarded(s, target)) {
+		// Safeguard stops it after the accuracy draw, with no other draw (battle.md, Safeguard).
+	} else if (a.hit) {
 		if (c.move.effect == Effect::Confuse) {
 			if ((foe.condition & kConfusionTurns) == 0) {
 				if (auto r = confuseTarget(s.rng, foe); !r) {
@@ -1454,6 +1468,21 @@ Result<void> playFocus(Context &c) {
 
 // Lucky Chant: no draw, a pass if it takes and one at the end; it fails while the side has it (battle.md, Lucky
 // Chant).
+// Safeguard (battle.md, Safeguard): no draw; five turns on the user's side, a pass if it takes and one at the end,
+// as Lucky Chant; it fails while the side has it.
+Result<void> playSafeguard(Context &c) {
+	std::uint8_t &left = c.state.safeguard[c.who % kSides];
+	Action a = actionOf(c, c.who);
+	a.hit = left == 0;
+	if (a.hit) {
+		left = kSafeguardTurns;
+		pass(c.state);
+	}
+	c.turn.actions.push_back(a);
+	pass(c.state);
+	return {};
+}
+
 Result<void> playChant(Context &c) {
 	Action a = actionOf(c, c.who);
 	a.hit = c.state.chant[c.who % 2] == 0;
@@ -1554,7 +1583,7 @@ Result<void> playSwagger(Context &c) {
 		if (!top) {
 			foe.stages[Attack] = static_cast<std::uint8_t>(std::min<int>(foe.stages[Attack] + kSwaggerStages, kMaxStage));
 		}
-		if (!confused) {
+		if (!confused && !guarded(s, target)) {
 			if (auto r = confuseTarget(s.rng, foe); !r) {
 				return std::unexpected(r.error());
 			}
@@ -1640,6 +1669,7 @@ const Family kStatFamily{.handler = playStat, .chosen = true, .bothFoes = true, 
 const Family kBideFamily{.handler = playBide, .user = true};
 const Family kLockFamily{.handler = playLock, .chosen = true};
 const Family kChantFamily{.handler = playChant, .userSide = true};
+const Family kSafeguardFamily{.handler = playSafeguard, .userSide = true};
 const Family kScreenFamily{.handler = playScreen, .userSide = true};
 const Family kMorningSunFamily{.handler = playMorningSun, .user = true};
 const Family kFeintFamily{.handler = playFeint, .chosen = true};
@@ -1662,7 +1692,7 @@ const Family kMetronomeFamily{.handler = playMetronome, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 90> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 91> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -1721,6 +1751,7 @@ const std::array<std::pair<Effect, const Family *>, 90> kFamilies{{
 	{Effect::Bide, &kBideFamily},
 	{Effect::LockOn, &kLockFamily},
 	{Effect::LuckyChant, &kChantFamily},
+	{Effect::Safeguard, &kSafeguardFamily},
 	{Effect::FocusEnergy, &kFocusFamily},
 	{Effect::Poison, &kStatusFamily},
 	{Effect::Toxic, &kStatusFamily},

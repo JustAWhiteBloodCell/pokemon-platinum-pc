@@ -196,6 +196,11 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn) {
 			}
 		}
 	}
+	for (std::uint8_t &left : state.safeguard) {  // after the screens (battle.md, Safeguard)
+		if (left != 0) {
+			--left;
+		}
+	}
 	if (state.gravity != 0) {  // battle.md, Gravity
 		--state.gravity;
 	}

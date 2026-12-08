@@ -42,6 +42,8 @@ struct Lasting {
 	std::array<bool, 2> screened{};
 	Screens targetScreens{};  // what the target's side's screens make of a physical and a special estimate
 	bool gravity = false;     // Gravity's turns run (battle.md, Gravity)
+	// Safeguard is on self's side, and on the target's (battle.md, Safeguard).
+	bool guarded = false, targetGuarded = false;
 };
 [[nodiscard]] Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battler &target,
                                                     std::uint32_t flags, std::uint32_t turn, const Data &data,

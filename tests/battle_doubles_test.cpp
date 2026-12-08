@@ -393,6 +393,31 @@ void willOWisp() {
 	PT_CHECK(!step(f, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
 }
 
+// Safeguard (battle.md, Safeguard): five turns on the side, failing while up; a status move and a secondary chance at
+// the side give nothing.
+void safeguard() {
+	Data d = data();
+	constexpr std::uint16_t kGuardMove = 97, kChanceMove = 98;  // not the ROM's numbers
+	d.moves[kGuardMove] = mv(raw(Effect::Safeguard), raw(MoveKind::Status), 0, raw(Target::UserSide));
+	d.moves[kChanceMove] = mv(raw(Effect::FreezeChance), raw(MoveKind::Special), 40, raw(Target::Chosen));
+	d.moves[kChanceMove].effectChance = 100;
+	BattleState s = four(20, 10, 19, 9, 0x5AFE);
+	s.battlers[0].moves = {kGuardMove, 45, 0, 0};
+	s.battlers[0].pp = {5, 35, 0, 0};
+	s.battlers[2].moves = {45, 0, 0, 0};
+	s.battlers[1].moves = s.battlers[3].moves = {kChanceMove, 0, 0, 0};
+	auto t = step(s, {.player = {Choice{0, 0}, Choice{0, 1}}}, d);
+	PT_CHECK(t && s.safeguard[0] == kSafeguardTurns - 1 && (s.battlers[0].status & kFreezeBit) == 0 &&
+	         (s.battlers[2].status & kFreezeBit) == 0);
+	t = step(s, {.player = {Choice{0, 0}, Choice{0, 1}}}, d);  // again while up: it fails
+	const auto again = actionBy(t, 0);
+	PT_CHECK(again && !again->hit && s.safeguard[0] == kSafeguardTurns - 2);
+	for (int turn = 0; turn < 3; ++turn) {
+		t = step(s, {.player = {Choice{1, 1}, Choice{0, 1}}}, d);
+	}
+	PT_CHECK(t && s.safeguard[0] == 0);
+}
+
 // Toxic (battle.md, Toxic): the counter rises before each turn's end loss of 1/16 of the maximum HP times it; at
 // Synchronize the user gets plain poison.
 void toxic() {
@@ -715,6 +740,7 @@ void saveAndLoad() {
 	s.replacing = 2;
 	s.trapper = {4, 0, 4, 2};
 	s.chant = {0, 5};
+	s.safeguard = {3, 0};
 	s.locked = {0, 2, 0, 0};
 	s.lockedBy = {4, 2, 4, 4};
 	auto bytes = save(s);
@@ -848,7 +874,7 @@ void gamesTurns() {
 		// member in reserve unless the case put it down.
 		const bool multi = r.name.starts_with("multi");
 		std::uint8_t reserves = r.name.starts_with("replace") || (multi && !r.name.starts_with("multi-lose")) ? 1 : 0;
-		BattleState carried{.kind = Kind::Trainer, .count = 4};  // what the record does not hold: the holds, Bide's stores, Lucky Chant, the screens, the last moves used, Gravity, Lock-On, Future Sight, the compared speeds, the turn count and when each battler came in, from the engine's last turn
+		BattleState carried{.kind = Kind::Trainer, .count = 4};  // what the record does not hold: the holds, Bide's stores, Lucky Chant, the screens, the last moves used, Gravity, Safeguard, Lock-On, Future Sight, the compared speeds, the turn count and when each battler came in, from the engine's last turn
 		for (std::size_t k = 0; k < r.turns.size(); ++k) {
 			const auto &want = r.turns[k];
 			BattleState s{.kind = Kind::Trainer, .count = 4};
@@ -859,6 +885,7 @@ void gamesTurns() {
 			s.screens = carried.screens;
 			s.used = carried.used;
 			s.gravity = carried.gravity;
+			s.safeguard = carried.safeguard;
 			s.locked = carried.locked;
 			s.lockedBy = carried.lockedBy;
 			s.foreseen = carried.foreseen;
@@ -1151,6 +1178,7 @@ int main() {
 	recharge();
 	freezeChance();
 	willOWisp();
+	safeguard();
 	ai();
 	flagsPerFoe();
 	turns();

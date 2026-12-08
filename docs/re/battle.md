@@ -440,8 +440,8 @@ below the record's chance of 10 mod 100: first a freeze, then a flinch (as Flinc
 first passes or the target fainted. The freeze needs a standing target with no status, neither type Ice, and not Magma
 Armor (40) or Shield Dust (19); both can happen at once. `confirmed`: `battle_turns.py`'s fang cases (the player's,
 and the trainer's beside Tackle), 112 of 112 turns the same with 24 frozen turns and 19 flinches;
-`battle_doubles.py`'s fang cases (both foes beside Tackle), 42 of 42 turns the same with 10 frozen turns. Sun and
-Safeguard, which also block it as the explainer reads it, cannot come up: the engine plays neither.
+`battle_doubles.py`'s fang cases (both foes beside Tackle), 42 of 42 turns the same with 10 frozen turns. Safeguard
+also blocks it (see Safeguard); sun cannot come up: the engine plays no weather.
 
 **The freeze chance** (effect 5: Ice Punch 8, Ice Beam 58, Powder Snow 181 at both foes, each chance 10) deals
 damage as plain damage, then after each hit makes the burn chance's draw (0x022538B3): below the chance mod 100 a
@@ -451,7 +451,7 @@ before the next (`~/pt-explainer/out/effect-5.txt`). The AI has no block for it 
 damaging move (`likely`, from the explainer). `confirmed`: `battle_doubles.py`'s freeze cases, Powder Snow beside
 Tackle and Tackle beside Ice Beam for the player battlers against Tackle and Growl or Leer, and for Magnemite and
 Ralts, six turns at 300 HP: 16 cases, 96 of 96 turns the same, 13 freezes and 23 frozen turns. Without the draw, 88
-of them differ. Sun and Safeguard, which also block it, cannot come up: the engine plays neither.
+of them differ. Safeguard also blocks it (see Safeguard); sun cannot come up: the engine plays no weather.
 
 **Twister** (move 239, effect 146, at both foes) plays as a flinch chance of 20 (Flinching). `confirmed`:
 `battle_turns.py`'s twister cases (48 of 48 turns the same) and `battle_doubles.py`'s for both player battlers (36 of
@@ -1135,7 +1135,7 @@ the same. Without the doubling, 46 of them differ.
 
 **Effect 33** (Toxic 92, accuracy 85) badly poisons: it sets status bit 0x80, with the counter in bits 8-11 at 0. Its
 only draw is accuracy. It fails at a battler with a status, and the engine refuses it at a Poison or Steel type or
-Immunity, as it does Poison Powder; Safeguard and Leaf Guard in sun are not played. At each turn's end the counter
+Immunity, as it does Poison Powder; Safeguard blocks it (see Safeguard), and Leaf Guard in sun is not played. At each turn's end the counter
 rises by 1 (at most 15) before the loss, which is max HP / 16 (at least 1) times the counter: 1/16, 2/16, ... A
 switch-out and the battle's end keep bit 0x80 and clear the counter (the party copy is written with it masked), so
 a Pokémon comes back counting from 1. Synchronize passes the poison back to Toxic's user as plain poison (0x08); the
@@ -1217,7 +1217,8 @@ the explainer); flag 2's Psych Up block.
 
 **Effect 167** (Will-O-Wisp 261, Fire, accuracy 75) burns its target (status bit 0x10). Its only draw is accuracy.
 After a hit it fails with no change at a battler already with a status; the engine refuses it at a Fire type, Water
-Veil (41) and Flash Fire (18, which absorbs it), and Leaf Guard in sun, Safeguard and a substitute cannot come up.
+Veil (41) and Flash Fire (18, which absorbs it); Safeguard blocks it (see Safeguard), and Leaf Guard in sun and a
+substitute cannot come up.
 Synchronize (28) passes the burn back to a user with no status, as it does poison
 (`~/pt-explainer/out/effect-167-124.txt`).
 
@@ -1230,6 +1231,30 @@ battlers against Tackle and Growl or Leer (Ralts has Synchronize), and for Magne
 12 cases, 72 of 72 turns the same, 11 burns given and 91 losses at the turn's end, with burns passed back by Ralts.
 
 **Not measured:** Flash Fire, Water Veil, Magic Guard and Leaf Guard; flag 1 at a 4 times weakness; flag 7 at an ally.
+
+## Safeguard
+
+**Effect 124** (Safeguard 219, the user's side) sets the side's mark for 5 turns, the turn of use counted: the count
+falls at each turn's end, after Reflect, Light Screen and Mist, and the mark goes at 0. It fails while the side has
+it, with the count unchanged. No draw: a pass when it takes and one at the end, as Lucky Chant. It is kept through a
+switch or a faint.
+
+It covers every battler on the side, whoever uses the move: a status move (sleep, poison, Toxic, paralysis, burn) or
+confusion (Confuse Ray, Supersonic, Swagger's confusion) fails there after its accuracy draw, with no other draw, and
+a secondary chance of a status or confusion makes its draw and gives nothing. Swagger's Attack still rises. Abilities
+get through it: Synchronize's pass-back, Static, Flame Body (`likely`, from the explainer). Rest and a Yawn that
+lands are not stopped (`likely`; the engine plays neither) (`~/pt-explainer/out/effect-167-124.txt`).
+
+The AI, flag 0: Safeguard on its own side -8; confusion and Will-O-Wisp at a side under it -10. Flags 1, 2 and 7 add
+nothing at a foe (flag 7's -30 at an ally is not played). Sleep, poison, Toxic and Thunder Wave at a side under it are
+refused: whether flag 0 reads it for them is not measured.
+
+`confirmed`: `battle_doubles.py`'s safeguard cases, Safeguard beside Tackle and Tackle beside Safeguard for the player
+battlers against Magnemite with Tackle and Supersonic and Ralts with Tackle and Confuse Ray, and for the foes against
+Confuse Ray and Tackle, eight turns at 300 HP so the mark runs out: 12 cases, 96 of 96 turns the same. With Safeguard
+blocking nothing, 24 of them differ. The count at each turn's end is the engine's (the record does not hold it).
+
+**Not measured:** the AI's status moves other than confusion and Will-O-Wisp at a side under it; Defog.
 
 ## Mimic
 

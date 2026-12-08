@@ -25,7 +25,7 @@ and throws them away. Last updated 2026-12-08.
 |---|---|---|
 | ✅ | Overworld | Walking, running, the Bicycle, jumping ledges, warps and doors, with the game's timings; people reflected in water ([play](docs/design/play.md), [bike](docs/re/field-movement.md), [reflection](docs/design/field-moves.md)) |
 | 🟡 | People and scripts | 3,224 of 4,079 scripts run to their end ([game-scripts](docs/re/game-scripts.md)) |
-| 🟡 | Battles | Singles, catching, items, held berries and 267 of 470 moves match the game turn by turn; doubles play for all 28 double trainers, Jubilife's multi battle plays to its end ([battle](docs/re/battle.md)) |
+| 🟡 | Battles | Singles, catching, items, held berries and 268 of 470 moves match the game turn by turn; doubles play for all 28 double trainers, Jubilife's multi battle plays to its end ([battle](docs/re/battle.md)) |
 | 🟡 | Trades | In-game trades in play: pick, swap, save and the trade demo, drawn as the game draws it in phases 0, 1 and 6 ([trade](docs/design/trade.md)) |
 | 🟡 | Menus | Field menu, party (also a trade script's pick), bag, mart, save, starter and nickname screens ([field menus](docs/design/field-menus.md)) |
 | 🟡 | Title and new game | Title, main menu, Rowan's talk, naming screens and a new game's save; talk text, figure fades and the ball's Pokémon and closing shrink timed ([intro](docs/design/intro.md)) |
