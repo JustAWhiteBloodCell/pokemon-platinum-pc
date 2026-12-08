@@ -132,6 +132,9 @@ enum class Ability : std::uint8_t {
 	LeafGuard = 102,
 	MoldBreaker = 104,
 	Reckless = 120,
+	Trace = 36,
+	Forecast = 59,
+	Multitype = 121,
 };
 
 // Types, as the type table numbers them (moves.md).

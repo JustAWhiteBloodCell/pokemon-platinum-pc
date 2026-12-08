@@ -53,6 +53,7 @@ struct Battler {
 enum class Kind : std::uint8_t { Wild = 0, Trainer = 1 };
 
 inline constexpr std::uint8_t kNoBattler = 4;  // in a field that names a battler: none
+inline constexpr std::uint8_t kDoubleCount = 4;  // the battlers of a double battle
 
 // A battle of 2 or 4 battlers (docs/design/battle-engine.md, One engine). Even battlers are the player's, odd ones the
 // foe's; the battler opposite b is b ^ 1. A single battle uses battlers 0 and 1 only.

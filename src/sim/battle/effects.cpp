@@ -283,10 +283,27 @@ bool imprisoned(const BattleState &state, std::uint8_t battler, std::uint16_t mo
 	return false;
 }
 
+namespace {
+
+// Abilities Trace never copies: a foe with one is no pick, so it takes no draw.
+constexpr std::array kUntraceable{Ability::Trace, Ability::Forecast, Ability::Multitype};
+
+bool traceable(const BattleState &state, std::uint8_t battler) {
+	return standing(state, battler) &&
+		std::ranges::find(kUntraceable, static_cast<Ability>(state.battlers[battler].ability)) == kUntraceable.end();
+}
+
+}  // namespace
+
 std::uint8_t passDraws(const BattleState &state) {
+	if (state.count < kDoubleCount && !(standing(state, 0) && standing(state, 1))) {
+		return 0;  // the single battle records draw nothing once a battler is down
+	}
 	std::uint8_t n = 0;
 	for (std::uint8_t b = 0; b < state.count; ++b) {
-		if (standing(state, b) && standing(state, static_cast<std::uint8_t>(b ^ 1))) {
+		const auto left = static_cast<std::uint8_t>(b ^ 1u);
+		const auto right = static_cast<std::uint8_t>(state.count == kDoubleCount ? b ^ 3u : left);
+		if (traceable(state, left) && traceable(state, right)) {
 			++n;
 		}
 	}
@@ -371,6 +388,26 @@ std::uint8_t randomFactor(BattleState &s) {
 }
 
 // A foe's experience, shared between the player's standing battlers (battle.md, Double battles: experience).
+Result<void> giveExperience(BattleState &s, const Battler &foe, const Data &data, Turn &turn);
+
+}  // namespace
+
+Result<void> knockedOut(BattleState &s, std::uint8_t target, const Data &data, Turn &turn) {
+	Battler &foe = s.battlers[target];
+	if (foe.hp != 0 || s.count != 4) {
+		return {};
+	}
+	foe.stages.fill(kNeutralStage);
+	foe.condition = 0;
+	foe.moveEffects = 0;
+	foe.counters = 0;
+	let(s, target);
+	s.trapper[target] = kNoBattler;
+	return target % 2 == 1 ? giveExperience(s, foe, data, turn) : Result<void>{};
+}
+
+namespace {
+
 Result<void> giveExperience(BattleState &s, const Battler &foe, const Data &data, Turn &turn) {
 	// In a multi battle battler 2 is the partner's, which gains nothing (battle.md, Multi battles).
 	const bool partnerGains = !s.multi && standing(s, 2);
@@ -400,21 +437,8 @@ void strike(Context &c, std::uint8_t target, std::uint16_t dealt) {
 	}
 }
 
-// In a double battle a battler that faints is reset at once, its holds end and the experience is given (battle.md,
-// Double battles: the end). A single battle ends instead.
 Result<void> fainted(Context &c, std::uint8_t target) {
-	BattleState &s = c.state;
-	Battler &foe = s.battlers[target];
-	if (foe.hp != 0 || s.count != 4) {
-		return {};
-	}
-	foe.stages.fill(kNeutralStage);
-	foe.condition = 0;
-	foe.moveEffects = 0;
-	foe.counters = 0;
-	let(s, target);
-	s.trapper[target] = kNoBattler;
-	return target % 2 == 1 ? giveExperience(s, foe, c.data, c.turn) : Result<void>{};
+	return knockedOut(c.state, target, c.data, c.turn);
 }
 
 Action actionOf(const Context &c, std::uint8_t target) {
@@ -786,16 +810,14 @@ Result<void> playMultiHit(Context &c) {
 			return std::unexpected(d.error());
 		}
 		const std::uint16_t dealt = std::min(*d, foe.hp);
-		if (dealt == foe.hp && s.count == 4) {
-			return fail(std::format("battle: a faint from a multi-hit move in a double battle is not measured "
-			                        "(battler {})", target));
-		}
 		strike(c, target, dealt);
 		a.damage = static_cast<std::uint16_t>(a.damage + dealt);
 		a.critical = a.critical || critical;
 		a.strikes += 1;
 		if (foe.hp > 0) {
 			pass(s);
+		} else if (auto r = fainted(c, target); !r) {
+			return r;
 		}
 	}
 	c.turn.actions.push_back(a);

@@ -76,13 +76,16 @@ void hold(Lcg &rng, Battler &target);
 // Whether `battler` is one of the battle's and has HP left.
 [[nodiscard]] bool standing(const BattleState &state, std::uint8_t battler);
 
-// A pass's draws: one for each standing battler whose opposite battler stands (battle.md, Double battles: passes). With
-// two battlers both standing it is a single battle's pair.
+// A pass's draws (battle.md, Double battles: passes): Trace's pick, one for each battler, standing or not, whose
+// foes all stand without an ability Trace refuses. A single battle with a battler down draws none.
 [[nodiscard]] std::uint8_t passDraws(const BattleState &state);
 void pass(BattleState &state);
 
 // The holds `battler` has on others end, as it faints or leaves (battle.md, Wrap and Bind).
 void let(BattleState &state, std::uint8_t battler);
+// In a double battle a battler at 0 HP is reset at once, its holds end and the experience is given (battle.md, Double
+// battles: the end); a single battle ends instead, and nothing is done here.
+[[nodiscard]] Result<void> knockedOut(BattleState &state, std::uint8_t battler, const Data &data, Turn &turn);
 
 // The Lock-On on `battler` and by it end, as it leaves (battle.md, Lock-On).
 void unlock(BattleState &state, std::uint8_t battler);

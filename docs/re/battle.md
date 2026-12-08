@@ -416,7 +416,8 @@ poisoned, 138 losses. The minimum of 1 and the halving's rounding are `likely` (
 
 **Not measured, refused by the engine:** Water Veil (41), Immunity (17), Leaf Guard (102) and Shield Dust (19) on the
 target, Serene Grace (32) on the user, Guts, Magic Guard and Quick Feet with a status, Synchronize's status on a user
-it cannot reach, a faint at the turn's end, a frozen Flame Wheel user (freeze is not played), and a run, switch, ball
+it cannot reach, a faint at the turn's end in a single battle (a double battle's is in Double battles: The end),
+a frozen Flame Wheel user (freeze is not played), and a run, switch, ball
 or item with a status.
 
 ## Freeze
@@ -504,8 +505,8 @@ strike that knocks the target out ends the move (the draws after are not compare
 `confirmed`: `battle_turns.py`'s multi cases, the player's Fury Attack against the wild Starly, the Starly's beside
 Tackle, and the player's against a Starly of 10 HP: 18 cases, 108 of 108 turns the same, 179 strikes.
 
-**Not measured, refused by the engine:** a target the move's type cannot touch, the trainer's AI with effect 29, and
-effect 29 in a double battle.
+**Not measured, refused by the engine:** a target the move's type cannot touch and the trainer's AI with effect 29.
+In a double battle see Double battles: The end.
 
 ## Recoil
 
@@ -654,8 +655,8 @@ times over, and flag 7 beside a partner that knows Helping Hand.
 **Effect 201** (Mud Sport, move 300, a field move: no target is chosen) makes no draw. It fails while its user carries
 bit 0x10000 of its move-effect word (+0x80), with one pass; otherwise it sets the bit, with two passes. Only the user's
 own bit counts. While any battler's word has the bit, fainted or not, an Electric move's power is halved, rounded
-down, before the damage formula; the halving is in the trainer AI's damage estimate too. Nothing counts it down. That
-the bit goes when its user leaves the field is the explainer's reading (`guess`; no case switches). The explainer's
+down, before the damage formula; the halving is in the trainer AI's damage estimate too. Nothing counts it down. **Not
+measured:** that the bit goes when its user leaves the field (the explainer's reading, `guess`; no case switches). The explainer's
 reading is `~/pt-explainer/out/effect-201.txt`.
 
 `confirmed`: `battle_doubles.py`'s mud cases. In mud-player, both player battlers use Mud Sport every turn beside
@@ -761,11 +762,11 @@ measured.
 The engine refuses these three effects under any other flag (flag 3 draws for them, the explainer reads), and Poison
 Gas at a target with any ability flag 0 tests.
 
-**Replay.** The cases' 84 turns: 68 the same and 6 refused. The refusals are faints the engine does not play (a
-multi-hit move's faint in a double battle, battler 2 fainting from poison). After them, 8 turns show only another
-generator value, as the turns after a refused turn are not carried. Two differ outright: in multi-real3 the
-replacement the record sends in has fainted (the case's set-up, not the battle), and in multi-jubilife0's last turn
-the partner took Absorb at Stunky where the engine takes Tackle; why is not known.
+**Replay.** The cases' 84 turns are all the same, among them the faints the engine once refused (a multi-hit
+move's faint and battler 2 fainting from poison: Double battles, The end). In multi-jubilife0's last turn the partner
+takes Absorb at Stunky, as the engine does: the harness read the choice after the battle had freed its memory, and now
+reads a battle's last choices as its first move draws. Three records (multi-real3, multi-jubilife1 and 2) end with
+battler 0 knocked out and its replacement sent in: the game stops after "Go!", so no turn follows (open item O106).
 
 ## Swift
 
@@ -1548,8 +1549,8 @@ moves and HP from its party entry, so `record` copies the case's moves, PP and H
 the battle's copy of the party too.
 
 **Battlers.** Four records at the same stride, 0xC0 from 0x022C5754: 0 and 2 the player's, 1 and 3 the trainer's
-(`confirmed`: species 387, 81, 387 and 280 read there, and every HP, PP and stage change below lands on them). The
-battler opposite b is b XOR 1 for the passes below. The trainer has no third Pokémon: a battler that faints stays down,
+(`confirmed`: species 387, 81, 387 and 280 read there, and every HP, PP and stage change below lands on them). Battler
+b's foes are b XOR 1 and b XOR 3. The trainer has no third Pokémon: a battler that faints stays down,
 and the battle goes on three against two.
 
 **A whole turn.** In every recorded turn (`confirmed`, 107 turns), the battle generator draws in this order:
@@ -1576,10 +1577,15 @@ battler with a higher priority first and draws a tie only between equal prioriti
 alone (`confirmed`: the quick cases, both player battlers with Quick Attack, 48 turns the same, generator and all).
 With Quick Attack beside Tackle, Ralts' choices follow Flag 7 and Quick Attack (below).
 
-**Passes.** A pass from 0x0225B88F draws once for each standing battler whose opposite battler stands: 4 while all
-four stand, 2 once Ralts is down, in the turn it falls too. After a move, one pass from 0x0224FFA2 for each target hit,
-then one from 0x02250618; a miss gives only the second. `confirmed` in every recorded turn, each pass marked by its
-caller.
+**Passes.** A pass from 0x0225B88F is Trace's pick of a foe to copy, made for every battler whether it has Trace
+or not: a battler, standing or down, draws once when both its foes stand and neither has Trace, Forecast or Multitype
+(abilities 36, 59 and 121). So 4 while all four stand, 2 once one is down, 0 with one down on each side or both of
+one side. In a single battle the one foe is both, so 2 with both up; the single-battle records draw none once a
+battler is down, where the rule gives 1 (why is not known). The reading is the explainer's
+(`~/pt-explainer/out/pass-draws.txt`, `likely` for the abilities, which no case gives a foe). After a move, one pass
+from 0x0224FFA2 for each target hit, then one from 0x02250618; a miss gives only the second. `confirmed` in every
+recorded turn, each pass marked by its caller: 2516 double and 147 multi turns, with battler 0, battler 3, battlers 2
+and 3, and 0 and 3 down.
 
 **Moves.** A damaging move at one foe draws as in a single battle: critical hit, random factor, accuracy. When its
 target is down, one draw from 0x0225705B comes first and the move goes to the foe still standing (`confirmed`, 5
@@ -1677,6 +1683,10 @@ neutral at the turn's end, in the win, loss and one-each cases). When both battl
 ends after that move: the record's draws stop (the win and loss cases: each foe at 8 HP and defence 5, or each foe's
 attack at 60 and the players at 12 HP). Turns with one battler down on each side (one-each: battlers 0 and 3 at 1 HP,
 Magnemite at 200) play by the rules above, with no passes while neither standing battler faces another.
+A battler that falls to poison or a burn at the turn's end faints there as one that falls to a move, and a strike
+of a multi-hit move that knocks its target out ends the strikes, with no pass after it, then the move's end pass.
+`confirmed`: the multi records (Multi battles), where the partner falls to poison and Stunky's Fury Swipes knocks a
+battler out: every such turn the same.
 
 **A replacement.** `state --three ROM` saves `doubles-three-interp.dst` the same way with a third Turtwig, a copy of
 the second, in the party (party count 3). In its replace cases battler 0 or 2 starts at 1 HP; once it falls `record`
@@ -1736,7 +1746,7 @@ trainer's replacements in (h) (trainer 368 has none) are not run; the player's a
 Command 672 (Jubilife's script 4) starts a battle of type 0x4B: the player and a partner trainer against two
 trainers. The explainer read it (`~/pt-explainer/out/multi-battle.txt`, `likely`); `battle_doubles.py --multi` saves
 `multi-trainer-interp.dst` from command 672 with partner 613 against trainers 414 and 415 (one Pokémon each), the
-player's party of two. Its `multi-` cases record 18 battles: `plain` (Tackle and Growl or Leer each side, 300 HP, 5
+player's party of two. Its `multi-` cases record 28 battles (with the 10 multi-real and multi-jubilife cases): `plain` (Tackle and Growl or Leer each side, 300 HP, 5
 turns), `win` (both foes at 14 HP), `partner` (the partner at 9 HP against foes of Attack 60), `replace` (battler 0
 at 9 HP: the second member comes in, by touch on the party screen) and `lose` (the second member at 0 HP). Each
 record holds the player's money at the start and after the battle.
@@ -1765,8 +1775,8 @@ turn; the engine keeps the fallen ally's battler for the estimate.
 2 and leaves the input's second choice unread, and `Turn::partner` holds the partner's choice.
 `sim::wild::beginTrainer` with a partner and a second enemy begins one (`State::partner` and `secondTrainer` keep the
 trainers): the party's first member able to fight as battler 0, the rest its reserves; `chooseDouble` plays it, a
-win pays both prizes and a loss comes with battler 0's side out. `battle_doubles_test` replays the 18 records:
-**63 of 63 turns the same**, prizes included.
+win pays both prizes and a loss comes with battler 0's side out. `battle_doubles_test` replays the 28 records:
+**147 of 147 turns the same**, prizes included; 3 replacements the records do not hold are not compared.
 
 ## A scripted wild battle
 

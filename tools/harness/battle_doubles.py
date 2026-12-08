@@ -541,14 +541,19 @@ def run_case(rom: str, name: str, out: Path) -> None:
 			st["rng0"] = st["before_pick"]
 		if lr == FIRST_CHOICE:
 			st["before_pick"] = st["rng"]
+		if not st["acted"] and lr not in AI_DRAWS:
+			st["chosen"] = choices()   # the battle's last turn closes after its memory is freed
 		st["acted"] = st["acted"] or lr not in AI_DRAWS
 		st["draws"].append(f"{lr:08x}:{n.read(CONTEXT + ATTACKER, 1)[0]}:{n.read(CONTEXT + TARGET, 1)[0]}")
 		st["rng"] = n.u32(BATTLE_RNG)
 		st["drawn"] = n.frame
 
-	def close():
-		targets = [n.u32(CONTEXT + CHOSEN_TARGET + 16 * b) for b in range(4)]
-		slots = [n.u16(MOVE_SLOTS + 2 * b) for b in range(4)]
+	def choices():
+		return ([n.u16(MOVE_SLOTS + 2 * b) for b in range(4)], [n.u32(CONTEXT + CHOSEN_TARGET + 16 * b) for b in range(4)])
+
+	def close(ended: bool = False):
+		chosen = st.pop("chosen", None)
+		slots, targets = chosen if ended and chosen else choices()
 		turns.append(f"turn {st.get('rng0', case.seed):08x} slots {' '.join(map(str, slots))} targets "
 		             f"{' '.join(map(str, targets))}\ndraws {' '.join(st['draws'])}\n"
 		             + "\n".join(f"end {i} {battler_line(n, i)}" for i in range(4)))
@@ -588,7 +593,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 		n.run(26)
 		if n.frame - st["drawn"] > IDLE:
 			if st["draws"]:
-				close()
+				close(ended=True)
 			break
 	n.run(600)   # back to the field: the prize is paid as the battle closes
 	out.write_text("\n".join(lines + turns + [f"money {n.u32(MONEY)}"]) + "\n")

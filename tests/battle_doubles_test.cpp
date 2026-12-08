@@ -132,10 +132,13 @@ void sorting() {
 void passes() {
 	BattleState s = four(1, 2, 3, 4, 0);
 	PT_CHECK(passDraws(s) == 4);
-	s.battlers[3].hp = 0;  // 2 and 3 no longer face each other
+	s.battlers[3].hp = 0;  // 0 and 2 lose a foe; 1 and 3, the down one too, still see two
 	PT_CHECK(passDraws(s) == 2);
-	s.battlers[1].hp = 0;
+	s.battlers[2].hp = 0;  // neither side has both foes: the multi battle's records
 	PT_CHECK(passDraws(s) == 0);
+	s.battlers[2].hp = s.battlers[3].hp = 4;
+	s.battlers[1].ability = static_cast<std::uint8_t>(Ability::Trace);  // a foe Trace refuses
+	PT_CHECK(passDraws(s) == 2);
 }
 
 void ai() {
@@ -491,7 +494,7 @@ void gamesTurns() {
 	if (!d || d->trainers.size() <= kMultiPartner)
 		return;
 	std::size_t played = 0, same = 0, refused = 0, levels = 0, choices = 0, retargets = 0, spread = 0, misses = 0, criticals = 0,
-	            faints = 0, threes = 0, replacements = 0,
+	            faints = 0, threes = 0, replacements = 0, unrecordedReplacements = 0,
 	            paralyses = 0, fullyParalysed = 0, confused = 0, hurt = 0, drains = 0, flinches = 0, statuses = 0, residuals = 0, squeezes = 0, drops = 0, bides = 0, inflicted = 0, strikes = 0, slept = 0, frozen = 0;
 	for (const Recorded &r : readRecord(path)) {
 		if (r.name.starts_with("natural"))
@@ -552,7 +555,10 @@ void gamesTurns() {
 			bool ok = true;
 			std::string why;
 			// A player battler down after the turn and standing in the record was replaced; the member is the record's.
-			if (s.replacing != 4) {
+			// The harness records no multi battle turn after a replacement (open item O106): the member is not in the record.
+			const bool unrecorded = s.replacing != 4 && k + 1 == r.turns.size() && want.battlers[s.replacing].hp == 0;
+			unrecordedReplacements += unrecorded;
+			if (s.replacing != 4 && !unrecorded) {
 				++replacements;
 				reserves = 0;
 				if (auto in = replace(s, s.replacing, want.battlers[s.replacing]); !in) {
@@ -642,9 +648,9 @@ void gamesTurns() {
 	std::printf("battle_doubles_test: %zu of %zu recorded turns the same, %zu refused; %zu levels gained, "
 	            "%zu enemy choices, %zu "
 	            "retargets, %zu spread hits, %zu misses, %zu critical hits, %zu faints, %zu turns with a battler down, "
-	            "%zu replacements, %zu kParalysed, %zu fully kParalysed, %zu confused, %zu hurt in confusion, %zu drains, %zu flinch chances passed, %zu kBurned or kPoisoned, %zu losses to poison or a burn, %zu to a hold, %zu stat drops by chance, %zu Bide releases, %zu put to sleep, kParalysed or confused by a status move, %zu strikes of multi-hit moves, %zu turns asleep, %zu turns frozen\n",
+	            "%zu replacements (%zu not recorded), %zu kParalysed, %zu fully kParalysed, %zu confused, %zu hurt in confusion, %zu drains, %zu flinch chances passed, %zu kBurned or kPoisoned, %zu losses to poison or a burn, %zu to a hold, %zu stat drops by chance, %zu Bide releases, %zu put to sleep, kParalysed or confused by a status move, %zu strikes of multi-hit moves, %zu turns asleep, %zu turns frozen\n",
 	            same, played, refused, levels, choices, retargets, spread, misses, criticals, faints, threes,
-	            replacements, paralyses, fullyParalysed, confused, hurt, drains, flinches, statuses, residuals, squeezes, drops, bides, inflicted, strikes, slept, frozen);
+	            replacements, unrecordedReplacements, paralyses, fullyParalysed, confused, hurt, drains, flinches, statuses, residuals, squeezes, drops, bides, inflicted, strikes, slept, frozen);
 	PT_CHECK(played > 0 && same == played);
 }
 
