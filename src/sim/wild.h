@@ -154,6 +154,14 @@ struct State {
 [[nodiscard]] Result<bool> scent(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour,
                                  std::uint8_t hour);
 
+// Command 701's wild battle (battle.md, A scripted wild battle): `species` at `level`, built from the field generator
+// as an encounter's wild Pokémon is (its 16 draws for seed 0x12345678 confirmed), against the party's first member
+// able to fight, in `zone` on a tile of `behaviour`. The step counter is kept. Refused: a battle already on, nobody
+// able to fight, party slot 0 with Synchronize, Cute Charm or Compound Eyes (they change the draws), a species or
+// level the data does not have. On an error the state is unchanged.
+[[nodiscard]] Result<void> beginScripted(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour,
+                                         std::uint16_t species, std::uint8_t level);
+
 // A trainer battle a script asks for: trainer numbers, 0 for none (script::BattleRequest).
 struct TrainerStart {
 	std::uint16_t enemy1 = 0, partner = 0, enemy2 = 0;

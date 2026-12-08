@@ -233,6 +233,31 @@ namespace {
 enum class Draw : std::uint8_t { Step, Scent };
 
 // arrive and scent: the tile's checks, then the draw `how` names, then the battle.
+// The wild Pokémon built from the field generator and the battle begun against the party's `fighter`, in `zone` on a
+// tile of `behaviour` (battle.md, A wild battle's start).
+Result<void> startWild(State &next, const World &world, std::size_t fighter, std::uint16_t species, std::uint8_t level,
+                       std::uint16_t zone, std::uint8_t behaviour) {
+	auto enemy = battle::wildPokemon(next.field, species, level, world.battle);
+	if (!enemy) {
+		return std::unexpected(enemy.error());
+	}
+	auto player = fighterOf(next.party[fighter], world);
+	if (!player) {
+		return std::unexpected(player.error());
+	}
+	const std::uint32_t seed = next.battleSeed.value_or(next.field.state);
+	next.battleSeed.reset();
+	// Wild battles draw for critical hits (battle.md, A whole turn; O38).
+	next.battle = battle::begin(battle::Kind::Wild, *player, *enemy, seed, true);
+	markDex(next.dexSeen, enemy->species);  // the battle's copy goes back to the save at its end (saves.md, Pokédex)
+	next.battlePlace = zone < world.zonePlaces.size() ? world.zonePlaces[zone] : 0;
+	next.battleTerrain = terrainOf(world, behaviour, zone < world.zoneBackgrounds.size() ? world.zoneBackgrounds[zone] : 0xFF);
+	next.fighting = static_cast<std::uint8_t>(fighter);
+	next.participants = static_cast<std::uint8_t>(1u << fighter);
+	next.last.reset();
+	return {};
+}
+
 Result<bool> meet(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour, std::uint8_t hour,
                   Draw how) {
 	if (state.battle || state.doubles) {
@@ -269,25 +294,10 @@ Result<bool> meet(State &state, const World &world, std::uint16_t zone, std::uin
 		state = std::move(next);
 		return false;
 	}
-	auto enemy = battle::wildPokemon(next.field, (*met)->species, (*met)->level, world.battle);
-	if (!enemy) {
-		return std::unexpected(enemy.error());
+	if (auto r = startWild(next, world, *fighter, (*met)->species, (*met)->level, zone, behaviour); !r) {
+		return std::unexpected(r.error());
 	}
-	auto player = fighterOf(next.party[*fighter], world);
-	if (!player) {
-		return std::unexpected(player.error());
-	}
-	const std::uint32_t seed = next.battleSeed.value_or(next.field.state);
-	next.battleSeed.reset();
-	// Wild battles draw for critical hits (battle.md, A whole turn; O38).
-	next.battle = battle::begin(battle::Kind::Wild, *player, *enemy, seed, true);
-	markDex(next.dexSeen, enemy->species);  // the battle's copy goes back to the save at its end (saves.md, Pokédex)
-	next.battlePlace = zone < world.zonePlaces.size() ? world.zonePlaces[zone] : 0;
-	next.battleTerrain = terrainOf(world, behaviour, zone < world.zoneBackgrounds.size() ? world.zoneBackgrounds[zone] : 0xFF);
 	next.steps = 0;  // encounters.md, Encounter tiles
-	next.fighting = *fighter;
-	next.participants = static_cast<std::uint8_t>(1u << *fighter);
-	next.last.reset();
 	state = std::move(next);
 	return true;
 }
@@ -300,6 +310,32 @@ Result<bool> arrive(State &state, const World &world, std::uint16_t zone, std::u
 
 Result<bool> scent(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour, std::uint8_t hour) {
 	return meet(state, world, zone, behaviour, hour, Draw::Scent);
+}
+
+Result<void> beginScripted(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour,
+                           std::uint16_t species, std::uint8_t level) {
+	if (state.battle || state.doubles) {
+		return fail("wild: a battle is already on");
+	}
+	const auto fighter = lead(state);
+	if (!fighter) {
+		return fail("wild: a scripted wild battle with nobody able to fight");
+	}
+	// The build reads party slot 0 as the lead, fainted or not; these abilities change its draws (battle.md, A
+	// scripted wild battle), which wildPokemon does not play.
+	constexpr std::array<battle::Ability, 3> kLeadAbilities{battle::Ability::Synchronize, battle::Ability::CuteCharm,
+	                                                        battle::Ability::CompoundEyes};
+	const auto ability = static_cast<battle::Ability>(state.party[0].ability);
+	if (std::ranges::find(kLeadAbilities, ability) != kLeadAbilities.end()) {
+		return fail(std::format("wild: a scripted wild battle with a lead of ability {} is not played",
+		                        state.party[0].ability));
+	}
+	State next = state;
+	if (auto r = startWild(next, world, *fighter, species, level, zone, behaviour); !r) {
+		return std::unexpected(r.error());
+	}
+	state = std::move(next);
+	return {};
 }
 
 namespace {

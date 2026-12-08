@@ -893,6 +893,34 @@ void multis() {
 	PT_CHECK(one && s.money == 100 + 2 * *one);
 }
 
+// Command 701's wild battle (battle.md, A scripted wild battle): the wild Pokémon's draws from the field generator,
+// the battle against the first member able to fight, and the step counter kept.
+void scripted() {
+	wild::World w = world();
+	w.zonePlaces = {7, 9};
+	wild::State s = walker(1);
+	s.party.push_back(member(200, 60));
+	s.party[0].hp = 0;
+	s.field.state = 0x12345678u;
+	s.steps = 3;
+	s.battleSeed = 0x3A0C5E8Eu;
+	const wild::State before = s;
+	PT_CHECK(!wild::beginScripted(s, w, 1, 0, 0, 15) && s == before);  // no species 0
+	s.party[0].ability = 28;  // Synchronize at slot 0, fainted: its draws are not played
+	PT_CHECK(!wild::beginScripted(s, w, 1, 0, 2, 15));
+	s.party[0].ability = before.party[0].ability;
+	PT_CHECK(wild::beginScripted(s, w, 1, 0, 2, 15) && s.battle && s.fighting == 1 && s.steps == 3);
+	if (!s.battle)
+		return;
+	// The draws as the harness saw for seed 0x12345678: personality 0x768710E8, IVs 0x1211185A, 16 in all.
+	Lcg field{0x12345678u};
+	auto want = battle::wildPokemon(field, 2, 15, w.battle);
+	PT_CHECK(want && s.battle->battlers[1] == *want && s.field.state == field.state);
+	PT_CHECK(s.battle->battlers[1].personality == 0x768710E8u && s.battle->battlers[1].ivs == 0x1211185Au);
+	PT_CHECK(s.battle->kind == battle::Kind::Wild && s.battle->criticals && s.battlePlace == 9 && !s.battleSeed);
+	PT_CHECK(!wild::beginScripted(s, w, 1, 0, 2, 15));  // a battle already on
+}
+
 void gifts() {
 	wild::World w = world();
 	w.zonePlaces = {7, 9};
@@ -943,6 +971,7 @@ int main() {
 	moveSurvey();
 	doubles();
 	multis();
+	scripted();
 	gifts();
 	return test::finish("wild_test");
 }

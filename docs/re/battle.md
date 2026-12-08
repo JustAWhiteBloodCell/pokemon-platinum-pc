@@ -1695,6 +1695,31 @@ trainers. The explainer read it (`~/pt-explainer/out/multi-battle.txt`, `likely`
 battler 0, the rest its reserves; `chooseDouble` plays it and a win pays both prizes. `battle_doubles_test` replays
 the `multi-plain` records with trainers 613, 414 and 415's flags: **30 of 30 turns the same**.
 
+## A scripted wild battle
+
+Command 701 (`701 species level`, two 2-byte operands; 13 uses in the ROM with species 377-493 and levels 1-80, from
+`tools/re/survey_script_commands.py`) starts a battle with one wild Pokémon, such as the Drifloon at the Valley
+Windworks. `tools/harness/battle_scripted.py` rewrites the test-bed script after its 73 to `701 425 15` with the
+field generator pinned to 0x12345678, and logs the field generator's writes until the battle's generator is seeded:
+
+- The wild Pokémon takes 16 field draws, as an encounter's does after its slot draw: the nature draw (0x02241B23),
+  personality halves (0x02074057, 0x0207405D) until the personality's nature is the drawn one (6 tries here), the two
+  IV words (0x02073F4D, 0x02073F8F) and one more (0x02077F1F). Personality 0x768710E8 and IVs 0x1211185A, as
+  `battle::wildPokemon` builds from the same seed. `confirmed`.
+- The battle's generator is seeded from 0x0223C323 and then draws 4 times (0x022542D7), as an encounter's battle.
+  `confirmed`.
+
+The explainer's reading (`~/pt-explainer/out/command-701.txt`, `likely`, not run beyond the draws above): each
+operand may be a variable; the battle is type 0, so the player may run and catch, and critical hits draw; the place
+and terrain come from the map and the tile as for an encounter; the build reads party slot 0 as the lead even when it
+has fainted, and a Synchronize, Cute Charm or Compound Eyes lead changes the draws; the last draw (0x02077F1F) is the
+held item's. The result goes to the script's slot 0x17, which command 236 turns into 0x800C: 0 for a loss, 1 for
+anything else. A loss neither heals nor whites out; the script runs 235 itself.
+
+`sim::wild::beginScripted` begins one: the Pokémon from `battle::wildPokemon`, against the party's first member able
+to fight, with the place and terrain of the zone and tile, and the step counter kept. It refuses a slot-0 lead of
+those three abilities. The held item is not kept, as in an encounter.
+
 ## The AI's ability guess
 
 Flag 0's script loads the target's ability with AI command 41 (`~/pt-explainer/out/ability-guess.txt`, `likely`). A
