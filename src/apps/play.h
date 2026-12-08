@@ -90,8 +90,10 @@ struct PlayOptions {
 // in poketool/trainer/trdata.narc (docs/re/game-scripts.md), none past the archive or for a short record.
 [[nodiscard]] rom::Result<script::TrainerKind> trainerKinds(const fs::Tree &tree);
 
-// The door models 360 looks for: the 20 build_model.narc members in overlay 5's table at 0x021F8A94
-// (game-scripts.md, Commands 360-364).
+// The door models 360 looks for: the 20 build_model.narc members in a table of overlay 5 (game-scripts.md, Commands
+// 360-364).
+inline constexpr rom::CodeTable kDoorModelTable{5, 0x27D14};
+inline constexpr std::uint32_t kDoorModelCount = 20;
 [[nodiscard]] rom::Result<std::vector<std::uint32_t>> doorModels(const rom::Image &image);
 // Each sound's player and length, and each species' cry's, from the ROM's sound archive (docs/re/sound.md, Length).
 struct SoundLengths {

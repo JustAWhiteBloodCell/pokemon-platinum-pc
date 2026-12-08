@@ -19,7 +19,8 @@ constexpr std::size_t kCellsAfter = 1, kAnimationsAfter = 2;  // a set's cells a
 constexpr std::size_t kFigureSequence = 6;
 constexpr std::size_t kStreakArt = 10;  // tiles, then cells, then animations
 // The streaks' table: 13 entries of x, y and speed (fx32), priority and sequence.
-constexpr std::uint32_t kStreakOverlay = 6, kStreakTable = 0x0224936C, kStreakCount = 13, kStreakEntry = 20;
+constexpr rom::CodeTable kStreakTable{6, 0xB22C};
+constexpr std::uint32_t kStreakCount = 13, kStreakEntry = 20;
 constexpr std::size_t kStreakXAt = 0, kStreakYAt = 4, kStreakSpeedAt = 8, kStreakSequenceAt = 16;
 constexpr std::int32_t kFxOne = 4096;  // 1.0 in the game's fixed point
 // The streaks' sequences: behind the figure and the Pokémon, and in front.
@@ -204,18 +205,13 @@ rom::Result<CutInArt> readCutInArt(const rom::Image &image, const fs::Tree &tree
 	if (bandColors->colors.size() < kRowColors || animations->sequences.size() <= kFigureSequence) {
 		return failed("too few colours or sequences");
 	}
-	const auto overlay = std::ranges::find(image.overlays(), kStreakOverlay, &rom::Overlay::id);
-	if (overlay == image.overlays().end() || overlay->compressed) {
-		return std::unexpected(Error{"the cut-in's streaks: overlay " + std::to_string(kStreakOverlay) + " is missing or compressed"});
-	}
-	auto code = image.file(overlay->fileId);
-	if (!code || kStreakTable < overlay->ramAddress ||
-		!rom::fits(*code, kStreakTable - overlay->ramAddress, kStreakCount * kStreakEntry)) {
-		return std::unexpected(Error{"the cut-in's streaks: overlay " + std::to_string(kStreakOverlay) + " does not hold their table"});
+	auto code = rom::codeAt(image, kStreakTable, kStreakCount * kStreakEntry);
+	if (!code) {
+		return std::unexpected(Error{"the cut-in's streaks: " + code.error().message});
 	}
 	const auto word = [&](std::size_t at) { return rom::le32(*code, at); };
 	for (std::uint32_t i = 0; i < kStreakCount; ++i) {
-		const std::size_t at = kStreakTable - overlay->ramAddress + std::size_t{i} * kStreakEntry;
+		const std::size_t at = std::size_t{i} * kStreakEntry;
 		const auto whole = [&](std::size_t o) { return static_cast<std::int32_t>(word(at + o)) / kFxOne; };
 		const std::uint32_t sequence = word(at + kStreakSequenceAt);
 		if (sequence >= streakAnimations->sequences.size()) {

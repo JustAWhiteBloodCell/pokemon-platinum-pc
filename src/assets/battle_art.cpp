@@ -49,24 +49,24 @@ constexpr std::string_view kObjects = "battle/graphic/pl_batt_obj.narc";
 
 }  // namespace
 
-Result<PlatformTables> readPlatformTables(rom::Bytes overlay, std::uint32_t ramAddress) {
-	const auto u16At = [&](std::uint32_t address) -> std::optional<std::uint16_t> {
-		if (address < ramAddress || !rom::fits(overlay, address - ramAddress, 2)) {
+Result<PlatformTables> readPlatformTables(rom::Bytes overlay, std::uint32_t start) {
+	const auto u16At = [&](std::uint32_t offset) -> std::optional<std::uint16_t> {
+		if (offset < start || !rom::fits(overlay, offset - start, 2)) {
 			return std::nullopt;
 		}
-		return rom::le16(overlay, address - ramAddress);
+		return rom::le16(overlay, offset - start);
 	};
 	PlatformTables out;
 	for (std::size_t k = 0; k < kPlatformKinds; ++k) {
 		for (std::size_t side = 0; side < 2; ++side) {
-			auto v = u16At(kPlatformTilesAddress[side] + static_cast<std::uint32_t>(2 * k));
+			auto v = u16At(kPlatformTiles[side].offset + static_cast<std::uint32_t>(2 * k));
 			if (!v) {
 				return fail<PlatformTables>("the platform tables lie outside overlay 16");
 			}
 			out.tiles[side][k] = *v;
 		}
 		for (std::size_t t = 0; t < 3; ++t) {
-			auto v = u16At(kPlatformColorsAddress + static_cast<std::uint32_t>(2 * (3 * k + t)));
+			auto v = u16At(kPlatformColors.offset + static_cast<std::uint32_t>(2 * (3 * k + t)));
 			if (!v) {
 				return fail<PlatformTables>("the platform tables lie outside overlay 16");
 			}
@@ -91,7 +91,7 @@ Result<std::pair<std::vector<std::uint8_t>, std::uint32_t>> battleOverlay(const 
 		if (!bytes) {
 			return fail<std::pair<std::vector<std::uint8_t>, std::uint32_t>>("overlay 16: " + bytes.error().message);
 		}
-		return std::pair{std::vector<std::uint8_t>(bytes->begin(), bytes->end()), overlay.ramAddress};
+		return std::pair{std::vector<std::uint8_t>(bytes->begin(), bytes->end()), std::uint32_t{0}};
 	}
 	return fail<std::pair<std::vector<std::uint8_t>, std::uint32_t>>("no overlay 16");
 }
@@ -106,13 +106,13 @@ Result<PlatformTables> readPlatformTables(const rom::Image &image) {
 	return readPlatformTables(overlay->first, overlay->second);
 }
 
-Result<formats::g2d::Tiles> readHpStrip(rom::Bytes overlay, std::uint32_t ramAddress) {
+Result<formats::g2d::Tiles> readHpStrip(rom::Bytes overlay, std::uint32_t start) {
 	constexpr std::size_t bytes = kHpStripTiles * 32;
-	if (kHpStripAddress < ramAddress || !rom::fits(overlay, kHpStripAddress - ramAddress, bytes)) {
+	if (kHpStrip.offset < start || !rom::fits(overlay, kHpStrip.offset - start, bytes)) {
 		return fail<formats::g2d::Tiles>("the HP boxes' strip of tiles lies outside overlay 16");
 	}
 	formats::g2d::Tiles out;
-	const auto from = overlay.begin() + static_cast<std::ptrdiff_t>(kHpStripAddress - ramAddress);
+	const auto from = overlay.begin() + static_cast<std::ptrdiff_t>(kHpStrip.offset - start);
 	out.data.assign(from, from + static_cast<std::ptrdiff_t>(bytes));
 	return out;
 }

@@ -23,32 +23,26 @@ std::size_t count(const fs::Tree &tree, const char *path) {
 	return archive ? archive->size() : 0;
 }
 
-// Overlay 5's bytes and where they are loaded.
-Result<std::pair<rom::Bytes, std::uint32_t>> lookOverlay(const rom::Image &image) {
-	for (const rom::Overlay &overlay : image.overlays()) {
-		if (overlay.id != kLookOverlay) {
-			continue;
-		}
-		if (overlay.compressed) {
-			return std::unexpected(Error{"overlay 5 is compressed: reading it is not supported"});
-		}
-		auto bytes = image.file(overlay.fileId);
-		if (!bytes) {
-			return std::unexpected(bytes.error());
-		}
-		return std::pair{*bytes, overlay.ramAddress};
+// Overlay 5's bytes, whole.
+Result<rom::Bytes> lookOverlay(const rom::Image &image) {
+	const auto overlay = std::ranges::find(image.overlays(), kLookOverlay, &rom::Overlay::id);
+	if (overlay == image.overlays().end()) {
+		return std::unexpected(Error{"no overlay 5"});
 	}
-	return std::unexpected(Error{"no overlay 5"});
+	if (overlay->compressed) {
+		return std::unexpected(Error{"overlay 5 is compressed: reading it is not supported"});
+	}
+	return image.file(overlay->fileId);
 }
 
 }  // namespace
 
-Result<std::map<std::uint16_t, std::uint32_t>> readLooks(rom::Bytes overlay, std::uint32_t ramAddress, std::size_t members) {
-	if (kLookTableAddress < ramAddress || kLookTableAddress - ramAddress >= overlay.size()) {
+Result<std::map<std::uint16_t, std::uint32_t>> readLooks(rom::Bytes overlay, std::uint32_t start, std::size_t members) {
+	if (kLookTable.offset < start || kLookTable.offset - start >= overlay.size()) {
 		return std::unexpected(Error{"the look table lies outside the overlay"});
 	}
 	std::map<std::uint16_t, std::uint32_t> looks;
-	for (std::size_t at = kLookTableAddress - ramAddress, n = 0;; at += 8, ++n) {
+	for (std::size_t at = kLookTable.offset - start, n = 0;; at += 8, ++n) {
 		if (at + 8 > overlay.size() || n >= kMostLooks) {
 			return std::unexpected(Error{"the look table does not end"});
 		}
@@ -73,19 +67,19 @@ Result<std::map<std::uint16_t, std::uint32_t>> readLooks(const rom::Image &image
 	if (!overlay) {
 		return std::unexpected(overlay.error());
 	}
-	return readLooks(overlay->first, overlay->second, count(tree, kCharacters));
+	return readLooks(*overlay, 0, count(tree, kCharacters));
 }
 
-Result<std::map<std::uint16_t, Board>> readBoards(rom::Bytes overlay, std::uint32_t ramAddress, std::size_t members) {
-	const auto inside = [&](std::uint32_t address, std::size_t size) {
-		return address >= ramAddress && address - ramAddress <= overlay.size() && overlay.size() - (address - ramAddress) >= size;
+Result<std::map<std::uint16_t, Board>> readBoards(rom::Bytes overlay, std::uint32_t start, std::size_t members) {
+	const auto inside = [&](std::uint32_t offset, std::size_t size) {
+		return offset >= start && offset - start <= overlay.size() && overlay.size() - (offset - start) >= size;
 	};
-	if (!inside(kBoardTableAddress, 8 * kBoardCount)) {
+	if (!inside(kBoardTable.offset, 8 * kBoardCount)) {
 		return std::unexpected(Error{"the board table lies outside the overlay"});
 	}
 	std::map<std::uint16_t, Board> boards;
 	for (std::size_t i = 0; i < kBoardCount; ++i) {
-		const std::size_t at = kBoardTableAddress - ramAddress + 8 * i;
+		const std::size_t at = kBoardTable.offset - start + 8 * i;
 		const std::uint32_t look = word(overlay, at), member = word(overlay, at + 4);
 		if (look >= kEnd || member >= members || boards.contains(static_cast<std::uint16_t>(look))) {
 			return std::unexpected(Error{"board " + std::to_string(i) + ": look " + std::to_string(look) + ", member " +
@@ -94,11 +88,11 @@ Result<std::map<std::uint16_t, Board>> readBoards(rom::Bytes overlay, std::uint3
 		boards[static_cast<std::uint16_t>(look)].member = member;
 	}
 	for (std::size_t n = 0;; ++n) {
-		const std::uint32_t address = kBoardOffsetAddress + static_cast<std::uint32_t>(16 * n);
-		if (!inside(address, 16) || n >= kMostLooks) {
+		const std::uint32_t offset = kBoardOffsets.offset + static_cast<std::uint32_t>(16 * n);
+		if (!inside(offset, 16) || n >= kMostLooks) {
 			return std::unexpected(Error{"the board offsets do not end"});
 		}
-		const std::size_t at = address - ramAddress;
+		const std::size_t at = offset - start;
 		const std::uint32_t look = word(overlay, at);
 		if (look == kEnd) {
 			break;
@@ -119,7 +113,7 @@ Result<std::map<std::uint16_t, Board>> readBoards(const rom::Image &image, const
 	if (!overlay) {
 		return std::unexpected(overlay.error());
 	}
-	return readBoards(overlay->first, overlay->second, count(tree, kBoardArchive));
+	return readBoards(*overlay, 0, count(tree, kBoardArchive));
 }
 
 Result<std::map<std::string, std::uint32_t>> characterModels(const fs::Tree &tree) {

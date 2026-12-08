@@ -14,7 +14,8 @@ using rom::Result;
 
 constexpr char kArchive[] = "graphic/pl_bag_gra.narc";
 constexpr char kItemIcons[] = "itemtool/itemdata/item_icon.narc";
-constexpr std::uint32_t kItemIconTable = 0x020F0CC4, kItemIconEntry = 8;
+constexpr rom::CodeTable kItemIconTable{std::nullopt, 0xF0CC4};
+constexpr std::uint32_t kItemIconEntry = 8;
 
 template <class T>
 Result<T> member(const fs::Tree &tree, std::size_t n, Result<T> (*read)(rom::Bytes)) {
@@ -168,14 +169,12 @@ Result<PocketArt> readPocketArt(const fs::Tree &tree) {
 	if (!itemCells || itemCells->cells.empty()) {
 		return std::unexpected(Error{std::string(kItemIcons) + " member 1: " + (itemCells ? std::string("no cells") : itemCells.error().message)});
 	}
-	const rom::Image &image = tree.image();
-	const auto &arm9 = image.header().arm9;
 	const std::size_t itemCount = names->size();
-	if (std::size_t{arm9.romOffset} + arm9.size > image.bytes().size() || kItemIconTable < arm9.ramAddress ||
-		!rom::fits(image.bytes().subspan(arm9.romOffset, arm9.size), kItemIconTable - arm9.ramAddress, itemCount * kItemIconEntry)) {
-		return std::unexpected(Error{"the bag: the items' icon table lies outside the ARM9 code"});
+	const auto code = rom::codeAt(tree.image(), kItemIconTable, itemCount * kItemIconEntry);
+	if (!code) {
+		return std::unexpected(Error{"the bag's item icon table: " + code.error().message});
 	}
-	const auto table = image.bytes().subspan(arm9.romOffset + (kItemIconTable - arm9.ramAddress), itemCount * kItemIconEntry);
+	const rom::Bytes table = *code;
 	std::vector<std::array<std::uint16_t, 2>> itemIcons(itemCount);
 	for (std::size_t i = 0; i < itemCount; ++i) {
 		const auto word = [&](std::size_t at) {

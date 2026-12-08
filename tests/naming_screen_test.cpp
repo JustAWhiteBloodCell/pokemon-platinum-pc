@@ -134,13 +134,12 @@ void typed() {
 }
 
 void reader() {
-	test::Blob arm9(0x3000, 0);
-	const std::uint32_t ram = 0x020F0000;
-	test::put16(arm9, apps::kKeyRowAt[1][2] - ram + 4, 0x1234);
-	auto keys = apps::readNamingKeys(arm9, ram);
+	constexpr std::size_t kPastLastRow = apps::kKeyRowAt[1][2] + 2 * apps::kKeyColumns;
+	test::Blob arm9(kPastLastRow, 0);
+	test::put16(arm9, apps::kKeyRowAt[1][2] + 4, 0x1234);
+	auto keys = apps::readNamingKeys(arm9);
 	PT_CHECK(keys.has_value() && (*keys)[1][2][2] == 0x1234);
-	PT_CHECK(!apps::readNamingKeys(test::Blob(0x27F0, 0), ram).has_value());  // short
-	PT_CHECK(!apps::readNamingKeys(arm9, 0x020F2700).has_value());             // loaded after the first row
+	PT_CHECK(!apps::readNamingKeys(test::Blob(kPastLastRow - 1, 0)).has_value());  // short
 }
 
 void playersRom() {

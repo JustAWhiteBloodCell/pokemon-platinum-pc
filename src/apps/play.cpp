@@ -1291,23 +1291,13 @@ rom::Result<SoundLengths> soundLengths(const fs::Tree &tree) {
 }
 
 rom::Result<std::vector<std::uint32_t>> doorModels(const rom::Image &image) {
-	constexpr std::uint32_t kOverlay = 5, kTable = 0x021F8A94, kCount = 20;
-	const auto overlay = std::ranges::find(image.overlays(), kOverlay, &rom::Overlay::id);
-	if (overlay == image.overlays().end()) {
-		return std::unexpected(Error{"the door models: the ROM has no overlay 5"});
-	}
-	if (overlay->compressed) {
-		return std::unexpected(Error{"the door models: overlay 5 is compressed, which no reader here undoes"});
-	}
-	auto bytes = image.file(overlay->fileId);
-	if (!bytes || kTable < overlay->ramAddress || !rom::fits(*bytes, kTable - overlay->ramAddress, kCount * 4)) {
-		return std::unexpected(Error{"the door models: overlay 5 does not hold the table at 0x021F8A94"});
+	auto bytes = rom::codeAt(image, kDoorModelTable, kDoorModelCount * sizeof(std::uint32_t));
+	if (!bytes) {
+		return std::unexpected(Error{"the door models: " + bytes.error().message});
 	}
 	std::vector<std::uint32_t> out;
-	for (std::uint32_t i = 0; i < kCount; ++i) {
-		const std::size_t at = kTable - overlay->ramAddress + i * 4;
-		out.push_back(std::uint32_t{(*bytes)[at]} | std::uint32_t{(*bytes)[at + 1]} << 8 |
-					  std::uint32_t{(*bytes)[at + 2]} << 16 | std::uint32_t{(*bytes)[at + 3]} << 24);
+	for (std::uint32_t i = 0; i < kDoorModelCount; ++i) {
+		out.push_back(rom::le32(*bytes, i * sizeof(std::uint32_t)));
 	}
 	return out;
 }

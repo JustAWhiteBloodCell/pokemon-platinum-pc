@@ -85,7 +85,7 @@ struct PocketArt {
 	// The pockets' icons: member 21, a sheet 32 tiles wide, pocket k's icon (10 x 10) at x 32k, its chosen look 16 on.
 	formats::g2d::Tiles icons;
 	// The items' icons: itemtool/itemdata/item_icon.narc member 1's cells; by item, the members of its tiles and colours
-	// in the ARM9 table at 0x020F0CC4 (8 bytes an item: +2 tiles, +4 colours), and 709 and 710 for CLOSE BAG.
+	// in the ARM9 table kItemIconTable (8 bytes an item: +2 tiles, +4 colours), and 709 and 710 for CLOSE BAG.
 	formats::g2d::Cells itemCells;
 	std::vector<std::array<std::uint16_t, 2>> itemIcons;
 };

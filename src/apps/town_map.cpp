@@ -21,7 +21,8 @@ constexpr const char *kGrids = "fielddata/mapmatrix/map_matrix.narc";
 constexpr const char *kLand = "fielddata/land_data/land_data.narc";
 // The tables' records and their fields' offsets (town-map.md, The files).
 constexpr std::size_t kBlocksHeader = 4, kBlockRecord = 0x18, kBlockZAt = 2, kBlockKindAt = 4, kBlockMaskAt = 0x14;
-constexpr std::uint32_t kOverlay = 80, kIcons = 0x021D31D8, kIconRecord = 0x14, kExtras = 0x021D3080, kExtraCount = 13;
+constexpr rom::CodeTable kIcons{80, 0x2458}, kExtras{80, 0x2300};
+constexpr std::uint32_t kIconRecord = 0x14, kExtraCount = 13;
 constexpr std::size_t kIconFlagAt = 4, kIconShapeAt = 8, kIconLookAt = 9, kIconKindAt = 0xA, kIconXAt = 0xC, kIconYAt = 0x10;
 constexpr std::size_t kExtraRecord = 8, kExtraZAt = 2, kExtraZoneAt = 4;
 constexpr std::uint16_t kMostPlace = std::numeric_limits<std::uint8_t>::max();  // a block's x or z, an icon's x or y
@@ -113,37 +114,32 @@ rom::Result<TownMapData> readTownMapData(const fs::Tree &tree) {
 							  rom::le16(*blocks, at + kBlockMaskAt)});
 	}
 
-	const rom::Image &image = tree.image();
-	const auto overlay = std::ranges::find(image.overlays(), kOverlay, &rom::Overlay::id);
-	if (overlay == image.overlays().end() || overlay->compressed) {
-		return std::unexpected(Error{"the town map's icons: overlay " + std::to_string(kOverlay) + " is missing or compressed"});
+	auto icons = rom::codeAt(tree.image(), kIcons, kTownMapIcons * kIconRecord);
+	auto extras = rom::codeAt(tree.image(), kExtras, kExtraCount * kExtraRecord);
+	if (!icons || !extras) {
+		return std::unexpected(Error{"the town map's icons: " + (icons ? extras.error() : icons.error()).message});
 	}
-	auto code = image.file(overlay->fileId);
-	if (!code || kExtras < overlay->ramAddress ||
-		!rom::fits(*code, kIcons - overlay->ramAddress, kTownMapIcons * kIconRecord) ||
-		!rom::fits(*code, kExtras - overlay->ramAddress, kExtraCount * kExtraRecord)) {
-		return std::unexpected(Error{"the town map's icons: overlay " + std::to_string(kOverlay) + " does not hold its tables"});
-	}
+	const rom::Bytes code = *icons, extraCode = *extras;
 	for (std::size_t i = 0; i < kTownMapIcons; ++i) {
-		const std::size_t at = kIcons - overlay->ramAddress + i * kIconRecord;
-		out.icons[i] = {static_cast<std::uint16_t>(rom::le32(*code, at)),
-						static_cast<std::uint16_t>(rom::le32(*code, at + kIconFlagAt)), (*code)[at + kIconShapeAt],
-						(*code)[at + kIconLookAt], rom::le16(*code, at + kIconKindAt),
-						static_cast<std::int32_t>(rom::le32(*code, at + kIconXAt)),
-						static_cast<std::int32_t>(rom::le32(*code, at + kIconYAt))};
+		const std::size_t at = i * kIconRecord;
+		out.icons[i] = {static_cast<std::uint16_t>(rom::le32(code, at)),
+						static_cast<std::uint16_t>(rom::le32(code, at + kIconFlagAt)), code[at + kIconShapeAt],
+						code[at + kIconLookAt], rom::le16(code, at + kIconKindAt),
+						static_cast<std::int32_t>(rom::le32(code, at + kIconXAt)),
+						static_cast<std::int32_t>(rom::le32(code, at + kIconYAt))};
 		if (out.icons[i].look >= kLooks || out.icons[i].kind > kPickBlocks.size() || out.icons[i].x > kMostPlace ||
 			out.icons[i].y > kMostPlace) {
 			return std::unexpected(Error{"the town map's icon " + std::to_string(i) + " is out of range"});
 		}
 	}
 	for (std::size_t i = 0; i < kExtraCount; ++i) {
-		const std::size_t at = kExtras - overlay->ramAddress + i * kExtraRecord;
-		const std::uint16_t x = rom::le16(*code, at), z = rom::le16(*code, at + kExtraZAt);
+		const std::size_t at = i * kExtraRecord;
+		const std::uint16_t x = rom::le16(extraCode, at), z = rom::le16(extraCode, at + kExtraZAt);
 		if (x > kMostPlace || z > kMostPlace) {
 			return std::unexpected(Error{"the town map's extra zone " + std::to_string(i) + " lies past the map"});
 		}
 		out.extras.push_back({static_cast<std::uint8_t>(x), static_cast<std::uint8_t>(z),
-							  static_cast<std::uint16_t>(rom::le32(*code, at + kExtraZoneAt))});
+							  static_cast<std::uint16_t>(rom::le32(extraCode, at + kExtraZoneAt))});
 	}
 
 	auto land = countOf(tree, kLand);

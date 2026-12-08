@@ -104,7 +104,7 @@ void smallSets() {
 
 // The look table, as overlay bytes made here: pairs {look, member}, ending with look 0xFFFF.
 void looks() {
-	constexpr std::uint32_t base = assets::kLookTableAddress - 8;  // the table starts 8 bytes into the bytes
+	constexpr std::uint32_t base = assets::kLookTable.offset - 8;  // the table starts 8 bytes into the bytes
 	const auto table = [](std::vector<std::uint32_t> words) {
 		std::vector<std::uint8_t> bytes(8, 0);
 		for (const std::uint32_t w : words) {
@@ -122,13 +122,13 @@ void looks() {
 	PT_CHECK(!assets::readLooks(table({0, 100, 0xFFFF, 0}), base, 100));    // a member past the archive
 	PT_CHECK(!assets::readLooks(table({0x10000, 1, 0xFFFF, 0}), base, 100));  // a look past 16 bits
 	PT_CHECK(!assets::readLooks(table({0xFFFF, 0}), base, 100));            // empty
-	PT_CHECK(!assets::readLooks(good, assets::kLookTableAddress + 4, 100));  // the table before the bytes
+	PT_CHECK(!assets::readLooks(good, assets::kLookTable.offset + 4, 100));  // the table before the bytes
 	PT_CHECK(!assets::readLooks({}, base, 100));
 }
 
-// Synthetic overlay bytes from kBoardOffsetAddress: the offsets there, the board pairs at kBoardTableAddress.
+// Synthetic overlay bytes from kBoardOffsets: the offsets there, the board pairs at kBoardTable.
 std::vector<std::uint8_t> boardBytes(const std::vector<std::uint32_t> &pairs, const std::vector<std::uint32_t> &offsets) {
-	std::vector<std::uint8_t> bytes(assets::kBoardTableAddress - assets::kBoardOffsetAddress + 8 * pairs.size() / 2, 0);
+	std::vector<std::uint8_t> bytes(assets::kBoardTable.offset - assets::kBoardOffsets.offset + 8 * pairs.size() / 2, 0);
 	const auto put = [&](std::size_t at, const std::vector<std::uint32_t> &words) {
 		for (const std::uint32_t w : words) {
 			for (int i = 0; i < 4; ++i) {
@@ -137,12 +137,12 @@ std::vector<std::uint8_t> boardBytes(const std::vector<std::uint32_t> &pairs, co
 		}
 	};
 	put(0, offsets);
-	put(assets::kBoardTableAddress - assets::kBoardOffsetAddress, pairs);
+	put(assets::kBoardTable.offset - assets::kBoardOffsets.offset, pairs);
 	return bytes;
 }
 
 void boards() {
-	constexpr std::uint32_t base = assets::kBoardOffsetAddress;
+	constexpr std::uint32_t base = assets::kBoardOffsets.offset;
 	std::vector<std::uint32_t> pairs;
 	for (std::uint32_t i = 0; i < assets::kBoardCount; ++i) {
 		pairs.insert(pairs.end(), {91 + i, 69 + i});

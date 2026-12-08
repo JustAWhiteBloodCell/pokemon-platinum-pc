@@ -97,16 +97,16 @@ void centred(render::Picture &out, const NamingArt &art, std::span<const std::ui
 
 }  // namespace
 
-rom::Result<NamingKeys> readNamingKeys(rom::Bytes arm9, std::uint32_t ramAddress) {
+rom::Result<NamingKeys> readNamingKeys(rom::Bytes arm9) {
 	NamingKeys keys{};
 	for (std::size_t p = 0; p < kNamingPages; ++p) {
 		for (std::size_t r = 0; r < kKeyRows; ++r) {
 			const std::uint32_t at = kKeyRowAt[p][r];
-			if (at < ramAddress || !rom::fits(arm9, at - ramAddress, kKeyColumns * sizeof(std::uint16_t))) {
+			if (!rom::fits(arm9, at, kKeyColumns * sizeof(std::uint16_t))) {
 				return std::unexpected(Error{"the naming screen's keys lie outside the ARM9 code"});
 			}
 			for (std::size_t c = 0; c < kKeyColumns; ++c) {
-				keys[p][r][c] = rom::le16(arm9, at - ramAddress + sizeof(std::uint16_t) * c);
+				keys[p][r][c] = rom::le16(arm9, at + sizeof(std::uint16_t) * c);
 			}
 		}
 	}
@@ -205,11 +205,11 @@ rom::Result<NamingArt> readNamingArt(const fs::Tree &tree) {
 									 (prompts ? std::string("too few entries") : prompts.error().message)});
 	}
 	const rom::Image &image = tree.image();
-	const auto &arm9 = image.header().arm9;
-	if (std::size_t{arm9.romOffset} + arm9.size > image.bytes().size()) {
-		return std::unexpected(Error{"the ARM9 code lies outside the image"});
+	auto arm9 = rom::codeAt(image, {std::nullopt, 0}, image.header().arm9.size);
+	if (!arm9) {
+		return std::unexpected(arm9.error());
 	}
-	auto keys = readNamingKeys(image.bytes().subspan(arm9.romOffset, arm9.size), arm9.ramAddress);
+	auto keys = readNamingKeys(*arm9);
 	if (!keys) {
 		return std::unexpected(keys.error());
 	}

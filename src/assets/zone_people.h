@@ -21,10 +21,11 @@ using rom::Result;
 
 // The look table: pairs {u32 look, u32 texture set's member}, ending with look 0xFFFF, in overlay 5 (docs/re/looks.md).
 inline constexpr std::uint32_t kLookOverlay = 5;
-inline constexpr std::uint32_t kLookTableAddress = 0x021FC9B4;
+inline constexpr rom::CodeTable kLookTable{kLookOverlay, 0x2BC34};
 
-// Look to member, read from the overlay's bytes loaded at `ramAddress`. Every member must be below `members`.
-Result<std::map<std::uint16_t, std::uint32_t>> readLooks(rom::Bytes overlay, std::uint32_t ramAddress, std::size_t members);
+// Look to member, read from bytes of the overlay that start at offset `start` in it. Every member must be below
+// `members`.
+Result<std::map<std::uint16_t, std::uint32_t>> readLooks(rom::Bytes overlay, std::uint32_t start, std::size_t members);
 Result<std::map<std::uint16_t, std::uint32_t>> readLooks(const rom::Image &image, const fs::Tree &tree);
 
 // The models of mmodel.narc by their names.
@@ -42,17 +43,17 @@ inline constexpr std::uint32_t kBillboardModel = 421;
 // data/mmodel/fldeff.narc, by a table in overlay 5 of nine pairs {u32 look, u32 member}, and is drawn moved from its
 // tile by a vector of a second table, of {u32 look, then x, y, z in 20.12}, ending with look 0xFFFF
 // (docs/re/looks.md).
-inline constexpr std::uint32_t kBoardTableAddress = 0x02200230;
+inline constexpr rom::CodeTable kBoardTable{kLookOverlay, 0x2F4B0};
 inline constexpr std::size_t kBoardCount = 9;
-inline constexpr std::uint32_t kBoardOffsetAddress = 0x021FB51C;
+inline constexpr rom::CodeTable kBoardOffsets{kLookOverlay, 0x2A79C};
 inline constexpr const char *kBoardArchive = "data/mmodel/fldeff.narc";
 struct Board {
 	std::uint32_t member = 0;		   // of fldeff.narc: the model, with its own textures
 	std::array<float, 3> offset{};	   // in the field's units, 16 a tile; +z is south
 	bool operator==(const Board &) const = default;
 };
-// Look to board, from the overlay's bytes loaded at `ramAddress`. Every member must be below `members`.
-Result<std::map<std::uint16_t, Board>> readBoards(rom::Bytes overlay, std::uint32_t ramAddress, std::size_t members);
+// Look to board, from bytes of the overlay that start at offset `start` in it. Every member must be below `members`.
+Result<std::map<std::uint16_t, Board>> readBoards(rom::Bytes overlay, std::uint32_t start, std::size_t members);
 Result<std::map<std::uint16_t, Board>> readBoards(const rom::Image &image, const fs::Tree &tree);
 
 // Looks 101 to 116 stand for the look in saved variables 0x4020 to 0x402F, read when the person is placed

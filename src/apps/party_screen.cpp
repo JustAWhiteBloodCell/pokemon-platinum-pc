@@ -28,7 +28,8 @@ Result<T> member(const fs::Tree &tree, std::size_t n, Result<T> (*read)(rom::Byt
 
 constexpr char kIcons[] = "poketool/icongra/pl_poke_icon.narc";
 // The icons' colour rows, one byte an icon index from 0, in the ARM9 code (field-menus.md, Party screen).
-constexpr std::uint32_t kIconRowsAddress = 0x020F0780, kIconRowsCount = 0x21C;
+constexpr rom::CodeTable kIconRowsTable{std::nullopt, 0xF0780};
+constexpr std::uint32_t kIconRowsCount = 0x21C;
 // Species whose icon depends on a form: Unown, Deoxys, Burmy, Wormadam, Shellos, Gastrodon, Rotom, Giratina, Shaymin.
 constexpr std::array<std::uint16_t, 9> kFormSpecies{201, 386, 412, 413, 422, 423, 479, 487, 492};
 
@@ -172,18 +173,15 @@ Result<PartyArt> readPartyArt(const fs::Tree &tree) {
 	if (iconCells->cells.size() < 2 || iconColors->colors.size() < 16 * 3 || spriteColors->colors.size() < 16) {
 		return std::unexpected(Error{"the party screen's sprites: too few icon cells or colours"});
 	}
-	const rom::Image &image = tree.image();
-	const auto &arm9 = image.header().arm9;
-	if (std::size_t{arm9.romOffset} + arm9.size > image.bytes().size() || kIconRowsAddress < arm9.ramAddress ||
-		!rom::fits(image.bytes().subspan(arm9.romOffset, arm9.size), kIconRowsAddress - arm9.ramAddress, kIconRowsCount)) {
-		return std::unexpected(Error{"the party screen: the icons' colour rows lie outside the ARM9 code"});
+	const auto rows = rom::codeAt(tree.image(), kIconRowsTable, kIconRowsCount);
+	if (!rows) {
+		return std::unexpected(Error{"the party screen's icon colour rows: " + rows.error().message});
 	}
-	const auto rows = image.bytes().subspan(arm9.romOffset + (kIconRowsAddress - arm9.ramAddress), kIconRowsCount);
 	return PartyArt{std::move(*tiles), std::move(*colors), std::move(*back), std::move(*pieces), std::move(*font),
 					std::move(*digits), characters((*bank)[kCancelEntry]), characters((*bank)[kMaleEntry]),
 					characters((*bank)[kFemaleEntry]), characters((*bank)[kPromptEntry]), std::move(*box),
 					std::move(*ball), std::move(*cursor), std::move(*cancelBox), std::move(*spriteColors),
-					std::move(*iconCells), std::move(*iconColors), std::vector<std::uint8_t>(rows.begin(), rows.end())};
+					std::move(*iconCells), std::move(*iconColors), std::vector<std::uint8_t>(rows->begin(), rows->end())};
 }
 
 Result<PartyIcon> readPartyIcon(const fs::Tree &tree, const PartyArt &art, std::uint16_t species) {

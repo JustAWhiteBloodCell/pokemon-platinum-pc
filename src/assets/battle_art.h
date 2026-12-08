@@ -28,15 +28,15 @@ inline constexpr std::uint16_t kBattleBackgrounds = 0xAC - 3;  // the tiles memb
 // the side's table, its cells member 0x80 (side 0) or 0x83 (side 1), cell 0, colours three a kind (day, evening,
 // night).
 inline constexpr std::uint32_t kBattleOverlay = 16;
-inline constexpr std::uint32_t kPlatformTilesAddress[2] = {0x0227009C, 0x0227006C};
-inline constexpr std::uint32_t kPlatformColorsAddress = 0x02270134;
+inline constexpr std::array<rom::CodeTable, 2> kPlatformTiles{{{kBattleOverlay, 0x34F5C}, {kBattleOverlay, 0x34F2C}}};
+inline constexpr rom::CodeTable kPlatformColors{kBattleOverlay, 0x34FF4};
 inline constexpr std::size_t kPlatformKinds = 24;
 struct PlatformTables {
 	std::array<std::array<std::uint16_t, kPlatformKinds>, 2> tiles{};
 	std::array<std::array<std::uint16_t, 3>, kPlatformKinds> colors{};
 };
-// From overlay 16's bytes loaded at `ramAddress`.
-[[nodiscard]] rom::Result<PlatformTables> readPlatformTables(rom::Bytes overlay, std::uint32_t ramAddress);
+// From bytes of overlay 16 that start at offset `start` in it.
+[[nodiscard]] rom::Result<PlatformTables> readPlatformTables(rom::Bytes overlay, std::uint32_t start);
 [[nodiscard]] rom::Result<PlatformTables> readPlatformTables(const rom::Image &image);
 // The platform's cell drawn on a 256 x 256 picture, the cell's origin at its middle.
 inline constexpr std::uint32_t kPlatformHalf = 128;
@@ -70,7 +70,7 @@ inline constexpr std::size_t kSpritesNotDrawn = 13;  // species refused, of 493
 // side, from battle/graphic/pl_batt_obj.narc member 191 (side 0) or 188 (side 1), in colours member 71; the small
 // digits of graphic/pl_font.narc member 4 (tiles 0-9, then '/'); and the strip of tiles in overlay 16 that the bars
 // and the gender signs are copied from.
-inline constexpr std::uint32_t kHpStripAddress = 0x0226F6AC;
+inline constexpr rom::CodeTable kHpStrip{kBattleOverlay, 0x3456C};
 inline constexpr std::size_t kHpStripTiles = 0x4E;
 inline constexpr std::size_t kHpBoxTiles = 128;
 struct HpBoxArt {
@@ -81,8 +81,8 @@ struct HpBoxArt {
 	formats::g2d::Tiles digits;
 	formats::g2d::Tiles strip;
 };
-// The strip from overlay 16's bytes loaded at `ramAddress`.
-[[nodiscard]] rom::Result<formats::g2d::Tiles> readHpStrip(rom::Bytes overlay, std::uint32_t ramAddress);
+// The strip from bytes of overlay 16 that start at offset `start` in it.
+[[nodiscard]] rom::Result<formats::g2d::Tiles> readHpStrip(rom::Bytes overlay, std::uint32_t start);
 [[nodiscard]] rom::Result<HpBoxArt> readHpBoxArt(const rom::Image &image, const fs::Tree &tree);
 
 }  // namespace pt::assets

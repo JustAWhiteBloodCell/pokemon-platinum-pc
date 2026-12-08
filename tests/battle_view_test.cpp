@@ -148,14 +148,14 @@ void doubleLayout() {
 // The platform tables are read from overlay 16 where it is loaded, and refused when they lie outside it.
 void platformTables() {
 	std::vector<std::uint8_t> overlay(0x200, 0);
-	const std::uint32_t base = assets::kPlatformTilesAddress[1] - 0x10;
+	const std::uint32_t base = assets::kPlatformTiles[1].offset - 0x10;
 	const auto put16 = [&](std::uint32_t address, std::uint16_t v) {
 		overlay[address - base] = static_cast<std::uint8_t>(v);
 		overlay[address - base + 1] = static_cast<std::uint8_t>(v >> 8);
 	};
-	put16(assets::kPlatformTilesAddress[0] + 4, 127);
-	put16(assets::kPlatformTilesAddress[1] + 4, 130);
-	put16(assets::kPlatformColorsAddress + 2 * 7, 2);
+	put16(assets::kPlatformTiles[0].offset + 4, 127);
+	put16(assets::kPlatformTiles[1].offset + 4, 130);
+	put16(assets::kPlatformColors.offset + 2 * 7, 2);
 	auto tables = assets::readPlatformTables(overlay, base);
 	PT_CHECK(tables && tables->tiles[0][2] == 127 && tables->tiles[1][2] == 130 && tables->colors[2][1] == 2);
 	PT_CHECK(!assets::readPlatformTables(std::span(overlay).first(0x100), base));
@@ -224,7 +224,7 @@ void playersRom() {
 	if (boxArt) {
 		PT_CHECK(boxArt->strip.pixel(0x0A, 0, 2) == 0xE && boxArt->strip.pixel(0x0A, 0, 3) == 6 && boxArt->strip.pixel(0x0A, 7, 6) == 5);
 	}
-	PT_CHECK(!assets::readHpStrip(std::vector<std::uint8_t>(64), assets::kHpStripAddress));
+	PT_CHECK(!assets::readHpStrip(std::vector<std::uint8_t>(64), assets::kHpStrip.offset));
 	// Heights are the blank rows below each frame (battle-view.md): Starly's front 20, Turtwig's back 8.
 	auto starly = assets::pokemonSprite(tree, {.species = 396});
 	auto turtwig = assets::pokemonSprite(tree, {.species = 387, .back = true});
