@@ -2229,10 +2229,8 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 				// A stat move that cannot change anything (battle.md, The enemy's choice: stat-stage moves).
 				if (const auto change = statChange(*m)) {
 					if (change->also != Hp && self.stages[change->also] == 12 && self.stages[change->stage] != 12) {
-						return fail("battle: trainer AI flag 0 with Calm Mind at the second stage's limit only is not "
-						            "measured");
-					}
-					if (change->self ? self.stages[change->stage] == 12 : target.stages[change->stage] == 0) {
+						score[s] -= 8;  // battle.md, Calm Mind
+					} else if (change->self ? self.stages[change->stage] == 12 : target.stages[change->stage] == 0) {
 						score[s] -= 10;
 					} else if (!change->self) {
 						auto blocked = keptByAbility(target, change->stage);

@@ -163,10 +163,12 @@ explainer reads the numbers between them as other scripts (`likely`), and the en
 **Calm Mind** (effect 211) raises each of its two stages on its own: with one at 12, the other still rises, and the pass
 after draws 4. With both at 12 the move fails: the pass after draws 2, as after a miss. In a double battle the failed
 move has no pass after it, only the one at the end. In the trainer's scoring, flag 0 takes 10 off with the special
-attack at 12. Flag 0 with only the special defence at 12, and flag 3, are refused. `confirmed`: `battle_turns.py`'s calm cases,
+attack at 12, and 8 with only the special defence at 12 (the explainer's reading; Simple, which it reads apart, and
+flag 3 are refused). `confirmed`: `battle_turns.py`'s calm cases,
 the player's Calm Mind for eight turns from stage 6, with special defence at 12 and with both at 12, and the trainer's
 Pokémon (flags 0x23) with Tackle beside Calm Mind, from stage 6 and with special attack at 12 (where it never chose
-Calm Mind): 19 cases, 144 of 144 turns the same; with 4 draws after a failed Calm Mind, every case differs from the
+Calm Mind), and beside Growl with its special defence at 12 and the player's attack at stage 0 (Growl 90, Calm
+Mind 92: 8 cases, 48 of 48 turns; with 10 off, 7 of the first 24 differ): 27 cases, 192 of 192 turns the same; with 4 draws after a failed Calm Mind, every case differs from the
 first turn with both at 12. `battle_doubles.py`'s calm cases, battler 2's Calm Mind past the limit and both foes with
 Tackle beside it: 6 cases, 60 of 60 turns the same, and with the pass after a failed one, every case differs from
 turn 7.

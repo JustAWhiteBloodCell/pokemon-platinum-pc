@@ -186,6 +186,10 @@ CASES.update({
 	   for k in range(6)},
 	**{f"calm-trainer-max{k}": Case(TRAINER, (0x5E800000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6,
 	                                {**LONG, **ENEMY_CALM, (1, 0x1C): bytes([12])}) for k in range(4)},
+	# Beside Growl at the player's attack stage 0, where flag 0 takes 10 off Growl: -8 for Calm Mind keeps it ahead.
+	**{f"calm-trainer-spd{k}": Case(TRAINER, (0x5E900000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6,
+	                                {**LONG, (1, 0x0C): u16(45) + u16(CALM_MIND), (1, 0x2C): bytes([40, 20]),
+	                                 (1, 0x1D): bytes([12]), (0, 0x19): bytes([0])}) for k in range(8)},
 })
 # Quick Attack (98, effect 103, priority +1; battle.md, Turn order): the slower player's in slot 0, the slower Starly's
 # or the trainer's Pokémon's beside Tackle, and both at one speed, where the priorities differ on a tie.
