@@ -63,7 +63,8 @@ Result<void> playable(const Battler &b) {
 		return fail(std::format("battle: status {:#x} of species {} with ability {} is not played", b.status, b.species,
 		                        b.ability));
 	}
-	if ((b.condition & ~(kConfusionTurns | kCurled | kTrapTurns | kBideLock | kBideTurns | kHeld | kIdentified)) != 0) {
+	if ((b.condition & ~(kConfusionTurns | kCurled | kTrapTurns | kBideLock | kBideTurns | kHeld | kIdentified | kFocused)) !=
+	    0) {
 		return fail(std::format("battle: condition {:#x} of species {} is not played", b.condition, b.species));
 	}
 	if ((b.moveEffects & ~(kImprisoning | kImprisonSeen | kMagnetRisen)) != 0) {

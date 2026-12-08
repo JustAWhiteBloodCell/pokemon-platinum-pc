@@ -329,15 +329,17 @@ drain-player cases differ on their first turn. Blaze (66, Fire), Torrent (67, Wa
 played the same way, `guess` (no case uses them).
 
 **The trainer's AI.** Effect 3 scores as a damaging move under the flags measured (the trainer cases below, flags
-0x23, match). The explainer reads flag 2 as taking 3 off a resisted drain move on a draw of 50 or more (`likely`); the
-engine refuses that until measured.
+0x23, match). Flag 2 takes 3 off a drain move the target resists, on a draw whose low byte is 50 or more: the
+explainer's reading, and the multi battle's partner (flags 0x7) plays it with Absorb at Stunky in the multi-real and
+multi-jubilife cases (section Focus Energy, Poison Gas and Fake Out), `confirmed`. Flag 0 loads the target's ability for
+Absorb as for plain damage.
 
 **Cases.** `battle_turns.py`'s drain cases: the player's Absorb at 60 of 200 HP against a Starly of special defence
 5; the same against a Starly of 1 HP, knocked out; the Starly's Absorb beside Tackle; and the trainer's. 24 cases, 150
 turns, 71 drains, all the same. `battle_doubles.py`'s drain cases: Absorb for both player battlers at 60 HP, and for
 both foes beside Tackle: 12 cases, 96 of 96 turns the same.
 
-**Not measured, refused by the engine:** Liquid Ooze on the target, and AI flag 2 with a resisted drain move. Held
+**Not measured, refused by the engine:** Liquid Ooze on the target. Held
 items (Big Root) are refused everywhere; Heal Block and substitutes are not played.
 
 ## Sleep and Thunder Wave
@@ -704,6 +706,47 @@ of Stat-stage moves (Clear Body, White Smoke, special attack at -6) follow. Only
 
 **Not measured, refused by the engine:** Oblivious on the target (the explainer: it fails with a message, unless the
 user has Mold Breaker).
+
+## Focus Energy, Poison Gas and Fake Out
+
+Jubilife's multi battle gives the foes these three: Stunky has Focus Energy and Poison Gas, Glameow has Fake Out.
+`battle_doubles.py`'s multi-jubilife cases play that battle as the game sets it (4 cases, 12 turns each), and its
+multi-real cases the same battlers with their HP raised (6 cases, 8 turns). The explainer's reading is
+`~/pt-explainer/out/effects-47-66-158.txt` (`likely`); the replay confirms what follows.
+
+**Focus Energy (effect 47).** No draw at all, not even for accuracy. It sets the user's focus bit (condition bit
+0x100000) with two passes, and fails when the bit is already set. A focused battler's moves land a critical hit at
+odds of 1 in 4 (the stage-2 row of the odds table, 16, 8, 4, 3, 2) where an unfocused one's are 1 in 16; the
+critical-hit draw is made either way.
+
+**Poison Gas (effect 66).** One accuracy draw at its one target, then, if it lands, status 0x08 (poisoned) with a pass,
+and the end pass. A target with a status already is not changed. The explainer reads it as failing at Immunity, a
+Poison or Steel type and Safeguard; the cases do not meet those, and the engine refuses them.
+
+**Fake Out (effect 158).** Priority +1, power 40, damage as plain damage: the critical-hit draw, the random factor,
+accuracy, then a flinch draw at 100%, made even when the target has already moved. It works only on its user's
+first turn in play; the game compares a turn number stored when the battler came in with the battle's turn count
+(battler +0x94 and the context's +0x150, `guess` for which number each is). The engine keeps the turn each battler
+came in on (`BattleState::arrived`, saved) and refuses a Fake Out after that turn, since its failure's draws are not
+measured.
+
+**The AI.** Under flags 0, 1 and 7 (the multi battle's foes and partner), `confirmed` by the replay:
+
+- Flag 0 gives -10 to Focus Energy when its user is focused, to Fake Out after its user's first turn, and to Poison
+  Gas at a target with a status or of the Poison or Steel type.
+- Flag 0's ability loads: Focus Energy and Fake Out as for plain damage; Poison Gas loads twice more, once for
+  Immunity, Magic Guard, Poison Heal and Leaf Guard and once for Hydration, unless the target is Poison or Steel
+  (The AI's ability guess).
+- Flags 1 and 7 score Fake Out as any damaging move.
+
+The engine refuses these three effects under any other flag (flag 3 draws for them, the explainer reads), and Poison
+Gas at a target with any ability flag 0 tests.
+
+**Replay.** The cases' 84 turns: 68 the same and 6 refused. The refusals are faints the engine does not play (a
+multi-hit move's faint in a double battle, battler 2 fainting from poison). After them, 8 turns show only another
+generator value, as the turns after a refused turn are not carried. Two differ outright: in multi-real3 the
+replacement the record sends in has fainted (the case's set-up, not the battle), and in multi-jubilife0's last turn
+the partner took Absorb at Stunky where the engine takes Tackle; why is not known.
 
 ## Swift
 
@@ -1746,6 +1789,10 @@ For one move against one target, flag 0 loads:
 | a damaging move with damage, the AI's own ability not Mold Breaker | 1 | Volt Absorb, Motor Drive, Water Absorb, Flash Fire, Wonder Guard, Levitate |
 | every move | 1 | Soundproof |
 | Attack down (effect 18), the target's Attack stage not at its lowest | 2 | Hyper Cutter; Clear Body, White Smoke |
+| Poison Gas (effect 66), the target neither Poison nor Steel | 2 | Immunity, Magic Guard, Poison Heal, Leaf Guard; Hydration |
+
+Absorb (effect 3), Focus Energy (47) and Fake Out (158) load as plain damage or a status move does: the first two rows
+only (Focus Energy, Poison Gas and Fake Out; the explainer's reading, and the multi cases replay with it).
 
 All of them come before the chance draws. `confirmed` by count: in the multi battle, the partner (flags 0x7) draws 2
 per target for Tackle and 3 for Growl against Stunky and Glameow, which have two abilities each, and the 30 turns
@@ -1758,8 +1805,8 @@ whose tests either of the two abilities meets, since it reads the true ability a
   to the turn.
 - The field that says the enemy will switch.
 - How the battle generator is seeded at the start of a battle.
-- The AI's ability guess for effects other than plain damage and Attack down, and what fills the AI's memory of a
-  shown ability.
+- The AI's ability guess for effects other than plain damage, Absorb, Attack down, Focus Energy, Poison Gas and Fake
+  Out, and what fills the AI's memory of a shown ability.
 - Doubles: the AI's choice when Ralts was at level 1 (a scratch case): it took Leer over Tackle where the table's
   scores tie and the tie-break drew for Tackle; what scored it is not known.
 - The switch-out test's steps 2, 3, 4 and 6 (not run), and a trainer's switch out at equal speeds.

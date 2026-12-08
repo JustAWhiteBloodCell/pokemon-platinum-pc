@@ -20,7 +20,7 @@ constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'S'};
 
 namespace {
 
-constexpr std::uint32_t kVersion = 23;
+constexpr std::uint32_t kVersion = 24;
 
 }  // namespace
 
@@ -62,7 +62,7 @@ std::uint32_t checksum(std::span<const std::uint8_t> bytes) {
 namespace {
 
 constexpr std::size_t kSize = 4 + 4 + 1 + 1 + 4 * kBattlerBytes + 4 + 4 + 1 + 4 + 4 + 1 + 4 + 1 + 1 + 1 + 4 + 1 + 1 +
-                              5 * (kBattlerBytes + 1) + 1 + 2 + 1 + 1 + 1 + 4 + 4 * 2 + 4 + 2 + 4 * 2 + 4 * 6 + 2 + 4 * 4 + 4;
+                              5 * (kBattlerBytes + 1) + 1 + 2 + 1 + 1 + 1 + 4 + 4 * 2 + 4 + 2 + 4 * 2 + 4 * 6 + 2 + 4 * 4 + 4 * 4 + 4;
 
 }  // namespace
 
@@ -203,6 +203,9 @@ std::vector<std::uint8_t> save(const BattleState &s) {
 	for (bool side : s.foreseeing) {
 		put(out, side ? 1 : 0, 1);
 	}
+	for (std::uint32_t turn : s.arrived) {
+		put(out, turn, 4);
+	}
 	for (std::uint32_t speed : s.compared) {
 		put(out, speed, 4);
 	}
@@ -280,6 +283,9 @@ Result<void> loadDouble(std::span<const std::uint8_t> bytes, std::size_t &at, Ba
 			return fail("the battle state has a damaged Future Sight mark");
 		}
 		side = v == 1;
+	}
+	for (std::uint32_t &turn : s.arrived) {
+		turn = static_cast<std::uint32_t>(get(bytes, at, 4));
 	}
 	for (std::uint32_t &speed : s.compared) {
 		speed = static_cast<std::uint32_t>(get(bytes, at, 4));

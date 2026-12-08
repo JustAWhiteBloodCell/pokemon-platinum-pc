@@ -36,6 +36,7 @@ struct Lasting {
 	// Self's partner after it fainted: flag 7's strongest move still counts its moves (battle.md, Double battles: the
 	// AI).
 	const Battler *fallenPartner = nullptr;
+	bool settled = false;  // self came in before this turn: Fake Out fails (battle.md, Fake Out)
 };
 [[nodiscard]] Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battler &target,
                                                     std::uint32_t flags, std::uint32_t turn, const Data &data,

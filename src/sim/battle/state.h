@@ -110,6 +110,8 @@ struct BattleState {
 	// Each slot's speed as the last turn-order compare stored it; Gyro Ball reads these (battle.md, Gyro Ball). 0 until
 	// the first compare.
 	std::array<std::uint32_t, 4> compared{};
+	// By battler: the turn it came in on, which Fake Out's test compares with `turns` (battle.md, Fake Out).
+	std::array<std::uint32_t, 4> arrived{};
 	bool operator==(const BattleState &) const = default;
 };
 

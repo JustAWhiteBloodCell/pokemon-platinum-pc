@@ -391,6 +391,11 @@ CASES.update({
 	                          {**MULTI_BASE, **HARD_FOES, (0, HP): u16(9), (2, HP): u16(9)}, multi=True,
 	                          reserve_down=True) for k in range(3)},
 })
+# Jubilife's battle as the game sets it: every battler's own moves, at 300 HP so each move comes up, and as it is.
+CASES.update({
+	**{f"multi-real{k}": Case((0x72000000 + 0x2F4051F * k) & 0xFFFFFFFF, 8, dict(SOLID), multi=True) for k in range(6)},
+	**{f"multi-jubilife{k}": Case((0x73000000 + 0x2F4051F * k) & 0xFFFFFFFF, 12, {}, multi=True) for k in range(4)},
+})
 MONEY = BLOCK0 + 0x7C   # the player's money (saves.md): read at the case's start and end, for the prize
 
 MULTI = False   # the case being run is a multi battle's

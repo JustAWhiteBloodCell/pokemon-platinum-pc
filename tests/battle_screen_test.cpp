@@ -862,8 +862,8 @@ void doubleFromScript(const rom::Image &image, const fs::Tree &tree, const rende
 
 // Command 672's multi battle as Jubilife's script starts it (battle.md, Multi battles): partner 613 with the player
 // against 414 and 415, each with one Pokémon, from a script in play, run to its end with Confirm at each menu: the
-// partner is never asked. A strong Turtwig wins: both prizes are paid and the field goes on. Until the trainer AI plays
-// every move these trainers know, the battle may stop at a refused choice (O90), which is printed.
+// partner is never asked. A strong Turtwig wins: both prizes are paid and the field goes on. A refused choice (O90)
+// would be printed and end the check early.
 void multiFromScript(const rom::Image &image, const fs::Tree &tree) {
 	apps::PlayOptions options;
 	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
@@ -883,6 +883,7 @@ void multiFromScript(const rom::Image &image, const fs::Tree &tree) {
 	}
 	apps::Game &g = **made;
 	g.pin({.battleSeed = 0x310CFF19u});
+	play->setDrain(apps::HpDrain::Game, 0);  // the HP bars drain by frames: the loop passes no time
 	PT_CHECK(g.step({}) && g.doubles() && g.doubles()->multi && play->active(g));
 	const std::uint32_t money = g.wild().money;
 	bool askedPartner = false;

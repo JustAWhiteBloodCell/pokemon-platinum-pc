@@ -76,6 +76,26 @@ void choices() {
 			PT_CHECK(got && *got == 0 && g.rng.state == after(0x600DF00Du, 4 + (species == 3 ? c.guesses : 0) + 1));
 		}
 	}
+	// Flag 0 scores Focus Energy useless when its user is focused, and Fake Out after its user's first turn.
+	Data more = d;
+	more.moves[130] = mv(Effect::FocusEnergy, 2, 0, 0, 0);
+	more.moves[130].target = raw(Target::User);
+	more.moves[132] = mv(Effect::FakeOut, 0, 40, 0, 100, 1);
+	for (std::uint32_t seed = 0; seed < 16; ++seed) {
+		BattleState f = wild(seed * 0x9E3779B9u);
+		f.kind = Kind::Trainer;
+		f.aiFlags = 1;
+		f.battlers[1].moves = {130, 33, 0, 0};
+		f.battlers[1].pp = {30, 30, 0, 0};
+		f.battlers[1].condition = kFocused;
+		auto got = chooseEnemy(f, more);
+		PT_CHECK(got && *got == 1);
+		f.battlers[1].moves = {132, 33, 0, 0};
+		f.battlers[1].condition = 0;
+		f.turns = 1;
+		got = chooseEnemy(f, more);
+		PT_CHECK(got && *got == 1);
+	}
 	BattleState leer = wild(1);  // a guess for Leer is not walked
 	leer.kind = Kind::Trainer;
 	leer.aiFlags = 1;

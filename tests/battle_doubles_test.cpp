@@ -500,7 +500,7 @@ void gamesTurns() {
 		// member in reserve unless the case put it down.
 		const bool multi = r.name.starts_with("multi");
 		std::uint8_t reserves = r.name.starts_with("replace") || (multi && !r.name.starts_with("multi-lose")) ? 1 : 0;
-		BattleState carried{.kind = Kind::Trainer, .count = 4};  // what the record does not hold: the holds, Bide's stores, Lucky Chant, Lock-On, Future Sight and the compared speeds, from the engine's last turn
+		BattleState carried{.kind = Kind::Trainer, .count = 4};  // what the record does not hold: the holds, Bide's stores, Lucky Chant, Lock-On, Future Sight, the compared speeds, the turn count and when each battler came in, from the engine's last turn
 		for (std::size_t k = 0; k < r.turns.size(); ++k) {
 			const auto &want = r.turns[k];
 			BattleState s{.kind = Kind::Trainer, .count = 4};
@@ -516,6 +516,8 @@ void gamesTurns() {
 			s.foreseenDamage = carried.foreseenDamage;
 			s.foreseeing = carried.foreseeing;
 			s.compared = carried.compared;
+			s.turns = carried.turns;
+			s.arrived = carried.arrived;
 			s.battlers = k == 0 ? r.start : r.turns[k - 1].battlers;
 			if (k == 0)
 				noteSpeeds(s);  // the sorts as the battle opens; the cases do not change a speed

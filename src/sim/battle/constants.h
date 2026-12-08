@@ -33,6 +33,7 @@ enum class Effect : std::uint16_t {
 	Trap = 42,  // Wrap, Bind
 	DoubleHit = 44,  // two strikes, no count draw
 	CrashOnMiss = 45,  // Jump Kick: the user crashes on a miss
+	FocusEnergy = 47,
 	Recoil = 48,
 	Confuse = 49,
 	SharplyRaiseAttack = 50,
@@ -67,6 +68,7 @@ enum class Effect : std::uint16_t {
 	Stomp = 150,
 	Teleport = 153,
 	DefenseCurl = 156,
+	FakeOut = 158,
 	CalmMind = 211,
 	GyroBall = 219,  // power from the target's speed over the user's
 	LuckyChant = 240,
@@ -124,6 +126,8 @@ enum class Ability : std::uint8_t {
 	Normalize = 96,
 	MagicGuard = 98,
 	NoGuard = 99,
+	PoisonHeal = 90,
+	Hydration = 93,
 	LeafGuard = 102,
 	MoldBreaker = 104,
 	Reckless = 120,
@@ -205,6 +209,8 @@ inline constexpr std::uint8_t kStageCount = kMaxStage + 1;
 // Draws and odds (battle.md, A move's draws).
 inline constexpr std::uint32_t kPercent = 100;       // a chance or an accuracy: draw % 100 below it
 inline constexpr std::uint32_t kCriticalOdds = 16;   // a critical hit at stage 0: 1 in 16
+// At Focus Energy's stage, 2 (battle.md, Focus Energy): 1 in 4.
+inline constexpr std::uint32_t kFocusedCriticalOdds = 4;
 inline constexpr std::uint32_t kRandomSpan = 16;     // the random factor: 100 - draw % 16, so 85-100
 inline constexpr std::uint8_t kRandomTop = 100, kRandomBottom = kRandomTop - kRandomSpan + 1;
 inline constexpr std::uint32_t kFullParalysisOdds = 4;  // 1 in 4 (battle.md, Paralysis)

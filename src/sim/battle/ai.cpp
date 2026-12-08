@@ -292,7 +292,8 @@ Lasting lastingFor(const BattleState &state, std::uint8_t self, std::uint8_t tar
 	return {.chanting = state.chant[self % 2] != 0, .targetLocked = state.locked[target] != 0,
 	        .foreseeing = state.foreseeing[0] || state.foreseeing[1], .selfSpeed = state.compared[self],
 	        .targetSpeed = state.compared[target], .partnerSpeed = state.compared[self ^ 2u],
-	        .fallenPartner = state.count == 4 && !standing(state, self ^ 2u) ? &state.battlers[self ^ 2u] : nullptr};
+	        .fallenPartner = state.count == 4 && !standing(state, self ^ 2u) ? &state.battlers[self ^ 2u] : nullptr,
+	        .settled = state.arrived[self] != state.turns};
 }
 
 }  // namespace
@@ -476,6 +477,8 @@ constexpr std::uint8_t kLowStage = 3, kLowAccuracy = 4;
 constexpr int kFavour = 2, kDisfavour = -2, kSlowerDrop = -3;
 // Bide's own HP threshold under flag 2 (battle.md, Bide).
 constexpr std::uint32_t kBideHealthy = 90;
+// Flag 2's change to a drain move the target resists (battle.md, Absorb).
+constexpr int kResistedDrain = -3;
 
 // The chance steps' thresholds (battle.md, Flag 2; Flag 3; Flag 5; Flag 7; Flag 10): a step passes when the draw's low
 // byte is at least it.
@@ -500,7 +503,7 @@ struct Scoring {
 	const Battler *partner, *targetPartner;
 	std::uint32_t turn;
 	const Data &data;
-	bool chanting, targetLocked, foreseeing;
+	bool chanting, targetLocked, foreseeing, settled;
 	std::uint32_t selfSpeed, targetSpeed, partnerSpeed;
 	std::array<const Move *, 4> moves{};
 	std::array<std::uint16_t, 4> estimated{};
@@ -534,10 +537,16 @@ constexpr std::array kChantFlagsOnly{Effect::NeverMiss,   Effect::LuckyChant,   
                                      Effect::RecoilThird, Effect::LowerOwnDefences, Effect::DoubleHit, Effect::Foresight,
                                      Effect::MeanLook,    Effect::Haze,             Effect::CrashOnMiss, Effect::Pursuit,
                                      Effect::FutureSight, Effect::Imprison,         Effect::MagnetRise, Effect::GyroBall};
+// The effects the AI is measured with only under flags 0, 1 and 7: flag 2 changes their scores in ways not measured and
+// flag 3 draws for them (battle.md: Focus Energy; Poison Gas; Fake Out).
+constexpr std::array kBasicFlagsOnly{Effect::FocusEnergy, Effect::Poison, Effect::FakeOut};
+constexpr std::uint32_t kBasicFlags =
+	aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) | aiFlag::mask(aiFlag::Bit::Strongest);
 // The status moves the AI is measured with (battle.md, The enemy's choice).
 constexpr std::array kStatusMeasured{Effect::Confuse,  Effect::PutToSleep, Effect::Paralyse, Effect::Bide,
                                      Effect::LuckyChant, Effect::LockOn,  Effect::Teleport, Effect::Foresight,
-                                     Effect::MeanLook,  Effect::Haze,       Effect::Imprison, Effect::MagnetRise};
+                                     Effect::MeanLook,  Effect::Haze,       Effect::Imprison, Effect::MagnetRise,
+                                     Effect::FocusEnergy, Effect::Poison};
 
 Result<void> measured(const Battler &self, const Battler &target, std::uint16_t id, const Move &m, std::uint32_t flags,
                       const Data &data) {
@@ -559,6 +568,19 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 		                        "measured",
 		                        e));
 	}
+	if (std::ranges::find(kBasicFlagsOnly, static_cast<Effect>(e)) != kBasicFlagsOnly.end() &&
+	    (flags & ~kBasicFlags) != 0) {
+		return fail(std::format("battle: the trainer AI with a move of effect {} under flags past 0, 1 and 7 is not "
+		                        "measured",
+		                        e));
+	}
+	if (e == Effect::Poison &&
+	    (target.ability == Ability::Immunity || target.ability == Ability::MagicGuard ||
+	     target.ability == Ability::PoisonHeal || target.ability == Ability::LeafGuard ||
+	     target.ability == Ability::Hydration)) {
+		return fail(std::format("battle: the trainer AI with a poison move at ability {} is not measured",
+		                        target.ability));
+	}
 	if (e == Effect::LevelDamage && id != MoveId::SeismicToss && id != MoveId::NightShade) {
 		return fail(std::format("battle: the trainer AI with move {} of effect 87 is not measured", id));
 	}
@@ -579,9 +601,6 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	const bool expert = aiFlag::has(flags, aiFlag::Bit::Expert);
 	if (e == Effect::LowerSpeedChance && expert) {
 		return fail("battle: trainer AI flag 2 with a speed-drop chance (effect 70) is not measured");
-	}
-	if (e == Effect::Drain && expert && moveScore(m, target, data) <= kHalfScore) {
-		return fail("battle: trainer AI flag 2 with a resisted drain move is not measured");
 	}
 	if ((e == Effect::PutToSleep || e == Effect::Paralyse) &&
 	    (std::ranges::any_of(kStatusBlocks, [&](Ability a) { return target.ability == a; }) ||
@@ -656,7 +675,7 @@ struct Useless {
 	UselessTest test;
 	int change = score::kUseless;
 };
-const std::array<Useless, 10> kUselessWhen{{
+const std::array<Useless, 13> kUselessWhen{{
 	{Effect::Teleport, [](const Scoring &, const Move &) { return true; }},
 	{Effect::LuckyChant, [](const Scoring &c, const Move &) { return c.chanting; }},
 	{Effect::LockOn,
@@ -676,6 +695,14 @@ const std::array<Useless, 10> kUselessWhen{{
 	{Effect::Captivate,
 	 [](const Scoring &c, const Move &) {
 		 return c.target.ability == Ability::Oblivious || !attracted(c.self, c.target, c.data);
+	 }},
+	{Effect::FocusEnergy, [](const Scoring &c, const Move &) { return (c.self.condition & kFocused) != 0; }},
+	{Effect::FakeOut, [](const Scoring &c, const Move &) { return c.settled; }},
+	{Effect::Poison,
+	 [](const Scoring &c, const Move &) {
+		 return c.target.status != 0 || std::ranges::any_of(c.target.types, [](std::uint8_t t) {
+			        return t == raw(Type::Poison) || t == raw(Type::Steel);
+		        });
 	 }},
 	{Effect::MagnetRise,
 	 [](const Scoring &c, const Move &) {
@@ -698,6 +725,8 @@ constexpr AbilityLoad kAbsorbLoad{{Ability::VoltAbsorb, Ability::MotorDrive, Abi
 constexpr AbilityLoad kSoundLoad{{Ability::Soundproof}, 1};
 constexpr AbilityLoad kCutterLoad{{Ability::HyperCutter}, 1};
 constexpr AbilityLoad kClearBodyLoad{{Ability::ClearBody, Ability::WhiteSmoke}, 2};
+constexpr AbilityLoad kPoisonLoad{{Ability::Immunity, Ability::MagicGuard, Ability::PoisonHeal, Ability::LeafGuard}, 4};
+constexpr AbilityLoad kRainLoad{{Ability::Hydration}, 1};
 // The abilities the AI always knows: a load reads them with no draw.
 constexpr std::array<Ability, 3> kAlwaysKnown{Ability::ShadowTag, Ability::MagnetPull, Ability::ArenaTrap};
 
@@ -724,10 +753,17 @@ Result<void> guessAbilities(Scoring &c, std::size_t s, const Move &m) {
 		loads[count++] = &kAbsorbLoad;
 	}
 	loads[count++] = &kSoundLoad;
+	const bool poisonProof = std::ranges::any_of(target.types, [](std::uint8_t t) {
+		return t == raw(Type::Poison) || t == raw(Type::Steel);
+	});
 	if (m.effect == Effect::LowerAttack && target.stages[Attack] != kMinStage) {
 		loads[count++] = &kCutterLoad;
 		loads[count++] = &kClearBodyLoad;
-	} else if (m.effect != Effect::PlainDamage && m.effect != Effect::LowerAttack) {
+	} else if (m.effect == Effect::Poison && !poisonProof) {
+		loads[count++] = &kPoisonLoad;
+		loads[count++] = &kRainLoad;
+	} else if (m.effect != Effect::PlainDamage && m.effect != Effect::LowerAttack && m.effect != Effect::Poison &&
+	           m.effect != Effect::FocusEnergy && m.effect != Effect::FakeOut && m.effect != Effect::Drain) {
 		return fail(std::format("battle: the trainer AI's ability guess with a move of effect {} is not measured",
 		                        static_cast<int>(m.effect)));
 	}
@@ -801,12 +837,15 @@ Result<void> scoreAttack(Scoring &c, std::size_t s, const Move &m) {
 	return {};
 }
 
-// Flag 2's stat-drop blocks (battle.md, Flag 2), and Bide's (battle.md, Bide).
+// Flag 2's stat-drop blocks (battle.md, Flag 2), Bide's (battle.md, Bide) and a resisted drain's (battle.md, Absorb).
 Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 	const Battler &self = c.self, &target = c.target;
 	const std::uint32_t own = hpPercent(self), theirs = hpPercent(target);
 	if (m.effect == Effect::Bide && own <= kBideHealthy) {
 		c.score[s] += kDisfavour;
+	}
+	if (m.effect == Effect::Drain && moveScore(m, target, c.data) <= kHalfScore) {
+		c.chance(s, kFlag2Odds, kResistedDrain);
 	}
 	const auto change = statChange(m);
 	if (!change || change->self) {
@@ -1029,7 +1068,7 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
                                       const Battler *targetPartner, Lasting lasting) {
 	Scoring c{.rng = rng, .self = self, .target = target, .partner = partner, .targetPartner = targetPartner, .turn = turn,
 	          .data = data, .chanting = lasting.chanting, .targetLocked = lasting.targetLocked,
-	          .foreseeing = lasting.foreseeing, .selfSpeed = lasting.selfSpeed, .targetSpeed = lasting.targetSpeed,
+	          .foreseeing = lasting.foreseeing, .settled = lasting.settled, .selfSpeed = lasting.selfSpeed, .targetSpeed = lasting.targetSpeed,
 	          .partnerSpeed = lasting.partnerSpeed};
 	for (std::size_t s = 0; s < self.moves.size(); ++s) {
 		if (self.moves[s] == 0) {

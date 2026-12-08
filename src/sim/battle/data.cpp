@@ -83,6 +83,7 @@ constexpr std::array kDamagingEffects{
     Effect::FlinchChance, Effect::Recoil,       Effect::RecoilThird,     Effect::LowerOwnDefences, Effect::NeverMiss,
     Effect::PoisonChance, Effect::BurnChance,   Effect::BurnAndThaw,     Effect::Stomp,           Effect::Trap,
     Effect::Twister,      Effect::IceFang,        Effect::CrashOnMiss,     Effect::Pursuit,         Effect::GyroBall,
+    Effect::FakeOut,
 };
 
 bool attracted(const Battler &one, const Battler &other, const Data &data) {

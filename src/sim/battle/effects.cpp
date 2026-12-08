@@ -242,13 +242,19 @@ Result<bool> inflict(Lcg &rng, Battler &target, const Move &move, const formats:
 			return fail("battle: Thunder Wave on a battler its type cannot touch is not measured");
 		}
 	}
+	if (move.effect == Effect::Poison &&
+	    (target.ability == Ability::Immunity || std::ranges::any_of(target.types, [](std::uint8_t t) {
+		     return t == raw(Type::Poison) || t == raw(Type::Steel);
+	     }))) {
+		return fail("battle: a poison move at a Poison or Steel type or at Immunity is not measured");
+	}
 	if (target.status != 0) {
 		return false;
 	}
 	if (move.effect == Effect::PutToSleep) {
 		target.status = rng.next() % kLengthSpan + kSleepShortest;  // as confusion's length
 	} else {
-		target.status = kParalysed;
+		target.status = move.effect == Effect::Poison ? kPoisoned : kParalysed;
 	}
 	return true;
 }
@@ -293,6 +299,7 @@ void pass(BattleState &state) {
 }
 
 void let(BattleState &state, std::uint8_t battler) {
+	state.arrived[battler] = state.turns;
 	for (std::size_t held = 0; held < state.trapper.size(); ++held) {
 		if (state.trapper[held] == battler) {
 			state.battlers[held].condition &= ~kTrapTurns;
@@ -353,8 +360,9 @@ Result<bool> aimHits(BattleState &s, std::uint8_t who, std::uint8_t target, cons
 
 // The damage hook's critical hit: the draw at stage 0, which Lucky Chant on the target's side ignores (battle.md,
 // Critical hits; Lucky Chant).
-bool criticalHit(BattleState &s, std::uint8_t target) {
-	return s.rng.next() % kCriticalOdds == 0 && s.chant[target % 2] == 0;
+bool criticalHit(BattleState &s, std::uint8_t who, std::uint8_t target) {
+	const std::uint32_t odds = (s.battlers[who].condition & kFocused) != 0 ? kFocusedCriticalOdds : kCriticalOdds;
+	return s.rng.next() % odds == 0 && s.chant[target % 2] == 0;
 }
 
 std::uint8_t randomFactor(BattleState &s) {
@@ -541,7 +549,8 @@ Result<void> secondary(Context &c, std::uint8_t target, Action &a) {
 	if (!r) {
 		return r;
 	}
-	if (e == Effect::FlinchChance || e == Effect::Stomp || e == Effect::Twister || e == Effect::IceFang) {
+	if (e == Effect::FlinchChance || e == Effect::Stomp || e == Effect::Twister || e == Effect::IceFang ||
+	    e == Effect::FakeOut) {
 		bool flinched = false;
 		if (auto f = take(chanceToFlinch(s.rng, self, foe, m), flinched); !f) {
 			return f;
@@ -650,7 +659,7 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 	}
 	Action a = actionOf(c, target);
 	if (s.criticals) {
-		a.critical = criticalHit(s, target);
+		a.critical = criticalHit(s, c.who, target);
 	}
 	const std::uint8_t random = randomFactor(s);
 	if (m.effect == Effect::NeverMiss) {
@@ -706,6 +715,10 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 // A damaging move at its chosen foe, or at each standing battler it reaches in speed order, a battler down by then
 // skipped (battle.md, Double battles: spread moves; Discharge), then the pass at the move's end.
 Result<void> playDamage(Context &c) {
+	// Fake Out works only on the turn its user came in (battle.md, Fake Out); a failure's draws are not measured.
+	if (c.move.effect == Effect::FakeOut && c.state.arrived[c.who] != c.state.turns) {
+		return fail("battle: Fake Out after its user's first turn is not measured");
+	}
 	if (c.move.target == Target::Chosen) {
 		if (auto r = hitOne(c, aimAt(c.state, c.who, c.choice.target)); !r) {
 			return r;
@@ -755,7 +768,7 @@ Result<void> playMultiHit(Context &c) {
 	}
 	const std::uint32_t count = strikes(c);
 	for (std::uint32_t i = 0; i < count && foe.hp > 0; ++i) {
-		const bool critical = s.criticals && criticalHit(s, target);
+		const bool critical = s.criticals && criticalHit(s, c.who, target);
 		const std::uint8_t random = randomFactor(s);
 		if (i == 0) {
 			auto hit = aimHits(s, c.who, target, c.move);
@@ -1109,6 +1122,21 @@ Result<void> playHaze(Context &c) {
 	return {};
 }
 
+// Focus Energy: no draw, a pass if it takes and one at the end; it fails while the user has it (battle.md, Focus
+// Energy).
+Result<void> playFocus(Context &c) {
+	Battler &self = c.state.battlers[c.who];
+	Action a = actionOf(c, c.who);
+	a.hit = (self.condition & kFocused) == 0;
+	if (a.hit) {
+		self.condition |= kFocused;
+		pass(c.state);
+	}
+	c.turn.actions.push_back(a);
+	pass(c.state);
+	return {};
+}
+
 // Lucky Chant: no draw, a pass if it takes and one at the end; it fails while the side has it (battle.md, Lucky
 // Chant).
 Result<void> playChant(Context &c) {
@@ -1149,6 +1177,7 @@ const Family kStatFamily{.handler = playStat, .chosen = true, .bothFoes = true, 
 const Family kBideFamily{.handler = playBide, .user = true};
 const Family kLockFamily{.handler = playLock, .chosen = true};
 const Family kChantFamily{.handler = playChant, .userSide = true};
+const Family kFocusFamily{.handler = playFocus, .user = true};
 const Family kTeleportFamily{.handler = playTeleport, .user = true};
 const Family kForesightFamily{.handler = playForesight, .chosen = true};
 const Family kMeanLookFamily{.handler = playMeanLook, .chosen = true};
@@ -1158,7 +1187,7 @@ const Family kImprisonFamily{.handler = playImprison, .user = true};
 const Family kRiseFamily{.handler = playMagnetRise, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 63> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 66> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -1174,6 +1203,7 @@ const std::array<std::pair<Effect, const Family *>, 63> kFamilies{{
 	{Effect::BurnChance, &kDamageFamily},
 	{Effect::BurnAndThaw, &kDamageFamily},
 	{Effect::FlinchChance, &kDamageFamily},
+	{Effect::FakeOut, &kDamageFamily},
 	{Effect::Stomp, &kDamageFamily},
 	{Effect::Twister, &kDamageFamily},
 	{Effect::IceFang, &kDamageFamily},
@@ -1215,6 +1245,8 @@ const std::array<std::pair<Effect, const Family *>, 63> kFamilies{{
 	{Effect::Bide, &kBideFamily},
 	{Effect::LockOn, &kLockFamily},
 	{Effect::LuckyChant, &kChantFamily},
+	{Effect::FocusEnergy, &kFocusFamily},
+	{Effect::Poison, &kStatusFamily},
 	{Effect::Foresight, &kForesightFamily},
 	{Effect::MeanLook, &kMeanLookFamily},
 	{Effect::Haze, &kHazeFamily},
@@ -1344,7 +1376,7 @@ Result<void> pursue(BattleState &state, std::uint8_t who, std::uint8_t slot, std
 	Action a = actionOf(c, target);
 	a.hit = true;
 	if (state.criticals) {
-		a.critical = criticalHit(state, target);
+		a.critical = criticalHit(state, who, target);
 	}
 	const std::uint8_t random = randomFactor(state);
 	auto d = damage(self, foe, m, data.types, a.critical, random);

@@ -696,6 +696,59 @@ void levelDamageUntouched() {
 	PT_CHECK(t && s.battlers[1].hp == hp);
 }
 
+// Focus Energy (battle.md, Focus Energy): no draw; it sets the user's focus bit and fails when the bit is set.
+void focusEnergy() {
+	Data d = data();
+	d.moves[130] = mv(Effect::FocusEnergy, 2, 0, 0, 0);  // not the ROM's number
+	d.moves[130].target = raw(Target::User);
+	BattleState s = wild(12);
+	s.battlers[0].moves = {130, 0, 0, 0};
+	s.battlers[0].pp = {30, 0, 0, 0};
+	s.battlers[1].moves = {45, 0, 0, 0};
+	auto t = step(s, {.enemySlot = 0}, d);
+	PT_CHECK(t && (s.battlers[0].condition & kFocused) != 0);
+	t = step(s, {.enemySlot = 0}, d);
+	PT_CHECK(t && (s.battlers[0].condition & kFocused) != 0 && s.battlers[0].pp[0] == 28);
+}
+
+// Poison Gas (battle.md, Poison Gas): poisons a target with no status, and not one with a status already. At a Poison
+// or Steel type, or at Immunity, it is refused.
+void poisonGas() {
+	Data d = data();
+	d.moves[131] = mv(Effect::Poison, 2, 0, raw(Type::Poison), 100);  // not the ROM's number
+	const auto after = [&](std::uint8_t type, std::uint8_t ability, std::uint8_t status) {
+		BattleState s = wild(13);
+		s.battlers[0].moves = {131, 0, 0, 0};
+		s.battlers[0].pp = {40, 0, 0, 0};
+		s.battlers[1].types = {type, type};
+		s.battlers[1].ability = ability;
+		s.battlers[1].status = status;
+		s.battlers[1].moves = {45, 0, 0, 0};
+		auto t = step(s, {.enemySlot = 0}, d);
+		return t ? s.battlers[1].status : std::uint8_t{0xFF};
+	};
+	PT_CHECK(after(raw(Type::Normal), 0, 0) == kPoisoned);
+	PT_CHECK(after(raw(Type::Poison), 0, 0) == 0xFF);
+	PT_CHECK(after(raw(Type::Steel), 0, 0) == 0xFF);
+	PT_CHECK(after(raw(Type::Normal), raw(Ability::Immunity), 0) == 0xFF);
+	PT_CHECK(after(raw(Type::Normal), 0, kBurned) == kBurned);
+}
+
+// Fake Out (battle.md, Fake Out): it hits on its user's first turn; later its failure is refused, not played.
+void fakeOut() {
+	Data d = data();
+	d.moves[132] = mv(Effect::FakeOut, 0, 40, 0, 100, 1);  // not the ROM's number
+	BattleState s = wild(14);
+	s.battlers[0].moves = {132, 0, 0, 0};
+	s.battlers[0].pp = {10, 0, 0, 0};
+	s.battlers[0].hp = s.battlers[0].maxHp = 300;
+	s.battlers[1].hp = s.battlers[1].maxHp = 300;
+	s.battlers[1].moves = {45, 0, 0, 0};
+	auto t = step(s, {.enemySlot = 0}, d);
+	PT_CHECK(t && s.battlers[1].hp < 300);
+	PT_CHECK(!step(s, {.enemySlot = 0}, d));
+}
+
 // Freeze (battle.md, Freeze): one draw at the frozen battler's move, r % 5 == 0 thaws; Flame Wheel thaws it whatever
 // the draw. Ice Fang's chance draws before the target's HP, status and type are read.
 void freezing() {
@@ -797,5 +850,8 @@ int main() {
 	jumpKick();
 	pursuit();
 	levelDamageUntouched();
+	focusEnergy();
+	poisonGas();
+	fakeOut();
 	return test::finish("battle_effects_test");
 }
