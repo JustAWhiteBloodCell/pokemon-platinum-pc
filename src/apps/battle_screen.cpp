@@ -21,7 +21,7 @@ using sim::battle::BattleState;
 constexpr std::uint16_t kWildAppeared = 965, kGo = 979, kWhatWill = 921, kCommandWords = 924, kPpWord = 938,
 						kHpNumbers = 937, kMissed = 12, kNoEffect = 27, kFainted = 30, kCritical = 774,
 						kNotVery = 779, kSuper = 780, kGotAway = 781, kNoRunning = 793, kGained = 1,
-						kBoosted = 2, kGrew = 3, kComeBack = 985, kCancelWord = 928, kThrew = 857, kBrokeFree = 863, kCaught = 867;
+						kBoosted = 2, kGrew = 3, kComeBack = 985, kSwitchQuestion = 835, kSwitchWords = 1215, kCancelWord = 928, kThrew = 857, kBrokeFree = 863, kCaught = 867;
 // The throw's sounds and its frames from the throw's sound (battle-view.md, Catching).
 constexpr std::uint16_t kThrowSound = 0x70A, kOpenSound = 0x708, kShakeSound = 0x5FE, kBreakSound = 0x706,
 						kClickSound = 0x709;
@@ -60,7 +60,7 @@ const formats::Message *messageOf(const BattleText &text, std::uint16_t bank, st
 }
 
 // The letters a line shows with buffers of these lengths.
-std::uint32_t lettersOf(const BattleText &text, std::uint16_t bank, std::uint16_t entry, std::array<std::size_t, 2> lengths) {
+std::uint32_t lettersOf(const BattleText &text, std::uint16_t bank, std::uint16_t entry, std::array<std::size_t, 3> lengths) {
 	const formats::Message *m = messageOf(text, bank, entry);
 	if (m == nullptr) {
 		return 0;
@@ -68,7 +68,7 @@ std::uint32_t lettersOf(const BattleText &text, std::uint16_t bank, std::uint16_
 	std::uint32_t n = 0;
 	for (const formats::Token &t : m->tokens) {
 		n += t.kind == formats::Token::Kind::Character ? 1u
-			 : t.kind == formats::Token::Kind::Command && t.code >> 8 == 0x01 && !t.params.empty() && t.params[0] < 2
+			 : t.kind == formats::Token::Kind::Command && t.code >> 8 == 0x01 && !t.params.empty() && t.params[0] < lengths.size()
 				 ? static_cast<std::uint32_t>(lengths[t.params[0]])
 				 : 0u;
 	}
@@ -177,10 +177,11 @@ Result<BattleText> readBattleText(const fs::Tree &tree) {
 	if (!font || !box || !banks) {
 		return std::unexpected(!font ? font.error() : !box ? box.error() : banks.error());
 	}
-	BattleText out{std::move(*font), std::move(*box), {}, {}, {}, {}, {}, {}};
-	const std::array<std::pair<std::uint16_t, std::vector<formats::Message> *>, 6> wanted{{
+	BattleText out{std::move(*font), std::move(*box), {}, {}, {}, {}, {}, {}, {}, {}};
+	const std::array<std::pair<std::uint16_t, std::vector<formats::Message> *>, 8> wanted{{
 		{kBattleBank, &out.battle}, {kMoveUseMessages, &out.moveUse}, {kSpeciesNames, &out.species},
-		{kMoveNames, &out.moves}, {kTypeNames, &out.types}, {kItemNameBank, &out.items}}};
+		{kMoveNames, &out.moves}, {kTypeNames, &out.types}, {kItemNameBank, &out.items},
+		{kTrainerNames, &out.trainerNames}, {kTrainerClasses, &out.trainerClasses}}};
 	for (const auto &[n, into] : wanted) {
 		auto file = banks->member(n);
 		auto bank = file ? formats::readBank(*file, out.font.glyphs.size()) : std::unexpected(file.error());
@@ -325,10 +326,27 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, const in
 		}
 		if (input::has(pressed, Action::Confirm) && cursor < count && cursor != screen.fighting && screen.party[cursor].hp > 0) {
 			screen.menu = BattleMenu::None;
+			if (screen.asking) {
+				screen.answered = cursor;
+				return std::nullopt;
+			}
 			return sim::wild::Choice{.kind = sim::wild::Choice::Kind::Switch, .member = cursor};
 		}
 		if (input::has(pressed, Action::Cancel) && !screen.mustSwitch) {
-			screen.menu = BattleMenu::Commands;
+			screen.menu = screen.asking ? BattleMenu::Question : BattleMenu::Commands;
+		}
+		return std::nullopt;
+	}
+	if (screen.menu == BattleMenu::Question) {
+		if (input::has(pressed, Action::Up) || input::has(pressed, Action::Down)) {
+			screen.answerCursor ^= 1;
+		}
+		if (input::has(pressed, Action::Confirm) && screen.answerCursor == 0) {
+			screen.menu = BattleMenu::Members;
+			screen.member = screen.fighting;
+		} else if (input::has(pressed, Action::Confirm)) {
+			screen.menu = BattleMenu::None;
+			screen.answered = std::optional<std::uint8_t>{};
 		}
 		return std::nullopt;
 	}
@@ -392,6 +410,9 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, const in
 		if (screen.mustSwitch) {
 			screen.menu = BattleMenu::Members;
 			screen.member = screen.fighting;
+		} else if (screen.asking && !screen.answered) {
+			screen.menu = BattleMenu::Question;
+			screen.answerCursor = 0;
 		} else if (screen.shown.over || screen.ending) {
 			screen.done = true;
 		} else {
@@ -439,6 +460,24 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, const in
 		screen.beatFrame = 0;
 	}
 	return std::nullopt;
+}
+
+void askSwitch(BattleScreen &screen, std::uint16_t trainer, const sim::battle::Data &data, const BattleText &text,
+			   const Pacing &pacing) {
+	std::array<std::vector<std::uint16_t>, 2> names;
+	if (trainer < data.trainers.size() && data.trainers[trainer].trainerClass < text.trainerClasses.size()) {
+		names[0] = charactersOf(text.trainerClasses[data.trainers[trainer].trainerClass]);
+	}
+	if (trainer < text.trainerNames.size()) {
+		names[1] = charactersOf(text.trainerNames[trainer]);
+	}
+	const std::uint32_t out =
+		lettersOf(text, kBattleBank, kSwitchQuestion,
+				  {names[0].size(), names[1].size(), battlerName(screen.shown.battlers[1], text).size()}) * pacing.letter;
+	screen.beats.push_back({Beat::Kind::Foe, 0, 0, 0, 0, 0, 0, 0});
+	screen.beats.push_back({Beat::Kind::Line, kBattleBank, kSwitchQuestion, 1, 0, out, out});
+	screen.asking = std::move(names);
+	screen.answered.reset();
 }
 
 void playSwitch(BattleScreen &screen, std::uint8_t member, const FighterLooks &looks, const BattleText &text,
@@ -677,6 +716,21 @@ void drawMoves(render::Picture &out, const Pen &pen, const BattleText &text, con
 
 namespace {
 
+// SHIFT's two answers, Switch Pokémon over Keep battling, the cursor at `cursor`.
+void drawQuestion(render::Picture &out, const Pen &pen, const BattleText &text, std::uint8_t cursor) {
+	panel(out, text.box, 16, 18, 16, 6);
+	for (std::uint8_t k = 0; k < 2; ++k) {
+		const std::int64_t x = 144, y = 156 + 16 * k;
+		const std::size_t word = std::size_t{kSwitchWords} + k;
+		if (word < text.battle.size()) {
+			pen.write(charactersOf(text.battle[word]), x, y);
+		}
+		if (k == cursor) {
+			pen.cursor(x - 8, y + 4);
+		}
+	}
+}
+
 // Two columns of three: each member's name, and its HP over its full HP below.
 void drawMembers(render::Picture &out, const Pen &pen, const BattleText &text, std::span<const Battler> members,
 				 std::uint8_t cursor) {
@@ -721,7 +775,13 @@ render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt 
 	}
 	MessageBuffers buffers;
 	const formats::Message *message = nullptr;
-	if (screen.line) {
+	if (screen.asking && (screen.menu == BattleMenu::Question || screen.menu == BattleMenu::Members ||
+						  (screen.line && screen.line->entry == kSwitchQuestion))) {
+		message = messageOf(text, kBattleBank, kSwitchQuestion);
+		buffers[0] = (*screen.asking)[0];
+		buffers[1] = (*screen.asking)[1];
+		buffers[2] = battlerName(screen.shown.battlers[1], text);
+	} else if (screen.line) {
 		message = messageOf(text, screen.line->bank, screen.line->entry);
 		buffers[0] = screen.line->side == kPlayerSide ? screen.playerName
 					 : battlerName(screen.shown.battlers[screen.line->side & 1], text);
@@ -746,6 +806,8 @@ render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt 
 			members[screen.fighting].hp = hpOf(screen, 0);
 		}
 		drawMembers(out, pen, text, members, screen.member);
+	} else if (screen.menu == BattleMenu::Question) {
+		drawQuestion(out, pen, text, screen.answerCursor);
 	}
 	if (screen.notice) {
 		panel(out, text.box, 0, 18, 32, 6);
@@ -1274,6 +1336,22 @@ Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::ui
 		}
 		playTurn(*screen_, *turn, game.battle(), game.battle() ? std::nullopt : game.wild().last, data_, text_, pacing_);
 		screen_->mustSwitch = sim::wild::waiting(game.wild());
+		if (game.wild().switchOffered) {
+			askSwitch(*screen_, game.wild().trainer, data_, text_, pacing_);
+		}
+	}
+	if (const auto answer = std::exchange(screen_->answered, std::nullopt)) {
+		if (auto taken = game.answer(*answer); !taken) {
+			screen_->menu = BattleMenu::Question;
+			return std::unexpected(Error{"the battle refused the answer: " + taken.error().message});
+		}
+		screen_->asking.reset();
+		if (*answer) {
+			const Battler &member = screen_->party[**answer];
+			playSwitch(*screen_, **answer, fighterLooks(member, data_, member.trainerId != game.wild().trainerId),
+					   text_, pacing_);
+		}
+		screen_->beats.push_back({Beat::Kind::Foe, 0, 0, 0, 0, 0, 0, 1});
 	}
 	const Battler &fighter = screen_->shown.battlers[0];
 	if (fighter.species != spriteSpecies_ || screen_->female[0] != spriteFemale_) {

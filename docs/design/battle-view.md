@@ -139,7 +139,18 @@ lower-screen party list, which is not drawn. Not played (O41): the game's questi
 its other way, fleeing; which of the five call-back lines (984-988) the game picks, the engine always showing 985
 (`guess`: the lines read from bank 368, the rule not looked at); the call back's and the sending out's animations; and
 the lines of the experience the other members that took part get (`Turn::gains`), which the battle gives them all the
-same. `battle_screen_test` checks the menu and the beats on synthetic data, and plays the grass battle with a lead at 1
+same.
+
+**Battle style** ([battle.md](../re/battle.md), Battle style). Play passes the options' style to the trainer battle
+(`TrainerStart::shift`). Under SHIFT, when a trainer sends in its next Pokémon and the battle asks
+(`State::switchOffered`), the screen hides the foe and prints the question (bank 368, 835, with the trainer's class
+from bank 619 and name from bank 618, and the foe's name) after the turn's beats. Below it, Switch Pokémon (1215) over
+Keep battling (1216), Up and Down move the cursor. Switch Pokémon opens the members, and Cancel there goes back to the
+question. A member who can fight and is not out comes in as a switch does (985, 979), with no turn, through
+`Game::answer`; Keep battling answers none. Then the foe shows again. The DS's two lower-screen buttons and its party
+list are drawn in our one-screen form; the foe's sprite is not changed to the new Pokémon's, the trainer's sending-out
+line is not shown, and the question's frames are not measured. `battle_screen_test` checks the question's menu on synthetic data, and
+plays trainer 4 from a script under the new game's options: the question comes, the second member comes in and wins. `battle_screen_test` checks the menu and the beats on synthetic data, and plays the grass battle with a lead at 1
 HP that cannot hurt the foe: it faints, the members come up, the second member comes out and wins. In play the battle's place is not known, so the
 background is 0 and the platforms kind 2 (O41). `battle_screen_test` plays a battle from Route 201's grass start to
 end through the menu, and checks that the drawn scene is the screen's picture pixel for pixel.

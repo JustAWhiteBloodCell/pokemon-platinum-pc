@@ -33,7 +33,10 @@ struct BattleText {
 	std::vector<formats::Message> moves;    // bank 648
 	std::vector<formats::Message> types;    // bank 624
 	std::vector<formats::Message> items;    // bank 392: item names
+	std::vector<formats::Message> trainerNames;    // bank 618, by trainer number
+	std::vector<formats::Message> trainerClasses;  // bank 619, by trainer class
 };
+inline constexpr std::uint16_t kTrainerNames = 618, kTrainerClasses = 619;
 inline constexpr std::uint16_t kMoveUseMessages = 0, kMoveNames = 648, kTypeNames = 624;
 [[nodiscard]] rom::Result<BattleText> readBattleText(const fs::Tree &tree);
 
@@ -78,7 +81,7 @@ inline constexpr std::uint8_t kPlayerSide = 2;
 
 // Pockets: the field's pocket screen, which BattlePlay steps and draws while it is up. Targets: a double battle's
 // choice of the battler a move aims at.
-enum class BattleMenu : std::uint8_t { None, Commands, Moves, Members, Pockets, Targets };
+enum class BattleMenu : std::uint8_t { None, Commands, Moves, Members, Pockets, Targets, Question };
 
 // What the screen draws of the player's fighter beyond its battler: its moves' types and full PP, its gender (none:
 // genderless), and its growth rate's totals by level (none: no EXP bar).
@@ -123,6 +126,11 @@ struct BattleScreen {
 	std::vector<std::uint16_t> playerName;  // character codes, for lines that name the player
 	bool foeHidden = false;                 // in the ball
 	std::vector<std::uint16_t> sounds;      // what the last step's Sound beats asked for
+	// SHIFT's question (battle.md, Battle style), from askSwitch until answered: the trainer's class and name for its
+	// line, the cursor (0 Switch Pokémon, 1 Keep battling), and the answer for the caller to play (none: keep battling).
+	std::optional<std::array<std::vector<std::uint16_t>, 2>> asking;
+	std::uint8_t answerCursor = 0;
+	std::optional<std::optional<std::uint8_t>> answered;
 
 	// Takes the looks of the fighter in shown.battlers[0], its experience drawn as it has.
 	void look(const FighterLooks &looks);
@@ -135,6 +143,11 @@ struct BattleScreen {
 // The screen for a battle that has begun: the wild Pokémon appears, the player sends theirs out, then the menu.
 [[nodiscard]] BattleScreen openBattle(const sim::battle::BattleState &state, const sim::battle::Data &data,
 									 const BattleText &text, const Pacing &pacing);
+// After the beats, the battle asks SHIFT's question about its next Pokémon, shown.battlers[1], which hides until
+// answered: Switch Pokémon opens the members (Cancel goes back), and Confirm on one standing and not out, or on Keep
+// battling, puts the answer in `answered`. `trainer` names the class and name.
+void askSwitch(BattleScreen &screen, std::uint16_t trainer, const sim::battle::Data &data, const BattleText &text,
+			   const Pacing &pacing);
 // One frame. Returns the player's choice when the menu takes one; the caller plays it and calls playTurn. Bag puts
 // the menu at Pockets, which the caller steps (BattlePlay).
 [[nodiscard]] std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, const input::Actions &pressed,

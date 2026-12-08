@@ -33,7 +33,9 @@ and drops a frame change.
 - **Text speed**: the field's messages print letter by letter at the chosen speed, and A or B speeds them as in the
   game (`Game::step`; re/options.md, Text speed in the field). Tested in `tests/play_test.cpp` (`textSpeed`)
   against the harness's frames.
-- Sound, battle scene, battle style and button mode are kept in the word but play does not use them yet (O101).
+- **Battle style**: under SHIFT, play's battle screen asks whether to switch when a trainer sends in its next
+  Pokémon (battle-view.md, Battle style); under SET it does not.
+- Sound, battle scene and button mode are kept in the word but play does not use them yet (O101).
 
 ## Checking
 

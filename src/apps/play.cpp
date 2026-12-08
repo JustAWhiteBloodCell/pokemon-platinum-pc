@@ -802,7 +802,10 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	// A battle a script asked for (229, 239, 672) begins now, and the field waits for it from this frame.
 	if (scripts.battle) {
 		const script::BattleRequest &r = *scripts.battle;
-		if (auto begun = sim::wild::beginTrainer(wild, *wildWorld_, {r.enemy1, r.partner, r.enemy2}); !begun) {
+		if (auto begun = sim::wild::beginTrainer(
+				wild, *wildWorld_,
+				{r.enemy1, r.partner, r.enemy2,
+				 sim::options::fromWord(scripts.options).at(sim::options::Row::Style) == sim::options::kShiftStyle}); !begun) {
 			return std::unexpected(begun.error());
 		}
 	}
@@ -985,6 +988,14 @@ rom::Result<sim::battle::Turn> Game::chooseDouble(const std::array<sim::battle::
 		return std::unexpected(taken.error());
 	}
 	return turn;
+}
+
+rom::Result<void> Game::answer(std::optional<std::uint8_t> member) {
+	sim::wild::State wild = wild_;
+	if (auto answered = sim::wild::answer(wild, *wildWorld_, member); !answered) {
+		return std::unexpected(Error{answered.error().message});
+	}
+	return afterTurn(std::move(wild));
 }
 
 rom::Result<void> Game::replaceDouble(std::uint8_t member) {

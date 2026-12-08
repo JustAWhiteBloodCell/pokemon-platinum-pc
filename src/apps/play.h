@@ -208,6 +208,9 @@ public:
 	// Party member `member` in for the double battle's fainted battler that waits (sim::wild::replaceDouble). On an
 	// error the state is unchanged.
 	[[nodiscard]] rom::Result<void> replaceDouble(std::uint8_t member);
+	// The answer to SHIFT's question after a trainer's send-in (sim::wild::answer): a member to send in, or none. On an
+	// error the state is unchanged.
+	[[nodiscard]] rom::Result<void> answer(std::optional<std::uint8_t> member);
 	// The mart a script opened (commands 327 and 328), which waits until closeShop(): what it sells, by the badges
 	// now (script::shopItems). An error when no shop is open or the ROM's list is refused.
 	[[nodiscard]] rom::Result<std::vector<std::uint16_t>> shopStock() const;

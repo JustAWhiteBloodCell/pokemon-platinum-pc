@@ -9,6 +9,7 @@
 
 #include "apps/battle_screen.h"
 #include "rom_fixture.h"
+#include "sim/options.h"
 
 using namespace pt;
 using test::failures;
@@ -350,6 +351,48 @@ void switching() {
 	t.command = 2;
 	(void)apps::stepBattleScreen(t, press({Action::Confirm}), pacing);
 	PT_CHECK(t.menu == apps::BattleMenu::Commands && t.notice);
+}
+
+// SHIFT's question (battle-view.md, Battle style): after the beats, the foe hidden; Keep battling answers none;
+// Switch Pokémon opens the members, Cancel goes back, and a member standing and not out is the answer.
+void question() {
+	const apps::Pacing pacing;
+	sim::battle::Data d = data();
+	d.trainers.resize(3);
+	d.trainers[2].trainerClass = 1;
+	apps::BattleText words = text();
+	words.battle.resize(1300);
+	words.trainerClasses.resize(2);
+	words.trainerNames.resize(3);
+	for (const bool keep : {true, false}) {
+		apps::BattleScreen s = apps::openBattle(battle(sim::battle::Kind::Trainer), d, words, pacing);
+		(void)runBeats(s, pacing);
+		s.menu = apps::BattleMenu::None;
+		s.party = {s.shown.battlers[0], s.shown.battlers[0], s.shown.battlers[0]};
+		s.party[1].hp = 0;
+		apps::askSwitch(s, 2, d, words, pacing);
+		PT_CHECK(s.asking && s.beats.size() == 2 && s.beats[1].entry == 835);
+		(void)runBeats(s, pacing);
+		PT_CHECK(s.menu == apps::BattleMenu::Question && s.answerCursor == 0 && s.foeHidden && !s.answered);
+		if (keep) {
+			(void)apps::stepBattleScreen(s, press({Action::Down}), pacing);
+			(void)apps::stepBattleScreen(s, press({Action::Confirm}), pacing);
+			PT_CHECK(s.answered && !*s.answered && s.menu == apps::BattleMenu::None);
+			continue;
+		}
+		(void)apps::stepBattleScreen(s, press({Action::Confirm}), pacing);
+		PT_CHECK(s.menu == apps::BattleMenu::Members && s.member == 0);
+		(void)apps::stepBattleScreen(s, press({Action::Cancel}), pacing);
+		PT_CHECK(s.menu == apps::BattleMenu::Question);
+		(void)apps::stepBattleScreen(s, press({Action::Confirm}), pacing);
+		PT_CHECK(!apps::stepBattleScreen(s, press({Action::Confirm}), pacing) && !s.answered);  // out
+		(void)apps::stepBattleScreen(s, press({Action::Right}), pacing);
+		PT_CHECK(!apps::stepBattleScreen(s, press({Action::Confirm}), pacing) && !s.answered);  // fainted
+		(void)apps::stepBattleScreen(s, press({Action::Left}), pacing);
+		(void)apps::stepBattleScreen(s, press({Action::Down}), pacing);
+		PT_CHECK(!apps::stepBattleScreen(s, press({Action::Confirm}), pacing));
+		PT_CHECK(s.answered && *s.answered == 2 && s.menu == apps::BattleMenu::None);
+	}
 }
 
 // A double battle (battle-view.md, Double battles): battler 0 then 2 is asked; a move at one foe goes to the target
@@ -735,6 +778,56 @@ void doubleFromScript(const rom::Image &image, const fs::Tree &tree, const rende
 	std::printf("battle_screen_test: trainer 65's double battle in play, the first turn refused: %s\n", refused.c_str());
 }
 
+// Trainer 4 (two Pokémon) from a script with the new game's options, SHIFT: after its first faints, the question,
+// Switch Pokémon and the second member, which comes in free and wins.
+void shiftFromScript(const rom::Image &image, const fs::Tree &tree, const render::Device &device) {
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 342;
+	options.at = std::array<std::int32_t, 2>{115, 854};
+	options.facing = sim::Facing::Right;
+	sim::battle::Battler strong{.species = 390, .level = 30, .attack = 80, .defence = 60, .speed = 70, .spAttack = 60,
+								.spDefence = 60, .hp = 90, .maxHp = 90, .moves = {33, 0, 0, 0}, .pp = {35, 0, 0, 0}};
+	options.party = {strong, strong};
+	options.party[1].hp = 77;
+	options.scripts.options = sim::options::kNewGameWord;
+	options.scripts.battle = script::BattleRequest{.enemy1 = 4};
+	auto made = apps::Game::create(image, options);
+	auto play = apps::BattlePlay::create(image, tree);
+	PT_CHECK(made.has_value() && play.has_value());
+	if (!made || !play) {
+		return;
+	}
+	apps::Game &g = **made;
+	g.pin({.battleSeed = 0x310CFF19u});
+	PT_CHECK(g.step({}) && g.battle() && g.wild().shift && play->active(g));
+	play->setDrain(apps::HpDrain::Game, 0);
+	bool asked = false, drawnRight = false;
+	for (int frames = 0; frames < 40000 && play->active(g); ++frames) {
+		const auto &screen = play->screen();
+		input::Actions keys;
+		if (screen && screen->menu == apps::BattleMenu::Question && !asked) {
+			asked = true;
+			drawnRight = drawnAsPicture(*play, device);
+			PT_CHECK(g.wild().switchOffered && screen->foeHidden);
+			keys = press({Action::Confirm});
+		} else if (screen && screen->menu == apps::BattleMenu::Members) {
+			keys = press({screen->member == 0 ? Action::Right : Action::Confirm});
+		} else if (screen && screen->menu != apps::BattleMenu::None) {
+			keys = press({Action::Confirm});
+		}
+		auto stepped = play->step(g, keys);
+		if (!stepped) {
+			std::printf("battle_screen_test: SHIFT step refused: %s\n", stepped.error().message.c_str());
+			PT_CHECK(stepped.has_value());
+			break;
+		}
+	}
+	PT_CHECK(asked && drawnRight && !play->active(g) && g.wild().last == sim::wild::Outcome::Won);
+	PT_CHECK(g.wild().fighting == 1 && g.wild().party[0].hp == 90);
+	std::printf("battle_screen_test: trainer 4 under SHIFT, asked and switched to the second member\n");
+}
+
 void playersGame() {
 	const char *path = std::getenv("PT_ROM");
 	auto image = path != nullptr ? rom::Image::load(path) : std::unexpected(rom::Error{"PT_ROM not set"});
@@ -749,6 +842,7 @@ void playersGame() {
 		faintThenSwitch(*image, tree, **device);
 		catchFromGrass(*image, tree, **device);
 		doubleFromScript(*image, tree, **device);
+		shiftFromScript(*image, tree, **device);
 	}
 }
 
@@ -761,6 +855,7 @@ int main() {
 	turn();
 	throwing();
 	switching();
+	question();
 	playersRom();
 	playersGame();
 	return test::finish("battle_screen_test");
