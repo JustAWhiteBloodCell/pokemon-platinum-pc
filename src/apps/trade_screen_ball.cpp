@@ -98,4 +98,8 @@ std::optional<TradeBall> tradeBall(std::uint32_t frame) {
 	return std::nullopt;
 }
 
+std::optional<TradeBall> tradeBallShown(std::uint32_t frame) {
+	return frame < kBallShownLate ? std::nullopt : tradeBall(frame - kBallShownLate);
+}
+
 }  // namespace pt::apps

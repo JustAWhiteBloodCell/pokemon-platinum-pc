@@ -192,6 +192,7 @@ void ball() {
 	PT_CHECK(at(474)[0] == 0x555A && at(508)[0] == 0x7BDE && at(532)[0] == 0x677A && at(534) == at(532));
 	PT_CHECK(tradeBall(500)->alpha == apps::kBallOpaque);
 	PT_CHECK(!tradeBall(2143) && tradeBall(2144) && tradeBall(2247) && !tradeBall(2248));
+	PT_CHECK(!apps::tradeBallShown(392) && apps::tradeBallShown(393) == tradeBall(388) && !apps::tradeBallShown(2));
 	PT_CHECK(tradeBall(2144)->alpha == 1 && tradeBall(2150)->alpha == 6 && tradeBall(2182)->alpha == 30 &&
 			 tradeBall(2184)->alpha == apps::kBallOpaque);
 	PT_CHECK(angles(2144)[1] == 0 && angles(2186)[1] == 0x5000 && angles(2188)[1] == 0x5F85 && angles(2244)[1] == 0x4EFF);
@@ -223,7 +224,7 @@ void drawnBall(const rom::Image &image, const char *folder) {
 		}
 		const render::Picture flat = apps::tradePicture(*art, s, *given, *received, nullptr);
 		auto texture = renderer->makeTexture(flat, {render::Filter::Nearest, true});
-		auto scene = texture ? drawing->scene(*renderer, *texture, apps::tradeBall(frame))
+		auto scene = texture ? drawing->scene(*renderer, *texture, apps::tradeBallShown(frame))
 							 : std::unexpected(rom::Error{texture.error().message});
 		auto drawn = scene ? renderer->render(*scene) : std::unexpected(render::Error{scene.error().message});
 		PT_CHECK(drawn && drawn->extent == render::kDsScreen);

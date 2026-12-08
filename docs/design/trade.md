@@ -39,12 +39,11 @@ it is not shown, by the rules of trade.md (The ball), stepped from the phase's s
 place, through the demo's camera (`apps::tradeView`: from (0, 0, 300) toward the origin, half the field of view 0xFA4,
 aspect 4:3, clip planes 1 and 1000 where the game's near plane is 0), over the 2D picture as a quad at the far end of
 the view; its alpha below 31 mixes it. In play `TradePlay::scene` draws the demo's frame this way.
+The picture of frame N draws the ball of N − 5 (`tradeBallShown`; trade.md, Pictures and frames).
 `tools/harness/trade_ball.py` with `PT_BALL_SHOTS` and the engine's pictures compares them with the game's screen:
-the ball has the game's place, size and turn (`likely`, seen side by side), but 645 px differ at 454 and 505 at 2204,
-all the ball's: the game lights it (the DS's lights, not read; ours is unlit), it stands a few pixels higher at 454
-(not explained), and at 2204 the game shows it much darker (not explained; the explainer reads a write of the blend
-register in phase 6). `tools/harness/trade_check.py` does not compare frames with the ball: its shots in phase 0
-were found not to be the frames it names while the ball moves.
+the ball has the game's place, size and turn, and 336 px differ at 454 and 221 at 2204, all on the ball's white half,
+which the game lights and shades grey: model 27 is lit by light 0 (the explainer's reading, trade.md, The ball), and
+our models carry no normals yet, so ours is unlit.
 
 ## In play
 
@@ -60,6 +59,6 @@ Not run: pt_play on a real trader with a window (the field's frames before and a
 
 ## Not built yet
 
-- The ball's lighting and phase 6's darkening, above.
+- The ball's lighting, above.
 - The demo's picture past phases 0 and 6, and in them: the glows and flashes
   (cells of members 7-10) and the light streaks (11-14).

@@ -12,8 +12,10 @@ When the script has ended, party entry 0 is decrypted and compared with fld_trad
 the OT id, the six IVs in the record's order, the five contest values, the personality, the OT gender, the language,
 the nickname and the OT name as message bank 370's entries n and n + 4 of msgdata/pl_msg.narc, and the level of the
 member given. Also the received species' caught and seen bits, and the met fields as read (printed only).
-With PT_TRADE_SHOTS set to a folder (in .harness/, never the repository), both screens are saved every 50 frames of
-the demo. Cases, each in its own process: trades 0-3. About 1 minute each.
+With PT_TRADE_SHOTS set to a folder (in .harness/, never the repository), both screens are saved showing the engine's
+frames 4, 54, 104 and on every 50 (the picture after the game runs demo frame d, counted from its init, is the
+engine's frame d + 1), each file named by that frame;
+PT_TRADE_SHOT_FRAMES (frames with commas) takes the shots on those frames instead. Cases, each in its own process: trades 0-3. About 1 minute each.
 usage: run.sh trade_swap.py ROM [trade]
 """
 import os
@@ -45,7 +47,7 @@ ROW, DEMO_LEAD = 256 * 3, 34   # bytes a screen row; the demo's init, frames aft
 # Rows of the two screens stacked (top 0-191, bottom 192-383): each screen's picture above the message box, and its box.
 REGIONS = ((0, 144), (144, 192), (192, 336), (336, 384))
 REGION_NAMES = ("top", "top box", "bottom", "bottom box")
-SHOT_FROM, SHOT_EVERY = 38, 50   # the demo's init is about 34 frames after the 73
+SHOT_FIRST, SHOT_EVERY = 4, 50   # demo frames of the shots
 GIVEN_LEVEL = 17
 END = 0xFFFF
 
@@ -99,15 +101,22 @@ def case(rom_path: str, trade: int) -> bool:
 
     at = sc.handler(nds, 73)
     nds.hook("exec", at, on73)
-    for addr, kind, regs in ((BUILD, "build", ("r2",)), (WRITE, "write", ("r2",)), (INIT, "init", ()),
+    for addr, kind, regs in ((BUILD, "build", ("r2",)), (WRITE, "write", ("r2",)),
                              (EXIT, "exit", ()), (SEQUENCE, "sequence", ("r0",)), (CRY, "cry", ("r0", "r1")),
                              (MUSIC, "music", ("r0", "r1")), (FANFARE, "fanfare", ("r0",)), (PRINT, "print", ())):
         nds.hook("exec", addr, mark(kind, *regs))
     for phase, addr in enumerate(PHASES):
         nds.hook("exec", addr, lambda a, s, phase=phase: log.append((nds.frame - start[0], "phase", phase)))
+    init = [None]
+
+    def on_init(addr, size):
+        init[0] = nds.frame
+
+    nds.hook("exec", INIT, lambda a, s: (on_init(a, s), mark("init")(a, s)))
     held = os.environ.get("PT_TRADE_HOLD")
     nds.hold("a")
     shots, swaps = os.environ.get("PT_TRADE_SHOTS"), []
+    listed = {int(f) for f in os.environ.get("PT_TRADE_SHOT_FRAMES", "").split(",") if f}
     bright = {name: [] for name in BRIGHT}
     changes = {} if os.environ.get("PT_TRADE_CHANGES") else None
     for f in range(FRAMES):
@@ -120,8 +129,14 @@ def case(rom_path: str, trade: int) -> bool:
         top = nds.u16(POWER) >> 15 & 1
         if not swaps or swaps[-1][1] != top:
             swaps.append((nds.frame - start[0], top))
-        shot = shots and f >= SHOT_FROM and (f - SHOT_FROM) % SHOT_EVERY == 0
-        nds.run(1, render=1 if shot or changes is not None else 0)
+        demo = None if init[0] is None else nds.frame - init[0]
+        # The picture after the game runs demo frame d is the engine's frame d + 1 (trade.md, The demo), which names
+        # the shot. The frame before a shot is drawn too: the emulator draws 3D only on frames it renders.
+        def shown(d):
+            return shots and d is not None and (d in listed if listed else d >= SHOT_FIRST and (d - SHOT_FIRST) % SHOT_EVERY == 0)
+        shot = shown(None if demo is None else demo + 1)
+        before_shot = shown(None if demo is None else demo + 2)
+        nds.run(1, render=1 if shot or before_shot or changes is not None else 0)
         if changes is not None:
             rgb = nds.screens()
             now = tuple(zlib.crc32(rgb[a * ROW:b * ROW]) for a, b in REGIONS)
@@ -130,7 +145,7 @@ def case(rom_path: str, trade: int) -> bool:
                     changes.setdefault(name, []).append(nds.frame - start[0] - DEMO_LEAD)
             changes["last"] = now
         if shot:
-            nds.screenshot(Path(shots) / f"trade{trade}-{f - SHOT_FROM:04d}.png", "both")
+            nds.screenshot(Path(shots) / f"trade{trade}-{demo + 1:04d}.png", "both")
     nds.hook("exec", at, None)
     for line in log:
         print(trade, *line)

@@ -112,7 +112,7 @@ Result<render::Scene> TradePlay::scene(render::Renderer &renderer) {
 		drawn_ = screen_;
 	}
 	// The picture shows demo frame `frame` once the steps before it have run (as trade_screen_test draws it).
-	return drawing_.scene(renderer, *texture_, tradeBall(screen_->frame));
+	return drawing_.scene(renderer, *texture_, tradeBallShown(screen_->frame));
 }
 
 void TradePlay::pictureEnded() { gone_ = std::exchange(leaving_, {}); }

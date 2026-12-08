@@ -1,7 +1,7 @@
 """The trade demo's pictures against the game's (docs/design/trade.md, The picture).
 
 Runs trade_swap.py for trades 2 and 0 with PT_TRADE_SHOTS, which saves both screens every 50 frames of the demo
-(the file named S is demo frame S + 4), and compares the engine's pictures that trade_screen_test writes with
+(each file named by its frame from the demo's init), and compares the engine's pictures that trade_screen_test writes with
 PT_TRADE_PICTURES into ENGINE_DIR (tN-FFFF.ppm, magenta where clear) with the screen the game shows them on at that
 frame (trade.md, The demo: the bottom in phase 0, the top in phase 6), at 5 bits a colour. Prints the count that
 differ for each, and fails if any differ.
@@ -19,7 +19,6 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from nds import ROOT  # noqa: E402
 
-SHOT_LEAD = 4      # a shot named S is the demo's frame S + 4
 WIDTH, HEIGHT = 256, 192
 PHASE6 = 2103      # from this frame engine A is on the top screen
 CLEAR = b"\xff\x00\xff"
@@ -68,7 +67,7 @@ def main() -> int:
         subprocess.run([sys.executable, "-I", str(HERE / "trade_swap.py"), rom, str(trade)], env=env,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
         for frame in frames:
-            game = png(shots / f"trade{trade}-{frame - SHOT_LEAD:04d}.png")
+            game = png(shots / f"trade{trade}-{frame:04d}.png")
             top = 0 if frame >= PHASE6 else HEIGHT
             mine = ppm(engine / f"t{trade}-{frame:04d}.ppm")
             differ = 0

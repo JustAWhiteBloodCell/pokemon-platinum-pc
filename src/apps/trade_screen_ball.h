@@ -22,4 +22,9 @@ inline constexpr std::uint8_t kBallOpaque = 31;
 // The ball on demo frame `frame` (from the demo's first frame, as TradeScreen::frame), or none while it is not shown.
 [[nodiscard]] std::optional<TradeBall> tradeBall(std::uint32_t frame);
 
+// Frames from the ball's place to the screen that shows it (trade.md, The ball: the game's picture of frame N shows the
+// ball of N - 5 or N - 6), and the ball the picture of `frame` shows.
+inline constexpr std::uint32_t kBallShownLate = 5;
+[[nodiscard]] std::optional<TradeBall> tradeBallShown(std::uint32_t frame);
+
 }  // namespace pt::apps

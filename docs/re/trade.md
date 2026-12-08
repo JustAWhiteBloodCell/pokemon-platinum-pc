@@ -129,6 +129,19 @@ reading, not read in the harness). It shows for that one step; the ball opens at
 
 The explainer's first start of (0, 26.5, 26.5) for phase 0 gave z wrongly; its later reading has 115.5.
 
+**Pictures and frames** (`confirmed` by `tools/harness/trade_check.py` and `trade_ball.py`). The picture the game
+shows after it runs demo frame d is the engine's frame d + 1: the fade at 2804 matches only so, and the static
+frames 254 and 2504 too. The 3D ball on it is the record of 5 or 6 frames before (the engine's frame N shows the
+ball of N − 5; the two are not told apart, the ball moving every 2 frames): of lags 0 to 10, 5 and 6 give the
+fewest pixels differing at 400, 420, 428, 440, 454, 472 and 500. A shot of the emulator alone shows the 3D of the
+last frame it rendered, so both scripts render the frame before each shot.
+
+**Light** (`likely`, the explainer's reading, out/trade-demo-light.txt; not changed in the harness). The demo sets no
+light or material: each phase's 3D start leaves light 0 white along (−0.578, −0.578, −0.578), and model 27's one
+material lights it by light 0 alone, with diffuse and ambient (25, 25, 25) of 31 and the shape's normals. Phase 6's
+blend registers (alpha blend of the 3D layer over BG 2, then brightening to white at the bounce and back as the
+Pokémon shows) darken nothing.
+
 Which screen shows the 3D ball, the sprites and the text (bit 15 of 0x04000304, read each frame): the bottom from
 phase 0's start, the top from 758 (inside phase 1, as the ball climbs), the bottom again at 1158 (phase 2), the top
 from 1200, the bottom at 1707 (inside phase 4) and the top from 1779 (phase 5) to the end. The other screen shows the

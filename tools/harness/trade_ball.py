@@ -4,7 +4,8 @@ to 350 are found. For each, the 16 words from 0x10 before it are logged on every
 to 540 and from 2095 to 2330, with the frames (from the demo's init) on which sound 1510 starts. Each logged frame's
 shown flag, place, angles and (phase 6) alpha are compared with the rules of trade.md, The ball (the same rules as
 apps::tradeBall), and the frames that differ are printed. With PT_BALL_SHOTS set to a folder (in .harness/, never the
-repository), both screens are saved at each frame of SHOTS (named by the demo frame); with ENGINE_DIR also given,
+repository), both screens are saved at each frame of SHOTS (named by the engine's frame they show: the picture after
+the game runs demo frame d is the engine's frame d + 1, as trade_swap.py names its shots); with ENGINE_DIR also given,
 the engine's pictures of trade_screen_test (PT_TRADE_PICTURES, t2-0454.ppm and t2-2204.ppm) are compared with the
 game's screen at those frames, at 5 bits a colour, and the pixels that differ are counted (printed, not failed).
 About 1 minute.
@@ -147,15 +148,16 @@ def main() -> int:
             if now != before:
                 print(demo(), " | ".join(" ".join(f"{v:x}" for v in block) for block in now))
             before = now
-            if shots and demo() in SHOTS:
-                nds.run(1, render=1)
-                nds.screenshot(Path(shots) / f"ball-{demo() - 1:04d}.png", "both")
-                continue
             want, got = predicted(demo()), seen(now[0], first > DROP[1])
             checked = demo() < DROP[1] + 4 or demo() >= MADE
             if checked and ((want is None) != (got[0] == 0) or (want is not None and want != got)):
                 differ.append(demo())
-            nds.run(1)
+            # The picture after this frame is the engine's next frame. The frame before a shot is drawn too: the
+            # emulator draws 3D only on frames it renders, so a shot alone would show an older ball.
+            shot = shots and demo() + 1 in SHOTS
+            nds.run(1, render=1 if shot or (shots and demo() + 2 in SHOTS) else 0)
+            if shot:
+                nds.screenshot(Path(shots) / f"ball-{demo():04d}.png", "both")
     ok = bool(addrs) and differ == UNEXPLAINED
     print("frames that differ from the rules:", differ)
     print("1510 at", bounces)
