@@ -14,7 +14,7 @@ std::unexpected<Error> fail(std::string message) {
 }
 
 // The target fields of the move records the turn plays (moves.md): one chosen battler, both foes, or the user.
-constexpr std::uint16_t chosenTarget = 0x00, bothFoes = 0x04, user = 0x10;
+constexpr std::uint16_t chosenTarget = 0x00, bothFoes = 0x04, user = 0x10, userSide = 0x20;
 constexpr std::uint32_t doubleFlag = 0x80;  // ORed into the trainer's flags in a double battle: flag 7
 
 bool standing(const DoubleState &s, std::uint8_t b) {
@@ -83,7 +83,7 @@ Result<void> hitOne(DoubleState &s, std::uint8_t who, std::uint8_t target, const
 	Battler &self = s.battlers[who], &foe = s.battlers[target];
 	Action a{.battler = who, .slot = choice.slot, .target = target, .move = self.moves[choice.slot]};
 	if (s.criticals) {
-		a.critical = s.rng.next() % 16 == 0;
+		a.critical = s.rng.next() % 16 == 0 && s.chant[target % 2] == 0;  // the draw under Lucky Chant too
 	}
 	const auto random = static_cast<std::uint8_t>(100 - s.rng.next() % 16);
 	if (m.effect == neverMiss) {
@@ -305,6 +305,19 @@ Result<void> playBide(DoubleState &s, std::uint8_t who, const Choice &choice, bo
 	return {};
 }
 
+// Lucky Chant: no draw, a pass if it takes and one at the end; it fails while the side has it (battle.md, Lucky
+// Chant).
+void playChant(DoubleState &s, std::uint8_t who, const Choice &choice, Turn &turn) {
+	Action a{.battler = who, .slot = choice.slot, .target = who, .move = s.battlers[who].moves[choice.slot]};
+	a.hit = s.chant[who % 2] == 0;
+	if (a.hit) {
+		s.chant[who % 2] = 5;
+		pass(s);
+	}
+	turn.actions.push_back(a);
+	pass(s);
+}
+
 // Damage to `target`, with Bide's store (battle.md, Bide).
 void strike(DoubleState &s, std::uint8_t who, std::uint8_t target, std::uint16_t dealt) {
 	Battler &foe = s.battlers[target];
@@ -334,7 +347,7 @@ Result<void> playOther(DoubleState &s, std::uint8_t who, const Choice &choice, c
 		const std::uint16_t first = s.rng.next() % 4;  // 0x022422D9, as in a single battle (battle.md, Multi-hit moves)
 		const int count = first < 2 ? first + 2 : s.rng.next() % 4 + 2;
 		for (int i = 0; i < count && foe.hp > 0; ++i) {
-			const bool critical = s.criticals && s.rng.next() % 16 == 0;
+			const bool critical = s.criticals && s.rng.next() % 16 == 0 && s.chant[target % 2] == 0;
 			const auto random = static_cast<std::uint8_t>(100 - s.rng.next() % 16);
 			if (i == 0) {
 				auto hit = hits(self, foe, m, s.rng.next());
@@ -432,7 +445,7 @@ Result<void> played(std::uint16_t move, const Data &data) {
 	const auto change = statChange(mv);
 	if ((damaging(mv) && (mv.target == chosenTarget || mv.target == bothFoes)) ||
 	    (change && (change->self ? mv.target == user : mv.target == chosenTarget || mv.target == bothFoes)) ||
-	    (mv.effect == bide && mv.target == user) ||
+	    (mv.effect == bide && mv.target == user) || (mv.effect == luckyChant && mv.target == userSide) ||
 	    ((mv.effect == putToSleep || mv.effect == confuse || mv.effect == paralyse || mv.effect == levelDamage ||
 	      (mv.effect == multiHit && mv.kind < 2)) &&
 	     mv.target == chosenTarget)) {
@@ -539,7 +552,8 @@ Result<Choice> chooseEnemy(DoubleState &state, std::uint8_t battler, const Data 
 		// The second battler of a one-trainer double reads no flags of the trainer's (battle.md, Double battles: the AI).
 		const std::uint32_t flags = (battler == 1 ? state.aiFlags : 0) | doubleFlag;
 		auto scored = scoreMoves(state.rng, self, state.battlers[i], flags, state.turns, data,
-		                         standing(state, ally) ? &state.battlers[ally] : nullptr, &state.battlers[i ^ 2u]);
+		                         standing(state, ally) ? &state.battlers[ally] : nullptr, &state.battlers[i ^ 2u],
+		                         state.chant[battler % 2] != 0);
 		if (!scored) {
 			return std::unexpected(scored.error());
 		}
@@ -693,6 +707,10 @@ Result<Turn> step(DoubleState &live, const TurnInput &input, const Data &data) {
 		const auto change = statChange(*moves[who]);
 		const std::uint16_t e = moves[who]->effect;
 		const bool other = e == putToSleep || e == confuse || e == paralyse || e == levelDamage || e == multiHit;
+		if (e == luckyChant) {
+			playChant(state, who, choice[who], turn);
+			continue;
+		}
 		auto played = e == bide ? playBide(state, who, choice[who], biding, turn)
 		              : other ? playOther(state, who, choice[who], *moves[who], data, turn)
 		              : change ? playStat(state, who, choice[who], *moves[who], *change, speedOrder, turn)
@@ -732,6 +750,11 @@ Result<Turn> step(DoubleState &live, const TurnInput &input, const Data &data) {
 		turn.squeezed[b] = *squeezed;
 		if ((x.condition & trapTurns) == 0) {
 			state.trapper[b] = 4;
+		}
+	}
+	for (std::uint8_t &left : state.chant) {
+		if (left != 0) {
+			--left;  // battle.md, Lucky Chant
 		}
 	}
 	// The turn's end (battle.md, Double battles: a whole turn): two sorts, the closing pass from 0x0224BAAE, a sort.
@@ -775,8 +798,8 @@ Result<void> replace(DoubleState &state, std::uint8_t battler, const Battler &me
 namespace {
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'D'};
-constexpr std::uint32_t kVersion = 7;
-constexpr std::size_t kSize = 4 + 4 + 4 * battlerBytes + 4 + 4 + 1 + 4 + 4 + 1 + 1 + 1 + 4 + 4 * 2 + 4 + 4;
+constexpr std::uint32_t kVersion = 8;
+constexpr std::size_t kSize = 4 + 4 + 4 * battlerBytes + 4 + 4 + 1 + 4 + 4 + 1 + 1 + 1 + 4 + 4 * 2 + 4 + 2 + 4;
 
 void put(std::vector<std::uint8_t> &out, std::uint32_t v, int bytes) {
 	for (int i = 0; i < bytes; ++i) {
@@ -827,6 +850,9 @@ std::vector<std::uint8_t> save(const DoubleState &s) {
 	for (std::uint8_t b : s.struckBy) {
 		put(out, b, 1);
 	}
+	for (std::uint8_t v : s.chant) {
+		put(out, v, 1);
+	}
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -873,6 +899,12 @@ Result<DoubleState> load(std::span<const std::uint8_t> bytes) {
 		b = static_cast<std::uint8_t>(get(bytes, at, 1));
 		if (b > 4) {
 			return fail(std::format("the double battle state names battler {} as a Bide's last attacker", b));
+		}
+	}
+	for (std::uint8_t &v : s.chant) {
+		v = static_cast<std::uint8_t>(get(bytes, at, 1));
+		if (v > 5) {
+			return fail("the double battle state has a Lucky Chant past 5 turns");
 		}
 	}
 	if (criticals > 1 || ended > 1) {

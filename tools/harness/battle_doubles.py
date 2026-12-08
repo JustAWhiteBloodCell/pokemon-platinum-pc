@@ -102,6 +102,10 @@ CASES.update({f"guard{k}": Case((0x52000000 + 0x3E5F7A1 * k) & 0xFFFFFFFF, 10, G
 # and beside Tackle for both foes (Magnemite under flags 0 and 7, Ralts under flag 7).
 CALM = {**moves(0, 33, 33), **moves(2, 347), **moves(1, 33, 347), **moves(3, 33, 347), **LONG}
 CASES.update({f"calm{k}": Case((0x53000000 + 0x2E6F7B1 * k) & 0xFFFFFFFF, 10, CALM) for k in range(6)})
+# Lucky Chant (381, effect 240: no critical hits on the user's side for 5 turns) alone for battler 2, and beside
+# Tackle for both foes.
+CHANT = {**moves(0, 33, 33), **moves(2, 381), **moves(1, 33, 381), **moves(3, 33, 381), **LONG}
+CASES.update({f"chant{k}": Case((0x54000000 + 0x2E6F7B1 * k) & 0xFFFFFFFF, 10, CHANT) for k in range(6)})
 # Quick Attack (98, priority +1) for both player battlers: the turn's order puts priority first, at speeds 9, 10, 9 and
 # 9 (battle.md, Double battles: sorting by speed). Flag 7 with Quick Attack in the AI is not measured (O90).
 QUICK_DOUBLES = {**moves(0, 98, 98), **moves(2, 98, 98), **PLAIN_FOES, **LONG}

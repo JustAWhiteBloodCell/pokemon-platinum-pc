@@ -339,6 +339,7 @@ void saveAndLoad() {
 	s.reserves = 2;
 	s.replacing = 2;
 	s.trapper = {4, 0, 4, 2};
+	s.chant = {0, 5};
 	auto bytes = doubles::save(s);
 	auto back = doubles::load(bytes);
 	PT_CHECK(back && *back == s);
@@ -452,13 +453,14 @@ void gamesTurns() {
 		if (r.name.starts_with("natural"))
 			continue;  // their moves have effects the engine does not play
 		std::uint8_t reserves = r.name.starts_with("replace") ? 1 : 0;  // battle_doubles.py's third member
-		DoubleState carried;  // what the record does not hold: the holds and Bide's stores, from the engine's last turn
+		DoubleState carried;  // what the record does not hold: the holds, Bide's stores and Lucky Chant, from the engine's last turn
 		for (std::size_t k = 0; k < r.turns.size(); ++k) {
 			const auto &want = r.turns[k];
 			DoubleState s;
 			s.trapper = carried.trapper;
 			s.stored = carried.stored;
 			s.struckBy = carried.struckBy;
+			s.chant = carried.chant;
 			s.battlers = k == 0 ? r.start : r.turns[k - 1].battlers;
 			s.rng.state = want.rng;
 			s.aiFlags = d->trainers[368].aiFlags;

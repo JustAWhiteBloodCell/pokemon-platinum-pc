@@ -29,6 +29,7 @@ struct DoubleState {
 	// By battler, while it bides: the damage taken, and the last battler that dealt it, 4 for none (battle.md, Bide).
 	std::array<std::uint16_t, 4> stored{};
 	std::array<std::uint8_t, 4> struckBy{4, 4, 4, 4};
+	std::array<std::uint8_t, 2> chant{};  // Lucky Chant's turns left on the player's side and the trainer's
 	bool operator==(const DoubleState &) const = default;
 };
 

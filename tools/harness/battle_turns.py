@@ -191,6 +191,22 @@ CASES.update({
 	                                {**LONG, (1, 0x0C): u16(45) + u16(CALM_MIND), (1, 0x2C): bytes([40, 20]),
 	                                 (1, 0x1D): bytes([12]), (0, 0x19): bytes([0])}) for k in range(8)},
 })
+# Lucky Chant (381, effect 240: no critical hits on the user's side for 5 turns): the player's every turn, and the
+# trainer's Pokémon's beside Tackle; in the wild battle, where critical hits are drawn, the player's against the
+# Starly's Tackle and Growl, and the Starly's beside Tackle against the player's Tackle.
+LUCKY_CHANT = 381
+CASES.update({
+	**{f"chant-player{k}": Case(TRAINER, (0x5F100000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 10,
+	                            {**LONG, **player_move(LUCKY_CHANT, 30)}) for k in range(6)},
+	**{f"chant-trainer{k}": Case(TRAINER, (0x5F200000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 10,
+	                             {**LONG, (1, 0x0C): u16(33) + u16(LUCKY_CHANT), (1, 0x2C): bytes([30, 30])})
+	   for k in range(6)},
+	**{f"chant-wild{k}": Case(WILD, (0x5F300000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 10,
+	                          {**LONG, **player_move(LUCKY_CHANT, 30)}) for k in range(6)},
+	**{f"chant-wild-foe{k}": Case(WILD, (0x5F400000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 10,
+	                              {**LONG, **player_move(33), (1, 0x0C): u16(33) + u16(LUCKY_CHANT),
+	                               (1, 0x2C): bytes([30, 30])}) for k in range(6)},
+})
 # Quick Attack (98, effect 103, priority +1; battle.md, Turn order): the slower player's in slot 0, the slower Starly's
 # or the trainer's Pokémon's beside Tackle, and both at one speed, where the priorities differ on a tie.
 QUICK, SPEED = 98, 0x06

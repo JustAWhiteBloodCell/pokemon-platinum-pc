@@ -528,7 +528,8 @@ Result<std::uint8_t> chooseTrainer(BattleState &state, const Data &data, std::op
 	for (int i = 0; i < 4; ++i) {
 		state.rng.next();  // one per slot; nothing seen depended on them (battle.md, the trainer's draw 1)
 	}
-	auto scored = scoreMoves(state.rng, state.battlers[1], state.battlers[0], state.aiFlags, state.turns, data);
+	auto scored = scoreMoves(state.rng, state.battlers[1], state.battlers[0], state.aiFlags, state.turns, data, nullptr,
+	                         nullptr, state.chant[1] != 0);
 	if (!scored) {
 		return std::unexpected(scored.error());
 	}
@@ -641,7 +642,8 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 		const std::uint16_t first = state.rng.next() % 4;  // 0x022422D9
 		const int count = first < 2 ? first + 2 : state.rng.next() % 4 + 2;  // 0x022422EB
 		for (int i = 0; i < count && target.hp > 0; ++i) {
-			const bool critical = state.criticals && state.rng.next() % 16 == 0;
+			// Lucky Chant on the target's side: the draw is still taken (battle.md, Lucky Chant).
+			const bool critical = state.criticals && state.rng.next() % 16 == 0 && state.chant[1 - who] == 0;
 			const auto random = static_cast<std::uint8_t>(100 - state.rng.next() % 16);
 			if (i == 0) {  // accuracy once, at the first strike
 				auto hit = hits(self, target, m, state.rng.next());
@@ -669,7 +671,8 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 		}
 	} else if (damaging(m)) {
 		if (state.criticals) {
-			a.critical = state.rng.next() % 16 == 0;  // at stage 0 (battle.md, "Critical hits")
+			// At stage 0 (battle.md, "Critical hits"); Lucky Chant ignores the draw (battle.md, Lucky Chant).
+			a.critical = state.rng.next() % 16 == 0 && state.chant[1 - who] == 0;
 		}
 		const auto random = static_cast<std::uint8_t>(100 - state.rng.next() % 16);
 		if (m.effect == neverMiss) {
@@ -838,6 +841,13 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 				}
 			}
 		}
+	} else if (m.effect == luckyChant) {
+		// No draw; it fails while the side has it (battle.md, Lucky Chant).
+		a.hit = true;
+		failed = state.chant[who] != 0;
+		if (!failed) {
+			state.chant[who] = 5;
+		}
 	} else if (m.effect == bide) {
 		// No draw on any of its turns (battle.md, Bide).
 		a.hit = true;
@@ -878,7 +888,7 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'S'};
-constexpr std::uint32_t kVersion = 14;
+constexpr std::uint32_t kVersion = 15;
 
 void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes) {
 	for (int i = 0; i < bytes; ++i) {
@@ -903,7 +913,7 @@ std::uint32_t checksum(std::span<const std::uint8_t> bytes) {
 	return h;
 }
 
-constexpr std::size_t kSize = 4 + 4 + 1 + 2 * battlerBytes + 4 + 4 + 1 + 4 + 1 + 1 + 1 + 1 + 5 * (battlerBytes + 1) + 1 + 2 + 1 + 1 + 2 * 2 + 4;
+constexpr std::size_t kSize = 4 + 4 + 1 + 2 * battlerBytes + 4 + 4 + 1 + 4 + 1 + 1 + 1 + 1 + 5 * (battlerBytes + 1) + 1 + 2 + 1 + 1 + 2 * 2 + 2 + 4;
 
 }  // namespace
 
@@ -1858,6 +1868,11 @@ Result<Turn> step(BattleState &state, const TurnInput &input, const Data &data) 
 		b.hp = static_cast<std::uint16_t>(b.hp - *squeezed);
 		turn.squeezed[who] = *squeezed;
 	}
+	for (std::uint8_t &left : state.chant) {
+		if (left != 0) {
+			--left;  // battle.md, Lucky Chant
+		}
+	}
 	if (tie) {
 		state.rng.next();  // two sorts at the turn's end, before its closing pair, and one after
 		state.rng.next();
@@ -1982,6 +1997,9 @@ std::vector<std::uint8_t> save(const BattleState &s) {
 	for (std::uint16_t v : s.stored) {
 		put(out, v, 2);
 	}
+	for (std::uint8_t v : s.chant) {
+		put(out, v, 1);
+	}
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -2034,6 +2052,12 @@ Result<BattleState> load(std::span<const std::uint8_t> bytes) {
 	for (std::uint16_t &v : s.stored) {
 		v = static_cast<std::uint16_t>(get(bytes, at, 2));
 	}
+	for (std::uint8_t &v : s.chant) {
+		v = static_cast<std::uint8_t>(get(bytes, at, 1));
+		if (v > 5) {
+			return fail("the battle state has a Lucky Chant past 5 turns");
+		}
+	}
 	if (unknown > 1 || caught > 1 || (caught == 1 && (over == 0 || ran == 1))) {
 		return fail("the battle state has a damaged flag");
 	}
@@ -2053,7 +2077,8 @@ Result<BattleState> load(std::span<const std::uint8_t> bytes) {
 
 Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battler &target, std::uint32_t flags,
                                       std::uint32_t turn,
-                                      const Data &data, const Battler *partner, const Battler *targetPartner) {
+                                      const Data &data, const Battler *partner, const Battler *targetPartner,
+                                      bool chanting) {
 	std::array<int, 4> score{};
 	std::array<const Move *, 4> moves{};
 	for (std::size_t s = 0; s < 4; ++s) {
@@ -2069,11 +2094,15 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 			return std::unexpected(m.error());
 		}
 		const std::uint16_t e = (*m)->effect;
-		if (!aiDamaging(**m) && !statChange(**m) && e != confuse && e != putToSleep && e != paralyse && e != bide) {
+		if (!aiDamaging(**m) && !statChange(**m) && e != confuse && e != putToSleep && e != paralyse && e != bide &&
+		    e != luckyChant) {
 			return fail(std::format("battle: the trainer AI with a move of effect {} is not measured", (*m)->effect));
 		}
 		if (e == recoil) {
 			return fail("battle: the trainer AI with a recoil move is not measured");
+		}
+		if (e == luckyChant && (flags & ~0xA3u) != 0) {
+			return fail("battle: the trainer AI with Lucky Chant under flags past 0, 1, 5 and 7 is not measured");
 		}
 		constexpr std::uint16_t seismicToss = 69, nightShade = 101;
 		if (e == levelDamage && self.moves[s] != seismicToss && self.moves[s] != nightShade) {
@@ -2225,6 +2254,9 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 				}
 				if ((m->effect == putToSleep || m->effect == paralyse) && target.status != 0) {
 					score[s] -= 10;  // battle.md, Sleep
+				}
+				if (m->effect == luckyChant && chanting) {
+					score[s] -= 10;  // battle.md, Lucky Chant
 				}
 				// A stat move that cannot change anything (battle.md, The enemy's choice: stat-stage moves).
 				if (const auto change = statChange(*m)) {

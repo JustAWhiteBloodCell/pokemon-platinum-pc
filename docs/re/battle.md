@@ -490,6 +490,25 @@ double battle's turn order. The synthetic tests cover Keen Eye and a fallen targ
 **Not measured, refused by the engine:** Serene Grace on the user, Shield Dust, Clear Body, White Smoke and Hyper
 Cutter (attack) on the target, and AI flag 2 with effect 70.
 
+
+## Lucky Chant
+
+Lucky Chant (move 381, effect 240) makes no draw. It sets a counter of 5 on the user's side (the explainer reads it as
+bits 12-14 of the side word at battle context +0x1BC + 4 × side, `likely`). Each turn's end takes 1 from each side's
+counter, so it covers the turn it is used and four more. Used again while the counter is not 0, it fails, and the
+counter is not renewed. While it lasts, a hit on that side still takes its critical-hit draw, but is never critical.
+After the move, a single battle draws as after a stat move: 4 values, or a miss's 2 when it fails. A double battle
+makes a pass, then one at the end; a failed one makes only the pass at the end. In the trainer's scoring, flag 0 takes
+10 off with Lucky Chant already on the trainer's side (the explainer's reading). Flags other than 0, 1, 5 and 7 are
+refused with it.
+
+`confirmed`: `battle_turns.py`'s chant cases: the player's Lucky Chant every turn and the trainer's Pokémon's beside
+Tackle (flags 0x23), 12 cases, 120 of 120 turns; in the wild battle, where critical hits are drawn, the player's
+Lucky Chant against the Starly and the Starly's beside Tackle against the player's Tackle: 11 cases, 110 of 110 turns
+the same, and with the critical hits not stopped, 4 turns differ. `battle_doubles.py`'s chant cases: battler 2's
+Lucky Chant every turn, and both foes with Tackle beside it: 6 cases, 60 of 60 turns; with the critical hits not
+stopped, 8 differ; with a pass after a failed one, every case differs on its second turn.
+
 ## Bide
 
 **Effect 26** (Bide, priority +1, accuracy 0) takes three turns with no draw of its own. The first uses 1 PP and sets
@@ -1133,9 +1152,9 @@ moves, 63 recoils, 122 losses to poison or a burn, 67 to a hold, 81 stat drops b
 48 cases, 18 moves used by the player, and the wild Starly's or the trainer's stat moves (flags 0x23). Last run:
 **408 of 408 turns the same**.
 
-**Move coverage.** Single battles play 194 of the ROM's 470 move records: 132 damaging moves (among them effects 0,
+**Move coverage.** Single battles play 195 of the ROM's 470 move records: 132 damaging moves (among them effects 0,
 103, 6, 76, 3, 31, 48, 17, 2, 4, 125, 150, 42 and 68-73), the 34 stat-stage moves, the 3 of effect 49, the 10 of
-effects 1 and 67, the 2 of effect 87, the 12 of effect 29 and Bide (wild_test's moveSurvey prints the count). `tests/wild_test.cpp` (moveSurvey, with PT_ROM) counts which effects the early game's Pokémon use:
+effects 1 and 67, the 2 of effect 87, the 12 of effect 29, Bide and Lucky Chant (wild_test's moveSurvey prints the count). `tests/wild_test.cpp` (moveSurvey, with PT_ROM) counts which effects the early game's Pokémon use:
 273 wild Pokémon (grass slots of level 15 or less, their last four moves) and 414 trainers' Pokémon (trainers whose
 Pokémon are all level 22 or less). A Pokémon counts once per effect. The most used: plain damage 430, effect 19
 (Leer, Tail Whip) 245, effect 103 (Quick Attack's priority) 244, effect 18 (Growl) 95, effect 3 (drain: Leech Life,

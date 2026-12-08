@@ -35,6 +35,7 @@ inline constexpr std::uint16_t paralyse = 67;          // the effect: the target
 inline constexpr std::uint16_t flinchChance = 31;      // the effect: damage, then the record's chance to flinch
 inline constexpr std::uint16_t levelDamage = 87;       // the effect: damage equal to the user's level
 inline constexpr std::uint16_t multiHit = 29;          // the effect: 2-5 strikes of damage
+inline constexpr std::uint16_t luckyChant = 240;       // the effect: no critical hits on the user's side for 5 turns
 inline constexpr std::uint16_t recoil = 48;            // the effect: damage, and the user loses a quarter of it
 inline constexpr std::uint16_t neverMiss = 17;         // the effect: damage with no accuracy check (Swift)
 inline constexpr std::uint32_t poisoned = 0x08, burned = 0x10;  // the status word's bits (battle.md, Burn and poison)
@@ -104,6 +105,7 @@ struct BattleState {
 	bool ran = false;
 	bool caught = false;  // the player's ball caught the wild Pokémon; `over` is set too
 	std::array<std::uint16_t, 2> stored{};  // the damage each battler took while it bides (battle.md, Bide)
+	std::array<std::uint8_t, 2> chant{};     // Lucky Chant's turns left on each side (battle.md, Lucky Chant)
 	bool operator==(const BattleState &) const = default;
 };
 
@@ -342,10 +344,11 @@ void hold(Lcg &rng, Battler &target);
 // four values before nor the tie-break after are drawn here. In a double battle `partner` is self's ally: flag 7's
 // strongest move must beat its moves too, and `targetPartner` is the target's ally, whose HP flag 7 reads. Refused: a
 // move without PP, an effect or flag not measured. `turn` is the battle's turn, 0 for the first (flag 3 reads it).
+// `chanting`: Lucky Chant is on self's side.
 [[nodiscard]] Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battler &target,
                                                     std::uint32_t flags, std::uint32_t turn, const Data &data,
                                                     const Battler *partner = nullptr,
-                                                    const Battler *targetPartner = nullptr);
+                                                    const Battler *targetPartner = nullptr, bool chanting = false);
 
 // The damage formula (battle.md, "Damage"), stages applied to the stats first. `random` is 85-100. `spread`: a
 // double battle's 3/4 for a move that reaches more than one battler (battle.md, Double battles: spread moves).

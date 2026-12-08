@@ -647,7 +647,8 @@ void moveSurvey() {
 	for (const auto &[total, e, a, b, m] : ranked) {
 		std::printf("wild_test:   effect %3u: %4d (wild %4d, trainers %3d), e.g. move %u\n", e, total, a, b, m);
 	}
-	int damage = 0, stat = 0, confusing = 0, statusMoves = 0, fixed = 0, multi = 0, bides = 0, records = 0;  // battle.md, Move coverage
+	int damage = 0, stat = 0, confusing = 0, statusMoves = 0, fixed = 0, multi = 0, bides = 0, chants = 0;  // battle.md, Move coverage
+	int records = 0;
 	for (std::size_t m = 1; m < d.moves.size(); ++m) {
 		records += d.moves[m].pp > 0;
 		damage += battle::damaging(d.moves[m]);
@@ -657,11 +658,12 @@ void moveSurvey() {
 		fixed += d.moves[m].effect == battle::levelDamage;
 		multi += d.moves[m].effect == battle::multiHit && d.moves[m].kind < 2;
 		bides += d.moves[m].effect == battle::bide;
+		chants += d.moves[m].effect == battle::luckyChant;
 	}
 	std::printf("wild_test: single battles play %d of %d move records: %d damaging, %d stat-stage, %d confusing, %d "
-	            "putting to sleep or paralysing, %d of the user's level, %d multi-hit, %d Bide\n",
-	            damage + stat + confusing + statusMoves + fixed + multi + bides, records, damage, stat, confusing, statusMoves,
-	            fixed, multi, bides);
+	            "putting to sleep or paralysing, %d of the user's level, %d multi-hit, %d Bide, %d Lucky Chant\n",
+	            damage + stat + confusing + statusMoves + fixed + multi + bides + chants, records, damage, stat, confusing,
+	            statusMoves, fixed, multi, bides, chants);
 	PT_CHECK(wildCount > 0 && trainerCount > 0);
 }
 

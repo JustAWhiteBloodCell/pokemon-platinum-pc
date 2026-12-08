@@ -57,6 +57,7 @@ Data data() {
 	d.moves[101] = mv(neverMiss, 1, 60, 0, 0);  // not the ROM's number: Swift, no accuracy
 	d.moves[117] = mv(bide, 0, 1, 0, 0, 1);
 	d.moves[112] = mv(211, 2, 0, 14, 0);  // not the ROM's number: Calm Mind
+	d.moves[113] = mv(luckyChant, 2, 0, 0, 0);  // not the ROM's number: Lucky Chant
 	d.types.rows = {{0, 5, 5}, {0, 6, 20}, {0, 7, 0}};
 	d.types.split = 3;
 	return d;
@@ -781,6 +782,22 @@ void calmMind() {
 	}
 }
 
+// Lucky Chant (battle.md, Lucky Chant): 5 turns on the user's side, counted down at each turn's end; used again
+// while it lasts, it fails.
+void luckyChantTurns() {
+	const Data d = data();
+	BattleState s = wild(9);
+	s.battlers[0].moves = {113, 0, 0, 0};
+	auto first = step(s, {.enemySlot = 0}, d);
+	PT_CHECK(first && s.chant[0] == 4 && s.chant[1] == 0);
+	auto again = step(s, {.enemySlot = 0}, d);
+	PT_CHECK(again && s.chant[0] == 3);
+	for (int i = 0; i < 3; ++i)
+		PT_CHECK(step(s, {.enemySlot = 0}, d).has_value());
+	PT_CHECK(s.chant[0] == 0);
+	PT_CHECK(step(s, {.enemySlot = 0}, d) && s.chant[0] == 4);
+}
+
 // Wrap and Bind (battle.md, Wrap and Bind): one draw, r % 4 + 3, into the condition's bits 13-15, none for a target
 // already held or down; at each turn end the counter falls and, while not 0, a sixteenth of the maximum HP is lost.
 void wrapAndBind() {
@@ -1243,6 +1260,7 @@ void saveAndLoad() {
 	s.criticals = false;
 	s.turns = 3;
 	s.battlers[0].stages[Attack] = 4;
+	s.chant = {3, 0};
 	auto bytes = save(s);
 	auto back = load(bytes);
 	PT_CHECK(back && *back == s);
@@ -1256,6 +1274,9 @@ void saveAndLoad() {
 	BattleState high = s;
 	high.battlers[1].stages[Speed] = 13;
 	PT_CHECK(!load(save(high)));
+	BattleState chanted = s;
+	chanted.chant[1] = 6;
+	PT_CHECK(!load(save(chanted)));
 	BattleState over = s;
 	over.battlers[0].hp = over.battlers[0].maxHp + 1;
 	PT_CHECK(!load(save(over)));
@@ -1741,6 +1762,7 @@ int main() {
 	dropsByChance();
 	bideTurns3();
 	calmMind();
+	luckyChantTurns();
 	running();
 	catching();
 	healing();
