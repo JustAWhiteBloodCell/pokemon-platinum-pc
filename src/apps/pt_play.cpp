@@ -3,7 +3,7 @@
 // the field camera, which follows them; warps change zones.
 //
 // usage: pt_play [--rom ROM] [--save FILE] [--new-game] [--name NAME] [--rival NAME] [--girl] [--zone N] [--at X,Z] [--look N] [--rules FOLDER] [--api vulkan|opengl] [--mode accurate|enhanced]
-//                [--speed N] [--steps N] [--tour] [--picture OUT.ppm [--talk] [--facing up|down|left|right] [--break K,F[,L]] [--surf N] [--message B,M,P [--buffer N=C,C...]]] [--bench SECONDS [--frame N] [--scale N] [--pace N] [--load-now]]
+//                [--speed N] [--steps N] [--tour] [--picture OUT.ppm [--talk] [--facing up|down|left|right] [--break K,F[,L]] [--surf N] [--message B,M,P[,L] [--buffer N=C,C...]]] [--bench SECONDS [--frame N] [--scale N] [--pace N] [--load-now]]
 //                [--software] [--hp-drain game|fast] [--hp-drain-ms N] [--mute]
 //   --rom       the player's ROM; PT_ROM by default
 //   The window opens on the title, then the main menu: CONTINUE starts from --save's file, NEW GAME plays Rowan's
@@ -23,7 +23,8 @@
 //   --tour      the input is a fixed walk (apps::Tour) instead of the controls
 //   --picture   runs --steps steps without a window, draws the last, writes it as a PPM picture, and quits
 //   --message   with --picture: writes only the message box's picture for BANK,MESSAGE,PAGE (of pl_msg.narc), the
-//               frame's transparent pixels magenta, for comparing with the game's (tools/harness/message_frame.py)
+//               frame's transparent pixels magenta, for comparing with the game's (tools/harness/message_frame.py);
+//               a fourth number draws only the page's first L letters, as lettersOf counts them
 //   --buffer    with --message: message buffer N holds these character codes (hexadecimal); repeatable
 //   --talk      with --picture: the player stands and presses Confirm on the first step, instead of the walk
 //   --facing    the way the player faces at the start; down by default
@@ -55,6 +56,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <limits>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -344,6 +346,7 @@ int main(int argc, char **argv) {
 	std::vector<std::uint16_t> newName, newRival;
 	bool newGame = false, girl = false, placed = false, lookGiven = false;
 	std::optional<std::array<std::uint16_t, 3>> messageAsked;  // bank, message, page
+	std::optional<std::size_t> messageLetters;
 	apps::MessageBuffers buffers;
 	bool software = false, touring = false, loadNow = false, talk = false, mute = false;
 	int speed = 1;
@@ -453,6 +456,9 @@ int main(int argc, char **argv) {
 					return fail("--message takes BANK,MESSAGE,PAGE");
 				}
 				at = comma + 1;
+				if (part == 2 && comma != std::string::npos) {
+					messageLetters = std::strtoull(value.substr(at).c_str(), nullptr, 10);
+				}
 			}
 			messageAsked = asked;
 		} else if (arg == "--buffer") {
@@ -520,7 +526,8 @@ int main(int argc, char **argv) {
 		if (picture.empty()) {
 			return fail("--message writes to --picture OUT.ppm");
 		}
-		render::Picture box = apps::messagePicture((*messages)[index], page, *font, *art, buffers);
+		render::Picture box = apps::messagePicture((*messages)[index], page, *font, *art, buffers, {},
+														 messageLetters.value_or(std::numeric_limits<std::size_t>::max()));
 		for (std::size_t i = 0; i < box.rgba.size(); i += 4) {
 			if (box.rgba[i + 3] == 0) {
 				box.rgba[i] = box.rgba[i + 2] = 255;  // magenta: no 15-bit colour of the game is shown as exactly this
@@ -984,7 +991,9 @@ int main(int argc, char **argv) {
 				for (const std::string &e : std::exchange(menuErrors, {})) {
 					std::fprintf(stderr, "pt_play: %s\n", e.c_str());
 				}
-			} else if (auto stepped = (*game)->step(touring ? tour.next((*game)->state()) : input, std::exchange(confirm, false)); !stepped) {
+			} else if (auto stepped = (*game)->step(touring ? tour.next((*game)->state()) : input, std::exchange(confirm, false),
+														  input::has(controls->held(), Action::Confirm));
+					   !stepped) {
 				std::fprintf(stderr, "pt_play: the rules failed; fix them and save: %s\n", stepped.error().message.c_str());
 				broken = true;
 				break;

@@ -52,8 +52,8 @@ speed 3-15, sound 2-3, buttons 3, frame 20-31) were not tried; the engine shows 
 
 - **Text speed**: a message waits 8, 4 or 1 frames between letters at SLOW, MID or FAST. `confirmed` for the
   options screen's question: YES/NO comes 263, 136 and 39 frames after B at SLOW, MID and FAST, which is 32 letters
-  at 8, 4 and 1 frames and 7 frames more (MID one frame later, not explained). The field's messages are expected to
-  use the same waits (`likely`, explainer).
+  at 8, 4 and 1 frames and 7 frames more (MID one frame later, not explained). The field's messages use the same
+  waits, with the rules under "Text speed in the field" (`confirmed`).
 - **Frame**: the message box of the field and most menus uses `graphic/pl_winframe.narc` member frame + 2 for its
   tiles and member frame + 25 for its colours. `confirmed` for the options screen's help line (o3: TYPE 2's frame
   matches); the field's box uses the same art (`likely`, explainer).
@@ -62,6 +62,26 @@ speed 3-15, sound 2-3, buttons 3, frame 20-31) were not tried; the engine shows 
 - **Sound**: stereo or mono output (`guess`).
 - **Button mode**: START = X makes Start also count as X; L = A is expected to make L count as A (`guess`,
   explainer).
+
+## Text speed in the field
+
+Observed on the rival's mother's first message (bank 555, message 0) with both names 7 letters long, in runs of
+`.harness/scratch/speed/speed.py` (A or B held over chosen frames) whose box pictures `match.py` matched against
+`pt_play --message 555,0,PAGE,LETTERS` pictures. Frame 1 is the talk's press; L is the wait, 8, 4 or 1. `confirmed`
+by those runs unless said.
+
+- The box shows at frame 7, empty. The first letter comes the next frame, the second L−1 frames after it, then one
+  every L frames. A space takes its L frames like a letter. After a line break the next letter comes L−1 frames
+  later, not L. At MID the first page is out at frame 126.
+- A held from the talk's press does not speed the text.
+- A fresh A or B press while a page prints: a letter 3 frames later, whatever the wait. After that, a letter comes
+  on each frame f when the key was held at f−1; else the normal wait from the last letter. A tap at 30 (MID) gives
+  33, then 37; held 30-59 gives a letter every frame from 33.
+- The press that turns the page: the new page's first letter 3 frames later (2 at FAST), then as after a fresh
+  press. A tap at 150 gives 153, 157, 161; held 150-155 gives 153, 154, 155, 156 (a space), 160. FAST: 152, 153.
+  SLOW, a tap at 300: 303, 311.
+- Not explained: held over 150-152 the game gives 153, 154, 158, a letter at 154 though the key was up at 153
+  (`likely` a key read one frame late; O101).
 
 ## The screen
 

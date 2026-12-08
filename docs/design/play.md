@@ -154,7 +154,8 @@ is drawn.
 `Game::step(input, confirm)` runs a frame in this order, as the field and the script runner ask
 ([field-movement.md](../re/field-movement.md), [script-runner.md](script-runner.md)):
 
-1. Confirm pressed: if the message box has pages after the one shown, it turns the page and goes no further.
+1. Confirm pressed: while the box's page prints, the press speeds it and goes no further; if the box has pages
+   after the one shown, it turns the page and goes no further.
    Otherwise the field is asked to talk (`FieldWorld::talk`: the person ahead's script starts if the player stands
    and none runs, or with no one there a field move's script by the faced tile, given the badges and whether a party
    member knows Surf; field-movement.md, Facing a field move's tile), and the press is the scripts' too.
@@ -166,7 +167,8 @@ is drawn.
 4. The field's step, which reads no pad while a script runs.
 
 The box (`apps::MessageBox`) is simulation state: the message the scripts show (command 44 sets it, 52 clears it),
-its page and how many it has. Text is out at once (O34). A page ends at the text's waits for a new box (0x25BC), two lines a
+its page and how many it has, the letters printed and the timing of the next. Letters print at the text speed,
+and A or B speeds them (re/options.md, Text speed in the field). The message is out when its last page is printed. A page ends at the text's waits for a new box (0x25BC), two lines a
 page (`confirmed`, `tools/harness/message_pages.py`: the rival's mother's message 0, bank 555, is 4 pages of 2, 1,
 2 and 2 lines in the game, the box closing on the press after the last, as `pagesOf` splits it; the lines start 10
 rows into the box, 16 apart). A wait to scroll (0x25BD) is taken as a new page, a guess (O35).
@@ -177,8 +179,8 @@ rows into the box, 16 apart). A wait to scroll (0x25BD) is taken as a new page, 
 48 pixels at (0, 144); the frame surrounds a window of 27 by 4 tiles at tile (2, 19), the text starting at its
 corner. `confirmed` for style 0 by `tools/harness/message_frame.py`: the game's tile map, tiles and palettes as
 said, and with `pt_play --message 555,0,2 --picture OUT` the engine's box equals the game's, pixel for pixel, but
-for the arrow the game shows while pages follow, which we do not draw (O35). The style is 0; the player's choice in
-the save's options is not read (O35). The archive holds 20 frame tile sets and 20 palettes, so the engine offers styles
+for the arrow the game shows while pages follow, which we do not draw (O35). The style is the player's choice in the
+options (O101). The archive holds 20 frame tile sets and 20 palettes, so the engine offers styles
 0-19, though the option's 5 bits could name 32: that 20 are offered is a `guess`.
 
 Names: a buffer command in the text (group 0x01, `docs/re/text.md`) draws the message buffer its first parameter

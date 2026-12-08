@@ -30,8 +30,10 @@ and drops a frame change.
 ## What play uses
 
 - **Frame**: the field's message box is drawn in the chosen frame (`PlayDrawing` reads the 20 frames' art).
-- Text speed, sound, battle scene, battle style and button mode are kept in the word but play does not use them yet
-  (O101).
+- **Text speed**: the field's messages print letter by letter at the chosen speed, and A or B speeds them as in the
+  game (`Game::step`; re/options.md, Text speed in the field). Tested in `tests/play_test.cpp` (`textSpeed`)
+  against the harness's frames.
+- Sound, battle scene, battle style and button mode are kept in the word but play does not use them yet (O101).
 
 ## Checking
 
@@ -40,5 +42,5 @@ and drops a frame change.
 
 ## Not done
 
-See O101: the settings play does not use, the live sound and button changes on the screen itself, and the frame of
+See O101: the settings play does not use, a held page-turn press one frame short, the live sound and button changes on the screen itself, and the frame of
 the field's box checked against the game only through the options screen's help line.

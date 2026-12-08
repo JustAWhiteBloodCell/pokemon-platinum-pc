@@ -28,6 +28,33 @@ namespace {
 
 std::uint8_t frameOf(std::uint16_t options) { return sim::options::fromWord(options).at(sim::options::Row::Frame); }
 
+// A fresh press's letter comes this many frames after it; a turned page's first letter as many after the press, or one
+// fewer at the fastest speed (options.md, Text speed).
+constexpr std::uint8_t kSpedAfter = 3, kTurnWait = 3;
+
+// One frame of the box's printing at `each` frames a letter (options.md, Text speed).
+void printFrame(MessageBox &box, std::uint8_t each, bool held) {
+	bool forced = false;
+	if (box.sped) {
+		if (*box.sped > 0) {
+			forced = --*box.sped == 0;
+		} else if (box.held) {
+			forced = true;
+		} else {
+			box.sped.reset();
+		}
+	}
+	box.wait = static_cast<std::uint8_t>(box.wait > 0 ? box.wait - 1 : 0);
+	if (box.wait == 0 || forced) {
+		do {
+			const bool lineBreak = box.breaks[box.letters];
+			++box.letters;
+			box.wait = static_cast<std::uint8_t>(std::exchange(box.first, false) || lineBreak ? each - 1 : each);
+		} while (box.wait == 0 && !box.printed());
+	}
+	box.held = held;
+}
+
 std::array<float, 3> tileMiddle(std::int32_t x, std::int32_t z, float y = 0) {
 	return {static_cast<float>(x) * 16 + 8, y, static_cast<float>(z) * 16 + 8};
 }
@@ -400,7 +427,8 @@ rom::Result<void> PlayDrawing::drawBox(const MessageBox &box, render::Scene &sce
 	if (!box.shown) {
 		return {};
 	}
-	if (box != boxDrawn_ || !boxTexture_) {
+	const auto drawnAs = [](const MessageBox &b) { return std::tuple{b.shown, b.page, b.letters, b.frame, b.buffers}; };
+	if (drawnAs(box) != drawnAs(boxDrawn_) || !boxTexture_) {
 		const script::Message &m = *box.shown;
 		auto bytes = banks_->member(m.bank);
 		auto bank = bytes ? formats::readBank(*bytes, font_.glyphs.size()) : std::unexpected(Error{bytes.error().message});
@@ -408,7 +436,9 @@ rom::Result<void> PlayDrawing::drawBox(const MessageBox &box, render::Scene &sce
 			return std::unexpected(Error{"message " + std::to_string(m.index) + " of bank " + std::to_string(m.bank) +
 										 ": " + (bank ? "past the bank" : bank.error().message)});
 		}
-		auto texture = renderer_.makeTexture(messagePicture((*bank)[m.index], box.page, font_, arts_[std::min<std::size_t>(box.frame, kFrameStyles - 1)], box.buffers),
+		auto texture = renderer_.makeTexture(messagePicture((*bank)[m.index], box.page, font_,
+															arts_[std::min<std::size_t>(box.frame, kFrameStyles - 1)], box.buffers,
+															{}, box.letters),
 											 {render::Filter::Nearest, true});
 		if (!texture) {
 			return std::unexpected(Error{texture.error().message});
@@ -527,7 +557,27 @@ rom::Result<MessageBox> Game::boxFor(const script::ScriptState &scripts, const M
 	if (!buffers) {
 		return std::unexpected(Error{which + ": " + buffers.error().message});
 	}
-	return MessageBox{m, 0, pagesOf((*bank)[m.index]), std::move(*buffers)};
+	MessageBox out;
+	out.shown = m;
+	out.pages = pagesOf((*bank)[m.index]);
+	out.buffers = std::move(*buffers);
+	out.breaks = lineBreaksOf((*bank)[m.index], 0, out.buffers);
+	out.held = box.held;
+	return out;
+}
+
+rom::Result<std::vector<bool>> Game::breaksOf(const MessageBox &box) const {
+	if (!box.shown) {
+		return std::vector<bool>{};
+	}
+	const script::Message &m = *box.shown;
+	auto bytes = banks_(m.bank);
+	auto bank = bytes ? formats::readBank(*bytes, glyphs_) : std::unexpected(Error{bytes.error().message});
+	if (!bank || m.index >= bank->size()) {
+		return std::unexpected(Error{"message " + std::to_string(m.index) + " of bank " + std::to_string(m.bank) + ": " +
+									 (bank ? "past the bank" : bank.error().message)});
+	}
+	return lineBreaksOf((*bank)[m.index], box.page, box.buffers);
 }
 
 rom::Result<MessageBuffers> Game::buffersOf(const script::ScriptState &scripts) const {
@@ -618,7 +668,7 @@ sim::Party partyOf(const sim::wild::State &wild) {
 
 }  // namespace
 
-rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
+rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool held) {
 	if (!field_) {
 		return std::unexpected(Error{"no rules loaded"});
 	}
@@ -632,8 +682,25 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 	MessageBox box = box_;
 	bool press = confirm;
 	std::vector<std::uint16_t> sounds;
-	if (press && box.shown && !box.out()) {
+	const std::uint8_t each = sim::options::letterFrames(sim::options::fromWord(scripts.options).at(sim::options::Row::TextSpeed));
+	const bool keyHeld = held || input.run, fresh = confirm || (input.run && !before.run);
+	if (box.shown && !box.printed()) {
+		if (fresh && !box.sped) {
+			box.sped = kSpedAfter + 1;  // counted down from this frame
+		}
+		printFrame(box, each, keyHeld);
+		press = false;
+	} else if (press && box.shown && !box.out()) {
 		++box.page;
+		auto breaks = breaksOf(box);
+		if (!breaks) {
+			return std::unexpected(breaks.error());
+		}
+		box.breaks = std::move(*breaks);
+		box.letters = 0;
+		box.wait = static_cast<std::uint8_t>(each == 1 ? kTurnWait - 1 : kTurnWait);
+		box.sped = kSpedAfter;
+		box.held = keyHeld;
 		press = false;
 		sounds.push_back(kPageSound);
 		// The page sound holds its player like a script's sound, so a 75 after it waits for it.
@@ -646,6 +713,8 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 				return std::unexpected(Error{started.error().message});
 			}
 		}
+	} else {
+		box.held = keyHeld;
 	}
 	if (press) {
 		// The facing check needs the party (field-movement.md, Facing a field move's tile).
@@ -1019,7 +1088,8 @@ std::uint32_t get32(std::span<const std::uint8_t> b, std::size_t at) {
 		   static_cast<std::uint32_t>(b[at + 2]) << 16 | static_cast<std::uint32_t>(b[at + 3]) << 24;
 }
 
-constexpr std::size_t kBoxBytes = 9;  // shown, bank, index, page, pages, then the wild state's length and bytes
+// shown, bank, index, page, pages, letters, wait, first, sped (0xFF none), held; then the wild state's length and bytes
+constexpr std::size_t kBoxBytes = 15;
 
 }  // namespace
 
@@ -1033,10 +1103,14 @@ std::vector<std::uint8_t> Game::save() const {
 	out.insert(out.end(), scripts.begin(), scripts.end());
 	const script::Message m = box_.shown.value_or(script::Message{});
 	out.push_back(box_.shown ? 1 : 0);
-	for (const std::uint16_t v : {m.bank, m.index, box_.page, box_.pages}) {
+	for (const std::uint16_t v : {m.bank, m.index, box_.page, box_.pages, box_.letters}) {
 		out.push_back(static_cast<std::uint8_t>(v));
 		out.push_back(static_cast<std::uint8_t>(v >> 8));
 	}
+	out.push_back(box_.wait);
+	out.push_back(box_.first ? 1 : 0);
+	out.push_back(box_.sped.value_or(0xFF));
+	out.push_back(box_.held ? 1 : 0);
 	const std::vector<std::uint8_t> wild = sim::wild::save(wild_);
 	put32(out, static_cast<std::uint32_t>(wild.size()));
 	out.insert(out.end(), wild.begin(), wild.end());
@@ -1084,6 +1158,16 @@ rom::Result<void> Game::load(std::span<const std::uint8_t> bytes) {
 	}
 	box.page = u16(5);
 	box.pages = u16(7);
+	box.letters = u16(9);
+	box.wait = b[11];
+	box.first = b[12] != 0;
+	if (b[13] != 0xFF) {
+		box.sped = b[13];
+	}
+	box.held = b[14] != 0;
+	if (b[12] > 1 || b[14] > 1 || (box.sped && *box.sped > kSpedAfter)) {
+		return fail("the message box's printing marks are out of range");
+	}
 	if (box.shown) {
 		auto buffers = buffersOf(*scripts);
 		if (!buffers) {
@@ -1093,6 +1177,14 @@ rom::Result<void> Game::load(std::span<const std::uint8_t> bytes) {
 	}
 	if (box.pages == 0 || box.page >= box.pages || box.shown != scripts->message) {
 		return fail("the message box's page is outside its message, or another message than the scripts'");
+	}
+	auto breaks = breaksOf(box);
+	if (!breaks) {
+		return fail(breaks.error().message);
+	}
+	box.breaks = std::move(*breaks);
+	if (box.letters > box.breaks.size()) {
+		return fail("the message box has printed more letters than its page holds");
 	}
 	if (wild->party.size() > 6) {
 		return fail("its party has more than six");

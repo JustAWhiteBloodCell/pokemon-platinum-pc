@@ -110,8 +110,9 @@ void giveBag(script::Input &input, const sim::bag::Bag &bag, std::span<const std
 [[nodiscard]] std::optional<render::Matrix> inverse(const render::Matrix &m);
 
 // The message box as the simulation sees it (play.md, Talking): the message the scripts asked for, its page and how
-// many it has. Text is out at once (O34); a page ends at a wait for a new box or a scroll (play.md, O35), and a press of Confirm on any but the last turns the page instead of reaching the
-// scripts.
+// many it has, and how far the page has printed. A page ends at a wait for a new box or a scroll (play.md, O35). A
+// press of Confirm while the page prints speeds it up; on a printed page but the last it turns the page; neither
+// reaches the scripts.
 // What each message buffer holds as the message is shown, in the game's character codes: a buffer command (group
 // 0x01) in the text draws buffer n, its first parameter.
 using MessageBuffers = std::array<std::vector<std::uint16_t>, script::bufferCount>;
@@ -124,9 +125,18 @@ struct MessageBox {
 	// again from the scripts' buffers.
 	MessageBuffers buffers;
 	std::uint8_t frame = 0;  // the frame the player chose (options.md); kept from the scripts' options word
+	// Printing (options.md, Text speed): the page's letters printed, the frames until the next, whether that is the
+	// box's first letter, and a fresh press's speed-up (frames until its letter, then 0 while the key stays held).
+	std::uint16_t letters = 0;
+	std::uint8_t wait = 1;
+	bool first = true;
+	std::optional<std::uint8_t> sped;
+	bool held = false;          // Confirm or Cancel held the frame before
+	std::vector<bool> breaks;   // the page's letters, true at a line break; not saved: load() takes them again
 	bool operator==(const MessageBox &) const = default;
-	// The page shown is the last: command 44's wait for the text to be out ends.
-	bool out() const { return shown && page + 1 >= pages; }
+	[[nodiscard]] bool printed() const { return letters >= breaks.size(); }
+	// The last page has printed: command 44's wait for the text to be out ends.
+	[[nodiscard]] bool out() const { return shown && page + 1 >= pages && printed(); }
 };
 
 // The sound a press that turns the box's page plays (tools/harness/message_frame.py).
@@ -183,7 +193,8 @@ public:
 	// script that fails is dropped with every running script, so the player is not held for ever, and its error kept
 	// for scriptError(). On any other error the state is unchanged. While a battle is on, the field, its people and
 	// the scripts wait: a step changes nothing. So it is in a double battle.
-	[[nodiscard]] rom::Result<void> step(const sim::FieldInput &input, bool confirm = false);
+	// `held`: Confirm is held this frame, for the box's speed-up (a held Cancel is the input's run).
+	[[nodiscard]] rom::Result<void> step(const sim::FieldInput &input, bool confirm = false, bool held = false);
 	// One turn of the battle that is on, with the player's choice (sim::wild::choose). When it ends, the field goes on
 	// from where it stood; HP and PP are back in the party. A lost wild battle wakes the player at the respawn
 	// (battle.md, Losing): the field moves there facing up, flag 0x961 is cleared, variable 0x403F set to 0, and the
@@ -286,6 +297,8 @@ private:
 	rom::Result<MessageBuffers> buffersOf(const script::ScriptState &scripts) const;
 	// The box for the message the scripts show now: kept if it is the one shown, else from its first page.
 	[[nodiscard]] rom::Result<MessageBox> boxFor(const script::ScriptState &scripts, const MessageBox &box) const;
+	// The box's page's letters, true at each line break (lineBreaksOf).
+	[[nodiscard]] rom::Result<std::vector<bool>> breaksOf(const MessageBox &box) const;
 
 	std::unique_ptr<sim::FieldWorld> world_;  // before the field, which asks it
 	std::optional<sim::Field> field_;

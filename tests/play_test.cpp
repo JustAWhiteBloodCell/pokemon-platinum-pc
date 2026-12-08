@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -599,9 +600,21 @@ void talking(const rom::Image &image, apps::PlayOptions options) {
 		}
 		PT_CHECK(g.box().shown && held && g.box().page == 0 && g.box().shown == g.scripts().message);
 		const std::vector<std::uint8_t> mid = g.save();
+		// Mid-print, sped by a press: a loaded state prints on as the saved one did.
+		PT_CHECK(g.step({}, true, true).has_value() && g.step({}, false, true).has_value());
+		const std::vector<std::uint8_t> printing = g.save();
+		const auto ahead = [&g] {
+			for (int k = 0; k < 6; ++k) {
+				PT_CHECK(g.step({}, false, k < 2).has_value());
+			}
+			return std::pair{g.box().letters, g.save()};
+		};
+		const auto once = ahead();
+		PT_CHECK(g.load(printing).has_value() && g.save() == printing && ahead() == once);
+		PT_CHECK(once.first > 0 && !g.box().printed() && g.load(mid).has_value());
 		int pages = 1;
 		bool sounded = true;  // the page sound on each turn, and only then
-		for (int k = 0; k < 600 && !g.scripts().contexts.empty(); ++k) {
+		for (int k = 0; k < 3000 && !g.scripts().contexts.empty(); ++k) {
 			const std::uint16_t page = g.box().page;
 			PT_CHECK(g.step({}, k % 8 == 0).has_value());
 			const bool turned = g.box().page > page;
@@ -730,7 +743,7 @@ void talking(const rom::Image &image, apps::PlayOptions options) {
 		rival[1] = {0x131, 0x132};
 		PT_CHECK(g.box().shown && g.box().shown->bank == 555 && g.box().shown->index == 0 && g.box().buffers == rival);
 		int pages = 1;
-		for (int k = 0; k < 600 && !g.scripts().contexts.empty(); ++k) {
+		for (int k = 0; k < 3000 && !g.scripts().contexts.empty(); ++k) {
 			const std::uint16_t page = g.box().page;
 			PT_CHECK(g.step({}, k % 8 == 0).has_value());
 			pages += g.box().page > page ? 1 : 0;
@@ -746,8 +759,9 @@ void talking(const rom::Image &image, apps::PlayOptions options) {
 			return false;
 		}
 		apps::Game &g = **game;
-		for (int k = 0; k < 60; ++k) {
+		for (int k = 0, after = 0; k < 600 && after < 30; ++k) {
 			PT_CHECK(g.step({}).has_value());
+			after += g.box().shown && g.box().printed() ? 1 : 0;
 		}
 		const bool waiting = !g.scripts().contexts.empty() && g.box().shown && g.scriptError().empty();
 		PT_CHECK(waiting);
@@ -1490,6 +1504,75 @@ void saveThrough(const rom::Image &image, const apps::PlayOptions &base) {
 	}
 }
 
+// Letter timing at each text speed (options.md, Text speed), against the harness's frames for the rival's mother
+// (zone 412, (4, 6)) with both names 7 letters long. Frames are the harness's: its box shows 5 frames later than ours
+// (O34), so ours are counted from the box, shown at the harness's frame 7. `keys` holds A over [from, to], pressed
+// fresh at `from`.
+struct Keys {
+	std::uint32_t from = 0, to = 0;
+};
+constexpr std::uint32_t kHarnessBox = 7;
+std::vector<std::uint32_t> letterFramesOf(const rom::Image &image, apps::PlayOptions options, std::uint8_t speed,
+										  std::uint16_t page, Keys keys, std::uint32_t frames) {
+	options.zone = 412;
+	options.at = std::array<std::int32_t, 2>{4, 7};
+	options.facing = sim::Facing::Up;
+	options.scripts = {};
+	options.scripts.options = speed;
+	options.playerName = apps::PlayOptions::filledName();
+	options.rivalName = apps::PlayOptions::filledName();
+	std::fill_n(options.playerName.begin(), 7, std::uint16_t{0x12B});
+	std::fill_n(options.rivalName.begin(), 7, std::uint16_t{0x12B});
+	std::vector<std::uint32_t> out;
+	auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	if (!game) {
+		return out;
+	}
+	apps::Game &g = **game;
+	PT_CHECK(g.step({}, true, true).has_value());
+	std::optional<std::uint32_t> shift;  // harness frame less ours
+	for (std::uint32_t f = 2; f + shift.value_or(0) <= frames; ++f) {
+		const std::uint32_t h = f + shift.value_or(0);
+		const bool held = shift && h >= keys.from && h <= keys.to;
+		PT_CHECK(g.step({}, held && h == keys.from, held).has_value());
+		if (g.box().shown && !shift) {
+			shift = kHarnessBox - f;
+		}
+		const bool counted = g.box().shown && g.box().page == page;
+		while (counted && out.size() < g.box().letters) {
+			out.push_back(f + *shift);
+		}
+	}
+	return out;
+}
+
+void textSpeed(const rom::Image &image, const apps::PlayOptions &options) {
+	const auto first = [](std::vector<std::uint32_t> v, std::size_t n) {
+		v.resize(std::min(v.size(), n));
+		return v;
+	};
+	using F = std::vector<std::uint32_t>;
+	// The box shows at frame 7; letters from frame 8, the second L-1 frames later, then every L.
+	PT_CHECK(first(letterFramesOf(image, options, 1, 0, {}, 40), 4) == (F{8, 11, 15, 19}));
+	PT_CHECK(first(letterFramesOf(image, options, 0, 0, {}, 40), 3) == (F{8, 15, 23}));
+	PT_CHECK(first(letterFramesOf(image, options, 2, 0, {}, 40), 4) == (F{8, 8, 9, 10}));
+	// At mid the first page is out at frame 126, line breaks included.
+	const F mid = letterFramesOf(image, options, 1, 0, {}, 200);
+	PT_CHECK(!mid.empty() && mid.back() == 126);
+	// A tap mid-page: a letter 3 frames later, then the normal wait. Held: a letter each frame while held.
+	const F tap = letterFramesOf(image, options, 1, 0, {30, 30}, 60);
+	PT_CHECK(std::ranges::count(tap, 33) == 1 && std::ranges::count(tap, 37) == 1 && std::ranges::count(tap, 34) == 0);
+	const F hold = letterFramesOf(image, options, 1, 0, {30, 59}, 60);
+	PT_CHECK(std::ranges::includes(hold, F{33, 34, 35, 36, 37, 38}));
+	// The page turn's press at 150: the next page's first letter at 153, 152 at fast, and the speed-up armed.
+	PT_CHECK(first(letterFramesOf(image, options, 1, 1, {150, 150}, 170), 3) == (F{153, 157, 161}));
+	PT_CHECK(first(letterFramesOf(image, options, 1, 1, {150, 155}, 170), 5) == (F{153, 154, 155, 156, 160}));
+	PT_CHECK(first(letterFramesOf(image, options, 2, 1, {150, 150}, 160), 2) == (F{152, 153}));
+	PT_CHECK(first(letterFramesOf(image, options, 0, 1, {300, 300}, 320), 2) == (F{303, 311}));
+	std::printf("play_test: text speed: letters at slow, mid and fast, a press's speed-up and a page turn\n");
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -1600,6 +1683,7 @@ void playersRom() {
 	savesFromPlay(*image, options);
 	playersSaveCatch(*image, options);
 	talking(*image, options);
+	textSpeed(*image, options);
 	fieldMoveStart(*image, options);
 	strengthPush(*image, options);
 	mart(*image, options);
