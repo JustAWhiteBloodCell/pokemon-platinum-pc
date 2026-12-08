@@ -22,13 +22,19 @@ Commands::Meaning look(bool on) {
 	};
 }
 
-// 659, 646, 647 and 648 (game-scripts.md, Commands 659, 646, 647, 648 and 638): a variable out, which gets an event
-// variable as it is: kUndergroundVariable, kSecondUndergroundVariable, kThirdUndergroundVariable or
-// kFourthUndergroundVariable. 638: a variable out, which gets 1 when event variable kStoreVariable is at least
-// kStoreVisitsNeeded, else 0.
-constexpr std::uint16_t kUndergroundVariable = 0x4049, kSecondUndergroundVariable = 0x4054,
-						kThirdUndergroundVariable = 0x4047, kFourthUndergroundVariable = 0x4048, kStoreVariable = 0x4042,
-						kStoreVisitsNeeded = 5;
+// 659, 646, 647 and 648 (game-scripts.md, Commands 659, 646, 647, 648 and 638): a variable out, which gets the
+// command's event variable in kUndergroundCounts as it is. By the explainer's reading the Underground adds to each; a
+// Hearthome person gives a reward when one reaches 100. 638: a variable out, which gets 1 when event variable
+// kStoreVariable is at least kStoreVisitsNeeded, else 0.
+struct UndergroundCount {
+	Command command;
+	std::uint16_t variable;
+};
+constexpr std::array<UndergroundCount, 4> kUndergroundCounts{{{Command::UndergroundCountA, 0x4049},
+															  {Command::UndergroundCountB, 0x4054},
+															  {Command::UndergroundCountC, 0x4047},
+															  {Command::UndergroundCountD, 0x4048}}};
+constexpr std::uint16_t kStoreVariable = 0x4042, kStoreVisitsNeeded = 5;
 
 Result<Flow> fromVariable(Machine &m, std::uint16_t from, auto &&answer) {
 	auto out = m.u16();
@@ -41,22 +47,6 @@ Result<Flow> fromVariable(Machine &m, std::uint16_t from, auto &&answer) {
 	}
 	auto set = setVariable(m.state(), *out, answer(*held));
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
-}
-
-Result<Flow> onUndergroundCount(Machine &m) {
-	return fromVariable(m, kUndergroundVariable, [](std::uint16_t v) { return v; });
-}
-
-Result<Flow> onSecondUndergroundCount(Machine &m) {
-	return fromVariable(m, kSecondUndergroundVariable, [](std::uint16_t v) { return v; });
-}
-
-Result<Flow> onThirdUndergroundCount(Machine &m) {
-	return fromVariable(m, kThirdUndergroundVariable, [](std::uint16_t v) { return v; });
-}
-
-Result<Flow> onFourthUndergroundCount(Machine &m) {
-	return fromVariable(m, kFourthUndergroundVariable, [](std::uint16_t v) { return v; });
 }
 
 Result<Flow> onStoreVisits(Machine &m) {
@@ -507,10 +497,11 @@ void addSaveCommands(Commands &c) {
 	c.set(Command::ResetSpecialSlot, onResetSpecialSlot);
 	c.set(Command::RecordUsed, onRecordUsed);
 	c.set(Command::PhotoUsed, onPhotoUsed);
-	c.set(Command::UndergroundCount, onUndergroundCount);
-	c.set(Command::SecondUndergroundCount, onSecondUndergroundCount);
-	c.set(Command::ThirdUndergroundCount, onThirdUndergroundCount);
-	c.set(Command::FourthUndergroundCount, onFourthUndergroundCount);
+	for (const UndergroundCount count : kUndergroundCounts) {
+		c.set(count.command, [count](Machine &m) {
+			return fromVariable(m, count.variable, [](std::uint16_t v) { return v; });
+		});
+	}
 	c.set(Command::StoreVisits, onStoreVisits);
 	c.set(Command::Section7Mark, onSection7Mark);
 	c.set(Command::SaveStatus, given(Command::SaveStatus, saveStatusAnswer));
