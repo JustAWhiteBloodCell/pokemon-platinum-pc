@@ -385,6 +385,12 @@ Result<Flow> onClearWeather(Machine &m) {
 	return Flow::Yield;
 }
 
+// 369 (game-scripts.md, Command 369): the map block is zeroed with the lift's kind, so the lift is down.
+Result<Flow> onResetLift(Machine &m) {
+	m.state().liftUp = false;
+	return Flow::Continue;
+}
+
 // 713 (game-scripts.md, Commands 713 and 714): the game zeroes the gym's saved count, and the gym's set-up, which runs
 // after it on every entry, copies kGymTurnVariable over it. The engine keeps only the variable, so nothing changes.
 Result<Flow> onResetGym(Machine &) { return Flow::Continue; }
@@ -422,6 +428,7 @@ void addFieldCommands(Commands &c) {
 	c.set(Command::Surf, mount(Command::Surf, MountKind::Surf, kMountFrames));
 	c.set(Command::Waterfall, mount(Command::Waterfall, MountKind::Waterfall, kWaterfallFrames));
 	c.set(Command::ResetGym, onResetGym);
+	c.set(Command::ResetLift, onResetLift);
 	c.set(Command::TurnGym, onTurnGym);
 	c.set(Command::Flash, onClearWeather);
 	c.set(Command::Defog, onClearWeather);

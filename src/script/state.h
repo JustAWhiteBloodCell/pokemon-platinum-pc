@@ -746,6 +746,9 @@ struct ScriptState {
 	// Asked by 714: the Eterna Gym's turn to this count (1 to kGymTurns), for the field to show and clear
 	// (game-scripts.md, Commands 713 and 714).
 	std::optional<std::uint8_t> gymTurn;
+	// The lift of a Hearthome zone is up: save section 10's map block, with kind 2, data byte 0 (game-scripts.md,
+	// Command 369). 369 puts it down; the ride that raises it (370) is not made yet (O110).
+	bool liftUp = false;
 
 	bool operator==(const ScriptState &) const = default;
 };

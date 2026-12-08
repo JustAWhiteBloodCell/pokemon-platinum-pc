@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 82;
+constexpr std::uint32_t kVersion = 83;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -536,6 +536,7 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, naming.slot, 1);
 	put(out, naming.closed ? 1 : 0, 1);
 	put(out, naming.written ? 1 : 0, 1);
+	put(out, s.liftUp ? 1 : 0, 1);
 	put(out, checksum(out), kChecksumBytes);
 	return out;
 }
@@ -1249,6 +1250,11 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	if (naming == 1) {
 		s.naming = Naming{static_cast<std::uint8_t>(namedSlot), closed == 1, written == 1};
 	}
+	const auto liftUp = r.get(1);
+	if (liftUp > 1) {
+		return fail("the script state has a bad lift");
+	}
+	s.liftUp = liftUp == 1;
 	if (s.soundCycles >= formats::sound::updateCycles) {
 		return fail("the script state's sound clock is past an update");
 	}
