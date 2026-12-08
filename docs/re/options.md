@@ -59,7 +59,7 @@ speed 3-15, sound 2-3, buttons 3, frame 20-31) were not tried; the engine shows 
   matches); the field's box uses the same art (`likely`, explainer).
 - **Battle scene**: OFF skips the move animations in battle (`confirmed` for one damaging move: 74 frames shorter; design/battle-view.md, Battle scene).
 - **Battle style**: SET skips the question to switch when the foe sends out its next Pokémon (`confirmed`, battle.md, Battle style).
-- **Sound**: stereo or mono output (`guess`).
+- **Sound**: MONO puts every voice at the centre (`confirmed`, design/play-audio.md, Mono).
 - **Button mode**: START = X makes Start also count as X; L = A is expected to make L count as A (`guess`,
   explainer).
 
