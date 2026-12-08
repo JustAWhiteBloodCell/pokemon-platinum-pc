@@ -22,6 +22,12 @@ constexpr std::int32_t kCell = 16, kSlot = 12;
 // The windows' insides in tiles, one tile in from their frames' top left.
 constexpr std::uint32_t kNameColumns = 12, kNameRows = 2, kBoardColumns = 28, kBoardRows = 12;
 constexpr std::int64_t kInside = kTileSize;
+constexpr std::uint32_t kWindowFrameTiles = 2;  // menuWindow's frame: a tile on each side
+// 187's fades (game-scripts.md, Command 187): from 187's frame, black until kFadeInFirst, then a sixteenth lighter
+// every kFadeStepFrames; after OK, the prompt a sixteenth darker every kFadeStepFrames from kPromptFadeFirst, then the
+// rest from kRestFadeFirst.
+constexpr std::uint32_t kFadeInFirst = 25, kFadeStepFrames = 2, kPromptFadeFirst = 3, kRestFadeFirst = 37;
+constexpr std::uint8_t kBlack = 16;
 // The rows under a name's empty slot and under the page's button, from a letter's top; the page mark's inset.
 constexpr std::int64_t kSlotLine = 14, kPageLine = 15, kPageMarkInset = 2;
 constexpr std::int64_t kBoxTop = 144;  // the message box's picture on the screen
@@ -215,6 +221,44 @@ rom::Result<NamingArt> readNamingArt(const fs::Tree &tree) {
 	}
 	return NamingArt{std::move(*menu), std::move(*box), std::move(*font), *keys, (*prompts)[kPlayerPrompt],
 					 (*prompts)[kRivalPrompt], (*prompts)[kPokemonPrompt]};
+}
+
+NamingWindow namingNameWindow(std::size_t length) {
+	const std::int64_t tile = kTileSize;
+	const std::int64_t columns =
+		std::max<std::int64_t>(kNameColumns, (kSlot * static_cast<std::int64_t>(length) + tile - 1) / tile);
+	const std::int64_t frame = kWindowFrameTiles, rows = kNameRows, shown = kNameColumns;
+	return {static_cast<std::int32_t>(kNameWindowAt[0] - (columns - shown) * tile / 2),
+			static_cast<std::int32_t>((columns + frame) * tile), static_cast<std::int32_t>((rows + frame) * tile)};
+}
+
+std::uint8_t namingFadeIn(std::uint32_t frames) {
+	if (frames < kFadeInFirst) {
+		return kBlack;
+	}
+	const std::uint32_t steps = (frames - kFadeInFirst) / kFadeStepFrames + 1;
+	return static_cast<std::uint8_t>(steps >= kBlack ? 0 : kBlack - steps);
+}
+
+NamingFadeOut namingFadeOut(std::uint32_t framesAfterOk) {
+	const auto level = [&](std::uint32_t first) {
+		return static_cast<std::uint8_t>(
+			framesAfterOk < first ? 0 : std::min<std::uint32_t>(kBlack, (framesAfterOk - first) / kFadeStepFrames + 1));
+	};
+	return {level(kPromptFadeFirst), level(kRestFadeFirst)};
+}
+
+void darkenRows(render::Picture &out, std::uint8_t level, std::int64_t top, std::int64_t bottom) {
+	const std::int64_t width = out.extent.width, height = out.extent.height;
+	for (std::int64_t y = std::max<std::int64_t>(top, 0); level != 0 && y < std::min(bottom, height); ++y) {
+		for (std::int64_t x = 0; x < width; ++x) {
+			const std::size_t i = static_cast<std::size_t>(y * width + x) * render::kRgbaBytes;
+			for (std::size_t c = 0; c < render::kColorChannels; ++c) {
+				const unsigned five = narrow8(out.rgba[i + c]);
+				out.rgba[i + c] = widen5(five - five * level / kBlack);
+			}
+		}
+	}
 }
 
 render::Picture namingPicture(const NamingArt &art, const NamingScreen &screen, const formats::Message &prompt,

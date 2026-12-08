@@ -1567,6 +1567,9 @@ void namesMember(const rom::Image &image, const apps::PlayOptions &base) {
 			return std::nullopt;
 		PT_CHECK(!menus->naming() && menus->step(**game, {}) && menus->naming());
 		PT_CHECK(menus->naming()->length == script::kNicknameLength && menus->naming()->emptyKeeps);
+		// The screen takes keys from kNamingKeysFrom frames after 187 (game-scripts.md, Command 187).
+		for (std::uint32_t f = 1; f <= apps::kNamingKeysFrom; ++f)
+			PT_CHECK(menus->step(**game, {}));
 		for (const std::uint16_t c : letters)
 			menus->type(c);
 		input::Actions start, ok;

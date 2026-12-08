@@ -82,4 +82,24 @@ inline constexpr std::array<std::int32_t, 2> kNameWindowAt{72, 0}, kKeyboardAt{8
 [[nodiscard]] render::Picture namingPicture(const NamingArt &art, const NamingScreen &screen,
 											const formats::Message &prompt, const MessageBuffers &buffers = {});
 
+// The name window's place on our screen for a name of `length` letters: its left edge, width and height, at y 0.
+struct NamingWindow {
+	std::int32_t x = 0, width = 0, height = 0;
+};
+[[nodiscard]] NamingWindow namingNameWindow(std::size_t length);
+
+// 187's screen (game-scripts.md, Command 187): `frames` after it opens it is black, then fades in by sixteenths, and it
+// takes keys from kNamingKeysFrom. After OK the game's top screen (the prompt: our rows from kPromptTop) darkens, then
+// its bottom one (the rest), the screen closing kNamingClosing frames after OK. Levels are sixteenths toward black.
+inline constexpr std::uint32_t kNamingKeysFrom = 73, kNamingClosing = 68;
+inline constexpr std::int64_t kPromptTop = 144;
+[[nodiscard]] std::uint8_t namingFadeIn(std::uint32_t frames);
+struct NamingFadeOut {
+	std::uint8_t prompt = 0, rest = 0;
+	bool operator==(const NamingFadeOut &) const = default;
+};
+[[nodiscard]] NamingFadeOut namingFadeOut(std::uint32_t framesAfterOk);
+// The picture darkened `level` sixteenths toward black (the DS's master brightness) on rows [top, bottom).
+void darkenRows(render::Picture &out, std::uint8_t level, std::int64_t top, std::int64_t bottom);
+
 }  // namespace pt::apps

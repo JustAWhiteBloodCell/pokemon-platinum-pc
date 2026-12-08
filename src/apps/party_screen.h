@@ -78,6 +78,12 @@ struct PartyPanel {
 	std::uint8_t hpClass = 4;
 };
 
+// A member's icon in `frame` (0 or 1) centred at (cx, cy), in its colour row.
+void drawPartyIcon(render::Picture &out, const PartyArt &art, const PartyIcon &icon, std::uint8_t frame, std::int32_t cx,
+				   std::int32_t cy);
+// The gender sign (bank 453's entry 27 or 28) at (x, y) in the panels' blue or red.
+void drawGenderSign(render::Picture &out, const PartyArt &art, bool female, std::int64_t x, std::int64_t y);
+
 // BG layers 3 and 2 of the party screen, 256 x 192, opaque: member 17's screen, then each panel's piece of member 22,
 // a member's at (0, 0) in the sheet for the first panel and (0, 6) for the others, in colour row 3 + panel, an empty
 // one's at (0, 12) as it is. A member's row is member 16's row 3, plus 4 for the cursor's and 2 for a fainted one,

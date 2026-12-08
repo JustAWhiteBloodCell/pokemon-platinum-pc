@@ -1332,8 +1332,14 @@ to slot 0, then `187 0 0x800C` and a cry of 0x800C; the explainer named the rout
 party slot (a value; the scripts use 0x4000, 0x8005 or 0) and the variable for the answer (always 0x800C). It opens
 the naming screen for that member's nickname, at most 10 letters, and the script waits until the screen has closed.
 The screen's prompt is bank 422 entry 1 with the species' name in buffer 0, beside the Pokémon's icon and gender
-sign; the name starts empty. It is drawn within 45 frames of 187 and takes keys from about frame 130, the first press
-only showing the cursor. OK with nothing typed gave 1 in the variable, and the nickname and bit 31 of the IV word
+sign; the name starts empty. The first press only shows the cursor. Its fades and keys (`confirmed` by
+`tools/harness/menu_naming_fade.py`, master brightness read each frame, and A pressed from frame 73 or 74; frames
+after 187's): both screens are 15 sixteenths toward black 25 frames after 187 (before then the display shows no
+picture) and a sixteenth lighter every 2 frames, clear from 55; the screen first reads keys 73 frames after 187 (an A
+held over frames 69-72 is lost, over 70-73 taken; the old figure of about 130 was a first press that came later).
+After the OK press the top screen darkens a sixteenth every 2 frames from 3 frames on, black from 33, then the bottom
+one from 37, black from 67; the field is left black for the script's own fade (every 187 in the ROM follows a 189
+and is followed by a 188 or a 17, `tools/re/survey_script_commands.py`). OK with nothing typed gave 1 in the variable, and the nickname and bit 31 of the IV word
 (the has-nickname bit) stayed as they were; one letter typed, then OK, gave 0, the nickname that letter and the end
 mark, and the bit set. The next command ran 127 frames after the OK press when the name was kept and 128 when it was
 written. The explainer reads that a name of only spaces, or the same as the one it started with, is kept too, and
@@ -1345,7 +1351,7 @@ sets `ScriptState::naming` for the slot (187 fails for a slot past `Input::party
 that closed it. Play opens its naming screen over the field (`FieldMenus::naming`), and `Game::nameMember` writes a
 name with a letter other than a space into the member, the end mark then 0 after it; the save writes it with the bit
 ([saves.md](saves.md#saving-from-play)). Files 65, 84, 117, 153 and 1064 use it (Eterna's and Hearthome's among them).
-Not done: the screen's icon and gender sign, and its fade in and out (O109).
+The screen's fades, its key timing, icon and gender sign are field-menus.md's (Naming a member).
 
 **Command 369** (`confirmed` by `tools/harness/script_hearthome_lift.py`, from the test-bed script; the explainer named the
 routines and the block). No operands. It zeroes the map block in save section 10 (+ 0x700, as for the Eterna Gym,

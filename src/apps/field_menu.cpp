@@ -29,6 +29,9 @@ std::vector<std::uint16_t> charactersOf(const formats::Message &message) {
 
 // Character codes (text.md, Characters).
 constexpr std::uint16_t kCapitalA = 0x12B, kSpace = 0x1DE;
+// 187's screen (field-menus.md, Naming a member): the icon (32 x 32) and the gender sign kNamingGap px from the name's
+// window, the sign's letters from row kNamingSignTop.
+constexpr std::int32_t kNamingIconHalf = 16, kNamingGap = 2, kNamingSignTop = 8;
 
 using rom::Error;
 using rom::Result;
@@ -418,12 +421,20 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 		picking_ = false;
 	}
 	const std::optional<script::Naming> &asked = game.scripts().naming;
+	++namingFrames_;
+	if (namingClosing_ && ++closingFrames_ >= kNamingClosing) {
+		namingClosing_.reset();
+	}
 	if (!asked || asked->closed) {
 		naming_.reset();  // a state loaded without 187's screen closes it
 	} else if (!naming_ && !named_ && asked->slot < party.size()) {
 		// 187 opens the naming screen over the field, the script waiting for its name (game-scripts.md, Command 187).
 		naming_ = NamingScreen{.length = script::kNicknameLength, .emptyKeeps = true};
+		namingFrames_ = 0;
 		const std::uint16_t species = party[asked->slot].species;
+		namingSpecies_ = species;
+		namingFemale_ = asked->slot < members_.size() && members_[asked->slot] ? members_[asked->slot]->female
+																			  : std::nullopt;
 		namingBuffers_ = {};
 		namingBuffers_[0] = species < species_.size() ? charactersOf(species_[species]) : std::vector<std::uint16_t>{};
 	}
@@ -468,12 +479,19 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 		return true;
 	}
 	if (naming_) {
-		stepNaming(*naming_, pressed, namingArt_.keys);
+		if (namingFrames_ >= kNamingKeysFrom) {
+			stepNaming(*naming_, pressed, namingArt_.keys);
+		}
 		if (naming_->done) {
+			namingClosing_ = *naming_;
+			closingFrames_ = 0;
 			named_ = std::move(naming_->name);
 			naming_.reset();
 		}
 		return true;
+	}
+	if (namingClosing_) {
+		return true;  // the screen fading out still covers the field
 	}
 	if (options_) {
 		stepOptionsScreen(*options_, pressed);
@@ -881,13 +899,15 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 	if (cardError_) {
 		return std::unexpected(*std::exchange(cardError_, std::nullopt));
 	}
-	if (naming_) {
-		if (namingDrawn_ != naming_ || !namingTexture_) {
-			const render::Picture picture = namingPicture(namingArt_, *naming_, namingArt_.pokemonPrompt, namingBuffers_);
-			if (auto kept = keep(renderer, namingTexture_, picture); !kept) {
+	if (naming_ || namingClosing_) {
+		const NamingScreen &screen = naming_ ? *naming_ : *namingClosing_;
+		const std::uint8_t in = namingFadeIn(namingFrames_);
+		const NamingFadeOut levels = naming_ ? NamingFadeOut{in, in} : namingFadeOut(closingFrames_);
+		if (!namingDrawn_ || *namingDrawn_ != std::tuple(screen, levels) || !namingTexture_) {
+			if (auto kept = keep(renderer, namingTexture_, namingShown(screen, levels)); !kept) {
 				return std::unexpected(kept.error());
 			}
-			namingDrawn_ = naming_;
+			namingDrawn_ = std::tuple(screen, levels);
 		}
 		overlays_.push_back({{0, 0}, {256, 192}, namingTexture_.get()});
 		return {};
@@ -962,13 +982,7 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 			if (!members_[n]) {
 				continue;
 			}
-			auto icon = icons_.find(members_[n]->species);
-			if (icon == icons_.end()) {
-				// Eggs' and forms' icons are not read (O49): those members show none.
-				auto read = readPartyIcon(*tree_, partyArt_, members_[n]->species);
-				icon = icons_.emplace(members_[n]->species, read ? std::optional<PartyIcon>(std::move(*read)) : std::nullopt).first;
-			}
-			icons[n] = icon->second ? &*icon->second : nullptr;
+			icons[n] = iconOf(members_[n]->species);
 			frames[n] = partyIconFrame(*members_[n], partyFrames_);
 		}
 		if (!partyDrawn_ || std::get<0>(*partyDrawn_) != *partyCursor_ || std::get<1>(*partyDrawn_) != members_ ||
@@ -1118,9 +1132,40 @@ render::Picture fadePicture(bool white, std::uint8_t level) {
 }
 
 void FieldMenus::type(std::uint16_t code) {
-	if (naming_) {
+	if (naming_ && namingFrames_ >= kNamingKeysFrom) {
 		typeNaming(*naming_, code);
 	}
+}
+
+const PartyIcon *FieldMenus::iconOf(std::uint16_t species) {
+	auto icon = icons_.find(species);
+	if (icon == icons_.end()) {
+		// Eggs' and forms' icons are not read (O49): those members show none.
+		auto read = readPartyIcon(*tree_, partyArt_, species);
+		icon = icons_.emplace(species, read ? std::optional<PartyIcon>(std::move(*read)) : std::nullopt).first;
+	}
+	return icon->second ? &*icon->second : nullptr;
+}
+
+render::Picture namedMemberPicture(const NamingArt &art, const PartyArt &party, const NamingScreen &screen,
+								   const MessageBuffers &buffers, const PartyIcon *icon, std::optional<bool> female,
+								   NamingFadeOut levels) {
+	render::Picture out = namingPicture(art, screen, art.pokemonPrompt, buffers);
+	const NamingWindow window = namingNameWindow(screen.length);
+	if (icon != nullptr) {
+		drawPartyIcon(out, party, *icon, 0, window.x - kNamingIconHalf - kNamingGap, window.height / 2);
+	}
+	if (female) {
+		drawGenderSign(out, party, *female, window.x + window.width + kNamingGap, kNamingSignTop);
+	}
+	darkenRows(out, levels.rest, 0, kPromptTop);
+	darkenRows(out, levels.prompt, kPromptTop, out.extent.height);
+	return out;
+}
+
+render::Picture FieldMenus::namingShown(const NamingScreen &screen, NamingFadeOut levels) {
+	return namedMemberPicture(namingArt_, partyArt_, screen, namingBuffers_, iconOf(namingSpecies_), namingFemale_,
+							  levels);
 }
 
 void FieldMenus::pictureEnded() {

@@ -858,6 +858,70 @@ void partyPickInPlay(const rom::Image &image) {
 	std::printf("field_menu_test: 677's party screen picks a member and leaves with none\n");
 }
 
+// 187's screen in play (field-menus.md, Naming a member): keys only from kNamingKeysFrom frames after it opens; after
+// OK it covers the field while it fades out, kNamingClosing frames. Its picture: black at first, then the member's icon
+// left of the name's window and its gender sign right of it; after OK the prompt goes dark first.
+void namingInPlay(const rom::Image &image) {
+	const fs::Tree tree(image);
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 342;
+	options.at = std::array<std::int32_t, 2>{115, 854};
+	options.party = {sim::battle::Battler{.species = 175, .level = 5, .hp = 20, .maxHp = 20}};
+	options.scripts.naming = script::Naming{0};
+	auto game = apps::Game::create(image, options);
+	auto menus = apps::FieldMenus::create(tree);
+	PT_CHECK(game && menus);
+	if (!game || !menus) {
+		return;
+	}
+	input::Actions confirm, menu;
+	confirm.set(static_cast<std::size_t>(input::Action::Confirm));
+	menu.set(static_cast<std::size_t>(input::Action::Menu));
+	PT_CHECK(menus->step(**game, confirm) && menus->naming() && !menus->naming()->cursorShown);
+	for (std::uint32_t f = 1; f < apps::kNamingKeysFrom; ++f) {
+		PT_CHECK(menus->step(**game, f % 2 == 0 ? confirm : menu));
+	}
+	PT_CHECK(menus->naming() && !menus->naming()->cursorShown);
+	PT_CHECK(menus->step(**game, confirm) && menus->naming()->cursorShown);
+	PT_CHECK(menus->step(**game, menu) && menus->step(**game, confirm) && !menus->naming());
+	for (std::uint32_t f = 1; f < apps::kNamingClosing; ++f) {
+		PT_CHECK(menus->step(**game, {}));  // fading out over the field
+	}
+	PT_CHECK(!menus->step(**game, {}));
+
+	auto art = apps::readNamingArt(tree);
+	auto party = apps::readPartyArt(tree);
+	auto icon = party ? apps::readPartyIcon(tree, *party, 175) : std::unexpected(party.error());
+	PT_CHECK(art && party && icon);
+	if (!art || !party || !icon) {
+		return;
+	}
+	const apps::NamingScreen screen{.length = script::kNicknameLength, .emptyKeeps = true};
+	const apps::NamingWindow window = apps::namingNameWindow(screen.length);
+	const auto lit = [](const render::Picture &p, std::int64_t x0, std::int64_t x1, std::int64_t y0, std::int64_t y1) {
+		std::size_t n = 0;
+		for (std::int64_t y = y0; y < y1; ++y) {
+			for (std::int64_t x = x0; x < x1; ++x) {
+				const std::size_t i = static_cast<std::size_t>(y * 256 + x) * 4;
+				n += p.rgba[i] != 0 || p.rgba[i + 1] != 0 || p.rgba[i + 2] != 0 ? 1u : 0u;
+			}
+		}
+		return n;
+	};
+	const auto picture = [&](apps::NamingFadeOut levels, std::optional<bool> female) {
+		return apps::namedMemberPicture(*art, *party, screen, {}, &*icon, female, levels);
+	};
+	const render::Picture shown = picture({}, false), plain = picture({}, std::nullopt);
+	const std::int64_t right = window.x + window.width;
+	PT_CHECK(lit(shown, window.x - 36, window.x - 2, 0, 32) > 40);         // the icon
+	PT_CHECK(lit(shown, right, right + 16, 0, 32) > 4 && lit(plain, right, right + 16, 0, 32) == 0);  // the sign
+	PT_CHECK(lit(picture({16, 16}, false), 0, 256, 0, 192) == 0);
+	const render::Picture half = picture({16, 0}, false);
+	PT_CHECK(lit(half, 0, 256, apps::kPromptTop, 192) == 0 && lit(half, 0, 256, 0, apps::kPromptTop) > 1000);
+	std::printf("field_menu_test: 187's screen waits for keys, fades and shows the icon and the sign\n");
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -881,6 +945,7 @@ void playersRom() {
 	cardInPlay(*image);
 	optionsInPlay(*image);
 	partyPickInPlay(*image);
+	namingInPlay(*image);
 }
 
 }  // namespace

@@ -144,9 +144,17 @@ nothing typed closing it (`NamingScreen::emptyKeeps`). `FieldMenus::naming()` is
 `takeName()` the name it closed with, once: `stepMenusInPlay` hands it to `Game::nameMember`, which writes it into
 the member unless it is empty or only spaces, and answers the script. `play_test` names a member from a save and saves
 it, and keeps a name with nothing typed. Letters typed on the PC's keyboard go to it (`FieldMenus::type`), as on the
-opening's naming screen, while the keys that type are not the controls'. Not done (O109): the game's icon and gender
-sign beside the name, and the fades in and out (the game's screen takes keys about 130 frames after 187; ours at
-once).
+opening's naming screen, while the keys that type are not the controls'.
+
+The screen keeps 187's timing (game-scripts.md, Command 187; `naming_screen.h`): black for 25 frames, then lighter by
+a sixteenth every 2 frames; keys and typed letters only from kNamingKeysFrom (73) frames after it opens. After OK the
+name goes to the script at once, and the screen stays over the field for kNamingClosing (68) frames while it fades
+out: our prompt box (the game's top screen) first, then the rest (its bottom screen). `namedMemberPicture` adds what
+the game shows beside the name, in our layout: the member's party icon (frame 0, as the party screen reads it) left
+of the name's window and its gender sign right of it, in the party screen's blue or red. `field_menu_test` checks the
+key timing, the closing frames, and that the icon, the sign and the fades are drawn; `menu_naming_fade.py` is the
+harness's side. Ours, not measured: whether the game's icon moves, and where the game's screen comes from before
+frame 25 (its display shows no picture; ours is black).
 
 ## Signboard
 

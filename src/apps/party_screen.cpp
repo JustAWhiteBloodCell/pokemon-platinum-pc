@@ -237,6 +237,21 @@ std::uint8_t partyIconFrame(const PartyMemberShown &member, std::uint32_t frames
 	return static_cast<std::uint8_t>((frames + 2) / period & 1);
 }
 
+void drawPartyIcon(render::Picture &out, const PartyArt &art, const PartyIcon &icon, std::uint8_t frame, std::int32_t cx,
+				   std::int32_t cy) {
+	formats::g2d::Palettes row = art.iconColors;
+	for (std::size_t r = 0; r * 16 < row.colors.size(); ++r) {
+		std::copy_n(art.iconColors.colors.begin() + icon.row * 16, 16, row.colors.begin() + static_cast<std::ptrdiff_t>(r * 16));
+	}
+	drawCellAt(out, art.iconCells, frame & 1, icon.tiles, row, cx, cy);
+}
+
+void drawGenderSign(render::Picture &out, const PartyArt &art, bool female, std::int64_t x, std::int64_t y) {
+	const std::vector<std::uint16_t> colors = panelColors(art, std::array<PartyPanel, 6>{});
+	const auto c = [&](std::size_t k) { return colors[k]; };
+	writeLetters(out, art.font, female ? art.female : art.male, x, y, c(female ? 5 : 3), c(female ? 6 : 4));
+}
+
 render::Picture partyPicture(const PartyArt &art, std::span<const std::optional<PartyMemberShown>> members,
 							 std::uint8_t cursor, std::span<const PartyIcon *const> icons,
 							 std::array<std::uint8_t, 6> frames) {
@@ -272,8 +287,7 @@ render::Picture partyPicture(const PartyArt &art, std::span<const std::optional<
 		const std::int64_t x = kPartyPanels[n][0] * 8, y = kPartyPanels[n][1] * 8;
 		writeLetters(out, art.font, m->name, x + 48, y + 8, c(0, 15), c(0, 14));
 		if (m->female) {
-			writeLetters(out, art.font, *m->female ? art.female : art.male, x + 48 + 64, y + 8, c(0, *m->female ? 5 : 3),
-				  c(0, *m->female ? 6 : 4));
+			drawGenderSign(out, art, *m->female, x + 48 + 64, y + 8);
 		}
 		// The level sign, two small tiles, then the level.
 		small(out, art.digits, 11, x + 5, y + 34, c(0, 15), c(0, 14));
@@ -304,10 +318,6 @@ render::Picture partyPicture(const PartyArt &art, std::span<const std::optional<
 		if (!members[n] || !icons[n]) {
 			continue;
 		}
-		formats::g2d::Palettes row = art.iconColors;
-		for (std::size_t r = 0; r * 16 < row.colors.size(); ++r) {
-			std::copy_n(art.iconColors.colors.begin() + icons[n]->row * 16, 16, row.colors.begin() + static_cast<std::ptrdiff_t>(r * 16));
-		}
 		const std::uint8_t frame = frames[n] & 1;
 		std::int32_t x = kIconAt[n][0], y = kIconAt[n][1];
 		if (n == cursor) {
@@ -318,7 +328,7 @@ render::Picture partyPicture(const PartyArt &art, std::span<const std::optional<
 				y += frame == 0 ? -3 : 1;
 			}
 		}
-		drawCellAt(out, art.iconCells, frame, icons[n]->tiles, row, x, y);
+		drawPartyIcon(out, art, *icons[n], frame, x, y);
 	}
 	// The box: the message box's frame tiles in its scheme (play.md, Talking), 2 on the left and 3 on the right of the
 	// window, its rows the top, middle and bottom bands.

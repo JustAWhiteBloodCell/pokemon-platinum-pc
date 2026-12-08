@@ -214,8 +214,26 @@ void playersRom() {
 
 }  // namespace
 
+// 187's fades and its name window (game-scripts.md, Command 187; field-menus.md, Naming a member): black for 25 frames,
+// then a sixteenth lighter every 2; after OK the prompt darkens from 3 frames, the rest from 37.
+void fades() {
+	PT_CHECK(apps::namingFadeIn(0) == 16 && apps::namingFadeIn(24) == 16 && apps::namingFadeIn(25) == 15);
+	PT_CHECK(apps::namingFadeIn(26) == 15 && apps::namingFadeIn(27) == 14 && apps::namingFadeIn(53) == 1);
+	PT_CHECK(apps::namingFadeIn(55) == 0 && apps::namingFadeIn(1000) == 0);
+	PT_CHECK((apps::namingFadeOut(2) == apps::NamingFadeOut{0, 0} && apps::namingFadeOut(3) == apps::NamingFadeOut{1, 0}));
+	PT_CHECK((apps::namingFadeOut(33) == apps::NamingFadeOut{16, 0} && apps::namingFadeOut(37) == apps::NamingFadeOut{16, 1}));
+	PT_CHECK((apps::namingFadeOut(apps::kNamingClosing - 1) == apps::NamingFadeOut{16, 16}));
+	render::Picture p{{1, 2}, {255, 255, 255, 255, 255, 255, 255, 255}};
+	apps::darkenRows(p, 8, 1, 2);
+	PT_CHECK(p.rgba[0] == 255 && p.rgba[4] < 255 && p.rgba[4] > 0 && p.rgba[7] == 255);
+	const apps::NamingWindow seven = apps::namingNameWindow(7), ten = apps::namingNameWindow(10);
+	PT_CHECK(seven.x == 72 && seven.width == 112 && seven.height == 32);
+	PT_CHECK(ten.x == 60 && ten.width == 136 && ten.height == 32);
+}
+
 int main() {
 	cursor();
+	fades();
 	typing();
 	typed();
 	reader();

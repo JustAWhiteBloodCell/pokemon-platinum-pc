@@ -135,6 +135,12 @@ inline constexpr std::uint32_t kMemberMenuColumns = 9;
 [[nodiscard]] render::Picture memberMenuPicture(const MenuArt &art, const formats::Font &font,
 												std::span<const std::vector<std::uint16_t>> rows, std::uint8_t cursor);
 
+// 187's screen for a member (field-menus.md, Naming a member): the naming screen with the member's icon left of the
+// name's window and its gender sign right of it (none for no sign), darkened by `levels`.
+[[nodiscard]] render::Picture namedMemberPicture(const NamingArt &art, const PartyArt &party, const NamingScreen &screen,
+												 const MessageBuffers &buffers, const PartyIcon *icon,
+												 std::optional<bool> female, NamingFadeOut levels);
+
 class FieldMenus {
 public:
 	// `playerName` is the player's, in character codes, for the field menu's player entry; `data`, the species for the
@@ -282,7 +288,18 @@ private:
 	OptionsArt optionsArt_;
 	std::optional<OptionsScreen> options_;
 	NamingArt namingArt_;
-	std::optional<NamingScreen> naming_, namingDrawn_;
+	// The species' party icon, read once; none for eggs and forms (O49).
+	const PartyIcon *iconOf(std::uint16_t species);
+	// 187's screen with the member's icon and gender sign, faded (naming_screen.h).
+	render::Picture namingShown(const NamingScreen &screen, NamingFadeOut levels);
+	std::optional<NamingScreen> naming_;
+	std::uint32_t namingFrames_ = 0;  // since 187 opened it
+	// The screen after OK while it fades out, and the frames since OK (naming_screen.h, kNamingClosing).
+	std::optional<NamingScreen> namingClosing_;
+	std::uint32_t closingFrames_ = 0;
+	std::uint16_t namingSpecies_ = 0;     // the member's, for its icon
+	std::optional<bool> namingFemale_;    // the member's gender sign; none: no sign
+	std::optional<std::tuple<NamingScreen, NamingFadeOut>> namingDrawn_;  // the screen and its two levels
 	MessageBuffers namingBuffers_;  // buffer 0: the member's species name, for the prompt
 	std::optional<std::vector<std::uint16_t>> named_;
 	std::shared_ptr<const render::Texture> namingTexture_;
