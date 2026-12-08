@@ -1357,6 +1357,7 @@ void playersRom() {
 			PT_CHECK(points[0] == 1 && points[23] == 30 && points[26] == 500);
 		}
 	}
+	script::LookTables romLooks;
 	// The looks (tools/harness/script_looks.py): trainer id 0 offers the boy looks 3, 5, 11 and 31 (classes 60, 6, 24
 	// and 57); id 5 offers the girl looks 37, 13, 63 and 6 (classes 35, 36, 33 and 3).
 	{
@@ -1364,6 +1365,7 @@ void playersRom() {
 		auto looks = script::readLooks(image->bytes().subspan(arm9.romOffset, arm9.size));
 		PT_CHECK(looks.has_value());
 		if (looks) {
+			romLooks = *looks;
 			const auto boy = script::offeredLooks(*looks, 0, 0), girl = script::offeredLooks(*looks, 5, 1);
 			PT_CHECK(boy[0].id == 3 && boy[1].id == 5 && boy[2].id == 11 && boy[3].id == 31 && boy[0].trainerClass == 60 &&
 					 boy[3].trainerClass == 57);
@@ -1487,7 +1489,8 @@ void playersRom() {
 									  std::array<std::uint8_t, 4>{1, 1, 1, 24}, 0, 1, false, 0, 0, 12, 0, false, 0, 3,
 									  [](std::uint16_t, std::uint16_t) { return std::optional<std::uint16_t>{66}; },
 									  std::vector<std::uint16_t>{}, 0,
-									  std::vector<std::array<std::uint16_t, 4>>{}, points};
+									  std::vector<std::array<std::uint16_t, 4>>{}, points,
+									  romLooks.looks[0], script::offeredLooks(romLooks, 0, 0)};
 			for (int frame = 0; frame < 64 && r && !s.contexts.empty(); ++frame) {
 				r = script::step(s, commands, files, every);
 				// No field here: every movement 94 gives ends at once.
