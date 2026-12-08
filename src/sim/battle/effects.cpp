@@ -423,6 +423,7 @@ void let(BattleState &state, std::uint8_t battler) {
 	state.used[battler] = 0;  // `guess`: the slot's last move is cleared as a battler comes in (battle.md, Mimic)
 	state.protects[battler] = 0;  // `guess`: so is Protect's counter (battle.md, Protect and Detect)
 	state.taunted[battler] = 0;   // `guess`: and Taunt's turns (battle.md, Taunt)
+	state.charged[battler] = 0;   // and Charge's, as its mark goes on a switch (battle.md, Charge)
 	for (std::size_t held = 0; held < state.trapper.size(); ++held) {
 		if (state.trapper[held] == battler) {
 			state.battlers[held].condition &= ~kTrapTurns;
@@ -988,6 +989,18 @@ Result<void> playDamage(Context &c) {
 	return {};
 }
 
+// Magnitude (battle.md, Magnitude): one draw picks the power for every target, then the move plays as Earthquake.
+Result<void> playMagnitude(Context &c) {
+	const std::uint32_t roll = c.state.rng.next() % kMagnitudeSpan;
+	const auto *band = std::ranges::find_if(kMagnitudeBands, [&](const auto &b) { return roll < b.first; });
+	Move rolled = c.move;
+	rolled.power = band->second;
+	Context rolledContext{.state = c.state, .who = c.who, .choice = c.choice, .move = rolled, .data = c.data,
+	                      .speedOrder = c.speedOrder, .turn = c.turn, .biding = c.biding, .id = c.id,
+	                      .previous = c.previous};
+	return playDamage(rolledContext);
+}
+
 // The strikes of a multi-hit move: Double Hit's two with no draw, else 2-5 from one or two draws (battle.md,
 // Multi-hit moves; Double Hit).
 std::uint32_t strikes(Context &c) {
@@ -1402,7 +1415,7 @@ Result<void> playMetronome(Context &c) {
 		return fail(std::format("battle: Metronome called move {}, which is not played: {}", called, p.error().message));
 	}
 	const Move &m = c.data.moves[called];
-	const Move used = sported(m, sportsOn(std::span(s.battlers).first(s.count)));
+	const Move used = sported(charged(m, s.battlers[c.who]), sportsOn(std::span(s.battlers).first(s.count)));
 	std::uint8_t target = c.choice.target;
 	if (m.target == Target::Chosen) {
 		target = pickFoe(s, c.who);
@@ -1803,6 +1816,24 @@ Result<void> playSplash(Context &c) {
 	return {};
 }
 
+// Charge (battle.md, Charge): no draw and no failure; the mark and its two turns, again at each use, then sp. def +1
+// with a pass, none at the limit, and the pass at the end.
+Result<void> playCharge(Context &c) {
+	BattleState &s = c.state;
+	Battler &self = s.battlers[c.who];
+	self.moveEffects |= kCharged;
+	s.charged[c.who] = kChargeTurns;
+	Action a = actionOf(c, c.who);
+	a.hit = true;
+	if (std::uint8_t &stage = self.stages[SpDefence]; stage != kMaxStage) {
+		++stage;
+		pass(s);
+	}
+	c.turn.actions.push_back(a);
+	pass(s);
+	return {};
+}
+
 // Teleport fails in a trainer's battle: no draw, the pass at the end (battle.md, Teleport).
 Result<void> playTeleport(Context &c) {
 	if (c.state.kind != Kind::Trainer) {
@@ -1839,6 +1870,8 @@ const Family kProtectFamily{.handler = playProtect, .user = true};
 const Family kTauntFamily{.handler = playTaunt, .chosen = true, .aimed = true};
 const Family kCurseFamily{.handler = playCurse, .chosen = true};
 const Family kSplashFamily{.handler = playSplash, .user = true};
+const Family kMagnitudeFamily{.handler = playMagnitude, .allOthers = true, .aimed = true};
+const Family kChargeFamily{.handler = playCharge, .user = true};
 const Family kSpiteFamily{.handler = playSpite, .chosen = true, .aimed = true};
 const Family kSuckerFamily{.handler = playSuckerPunch, .chosen = true, .aimed = true};
 const Family kSwaggerFamily{.handler = playSwagger, .chosen = true, .aimed = true};
@@ -1859,7 +1892,7 @@ const Family kMetronomeFamily{.handler = playMetronome, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 99> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 101> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -1946,6 +1979,8 @@ const std::array<std::pair<Effect, const Family *>, 99> kFamilies{{
 	{Effect::Curse, &kCurseFamily},
 	{Effect::Spite, &kSpiteFamily},
 	{Effect::Splash, &kSplashFamily},
+	{Effect::Charge, &kChargeFamily},
+	{Effect::Magnitude, &kMagnitudeFamily},
 	{Effect::SuckerPunch, &kSuckerFamily},
 	{Effect::Swagger, &kSwaggerFamily},
 	{Effect::Recharge, &kRechargeFamily},
@@ -2229,7 +2264,7 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 	}
 	const std::uint16_t previous = state.used[who];
 	state.used[who] = id;
-	const Move used = sported(m, sportsOn(std::span(state.battlers).first(state.count)));
+	const Move used = sported(charged(m, self), sportsOn(std::span(state.battlers).first(state.count)));
 	Context c{.state = state, .who = who, .choice = choice, .move = used, .data = data, .speedOrder = speedOrder,
 	          .turn = turn, .biding = biding, .id = id,
 	          .previous = previous};

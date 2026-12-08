@@ -91,6 +91,8 @@ enum class Effect : std::uint16_t {
 	Protect = 111,    // Protect and Detect: moves that respect it miss the user this turn
 	Taunt = 175,      // the target cannot use moves of power 0 for 3 to 5 turns
 	Splash = 85,      // nothing happens
+	Magnitude = 126,  // every other battler, at a power one draw per use picks from 10 to 150
+	Charge = 174,     // sp. def +1; the user's Electric moves at double power to the next turn's end
 	Spite = 100,      // the target's last move loses 4 PP, or what it has left
 	Curse = 109,      // a Ghost's: half its HP for a curse on the target; else Speed down, Attack and Defense up
 	Earthquake = 147,  // every other battler, the partner too; double power underground (Dig, not played)
@@ -200,6 +202,7 @@ enum class Type : std::uint8_t {
 enum class MoveId : std::uint16_t {
 	SonicBoom = 49,
 	Earthquake = 89,
+	Magnitude = 222,
 	SeismicToss = 69,
 	NightShade = 101,
 	FutureSight = 248,
@@ -277,6 +280,15 @@ inline constexpr std::uint32_t kMinimized = 0x100;
 // Ring).
 inline constexpr std::uint32_t kAquaRing = 0x1000000;
 inline constexpr std::uint16_t kAquaRingShare = 16;
+// Magnitude's power (battle.md, Magnitude): one draw modulo kMagnitudeSpan per use, and the first band whose top it
+// is below.
+inline constexpr std::uint32_t kMagnitudeSpan = 100;
+inline constexpr std::array<std::pair<std::uint8_t, std::uint8_t>, 7> kMagnitudeBands{
+	{{5, 10}, {15, 30}, {35, 50}, {65, 70}, {85, 90}, {95, 110}, {100, 150}}};
+// Charge's mark in the move-effect word: the user's Electric moves at double power; and the turn ends it lasts, the
+// use's included (battle.md, Charge).
+inline constexpr std::uint32_t kCharged = 0x200;
+inline constexpr std::uint8_t kChargeTurns = 2, kChargeFactor = 2;
 // The counter word, battler +0x8C (battle.md, Battlers): Magnet Rise's turns in bits 13-15, 5 at its use.
 inline constexpr std::uint32_t kRiseTurn = 0x2000, kRiseTurns = 0xE000, kRiseStart = 5 * kRiseTurn;
 

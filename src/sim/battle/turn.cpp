@@ -87,7 +87,8 @@ Result<void> playable(const Battler &b, const Data &data) {
 	if ((b.condition & ~kPlayedConditions) != 0) {
 		return fail(std::format("battle: condition {:#x} of species {} is not played", b.condition, b.species));
 	}
-	if ((b.moveEffects & ~(kImprisoning | kImprisonSeen | kMagnetRisen | kMudSport | kWaterSport | kAquaRing | kMinimized)) != 0) {
+	if ((b.moveEffects & ~(kImprisoning | kImprisonSeen | kMagnetRisen | kMudSport | kWaterSport | kAquaRing | kMinimized |
+	                       kCharged)) != 0) {
 		return fail(std::format("battle: move effects {:#x} of species {} are not played", b.moveEffects, b.species));
 	}
 	if ((b.counters & ~(kRiseTurns | kMimicked)) != 0) {
@@ -216,6 +217,13 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn) {
 	for (std::uint8_t &left : state.safeguard) {  // after the screens (battle.md, Safeguard)
 		if (left != 0) {
 			--left;
+		}
+	}
+	// Charge's turns (battle.md, Charge): at 0 its mark goes.
+	for (std::uint8_t b = 0; b < state.charged.size(); ++b) {
+		std::uint8_t &left = state.charged[b];
+		if (b < state.count && left != 0 && standing(state, b) && --left == 0) {
+			state.battlers[b].moveEffects &= ~kCharged;
 		}
 	}
 	for (std::uint8_t b = 0; b < state.taunted.size(); ++b) {  // battle.md, Taunt

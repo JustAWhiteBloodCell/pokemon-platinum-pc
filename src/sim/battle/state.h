@@ -134,6 +134,8 @@ struct BattleState {
 	std::array<std::uint8_t, 4> protects{};
 	// By battler: Taunt's turns left, 0 for none; moves of power 0 are barred while it runs (battle.md, Taunt).
 	std::array<std::uint8_t, 4> taunted{};
+	// By battler: the turn ends left before Charge's mark goes, 0 for none (battle.md, Charge); 0 as it comes in.
+	std::array<std::uint8_t, 4> charged{};
 	bool operator==(const BattleState &) const = default;
 };
 

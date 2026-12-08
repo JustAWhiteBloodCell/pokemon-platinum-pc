@@ -59,8 +59,9 @@ std::uint32_t moveScore(const Move &m, const Battler &target, const Data &data) 
 	return lifted(m, target) ? 0 : typeScore(m.type, target.types, data.types, kNeutralScore);
 }
 
-// The damaging moves the AI estimates at 0 damage, so they are never its strongest (battle.md, Sucker Punch; Recharge).
-constexpr std::array kUnestimated{Effect::SuckerPunch, Effect::Recharge, Effect::Flail};
+// The damaging moves the AI estimates at 0 damage, so they are never its strongest (battle.md, Sucker Punch; Recharge;
+// Magnitude).
+constexpr std::array kUnestimated{Effect::SuckerPunch, Effect::Recharge, Effect::Flail, Effect::Magnitude};
 bool unestimated(const Move &m) {
 	return std::ranges::find(kUnestimated, static_cast<Effect>(m.effect)) != kUnestimated.end();
 }
@@ -589,7 +590,7 @@ constexpr std::array kBasicFlagsOnly{Effect::FocusEnergy, Effect::Poison, Effect
                                      Effect::Feint, Effect::Revenge, Effect::Swagger, Effect::Recharge,
                                      Effect::Safeguard, Effect::Flail, Effect::Protect,
                                      Effect::Taunt, Effect::Curse, Effect::Spite,
-                                     Effect::Splash};
+                                     Effect::Splash, Effect::Charge};
 // Mud Sport, AncientPower, Metal Claw, Low Kick and Follow Me are measured under flags 0, 1, 2, 3 and 7 (battle.md, Mud
 // Sport; AncientPower; Metal Claw; Low Kick and Grass Knot; Follow Me).
 constexpr std::uint32_t kSportFlags = aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) |
@@ -604,7 +605,9 @@ constexpr std::uint32_t kRingFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Set
 // Gravity is measured under flags 0, 1 and 7: flag 2 draws for it (battle.md, Gravity).
 constexpr std::uint32_t kGravityFlags =
 	aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) | aiFlag::mask(aiFlag::Bit::Strongest);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 11> kMeasuredFlags{{
+// Magnitude is measured under flags 0, 1, 2 and 7 (battle.md, Magnitude).
+constexpr std::uint32_t kMagnitudeFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Expert);
+constexpr std::array<std::pair<Effect, std::uint32_t>, 12> kMeasuredFlags{{
 	{Effect::MudSport, kSportFlags},
 	{Effect::WaterSport, kSportFlags},
 	{Effect::Metronome, kSportFlags},
@@ -614,6 +617,7 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 11> kMeasuredFlags{{
 	{Effect::WeightPower, kSportFlags},
 	{Effect::AquaRing, kRingFlags},
 	{Effect::Gravity, kGravityFlags},
+	{Effect::Magnitude, kMagnitudeFlags},
 	{Effect::Mimic, kSportFlags},
 	// Sucker Punch under flags 0 and 7: flags 1 and 2 have draws of their own for it (battle.md, Sucker Punch).
 	{Effect::SuckerPunch, aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Strongest)},
@@ -629,7 +633,7 @@ constexpr std::array kStatusMeasured{Effect::Confuse,     Effect::Swagger,    Ef
                                      Effect::LightScreen, Effect::MorningSun, Effect::Gravity,    Effect::Mimic,
                                      Effect::Toxic,       Effect::WillOWisp,  Effect::Safeguard,  Effect::Protect,
                                      Effect::Taunt,       Effect::Curse,      Effect::Spite,
-                                     Effect::Splash};
+                                     Effect::Splash,      Effect::Charge};
 
 Result<void> measured(const Battler &self, const Battler &target, std::uint16_t id, const Move &m, std::uint32_t flags,
                       const Data &data, bool targetGuarded) {
@@ -649,6 +653,10 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	    (target.ability == Ability::VoltAbsorb || target.ability == Ability::MotorDrive)) {
 		return fail(std::format("battle: the trainer AI with an Electric move at ability {} is not measured",
 		                        target.ability));
+	}
+	// Flag 0's -10 at a Wonder Guard target Magnitude is not super effective at (battle.md, Magnitude).
+	if (e == Effect::Magnitude && target.ability == Ability::WonderGuard) {
+		return fail("battle: the trainer AI with Magnitude at Wonder Guard is not measured");
 	}
 	if (std::ranges::any_of(kChantFlagsOnly, [&](Effect only) { return e == only; }) &&
 	    (flags & ~aiFlag::kChantFlags) != 0) {
@@ -871,6 +879,8 @@ constexpr AbilityLoad kWispLoad{{Ability::WaterVeil, Ability::MagicGuard}, 2};
 constexpr AbilityLoad kCurseLoad{{Ability::MagicGuard}, 1};
 constexpr AbilityLoad kNoGuardLoad{{Ability::NoGuard}, 1};
 constexpr AbilityLoad kWonderGuardLoad{{Ability::WonderGuard}, 1};
+// Magnitude's: a Mold Breaker test on the load before, then Levitate's load (battle.md, Magnitude).
+constexpr AbilityLoad kMagnitudeLoad{{Ability::MoldBreaker, Ability::Levitate}, 2};
 // The effects whose guess is the sound load alone (battle.md, The AI's ability guess).
 constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::LowerAttack, Effect::Poison,   Effect::FocusEnergy,
                                 Effect::FakeOut,     Effect::Drain,       Effect::MudSport, Effect::WaterSport, Effect::AquaRing,
@@ -879,7 +889,7 @@ constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::LowerAttack, Effect
                                 Effect::Feint, Effect::Gravity, Effect::Mimic, Effect::HighCritical,
                                 Effect::Earthquake, Effect::Revenge, Effect::SuckerPunch, Effect::Recharge,
                                 Effect::Safeguard, Effect::Flail, Effect::Protect, Effect::Taunt,
-                                Effect::Spite, Effect::Gust, Effect::Splash};
+                                Effect::Spite, Effect::Gust, Effect::Splash, Effect::Charge};
 // The abilities the AI always knows: a load reads them with no draw.
 constexpr std::array<Ability, 3> kAlwaysKnown{Ability::ShadowTag, Ability::MagnetPull, Ability::ArenaTrap};
 
@@ -925,6 +935,9 @@ Result<void> guessAbilities(Scoring &c, std::size_t s, const Move &m) {
 	} else if (m.effect == Effect::Minimize) {
 		loads[count++] = &kNoGuardLoad;
 	} else if (m.effect == Effect::WeightPower) {
+		loads[count++] = &kWonderGuardLoad;
+	} else if (m.effect == Effect::Magnitude) {
+		loads[count++] = &kMagnitudeLoad;
 		loads[count++] = &kWonderGuardLoad;
 	} else if (std::ranges::find(kSoundOnly, static_cast<Effect>(m.effect)) == kSoundOnly.end()) {
 		return fail(std::format("battle: the trainer AI's ability guess with a move of effect {} is not measured",
@@ -1130,9 +1143,24 @@ Result<int> quakePartner(const Battler *partner) {
 }
 
 using PartnerTerm = Result<int> (*)(const Battler *partner);
-constexpr std::array<std::pair<MoveId, PartnerTerm>, 3> kPartnerTerms{{{MoveId::Discharge, dischargePartner},
+constexpr std::array<std::pair<MoveId, PartnerTerm>, 4> kPartnerTerms{{{MoveId::Discharge, dischargePartner},
                                                                        {MoveId::FutureSight, futureSightPartner},
-                                                                       {MoveId::Earthquake, quakePartner}}};
+                                                                       {MoveId::Earthquake, quakePartner},
+                                                                       {MoveId::Magnitude, quakePartner}}};
+
+// Flag 7's move list: the term for the AI's partner of a move that names one.
+Result<void> partnerTerm(Scoring &c, std::size_t s) {
+	for (const auto &[id, term] : kPartnerTerms) {
+		if (c.self.moves[s] == raw(id)) {
+			auto change = term(c.partner);
+			if (!change) {
+				return std::unexpected(change.error());
+			}
+			c.score[s] += *change;
+		}
+	}
+	return {};
+}
 
 // Follow Me under flag 7 (battle.md, Follow Me): one draw, and on 64 or more a change by the AI's own HP band and its
 // partner's, each band above 30%, 50% and 90% of the HP. Rows are the AI's band, columns its partner's, lowest first.
@@ -1230,9 +1258,10 @@ Result<void> scoreStrongest(Scoring &c, std::size_t s, const Move &m) {
 	    t != kStatusTerms.end()) {
 		return t->second(c, s);
 	}
-	// A move the AI estimates at 0 goes the status moves' way (battle.md, Flail and Reversal).
+	// A move the AI estimates at 0 goes the status moves' way, to the move list (battle.md, Flail and Reversal;
+	// Magnitude).
 	if (statLowering(m) || !aiDamaging(m) || unestimated(m)) {
-		return {};
+		return partnerTerm(c, s);
 	}
 	const std::uint32_t factor = moveScore(m, c.target, c.data);
 	const bool chart = m.effect != Effect::LevelDamage && m.effect != Effect::SonicBoom;
@@ -1255,16 +1284,7 @@ Result<void> scoreStrongest(Scoring &c, std::size_t s, const Move &m) {
 	if (!bonus && chart && (factor == kDoubleScore || factor == kFourTimesScore)) {
 		c.chance(s, factor == kDoubleScore ? kSuperOdds : kFourTimesOdds, 1);
 	}
-	for (const auto &[id, term] : kPartnerTerms) {
-		if (c.self.moves[s] == raw(id)) {
-			auto change = term(c.partner);
-			if (!change) {
-				return std::unexpected(change.error());
-			}
-			c.score[s] += *change;
-		}
-	}
-	return {};
+	return partnerTerm(c, s);
 }
 
 // Flag 9: every move gains (battle.md, The enemy's choice).
@@ -1296,7 +1316,8 @@ constexpr std::array<FlagUnit, 11> kFlagUnits{scoreBasic,   scoreAttack,  scoreE
 Result<void> estimateAll(Scoring &c, const Battler *partner, std::uint32_t flags) {
 	for (std::size_t s = 0; s < c.moves.size(); ++s) {
 		if (c.moves[s] != nullptr && aiDamaging(*c.moves[s])) {
-			auto d = aiEstimate(c.self, c.target, sported(*c.moves[s], c.sports), c.data, c.selfSpeed, c.targetSpeed, c.targetScreens,
+			const Move used = sported(charged(*c.moves[s], c.self), c.sports);
+			auto d = aiEstimate(c.self, c.target, used, c.data, c.selfSpeed, c.targetSpeed, c.targetScreens,
 			                    c.targetPartner != nullptr);
 			if (!d) {
 				return std::unexpected(d.error());
@@ -1319,7 +1340,8 @@ Result<void> estimateAll(Scoring &c, const Battler *partner, std::uint32_t flags
 			return fail(std::format("battle: the trainer AI beside move {} of effect 87 is not measured", id));
 		}
 		if ((*m)->effect == Effect::LevelDamage || ((*m)->power > 0 && (*m)->kind != MoveKind::Status)) {
-			auto d = aiEstimate(*partner, c.target, sported(**m, c.sports), c.data, c.partnerSpeed, c.targetSpeed, c.targetScreens,
+			const Move used = sported(charged(**m, *partner), c.sports);
+			auto d = aiEstimate(*partner, c.target, used, c.data, c.partnerSpeed, c.targetSpeed, c.targetScreens,
 			                    c.targetPartner != nullptr);
 			if (!d) {
 				return std::unexpected(d.error());

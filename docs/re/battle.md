@@ -1109,7 +1109,7 @@ The AI:
 `confirmed`: `battle_doubles.py`'s quake cases, Earthquake beside Tackle for the player battlers against Tackle and
 Growl or Leer, and for Magnemite and Ralts, six turns at 300 HP: 12 cases, 72 of 72 turns the same.
 
-**Not measured:** Dig's underground state; Levitate; Magnitude (222), which shares the AI's term.
+**Not measured:** Dig's underground state; Levitate.
 
 ## Held items
 
@@ -1405,6 +1405,49 @@ barred slots as usable, 8 (and 5 refused); with no bar as the move comes, 1.
 **Not measured:** a taunted battler with every move barred (Struggle, not played; refused); a taunted wild Pokémon's
 choice (refused); the count after a switch; the AI under flags past 0, 1 and 7 (refused; flag 2 has no block for it,
 `likely`).
+
+## Charge
+
+**Effect 174** (Charge 268, Electric, status, at the user) makes no draw and never fails. It sets bit 0x200 of the
+user's move-effect word (+0x80) and a count of 2 (`guess` from the code: bits 6-7 of the word +0x88; the engine keeps
+it in `BattleState::charged`), again at each use, then raises the user's sp. def by 1 with a pass, with no pass at
+stage 12. The pass at the end comes either way. While the bit is set, the user's Electric moves have double power
+(cut to 16 bits), before Mud Sport's and Water Sport's halving. At each turn's end a standing battler's count goes
+down by 1, and at 0 the bit goes, so the boost lasts the rest of the turn of the use and all of the next one. A
+switch clears both, Baton Pass too (`likely`, from the explainer: `~/pt-explainer/out/effect-174.txt`).
+
+The AI scores Charge as a status move: the sound load under flag 0, flag 1's draw at a target 4 times weak to
+Electric (refused), and flag 7's Electric block (Lightning Rod beside, refused). Its damage estimate for a charged
+battler's Electric moves takes the double power, as the battle's routine reads the bit.
+
+`confirmed`: `battle_doubles.py`'s charge cases, Charge beside ThunderShock and ThunderShock beside Charge for the
+player battlers against Tackle and Growl or Leer, and for Magnemite and Ralts against Tackle, five turns at 999 HP: 12
+cases, 60 of 60 turns the same. With no double power, 15 of them differ; with a count of 1, all 60; with a count of
+3, 10; with no pass after the stage, 51; with the AI's estimate at the move's own power, 9.
+
+**Not measured:** Charge at sp. def stage 12 (`likely`); a switch or Baton Pass while charged; the AI under flags
+past 0, 1 and 7 (refused).
+
+## Magnitude
+
+**Effect 126** (Magnitude 222, Ground, power 1 in the record, at every other battler as Earthquake) makes one draw per
+use (LR 0x022457A1) before the targets' draws (the records match with it there), and its power for every target is
+that of the first band the draw mod 100 is below: 5 gives 10 (magnitude 4), 15 gives 30, 35 gives 50, 65 gives 70, 85
+gives 90, 95 gives 110 and 100 gives 150 (magnitude 10). Then it plays as Earthquake: accuracy, critical hit and
+random factor per target, the spread 3/4, and double power at a battler underground, which the engine never holds
+(`~/pt-explainer/out/effect-126.txt`).
+
+The AI does not estimate it (power 1): its estimate is 0, as for Flail, so flags 1 and 7 score it as a status move.
+Flag 7's move list still gives Earthquake's term for the AI's partner. Flag 0 loads the target's ability up to three
+times: the sound load, a load for Levitate (-10) after a Mold Breaker test, and one for Wonder Guard (-10 unless super
+effective); -10 also at a type it cannot touch. Flag 2 has no block for it.
+
+`confirmed`: `battle_doubles.py`'s magnitude cases, as the gust cases with Magnitude: 12 cases, 60 of 60 turns the
+same. With no draw, 30 of them differ; with every band off by one, 2; with the power always 70, 20; without the
+partner term, 4; with the AI estimating it as plain damage, 30.
+
+**Not measured:** Dig; flag 0's Levitate and Wonder Guard loads (`likely`: no record's target has two abilities with
+one of them; Wonder Guard is refused); the AI under flag 3 (refused).
 
 ## Mimic
 

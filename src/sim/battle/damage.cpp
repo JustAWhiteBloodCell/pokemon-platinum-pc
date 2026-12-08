@@ -122,6 +122,14 @@ std::uint32_t sportsOn(std::span<const Battler> battlers) {
 	return on;
 }
 
+Move charged(const Move &move, const Battler &user) {
+	Move used = move;
+	if ((user.moveEffects & kCharged) != 0 && used.type == Type::Electric) {
+		used.power = static_cast<std::uint8_t>(used.power * kChargeFactor);
+	}
+	return used;
+}
+
 Move sported(const Move &move, std::uint32_t sports) {
 	Move used = move;
 	for (const auto &[mark, type] : kSports) {

@@ -589,6 +589,47 @@ void gustAndSplash() {
 	PT_CHECK(splash.count == 4 && splash.battlers[1].hp == 100 && splash.battlers[0].stages == tackle.battlers[0].stages);
 }
 
+// Charge (battle.md, Charge): the mark, sp. def +1 even at a repeat, an Electric move at double power, and the mark
+// gone after the next turn's end.
+void charge() {
+	Data d = data();
+	constexpr std::uint16_t kChargeMove = 88, kSparkMove = 87;  // not the ROM's numbers
+	d.moves[kChargeMove] = mv(raw(Effect::Charge), raw(MoveKind::Status), 0, raw(Target::User));
+	d.moves[kChargeMove].accuracy = 0;
+	d.moves[kChargeMove].type = raw(Type::Electric);
+	d.moves[kSparkMove] = mv(raw(Effect::PlainDamage), raw(MoveKind::Physical), 40, raw(Target::Chosen));
+	d.moves[kSparkMove].type = raw(Type::Electric);
+	BattleState s = four(20, 10, 19, 9, 0xC4A6);
+	s.battlers[0].moves = {kChargeMove, kSparkMove, 0, 0};
+	s.battlers[0].pp = {20, 20, 0, 0};
+	s.battlers[2].moves = s.battlers[1].moves = s.battlers[3].moves = {45, 0, 0, 0};
+	PT_CHECK(step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d).has_value());
+	PT_CHECK((s.battlers[0].moveEffects & kCharged) != 0 && s.charged[0] == 1 && s.battlers[0].stages[SpDefence] == 7);
+	PT_CHECK(charged(d.moves[kSparkMove], s.battlers[0]).power == 80);
+	PT_CHECK(charged(d.moves[33], s.battlers[0]).power == 35);
+	PT_CHECK(step(s, {.player = {Choice{1, 1}, Choice{0, 1}}}, d).has_value());
+	PT_CHECK((s.battlers[0].moveEffects & kCharged) == 0 && s.charged[0] == 0 && s.battlers[1].hp < 100);
+	s.battlers[0].stages[SpDefence] = kMaxStage;
+	PT_CHECK(step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d).has_value());
+	PT_CHECK((s.battlers[0].moveEffects & kCharged) != 0 && s.battlers[0].stages[SpDefence] == kMaxStage);
+}
+
+// Magnitude (battle.md, Magnitude): its bands, and one use that strikes every other battler.
+void magnitude() {
+	PT_CHECK(kMagnitudeBands.front().second == 10 && kMagnitudeBands.back().first == kMagnitudeSpan &&
+	         kMagnitudeBands.back().second == 150);
+	Data d = data();
+	constexpr std::uint16_t kMagnitudeMove = 86;  // not the ROM's number
+	d.moves[kMagnitudeMove] = mv(raw(Effect::Magnitude), raw(MoveKind::Physical), 1, raw(Target::AllOthers));
+	d.moves[kMagnitudeMove].type = raw(Type::Ground);
+	BattleState s = four(20, 10, 19, 9, 0x3A61);
+	s.battlers[0].moves = {kMagnitudeMove, 0, 0, 0};
+	s.battlers[2].moves = s.battlers[1].moves = s.battlers[3].moves = {45, 0, 0, 0};
+	auto t = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+	PT_CHECK(t.has_value() && s.battlers[1].hp < 100 && s.battlers[2].hp < 100 && s.battlers[3].hp < 100);
+	PT_CHECK(s.battlers[0].hp == 100);
+}
+
 // Toxic (battle.md, Toxic): the counter rises before each turn's end loss of 1/16 of the maximum HP times it; at
 // Synchronize the user gets plain poison.
 void toxic() {
@@ -1059,8 +1100,8 @@ void gamesTurns() {
 		const bool multi = r.name.starts_with("multi");
 		std::uint8_t reserves = r.name.starts_with("replace") || (multi && !r.name.starts_with("multi-lose")) ? 1 : 0;
 		// What the record does not hold, from the engine's last turn: the holds, Bide's stores, Lucky Chant, the
-		// screens, the last moves used, Gravity, Safeguard, Protect's counters, Taunt's turns, Lock-On, Future Sight,
-		// the compared speeds, the turn count and when each battler came in.
+		// screens, the last moves used, Gravity, Safeguard, Protect's counters, Taunt's and Charge's turns, Lock-On,
+		// Future Sight, the compared speeds, the turn count and when each battler came in.
 		BattleState carried{.kind = Kind::Trainer, .count = 4};
 		for (std::size_t k = 0; k < r.turns.size(); ++k) {
 			const auto &want = r.turns[k];
@@ -1075,6 +1116,7 @@ void gamesTurns() {
 			s.safeguard = carried.safeguard;
 			s.protects = carried.protects;
 			s.taunted = carried.taunted;
+			s.charged = carried.charged;
 			s.locked = carried.locked;
 			s.lockedBy = carried.lockedBy;
 			s.foreseen = carried.foreseen;
@@ -1373,6 +1415,8 @@ int main() {
 	curse();
 	spite();
 	gustAndSplash();
+	charge();
+	magnitude();
 	flail();
 	ai();
 	flagsPerFoe();
