@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 93;
+constexpr std::uint32_t kVersion = 94;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -567,6 +567,9 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	for (const std::uint8_t byte : s.marsh.record) {
 		put(out, byte, 1);
 	}
+	put(out, s.goodsShop ? 1 : 0, 1);
+	put(out, s.goodsShop ? s.goodsShop->kind : 0, 1);
+	put(out, s.goodsShop ? s.goodsShop->list : 0, 1);
 	put(out, checksum(out), kChecksumBytes);
 	return out;
 }
@@ -1322,6 +1325,14 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	s.marsh.steps = static_cast<std::uint16_t>(r.get(2));
 	for (std::uint8_t &byte : s.marsh.record) {
 		byte = static_cast<std::uint8_t>(r.get(1));
+	}
+	const auto goodsOpen = r.get(1), goodsKind = r.get(1), goodsList = r.get(1);
+	if (goodsOpen > 1 || (goodsOpen == 1 && (goodsKind < kGoodsKind || goodsKind > kLastGoodsKind ||
+											  goodsList >= kGoodsLists[goodsKind - kGoodsKind]))) {
+		return fail("the script state has a bad shop of goods");
+	}
+	if (goodsOpen == 1) {
+		s.goodsShop = GoodsShop{static_cast<std::uint8_t>(goodsKind), static_cast<std::uint8_t>(goodsList)};
 	}
 	if (animated > 1 || propElapsed >= kPropAnimationFrames) {
 		return fail("the script state has a bad prop animation");

@@ -65,8 +65,9 @@ enum class Until : std::uint8_t {
 	GymTurn = 29,  // the field to show the Eterna Gym's turn 714 asked for
 	Egg = 30,  // its frame count, then whoever keeps the party to take the egg 151 gives
 	Naming = 31,  // the naming screen 187 opened to close, then its frame count (`answer`: the variable)
+	GoodsShop = 32,  // the shop of goods 329 or 330 opened to close
 };
-inline constexpr Until kLastUntil = Until::Naming;
+inline constexpr Until kLastUntil = Until::GoodsShop;
 // The Eterna Gym's count of turns, kept in this variable, and its last value; 714 at the last does nothing but wait
 // one pass (game-scripts.md, Commands 713 and 714).
 inline constexpr std::uint16_t kGymTurnVariable = 0x404B;
@@ -117,6 +118,15 @@ struct Shop {
 	std::uint16_t list = 0;  // for a fixed list
 	bool operator==(const Shop &) const = default;
 };
+
+// A shop of goods 329 or 330 opened (game-scripts.md, Commands 329 and 330): the game's shop kind, 1 for 329 and 2
+// for 330, and the list of its kind in the ARM9's table.
+struct GoodsShop {
+	std::uint8_t kind = 0, list = 0;
+	bool operator==(const GoodsShop &) const = default;
+};
+inline constexpr std::uint8_t kGoodsKind = 1, kLastGoodsKind = 2;
+inline constexpr std::array<std::uint8_t, kLastGoodsKind> kGoodsLists{2, 7};  // by kind, from 1
 
 // An option of the choice menu (command 66): an entry of the menu's bank, and the value an A on it gives.
 inline constexpr std::uint8_t kNoHelp = 0xFF;
@@ -683,6 +693,8 @@ struct ScriptState {
 	std::optional<std::uint8_t> turnPlayer;
 	// The shop 328 or 327 opened (game-scripts.md, Command 328), until whoever runs the shop closes it and clears this.
 	std::optional<Shop> shop;
+	// The shop of goods 329 or 330 opened, until whoever runs it closes it and clears this. Play runs none yet (O125).
+	std::optional<GoodsShop> goodsShop;
 	// The warp 190 asked for, until the field makes it and clears this.
 	std::optional<WarpTo> warpTo;
 	// The choice menu, from 64 or 65 until it is answered.

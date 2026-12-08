@@ -234,6 +234,22 @@ Result<Flow> onOpenShop(Machine &m) {
 	return Flow::Yield;
 }
 
+// 329 and 330 (game-scripts.md, Commands 329 and 330): a shop of goods of the kind, its list a value; waits until
+// the shop is closed.
+Result<Flow> openGoodsShop(Machine &m, std::uint8_t kind) {
+	auto list = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	if (!list) {
+		return std::unexpected(list.error());
+	}
+	const std::uint8_t lists = kGoodsLists[kind - kGoodsKind];
+	if (*list >= lists) {
+		return fail(std::format("shop of kind {}: list {} is past its {}", kind, *list, lists));
+	}
+	m.state().goodsShop = GoodsShop{kind, static_cast<std::uint8_t>(*list)};
+	m.context().until = Until::GoodsShop;
+	return Flow::Yield;
+}
+
 // 327: its operand is read and not used.
 Result<Flow> onOpenBadgeShop(Machine &m) {
 	if (auto unused = m.u16(); !unused) {
@@ -628,6 +644,8 @@ void addPartyCommands(Commands &c) {
 	c.set(Command::CountFitBut, onCountFitBut);
 	c.set(Command::OpenShop, onOpenShop);
 	c.set(Command::OpenBadgeShop, onOpenBadgeShop);
+	c.set(Command::OpenGoodsShop, [](Machine &m) { return openGoodsShop(m, kGoodsKind); });
+	c.set(Command::OpenShop330, [](Machine &m) { return openGoodsShop(m, kLastGoodsKind); });
 	c.set(Command::IsMachine, given(Command::IsMachine, isMachineAnswer));
 	c.set(Command::IsPlate, given(Command::IsPlate, isPlateAnswer));
 	c.set(Command::ItemPocket, given(Command::ItemPocket, itemPocketAnswer));
