@@ -1,10 +1,11 @@
-// The in-game trades' records (trade.md): a synthetic record, truncated and corrupt ones, and with the player's ROM the
-// four trades.
+// The in-game trades (trade.md): a synthetic record, truncated and corrupt ones, the swap into a party, and with the
+// player's ROM the four trades.
 #include <cstdio>
 #include <cstdlib>
 #include <vector>
 
 #include "formats/trade.h"
+#include "sim/trade.h"
 #include "rom_fixture.h"
 
 using namespace pt;
@@ -69,6 +70,60 @@ void refuses() {
 	PT_CHECK(!with(0x34, 256) && !with(0x3C, 0x10000) && !with(0x40, 2) && !with(0x48, 256));
 }
 
+// Species 25 (base stats 50 each, growth rate 0 at 10 experience a level) learning move 7 at 1 and 8 at 5; species 4
+// the party member given.
+sim::battle::Data swapData() {
+	sim::battle::Data d;
+	d.species.resize(26);
+	d.learnsets.resize(26);
+	d.species[25].baseStats = {50, 50, 50, 50, 50, 50};
+	d.species[25].abilities = {3, 4};
+	d.species[4] = d.species[25];
+	d.learnsets[25] = {{1, 7}, {5, 8}};
+	d.moves.resize(9);
+	d.moves[7].pp = 20;
+	d.moves[8].pp = 10;
+	formats::ExperienceTable table{};
+	for (std::uint32_t l = 0; l < table.size(); ++l) {
+		table[l] = 10 * l;
+	}
+	d.growth = {table};
+	return d;
+}
+
+void swaps() {
+	auto record = trade::readRecord(synthetic());
+	const auto data = swapData();
+	sim::wild::State state;
+	state.party.resize(2);
+	state.party[1].species = 4;
+	state.party[1].level = 12;
+	const std::vector<std::uint16_t> nickname{1, 2, 3}, trainer{4, 5};
+	auto traded = sim::trade::swap(state, 1, *record, nickname, trainer, data);
+	PT_CHECK(traded.has_value());
+	if (!traded) {
+		std::fprintf(stderr, "%s\n", traded.error().message.c_str());
+		return;
+	}
+	const auto &b = state.party[1];
+	PT_CHECK(b.species == 25 && b.level == 12 && b.personality == 0xCAFE && b.trainerId == 0x12345 && b.item == 300);
+	PT_CHECK(b.ivs == (1u | 2u << 5 | 3u << 10 | 4u << 15 | 5u << 20 | 6u << 25) && b.experience == 120);
+	PT_CHECK(b.moves[0] == 7 && b.moves[1] == 8 && b.pp[1] == 10 && b.hp == b.maxHp && b.maxHp > 0);
+	PT_CHECK(b.nickname[0] == 1 && b.nickname[2] == 3 && b.nickname[3] == 0xFFFF && b.ability == 3);
+	PT_CHECK(traded->trainerName[1] == 5 && traded->trainerName[2] == 0xFFFF && traded->trainerGender == 1);
+	PT_CHECK(traded->language == 5 && traded->level == 12 && traded->contest[4] == 14 && traded->personality == 0xCAFE);
+	PT_CHECK(state.party[0].species == 0 && (state.dexCaught[3] & 1u) && (state.dexSeen[3] & 1u));
+	PT_CHECK(!sim::trade::swap(state, 2, *record, nickname, trainer, data));
+	const std::vector<std::uint16_t> long_(11, 1), longTrainer(8, 1);
+	PT_CHECK(!sim::trade::swap(state, 1, *record, long_, trainer, data));
+	PT_CHECK(!sim::trade::swap(state, 1, *record, nickname, longTrainer, data));
+	state.party[0].level = 0;
+	PT_CHECK(!sim::trade::swap(state, 0, *record, nickname, trainer, data));
+	auto other = *record;
+	other.species = 26;
+	PT_CHECK(!sim::trade::swap(state, 1, other, nickname, trainer, data));
+}
+
 // The harness's four trades (trade_swap.py): what each gives and wants.
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
@@ -98,6 +153,7 @@ void playersRom() {
 int main() {
 	reads();
 	refuses();
+	swaps();
 	playersRom();
 	return test::finish("trade_test");
 }

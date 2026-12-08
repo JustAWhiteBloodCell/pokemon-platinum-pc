@@ -1,7 +1,7 @@
 # In-game trades
 
 A person in a town offers a Pokémon of their own for one the player has. What a trade reads, what it writes to the
-party, and the demo it plays. The engine reads the records (`src/formats/trade.h`); it does not make the swap or play the demo yet. The script that runs it is in
+party, and the demo it plays. The engine's side: [trade.md](../design/trade.md). The script that runs it is in
 [game-scripts.md](game-scripts.md) (the Oreburgh trader, script file 60, entry 1).
 
 ## The records

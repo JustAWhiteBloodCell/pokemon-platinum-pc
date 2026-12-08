@@ -118,9 +118,9 @@ target_link_libraries(pt_battledata PUBLIC pt_rom)
 add_executable(battledata_test tests/battledata_test.cpp)
 target_link_libraries(battledata_test PRIVATE pt_battledata pt_fs)
 add_test(NAME battledata COMMAND battledata_test)
-# The in-game trades' records (docs/re/trade.md).
-add_library(pt_trade STATIC src/formats/trade.cpp)
-target_link_libraries(pt_trade PUBLIC pt_rom pt_fs)
+# The in-game trades' records and swap (docs/re/trade.md).
+add_library(pt_trade STATIC src/formats/trade.cpp src/sim/trade.cpp)
+target_link_libraries(pt_trade PUBLIC pt_rom pt_fs pt_wild)
 add_executable(trade_test tests/trade_test.cpp)
 target_link_libraries(trade_test PRIVATE pt_trade)
 add_test(NAME trade COMMAND trade_test)
