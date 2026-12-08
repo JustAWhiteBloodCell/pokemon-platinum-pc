@@ -463,6 +463,13 @@ inline constexpr std::uint8_t kWeatherEffects = 0x1F;
 inline constexpr std::uint8_t kWaterLevels = 3, kStartingWaterLevel = 1;
 // The Great Marsh tram's stops (game-scripts.md, Commands 526 and 528): 0 to 2, and the stop 526 sets it at.
 inline constexpr std::uint8_t kTramStops = 3, kStartingTramStop = 2;
+// The walkways of zones 154-156 (game-scripts.md, Commands 373 and 374): the room 373 names, 0 to 2, and the
+// walkways' rotation, a quarter turn a step, 0 to 3.
+inline constexpr std::uint8_t kWalkwayRooms = 3, kRotations = 4;
+struct Walkways {
+	std::uint8_t room = 0, rotation = 0;
+	bool operator==(const Walkways &) const = default;
+};
 // The Pastoria Gym's switches' models, by the level each sets (game-scripts.md, Command 368).
 inline constexpr std::array<std::uint32_t, kWaterLevels> kWaterSwitches{0xF1, 0xF0, 0xEF};
 // The rows of the game's lift table (game-scripts.md, Commands 603 and 604) and a lift's floors.
@@ -854,6 +861,10 @@ struct ScriptState {
 	// The Great Marsh tram's stop, 0-2: save section 10's map block with kind 6, its u16 at + 4 (game-scripts.md,
 	// Commands 526 and 528); none while the block holds another kind. Nothing moves the tram yet (527; O128).
 	std::optional<std::uint8_t> tramStop;
+	// The walkways of zones 154-156: save section 10's map block with kind 5, its u32 at + 4 (the rotation) and + 8
+	// (the room) (game-scripts.md, Commands 373 and 374); none while the block holds another kind. Nothing turns or
+	// draws the walkways in the field yet (O129).
+	std::optional<Walkways> walkways;
 	// The Great Marsh's balls, steps and record. Nothing walks the Marsh, counts its steps or catches yet (O123).
 	Marsh marsh;
 

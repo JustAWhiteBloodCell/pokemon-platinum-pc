@@ -34,7 +34,7 @@ constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 1
 						callScript = 20, endCalled = 21, getMovement = 685,
 						bufferRivalName = 206, getDoubleTrainer = 233, move = 94, waitMoves = 95,
 						trainerMusic = 234, canFightDouble = 238,
-						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrRan = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528,
+						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrRan = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374,
 						showBoard = 54, buildBoard = 55, boardRequest = 56, waitBoard = 57, boardPage = 58, leaveSign = 59, yesNo = 62,
 						settleTalker = 523,
 						openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232,
@@ -189,6 +189,7 @@ void saveAndLoad() {
 	s.shop = script::Shop{false, 8};
 	s.goodsShop = script::GoodsShop{2, 6};
 	s.tramStop = 1;
+	s.walkways = script::Walkways{2, 3};
 	s.warpTo = script::WarpTo{411, 5, 6, 3};
 	s.menu = script::Menu{20, 1, 1, true, 0x8004, 361, {{0, 7}, {1, 9}}, true, 3, true, false};
 	s.journal = {0x10, 0x50013, 0, 0};
@@ -1301,6 +1302,56 @@ void flow() {
 		notram.op(tramAt).u16(0).u16(0x800C).op(cmd::end);
 		script::ScriptState none;
 		PT_CHECK(!runAll(none, notram.done()));
+	}
+	// 373 makes the map block room N's walkways at rotation 2, 1 or 0, or 0 on the room's row (z 14, 21 or 25); 374
+	// turns them a quarter on, a quarter back or a half at once and goes on 34 or 66 frames later
+	// (tools/harness/script_walkways.py).
+	{
+		using script::Walkways;
+		const auto walked = [&](std::uint8_t room, std::uint16_t z, std::optional<std::uint8_t> turn) {
+			Builder wb(1);
+			wb.entry(0);
+			wb.op(setUpWalkways).u8(room);
+			if (turn) {
+				wb.op(turnWalkways).u8(*turn);
+			}
+			wb.op(cmd::end);
+			const Blob wf = wb.done();
+			script::ScriptState ws;
+			ws.tramStop = 1;
+			script::Input at;
+			at.playerAt = std::array<std::uint16_t, 2>{0, z};
+			int frames = 0;
+			bool ran = script::start(ws, one(wf), {0, 0, 0}) && script::step(ws, commands, one(wf), at).has_value();
+			while (ran && !ws.contexts.empty() && frames < 100) {
+				PT_CHECK(script::load(script::save(ws)) == ws);
+				ran = script::step(ws, commands, one(wf), at).has_value();
+				++frames;
+			}
+			ran = ran && ws.contexts.empty() && !ws.tramStop;
+			return std::tuple{ran, ws.walkways, frames};
+		};
+		const auto turned = [](std::uint8_t room, std::uint8_t rotation, int frames) {
+			return std::tuple{true, std::optional{Walkways{room, rotation}}, frames};
+		};
+		PT_CHECK(walked(0, 0, std::nullopt) == turned(0, 2, 0) && walked(1, 0, std::nullopt) == turned(1, 1, 0));
+		PT_CHECK(walked(2, 0, std::nullopt) == turned(2, 0, 0) && walked(0, 14, std::nullopt) == turned(0, 0, 0));
+		PT_CHECK(walked(1, 21, std::nullopt) == turned(1, 0, 0) && walked(2, 25, std::nullopt) == turned(2, 0, 0));
+		PT_CHECK(walked(1, 14, std::nullopt) == turned(1, 1, 0));
+		PT_CHECK(walked(1, 0, 0) == turned(1, 2, 34) && walked(0, 0, 0) == turned(0, 3, 34));
+		PT_CHECK(walked(2, 0, 2) == turned(2, 2, 66) && walked(1, 0, 1) == turned(1, 0, 34));
+		PT_CHECK(walked(1, 21, 1) == turned(1, 3, 34) && walked(1, 21, 2) == turned(1, 2, 66));
+		PT_CHECK(!std::get<0>(walked(1, 0, 3)) && !std::get<0>(walked(3, 0, std::nullopt)));
+		Builder alone(1);
+		alone.entry(0);
+		alone.op(turnWalkways).u8(0).op(cmd::end);
+		script::ScriptState none;
+		PT_CHECK(!runAll(none, alone.done()));
+		Builder nofield(1);
+		nofield.entry(0);
+		nofield.op(setUpWalkways).u8(0).op(cmd::end);
+		script::ScriptState noField;
+		PT_CHECK(!runAll(noField, nofield.done()));
 	}
 	// 603 sets up the zone's lift at floor 0 when the player arrived at its row's z, else floor 1; 604 rides it to the
 	// other floor in 262 frames on Iron Island and 166 for the League's first, whose lift at floor 1 stays 2 frames

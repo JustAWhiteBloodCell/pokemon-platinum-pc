@@ -414,6 +414,7 @@ void emptyMapBlock(ScriptState &s) {
 	s.waterLevel.reset();
 	s.rideLift.reset();
 	s.tramStop.reset();
+	s.walkways.reset();
 }
 
 Result<Flow> onZeroMapBlock(Machine &m) {
@@ -450,6 +451,51 @@ Result<Flow> onTramAt(Machine &m) {
 	}
 	auto set = setVariable(m.state(), *out, *stop == *m.state().tramStop ? kAtStop : kNotAtStop);
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
+// 373 (game-scripts.md, Commands 373 and 374): a room, 0 to 2. The map block becomes the room's walkways, at the
+// room's starting rotation, or at 0 with the player on the room's row kHomeZ.
+Result<Flow> onSetUpWalkways(Machine &m) {
+	constexpr std::array<std::uint8_t, kWalkwayRooms> kStartingRotation{2, 1, 0};
+	constexpr std::array<std::uint16_t, kWalkwayRooms> kHomeZ{14, 21, 25};
+	auto room = m.u8();
+	if (!room) {
+		return std::unexpected(room.error());
+	}
+	if (*room >= kWalkwayRooms) {
+		return fail(std::format("373 names room {}; the game stops", *room));
+	}
+	if (!m.input().playerAt) {
+		return fail("373 asks for the player's tile, and no field is given here");
+	}
+	emptyMapBlock(m.state());
+	const bool home = (*m.input().playerAt)[1] == kHomeZ[*room];
+	m.state().walkways = Walkways{*room, home ? std::uint8_t{0} : kStartingRotation[*room]};
+	return Flow::Continue;
+}
+
+// 374: a turn, 0 to 2: a quarter turn on (0), a quarter turn back (1) or a half turn (2). The rotation changes at
+// once, and the script goes on when the turn ends: kQuarterTurnFrames or kHalfTurnFrames later. Nothing turns or
+// draws the walkways, or plays sound 0x63F, yet (O129).
+Result<Flow> onTurnWalkways(Machine &m) {
+	constexpr std::array<std::uint8_t, 3> kSteps{1, kRotations - 1, 2};
+	constexpr std::uint16_t kQuarterTurnFrames = 34, kHalfTurnFrames = 66;
+	constexpr std::uint8_t kHalfTurn = 2;
+	auto turn = m.u8();
+	if (!turn) {
+		return std::unexpected(turn.error());
+	}
+	if (*turn >= kSteps.size()) {
+		return fail(std::format("374 turns by {}; the game stops", *turn));
+	}
+	auto &walkways = m.state().walkways;
+	if (!walkways) {
+		return fail("374: the map block holds no walkways");
+	}
+	walkways->rotation = static_cast<std::uint8_t>((walkways->rotation + kSteps[*turn]) % kRotations);
+	m.context().until = Until::Frames;
+	m.context().wait = static_cast<std::uint16_t>((*turn == kHalfTurn ? kHalfTurnFrames : kQuarterTurnFrames) - 1);
+	return Flow::Yield;
 }
 
 // 368 (game-scripts.md, Command 368): the switch on the player's tile sets the Pastoria Gym's water level at once and
@@ -629,6 +675,8 @@ void addFieldCommands(Commands &c) {
 	c.set(Command::ClearMapBlock, onZeroMapBlock);
 	c.set(Command::SetUpTram, onSetUpTram);
 	c.set(Command::TramAt, onTramAt);
+	c.set(Command::SetUpWalkways, onSetUpWalkways);
+	c.set(Command::TurnWalkways, onTurnWalkways);
 	c.set(Command::PickWarps, onPickWarps);
 	c.set(Command::WarpPlayer, onWarpPlayer);
 	c.set(Command::MarkSpot, onMarkSpot);
