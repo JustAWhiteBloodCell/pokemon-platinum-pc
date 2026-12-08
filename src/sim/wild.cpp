@@ -601,9 +601,6 @@ Result<void> catchInto(State &state, const World &world, const battle::Battler &
 
 Result<bool> receive(State &state, const World &world, std::uint16_t zone, std::uint16_t species, std::uint8_t level,
                      std::uint16_t item) {
-	if (item != 0) {
-		return fail(std::format("wild: a given Pokémon holding item {} cannot be saved yet (O87)", item));
-	}
 	if (species >= world.battle.species.size() || world.battle.species[species].growthRate >= world.battle.growth.size()) {
 		return fail(std::format("wild: no species {} or its growth table", species));
 	}
@@ -619,6 +616,7 @@ Result<bool> receive(State &state, const World &world, std::uint16_t zone, std::
 	}
 	constexpr std::uint8_t givenTerrain = 24;  // saves.md, A given Pokémon's entry
 	b->trainerId = state.trainerId;
+	b->item = item;
 	b->experience = world.battle.growth[world.battle.species[species].growthRate][level];
 	state.caught.push_back({b->personality, battle::kPokeBall, world.zonePlaces[zone], givenTerrain, level});
 	markDex(state.dexCaught, species);

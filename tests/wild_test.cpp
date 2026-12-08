@@ -956,10 +956,13 @@ void gifts() {
 	PT_CHECK(got && !*got && full.party.size() == 6 && full.field == after && full.caught.size() == 1);
 	PT_CHECK(full.dexCaught[0] == 0 && full.dexSeen[0] == 0);
 
-	// Refused, with nothing drawn: a held item, a zone past the World's, no species.
+	// Refused, with nothing drawn: a zone past the World's, no species.
 	const Lcg before = s.field;
-	PT_CHECK(!wild::receive(s, w, 1, 2, 5, 17) && !wild::receive(s, w, 2, 2, 5, 0) && !wild::receive(s, w, 1, 9, 5, 0));
+	PT_CHECK(!wild::receive(s, w, 2, 2, 5, 0) && !wild::receive(s, w, 1, 9, 5, 0));
 	PT_CHECK(s.field == before && s.party.size() == 2);
+	// A held item goes with it (tools/harness/save_gift.py, held).
+	got = wild::receive(s, w, 1, 2, 5, 17);
+	PT_CHECK(got && *got && s.party.size() == 3 && s.party.back().item == 17);
 }
 
 // Command 151's egg (game-scripts.md, Command 151; tools/harness/script_egg.py): the four draws as for 150, at
