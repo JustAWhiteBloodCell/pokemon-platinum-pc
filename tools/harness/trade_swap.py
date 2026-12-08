@@ -4,7 +4,8 @@ party, then trade n's Pokémon replaces it with no talk and no party screen. Log
 received Pokémon's build (0x02246254) and the party write (0x02246234), the demo's init and exit (overlay 95, 0x02246C20 and 0x02246E1C), every sequence started (0x02005748),
 every cry (0x0200590C, r0 and r1), the music's change (0x02004550, r1 the sequence), the fanfare (0x02006150), each
 message printed (0x0201D738), the start of each of the demo's seven phases, and each change of bit 15 of 0x04000304
-(which screen engine A draws on). With PT_TRADE_HOLD set to a key name, that key is held through the demo.
+(which screen engine A draws on). With PT_TRADE_CHANGES set, every frame is drawn and the frames (from the
+demo's init) on which each screen's picture or message box changed are printed as runs. With PT_TRADE_HOLD set to a key name, that key is held through the demo.
 
 When the script has ended, party entry 0 is decrypted and compared with fld_trade.narc member n: species, held item,
 the OT id, the six IVs in the record's order, the five contest values, the personality, the OT gender, the language,
@@ -16,6 +17,7 @@ usage: run.sh trade_swap.py ROM [trade]
 """
 import os
 import pathlib
+import zlib
 import struct
 import subprocess
 import sys
@@ -37,9 +39,24 @@ PHASES = (0x02247B6C, 0x02248590, 0x02249740, 0x02249F90, 0x0224A390, 0x0224ABC0
 FANFARE, PRINT, POWER = 0x02006150, 0x0201D738, 0x04000304   # POWER bit 15: engine A on the top screen
 TRADES, MESSAGES, BANK = "fielddata/pokemon_trade/fld_trade.narc", "msgdata/pl_msg.narc", 370
 FRAMES = 3000
+ROW, DEMO_LEAD = 256 * 3, 34   # bytes a screen row; the demo's init, frames after the 73
+# Rows of the two screens stacked (top 0-191, bottom 192-383): each screen's picture above the message box, and its box.
+REGIONS = ((0, 144), (144, 192), (192, 336), (336, 384))
+REGION_NAMES = ("top", "top box", "bottom", "bottom box")
 SHOT_FROM, SHOT_EVERY = 38, 50   # the demo's init is about 34 frames after the 73
 GIVEN_LEVEL = 17
 END = 0xFFFF
+
+
+def runs(frames: list[int]) -> list[str]:
+    """Frames as runs of consecutive frames: "a-b" or "a"."""
+    out, first = [], None
+    for i, f in enumerate(frames):
+        first = f if first is None else first
+        if i + 1 == len(frames) or frames[i + 1] != f + 1:
+            out.append(f"{first}-{f}" if f != first else str(f))
+            first = None
+    return out
 
 
 def codes(words: list[int]) -> list[int]:
@@ -89,6 +106,7 @@ def case(rom_path: str, trade: int) -> bool:
     held = os.environ.get("PT_TRADE_HOLD")
     nds.hold("a")
     shots, swaps = os.environ.get("PT_TRADE_SHOTS"), []
+    changes = {} if os.environ.get("PT_TRADE_CHANGES") else None
     for f in range(FRAMES):
         if f == 4:
             nds.hold(*([held] if held else []))
@@ -96,13 +114,24 @@ def case(rom_path: str, trade: int) -> bool:
         if not swaps or swaps[-1][1] != top:
             swaps.append((nds.frame - start[0], top))
         shot = shots and f >= SHOT_FROM and (f - SHOT_FROM) % SHOT_EVERY == 0
-        nds.run(1, render=1 if shot else 0)
+        nds.run(1, render=1 if shot or changes is not None else 0)
+        if changes is not None:
+            rgb = nds.screens()
+            now = tuple(zlib.crc32(rgb[a * ROW:b * ROW]) for a, b in REGIONS)
+            for name, before, after in zip(REGION_NAMES, changes.get("last", now), now):
+                if before != after:
+                    changes.setdefault(name, []).append(nds.frame - start[0] - DEMO_LEAD)
+            changes["last"] = now
         if shot:
             nds.screenshot(Path(shots) / f"trade{trade}-{f - SHOT_FROM:04d}.png", "both")
     nds.hook("exec", at, None)
     for line in log:
         print(trade, *line)
     print(trade, "engine A on top (frame, bit):", swaps)
+    if changes is not None:
+        changes.pop("last", None)
+        for name, frames in changes.items():
+            print(trade, "changed", name, runs(frames))
     pid, s, battle = decode(nds)
     a, b, c, d = s["A"], s["B"], s["C"], s["D"]
     ivs = struct.unpack_from("<I", b, 0x10)[0]

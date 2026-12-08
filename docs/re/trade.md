@@ -74,7 +74,10 @@ starts the swap and runs 2825 frames. In frames from its init:
 | 2641 | | the fourth message |
 | 2825 | | the demo exits; the zone's music comes back 50 frames on |
 
-The four messages are entries 0-3 of message bank 350, printed whole at once (`likely`): the given Pokémon's
+With every frame drawn (`PT_TRADE_CHANGES`, trade 2), the bottom screen fades in one step every other frame from
+11 to 43, and its message box changes 4 frames after each print: the first message shows at 68, the second at 191,
+and the box is cleared at 312 (`confirmed` for these three; the last two are taken to show 4 frames after their print
+as well, `likely`). The four messages are entries 0-3 of message bank 350, printed whole at once (`likely`): the given Pokémon's
 nickname, the received one's and the other trainer's name stand in them. The given and the received Pokémon are
 front sprites that do not move (`likely`). The ball is the archive's one 3D model, member 27 (`likely`); its paths
 are computed, not animated from a file.

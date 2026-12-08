@@ -1,0 +1,99 @@
+#include "apps/trade_screen.h"
+
+#include <array>
+#include <cstddef>
+
+namespace pt::apps {
+
+namespace {
+
+enum class Kind : std::uint8_t { Music, Phase, Sound, GivenCry, ReceivedCry, Message, Clear, Fanfare, End };
+inline constexpr std::size_t kKinds = 9;
+
+struct Event {
+	std::uint32_t frame = 0;  // from the demo's first frame
+	Kind kind = Kind::Sound;
+	std::uint16_t value = 0;  // the phase, sequence or message entry
+};
+
+constexpr std::uint16_t kSend = 1704, kBounce = 1510, kWave = 1710, kWavesEnd = 1712, kLeave = 1708, kFlash = 1709,
+						kCross = 1705, kArrive = 1707;
+
+// The harness's timeline (trade.md, The demo): a message shows 4 frames after the game prints it.
+constexpr std::array kEvents{
+	Event{0, Kind::Music, kTradeMusic},
+	Event{2, Kind::Phase, 0},
+	Event{68, Kind::Message, 0},
+	Event{187, Kind::GivenCry},
+	Event{191, Kind::Message, 1},
+	Event{312, Kind::Clear},
+	Event{353, Kind::Sound, kSend},
+	Event{427, Kind::Sound, kBounce},
+	Event{455, Kind::Sound, kBounce},
+	Event{471, Kind::Sound, kBounce},
+	Event{537, Kind::Phase, 1},
+	Event{543, Kind::Sound, kWave},
+	Event{603, Kind::Sound, kWave},
+	Event{663, Kind::Sound, kWave},
+	Event{723, Kind::Sound, kWave},
+	Event{867, Kind::Sound, kWavesEnd},
+	Event{1157, Kind::Phase, 2},
+	Event{1183, Kind::Sound, kLeave},
+	Event{1345, Kind::Sound, kFlash},
+	Event{1405, Kind::Phase, 3},
+	Event{1490, Kind::Sound, kCross},
+	Event{1528, Kind::Phase, 4},
+	Event{1570, Kind::Sound, kArrive},
+	Event{1778, Kind::Phase, 5},
+	Event{1863, Kind::Sound, kWave},
+	Event{1923, Kind::Sound, kWave},
+	Event{1983, Kind::Sound, kWave},
+	Event{2103, Kind::Phase, 6},
+	Event{2231, Kind::Sound, kBounce},
+	Event{2281, Kind::ReceivedCry},
+	Event{2369, Kind::Fanfare},
+	Event{2371, Kind::Message, 2},
+	Event{2645, Kind::Message, 3},
+	Event{kTradeFrames, Kind::End},
+};
+
+using Handler = void (*)(TradeScreen &, std::uint16_t);
+
+constexpr std::array<Handler, kKinds> kHandlers{
+	[](TradeScreen &s, std::uint16_t v) { s.music = v; },
+	[](TradeScreen &s, std::uint16_t v) {
+		s.phase = static_cast<std::uint8_t>(v);
+		s.phaseFrame = 0;
+	},
+	[](TradeScreen &s, std::uint16_t v) { s.sounds.push_back(v); },
+	[](TradeScreen &s, std::uint16_t) { s.cries.push_back(s.given); },
+	[](TradeScreen &s, std::uint16_t) { s.cries.push_back(s.received); },
+	[](TradeScreen &s, std::uint16_t v) { s.message = static_cast<std::uint8_t>(v); },
+	[](TradeScreen &s, std::uint16_t) { s.message.reset(); },
+	[](TradeScreen &s, std::uint16_t) {
+		s.fanfare = true;
+		s.sounds.push_back(kTradeFanfare);
+	},
+	[](TradeScreen &s, std::uint16_t) { s.done = true; },
+};
+
+}  // namespace
+
+void stepTrade(TradeScreen &screen) {
+	screen.sounds.clear();
+	screen.cries.clear();
+	if (screen.done) {
+		return;
+	}
+	++screen.phaseFrame;
+	for (const Event &e : kEvents) {
+		if (e.frame == screen.frame) {
+			kHandlers[static_cast<std::size_t>(e.kind)](screen, e.value);
+		}
+	}
+	if (!screen.done) {
+		++screen.frame;
+	}
+}
+
+}  // namespace pt::apps
