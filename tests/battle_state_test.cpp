@@ -55,6 +55,17 @@ void saveAndLoad() {
 	BattleState over = s;
 	over.battlers[0].hp = over.battlers[0].maxHp + 1;
 	PT_CHECK(!load(save(over)));
+	// A battler's egg byte, the last of its bytes: kept, and refused past 1.
+	Battler egg = s.battlers[0];
+	egg.egg = true;
+	std::vector<std::uint8_t> one;
+	saveBattler(one, egg);
+	std::size_t at = 0;
+	auto read = loadBattler(one, at);
+	PT_CHECK(one.size() == kBattlerBytes && read && *read == egg && at == kBattlerBytes);
+	one.back() = 2;
+	at = 0;
+	PT_CHECK(!loadBattler(one, at));
 }
 
 }  // namespace

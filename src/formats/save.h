@@ -81,6 +81,8 @@ struct PartyMember {
 				static_cast<std::uint32_t>(b[0x12]) << 16 | static_cast<std::uint32_t>(b[0x13]) << 24) &
 			   0x3FFFFFFFu;
 	}
+	// Bit 30 of the IV word (saves.md, Party entry).
+	bool egg() const { return (section(1)[0x13] & 0x40) != 0; }
 	std::uint8_t level() const { return battle[4]; }
 	std::uint16_t hp() const { return static_cast<std::uint16_t>(battle[6] | battle[7] << 8); }
 	std::uint16_t maxHp() const { return static_cast<std::uint16_t>(battle[8] | battle[9] << 8); }

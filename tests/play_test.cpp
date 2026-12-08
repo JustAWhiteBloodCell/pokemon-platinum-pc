@@ -446,6 +446,45 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 	PT_CHECK(six && six->party.size() == 6 && six->boxes[0].has_value());
 	if (six && six->boxes[0])
 		checkCaught(*six->boxes[0], *six);
+	// An egg from 151 (game-scripts.md, Command 151): its entry as the game builds it, and read back as an egg
+	// (tools/harness/script_egg.py).
+	{
+		formats::Save with = s;
+		with.party.assign(1, m);
+		auto f = formats::writeSave(blankChip(), with);
+		auto start = f ? formats::readSave(*f) : std::unexpected(f.error());
+		apps::PlayOptions o = base;
+		PT_CHECK(start && apps::startFromSave(*start, o));
+		if (!f || !start)
+			return;
+		o.saveFile = *f;
+		constexpr std::uint16_t kTogepi = 175, kCynthiasPlace = 2011, kFarAway = 3002;
+		o.scripts.gift = script::Gift{kTogepi, 0, 0, kCynthiasPlace};
+		auto g = apps::Game::create(image, o);
+		PT_CHECK(g && (*g)->step({}) && (*g)->wild().party.size() == 2);
+		if (!g || (*g)->wild().party.size() != 2)
+			return;
+		const sim::battle::Battler &given = (*g)->wild().party[1];
+		PT_CHECK(given.egg && given.level == 1 && !sim::battle::able(given));
+		auto written = (*g)->saveBytes();
+		auto r = written ? formats::readSave(*written) : std::unexpected(written.error());
+		PT_CHECK(r && r->party.size() == 2);
+		if (!r || r->party.size() != 2)
+			return;
+		const formats::PartyMember &e = r->party[1];
+		const auto u16At = [](const std::array<std::uint8_t, 32> &sec, std::size_t at) {
+			return static_cast<std::uint16_t>(sec[at] | sec[at + 1] << 8);
+		};
+		PT_CHECK(e.species() == kTogepi && e.egg() && e.level() == 1 && e.section(0)[0x0C] == given.friendship);
+		PT_CHECK(u16At(e.section(1), 0x1C) == kCynthiasPlace && u16At(e.section(1), 0x1E) == 0);
+		PT_CHECK(u16At(e.section(3), 0x16) == kFarAway && u16At(e.section(3), 0x18) == 0);
+		PT_CHECK(e.section(3)[0x13] == 0 && e.section(3)[0x14] == 0 && e.section(3)[0x15] == 0 && e.section(3)[0x11] != 0);
+		PT_CHECK(e.section(3)[0x1B] == 4 && (e.section(3)[0x1C] & 0x7F) == 0 && e.section(3)[0x1D] == 0);
+		PT_CHECK(e.nickname()[3] == 0xFFFF && e.nickname()[0] != 0);
+		PT_CHECK((r->dexCaught[(kTogepi - 1u) / 8] >> ((kTogepi - 1u) % 8) & 1) == 0);
+		apps::PlayOptions again = base;
+		PT_CHECK(apps::startFromSave(*r, again) && again.party.size() == 2 && again.party[1].egg);
+	}
 }
 
 // With PT_SAVE and PT_SAVE_OUT set: the player's save, a Master Ball given, a step east into the grass from where it

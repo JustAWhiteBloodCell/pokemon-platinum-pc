@@ -48,6 +48,13 @@ constexpr std::array<std::uint8_t, 0x50> caughtTail{
 	0xff, 0xff, 0x00, 0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x9c, 0x01, 0xff, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00,
 	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
 constexpr std::uint8_t englishLanguage = 2, platinumOrigin = 12;
+// An egg's entry (saves.md, An egg's entry): its name is this entry of the species' names, the IV word's bit 30 is
+// set, and the copy of its place for Diamond and Pearl is the place itself through kLastSharedPlace and kFarAwayPlace
+// past it.
+constexpr std::uint16_t kEggName = 494, kLastSharedPlace = 2010, kFarAwayPlace = 3002;
+constexpr std::uint8_t kEggBit = 0x40;  // in B +0x13
+constexpr std::size_t kNameSlots = 11;  // C +0x00: 10 characters and 0xFFFF
+constexpr std::uint16_t kNameEnd = 0xFFFF;
 
 }  // namespace
 
@@ -62,21 +69,39 @@ rom::Result<formats::PartyMember> Game::caughtEntry(const sim::battle::Battler &
 	if (b.species == 0 || b.species >= species.size()) {
 		return refuse("no species record");
 	}
+	if (b.egg != k.eggPlace.has_value()) {
+		return refuse("an egg without its place, or a place without an egg");
+	}
 	const formats::SpeciesRecord &record = species[b.species];
 	auto bank = banks_(speciesNameBank);
 	auto names = bank ? formats::readBank(*bank, glyphs_) : std::unexpected(rom::Error{bank.error().message});
-	if (!names || b.species >= names->size()) {
+	if (!names || b.species >= names->size() || kEggName >= names->size()) {
 		return refuse("its name is not in message bank " + std::to_string(speciesNameBank));
 	}
-	std::vector<std::uint16_t> name;
-	for (const formats::Token &t : (*names)[b.species].tokens) {
-		if (t.kind != formats::Token::Kind::Character) {
-			return refuse("its name holds more than characters");
+	// The name as the game writes it: the species' with 0xFFFF after it and 0 to the end; an egg's name, with its
+	// 0xFFFF, is then written over the start.
+	std::array<std::uint16_t, kNameSlots> name{};
+	const auto write = [&](std::uint16_t entry) -> rom::Result<void> {
+		std::size_t i = 0;
+		for (const formats::Token &t : (*names)[entry].tokens) {
+			if (t.kind != formats::Token::Kind::Character) {
+				return std::unexpected(rom::Error{"its name holds more than characters"});
+			}
+			if (i + 1 >= name.size()) {
+				return std::unexpected(rom::Error{"its name is longer than 10 characters"});
+			}
+			name[i++] = t.code;
 		}
-		name.push_back(t.code);
+		name[i] = kNameEnd;
+		return {};
+	};
+	if (auto w = write(b.species); !w) {
+		return refuse(w.error().message);
 	}
-	if (name.size() > 10) {
-		return refuse("its name is longer than 10 characters");
+	if (b.egg) {
+		if (auto w = write(kEggName); !w) {
+			return refuse(w.error().message);
+		}
 	}
 
 	formats::PartyMember m;
@@ -96,18 +121,27 @@ rom::Result<formats::PartyMember> Game::caughtEntry(const sim::battle::Battler &
 	const bool female = !genderless && (record.genderRatio == 254 || (record.genderRatio != 0 && (b.personality & 0xFF) < record.genderRatio));
 	moves[0x18] = static_cast<std::uint8_t>((female ? 2 : 0) | (genderless ? 4 : 0));
 	put16(&moves[0x1E], k.place);
+	if (k.eggPlace) {
+		moves[0x13] = static_cast<std::uint8_t>(moves[0x13] | kEggBit);
+		put16(&moves[0x1C], *k.eggPlace);
+	}
 	auto &c = m.section(2);
-	for (std::size_t i = 0; i < 11; ++i) {
-		put16(&c[2 * i], i < name.size() ? name[i] : i == name.size() ? 0xFFFF : 0);
+	for (std::size_t i = 0; i < name.size(); ++i) {
+		put16(&c[2 * i], name[i]);
 	}
 	c[0x17] = platinumOrigin;
 	auto &d = m.section(3);
 	for (std::size_t i = 0; i < startSave_->name.size(); ++i) {
 		put16(&d[2 * i], startSave_->name[i]);
 	}
-	d[0x13] = date_[0];
-	d[0x14] = date_[1];
-	d[0x15] = date_[2];
+	// An egg's date is when it came (D +0x10); a Pokémon's when it was met (D +0x13).
+	const std::size_t dated = k.eggPlace ? 0x10 : 0x13;
+	d[dated] = date_[0];
+	d[dated + 1] = date_[1];
+	d[dated + 2] = date_[2];
+	if (k.eggPlace) {
+		put16(&d[0x16], *k.eggPlace <= kLastSharedPlace ? *k.eggPlace : kFarAwayPlace);
+	}
 	put16(&d[0x18], k.place);
 	d[0x1B] = static_cast<std::uint8_t>(k.ball);
 	d[0x1C] = static_cast<std::uint8_t>((k.level & 0x7F) | (startSave_->gender != 0 ? 0x80 : 0));

@@ -20,7 +20,7 @@ constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'S'};
 
 namespace {
 
-constexpr std::uint32_t kVersion = 25;
+constexpr std::uint32_t kVersion = 26;
 
 }  // namespace
 
@@ -96,6 +96,7 @@ void saveBattler(std::vector<std::uint8_t> &out, const Battler &b) {
 		put(out, ch, 2);
 	}
 	put(out, b.friendship, 1);
+	put(out, b.egg ? 1 : 0, 1);
 }
 
 Result<Battler> loadBattler(std::span<const std::uint8_t> bytes, std::size_t &at) {
@@ -141,6 +142,11 @@ Result<Battler> loadBattler(std::span<const std::uint8_t> bytes, std::size_t &at
 		ch = static_cast<std::uint16_t>(get(bytes, at, 2));
 	}
 	b.friendship = static_cast<std::uint8_t>(get(bytes, at, 1));
+	const auto egg = get(bytes, at, 1);
+	if (egg > 1) {
+		return fail("a battler's egg byte is not 0 or 1");
+	}
+	b.egg = egg == 1;
 	if (b.hp > b.maxHp) {
 		return fail("a battler has more HP than its maximum");
 	}

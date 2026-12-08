@@ -759,7 +759,7 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 		}
 	}
 	const auto fighters = static_cast<std::uint8_t>(std::count_if(
-		wild_.party.begin(), wild_.party.end(), [](const sim::battle::Battler &b) { return b.hp > 0; }));
+		wild_.party.begin(), wild_.party.end(), [](const sim::battle::Battler &b) { return sim::battle::able(b); }));
 	// The travelling partner is not read from the save yet: 0, none.
 	script::Input told{box.out(), press, state.motion == sim::Motion::Stand,
 							 [&](std::uint16_t id) { return sim::movementOf(state, id); },
@@ -767,11 +767,12 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 							 static_cast<std::uint16_t>(padPressed(input, before, false) | (press ? script::pad::a : 0)),
 							 tileOf(state)};
 	told.badges = wild_.badges;
-	told.hatched = static_cast<std::uint8_t>(wild_.party.size());  // no eggs are played yet
+	told.hatched = static_cast<std::uint8_t>(
+		std::ranges::count(wild_.party, false, &sim::battle::Battler::egg));
 	told.partySpecies.emplace();
 	told.partyMoves.emplace();
 	for (const sim::battle::Battler &b : wild_.party) {
-		told.partySpecies->push_back(b.species);  // no eggs are played yet
+		told.partySpecies->push_back(b.egg ? 0 : b.species);
 		told.partyMoves->push_back(b.moves);
 	}
 	std::uint16_t seen = 0;
@@ -792,7 +793,7 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	}
 	std::uint8_t fit = 0;
 	for (std::size_t i = 0; i < wild_.party.size() && i < 6; ++i) {
-		if (wild_.party[i].hp > 0) {  // no eggs are played yet
+		if (sim::battle::able(wild_.party[i])) {
 			fit = static_cast<std::uint8_t>(fit | 1u << i);
 		}
 	}
@@ -889,11 +890,13 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 			return std::unexpected(begun.error());
 		}
 	}
-	// A Pokémon a script gives (150) joins the party now, or is dropped when it is full.
+	// A Pokémon or an egg a script gives (150, 151) joins the party now, or is dropped when it is full.
 	if (scripts.gift) {
 		const script::Gift gift = *scripts.gift;
-		auto added = sim::wild::receive(wild, *wildWorld_, static_cast<std::uint16_t>(state.zone), gift.species,
-										gift.level, gift.item);
+		auto added = gift.eggPlace
+						 ? sim::wild::receiveEgg(wild, *wildWorld_, gift.species, *gift.eggPlace)
+						 : sim::wild::receive(wild, *wildWorld_, static_cast<std::uint16_t>(state.zone), gift.species,
+											  gift.level, gift.item);
 		if (!added) {
 			return std::unexpected(added.error());
 		}
@@ -1522,6 +1525,7 @@ rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options)
 		b.nickname = m.nickname();
 		constexpr std::size_t kFriendshipAt = 0x0C;  // section A (saves.md, Party entry)
 		b.friendship = m.section(0)[kFriendshipAt];
+		b.egg = m.egg();
 		for (std::size_t i = 0; i < 6; ++i) {
 			b.effort[i] = m.effort(i);
 		}

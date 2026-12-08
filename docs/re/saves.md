@@ -221,6 +221,32 @@ an even personality (its first ability, 53) and at 30 with an odd one (its secon
 `sim::wild::receive` builds it (`battle::givenPokemon`) and records it in `State::caught` with ball 4, the zone's
 place and terrain 24, so the save writes it as a caught entry. A held item is refused (O87).
 
+### An egg's entry
+
+Command 151 ([game-scripts.md](game-scripts.md), Command 151) builds its egg as 150 builds a level-1 Pokémon (the
+same four draws, personality, IVs, moves and stats), and the entry then differs from a given one in these fields
+(`confirmed` by `tools/harness/script_egg.py`, `151 175 11` against `150 175 1 0` from seed 0x12345678; the explainer
+named the fields):
+
+| Field | Where | Value |
+|---|---|---|
+| Friendship | A +0x0C | the species' egg cycles (personal byte 0x13): 10 for Togepi, where the gift has 70 |
+| IVs | B +0x10 | bit 30 (egg) set |
+| Egg place | B +0x1C | 2000 and 151's place: 2011 for 11, 2010 for 10 |
+| Met place (copy) | B +0x1E | 0 |
+| Name | C +0x00 | entry 494 of the species' names (bank 412) with its 0xFFFF, written over the species' name, so the rest of that name stays after it |
+| Egg date | D +0x10-0x12 | the date, as a gift's met date |
+| Met date | D +0x13-0x15 | 0 |
+| Egg place (copy) | D +0x16 | the egg place up to 2010, 3002 above it: 3002 for 2011 |
+| Met place | D +0x18 | 0 |
+| Ball | D +0x1B | 4 |
+| Met level, terrain | D +0x1C bits 0-6, D +0x1D | 0, 0 |
+
+The level byte of the battle values is 1. Nothing else of block 0 changes: no Pokédex bit, no record. That the copy at
+D +0x16 is the place itself up to 2010 and 3002 past it held for places 0, 1, 4, 9 and 10 and for 11, 12, 13, 20 and 50
+in a probe run the same way; 10 and 11 are in the checker. `sim::wild::receiveEgg` builds the egg (`Battler::egg`,
+friendship the egg cycles) and records it in `State::caught` with its place; play writes the entry from it.
+
 **When the Pokédex changes.** The battle marks a Pokémon seen as it comes out and caught at the catch, in its own copy
 of the Pokédex, which goes back over block 0's when the battle ends, whatever the outcome (the explainer's reading).
 Run s1 (`.harness/work/seen0.py`): Starly's seen bit cleared in RAM before the encounter, the battle fought and won

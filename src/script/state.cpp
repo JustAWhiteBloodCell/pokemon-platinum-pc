@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 78;
+constexpr std::uint32_t kVersion = 79;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -465,6 +465,8 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.gift.value_or(Gift{}).species, 2);
 	put(out, s.gift.value_or(Gift{}).level, 1);
 	put(out, s.gift.value_or(Gift{}).item, 2);
+	put(out, s.gift && s.gift->eggPlace ? 1 : 0, 1);
+	put(out, s.gift ? s.gift->eggPlace.value_or(0) : 0, 2);
 	put(out, s.giftAdded ? 1 : 0, 1);
 	put(out, s.starterScreen ? 1 : 0, 1);
 	put(out, s.starterPick ? 1 : 0, 1);
@@ -1088,8 +1090,13 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	gift.species = static_cast<std::uint16_t>(r.get(2));
 	gift.level = static_cast<std::uint8_t>(r.get(1));
 	gift.item = static_cast<std::uint16_t>(r.get(2));
+	const auto egg = r.get(1);
+	const auto eggPlace = static_cast<std::uint16_t>(r.get(2));
+	if (egg == 1) {
+		gift.eggPlace = eggPlace;
+	}
 	const auto added = r.get(1);
-	if (giving > 1 || added > 1 || (giving == 0 && gift != Gift{})) {
+	if (giving > 1 || added > 1 || egg > 1 || (egg == 0 && eggPlace != 0) || (giving == 0 && gift != Gift{})) {
 		return fail("the script state has a bad gift");
 	}
 	if (giving == 1) {

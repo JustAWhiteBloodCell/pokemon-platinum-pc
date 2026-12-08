@@ -63,14 +63,17 @@ enum class Until : std::uint8_t {
 	PartyPick = 27,  // the party screen 677 opened to close
 	Trade = 28,  // the trade 553 asked for to be made and its demo to be over
 	GymTurn = 29,  // the field to show the Eterna Gym's turn 714 asked for
+	Egg = 30,  // its frame count, then whoever keeps the party to take the egg 151 gives
 };
-inline constexpr Until kLastUntil = Until::GymTurn;
+inline constexpr Until kLastUntil = Until::Egg;
 // The Eterna Gym's count of turns, kept in this variable, and its last value; 714 at the last does nothing but wait
 // one pass (game-scripts.md, Commands 713 and 714).
 inline constexpr std::uint16_t kGymTurnVariable = 0x404B;
 inline constexpr std::uint8_t kGymTurns = 4;
-// Frames 150 holds its script (game-scripts.md, Command 150).
+// Frames 150 and 151 hold their script (game-scripts.md, Commands 150 and 151).
 inline constexpr std::uint16_t kGiftFrames = 3;
+// The first of the special places an egg can come from; 151 adds its operand (game-scripts.md, Command 151).
+inline constexpr std::uint16_t kSpecialPlaces = 2000;
 // Frames 161 holds its script while the field map starts again; Route 201's (game-scripts.md, Command 161; O85).
 inline constexpr std::uint16_t kFieldRestartFrames = 64;
 // The species the starter screen gives by its cursor, and the variable 181 writes the pick to (game-scripts.md,
@@ -218,11 +221,13 @@ struct TradeDemo {
 	bool operator==(const TradeDemo &) const = default;
 };
 
-// A Pokémon command 150 gives (game-scripts.md, Command 150), for whoever keeps the party to build and add.
+// A Pokémon command 150 gives (game-scripts.md, Command 150), or an egg 151 gives (Command 151), for whoever keeps
+// the party to build and add.
 struct Gift {
 	std::uint16_t species = 0;
-	std::uint8_t level = 0;
+	std::uint8_t level = 0;  // 0 for an egg, whose level is the party keeper's
 	std::uint16_t item = 0;
+	std::optional<std::uint16_t> eggPlace{};  // an egg's: 2000 and 151's place
 	bool operator==(const Gift &) const = default;
 };
 

@@ -81,6 +81,7 @@ enum class Command : std::uint16_t {
 	ItemPocket = 128,
 	StoreRoom = 133,
 	GivePokemon = 150,
+	GiveEgg = 151,
 	MemberWithMove = 154,
 	RestartField = 161,
 	OpenStarters = 180,

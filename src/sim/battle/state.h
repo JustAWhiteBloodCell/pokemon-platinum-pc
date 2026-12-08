@@ -47,8 +47,14 @@ struct Battler {
 	// The party entry's friendship (saves.md, Party entry: block A +0x0C); the species' base value for one built here.
 	// No battle changes it yet.
 	std::uint8_t friendship = 0;
+	// An egg (saves.md, Party entry: bit 30 of the IV word), as 151 gives one (game-scripts.md, Command 151); its
+	// friendship counts the egg's cycles. An egg never fights.
+	bool egg = false;
 	bool operator==(const Battler &) const = default;
 };
+
+// Whether a party member can be sent in: not fainted and not an egg.
+[[nodiscard]] inline bool able(const Battler &b) { return b.hp > 0 && !b.egg; }
 
 enum class Kind : std::uint8_t { Wild = 0, Trainer = 1 };
 
@@ -204,7 +210,7 @@ struct Turn {
 
 // One battler as bytes, as the battle state keeps it, for a party kept beside a battle; no version or checksum of its
 // own. loadBattler reads at `at` and moves it past.
-inline constexpr std::size_t kBattlerBytes = 2 + 2 + 1 + 10 + 4 + 8 + 4 + 8 + 4 + 4 + 2 + 1 + 4 + 4 + 4 + 4 + 4 + 6 + 4 + 22 + 1;
+inline constexpr std::size_t kBattlerBytes = 2 + 2 + 1 + 10 + 4 + 8 + 4 + 8 + 4 + 4 + 2 + 1 + 4 + 4 + 4 + 4 + 4 + 6 + 4 + 22 + 1 + 1;
 
 void saveBattler(std::vector<std::uint8_t> &out, const Battler &battler);
 

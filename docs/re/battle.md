@@ -1629,7 +1629,8 @@ pick after the player's Pokémon rose a level is refused: which battler the esti
 **From the field.** `battle::begin` starts a battle as "The battle's start" says: the seed, then six draws (eight when
 the speeds are equal, Turn order).
 `sim::wild` ([encounters.md](encounters.md), The engine's rule) begins a wild battle after an encounter with the party's
-first member able to fight (a `guess` for parties of more than one) and the critical-hit draw on (bit 0 of +0x240C is
+first member able to fight (a `guess` for parties of more than one; an egg is not able, `battle::able`, also a
+`guess`) and the critical-hit draw on (bit 0 of +0x240C is
 clear in every wild battle seen, O38), plays turns with the player's move slot, and when either side faints writes the fighter's HP and PP
 back to its party entry; when the player runs away the battle ends the same way (Running, above). When the player's
 fighter faints and another member can fight, it waits for a switch (`wild::waiting`); a switch on a turn

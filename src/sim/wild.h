@@ -82,6 +82,7 @@ struct Catch {
 	std::uint8_t place = 0;  // the zone's (World::zonePlaces)
 	std::optional<std::uint8_t> terrain;  // none where it is not known (terrainOf)
 	std::uint8_t level = 0;
+	std::optional<std::uint16_t> eggPlace{};  // an egg's: 2000 and 151's place (game-scripts.md, Command 151)
 	bool operator==(const Catch &) const = default;
 };
 
@@ -261,6 +262,15 @@ struct Choice {
 // (a saved entry does not keep one yet, O87), a zone past the World's, a species or growth rate the data does not have.
 [[nodiscard]] Result<bool> receive(State &state, const World &world, std::uint16_t zone, std::uint16_t species,
                                    std::uint8_t level, std::uint16_t item);
+
+inline constexpr std::uint8_t kEggLevel = 1;
+
+// Command 151's egg (game-scripts.md, Command 151) from `place` (2000 and the operand): with six in the party nothing
+// is built or drawn and false. Otherwise built by battle::givenPokemon at level 1 (the four draws), with the trainer
+// id, its level's experience and its species' egg cycles as friendship, marked an egg; it joins the party and
+// State::caught records it with a Poké Ball, met at place 0 on terrain 0 at level 0: true. The Pokédex is not marked.
+// Refused: a species or growth rate the data does not have.
+[[nodiscard]] Result<bool> receiveEgg(State &state, const World &world, std::uint16_t species, std::uint16_t place);
 
 // Where a loss wakes the player: the respawn entry of `state.respawn`. Refused: an id outside 1-20.
 [[nodiscard]] Result<Respawn> respawnOf(const State &state, const World &world);

@@ -962,6 +962,45 @@ void gifts() {
 	PT_CHECK(s.field == before && s.party.size() == 2);
 }
 
+// Command 151's egg (game-scripts.md, Command 151; tools/harness/script_egg.py): the four draws as for 150, at
+// level 1, an egg with its species' cycles as friendship, no Pokédex bit; nothing with six in the party. An egg
+// never fights: the battle sends in the first member that is not one.
+void eggs() {
+	wild::World w = world();
+	wild::State s;
+	s.field.state = 0x12345678u;
+	s.trainerId = 0xC8CE7175u;
+	s.party = {member(50, 30)};
+	w.battle.species[2].eggCycles = 10;
+	auto got = wild::receiveEgg(s, w, 2, 2011);
+	PT_CHECK(got && *got && s.party.size() == 2);
+	if (s.party.size() == 2) {
+		const Battler &b = s.party[1];
+		PT_CHECK(b.egg && b.species == 2 && b.level == 1 && b.personality == 0x84EA0B71u && b.ivs == 0x3A70598Au);
+		PT_CHECK(b.trainerId == 0xC8CE7175u && b.friendship == 10 && b.hp == b.maxHp);
+		PT_CHECK(!battle::able(b) && battle::able(s.party[0]));
+	}
+	PT_CHECK(s.caught.size() == 1 && s.caught[0] == (wild::Catch{0x84EA0B71u, 4, 0, 0, 0, 2011}));
+	PT_CHECK(s.dexCaught == wild::DexBits{} && s.dexSeen == wild::DexBits{});
+	PT_CHECK(wild::load(wild::save(s)) == s);
+
+	wild::State full = s;
+	full.party.resize(6, member(50, 30));
+	const wild::State before = full;
+	got = wild::receiveEgg(full, w, 2, 2011);
+	PT_CHECK(got && !*got && full == before);
+	PT_CHECK(!wild::receiveEgg(s, w, 9, 2011) && s.party.size() == 2);
+
+	// The egg first, a member able to fight second: the battle sends in the second.
+	wild::State lead = walker(1);
+	lead.party = {s.party[1], member(200, 60)};
+	lead.field.state = 0x12345678u;
+	PT_CHECK(wild::beginScripted(lead, w, 1, 0, 2, 15) && lead.fighting == 1);
+	wild::State eggOnly = walker(1);
+	eggOnly.party = {s.party[1]};
+	PT_CHECK(!wild::beginScripted(eggOnly, w, 1, 0, 2, 15));
+}
+
 int main() {
 	terrains();
 	playTime();
@@ -980,5 +1019,6 @@ int main() {
 	multis();
 	scripted();
 	gifts();
+	eggs();
 	return test::finish("wild_test");
 }

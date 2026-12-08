@@ -28,7 +28,7 @@ constexpr std::size_t partyLimit = 6;
 // The first party member able to fight, sent out first (battle.md, The engine's turn).
 std::optional<std::uint8_t> lead(const State &state) {
 	for (std::size_t i = 0; i < state.party.size(); ++i) {
-		if (state.party[i].hp > 0) {
+		if (battle::able(state.party[i])) {
 			return static_cast<std::uint8_t>(i);
 		}
 	}
@@ -48,7 +48,7 @@ Result<battle::Battler> fighterOf(const battle::Battler &member, const World &wo
 }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'W', 'S'};
-constexpr std::uint32_t kVersion = 28;
+constexpr std::uint32_t kVersion = 29;
 constexpr unsigned kShiftBit = 1, kOfferedBit = 2;  // the save's style byte
 
 void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes) {
@@ -345,7 +345,7 @@ Result<void> beginDouble(State &state, const World &world, std::uint16_t number,
 	std::array<std::uint8_t, 2> members{};
 	std::size_t able = 0;
 	for (std::size_t i = 0; i < state.party.size() && able < 2; ++i) {
-		if (state.party[i].hp > 0) {
+		if (battle::able(state.party[i])) {
 			members[able++] = static_cast<std::uint8_t>(i);
 		}
 	}
@@ -363,7 +363,7 @@ Result<void> beginDouble(State &state, const World &world, std::uint16_t number,
 	}
 	battle::BattleState d{.kind = battle::Kind::Trainer, .count = 4};
 	for (std::size_t i = 0; i < state.party.size(); ++i) {
-		d.playerReserves += state.party[i].hp > 0 && i != members[0] && i != members[1];
+		d.playerReserves += battle::able(state.party[i]) && i != members[0] && i != members[1];
 	}
 	for (std::size_t k = 0; k < 2; ++k) {
 		auto mine = fighterOf(state.party[members[k]], world);
@@ -423,7 +423,7 @@ Result<void> beginMulti(State &state, const World &world, const TrainerStart &st
 	battle::BattleState d{.kind = battle::Kind::Trainer, .count = 4};
 	d.battlers = {*mine, first[0], first[1], first[2]};
 	for (std::size_t i = 0; i < state.party.size(); ++i) {
-		d.playerReserves += state.party[i].hp > 0 && i != *fighter;
+		d.playerReserves += battle::able(state.party[i]) && i != *fighter;
 	}
 	d.multi = true;
 	d.aiFlags = world.battle.trainers[start.enemy1].aiFlags;
@@ -617,13 +617,33 @@ Result<bool> receive(State &state, const World &world, std::uint16_t zone, std::
 	if (state.party.size() >= partyLimit) {
 		return false;
 	}
-	constexpr std::uint16_t kPokeBall = 4;
 	constexpr std::uint8_t givenTerrain = 24;  // saves.md, A given Pokémon's entry
 	b->trainerId = state.trainerId;
 	b->experience = world.battle.growth[world.battle.species[species].growthRate][level];
-	state.caught.push_back({b->personality, kPokeBall, world.zonePlaces[zone], givenTerrain, level});
+	state.caught.push_back({b->personality, battle::kPokeBall, world.zonePlaces[zone], givenTerrain, level});
 	markDex(state.dexCaught, species);
 	markDex(state.dexSeen, species);
+	state.party.push_back(*b);
+	return true;
+}
+
+Result<bool> receiveEgg(State &state, const World &world, std::uint16_t species, std::uint16_t place) {
+	if (state.party.size() >= partyLimit) {
+		return false;
+	}
+	if (species >= world.battle.species.size() || world.battle.species[species].growthRate >= world.battle.growth.size()) {
+		return fail(std::format("wild: no species {} or its growth table", species));
+	}
+	auto b = battle::givenPokemon(state.field, species, kEggLevel, world.battle);
+	if (!b) {
+		return std::unexpected(b.error());
+	}
+	constexpr std::uint8_t kEggTerrain = 0;
+	b->trainerId = state.trainerId;
+	b->experience = world.battle.growth[world.battle.species[species].growthRate][kEggLevel];
+	b->egg = true;
+	b->friendship = world.battle.species[species].eggCycles;
+	state.caught.push_back({b->personality, battle::kPokeBall, 0, kEggTerrain, 0, place});
 	state.party.push_back(*b);
 	return true;
 }
@@ -665,7 +685,7 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 		}
 	}
 	if (choice.kind == Choice::Kind::Switch) {
-		if (choice.member >= next.party.size() || choice.member == next.fighting || next.party[choice.member].hp == 0) {
+		if (choice.member >= next.party.size() || choice.member == next.fighting || !battle::able(next.party[choice.member])) {
 			return fail(std::format("wild: party member {} cannot be sent in", choice.member));
 		}
 		auto in = fighterOf(next.party[choice.member], world);
@@ -791,7 +811,7 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 			next.participants = static_cast<std::uint8_t>(1u << next.fighting);
 			bool another = false;
 			for (std::size_t m = 0; m < next.party.size(); ++m) {
-				another = another || (m != next.fighting && next.party[m].hp > 0);
+				another = another || (m != next.fighting && battle::able(next.party[m]));
 			}
 			next.switchOffered = next.shift && another;
 			next.battle = std::move(b);
@@ -825,7 +845,7 @@ Result<void> answer(State &state, const World &world, std::optional<std::uint8_t
 	State next = state;
 	next.switchOffered = false;
 	if (member) {
-		if (*member >= next.party.size() || *member == next.fighting || next.party[*member].hp == 0) {
+		if (*member >= next.party.size() || *member == next.fighting || !battle::able(next.party[*member])) {
 			return fail(std::format("wild: party member {} cannot be sent in", *member));
 		}
 		auto in = fighterOf(next.party[*member], world);
@@ -871,7 +891,7 @@ Result<void> replaceDouble(State &state, const World &world, std::uint8_t member
 	if (!state.doubles || state.doubles->replacing == battle::kNoBattler) {
 		return fail("wild: no battler waits for a member to come in");
 	}
-	if (member >= state.party.size() || state.party[member].hp == 0 || member == state.doublesMembers[0] ||
+	if (member >= state.party.size() || !battle::able(state.party[member]) || member == state.doublesMembers[0] ||
 	    member == state.doublesMembers[1]) {
 		return fail(std::format("wild: member {} cannot come in: out, fainted or not in the party", member));
 	}
@@ -1029,6 +1049,8 @@ std::vector<std::uint8_t> save(const State &s) {
 		put(out, k.terrain ? 1 : 0, 1);
 		put(out, k.terrain.value_or(0), 1);
 		put(out, k.level, 1);
+		put(out, k.eggPlace ? 1 : 0, 1);
+		put(out, k.eggPlace.value_or(0), 2);
 	}
 	put(out, s.traded.size(), 2);
 	for (const trade::Traded &t : s.traded) {
@@ -1158,7 +1180,7 @@ Result<State> load(std::span<const std::uint8_t> bytes) {
 	if (catches > partyLimit + boxSlotCount) {
 		return fail("the wild state has more catches than room");
 	}
-	bool badTerrain = false;
+	bool badCatch = false;
 	for (std::uint64_t i = 0; i < catches && !r.cut; ++i) {
 		Catch k;
 		k.personality = static_cast<std::uint32_t>(r.get(4));
@@ -1167,7 +1189,12 @@ Result<State> load(std::span<const std::uint8_t> bytes) {
 		const auto known = r.get(1);
 		const auto terrain = static_cast<std::uint8_t>(r.get(1));
 		k.level = static_cast<std::uint8_t>(r.get(1));
-		badTerrain = badTerrain || known > 1;
+		const auto egg = r.get(1);
+		const auto eggPlace = static_cast<std::uint16_t>(r.get(2));
+		badCatch = badCatch || known > 1 || egg > 1;
+		if (egg == 1) {
+			k.eggPlace = eggPlace;
+		}
 		if (known == 1) {
 			k.terrain = terrain;
 		}
@@ -1203,8 +1230,8 @@ Result<State> load(std::span<const std::uint8_t> bytes) {
 	s.battlePlace = static_cast<std::uint8_t>(r.get(1));
 	const auto battleKnown = r.get(1);
 	const auto battleTerrain = static_cast<std::uint8_t>(r.get(1));
-	if (badTerrain || battleKnown > 1) {
-		return fail("the wild state has a damaged terrain");
+	if (badCatch || battleKnown > 1) {
+		return fail("the wild state has a damaged terrain or egg byte");
 	}
 	if (battleKnown == 1) {
 		s.battleTerrain = battleTerrain;

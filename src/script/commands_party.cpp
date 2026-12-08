@@ -74,6 +74,28 @@ Result<Flow> onGivePokemon(Machine &m) {
 	return Flow::Yield;
 }
 
+// 151 (game-scripts.md, Command 151): an egg of a species from a place (values). A full party takes nothing and the
+// script goes on; otherwise the egg is given as 150 gives a Pokémon.
+Result<Flow> onGiveEgg(Machine &m) {
+	auto read = values<2>(m);
+	if (!read) {
+		return std::unexpected(read.error());
+	}
+	const std::array<std::uint16_t, 2> v = *read;
+	const auto &party = m.input().partySpecies;
+	if (!party) {
+		return fail("151 with no party given");
+	}
+	if (party->size() >= kPartySize) {
+		return Flow::Continue;
+	}
+	m.state().gift = Gift{v[0], 0, 0, static_cast<std::uint16_t>(kSpecialPlaces + v[1])};
+	m.state().giftAdded = false;
+	m.context().until = Until::Egg;
+	m.context().wait = kGiftFrames - 1;
+	return Flow::Yield;
+}
+
 // 550-554, 677 and 403 (game-scripts.md, Commands 550-554): an in-game trade. 550 loads a record by its number (a
 // byte), 552 gives the species its trainer wants, 553 trades a party member (a value) for it, 554 lets the record go.
 Result<Flow> onLoadTrade(Machine &m) {
@@ -520,6 +542,7 @@ void addPartyCommands(Commands &c) {
 	c.set(Command::OpenStarters, onOpenStarters);
 	c.set(Command::TakeStarter, onTakeStarter);
 	c.set(Command::GivePokemon, onGivePokemon);
+	c.set(Command::GiveEgg, onGiveEgg);
 	c.set(Command::ReadStarter, onReadStarter);
 	c.set(Command::CountFitBut, onCountFitBut);
 	c.set(Command::OpenShop, onOpenShop);
