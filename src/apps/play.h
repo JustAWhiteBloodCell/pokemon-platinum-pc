@@ -107,14 +107,18 @@ void closeGoodsShop(script::ScriptState &scripts);
 
 // Where a walkway prop stands and how it is turned at `rotation` (field-movement.md, Walkways): at its tile's middle,
 // in scene units, raised half a tile with flag bit 3, and turned about y, or x with bit 3, by its flags' quarter turns
-// (bits 0-1) and the rotation's, taken away with bit 2; the angle in radians.
+// (bits 0-1) and the rotation's (in quarter turns, walkwayQuarters), taken away with bit 2; the angle in radians.
 inline constexpr std::uint8_t kWalkwayQuarters = 0x3, kWalkwayBack = 0x4, kWalkwayAboutX = 0x8;
 struct WalkwayPlace {
 	std::array<float, 3> at{};
 	float angle = 0;
 	bool aboutX = false;
 };
-[[nodiscard]] WalkwayPlace walkwayPlace(const sim::WalkwayProp &prop, std::uint8_t rotation);
+[[nodiscard]] WalkwayPlace walkwayPlace(const sim::WalkwayProp &prop, float rotation);
+// The walkways' rotation as drawn, in quarter turns: the rotation, and during 374's turn short of it by the steps to
+// come, a 1/64 turn every kWalkwayStepFrames frames from the turn's start (game-scripts.md, Command 374; `likely`).
+inline constexpr std::uint16_t kWalkwayStepFrames = 2, kWalkwayStepsPerQuarter = 16;
+[[nodiscard]] float walkwayQuarters(const script::Walkways &walkways);
 
 // A Great Marsh visit's end by steps or balls (game-scripts.md, Commands 514 and 795): kMarshTimeUpScript once a step
 // brings the steps to kMarshStepLimit, kMarshNoBallsScript for a step taken with no balls left.

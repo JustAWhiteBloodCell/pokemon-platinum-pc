@@ -71,7 +71,10 @@ textures (`assets::ZoneOptions::props`, the first time in a zone) and draws each
 it at the rotation. Compared by eye with the game's upper screen in zone 154, from room 0's first prop's tile at each of
 the four rotations (`tools/harness/field_walkways.py ROM SHOTS`, after 373 and a 374): the walkways' arms lie the same
 way in all four, with the camera framed a little differently. That run drew play's props with the walkways set by hand;
-play sets them up as the game does, by the zones' entry scripts (373). The turn itself is not drawn yet (O129).
+play sets them up as the game does, by the zones' entry scripts (373). During 374's turn
+(`script::WalkwayTurn`) the props are drawn short of the new rotation by the steps still to come, a 1/64 turn every 2
+frames from the turn's start (`apps::walkwayQuarters`), by the explainer's reading (`likely`): a turn is not yet
+compared with the game frame by frame (O129).
 
 ## The field camera
 

@@ -280,7 +280,8 @@ void battleWords() {
 }
 
 // A walkway prop's place: room 0's middle prop (460 at (8, 0, 8), flags 6: two quarter turns, taken back) and room
-// 1's raised one (463 at (15, 3, 8), flags 0xD: turned about x), at rotation 1 (field-movement.md, Walkways).
+// 1's raised one (463 at (15, 3, 8), flags 0xD: turned about x), at rotation 1 (field-movement.md, Walkways); then the
+// rotation shown during a turn.
 void walkwayPlaced() {
 	constexpr float kQuarter = std::numbers::pi_v<float> / 2;
 	const apps::WalkwayPlace middle = apps::walkwayPlace({460, 8, 0, 8, 6}, 1);
@@ -288,6 +289,15 @@ void walkwayPlaced() {
 	PT_CHECK(std::abs(middle.angle - kQuarter) < 1e-6f);
 	const apps::WalkwayPlace raised = apps::walkwayPlace({463, 15, 3, 8, 0xD}, 1);
 	PT_CHECK(raised.at == (std::array<float, 3>{248, 56, 136}) && raised.aboutX && std::abs(raised.angle) < 1e-6f);
+	// During 374's turn the rotation shown is short of the new one by the 1/64 turns to come, one every 2 frames.
+	const auto near = [](float a, float b) { return std::abs(a - b) < 1e-6f; };
+	PT_CHECK(near(apps::walkwayQuarters({0, 1, {}}), 1));
+	PT_CHECK(near(apps::walkwayQuarters({0, 1, script::WalkwayTurn{0, 0}}), 0));
+	PT_CHECK(near(apps::walkwayQuarters({0, 1, script::WalkwayTurn{0, 16}}), 0.5f));
+	PT_CHECK(near(apps::walkwayQuarters({0, 1, script::WalkwayTurn{0, 33}}), 1));
+	PT_CHECK(near(apps::walkwayQuarters({0, 3, script::WalkwayTurn{1, 8}}), 3.75f));
+	PT_CHECK(near(apps::walkwayQuarters({0, 2, script::WalkwayTurn{2, 32}}), 1));
+	PT_CHECK(near(apps::walkwayQuarters({0, 2, script::WalkwayTurn{2, 65}}), 2));
 }
 
 // A Great Marsh step, as tools/harness/field_marsh_steps.py saw it: nothing without flag 0x967; with it a step, the

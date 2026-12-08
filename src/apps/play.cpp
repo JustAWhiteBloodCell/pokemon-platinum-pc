@@ -1893,15 +1893,29 @@ std::uint32_t battleResult(sim::wild::Outcome outcome) {
 	return script::battleEnd::kWon;
 }
 
-WalkwayPlace walkwayPlace(const sim::WalkwayProp &prop, std::uint8_t rotation) {
+WalkwayPlace walkwayPlace(const sim::WalkwayProp &prop, float rotation) {
 	constexpr float kTile = 16, kHalfTile = kTile / 2;
 	constexpr float kQuarterTurn = std::numbers::pi_v<float> / 2;
 	const bool aboutX = (prop.flags & kWalkwayAboutX) != 0;
-	const int turns = (prop.flags & kWalkwayBack) != 0 ? -int{rotation} : int{rotation};
+	const float turns = (prop.flags & kWalkwayBack) != 0 ? -rotation : rotation;
 	return {{static_cast<float>(prop.x) * kTile + kHalfTile, static_cast<float>(prop.y) * kTile + (aboutX ? kHalfTile : 0),
 			 static_cast<float>(prop.z) * kTile + kHalfTile},
-			static_cast<float>((prop.flags & kWalkwayQuarters) + turns) * kQuarterTurn,
+			(static_cast<float>(prop.flags & kWalkwayQuarters) + turns) * kQuarterTurn,
 			aboutX};
+}
+
+float walkwayQuarters(const script::Walkways &walkways) {
+	const auto rotation = static_cast<float>(walkways.rotation);
+	if (!walkways.turn || walkways.turn->kind >= script::kWalkwayTurns) {
+		return rotation;
+	}
+	// By 374's kind of turn: a quarter on, a quarter back, a half (game-scripts.md, Command 374).
+	constexpr std::array<int, script::kWalkwayTurns> kQuartersByTurn{1, -1, 2};
+	const int quarters = kQuartersByTurn[walkways.turn->kind];
+	const int steps = std::abs(quarters) * kWalkwayStepsPerQuarter;
+	const int done = std::min<int>(walkways.turn->elapsed / kWalkwayStepFrames, steps);
+	const int direction = quarters < 0 ? -1 : 1;
+	return rotation - static_cast<float>(direction * (steps - done)) / static_cast<float>(kWalkwayStepsPerQuarter);
 }
 
 rom::Result<std::optional<std::uint16_t>> marshStep(script::ScriptState &scripts) {
@@ -2355,7 +2369,7 @@ rom::Result<void> PlayDrawing::drawWalkways(std::uint16_t zone) {
 		if (frame == walkwayFrames_.end()) {
 			continue;  // refused when loaded, with a note
 		}
-		const WalkwayPlace place = walkwayPlace(p, shownWalkways_->rotation);
+		const WalkwayPlace place = walkwayPlace(p, walkwayQuarters(*shownWalkways_));
 		const float c = std::cos(place.angle), s = std::sin(place.angle);
 		addFrame(frame->second, [&](render::Vertex v) {
 			auto &[x, y, z] = v.position;
