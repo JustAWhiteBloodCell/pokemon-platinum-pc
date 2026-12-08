@@ -98,6 +98,10 @@ CASES.update({f"metal{k}": Case((0x51000000 + 0x2D4E6F1 * k) & 0xFFFFFFFF, 10, M
 # Withdraw (110, the user's defence +1) alone for battler 2, and beside Ralts' Tackle, past the limit of 12.
 GUARD = {**moves(0, 33, 33), **moves(2, 110), **moves(1, 33, 45), **moves(3, 33, 110), **LONG}
 CASES.update({f"guard{k}": Case((0x52000000 + 0x3E5F7A1 * k) & 0xFFFFFFFF, 10, GUARD) for k in range(4)})
+# Calm Mind (347, effect 211: the user's special attack and special defence +1) alone for battler 2, past the limit,
+# and beside Tackle for both foes (Magnemite under flags 0 and 7, Ralts under flag 7).
+CALM = {**moves(0, 33, 33), **moves(2, 347), **moves(1, 33, 347), **moves(3, 33, 347), **LONG}
+CASES.update({f"calm{k}": Case((0x53000000 + 0x2E6F7B1 * k) & 0xFFFFFFFF, 10, CALM) for k in range(6)})
 # Quick Attack (98, priority +1) for both player battlers: the turn's order puts priority first, at speeds 9, 10, 9 and
 # 9 (battle.md, Double battles: sorting by speed). Flag 7 with Quick Attack in the AI is not measured (O90).
 QUICK_DOUBLES = {**moves(0, 98, 98), **moves(2, 98, 98), **PLAIN_FOES, **LONG}

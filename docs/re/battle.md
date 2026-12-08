@@ -144,6 +144,7 @@ A move whose effect only changes a stage (move record byte 0; moves.md) changes 
 | 18, 19, 20, 23, 24 | the target's attack, defence, speed, accuracy, evasion -1 |
 | 58, 59, 60, 62 | the target's attack, defence, speed, special defence -2 |
 | 156 (Defense Curl) | the user's defence +1 |
+| 211 (Calm Mind) | the user's special attack and special defence +1 |
 
 A move on the user makes no accuracy draw (its accuracy is 0); one on the target makes the accuracy draw (Accuracy and
 evasion). At the limit (12 up, 0 down) nothing changes, and the PP is still used. After the move, the 0x0225B88F pass
@@ -158,6 +159,17 @@ one such move every turn for eight turns from neutral, past the limit for most, 
 turns. Every turn's battlers and generator are the engine's. These are every stat-stage effect the ROM's moves use; the
 explainer reads the numbers between them as other scripts (`likely`), and the engine plays none of those. Other abilities said to keep stages
 (Clear Body 29, Hyper Cutter 52, White Smoke 73) are refused by the engine.
+
+**Calm Mind** (effect 211) raises each of its two stages on its own: with one at 12, the other still rises, and the pass
+after draws 4. With both at 12 the move fails: the pass after draws 2, as after a miss. In a double battle the failed
+move has no pass after it, only the one at the end. In the trainer's scoring, flag 0 takes 10 off with the special
+attack at 12. Flag 0 with only the special defence at 12, and flag 3, are refused. `confirmed`: `battle_turns.py`'s calm cases,
+the player's Calm Mind for eight turns from stage 6, with special defence at 12 and with both at 12, and the trainer's
+Pokémon (flags 0x23) with Tackle beside Calm Mind, from stage 6 and with special attack at 12 (where it never chose
+Calm Mind): 19 cases, 144 of 144 turns the same; with 4 draws after a failed Calm Mind, every case differs from the
+first turn with both at 12. `battle_doubles.py`'s calm cases, battler 2's Calm Mind past the limit and both foes with
+Tackle beside it: 6 cases, 60 of 60 turns the same, and with the pass after a failed one, every case differs from
+turn 7.
 
 ## Accuracy and evasion
 
@@ -1119,8 +1131,8 @@ moves, 63 recoils, 122 losses to poison or a burn, 67 to a hold, 81 stat drops b
 48 cases, 18 moves used by the player, and the wild Starly's or the trainer's stat moves (flags 0x23). Last run:
 **408 of 408 turns the same**.
 
-**Move coverage.** Single battles play 193 of the ROM's 470 move records: 132 damaging moves (among them effects 0,
-103, 6, 76, 3, 31, 48, 17, 2, 4, 125, 150, 42 and 68-73), the 33 stat-stage moves, the 3 of effect 49, the 10 of
+**Move coverage.** Single battles play 194 of the ROM's 470 move records: 132 damaging moves (among them effects 0,
+103, 6, 76, 3, 31, 48, 17, 2, 4, 125, 150, 42 and 68-73), the 34 stat-stage moves, the 3 of effect 49, the 10 of
 effects 1 and 67, the 2 of effect 87, the 12 of effect 29 and Bide (wild_test's moveSurvey prints the count). `tests/wild_test.cpp` (moveSurvey, with PT_ROM) counts which effects the early game's Pokémon use:
 273 wild Pokémon (grass slots of level 15 or less, their last four moves) and 414 trainers' Pokémon (trainers whose
 Pokémon are all level 22 or less). A Pokémon counts once per effect. The most used: plain damage 430, effect 19

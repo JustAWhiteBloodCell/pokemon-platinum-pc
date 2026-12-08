@@ -282,6 +282,7 @@ struct StatChange {
 	Stage stage = Attack;
 	std::int8_t amount = 0;
 	bool self = false;  // the user's own stage, else the target's
+	Stage also = Hp;    // a second stage changed by the same amount (Calm Mind), or Hp for none
 };
 [[nodiscard]] std::optional<StatChange> statChange(const formats::move::Move &move);
 // The slot a battler in Bide's turns must use: the first holding a move of effect 26 (battle.md, Bide).

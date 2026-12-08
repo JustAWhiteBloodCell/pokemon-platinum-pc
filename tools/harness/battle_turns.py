@@ -173,6 +173,20 @@ CASES.update({f"stat-enemy{k}": Case(WILD, (0x5B000000 + 0x3C4D5E6 * k) & 0xFFFF
               for k in range(6)})
 CASES.update({f"stat-trainer{k}": Case(TRAINER, (0x5C000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 10,
                                         {**LONG, **ENEMY_STATS}) for k in range(6)})
+# Calm Mind (347, effect 211: the user's special attack and special defence +1): the player's every turn, from stage 6
+# and with one or both stages at 12; the trainer's Pokémon's beside Tackle, and with its special attack at 12.
+CALM_MIND = 347
+ENEMY_CALM = {(1, 0x0C): u16(33) + u16(CALM_MIND), (1, 0x2C): bytes([30, 20])}
+CASES.update({
+	**{f"calm-{name}{k}": Case(WILD, (0x5D000000 + 0x2B3C4D5 * (5 * k + i)) & 0xFFFFFFFF, None, 8,
+	                           {**LONG, **player_move(CALM_MIND), **extra})
+	   for i, (name, extra) in enumerate((("player", {}), ("spdef-max", {(0, 0x1D): bytes([12])}),
+	                                      ("both-max", {(0, 0x1C): bytes([12, 12])}))) for k in range(3)},
+	**{f"calm-trainer{k}": Case(TRAINER, (0x5E000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 8, {**LONG, **ENEMY_CALM})
+	   for k in range(6)},
+	**{f"calm-trainer-max{k}": Case(TRAINER, (0x5E800000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6,
+	                                {**LONG, **ENEMY_CALM, (1, 0x1C): bytes([12])}) for k in range(4)},
+})
 # Quick Attack (98, effect 103, priority +1; battle.md, Turn order): the slower player's in slot 0, the slower Starly's
 # or the trainer's Pokémon's beside Tackle, and both at one speed, where the priorities differ on a tie.
 QUICK, SPEED = 98, 0x06

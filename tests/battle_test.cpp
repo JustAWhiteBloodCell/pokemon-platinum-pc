@@ -56,6 +56,7 @@ Data data() {
 	d.moves[110] = mv(11, 2, 0, 11, 0);
 	d.moves[101] = mv(neverMiss, 1, 60, 0, 0);  // not the ROM's number: Swift, no accuracy
 	d.moves[117] = mv(bide, 0, 1, 0, 0, 1);
+	d.moves[112] = mv(211, 2, 0, 14, 0);  // not the ROM's number: Calm Mind
 	d.types.rows = {{0, 5, 5}, {0, 6, 20}, {0, 7, 0}};
 	d.types.split = 3;
 	return d;
@@ -763,6 +764,21 @@ void bideTurns3() {
 		PT_CHECK(!t || (s.battlers[0].condition == 0) == t->fullyParalysed[0]);
 	}
 	PT_CHECK(ended > 0);
+}
+
+// Calm Mind (battle.md, Stat stages): special attack and special defence +1 each, one at the limit not stopping the
+// other.
+void calmMind() {
+	const Data d = data();
+	for (const auto &[spa, spd, wantA, wantD] : std::array<std::array<std::uint8_t, 4>, 4>{
+	         {{6, 6, 7, 7}, {6, 12, 7, 12}, {12, 6, 12, 7}, {12, 12, 12, 12}}}) {
+		BattleState s = wild(5);
+		s.battlers[0].moves = {112, 0, 0, 0};
+		s.battlers[0].stages[SpAttack] = spa;
+		s.battlers[0].stages[SpDefence] = spd;
+		auto t = step(s, {.enemySlot = 0}, d);
+		PT_CHECK(t && s.battlers[0].stages[SpAttack] == wantA && s.battlers[0].stages[SpDefence] == wantD);
+	}
 }
 
 // Wrap and Bind (battle.md, Wrap and Bind): one draw, r % 4 + 3, into the condition's bits 13-15, none for a target
@@ -1724,6 +1740,7 @@ int main() {
 	wrapAndBind();
 	dropsByChance();
 	bideTurns3();
+	calmMind();
 	running();
 	catching();
 	healing();

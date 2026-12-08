@@ -93,6 +93,7 @@ std::optional<StatChange> statChange(const Move &m) {
 	case 60: return StatChange{Speed, -2, false};
 	case 62: return StatChange{SpDefence, -2, false};
 	case 156: return StatChange{Defence, 1, true};  // Defense Curl
+	case 211: return StatChange{SpAttack, 1, true, SpDefence};  // Calm Mind
 	default: return std::nullopt;
 	}
 }
@@ -825,9 +826,17 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 		if (m.effect == 156) {
 			self.condition |= curled;  // battle.md, Battlers
 		}
+		if (change->also != Hp && whose.stages[change->stage] == 12 && whose.stages[change->also] == 12) {
+			failed = true;  // both at the limit: a miss's draws after, unlike one stage at its limit (battle.md, Stat stages)
+		}
 		if (a.hit && !kept) {
-			std::uint8_t &stage = whose.stages[change->stage];
-			stage = static_cast<std::uint8_t>(std::clamp(stage + change->amount, 0, 12));  // at the limit, no change
+			// Each stage on its own: one at the limit does not stop the other (battle.md, Stat stages).
+			for (const Stage st : {change->stage, change->also}) {
+				if (st != Hp) {
+					std::uint8_t &stage = whose.stages[st];
+					stage = static_cast<std::uint8_t>(std::clamp(stage + change->amount, 0, 12));  // at the limit, no change
+				}
+			}
 		}
 	} else if (m.effect == bide) {
 		// No draw on any of its turns (battle.md, Bide).
@@ -2102,6 +2111,9 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 			            "measured");
 		}
 		const auto change = statChange(**m);
+		if (change && change->also != Hp && (flags >> 3 & 1) != 0) {
+			return fail("battle: trainer AI flag 3 with Calm Mind is not measured");
+		}
 		if (change && change->self && (flags >> 2 & 1) != 0) {
 			// Flag 2's blocks for a raise are not measured (O90).
 			return fail(std::format("battle: trainer AI flag 2 with a move of effect {} is not measured", (*m)->effect));
@@ -2216,6 +2228,10 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 				}
 				// A stat move that cannot change anything (battle.md, The enemy's choice: stat-stage moves).
 				if (const auto change = statChange(*m)) {
+					if (change->also != Hp && self.stages[change->also] == 12 && self.stages[change->stage] != 12) {
+						return fail("battle: trainer AI flag 0 with Calm Mind at the second stage's limit only is not "
+						            "measured");
+					}
 					if (change->self ? self.stages[change->stage] == 12 : target.stages[change->stage] == 0) {
 						score[s] -= 10;
 					} else if (!change->self) {

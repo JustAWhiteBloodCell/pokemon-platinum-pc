@@ -248,10 +248,14 @@ Result<void> playStat(DoubleState &s, std::uint8_t who, const Choice &choice, co
 				kept = *blocked;
 			}
 		}
-		if (a.hit) {
-			if (!kept) {
-				std::uint8_t &stage = whose.stages[change.stage];
-				stage = static_cast<std::uint8_t>(std::clamp(stage + change.amount, 0, 12));  // at the limit, no change
+		// Both stages at the limit: the move fails, with no pass after (battle.md, Double battles: stat-stage moves).
+		const bool failed = change.also != Hp && whose.stages[change.stage] == 12 && whose.stages[change.also] == 12;
+		if (a.hit && !failed) {
+			for (const Stage st : {change.stage, change.also}) {
+				if (!kept && st != Hp) {
+					std::uint8_t &stage = whose.stages[st];
+					stage = static_cast<std::uint8_t>(std::clamp(stage + change.amount, 0, 12));  // at the limit, no change
+				}
 			}
 			pass(s);
 		}
