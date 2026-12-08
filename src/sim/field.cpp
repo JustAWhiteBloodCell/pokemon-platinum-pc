@@ -1460,6 +1460,52 @@ Result<bool> FieldWorld::outdoors(std::uint16_t zone) {
 	return *grid == 0;
 }
 
+Result<BikeCheck> FieldWorld::bikeCheck(const FieldState &state, const script::ScriptState &scripts) {
+	auto companion = script::flag(scripts, kCompanionFlag);
+	auto keep = companion ? script::flag(scripts, kKeepBikeFlag) : companion;
+	if (!keep) {
+		return fail(keep.error().message);
+	}
+	auto here = permission(state.zone, state.x, state.z);
+	auto flags = here ? source_->zoneFlags(state.zone) : std::unexpected(here.error());
+	if (!flags) {
+		return std::unexpected(flags.error());
+	}
+	// In the game's order: the tiles the bike cannot stand on, 3 and 0xA4-0xA7, and a zone without the bike's bit. The
+	// game's own tests of the player's bit 8 and of the narrow bridges come before these; the engine keeps neither
+	// (O112).
+	constexpr std::uint16_t kBikesBit = 0x1000;
+	constexpr std::uint8_t kBehaviourMask = 0xFF, kDeepGrass = 3, kFirstNoBike = 0xA4, kLastNoBike = 0xA7;
+	const auto behaviour = static_cast<std::uint8_t>(*here & kBehaviourMask);
+	const bool noBikeTile = behaviour == kDeepGrass || (behaviour >= kFirstNoBike && behaviour <= kLastNoBike);
+	return *companion                                                       ? BikeCheck::Companion
+		   : *keep                                                          ? BikeCheck::CantGetOff
+		   : noBikeTile || (*flags & kBikesBit) == 0 || state.ride == Ride::Surf ? BikeCheck::NotHere
+																			 : BikeCheck::Allowed;
+}
+
+Result<void> FieldWorld::useBike(FieldState &state, script::ScriptState &scripts) {
+	if (state.motion != Motion::Stand || !scripts.contexts.empty() || state.partyUse || state.climb) {
+		return fail("the Bicycle while the player moves or a script runs");
+	}
+	auto allowed = bikeCheck(state, scripts);
+	if (!allowed) {
+		return std::unexpected(allowed.error());
+	}
+	if (*allowed != BikeCheck::Allowed) {
+		return fail(std::format("the Bicycle is not allowed here (check {})", static_cast<int>(*allowed)));
+	}
+	if (state.ride == Ride::Bike) {
+		state.ride = Ride::Walk;
+		scripts.music.reset();
+	} else {
+		state.ride = Ride::Bike;
+		scripts.music = script::kBikeMusic;
+	}
+	state.speed = 0;
+	return {};
+}
+
 std::optional<PartyUse> partyUseOf(std::uint16_t move) {
 	// The moves' numbers (moves.md).
 	constexpr std::array<std::pair<std::uint16_t, PartyUse>, 6> kUses{{

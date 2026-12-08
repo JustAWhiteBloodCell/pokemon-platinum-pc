@@ -84,16 +84,26 @@ which moves every other frame.
 - Moving in either gear, another direction held takes the next tile that way at the same pace, with no turn. From
   standing, another direction turns first, as on foot. A few tiles came a frame early or late (5 and 3 for 4), as the
   game's frames slip; the sums keep the pace.
-- The explainer reads (`likely`, not run) that the girl's look on the bike is 0x62 (hers on foot 0x61); that using the
-  Bicycle checks, in order, a partner (refused, bank 7 entry 111), flag 0x996, the player's bit 8 or a slope's tile
-  (refused to get off, bank 7 entry 56), then the own tile 3 or 0xA4-0xA7, a zone whose header bit 12 (u16 +0x16) is
-  clear, or surfing (refused, bank 213 entry 36); and that getting on stops the player, sets the override 0x480 and its
-  music, the look and the state, the level 0 and plays sound 0x618.
+- The Bicycle on Y (`confirmed` by `tools/harness/field_bicycle.py`): the registered item is save section 3's word
+  at +0x770, 0 in a new game's house. With the Bicycle (item 450) there, Y in Twinleaf runs the Bicycle's check
+  (0x02068948) and gets on; Y again gets off. With nothing registered Y runs item 0's routine (0x02068EFC, the
+  explainer's "a key item can be registered" message, bank 7 entry 99) instead. With flag 0x979 set Y does nothing.
+  In the house, or in Twinleaf with bit 12 of its zone header's u16 +0x16 cleared, the check refuses: the refusal
+  (0x020692E4) runs, the player stays on foot, and is held through three presses of B 60 frames apart and walks after
+  the fourth (the message takes several boxes).
+- The explainer reads (`likely`, not run) that the girl's look on the bike is 0x62 (hers on foot 0x61); that the
+  check refuses, in order, a partner (bank 7 entry 111), flag 0x996, the player's bit 8 or a narrow bridge's tile
+  (getting off refused, bank 7 entry 56), then the own tile 3 or 0xA4-0xA7, a zone without the bike's bit, or surfing
+  (bank 213 entry 36, the professor's line); that Y also does nothing in zone 0x1ED; and that getting on stops the
+  player, sets the override 0x480 and its music, the look and the state, the level 0 and plays sound 0x618.
 
 In the engine (`scripts/field/step.lua`, `FieldState::ride`, `fastGear` and `speed`): `Ride::Bike`, the gear and the
-level as above, the lengths in `timing.lua`; a bump stops the bike (level 0), a guess. Play draws the bike's look
+level as above, the lengths in `timing.lua`; a bump stops the bike (level 0), a guess. `FieldWorld::bikeCheck` gives
+the check's result (`BikeCheck`) from the companion flag, flag 0x996, the own tile, the zone's bike bit and surfing;
+`FieldWorld::useBike` gets on with the bike's music or off without it. Play draws the bike's look
 (`kBikeLooks`), gives the rules a new B press as `FieldInput::shift`, reads and saves the gear with the save, and plays
-200's music. Not made (O112): using the Bicycle from the bag or the registered button, and its checks; the sounds;
+200's music. Not made (O112): Y in play and the save's registered item, the refusal's messages, the bag's USE and
+REGISTER; the check's tests of the player's bit 8 and the narrow bridges; the sounds;
 Cycling Road's slope, mud, ramps, narrow bridges and ledges on the bike; getting off on entering a zone where the bike is
 not allowed; a save made on the bike.
 

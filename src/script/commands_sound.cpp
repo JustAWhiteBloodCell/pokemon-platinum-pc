@@ -240,9 +240,6 @@ Result<Flow> onWaitCry(Machine &m) {
 	return Flow::Yield;
 }
 
-// The bike's music, which 200 1 sets over the zone's (game-scripts.md, Command 200).
-constexpr std::uint16_t kBikeMusic = 0x480;
-
 // 200 (game-scripts.md, Command 200): a byte, 1 to get on the bike, else to get off. Getting on plays the bike's
 // music; getting off drops the music a script set, so the zone's own plays again. The field makes the change.
 Result<Flow> onBike(Machine &m) {

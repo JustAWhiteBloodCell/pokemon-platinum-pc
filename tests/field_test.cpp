@@ -62,6 +62,8 @@ public:
 			b->permissions[10 * 32 + 20] = 0x004B;
 			b->permissions[10 * 32 + 22] = 0x004C;
 			b->permissions[10 * 32 + 24] = 0x8013;
+			// Grass too deep for the bike (behaviour 3) at (6, 20).
+			b->permissions[20 * 32 + 6] = 0x0003;
 			// A wall of three for facing up at (30, 8)-(30, 10).
 			for (std::size_t z = 8; z <= 10; ++z)
 				b->permissions[z * 32 + 30] = 0x004B;
@@ -112,7 +114,7 @@ public:
 	}
 	// Zone 0 lets Fly and Teleport go, zone 1 is a cave Dig leaves, zone 2 is of map type 1.
 	Result<std::uint16_t> zoneFlags(std::uint16_t zone) override {
-		constexpr std::array<std::uint16_t, 4> flags{0x8000, 0x4003, 0x8001, 0};
+		constexpr std::array<std::uint16_t, 4> flags{0x9000, 0x4003, 0x8001, 0};  // zone 0 allows the bike (bit 12)
 		if (zone > 3)
 			return std::unexpected(rom::Error{"no zone " + std::to_string(zone)});
 		return flags[zone];
@@ -1166,6 +1168,35 @@ void bike() {
 	PT_CHECK(r.hold(left) == 16);
 }
 
+// The Bicycle's check and use (field-movement.md, The bicycle): someone with the player, then the flag that keeps the
+// player on, then deep grass, a zone without the bike's bit or surfing refuse it; using it gets on with the bike's
+// music, and again gets off.
+void bicycle() {
+	Run r;
+	r.state = {0, 0, 14, 0, Facing::Right, Motion::Stand, 0, 0, 1};
+	const auto checked = [&](const FieldState &s) { return r.world.bikeCheck(s, r.scripts).value_or(sim::BikeCheck::Allowed); };
+	PT_CHECK(r.world.bikeCheck(r.state, r.scripts) == sim::BikeCheck::Allowed);
+	PT_CHECK(r.world.useBike(r.state, r.scripts).has_value() && r.state.ride == sim::Ride::Bike &&
+			 r.scripts.music == script::kBikeMusic);
+	PT_CHECK(r.world.useBike(r.state, r.scripts).has_value() && r.state.ride == sim::Ride::Walk && !r.scripts.music);
+	auto grass = r.state;
+	grass.x = 6, grass.z = 20;
+	PT_CHECK(checked(grass) == sim::BikeCheck::NotHere);
+	auto indoors = r.state;
+	indoors.zone = 1, indoors.x = 2, indoors.z = 2;
+	PT_CHECK(checked(indoors) == sim::BikeCheck::NotHere);
+	auto surfing = r.state;
+	surfing.ride = sim::Ride::Surf;
+	PT_CHECK(checked(surfing) == sim::BikeCheck::NotHere);
+	PT_CHECK(script::setFlag(r.scripts, sim::kKeepBikeFlag, true) && checked(grass) == sim::BikeCheck::CantGetOff);
+	PT_CHECK(script::setFlag(r.scripts, sim::kCompanionFlag, true) && checked(r.state) == sim::BikeCheck::Companion);
+	PT_CHECK(!r.world.useBike(r.state, r.scripts).has_value() && r.state.ride == sim::Ride::Walk);
+	PT_CHECK(script::setFlag(r.scripts, sim::kCompanionFlag, false) && script::setFlag(r.scripts, sim::kKeepBikeFlag, false));
+	auto moving = r.state;
+	moving.motion = Motion::Walk;
+	PT_CHECK(!r.world.useBike(moving, r.scripts).has_value());
+}
+
 // The faced tile starts a field move's script with no one on it: a waterfall 10006, a climb wall facing its way 10003,
 // water 10004 only for a walker with badge 3 and a Surf user (field-movement.md, Facing a field move's tile).
 void facingTiles() {
@@ -1425,6 +1456,7 @@ int main() {
 	facingTiles();
 	surfing();
 	bike();
+	bicycle();
 	doors();
 	saveAndLoad();
 	turnsThenWalks();

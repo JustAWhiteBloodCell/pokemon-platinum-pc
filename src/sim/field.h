@@ -131,6 +131,12 @@ inline constexpr std::uint16_t kFlashScript = 10015, kDefogScript = 10014, scent
 inline constexpr std::uint16_t kPartySlotVariable = 0x8000;  // the member the scripts name and show
 inline constexpr std::uint16_t kCompanionFlag = 0x961;
 inline constexpr std::uint8_t kDarkWeather = 16, kFogWeather = 14;
+// The Bicycle's check (field-movement.md, The bicycle), as the game numbers its results: allowed, getting off refused,
+// someone with the player, or not here (the game's -1).
+enum class BikeCheck : std::uint8_t { Allowed = 0, CantGetOff = 1, Companion = 2, NotHere = 3 };
+// The flag that keeps the player on the bike (the explainer's reading: Cycling Road's).
+inline constexpr std::uint16_t kKeepBikeFlag = 0x996;
+
 // A party menu use being played: frames since the A, and where a warp goes.
 struct Using {
 	PartyUse use = PartyUse::Teleport;
@@ -331,6 +337,11 @@ public:
 	// without `to`, Fly to a tile that is not an open town's, and Dig with no escape.
 	Result<void> use(FieldState &state, script::ScriptState &scripts, const script::Files &files, const Party &party,
 					 PartyUse use, std::uint8_t slot, std::optional<Location> to = {});
+	// The Bicycle's check in the player's place, with the flags in `scripts`.
+	Result<BikeCheck> bikeCheck(const FieldState &state, const script::ScriptState &scripts);
+	// Uses the Bicycle: on the bike, gets off and drops the bike's music; else gets on and plays it. The speed level is
+	// 0 after either. Refused: a check that does not allow it, a player not standing or a script running.
+	Result<void> useBike(FieldState &state, script::ScriptState &scripts);
 	// Starts script `number` from the field, as the party menu and the faced tile do.
 	Result<void> startScript(const FieldState &state, script::ScriptState &scripts, const script::Files &files,
 							 std::uint16_t number);

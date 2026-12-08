@@ -259,6 +259,8 @@ inline constexpr std::int32_t kRaisedTiles = 9;
 // The object id that names the player in movement and placement commands.
 inline constexpr std::uint16_t kPlayerObject = 0xFF;
 // The ways an object faces, and the badges a save holds.
+// The bike's music, which getting on plays and keeps over the zone's (game-scripts.md, Command 200).
+inline constexpr std::uint16_t kBikeMusic = 0x480;
 inline constexpr std::uint16_t kFacings = 4, kBadges = 8;
 // The warps 645 changes, the zone's first.
 inline constexpr std::uint8_t kWarpsChanged = 4;
