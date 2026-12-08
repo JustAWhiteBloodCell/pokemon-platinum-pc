@@ -805,6 +805,9 @@ Result<void> secondary(Context &c, std::uint8_t target, Action &a) {
 		return fail("battle: a freeze chance in sun is not measured");  // battle.md, Sunny Day
 	} else if (e == Effect::IceFang || e == Effect::FreezeChance) {
 		r = take(chanceToFreeze(s.rng, self, foe, m), a.statusTarget);
+	} else if (e == Effect::Uproar && (self.condition & kUproarTurns) == 0) {
+		// The uproar's turns, a draw % 4 + 3, set by its first hit (battle.md, Uproar).
+		self.condition |= (s.rng.next() % kUproarSpread + kUproarLeast) << kUproarShift;
 	} else if (const RaiseChance *raise = raiseChanceOf(m)) {
 		r = take(chanceToRaise(s.rng, self, foe, m, *raise), a.raisedSelf);
 	}
@@ -1565,6 +1568,29 @@ std::uint8_t pickFoe(BattleState &s, std::uint8_t who) {
 		return foes[(s.rng.next() & 1) ^ 1u];
 	}
 	return standing(s, foes[0]) ? foes[0] : foes[1];
+}
+
+// Uproar (battle.md, Uproar): the foe drawn as it starts, as `pickFoe`, then plain damage at it; its first
+// hit's chance sets the uproar's turns (`secondary`). Beside Follow Me, and a later miss, it is refused.
+Result<void> playUproar(Context &c) {
+	BattleState &s = c.state;
+	if (s.followed[(c.who + 1u) % kSides] != kNoBattler) {
+		return fail("battle: Uproar beside Follow Me is not measured");
+	}
+	const std::uint8_t foe = pickFoe(s, c.who);
+	const bool started = (s.battlers[c.who].condition & kUproarTurns) != 0;
+	Move aimedMove = c.move;
+	aimedMove.target = raw(Target::Chosen);
+	Context aimed{.state = s, .who = c.who, .choice = {c.choice.slot, foe}, .move = aimedMove, .data = c.data,
+	              .speedOrder = c.speedOrder, .turn = c.turn, .biding = c.biding, .id = c.id,
+	              .previous = c.previous};
+	if (auto done = playDamage(aimed); !done) {
+		return done;
+	}
+	if (started && !c.turn.actions.back().hit) {
+		return fail("battle: Uproar missing during the uproar is not measured");
+	}
+	return {};
 }
 
 // Metronome (battle.md, Metronome): one draw a pick, move (value mod 467) + 1, again while the user knows it or it is on
@@ -2365,12 +2391,13 @@ Result<void> playTeleport(Context &c) {
 struct Family {
 	Handler handler;
 	bool chosen = false, bothFoes = false, allOthers = false, user = false, userSide = false, field = false,
-	     varies = false, ally = false, userOrAlly = false, foeSide = false;
+	     varies = false, ally = false, userOrAlly = false, foeSide = false, randomFoe = false;
 	bool aimed = false;  // its handler's accuracy draw meets a protection (battle.md, Protect and Detect)
 };
 
 const Family kDamageFamily{.handler = playDamage, .chosen = true, .bothFoes = true, .allOthers = true, .aimed = true};
 const Family kChatterFamily{.handler = playChatter, .chosen = true, .aimed = true};
+const Family kUproarFamily{.handler = playUproar, .randomFoe = true, .aimed = true};
 const Family kMultiHitFamily{.handler = playMultiHit, .chosen = true, .aimed = true};
 const Family kFixedFamily{.handler = playFixed, .chosen = true, .aimed = true};
 const Family kStatusFamily{.handler = playStatus, .chosen = true, .aimed = true};
@@ -2426,7 +2453,7 @@ const Family kCopycatFamily{.handler = playCopycat, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 132> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 133> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -2516,6 +2543,7 @@ const std::array<std::pair<Effect, const Family *>, 132> kFamilies{{
 	{Effect::BugBite, &kDamageFamily},  // battle.md, Bug Bite and Pluck
 	{Effect::KnockOff, &kDamageFamily},  // battle.md, Knock Off
 	{Effect::Chatter, &kChatterFamily},
+	{Effect::Uproar, &kUproarFamily},  // battle.md, Uproar
 	{Effect::FuryCutter, &kDamageFamily},
 	{Effect::Reflect, &kScreenFamily},
 	{Effect::MorningSun, &kMorningSunFamily},
@@ -2591,8 +2619,9 @@ Result<void> play(Context &c, const Move &m) {
 // a multi-hit one a kind that deals damage, a stat move on the user aims at the user and one on a foe at foes.
 bool fits(const Family &f, const Move &m) {
 	// The family's flag for each target field.
-	constexpr std::array<std::pair<Target, bool Family::*>, 10> kAims{{{Target::Chosen, &Family::chosen},
+	constexpr std::array<std::pair<Target, bool Family::*>, 11> kAims{{{Target::Chosen, &Family::chosen},
 	                                                                  {Target::Varies, &Family::varies},
+	                                                                  {Target::RandomFoe, &Family::randomFoe},
 	                                                                  {Target::BothFoes, &Family::bothFoes},
 	                                                                  {Target::AllOthers, &Family::allOthers},
 	                                                                  {Target::User, &Family::user},
@@ -2826,7 +2855,8 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 	if (!moves) {
 		return std::unexpected(moves.error());
 	}
-	const bool rolling = m.effect == Effect::Rollout && (self.condition & kRollLock) != 0;
+	const bool rolling = (m.effect == Effect::Rollout && (self.condition & kRollLock) != 0) ||
+	                     (m.effect == Effect::Uproar && (self.condition & kUproarTurns) != 0);
 	if (!*moves && rolling) {
 		return fail(std::format("battle: battler {} kept from moving in Rollout's chain is not measured", who));
 	}

@@ -983,6 +983,18 @@ CASES.update({
 	                            {**PLAYER, **moves(1, CHATTER, 33), **moves(3, 33, CHATTER), **BIG})
 	   for k in range(6)},
 })
+# Uproar (253, effect 159: a random foe, locked for 3 to 6 turns): for player battler 0 beside Tackle against
+# Tackle and Growl or Leer, and for Magnemite beside Tackle (with Ralts on Tackle and Growl, whose AI draws
+# open each turn: with both foes locked, no draw marks one), every battler at 999 HP, eight turns.
+UPROAR = 253
+CASES.update({
+	**{f"uproar-player{k}": Case((0xFD000000 + 0x2F4051F * k) & 0xFFFFFFFF, 8,
+	                             {**moves(0, UPROAR, 33), **moves(2, 33, 33), **PLAIN_FOES, **BIG})
+	   for k in range(6)},
+	**{f"uproar-foes{k}": Case((0xFE000000 + 0x30516A1 * k) & 0xFFFFFFFF, 8,
+	                           {**PLAYER, **moves(1, UPROAR, 33), **moves(3, 33, 45), **BIG})
+	   for k in range(6)},
+})
 # Bug Bite (450) and Pluck (365), effect 224, and Knock Off (282, effect 188), with no item held anywhere:
 # beside Tackle for the player battlers against Tackle and Growl or Leer, and for the foes, every battler at 999
 # HP.

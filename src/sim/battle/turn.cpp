@@ -83,7 +83,8 @@ Result<void> playable(const Battler &b, const Data &data) {
 		                        b.ability));
 	}
 	constexpr std::uint32_t kPlayedConditions = kConfusionTurns | kCurled | kTrapTurns | kBideLock | kBideTurns | kHeld |
-	                                            kIdentified | kFocused | kRecharging | kCursed | kRaging;
+	                                            kIdentified | kFocused | kRecharging | kCursed | kRaging |
+	                                            kUproarTurns;
 	if ((b.condition & ~kPlayedConditions) != 0) {
 		return fail(std::format("battle: condition {:#x} of species {} is not played", b.condition, b.species));
 	}
@@ -97,12 +98,12 @@ Result<void> playable(const Battler &b, const Data &data) {
 	return {};
 }
 
-// The target of a battler that is not asked: itself in Bide's turns; while recharging, the foe across, as the recharge
-// move takes a foe and the turn is spent before it aims (battle.md, Recharge); in Rollout's chain, its last choice's
-// (battle.md, Rollout).
+// The target of a battler that is not asked: itself in Bide's turns; while recharging, the foe across, as the
+// recharge move takes a foe and the turn is spent before it aims (battle.md, Recharge); in Rollout's chain
+// and an uproar, its last choice's (battle.md, Rollout; Uproar).
 std::uint8_t lockedTarget(const BattleState &s, std::uint8_t who) {
 	const Battler &b = s.battlers[who];
-	if (s.rolls[who] != 0) {
+	if (s.rolls[who] != 0 || (b.condition & kUproarTurns) != 0) {
 		return s.aimedAt[who];
 	}
 	return (b.condition & kRecharging) != 0 ? static_cast<std::uint8_t>(who ^ 1) : who;
@@ -206,6 +207,28 @@ Result<void> weatherStep(BattleState &state, Turn &turn) {
 		}
 		x.hp = static_cast<std::uint16_t>(x.hp - loss);
 		turn.sanded[b] = loss;
+	}
+	return {};
+}
+
+// Uproar's step at the turn's end (battle.md, Uproar): its turns fall by 1, and at 0 it ends. A battler
+// asleep while one runs, and an uproar whose user did not hit this turn, are refused: the waking and the
+// early end are not measured.
+Result<void> uproarStep(BattleState &state, const Turn &turn) {
+	for (std::uint8_t b = 0; b < state.count; ++b) {
+		Battler &x = state.battlers[b];
+		if ((x.condition & kUproarTurns) == 0) {
+			continue;
+		}
+		const auto asleep = [](const Battler &y) { return y.hp > 0 && (y.status & kSleepTurns) != 0; };
+		if (std::ranges::any_of(std::span(state.battlers).first(state.count), asleep)) {
+			return fail("battle: a battler asleep during an uproar is not measured");
+		}
+		if (!std::ranges::any_of(turn.actions, [b](const Action &a) { return a.battler == b && a.hit; })) {
+			return fail(
+				std::format("battle: battler {}'s uproar without a hit this turn is not measured", b));
+		}
+		x.condition -= kUproarTurn;
 	}
 	return {};
 }
@@ -356,6 +379,9 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn) {
 		if (left != 0) {
 			--left;
 		}
+	}
+	if (auto r = uproarStep(state, turn); !r) {
+		return r;
 	}
 	for (std::size_t b = 0; b < std::min<std::size_t>(state.count, std::size(state.locked)); ++b) {
 		if (state.locked[b] != 0 && --state.locked[b] == 0) {

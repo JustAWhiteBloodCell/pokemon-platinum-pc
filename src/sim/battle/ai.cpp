@@ -653,7 +653,7 @@ constexpr std::array kBasicFlagsOnly{Effect::FocusEnergy, Effect::Poison, Effect
                                      Effect::Selfdestruct, Effect::Rollout, Effect::Endure, Effect::LeechSeed,
                                      Effect::Copycat, Effect::Stockpile, Effect::SpitUp, Effect::Swallow,
                                      Effect::Return, Effect::Frustration, Effect::Payback, Effect::Tickle,
-                                     Effect::BugBite, Effect::KnockOff, Effect::Chatter,
+                                     Effect::BugBite, Effect::KnockOff, Effect::Chatter, Effect::Uproar,
                                      Effect::FuryCutter, Effect::Disable, Effect::WorrySeed,
                                      Effect::HelpingHand, Effect::Tailwind};
 // Mud Sport, AncientPower, Metal Claw, Low Kick and Follow Me are measured under flags 0, 1, 2, 3 and 7 (battle.md, Mud
@@ -1057,7 +1057,7 @@ constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::LowerAttack, Effect
                                 Effect::Encore, Effect::Selfdestruct, Effect::Rollout, Effect::Endure,
                                 Effect::Copycat, Effect::Stockpile, Effect::SpitUp, Effect::Swallow,
                                 Effect::Payback, Effect::FuryCutter, Effect::Disable, Effect::HelpingHand,
-                                Effect::BugBite, Effect::KnockOff, Effect::Chatter,
+                                Effect::BugBite, Effect::KnockOff, Effect::Chatter, Effect::Uproar,
                                 Effect::Tailwind, Effect::Sandstorm, Effect::StealthRock};
 // The abilities the AI always knows: a load reads them with no draw.
 constexpr std::array<Ability, 3> kAlwaysKnown{Ability::ShadowTag, Ability::MagnetPull, Ability::ArenaTrap};

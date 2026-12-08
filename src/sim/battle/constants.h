@@ -131,6 +131,7 @@ enum class Effect : std::uint16_t {
 	Tickle = 205,     // the target's Attack and Defense one stage down each
 	Payback = 230,    // double power at a target that has acted this turn
 	BugBite = 224,    // Bug Bite and Pluck: the target's berry eaten; plain damage where no item is held
+	Uproar = 159,     // locked for 3 to 6 turns at a random foe; nobody sleeps meanwhile
 	Chatter = 267,    // plain damage; a Chatot's confusion chance by its recorded cry
 	KnockOff = 188,   // the target's item knocked off; plain damage where no item is held
 	GyroBall = 219,  // power from the target's speed over the user's
@@ -272,6 +273,7 @@ enum class MoveId : std::uint16_t {
 enum class Target : std::uint16_t {
 	Chosen = 0x00,
 	Varies = 0x01,  // the move picks its own target (Metronome)
+	RandomFoe = 0x02,  // a foe drawn as the move starts (Uproar)
 	BothFoes = 0x04,
 	AllOthers = 0x08,
 	User = 0x10,
@@ -297,6 +299,11 @@ inline constexpr std::uint32_t kConfusionTurns = 0x7, kBideTurn = 0x100, kBideTu
 inline constexpr std::uint32_t kTrapTurn = 0x2000, kTrapTurns = 0xE000, kCurled = 0x40000000;
 // The mark a recharge move's hit leaves on its user: its next action is spent recharging (battle.md, Recharge).
 inline constexpr std::uint32_t kRecharging = 0x00400000;
+// Uproar's turns in the condition word, bits 4-6, which also lock its user; set after its first hit to a draw
+// % 4 + 3, and lowered by 1 at each turn's end (battle.md, Uproar).
+inline constexpr std::uint32_t kUproarTurns = 0x70, kUproarTurn = 0x10;
+inline constexpr unsigned kUproarShift = 4;
+inline constexpr std::uint32_t kUproarSpread = 4, kUproarLeast = 3;
 // Haze clears Focus Energy's bit; Mean Look's hold; Foresight's identified mark (battle.md: Haze; Mean Look; Foresight).
 inline constexpr std::uint32_t kFocused = 0x00100000, kHeld = 0x04000000, kIdentified = 0x20000000;
 // A Ghost's Curse on the battler: it loses a quarter of its maximum HP at each turn's end (battle.md, Curse).

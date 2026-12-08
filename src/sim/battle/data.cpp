@@ -32,9 +32,10 @@ Result<const Move *> moveOf(const Data &data, std::uint16_t id) {
 
 // The condition bits that take a battler's choice from it, and the effect of the move it must use (battle.md, Bide;
 // Recharge).
-constexpr std::array<std::pair<std::uint32_t, Effect>, 3> kLocks{{{kBideTurns, Effect::Bide},
+constexpr std::array<std::pair<std::uint32_t, Effect>, 4> kLocks{{{kBideTurns, Effect::Bide},
                                                                   {kRecharging, Effect::Recharge},
-                                                                  {kRollLock, Effect::Rollout}}};
+                                                                  {kRollLock, Effect::Rollout},
+                                                                  {kUproarTurns, Effect::Uproar}}};
 
 std::optional<std::uint8_t> lockedSlot(const Battler &b, const Data &data) {
 	for (const auto &[bits, effect] : kLocks) {
@@ -97,7 +98,7 @@ constexpr std::array kDamagingEffects{
     Effect::FakeOut,      Effect::RaiseAllChance, Effect::WakeUpSlap,   Effect::WeightPower, Effect::RaiseAttackChance, Effect::HighCritical,
     Effect::Earthquake, Effect::Revenge, Effect::SuckerPunch, Effect::Recharge, Effect::FreezeChance, Effect::Flail,
     Effect::Gust, Effect::Magnitude, Effect::Rage, Effect::HiddenPower, Effect::Selfdestruct, Effect::Rollout, Effect::SpitUp, Effect::Return, Effect::Frustration,
-    Effect::Payback, Effect::FuryCutter, Effect::BugBite, Effect::KnockOff, Effect::Chatter,
+    Effect::Payback, Effect::FuryCutter, Effect::BugBite, Effect::KnockOff, Effect::Chatter, Effect::Uproar,
 };
 
 bool attracted(const Battler &one, const Battler &other, const Data &data) {

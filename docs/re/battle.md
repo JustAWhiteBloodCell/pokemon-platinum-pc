@@ -1993,6 +1993,39 @@ With a draw after the hit, 5 of them are the same.
 
 **Not measured:** Chatter by Chatot, and its chance by cry; a transformed Chatot; Soundproof; flags 2 and 3.
 
+## Uproar
+
+**Effect 159** (Uproar 253, Normal, physical, power 50, target 0x02: a random foe, a sound move) draws its foe
+as it starts, as Metronome's called moves do: with both foes standing, one draw whose low bit picks the foe.
+Then it plays as plain damage at that foe. After its first hit, the hit's chance draw (after the damage draw
+and before the passes) sets the uproar's turns: the draw % 4 + 3, in bits 4-6 of the user's condition word
+(+0x70) (`~/pt-explainer/out/effects-137-267-159.txt`, part 3).
+
+While the turns are set, the user is locked into Uproar. The player is not asked, and the AI makes no draws
+for it. Its locked choice keeps its last target, and the foe is drawn again each turn. A locked use spends no
+PP, and makes no new draw for the turns. At each turn's end, after the field's steps and the battlers' own
+steps, the turns fall by 1. At 0 the uproar ends, so it lasts 3 to 6 turns, counting the first.
+
+Refused:
+- a battler asleep while an uproar runs, since the game wakes it and keeps it awake;
+- a miss during the uproar, or a turn in which its user did not hit, since the game may end the uproar early;
+- Uproar beside Follow Me.
+
+The AI scores Uproar as a plain damaging move, picking a foe as its target as for a chosen move; flag 0's
+Soundproof test for sound moves is the only other term (`likely`). The engine measures it under flags 0, 1 and
+7, as Bug Bite.
+
+`confirmed`: `battle_doubles.py`'s uproar cases, every battler at 999 HP for eight turns, so an uproar ends
+and starts again. Uproar beside Tackle for player battler 0 against Tackle and Growl or Leer; for Magnemite
+beside Tackle, with Ralts on Tackle and Growl. 12 cases: 96 of 96 turns the same. With 2 to 5 turns, 69 of
+them are the same; with PP spent on locked turns, 29; with the chosen target in place of the drawn foe, 3;
+with the turns drawn again at each hit, 31; with the user's own slot as a locked choice's target, 62; with no
+lock, 62.
+
+**Not measured:** sleep during an uproar (the wake at the turn's end and before a move, and sleep moves and
+Rest failing); its early end; Soundproof; Follow Me; flags 2 and 3. A record with both foes locked in an
+uproar has no AI draw to mark where a turn starts, so the cases keep Ralts off Uproar.
+
 ## Endure
 
 **Effect 116** (Endure 203, Normal, status, at the user, priority +3) has Protect's success rule, and shares its

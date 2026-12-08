@@ -519,6 +519,25 @@ void chatter() {
 	PT_CHECK(!step(chatot, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
 }
 
+// Uproar (battle.md, Uproar): its first hit sets 3 to 6 turns, which lock the user with no PP spent; each
+// turn's end lowers them by 1.
+void uproar() {
+	Data d = data();
+	constexpr std::uint16_t kUproarMove = 97;  // not the ROM's number
+	d.moves[kUproarMove] = mv(raw(Effect::Uproar), raw(MoveKind::Physical), 50, raw(Target::RandomFoe));
+	BattleState s = four(20, 10, 19, 9, 0x0B0A);
+	s.battlers[0].moves = {kUproarMove, 45, 0, 0};
+	s.battlers[2].moves = {45, 0, 0, 0};
+	auto t = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+	const std::uint32_t turns = (s.battlers[0].condition & kUproarTurns) >> kUproarShift;
+	PT_CHECK(t && turns >= kUproarLeast - 1 && turns <= kUproarLeast + kUproarSpread - 2);
+	const auto pp = s.battlers[0].pp[0];
+	t = step(s, {.player = {Choice{1, 1}, Choice{0, 1}}}, d);  // the slot asked for is not the one used
+	const auto locked = actionBy(t, 0);
+	PT_CHECK(locked && locked->move == kUproarMove && s.battlers[0].pp[0] == pp &&
+	         (s.battlers[0].condition & kUproarTurns) >> kUproarShift == turns - 1);
+}
+
 // Stealth Rock (battle.md, Stealth Rock): rocks on the foes' side, failing while there; a member coming in
 // there loses its maximum HP over 8 at a neutral Rock score, over 2 at four times; nothing with Magic Guard.
 void stealthRock() {
@@ -2004,6 +2023,7 @@ int main() {
 	sandstorm();
 	sunnyDay();
 	chatter();
+	uproar();
 	stealthRock();
 	itemless();
 	protect();
