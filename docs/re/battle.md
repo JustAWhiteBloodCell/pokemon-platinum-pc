@@ -1032,15 +1032,27 @@ ctx+0x180 bits 12-14); the explainer reads it clearing the battlers' airborne st
 
 The count falls at the turn's end after the screens and with no draw. The engine refuses a barred move, a Ground move
 at a Flying or Levitate foe, an AI battler holding a barred move, Metronome under Gravity, and Gravity beside Magnet
-Rise. The AI: flag 0 scores
--10 while Gravity runs; flags 2 and 7 draw for it and are refused
-(`~/pt-explainer/out/effect-215.txt`, `mimic-gravity.txt`).
+Rise. The AI: flag 0 scores -10 while Gravity runs, after its sound load, and its script for the move ends there.
+Flag 2 draws for Gravity and is refused. Flag 7 has a block of its own, reached for status moves by the move's number:
+- with Gravity up: -30, and nothing else;
+- else, for the AI's battler and then its partner: -5 if it floats (Levitate, the Flying type or Magnet Rise's bit),
+  with no draw;
+- then for the target and the target's partner: if it floats, one draw, and +3 on 64 or more.
 
-`confirmed`: `battle_doubles.py`'s gravity cases, Gravity beside Tackle and Tackle beside Sand Attack for the player
-battlers against Tackle and Growl or Leer, ten turns at 300 HP: 6 cases, 60 of 60 turns the same, Gravity set, failing
-and run out. The six cases with Gravity for Magnemite are refused: the harness's trainer has flag 7.
+A foe's Levitate counts through the AI's ability test: the real ability if the AI has seen it, else the species' one
+ability; a species with Levitate as one of two gives "maybe", which is not a float. The engine counts a foe's Levitate
+only when its species has Levitate alone, and refuses one with Levitate as one of two (the AI's memory is not played).
+No test reads HP: a fainted or empty slot counts with what it holds. The engine refuses one, as it does not keep a
+fainted battler's values as the game does (`~/pt-explainer/out/effect-215.txt`, `mimic-gravity.txt`, `gravity-ai.txt`).
 
-**Not measured:** the grounding and the barred moves (refused); the AI under flags 2 and 7.
+`confirmed`: `battle_doubles.py`'s gravity cases, ten turns at 300 HP:
+- Gravity beside Tackle and Tackle beside Sand Attack, for the player battlers against Tackle and Growl or Leer, and
+  for Magnemite and Ralts: 12 cases, 120 of 120 turns the same, Gravity set, failing and run out.
+- `gravity-air`, Magnemite's Gravity with a player battler made Flying (one draw a walk), both of them (two), or
+  Ralts made Flying (-5): 6 cases of six turns, 36 of 36 the same.
+
+**Not measured:** the grounding and the barred moves (refused); the AI under flag 2; flag 7 beside a fainted slot or at
+a foe that may have Levitate.
 
 ## Mimic
 
@@ -1926,8 +1938,7 @@ the Turtwigs (Grass), 60 turns, 120 enemy choices the same; for the double step:
 
 **The ROM's trainers.** `battle_doubles_test` (with PT_ROM) lists, for each of the 28 trainers of battle kind 2, the
 moves a double battle does not play and the AI's refusals on its first choice, from the speeds the opening sorts
-store. 23 have none: 15, 55, 75, 112, 155, 165, 182, 207, 223, 237, 290, 368, 533, 534, 795-798, 883-885, 909 and
-917. The other 5 use effects the engine does not play, 1 or 2 trainers each.
+store. All 28 have none; the last to play was 687, whose Gravity needed flag 7's block (see Gravity).
 `tests/play_test.cpp` (doublesThrough) plays trainer 112's battle from a script's request through `apps::Game`, as
 pt_play does, against three level 30 Turtwigs, the first at 1 HP: a win in 3 turns, the third Turtwig sent in for
 the first, the result given to the scripts. Synthetic members and a pinned seed: the game's own run of it is not

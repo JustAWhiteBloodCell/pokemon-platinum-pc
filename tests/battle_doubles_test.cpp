@@ -244,6 +244,38 @@ void gravityAndMimic() {
 	PT_CHECK(r && m.battlers[0].moves[0] == 45);  // kept for the battle
 }
 
+// The draws from `before` to `after`, at most `limit`; -1 past it.
+int drawsBetween(sim::Lcg before, const sim::Lcg &after, int limit = 200) {
+	for (int n = 0; n <= limit; ++n, before.next())
+		if (before.state == after.state)
+			return n;
+	return -1;
+}
+
+// Flag 7's Gravity block (battle.md, Gravity): one draw for each foe that floats, in each target's walk; none for the
+// AI's own side; a fainted slot refused.
+void gravityAi() {
+	Data d = data();
+	constexpr std::uint16_t kGravityMove = 93;  // not the ROM's number
+	d.moves[kGravityMove] = mv(raw(Effect::Gravity), raw(MoveKind::Status), 0, raw(Target::Field));
+	d.moves[kGravityMove].accuracy = 0;
+	const auto draws = [&](auto edit) {
+		BattleState t = four(9, 10, 9, 9, 0xC0FFEE);
+		t.battlers[1].moves = {kGravityMove, 33, 0, 0};
+		t.battlers[1].pp = {5, 35, 0, 0};
+		edit(t);
+		const sim::Lcg before = t.rng;
+		auto c = chooseEnemy(t, 1, d);
+		return c ? drawsBetween(before, t.rng) : -1;
+	};
+	const int plain = draws([](BattleState &) {});
+	const auto flying = std::array<std::uint8_t, 2>{raw(Type::Flying), raw(Type::Flying)};
+	PT_CHECK(plain > 0 && draws([&](BattleState &t) { t.battlers[0].types = flying; }) == plain + 2);
+	PT_CHECK(draws([&](BattleState &t) { t.battlers[3].types = flying; }) == plain);
+	PT_CHECK(draws([](BattleState &t) { t.gravity = 1; }) == plain);
+	PT_CHECK(draws([](BattleState &t) { t.battlers[2].hp = 0; }) == -1);
+}
+
 void ai() {
 	const Data d = data();
 	BattleState s = four(9, 10, 9, 9, 0x12345678);
@@ -898,6 +930,7 @@ int main() {
 	metronome();
 	sideAndSelf();
 	gravityAndMimic();
+	gravityAi();
 	ai();
 	flagsPerFoe();
 	turns();

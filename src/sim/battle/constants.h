@@ -354,6 +354,9 @@ inline constexpr int kFlag9 = 5;
 // Flag 7's partner term for Discharge (battle.md, Discharge): a partner it cannot hurt, one weak to it, any other.
 inline constexpr int kPartnerSafe = 3, kPartnerWeak = -10, kPartnerHit = -3;
 inline constexpr int kForeseen = -12;  // flag 0: Future Sight while one is due on either side
+// Flag 7's terms for Gravity (battle.md, Gravity): already up; for each battler of the AI's side that floats; for each
+// foe that floats, on a draw of 64 or more.
+inline constexpr int kGravityUp = -30, kOwnFloats = -5, kFoeFloats = 3;
 }  // namespace score
 
 // The AI's chance steps pass when draw & 0xFF is at least the threshold (battle.md, The enemy's choice).

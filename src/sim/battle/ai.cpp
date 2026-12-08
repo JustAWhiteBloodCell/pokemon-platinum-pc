@@ -524,6 +524,7 @@ struct Scoring {
 	Lcg &rng;
 	const Battler &self, &target;
 	const Battler *partner, *targetPartner;
+	const Battler *fallenPartner;
 	std::uint32_t turn;
 	const Data &data;
 	bool chanting, targetLocked, foreseeing, settled, mudSport;
@@ -580,8 +581,9 @@ constexpr std::uint32_t kBasicFlags =
 constexpr std::uint32_t kRingFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Setup);
 // The flags each of these effects is measured under (battle.md: Mud Sport; Follow Me; AncientPower; Metal Claw; Low
 // Kick and Grass Knot; Aqua Ring).
-// Gravity is measured under flags 0 and 1: flags 2 and 7 draw for it (battle.md, Gravity).
-constexpr std::uint32_t kGravityFlags = aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack);
+// Gravity is measured under flags 0, 1 and 7: flag 2 draws for it (battle.md, Gravity).
+constexpr std::uint32_t kGravityFlags =
+	aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) | aiFlag::mask(aiFlag::Bit::Strongest);
 constexpr std::array<std::pair<Effect, std::uint32_t>, 9> kMeasuredFlags{{
 	{Effect::MudSport, kSportFlags},
 	{Effect::Metronome, kSportFlags},
@@ -1038,6 +1040,68 @@ std::size_t followBand(const Battler *b) {
 	return static_cast<std::size_t>(std::ranges::count_if(kFollowBands, [&](std::uint32_t edge) { return percent > edge; }));
 }
 
+Result<void> followTerm(Scoring &c, std::size_t s) {
+	c.chance(s, kFollowOdds, kFollowChange[followBand(&c.self)][followBand(c.partner)]);
+	return {};
+}
+
+// Flag 7's Gravity block (battle.md, Gravity): what floats is Levitate, the Flying type or Magnet Rise. The AI reads
+// its own side's abilities; a foe's counts only when its species has Levitate alone, and a species with Levitate as
+// one of two is refused, as the AI's memory of a shown ability is not played. Every slot is read, fainted or not:
+// the engine refuses a fainted one, whose stale values it does not keep as the game does.
+constexpr std::uint8_t kFloatOdds = 64;
+
+Result<bool> floats(const Scoring &c, const Battler *b, bool foe) {
+	if (b == nullptr || b->hp == 0) {
+		return fail("battle: trainer AI flag 7 with Gravity beside an empty or fainted slot is not measured");
+	}
+	bool levitates = b->ability == Ability::Levitate;
+	if (foe) {
+		if (b->species >= c.data.species.size()) {
+			return fail(std::format("battle: no species {}", b->species));
+		}
+		const auto &pair = c.data.species[b->species].abilities;
+		const bool two = pair[0] != 0 && pair[1] != 0;
+		const bool either = pair[0] == raw(Ability::Levitate) || pair[1] == raw(Ability::Levitate);
+		if (two && either) {
+			return fail("battle: trainer AI flag 7 with Gravity at a foe that may have Levitate is not measured");
+		}
+		levitates = !two && either;
+	}
+	return levitates || std::ranges::find(b->types, raw(Type::Flying)) != b->types.end() ||
+	       (b->moveEffects & kMagnetRisen) != 0;
+}
+
+Result<void> gravityTerm(Scoring &c, std::size_t s) {
+	if (c.gravity) {
+		c.score[s] += score::kGravityUp;
+		return {};
+	}
+	const std::array<std::pair<const Battler *, bool>, 4> walk{
+		{{&c.self, false}, {c.partner != nullptr ? c.partner : c.fallenPartner, false}, {&c.target, true},
+		 {c.targetPartner, true}}};
+	for (const auto &[b, foe] : walk) {
+		auto up = floats(c, b, foe);
+		if (!up) {
+			return std::unexpected(up.error());
+		}
+		if (!*up) {
+			continue;
+		}
+		if (foe) {
+			c.chance(s, kFloatOdds, score::kFoeFloats);
+		} else {
+			c.score[s] += score::kOwnFloats;
+		}
+	}
+	return {};
+}
+
+// Flag 7's status moves with a block of their own (battle.md: Follow Me; Gravity).
+using StatusTerm = Result<void> (*)(Scoring &, std::size_t slot);
+constexpr std::array<std::pair<Effect, StatusTerm>, 2> kStatusTerms{
+	{{Effect::FollowMe, followTerm}, {Effect::Gravity, gravityTerm}}};
+
 // Flag 7: the strongest move, then effectiveness as 40 × the chart's factors (battle.md, Flag 7).
 Result<void> scoreStrongest(Scoring &c, std::size_t s, const Move &m) {
 	const auto partnerHelps = [&] {
@@ -1052,9 +1116,9 @@ Result<void> scoreStrongest(Scoring &c, std::size_t s, const Move &m) {
 	if (m.kind == MoveKind::Status && m.type == Type::Electric && (rod(c.partner) || rod(c.targetPartner))) {
 		return fail("battle: trainer AI flag 7 with an Electric status move beside Lightning Rod is not measured");
 	}
-	if (m.effect == Effect::FollowMe) {
-		c.chance(s, kFollowOdds, kFollowChange[followBand(&c.self)][followBand(c.partner)]);
-		return {};
+	if (const auto *t = std::ranges::find_if(kStatusTerms, [&](const auto &row) { return m.effect == row.first; });
+	    t != kStatusTerms.end()) {
+		return t->second(c, s);
 	}
 	if (statLowering(m) || !aiDamaging(m)) {
 		return {};
@@ -1165,7 +1229,8 @@ Result<void> estimateAll(Scoring &c, const Battler *partner, std::uint32_t flags
 Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battler &target, std::uint32_t flags,
                                       std::uint32_t turn, const Data &data, const Battler *partner,
                                       const Battler *targetPartner, Lasting lasting) {
-	Scoring c{.rng = rng, .self = self, .target = target, .partner = partner, .targetPartner = targetPartner, .turn = turn,
+	Scoring c{.rng = rng, .self = self, .target = target, .partner = partner, .targetPartner = targetPartner,
+	          .fallenPartner = lasting.fallenPartner, .turn = turn,
 	          .data = data, .chanting = lasting.chanting, .targetLocked = lasting.targetLocked,
 	          .foreseeing = lasting.foreseeing, .settled = lasting.settled, .mudSport = lasting.mudSport, .screened = lasting.screened, .targetScreens = lasting.targetScreens, .gravity = lasting.gravity, .selfSpeed = lasting.selfSpeed, .targetSpeed = lasting.targetSpeed,
 	          .partnerSpeed = lasting.partnerSpeed};

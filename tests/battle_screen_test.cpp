@@ -813,10 +813,11 @@ void catchFromGrass(const rom::Image &image, const fs::Tree &tree, const render:
 }
 
 // A script's request for trainer 687's double battle against two Turtwig: the field waits, the screen asks battler 0
-// then 2, Fight, Tackle and the first foe the grid offers, and the grid is drawn as its picture. Trainer 687 has
-// Gravity, which the trainer AI does not measure under flag 7: the turn is refused with the reason, nothing changes,
-// and the screen asks again.
+// then 2, Fight, Tackle and the first foe the grid offers, and the grid is drawn as its picture. The first Turtwig
+// holds Leftovers, and the engine plays no held item: the turn is refused with the reason, nothing changes, and the
+// screen asks again.
 void doubleFromScript(const rom::Image &image, const fs::Tree &tree, const render::Device &device) {
+	constexpr std::uint16_t kLeftovers = 234;
 	apps::PlayOptions options;
 	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
 	options.zone = 342;
@@ -824,7 +825,9 @@ void doubleFromScript(const rom::Image &image, const fs::Tree &tree, const rende
 	options.facing = sim::Facing::Right;
 	const sim::battle::Battler turtwig{.species = 387, .level = 6, .attack = 14, .defence = 13, .speed = 9, .spAttack = 11,
 									   .spDefence = 13, .hp = 23, .maxHp = 23, .moves = {33, 0, 0, 0}, .pp = {35, 0, 0, 0}};
-	options.party = {turtwig, turtwig};
+	sim::battle::Battler holding = turtwig;
+	holding.item = kLeftovers;
+	options.party = {holding, turtwig};
 	options.scripts.battle = script::BattleRequest{.enemy1 = 687};
 	auto made = apps::Game::create(image, options);
 	auto play = apps::BattlePlay::create(image, tree);
@@ -853,7 +856,7 @@ void doubleFromScript(const rom::Image &image, const fs::Tree &tree, const rende
 		auto stepped = play->step(g, menu ? press({Action::Confirm}) : input::Actions{});
 		refused = stepped ? "" : stepped.error().message;
 	}
-	PT_CHECK(drawnRight && askedSecond && refused.find("not measured") != std::string::npos);
+	PT_CHECK(drawnRight && askedSecond && refused.find("held items are not played") != std::string::npos);
 	PT_CHECK(g.save() == before && play->doubleScreen() && play->doubleScreen()->menu == apps::BattleMenu::Commands &&
 			 play->doubleScreen()->asking == 0);
 	PT_CHECK(!g.replaceDouble(1) && g.save() == before);  // no battler waits for a member

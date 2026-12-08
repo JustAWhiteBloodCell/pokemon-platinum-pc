@@ -474,12 +474,20 @@ CASES.update({
 # player battlers against Tackle and Growl or Leer, and for Magnemite and Ralts. Ten turns at 300 HP.
 # Mimic (102, effect 82): the target's last move in Mimic's place for the battle. Beside Tackle for the player
 # battlers against Tackle and Growl or Leer, and for Magnemite and Ralts. Six turns at 300 HP.
-GRAVITY, SAND_ATTACK, MIMIC = 356, 28, 102
+GRAVITY, SAND_ATTACK, MIMIC, FLYING = 356, 28, 102, 2
 CASES.update({
 	**{f"gravity-player{k}": Case((0x84000000 + 0x2F4051F * k) & 0xFFFFFFFF, 10,
 	                              {**moves(0, GRAVITY, 33), **moves(2, 33, SAND_ATTACK), **SOLID}) for k in range(6)},
 	**{f"gravity-foes{k}": Case((0x85000000 + 0x30516A1 * k) & 0xFFFFFFFF, 10,
 	                            {**PLAYER, **moves(1, GRAVITY, 33), **moves(3, 33, SAND_ATTACK), **SOLID})
+	   for k in range(6)},
+	# Flag 7's Gravity block with floating battlers: a Flying player battler (a draw for +3), both of them (two draws),
+	# and Ralts made Flying (-5 for the AI's own side).
+	**{f"gravity-air{k}": Case((0x88000000 + 0x30516A1 * k) & 0xFFFFFFFF, 6,
+	                           {**PLAYER, **moves(1, GRAVITY, 33), **moves(3, 33, SAND_ATTACK), **SOLID,
+	                            **[{(0, TYPES): bytes([FLYING, FLYING])},
+	                               {(0, TYPES): bytes([FLYING, FLYING]), (2, TYPES): bytes([FLYING, FLYING])},
+	                               {(3, TYPES): bytes([FLYING, FLYING])}][k % 3]})
 	   for k in range(6)},
 	**{f"mimic-player{k}": Case((0x86000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
 	                            {**moves(0, MIMIC, 33), **moves(2, 33, MIMIC), **SOLID}) for k in range(6)},
