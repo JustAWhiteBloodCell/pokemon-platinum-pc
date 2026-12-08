@@ -514,6 +514,11 @@ CASES.update({
 	                     {**PLAIN, **SOLID, (1, ITEM): u16((SITRUS, ORAN)[k % 2]), (3, ITEM): u16(SITRUS),
 	                      (1, HP): u16((160, 150)[k // 2 % 2]), (3, HP): u16((150, 160)[k // 2 % 2])})
 	   for k in range(8)},
+	# The battle won in a turn, the player's battler 0 holding 158: at 152 HP a foe's Tackle brings it to half and it
+	# is used up; at 300 it is kept. Then the field's party entry shows the item (battle.md, Held items).
+	**{f"berry-won{k}": Case((0x8D000000 + 0x2F4051F * k) & 0xFFFFFFFF, 2,
+	                         {**PLAIN, **SOLID, (0, ITEM): u16(SITRUS), (0, HP): u16((152, 300)[k % 2]),
+	                          (1, HP): u16(1), (3, HP): u16(1)}) for k in range(4)},
 	**{f"berry-player{k}": Case((0x8C000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
 	                            {**PLAIN, **SOLID, (0, ITEM): u16(SITRUS), (0, HP): u16(152)}) for k in range(4)},
 })
@@ -613,11 +618,26 @@ def party_match(n: Nds, i: int, slot: int | None = None) -> None:
 	at = 16 * ORDERS[(pid >> 13 & 31) % 24].index("B")
 	halves[at:at + 4] = struct.unpack("<4H", b[MOVES:MOVES + 8])
 	halves[at + 4:at + 6] = struct.unpack("<2H", b[PP:PP + 4])
+	halves[16 * ORDERS[(pid >> 13 & 31) % 24].index("A") + 1] = b[ITEM] | b[ITEM + 1] << 8   # the held item
 	check = sum(halves) & 0xFFFF
 	n.write(e, struct.pack("<IHH", pid, flags, check) + struct.pack("<64H", *crypt(halves, check)))
 	stats = crypt(list(struct.unpack("<50H", n.read(e + 0x88, 100))), pid)
 	stats[3] = min(b[HP] | b[HP + 1] << 8, stats[4])  # within the entry's max HP, which a level-up starts from
 	n.write(e + 0x88, struct.pack("<50H", *crypt(stats, pid)))
+
+
+def held_after(n: Nds, pids: dict) -> list[str]:
+	"""After the battle, each player battler's held item in the field's party, found by its personality (saves.md, Party
+	entry): "held BATTLER ITEM". None while the battle has not ended."""
+	party = n.read(BLOCK0 + PARTY_SECTION, PARTY_BYTES)
+	out = []
+	for i, pid in pids.items():
+		at = next((k for k in range(0, PARTY_BYTES - 0x88, 4) if struct.unpack_from("<I", party, k)[0] == pid), None)
+		if at is None:
+			continue
+		halves = crypt(list(struct.unpack_from("<64H", party, at + 8)), struct.unpack_from("<H", party, at + 6)[0])
+		out.append(f"held {i} {halves[16 * ORDERS[(pid >> 13 & 31) % 24].index('A') + 1]}")
+	return out
 
 
 def party_hp(n: Nds, slot: int, hp: int) -> None:
@@ -700,6 +720,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	if case.reserve_down:
 		party_hp(n, 1, 0)
 	n.w32(BATTLE_RNG, case.seed)
+	pids = {i: n.u32(PLAYER_PARTY + 0xEC * SLOTS[i]) for i in (0, 2) if i in SLOTS}
 	lines = [f"case {name}", f"money {n.u32(MONEY)}"] + [f"battler {i} {battler_line(n, i)}" for i in range(4)]
 	turns: list[str] = []
 	st = {"rng": case.seed, "draws": [], "drawn": n.frame, "acted": False}
@@ -769,7 +790,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 				close(ended=True)
 			break
 	n.run(600)   # back to the field: the prize is paid as the battle closes
-	out.write_text("\n".join(lines + turns + [f"money {n.u32(MONEY)}"]) + "\n")
+	out.write_text("\n".join(lines + turns + [f"money {n.u32(MONEY)}", *held_after(n, pids)]) + "\n")
 	n.close()
 
 
