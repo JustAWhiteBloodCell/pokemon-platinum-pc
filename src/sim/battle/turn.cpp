@@ -152,7 +152,7 @@ std::array<std::uint8_t, 4> sortForTurn(BattleState &state, const std::array<int
 		for (std::size_t j = i + 1; j < state.count; ++j) {
 			const std::uint8_t a = order[i], c = order[j];
 			const bool aUp = standing(state, a), cUp = standing(state, c);
-			const std::uint32_t sa = orderSpeed(state.battlers[a]), sc = orderSpeed(state.battlers[c]);
+			const std::uint32_t sa = turnSpeed(state, a), sc = turnSpeed(state, c);
 			if (aUp != cUp) {
 				if (cUp) {
 					std::swap(order[i], order[j]);
@@ -251,6 +251,11 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn) {
 		}
 	}
 	for (std::uint8_t &left : state.safeguard) {  // after the screens (battle.md, Safeguard)
+		if (left != 0) {
+			--left;
+		}
+	}
+	for (std::uint8_t &left : state.tailwind) {  // `guess`: after Safeguard (battle.md, Tailwind)
 		if (left != 0) {
 			--left;
 		}

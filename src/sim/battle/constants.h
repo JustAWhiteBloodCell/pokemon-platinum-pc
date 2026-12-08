@@ -82,6 +82,7 @@ enum class Effect : std::uint16_t {
 	Recover = 32,      // half the maximum HP back
 	Refresh = 193,     // the user's poison, burn or paralysis cured
 	Acupressure = 226,  // one stage below +6, drawn, of the user or its partner +2
+	Tailwind = 225,     // the user's side's speed doubled for three turn ends
 	FuryCutter = 119,  // power doubled for each hit in a row before it, up to 16 times
 	MorningSun = 132,  // Morning Sun, Synthesis, Moonlight: the user heals by the weather
 	RaiseAllChance = 140,  // AncientPower: a chance to raise the user's five stats by one
@@ -241,6 +242,7 @@ enum class MoveId : std::uint16_t {
 	HelpingHand = 270,
 	SleepTalk = 214,
 	Acupressure = 367,
+	Tailwind = 366,
 	Snore = 173,
 	Imprison = 286,
 	DoomDesire = 353,
@@ -406,6 +408,10 @@ inline constexpr std::uint8_t kChantTurns = 5, kLockTurns = 2;
 enum Screen : std::uint8_t { kReflect = 0, kLightScreen = 1 };
 inline constexpr std::uint8_t kScreenTurns = 5;
 inline constexpr std::uint8_t kSafeguardTurns = 5;  // battle.md, Safeguard
+// Tailwind's count of turn ends, and what it multiplies its side's speed by in the turn-order compare (battle.md,
+// Tailwind).
+inline constexpr std::uint8_t kTailwindTurns = 3;
+inline constexpr std::uint32_t kTailwindFactor = 2;
 // Flail and Reversal (battle.md, Flail and Reversal): the user's HP in 64ths of its maximum, at least 1 while it
 // stands, and the power of the first band whose top it does not pass.
 inline constexpr std::uint32_t kFlailScale = 64;

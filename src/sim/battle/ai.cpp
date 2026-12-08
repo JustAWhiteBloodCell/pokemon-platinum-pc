@@ -346,6 +346,7 @@ Lasting lastingFor(const BattleState &state, std::uint8_t self, std::uint8_t tar
 	        .screened = {state.screens[self % kSides][kReflect] != 0, state.screens[self % kSides][kLightScreen] != 0},
 	        .targetScreens = screensAt(state, target), .gravity = state.gravity != 0,
 	        .guarded = state.safeguard[self % kSides] != 0, .targetGuarded = state.safeguard[target % kSides] != 0,
+	        .winds = {state.tailwind[self % kSides] != 0, state.tailwind[target % kSides] != 0},
 	        .taunted = state.taunted[self] != 0, .disabled = state.disabled[self],
 	        .targetEncored = state.encoreLeft[target] != 0, .targetDisabled = state.disableLeft[target] != 0,
 	        .nothingUsed = state.battleLast == 0, .stockpile = state.stockpile[self],
@@ -585,6 +586,7 @@ struct Scoring {
 	Screens targetScreens;
 	bool gravity;
 	bool guarded, targetGuarded;
+	std::array<bool, 2> winds;
 	bool targetEncored;
 	bool targetDisabled;
 	bool nothingUsed;
@@ -615,8 +617,13 @@ std::uint32_t hpPercent(const Battler &b) {
 
 // Whether the AI's scoring of move `m` at `target` is measured (battle.md, The enemy's choice); refused by name if
 // not.
+// A battler's speed as the AI's compare reads it: doubled while Tailwind blows on its side (battle.md, Tailwind).
+std::uint32_t aiSpeed(const Battler &b, bool wind) {
+	return wind ? orderSpeed(b) * kTailwindFactor : orderSpeed(b);
+}
+
 Result<void> measuredStatMove(const Battler &self, const Battler &target, const Move &m, std::uint32_t flags,
-                              const Data &data);
+                              const Data &data, std::array<bool, 2> winds);
 
 // The effects the AI is measured with only under flags 0, 1, 5 and 7 (battle.md: Swift; Lucky Chant; Lock-On;
 // Teleport; Brave Bird; Close Combat; Double Hit; Imprison; Magnet Rise; Gyro Ball).
@@ -638,7 +645,7 @@ constexpr std::array kBasicFlagsOnly{Effect::FocusEnergy, Effect::Poison, Effect
                                      Effect::Copycat, Effect::Stockpile, Effect::SpitUp, Effect::Swallow,
                                      Effect::Return, Effect::Frustration, Effect::Payback, Effect::Tickle,
                                      Effect::FuryCutter, Effect::Disable, Effect::WorrySeed,
-                                     Effect::HelpingHand};
+                                     Effect::HelpingHand, Effect::Tailwind};
 // Mud Sport, AncientPower, Metal Claw, Low Kick and Follow Me are measured under flags 0, 1, 2, 3 and 7 (battle.md, Mud
 // Sport; AncientPower; Metal Claw; Low Kick and Grass Knot; Follow Me).
 constexpr std::uint32_t kSportFlags = aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) |
@@ -685,10 +692,11 @@ constexpr std::array kStatusMeasured{Effect::Confuse, Effect::Swagger, Effect::P
                                      Effect::Curse, Effect::Spite, Effect::Splash, Effect::Charge,
                                      Effect::Endeavor, Effect::Encore, Effect::Endure, Effect::LeechSeed,
                                      Effect::Copycat, Effect::Stockpile, Effect::Swallow, Effect::Disable,
-                                     Effect::WorrySeed, Effect::HelpingHand};
+                                     Effect::WorrySeed, Effect::HelpingHand, Effect::Tailwind};
 
 Result<void> measured(const Battler &self, const Battler &target, std::uint16_t id, const Move &m, std::uint32_t flags,
-                      const Data &data, bool targetGuarded) {
+                      const Data &data, const Lasting &lasting) {
+	const bool targetGuarded = lasting.targetGuarded;
 	const std::uint16_t e = m.effect;
 	// Flag 0 reads Safeguard for confusion and Will-O-Wisp; for the other status moves it is not measured (battle.md,
 	// Safeguard).
@@ -792,12 +800,12 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 		return fail("battle: the trainer AI with a confusing move under flag 2, 8 or 10, or on Own Tempo, is not "
 		            "measured");
 	}
-	return measuredStatMove(self, target, m, flags, data);
+	return measuredStatMove(self, target, m, flags, data, lasting.winds);
 }
 
 // The stat-move refusals of measured(): what the AI's scoring of a stat change does not yet cover.
 Result<void> measuredStatMove(const Battler &self, const Battler &target, const Move &m, std::uint32_t flags,
-                              const Data &data) {
+                              const Data &data, std::array<bool, 2> winds) {
 	const std::uint16_t e = m.effect;
 	const bool expert = aiFlag::has(flags, aiFlag::Bit::Expert);
 	const auto change = statChange(m);
@@ -819,7 +827,7 @@ Result<void> measuredStatMove(const Battler &self, const Battler &target, const 
 				return fail("battle: trainer AI flag 2 with a stat drop at a target with a special move is not measured");
 			}
 		}
-		if (change->stage == SpAttack || (change->stage == Speed && orderSpeed(self) == orderSpeed(target))) {
+		if (change->stage == SpAttack || (change->stage == Speed && aiSpeed(self, winds[0]) == aiSpeed(target, winds[1]))) {
 			return fail("battle: trainer AI flag 2 with a special attack drop, or a speed drop at equal speeds, is not "
 			            "measured");
 		}
@@ -854,7 +862,7 @@ struct Useless {
 	UselessTest test;
 	int change = score::kUseless;
 };
-const std::array<Useless, 44> kUselessWhen{{
+const std::array<Useless, 45> kUselessWhen{{
 	// Endeavor at a type it cannot touch (battle.md, Endeavor); Hidden Power again (battle.md, Hidden Power).
 	{Effect::Endeavor, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
 	{Effect::HiddenPower, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
@@ -943,6 +951,7 @@ const std::array<Useless, 44> kUselessWhen{{
 		        });
 	 }},
 	{Effect::Safeguard, [](const Scoring &c, const Move &) { return c.guarded; }, score::kSafeguardUp},
+	{Effect::Tailwind, [](const Scoring &c, const Move &) { return c.winds[0]; }},  // battle.md, Tailwind
 	{Effect::LeechSeed, [](const Scoring &c, const Move &) { return seedless(c.target); }},  // battle.md, Leech Seed
 	// Curse: a Ghost's at a target already cursed; another's with its Attack stage at the limit, else its Defence's
 	// (battle.md, Curse).
@@ -1003,7 +1012,8 @@ constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::LowerAttack, Effect
                                 Effect::Charge, Effect::Endeavor, Effect::Rage, Effect::HiddenPower,
                                 Effect::Encore, Effect::Selfdestruct, Effect::Rollout, Effect::Endure,
                                 Effect::Copycat, Effect::Stockpile, Effect::SpitUp, Effect::Swallow,
-                                Effect::Payback, Effect::FuryCutter, Effect::Disable, Effect::HelpingHand};
+                                Effect::Payback, Effect::FuryCutter, Effect::Disable, Effect::HelpingHand,
+                                Effect::Tailwind};
 // The abilities the AI always knows: a load reads them with no draw.
 constexpr std::array<Ability, 3> kAlwaysKnown{Ability::ShadowTag, Ability::MagnetPull, Ability::ArenaTrap};
 
@@ -1196,7 +1206,7 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 		c.score[s] += hurtTarget;
 		break;
 	case Speed:
-		if (orderSpeed(target) > orderSpeed(self)) {
+		if (aiSpeed(c.target, c.winds[1]) > aiSpeed(c.self, c.winds[0])) {
 			c.chance(s, kSpeedOdds, kFavour);
 		} else {
 			c.score[s] += kSlowerDrop;
@@ -1512,7 +1522,7 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 	Scoring c{.rng = rng, .self = self, .target = target, .partner = partner, .targetPartner = targetPartner,
 	          .fallenPartner = lasting.fallenPartner, .turn = turn,
 	          .data = data, .chanting = lasting.chanting, .targetLocked = lasting.targetLocked,
-	          .foreseeing = lasting.foreseeing, .settled = lasting.settled, .sports = lasting.sports, .screened = lasting.screened, .targetScreens = lasting.targetScreens, .gravity = lasting.gravity, .guarded = lasting.guarded, .targetGuarded = lasting.targetGuarded, .targetEncored = lasting.targetEncored, .targetDisabled = lasting.targetDisabled, .nothingUsed = lasting.nothingUsed, .stockpile = lasting.stockpile,
+	          .foreseeing = lasting.foreseeing, .settled = lasting.settled, .sports = lasting.sports, .screened = lasting.screened, .targetScreens = lasting.targetScreens, .gravity = lasting.gravity, .guarded = lasting.guarded, .targetGuarded = lasting.targetGuarded, .winds = lasting.winds, .targetEncored = lasting.targetEncored, .targetDisabled = lasting.targetDisabled, .nothingUsed = lasting.nothingUsed, .stockpile = lasting.stockpile,
 	          .selfReserves = lasting.selfReserves, .targetReserves = lasting.targetReserves, .selfSpeed = lasting.selfSpeed, .targetSpeed = lasting.targetSpeed,
 	          .partnerSpeed = lasting.partnerSpeed};
 	for (std::size_t s = 0; s < self.moves.size(); ++s) {
@@ -1532,7 +1542,7 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 			continue;
 		}
 		c.own[s] = hidden(**m, self);
-		if (auto r = measured(self, target, self.moves[s], c.own[s], flags, data, lasting.targetGuarded); !r) {
+		if (auto r = measured(self, target, self.moves[s], c.own[s], flags, data, lasting); !r) {
 			return std::unexpected(r.error());
 		}
 		c.moves[s] = &c.own[s];

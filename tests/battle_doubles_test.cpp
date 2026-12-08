@@ -419,6 +419,25 @@ void safeguard() {
 	PT_CHECK(t && s.safeguard[0] == 0);
 }
 
+// Tailwind (battle.md, Tailwind): the side's speed doubled in the turn order for three turn ends, failing while up.
+void tailwind() {
+	Data d = data();
+	constexpr std::uint16_t kWindMove = 97;  // not the ROM's number
+	d.moves[kWindMove] = mv(raw(Effect::Tailwind), raw(MoveKind::Status), 0, raw(Target::UserSide));
+	BattleState s = four(10, 40, 30, 35, 0x3171D);
+	s.battlers[0].moves = {kWindMove, 45, 0, 0};
+	s.battlers[0].pp = {5, 35, 0, 0};
+	s.battlers[2].moves = {45, 0, 0, 0};
+	auto t = step(s, {.player = {Choice{0, 0}, Choice{0, 1}}}, d);
+	PT_CHECK(t && s.tailwind[0] == kTailwindTurns - 1 && turnSpeed(s, 2) == 60 &&
+	         (sortBySpeed(s) == std::array<std::uint8_t, 4>{2, 1, 3, 0}));
+	t = step(s, {.player = {Choice{0, 0}, Choice{0, 1}}}, d);  // again while up: it fails
+	const auto again = actionBy(t, 0);
+	PT_CHECK(again && !again->hit && s.tailwind[0] == kTailwindTurns - 2);
+	t = step(s, {.player = {Choice{1, 1}, Choice{0, 1}}}, d);
+	PT_CHECK(t && s.tailwind[0] == 0 && (sortBySpeed(s) == std::array<std::uint8_t, 4>{1, 3, 2, 0}));
+}
+
 // Flail and Reversal (battle.md, Flail and Reversal): the less HP the user has left, the more power.
 void flail() {
 	Data d = data();
@@ -1365,6 +1384,7 @@ void saveAndLoad() {
 	s.trapper = {4, 0, 4, 2};
 	s.chant = {0, 5};
 	s.safeguard = {3, 0};
+	s.tailwind = {0, 2};
 	s.locked = {0, 2, 0, 0};
 	s.lockedBy = {4, 2, 4, 4};
 	auto bytes = save(s);
@@ -1531,6 +1551,7 @@ void gamesTurns() {
 			s.disabled = carried.disabled;
 			s.disableLeft = carried.disableLeft;
 			s.furyCuts = carried.furyCuts;
+			s.tailwind = carried.tailwind;
 			s.locked = carried.locked;
 			s.lockedBy = carried.lockedBy;
 			s.foreseen = carried.foreseen;
@@ -1825,6 +1846,7 @@ int main() {
 	freezeChance();
 	willOWisp();
 	safeguard();
+	tailwind();
 	protect();
 	taunt();
 	curse();

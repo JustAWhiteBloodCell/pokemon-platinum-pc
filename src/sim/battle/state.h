@@ -155,6 +155,7 @@ struct BattleState {
 	std::array<std::uint8_t, 4> disableLeft{};
 	// By battler: Fury Cutter's hits in a row, up to kFuryMost (battle.md, Fury Cutter); none as it comes in.
 	std::array<std::uint8_t, 4> furyCuts{};
+	std::array<std::uint8_t, 2> tailwind{};  // Tailwind's turn ends left by side, 0 for none (battle.md, Tailwind)
 	bool operator==(const BattleState &) const = default;
 };
 

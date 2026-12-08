@@ -98,6 +98,10 @@ void let(BattleState &state, std::uint8_t battler);
 // The Lock-On on `battler` and by it end, as it leaves (battle.md, Lock-On).
 void unlock(BattleState &state, std::uint8_t battler);
 
+// `battler`'s speed in the turn-order compare: orderSpeed, doubled while Tailwind blows on its side (battle.md,
+// Tailwind).
+[[nodiscard]] std::uint32_t turnSpeed(const BattleState &state, std::uint8_t battler);
+
 // A turn-order compare's record of each standing battler's speed, which Gyro Ball reads (battle.md, Gyro Ball).
 void noteSpeeds(BattleState &state);
 

@@ -45,6 +45,8 @@ struct Lasting {
 	bool gravity = false;     // Gravity's turns run (battle.md, Gravity)
 	// Safeguard is on self's side, and on the target's (battle.md, Safeguard).
 	bool guarded = false, targetGuarded = false;
+	// Tailwind blows on self's side, and on the target's (battle.md, Tailwind).
+	std::array<bool, 2> winds{};
 	bool taunted = false;  // self is taunted: its moves of power 0 are barred (battle.md, Taunt)
 	std::uint16_t disabled = 0;  // the move Disable bars for self, 0 for none (battle.md, Disable)
 	bool targetEncored = false;  // Encore's count on the target is not 0 (battle.md, Encore)

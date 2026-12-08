@@ -359,10 +359,15 @@ bool standing(const BattleState &state, std::uint8_t battler) {
 	return battler < state.count && state.battlers[battler].hp > 0;
 }
 
+std::uint32_t turnSpeed(const BattleState &state, std::uint8_t battler) {
+	const std::uint32_t speed = orderSpeed(state.battlers[battler]);
+	return state.tailwind[battler % kSides] != 0 ? speed * kTailwindFactor : speed;
+}
+
 void noteSpeeds(BattleState &state) {
 	for (std::uint8_t b = 0; b < state.count; ++b) {
 		if (standing(state, b)) {
-			state.compared[b] = orderSpeed(state.battlers[b]);
+			state.compared[b] = turnSpeed(state, b);
 		}
 	}
 }
@@ -836,7 +841,7 @@ Result<std::uint16_t> gyroBallPower(const Context &c, const Move &, std::uint8_t
 	const BattleState &s = c.state;
 	const std::uint8_t who = c.who;
 	for (std::uint8_t b : {who, target}) {
-		if (s.compared[b] != orderSpeed(s.battlers[b])) {
+		if (s.compared[b] != turnSpeed(s, b)) {
 			return fail(std::format("battle: Gyro Ball with battler {}'s speed changed since the last compare is not "
 			                        "measured", b));
 		}
@@ -1741,6 +1746,21 @@ Result<void> playSafeguard(Context &c) {
 	return {};
 }
 
+// Tailwind (battle.md, Tailwind): no draw; three turn ends on the user's side, a pass if it takes and one at the end,
+// as Safeguard; it fails while the side has it.
+Result<void> playTailwind(Context &c) {
+	std::uint8_t &left = c.state.tailwind[c.who % kSides];
+	Action a = actionOf(c, c.who);
+	a.hit = left == 0;
+	if (a.hit) {
+		left = kTailwindTurns;
+		pass(c.state);
+	}
+	c.turn.actions.push_back(a);
+	pass(c.state);
+	return {};
+}
+
 Result<void> playChant(Context &c) {
 	Action a = actionOf(c, c.who);
 	a.hit = c.state.chant[c.who % 2] == 0;
@@ -2245,6 +2265,7 @@ const Family kBideFamily{.handler = playBide, .user = true};
 const Family kLockFamily{.handler = playLock, .chosen = true};
 const Family kChantFamily{.handler = playChant, .userSide = true};
 const Family kSafeguardFamily{.handler = playSafeguard, .userSide = true};
+const Family kTailwindFamily{.handler = playTailwind, .userSide = true};
 const Family kScreenFamily{.handler = playScreen, .userSide = true};
 const Family kMorningSunFamily{.handler = playMorningSun, .user = true};
 const Family kRefreshFamily{.handler = playRefresh, .user = true};
@@ -2289,7 +2310,7 @@ const Family kCopycatFamily{.handler = playCopycat, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 125> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 126> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -2354,6 +2375,7 @@ const std::array<std::pair<Effect, const Family *>, 125> kFamilies{{
 	{Effect::LockOn, &kLockFamily},
 	{Effect::LuckyChant, &kChantFamily},
 	{Effect::Safeguard, &kSafeguardFamily},
+	{Effect::Tailwind, &kTailwindFamily},
 	{Effect::FocusEnergy, &kFocusFamily},
 	{Effect::Poison, &kStatusFamily},
 	{Effect::Toxic, &kStatusFamily},

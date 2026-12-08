@@ -1796,6 +1796,32 @@ the raise 1, 3 of them are the same; with the draw over all seven stages, 13; wi
 
 **Not measured:** a substitute; a Simple partner (refused); flag 2's block (refused).
 
+## Tailwind
+
+**Effect 225** (Tailwind 366, status, target 0x20: the user's side) sets the side's count to 3; it falls by 1
+at each turn's end and the wind stops at 0, so it blows on the turn of use and the next two. It fails while
+the side has it, with the count unchanged. No draw: a pass when it takes and one at the end, as Safeguard
+(`~/pt-explainer/out/effects-41-32-119-193-225.txt`, part 5).
+
+While it blows, the turn-order compare doubles the speed of each battler on that side, after paralysis's
+quarter. The compared speeds Gyro Ball reads hold it (`likely`). Where its countdown falls among the turn's
+end steps is a `guess` (the engine puts it after Safeguard's; no draw depends on it).
+
+The AI:
+- its speed compare (flag 2's speed-drop terms) doubles a battler's speed under Tailwind (`likely`, from the
+  explainer; no record reaches it);
+- flag 0: -10 when Tailwind already blows on its own side (`likely`: no record's choice turns on it). The
+  game's same -10 under Trick Room is not played: the engine has no Trick Room;
+- flag 2's block, with its draws, is refused.
+
+`confirmed`: `battle_doubles.py`'s tailwind cases, Tailwind beside Tackle and Tackle beside Tailwind for the
+player battlers against Tackle and Growl or Leer, and for the foes, eight turns at 999 HP so it ends and is
+used again: 12 cases, 96 of 96 turns the same. Without the doubling, 36 of them are the same; with a count of
+2, 63; of 4, 58; with no failure while it blows, 53; without the pass on success, 73. The count at each turn's
+end is the engine's (the record does not hold it).
+
+**Not measured:** Gyro Ball under Tailwind; flag 2's block (refused).
+
 ## Endure
 
 **Effect 116** (Endure 203, Normal, status, at the user, priority +3) has Protect's success rule, and shares its
