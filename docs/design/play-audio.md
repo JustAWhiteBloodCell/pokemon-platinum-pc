@@ -100,8 +100,17 @@ animation and no sound. Not done: a sequence's pan and its stop (44), sounds a t
 own timing against the game's. `battle_screen_test` checks the split on a synthetic script, and in play that Tackle's
 line asks for its sound with the scene on and none with it off.
 
-Rowan's talk is heard through `talkCue` ([intro.md](intro.md)), and the starter screen's cry joins the field's cue. Not done: the hit sounds (1788-1790, by effectiveness), double battles' cries and move sounds, Chatot's recorded cry and the forms' cries, the YES/NO menu's sound, bumps repeating while the player
+Rowan's talk is heard through `talkCue` ([intro.md](intro.md)), and the starter screen's cry joins the field's cue. Not done: double battles' cries and move sounds, Chatot's recorded cry and the forms' cries, the YES/NO menu's sound, bumps repeating while the player
 pushes, special battles' music (legendary Pokémon), surfing and cycling music, the scripts' own music commands.
+
+### Hits
+
+A hit plays 1790, or 1789 when not very effective, or 1788 when super effective, at the side of the battler hit
+(`confirmed` by `tools/harness/audio_battle.py`: the player's Tackle on the Starly plays 1790 at pan 117, 65 frames
+after Tackle's 1833; with the Starly made Rock, 1789; Rock Throw on it, 1788; an exec hook on 0x02005728, the
+sound with a pan). The battle screen asks for the hit's sound as the target's HP starts to drain, in single and
+double battles; the sound's pan is not played, and its frame is ours (the drain follows the move's line).
+`battle_screen_test` checks the sounds of a plain and a super-effective hit.
 
 ## Mono
 

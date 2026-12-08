@@ -175,12 +175,14 @@ void turn() {
 	after.battlers[0].pp[0] = 34;
 	apps::playTurn(s, turn, after, std::nullopt, d, text(), pacing);
 	const std::vector<Beat> beats(s.beats.begin(), s.beats.end());
-	PT_CHECK(beats.size() == 6);
-	if (beats.size() == 6) {
+	PT_CHECK(beats.size() == 7);
+	if (beats.size() == 7) {
 		PT_CHECK(beats[0].kind == Beat::Kind::Line && beats[0].bank == 0 && beats[0].entry == 99 && beats[0].frames == pacing.move);
-		PT_CHECK(beats[1].kind == Beat::Kind::Drain && beats[1].side == 1 && beats[1].hp == 9);
-		PT_CHECK(beats[2].kind == Beat::Kind::Wait && beats[3].entry == 774);
-		PT_CHECK(beats[4].entry == 3 * 45 + 1 && beats[5].entry == 13);  // the wild one's move, its miss
+		// The hit's sound by its effectiveness: Tackle on a Normal and Flying foe, 1790.
+		PT_CHECK(beats[1].kind == Beat::Kind::Sound && beats[1].number == 1790);
+		PT_CHECK(beats[2].kind == Beat::Kind::Drain && beats[2].side == 1 && beats[2].hp == 9);
+		PT_CHECK(beats[3].kind == Beat::Kind::Wait && beats[4].entry == 774);
+		PT_CHECK(beats[5].entry == 3 * 45 + 1 && beats[6].entry == 13);  // the wild one's move, its miss
 	}
 	PT_CHECK(s.shown.battlers[1].hp == 15 && s.shown.battlers[0].pp[0] == 34);  // HP waits for the drain
 	// The drain: 15 HP, fewer than 48, so one bar pixel (15 x 256 / 48 = 80) every 2 frames: 20 steps to 9 HP.
@@ -188,7 +190,7 @@ void turn() {
 		(void)apps::stepBattleScreen(s, {}, pacing);
 	}
 	std::uint32_t frames = 0;
-	while (!s.beats.empty() && s.beats.front().kind == Beat::Kind::Drain) {
+	while (!s.beats.empty() && (s.beats.front().kind == Beat::Kind::Drain || s.beats.front().kind == Beat::Kind::Sound)) {
 		(void)apps::stepBattleScreen(s, {}, pacing);
 		++frames;
 	}
@@ -206,9 +208,9 @@ void turn() {
 	apps::playTurn(w, last, std::nullopt, sim::wild::Outcome::Won, d, text(), pacing);
 	const std::vector<Beat> end(w.beats.begin(), w.beats.end());
 	// The fainting foe's cry in mode 5, before the faint's wait.
-	PT_CHECK(end.size() == 7 && end[1].hp == 0 && end[3].entry == 780 && end[4].kind == Beat::Kind::Cry &&
-			 end[4].entry == apps::kCryFaint && end[4].side == 1 && end[5].kind == Beat::Kind::Wait &&
-			 end[5].frames == pacing.faint && end[6].entry == 31 && w.ending);
+	PT_CHECK(end.size() == 8 && end[1].number == 1788 && end[2].hp == 0 && end[4].entry == 780 &&
+			 end[5].kind == Beat::Kind::Cry && end[5].entry == apps::kCryFaint && end[5].side == 1 &&
+			 end[6].kind == Beat::Kind::Wait && end[6].frames == pacing.faint && end[7].entry == 31 && w.ending);
 	(void)runBeats(w, pacing);
 	PT_CHECK(w.done);
 
@@ -367,10 +369,10 @@ void switching() {
 	after.battlers[0] = s.party[2];
 	after.battlers[0].hp = 5;
 	apps::playTurn(s, turn, after, std::nullopt, d, text(), pacing);
-	PT_CHECK(s.beats.size() >= 7 && s.beats[0].entry == 985 && s.beats[1].kind == Beat::Kind::SendIn &&
+	PT_CHECK(s.beats.size() >= 8 && s.beats[0].entry == 985 && s.beats[1].kind == Beat::Kind::SendIn &&
 			 s.beats[2].entry == 979 && s.beats[3].kind == Beat::Kind::Cry && s.beats[3].number == 396 &&
-			 s.beats[4].frames == pacing.sendOut && s.beats[6].kind == Beat::Kind::Drain && s.beats[6].side == 0 &&
-			 s.beats[6].hp == 5);
+			 s.beats[4].frames == pacing.sendOut && s.beats[6].kind == Beat::Kind::Sound &&
+			 s.beats[7].kind == Beat::Kind::Drain && s.beats[7].side == 0 && s.beats[7].hp == 5);
 	PT_CHECK(s.shown.battlers[0].species == 387 && s.coming && s.coming->hp == 9);
 	while (!s.beats.empty() && s.beats.front().kind != Beat::Kind::SendIn) {
 		(void)apps::stepBattleScreen(s, {}, pacing);
@@ -505,9 +507,9 @@ void doubles() {
 	}
 	using K = Beat::Kind;
 	PT_CHECK(kinds == (std::vector<std::pair<K, std::uint16_t>>{
-						  {K::Line, 3 * 45}, {K::Line, 3 * 33}, {K::Drain, 0}, {K::Wait, 0}, {K::Wait, 0},
+						  {K::Line, 3 * 45}, {K::Line, 3 * 33}, {K::Sound, 0}, {K::Drain, 0}, {K::Wait, 0}, {K::Wait, 0},
 						  {K::Line, 32}, {K::Line, 1}, {K::Level, 0}, {K::Line, 3}}));
-	PT_CHECK(u.beats[0].side == 2 && u.beats[5].side == 1 && u.beats[6].side == 0 && u.beats[6].number == 30 && u.beats[8].number == 7);
+	PT_CHECK(u.beats[0].side == 2 && u.beats[6].side == 1 && u.beats[7].side == 0 && u.beats[7].number == 30 && u.beats[9].number == 7);
 	PT_CHECK(u.shown.battlers[1].hp == 15 && u.shown.battlers[0].level == 6);
 	std::uint32_t frames = 0;
 	while (u.menu == apps::BattleMenu::None && !u.done && frames < 100000) {

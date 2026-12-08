@@ -5,11 +5,13 @@ From grass-jit.dst with the wild seed of battle_force.py (the player's Turtwig a
 frames of every 40 once the Starly is in the battle state, an exec hook logs:
 - every cry started (0x020059D0, the explainer's reading): its mode (r0), species (r1), pan (r2) and volume (r3);
 - every sequence started (0x02005748): its number (r0) and whether it was called from the move animations' overlay
-  (12, at 0x0221FC20 up to 0x02238800) or from elsewhere.
+  (12, at 0x0221FC20 up to 0x02238800) or from elsewhere;
+- every sequence started with a pan (0x02005728): its number (r0) and pan (r1).
 
-Four runs: `full`, the Starly at its own HP (16), the enemy made to use slot 1 (Growl) each turn, 1500 frames; `low`, the
+Six runs: `full`, the Starly at its own HP (16), the enemy made to use slot 1 (Growl) each turn, 1500 frames; `low`, the
 Starly's HP set to 1 as it appears, 1300 frames, so the player's first Tackle makes it faint; `half` and `over`, its HP
-set to half its maximum and one more, 400 frames.
+set to half its maximum and one more, 400 frames; `rock`, the Starly's types made Rock, so the player's Tackle is not
+very effective, and `rocks`, the player's first move made Rock Throw (88), super effective against Flying, 1100 frames each.
 
 Each run is a process of its own (the emulator opens once a process). Prints each log line (run, frame from the second
 step, kind, numbers) and one line a claim; exits 1 if one fails. Interpreter, about two minutes.
@@ -28,8 +30,11 @@ SEQUENCE = 0x02005748
 ANIMATIONS = range(0x0221FC20, 0x02238800)   # overlay 12 in RAM
 STARLY, TURTWIG = 396, 387
 HP = 0x4C
+PANNED = 0x02005728
+TYPES, MOVES, ROCK, ROCK_THROW = 0x24, 0x0C, 5, 88
 TACKLE_SOUND, GROWL = 1833, 1
-RUNS = {"full": 1500, "low": 1300, "half": 400, "over": 400}   # frames each
+HIT, NOT_VERY, SUPER = 1790, 1789, 1788   # the hit sounds (the explainer's reading)
+RUNS = {"full": 1500, "low": 1300, "half": 400, "over": 400, "rock": 1100, "rocks": 1100}   # frames each
 
 
 def signed(v: int) -> int:
@@ -47,6 +52,7 @@ def record(rom: str, run: str, frames: int) -> list[tuple]:
 	                                               signed(n.register("r2")), n.register("r3"))))
 	n.hook("exec", SEQUENCE, lambda a, _: log.append((n.frame - start, "sequence", n.register("r0"),
 	                                                    "animation" if n.register("r14") in ANIMATIONS else "other")))
+	n.hook("exec", PANNED, lambda a, _: log.append((n.frame - start, "panned", n.register("r0"), signed(n.register("r1")))))
 	step(n)
 	seen = False
 	for f in range(frames):
@@ -56,6 +62,10 @@ def record(rom: str, run: str, frames: int) -> list[tuple]:
 			hp = {"low": 1, "half": foe["max_hp"] // 2, "over": foe["max_hp"] // 2 + 1}.get(run)
 			if hp is not None:
 				n.w16(BATTLERS + BATTLER_SIZE * ENEMY + HP, hp)
+			if run == "rock":
+				n.write(BATTLERS + BATTLER_SIZE * ENEMY + TYPES, bytes([ROCK, ROCK]))
+			if run == "rocks":
+				n.w16(BATTLERS + MOVES, ROCK_THROW)
 		if seen and run == "full":
 			force_enemy(n, move=GROWL)
 		n.hold(*(("a",) if seen and f % 40 < 6 else ()))
@@ -83,6 +93,12 @@ def main() -> int:
 			print(name, *line)
 	cries = lambda log: [line[2:5] for line in log if line[1] == "cry"]
 	animated = [line[2] for line in full if line[1] == "sequence" and line[3] == "animation"]
+	hits = lambda log: [(line[2], line[3]) for line in log if line[1] == "panned" and line[2] in (HIT, NOT_VERY, SUPER)]
+
+	def after(log):
+		tackle = next(line[0] for line in log if line[1] == "sequence" and line[2] == TACKLE_SOUND)
+		return next(line[0] for line in log if line[1] == "panned" and line[2] in (HIT, NOT_VERY, SUPER)) - tackle
+
 	claims = {
 		"the Starly appears with mode 0 at pan 117, the Turtwig is sent out with mode 0 at pan -117":
 			cries(full)[:2] == [(0, STARLY, 117), (0, TURTWIG, -117)],
@@ -92,6 +108,10 @@ def main() -> int:
 		"the fainting Starly's cry has mode 5": (5, STARLY, 117) in cries(low),
 		"at half its HP the Starly appears with mode 11, at one more with mode 0":
 			cries(logs["half"])[:1] == [(11, STARLY, 117)] and cries(logs["over"])[:1] == [(0, STARLY, 117)],
+		"the player's hit on the Starly plays 1790 at pan 117 65 frames after Tackle's 1833, 1789 when not very "
+		"effective, 1788 when super effective":
+			hits(full)[:1] == [(HIT, 117)] and after(full) == 65 and hits(logs["rock"])[:1] == [(NOT_VERY, 117)]
+			and hits(logs["rocks"])[:1] == [(SUPER, 117)],
 	}
 	failed = False
 	for claim, ok in claims.items():

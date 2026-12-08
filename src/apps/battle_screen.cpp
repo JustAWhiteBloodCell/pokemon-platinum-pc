@@ -35,6 +35,8 @@ constexpr std::uint32_t kThrowAfterLine = 8, kOpenAt = 39, kInBallAt = 62, kFirs
 // as Tackle's and Growl's opening commands wait; and the frames a cry wait (command 66) stands for, Starly's cry in
 // mode 9.
 constexpr std::uint32_t kAnimationLead = 10, kCryWaitFrames = 28;
+// A hit's sound by its effectiveness (play-audio.md, Hits).
+constexpr std::uint16_t kHitSound = 1790, kNotVeryHitSound = 1789, kSuperHitSound = 1788;
 // When the ball breaks open after `shakes` shakes, from the throw's sound.
 constexpr std::array<std::uint32_t, 4> kBreakAt{285, 355, 425, 505};
 constexpr std::uint16_t kBattleBank = kBattleMessages;
@@ -106,6 +108,11 @@ Beat sound(std::uint16_t id) {
 // Species `species`'s cry, in `mode`, from `side`'s place.
 Beat cry(std::uint16_t species, std::uint8_t mode, std::uint8_t side) {
 	return {Beat::Kind::Cry, 0, mode, side, 0, 0, 0, species};
+}
+
+// The sound of a hit whose effectiveness is `factor` percent.
+Beat hitSound(std::uint32_t factor) {
+	return sound(factor > 100 ? kSuperHitSound : factor < 100 ? kNotVeryHitSound : kHitSound);
 }
 
 // A Pokémon appears with a weak cry at half its HP or less (play-audio.md, Cries).
@@ -597,6 +604,7 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 		const std::uint32_t factor = move != nullptr && move->power > 0 ? effectiveness(move->type, screen.shown.battlers[other], data) : 100;
 		if (action.damage > 0) {
 			hp[other] = static_cast<std::uint16_t>(hp[other] > action.damage ? hp[other] - action.damage : 0);
+			screen.beats.push_back(hitSound(factor));
 			screen.beats.push_back({Beat::Kind::Drain, 0, 0, other, hp[other], 0});
 			screen.beats.push_back({Beat::Kind::Wait, 0, 0, 0, 0, pacing.afterDrain});
 			if (action.critical) {
@@ -1127,6 +1135,7 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 			move != nullptr && move->power > 0 ? effectiveness(move->type, screen.shown.battlers[other], data) : 100;
 		if (action.damage > 0) {
 			hp[other] = static_cast<std::uint16_t>(hp[other] > action.damage ? hp[other] - action.damage : 0);
+			screen.beats.push_back(hitSound(factor));
 			screen.beats.push_back({Beat::Kind::Drain, 0, 0, other, hp[other], 0});
 			screen.beats.push_back({Beat::Kind::Wait, 0, 0, 0, 0, pacing.afterDrain});
 			if (action.critical) {
