@@ -124,6 +124,25 @@ void changes(const apps::IntroArt &art) {
 	press(t, art, {Action::Confirm});
 	PT_CHECK(t.change && !t.line && t.figure == apps::Figure::Rowan);
 	PT_CHECK(toFirstLetter(t, art) == 145 && t.line == 30u);
+	// Line 30's last press, then the closing (intro.md, The closing): it begins on B + 202 and ends the frame after
+	// the screen is black.
+	while (t.line == 30u && !t.change) {
+		settle(t, art);
+		apps::stepTalk(t, confirm, art);
+	}
+	int frames = 0;
+	while (frames < 1000 && !t.closing) {
+		apps::stepTalk(t, {}, art);
+		++frames;
+	}
+	PT_CHECK(frames == apps::kAfterLine + 202 && t.closing == 0 && apps::talkBrightness(t) == 16);
+	std::vector<std::uint8_t> levels;
+	while (!t.done && levels.size() < 200) {
+		apps::stepTalk(t, {}, art);
+		levels.push_back(t.done ? 0 : apps::talkBrightness(t));
+	}
+	PT_CHECK(t.done && levels.size() == apps::kCloseEnd && levels[apps::kCloseDark - 2] == 16 &&
+			 levels[apps::kCloseDark - 1] == 14 && levels[apps::kCloseDark + 8] == 3 && levels[apps::kCloseDark + 9] == 0);
 }
 
 void write(const char *folder, const char *name, const render::Picture &p) {
@@ -234,6 +253,19 @@ void playersRom() {
 	press(t, *art, {Action::Confirm});
 	settle(t, *art);
 	PT_CHECK(t.line == 30 && t.figure == apps::Figure::Rowan);
+	input::Actions confirm;
+	confirm.set(static_cast<std::size_t>(Action::Confirm));
+	while (!t.done && !t.closing) {
+		apps::stepTalk(t, apps::talkBusy(t, *art) ? input::Actions{} : confirm, *art);
+	}
+	for (std::uint16_t k = 0; k < apps::kShrinkSteps.size(); ++k) {
+		while (*t.closing < apps::kShrinkSteps[k]) {
+			apps::stepTalk(t, {}, *art);
+		}
+		if (folder) {
+			write(folder, ("engine_shrink_" + std::to_string(k + 1)).c_str(), apps::talkPicture(*art, t));
+		}
+	}
 	(void)until(t, *art, K::Done);
 	PT_CHECK(t.done && t.figure == apps::Figure::Boy && (t.player == std::vector<std::uint16_t>{0x12C}));
 }

@@ -19,6 +19,8 @@ constexpr std::uint16_t kBackgroundTiles = 0, kBackgroundScreen = 4, kBackground
 constexpr std::array<std::array<std::uint16_t, 2>, 4> kFigureMembers{{{19, 20}, {9, 13}, {14, 18}, {21, 22}}};
 // The palette rows the figures' colours go to: the girl's beside the boy's while both stand.
 constexpr std::array<std::uint8_t, 4> kFigureRow{7, 7, 8, 7};
+// The closing's shrink, its largest step first.
+constexpr std::uint16_t kBoyShrink = 42, kGirlShrink = 46;
 // While both stand, each is moved from the centre by this many pixels, and one figure stands this far right of the
 // centre while a list menu is open (intro.md, Pictures).
 constexpr std::int32_t kBothShift = 48, kBesideMenu = 48;
@@ -215,7 +217,7 @@ IntroTalk startTalk() {
 }
 
 bool talkBusy(const IntroTalk &t, const IntroArt &art) {
-	return !t.done && !t.naming && (t.fading || t.change || t.letters < pageLetters(t, art));
+	return !t.done && !t.naming && (t.fading || t.change || t.closing || t.letters < pageLetters(t, art));
 }
 
 std::uint8_t changeLevel(std::int32_t at, std::int32_t from) {
@@ -223,6 +225,13 @@ std::uint8_t changeLevel(std::int32_t at, std::int32_t from) {
 }
 
 std::uint8_t talkBrightness(const IntroTalk &t) {
+	if (t.closing) {
+		if (*t.closing < kCloseDark) {
+			return 16;
+		}
+		const std::size_t k = std::min<std::size_t>(static_cast<std::size_t>(*t.closing - kCloseDark) / 2, kCloseLevels.size() - 1);
+		return static_cast<std::uint8_t>(16 - kCloseLevels[k]);
+	}
 	if (!t.fading) {
 		return 16;
 	}
@@ -249,6 +258,17 @@ void stepTalk(IntroTalk &t, input::Actions pressed, const IntroArt &art, input::
 		// A line's first letter shows 3 frames after its page begins (beginPage).
 		if (at >= (line ? end - 3 : end)) {
 			t.change.reset();
+			if (t.at + 1u < kOps.size() && kOps[t.at + 1u].kind == K::Done) {
+				t.closing = 0;
+			} else {
+				enter(t, static_cast<std::uint8_t>(t.at + 1));
+			}
+		}
+		return;
+	}
+	if (t.closing) {
+		if (++*t.closing >= kCloseEnd) {
+			t.closing.reset();
 			enter(t, static_cast<std::uint8_t>(t.at + 1));
 		}
 		return;
@@ -401,6 +421,16 @@ rom::Result<IntroArt> readIntroArt(const fs::Tree &tree) {
 		art.figures[f] = std::move(*ft);
 		std::copy_n(fp->colors.begin(), 16, art.figureColors[f].begin());
 	}
+	for (std::uint16_t k = 0; k < 4; ++k) {
+		for (auto [first, steps] : {std::pair{kBoyShrink, &art.boyShrink}, std::pair{kGirlShrink, &art.girlShrink}}) {
+			auto t = member(static_cast<std::uint16_t>(first + k));
+			auto st = t ? formats::g2d::readTiles(*t) : std::unexpected(formats::g2d::Error{t.error().message});
+			if (!st) {
+				return std::unexpected(Error{std::string(kIntroArchive) + ": the shrink: " + st.error().message});
+			}
+			(*steps)[k] = std::move(*st);
+		}
+	}
 	auto fontFile = tree.member("graphic/pl_font.narc", 0);
 	auto font = fontFile ? formats::readFont(*fontFile) : std::unexpected(Error{fontFile.error().message});
 	auto bankFile = tree.member("msgdata/pl_msg.narc", kTalkBank);
@@ -437,13 +467,13 @@ render::Picture talkPicture(const IntroArt &art, const IntroTalk &t) {
 		putLayer(out, art.background, art.backgroundTiles, colors, 0, 0);
 	}
 	// A figure at `shown` sixteenths over what is under it (intro.md, Figure changes).
-	const auto stand = [&](std::size_t f, std::int32_t dx, std::uint8_t shown) {
+	const auto stand = [&](std::size_t f, std::int32_t dx, std::uint8_t shown, const formats::g2d::Tiles *tiles = nullptr) {
 		if (shown == 0) {
 			return;
 		}
 		std::copy(art.figureColors[f].begin(), art.figureColors[f].end(), colors.begin() + 16 * kFigureRow[f]);
 		render::Picture layer{{256, 192}, std::vector<std::uint8_t>(std::size_t{256} * 192 * 4, 0)};
-		putLayer(layer, art.figureScreen, art.figures[f], colors, dx, kFigureRow[f]);
+		putLayer(layer, art.figureScreen, tiles ? *tiles : art.figures[f], colors, dx, kFigureRow[f]);
 		for (std::size_t i = 0; i < out.rgba.size(); i += 4) {
 			if (layer.rgba[i + 3] == 0) {
 				continue;
@@ -477,17 +507,24 @@ render::Picture talkPicture(const IntroArt &art, const IntroTalk &t) {
 		draw(t.figure, changeLevel(at, kChangeIn + op.before), changeLevel(at, kChangeSecond + op.before));
 		// Before the end, the box goes as the old figure has faded (intro.md, Figure changes).
 		boxGone = t.at + 1u < kOps.size() && kOps[t.at + 1u].kind == K::Done && at >= kChangeOut + 34;
+	} else if (t.closing && *t.closing >= kShrinkSteps[0]) {
+		const auto step = static_cast<std::size_t>(std::ranges::count_if(kShrinkSteps, [&](std::uint16_t s) { return *t.closing >= s; }) - 1);
+		const bool girl = t.figure == Figure::Girl;
+		stand(girl ? 2 : 1, 0, 16, girl ? &art.girlShrink[step] : &art.boyShrink[step]);
+		boxGone = true;
 	} else {
 		draw(t.figure, 16, 16);
+		boxGone = t.closing.has_value();
 	}
 	if (t.line && *t.line < art.talk.size() && !t.fading && !boxGone) {
 		paste(out, messagePicture(art.talk[*t.line], t.page, art.font, art.box, buffersOf(t), {}, t.letters), 0, 144);
 	}
 	if (const std::uint8_t level = talkBrightness(t); level < 16) {
-		// The DS's master brightness toward black.
+		// The DS's master brightness toward black, on 5-bit colours.
 		for (std::size_t i = 0; i < out.rgba.size(); i += 4) {
 			for (std::size_t c = 0; c < 3; ++c) {
-				out.rgba[i + c] = static_cast<std::uint8_t>(out.rgba[i + c] * level / 16);
+				const unsigned five = out.rgba[i + c] >> 3u, dark = five - (five * (16u - level) >> 4u);
+				out.rgba[i + c] = static_cast<std::uint8_t>(dark << 3 | dark >> 2);
 			}
 		}
 	}

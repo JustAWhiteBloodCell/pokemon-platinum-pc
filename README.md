@@ -26,7 +26,7 @@ Climb, Waterfall and Strength, and the party screen uses Fly (by the town map), 
 | 🟡 | People and scripts | 3,159 of 4,079 scripts run to their end ([game-scripts](docs/re/game-scripts.md)) |
 | 🟡 | Battles | Singles, catching, items and 193 of 470 moves match the game turn by turn; doubles play for 14 of 28 double trainers ([battle](docs/re/battle.md)) |
 | 🟡 | Menus | Field menu, party, bag, mart, save and starter screens ([field menus](docs/design/field-menus.md)) |
-| 🟡 | Title and new game | Title, main menu, Rowan's talk, naming screens and a new game's save; talk text timed, figures unanimated ([intro](docs/design/intro.md)) |
+| 🟡 | Title and new game | Title, main menu, Rowan's talk, naming screens and a new game's save; talk text, figure fades and closing shrink timed; Buneary not drawn ([intro](docs/design/intro.md)) |
 | 🟡 | Saves | Read and written as the game does ([saves](docs/re/saves.md)) |
 | 🟡 | Sound | Music and sound effects; no cries yet ([play audio](docs/design/play-audio.md)) |
 | 🟡 | Field moves | Surf, Rock Climb, Waterfall, Strength, and every party screen move, Fly by the town map ([field moves](docs/design/field-moves.md), [town map](docs/design/town-map.md)) |

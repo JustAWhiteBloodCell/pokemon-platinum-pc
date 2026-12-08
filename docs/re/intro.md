@@ -53,7 +53,8 @@ from them match the game's, Checked in [design/intro.md](../design/intro.md)):
 |---|---|
 | Background | tiles 0, screen 4, palette 3 |
 | Figures | screen 23; Rowan tiles 19 palette 20, screen row 7; the boy 9 / 13, row 7; the girl 14 / 18, row 8; the rival 21 / 22, row 7 |
-| Not drawn by the engine | the boy's animation (tiles 10-12), the closing shrink (42-45), the bottom screen's ball (0x1C, 0x1F-0x22, 0x28) |
+| The closing's shrink | the boy's four steps, tiles 42-45, on screen 23 with his colours (row 7) |
+| Not drawn by the engine | the boy's animation (tiles 10-12), the bottom screen's ball (0x1C, 0x1F-0x22, 0x28) |
 
 - Both figures stand 48 pixels either side of the centre (`confirmed` for the girl's box; the boy's is 5 pixels off
   while he animates).
@@ -90,13 +91,27 @@ line's last press (the game reads keys every other frame, so the press's frame p
 - After the rival's YES, Rowan comes back and line 30's first letter waits 63 frames more (P + 145), in a state that
   ends by itself.
 - The closing, after line 30: the box empties on B + 39, the player fades in from B + 107 (62 frames later than the
-  others), and the state reaches 107 (the shrink, not drawn) on B + 202.
+  others), and the state reaches 107 on B + 202 (The closing).
 - `likely`, from one survey run from a boot (frames from P, B = P + 5): the rival after line 27 fades in the same way,
   with line 28's first letter on P + 86. Both figures after line 20: Rowan fades out, the boy fades in from B + 45 and
   the girl from B + 83, and line 21's first letter shows on B + 119. The mix of a fading figure with the background
   is not measured. The engine takes each colour channel as k/16 of the figure plus the rest of the background, in
   5 bits (`guess`).
 - Not run: the ball's figure (Buneary, states 48-57) and the info menu's light dip (states 41-42).
+
+### The closing
+
+`confirmed` by `tools/harness/intro_changes.py` (the boy, from line 30), frames from S, the frame the talk's state
+reaches 107:
+
+- The player's figure gives way to the shrink's four steps (members 42-45, largest first) on S + 3, 21, 39 and 57.
+  Each step uses only colours 14 and 15 of the player's row; the engine's pictures of the four steps match the game's
+  top screen with 0 pixels that differ at 5 bits a colour. `likely`, from one probe run: the state moves to 108 on S + 74 and 109 on S + 76.
+- Both screens then darken by the DS's master brightness, each 5-bit channel c becoming c - (c * level >> 4), at
+  levels 2, 5, 7, 10, 13 and 16 on S + 79, 81, ..., 89: black from S + 89.
+- `guess`: the girl's steps are members 46-49. They are made like 42-45 (16 by 8 tiles, colours 14 and 15 with
+  counts close to the boy's), but the girl's closing is not run.
+- Not run: what the game shows after the black (the bedroom's fade in).
 
 ## Naming screen
 

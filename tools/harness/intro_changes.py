@@ -8,17 +8,25 @@ the top screen's light above the box (intro_timing.light), the box's ink and the
 - line 30's last press Q (a line's press): the state moves on B, Q + 4 or Q + 5 by the press's frame parity (the
   game reads keys every other frame; the survey in intro.md saw 5); the light changes on B + 5, ..., 35 only; the
   box keeps the page to B + 38 and is empty from B + 39; the light changes again on B + 107, ..., 137 only (the
-  player fades in); the state reaches 107 on B + 202.
-About 5 min. usage: run.sh intro_changes.py ROM
+  player fades in); the state reaches 107 on B + 202 (S);
+- the closing, from S: the light above the box changes on S + 3, 21, 39 and 57 only (the shrink's steps, colours 14
+  and 15 of the player's row), then the screen's top-left pixel is the background's darkened by the DS's master
+  brightness at levels 2, 5, 7, 10, 13 and 16 on S + 79, 81, ..., 89.
+With ENGINE_DIR, the shrink's pictures tests/intro_test.cpp writes with PT_INTRO_PICTURES are compared with the
+game's top screen on S + 3, 21, 39 and 57, at 5 bits a colour.
+About 5 min. usage: run.sh intro_changes.py ROM [ENGINE_DIR]
 """
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from intro_timing import ink, light  # noqa: E402
+from message_frame import read_ppm  # noqa: E402
 from nds import ROOT, Nds  # noqa: E402
 
 TALK_STEP = 0x021D2318
+SHRINK = (3, 21, 39, 57)
+DARK = (2, 5, 7, 10, 13, 16)
 STATE = ROOT / ".harness/states/talk-s096-interp.dst"
 
 
@@ -31,7 +39,7 @@ def main() -> int:
 	n.hook("exec", TALK_STEP, lambda a, s: work.__setitem__(0, work[0] or n.register("r0")))
 	n.load(str(STATE))
 	n.run(60)
-	log, press, still, prev = [None], [], 0, None
+	log, press, still, prev, tops, closing = [None], [], 0, None, {}, None
 	for f in range(1, 3000):
 		if f <= 2 or (press and press[-1] <= f < press[-1] + 2):
 			n.hold("a")
@@ -46,8 +54,12 @@ def main() -> int:
 		if state == 101 and still == 40:  # line 30's page printed: the next page
 			press.append(f + 1)
 			still = 0
-		if state == 107:
-			break
+		if state == 107 and closing is None:
+			closing = f
+		if closing is not None:
+			tops[f - closing] = bytes(top)
+			if f - closing >= 100:
+				break
 	ok = True
 
 	def claim(good, text):
@@ -74,6 +86,23 @@ def main() -> int:
 	      f"the light changes on B + 107 to 137: {[f - b for f in changes(b + 60, b + 200)]}")
 	end = next((f for f in range(b, len(log)) if log[f][0] == 107), None)
 	claim(end == b + 202, f"state 107 on B + {end - b if end else None}")
+	s = closing
+	claim(changes(s + 1, s + 78) == [s + k for k in SHRINK],
+	      f"the shrink's steps on S + {[f - s for f in changes(s + 1, s + 78)]}")
+	back = [v >> 3 for v in tops[0][0:3]]
+	dark = [[v - (v * level >> 4) for v in back] for level in DARK]
+	seen = [[v >> 3 for v in tops[79 + 2 * k][0:3]] for k in range(len(DARK))]
+	steady = all(tops[80 + 2 * k][0:3] == tops[79 + 2 * k][0:3] for k in range(len(DARK) - 1))
+	claim(seen == dark and steady and tops[78][0:3] == tops[0][0:3],
+	      f"the fade to black on S + 79, ..., 89: {seen}, levels {DARK} give {dark}")
+	if len(sys.argv) == 3:
+		for k, at in enumerate(SHRINK):
+			engine = read_ppm(Path(sys.argv[2]) / f"engine_shrink_{k + 1}.ppm")
+			top = tops[at]
+			differ = [(x, y) for (x, y), c in engine.items()
+			          if tuple(v >> 3 for v in c) != tuple(v >> 3 for v in top[3 * (y * 256 + x):3 * (y * 256 + x) + 3])]
+			claim(not differ, f"shrink step {k + 1} matches S + {at}'s top screen: {len(differ)} pixels differ" +
+			      (f", from {min(differ)} to {max(differ)}" if differ else ""))
 	return 0 if ok else 1
 
 

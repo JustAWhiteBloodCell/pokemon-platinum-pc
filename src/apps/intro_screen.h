@@ -67,6 +67,8 @@ struct IntroTalk {
 		std::uint8_t start = 0;
 	};
 	std::optional<Change> change;
+	// Frames since the closing began, after the player's fade in (intro.md, The closing).
+	std::optional<std::uint16_t> closing;
 	std::optional<std::uint16_t> line;  // the line the box shows
 	Figure figure = Figure::None;
 	bool lit = false;                 // the background shows: black until Rowan first stands
@@ -87,6 +89,7 @@ struct IntroArt {
 	std::vector<std::uint16_t> colors;  // 16 rows: the background's, then the figures' rows set as they stand
 	std::array<formats::g2d::Tiles, 4> figures;  // Rowan, the boy, the girl, the rival
 	std::array<std::array<std::uint16_t, 16>, 4> figureColors{};
+	std::array<formats::g2d::Tiles, 4> boyShrink, girlShrink;  // the closing's four steps
 	formats::Font font;
 	MessageArt box;
 	MenuArt menu;
@@ -109,6 +112,12 @@ inline constexpr std::uint16_t kFadeDelay = 9, kFadeStep = 8, kFadeFrames = 138;
 // a menu's. With two figures the second fades in from kChangeSecond, and the line comes kBothLater frames later.
 inline constexpr std::uint16_t kChangeOut = 5, kChangeIn = 45, kChangeLine = 81, kChangeSecond = 83, kBothLater = 38;
 inline constexpr std::uint8_t kAfterLine = 5, kAfterMenu = 1;
+// The closing (intro.md, The closing): the player's figure gives way to the shrink's steps on these frames, the screen
+// darkens to these levels of 16 on kCloseDark + 2k, and the talk ends the frame after it is black.
+inline constexpr std::array<std::uint16_t, 4> kShrinkSteps{3, 21, 39, 57};
+inline constexpr std::uint16_t kCloseDark = 79;
+inline constexpr std::array<std::uint8_t, 6> kCloseLevels{2, 5, 7, 10, 13, 16};
+inline constexpr std::uint16_t kCloseEnd = kCloseDark + 2 * (kCloseLevels.size() - 1) + 1;
 // The sixteenths of the way a fade of 16 steps of 2 frames from `from` has gone on frame `at`.
 [[nodiscard]] std::uint8_t changeLevel(std::int32_t at, std::int32_t from);
 // One frame, with the actions pressed this frame and those held. Typed letters go to the naming screen while it is
@@ -116,7 +125,7 @@ inline constexpr std::uint8_t kAfterLine = 5, kAfterMenu = 1;
 void stepTalk(IntroTalk &talk, input::Actions pressed, const IntroArt &art, input::Actions held = {});
 // Whether the talk is fading in, changing figures or printing a page, when presses wait.
 [[nodiscard]] bool talkBusy(const IntroTalk &talk, const IntroArt &art);
-// The screen's brightness, 0 (black) to 16, while the talk fades in.
+// The screen's brightness, 0 (black) to 16, while the talk fades in and as it closes.
 [[nodiscard]] std::uint8_t talkBrightness(const IntroTalk &talk);
 
 // The top screen as the talk shows it: the background, who stands there, the line's page in the field's message box
