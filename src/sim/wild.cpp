@@ -922,7 +922,7 @@ Result<battle::Turn> chooseDouble(State &state, const World &world,
 	for (std::size_t k = 0; k < players; ++k) {
 		giveBack(next.party[next.doublesMembers[k]], d.battlers[2 * k]);
 	}
-	if (d.battlers[0].hp == 0 && d.battlers[2].hp == 0) {
+	if (d.battlers[0].hp == 0 && (d.multi || d.battlers[2].hp == 0)) {
 		next.last = Outcome::Lost;
 		const std::uint32_t lost = battle::moneyLost(next.party, next.badges, next.money, world.battle);
 		next.money -= lost;

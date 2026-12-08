@@ -33,6 +33,9 @@ struct Lasting {
 	// The speeds the last turn-order compare stored for self, the target and self's partner: Gyro Ball's power reads
 	// them (battle.md, Gyro Ball).
 	std::uint32_t selfSpeed = 0, targetSpeed = 0, partnerSpeed = 0;
+	// Self's partner after it fainted: flag 7's strongest move still counts its moves (battle.md, Double battles: the
+	// AI).
+	const Battler *fallenPartner = nullptr;
 };
 [[nodiscard]] Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battler &target,
                                                     std::uint32_t flags, std::uint32_t turn, const Data &data,

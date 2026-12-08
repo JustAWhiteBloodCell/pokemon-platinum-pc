@@ -44,6 +44,7 @@ AI_DRAWS = {FIRST_CHOICE, SETUP, 0x022201A9, 0x0221FF5D, 0x0221FFE9, 0x02220F49}
 PASS_CALLS = (0x0224FFA2, 0x02250618, 0x0224BAAE)   # where the 0x0225B88F passes are called (battle.md, A whole turn)
 MAGNEMITE_BOX = (190, 45)         # the top-right box of the target menu, battler 1
 THIRD_PANEL, SHIFT = (60, 75), (128, 100)   # the party screen's third member, then its Shift button
+MULTI_PANEL = (190, 28)   # the party screen's second member, top right: a multi battle's reserve
 WAIT = 600    # frames with no draw while a player battler is down: the game waits for the replacement
 LEAD = 5
 TYPES, ABILITY, LEVEL, HP, MAX_HP, STATUS, CONDITION = 0x24, 0x27, 0x34, 0x4C, 0x50, 0x6C, 0x70
@@ -62,6 +63,7 @@ class Case(NamedTuple):
 	edits: dict   # (battler, offset) -> bytes
 	three: bool = False   # from STATE3: a fainted player battler is replaced by the third member
 	multi: bool = False   # from STATEM: battler 2 is the partner's, chosen by its AI
+	reserve_down: bool = False   # the player's second member at 0 HP, so battler 0's faint has no replacement
 
 
 def u16(v: int) -> bytes:
@@ -371,6 +373,26 @@ CASES.update({
 	   for k in range(6)},
 })
 
+# Multi battles' ends: the foes fall (a win), the partner falls, battler 0 falls and the second member comes in, and
+# both player-side battlers fall with no member left (a loss).
+MULTI_BASE = {**moves(0, 33, 33), **moves(2, 33, 45), **PLAIN_FOES, **SOLID}
+FRAIL_FOES = {(1, HP): u16(14), (3, HP): u16(14), (1, DEFENCE): u16(5), (3, DEFENCE): u16(5)}
+HARD_FOES = {(1, ATTACK): u16(60), (3, ATTACK): u16(60), **moves(1, 33, 33), **moves(3, 33, 33)}
+CASES.update({
+	# Battler 0 keeps its own HP: a level-up rebuilds it from the party entry.
+	**{f"multi-win{k}": Case((0x6E000000 + 0x2F4051F * k) & 0xFFFFFFFF, 8,
+	                         {k: v for k, v in {**MULTI_BASE, **FRAIL_FOES}.items() if k[0] != 0 or k[1] not in (HP, MAX_HP)},
+	                         multi=True) for k in range(3)},
+	**{f"multi-partner{k}": Case((0x6F000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+	                             {**MULTI_BASE, **HARD_FOES, (2, HP): u16(9)}, multi=True) for k in range(3)},
+	**{f"multi-replace{k}": Case((0x70000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+	                             {**MULTI_BASE, **HARD_FOES, (0, HP): u16(9)}, multi=True) for k in range(3)},
+	**{f"multi-lose{k}": Case((0x71000000 + 0x2F4051F * k) & 0xFFFFFFFF, 8,
+	                          {**MULTI_BASE, **HARD_FOES, (0, HP): u16(9), (2, HP): u16(9)}, multi=True,
+	                          reserve_down=True) for k in range(3)},
+})
+MONEY = BLOCK0 + 0x7C   # the player's money (saves.md): read at the case's start and end, for the prize
+
 MULTI = False   # the case being run is a multi battle's
 SLOTS: dict[int, int] = {}   # each player battler's party slot, read while it stands: a fainted battler's byte changes
 
@@ -405,6 +427,15 @@ def party_match(n: Nds, i: int, slot: int | None = None) -> None:
 	n.write(e, struct.pack("<IHH", pid, flags, check) + struct.pack("<64H", *crypt(halves, check)))
 	stats = crypt(list(struct.unpack("<50H", n.read(e + 0x88, 100))), pid)
 	stats[3] = min(b[HP] | b[HP + 1] << 8, stats[4])  # within the entry's max HP, which a level-up starts from
+	n.write(e + 0x88, struct.pack("<50H", *crypt(stats, pid)))
+
+
+def party_hp(n: Nds, slot: int, hp: int) -> None:
+	"""Set the HP of the battle's copy of party entry `slot` (saves.md, Party entry)."""
+	e = PLAYER_PARTY + 0xEC * slot
+	pid = n.u32(e)
+	stats = crypt(list(struct.unpack("<50H", n.read(e + 0x88, 100))), pid)
+	stats[3] = hp
 	n.write(e + 0x88, struct.pack("<50H", *crypt(stats, pid)))
 
 
@@ -476,8 +507,10 @@ def run_case(rom: str, name: str, out: Path) -> None:
 		n.write(at, data)
 	for i in (0,) if case.multi else (0, 2):
 		party_match(n, i)
+	if case.reserve_down:
+		party_hp(n, 1, 0)
 	n.w32(BATTLE_RNG, case.seed)
-	lines = [f"case {name}"] + [f"battler {i} {battler_line(n, i)}" for i in range(4)]
+	lines = [f"case {name}", f"money {n.u32(MONEY)}"] + [f"battler {i} {battler_line(n, i)}" for i in range(4)]
 	turns: list[str] = []
 	st = {"rng": case.seed, "draws": [], "drawn": n.frame, "acted": False}
 
@@ -512,12 +545,14 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	replaced = False
 	while len(turns) < case.turns and n.frame < give_up:
 		down = any(n.u16(BATTLERS + BATTLER_SIZE * b + HP) == 0 for b in (0, 2))
-		if case.three and down and not replaced:
+		if case.multi:
+			down = n.u16(BATTLERS + HP) == 0 and not case.reserve_down   # only battler 0 is the player's to replace
+		if (case.three or case.multi) and down and not replaced:
 			# No A while the turn plays out: on the party screen it picks the fainted member.
 			if n.frame - st["drawn"] < WAIT:
 				n.run(30)
 				continue
-			for spot in (THIRD_PANEL, SHIFT):
+			for spot in ((MULTI_PANEL, SHIFT) if case.multi else (THIRD_PANEL, SHIFT)):
 				n.touch(*spot)
 				n.run(4)
 				n.touch(None)
@@ -538,7 +573,8 @@ def run_case(rom: str, name: str, out: Path) -> None:
 			if st["draws"]:
 				close()
 			break
-	out.write_text("\n".join(lines + turns) + "\n")
+	n.run(600)   # back to the field: the prize is paid as the battle closes
+	out.write_text("\n".join(lines + turns + [f"money {n.u32(MONEY)}"]) + "\n")
 	n.close()
 
 

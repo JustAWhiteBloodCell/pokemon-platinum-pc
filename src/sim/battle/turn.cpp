@@ -188,10 +188,13 @@ Result<void> closeTurn(BattleState &state, const Data &data, Turn &turn) {
 		// A multi battle's partner has no member to send (battle.md, Multi battles).
 		const bool replaceable = b == 0 || !state.multi;
 		if (b < state.count && replaceable && !standing(state, b) && state.playerReserves > 0) {
-			// The game sorts twice more and waits for the member (battle.md, Double battles: a replacement).
-			(void)sortBySpeed(state);
-			(void)sortBySpeed(state);
 			state.replacing = b;
+			// The game sorts twice more and waits for the member (battle.md, Double battles: a replacement); in a
+			// multi battle it waits at once (Multi battles).
+			if (!state.multi) {
+				(void)sortBySpeed(state);
+				(void)sortBySpeed(state);
+			}
 			state.turns += 1;
 			return {};
 		}
@@ -237,9 +240,12 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 			state.turns += 1;
 			return {};
 		}
-		const bool playerDown = !standing(state, 0) && !standing(state, 2);
+		// A multi battle is lost when the player's own battler is down with no member left, the partner's standing or
+		// not (battle.md, Multi battles).
+		const bool playerDown = state.multi ? !standing(state, 0) && state.playerReserves == 0
+		                                    : !standing(state, 0) && !standing(state, 2);
 		const bool enemyDown = !standing(state, 1) && !standing(state, 3);
-		if (playerDown && state.playerReserves > 0 && !enemyDown) {
+		if (!state.multi && playerDown && state.playerReserves > 0 && !enemyDown) {
 			return fail("battle: both player battlers down with a member left is not measured");
 		}
 		if (playerDown || enemyDown) {

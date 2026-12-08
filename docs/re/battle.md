@@ -1673,27 +1673,38 @@ trainer's replacements in (h) (trainer 368 has none) are not run; the player's a
 
 Command 672 (Jubilife's script 4) starts a battle of type 0x4B: the player and a partner trainer against two
 trainers. The explainer read it (`~/pt-explainer/out/multi-battle.txt`, `likely`); `battle_doubles.py --multi` saves
-`multi-trainer-interp.dst` from command 672 with partner 613 against trainers 414 and 415, and its `multi-plain` cases
-(Tackle and Growl or Leer each side, 300 HP) record 6 battles of 5 turns.
+`multi-trainer-interp.dst` from command 672 with partner 613 against trainers 414 and 415 (one Pokémon each), the
+player's party of two. Its `multi-` cases record 18 battles: `plain` (Tackle and Growl or Leer each side, 300 HP, 5
+turns), `win` (both foes at 14 HP), `partner` (the partner at 9 HP against foes of Attack 60), `replace` (battler 0
+at 9 HP: the second member comes in, by touch on the party screen) and `lose` (the second member at 0 HP). Each
+record holds the player's money at the start and after the battle.
 
 - **The battlers.** Battler 0 is the player's, 1 foe 1's, 2 the partner's and 3 foe 2's. Each has its own party and
-  trainer record; in the saved battle each trainer has one Pokémon. `confirmed`: the recorded battlers.
+  trainer record. `confirmed`: the recorded battlers.
 - **The AI.** Battlers 1, 2 and 3 each choose with the double battle's AI (Double battles: the AI), each with its
   own trainer's flags (trainer record +0xC: 0x1 for 414 and 415, 0x7 for 613) with 0x80 ORed in. The partner aims at
-  the foes like an enemy battler at the player's side. The choices come in the order 1, 2, 3, after the player's for
-  battler 0. `confirmed`: all 30 recorded turns replay with these flags and this order, choices and generator the same.
-- **Experience.** Only battler 0's party gains: battler 2's recorded experience stays 0. The share when both the
-  player's and the partner's battlers stand is the player's alone (`guess`: no recorded faint).
-- **Replacements.** Each battler's come from its own party; the player chooses only for battler 0 (`likely`). No
-  case has a faint; the engine waits for a member only for battler 0 and refuses trainers with more than one Pokémon.
-- **The end and the prize.** The player's side loses when battlers 0 and 2 are both down, and a win pays foe 1's prize
-  and foe 2's (`likely`, not run).
+  the foes as an enemy battler aims at the player's side. The choices come in the order 1, 2, 3, after the player's
+  for battler 0. `confirmed`: 63 recorded turns replay with choices and generator the same.
+- **Experience.** Only battler 0 gains, and it does not share with the standing partner: a foe's experience goes to
+  battler 0 whole. `confirmed`: the `win` cases' level-ups replay. The partner's own experience is not read.
+- **A faint.** A fallen partner or foe is not replaced (each has one Pokémon); the battle goes on. When battler 0
+  falls with a member left, the turn ends as usual and the game waits for the player's pick, without the double
+  battle's two extra sorts; the member comes in as battler 0. `confirmed`: the `partner` and `replace` cases.
+- **The end.** The battle is lost as soon as battler 0 is down with no member left, the partner standing or not:
+  the game draws nothing more that turn, and the loss costs money as any loss (48 here). It is won when both foes are
+  down, and a win pays foe 1's prize and foe 2's (880 here). `confirmed`: the `lose`, `replace` and `win` cases'
+  money and draws.
+
+**A fallen ally.** Flag 7's strongest-move step still counts the moves of the AI battler's fallen ally: with the
+ally down and its Tackle stronger, foe 1's Tackle gets no bonus draw (`multi-win1`, turn 2). `confirmed` by that
+turn; the engine keeps the fallen ally's battler for the estimate.
 
 **The engine.** `BattleState::multi` with `partnerFlags` and `secondFlags`; `battle::step` asks the AI for battler
 2 and leaves the input's second choice unread, and `Turn::partner` holds the partner's choice.
-`sim::wild::beginTrainer` with a partner and a second enemy begins one: the party's first member able to fight as
-battler 0, the rest its reserves; `chooseDouble` plays it and a win pays both prizes. `battle_doubles_test` replays
-the `multi-plain` records with trainers 613, 414 and 415's flags: **30 of 30 turns the same**.
+`sim::wild::beginTrainer` with a partner and a second enemy begins one (`State::partner` and `secondTrainer` keep the
+trainers): the party's first member able to fight as battler 0, the rest its reserves; `chooseDouble` plays it, a
+win pays both prizes and a loss comes with battler 0's side out. `battle_doubles_test` replays the 18 records:
+**63 of 63 turns the same**, prizes included.
 
 ## A scripted wild battle
 

@@ -291,7 +291,8 @@ Result<void> unblocked(const BattleState &state, std::uint8_t battler) {
 Lasting lastingFor(const BattleState &state, std::uint8_t self, std::uint8_t target) {
 	return {.chanting = state.chant[self % 2] != 0, .targetLocked = state.locked[target] != 0,
 	        .foreseeing = state.foreseeing[0] || state.foreseeing[1], .selfSpeed = state.compared[self],
-	        .targetSpeed = state.compared[target], .partnerSpeed = state.compared[self ^ 2u]};
+	        .targetSpeed = state.compared[target], .partnerSpeed = state.compared[self ^ 2u],
+	        .fallenPartner = state.count == 4 && !standing(state, self ^ 2u) ? &state.battlers[self ^ 2u] : nullptr};
 }
 
 }  // namespace
@@ -1048,7 +1049,7 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 		c.moves[s] = *m;
 		c.score[s] = score::kUsable;
 	}
-	if (auto r = estimateAll(c, partner, flags); !r) {
+	if (auto r = estimateAll(c, partner != nullptr ? partner : lasting.fallenPartner, flags); !r) {
 		return std::unexpected(r.error());
 	}
 	for (unsigned flag = 0; flag < aiFlag::kCount; ++flag) {

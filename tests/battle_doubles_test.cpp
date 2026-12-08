@@ -388,6 +388,7 @@ struct Recorded {
 		std::array<Battler, 4> battlers{};
 	};
 	std::string name;
+	std::vector<std::uint32_t> money;  // the player's at the case's start and end, in records made since multi battles
 	std::array<Battler, 4> start{};
 	std::vector<After> turns;
 };
@@ -441,6 +442,10 @@ std::vector<Recorded> readRecord(const char *path) {
 		if (word == "case") {
 			out.emplace_back();
 			in >> out.back().name;
+		} else if (word == "money" && !out.empty()) {
+			std::uint32_t m = 0;
+			in >> m;
+			out.back().money.push_back(m);
 		} else if (word == "battler" && !out.empty()) {
 			unsigned i = 0;
 			in >> i;
@@ -491,9 +496,10 @@ void gamesTurns() {
 	for (const Recorded &r : readRecord(path)) {
 		if (r.name.starts_with("natural"))
 			continue;  // their moves have effects the engine does not play
-		std::uint8_t reserves = r.name.starts_with("replace") ? 1 : 0;  // battle_doubles.py's third member
-		// battle_doubles.py's multi battle: trainer 613 beside the player against 414 and 415.
+		// battle_doubles.py's multi battle: trainer 613 beside the player against 414 and 415, the player's second
+		// member in reserve unless the case put it down.
 		const bool multi = r.name.starts_with("multi");
+		std::uint8_t reserves = r.name.starts_with("replace") || (multi && !r.name.starts_with("multi-lose")) ? 1 : 0;
 		BattleState carried{.kind = Kind::Trainer, .count = 4};  // what the record does not hold: the holds, Bide's stores, Lucky Chant, Lock-On, Future Sight and the compared speeds, from the engine's last turn
 		for (std::size_t k = 0; k < r.turns.size(); ++k) {
 			const auto &want = r.turns[k];
@@ -560,6 +566,14 @@ void gamesTurns() {
 						why += std::format(" enemy {} chose {}>{} for {}>{};", e, t->enemy[e / 2].slot,
 						                   t->enemy[e / 2].target, want.slots[e], want.targets[e]);
 					}
+				}
+			}
+			if (multi && s.over && !(s.battlers[0].hp == 0) && r.money.size() == 2) {
+				// A win pays both foes' prizes (battle.md, Multi battles).
+				auto one = prize(kMultiFoes[0], *d), two = prize(kMultiFoes[1], *d);
+				if (!one || !two || r.money[1] - r.money[0] != *one + *two) {
+					ok = false;
+					why += std::format(" prize {} for {};", one && two ? *one + *two : 0, r.money[1] - r.money[0]);
 				}
 			}
 			if (multi && was[2] > 0) {
@@ -693,6 +707,71 @@ void trainersSurvey() {
 
 }  // namespace
 
+// A multi battle (battle.md, Multi battles): the AI chooses for the partner, only battler 0 gains or is replaced, the
+// battle is lost when battler 0 is down with no member left, and a fallen ally's moves still count for the strongest.
+void multis() {
+	const Data d = data();
+	auto multi = [](std::uint32_t seed) {
+		BattleState s = four(30, 20, 10, 5, seed);
+		s.multi = true;
+		s.partnerFlags = 1;
+		s.secondFlags = 1;
+		return s;
+	};
+	BattleState last = multi(3);  // the last foe falls beside the standing partner: battler 0 gains alone
+	last.battlers[3].hp = 0;
+	last.battlers[1].hp = 1;
+	auto end = step(last, {.player = {Choice{0, 1}, Choice{3, 9}}}, d);  // the second choice is not read
+	PT_CHECK(end && end->partner.has_value() && last.over);
+	// 64 × 6 / 7 = 54, for one: 54, × 3 / 2 in a trainer battle: 81.
+	PT_CHECK(end && end->gains.size() == 1 && end->gains[0].battler == 0 && end->gains[0].gain.experience == 81 &&
+	         last.battlers[2].experience == 216);
+
+	bool lost = false, waited = false, partnerFell = false;
+	for (std::uint32_t seed = 0; seed < 128; ++seed) {
+		for (std::uint8_t reserves : {std::uint8_t{0}, std::uint8_t{1}}) {
+			BattleState t = multi(seed);
+			t.playerReserves = reserves;
+			t.battlers[0].hp = (seed & 1) != 0 ? 1 : 100;  // odd seeds: battler 0 may fall; even: only the partner
+			t.battlers[2].hp = 1;
+			auto turn = step(t, {.player = {Choice{0, 1}, {}}}, d);
+			PT_CHECK(turn.has_value());
+			if (!turn)
+				continue;
+			if (t.battlers[2].hp == 0 && t.battlers[0].hp > 0) {
+				partnerFell = true;  // no member comes in for the partner
+				PT_CHECK(!t.over && t.replacing == 4);
+			}
+			if (t.battlers[0].hp == 0 && reserves == 0) {
+				lost = true;
+				PT_CHECK(t.over);
+			}
+			if (t.battlers[0].hp == 0 && reserves == 1 && !t.over) {
+				waited = true;
+				PT_CHECK(t.replacing == 0);
+			}
+		}
+	}
+	PT_CHECK(lost);
+	PT_CHECK(waited);
+	PT_CHECK(partnerFell);
+
+	// Foe 1's Tackle beside a fallen ally: with the ally's stronger Tackle there is no strongest-move draw (one per
+	// target), with a weaker one there is.
+	std::array<std::uint32_t, 2> after{};
+	for (std::size_t k = 0; k < 2; ++k) {
+		BattleState t = multi(0x77);
+		t.battlers[3].hp = 0;
+		t.battlers[3].attack = k == 0 ? 200 : 1;
+		PT_CHECK(chooseEnemy(t, 1, d).has_value());
+		after[k] = t.rng.state;
+	}
+	sim::Lcg probe{after[0]};
+	probe.next();
+	probe.next();
+	PT_CHECK(probe.state == after[1]);
+}
+
 int main() {
 	sorting();
 	passes();
@@ -701,6 +780,7 @@ int main() {
 	turns();
 	statMoves();
 	replacements();
+	multis();
 	allOthers();
 	menuChecks();
 	saveAndLoad();
