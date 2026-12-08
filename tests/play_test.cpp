@@ -273,6 +273,20 @@ void goodsShopClosed() {
 	PT_CHECK(!scripts.goodsShop);
 }
 
+// 527's ride, 573's trip, 437's records screen and 726's extra save are served in the frame they are asked (O128,
+// O137, O138, O133).
+void servedAtOnce() {
+	script::ScriptState scripts;
+	scripts.tramRide = script::TramRide{0, 2, true};
+	scripts.sail = script::Sail{1, 3, 418, 12, 34};
+	scripts.extraSaveAsked = true;
+	scripts.recordsScreen = std::uint8_t{1};
+	PT_CHECK(apps::serveAtOnce(scripts));
+	PT_CHECK(!scripts.tramRide && !scripts.sail && !scripts.extraSaveAsked && !scripts.recordsScreen);
+	PT_CHECK((scripts.warpTo == script::WarpTo{418, 12, 34, 3}));
+	PT_CHECK(!apps::serveAtOnce(scripts));
+}
+
 // The battle's outcomes as the game's words: a catch 4 and a run 5 (tools/harness/view_battle_caught.py).
 void battleWords() {
 	PT_CHECK(apps::battleResult(sim::wild::Outcome::Won) == 1 && apps::battleResult(sim::wild::Outcome::Lost) == 2);
@@ -2367,6 +2381,7 @@ void playersRom() {
 	propAnimated(*image, tree, options);
 	boxSlotsCounted();
 	goodsShopClosed();
+	servedAtOnce();
 	marshStepped();
 	battleWords();
 	walkwayPlaced();
