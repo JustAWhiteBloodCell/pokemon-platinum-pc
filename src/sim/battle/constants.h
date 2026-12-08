@@ -96,6 +96,7 @@ enum class Effect : std::uint16_t {
 	Encore = 90,      // the target repeats its last move: a count of 3-7, so 4-8 turn ends, the use's included
 	HiddenPower = 135,  // type and power from the user's IVs
 	Rage = 81,        // damage; while the mark lasts, each hit the user takes raises its attack
+	Rollout = 117,    // locked for five uses, the power doubling at each; twice more after Defense Curl
 	Endeavor = 189,   // the target's HP down to the user's; fails at a target with no more HP
 	Charge = 174,     // sp. def +1; the user's Electric moves at double power to the next turn's end
 	Spite = 100,      // the target's last move loses 4 PP, or what it has left
@@ -309,6 +310,9 @@ inline constexpr std::uint32_t kIvCount = 6, kIvBits = 5, kIvMask = 31;
 // Encore (battle.md, Encore): its count, the least and the draw's spread above it, so 3 to 7; it ends at the turn end
 // after the count reaches 0, so 4 to 8 turn ends, the use's included. And the moves whose effect it cannot hold a
 // battler to.
+// Rollout's chain: five uses, the base power doubled once for each use before (battle.md, Rollout).
+inline constexpr std::uint8_t kRolloutUses = 5, kCurlFactor = 2;  // doubled once more after Defense Curl
+inline constexpr std::uint32_t kRollLock = kBideLock;  // the lock bit Bide shares
 inline constexpr std::uint8_t kEncoreLeast = 3, kEncoreSpread = 5, kEncoreMost = kEncoreLeast + kEncoreSpread - 1;
 inline constexpr std::array<MoveId, 6> kEncoreBarred{MoveId::Transform,  MoveId::Mimic,  MoveId::Sketch,
                                                      MoveId::MirrorMove, MoveId::Encore, MoveId::Struggle};

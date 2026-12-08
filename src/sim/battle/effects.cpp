@@ -426,6 +426,7 @@ void let(BattleState &state, std::uint8_t battler) {
 	state.charged[battler] = 0;   // and Charge's, as its mark goes on a switch (battle.md, Charge)
 	state.encored[battler] = 0;   // and Encore's (battle.md, Encore)
 	state.encoreLeft[battler] = 0;
+	state.rolls[battler] = 0;     // and Rollout's chain, as its lock goes (battle.md, Rollout)
 	for (std::size_t held = 0; held < state.trapper.size(); ++held) {
 		if (state.trapper[held] == battler) {
 			state.battlers[held].condition &= ~kTrapTurns;
@@ -887,7 +888,7 @@ Result<Move> poweredAt(const Context &c, std::uint8_t target) {
 			if (!power) {
 				return std::unexpected(power.error());
 			}
-			m.power = static_cast<std::uint8_t>(*power);
+			m.power = *power;
 		}
 	}
 	return m;
@@ -1014,6 +1015,34 @@ Result<void> playRage(Context &c) {
 	}
 	std::uint32_t &condition = c.state.battlers[c.who].condition;
 	condition = c.turn.actions.back().hit ? condition | kRaging : condition & ~kRaging;
+	return {};
+}
+
+// Rollout and Ice Ball (battle.md, Rollout): the first use locks the user for five; each doubles the base power
+// once for every use before it, and once more after Defense Curl. A miss ends the chain, and so does the fifth use.
+Result<void> playRollout(Context &c) {
+	BattleState &s = c.state;
+	Battler &self = s.battlers[c.who];
+	if ((self.condition & kRollLock) == 0) {
+		self.condition |= kRollLock;
+		s.rolls[c.who] = kRolloutUses;
+	}
+	const std::uint8_t left = --s.rolls[c.who];
+	Move rolled = c.move;
+	rolled.power = static_cast<std::uint16_t>(rolled.power << (kRolloutUses - 1 - left));
+	if ((self.condition & kCurled) != 0) {
+		rolled.power = static_cast<std::uint16_t>(rolled.power * kCurlFactor);
+	}
+	Context rolledContext{.state = s, .who = c.who, .choice = c.choice, .move = rolled, .data = c.data,
+	                      .speedOrder = c.speedOrder, .turn = c.turn, .biding = c.biding, .id = c.id,
+	                      .previous = c.previous};
+	if (auto done = playDamage(rolledContext); !done) {
+		return done;
+	}
+	if (left == 0 || !c.turn.actions.back().hit) {
+		self.condition &= ~kRollLock;
+		s.rolls[c.who] = 0;
+	}
 	return {};
 }
 
@@ -1948,6 +1977,7 @@ const Family kTauntFamily{.handler = playTaunt, .chosen = true, .aimed = true};
 const Family kCurseFamily{.handler = playCurse, .chosen = true};
 const Family kSplashFamily{.handler = playSplash, .user = true};
 const Family kRageFamily{.handler = playRage, .chosen = true, .aimed = true};
+const Family kRolloutFamily{.handler = playRollout, .chosen = true, .aimed = true};
 const Family kSelfdestructFamily{.handler = playSelfdestruct, .allOthers = true, .aimed = true};
 const Family kMagnitudeFamily{.handler = playMagnitude, .allOthers = true, .aimed = true};
 const Family kEncoreFamily{.handler = playEncore, .chosen = true, .aimed = true};
@@ -1972,7 +2002,7 @@ const Family kMetronomeFamily{.handler = playMetronome, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 106> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 107> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -2063,6 +2093,7 @@ const std::array<std::pair<Effect, const Family *>, 106> kFamilies{{
 	{Effect::Charge, &kChargeFamily},
 	{Effect::Magnitude, &kMagnitudeFamily},
 	{Effect::Rage, &kRageFamily},
+	{Effect::Rollout, &kRolloutFamily},
 	{Effect::HiddenPower, &kDamageFamily},
 	{Effect::Encore, &kEncoreFamily},
 	{Effect::Selfdestruct, &kSelfdestructFamily},
@@ -2335,6 +2366,10 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 	if (!moves) {
 		return std::unexpected(moves.error());
 	}
+	const bool rolling = m.effect == Effect::Rollout && (self.condition & kRollLock) != 0;
+	if (!*moves && rolling) {
+		return fail(std::format("battle: battler {} kept from moving in Rollout's chain is not measured", who));
+	}
 	if (!*moves) {
 		state.used[who] = 0;  // no move ran: the last move is cleared (battle.md, Spite)
 		pass(state);  // the move's end still passes
@@ -2346,8 +2381,9 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 	}
 	// The PP comes off the first slot holding the move (battle.md, Double battles).
 	const auto spent = static_cast<std::size_t>(std::find(self.moves.begin(), self.moves.end(), id) - self.moves.begin());
-	const bool biding = m.effect == Effect::Bide && (self.condition & kBideTurns) != 0;  // no PP on its later turns
-	if (!biding) {
+	// No PP on Bide's later turns or in Rollout's chain (battle.md, Bide; Rollout).
+	const bool biding = m.effect == Effect::Bide && (self.condition & kBideTurns) != 0;
+	if (!biding && !rolling) {
 		if (self.pp[spent] == 0) {
 			return fail(std::format("battle: move {} chosen from slot {} while slot {} holds it without PP is not "
 			                        "measured", id, choice.slot, spent));

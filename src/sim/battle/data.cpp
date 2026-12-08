@@ -32,8 +32,9 @@ Result<const Move *> moveOf(const Data &data, std::uint16_t id) {
 
 // The condition bits that take a battler's choice from it, and the effect of the move it must use (battle.md, Bide;
 // Recharge).
-constexpr std::array<std::pair<std::uint32_t, Effect>, 2> kLocks{{{kBideTurns, Effect::Bide},
-                                                                  {kRecharging, Effect::Recharge}}};
+constexpr std::array<std::pair<std::uint32_t, Effect>, 3> kLocks{{{kBideTurns, Effect::Bide},
+                                                                  {kRecharging, Effect::Recharge},
+                                                                  {kRollLock, Effect::Rollout}}};
 
 std::optional<std::uint8_t> lockedSlot(const Battler &b, const Data &data) {
 	for (const auto &[bits, effect] : kLocks) {
@@ -94,7 +95,7 @@ constexpr std::array kDamagingEffects{
     Effect::Twister,      Effect::IceFang,        Effect::CrashOnMiss,     Effect::Pursuit,         Effect::GyroBall,
     Effect::FakeOut,      Effect::RaiseAllChance, Effect::WakeUpSlap,   Effect::WeightPower, Effect::RaiseAttackChance, Effect::HighCritical,
     Effect::Earthquake, Effect::Revenge, Effect::SuckerPunch, Effect::Recharge, Effect::FreezeChance, Effect::Flail,
-    Effect::Gust, Effect::Magnitude, Effect::Rage, Effect::HiddenPower, Effect::Selfdestruct,
+    Effect::Gust, Effect::Magnitude, Effect::Rage, Effect::HiddenPower, Effect::Selfdestruct, Effect::Rollout,
 };
 
 bool attracted(const Battler &one, const Battler &other, const Data &data) {

@@ -20,7 +20,7 @@ inline constexpr std::uint8_t typeCount = 18;
 struct Move {
 	std::uint16_t effect = 0;  // a script number of the effect archive (battle-scripts.md)
 	std::uint8_t kind = 0;     // 0-2; power is 0 exactly when it is 2
-	std::uint8_t power = 0;
+	std::uint16_t power = 0;   // the record's byte; wider for the powers a battle works out (battle.md, Rollout)
 	std::uint8_t type = 0;
 	std::uint8_t accuracy = 0;  // up to 100
 	std::uint8_t pp = 0;

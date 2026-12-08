@@ -727,6 +727,28 @@ void selfdestruct() {
 	PT_CHECK(!step(damp, {.player = {Choice{0, 1}, Choice{0, 1}}}, d).has_value());
 }
 
+// Rollout (battle.md, Rollout): the lock for five uses, PP spent on the first only, and the chain's end at the fifth.
+void rollout() {
+	Data d = data();
+	constexpr std::uint16_t kRolloutMove = 81;  // not the ROM's number
+	d.moves[kRolloutMove] = mv(raw(Effect::Rollout), raw(MoveKind::Physical), 30, raw(Target::Chosen));
+	BattleState s = four(20, 10, 19, 9, 0x7011);
+	s.battlers[0].moves = {kRolloutMove, 33, 0, 0};
+	s.battlers[0].pp = {20, 35, 0, 0};
+	s.battlers[1].moves = s.battlers[2].moves = s.battlers[3].moves = {45, 0, 0, 0};
+	for (std::uint8_t b : {std::uint8_t{1}, std::uint8_t{3}}) {
+		s.battlers[b].hp = s.battlers[b].maxHp = 999;
+	}
+	for (std::uint8_t use = 1; use <= kRolloutUses; ++use) {
+		// Tackle chosen after the first use: the lock takes the slot.
+		const std::uint8_t chosen = use == 1 ? 0 : 1;
+		PT_CHECK(step(s, {.player = {Choice{chosen, 1}, Choice{0, 1}}}, d).has_value());
+		const bool last = use == kRolloutUses;
+		PT_CHECK(s.rolls[0] == kRolloutUses - use && ((s.battlers[0].condition & kRollLock) != 0) == !last);
+	}
+	PT_CHECK(s.battlers[0].pp[0] == 19 && s.battlers[0].pp[1] == 35);
+}
+
 // Toxic (battle.md, Toxic): the counter rises before each turn's end loss of 1/16 of the maximum HP times it; at
 // Synchronize the user gets plain poison.
 void toxic() {
@@ -1218,6 +1240,7 @@ void gamesTurns() {
 			s.encoreSlot = carried.encoreSlot;
 			s.encoreLeft = carried.encoreLeft;
 			s.aimedAt = carried.aimedAt;
+			s.rolls = carried.rolls;
 			s.locked = carried.locked;
 			s.lockedBy = carried.lockedBy;
 			s.foreseen = carried.foreseen;
@@ -1523,6 +1546,7 @@ int main() {
 	hiddenPower();
 	encore();
 	selfdestruct();
+	rollout();
 	flail();
 	ai();
 	flagsPerFoe();

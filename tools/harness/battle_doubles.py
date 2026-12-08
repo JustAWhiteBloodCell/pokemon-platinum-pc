@@ -797,8 +797,18 @@ CASES.update({
 	                                               ("leech", LEECH_SEED, 0xC4000000))},
 	**{f"{name}-foes{k}": Case((base + 0x30516A1 * k) & 0xFFFFFFFF, 6,
 	                           {**PLAYER, **moves(1, move, 33), **moves(3, 33, move), **BIG})
-	   for k in range(6) for name, move, base in (("rollout", ROLLOUT, 0xC1000000), ("endure", ENDURE, 0xC3000000),
-	                                               ("leech", LEECH_SEED, 0xC5000000))},
+	   for k in range(6) for name, move, base in (("endure", ENDURE, 0xC3000000), ("leech", LEECH_SEED, 0xC5000000))},
+	# Endure at 3 HP, where a Tackle would knock the user out: for both player battlers, and for both foes.
+	**{f"endure-low-player{k}": Case((0xC7000000 + 0x2F4051F * k) & 0xFFFFFFFF, 3,
+	                                 {**moves(0, ENDURE, 33), **moves(2, 33, ENDURE), **PLAIN_FOES, **BIG,
+	                                  (0, HP): u16(3), (2, HP): u16(3)}) for k in range(6)},
+	**{f"endure-low-foes{k}": Case((0xC8000000 + 0x30516A1 * k) & 0xFFFFFFFF, 3,
+	                               {**PLAYER, **moves(1, ENDURE, 33), **moves(3, 33, ENDURE), **BIG,
+	                                (1, HP): u16(3), (3, HP): u16(3)}) for k in range(6)},
+	# One Rollout user among the foes: the other's pick opens each turn of the record, as a locked foe is not asked.
+	**{f"rollout-foe{b}-{k}": Case((0xC1000000 + 0x100000 * b + 0x30516A1 * k) & 0xFFFFFFFF, 6,
+	                               {**PLAYER, **PLAIN_FOES, **moves(b, ROLLOUT, 33), **BIG})
+	   for b in (1, 3) for k in range(6)},
 })
 # Gyro Ball (360, effect 219: power 25 x the target's speed / the user's + 1, at most 150, from the speeds the last
 # turn-order compare stored). For both player battlers against Tackle and Growl or Leer, at their own speed and at speed

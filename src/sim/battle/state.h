@@ -142,6 +142,8 @@ struct BattleState {
 	std::array<std::uint8_t, 4> encoreSlot{}, encoreLeft{};
 	// By battler: the target of its last choice, which an encored battler keeps (battle.md, Encore).
 	std::array<std::uint8_t, 4> aimedAt{};
+	// By battler: Rollout's uses left in its chain, while the lock is on (battle.md, Rollout); none as it comes in.
+	std::array<std::uint8_t, 4> rolls{};
 	bool operator==(const BattleState &) const = default;
 };
 

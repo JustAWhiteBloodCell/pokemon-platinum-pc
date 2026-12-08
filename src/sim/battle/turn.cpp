@@ -98,8 +98,13 @@ Result<void> playable(const Battler &b, const Data &data) {
 }
 
 // The target of a battler that is not asked: itself in Bide's turns; while recharging, the foe across, as the recharge
-// move takes a foe and the turn is spent before it aims (battle.md, Recharge).
-std::uint8_t lockedTarget(const Battler &b, std::uint8_t who) {
+// move takes a foe and the turn is spent before it aims (battle.md, Recharge); in Rollout's chain, its last choice's
+// (battle.md, Rollout).
+std::uint8_t lockedTarget(const BattleState &s, std::uint8_t who) {
+	const Battler &b = s.battlers[who];
+	if (s.rolls[who] != 0) {
+		return s.aimedAt[who];
+	}
 	return (b.condition & kRecharging) != 0 ? static_cast<std::uint8_t>(who ^ 1) : who;
 }
 
@@ -794,7 +799,7 @@ Result<Turn> stepDouble(BattleState &state, const TurnInput &input, const Data &
 	std::array<Choice, 4> choice{input.player[0], {}, input.player[1], {}};
 	for (std::uint8_t b : {std::uint8_t{0}, std::uint8_t{2}}) {
 		if (const auto locked = lockedSlot(state.battlers[b], data)) {
-			choice[b] = {.slot = *locked, .target = lockedTarget(state.battlers[b], b)};
+			choice[b] = {.slot = *locked, .target = lockedTarget(state, b)};
 		} else if (state.encored[b] != 0 && standing(state, b)) {
 			choice[b].slot = state.encoreSlot[b];  // Encore holds the slot (battle.md, Encore)
 		}
@@ -808,7 +813,7 @@ Result<Turn> stepDouble(BattleState &state, const TurnInput &input, const Data &
 		}
 		if (const auto locked = lockedSlot(state.battlers[e], data)) {
 			// Not asked: no AI draw (battle.md, Bide; Recharge).
-			choice[e] = {.slot = *locked, .target = lockedTarget(state.battlers[e], e)};
+			choice[e] = {.slot = *locked, .target = lockedTarget(state, e)};
 		} else if (state.encored[e] != 0) {
 			// Not asked under Encore either (battle.md, Encore).
 			choice[e] = {.slot = state.encoreSlot[e], .target = state.aimedAt[e]};

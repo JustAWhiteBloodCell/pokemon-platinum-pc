@@ -1544,6 +1544,29 @@ the AI asked under Encore, 26 (and 9 refused); without flag 0's -8, 3.
 **Not measured:** an Encore on a move with no PP left or a barred effect; a switch; flag 2's block (refused); Encore
 in a single battle (refused).
 
+## Rollout
+
+**Effect 117** (Rollout 205, Rock, physical, power 30, accuracy 90; Ice Ball 301, Ice) locks the user into the move
+for five uses. The first use sets the lock bit (battler +0x70 bit 0x1000, the one Bide uses) and a count of 5 (+0x88
+bits 15-17, `guess` from the code; the engine keeps it in `BattleState::rolls`, counted after the use). Each use
+lowers the count and doubles the base power once for every use before it: 30, 60, 120, 240, 480; after Defense Curl,
+twice that. The fifth use ends the lock, and so does a miss. No draw of its own: each use makes the usual accuracy,
+critical-hit and damage draws (`~/pt-explainer/out/effect-117.txt`).
+
+While it lasts the battler is not asked, as in Bide's turns: the trainer AI makes no draw for it, the player's choice
+is taken from it, and it keeps the target of its last choice. PP comes off the first use only. The AI scores it as a
+plain power-30 move: no flag has an entry for it.
+
+`confirmed`: `battle_doubles.py`'s rollout cases, Rollout beside Tackle and Tackle beside Rollout for the player
+battlers against Tackle and Growl or Leer (6 cases), and Rollout beside Tackle for Magnemite or for Ralts, the other
+foe with Tackle and Growl or Leer, so its pick opens each turn of the record (12 cases), six turns at 999 HP: 108 of
+108 turns the same, 45 of them with a foe in the chain. Without the doubling, 19 of the player's 36 turns and 35 of
+the foes' 72 differ; with PP spent at each use, 23 and 37; with a miss not ending the chain, 2 of the player's.
+
+**Not measured:** Defense Curl's doubling (`likely`, from the code); a protected target (`guess`: its own path ends
+the lock, as a miss does); the battler kept from moving in the chain, asleep, paralysed or flinching (refused); a
+switch; Ice Ball; both foes in a chain at once (the record has no pick to open the turn).
+
 ## Self-Destruct
 
 **Effect 7** (Self-Destruct 120, Normal, physical, power 200; Explosion 153, power 250) hits every other battler on

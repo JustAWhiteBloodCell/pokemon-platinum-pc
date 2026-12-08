@@ -20,7 +20,7 @@ constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'S'};
 
 namespace {
 
-constexpr std::uint32_t kVersion = 33;
+constexpr std::uint32_t kVersion = 34;
 
 }  // namespace
 
@@ -63,7 +63,7 @@ namespace {
 
 constexpr std::size_t kSize = 4 + 4 + 1 + 1 + 4 * kBattlerBytes + 4 + 4 + 1 + 4 + 4 + 1 + 4 + 1 + 1 + 1 + 4 + 1 + 1 +
                               5 * (kBattlerBytes + 1) + 1 + 2 + 1 + 1 + 1 + 4 + 4 * 2 + 4 + 2 + 4 * 2 + 4 * 6 + 2 + 4 * 4 + 4 * 4 + 2 + 2 * 2 + 4 * 2 + 1 + 2 + 4 + 4 + 4 +
-                              4 + 4 * 2 + 4 + 4 + 4;
+                              4 + 4 * 2 + 4 + 4 + 4 + 4;
 
 }  // namespace
 
@@ -248,6 +248,9 @@ std::vector<std::uint8_t> save(const BattleState &s) {
 	for (std::uint8_t target : s.aimedAt) {
 		put(out, target, 1);
 	}
+	for (std::uint8_t left : s.rolls) {
+		put(out, left, 1);
+	}
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -386,6 +389,12 @@ Result<void> loadDouble(std::span<const std::uint8_t> bytes, std::size_t &at, Ba
 		target = static_cast<std::uint8_t>(get(bytes, at, 1));
 		if (target >= kDoubleCount) {
 			return fail(std::format("the battle state has a last target {}", target));
+		}
+	}
+	for (std::uint8_t &left : s.rolls) {
+		left = static_cast<std::uint8_t>(get(bytes, at, 1));
+		if (left >= kRolloutUses) {
+			return fail("the battle state has Rollout with 5 or more uses left");
 		}
 	}
 	if (s.replacing != 0 && s.replacing != 2 && s.replacing != kNoBattler) {
