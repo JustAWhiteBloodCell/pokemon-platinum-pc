@@ -267,6 +267,8 @@ enum class Command : std::uint16_t {
 	SetUpWalkways = 373,
 	TurnWalkways = 374,
 	GiratinaForms = 808,
+	MakeExtraSave = 726,
+	HasBadEgg = 695,
 	HasEventMember = 811,
 	SetUpLift = 603,
 	RideLift = 604,

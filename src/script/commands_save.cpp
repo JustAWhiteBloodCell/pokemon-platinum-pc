@@ -334,6 +334,20 @@ Result<std::uint16_t> marshCatchesAnswer(Machine &m) {
 }
 
 // 727 (game-scripts.md, Command 727): bit 0 of the byte at save section 10 + 0x74D.
+// 726 (game-scripts.md, Command 726): with the extra save data not made, asks whoever keeps the save to make it and
+// waits; with it made, does nothing.
+Result<Flow> onMakeExtraSave(Machine &m) {
+	if (!m.input().extraSaveMade) {
+		return fail("726 makes the extra save data, and no save is given here");
+	}
+	if (*m.input().extraSaveMade) {
+		return Flow::Continue;
+	}
+	m.state().extraSaveAsked = true;
+	m.context().until = Until::ExtraSave;
+	return Flow::Yield;
+}
+
 Result<std::uint16_t> extraSaveMadeAnswer(Machine &m) {
 	if (!m.input().extraSaveMade) {
 		return fail("727 asks for save section 10, and no save gives it here");
@@ -570,6 +584,7 @@ void addSaveCommands(Commands &c) {
 	c.set(Command::StoreRoom, given(Command::StoreRoom, storeRoomAnswer));
 	c.set(Command::FreeBoxSlots, given(Command::FreeBoxSlots, freeBoxSlotsAnswer));
 	c.set(Command::ExtraSaveMade, given(Command::ExtraSaveMade, extraSaveMadeAnswer));
+	c.set(Command::MakeExtraSave, onMakeExtraSave);
 	c.set(Command::VisitMarsh, onVisitMarsh);
 	c.set(Command::MarshCatches, given(Command::MarshCatches, marshCatchesAnswer));
 	c.set(Command::Section12Count, given(Command::Section12Count, section12CountAnswer));

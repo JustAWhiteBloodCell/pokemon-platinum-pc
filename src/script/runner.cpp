@@ -211,6 +211,7 @@ Result<Next> afterNaming(ScriptState &state, Context &c, const Input &) {
 Result<Next> afterGift(ScriptState &state, Context &c, const Input &) {
 	return answerWhenDone(state, c, state.gift.has_value(), state.giftAdded);
 }
+Result<Next> afterExtraSave(ScriptState &state, Context &, const Input &) { return holdIf(state.extraSaveAsked); }
 Result<Next> afterSave(ScriptState &state, Context &c, const Input &) {
 	return answerWhenDone(state, c, state.saveAsked, state.saveWritten);
 }
@@ -305,6 +306,7 @@ constexpr std::array<Wait, static_cast<std::size_t>(kLastUntil) + 1> kWaits = []
 	at(Until::Volume, afterVolume);
 	at(Until::Timer, afterTimer);
 	at(Until::Save, afterSave);
+	at(Until::ExtraSave, afterExtraSave);
 	at(Until::Door, afterDoor);
 	at(Until::Starter, afterStarter);
 	at(Until::Gift, afterGift);

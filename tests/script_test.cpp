@@ -34,7 +34,7 @@ constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 1
 						callScript = 20, endCalled = 21, getMovement = 685,
 						bufferRivalName = 206, getDoubleTrainer = 233, move = 94, waitMoves = 95,
 						trainerMusic = 234, canFightDouble = 238,
-						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808, waitKeyOrWay = 50, hasSpecies = 610, hasEventMember = 811, setUpOwnMenuToo = 69, addListedPerson = 785, removeListedPerson = 786,
+						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808, waitKeyOrWay = 50, hasSpecies = 610, hasEventMember = 811, setUpOwnMenuToo = 69, makeExtraSave = 726, hasBadEgg = 695, addListedPerson = 785, removeListedPerson = 786,
 						showBoard = 54, buildBoard = 55, boardRequest = 56, waitBoard = 57, boardPage = 58, leaveSign = 59, yesNo = 62,
 						settleTalker = 523,
 						openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232,
@@ -1840,6 +1840,43 @@ void flow() {
 		PT_CHECK(event({387, 485}, 0b10) == 0);
 		PT_CHECK(event({387, 485}, 0b01) == 0);
 		PT_CHECK(!event({486}, std::nullopt));
+		// 695: 1 when a member's data is marked bad (tools/harness/script_bad_egg.py).
+		const auto bad = [&](std::optional<std::uint8_t> slots) {
+			Builder bb(1);
+			bb.entry(0);
+			bb.op(hasBadEgg).u16(0x800C).op(cmd::end);
+			const Blob bf = bb.done();
+			script::Input in;
+			in.partyBadSlots = slots;
+			script::ScriptState bs;
+			const bool ran = script::start(bs, one(bf), {0, 0, 0}) && script::step(bs, commands, one(bf), in);
+			return ran && bs.contexts.empty() ? std::optional{*script::variable(bs, 0x800C)} : std::nullopt;
+		};
+		PT_CHECK(bad(0) == 0 && bad(0b10) == 1 && bad(0b1) == 1 && !bad(std::nullopt));
+	}
+	// 726 asks for the extra save data while it is not made and waits until it is; made, it does nothing
+	// (tools/harness/script_save_bit.py).
+	{
+		Builder xb(1);
+		xb.entry(0);
+		xb.op(makeExtraSave).op(setNumber).u16(0x4000).u16(1).op(cmd::end);
+		const Blob xf = xb.done();
+		script::Input made;
+		made.extraSaveMade = true;
+		script::ScriptState done;
+		PT_CHECK(script::start(done, one(xf), {0, 0, 0}) && script::step(done, commands, one(xf), made));
+		PT_CHECK(done.contexts.empty() && !done.extraSaveAsked && script::variable(done, 0x4000) == 1);
+		script::Input fresh;
+		fresh.extraSaveMade = false;
+		script::ScriptState xs;
+		PT_CHECK(script::start(xs, one(xf), {0, 0, 0}) && script::step(xs, commands, one(xf), fresh));
+		PT_CHECK(xs.extraSaveAsked && xs.contexts.size() == 1 && script::load(script::save(xs)) == xs);
+		PT_CHECK(script::step(xs, commands, one(xf), fresh) && xs.contexts.size() == 1);
+		xs.extraSaveAsked = false;
+		PT_CHECK(script::step(xs, commands, one(xf), made) && xs.contexts.empty());
+		PT_CHECK(script::variable(xs, 0x4000) == 1);
+		script::ScriptState none;
+		PT_CHECK(script::start(none, one(xf), {0, 0, 0}) && !script::step(none, commands, one(xf), {}));
 	}
 	// 583 gives the first party slot that is not an egg (species 0 here), or 0 with none.
 	{
@@ -2446,6 +2483,7 @@ void playersRom() {
 			every.filledBoxSlots = 0;
 			every.extraSaveMade = false;
 			every.partyEventSlots = 0;
+			every.partyBadSlots = 0;
 			for (int frame = 0; frame < 64 && r && !s.contexts.empty(); ++frame) {
 				r = script::step(s, commands, files, every);
 				// No field here: every movement 94 gives ends at once.
@@ -2468,6 +2506,7 @@ void playersRom() {
 				s.playing.fill(0);
 				s.musicVolume.left = 0;
 				s.saveAsked = false;
+				s.extraSaveAsked = false;  // the extra save data is made at once
 				// No screen here: each fade is over at once.
 				if (s.fade) {
 					s.fade->elapsed = script::fadeFrames(*s.fade);

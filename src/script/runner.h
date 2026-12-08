@@ -193,6 +193,9 @@ struct Input {
 	// Bit X set when party slot X has bit 0 of its section B + 0x18 (game-scripts.md, Command 811; that it marks an
 	// event Pokémon is a guess), asked by 811; none where no party is given, and 811 then fails.
 	std::optional<std::uint8_t> partyEventSlots = {};
+	// Bit X set when party slot X's data is marked bad: its checksum fails or bit 2 of its word at + 4 is set
+	// (game-scripts.md, Command 695), asked by 695; none where no party is given, and 695 then fails.
+	std::optional<std::uint8_t> partyBadSlots = {};
 };
 
 // What a command leaves its script to do next.

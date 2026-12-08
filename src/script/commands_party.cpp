@@ -78,6 +78,15 @@ Result<std::uint16_t> hasEventMemberAnswer(Machine &m) {
 	return 0;
 }
 
+// 695 (game-scripts.md, Command 695): 1 when a party member's data is marked bad, else 0. The game's scan takes 2 or 3
+// frames when it finds none; the engine goes on at once.
+Result<std::uint16_t> hasBadEggAnswer(Machine &m) {
+	if (!m.input().partyBadSlots) {
+		return fail("695 asks for the party, and no party is given here");
+	}
+	return *m.input().partyBadSlots != 0 ? 1 : 0;
+}
+
 Result<Flow> onHealParty(Machine &m) {
 	m.state().heal = true;
 	return Flow::Continue;
@@ -680,6 +689,7 @@ void addPartyCommands(Commands &c) {
 	c.set(Command::HealParty, onHealParty);
 	c.set(Command::GiratinaForms, onGiratinaForms);
 	c.set(Command::HasSpecies, onHasSpecies);
+	c.set(Command::HasBadEgg, given(Command::HasBadEgg, hasBadEggAnswer));
 	c.set(Command::HasEventMember, given(Command::HasEventMember, hasEventMemberAnswer));
 	c.set(Command::HasBadge, given(Command::HasBadge, hasBadgeAnswer));
 	c.set(Command::GiveBadge, onGiveBadge);

@@ -67,8 +67,9 @@ enum class Until : std::uint8_t {
 	Naming = 31,  // the naming screen 187 opened to close, then its frame count (`answer`: the variable)
 	GoodsShop = 32,  // the shop of goods 329 or 330 opened to close
 	PressOrWay = 33,  // a press of A, B or a direction (command 50)
+	ExtraSave = 34,  // whoever keeps the save to have made the extra save data (command 726)
 };
-inline constexpr Until kLastUntil = Until::PressOrWay;
+inline constexpr Until kLastUntil = Until::ExtraSave;
 // The Eterna Gym's count of turns, kept in this variable, and its last value; 714 at the last does nothing but wait
 // one pass (game-scripts.md, Commands 713 and 714).
 inline constexpr std::uint16_t kGymTurnVariable = 0x404B;
@@ -838,6 +839,9 @@ struct ScriptState {
 	// Asked by 301: whoever saves writes the game, then clears this and sets `saveWritten`.
 	bool saveAsked = false;
 	bool saveWritten = false;
+	// Asked by 726 (game-scripts.md, Command 726): whoever keeps the save makes the extra save data, sets bit 0 of
+	// section 10 + 0x74D, then clears this (O133).
+	bool extraSaveAsked = false;
 	// Both screens show only the black backdrop, from 337 until a fade starts (188), for whoever draws them.
 	bool screensBlank = false;
 	// From 150 until whoever keeps the party calls giftTaken.
