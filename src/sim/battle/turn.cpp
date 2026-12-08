@@ -169,10 +169,19 @@ std::array<std::uint8_t, 4> sortForTurn(BattleState &state, const std::array<int
 	return order;
 }
 
-// The weather's step at the turn's end, before every battler's (battle.md, Sandstorm): its count falls, and
-// at 0 it stops; else sand takes a sixteenth of the maximum HP, at least 1, from each battler standing that
-// is not Rock, Ground or Steel and has neither Sand Veil nor Magic Guard. A faint from it is refused.
-Result<void> sandstorm(BattleState &state, Turn &turn) {
+// The weather's step at the turn's end, before every battler's (battle.md, Sandstorm; Sunny Day): its count
+// falls, and at 0 it stops; else sand takes a sixteenth of the maximum HP, at least 1, from each battler
+// standing that is not Rock, Ground or Steel and has neither Sand Veil nor Magic Guard. A faint from it is
+// refused. Sun hurts nobody; the abilities that work in it are refused while it is up.
+Result<void> weatherStep(BattleState &state, Turn &turn) {
+	if (state.weather == Weather::Sun) {
+		for (std::uint8_t b = 0; b < state.count; ++b) {
+			if (sunAbility(state.battlers[b].ability)) {
+				return fail(
+					std::format("battle: ability {} in sun is not measured", state.battlers[b].ability));
+			}
+		}
+	}
 	if (state.weatherLeft == 0) {
 		return {};
 	}
@@ -226,7 +235,7 @@ Result<void> sapped(BattleState &state, std::uint8_t b, Turn &turn) {
 // Poison and burn, then a hold, at the turn's end, with no draw (battle.md, Burn and poison; Wrap and Bind), and the
 // Future Sight's landing (its place in the order is a guess), and the lasting effects' turns (Lucky Chant; Lock-On).
 Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn) {
-	if (auto r = sandstorm(state, turn); !r) {
+	if (auto r = weatherStep(state, turn); !r) {
 		return r;
 	}
 	for (std::uint8_t b = 0; b < state.count; ++b) {

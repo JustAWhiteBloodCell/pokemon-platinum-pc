@@ -347,7 +347,7 @@ Lasting lastingFor(const BattleState &state, std::uint8_t self, std::uint8_t tar
 	        .targetScreens = screensAt(state, target), .gravity = state.gravity != 0,
 	        .guarded = state.safeguard[self % kSides] != 0, .targetGuarded = state.safeguard[target % kSides] != 0,
 	        .winds = {state.tailwind[self % kSides] != 0, state.tailwind[target % kSides] != 0},
-	        .sand = state.weather == Weather::Sand, .targetRocks = state.rocks[target % kSides],
+	        .weather = state.weather, .targetRocks = state.rocks[target % kSides],
 	        .taunted = state.taunted[self] != 0, .disabled = state.disabled[self],
 	        .targetEncored = state.encoreLeft[target] != 0, .targetDisabled = state.disableLeft[target] != 0,
 	        .nothingUsed = state.battleLast == 0, .stockpile = state.stockpile[self],
@@ -542,6 +542,9 @@ constexpr std::uint32_t kBideHealthy = 90;
 // Flag 2's Mud Sport: +1 at an Electric target while the AI's HP is at half or more, else -1 (battle.md, Mud Sport).
 constexpr std::uint32_t kSportHealthy = 50;
 constexpr int kSportChange = 1;
+// Flag 2's Sunny Day: -1 below this share of HP in percent, else +1 with sand up (battle.md, Sunny Day).
+constexpr std::uint32_t kSunHealthy = 40;
+constexpr int kSunChange = 1;
 // Flag 7's Helping Hand at the AI's partner: a draw while the partner's HP is above half (battle.md, Helping
 // Hand).
 constexpr std::uint8_t kHelpOdds = 64;
@@ -591,7 +594,7 @@ struct Scoring {
 	bool gravity;
 	bool guarded, targetGuarded;
 	std::array<bool, 2> winds;
-	bool sand;
+	Weather weather;
 	bool targetRocks;
 	bool targetEncored;
 	bool targetDisabled;
@@ -669,7 +672,7 @@ constexpr std::uint32_t kGravityFlags =
 	aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) | aiFlag::mask(aiFlag::Bit::Strongest);
 // Magnitude is measured under flags 0, 1, 2 and 7 (battle.md, Magnitude).
 constexpr std::uint32_t kMagnitudeFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 14> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 15> kMeasuredFlags{{
 	{Effect::MudSport, kSportFlags},
 	{Effect::WaterSport, kSportFlags},
 	{Effect::Metronome, kSportFlags},
@@ -682,6 +685,7 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 14> kMeasuredFlags{{
 	{Effect::Magnitude, kMagnitudeFlags},
 	{Effect::Mimic, kSportFlags},
 	{Effect::Sandstorm, kSportFlags},  // battle.md, Sandstorm
+	{Effect::SunnyDay, kSportFlags},  // battle.md, Sunny Day
 	{Effect::StealthRock, kSportFlags},  // battle.md, Stealth Rock
 	// Sucker Punch under flags 0 and 7: flags 1 and 2 have draws of their own for it (battle.md, Sucker Punch).
 	{Effect::SuckerPunch, aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Strongest)},
@@ -702,16 +706,23 @@ constexpr std::array kStatusMeasured{Effect::Confuse, Effect::Swagger, Effect::P
                                      Effect::Endeavor, Effect::Encore, Effect::Endure, Effect::LeechSeed,
                                      Effect::Copycat, Effect::Stockpile, Effect::Swallow, Effect::Disable,
                                      Effect::WorrySeed, Effect::HelpingHand, Effect::Tailwind,
-                                     Effect::Sandstorm, Effect::StealthRock};
+                                     Effect::Sandstorm, Effect::StealthRock, Effect::SunnyDay};
 
 Result<void> measured(const Battler &self, const Battler &target, std::uint16_t id, const Move &m, std::uint32_t flags,
                       const Data &data, const Lasting &lasting) {
 	const bool targetGuarded = lasting.targetGuarded;
-	const bool rockStatus = m.effect == Effect::Sandstorm || m.effect == Effect::StealthRock;
-	if (rockStatus && aiFlag::has(flags, aiFlag::Bit::Attack) &&
-	    typeScore(raw(Type::Rock), target.types, data.types, kNeutralScore) == kFourTimesScore) {
-		return fail("battle: trainer AI flag 1 with a Rock status move at a target four times weak to Rock "
-		            "is not measured");
+	// Flag 1 at a target four times weak to the move's type (battle.md: Sandstorm; Sunny Day).
+	const bool typedStatus =
+		m.effect == Effect::Sandstorm || m.effect == Effect::StealthRock || m.effect == Effect::SunnyDay;
+	if (typedStatus && aiFlag::has(flags, aiFlag::Bit::Attack) &&
+	    typeScore(m.type, target.types, data.types, kNeutralScore) == kFourTimesScore) {
+		return fail("battle: trainer AI flag 1 with a typed status move at a target four times weak to its "
+		            "type is not measured");
+	}
+	// Flag 0 skips its tests for Sunny Day when the AI's ability works in sun (battle.md, Sunny Day).
+	if (m.effect == Effect::SunnyDay && sunAbility(self.ability)) {
+		return fail(
+			std::format("battle: the trainer AI's Sunny Day with ability {} is not measured", self.ability));
 	}
 	const std::uint16_t e = m.effect;
 	// Flag 0 reads Safeguard for confusion and Will-O-Wisp; for the other status moves it is not measured (battle.md,
@@ -878,7 +889,7 @@ struct Useless {
 	UselessTest test;
 	int change = score::kUseless;
 };
-const std::array<Useless, 48> kUselessWhen{{
+const std::array<Useless, 50> kUselessWhen{{
 	// Endeavor at a type it cannot touch (battle.md, Endeavor); Hidden Power again (battle.md, Hidden Power).
 	{Effect::Endeavor, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
 	{Effect::HiddenPower, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
@@ -968,7 +979,15 @@ const std::array<Useless, 48> kUselessWhen{{
 	 }},
 	{Effect::Safeguard, [](const Scoring &c, const Move &) { return c.guarded; }, score::kSafeguardUp},
 	{Effect::Tailwind, [](const Scoring &c, const Move &) { return c.winds[0]; }},  // battle.md, Tailwind
-	{Effect::Sandstorm, [](const Scoring &c, const Move &) { return c.sand; }, score::kSandUp},  // battle.md
+	{Effect::Sandstorm, [](const Scoring &c, const Move &) { return c.weather == Weather::Sand; },
+	 score::kWeatherUp},  // battle.md, Sandstorm
+	// Sunny Day at a target with Hydration and a status, else with sun up (battle.md, Sunny Day).
+	{Effect::SunnyDay,
+	 [](const Scoring &c, const Move &) {
+		 return c.target.ability == Ability::Hydration && c.target.status != 0;
+	 }},
+	{Effect::SunnyDay, [](const Scoring &c, const Move &) { return c.weather == Weather::Sun; },
+	 score::kWeatherUp},
 	// Knock Off at a target with no item, or with Sticky Hold (battle.md, Knock Off).
 	{Effect::KnockOff, [](const Scoring &c, const Move &) {
 		 return c.target.item == 0 || c.target.ability == Ability::StickyHold;
@@ -1077,6 +1096,8 @@ Result<void> guessAbilities(Scoring &c, std::size_t s, const Move &m) {
 		loads[count++] = &kRainLoad;
 	} else if (m.effect == Effect::WillOWisp) {
 		loads[count++] = &kWispLoad;
+	} else if (m.effect == Effect::SunnyDay) {
+		loads[count++] = &kRainLoad;
 	} else if (m.effect == Effect::Curse) {
 		// A Ghost's Curse loads the target's again unless it is already cursed (battle.md, Curse).
 		if (ghostly(c.self) && (target.condition & kCursed) == 0) {
@@ -1214,6 +1235,9 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 	    std::ranges::any_of(self.moves,
 	                        [](std::uint16_t k) { return k == MoveId::Roar || k == MoveId::Whirlwind; })) {
 		c.chance(s, kRoarOdds, 1);
+	}
+	if (m.effect == Effect::SunnyDay) {  // battle.md, Sunny Day
+		c.score[s] += own < kSunHealthy ? -kSunChange : c.weather == Weather::Sand ? kSunChange : 0;
 	}
 	const auto change = statChange(m);
 	if (!change || change->self) {
@@ -1429,10 +1453,26 @@ Result<void> sandTerm(Scoring &c, std::size_t s) {
 	return {};
 }
 
-// Flag 7's status moves with a block of their own (battle.md: Follow Me; Gravity; Sandstorm).
+// Flag 7's Sunny Day block (battle.md, Sunny Day): terms only for the AI and its partner with an ability
+// that works in sun, which are refused, so it adds nothing. Without a partner standing it is refused, as
+// Sandstorm's.
+Result<void> sunTerm(Scoring &c, std::size_t) {
+	if (c.partner == nullptr) {
+		return fail("battle: trainer AI flag 7 with Sunny Day and no partner standing is not measured");
+	}
+	if (sunAbility(c.partner->ability)) {
+		return fail(std::format("battle: trainer AI flag 7 with Sunny Day beside ability {} is not measured",
+		                        c.partner->ability));
+	}
+	return {};
+}
+
+// Flag 7's status moves with a block of their own (battle.md: Follow Me; Gravity; Sandstorm; Sunny Day).
 using StatusTerm = Result<void> (*)(Scoring &, std::size_t slot);
-constexpr std::array<std::pair<Effect, StatusTerm>, 3> kStatusTerms{
-	{{Effect::FollowMe, followTerm}, {Effect::Gravity, gravityTerm}, {Effect::Sandstorm, sandTerm}}};
+constexpr std::array<std::pair<Effect, StatusTerm>, 4> kStatusTerms{{{Effect::FollowMe, followTerm},
+                                                                     {Effect::Gravity, gravityTerm},
+                                                                     {Effect::Sandstorm, sandTerm},
+                                                                     {Effect::SunnyDay, sunTerm}}};
 
 // Flag 7: the strongest move, then effectiveness as 40 × the chart's factors (battle.md, Flag 7).
 Result<void> scoreStrongest(Scoring &c, std::size_t s, const Move &m) {
@@ -1513,13 +1553,16 @@ constexpr std::array<FlagUnit, 11> kFlagUnits{scoreBasic,   scoreAttack,  scoreE
                                              scoreNothing, scoreStatus,  scoreNothing, scoreStrongest,
                                              scoreNothing, scoreFlag9,   scoreSetupList};
 
-// A special move's estimate at a Rock target in sand is refused: whether the AI's estimate reads sand's
-// Special Defence rise is not measured (battle.md, Sandstorm).
-Result<void> sandEstimated(const Scoring &c, const Move &m) {
+// A special move's estimate at a Rock target in sand is refused, as is a Fire or Water move's in sun: whether
+// the AI's estimate reads the weather is not measured (battle.md, Sandstorm; Sunny Day).
+Result<void> weatherEstimated(const Scoring &c, const Move &m) {
 	const bool rock = std::ranges::find(c.target.types, raw(Type::Rock)) != c.target.types.end();
-	if (c.sand && m.kind == MoveKind::Special && rock) {
+	if (c.weather == Weather::Sand && m.kind == MoveKind::Special && rock) {
 		return fail("battle: the trainer AI's estimate of a special move at a Rock target in sand is not "
 		            "measured");
+	}
+	if (c.weather == Weather::Sun && (m.type == raw(Type::Fire) || m.type == raw(Type::Water))) {
+		return fail("battle: the trainer AI's estimate of a Fire or Water move in sun is not measured");
 	}
 	return {};
 }
@@ -1530,7 +1573,7 @@ Result<void> estimateAll(Scoring &c, const Battler *partner, std::uint32_t flags
 	for (std::size_t s = 0; s < c.moves.size(); ++s) {
 		if (c.moves[s] != nullptr && aiDamaging(*c.moves[s])) {
 			const Move used = sported(charged(*c.moves[s], c.self), c.sports);
-			if (auto r = sandEstimated(c, used); !r) {
+			if (auto r = weatherEstimated(c, used); !r) {
 				return r;
 			}
 			auto d = aiEstimate(c.self, c.target, used, c.data, c.selfSpeed, c.targetSpeed, c.targetScreens,
@@ -1557,7 +1600,7 @@ Result<void> estimateAll(Scoring &c, const Battler *partner, std::uint32_t flags
 		}
 		if ((*m)->effect == Effect::LevelDamage || ((*m)->power > 0 && (*m)->kind != MoveKind::Status)) {
 			const Move used = sported(charged(hidden(**m, *partner), *partner), c.sports);
-			if (auto r = sandEstimated(c, used); !r) {
+			if (auto r = weatherEstimated(c, used); !r) {
 				return r;
 			}
 			auto d = aiEstimate(*partner, c.target, used, c.data, c.partnerSpeed, c.targetSpeed, c.targetScreens,
@@ -1586,7 +1629,7 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 	Scoring c{.rng = rng, .self = self, .target = target, .partner = partner, .targetPartner = targetPartner,
 	          .fallenPartner = lasting.fallenPartner, .turn = turn,
 	          .data = data, .chanting = lasting.chanting, .targetLocked = lasting.targetLocked,
-	          .foreseeing = lasting.foreseeing, .settled = lasting.settled, .sports = lasting.sports, .screened = lasting.screened, .targetScreens = lasting.targetScreens, .gravity = lasting.gravity, .guarded = lasting.guarded, .targetGuarded = lasting.targetGuarded, .winds = lasting.winds, .sand = lasting.sand, .targetRocks = lasting.targetRocks, .targetEncored = lasting.targetEncored, .targetDisabled = lasting.targetDisabled, .nothingUsed = lasting.nothingUsed, .stockpile = lasting.stockpile,
+	          .foreseeing = lasting.foreseeing, .settled = lasting.settled, .sports = lasting.sports, .screened = lasting.screened, .targetScreens = lasting.targetScreens, .gravity = lasting.gravity, .guarded = lasting.guarded, .targetGuarded = lasting.targetGuarded, .winds = lasting.winds, .weather = lasting.weather, .targetRocks = lasting.targetRocks, .targetEncored = lasting.targetEncored, .targetDisabled = lasting.targetDisabled, .nothingUsed = lasting.nothingUsed, .stockpile = lasting.stockpile,
 	          .selfReserves = lasting.selfReserves, .targetReserves = lasting.targetReserves, .selfSpeed = lasting.selfSpeed, .targetSpeed = lasting.targetSpeed,
 	          .partnerSpeed = lasting.partnerSpeed};
 	for (std::size_t s = 0; s < self.moves.size(); ++s) {

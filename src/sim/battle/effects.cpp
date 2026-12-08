@@ -369,6 +369,12 @@ Weather weatherAt(const BattleState &state) {
 	return state.weather;
 }
 
+bool sunAbility(std::uint8_t ability) {
+	constexpr std::array kSunAbilities{Ability::LeafGuard, Ability::DrySkin, Ability::SolarPower,
+	                                   Ability::FlowerGift};
+	return std::ranges::any_of(kSunAbilities, [ability](Ability a) { return ability == a; });
+}
+
 Battler braced(const BattleState &state, std::uint8_t target) {
 	Battler b = state.battlers[target];
 	const bool rock = b.types[0] == raw(Type::Rock) || b.types[1] == raw(Type::Rock);
@@ -795,6 +801,8 @@ Result<void> secondary(Context &c, std::uint8_t target, Action &a) {
 				s.trapper[target] = c.who;
 			}
 		}
+	} else if ((e == Effect::IceFang || e == Effect::FreezeChance) && s.weather == Weather::Sun) {
+		return fail("battle: a freeze chance in sun is not measured");  // battle.md, Sunny Day
 	} else if (e == Effect::IceFang || e == Effect::FreezeChance) {
 		r = take(chanceToFreeze(s.rng, self, foe, m), a.statusTarget);
 	} else if (const RaiseChance *raise = raiseChanceOf(m)) {
@@ -1032,7 +1040,7 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 			return std::unexpected(struck.error());
 		}
 		auto d = damage(self, braced(s, target), *struck, c.data.types, a.critical, random, spread,
-		                screenedAt(s, target, *struck));
+		                screenedAt(s, target, *struck), weatherAt(s));
 		if (!d) {
 			return std::unexpected(d.error());
 		}
@@ -1192,7 +1200,7 @@ Result<void> playMultiHit(Context &c) {
 			}
 		}
 		auto d = damage(self, braced(c.state, target), c.move, c.data.types, critical, random, false,
-		                screenedAt(c.state, target, c.move));
+		                screenedAt(c.state, target, c.move), weatherAt(c.state));
 		if (!d) {
 			return std::unexpected(d.error());
 		}
@@ -1794,14 +1802,21 @@ Result<void> playSafeguard(Context &c) {
 	return {};
 }
 
-// Sandstorm (battle.md, Sandstorm): no draw; five turn ends of sand, a pass if it takes and one at the end;
-// it fails while sand is up, Cloud Nine or not.
-Result<void> playSandstorm(Context &c) {
+// The weather each weather move sets (battle.md, Sandstorm; Sunny Day).
+constexpr std::array<std::pair<Effect, Weather>, 2> kWeatherMoves{
+	{{Effect::Sandstorm, Weather::Sand}, {Effect::SunnyDay, Weather::Sun}}};
+
+// Sandstorm and Sunny Day (battle.md, Sandstorm; Sunny Day): no draw; five turn ends of the move's weather in
+// place of any other, a pass if it takes and one at the end; it fails while that weather is up, Cloud Nine or
+// not.
+Result<void> playWeather(Context &c) {
 	BattleState &s = c.state;
+	const auto *found = std::ranges::find(kWeatherMoves, static_cast<Effect>(c.move.effect),
+	                                      &std::pair<Effect, Weather>::first);
 	Action a = actionOf(c, c.who);
-	a.hit = s.weather != Weather::Sand;
+	a.hit = s.weather != found->second;
 	if (a.hit) {
-		s.weather = Weather::Sand;
+		s.weather = found->second;
 		s.weatherLeft = kWeatherTurns;
 		pass(s);
 	}
@@ -1876,15 +1891,18 @@ Result<void> playScreen(Context &c) {
 
 // Morning Sun, Synthesis and Moonlight, and Recover's moves: no draw; the user heals half its maximum HP, a
 // pass if it heals and one at the end; it fails at full HP (battle.md, Morning Sun). Morning Sun's moves in
-// sand heal a quarter, at least 1 (battle.md, Sandstorm).
+// sand heal a quarter, at least 1 (battle.md, Sandstorm), and in sun 20/30, at least 1 (battle.md, Sunny
+// Day).
 Result<void> playMorningSun(Context &c) {
 	Battler &self = c.state.battlers[c.who];
 	Action a = actionOf(c, c.who);
 	a.hit = self.hp < self.maxHp;
 	if (a.hit) {
-		const bool sand = c.move.effect == Effect::MorningSun && weatherAt(c.state) == Weather::Sand;
-		const std::uint32_t heal = sand ? std::max<std::uint32_t>(self.maxHp / kWeatherHealShare, 1u)
-		                                : std::uint32_t{self.maxHp} / kSunlessHealShare;
+		const Weather w = c.move.effect == Effect::MorningSun ? weatherAt(c.state) : Weather::None;
+		const std::uint32_t heal =
+			w == Weather::Sand  ? std::max<std::uint32_t>(self.maxHp / kWeatherHealShare, 1u)
+			: w == Weather::Sun ? std::max<std::uint32_t>(self.maxHp * kSunHealTop / kSunHealShare, 1u)
+			                    : std::uint32_t{self.maxHp} / kSunlessHealShare;
 		self.hp = static_cast<std::uint16_t>(std::min<std::uint32_t>(self.hp + heal, self.maxHp));
 		pass(c.state);
 	}
@@ -2352,7 +2370,7 @@ const Family kLockFamily{.handler = playLock, .chosen = true};
 const Family kChantFamily{.handler = playChant, .userSide = true};
 const Family kSafeguardFamily{.handler = playSafeguard, .userSide = true};
 const Family kTailwindFamily{.handler = playTailwind, .userSide = true};
-const Family kSandstormFamily{.handler = playSandstorm, .field = true};
+const Family kWeatherFamily{.handler = playWeather, .field = true};
 const Family kStealthRockFamily{.handler = playStealthRock, .foeSide = true};
 const Family kScreenFamily{.handler = playScreen, .userSide = true};
 const Family kMorningSunFamily{.handler = playMorningSun, .user = true};
@@ -2398,7 +2416,7 @@ const Family kCopycatFamily{.handler = playCopycat, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 130> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 131> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -2464,7 +2482,8 @@ const std::array<std::pair<Effect, const Family *>, 130> kFamilies{{
 	{Effect::LuckyChant, &kChantFamily},
 	{Effect::Safeguard, &kSafeguardFamily},
 	{Effect::Tailwind, &kTailwindFamily},
-	{Effect::Sandstorm, &kSandstormFamily},
+	{Effect::Sandstorm, &kWeatherFamily},
+	{Effect::SunnyDay, &kWeatherFamily},
 	{Effect::StealthRock, &kStealthRockFamily},
 	{Effect::FocusEnergy, &kFocusFamily},
 	{Effect::Poison, &kStatusFamily},
@@ -2698,7 +2717,7 @@ Result<void> pursue(BattleState &state, std::uint8_t who, std::uint8_t slot, std
 	}
 	const std::uint8_t random = randomFactor(state);
 	auto d = damage(self, braced(state, target), m, data.types, a.critical, random, false,
-	                screenedAt(state, target, m));
+	                screenedAt(state, target, m), weatherAt(state));
 	if (!d) {
 		return std::unexpected(d.error());
 	}

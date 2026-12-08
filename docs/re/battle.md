@@ -1867,6 +1867,52 @@ up, 78; with Rock and Steel taking the loss, 76; without the pass when it takes,
 Sand Stream's permanent sand; Smooth Rock; a battler underground or underwater (the engine plays neither);
 Solar Beam (halved in sand) and Weather Ball (a power 100 Rock move in sand), which the engine does not play.
 
+## Sunny Day
+
+**Effect 137** (Sunny Day 241, Fire, status, target 0x40: the field) sets the weather word to temporary sun in
+place of any other weather, with a count of 5. It fails while sun is up, with the count unchanged. No draw: a
+pass when it takes and one at the end, as Sandstorm (`~/pt-explainer/out/effects-137-267-159.txt`, part 1).
+Heat Rock adds turns; the engine refuses every held item.
+
+At each turn's end, in sand's place among the field's steps, the count falls by 1; at 0 the sun stops. Sun
+hurts no battler but those with Dry Skin or Solar Power, which lose an eighth of the maximum HP (`likely`).
+The engine refuses Leaf Guard, Dry Skin, Solar Power and Flower Gift on any battler while sun is up: what each
+does in it is not measured.
+
+While sun is up and no standing battler has Cloud Nine or Air Lock:
+- a Fire move's damage is x 15 / 10, rounded down, and a Water move's / 2, after the screens and the spread
+  3/4 and before the 2 added (so before the random factor, STAB and the chart);
+- Morning Sun, Synthesis and Moonlight heal 20/30 of the maximum HP, at least 1; Recover's moves still heal
+  half;
+- no battler is frozen: the engine refuses a freeze chance in sun.
+
+The AI:
+- flag 0: -8 with sun already up, Cloud Nine or not; before it, -10 at a target with Hydration and a status
+  (`likely`: no record has Hydration). With the AI's own ability Flower Gift, Leaf Guard or Solar Power the
+  game skips to the sun test, which the engine refuses. Its ability loads are Hydration's;
+- flag 1: no change; at a target four times weak to Fire it is refused (a draw there is a `guess`);
+- flag 2: -1 below 40% HP, else +1 with hail, rain or sand up (the engine plays neither hail nor rain), else
+  terms for Flower Gift and Leaf Guard, which are refused; no draw (`likely`: no record turns on it);
+- flag 3: no change;
+- flag 7: terms only for an AI or partner with Leaf Guard, Flower Gift, Dry Skin or Solar Power, which are
+  refused. With no partner standing it is refused, as Sandstorm's;
+- a Fire or Water move's estimate in sun is refused: whether the estimate reads the weather is not measured
+  (played with sun's step, the foes' turns came out the same with it and without).
+
+`confirmed`: `battle_doubles.py`'s sun cases, each with every battler at 999 HP for eight turns, so the sun
+runs out and comes again. For the player battlers against Tackle and Growl or Leer, Sunny Day beside Water
+Gun, Sandstorm, Ember, and Morning Sun at 300 of 999 HP; for the foes against Tackle, Sunny Day beside Ember
+and Water Gun, and beside Growl. 36 cases: 244 of 288 turns the same. 41 are refused: the foes' estimates of
+Ember and Water Gun in sun. The other 3 follow a level gained, which resets the harness's 999 HP, as in the
+known differences. With Fire's x 15 / 10 removed, 206 of them are the same; with it after the 2 added, 207;
+with Water's / 2 removed, 204; with no failure while sun is up, 107; with a failure while any weather is up
+(so Sandstorm and Sunny Day do not replace each other), 197; with Morning Sun's half heal in sun, 238; without
+flag 0's -8, 233.
+
+**Not measured:** Dry Skin, Solar Power, Leaf Guard and Flower Gift; Cloud Nine and Air Lock; Heat Rock;
+Drought's permanent sun; a freeze chance in sun; Hydration; flags 2 and 7; Solar Beam (no charge turn in sun),
+Thunder (accuracy 50 in sun) and Weather Ball, which the engine does not play.
+
 ## Stealth Rock
 
 **Effect 266** (Stealth Rock 446, Rock, status, accuracy 0, target 0x80: the foes' side) sets bit 0x80 of the

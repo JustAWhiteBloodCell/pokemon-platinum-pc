@@ -101,6 +101,9 @@ void unlock(BattleState &state, std::uint8_t battler);
 // The weather whose effects hold: none while a standing battler has Cloud Nine or Air Lock (battle.md,
 // Sandstorm).
 [[nodiscard]] Weather weatherAt(const BattleState &state);
+// Leaf Guard, Dry Skin, Solar Power and Flower Gift, which work in sun: what each does there is not measured,
+// so they are refused while it is up (battle.md, Sunny Day).
+[[nodiscard]] bool sunAbility(std::uint8_t ability);
 // `target` as a move's damage reads it: in sand, a Rock type's Special Defence x 15 / 10 (battle.md,
 // Sandstorm).
 [[nodiscard]] Battler braced(const BattleState &state, std::uint8_t target);

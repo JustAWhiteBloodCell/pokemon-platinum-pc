@@ -944,6 +944,34 @@ CASES.update({
 	                             **BIG})
 	   for k in range(6)},
 })
+# Sunny Day (241, effect 137), every battler at 999 HP so it runs out and comes again in eight turns: beside
+# Water Gun, Sandstorm (one weather in place of the other), Ember, and Morning Sun at 300 HP (the heal) for
+# the player battlers against Tackle and Growl or Leer; and for the foes beside Ember and Water Gun, and Growl
+# (flag 0's -8).
+SUNNY_DAY, WATER_GUN = 241, 55
+CASES.update({
+	**{f"sun-player{k}": Case((0xF5000000 + 0x2F4051F * k) & 0xFFFFFFFF, 8,
+	                          {**moves(0, SUNNY_DAY, EMBER), **moves(2, WATER_GUN, SUNNY_DAY), **PLAIN_FOES,
+	                           **BIG})
+	   for k in range(6)},
+	**{f"sun-foes{k}": Case((0xF6000000 + 0x30516A1 * k) & 0xFFFFFFFF, 8,
+	                        {**PLAYER, **moves(1, EMBER, SUNNY_DAY), **moves(3, SUNNY_DAY, WATER_GUN), **BIG})
+	   for k in range(6)},
+	**{f"sun-sand{k}": Case((0xF7000000 + 0x2F4051F * k) & 0xFFFFFFFF, 8,
+	                        {**moves(0, SUNNY_DAY, EMBER), **moves(2, SANDSTORM, WATER_GUN), **PLAIN_FOES,
+	                         **BIG})
+	   for k in range(6)},
+	**{f"sun-growl{k}": Case((0xF9000000 + 0x2F4051F * k) & 0xFFFFFFFF, 8,
+	                         {**PLAYER, **moves(1, SUNNY_DAY, 45), **moves(3, 45, SUNNY_DAY), **BIG})
+	   for k in range(6)},
+	**{f"sun-fire{k}": Case((0xFA000000 + 0x30516A1 * k) & 0xFFFFFFFF, 8,
+	                        {**moves(0, SUNNY_DAY, 33), **moves(2, EMBER, 33), **PLAIN_FOES, **BIG})
+	   for k in range(6)},
+	**{f"sun-heal{k}": Case((0xF8000000 + 0x30516A1 * k) & 0xFFFFFFFF, 8,
+	                        {**moves(0, SUNNY_DAY, 33), **moves(2, MORNING_SUN, 33), **PLAIN_FOES, **BIG,
+	                         (2, HP): u16(300)})
+	   for k in range(6)},
+})
 # Bug Bite (450) and Pluck (365), effect 224, and Knock Off (282, effect 188), with no item held anywhere:
 # beside Tackle for the player battlers against Tackle and Growl or Leer, and for the foes, every battler at 999
 # HP.

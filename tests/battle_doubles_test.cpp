@@ -468,6 +468,42 @@ void sandstorm() {
 	PT_CHECK(t && s.weather == Weather::None && s.weatherLeft == 0 && t->sanded[0] == 0);
 }
 
+// Sunny Day (battle.md, Sunny Day): five turn ends, failing while up, hurting nobody; Sandstorm puts sand in
+// its place; a Fire move's damage x 15 / 10 and a Water move's / 2 before the 2 added; Cloud Nine stops it.
+void sunnyDay() {
+	Data d = data();
+	constexpr std::uint16_t kSunMove = 97, kSandMove = 98;  // not the ROM's numbers
+	d.moves[kSunMove] = mv(raw(Effect::SunnyDay), raw(MoveKind::Status), 0, raw(Target::Field));
+	d.moves[kSandMove] = mv(raw(Effect::Sandstorm), raw(MoveKind::Status), 0, raw(Target::Field));
+	BattleState s = four(20, 10, 19, 9, 0x5D41);
+	s.battlers[0].moves = {kSunMove, kSandMove, 45, 0};
+	s.battlers[0].pp = {5, 5, 35, 0};
+	s.battlers[2].moves = {45, 0, 0, 0};
+	auto t = step(s, {.player = {Choice{0, 0}, Choice{0, 1}}}, d);
+	PT_CHECK(t && s.weather == Weather::Sun && s.weatherLeft == kWeatherTurns - 1 &&
+	         std::ranges::all_of(t->sanded, [](std::uint16_t x) { return x == 0; }));
+	t = step(s, {.player = {Choice{0, 0}, Choice{0, 1}}}, d);  // again while up: it fails
+	const auto again = actionBy(t, 0);
+	PT_CHECK(again && !again->hit && s.weatherLeft == kWeatherTurns - 2);
+	Move fire = mv(0, raw(MoveKind::Special), 40, raw(Target::Chosen)), water = fire, plain = fire;
+	fire.type = raw(Type::Fire);
+	water.type = raw(Type::Water);
+	const auto dealt = [&](const Move &m, Weather w) {
+		auto x =
+			damage(s.battlers[0], s.battlers[1], m, d.types, false, kRandomTop, false, Screened::None, w);
+		return x ? int(*x) - int(kFormulaBase) : -1;
+	};
+	const int base = dealt(fire, Weather::None);
+	PT_CHECK(base > 0 && base == dealt(water, Weather::None) && dealt(fire, Weather::Sun) == base * 15 / 10 &&
+	         dealt(water, Weather::Sun) == base / 2 && dealt(water, Weather::Sand) == base &&
+	         dealt(plain, Weather::Sun) == dealt(plain, Weather::None));
+	s.battlers[2].ability = raw(Ability::CloudNine);
+	PT_CHECK(weatherAt(s) == Weather::None);
+	s.battlers[2].ability = 0;
+	t = step(s, {.player = {Choice{1, 0}, Choice{0, 1}}}, d);
+	PT_CHECK(t && s.weather == Weather::Sand && s.weatherLeft == kWeatherTurns - 1);
+}
+
 // Stealth Rock (battle.md, Stealth Rock): rocks on the foes' side, failing while there; a member coming in
 // there loses its maximum HP over 8 at a neutral Rock score, over 2 at four times; nothing with Magic Guard.
 void stealthRock() {
@@ -1951,6 +1987,7 @@ int main() {
 	safeguard();
 	tailwind();
 	sandstorm();
+	sunnyDay();
 	stealthRock();
 	itemless();
 	protect();

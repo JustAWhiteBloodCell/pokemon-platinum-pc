@@ -218,9 +218,10 @@ std::uint64_t typeFactored(std::uint64_t x, std::uint8_t type, const Battler &de
 
 namespace {
 
-// The formula up to the random factor: stats, power, a burn, a screen, the spread 3/4, the 2 added and a critical hit.
+// The formula up to the random factor: stats, power, a burn, a screen, the spread 3/4, the weather, the 2
+// added and a critical hit.
 Result<std::uint64_t> baseDamage(const Battler &attacker, const Battler &defender, const Move &move, bool critical,
-                                 std::uint8_t random, bool spread, Screened screened) {
+                                 std::uint8_t random, bool spread, Screened screened, Weather weather) {
 	if (move.kind == MoveKind::Status || move.power == 0) {
 		return fail("battle: damage of a status move");
 	}
@@ -261,6 +262,11 @@ Result<std::uint64_t> baseDamage(const Battler &attacker, const Battler &defende
 	if (spread) {
 		x = x * kSpreadTop / kSpreadShare;
 	}
+	if (weather == Weather::Sun && move.type == raw(Type::Fire)) {  // battle.md, Sunny Day
+		x = x * kSunFireTenths / kTenths;
+	} else if (weather == Weather::Sun && move.type == raw(Type::Water)) {
+		x /= kSunWaterShare;
+	}
 	x += kFormulaBase;
 	if (critical) {
 		x *= kCriticalFactor;
@@ -271,8 +277,9 @@ Result<std::uint64_t> baseDamage(const Battler &attacker, const Battler &defende
 }  // namespace
 
 Result<std::uint16_t> damage(const Battler &attacker, const Battler &defender, const Move &move,
-                             const TypeTable &types, bool critical, std::uint8_t random, bool spread, Screened screened) {
-	auto base = baseDamage(attacker, defender, move, critical, random, spread, screened);
+                             const TypeTable &types, bool critical, std::uint8_t random, bool spread,
+                             Screened screened, Weather weather) {
+	auto base = baseDamage(attacker, defender, move, critical, random, spread, screened, weather);
 	if (!base) {
 		return std::unexpected(base.error());
 	}
@@ -286,7 +293,7 @@ Result<std::uint16_t> damage(const Battler &attacker, const Battler &defender, c
 
 Result<std::uint16_t> foreseenDamage(const Battler &attacker, const Battler &defender, const Move &move,
                                      std::uint8_t random) {
-	auto base = baseDamage(attacker, defender, move, false, random, false, Screened::None);
+	auto base = baseDamage(attacker, defender, move, false, random, false, Screened::None, Weather::None);
 	if (!base) {
 		return std::unexpected(base.error());
 	}

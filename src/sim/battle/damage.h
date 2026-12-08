@@ -41,10 +41,12 @@ using Screens = std::array<Screened, 2>;  // by kReflect and kLightScreen
 
 // The damage formula (battle.md, "Damage"), stages applied to the stats first. `random` is 85-100. `spread`: a
 // double battle's 3/4 for a move that reaches more than one battler (battle.md, Double battles: spread moves).
+// `weather`: the weather that holds, for sun's Fire and Water step (battle.md, Sunny Day).
 [[nodiscard]] Result<std::uint16_t> damage(const Battler &attacker, const Battler &defender,
                                            const formats::move::Move &move, const formats::move::TypeTable &types,
                                            bool critical, std::uint8_t random, bool spread = false,
-                                           Screened screened = Screened::None);
+                                           Screened screened = Screened::None,
+                                           Weather weather = Weather::None);
 
 // Gyro Ball's power from the user's and the target's compared speeds (battle.md, Gyro Ball): 25 times the target's
 // over the user's, plus 1, at most 150. A user of speed 0 is refused.
