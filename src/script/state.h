@@ -70,8 +70,9 @@ enum class Until : std::uint8_t {
 	ExtraSave = 34,  // whoever keeps the save to have made the extra save data (command 726)
 	TramRide = 35,  // the field to have made the tram ride 527 asked for
 	Sail = 36,  // the field to have made the trip 573 asked for
+	Records = 37,  // the records screen 437 opened to close
 };
-inline constexpr Until kLastUntil = Until::Sail;
+inline constexpr Until kLastUntil = Until::Records;
 // The Eterna Gym's count of turns, kept in this variable, and its last value; 714 at the last does nothing but wait
 // one pass (game-scripts.md, Commands 713 and 714).
 inline constexpr std::uint16_t kGymTurnVariable = 0x404B;
@@ -133,6 +134,9 @@ struct GoodsShop {
 	bool operator==(const GoodsShop &) const = default;
 };
 inline constexpr std::uint8_t kGoodsKind = 1, kLastGoodsKind = 2;
+// The records screen 437 opens (game-scripts.md, Command 437): its operand is 0 to this less 1, and the operand modulo
+// kRecordLists picks the list (0 battles, 1 Pokémon, 2 contests).
+inline constexpr std::uint8_t kRecordScreens = 6, kRecordLists = 3;
 inline constexpr std::array<std::uint8_t, kLastGoodsKind> kGoodsLists{2, 7};  // by kind, from 1
 
 // An option of the choice menu (command 66): an entry of the menu's bank, and the value an A on it gives.
@@ -775,6 +779,8 @@ struct ScriptState {
 	std::optional<Shop> shop;
 	// The shop of goods 329 or 330 opened, until whoever runs it closes it and clears this. Play runs none yet (O125).
 	std::optional<GoodsShop> goodsShop;
+	// The records screen 437 opened, by its operand, until whoever runs it closes it and clears this (O138).
+	std::optional<std::uint8_t> recordsScreen;
 	// The warp 190 asked for, until the field makes it and clears this.
 	std::optional<WarpTo> warpTo;
 	// The choice menu, from 64 or 65 until it is answered.

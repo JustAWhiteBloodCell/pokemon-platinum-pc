@@ -309,6 +309,20 @@ Result<Flow> openGoodsShop(Machine &m, std::uint8_t kind) {
 	return Flow::Yield;
 }
 
+// 437 (game-scripts.md, Command 437): a value picking the records screen, 0-5; waits until the screen is closed.
+Result<Flow> onShowRecords(Machine &m) {
+	auto screen = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	if (!screen) {
+		return std::unexpected(screen.error());
+	}
+	if (*screen >= kRecordScreens) {
+		return fail(std::format("437 with {}: only 0-{} are known", *screen, kRecordScreens - 1));
+	}
+	m.state().recordsScreen = static_cast<std::uint8_t>(*screen);
+	m.context().until = Until::Records;
+	return Flow::Yield;
+}
+
 // 327: its operand is read and not used.
 Result<Flow> onOpenBadgeShop(Machine &m) {
 	if (auto unused = m.u16(); !unused) {
@@ -709,6 +723,7 @@ void addPartyCommands(Commands &c) {
 	c.set(Command::OpenBadgeShop, onOpenBadgeShop);
 	c.set(Command::OpenGoodsShop, [](Machine &m) { return openGoodsShop(m, kGoodsKind); });
 	c.set(Command::OpenShop330, [](Machine &m) { return openGoodsShop(m, kLastGoodsKind); });
+	c.set(Command::ShowRecords, onShowRecords);
 	c.set(Command::IsMachine, given(Command::IsMachine, isMachineAnswer));
 	c.set(Command::IsPlate, given(Command::IsPlate, isPlateAnswer));
 	c.set(Command::ItemPocket, given(Command::ItemPocket, itemPocketAnswer));

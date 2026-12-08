@@ -213,6 +213,7 @@ Result<Next> afterGift(ScriptState &state, Context &c, const Input &) {
 }
 Result<Next> afterTramRide(ScriptState &state, Context &, const Input &) { return holdIf(state.tramRide.has_value()); }
 Result<Next> afterSail(ScriptState &state, Context &, const Input &) { return holdIf(state.sail.has_value()); }
+Result<Next> afterRecords(ScriptState &state, Context &, const Input &) { return holdIf(state.recordsScreen.has_value()); }
 Result<Next> afterExtraSave(ScriptState &state, Context &, const Input &) { return holdIf(state.extraSaveAsked); }
 Result<Next> afterSave(ScriptState &state, Context &c, const Input &) {
 	return answerWhenDone(state, c, state.saveAsked, state.saveWritten);
@@ -311,6 +312,7 @@ constexpr std::array<Wait, static_cast<std::size_t>(kLastUntil) + 1> kWaits = []
 	at(Until::ExtraSave, afterExtraSave);
 	at(Until::TramRide, afterTramRide);
 	at(Until::Sail, afterSail);
+	at(Until::Records, afterRecords);
 	at(Until::Door, afterDoor);
 	at(Until::Starter, afterStarter);
 	at(Until::Gift, afterGift);

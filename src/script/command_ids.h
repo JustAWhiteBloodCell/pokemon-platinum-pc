@@ -273,6 +273,7 @@ enum class Command : std::uint16_t {
 	BufferPaddedNumber = 757,
 	RideTram = 527,
 	Sail = 573,
+	ShowRecords = 437,
 	HasBadEgg = 695,
 	HasEventMember = 811,
 	SetUpLift = 603,

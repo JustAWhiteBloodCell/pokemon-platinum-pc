@@ -34,7 +34,7 @@ constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 1
 						callScript = 20, endCalled = 21, getMovement = 685,
 						bufferRivalName = 206, getDoubleTrainer = 233, move = 94, waitMoves = 95,
 						trainerMusic = 234, canFightDouble = 238,
-						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808, waitKeyOrWay = 50, hasSpecies = 610, hasEventMember = 811, setUpOwnMenuToo = 69, makeExtraSave = 726, hasBadEgg = 695, closeField = 504, addToRecord = 821, bufferPaddedNumber = 757, rideTram = 527, sail = 573, addListedPerson = 785, removeListedPerson = 786,
+						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808, waitKeyOrWay = 50, hasSpecies = 610, hasEventMember = 811, setUpOwnMenuToo = 69, makeExtraSave = 726, hasBadEgg = 695, closeField = 504, addToRecord = 821, bufferPaddedNumber = 757, rideTram = 527, sail = 573, showRecords = 437, addListedPerson = 785, removeListedPerson = 786,
 						showBoard = 54, buildBoard = 55, boardRequest = 56, waitBoard = 57, boardPage = 58, leaveSign = 59, yesNo = 62,
 						settleTalker = 523,
 						openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232,
@@ -194,6 +194,7 @@ void saveAndLoad() {
 	s.listedPeople = {{131, false}, {130, true}};
 	s.warpTo = script::WarpTo{411, 5, 6, 3};
 	s.sail = script::Sail{3, 3, 288, 100, 502};
+	s.recordsScreen = 5;
 	s.menu = script::Menu{20, 1, 1, true, 0x8004, 361, {{0, 7}, {1, 9}}, true, 3, true, false};
 	s.journal = {0x10, 0x50013, 0, 0};
 	s.group1[0] = script::Record{1, 3, {}, 0, 0};
@@ -1427,6 +1428,27 @@ void flow() {
 		PT_CHECK(trip(3, 3, std::uint8_t{1 << 2}) == skipped && trip(2, 0, std::uint8_t{0}) == skipped);
 		PT_CHECK(!trip(4, 0, std::nullopt) && !trip(0, 4, std::nullopt) && !trip(3, 0, std::nullopt));
 	}
+	// 437 opens the records screen its value picks and waits until it is closed; past 5 is refused
+	// (tools/harness/script_records_screen.py).
+	{
+		const auto shown = [&](std::uint16_t screen) {
+			Builder rb(1);
+			rb.entry(0);
+			rb.op(setNumber).u16(0x8004).u16(2).op(showRecords).u16(screen).op(setNumber).u16(0x4000).u16(1).op(cmd::end);
+			const Blob rf = rb.done();
+			script::ScriptState rs;
+			if (!script::start(rs, one(rf), {0, 0, 0}) || !script::step(rs, commands, one(rf), {})) {
+				return std::optional<std::uint8_t>{};
+			}
+			const std::optional<std::uint8_t> asked = rs.recordsScreen;
+			PT_CHECK(script::load(script::save(rs)) == rs);
+			PT_CHECK(script::step(rs, commands, one(rf), {}) && rs.contexts.size() == 1);
+			rs.recordsScreen.reset();
+			PT_CHECK(script::step(rs, commands, one(rf), {}) && rs.contexts.empty() && script::variable(rs, 0x4000) == 1);
+			return asked;
+		};
+		PT_CHECK(shown(0) == 0 && shown(5) == 5 && shown(0x8004) == 2 && !shown(6));
+	}
 	// 785 and 786 ask the field to add and remove people of the zone's own list, in order, by a value each, in the same
 	// frame; more than 19 at once is refused (tools/harness/script_listed_people.py).
 	{
@@ -2639,6 +2661,7 @@ void playersRom() {
 				// No shops here: each one is closed at once; no field: each warp is made at once.
 				s.shop.reset();
 				s.goodsShop.reset();
+				s.recordsScreen.reset();
 				s.warpTo.reset();
 				// No party here: each Pokémon given (150) is taken at once.
 				if (s.gift) {
