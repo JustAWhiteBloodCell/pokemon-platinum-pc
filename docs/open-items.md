@@ -119,3 +119,4 @@
 | O133 | Command 726 (game-scripts.md, Command 726): play does not make the extra save data or set bit 0 of section 10 + 0x74D, so it never clears `ScriptState::extraSaveAsked`, and the game's 436 frames are not kept | A script with 726 waits for ever in play |
 | O134 | Command 695 (game-scripts.md, Command 695): play gives no `Input::partyBadSlots`, so 695 stops its script; the game's 2 or 3 frames of scan when no member is bad are not kept | The 5 scripts with 695 stop in play |
 | O135 | Command 504 (game-scripts.md, Command 504): play does not close the field map while `ScriptState::fieldClosed` is set; it goes on drawing and running the map until 161 | The map still shows and runs between a script's 504 and its 161 |
+| O136 | Command 757 (game-scripts.md, Command 757): play does not build a `Text::PaddedNumber` buffer's text (its digits after spaces or zeros) from `ScriptState::bufferNumbers` | A message with 757's number does not show it in play |

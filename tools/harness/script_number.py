@@ -1,10 +1,15 @@
-"""Command 213, a number in a message buffer (game-scripts.md, Command 213), from the house state of
+"""Commands 213 and 757, a number in a message buffer (game-scripts.md, Commands 213 and 757), from the house state of
 script_commands.py: as the test-bed script's 73 starts, the test-bed script after 73 is rewritten to `40 0x800C v`, `213 1 0x800C`
 (or `213 2 5`), a cry and 2. The routine that puts a string in a message buffer (PUT, as script_othername.py) is
 watched: r1 is the buffer, r2 the string. Checked, each from a fresh load: 0, 7, 123 and 65535 in 0x800C put their
 decimal digits, codes 0x121 + digit with no leading zeros, in buffer 1; `213 2 5` puts 5 in buffer 2; each in the
-script's frame, the cry in the same frame.
-About 30 s. usage: run.sh script_number.py ROM
+script's frame, the cry in the same frame. 757 (a byte buffer, a 4-byte value, a style and a count of digits) puts:
+- with style 1, spaces (0x1E2) before the digits up to the count: 1234 in 6 gives two spaces, and 120000 in 6 none;
+- with style 2, zeros (0x121): 1234 in 6 gives 001234;
+- with style 0, the digits alone whatever the count (1234 with 6, 0 with 3), and with style 3 too (7 with 4);
+- with more digits than the count (1,234,567 in 3, style 1), the last 2 digits after a code that is no digit (0xE2);
+each in the script's frame, the cry in the same frame.
+About 1 min. usage: run.sh script_number.py ROM
 """
 import struct
 import sys
@@ -62,6 +67,16 @@ def main() -> int:
         ok = got[:1] == [(cry, buffer, digits(v))]
         failed += not ok
         print(f"{'ok  ' if ok else 'FAIL'} {name}: {got}", flush=True)
+    space, zero = 0x1E2, 0x121
+    padded = [((0, 1234, 1, 6), [space, space] + digits(1234)), ((0, 1234, 2, 6), [zero, zero] + digits(1234)),
+              ((0, 1234, 0, 6), digits(1234)), ((1, 120000, 1, 6), digits(120000)), ((0, 0, 0, 3), digits(0)),
+              ((0, 7, 3, 4), digits(7)), ((2, 1234567, 1, 3), [0xE2] + digits(67))]
+    for (buffer, v, style, count), want in padded:
+        got = ran(nds, words(757)[:2] + bytes([buffer]) + struct.pack("<I", v) + bytes([style, count]))
+        cry = next((g[1] for g in got if g[0] == "cry"), None)
+        ok = got[:1] == [(cry, buffer, want)]
+        failed += not ok
+        print(f"{'ok  ' if ok else 'FAIL'} 757 {buffer} {v} {style} {count}: {got}", flush=True)
     return 1 if failed else 0
 
 

@@ -34,7 +34,7 @@ constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 1
 						callScript = 20, endCalled = 21, getMovement = 685,
 						bufferRivalName = 206, getDoubleTrainer = 233, move = 94, waitMoves = 95,
 						trainerMusic = 234, canFightDouble = 238,
-						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808, waitKeyOrWay = 50, hasSpecies = 610, hasEventMember = 811, setUpOwnMenuToo = 69, makeExtraSave = 726, hasBadEgg = 695, closeField = 504, addListedPerson = 785, removeListedPerson = 786,
+						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808, waitKeyOrWay = 50, hasSpecies = 610, hasEventMember = 811, setUpOwnMenuToo = 69, makeExtraSave = 726, hasBadEgg = 695, closeField = 504, addToRecord = 821, bufferPaddedNumber = 757, addListedPerson = 785, removeListedPerson = 786,
 						showBoard = 54, buildBoard = 55, boardRequest = 56, waitBoard = 57, boardPage = 58, leaveSign = 59, yesNo = 62,
 						settleTalker = 523,
 						openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232,
@@ -1004,6 +1004,59 @@ void flow() {
 		script::ScriptState pastRecords, noCaps;
 		PT_CHECK(script::start(pastRecords, one(pastf), {0, 0, 0}) && !script::step(pastRecords, commands, one(pastf), in));
 		PT_CHECK(script::start(noCaps, one(countFile), {0, 0, 0}) && !script::step(noCaps, commands, one(countFile), {}));
+	}
+	// 757 puts a 4-byte number in a buffer with its count of digits and padding by its style; more digits than the
+	// count, or a style past 3, is refused (tools/harness/script_number.py).
+	{
+		const auto put = [&](std::uint8_t slot, std::uint32_t v, std::uint8_t style, std::uint8_t count) {
+			Builder pb(1);
+			pb.entry(0);
+			pb.op(bufferPaddedNumber).u8(slot).u16(static_cast<std::uint16_t>(v)).u16(static_cast<std::uint16_t>(v >> 16));
+			pb.u8(style).u8(count).op(cmd::end);
+			const Blob pf = pb.done();
+			script::ScriptState ps;
+			const bool ran = script::start(ps, one(pf), {0, 0, 0}) && script::step(ps, commands, one(pf), {});
+			PT_CHECK(script::load(script::save(ps)) == ps);
+			return ran && ps.buffers[slot] == script::Text::PaddedNumber ? std::optional{ps.bufferNumbers[slot]} : std::nullopt;
+		};
+		using script::BufferNumber, script::NumberPad;
+		PT_CHECK((put(0, 1234, 1, 6) == BufferNumber{1234, 6, NumberPad::Spaces}));
+		PT_CHECK((put(0, 1234, 2, 6) == BufferNumber{1234, 6, NumberPad::Zeros}));
+		PT_CHECK((put(0, 1234, 0, 6) == BufferNumber{1234, 4, NumberPad::None}));
+		PT_CHECK((put(1, 120000, 1, 6) == BufferNumber{120000, 6, NumberPad::Spaces}));
+		PT_CHECK((put(0, 0, 0, 3) == BufferNumber{0, 1, NumberPad::None}));
+		PT_CHECK((put(0, 7, 3, 4) == BufferNumber{7, 4, NumberPad::None}));
+		PT_CHECK(!put(2, 1234567, 1, 3) && !put(0, 7, 4, 4));
+	}
+	// 821 adds a 4-byte amount to a game record, the sum taken in 32 bits, up to its cap
+	// (tools/harness/script_records.py).
+	{
+		std::vector<std::uint32_t> recordCaps(script::kRecordCount, script::kWideCap);
+		recordCaps[0x73] = script::kNarrowCap;
+		recordCaps[0x23] = script::kWideLargerCap;
+		script::Input in;
+		in.recordCaps = recordCaps;
+		const auto added = [&](std::uint16_t id, std::uint32_t start, std::uint32_t amount) -> std::optional<std::uint32_t> {
+			Builder ab(1);
+			ab.entry(0);
+			ab.op(addToRecord).u16(id).u16(static_cast<std::uint16_t>(amount)).u16(static_cast<std::uint16_t>(amount >> 16));
+			ab.op(cmd::end);
+			const Blob af = ab.done();
+			script::ScriptState as;
+			if (id < script::kRecordCount) {
+				as.records[id] = start;
+			}
+			if (!script::start(as, one(af), {0, 0, 0}) || !script::step(as, commands, one(af), in) || !as.contexts.empty()) {
+				return std::nullopt;
+			}
+			return as.records[id];
+		};
+		PT_CHECK(added(0x23, 5, 100'000) == 100'005u);
+		PT_CHECK(added(0x23, 999'999'000, 999'999) == script::kWideLargerCap);
+		PT_CHECK(added(0x31, 999'000, 1'000) == script::kWideCap);
+		PT_CHECK(added(0x73, 9'950, 100) == script::kNarrowCap);
+		PT_CHECK(added(0x23, 5, 0xFFFF'FFFFu) == 4u);
+		PT_CHECK(!added(0x94, 0, 1));
 	}
 	// 696 writes a record of kind 10 of a party slot (a value) into group 2 as 566 writes its own: the date, the
 	// species, gender, language, game and name; a second leaves it (tools/harness/script_member_record.py). A slot past the

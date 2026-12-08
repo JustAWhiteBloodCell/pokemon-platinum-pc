@@ -510,6 +510,27 @@ Result<Flow> onCountRecord(Machine &m) {
 	return Flow::Continue;
 }
 
+// 821 (game-scripts.md, Command 821): game record n (a number) gains a 4-byte amount, the sum taken in 32 bits, up to
+// its cap.
+Result<Flow> onAddToRecord(Machine &m) {
+	auto id = m.u16();
+	auto amount = id ? m.s32() : std::unexpected(id.error());
+	if (!amount) {
+		return std::unexpected(amount.error());
+	}
+	if (*id >= kRecordCount) {
+		return fail(std::format("821 adds to record {:#x}, past the {:#x} records", *id, kRecordCount));
+	}
+	const std::span<const std::uint32_t> caps = m.input().recordCaps;
+	if (caps.size() != kRecordCount) {
+		return fail("821 needs the records' caps from the ARM9 code");
+	}
+	std::uint32_t &record = m.state().records[*id];
+	const auto sum = static_cast<std::uint32_t>(record + static_cast<std::uint32_t>(*amount));
+	record = sum < caps[*id] ? sum : caps[*id];
+	return Flow::Continue;
+}
+
 Result<Flow> onAddScore(Machine &m) {
 	auto event = m.u16();
 	if (!event) {
@@ -565,6 +586,7 @@ void addSaveCommands(Commands &c) {
 	c.set(Command::AddScore, onAddScore);
 	c.set(Command::AddRecord, onAddRecord);
 	c.set(Command::CountRecord, onCountRecord);
+	c.set(Command::AddToRecord, onAddToRecord);
 	c.set(Command::RecordMember, onRecordMember);
 	c.set(Command::CountStars, onCountStars);
 	c.set(Command::RecordRoom, onRecordRoom);

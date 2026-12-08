@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 102;
+constexpr std::uint32_t kVersion = 103;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -332,6 +332,11 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	}
 	for (const std::uint16_t v : s.bufferValues) {
 		put(out, v, 2);
+	}
+	for (const BufferNumber &n : s.bufferNumbers) {
+		put(out, n.value, 4);
+		put(out, n.digits, 1);
+		put(out, static_cast<std::uint8_t>(n.pad), 1);
 	}
 	put(out, s.gender, 1);
 	put(out, s.number, 2);
@@ -869,6 +874,15 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	}
 	for (std::uint16_t &v : s.bufferValues) {
 		v = static_cast<std::uint16_t>(r.get(2));
+	}
+	for (BufferNumber &n : s.bufferNumbers) {
+		n.value = static_cast<std::uint32_t>(r.get(4));
+		n.digits = static_cast<std::uint8_t>(r.get(1));
+		const auto pad = r.get(1);
+		if (pad > static_cast<std::uint8_t>(kLastNumberPad)) {
+			return fail("the script state has a number's padding out of range");
+		}
+		n.pad = static_cast<NumberPad>(pad);
 	}
 	const auto gender = r.get(1);
 	if (gender > 1) {

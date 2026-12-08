@@ -148,6 +148,38 @@ Result<Flow> onWaitKeyOrWay(Machine &m) {
 	return Flow::Yield;
 }
 
+// 757 (game-scripts.md, Command 757): a buffer (a byte), a 4-byte number, a style and a count of digits. Style 0 takes
+// the number's own count and pads nothing, 1 pads with spaces, 2 with zeros, 3 pads nothing. A number with more digits
+// than the count gives a text not known, and so do styles past 3.
+Result<Flow> onBufferPaddedNumber(Machine &m) {
+	auto n = m.u8();
+	auto value = n ? m.s32() : std::unexpected(n.error());
+	auto style = value ? m.u8() : std::unexpected(value.error());
+	auto count = style ? m.u8() : std::unexpected(style.error());
+	if (!count) {
+		return std::unexpected(count.error());
+	}
+	if (*n >= bufferCount) {
+		return fail(std::format("757: message buffer {} is past the {} kept", *n, bufferCount));
+	}
+	constexpr std::array<NumberPad, 4> kPads{NumberPad::None, NumberPad::Spaces, NumberPad::Zeros, NumberPad::None};
+	if (*style >= kPads.size()) {
+		return fail(std::format("757 with style {}: what the game writes is not known", *style));
+	}
+	const auto number = static_cast<std::uint32_t>(*value);
+	std::uint8_t own = 1;
+	for (std::uint32_t rest = number / 10; rest != 0; rest /= 10) {
+		++own;
+	}
+	const std::uint8_t digits = *style == 0 ? own : *count;
+	if (own > digits) {
+		return fail(std::format("757: {} has more than {} digits, and the game's text for it is not known", number, digits));
+	}
+	m.state().buffers[*n] = Text::PaddedNumber;
+	m.state().bufferNumbers[*n] = BufferNumber{number, digits, kPads[*style]};
+	return Flow::Continue;
+}
+
 // 207 (game-scripts.md, Command 207): a boy's other character is entry 1, a girl's entry 0.
 Result<Flow> onBufferOtherName(Machine &m) {
 	auto n = m.u8();
@@ -641,6 +673,7 @@ void addTextCommands(Commands &c) {
 	c.set(Command::BufferMachineMove, bufferValue(Text::MachineMove));
 	c.set(Command::BufferPocket, bufferValue(Text::PocketName));
 	c.set(Command::BufferNumber, bufferValue(Text::Number));
+	c.set(Command::BufferPaddedNumber, onBufferPaddedNumber);
 	c.set(Command::GetGender, onGetGender);
 	c.set(Command::CloseMessage, onCloseMessage);
 	c.set(Command::DropWindow, onDropWindow);

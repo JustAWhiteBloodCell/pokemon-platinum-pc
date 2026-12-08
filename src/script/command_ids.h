@@ -269,6 +269,8 @@ enum class Command : std::uint16_t {
 	GiratinaForms = 808,
 	MakeExtraSave = 726,
 	CloseField = 504,
+	AddToRecord = 821,
+	BufferPaddedNumber = 757,
 	HasBadEgg = 695,
 	HasEventMember = 811,
 	SetUpLift = 603,

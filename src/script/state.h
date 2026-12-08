@@ -579,8 +579,20 @@ enum class Text : std::uint8_t {
 	AppName = 13,  // 215: message bank 457, entry the buffer's value (a Pokétch app's name: guess)
 	FloorName = 14,  // 839: a floor's name, message bank 361, entry the buffer's value (121 or 116-120)
 	AccessoryWithArticle = 15,  // 835: an accessory's name after "a" or "an", message bank 387, entry the value
+	PaddedNumber = 16,  // 757: the buffer's `BufferNumber`, its digits padded to its count
 };
-inline constexpr Text kLastText = Text::AccessoryWithArticle;
+inline constexpr Text kLastText = Text::PaddedNumber;
+// How 757 fills a number's place to its count of digits (game-scripts.md, Command 757): with nothing, with the font's
+// space or with its '0'.
+enum class NumberPad : std::uint8_t { None, Spaces, Zeros };
+inline constexpr NumberPad kLastNumberPad = NumberPad::Zeros;
+// A number 757 put in a message buffer: the value, at most `digits` decimal digits, padded before them by `pad`.
+struct BufferNumber {
+	std::uint32_t value = 0;
+	std::uint8_t digits = 0;
+	NumberPad pad = NumberPad::None;
+	bool operator==(const BufferNumber &) const = default;
+};
 inline constexpr std::uint16_t itemNameBank = 392, itemWithArticleBank = 393, pocketNameBank = 396, moveNameBank = 647,
 							   otherNameBank = 553, speciesNameBank = 412,
 							   classWithArticleBank = 620, accessoryNameBank = 386, appNameBank = 457,
@@ -712,6 +724,7 @@ struct ScriptState {
 	// What each message buffer holds.
 	std::array<Text, bufferCount> buffers{};
 	std::array<std::uint16_t, bufferCount> bufferValues{};  // the item each item buffer names
+	std::array<BufferNumber, bufferCount> bufferNumbers{};  // each PaddedNumber buffer's number
 	// The player's gender from the profile (0 or 1; the game's profile byte +0x18), for command 333. Set by whoever
 	// starts or loads the game.
 	std::uint8_t gender = 0;
