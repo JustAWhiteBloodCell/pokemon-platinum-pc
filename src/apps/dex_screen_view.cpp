@@ -17,6 +17,7 @@
 #include <string_view>
 
 #include "apps/dex_screen.h"
+#include "apps/menu_draw.h"
 #include "assets/battle_art.h"
 #include "formats/species.h"
 #include "rom/rom.h"
@@ -24,6 +25,8 @@
 using namespace pt;
 
 namespace {
+
+constexpr std::uint8_t kGameLanguage = 2;  // the game's own language code (sim/dex.h, entryText)
 
 int fail(const std::string &message) {
 	std::fprintf(stderr, "dex_screen_view: %s\n", message.c_str());
@@ -42,8 +45,8 @@ void markAll(sim::dex::Bits &bits, const std::string &list) {
 int write(const render::Picture &drawn, const std::string &path) {
 	std::ofstream out(path, std::ios::binary);
 	out << "P6\n" << drawn.extent.width << " " << drawn.extent.height << "\n255\n";
-	for (std::size_t k = 0; k < drawn.rgba.size(); k += 4) {
-		out.write(reinterpret_cast<const char *>(&drawn.rgba[k]), 3);
+	for (std::size_t k = 0; k < drawn.rgba.size(); k += render::kRgbaBytes) {
+		out.write(reinterpret_cast<const char *>(&drawn.rgba[k]), render::kColorChannels);
 	}
 	return out ? 0 : fail("cannot write " + path);
 }
@@ -57,9 +60,9 @@ int main(int argc, char **argv) {
 	std::uint16_t cursor = 0;
 	bool national = false;
 	std::uint16_t entry = 0, areaOf = 0;
-	std::uint8_t blend = 16;
+	std::uint8_t blend = apps::kBlendFull;
 	bool marks = false;
-	std::uint8_t time = 1;
+	std::uint8_t time = apps::kDexDay;
 	for (int i = 1; i + 1 < argc; i += 2) {
 		const std::string_view arg = argv[i];
 		const std::string value = argv[i + 1];
@@ -135,7 +138,7 @@ int main(int argc, char **argv) {
 		}
 		auto bytes = personal->member(entry);
 		auto species = bytes ? formats::readSpecies(*bytes, items->size()) : std::unexpected(bytes.error());
-		auto banks = sim::dex::entryText(formats::dex::Record(), 2);
+		auto banks = sim::dex::entryText(formats::dex::Record(), kGameLanguage);
 		if (!species || !banks) {
 			return fail((!species ? species.error() : banks.error()).message);
 		}
