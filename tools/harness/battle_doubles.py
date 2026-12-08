@@ -332,6 +332,18 @@ CASES.update({
 	                           {**moves(0, MAGNET_RISE, 33), **moves(2, MAGNET_RISE, 33), **moves(1, 33, 45),
 	                            **moves(3, MUD_SLAP, 33), **SOLID}) for k in range(6)},
 })
+# Mud Sport (300, effect 201). For the player battlers, Mud Sport every turn (again while it is up) beside Tackle, against
+# Magnemite's ThunderShock (84, Electric) and Tackle and Ralts' Tackle and Growl; for the foes, Magnemite with Mud
+# Sport and ThunderShock beside Ralts with Tackle and Mud Sport. Six turns.
+MUD_SPORT, THUNDERSHOCK = 300, 84
+CASES.update({
+	**{f"mud-player{k}": Case((0x7E000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+	                          {**moves(0, MUD_SPORT, 33), **moves(2, MUD_SPORT, 33), **moves(1, THUNDERSHOCK, 33),
+	                           **moves(3, 33, 45), **SOLID}) for k in range(6)},
+	**{f"mud-foes{k}": Case((0x7F000000 + 0x30516A1 * k) & 0xFFFFFFFF, 6,
+	                        {**PLAYER, **moves(1, MUD_SPORT, THUNDERSHOCK), **moves(3, 33, MUD_SPORT), **SOLID})
+	   for k in range(6)},
+})
 # Gyro Ball (360, effect 219: power 25 x the target's speed / the user's + 1, at most 150, from the speeds the last
 # turn-order compare stored). For both player battlers against Tackle and Growl or Leer, at their own speed and at speed
 # 20 (the turn's first compare stores it before any move); and for Magnemite beside Ralts with Gyro Ball and Tackle.
