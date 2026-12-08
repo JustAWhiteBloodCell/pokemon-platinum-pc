@@ -20,7 +20,7 @@ constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'S'};
 
 namespace {
 
-constexpr std::uint32_t kVersion = 32;
+constexpr std::uint32_t kVersion = 33;
 
 }  // namespace
 
@@ -63,7 +63,7 @@ namespace {
 
 constexpr std::size_t kSize = 4 + 4 + 1 + 1 + 4 * kBattlerBytes + 4 + 4 + 1 + 4 + 4 + 1 + 4 + 1 + 1 + 1 + 4 + 1 + 1 +
                               5 * (kBattlerBytes + 1) + 1 + 2 + 1 + 1 + 1 + 4 + 4 * 2 + 4 + 2 + 4 * 2 + 4 * 6 + 2 + 4 * 4 + 4 * 4 + 2 + 2 * 2 + 4 * 2 + 1 + 2 + 4 + 4 + 4 +
-                              4;
+                              4 + 4 * 2 + 4 + 4 + 4;
 
 }  // namespace
 
@@ -240,6 +240,14 @@ std::vector<std::uint8_t> save(const BattleState &s) {
 	for (std::uint8_t left : s.charged) {
 		put(out, left, 1);
 	}
+	for (std::size_t b = 0; b < s.encored.size(); ++b) {
+		put(out, s.encored[b], 2);
+		put(out, s.encoreSlot[b], 1);
+		put(out, s.encoreLeft[b], 1);
+	}
+	for (std::uint8_t target : s.aimedAt) {
+		put(out, target, 1);
+	}
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -364,6 +372,20 @@ Result<void> loadDouble(std::span<const std::uint8_t> bytes, std::size_t &at, Ba
 		left = static_cast<std::uint8_t>(get(bytes, at, 1));
 		if (left > kChargeTurns) {
 			return fail("the battle state has Charge past 2 turns");
+		}
+	}
+	for (std::size_t b = 0; b < s.encored.size(); ++b) {
+		s.encored[b] = static_cast<std::uint16_t>(get(bytes, at, 2));
+		s.encoreSlot[b] = static_cast<std::uint8_t>(get(bytes, at, 1));
+		s.encoreLeft[b] = static_cast<std::uint8_t>(get(bytes, at, 1));
+		if (s.encoreSlot[b] >= Battler{}.moves.size() || s.encoreLeft[b] > kEncoreMost) {
+			return fail("the battle state has an Encore past its slots or 7 turns");
+		}
+	}
+	for (std::uint8_t &target : s.aimedAt) {
+		target = static_cast<std::uint8_t>(get(bytes, at, 1));
+		if (target >= kDoubleCount) {
+			return fail(std::format("the battle state has a last target {}", target));
 		}
 	}
 	if (s.replacing != 0 && s.replacing != 2 && s.replacing != kNoBattler) {

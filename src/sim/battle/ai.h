@@ -46,6 +46,7 @@ struct Lasting {
 	// Safeguard is on self's side, and on the target's (battle.md, Safeguard).
 	bool guarded = false, targetGuarded = false;
 	bool taunted = false;  // self is taunted: its moves of power 0 are barred (battle.md, Taunt)
+	bool targetEncored = false;  // Encore's count on the target is not 0 (battle.md, Encore)
 };
 [[nodiscard]] Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battler &target,
                                                     std::uint32_t flags, std::uint32_t turn, const Data &data,

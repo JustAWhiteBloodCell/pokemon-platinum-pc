@@ -424,6 +424,8 @@ void let(BattleState &state, std::uint8_t battler) {
 	state.protects[battler] = 0;  // `guess`: so is Protect's counter (battle.md, Protect and Detect)
 	state.taunted[battler] = 0;   // `guess`: and Taunt's turns (battle.md, Taunt)
 	state.charged[battler] = 0;   // and Charge's, as its mark goes on a switch (battle.md, Charge)
+	state.encored[battler] = 0;   // and Encore's (battle.md, Encore)
+	state.encoreLeft[battler] = 0;
 	for (std::size_t held = 0; held < state.trapper.size(); ++held) {
 		if (state.trapper[held] == battler) {
 			state.battlers[held].condition &= ~kTrapTurns;
@@ -1862,6 +1864,37 @@ Result<void> playCharge(Context &c) {
 	return {};
 }
 
+// Encore (battle.md, Encore): after the accuracy draw it fails at a target already encored, one that has not moved,
+// or whose last move is gone, out of PP or of a barred effect; else one draw sets its count, with a pass.
+Result<void> playEncore(Context &c) {
+	BattleState &s = c.state;
+	if (s.count != kDoubleCount) {
+		return fail("battle: Encore in a single battle is not measured");
+	}
+	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
+	const Battler &foe = s.battlers[target];
+	Action a = actionOf(c, target);
+	auto hit = aimHits(c, target, c.move);
+	if (!hit) {
+		return std::unexpected(hit.error());
+	}
+	const std::uint16_t last = s.used[target];
+	const auto slot = static_cast<std::uint8_t>(std::ranges::find(foe.moves, last) - foe.moves.begin());
+	const bool barred = last >= c.data.moves.size() || std::ranges::any_of(kEncoreBarred, [&](MoveId id) {
+		return raw(id) < c.data.moves.size() && c.data.moves[raw(id)].effect == c.data.moves[last].effect;
+	});
+	a.hit = *hit && s.encored[target] == 0 && last != 0 && slot < foe.moves.size() && foe.pp[slot] != 0 && !barred;
+	if (a.hit) {
+		s.encored[target] = last;
+		s.encoreSlot[target] = slot;
+		s.encoreLeft[target] = static_cast<std::uint8_t>(kEncoreLeast + s.rng.next() % kEncoreSpread);
+		pass(s);
+	}
+	c.turn.actions.push_back(a);
+	pass(s);
+	return {};
+}
+
 // Teleport fails in a trainer's battle: no draw, the pass at the end (battle.md, Teleport).
 Result<void> playTeleport(Context &c) {
 	if (c.state.kind != Kind::Trainer) {
@@ -1900,6 +1933,7 @@ const Family kCurseFamily{.handler = playCurse, .chosen = true};
 const Family kSplashFamily{.handler = playSplash, .user = true};
 const Family kRageFamily{.handler = playRage, .chosen = true, .aimed = true};
 const Family kMagnitudeFamily{.handler = playMagnitude, .allOthers = true, .aimed = true};
+const Family kEncoreFamily{.handler = playEncore, .chosen = true, .aimed = true};
 const Family kChargeFamily{.handler = playCharge, .user = true};
 const Family kSpiteFamily{.handler = playSpite, .chosen = true, .aimed = true};
 const Family kSuckerFamily{.handler = playSuckerPunch, .chosen = true, .aimed = true};
@@ -1921,7 +1955,7 @@ const Family kMetronomeFamily{.handler = playMetronome, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 104> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 105> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -2013,6 +2047,7 @@ const std::array<std::pair<Effect, const Family *>, 104> kFamilies{{
 	{Effect::Magnitude, &kMagnitudeFamily},
 	{Effect::Rage, &kRageFamily},
 	{Effect::HiddenPower, &kDamageFamily},
+	{Effect::Encore, &kEncoreFamily},
 	{Effect::SuckerPunch, &kSuckerFamily},
 	{Effect::Swagger, &kSwaggerFamily},
 	{Effect::Recharge, &kRechargeFamily},
@@ -2260,6 +2295,9 @@ Result<void> underGravity(const BattleState &state, std::uint8_t who, std::uint1
 Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data &data,
                  const std::array<std::uint8_t, 4> &speedOrder, Turn &turn) {
 	Battler &self = state.battlers[who];
+	if (state.encored[who] != 0) {
+		choice.slot = state.encoreSlot[who];  // Encore, even one that landed this turn, holds the slot (battle.md)
+	}
 	const std::uint16_t id = self.moves[choice.slot];
 	if (auto p = played(id, data); !p) {
 		return p;
@@ -2283,6 +2321,10 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 		state.used[who] = 0;  // no move ran: the last move is cleared (battle.md, Spite)
 		pass(state);  // the move's end still passes
 		return {};
+	}
+	// An encored battler aims at a foe drawn as it moves (battle.md, Encore).
+	if (state.encored[who] != 0 && m.target == Target::Chosen) {
+		choice.target = pickFoe(state, who);
 	}
 	// The PP comes off the first slot holding the move (battle.md, Double battles).
 	const auto spent = static_cast<std::size_t>(std::find(self.moves.begin(), self.moves.end(), id) - self.moves.begin());

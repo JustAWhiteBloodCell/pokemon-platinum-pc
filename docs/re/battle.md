@@ -1512,6 +1512,36 @@ without the skip past type 9, 16; with the power always 30, 44; with the AI read
 **Not measured:** flag 0's second -10 (no record's target is untouched); Wonder Guard (refused); flag 7's type test,
 which reads the record's Normal (`likely`).
 
+## Encore
+
+**Effect 90** (Encore 227, Normal, status, at one chosen battler) holds the target to its last used move. After the
+accuracy draw it fails, with no further draw and no pass, at a target already encored, one that has not moved since
+it came in, one whose last move is no longer in its slots or has no PP, or one whose last move has the effect of
+Transform, Mimic, Sketch, Mirror Move, Encore or Struggle. Else it stores the move and its slot (battler +0xAC and
++0xAE, `guess` from the code; the engine keeps them in `BattleState::encored` and `encoreSlot`), and one draw (LR
+0x022442A7) sets a count of 3 + draw % 5, with a pass. The pass at the end comes either way
+(`~/pt-explainer/out/effect-90.txt`).
+
+While it lasts:
+- the battler is not asked: the trainer AI makes no draw for it, and the player's choice is held to the slot. Its
+  choice keeps the target of its last one (the engine keeps it in `BattleState::aimedAt`);
+- as it acts, even on the turn the Encore landed, it uses the held slot, and a move at one chosen battler takes a foe
+  drawn then (LR 0x02253BC5), as Metronome's pick does;
+- at each turn's end, before Charge's and Taunt's counts: the count goes to 0 if the move left its slot or has no PP;
+  a count above 0 goes down by 1; at 0 the Encore ends. So a count of 3 holds it for the rest of the turn of the use
+  and the next three.
+
+A switch clears it. The AI scores Encore as a status move: the sound load and -8 at a target whose count is above 0
+under flag 0, nothing under flags 1 and 7.
+
+`confirmed`: `battle_doubles.py`'s encore cases, Encore beside Tackle and Tackle beside Encore for the player
+battlers against Tackle and Growl or Leer, and for Magnemite and Ralts against Tackle, six turns at 300 HP: 12 cases,
+72 of 72 turns the same. With a count of 2 to 6, 12 of them differ; with 4 to 8, 7; without the drawn foe, 32; with
+the AI asked under Encore, 26 (and 9 refused); without flag 0's -8, 3.
+
+**Not measured:** an Encore on a move with no PP left or a barred effect; a switch; flag 2's block (refused); Encore
+in a single battle (refused).
+
 ## Mimic
 
 **Effect 82** (Mimic 102) makes no draw. It copies the target's last used move (ctx+0x307C + 2 x battler) into the

@@ -121,6 +121,9 @@ Result<const Move *> checked(const BattleState &s, std::uint8_t b, const Choice 
 	if (s.taunted[b] != 0 && move.power == 0) {
 		return fail(std::format("battle: battler {}'s move in slot {} is barred by Taunt", b, c.slot));
 	}
+	if (s.encored[b] != 0 && c.slot != s.encoreSlot[b]) {
+		return fail(std::format("battle: battler {} is held by Encore to slot {}, not {}", b, s.encoreSlot[b], c.slot));
+	}
 	if (selfAimed(self, move) && c.target == b) {
 		return &move;
 	}
@@ -219,6 +222,22 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn) {
 			--left;
 		}
 	}
+	// Encore's count (battle.md, Encore): 0 when its move left the slot or ran out of PP; at 0 the next end frees it.
+	for (std::uint8_t b = 0; b < state.encored.size(); ++b) {
+		if (b >= state.count || state.encored[b] == 0 || !standing(state, b)) {
+			continue;
+		}
+		const Battler &x = state.battlers[b];
+		std::uint8_t &left = state.encoreLeft[b];
+		if (x.moves[state.encoreSlot[b]] != state.encored[b] || x.pp[state.encoreSlot[b]] == 0) {
+			left = 0;
+		}
+		if (left != 0) {
+			--left;
+		} else {
+			state.encored[b] = 0;
+		}
+	}
 	// Charge's turns (battle.md, Charge): at 0 its mark goes.
 	for (std::uint8_t b = 0; b < state.charged.size(); ++b) {
 		std::uint8_t &left = state.charged[b];
@@ -300,6 +319,9 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 			}
 			priority[b] = (*m)->priority;
 		}
+	}
+	for (std::uint8_t b = 0; b < state.count; ++b) {
+		state.aimedAt[b] = choice[b].target;
 	}
 	const auto order = sortForTurn(state, priority);
 	opening(state);
@@ -765,6 +787,8 @@ Result<Turn> stepDouble(BattleState &state, const TurnInput &input, const Data &
 	for (std::uint8_t b : {std::uint8_t{0}, std::uint8_t{2}}) {
 		if (const auto locked = lockedSlot(state.battlers[b], data)) {
 			choice[b] = {.slot = *locked, .target = lockedTarget(state.battlers[b], b)};
+		} else if (state.encored[b] != 0 && standing(state, b)) {
+			choice[b].slot = state.encoreSlot[b];  // Encore holds the slot (battle.md, Encore)
 		}
 	}
 	// The AI chooses for battlers 1, 2 and 3 in that order; battler 2 is the AI's only in a multi battle (battle.md,
@@ -777,6 +801,9 @@ Result<Turn> stepDouble(BattleState &state, const TurnInput &input, const Data &
 		if (const auto locked = lockedSlot(state.battlers[e], data)) {
 			// Not asked: no AI draw (battle.md, Bide; Recharge).
 			choice[e] = {.slot = *locked, .target = lockedTarget(state.battlers[e], e)};
+		} else if (state.encored[e] != 0) {
+			// Not asked under Encore either (battle.md, Encore).
+			choice[e] = {.slot = state.encoreSlot[e], .target = state.aimedAt[e]};
 		} else {
 			auto c = chooseEnemy(state, e, data);
 			if (!c) {

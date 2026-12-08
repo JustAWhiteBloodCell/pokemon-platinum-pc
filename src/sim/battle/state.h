@@ -136,6 +136,12 @@ struct BattleState {
 	std::array<std::uint8_t, 4> taunted{};
 	// By battler: the turn ends left before Charge's mark goes, 0 for none (battle.md, Charge); 0 as it comes in.
 	std::array<std::uint8_t, 4> charged{};
+	// By battler: the move Encore holds it to, 0 for none, that move's slot, and the count the turn ends lower
+	// (battle.md, Encore); none as it comes in.
+	std::array<std::uint16_t, 4> encored{};
+	std::array<std::uint8_t, 4> encoreSlot{}, encoreLeft{};
+	// By battler: the target of its last choice, which an encored battler keeps (battle.md, Encore).
+	std::array<std::uint8_t, 4> aimedAt{};
 	bool operator==(const BattleState &) const = default;
 };
 

@@ -682,6 +682,29 @@ void hiddenPower() {
 	PT_CHECK(hidden(mv(0, 0, 35, 0x00), b).power == 35);
 }
 
+// Encore (battle.md, Encore): it holds the target to its last move for 3 to 7 counts, and fails at a target that has
+// not moved.
+void encore() {
+	Data d = data();
+	constexpr std::uint16_t kEncoreMove = 83;  // not the ROM's number
+	d.moves[kEncoreMove] = mv(raw(Effect::Encore), raw(MoveKind::Status), 0, raw(Target::Chosen));
+	const auto run = [&](std::uint16_t last) {
+		BattleState s = four(20, 10, 19, 9, 0xE7C0);
+		s.battlers[0].moves = {kEncoreMove, 0, 0, 0};
+		s.battlers[0].pp = {5, 0, 0, 0};
+		s.battlers[1].moves = {33, 45, 0, 0};
+		s.battlers[1].pp = {35, 35, 0, 0};
+		s.used[1] = last;
+		s.battlers[2].moves = s.battlers[3].moves = {45, 0, 0, 0};
+		auto t = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+		return t ? s : BattleState{};
+	};
+	const BattleState held = run(45), fresh = run(0);
+	PT_CHECK(held.count == 4 && held.encored[1] == 45 && held.encoreSlot[1] == 1);
+	PT_CHECK(held.encoreLeft[1] >= kEncoreLeast - 1 && held.encoreLeft[1] <= kEncoreMost - 1);
+	PT_CHECK(fresh.count == 4 && fresh.encored[1] == 0);
+}
+
 // Toxic (battle.md, Toxic): the counter rises before each turn's end loss of 1/16 of the maximum HP times it; at
 // Synchronize the user gets plain poison.
 void toxic() {
@@ -1152,7 +1175,7 @@ void gamesTurns() {
 		const bool multi = r.name.starts_with("multi");
 		std::uint8_t reserves = r.name.starts_with("replace") || (multi && !r.name.starts_with("multi-lose")) ? 1 : 0;
 		// What the record does not hold, from the engine's last turn: the holds, Bide's stores, Lucky Chant, the
-		// screens, the last moves used, Gravity, Safeguard, Protect's counters, Taunt's and Charge's turns, Lock-On,
+		// screens, the last moves used, Gravity, Safeguard, Protect's counters, Taunt's, Charge's and Encore's turns, Lock-On,
 		// Future Sight, the compared speeds, the turn count and when each battler came in.
 		BattleState carried{.kind = Kind::Trainer, .count = 4};
 		for (std::size_t k = 0; k < r.turns.size(); ++k) {
@@ -1169,6 +1192,10 @@ void gamesTurns() {
 			s.protects = carried.protects;
 			s.taunted = carried.taunted;
 			s.charged = carried.charged;
+			s.encored = carried.encored;
+			s.encoreSlot = carried.encoreSlot;
+			s.encoreLeft = carried.encoreLeft;
+			s.aimedAt = carried.aimedAt;
 			s.locked = carried.locked;
 			s.lockedBy = carried.lockedBy;
 			s.foreseen = carried.foreseen;
@@ -1472,6 +1499,7 @@ int main() {
 	endeavor();
 	rage();
 	hiddenPower();
+	encore();
 	flail();
 	ai();
 	flagsPerFoe();

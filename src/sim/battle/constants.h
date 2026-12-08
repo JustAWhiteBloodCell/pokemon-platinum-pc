@@ -92,6 +92,7 @@ enum class Effect : std::uint16_t {
 	Taunt = 175,      // the target cannot use moves of power 0 for 3 to 5 turns
 	Splash = 85,      // nothing happens
 	Magnitude = 126,  // every other battler, at a power one draw per use picks from 10 to 150
+	Encore = 90,      // the target repeats its last move for 4 to 8 turn ends
 	HiddenPower = 135,  // type and power from the user's IVs
 	Rage = 81,        // damage; while the mark lasts, each hit the user takes raises its attack
 	Endeavor = 189,   // the target's HP down to the user's; fails at a target with no more HP
@@ -206,6 +207,12 @@ enum class MoveId : std::uint16_t {
 	SonicBoom = 49,
 	Earthquake = 89,
 	Magnitude = 222,
+	Transform = 144,
+	Mimic = 102,
+	Sketch = 166,
+	MirrorMove = 119,
+	Encore = 227,
+	Struggle = 165,
 	SeismicToss = 69,
 	NightShade = 101,
 	FutureSight = 248,
@@ -297,6 +304,11 @@ inline constexpr std::uint32_t kHiddenLeast = 30, kHiddenSpan = 40, kHiddenTypes
 inline constexpr std::uint8_t kHiddenSkipped = 9;
 // The IV word, battler +0x14: six IVs of five bits, HP first.
 inline constexpr std::uint32_t kIvCount = 6, kIvBits = 5, kIvMask = 31;
+// Encore (battle.md, Encore): its count, the least and the draw's spread above it, so 3 to 7; and the moves whose
+// effect it cannot hold a battler to.
+inline constexpr std::uint8_t kEncoreLeast = 3, kEncoreSpread = 5, kEncoreMost = kEncoreLeast + kEncoreSpread - 1;
+inline constexpr std::array<MoveId, 6> kEncoreBarred{MoveId::Transform,  MoveId::Mimic,  MoveId::Sketch,
+                                                     MoveId::MirrorMove, MoveId::Encore, MoveId::Struggle};
 // Charge's mark in the move-effect word: the user's Electric moves at double power; and the turn ends it lasts, the
 // use's included (battle.md, Charge).
 inline constexpr std::uint32_t kCharged = 0x200;
@@ -427,6 +439,7 @@ inline constexpr int kBarred = 0;  // a slot Taunt bars starts here, and no flag
 inline constexpr int kUseless = -10;      // flag 0: a move that cannot work
 inline constexpr int kCalmMindHalf = -8;  // flag 0: Calm Mind with only its second stage at the limit
 inline constexpr int kConfused = -5;      // flag 0: confusing a confused target
+inline constexpr int kEncored = -8;       // flag 0: Encore at a target already encored (battle.md, Encore)
 inline constexpr int kScreenUp = -8;      // flag 0: a screen already on the side
 inline constexpr int kFullHp = -8;        // flag 0: Morning Sun at full HP
 inline constexpr int kCurseDefenceTop = -8;  // flag 0: Curse with only the Defence stage at the limit
