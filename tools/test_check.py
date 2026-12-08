@@ -5,6 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check  # noqa: E402
+import style  # noqa: E402
 
 
 forbidden = check.forbidden_includes
@@ -78,6 +79,29 @@ class ScreenshotsTest(unittest.TestCase):
 		self.assertTrue(check.lint([self.write("a.png", b"not a png\0")]))
 		many = [self.write(f"{i}.png", check.PNG_SIGNATURE) for i in range(check.MAX_SCREENSHOTS + 1)]
 		self.assertTrue(check.lint(many))
+
+
+class StyleTest(unittest.TestCase):
+	def test_tuple_counts_in_headers_only(self):
+		line = "std::tuple<int, int> f();\n"
+		self.assertEqual(style.counts_in("src/sim/a.h", line)[0]["tuple"], 1)
+		self.assertEqual(style.counts_in("src/sim/a.cpp", line)[0]["tuple"], 0)
+
+	def test_hex_counts_unless_the_line_names_it(self):
+		self.assertEqual(style.counts_in("src/sim/a.cpp", "w.u8(0x1118, 1);\n")[0]["hex"], 1)
+		self.assertEqual(style.counts_in("src/sim/a.cpp", "constexpr int kAt = 0x1118;\n")[0]["hex"], 0)
+		self.assertEqual(style.counts_in("src/sim/a.cpp", 'f("0x1118");\n')[0]["hex"], 0)
+
+	def test_chain_counts_ids_past_the_limit(self):
+		text = "".join(f"if (move == Move::M{i}) {{}}\n" for i in range(style.CHAIN_LIMIT + 2))
+		_, compared = style.counts_in("src/sim/a.cpp", text)
+		self.assertEqual(len(compared["move"]), style.CHAIN_LIMIT + 2)
+
+	def test_only_a_rise_fails(self):
+		base = {"src/sim": {"tuple": 1, "hex": 5, "chain": 2}}
+		self.assertEqual(style.risen({"src/sim": {"tuple": 0, "hex": 5, "chain": 1}}, base), [])
+		self.assertTrue(style.risen({"src/sim": {"tuple": 1, "hex": 6, "chain": 2}}, base))
+		self.assertTrue(style.risen({"src/new": {"tuple": 0, "hex": 1, "chain": 0}}, base))
 
 
 if __name__ == "__main__":

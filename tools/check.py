@@ -11,6 +11,7 @@ import sys
 
 import claim
 import fetch
+import style
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MAX_BYTES = 256 * 1024

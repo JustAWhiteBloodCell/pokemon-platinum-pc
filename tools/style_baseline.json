@@ -1,0 +1,77 @@
+{
+ "src/apps": {
+  "chain": 27,
+  "hex": 92,
+  "tuple": 4
+ },
+ "src/assets": {
+  "chain": 0,
+  "hex": 6,
+  "tuple": 1
+ },
+ "src/audio": {
+  "chain": 1,
+  "hex": 2,
+  "tuple": 0
+ },
+ "src/cache": {
+  "chain": 0,
+  "hex": 8,
+  "tuple": 0
+ },
+ "src/convert": {
+  "chain": 0,
+  "hex": 1,
+  "tuple": 0
+ },
+ "src/formats": {
+  "chain": 13,
+  "hex": 109,
+  "tuple": 0
+ },
+ "src/fs": {
+  "chain": 0,
+  "hex": 1,
+  "tuple": 0
+ },
+ "src/input": {
+  "chain": 0,
+  "hex": 0,
+  "tuple": 0
+ },
+ "src/lua": {
+  "chain": 0,
+  "hex": 0,
+  "tuple": 0
+ },
+ "src/platform": {
+  "chain": 0,
+  "hex": 0,
+  "tuple": 0
+ },
+ "src/render": {
+  "chain": 0,
+  "hex": 0,
+  "tuple": 0
+ },
+ "src/rom": {
+  "chain": 0,
+  "hex": 10,
+  "tuple": 0
+ },
+ "src/script": {
+  "chain": 28,
+  "hex": 18,
+  "tuple": 0
+ },
+ "src/sim": {
+  "chain": 64,
+  "hex": 88,
+  "tuple": 0
+ },
+ "src/user": {
+  "chain": 0,
+  "hex": 0,
+  "tuple": 0
+ }
+}

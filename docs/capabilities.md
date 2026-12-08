@@ -21,7 +21,7 @@ Paths: `*` matches anything. Files under `shared` need no claim: change few line
 | Capability | Words | Paths |
 |---|---|---|
 | shared | | README.md CLAUDE.md docs/architecture.md docs/open-items.md docs/capabilities.md docs/re/README.md docs/design/pc.md docs/design/scripting.md docs/backlog.md LICENSE CMakeLists.txt |
-| tooling | gate, hook, claim, commit message | tools/check.py tools/commit_msg.py tools/claim.py tools/build_env.sh tools/fetch.py cmake/* tools/test_*.py .githooks/* .claude/settings.json .gitignore .clang-format |
+| tooling | gate, hook, claim, commit message, style lint | tools/check.py tools/style.py tools/style_baseline.json tools/commit_msg.py tools/claim.py tools/build_env.sh tools/fetch.py cmake/* tools/test_*.py .githooks/* .claude/settings.json .gitignore .clang-format |
 | harness | harness, emulator, desmume, melonds | docs/harness.md tools/harness/bootstrap.sh tools/harness/run.sh tools/harness/pin.env tools/harness/nds.py tools/harness/test_nds.py tools/harness/smoke.py tools/harness/speed.py tools/harness/make_states.py tools/harness/compare_zone.py tools/harness/zone_camera.py tools/harness/patches/* |
 | rom | rom header, file table, overlay, archive | docs/re/rom.md docs/re/archives.md docs/re/files.md src/rom/* src/fs/* tests/rom_test.cpp tests/fs_test.cpp tests/rom_fixture.h tools/re/ndsfs.py tools/re/test_ndsfs.py tools/re/check_rom.py tools/re/check_archives.py tools/re/check_compression.py tools/re/survey_files.py |
 | rng | rng, random, encounter rate, seed | docs/re/rng.md docs/re/encounters.md src/sim/rng.* src/sim/encounter.* tools/harness/rng_* tests/rng_test.cpp |
