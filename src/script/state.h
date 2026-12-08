@@ -406,11 +406,12 @@ enum class Text : std::uint8_t {
 	Number = 9,  // 213: the buffer's value in decimal digits, the font's digit codes, with no leading zeros
 	MemberName = 10,  // 214: the nickname of the party member in slot `the buffer's value`
 	ClassWithArticle = 11,  // 217, 340, 836: a trainer class's name after "a" or "an", message bank 620
+	AccessoryName = 12,  // 609: an accessory's name, message bank 386, entry the buffer's value
 };
-inline constexpr Text kLastText = Text::ClassWithArticle;
+inline constexpr Text kLastText = Text::AccessoryName;
 inline constexpr std::uint16_t itemNameBank = 392, itemWithArticleBank = 393, pocketNameBank = 396, moveNameBank = 647,
 							   otherNameBank = 553, speciesNameBank = 412,
-							   classWithArticleBank = 620;
+							   classWithArticleBank = 620, accessoryNameBank = 386;
 // The scripts name buffers 0-4; the game's own count is not known.
 inline constexpr std::size_t bufferCount = 8;
 

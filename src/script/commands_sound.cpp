@@ -240,9 +240,24 @@ Result<Flow> onWaitCry(Machine &m) {
 	return Flow::Yield;
 }
 
+// 200 (game-scripts.md, Command 200): a byte, 1 to get on the bike, 0 to get off. Getting off drops the music a script
+// set, so the zone's own plays again; the bike is not built, so getting on is refused.
+Result<Flow> onBike(Machine &m) {
+	auto on = m.u8();
+	if (!on) {
+		return std::unexpected(on.error());
+	}
+	if (*on != 0) {
+		return fail("200 1 gets on the bike, which is not built");
+	}
+	m.state().music.reset();
+	return Flow::Continue;
+}
+
 }  // namespace
 
 void addSoundCommands(Commands &c) {
+	c.set(Command::Bike, onBike);
 	c.set(Command::PlaySound, onPlaySound);
 	c.set(Command::WaitSound, onWaitSound);
 	c.set(Command::FadeMusic, onFadeMusic);

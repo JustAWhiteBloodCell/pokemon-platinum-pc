@@ -236,7 +236,7 @@ fails there.
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
 Variables and flags, and 34, 20, 21, 44, 45, 48, 49, 52, 75, 76, 77, 78, 79, 81, 82, 84, 85, 87, 94, 95, 96, 97, 100, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 55, 56, 3, 53, 57, 58, 59, 62, 64, 65, 66, 67, 105, 188, 189, 190, 203, 204,
-228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 281, 302, 327, 328, 333, 334, 347, 354, 390, 391, 392, 393, 394, 410, 411, 438, 439, 445, 461, 505, 513, 523, 566, 568, 571, 645, 672, 674, 685, 702, 754, 787, 812, 813, 814, 824, 825, 826, 827, 300, 301, 397, 398, 399, 400, 557, 360, 361, 362, 363, 364, 345, 346, 643, 600, 601, 705, 706, 109, 180, 181, 161, 337, 207, 222, 293, 150, 220, 98, 99, 80, 408, 286, 213, 776, 777, 68, 70, 71, 375, 305, 306, 307, 308, 154, 214, 197, 670, 352, 353, 463, 464, 465, 235, 466, 469, 348, 608, 217, 340, 341, 342, 668, 836, 838, 564, 616, 395 and 192. Run from a fresh state
+228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 281, 302, 327, 328, 333, 334, 347, 354, 390, 391, 392, 393, 394, 410, 411, 438, 439, 445, 461, 505, 513, 523, 566, 568, 571, 645, 672, 674, 685, 702, 754, 787, 812, 813, 814, 824, 825, 826, 827, 300, 301, 397, 398, 399, 400, 557, 360, 361, 362, 363, 364, 345, 346, 643, 600, 601, 705, 706, 109, 180, 181, 161, 337, 207, 222, 293, 150, 220, 98, 99, 80, 408, 286, 213, 776, 777, 68, 70, 71, 375, 305, 306, 307, 308, 154, 214, 197, 670, 352, 353, 463, 464, 465, 235, 466, 469, 348, 608, 217, 340, 341, 342, 668, 836, 838, 564, 616, 395, 609, 200 and 192. Run from a fresh state
 for up to 64 frames, with each movement counted done at once, each sound, volume fade (84, 85), screen fade, count down (3) and healing machine (571) over at once, each battle won at once (229, 239, 672, 293), each shop closed at once, each starter screen closed at once on the first starter, each start of the field map (161) over at once, each Pokémon given (150) taken at once, each warp (190) made at once, each save (301) ended at once unwritten with a save present (300 gives 3), a door wherever 360 looks, A pressed each step (so YES
 at every 62, and the first option of every choice menu), no Pokémon in the party (none marked for 281), no record of save section 14 in use, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, none of 702's saved counts, the field generator at 0, the clock at 12 o'clock, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), of the 4,079 entries of the ROM's command files 3,134 end,
 521 stop at a command with no meaning yet (191 different commands), 1 at a 56 with no board, 9 at a 109 (no one is present), 394 at a
@@ -1263,6 +1263,20 @@ of two: 395 (1, 0x8004 = 243, 650) made record 1 (243, 650) and left record 0 as
 through a null pointer (seen: the count 0 and the pointer 0); the ROM's scripts move only signs their zone has.
 Valley Windworks' subroutine moves sign 1 to (243, 650). The engine keeps each sign's latest tile in the field state
 for the zone, as 394's warps, and drops them with the zone's events; nothing reads signs yet.
+
+**Command 609** (`confirmed` by `tools/harness/script_fashion.py`, from the test-bed script; the explainer named the
+routine and the bank). A buffer (a byte) and an accessory (a value): the buffer names that accessory, an entry of
+message bank 386 (its 100 entries are the accessories 0-99). With 0x8004 at 95, `609 1, 0x8004` gave buffer 1 and
+entry 95 to the routine that copies a bank's entry, and `609 2, 7` buffer 2 and entry 7. That the bank is 386 is the
+explainer's reading (`likely`). Floaroma Meadow's person 10 (file 218, entry 4) names accessory 95 so.
+
+**Command 200** (`confirmed` for 0 by `tools/harness/script_getoff.py`, from the test-bed script, on foot; the explainer
+named the routines). A byte: 1 gets on the bike, 0 gets off. With 0 the zone's music routine ran for zone 412 and
+played its music, 1004. After `80 1098` the current music was 1004 again, and after 81 the music stayed quiet, so the
+zone's music only starts when it is not already the current one. The explainer reads that 0 also clears the music
+override (save section 6 +0x64) and asks the field for the walking state, and that 1 sets the override to 0x480 and
+asks for the bike (`likely`; not run). Eterna Forest's trigger (file 219, entry 1) gets the player off as it starts.
+The engine drops 80's music for 0, so the zone's plays, and refuses 1: the bike is not built.
 
 **Command 161** (`confirmed` by `tools/harness/script_maprestart.py`, from the test-bed script after the starter
 screen of 180 and 181; the explainer named the routines). No operands. It follows a screen that took the field's

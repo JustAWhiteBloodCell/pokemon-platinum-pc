@@ -500,6 +500,7 @@ void addTextCommands(Commands &c) {
 	c.set(Command::LookId, lookOfRow(Command::LookId, false));
 	c.set(Command::SetLook, onSetLook);
 	c.set(Command::BufferClass, bufferValue(Text::ClassWithArticle));
+	c.set(Command::BufferAccessory, bufferValue(Text::AccessoryName));
 	c.set(Command::ClearBuffer, onClearBuffer);
 	c.set(Command::BufferItemWithArticle, bufferValue(Text::ItemWithArticle));
 	c.set(Command::BufferMachineMove, bufferValue(Text::MachineMove));

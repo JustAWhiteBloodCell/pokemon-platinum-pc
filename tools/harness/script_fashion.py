@@ -6,8 +6,10 @@ and at the end. Checked:
 - a new game's case: every accessory count 0, every backdrop byte 0x12 (not owned);
 - id 4's count, the nibble at bits 16-19 of word 0, goes 0, 1, then 9 (1 + 9 capped); id 70 changes nothing; id 60
   (bits 16-19 of word 7), read from the variable, becomes 3;
-- backdrop 0's byte becomes 0, backdrop 5's 1, and the second 469 (0) changes nothing.
-About 20 s. usage: run.sh script_fashion.py ROM
+- backdrop 0's byte becomes 0, backdrop 5's 1, and the second 469 (0) changes nothing;
+- 609 (1, 0x8004) with 0x8004 set to 95, then 609 (2, 7): NAME, which copies an entry of the accessory names' bank
+  into a buffer, is given buffer 1 and entry 95, then buffer 2 and entry 7 (r1 and r2).
+About 40 s. usage: run.sh script_fashion.py ROM
 """
 import struct
 import sys
@@ -17,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import script_commands as sc  # noqa: E402
 from nds import Nds  # noqa: E402
 
-ACCESSORY, BACKDROP = 0x02029E2C, 0x02029EFC
+ACCESSORY, BACKDROP, NAME = 0x02029E2C, 0x02029EFC, 0x0200BFAC
 WORDS, BACKDROPS_AT, BACKDROP_COUNT, NOT_OWNED = 8, 0x28, 18, 0x12
 
 
@@ -64,6 +66,11 @@ def main() -> int:
     check("backdrops: 0 gets 0, 5 gets 1, 0 again nothing",
           bd[1][0] == 0 and bd[2][5] == 1 and bd[3] == bd[2]
           and sum(b != NOT_OWNED for b in bd[3]) == 2, [b.hex() for b in bd])
+    names = []
+    n.hook("exec", NAME, lambda a, s: names.append((n.register("r1"), n.register("r2"))))
+    sc.patched(n, sc.words(40, 0x8004, 95, 609) + bytes([1]) + sc.words(0x8004, 609) + bytes([2]) + sc.words(7, 2))
+    n.hook("exec", NAME, None)
+    check("609: buffer 1 entry 95, buffer 2 entry 7", names == [(1, 95), (2, 7)], names)
     return 1 if failed else 0
 
 
