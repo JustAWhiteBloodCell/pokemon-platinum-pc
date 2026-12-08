@@ -29,6 +29,17 @@ void surfing() {
 	// surf_draw.py, and with `girl`: the boy sits in 178, the girl (97 or 263) in 179; other looks have no seat.
 	PT_CHECK(apps::surfLookOf(0) == 178 && apps::surfLookOf(97) == 179 && apps::surfLookOf(263) == 179);
 	PT_CHECK(!apps::surfLookOf(1).has_value());
+	// Reflections: the kind by behaviour, and the width's swing from 1 up to 1.125, down to 0.875 and back in 64
+	// frames.
+	PT_CHECK(apps::reflectionOn(0x10) == apps::Reflection::Water && apps::reflectionOn(0x16) == apps::Reflection::Ripple);
+	PT_CHECK(apps::reflectionOn(0x1D) == apps::Reflection::Still && apps::reflectionOn(0x2C) == apps::Reflection::Still);
+	PT_CHECK(!apps::reflectionOn(0).has_value() && !apps::reflectionOn(0x11).has_value());
+	using apps::reflectionWidth;
+	PT_CHECK(reflectionWidth(apps::Reflection::Water, 0) == 1 && reflectionWidth(apps::Reflection::Water, 1) == 1);
+	PT_CHECK(reflectionWidth(apps::Reflection::Water, 2) == 1 + 1.0f / 64);
+	PT_CHECK(reflectionWidth(apps::Reflection::Water, 16) == 1.125f && reflectionWidth(apps::Reflection::Ripple, 18) == 1.125f - 1.0f / 64);
+	PT_CHECK(reflectionWidth(apps::Reflection::Water, 48) == 0.875f && reflectionWidth(apps::Reflection::Water, 64) == 1);
+	PT_CHECK(reflectionWidth(apps::Reflection::Still, 16) == 1);
 }
 
 void playersRom() {

@@ -1516,6 +1516,11 @@ rom::Result<std::unique_ptr<PlayDrawing>> PlayDrawing::create(render::Renderer &
 		return std::unexpected(grids.error());
 	}
 	out->grids_ = std::move(*grids);
+	auto tileSource = sim::romFieldSource(image);
+	if (!tileSource) {
+		return std::unexpected(tileSource.error());
+	}
+	out->tiles_ = std::make_unique<sim::FieldWorld>(std::move(*tileSource));
 	auto looks = assets::readLooks(image, tree);
 	if (!looks) {
 		return std::unexpected(looks.error());
@@ -1746,6 +1751,72 @@ float hopHeight(std::uint16_t frame) {
 	return pair < std::size(heights) ? heights[pair] : 0;
 }
 
+void PlayDrawing::addFrame(const Frame &frame, const std::function<render::Vertex(render::Vertex)> &place,
+						   std::vector<render::Batch> &batches) {
+	const auto base = static_cast<std::uint32_t>(vertices_.size());
+	const auto first = static_cast<std::uint32_t>(indices_.size());
+	for (const render::Vertex &v : frame.vertices) {
+		vertices_.push_back(place(v));
+	}
+	for (const std::uint32_t i : frame.indices) {
+		indices_.push_back(base + i);
+	}
+	for (const Frame::Part &part : frame.parts) {
+		batches.push_back({first + part.first, part.count,
+						   {part.texture.get(), part.blend ? render::Blend::Mix : render::Blend::None}});
+	}
+}
+
+rom::Result<std::optional<Reflection>> PlayDrawing::reflectionAt(std::uint16_t zone, std::int32_t x, std::int32_t z) {
+	constexpr std::array<std::int32_t, 2> kOwnThenSouth{0, 1};
+	constexpr std::int64_t kBehaviourMask = 0xFF;
+	for (const std::int32_t south : kOwnThenSouth) {
+		auto permission = tiles_->permission(zone, x, z + south);
+		if (!permission) {
+			return std::unexpected(permission.error());
+		}
+		if (*permission == sim::FieldWorld::none) {
+			continue;
+		}
+		if (const auto kind = reflectionOn(static_cast<std::uint8_t>(*permission & kBehaviourMask))) {
+			return kind;
+		}
+	}
+	return std::nullopt;
+}
+
+void PlayDrawing::drawReflection(const Frame &frame, std::array<float, 3> feet, Reflection kind, std::uint64_t frames,
+								 const std::array<float, 3> &up) {
+	feet[1] -= kReflectionLooks[static_cast<std::size_t>(kind)].drop;
+	feet[2] -= kReflectionBack;
+	const float width = reflectionWidth(kind, frames);
+	addFrame(frame, [&](render::Vertex v) {
+		const auto [x, y, z] = v.position;
+		v.position = {feet[0] + x * width - up[0] * y, feet[1] - up[1] * y, feet[2] - up[2] * y};
+		for (std::size_t c = 0; c < render::kColorChannels; ++c) {
+			v.color[c] = static_cast<std::uint8_t>(v.color[c] * kReflectionShade / kShadeFull);
+		}
+		return v;
+	}, reflections_);
+}
+
+std::optional<Reflection> reflectionOn(std::uint8_t behaviour) {
+	const auto found = std::ranges::find(kReflectiveTiles, behaviour, &ReflectiveTile::behaviour);
+	return found == kReflectiveTiles.end() ? std::nullopt : std::optional(found->kind);
+}
+
+float reflectionWidth(Reflection kind, std::uint64_t frames) {
+	if (!kReflectionLooks[static_cast<std::size_t>(kind)].wobbles) {
+		return 1;
+	}
+	// A swing of 8 steps up, 16 down and 8 up again, one step every second frame.
+	constexpr std::uint64_t kSwing = 8, kCycle = 4 * kSwing;
+	constexpr float kStep = 1.0f / 64;
+	const auto step = static_cast<float>((frames / 2) % kCycle);
+	const auto swing = static_cast<float>(kSwing);
+	return 1 + kStep * (step <= swing ? step : step <= 3 * swing ? 2 * swing - step : step - 4 * swing);
+}
+
 rom::Result<void> PlayDrawing::drawSurf(const sim::FieldState &state) {
 	if (state.ride != sim::Ride::Surf) {
 		rideAt_.reset();
@@ -1969,6 +2040,7 @@ rom::Result<void> PlayDrawing::swap(Prepared prepared) {
 	}
 	indices_ = std::move(scene.indices);
 	batches_.clear();
+	reflections_.clear();
 	batchDoor_.clear();
 	batchCount_.clear();
 	for (const assets::ZoneBatch &b : scene.batches) {
@@ -2182,12 +2254,15 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 	// model stands upright on its feet as it is at rest.
 	vertices_.resize(zoneVertices_);
 	indices_.resize(zoneIndices_);
+	batches_.erase(batches_.begin(), batches_.begin() + static_cast<std::ptrdiff_t>(reflections_.size()));
 	batches_.resize(zoneBatches_);
 	const auto &o = camera_.offset;
 	const float length = std::hypot(o[1], o[2]);
 	const std::array<float, 3> up{0, o[2] / length, -o[1] / length};
 	const float distance = std::hypot(o[0], o[1], o[2]);
 	const std::array<float, 3> toward{o[0] / distance, o[1] / distance, o[2] / distance};
+	std::optional<rom::Error> failed;
+	reflections_.clear();
 	const auto draw = [&](std::uint16_t look, const auto &s, float lift = 0) {
 		const auto found = characters_.find(look);
 		if (found == characters_.end() || found->second.empty()) {
@@ -2207,26 +2282,29 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 				feet[i] += board->second.offset[i];
 			}
 		}
-		const auto base = static_cast<std::uint32_t>(vertices_.size());
-		const auto first = static_cast<std::uint32_t>(indices_.size());
-		for (render::Vertex v : frame.vertices) {
+		addFrame(frame, [&](render::Vertex v) {
 			const auto [x, y, z] = v.position;
 			v.position = frame.billboard ? std::array<float, 3>{feet[0] + x + up[0] * y, feet[1] + up[1] * y, feet[2] + up[2] * y}
 										 : std::array<float, 3>{feet[0] + x, feet[1] + y, feet[2] + z};
-			vertices_.push_back(v);
+			return v;
+		}, batches_);
+		if (!frame.billboard) {
+			return;
 		}
-		for (const std::uint32_t i : frame.indices) {
-			indices_.push_back(base + i);
-		}
-		for (const Frame::Part &part : frame.parts) {
-			batches_.push_back({first + part.first, part.count,
-								{part.texture.get(), part.blend ? render::Blend::Mix : render::Blend::None}});
+		auto kind = reflectionAt(state.zone, s.x, s.z);
+		if (!kind) {
+			failed = kind.error();
+		} else if (*kind) {
+			drawReflection(frame, focusOf(s), **kind, state.frames, up);
 		}
 	};
 	for (const sim::Person &person : state.people) {
 		if (!person.hidden && from(focusOf(person)) <= kRadius) {
 			draw(person.look, person);
 		}
+	}
+	if (failed) {
+		return std::unexpected(*failed);
 	}
 	if (auto drawn = drawSurf(state); !drawn) {
 		return std::unexpected(drawn.error());
@@ -2237,6 +2315,9 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 		draw(*surfLook_, state, surfRise(state.frames) - kSurfSeat);
 	} else {
 		draw(saving_ && savingLook_ ? *savingLook_ : playerLook_, state);
+	}
+	if (failed) {
+		return std::unexpected(*failed);
 	}
 	// A door a script animates: its still copy is hidden and its pose drawn. The animation steps every other frame
 	// (O79), held on its last frame.
@@ -2276,6 +2357,9 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 	if (auto drawn = drawBreak(state); !drawn) {
 		return std::unexpected(drawn.error());
 	}
+	// Reflections are opaque and lie under the water: drawn first, as the DS draws opaque polygons before
+	// translucent ones, the water's surface mixes over them.
+	batches_.insert(batches_.begin(), reflections_.begin(), reflections_.end());
 	return render::Scene{vertices_, indices_, {batches_, assets::fieldView(camera_, focus, aspect), {0.25f, 0.3f, 0.35f, 1}}, {}};
 }
 

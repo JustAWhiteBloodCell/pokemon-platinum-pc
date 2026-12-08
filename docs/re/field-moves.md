@@ -101,3 +101,36 @@ also draws a reflection of the player and the ride on the water.
 
 By the explainer's reading (`likely`, not run): the girl's seated look is 179. The ride is a field-effect model
 (resource 0x21) placed from the player's position with an offset, and both bob together, between 1 and 4 units.
+
+## Reflections
+
+A person standing on, or just north of, a still or watery tile is drawn a second time below the surface: the same
+picture hung upside down, darker, a little north of the feet.
+
+`confirmed` by `tools/harness/reflect.py` (from the test-bed script: the player warped onto Twinleaf's pond bank, facing
+down, with the pond's water, behaviour 0x10, on the tile south):
+
+- the effect is made once, by ov5 0x021F1800 with the player's record and kind 1, and the player's flag word (+0)
+  gets bit 0x01000000, which says the person has a reflection;
+- the effect's record (0x38 bytes, at 0x02335174 in this run) holds the look at +0x08, the kind at +0x10, the person
+  at +0x20 and its drawable at +0x24;
+- its x scale (+0x28, 20.12) moves by 1/64 every second frame, up to 1.125, down to 0.875 and
+  back: a cycle of 64 frames. One probe run saw it 1.0 on the effect's first frame (`likely`);
+- its drawable stands at the person's x, the person's height less 16 units, and the person's z less 7 units. The
+  drop is read from a table at 0x0220032C, 12, 16 and 12 units for kinds 0, 1 and 2, when the effect is made: written
+  to 8.0 for kind 1 as the make routine starts, the drawable stands at the person's height less 8;
+- clearing bit 0x01000000 takes the reflection's 140 pixels away, and setting the person's bit 0x200 hides the same
+  pixels. In the game's picture they lie in the pond just below its north bank, x 124-136 and y 111-122, under the
+  player's feet.
+
+By the explainer's reading (`likely`, not run):
+
+- the kind comes from the behaviour of the person's own tile, else of the tile south of it: 0x16 gives 0, 0x10 gives
+  1, and 0x1D and 0x2C give 2. Kind 2's x scale does not move;
+- the check runs as a step starts; the bit is cleared as a step ends if the tile south is not reflective, and a look
+  change ends the effect without clearing it;
+- a table of looks says which may have a reflection: not 91-96, 118, 183, 202, 209 or 258-262; the surfing looks 178
+  and 179 may. The Pokémon a surfer rides has none;
+- the drawable is the person's own picture and animation frame on member 20 of `data/mmodel/fldeff.narc` (`mirror`):
+  the person's quad hanging down from the drawn point, its rows reversed, so the feet are at the top. Its material
+  gives about 25/31 of the light the person's gets, and fog.

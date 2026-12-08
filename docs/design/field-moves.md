@@ -47,10 +47,26 @@ Checked: `tools/harness/surf_draw.py ROM` confirms the hop's heights, the seated
 was fitted by eye on one picture of the game, facing down, with `pt_play --zone 411 --at 108,891 --facing down
 --picture OUT.ppm --surf 32`; `--surf N` draws the player surfing, N steps in.
 
+## Reflection
+
+`PlayDrawing::drawReflection` (`src/apps/play.*`), from [field-moves.md](../re/field-moves.md), Reflections. Each
+person and the player drawn as a billboard gets a reflection when the behaviour of their tile, else of the tile south,
+is reflective (`kReflectiveTiles`, `reflectionOn`): their frame hung upside down from a point 7 units north of the
+feet and, by kind, 12 or 16 units below them (`kReflectionLooks`), with colours at 25/31. Its width is
+`reflectionWidth(kind, frames)`, from `FieldState::frames`, so its phase is not the game's. Its batches go first in the
+scene: the DS draws opaque polygons before translucent ones, so the water mixes over it where our renderer would
+otherwise hide it behind the water's depth.
+
+Checked: `tools/harness/reflect.py ROM` confirms the place, the drop and the width's swing; `field_effect_test` checks
+`reflectionOn` and `reflectionWidth`. With `pt_play --zone 411 --at 108,890 --facing down --picture OUT.ppm` the
+reflection lies where the game's does, x 124-136 and y 111-120 against 111-122, by eye.
+
 ## Not done
 
 O92: the girl's figure is not compared with the game; the Pokémon is never shiny and other forms are refused as in
 battle (O41); the break's colors are not lit or tinted as the DS does (O21), a frame's alpha 0 hides a quad where the
 DS draws its edges, and which of the player and a falling leaf is nearer is not the game's. O94: the ride's place facing up, left or right is
-not compared with the game, and nothing draws the reflection. In play no script reaches 197 yet: the field's
+not compared with the game. The reflection is drawn wherever its tile is reflective, without the game's step-start and
+step-end checks or its table of looks; its shade is not lit as the DS does, and kinds 0 and 2 and a surfer's
+reflection are not compared with the game. In play no script reaches 197 yet: the field's
 check that starts a field move is O94.

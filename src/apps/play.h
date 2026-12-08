@@ -378,6 +378,28 @@ inline constexpr float kSurfRideSouth = 4;
 [[nodiscard]] float surfRise(std::uint64_t frames);
 [[nodiscard]] float hopHeight(std::uint16_t frame);
 
+// A person's reflection (re/field-moves.md, Reflections): the person's own picture hung upside down below a
+// reflective tile, darker, a little north of the feet, by the kind the tile's behaviour gives.
+enum class Reflection : std::uint8_t { Ripple, Water, Still };
+struct ReflectiveTile {
+	std::uint8_t behaviour = 0;
+	Reflection kind = Reflection::Water;
+};
+inline constexpr std::array<ReflectiveTile, 4> kReflectiveTiles{
+	{{0x10, Reflection::Water}, {0x16, Reflection::Ripple}, {0x1D, Reflection::Still}, {0x2C, Reflection::Still}}};
+struct ReflectionLook {
+	float drop = 0;     // below the person's feet, in units
+	bool wobbles = false;  // its width swings, or stays
+};
+inline constexpr std::array<ReflectionLook, 3> kReflectionLooks{{{12, true}, {16, true}, {12, false}}};  // by kind
+inline constexpr float kReflectionBack = 7;  // north of the feet
+// Its colors are this many 31sts of the person's.
+inline constexpr std::uint8_t kReflectionShade = 25, kShadeFull = 31;
+[[nodiscard]] std::optional<Reflection> reflectionOn(std::uint8_t behaviour);
+// The reflection's width, 1 the person's, `frames` steps in: from 1 up to 1.125, down to 0.875 and back, 1/64 every
+// second frame; 1 for a kind that does not wobble.
+[[nodiscard]] float reflectionWidth(Reflection kind, std::uint64_t frames);
+
 // The player's place in model units (a tile is 16), from sim::position.
 std::array<float, 3> focusOf(const sim::FieldState &state);
 std::array<float, 3> focusOf(const sim::Person &person);
@@ -490,6 +512,14 @@ private:
 	// Draws the break shown, loading its frames the first time a kind is shown.
 	rom::Result<void> drawBreak(const sim::FieldState &state);
 	rom::Result<void> drawSurf(const sim::FieldState &state);
+	// Adds a frame's triangles, each vertex placed by `place`, its batches to `batches`.
+	void addFrame(const Frame &frame, const std::function<render::Vertex(render::Vertex)> &place,
+				  std::vector<render::Batch> &batches);
+	// The reflection of a person on the tile at x, z: by the tile's own behaviour, else the tile south of it.
+	rom::Result<std::optional<Reflection>> reflectionAt(std::uint16_t zone, std::int32_t x, std::int32_t z);
+	// Adds the reflection of a billboard `frame` whose feet are at `feet`, with the camera's `up`, to reflections_.
+	void drawReflection(const Frame &frame, std::array<float, 3> feet, Reflection kind, std::uint64_t frames,
+						const std::array<float, 3> &up);
 	// A board is a model even when it is one quad (looks 183 and 209).
 	rom::Result<Frame> frameOf(const assets::ZoneScene &scene, bool board = false);
 	// Draws an uploaded scene from now on, and lets go of textures nothing holds.
@@ -505,6 +535,7 @@ private:
 	const fs::Tree &tree_;
 	cache::Store *store_;
 	std::unique_ptr<sim::FieldSource> grids_;
+	std::unique_ptr<sim::FieldWorld> tiles_;  // for the behaviours under people, as reflections need
 	std::map<std::uint16_t, std::uint32_t> looks_;
 	std::map<std::string, std::uint32_t> models_;
 	std::map<std::uint16_t, assets::Board> boards_;
@@ -542,6 +573,7 @@ private:
 	std::vector<render::Vertex> vertices_;
 	std::vector<std::uint32_t> indices_;
 	std::vector<render::Batch> batches_;
+	std::vector<render::Batch> reflections_;  // last drawn first of all: at the start of batches_ till the next scene
 	std::size_t zoneVertices_ = 0, zoneIndices_ = 0, zoneBatches_ = 0;
 	std::optional<std::uint16_t> grid_;
 	std::array<float, 3> anchor_{};

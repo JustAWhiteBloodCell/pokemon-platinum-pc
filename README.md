@@ -22,7 +22,7 @@ Climb, Waterfall and Strength, and the party screen uses Fly (by the town map), 
 
 | | Part | Now |
 |---|---|---|
-| ✅ | Overworld | Walking, running, warps and doors, with the game's timings ([play](docs/design/play.md)) |
+| ✅ | Overworld | Walking, running, warps and doors, with the game's timings; people reflected in water ([play](docs/design/play.md), [reflection](docs/design/field-moves.md)) |
 | 🟡 | People and scripts | 3,159 of 4,079 scripts run to their end ([game-scripts](docs/re/game-scripts.md)) |
 | 🟡 | Battles | Singles, catching, items and 201 of 470 moves match the game turn by turn; doubles play for 17 of 28 double trainers ([battle](docs/re/battle.md)) |
 | 🟡 | Menus | Field menu, party, bag, mart, save and starter screens ([field menus](docs/design/field-menus.md)) |
