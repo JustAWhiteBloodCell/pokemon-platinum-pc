@@ -945,6 +945,22 @@ void grassToBattle(const rom::Image &image) {
 	            c.scripts().contexts.empty() ? "ended" : "still runs", healed, c.scriptError().empty() ? "" : ", error: ",
 	            c.scriptError().c_str(), c.wild().party[0].hp, c.wild().party[0].maxHp);
 
+	// 235's white-out (game-scripts.md, Command 235): the same wake as a lost battle's, with the party as it is (the
+	// common script's 334 heals it) and no money taken.
+	weak.scripts.whiteOut = true;
+	weak.respawn = sim::wild::homeRespawn;
+	auto scripted = apps::Game::create(image, weak);
+	PT_CHECK(scripted.has_value());
+	if (!scripted) {
+		return;
+	}
+	apps::Game &w = **scripted;
+	PT_CHECK(w.step({}));
+	PT_CHECK(w.state().zone == 414 && w.state().x == 8 && w.state().z == 8 && w.scripts().number == 0x7E4);
+	PT_CHECK(!w.scripts().whiteOut && w.wild().money == 3500 && w.wild().party[0].hp == 1);
+	PT_CHECK(w.state().escape == (sim::Location{411, 116, 886, sim::Facing::Down}));
+	weak.scripts.whiteOut = false;
+
 	// A script's request for a trainer's battle (as 229 makes): the battle begins at once, the field waits, and its end
 	// gives the scripts the result and ends their wait. The trainer: the first single one with one Pokémon, no item,
 	// and only moves of plain damage (effect 0), which the trainer AI plays; the enemy is held to its first move.

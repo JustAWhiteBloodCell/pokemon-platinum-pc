@@ -1183,6 +1183,19 @@ the script goes on 83 frames later, 293 having started the map again and faded i
 (`likely`). The engine asks for the battle as 229 does (`BattleRequest` with `enemy1` the trainer), and play lets the
 script go on after a loss; the 83 frames after a win are not kept (O42).
 
+**Command 235** (`confirmed` by `tools/harness/script_whiteout.py`, from `battle-jit.dst`, the opening's battle lost,
+with the script after its 236 rewritten to 235 and an end; the explainer named the routines and the task's steps).
+No operands: the game's white-out in place of the script, as a lost wild battle's (battle.md, Losing). Jubilife's
+script 4 and Route 203's script 6 run it on the branch a lost scripted battle takes, with no 161 before it. It ran 2
+frames after the 236 and the zone became the respawn's inside zone 6 frames after 235: home 414 at (8, 8) with respawn
+id 1, the Pokémon Center 420 at (8, 6) with id 2. Then common script 2020 (0x7E4) or 2021 (0x7E5) started, after the
+black screen's A press. The party's HP stayed 0 until that script's 334, and 235 took no money (the battle's 2,960
+throughout). That it also clears flag 0x961 and sets variable 0x403F to 0, as a lost wild battle does, is the
+explainer's reading (`likely`). Run from the field with the map running (the test-bed house), the same task showed its
+black screen and started the common script, but the player was not moved: the game runs 235 only after a battle. The
+engine sets `ScriptState::whiteOut`; play makes the same white-out as a lost battle's (`Game::whiteOut`) in that frame,
+so the 6 frames and the black screen are not kept, as after a lost battle (O44).
+
 **Command 161** (`confirmed` by `tools/harness/script_maprestart.py`, from the test-bed script after the starter
 screen of 180 and 181; the explainer named the routines). No operands. It follows a screen that took the field's
 place (117 uses, most before a 188 fade-in) and starts the field map again; the script goes on when the map runs.

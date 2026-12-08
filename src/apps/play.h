@@ -298,8 +298,10 @@ private:
 	// The entry the game builds for `b`, caught as `k` (saves.md, A caught Pokémon's entry).
 	[[nodiscard]] rom::Result<formats::PartyMember> caughtEntry(const sim::battle::Battler &b, const sim::wild::Catch &k) const;
 	static constexpr std::uint16_t speciesNameBank = 412;
-	// The white-out after a lost wild battle, on copies; see choose().
-	[[nodiscard]] rom::Result<void> wakeUp(sim::FieldState &state, script::ScriptState &scripts) const;
+	// The white-out, after a lost wild battle (see choose()) or asked by 235, on copies: the player wakes at `wild`'s
+	// respawn and its common script starts in place of any running script.
+	[[nodiscard]] rom::Result<void> whiteOut(const sim::wild::State &wild, sim::FieldState &state,
+											 script::ScriptState &scripts) const;
 	// Takes `wild` after a battle's turn: when the battle ended, a script that started it reads its result, and a lost
 	// wild battle wakes the player (choose).
 	[[nodiscard]] rom::Result<void> afterTurn(sim::wild::State wild);

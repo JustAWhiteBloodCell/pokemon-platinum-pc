@@ -109,6 +109,7 @@ enum class Command : std::uint16_t {
 	OtherTrainerKinds = 232,
 	GetDoubleTrainer = 233,
 	TrainerMusic = 234,
+	WhiteOut = 235,
 	NotLost = 236,
 	NotWonOrRan = 237,
 	CanFightDouble = 238,

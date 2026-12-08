@@ -125,6 +125,12 @@ Result<Flow> onRivalBattle(Machine &m) {
 	return Flow::Yield;
 }
 
+// 235 (game-scripts.md, Command 235): after a lost scripted battle, the game's white-out, which replaces the script.
+Result<Flow> onWhiteOut(Machine &m) {
+	m.state().whiteOut = true;
+	return Flow::Yield;
+}
+
 Result<Flow> onNotLost(Machine &m) {
 	auto out = m.u16();
 	if (!out) {
@@ -155,6 +161,7 @@ void addBattleCommands(Commands &c) {
 	c.set(Command::RivalBattle, onRivalBattle);
 	c.set(Command::PartnerBattle, battle(Battle::Partnered));
 	c.set(Command::FirstTrainerBattle, battle(Battle::First));
+	c.set(Command::WhiteOut, onWhiteOut);
 	c.set(Command::NotLost, onNotLost);
 	c.set(Command::NotWonOrRan, onNotWonOrRan);
 	c.set(Command::TrainerKinds, kinds({{{0, 2, 0}, {3, 5, 6}, {7, 9, 10}}}, Command::TrainerKinds));

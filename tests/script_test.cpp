@@ -31,7 +31,7 @@ constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 1
 						callScript = 20, endCalled = 21, getMovement = 685,
 						bufferRivalName = 206, getDoubleTrainer = 233, move = 94, waitMoves = 95,
 						trainerMusic = 234, canFightDouble = 238,
-						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, notLost = 236, notWonOrRan = 237,
+						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, notLost = 236, notWonOrRan = 237,
 						showBoard = 54, buildBoard = 55, boardRequest = 56, waitBoard = 57, boardPage = 58, leaveSign = 59, yesNo = 62,
 						settleTalker = 523,
 						openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232,
@@ -510,6 +510,18 @@ void flow() {
 		script::ScriptState e;
 		e.battleResult = result;
 		PT_CHECK(runAll(e, rd.done()) && script::variable(e, 0x8005) == notLostWant && script::variable(e, 0x8006) == otherWant);
+	}
+
+	// 235 asks for the white-out and yields; whoever runs the field makes it in place of the script.
+	{
+		Builder wo(1);
+		wo.entry(0);
+		wo.op(whiteOut);
+		wo.op(cmd::end);
+		const Blob wof = wo.done();
+		script::ScriptState e;
+		PT_CHECK(script::start(e, one(wof), {0, 0, 0}) && script::step(e, commands, one(wof), {}));
+		PT_CHECK(e.whiteOut && e.contexts.size() == 1);
 	}
 
 	// 51 opens the window and goes on; 52 closes it.

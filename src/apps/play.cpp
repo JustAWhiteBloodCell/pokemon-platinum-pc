@@ -794,6 +794,14 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 			}
 		}
 	}
+	// 235's white-out (game-scripts.md, Command 235): as a lost battle's, in place of the script.
+	if (std::exchange(scripts.whiteOut, false)) {
+		if (auto woke = whiteOut(wild, state, scripts); !woke) {
+			return std::unexpected(woke.error());
+		}
+		scripts.musicStopped = false;  // the new zone's music starts (game-scripts.md, Commands 80 and 81)
+		scripts.music.reset();
+	}
 	// The bag changes the scripts made this step (123, 124).
 	if (auto applied = applyItems(wild.bag, wildWorld_->itemPockets, scripts.items); !applied) {
 		return std::unexpected(applied.error());
@@ -1016,18 +1024,7 @@ rom::Result<void> Game::afterTurn(sim::wild::State wild) {
 		scripts.battleResult = static_cast<std::uint32_t>(*wild.last);
 		scripts.battle.reset();
 	} else if (!on && wild.last == sim::wild::Outcome::Lost) {
-		auto respawn = sim::wild::respawnOf(wild, *wildWorld_);
-		if (!respawn) {
-			return std::unexpected(respawn.error());
-		}
-		// A white-out makes the town's outside tile the escape location (field-movement.md, From the party menu).
-		state = {};
-		state.escape = sim::Location{respawn->outsideZone, respawn->outsideX, respawn->outsideZ, sim::Facing::Down};
-		state.zone = respawn->zone;
-		state.x = respawn->x;
-		state.z = respawn->z;
-		state.facing = sim::Facing::Up;
-		if (auto woke = wakeUp(state, scripts); !woke) {
+		if (auto woke = whiteOut(wild, state, scripts); !woke) {
 			return std::unexpected(woke.error());
 		}
 		box_ = {};
@@ -1043,9 +1040,21 @@ rom::Result<void> Game::afterTurn(sim::wild::State wild) {
 	return {};
 }
 
-rom::Result<void> Game::wakeUp(sim::FieldState &state, script::ScriptState &scripts) const {
+rom::Result<void> Game::whiteOut(const sim::wild::State &wild, sim::FieldState &state,
+								 script::ScriptState &scripts) const {
 	constexpr std::uint16_t clearedFlag = 0x961, zeroedVariable = 0x403F;
 	constexpr std::uint16_t homeScript = 0x7E4, centreScript = 0x7E5;
+	auto respawn = sim::wild::respawnOf(wild, *wildWorld_);
+	if (!respawn) {
+		return std::unexpected(respawn.error());
+	}
+	// A white-out makes the town's outside tile the escape location (field-movement.md, From the party menu).
+	state = {};
+	state.escape = sim::Location{respawn->outsideZone, respawn->outsideX, respawn->outsideZ, sim::Facing::Down};
+	state.zone = respawn->zone;
+	state.x = respawn->x;
+	state.z = respawn->z;
+	state.facing = sim::Facing::Up;
 	auto y = world_->height(state.zone, state.x, state.z, 0);
 	if (!y) {
 		return std::unexpected(y.error());
@@ -1066,7 +1075,7 @@ rom::Result<void> Game::wakeUp(sim::FieldState &state, script::ScriptState &scri
 	scripts.held = false;
 	scripts.turnToPlayer = false;
 	scripts.message.reset();
-	const std::uint16_t number = wild_.respawn == sim::wild::homeRespawn ? homeScript : centreScript;
+	const std::uint16_t number = wild.respawn == sim::wild::homeRespawn ? homeScript : centreScript;
 	if (auto started = script::start(scripts, files_, formats::resolveScript(number, 0, 0)); !started) {
 		return std::unexpected(Error{"the white-out's script: " + started.error().message});
 	}

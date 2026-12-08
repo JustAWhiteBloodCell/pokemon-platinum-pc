@@ -595,6 +595,9 @@ struct ScriptState {
 	// The battle asked for and not yet over: whoever runs battles takes it, and clears it when the battle is over,
 	// with the outcome in `battleResult`.
 	std::optional<BattleRequest> battle;
+	// Asked by 235: the white-out a lost battle gives (wake at the respawn, its common script), for whoever runs the
+	// field to make and clear (game-scripts.md, Command 235).
+	bool whiteOut = false;
 	// How the last battle ended (the game's environment word +0x0C), a `battleEnd`. Read by 236 and 237.
 	std::uint32_t battleResult = 0;
 	// The word the script's starter gave for 399 to write (the game's environment + 0x34): the field menu's SAVE
