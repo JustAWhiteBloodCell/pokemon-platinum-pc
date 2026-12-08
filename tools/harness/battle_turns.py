@@ -521,7 +521,8 @@ CASES.update({
 # with the trainer's Pokémon the faster; Growl and Withdraw under flags 0 and 3; String Shot, Scary Face and Growl
 # under flags 0 and 10. 300 HP.
 GROWL, LEER, CHARM, STRING_SHOT, SAND_ATTACK, SCARY_FACE, WITHDRAW = 45, 43, 204, 81, 28, 184, 110
-FURY_ATTACK, NIGHT_SHADE = 31, 101
+FURY_ATTACK, NIGHT_SHADE, SEISMIC_TOSS = 31, 101, 69
+NORMAL_TYPES, GHOST_PAIR = bytes([0, 0]), bytes([7, 7])
 LOW = {(0, HP): u16(150), (1, HP): u16(200)}
 FAST = {(1, SPEED): u16(30)}
 FLAG_CASES = (
@@ -535,11 +536,25 @@ FLAG_CASES = (
 	("fx-fury", 0x83, FURY_ATTACK, {}), ("fx-fury-low", 0x83, FURY_ATTACK, {(0, HP): u16(9)}),
 	("fx-shade", 0x83, NIGHT_SHADE, {}), ("fx-shade-low", 0x83, NIGHT_SHADE, {(0, HP): u16(9)}),
 	("fx-shade-f5", 0x21, NIGHT_SHADE, {}),
+	# At a type the move cannot touch: Night Shade at a Normal-type player, whose Tackle still lands; Seismic Toss at a
+	# Ghost-type player, where Tackle cannot touch it either (both score as useless under flag 0, and estimate 0).
+	("fx-shade-normal", 0x83, NIGHT_SHADE, {(0, TYPES): NORMAL_TYPES}),
+	("fx-toss-ghost", 0x83, SEISMIC_TOSS, {(0, TYPES): GHOST_PAIR}),
+	("fx-toss-ghost-f0", 0x1, SEISMIC_TOSS, {(0, TYPES): GHOST_PAIR}),
 )
 CASES.update({
 	f"{name}{k}": Case(TRAINER, (0x96800000 + 0x1000000 * i + 0x4C5D6E5 * k) & 0xFFFFFFFF, None, 6,
 	                   {**SOLID, **extra, (1, 0x0C): u16(33) + u16(move), (1, 0x2C): bytes([30, 30])}, flags=flags)
 	for i, (name, flags, move, extra) in enumerate(FLAG_CASES) for k in range(4)
+})
+
+# Night Shade (101) at the wild Starly, a Normal type it cannot touch, and Seismic Toss (69) at a Ghost-type Starly:
+# the player's level damage that has no effect (battle.md, Fixed damage).
+CASES.update({
+	**{f"shade-normal{k}": Case(WILD, (0x2A000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6,
+	                            {**LONG, **player_move(NIGHT_SHADE, 15)}) for k in range(6)},
+	**{f"toss-ghost{k}": Case(WILD, (0x2B000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6,
+	                          {**LONG, **player_move(SEISMIC_TOSS, 20), (1, TYPES): GHOST_TYPES}) for k in range(6)},
 })
 
 # The trainer's party in RAM (two copies; the count is the word before each), in battle-jit.dst.

@@ -716,7 +716,12 @@ Result<void> playFixed(Context &c) {
 	}
 	a.hit = *hit;
 	if (untouched(c.move, foe, c.data.types)) {
-		return untouchable(c, target);
+		if (s.count == 4) {
+			return untouchable(c, target);
+		}
+		c.turn.actions.push_back(a);  // no effect, and no pass after it, as a damaging move's (battle.md, Fixed damage)
+		pass(s);
+		return {};
 	}
 	if (a.hit) {
 		const std::uint16_t fixed = c.move.effect == Effect::SonicBoom ? kSonicBoomDamage : s.battlers[c.who].level;

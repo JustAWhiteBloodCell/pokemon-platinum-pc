@@ -40,6 +40,11 @@ bool aiDamaging(const Move &m) {
 namespace {
 
 Result<std::uint16_t> aiEstimate(const Battler &attacker, const Battler &defender, const Move &m, const Data &data) {
+	// A fixed value is 0 at a type the move cannot touch (battle.md, The enemy's choice: multi-hit and level damage).
+	const bool fixed = m.effect == Effect::LevelDamage || m.effect == Effect::SonicBoom;
+	if (fixed && untouched(m, defender, data.types)) {
+		return 0;
+	}
 	if (m.effect == Effect::LevelDamage) {
 		return attacker.level;
 	}
@@ -497,8 +502,9 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	if (e == Effect::SonicBoom && id != MoveId::SonicBoom) {
 		return fail(std::format("battle: the trainer AI with move {} of effect 130 is not measured", id));
 	}
-	if ((e == Effect::MultiHit || e == Effect::DoubleHit || e == Effect::LevelDamage || e == Effect::SonicBoom) &&
-	    (untouched(m, target, data.types) || target.ability == Ability::WonderGuard)) {
+	if (((e == Effect::MultiHit || e == Effect::DoubleHit) && untouched(m, target, data.types)) ||
+	    ((e == Effect::MultiHit || e == Effect::DoubleHit || e == Effect::LevelDamage || e == Effect::SonicBoom) &&
+	     target.ability == Ability::WonderGuard)) {
 		return fail("battle: the trainer AI with a multi-hit or level-damage move at a target it cannot touch, or at "
 		            "Wonder Guard, is not measured");
 	}
@@ -601,6 +607,10 @@ Result<void> scoreBasic(Scoring &c, std::size_t s, const Move &m) {
 		c.score[s] += score::kConfused;
 	}
 	if ((m.effect == Effect::PutToSleep || m.effect == Effect::Paralyse) && target.status != 0) {
+		c.score[s] += score::kUseless;
+	}
+	// A damaging move the chart gives no effect against the target (battle.md, The enemy's choice: flag 0).
+	if (aiDamaging(m) && untouched(m, target, c.data.types)) {
 		c.score[s] += score::kUseless;
 	}
 	for (const auto &[e, useless] : kUselessWhen) {
@@ -716,7 +726,7 @@ Result<void> scoreStatus(Scoring &c, std::size_t s, const Move &m) {
 
 // Flag 7: the strongest move, then effectiveness as 40 × the chart's factors (battle.md, Flag 7).
 Result<void> scoreStrongest(Scoring &c, std::size_t s, const Move &m) {
-	if (statLowering(m) || !aiDamaging(m) || c.estimated[s] == 0) {
+	if (statLowering(m) || !aiDamaging(m)) {
 		return {};
 	}
 	const std::uint32_t factor = typeScore(m.type, c.target.types, c.data.types, kNeutralScore);
@@ -794,9 +804,6 @@ Result<void> estimateAll(Scoring &c, const Battler *partner, std::uint32_t flags
 			return fail(std::format("battle: the trainer AI beside move {} of effect 87 is not measured", id));
 		}
 		if ((*m)->effect == Effect::LevelDamage || ((*m)->power > 0 && (*m)->kind != MoveKind::Status)) {
-			if ((*m)->effect == Effect::LevelDamage && untouched(**m, c.target, c.data.types)) {
-				return fail("battle: the trainer AI beside a level-damage move its target's type blocks is not measured");
-			}
 			auto d = aiEstimate(*partner, c.target, **m, c.data);
 			if (!d) {
 				return std::unexpected(d.error());

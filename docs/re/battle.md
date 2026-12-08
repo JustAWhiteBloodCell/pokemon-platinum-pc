@@ -466,8 +466,19 @@ Tackle under flags 0 and 7 (chosen 39 times in 42), with Ralts's Teleport beside
 the player's SonicBoom against the wild Starly, and the trainer's Pokémon's beside Tackle under flags 0x23 (where
 flag 1's −1 for the weaker Tackle made it choose SonicBoom every turn): 9 cases, 72 of 72 turns the same.
 
-**Not measured, refused by the engine:** a target the move's type cannot touch (Night Shade on a Normal type), and the
-trainer's AI with effect 130 on another move id.
+**At a type it cannot touch** (Night Shade at a Normal type, Seismic Toss at a Ghost type) effect 87 still draws for
+accuracy, then has no effect, with no pass after it; the pass at the move's end follows. The trainer's scoring
+estimates it at 0 and flag 0 scores it as useless (−10), as any damaging move the chart gives no effect against the
+target; flag 7 still makes its strongest-move draw for a move estimated at 0. `confirmed`: `battle_turns.py`'s
+shade-normal and toss-ghost cases, the player's Night Shade against the wild Starly and Seismic Toss against a
+Ghost-type Starly (12 cases, 72 of 72 turns the same), and fx-shade-normal and fx-toss-ghost, the trainer's Pokémon's
+Night Shade beside Tackle at a Normal-type player under flags 0x83, and Seismic Toss beside Tackle at a Ghost-type
+player, which Tackle cannot touch either, under flags 0x83 and 0x1 (12 cases, 72 of 72 turns the same). Whether flag 0
+takes −10 once or twice for effect 87 (the explainer reads a second test in its own block) is `likely` once: no case
+tells them apart, as both lose to a move that lands.
+
+**Not measured, refused by the engine:** effect 87 at an untouchable target in a double battle, and the trainer's AI
+with effect 130 on another move id.
 
 **Teleport** (move 100, effect 153) fails in a trainer battle, for either side: no draw, the PP spent, then a miss's 2
 draws in a single battle, or only the pass at the end in a double battle. Flag 0 takes 10 off it always; flag 5
@@ -855,7 +866,7 @@ flags 0x83 (0, 1, 7), at full HP and with the player at 9 HP, and Night Shade un
 turns the same. With the −1 taken on a knock-out too, fx-shade-low2's second turn differs: Tackle (estimated 4) and
 Night Shade (5) both knock out the player at 4 HP, and the game used Tackle. The fx cases never chose Fury Attack
 (Tackle's estimate is higher); the doubles other-foes-b cases did, under flags 0 and 7 (Double battles: other moves at
-one foe). A multi-hit or level-damage move at a target it cannot touch or at Wonder Guard, effect 87 on other move
+one foe). A multi-hit move at a target it cannot touch, a multi-hit or level-damage move at Wonder Guard, effect 87 on other move
 ids, and flag 1's four-times-effective draw (N = 80, +2, read by the explainer for any damaging move short of a
 knock-out) are refused.
 

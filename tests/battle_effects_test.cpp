@@ -543,6 +543,21 @@ void pursuit() {
 	PT_CHECK(t && t->actions.size() == 1 && t->actions[0].battler == 1 && t->actions[0].damage > 0);
 }
 
+// Level damage at a type it cannot touch (battle.md, Fixed damage): the accuracy draw, then no effect.
+void levelDamageUntouched() {
+	Data d = data();
+	d.moves[125] = mv(Effect::LevelDamage, 1, 1, 7, 100);  // not the ROM's number: Night Shade, Ghost
+	d.types.rows.push_back({7, 0, 0});                       // Ghost does not touch Normal
+	BattleState s = wild(11);
+	s.battlers[0].moves = {125, 0, 0, 0};
+	s.battlers[0].pp = {15, 0, 0, 0};
+	s.battlers[1].types = {0, 0};
+	s.battlers[1].moves = {45, 0, 0, 0};
+	const std::uint16_t hp = s.battlers[1].hp;
+	auto t = step(s, {.enemySlot = 0}, d);
+	PT_CHECK(t && s.battlers[1].hp == hp);
+}
+
 // Freeze (battle.md, Freeze): one draw at the frozen battler's move, r % 5 == 0 thaws; Flame Wheel thaws it whatever
 // the draw. Ice Fang's chance draws before the target's HP, status and type are read.
 void freezing() {
@@ -638,5 +653,6 @@ int main() {
 	haze();
 	jumpKick();
 	pursuit();
+	levelDamageUntouched();
 	return test::finish("battle_effects_test");
 }
