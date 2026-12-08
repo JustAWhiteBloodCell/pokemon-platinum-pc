@@ -1103,6 +1103,30 @@ battler 0 holding 158 at 152 or 300 HP. After the battle the harness reads the i
 (`held` lines): 0 where a foe's Tackle brought it to half (1 case), 158 where it was not hit or stayed above half
 (3 cases).
 
+## Toxic
+
+**Effect 33** (Toxic 92, accuracy 85) badly poisons: it sets status bit 0x80, with the counter in bits 8-11 at 0. Its
+only draw is accuracy. It fails at a battler with a status, and the engine refuses it at a Poison or Steel type or
+Immunity, as it does Poison Powder; Safeguard and Leaf Guard in sun are not played. At each turn's end the counter
+rises by 1 (at most 15) before the loss, which is max HP / 16 (at least 1) times the counter: 1/16, 2/16, ... A
+switch-out and the battle's end keep bit 0x80 and clear the counter (the party copy is written with it masked), so
+a Pokémon comes back counting from 1. Synchronize passes the poison back to Toxic's user as plain poison (0x08); the
+engine does the same for Poison Powder (`~/pt-explainer/out/effect-33.txt`).
+
+The AI: flag 0 scores Toxic as Poison Powder (-10 at a Poison or Steel type or a target with a status, and the same
+ability loads); flag 1 has nothing for it; flag 2 draws for it and is refused; flag 7 has a term only against its
+own partner with Poison Heal, which it never aims at.
+
+`confirmed`: `battle_doubles.py`'s toxic cases:
+- Toxic beside Tackle for the player battlers against Magnemite made Electric only and Ralts at 600 HP, five turns;
+- Toxic beside Tackle for Magnemite and Ralts, six turns at 300 HP.
+
+12 cases, 66 of 66 turns the same: the counter's losses (18, 36, 54, ... at 300 HP) and Synchronize's plain poison
+on the user (1/8 a turn). A level-up after a foe fainted from Toxic, in a case whose battle HP was set apart from the
+battler's stats, gave the game's HP + the new maximum - the party's old one: not compared, as play never has it.
+
+**Not measured:** Safeguard, Leaf Guard, Magic Guard and Poison Heal (refused); flag 2.
+
 ## Mimic
 
 **Effect 82** (Mimic 102) makes no draw. It copies the target's last used move (ctx+0x307C + 2 x battler) into the

@@ -74,9 +74,10 @@ void paralysis() {
 	fast.status = kParalysed;
 	PT_CHECK(orderSpeed(fast) == 10);
 	// Refused: another status, a run with a status, paralysis through Limber.
-	BattleState toxic = wild(5);
-	toxic.battlers[1].status = 0x80;
-	PT_CHECK(!step(toxic, {}, d));
+	BattleState unplayed = wild(5);
+	constexpr std::uint32_t kUnplayedStatus = 0x1000;  // past the bits the engine plays
+	unplayed.battlers[1].status = kUnplayedStatus;
+	PT_CHECK(!step(unplayed, {}, d));
 	BattleState running = wild(5);
 	running.battlers[0].status = kParalysed;
 	PT_CHECK(!step(running, {.run = true}, d));

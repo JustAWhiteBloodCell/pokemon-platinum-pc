@@ -76,7 +76,7 @@ Result<void> playable(const Battler &b, const Data &data) {
 	if (!holdPlayed(b.item, data) || (b.item != 0 && b.ability == kKlutz)) {
 		return fail(std::format("battle: held items are not played (species {} holds item {})", b.species, b.item));
 	}
-	if ((b.status & ~(kParalysed | kSleepTurns | kPoisoned | kBurned | kFreezeBit)) != 0 ||
+	if ((b.status & ~(kParalysed | kSleepTurns | kPoisoned | kBurned | kFreezeBit | kBadlyPoisoned | kToxicCounter)) != 0 ||
 	    (b.status != 0 && (b.ability == Ability::QuickFeet || b.ability == Ability::MagicGuard))) {
 		return fail(std::format("battle: status {:#x} of species {} with ability {} is not played", b.status, b.species,
 		                        b.ability));
@@ -473,6 +473,7 @@ Result<Turn> enemySwitched(BattleState &state, std::size_t index, std::uint8_t p
 	next.reserve[index] = next.battlers[1];
 	next.reserve[index].stages.fill(kNeutralStage);
 	next.reserve[index].condition = 0;
+	next.reserve[index].status &= ~kToxicCounter;  // battle.md, Toxic
 	next.reserve[index].moveEffects = 0;
 	next.reserve[index].counters = 0;
 	next.reserveMember[index] = next.enemyMember;

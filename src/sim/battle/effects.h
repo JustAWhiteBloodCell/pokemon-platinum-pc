@@ -64,7 +64,7 @@ namespace pt::sim::battle {
                                                const formats::move::Move &move);
 
 // The HP poison or a burn takes at the turn's end: an eighth of the maximum, at least 1; 0 without them.
-[[nodiscard]] std::uint16_t residual(const Battler &b);
+[[nodiscard]] std::uint16_t residual(Battler &b);
 
 // A trap's turn end (battle.md, Wrap and Bind): the counter falls by 1 and, while it is not 0, the battler loses a
 // sixteenth of its maximum HP, at least 1. Returns the HP to lose. Refused: Magic Guard.

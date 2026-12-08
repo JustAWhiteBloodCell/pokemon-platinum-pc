@@ -522,6 +522,19 @@ CASES.update({
 	**{f"berry-player{k}": Case((0x8C000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
 	                            {**PLAIN, **SOLID, (0, ITEM): u16(SITRUS), (0, HP): u16(152)}) for k in range(4)},
 })
+# Toxic (92, effect 33): badly poisoned, losing 1/16 of the maximum HP times a counter that rises each turn. For the
+# player battlers against Magnemite made Electric only (Steel turns it away) and Ralts, five turns with the foes at 600
+# HP so neither faints (a level-up from a battler whose HP the case set apart from its stats is not compared); and for
+# Magnemite and Ralts, six turns at 300 HP.
+TOXIC, ELECTRIC = 92, 13
+FOES_600 = {(i, f): u16(600) for i in (1, 3) for f in (HP, MAX_HP)}
+CASES.update({
+	**{f"toxic-player{k}": Case((0x8E000000 + 0x2F4051F * k) & 0xFFFFFFFF, 5,
+	                            {**moves(0, TOXIC, 33), **moves(2, 33, TOXIC), **PLAIN_FOES, **SOLID, **FOES_600,
+	                             (1, TYPES): bytes([ELECTRIC, ELECTRIC])}) for k in range(6)},
+	**{f"toxic-foes{k}": Case((0x8F000000 + 0x30516A1 * k) & 0xFFFFFFFF, 6,
+	                          {**PLAYER, **moves(1, TOXIC, 33), **moves(3, 33, TOXIC), **SOLID}) for k in range(6)},
+})
 # Gyro Ball (360, effect 219: power 25 x the target's speed / the user's + 1, at most 150, from the speeds the last
 # turn-order compare stored). For both player battlers against Tackle and Growl or Leer, at their own speed and at speed
 # 20 (the turn's first compare stores it before any move); and for Magnemite beside Ralts with Gyro Ball and Tackle.

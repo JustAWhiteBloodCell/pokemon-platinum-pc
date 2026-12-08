@@ -245,6 +245,28 @@ void gravityAndMimic() {
 	PT_CHECK(r && m.battlers[0].moves[0] == 45);  // kept for the battle
 }
 
+// Toxic (battle.md, Toxic): the counter rises before each turn's end loss of 1/16 of the maximum HP times it; at
+// Synchronize the user gets plain poison.
+void toxic() {
+	Data d = data();
+	constexpr std::uint16_t kToxicMove = 91;  // not the ROM's number
+	d.moves[kToxicMove] = mv(raw(Effect::Toxic), raw(MoveKind::Status), 0, raw(Target::Chosen));
+	BattleState s = four(20, 10, 19, 9, 0x70C1);
+	s.battlers[1].status = kBadlyPoisoned;
+	s.battlers[0].moves = {45, 0, 0, 0};  // Growl: no damage to the poisoned foe
+	s.battlers[2].moves = {45, 0, 0, 0};
+	const int share = s.battlers[1].maxHp / kToxicShare;
+	for (std::uint16_t turn = 1; turn <= 3; ++turn) {
+		auto t = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+		PT_CHECK(t && t->residual[1] == share * turn && (s.battlers[1].status & kToxicCounter) >> kToxicShift == turn);
+	}
+	BattleState y = four(20, 10, 19, 9, 0x70C1);
+	y.battlers[0].moves = {kToxicMove, 0, 0, 0};
+	y.battlers[1].ability = raw(Ability::Synchronize);
+	auto t = step(y, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+	PT_CHECK(t && (y.battlers[1].status & kBadlyPoisoned) != 0 && y.battlers[0].status == kPoisoned);
+}
+
 // Held berries (battle.md, Held items): a share of the maximum HP, or a flat heal, once, at half or less: after a move
 // that brings the holder there, and at the turn's end. Another hold effect is refused.
 void heldItems() {
@@ -973,6 +995,7 @@ int main() {
 	gravityAi();
 	earthquake();
 	heldItems();
+	toxic();
 	ai();
 	flagsPerFoe();
 	turns();

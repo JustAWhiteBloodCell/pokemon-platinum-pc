@@ -688,7 +688,7 @@ void moveSurvey() {
 		stat += battle::statChange(d.moves[m]).has_value();
 		confusing += d.moves[m].effect == battle::Effect::Confuse;
 		statusMoves += d.moves[m].effect == battle::Effect::PutToSleep || d.moves[m].effect == battle::Effect::Paralyse ||
-		               d.moves[m].effect == battle::Effect::Poison;
+		               d.moves[m].effect == battle::Effect::Poison || d.moves[m].effect == battle::Effect::Toxic;
 		fixed += d.moves[m].effect == battle::Effect::LevelDamage || d.moves[m].effect == battle::Effect::SonicBoom;
 		multi += d.moves[m].effect == battle::Effect::MultiHit && d.moves[m].kind < 2;
 		bides += d.moves[m].effect == battle::Effect::Bide;

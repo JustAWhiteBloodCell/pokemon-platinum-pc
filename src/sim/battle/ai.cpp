@@ -571,7 +571,7 @@ constexpr std::array kChantFlagsOnly{Effect::NeverMiss,   Effect::LuckyChant,   
 // The effects the AI is measured with only under flags 0, 1 and 7: flag 2 changes their scores in ways not measured and
 // flag 3 draws for them (battle.md: Focus Energy; Poison Gas; Fake Out; Minimize; Wake-Up Slap; Reflect and Light
 // Screen; Morning Sun; Feint).
-constexpr std::array kBasicFlagsOnly{Effect::FocusEnergy, Effect::Poison, Effect::FakeOut, Effect::Minimize,
+constexpr std::array kBasicFlagsOnly{Effect::FocusEnergy, Effect::Poison, Effect::Toxic, Effect::FakeOut, Effect::Minimize,
                                      Effect::WakeUpSlap, Effect::Reflect, Effect::LightScreen, Effect::MorningSun,
                                      Effect::Feint};
 // Mud Sport, AncientPower, Metal Claw, Low Kick and Follow Me are measured under flags 0, 1, 2, 3 and 7 (battle.md, Mud
@@ -605,7 +605,7 @@ constexpr std::array kStatusMeasured{Effect::Confuse,  Effect::PutToSleep, Effec
                                      Effect::MeanLook,  Effect::Haze,       Effect::Imprison, Effect::MagnetRise,
                                      Effect::FocusEnergy, Effect::Poison, Effect::MudSport, Effect::AquaRing,
                                      Effect::FollowMe, Effect::Metronome, Effect::Reflect, Effect::LightScreen,
-                                     Effect::MorningSun, Effect::Gravity, Effect::Mimic};
+                                     Effect::MorningSun, Effect::Gravity, Effect::Mimic, Effect::Toxic};
 
 Result<void> measured(const Battler &self, const Battler &target, std::uint16_t id, const Move &m, std::uint32_t flags,
                       const Data &data) {
@@ -638,7 +638,7 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 		return fail(std::format("battle: the trainer AI with a move of effect {} under flags {:#x} is not measured", e,
 		                        flags));
 	}
-	if (e == Effect::Poison &&
+	if ((e == Effect::Poison || e == Effect::Toxic) &&
 	    (target.ability == Ability::Immunity || target.ability == Ability::MagicGuard ||
 	     target.ability == Ability::PoisonHeal || target.ability == Ability::LeafGuard ||
 	     target.ability == Ability::Hydration)) {
@@ -739,7 +739,7 @@ struct Useless {
 	UselessTest test;
 	int change = score::kUseless;
 };
-const std::array<Useless, 19> kUselessWhen{{
+const std::array<Useless, 20> kUselessWhen{{
 	{Effect::Teleport, [](const Scoring &, const Move &) { return true; }},
 	{Effect::LuckyChant, [](const Scoring &c, const Move &) { return c.chanting; }},
 	{Effect::LockOn,
@@ -769,6 +769,12 @@ const std::array<Useless, 19> kUselessWhen{{
 	{Effect::MorningSun, [](const Scoring &c, const Move &) { return c.self.hp == c.self.maxHp; }, score::kFullHp},
 	{Effect::Gravity, [](const Scoring &c, const Move &) { return c.gravity; }},
 	{Effect::Poison,
+	 [](const Scoring &c, const Move &) {
+		 return c.target.status != 0 || std::ranges::any_of(c.target.types, [](std::uint8_t t) {
+			        return t == raw(Type::Poison) || t == raw(Type::Steel);
+		        });
+	 }},
+	{Effect::Toxic,
 	 [](const Scoring &c, const Move &) {
 		 return c.target.status != 0 || std::ranges::any_of(c.target.types, [](std::uint8_t t) {
 			        return t == raw(Type::Poison) || t == raw(Type::Steel);
@@ -838,7 +844,7 @@ Result<void> guessAbilities(Scoring &c, std::size_t s, const Move &m) {
 	if (m.effect == Effect::LowerAttack && target.stages[Attack] != kMinStage) {
 		loads[count++] = &kCutterLoad;
 		loads[count++] = &kClearBodyLoad;
-	} else if (m.effect == Effect::Poison && !poisonProof) {
+	} else if ((m.effect == Effect::Poison || m.effect == Effect::Toxic) && !poisonProof) {
 		loads[count++] = &kPoisonLoad;
 		loads[count++] = &kRainLoad;
 	} else if (m.effect == Effect::Minimize) {

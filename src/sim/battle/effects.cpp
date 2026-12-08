@@ -239,11 +239,18 @@ void hold(Lcg &rng, Battler &target) {
 	target.condition |= turns << kTrapShift;
 }
 
-std::uint16_t residual(const Battler &b) {
-	if (b.hp == 0 || (b.status & (kPoisoned | kBurned)) == 0) {
+std::uint16_t residual(Battler &b) {
+	if (b.hp == 0 || (b.status & (kPoisoned | kBurned | kBadlyPoisoned)) == 0) {
 		return 0;
 	}
-	return static_cast<std::uint16_t>(std::max(1, b.maxHp / kResidualShare));  // battle.md, Burn and poison
+	if ((b.status & kBadlyPoisoned) == 0) {
+		return static_cast<std::uint16_t>(std::max(1, b.maxHp / kResidualShare));  // battle.md, Burn and poison
+	}
+	const int share = std::max(1, b.maxHp / kToxicShare);
+	// The counter rises before the loss (battle.md, Toxic).
+	const std::uint32_t counter = std::min((b.status & kToxicCounter) >> kToxicShift, kToxicMost - 1) + 1;
+	b.status = (b.status & ~kToxicCounter) | counter << kToxicShift;
+	return static_cast<std::uint16_t>(share * static_cast<int>(counter));
 }
 
 Result<bool> chanceToConfuse(Lcg &rng, const Battler &user, Battler &target, const Move &move) {
@@ -262,6 +269,22 @@ Result<bool> chanceToConfuse(Lcg &rng, const Battler &user, Battler &target, con
 	return true;
 }
 
+// Synchronize passes a poison move's status back to its user as plain poison, Toxic's too (battle.md, Toxic).
+Result<void> synchronized(Battler &user, const Battler &target, const Move &move) {
+	const bool poison = move.effect == Effect::Poison || move.effect == Effect::Toxic;
+	if (!poison || target.ability != Ability::Synchronize || user.status != 0) {
+		return {};
+	}
+	const bool kept = std::ranges::any_of(user.types, [](std::uint8_t t) {
+		return t == raw(Type::Poison) || t == raw(Type::Steel);
+	});
+	if (kept || user.ability == Ability::Immunity || user.ability == Ability::LeafGuard) {
+		return fail("battle: Synchronize's poison on a battler it cannot reach is not measured");
+	}
+	user.status |= kPoisoned;
+	return {};
+}
+
 Result<bool> inflict(Lcg &rng, Battler &target, const Move &move, const formats::move::TypeTable &types) {
 	if (move.effect == Effect::PutToSleep && (target.ability == Ability::Insomnia || target.ability == Ability::VitalSpirit)) {
 		return fail(std::format("battle: sleep on a battler with ability {} is not measured", target.ability));
@@ -275,7 +298,8 @@ Result<bool> inflict(Lcg &rng, Battler &target, const Move &move, const formats:
 			return fail("battle: Thunder Wave on a battler its type cannot touch is not measured");
 		}
 	}
-	if (move.effect == Effect::Poison &&
+	const bool poison = move.effect == Effect::Poison || move.effect == Effect::Toxic;
+	if (poison &&
 	    (target.ability == Ability::Immunity || std::ranges::any_of(target.types, [](std::uint8_t t) {
 		     return t == raw(Type::Poison) || t == raw(Type::Steel);
 	     }))) {
@@ -287,7 +311,7 @@ Result<bool> inflict(Lcg &rng, Battler &target, const Move &move, const formats:
 	if (move.effect == Effect::PutToSleep) {
 		target.status = rng.next() % kLengthSpan + kSleepShortest;  // as confusion's length
 	} else {
-		target.status = move.effect == Effect::Poison ? kPoisoned : kParalysed;
+		target.status = move.effect == Effect::Poison ? kPoisoned : move.effect == Effect::Toxic ? kBadlyPoisoned : kParalysed;
 	}
 	return true;
 }
@@ -996,6 +1020,11 @@ Result<void> playStatus(Context &c) {
 				return std::unexpected(landed.error());
 			}
 			a.inflicted = a.statusTarget = *landed;
+			if (*landed) {
+				if (auto r = synchronized(s.battlers[c.who], foe, c.move); !r) {
+					return std::unexpected(r.error());
+				}
+			}
 		}
 		if (a.inflicted) {
 			pass(s);
@@ -1528,7 +1557,7 @@ const Family kMetronomeFamily{.handler = playMetronome, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 83> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 84> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -1588,6 +1617,7 @@ const std::array<std::pair<Effect, const Family *>, 83> kFamilies{{
 	{Effect::LuckyChant, &kChantFamily},
 	{Effect::FocusEnergy, &kFocusFamily},
 	{Effect::Poison, &kStatusFamily},
+	{Effect::Toxic, &kStatusFamily},
 	{Effect::Foresight, &kForesightFamily},
 	{Effect::MeanLook, &kMeanLookFamily},
 	{Effect::Haze, &kHazeFamily},

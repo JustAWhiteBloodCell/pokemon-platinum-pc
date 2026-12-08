@@ -78,6 +78,7 @@ enum class Effect : std::uint16_t {
 	Twister = 146,
 	Stomp = 150,
 	Teleport = 153,
+	Toxic = 33,  // badly poisoned: each turn's end loses 1/16 of the maximum HP times a counter that rises
 	Earthquake = 147,  // every other battler, the partner too; double power underground (Dig, not played)
 	DefenseCurl = 156,
 	FakeOut = 158,
@@ -210,6 +211,10 @@ enum class MoveKind : std::uint8_t { Physical = 0, Special = 1, Status = 2 };
 // The status word, battler +0x6C (battle.md, Battlers): sleep's turns, then poison, burn, freeze, paralysis, bad poison.
 inline constexpr std::uint32_t kSleepTurns = 0x07, kPoisoned = 0x08, kBurned = 0x10, kFreezeBit = 0x20, kParalysed = 0x40;
 inline constexpr std::uint32_t kSleepBits = kSleepTurns, kOtherStatusBits = 0xD8;
+// Badly poisoned (battle.md, Toxic): the bit, and the counter in bits 8-11 that rises by 1 to 15 at each turn's end.
+// A switch-out or the battle's end keeps the bit and clears the counter.
+inline constexpr std::uint32_t kBadlyPoisoned = 0x80, kToxicCounter = 0x0F00, kToxicStep = 0x100, kToxicMost = 15;
+inline constexpr std::uint32_t kToxicShift = 8;
 // The condition word, battler +0x70 (battle.md, Battlers): confusion's turns, Bide's turns and lock, a hold's turns,
 // Defense Curl.
 inline constexpr std::uint32_t kConfusionTurns = 0x7, kBideTurn = 0x100, kBideTurns = 0x300, kBideLock = 0x1000;
@@ -283,7 +288,7 @@ inline constexpr std::uint32_t kParalysedSpeedShare = 4, kPinchShare = 3;
 
 // Shares of HP, as divisors: a hold's loss and poison's or a burn's of the maximum, a drain's and recoil's of the
 // damage (battle.md, Wrap and Bind; Burn and poison; Drain; Recoil).
-inline constexpr int kTrapShare = 16, kResidualShare = 8;
+inline constexpr int kTrapShare = 16, kResidualShare = 8, kToxicShare = 16;
 inline constexpr std::uint16_t kDrainShare = 2, kRecoilShare = 4, kRecoilThirdShare = 3, kCrashShare = 2;
 inline constexpr unsigned kPursuitFactor = 2;  // Pursuit's power at a battler switching out
 
