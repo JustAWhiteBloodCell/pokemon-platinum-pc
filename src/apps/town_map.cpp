@@ -1,6 +1,7 @@
 #include "apps/town_map.h"
 
 #include <algorithm>
+#include <limits>
 #include <string>
 
 #include "apps/menu_draw.h"
@@ -18,14 +19,34 @@ constexpr const char *kBlocks = "data/tmap_block.dat";
 constexpr const char *kPictures = "graphic/tmap_gra.narc";
 constexpr const char *kGrids = "fielddata/mapmatrix/map_matrix.narc";
 constexpr const char *kLand = "fielddata/land_data/land_data.narc";
-constexpr std::size_t kBlockRecord = 0x18;
+// The tables' records and their fields' offsets (town-map.md, The files).
+constexpr std::size_t kBlocksHeader = 4, kBlockRecord = 0x18, kBlockZAt = 2, kBlockKindAt = 4, kBlockMaskAt = 0x14;
 constexpr std::uint32_t kOverlay = 80, kIcons = 0x021D31D8, kIconRecord = 0x14, kExtras = 0x021D3080, kExtraCount = 13;
+constexpr std::size_t kIconFlagAt = 4, kIconShapeAt = 8, kIconLookAt = 9, kIconKindAt = 0xA, kIconXAt = 0xC, kIconYAt = 0x10;
+constexpr std::size_t kExtraRecord = 8, kExtraZAt = 2, kExtraZoneAt = 4;
+constexpr std::uint16_t kMostPlace = std::numeric_limits<std::uint8_t>::max();  // a block's x or z, an icon's x or y
+constexpr std::size_t kOverworldGrid = 0;  // map_matrix.narc's member
+constexpr auto kBlockSide = static_cast<std::int32_t>(formats::Block::side);  // in tiles
+// How the cursor picks an icon (town-map.md, The screen): kind 0 by the icon's zone, kinds 1-3 each by
+// one block. Kinds 1 and 2 are not drawn while closed.
+constexpr std::uint16_t kPickByZone = 0, kLastHiddenKind = 2;
+constexpr std::array<std::array<std::uint8_t, 2>, 3> kPickBlocks{{{9, 28}, {26, 18}, {26, 17}}};
+constexpr std::uint8_t kLooks = 2;  // town, city
+// The cells: the player's by gender, and the icons' shapes.
+constexpr std::size_t kPlayerLooks = 2, kIconShapes = 7;
+// The cursor's block when the player stands in no block of the overworld (town-map.md, The screen).
+constexpr std::array<std::uint8_t, 2> kStartBlock{3, 27};
+// The fades and the circle move a step every kStepFrames; the way in's fade starts after kPartyFadeAfter frames.
+constexpr std::uint32_t kStepFrames = 2, kPartyFadeAfter = 5;
+constexpr std::uint32_t kFxOne = 4096;  // 1.0 in the game's fixed point
+// The roads blend over the map with EVB 4: a quarter of the map's colour under them.
+constexpr unsigned kRoadsUnder = 4;
 // Members of the picture archive (town-map.md, The pictures).
 constexpr std::size_t kColors = 0, kSpriteColors = 2, kTiles = 19, kBackground = 22, kRoads = 24;
 constexpr std::size_t kCursorTiles = 7, kCursorCells = 8, kPlayerTiles = 10, kPlayerCells = 11, kIconTiles = 16,
 					  kIconCells = 17;
 // A block's place on the screen: 7 pixels a block, from these.
-constexpr std::int32_t kScreenX = 25, kScreenY = -34;
+constexpr std::int32_t kBlockPixels = 7, kScreenX = 25, kScreenY = -34;
 // The icons' colour rows: closed, and open (and the flash) by town or city.
 constexpr std::uint8_t kClosedRow = 5, kOpenRow = 6, kFlashRow = 8;
 // The bar: the question at its left, the name from kNameX, both on the row at kBarY.
@@ -40,18 +61,16 @@ rom::Result<std::size_t> countOf(const fs::Tree &tree, std::string_view path) {
 	return archive->size();
 }
 
-std::int32_t blockX(std::uint8_t x) { return 7 * std::int32_t{x} + kScreenX; }
-std::int32_t blockY(std::uint8_t z) { return 7 * std::int32_t{z} + kScreenY; }
+std::int32_t blockX(std::uint8_t x) { return kBlockPixels * std::int32_t{x} + kScreenX; }
+std::int32_t blockY(std::uint8_t z) { return kBlockPixels * std::int32_t{z} + kScreenY; }
 
 // The icon the cursor's block picks, if it is open.
 std::optional<std::uint8_t> iconAt(const TownMapData &data, const TownMap &map) {
 	const std::uint16_t zone = townMapZone(data, map.x, map.z);
 	for (std::uint8_t i = 0; i < kTownMapIcons; ++i) {
 		const TownMapIcon &icon = data.icons[i];
-		const bool here = icon.kind == 0   ? icon.zone == zone
-						  : icon.kind == 1 ? map.x == 9 && map.z == 28
-						  : icon.kind == 2 ? map.x == 26 && map.z == 18
-										   : map.x == 26 && map.z == 17;
+		const bool here = icon.kind == kPickByZone ? icon.zone == zone
+												   : map.x == kPickBlocks[icon.kind - 1u][0] && map.z == kPickBlocks[icon.kind - 1u][1];
 		if (here && map.open[i]) {
 			return i;
 		}
@@ -62,12 +81,12 @@ std::optional<std::uint8_t> iconAt(const TownMapData &data, const TownMap &map) 
 // Every colour row as row `row`, so a cell draws in it whatever row its OAM names.
 formats::g2d::Palettes inRow(const formats::g2d::Palettes &colors, std::size_t row) {
 	formats::g2d::Palettes out = colors;
-	if ((row + 1) * 16 > colors.colors.size()) {
+	if ((row + 1) * kRowColors > colors.colors.size()) {
 		return out;
 	}
-	for (std::size_t r = 0; r * 16 < out.colors.size(); ++r) {
-		std::copy_n(colors.colors.begin() + static_cast<std::ptrdiff_t>(row * 16), 16,
-					out.colors.begin() + static_cast<std::ptrdiff_t>(r * 16));
+	for (std::size_t r = 0; r * kRowColors < out.colors.size(); ++r) {
+		std::copy_n(colors.colors.begin() + static_cast<std::ptrdiff_t>(row * kRowColors), kRowColors,
+					out.colors.begin() + static_cast<std::ptrdiff_t>(r * kRowColors));
 	}
 	return out;
 }
@@ -77,55 +96,58 @@ formats::g2d::Palettes inRow(const formats::g2d::Palettes &colors, std::size_t r
 rom::Result<TownMapData> readTownMapData(const fs::Tree &tree) {
 	TownMapData out;
 	auto blocks = tree.file(kBlocks);
-	if (!blocks || !rom::fits(*blocks, 0, 4)) {
+	if (!blocks || !rom::fits(*blocks, 0, kBlocksHeader)) {
 		return std::unexpected(Error{std::string("the town map's blocks: ") + (blocks ? "too short" : blocks.error().message)});
 	}
 	const std::uint32_t count = rom::le32(*blocks, 0);
-	if (!rom::fits(*blocks, 4, std::size_t{count} * kBlockRecord)) {
+	if (!rom::fits(*blocks, kBlocksHeader, std::size_t{count} * kBlockRecord)) {
 		return std::unexpected(Error{"the town map's blocks: " + std::to_string(count) + " records do not fit"});
 	}
 	for (std::uint32_t i = 0; i < count; ++i) {
-		const std::size_t at = 4 + std::size_t{i} * kBlockRecord;
-		const std::uint16_t x = rom::le16(*blocks, at), z = rom::le16(*blocks, at + 2);
-		if (x > 255 || z > 255) {
+		const std::size_t at = kBlocksHeader + std::size_t{i} * kBlockRecord;
+		const std::uint16_t x = rom::le16(*blocks, at), z = rom::le16(*blocks, at + kBlockZAt);
+		if (x > kMostPlace || z > kMostPlace) {
 			return std::unexpected(Error{"the town map's block " + std::to_string(i) + " lies past the map"});
 		}
-		out.blocks.push_back({static_cast<std::uint8_t>(x), static_cast<std::uint8_t>(z), rom::le16(*blocks, at + 4),
-							  rom::le16(*blocks, at + 0x14)});
+		out.blocks.push_back({static_cast<std::uint8_t>(x), static_cast<std::uint8_t>(z), rom::le16(*blocks, at + kBlockKindAt),
+							  rom::le16(*blocks, at + kBlockMaskAt)});
 	}
 
 	const rom::Image &image = tree.image();
 	const auto overlay = std::ranges::find(image.overlays(), kOverlay, &rom::Overlay::id);
 	if (overlay == image.overlays().end() || overlay->compressed) {
-		return std::unexpected(Error{"the town map's icons: overlay 80 is missing or compressed"});
+		return std::unexpected(Error{"the town map's icons: overlay " + std::to_string(kOverlay) + " is missing or compressed"});
 	}
 	auto code = image.file(overlay->fileId);
 	if (!code || kExtras < overlay->ramAddress ||
 		!rom::fits(*code, kIcons - overlay->ramAddress, kTownMapIcons * kIconRecord) ||
-		!rom::fits(*code, kExtras - overlay->ramAddress, kExtraCount * 8)) {
-		return std::unexpected(Error{"the town map's icons: overlay 80 does not hold its tables"});
+		!rom::fits(*code, kExtras - overlay->ramAddress, kExtraCount * kExtraRecord)) {
+		return std::unexpected(Error{"the town map's icons: overlay " + std::to_string(kOverlay) + " does not hold its tables"});
 	}
 	for (std::size_t i = 0; i < kTownMapIcons; ++i) {
 		const std::size_t at = kIcons - overlay->ramAddress + i * kIconRecord;
-		out.icons[i] = {static_cast<std::uint16_t>(rom::le32(*code, at)), static_cast<std::uint16_t>(rom::le32(*code, at + 4)),
-						(*code)[at + 8], (*code)[at + 9], rom::le16(*code, at + 0xA),
-						static_cast<std::int32_t>(rom::le32(*code, at + 0xC)), static_cast<std::int32_t>(rom::le32(*code, at + 0x10))};
-		if (out.icons[i].look > 1 || out.icons[i].kind > 3 || out.icons[i].x > 255 || out.icons[i].y > 255) {
+		out.icons[i] = {static_cast<std::uint16_t>(rom::le32(*code, at)),
+						static_cast<std::uint16_t>(rom::le32(*code, at + kIconFlagAt)), (*code)[at + kIconShapeAt],
+						(*code)[at + kIconLookAt], rom::le16(*code, at + kIconKindAt),
+						static_cast<std::int32_t>(rom::le32(*code, at + kIconXAt)),
+						static_cast<std::int32_t>(rom::le32(*code, at + kIconYAt))};
+		if (out.icons[i].look >= kLooks || out.icons[i].kind > kPickBlocks.size() || out.icons[i].x > kMostPlace ||
+			out.icons[i].y > kMostPlace) {
 			return std::unexpected(Error{"the town map's icon " + std::to_string(i) + " is out of range"});
 		}
 	}
 	for (std::size_t i = 0; i < kExtraCount; ++i) {
-		const std::size_t at = kExtras - overlay->ramAddress + i * 8;
-		const std::uint16_t x = rom::le16(*code, at), z = rom::le16(*code, at + 2);
-		if (x > 255 || z > 255) {
+		const std::size_t at = kExtras - overlay->ramAddress + i * kExtraRecord;
+		const std::uint16_t x = rom::le16(*code, at), z = rom::le16(*code, at + kExtraZAt);
+		if (x > kMostPlace || z > kMostPlace) {
 			return std::unexpected(Error{"the town map's extra zone " + std::to_string(i) + " lies past the map"});
 		}
 		out.extras.push_back({static_cast<std::uint8_t>(x), static_cast<std::uint8_t>(z),
-							  static_cast<std::uint16_t>(rom::le32(*code, at + 4))});
+							  static_cast<std::uint16_t>(rom::le32(*code, at + kExtraZoneAt))});
 	}
 
 	auto land = countOf(tree, kLand);
-	auto grid = land ? tree.member(kGrids, 0) : std::unexpected(land.error());
+	auto grid = land ? tree.member(kGrids, kOverworldGrid) : std::unexpected(land.error());
 	auto read = grid ? formats::readGrid(*grid, *land, formats::zoneCount) : std::unexpected(grid.error());
 	if (!read) {
 		return std::unexpected(Error{"the town map's grid: " + read.error().message});
@@ -139,9 +161,9 @@ rom::Result<TownMapData> readTownMapData(const fs::Tree &tree) {
 rom::Result<TownMap> openTownMap(const TownMapData &data, const sim::FieldState &field,
 								 const script::ScriptState &scripts) {
 	TownMap map;
-	const std::int32_t bx = field.x / 32, bz = field.z / 32;
-	map.x = bx == 0 && bz == 0 ? 3 : static_cast<std::uint8_t>(std::clamp<std::int32_t>(bx, kMapLeft, kMapRight));
-	map.z = bx == 0 && bz == 0 ? 27 : static_cast<std::uint8_t>(std::clamp<std::int32_t>(bz, kMapTop, kMapBottom));
+	const std::int32_t bx = field.x / kBlockSide, bz = field.z / kBlockSide;
+	map.x = bx == 0 && bz == 0 ? kStartBlock[0] : static_cast<std::uint8_t>(std::clamp<std::int32_t>(bx, kMapLeft, kMapRight));
+	map.z = bx == 0 && bz == 0 ? kStartBlock[1] : static_cast<std::uint8_t>(std::clamp<std::int32_t>(bz, kMapTop, kMapBottom));
 	map.playerX = map.x;
 	map.playerZ = map.z;
 	for (std::size_t i = 0; i < kTownMapIcons; ++i) {
@@ -223,18 +245,18 @@ TownMapEnd stepTownMap(TownMap &map, const TownMapData &data, const input::Actio
 
 namespace {
 
-// A fade of kMapCoverSteps steps of 2 frames, `elapsed` frames in: sixteenths toward black (field-menus.md, Screen
+// A fade of kMapCoverSteps steps of kStepFrames, `elapsed` frames in: sixteenths toward black (field-menus.md, Screen
 // fades, the same rule).
 std::uint8_t coverLevel(bool in, std::uint32_t elapsed) {
-	const std::uint32_t done = std::min<std::uint32_t>(kMapCoverSteps, (elapsed + 1) / 2);
+	const std::uint32_t done = std::min<std::uint32_t>(kMapCoverSteps, (elapsed + 1) / kStepFrames);
 	if (done == kMapCoverSteps) {
-		return in ? 0 : 16;
+		return in ? 0 : kBlendFull;
 	}
-	const std::uint32_t share = done * (4096 / kMapCoverSteps);
-	return static_cast<std::uint8_t>((in ? 4096 - share : share) >> 8);
+	const std::uint32_t share = done * (kFxOne / kMapCoverSteps);
+	return static_cast<std::uint8_t>((in ? kFxOne - share : share) / (kFxOne / kBlendFull));
 }
 
-// The circle's radius on each 2-frame step of the way in, and of the way out (town-map.md, Fades).
+// The circle's radius on each kStepFrames step of the way in, and of the way out (town-map.md, Fades).
 constexpr std::array<std::uint16_t, 3> kIrisIn{42, 85, 127}, kIrisOut{128, 85, 42};
 
 std::uint16_t back(const TownMap &map) { return map.ending == TownMapEnd::Chosen ? kMapFieldBack : kMapPartyBack; }
@@ -242,42 +264,45 @@ std::uint16_t back(const TownMap &map) { return map.ending == TownMapEnd::Chosen
 }  // namespace
 
 bool townMapDone(const TownMap &map) {
-	return map.ending != TownMapEnd::None && map.closing >= back(map) + 2 * kMapCoverSteps - 1;
+	return map.ending != TownMapEnd::None && map.closing >= back(map) + kStepFrames * kMapCoverSteps - 1;
 }
 
 TownMapCover townMapCover(const TownMap &map) {
 	if (map.ending == TownMapEnd::None) {
 		if (map.age < kMapShown) {
-			return {false, std::nullopt, coverLevel(false, map.age > 5 ? map.age - 5u : 0u)};
+			return {false, std::nullopt, coverLevel(false, map.age > kPartyFadeAfter ? map.age - kPartyFadeAfter : 0u)};
 		}
-		if (map.age < kMapShown + 6) {
-			return {true, kIrisIn[(map.age - kMapShown) / 2u], 0};
+		if (map.age < kMapShown + kStepFrames * kIrisIn.size()) {
+			return {true, kIrisIn[(map.age - kMapShown) / kStepFrames], 0};
 		}
 		return {true, std::nullopt, 0};
 	}
 	if (map.closing < kMapNarrows) {
 		return {true, std::nullopt, 0};
 	}
-	if (map.closing < kMapNarrows + 6) {
-		return {true, kIrisOut[(map.closing - kMapNarrows) / 2u], 0};
+	if (map.closing < kMapNarrows + kStepFrames * kIrisOut.size()) {
+		return {true, kIrisOut[(map.closing - kMapNarrows) / kStepFrames], 0};
 	}
-	return {false, std::nullopt, map.closing <= back(map) ? std::uint8_t{16} : coverLevel(true, map.closing - back(map))};
+	return {false, std::nullopt,
+			map.closing <= back(map) ? std::uint8_t{kBlendFull} : coverLevel(true, map.closing - back(map))};
 }
 
 render::Picture townMapIris(std::uint16_t radius) {
 	render::Picture out;
-	out.extent = {256, 192};
-	out.rgba.assign(std::size_t{256} * 192 * 4, 0);
+	out.extent = {kScreenWidth, kScreenHeight};
+	out.rgba.assign(std::size_t{kScreenWidth} * kScreenHeight * render::kRgbaBytes, 0);
+	constexpr auto width = static_cast<std::int32_t>(kScreenWidth), height = static_cast<std::int32_t>(kScreenHeight);
 	const std::int32_t r2 = std::int32_t{radius} * radius;
-	for (std::int32_t y = 0; y < 192; ++y) {
-		const std::int32_t left = r2 - (y - 96) * (y - 96);
+	for (std::int32_t y = 0; y < height; ++y) {
+		const std::int32_t left = r2 - (y - height / 2) * (y - height / 2);
 		std::int32_t half = 0;
 		while (left > 0 && (half + 1) * (half + 1) <= left) {
 			++half;
 		}
-		for (std::int32_t x = 0; x < 256; ++x) {
-			if (x < 128 - half || x >= 128 + half) {
-				out.rgba[(static_cast<std::size_t>(y) * 256 + static_cast<std::size_t>(x)) * 4 + 3] = 255;
+		for (std::int32_t x = 0; x < width; ++x) {
+			if (x < width / 2 - half || x >= width / 2 + half) {
+				out.rgba[(static_cast<std::size_t>(y) * kScreenWidth + static_cast<std::size_t>(x)) * render::kRgbaBytes +
+						 render::kAlpha] = render::kOpaque;
 			}
 		}
 	}
@@ -299,7 +324,7 @@ std::optional<sim::Location> townMapLanding(const TownMap &map, const TownMapDat
 		if (l.zone != zone) {
 			continue;
 		}
-		if (l.x / 32 == map.x && l.z / 32 == map.z) {
+		if (l.x / kBlockSide == map.x && l.z / kBlockSide == map.z) {
 			return l;
 		}
 		found = found ? found : std::optional(l);
@@ -337,7 +362,7 @@ rom::Result<TownMapArt> readTownMapArt(const fs::Tree &tree) {
 	if (!failed.empty()) {
 		return std::unexpected(Error{"the town map's pictures, " + failed});
 	}
-	if (out.cursor.cells.empty() || out.player.cells.size() < 2 || out.icons.cells.size() < 7) {
+	if (out.cursor.cells.empty() || out.player.cells.size() < kPlayerLooks || out.icons.cells.size() < kIconShapes) {
 		return std::unexpected(Error{"the town map's pictures: too few cells"});
 	}
 	return out;
@@ -347,27 +372,28 @@ render::Picture townMapPicture(const TownMapArt &art, const TownMap &map, const 
 							   const formats::Font &font, std::span<const std::uint16_t> question,
 							   std::span<const std::uint16_t> name) {
 	render::Picture out;
-	out.extent = {256, 192};
-	out.rgba.assign(std::size_t{256} * 192 * 4, 0);
+	out.extent = {kScreenWidth, kScreenHeight};
+	out.rgba.assign(std::size_t{kScreenWidth} * kScreenHeight * render::kRgbaBytes, 0);
 	drawLayer(out, art.background, art.tiles, art.colors.colors);
 	// The roads blend with the map under them: all of theirs and a quarter of its (the game's BLDCNT 0x844, BLDALPHA
 	// 0x041C; town-map.md, The pictures).
 	render::Picture roads = out;
 	std::ranges::fill(roads.rgba, std::uint8_t{0});
 	drawLayer(roads, art.roads, art.tiles, art.colors.colors);
-	for (std::size_t i = 0; i < out.rgba.size(); i += 4) {
-		if (roads.rgba[i + 3] == 0) {
+	for (std::size_t i = 0; i < out.rgba.size(); i += render::kRgbaBytes) {
+		if (roads.rgba[i + render::kAlpha] == 0) {
 			continue;
 		}
-		for (std::size_t c = 0; c < 3; ++c) {
-			const int five = std::min(31, roads.rgba[i + c] / 8 + out.rgba[i + c] / 8 / 4);
-			out.rgba[i + c] = static_cast<std::uint8_t>(five << 3 | five >> 2);
+		for (std::size_t c = 0; c < render::kColorChannels; ++c) {
+			const unsigned five =
+				std::min(unsigned{kChannelMask}, narrow8(roads.rgba[i + c]) + narrow8(out.rgba[i + c]) * kRoadsUnder / kBlendFull);
+			out.rgba[i + c] = widen5(five);
 		}
-		out.rgba[i + 3] = 255;
+		out.rgba[i + render::kAlpha] = render::kOpaque;
 	}
 	for (std::size_t i = 0; i < kTownMapIcons; ++i) {
 		const TownMapIcon &icon = data.icons[i];
-		if (!map.open[i] && (icon.kind == 1 || icon.kind == 2)) {
+		if (!map.open[i] && icon.kind != kPickByZone && icon.kind <= kLastHiddenKind) {
 			continue;
 		}
 		const bool flash = map.selected == i && townMapFlash(map);

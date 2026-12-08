@@ -4,7 +4,6 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
-#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -84,7 +83,15 @@ private:
 	std::array<CutInArt, 2> arts_;  // the boy's, the girl's
 	std::optional<std::pair<std::uint16_t, bool>> spriteOf_;
 	assets::PokemonSprite sprite_;
-	std::optional<std::tuple<std::uint16_t, bool, std::uint16_t, bool>> drawn_;
+	// What the drawn picture shows: the Pokémon, the frame and the player's look.
+	struct Shown {
+		std::uint16_t species = 0;
+		bool female = false;
+		std::uint16_t elapsed = 0;
+		bool girl = false;
+		bool operator==(const Shown &) const = default;
+	};
+	std::optional<Shown> drawn_;
 	std::shared_ptr<const render::Texture> texture_;
 	std::vector<std::shared_ptr<const render::Texture>> leaving_, gone_;
 };
