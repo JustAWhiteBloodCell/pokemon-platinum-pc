@@ -84,6 +84,13 @@ struct StatChange {
 // Whether the engine plays `item` held in battle: none, or one of the hold effects it plays (battle.md, Held items).
 [[nodiscard]] bool holdPlayed(std::uint16_t item, const Data &data);
 
+// Whether the battler is a Ghost type, whose Curse is the cursing one (battle.md, Curse).
+[[nodiscard]] bool ghostly(const Battler &b);
+
+// Whether the move, chosen by `b`, is aimed at `b` itself as it is chosen: Curse by a battler that is not a Ghost
+// (battle.md, Curse).
+[[nodiscard]] bool selfAimed(const Battler &b, const formats::move::Move &m);
+
 // Whether a held item does nothing in battle: none held, or hold effect 0 (battle.md, Held items).
 [[nodiscard]] bool holdInert(std::uint16_t item, const Data &data);
 

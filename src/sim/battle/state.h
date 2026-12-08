@@ -171,7 +171,7 @@ struct Action {
 	bool raisedSelf = false;       // the move's chance raised the user's five stats
 	bool inflicted = false;        // a status move put the target to sleep, kParalysed or confused it
 	std::uint8_t strikes = 0;      // the strikes that landed, for a multi-hit move
-	std::uint16_t recoiled = 0;    // HP the user lost to recoil (battle.md, Recoil)
+	std::uint16_t recoiled = 0;    // HP the user lost to recoil or its Curse (battle.md, Recoil; Curse)
 	bool operator==(const Action &) const = default;
 };
 
@@ -196,6 +196,7 @@ struct Turn {
 	std::array<bool, 4> flinched{};        // by battler: a flinch chance passed against it (battle.md, Flinching)
 	std::array<std::uint16_t, 4> residual{};  // by battler: HP lost to poison or a burn at the turn's end
 	std::array<std::uint16_t, 4> squeezed{};  // by battler: HP lost to a trap at the turn's end
+	std::array<std::uint16_t, 4> cursed{};    // by battler: HP lost to a curse at the turn's end (battle.md, Curse)
 	std::array<std::uint16_t, 4> ringed{};    // by battler: HP Aqua Ring gave back at the turn's end
 	// By battler: the move it chose this turn and has not used yet, 0 for none (battle.md, Sucker Punch).
 	std::array<std::uint16_t, 4> pending{};

@@ -89,6 +89,7 @@ enum class Effect : std::uint16_t {
 	Flail = 99,       // Flail and Reversal: power from the user's HP left
 	Protect = 111,    // Protect and Detect: moves that respect it miss the user this turn
 	Taunt = 175,      // the target cannot use moves of power 0 for 3 to 5 turns
+	Curse = 109,      // a Ghost's: half its HP for a curse on the target; else Speed down, Attack and Defense up
 	Earthquake = 147,  // every other battler, the partner too; double power underground (Dig, not played)
 	DefenseCurl = 156,
 	FakeOut = 158,
@@ -236,6 +237,8 @@ inline constexpr std::uint32_t kTrapTurn = 0x2000, kTrapTurns = 0xE000, kCurled 
 inline constexpr std::uint32_t kRecharging = 0x00400000;
 // Haze clears Focus Energy's bit; Mean Look's hold; Foresight's identified mark (battle.md: Haze; Mean Look; Foresight).
 inline constexpr std::uint32_t kFocused = 0x00100000, kHeld = 0x04000000, kIdentified = 0x20000000;
+// A Ghost's Curse on the battler: it loses a quarter of its maximum HP at each turn's end (battle.md, Curse).
+inline constexpr std::uint32_t kCursed = 0x10000000;
 inline constexpr std::uint32_t kBideStart = 2 * kBideTurn;  // Bide's two turns of storing (battle.md, Bide)
 inline constexpr unsigned kTrapShift = 13;                 // the hold's counter, bits 13-15
 // Gyro Ball's power: 25 times the target's speed over the user's, plus 1, at most 150 (battle.md, Gyro Ball).
@@ -325,6 +328,9 @@ inline constexpr std::array<std::pair<std::uint8_t, std::uint8_t>, 6> kFlailBand
 // draw's top for each use in a row, the counter's 2 bits; the counter stops at the last.
 inline constexpr std::uint8_t kProtectable = 0x02;
 inline constexpr std::array<std::uint16_t, 4> kProtectOdds{0xFFFF, 0x7FFF, 0x3FFF, 0x1FFF};
+// Curse (battle.md, Curse): a Ghost user pays its maximum HP over this, a cursed battler loses its maximum HP over
+// that at each turn's end, each at least 1.
+inline constexpr std::uint16_t kCurseCostShare = 2, kCurseLossShare = 4;
 // Taunt's turns: the least, and the draw's spread above it, so 3 to 5; the turn's end of the use counts (battle.md,
 // Taunt).
 inline constexpr std::uint8_t kTauntLeast = 3, kTauntSpread = 3, kTauntMost = kTauntLeast + kTauntSpread - 1;
@@ -394,6 +400,7 @@ inline constexpr int kCalmMindHalf = -8;  // flag 0: Calm Mind with only its sec
 inline constexpr int kConfused = -5;      // flag 0: confusing a confused target
 inline constexpr int kScreenUp = -8;      // flag 0: a screen already on the side
 inline constexpr int kFullHp = -8;        // flag 0: Morning Sun at full HP
+inline constexpr int kCurseDefenceTop = -8;  // flag 0: Curse with only the Defence stage at the limit
 inline constexpr int kSafeguardUp = -8;   // flag 0: Safeguard already on the side
 inline constexpr int kKnockOut = 4, kQuickKnockOut = 6, kWeaker = -1;  // flag 1
 inline constexpr int kFlag9 = 5;

@@ -667,6 +667,23 @@ CASES.update({
 	                           **SOLID})
 	   for k in range(6)},
 })
+# Curse (174, effect 109): a Ghost user pays half its maximum HP to curse a foe, which then loses a quarter of its
+# maximum HP at each turn's end; any other user's Speed falls and its Attack and Defence rise. For the player battlers
+# (Curse beside Tackle; and a Ghost, by its type bytes, at 999 HP with Curse beside Tackle) against Growl and Leer
+# (Tackle cannot touch the Ghost); and for Magnemite made a Ghost at 999 HP and Ralts, each with Curse beside Tackle, against Growl. Three turns,
+# so no curse knocks a battler out.
+CURSE, GHOST = 174, 7
+GHOSTLY = lambda b: {(b, TYPES): bytes((GHOST, GHOST)), (b, HP): u16(999), (b, MAX_HP): u16(999)}
+CASES.update({
+	**{f"curse-player{k}": Case((0xA8000000 + 0x2F4051F * k) & 0xFFFFFFFF, 3,
+	                            {**moves(0, CURSE, 33), **moves(2, CURSE, 33), **moves(1, 45, 43), **moves(3, 43, 45),
+	                             **SOLID, **GHOSTLY(2)})
+	   for k in range(8)},
+	**{f"curse-foes{k}": Case((0xA9000000 + 0x30516A1 * k) & 0xFFFFFFFF, 3,
+	                          {**moves(0, 45, 45), **moves(2, 45, 45), **moves(1, CURSE, 33), **moves(3, CURSE, 33),
+	                           **SOLID, **GHOSTLY(1)})
+	   for k in range(8)},
+})
 # Gyro Ball (360, effect 219: power 25 x the target's speed / the user's + 1, at most 150, from the speeds the last
 # turn-order compare stored). For both player battlers against Tackle and Growl or Leer, at their own speed and at speed
 # 20 (the turn's first compare stores it before any move); and for Magnemite beside Ralts with Gyro Ball and Tackle.

@@ -1606,6 +1606,46 @@ Result<void> playProtect(Context &c) {
 	return {};
 }
 
+// Curse's stages for a user that is not a Ghost, in the game's order; each at its limit stays (battle.md, Curse).
+constexpr std::array<std::pair<Stage, std::int8_t>, 3> kCurseStages{{{Speed, -1}, {Attack, 1}, {Defence, 1}}};
+
+// Curse (battle.md, Curse), no accuracy draw. A Ghost user pays half its maximum HP to curse the target, which fails
+// at a target already cursed or protected; any other user's stages change, with no failure. A pass if it takes, and
+// one at the end.
+Result<void> playCurse(Context &c) {
+	BattleState &s = c.state;
+	Battler &self = s.battlers[c.who];
+	if (!ghostly(self)) {
+		Action a = actionOf(c, c.who);
+		a.hit = true;
+		for (const auto &[stage, by] : kCurseStages) {
+			std::uint8_t &at = self.stages[stage];
+			at = static_cast<std::uint8_t>(std::clamp<int>(at + by, kMinStage, kMaxStage));
+		}
+		pass(s);
+		c.turn.actions.push_back(a);
+		pass(s);
+		return {};
+	}
+	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
+	Battler &foe = s.battlers[target];
+	Action a = actionOf(c, target);
+	a.hit = !c.turn.shielded[target] && (foe.condition & kCursed) == 0;
+	if (a.hit) {
+		const auto cost = static_cast<std::uint16_t>(std::max(self.maxHp / kCurseCostShare, 1));
+		if (cost >= self.hp) {
+			return fail("battle: a Ghost's Curse that knocks out its user is not measured");
+		}
+		foe.condition |= kCursed;
+		self.hp = static_cast<std::uint16_t>(self.hp - cost);
+		a.recoiled = cost;
+		pass(s);
+	}
+	c.turn.actions.push_back(a);
+	pass(s);
+	return {};
+}
+
 // Taunt (battle.md, Taunt): after the accuracy draw it fails at a target already taunted; else one draw sets the
 // target's turns, 3 to 5, with a pass. A pass at the end.
 Result<void> playTaunt(Context &c) {
@@ -1762,6 +1802,7 @@ const Family kMorningSunFamily{.handler = playMorningSun, .user = true};
 const Family kFeintFamily{.handler = playFeint, .chosen = true, .aimed = true};
 const Family kProtectFamily{.handler = playProtect, .user = true};
 const Family kTauntFamily{.handler = playTaunt, .chosen = true, .aimed = true};
+const Family kCurseFamily{.handler = playCurse, .chosen = true};
 const Family kSuckerFamily{.handler = playSuckerPunch, .chosen = true, .aimed = true};
 const Family kSwaggerFamily{.handler = playSwagger, .chosen = true, .aimed = true};
 const Family kRechargeFamily{.handler = playRecharge, .chosen = true, .aimed = true};
@@ -1781,7 +1822,7 @@ const Family kMetronomeFamily{.handler = playMetronome, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 94> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 95> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -1863,6 +1904,7 @@ const std::array<std::pair<Effect, const Family *>, 94> kFamilies{{
 	{Effect::Feint, &kFeintFamily},
 	{Effect::Protect, &kProtectFamily},
 	{Effect::Taunt, &kTauntFamily},
+	{Effect::Curse, &kCurseFamily},
 	{Effect::SuckerPunch, &kSuckerFamily},
 	{Effect::Swagger, &kSwaggerFamily},
 	{Effect::Recharge, &kRechargeFamily},

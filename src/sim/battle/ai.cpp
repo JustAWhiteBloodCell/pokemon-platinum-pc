@@ -587,7 +587,7 @@ constexpr std::array kBasicFlagsOnly{Effect::FocusEnergy, Effect::Poison, Effect
                                      Effect::WakeUpSlap, Effect::Reflect, Effect::LightScreen, Effect::MorningSun,
                                      Effect::Feint, Effect::Revenge, Effect::Swagger, Effect::Recharge,
                                      Effect::Safeguard, Effect::Flail, Effect::Protect,
-                                     Effect::Taunt};
+                                     Effect::Taunt, Effect::Curse};
 // Mud Sport, AncientPower, Metal Claw, Low Kick and Follow Me are measured under flags 0, 1, 2, 3 and 7 (battle.md, Mud
 // Sport; AncientPower; Metal Claw; Low Kick and Grass Knot; Follow Me).
 constexpr std::uint32_t kSportFlags = aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) |
@@ -625,7 +625,7 @@ constexpr std::array kStatusMeasured{Effect::Confuse,     Effect::Swagger,    Ef
                                      Effect::AquaRing,    Effect::FollowMe,   Effect::Metronome,  Effect::Reflect,
                                      Effect::LightScreen, Effect::MorningSun, Effect::Gravity,    Effect::Mimic,
                                      Effect::Toxic,       Effect::WillOWisp,  Effect::Safeguard,  Effect::Protect,
-                                     Effect::Taunt};
+                                     Effect::Taunt,       Effect::Curse};
 
 Result<void> measured(const Battler &self, const Battler &target, std::uint16_t id, const Move &m, std::uint32_t flags,
                       const Data &data, bool targetGuarded) {
@@ -678,6 +678,10 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	      typeScore(m.type, target.types, data.types, kNeutralScore) == kFourTimesScore))) {
 		return fail(std::format("battle: the trainer AI with Will-O-Wisp at ability {} or a target 4 times weak to "
 		                        "Fire is not measured", target.ability));
+	}
+	// Curse: flag 0's tests with Simple, and its -10 at Magic Guard for a Ghost (battle.md, Curse).
+	if (e == Effect::Curse && (self.ability == Ability::Simple || target.ability == Ability::MagicGuard)) {
+		return fail("battle: the trainer AI with Curse beside Simple or Magic Guard is not measured");
 	}
 	// Flag 1's draw for Reversal at a target 4 times weak to it, and for Detect (battle.md, Flail and Reversal;
 	// Protect and Detect).
@@ -780,7 +784,7 @@ struct Useless {
 	UselessTest test;
 	int change = score::kUseless;
 };
-const std::array<Useless, 22> kUselessWhen{{
+const std::array<Useless, 24> kUselessWhen{{
 	{Effect::Teleport, [](const Scoring &, const Move &) { return true; }},
 	{Effect::LuckyChant, [](const Scoring &c, const Move &) { return c.chanting; }},
 	{Effect::LockOn,
@@ -822,6 +826,14 @@ const std::array<Useless, 22> kUselessWhen{{
 		        });
 	 }},
 	{Effect::Safeguard, [](const Scoring &c, const Move &) { return c.guarded; }, score::kSafeguardUp},
+	// Curse: a Ghost's at a target already cursed; another's with its Attack stage at the limit, else its Defence's
+	// (battle.md, Curse).
+	{Effect::Curse,
+	 [](const Scoring &c, const Move &) {
+		 return ghostly(c.self) ? (c.target.condition & kCursed) != 0 : c.self.stages[Attack] == kMaxStage;
+	 }},
+	{Effect::Curse, [](const Scoring &c, const Move &) { return !ghostly(c.self) && c.self.stages[Defence] == kMaxStage; },
+	 score::kCurseDefenceTop},
 	{Effect::WillOWisp,
 	 [](const Scoring &c, const Move &) {
 		 return c.targetGuarded || c.target.status != 0 ||
@@ -851,6 +863,7 @@ constexpr AbilityLoad kClearBodyLoad{{Ability::ClearBody, Ability::WhiteSmoke}, 
 constexpr AbilityLoad kPoisonLoad{{Ability::Immunity, Ability::MagicGuard, Ability::PoisonHeal, Ability::LeafGuard}, 4};
 constexpr AbilityLoad kRainLoad{{Ability::Hydration}, 1};
 constexpr AbilityLoad kWispLoad{{Ability::WaterVeil, Ability::MagicGuard}, 2};
+constexpr AbilityLoad kCurseLoad{{Ability::MagicGuard}, 1};
 constexpr AbilityLoad kNoGuardLoad{{Ability::NoGuard}, 1};
 constexpr AbilityLoad kWonderGuardLoad{{Ability::WonderGuard}, 1};
 // The effects whose guess is the sound load alone (battle.md, The AI's ability guess).
@@ -898,6 +911,11 @@ Result<void> guessAbilities(Scoring &c, std::size_t s, const Move &m) {
 		loads[count++] = &kRainLoad;
 	} else if (m.effect == Effect::WillOWisp) {
 		loads[count++] = &kWispLoad;
+	} else if (m.effect == Effect::Curse) {
+		// A Ghost's Curse loads the target's again unless it is already cursed (battle.md, Curse).
+		if (ghostly(c.self) && (target.condition & kCursed) == 0) {
+			loads[count++] = &kCurseLoad;
+		}
 	} else if (m.effect == Effect::Minimize) {
 		loads[count++] = &kNoGuardLoad;
 	} else if (m.effect == Effect::WeightPower) {
@@ -1455,7 +1473,9 @@ Result<Choice> chooseEnemy(BattleState &state, std::uint8_t battler, const Data 
 		return fail("battle: the trainer's battler has no foe standing");
 	}
 	const std::uint8_t target = tied[static_cast<std::size_t>(state.rng.next() % count)];
-	return Choice{.slot = bestSlot[target], .target = target};
+	const std::uint16_t chosen = state.battlers[battler].moves[bestSlot[target]];
+	const bool self = chosen < data.moves.size() && selfAimed(state.battlers[battler], data.moves[chosen]);
+	return Choice{.slot = bestSlot[target], .target = self ? battler : target};
 }
 
 }  // namespace pt::sim::battle

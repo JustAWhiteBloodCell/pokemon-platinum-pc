@@ -83,7 +83,7 @@ Result<void> playable(const Battler &b, const Data &data) {
 		                        b.ability));
 	}
 	constexpr std::uint32_t kPlayedConditions = kConfusionTurns | kCurled | kTrapTurns | kBideLock | kBideTurns | kHeld |
-	                                            kIdentified | kFocused | kRecharging;
+	                                            kIdentified | kFocused | kRecharging | kCursed;
 	if ((b.condition & ~kPlayedConditions) != 0) {
 		return fail(std::format("battle: condition {:#x} of species {} is not played", b.condition, b.species));
 	}
@@ -119,6 +119,9 @@ Result<const Move *> checked(const BattleState &s, std::uint8_t b, const Choice 
 	const Move &move = data.moves[self.moves[c.slot]];
 	if (s.taunted[b] != 0 && move.power == 0) {
 		return fail(std::format("battle: battler {}'s move in slot {} is barred by Taunt", b, c.slot));
+	}
+	if (selfAimed(self, move) && c.target == b) {
+		return &move;
 	}
 	if (move.target == Target::Chosen && (c.target >= s.count || c.target % 2 == b % 2)) {
 		return fail(std::format("battle: battler {} aims at battler {}, not a foe; not measured", b, c.target));
@@ -177,6 +180,15 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn) {
 			if (auto r = knockedOut(state, b, data, turn); !r) {
 				return r;
 			}
+		}
+		// A curse's loss comes after poison and a burn (battle.md, Curse).
+		if ((x.condition & kCursed) != 0 && x.hp > 0 && x.ability != Ability::MagicGuard) {
+			const auto loss = static_cast<std::uint16_t>(std::max(x.maxHp / kCurseLossShare, 1));
+			if (loss >= x.hp) {
+				return fail(std::format("battle: battler {} fainting from a curse is not measured", b));
+			}
+			x.hp = static_cast<std::uint16_t>(x.hp - loss);
+			turn.cursed[b] = loss;
 		}
 		auto squeezed = squeeze(x);
 		if (!squeezed) {

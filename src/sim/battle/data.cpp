@@ -325,6 +325,14 @@ bool holdPlayed(std::uint16_t item, const Data &data) {
 	return effect == HoldEffect::None || effect == HoldEffect::HealFlat || effect == HoldEffect::HealShare;
 }
 
+bool ghostly(const Battler &b) {
+	return std::ranges::contains(b.types, raw(Type::Ghost));
+}
+
+bool selfAimed(const Battler &b, const formats::move::Move &m) {
+	return m.effect == Effect::Curse && !ghostly(b);
+}
+
 bool holdInert(std::uint16_t item, const Data &data) {
 	return item == 0 || (item < data.holds.size() && static_cast<HoldEffect>(data.holds[item][0]) == HoldEffect::None);
 }

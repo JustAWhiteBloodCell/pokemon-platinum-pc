@@ -1311,6 +1311,33 @@ respects protection but does not draw for accuracy through the common test (refu
 protected battler (refused); the AI's flag 2 block (0-4 draws), and flag 1's draw for Detect at a target 4 times weak
 to it (refused).
 
+## Curse
+
+**Effect 109** (Curse 174, type ???, accuracy 0, target one chosen battler, flags 0x40) makes no draw.
+- A user that is not a Ghost type: the target becomes the user as the move is chosen, and the records show it so,
+  the trainer AI's choice too. Its Speed stage falls by 1, then its Attack and Defence stages rise by 1; a stage at
+  its limit stays, with no failure. A pass, then the pass at the end.
+- A Ghost type (either type): it fails at a target already cursed or protected (Protect stops only a Ghost's Curse).
+  Else the target is cursed (bit 0x10000000 of the condition word +0x70) and the user loses its maximum HP / 2,
+  rounded down, at least 1. A pass, then the pass at the end. The engine refuses a cost that would knock the user out.
+- At each turn's end a cursed battler loses its maximum HP / 4, at least 1, after poison and a burn and before a
+  hold; Magic Guard keeps it off. No draw. The engine refuses a loss that would knock it out. The curse lasts until the
+  battler leaves (`guess` from the code: a Baton Pass keeps it).
+
+The AI: flag 0 loads the target's ability (the sound load), and for a Ghost again unless the target is already
+cursed (Magic Guard's load); it gives -10 at a target already cursed or at Magic Guard for a Ghost, and for another
+user -10 with its Attack stage at +6, else -8 with its Defence at +6. Flags 1 and 7 do nothing; flag 2 has 1-4 draws
+(`~/pt-explainer/out/effect-109.txt`).
+
+`confirmed`: `battle_doubles.py`'s curse cases: Curse beside Tackle for a player battler, and for one made a Ghost at
+999 HP, against Growl and Leer; for Magnemite made a Ghost at 999 HP and Ralts with Curse beside Tackle, against
+Growl; three turns: 16 cases, 48 of 48 turns the same. With no turn-end loss, 31 of them differ; with no stage
+change, 29; without the pass when a Ghost's Curse takes, 11.
+
+**Not measured:** a stage at its limit; Curse knocking out its user or a cursed battler (refused); a cursed battler
+switching out or Baton Pass; the AI's -10 at a target already cursed (`likely`: no record's choice turned on it),
+Simple and Magic Guard (refused), and flag 2.
+
 ## Taunt
 
 **Effect 175** (Taunt 269, Dark, accuracy 100, flags 0x52 so Protect stops it) bars the target's moves of power 0 for

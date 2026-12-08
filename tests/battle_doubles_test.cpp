@@ -519,6 +519,33 @@ void taunt() {
 	PT_CHECK(step(chosen, {.player = {Choice{1, 1}, Choice{0, 3}}}, d) && chosen.taunted[0] == kTauntLeast - 1);
 }
 
+// Curse (battle.md, Curse): another user's Speed down, Attack and Defence up; a Ghost pays half its maximum HP to
+// curse the target, which loses a quarter at each turn's end, and fails at a target already cursed.
+void curse() {
+	Data d = data();
+	constexpr std::uint16_t kCurseMove = 92;  // not the ROM's number
+	d.moves[kCurseMove] = mv(raw(Effect::Curse), raw(MoveKind::Status), 0, raw(Target::Chosen));
+	d.moves[kCurseMove].accuracy = 0;
+	BattleState s = four(20, 10, 19, 9, 0xC025);
+	s.battlers[0].moves = {kCurseMove, 0, 0, 0};
+	s.battlers[2].moves = s.battlers[1].moves = s.battlers[3].moves = {33, 0, 0, 0};  // Tackle: no stage change
+	auto t = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+	PT_CHECK(t && s.battlers[0].stages[Speed] == kNeutralStage - 1 && s.battlers[0].stages[Attack] == kNeutralStage + 1 &&
+	         s.battlers[0].stages[Defence] == kNeutralStage + 1);
+	BattleState g = four(20, 10, 19, 9, 0xC025);
+	g.battlers[0].types = {raw(Type::Ghost), raw(Type::Ghost)};
+	g.battlers[0].moves = {kCurseMove, 0, 0, 0};
+	g.battlers[2].moves = g.battlers[1].moves = g.battlers[3].moves = {45, 0, 0, 0};
+	const std::uint16_t full = g.battlers[0].hp, foeMax = g.battlers[1].maxHp, foeHp = g.battlers[1].hp;
+	t = step(g, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+	PT_CHECK(t && (g.battlers[1].condition & kCursed) != 0 && g.battlers[0].hp == full - g.battlers[0].maxHp / 2 &&
+	         t->cursed[1] == foeMax / 4 && g.battlers[1].hp == foeHp - foeMax / 4);
+	const std::uint16_t paid = g.battlers[0].hp;
+	t = step(g, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);  // already cursed: it fails, and costs nothing
+	const auto again = actionBy(t, 0);
+	PT_CHECK(again && !again->hit && g.battlers[0].hp == paid);
+}
+
 // Toxic (battle.md, Toxic): the counter rises before each turn's end loss of 1/16 of the maximum HP times it; at
 // Synchronize the user gets plain poison.
 void toxic() {
@@ -1300,6 +1327,7 @@ int main() {
 	safeguard();
 	protect();
 	taunt();
+	curse();
 	flail();
 	ai();
 	flagsPerFoe();
