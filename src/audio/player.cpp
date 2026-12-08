@@ -190,7 +190,7 @@ void Player::setGain(Channel &c) {
 	const double envelope = c.attacking ? c.level : std::pow(10.0, -c.attenuation / 20);
 	const double gain = envelope * square(c.velocity / 127.0) * square(t.volume / 127.0) *
 						square(t.expression / 127.0) * square(song_.volume / 127.0);
-	const int pan = std::clamp(int{c.sound.pan} + int{t.pan} - 64, 0, 127);
+	const int pan = std::clamp(int{c.sound.pan} + int{t.pan} - 64 + pan_, 0, 127);
 	c.gainLeft = gain * std::sqrt((127 - pan) / 127.0);
 	c.gainRight = gain * std::sqrt(pan / 127.0);
 }
@@ -254,7 +254,7 @@ void Player::stepEnvelope(Channel &c) {
 
 void Player::setPitch(Channel &c) {
 	const Track &t = tracks_[c.track];
-	const double bend = t.bend * t.bendRange / 127.0;
+	const double bend = t.bend * t.bendRange / 127.0 + pitch_ / kPitchPerSemitone;
 	if (c.sound.kind == fs::SoundKind::Wave) {
 		const double semitones = int{c.key} - int{c.sound.baseKey} + bend;
 		const double step = c.wave->rate * std::exp2(semitones / 12) / kSampleRate;

@@ -18,6 +18,42 @@
 // src/audio's player. It reads the state, as drawing does; the simulation never waits on it.
 namespace pt::apps {
 
+// A cry asked for: the species, how it is played (kCryModes) and the game's pan, -127 (left) to 127 (right).
+struct Cry {
+	// A species alone is its plain cry from the centre, as the field plays it.
+	constexpr Cry(std::uint16_t of = 0, std::uint8_t played = 0, std::int8_t at = 0)  // NOLINT(google-explicit-constructor)
+		: species(of), mode(played), pan(at) {}
+	std::uint16_t species;
+	std::uint8_t mode;
+	std::int8_t pan;
+	bool operator==(const Cry &) const = default;
+};
+
+// How a cry's mode plays it (play-audio.md, Cries): its pitch, 64 a semitone, and the frames after which it is cut
+// off, 0 for none. Modes with a second copy or a wave form of their own play as mode 0 here.
+struct CryMode {
+	std::int16_t pitch = 0;
+	std::uint16_t cutOff = 0;
+};
+inline constexpr std::array<CryMode, 15> kCryModes{{{0, 0},
+												   {0, 20},
+												   {64, 0},
+												   {192, 30},
+												   {0, 0},
+												   {-224, 0},
+												   {44, 0},
+												   {-128, 11},
+												   {60, 60},
+												   {0, 0},
+												   {-44, 100},
+												   {-96, 0},
+												   {-96, 20},
+												   {0, 0},
+												   {0, 0}}};
+// Battle cries' modes and pans (play-audio.md, Cries).
+inline constexpr std::uint8_t kCryPlain = 0, kCryFaint = 5, kCryWeak = 11;
+inline constexpr std::int8_t kCryPanFoe = 117, kCryPanPlayer = -117;
+
 // What one step asks to be heard.
 struct AudioCue {
 	std::optional<std::uint16_t> music;   // the field's music now; none: what plays goes on
@@ -31,7 +67,7 @@ struct AudioCue {
 	std::uint16_t fadeOut = 0;  // frames the field's music fades out over, then stops; 0 for none
 	// A volume 643 asked for since the last cue, for the player of its sequence (play-audio.md, Volume)
 	std::optional<script::SequenceVolume> sequenceVolume{};
-	std::vector<std::uint16_t> cries{};  // species whose cry started this step, in order, after the sounds
+	std::vector<Cry> cries{};  // cries started this step, in order, after the sounds
 	bool operator==(const AudioCue &) const = default;
 };
 
@@ -90,10 +126,11 @@ private:
 		std::unique_ptr<audio::Player> sound;
 		double gain = 1;  // a volume set by 643, in place of the sequence's own
 		std::uint8_t volume = 127;  // the sequence's own
+		std::uint64_t cutOff = 0;   // samples left before it stops, 0 for none (a cry's mode)
 	};
 	explicit GameAudio(formats::sound::Archive archive) : archive_(std::move(archive)) {}
 	rom::Result<std::unique_ptr<Voice>> voice(std::uint16_t sequence);
-	rom::Result<std::unique_ptr<Voice>> cry(std::uint16_t species);
+	rom::Result<std::unique_ptr<Voice>> cry(const Cry &cry);
 	std::unique_ptr<Voice> voiceOf(std::uint16_t sequence, const audio::LoadedSong &song) const;
 	rom::Result<void> add(Voice &voice, std::span<std::int32_t> sum, double gain);
 

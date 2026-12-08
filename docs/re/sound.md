@@ -189,6 +189,8 @@ calls, so it repeats for ever); 2 hold a random or variable value, and their len
   - Our own curves, until the harness: the envelope (attack rises linearly, decay and release fall linearly in dB),
     volumes multiplied as squares of their 0-127 values, pan splitting power, square-wave and noise pitch from key 69
     as 440 Hz.
+  - `tune` shifts a whole sequence's pitch (64 units a semitone, a `guess`) and pan, for a cry's mode
+    ([play-audio.md](../design/play-audio.md), Cries).
   - Read and not applied: modulation (`CA`, `CB`, `CD`) and sweep pitch (`E3`). Track priority is stored and unused.
   - Not played, with an error naming the command: everything the ROM's sequences never use, including `A2`. A track
     that runs 4,096 commands without waiting is an error too.

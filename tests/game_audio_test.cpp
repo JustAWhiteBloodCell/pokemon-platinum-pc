@@ -141,6 +141,53 @@ void cries(const fs::Tree &tree) {
 	PT_CHECK(a->render(rest) && !on());
 }
 
+// A cry's mode and pan (play-audio.md, Cries): the faint's lower pitch makes it longer, mode 1 cuts it off after 20
+// frames, and the foe's pan puts it to the right. Samples are rendered a frame at a time.
+void cryModes(const fs::Tree &tree) {
+	constexpr std::uint16_t starly = 396;
+	constexpr std::size_t frame = audio::kSampleRate / 60;
+	struct Heard {
+		std::size_t frames = 0;
+		double left = 0, right = 0;
+	};
+	const auto hear = [&](apps::Cry cry) {
+		Heard out;
+		auto a = apps::GameAudio::create(tree);
+		PT_CHECK(a.has_value());
+		apps::AudioCue cue;
+		cue.cries = {cry};
+		if (!a || !a->hear(cue)) {
+			return out;
+		}
+		const auto on = [&] {
+			for (unsigned p = 0; p < 256; ++p) {
+				if (a->playing(static_cast<std::uint8_t>(p)) == formats::sound::crySequence) {
+					return true;
+				}
+			}
+			return false;
+		};
+		std::vector<std::int16_t> samples(2 * frame);
+		while (on() && out.frames < 600) {
+			PT_CHECK(a->render(samples));
+			for (std::size_t i = 0; i < samples.size(); i += 2) {
+				out.left += std::abs(samples[i]);
+				out.right += std::abs(samples[i + 1]);
+			}
+			++out.frames;
+		}
+		return out;
+	};
+	const Heard plain = hear({starly}), faint = hear({starly, apps::kCryFaint}), cut = hear({starly, 1});
+	const Heard foe = hear({starly, apps::kCryPlain, apps::kCryPanFoe});
+	std::printf("game_audio_test: Starly's cry lasts %zu frames, %zu fainting, %zu in mode 1\n", plain.frames, faint.frames,
+				cut.frames);
+	// 3.5 semitones down plays the wave 1.22 times as long.
+	PT_CHECK(faint.frames * 10 > plain.frames * 11 && faint.frames * 10 < plain.frames * 14);
+	PT_CHECK(cut.frames >= 20 && cut.frames <= 21 && cut.frames < plain.frames);
+	PT_CHECK(plain.left > 0 && foe.right > 4 * foe.left);
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -186,6 +233,7 @@ void playersRom() {
 	music2(tree, music, (*zones)[412][0]);
 	volume643(tree, music);
 	cries(tree);
+	cryModes(tree);
 }
 
 }  // namespace

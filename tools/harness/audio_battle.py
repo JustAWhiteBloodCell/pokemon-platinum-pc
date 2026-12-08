@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+"""The cries and sounds of a wild battle against frames (docs/design/play-audio.md, Battles).
+
+From grass-jit.dst with the wild seed of battle_force.py (the player's Turtwig against a Starly), pressing A for 6
+frames of every 40 once the Starly is in the battle state, an exec hook logs:
+- every cry started (0x020059D0, the explainer's reading): its mode (r0), species (r1), pan (r2) and volume (r3);
+- every sequence started (0x02005748): its number (r0) and whether it was called from the move animations' overlay
+  (12, at 0x0221FC20 up to 0x02238800) or from elsewhere.
+
+Two runs: `full`, the Starly at its own HP, the enemy made to use slot 1 (Growl) each turn, 1500 frames; `low`, the
+Starly's HP set to 1 as it appears, 1300 frames, so the player's first Tackle makes it faint.
+
+Each run is a process of its own (the emulator opens once a process). Prints each log line (run, frame from the second
+step, kind, numbers) and one line a claim; exits 1 if one fails. Interpreter, about two minutes.
+usage: run.sh tools/harness/audio_battle.py ROM"""
+import ast
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from battle_force import BATTLER_SIZE, BATTLERS, ENEMY, STATES, WILD_SEED, battler, force_enemy, step  # noqa: E402
+from nds import Nds  # noqa: E402
+
+CRY = 0x020059D0
+SEQUENCE = 0x02005748
+ANIMATIONS = range(0x0221FC20, 0x02238800)   # overlay 12 in RAM
+STARLY, TURTWIG = 396, 387
+HP = 0x4C
+TACKLE_SOUND, GROWL = 1833, 1
+
+
+def signed(v: int) -> int:
+	return v - (1 << 32) if v >> 31 else v
+
+
+def record(rom: str, low: bool, frames: int) -> list[tuple]:
+	n = Nds(rom, jit=False)
+	n.load(STATES / "grass-jit.dst")
+	step(n)
+	n.pin_rng(WILD_SEED)
+	start = n.frame
+	log = []
+	n.hook("exec", CRY, lambda a, _: log.append((n.frame - start, "cry", n.register("r0"), n.register("r1"),
+	                                               signed(n.register("r2")), n.register("r3"))))
+	n.hook("exec", SEQUENCE, lambda a, _: log.append((n.frame - start, "sequence", n.register("r0"),
+	                                                    "animation" if n.register("r14") in ANIMATIONS else "other")))
+	step(n)
+	seen = False
+	for f in range(frames):
+		if not seen and battler(n, ENEMY)["species"] == STARLY and battler(n, ENEMY)["hp"] > 1:
+			seen = True
+			if low:
+				n.w16(BATTLERS + BATTLER_SIZE * ENEMY + HP, 1)
+		if seen and not low:
+			force_enemy(n, move=GROWL)
+		n.hold(*(("a",) if seen and f % 40 < 6 else ()))
+		n.run(1)
+	return log
+
+
+def recorded(rom: str, run: str) -> list[tuple]:
+	out = subprocess.run([sys.executable, "-I", __file__, rom, run], capture_output=True, text=True, check=True).stdout
+	return [ast.literal_eval(line) for line in out.splitlines() if line.startswith("(")]
+
+
+def main() -> int:
+	if len(sys.argv) == 3 and sys.argv[2] in ("full", "low"):
+		for line in record(sys.argv[1], sys.argv[2] == "low", 1300 if sys.argv[2] == "low" else 1500):
+			print(line)
+		return 0
+	if len(sys.argv) != 2:
+		print(__doc__)
+		return 2
+	full, low = recorded(sys.argv[1], "full"), recorded(sys.argv[1], "low")
+	for name, log in (("full", full), ("low", low)):
+		for line in log:
+			print(name, *line)
+	cries = lambda log: [line[2:5] for line in log if line[1] == "cry"]
+	animated = [line[2] for line in full if line[1] == "sequence" and line[3] == "animation"]
+	claims = {
+		"the Starly appears with mode 0 at pan 117, the Turtwig is sent out with mode 0 at pan -117":
+			cries(full)[:2] == [(0, STARLY, 117), (0, TURTWIG, -117)],
+		"Growl plays the attacker's cry with mode 9": (9, STARLY, 117) in cries(full),
+		"Tackle's animation plays sequence 1833": TACKLE_SOUND in animated,
+		"at HP 1 the Starly appears with mode 11": cries(low)[:1] == [(11, STARLY, 117)],
+		"the fainting Starly's cry has mode 5": (5, STARLY, 117) in cries(low),
+	}
+	failed = False
+	for claim, ok in claims.items():
+		print("ok  " if ok else "FAIL", claim)
+		failed = failed or not ok
+	return 1 if failed else 0
+
+
+if __name__ == "__main__":
+	sys.exit(main())

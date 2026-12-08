@@ -21,6 +21,8 @@ using rom::Result;
 inline constexpr std::uint32_t kSampleRate = 32768;  // about the console's mixing rate (sound.md)
 inline constexpr std::size_t kChannels = 16;
 inline constexpr std::size_t kTracks = 16;
+// Player::tune's pitch units in a semitone (sound.md, Cries: a guess).
+inline constexpr double kPitchPerSemitone = 64;
 
 // What a sequence plays with. The waves are the four wave archives the bank's record names, absent when unnamed.
 struct Song {
@@ -40,6 +42,11 @@ public:
 	bool finished() const;
 	// Sequencer ticks so far.
 	std::uint64_t ticks() const { return ticks_; }
+	// Shifts every note by `pitch` (64 a semitone) and every pan by `pan` (64 is the centre), from the next update on.
+	void tune(std::int16_t pitch, std::int8_t pan) {
+		pitch_ = pitch;
+		pan_ = pan;
+	}
 
 private:
 	struct Track {
@@ -86,6 +93,8 @@ private:
 	std::array<Channel, kChannels> channels_{};
 	std::array<std::int16_t, 32> variables_{};
 	std::uint32_t rng_;
+	std::int16_t pitch_ = 0;  // tune(): 64 a semitone
+	std::int8_t pan_ = 0;     // tune(): added to each channel's pan
 	std::uint16_t tempo_ = 120;
 	std::uint32_t tempoCounter_ = 0;
 	std::uint64_t samples_ = 0, updates_ = 0, ticks_ = 0, notes_ = 0;

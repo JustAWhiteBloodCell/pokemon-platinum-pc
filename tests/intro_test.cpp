@@ -229,7 +229,7 @@ void sound(const apps::IntroArt &art) {
 		heard.insert(heard.end(), t.sounds.begin(), t.sounds.end());
 		if (t.cry) {
 			PT_CHECK(*t.cry == apps::kBallSpecies && !cryAt);
-			PT_CHECK(apps::talkCue(t).cries == std::vector<std::uint16_t>{apps::kBallSpecies});
+			PT_CHECK(apps::talkCue(t).cries == std::vector<apps::Cry>{apps::kBallSpecies});
 			cryAt = f;
 		}
 	}

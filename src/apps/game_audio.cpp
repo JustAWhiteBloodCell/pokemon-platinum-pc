@@ -1,6 +1,7 @@
 #include "apps/game_audio.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <limits>
 #include <string>
@@ -120,7 +121,9 @@ AudioCue AudioCues::next(const Game &game, bool stepped, std::span<const std::ui
 	}
 	if (stepped) {
 		cue.sounds = game.heard().sounds;
-		cue.cries = game.heard().cries;
+		for (const std::uint16_t species : game.heard().cries) {
+			cue.cries.push_back({species});
+		}
 		if (s.motion == sim::Motion::Bump && motion_ != sim::Motion::Bump) {
 			cue.sounds.push_back(kBumpSound);
 		}
@@ -163,7 +166,8 @@ Result<std::unique_ptr<GameAudio::Voice>> GameAudio::voice(std::uint16_t sequenc
 	return voiceOf(sequence, *song->second);
 }
 
-Result<std::unique_ptr<GameAudio::Voice>> GameAudio::cry(std::uint16_t species) {
+Result<std::unique_ptr<GameAudio::Voice>> GameAudio::cry(const Cry &asked) {
+	const std::uint16_t species = asked.species;
 	auto song = cries_.find(species);
 	if (song == cries_.end()) {
 		auto loaded = audio::loadCry(archive_, species);
@@ -172,7 +176,12 @@ Result<std::unique_ptr<GameAudio::Voice>> GameAudio::cry(std::uint16_t species) 
 		}
 		song = cries_.emplace(species, std::make_unique<const audio::LoadedSong>(std::move(*loaded))).first;
 	}
-	return voiceOf(formats::sound::crySequence, *song->second);
+	auto voice = voiceOf(formats::sound::crySequence, *song->second);
+	const CryMode mode = asked.mode < kCryModes.size() ? kCryModes[asked.mode] : CryMode{};
+	// The game plays the pan given as half of it from the centre (play-audio.md, Cries).
+	voice->sound->tune(mode.pitch, static_cast<std::int8_t>(asked.pan / 2));
+	voice->cutOff = static_cast<std::uint64_t>(std::llround(mode.cutOff * audio::kSampleRate / kFramesPerSecond));
+	return voice;
 }
 
 std::unique_ptr<GameAudio::Voice> GameAudio::voiceOf(std::uint16_t sequence, const audio::LoadedSong &song) const {
@@ -229,8 +238,8 @@ Result<void> GameAudio::hear(const AudioCue &cue) {
 			return started;
 		}
 	}
-	for (const std::uint16_t species : cue.cries) {
-		if (auto started = start(cry(species)); !started) {
+	for (const Cry &c : cue.cries) {
+		if (auto started = start(cry(c)); !started) {
 			return started;
 		}
 	}
@@ -292,8 +301,12 @@ Result<void> GameAudio::render(std::span<std::int16_t> stereo) {
 		out = add(*battle_, sum, 1.0);
 	}
 	for (auto it = sounds_.begin(); it != sounds_.end() && out;) {
-		out = add(*it->second, sum, 1.0);
-		it = it->second->sound->finished() || !out ? sounds_.erase(it) : std::next(it);
+		Voice &v = *it->second;
+		out = add(v, sum, 1.0);
+		const std::uint64_t rendered = stereo.size() / 2;
+		const bool cut = v.cutOff != 0 && v.cutOff <= rendered;
+		v.cutOff = v.cutOff == 0 ? 0 : v.cutOff - std::min(v.cutOff, rendered);
+		it = v.sound->finished() || cut || !out ? sounds_.erase(it) : std::next(it);
 	}
 	for (std::size_t i = 0; i < sum.size(); ++i) {
 		stereo[i] = static_cast<std::int16_t>(std::clamp<std::int32_t>(sum[i], std::numeric_limits<std::int16_t>::min(),

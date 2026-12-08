@@ -151,6 +151,23 @@ void squareAndNoise() {
 	PT_CHECK(edges >= 105 && edges <= 115);
 }
 
+// tune() lowers every note and moves every pan: an octave down halves the square wave's edges, and a pan of -64
+// leaves only the left.
+void tunes() {
+	Fixture square({0x81, 1, 69, 127, 24, 0xFF});
+	audio::Player player(square.song());
+	player.tune(static_cast<std::int16_t>(-12 * audio::kPitchPerSemitone), -64);
+	std::vector<std::int16_t> out(kSecond / 4 * 2);
+	PT_CHECK(player.render(out).has_value());
+	std::size_t edges = 0;
+	bool right = false;
+	for (std::size_t i = 2; i < out.size(); i += 2) {
+		edges += out[i - 2] <= 0 && out[i] > 0;
+		right = right || out[i + 1] != 0;
+	}
+	PT_CHECK(edges >= 50 && edges <= 58 && !right);
+}
+
 void callsAndReturns() {
 	// Call a note at 8 twice, then end; the subroutine returns with FD.
 	Fixture called({0x95, 9, 0, 0, 0x95, 9, 0, 0, 0xFF, 60, 127, 24, 0xFD});
@@ -303,6 +320,7 @@ int main() {
 	sameWhateverTheBufferSize();
 	pans();
 	squareAndNoise();
+	tunes();
 	callsAndReturns();
 	opensTracks();
 	randomIsSeeded();
