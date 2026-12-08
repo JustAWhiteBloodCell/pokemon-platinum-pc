@@ -568,6 +568,38 @@ void doubles() {
 			 w.asking == 0);
 }
 
+// A multi battle (battle.md, Multi battles): the partner's battler 2 is never asked, so the choices come back once
+// battler 0 has its move and target; with battler 0 down and the partner standing, they come back with no menu.
+void multi() {
+	const apps::Pacing pacing;
+	const sim::battle::Data d = data();
+	const sim::battle::BattleState single = battle(sim::battle::Kind::Trainer);
+	sim::battle::BattleState state;
+	state.multi = true;
+	state.battlers = {single.battlers[0], single.battlers[1], single.battlers[0], single.battlers[1]};
+	state.battlers[0].pp = {35, 40, 0, 0};
+	const auto step = [&](apps::DoubleScreen &s, std::initializer_list<Action> keys) {
+		return apps::stepDoubleScreen(s, press(keys), d, pacing);
+	};
+	apps::DoubleScreen s = apps::openDouble(state, d);
+	PT_CHECK(!step(s, {}) && s.menu == apps::BattleMenu::Commands && s.asking == 0);
+	PT_CHECK(!step(s, {Action::Confirm}) && s.menu == apps::BattleMenu::Moves);
+	PT_CHECK(!step(s, {Action::Confirm}) && s.menu == apps::BattleMenu::Targets);
+	const auto chosen = step(s, {Action::Confirm});
+	PT_CHECK(chosen && (*chosen)[0].target == 3 && s.asking == 0 && s.menu == apps::BattleMenu::None);
+	sim::battle::BattleState down = state;
+	down.battlers[0].hp = 0;
+	apps::DoubleScreen alone = apps::openDouble(down, d);
+	std::optional<std::array<sim::battle::Choice, 2>> got;
+	for (int f = 0; f < 4 && !got; ++f) {
+		got = step(alone, {});
+	}
+	PT_CHECK(got.has_value() && alone.menu == apps::BattleMenu::None && !alone.done);
+	down.battlers[2].hp = 0;
+	apps::DoubleScreen beaten = apps::openDouble(down, d);
+	PT_CHECK(!step(beaten, {}) && beaten.done);
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -834,6 +866,52 @@ void doubleFromScript(const rom::Image &image, const fs::Tree &tree, const rende
 	std::printf("battle_screen_test: trainer 65's double battle in play, the first turn refused: %s\n", refused.c_str());
 }
 
+// Command 672's multi battle as Jubilife's script starts it (battle.md, Multi battles): partner 613 with the player
+// against 414 and 415, each with one Pokémon, from a script in play, run to its end with Confirm at each menu: the
+// partner is never asked. A strong Turtwig wins: both prizes are paid and the field goes on. Until the trainer AI plays
+// every move these trainers know, the battle may stop at a refused choice (O90), which is printed.
+void multiFromScript(const rom::Image &image, const fs::Tree &tree) {
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 342;
+	options.at = std::array<std::int32_t, 2>{115, 854};
+	options.facing = sim::Facing::Right;
+	const sim::battle::Battler turtwig{.species = 387, .level = 60, .attack = 200, .defence = 200, .speed = 200,
+									   .spAttack = 100, .spDefence = 200, .hp = 300, .maxHp = 300, .moves = {33, 0, 0, 0},
+									   .pp = {35, 0, 0, 0}};
+	options.party = {turtwig};
+	options.scripts.battle = script::BattleRequest{.enemy1 = 414, .partner = 613, .enemy2 = 415};
+	auto made = apps::Game::create(image, options);
+	auto play = apps::BattlePlay::create(image, tree);
+	PT_CHECK(made.has_value() && play.has_value());
+	if (!made || !play) {
+		return;
+	}
+	apps::Game &g = **made;
+	g.pin({.battleSeed = 0x310CFF19u});
+	PT_CHECK(g.step({}) && g.doubles() && g.doubles()->multi && play->active(g));
+	const std::uint32_t money = g.wild().money;
+	bool askedPartner = false;
+	int turns = 0, frames = 0;
+	std::string refused;
+	for (; frames < 20000 && refused.empty() && play->active(g); ++frames) {
+		const auto &screen = play->doubleScreen();
+		askedPartner = askedPartner || (screen && screen->menu != apps::BattleMenu::None && screen->asking == 2);
+		const bool menu = screen && screen->menu != apps::BattleMenu::None;
+		turns += menu && screen->menu == apps::BattleMenu::Targets;
+		auto stepped = play->step(g, menu ? press({Action::Confirm}) : input::Actions{});
+		refused = stepped ? "" : stepped.error().message;
+	}
+	PT_CHECK(!askedPartner && turns > 0);
+	if (refused.find("not measured") == std::string::npos) {
+		PT_CHECK(refused.empty() && !play->active(g) && !g.doubles());
+		PT_CHECK(g.wild().last == sim::wild::Outcome::Won && g.wild().money > money);
+		PT_CHECK(g.step({}).has_value());  // the field goes on
+	}
+	std::printf("battle_screen_test: the multi battle in play, %d frames, %d menus, money %u to %u%s%s\n", frames,
+				turns, money, g.wild().money, refused.empty() ? "" : ", refused: ", refused.c_str());
+}
+
 // Trainer 4 (two Pokémon) from a script with the new game's options, SHIFT: after its first faints, the question,
 // Switch Pokémon and the second member, which comes in free and wins.
 void shiftFromScript(const rom::Image &image, const fs::Tree &tree, const render::Device &device) {
@@ -960,6 +1038,7 @@ void playersGame() {
 		faintThenSwitch(*image, tree, **device);
 		catchFromGrass(*image, tree, **device);
 		doubleFromScript(*image, tree, **device);
+		multiFromScript(*image, tree);
 		shiftFromScript(*image, tree, **device);
 		sceneFromOptions(*image, tree);
 	}
@@ -969,6 +1048,7 @@ void playersGame() {
 
 int main() {
 	doubles();
+	multi();
 	opening();
 	moveSounds();
 	menu();

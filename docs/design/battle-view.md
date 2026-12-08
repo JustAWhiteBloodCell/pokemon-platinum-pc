@@ -233,6 +233,15 @@ battle's line (979) and wait, and the menu asks again. Our members list is the s
 screen. When the battle ends, the screen closes after the turn's beats, as a single battle's. The pacing is the single
 battle's (`likely`, not measured in a double battle).
 
+In a multi battle (`BattleRequest::partner`, the player and a partner trainer against two trainers) only battler 0 is
+asked: battler 2 is the partner's, and the battle chooses for it (`Turn::partner`). When battler 0 has fainted and the
+partner still stands, the turn is the partner's alone and the menu is not shown. `likely`: from the game's lower
+screen, which in a multi battle asks only for the player's battler (harness-rng's notes); the partner's choice in the
+game is not measured here. The partner's name is in no line yet: the opening and the win lines are not played in a
+double battle (O84). `battle_screen_test` runs Jubilife's multi battle (partner 613 against 414 and 415) from a
+script in play; the trainer AI now refuses its first turn (effect 47, O90), so the test checks only that the
+partner is never asked, until that refusal goes.
+
 **Not drawn yet** (O41): the ball (battle/graphic/pl_batt_obj.narc), its throw, drop, shakes and fading, the foe's
 pull into the ball and its break-out (the sprite only hides and shows), the catch's jingle (sequence 0x467 in the
 game), the Pokédex line (871) and page and the nickname question that follow a catch; the shadow, the platforms' slide, the boxes' slide, a line's letters coming out one by one

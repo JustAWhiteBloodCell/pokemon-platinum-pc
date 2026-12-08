@@ -948,9 +948,11 @@ void lookAt(DoubleScreen &screen, const sim::battle::Data &data) {
 	}
 }
 
-// The menu for the first standing battler of the player's from `from` on, or the end of asking.
+// The menu for the first standing battler of the player's from `from` on, or the end of asking. In a multi battle
+// the partner's battler 2 chooses for itself (battle.md, Multi battles): only battler 0 is asked.
 bool ask(DoubleScreen &screen, std::uint8_t from) {
-	for (std::uint8_t b = from; b <= 2; b = static_cast<std::uint8_t>(b + 2)) {
+	const std::uint8_t last = screen.shown.multi ? 0 : 2;
+	for (std::uint8_t b = from; b <= last; b = static_cast<std::uint8_t>(b + 2)) {
 		if (screen.shown.battlers[b].hp > 0) {
 			screen.asking = b;
 			screen.menu = BattleMenu::Commands;
@@ -1106,6 +1108,10 @@ std::optional<std::array<sim::battle::Choice, 2>> stepDoubleScreen(DoubleScreen 
 				screen.member = screen.out[screen.shown.replacing / 2u & 1u];
 			}
 		} else if (!ask(screen, 0)) {
+			// A multi battle goes on while the partner stands, with nothing to ask: the turn is the AI's alone.
+			if (screen.shown.multi && screen.shown.battlers[2].hp > 0) {
+				return screen.chosen;
+			}
 			screen.done = true;
 		}
 		return std::nullopt;
