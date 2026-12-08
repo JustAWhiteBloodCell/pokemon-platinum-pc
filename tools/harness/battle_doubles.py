@@ -903,6 +903,32 @@ CASES.update({
 	                             {**PLAYER, **moves(1, TAILWIND, 33), **moves(3, 33, TAILWIND), **BIG})
 	   for k in range(6)},
 })
+# Sandstorm (201, effect 115), every battler at 999 HP so it runs out and comes again in eight turns: beside Tackle
+# for the player battlers against Tackle and Growl or Leer, and for the foes; with Ember into Rock-typed foes (the
+# Special Defence rise); into Sand Veil foes (the accuracy fall); and beside Morning Sun at 300 HP (the heal).
+SANDSTORM, ROCK, SAND_VEIL = 201, 5, 8
+SAND_FOES = {**moves(1, 33, SANDSTORM), **moves(3, SANDSTORM, 33)}
+CASES.update({
+	**{f"sand-player{k}": Case((0xEC000000 + 0x2F4051F * k) & 0xFFFFFFFF, 8,
+	                           {**moves(0, SANDSTORM, 33), **moves(2, 33, SANDSTORM), **PLAIN_FOES, **BIG})
+	   for k in range(6)},
+	**{f"sand-foes{k}": Case((0xED000000 + 0x30516A1 * k) & 0xFFFFFFFF, 8,
+	                         {**PLAYER, **SAND_FOES, **BIG, **[{}, {(1, TYPES): bytes([ROCK, ROCK])},
+	                                                           {(3, TYPES): bytes([ROCK, ROCK])}][k % 3]})
+	   for k in range(6)},
+	**{f"sand-rock{k}": Case((0xEE000000 + 0x2F4051F * k) & 0xFFFFFFFF, 8,
+	                         {**moves(0, SANDSTORM, EMBER), **moves(2, EMBER), **PLAIN_FOES, **BIG,
+	                          (1, TYPES): bytes([ROCK, ROCK]), (3, TYPES): bytes([ROCK, ROCK])})
+	   for k in range(6)},
+	**{f"sand-veil{k}": Case((0xEF000000 + 0x30516A1 * k) & 0xFFFFFFFF, 8,
+	                         {**moves(0, SANDSTORM, 33), **moves(2, 33), **PLAIN_FOES, **BIG,
+	                          (1, ABILITY): bytes([SAND_VEIL]), (3, ABILITY): bytes([SAND_VEIL])})
+	   for k in range(6)},
+	**{f"sand-sun{k}": Case((0xF0000000 + 0x2F4051F * k) & 0xFFFFFFFF, 8,
+	                        {**moves(0, SANDSTORM, 33), **moves(2, MORNING_SUN, 33), **PLAIN_FOES, **BIG,
+	                         (2, HP): u16(300)})
+	   for k in range(6)},
+})
 # Gyro Ball (360, effect 219: power 25 x the target's speed / the user's + 1, at most 150, from the speeds the last
 # turn-order compare stored). For both player battlers against Tackle and Growl or Leer, at their own speed and at speed
 # 20 (the turn's first compare stores it before any move); and for Magnemite beside Ralts with Gyro Ball and Tackle.

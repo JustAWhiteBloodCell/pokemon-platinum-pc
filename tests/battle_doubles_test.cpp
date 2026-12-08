@@ -438,6 +438,36 @@ void tailwind() {
 	PT_CHECK(t && s.tailwind[0] == 0 && (sortBySpeed(s) == std::array<std::uint8_t, 4>{1, 3, 2, 0}));
 }
 
+// Sandstorm (battle.md, Sandstorm): five turn ends, failing while up; a sixteenth lost at each but by Rock,
+// Ground, Steel and Sand Veil; a Rock defender's Special Defence x 1.5; Sand Veil's accuracy x 0.8; Cloud
+// Nine stops it.
+void sandstorm() {
+	Data d = data();
+	constexpr std::uint16_t kSandMove = 97;  // not the ROM's number
+	d.moves[kSandMove] = mv(raw(Effect::Sandstorm), raw(MoveKind::Status), 0, raw(Target::Field));
+	BattleState s = four(20, 10, 19, 9, 0x5A4D);
+	s.battlers[0].moves = {kSandMove, 45, 0, 0};
+	s.battlers[0].pp = {5, 35, 0, 0};
+	s.battlers[2].moves = {45, 0, 0, 0};
+	s.battlers[1].types = {raw(Type::Rock), raw(Type::Rock)};
+	s.battlers[3].ability = raw(Ability::SandVeil);
+	auto t = step(s, {.player = {Choice{0, 0}, Choice{0, 1}}}, d);
+	PT_CHECK(t && s.weather == Weather::Sand && s.weatherLeft == kWeatherTurns - 1 &&
+	         t->sanded[0] == 100 / kSandShare && t->sanded[1] == 0 && t->sanded[3] == 0);
+	PT_CHECK(braced(s, 1).spDefence == 15 && braced(s, 2).spDefence == 10 && veiled(s, 0, 3) &&
+	         !veiled(s, 0, 1));
+	t = step(s, {.player = {Choice{0, 0}, Choice{0, 1}}}, d);  // again while up: it fails
+	const auto again = actionBy(t, 0);
+	PT_CHECK(again && !again->hit && s.weatherLeft == kWeatherTurns - 2);
+	s.battlers[2].ability = raw(Ability::CloudNine);
+	PT_CHECK(weatherAt(s) == Weather::None && braced(s, 1).spDefence == 10 && !veiled(s, 0, 3));
+	s.battlers[2].ability = 0;
+	for (int turn = 0; turn < 3; ++turn) {
+		t = step(s, {.player = {Choice{1, 1}, Choice{0, 1}}}, d);
+	}
+	PT_CHECK(t && s.weather == Weather::None && s.weatherLeft == 0 && t->sanded[0] == 0);
+}
+
 // Flail and Reversal (battle.md, Flail and Reversal): the less HP the user has left, the more power.
 void flail() {
 	Data d = data();
@@ -1385,6 +1415,8 @@ void saveAndLoad() {
 	s.chant = {0, 5};
 	s.safeguard = {3, 0};
 	s.tailwind = {0, 2};
+	s.weather = Weather::Sand;
+	s.weatherLeft = 4;
 	s.locked = {0, 2, 0, 0};
 	s.lockedBy = {4, 2, 4, 4};
 	auto bytes = save(s);
@@ -1552,6 +1584,8 @@ void gamesTurns() {
 			s.disableLeft = carried.disableLeft;
 			s.furyCuts = carried.furyCuts;
 			s.tailwind = carried.tailwind;
+			s.weather = carried.weather;
+			s.weatherLeft = carried.weatherLeft;
 			s.locked = carried.locked;
 			s.lockedBy = carried.lockedBy;
 			s.foreseen = carried.foreseen;
@@ -1847,6 +1881,7 @@ int main() {
 	willOWisp();
 	safeguard();
 	tailwind();
+	sandstorm();
 	protect();
 	taunt();
 	curse();

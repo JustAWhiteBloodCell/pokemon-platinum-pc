@@ -169,6 +169,38 @@ std::array<std::uint8_t, 4> sortForTurn(BattleState &state, const std::array<int
 	return order;
 }
 
+// The weather's step at the turn's end, before every battler's (battle.md, Sandstorm): its count falls, and
+// at 0 it stops; else sand takes a sixteenth of the maximum HP, at least 1, from each battler standing that
+// is not Rock, Ground or Steel and has neither Sand Veil nor Magic Guard. A faint from it is refused.
+Result<void> sandstorm(BattleState &state, Turn &turn) {
+	if (state.weatherLeft == 0) {
+		return {};
+	}
+	if (--state.weatherLeft == 0) {
+		state.weather = Weather::None;
+		return {};
+	}
+	if (weatherAt(state) != Weather::Sand) {
+		return {};
+	}
+	for (std::uint8_t b = 0; b < state.count; ++b) {
+		Battler &x = state.battlers[b];
+		const bool sheltered = std::ranges::any_of(x.types, [](std::uint8_t t) {
+			return t == raw(Type::Rock) || t == raw(Type::Ground) || t == raw(Type::Steel);
+		});
+		if (x.hp == 0 || sheltered || x.ability == Ability::SandVeil || x.ability == Ability::MagicGuard) {
+			continue;
+		}
+		const auto loss = static_cast<std::uint16_t>(std::max(x.maxHp / kSandShare, 1));
+		if (loss >= x.hp) {
+			return fail(std::format("battle: battler {} fainting in sand is not measured", b));
+		}
+		x.hp = static_cast<std::uint16_t>(x.hp - loss);
+		turn.sanded[b] = loss;
+	}
+	return {};
+}
+
 // Leech Seed's loss at the turn's end, after the held items and before poison: an eighth of the maximum HP, at least
 // 1, to the battler in the seeder's slot while it stands; none with Magic Guard (battle.md, Leech Seed).
 Result<void> sapped(BattleState &state, std::uint8_t b, Turn &turn) {
@@ -194,6 +226,9 @@ Result<void> sapped(BattleState &state, std::uint8_t b, Turn &turn) {
 // Poison and burn, then a hold, at the turn's end, with no draw (battle.md, Burn and poison; Wrap and Bind), and the
 // Future Sight's landing (its place in the order is a guess), and the lasting effects' turns (Lucky Chant; Lock-On).
 Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn) {
+	if (auto r = sandstorm(state, turn); !r) {
+		return r;
+	}
 	for (std::uint8_t b = 0; b < state.count; ++b) {
 		Battler &x = state.battlers[b];
 		// Aqua Ring heals before the losses (battle.md, Aqua Ring).

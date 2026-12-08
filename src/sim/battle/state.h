@@ -156,6 +156,8 @@ struct BattleState {
 	// By battler: Fury Cutter's hits in a row, up to kFuryMost (battle.md, Fury Cutter); none as it comes in.
 	std::array<std::uint8_t, 4> furyCuts{};
 	std::array<std::uint8_t, 2> tailwind{};  // Tailwind's turn ends left by side, 0 for none (battle.md, Tailwind)
+	Weather weather = Weather::None;  // the field's weather, and its turn ends left (battle.md, Sandstorm)
+	std::uint8_t weatherLeft = 0;
 	bool operator==(const BattleState &) const = default;
 };
 
@@ -222,6 +224,7 @@ struct Turn {
 	std::array<std::uint16_t, 4> cursed{};    // by battler: HP lost to a curse at the turn's end (battle.md, Curse)
 	std::array<std::uint16_t, 4> ringed{};    // by battler: HP Aqua Ring gave back at the turn's end
 	std::array<std::uint16_t, 4> sapped{};    // by battler: HP lost to Leech Seed at the turn's end
+	std::array<std::uint16_t, 4> sanded{};    // by battler: HP lost to sand at the turn's end (battle.md)
 	// By battler: the move it chose this turn and has not used yet, 0 for none (battle.md, Sucker Punch).
 	std::array<std::uint16_t, 4> pending{};
 	// By battler: protected this turn by Protect or Detect, until Feint lifts it (battle.md, Protect and Detect).

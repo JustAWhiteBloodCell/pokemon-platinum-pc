@@ -98,6 +98,16 @@ void let(BattleState &state, std::uint8_t battler);
 // The Lock-On on `battler` and by it end, as it leaves (battle.md, Lock-On).
 void unlock(BattleState &state, std::uint8_t battler);
 
+// The weather whose effects hold: none while a standing battler has Cloud Nine or Air Lock (battle.md,
+// Sandstorm).
+[[nodiscard]] Weather weatherAt(const BattleState &state);
+// `target` as a move's damage reads it: in sand, a Rock type's Special Defence x 15 / 10 (battle.md,
+// Sandstorm).
+[[nodiscard]] Battler braced(const BattleState &state, std::uint8_t target);
+// Whether `target`'s Sand Veil cuts `user`'s accuracy: in sand, unless the user has Mold Breaker (battle.md,
+// Sandstorm).
+[[nodiscard]] bool veiled(const BattleState &state, std::uint8_t user, std::uint8_t target);
+
 // `battler`'s speed in the turn-order compare: orderSpeed, doubled while Tailwind blows on its side (battle.md,
 // Tailwind).
 [[nodiscard]] std::uint32_t turnSpeed(const BattleState &state, std::uint8_t battler);

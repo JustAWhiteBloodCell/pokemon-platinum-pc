@@ -347,6 +347,7 @@ Lasting lastingFor(const BattleState &state, std::uint8_t self, std::uint8_t tar
 	        .targetScreens = screensAt(state, target), .gravity = state.gravity != 0,
 	        .guarded = state.safeguard[self % kSides] != 0, .targetGuarded = state.safeguard[target % kSides] != 0,
 	        .winds = {state.tailwind[self % kSides] != 0, state.tailwind[target % kSides] != 0},
+	        .sand = state.weather == Weather::Sand,
 	        .taunted = state.taunted[self] != 0, .disabled = state.disabled[self],
 	        .targetEncored = state.encoreLeft[target] != 0, .targetDisabled = state.disableLeft[target] != 0,
 	        .nothingUsed = state.battleLast == 0, .stockpile = state.stockpile[self],
@@ -587,6 +588,7 @@ struct Scoring {
 	bool gravity;
 	bool guarded, targetGuarded;
 	std::array<bool, 2> winds;
+	bool sand;
 	bool targetEncored;
 	bool targetDisabled;
 	bool nothingUsed;
@@ -662,7 +664,7 @@ constexpr std::uint32_t kGravityFlags =
 	aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) | aiFlag::mask(aiFlag::Bit::Strongest);
 // Magnitude is measured under flags 0, 1, 2 and 7 (battle.md, Magnitude).
 constexpr std::uint32_t kMagnitudeFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 12> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 13> kMeasuredFlags{{
 	{Effect::MudSport, kSportFlags},
 	{Effect::WaterSport, kSportFlags},
 	{Effect::Metronome, kSportFlags},
@@ -674,6 +676,7 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 12> kMeasuredFlags{{
 	{Effect::Gravity, kGravityFlags},
 	{Effect::Magnitude, kMagnitudeFlags},
 	{Effect::Mimic, kSportFlags},
+	{Effect::Sandstorm, kSportFlags},  // battle.md, Sandstorm
 	// Sucker Punch under flags 0 and 7: flags 1 and 2 have draws of their own for it (battle.md, Sucker Punch).
 	{Effect::SuckerPunch, aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Strongest)},
 }};
@@ -692,11 +695,17 @@ constexpr std::array kStatusMeasured{Effect::Confuse, Effect::Swagger, Effect::P
                                      Effect::Curse, Effect::Spite, Effect::Splash, Effect::Charge,
                                      Effect::Endeavor, Effect::Encore, Effect::Endure, Effect::LeechSeed,
                                      Effect::Copycat, Effect::Stockpile, Effect::Swallow, Effect::Disable,
-                                     Effect::WorrySeed, Effect::HelpingHand, Effect::Tailwind};
+                                     Effect::WorrySeed, Effect::HelpingHand, Effect::Tailwind,
+                                     Effect::Sandstorm};
 
 Result<void> measured(const Battler &self, const Battler &target, std::uint16_t id, const Move &m, std::uint32_t flags,
                       const Data &data, const Lasting &lasting) {
 	const bool targetGuarded = lasting.targetGuarded;
+	if (m.effect == Effect::Sandstorm && aiFlag::has(flags, aiFlag::Bit::Attack) &&
+	    typeScore(raw(Type::Rock), target.types, data.types, kNeutralScore) == kFourTimesScore) {
+		return fail("battle: trainer AI flag 1 with Sandstorm at a target four times weak to Rock is not "
+		            "measured");
+	}
 	const std::uint16_t e = m.effect;
 	// Flag 0 reads Safeguard for confusion and Will-O-Wisp; for the other status moves it is not measured (battle.md,
 	// Safeguard).
@@ -862,7 +871,7 @@ struct Useless {
 	UselessTest test;
 	int change = score::kUseless;
 };
-const std::array<Useless, 45> kUselessWhen{{
+const std::array<Useless, 46> kUselessWhen{{
 	// Endeavor at a type it cannot touch (battle.md, Endeavor); Hidden Power again (battle.md, Hidden Power).
 	{Effect::Endeavor, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
 	{Effect::HiddenPower, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
@@ -952,6 +961,7 @@ const std::array<Useless, 45> kUselessWhen{{
 	 }},
 	{Effect::Safeguard, [](const Scoring &c, const Move &) { return c.guarded; }, score::kSafeguardUp},
 	{Effect::Tailwind, [](const Scoring &c, const Move &) { return c.winds[0]; }},  // battle.md, Tailwind
+	{Effect::Sandstorm, [](const Scoring &c, const Move &) { return c.sand; }, score::kSandUp},  // battle.md
 	{Effect::LeechSeed, [](const Scoring &c, const Move &) { return seedless(c.target); }},  // battle.md, Leech Seed
 	// Curse: a Ghost's at a target already cursed; another's with its Attack stage at the limit, else its Defence's
 	// (battle.md, Curse).
@@ -1013,7 +1023,7 @@ constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::LowerAttack, Effect
                                 Effect::Encore, Effect::Selfdestruct, Effect::Rollout, Effect::Endure,
                                 Effect::Copycat, Effect::Stockpile, Effect::SpitUp, Effect::Swallow,
                                 Effect::Payback, Effect::FuryCutter, Effect::Disable, Effect::HelpingHand,
-                                Effect::Tailwind};
+                                Effect::Tailwind, Effect::Sandstorm};
 // The abilities the AI always knows: a load reads them with no draw.
 constexpr std::array<Ability, 3> kAlwaysKnown{Ability::ShadowTag, Ability::MagnetPull, Ability::ArenaTrap};
 
@@ -1382,10 +1392,24 @@ Result<void> gravityTerm(Scoring &c, std::size_t s) {
 	return {};
 }
 
-// Flag 7's status moves with a block of their own (battle.md: Follow Me; Gravity).
+// Flag 7's Sandstorm block (battle.md, Sandstorm): +2 for the AI itself and +2 for its partner, each that is
+// a Rock type or has Sand Veil. No draw. Without a partner standing it is refused: what the game reads there
+// is not measured.
+Result<void> sandTerm(Scoring &c, std::size_t s) {
+	if (c.partner == nullptr) {
+		return fail("battle: trainer AI flag 7 with Sandstorm and no partner standing is not measured");
+	}
+	for (const Battler *b : {&c.self, c.partner}) {
+		const bool rock = std::ranges::find(b->types, raw(Type::Rock)) != b->types.end();
+		c.score[s] += rock || b->ability == Ability::SandVeil ? score::kSandSheltered : 0;
+	}
+	return {};
+}
+
+// Flag 7's status moves with a block of their own (battle.md: Follow Me; Gravity; Sandstorm).
 using StatusTerm = Result<void> (*)(Scoring &, std::size_t slot);
-constexpr std::array<std::pair<Effect, StatusTerm>, 2> kStatusTerms{
-	{{Effect::FollowMe, followTerm}, {Effect::Gravity, gravityTerm}}};
+constexpr std::array<std::pair<Effect, StatusTerm>, 3> kStatusTerms{
+	{{Effect::FollowMe, followTerm}, {Effect::Gravity, gravityTerm}, {Effect::Sandstorm, sandTerm}}};
 
 // Flag 7: the strongest move, then effectiveness as 40 × the chart's factors (battle.md, Flag 7).
 Result<void> scoreStrongest(Scoring &c, std::size_t s, const Move &m) {
@@ -1466,12 +1490,26 @@ constexpr std::array<FlagUnit, 11> kFlagUnits{scoreBasic,   scoreAttack,  scoreE
                                              scoreNothing, scoreStatus,  scoreNothing, scoreStrongest,
                                              scoreNothing, scoreFlag9,   scoreSetupList};
 
+// A special move's estimate at a Rock target in sand is refused: whether the AI's estimate reads sand's
+// Special Defence rise is not measured (battle.md, Sandstorm).
+Result<void> sandEstimated(const Scoring &c, const Move &m) {
+	const bool rock = std::ranges::find(c.target.types, raw(Type::Rock)) != c.target.types.end();
+	if (c.sand && m.kind == MoveKind::Special && rock) {
+		return fail("battle: the trainer AI's estimate of a special move at a Rock target in sand is not "
+		            "measured");
+	}
+	return {};
+}
+
 // The damage estimates of the moves, the best of them, and flag 7's strongest, which beats the partner's moves too
 // (battle.md, Flag 7 and Quick Attack).
 Result<void> estimateAll(Scoring &c, const Battler *partner, std::uint32_t flags) {
 	for (std::size_t s = 0; s < c.moves.size(); ++s) {
 		if (c.moves[s] != nullptr && aiDamaging(*c.moves[s])) {
 			const Move used = sported(charged(*c.moves[s], c.self), c.sports);
+			if (auto r = sandEstimated(c, used); !r) {
+				return r;
+			}
 			auto d = aiEstimate(c.self, c.target, used, c.data, c.selfSpeed, c.targetSpeed, c.targetScreens,
 			                    c.targetPartner != nullptr);
 			if (!d) {
@@ -1496,6 +1534,9 @@ Result<void> estimateAll(Scoring &c, const Battler *partner, std::uint32_t flags
 		}
 		if ((*m)->effect == Effect::LevelDamage || ((*m)->power > 0 && (*m)->kind != MoveKind::Status)) {
 			const Move used = sported(charged(hidden(**m, *partner), *partner), c.sports);
+			if (auto r = sandEstimated(c, used); !r) {
+				return r;
+			}
 			auto d = aiEstimate(*partner, c.target, used, c.data, c.partnerSpeed, c.targetSpeed, c.targetScreens,
 			                    c.targetPartner != nullptr);
 			if (!d) {
@@ -1522,7 +1563,7 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 	Scoring c{.rng = rng, .self = self, .target = target, .partner = partner, .targetPartner = targetPartner,
 	          .fallenPartner = lasting.fallenPartner, .turn = turn,
 	          .data = data, .chanting = lasting.chanting, .targetLocked = lasting.targetLocked,
-	          .foreseeing = lasting.foreseeing, .settled = lasting.settled, .sports = lasting.sports, .screened = lasting.screened, .targetScreens = lasting.targetScreens, .gravity = lasting.gravity, .guarded = lasting.guarded, .targetGuarded = lasting.targetGuarded, .winds = lasting.winds, .targetEncored = lasting.targetEncored, .targetDisabled = lasting.targetDisabled, .nothingUsed = lasting.nothingUsed, .stockpile = lasting.stockpile,
+	          .foreseeing = lasting.foreseeing, .settled = lasting.settled, .sports = lasting.sports, .screened = lasting.screened, .targetScreens = lasting.targetScreens, .gravity = lasting.gravity, .guarded = lasting.guarded, .targetGuarded = lasting.targetGuarded, .winds = lasting.winds, .sand = lasting.sand, .targetEncored = lasting.targetEncored, .targetDisabled = lasting.targetDisabled, .nothingUsed = lasting.nothingUsed, .stockpile = lasting.stockpile,
 	          .selfReserves = lasting.selfReserves, .targetReserves = lasting.targetReserves, .selfSpeed = lasting.selfSpeed, .targetSpeed = lasting.targetSpeed,
 	          .partnerSpeed = lasting.partnerSpeed};
 	for (std::size_t s = 0; s < self.moves.size(); ++s) {

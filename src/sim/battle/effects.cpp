@@ -359,6 +359,30 @@ bool standing(const BattleState &state, std::uint8_t battler) {
 	return battler < state.count && state.battlers[battler].hp > 0;
 }
 
+Weather weatherAt(const BattleState &state) {
+	for (std::uint8_t b = 0; b < state.count; ++b) {
+		const Battler &x = state.battlers[b];
+		if (standing(state, b) && (x.ability == Ability::CloudNine || x.ability == Ability::AirLock)) {
+			return Weather::None;
+		}
+	}
+	return state.weather;
+}
+
+Battler braced(const BattleState &state, std::uint8_t target) {
+	Battler b = state.battlers[target];
+	const bool rock = b.types[0] == raw(Type::Rock) || b.types[1] == raw(Type::Rock);
+	if (weatherAt(state) == Weather::Sand && rock) {
+		b.spDefence = static_cast<std::uint16_t>(b.spDefence * kSandDefenceTenths / kTenths);
+	}
+	return b;
+}
+
+bool veiled(const BattleState &state, std::uint8_t user, std::uint8_t target) {
+	return weatherAt(state) == Weather::Sand && state.battlers[target].ability == Ability::SandVeil &&
+	       state.battlers[user].ability != Ability::MoldBreaker;
+}
+
 std::uint32_t turnSpeed(const BattleState &state, std::uint8_t battler) {
 	const std::uint32_t speed = orderSpeed(state.battlers[battler]);
 	return state.tailwind[battler % kSides] != 0 ? speed * kTailwindFactor : speed;
@@ -513,7 +537,8 @@ bool shielded(const Context &c, std::uint8_t target, const Move &m) {
 Result<bool> aimHits(Context &c, std::uint8_t target, const Move &m) {
 	BattleState &s = c.state;
 	const std::uint8_t who = c.who;
-	auto hit = hits(s.battlers[who], s.battlers[target], m, static_cast<std::uint16_t>(s.rng.next()), s.gravity != 0);
+	auto hit = hits(s.battlers[who], s.battlers[target], m, static_cast<std::uint16_t>(s.rng.next()),
+	                s.gravity != 0, veiled(s, who, target));
 	if (hit && s.locked[target] != 0 && s.lockedBy[target] == who) {
 		hit = true;
 	}
@@ -985,7 +1010,8 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 		if (!struck) {
 			return std::unexpected(struck.error());
 		}
-		auto d = damage(self, foe, *struck, c.data.types, a.critical, random, spread, screenedAt(s, target, *struck));
+		auto d = damage(self, braced(s, target), *struck, c.data.types, a.critical, random, spread,
+		                screenedAt(s, target, *struck));
 		if (!d) {
 			return std::unexpected(d.error());
 		}
@@ -1144,7 +1170,8 @@ Result<void> playMultiHit(Context &c) {
 				break;
 			}
 		}
-		auto d = damage(self, foe, c.move, c.data.types, critical, random, false, screenedAt(c.state, target, c.move));
+		auto d = damage(self, braced(c.state, target), c.move, c.data.types, critical, random, false,
+		                screenedAt(c.state, target, c.move));
 		if (!d) {
 			return std::unexpected(d.error());
 		}
@@ -1746,6 +1773,22 @@ Result<void> playSafeguard(Context &c) {
 	return {};
 }
 
+// Sandstorm (battle.md, Sandstorm): no draw; five turn ends of sand, a pass if it takes and one at the end;
+// it fails while sand is up, Cloud Nine or not.
+Result<void> playSandstorm(Context &c) {
+	BattleState &s = c.state;
+	Action a = actionOf(c, c.who);
+	a.hit = s.weather != Weather::Sand;
+	if (a.hit) {
+		s.weather = Weather::Sand;
+		s.weatherLeft = kWeatherTurns;
+		pass(s);
+	}
+	c.turn.actions.push_back(a);
+	pass(s);
+	return {};
+}
+
 // Tailwind (battle.md, Tailwind): no draw; three turn ends on the user's side, a pass if it takes and one at the end,
 // as Safeguard; it fails while the side has it.
 Result<void> playTailwind(Context &c) {
@@ -1792,14 +1835,18 @@ Result<void> playScreen(Context &c) {
 	return {};
 }
 
-// Morning Sun, Synthesis and Moonlight with no weather (the engine plays none): no draw; the user heals half its maximum
-// HP, a pass if it heals and one at the end; it fails at full HP (battle.md, Morning Sun).
+// Morning Sun, Synthesis and Moonlight, and Recover's moves: no draw; the user heals half its maximum HP, a
+// pass if it heals and one at the end; it fails at full HP (battle.md, Morning Sun). Morning Sun's moves in
+// sand heal a quarter, at least 1 (battle.md, Sandstorm).
 Result<void> playMorningSun(Context &c) {
 	Battler &self = c.state.battlers[c.who];
 	Action a = actionOf(c, c.who);
 	a.hit = self.hp < self.maxHp;
 	if (a.hit) {
-		self.hp = static_cast<std::uint16_t>(std::min<std::uint32_t>(self.hp + self.maxHp / kSunlessHealShare, self.maxHp));
+		const bool sand = c.move.effect == Effect::MorningSun && weatherAt(c.state) == Weather::Sand;
+		const std::uint32_t heal = sand ? std::max<std::uint32_t>(self.maxHp / kWeatherHealShare, 1u)
+		                                : std::uint32_t{self.maxHp} / kSunlessHealShare;
+		self.hp = static_cast<std::uint16_t>(std::min<std::uint32_t>(self.hp + heal, self.maxHp));
 		pass(c.state);
 	}
 	c.turn.actions.push_back(a);
@@ -2266,6 +2313,7 @@ const Family kLockFamily{.handler = playLock, .chosen = true};
 const Family kChantFamily{.handler = playChant, .userSide = true};
 const Family kSafeguardFamily{.handler = playSafeguard, .userSide = true};
 const Family kTailwindFamily{.handler = playTailwind, .userSide = true};
+const Family kSandstormFamily{.handler = playSandstorm, .field = true};
 const Family kScreenFamily{.handler = playScreen, .userSide = true};
 const Family kMorningSunFamily{.handler = playMorningSun, .user = true};
 const Family kRefreshFamily{.handler = playRefresh, .user = true};
@@ -2310,7 +2358,7 @@ const Family kCopycatFamily{.handler = playCopycat, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 126> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 127> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -2376,6 +2424,7 @@ const std::array<std::pair<Effect, const Family *>, 126> kFamilies{{
 	{Effect::LuckyChant, &kChantFamily},
 	{Effect::Safeguard, &kSafeguardFamily},
 	{Effect::Tailwind, &kTailwindFamily},
+	{Effect::Sandstorm, &kSandstormFamily},
 	{Effect::FocusEnergy, &kFocusFamily},
 	{Effect::Poison, &kStatusFamily},
 	{Effect::Toxic, &kStatusFamily},
@@ -2604,7 +2653,8 @@ Result<void> pursue(BattleState &state, std::uint8_t who, std::uint8_t slot, std
 		a.critical = *critical;
 	}
 	const std::uint8_t random = randomFactor(state);
-	auto d = damage(self, foe, m, data.types, a.critical, random, false, screenedAt(state, target, m));
+	auto d = damage(self, braced(state, target), m, data.types, a.critical, random, false,
+	                screenedAt(state, target, m));
 	if (!d) {
 		return std::unexpected(d.error());
 	}
@@ -2778,7 +2828,8 @@ Result<void> foreseenLanding(BattleState &s, const Data &data, Turn &turn) {
 			return fail("battle: Future Sight landing on a type immune to it or weak to it is not measured");
 		}
 		Action a{.battler = by, .slot = 0, .target = b, .move = s.foreseenMove[b]};
-		auto hit = hits(s.battlers[by], foe, **m, static_cast<std::uint16_t>(s.rng.next()), s.gravity != 0);
+		auto hit = hits(s.battlers[by], foe, **m, static_cast<std::uint16_t>(s.rng.next()), s.gravity != 0,
+		                veiled(s, by, b));
 		if (!hit) {
 			return std::unexpected(hit.error());
 		}

@@ -1016,19 +1016,19 @@ move at the user's own ally meeting its side's screen.
 
 ## Morning Sun
 
-**Effect 132** (Morning Sun 234, Synthesis 235, Moonlight 236, on the user) makes no draw. With no weather (the engine
-plays none) the user heals half its maximum HP, rounded down, not past the maximum; at full HP it fails. The engine
-plays a pass when it heals and one at the end. The explainer reads sun giving 2/3 and other weather 1/4 (`guess`), and
-Cloud Nine or Air Lock counting as no weather. The AI: flag 0 scores -8 at full HP after the sound load; flag 2 reads the
-weather and the AI's HP with up to two draws, which the engine refuses (`~/pt-explainer/out/effect-132.txt`).
+**Effect 132** (Morning Sun 234, Synthesis 235, Moonlight 236, on the user) makes no draw. With no weather the
+user heals half its maximum HP, rounded down, not past the maximum; at full HP it fails. The engine plays a
+pass when it heals and one at the end. In sand it heals a quarter, at least 1 (Sandstorm). The explainer reads
+sun giving 2/3 (`guess`; the engine plays no sun), and Cloud Nine or Air Lock counting as no weather. The AI:
+flag 0 scores -8 at full HP after the sound load; flag 2 reads the weather and the AI's HP with up to two
+draws, which the engine refuses (`~/pt-explainer/out/effect-132.txt`).
 
-`confirmed`: `battle_doubles.py`'s sun cases, Morning Sun and Synthesis for the player battlers against Tackle and
-Growl or Leer, Moonlight and Morning Sun for Magnemite and Ralts, every battler at 150 of 300 HP, eight turns: 12
-cases, 96 of 96 turns the same, 43 heals, every foe choice the game's.
+`confirmed`: `battle_doubles.py`'s sun cases, Morning Sun and Synthesis for the player battlers against Tackle
+and Growl or Leer, Moonlight and Morning Sun for Magnemite and Ralts, every battler at 150 of 300 HP, eight
+turns: 12 cases, 96 of 96 turns the same, 43 heals, every foe choice the game's.
 
-**Not measured:** weather, Cloud Nine and Air Lock; the AI with these moves under flags 2 and 3, which the engine
-refuses.
-
+**Not measured:** sun, rain and hail; Cloud Nine and Air Lock; the AI with these moves under flags 2 and 3,
+which the engine refuses.
 ## Feint
 
 **Effect 223** (Feint 364, power 50, priority 2) deals damage only at a target that protected itself this turn (bit
@@ -1822,6 +1822,49 @@ end is the engine's (the record does not hold it).
 
 **Not measured:** Gyro Ball under Tailwind; flag 2's block (refused).
 
+## Sandstorm
+
+**Effect 115** (Sandstorm 201, status, target 0x40: the field) sets the weather word (+0x180) to temporary
+sand and its count to 5. It fails while sand is up, with the count unchanged. No draw: a pass when it takes
+and one at the end, as Safeguard (`~/pt-explainer/out/effect-115.txt`; `effect-115-more.txt`). Smooth Rock
+adds turns; the engine refuses every held item.
+
+At each turn's end, in the field's steps after Reflect, Light Screen, Safeguard, Tailwind and Lucky Chant and
+before every battler's own steps (Aqua Ring, the held items, Leech Seed, poison, Wrap), the count falls by 1.
+At 0 the sand stops, with no loss that turn. Otherwise each battler loses a sixteenth of its maximum HP, at
+least 1, unless it has fainted or is a Rock, Ground or Steel type, or has Sand Veil or Magic Guard. A faint
+from it is refused (`guess`: the game handles it before the next field step).
+
+While sand is up and no standing battler has Cloud Nine or Air Lock:
+- a Rock defender's Special Defence is x 15 / 10, rounded down, before its stages (it matters to special moves
+  only);
+- a move's accuracy at a Sand Veil target is x 80 / 100 after the stage ratio and Gravity's rise, unless the
+  user has Mold Breaker (`guess` for Mold Breaker);
+- Morning Sun, Synthesis and Moonlight heal a quarter of the maximum HP, at least 1; Recover's moves still
+  heal half.
+
+The AI:
+- flag 0: -8 with sand already up, Cloud Nine or not;
+- flag 1: no change; at a target four times weak to Rock it is refused (a draw there is a `guess`);
+- flags 2 and 3: no change;
+- flag 7: +2 when the AI is a Rock type or has Sand Veil, and +2 more when its partner is; Ground, Steel and
+  Sand Stream count for nothing. With no partner standing it is refused;
+- a special move's estimate at a Rock target in sand is refused: whether the estimate reads the rise is not
+  measured.
+
+`confirmed`: `battle_doubles.py`'s sand cases, each with every battler at 999 HP for eight turns, so the sand
+runs out and comes again: Sandstorm beside Tackle and Tackle beside Sandstorm for the player battlers against
+Tackle and Growl or Leer; for the foes, with no, the first or the second foe a Rock type; Ember into
+Rock-typed foes; Tackle into Sand Veil foes; and beside Morning Sun at 300 of 999 HP. 30 cases: 239 of 240
+turns the same; the other follows a level gained, which resets the harness's 999 HP, as in the known
+differences. With a loss of an eighth, 34 of them are the same; with 4 turns, 126; with no failure while it is
+up, 78; with Rock and Steel taking the loss, 76; without the pass when it takes, 180; without the Rock rise,
+204; with Sand Veil's accuracy unchanged, 234; with Morning Sun's half heal in sand, 229; without flag 0's -8,
+214; without flag 7's +2, 209.
+
+**Not measured:** a faint from sand; Cloud Nine and Air Lock (no record has them); Mold Breaker at Sand Veil;
+Sand Stream's permanent sand; Smooth Rock; a battler underground or underwater (the engine plays neither);
+Solar Beam (halved in sand) and Weather Ball (a power 100 Rock move in sand), which the engine does not play.
 ## Endure
 
 **Effect 116** (Endure 203, Normal, status, at the user, priority +3) has Protect's success rule, and shares its

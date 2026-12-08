@@ -20,7 +20,7 @@ constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'S'};
 
 namespace {
 
-constexpr std::uint32_t kVersion = 39;
+constexpr std::uint32_t kVersion = 40;
 
 }  // namespace
 
@@ -63,7 +63,7 @@ namespace {
 
 constexpr std::size_t kSize = 4 + 4 + 1 + 1 + 4 * kBattlerBytes + 4 + 4 + 1 + 4 + 4 + 1 + 4 + 1 + 1 + 1 + 4 + 1 + 1 +
                               5 * (kBattlerBytes + 1) + 1 + 2 + 1 + 1 + 1 + 4 + 4 * 2 + 4 + 2 + 4 * 2 + 4 * 6 + 2 + 4 * 4 + 4 * 4 + 2 + 2 * 2 + 4 * 2 + 1 + 2 + 4 + 4 + 4 +
-                              4 + 4 * 2 + 4 + 4 + 4 + 4 + 2 + 4 * 3 + 4 * 3 + 4 + 2;
+                              4 + 4 * 2 + 4 + 4 + 4 + 4 + 2 + 4 * 3 + 4 * 3 + 4 + 2 + 2;
 
 }  // namespace
 
@@ -267,6 +267,8 @@ std::vector<std::uint8_t> save(const BattleState &s) {
 	for (std::uint8_t left : s.tailwind) {
 		put(out, left, 1);
 	}
+	put(out, static_cast<std::uint8_t>(s.weather), 1);
+	put(out, s.weatherLeft, 1);
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -441,6 +443,13 @@ Result<void> loadDouble(std::span<const std::uint8_t> bytes, std::size_t &at, Ba
 			return fail("the battle state has Tailwind past 3 turn ends");
 		}
 	}
+	const auto weather = get(bytes, at, 1);
+	s.weatherLeft = static_cast<std::uint8_t>(get(bytes, at, 1));
+	if (weather > static_cast<std::uint8_t>(Weather::Sand) || s.weatherLeft > kWeatherTurns ||
+	    (weather == 0) != (s.weatherLeft == 0)) {
+		return fail("the battle state has an unknown weather, or a weather's count past 5 or without it");
+	}
+	s.weather = static_cast<Weather>(weather);
 	if (s.replacing != 0 && s.replacing != 2 && s.replacing != kNoBattler) {
 		return fail(std::format("the battle state has battler {} waiting for a member", s.replacing));
 	}

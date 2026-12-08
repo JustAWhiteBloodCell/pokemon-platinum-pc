@@ -83,6 +83,7 @@ enum class Effect : std::uint16_t {
 	Refresh = 193,     // the user's poison, burn or paralysis cured
 	Acupressure = 226,  // one stage below +6, drawn, of the user or its partner +2
 	Tailwind = 225,     // the user's side's speed doubled for three turn ends
+	Sandstorm = 115,    // sand for five turn ends: a sixteenth of the maximum HP lost at each
 	FuryCutter = 119,  // power doubled for each hit in a row before it, up to 16 times
 	MorningSun = 132,  // Morning Sun, Synthesis, Moonlight: the user heals by the weather
 	RaiseAllChance = 140,  // AncientPower: a chance to raise the user's five stats by one
@@ -152,6 +153,9 @@ enum class Ability : std::uint8_t {
 	VoltAbsorb = 10,
 	Oblivious = 12,
 	CompoundEyes = 14,
+	SandVeil = 8,
+	CloudNine = 13,
+	AirLock = 76,
 	WaterAbsorb = 11,
 	Insomnia = 15,
 	Immunity = 17,
@@ -412,6 +416,17 @@ inline constexpr std::uint8_t kSafeguardTurns = 5;  // battle.md, Safeguard
 // Tailwind).
 inline constexpr std::uint8_t kTailwindTurns = 3;
 inline constexpr std::uint32_t kTailwindFactor = 2;
+// The weather (battle.md, Sandstorm): what a move set, and its turn ends. Cloud Nine or Air Lock on the field
+// stops its effects while it lasts.
+enum class Weather : std::uint8_t { None = 0, Sand = 1 };
+inline constexpr std::uint8_t kWeatherTurns = 5;
+// Sand's loss at each turn's end, as a share of the maximum HP, at least 1; a Rock defender's Special Defence
+// in sand, in tenths; Sand Veil's accuracy in sand, in hundredths; Morning Sun's heal in a weather other than
+// sun, as a share of the maximum HP, at least 1 (battle.md, Sandstorm).
+inline constexpr std::uint16_t kSandShare = 16;
+inline constexpr std::uint32_t kSandDefenceTenths = 15;
+inline constexpr std::uint32_t kSandVeilPercent = 80;
+inline constexpr std::uint16_t kWeatherHealShare = 4;
 // Flail and Reversal (battle.md, Flail and Reversal): the user's HP in 64ths of its maximum, at least 1 while it
 // stands, and the power of the first band whose top it does not pass.
 inline constexpr std::uint32_t kFlailScale = 64;
@@ -507,6 +522,7 @@ inline constexpr int kScreenUp = -8;      // flag 0: a screen already on the sid
 inline constexpr int kFullHp = -8;        // flag 0: Morning Sun at full HP
 inline constexpr int kCurseDefenceTop = -8;  // flag 0: Curse with only the Defence stage at the limit
 inline constexpr int kSafeguardUp = -8;   // flag 0: Safeguard already on the side
+inline constexpr int kSandUp = -8;        // flag 0: Sandstorm with sand already up
 inline constexpr int kKnockOut = 4, kQuickKnockOut = 6, kWeaker = -1;  // flag 1
 inline constexpr int kFlag9 = 5;
 // Flag 7 beside a partner that knows Helping Hand: a move with a damage estimate (battle.md, Helping Hand).
@@ -526,6 +542,8 @@ inline constexpr int kForeseen = -12;  // flag 0: Future Sight while one is due 
 // Flag 7's terms for Gravity (battle.md, Gravity): already up; for each battler of the AI's side that floats; for each
 // foe that floats, on a draw of 64 or more.
 inline constexpr int kGravityUp = -30, kOwnFloats = -5, kFoeFloats = 3;
+// Flag 7: Sandstorm, for the AI and for its partner, each a Rock type or with Sand Veil.
+inline constexpr int kSandSheltered = 2;
 }  // namespace score
 
 // The AI's chance steps pass when draw & 0xFF is at least the threshold (battle.md, The enemy's choice).

@@ -28,11 +28,11 @@ namespace pt::sim::battle {
 // The speed the turn order compares: staged, then a quarter when kParalysed (battle.md, Paralysis).
 [[nodiscard]] std::uint32_t orderSpeed(const Battler &battler);
 
-// Whether the move lands for this accuracy draw (battle.md, "Accuracy and evasion"). Refused: a move without an
-// accuracy, a combined stage whose ratio is not measured.
-// `gravity`: the chance x 10 / 6 last (battle.md, Gravity).
+// Whether the move lands for this accuracy draw (battle.md, "Accuracy and evasion"). Refused: a move without
+// an accuracy, a combined stage whose ratio is not measured. `gravity`: the chance x 10 / 6 (battle.md,
+// Gravity); `veiled`: then x 80 / 100, Sand Veil's in sand (battle.md, Sandstorm).
 [[nodiscard]] Result<bool> hits(const Battler &attacker, const Battler &defender, const formats::move::Move &move,
-                                std::uint16_t draw, bool gravity = false);
+                                std::uint16_t draw, bool gravity = false, bool veiled = false);
 
 // A screen on the defender's side for the move's kind (battle.md, Reflect and Light Screen): none, the single battle's
 // or a lone battler's half, or a double battle's 2/3 with both battlers of that side standing.
