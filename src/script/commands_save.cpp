@@ -333,6 +333,14 @@ Result<std::uint16_t> marshCatchesAnswer(Machine &m) {
 	return std::uint16_t{m.state().marsh.record[kMarshCatches]};
 }
 
+// 727 (game-scripts.md, Command 727): bit 0 of the byte at save section 10 + 0x74D.
+Result<std::uint16_t> extraSaveMadeAnswer(Machine &m) {
+	if (!m.input().extraSaveMade) {
+		return fail("727 asks for save section 10, and no save gives it here");
+	}
+	return std::uint16_t{*m.input().extraSaveMade ? std::uint16_t{1} : std::uint16_t{0}};
+}
+
 Result<Flow> onRecordUsed(Machine &m) {
 	constexpr std::uint16_t kRecords = 11;
 	return recordInUse(m, kRecords, m.input().usedRecords);
@@ -561,6 +569,7 @@ void addSaveCommands(Commands &c) {
 	c.set(Command::SaveStatus, given(Command::SaveStatus, saveStatusAnswer));
 	c.set(Command::StoreRoom, given(Command::StoreRoom, storeRoomAnswer));
 	c.set(Command::FreeBoxSlots, given(Command::FreeBoxSlots, freeBoxSlotsAnswer));
+	c.set(Command::ExtraSaveMade, given(Command::ExtraSaveMade, extraSaveMadeAnswer));
 	c.set(Command::VisitMarsh, onVisitMarsh);
 	c.set(Command::MarshCatches, given(Command::MarshCatches, marshCatchesAnswer));
 	c.set(Command::Section12Count, given(Command::Section12Count, section12CountAnswer));

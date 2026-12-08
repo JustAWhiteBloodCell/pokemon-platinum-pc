@@ -253,10 +253,10 @@ the player's run frames (O103).
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
 Variables and flags, and 34, 20, 21, 44, 45, 48, 49, 52, 75, 76, 77, 78, 79, 81, 82, 84, 85, 87, 94, 95, 96, 97, 100, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 55, 56, 3, 53, 57, 58, 59, 62, 64, 65, 66, 67, 105, 188, 189, 190, 203, 204,
-228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 281, 302, 327, 328, 333, 334, 347, 354, 390, 391, 392, 393, 394, 410, 411, 438, 439, 445, 460, 461, 505, 513, 523, 566, 568, 571, 645, 672, 674, 685, 702, 754, 787, 812, 813, 814, 824, 825, 826, 827, 300, 301, 397, 398, 399, 400, 557, 360, 361, 362, 363, 364, 345, 346, 643, 600, 601, 705, 706, 109, 180, 181, 161, 337, 207, 222, 293, 150, 220, 98, 99, 80, 408, 286, 213, 776, 777, 68, 70, 71, 375, 305, 306, 307, 308, 154, 214, 197, 670, 352, 353, 463, 464, 465, 235, 466, 469, 348, 608, 217, 340, 341, 342, 668, 836, 838, 564, 616, 395, 609, 200, 108, 550, 552, 553, 554, 677, 403, 583, 441, 701, 133, 586, 713, 714, 208, 215, 448, 102, 103, 817, 818, 151, 409, 485, 696, 187, 401, 369, 349, 288, 199, 114, 115, 116, 512, 284, 332, 113, 717, 659, 638, 646, 647, 648, 303, 572, 367, 372, 671, 368, 117, 118, 119, 447, 603, 604, 839, 835, 594, 514, 795, 641, 329, 330 and 192. Run from a fresh state
+228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 281, 302, 327, 328, 333, 334, 347, 354, 390, 391, 392, 393, 394, 410, 411, 438, 439, 445, 460, 461, 505, 513, 523, 566, 568, 571, 645, 672, 674, 685, 702, 754, 787, 812, 813, 814, 824, 825, 826, 827, 300, 301, 397, 398, 399, 400, 557, 360, 361, 362, 363, 364, 345, 346, 643, 600, 601, 705, 706, 109, 180, 181, 161, 337, 207, 222, 293, 150, 220, 98, 99, 80, 408, 286, 213, 776, 777, 68, 70, 71, 375, 305, 306, 307, 308, 154, 214, 197, 670, 352, 353, 463, 464, 465, 235, 466, 469, 348, 608, 217, 340, 341, 342, 668, 836, 838, 564, 616, 395, 609, 200, 108, 550, 552, 553, 554, 677, 403, 583, 441, 701, 133, 586, 713, 714, 208, 215, 448, 102, 103, 817, 818, 151, 409, 485, 696, 187, 401, 369, 349, 288, 199, 114, 115, 116, 512, 284, 332, 113, 717, 659, 638, 646, 647, 648, 303, 572, 367, 372, 671, 368, 117, 118, 119, 447, 603, 604, 839, 835, 594, 514, 795, 641, 329, 330, 700, 727 and 192. Run from a fresh state
 for up to 64 frames, with each movement counted done at once, each sound, volume fade (84, 85), screen fade, count down (3) and healing machine (571) over at once, each battle won at once (229, 239, 672, 293), each shop (and shop of goods) closed at once, each starter screen closed at once on the first starter, each naming screen closed at once with the name kept, each start of the field map (161) over at once, each Pokémon given (150) taken at once, each warp (190) made at once, each save (301) ended at once unwritten with a save present (300 gives 3), a door wherever 360 looks, A pressed each step (so YES
-at every 62, and the first option of every choice menu), no Pokémon in the party (none marked for 281), no record of save section 14 in use, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, none of 702's saved counts, the field generator at 0, the clock at 12 o'clock, no money, no Day Care egg waiting, empty PC boxes, no Great Marsh visit (its balls, steps and record 0), an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), the looks a boy of trainer id 0 is offered, 608's points and the trades' records as the ROM gives them, each party screen left with no member and each trade made and over at once, save section 12 as a new game's (an empty store and a count of 0), each gym turn (714) shown at once, of the 4,079 entries of the ROM's command files 3,256 end,
-323 stop at a command with no meaning yet (143 different commands), 458 at another error, most of them (394) at a
+at every 62, and the first option of every choice menu), no Pokémon in the party (none marked for 281), no record of save section 14 in use, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, none of 702's saved counts, the field generator at 0, the clock at 12 o'clock, no money, no Day Care egg waiting, empty PC boxes, no Great Marsh visit (its balls, steps and record 0), bit 0 of save section 10 + 0x74D clear, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), the looks a boy of trainer id 0 is offered, 608's points and the trades' records as the ROM gives them, each party screen left with no member and each trade made and over at once, save section 12 as a new game's (an empty store and a count of 0), each gym turn (714) shown at once, of the 4,079 entries of the ROM's command files 3,265 end,
+314 stop at a command with no meaning yet (142 different commands), 458 at another error, most of them (394) at a
 230 whose trainer has no line of that kind (the pass starts the trainers' shared routine with every trainer's number;
 trainers without such a line have scripts of their own, `guess`), the rest at a 187, 208, 214 or 408 naming a party slot past an
 empty party, a 641 with no party given, people not present, movement action 41, a 233 whose number names a trainer past the archive (event
@@ -1565,7 +1565,7 @@ others (`likely`; the text was not read back). **835** has a buffer byte and a u
 accessory routine with buffer 2 and accessory 7, which by the explainer's reading writes the accessory's name with
 its article from bank 387 (`likely`). The engine keeps the kinds as `Text::FloorName` and
 `Text::AccessoryWithArticle`, with their banks in `script::textBank`, and refuses a floor past 5 or a buffer past the
-last; play does not draw these kinds yet (O120).
+last; play takes their banks from `script::textBank` and shows them.
 
 **Command 641** (`confirmed` by `tools/harness/script_condition.py`, from the test-bed script: two Pokémon given
 with 150, then 641 and a cry of its variable, with the game's party-field getter hooked). A party member's contest
@@ -1597,7 +1597,8 @@ boxes of 30) less those that hold a Pokémon. No slot filled gave 540, slot 0 ga
 and the 30 slots of box 0 gave 510. The boxes lie at save section 37 + 4, 0xFF0 bytes a box and 0x88 a slot. The cry
 came 3 or 4 frames after 594 (4 after 150, 3 without it); the walk over 540 entries is likely longer than a frame, so
 the gap is lag and not a wait (`guess`). The engine goes on in the command's frame. It has 3 uses
-(survey_script_commands.py); one is file 129, entry 1. The engine reads the filled slots from `Input::filledBoxSlots`; play does not give it yet, so 594 fails there (O121).
+(survey_script_commands.py); one is file 129, entry 1. The engine reads the filled slots from
+`Input::filledBoxSlots`, which play counts from `sim::wild::State::boxFilled` (`apps::filledBoxSlots`).
 
 **Command 447** (`confirmed` by `tools/harness/script_egg_waiting.py`, from the test-bed script with the answer
 cried; the explainer named the record). One variable, which gets 1 when the Day Care has an egg waiting, else 0, in
@@ -1819,6 +1820,19 @@ starts gives 14-17. With +0x2C cleared nothing changes. The script goes on in th
 standing still facing that way (`guess`). The explainer reads a second path, taken when a save value (block 0xA
 +0x700) is 2 and code in overlay 8 is loaded, that moves the person to another position and faces them right
 (`likely`, not run; O47). It comes after 230 in the trainers' routine of file 1114.
+
+**Command 700** (`confirmed` by `tools/harness/script_not_caught.py`, as 236 and 237 were run: the result word set as
+700 starts, then a cry of its variable; the explainer named the routine). One variable, which gets 0 when the last
+battle's result is 4, else 1 (0-5 tried). The script goes on in the next frame: the cry came a frame after 700. By the
+explainer's reading 4 is a catch here, as the Great Marsh's catch count is also raised on it, so 700 asks "not
+caught" (`likely`). Play gives `battleResult` from `sim::wild::Outcome`, whose catch is 8; which word the game writes
+after a catch is not checked (O126). It has 14 uses (survey_script_commands.py).
+
+**Command 727** (`confirmed` by `tools/harness/script_save_bit.py`, from the test-bed script with the byte written as 73
+starts). One variable, which gets bit 0 of the byte at save section 10 + 0x74D in the command's frame: 0, 1, 0xFE and
+0xFF gave 0, 1, 0 and 1. That the bit marks the extra save data made is the explainer's `guess`. It has 1 use
+(survey_script_commands.py), reached from 11 entries of the pass, which now stop at 726 after it. The engine reads the
+bit from `Input::extraSaveMade`; play does not give it yet, so 727 fails there (O126).
 
 **Commands 236 and 237** (`confirmed` by `script_commands.py`: each then 76 on its variable, after the test-bed script's 73,
 with the event environment's word +0x0C set as they start): one operand each, a variable. 236 gives 0 when the word is

@@ -147,6 +147,22 @@ Result<Flow> onWhiteOut(Machine &m) {
 	return Flow::Yield;
 }
 
+// 700 (game-scripts.md, Command 700): 0 when the last battle's result is 4, else 1; the script goes on in the next
+// frame.
+Result<Flow> onNotCaught(Machine &m) {
+	constexpr std::uint32_t kCaughtResult = 4;
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	if (auto set = setVariable(m.state(), *out, m.state().battleResult == kCaughtResult ? 0 : 1); !set) {
+		return std::unexpected(set.error());
+	}
+	m.context().until = Until::Frames;
+	m.context().wait = 0;
+	return Flow::Yield;
+}
+
 Result<Flow> onNotLost(Machine &m) {
 	auto out = m.u16();
 	if (!out) {
@@ -181,6 +197,7 @@ void addBattleCommands(Commands &c) {
 	c.set(Command::WhiteOut, onWhiteOut);
 	c.set(Command::NotLost, onNotLost);
 	c.set(Command::NotWonOrRan, onNotWonOrRan);
+	c.set(Command::NotCaught, onNotCaught);
 	c.set(Command::TrainerKinds, kinds({{{0, 2, 0}, {3, 5, 6}, {7, 9, 10}}}, Command::TrainerKinds));
 	c.set(Command::OtherTrainerKinds, kinds({{{0x11, 0, 0}, {0x12, 0, 6}, {0x13, 0, 10}}}, Command::OtherTrainerKinds));
 }

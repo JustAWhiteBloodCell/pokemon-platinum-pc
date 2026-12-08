@@ -139,6 +139,8 @@ enum class Command : std::uint16_t {
 	WhiteOut = 235,
 	NotLost = 236,
 	NotWonOrRan = 237,
+	NotCaught = 700,
+	ExtraSaveMade = 727,
 	CanFightDouble = 238,
 	FirstTrainerBattle = 239,
 	AnyVirus = 281,

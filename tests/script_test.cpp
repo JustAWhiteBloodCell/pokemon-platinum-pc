@@ -34,7 +34,7 @@ constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 1
 						callScript = 20, endCalled = 21, getMovement = 685,
 						bufferRivalName = 206, getDoubleTrainer = 233, move = 94, waitMoves = 95,
 						trainerMusic = 234, canFightDouble = 238,
-						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrRan = 237,
+						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrRan = 237, notCaught = 700, extraSaveMade = 727,
 						showBoard = 54, buildBoard = 55, boardRequest = 56, waitBoard = 57, boardPage = 58, leaveSign = 59, yesNo = 62,
 						settleTalker = 523,
 						openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232,
@@ -514,6 +514,36 @@ void flow() {
 		script::ScriptState e;
 		e.battleResult = result;
 		PT_CHECK(runAll(e, rd.done()) && script::variable(e, 0x8005) == notLostWant && script::variable(e, 0x8006) == otherWant);
+	}
+	// 700 gives 0 when the result is 4, else 1, and the script goes on a frame later
+	// (tools/harness/script_not_caught.py).
+	for (std::uint32_t result = 0; result < 6; ++result) {
+		Builder nc(1);
+		nc.entry(0);
+		nc.op(notCaught).u16(0x8005).op(setNumber).u16(0x8006).u16(1).op(cmd::end);
+		const Blob ncf = nc.done();
+		script::ScriptState e;
+		e.battleResult = result;
+		PT_CHECK(script::start(e, one(ncf), {0, 0, 0}) && script::step(e, commands, one(ncf), {}));
+		PT_CHECK(script::variable(e, 0x8005) == (result == 4 ? 0 : 1) && script::variable(e, 0x8006) == 0);
+		PT_CHECK(script::step(e, commands, one(ncf), {}) && e.contexts.empty() && script::variable(e, 0x8006) == 1);
+	}
+	// 727 gives bit 0 of save section 10 + 0x74D, in the same frame; with no save it stops the script
+	// (tools/harness/script_save_bit.py).
+	{
+		Builder xb(1);
+		xb.entry(0);
+		xb.op(extraSaveMade).u16(0x8005).op(cmd::end);
+		const Blob xf = xb.done();
+		for (const bool made : {false, true}) {
+			script::Input in;
+			in.extraSaveMade = made;
+			script::ScriptState e;
+			PT_CHECK(script::start(e, one(xf), {0, 0, 0}) && script::step(e, commands, one(xf), in));
+			PT_CHECK(e.contexts.empty() && script::variable(e, 0x8005) == (made ? 1 : 0));
+		}
+		script::ScriptState bare;
+		PT_CHECK(script::start(bare, one(xf), {0, 0, 0}) && !script::step(bare, commands, one(xf), {}));
 	}
 
 	// 235 asks for the white-out and yields; whoever runs the field makes it in place of the script.
@@ -2220,6 +2250,7 @@ void playersRom() {
 			every.waterSwitch = 0;
 			every.eggWaiting = false;
 			every.filledBoxSlots = 0;
+			every.extraSaveMade = false;
 			for (int frame = 0; frame < 64 && r && !s.contexts.empty(); ++frame) {
 				r = script::step(s, commands, files, every);
 				// No field here: every movement 94 gives ends at once.

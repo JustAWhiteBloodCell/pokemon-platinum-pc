@@ -187,6 +187,9 @@ struct Input {
 	// Each party member's five contest conditions (game-scripts.md, Command 641), in party order, asked by 641; none
 	// where no party is given, and 641 then fails.
 	std::optional<std::vector<std::array<std::uint8_t, kConditions>>> partyConditions = {};
+	// Bit 0 of the byte at save section 10 + 0x74D, asked by 727 (game-scripts.md, Command 727; that it marks the extra
+	// save data made is a guess); none where no save gives it, and 727 then fails.
+	std::optional<bool> extraSaveMade = {};
 };
 
 // What a command leaves its script to do next.
