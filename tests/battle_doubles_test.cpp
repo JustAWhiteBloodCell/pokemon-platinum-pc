@@ -470,6 +470,9 @@ std::vector<Recorded> readRecord(const char *path) {
 	return out;
 }
 
+constexpr std::uint16_t kMultiPartner = 613;
+constexpr std::array<std::uint16_t, 2> kMultiFoes{414, 415};
+
 void gamesTurns() {
 	const char *rom = std::getenv("PT_ROM"), *path = std::getenv("PT_BATTLE_DOUBLES");
 	if (rom == nullptr || path == nullptr)
@@ -479,8 +482,8 @@ void gamesTurns() {
 	if (!image)
 		return;
 	auto d = readData(*image);
-	PT_CHECK(d.has_value() && d->trainers.size() > 368);
-	if (!d || d->trainers.size() <= 368)
+	PT_CHECK(d.has_value() && d->trainers.size() > kMultiPartner);
+	if (!d || d->trainers.size() <= kMultiPartner)
 		return;
 	std::size_t played = 0, same = 0, refused = 0, levels = 0, choices = 0, retargets = 0, spread = 0, misses = 0, criticals = 0,
 	            faints = 0, threes = 0, replacements = 0,
@@ -489,6 +492,8 @@ void gamesTurns() {
 		if (r.name.starts_with("natural"))
 			continue;  // their moves have effects the engine does not play
 		std::uint8_t reserves = r.name.starts_with("replace") ? 1 : 0;  // battle_doubles.py's third member
+		// battle_doubles.py's multi battle: trainer 613 beside the player against 414 and 415.
+		const bool multi = r.name.starts_with("multi");
 		BattleState carried{.kind = Kind::Trainer, .count = 4};  // what the record does not hold: the holds, Bide's stores, Lucky Chant, Lock-On, Future Sight and the compared speeds, from the engine's last turn
 		for (std::size_t k = 0; k < r.turns.size(); ++k) {
 			const auto &want = r.turns[k];
@@ -509,7 +514,12 @@ void gamesTurns() {
 			if (k == 0)
 				noteSpeeds(s);  // the sorts as the battle opens; the cases do not change a speed
 			s.rng.state = want.rng;
-			s.aiFlags = d->trainers[368].aiFlags;
+			s.aiFlags = d->trainers[multi ? kMultiFoes[0] : 368].aiFlags;
+			if (multi) {
+				s.multi = true;
+				s.partnerFlags = d->trainers[kMultiPartner].aiFlags;
+				s.secondFlags = d->trainers[kMultiFoes[1]].aiFlags;
+			}
 			s.playerId = r.start[0].trainerId;
 			s.playerReserves = reserves;
 			std::uint8_t down = 0;
@@ -520,7 +530,8 @@ void gamesTurns() {
 			// A foe in Bide's turns is not asked: the game's record keeps an old target for it (battle.md, Bide).
 			const std::array<bool, 4> locked{false, (s.battlers[1].condition & kBideTurns) != 0, false,
 			                                 (s.battlers[3].condition & kBideTurns) != 0};
-			auto t = step(s, {.player = {Choice{want.slots[0], want.targets[0]}, Choice{want.slots[2], want.targets[2]}}},
+			auto t = step(s, {.player = {Choice{want.slots[0], want.targets[0]},
+			                             multi ? Choice{} : Choice{want.slots[2], want.targets[2]}}},
 			              *d);
 			carried = s;
 			++played;
@@ -549,6 +560,14 @@ void gamesTurns() {
 						why += std::format(" enemy {} chose {}>{} for {}>{};", e, t->enemy[e / 2].slot,
 						                   t->enemy[e / 2].target, want.slots[e], want.targets[e]);
 					}
+				}
+			}
+			if (multi && was[2] > 0) {
+				++choices;
+				if (!t->partner || t->partner->slot != want.slots[2] || t->partner->target != want.targets[2]) {
+					ok = false;
+					why += std::format(" partner chose {}>{} for {}>{};", t->partner ? t->partner->slot : 9,
+					                   t->partner ? t->partner->target : 9, want.slots[2], want.targets[2]);
 				}
 			}
 			// After the battle the record's battlers are memory the game has freed: only that it ended is compared.

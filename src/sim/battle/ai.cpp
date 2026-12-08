@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <format>
+#include <span>
 #include <vector>
 
 namespace pt::sim::battle {
@@ -684,7 +685,68 @@ const std::array<Useless, 10> kUselessWhen{{
 
 // Flag 0: a move that cannot work loses (battle.md, The enemy's choice; Confusion; Sleep; Teleport; Lucky Chant;
 // Lock-On; Calm Mind).
+// One of flag 0's loads of the target's ability, and the abilities its script tests next (battle.md, The AI's
+// ability guess).
+struct AbilityLoad {
+	std::array<Ability, 6> tested{};
+	std::size_t count = 0;
+};
+constexpr AbilityLoad kAbsorbLoad{{Ability::VoltAbsorb, Ability::MotorDrive, Ability::WaterAbsorb, Ability::FlashFire,
+                                   Ability::WonderGuard, Ability::Levitate},
+                                  6};
+constexpr AbilityLoad kSoundLoad{{Ability::Soundproof}, 1};
+constexpr AbilityLoad kCutterLoad{{Ability::HyperCutter}, 1};
+constexpr AbilityLoad kClearBodyLoad{{Ability::ClearBody, Ability::WhiteSmoke}, 2};
+// The abilities the AI always knows: a load reads them with no draw.
+constexpr std::array<Ability, 3> kAlwaysKnown{Ability::ShadowTag, Ability::MagnetPull, Ability::ArenaTrap};
+
+// Flag 0's loads of the target's ability for one move, before its scores: a target whose species has two abilities
+// draws once per load, an odd draw the first. The engine reads the true ability after, so a load whose tests one of
+// the two abilities meets is refused, as are the loads of effects not walked. The AI's memory of a shown ability is
+// not played: a load always draws (battle.md, The AI's ability guess).
+Result<void> guessAbilities(Scoring &c, std::size_t s, const Move &m) {
+	const Battler &target = c.target;
+	if (target.species >= c.data.species.size()) {
+		return fail(std::format("battle: no species {}", target.species));
+	}
+	const auto &pair = c.data.species[target.species].abilities;
+	const auto known = static_cast<Ability>(target.ability);
+	if (pair[0] == 0 || pair[1] == 0 || std::ranges::find(kAlwaysKnown, known) != kAlwaysKnown.end()) {
+		return {};
+	}
+	std::array<const AbilityLoad *, 4> loads{};
+	std::size_t count = 0;
+	if (aiDamaging(m) && untouched(m, target, c.data.types)) {
+		return fail("battle: the trainer AI's ability guess for a move without effect is not measured");
+	}
+	if (aiDamaging(m) && c.estimated[s] != 0 && c.self.ability != static_cast<std::uint8_t>(Ability::MoldBreaker)) {
+		loads[count++] = &kAbsorbLoad;
+	}
+	loads[count++] = &kSoundLoad;
+	if (m.effect == Effect::LowerAttack && target.stages[Attack] != kMinStage) {
+		loads[count++] = &kCutterLoad;
+		loads[count++] = &kClearBodyLoad;
+	} else if (m.effect != Effect::PlainDamage && m.effect != Effect::LowerAttack) {
+		return fail(std::format("battle: the trainer AI's ability guess with a move of effect {} is not measured",
+		                        static_cast<int>(m.effect)));
+	}
+	for (std::size_t i = 0; i < count; ++i) {
+		c.rng.next();  // the guess: the engine reads the true ability, so the drawn one is not kept
+		const auto tested = std::span(loads[i]->tested).first(loads[i]->count);
+		for (std::uint8_t a : pair) {
+			if (std::ranges::find(tested, static_cast<Ability>(a)) != tested.end()) {
+				return fail(std::format("battle: the trainer AI's guess between abilities {} and {} is not measured",
+				                        pair[0], pair[1]));
+			}
+		}
+	}
+	return {};
+}
+
 Result<void> scoreBasic(Scoring &c, std::size_t s, const Move &m) {
+	if (auto r = guessAbilities(c, s, m); !r) {
+		return r;
+	}
 	const Battler &self = c.self, &target = c.target;
 	if (m.effect == Effect::Confuse && (target.condition & kConfusionTurns) != 0) {
 		c.score[s] += score::kConfused;
@@ -1027,8 +1089,11 @@ struct Aim {
 Result<Aim> bestAgainst(BattleState &state, std::uint8_t battler, std::uint8_t i, const Data &data) {
 	const Battler &self = state.battlers[battler];
 	const std::uint8_t ally = battler ^ 2u;
-	// The second battler of a one-trainer double reads no flags of the trainer's (battle.md, Double battles: the AI).
-	const std::uint32_t flags = (battler == 1 ? state.aiFlags : 0) | kDoubleFlag;
+	// The second battler of a one-trainer double reads no flags of the trainer's (battle.md, Double battles: the AI);
+	// in a multi battle each AI battler reads its own trainer's (battle.md, Multi battles).
+	const std::array<std::uint32_t, 4> trainerFlags{0, state.aiFlags, state.partnerFlags,
+	                                                state.multi ? state.secondFlags : 0};
+	const std::uint32_t flags = trainerFlags[battler] | kDoubleFlag;
 	auto scored = scoreMoves(state.rng, self, state.battlers[i], flags, state.turns, data,
 	                         standing(state, ally) ? &state.battlers[ally] : nullptr, &state.battlers[i ^ 2u],
 	                         lastingFor(state, battler, i));
@@ -1056,8 +1121,9 @@ Result<Aim> bestAgainst(BattleState &state, std::uint8_t battler, std::uint8_t i
 }  // namespace
 
 Result<Choice> chooseEnemy(BattleState &state, std::uint8_t battler, const Data &data) {
-	if (state.count != 4 || battler % 2 == 0 || !standing(state, battler)) {
-		return fail(std::format("battle: battler {} is not a standing enemy", battler));
+	const bool partner = state.multi && battler == 2;
+	if (state.count != 4 || (battler % 2 == 0 && !partner) || !standing(state, battler)) {
+		return fail(std::format("battle: battler {} is not a standing AI battler", battler));
 	}
 	if (auto r = unblocked(state, battler); !r) {
 		return std::unexpected(r.error());

@@ -59,6 +59,11 @@ struct BattleState {
 	std::array<Battler, 4> battlers{};  // 0 and 2 the player's, 1 and 3 the foe's
 	Lcg rng{};                          // the battle's own generator (battle.md, The battle's generator)
 	std::uint32_t aiFlags = 0;          // the trainer's (trainers.md); 0 for a wild battle
+	// A multi battle (battle.md, Multi battles): battler 2 is an AI partner's and battler 3 a second trainer's, each
+	// with its own trainer's AI flags. Only battler 0's party gains experience.
+	bool multi = false;
+	std::uint32_t partnerFlags = 0;
+	std::uint32_t secondFlags = 0;
 	// Whether a damaging move draws for a critical hit: bit 0 of the game's battle word +0x240C, clear. Set in the
 	// first trainer battle, clear in the wild one; what sets it at a battle's start is not known (open-items.md, O38).
 	bool criticals = true;
@@ -154,6 +159,7 @@ struct Gain {
 struct Turn {
 	std::uint8_t enemyChoice = 0;  // a single battle's AI slot, before any force
 	std::array<Choice, 2> enemy{};  // a double battle's battlers 1 and 3, as the AI chose
+	std::optional<Choice> partner{};  // a multi battle's battler 2, as the AI chose; input.player[1] is not read
 	std::vector<Action> actions;  // the moves used, in order; a battler that did not move has none
 	std::array<bool, 4> fullyParalysed{};  // by battler (battle.md, Paralysis)
 	std::array<bool, 4> hurtItself{};      // by battler, in its confusion (battle.md, Confusion)

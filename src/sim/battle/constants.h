@@ -100,6 +100,7 @@ enum class Ability : std::uint8_t {
 	MagmaArmor = 40,
 	WaterVeil = 41,
 	MagnetPull = 42,
+	Soundproof = 43,
 	Pressure = 46,
 	RunAway = 50,
 	KeenEye = 51,
@@ -122,6 +123,7 @@ enum class Ability : std::uint8_t {
 	MagicGuard = 98,
 	NoGuard = 99,
 	LeafGuard = 102,
+	MoldBreaker = 104,
 	Reckless = 120,
 };
 

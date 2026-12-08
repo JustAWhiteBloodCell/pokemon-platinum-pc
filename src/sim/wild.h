@@ -117,6 +117,7 @@ struct State {
 	std::optional<std::uint32_t> battleSeed;
 	std::optional<Outcome> last;  // how the last battle ended
 	std::uint16_t trainer = 0;    // the enemy trainer of the battle that is on, 0 in a wild battle
+	std::uint16_t secondTrainer = 0;  // a multi battle's second enemy trainer (battler 3), else 0
 	std::uint8_t enemyMember = 0;  // the trainer's party member out (battle::trainerParty order)
 	std::uint32_t trainerId = 0;  // the player's (saves.md), against which a Pokémon is the player's own or traded
 	std::uint8_t participants = 0;  // bit m: party member m has been out against the foe (battle.md, Switching)
@@ -164,9 +165,13 @@ struct TrainerStart {
 // record asks for a double battle (battle kind 2) gets one instead (`doubles`): its first two Pokémon against the
 // party's first two able to fight, the others able to fight its reserves, the critical-hit draw on, as in trainer
 // 368's (battle.md, Double battles); the draws as a double battle starts are not known, and its first turn draws from
-// the seed. Refused: a partner or a second enemy (two trainers together are not played), a double battle's trainer
-// with other than two Pokémon (its replacements are not played) or a party with fewer than two able to fight, nobody able to fight, a battle already on, and what
-// trainerParty refuses. On an error the state is unchanged.
+// the seed. With a partner and a second enemy (command 672) it is a multi battle (battle.md, Multi battles): the party's
+// first member able to fight as battler 0, the partner's first Pokémon as battler 2 and each enemy's first as battlers
+// 1 and 3, each with its own trainer's AI flags; the others able to fight in the party are battler 0's reserves, and
+// the doubles members are both the player's one out. Refused: a partner without a second enemy or the other way round,
+// a multi battle's trainer with more than one Pokémon (their replacements are not played), a double battle's trainer
+// with other than two Pokémon (its replacements are not played) or a party with fewer than two able to fight, nobody
+// able to fight, a battle already on, and what trainerParty refuses. On an error the state is unchanged.
 [[nodiscard]] Result<void> beginTrainer(State &state, const World &world, const TrainerStart &start);
 
 // The player's choice in a battle's menu.

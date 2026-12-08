@@ -48,7 +48,7 @@ Result<battle::Battler> fighterOf(const battle::Battler &member, const World &wo
 }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'W', 'S'};
-constexpr std::uint32_t kVersion = 25;
+constexpr std::uint32_t kVersion = 26;
 constexpr unsigned kShiftBit = 1, kOfferedBit = 2;  // the save's style byte
 
 void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes) {
@@ -357,15 +357,73 @@ Result<void> beginDouble(State &state, const World &world, std::uint16_t number,
 	return {};
 }
 
+// Command 672's battle: the player and a partner against two trainers, one Pokémon each side's battler (battle.md,
+// Multi battles).
+Result<void> beginMulti(State &state, const World &world, const TrainerStart &start) {
+	const auto fighter = lead(state);
+	if (!fighter) {
+		return fail("wild: a multi battle with nobody able to fight");
+	}
+	const std::array<std::uint16_t, 3> numbers{start.enemy1, start.partner, start.enemy2};
+	std::array<battle::Battler, 3> first{};
+	for (std::size_t k = 0; k < numbers.size(); ++k) {
+		if (numbers[k] == 0 || numbers[k] >= world.battle.trainers.size()) {
+			return fail(std::format("wild: no trainer {}", numbers[k]));
+		}
+		auto party = battle::trainerParty(numbers[k], world.battle);
+		if (!party) {
+			return std::unexpected(party.error());
+		}
+		if (party->size() != 1) {
+			return fail(std::format("wild: trainer {} has {} Pokémon: a multi battle's replacements are not played",
+			                        numbers[k], party->size()));
+		}
+		first[k] = party->front();
+	}
+	auto mine = fighterOf(state.party[*fighter], world);
+	if (!mine) {
+		return std::unexpected(mine.error());
+	}
+	battle::BattleState d{.kind = battle::Kind::Trainer, .count = 4};
+	d.battlers = {*mine, first[0], first[1], first[2]};
+	for (std::size_t i = 0; i < state.party.size(); ++i) {
+		d.playerReserves += state.party[i].hp > 0 && i != *fighter;
+	}
+	d.multi = true;
+	d.aiFlags = world.battle.trainers[start.enemy1].aiFlags;
+	d.partnerFlags = world.battle.trainers[start.partner].aiFlags;
+	d.secondFlags = world.battle.trainers[start.enemy2].aiFlags;
+	d.criticals = true;  // as in trainer 368's double battle (battle.md, Double battles)
+	State next = state;
+	d.rng.state = next.battleSeed.value_or(next.field.state);
+	next.battleSeed.reset();
+	battle::noteSpeeds(d);
+	d.playerId = next.trainerId;
+	markDex(next.dexSeen, first[0].species);
+	markDex(next.dexSeen, first[2].species);
+	next.doubles = d;
+	next.doublesMembers = {*fighter, *fighter};
+	next.participants = static_cast<std::uint8_t>(1u << *fighter);
+	next.trainer = start.enemy1;
+	next.secondTrainer = start.enemy2;
+	next.enemyMember = 0;
+	next.last.reset();
+	state = std::move(next);
+	return {};
+}
+
 }  // namespace
 
 Result<void> beginTrainer(State &state, const World &world, const TrainerStart &start) {
 	if (state.battle || state.doubles) {
 		return fail("wild: a battle is already on");
 	}
-	if (start.partner != 0 || start.enemy2 != 0) {
-		return fail(std::format("wild: trainers {}, {} and partner {}: two trainers together are not played",
-		                        start.enemy1, start.enemy2, start.partner));
+	if ((start.partner != 0) != (start.enemy2 != 0)) {
+		return fail(std::format("wild: trainers {}, {} and partner {}: a partner without a second enemy or the other way "
+		                        "round is not played", start.enemy1, start.enemy2, start.partner));
+	}
+	if (start.partner != 0) {
+		return beginMulti(state, world, start);
 	}
 	if (start.enemy1 == 0 || start.enemy1 >= world.battle.trainers.size()) {
 		return fail(std::format("wild: no trainer {}", start.enemy1));
@@ -804,7 +862,8 @@ Result<battle::Turn> chooseDouble(State &state, const World &world,
 	if (state.doubles->replacing != battle::kNoBattler) {
 		return fail("wild: a member must come in before the next turn");
 	}
-	for (std::size_t k = 0; k < 2; ++k) {
+	const std::size_t players = state.doubles->multi ? 1 : 2;  // a multi battle's battler 2 is the partner's
+	for (std::size_t k = 0; k < players; ++k) {
 		const auto b = static_cast<std::uint8_t>(2 * k);
 		if (state.doubles->battlers[b].hp != 0) {
 			if (auto ok = battle::aimed(*state.doubles, b, choices[k], world.battle); !ok) {
@@ -823,7 +882,7 @@ Result<battle::Turn> chooseDouble(State &state, const World &world,
 		state = std::move(next);
 		return turn;
 	}
-	for (std::size_t k = 0; k < 2; ++k) {
+	for (std::size_t k = 0; k < players; ++k) {
 		giveBack(next.party[next.doublesMembers[k]], d.battlers[2 * k]);
 	}
 	if (d.battlers[0].hp == 0 && d.battlers[2].hp == 0) {
@@ -831,17 +890,24 @@ Result<battle::Turn> chooseDouble(State &state, const World &world,
 		const std::uint32_t lost = battle::moneyLost(next.party, next.badges, next.money, world.battle);
 		next.money -= lost;
 	} else {
-		auto paid = battle::prize(next.trainer, world.battle);
-		if (!paid) {
-			return std::unexpected(paid.error());
-		}
 		constexpr std::uint32_t moneyLimit = 999999;
-		next.money = std::min(moneyLimit, next.money + *paid);
+		// A multi battle pays both trainers' prizes (battle.md, Multi battles).
+		for (std::uint16_t paying : {next.trainer, next.secondTrainer}) {
+			if (paying == 0) {
+				continue;
+			}
+			auto paid = battle::prize(paying, world.battle);
+			if (!paid) {
+				return std::unexpected(paid.error());
+			}
+			next.money = std::min(moneyLimit, next.money + *paid);
+		}
 		next.last = Outcome::Won;
 	}
 	next.doubles.reset();
 	next.doublesMembers = {};
 	next.trainer = 0;
+	next.secondTrainer = 0;
 	next.participants = 0;
 	state = std::move(next);
 	return turn;
@@ -889,6 +955,7 @@ std::vector<std::uint8_t> save(const State &s) {
 	put(out, s.battleSeed.value_or(0), 4);
 	put(out, s.last ? static_cast<std::uint8_t>(*s.last) : 0, 1);
 	put(out, s.trainer, 2);
+	put(out, s.secondTrainer, 2);
 	put(out, s.trainerId, 4);
 	put(out, s.participants, 1);
 	put(out, s.money, 4);
@@ -993,6 +1060,7 @@ Result<State> load(std::span<const std::uint8_t> bytes) {
 	const auto seed = static_cast<std::uint32_t>(r.get(4));
 	const auto last = r.get(1);
 	s.trainer = static_cast<std::uint16_t>(r.get(2));
+	s.secondTrainer = static_cast<std::uint16_t>(r.get(2));
 	s.trainerId = static_cast<std::uint32_t>(r.get(4));
 	s.participants = static_cast<std::uint8_t>(r.get(1));
 	s.money = static_cast<std::uint32_t>(r.get(4));
@@ -1094,7 +1162,7 @@ Result<State> load(std::span<const std::uint8_t> bytes) {
 	if (r.cut || r.at != r.in.size()) {
 		return fail("the wild state is cut off or too long");
 	}
-	if (pinned > 1 || (last != 0 && last != 1 && last != 2 && last != 4 && last != 8) || (s.battle && s.fighting >= s.party.size()) || (s.trainer != 0 && !s.battle && !s.doubles) ||
+	if (pinned > 1 || (last != 0 && last != 1 && last != 2 && last != 4 && last != 8) || (s.battle && s.fighting >= s.party.size()) || (s.trainer != 0 && !s.battle && !s.doubles) || (s.secondTrainer != 0 && !s.doubles) ||
 	    (s.battle && s.doubles) ||
 	    (s.doubles && (s.doublesMembers[0] >= s.party.size() || s.doublesMembers[1] >= s.party.size())) ||
 	    s.currentBox >= boxCount || style > (kShiftBit | kOfferedBit) || (s.switchOffered && (!s.shift || !s.battle))) {

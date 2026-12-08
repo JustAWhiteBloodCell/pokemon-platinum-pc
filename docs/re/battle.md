@@ -1658,7 +1658,7 @@ the seed is the game's only when pinned, O43). `sim::wild::chooseDouble` plays i
 take back their HP, PP, level, stats, moves, experience and effort values, and a win pays the prize, a loss costs
 money, as in a single battle. After a turn that leaves a player battler `replacing`, `sim::wild::replaceDouble`
 brings in a member able to fight that is not out, and the fainted one takes back its fields; chooseDouble waits for
-it. Refused: two trainers together (229 with a second trainer or a partner), a trainer of
+it. Refused: a second trainer without a partner or the other way round (multi battles below), a trainer of
 kind 2 with other than two Pokémon, and a party with fewer than two able to fight. `tests/wild_test.cpp` plays one to
 a win on synthetic data. Before a turn, `chooseDouble` also refuses a standing member's choice aimed at a fainted foe
 or the ally (`battle::aimed`): the game retargets only a foe that falls during the turn, and play offers only
@@ -1669,15 +1669,61 @@ standing (the replay's 4 retargets); (e) the per-target order, `confirmed` for G
 rule, `confirmed` for these moves; (a) positions, (b) send-outs with a fainted member, (d) the 3/4 damage and the
 trainer's replacements in (h) (trainer 368 has none) are not run; the player's are, above.
 
+## Multi battles
+
+Command 672 (Jubilife's script 4) starts a battle of type 0x4B: the player and a partner trainer against two
+trainers. The explainer read it (`~/pt-explainer/out/multi-battle.txt`, `likely`); `battle_doubles.py --multi` saves
+`multi-trainer-interp.dst` from command 672 with partner 613 against trainers 414 and 415, and its `multi-plain` cases
+(Tackle and Growl or Leer each side, 300 HP) record 6 battles of 5 turns.
+
+- **The battlers.** Battler 0 is the player's, 1 foe 1's, 2 the partner's and 3 foe 2's. Each has its own party and
+  trainer record; in the saved battle each trainer has one Pokémon. `confirmed`: the recorded battlers.
+- **The AI.** Battlers 1, 2 and 3 each choose with the double battle's AI (Double battles: the AI), each with its
+  own trainer's flags (trainer record +0xC: 0x1 for 414 and 415, 0x7 for 613) with 0x80 ORed in. The partner aims at
+  the foes like an enemy battler at the player's side. The choices come in the order 1, 2, 3, after the player's for
+  battler 0. `confirmed`: all 30 recorded turns replay with these flags and this order, choices and generator the same.
+- **Experience.** Only battler 0's party gains: battler 2's recorded experience stays 0. The share when both the
+  player's and the partner's battlers stand is the player's alone (`guess`: no recorded faint).
+- **Replacements.** Each battler's come from its own party; the player chooses only for battler 0 (`likely`). No
+  case has a faint; the engine waits for a member only for battler 0 and refuses trainers with more than one Pokémon.
+- **The end and the prize.** The player's side loses when battlers 0 and 2 are both down, and a win pays foe 1's prize
+  and foe 2's (`likely`, not run).
+
+**The engine.** `BattleState::multi` with `partnerFlags` and `secondFlags`; `battle::step` asks the AI for battler
+2 and leaves the input's second choice unread, and `Turn::partner` holds the partner's choice.
+`sim::wild::beginTrainer` with a partner and a second enemy begins one: the party's first member able to fight as
+battler 0, the rest its reserves; `chooseDouble` plays it and a win pays both prizes. `battle_doubles_test` replays
+the `multi-plain` records with trainers 613, 414 and 415's flags: **30 of 30 turns the same**.
+
+## The AI's ability guess
+
+Flag 0's script loads the target's ability with AI command 41 (`~/pt-explainer/out/ability-guess.txt`, `likely`). A
+load reads the AI's own battler, a battler whose ability the AI has seen (AI memory +0x390 plus the battler), and
+Shadow Tag, Magnet Pull and Arena Trap without a draw. Otherwise, when the species has two abilities, it draws once
+(return address 0x02220F49): an odd value gives the first ability, an even one the second. The drawn ability is not
+remembered, so every load draws again. What writes the memory is not known; the engine takes it as empty.
+
+For one move against one target, flag 0 loads:
+
+| Move | Loads | Tests after the load |
+|---|---|---|
+| a damaging move with damage, the AI's own ability not Mold Breaker | 1 | Volt Absorb, Motor Drive, Water Absorb, Flash Fire, Wonder Guard, Levitate |
+| every move | 1 | Soundproof |
+| Attack down (effect 18), the target's Attack stage not at its lowest | 2 | Hyper Cutter; Clear Body, White Smoke |
+
+All of them come before the chance draws. `confirmed` by count: in the multi battle, the partner (flags 0x7) draws 2
+per target for Tackle and 3 for Growl against Stunky and Glameow, which have two abilities each, and the 30 turns
+replay with these draws. The engine refuses a guess for any other effect, a damaging move without effect, and a load
+whose tests either of the two abilities meets, since it reads the true ability after the draw.
+
 ## Not known
 
 - What each trainer flag scores beyond this battle's situations, flag 30, and what a flee (flags 29 and 31) does
   to the turn.
 - The field that says the enemy will switch.
 - How the battle generator is seeded at the start of a battle.
-- The trainer AI's ability reads: the explainer reads flag 0 loading the target's ability for each move it scores and,
-  when the AI has not seen it and the species has two abilities, drawing to pick one (0x02220F49). No case has had a
-  player species with two abilities (Turtwig has one), so the engine draws nothing there (`guess`).
+- The AI's ability guess for effects other than plain damage and Attack down, and what fills the AI's memory of a
+  shown ability.
 - Doubles: the AI's choice when Ralts was at level 1 (a scratch case): it took Leer over Tackle where the table's
   scores tie and the tie-break drew for Tackle; what scored it is not known.
 - The switch-out test's steps 2, 3, 4 and 6 (not run), and a trainer's switch out at equal speeds.

@@ -20,7 +20,7 @@ constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'S'};
 
 namespace {
 
-constexpr std::uint32_t kVersion = 21;
+constexpr std::uint32_t kVersion = 22;
 
 }  // namespace
 
@@ -61,7 +61,7 @@ std::uint32_t checksum(std::span<const std::uint8_t> bytes) {
 
 namespace {
 
-constexpr std::size_t kSize = 4 + 4 + 1 + 1 + 4 * kBattlerBytes + 4 + 4 + 1 + 4 + 1 + 1 + 1 + 4 + 1 + 1 +
+constexpr std::size_t kSize = 4 + 4 + 1 + 1 + 4 * kBattlerBytes + 4 + 4 + 1 + 4 + 4 + 1 + 4 + 1 + 1 + 1 + 4 + 1 + 1 +
                               5 * (kBattlerBytes + 1) + 1 + 2 + 1 + 1 + 1 + 4 + 4 * 2 + 4 + 2 + 4 * 2 + 4 * 6 + 2 + 4 * 4 + 4;
 
 }  // namespace
@@ -156,6 +156,9 @@ std::vector<std::uint8_t> save(const BattleState &s) {
 	}
 	put(out, s.rng.state, 4);
 	put(out, s.aiFlags, 4);
+	put(out, s.multi ? 1 : 0, 1);
+	put(out, s.partnerFlags, 4);
+	put(out, s.secondFlags, 4);
 	put(out, s.criticals ? 1 : 0, 1);
 	put(out, s.turns, 4);
 	put(out, s.over ? 1 : 0, 1);
@@ -318,6 +321,9 @@ Result<BattleState> load(std::span<const std::uint8_t> bytes) {
 	}
 	s.rng.state = static_cast<std::uint32_t>(get(bytes, at, 4));
 	s.aiFlags = static_cast<std::uint32_t>(get(bytes, at, 4));
+	const auto multi = get(bytes, at, 1);
+	s.partnerFlags = static_cast<std::uint32_t>(get(bytes, at, 4));
+	s.secondFlags = static_cast<std::uint32_t>(get(bytes, at, 4));
 	const auto criticals = get(bytes, at, 1);
 	s.turns = static_cast<std::uint32_t>(get(bytes, at, 4));
 	const auto over = get(bytes, at, 1);
@@ -331,11 +337,12 @@ Result<BattleState> load(std::span<const std::uint8_t> bytes) {
 	if (auto r = loadDouble(bytes, at, s); !r) {
 		return std::unexpected(r.error());
 	}
-	if (criticals > 1 || over > 1 || ran > 1 || caught > 1 || unknown > 1 || (ran == 1 && over == 0) ||
+	if (criticals > 1 || multi > 1 || (multi == 1 && s.count != 4) || over > 1 || ran > 1 || caught > 1 || unknown > 1 || (ran == 1 && over == 0) ||
 	    (caught == 1 && (over == 0 || ran == 1))) {
 		return fail("the battle state has a damaged flag");
 	}
 	s.criticals = criticals == 1;
+	s.multi = multi == 1;
 	s.over = over == 1;
 	s.ran = ran == 1;
 	s.caught = caught == 1;

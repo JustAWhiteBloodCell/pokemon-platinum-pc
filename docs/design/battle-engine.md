@@ -12,7 +12,9 @@ The two formats differ only where the game differs, and the turn reads the battl
 
 - **A pass** draws once for each standing battler whose opposite stands. With two battlers it is the single battle's
   pair.
-- **The AI's choice.** Wild, trainer singles (with the switch-out test) and trainer doubles draw differently.
+- **The AI's choice.** Wild, trainer singles (with the switch-out test) and trainer doubles draw differently. A
+  multi battle (`BattleState::multi`) is a double one where the AI also chooses for battler 2, with each AI battler's
+  own trainer flags, and only battler 0 gains experience or waits for a member.
 - **The player's other actions.** Run, ball, switch and item exist in a single battle only.
 - **A faint.** It ends a single battle, with its measured draws. In a double battle the turn goes on, with
   experience and a replacement.

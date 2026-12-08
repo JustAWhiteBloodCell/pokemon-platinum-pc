@@ -363,10 +363,12 @@ std::uint8_t randomFactor(BattleState &s) {
 
 // A foe's experience, shared between the player's standing battlers (battle.md, Double battles: experience).
 Result<void> giveExperience(BattleState &s, const Battler &foe, const Data &data, Turn &turn) {
-	const auto share = static_cast<std::uint8_t>(standing(s, 0) + standing(s, 2));
+	// In a multi battle battler 2 is the partner's, which gains nothing (battle.md, Multi battles).
+	const bool partnerGains = !s.multi && standing(s, 2);
+	const auto share = static_cast<std::uint8_t>(standing(s, 0) + (partnerGains ? 1 : 0));
 	for (std::uint8_t b : {std::uint8_t{0}, std::uint8_t{2}}) {
 		Battler &winner = s.battlers[b];
-		if (!standing(s, b)) {
+		if (!standing(s, b) || (b == 2 && !partnerGains)) {
 			continue;
 		}
 		auto gained = gain(winner, foe, Kind::Trainer, data, winner.trainerId != s.playerId, share);

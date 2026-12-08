@@ -74,6 +74,8 @@ inline Data data() {
 	d.moves[113].target = raw(Target::UserSide);
 	d.types.rows = {{0, 5, 5}, {0, 6, 20}, {0, 7, 0}};
 	d.types.split = 3;
+	d.species.resize(4);
+	d.species[3].abilities = {50, 51};  // two abilities: the trainer AI guesses one (battle.md, The AI's ability guess)
 	return d;
 }
 

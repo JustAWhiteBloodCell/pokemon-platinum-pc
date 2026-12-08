@@ -848,6 +848,51 @@ void doubles() {
 	PT_CHECK(!wild::beginTrainer(one, w, {.enemy1 = 4}) && !one.doubles);
 }
 
+// Command 672's multi battle: the player's one out and a partner against two trainers of one Pokémon each (battle.md,
+// Multi battles), played to its end.
+void multis() {
+	wild::World w = world();
+	w.battle.trainers.resize(7);
+	w.battle.parties.resize(7);
+	w.battle.classGenders = {0, 0, 1};
+	w.battle.prizeRates = {0, 0, 25};
+	formats::trainer::Member m;
+	m.level = 3;
+	m.species = 2;
+	for (std::size_t t = 4; t <= 6; ++t) {
+		w.battle.trainers[t].trainerClass = 2;
+		w.battle.trainers[t].aiFlags = static_cast<std::uint32_t>(t);
+		w.battle.parties[t] = {m};
+	}
+	w.battle.parties[3] = {m, m};
+	wild::State s = walker(1);
+	s.party.push_back(member(200, 60));
+	s.battleSeed = 0x2468ACE0;
+	s.money = 100;
+	const wild::State before = s;
+	PT_CHECK(!wild::beginTrainer(s, w, {.enemy1 = 4, .partner = 3, .enemy2 = 6}) && s == before);  // two Pokémon
+	PT_CHECK(wild::beginTrainer(s, w, {.enemy1 = 4, .partner = 5, .enemy2 = 6}) && s.doubles && s.trainer == 4 &&
+	         s.secondTrainer == 6);
+	if (!s.doubles)
+		return;
+	PT_CHECK(s.doubles->multi && s.doubles->aiFlags == 4 && s.doubles->partnerFlags == 5 && s.doubles->secondFlags == 6);
+	PT_CHECK(s.doubles->battlers[2].species == 2 && s.doubles->battlers[2].trainerId == 0 && s.doubles->playerReserves == 1);
+	auto saved = wild::load(wild::save(s));
+	PT_CHECK(saved && *saved == s);
+	const std::uint32_t experience = s.party[0].experience;
+	for (int i = 0; i < 20 && s.doubles; ++i) {
+		const std::uint8_t foe = s.doubles->battlers[1].hp > 0 ? 1 : 3;
+		auto t = wild::chooseDouble(s, w, {battle::Choice{0, foe}, battle::Choice{3, 9}});  // the second is not read
+		PT_CHECK(t.has_value() && t->partner.has_value());
+		if (!t)
+			return;
+	}
+	PT_CHECK(!s.doubles && s.last == wild::Outcome::Won && s.trainer == 0 && s.secondTrainer == 0);
+	PT_CHECK(s.party[0].experience > experience && s.party[1].experience == before.party[1].experience);
+	auto one = battle::prize(4, w.battle);
+	PT_CHECK(one && s.money == 100 + 2 * *one);
+}
+
 void gifts() {
 	wild::World w = world();
 	w.zonePlaces = {7, 9};
@@ -897,6 +942,7 @@ int main() {
 	itemPockets();
 	moveSurvey();
 	doubles();
+	multis();
 	gifts();
 	return test::finish("wild_test");
 }

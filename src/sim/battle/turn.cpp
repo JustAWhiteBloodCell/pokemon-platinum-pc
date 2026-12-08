@@ -185,7 +185,9 @@ Result<void> closeTurn(BattleState &state, const Data &data, Turn &turn) {
 	}
 	(void)sortBySpeed(state);
 	for (std::uint8_t b : {std::uint8_t{0}, std::uint8_t{2}}) {
-		if (b < state.count && !standing(state, b) && state.playerReserves > 0) {
+		// A multi battle's partner has no member to send (battle.md, Multi battles).
+		const bool replaceable = b == 0 || !state.multi;
+		if (b < state.count && replaceable && !standing(state, b) && state.playerReserves > 0) {
 			// The game sorts twice more and waits for the member (battle.md, Double battles: a replacement).
 			(void)sortBySpeed(state);
 			(void)sortBySpeed(state);
@@ -655,8 +657,11 @@ Result<Turn> stepDouble(BattleState &state, const TurnInput &input, const Data &
 			choice[b] = {.slot = *locked, .target = b};
 		}
 	}
-	for (std::uint8_t e : {std::uint8_t{1}, std::uint8_t{3}}) {
-		if (!standing(state, e)) {
+	// The AI chooses for battlers 1, 2 and 3 in that order; battler 2 is the AI's only in a multi battle (battle.md,
+	// Multi battles).
+	for (std::uint8_t e : {std::uint8_t{1}, std::uint8_t{2}, std::uint8_t{3}}) {
+		const bool partner = e == 2;
+		if (!standing(state, e) || (partner && !state.multi)) {
 			continue;
 		}
 		if (const auto locked = bideSlot(state.battlers[e], data)) {
@@ -668,7 +673,11 @@ Result<Turn> stepDouble(BattleState &state, const TurnInput &input, const Data &
 			}
 			choice[e] = *c;
 		}
-		turn.enemy[e / 2] = choice[e];
+		if (partner) {
+			turn.partner = choice[e];
+		} else {
+			turn.enemy[e / 2] = choice[e];
+		}
 	}
 	if (auto r = fight(state, choice, data, turn); !r) {
 		return std::unexpected(r.error());

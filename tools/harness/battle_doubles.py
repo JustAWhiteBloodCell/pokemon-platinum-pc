@@ -29,6 +29,8 @@ HERE = Path(__file__).resolve().parent
 WORK = ROOT / ".harness" / "work"
 STATE = "doubles-trainer-interp.dst"
 STATE3 = "doubles-three-interp.dst"   # the same with a third Turtwig, a copy of the second, in the party
+STATEM = "multi-trainer-interp.dst"   # a multi battle: the player and partner PARTNER against FOES (command 672)
+PARTNER, FOES = 613, (414, 415)        # Jubilife's script 4 picks its partner from 613-618
 BLOCK0 = 0x0227E1B0
 PARTY_SECTION, PARTY_BYTES = 0x98, 0x598
 TRAINER = 368
@@ -38,7 +40,7 @@ CHOSEN_TARGET = 0x21AC            # + 16 × battler: the target chosen for the t
 MOVE_SLOTS = 0x022C5AD0           # u16 by battler: the slot chosen
 FIRST_CHOICE = 0x0225705B         # the foe pick: each enemy's choice opens with it
 SETUP = 0x0221FC97                # the AI's four values per target
-AI_DRAWS = {FIRST_CHOICE, SETUP, 0x022201A9, 0x0221FF5D, 0x0221FFE9}
+AI_DRAWS = {FIRST_CHOICE, SETUP, 0x022201A9, 0x0221FF5D, 0x0221FFE9, 0x02220F49}  # 0x02220F49: the ability guess
 PASS_CALLS = (0x0224FFA2, 0x02250618, 0x0224BAAE)   # where the 0x0225B88F passes are called (battle.md, A whole turn)
 MAGNEMITE_BOX = (190, 45)         # the top-right box of the target menu, battler 1
 THIRD_PANEL, SHIFT = (60, 75), (128, 100)   # the party screen's third member, then its Shift button
@@ -59,6 +61,7 @@ class Case(NamedTuple):
 	turns: int
 	edits: dict   # (battler, offset) -> bytes
 	three: bool = False   # from STATE3: a fainted player battler is replaced by the third member
+	multi: bool = False   # from STATEM: battler 2 is the partner's, chosen by its AI
 
 
 def u16(v: int) -> bytes:
@@ -360,13 +363,22 @@ CASES.update({
 	                               **FEMALE_RALTS}) for k in range(6)},
 })
 
+# A multi battle (command 672): the player's Turtwig and the partner's beside it against two trainers' Pokémon, with
+# Tackle and Growl or Leer each side, 300 HP. The partner's battler (2) chooses by its own AI.
+CASES.update({
+	**{f"multi-plain{k}": Case((0x5D000000 + 0x2F4051F * k) & 0xFFFFFFFF, 5,
+	                           {**moves(0, 33, 33), **moves(2, 33, 45), **PLAIN_FOES, **SOLID}, multi=True)
+	   for k in range(6)},
+})
+
+MULTI = False   # the case being run is a multi battle's
 SLOTS: dict[int, int] = {}   # each player battler's party slot, read while it stands: a fainted battler's byte changes
 
 
 def growth(n: Nds, i: int) -> list[int]:
 	"""A player battler's party entry, in the battle's copy of the party: its experience, effort values and original
-	trainer's id (saves.md, Party entry); zeros for the trainer's battlers."""
-	if i % 2:
+	trainer's id (saves.md, Party entry); zeros for the trainers' battlers and a multi battle's partner."""
+	if i % 2 or (i == 2 and MULTI):
 		return [0] * 8
 	if n.u16(BATTLERS + BATTLER_SIZE * i + HP) > 0:
 		SLOTS[i] = n.u8(CONTEXT + PARTY_SLOT + i)   # a replacement changes it
@@ -406,21 +418,23 @@ def battler_line(n: Nds, i: int) -> str:
 	return " ".join(str(v) for v in fields)
 
 
-def start(n: Nds, three: bool) -> None:
+def start(n: Nds, three: bool, multi: bool = False) -> None:
 	"""From the house state, starts trainer 368's double battle with two-wild's party, and with `three` a copy of its
-	second member as a third (saves.md, Party count); returns at the battle's start."""
+	second member as a third (saves.md, Party count), or with `multi` a multi battle beside PARTNER against FOES; returns
+	at the battle's start."""
 	from script_commands import patched, words
 	n.load(STATES / "two-wild-interp.dst")
 	party = bytearray(n.read(BLOCK0 + PARTY_SECTION, PARTY_BYTES))
 	if three:
 		party[4:8] = struct.pack("<I", 3)
 		party[8 + 2 * 0xEC:8 + 3 * 0xEC] = party[8 + 0xEC:8 + 2 * 0xEC]
-	patched(n, words(229, TRAINER, 0, 2), before=lambda m: m.write(BLOCK0 + PARTY_SECTION, bytes(party)))
+	command = words(672, PARTNER, *FOES) if multi else words(229, TRAINER, 0, 2)
+	patched(n, command, before=lambda m: m.write(BLOCK0 + PARTY_SECTION, bytes(party)))
 
 
-def make_state(rom: str, three: bool) -> None:
+def make_state(rom: str, three: bool, multi: bool = False) -> None:
 	n = Nds(rom, jit=False, battery=ROOT / ".harness/battery/field_timing")
-	start(n, three)
+	start(n, three, multi)
 	begin = WORK / "doubles-begin.dst"
 	WORK.mkdir(parents=True, exist_ok=True)
 	n.save(begin)
@@ -438,16 +452,18 @@ def make_state(rom: str, three: bool) -> None:
 	species = [n.u16(BATTLERS + BATTLER_SIZE * i) for i in range(4)]
 	if 0 in species:
 		sys.exit(f"battle_doubles: battlers not set {LEAD} frames before the first choice: {species}")
-	name = STATE3 if three else STATE
+	name = STATEM if multi else STATE3 if three else STATE
 	n.save(STATES / name)
 	print(f"saved {name}: {first[0] - begun - LEAD} frames after the battle's script started; species {species}")
 	n.close()
 
 
 def run_case(rom: str, name: str, out: Path) -> None:
+	global MULTI
 	case = CASES[name]
+	MULTI = case.multi
 	n = Nds(rom, jit=False)
-	n.load(STATES / (STATE3 if case.three else STATE))
+	n.load(STATES / (STATEM if case.multi else STATE3 if case.three else STATE))
 	for (who, offset), data in case.edits.items():
 		if who == 2 and case.three and offset in (MOVES, PP):
 			n.write(BATTLERS + BATTLER_SIZE * who + offset, data)
@@ -458,7 +474,7 @@ def run_case(rom: str, name: str, out: Path) -> None:
 		if offset == GENDER:
 			data = bytes([n.read(at, 1)[0] & 0xF0 | data[0]])
 		n.write(at, data)
-	for i in (0, 2):
+	for i in (0,) if case.multi else (0, 2):
 		party_match(n, i)
 	n.w32(BATTLE_RNG, case.seed)
 	lines = [f"case {name}"] + [f"battler {i} {battler_line(n, i)}" for i in range(4)]
@@ -548,6 +564,7 @@ def main() -> None:
 	s = sub.add_parser("state")
 	s.add_argument("rom")
 	s.add_argument("--three", action="store_true", help=f"save {STATE3}, with a third member")
+	s.add_argument("--multi", action="store_true", help=f"save {STATEM}, a multi battle")
 	r = sub.add_parser("record")
 	r.add_argument("rom")
 	r.add_argument("--out", type=Path, default=WORK / "doubles.txt")
@@ -558,7 +575,7 @@ def main() -> None:
 	c.add_argument("out", type=Path)
 	a = p.parse_args()
 	if a.command == "state":
-		make_state(a.rom, a.three)
+		make_state(a.rom, a.three, a.multi)
 	elif a.command == "case":
 		run_case(a.rom, a.name, a.out)
 	else:
