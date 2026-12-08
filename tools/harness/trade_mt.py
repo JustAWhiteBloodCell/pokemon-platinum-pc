@@ -2,12 +2,14 @@
 the house state. The main generator's word (0x021BFB14) and the Mersenne twister's 624 words (0x021BFB18) are read
 on the demo's frames 500 (phase 0), 1150 (after phase 1) and 2900 (after the exit), and compared with a twister
 seeded with SEED (0x035947D1), as seeded or twisted up to five times, and checked for a fresh seeding from its own
-first word. At frame 500 a chosen table (CHOSEN seeded, twisted once) is written over the game's. Expected: phase 1
-leaves SEED twisted once, and after the exit the table is seeded from the written table's next output (index NEXT),
-so the demo draws one word before its own reseed and restores the twister from it. About 1 minute.
+first word. Run twice: with the game's twister, and with a chosen table (CHOSEN seeded, twisted once) written over
+it at frame 500. Expected both times: phase 1 leaves SEED twisted once, and after the exit the table is seeded from
+the next output the twister at 500 would give (index NEXT): the demo draws one word before its own reseed and
+seeds the twister with it at its end. About 2 minutes.
 usage: run.sh trade_mt.py ROM
 """
 import struct
+import subprocess
 import sys
 from pathlib import Path
 
@@ -44,8 +46,9 @@ def temper(y: int) -> int:
     return y ^ (y >> 18)
 
 
-def main() -> int:
-    nds = Nds(sys.argv[1], jit=False, battery=ROOT / ".harness/battery/field_timing")
+def trade(rom: str, written: list[int] | None) -> bool:
+    """One trade from the house state; with `written`, that table goes over the game's at frame 500."""
+    nds = Nds(rom, jit=False, battery=ROOT / ".harness/battery/field_timing")
     nds.load(str(sc.HOUSE))
     sc.keys(nds, sc.TO_HER)
     init = [None]
@@ -62,9 +65,8 @@ def main() -> int:
     nds.hold()
     while init[0] is None:
         nds.run(1)
-    written = twisted(seeded(CHOSEN))
     fresh = seeded(SEED)
-    ok = True
+    ok, kept = True, 0
     for frame in READ_AT:
         nds.run(frame - (nds.frame - init[0]))
         lcg = nds.u32(LCG)
@@ -80,13 +82,26 @@ def main() -> int:
         found = "fresh" if chained and kind == "other" else kind
         kind += f" (as seeded from {table[0]:#x})" if chained else ""
         if frame == 500:
-            natural = temper(table[NEXT])
-            nds.write(TABLE, struct.pack(f"<{WORDS}I", *written))
+            if written is not None:
+                nds.write(TABLE, struct.pack(f"<{WORDS}I", *written))
+                table = written
+            kept = temper(table[NEXT])
         if frame == 2900:
-            print(f"  read {natural:#x} as the next output at 500, then wrote a table whose next is {temper(written[NEXT]):#x}")
-            found = found if table == seeded(temper(written[NEXT])) else "not from the written table"
+            print(f"  the twister's next output at 500: {kept:#x}")
+            found = found if table == seeded(kept) else "not seeded from the next output"
         print(f"frame {frame}: main {lcg:#010x}, twister first word {table[0]:#010x}: {kind} from {SEED:#x}")
         ok = ok and found == READ_AT[frame]
+    return ok
+
+
+def main() -> int:
+    if len(sys.argv) == 3:  # one case, in its own process (one Nds per process)
+        written = twisted(seeded(CHOSEN)) if sys.argv[2] == "written" else None
+        return 0 if trade(sys.argv[1], written) else 1
+    ok = True
+    for case, name in (("game", "the game's twister"), ("written", f"{CHOSEN:#x} written at 500")):
+        print(name, flush=True)
+        ok = subprocess.run([sys.executable, "-I", __file__, sys.argv[1], case]).returncode == 0 and ok
     return 0 if ok else 1
 
 

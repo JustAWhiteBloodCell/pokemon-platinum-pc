@@ -43,11 +43,18 @@ ROM `CPUE` rev 0, DeSmuME `b549f71b`, JIT unless said, clock fixed at 2026-01-01
   go to block 0 0x7F24 and 0x7F28. After the introduction's reseed, the 1st goes to 0x5660 and the 2nd is the trainer
   id. `confirmed`: both blocks of two harness new games match the engine's byte for byte ([new-game.md](new-game.md)).
 - **A trade reseeds it** (G6): the demo keeps the twister's next output, seeds it with 0x035947D1 for its light
-  streaks, and at its end seeds it with the kept output ([trade.md](trade.md), The twister). `confirmed` by writing
-  the table before the demo.
+  streaks, and at its end seeds it with the kept output ([trade.md](trade.md), The twister). `confirmed` from two
+  twister states, the game's and one written before the demo.
+- **The engine keeps no twister in play**: `sim::Twister` only makes a new game's draws. So the trade's reseed is
+  not modelled; what would see it are the twister's later users in play, below, none of them built. The first of
+  them built brings the twister into the simulation state (its seed and draws since), seeded where play starts,
+  and the trade's reseed with it.
 - **Who else draws from it** (`likely`, the explainer's reading, out/trade-mt.txt): neither battles nor wild
-  encounters; a few field routines (an id of two draws, one save field, a draw mod 3, a pick from a list) and the
-  field's particle effects. None of these is traced in the harness.
+  encounters. In ARM9: two draws for a 64-bit id in a 0x154-byte record (0x0202D7B0), one draw kept in a save field
+  (0x02048DAA), a draw mod 3 (0x0206D9C0), and a pick from a list (0x0206E892, 0x0206EED4); in overlay 5, the
+  field's, 61 draws, most from sprite callbacks (`guess`: weather and effect particles, the picture only); 1 to 7
+  draws in each of 14 other overlays, not traced. None of these is traced in the harness. The explainer places
+  the index at 0x02100834 (not yet read in the harness).
 - Where its index lives is not found. `pin_rng` leaves it alone; a run whose outcome turns out to depend on it will
   need the table written too.
 

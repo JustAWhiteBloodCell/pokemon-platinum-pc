@@ -155,11 +155,13 @@ blend registers (alpha blend of the 3D layer over BG 2, then brightening to whit
 Pokémon shows) darken nothing.
 
 **The twister** (`confirmed`: `tools/harness/trade_mt.py`, trade 2, reads the Mersenne twister of
-[rng.md](rng.md), G2, on the demo's frames 500, 1150 and 2900, and writes a chosen table at 500). Before phase 1 the
+[rng.md](rng.md), G2, on the demo's frames 500, 1150 and 2900, once as the game left it and once with a chosen table written at
+500). Before phase 1 the
 demo draws one output from the twister and keeps it; phase 1 seeds the twister with 0x035947D1 for its light
 streaks (on 1150 it holds that seed twisted once); when the demo ends it seeds the twister again with the output it
-kept, so after the trade the twister is freshly seeded from what was its next output. Written at 500, a table
-(0x12345678 seeded, twisted once, two outputs drawn) gave the seed 0xA73A24A4 after the exit, its third output. The
+kept, so after the trade the twister is freshly seeded from what was its next output. The seed is that draw, not a
+constant: the game's own twister gave 0xDDF34A5C, and a table written at 500 (0x12345678 seeded, twisted once, two
+outputs drawn) gave 0xA73A24A4, in both runs the third output since the twister was seeded. The
 main generator (G1) does not change. Where the demo draws, keeps and seeds is the explainer's reading,
 out/trade-mt.txt (`likely`).
 
