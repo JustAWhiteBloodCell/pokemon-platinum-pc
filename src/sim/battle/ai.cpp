@@ -324,7 +324,8 @@ Lasting lastingFor(const BattleState &state, std::uint8_t self, std::uint8_t tar
 	        .mudSport = mudSported(std::span(state.battlers).first(state.count)),
 	        .screened = {state.screens[self % kSides][kReflect] != 0, state.screens[self % kSides][kLightScreen] != 0},
 	        .targetScreens = screensAt(state, target), .gravity = state.gravity != 0,
-	        .guarded = state.safeguard[self % kSides] != 0, .targetGuarded = state.safeguard[target % kSides] != 0};
+	        .guarded = state.safeguard[self % kSides] != 0, .targetGuarded = state.safeguard[target % kSides] != 0,
+	        .taunted = state.taunted[self] != 0};
 }
 
 }  // namespace
@@ -485,6 +486,9 @@ Result<std::uint8_t> chooseEnemy(BattleState &state, const Data &data) {
 		return chooseTrainer(state, data, nullptr);
 	}
 	const Battler &self = state.battlers[1];
+	if (state.taunted[1] != 0) {
+		return fail("battle: a taunted wild Pokémon's choice is not measured");
+	}
 	std::array<std::uint8_t, 4> slots{};
 	std::uint8_t count = 0;
 	for (std::uint8_t s = 0; s < 4; ++s) {
@@ -582,7 +586,8 @@ constexpr std::array kChantFlagsOnly{Effect::NeverMiss,   Effect::LuckyChant,   
 constexpr std::array kBasicFlagsOnly{Effect::FocusEnergy, Effect::Poison, Effect::Toxic, Effect::FakeOut, Effect::Minimize,
                                      Effect::WakeUpSlap, Effect::Reflect, Effect::LightScreen, Effect::MorningSun,
                                      Effect::Feint, Effect::Revenge, Effect::Swagger, Effect::Recharge,
-                                     Effect::Safeguard, Effect::Flail, Effect::Protect};
+                                     Effect::Safeguard, Effect::Flail, Effect::Protect,
+                                     Effect::Taunt};
 // Mud Sport, AncientPower, Metal Claw, Low Kick and Follow Me are measured under flags 0, 1, 2, 3 and 7 (battle.md, Mud
 // Sport; AncientPower; Metal Claw; Low Kick and Grass Knot; Follow Me).
 constexpr std::uint32_t kSportFlags = aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) |
@@ -619,7 +624,8 @@ constexpr std::array kStatusMeasured{Effect::Confuse,     Effect::Swagger,    Ef
                                      Effect::MagnetRise,  Effect::FocusEnergy, Effect::Poison,    Effect::MudSport,
                                      Effect::AquaRing,    Effect::FollowMe,   Effect::Metronome,  Effect::Reflect,
                                      Effect::LightScreen, Effect::MorningSun, Effect::Gravity,    Effect::Mimic,
-                                     Effect::Toxic,       Effect::WillOWisp,  Effect::Safeguard,  Effect::Protect};
+                                     Effect::Toxic,       Effect::WillOWisp,  Effect::Safeguard,  Effect::Protect,
+                                     Effect::Taunt};
 
 Result<void> measured(const Battler &self, const Battler &target, std::uint16_t id, const Move &m, std::uint32_t flags,
                       const Data &data, bool targetGuarded) {
@@ -854,7 +860,7 @@ constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::LowerAttack, Effect
                                 Effect::RaiseAttackChance, Effect::Reflect, Effect::LightScreen, Effect::MorningSun,
                                 Effect::Feint, Effect::Gravity, Effect::Mimic, Effect::HighCritical,
                                 Effect::Earthquake, Effect::Revenge, Effect::SuckerPunch, Effect::Recharge,
-                                Effect::Safeguard, Effect::Flail, Effect::Protect};
+                                Effect::Safeguard, Effect::Flail, Effect::Protect, Effect::Taunt};
 // The abilities the AI always knows: a load reads them with no draw.
 constexpr std::array<Ability, 3> kAlwaysKnown{Ability::ShadowTag, Ability::MagnetPull, Ability::ArenaTrap};
 
@@ -1322,6 +1328,10 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 		auto m = moveOf(data, self.moves[s]);
 		if (!m) {
 			return std::unexpected(m.error());
+		}
+		if (lasting.taunted && (*m)->power == 0) {
+			c.score[s] = score::kBarred;
+			continue;
 		}
 		if (auto r = measured(self, target, self.moves[s], **m, flags, data, lasting.targetGuarded); !r) {
 			return std::unexpected(r.error());

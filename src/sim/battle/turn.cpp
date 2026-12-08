@@ -117,6 +117,9 @@ Result<const Move *> checked(const BattleState &s, std::uint8_t b, const Choice 
 		return fail(std::format("battle: battler {}'s move in slot {} is blocked by Imprison", b, c.slot));
 	}
 	const Move &move = data.moves[self.moves[c.slot]];
+	if (s.taunted[b] != 0 && move.power == 0) {
+		return fail(std::format("battle: battler {}'s move in slot {} is barred by Taunt", b, c.slot));
+	}
 	if (move.target == Target::Chosen && (c.target >= s.count || c.target % 2 == b % 2)) {
 		return fail(std::format("battle: battler {} aims at battler {}, not a foe; not measured", b, c.target));
 	}
@@ -200,6 +203,12 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn) {
 	}
 	for (std::uint8_t &left : state.safeguard) {  // after the screens (battle.md, Safeguard)
 		if (left != 0) {
+			--left;
+		}
+	}
+	for (std::uint8_t b = 0; b < state.taunted.size(); ++b) {  // battle.md, Taunt
+		std::uint8_t &left = state.taunted[b];
+		if (b < state.count && left != 0 && standing(state, b)) {
 			--left;
 		}
 	}

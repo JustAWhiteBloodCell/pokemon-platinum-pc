@@ -44,6 +44,7 @@ struct Lasting {
 	bool gravity = false;     // Gravity's turns run (battle.md, Gravity)
 	// Safeguard is on self's side, and on the target's (battle.md, Safeguard).
 	bool guarded = false, targetGuarded = false;
+	bool taunted = false;  // self is taunted: its moves of power 0 are barred (battle.md, Taunt)
 };
 [[nodiscard]] Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battler &target,
                                                     std::uint32_t flags, std::uint32_t turn, const Data &data,

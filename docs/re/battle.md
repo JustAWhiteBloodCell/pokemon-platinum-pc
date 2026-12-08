@@ -1311,6 +1311,33 @@ respects protection but does not draw for accuracy through the common test (refu
 protected battler (refused); the AI's flag 2 block (0-4 draws), and flag 1's draw for Detect at a target 4 times weak
 to it (refused).
 
+## Taunt
+
+**Effect 175** (Taunt 269, Dark, accuracy 100, flags 0x52 so Protect stops it) bars the target's moves of power 0 for
+3 to 5 turns. The count is bits 8-10 of the battler's word +0x88 (`guess` from the code; the engine keeps it in
+`BattleState::taunted`). After the accuracy draw it fails at a target already taunted; else one draw (LR 0x02242C91)
+sets the count to 3 + draw % 3, with a pass. The pass at the end comes either way. No ability or type stops it.
+
+At each turn's end every standing taunted battler's count goes down by 1, the turn of the use too, so a count of 3
+bars the rest of that turn and the next two turns. A taunted battler:
+- cannot choose a move of power 0: the engine refuses that choice (the game asks again);
+- whose move of power 0 comes after the Taunt landed that turn does not move, with no draw and no PP spent, after the
+  flinch and sleep tests and before confusion's;
+- under the trainer AI: each barred slot's score starts at 0 in place of 100, and no flag reads it; the draws are the
+  same.
+
+A battler that comes in starts with none (`guess`; the code clears it on every switch, Baton Pass too). The AI scores
+Taunt as a status move: the sound load under flag 0, nothing under flags 1 and 7 (`~/pt-explainer/out/effect-175.txt`).
+
+`confirmed`: `battle_doubles.py`'s taunt cases, Taunt beside Tackle and Tackle beside Taunt for the player battlers
+against Tackle and Growl or Leer, and for Magnemite and Ralts against Tackle beside Growl, eight turns at 300 HP: 12
+cases, 96 of 96 turns the same. With the count always 3, 10 of them differ; with no countdown, 9; with the AI scoring
+barred slots as usable, 8 (and 5 refused); with no bar as the move comes, 1.
+
+**Not measured:** a taunted battler with every move barred (Struggle, not played; refused); a taunted wild Pokémon's
+choice (refused); the count after a switch; the AI under flags past 0, 1 and 7 (refused; flag 2 has no block for it,
+`likely`).
+
 ## Mimic
 
 **Effect 82** (Mimic 102) makes no draw. It copies the target's last used move (ctx+0x307C + 2 x battler) into the

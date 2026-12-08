@@ -131,6 +131,8 @@ struct BattleState {
 	std::array<std::uint8_t, 2> safeguard{};  // Safeguard's turns left by side, 0 for none (battle.md, Safeguard)
 	// By battler: Protect's uses in a row, 0-3 (battle.md, Protect and Detect); 0 as a battler comes in.
 	std::array<std::uint8_t, 4> protects{};
+	// By battler: Taunt's turns left, 0 for none; moves of power 0 are barred while it runs (battle.md, Taunt).
+	std::array<std::uint8_t, 4> taunted{};
 	bool operator==(const BattleState &) const = default;
 };
 
@@ -199,6 +201,7 @@ struct Turn {
 	std::array<std::uint16_t, 4> pending{};
 	// By battler: protected this turn by Protect or Detect, until Feint lifts it (battle.md, Protect and Detect).
 	std::array<bool, 4> shielded{};
+	std::array<bool, 4> barred{};  // by battler: its move, of power 0, was barred by Taunt as it came (battle.md, Taunt)
 	// By battler: the battlers still to act when its move came, itself counted; 0 where not counted (battle.md,
 	// Protect and Detect).
 	std::array<std::uint8_t, 4> left{};

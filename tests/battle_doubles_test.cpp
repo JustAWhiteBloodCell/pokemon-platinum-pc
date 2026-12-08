@@ -485,6 +485,40 @@ void protect() {
 	PT_CHECK(struck && struck->hit && struck->damage > 0);
 }
 
+// Taunt (battle.md, Taunt): 3 to 5 turns, counting the turn's end of the use; it fails at a target already taunted; a
+// taunted battler's move of power 0 is barred as it comes, and cannot be chosen.
+void taunt() {
+	Data d = data();
+	constexpr std::uint16_t kTauntMove = 93;  // not the ROM's number
+	constexpr std::int8_t kTauntPriority = 1;  // so it comes before the foes' Growl
+	d.moves[kTauntMove] = mv(raw(Effect::Taunt), raw(MoveKind::Status), 0, raw(Target::Chosen), kTauntPriority);
+	BattleState s = four(20, 10, 19, 9, 0x7A07);
+	s.battlers[0].moves = {kTauntMove, 33, 0, 0};
+	s.battlers[2].moves = {33, 0, 0, 0};
+	s.battlers[1].moves = {45, 0, 0, 0};  // Growl alone: barred once taunted
+	s.battlers[3].moves = {33, 0, 0, 0};
+	s.battlers[1].pp = {35, 0, 0, 0};
+	auto t = step(s, {.player = {Choice{0, 1}, Choice{0, 3}}}, d);
+	PT_CHECK(t && t->barred[1] && s.taunted[1] >= kTauntLeast - 1 && s.taunted[1] <= kTauntMost - 1 &&
+	         s.battlers[1].pp[0] == 35);
+	const std::uint8_t left = s.taunted[1];
+	PT_CHECK(!step(s, {.player = {Choice{0, 1}, Choice{1, 3}}}, d));  // the AI's only move is barred
+	BattleState again = four(20, 10, 19, 9, 0x7A07);
+	again.battlers[0].moves = {kTauntMove, 0, 0, 0};
+	again.battlers[1].moves = again.battlers[3].moves = again.battlers[2].moves = {33, 0, 0, 0};
+	again.taunted[1] = left;
+	t = step(again, {.player = {Choice{0, 1}, Choice{0, 3}}}, d);
+	const auto failed = actionBy(t, 0);
+	PT_CHECK(failed && !failed->hit && again.taunted[1] == left - 1);
+	BattleState chosen = four(20, 10, 19, 9, 0x7A07);
+	chosen.battlers[0].moves = {45, 33, 0, 0};
+	chosen.battlers[0].pp = {35, 35, 0, 0};
+	chosen.battlers[2].moves = chosen.battlers[1].moves = chosen.battlers[3].moves = {33, 0, 0, 0};
+	chosen.taunted[0] = kTauntLeast;
+	PT_CHECK(!step(chosen, {.player = {Choice{0, 1}, Choice{0, 3}}}, d));
+	PT_CHECK(step(chosen, {.player = {Choice{1, 1}, Choice{0, 3}}}, d) && chosen.taunted[0] == kTauntLeast - 1);
+}
+
 // Toxic (battle.md, Toxic): the counter rises before each turn's end loss of 1/16 of the maximum HP times it; at
 // Synchronize the user gets plain poison.
 void toxic() {
@@ -955,8 +989,8 @@ void gamesTurns() {
 		const bool multi = r.name.starts_with("multi");
 		std::uint8_t reserves = r.name.starts_with("replace") || (multi && !r.name.starts_with("multi-lose")) ? 1 : 0;
 		// What the record does not hold, from the engine's last turn: the holds, Bide's stores, Lucky Chant, the
-		// screens, the last moves used, Gravity, Safeguard, Lock-On, Future Sight, the compared speeds, the turn count
-		// and when each battler came in.
+		// screens, the last moves used, Gravity, Safeguard, Protect's counters, Taunt's turns, Lock-On, Future Sight,
+		// the compared speeds, the turn count and when each battler came in.
 		BattleState carried{.kind = Kind::Trainer, .count = 4};
 		for (std::size_t k = 0; k < r.turns.size(); ++k) {
 			const auto &want = r.turns[k];
@@ -970,6 +1004,7 @@ void gamesTurns() {
 			s.gravity = carried.gravity;
 			s.safeguard = carried.safeguard;
 			s.protects = carried.protects;
+			s.taunted = carried.taunted;
 			s.locked = carried.locked;
 			s.lockedBy = carried.lockedBy;
 			s.foreseen = carried.foreseen;
@@ -1264,6 +1299,7 @@ int main() {
 	willOWisp();
 	safeguard();
 	protect();
+	taunt();
 	flail();
 	ai();
 	flagsPerFoe();

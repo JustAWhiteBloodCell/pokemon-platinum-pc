@@ -88,6 +88,7 @@ enum class Effect : std::uint16_t {
 	Safeguard = 124,  // five turns on the user's side: no status or confusion from moves
 	Flail = 99,       // Flail and Reversal: power from the user's HP left
 	Protect = 111,    // Protect and Detect: moves that respect it miss the user this turn
+	Taunt = 175,      // the target cannot use moves of power 0 for 3 to 5 turns
 	Earthquake = 147,  // every other battler, the partner too; double power underground (Dig, not played)
 	DefenseCurl = 156,
 	FakeOut = 158,
@@ -324,6 +325,9 @@ inline constexpr std::array<std::pair<std::uint8_t, std::uint8_t>, 6> kFlailBand
 // draw's top for each use in a row, the counter's 2 bits; the counter stops at the last.
 inline constexpr std::uint8_t kProtectable = 0x02;
 inline constexpr std::array<std::uint16_t, 4> kProtectOdds{0xFFFF, 0x7FFF, 0x3FFF, 0x1FFF};
+// Taunt's turns: the least, and the draw's spread above it, so 3 to 5; the turn's end of the use counts (battle.md,
+// Taunt).
+inline constexpr std::uint8_t kTauntLeast = 3, kTauntSpread = 3, kTauntMost = kTauntLeast + kTauntSpread - 1;
 // The moves that keep the counter when they were the user's last: Protect, Detect, Endure.
 inline constexpr std::array<MoveId, 3> kProtectChain{MoveId::Protect, MoveId::Detect, MoveId::Endure};
 // Gravity's turns, and its accuracy factor, applied last: accuracy x 10 / 6 (battle.md, Gravity).
@@ -384,6 +388,7 @@ inline constexpr std::uint32_t kBideFlags = mask(Bit::Basic) | mask(Bit::Attack)
 // The trainer AI's scores (battle.md, The enemy's choice).
 namespace score {
 inline constexpr int kUsable = 100, kEmpty = -1;
+inline constexpr int kBarred = 0;  // a slot Taunt bars starts here, and no flag reads it (battle.md, Taunt)
 inline constexpr int kUseless = -10;      // flag 0: a move that cannot work
 inline constexpr int kCalmMindHalf = -8;  // flag 0: Calm Mind with only its second stage at the limit
 inline constexpr int kConfused = -5;      // flag 0: confusing a confused target

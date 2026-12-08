@@ -422,6 +422,7 @@ void let(BattleState &state, std::uint8_t battler) {
 	state.arrived[battler] = state.turns;
 	state.used[battler] = 0;  // `guess`: the slot's last move is cleared as a battler comes in (battle.md, Mimic)
 	state.protects[battler] = 0;  // `guess`: so is Protect's counter (battle.md, Protect and Detect)
+	state.taunted[battler] = 0;   // `guess`: and Taunt's turns (battle.md, Taunt)
 	for (std::size_t held = 0; held < state.trapper.size(); ++held) {
 		if (state.trapper[held] == battler) {
 			state.battlers[held].condition &= ~kTrapTurns;
@@ -1605,6 +1606,27 @@ Result<void> playProtect(Context &c) {
 	return {};
 }
 
+// Taunt (battle.md, Taunt): after the accuracy draw it fails at a target already taunted; else one draw sets the
+// target's turns, 3 to 5, with a pass. A pass at the end.
+Result<void> playTaunt(Context &c) {
+	BattleState &s = c.state;
+	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
+	Action a = actionOf(c, target);
+	auto hit = aimHits(c, target, c.move);
+	if (!hit) {
+		return std::unexpected(hit.error());
+	}
+	a.hit = *hit && s.taunted[target] == 0;
+	if (a.hit) {
+		s.taunted[target] = static_cast<std::uint8_t>(kTauntLeast + s.rng.next() % kTauntSpread);
+		a.inflicted = true;
+		pass(s);
+	}
+	c.turn.actions.push_back(a);
+	pass(s);
+	return {};
+}
+
 // Sucker Punch (battle.md, Sucker Punch): damage when its target has yet to use a move with power this turn; else it
 // fails after the accuracy draw, as Feint does.
 Result<void> playSuckerPunch(Context &c) {
@@ -1739,6 +1761,7 @@ const Family kScreenFamily{.handler = playScreen, .userSide = true};
 const Family kMorningSunFamily{.handler = playMorningSun, .user = true};
 const Family kFeintFamily{.handler = playFeint, .chosen = true, .aimed = true};
 const Family kProtectFamily{.handler = playProtect, .user = true};
+const Family kTauntFamily{.handler = playTaunt, .chosen = true, .aimed = true};
 const Family kSuckerFamily{.handler = playSuckerPunch, .chosen = true, .aimed = true};
 const Family kSwaggerFamily{.handler = playSwagger, .chosen = true, .aimed = true};
 const Family kRechargeFamily{.handler = playRecharge, .chosen = true, .aimed = true};
@@ -1758,7 +1781,7 @@ const Family kMetronomeFamily{.handler = playMetronome, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 93> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 94> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -1839,6 +1862,7 @@ const std::array<std::pair<Effect, const Family *>, 93> kFamilies{{
 	{Effect::MorningSun, &kMorningSunFamily},
 	{Effect::Feint, &kFeintFamily},
 	{Effect::Protect, &kProtectFamily},
+	{Effect::Taunt, &kTauntFamily},
 	{Effect::SuckerPunch, &kSuckerFamily},
 	{Effect::Swagger, &kSwaggerFamily},
 	{Effect::Recharge, &kRechargeFamily},
@@ -1941,6 +1965,10 @@ Result<bool> beforeMove(BattleState &s, std::uint8_t who, const Move &m, const D
 	}
 	if (sleeps(self)) {
 		turn.slept[who] = true;
+		return false;
+	}
+	if (s.taunted[who] != 0 && m.power == 0) {  // after a flinch and sleep, before confusion (battle.md, Taunt)
+		turn.barred[who] = true;
 		return false;
 	}
 	auto hurt = hurtsItself(s.rng, self, data.types);
