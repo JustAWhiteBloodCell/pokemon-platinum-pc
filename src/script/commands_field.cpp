@@ -404,11 +404,21 @@ Result<Flow> onClearWeather(Machine &m) {
 	return Flow::Yield;
 }
 
-// 369 (game-scripts.md, Command 369): the map block is zeroed with the lift's kind, so the lift is down.
-Result<Flow> onResetLift(Machine &m) {
+// 369, 372 and 367 (game-scripts.md, Commands 369, 367 and 372): the map block is zeroed and given a kind. 369's is
+// the lift's and 372's kind 4, which nothing here reads: no lift is up and there is no water. 367's is the Pastoria
+// Gym's, with the water at kStartingWaterLevel.
+Result<Flow> onZeroMapBlock(Machine &m) {
 	m.state().liftUp = false;
+	m.state().waterLevel.reset();
 	return Flow::Continue;
 }
+
+Result<Flow> onResetWater(Machine &m) {
+	m.state().liftUp = false;
+	m.state().waterLevel = kStartingWaterLevel;
+	return Flow::Continue;
+}
+
 
 // 332 (game-scripts.md, Command 332): the respawn id (a value; a variable works in its place), written as it is.
 Result<Flow> onSetRespawn(Machine &m) {
@@ -476,6 +486,8 @@ void addFieldCommands(Commands &c) {
 	c.set(Command::SetRespawn, onSetRespawn);
 	c.set(Command::DrawWeather, onDrawWeather);
 	c.set(Command::PropAnimation, onPropAnimation);
+	c.set(Command::ResetWater, onResetWater);
+	c.set(Command::ClearMapBlock, onZeroMapBlock);
 	c.set(Command::PickWarps, onPickWarps);
 	c.set(Command::WarpPlayer, onWarpPlayer);
 	c.set(Command::MarkSpot, onMarkSpot);
@@ -484,7 +496,7 @@ void addFieldCommands(Commands &c) {
 	c.set(Command::Surf, mount(Command::Surf, MountKind::Surf, kMountFrames));
 	c.set(Command::Waterfall, mount(Command::Waterfall, MountKind::Waterfall, kWaterfallFrames));
 	c.set(Command::ResetGym, onResetGym);
-	c.set(Command::ResetLift, onResetLift);
+	c.set(Command::ResetLift, onZeroMapBlock);
 	c.set(Command::TurnGym, onTurnGym);
 	c.set(Command::Flash, onClearWeather);
 	c.set(Command::Defog, onClearWeather);

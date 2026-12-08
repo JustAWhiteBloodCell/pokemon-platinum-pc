@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 88;
+constexpr std::uint32_t kVersion = 89;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -547,6 +547,8 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.respawnGiven, 2);
 	put(out, s.drawnWeather ? 1 : 0, 1);
 	put(out, s.drawnWeather.value_or(0), 1);
+	put(out, s.waterLevel ? 1 : 0, 1);
+	put(out, s.waterLevel.value_or(0), 1);
 	put(out, checksum(out), kChecksumBytes);
 	return out;
 }
@@ -1281,6 +1283,13 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	}
 	if (drawn == 1) {
 		s.drawnWeather = static_cast<std::uint8_t>(drawnWeather);
+	}
+	const auto watered = r.get(1), waterLevel = r.get(1);
+	if (watered > 1 || waterLevel >= kWaterLevels) {
+		return fail("the script state has a bad water level");
+	}
+	if (watered == 1) {
+		s.waterLevel = static_cast<std::uint8_t>(waterLevel);
 	}
 	if (bike != 0) {
 		s.bikeAsked = bike == 2;

@@ -427,6 +427,8 @@ inline constexpr std::size_t kScoreRecord = 1;
 inline constexpr std::size_t kRecordCount = 0x94, kWideRecords = 0x47;
 // The weather effects the field can draw, 0 to this less 1 (game-scripts.md, Command 717).
 inline constexpr std::uint8_t kWeatherEffects = 0x1F;
+// The Pastoria Gym's water levels, 0 to this less 1, and the level 367 sets (game-scripts.md, Command 367).
+inline constexpr std::uint8_t kWaterLevels = 3, kStartingWaterLevel = 1;
 inline constexpr std::uint32_t kWideCap = 999'999, kWideLargerCap = 999'999'999, kNarrowCap = 9'999,
 							   kNarrowLargerCap = 65'535;
 // The volume now, on a straight line from `from` to `to` (O72).
@@ -772,6 +774,10 @@ struct ScriptState {
 	// The weather effect 717 asked to draw in place of the zone's; the zone's weather word does not change. Nothing
 	// draws or clears it yet (O95; game-scripts.md, Command 717).
 	std::optional<std::uint8_t> drawnWeather;
+	// The Pastoria Gym's water level, 0-2: save section 10's map block with kind 1, data byte 0 (game-scripts.md,
+	// Commands 367 and 372); none while the block holds another kind. 367 sets it to kStartingWaterLevel. Nothing
+	// draws the water or changes which tiles can be walked yet (O115).
+	std::optional<std::uint8_t> waterLevel;
 
 	bool operator==(const ScriptState &) const = default;
 };
