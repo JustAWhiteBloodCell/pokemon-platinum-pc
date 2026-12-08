@@ -113,7 +113,8 @@ constexpr int kRaisedStages = 4;
 using Decision = std::optional<std::size_t>;
 
 // What the switch-out test does not play: the opponent's and the reserves' abilities and items that change it.
-Result<void> switchMeasured(const Battler &self, const Battler &target, std::span<const Battler> reserves) {
+Result<void> switchMeasured(const Battler &self, const Battler &target, std::span<const Battler> reserves,
+                            const Data &data) {
 	const Ability blocking[] = {Ability::ShadowTag, Ability::ArenaTrap, Ability::WonderGuard, Ability::Levitate,
 	                            Ability::Normalize};
 	const bool steel = self.types[0] == Type::Steel || self.types[1] == Type::Steel;
@@ -123,7 +124,7 @@ Result<void> switchMeasured(const Battler &self, const Battler &target, std::spa
 		                        target.ability));
 	}
 	for (const Battler &r : reserves) {
-		if (r.item != 0 || r.ability == Ability::WonderGuard || r.ability == Ability::Levitate ||
+		if (!holdPlayed(r.item, data) || r.ability == Ability::WonderGuard || r.ability == Ability::Levitate ||
 		    r.ability == Ability::Normalize) {
 			return fail("battle: the trainer's switch-out test with a reserve holding an item, or with Wonder Guard, "
 			            "Levitate or Normalize, is not measured");
@@ -261,7 +262,7 @@ Result<Decision> switchTest(BattleState &state, const Data &data) {
 		return Decision{};  // held: no switch, and not the test's first step (battle.md, Wrap and Bind)
 	}
 	const std::span<const Battler> reserves(state.reserve.data(), state.reserves);
-	if (auto r = switchMeasured(self, target, reserves); !r) {
+	if (auto r = switchMeasured(self, target, reserves, data); !r) {
 		return std::unexpected(r.error());
 	}
 	auto effective = effectiveMoves(self, target, data);
@@ -450,7 +451,7 @@ Result<std::size_t> nextMember(std::span<const Battler> party, const Battler &fa
 	if (left.empty()) {
 		return fail("battle: no member of the trainer's party can fight");
 	}
-	if (fainted.item != 0 || opponent.item != 0 || fainted.ability == Ability::Adaptability || fainted.ability == Ability::Normalize ||
+	if (!holdPlayed(fainted.item, data) || !holdPlayed(opponent.item, data) || fainted.ability == Ability::Adaptability || fainted.ability == Ability::Normalize ||
 	    opponent.ability == Ability::Levitate || fainted.stages[Attack] > kMaxStage || fainted.stages[SpAttack] > kMaxStage ||
 	    opponent.stages[Defence] > kMaxStage || opponent.stages[SpDefence] > kMaxStage) {
 		return fail("battle: the trainer's estimate with a held item, Adaptability, Normalize, Levitate or a stage above "

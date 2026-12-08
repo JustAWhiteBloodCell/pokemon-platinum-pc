@@ -23,6 +23,22 @@ void opening(BattleState &state) {
 	}
 }
 
+// The held items' check after a move (battle.md, Held items): the user's, then each battler the move reached, in the
+// order it reached them.
+void afterMove(BattleState &state, std::uint8_t who, std::size_t from, const Data &data, Turn &turn) {
+	std::array<bool, 4> checked{};
+	const auto check = [&](std::uint8_t b) {
+		if (b < state.count && !checked[b]) {
+			checked[b] = true;
+			turn.berried[b] = static_cast<std::uint16_t>(turn.berried[b] + heldHeal(state.battlers[b], data));
+		}
+	};
+	check(who);
+	for (std::size_t i = from; i < turn.actions.size(); ++i) {
+		check(turn.actions[i].target);
+	}
+}
+
 // A single battle ends when a battler faints: one draw, in place of the passes a standing pair would draw (battle.md,
 // Fainting).
 bool faintEnds(BattleState &state) {
@@ -37,9 +53,11 @@ bool faintEnds(BattleState &state) {
 // A single battle's one move of the turn, after an action that is not a move: the move, then the turn's closing pair,
 // one draw after a faint.
 Result<void> alone(BattleState &state, std::uint8_t who, std::uint8_t slot, const Data &data, Turn &turn) {
+	const std::size_t from = turn.actions.size();
 	if (auto r = act(state, who, {.slot = slot, .target = static_cast<std::uint8_t>(1 - who)}, data, kInOrder, turn); !r) {
 		return r;
 	}
+	afterMove(state, who, from, data, turn);
 	faintEnds(state);
 	state.rng.next();
 	if (!state.over) {
@@ -53,9 +71,9 @@ Result<void> alone(BattleState &state, std::uint8_t who, std::uint8_t slot, cons
 
 namespace {
 
-// Battler `b`'s state the engine plays: no held item, and only the statuses and conditions measured.
-Result<void> playable(const Battler &b) {
-	if (b.item != 0) {
+// Battler `b`'s state the engine plays: a held item it plays, and only the statuses and conditions measured.
+Result<void> playable(const Battler &b, const Data &data) {
+	if (!holdPlayed(b.item, data) || (b.item != 0 && b.ability == kKlutz)) {
 		return fail(std::format("battle: held items are not played (species {} holds item {})", b.species, b.item));
 	}
 	if ((b.status & ~(kParalysed | kSleepTurns | kPoisoned | kBurned | kFreezeBit)) != 0 ||
@@ -135,6 +153,8 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn) {
 			turn.ringed[b] = std::min<std::uint16_t>(std::max<std::uint16_t>(x.maxHp / kAquaRingShare, 1), x.maxHp - x.hp);
 			x.hp = static_cast<std::uint16_t>(x.hp + turn.ringed[b]);
 		}
+		// The held items' check comes after Aqua Ring, before the losses (battle.md, Held items).
+		turn.berried[b] = static_cast<std::uint16_t>(turn.berried[b] + heldHeal(x, data));
 		const std::uint16_t lost = residual(x);
 		if (lost >= x.hp && lost > 0 && state.count != 4) {
 			return fail(std::format("battle: battler {} fainting from poison or a burn in a single battle is not "
@@ -248,9 +268,11 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 			pass(state);  // a battler down still reaches the move's end (battle.md, Double battles: a whole turn)
 			continue;
 		}
+		const std::size_t from = turn.actions.size();
 		if (auto r = act(state, who, choice[who], data, speedOrder, turn); !r) {
 			return r;
 		}
+		afterMove(state, who, from, data, turn);
 		if (state.count == 2 && who == 0 && !turn.actions.empty() && turn.actions.back().battler == 0) {
 			state.lastMove = turn.actions.back().move;  // missed or not
 			state.lastMoveUnknown = false;
@@ -599,7 +621,7 @@ Result<std::uint32_t> admitted(const BattleState &state, const TurnInput &input,
 	}
 	for (std::uint8_t i = 0; i < state.count; ++i) {
 		const Battler &b = state.battlers[i];
-		if (auto r = playable(b); !r) {
+		if (auto r = playable(b, data); !r) {
 			return std::unexpected(r.error());
 		}
 		if ((b.status != 0 || (b.condition & ~kHeld) != 0) && actions > 0) {
@@ -672,7 +694,7 @@ Result<Turn> stepDouble(BattleState &state, const TurnInput &input, const Data &
 	for (std::uint8_t b = 0; b < state.count; ++b) {
 		if (!standing(state, b)) {
 			++down;
-		} else if (auto r = playable(state.battlers[b]); !r) {
+		} else if (auto r = playable(state.battlers[b], data); !r) {
 			return std::unexpected(r.error());
 		}
 	}

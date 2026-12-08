@@ -56,6 +56,10 @@ namespace pt::sim::battle {
 [[nodiscard]] Result<bool> chanceToLower(Lcg &rng, const Battler &user, Battler &target,
                                         const formats::move::Move &move);
 
+// A held item's heal (battle.md, Held items): at half the maximum HP or less, a berry heals and is used up, with no
+// draw. The HP it gave back; 0 for a battler down, above half, or holding none.
+[[nodiscard]] std::uint16_t heldHeal(Battler &battler, const Data &data);
+
 [[nodiscard]] Result<bool> chanceToBurnOrPoison(Lcg &rng, Battler &user, Battler &target,
                                                const formats::move::Move &move);
 

@@ -39,6 +39,7 @@ std::string fields(const Battler &got, const Battler &want) {
 	put("sp. attack", got.spAttack, want.spAttack);
 	put("sp. defence", got.spDefence, want.spDefence);
 	put("experience", got.experience, want.experience);
+	put("item", got.item, want.item);
 	for (std::size_t i = 0; i < 4; ++i) {
 		put(std::format("move{}", i).c_str(), got.moves[i], want.moves[i]);
 		put(std::format("pp{}", i).c_str(), got.pp[i], want.pp[i]);
@@ -242,6 +243,27 @@ void gravityAndMimic() {
 	         (m.battlers[0].counters & kMimicked) == kMimickedFirst);
 	r = step(m, {.player = {Choice{1, 1}, Choice{0, 1}}}, d);
 	PT_CHECK(r && m.battlers[0].moves[0] == 45);  // kept for the battle
+}
+
+// Held berries (battle.md, Held items): a share of the maximum HP, or a flat heal, once, at half or less: after a move
+// that brings the holder there, and at the turn's end. Another hold effect is refused.
+void heldItems() {
+	Data d = data();
+	constexpr std::uint16_t kShare = 1, kFlat = 2, kOther = 3;  // not the ROM's numbers
+	constexpr std::uint8_t kSitrusShare = 25, kOranHeal = 10, kUnplayed = 0x0A;
+	d.holds = {{0, 0}, {raw(HoldEffect::HealShare), kSitrusShare}, {raw(HoldEffect::HealFlat), kOranHeal},
+	           {kUnplayed, 0}};
+	BattleState s = four(20, 10, 19, 9, 0xBE11);
+	s.battlers[1].item = kShare;
+	s.battlers[1].hp = 50;  // half: the turn's end heals 25
+	s.battlers[3].item = kFlat;
+	s.battlers[3].hp = 51;  // above half until a hit
+	auto t = step(s, {.player = {Choice{0, 3}, Choice{0, 3}}}, d);
+	PT_CHECK(t && s.battlers[1].item == 0 && s.battlers[3].item == 0);
+	PT_CHECK(t && t->berried[1] == 25 && t->berried[3] == kOranHeal);
+	BattleState o = four(20, 10, 19, 9, 0xBE11);
+	o.battlers[1].item = kOther;
+	PT_CHECK(!step(o, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
 }
 
 // Earthquake (battle.md, Earthquake): every other battler, the user's partner too; refused beside Levitate.
@@ -582,6 +604,8 @@ bool readBattler(std::istringstream &in, Battler &b) {
 	// The counter word, in records made since Magnet Rise: its bits 10-12 hold a counter the engine does not play.
 	if (unsigned counters = 0; in >> counters)
 		b.counters = counters & (kRiseTurns | kMimicked);
+	if (unsigned item = 0; in >> item)  // the held item, in records made since the berries
+		b.item = std::uint16_t(item);
 	return true;
 }
 
@@ -948,6 +972,7 @@ int main() {
 	gravityAndMimic();
 	gravityAi();
 	earthquake();
+	heldItems();
 	ai();
 	flagsPerFoe();
 	turns();

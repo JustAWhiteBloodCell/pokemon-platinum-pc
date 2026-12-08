@@ -1760,6 +1760,28 @@ Result<void> pursue(BattleState &state, std::uint8_t who, std::uint8_t slot, std
 	return {};
 }
 
+std::uint16_t heldHeal(Battler &b, const Data &data) {
+	if (b.hp == 0 || b.item == 0 || b.item >= data.holds.size() || b.hp > b.maxHp / kBerryShare) {
+		return 0;
+	}
+	const auto [effect, parameter] = data.holds[b.item];
+	std::uint32_t heal = 0;
+	switch (static_cast<HoldEffect>(effect)) {
+	case HoldEffect::HealFlat:
+		heal = parameter;
+		break;
+	case HoldEffect::HealShare:
+		heal = std::max<std::uint32_t>(std::uint32_t{b.maxHp} * parameter / kHealPercent, 1);
+		break;
+	default:
+		return 0;
+	}
+	const auto gained = static_cast<std::uint16_t>(std::min<std::uint32_t>(heal, b.maxHp - b.hp));
+	b.hp = static_cast<std::uint16_t>(b.hp + gained);
+	b.item = 0;
+	return gained;
+}
+
 // Levitate's hold against Ground moves is not played: a Ground move that can reach a battler with it is refused
 // (battle.md, Earthquake).
 Result<void> levitating(const BattleState &state, std::uint8_t who, const Move &m) {

@@ -27,6 +27,8 @@ struct Data {
 	std::vector<std::uint8_t> prizeRates;          // by trainer class (battle.md, Prize money)
 	std::vector<std::uint32_t> weights;        // by species, in hectograms (pokedex.md; battle.md, Low Kick and Grass Knot)
 	std::vector<std::uint16_t> uncallable;         // the moves Metronome never calls (battle.md, Metronome)
+	// By item: its hold effect and parameter, bytes 2 and 3 of its record (items.md; battle.md, Held items).
+	std::vector<std::array<std::uint8_t, 2>> holds;
 };
 
 // The tables readData takes from the game's code, by their offset there (battle.md, Prize money; Losing; trainers.md,
@@ -77,5 +79,8 @@ struct StatChange {
 [[nodiscard]] Result<const formats::move::Move *> moveOf(const Data &data, std::uint16_t id);
 // Whether `battler` has a move in `slot` with PP left.
 [[nodiscard]] bool usable(const Battler &battler, std::size_t slot);
+
+// Whether the engine plays `item` held in battle: none, or one of the hold effects it plays (battle.md, Held items).
+[[nodiscard]] bool holdPlayed(std::uint16_t item, const Data &data);
 
 }  // namespace pt::sim::battle

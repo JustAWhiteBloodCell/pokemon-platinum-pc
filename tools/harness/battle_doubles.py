@@ -51,6 +51,7 @@ TYPES, ABILITY, LEVEL, HP, MAX_HP, STATUS, CONDITION = 0x24, 0x27, 0x34, 0x4C, 0
 MOVES, PP, IVS, PERSONALITY = 0x0C, 0x2C, 0x14, 0x68
 MOVE_EFFECTS = 0x80             # the move-effect word: Imprison's marks, Magnet Rise's bit (battle.md, Imprison)
 COUNTERS = 0x8C                 # the counter word: Magnet Rise's turns (battle.md, Magnet Rise)
+ITEM = 0x78                     # u16: the held item (battle.md, Held items: guess, from public notes; the heal shows it)
 GENDER = 0x7E                   # low nibble: 0 male, 1 female, 2 none; an edit keeps the high nibble (battle.md, Captivate)
 PARTY_SLOT = 0x219C               # + battler: its member's place in the party
 PLAYER_PARTY = 0x022C9A48         # the battle's copy of the player's party, where experience is written as it is won
@@ -504,6 +505,18 @@ CASES.update({
 	                          {**PLAYER, **moves(1, EARTHQUAKE, 33), **moves(3, 33, EARTHQUAKE), **SOLID})
 	   for k in range(6)},
 })
+# Held items 158 (hold effect 13: a quarter of the maximum HP at half or less) and 155 (effect 1: 10 HP), checked after
+# a move and at the turn's end (battle.md, Held items). Magnemite and Ralts hold them against Tackle and Growl or Leer,
+# at 160 of 300 HP (a hit brings them to half) or at 150 (the turn's end, if nothing hits first). Six turns.
+SITRUS, ORAN = 158, 155
+CASES.update({
+	**{f"berry{k}": Case((0x8B000000 + 0x30516A1 * k) & 0xFFFFFFFF, 6,
+	                     {**PLAIN, **SOLID, (1, ITEM): u16((SITRUS, ORAN)[k % 2]), (3, ITEM): u16(SITRUS),
+	                      (1, HP): u16((160, 150)[k // 2 % 2]), (3, HP): u16((150, 160)[k // 2 % 2])})
+	   for k in range(8)},
+	**{f"berry-player{k}": Case((0x8C000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+	                            {**PLAIN, **SOLID, (0, ITEM): u16(SITRUS), (0, HP): u16(152)}) for k in range(4)},
+})
 # Gyro Ball (360, effect 219: power 25 x the target's speed / the user's + 1, at most 150, from the speeds the last
 # turn-order compare stored). For both player battlers against Tackle and Growl or Leer, at their own speed and at speed
 # 20 (the turn's first compare stores it before any move); and for Magnemite beside Ralts with Gyro Ball and Tackle.
@@ -622,7 +635,7 @@ def battler_line(n: Nds, i: int) -> str:
 	u = lambda o: int.from_bytes(b[o:o + 4], "little")  # noqa: E731
 	fields = [w(0), b[TYPES], b[TYPES + 1], b[LEVEL], *(w(0x02 + 2 * k) for k in range(5)), w(HP), w(MAX_HP),
 	          *(w(0x0C + 2 * k) for k in range(4)), *b[0x2C:0x30], *b[0x18:0x20], b[ABILITY], u(STATUS), u(CONDITION),
-	          u(PERSONALITY), u(IVS), *growth(n, i), u(MOVE_EFFECTS), u(COUNTERS)]
+	          u(PERSONALITY), u(IVS), *growth(n, i), u(MOVE_EFFECTS), u(COUNTERS), w(ITEM)]
 	return " ".join(str(v) for v in fields)
 
 

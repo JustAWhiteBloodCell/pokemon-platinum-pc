@@ -712,6 +712,7 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 		out.hp = b.battlers[0].hp;
 		out.pp = b.battlers[0].pp;
 		out.status = b.battlers[0].status;
+		out.item = b.battlers[0].item;  // a berry used up stays gone (battle.md, Held items)
 	}
 	auto turn = battle::step(
 		b, battle::TurnInput{.player = {battle::Choice{.slot = choice.slot}},
@@ -755,6 +756,7 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 	entry.hp = out.hp;
 	entry.pp = out.pp;
 	entry.status = out.status;
+	entry.item = out.item;
 	if (b.ran) {
 		next.last = Outcome::Ran;
 	} else if (b.caught) {
@@ -856,6 +858,7 @@ Result<void> answer(State &state, const World &world, std::optional<std::uint8_t
 		out.hp = next.battle->battlers[0].hp;
 		out.pp = next.battle->battlers[0].pp;
 		out.status = next.battle->battlers[0].status;
+		out.item = next.battle->battlers[0].item;
 		if (auto r = battle::shiftIn(*next.battle, *in); !r) {
 			return std::unexpected(r.error());
 		}
@@ -885,6 +888,7 @@ void giveBack(battle::Battler &entry, const battle::Battler &out) {
 		}
 	}
 	entry.status = out.status;
+	entry.item = out.item;
 	entry.experience = out.experience;
 	entry.effort = out.effort;
 }

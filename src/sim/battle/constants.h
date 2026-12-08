@@ -304,6 +304,11 @@ inline constexpr std::array<std::uint16_t, 5> kUnmimicable{118, 165, 166, 102, 4
 inline constexpr std::uint8_t kMimicPp = 5;
 inline constexpr std::uint32_t kMimickedFirst = 0x04, kMimicked = 0x3C;
 inline constexpr std::uint16_t kLightClay = 269;
+// The held items' hold effects the engine plays (battle.md, Held items): none, a flat heal (Oran Berry's 10) and a
+// share of the maximum HP in percent (Sitrus Berry's 25), each at half the maximum HP or less, once.
+enum class HoldEffect : std::uint8_t { None = 0, HealFlat = 0x01, HealShare = 0x0D };
+inline constexpr std::uint32_t kHealPercent = 100, kBerryShare = 2;
+inline constexpr std::uint8_t kKlutz = 103;  // its holder's item does nothing (battle.md, Held items)
 // Morning Sun's heal with no weather: the maximum HP over this (battle.md, Morning Sun).
 inline constexpr std::uint16_t kSunlessHealShare = 2;
 // A screen halves the damage, or in a double battle with both battlers of the defender's side standing takes it to 2/3.
@@ -375,7 +380,8 @@ inline constexpr std::uint8_t kFactorUnit = 10;
 // (docs/design/battle-engine.md, Constants).
 template <typename Id>
 concept NamedId = std::is_same_v<Id, Effect> || std::is_same_v<Id, Ability> || std::is_same_v<Id, Type> ||
-                  std::is_same_v<Id, MoveId> || std::is_same_v<Id, Target> || std::is_same_v<Id, MoveKind>;
+                  std::is_same_v<Id, MoveId> || std::is_same_v<Id, Target> || std::is_same_v<Id, MoveKind> ||
+                  std::is_same_v<Id, HoldEffect>;
 
 // A named id as the raw number a record or battler field holds.
 template <NamedId Id>

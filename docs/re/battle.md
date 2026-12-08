@@ -1076,6 +1076,28 @@ Growl or Leer, and for Magnemite and Ralts, six turns at 300 HP: 12 cases, 72 of
 
 **Not measured:** Dig's underground state; Levitate; Magnitude (222), which shares the AI's term.
 
+## Held items
+
+An item's hold effect and parameter are bytes 2 and 3 of its record (items.md). The engine plays three hold effects:
+- 0: nothing in battle (item 50, held by 2 trainer Pokémon);
+- 0x0D, a share: item 158 (Sitrus Berry, 52 trainers' Pokémon), 25: max HP x 25 / 100, at least 1;
+- 0x01, flat: item 155 (Oran Berry), 10 HP.
+
+A berry heals at half the maximum HP or less (HP <= max / 2) and is used up; there is no draw. It is checked:
+- after a move: the user's, then the target's (0x0224FFD0, 0x0224FFE8); the engine checks every battler the move
+  reached, in the order it reached them (`guess` for a move at more than one battler);
+- at the turn's end, for each battler after Aqua Ring and before poison, a burn and a hold.
+
+Klutz and Embargo stop it: the engine refuses an item held with Klutz, and Embargo is not played. The trainer AI's
+flags 0, 1 and 7 do not read these items, and its damage estimate has no term for them; flag 2's Thief block does
+(not played). A berry used up by the player's Pokémon stays gone after the battle (`guess`). The battle screen does
+not show the heal yet (`~/pt-explainer/out/item-158.txt`).
+
+`confirmed`: `battle_doubles.py`'s berry cases, Magnemite and Ralts holding items 158 and 155 at 150 or 160 of 300 HP,
+and a player battler holding 158 at 152, against or with Tackle and Growl or Leer, six turns: 12 cases, 72 of 72
+turns the same, 16 berries used up, after a hit and at the turn's end. The record holds the battler's item at +0x78
+(`confirmed` by these heals). Every other hold effect is refused.
+
 ## Mimic
 
 **Effect 82** (Mimic 102) makes no draw. It copies the target's last used move (ctx+0x307C + 2 x battler) into the
@@ -1401,7 +1423,7 @@ a byte). Speed 150 against 100 and 100 against 100 got away with no draw; Run Aw
 got away with no draw at speeds 50 and 100, and ability 0x31 did not. The pair and the enemy's move after a failed try
 are `confirmed` by the turn replay in The engine's turn (31 runs, 19 of them failed). Equal speeds escape with no try draw, but whether a speed tie
 draws on such a turn is not measured: the engine refuses it. A held item that lets the player flee, and battle types
-that do, are where the explainer says to look (`likely`); held items are refused before this rule. A trainer battle
+that do, are where the explainer says to look (`likely`); held items the engine does not play are refused before this rule. A trainer battle
 is not tried.
 
 **Ability.** A Pokémon's ability is its species' second (species.md, +0x16) when it has one and the personality value
@@ -1802,7 +1824,7 @@ chance), 11 (Withdraw, Harden), each 29 to 47.
 
 **Trainers.** `sim::wild::beginTrainer` begins a single battle against a trainer's first Pokémon
 ([trainers.md](trainers.md), Building a trainer's Pokémon) with the trainer's AI flags and the critical-hit draw off, as
-in the first trainer battle (O38). A turn with a held item on either side is refused. When a trainer's Pokémon faints
+in the first trainer battle (O38). A turn with a held item the engine does not play (see Held items) on either side is refused. When a trainer's Pokémon faints
 and others are left, the experience is given (the fighter's battler takes a level-up, its stages kept) and the one
 `battle::nextMember` picks comes in (`battle::sendIn`, side 1; The trainer's next Pokémon). With two or more left, a
 pick after the player's Pokémon rose a level is refused: which battler the estimate then reads is not measured (O44).

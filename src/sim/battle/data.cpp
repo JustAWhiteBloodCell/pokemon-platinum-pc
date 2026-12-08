@@ -4,6 +4,7 @@
 #include <array>
 #include <format>
 #include "formats/dex.h"
+#include "formats/item.h"
 #include "fs/tree.h"
 
 namespace pt::sim::battle {
@@ -280,7 +281,43 @@ Result<void> readClassTables(const rom::Image &image, rom::Bytes overlay, std::u
 	return {};
 }
 
+// Each item's hold effect and parameter (items.md; battle.md, Held items), through the ARM9 item table.
+Result<void> readHolds(const rom::Image &image, const fs::Tree &tree, Data &data) {
+	const auto &arm9 = image.header().arm9;
+	if (std::size_t{arm9.romOffset} + arm9.size > image.bytes().size()) {
+		return fail("battle: the ARM9 code lies outside the ROM");
+	}
+	auto items = tree.archive("itemtool/itemdata/pl_item_data.narc");
+	if (!items) {
+		return std::unexpected(items.error());
+	}
+	auto table = formats::item::readTable(image.bytes().subspan(arm9.romOffset, arm9.size), items->size());
+	if (!table) {
+		return std::unexpected(table.error());
+	}
+	for (const std::uint16_t record : *table) {
+		auto bytes = items->member(record);
+		auto item = bytes ? formats::item::readItem(*bytes) : Result<formats::item::Item>(std::unexpected(bytes.error()));
+		if (!item) {
+			return fail(std::format("battle: item record {}: {}", record, item.error().message));
+		}
+		data.holds.push_back({item->holdEffect, item->holdParameter});
+	}
+	return {};
+}
+
 }  // namespace
+
+bool holdPlayed(std::uint16_t item, const Data &data) {
+	if (item == 0) {
+		return true;
+	}
+	if (item >= data.holds.size()) {
+		return false;
+	}
+	const auto effect = static_cast<HoldEffect>(data.holds[item][0]);
+	return effect == HoldEffect::None || effect == HoldEffect::HealFlat || effect == HoldEffect::HealShare;
+}
 
 Result<Data> readData(const rom::Image &image) {
 	const fs::Tree tree(image);
@@ -300,6 +337,9 @@ Result<Data> readData(const rom::Image &image) {
 		return std::unexpected(classes.error());
 	}
 	if (auto r = readClassTables(image, *overlay, *classes, data); !r) {
+		return std::unexpected(r.error());
+	}
+	if (auto r = readHolds(image, tree, data); !r) {
 		return std::unexpected(r.error());
 	}
 	return data;
