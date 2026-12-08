@@ -96,6 +96,9 @@ struct PlayOptions {
 // in poketool/trainer/trdata.narc (docs/re/game-scripts.md), none past the archive or for a short record.
 [[nodiscard]] rom::Result<script::TrainerKind> trainerKinds(const fs::Tree &tree);
 
+// How many of the PC's box slots hold a Pokémon, for 594 (game-scripts.md, Command 594).
+[[nodiscard]] std::uint16_t filledBoxSlots(const sim::wild::State &wild);
+
 // The door models 360 looks for: the 20 build_model.narc members in a table of overlay 5 (game-scripts.md, Commands
 // 360-364).
 inline constexpr rom::CodeTable kDoorModelTable{5, 0x27D14};

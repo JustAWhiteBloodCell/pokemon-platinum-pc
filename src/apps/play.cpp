@@ -619,26 +619,6 @@ rom::Result<std::vector<bool>> Game::breaksOf(const MessageBox &box) const {
 	return lineBreaksOf((*bank)[m.index], box.page, box.buffers);
 }
 
-namespace {
-
-// The message bank a buffer of `kind` names an entry of; none for the kinds built otherwise.
-std::optional<std::uint16_t> bankOf(script::Text kind) {
-	switch (kind) {
-	case script::Text::ItemName: return script::itemNameBank;
-	case script::Text::ItemWithArticle: return script::itemWithArticleBank;
-	case script::Text::PocketName: return script::pocketNameBank;
-	case script::Text::OtherName: return script::otherNameBank;
-	case script::Text::SpeciesName: return script::speciesNameBank;
-	case script::Text::MachineMove: return script::moveNameBank;
-	case script::Text::ClassWithArticle: return script::classWithArticleBank;
-	case script::Text::AccessoryName: return script::accessoryNameBank;
-	case script::Text::AppName: return script::appNameBank;
-	default: return std::nullopt;
-	}
-}
-
-}  // namespace
-
 rom::Result<MessageBuffers> Game::buffersOf(const script::ScriptState &scripts) const {
 	constexpr std::uint16_t kDigitZero = 0x121;  // the font's '0' (text.md, Characters)
 	MessageBuffers out;
@@ -652,7 +632,7 @@ rom::Result<MessageBuffers> Game::buffersOf(const script::ScriptState &scripts) 
 			} while (value != 0);
 			continue;
 		}
-		if (const auto banked = bankOf(kind)) {
+		if (const auto banked = script::textBank(kind)) {
 			// The entry's letters and signs; its colour commands are not drawn (O35).
 			const std::uint16_t number = *banked;
 			auto bytes = banks_(number);
@@ -823,6 +803,7 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	told.previousZone = state.previousZone;
 	told.onBicycle = state.ride == sim::Ride::Bike;
 	told.money = wild_.money;
+	told.filledBoxSlots = filledBoxSlots(wild_);
 	told.returnZone = state.returnZone;
 	told.facing = static_cast<std::uint8_t>(state.facing);
 	told.ungrounded = sim::anyUngrounded(state);
@@ -1676,6 +1657,10 @@ rom::Result<SoundLengths> soundLengths(const fs::Tree &tree) {
 		});
 	};
 	return out;
+}
+
+std::uint16_t filledBoxSlots(const sim::wild::State &wild) {
+	return static_cast<std::uint16_t>(std::ranges::count(wild.boxFilled, true));
 }
 
 rom::Result<std::vector<std::uint32_t>> doorModels(const rom::Image &image) {

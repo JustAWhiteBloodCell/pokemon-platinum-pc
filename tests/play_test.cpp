@@ -243,6 +243,17 @@ void drawnTour(const rom::Image &image, const fs::Tree &tree, apps::PlayOptions 
 	PT_CHECK(!usual.empty() && usual.size() == saving.size() && usual.back() != saving.back() && textures() == usual);
 }
 
+// 594's count is the box slots that hold a Pokémon: none, then slots 0, 31 and 539, as the harness checked
+// (game-scripts.md, Command 594).
+void boxSlotsCounted() {
+	sim::wild::State wild;
+	PT_CHECK(apps::filledBoxSlots(wild) == 0);
+	for (const std::size_t slot : {0u, 31u, 539u}) {
+		wild.boxFilled[slot] = true;
+	}
+	PT_CHECK(apps::filledBoxSlots(wild) == 3);
+}
+
 // 572's prop in Hearthome City's zone 105 (game-scripts.md, Command 572): still until kPropFirstFrame, then a new pose
 // every kPropPoseFrames frames, and after kPropLoops rounds of its poses back on the first and still.
 void propAnimated(const rom::Image &image, const fs::Tree &tree, apps::PlayOptions options) {
@@ -2179,6 +2190,7 @@ void playersRom() {
 	PT_CHECK(models && models->contains("billboad") && models->at("billboad") == assets::kBillboardModel);
 	drawnTour(*image, tree, options);
 	propAnimated(*image, tree, options);
+	boxSlotsCounted();
 	fromSave(*image, options);
 	savesFromPlay(*image, options);
 	playersSaveCatch(*image, options);
