@@ -640,7 +640,7 @@ void flow() {
 		PT_CHECK(script::step(sb, commands, one(bdf), out));
 		++steps;
 	}
-	PT_CHECK(steps == script::kBoardFrames + 4 && sb.contexts.empty() && !sb.board && !sb.message);
+	PT_CHECK(steps == script::kBoardFrames + script::kAfterServe && sb.contexts.empty() && !sb.board && !sb.message);
 	PT_CHECK(script::variable(sb, 0x8004) == 1 && script::variable(sb, 0x8005) == 1);
 	for (const auto &bad : {std::pair{std::uint8_t{3}, std::uint8_t{5}}, {std::uint8_t{4}, std::uint8_t{3}}}) {
 		Builder bb(1);

@@ -116,7 +116,6 @@ Result<Next> afterBattle(ScriptState &state, Context &, const Input &) { return 
 // After an open or a close is served the script goes on 4 frames later; after 55's build, at once (game-scripts.md,
 // Signboards).
 Result<Next> afterBoard(ScriptState &state, Context &c, const Input &) {
-	constexpr std::uint16_t kAfterServe = 4;
 	if (state.board && state.board->request != boardRequest::kNone) {
 		return Next::Hold;
 	}

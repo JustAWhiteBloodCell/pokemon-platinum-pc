@@ -91,6 +91,8 @@ inline constexpr std::uint8_t kNone = 0, kBuild = 1, kClose = 2, kOpen = 3, kRem
 inline constexpr std::uint8_t kBoardMostStyle = 2, kBuiltBoardMostStyle = 3;
 // Frames the game takes to serve a close or open request; a build is served at the next step.
 inline constexpr std::uint8_t kBoardFrames = 6;
+// Frames after an open or a close is served until 57's script goes on (game-scripts.md, Signboards).
+inline constexpr std::uint16_t kAfterServe = 4;
 
 // A screen fade (command 188; game-scripts.md, Command 188): both screens to the colour or back from it, in `steps`
 // equal steps of 2 × `stepFrames` frames. It stays after it is over: the screen keeps the colour after a fade out.
