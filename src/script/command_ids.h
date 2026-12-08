@@ -162,6 +162,8 @@ enum class Command : std::uint16_t {
 	StrengthFlag = 463,
 	FlashFlag = 464,
 	DefogFlag = 465,
+	GiveAccessory = 466,
+	GiveBackdrop = 469,
 	Nothing505 = 505,
 	ZoneNumber = 513,
 	SettleTalker = 523,

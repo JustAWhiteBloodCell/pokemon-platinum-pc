@@ -287,6 +287,41 @@ Result<Flow> onHideSaveInfo(Machine &m) {
 	return Flow::Continue;
 }
 
+// 466 (game-scripts.md, Command 466): an accessory id and a count, both values; the count adds up to a cap.
+Result<Flow> onGiveAccessory(Machine &m) {
+	auto read = values<2>(m);
+	if (!read) {
+		return std::unexpected(read.error());
+	}
+	const auto [id, count] = *read;
+	if (id >= kAccessoryLimit) {
+		return fail(std::format("466 with accessory {}: the game stops", id));
+	}
+	if (id < kAccessoryIds) {
+		std::uint8_t &have = m.state().accessories[id];
+		have = static_cast<std::uint8_t>(std::min<unsigned>(have + count, kAccessoryMax));
+	}
+	return Flow::Continue;
+}
+
+// 469 (game-scripts.md, Command 469): a backdrop id, a value; a new one records how many were owned before it.
+Result<Flow> onGiveBackdrop(Machine &m) {
+	auto read = values<1>(m);
+	if (!read) {
+		return std::unexpected(read.error());
+	}
+	const std::uint16_t id = (*read)[0];
+	if (id >= kBackdropCount) {
+		return fail(std::format("469 with backdrop {}: the game stops", id));
+	}
+	auto &backdrops = m.state().backdrops;
+	if (backdrops[id] == kBackdropNotOwned) {
+		backdrops[id] = static_cast<std::uint8_t>(
+			std::ranges::count_if(backdrops, [](std::uint8_t b) { return b != kBackdropNotOwned; }));
+	}
+	return Flow::Continue;
+}
+
 // 300, 301, 397-400, 600, 601, 705 and 706: the field menu's SAVE script (game-scripts.md, the SAVE script).
 Result<std::uint16_t> saveStatusAnswer(Machine &m) {
 	if (!m.input().saveStatus) {
@@ -299,6 +334,8 @@ Result<std::uint16_t> saveStatusAnswer(Machine &m) {
 
 void addSaveCommands(Commands &c) {
 	c.set(Command::AddJournal, onAddJournal);
+	c.set(Command::GiveAccessory, onGiveAccessory);
+	c.set(Command::GiveBackdrop, onGiveBackdrop);
 	c.set(Command::AddRecord, onAddRecord);
 	c.set(Command::CountStars, onCountStars);
 	c.set(Command::RecordRoom, onRecordRoom);

@@ -342,6 +342,11 @@ struct VolumeFade {
 };
 inline constexpr std::uint8_t fullVolume = 127;
 inline constexpr std::size_t kSpecialSlotSize = 0x24;
+// The Fashion Case (game-scripts.md, Commands 466 and 469): accessory counts by id, at most `kAccessoryMax`, for ids
+// below `kAccessoryIds` (466 ignores ids up to `kAccessoryLimit` and refuses the rest); and by backdrop id the order
+// it was got in, or `kBackdropNotOwned`.
+inline constexpr std::size_t kAccessoryIds = 61, kAccessoryLimit = 100, kBackdropCount = 18;
+inline constexpr std::uint8_t kAccessoryMax = 9, kBackdropNotOwned = 0x12;
 // The volume now, on a straight line from `from` to `to` (O72).
 [[nodiscard]] constexpr std::uint8_t volumeNow(const VolumeFade &f) {
 	if (f.left == 0 || f.ticks == 0) {
@@ -595,6 +600,13 @@ struct ScriptState {
 	// The battle asked for and not yet over: whoever runs battles takes it, and clears it when the battle is over,
 	// with the outcome in `battleResult`.
 	std::optional<BattleRequest> battle;
+	// The Fashion Case's accessories (466) and backdrops (469); a new game has none.
+	std::array<std::uint8_t, kAccessoryIds> accessories{};
+	std::array<std::uint8_t, kBackdropCount> backdrops = [] {
+		std::array<std::uint8_t, kBackdropCount> none{};
+		none.fill(kBackdropNotOwned);
+		return none;
+	}();
 	// Asked by 235: the white-out a lost battle gives (wake at the respawn, its common script), for whoever runs the
 	// field to make and clear (game-scripts.md, Command 235).
 	bool whiteOut = false;

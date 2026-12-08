@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 68;
+constexpr std::uint32_t kVersion = 69;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -427,6 +427,13 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.starterScreen ? 1 : 0, 1);
 	put(out, s.starterPick ? 1 : 0, 1);
 	put(out, s.starterPick.value_or(0), 2);
+	put(out, s.whiteOut ? 1 : 0, 1);
+	for (const std::uint8_t count : s.accessories) {
+		put(out, count, 1);
+	}
+	for (const std::uint8_t backdrop : s.backdrops) {
+		put(out, backdrop, 1);
+	}
 	put(out, checksum(out), kChecksumBytes);
 	return out;
 }
@@ -1016,6 +1023,21 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	s.starterScreen = screen == 1;
 	if (picked == 1) {
 		s.starterPick = pick;
+	}
+	const auto whiteOut = r.get(1);
+	if (whiteOut > 1) {
+		return fail("the script state has a bad white-out");
+	}
+	s.whiteOut = whiteOut == 1;
+	for (std::uint8_t &have : s.accessories) {
+		have = static_cast<std::uint8_t>(r.get(1));
+	}
+	for (std::uint8_t &backdrop : s.backdrops) {
+		backdrop = static_cast<std::uint8_t>(r.get(1));
+	}
+	if (std::ranges::any_of(s.accessories, [](std::uint8_t c) { return c > kAccessoryMax; }) ||
+		std::ranges::any_of(s.backdrops, [](std::uint8_t d) { return d > kBackdropNotOwned; })) {
+		return fail("the script state has a bad Fashion Case");
 	}
 	if (s.soundCycles >= formats::sound::updateCycles) {
 		return fail("the script state's sound clock is past an update");

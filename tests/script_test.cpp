@@ -31,7 +31,7 @@ constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 1
 						callScript = 20, endCalled = 21, getMovement = 685,
 						bufferRivalName = 206, getDoubleTrainer = 233, move = 94, waitMoves = 95,
 						trainerMusic = 234, canFightDouble = 238,
-						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, notLost = 236, notWonOrRan = 237,
+						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrRan = 237,
 						showBoard = 54, buildBoard = 55, boardRequest = 56, waitBoard = 57, boardPage = 58, leaveSign = 59, yesNo = 62,
 						settleTalker = 523,
 						openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232,
@@ -522,6 +522,42 @@ void flow() {
 		script::ScriptState e;
 		PT_CHECK(script::start(e, one(wof), {0, 0, 0}) && script::step(e, commands, one(wof), {}));
 		PT_CHECK(e.whiteOut && e.contexts.size() == 1);
+	}
+
+	// 466 adds to an accessory's count up to 9 and ignores ids 61-99; 469 records each new backdrop's order
+	// (game-scripts.md, Commands 466 and 469). Operands are values: 0x8004 holds 60.
+	{
+		Builder fc(1);
+		fc.entry(0);
+		fc.op(setNumber).u16(0x8004).u16(60);
+		fc.op(giveAccessory).u16(4).u16(1);
+		fc.op(giveAccessory).u16(4).u16(9);
+		fc.op(giveAccessory).u16(70).u16(1);
+		fc.op(giveAccessory).u16(0x8004).u16(3);
+		fc.op(giveBackdrop).u16(0);
+		fc.op(giveBackdrop).u16(5);
+		fc.op(giveBackdrop).u16(0);
+		fc.op(cmd::end);
+		script::ScriptState e;
+		PT_CHECK(runAll(e, fc.done()));
+		std::array<std::uint8_t, script::kAccessoryIds> counts{};
+		counts[4] = 9;
+		counts[60] = 3;
+		PT_CHECK(e.accessories == counts);
+		PT_CHECK(e.backdrops[0] == 0 && e.backdrops[5] == 1 &&
+				 std::ranges::count(e.backdrops, script::kBackdropNotOwned) == script::kBackdropCount - 2);
+		PT_CHECK(script::load(script::save(e)) == e);
+		for (const auto &[command, id] : {std::pair{giveAccessory, 100}, {giveBackdrop, 18}}) {
+			Builder bad(1);
+			bad.entry(0);
+			bad.op(command).u16(static_cast<std::uint16_t>(id));
+			if (command == giveAccessory) {
+				bad.u16(1);
+			}
+			bad.op(cmd::end);
+			script::ScriptState refused;
+			PT_CHECK(!runAll(refused, bad.done()));
+		}
 	}
 
 	// 51 opens the window and goes on; 52 closes it.

@@ -1196,6 +1196,18 @@ black screen and started the common script, but the player was not moved: the ga
 engine sets `ScriptState::whiteOut`; play makes the same white-out as a lost battle's (`Game::whiteOut`) in that frame,
 so the 6 frames and the black screen are not kept, as after a lost battle (O44).
 
+**Commands 466 and 469** (`confirmed` by `tools/harness/script_fashion.py`, from the test-bed script; the explainer
+named the routines and the layout). The Fashion Case: a block in the save at 0x0202A750's result + 0x7F4 (RAM
+0x02282FE8 in the test bed). 466 has two values, an accessory id and a count. Ids 0-60 have 4-bit counts, eight to a
+word, id *i* at bits (*i* % 8) × 4 of word *i* / 8. The count is added and capped at 9: id 4 went 0, 1, then 9 after
+adding 9. Ids 61-99 change nothing (70 ran); 100 or more stops the game (the explainer's reading, `likely`). 469 has
+one value, a backdrop id 0-17. The 18 bytes at the case + 0x28 are by backdrop: 0x12 means not owned, and a new one
+gets the number already owned, so the bytes record the order they came in. Backdrop 0 became 0, backdrop 5 became 1,
+and a second 469 (0) changed nothing. 18 or more stops the game (`likely`). Jubilife's script 4 gives ten accessories
+and three backdrops this way after its battle. The engine keeps both in `ScriptState` (`accessories`, `backdrops`)
+and refuses the ids that stop the game. Play's save file does not write them yet: where the block is in the save file
+was not measured (O102).
+
 **Command 161** (`confirmed` by `tools/harness/script_maprestart.py`, from the test-bed script after the starter
 screen of 180 and 181; the explainer named the routines). No operands. It follows a screen that took the field's
 place (117 uses, most before a 188 fade-in) and starts the field map again; the script goes on when the map runs.
