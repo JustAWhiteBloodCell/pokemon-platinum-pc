@@ -109,7 +109,7 @@ std::array<lua::Field, FieldCount> fieldsOf(const FieldState &s) {
 			 {"z", s.z, INT32_MIN, INT32_MAX},
 			 {"y", s.y, INT32_MIN, INT32_MAX},
 			 {"facing", value(s.facing), 0, value(Facing::Right)},
-			 {"motion", value(s.motion), 0, value(Motion::Jump)},
+			 {"motion", value(s.motion), 0, value(Motion::Slope)},
 			 {"frame", s.frame, 0, kMostU16},
 			 {"length", s.length, 0, kMostU16},
 			 {"frames", static_cast<std::int64_t>(s.frames), 0, INT64_MAX},
@@ -369,7 +369,7 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 	s.z = static_cast<std::int32_t>(get(bytes, at, 4));
 	s.y = static_cast<std::int32_t>(get(bytes, at, 4));
 	const auto facing = get(bytes, at, 1), locked = get(bytes, at, 1), motion = get(bytes, at, 1);
-	if (facing > value(Facing::Right) || locked > 1 || motion > value(Motion::Jump)) {
+	if (facing > value(Facing::Right) || locked > 1 || motion > value(Motion::Slope)) {
 		return fail("the field state has a facing or motion out of range");
 	}
 	s.facing = static_cast<Facing>(facing);
@@ -608,10 +608,11 @@ std::array<std::int32_t, 3> drawnAt(std::int32_t x, std::int32_t z, std::int32_t
 									std::uint16_t frame, std::uint16_t length) {
 	constexpr std::int32_t kTile = FieldWorld::kTileUnits;
 	std::int32_t px = x * kTile + kTile / 2, pz = z * kTile + kTile / 2;
-	const bool moves = motion == Motion::Walk || motion == Motion::Run || motion == Motion::Hop || motion == Motion::Jump;
+	const bool moves = motion == Motion::Walk || motion == Motion::Run || motion == Motion::Hop ||
+					   motion == Motion::Jump || motion == Motion::Slide || motion == Motion::Slope;
 	if (moves && length > 0) {
 		const auto [dx, dz] = ahead(facing);
-		const std::int64_t tiles = motion == Motion::Jump ? kLedgeTiles : 1;
+		const std::int64_t tiles = motion == Motion::Jump ? kLedgeTiles : motion == Motion::Slide ? -1 : 1;
 		const std::int32_t along = static_cast<std::int32_t>(tiles * kTile * frame / length);
 		px += dx * along;
 		pz += dz * along;

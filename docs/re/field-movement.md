@@ -125,7 +125,7 @@ entry 56, bank 7 entry 111, or bank 213 entry 36 with the player's name). That m
 once it is out (the explainer's mask 0xF3; the harness's four presses of B agree). The bag's USE and REGISTER
 call `Game::checkBike`, `useBike` and `setRegistered`. Not made (O112): other registered items; the walking step's sounds on 3 and 0xA4; the explainer's other bike-blocked
 tiles; the bridge state the game keeps (the engine goes by the tile); the check's test of the player's bit 8; the
-sounds; Cycling Road's slope, mud and ramps; getting off on entering a zone where the bike is
+sounds; the forced moves of 0xD7, 0xD8 and 0x20 and the ramps; getting off on entering a zone where the bike is
 not allowed; a save made on the bike.
 
 ## Ledges
@@ -153,6 +153,29 @@ level changes as on open ground. The walk's stride animates the jump, a guess. P
 `jumpHeight` and plays the two sounds (`kJumpSound`, `kLandingSound`). Not made (O113): running into a ledge is not
 measured, as the harness's states have no running shoes; a coasting bike stops at a ledge where the game may jump;
 the dust and grass effects on landing; the bike's hop.
+
+## Slopes
+
+`confirmed` by `tools/harness/field_slopes.py` (from the test-bed script, the player warped by command 190 near the
+one-tile-wide slopes of zones 356 and 353, 0xD9 above 0xDA): before the pad is read, a player on a slope's tile is
+moved by it.
+
+- Facing down, the player is carried down a tile in 4 frames, walking or on the bike, the pad held or not; in gear 1
+  at level 3.
+- Facing up, only the bike in gear 1 at level 3 with up held climbs, at the top level's pace (4 frames a tile, the
+  game's frames slipping to 5 or 6), and rides on. Anyone else, walking, in gear 0, or in gear 1 below level 3 or with
+  up let go, slides back down a tile in 32 frames (33 once), still facing up, the level 0; on the tile below the
+  slope the pad is read again.
+- Each of these steps begins with sound 0x654.
+
+`likely` from the explainer (bike-tiles.txt; not run): facing left or right nothing moves the player; the slide
+needs the tile below free, else nothing happens; a player flag the explainer could not name makes the carry down slow.
+Behaviours 0xD7 and 0xD8 carry the player sideways every step, and 0x20 and another test start other forced moves;
+none of them is made.
+
+In the engine (`scripts/field/step.lua`, `on_slope`): `Motion::Slope` for the carry and the climb (`FRAMES.slope`, or
+the top level's), `Motion::Slide` back a tile (`FRAMES.slide`); play plays 0x654 as either begins (`kSlopeSound`).
+The walk's stride animates both, a guess.
 
 ## Facing a field move's tile
 

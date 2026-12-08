@@ -128,6 +128,9 @@ AudioCue AudioCues::next(const Game &game, bool stepped, std::span<const std::ui
 		if (s.motion == sim::Motion::Bump && motion_ != sim::Motion::Bump) {
 			cue.sounds.push_back(kBumpSound);
 		}
+		if ((s.motion == sim::Motion::Slide || s.motion == sim::Motion::Slope) && s.frame == 0) {
+			cue.sounds.push_back(kSlopeSound);
+		}
 		if (s.motion == sim::Motion::Jump && s.frame == kJumpSoundFrame) {
 			cue.sounds.push_back(kJumpSound);
 		}

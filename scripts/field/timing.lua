@@ -22,4 +22,8 @@ FRAMES = {
 	-- A ledge's jump, two tiles in 32 frames, walking and on the bike at any level (field-movement.md, Ledges;
 	-- tools/harness/field_ledge.py).
 	jump = 31,
+	-- Slopes (field-movement.md, Slopes; tools/harness/field_slopes.py): carried down 4 frames a tile, the slide back
+	-- down 32.
+	slope = 3,
+	slide = 31,
 }

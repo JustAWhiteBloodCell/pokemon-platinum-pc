@@ -66,6 +66,9 @@ public:
 			b->permissions[20 * 32 + 6] = 0x0003;
 			// A ledge jumped down (behaviour 0x3B, bit 15 set as in the game's) at (14, 16).
 			b->permissions[16 * 32 + 14] = 0x803B;
+			// A slope, 0xD9 at (16, 4) above 0xDA at (16, 5).
+			b->permissions[4 * 32 + 16] = 0x00D9;
+			b->permissions[5 * 32 + 16] = 0x00DA;
 			// A narrow bridge along x at (11, 22)-(13, 22), its end (0x70) at (10, 22).
 			b->permissions[22 * 32 + 10] = 0x0070;
 			for (std::size_t x = 11; x <= 13; ++x)
@@ -1263,6 +1266,37 @@ void narrowBridge() {
 	PT_CHECK(r.world.bikeCheck(r.state, r.scripts) == sim::BikeCheck::CantGetOff);  // no getting off on a bridge
 }
 
+// A slope (field-movement.md, Slopes): walking up onto it slides back a tile in 32 frames, facing up; walking down it
+// is carried, 4 frames a tile; the bike's top gear at level 3 climbs it, 4 frames a tile.
+void slopes() {
+	Run r;
+	const auto ready = [&] {
+		if (r.state.frames % 2 == 0)
+			r.step({});
+	};
+	r.state = {0, 16, 7, 0, Facing::Up, Motion::Stand, 0, 0, 1};
+	ready();
+	PT_CHECK(r.hold(up) == 16 && r.hold(up) == 16 && r.state.z == 5);
+	ready();
+	PT_CHECK(r.hold(up) == 32 && r.state.z == 6 && r.state.facing == Facing::Up);
+	r.state = {0, 16, 2, 0, Facing::Down, Motion::Stand, 0, 0, 1};
+	ready();
+	PT_CHECK(r.hold(down) == 16 && r.hold(down) == 16 && r.state.z == 4);
+	ready();
+	PT_CHECK(r.hold({}) == 4 && r.state.z == 5);  // carried, the pad let go
+	ready();
+	PT_CHECK(r.hold({}) == 4 && r.state.z == 6 && r.state.motion == Motion::Stand);
+	r.state = {0, 16, 10, 0, Facing::Up, Motion::Stand, 0, 0, 1};
+	r.scripts.bikeAsked = true;
+	PT_CHECK(r.world.place(r.state, r.scripts).has_value() && r.state.ride == sim::Ride::Bike);
+	r.step({0, 0, true, true});  // the speeding gear
+	std::vector<int> taken;
+	ready();
+	for (int k = 0; k < 7; ++k)
+		taken.push_back(r.hold(up));
+	PT_CHECK((taken == std::vector<int>{12, 8, 6, 4, 4, 4, 4}) && r.state.z == 3 && r.state.speed == sim::kBikeTopSpeed);
+}
+
 // The Bicycle's check and use (field-movement.md, The bicycle): someone with the player, then the flag that keeps the
 // player on, then deep grass, a zone without the bike's bit or surfing refuse it; using it gets on with the bike's
 // music, and again gets off.
@@ -1555,6 +1589,7 @@ int main() {
 	ledges();
 	bikeBlocked();
 	narrowBridge();
+	slopes();
 	doors();
 	saveAndLoad();
 	turnsThenWalks();

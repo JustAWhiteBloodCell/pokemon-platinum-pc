@@ -6,7 +6,7 @@
 -- zone_at(zone, x, z), warp_at(zone, x, z), warp_zone/warp_arrival/warp_x/warp_z(zone, warp), is_water(behaviour),
 -- gym_blocks(zone, x, z, count).
 
-local STAND, TURN, WALK, RUN, BUMP, HOP, PUSH, JUMP = 0, 1, 2, 3, 4, 5, 6, 7
+local STAND, TURN, WALK, RUN, BUMP, HOP, PUSH, JUMP, SLIDE, SLOPE = 0, 1, 2, 3, 4, 5, 6, 7, 8, 9
 local ON_FOOT, BIKE, SURFING = 0, 1, 2
 local STEADY, SPEEDING = 0, 1  -- the bike's gears
 local MOVING = 2  -- the steady gear's speed level while it moves, as the game keeps it
@@ -33,6 +33,9 @@ local LEDGE_TILES = 2  -- tiles a jump moves
 local NO_BIKE = { [0x03] = true, [0xA4] = true, [0xA5] = true, [0xA6] = true, [0xA7] = true }
 -- Narrow bridges, ridden only on the bike and only along them: 0x76-0x79 up and down, 0x7A-0x7D left and right
 -- (field-movement.md, The bicycle: confirmed for 0x76 and 0x7A).
+-- Slopes (field-movement.md, Slopes): facing down the player is carried down; facing up only the bike at its top
+-- level with up held climbs, and anyone else slides back down a tile without turning.
+local SLOPES = { [0xD9] = true, [0xDA] = true }
 local ALONG_Z, ALONG_X = 1, 2
 local BRIDGES = {}
 for b = 0x76, 0x79 do BRIDGES[b] = ALONG_Z end
@@ -157,6 +160,8 @@ local ADVANCE = {
 	[WALK] = stride,
 	[RUN] = stride,
 	[JUMP] = stride,
+	[SLIDE] = stride,
+	[SLOPE] = stride,
 	[TURN] = function(state)
 		if odd(state) and state.cycle < HALF then state.cycle = state.cycle + TURN_STEP end
 	end,
@@ -219,6 +224,27 @@ local function coast(state, input)
 	state.cycle = walking(state.cycle)
 end
 
+-- On a slope's tile, before the pad: the carry down, the bike's climb, or the slide back. Returns whether it moved.
+local function on_slope(state, input, dir)
+	local f = state.facing
+	local ahead_x, ahead_z = state.x + DX[f], state.z + DZ[f]
+	local back_x, back_z = state.x - DX[f], state.z - DZ[f]
+	if f == DOWN and not barred(state, ahead_x, ahead_z, input) then
+		if state.ride == BIKE and state.gear == SPEEDING then state.speed = TOP_SPEED end
+		begin(state, SLOPE, FRAMES.slope)
+		return true
+	end
+	if f ~= UP then return false end
+	if state.ride == BIKE and state.speed == TOP_SPEED and dir == UP and not barred(state, ahead_x, ahead_z, input) then
+		begin(state, SLOPE, FRAMES.bike_speed[TOP_SPEED])
+		return true
+	end
+	if barred(state, back_x, back_z, input) then return false end
+	state.speed = 0
+	begin(state, SLIDE, FRAMES.slide)
+	return true
+end
+
 function step(state, input)
 	state.frames = state.frames + 1
 	if state.ride == BIKE and input.shift == 1 and not KEEPS_GEAR[behaviour(state.zone, state.x, state.z)] then
@@ -231,10 +257,10 @@ function step(state, input)
 		state.frame = state.frame + 1
 		advance(state)
 		if state.frame < state.length then return end
-		local tiles = (state.motion == WALK or state.motion == RUN or state.motion == HOP) and 1
-			or state.motion == JUMP and LEDGE_TILES or 0
+		local tiles = (state.motion == WALK or state.motion == RUN or state.motion == HOP or state.motion == SLOPE) and 1
+			or state.motion == JUMP and LEDGE_TILES or state.motion == SLIDE and -1 or 0
 		begin(state, STAND, 0)
-		if tiles > 0 then
+		if tiles ~= 0 then
 			state.x = state.x + DX[state.facing] * tiles
 			state.z = state.z + DZ[state.facing] * tiles
 			arrive(state, input)
@@ -249,6 +275,9 @@ function step(state, input)
 	-- seen. Motions last an even number of frames from decision to decision, so decisions stay on even frames.
 	if state.frames % 2 == 1 then return end
 	local dir = direction(input)
+	if state.ride ~= SURFING and SLOPES[behaviour(state.zone, state.x, state.z)] and on_slope(state, input, dir) then
+		return
+	end
 	if dir ~= nil and state.ride == BIKE and across(state, dir) then dir = nil end
 	if dir == nil and state.ride == BIKE then
 		coast(state, input)
