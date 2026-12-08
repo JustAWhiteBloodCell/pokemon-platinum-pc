@@ -5,10 +5,12 @@ checked against: block 0 as the card reads it, the game's card record, and the u
 Before the card opens, BLOCK=OFF:HEX writes bytes at block 0 + OFF and RECORD=ID:VALUE sets a record in section 20
 (decrypted, changed, its checksum made again and encrypted, docs/re/trainer-card.md). X, DOWNS Downs (default 2; 3 with the Pokédex given) and
 A open the card from the field menu; REC=OFF:HEX then changes the card record itself as it is built (break at 0x02071EDE, r5). With
-BACK, A turns the card over. The upper screen is taken FRAME frames (default 60) after the card opens or turns.
+BACK, A turns the card over. TAP=X,Y (repeatable) touches the lower screen at (X, Y) for 4 frames, 30 frames apart,
+WAIT frames (default 120) after the card opens. The upper screen is taken FRAME frames (default 60) after the card opens, turns or
+the last tap; with LOWER, the lower screen is taken and compared instead.
 
 Writes BLOCKOUT=PATH (block 0, 0xCF18 bytes, after the changes), RECOUT=PATH (the 0x66C-byte record) and GAME=PATH.ppm
-(the upper screen). With PICTURE=PATH.ppm (the engine's picture), every pixel must equal the game's at 5 bits a colour
+(the screen taken). With PICTURE=PATH.ppm (the engine's picture), every pixel must equal the game's at 5 bits a colour
 but for the boxes SKIP=X0,Y0,X1,Y1; DIFF=PATH.ppm shows the game's screen with the differing pixels in magenta. Prints
 the count and exits 1 if any differs. About 15 s, without the JIT.
 usage: run.sh tools/harness/card_picture.py ROM STATE.dst [OPTION ...]
@@ -78,15 +80,27 @@ def main() -> int:
     if "BACK" in opts:
         nds.run(120)
         nds.press("a", frames=4, release=0)
-    nds.run(frame - 1)
-    nds.run(1, render=1)
+    taps = values("TAP=")
+    if taps:
+        nds.run(int(value("WAIT=") or 120))
+    for i, tap in enumerate(taps):
+        x, y = (int(v) for v in tap.split(","))
+        nds.touch(x, y)
+        nds.run(4)
+        nds.touch(None)
+        if i + 1 < len(taps):
+            nds.run(30)
+    nds.run(frame - 2)
+    nds.run(2, render=2)
     nds.hook("exec", RECORD_BREAK, None)
     if "record" not in got:
         print("card: the record was not built")
         return 1
     if value("RECOUT="):
         Path(value("RECOUT=")).write_bytes(got["record"])
-    top = bytearray(nds.screens()[:256 * 192 * 3])
+    lower = "LOWER" in opts
+    half = 256 * 192 * 3
+    top = bytearray(nds.screens()[half:] if lower else nds.screens()[:half])
     if value("GAME="):
         Path(value("GAME=")).write_bytes(b"P6\n256 192\n255\n" + bytes(top))
     picture = value("PICTURE=")
@@ -105,7 +119,8 @@ def main() -> int:
             if any(a >> 3 != b >> 3 for a, b in zip(ours, top[o:o + 3])):
                 differ += 1
                 top[o:o + 3] = b"\xff\x00\xff"
-    print(f"trainer card {'back' if 'BACK' in opts else 'front'}: {differ} of {shown} pixels differ")
+    side = "lower screen" if lower else "back" if "BACK" in opts else "front"
+    print(f"trainer card {side}: {differ} of {shown} pixels differ")
     if value("DIFF="):
         Path(value("DIFF=")).write_bytes(b"P6\n256 192\n255\n" + bytes(top))
     nds.close()

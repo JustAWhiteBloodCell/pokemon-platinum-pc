@@ -27,6 +27,15 @@ constexpr std::uint16_t kInk = 0xF1, kShadow = 0xF2, kSignature = 1;
 constexpr std::int32_t kNarrowEdge = 136, kWideEdge = 224, kColonX = 205, kWinsX = 112, kWinsEdge = 160, kLossesX = 176;
 constexpr unsigned kSignatureX = 4, kSignatureY = 14, kSignatureColumns = 24, kSignatureRows = 8;
 constexpr std::int32_t kScaleOne = 0x1000, kFlipTall = 0x1080, kCentreX = 128, kCentreY = 96;
+constexpr std::size_t kCaseColors = 13, kCaseTiles = 29, kCaseScreen = 38, kLidTiles = 30, kLidScreen = 39;
+constexpr std::size_t kSpriteTiles = 33, kSpriteColors = 14, kBadgeColors = 16, kCells = 44, kAnimations = 46;
+// The sprites' sequences and places on the lower screen (trainer-card.md, Badge case).
+constexpr std::size_t kShine = 8, kBrightShine = 9, kButton = 10, kBadgeLevels = 4;
+constexpr std::array<std::array<std::int32_t, 2>, 8> kBadgeAt{{{24, 40}, {80, 40}, {136, 40}, {192, 40},
+															   {24, 72}, {80, 72}, {136, 72}, {192, 72}}};
+constexpr std::array<std::array<std::int32_t, 2>, 8> kShineAt{{{24, 40}, {80, 40}, {136, 40}, {192, 40},
+															   {24, 96}, {80, 96}, {136, 96}, {192, 96}}};
+constexpr std::array<std::int32_t, 2> kButtonAt{96, 136};
 
 struct Window {
 	std::int32_t x, y;  // in tiles
@@ -294,12 +303,51 @@ Result<CardArt> readCardArt(const fs::Tree &tree) {
 	}
 	art.words = std::move(*words);
 	art.months = std::move(*months);
+	auto caseColors = member<formats::g2d::Palettes>(tree, kCaseColors, formats::g2d::readPalettes);
+	auto caseTiles = member<formats::g2d::Tiles>(tree, kCaseTiles, formats::g2d::readTiles);
+	auto lidTiles = member<formats::g2d::Tiles>(tree, kLidTiles, formats::g2d::readTiles);
+	auto spriteTiles = member<formats::g2d::Tiles>(tree, kSpriteTiles, formats::g2d::readTiles);
+	auto caseScreen = member<formats::g2d::Screen>(tree, kCaseScreen, formats::g2d::readScreen);
+	auto lidScreen = member<formats::g2d::Screen>(tree, kLidScreen, formats::g2d::readScreen);
+	auto spriteColors = member<formats::g2d::Palettes>(tree, kSpriteColors, formats::g2d::readPalettes);
+	auto cells = member<formats::g2d::Cells>(tree, kCells, formats::g2d::readCells);
+	auto animations = member<formats::g2d::Animations>(tree, kAnimations, formats::g2d::readAnimations);
+	if (!caseColors || !caseTiles || !lidTiles || !spriteTiles || !caseScreen || !lidScreen || !spriteColors || !cells ||
+		!animations) {
+		return std::unexpected(!caseColors ? caseColors.error() : !caseTiles ? caseTiles.error() : !lidTiles ? lidTiles.error()
+							   : !spriteTiles ? spriteTiles.error() : !caseScreen ? caseScreen.error()
+							   : !lidScreen ? lidScreen.error() : !spriteColors ? spriteColors.error()
+							   : !cells ? cells.error() : animations.error());
+	}
+	if (caseColors->colors.size() < 256 || spriteColors->colors.size() < 16 * (kShine + 1) ||
+		animations->sequences.size() <= kButton || cells->cells.size() < kBadgeAt.size()) {
+		return std::unexpected(Error{std::string(kArchive) + ": too few colours, cells or animations for the badge case"});
+	}
+	art.caseColors = std::move(caseColors->colors);
+	art.caseTiles = std::move(*caseTiles);
+	art.lidTiles = std::move(*lidTiles);
+	art.spriteTiles = std::move(*spriteTiles);
+	art.caseScreen = std::move(*caseScreen);
+	art.lidScreen = std::move(*lidScreen);
+	art.spriteColors = std::move(*spriteColors);
+	art.cells = std::move(*cells);
+	art.animations = std::move(*animations);
+	for (std::size_t i = 0; i < art.badgeColors.size(); ++i) {
+		auto badge = member<formats::g2d::Palettes>(tree, kBadgeColors + i, formats::g2d::readPalettes);
+		if (!badge || badge->colors.size() < 16 * kBadgeLevels) {
+			return std::unexpected(badge ? Error{std::string(kArchive) + " member " + std::to_string(kBadgeColors + i) +
+												 ": fewer than 4 rows of colours"}
+										 : badge.error());
+		}
+		art.badgeColors[i] = std::move(badge->colors);
+	}
 	return art;
 }
 
 CardScreen openCardScreen(const sim::card::Card &card) {
 	CardScreen screen{card};
 	screen.clock = kCardClockStart;
+	screen.frames = kCardShineStart;
 	return screen;
 }
 
@@ -324,8 +372,27 @@ std::int32_t cardFlipScale(std::uint8_t flip) {
 }
 
 void stepCardScreen(CardScreen &screen, const input::Actions &pressed) {
-	screen.confirm = screen.confirm || input::has(pressed, input::Action::Confirm);
-	screen.cancel = screen.cancel || input::has(pressed, input::Action::Cancel);
+	using input::Action;
+	++screen.frames;
+	const bool still = screen.flip == 0 && screen.lidMoving == 0;
+	if (still && input::has(pressed, screen.showCase ? Action::Up : Action::Down)) {
+		screen.showCase = !screen.showCase;
+		screen.confirm = screen.tap = false;
+	} else if (screen.showCase) {
+		screen.tap = screen.tap || input::has(pressed, Action::Confirm);
+	} else {
+		screen.confirm = screen.confirm || input::has(pressed, Action::Confirm);
+	}
+	screen.cancel = screen.cancel || input::has(pressed, Action::Cancel);
+	if (screen.lidMoving != 0) {
+		++screen.lidClock;
+		if (screen.lidClock >= kCardLidFirst && (screen.lidClock - kCardLidFirst) % 2 == 0) {
+			screen.lid = static_cast<std::uint8_t>(screen.lid + screen.lidMoving);
+			if (screen.lid == 0 || screen.lid == kCardLidSteps) {
+				screen.lidMoving = 0;
+			}
+		}
+	}
 	screen.odd = !screen.odd;
 	if (!screen.odd) {
 		return;
@@ -339,15 +406,22 @@ void stepCardScreen(CardScreen &screen, const input::Actions &pressed) {
 		if (screen.flip > kCardFlipTicks) {
 			screen.flip = 0;
 		}
-		screen.confirm = screen.cancel = false;
+		screen.confirm = screen.cancel = screen.tap = false;
 		return;
 	}
-	if (screen.confirm) {
+	if (screen.lidMoving != 0) {
+		screen.confirm = screen.cancel = screen.tap = false;
+		return;
+	}
+	if (screen.tap) {
+		screen.lidMoving = screen.lid == 0 ? 1 : -1;
+		screen.lidClock = 0;
+	} else if (screen.confirm) {
 		screen.flip = 1;
 	} else if (screen.cancel) {
 		screen.closed = true;
 	}
-	screen.confirm = screen.cancel = false;
+	screen.confirm = screen.cancel = screen.tap = false;
 }
 
 render::Picture cardPicture(const CardArt &art, const CardScreen &screen) {
@@ -379,6 +453,84 @@ render::Picture cardPicture(const CardArt &art, const CardScreen &screen) {
 				}
 			}
 			putPixel15(out, static_cast<std::int64_t>(x), static_cast<std::int64_t>(y), colors[index >= 0 ? static_cast<std::size_t>(index) : 0]);
+		}
+	}
+	return out;
+}
+
+std::int32_t cardLidScale(std::uint8_t step) {
+	std::int32_t scale = kScaleOne;
+	for (std::uint8_t k = 1; k <= std::min(step, kCardLidSteps); ++k) {
+		scale -= k <= 5 ? 0x80 : k <= 10 ? 0x100 : 0x200;
+	}
+	return scale;
+}
+
+std::uint8_t badgeLevel(std::uint32_t polish) {
+	return polish < 100 ? 0 : polish < 140 ? 1 : polish < 170 ? 2 : polish < 190 ? 3 : 4;
+}
+
+render::Picture badgeCasePicture(const CardArt &art, const CardScreen &screen) {
+	std::vector<std::uint16_t> colors = art.caseColors;
+	std::copy_n(art.versionColors.begin(), 16, colors.begin());
+	Plane caseLayer(kWidth * kHeight, -1), lid(kWidth * kHeight, -1);
+	drawScreen(caseLayer, art.caseScreen, art.caseTiles);
+	drawScreen(lid, art.lidScreen, art.lidTiles);
+	render::Picture out{{kWidth, kHeight}, std::vector<std::uint8_t>(kWidth * kHeight * 4)};
+	for (std::size_t y = 0; y < kHeight; ++y) {
+		for (std::size_t x = 0; x < kWidth; ++x) {
+			const std::int16_t index = caseLayer[y * kWidth + x];
+			putPixel15(out, static_cast<std::int64_t>(x), static_cast<std::int64_t>(y),
+					   colors[index >= 0 ? static_cast<std::size_t>(index) : 0]);
+		}
+	}
+	// The badges lie under the lid, which hides them while it is shut.
+	formats::g2d::Palettes sprites = art.spriteColors;
+	const auto cellOf = [&](std::size_t sequence) {
+		const formats::g2d::Sequence &q = art.animations.sequences[sequence];
+		if (q.frames.empty()) {
+			return std::size_t{0};
+		}
+		std::uint32_t total = 0;
+		for (const formats::g2d::Frame &f : q.frames) {
+			total += std::max<std::uint32_t>(f.duration, 1);
+		}
+		std::uint32_t t = screen.frames % total;
+		for (const formats::g2d::Frame &f : q.frames) {
+			const std::uint32_t d = std::max<std::uint32_t>(f.duration, 1);
+			if (t < d) {
+				return std::size_t{f.element.cell};
+			}
+			t -= d;
+		}
+		return std::size_t{q.frames.back().element.cell};
+	};
+	for (std::size_t i = 0; i < kBadgeAt.size(); ++i) {
+		if ((screen.card.badges[i] & 1) == 0) {
+			continue;
+		}
+		const std::uint8_t level = badgeLevel(screen.card.badges[i] >> 1);
+		const std::size_t row = level < kBadgeLevels ? kBadgeLevels - 1 - level : 0;
+		std::copy_n(art.badgeColors[i].begin() + static_cast<std::ptrdiff_t>(16 * row), 16,
+					sprites.colors.begin() + static_cast<std::ptrdiff_t>(16 * i));
+		drawCellAt(out, art.cells, cellOf(i), art.spriteTiles, sprites, kBadgeAt[i][0], kBadgeAt[i][1]);
+		if (level >= 3) {
+			drawCellAt(out, art.cells, cellOf(level == 3 ? kShine : kBrightShine), art.spriteTiles, sprites,
+					   kShineAt[i][0], kShineAt[i][1]);
+		}
+	}
+	// The lid is squeezed about its top edge: the hardware's step down the lid per line, 8.8 fixed point.
+	const std::int64_t step = std::int64_t{256} * kScaleOne / cardLidScale(screen.lid);
+	for (std::size_t y = 0; y < kHeight; ++y) {
+		const std::int64_t sy = static_cast<std::int64_t>(y) * step >> 8;
+		if (sy >= static_cast<std::int64_t>(kHeight)) {
+			break;
+		}
+		for (std::size_t x = 0; x < kWidth; ++x) {
+			const std::int16_t index = lid[static_cast<std::size_t>(sy) * kWidth + x];
+			if (index >= 0) {
+				putPixel15(out, static_cast<std::int64_t>(x), static_cast<std::int64_t>(y), colors[static_cast<std::size_t>(index)]);
+			}
 		}
 	}
 	return out;

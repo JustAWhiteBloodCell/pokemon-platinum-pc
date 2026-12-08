@@ -61,6 +61,43 @@ void colon() {
 	PT_CHECK(frame == 51);  // 15 ticks off
 }
 
+// Down shows the case; Confirm there starts the lid at the next tick, a step every second frame from 7 frames after
+// it; Up goes back to the card. Keys wait while the lid moves.
+void lid() {
+	using input::Action;
+	apps::CardScreen s = apps::openCardScreen({});
+	PT_CHECK(s.frames == apps::kCardShineStart);
+	apps::stepCardScreen(s, press(Action::Down));  // a tick
+	PT_CHECK(s.showCase && s.flip == 0);
+	apps::stepCardScreen(s, press(Action::Confirm));  // not a tick: waits
+	PT_CHECK(s.lidMoving == 0 && s.flip == 0);
+	apps::stepCardScreen(s, {});
+	PT_CHECK(s.lidMoving == 1 && s.lid == 0 && s.flip == 0);
+	std::vector<int> stepsAt;
+	for (int f = 1; f <= 40 && s.lidMoving != 0; ++f) {
+		const std::uint8_t before = s.lid;
+		apps::stepCardScreen(s, press(f % 2 == 0 ? Action::Up : Action::Cancel));  // not read while it moves
+		if (s.lid != before) {
+			stepsAt.push_back(f);
+		}
+	}
+	PT_CHECK(stepsAt.size() == apps::kCardLidSteps && stepsAt.front() == 7 && stepsAt.back() == 33);
+	PT_CHECK(s.lid == apps::kCardLidSteps && s.showCase && !s.closed);
+	apps::stepCardScreen(s, press(Action::Confirm));
+	apps::stepCardScreen(s, {});
+	PT_CHECK(s.lidMoving == -1);
+	for (int f = 0; f < 40 && s.lidMoving != 0; ++f) {
+		apps::stepCardScreen(s, {});
+	}
+	PT_CHECK(s.lid == 0);
+	apps::stepCardScreen(s, press(Action::Up));
+	PT_CHECK(!s.showCase);
+	PT_CHECK(apps::cardLidScale(0) == 0x1000 && apps::cardLidScale(5) == 0xD80 && apps::cardLidScale(10) == 0x880 &&
+			 apps::cardLidScale(14) == 0x80);
+	PT_CHECK(apps::badgeLevel(99) == 0 && apps::badgeLevel(100) == 1 && apps::badgeLevel(169) == 2 &&
+			 apps::badgeLevel(189) == 3 && apps::badgeLevel(199) == 4);
+}
+
 // With PT_ROM: the art reads, and the front, the back and a turn's frame differ.
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
@@ -93,6 +130,16 @@ void playersRom() {
 	s = apps::openCardScreen(card);
 	s.colon = false;
 	PT_CHECK(apps::cardPicture(*art, s).rgba != front.rgba);
+	// The case: the lid shut, open with no badge, open with one; a shine's frames differ.
+	s = apps::openCardScreen(card);
+	const render::Picture shut = apps::badgeCasePicture(*art, s);
+	PT_CHECK(shut.extent.width == 256 && shut.extent.height == 192 && shut.rgba.size() == 256 * 192 * 4);
+	s.lid = apps::kCardLidSteps;
+	const render::Picture empty = apps::badgeCasePicture(*art, s);
+	s.card.badges[0] = 1 + 2 * 195;
+	const render::Picture one = apps::badgeCasePicture(*art, s);
+	s.frames += 4;
+	PT_CHECK(shut.rgba != empty.rgba && empty.rgba != one.rgba && apps::badgeCasePicture(*art, s).rgba != one.rgba);
 }
 
 }  // namespace
@@ -101,6 +148,7 @@ int main() {
 	scales();
 	turn();
 	colon();
+	lid();
 	playersRom();
 	return test::finish("card_screen_test");
 }

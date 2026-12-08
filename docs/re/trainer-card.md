@@ -92,8 +92,7 @@ test 2, the other indexes and flags, and the thresholds are `likely` (the explai
 
 ## The upper screen
 
-The card screen draws only the upper screen with keys; the lower screen (the badge case, its lid and rubbing) is
-touch only and is not described here. All art is in `graphic/trainer_case.narc`. Words are bank 616, months bank 414
+The card's keys act on the upper screen; the lower screen, the badge case, is touch only ([The badge case](#the-badge-case)). All art is in `graphic/trainer_case.narc`. Words are bank 616, months bank 414
 (message m − 1 for month m).
 
 **Layers.** Three layers are drawn, from the back:
@@ -166,3 +165,53 @@ pixels differ at the seventh step, from how the hardware scales.
 - 0x5DC as B closes it.
 
 Only A and B do anything on the upper screen.
+
+## The badge case
+
+The lower screen holds the badge case under a lid with the Gym Leaders on it. Touching the lid's button opens or
+closes the lid; the badges under it can be tapped and rubbed. Where to look came from the explainer
+(`~/pt-explainer/out/trainer-card.txt`).
+
+**Runs.** `tools/harness/card_picture.py` with LOWER takes the lower screen. REC=0x48:... sets the record's eight badge
+words (bit 0 owned, the polish above it) as the card is built; TAP=135,165 touches the lid's button 120 frames
+(WAIT=) after the card opens; FRAME= is when the picture is taken after the last tap. `card_screen_view --lower 1
+--lid N --frames N` draws the engine's. The badge words in every run: polish 0, 100, 140, 170, 190 and 195, badge 7
+not owned, and 199. `.harness/scratch/case/lid.py` logs the BG3 scale registers (0x04000030) and the sound routine
+(0x02005748) each frame.
+
+| Run | Taps | Frame | The lid's step | Pixels differing |
+|---|---|---|---|---|
+| k0 | none | 200 | 0, shut | 0 |
+| k1 | one | 200 | 14, open | 0 (with the shines' phase below) |
+| m13, m29, m31 | one | 13, 29, 31 | 5, 13, 14 | 0 |
+| n13, n27 | two, 34 frames apart | 13, 27 | 9, 2 (closing) | 0 |
+
+**Art** (`confirmed` by k0 and k1). All in `graphic/trainer_case.narc`:
+- colours: member 13, all 256, with the version's 16 (member 10) over colours 0-15;
+- the case: 16-colour tiles 29 with screen 38, under everything;
+- the lid: 256-colour tiles 30 with screen 39, over everything; shut, it hides the badges;
+- sprites: tiles 33, colours 14, cells 44, animations 46. Badge i (0-7) is sequence i, its cell's colour row i, at
+  (24 + 56 × (i mod 4), 40 + 32 × (i div 4)), the cell's (0, 0) there. A badge not owned is not drawn.
+
+**Polish.** A badge's polish p is its word shifted right by 1. Its level is 0 under 100, 1 under 140, 2 under 170, 3
+under 190, else 4. Its colour row is row 3 − level of member 16 + i (row 0 at level 4). Level 3 adds sequence 8 (four
+cells, 8 frames each) and level 4 sequence 9 (four cells, 4 frames each), at (24 + 56 × (i mod 4), 40 + 56 × (i div
+4)). `confirmed` by k1: each level's colours and shines match.
+
+**The shines' phase.** Both sequences advance one cell step a frame and loop. Their clock counts from 8 frames before
+the open sound (0x695) plays, which is 28 frames after A in the field menu: with the clock at 8 on the frame the sound
+plays, pictures taken 200, 201, 203, 204 and 208 frames after the tap and 8 frames later in the opening (WAIT=128)
+each match only the cells this clock gives. `confirmed` to the 4-frame step of sequence 9.
+
+**The lid.** A tap on the button plays 0x699 (`confirmed`, lid.py). The card reads it at its next tick (it runs every
+second frame); 7 frames later the lid takes its first step, then one every 2 frames, 14 in all. The lid is squeezed
+toward its top edge: after step k its vertical scale is 0x1000 less 0x80 for each of steps 1-5, 0x100 for each of
+6-10 and 0x200 for each of 11-14, ending at 0x80. The hardware steps 256 × 0x1000 / scale (8.8 fixed point) down
+the lid per line. `confirmed`: lid.py reads these steps in 0x04000036 every 2 frames from 6 frames after the tick
+(the same frames when the tap comes one frame later), and the pictures show each one frame later still (m13, m29,
+m31). A second tap runs it back the same way to step 0 (n13, n27). The badges stay drawn under the lid all the time.
+
+**Not run.** The button's press frames (sequence 10 and the case's tiles at 14-17, 19-22), tapping a badge (sound
+0x694 at a pitch by badge and level), rubbing (polish up by 1 per 1, 3, 4, 15 or 15 counted frames by level, sounds
+0x692 and 0x693), and polish written back on closing are the explainer's reading only (`likely`).
+

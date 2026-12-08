@@ -40,17 +40,35 @@ The field menu (`FieldMenus`) opens it on the player entry. It plays sound 0x695
 0x5DC as it closes. Cancel goes back to the menu with the cursor on the player. `tests/field_menu_test.cpp` (`cardInPlay`)
 opens it in play, compares the front and back with the screen's pictures and closes it.
 
+## The badge case
+
+The DS shows the badge case on the lower screen; play shows one screen, so the case takes the card's place:
+- **Down** on the card shows the case, **Up** on the case shows the card. The game has no such keys; neither has a
+  sound.
+- **Confirm** on the case presses the lid's button, as a touch there does: sound 0x699, then the lid opens or shuts
+  in 14 steps, 2 frames apart, from 7 frames after the card's next tick.
+- **Cancel** closes the card, from either. No key is read while the lid moves.
+
+`badgeCasePicture` draws the lower screen: the case, the badges owned in their polish's colours with their shines,
+and the lid squeezed toward the top (re/trainer-card.md, The badge case). The shines' clock starts at 8 as the card
+opens (`kCardShineStart`). Tested in `tests/card_screen_test.cpp` (`lid`).
+
+The field menu does not show the case yet: play draws only the card (O100).
+
 ## Checking
 
 `tools/harness/card_picture.py` opens the card in the game. With BLOCK=, RECORD= and REC= it changes the save or the
 record first. With PICTURE= it compares the upper screen with the engine's picture from `card_screen_view`.
 - Fronts and backs: 0 pixels differ in five runs (re/trainer-card.md).
+- With LOWER, TAP= and `card_screen_view --lower 1`: the case shut, open, and mid-way opening and shutting, 0 pixels
+  differ in seven runs.
 - A turning card's frames: about 10% of pixels differ, from the hardware's scaling (O100).
 
 ## Not done
 
 All of these are in O100:
-- the lower screen: the badge case, its lid, rubbing the badges;
+- the badge case in play (it is drawn, but the field menu does not show it yet);
+- tapping and rubbing the badges, the polish they gain, and the lid button's press frames;
 - the fades in and out;
 - other versions' and Union Room figures;
 - record caps per record;

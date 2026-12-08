@@ -1,11 +1,12 @@
 // The trainer card from the player's ROM (docs/design/trainer-card.md), for checking against the game's.
 //
 // usage: card_screen_view [--rom ROM] [--record GAME.bin] [--block BLOCK0.bin] [--picture OUT.ppm] [--back 1]
-//                         [--colon 1]
+//                         [--colon 1] [--lower 1] [--lid N] [--frames N]
 //   --record  the game's card record (tools/harness/card_picture.py RECOUT=); the card drawn, unless --block is given
 //   --block   block 0 as the game holds it (BLOCKOUT=): the card built from it is drawn, and with --record compared
 //             with the game's field by field; exits 1 if any differs
 //   --back    the back; --colon 1 the clock's colon shown; --flip N tick N of a turn
+//   --lower   the lower screen, the badge case: --lid N its lid's steps (14 open), --frames N frames since it opened
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -89,8 +90,9 @@ int compare(const sim::card::Card &ours, const sim::card::Card &game) {
 int main(int argc, char **argv) {
 	std::string romPath = std::getenv("PT_ROM") != nullptr ? std::getenv("PT_ROM") : "";
 	std::string picture, recordPath, blockPath;
-	bool back = false, colon = false;
-	std::uint8_t flip = 0;
+	bool back = false, colon = false, lower = false;
+	std::uint8_t flip = 0, lid = 0;
+	std::uint32_t frames = 0;
 	for (int i = 1; i + 1 < argc; i += 2) {
 		const std::string_view arg = argv[i];
 		const std::string value = argv[i + 1];
@@ -106,6 +108,12 @@ int main(int argc, char **argv) {
 			back = value != "0";
 		} else if (arg == "--flip") {
 			flip = static_cast<std::uint8_t>(std::atoi(value.c_str()));
+		} else if (arg == "--lower") {
+			lower = value != "0";
+		} else if (arg == "--lid") {
+			lid = static_cast<std::uint8_t>(std::atoi(value.c_str()));
+		} else if (arg == "--frames") {
+			frames = static_cast<std::uint32_t>(std::atol(value.c_str()));
 		} else if (arg == "--colon") {
 			colon = value != "0";
 		} else {
@@ -159,5 +167,7 @@ int main(int argc, char **argv) {
 	screen.back = back;
 	screen.colon = colon;
 	screen.flip = flip;
-	return write(apps::cardPicture(*art, screen), picture) != 0 ? 1 : status;
+	screen.lid = lid;
+	screen.frames = frames;
+	return write(lower ? apps::badgeCasePicture(*art, screen) : apps::cardPicture(*art, screen), picture) != 0 ? 1 : status;
 }
