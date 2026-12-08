@@ -185,6 +185,7 @@ enum class Command : std::uint16_t {
 	AddRecord = 566,
 	RecordRoom = 568,
 	HealMachine = 571,
+	FirstNotEgg = 583,
 	WearSavingLook = 600,
 	DropSavingLook = 601,
 	AddScore = 608,

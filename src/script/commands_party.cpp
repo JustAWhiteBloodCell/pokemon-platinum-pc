@@ -410,6 +410,16 @@ Result<std::uint16_t> partyCountAnswer(Machine &m) {
 	return static_cast<std::uint16_t>(m.input().partySpecies->size());
 }
 
+// 583 (game-scripts.md, Command 583): the first party slot that is not an egg, or 0 with none.
+Result<std::uint16_t> firstNotEggAnswer(Machine &m) {
+	if (!m.input().partySpecies) {
+		return fail("583 asks for the party, and no party is given here");
+	}
+	const std::vector<std::uint16_t> &party = *m.input().partySpecies;
+	const auto it = std::ranges::find_if(party, [](std::uint16_t species) { return species != 0; });
+	return static_cast<std::uint16_t>(it == party.end() ? 0 : it - party.begin());
+}
+
 Result<std::uint16_t> hasWatchAnswer(Machine &m) {
 	return static_cast<std::uint16_t>((m.state().watch & kWatchGiven) != 0);
 }
@@ -478,6 +488,7 @@ void addPartyCommands(Commands &c) {
 	c.set(Command::PartyMemberSpecies, given(Command::PartyMemberSpecies, partyMemberSpeciesAnswer));
 	c.set(Command::MemberWithMove, onMemberWithMove);
 	c.set(Command::PartyCount, given(Command::PartyCount, partyCountAnswer));
+	c.set(Command::FirstNotEgg, given(Command::FirstNotEgg, firstNotEggAnswer));
 	c.set(Command::LoadTrade, onLoadTrade);
 	c.set(Command::TradeWanted, given(Command::TradeWanted, tradeWantedAnswer));
 	c.set(Command::MakeTrade, onMakeTrade);
