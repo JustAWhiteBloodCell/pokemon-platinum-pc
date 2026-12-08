@@ -2,6 +2,7 @@
 
 #include "apps/battle_screen.h"
 #include "apps/menu_draw.h"
+#include "assets/battle_art.h"
 #include "formats/encounters.h"
 #include "formats/species.h"
 
@@ -405,6 +406,18 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 		} else if (!dex_->entry) {
 			dexEntry_.reset();
 		}
+		if (dex_->area && !dexArea_ && dexEntry_) {
+			// Play does not keep the game's clock in a form the page reads, so it shows the day's areas (O99).
+			auto area = apps::dexArea(dexAreaArt_, dexEntry_->species, 1, dex_->national);
+			if (area) {
+				dexArea_ = std::move(*area);
+			} else {
+				dexError_ = area.error();
+				dex_->area = false;
+			}
+		} else if (!dex_->area) {
+			dexArea_.reset();
+		}
 		if (dex_->closed) {
 			dex_.reset();
 		}
@@ -610,8 +623,9 @@ rom::Result<FieldMenus> FieldMenus::create(const fs::Tree &tree, std::vector<std
 	out.moveNames_ = std::move(*moves);
 	auto dexArt = readDexArt(tree);
 	auto dexPage = dexArt ? readDexEntryArt(tree) : std::unexpected(dexArt.error());
-	if (!dexPage) {
-		return std::unexpected(rom::Error{"the Pokédex's screen: " + dexPage.error().message});
+	auto areaArt = dexPage ? readDexAreaArt(tree, *dexPage) : std::unexpected(dexPage.error());
+	if (!areaArt) {
+		return std::unexpected(rom::Error{"the Pokédex's screen: " + areaArt.error().message});
 	}
 	auto cardArt = readCardArt(tree);
 	if (!cardArt) {
@@ -625,6 +639,7 @@ rom::Result<FieldMenus> FieldMenus::create(const fs::Tree &tree, std::vector<std
 	out.optionsArt_ = std::move(*optionsArt);
 	out.dexArt_ = std::move(*dexArt);
 	out.dexPage_ = std::move(*dexPage);
+	out.dexAreaArt_ = std::move(*areaArt);
 	out.saveInfoBank_ = std::move(*info);
 	out.placeNames_ = std::move(*placeNames);
 	out.places_ = std::move(*places);
@@ -688,6 +703,21 @@ rom::Result<DexEntry> FieldMenus::dexEntryOf(const DexScreen &screen) const {
 	}
 	return readDexEntry(*tree_, dexArt_, shown.species, dexRowNumber(dexArt_, screen, screen.cursor), shown.caught,
 						screen.national, types, *banks);
+}
+
+const formats::Image *FieldMenus::dexSprite(std::uint16_t species) {
+	if (species == 0) {
+		return nullptr;
+	}
+	auto [at, added] = dexSprites_.try_emplace(species);
+	if (added) {
+		// A species the sprite reader refuses (O41) shows no picture rather than failing the screen.
+		auto sprite = assets::pokemonSprite(*tree_, {species});
+		if (sprite) {
+			at->second = std::move(sprite->picture);
+		}
+	}
+	return at->second ? &*at->second : nullptr;
 }
 
 rom::Result<void> FieldMenus::keep(render::Renderer &renderer, std::shared_ptr<const render::Texture> &texture,
@@ -796,10 +826,17 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 		return {};
 	}
 	if (dex_) {
-		const std::tuple<std::uint16_t, bool> key{dex_->cursor, dex_->entry};
+		const std::tuple<std::uint16_t, bool, bool> key{dex_->cursor, dex_->entry, dex_->area};
 		if (dexDrawn_ != key || !dexTexture_) {
+			const auto &rows = dex_->listing.rows;
+			const std::uint16_t species = dex_->cursor < rows.size() && rows[dex_->cursor]
+											  ? dex_->listing.entries.at(*rows[dex_->cursor]).species
+											  : 0;
+			const formats::Image *sheet = dexSprite(species);
 			const render::Picture picture =
-				dexEntry_ ? dexEntryPicture(dexArt_, dexPage_, *dexEntry_) : dexListPicture(dexArt_, *dex_);
+				dexArea_ && dexEntry_ ? dexAreaPicture(dexArt_, dexPage_, dexAreaArt_, *dexArea_, sheet)
+				: dexEntry_			  ? dexEntryPicture(dexArt_, dexPage_, *dexEntry_, sheet)
+									  : dexListPicture(dexArt_, *dex_, sheet);
 			if (auto kept = keep(renderer, dexTexture_, picture); !kept) {
 				return std::unexpected(kept.error());
 			}

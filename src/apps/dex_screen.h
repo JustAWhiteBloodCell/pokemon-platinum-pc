@@ -49,6 +49,7 @@ struct DexScreen {
 	bool national = false;
 	std::uint16_t cursor = 0;
 	bool entry = false;  // the cursor's species' entry page is open
+	bool area = false;   // and its area page over it
 	bool closed = false;
 };
 
@@ -60,7 +61,8 @@ struct DexScreen {
 [[nodiscard]] std::uint16_t dexRowNumber(const DexArt &art, const DexScreen &screen, std::size_t row);
 
 // One frame. On the list, Up and Down move the cursor a row within the list, Confirm on a species opens its entry
-// page, and Cancel closes the screen; on the entry page, Cancel goes back to the list.
+// page, and Cancel closes the screen; on the entry page, Right opens the area page and Cancel goes back to the list; on
+// the area page, Left goes back to the entry page and Cancel to the list.
 void stepDexScreen(DexScreen &screen, const input::Actions &pressed);
 
 // Where the Pokémon's picture's 80 x 80 sheet stands, its top left, on the list page; the entry page's is

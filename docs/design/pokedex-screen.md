@@ -3,8 +3,8 @@
 The Pokédex's list page and entry page: what the game draws on the upper screen, as the harness showed it, and what
 the engine does of it: `src/apps/dex_screen.*`, tested by `tests/dex_screen_test.cpp`. What the list holds and in what
 order is [pokedex.md](../re/pokedex.md), The list, and the entry page's text banks are its The text; this page is only
-their pictures. The field menu opens it in play ([field-menus.md](field-menus.md)). The lower screen and the area
-page's markers are not done.
+their pictures. The field menu opens it in play ([field-menus.md](field-menus.md)), with the pictures and the area page. The lower
+screen and the area page's markers are not done.
 
 ## The list page
 
@@ -87,7 +87,8 @@ The game draws it on the 3D layer (BG0), which the harness shows when it renders
 frame late). It is the species' front battle sprite (`assets::pokemonSprite`, the male's), its 80 x 80 sheet's top
 left at (16, 41) on the list page and (8, 33) on the entry page, the same for every species: no height or rise moves
 it. On the list it is the middle row's species, seen or caught. `dex_screen_view` draws it, and `dex_screen_test`
-checks where a sheet's pixel lands.
+checks where a sheet's pixel lands. In play the field menu reads each species' sprite once and keeps it; a species
+whose sprite the reader refuses (O41) shows no picture.
 
 Evidence, `confirmed` by `tools/harness/dexscreen_picture.py` with no box skipped: 0 pixels differ on the list page at
 cursors 0 (Turtwig caught), 3 (Chimchar seen only) and 9 (Starly caught), in the national order at cursor 5
@@ -99,8 +100,8 @@ whether the picture turns or moves (only still frames 30 frames after opening we
 ## The area page
 
 The page the bottom screen's AREA tab opens from an entry page (a touch on (69, 22) in the harness). Files are
-`zukan.narc` members unless named. `dex_screen_view --area SPECIES [--blend N]` draws it; the engine does not open it in
-play yet (O99).
+`zukan.narc` members unless named. `dex_screen_view --area SPECIES [--blend N]` draws it, and in play Right on an entry page opens it
+(Keys, below). Play shows the day's areas whatever the clock says (O99).
 
 **Background.** The entry page's colours (member 6) and tiles 33. BG3 (priority 3): screen 64, the Sinnoh map, at
 (0, 0). BG2 (priority 1): screen 57 at (0, 0), the frame. The Pokémon's picture (3D layer, priority 2) has its sheet's
@@ -140,5 +141,7 @@ dex is given), the national order, and the fades in and out.
 ## Keys
 
 On the list, Up and Down move the cursor one row, Confirm on a species opens its entry page, and Cancel closes the
-screen; on the entry page, Cancel goes back. The engine's cursor stops at the list's ends, and Confirm on a number not
+screen; on the entry page, Cancel goes back to the list. The game opens the area page with a touch on the lower
+screen's AREA tab; with one screen, Right opens it from the entry page and Left goes back, and Cancel goes to the list
+from either, as B does in the game. The engine's cursor stops at the list's ends, and Confirm on a number not
 seen does nothing; the game's behaviour there is not run.

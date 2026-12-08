@@ -44,7 +44,17 @@ void cursor() {
 	apps::stepDexScreen(s, press(input::Action::Confirm));
 	PT_CHECK(s.entry && s.cursor == 2);
 	apps::stepDexScreen(s, press(input::Action::Up));
-	PT_CHECK(s.entry && s.cursor == 2);
+	PT_CHECK(s.entry && s.cursor == 2 && !s.area);
+	apps::stepDexScreen(s, press(input::Action::Right));
+	PT_CHECK(s.entry && s.area);
+	apps::stepDexScreen(s, press(input::Action::Right));
+	PT_CHECK(s.entry && s.area);
+	apps::stepDexScreen(s, press(input::Action::Left));
+	PT_CHECK(s.entry && !s.area);
+	apps::stepDexScreen(s, press(input::Action::Right));
+	apps::stepDexScreen(s, press(input::Action::Cancel));
+	PT_CHECK(!s.entry && !s.area && !s.closed);
+	apps::stepDexScreen(s, press(input::Action::Confirm));
 	apps::stepDexScreen(s, press(input::Action::Cancel));
 	PT_CHECK(!s.entry && !s.closed);
 	apps::stepDexScreen(s, press(input::Action::Cancel));

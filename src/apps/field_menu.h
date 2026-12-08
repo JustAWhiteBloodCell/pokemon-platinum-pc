@@ -171,6 +171,7 @@ public:
 	// The Pokédex's screen while it is open (pokedex-screen.md), and the entry page shown on it.
 	[[nodiscard]] const std::optional<DexScreen> &dex() const { return dex_; }
 	[[nodiscard]] const std::optional<DexEntry> &dexEntry() const { return dexEntry_; }
+	[[nodiscard]] const std::optional<DexArea> &dexArea() const { return dexArea_; }
 	// The trainer card while it is open (trainer-card.md).
 	[[nodiscard]] const std::optional<CardScreen> &card() const { return card_; }
 	// The options screen while it is open (options.md), and the word it closed with, once.
@@ -238,7 +239,11 @@ private:
 	std::optional<DexEntry> dexEntry_;
 	std::optional<rom::Error> dexError_;  // reading the entry page failed; overlays() returns it
 	rom::Result<DexEntry> dexEntryOf(const DexScreen &screen) const;
-	std::optional<std::tuple<std::uint16_t, bool>> dexDrawn_;
+	DexAreaArt dexAreaArt_;
+	std::optional<DexArea> dexArea_;
+	std::map<std::uint16_t, std::optional<formats::Image>> dexSprites_;  // by species; none where the ROM gives none
+	const formats::Image *dexSprite(std::uint16_t species);
+	std::optional<std::tuple<std::uint16_t, bool, bool>> dexDrawn_;
 	std::shared_ptr<const render::Texture> dexTexture_;
 	OptionsArt optionsArt_;
 	std::optional<OptionsScreen> options_;

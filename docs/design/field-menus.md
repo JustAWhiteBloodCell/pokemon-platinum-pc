@@ -53,7 +53,8 @@ and Bag the bag's screen ([pocket-screen.md](pocket-screen.md)); the player's en
 (Save, below); each other entry draws a plain window over the message box's place with our own words saying it is not there yet. The game's field
 goes on behind its menu (its clock and generator); ours waits (O49). `field_menu_test` opens it over Route 201 with a
 party of one, moves to Bag, finds every opaque pixel of its picture in place, chooses Bag and closes it with B; with the Pokédex given, it opens
-the list page and Turtwig's entry page and goes back, each drawn as the Pokédex's pictures draw them. The menu's
+the list page, Turtwig's entry page and its area page and goes back, each drawn as the Pokédex's pictures draw them
+with Turtwig's sprite. The menu's
 Pokédex row in first place and A opening the list are what `tools/harness/dexscreen_picture.py` does from
 `grass-jit.dst`; the game's sounds and timing on the way in and out are not measured.
 

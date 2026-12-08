@@ -212,7 +212,13 @@ std::uint16_t dexRowNumber(const DexArt &art, const DexScreen &screen, std::size
 void stepDexScreen(DexScreen &screen, const input::Actions &pressed) {
 	using input::Action;
 	if (screen.entry) {
-		screen.entry = !input::has(pressed, Action::Cancel);
+		if (input::has(pressed, Action::Cancel)) {
+			screen.entry = screen.area = false;
+		} else if (screen.area) {
+			screen.area = !input::has(pressed, Action::Left);
+		} else {
+			screen.area = input::has(pressed, Action::Right);
+		}
 		return;
 	}
 	if (input::has(pressed, Action::Cancel)) {
