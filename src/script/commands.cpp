@@ -16,7 +16,7 @@ namespace {
 
 // The saved flag 352, 353 and 354 work on, and those 463, 464 and 465 do (game-scripts.md, Commands 352, 353, 463,
 // 464 and 465).
-constexpr std::uint16_t kFlagOf352 = 0x961, kStrengthFlag = 0x962, kFlashFlag = 0x97A, kDefogFlag = 0x97B;
+constexpr std::uint16_t kFlagOf352 = 0x961, kFlagOf358 = 0x964, kStrengthFlag = 0x962, kFlashFlag = 0x97A, kDefogFlag = 0x97B;
 
 // Commands 35-37 name a flag by a value offset by this much.
 inline constexpr std::uint16_t kFlagAtBase = 1360;
@@ -248,23 +248,28 @@ Result<Flow> onCheckHeaps(Machine &m) {
 	return Flow::Continue;
 }
 
-// 352 and 353 (game-scripts.md, Commands 352, 353, 463, 464 and 465).
-Result<Flow> onReadFlag961(Machine &m) {
-	auto target = m.u16();
-	if (!target) {
-		return std::unexpected(target.error());
-	}
-	auto on = flag(m.state(), kFlagOf352);
-	if (!on) {
-		return std::unexpected(on.error());
-	}
-	auto set = setVariable(m.state(), *target, *on ? 1 : 0);
-	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+// 352 and 353 (game-scripts.md, Commands 352, 353, 463, 464 and 465), and 358 and 359 (Commands 358 and 359): one
+// reads its flag into a variable, the other sets it.
+Commands::Meaning readFlag(std::uint16_t number) {
+	return [number](Machine &m) -> Result<Flow> {
+		auto target = m.u16();
+		if (!target) {
+			return std::unexpected(target.error());
+		}
+		auto on = flag(m.state(), number);
+		if (!on) {
+			return std::unexpected(on.error());
+		}
+		auto set = setVariable(m.state(), *target, *on ? 1 : 0);
+		return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+	};
 }
 
-Result<Flow> onSetFlag961(Machine &m) {
-	auto set = setFlag(m.state(), kFlagOf352, true);
-	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+Commands::Meaning raiseFlag(std::uint16_t number) {
+	return [number](Machine &m) -> Result<Flow> {
+		auto set = setFlag(m.state(), number, true);
+		return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+	};
 }
 
 // A variable against a plain number (the second operand is not looked up), and a variable against a variable.
@@ -386,8 +391,10 @@ void addFlowCommands(Commands &c) {
 	c.set(Command::Weekday, given(Command::Weekday, weekdayAnswer));
 	c.set(Command::Hour, given(Command::Hour, hourAnswer));
 	c.set(Command::CheckHeaps, onCheckHeaps);
-	c.set(Command::ReadFlag961, onReadFlag961);
-	c.set(Command::SetFlag961, onSetFlag961);
+	c.set(Command::ReadFlag961, readFlag(kFlagOf352));
+	c.set(Command::SetFlag961, raiseFlag(kFlagOf352));
+	c.set(Command::ReadFlag964, readFlag(kFlagOf358));
+	c.set(Command::SetFlag964, raiseFlag(kFlagOf358));
 	c.set(Command::StrengthFlag, moveFlag(Command::StrengthFlag, kStrengthFlag));
 	c.set(Command::FlashFlag, moveFlag(Command::FlashFlag, kFlashFlag));
 	c.set(Command::DefogFlag, moveFlag(Command::DefogFlag, kDefogFlag));

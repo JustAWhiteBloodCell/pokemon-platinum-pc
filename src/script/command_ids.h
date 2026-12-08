@@ -177,6 +177,8 @@ enum class Command : std::uint16_t {
 	ReadFlag961 = 352,
 	SetFlag961 = 353,
 	ClearFlag961 = 354,
+	ReadFlag964 = 358,
+	SetFlag964 = 359,
 	SetUpDoor = 360,
 	WaitDoor = 361,
 	FreeDoor = 362,
