@@ -53,6 +53,9 @@ inline Data data() {
 	d.moves[113] = mv(Effect::LuckyChant, 2, 0, 0, 0);  // not the ROM's number: Lucky Chant
 	d.moves[114] = mv(Effect::LockOn, 2, 0, 0, 0);       // not the ROM's number: Lock-On
 	d.moves[115] = mv(0, 0, 40, 0, 1);           // not the ROM's: plain damage at accuracy 1
+	d.moves[116] = mv(Effect::RecoilThird, 0, 120, 0, 100);       // not the ROM's number: Brave Bird, as Normal
+	d.moves[118] = mv(Effect::LowerOwnDefences, 0, 120, 0, 100);  // not the ROM's number: Close Combat, as Normal
+	d.moves[119] = mv(Effect::DoubleHit, 0, 35, 0, 100);          // not the ROM's number: Double Hit, accuracy 100
 	for (const std::size_t self : {110u, 112u, 117u}) {
 		d.moves[self].target = raw(Target::User);
 	}

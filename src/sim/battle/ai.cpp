@@ -1,6 +1,7 @@
 #include "sim/battle/ai.h"
 
 #include <algorithm>
+#include <array>
 #include <format>
 #include <vector>
 
@@ -30,7 +31,7 @@ namespace {
 // The trainer AI's damaging moves: a multi-hit move counts as one strike, and level damage as the level (battle.md,
 // The enemy's choice: multi-hit and level damage).
 bool aiDamaging(const Move &m) {
-	return damaging(m) || (m.effect == Effect::MultiHit && m.kind != MoveKind::Status && m.power > 1) || m.effect == Effect::LevelDamage ||
+	return damaging(m) || ((m.effect == Effect::MultiHit || m.effect == Effect::DoubleHit) && m.kind != MoveKind::Status && m.power > 1) || m.effect == Effect::LevelDamage ||
 	       m.effect == Effect::SonicBoom;
 }
 
@@ -465,6 +466,11 @@ std::uint32_t hpPercent(const Battler &b) {
 Result<void> measuredStatMove(const Battler &self, const Battler &target, const Move &m, std::uint32_t flags,
                               const Data &data);
 
+// The effects the AI is measured with only under flags 0, 1, 5 and 7 (battle.md: Swift; Lucky Chant; Lock-On;
+// Teleport; Brave Bird; Close Combat; Double Hit).
+constexpr std::array kChantFlagsOnly{Effect::NeverMiss,   Effect::LuckyChant,       Effect::LockOn,   Effect::Teleport,
+                                     Effect::RecoilThird, Effect::LowerOwnDefences, Effect::DoubleHit};
+
 Result<void> measured(const Battler &self, const Battler &target, std::uint16_t id, const Move &m, std::uint32_t flags,
                       const Data &data) {
 	const std::uint16_t e = m.effect;
@@ -475,9 +481,11 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	if (e == Effect::Recoil) {
 		return fail("battle: the trainer AI with a recoil move is not measured");
 	}
-	if ((e == Effect::LuckyChant || e == Effect::LockOn || e == Effect::Teleport) && (flags & ~aiFlag::kChantFlags) != 0) {
-		return fail("battle: the trainer AI with Lucky Chant, Lock-On or Teleport under flags past 0, 1, 5 and 7 is not "
-		            "measured");
+	if (std::ranges::any_of(kChantFlagsOnly, [&](Effect only) { return e == only; }) &&
+	    (flags & ~aiFlag::kChantFlags) != 0) {
+		return fail(std::format("battle: the trainer AI with a move of effect {} under flags past 0, 1, 5 and 7 is not "
+		                        "measured",
+		                        e));
 	}
 	if (e == Effect::LevelDamage && id != MoveId::SeismicToss && id != MoveId::NightShade) {
 		return fail(std::format("battle: the trainer AI with move {} of effect 87 is not measured", id));
@@ -485,13 +493,10 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	if (e == Effect::SonicBoom && id != MoveId::SonicBoom) {
 		return fail(std::format("battle: the trainer AI with move {} of effect 130 is not measured", id));
 	}
-	if ((e == Effect::MultiHit || e == Effect::LevelDamage || e == Effect::SonicBoom) &&
+	if ((e == Effect::MultiHit || e == Effect::DoubleHit || e == Effect::LevelDamage || e == Effect::SonicBoom) &&
 	    (untouched(m, target, data.types) || target.ability == Ability::WonderGuard)) {
 		return fail("battle: the trainer AI with a multi-hit or level-damage move at a target it cannot touch, or at "
 		            "Wonder Guard, is not measured");
-	}
-	if (e == Effect::NeverMiss && (flags & ~aiFlag::kChantFlags) != 0) {
-		return fail("battle: the trainer AI with a move of effect 17 under flags past 0, 1, 5 and 7 is not measured");
 	}
 	if (e == Effect::Bide && ((flags & ~aiFlag::kBideFlags) != 0 || target.types[0] == Type::Ghost ||
 	                          target.types[1] == Type::Ghost || target.ability == Ability::WonderGuard)) {

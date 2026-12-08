@@ -42,8 +42,8 @@ A module may use one listed above it, never one below. `sim/wild` and the apps u
 `effects` maps each `Effect` to a family, and each family to a handler and the target fields it plays:
 
 - **damage**: plain damage with its after-hit chances (flinch, paralysis, burn, poison, freeze, confusion, stat drop,
-  hold), drain and recoil;
-- **multi-hit**, **fixed** (level, 20 HP), **status** (sleep, paralysis, confusion), **stat** (one or two stages);
+  hold), and what the hit does to its user (drain, recoil of a quarter or a third, Close Combat's drops);
+- **multi-hit** (2-5 strikes, or Double Hit's 2), **fixed** (level, 20 HP), **status** (sleep, paralysis, confusion), **stat** (one or two stages);
 - **Bide**, **Lucky Chant**, **Lock-On** and **Teleport**.
 
 An effect with no handler, or a target field its family does not play, is refused with an error that names it
@@ -69,11 +69,11 @@ the draws stay in that order:
 | before move | freeze, flinch, sleep, confusion, paralysis |
 | accuracy | Lock-On turns a miss into a hit |
 | damage | Lucky Chant masks a critical hit; the spread factor |
-| after hit | Bide's store; a Fire hit thaws |
+| after hit | Bide's store; drain, recoil and Close Combat on the user; a Fire hit thaws |
 | end of turn | poison and burn, a hold, then Lucky Chant and Lock-On counting down |
 
 Each hook is one function, called at its point by `act`, a handler or `turn`: `beforeMove`, `aimHits`,
-`criticalHit`, `strike` and `fainted`, `secondary`, `endOfTurn`. A new ability or item adds to the
+`criticalHit`, `strike`, `afterHit` (a table keyed by effect) and `fainted`, `secondary`, `endOfTurn`. A new ability or item adds to the
 hook it needs.
 
 ## Constants

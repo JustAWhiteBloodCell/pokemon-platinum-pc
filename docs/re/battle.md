@@ -506,6 +506,38 @@ out, and the trainer's AI with effect 48.
 In a double battle the same: `confirmed` by `battle_doubles.py`'s takedown cases, both player battlers with Take Down
 against the trainer's two: 6 cases, 36 of 36 turns the same.
 
+## Brave Bird
+
+**Effect 198** (Brave Bird) deals damage as plain damage, with the same draws and none of its own. After a hit the user
+loses a third of the HP the target lost, rounded down, at least 1, also when the target faints. `confirmed`:
+`battle_turns.py`'s bbird cases, the player's Brave Bird against the wild Starly, the trainer's Pokémon's beside
+Tackle, and the player's against a Starly of 6 HP, knocked out: 18 cases, 78 of 78 turns the same. In a double battle
+the same: `battle_doubles.py`'s strong cases (Brave Bird, Close Combat and Double Hit on both sides), 6 cases, 24 of 24
+turns the same.
+
+**Not measured, refused by the engine:** Rock Head, Magic Guard and Reckless (120: the power times 1.2, `likely`) on
+the user, recoil that knocks the user out, and the trainer's AI with effect 198 under flags past 0, 1, 5 and 7.
+
+## Close Combat
+
+**Effect 229** (Close Combat) deals damage as plain damage, with the same draws. After a hit the user's defence, then
+its special defence, fall one stage with no draw, also when the target faints; a stage at its floor stays. `confirmed`:
+`battle_turns.py`'s ccombat cases, as for Brave Bird: 18 cases, 78 of 78 turns the same, and the strong double cases.
+That a stage at its floor stays while the other falls is `likely`: no case started at the floor.
+
+**Not measured, refused by the engine:** Simple on the user, and the trainer's AI with effect 229 under flags past 0,
+1, 5 and 7.
+
+## Double Hit
+
+**Effect 44** (Double Hit) strikes twice with no draw for the count. Each strike draws a critical hit and a random
+factor; only the first draws accuracy, as for effect 29. A knock-out at the first strike ends the move. `confirmed`:
+`battle_turns.py`'s dhit cases, as for Brave Bird, where a Starly of 6 HP falls at the first strike: 18 cases, 80 of
+80 turns the same, and the strong double cases. The trainer's AI estimates it as one strike, as effect 29.
+
+**Not measured, refused by the engine:** a target the move's type cannot touch, a faint in a double battle, and the
+trainer's AI with effect 44 under flags past 0, 1, 5 and 7.
+
 ## Swift
 
 **Effect 17** (Swift, Faint Attack, Aerial Ace and others; the moves have accuracy 0) deals damage as plain damage
@@ -1220,8 +1252,8 @@ moves, 63 recoils, 122 losses to poison or a burn, 67 to a hold, 81 stat drops b
 48 cases, 18 moves used by the player, and the wild Starly's or the trainer's stat moves (flags 0x23). Last run:
 **408 of 408 turns the same**.
 
-**Move coverage.** Single battles play 201 of the ROM's 470 move records: 134 damaging moves (among them effects 0,
-103, 6, 76, 3, 31, 48, 17, 2, 4, 125, 150, 42, 68-73, 146 and 274), the 34 stat-stage moves, the 3 of effect 49, the 10 of
+**Move coverage.** Single battles play 205 of the ROM's 470 move records: 138 damaging moves (among them effects 0,
+103, 6, 76, 3, 31, 48, 17, 2, 4, 125, 150, 42, 68-73, 146, 274, 198, 229 and 44), the 34 stat-stage moves, the 3 of effect 49, the 10 of
 effects 1 and 67, the 2 of effect 87, SonicBoom, the 12 of effect 29, Bide, Lucky Chant, Lock-On and Teleport (wild_test's moveSurvey prints the count). `tests/wild_test.cpp` (moveSurvey, with PT_ROM) counts which effects the early game's Pokémon use:
 273 wild Pokémon (grass slots of level 15 or less, their last four moves) and 414 trainers' Pokémon (trainers whose
 Pokémon are all level 22 or less). A Pokémon counts once per effect. The most used: plain damage 430, effect 19

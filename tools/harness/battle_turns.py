@@ -384,6 +384,23 @@ CASES.update({
 	                         {**player_move(TAKE_DOWN), (1, HP): u16(6)}) for k in range(6)},
 })
 
+# Brave Bird (413, effect 198: a third of the HP lost back), Close Combat (370, effect 229: the user's defence and
+# special defence down) and Double Hit (458, effect 44: two strikes) for the player, for the trainer's Pokémon beside
+# Tackle (trainer 237's moves), and against a Starly of 6 HP, so the recoil is of the HP lost, the drops come on a
+# knock-out, and a knock-out at the first strike ends Double Hit.
+BRAVE_BIRD, CLOSE_COMBAT, DOUBLE_HIT = 413, 370, 458
+STRONG_MOVES = (("bbird", BRAVE_BIRD, 0x60700000), ("ccombat", CLOSE_COMBAT, 0x60800000), ("dhit", DOUBLE_HIT, 0x60900000))
+CASES.update({
+	**{f"{name}-player{k}": Case(WILD, (base + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6, {**LONG, **player_move(move, 15)})
+	   for name, move, base in STRONG_MOVES for k in range(6)},
+	**{f"{name}-trainer{k}": Case(TRAINER, (base + 0x3000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6,
+	                              {**LONG, (1, 0x0C): u16(33) + u16(move), (1, 0x2C): bytes([30, 15])})
+	   for name, move, base in STRONG_MOVES for k in range(6)},
+	**{f"{name}-ko{k}": Case(WILD, (base + 0x6000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 3,
+	                         {**player_move(move, 15), (1, HP): u16(6)})
+	   for name, move, base in STRONG_MOVES for k in range(6)},
+})
+
 # Swift (129, effect 17: never misses) for the player against the wild Starly using Double Team and Sand Attack, so its
 # evasion rises and the player's accuracy falls; for the Starly beside Double Team; and for the trainer beside Tackle.
 SWIFT, DOUBLE_TEAM, SAND_ATTACK = 129, 104, 28

@@ -1,6 +1,7 @@
 #include "sim/battle/effects.h"
 
 #include <algorithm>
+#include <array>
 #include <format>
 
 namespace pt::sim::battle {
@@ -395,9 +396,85 @@ std::unexpected<Error> untouchable(const Context &c, std::uint8_t target) {
 	                        c.state.battlers[c.who].moves[c.choice.slot], target));
 }
 
+// The damaging effects with no chance after the hit.
+constexpr std::array kNoChance{Effect::PlainDamage, Effect::PriorityDamage, Effect::NeverMiss,       Effect::Drain,
+                               Effect::Recoil,      Effect::RecoilThird,    Effect::LowerOwnDefences};
+
 bool hasChance(Effect e) {
-	return e != Effect::PlainDamage && e != Effect::PriorityDamage && e != Effect::NeverMiss && e != Effect::Drain &&
-	       e != Effect::Recoil;
+	return std::ranges::find(kNoChance, e) == kNoChance.end();
+}
+
+using AfterHit = Result<void> (*)(Context &, std::uint8_t target, Action &);
+
+// Drain: the user gains half the HP the target lost (battle.md, Drain).
+Result<void> drainAfter(Context &c, std::uint8_t target, Action &a) {
+	Battler &self = c.state.battlers[c.who];
+	if (a.damage == 0) {
+		return {};
+	}
+	if (c.state.battlers[target].ability == Ability::LiquidOoze) {
+		return fail("battle: a drain move on a battler with Liquid Ooze is not measured");
+	}
+	a.drained = drained(self, a.damage);
+	self.hp = static_cast<std::uint16_t>(self.hp + a.drained);
+	return {};
+}
+
+// Recoil: the user loses a share of the HP the target lost, at least 1, also when the target faints (battle.md,
+// Recoil).
+Result<void> recoil(Context &c, Action &a, std::uint16_t share) {
+	Battler &self = c.state.battlers[c.who];
+	if (a.damage == 0) {
+		return {};
+	}
+	a.recoiled = std::max<std::uint16_t>(1, a.damage / share);
+	if (self.ability == Ability::RockHead || self.ability == Ability::MagicGuard || self.ability == Ability::Reckless ||
+	    a.recoiled >= self.hp) {
+		return fail("battle: recoil with Rock Head, Magic Guard or Reckless, or that knocks the user out, is not "
+		            "measured");
+	}
+	self.hp = static_cast<std::uint16_t>(self.hp - a.recoiled);
+	return {};
+}
+
+Result<void> quarterRecoil(Context &c, std::uint8_t, Action &a) {
+	return recoil(c, a, kRecoilShare);
+}
+
+Result<void> thirdRecoil(Context &c, std::uint8_t, Action &a) {
+	return recoil(c, a, kRecoilThirdShare);
+}
+
+// Close Combat: the user's defence, then its special defence, one stage down with no draw, also when the target
+// faints; a stage at its floor stays (battle.md, Close Combat).
+Result<void> lowerOwnDefences(Context &c, std::uint8_t, Action &) {
+	Battler &self = c.state.battlers[c.who];
+	if (self.ability == Ability::Simple) {
+		return fail("battle: Close Combat with Simple is not measured");
+	}
+	for (const Stage stage : {Defence, SpDefence}) {
+		if (self.stages[stage] > kMinStage) {
+			self.stages[stage] -= 1;
+		}
+	}
+	return {};
+}
+
+// What a damaging hit does to its user, by the move's effect.
+const std::array<std::pair<Effect, AfterHit>, 4> kAfterHits{{
+	{Effect::Drain, drainAfter},
+	{Effect::Recoil, quarterRecoil},
+	{Effect::RecoilThird, thirdRecoil},
+	{Effect::LowerOwnDefences, lowerOwnDefences},
+}};
+
+Result<void> afterHit(Context &c, std::uint8_t target, Action &a) {
+	for (const auto &[e, after] : kAfterHits) {
+		if (e == c.move.effect) {
+			return after(c, target, a);
+		}
+	}
+	return {};
 }
 
 // The chance after a damaging hit, by the move's effect (battle.md: Paralysis, Confusion, Burn and poison, Stat drops
@@ -494,19 +571,8 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 		}
 		a.damage = std::min(*d, foe.hp);
 		strike(c, target, a.damage);
-		if (m.effect == Effect::Drain && a.damage > 0) {
-			if (foe.ability == Ability::LiquidOoze) {
-				return fail("battle: a drain move on a battler with Liquid Ooze is not measured");
-			}
-			a.drained = drained(self, a.damage);
-			self.hp = static_cast<std::uint16_t>(self.hp + a.drained);
-		}
-		if (m.effect == Effect::Recoil && a.damage > 0) {
-			a.recoiled = std::max<std::uint16_t>(1, a.damage / kRecoilShare);  // battle.md, Recoil
-			if (self.ability == Ability::RockHead || self.ability == Ability::MagicGuard || a.recoiled >= self.hp) {
-				return fail("battle: recoil with Rock Head or Magic Guard, or that knocks the user out, is not measured");
-			}
-			self.hp = static_cast<std::uint16_t>(self.hp - a.recoiled);
+		if (auto r = afterHit(c, target, a); !r) {
+			return r;
 		}
 		if (auto r = secondary(c, target, a); !r) {
 			return r;
@@ -549,6 +615,16 @@ Result<void> playDamage(Context &c) {
 	return {};
 }
 
+// The strikes of a multi-hit move: Double Hit's two with no draw, else 2-5 from one or two draws (battle.md,
+// Multi-hit moves; Double Hit).
+std::uint32_t strikes(Context &c) {
+	if (c.move.effect == Effect::DoubleHit) {
+		return kDoubleHitStrikes;
+	}
+	const std::uint32_t first = c.state.rng.next() % kMultiHitSpan;
+	return first < kMultiHitFewest ? first + kMultiHitFewest : c.state.rng.next() % kMultiHitSpan + kMultiHitFewest;
+}
+
 // A multi-hit move (battle.md, Multi-hit moves): the count from one or two draws, then for each strike a critical
 // and random factor, the accuracy draw at the first, and a pass after each strike while the target stands.
 Result<void> playMultiHit(Context &c) {
@@ -560,9 +636,7 @@ Result<void> playMultiHit(Context &c) {
 	if (untouched(c.move, foe, c.data.types)) {
 		return untouchable(c, target);
 	}
-	const std::uint32_t first = s.rng.next() % kMultiHitSpan;
-	const std::uint32_t count = first < kMultiHitFewest ? first + kMultiHitFewest
-	                                                   : s.rng.next() % kMultiHitSpan + kMultiHitFewest;
+	const std::uint32_t count = strikes(c);
 	for (std::uint32_t i = 0; i < count && foe.hp > 0; ++i) {
 		const bool critical = s.criticals && criticalHit(s, target);
 		const std::uint8_t random = randomFactor(s);
@@ -818,12 +892,14 @@ const Family kChantFamily{.handler = playChant, .userSide = true};
 const Family kTeleportFamily{.handler = playTeleport, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 50> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 53> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
 	{Effect::Drain, &kDamageFamily},
 	{Effect::Recoil, &kDamageFamily},
+	{Effect::RecoilThird, &kDamageFamily},
+	{Effect::LowerOwnDefences, &kDamageFamily},
 	{Effect::ParalysisChance, &kDamageFamily},
 	{Effect::ConfusionChance, &kDamageFamily},
 	{Effect::PoisonChance, &kDamageFamily},
@@ -841,6 +917,7 @@ const std::array<std::pair<Effect, const Family *>, 50> kFamilies{{
 	{Effect::LowerSpDefenceChance, &kDamageFamily},
 	{Effect::LowerAccuracyChance, &kDamageFamily},
 	{Effect::MultiHit, &kMultiHitFamily},
+	{Effect::DoubleHit, &kMultiHitFamily},
 	{Effect::LevelDamage, &kFixedFamily},
 	{Effect::SonicBoom, &kFixedFamily},
 	{Effect::PutToSleep, &kStatusFamily},

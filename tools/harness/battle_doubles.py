@@ -125,6 +125,11 @@ CASES.update({
 # Take Down (36, effect 48: a quarter of the damage back) for both player battlers.
 TAKE_DOWN = {**moves(0, 36, 36), **moves(2, 36, 36), **PLAIN_FOES, **LONG}
 CASES.update({f"takedown{k}": Case((0x5C800000 + 0x2E6F7B1 * k) & 0xFFFFFFFF, 6, TAKE_DOWN) for k in range(6)})
+# Trainer 237's moves: Brave Bird (413), Close Combat (370) and Double Hit (458) on both sides. Four turns: by the fifth
+# a foe faints and a player battler gains a level, which adds the new maximum's gain to LONG's 200 HP, above the
+# Pokémon's own maximum, where the engine keeps the HP at the maximum.
+STRONG = {**moves(0, 413, 370), **moves(2, 458, 458), **moves(1, 33, 413), **moves(3, 370, 458), **LONG}
+CASES.update({f"strong{k}": Case((0x59000000 + 0x2E6F7B1 * k) & 0xFFFFFFFF, 4, STRONG) for k in range(6)})
 # Quick Attack (98, priority +1) for both player battlers: the turn's order puts priority first, at speeds 9, 10, 9 and
 # 9 (battle.md, Double battles: sorting by speed). Flag 7 with Quick Attack in the AI is not measured (O90).
 QUICK_DOUBLES = {**moves(0, 98, 98), **moves(2, 98, 98), **PLAIN_FOES, **LONG}
@@ -436,6 +441,7 @@ def record(rom: str, out: Path) -> None:
 	jobs = []
 	for name in CASES:
 		part = WORK / f"doubles-{name}.txt"
+		part.unlink(missing_ok=True)  # a case that fails must not leave an earlier run's record
 		jobs.append((part, subprocess.Popen([sys.executable, "-I", str(HERE / "battle_doubles.py"), "case", rom, name,
 		                                     str(part)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)))
 		if len([j for j in jobs if j[1].poll() is None]) >= max(2, (os.cpu_count() or 4) // 2):

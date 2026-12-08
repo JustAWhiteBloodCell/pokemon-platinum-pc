@@ -1,6 +1,7 @@
 #include "sim/battle/data.h"
 
 #include <algorithm>
+#include <array>
 #include <format>
 #include "fs/tree.h"
 
@@ -75,14 +76,17 @@ bool lowersByChance(const Move &m) {
 	return m.effect >= raw(Effect::LowerAttackChance) && m.effect <= raw(Effect::LowerAccuracyChance);
 }
 
+// The effects of moves that deal the formula's damage once, with what follows the hit (battle.md, Damage).
+constexpr std::array kDamagingEffects{
+    Effect::PlainDamage, Effect::PriorityDamage, Effect::ParalysisChance, Effect::ConfusionChance, Effect::Drain,
+    Effect::FlinchChance, Effect::Recoil,       Effect::RecoilThird,     Effect::LowerOwnDefences, Effect::NeverMiss,
+    Effect::PoisonChance, Effect::BurnChance,   Effect::BurnAndThaw,     Effect::Stomp,           Effect::Trap,
+    Effect::Twister,      Effect::IceFang,
+};
+
 bool damaging(const Move &m) {
-	return (m.effect == Effect::PlainDamage || m.effect == Effect::PriorityDamage || m.effect == Effect::ParalysisChance ||
-	        m.effect == Effect::ConfusionChance || m.effect == Effect::Drain || m.effect == Effect::FlinchChance || m.effect == Effect::Recoil || m.effect == Effect::NeverMiss || m.effect == Effect::PoisonChance ||
-	        m.effect == Effect::BurnChance || m.effect == Effect::BurnAndThaw || m.effect == Effect::Stomp || m.effect == Effect::Trap || m.effect == Effect::Twister ||
-	        m.effect == Effect::IceFang ||
-	        lowersByChance(m)) &&
-	       m.kind != 2 &&
-	       m.power > 0;
+	const bool damagingEffect = std::ranges::any_of(kDamagingEffects, [&](Effect e) { return m.effect == e; });
+	return (damagingEffect || lowersByChance(m)) && m.kind != raw(MoveKind::Status) && m.power > 0;
 }
 
 namespace {

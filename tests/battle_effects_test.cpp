@@ -1,5 +1,6 @@
 // Move effects and the before-move checks on synthetic moves (docs/re/battle.md): paralysis, confusion, drain,
-// sleep, Thunder Wave, burn and poison, stat drops, Bide, Calm Mind, Lucky Chant, Lock-On, freeze, Wrap and Bind.
+// sleep, Thunder Wave, burn and poison, stat drops, Bide, Calm Mind, Lucky Chant, Lock-On, freeze, Wrap and Bind, Brave
+// Bird, Close Combat and Double Hit.
 
 #include <cmath>
 #include <cstdio>
@@ -410,6 +411,52 @@ void lockOnTurns() {
 	PT_CHECK(hitLocked == 20 && hitAfter < 5);
 }
 
+// Brave Bird (battle.md, Brave Bird): the user loses a third of the HP the target lost, at least 1, also when the
+// target faints.
+void braveBird() {
+	const Data d = data();
+	for (const std::uint16_t foeHp : {std::uint16_t{300}, std::uint16_t{6}}) {
+		BattleState s = wild(3);
+		s.battlers[0].moves = {116, 0, 0, 0};
+		s.battlers[0].hp = s.battlers[0].maxHp = 300;
+		s.battlers[1].hp = foeHp;
+		auto t = step(s, {.enemySlot = 0}, d);
+		PT_CHECK(t.has_value());
+		for (const Action &a : t ? t->actions : std::vector<Action>{})
+			if (a.battler == 0 && a.hit)
+				PT_CHECK(a.recoiled == std::max(1, a.damage / 3) && a.damage <= foeHp);
+	}
+}
+
+// Close Combat (battle.md, Close Combat): the user's defence and special defence one stage down, no draw; a stage at
+// its floor stays.
+void closeCombat() {
+	const Data d = data();
+	for (const auto &[def, want] : std::array<std::array<std::uint8_t, 2>, 2>{{{6, 5}, {0, 0}}}) {
+		BattleState s = wild(4);
+		s.battlers[0].moves = {118, 0, 0, 0};
+		s.battlers[0].stages[Defence] = def;
+		s.battlers[1].hp = s.battlers[1].maxHp = 300;
+		auto t = step(s, {.enemySlot = 0}, d);
+		PT_CHECK(t && s.battlers[0].stages[Defence] == want && s.battlers[0].stages[SpDefence] == 5);
+	}
+}
+
+// Double Hit (battle.md, Double Hit): two strikes with no count draw; a knock-out at the first ends it.
+void doubleHit() {
+	const Data d = data();
+	for (const auto &[foeHp, want] : std::array<std::array<std::uint16_t, 2>, 2>{{{300, 2}, {1, 1}}}) {
+		BattleState s = wild(5);
+		s.battlers[0].moves = {119, 0, 0, 0};
+		s.battlers[1].hp = s.battlers[1].maxHp = foeHp;
+		auto t = step(s, {.enemySlot = 0}, d);
+		PT_CHECK(t.has_value());
+		for (const Action &a : t ? t->actions : std::vector<Action>{})
+			if (a.battler == 0)
+				PT_CHECK(a.hit && a.strikes == want);
+	}
+}
+
 // Freeze (battle.md, Freeze): one draw at the frozen battler's move, r % 5 == 0 thaws; Flame Wheel thaws it whatever
 // the draw. Ice Fang's chance draws before the target's HP, status and type are read.
 void freezing() {
@@ -497,5 +544,8 @@ int main() {
 	calmMind();
 	luckyChantTurns();
 	lockOnTurns();
+	braveBird();
+	closeCombat();
+	doubleHit();
 	return test::finish("battle_effects_test");
 }

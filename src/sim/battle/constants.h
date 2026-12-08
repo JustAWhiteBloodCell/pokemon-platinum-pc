@@ -30,6 +30,7 @@ enum class Effect : std::uint16_t {
 	MultiHit = 29,
 	FlinchChance = 31,
 	Trap = 42,  // Wrap, Bind
+	DoubleHit = 44,  // two strikes, no count draw
 	Recoil = 48,
 	Confuse = 49,
 	SharplyRaiseAttack = 50,
@@ -62,6 +63,8 @@ enum class Effect : std::uint16_t {
 	CalmMind = 211,
 	LuckyChant = 240,
 	FlareBlitz = 253,
+	RecoilThird = 198,       // Brave Bird: a third of the HP lost back
+	LowerOwnDefences = 229,  // Close Combat: the user's defence, then special defence, one stage down
 	IceFang = 274,
 };
 
@@ -106,6 +109,7 @@ enum class Ability : std::uint8_t {
 	MagicGuard = 98,
 	NoGuard = 99,
 	LeafGuard = 102,
+	Reckless = 120,
 };
 
 // Types, as the type table numbers them (moves.md).
@@ -168,6 +172,7 @@ inline constexpr std::uint32_t kLengthSpan = 4;         // sleep and confusion: 
 inline constexpr std::uint32_t kSleepShortest = 2, kConfusionShortest = 2, kHoldShortest = 3;
 inline constexpr std::uint32_t kMultiHitSpan = 4;       // 2-5 strikes (battle.md, Multi-hit moves)
 inline constexpr std::uint32_t kMultiHitFewest = 2;
+inline constexpr std::uint32_t kDoubleHitStrikes = 2;  // battle.md, Double Hit
 
 // The damage formula's steps (battle.md, Damage): the level's part, level × 2 / 5 + 2; the divisor and the 2 added;
 // a boost of half again (same type, a pinch ability); a burn's half; a spread move's 3/4; a critical hit's double;
@@ -180,7 +185,7 @@ inline constexpr std::uint32_t kParalysedSpeedShare = 4, kPinchShare = 3;
 // Shares of HP, as divisors: a hold's loss and poison's or a burn's of the maximum, a drain's and recoil's of the
 // damage (battle.md, Wrap and Bind; Burn and poison; Drain; Recoil).
 inline constexpr int kTrapShare = 16, kResidualShare = 8;
-inline constexpr std::uint16_t kDrainShare = 2, kRecoilShare = 4;
+inline constexpr std::uint16_t kDrainShare = 2, kRecoilShare = 4, kRecoilThirdShare = 3;
 
 // Lasting effects' turns (battle.md, Lucky Chant; Lock-On).
 inline constexpr std::uint8_t kChantTurns = 5, kLockTurns = 2;
