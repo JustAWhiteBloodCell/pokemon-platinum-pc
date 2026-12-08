@@ -963,6 +963,13 @@ the prop goes to the error routine, and so does an A other than 0 or 1 (`likely`
 script 316 frames and refuses an A other than 0 or 1; it does not draw the animation or play its sounds, and the
 wait in other zones and with set 3 is not measured (O114).
 
+**Command 671** (`confirmed` by `tools/harness/script_shake.py`, from the test-bed script: `671 K`, then a cry; the
+explainer named the routines). One value, a shake K, 0 or 1 in all 9 uses (Pastoria City's, zone 120, entries 19 and
+20, among them). It shakes the camera with sound 1749 and holds the script: sound 1749 started on the 671's frame,
+and the cry ran 131 frames after the 671 for K 0 and 297 frames after it for K 1. The engine holds the script for
+those frames and refuses a K other than 0 or 1 (`guess` for the game, not run); it does not shake the camera or play
+the sound (O116).
+
 **Command 717** (`confirmed` by `tools/harness/script_weather_set.py`, from the test-bed script; the explainer named
 the routines). No operands. The drawn weather becomes effect 26: the weather controller (the field system's +4, then
 +0xC) had id 0 (its +4) as 73 started and 26 at the end of the 717's frame, and kept it to frame 120. The zone's

@@ -437,6 +437,23 @@ Result<Flow> onDrawWeather(Machine &m) {
 	return Flow::Yield;
 }
 
+// 671 (game-scripts.md, Command 671): a shake K (0 or 1) of the camera with sound 1749. The script waits the shake's
+// frames from kShakeFrames; nothing shakes the camera or plays the sound yet (O116).
+Result<Flow> onShake(Machine &m) {
+	constexpr std::array<std::uint16_t, 2> kShakeFrames{131, 297};
+	auto read = values<1>(m);
+	if (!read) {
+		return std::unexpected(read.error());
+	}
+	const std::uint16_t shake = (*read)[0];
+	if (shake >= kShakeFrames.size()) {
+		return fail(std::format("671: shake {} of {}", shake, kShakeFrames.size()));
+	}
+	m.context().until = Until::Frames;
+	m.context().wait = kShakeFrames[shake] - 1;
+	return Flow::Yield;
+}
+
 // 572 (game-scripts.md, Command 572): an animation A (0 or 1) and a set B (values; their low bytes) for the zone's
 // prop of model 0x1F2. The script waits kPropAnimationFrames, as in Hearthome City; nothing draws the animation or
 // plays its sounds yet (O114).
@@ -486,6 +503,7 @@ void addFieldCommands(Commands &c) {
 	c.set(Command::SetRespawn, onSetRespawn);
 	c.set(Command::DrawWeather, onDrawWeather);
 	c.set(Command::PropAnimation, onPropAnimation);
+	c.set(Command::Shake, onShake);
 	c.set(Command::ResetWater, onResetWater);
 	c.set(Command::ClearMapBlock, onZeroMapBlock);
 	c.set(Command::PickWarps, onPickWarps);

@@ -239,6 +239,7 @@ enum class Command : std::uint16_t {
 	TurnGym = 714,
 	DrawWeather = 717,
 	PropAnimation = 572,
+	Shake = 671,
 	ResetWater = 367,
 	ClearMapBlock = 372,
 	ShowSaveInfo = 705,
