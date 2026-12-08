@@ -7,8 +7,17 @@
 namespace pt::apps {
 
 std::array<std::uint8_t, 4> rgbaOf15(std::uint16_t c) {
-	const auto five = [&](int shift) { return static_cast<std::uint8_t>((c >> shift & 31) << 3 | (c >> shift & 31) >> 2); };
-	return {five(0), five(5), five(10), 255};
+	const auto channel = [&](unsigned n) { return widen5(c >> (n * kChannelBits) & kChannelMask); };
+	return {channel(0), channel(1), channel(2), render::kOpaque};
+}
+
+render::Picture blackScreen() {
+	render::Picture out{{kScreenWidth, kScreenHeight},
+						std::vector<std::uint8_t>(std::size_t{kScreenWidth} * kScreenHeight * render::kRgbaBytes, 0)};
+	for (std::size_t i = render::kAlpha; i < out.rgba.size(); i += render::kRgbaBytes) {
+		out.rgba[i] = render::kOpaque;
+	}
+	return out;
 }
 
 std::vector<std::uint16_t> characters(const formats::Message &message) {
@@ -24,8 +33,29 @@ std::vector<std::uint16_t> characters(const formats::Message &message) {
 void putPixel15(render::Picture &out, std::int64_t x, std::int64_t y, std::uint16_t color) {
 	if (x >= 0 && y >= 0 && x < out.extent.width && y < out.extent.height) {
 		std::ranges::copy(rgbaOf15(color), out.rgba.begin() + static_cast<std::ptrdiff_t>((static_cast<std::size_t>(y) * out.extent.width +
-																						 static_cast<std::size_t>(x)) * 4));
+																						 static_cast<std::size_t>(x)) * render::kRgbaBytes));
 	}
+}
+
+void pasteOpaque(render::Picture &out, std::span<const std::uint8_t> rgba, std::uint32_t width, std::uint32_t height,
+				 std::int64_t x0, std::int64_t y0) {
+	for (std::uint32_t y = 0; y < height; ++y) {
+		for (std::uint32_t x = 0; x < width; ++x) {
+			const std::size_t from = (std::size_t{y} * width + x) * render::kRgbaBytes;
+			const std::int64_t tx = x0 + x, ty = y0 + y;
+			if (from + render::kAlpha >= rgba.size() || rgba[from + render::kAlpha] == 0 || tx < 0 || ty < 0 ||
+				tx >= out.extent.width || ty >= out.extent.height) {
+				continue;
+			}
+			const std::size_t to = (static_cast<std::size_t>(ty) * out.extent.width + static_cast<std::size_t>(tx)) * render::kRgbaBytes;
+			std::copy_n(rgba.begin() + static_cast<std::ptrdiff_t>(from), render::kRgbaBytes,
+						out.rgba.begin() + static_cast<std::ptrdiff_t>(to));
+		}
+	}
+}
+
+void pasteOpaque(render::Picture &out, const render::Picture &in, std::int64_t x0, std::int64_t y0) {
+	pasteOpaque(out, in.rgba, in.extent.width, in.extent.height, x0, y0);
 }
 
 std::int64_t writeLetters(render::Picture &out, const formats::Font &font, std::span<const std::uint16_t> codes,
@@ -65,35 +95,25 @@ void drawCellAt(render::Picture &out, const formats::g2d::Cells &cells, std::siz
 	if (!image) {
 		return;
 	}
-	for (std::uint32_t y = 0; y < image->height; ++y) {
-		for (std::uint32_t x = 0; x < image->width; ++x) {
-			const std::size_t i = (std::size_t{y} * image->width + x) * 4;
-			const std::int64_t px = std::int64_t{cx} - half + x, py = std::int64_t{cy} - half + y;
-			if (image->rgba[i + 3] == 0 || px < 0 || py < 0 || px >= out.extent.width || py >= out.extent.height) {
-				continue;
-			}
-			std::copy_n(image->rgba.begin() + static_cast<std::ptrdiff_t>(i), 4,
-						out.rgba.begin() + static_cast<std::ptrdiff_t>((py * out.extent.width + px) * 4));
-		}
-	}
+	pasteOpaque(out, image->rgba, image->width, image->height, std::int64_t{cx} - half, std::int64_t{cy} - half);
 }
 
 void drawLayer(render::Picture &out, const formats::g2d::Screen &screen, const formats::g2d::Tiles &tiles,
 			   std::span<const std::uint16_t> colors) {
-	const unsigned columns = std::min<unsigned>(screen.width / 8, out.extent.width / 8);
-	const unsigned rows = std::min<unsigned>(screen.height / 8, out.extent.height / 8);
+	const unsigned columns = std::min<unsigned>(screen.width / kTileSize, out.extent.width / kTileSize);
+	const unsigned rows = std::min<unsigned>(screen.height / kTileSize, out.extent.height / kTileSize);
 	for (unsigned ty = 0; ty < rows; ++ty) {
 		for (unsigned tx = 0; tx < columns; ++tx) {
 			const formats::g2d::ScreenEntry &e = screen.at(tx, ty);
 			if (e.tile >= tiles.count()) {
 				continue;
 			}
-			for (unsigned y = 0; y < 8; ++y) {
-				for (unsigned x = 0; x < 8; ++x) {
-					const std::uint8_t v = tiles.pixel(e.tile, e.flipX ? 7 - x : x, e.flipY ? 7 - y : y);
-					const std::size_t c = std::size_t{e.palette} * 16 + v;
+			for (unsigned y = 0; y < kTileSize; ++y) {
+				for (unsigned x = 0; x < kTileSize; ++x) {
+					const std::uint8_t v = tiles.pixel(e.tile, e.flipX ? kTileSize - 1 - x : x, e.flipY ? kTileSize - 1 - y : y);
+					const std::size_t c = std::size_t{e.palette} * kRowColors + v;
 					if (v != 0 && c < colors.size()) {
-						putPixel15(out, tx * 8 + x, ty * 8 + y, colors[c]);
+						putPixel15(out, tx * kTileSize + x, ty * kTileSize + y, colors[c]);
 					}
 				}
 			}

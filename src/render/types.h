@@ -93,5 +93,8 @@ struct Picture {
 	Extent extent;
 	std::vector<std::uint8_t> rgba;  // first row the uppermost
 };
+// A Picture's pixel: red, green, blue, then alpha.
+inline constexpr std::size_t kRgbaBytes = 4, kAlpha = 3, kColorChannels = 3;
+inline constexpr std::uint8_t kOpaque = 255;
 
 }  // namespace pt::render

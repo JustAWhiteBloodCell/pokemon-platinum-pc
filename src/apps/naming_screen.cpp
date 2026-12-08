@@ -12,10 +12,19 @@ namespace {
 
 using rom::Error;
 
-// Our screen's labels for BACK and OK, in the font's capitals (A is 0x12B).
-constexpr std::array<std::uint16_t, 4> kBackLabel{0x12C, 0x12B, 0x12D, 0x135};
-constexpr std::array<std::uint16_t, 2> kOkLabel{0x139, 0x135};
+// The font's codes of the first capital, small letter and digit, and of a space.
+constexpr std::uint16_t kCapitalA = 0x12B, kSmallA = 0x145, kDigit0 = 0x121, kSpace = 0x1DE;
+constexpr std::uint16_t capital(char c) { return static_cast<std::uint16_t>(kCapitalA + (c - 'A')); }
+// Our screen's labels for BACK and OK.
+constexpr std::array<std::uint16_t, 4> kBackLabel{capital('B'), capital('A'), capital('C'), capital('K')};
+constexpr std::array<std::uint16_t, 2> kOkLabel{capital('O'), capital('K')};
 constexpr std::int32_t kCell = 16, kSlot = 12;
+// The windows' insides in tiles, one tile in from their frames' top left.
+constexpr std::uint32_t kNameColumns = 12, kNameRows = 2, kBoardColumns = 28, kBoardRows = 12;
+constexpr std::int64_t kInside = kTileSize;
+// The rows under a name's empty slot and under the page's button, from a letter's top; the page mark's inset.
+constexpr std::int64_t kSlotLine = 14, kPageLine = 15, kPageMarkInset = 2;
+constexpr std::int64_t kBoxTop = 144;  // the message box's picture on the screen
 
 bool pressedOf(input::Actions pressed, input::Action action) { return input::has(pressed, action); }
 
@@ -68,20 +77,6 @@ void deleteLast(NamingScreen &s) {
 	}
 }
 
-void paste(render::Picture &out, const render::Picture &in, std::int64_t x0, std::int64_t y0) {
-	for (std::uint32_t y = 0; y < in.extent.height; ++y) {
-		for (std::uint32_t x = 0; x < in.extent.width; ++x) {
-			const std::size_t from = (std::size_t{y} * in.extent.width + x) * 4;
-			const std::int64_t tx = x0 + x, ty = y0 + y;
-			if (in.rgba[from + 3] == 0 || tx < 0 || ty < 0 || tx >= out.extent.width || ty >= out.extent.height) {
-				continue;
-			}
-			const std::size_t to = (static_cast<std::size_t>(ty) * out.extent.width + static_cast<std::size_t>(tx)) * 4;
-			std::copy_n(in.rgba.begin() + static_cast<std::ptrdiff_t>(from), 4, out.rgba.begin() + static_cast<std::ptrdiff_t>(to));
-		}
-	}
-}
-
 void outline(render::Picture &out, std::int64_t x, std::int64_t y, std::int64_t w, std::int64_t h, std::uint16_t color) {
 	for (std::int64_t i = 0; i < w; ++i) {
 		putPixel15(out, x + i, y, color);
@@ -107,11 +102,11 @@ rom::Result<NamingKeys> readNamingKeys(rom::Bytes arm9, std::uint32_t ramAddress
 	for (std::size_t p = 0; p < kNamingPages; ++p) {
 		for (std::size_t r = 0; r < kKeyRows; ++r) {
 			const std::uint32_t at = kKeyRowAt[p][r];
-			if (at < ramAddress || !rom::fits(arm9, at - ramAddress, kKeyColumns * 2)) {
+			if (at < ramAddress || !rom::fits(arm9, at - ramAddress, kKeyColumns * sizeof(std::uint16_t))) {
 				return std::unexpected(Error{"the naming screen's keys lie outside the ARM9 code"});
 			}
 			for (std::size_t c = 0; c < kKeyColumns; ++c) {
-				keys[p][r][c] = rom::le16(arm9, at - ramAddress + 2 * c);
+				keys[p][r][c] = rom::le16(arm9, at - ramAddress + sizeof(std::uint16_t) * c);
 			}
 		}
 	}
@@ -149,9 +144,9 @@ void stepNaming(NamingScreen &s, input::Actions pressed, const NamingKeys &keys)
 			return;
 		}
 		switch (kButtonRow[s.column]) {
-		case NamingButton::Upper: s.page = 0; break;
-		case NamingButton::Lower: s.page = 1; break;
-		case NamingButton::Others: s.page = 2; break;
+		case NamingButton::Upper:
+		case NamingButton::Lower:
+		case NamingButton::Others: s.page = static_cast<std::uint8_t>(kButtonRow[s.column]); break;
 		case NamingButton::Back: deleteLast(s); break;
 		case NamingButton::Ok: s.done = !s.name.empty(); break;
 		case NamingButton::Gap: break;
@@ -167,16 +162,16 @@ void stepNaming(NamingScreen &s, input::Actions pressed, const NamingKeys &keys)
 
 std::optional<std::uint16_t> typedCode(char32_t c) {
 	if (c >= U'A' && c <= U'Z') {
-		return static_cast<std::uint16_t>(0x12B + (c - U'A'));
+		return static_cast<std::uint16_t>(kCapitalA + (c - U'A'));
 	}
 	if (c >= U'a' && c <= U'z') {
-		return static_cast<std::uint16_t>(0x145 + (c - U'a'));
+		return static_cast<std::uint16_t>(kSmallA + (c - U'a'));
 	}
 	if (c >= U'0' && c <= U'9') {
-		return static_cast<std::uint16_t>(0x121 + (c - U'0'));
+		return static_cast<std::uint16_t>(kDigit0 + (c - U'0'));
 	}
 	if (c == U' ') {
-		return std::uint16_t{0x1DE};
+		return kSpace;
 	}
 	return std::nullopt;
 }
@@ -198,12 +193,12 @@ rom::Result<NamingArt> readNamingArt(const fs::Tree &tree) {
 	if (!menu || !box) {
 		return std::unexpected(!menu ? menu.error() : box.error());
 	}
-	auto fontFile = tree.member("graphic/pl_font.narc", 0);
+	auto fontFile = tree.member(kFontArchive, kMessageFont);
 	auto font = fontFile ? formats::readFont(*fontFile) : std::unexpected(Error{fontFile.error().message});
 	if (!font) {
 		return std::unexpected(Error{"the naming screen's font: " + font.error().message});
 	}
-	auto bankFile = tree.member("msgdata/pl_msg.narc", kNamingBank);
+	auto bankFile = tree.member(kBankArchive, kNamingBank);
 	auto prompts = bankFile ? formats::readBank(*bankFile, font->glyphs.size()) : std::unexpected(Error{bankFile.error().message});
 	if (!prompts || prompts->size() <= kRivalPrompt) {
 		return std::unexpected(Error{"bank " + std::to_string(kNamingBank) + ": " +
@@ -223,42 +218,39 @@ rom::Result<NamingArt> readNamingArt(const fs::Tree &tree) {
 }
 
 render::Picture namingPicture(const NamingArt &art, const NamingScreen &screen, bool rival) {
-	render::Picture out{{256, 192}, std::vector<std::uint8_t>(std::size_t{256} * 192 * 4, 0)};
-	for (std::size_t i = 3; i < out.rgba.size(); i += 4) {
-		out.rgba[i] = 255;
-	}
+	render::Picture out = blackScreen();
 	const std::uint16_t ink = art.menu.windowColors[1];
 
-	render::Picture name = menuWindow(art.menu, 12, 2);
-	const std::int64_t slots = 8 + (96 - kSlot * static_cast<std::int64_t>(kNameLength)) / 2;
+	render::Picture name = menuWindow(art.menu, kNameColumns, kNameRows);
+	const std::int64_t slots = kInside + (std::int64_t{kNameColumns} * kTileSize - kSlot * static_cast<std::int64_t>(kNameLength)) / 2;
 	for (std::size_t i = 0; i < kNameLength; ++i) {
 		const std::int64_t x = slots + kSlot * static_cast<std::int64_t>(i);
 		if (i < screen.name.size()) {
-			centred(name, art, std::span(&screen.name[i], 1), x, kSlot, 8);
+			centred(name, art, std::span(&screen.name[i], 1), x, kSlot, kInside);
 		} else {
 			for (std::int64_t d = 1; d < kSlot - 1; ++d) {
-				putPixel15(name, x + d, 8 + 14, ink);
+				putPixel15(name, x + d, kInside + kSlotLine, ink);
 			}
 		}
 	}
-	paste(out, name, kNameWindowAt[0], kNameWindowAt[1]);
+	pasteOpaque(out, name, kNameWindowAt[0], kNameWindowAt[1]);
 
-	render::Picture board = menuWindow(art.menu, 28, 12);
-	const auto cellX = [](std::int64_t column) { return 8 + kCell * column; };
+	render::Picture board = menuWindow(art.menu, kBoardColumns, kBoardRows);
+	const auto cellX = [](std::int64_t column) { return kInside + kCell * column; };
 	for (std::uint8_t c = 0; c < kKeyColumns;) {
 		const auto [first, last] = itemSpan(c);
 		const std::int64_t x = cellX(first), width = kCell * (last - first + 1);
 		const NamingButton item = kButtonRow[first];
 		if (item == NamingButton::Back) {
-			centred(board, art, kBackLabel, x, width, 8);
+			centred(board, art, kBackLabel, x, width, kInside);
 		} else if (item == NamingButton::Ok) {
-			centred(board, art, kOkLabel, x, width, 8);
+			centred(board, art, kOkLabel, x, width, kInside);
 		} else if (item != NamingButton::Gap) {
 			const auto page = static_cast<std::size_t>(item);
-			centred(board, art, std::span(&art.keys[page][0][0], 1), x, width, 8);
+			centred(board, art, std::span(&art.keys[page][0][0], 1), x, width, kInside);
 			if (page == screen.page) {
-				for (std::int64_t d = 2; d < width - 2; ++d) {
-					putPixel15(board, x + d, 8 + 15, ink);
+				for (std::int64_t d = kPageMarkInset; d < width - kPageMarkInset; ++d) {
+					putPixel15(board, x + d, kInside + kPageLine, ink);
 				}
 			}
 		}
@@ -267,16 +259,16 @@ render::Picture namingPicture(const NamingArt &art, const NamingScreen &screen, 
 	for (std::size_t r = 0; r < kKeyRows; ++r) {
 		for (std::size_t c = 0; c < kKeyColumns; ++c) {
 			centred(board, art, std::span(&art.keys[screen.page][r][c], 1), cellX(static_cast<std::int64_t>(c)), kCell,
-					8 + kCell * static_cast<std::int64_t>(r + 1));
+					kInside + kCell * static_cast<std::int64_t>(r + 1));
 		}
 	}
 	if (screen.cursorShown) {
 		const auto [first, last] = screen.row == 0 ? itemSpan(screen.column) : std::pair{screen.column, screen.column};
-		outline(board, cellX(first), 8 + kCell * screen.row, kCell * (last - first + 1), kCell, ink);
+		outline(board, cellX(first), kInside + kCell * screen.row, kCell * (last - first + 1), kCell, ink);
 	}
-	paste(out, board, kKeyboardAt[0], kKeyboardAt[1]);
+	pasteOpaque(out, board, kKeyboardAt[0], kKeyboardAt[1]);
 
-	paste(out, messagePicture(rival ? art.rivalPrompt : art.playerPrompt, 0, art.font, art.box), 0, 144);
+	pasteOpaque(out, messagePicture(rival ? art.rivalPrompt : art.playerPrompt, 0, art.font, art.box), 0, kBoxTop);
 	return out;
 }
 

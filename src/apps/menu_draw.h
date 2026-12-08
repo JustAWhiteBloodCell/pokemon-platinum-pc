@@ -12,6 +12,28 @@
 // Drawing a menu screen's pieces into a 256 x 192 picture: colours, letters, sprites' cells and background layers.
 namespace pt::apps {
 
+inline constexpr std::uint32_t kTileSize = 8;      // a background tile's side, in pixels
+inline constexpr std::size_t kRowColors = 16;      // a palette row
+inline constexpr std::uint32_t kScreenWidth = 256, kScreenHeight = 192;  // one DS screen
+// The DS's blending and brightness count in sixteenths: 16 is all of a layer, or full brightness.
+inline constexpr unsigned kBlendFull = 16;
+inline constexpr const char *kFontArchive = "graphic/pl_font.narc", *kBankArchive = "msgdata/pl_msg.narc";
+inline constexpr std::uint16_t kMessageFont = 0;  // kFontArchive's member for messages
+
+// A 15-bit colour holds three 5-bit channels, red lowest.
+inline constexpr unsigned kChannelBits = 5;
+inline constexpr std::uint16_t kChannelMask = (1u << kChannelBits) - 1;
+// A 5-bit channel widened to 8 bits, its top bits repeated below.
+[[nodiscard]] constexpr std::uint8_t widen5(unsigned v) {
+	return static_cast<std::uint8_t>(v << (8 - kChannelBits) | v >> (2 * kChannelBits - 8));
+}
+
+// An 8-bit channel narrowed to the DS's 5 bits.
+[[nodiscard]] constexpr unsigned narrow8(std::uint8_t v) { return v >> (8 - kChannelBits); }
+
+// A screen-sized picture, opaque black.
+[[nodiscard]] render::Picture blackScreen();
+
 // A 15-bit colour as opaque RGBA, each 5 bits widened to 8.
 [[nodiscard]] std::array<std::uint8_t, 4> rgbaOf15(std::uint16_t color);
 
@@ -20,6 +42,11 @@ namespace pt::apps {
 
 // One pixel in a 15-bit colour; nothing outside the picture.
 void putPixel15(render::Picture &out, std::int64_t x, std::int64_t y, std::uint16_t color);
+
+// The opaque pixels of `rgba`, `width` x `height`, with their top left at (x0, y0); nothing outside `out`.
+void pasteOpaque(render::Picture &out, std::span<const std::uint8_t> rgba, std::uint32_t width, std::uint32_t height,
+				 std::int64_t x0, std::int64_t y0);
+void pasteOpaque(render::Picture &out, const render::Picture &in, std::int64_t x0, std::int64_t y0);
 
 // The font's letters from (x, y), its colour 1 in `ink` and 2 in `shadow`. Returns the x after the last letter.
 std::int64_t writeLetters(render::Picture &out, const formats::Font &font, std::span<const std::uint16_t> codes,
