@@ -16,7 +16,7 @@ use by `tools/harness/trade_swap.py` (below), which compares the received Pokém
 | +0x04-0x18 | Six IVs, 0-31: HP, attack, defence, speed, special attack, special defence | `confirmed`, in this order |
 | +0x1C | The ability the received Pokémon has in all four trades | not read by the trade (`likely`, the explainer's reading); the ability comes from the species and the personality as for any Pokémon |
 | +0x20 | The original trainer's id, u32 | `confirmed` |
-| +0x24-0x34 | Five contest values, a byte each, written to section A +0x16-0x1A in order | `confirmed` |
+| +0x24-0x34 | Five contest values, a byte each, written to section A +0x16-0x1A in order | `confirmed`; they are the conditions 641 reads: after trade 1, whose values are all 20, 641 gave 20 for each n (`tools/harness/trade_condition.py`). The order is `likely`, as the five are equal |
 | +0x38 | Personality value | `confirmed`; with the id it is never shiny (the checker), which the game requires |
 | +0x3C | Held item | `confirmed` |
 | +0x40 | The trainer's gender, 0 or 1: the received Pokémon's OT gender (bit 7 of section D +0x1C) | `confirmed` |

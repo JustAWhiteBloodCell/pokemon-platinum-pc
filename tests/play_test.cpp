@@ -254,6 +254,22 @@ void boxSlotsCounted() {
 	PT_CHECK(apps::filledBoxSlots(wild) == 3);
 }
 
+// 641's conditions: a traded member's are its record's (tools/harness/trade_condition.py), any other member's 0.
+void conditionsGiven() {
+	sim::wild::State wild;
+	constexpr std::uint32_t kTradedPersonality = 0x12345678;
+	constexpr std::uint8_t kCondition = 20;
+	wild.party.resize(2);
+	wild.party[1].personality = kTradedPersonality;
+	sim::trade::Traded traded;
+	traded.personality = kTradedPersonality;
+	traded.contest.fill(kCondition);
+	wild.traded.push_back(traded);
+	const auto conditions = apps::partyConditions(wild);
+	PT_CHECK((conditions.size() == 2 && conditions[0] == std::array<std::uint8_t, script::kConditions>{} &&
+			 conditions[1] == traded.contest));
+}
+
 // 572's prop in Hearthome City's zone 105 (game-scripts.md, Command 572): still until kPropFirstFrame, then a new pose
 // every kPropPoseFrames frames, and after kPropLoops rounds of its poses back on the first and still.
 void propAnimated(const rom::Image &image, const fs::Tree &tree, apps::PlayOptions options) {
@@ -2191,6 +2207,7 @@ void playersRom() {
 	drawnTour(*image, tree, options);
 	propAnimated(*image, tree, options);
 	boxSlotsCounted();
+	conditionsGiven();
 	fromSave(*image, options);
 	savesFromPlay(*image, options);
 	playersSaveCatch(*image, options);

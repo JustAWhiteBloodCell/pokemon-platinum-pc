@@ -804,6 +804,7 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	told.onBicycle = state.ride == sim::Ride::Bike;
 	told.money = wild_.money;
 	told.filledBoxSlots = filledBoxSlots(wild_);
+	told.partyConditions = partyConditions(wild_);
 	told.returnZone = state.returnZone;
 	told.facing = static_cast<std::uint8_t>(state.facing);
 	told.ungrounded = sim::anyUngrounded(state);
@@ -1661,6 +1662,15 @@ rom::Result<SoundLengths> soundLengths(const fs::Tree &tree) {
 
 std::uint16_t filledBoxSlots(const sim::wild::State &wild) {
 	return static_cast<std::uint16_t>(std::ranges::count(wild.boxFilled, true));
+}
+
+std::vector<std::array<std::uint8_t, script::kConditions>> partyConditions(const sim::wild::State &wild) {
+	std::vector<std::array<std::uint8_t, script::kConditions>> out;
+	for (const sim::battle::Battler &member : wild.party) {
+		const auto traded = std::ranges::find(wild.traded, member.personality, &sim::trade::Traded::personality);
+		out.push_back(traded == wild.traded.end() ? std::array<std::uint8_t, script::kConditions>{} : traded->contest);
+	}
+	return out;
 }
 
 rom::Result<std::vector<std::uint32_t>> doorModels(const rom::Image &image) {

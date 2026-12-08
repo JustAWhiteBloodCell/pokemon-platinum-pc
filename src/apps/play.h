@@ -99,6 +99,11 @@ struct PlayOptions {
 // How many of the PC's box slots hold a Pokémon, for 594 (game-scripts.md, Command 594).
 [[nodiscard]] std::uint16_t filledBoxSlots(const sim::wild::State &wild);
 
+// Each party member's five contest conditions, for 641 (game-scripts.md, Command 641): a Pokémon received in an in-game
+// trade has its record's (sim::trade::Traded::contest, found by personality), and every other one 0, as nothing in play
+// raises them yet.
+[[nodiscard]] std::vector<std::array<std::uint8_t, script::kConditions>> partyConditions(const sim::wild::State &wild);
+
 // The door models 360 looks for: the 20 build_model.narc members in a table of overlay 5 (game-scripts.md, Commands
 // 360-364).
 inline constexpr rom::CodeTable kDoorModelTable{5, 0x27D14};
