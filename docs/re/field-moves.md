@@ -75,6 +75,16 @@ The explainer named the archive and members.
   animation frame (k - 3) / 2, so frame 1 first and frame 43 at 89; at 91 the break is gone (in frame 44 every material's
   alpha is 0). V is set at 92 (game-scripts.md, Command 670).
 - In the game, Cut's leaves falling past the player from about frame 49 are hidden behind the player.
+- The model stands on the faced tile, (108, 889) here, south of the player and so nearer the camera: its placing
+  routine is called once, with x, y and z (20.12) of 1736, 16 and 14232 units (a harness exec hook, `confirmed`).
+- People are drawn a little nearer the camera than they stand: the field adds about 4 units of depth before it draws
+  its people and effects, and takes it away again before the frame ends (the explainer's reading, `likely`). The
+  break is drawn after that, without it: in each drawn frame, exec hooks at the bias's start (0x021D16A0) and end
+  (0x021D16B8), the people's list (0x02020C08) and the model's draw (0x02017294) run in that order (`confirmed` for
+  the order).
+- By the explainer's reading (`likely`): the field sorts translucent polygons last, by y, and they write no depth;
+  the leaves' material is opaque at full alpha and fades out later, while the slash and flash are always
+  translucent. Moving the model 16 units along z moves it on screen too, so that run does not tell depth from order.
 
 The sounds, 1611 for Cut and 1610 for the others, are the explainer's reading (`likely`, not run).
 
