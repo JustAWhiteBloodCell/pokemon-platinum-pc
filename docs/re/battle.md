@@ -1090,8 +1090,8 @@ A berry heals at half the maximum HP or less (HP <= max / 2) and is used up; the
 
 Klutz and Embargo stop it: the engine refuses an item held with Klutz, and Embargo is not played. The trainer AI's
 flags 0, 1 and 7 do not read these items, and its damage estimate has no term for them; flag 2's Thief block does
-(not played). A berry used up by the player's Pokémon stays gone after the battle. The battle screen does not show
-the heal yet (`~/pt-explainer/out/item-158.txt`).
+(not played). A berry used up by the player's Pokémon stays gone after the battle. The battle screen shows the heal
+([battle-view.md](../design/battle-view.md), Held items) (`~/pt-explainer/out/item-158.txt`).
 
 `confirmed`: `battle_doubles.py`'s berry cases, Magnemite and Ralts holding items 158 and 155 at 150 or 160 of 300 HP,
 and a player battler holding 158 at 152, against or with Tackle and Growl or Leer, six turns: 12 cases, 72 of 72
