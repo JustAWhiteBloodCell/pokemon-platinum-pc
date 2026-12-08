@@ -54,6 +54,7 @@ from them match the game's, Checked in [design/intro.md](../design/intro.md)):
 | Background | tiles 0, screen 4, palette 3 |
 | Figures | screen 23; Rowan tiles 19 palette 20, screen row 7; the boy 9 / 13, row 7; the girl 14 / 18, row 8; the rival 21 / 22, row 7 |
 | The closing's shrink | the boy's four steps, tiles 42-45, on screen 23 with his colours (row 7) |
+| The ball's Pokémon | not in intro.narc: species 427's front picture (The ball) |
 | Not drawn by the engine | the boy's animation (tiles 10-12), the bottom screen's ball (0x1C, 0x1F-0x22, 0x28) |
 
 - Both figures stand 48 pixels either side of the centre (`confirmed` for the girl's box; the boy's is 5 pixels off
@@ -97,7 +98,32 @@ line's last press (the game reads keys every other frame, so the press's frame p
   the girl from B + 83, and line 21's first letter shows on B + 119. The mix of a fading figure with the background
   is not measured. The engine takes each colour channel as k/16 of the figure plus the rest of the background, in
   5 bits (`guess`).
-- Not run: the ball's figure (Buneary, states 48-57) and the info menu's light dip (states 41-42).
+- Not run: the info menu's light dip (states 41-42).
+
+### The ball
+
+`confirmed` by `tools/harness/intro_ball.py` (from talk-s047, the ball touched on P) unless marked; the explainer's
+reading said where to look (species, layer, tint colour and the motion's formulas).
+
+- The box is empty from P + 2. The Pokémon is species 427's front picture (pl_pokegra), on main BG2 above the other
+  layers; the engine's pictures on P + 56, 66, 86, 98, 126 and 150 match the game's top screen with 0 pixels that
+  differ at 5 bits a colour.
+- The flashes are the DS's brightness up (BLDCNT 0x8B: BG0, BG1 and BG3, not the Pokémon's BG2), each 5-bit channel
+  c becoming c + ((31 - c) * y >> 4). BLDY shows 16 on P + 28-29, 0, then 4, 8, 12 on P + 32, 34, 36, 16 on
+  P + 38-41, and 15 down to 1 by one every 2 frames from P + 42, 0 from P + 72.
+- The coloured part of the picture (32 by 57 pixels, from (23, 16) in the 80 by 80 picture) moves a tick every 2
+  frames. Thrown up and falling back from P + 52: tick t (0-17) has its top at 88 - (v >> 1), v = 81t - 104 -
+  floor(9t^2 / 2) (88 at t = 17), and its left at 104 - min(t, 16). Then two hops of ticks k (0-9), top 88 - (27k -
+  3k^2): from P + 88, left 88 + 2 min(k + 1, 9); from P + 108, left 106 - 4 min(k + 1, 9). It stands at (70, 88) from
+  P + 126. The checker finds these on every frame from P + 52 to 130 with the picture wholly on the screen.
+- The tint: each of row 8's colours is (c (16 - e) + p e) >> 4 per 5-bit channel, p = (28, 17, 26). From P + 52,
+  e = 13 - floor((f - 52) / 6), down to 1 on P + 124, and stays at 1 (the steps the checker sees are P + 52, 58, ...,
+  124); e is 15 and 14 before the Pokémon shows.
+- Line 19's first letter shows on P + 213. After line 19's last press, B as in Figure changes: the box is empty from
+  B + 1, the Pokémon fades out by 16 steps on B + 5, 7, ..., 35 (the light above the box changes on those only), and
+  line 20's first letter shows on B + 103. The mix of the fading Pokémon is the figures' (`guess`).
+- Not drawn by the engine: the bottom screen's ball opening (sub BG2, members 0x21 then 0x22) and the Pokémon's copy
+  that rises out of the bottom screen first (`likely`, the explainer's reading); the cry.
 
 ### The closing
 

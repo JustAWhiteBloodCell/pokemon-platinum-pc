@@ -1,6 +1,7 @@
 // Rowan's talk (docs/design/intro.md): its steps in the game's order with the ROM's lines, the branches of its menus,
 // and the names it hands back. With PT_INTRO_PICTURES, pictures of its screens to compare with the game's.
 
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <initializer_list>
@@ -145,6 +146,49 @@ void changes(const apps::IntroArt &art) {
 			 levels[apps::kCloseDark - 1] == 14 && levels[apps::kCloseDark + 8] == 3 && levels[apps::kCloseDark + 9] == 0);
 }
 
+void write(const char *folder, const char *name, const render::Picture &p);
+
+// intro.md, The ball: from the ball's press to line 19's first letter, the Pokémon's path, and its leaving after line
+// 19. With a folder, pictures of the ball's frames to compare with the game's.
+void ball(const apps::IntroArt &art, const char *folder) {
+	using K = apps::TalkOp::Kind;
+	input::Actions confirm;
+	confirm.set(static_cast<std::size_t>(Action::Confirm));
+	apps::IntroTalk t = apps::startTalk();
+	(void)until(t, art, K::InfoMenu);
+	press(t, art, {Action::Down, Action::Down, Action::Confirm});
+	(void)until(t, art, K::Ball);
+	apps::stepTalk(t, confirm, art);
+	PT_CHECK(t.ball == 0);
+	int frames = 0;
+	constexpr std::array<std::uint16_t, 6> kShots{56, 66, 86, 98, 126, 150};
+	while (frames < 1000 && !(t.line == 19u && t.letters > 0)) {
+		for (const std::uint16_t shot : kShots) {
+			if (folder && t.ball == shot) {
+				write(folder, ("engine_ball_" + std::to_string(shot)).c_str(), apps::talkPicture(art, t));
+			}
+		}
+		apps::stepTalk(t, {}, art);
+		++frames;
+	}
+	PT_CHECK(frames == apps::kBallSettled + 3 && t.ball == apps::kBallSettled);
+	const apps::BallPose rising = apps::ballPose(54), landed = apps::ballPose(86), top = apps::ballPose(96),
+						 end = apps::ballPose(127);
+	PT_CHECK(!apps::ballPose(51).shown && rising.shown && rising.y == 102 && rising.x == 103 && rising.white == 9);
+	PT_CHECK(landed.x == 88 && landed.y == 88 && top.x == 98 && top.y == 28 && end.x == 70 && end.y == 88 && end.tint == 1);
+	while (t.line == 19u && !t.leaving) {
+		settle(t, art);
+		apps::stepTalk(t, confirm, art);
+	}
+	PT_CHECK(t.leaving == 0 && t.ball);
+	frames = 0;
+	while (frames < 1000 && !(t.line == 20u && t.letters > 0)) {
+		apps::stepTalk(t, {}, art);
+		++frames;
+	}
+	PT_CHECK(frames == apps::kAfterLine + apps::kLeaveLine && !t.ball);
+}
+
 void write(const char *folder, const char *name, const render::Picture &p) {
 	if (std::FILE *f = std::fopen((std::string(folder) + "/" + name + ".ppm").c_str(), "wb")) {
 		std::fprintf(f, "P6 %u %u 255\n", p.extent.width, p.extent.height);
@@ -177,6 +221,7 @@ void playersRom() {
 	using K = apps::TalkOp::Kind;
 	timing(*art);
 	changes(*art);
+	ball(*art, folder);
 	apps::IntroTalk t = apps::startTalk();
 	PT_CHECK(t.figure == apps::Figure::None && !t.lit && t.line == 0);  // the first line on black
 	settle(t, *art);

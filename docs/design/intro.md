@@ -61,6 +61,9 @@ keys), and the test (`tests/naming_screen_test.cpp`) steps the sequences the har
   28's first letter (86 frames), and the rival's YES to line 30's (145). The fading pictures are not compared.
   With ENGINE_DIR it also compares the closing's four shrink pictures that `intro_test` writes; the test steps the
   closing's start (P + 207 from line 30's last press) and its darkening levels.
+- The ball: `tools/harness/intro_ball.py ROM ENGINE_DIR` confirms the flashes, the Pokémon's path and tint, line 19's
+  and line 20's first letters and the fade out, and compares six pictures `intro_test` writes (0 pixels differ).
+  `intro_test` steps the same frames.
 
 - The prompt box: `tools/harness/intro_naming.py ROM ENGINE_BOX` with `pt_play --message 422,0,0 --picture
   ENGINE_BOX` finds 0 pixels that differ from the game's top screen but for two small sprites at the box's right end,
@@ -75,8 +78,8 @@ keys), and the test (`tests/naming_screen_test.cpp`) steps the sequences the har
 Talk (O82): the box leaves at once as the first fade starts. A figure change counts from P + 5 after a line's
 press, where the game takes 4 or 5 frames by the press's frame parity. The fading figure's colour mix is our guess
 (re/intro.md, Figure changes). The letters' timing is line 0's for every line (re/intro.md, Timing).
-Buneary, the bottom screen's ball, the figures' animations, the faded figure in the choice of look, the chosen
-figure's slide are not drawn. The closing shrinks and darkens the boy as the game does; the girl's steps are
+The bottom screen's ball, the figures' animations, the faded figure in the choice of look and the chosen figure's
+slide are not drawn; the ball's Pokémon is drawn on the top screen with its flashes, fall, hops, tint and fade out. The closing shrinks and darkens the boy as the game does; the girl's steps are
 members 46-49 (a `guess`, re/intro.md, The closing), and the bedroom's fade in is not drawn. Control info's touch tests are skipped.
 
 Naming screen: OK with no name stays on the screen: the game's given names are not picked (O82). Held keys do not

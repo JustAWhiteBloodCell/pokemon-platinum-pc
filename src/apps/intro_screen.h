@@ -9,6 +9,7 @@
 #include "apps/naming_screen.h"
 #include "apps/play.h"
 #include "formats/g2d.h"
+#include "formats/model_texture.h"
 #include "formats/text.h"
 #include "fs/tree.h"
 #include "input/controls.h"
@@ -31,7 +32,8 @@ struct TalkOp {
 		Show,         // `figure` stands from now on
 		Say,          // line `entry`, +1 for the girl when `byGender`
 		InfoMenu,     // control info, adventure info or none
-		Ball,         // the game's touch of the Poké Ball: Confirm here
+		Ball,         // the game's touch of the Poké Ball: Confirm here; its Pokémon comes out
+		Leave,        // the ball's Pokémon fades out
 		Gender,       // the boy or the girl, Left and Right; Show the chosen one after
 		YesNo,        // NO goes to `back`
 		NamePlayer,   // the naming screen for the player
@@ -69,6 +71,10 @@ struct IntroTalk {
 	std::optional<Change> change;
 	// Frames since the closing began, after the player's fade in (intro.md, The closing).
 	std::optional<std::uint16_t> closing;
+	// Frames since the ball's press (intro.md, The ball), up to kBallSettled; its Pokémon stands while it has a value.
+	std::optional<std::uint16_t> ball;
+	// Frames since the press that sends the ball's Pokémon away.
+	std::optional<std::uint16_t> leaving;
 	std::optional<std::uint16_t> line;  // the line the box shows
 	Figure figure = Figure::None;
 	bool lit = false;                 // the background shows: black until Rowan first stands
@@ -90,6 +96,7 @@ struct IntroArt {
 	std::array<formats::g2d::Tiles, 4> figures;  // Rowan, the boy, the girl, the rival
 	std::array<std::array<std::uint16_t, 16>, 4> figureColors{};
 	std::array<formats::g2d::Tiles, 4> boyShrink, girlShrink;  // the closing's four steps
+	formats::Image ballPokemon;  // kBallSpecies's front picture
 	formats::Font font;
 	MessageArt box;
 	MenuArt menu;
@@ -118,6 +125,19 @@ inline constexpr std::array<std::uint16_t, 4> kShrinkSteps{3, 21, 39, 57};
 inline constexpr std::uint16_t kCloseDark = 79;
 inline constexpr std::array<std::uint8_t, 6> kCloseLevels{2, 5, 7, 10, 13, 16};
 inline constexpr std::uint16_t kCloseEnd = kCloseDark + 2 * (kCloseLevels.size() - 1) + 1;
+// The ball (intro.md, The ball): species 427 comes out. Frames count from the press; the box is empty from kBallBox,
+// line 19's first letter shows on kBallSettled + 3, and after line 19 the Pokémon fades out as a figure does, line 20's
+// first letter showing on kLeaveLine from the change's start.
+inline constexpr std::uint16_t kBallSpecies = 427;
+inline constexpr std::uint16_t kBallBox = 2, kBallSettled = 210, kLeaveLine = 103;
+// Where the ball's Pokémon is on a frame since the press: the top left of its picture's coloured part, its pink tint
+// in sixteenths, and how far the other layers are whitened, in sixteenths.
+struct BallPose {
+	bool shown = false;
+	std::int32_t x = 0, y = 0;
+	std::uint8_t tint = 0, white = 0;
+};
+[[nodiscard]] BallPose ballPose(std::uint16_t frames);
 // The sixteenths of the way a fade of 16 steps of 2 frames from `from` has gone on frame `at`.
 [[nodiscard]] std::uint8_t changeLevel(std::int32_t at, std::int32_t from);
 // One frame, with the actions pressed this frame and those held. Typed letters go to the naming screen while it is

@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "apps/menu_draw.h"
+#include "assets/battle_art.h"
 
 namespace pt::apps {
 
@@ -19,6 +20,11 @@ constexpr std::uint16_t kBackgroundTiles = 0, kBackgroundScreen = 4, kBackground
 constexpr std::array<std::array<std::uint16_t, 2>, 4> kFigureMembers{{{19, 20}, {9, 13}, {14, 18}, {21, 22}}};
 // The palette rows the figures' colours go to: the girl's beside the boy's while both stand.
 constexpr std::array<std::uint8_t, 4> kFigureRow{7, 7, 8, 7};
+// The ball's Pokémon (intro.md, The ball): where its picture's coloured part starts, the pink it is tinted toward,
+// and the frames of its fall, its two hops and its tint's first step.
+constexpr std::int32_t kBallPictureLeft = 23, kBallPictureTop = 16;
+constexpr std::array<std::uint8_t, 3> kBallPink{28, 17, 26};
+constexpr std::int32_t kFallFrom = 52, kHopFrom = 88, kSecondHop = 108, kHopsEnd = 128, kTintStep = 6;
 // The closing's shrink, its largest step first.
 constexpr std::uint16_t kBoyShrink = 42, kGirlShrink = 46;
 // While both stand, each is moved from the centre by this many pixels, and one figure stands this far right of the
@@ -44,23 +50,24 @@ constexpr std::array kOps{
 	Op{K::Say, 17},
 	Op{K::Ball},
 	Op{K::Say, 19},
+	Op{K::Leave},
 	Op{K::Say, 20},
-	Op{K::Show, 0, Figure::Both, false, 0, false, 0, kBothLater},  // 9
+	Op{K::Show, 0, Figure::Both, false, 0, false, 0, kBothLater},  // 10
 	Op{K::Say, 21},
 	Op{K::Gender},
 	Op{K::Say, 22, Figure::None, true},
-	Op{K::YesNo, 0, Figure::None, false, 9},
+	Op{K::YesNo, 0, Figure::None, false, 10},
 	Op{K::Say, 24},
 	Op{K::NamePlayer},
 	Op{K::Say, 25, Figure::None, true},
-	Op{K::YesNo, 0, Figure::None, false, 9, true},
+	Op{K::YesNo, 0, Figure::None, false, 10, true},
 	Op{K::Show, 0, Figure::Rowan},
 	Op{K::Say, 27},
 	Op{K::Show, 0, Figure::Rival},
-	Op{K::Say, 28},  // 21
+	Op{K::Say, 28},  // 22
 	Op{K::RivalMenu},
 	Op{K::Say, 29},
-	Op{K::YesNo, 0, Figure::None, false, 21},
+	Op{K::YesNo, 0, Figure::None, false, 22},
 	Op{K::Show, 0, Figure::Rowan, false, 0, false, 0, 63},
 	Op{K::Say, 30},
 	Op{K::Show, 0, Figure::Boy, true, 0, false, 62, 59},
@@ -137,6 +144,9 @@ void enter(IntroTalk &t, std::uint8_t at) {
 		break;
 	case K::Done:
 		t.done = true;
+		break;
+	case K::Leave:
+		t.leaving = 0;
 		break;
 	case K::Ball:
 	case K::Show:
@@ -217,7 +227,46 @@ IntroTalk startTalk() {
 }
 
 bool talkBusy(const IntroTalk &t, const IntroArt &art) {
-	return !t.done && !t.naming && (t.fading || t.change || t.closing || t.letters < pageLetters(t, art));
+	return !t.done && !t.naming &&
+		   (t.fading || t.change || t.closing || t.leaving || (t.ball && *t.ball < kBallSettled) ||
+			t.letters < pageLetters(t, art));
+}
+
+BallPose ballPose(std::uint16_t frames) {
+	const std::int32_t f = frames;
+	BallPose pose;
+	// The flashes whiten every layer but the Pokémon's: two frames full, then up in 4 steps, then down in 16.
+	if (f == 28 || f == 29 || (f >= 38 && f <= 41)) {
+		pose.white = 16;
+	} else if (f >= 32 && f <= 37) {
+		pose.white = static_cast<std::uint8_t>(4 * ((f - 32) / 2 + 1));
+	} else if (f >= 42 && f < 72) {
+		pose.white = static_cast<std::uint8_t>(16 - (f - 40) / 2);
+	}
+	if (f < kFallFrom) {
+		return pose;
+	}
+	pose.shown = true;
+	pose.tint = static_cast<std::uint8_t>(std::max(1, 13 - (f - kFallFrom) / kTintStep));
+	const auto hop = [](std::int32_t k) { return 27 * k - 3 * k * k; };
+	if (f < kHopFrom) {
+		// Thrown up from below and falling back, a tick every 2 frames.
+		const std::int32_t t = (f - kFallFrom) / 2, v = 81 * t - 104 - 9 * t * t / 2;
+		pose.x = 104 - std::min(t, 16);
+		pose.y = t >= 17 ? 88 : 88 - (v >> 1);
+	} else if (f < kSecondHop) {
+		const std::int32_t k = (f - kHopFrom) / 2;
+		pose.x = 88 + 2 * std::min(k + 1, 9);
+		pose.y = 88 - hop(k);
+	} else if (f < kHopsEnd) {
+		const std::int32_t k = (f - kSecondHop) / 2;
+		pose.x = 106 - 4 * std::min(k + 1, 9);
+		pose.y = 88 - hop(k);
+	} else {
+		pose.x = 70;
+		pose.y = 88;
+	}
+	return pose;
 }
 
 std::uint8_t changeLevel(std::int32_t at, std::int32_t from) {
@@ -263,6 +312,20 @@ void stepTalk(IntroTalk &t, input::Actions pressed, const IntroArt &art, input::
 			} else {
 				enter(t, static_cast<std::uint8_t>(t.at + 1));
 			}
+		}
+		return;
+	}
+	if (t.ball && *t.ball < kBallSettled) {
+		if (++*t.ball == kBallSettled) {
+			enter(t, static_cast<std::uint8_t>(t.at + 1));
+		}
+		return;
+	}
+	if (t.leaving) {
+		if (++*t.leaving >= kAfterLine + kLeaveLine - 3) {
+			t.leaving.reset();
+			t.ball.reset();
+			enter(t, static_cast<std::uint8_t>(t.at + 1));
 		}
 		return;
 	}
@@ -343,7 +406,7 @@ void stepTalk(IntroTalk &t, input::Actions pressed, const IntroArt &art, input::
 		break;
 	case K::Ball:
 		if (confirm) {
-			next(t);
+			t.ball = 0;
 		}
 		break;
 	case K::Gender:
@@ -383,6 +446,7 @@ void stepTalk(IntroTalk &t, input::Actions pressed, const IntroArt &art, input::
 		break;
 	case K::NamePlayer:
 	case K::Show:
+	case K::Leave:
 	case K::Done:
 		break;
 	}
@@ -431,6 +495,11 @@ rom::Result<IntroArt> readIntroArt(const fs::Tree &tree) {
 			(*steps)[k] = std::move(*st);
 		}
 	}
+	auto pokemon = assets::pokemonSprite(tree, {kBallSpecies});
+	if (!pokemon) {
+		return std::unexpected(Error{"the ball's Pokémon: " + pokemon.error().message});
+	}
+	art.ballPokemon = std::move(pokemon->picture);
 	auto fontFile = tree.member("graphic/pl_font.narc", 0);
 	auto font = fontFile ? formats::readFont(*fontFile) : std::unexpected(Error{fontFile.error().message});
 	auto bankFile = tree.member("msgdata/pl_msg.narc", kTalkBank);
@@ -516,8 +585,42 @@ render::Picture talkPicture(const IntroArt &art, const IntroTalk &t) {
 		draw(t.figure, 16, 16);
 		boxGone = t.closing.has_value();
 	}
+	if (t.ball) {
+		// The box empties after the ball's press, and as its Pokémon leaves.
+		boxGone |= (*t.ball >= kBallBox && *t.ball < kBallSettled) || (t.leaving && *t.leaving > kAfterLine);
+	}
 	if (t.line && *t.line < art.talk.size() && !t.fading && !boxGone) {
 		paste(out, messagePicture(art.talk[*t.line], t.page, art.font, art.box, buffersOf(t), {}, t.letters), 0, 144);
+	}
+	if (t.ball) {
+		const BallPose pose = ballPose(*t.ball);
+		if (pose.white > 0) {
+			// The DS's brightness up on the layers under the Pokémon.
+			for (std::size_t i = 0; i < out.rgba.size(); i += 4) {
+				for (std::size_t c = 0; c < 3; ++c) {
+					const unsigned five = out.rgba[i + c] >> 3u, up = five + ((31u - five) * pose.white >> 4u);
+					out.rgba[i + c] = static_cast<std::uint8_t>(up << 3 | up >> 2);
+				}
+			}
+		}
+		const unsigned shown = t.leaving ? 16u - changeLevel(*t.leaving - kAfterLine, kChangeOut) : 16u;
+		const formats::Image &p = art.ballPokemon;
+		for (std::uint32_t y = 0; pose.shown && y < p.height; ++y) {
+			for (std::uint32_t x = 0; x < p.width; ++x) {
+				const std::size_t from = (std::size_t{y} * p.width + x) * 4;
+				const std::int64_t tx = std::int64_t{pose.x} - kBallPictureLeft + x, ty = std::int64_t{pose.y} - kBallPictureTop + y;
+				if (p.rgba[from + 3] == 0 || tx < 0 || ty < 0 || tx >= out.extent.width || ty >= out.extent.height) {
+					continue;
+				}
+				const std::size_t to = (static_cast<std::size_t>(ty) * out.extent.width + static_cast<std::size_t>(tx)) * 4;
+				for (std::size_t c = 0; c < 3; ++c) {
+					const unsigned five = p.rgba[from + c] >> 3u;
+					const unsigned tinted = (five * (16u - pose.tint) + kBallPink[c] * pose.tint) >> 4u;
+					const unsigned mixed = std::min(31u, (tinted * shown + (out.rgba[to + c] >> 3u) * (16u - shown)) / 16u);
+					out.rgba[to + c] = static_cast<std::uint8_t>(mixed << 3 | mixed >> 2);
+				}
+			}
+		}
 	}
 	if (const std::uint8_t level = talkBrightness(t); level < 16) {
 		// The DS's master brightness toward black, on 5-bit colours.
