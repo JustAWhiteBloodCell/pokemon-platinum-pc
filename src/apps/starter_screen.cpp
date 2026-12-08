@@ -220,7 +220,7 @@ constexpr std::uint32_t kHandTiles = 10, kHandColors = 11, kHandCells = 12;
 
 Result<std::unique_ptr<StarterDrawing>> StarterDrawing::create(render::Renderer &renderer, const fs::Tree &tree,
 															   cache::Store *store) {
-	std::unique_ptr<StarterDrawing> out(new StarterDrawing(renderer));
+	auto out = std::make_unique<StarterDrawing>(Made{}, renderer);
 	const auto load = [&](std::uint32_t model, std::optional<std::uint32_t> animation, std::array<float, 3> at,
 						  std::array<float, 3> scale, bool turned) -> Result<Model> {
 		auto scene = assets::loadPosedModel(tree, store, kArchive, model, animation);

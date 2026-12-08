@@ -22,7 +22,7 @@ std::expected<std::unique_ptr<Window>, Error> Window::create(const char *title, 
 	if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
 		return sdlError("SDL_InitSubSystem");
 	}
-	std::unique_ptr<Window> window(new Window());
+	auto window = std::make_unique<Window>(Made{});
 	auto presenter = api == render::Api::OpenGl ? makeGlPresenter(title, size) : makeVulkanPresenter(title, size);
 	if (!presenter) {
 		return std::unexpected(presenter.error());
@@ -33,7 +33,7 @@ std::expected<std::unique_ptr<Window>, Error> Window::create(const char *title, 
 	return window;
 }
 
-Window::Window() = default;
+Window::Window(Made) {}
 
 void Window::CloseGamepad::operator()(SDL_Gamepad *gamepad) const { SDL_CloseGamepad(gamepad); }
 

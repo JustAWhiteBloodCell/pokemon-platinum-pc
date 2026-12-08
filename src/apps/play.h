@@ -184,7 +184,15 @@ render::Picture messagePicture(const formats::Message &message, std::uint16_t pa
 
 // The simulation: the field's state and its step. Knows nothing of drawing.
 class Game {
+	// A key only the class can make: its factory constructs through make_unique, which needs a public constructor.
+	struct Made {
+		explicit Made() = default;
+	};
+
 public:
+	Game(Made, std::unique_ptr<sim::FieldWorld> world, std::filesystem::path rules, std::array<std::uint16_t, 8> playerName,
+		 std::array<std::uint16_t, 8> rivalName)
+		: world_(std::move(world)), rules_(std::move(rules)), playerName_(playerName), rivalName_(rivalName) {}
 	[[nodiscard]] static rom::Result<std::unique_ptr<Game>> create(const rom::Image &image, const PlayOptions &options);
 	Game(const Game &) = delete;
 	Game &operator=(const Game &) = delete;
@@ -295,9 +303,6 @@ private:
 	// Takes `wild` after a battle's turn: when the battle ended, a script that started it reads its result, and a lost
 	// wild battle wakes the player (choose).
 	[[nodiscard]] rom::Result<void> afterTurn(sim::wild::State wild);
-	Game(std::unique_ptr<sim::FieldWorld> world, std::filesystem::path rules, std::array<std::uint16_t, 8> playerName,
-		 std::array<std::uint16_t, 8> rivalName)
-		: world_(std::move(world)), rules_(std::move(rules)), playerName_(playerName), rivalName_(rivalName) {}
 	// What the scripts' buffers hold now, in character codes.
 	rom::Result<MessageBuffers> buffersOf(const script::ScriptState &scripts) const;
 	// The box for the message the scripts show now: kept if it is the one shown, else from its first page.
@@ -413,7 +418,14 @@ std::array<float, 3> focusOf(const sim::Person &person);
 // characters their people wear, are made on a worker thread ahead of need: when the player nears the edge of what is
 // loaded, and when the player stands near a warp to another grid, for its far side. Drawing never changes the state.
 class PlayDrawing {
+	// A key only the class can make: its factory constructs through make_unique, which needs a public constructor.
+	struct Made {
+		explicit Made() = default;
+	};
+
 public:
+	PlayDrawing(Made, render::Renderer &renderer, const rom::Image &image, const fs::Tree &tree, cache::Store *store)
+		: renderer_(renderer), image_(image), tree_(tree), store_(store) {}
 	// The renderer, ROM, tree and store must outlive this. The store is used by one thread at a time.
 	[[nodiscard]] static rom::Result<std::unique_ptr<PlayDrawing>> create(render::Renderer &renderer, const rom::Image &image,
 																		   const fs::Tree &tree, cache::Store *store,
@@ -495,8 +507,6 @@ private:
 		}
 	};
 
-	PlayDrawing(render::Renderer &renderer, const rom::Image &image, const fs::Tree &tree, cache::Store *store)
-		: renderer_(renderer), image_(image), tree_(tree), store_(store) {}
 
 	// Makes the scene of `zone` around a point, with the characters of the zone's people not made yet. Reads only.
 	rom::Result<Prepared> prepare(std::uint16_t zone, std::uint16_t grid, std::array<float, 3> around,

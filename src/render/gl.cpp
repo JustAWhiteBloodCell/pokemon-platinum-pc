@@ -78,7 +78,7 @@ std::expected<void, Error> noErrors(const GlFunctions &gl, const char *what) {
 }  // namespace
 
 std::expected<std::unique_ptr<GlDevice>, Error> GlDevice::make(Context context) {
-	std::unique_ptr<GlDevice> device(new GlDevice());
+	auto device = std::make_unique<GlDevice>(Made{});
 	device->context_ = std::move(context);
 	if (auto done = device->use(); !done) {
 		return std::unexpected(done.error());
@@ -169,7 +169,7 @@ std::expected<std::unique_ptr<GlRenderer>, Error> GlRenderer::make(const GlDevic
 	if (auto done = device.use(); !done) {
 		return std::unexpected(done.error());
 	}
-	std::unique_ptr<GlRenderer> made(new GlRenderer(device));
+	auto made = std::make_unique<GlRenderer>(Made{}, device);
 	made->settings_ = settings;
 	made->extent_ = extentOf(settings);
 	if (auto done = made->makeImages(); !done) {

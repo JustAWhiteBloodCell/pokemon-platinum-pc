@@ -22,7 +22,13 @@ struct VulkanTexture final : TextureData {
 };
 
 class VulkanRenderer final : public Backend {
+	// A key only the class can make: its factory constructs through make_unique, which needs a public constructor.
+	struct Made {
+		explicit Made() = default;
+	};
+
 public:
+	VulkanRenderer(Made, const VulkanDevice &device) : device_(&device) {}
 	// So many draws can be under way at a time: more than one picture's at 10x (10 steps drawn for each one shown), so
 	// that a draw rarely waits for the device, only endPicture for the picture before. Through a virtual GPU (Venus)
 	// 3 held Vulkan to 11x, each draw waiting on one three back; 12 gives 42x (play.md, R1).
@@ -45,7 +51,6 @@ public:
 	bool drawn() const { return drawn_; }
 
 private:
-	explicit VulkanRenderer(const VulkanDevice &device) : device_(&device) {}
 	[[nodiscard]] std::expected<void, Error> makePipelines();
 	void record(VkCommandBuffer commands, const Scene &scene, VkBuffer vertices, VkBuffer indices);
 	// Records with the function, submits, and waits for the device.

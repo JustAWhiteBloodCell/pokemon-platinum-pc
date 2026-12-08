@@ -42,6 +42,30 @@ now. A count may fall, never rise. When yours falls, run `tools/style.py --updat
 - **Modules** under `src/<module>/`, one job each, depending only on modules listed before them in
   [architecture.md](../architecture.md). No `utils` or `common`.
 
+## Memory
+
+- **No manual `new` or `delete`, ever.** Not in `src/`, not in `tests/`, not behind a smart pointer
+  (`std::unique_ptr<T>(new T)`), not placement `new`, and no `malloc`, `calloc`, `realloc` or `free`. `tools/check.py`
+  refuses them.
+- **Who owns memory.** A value owns it. When it must live on the heap, `std::make_unique` makes it, and
+  `std::make_shared` makes it only when ownership is truly shared. A library handle (SDL, Vulkan, OpenGL) is held by a
+  `std::unique_ptr` with a deleter, or by a class that frees it in its destructor.
+- **A private constructor behind a factory** takes a key only the class can make, so the factory can still use
+  `std::make_unique`:
+
+  ```cpp
+  class Window {
+      struct Made {
+          explicit Made() = default;
+      };
+  public:
+      explicit Window(Made);
+      static Result<std::unique_ptr<Window>> open();  // auto w = std::make_unique<Window>(Made{});
+  };
+  ```
+
+- **Borrowing.** `T&` borrows and is never null. `T*` borrows and may be null; it never owns.
+
 ## Errors
 
 - Fallible work returns `Result<T>` (`std::expected<T, Error>`). The error says what failed and what is missing:

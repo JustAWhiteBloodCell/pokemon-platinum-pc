@@ -80,7 +80,13 @@ inline constexpr MessageWindow kStarterWindow{4, 23};
 
 // The models, the messages and the menu art, read once; draws the screen's picture.
 class StarterDrawing {
+	// A key only the class can make: its factory constructs through make_unique, which needs a public constructor.
+	struct Made {
+		explicit Made() = default;
+	};
+
 public:
+	StarterDrawing(Made, render::Renderer &renderer) : renderer_(renderer) {}
 	[[nodiscard]] static rom::Result<std::unique_ptr<StarterDrawing>> create(render::Renderer &renderer,
 																		   const fs::Tree &tree, cache::Store *store);
 	const StarterText &text() const { return text_; }
@@ -99,7 +105,6 @@ private:
 		std::vector<Part> parts;
 		std::uint32_t lastGroup = 0;
 	};
-	explicit StarterDrawing(render::Renderer &renderer) : renderer_(renderer) {}
 	// The scene's vertices placed at `at`, scaled and, if `turned`, half a turn about y, into the drawing's; its
 	// images as textures.
 	rom::Result<Model> upload(const assets::ZoneScene &scene, std::array<float, 3> at, std::array<float, 3> scale,

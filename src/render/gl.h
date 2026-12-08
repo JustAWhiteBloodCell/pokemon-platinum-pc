@@ -17,7 +17,13 @@ struct GlFunctions {
 
 // An OpenGL 3.3 core context. Everything made from a device must be destroyed before it, on the thread it was made on.
 class GlDevice final : public Device {
+	// A key only the class can make: its factory constructs through make_unique, which needs a public constructor.
+	struct Made {
+		explicit Made() = default;
+	};
+
 public:
+	explicit GlDevice(Made) {}
 	// What a context needs of whoever made it.
 	struct Context {
 		std::function<bool()> makeCurrent;
@@ -39,7 +45,6 @@ public:
 	const GlFunctions &gl() const { return gl_; }
 
 private:
-	GlDevice() = default;
 	Context context_;
 	GlFunctions gl_;
 	std::string name_;
@@ -47,7 +52,13 @@ private:
 };
 
 class GlRenderer final : public Backend {
+	// A key only the class can make: its factory constructs through make_unique, which needs a public constructor.
+	struct Made {
+		explicit Made() = default;
+	};
+
 public:
+	GlRenderer(Made, const GlDevice &device) : device_(&device) {}
 	[[nodiscard]] static std::expected<std::unique_ptr<GlRenderer>, Error> make(const GlDevice &device,
 																			  const Settings &settings);
 	~GlRenderer() override;
@@ -64,7 +75,6 @@ public:
 	bool drawn() const { return drawn_; }
 
 private:
-	explicit GlRenderer(const GlDevice &device) : device_(&device) {}
 	[[nodiscard]] std::expected<void, Error> makeImages();
 	[[nodiscard]] std::expected<void, Error> makeProgram();
 

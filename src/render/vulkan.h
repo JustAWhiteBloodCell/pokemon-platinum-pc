@@ -59,7 +59,13 @@ using SwapchainHandle = Handle<VkSwapchainKHR, vkDestroySwapchainKHR>;
 
 // The instance, device and queue. Everything made from a device must be destroyed before it.
 class VulkanDevice final : public Device {
+	// A key only the class can make: its factory constructs through make_unique, which needs a public constructor.
+	struct Made {
+		explicit Made() = default;
+	};
+
 public:
+	explicit VulkanDevice(Made) {}
 	// Instance extensions are for a window; software takes a CPU device, for tests.
 	[[nodiscard]] static std::expected<std::unique_ptr<VulkanDevice>, Error> make(const std::vector<const char *> &instanceExtensions, bool software);
 	~VulkanDevice() override;
@@ -82,7 +88,6 @@ public:
 	[[nodiscard]] std::expected<Memory, Error> allocate(const VkMemoryRequirements &needs, VkMemoryPropertyFlags flags) const;
 
 private:
-	VulkanDevice() = default;
 	VkInstance instance_ = VK_NULL_HANDLE;
 	VkPhysicalDevice physical_ = VK_NULL_HANDLE;
 	VkDevice device_ = VK_NULL_HANDLE;

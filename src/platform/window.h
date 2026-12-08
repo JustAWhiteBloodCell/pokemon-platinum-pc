@@ -34,7 +34,13 @@ struct Event {
 
 // An SDL3 window that shows a renderer's picture, letterboxed. Platform is the only module that uses SDL.
 class Window {
+	// A key only the class can make: its factory constructs through make_unique, which needs a public constructor.
+	struct Made {
+		explicit Made() = default;
+	};
+
 public:
+	explicit Window(Made);
 	// With the graphics interface asked for; Automatic is what render::choose picks.
 	[[nodiscard]] static std::expected<std::unique_ptr<Window>, Error> create(const char *title, Extent size,
 																			   render::Api api);
@@ -56,7 +62,6 @@ public:
 	[[nodiscard]] static std::uint64_t now();
 
 private:
-	Window();
 	struct CloseGamepad {
 		void operator()(SDL_Gamepad *gamepad) const;
 	};

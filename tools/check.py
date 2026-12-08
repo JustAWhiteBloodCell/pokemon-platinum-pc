@@ -51,6 +51,9 @@ def forbidden_includes(path, text):
 # The simulation is a function of its state and inputs: no host clock, no unseeded randomness, no unordered iteration.
 NONDETERMINISM = re.compile(r"std::(random_device|chrono::\w*clock|unordered_\w+)|\b(rand|time|clock)\(|SDL_GetTicks")
 DETERMINISTIC = ("src/sim/", "src/script/", "src/lua/")
+# Manual memory (docs/steering/code.md, Memory): a new or delete expression, or the C allocator. `= delete;` is not one.
+MANUAL_MEMORY = re.compile(r"\bnew\b\s*[A-Za-z_:(]|\bdelete\b\s*(\[\s*\])?\s*[A-Za-z_(*]|(?:(?<![\w.>:])|(?<=std::))(malloc|calloc|realloc|free)\s*\(")
+CPP = (".h", ".cpp")
 
 
 def tracked():
@@ -62,6 +65,16 @@ def tracked():
 # CLAUDE.md rule 1's one exception: a few small pictures of our own engine's output, for the README.
 SCREENSHOTS, MAX_SCREENSHOTS, MAX_SCREENSHOT_BYTES = "docs/screenshots/", 8, 64 * 1024
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+
+
+def manual_memory(text):
+	"""Each line with manual memory, outside comments and string literals: (line number, what was found)."""
+	found = []
+	for n, line in enumerate(text.splitlines(), 1):
+		code = style.without_strings(line).split("//")[0]
+		if (m := MANUAL_MEMORY.search(code)):
+			found.append((n, m.group(0).strip()))
+	return found
 
 
 def lint(paths):
@@ -88,6 +101,9 @@ def lint(paths):
 			problems.append(f"{p}: larger than {MAX_BYTES} bytes")
 		if ROM_LOGO in data:
 			problems.append(f"{p}: contains ROM header bytes")
+		if p.startswith(("src/", "tests/")) and p.endswith(CPP):
+			problems += [f"{p}:{n}: manual memory ({found}); use a value or std::make_unique (docs/steering/code.md, Memory)"
+			             for n, found in manual_memory(data.decode("utf-8", errors="replace"))]
 		if not p.startswith("src/"):
 			continue
 		text = data.decode("utf-8", errors="replace")

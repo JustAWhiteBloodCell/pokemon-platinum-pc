@@ -104,5 +104,21 @@ class StyleTest(unittest.TestCase):
 		self.assertTrue(style.risen({"src/new": {"tuple": 0, "hex": 1, "chain": 0}}, base))
 
 
+class ManualMemoryTest(unittest.TestCase):
+	def found(self, line):
+		return [what for _, what in check.manual_memory(line)]
+
+	def test_new_and_delete_are_refused(self):
+		for line in ("auto *p = new Thing();", "std::unique_ptr<T> t(new T(a));", "new (buffer) T;", "delete p;",
+		             "delete[] items;", "void *m = malloc(8);", "std::free(m);"):
+			self.assertTrue(self.found(line), line)
+
+	def test_what_is_not_manual_memory(self):
+		for line in ("Window(const Window &) = delete;", "auto w = std::make_unique<Window>(Made{});",
+		             "// a new game makes new people", 'fail("a new game has none");', "const bool newline = true;",
+		             "pool.free(handle);", "vkFreeMemory(device, memory, nullptr);"):
+			self.assertEqual(self.found(line), [], line)
+
+
 if __name__ == "__main__":
 	unittest.main()

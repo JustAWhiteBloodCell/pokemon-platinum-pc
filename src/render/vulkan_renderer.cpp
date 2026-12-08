@@ -65,7 +65,7 @@ std::expected<std::unique_ptr<Backend>, Error> VulkanDevice::makeBackend(const S
 
 std::expected<std::unique_ptr<VulkanRenderer>, Error> VulkanRenderer::make(const VulkanDevice &device,
 																			const Settings &settings) {
-	std::unique_ptr<VulkanRenderer> made(new VulkanRenderer(device));
+	auto made = std::make_unique<VulkanRenderer>(Made{}, device);
 	VulkanRenderer &renderer = *made;
 	renderer.settings_ = settings;
 	renderer.extent_ = extentOf(settings);

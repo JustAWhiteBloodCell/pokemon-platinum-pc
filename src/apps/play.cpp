@@ -84,7 +84,7 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(Error{"tile " + std::to_string(at[0]) + "," + std::to_string(at[1]) + " is off zone " +
 									 std::to_string(options.zone) + "'s grid"});
 	}
-	std::unique_ptr<Game> game(new Game(std::move(world), options.rules, options.playerName, options.rivalName));
+	auto game = std::make_unique<Game>(Made{}, std::move(world), options.rules, options.playerName, options.rivalName);
 	sim::FieldState start;
 	start.zone = options.zone;
 	start.x = at[0];
@@ -1511,7 +1511,7 @@ double msSince(std::chrono::steady_clock::time_point began) {
 rom::Result<std::unique_ptr<PlayDrawing>> PlayDrawing::create(render::Renderer &renderer, const rom::Image &image,
 															  const fs::Tree &tree, cache::Store *store,
 															  const PlayOptions &options) {
-	std::unique_ptr<PlayDrawing> out(new PlayDrawing(renderer, image, tree, store));
+	auto out = std::make_unique<PlayDrawing>(Made{}, renderer, image, tree, store);
 	auto grids = sim::romFieldSource(image);
 	if (!grids) {
 		return std::unexpected(grids.error());

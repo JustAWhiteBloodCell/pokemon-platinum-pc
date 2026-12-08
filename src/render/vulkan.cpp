@@ -27,7 +27,7 @@ VulkanDevice::~VulkanDevice() {
 }
 
 std::expected<std::unique_ptr<VulkanDevice>, Error> VulkanDevice::make(const std::vector<const char *> &instanceExtensions, bool software) {
-	std::unique_ptr<VulkanDevice> device(new VulkanDevice());
+	auto device = std::make_unique<VulkanDevice>(Made{});
 	const VkApplicationInfo app{.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO, .pNext = nullptr, .pApplicationName = "pokemon-platinum-pc",
 								.applicationVersion = 0, .pEngineName = "pokemon-platinum-pc", .engineVersion = 0,
 								.apiVersion = VK_API_VERSION_1_3};
