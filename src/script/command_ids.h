@@ -121,6 +121,8 @@ enum class Command : std::uint16_t {
 	BufferNumber = 213,
 	BufferMemberName = 214,
 	BufferAppName = 215,
+	BufferFloor = 839,
+	BufferAccessoryWithArticle = 835,
 	BufferLook = 217,
 	BufferRivalStarter = 220,
 	ReadStarter = 222,

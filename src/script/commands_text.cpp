@@ -405,6 +405,24 @@ Commands::Meaning bufferValue(Text text) {
 	};
 }
 
+// 839 (game-scripts.md, Commands 839 and 835): a buffer (a byte) and a floor (a byte, 0-5), whose name the buffer
+// names: floor 0 (the basement) is kBasementEntry of the floors' bank, floors 1-5 the entries from kFirstFloorEntry.
+Result<Flow> onBufferFloor(Machine &m) {
+	constexpr std::uint8_t kFloors = 6;
+	constexpr std::uint16_t kBasementEntry = 121, kFirstFloorEntry = 116;
+	auto n = m.u8();
+	auto floor = n.and_then([&](std::uint8_t) { return m.u8(); });
+	if (!floor) {
+		return std::unexpected(floor.error());
+	}
+	if (*n >= bufferCount || *floor >= kFloors) {
+		return fail(std::format("839: floor {} into buffer {}", *floor, *n));
+	}
+	m.state().buffers[*n] = Text::FloorName;
+	m.state().bufferValues[*n] = *floor == 0 ? kBasementEntry : static_cast<std::uint16_t>(kFirstFloorEntry + *floor - 1);
+	return Flow::Continue;
+}
+
 // 217, 340-342, 668, 836 and 838 (game-scripts.md, Commands 217 and 340-342): the person who changes the player's
 // look. A buffer is a byte, never a variable.
 Result<std::uint8_t> bufferNumber(Machine &m) {
@@ -606,6 +624,8 @@ void addTextCommands(Commands &c) {
 	c.set(Command::BufferMemberName, onBufferMemberName);
 	c.set(Command::BufferMemberSpecies, onBufferMemberSpecies);
 	c.set(Command::BufferAppName, bufferValue(Text::AppName));
+	c.set(Command::BufferFloor, onBufferFloor);
+	c.set(Command::BufferAccessoryWithArticle, bufferValue(Text::AccessoryWithArticle));
 	c.set(Command::ShowBoard, onShowBoard);
 	c.set(Command::BuildBoard, onBuildBoard);
 	c.set(Command::BoardRequest, onBoardRequest);

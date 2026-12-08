@@ -506,11 +506,31 @@ enum class Text : std::uint8_t {
 	ClassWithArticle = 11,  // 217, 340, 836: a trainer class's name after "a" or "an", message bank 620
 	AccessoryName = 12,  // 609: an accessory's name, message bank 386, entry the buffer's value
 	AppName = 13,  // 215: message bank 457, entry the buffer's value (a Pokétch app's name: guess)
+	FloorName = 14,  // 839: a floor's name, message bank 361, entry the buffer's value (121 or 116-120)
+	AccessoryWithArticle = 15,  // 835: an accessory's name after "a" or "an", message bank 387, entry the value
 };
-inline constexpr Text kLastText = Text::AppName;
+inline constexpr Text kLastText = Text::AccessoryWithArticle;
 inline constexpr std::uint16_t itemNameBank = 392, itemWithArticleBank = 393, pocketNameBank = 396, moveNameBank = 647,
 							   otherNameBank = 553, speciesNameBank = 412,
-							   classWithArticleBank = 620, accessoryNameBank = 386, appNameBank = 457;
+							   classWithArticleBank = 620, accessoryNameBank = 386, appNameBank = 457,
+							   floorNameBank = 361, accessoryWithArticleBank = 387;
+// The message bank whose entry, the buffer's value, a buffer of `kind` names; none for the kinds built otherwise.
+[[nodiscard]] constexpr std::optional<std::uint16_t> textBank(Text kind) {
+	switch (kind) {
+	case Text::ItemName: return itemNameBank;
+	case Text::ItemWithArticle: return itemWithArticleBank;
+	case Text::PocketName: return pocketNameBank;
+	case Text::OtherName: return otherNameBank;
+	case Text::SpeciesName: return speciesNameBank;
+	case Text::MachineMove: return moveNameBank;
+	case Text::ClassWithArticle: return classWithArticleBank;
+	case Text::AccessoryName: return accessoryNameBank;
+	case Text::AppName: return appNameBank;
+	case Text::FloorName: return floorNameBank;
+	case Text::AccessoryWithArticle: return accessoryWithArticleBank;
+	default: return std::nullopt;
+	}
+}
 // The scripts name buffers 0-4; the game's own count is not known.
 inline constexpr std::size_t bufferCount = 8;
 
