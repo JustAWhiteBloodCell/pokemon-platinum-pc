@@ -778,6 +778,28 @@ CASES.update({
 	                           {**PLAYER, **moves(1, ENCORE, 33), **moves(3, 33, ENCORE), **SOLID})
 	   for k in range(6)},
 })
+# Selfdestruct (120, effect 7: the user faints, every other battler hit), Rollout (205, effect 117: five turns, power
+# doubling), Endure (203, effect 116: the user keeps 1 HP this turn) and Leech Seed (73, effect 84: the target loses an
+# eighth at each turn's end to the user's side). Each beside Tackle for the player battlers against Tackle and Growl or
+# Leer, and for Magnemite and Ralts against Tackle, at 999 HP; Selfdestruct three turns (a foe that blows itself up
+# gives a level from the player battlers' real experience, so the made-up maximum HP changes after it).
+SELFDESTRUCT, ROLLOUT, ENDURE, LEECH_SEED = 120, 205, 203, 73
+CASES.update({
+	**{f"selfdestruct-foes{k}": Case((0xBF000000 + 0x30516A1 * k) & 0xFFFFFFFF, 3,
+	                                 {**PLAYER, **moves(1, SELFDESTRUCT, 33), **moves(3, 33, SELFDESTRUCT), **BIG})
+	   for k in range(12)},
+	**{f"selfdestruct-player{k}": Case((0xC6000000 + 0x2F4051F * k) & 0xFFFFFFFF, 3,
+	                                   {**moves(0, SELFDESTRUCT, 33), **moves(2, 33, SELFDESTRUCT), **PLAIN_FOES, **BIG})
+	   for k in range(6)},
+	**{f"{name}-player{k}": Case((base + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+	                             {**moves(0, move, 33), **moves(2, 33, move), **PLAIN_FOES, **BIG})
+	   for k in range(6) for name, move, base in (("rollout", ROLLOUT, 0xC0000000), ("endure", ENDURE, 0xC2000000),
+	                                               ("leech", LEECH_SEED, 0xC4000000))},
+	**{f"{name}-foes{k}": Case((base + 0x30516A1 * k) & 0xFFFFFFFF, 6,
+	                           {**PLAYER, **moves(1, move, 33), **moves(3, 33, move), **BIG})
+	   for k in range(6) for name, move, base in (("rollout", ROLLOUT, 0xC1000000), ("endure", ENDURE, 0xC3000000),
+	                                               ("leech", LEECH_SEED, 0xC5000000))},
+})
 # Gyro Ball (360, effect 219: power 25 x the target's speed / the user's + 1, at most 150, from the speeds the last
 # turn-order compare stored). For both player battlers against Tackle and Growl or Leer, at their own speed and at speed
 # 20 (the turn's first compare stores it before any move); and for Magnemite beside Ralts with Gyro Ball and Tackle.

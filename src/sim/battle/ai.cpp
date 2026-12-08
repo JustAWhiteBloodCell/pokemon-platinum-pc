@@ -60,8 +60,9 @@ std::uint32_t moveScore(const Move &m, const Battler &target, const Data &data) 
 }
 
 // The damaging moves the AI estimates at 0 damage, so they are never its strongest (battle.md, Sucker Punch; Recharge;
-// Magnitude).
-constexpr std::array kUnestimated{Effect::SuckerPunch, Effect::Recharge, Effect::Flail, Effect::Magnitude};
+// Magnitude; Self-Destruct).
+constexpr std::array kUnestimated{Effect::SuckerPunch, Effect::Recharge, Effect::Flail, Effect::Magnitude,
+                                  Effect::Selfdestruct};
 bool unestimated(const Move &m) {
 	return std::ranges::find(kUnestimated, static_cast<Effect>(m.effect)) != kUnestimated.end();
 }
@@ -326,7 +327,9 @@ Lasting lastingFor(const BattleState &state, std::uint8_t self, std::uint8_t tar
 	        .screened = {state.screens[self % kSides][kReflect] != 0, state.screens[self % kSides][kLightScreen] != 0},
 	        .targetScreens = screensAt(state, target), .gravity = state.gravity != 0,
 	        .guarded = state.safeguard[self % kSides] != 0, .targetGuarded = state.safeguard[target % kSides] != 0,
-	        .taunted = state.taunted[self] != 0, .targetEncored = state.encoreLeft[target] != 0};
+	        .taunted = state.taunted[self] != 0, .targetEncored = state.encoreLeft[target] != 0,
+	        .selfReserves = self % kSides == 0 ? state.playerReserves : state.reserves,
+	        .targetReserves = target % kSides == 0 ? state.playerReserves : state.reserves};
 }
 
 }  // namespace
@@ -550,6 +553,7 @@ struct Scoring {
 	bool gravity;
 	bool guarded, targetGuarded;
 	bool targetEncored;
+	std::uint8_t selfReserves, targetReserves;
 	std::uint32_t selfSpeed, targetSpeed, partnerSpeed;
 	std::array<const Move *, 4> moves{};
 	std::array<Move, 4> own{};  // each slot's move as the AI reads it: Hidden Power's type and power (battle.md)
@@ -592,7 +596,8 @@ constexpr std::array kBasicFlagsOnly{Effect::FocusEnergy, Effect::Poison, Effect
                                      Effect::Feint, Effect::Revenge, Effect::Swagger, Effect::Recharge,
                                      Effect::Safeguard, Effect::Flail, Effect::Protect,
                                      Effect::Taunt, Effect::Curse, Effect::Spite,
-                                     Effect::Splash, Effect::Charge, Effect::Endeavor, Effect::Encore};
+                                     Effect::Splash, Effect::Charge, Effect::Endeavor, Effect::Encore,
+                                     Effect::Selfdestruct};
 // Mud Sport, AncientPower, Metal Claw, Low Kick and Follow Me are measured under flags 0, 1, 2, 3 and 7 (battle.md, Mud
 // Sport; AncientPower; Metal Claw; Low Kick and Grass Knot; Follow Me).
 constexpr std::uint32_t kSportFlags = aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) |
@@ -800,11 +805,16 @@ struct Useless {
 	UselessTest test;
 	int change = score::kUseless;
 };
-const std::array<Useless, 28> kUselessWhen{{
+const std::array<Useless, 31> kUselessWhen{{
 	// Endeavor at a type it cannot touch (battle.md, Endeavor); Hidden Power again (battle.md, Hidden Power).
 	{Effect::Endeavor, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
 	{Effect::HiddenPower, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
 	{Effect::Encore, [](const Scoring &c, const Move &) { return c.targetEncored; }, score::kEncored},
+	// Self-Destruct: at a type it cannot touch; by the AI's last member against a side with more, or with none
+	// (battle.md, Self-Destruct).
+	{Effect::Selfdestruct, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
+	{Effect::Selfdestruct, [](const Scoring &c, const Move &) { return c.selfReserves == 0 && c.targetReserves != 0; }},
+	{Effect::Selfdestruct, [](const Scoring &c, const Move &) { return c.selfReserves == 0; }, score::kLastBlast},
 	{Effect::Teleport, [](const Scoring &, const Move &) { return true; }},
 	{Effect::LuckyChant, [](const Scoring &c, const Move &) { return c.chanting; }},
 	{Effect::LockOn,
@@ -887,6 +897,7 @@ constexpr AbilityLoad kWispLoad{{Ability::WaterVeil, Ability::MagicGuard}, 2};
 constexpr AbilityLoad kCurseLoad{{Ability::MagicGuard}, 1};
 constexpr AbilityLoad kNoGuardLoad{{Ability::NoGuard}, 1};
 constexpr AbilityLoad kWonderGuardLoad{{Ability::WonderGuard}, 1};
+constexpr AbilityLoad kDampLoad{{Ability::Damp}, 1};  // Self-Destruct's (battle.md, Self-Destruct)
 // Magnitude's: a Mold Breaker test on the load before, then Levitate's load (battle.md, Magnitude).
 constexpr AbilityLoad kMagnitudeLoad{{Ability::MoldBreaker, Ability::Levitate}, 2};
 // The effects whose guess is the sound load alone (battle.md, The AI's ability guess).
@@ -898,7 +909,8 @@ constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::LowerAttack, Effect
                                 Effect::Earthquake, Effect::Revenge, Effect::SuckerPunch, Effect::Recharge,
                                 Effect::Safeguard, Effect::Flail, Effect::Protect, Effect::Taunt,
                                 Effect::Spite, Effect::Gust, Effect::Splash, Effect::Charge,
-                                Effect::Endeavor, Effect::Rage, Effect::HiddenPower, Effect::Encore};
+                                Effect::Endeavor, Effect::Rage, Effect::HiddenPower, Effect::Encore,
+                                Effect::Selfdestruct};
 // The abilities the AI always knows: a load reads them with no draw.
 constexpr std::array<Ability, 3> kAlwaysKnown{Ability::ShadowTag, Ability::MagnetPull, Ability::ArenaTrap};
 
@@ -945,6 +957,10 @@ Result<void> guessAbilities(Scoring &c, std::size_t s, const Move &m) {
 		loads[count++] = &kNoGuardLoad;
 	} else if (m.effect == Effect::WeightPower) {
 		loads[count++] = &kWonderGuardLoad;
+	} else if (m.effect == Effect::Selfdestruct) {
+		if (c.self.ability != raw(Ability::MoldBreaker)) {
+			loads[count++] = &kDampLoad;
+		}
 	} else if (m.effect == Effect::Magnitude) {
 		loads[count++] = &kMagnitudeLoad;
 		loads[count++] = &kWonderGuardLoad;
@@ -1013,6 +1029,9 @@ Result<void> scoreAttack(Scoring &c, std::size_t s, const Move &m) {
 			return fail("battle: trainer AI flag 1 with a status move of a four-times effective type is not measured");
 		}
 		return {};
+	}
+	if (m.effect == Effect::Selfdestruct) {
+		return fail("battle: trainer AI flag 1 with Self-Destruct is not measured");
 	}
 	if (c.estimated[s] >= c.target.hp) {
 		c.score[s] += m.effect == Effect::PriorityDamage ? score::kQuickKnockOut : score::kKnockOut;
@@ -1377,7 +1396,8 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 	Scoring c{.rng = rng, .self = self, .target = target, .partner = partner, .targetPartner = targetPartner,
 	          .fallenPartner = lasting.fallenPartner, .turn = turn,
 	          .data = data, .chanting = lasting.chanting, .targetLocked = lasting.targetLocked,
-	          .foreseeing = lasting.foreseeing, .settled = lasting.settled, .sports = lasting.sports, .screened = lasting.screened, .targetScreens = lasting.targetScreens, .gravity = lasting.gravity, .guarded = lasting.guarded, .targetGuarded = lasting.targetGuarded, .targetEncored = lasting.targetEncored, .selfSpeed = lasting.selfSpeed, .targetSpeed = lasting.targetSpeed,
+	          .foreseeing = lasting.foreseeing, .settled = lasting.settled, .sports = lasting.sports, .screened = lasting.screened, .targetScreens = lasting.targetScreens, .gravity = lasting.gravity, .guarded = lasting.guarded, .targetGuarded = lasting.targetGuarded, .targetEncored = lasting.targetEncored,
+	          .selfReserves = lasting.selfReserves, .targetReserves = lasting.targetReserves, .selfSpeed = lasting.selfSpeed, .targetSpeed = lasting.targetSpeed,
 	          .partnerSpeed = lasting.partnerSpeed};
 	for (std::size_t s = 0; s < self.moves.size(); ++s) {
 		if (self.moves[s] == 0) {

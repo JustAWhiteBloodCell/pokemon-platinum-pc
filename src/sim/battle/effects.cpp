@@ -1017,6 +1017,22 @@ Result<void> playRage(Context &c) {
 	return {};
 }
 
+// Self-Destruct and Explosion (battle.md, Self-Destruct): the user's HP goes to 0 before the first target, every other
+// battler is struck as by Earthquake at half defence, and the user faints after.
+Result<void> playSelfdestruct(Context &c) {
+	BattleState &s = c.state;
+	for (std::uint8_t b = 0; b < s.count; ++b) {
+		if (standing(s, b) && s.battlers[b].ability == Ability::Damp) {
+			return fail("battle: Self-Destruct beside Damp is not measured");
+		}
+	}
+	s.battlers[c.who].hp = 0;
+	if (auto r = playDamage(c); !r) {
+		return r;
+	}
+	return knockedOut(s, c.who, c.data, c.turn);
+}
+
 // The strikes of a multi-hit move: Double Hit's two with no draw, else 2-5 from one or two draws (battle.md,
 // Multi-hit moves; Double Hit).
 std::uint32_t strikes(Context &c) {
@@ -1932,6 +1948,7 @@ const Family kTauntFamily{.handler = playTaunt, .chosen = true, .aimed = true};
 const Family kCurseFamily{.handler = playCurse, .chosen = true};
 const Family kSplashFamily{.handler = playSplash, .user = true};
 const Family kRageFamily{.handler = playRage, .chosen = true, .aimed = true};
+const Family kSelfdestructFamily{.handler = playSelfdestruct, .allOthers = true, .aimed = true};
 const Family kMagnitudeFamily{.handler = playMagnitude, .allOthers = true, .aimed = true};
 const Family kEncoreFamily{.handler = playEncore, .chosen = true, .aimed = true};
 const Family kChargeFamily{.handler = playCharge, .user = true};
@@ -1955,7 +1972,7 @@ const Family kMetronomeFamily{.handler = playMetronome, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 105> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 106> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -2048,6 +2065,7 @@ const std::array<std::pair<Effect, const Family *>, 105> kFamilies{{
 	{Effect::Rage, &kRageFamily},
 	{Effect::HiddenPower, &kDamageFamily},
 	{Effect::Encore, &kEncoreFamily},
+	{Effect::Selfdestruct, &kSelfdestructFamily},
 	{Effect::SuckerPunch, &kSuckerFamily},
 	{Effect::Swagger, &kSwaggerFamily},
 	{Effect::Recharge, &kRechargeFamily},

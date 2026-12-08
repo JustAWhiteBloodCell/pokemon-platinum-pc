@@ -229,7 +229,9 @@ Result<std::uint64_t> baseDamage(const Battler &attacker, const Battler &defende
 		d = std::min(d, kNeutralStage);
 	}
 	const std::uint64_t attack = staged(physical ? attacker.attack : attacker.spAttack, a);
-	const std::uint64_t defence = staged(physical ? defender.defence : defender.spDefence, d);
+	const std::uint32_t rawDefence = physical ? defender.defence : defender.spDefence;
+	const std::uint64_t defence =
+		staged(move.effect == Effect::Selfdestruct ? rawDefence / kExplosionShare : rawDefence, d);
 	if (defence == 0) {
 		return fail("battle: a defence of 0");
 	}

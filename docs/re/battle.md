@@ -1544,6 +1544,29 @@ the AI asked under Encore, 26 (and 9 refused); without flag 0's -8, 3.
 **Not measured:** an Encore on a move with no PP left or a barred effect; a switch; flag 2's block (refused); Encore
 in a single battle (refused).
 
+## Self-Destruct
+
+**Effect 7** (Self-Destruct 120, Normal, physical, power 200; Explosion 153, power 250) hits every other battler on
+the field, the ally included. On the first target the user's HP is set to 0, before the damage; then each target
+takes its hit, with its raw Defense halved (rounding down) before the stage multiplier and the other modifiers. The
+user faints at the end of the use (`~/pt-explainer/out/effect-7.txt`).
+
+The trainer AI estimates it at 0, as for Sucker Punch, so it is never the strongest move and flag 7 gives it only the
+partner terms. Flag 0: -10 at a Ghost target; the target's ability is loaded (unless the AI's own ability is Mold
+Breaker) and Damp gives -10; when the AI's side has no Pokémon left off the field, -10 if the target's side still
+has one, else -1.
+
+`confirmed`: `battle_doubles.py`'s selfdestruct cases, Self-Destruct beside Tackle and Tackle beside Self-Destruct
+for the player battlers against Tackle and Growl or Leer (6 cases), and for Magnemite and Ralts against Tackle (12
+cases), three turns at 999 HP: 49 of 54 turns the same. The other 5 follow a foe's explosion, which gives the player
+battlers a level from their real experience, so the made-up maximum HP of 999 goes to 25. With the Defense not
+halved, 43 of them are the same; with the user not fainting, 43; with Self-Destruct estimated, 18; without flag 0's
+-1, 47.
+
+**Not measured:** Damp on the field (refused); a miss (`guess`: the user still faints in the engine; the game may
+not run the effect at all when every target is missed); a target behind a substitute or protected; flag 1's rules
+(refused) and flag 2's block (refused); Explosion.
+
 ## Mimic
 
 **Effect 82** (Mimic 102) makes no draw. It copies the target's last used move (ctx+0x307C + 2 x battler) into the

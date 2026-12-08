@@ -40,7 +40,7 @@ inline Data data() {
 	d.moves[33] = mv(0, 0, 35, 0, 95);
 	d.moves[43] = mv(19, 2, 0, 0, 100);
 	d.moves[45] = mv(18, 2, 0, 0, 100);
-	d.moves[52] = mv(7, 1, 40, 10, 100);  // not the ROM's: a Fire move of effect 7, which is not played
+	d.moves[52] = mv(9, 1, 40, 10, 100);  // not the ROM's: a Fire move of effect 9, which is not played
 	d.moves[84] = mv(Effect::ParalysisChance, 1, 40, 12, 100);
 	d.moves[84].effectChance = 10;
 	d.moves[48] = mv(Effect::Confuse, 2, 0, 0, 55);

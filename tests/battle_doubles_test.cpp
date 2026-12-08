@@ -706,6 +706,27 @@ void encore() {
 	PT_CHECK(fresh.count == 4 && fresh.encored[1] == 0);
 }
 
+// Self-Destruct (battle.md, Self-Destruct): the user faints and every other battler, the ally too, takes a hit; Damp
+// on the field is refused.
+void selfdestruct() {
+	Data d = data();
+	constexpr std::uint16_t kBlastMove = 82;  // not the ROM's number
+	d.moves[kBlastMove] = mv(raw(Effect::Selfdestruct), raw(MoveKind::Physical), 200, raw(Target::AllOthers));
+	const auto start = [&] {
+		BattleState s = four(20, 10, 19, 9, 0x5D17);
+		s.battlers[0].moves = {kBlastMove, 0, 0, 0};
+		s.battlers[0].pp = {5, 0, 0, 0};
+		s.battlers[1].moves = s.battlers[2].moves = s.battlers[3].moves = {45, 0, 0, 0};
+		return s;
+	};
+	BattleState s = start();
+	PT_CHECK(step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d).has_value());
+	PT_CHECK(s.battlers[0].hp == 0 && s.battlers[1].hp < 100 && s.battlers[2].hp < 100 && s.battlers[3].hp < 100);
+	BattleState damp = start();
+	damp.battlers[3].ability = raw(Ability::Damp);
+	PT_CHECK(!step(damp, {.player = {Choice{0, 1}, Choice{0, 1}}}, d).has_value());
+}
+
 // Toxic (battle.md, Toxic): the counter rises before each turn's end loss of 1/16 of the maximum HP times it; at
 // Synchronize the user gets plain poison.
 void toxic() {
@@ -1501,6 +1522,7 @@ int main() {
 	rage();
 	hiddenPower();
 	encore();
+	selfdestruct();
 	flail();
 	ai();
 	flagsPerFoe();

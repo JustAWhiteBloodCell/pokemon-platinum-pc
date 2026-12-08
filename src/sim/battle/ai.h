@@ -47,6 +47,8 @@ struct Lasting {
 	bool guarded = false, targetGuarded = false;
 	bool taunted = false;  // self is taunted: its moves of power 0 are barred (battle.md, Taunt)
 	bool targetEncored = false;  // Encore's count on the target is not 0 (battle.md, Encore)
+	// Each side's party members that could come in, self's and the target's (battle.md, Self-Destruct).
+	std::uint8_t selfReserves = 0, targetReserves = 0;
 };
 [[nodiscard]] Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battler &target,
                                                     std::uint32_t flags, std::uint32_t turn, const Data &data,
