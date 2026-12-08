@@ -12,6 +12,9 @@ local NONE, NO_HEIGHT = -1, -2147483648
 local ELSEWHERE = 0xFFF
 local NOBODY, BOULDER = 0, 2  -- the input's beside0-beside3: who stands on the tile beside, by direction
 local BLOCKED = 0x8000  -- bit 15 of the permission word (maps.md: a guess)
+local BEHAVIOUR = 0xFF  -- the permission word's low byte: the tile's behaviour (maps.md)
+local SENT_WARPS = 4  -- the warps command 645 can send elsewhere, the zone's first
+local TILE_Z_SHIFT = 16  -- a moved warp's tile, x | z << 16
 -- Tiles whose warp is taken by walking off them in one direction, not by stepping on: the exit mat (down) and the two
 -- kinds of stairs (field-movement.md, Warps: confirmed for the mat, likely for the stairs).
 local EXITS = { [0x65] = DOWN, [0x5E] = RIGHT, [0x5F] = LEFT }  -- behaviour -> the direction that takes the warp
@@ -40,7 +43,7 @@ end
 -- Water: tiles a walker cannot enter and a surfer can (field-movement.md, Surfing).
 local function water(zone, x, z)
 	local p = permission(zone, x, z)
-	return p ~= NONE and is_water(p & 0xFF) == 1
+	return p ~= NONE and is_water(p & BEHAVIOUR) == 1
 end
 
 local function settle(state)
@@ -51,14 +54,14 @@ end
 local function behaviour(zone, x, z)
 	local p = permission(zone, x, z)
 	if p == NONE then return NONE end
-	return p & 0xFF
+	return p & BEHAVIOUR
 end
 
 -- The warp on the player's tile: one a script moved (command 394) stands on its new tile only. Moved ones are looked
 -- at first; the game's order where two warps share a tile is not known.
 local MOVED = 8
 local function warp_here(state, input)
-	local tile = state.x | state.z << 16
+	local tile = state.x | state.z << TILE_Z_SHIFT
 	for w = 0, MOVED - 1 do
 		if input["moved" .. w] == tile then return w end
 	end
@@ -69,7 +72,7 @@ end
 
 -- A warp a script sent elsewhere (command 645) leads to the zone it was given, from the same arrival.
 local function follow(state, input, w)
-	local sent = w <= 3 and input["warp" .. w] or NONE
+	local sent = w < SENT_WARPS and input["warp" .. w] or NONE
 	local target = sent ~= NONE and sent or warp_zone(state.zone, w)
 	if target == ELSEWHERE then return end  -- back where the player came from: not followed yet
 	local arrival = warp_arrival(state.zone, w)
@@ -93,34 +96,60 @@ end
 -- frame; on the odd frames of a motion a walk or run adds 1 (8 a walk, 4 a run), a turn 4 up to 8, and a bump 1 on
 -- every fourth frame (8 a bump).
 local RUNNING = 16
+local HALF = 8  -- a walk sequence's half: a stride
+local TURN_STEP, RUN_STEP = 4, 4  -- a turn's step through the walk sequence; a run keeps the stride by fours
+local BUMP_TICK = 4  -- a bump adds 1 on the last frame of every four
 
 -- Standing: a walk keeps a whole half of its sequence; a run goes back to the walk's at its start
 -- (tools/harness/character_cycle.py). A walk straight after a run takes the same rule, which is not measured (O31).
 local function walking(cycle)
 	if cycle >= RUNNING then return 0 end
-	return cycle // 8 * 8
+	return cycle // HALF * HALF
 end
 
-local function advance(state)
-	local m, f = state.motion, state.frame
-	if (m == WALK or m == RUN) and f % 2 == 1 then
+local function odd(state) return state.frame % 2 == 1 end
+
+local function stride(state)
+	if odd(state) then
 		local base = state.cycle - state.cycle % RUNNING
 		state.cycle = base + (state.cycle + 1) % RUNNING
-	elseif m == TURN and f % 2 == 1 and state.cycle < 8 then
-		state.cycle = state.cycle + 4
-	elseif m == BUMP and f % 4 == 3 then
-		state.cycle = (state.cycle + 1) % RUNNING
 	end
+end
+
+-- Each motion's frame of the counter; a motion not here leaves it.
+local ADVANCE = {
+	[WALK] = stride,
+	[RUN] = stride,
+	[TURN] = function(state)
+		if odd(state) and state.cycle < HALF then state.cycle = state.cycle + TURN_STEP end
+	end,
+	[BUMP] = function(state)
+		if state.frame % BUMP_TICK == BUMP_TICK - 1 then state.cycle = (state.cycle + 1) % RUNNING end
+	end,
+}
+
+local function from_walk(state)
+	if state.cycle >= RUNNING then state.cycle = 0 end  -- the frame between two held steps keeps the stride
+end
+
+-- The counter as each motion begins; a motion not here keeps it (STAND among them).
+local BEGIN = {
+	[TURN] = function(state) state.cycle = 0 end,
+	[RUN] = function(state)
+		if state.cycle < RUNNING then state.cycle = RUNNING + state.cycle // RUN_STEP * RUN_STEP end  -- the stride kept
+	end,
+	[WALK] = from_walk,
+	[BUMP] = from_walk,
+}
+
+local function advance(state)
+	local f = ADVANCE[state.motion]
+	if f then f(state) end
 end
 
 local function begin(state, motion, frames)
-	if motion == TURN then
-		state.cycle = 0
-	elseif motion == RUN and state.cycle < RUNNING then
-		state.cycle = RUNNING + state.cycle // 4 * 4  -- the place in the stride is kept
-	elseif (motion == WALK or motion == BUMP) and state.cycle >= RUNNING then
-		state.cycle = 0  -- the frame between two held steps keeps the stride: STAND is not here
-	end
+	local f = BEGIN[motion]
+	if f then f(state) end
 	state.motion = motion
 	state.frame = 0
 	state.length = frames
