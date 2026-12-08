@@ -7,7 +7,7 @@ frames given, counted from 67's frame. Checked, each from a fresh load:
 - B gives 0xFFFE with cancel 1, and is ignored with cancel 0;
 - A at 67 + 0 to 4 is ignored and at 67 + 5 counts; the cry comes 4 frames after a press at 67 + 20 (64), 5 after one
   at 67 + 5 or + 31, and 5 after a press at 67 + 20 with 65;
-- 65 runs the same flow.
+- 65 runs the same flow, and so does 69, its B cancelling with cancel 1.
 About 3 min. usage: run.sh script_menu.py ROM
 """
 import struct
@@ -89,6 +89,8 @@ def main() -> int:
           == [(7, 5), (7, 5)], got)
     got = asked(nds, menu(two, command=65), [(10, "down"), (20, "a")])
     check("65 runs the same flow, the cry 5 frames after A", got[0] == 9 and got[2] - got[1] == 25, got)
+    got = [asked(nds, menu(two, command=69), keys) for keys in ([(10, "down"), (20, "a")], [(10, "b")])]
+    check("69 runs as 65", got[0][0] == 9 and got[0][2] - got[0][1] == 25 and got[1][0] == 0xFFFE, got)
     return 1 if failed else 0
 
 

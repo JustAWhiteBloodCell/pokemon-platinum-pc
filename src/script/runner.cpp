@@ -91,6 +91,10 @@ bool aOrB(const Input &input) { return input.press || (input.pressed & pad::b) !
 Result<Next> afterFrames(ScriptState &, Context &, const Input &) { return Next::Go; }
 Result<Next> afterMessage(ScriptState &, Context &, const Input &input) { return holdIf(!input.messageOut); }
 Result<Next> afterPress(ScriptState &, Context &, const Input &input) { return holdIf(!aOrB(input)); }
+Result<Next> afterPressOrWay(ScriptState &, Context &, const Input &input) {
+	constexpr std::uint16_t kWays = pad::up | pad::down | pad::left | pad::right;
+	return holdIf(!aOrB(input) && (input.pressed & kWays) == 0);
+}
 Result<Next> afterStill(ScriptState &, Context &, const Input &input) { return input.still ? Next::Done : Next::Hold; }
 
 // Goes on `frames` frames after this poll, counting it: waits whose end the game's next pass finds, then runs the
@@ -280,6 +284,7 @@ constexpr std::array<Wait, static_cast<std::size_t>(kLastUntil) + 1> kWaits = []
 	const auto at = [&w](Until u, Wait f) { w[static_cast<std::size_t>(u)] = f; };
 	at(Until::MessageOut, afterMessage);
 	at(Until::Press, afterPress);
+	at(Until::PressOrWay, afterPressOrWay);
 	at(Until::Still, afterStill);
 	at(Until::Called, afterCalled);
 	at(Until::Moved, afterMoved);

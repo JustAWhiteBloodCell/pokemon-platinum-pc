@@ -190,6 +190,9 @@ struct Input {
 	// Bit 0 of the byte at save section 10 + 0x74D, asked by 727 (game-scripts.md, Command 727; that it marks the extra
 	// save data made is a guess); none where no save gives it, and 727 then fails.
 	std::optional<bool> extraSaveMade = {};
+	// Bit X set when party slot X has bit 0 of its section B + 0x18 (game-scripts.md, Command 811; that it marks an
+	// event Pokémon is a guess), asked by 811; none where no party is given, and 811 then fails.
+	std::optional<std::uint8_t> partyEventSlots = {};
 };
 
 // What a command leaves its script to do next.

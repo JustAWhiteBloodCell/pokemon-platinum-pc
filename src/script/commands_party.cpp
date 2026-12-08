@@ -41,6 +41,43 @@ Result<Flow> onGiratinaForms(Machine &m) {
 	return Flow::Yield;
 }
 
+// 610 (game-scripts.md, Command 610): 1 into the variable when a party member is of the species (a value), else 0;
+// the script goes on a frame later. Eggs count as no species here, as 408 gives them (not tried in the game).
+Result<Flow> onHasSpecies(Machine &m) {
+	auto species = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	auto out = species ? m.u16() : std::unexpected(species.error());
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	const auto &party = m.input().partySpecies;
+	if (!party) {
+		return fail("610 with no party given");
+	}
+	const bool has = std::ranges::contains(*party, *species);
+	if (auto set = setVariable(m.state(), *out, has ? 1 : 0); !set) {
+		return fail(std::format("610: {}", set.error().message));
+	}
+	m.context().until = Until::Frames;
+	m.context().wait = 0;
+	return Flow::Yield;
+}
+
+// 811 (game-scripts.md, Command 811): 1 when a party member that is not an egg is of kEventSpecies and has its event
+// bit, else 0.
+Result<std::uint16_t> hasEventMemberAnswer(Machine &m) {
+	const auto &party = m.input().partySpecies;
+	const auto &events = m.input().partyEventSlots;
+	if (!party || !events) {
+		return fail("811 asks for the party, and no party is given here");
+	}
+	for (std::size_t slot = 0; slot < party->size(); ++slot) {
+		if ((*party)[slot] == kEventSpecies && (*events >> slot & 1) != 0) {
+			return 1;
+		}
+	}
+	return 0;
+}
+
 Result<Flow> onHealParty(Machine &m) {
 	m.state().heal = true;
 	return Flow::Continue;
@@ -642,6 +679,8 @@ Result<std::uint16_t> readShoesAnswer(Machine &m) {
 void addPartyCommands(Commands &c) {
 	c.set(Command::HealParty, onHealParty);
 	c.set(Command::GiratinaForms, onGiratinaForms);
+	c.set(Command::HasSpecies, onHasSpecies);
+	c.set(Command::HasEventMember, given(Command::HasEventMember, hasEventMemberAnswer));
 	c.set(Command::HasBadge, given(Command::HasBadge, hasBadgeAnswer));
 	c.set(Command::GiveBadge, onGiveBadge);
 	c.set(Command::BadgeCount, given(Command::BadgeCount, badgeCountAnswer));

@@ -9,8 +9,10 @@ frames each at the frames given, counted from 71's frame. Checked, each from a f
 - A at 71 + 0 to 4 is ignored and at 71 + 5 counts;
 - with 4 and with 5 options, up on the first stays and downs stop at the last: the list does not wrap, where 64's
   menu does (64 with 4 options: up on the first gives the last, five downs give the second; with 5, the first);
-- 70's value may be a variable (0x8005 at 0x55 gives 0x55), and a value of 0x155 gives 0x55.
-About 4 min. usage: run.sh script_listmenu.py ROM
+- 70's value may be a variable (0x8005 at 0x55 gives 0x55), and a value of 0x155 gives 0x55;
+- after 64, 65 or 69 in 68's place, 70 and 71 run the same list: A, down and A, B, and up on the first of 4 stays,
+  the cry 4 frames after A at 71 + 20 with 64 and 5 with 65 and 69.
+About 5 min. usage: run.sh script_listmenu.py ROM
 """
 import struct
 import sys
@@ -23,8 +25,8 @@ from nds import ROOT, Nds  # noqa: E402
 from script_commands import words  # noqa: E402
 
 
-def menu(options, cursor=0, cancel=1):
-    head = struct.pack("<HBBBBH", 68, 20, 1, cursor, cancel, 0x8004)
+def menu(options, cursor=0, cancel=1, command=68):
+    head = struct.pack("<HBBBBH", command, 20, 1, cursor, cancel, 0x8004)
     return head + b"".join(words(70, e, 0xFF, k) for e, k in options) + words(71)
 
 
@@ -95,6 +97,11 @@ def main() -> int:
     got = [asked(nds, words(40, 0x8005, 0x55) + menu([(0, 0x8005), (1, 9)]), [(20, "a")])[0],
            asked(nds, menu([(0, 0x155), (1, 9)]), [(20, "a")])[0]]
     check("70's value: a variable, and its low byte", got == [0x55, 0x55], got)
+    keys = ([(20, "a")], [(10, "down"), (20, "a")], [(10, "b")], up)
+    got = {c: [asked(nds, menu(five[:4] if k is up else two, command=c), k) for k in keys] for c in (64, 65, 69)}
+    check("64, 65 and 69 set up the list too",
+          all([g[0] for g in v] == [7, 9, 0xFFFE, 7] and v[0][2] - v[0][1] == (24 if c == 64 else 25)
+              for c, v in got.items()), got)
     return 1 if failed else 0
 
 

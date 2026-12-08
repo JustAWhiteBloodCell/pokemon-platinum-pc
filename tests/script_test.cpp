@@ -34,7 +34,7 @@ constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 1
 						callScript = 20, endCalled = 21, getMovement = 685,
 						bufferRivalName = 206, getDoubleTrainer = 233, move = 94, waitMoves = 95,
 						trainerMusic = 234, canFightDouble = 238,
-						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808, addListedPerson = 785, removeListedPerson = 786,
+						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808, waitKeyOrWay = 50, hasSpecies = 610, hasEventMember = 811, setUpOwnMenuToo = 69, addListedPerson = 785, removeListedPerson = 786,
 						showBoard = 54, buildBoard = 55, boardRequest = 56, waitBoard = 57, boardPage = 58, leaveSign = 59, yesNo = 62,
 						settleTalker = 523,
 						openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232,
@@ -1792,6 +1792,55 @@ void flow() {
 		script::ScriptState none;
 		PT_CHECK(script::start(none, one(pnf), {0, 0, 0}) && !script::step(none, commands, one(pnf), {}));
 	}
+	// 610 answers whether a member is of the species (a value) and goes on a frame later; 811 whether a member of
+	// species 486 that is not an egg has its event bit, at once (tools/harness/script_has_species.py and
+	// script_event_member.py).
+	{
+		const auto has = [&](std::uint16_t species, std::optional<std::vector<std::uint16_t>> party) {
+			Builder hb(1);
+			hb.entry(0);
+			hb.op(hasSpecies).u16(species).u16(0x800C).op(cmd::end);
+			const Blob hf = hb.done();
+			script::Input in;
+			in.partySpecies = party;
+			script::ScriptState hs;
+			PT_CHECK(script::setVariable(hs, 0x8004, 390));
+			int frames = 0;
+			bool ran = script::start(hs, one(hf), {0, 0, 0}) && script::step(hs, commands, one(hf), in).has_value();
+			while (ran && !hs.contexts.empty() && frames < 10) {
+				PT_CHECK(script::load(script::save(hs)) == hs);
+				ran = script::step(hs, commands, one(hf), in).has_value();
+				++frames;
+			}
+			return ran ? std::pair{*script::variable(hs, 0x800C), frames} : std::pair{std::uint16_t{0xFFFF}, -1};
+		};
+		const std::vector<std::uint16_t> two{387, 390};
+		PT_CHECK((has(390, two) == std::pair{std::uint16_t{1}, 1}));
+		PT_CHECK((has(387, two) == std::pair{std::uint16_t{1}, 1}));
+		PT_CHECK((has(25, two) == std::pair{std::uint16_t{0}, 1}));
+		PT_CHECK((has(0x8004, two) == std::pair{std::uint16_t{1}, 1}));
+		PT_CHECK((has(390, std::vector<std::uint16_t>{}) == std::pair{std::uint16_t{0}, 1}));
+		PT_CHECK(has(390, std::nullopt).second == -1);
+		const auto event = [&](std::vector<std::uint16_t> party, std::optional<std::uint8_t> slots) {
+			Builder eb(1);
+			eb.entry(0);
+			eb.op(hasEventMember).u16(0x800C).op(cmd::end);
+			const Blob ef = eb.done();
+			script::Input in;
+			in.partySpecies = party;
+			in.partyEventSlots = slots;
+			script::ScriptState es;
+			const bool ran = script::start(es, one(ef), {0, 0, 0}) && script::step(es, commands, one(ef), in);
+			return ran && es.contexts.empty() ? std::optional{*script::variable(es, 0x800C)} : std::nullopt;
+		};
+		PT_CHECK(event({387, 486}, 0) == 0);
+		PT_CHECK(event({387, 486}, 0b10) == 1);
+		PT_CHECK(event({486, 387}, 0b01) == 1);
+		PT_CHECK(event({387, 0}, 0b10) == 0);  // an egg
+		PT_CHECK(event({387, 485}, 0b10) == 0);
+		PT_CHECK(event({387, 485}, 0b01) == 0);
+		PT_CHECK(!event({486}, std::nullopt));
+	}
 	// 583 gives the first party slot that is not an egg (species 0 here), or 0 with none.
 	{
 		Builder fe(1);
@@ -2396,6 +2445,7 @@ void playersRom() {
 			every.eggWaiting = false;
 			every.filledBoxSlots = 0;
 			every.extraSaveMade = false;
+			every.partyEventSlots = 0;
 			for (int frame = 0; frame < 64 && r && !s.contexts.empty(); ++frame) {
 				r = script::step(s, commands, files, every);
 				// No field here: every movement 94 gives ends at once.
@@ -3049,6 +3099,24 @@ void bagTests() {
 			PT_CHECK(script::variable(s, 0x4000) == (ends ? 1 : 0));
 		}
 	}
+	// 50: as 48, but a direction ends it too; X does not (tools/harness/script_keywait_any.py).
+	for (const auto &[keys, ends] : {std::pair{script::pad::a, true}, {script::pad::b, true}, {script::pad::up, true},
+									 {script::pad::down, true}, {script::pad::left, true}, {script::pad::right, true},
+									 {script::pad::x, false}}) {
+		Builder f(1);
+		f.entry(0);
+		f.op(waitKeyOrWay).op(setNumber).u16(0x4000).u16(1).op(cmd::end);
+		const Blob file = f.done();
+		script::ScriptState s;
+		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file), {}));
+		PT_CHECK(s.contexts.size() == 1 && s.contexts[0].until == script::Until::PressOrWay);
+		PT_CHECK(script::load(script::save(s)) == s);
+		script::Input in;
+		in.pressed = keys;
+		in.press = keys == script::pad::a;
+		PT_CHECK(script::step(s, commands, one(file), in) && s.contexts.empty() == ends);
+		PT_CHECK(script::variable(s, 0x4000) == (ends ? 1 : 0));
+	}
 	// 34: the cases tools/harness/script_flagvar.py ran; a number in the variable's place fails.
 	for (const std::uint16_t n : {std::uint16_t{1000}, std::uint16_t{0x4001}, std::uint16_t{0}}) {
 		Builder f(1);
@@ -3226,7 +3294,7 @@ void bagTests() {
 			Builder f(1);
 			f.entry(0);
 			f.op(command).u8(20).u8(1).u8(0).u8(cancel).u16(0x8004);
-			const bool list = command == setUpList;
+			const bool list = command == setUpList || add == addListOption;
 			for (std::size_t i = 0; i < count; ++i) {
 				if (list) {
 					f.op(addListOption).u16(static_cast<std::uint16_t>(i)).u16(0xFF).u16(static_cast<std::uint16_t>(0x107 + 2 * i));
@@ -3245,7 +3313,7 @@ void bagTests() {
 			PT_CHECK(script::start(s, one(file), {0, 2, 0}) && script::step(s, commands, one(file), {}));
 			PT_CHECK(s.menu && s.menu->shown && script::variable(s, 0x8004) == script::kMenuAsking);
 			PT_CHECK(add != addValuesOption || s.menu->options.at(0) == (script::MenuOption{279, 0x123}));
-			PT_CHECK(s.menu->bank == (command == setUpOwnMenu ? 2 : 361) && s.menu->list == list);
+			PT_CHECK(s.menu->bank == (command == setUpOwnMenu || command == setUpOwnMenuToo ? 2 : 361) && s.menu->list == list);
 			PT_CHECK(script::load(script::save(s)) == s);
 			for (int k = 1; k < 80; ++k) {
 				script::Input in;
@@ -3270,6 +3338,9 @@ void bagTests() {
 		PT_CHECK((run(setUpMenu, 1, {{10, b}}).first == script::kMenuCancelled));
 		PT_CHECK((run(setUpMenu, 0, {{10, b}, {20, a}}).first == 7));
 		PT_CHECK((run(setUpOwnMenu, 1, {{10, down}, {20, a}}).first == 9));
+		// 69 runs as 65 (tools/harness/script_menu.py).
+		PT_CHECK((run(setUpOwnMenuToo, 1, {{10, down}, {20, a}}).first == 9));
+		PT_CHECK((run(setUpOwnMenuToo, 1, {{10, b}}).first == script::kMenuCancelled));
 		// 669 (tools/harness/script_menu_values.py): 66's flow, with the entry and value as values, kept whole.
 		PT_CHECK((run(setUpMenu, 1, {{20, a}}, 2, addValuesOption) == std::pair{std::optional<std::uint16_t>{0x123}, 24}));
 		PT_CHECK((run(setUpMenu, 1, {{10, down}, {20, a}}, 2, addValuesOption).first == 9));
@@ -3282,12 +3353,11 @@ void bagTests() {
 		PT_CHECK((run(setUpList, 1, {{10, b}}).first == script::kMenuCancelled));
 		PT_CHECK((run(setUpList, 0, {{10, b}, {20, a}}).first == 7));
 		PT_CHECK((run(setUpList, 1, {{10, up}, {20, a}}, 5).first == 7));
-		{
-			Builder mixed(1);
-			mixed.entry(0);
-			mixed.op(setUpMenu).u8(1).u8(1).u8(0).u8(1).u16(0x8004).op(addListOption).u16(0).u16(0xFF).u16(1).op(cmd::end);
-			script::ScriptState e;
-			PT_CHECK(!runAll(e, mixed.done()));
+		// 70 and 71 after 64, 65 or 69 make the same list, which does not wrap (tools/harness/script_listmenu.py).
+		for (const std::uint16_t c : {setUpMenu, setUpOwnMenu, setUpOwnMenuToo}) {
+			PT_CHECK((run(c, 1, {{10, down}, {20, a}}, 2, addListOption).first == 9));
+			PT_CHECK((run(c, 1, {{10, b}}, 2, addListOption).first == script::kMenuCancelled));
+			PT_CHECK((run(c, 1, {{10, up}, {20, a}}, 4, addListOption).first == 7));
 		}
 		Builder none(1);
 		none.entry(0);

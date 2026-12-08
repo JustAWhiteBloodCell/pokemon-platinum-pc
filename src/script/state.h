@@ -66,8 +66,9 @@ enum class Until : std::uint8_t {
 	Egg = 30,  // its frame count, then whoever keeps the party to take the egg 151 gives
 	Naming = 31,  // the naming screen 187 opened to close, then its frame count (`answer`: the variable)
 	GoodsShop = 32,  // the shop of goods 329 or 330 opened to close
+	PressOrWay = 33,  // a press of A, B or a direction (command 50)
 };
-inline constexpr Until kLastUntil = Until::GoodsShop;
+inline constexpr Until kLastUntil = Until::PressOrWay;
 // The Eterna Gym's count of turns, kept in this variable, and its last value; 714 at the last does nothing but wait
 // one pass (game-scripts.md, Commands 713 and 714).
 inline constexpr std::uint16_t kGymTurnVariable = 0x404B;
@@ -481,6 +482,8 @@ inline constexpr std::uint8_t kTramStops = 3, kStartingTramStop = 2;
 enum class GiratinaForms : std::uint8_t { ByItem, Other };
 inline constexpr std::uint8_t kLastGiratinaForms = static_cast<std::uint8_t>(GiratinaForms::Other);
 inline constexpr std::uint16_t kGiratina = 487, kFormItem = 112;
+// The species 811 looks for in the party (game-scripts.md, Command 811).
+inline constexpr std::uint16_t kEventSpecies = 486;
 // The walkways of zones 154-156 (game-scripts.md, Commands 373 and 374): the room 373 names, 0 to 2, and the
 // walkways' rotation, a quarter turn a step, 0 to 3. 374 turns them by a kind of turn (a quarter on, a quarter back,
 // a half) with sound kWalkwayTurnSound, and its script waits while the turn lasts: kQuarterTurnFrames, or

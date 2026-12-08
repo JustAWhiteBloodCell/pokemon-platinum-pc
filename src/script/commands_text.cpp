@@ -44,8 +44,8 @@ Commands::Meaning waitSign(Command command, Until until) {
 	};
 }
 
-// 64-67: the choice menu (game-scripts.md, Choice menus). 64 and 68 take the options' texts from bank 361, 65 from
-// the script's own.
+// 64-67: the choice menu (game-scripts.md, Choice menus). 64 and 68 take the options' texts from bank 361, 65 and 69
+// from the script's own.
 Commands::Meaning setUp(Command command) {
 	return [command](Machine &m) -> Result<Flow> {
 		std::array<std::uint8_t, 4> b{};
@@ -64,7 +64,8 @@ Commands::Meaning setUp(Command command) {
 			return fail(std::format("{}: {}", command, set.error().message));
 		}
 		constexpr std::uint16_t kChoiceTexts = 361;
-		const std::uint16_t bank = command == Command::SetUpOwnMenu ? m.context().messages : kChoiceTexts;
+		const bool own = command == Command::SetUpOwnMenu || command == Command::SetUpOwnMenuToo;
+		const std::uint16_t bank = own ? m.context().messages : kChoiceTexts;
 		constexpr std::uint8_t kCancelBit = 1;
 		m.state().menu = Menu{b[0], b[1], b[2], (b[3] & kCancelBit) != 0, *answer, bank, {}, false, 0};
 		return Flow::Continue;
@@ -87,7 +88,7 @@ Commands::Meaning edge(Command command, bool Menu::*side) {
 	};
 }
 
-// 67 shows 64's or 65's menu, 71 68's list; both wait for the answer.
+// 67 shows 64's, 65's or 69's menu, 71 the list 70 made; both wait for the answer.
 Commands::Meaning show(Command command, bool list) {
 	return [command, list](Machine &m) -> Result<Flow> {
 		auto &menu = m.state().menu;
@@ -138,6 +139,12 @@ Result<Flow> onWaitPress(Machine &m) {
 // 48 waits as 49 does (game-scripts.md, Command 48).
 Result<Flow> onWaitKey(Machine &m) {
 	m.context().until = Until::Press;
+	return Flow::Yield;
+}
+
+// 50 waits as 48 does, but a direction ends it too (game-scripts.md, Command 50).
+Result<Flow> onWaitKeyOrWay(Machine &m) {
+	m.context().until = Until::PressOrWay;
 	return Flow::Yield;
 }
 
@@ -321,7 +328,7 @@ Result<Flow> onAddValuesOption(Machine &m) {
 	return addOption(m, Command::AddValuesOption, MenuOption{(*read)[0], (*read)[1]});
 }
 
-// 70's entry, help and value are values, of which the low bytes count.
+// 70's entry, help and value are values, of which the low bytes count. It makes any menu being set up a list.
 Result<Flow> onAddListOption(Machine &m) {
 	auto read = values<3>(m);
 	if (!read) {
@@ -329,9 +336,10 @@ Result<Flow> onAddListOption(Machine &m) {
 	}
 	const std::array<std::uint16_t, 3> v = *read;
 	auto &menu = m.state().menu;
-	if (!menu || menu->shown || !menu->list) {
-		return fail("70: there is no list menu being set up");
+	if (!menu || menu->shown) {
+		return fail("70: there is no menu being set up");
 	}
+	menu->list = true;  // a menu 64, 65 or 69 set up becomes a list too
 	if (menu->options.size() >= kMenuMostOptions) {
 		return fail(std::format("70: a list menu holds at most {} options", kMenuMostOptions));
 	}
@@ -615,6 +623,7 @@ void addTextCommands(Commands &c) {
 	c.set(Command::ShowMessageBy, onShowMessageBy);
 	c.set(Command::WaitPress, onWaitPress);
 	c.set(Command::WaitKey, onWaitKey);
+	c.set(Command::WaitKeyOrWay, onWaitKeyOrWay);
 	c.set(Command::BufferPlayerName, bufferName(Text::PlayerName));
 	c.set(Command::BufferRivalName, bufferName(Text::RivalName));
 	c.set(Command::BufferOtherName, onBufferOtherName);
@@ -649,6 +658,7 @@ void addTextCommands(Commands &c) {
 	c.set(Command::SetUpMenu, setUp(Command::SetUpMenu));
 	c.set(Command::SetUpList, onSetUpList);
 	c.set(Command::SetUpOwnMenu, setUp(Command::SetUpOwnMenu));
+	c.set(Command::SetUpOwnMenuToo, setUp(Command::SetUpOwnMenuToo));
 	c.set(Command::MenuFromRight, edge(Command::MenuFromRight, &Menu::fromRight));
 	c.set(Command::MenuFromBottom, edge(Command::MenuFromBottom, &Menu::fromBottom));
 	c.set(Command::AddOption, onAddOption);
