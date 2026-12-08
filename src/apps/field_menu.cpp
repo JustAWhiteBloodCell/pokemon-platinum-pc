@@ -393,6 +393,17 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 									   b.maxHp, b.species};
 	}
 	bag_ = game.wild().bag;
+	if (picking_ && !game.scripts().partyScreen) {
+		// A state loaded without 677's screen closes it.
+		partyCursor_.reset();
+		picking_ = false;
+	}
+	if (game.scripts().partyScreen && !partyCursor_ && !partyPick_) {
+		// 677 opens the party screen over the field, the script waiting for its pick (field-menus.md, Picking a member).
+		partyCursor_ = 0;
+		partyFrames_ = 0;
+		picking_ = true;
+	}
 	if (dex_) {
 		stepDexScreen(*dex_, pressed);
 		if (dex_->entry && !dexEntry_) {
@@ -504,9 +515,14 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 		if (cursor != before || back) {
 			sounds_.push_back(kChoiceSound);
 		}
-		if (back) {
+		const bool pick = input::has(pressed, Action::Confirm) && cursor < party.size();
+		if (picking_ && (back || pick)) {
+			partyPick_ = pick ? std::optional<std::uint8_t>(cursor) : std::nullopt;
 			partyCursor_.reset();
-		} else if (input::has(pressed, Action::Confirm) && cursor < party.size()) {
+			picking_ = false;
+		} else if (back) {
+			partyCursor_.reset();
+		} else if (pick) {
 			memberMenu_ = memberMenuOf(cursor, party[cursor]);
 			sounds_.push_back(kChoiceSound);
 		}
@@ -1090,6 +1106,9 @@ bool stepMenusInPlay(FieldMenus &menus, Game &game, const input::Actions &presse
 				failed(game.use(picked->first, picked->second));
 			}
 		}
+	}
+	if (const auto pick = menus.takePartyPick()) {
+		failed(game.choosePartyMember(*pick));
 	}
 	if (const auto flight = menus.takeFly()) {
 		failed(game.use(sim::PartyUse::Fly, flight->first, flight->second));

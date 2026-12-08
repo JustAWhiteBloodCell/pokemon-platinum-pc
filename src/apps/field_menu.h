@@ -149,6 +149,11 @@ public:
 	[[nodiscard]] const std::vector<std::uint16_t> &sounds() const { return sounds_; }
 	// The party screen's cursor while it is open: a member, or the member count for CANCEL.
 	[[nodiscard]] std::optional<std::uint8_t> party() const { return partyCursor_; }
+	// Whether the open party screen is 677's, which picks a member for a script (field-menus.md, Picking a member).
+	[[nodiscard]] bool picking() const { return picking_; }
+	// 677's screen closed since the last call: the member picked, or none for CANCEL or B. The caller answers the
+	// script (Game::choosePartyMember).
+	[[nodiscard]] std::optional<std::optional<std::uint8_t>> takePartyPick() { return std::exchange(partyPick_, std::nullopt); }
 	// The member menu while it is open over the party screen.
 	[[nodiscard]] const std::optional<MemberMenu> &memberMenu() const { return memberMenu_; }
 	// A field move picked in the member menu since the last call, and the member: the caller asks the game's check
@@ -216,6 +221,8 @@ private:
 	std::vector<formats::Message> species_;  // bank 412, the species' names
 	const sim::battle::Data *data_;
 	std::optional<std::uint8_t> partyCursor_;
+	bool picking_ = false;                                    // the party screen is 677's
+	std::optional<std::optional<std::uint8_t>> partyPick_;  // 677's answer, until stepMenusInPlay takes it
 	std::optional<MemberMenu> memberMenu_, memberDrawn_;
 	std::optional<std::pair<sim::PartyUse, std::uint8_t>> picked_;
 	std::vector<formats::Message> moveNames_;  // bank 648

@@ -1003,13 +1003,6 @@ int main(int argc, char **argv) {
 			if (starter.has_value() != (*game)->scripts().starterScreen) {
 				starter = (*game)->scripts().starterScreen ? std::optional<apps::StarterScreen>(apps::StarterScreen{}) : std::nullopt;
 			}
-			// 677's party screen is not built: it closes at once with no member picked, and the script goes on as if the
-			// player left it (O104).
-			if ((*game)->scripts().partyScreen) {
-				if (auto left = (*game)->choosePartyMember(std::nullopt); !left) {
-					std::fprintf(stderr, "pt_play: %s\n", left.error().message.c_str());
-				}
-			}
 			if (starter) {
 				// The starter screen has the frame: the field and its scripts wait (starter-screen.md, In play).
 				confirm = false;

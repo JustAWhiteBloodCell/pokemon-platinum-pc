@@ -127,6 +127,15 @@ tile facing down, as the game does (field-movement.md, The saved words). `field_
 home's outside tile on frame 405. At Sweet Scent's end (`FieldState::scented`), `Game::step` asks `sim::wild::scent`:
 on an encounter tile a battle starts, otherwise script 2028 runs; `play_test` finds both on frame 320 on Route 201.
 
+### Picking a member
+
+Command 677 (an in-game trade's script, game-scripts.md, Commands 550-554) opens the same party screen over the field
+while its script waits (`ScriptState::partyScreen`), with `FieldMenus::picking()` set. The cursor moves as above. A
+on a member closes it with that member picked, and B or A on CANCEL with none: `stepMenusInPlay` hands the answer to
+`Game::choosePartyMember`, and the script goes on at the next step. No member menu opens. `field_menu_test` picks the
+second member, and leaves with B. Ours, not measured: the game's screen in this mode (its prompt, and any menu on A)
+was not read, so the field menu's prompt and picture are shown (O104).
+
 ## Signboard
 
 Commands 54-57 ([game-scripts.md](../re/game-scripts.md), Signboards) build, open, close and remove a board in the

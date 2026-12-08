@@ -809,6 +809,45 @@ void optionsInPlay(const rom::Image &image) {
 	menus->forget();
 }
 
+// 677's party screen in play (field-menus.md, Picking a member): it opens over the field on the script's wait, the
+// cursor moves as the field menu's party screen's, and A on a member answers the script with it, B or A on CANCEL
+// with none; no member menu opens.
+void partyPickInPlay(const rom::Image &image) {
+	const fs::Tree tree(image);
+	for (const bool cancel : {false, true}) {
+		apps::PlayOptions options;
+		options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+		options.zone = 342;
+		options.at = std::array<std::int32_t, 2>{115, 854};
+		options.party = {sim::battle::Battler{.species = 387, .level = 20, .hp = 50, .maxHp = 50},
+						 sim::battle::Battler{.species = 390, .level = 9, .hp = 25, .maxHp = 25}};
+		options.scripts.partyScreen = true;
+		auto game = apps::Game::create(image, options);
+		auto menus = apps::FieldMenus::create(tree);
+		PT_CHECK(game && menus);
+		if (!game || !menus) {
+			return;
+		}
+		std::vector<std::string> errors;
+		const auto press = [&](std::optional<input::Action> a) {
+			input::Actions pressed;
+			if (a) {
+				pressed.set(static_cast<std::size_t>(*a));
+			}
+			return apps::stepMenusInPlay(*menus, **game, pressed, {}, errors);
+		};
+		using input::Action;
+		PT_CHECK(press(std::nullopt) && menus->picking() && menus->party() == 0u && !menus->menu());
+		PT_CHECK(press(Action::Down) && menus->party() == 1u && (*game)->scripts().partyScreen);
+		PT_CHECK(press(cancel ? Action::Cancel : Action::Confirm));
+		PT_CHECK(!menus->party() && !menus->picking() && !menus->memberMenu() && errors.empty());
+		const std::uint8_t want = cancel ? script::kNoPartyPick : 1;
+		PT_CHECK(!(*game)->scripts().partyScreen && (*game)->scripts().partyPick == want);
+		PT_CHECK(!press(std::nullopt) && !menus->party());  // the field has the frame again
+	}
+	std::printf("field_menu_test: 677's party screen picks a member and leaves with none\n");
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -831,6 +870,7 @@ void playersRom() {
 	dexInPlay(*image);
 	cardInPlay(*image);
 	optionsInPlay(*image);
+	partyPickInPlay(*image);
 }
 
 }  // namespace

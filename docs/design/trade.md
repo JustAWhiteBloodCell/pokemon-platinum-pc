@@ -31,9 +31,9 @@ last frames, and frames with the ball.
 
 ## Not built yet
 
-- The script commands that run a trade (550, 552, 553, 554, the party screen's choose mode 677 and 403, with 408):
-  they are in the script runner.
+- Play does not show this screen yet: 553's request (`script::TradeDemo`, set by the script runner, with the demo's
+  frame `frames - 30`) is there, and the field waits through it.
 - Keeping `Traded` in the saved state, and writing a traded Pokémon's save entry (met place 2001, ball 4, terrain 0,
   the trainer's name, gender and language, the contest values, the held item).
 - The demo's picture past phases 0 and 6, and in them: the ball (member 27, 3D), the glows and flashes
-  (cells of members 7-10) and the light streaks (11-14); and the request from 553 that opens it in play.
+  (cells of members 7-10) and the light streaks (11-14).
