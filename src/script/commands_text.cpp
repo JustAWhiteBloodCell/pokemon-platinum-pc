@@ -386,6 +386,93 @@ Commands::Meaning bufferValue(Text text) {
 	};
 }
 
+// 217, 340-342, 668, 836 and 838 (game-scripts.md, Commands 217 and 340-342): the person who changes the player's
+// look. A buffer is a byte, never a variable.
+Result<std::uint8_t> bufferNumber(Machine &m) {
+	auto n = m.u8();
+	if (!n) {
+		return std::unexpected(n.error());
+	}
+	if (*n >= bufferCount) {
+		return std::unexpected(Error{std::format("message buffer {} is past the {} kept", *n, bufferCount)});
+	}
+	return *n;
+}
+
+Result<Flow> onBufferLook(Machine &m) {
+	auto n = bufferNumber(m);
+	if (!n) {
+		return std::unexpected(n.error());
+	}
+	const auto &looks = m.input().looks;
+	const auto look = std::ranges::find(looks, m.state().look, &Look::id);
+	if (look == looks.end()) {
+		return fail(std::format("217: look {} is not one of the gender's looks", m.state().look));
+	}
+	m.state().buffers[*n] = Text::ClassWithArticle;
+	m.state().bufferValues[*n] = look->trainerClass;
+	return Flow::Continue;
+}
+
+Result<std::array<Look, kLookRows>> offered(Machine &m, Command command) {
+	if (!m.input().offeredLooks) {
+		return fail(std::format("{} asks for the looks offered, and no code is given here", static_cast<int>(command)));
+	}
+	return *m.input().offeredLooks;
+}
+
+Result<Flow> onBufferLooks(Machine &m) {
+	auto looks = offered(m, Command::BufferLooks);
+	if (!looks) {
+		return std::unexpected(looks.error());
+	}
+	for (std::size_t row = 0; row < kLookRows; ++row) {
+		m.state().buffers[row] = Text::ClassWithArticle;
+		m.state().bufferValues[row] = (*looks)[row].trainerClass;
+	}
+	return Flow::Continue;
+}
+
+// 341 and 668: a row (a value) and a variable out, which gets the row's class or its look.
+Commands::Meaning lookOfRow(Command command, bool classOut) {
+	return [command, classOut](Machine &m) -> Result<Flow> {
+		auto row = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+		auto out = m.u16();
+		if (!row || !out) {
+			return std::unexpected(!row ? row.error() : out.error());
+		}
+		auto looks = offered(m, command);
+		if (!looks) {
+			return std::unexpected(looks.error());
+		}
+		if (*row >= kLookRows) {
+			return fail(std::format("{} with row {}: there are {}", static_cast<int>(command), *row, kLookRows));
+		}
+		const Look &look = (*looks)[*row];
+		auto set = setVariable(m.state(), *out, classOut ? look.trainerClass : look.id);
+		return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+	};
+}
+
+Result<Flow> onSetLook(Machine &m) {
+	auto look = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	if (!look) {
+		return std::unexpected(look.error());
+	}
+	m.state().look = static_cast<std::uint8_t>(*look);  // the game keeps a byte
+	return Flow::Continue;
+}
+
+Result<Flow> onClearBuffer(Machine &m) {
+	auto n = bufferNumber(m);
+	if (!n) {
+		return std::unexpected(n.error());
+	}
+	m.state().buffers[*n] = Text::None;
+	m.state().bufferValues[*n] = 0;
+	return Flow::Continue;
+}
+
 Result<Flow> onGetGender(Machine &m) {
 	auto id = m.u16();
 	if (!id) {
@@ -407,6 +494,13 @@ void addTextCommands(Commands &c) {
 	c.set(Command::BufferOtherName, onBufferOtherName);
 	c.set(Command::BufferRivalStarter, onBufferRivalStarter);
 	c.set(Command::BufferItem, bufferValue(Text::ItemName));
+	c.set(Command::BufferLook, onBufferLook);
+	c.set(Command::BufferLooks, onBufferLooks);
+	c.set(Command::LookClass, lookOfRow(Command::LookClass, true));
+	c.set(Command::LookId, lookOfRow(Command::LookId, false));
+	c.set(Command::SetLook, onSetLook);
+	c.set(Command::BufferClass, bufferValue(Text::ClassWithArticle));
+	c.set(Command::ClearBuffer, onClearBuffer);
 	c.set(Command::BufferItemWithArticle, bufferValue(Text::ItemWithArticle));
 	c.set(Command::BufferMachineMove, bufferValue(Text::MachineMove));
 	c.set(Command::BufferPocket, bufferValue(Text::PocketName));

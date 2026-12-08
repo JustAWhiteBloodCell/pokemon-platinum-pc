@@ -405,10 +405,12 @@ enum class Text : std::uint8_t {
 	SpeciesName = 8,  // 220: a species' name, message bank 412, entry the species (the buffer's value)
 	Number = 9,  // 213: the buffer's value in decimal digits, the font's digit codes, with no leading zeros
 	MemberName = 10,  // 214: the nickname of the party member in slot `the buffer's value`
+	ClassWithArticle = 11,  // 217, 340, 836: a trainer class's name after "a" or "an", message bank 620
 };
-inline constexpr Text kLastText = Text::MemberName;
+inline constexpr Text kLastText = Text::ClassWithArticle;
 inline constexpr std::uint16_t itemNameBank = 392, itemWithArticleBank = 393, pocketNameBank = 396, moveNameBank = 647,
-							   otherNameBank = 553, speciesNameBank = 412;
+							   otherNameBank = 553, speciesNameBank = 412,
+							   classWithArticleBank = 620;
 // The scripts name buffers 0-4; the game's own count is not known.
 inline constexpr std::size_t bufferCount = 8;
 
@@ -513,6 +515,9 @@ struct ScriptState {
 	// The player's gender from the profile (0 or 1; the game's profile byte +0x18), for command 333. Set by whoever
 	// starts or loads the game.
 	std::uint8_t gender = 0;
+	// The player's look (the profile's byte +0x1B, game-scripts.md, Commands 217 and 340-342), which 342 sets. Set
+	// by whoever starts or loads the game.
+	std::uint8_t look = 0;
 	// The number the running event was started with (the person's script number, for a talk), for command 228. Set
 	// by whoever starts the event; the contexts it starts do not change it.
 	std::uint16_t number = 0;

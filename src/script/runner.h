@@ -53,6 +53,13 @@ using ItemPocket = std::function<rom::Result<std::uint8_t>(std::uint16_t item)>;
 using ItemRoom =
 	std::function<rom::Result<bool>(std::uint16_t item, std::uint16_t n, std::span<const ItemChange> pending)>;
 
+// A look a player may take (game-scripts.md, Commands 217 and 340-342): its id and the trainer class it is named by.
+struct Look {
+	std::uint8_t id = 0;
+	std::uint16_t trainerClass = 0;
+};
+inline constexpr std::size_t kLookRows = 4;
+
 // The DS's key bits, as `Input::pressed` gives them.
 namespace pad {
 inline constexpr std::uint16_t a = 0x1, b = 0x2, right = 0x10, left = 0x20, up = 0x40, down = 0x80, x = 0x400;
@@ -125,6 +132,11 @@ struct Input {
 	std::optional<std::vector<std::array<std::uint16_t, 4>>> partyMoves = {};
 	// The trainer score's points by event, asked by 608; empty where no code is given, and 608 then fails.
 	std::span<const std::uint16_t> scorePoints = {};
+	// The looks of the player's gender, asked by 217; empty where no code is given, and 217 then fails.
+	std::span<const Look> looks = {};
+	// The four looks the player's trainer id offers, in their rows, asked by 340, 341 and 668; none where no code is
+	// given, and they then fail.
+	std::optional<std::array<Look, kLookRows>> offeredLooks = {};
 };
 
 // What a command leaves its script to do next.

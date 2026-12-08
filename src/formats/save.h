@@ -147,6 +147,7 @@ struct Save {
 	std::uint32_t money = 0;
 	std::uint8_t gender = 0;  // the player's: 0 the boy, 1 the girl (only these two seen)
 	std::uint8_t badges = 0;  // a bit per badge
+	std::uint8_t look = 0;  // the player's look (the profile's +0x1B; new-game.md)
 	std::uint16_t respawn = 0;  // where a lost battle wakes the player: 1-20 (docs/re/battle.md, Losing)
 	std::uint16_t playHours = 0;  // the play time (saves.md)
 	std::uint8_t playMinutes = 0, playSeconds = 0;

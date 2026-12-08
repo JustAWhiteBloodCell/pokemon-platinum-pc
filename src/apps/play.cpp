@@ -15,6 +15,7 @@
 #include "formats/sound.h"
 #include "formats/species.h"
 #include "rom/bytes.h"
+#include "script/looks.h"
 #include "script/score.h"
 #include "script/shop.h"
 #include "sim/mart.h"
@@ -182,6 +183,11 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(Error{points.error().message});
 	}
 	game->scorePoints_ = std::move(*points);
+	auto looks = script::readLooks(code);
+	if (!looks) {
+		return std::unexpected(Error{looks.error().message});
+	}
+	game->looks_ = *looks;
 	for (std::uint8_t badges = 0; badges <= 8; ++badges) {
 		game->badgeMarts_.push_back(script::shopItems(code, arm9.ramAddress, script::Shop{true, 0},
 													  static_cast<std::uint8_t>((1u << badges) - 1)));
@@ -586,6 +592,24 @@ rom::Result<std::vector<bool>> Game::breaksOf(const MessageBox &box) const {
 	return lineBreaksOf((*bank)[m.index], box.page, box.buffers);
 }
 
+namespace {
+
+// The message bank a buffer of `kind` names an entry of; none for the kinds built otherwise.
+std::optional<std::uint16_t> bankOf(script::Text kind) {
+	switch (kind) {
+	case script::Text::ItemName: return script::itemNameBank;
+	case script::Text::ItemWithArticle: return script::itemWithArticleBank;
+	case script::Text::PocketName: return script::pocketNameBank;
+	case script::Text::OtherName: return script::otherNameBank;
+	case script::Text::SpeciesName: return script::speciesNameBank;
+	case script::Text::MachineMove: return script::moveNameBank;
+	case script::Text::ClassWithArticle: return script::classWithArticleBank;
+	default: return std::nullopt;
+	}
+}
+
+}  // namespace
+
 rom::Result<MessageBuffers> Game::buffersOf(const script::ScriptState &scripts) const {
 	constexpr std::uint16_t kDigitZero = 0x121;  // the font's '0' (text.md, Characters)
 	MessageBuffers out;
@@ -599,15 +623,9 @@ rom::Result<MessageBuffers> Game::buffersOf(const script::ScriptState &scripts) 
 			} while (value != 0);
 			continue;
 		}
-		if (kind == script::Text::ItemName || kind == script::Text::ItemWithArticle || kind == script::Text::PocketName ||
-			kind == script::Text::MachineMove || kind == script::Text::OtherName || kind == script::Text::SpeciesName) {
+		if (const auto banked = bankOf(kind)) {
 			// The entry's letters and signs; its colour commands are not drawn (O35).
-			const std::uint16_t number = kind == script::Text::ItemName		   ? script::itemNameBank
-										 : kind == script::Text::ItemWithArticle ? script::itemWithArticleBank
-										 : kind == script::Text::PocketName	   ? script::pocketNameBank
-										 : kind == script::Text::OtherName	   ? script::otherNameBank
-										 : kind == script::Text::SpeciesName	   ? script::speciesNameBank
-																				 : script::moveNameBank;
+			const std::uint16_t number = *banked;
 			auto bytes = banks_(number);
 			auto bank = bytes ? formats::readBank(*bytes, glyphs_) : std::unexpected(Error{bytes.error().message});
 			if (!bank) {
@@ -772,6 +790,10 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	};
 	told.cryOf = cryOf_;
 	told.scorePoints = scorePoints_;
+	if (scripts.gender < script::kLookGenders) {
+		told.looks = looks_.looks[scripts.gender];
+		told.offeredLooks = script::offeredLooks(looks_, wild_.trainerId, scripts.gender);
+	}
 	giveBag(told, wild_.bag, wildWorld_->itemPockets);
 	if (auto ran = script::step(scripts, commands_, files_, told); !ran) {
 		const script::Error &e = ran.error();
@@ -1362,6 +1384,7 @@ rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options)
 	options.scripts.saved = save.variables;
 	options.scripts.flags = save.flags;
 	options.scripts.gender = save.gender;
+	options.scripts.look = save.look;
 	options.scripts.options = save.options;
 	options.party.clear();
 	options.trainerId = save.trainerId;

@@ -104,7 +104,7 @@ add_test(NAME gamescript COMMAND gamescript_test)
 add_library(pt_script STATIC src/script/state.cpp src/script/runner.cpp src/script/command_parts.cpp
 	src/script/commands.cpp src/script/commands_sound.cpp src/script/commands_text.cpp src/script/commands_people.cpp
 	src/script/commands_field.cpp src/script/commands_party.cpp src/script/commands_save.cpp
-	src/script/commands_battle.cpp src/script/shop.cpp src/script/score.cpp)
+	src/script/commands_battle.cpp src/script/shop.cpp src/script/score.cpp src/script/looks.cpp)
 target_link_libraries(pt_script PUBLIC pt_events pt_sound pt_battledata)
 add_executable(script_test tests/script_test.cpp)
 target_link_libraries(script_test PRIVATE pt_script pt_fs)

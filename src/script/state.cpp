@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 71;
+constexpr std::uint32_t kVersion = 72;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -430,6 +430,7 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.whiteOut ? 1 : 0, 1);
 	put(out, s.badgesGiven, 1);
 	put(out, s.score, 4);
+	put(out, s.look, 1);
 	for (const std::uint8_t count : s.accessories) {
 		put(out, count, 1);
 	}
@@ -1033,6 +1034,7 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	s.whiteOut = whiteOut == 1;
 	s.badgesGiven = static_cast<std::uint8_t>(r.get(1));
 	s.score = static_cast<std::uint32_t>(r.get(4));
+	s.look = static_cast<std::uint8_t>(r.get(1));
 	if (s.score > kScoreMax) {
 		return fail("the script state has a score past its cap");
 	}

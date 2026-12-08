@@ -13,7 +13,7 @@ using rom::le16;
 using rom::le32;
 
 // Block 0 (docs/re/saves.md).
-constexpr std::size_t nameAt = 0x68, trainerIdAt = 0x78, moneyAt = 0x7C, genderAt = 0x80, badgesAt = 0x82;
+constexpr std::size_t nameAt = 0x68, trainerIdAt = 0x78, moneyAt = 0x7C, genderAt = 0x80, badgesAt = 0x82, lookAt = 0x83;
 constexpr std::size_t playTimeAt = 0x8A;  // hours u16, minutes, seconds (docs/re/saves.md)
 constexpr std::size_t dexCaughtAt = 0x132C, dexSeenAt = 0x136C, dexGivenAt = 0x1642, dexNationalAt = 0x1643;
 constexpr std::size_t optionsAt = 0x64, regionAt = 0x81, startedAt = 0x34, fameEnteredAt = 0x3C, cardCaseAt = 0x5B88, recordsAt = 0x61B0,
@@ -73,6 +73,7 @@ Result<void> readBlockInto(Bytes b, Save &s) {
 	s.money = le32(b, moneyAt);
 	s.gender = b[genderAt];
 	s.badges = b[badgesAt];
+	s.look = b[lookAt];
 	s.respawn = le16(b, respawnAt);
 	s.playHours = le16(b, playTimeAt);
 	s.playMinutes = b[playTimeAt + 2];
@@ -317,6 +318,7 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 	put32(b + moneyAt, s.money);
 	b[genderAt] = s.gender;
 	b[badgesAt] = s.badges;
+	b[lookAt] = s.look;
 	put16(b + respawnAt, s.respawn);
 	put16(b + playTimeAt, s.playHours);
 	put16(b + optionsAt, s.options);

@@ -119,6 +119,7 @@ formats::Save Game::liveSave() const {
 	s.name = playerName_;
 	s.trainerId = wild_.trainerId;
 	s.gender = scripts_.gender;
+	s.look = scripts_.look;
 	std::ranges::copy(scripts_.flags, s.flags.begin());
 	s.money = wild_.money;
 	s.badges = wild_.badges;

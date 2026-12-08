@@ -100,6 +100,7 @@ enum class Command : std::uint16_t {
 	BufferMachineMove = 211,
 	BufferNumber = 213,
 	BufferMemberName = 214,
+	BufferLook = 217,
 	BufferRivalStarter = 220,
 	ReadStarter = 222,
 	GetStartedIndex = 228,
@@ -129,6 +130,9 @@ enum class Command : std::uint16_t {
 	GetGender = 333,
 	HealParty = 334,
 	BlankScreens = 337,
+	BufferLooks = 340,
+	LookClass = 341,
+	SetLook = 342,
 	ReadDex = 343,
 	GiveDex = 344,
 	ReadShoes = 345,
@@ -177,6 +181,7 @@ enum class Command : std::uint16_t {
 	AddScore = 608,
 	SetVolume = 643,
 	PickWarps = 645,
+	LookId = 668,
 	StartBreak = 670,
 	PartnerBattle = 672,
 	MarkSection12 = 674,
@@ -197,6 +202,8 @@ enum class Command : std::uint16_t {
 	MenuFromRight = 826,
 	MenuFromBottom = 827,
 	BufferItemWithArticle = 828,
+	BufferClass = 836,
+	ClearBuffer = 838,
 };
 
 }  // namespace pt::script

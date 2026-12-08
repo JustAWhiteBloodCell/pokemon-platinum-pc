@@ -12,6 +12,7 @@
 #include "formats/item.h"
 #include "script/movement.h"
 #include "script/runner.h"
+#include "script/looks.h"
 #include "script/score.h"
 #include "script/shop.h"
 
@@ -26,7 +27,7 @@ namespace cmd = formats::command;
 constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 18, setFlag = 30, clearFlag = 31, testFlag = 32,
 						setFlagAt = 35, testFlagAt = 37, add = 38, subtract = 39, setNumber = 40, copy = 41,
 						setValue = 42, showMessage = 44, waitPress = 49, waitKey = 48, closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, waitFade = 189, countDown = 3,
-						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, removePerson = 101, setMovement = 109, openStarters = 180, takeStarter = 181, restartField = 161, blankScreens = 337, bufferOtherName = 207, readStarter = 222, rivalBattle = 293, givePokemon = 150, bufferRivalStarter = 220, pauseMovement = 98, resumeMovement = 99, playMusic = 80, partyMemberSpecies = 408, bufferNumber = 213, makeStandIn = 776, dropStandIn = 777, setUpList = 68, partyCount = 375, memberWithMove = 154, bufferMemberName = 214, cutIn = 197, startBreak = 670, surf = 192, waterfall = 193, rockClimb = 191, flash = 195, defog = 196, strengthFlag = 463, flashFlag = 464, defogFlag = 465, readFlag961 = 352, setFlag961 = 353, giveWatch = 305, hasWatch = 306, addWatchApp = 307, hasWatchApp = 308, addListOption = 70, showList = 71, regionalSeenCount = 286, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, setTemplateFacing = 393, randomBelow = 439, showMessageBy = 45, anyVirus = 281, clearFlag961 = 354, moveWarp = 394, playOnPlayer7 = 87, fadeMusic = 84, unfadeMusic = 85, resetSpecialSlot = 754, recordUsed = 302, checkHeaps = 787, restartMusic = 82, menuFromRight = 826, menuFromBottom = 827, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, setFlagNamed = 34, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, giveBadge = 348, addScore = 608, hatchedCount = 410,
+						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, removePerson = 101, setMovement = 109, openStarters = 180, takeStarter = 181, restartField = 161, blankScreens = 337, bufferOtherName = 207, readStarter = 222, rivalBattle = 293, givePokemon = 150, bufferRivalStarter = 220, pauseMovement = 98, resumeMovement = 99, playMusic = 80, partyMemberSpecies = 408, bufferNumber = 213, makeStandIn = 776, dropStandIn = 777, setUpList = 68, partyCount = 375, memberWithMove = 154, bufferMemberName = 214, cutIn = 197, startBreak = 670, surf = 192, waterfall = 193, rockClimb = 191, flash = 195, defog = 196, strengthFlag = 463, flashFlag = 464, defogFlag = 465, readFlag961 = 352, setFlag961 = 353, giveWatch = 305, hasWatch = 306, addWatchApp = 307, hasWatchApp = 308, addListOption = 70, showList = 71, regionalSeenCount = 286, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, setTemplateFacing = 393, randomBelow = 439, showMessageBy = 45, anyVirus = 281, clearFlag961 = 354, moveWarp = 394, playOnPlayer7 = 87, fadeMusic = 84, unfadeMusic = 85, resetSpecialSlot = 754, recordUsed = 302, checkHeaps = 787, restartMusic = 82, menuFromRight = 826, menuFromBottom = 827, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, setFlagNamed = 34, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, giveBadge = 348, addScore = 608, bufferLook = 217, bufferLooks = 340, lookClass = 341, setLook = 342, lookId = 668, bufferClass = 836, clearBuffer = 838, hatchedCount = 410,
 						zoneNumber = 513, healMachine = 571, playCry = 76, holdPeople = 96, releasePeople = 97, facePlayer = 104,
 						bufferPlayerName = 205, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, getGender = 333, getStartedIndex = 228,
 						callScript = 20, endCalled = 21, getMovement = 685,
@@ -925,6 +926,53 @@ void flow() {
 		PT_CHECK(script::start(pastTable, one(pastf), {0, 0, 0}) && !script::step(pastTable, commands, one(pastf), in));
 		PT_CHECK(script::start(noTable, one(scoreFile), {0, 0, 0}) && !script::step(noTable, commands, one(scoreFile), {}));
 	}
+	// The look chooser (game-scripts.md, Commands 217 and 340-342): 340 names the four offered looks' classes in
+	// buffers 0-3; 341 and 668 give a row's class and look; 342 sets the look; 217 names the look's class; 836 names
+	// a class; 838 empties a buffer. Rows past 3, a look that is not the gender's and no looks given are refused.
+	{
+		const std::array<script::Look, 3> genderLooks{{{3, 60}, {5, 6}, {11, 24}}};
+		script::Input in;
+		in.looks = genderLooks;
+		in.offeredLooks = std::array<script::Look, script::kLookRows>{{{5, 6}, {11, 24}, {3, 60}, {5, 6}}};
+		const auto runWith = [&](script::ScriptState &st, const Blob &b, const script::Input &input) {
+			return script::start(st, one(b), {0, 0, 0}) && script::step(st, commands, one(b), input) && st.contexts.empty();
+		};
+		Builder lk(1);
+		lk.entry(0);
+		lk.op(bufferLooks);
+		lk.op(setNumber).u16(0x8004).u16(2);
+		lk.op(lookClass).u16(0x8004).u16(0x8005);
+		lk.op(lookId).u16(1).u16(0x8006);
+		lk.op(setLook).u16(0x8006);
+		lk.op(bufferLook).u8(5);
+		lk.op(bufferClass).u8(6).u16(0x8005);
+		lk.op(clearBuffer).u8(1);
+		lk.op(cmd::end);
+		script::ScriptState e;
+		e.look = 3;
+		PT_CHECK(runWith(e, lk.done(), in));
+		const auto names = script::Text::ClassWithArticle;
+		PT_CHECK(e.buffers[0] == names && e.bufferValues[0] == 6 && e.buffers[2] == names && e.bufferValues[2] == 60);
+		PT_CHECK(e.buffers[1] == script::Text::None && e.bufferValues[1] == 0);
+		PT_CHECK(script::variable(e, 0x8005) == 60 && script::variable(e, 0x8006) == 11 && e.look == 11);
+		PT_CHECK(e.buffers[5] == names && e.bufferValues[5] == 24 && e.buffers[6] == names && e.bufferValues[6] == 60);
+		PT_CHECK(script::load(script::save(e)) == e);
+		Builder row4(1);
+		row4.entry(0);
+		row4.op(lookId).u16(4).u16(0x8006);
+		row4.op(cmd::end);
+		script::ScriptState r4;
+		PT_CHECK(!runWith(r4, row4.done(), in));
+		Builder unknownLook(1);
+		unknownLook.entry(0);
+		unknownLook.op(bufferLook).u8(0);
+		unknownLook.op(cmd::end);
+		script::ScriptState stranger;
+		stranger.look = 70;
+		PT_CHECK(!runWith(stranger, unknownLook.done(), in));
+		script::ScriptState noLooks;
+		PT_CHECK(!runWith(noLooks, lk.done(), {}));
+	}
 	// 348 gives a badge (a value) for the field to add; 347 counts it as held at once. Badge 8 is refused.
 	{
 		Builder gb(1);
@@ -1106,7 +1154,7 @@ void errors() {
 
 // A meaning set beside the engine's that yields and waits: the context sits out its frames, others run.
 void waits() {
-	constexpr std::uint16_t pause = 836;
+	constexpr auto pause = static_cast<std::uint16_t>(formats::command::count - 1);  // the last command, with no meaning yet
 	auto commands = script::Commands::engine();
 	commands.set(pause, [](script::Machine &m) -> script::Result<script::Flow> {
 		auto frames = m.u16();
@@ -1266,6 +1314,20 @@ void playersRom() {
 		if (read) {
 			points = std::move(*read);
 			PT_CHECK(points[0] == 1 && points[23] == 30 && points[26] == 500);
+		}
+	}
+	// The looks (tools/harness/script_looks.py): trainer id 0 offers the boy looks 3, 5, 11 and 31 (classes 60, 6, 24
+	// and 57); id 5 offers the girl looks 37, 13, 63 and 6 (classes 35, 36, 33 and 3).
+	{
+		const auto &arm9 = image->header().arm9;
+		auto looks = script::readLooks(image->bytes().subspan(arm9.romOffset, arm9.size));
+		PT_CHECK(looks.has_value());
+		if (looks) {
+			const auto boy = script::offeredLooks(*looks, 0, 0), girl = script::offeredLooks(*looks, 5, 1);
+			PT_CHECK(boy[0].id == 3 && boy[1].id == 5 && boy[2].id == 11 && boy[3].id == 31 && boy[0].trainerClass == 60 &&
+					 boy[3].trainerClass == 57);
+			PT_CHECK(girl[0].id == 37 && girl[1].id == 13 && girl[2].id == 63 && girl[3].id == 6 &&
+					 girl[0].trainerClass == 35 && girl[3].trainerClass == 3);
 		}
 	}
 	fs::Tree tree(*image);
