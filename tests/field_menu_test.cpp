@@ -368,6 +368,16 @@ void drawnInPlay(const rom::Image &image) {
 		const render::Picture dex = apps::saveInfoPicture(*art, *font, *info, saved);
 		PT_CHECK(plain.extent.width == 120 && plain.extent.height == 80 && dex.extent.height == 96);
 	}
+	// 114's money box: 10 x 4 tiles and its frame, the amount drawn from the money given.
+	auto moneyFile = banks->member(apps::kMoneyBoxBank);
+	auto money = moneyFile && font ? formats::readBank(*moneyFile, font->glyphs.size()) : std::unexpected(rom::Error{"bank 543"});
+	PT_CHECK(money && money->size() > apps::kMoneyAmount);
+	if (money && art) {
+		const render::Picture poor = apps::moneyBoxPicture(*art, *font, *money, 0);
+		const render::Picture rich = apps::moneyBoxPicture(*art, *font, *money, 123456);
+		PT_CHECK(poor.extent.width == 96 && poor.extent.height == 48 && poor.rgba != rich.rgba);
+		PT_CHECK(apps::moneyBoxPicture(*art, *font, *money, 123456).rgba == rich.rgba);
+	}
 }
 
 // A fade's level frame by frame, as the game's master brightness read in tools/harness/menu_fade.py.

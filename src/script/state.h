@@ -749,6 +749,14 @@ struct ScriptState {
 	// The lift of a Hearthome zone is up: save section 10's map block, with kind 2, data byte 0 (game-scripts.md,
 	// Command 369). 369 puts it down; the ride that raises it (370) is not made yet (O110).
 	bool liftUp = false;
+	// The money box (game-scripts.md, Commands 114, 115 and 116), from 114 until 115, for whoever draws it: its
+	// tile, and how many times 116 asked for the amount again, so the drawing reads the money only then.
+	struct MoneyBox {
+		std::uint8_t x = 0, y = 0;
+		std::uint8_t redraws = 0;
+		bool operator==(const MoneyBox &) const = default;
+	};
+	std::optional<MoneyBox> moneyBox;
 
 	bool operator==(const ScriptState &) const = default;
 };

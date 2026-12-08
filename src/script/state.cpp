@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 83;
+constexpr std::uint32_t kVersion = 84;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -537,6 +537,11 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, naming.closed ? 1 : 0, 1);
 	put(out, naming.written ? 1 : 0, 1);
 	put(out, s.liftUp ? 1 : 0, 1);
+	const ScriptState::MoneyBox box = s.moneyBox.value_or(ScriptState::MoneyBox{});
+	put(out, s.moneyBox ? 1 : 0, 1);
+	put(out, box.x, 1);
+	put(out, box.y, 1);
+	put(out, box.redraws, 1);
 	put(out, checksum(out), kChecksumBytes);
 	return out;
 }
@@ -1255,6 +1260,14 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		return fail("the script state has a bad lift");
 	}
 	s.liftUp = liftUp == 1;
+	const auto boxOpen = r.get(1), boxX = r.get(1), boxY = r.get(1), redraws = r.get(1);
+	if (boxOpen > 1) {
+		return fail("the script state has a bad money box");
+	}
+	if (boxOpen == 1) {
+		s.moneyBox = ScriptState::MoneyBox{static_cast<std::uint8_t>(boxX), static_cast<std::uint8_t>(boxY),
+										   static_cast<std::uint8_t>(redraws)};
+	}
 	if (s.soundCycles >= formats::sound::updateCycles) {
 		return fail("the script state's sound clock is past an update");
 	}

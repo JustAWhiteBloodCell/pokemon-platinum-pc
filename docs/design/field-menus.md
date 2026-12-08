@@ -237,6 +237,14 @@ do. The game holds its loop for the write (about 1,250 frames on a first save); 
 synthetic save, answering every question with A: each time the window shows, the file is asked for and written to the
 other half, and the reply is 1.
 
+
+## Money box
+
+Command 114 opens it and 115 closes it ([game-scripts.md](../re/game-scripts.md), Commands 114, 115 and 116).
+`apps::moneyBoxPicture` draws the menu's window, 10 x 4 tiles and its frame, with bank 543's entry 18 on the top line
+and the money after entry 19's letters, right-aligned in six digits' room, on the next. `FieldMenus` puts it with
+its frame a tile up and left of `ScriptState::moneyBox`'s tile. It reads the money as 114 opens the box and at each
+116, so a purchase shows only after the script's 116, as in the game. Not compared with the game's picture yet.
 ## Not done
 
 No sound for the YES/NO menu (O50). Eggs' and forms' icons, the status and

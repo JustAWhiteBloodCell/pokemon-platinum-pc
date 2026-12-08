@@ -248,6 +248,25 @@ render::Picture saveInfoPicture(const MenuArt &art, const formats::Font &font, c
 	return out;
 }
 
+render::Picture moneyBoxPicture(const MenuArt &art, const formats::Font &font, const std::vector<formats::Message> &bank,
+								std::uint32_t money) {
+	render::Picture out = menuWindow(art, kMoneyBoxColumns, kMoneyBoxRows);
+	if (kMoneyAmount >= bank.size() || art.windowColors.size() < 3) {
+		return out;
+	}
+	constexpr std::size_t kDigits = 6;
+	constexpr std::int64_t kLeft = 8, kTop = 8, kLine = 16, kRight = kLeft + 8 * std::int64_t{kMoneyBoxColumns};
+	const std::uint16_t ink = art.windowColors[1], shadow = art.windowColors[2];
+	writeLetters(out, font, characters(bank[kMoneyLabel]), kLeft, kTop, ink, shadow);
+	const std::vector<std::uint16_t> number = numberCodes(money), lead = characters(bank[kMoneyAmount]);
+	const std::vector<std::uint16_t> zero = numberCodes(0);
+	const auto blanks = static_cast<std::int64_t>(kDigits > number.size() ? kDigits - number.size() : 0);
+	const std::int64_t room = lettersWidth(font, number) + blanks * lettersWidth(font, zero);
+	writeLetters(out, font, lead, kRight - room - lettersWidth(font, lead), kTop + kLine, ink, shadow);
+	writeLetters(out, font, number, kRight - lettersWidth(font, number), kTop + kLine, ink, shadow);
+	return out;
+}
+
 Result<std::vector<std::uint8_t>> placesOfZones(const fs::Tree &tree) {
 	const rom::Image &image = tree.image();
 	const auto &arm9 = image.header().arm9;
@@ -546,6 +565,12 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 		}
 		return true;
 	}
+	// 114 and 116 read the money; the box shows it until 116 asks again.
+	if (const auto &box = game.scripts().moneyBox; !box) {
+		moneyShown_.reset();
+	} else if (!moneyShown_ || moneyShown_->first != *box) {
+		moneyShown_ = {*box, game.wild().money};
+	}
 	if (game.scripts().saveInfo) {
 		saveShown_ = saveInfoOf(game);
 	} else {
@@ -646,6 +671,11 @@ rom::Result<FieldMenus> FieldMenus::create(const fs::Tree &tree, std::vector<std
 	}
 	auto infoFile = banks->member(kSaveInfoBank);
 	auto info = infoFile ? formats::readBank(*infoFile, font->glyphs.size()) : std::unexpected(infoFile.error());
+	auto moneyFile = banks->member(kMoneyBoxBank);
+	auto money = moneyFile ? formats::readBank(*moneyFile, font->glyphs.size()) : std::unexpected(moneyFile.error());
+	if (!money) {
+		return std::unexpected(rom::Error{"the money box: " + money.error().message});
+	}
 	auto placeFile = banks->member(kPlaceBank);
 	auto placeNames = placeFile ? formats::readBank(*placeFile, font->glyphs.size()) : std::unexpected(placeFile.error());
 	auto places = placesOfZones(tree);
@@ -687,6 +717,7 @@ rom::Result<FieldMenus> FieldMenus::create(const fs::Tree &tree, std::vector<std
 	out.dexPage_ = std::move(*dexPage);
 	out.dexAreaArt_ = std::move(*areaArt);
 	out.saveInfoBank_ = std::move(*info);
+	out.moneyBank_ = std::move(*money);
 	out.placeNames_ = std::move(*placeNames);
 	out.places_ = std::move(*places);
 	auto mapData = readTownMapData(tree);
@@ -986,6 +1017,19 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 							 {static_cast<float>(kMessageBox.width), static_cast<float>(kMessageBox.height)},
 							 boardTexture_.get()});
 	}
+	if (scripts.moneyBox && moneyShown_) {
+		if (moneyDrawn_ != moneyShown_ || !moneyTexture_) {
+			if (auto kept = keep(renderer, moneyTexture_, moneyBoxPicture(menu_, font_, moneyBank_, moneyShown_->second));
+				!kept) {
+				return std::unexpected(kept.error());
+			}
+			moneyDrawn_ = moneyShown_;
+		}
+		const auto [x, y, redraws] = moneyShown_->first;
+		overlays_.push_back({{8.0f * static_cast<float>(x - 1), 8.0f * static_cast<float>(y - 1)},
+							 {static_cast<float>(8 * (kMoneyBoxColumns + 2)), static_cast<float>(8 * (kMoneyBoxRows + 2))},
+							 moneyTexture_.get()});
+	}
 	if (scripts.saveInfo && saveShown_) {
 		if (saveInfoDrawn_ != saveShown_ || !saveInfoTexture_) {
 			if (auto kept = keep(renderer, saveInfoTexture_, saveInfoPicture(menu_, font_, saveInfoBank_, *saveShown_)); !kept) {
@@ -1100,6 +1144,8 @@ void FieldMenus::forget() {
 	noticeTexture_.reset();
 	saveInfoTexture_.reset();
 	saveInfoDrawn_.reset();
+	moneyTexture_.reset();
+	moneyDrawn_.reset();
 	partyTexture_.reset();
 	partyDrawn_.reset();
 	pocketTexture_.reset();

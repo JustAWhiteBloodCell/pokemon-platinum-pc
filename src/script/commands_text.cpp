@@ -501,9 +501,49 @@ Result<Flow> onGetGender(Machine &m) {
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
 
+// The money box's window in tiles, and the screen's, which the box with its frame (a tile all round) must fit.
+constexpr std::uint16_t kMoneyBoxColumns = 10, kMoneyBoxRows = 4, kScreenColumns = 32, kScreenRows = 24;
+
+// 114 (game-scripts.md, Commands 114, 115 and 116): two values, the box's tile. The game draws it at once, with the
+// money as it is then.
+Result<Flow> onOpenMoneyBox(Machine &m) {
+	auto x = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	auto y = x.and_then([&](std::uint16_t) { return m.u16(); }).and_then([&](std::uint16_t o) {
+		return value(m.state(), o);
+	});
+	if (!y) {
+		return std::unexpected(y.error());
+	}
+	if (*x < 1 || *y < 1 || *x + kMoneyBoxColumns + 1 > kScreenColumns || *y + kMoneyBoxRows + 1 > kScreenRows) {
+		return fail(std::format("114: a money box at tile ({}, {}) does not fit the screen", *x, *y));
+	}
+	m.state().moneyBox = ScriptState::MoneyBox{static_cast<std::uint8_t>(*x), static_cast<std::uint8_t>(*y), 0};
+	return Flow::Continue;
+}
+
+Result<Flow> onCloseMoneyBox(Machine &m) {
+	if (!m.state().moneyBox) {
+		return fail("115 closes a money box, and none is open");
+	}
+	m.state().moneyBox.reset();
+	return Flow::Continue;
+}
+
+// 116: the box shows the money as it is now.
+Result<Flow> onRedrawMoneyBox(Machine &m) {
+	if (!m.state().moneyBox) {
+		return fail("116 redraws a money box, and none is open");
+	}
+	++m.state().moneyBox->redraws;
+	return Flow::Continue;
+}
+
 }  // namespace
 
 void addTextCommands(Commands &c) {
+	c.set(Command::OpenMoneyBox, onOpenMoneyBox);
+	c.set(Command::CloseMoneyBox, onCloseMoneyBox);
+	c.set(Command::RedrawMoneyBox, onRedrawMoneyBox);
 	c.set(Command::ShowMessage, onShowMessage);
 	c.set(Command::ShowMessageBy, onShowMessageBy);
 	c.set(Command::WaitPress, onWaitPress);
