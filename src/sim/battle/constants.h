@@ -69,6 +69,7 @@ enum class Effect : std::uint16_t {
 	DefenseCurl = 156,
 	CalmMind = 211,
 	LuckyChant = 240,
+	MagnetRise = 252,  // the user is out of Ground moves' reach for five turns
 	FlareBlitz = 253,
 	RecoilThird = 198,       // Brave Bird: a third of the HP lost back
 	LowerOwnDefences = 229,  // Close Combat: the user's defence, then special defence, one stage down
@@ -89,6 +90,7 @@ enum class Ability : std::uint8_t {
 	WonderGuard = 25,
 	Levitate = 26,
 	Synchronize = 28,
+	LightningRod = 31,
 	ClearBody = 29,
 	SereneGrace = 32,
 	InnerFocus = 39,
@@ -181,6 +183,11 @@ inline constexpr unsigned kTrapShift = 13;                 // the hold's counter
 // The move-effect word, battler +0x80 (battle.md, Battlers): Imprison's mark on its user, and the mark every use of it
 // leaves on both foes (battle.md, Imprison).
 inline constexpr std::uint32_t kImprisoning = 0x2000, kImprisonSeen = 0x40000000;
+// Magnet Rise's bit in the move-effect word; 0x0400 (guess: Ingrain) keeps a battler on the ground (battle.md, Magnet
+// Rise).
+inline constexpr std::uint32_t kMagnetRisen = 0x08000000, kRooted = 0x0400;
+// The counter word, battler +0x8C (battle.md, Battlers): Magnet Rise's turns in bits 13-15, 5 at its use.
+inline constexpr std::uint32_t kRiseTurn = 0x2000, kRiseTurns = 0xE000, kRiseStart = 5 * kRiseTurn;
 
 // Stat stages (battle.md, Stages): 0-12, 6 neutral.
 inline constexpr std::uint8_t kMinStage = 0, kNeutralStage = 6, kMaxStage = 12;

@@ -92,8 +92,12 @@ std::uint8_t effectFlags(std::uint8_t attack, const std::array<std::uint8_t, 2> 
 	return flags;
 }
 
+bool lifted(const Move &move, const Battler &target) {
+	return move.type == Type::Ground && (target.counters & kRiseTurns) != 0;
+}
+
 bool untouched(const Move &move, const Battler &target, const TypeTable &types) {
-	return (effectFlags(move.type, target.types, types, isIdentified(target)) & noneFlag) != 0;
+	return lifted(move, target) || (effectFlags(move.type, target.types, types, isIdentified(target)) & noneFlag) != 0;
 }
 
 bool superEffective(const Move &move, const Battler &defender, const TypeTable &types) {

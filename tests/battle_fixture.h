@@ -64,7 +64,8 @@ inline Data data() {
 	d.moves[124] = mv(Effect::Pursuit, 1, 40, 0, 100);            // not the ROM's number: Pursuit, as Normal
 	d.moves[125] = mv(Effect::FutureSight, 1, 80, 0, 100);        // not the ROM's number: Future Sight, as Normal
 	d.moves[126] = mv(Effect::Imprison, 2, 0, 0, 0);              // not the ROM's number: Imprison, as Normal
-	for (const std::size_t self : {110u, 112u, 117u, 126u}) {
+	d.moves[127] = mv(Effect::MagnetRise, 2, 0, 0, 0);            // not the ROM's number: Magnet Rise, as Normal
+	for (const std::size_t self : {110u, 112u, 117u, 126u, 127u}) {
 		d.moves[self].target = raw(Target::User);
 	}
 	d.moves[113].target = raw(Target::UserSide);

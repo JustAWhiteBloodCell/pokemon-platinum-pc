@@ -20,7 +20,7 @@ constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'S'};
 
 namespace {
 
-constexpr std::uint32_t kVersion = 19;
+constexpr std::uint32_t kVersion = 20;
 
 }  // namespace
 
@@ -88,6 +88,7 @@ void saveBattler(std::vector<std::uint8_t> &out, const Battler &b) {
 	put(out, b.status, 4);
 	put(out, b.condition, 4);
 	put(out, b.moveEffects, 4);
+	put(out, b.counters, 4);
 	put(out, b.experience, 4);
 	out.insert(out.end(), b.effort.begin(), b.effort.end());
 	put(out, b.trainerId, 4);
@@ -129,6 +130,7 @@ Result<Battler> loadBattler(std::span<const std::uint8_t> bytes, std::size_t &at
 	b.status = static_cast<std::uint32_t>(get(bytes, at, 4));
 	b.condition = static_cast<std::uint32_t>(get(bytes, at, 4));
 	b.moveEffects = static_cast<std::uint32_t>(get(bytes, at, 4));
+	b.counters = static_cast<std::uint32_t>(get(bytes, at, 4));
 	b.experience = static_cast<std::uint32_t>(get(bytes, at, 4));
 	for (std::uint8_t &e : b.effort) {
 		e = static_cast<std::uint8_t>(get(bytes, at, 1));

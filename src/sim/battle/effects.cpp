@@ -392,6 +392,7 @@ Result<void> fainted(Context &c, std::uint8_t target) {
 	foe.stages.fill(kNeutralStage);
 	foe.condition = 0;
 	foe.moveEffects = 0;
+	foe.counters = 0;
 	let(s, target);
 	s.trapper[target] = kNoBattler;
 	return target % 2 == 1 ? giveExperience(s, foe, c.data, c.turn) : Result<void>{};
@@ -626,7 +627,8 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 		return crashed(c, target, a, random);
 	}
 	if (a.hit && untouched(m, foe, c.data.types)) {
-		if (s.count == 4 || hasChance(static_cast<Effect>(m.effect))) {
+		// Magnet Rise's immunity is measured with a chance and in a double battle (battle.md, Magnet Rise).
+		if (!lifted(m, foe) && (s.count == 4 || hasChance(static_cast<Effect>(m.effect)))) {
 			return untouchable(c, target);
 		}
 		c.turn.actions.push_back(a);
@@ -1004,6 +1006,21 @@ Result<void> playImprison(Context &c) {
 	return {};
 }
 
+// Magnet Rise (battle.md, Magnet Rise): no draw; it fails while its turns run, or with Levitate; else five turns.
+Result<void> playMagnetRise(Context &c) {
+	Battler &self = c.state.battlers[c.who];
+	Action a = actionOf(c, c.who);
+	a.hit = (self.counters & kRiseTurns) == 0 && self.ability != Ability::Levitate;
+	if (a.hit) {
+		self.moveEffects |= kMagnetRisen;
+		self.counters |= kRiseStart;
+		pass(c.state);
+	}
+	c.turn.actions.push_back(a);
+	pass(c.state);
+	return {};
+}
+
 // Haze: no draw and no failure; every battler's stages back to neutral and Focus Energy cleared (battle.md, Haze).
 Result<void> playHaze(Context &c) {
 	for (std::uint8_t b = 0; b < c.state.count; ++b) {
@@ -1064,9 +1081,10 @@ const Family kMeanLookFamily{.handler = playMeanLook, .chosen = true};
 const Family kHazeFamily{.handler = playHaze, .field = true};
 const Family kForeseeFamily{.handler = playFutureSight, .chosen = true};
 const Family kImprisonFamily{.handler = playImprison, .user = true};
+const Family kRiseFamily{.handler = playMagnetRise, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 60> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 61> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -1127,6 +1145,7 @@ const std::array<std::pair<Effect, const Family *>, 60> kFamilies{{
 	{Effect::Haze, &kHazeFamily},
 	{Effect::FutureSight, &kForeseeFamily},
 	{Effect::Imprison, &kImprisonFamily},
+	{Effect::MagnetRise, &kRiseFamily},
 }};
 
 const Family *familyOf(const Move &m) {

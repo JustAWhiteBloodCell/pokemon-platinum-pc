@@ -424,6 +424,9 @@ bool readBattler(std::istringstream &in, Battler &b) {
 	b.trainerId = v[39];
 	if (unsigned effects = 0; in >> effects)  // the move-effect word, in records made since Imprison
 		b.moveEffects = effects;
+	// The counter word, in records made since Magnet Rise: its bits 10-12 hold a counter the engine does not play.
+	if (unsigned counters = 0; in >> counters)
+		b.counters = counters & kRiseTurns;
 	return true;
 }
 

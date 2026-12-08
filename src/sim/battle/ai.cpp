@@ -45,7 +45,16 @@ bool aiDamaging(const Move &m) {
 
 namespace {
 
+// The AI's effectiveness score of move `m` at `target`: the chart's, or 0 where Magnet Rise lifts it, as the battle's
+// type routine reads it (battle.md, Magnet Rise).
+std::uint32_t moveScore(const Move &m, const Battler &target, const Data &data) {
+	return lifted(m, target) ? 0 : typeScore(m.type, target.types, data.types, kNeutralScore);
+}
+
 Result<std::uint16_t> aiEstimate(const Battler &attacker, const Battler &defender, const Move &m, const Data &data) {
+	if (lifted(m, defender)) {
+		return 0;
+	}
 	// A fixed value is 0 at a type the move cannot touch (battle.md, The enemy's choice: multi-hit and level damage).
 	const bool fixed = m.effect == Effect::LevelDamage || m.effect == Effect::SonicBoom;
 	if (fixed && untouched(m, defender, data.types)) {
@@ -503,15 +512,15 @@ Result<void> measuredStatMove(const Battler &self, const Battler &target, const 
                               const Data &data);
 
 // The effects the AI is measured with only under flags 0, 1, 5 and 7 (battle.md: Swift; Lucky Chant; Lock-On;
-// Teleport; Brave Bird; Close Combat; Double Hit; Imprison).
+// Teleport; Brave Bird; Close Combat; Double Hit; Imprison; Magnet Rise).
 constexpr std::array kChantFlagsOnly{Effect::NeverMiss,   Effect::LuckyChant,       Effect::LockOn,    Effect::Teleport,
                                      Effect::RecoilThird, Effect::LowerOwnDefences, Effect::DoubleHit, Effect::Foresight,
                                      Effect::MeanLook,    Effect::Haze,             Effect::CrashOnMiss, Effect::Pursuit,
-                                     Effect::FutureSight, Effect::Imprison};
+                                     Effect::FutureSight, Effect::Imprison,         Effect::MagnetRise};
 // The status moves the AI is measured with (battle.md, The enemy's choice).
 constexpr std::array kStatusMeasured{Effect::Confuse,  Effect::PutToSleep, Effect::Paralyse, Effect::Bide,
                                      Effect::LuckyChant, Effect::LockOn,  Effect::Teleport, Effect::Foresight,
-                                     Effect::MeanLook,  Effect::Haze,       Effect::Imprison};
+                                     Effect::MeanLook,  Effect::Haze,       Effect::Imprison, Effect::MagnetRise};
 
 Result<void> measured(const Battler &self, const Battler &target, std::uint16_t id, const Move &m, std::uint32_t flags,
                       const Data &data) {
@@ -554,7 +563,7 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	if (e == Effect::LowerSpeedChance && expert) {
 		return fail("battle: trainer AI flag 2 with a speed-drop chance (effect 70) is not measured");
 	}
-	if (e == Effect::Drain && expert && typeScore(m.type, target.types, data.types, kNeutralScore) <= kHalfScore) {
+	if (e == Effect::Drain && expert && moveScore(m, target, data) <= kHalfScore) {
 		return fail("battle: trainer AI flag 2 with a resisted drain move is not measured");
 	}
 	if ((e == Effect::PutToSleep || e == Effect::Paralyse) &&
@@ -622,7 +631,7 @@ bool hazeChangesNothing(const Scoring &c) {
 }
 
 // Flag 0's moves that cannot work, each with the test that says so and what it loses (battle.md: Teleport; Lucky
-// Chant; Lock-On; Foresight; Mean Look; Haze; Future Sight; Imprison). Future Sight's test comes after the chart's, which ends
+// Chant; Lock-On; Foresight; Mean Look; Haze; Future Sight; Imprison; Magnet Rise). Future Sight's test comes after the chart's, which ends
 // flag 0 at a type it cannot touch.
 using UselessTest = bool (*)(const Scoring &, const Move &);
 struct Useless {
@@ -630,7 +639,7 @@ struct Useless {
 	UselessTest test;
 	int change = score::kUseless;
 };
-const std::array<Useless, 8> kUselessWhen{{
+const std::array<Useless, 9> kUselessWhen{{
 	{Effect::Teleport, [](const Scoring &, const Move &) { return true; }},
 	{Effect::LuckyChant, [](const Scoring &c, const Move &) { return c.chanting; }},
 	{Effect::LockOn,
@@ -646,6 +655,11 @@ const std::array<Useless, 8> kUselessWhen{{
 	{Effect::Imprison,
 	 [](const Scoring &c, const Move &) {
 		 return (c.self.moveEffects & kImprisoning) == 0 && (c.target.moveEffects & kImprisonSeen) != 0;
+	 }},
+	{Effect::MagnetRise,
+	 [](const Scoring &c, const Move &) {
+		 return (c.self.moveEffects & kMagnetRisen) != 0 || c.self.ability == Ability::Levitate ||
+		        std::ranges::find(c.self.types, raw(Type::Flying)) != c.self.types.end();
 	 }},
 }};
 
@@ -689,7 +703,7 @@ Result<void> scoreBasic(Scoring &c, std::size_t s, const Move &m) {
 // Flag 1: a knock-out gains, a weaker move loses (battle.md, Flag 1).
 Result<void> scoreAttack(Scoring &c, std::size_t s, const Move &m) {
 	if (!aiDamaging(m)) {
-		if (typeScore(m.type, c.target.types, c.data.types, kNeutralScore) == kFourTimesScore) {
+		if (moveScore(m, c.target, c.data) == kFourTimesScore) {
 			return fail("battle: trainer AI flag 1 with a status move of a four-times effective type is not measured");
 		}
 		return {};
@@ -698,7 +712,7 @@ Result<void> scoreAttack(Scoring &c, std::size_t s, const Move &m) {
 		c.score[s] += m.effect == Effect::PriorityDamage ? score::kQuickKnockOut : score::kKnockOut;
 	} else if (c.estimated[s] < c.best) {
 		c.score[s] += score::kWeaker;
-	} else if (typeScore(m.type, c.target.types, c.data.types, kNeutralScore) == kFourTimesScore) {
+	} else if (moveScore(m, c.target, c.data) == kFourTimesScore) {
 		return fail("battle: trainer AI flag 1 with a four-times effective move short of a knock-out is not measured");
 	}
 	return {};
@@ -817,10 +831,14 @@ Result<void> scoreStrongest(Scoring &c, std::size_t s, const Move &m) {
 		return fail("battle: trainer AI flag 7 with a status move beside a partner that knows Helping Hand is not "
 		            "measured");
 	}
+	const auto rod = [](const Battler *b) { return b != nullptr && b->ability == Ability::LightningRod; };
+	if (m.kind == MoveKind::Status && m.type == Type::Electric && (rod(c.partner) || rod(c.targetPartner))) {
+		return fail("battle: trainer AI flag 7 with an Electric status move beside Lightning Rod is not measured");
+	}
 	if (statLowering(m) || !aiDamaging(m)) {
 		return {};
 	}
-	const std::uint32_t factor = typeScore(m.type, c.target.types, c.data.types, kNeutralScore);
+	const std::uint32_t factor = moveScore(m, c.target, c.data);
 	const bool chart = m.effect != Effect::LevelDamage && m.effect != Effect::SonicBoom;
 	if (factor == kQuarterScore && chart) {
 		return fail(std::format("battle: trainer AI flag 7 with a move of effectiveness {}/40 is not measured", factor));

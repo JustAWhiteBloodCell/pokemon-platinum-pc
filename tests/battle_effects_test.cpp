@@ -559,6 +559,39 @@ void imprison() {
 	PT_CHECK(saved && *saved == s);
 }
 
+// Magnet Rise (battle.md, Magnet Rise): five turns out of a Ground move's reach, counted down at each turn's end; it
+// fails while they run and with Levitate.
+void magnetRise() {
+	const Data d = data();
+	BattleState s = wild(12);
+	s.battlers[0].moves = {127, 0, 0, 0};
+	s.battlers[0].pp = {10, 0, 0, 0};
+	s.battlers[1].moves = {45, 0, 0, 0};
+	Move ground = d.moves[33];
+	ground.type = raw(Type::Ground);
+	PT_CHECK(!untouched(ground, s.battlers[0], d.types));
+	auto used = step(s, {.enemySlot = 0}, d);
+	PT_CHECK(used && s.battlers[0].moveEffects == kMagnetRisen && s.battlers[0].counters == kRiseStart - kRiseTurn);
+	PT_CHECK(untouched(ground, s.battlers[0], d.types) && !untouched(d.moves[33], s.battlers[0], d.types));
+	for (int turn = 0; turn < 5; ++turn) {
+		auto again = step(s, {.enemySlot = 0}, d);
+		bool rose = false;
+		for (const Action &a : again ? again->actions : std::vector<Action>{})
+			rose = rose || (a.battler == 0 && a.hit);
+		PT_CHECK(again && rose == (turn == 4));
+	}
+	PT_CHECK(s.battlers[0].counters == kRiseStart - kRiseTurn);  // worn off at the fifth turn's end, then used again
+	const auto saved = load(save(s));
+	PT_CHECK(saved && *saved == s);
+
+	BattleState floating = wild(13);
+	floating.battlers[0].moves = {127, 0, 0, 0};
+	floating.battlers[0].pp = {10, 0, 0, 0};
+	floating.battlers[0].ability = raw(Ability::Levitate);
+	auto none = step(floating, {.enemySlot = 0}, d);
+	PT_CHECK(none && floating.battlers[0].counters == 0);
+}
+
 // Haze (battle.md, Haze): every battler's stages back to neutral, no draw.
 void haze() {
 	const Data d = data();
@@ -711,6 +744,7 @@ int main() {
 	meanLook();
 	futureSight();
 	imprison();
+	magnetRise();
 	haze();
 	jumpKick();
 	pursuit();

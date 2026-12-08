@@ -35,7 +35,9 @@ struct Battler {
 	std::uint32_t status = 0;       // battler +0x6C: the status bits (constants.h); others are refused
 	std::uint32_t condition = 0;    // battler +0x70: the confusion counter and `kCurled`; other bits are refused. Not kept after
 	                                // the battle or a switch
-	std::uint32_t moveEffects = 0;  // battler +0x80: Imprison's marks; other bits are refused. Not kept after a switch
+	std::uint32_t moveEffects = 0;  // battler +0x80: Imprison's marks and Magnet Rise's bit; other bits are refused. Not
+	                                // kept after a switch
+	std::uint32_t counters = 0;     // battler +0x8C: Magnet Rise's turns; other bits are refused. Not kept after a switch
 	std::uint32_t experience = 0;   // the party entry's total (battle.md, Experience); 0 for a foe
 	std::array<std::uint8_t, 6> effort{};  // effort values, in the IVs' stat order
 	std::uint32_t trainerId = 0;  // the original trainer's (saves.md, Party entry); 0 for a foe
@@ -182,7 +184,7 @@ struct Turn {
 
 // One battler as bytes, as the battle state keeps it, for a party kept beside a battle; no version or checksum of its
 // own. loadBattler reads at `at` and moves it past.
-inline constexpr std::size_t kBattlerBytes = 2 + 2 + 1 + 10 + 4 + 8 + 4 + 8 + 4 + 4 + 2 + 1 + 4 + 4 + 4 + 4 + 6 + 4 + 22;
+inline constexpr std::size_t kBattlerBytes = 2 + 2 + 1 + 10 + 4 + 8 + 4 + 8 + 4 + 4 + 2 + 1 + 4 + 4 + 4 + 4 + 4 + 6 + 4 + 22;
 
 void saveBattler(std::vector<std::uint8_t> &out, const Battler &battler);
 

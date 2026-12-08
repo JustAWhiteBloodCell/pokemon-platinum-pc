@@ -46,7 +46,8 @@ WAIT = 600    # frames with no draw while a player battler is down: the game wai
 LEAD = 5
 TYPES, ABILITY, LEVEL, HP, MAX_HP, STATUS, CONDITION = 0x24, 0x27, 0x34, 0x4C, 0x50, 0x6C, 0x70
 MOVES, PP, IVS, PERSONALITY = 0x0C, 0x2C, 0x14, 0x68
-MOVE_EFFECTS = 0x80             # the move-effect word: Imprison's marks (battle.md, Imprison)
+MOVE_EFFECTS = 0x80             # the move-effect word: Imprison's marks, Magnet Rise's bit (battle.md, Imprison)
+COUNTERS = 0x8C                 # the counter word: Magnet Rise's turns (battle.md, Magnet Rise)
 PARTY_SLOT = 0x219C               # + battler: its member's place in the party
 PLAYER_PARTY = 0x022C9A48         # the battle's copy of the player's party, where experience is written as it is won
 IDLE = 2400   # frames with no draw: the battle has ended or waits for something A does not give
@@ -314,6 +315,17 @@ CASES.update({
 	                               {**moves(0, IMPRISON, 33), **moves(2, IMPRISON, 33), **moves(1, POUND, GROWL),
 	                                **moves(3, POUND, 43), **SOLID}) for k in range(6)},
 })
+# Magnet Rise (393, effect 252). For the foes: Magnemite with Magnet Rise and Tackle, beside Tackle and Leer, so flag 0's
+# -10 while it is up and the five turns show. For the player battlers, used every turn (it fails while it is up), against
+# Ralts with Mud-Slap and Tackle, whose flag 0 gives Mud-Slap -10 at a risen target. Seven turns.
+MAGNET_RISE, MUD_SLAP = 393, 189
+CASES.update({
+	**{f"rise-foes{k}": Case((0x78000000 + 0x30516A1 * k) & 0xFFFFFFFF, 7,
+	                         {**PLAYER, **moves(1, MAGNET_RISE, 33), **moves(3, 33, 43), **SOLID}) for k in range(6)},
+	**{f"rise-player{k}": Case((0x79000000 + 0x2F4051F * k) & 0xFFFFFFFF, 7,
+	                           {**moves(0, MAGNET_RISE, 33), **moves(2, MAGNET_RISE, 33), **moves(1, 33, 45),
+	                            **moves(3, MUD_SLAP, 33), **SOLID}) for k in range(6)},
+})
 
 SLOTS: dict[int, int] = {}   # each player battler's party slot, read while it stands: a fainted battler's byte changes
 
@@ -357,7 +369,7 @@ def battler_line(n: Nds, i: int) -> str:
 	u = lambda o: int.from_bytes(b[o:o + 4], "little")  # noqa: E731
 	fields = [w(0), b[TYPES], b[TYPES + 1], b[LEVEL], *(w(0x02 + 2 * k) for k in range(5)), w(HP), w(MAX_HP),
 	          *(w(0x0C + 2 * k) for k in range(4)), *b[0x2C:0x30], *b[0x18:0x20], b[ABILITY], u(STATUS), u(CONDITION),
-	          u(PERSONALITY), u(IVS), *growth(n, i), u(MOVE_EFFECTS)]
+	          u(PERSONALITY), u(IVS), *growth(n, i), u(MOVE_EFFECTS), u(COUNTERS)]
 	return " ".join(str(v) for v in fields)
 
 

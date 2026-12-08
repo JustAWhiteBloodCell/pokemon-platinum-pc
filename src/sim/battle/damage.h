@@ -8,7 +8,10 @@
 // Stat stages, type effectiveness, accuracy and the damage formula (battle.md, Damage; Stages).
 namespace pt::sim::battle {
 
-// Whether the type chart gives `move` no effect on `target` (battle.md, Damage).
+// Whether the type chart, or Magnet Rise, gives `move` no effect on `target` (battle.md, Damage; Magnet Rise).
+// Whether Magnet Rise lifts `target` out of a Ground move's reach (battle.md, Magnet Rise).
+[[nodiscard]] bool lifted(const formats::move::Move &move, const Battler &target);
+
 [[nodiscard]] bool untouched(const formats::move::Move &move, const Battler &target, const formats::move::TypeTable &types);
 
 // The speed the turn order compares: staged, then a quarter when kParalysed (battle.md, Paralysis).

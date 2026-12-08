@@ -44,7 +44,7 @@ A module may use one listed above it, never one below. `sim/wild` and the apps u
 - **damage**: plain damage with its after-hit chances (flinch, paralysis, burn, poison, freeze, confusion, stat drop,
   hold), and what the hit does to its user (drain, recoil of a quarter or a third, Close Combat's drops);
 - **multi-hit** (2-5 strikes, or Double Hit's 2), **fixed** (level, 20 HP), **status** (sleep, paralysis, confusion), **stat** (one or two stages);
-- **Bide**, **Lucky Chant**, **Lock-On**, **Teleport**, **Foresight**, **Mean Look**, **Haze**, **Future Sight** and **Imprison**.
+- **Bide**, **Lucky Chant**, **Lock-On**, **Teleport**, **Foresight**, **Mean Look**, **Haze**, **Future Sight**, **Imprison** and **Magnet Rise**.
 
 Jump Kick's crash is part of the damage family's miss; Pursuit at a switch is `pursue`, which `turn` calls before the
 newcomer comes in.
@@ -73,7 +73,7 @@ the draws stay in that order:
 | accuracy | Lock-On turns a miss into a hit |
 | damage | Lucky Chant masks a critical hit; the spread factor |
 | after hit | Bide's store; drain, recoil and Close Combat on the user; a Fire hit thaws |
-| end of turn | poison and burn, a hold, then Lucky Chant and Lock-On counting down; Future Sight lands after the first closing sort |
+| end of turn | poison and burn, a hold, then Lucky Chant and Lock-On counting down; Future Sight lands after the first closing sort; Magnet Rise counts down |
 
 Each hook is one function, called at its point by `act`, a handler or `turn`: `beforeMove`, `aimHits`,
 `criticalHit`, `strike`, `afterHit` (a table keyed by effect) and `fainted`, `secondary`, `endOfTurn`. A new ability or item adds to the

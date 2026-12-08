@@ -66,8 +66,11 @@ Result<void> playable(const Battler &b) {
 	if ((b.condition & ~(kConfusionTurns | kCurled | kTrapTurns | kBideLock | kBideTurns | kHeld | kIdentified)) != 0) {
 		return fail(std::format("battle: condition {:#x} of species {} is not played", b.condition, b.species));
 	}
-	if ((b.moveEffects & ~(kImprisoning | kImprisonSeen)) != 0) {
+	if ((b.moveEffects & ~(kImprisoning | kImprisonSeen | kMagnetRisen)) != 0) {
 		return fail(std::format("battle: move effects {:#x} of species {} are not played", b.moveEffects, b.species));
+	}
+	if ((b.counters & ~kRiseTurns) != 0) {
+		return fail(std::format("battle: counters {:#x} of species {} are not played", b.counters, b.species));
 	}
 	return {};
 }
@@ -155,6 +158,13 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn) {
 	for (std::size_t b = 0; b < std::min<std::size_t>(state.count, std::size(state.locked)); ++b) {
 		if (state.locked[b] != 0 && --state.locked[b] == 0) {
 			state.lockedBy[b] = kNoBattler;
+		}
+	}
+	// Magnet Rise's turns (battle.md, Magnet Rise): at 0 its bit goes.
+	for (std::size_t b = 0; b < std::min<std::size_t>(state.count, std::size(state.battlers)); ++b) {
+		Battler &x = state.battlers[b];
+		if ((x.counters & kRiseTurns) != 0 && ((x.counters -= kRiseTurn) & kRiseTurns) == 0) {
+			x.moveEffects &= ~kMagnetRisen;
 		}
 	}
 	return {};
@@ -375,6 +385,7 @@ Result<Turn> switched(BattleState &state, const Battler &newcomer, std::uint8_t 
 	unlock(next, 0);
 	next.battlers[0].condition = 0;
 	next.battlers[0].moveEffects = 0;
+	next.battlers[0].counters = 0;
 	let(next, 0);
 	next.trapper[0] = kNoBattler;
 	next.rng.next();  // the newcomer's ability pass
@@ -409,6 +420,7 @@ Result<Turn> enemySwitched(BattleState &state, std::size_t index, std::uint8_t p
 	next.reserve[index].stages.fill(kNeutralStage);
 	next.reserve[index].condition = 0;
 	next.reserve[index].moveEffects = 0;
+	next.reserve[index].counters = 0;
 	next.reserveMember[index] = next.enemyMember;
 	for (std::size_t i = index; i + 1 < next.reserves && next.reserveMember[i] > next.reserveMember[i + 1]; ++i) {
 		std::swap(next.reserve[i], next.reserve[i + 1]);
@@ -423,6 +435,7 @@ Result<Turn> enemySwitched(BattleState &state, std::size_t index, std::uint8_t p
 	unlock(next, 1);
 	next.battlers[1].condition = 0;
 	next.battlers[1].moveEffects = 0;
+	next.battlers[1].counters = 0;
 	let(next, 1);
 	next.trapper[1] = kNoBattler;
 	next.enemyMember = member;
@@ -452,6 +465,7 @@ void enter(BattleState &state, const Battler &newcomer, std::uint8_t side) {
 	unlock(state, side);
 	state.battlers[side].condition = 0;
 	state.battlers[side].moveEffects = 0;
+	state.battlers[side].counters = 0;
 	let(state, side);
 	state.trapper[side] = kNoBattler;
 	if (side == 1) {

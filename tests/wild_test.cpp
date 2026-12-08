@@ -680,7 +680,7 @@ void moveSurvey() {
 		std::printf("wild_test:   effect %3u: %4d (wild %4d, trainers %3d), e.g. move %u\n", e, total, a, b, m);
 	}
 	int damage = 0, stat = 0, confusing = 0, statusMoves = 0, fixed = 0, multi = 0, bides = 0, chants = 0;  // battle.md, Move coverage
-	int marks = 0, foreseen = 0, imprisons = 0;
+	int marks = 0, foreseen = 0, imprisons = 0, rises = 0;
 	int records = 0;
 	for (std::size_t m = 1; m < d.moves.size(); ++m) {
 		records += d.moves[m].pp > 0;
@@ -697,12 +697,13 @@ void moveSurvey() {
 		         d.moves[m].effect == battle::Effect::Haze;
 		foreseen += d.moves[m].effect == battle::Effect::FutureSight;
 		imprisons += d.moves[m].effect == battle::Effect::Imprison;
+		rises += d.moves[m].effect == battle::Effect::MagnetRise;
 	}
 	std::printf("wild_test: single battles play %d of %d move records: %d damaging, %d stat-stage, %d confusing, %d "
 	            "putting to sleep or paralysing, %d of fixed damage, %d multi-hit, %d Bide, %d Lucky Chant, Lock-On or "
-	            "Teleport, %d Foresight, Mean Look or Haze, %d Future Sight, %d Imprison\n",
-	            damage + stat + confusing + statusMoves + fixed + multi + bides + chants + marks + foreseen + imprisons, records, damage,
-	            stat, confusing, statusMoves, fixed, multi, bides, chants, marks, foreseen, imprisons);
+	            "Teleport, %d Foresight, Mean Look or Haze, %d Future Sight, %d Imprison, %d Magnet Rise\n",
+	            damage + stat + confusing + statusMoves + fixed + multi + bides + chants + marks + foreseen + imprisons + rises, records, damage,
+	            stat, confusing, statusMoves, fixed, multi, bides, chants, marks, foreseen, imprisons, rises);
 	PT_CHECK(wildCount > 0 && trainerCount > 0);
 }
 

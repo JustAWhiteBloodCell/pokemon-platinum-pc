@@ -39,7 +39,8 @@ one for a stat-lowering move).
 | 0x68 | 4 | Personality value | `likely` |
 | 0x6C | 4 | Status: 0x40 paralysed (Paralysis); bits 0-2 the sleep counter (Sleep); 0x08 poisoned, 0x10 burned (Burn and poison) | `confirmed` for these; other bits not read |
 | 0x70 | 4 | Condition: bits 0-2 the confusion counter (Confusion); bits 8-9 Bide's counter and 0x1000 its lock (Bide); bits 13-15 the hold's counter (Wrap and Bind); 0x40000000 set by Defense Curl (effect 156; guess: Rollout's doubling) | `confirmed` for bits 0-2, 8-9, 0x1000, 13-15 and that Defense Curl sets 0x40000000 (stat-defense-curl cases); other bits not read |
-| 0x80 | 4 | Move effects: 0x2000 Imprison's user, 0x40000000 the mark every Imprison leaves on its foes (Imprison) | `confirmed` for these two (imprison cases); other bits not read |
+| 0x80 | 4 | Move effects: 0x2000 Imprison's user, 0x40000000 the mark every Imprison leaves on its foes (Imprison); 0x08000000 Magnet Rise's (Magnet Rise) | `confirmed` for these three (imprison and rise cases); other bits not read |
+| 0x8C | 4 | Counters: bits 13-15 Magnet Rise's turns (Magnet Rise); bits 10-12 hold a counter of 1 or 2 in every case, not read | `confirmed` for bits 13-15 (rise cases) |
 
 ## The turn's chosen actions
 
@@ -645,6 +646,28 @@ move out of the choice; for the player the move cannot be picked), a move blocke
 a message in its place), a Baton Pass, and the trainer's AI with effect 192 under flags past 0, 1, 5 and 7. For all
 status moves, the engine also refuses two terms it has not measured: flag 1 at a target the move's type hits four
 times over, and flag 7 beside a partner that knows Helping Hand.
+
+## Magnet Rise
+
+**Effect 252** (Magnet Rise, move 393) makes no draw. It fails while the user's turns of it run (bits 13-15 of the
+counter word, +0x8C, not 0) or with Levitate. Otherwise it sets bit 0x08000000 of the move-effect word and 5 turns, with
+a pass for its message; a pass at its end either way, as Lucky Chant. At each turn's end the turns fall by one, with
+no draw, and at 0 the bit goes: used on turn N, it is gone at the end of turn N+4 and works again on turn N+5. While
+the turns run, a Ground move does not touch the battler: a hit at it draws for a critical hit, the random factor and
+accuracy, and then only the pass at the move's end, with no chance draw. The AI's type routine reads it the same way: a
+Ground move's estimate is 0 and its effectiveness score 0. `confirmed`: `battle_doubles.py`'s rise cases. In
+rise-foes, Magnemite uses Magnet Rise and Tackle beside Ralts with Tackle and Leer. In rise-player, both player
+battlers use it every turn against Ralts with Mud-Slap, which hit a risen player battler 3 times. 12 cases, 84 of 84
+turns the same, the +0x80 and +0x8C words recorded each turn.
+
+**The AI.** Flag 0 gives -10 when the AI's own bit is set, or it has Levitate or a Flying type. A Ground move at a
+risen target gets flag 0's -10 for a move that cannot touch. This is the explainer's reading (`likely`), and the AI's
+choices in the cases agree with it.
+
+**Not measured, refused by the engine:** bit 0x0400 of the move-effect word (`guess`: Ingrain, which the explainer says
+keeps a battler on the ground and makes Magnet Rise fail), flag 7 with an Electric status move beside Lightning Rod,
+and the trainer's AI with effect 252 under flags past 0, 1, 5 and 7. A switch or a faint clears both words (`guess`:
+no case switched). Gravity and Iron Ball are not played.
 
 ## Swift
 
@@ -1379,10 +1402,10 @@ moves, 63 recoils, 122 losses to poison or a burn, 67 to a hold, 81 stat drops b
 48 cases, 18 moves used by the player, and the wild Starly's or the trainer's stat moves (flags 0x23). Last run:
 **408 of 408 turns the same**.
 
-**Move coverage.** Single battles play 217 of the ROM's 470 move records: 141 damaging moves (among them effects 0,
+**Move coverage.** Single battles play 218 of the ROM's 470 move records: 141 damaging moves (among them effects 0,
 103, 6, 76, 3, 31, 48, 17, 2, 4, 125, 150, 42, 68-73, 146, 274, 198, 229, 44, 45 and 128), the 34 stat-stage moves, the 3 of effect 49, the 10 of
 effects 1 and 67, the 2 of effect 87, SonicBoom, the 12 of effect 29, Bide, Lucky Chant, Lock-On, Teleport, and the 6 of
-effects 113, 106 and 25, the 2 of effect 148 (Future Sight, Doom Desire), and Imprison (wild_test's moveSurvey prints the
+effects 113, 106 and 25, the 2 of effect 148 (Future Sight, Doom Desire), Imprison and Magnet Rise (wild_test's moveSurvey prints the
 count). `tests/wild_test.cpp` (moveSurvey, with PT_ROM) counts which effects the early game's Pokémon use:
 273 wild Pokémon (grass slots of level 15 or less, their last four moves) and 414 trainers' Pokémon (trainers whose
 Pokémon are all level 22 or less). A Pokémon counts once per effect. The most used: plain damage 430, effect 19
@@ -1544,7 +1567,7 @@ the Turtwigs (Grass), 60 turns, 120 enemy choices the same; for the double step:
 
 **The ROM's trainers.** `battle_doubles_test` (with PT_ROM) lists, for each of the 28 trainers of battle kind 2, the
 moves a double battle does not play and the AI's refusals on its first choice. 21 have none: 15, 55, 75, 112, 155,
-165, 182, 207, 223, 237, 290, 368, 533, 534, 795-798 and 883-885. The rest use, most often, effects 252 and 265 (2 or 3
+165, 182, 207, 223, 237, 290, 368, 533, 534, 795-798 and 883-885. The rest use, most often, effect 265 (3
 trainers), and other effects (1 or 2 each).
 `tests/play_test.cpp` (doublesThrough) plays trainer 112's battle from a script's request through `apps::Game`, as
 pt_play does, against three level 30 Turtwigs, the first at 1 HP: a win in 3 turns, the third Turtwig sent in for
