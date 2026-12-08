@@ -16,6 +16,7 @@ constexpr char kArchive[] = "graphic/pl_bag_gra.narc";
 constexpr char kItemIcons[] = "itemtool/itemdata/item_icon.narc";
 constexpr rom::CodeTable kItemIconTable{std::nullopt, 0xF0CC4};
 constexpr std::uint32_t kItemIconEntry = 8;
+constexpr std::size_t kColorRow = 16;  // colours in a row
 
 template <class T>
 Result<T> member(const fs::Tree &tree, std::size_t n, Result<T> (*read)(rom::Bytes)) {
@@ -219,7 +220,7 @@ std::optional<std::uint16_t> shownItem(const sim::bag::Bag &bag, const PocketScr
 }
 
 render::Picture pocketPicture(const PocketArt &art, const sim::bag::Bag &bag, const PocketScreen &screen, const ItemIcon *icon,
-							  bool female) {
+							  bool female, bool chosen) {
 	render::Picture out{{256, 192}, std::vector<std::uint8_t>(std::size_t{256} * 192 * 4)};
 	const auto backdrop = rgbaOf15(art.colors[0]);
 	for (std::size_t i = 0; i < out.rgba.size(); i += 4) {
@@ -239,13 +240,14 @@ render::Picture pocketPicture(const PocketArt &art, const sim::bag::Bag &bag, co
 			if (slot.item < art.names.size()) {
 				writeLetters(out, art.font, characters(art.names[slot.item]), wx, y, color(3, 1), color(3, 2));
 			}
-			writeLetters(out, art.font, art.times, wx + 109, y, color(3, 1), color(3, 2));
-			const std::string digits = std::to_string(slot.count);
-			std::vector<std::uint16_t> codes;
-			for (const char d : digits) {
-				codes.push_back(static_cast<std::uint16_t>(0x121 + (d - '0')));
+			if (pocket != static_cast<std::uint8_t>(formats::Pocket::key)) {  // key items show no count
+				writeLetters(out, art.font, art.times, wx + 109, y, color(3, 1), color(3, 2));
+				std::vector<std::uint16_t> codes;
+				for (const char d : std::to_string(slot.count)) {
+					codes.push_back(static_cast<std::uint16_t>(0x121 + (d - '0')));
+				}
+				writeLetters(out, art.font, codes, wx + 134 - lettersWidth(art.font, codes), y, color(3, 1), color(3, 2));
 			}
-			writeLetters(out, art.font, codes, wx + 134 - lettersWidth(art.font, codes), y, color(3, 1), color(3, 2));
 		} else if (index == items.size() + 1) {
 			writeLetters(out, art.font, art.close, wx, y, color(3, 1), color(3, 2));
 		}
@@ -270,7 +272,7 @@ render::Picture pocketPicture(const PocketArt &art, const sim::bag::Bag &bag, co
 	if (index >= 1 && index <= items.size() && items[index - 1].item < art.descriptions.size()) {
 		text = &art.descriptions[items[index - 1].item];
 	}
-	if (text != nullptr) {
+	if (text != nullptr && !chosen) {
 		std::int64_t line = 0;
 		std::vector<std::uint16_t> codes;
 		const auto flush = [&] {
@@ -289,10 +291,15 @@ render::Picture pocketPicture(const PocketArt &art, const sim::bag::Bag &bag, co
 	}
 	const PocketArt::Sprite &bagSprite = art.bags[female ? 1 : 0];
 	drawCellAt(out, bagSprite.cells, kBagCells[pocket], bagSprite.tiles, art.bagColors[female ? 1 : 0], 48, 50);
-	drawCellAt(out, art.bar.cells, 0, art.bar.tiles, art.spriteColors, 177, 16 * place.row + 8);
+	// While an item is chosen the bar and the mark take the colour row after their own.
+	formats::g2d::Palettes marked = art.spriteColors;
+	if (chosen && marked.colors.size() > kColorRow) {
+		marked.colors.erase(marked.colors.begin(), marked.colors.begin() + kColorRow);
+	}
+	drawCellAt(out, art.bar.cells, 0, art.bar.tiles, marked, 177, 16 * place.row + 8);
 	drawCellAt(out, art.arrows.cells, 1, art.arrows.tiles, art.spriteColors, 1, 96);
 	drawCellAt(out, art.arrows.cells, 0, art.arrows.tiles, art.spriteColors, 99, 96);
-	drawCellAt(out, art.mark.cells, 0, art.mark.tiles, art.spriteColors, 13 + 11 * pocket, 97);
+	drawCellAt(out, art.mark.cells, 0, art.mark.tiles, marked, 13 + 11 * pocket, 97);
 	if (icon != nullptr) {
 		drawCellAt(out, art.itemCells, 0, icon->tiles, icon->colors, 22, 172);
 	}

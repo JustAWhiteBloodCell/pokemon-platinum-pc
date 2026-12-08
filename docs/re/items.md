@@ -41,6 +41,14 @@ names record 1027, which does not exist, so the table ends at 467 (`likely`). Re
 
 Reader: `formats::item::readItem` (`src/formats/item.h`). It keeps the bytes as numbers.
 
+What the field bag's item menu reads ([pocket-screen.md](../design/pocket-screen.md#the-item-menu)), `confirmed` by
+`tools/harness/pockets_menu.py`: the game built the menu each of 16 items predicted from these fields:
+
+- bit 5 of 0x08: set, no GIVE or TRASH (HM01, the key items);
+- bit 6 of 0x08: set, REGISTER (the Bicycle, the Poffin Case, the Vs. Seeker, the Coin Case, the Town Map, the Old
+  Rod);
+- 0x0A, the use in the field: not 0, a use entry (USE, CHECK, OPEN or WALK). Nugget, Poké Ball and X Attack have 0.
+
 ## Bag pocket
 
 Bits 7-10 of the word at 0x08 are the item's bag pocket, numbered as the bag's tabs ([saves.md](saves.md#the-bag)):

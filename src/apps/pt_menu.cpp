@@ -3,7 +3,7 @@
 //
 // usage: pt_menu [--rom ROM] --picture OUT.ppm (--yes-no CURSOR | --board STYLE,PICTURE [--message BANK,ENTRY] |
 //                --field CURSOR [--name NAME] | --party COUNT [--cursor N] [--icon-frame F] |
-//                --bag P,S,R --items COUNT | --shop STAGE,S,R --stock A,B,... [--money M] [--count N] |
+//                --bag P,S,R (--items COUNT | --item ITEM [--menu CURSOR]) | --shop STAGE,S,R --stock A,B,... [--money M] [--count N] |
 //                --save-info ZONE,BADGES,HOURS,MINUTES[,SEEN] [--name NAME]) [--font N]
 //   --rom      the player's ROM; PT_ROM by default
 //   --yes-no   the YES/NO menu of command 62, its cursor on YES (0) or NO (1): 64 x 48, drawn at (192, 96)
@@ -15,7 +15,8 @@
 //              default) and the icons in frame F (0 or 1): 256 x 192 at (0, 0)
 //   --bag      the bag's screen on pocket P, its list scrolled by S with the cursor on row R (pocket-screen.md), with
 //              COUNT items in pocket P: items 17 on, counts 1, 10, 19, ... as tools/harness/pockets_list.py gives them:
-//              256 x 192 at (0, 0)
+//              256 x 192 at (0, 0); with --item, the pocket holds 5 of ITEM alone, and with --menu its item menu is open
+//              (pocket-screen.md, The item menu), the cursor on that entry
 //   --shop     the mart's screen (shop-screen.md) at STAGE (0 the menu, 1 the list, 2 the quantity, 3 YES/NO), its
 //              list of the items A, B, ... scrolled by S with the cursor on row R, the money M (3000 by default) and
 //              the quantity N (1): 256 x 192 at (0, 0)
@@ -36,6 +37,8 @@
 #include "apps/party_screen.h"
 #include "apps/shop_screen.h"
 #include "apps/pocket_screen.h"
+#include "apps/menu_draw.h"
+#include "apps/pocket_screen_menu.h"
 
 using namespace pt;
 
@@ -78,6 +81,8 @@ int main(int argc, char **argv) {
 	std::uint16_t fontMember = 0;
 	std::optional<std::array<std::uint16_t, 2>> board, message;
 	std::optional<std::array<std::uint8_t, 3>> bag;
+	std::optional<std::uint16_t> bagItem;
+	std::optional<std::uint8_t> menuCursor;
 	std::uint16_t items = 0;
 	std::optional<std::array<std::uint16_t, 2>> shopAt;
 	std::vector<int> saveInfo;
@@ -123,6 +128,10 @@ int main(int argc, char **argv) {
 				from = comma == std::string::npos ? value.size() : comma + 1;
 			}
 			bag = v;
+		} else if (arg == "--item") {
+			bagItem = static_cast<std::uint16_t>(std::atoi(value.c_str()));
+		} else if (arg == "--menu") {
+			menuCursor = static_cast<std::uint8_t>(std::atoi(value.c_str()));
 		} else if (arg == "--items") {
 			items = static_cast<std::uint16_t>(std::min(165, std::max(0, std::atoi(value.c_str()))));
 		} else if (arg == "--shop") {
@@ -198,8 +207,12 @@ int main(int argc, char **argv) {
 		}
 		sim::bag::Bag shown;
 		const std::uint8_t pocket = (*bag)[0] % apps::kPocketCount;
-		for (std::uint16_t i = 0; i < items; ++i) {
+		for (std::uint16_t i = 0; i < items && !bagItem; ++i) {
 			shown[pocket].push_back({static_cast<std::uint16_t>(17 + i), static_cast<std::uint16_t>(1 + 9 * i)});
+		}
+		if (bagItem) {
+			constexpr std::uint16_t kCount = 5;
+			shown[pocket].push_back({*bagItem, kCount});
 		}
 		apps::PocketScreen screen;
 		screen.at.pocket = pocket;
@@ -208,7 +221,21 @@ int main(int argc, char **argv) {
 		if (!icon) {
 			return fail(icon.error().message);
 		}
-		return writePicture(apps::pocketPicture(*art, shown, screen, &*icon), picture);
+		if (!bagItem || !menuCursor) {
+			return writePicture(apps::pocketPicture(*art, shown, screen, &*icon), picture);
+		}
+		auto menuArt = apps::readItemMenuArt(tree, art->colors, art->font.glyphs.size());
+		if (!menuArt) {
+			return fail(menuArt.error().message);
+		}
+		if (*bagItem >= menuArt->records.size() || *bagItem >= art->names.size()) {
+			return fail("no item " + std::to_string(*bagItem));
+		}
+		const auto kind = static_cast<formats::Pocket>(pocket);
+		apps::ItemMenu menu{*bagItem, apps::itemChoices(menuArt->records[*bagItem], kind, *bagItem, 0), *menuCursor, {}};
+		render::Picture out = apps::pocketPicture(*art, shown, screen, &*icon, false, true);
+		apps::drawItemMenu(out, *menuArt, art->font, menu, kind, apps::characters(art->names[*bagItem]));
+		return writePicture(out, picture);
 	}
 	auto fonts = tree.archive("graphic/pl_font.narc");
 	auto fontFile = fonts ? fonts->member(fontMember) : std::unexpected(fonts.error());

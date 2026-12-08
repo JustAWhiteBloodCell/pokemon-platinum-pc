@@ -22,7 +22,7 @@ From scroll 0 and row 1, Up changed nothing. Twelve Downs gave (scroll, row) (0,
 (2, 5), (3, 5), (4, 5), (5, 5), (6, 5), (6, 6), (6, 7), and a thirteenth changed nothing. Thirteen Ups gave (6, 6),
 (6, 5), (6, 4), (6, 3), (5, 3), (4, 3), (3, 3), (2, 3), (1, 3), (0, 3), (0, 2), (0, 1), then nothing.
 
-Not run: what Confirm on an item opens (its menu: not done), the list of a pocket whose kind draws numbers (TMs and
+Not run: the list of a pocket whose kind draws numbers (TMs and
 berries), and keys held down (the game repeats Up and Down while they are held; the engine moves once a press).
 
 ## Pockets
@@ -68,7 +68,8 @@ The upper screen, from `graphic/pl_bag_gra.narc` (`apps::pocketPicture`; `pt_men
   and bottom rows in part.
 - The list: a window of 17 x 18 tiles at tile (14, 0), rows 16 pixels apart from its top. An item's name (bank 392)
   starts at the window's x 0. Its count is bank 7's entry 38 at x 109 and then the digits, which end at x 134.
-  CLOSE BAG is bank 7's entry 41. All of them are in colours 1 and 2 of row 3.
+  Key Items show no count (`confirmed` by the item menu's picture check below with the Bicycle and three other key
+  items). CLOSE BAG is bank 7's entry 41. All of them are in colours 1 and 2 of row 3.
 - BG layer 0: the pockets' icons, from member 21, a sheet 32 tiles wide. Pocket k's icon is 10 x 10 at x 32k, and
   its look as the pocket shown is 16 pixels on. They are drawn at (7 + 11k, 91) in row 13. The pocket's name
   (bank 395) is centred on x 50 at y 106, in colours 1 and 2 of row 3. The description (bank 391 by item, or bank
@@ -105,7 +106,7 @@ screen (pc.md).
 
 `apps::FieldMenus` opens the screen when BAG is chosen in the field menu, on the save's bag (`sim::wild::State::bag`),
 where the last opening left it, and draws it over the whole screen. Cancel, or Confirm on CLOSE BAG, goes back to the
-field menu, its cursor still on BAG. Confirm on an item plays the choice's sound and does nothing more. The screen's
+field menu, its cursor still on BAG. Confirm on an item plays the choice's sound and opens its menu ([The item menu](#the-item-menu)). The screen's
 sounds go to play's audio. `field_menu_test` checks the opening, the picture, a pocket change, the closing and the
 place kept for the next opening.
 
@@ -117,7 +118,66 @@ Evidence for the return to the field menu, `confirmed` by a harness run from `gr
 90 frames after B shows the field menu with BAG chosen, still fading in. The fades into and out of the screen are not
 drawn (as for the party screen).
 
+## The item menu
+
+Confirm on an item in the field's bag opens its menu (`apps::itemChoices`, `apps::stepItemMenu`,
+`src/apps/pocket_screen_menu.*`). Its entries, in order, from the item's record ([items.md](../re/items.md)) and the
+pocket:
+
+1. CHECK TAG, in Berries.
+2. If the record's field use (0x0A) is not 0: CHECK in Mail, OPEN for the Poffin Case (item 449), WALK for the
+   Bicycle while riding, else USE.
+3. Unless bit 5 of 0x08 is set: GIVE, and TRASH outside TMs & HMs.
+4. If bit 6 of 0x08 is set: REGISTER, or DESELECT when the item is the registered one (the bag's word at + 0x770, RAM
+   0x0227EF50).
+5. CANCEL.
+
+Up and Down move the cursor. A menu of 4 entries or more goes round from one end to the other; a shorter one stops at
+its ends, and a move that changes nothing plays nothing. A move, Confirm and Cancel each play 0x5DC. Opening it plays
+0x5DC (the list's Confirm).
+
+The picture (`apps::drawItemMenu`): the window at tile x 24, 7 tiles wide (Berries: 23 and 8), 2 tiles an entry, its
+last row tile row 22, in the menu frame of `pl_winframe.narc` members 0 and 24 (as the YES/NO menu's), filled and
+written in the bag's colour row 3 (colours 15, 1 and 2). The entries are bank 7's entries 4 (CHECK TAG), 0 (USE), 16
+(CHECK), 96 (OPEN), 6 (WALK), 3 (GIVE), 1 (TRASH), 2 (REGISTER), 18 (DESELECT) and 8 (CANCEL), at the window's x 8,
+16 pixels apart; the cursor is the font's arrow (0x11F) at x 0. The description gives way to a message box at tile
+(6, 19), 14 x 4 (Berries: 13 wide), in the message box's frame: bank 7's entry 42, "<item> is selected.". The list's
+bar and the pocket's mark take the next colour row of member 20 (the game's OAM: row 2 for row 1).
+
+Evidence, `confirmed` by `tools/harness/pockets_menu.py` from `grass-jit.dst`, for 16 items in all 8 pockets, one
+with the Bicycle registered:
+
+- The menu's entries: the codes the game's builder lists (ov84 0x0223D716) are the ones predicted from each record.
+  Each code was named by matching the lists to the entries the screen showed.
+- The window the game makes (0x0201A7E8): BG 0, x 24 (23 in Berries), width 7 (8), height 2 an entry, ending at row 23.
+- The sounds: 0x5DC on opening. Up on the first entry wraps, with 0x5DC, only in the menus of 4 entries or more.
+- The picture: for 9 of the items (`pt_menu --bag P,0,1 --item ITEM --menu 0`), 0 of 48,768 pixels differ from
+  the game's upper screen, outside the moving arrows' boxes. Berries' and TMs' rows were not compared: their
+  numbers and the TMs' move details are not drawn.
+- The bar's and mark's colour rows: the game's OAM before and after A.
+
+Where to look came from the explainer (code addresses, the bit meanings, the labels' entries, the frame's members).
+`likely`, not run: WALK (the Bicycle while riding), PLANT (a berry by soft soil, not done), the window's colours as
+the game loads them (the picture agrees).
+
+In play (`apps::FieldMenus`), the choices:
+
+- USE and WALK hand the item to play (`takeItemUse`; `stepMenusInPlay`). On the Bicycle play makes its check
+  (`Game::checkBike`) and answers with `answerItemUse`: allowed closes the bag and the field menu, and play gets on or
+  off (`Game::useBike`); refused shows the check's message (`Game::bikeRefusal`) in the bag's box until A or B. Other
+  items' uses are not done: the bag stays open.
+- REGISTER and DESELECT set the item the Y button uses, or none (`takeRegister`, `Game::setRegistered`), and go back
+  to the list.
+- CANCEL and B go back to the list.
+- CHECK TAG, CHECK, OPEN, GIVE and TRASH go back to the list (not done).
+
+`pocket_screen_test` checks the entries for synthetic records and for the harness's items in the player's ROM, and the
+cursor's steps. `field_menu_test` checks REGISTER, DESELECT, USE, a refusal and an allowed use, and the Bicycle's use
+through play's step. Not run: whether the game
+goes back to the list after REGISTER.
+
 ## Not done
 
-The menu after Confirm, the fades, the movements above, and the game's own battle bag, a touch screen on the lower
+The item menu's CHECK TAG, CHECK, OPEN, GIVE (the party screen in its give mode) and TRASH (a count and a YES/NO
+question), PLANT, and USE of items other than the Bicycle; the fades, the movements above, and the game's own battle bag, a touch screen on the lower
 screen, which is not drawn (O66).

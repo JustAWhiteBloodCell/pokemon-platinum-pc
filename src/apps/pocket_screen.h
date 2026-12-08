@@ -109,9 +109,12 @@ inline constexpr std::uint16_t kBagBank = 7, kTimesEntry = 38, kCloseEntry = 41,
 // BAG's, from (40, 144), lines 16 apart, in white with a black shadow. Over them the sprites, by their centres: the bag at (48, 50) in
 // the pocket's cell, the cursor's bar at (177, 16 x row + 8), the arrows at (1, 96) and (99, 96), and the pocket's mark
 // at (13 + 11 x pocket, 97); `icon`, the cursor's item's or CLOSE BAG's, at (22, 172). `female` picks the girl's bag.
+// While an item is `chosen` (its menu or a message open) the description is not drawn, the item menu's box taking its
+// place, and the bar and the mark take the row of member 20's colours after the one their cells name (the game's OAM
+// shows rows 1 and 2).
 inline constexpr std::array<std::uint8_t, kPocketCount> kBagCells{1, 3, 4, 7, 2, 6, 5, 0};
 [[nodiscard]] render::Picture pocketPicture(const PocketArt &art, const sim::bag::Bag &bag, const PocketScreen &screen,
-											const ItemIcon *icon = nullptr, bool female = false);
+											const ItemIcon *icon = nullptr, bool female = false, bool chosen = false);
 // The item whose icon the screen shows: the cursor's, or none on CLOSE BAG.
 [[nodiscard]] std::optional<std::uint16_t> shownItem(const sim::bag::Bag &bag, const PocketScreen &screen);
 

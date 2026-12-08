@@ -364,6 +364,62 @@ void FieldMenus::answerUse(sim::UseCheck check) {
 	open_.reset();
 }
 
+void FieldMenus::openItemMenu(const Game &game, std::uint16_t item) {
+	if (!itemMenuArt_) {
+		// Art the ROM refuses leaves the bag without its menu, as an item with no record does.
+		auto art = readItemMenuArt(*tree_, pocketArt_.colors, pocketArt_.font.glyphs.size());
+		if (!art) {
+			return;
+		}
+		itemMenuArt_ = std::move(*art);
+	}
+	const std::vector<formats::item::Item> &records = itemMenuArt_->records;
+	if (item >= records.size()) {
+		return;
+	}
+	const bool riding = game.state().ride == sim::Ride::Bike;
+	itemMenu_ = ItemMenu{item,
+						 itemChoices(records[item], static_cast<formats::Pocket>(pockets_->at.pocket), item,
+									 game.registered(), riding),
+						 0, {}};
+}
+
+void FieldMenus::stepItemMenuInBag(const input::Actions &pressed) {
+	const std::optional<ItemChoice> chosen = stepItemMenu(*itemMenu_, pressed);
+	sounds_.insert(sounds_.end(), itemMenu_->sounds.begin(), itemMenu_->sounds.end());
+	if (!chosen) {
+		return;
+	}
+	const std::uint16_t item = itemMenu_->item;
+	itemMenu_.reset();
+	if (*chosen == ItemChoice::Use || *chosen == ItemChoice::Walk) {
+		itemUse_ = item;
+		usedItem_ = item;
+	} else if (*chosen == ItemChoice::Register || *chosen == ItemChoice::Deselect) {
+		register_ = *chosen == ItemChoice::Register ? item : std::uint16_t{0};
+	}
+	// CHECK TAG, CHECK, OPEN, GIVE and TRASH go back to the list: not done (pocket-screen.md, The item menu).
+}
+
+void FieldMenus::answerItemUse(bool allowed, std::optional<std::pair<std::uint16_t, std::uint16_t>> refusal) {
+	if (!pockets_ || !usedItem_) {
+		return;
+	}
+	if (!allowed) {
+		auto file = refusal ? tree_->member("msgdata/pl_msg.narc", refusal->first) : std::unexpected(rom::Error{});
+		auto bank = file ? formats::readBank(*file, font_.glyphs.size()) : std::unexpected(rom::Error{});
+		if (bank && refusal->second < bank->size()) {
+			bagMessage_ = (*bank)[refusal->second];
+		}
+		usedItem_.reset();
+		return;
+	}
+	usedItem_.reset();
+	pocketMemory_ = pockets_->at;
+	pockets_.reset();
+	open_.reset();
+}
+
 rom::Result<void> FieldMenus::flyFrom(const Game &game, std::uint8_t slot) {
 	auto map = openTownMap(mapData_, game.state(), game.scripts());
 	auto towns = map ? game.flyTowns() : std::unexpected(map.error());
@@ -521,9 +577,23 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 		}
 		return true;
 	}
+	if (pockets_ && bagMessage_) {
+		if (input::has(pressed, input::Action::Confirm) || input::has(pressed, input::Action::Cancel)) {
+			sounds_.push_back(kPocketChoiceSound);
+			bagMessage_.reset();
+		}
+		return true;
+	}
+	if (pockets_ && itemMenu_) {
+		stepItemMenuInBag(pressed);
+		return true;
+	}
 	if (pockets_) {
-		(void)stepPocketScreen(*pockets_, bag_, pressed);
+		const std::optional<std::uint16_t> item = stepPocketScreen(*pockets_, bag_, pressed);
 		sounds_.insert(sounds_.end(), pockets_->sounds.begin(), pockets_->sounds.end());
+		if (item) {
+			openItemMenu(game, *item);
+		}
 		if (pockets_->closed) {
 			pocketMemory_ = pockets_->at;
 			pockets_.reset();
@@ -964,13 +1034,22 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 			icon = itemIcons_.emplace(item, read ? std::optional<ItemIcon>(std::move(*read)) : std::nullopt).first;
 		}
 		if (!pocketsDrawn_ || std::get<0>(*pocketsDrawn_) != pockets_->at || std::get<1>(*pocketsDrawn_) != bag_ ||
+			std::get<2>(*pocketsDrawn_) != itemMenu_ || std::get<3>(*pocketsDrawn_) != bagMessage_.has_value() ||
 			!pocketTexture_) {
-			if (auto kept = keep(renderer, pocketTexture_,
-								 pocketPicture(pocketArt_, bag_, *pockets_, icon->second ? &*icon->second : nullptr));
-				!kept) {
+			const bool menu = itemMenu_ && itemMenuArt_, message = bagMessage_ && itemMenuArt_;
+			render::Picture picture = pocketPicture(pocketArt_, bag_, *pockets_, icon->second ? &*icon->second : nullptr,
+													false, menu || message);
+			const auto pocket = static_cast<formats::Pocket>(pockets_->at.pocket);
+			if (message) {
+				drawBagMessage(picture, *itemMenuArt_, pocketArt_.font, *bagMessage_, pocket, playerName_);
+			} else if (menu && itemMenu_->item < pocketArt_.names.size()) {
+				drawItemMenu(picture, *itemMenuArt_, pocketArt_.font, *itemMenu_,
+							 pocket, characters(pocketArt_.names[itemMenu_->item]));
+			}
+			if (auto kept = keep(renderer, pocketTexture_, picture); !kept) {
 				return std::unexpected(kept.error());
 			}
-			pocketsDrawn_ = {pockets_->at, bag_};
+			pocketsDrawn_ = {pockets_->at, bag_, itemMenu_, bagMessage_.has_value()};
 		}
 		overlays_.push_back({{0, 0}, {256, 192}, pocketTexture_.get()});
 		return {};
@@ -1248,6 +1327,25 @@ bool stepMenusInPlay(FieldMenus &menus, Game &game, const input::Actions &presse
 	}
 	if (const auto flight = menus.takeFly()) {
 		failed(game.use(sim::PartyUse::Fly, flight->first, flight->second));
+	}
+	if (const auto item = menus.takeItemUse(); item && *item != kBicycle) {
+		menus.answerItemUse(false);  // other items' uses are not done (pocket-screen.md, The item menu)
+	} else if (item) {
+		// The bag's USE on the Bicycle: its check, then its use or the refusal shown in the bag.
+		auto check = game.checkBike();
+		if (!check) {
+			errors.push_back(check.error().message);
+		} else {
+			const std::optional<script::Message> refusal = Game::bikeRefusal(*check);
+			menus.answerItemUse(*check == sim::BikeCheck::Allowed,
+								refusal ? std::optional(std::pair{refusal->bank, refusal->index}) : std::nullopt);
+			if (*check == sim::BikeCheck::Allowed) {
+				failed(game.useBike());
+			}
+		}
+	}
+	if (const auto item = menus.takeRegister()) {
+		game.setRegistered(*item);
 	}
 	return true;
 }

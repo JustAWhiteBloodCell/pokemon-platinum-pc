@@ -861,6 +861,63 @@ void partyPickInPlay(const rom::Image &image) {
 // 187's screen in play (field-menus.md, Naming a member): keys only from kNamingKeysFrom frames after it opens; after
 // OK it covers the field while it fades out, kNamingClosing frames. Its picture: black at first, then the member's icon
 // left of the name's window and its gender sign right of it; after OK the prompt goes dark first.
+// The bag's item menu in play (pocket-screen.md, The item menu): A on the Bicycle opens USE, REGISTER and CANCEL;
+// REGISTER hands the item out and closes the menu; USE hands it out, a refusal shows in the bag until A, and an allowed
+// use closes every menu.
+void itemMenuInPlay(const rom::Image &image) {
+	const fs::Tree tree(image);
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 342;
+	options.at = std::array<std::int32_t, 2>{115, 854};
+	options.bag[static_cast<std::size_t>(formats::Pocket::key)] = {{apps::kBicycle, 1}};
+	auto game = apps::Game::create(image, options);
+	auto menus = apps::FieldMenus::create(tree);
+	PT_CHECK(game && menus);
+	if (!game || !menus) {
+		return;
+	}
+	using input::Action;
+	using C = apps::ItemChoice;
+	PT_CHECK(menus->step(**game, press(Action::Menu)) && menus->step(**game, press(Action::Confirm)) && menus->pockets());
+	PT_CHECK(menus->step(**game, press(Action::Left)) && menus->pockets()->at.pocket == 7);
+	PT_CHECK(menus->step(**game, press(Action::Confirm)) && menus->itemMenu() &&
+			 menus->itemMenu()->choices == (std::vector{C::Use, C::Register, C::Cancel}));
+	PT_CHECK(menus->sounds() == std::vector<std::uint16_t>{apps::kPocketChoiceSound});
+	PT_CHECK(menus->step(**game, press(Action::Down)) && menus->step(**game, press(Action::Confirm)) && !menus->itemMenu());
+	PT_CHECK(menus->takeRegister() == apps::kBicycle && !menus->takeRegister() && menus->pockets());
+	PT_CHECK(menus->step(**game, press(Action::Confirm)) && menus->step(**game, press(Action::Cancel)) &&
+			 !menus->itemMenu() && menus->pockets() && !menus->takeItemUse());
+	PT_CHECK(menus->step(**game, press(Action::Confirm)) && menus->step(**game, press(Action::Confirm)));
+	PT_CHECK(menus->takeItemUse() == apps::kBicycle && !menus->itemMenu());
+	constexpr std::uint16_t kRefusalBank = 213, kRefusalEntry = 36;
+	menus->answerItemUse(false, std::pair{kRefusalBank, kRefusalEntry});
+	PT_CHECK(menus->pockets() && menus->step(**game, press(Action::Left)) && menus->pockets()->at.pocket == 7);
+	PT_CHECK(menus->step(**game, press(Action::Confirm)) && !menus->itemMenu());  // the message goes
+	PT_CHECK(menus->step(**game, press(Action::Confirm)) && menus->step(**game, press(Action::Confirm)) &&
+			 menus->takeItemUse() == apps::kBicycle);
+	menus->answerItemUse(true);
+	PT_CHECK(!menus->pockets() && !menus->menu());
+
+	// Through play's step: REGISTER sets the registered item; USE makes the Bicycle's check and rides, or keeps the bag
+	// open with the refusal.
+	std::vector<std::string> errors;
+	const auto step = [&](Action a) { return apps::stepMenusInPlay(*menus, **game, press(a), {}, errors); };
+	PT_CHECK(step(Action::Menu) && step(Action::Confirm) && menus->pockets() && menus->pockets()->at.pocket == 7);  // kept
+	PT_CHECK(step(Action::Confirm) && step(Action::Down) && step(Action::Confirm) && (*game)->registered() == apps::kBicycle);
+	const auto check = (*game)->checkBike();
+	PT_CHECK(check.has_value() && step(Action::Confirm) && step(Action::Confirm) && errors.empty());
+	if (check) {
+		const bool allowed = *check == sim::BikeCheck::Allowed;
+		PT_CHECK(menus->pockets().has_value() != allowed && ((*game)->state().ride == sim::Ride::Bike) == allowed);
+		if (!allowed) {  // the refusal goes on A; DESELECT then clears the registered item
+			PT_CHECK(step(Action::Confirm) && step(Action::Confirm) && menus->itemMenu() &&
+					 menus->itemMenu()->choices[1] == C::Deselect && step(Action::Down) && step(Action::Confirm) &&
+					 (*game)->registered() == 0);
+		}
+	}
+}
+
 void namingInPlay(const rom::Image &image) {
 	const fs::Tree tree(image);
 	apps::PlayOptions options;
@@ -946,6 +1003,7 @@ void playersRom() {
 	optionsInPlay(*image);
 	partyPickInPlay(*image);
 	namingInPlay(*image);
+	itemMenuInPlay(*image);
 }
 
 }  // namespace
