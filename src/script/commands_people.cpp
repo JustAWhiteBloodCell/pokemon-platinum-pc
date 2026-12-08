@@ -154,24 +154,31 @@ Result<Flow> onRemovePerson(Machine &m) {
 }
 
 // 776 and 777 (game-scripts.md, Commands 776 and 777): x and z are values.
-Result<Flow> onMakeStandIn(Machine &m) {
-	auto read = values<2>(m);
-	if (!read) {
-		return std::unexpected(read.error());
-	}
-	const std::array<std::uint16_t, 2> at = *read;
-	m.state().standIns.push_back(StandInChange{true, at[0], at[1]});
-	m.state().standIn = true;
-	return Flow::Continue;
+// 776 and 102 (game-scripts.md, Commands 776 and 777, 102 and 103): the stand-in on a tile (two values); 102 also
+// puts the camera on it.
+Commands::Meaning makeStandIn(bool camera) {
+	return [camera](Machine &m) -> Result<Flow> {
+		auto read = values<2>(m);
+		if (!read) {
+			return std::unexpected(read.error());
+		}
+		const std::array<std::uint16_t, 2> at = *read;
+		m.state().standIns.push_back(StandInChange{true, at[0], at[1], camera});
+		m.state().standIn = true;
+		return Flow::Continue;
+	};
 }
 
-Result<Flow> onDropStandIn(Machine &m) {
-	if (!m.state().standIn) {
-		return fail("777 deletes 0xF1's stand-in, and none is made (776)");
-	}
-	m.state().standIns.push_back(StandInChange{});
-	m.state().standIn = false;
-	return Flow::Continue;
+// 777 and 103: the stand-in deleted; the camera is back on the player in either case.
+Commands::Meaning dropStandIn(Command command) {
+	return [command](Machine &m) -> Result<Flow> {
+		if (!m.state().standIn) {
+			return fail(std::format("{} deletes 0xF1's stand-in, and none is made (776 or 102)", command));
+		}
+		m.state().standIns.push_back(StandInChange{});
+		m.state().standIn = false;
+		return Flow::Continue;
+	};
 }
 
 // 445 (game-scripts.md, Command 445).
@@ -191,6 +198,12 @@ Result<Flow> onPlayerFacing(Machine &m) {
 
 Result<Flow> onLiftPerson(Machine &m) {
 	m.state().lift = true;
+	return Flow::Continue;
+}
+
+// 817 (game-scripts.md, Commands 817 and 818).
+Result<Flow> onRaisePeople(Machine &m) {
+	m.state().raise = true;
 	return Flow::Continue;
 }
 
@@ -335,8 +348,10 @@ void addPeopleCommands(Commands &c) {
 	c.set(Command::ChangePlayer, onChangePlayer);
 	c.set(Command::ApplyPlayer, onApplyPlayer);
 	c.set(Command::RemovePerson, onRemovePerson);
-	c.set(Command::MakeStandIn, onMakeStandIn);
-	c.set(Command::DropStandIn, onDropStandIn);
+	c.set(Command::MakeStandIn, makeStandIn(false));
+	c.set(Command::DropStandIn, dropStandIn(Command::DropStandIn));
+	c.set(Command::MakeFocus, makeStandIn(true));
+	c.set(Command::DropFocus, dropStandIn(Command::DropFocus));
 	c.set(Command::PauseMovement, pauseBy(true));
 	c.set(Command::KeepPerson, onKeepPerson);
 	c.set(Command::ResumeMovement, pauseBy(false));
@@ -346,6 +361,8 @@ void addPeopleCommands(Commands &c) {
 	c.set(Command::UnshowPeople, showBit(Command::UnshowPeople));
 	c.set(Command::UnshowLifted, showBit(Command::UnshowLifted));
 	c.set(Command::LiftPerson, onLiftPerson);
+	c.set(Command::RaisePeople, onRaisePeople);
+	c.set(Command::UnshowRaised, showBit(Command::UnshowRaised));
 	c.set(Command::PlacePerson, onPlacePerson);
 	c.set(Command::MoveTemplate, onMoveTemplate);
 	c.set(Command::SetTemplateMovement, onSetTemplateMovement);

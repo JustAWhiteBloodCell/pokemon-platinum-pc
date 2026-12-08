@@ -227,13 +227,18 @@ struct Gift {
 };
 
 // 776 makes the hidden stand-in that special object 0xF1 names, on a tile; 777 deletes it (game-scripts.md,
-// Commands 776 and 777).
+// Commands 776 and 777). 102 makes it with the camera on it, and 103 deletes it with the camera back on the player
+// (Commands 102 and 103).
 struct StandInChange {
 	bool made = false;
 	std::uint16_t x = 0, z = 0;
+	bool camera = false;
 	bool operator==(const StandInChange &) const = default;
 };
 inline constexpr std::uint16_t kStandInObject = 0xF1;
+// The people 817 raises, and how high, in tiles (game-scripts.md, Commands 817 and 818).
+inline constexpr std::array<std::uint16_t, 2> kRaisedIds{0x20, 2};
+inline constexpr std::int32_t kRaisedTiles = 9;
 // The object id that names the player in movement and placement commands.
 inline constexpr std::uint16_t kPlayerObject = 0xFF;
 // The ways an object faces, and the badges a save holds.
@@ -501,6 +506,8 @@ struct ScriptState {
 	std::vector<std::uint16_t> cries;
 	// Asked by 824: person 0xF is lifted to a height set by their tile x; the field makes it and clears this.
 	bool lift = false;
+	// Asked by 817: the people with ids `kRaisedIds` go up to `kRaisedTiles`; the field makes it and clears this.
+	bool raise = false;
 	// Asked by 391, in order; the field makes them and clears this.
 	std::vector<Placement> placements;
 	// Asked by 390, in order; the field keeps them for the zone and clears this.

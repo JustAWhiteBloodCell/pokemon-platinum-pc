@@ -16,7 +16,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'F', 'S'};
-constexpr std::uint32_t kVersion = 22;
+constexpr std::uint32_t kVersion = 23;
 // The player's local id: the first record, before the people's (game-scripts.md, 685).
 constexpr std::uint16_t kPlayerId = 255;
 // Movement code 0x30: the person follows the player (game-scripts.md, Movement 0x30).
@@ -281,6 +281,7 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 	put(out, s.partyUse ? s.partyUse->elapsed : 0, 2);
 	location(s.partyUse ? std::optional<Location>(s.partyUse->to) : std::nullopt);
 	put(out, s.scented ? 1 : 0, 1);
+	put(out, s.focusStandIn ? 1 : 0, 1);
 	put(out, s.talking ? 1 : 0, 1);
 	put(out, s.talking.value_or(0), 2);
 	put(out, s.people.size(), 2);
@@ -425,6 +426,11 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 		return fail("the field state has a damaged Sweet Scent");
 	}
 	s.scented = scented == 1;
+	const auto focus = get(bytes, at, 1);
+	if (focus > 1) {
+		return fail("the field state has a damaged camera mark");
+	}
+	s.focusStandIn = focus == 1;
 	const auto talking = get(bytes, at, 1), talked = get(bytes, at, 2);
 	if (talking > 1 || (talking == 0 && talked != 0)) {
 		return fail("the field state has a damaged talk");
@@ -592,6 +598,16 @@ std::array<std::int32_t, 3> drawnAt(std::int32_t x, std::int32_t z, std::int32_t
 }
 
 }  // namespace
+
+std::array<std::int32_t, 3> cameraPosition(const FieldState &state) {
+	if (state.focusStandIn) {
+		const auto standIn = std::ranges::find(state.people, kStandInIndex, &Person::index);
+		if (standIn != state.people.end()) {
+			return position(*standIn);
+		}
+	}
+	return position(state);
+}
 
 std::array<std::int32_t, 3> position(const FieldState &s) {
 	if (s.climb) {
@@ -1659,9 +1675,10 @@ void FieldWorld::follow(FieldState &state, script::ScriptState &scripts) const {
 	}
 	scripts.keeps.clear();
 	// 776 and 777 (game-scripts.md, Commands 776 and 777): the stand-in is hidden, has no look and stands at height
-	// 0; it is a person only for 94 to move.
+	// 0; it is a person only for 94 to move. 102 puts the camera on it, and deleting it puts the camera back.
 	for (const script::StandInChange &c : scripts.standIns) {
 		std::erase_if(state.people, [](const Person &p) { return p.index == kStandInIndex; });
+		state.focusStandIn = c.made && c.camera;
 		if (c.made) {
 			Person p;
 			p.index = kStandInIndex;
@@ -1673,6 +1690,14 @@ void FieldWorld::follow(FieldState &state, script::ScriptState &scripts) const {
 		}
 	}
 	scripts.standIns.clear();
+	// 817 (game-scripts.md, Commands 817 and 818): people 0x20 and 2 go up.
+	if (std::exchange(scripts.raise, false)) {
+		for (Person &p : state.people) {
+			if (!p.hidden && std::ranges::find(script::kRaisedIds, p.id) != script::kRaisedIds.end()) {
+				p.y = script::kRaisedTiles * FieldWorld::kTileUnits;
+			}
+		}
+	}
 	// 824's lift (game-scripts.md, Command 824): person 0xF's height by their tile x, in tiles.
 	if (std::exchange(scripts.lift, false)) {
 		constexpr std::uint16_t kLifted = 0xF;
@@ -1835,6 +1860,7 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &given,
 	next.templates = state.templates;
 	next.warps = state.warps;
 	next.movedWarps = state.movedWarps;
+	next.focusStandIn = state.focusStandIn;
 	// The boulder being pushed slides on; one the rules just began pushing starts.
 	const auto boulder = [&](std::uint16_t index) {
 		return std::ranges::find_if(next.people, [&](const Person &p) { return p.index == index; });

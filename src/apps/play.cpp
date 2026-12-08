@@ -2286,7 +2286,7 @@ rom::Result<render::Scene> PlayDrawing::at(const sim::FieldState &state, float a
 
 rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, float aspect) {
 	const auto began = std::chrono::steady_clock::now();
-	const auto focus = focusOf(state);
+	const auto focus = units(sim::cameraPosition(state));
 	auto grid = grids_->gridOf(state.zone);
 	if (!grid) {
 		return std::unexpected(grid.error());

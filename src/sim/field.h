@@ -164,6 +164,9 @@ struct FieldState {
 	// Sweet Scent's wait ended this step: whoever holds the wild state draws the encounter (sim::scentDraw) on an
 	// encounter tile, and otherwise starts `scentNothingScript`.
 	bool scented = false;
+	// The camera follows the stand-in (102) rather than the player, until it is deleted (game-scripts.md, Commands 102
+	// and 103).
+	bool focusStandIn = false;
 	std::vector<Person> people{};  // the zone's, rebuilt when the zone changes
 	// The person the player is talking to (their event index), from the talk's start until no script runs.
 	std::optional<std::uint16_t> talking{};
@@ -222,6 +225,8 @@ struct FieldInput {
 [[nodiscard]] std::array<std::int32_t, 3> position(const FieldState &state);
 // The same for a person.
 [[nodiscard]] std::array<std::int32_t, 3> position(const Person &person);
+// Where the camera looks: the stand-in's position while `focusStandIn` holds and it is present, else the player's.
+[[nodiscard]] std::array<std::int32_t, 3> cameraPosition(const FieldState &state);
 
 // A grid with what the field needs from it (docs/re/maps.md): blocks by cell, and the zone of each cell if it has a
 // zone plane.

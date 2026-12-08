@@ -422,6 +422,17 @@ void settlesTheTalker() {
 		r.world.follow(none, scripts);
 		PT_CHECK(none.people == r.state.people && !scripts.lift);
 	}
+	// 817: people 0x20 and 2 go up 9 tiles, no one else (tools/harness/script_raise.py).
+	{
+		auto raised = r.state;
+		raised.people[0].id = 0x20;
+		raised.people[1].id = 2;
+		const auto third = r.state.people.size() > 2 ? r.state.people[2].y : 0;
+		scripts.raise = true;
+		r.world.follow(raised, scripts);
+		PT_CHECK(raised.people[0].y == 9 << 16 && raised.people[1].y == 9 << 16 && !scripts.raise);
+		PT_CHECK(raised.people.size() <= 2 || raised.people[2].y == third);
+	}
 	// 391: a person and the player go to their tiles, on the ground nearest the height asked, standing and facing as
 	// asked (tools/harness/script_place.py); an id no one has fails.
 	{
@@ -1032,9 +1043,21 @@ void scriptedMovement() {
 				 in->look == 0x2000 && in->x == 3 && in->z == 9);
 		auto back = sim::load(sim::save(r.state));
 		PT_CHECK(back && *back == r.state);
+		PT_CHECK(sim::cameraPosition(r.state) == sim::position(r.state));
 		scripts.standIns = {{}};
 		frame({});
 		PT_CHECK(r.state.people.size() == before.size() && scripts.standIns.empty());
+		// 102 makes it with the camera on it; deleting it puts the camera back on the player
+		// (tools/harness/script_camera.py).
+		scripts.standIns = {{true, 4, 9, true}};
+		frame({});
+		const auto focus = std::ranges::find_if(r.state.people, [](const sim::Person &p) { return p.index == 0xF1; });
+		PT_CHECK(r.state.focusStandIn && focus != r.state.people.end() && sim::cameraPosition(r.state) == sim::position(*focus));
+		auto kept = sim::load(sim::save(r.state));
+		PT_CHECK(kept && *kept == r.state);
+		scripts.standIns = {{}};
+		frame({});
+		PT_CHECK(!r.state.focusStandIn && sim::cameraPosition(r.state) == sim::position(r.state));
 		if ((r.state.frames & 1) != parity)
 			frame({});
 	}

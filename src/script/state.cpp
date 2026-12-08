@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 77;
+constexpr std::uint32_t kVersion = 78;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -247,6 +247,7 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 		put(out, c.made ? 1 : 0, 1);
 		put(out, c.x, 2);
 		put(out, c.z, 2);
+		put(out, c.camera ? 1 : 0, 1);
 	}
 	put(out, s.standIn ? 1 : 0, 1);
 	put(out, s.watch, 1);
@@ -407,6 +408,7 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.music.value_or(0), 2);
 	put(out, s.section12Mark ? 1 : 0, 1);
 	put(out, s.lift ? 1 : 0, 1);
+	put(out, s.raise ? 1 : 0, 1);
 	for (const std::uint32_t w : s.journal) {
 		put(out, w, 4);
 	}
@@ -597,10 +599,12 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		StandInChange c;
 		c.x = static_cast<std::uint16_t>(r.get(2));
 		c.z = static_cast<std::uint16_t>(r.get(2));
-		if (made > 1 || (made == 0 && (c.x != 0 || c.z != 0))) {
+		const auto camera = r.get(1);
+		if (made > 1 || camera > 1 || (made == 0 && (c.x != 0 || c.z != 0))) {
 			return fail("the script state has a bad stand-in change");
 		}
 		c.made = made == 1;
+		c.camera = camera == 1;
 		s.standIns.push_back(c);
 	}
 	const auto standIn = r.get(1);
@@ -978,11 +982,12 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		return fail("the script state has a bad section 12 mark");
 	}
 	s.section12Mark = mark == 1;
-	const auto lift = r.get(1);
-	if (lift > 1) {
+	const auto lift = r.get(1), raised = r.get(1);
+	if (lift > 1 || raised > 1) {
 		return fail("the script state has a bad lift");
 	}
 	s.lift = lift == 1;
+	s.raise = raised == 1;
 	for (std::uint32_t &w : s.journal) {
 		w = static_cast<std::uint32_t>(r.get(4));
 	}

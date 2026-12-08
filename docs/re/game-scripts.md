@@ -253,14 +253,14 @@ the player's run frames (O103).
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
 Variables and flags, and 34, 20, 21, 44, 45, 48, 49, 52, 75, 76, 77, 78, 79, 81, 82, 84, 85, 87, 94, 95, 96, 97, 100, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 55, 56, 3, 53, 57, 58, 59, 62, 64, 65, 66, 67, 105, 188, 189, 190, 203, 204,
-228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 281, 302, 327, 328, 333, 334, 347, 354, 390, 391, 392, 393, 394, 410, 411, 438, 439, 445, 460, 461, 505, 513, 523, 566, 568, 571, 645, 672, 674, 685, 702, 754, 787, 812, 813, 814, 824, 825, 826, 827, 300, 301, 397, 398, 399, 400, 557, 360, 361, 362, 363, 364, 345, 346, 643, 600, 601, 705, 706, 109, 180, 181, 161, 337, 207, 222, 293, 150, 220, 98, 99, 80, 408, 286, 213, 776, 777, 68, 70, 71, 375, 305, 306, 307, 308, 154, 214, 197, 670, 352, 353, 463, 464, 465, 235, 466, 469, 348, 608, 217, 340, 341, 342, 668, 836, 838, 564, 616, 395, 609, 200, 108, 550, 552, 553, 554, 677, 403, 583, 441, 701, 133, 586, 713, 714, 208, 215, 448 and 192. Run from a fresh state
+228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 281, 302, 327, 328, 333, 334, 347, 354, 390, 391, 392, 393, 394, 410, 411, 438, 439, 445, 460, 461, 505, 513, 523, 566, 568, 571, 645, 672, 674, 685, 702, 754, 787, 812, 813, 814, 824, 825, 826, 827, 300, 301, 397, 398, 399, 400, 557, 360, 361, 362, 363, 364, 345, 346, 643, 600, 601, 705, 706, 109, 180, 181, 161, 337, 207, 222, 293, 150, 220, 98, 99, 80, 408, 286, 213, 776, 777, 68, 70, 71, 375, 305, 306, 307, 308, 154, 214, 197, 670, 352, 353, 463, 464, 465, 235, 466, 469, 348, 608, 217, 340, 341, 342, 668, 836, 838, 564, 616, 395, 609, 200, 108, 550, 552, 553, 554, 677, 403, 583, 441, 701, 133, 586, 713, 714, 208, 215, 448, 102, 103, 817, 818 and 192. Run from a fresh state
 for up to 64 frames, with each movement counted done at once, each sound, volume fade (84, 85), screen fade, count down (3) and healing machine (571) over at once, each battle won at once (229, 239, 672, 293), each shop closed at once, each starter screen closed at once on the first starter, each start of the field map (161) over at once, each Pokémon given (150) taken at once, each warp (190) made at once, each save (301) ended at once unwritten with a save present (300 gives 3), a door wherever 360 looks, A pressed each step (so YES
-at every 62, and the first option of every choice menu), no Pokémon in the party (none marked for 281), no record of save section 14 in use, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, none of 702's saved counts, the field generator at 0, the clock at 12 o'clock, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), the looks a boy of trainer id 0 is offered, 608's points and the trades' records as the ROM gives them, each party screen left with no member and each trade made and over at once, save section 12 as a new game's (an empty store and a count of 0), each gym turn (714) shown at once, of the 4,079 entries of the ROM's command files 3,196 end,
-417 stop at a command with no meaning yet (168 different commands), 434 at another error, most of them (394) at a
+at every 62, and the first option of every choice menu), no Pokémon in the party (none marked for 281), no record of save section 14 in use, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, none of 702's saved counts, the field generator at 0, the clock at 12 o'clock, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), the looks a boy of trainer id 0 is offered, 608's points and the trades' records as the ROM gives them, each party screen left with no member and each trade made and over at once, save section 12 as a new game's (an empty store and a count of 0), each gym turn (714) shown at once, of the 4,079 entries of the ROM's command files 3,200 end,
+412 stop at a command with no meaning yet (167 different commands), 434 at another error, most of them (394) at a
 230 whose trainer has no line of that kind (the pass starts the trainers' shared routine with every trainer's number;
 trainers without such a line have scripts of their own, `guess`), the rest at a 208, 214 or 408 naming a party slot past an
 empty party, people not present, movement action 41, a 233 whose number names a trainer past the archive (event
-number 3927), a 568 of kind 6 or 9 (O60) and a missing signboard, and 32 still run (A at every choice menu). With `PT_SCRIPT_STOPS` naming a file, the pass writes each entry's outcome there, a line each. The commands that stop the most entries:
+number 3927), a 568 of kind 6 or 9 (O60) and a missing signboard, and 33 still run (A at every choice menu). With `PT_SCRIPT_STOPS` naming a file, the pass writes each entry's outcome there, a line each. The commands that stop the most entries:
 
 | Command | Entries stopped |
 |---|---|
@@ -272,7 +272,7 @@ number 3927), a 568 of kind 6 or 9 (O60) and a missing signboard, and 32 still r
 Most of the entries 101 held stopped at 674, 828, 679, 210 and 461 in turn, and now end. So do the 284 entries 566
 and then 34 held. The 29 that stopped at 813, and then the 27 of
 them that stopped at 824, stopped at movement actions 22 and 23 and then
-391, movement action 70, 814 and 825; they now end. The 22 that stopped at 390 now stop at later commands, and the 19 that stopped at 702 stop at 438. The 20 that stopped at 645 now end. Of the 28 that stopped at 438, 9 now end and the others stop at later commands. Of the 19 that stopped at 100, 6 now end, and of the 18 that stopped at 190, 14. Those that stopped at 505 and 392 now stop at later commands, mostly 45 and 393. The 18 that stopped at 411 now end, and the 17 that stopped at 81 stop at 87. Of those that stopped at 393, 45 and 439, most now end; one more reaches movement action 71. Of those that stopped at 281 and 354, 22 now end and the others stop at later commands; the 14 that stopped at 394 now end. Of the 21 that stopped at 87, 7 now end and most of the others stop at 84; those now stop at 82. The 11 that stopped at 302 and the 11 at 754 now end. The 12 that stopped at 787 now stop at later commands, mostly 826. Of the 16 that stopped at 82, 14 now end. The 24 that stopped at 826 now stop at later commands, mostly 300, or still run. The 12 that stopped at 300 now go on: one more entry ends, and 727 and 485 now stop 11 and 9. Of the 17 that stopped at 557, 12 now end. The 18 that stopped at 360 and then at 363 now go on: 7 more end. The one that stopped at 643 (the bedroom's) and the one at 346 now end. Of the 5 that stopped at movement action 71, Twinleaf's two among them, 4 end and 1 stops at action 41. The 9 that stopped at 109 now stop there for want of a person. The one that stopped at a 94 on 0xF2 (the lake's) now ends. The 4 of the Eterna Gym's file 73 that stopped at 713 and 714 now end, and 17 that stopped at 208, 215 and 448.
+391, movement action 70, 814 and 825; they now end. The 22 that stopped at 390 now stop at later commands, and the 19 that stopped at 702 stop at 438. The 20 that stopped at 645 now end. Of the 28 that stopped at 438, 9 now end and the others stop at later commands. Of the 19 that stopped at 100, 6 now end, and of the 18 that stopped at 190, 14. Those that stopped at 505 and 392 now stop at later commands, mostly 45 and 393. The 18 that stopped at 411 now end, and the 17 that stopped at 81 stop at 87. Of those that stopped at 393, 45 and 439, most now end; one more reaches movement action 71. Of those that stopped at 281 and 354, 22 now end and the others stop at later commands; the 14 that stopped at 394 now end. Of the 21 that stopped at 87, 7 now end and most of the others stop at 84; those now stop at 82. The 11 that stopped at 302 and the 11 at 754 now end. The 12 that stopped at 787 now stop at later commands, mostly 826. Of the 16 that stopped at 82, 14 now end. The 24 that stopped at 826 now stop at later commands, mostly 300, or still run. The 12 that stopped at 300 now go on: one more entry ends, and 727 and 485 now stop 11 and 9. Of the 17 that stopped at 557, 12 now end. The 18 that stopped at 360 and then at 363 now go on: 7 more end. The one that stopped at 643 (the bedroom's) and the one at 346 now end. Of the 5 that stopped at movement action 71, Twinleaf's two among them, 4 end and 1 stops at action 41. The 9 that stopped at 109 now stop there for want of a person. The one that stopped at a 94 on 0xF2 (the lake's) now ends. The 4 of the Eterna Gym's file 73 that stopped at 713 and 714 now end, and 17 that stopped at 208, 215 and 448. With 102, 103, 817 and 818, 4 more end.
 
 `script_test` prints the full list.
 
@@ -594,8 +594,8 @@ player's changes. A person whose status also has 0x1000 takes the player's heigh
 explainer's reading (`likely`, not run): 0x1000 marks a person under whom no ground was found, who is hidden and does
 not move while it lasts, and 0x2000 only keeps such a person shown. **814** and **825** take 0x2000 off again
 (`confirmed` by the same run): after 813, 814 leaves the test-bed person's record as it was, and so does 825 with her id set to
-0xF; 825 leaves it on another id, and 814 alone changes nothing; each goes on in the same frame. 818 is read as
-clearing it too (`likely`, not run). The engine places a
+0xF; 825 leaves it on another id, and 814 alone changes nothing; each goes on in the same frame. 818 clears it too
+(Commands 817 and 818). The engine places a
 person with no ground at the event's height, shown and free to move, so 813, 814 and 825 change nothing in it while every
 person has ground (2 of the 3,555 people of a new game have none), and fails otherwise (O61).
 
@@ -807,11 +807,21 @@ first free person record (the third in the rival's house) and makes a person the
 gives the same tile. Special object 0xF1 then names it: 94 on 0xF1 with one walk left moved it to (3, 9), with no
 error, and the cry came 21 frames after the 73 as for a walk of the test-bed person, whose record did not change.
 777 has no operands and frees the record again. Both go on in their own frame. The explainer reads 0x200 as hidden
-and 0x2000 as no sprite, and that 776 leaves the camera on the player, where 102 (same work) also points the camera
-at the new person and 103 points it back (`likely`, not run). 777 with no 776 before it stopped the test-bed script
+and 0x2000 as no sprite. 776 leaves the camera on the player; **102** makes the same person and puts the camera
+on it, and **103** frees it and puts the camera back on the player (`confirmed` by `tools/harness/script_camera.py`:
+the camera's followed address, at the field system's camera (+0x24) +0x54, is the player's record after 776 and the
+record two on after 102, and its x and z (+0x48, +0x50) are the stand-in's tile after a walk of 0xF1 three tiles left;
+after 103 it follows the player again). 777 with no 776 before it stopped the test-bed script
 (no cry in 40 frames); the explainer reads a stale pointer there. The engine keeps `ScriptState::standIn` and
 passes each change to the field, which adds a hidden person with look 0x2000 at the tile, moves it for 94 on 0xF1 and
-removes it at 777. 94 on 0xF1 or 777 with no stand-in fails.
+removes it at 777; after 102 the scene's focus is that person until 103. 94 on 0xF1 or 777 with no stand-in fails.
+
+**Commands 817 and 818** (`confirmed` by `tools/harness/script_raise.py`, from the test-bed script with the test-bed
+person's id set: the case's commands and a cry). No operands. 817 raises every person
+whose id is 0x20 or 2: her height (+0x74) becomes 9 tiles (9 << 16), her +0x68 18, and 0x2000 is added to her status;
+nothing else of her first 0x80 bytes changes, nor the player's, and a person with another id is left as she was. 818
+takes 0x2000 off again and leaves the height. Each goes on in its own frame. The engine
+sets the height of those people to 9 tiles at 817 and treats 818 as 814.
 
 **Command 213** (`confirmed` by `tools/harness/script_number.py`, from the test-bed script: `213 b v` and a cry
 after its 73, the routine that puts a string in a message buffer watched). A byte, the buffer, and a value (a number
