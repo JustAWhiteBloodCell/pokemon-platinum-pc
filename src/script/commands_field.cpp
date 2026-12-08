@@ -95,8 +95,19 @@ Result<Flow> onCountDown(Machine &m) {
 
 // 161 (game-scripts.md, Command 161): the field map starts again after a screen.
 Result<Flow> onRestartField(Machine &m) {
+	m.state().fieldClosed = false;
 	m.context().until = Until::Field;
 	m.context().wait = kFieldRestartFrames - 1;
+	return Flow::Yield;
+}
+
+// 504 (game-scripts.md, Command 504): the field map closes. With it closed already the game calls its error routine,
+// and the script goes on all the same.
+Result<Flow> onCloseField(Machine &m) {
+	const bool closed = m.state().fieldClosed;
+	m.state().fieldClosed = true;
+	m.context().until = Until::Frames;
+	m.context().wait = static_cast<std::uint16_t>((closed ? kFieldClosedFrames : kFieldCloseFrames) - 1);
 	return Flow::Yield;
 }
 
@@ -665,6 +676,7 @@ Result<Flow> onTurnGym(Machine &m) {
 void addFieldCommands(Commands &c) {
 	c.set(Command::CountDown, onCountDown);
 	c.set(Command::RestartField, onRestartField);
+	c.set(Command::CloseField, onCloseField);
 	c.set(Command::BlankScreens, onBlankScreens);
 	c.set(Command::SetRespawn, onSetRespawn);
 	c.set(Command::DrawWeather, onDrawWeather);

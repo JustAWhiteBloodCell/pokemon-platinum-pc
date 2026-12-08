@@ -80,6 +80,9 @@ inline constexpr std::uint16_t kGiftFrames = 3;
 inline constexpr std::uint16_t kSpecialPlaces = 2000;
 // Frames 161 holds its script while the field map starts again; Route 201's (game-scripts.md, Command 161; O85).
 inline constexpr std::uint16_t kFieldRestartFrames = 64;
+// Frames 504 holds its script while the field map closes, and with the map already closed (game-scripts.md,
+// Command 504).
+inline constexpr std::uint16_t kFieldCloseFrames = 7, kFieldClosedFrames = 2;
 // The species the starter screen gives by its cursor, and the variable 181 writes the pick to (game-scripts.md,
 // Commands 180 and 181).
 inline constexpr std::array<std::uint16_t, 3> kStarters{387, 390, 393};
@@ -844,6 +847,8 @@ struct ScriptState {
 	bool extraSaveAsked = false;
 	// Both screens show only the black backdrop, from 337 until a fade starts (188), for whoever draws them.
 	bool screensBlank = false;
+	// The field map is closed, from 504 until 161 starts it again (game-scripts.md, Command 504), for the field (O135).
+	bool fieldClosed = false;
 	// From 150 until whoever keeps the party calls giftTaken.
 	std::optional<Gift> gift;
 	bool giftAdded = false;

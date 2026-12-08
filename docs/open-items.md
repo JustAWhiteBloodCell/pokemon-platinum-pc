@@ -118,3 +118,4 @@
 | O132 | Command 811 (game-scripts.md, Command 811): play keeps no party member's section B + 0x18 bit 0, so it gives no `Input::partyEventSlots` and 811 stops its script | The 5 scripts with 811 (files 233, 330 and 491) stop in play |
 | O133 | Command 726 (game-scripts.md, Command 726): play does not make the extra save data or set bit 0 of section 10 + 0x74D, so it never clears `ScriptState::extraSaveAsked`, and the game's 436 frames are not kept | A script with 726 waits for ever in play |
 | O134 | Command 695 (game-scripts.md, Command 695): play gives no `Input::partyBadSlots`, so 695 stops its script; the game's 2 or 3 frames of scan when no member is bad are not kept | The 5 scripts with 695 stop in play |
+| O135 | Command 504 (game-scripts.md, Command 504): play does not close the field map while `ScriptState::fieldClosed` is set; it goes on drawing and running the map until 161 | The map still shows and runs between a script's 504 and its 161 |

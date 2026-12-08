@@ -34,7 +34,7 @@ constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 1
 						callScript = 20, endCalled = 21, getMovement = 685,
 						bufferRivalName = 206, getDoubleTrainer = 233, move = 94, waitMoves = 95,
 						trainerMusic = 234, canFightDouble = 238,
-						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808, waitKeyOrWay = 50, hasSpecies = 610, hasEventMember = 811, setUpOwnMenuToo = 69, makeExtraSave = 726, hasBadEgg = 695, addListedPerson = 785, removeListedPerson = 786,
+						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808, waitKeyOrWay = 50, hasSpecies = 610, hasEventMember = 811, setUpOwnMenuToo = 69, makeExtraSave = 726, hasBadEgg = 695, closeField = 504, addListedPerson = 785, removeListedPerson = 786,
 						showBoard = 54, buildBoard = 55, boardRequest = 56, waitBoard = 57, boardPage = 58, leaveSign = 59, yesNo = 62,
 						settleTalker = 523,
 						openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232,
@@ -3052,6 +3052,32 @@ void bagTests() {
 				PT_CHECK(script::load(script::save(s)) == s);
 		}
 		PT_CHECK(steps == script::kFieldRestartFrames + 1 && script::variable(s, 0x4000) == 1);
+	}
+	// 504 closes the field map and holds its script 7 frames, 2 with the map closed already; 161 starts it again
+	// (tools/harness/script_mapclose.py).
+	{
+		const auto closing = [&](std::vector<std::uint16_t> ops) {
+			Builder f(1);
+			f.entry(0);
+			for (const std::uint16_t op : ops) {
+				f.op(op);
+			}
+			f.op(setNumber).u16(0x4000).u16(1).op(cmd::end);
+			const Blob file = f.done();
+			script::ScriptState cs;
+			PT_CHECK(script::start(cs, one(file), {0, 0, 0}));
+			int steps = 0;
+			while (steps < 100 && !cs.contexts.empty()) {
+				PT_CHECK(script::step(cs, commands, one(file)));
+				PT_CHECK(script::load(script::save(cs)) == cs);
+				++steps;
+			}
+			return std::pair{steps, cs.fieldClosed};
+		};
+		using script::kFieldCloseFrames, script::kFieldClosedFrames, script::kFieldRestartFrames;
+		PT_CHECK((closing({closeField}) == std::pair{kFieldCloseFrames + 1, true}));
+		PT_CHECK((closing({closeField, restartField}) == std::pair{kFieldCloseFrames + kFieldRestartFrames + 1, false}));
+		PT_CHECK((closing({closeField, closeField}) == std::pair{kFieldCloseFrames + kFieldClosedFrames + 1, true}));
 	}
 	// 337 blanks the screens and goes on; a fade (188) shows them again (tools/harness/script_blank.py).
 	{

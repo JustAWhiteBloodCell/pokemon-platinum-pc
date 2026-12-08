@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 101;
+constexpr std::uint32_t kVersion = 102;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -476,7 +476,7 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.sequenceVolume ? 1 : 0, 1);
 	put(out, s.sequenceVolume.value_or(SequenceVolume{}).sequence, 2);
 	put(out, s.sequenceVolume.value_or(SequenceVolume{}).volume, 1);
-	put(out, s.screensBlank ? 1 : 0, 1);
+	put(out, packed({s.screensBlank, s.fieldClosed}), 1);
 	put(out, s.gift ? 1 : 0, 1);
 	put(out, s.gift.value_or(Gift{}).species, 2);
 	put(out, s.gift.value_or(Gift{}).level, 1);
@@ -1161,11 +1161,9 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	if (asked == 1) {
 		s.sequenceVolume = volume;
 	}
-	const auto blank = r.get(1);
-	if (blank > 1) {
-		return fail("the script state has a bad blank screen mark");
+	if (!unpack(r.get(1), {&s.screensBlank, &s.fieldClosed})) {
+		return fail("the script state has a bad blank screen or closed field mark");
 	}
-	s.screensBlank = blank == 1;
 	const auto giving = r.get(1);
 	Gift gift;
 	gift.species = static_cast<std::uint16_t>(r.get(2));
