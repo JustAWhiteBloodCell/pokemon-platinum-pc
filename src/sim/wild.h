@@ -15,6 +15,7 @@
 #include "sim/battle.h"
 #include "sim/encounter.h"
 #include "sim/rng.h"
+#include "sim/traded.h"
 
 // Meeting wild Pokémon on the field and the battle that follows, up to the return to the field (docs/re/encounters.md,
 // "Encounter tiles"; docs/re/battle.md). The field's own step is sim::Field's; this is what happens after it lands on a
@@ -130,6 +131,9 @@ struct State {
 	std::array<bool, boxSlotCount> boxFilled{};  // the slots that hold a Pokémon, the save's and `boxed`
 	std::vector<Boxed> boxed;                    // in the order caught
 	std::vector<Catch> caught;                   // every catch since the start, in the party or a box
+	// Every Pokémon received in an in-game trade, in the party or a box: what its saved entry keeps beyond the battler,
+	// found by personality (trade.md, The swap).
+	std::vector<trade::Traded> traded;
 	DexBits dexCaught{}, dexSeen{};
 	// The battle's place and terrain (Catch), set when a wild battle starts.
 	PlayTime playTime{};  // the play's caller advances it each frame (advance)

@@ -47,6 +47,7 @@ Result<Battler> built(std::uint16_t species, std::uint8_t level, std::uint32_t p
 	Battler b;
 	b.species = species;
 	b.level = level;
+	b.friendship = record.friendship;
 	b.types = record.types;
 	b.personality = personality;
 	b.ivs = ivs;

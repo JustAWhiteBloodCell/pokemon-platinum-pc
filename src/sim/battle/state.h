@@ -44,6 +44,9 @@ struct Battler {
 	// The party entry's name in the game's character codes, 0xFFFF after the last (saves.md); all 0 for none, where
 	// the species' name stands.
 	std::array<std::uint16_t, 11> nickname{};
+	// The party entry's friendship (saves.md, Party entry: block A +0x0C); the species' base value for one built here.
+	// No battle changes it yet.
+	std::uint8_t friendship = 0;
 	bool operator==(const Battler &) const = default;
 };
 
@@ -193,7 +196,7 @@ struct Turn {
 
 // One battler as bytes, as the battle state keeps it, for a party kept beside a battle; no version or checksum of its
 // own. loadBattler reads at `at` and moves it past.
-inline constexpr std::size_t kBattlerBytes = 2 + 2 + 1 + 10 + 4 + 8 + 4 + 8 + 4 + 4 + 2 + 1 + 4 + 4 + 4 + 4 + 4 + 6 + 4 + 22;
+inline constexpr std::size_t kBattlerBytes = 2 + 2 + 1 + 10 + 4 + 8 + 4 + 8 + 4 + 4 + 2 + 1 + 4 + 4 + 4 + 4 + 4 + 6 + 4 + 22 + 1;
 
 void saveBattler(std::vector<std::uint8_t> &out, const Battler &battler);
 

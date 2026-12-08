@@ -877,8 +877,10 @@ void multis() {
 		return;
 	PT_CHECK(s.doubles->multi && s.doubles->aiFlags == 4 && s.doubles->partnerFlags == 5 && s.doubles->secondFlags == 6);
 	PT_CHECK(s.doubles->battlers[2].species == 2 && s.doubles->battlers[2].trainerId == 0 && s.doubles->playerReserves == 1);
+	s.traded.push_back({.personality = 0x1234u, .trainerName = {0x12B, 0xFFFF}, .trainerGender = 1, .language = 2,
+	                    .level = 9, .contest = {1, 2, 3, 4, 5}});
 	auto saved = wild::load(wild::save(s));
-	PT_CHECK(saved && *saved == s);
+	PT_CHECK(saved && *saved == s && saved->traded.size() == 1);
 	const std::uint32_t experience = s.party[0].experience;
 	for (int i = 0; i < 20 && s.doubles; ++i) {
 		const std::uint8_t foe = s.doubles->battlers[1].hp > 0 ? 1 : 3;
@@ -928,12 +930,14 @@ void gifts() {
 	s.field.state = 0x12345678u;
 	s.trainerId = 0xC8CE7175u;
 	s.party = {member(50, 30)};
+	w.battle.species[2].friendship = 70;  // the species' base, which a gift starts with
 	auto got = wild::receive(s, w, 1, 2, 5, 0);
 	PT_CHECK(got && *got && s.party.size() == 2);
 	if (s.party.size() == 2) {
 		const Battler &b = s.party[1];
 		PT_CHECK(b.species == 2 && b.level == 5 && b.personality == 0x84EA0B71u && b.ivs == 0x3A70598Au);
 		PT_CHECK(b.trainerId == 0xC8CE7175u && b.experience == 5000 && b.hp == b.maxHp && b.moves[0] == 33);
+		PT_CHECK(b.friendship == 70);
 	}
 	PT_CHECK(s.caught.size() == 1 && s.caught[0] == (wild::Catch{0x84EA0B71u, 4, 9, 24, 5}));
 	PT_CHECK((s.dexCaught[0] & 2) != 0 && (s.dexSeen[0] & 2) != 0);

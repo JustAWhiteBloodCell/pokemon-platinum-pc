@@ -48,7 +48,7 @@ Result<battle::Battler> fighterOf(const battle::Battler &member, const World &wo
 }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'W', 'S'};
-constexpr std::uint32_t kVersion = 27;
+constexpr std::uint32_t kVersion = 28;
 constexpr unsigned kShiftBit = 1, kOfferedBit = 2;  // the save's style byte
 
 void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes) {
@@ -1030,6 +1030,17 @@ std::vector<std::uint8_t> save(const State &s) {
 		put(out, k.terrain.value_or(0), 1);
 		put(out, k.level, 1);
 	}
+	put(out, s.traded.size(), 2);
+	for (const trade::Traded &t : s.traded) {
+		put(out, t.personality, 4);
+		for (std::uint16_t ch : t.trainerName) {
+			put(out, ch, 2);
+		}
+		put(out, t.trainerGender, 1);
+		put(out, t.language, 1);
+		put(out, t.level, 1);
+		out.insert(out.end(), t.contest.begin(), t.contest.end());
+	}
 	for (const DexBits *bits : {&s.dexCaught, &s.dexSeen}) {
 		for (const std::uint8_t b : *bits) {
 			put(out, b, 1);
@@ -1161,6 +1172,21 @@ Result<State> load(std::span<const std::uint8_t> bytes) {
 			k.terrain = terrain;
 		}
 		s.caught.push_back(k);
+	}
+	const std::uint64_t trades = r.get(2);
+	for (std::uint64_t i = 0; i < trades && !r.cut; ++i) {
+		trade::Traded t;
+		t.personality = static_cast<std::uint32_t>(r.get(4));
+		for (std::uint16_t &ch : t.trainerName) {
+			ch = static_cast<std::uint16_t>(r.get(2));
+		}
+		t.trainerGender = static_cast<std::uint8_t>(r.get(1));
+		t.language = static_cast<std::uint8_t>(r.get(1));
+		t.level = static_cast<std::uint8_t>(r.get(1));
+		for (std::uint8_t &c : t.contest) {
+			c = static_cast<std::uint8_t>(r.get(1));
+		}
+		s.traded.push_back(t);
 	}
 	for (DexBits *bits : {&s.dexCaught, &s.dexSeen}) {
 		for (std::uint8_t &b : *bits) {
