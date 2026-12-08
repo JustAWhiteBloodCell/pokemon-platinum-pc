@@ -130,6 +130,23 @@ std::vector<bool> pageBreaks(const IntroTalk &t, const IntroArt &art) {
 
 std::size_t pageLetters(const IntroTalk &t, const IntroArt &art) { return pageBreaks(t, art).size(); }
 
+// What a step does as it begins, one handler per kind in TalkOp::Kind's order (Show steps are taken before).
+void beginNothing(IntroTalk &, const Op &) {}
+void beginSay(IntroTalk &t, const Op &op) {
+	t.line = static_cast<std::uint16_t>(op.entry + (op.byGender && t.girl ? 1 : 0));
+	beginPage(t, 0);
+}
+void beginMenu(IntroTalk &t, const Op &) { t.menuOpen = true; }
+void beginLeave(IntroTalk &t, const Op &) { t.leaving = 0; }
+void beginNaming(IntroTalk &t, const Op &) {
+	t.naming = false;
+	t.namingScreen = {};
+}
+void beginDone(IntroTalk &t, const Op &) { t.done = true; }
+constexpr std::array<void (*)(IntroTalk &, const Op &), 10> kEnters{
+	beginNothing, beginSay, beginMenu, beginNothing, beginLeave, beginMenu, beginMenu, beginNaming, beginMenu, beginDone};
+static_assert(kEnters.size() == static_cast<std::size_t>(K::Done) + 1);
+
 // The next step: starts a Show's figure change (Rowan's first coming at once), and the line of a Say.
 void enter(IntroTalk &t, std::uint8_t at) {
 	const bool fromMenu = t.menuOpen;
@@ -156,32 +173,7 @@ void enter(IntroTalk &t, std::uint8_t at) {
 		t.done = true;
 		return;
 	}
-	const Op &op = kOps[t.at];
-	switch (op.kind) {
-	case K::Say:
-		t.line = static_cast<std::uint16_t>(op.entry + (op.byGender && t.girl ? 1 : 0));
-		beginPage(t, 0);
-		break;
-	case K::InfoMenu:
-	case K::YesNo:
-	case K::RivalMenu:
-	case K::Gender:
-		t.menuOpen = true;
-		break;
-	case K::NamePlayer:
-		t.naming = false;
-		t.namingScreen = {};
-		break;
-	case K::Done:
-		t.done = true;
-		break;
-	case K::Leave:
-		t.leaving = 0;
-		break;
-	case K::Ball:
-	case K::Show:
-		break;
-	}
+	kEnters[static_cast<std::size_t>(kOps[t.at].kind)](t, kOps[t.at]);
 }
 
 void next(IntroTalk &t) { enter(t, static_cast<std::uint8_t>(t.at + 1)); }
@@ -327,6 +319,231 @@ std::uint8_t talkBrightness(const IntroTalk &t) {
 								  : static_cast<std::uint8_t>(std::min(int{kBlendFull}, (*t.fading - kFadeDelay) / kFadeStep));
 }
 
+namespace {
+
+// What runs before the step's own input, in order; each returns whether it took the frame.
+bool runFade(IntroTalk &t) {
+	if (!t.fading) {
+		return false;
+	}
+	if (++*t.fading >= kFadeFrames) {
+		t.fading.reset();
+	}
+	return true;
+}
+
+bool runChange(IntroTalk &t) {
+	if (!t.change) {
+		return false;
+	}
+	const Op &op = kOps[t.at];
+	const std::int32_t at = ++t.change->frames - t.change->start;
+	const std::int32_t end = kChangeLine + op.before + op.after;
+	const bool line = t.at + 1u < kOps.size() && kOps[t.at + 1u].kind == K::Say;
+	// A line's first letter shows kLetterFrames - 1 frames after its page begins (beginPage).
+	if (at >= (line ? end - (kLetterFrames - 1) : end)) {
+		t.change.reset();
+		if (t.at + 1u < kOps.size() && kOps[t.at + 1u].kind == K::Done) {
+			t.closing = 0;
+		} else {
+			next(t);
+		}
+	}
+	return true;
+}
+
+bool runBall(IntroTalk &t) {
+	if (!t.ball || *t.ball >= kBallSettled) {
+		return false;
+	}
+	++*t.ball;
+	if (*t.ball == kBallSoundFrame) {
+		t.sounds.push_back(kBallSound);
+	} else if (*t.ball == kBallCryFrame) {
+		t.cry = kBallSpecies;
+	}
+	if (*t.ball == kBallSettled) {
+		next(t);
+	}
+	return true;
+}
+
+bool runLeave(IntroTalk &t) {
+	if (!t.leaving) {
+		return false;
+	}
+	if (++*t.leaving >= kAfterLine + kLeaveLine - (kLetterFrames - 1)) {
+		t.leaving.reset();
+		t.ball.reset();
+		next(t);
+	}
+	return true;
+}
+
+bool runClosing(IntroTalk &t) {
+	if (!t.closing) {
+		return false;
+	}
+	if (++*t.closing >= kCloseEnd) {
+		t.closing.reset();
+		next(t);
+	}
+	return true;
+}
+
+// Printing: presses wait for the page; a hold of two frames or more prints a letter each frame.
+bool runPrinting(IntroTalk &t, const IntroArt &art, bool holding, bool heldBefore) {
+	if (!talkBusy(t, art)) {
+		return false;
+	}
+	if (++t.tick >= kLetterFrames || (holding && heldBefore)) {
+		// After a line break, as after a new page, the next letter comes a frame sooner.
+		const std::vector<bool> breaks = pageBreaks(t, art);
+		t.tick = t.letters < breaks.size() && breaks[t.letters] ? 1 : 0;
+		++t.letters;
+	}
+	return true;
+}
+
+bool runNaming(IntroTalk &t, input::Actions pressed, const IntroArt &art) {
+	if (!t.naming) {
+		return false;
+	}
+	stepNaming(t.namingScreen, pressed, art.naming.keys);
+	if (t.namingScreen.done) {
+		(*t.naming ? t.rival : t.player) = t.namingScreen.name;
+		t.naming.reset();
+		next(t);
+	}
+	return true;
+}
+
+std::uint16_t linePages(const IntroTalk &t, const IntroArt &art) {
+	return t.line && *t.line < art.talk.size() ? pagesOf(art.talk[*t.line]) : 1;
+}
+
+// An info branch's lines, then the menu again.
+bool runInfoPages(IntroTalk &t, bool confirm, const IntroArt &art) {
+	if (t.pages.empty()) {
+		return false;
+	}
+	if (!confirm) {
+		return true;
+	}
+	pagePressed(t, false);
+	if (t.page + 1 < linePages(t, art)) {
+		beginPage(t, static_cast<std::uint16_t>(t.page + 1));
+		return true;
+	}
+	t.pages.erase(t.pages.begin());
+	if (t.pages.empty()) {
+		t.line = kInfoQuestion;
+		t.page = static_cast<std::uint16_t>(pagesOf(art.talk[kInfoQuestion]) - 1);
+		t.letters = pageLetters(t, art);
+		t.menuOpen = true;
+	} else {
+		t.line = t.pages.front();
+		beginPage(t, 0);
+	}
+	return true;
+}
+
+// A frame's input as the steps read it.
+struct Press {
+	input::Actions pressed;
+	bool confirm = false, cancel = false;
+};
+
+// What a step does with the input, one handler per kind in TalkOp::Kind's order.
+void pressNothing(IntroTalk &, const Op &, const Press &, const IntroArt &) {}
+
+void pressSay(IntroTalk &t, const Op &, const Press &p, const IntroArt &art) {
+	if (!p.confirm) {
+		return;
+	}
+	const std::uint16_t pages = linePages(t, art);
+	pagePressed(t, t.page + 1 >= pages);
+	if (t.page + 1 < pages) {
+		beginPage(t, static_cast<std::uint16_t>(t.page + 1));
+	} else {
+		next(t);  // the box keeps the last page, whole, under a menu
+	}
+}
+
+void pressInfoMenu(IntroTalk &t, const Op &, const Press &p, const IntroArt &) {
+	moveCursor(t, p.pressed, kInfoMenuRows);
+	if (!p.confirm) {
+		return;
+	}
+	t.sounds.push_back(kSelectSound);
+	t.menuOpen = false;
+	if (t.cursor == kInfoNone) {
+		next(t);
+		return;
+	}
+	const std::span<const std::uint16_t> lines =
+		t.cursor == 0 ? std::span<const std::uint16_t>(kControlLines) : std::span<const std::uint16_t>(kAdventureLines);
+	t.pages.assign(lines.begin(), lines.end());
+	t.line = t.pages.front();
+	beginPage(t, 0);
+}
+
+void pressBall(IntroTalk &t, const Op &, const Press &p, const IntroArt &) {
+	if (p.confirm) {
+		t.ball = 0;
+	}
+}
+
+void pressGender(IntroTalk &t, const Op &, const Press &p, const IntroArt &) {
+	if (pressedOf(p.pressed, input::Action::Left) || pressedOf(p.pressed, input::Action::Right)) {
+		t.girl = !t.girl;
+		t.sounds.push_back(kSelectSound);
+	}
+	if (p.confirm) {
+		t.figure = t.girl ? Figure::Girl : Figure::Boy;
+		next(t);
+	}
+}
+
+void pressYesNo(IntroTalk &t, const Op &op, const Press &p, const IntroArt &) {
+	moveCursor(t, p.pressed, kYesNoRows);
+	if (!p.confirm && !p.cancel) {
+		return;
+	}
+	t.sounds.push_back(kSelectSound);
+	if (p.confirm && t.cursor == 0) {
+		next(t);
+		return;
+	}
+	if (op.clearName) {
+		t.player.clear();
+	}
+	enter(t, op.back);
+}
+
+void pressRivalMenu(IntroTalk &t, const Op &, const Press &p, const IntroArt &art) {
+	moveCursor(t, p.pressed, kRivalMenuRows);
+	if (!p.confirm) {
+		return;
+	}
+	t.sounds.push_back(kSelectSound);
+	if (t.cursor == 0) {
+		t.menuOpen = false;
+		t.naming = true;
+		t.namingScreen = {};
+	} else {
+		t.rival = wordOf(art, static_cast<std::uint16_t>(kRivalRows + t.cursor));
+		next(t);
+	}
+}
+
+constexpr std::array<void (*)(IntroTalk &, const Op &, const Press &, const IntroArt &), 10> kPresses{
+	pressNothing, pressSay, pressInfoMenu, pressBall, pressNothing, pressGender, pressYesNo, pressNothing, pressRivalMenu,
+	pressNothing};
+static_assert(kPresses.size() == static_cast<std::size_t>(K::Done) + 1);
+
+}  // namespace
+
 void stepTalk(IntroTalk &t, input::Actions pressed, const IntroArt &art, input::Actions held) {
 	using input::Action;
 	t.sounds.clear();
@@ -337,175 +554,13 @@ void stepTalk(IntroTalk &t, input::Actions pressed, const IntroArt &art, input::
 	}
 	countMusic(t);
 	const bool holding = pressedOf(held, Action::Confirm), heldBefore = std::exchange(t.held, holding);
-	if (t.fading) {
-		if (++*t.fading >= kFadeFrames) {
-			t.fading.reset();
-		}
-		return;
-	}
-	if (t.change) {
-		const Op &op = kOps[t.at];
-		const std::int32_t at = ++t.change->frames - t.change->start;
-		const std::int32_t end = kChangeLine + op.before + op.after;
-		const bool line = t.at + 1u < kOps.size() && kOps[t.at + 1u].kind == K::Say;
-		// A line's first letter shows kLetterFrames - 1 frames after its page begins (beginPage).
-		if (at >= (line ? end - (kLetterFrames - 1) : end)) {
-			t.change.reset();
-			if (t.at + 1u < kOps.size() && kOps[t.at + 1u].kind == K::Done) {
-				t.closing = 0;
-			} else {
-				enter(t, static_cast<std::uint8_t>(t.at + 1));
-			}
-		}
-		return;
-	}
-	if (t.ball && *t.ball < kBallSettled) {
-		++*t.ball;
-		if (*t.ball == kBallSoundFrame) {
-			t.sounds.push_back(kBallSound);
-		} else if (*t.ball == kBallCryFrame) {
-			t.cry = kBallSpecies;
-		}
-		if (*t.ball == kBallSettled) {
-			enter(t, static_cast<std::uint8_t>(t.at + 1));
-		}
-		return;
-	}
-	if (t.leaving) {
-		if (++*t.leaving >= kAfterLine + kLeaveLine - (kLetterFrames - 1)) {
-			t.leaving.reset();
-			t.ball.reset();
-			enter(t, static_cast<std::uint8_t>(t.at + 1));
-		}
-		return;
-	}
-	if (t.closing) {
-		if (++*t.closing >= kCloseEnd) {
-			t.closing.reset();
-			enter(t, static_cast<std::uint8_t>(t.at + 1));
-		}
-		return;
-	}
-	if (talkBusy(t, art)) {
-		// Printing: presses wait for the page; a hold of two frames or more prints a letter each frame.
-		if (++t.tick >= kLetterFrames || (holding && heldBefore)) {
-			// After a line break, as after a new page, the next letter comes a frame sooner.
-			const std::vector<bool> breaks = pageBreaks(t, art);
-			t.tick = t.letters < breaks.size() && breaks[t.letters] ? 1 : 0;
-			++t.letters;
-		}
-		return;
-	}
-	if (t.naming) {
-		stepNaming(t.namingScreen, pressed, art.naming.keys);
-		if (t.namingScreen.done) {
-			(*t.naming ? t.rival : t.player) = t.namingScreen.name;
-			t.naming.reset();
-			next(t);
-		}
-		return;
-	}
-	const bool confirm = pressedOf(pressed, Action::Confirm), cancel = pressedOf(pressed, Action::Cancel);
-	if (!t.pages.empty()) {
-		// An info branch's lines, then the menu again.
-		if (confirm) {
-			const std::uint16_t pages = t.line && *t.line < art.talk.size() ? pagesOf(art.talk[*t.line]) : 1;
-			pagePressed(t, false);
-			if (t.page + 1 < pages) {
-				beginPage(t, static_cast<std::uint16_t>(t.page + 1));
-			} else {
-				t.pages.erase(t.pages.begin());
-				if (t.pages.empty()) {
-					t.line = kInfoQuestion;
-					t.page = static_cast<std::uint16_t>(pagesOf(art.talk[kInfoQuestion]) - 1);
-					t.letters = pageLetters(t, art);
-					t.menuOpen = true;
-				} else {
-					t.line = t.pages.front();
-					beginPage(t, 0);
-				}
-			}
-		}
+	const Press press{pressed, pressedOf(pressed, Action::Confirm), pressedOf(pressed, Action::Cancel)};
+	if (runFade(t) || runChange(t) || runBall(t) || runLeave(t) || runClosing(t) ||
+		runPrinting(t, art, holding, heldBefore) || runNaming(t, pressed, art) || runInfoPages(t, press.confirm, art)) {
 		return;
 	}
 	const Op &op = kOps[t.at];
-	switch (op.kind) {
-	case K::Say:
-		if (confirm) {
-			const std::uint16_t pages = t.line && *t.line < art.talk.size() ? pagesOf(art.talk[*t.line]) : 1;
-			pagePressed(t, t.page + 1 >= pages);
-			if (t.page + 1 < pages) {
-				beginPage(t, static_cast<std::uint16_t>(t.page + 1));
-			} else {
-				next(t);  // the box keeps the last page, whole, under a menu
-			}
-		}
-		break;
-	case K::InfoMenu:
-		moveCursor(t, pressed, kInfoMenuRows);
-		if (confirm) {
-			t.sounds.push_back(kSelectSound);
-			t.menuOpen = false;
-			if (t.cursor == kInfoNone) {
-				next(t);
-			} else {
-				const std::span<const std::uint16_t> lines = t.cursor == 0 ? std::span<const std::uint16_t>(kControlLines)
-																		   : std::span<const std::uint16_t>(kAdventureLines);
-				t.pages.assign(lines.begin(), lines.end());
-				t.line = t.pages.front();
-				beginPage(t, 0);
-			}
-		}
-		break;
-	case K::Ball:
-		if (confirm) {
-			t.ball = 0;
-		}
-		break;
-	case K::Gender:
-		if (pressedOf(pressed, Action::Left) || pressedOf(pressed, Action::Right)) {
-			t.girl = !t.girl;
-			t.sounds.push_back(kSelectSound);
-		}
-		if (confirm) {
-			t.figure = t.girl ? Figure::Girl : Figure::Boy;
-			next(t);
-		}
-		break;
-	case K::YesNo:
-		moveCursor(t, pressed, kYesNoRows);
-		if (confirm || cancel) {
-			t.sounds.push_back(kSelectSound);
-			if (confirm && t.cursor == 0) {
-				next(t);
-			} else {
-				if (op.clearName) {
-					t.player.clear();
-				}
-				enter(t, op.back);
-			}
-		}
-		break;
-	case K::RivalMenu:
-		moveCursor(t, pressed, kRivalMenuRows);
-		if (confirm) {
-			t.sounds.push_back(kSelectSound);
-			if (t.cursor == 0) {
-				t.menuOpen = false;
-				t.naming = true;
-				t.namingScreen = {};
-			} else {
-				t.rival = wordOf(art, static_cast<std::uint16_t>(kRivalRows + t.cursor));
-				next(t);
-			}
-		}
-		break;
-	case K::NamePlayer:
-	case K::Show:
-	case K::Leave:
-	case K::Done:
-		break;
-	}
+	kPresses[static_cast<std::size_t>(op.kind)](t, op, press, art);
 }
 
 rom::Result<IntroArt> readIntroArt(const fs::Tree &tree) {
@@ -579,69 +634,174 @@ rom::Result<IntroArt> readIntroArt(const fs::Tree &tree) {
 	return art;
 }
 
-render::Picture talkPicture(const IntroArt &art, const IntroTalk &t) {
-	if (t.naming) {
-		return namingPicture(art.naming, t.namingScreen, *t.naming);
+namespace {
+
+// A menu's look: its words from `firstWord`, its rows and width, its window's x, and whether the figure stands beside
+// it (intro.md, Menus).
+struct MenuLook {
+	std::uint16_t firstWord = 0;
+	std::uint8_t rows = 0;
+	std::uint32_t columns = 0;
+	std::int32_t x = 0;
+	bool beside = false;
+};
+static_assert(kNoWord == kYesWord + 1);
+constexpr MenuLook kNoMenu{};
+// By TalkOp::Kind; the gender choice and the steps without a menu draw none.
+constexpr std::array<MenuLook, 10> kMenus{
+	kNoMenu,
+	kNoMenu,
+	MenuLook{kInfoRows, kInfoMenuRows, kInfoColumns, kInfoMenuX, true},
+	kNoMenu,
+	kNoMenu,
+	kNoMenu,
+	MenuLook{kYesWord, kYesNoRows, kYesNoColumns, kMenuX, false},
+	kNoMenu,
+	MenuLook{kRivalRows, kRivalMenuRows, kListColumns, kMenuX, true},
+	kNoMenu,
+};
+static_assert(kMenus.size() == static_cast<std::size_t>(K::Done) + 1);
+
+const MenuLook &openMenu(const IntroTalk &t) {
+	return t.menuOpen && t.at < kOps.size() ? kMenus[static_cast<std::size_t>(kOps[t.at].kind)] : kNoMenu;
+}
+
+// The figures' art by Figure; Both stands the boy and the girl apart.
+constexpr std::array<std::optional<FigureArt>, 6> kFigureArts{std::nullopt, kRowanArt, kBoyArt, kGirlArt, kRivalArt,
+															   std::nullopt};
+
+// Each colour channel of the picture through `change`, on 5-bit values.
+template <class Change>
+void eachChannel(render::Picture &out, Change change) {
+	for (std::size_t i = 0; i < out.rgba.size(); i += render::kRgbaBytes) {
+		for (std::size_t c = 0; c < render::kColorChannels; ++c) {
+			out.rgba[i + c] = widen5(change(narrow8(out.rgba[i + c])));
+		}
 	}
-	render::Picture out = blackScreen();
-	std::vector<std::uint16_t> colors = art.colors;
-	if (t.lit) {
-		putLayer(out, art.background, art.backgroundTiles, colors, 0, 0);
-	}
+}
+
+// The figures as the talk shows them, over the background.
+class FigureLayer {
+public:
+	FigureLayer(const IntroArt &art, render::Picture &out) : art_(art), out_(out), colors_(art.colors) {}
+
 	// A figure at `shown` sixteenths over what is under it (intro.md, Figure changes).
-	const auto stand = [&](std::size_t f, std::int32_t dx, std::uint8_t shown, const formats::g2d::Tiles *tiles = nullptr) {
+	void stand(std::size_t f, std::int32_t dx, std::uint8_t shown, const formats::g2d::Tiles *tiles = nullptr) {
 		if (shown == 0) {
 			return;
 		}
-		std::copy(art.figureColors[f].begin(), art.figureColors[f].end(),
-				  colors.begin() + static_cast<std::ptrdiff_t>(kRowColors * kFigureRow[f]));
+		std::copy(art_.figureColors[f].begin(), art_.figureColors[f].end(),
+				  colors_.begin() + static_cast<std::ptrdiff_t>(kRowColors * kFigureRow[f]));
 		render::Picture layer{{kScreenWidth, kScreenHeight},
 							  std::vector<std::uint8_t>(std::size_t{kScreenWidth} * kScreenHeight * render::kRgbaBytes, 0)};
-		putLayer(layer, art.figureScreen, tiles ? *tiles : art.figures[f], colors, dx, kFigureRow[f]);
-		for (std::size_t i = 0; i < out.rgba.size(); i += render::kRgbaBytes) {
+		putLayer(layer, art_.figureScreen, tiles ? *tiles : art_.figures[f], colors_, dx, kFigureRow[f]);
+		for (std::size_t i = 0; i < out_.rgba.size(); i += render::kRgbaBytes) {
 			if (layer.rgba[i + render::kAlpha] == 0) {
 				continue;
 			}
 			for (std::size_t c = 0; c < render::kColorChannels; ++c) {
 				const unsigned five = std::min(unsigned{kChannelMask},
-											   (narrow8(layer.rgba[i + c]) * shown + narrow8(out.rgba[i + c]) * (kBlendFull - shown)) /
+											   (narrow8(layer.rgba[i + c]) * shown + narrow8(out_.rgba[i + c]) * (kBlendFull - shown)) /
 												   kBlendFull);
-				out.rgba[i + c] = widen5(five);
+				out_.rgba[i + c] = widen5(five);
 			}
 		}
-	};
-	const bool list = t.menuOpen && t.at < kOps.size() && (kOps[t.at].kind == K::InfoMenu || kOps[t.at].kind == K::RivalMenu);
-	const std::int32_t dx = list ? kBesideMenu : 0;
-	const auto draw = [&](Figure figure, std::uint8_t shown, std::uint8_t second) {
-		switch (figure) {
-		case Figure::Rowan: stand(kRowanArt, dx, shown); break;
-		case Figure::Boy: stand(kBoyArt, dx, shown); break;
-		case Figure::Girl: stand(kGirlArt, dx, shown); break;
-		case Figure::Rival: stand(kRivalArt, dx, shown); break;
-		case Figure::Both:
+	}
+
+	// `figure` at `shown`; with Both, the girl at `second`.
+	void draw(Figure figure, std::int32_t dx, std::uint8_t shown, std::uint8_t second) {
+		if (figure == Figure::Both) {
 			stand(kBoyArt, kBothShift, shown);
 			stand(kGirlArt, -kBothShift, second);
-			break;
-		case Figure::None: break;
+		} else if (const auto f = kFigureArts[static_cast<std::size_t>(figure)]) {
+			stand(*f, dx, shown);
 		}
-	};
-	bool boxGone = false;
+	}
+
+private:
+	const IntroArt &art_;
+	render::Picture &out_;
+	std::vector<std::uint16_t> colors_;
+};
+
+// The figures for the step; returns whether the message box has gone.
+bool drawFigures(render::Picture &out, const IntroArt &art, const IntroTalk &t) {
+	FigureLayer figures(art, out);
+	const std::int32_t dx = openMenu(t).beside ? kBesideMenu : 0;
 	if (t.change) {
 		const Op &op = kOps[t.at];
 		const std::int32_t at = t.change->frames - t.change->start;
-		draw(t.change->from, static_cast<std::uint8_t>(kBlendFull - changeLevel(at, kChangeOut)), kBlendFull);
-		draw(t.figure, changeLevel(at, kChangeIn + op.before), changeLevel(at, kChangeSecond + op.before));
+		figures.draw(t.change->from, dx, static_cast<std::uint8_t>(kBlendFull - changeLevel(at, kChangeOut)), kBlendFull);
+		figures.draw(t.figure, dx, changeLevel(at, kChangeIn + op.before), changeLevel(at, kChangeSecond + op.before));
 		// Before the end, the box goes as the old figure has faded (intro.md, Figure changes).
-		boxGone = t.at + 1u < kOps.size() && kOps[t.at + 1u].kind == K::Done && at >= kChangeOut + kBoxAfterFade;
-	} else if (t.closing && *t.closing >= kShrinkSteps[0]) {
+		return t.at + 1u < kOps.size() && kOps[t.at + 1u].kind == K::Done && at >= kChangeOut + kBoxAfterFade;
+	}
+	if (t.closing && *t.closing >= kShrinkSteps[0]) {
 		const auto step = static_cast<std::size_t>(std::ranges::count_if(kShrinkSteps, [&](std::uint16_t s) { return *t.closing >= s; }) - 1);
 		const bool girl = t.figure == Figure::Girl;
-		stand(girl ? kGirlArt : kBoyArt, 0, kBlendFull, girl ? &art.girlShrink[step] : &art.boyShrink[step]);
-		boxGone = true;
-	} else {
-		draw(t.figure, kBlendFull, kBlendFull);
-		boxGone = t.closing.has_value();
+		figures.stand(girl ? kGirlArt : kBoyArt, 0, kBlendFull, girl ? &art.girlShrink[step] : &art.boyShrink[step]);
+		return true;
 	}
+	figures.draw(t.figure, dx, kBlendFull, kBlendFull);
+	return t.closing.has_value();
+}
+
+// The ball's Pokémon, tinted and at `shown` sixteenths over the picture.
+void drawBallPokemon(render::Picture &out, const formats::Image &p, const BallPose &pose, unsigned shown) {
+	for (std::uint32_t y = 0; pose.shown && y < p.height; ++y) {
+		for (std::uint32_t x = 0; x < p.width; ++x) {
+			const std::size_t from = (std::size_t{y} * p.width + x) * render::kRgbaBytes;
+			const std::int64_t tx = std::int64_t{pose.x} - kBallPictureLeft + x, ty = std::int64_t{pose.y} - kBallPictureTop + y;
+			if (p.rgba[from + render::kAlpha] == 0 || tx < 0 || ty < 0 || tx >= out.extent.width || ty >= out.extent.height) {
+				continue;
+			}
+			const std::size_t to =
+				(static_cast<std::size_t>(ty) * out.extent.width + static_cast<std::size_t>(tx)) * render::kRgbaBytes;
+			for (std::size_t c = 0; c < render::kColorChannels; ++c) {
+				const unsigned five = narrow8(p.rgba[from + c]);
+				const unsigned tinted = (five * (kBlendFull - pose.tint) + kBallPink[c] * pose.tint) / kBlendFull;
+				const unsigned mixed =
+					std::min(unsigned{kChannelMask}, (tinted * shown + narrow8(out.rgba[to + c]) * (kBlendFull - shown)) / kBlendFull);
+				out.rgba[to + c] = widen5(mixed);
+			}
+		}
+	}
+}
+
+// The ball's flash on the layers under its Pokémon, then the Pokémon.
+void drawBall(render::Picture &out, const IntroArt &art, const IntroTalk &t) {
+	const BallPose pose = ballPose(*t.ball);
+	if (pose.white > 0) {
+		// The DS's brightness up.
+		eachChannel(out, [&](unsigned five) { return five + (kChannelMask - five) * pose.white / kBlendFull; });
+	}
+	const unsigned shown = t.leaving ? kBlendFull - changeLevel(*t.leaving - kAfterLine, kChangeOut) : kBlendFull;
+	drawBallPokemon(out, art.ballPokemon, pose, shown);
+}
+
+void drawMenu(render::Picture &out, const IntroArt &art, const IntroTalk &t) {
+	const MenuLook &menu = openMenu(t);
+	if (menu.rows == 0) {
+		return;
+	}
+	std::vector<std::vector<std::uint16_t>> rows;
+	for (std::uint16_t r = 0; r < menu.rows; ++r) {
+		rows.push_back(wordOf(art, static_cast<std::uint16_t>(menu.firstWord + r)));
+	}
+	pasteOpaque(out, menuOf(art, rows, t.cursor, menu.columns), menu.x, kMenuY);
+}
+
+}  // namespace
+
+render::Picture talkPicture(const IntroArt &art, const IntroTalk &t) {
+	if (t.naming) {
+		return namingPicture(art.naming, t.namingScreen, *t.naming);
+	}
+	render::Picture out = blackScreen();
+	if (t.lit) {
+		putLayer(out, art.background, art.backgroundTiles, art.colors, 0, 0);
+	}
+	bool boxGone = drawFigures(out, art, t);
 	if (t.ball) {
 		// The box empties after the ball's press, and as its Pokémon leaves.
 		boxGone |= (*t.ball >= kBallBox && *t.ball < kBallSettled) || (t.leaving && *t.leaving > kAfterLine);
@@ -650,67 +810,13 @@ render::Picture talkPicture(const IntroArt &art, const IntroTalk &t) {
 		pasteOpaque(out, messagePicture(art.talk[*t.line], t.page, art.font, art.box, buffersOf(t), {}, t.letters), 0, kBoxTop);
 	}
 	if (t.ball) {
-		const BallPose pose = ballPose(*t.ball);
-		if (pose.white > 0) {
-			// The DS's brightness up on the layers under the Pokémon.
-			for (std::size_t i = 0; i < out.rgba.size(); i += render::kRgbaBytes) {
-				for (std::size_t c = 0; c < render::kColorChannels; ++c) {
-					const unsigned five = narrow8(out.rgba[i + c]), up = five + (kChannelMask - five) * pose.white / kBlendFull;
-					out.rgba[i + c] = widen5(up);
-				}
-			}
-		}
-		const unsigned shown = t.leaving ? kBlendFull - changeLevel(*t.leaving - kAfterLine, kChangeOut) : kBlendFull;
-		const formats::Image &p = art.ballPokemon;
-		for (std::uint32_t y = 0; pose.shown && y < p.height; ++y) {
-			for (std::uint32_t x = 0; x < p.width; ++x) {
-				const std::size_t from = (std::size_t{y} * p.width + x) * render::kRgbaBytes;
-				const std::int64_t tx = std::int64_t{pose.x} - kBallPictureLeft + x, ty = std::int64_t{pose.y} - kBallPictureTop + y;
-				if (p.rgba[from + render::kAlpha] == 0 || tx < 0 || ty < 0 || tx >= out.extent.width || ty >= out.extent.height) {
-					continue;
-				}
-				const std::size_t to =
-					(static_cast<std::size_t>(ty) * out.extent.width + static_cast<std::size_t>(tx)) * render::kRgbaBytes;
-				for (std::size_t c = 0; c < render::kColorChannels; ++c) {
-					const unsigned five = narrow8(p.rgba[from + c]);
-					const unsigned tinted = (five * (kBlendFull - pose.tint) + kBallPink[c] * pose.tint) / kBlendFull;
-					const unsigned mixed =
-						std::min(unsigned{kChannelMask}, (tinted * shown + narrow8(out.rgba[to + c]) * (kBlendFull - shown)) / kBlendFull);
-					out.rgba[to + c] = widen5(mixed);
-				}
-			}
-		}
+		drawBall(out, art, t);
 	}
 	if (const std::uint8_t level = talkBrightness(t); level < kBlendFull) {
-		// The DS's master brightness toward black, on 5-bit colours.
-		for (std::size_t i = 0; i < out.rgba.size(); i += render::kRgbaBytes) {
-			for (std::size_t c = 0; c < render::kColorChannels; ++c) {
-				const unsigned five = narrow8(out.rgba[i + c]), dark = five - five * (kBlendFull - level) / kBlendFull;
-				out.rgba[i + c] = widen5(dark);
-			}
-		}
+		// The DS's master brightness toward black.
+		eachChannel(out, [&](unsigned five) { return five - five * (kBlendFull - level) / kBlendFull; });
 	}
-	if (t.menuOpen && t.at < kOps.size()) {
-		const K kind = kOps[t.at].kind;
-		std::vector<std::vector<std::uint16_t>> rows;
-		std::uint32_t columns = kYesNoColumns;
-		if (kind == K::InfoMenu) {
-			for (std::uint16_t r = 0; r < kInfoMenuRows; ++r) {
-				rows.push_back(wordOf(art, static_cast<std::uint16_t>(kInfoRows + r)));
-			}
-			columns = kInfoColumns;
-		} else if (kind == K::YesNo) {
-			rows = {wordOf(art, kYesWord), wordOf(art, kNoWord)};
-		} else if (kind == K::RivalMenu) {
-			for (std::uint16_t r = 0; r < kRivalMenuRows; ++r) {
-				rows.push_back(wordOf(art, static_cast<std::uint16_t>(kRivalRows + r)));
-			}
-			columns = kListColumns;
-		}
-		if (!rows.empty()) {
-			pasteOpaque(out, menuOf(art, rows, t.cursor, columns), kind == K::InfoMenu ? kInfoMenuX : kMenuX, kMenuY);
-		}
-	}
+	drawMenu(out, art, t);
 	return out;
 }
 
