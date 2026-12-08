@@ -23,6 +23,7 @@ struct Options {
 };
 inline constexpr std::uint16_t kNewGameWord = 0x0001;
 inline constexpr std::uint8_t kShiftStyle = 0;  // Style's value for SHIFT; 1 is SET
+inline constexpr std::uint8_t kSceneOff = 1;    // Scene's value for OFF; 0 is ON
 
 // The word's fields; a value past its row's count reads as that count's last (the screen's choices).
 [[nodiscard]] Options fromWord(std::uint16_t word);

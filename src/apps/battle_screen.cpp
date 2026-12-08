@@ -6,6 +6,8 @@
 #include <string_view>
 #include <utility>
 
+#include "sim/options.h"
+
 namespace pt::apps {
 
 namespace {
@@ -1296,6 +1298,11 @@ Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed) {
 
 Result<void> BattlePlay::step(Game &game, const input::Actions &pressed, std::uint64_t now) {
 	drain_.now = now;
+	if (!screen_ && !doubleScreen_) {
+		// The scene as the battle begins; the options cannot change during it.
+		const bool off = sim::options::fromWord(game.scripts().options).at(sim::options::Row::Scene) == sim::options::kSceneOff;
+		pacing_.move = off ? Pacing{}.moveNoScene : Pacing{}.move;
+	}
 	if (doubleScreen_ || (!screen_ && game.doubles())) {
 		return stepDouble(game, pressed);
 	}

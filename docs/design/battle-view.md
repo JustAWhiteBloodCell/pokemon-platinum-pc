@@ -143,6 +143,16 @@ its other way, fleeing; which of the five call-back lines (984-988) the game pic
 the lines of the experience the other members that took part get (`Turn::gains`), which the battle gives them all the
 same.
 
+**Battle scene** (options word bit 7, [options.md](../re/options.md)). With the scene OFF, a move's line stays 51
+frames after its letters, not 125: the game plays no animation. `tools/harness/view_battle_scene.py` (trainer 195,
+the player's Tackle, the generator pinned) logs the frames: with the scene ON, the foe's HP drops 212 frames after the
+move's line is fetched and the next line comes at 231; with it OFF, at 138 and 157, both 74 sooner (`confirmed` for one
+damaging move). The foe's status move there (Mud Sport, entry 902) is 316 frames shorter OFF, but the engine does not
+time status moves apart from damaging ones (`Pacing::move` for both), so the 74 applies to every move. `BattlePlay`
+reads the scene as a battle begins (`Pacing::moveNoScene`); `battle_screen_test` checks that a move's beat is 74 frames
+shorter with the scene OFF. Not measured OFF: the stat change's and the status's own animations, which the engine does
+not play.
+
 **Battle style** ([battle.md](../re/battle.md), Battle style). Play passes the options' style to the trainer battle
 (`TrainerStart::shift`). Under SHIFT, when a trainer sends in its next Pokémon and the battle asks
 (`State::switchOffered`), the screen hides the foe and prints the question (bank 368, 835, with the trainer's class

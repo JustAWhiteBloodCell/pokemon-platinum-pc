@@ -842,6 +842,55 @@ void shiftFromScript(const rom::Image &image, const fs::Tree &tree, const render
 	std::printf("battle_screen_test: trainer 4 under SHIFT, asked and switched to the second member\n");
 }
 
+// The battle scene (battle-view.md, Battle scene): a move's line stays 125 frames after its letters with the scene ON,
+// 51 with it OFF, from the options word as the battle begins.
+void sceneFromOptions(const rom::Image &image, const fs::Tree &tree) {
+	std::array<std::uint32_t, 2> moveFrames{};
+	for (const bool off : {false, true}) {
+		apps::PlayOptions options;
+		options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+		options.zone = 342;
+		options.at = std::array<std::int32_t, 2>{115, 854};
+		options.facing = sim::Facing::Right;
+		const sim::battle::Battler strong{.species = 390, .level = 30, .attack = 80, .defence = 60, .speed = 70,
+										  .spAttack = 60, .spDefence = 60, .hp = 90, .maxHp = 90, .moves = {33, 0, 0, 0},
+										  .pp = {35, 0, 0, 0}};
+		options.party = {strong};
+		sim::options::Options chosen = sim::options::fromWord(sim::options::kNewGameWord);
+		chosen.values[static_cast<std::size_t>(sim::options::Row::Scene)] = off ? sim::options::kSceneOff : 0;
+		options.scripts.options = sim::options::toWord(chosen);
+		options.scripts.battle = script::BattleRequest{.enemy1 = 4};
+		auto made = apps::Game::create(image, options);
+		auto play = apps::BattlePlay::create(image, tree);
+		PT_CHECK(made.has_value() && play.has_value());
+		if (!made || !play) {
+			return;
+		}
+		apps::Game &g = **made;
+		g.pin({.battleSeed = 0x310CFF19u});
+		PT_CHECK(g.step({}) && g.battle());
+		play->setDrain(apps::HpDrain::Game, 0);
+		std::optional<apps::Beat> used;
+		for (int frames = 0; frames < 5000 && !used && play->active(g); ++frames) {
+			const auto &screen = play->screen();
+			const bool menu = screen && screen->menu != apps::BattleMenu::None;
+			PT_CHECK(play->step(g, menu ? press({Action::Confirm}) : input::Actions{}).has_value());
+			if (play->screen()) {
+				for (const apps::Beat &b : play->screen()->beats) {
+					if (b.kind == Beat::Kind::Line && b.bank == apps::kMoveUseMessages) {
+						used = b;
+						break;
+					}
+				}
+			}
+		}
+		PT_CHECK(used.has_value());
+		moveFrames[off ? 1 : 0] = used ? used->frames : 0;
+	}
+	const apps::Pacing pacing;
+	PT_CHECK(moveFrames[1] > 0 && moveFrames[0] == moveFrames[1] + pacing.move - pacing.moveNoScene);
+}
+
 void playersGame() {
 	const char *path = std::getenv("PT_ROM");
 	auto image = path != nullptr ? rom::Image::load(path) : std::unexpected(rom::Error{"PT_ROM not set"});
@@ -857,6 +906,7 @@ void playersGame() {
 		catchFromGrass(*image, tree, **device);
 		doubleFromScript(*image, tree, **device);
 		shiftFromScript(*image, tree, **device);
+		sceneFromOptions(*image, tree);
 	}
 }
 
