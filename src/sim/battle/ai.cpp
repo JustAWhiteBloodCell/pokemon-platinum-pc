@@ -531,6 +531,10 @@ constexpr std::uint32_t kBideHealthy = 90;
 // Flag 2's Mud Sport: +1 at an Electric target while the AI's HP is at half or more, else -1 (battle.md, Mud Sport).
 constexpr std::uint32_t kSportHealthy = 50;
 constexpr int kSportChange = 1;
+// Flag 7's Helping Hand at the AI's partner: a draw while the partner's HP is above half (battle.md, Helping
+// Hand).
+constexpr std::uint8_t kHelpOdds = 64;
+constexpr std::uint32_t kHelpHealthy = 50;
 // Flag 2's change to a drain move the target resists (battle.md, Absorb).
 constexpr int kResistedDrain = -3;
 
@@ -615,7 +619,7 @@ constexpr std::array kBasicFlagsOnly{Effect::FocusEnergy, Effect::Poison, Effect
                                      Effect::Selfdestruct, Effect::Rollout, Effect::Endure, Effect::LeechSeed,
                                      Effect::Copycat, Effect::Stockpile, Effect::SpitUp, Effect::Swallow,
                                      Effect::Return, Effect::Frustration, Effect::Payback, Effect::Tickle,
-                                     Effect::Disable, Effect::WorrySeed};
+                                     Effect::Disable, Effect::WorrySeed, Effect::HelpingHand};
 // Mud Sport, AncientPower, Metal Claw, Low Kick and Follow Me are measured under flags 0, 1, 2, 3 and 7 (battle.md, Mud
 // Sport; AncientPower; Metal Claw; Low Kick and Grass Knot; Follow Me).
 constexpr std::uint32_t kSportFlags = aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) |
@@ -661,7 +665,7 @@ constexpr std::array kStatusMeasured{Effect::Confuse,     Effect::Swagger,    Ef
                                      Effect::Splash,      Effect::Charge,     Effect::Endeavor,
                                      Effect::Encore,      Effect::Endure,     Effect::LeechSeed,  Effect::Copycat,
                                      Effect::Stockpile,   Effect::Swallow,    Effect::Disable,
-                                     Effect::WorrySeed};
+                                     Effect::WorrySeed,   Effect::HelpingHand};
 
 Result<void> measured(const Battler &self, const Battler &target, std::uint16_t id, const Move &m, std::uint32_t flags,
                       const Data &data, bool targetGuarded) {
@@ -830,12 +834,14 @@ struct Useless {
 	UselessTest test;
 	int change = score::kUseless;
 };
-const std::array<Useless, 40> kUselessWhen{{
+const std::array<Useless, 41> kUselessWhen{{
 	// Endeavor at a type it cannot touch (battle.md, Endeavor); Hidden Power again (battle.md, Hidden Power).
 	{Effect::Endeavor, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
 	{Effect::HiddenPower, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
 	{Effect::Encore, [](const Scoring &c, const Move &) { return c.targetEncored; }, score::kEncored},
 	{Effect::Disable, [](const Scoring &c, const Move &) { return c.targetDisabled; }, score::kDisabled},
+	// Helping Hand with no partner standing (battle.md, Helping Hand; `guess`).
+	{Effect::HelpingHand, [](const Scoring &c, const Move &) { return c.partner == nullptr; }},
 	// Worry Seed at an ability it cannot change or that already keeps sleep off, or at a sleeping target with
 	// no move to use asleep (battle.md, Worry Seed).
 	{Effect::WorrySeed, [](const Scoring &c, const Move &) {
@@ -964,7 +970,7 @@ constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::LowerAttack, Effect
                                 Effect::Endeavor, Effect::Rage, Effect::HiddenPower, Effect::Encore,
                                 Effect::Selfdestruct, Effect::Rollout, Effect::Endure, Effect::Copycat,
                                 Effect::Stockpile, Effect::SpitUp, Effect::Swallow, Effect::Payback,
-                                Effect::Disable};
+                                Effect::Disable, Effect::HelpingHand};
 // The abilities the AI always knows: a load reads them with no draw.
 constexpr std::array<Ability, 3> kAlwaysKnown{Ability::ShadowTag, Ability::MagnetPull, Ability::ArenaTrap};
 
@@ -1344,10 +1350,6 @@ Result<void> scoreStrongest(Scoring &c, std::size_t s, const Move &m) {
 		return c.partner != nullptr &&
 		       std::ranges::find(c.partner->moves, raw(MoveId::HelpingHand)) != c.partner->moves.end();
 	};
-	if (m.kind == MoveKind::Status && partnerHelps()) {
-		return fail("battle: trainer AI flag 7 with a status move beside a partner that knows Helping Hand is not "
-		            "measured");
-	}
 	const auto rod = [](const Battler *b) { return b != nullptr && b->ability == Ability::LightningRod; };
 	if (m.kind == MoveKind::Status && m.type == Type::Electric && (rod(c.partner) || rod(c.targetPartner))) {
 		return fail("battle: trainer AI flag 7 with an Electric status move beside Lightning Rod is not measured");
@@ -1360,6 +1362,19 @@ Result<void> scoreStrongest(Scoring &c, std::size_t s, const Move &m) {
 	// Magnitude).
 	if (statLowering(m) || !aiDamaging(m) || unestimated(m)) {
 		return partnerTerm(c, s);
+	}
+	if (partnerHelps()) {
+		// Past the move list and the type tests, a move with an estimate gains, the fixed-damage ones aside
+		// (battle.md, Helping Hand).
+		const bool listed = std::ranges::any_of(kPartnerTerms, [&](const auto &row) {
+			return c.self.moves[s] == raw(row.first);
+		});
+		if (listed || m.type == Type::Electric || m.type == Type::Fire || m.type == Type::Water) {
+			return fail("battle: trainer AI flag 7 with a move of its own block beside a partner that knows "
+			            "Helping Hand is not measured");
+		}
+		const bool fixed = m.effect == Effect::LevelDamage || m.effect == Effect::SonicBoom;
+		c.score[s] += c.estimated[s] != 0 && !fixed ? score::kHelpedAttack : 0;
 	}
 	const std::uint32_t factor = moveScore(m, c.target, c.data);
 	const bool chart = m.effect != Effect::LevelDamage && m.effect != Effect::SonicBoom;
@@ -1567,6 +1582,47 @@ Result<Aim> bestAgainst(BattleState &state, std::uint8_t battler, std::uint8_t i
 	return Aim{.slot = tied[static_cast<std::size_t>(state.rng.next() % count)], .score = top};
 }
 
+// The AI's best move at its own partner (battle.md: Double battles: the AI; Helping Hand): with no Helping
+// Hand every move takes flag 7's -30, so no draw but the tie-break and no best kept. Helping Hand draws while
+// the partner has more than half its HP. A best below 100 is not kept.
+Result<Aim> allyBest(BattleState &state, std::uint8_t battler) {
+	const Battler &self = state.battlers[battler];
+	const Battler &partner = state.battlers[battler ^ 2u];
+	const auto helps = std::ranges::find(self.moves, raw(MoveId::HelpingHand));
+	if (helps == self.moves.end()) {
+		state.rng.next();  // the tie-break
+		return Aim{.slot = 0, .score = score::kEmpty};
+	}
+	const std::array<std::uint32_t, 4> trainerFlags{0, state.aiFlags, state.partnerFlags,
+	                                                state.multi ? state.secondFlags : 0};
+	if ((trainerFlags[battler] & ~aiFlag::mask(aiFlag::Bit::Basic)) != 0 || state.taunted[battler] != 0 ||
+	    state.disabled[battler] != 0) {
+		return fail("battle: the trainer AI at its partner beside Helping Hand is not measured past flags 0 "
+		            "and 7");
+	}
+	if (hpPercent(partner) <= kHelpHealthy) {
+		return fail("battle: the trainer AI's Helping Hand at a partner at half its HP or less is not "
+		            "measured");
+	}
+	std::array<int, 4> scores{};
+	for (std::size_t s = 0; s < scores.size(); ++s) {
+		scores[s] = self.moves[s] == 0 ? score::kEmpty : score::kUsable + score::kAllyMove;
+	}
+	const auto slot = static_cast<std::size_t>(helps - self.moves.begin());
+	const bool well = (state.rng.next() & kChanceMask) >= kHelpOdds;
+	scores[slot] = score::kUsable + (well ? score::kHelpWell : score::kHelpPoorly);
+	const int top = *std::max_element(scores.begin(), scores.end());
+	std::array<std::uint8_t, 4> tied{};
+	std::uint8_t count = 0;
+	for (std::uint8_t s = 0; s < 4; ++s) {
+		if (scores[s] == top && self.moves[s] != 0) {
+			tied[count++] = s;
+		}
+	}
+	const auto pick = tied[static_cast<std::size_t>(state.rng.next() % count)];
+	return Aim{.slot = pick, .score = top >= score::kUsable ? top : score::kEmpty};
+}
+
 }  // namespace
 
 Result<Choice> chooseEnemy(BattleState &state, std::uint8_t battler, const Data &data) {
@@ -1591,7 +1647,12 @@ Result<Choice> chooseEnemy(BattleState &state, std::uint8_t battler, const Data 
 			state.rng.next();
 		}
 		if (i == (battler ^ 2u)) {
-			state.rng.next();  // the ally's tie-break; it is never the target (battle.md, Double battles: the AI)
+			auto aim = allyBest(state, battler);
+			if (!aim) {
+				return std::unexpected(aim.error());
+			}
+			bestSlot[i] = aim->slot;
+			best[i] = aim->score;
 			continue;
 		}
 		auto aim = bestAgainst(state, battler, i, data);

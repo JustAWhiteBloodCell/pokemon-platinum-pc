@@ -927,6 +927,31 @@ void worrySeed() {
 	PT_CHECK(run(Ability::Truant) == raw(Ability::Truant));
 }
 
+// Helping Hand (battle.md, Helping Hand): it helps a partner still to act; at a partner that has had its turn
+// it fails.
+void helpingHand() {
+	Data d = data();
+	constexpr std::uint16_t kHelpMove = 84;  // not the ROM's number
+	d.moves[kHelpMove] = mv(raw(Effect::HelpingHand), raw(MoveKind::Status), 0, raw(Target::Ally), 5);
+	d.moves[kHelpMove].accuracy = 0;
+	constexpr std::uint16_t kFirstMove = 85;  // plain damage ahead of Helping Hand's priority
+	d.moves[kFirstMove] = mv(raw(Effect::PlainDamage), raw(MoveKind::Physical), 40, raw(Target::Chosen), 6);
+	const auto helped = [&](std::uint16_t partnerMove) {
+		BattleState s = four(20, 10, 19, 9, 0x4E1B);
+		s.battlers[0].moves = {kHelpMove, 0, 0, 0};
+		s.battlers[2].moves = {partnerMove, 0, 0, 0};
+		s.battlers[1].moves = s.battlers[3].moves = {45, 0, 0, 0};
+		auto t = step(s, {.player = {Choice{0, 2}, Choice{0, 1}}}, d);
+		if (!t) {
+			return false;
+		}
+		const auto a = std::ranges::find_if(t->actions, [](const Action &x) { return x.battler == 0; });
+		return a != t->actions.end() && a->target == 2 && a->hit;
+	};
+	PT_CHECK(helped(33));
+	PT_CHECK(!helped(kFirstMove));
+}
+
 // Frustration and Return (battle.md): the power from the friendship, and the record's power where it comes to 0.
 void friendship() {
 	Move frustration = mv(raw(Effect::Frustration), raw(MoveKind::Physical), 1, raw(Target::Chosen));
@@ -1757,6 +1782,7 @@ int main() {
 	tickle();
 	disable();
 	worrySeed();
+	helpingHand();
 	flail();
 	ai();
 	flagsPerFoe();

@@ -917,6 +917,10 @@ Result<Move> poweredAt(const Context &c, std::uint8_t target) {
 			m.power = *power;
 		}
 	}
+	// After the power is chosen (battle.md, Helping Hand).
+	if (c.turn.helped[c.who]) {
+		m.power = static_cast<std::uint16_t>(m.power * kHelpedTenths / kTenths);
+	}
 	return m;
 }
 
@@ -2093,6 +2097,24 @@ Result<void> playDisable(Context &c) {
 	return {};
 }
 
+// Helping Hand (battle.md, Helping Hand): no draw; it fails outside a double battle, at a partner down or
+// that has had its turn, or when the user or the partner is already helped. Else the partner is helped this
+// turn, with a pass. A pass at the end.
+Result<void> playHelpingHand(Context &c) {
+	BattleState &s = c.state;
+	const auto partner = static_cast<std::uint8_t>(c.who ^ 2u);
+	Action a = actionOf(c, partner);
+	a.hit = s.count == kDoubleCount && standing(s, partner) && c.turn.pending[partner] != 0 &&
+	        !c.turn.helped[c.who] && !c.turn.helped[partner];
+	if (a.hit) {
+		c.turn.helped[partner] = true;
+		pass(s);
+	}
+	c.turn.actions.push_back(a);
+	pass(s);
+	return {};
+}
+
 // Worry Seed (battle.md, Worry Seed): after the accuracy draw it fails at Truant, Multitype or a Griseous
 // Orb; else the target's ability becomes Insomnia, with a pass. A pass at the end. A sleeping target is
 // refused: its waking is not measured.
@@ -2157,7 +2179,7 @@ Result<void> playTeleport(Context &c) {
 struct Family {
 	Handler handler;
 	bool chosen = false, bothFoes = false, allOthers = false, user = false, userSide = false, field = false,
-	     varies = false;
+	     varies = false, ally = false;
 	bool aimed = false;  // its handler's accuracy draw meets a protection (battle.md, Protect and Detect)
 };
 
@@ -2180,6 +2202,7 @@ const Family kSplashFamily{.handler = playSplash, .user = true};
 const Family kRageFamily{.handler = playRage, .chosen = true, .aimed = true};
 const Family kLeechSeedFamily{.handler = playLeechSeed, .chosen = true, .aimed = true};
 const Family kWorrySeedFamily{.handler = playWorrySeed, .chosen = true, .aimed = true};
+const Family kHelpingHandFamily{.handler = playHelpingHand, .ally = true};
 const Family kEndureFamily{.handler = playProtect, .user = true};
 const Family kRolloutFamily{.handler = playRollout, .chosen = true, .aimed = true};
 const Family kSelfdestructFamily{.handler = playSelfdestruct, .allOthers = true, .aimed = true};
@@ -2211,7 +2234,7 @@ const Family kCopycatFamily{.handler = playCopycat, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 119> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 120> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -2309,6 +2332,7 @@ const std::array<std::pair<Effect, const Family *>, 119> kFamilies{{
 	{Effect::Endure, &kEndureFamily},
 	{Effect::LeechSeed, &kLeechSeedFamily},
 	{Effect::WorrySeed, &kWorrySeedFamily},
+	{Effect::HelpingHand, &kHelpingHandFamily},
 	{Effect::HiddenPower, &kDamageFamily},
 	{Effect::Encore, &kEncoreFamily},
 	{Effect::Selfdestruct, &kSelfdestructFamily},
@@ -2363,13 +2387,14 @@ Result<void> play(Context &c, const Move &m) {
 // a multi-hit one a kind that deals damage, a stat move on the user aims at the user and one on a foe at foes.
 bool fits(const Family &f, const Move &m) {
 	// The family's flag for each target field.
-	constexpr std::array<std::pair<Target, bool Family::*>, 7> kAims{{{Target::Chosen, &Family::chosen},
+	constexpr std::array<std::pair<Target, bool Family::*>, 8> kAims{{{Target::Chosen, &Family::chosen},
 	                                                                  {Target::Varies, &Family::varies},
 	                                                                  {Target::BothFoes, &Family::bothFoes},
 	                                                                  {Target::AllOthers, &Family::allOthers},
 	                                                                  {Target::User, &Family::user},
 	                                                                  {Target::UserSide, &Family::userSide},
-	                                                                  {Target::Field, &Family::field}}};
+	                                                                  {Target::Field, &Family::field},
+	                                                                  {Target::Ally, &Family::ally}}};
 	const auto aim = std::ranges::find_if(kAims, [&](const auto &a) { return m.target == a.first; });
 	if (aim == kAims.end() || !(f.*(aim->second))) {
 		return false;

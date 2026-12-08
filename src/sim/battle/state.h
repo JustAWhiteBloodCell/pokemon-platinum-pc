@@ -223,6 +223,8 @@ struct Turn {
 	std::array<std::uint16_t, 4> pending{};
 	// By battler: protected this turn by Protect or Detect, until Feint lifts it (battle.md, Protect and Detect).
 	std::array<bool, 4> shielded{};
+	// By battler: a partner's Helping Hand took on it this turn (battle.md, Helping Hand).
+	std::array<bool, 4> helped{};
 	std::array<bool, 4> endured{};  // by battler: Endure took this turn, so a hit leaves it 1 HP (battle.md, Endure)
 	// By battler: its move was barred as it came, by Disable or, of power 0, by Taunt (battle.md: Disable;
 	// Taunt).

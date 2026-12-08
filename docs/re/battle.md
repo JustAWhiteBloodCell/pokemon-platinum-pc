@@ -667,8 +667,8 @@ changes nothing. This is the explainer's reading (`likely`), and the AI's choice
 **Not measured, refused by the engine:** a battler choosing while one of its moves is blocked (the game leaves the
 move out of the choice; for the player the move cannot be picked), a move blocked after it was chosen (the game shows
 a message in its place), a Baton Pass, and the trainer's AI with effect 192 under flags past 0, 1, 5 and 7. For all
-status moves, the engine also refuses two terms it has not measured: flag 1 at a target the move's type hits four
-times over, and flag 7 beside a partner that knows Helping Hand.
+status moves, the engine also refuses flag 1 at a target the move's type hits four times over, a term it has not
+measured.
 
 ## Mud Sport
 
@@ -1702,6 +1702,34 @@ ability change, 61 of them are the same.
 
 **Not measured:** a sleeping target (refused: whether and when it wakes); a substitute; flag 2's block (refused).
 
+## Helping Hand
+
+**Effect 176** (Helping Hand 270, Normal, status, priority +5, target 0x100: the user's partner) makes no draw. It
+fails outside a double battle, at a partner down or that has had its turn, or when the user or the partner is already
+helped this turn. Else it marks the partner for the turn (its turn record, bit 0x08), with a pass; a pass at the end
+either way. The partner's moves that turn strike at their power times 15 / 10, rounded down, after the power is
+chosen (`~/pt-explainer/out/effect-176.txt`; the engine keeps the mark in `Turn::helped`).
+
+The AI (`~/pt-explainer/out/flag7-helpinghand.txt`):
+- flag 7, at a foe, beside a partner that knows Helping Hand: a move with a damage estimate gains 1 after the
+  damage part, with no draw; Sonic Boom and the level-damage moves do not; status moves, Helping Hand among them, get
+  nothing;
+- at its own partner, the double battle's AI scores every move as at a foe: flag 7 gives Helping Hand, with the
+  partner above half its HP, one draw (0x022201A9's kind, threshold 64): +2 at 64 or more, else -1; every other move
+  -30. The partner is then a candidate target if its best is 100 or more, and the move goes to the partner whatever
+  target the AI recorded;
+- flag 0: -10 with no partner standing (`guess`).
+
+`confirmed`: `battle_doubles.py`'s helpinghand cases, Helping Hand beside Tackle and Tackle beside Helping Hand for
+the player battlers against Tackle and Growl or Leer, and for Magnemite and Ralts against Tackle, six turns: 72 of 72
+turns the same. Without the boost, 23 of them are the same; without the pass on success, 13; without flag 7's +1, 53;
+with Helping Hand at the partner always below 100, 42; without its draw, 37.
+
+**Not measured:** a partner at half its HP or less (refused: AI command 95 is not known), or at 0; flags past 0 and 7
+at the partner (refused); a move with its own flag 7 block, or of type Electric, Fire or Water, beside a partner that
+knows Helping Hand (refused); Future Sight's own boost; Mud Sport or Water Sport with it (the engine halves the power
+before the boost); Helping Hand in a single battle.
+
 ## Endure
 
 **Effect 116** (Endure 203, Normal, status, at the user, priority +3) has Protect's success rule, and shares its
@@ -2620,8 +2648,9 @@ among the slots with the highest score; for the ally, the four values and the ti
 0x0221FFE9 among the foes with the highest best score, in index order, and the move is that foe's best slot. The
 scores are those of a single battle (The enemy's choice), against that foe. `confirmed`: from each turn's pinned
 generator this predicts every enemy choice, slot and target, of the 83 turns of the cases with set moves (a Python
-model over the records, then the engine below); with the ally a candidate at a score of 100 it mispredicts 17 turns. That the ally is never a target is shown for these moves
-only; the explainer reads a rule that an ally needs a score of 100 or more (`likely`).
+model over the records, then the engine below); with the ally a candidate at a score of 100 it mispredicts 17 turns. The
+ally is a candidate only with a best of 100 or more, which among the moves played only Helping Hand reaches (Helping
+Hand); flag 7 gives every other move -30 at the ally.
 
 **Stat-stage moves in the AI.** With Metal Sound (effect 62) beside Tackle, flag 7 draws only for the strongest
 damaging move, as with Growl: the status move gets no chance draw (`confirmed`, 9 picks of Metal Sound and every

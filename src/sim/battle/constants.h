@@ -118,6 +118,7 @@ enum class Effect : std::uint16_t {
 	CalmMind = 211,
 	Disable = 86,     // the target's last move barred for 3 to 6 turns
 	WorrySeed = 247,  // the target's ability becomes Insomnia
+	HelpingHand = 176,  // the partner's moves this turn at one and a half times the power
 	Tickle = 205,     // the target's Attack and Defense one stage down each
 	Payback = 230,    // double power at a target that has acted this turn
 	GyroBall = 219,  // power from the target's speed over the user's
@@ -252,7 +253,8 @@ enum class Target : std::uint16_t {
 	AllOthers = 0x08,
 	User = 0x10,
 	UserSide = 0x20,
-	Field = 0x40
+	Field = 0x40,
+	Ally = 0x100  // the user's partner (Helping Hand)
 };
 // A move record's kind.
 enum class MoveKind : std::uint8_t { Physical = 0, Special = 1, Status = 2 };
@@ -294,6 +296,7 @@ inline constexpr std::uint8_t kMudSportShare = 2;
 inline constexpr std::uint16_t kSlapTenths = 20, kTenths = 10;
 inline constexpr std::uint16_t kRevengeTenths = 20;  // battle.md, Revenge and Avalanche
 inline constexpr std::uint16_t kPaybackTenths = 20;  // battle.md, Payback
+inline constexpr std::uint16_t kHelpedTenths = 15;   // battle.md, Helping Hand
 // Low Kick and Grass Knot's power by the target's weight in hectograms: the first row whose limit is at least the weight,
 // else kHeaviestPower (battle.md, Low Kick and Grass Knot).
 struct WeightRow {
@@ -487,6 +490,11 @@ inline constexpr int kCurseDefenceTop = -8;  // flag 0: Curse with only the Defe
 inline constexpr int kSafeguardUp = -8;   // flag 0: Safeguard already on the side
 inline constexpr int kKnockOut = 4, kQuickKnockOut = 6, kWeaker = -1;  // flag 1
 inline constexpr int kFlag9 = 5;
+// Flag 7 beside a partner that knows Helping Hand: a move with a damage estimate (battle.md, Helping Hand).
+inline constexpr int kHelpedAttack = 1;
+// Flag 7 at the AI's own partner: Helping Hand on a draw of 64 or more, below it; any other move (battle.md,
+// Helping Hand).
+inline constexpr int kHelpWell = 2, kHelpPoorly = -1, kAllyMove = -30;
 // Flag 7's partner term for Discharge (battle.md, Discharge): a partner it cannot hurt, one weak to it, any other.
 inline constexpr int kPartnerSafe = 3, kPartnerWeak = -10, kPartnerHit = -3;
 // Flag 7's partner term for Earthquake (battle.md, Earthquake): a partner that floats, one it hurts badly, any other.
