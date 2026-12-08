@@ -280,7 +280,7 @@ Result<ZoneScene> loadZone(const rom::Image &image, const fs::Tree &tree, cache:
 	if (static_cast<std::size_t>(arm9.romOffset) + arm9.size > image.bytes().size()) {
 		return std::unexpected(Error{"the ARM9 code lies outside the ROM"});
 	}
-	auto zones = formats::readZones(image.bytes().subspan(arm9.romOffset, arm9.size), arm9.ramAddress, limits);
+	auto zones = formats::readZones(image.bytes().subspan(arm9.romOffset, arm9.size), limits);
 	if (!zones) {
 		return std::unexpected(zones.error());
 	}

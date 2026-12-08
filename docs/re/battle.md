@@ -1257,7 +1257,7 @@ When the player's last Pokémon able to fight faints, the battle is lost (`confi
   trainer 852 (3,000 to 2,960, zone 414, the starter healed). With the third, it fights trainer 850, whose Turtwig uses
   Withdraw (Stat-stage moves), to the end.
 - **Where the player wakes.** The respawn id (saves.md, 0x12E8; 1 in `wild-jit.dst`) names an entry, id - 1, of a
-  table of 20 16-byte entries at 0x020E97B4 (ARM9): the inside zone, x and z (u16 each), the outside zone, x and z,
+  table of 20 16-byte entries at 0x020E97B4 (ARM9 offset 0xE97B4, `sim::kRespawns`): the inside zone, x and z (u16 each), the outside zone, x and z,
   a byte that lets entering the zone make it the respawn, a fly-point byte and a u16. Id 1 woke the player in zone
   414 at (8, 8), a house; written to 2, in zone 420 at (8, 6), a Pokémon Center (`confirmed`). The live location
   becomes (inside zone, -1, x, z, 0) and the player faces up (0). The record at block 0 + 0x12D0 becomes (outside zone, -1, x, z, 1):

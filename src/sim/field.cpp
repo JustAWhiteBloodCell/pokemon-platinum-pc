@@ -623,7 +623,7 @@ Result<std::unique_ptr<FieldSource>> romFieldSource(const rom::Image &image) {
 		return fail("the ARM9 code lies outside the ROM");
 	}
 	const rom::Bytes code = image.bytes().subspan(arm9.romOffset, arm9.size);
-	auto zones = formats::readZones(code, arm9.ramAddress, limits);
+	auto zones = formats::readZones(code, limits);
 	if (!zones) {
 		return std::unexpected(zones.error());
 	}

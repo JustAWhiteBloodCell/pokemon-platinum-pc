@@ -91,12 +91,12 @@ Result<EncounterRecord> readEncounterRecord(Bytes d, std::size_t speciesCount) {
 	return r;
 }
 
-Result<std::vector<Zone>> readZones(Bytes arm9, std::uint32_t ramAddress, const ZoneLimits &limits) {
-	if (zoneTableAddress < ramAddress || !fits(arm9, zoneTableAddress - ramAddress, zoneSize * zoneCount))
+Result<std::vector<Zone>> readZones(Bytes arm9, const ZoneLimits &limits) {
+	if (!fits(arm9, kZoneTable.offset, zoneSize * zoneCount))
 		return fail("zones: the zone table is not inside the ARM9 code");
 	std::vector<Zone> zones;
 	for (std::size_t z = 0; z < zoneCount; ++z) {
-		std::size_t at = zoneTableAddress - ramAddress + zoneSize * z;
+		std::size_t at = kZoneTable.offset + zoneSize * z;
 		Zone zone;
 		zone.area = arm9[at];
 		zone.unknown1 = arm9[at + 1];

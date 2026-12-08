@@ -83,7 +83,7 @@ Chi-square 13.86, p = 0.18: passes. Slots 7 and 9 are the largest misses, within
 
 ## Encounter tiles
 
-**Which tiles draw** (`confirmed` for behaviour 0x02). The field keeps a table at 0x020ED8C4 (ARM9, the same bytes in
+**Which tiles draw** (`confirmed` for behaviour 0x02). The field keeps a table at 0x020ED8C4 (`sim::kTileAttributes`, ARM9 offset 0xED8C4; the same bytes in
 the ROM's ARM9 code): one byte per tile behaviour, the low byte of a block's permission word ([maps.md](maps.md)), 256
 in all, each 0-3. Bit 1 is set for 0x02, 0x03, 0x05, 0x06, 0x08, 0x0B, 0x10, 0x11, 0x12, 0x15, 0x22, 0x24, 0x25, 0x2A,
 0x72, 0x77, 0x7B, 0xA6 and 0xA7; bit 0 for 0x10-0x15, 0x19, 0x22, 0x2A, 0x50-0x53, 0x73, 0x78 and 0x7C. The pointer

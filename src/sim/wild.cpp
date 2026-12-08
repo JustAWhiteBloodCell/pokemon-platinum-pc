@@ -92,13 +92,13 @@ Result<World> readWorld(const rom::Image &image) {
 		return fail("wild: the ARM9 code lies outside the ROM");
 	}
 	const rom::Bytes code = image.bytes().subspan(arm9.romOffset, arm9.size);
-	if (tileAttributesAddress < arm9.ramAddress || !rom::fits(code, tileAttributesAddress - arm9.ramAddress, 256)) {
+	if (!rom::fits(code, kTileAttributes.offset, 256)) {
 		return fail("wild: the tile attribute table lies outside the ARM9 code");
 	}
-	std::copy_n(code.begin() + (tileAttributesAddress - arm9.ramAddress), 256, world.tiles.begin());
-	constexpr std::uint32_t terrainTableAddress = 0x020EC294;  // u32 by background (saves.md)
-	const std::size_t terrainAt = terrainTableAddress - arm9.ramAddress;
-	if (terrainTableAddress < arm9.ramAddress || !rom::fits(code, terrainAt, 4 * world.backgroundTerrains.size())) {
+	std::copy_n(code.begin() + kTileAttributes.offset, 256, world.tiles.begin());
+	constexpr rom::CodeTable kTerrains{std::nullopt, 0xEC294};  // u32 by background (saves.md)
+	const std::size_t terrainAt = kTerrains.offset;
+	if (!rom::fits(code, terrainAt, 4 * world.backgroundTerrains.size())) {
 		return fail("wild: the terrain table lies outside the ARM9 code");
 	}
 	for (std::size_t i = 0; i < world.backgroundTerrains.size(); ++i) {
@@ -121,7 +121,7 @@ Result<World> readWorld(const rom::Image &image) {
 									 size("fielddata/mapmatrix/map_matrix.narc"), size("fielddata/script/scr_seq.narc"),
 									 size("msgdata/pl_msg.narc"), records->size(),
 									 size("fielddata/eventdata/zone_event.narc")};
-	auto zones = formats::readZones(code, arm9.ramAddress, limits);
+	auto zones = formats::readZones(code, limits);
 	if (!zones) {
 		return std::unexpected(zones.error());
 	}
@@ -145,11 +145,11 @@ Result<World> readWorld(const rom::Image &image) {
 	}
 	world.battle = std::move(*data);
 	constexpr std::size_t respawnSize = 16;
-	if (respawnsAddress < arm9.ramAddress || !rom::fits(code, respawnsAddress - arm9.ramAddress, respawnCount * respawnSize)) {
+	if (!rom::fits(code, kRespawns.offset, respawnCount * respawnSize)) {
 		return fail("wild: the respawn table lies outside the ARM9 code");
 	}
 	for (std::size_t i = 0; i < respawnCount; ++i) {
-		const rom::Bytes e = code.subspan(respawnsAddress - arm9.ramAddress + i * respawnSize, respawnSize);
+		const rom::Bytes e = code.subspan(kRespawns.offset + i * respawnSize, respawnSize);
 		const auto u16 = [&](std::size_t at) { return static_cast<std::uint16_t>(e[at] | e[at + 1] << 8); };
 		world.respawns.push_back({u16(0), u16(2), u16(4), u16(6), u16(8), u16(0xA), e[0xC] != 0});
 	}
@@ -157,7 +157,7 @@ Result<World> readWorld(const rom::Image &image) {
 	if (!items) {
 		return std::unexpected(items.error());
 	}
-	auto table = formats::item::readTable(code, arm9.ramAddress, items->size());
+	auto table = formats::item::readTable(code, items->size());
 	if (!table) {
 		return std::unexpected(table.error());
 	}
@@ -170,7 +170,7 @@ Result<World> readWorld(const rom::Image &image) {
 		world.itemPockets.push_back(item->pocket());
 		world.items.push_back(*item);
 	}
-	auto machines = formats::item::readMachineMoves(code, arm9.ramAddress, world.battle.moves.size());
+	auto machines = formats::item::readMachineMoves(code, world.battle.moves.size());
 	if (!machines) {
 		return std::unexpected(machines.error());
 	}

@@ -371,7 +371,7 @@ Result<std::vector<std::uint16_t>> readItemPrices(const fs::Tree &tree) {
 		return std::unexpected(rom::Error{"the item prices: the ARM9 code lies outside the ROM"});
 	}
 	auto items = tree.archive("itemtool/itemdata/pl_item_data.narc");
-	auto table = items ? formats::item::readTable(image.bytes().subspan(arm9.romOffset, arm9.size), arm9.ramAddress, items->size())
+	auto table = items ? formats::item::readTable(image.bytes().subspan(arm9.romOffset, arm9.size), items->size())
 					   : std::unexpected(items.error());
 	if (!table) {
 		return std::unexpected(rom::Error{"the item prices: " + table.error().message});

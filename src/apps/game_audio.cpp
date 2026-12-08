@@ -87,7 +87,7 @@ Result<std::vector<std::array<std::uint16_t, 2>>> zoneMusic(const fs::Tree &tree
 									 members(tree, "fielddata/script/scr_seq.narc"), members(tree, "msgdata/pl_msg.narc"),
 									 members(tree, "fielddata/encountdata/pl_enc_data.narc"),
 									 members(tree, "fielddata/eventdata/zone_event.narc")};
-	auto zones = formats::readZones(image.bytes().subspan(arm9.romOffset, arm9.size), arm9.ramAddress, limits);
+	auto zones = formats::readZones(image.bytes().subspan(arm9.romOffset, arm9.size), limits);
 	if (!zones) {
 		return std::unexpected(Error{"the zones' music: " + zones.error().message});
 	}

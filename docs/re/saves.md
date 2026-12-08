@@ -168,7 +168,7 @@ place whose name the map shows: `confirmed` by c2, the same catch with zone 342'
 the encounter, which met it at 17 in D +0x18 and B +0x1E. The terrain comes from the behaviour of the tile the player
 stood on, the first that matches of: 0x20 gives 8; 0x02 and 0x03 (grass) 2; 0x21 1; 0xA1-0xA3 and 0xA8 6; 0xA4-0xA7
 0x0A; 0x08 5; a water behaviour (bit 0 of the tile attributes, [encounters.md](encounters.md#encounter-tiles)) 7; else
-the u32 at 0x020EC294 + 4 × the zone's battle background (the header's u16 at +0x16, bits 7-11; 23 entries, 0, 7, 9,
+the u32 at 0x020EC294 (ARM9 offset 0xEC294, `kTerrains` in `src/sim/wild.cpp`) + 4 × the zone's battle background (the header's u16 at +0x16, bits 7-11; 23 entries, 0, 7, 9,
 2, 4, 6, …). The list is the explainer's reading (`likely`). `confirmed`: grass gives 2 (c1); with behaviour 0x00
 made an encounter tile in the attribute table and the step taken onto it, a catch on Route 201 (background 0) got
 terrain 0, and with the header's background bits written 4, terrain 4 (t1, t2, `.harness/work/terrain0.py`). Of the

@@ -47,13 +47,13 @@ Result<Item> readItem(Bytes r) {
 	return it;
 }
 
-Result<std::vector<std::uint16_t>> readTable(Bytes arm9, std::uint32_t ramAddress, std::size_t records) {
-	if (tableAddress < ramAddress || !rom::fits(arm9, tableAddress - ramAddress, itemCount * tableEntrySize)) {
+Result<std::vector<std::uint16_t>> readTable(Bytes arm9, std::size_t records) {
+	if (!rom::fits(arm9, kTable.offset, itemCount * tableEntrySize)) {
 		return fail("item: the item table lies outside the ARM9 code");
 	}
 	std::vector<std::uint16_t> out;
 	for (std::size_t i = 0; i < itemCount; ++i) {
-		const std::uint16_t record = rom::le16(arm9, tableAddress - ramAddress + i * tableEntrySize);
+		const std::uint16_t record = rom::le16(arm9, kTable.offset + i * tableEntrySize);
 		if (record >= records) {
 			return fail("item: item " + std::to_string(i) + " names record " + std::to_string(record) + " of " +
 						std::to_string(records));
@@ -63,13 +63,13 @@ Result<std::vector<std::uint16_t>> readTable(Bytes arm9, std::uint32_t ramAddres
 	return out;
 }
 
-Result<std::array<std::uint16_t, machineCount>> readMachineMoves(Bytes arm9, std::uint32_t ramAddress, std::size_t moves) {
-	if (machineMovesAddress < ramAddress || !rom::fits(arm9, machineMovesAddress - ramAddress, 2 * machineCount)) {
+Result<std::array<std::uint16_t, machineCount>> readMachineMoves(Bytes arm9, std::size_t moves) {
+	if (!rom::fits(arm9, kMachineMoves.offset, 2 * machineCount)) {
 		return fail("item: the TMs' move table lies outside the ARM9 code");
 	}
 	std::array<std::uint16_t, machineCount> out{};
 	for (std::size_t i = 0; i < machineCount; ++i) {
-		out[i] = rom::le16(arm9, machineMovesAddress - ramAddress + 2 * i);
+		out[i] = rom::le16(arm9, kMachineMoves.offset + 2 * i);
 		if (out[i] == 0 || out[i] >= moves) {
 			return fail("item: item " + std::to_string(firstMachine + i) + " teaches move " + std::to_string(out[i]) +
 						" of " + std::to_string(moves));

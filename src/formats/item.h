@@ -36,17 +36,16 @@ struct Item {
 [[nodiscard]] Result<Item> readItem(Bytes record);
 
 // Items 0-467, each an 8-byte entry of the ARM9 table whose first u16 is the item's record (items.md).
-inline constexpr std::uint32_t tableAddress = 0x020F0CC4;
+inline constexpr rom::CodeTable kTable{std::nullopt, 0xF0CC4};
 inline constexpr std::size_t itemCount = 468, tableEntrySize = 8;
 
 // The move each TM and HM teaches, items 328-427 in order: a u16 each, just before the item table (items.md).
-inline constexpr std::uint32_t machineMovesAddress = 0x020F0BFC;
+inline constexpr rom::CodeTable kMachineMoves{std::nullopt, 0xF0BFC};
 inline constexpr std::uint16_t firstMachine = 328;
 inline constexpr std::size_t machineCount = 100;
 
 // Refuses a table outside the code, and a move of 0 or of `moves` or more.
-[[nodiscard]] Result<std::array<std::uint16_t, machineCount>> readMachineMoves(Bytes arm9, std::uint32_t ramAddress,
-                                                                               std::size_t moves);
+[[nodiscard]] Result<std::array<std::uint16_t, machineCount>> readMachineMoves(Bytes arm9, std::size_t moves);
 
 // The mart lists command 328 opens (items.md, Mart lists): a word per list in this ARM9 table holds the RAM address of
 // its item numbers, u16 each, ended by 0xFFFF.
@@ -58,8 +57,8 @@ inline constexpr std::size_t martListCount = 20, martListLimit = 64;
 // more.
 [[nodiscard]] Result<std::vector<std::uint16_t>> readMartList(Bytes arm9, std::uint32_t ramAddress, std::size_t list);
 
-// The record of each item, from the ARM9 code loaded at `ramAddress`. Refuses a table outside the code and a record
+// The record of each item, from the ARM9 code. Refuses a table outside the code and a record
 // number of `records` or more.
-[[nodiscard]] Result<std::vector<std::uint16_t>> readTable(Bytes arm9, std::uint32_t ramAddress, std::size_t records);
+[[nodiscard]] Result<std::vector<std::uint16_t>> readTable(Bytes arm9, std::size_t records);
 
 }  // namespace pt::formats::item

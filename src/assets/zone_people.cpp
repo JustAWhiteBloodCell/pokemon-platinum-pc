@@ -162,7 +162,7 @@ Result<formats::Events> zoneEvents(const rom::Image &image, const fs::Tree &tree
 									 count(tree, "fielddata/mapmatrix/map_matrix.narc"),
 									 count(tree, "fielddata/script/scr_seq.narc"), count(tree, "msgdata/pl_msg.narc"),
 									 count(tree, "fielddata/encountdata/pl_enc_data.narc"), count(tree, kEvents)};
-	auto zones = formats::readZones(image.bytes().subspan(arm9.romOffset, arm9.size), arm9.ramAddress, limits);
+	auto zones = formats::readZones(image.bytes().subspan(arm9.romOffset, arm9.size), limits);
 	if (!zones) {
 		return std::unexpected(zones.error());
 	}

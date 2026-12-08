@@ -81,10 +81,9 @@ void refuses() {
 }
 
 void zones() {
-	constexpr std::uint32_t ram = 0x02000000;
-	Blob arm9(formats::zoneTableAddress - ram + 24 * formats::zoneCount, 0);
+	Blob arm9(formats::kZoneTable.offset + 24 * formats::zoneCount, 0);
 	for (std::size_t z = 0; z < formats::zoneCount; ++z) {
-		std::size_t at = formats::zoneTableAddress - ram + 24 * z;
+		std::size_t at = formats::kZoneTable.offset + 24 * z;
 		arm9[at] = 4;
 		test::put16(arm9, at + 2, 1);
 		test::put16(arm9, at + 0x0E, z % 2 ? 0xFFFF : 2);
@@ -92,18 +91,17 @@ void zones() {
 		arm9[at + 0x17] = 9;
 	}
 	formats::ZoneLimits limits{5, 2, 1, 1, 3, 6};
-	auto z = formats::readZones(arm9, ram, limits);
+	auto z = formats::readZones(arm9, limits);
 	PT_CHECK(z && z->size() == formats::zoneCount && (*z)[0].area == 4 && (*z)[0].encounters == 2 &&
 	         (*z)[1].encounters == formats::Zone::noEncounters && (*z)[7].events == 5 && (*z)[7].rest[5] == 9);
-	PT_CHECK(!formats::readZones(Blob(arm9.begin(), arm9.end() - 1), ram, limits));
-	PT_CHECK(!formats::readZones(arm9, formats::zoneTableAddress + 1, limits));
+	PT_CHECK(!formats::readZones(Blob(arm9.begin(), arm9.end() - 1), limits));
 	for (auto f : {&formats::ZoneLimits::areas, &formats::ZoneLimits::matrices, &formats::ZoneLimits::encounterRecords,
 	               &formats::ZoneLimits::eventFiles, &formats::ZoneLimits::scripts, &formats::ZoneLimits::messageBanks}) {
 		formats::ZoneLimits tight = limits;
 		--(tight.*f);
 		if (f == &formats::ZoneLimits::scripts || f == &formats::ZoneLimits::messageBanks)
 			tight.*f = 0;
-		PT_CHECK(!formats::readZones(arm9, ram, tight));
+		PT_CHECK(!formats::readZones(arm9, tight));
 	}
 }
 
@@ -134,7 +132,7 @@ void playersRom() {
 	                           count("fielddata/script/scr_seq.narc"), count("msgdata/pl_msg.narc"), records->size(),
 	                           count("fielddata/eventdata/zone_event.narc")};
 	const auto &arm9 = image->header().arm9;
-	auto zones = formats::readZones(image->bytes().subspan(arm9.romOffset, arm9.size), arm9.ramAddress, limits);
+	auto zones = formats::readZones(image->bytes().subspan(arm9.romOffset, arm9.size), limits);
 	PT_CHECK(zones.has_value());
 	std::size_t named = 0;
 	if (zones)

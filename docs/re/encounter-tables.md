@@ -53,7 +53,7 @@ step are in the code (G4 in [rng.md](rng.md)). Public descriptions give the gras
 
 ## Zones to records
 
-The zone header table is in the ARM9 code, at RAM address **0x020E601C** (ARM9 file offset 0xE601C; the code loads at
+The zone header table is in the ARM9 code, at RAM address **0x020E601C** (ARM9 file offset 0xE601C, `formats::kZoneTable`; the code loads at
 0x02000000 and is stored uncompressed, [rom.md](rom.md)): **593 zones of 24 bytes**, zone *z* at 0x020E601C + 24 *z*.
 `confirmed`, static: every field the checker knows indexes its archive in all 593, and the 24 bytes after the last do
 not. That the game reads this table for these purposes is `likely` (structure only; no harness run yet).

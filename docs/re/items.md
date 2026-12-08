@@ -13,7 +13,7 @@ Entry 15 of the game's table of archive paths (ARM9 0x02100498, see [moves.md](m
 (`confirmed`, static; that the game reads only the first is `likely`).
 
 **Item numbers and records.** The archive has 446 records. Item *n*, 0-467, reads the record named by the first u16
-of entry *n* of an ARM9 table at 0x020F0CC4 (8 bytes an entry; the other three u16 are not known). The layout and
+of entry *n* of an ARM9 table at 0x020F0CC4 (`formats::item::kTable`, ARM9 offset 0xF0CC4; 8 bytes an entry; the other three u16 are not known). The layout and
 ranges are `confirmed` (static): every entry names a record, item 0 names record 0, and every record is named. That the
 game reads the record this way is `likely`: the explainer's reading, and the pockets below agree with the bag. Entry 468
 names record 1027, which does not exist, so the table ends at 467 (`likely`). Reader: `formats::item::readTable`.
@@ -55,7 +55,7 @@ Bits 7-10 of the word at 0x08 are the item's bag pocket, numbered as the bag's t
 
 ## TMs' moves
 
-The move each TM and HM teaches is a u16 in an ARM9 table at 0x020F0BFC, one for each of items 328-427 (TM01-TM92,
+The move each TM and HM teaches is a u16 in an ARM9 table at 0x020F0BFC (`formats::item::kMachineMoves`, ARM9 offset 0xF0BFC), one for each of items 328-427 (TM01-TM92,
 then HM01-HM08) in order. The table's 200 bytes end where the item table starts. Its layout is `confirmed` (static,
 `check_battle_data.py`): every entry is a move, and no move appears twice. TM01 teaches move 264, TM02 337, HM01 15
 and HM08 431; `tests/wild_test.cpp` checks these four on the ROM. The game reads the move from here (`confirmed`:

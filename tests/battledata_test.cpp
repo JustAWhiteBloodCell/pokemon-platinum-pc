@@ -89,28 +89,26 @@ void items() {
 	PT_CHECK(!item::readItem(Blob(33, 0)).has_value());
 	auto medicine = item::readItem(itemRecord(0, 31));
 	PT_CHECK(medicine && medicine->pocket() == 1);  // bit 7 of the word at 8
-	// The item table: a code image loaded at 0x02000000 with item i naming record i % 5.
-	constexpr std::uint32_t loaded = 0x02000000;
-	Blob code(item::tableAddress - loaded + item::itemCount * item::tableEntrySize, 0);
+	// The item table: a code image with item i naming record i % 5.
+	Blob code(item::kTable.offset + item::itemCount * item::tableEntrySize, 0);
 	for (std::size_t i = 0; i < item::itemCount; ++i) {
-		test::put16(code, item::tableAddress - loaded + i * item::tableEntrySize, static_cast<std::uint32_t>(i % 5));
+		test::put16(code, item::kTable.offset + i * item::tableEntrySize, static_cast<std::uint32_t>(i % 5));
 	}
-	auto table = item::readTable(code, loaded, 5);
+	auto table = item::readTable(code, 5);
 	PT_CHECK(table && table->size() == item::itemCount && (*table)[467] == 2);
-	PT_CHECK(!item::readTable(code, loaded, 4));                      // record 4 of 4
-	PT_CHECK(!item::readTable(Blob(code.begin(), code.end() - 1), loaded, 5));  // cut
-	PT_CHECK(!item::readTable(code, item::tableAddress + 2, 5));      // loaded past the table
+	PT_CHECK(!item::readTable(code, 4));  // record 4 of 4
+	PT_CHECK(!item::readTable(Blob(code.begin(), code.end() - 1), 5));  // cut
 	// The TMs' moves: move i + 1 for machine i.
-	Blob moves(item::machineMovesAddress - loaded + 2 * item::machineCount, 0);
+	Blob moves(item::kMachineMoves.offset + 2 * item::machineCount, 0);
 	for (std::size_t i = 0; i < item::machineCount; ++i) {
-		test::put16(moves, item::machineMovesAddress - loaded + 2 * i, static_cast<std::uint32_t>(i + 1));
+		test::put16(moves, item::kMachineMoves.offset + 2 * i, static_cast<std::uint32_t>(i + 1));
 	}
-	auto taught = item::readMachineMoves(moves, loaded, 101);
+	auto taught = item::readMachineMoves(moves, 101);
 	PT_CHECK(taught && (*taught)[0] == 1 && (*taught)[99] == 100);
-	PT_CHECK(!item::readMachineMoves(moves, loaded, 100));  // move 100 of 100
-	PT_CHECK(!item::readMachineMoves(Blob(moves.begin(), moves.end() - 1), loaded, 101));
-	test::put16(moves, item::machineMovesAddress - loaded + 10, 0);
-	PT_CHECK(!item::readMachineMoves(moves, loaded, 101));  // no move
+	PT_CHECK(!item::readMachineMoves(moves, 100));  // move 100 of 100
+	PT_CHECK(!item::readMachineMoves(Blob(moves.begin(), moves.end() - 1), 101));
+	test::put16(moves, item::kMachineMoves.offset + 10, 0);
+	PT_CHECK(!item::readMachineMoves(moves, 101));  // no move
 }
 
 // Mart lists from a synthetic ARM9 image: a pointer per list to items ended by 0xFFFF, and refusals.

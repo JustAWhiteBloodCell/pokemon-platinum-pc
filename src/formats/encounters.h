@@ -56,10 +56,11 @@ struct ZoneLimits {
 	std::size_t areas = 0, matrices = 0, scripts = 0, messageBanks = 0, encounterRecords = 0, eventFiles = 0;
 };
 
-inline constexpr std::uint32_t zoneTableAddress = 0x020E601C;
+// The zone headers, 24 bytes each (encounter-tables.md).
+inline constexpr rom::CodeTable kZoneTable{std::nullopt, 0xE601C};
 inline constexpr std::size_t zoneCount = 593;
 
-// The zone table from the ARM9 code as loaded at `ramAddress`.
-Result<std::vector<Zone>> readZones(Bytes arm9, std::uint32_t ramAddress, const ZoneLimits &limits);
+// The zone table from the ARM9 code.
+Result<std::vector<Zone>> readZones(Bytes arm9, const ZoneLimits &limits);
 
 }  // namespace pt::formats

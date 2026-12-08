@@ -26,11 +26,12 @@ using rom::Result;
 
 // The field's tile attribute table: one byte per tile behaviour (the low byte of a permission word, maps.md). Bit 1
 // marks a tile that meets wild Pokémon, bit 0 water (encounters.md, "Encounter tiles").
-inline constexpr std::uint32_t tileAttributesAddress = 0x020ED8C4;
+inline constexpr rom::CodeTable kTileAttributes{std::nullopt, 0xED8C4};
 inline constexpr std::uint8_t encounterBit = 2, waterBit = 1;
 
-// Where a player who loses wakes (battle.md, Losing): a respawn id 1-20 names entry id - 1.
-inline constexpr std::uint32_t respawnsAddress = 0x020E97B4;
+// Where a player who loses wakes (battle.md, Losing): a respawn id 1-20 names entry id - 1. The same table as Fly's
+// towns, sim::kTowns.
+inline constexpr rom::CodeTable kRespawns{std::nullopt, 0xE97B4};
 inline constexpr std::size_t respawnCount = 20;
 struct Respawn {
 	std::uint16_t zone = 0, x = 0, z = 0;                       // inside, where the player wakes
@@ -100,10 +101,10 @@ void advance(PlayTime &time, std::uint32_t frames);
 
 // Everything of this part of the game that the simulation reads, saved with the rest of the state.
 struct State {
-	// The field's generator (0x021BFB14). Only the encounter's draws and the wild Pokémon's are made: the other draws
+	// The field's generator (rng.md, G1). Only the encounter's draws and the wild Pokémon's are made: the other draws
 	// the game makes while walking are not known (O39), so it goes out of step with the game's after the first step.
 	Lcg field{};
-	std::uint8_t steps = 0;  // the game's step counter (0x0229F9F0), see sim::grassStep
+	std::uint8_t steps = 0;  // the game's step counter, see sim::grassStep
 	std::vector<battle::Battler> party;  // the player's, in order; battle fields that do not apply are as the save left them
 	std::optional<battle::BattleState> battle;
 	// A trainer's double battle, instead of `battle` (battle.md, Double battles), with the party members out as
