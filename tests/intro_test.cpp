@@ -190,7 +190,7 @@ void ball(const apps::IntroArt &art, const char *folder) {
 }
 
 // The talk's sound (intro.md, Sound): each page's press, the music after line 0, a menu's moves and choice, the ball's
-// sound and its Pokémon's cry.
+// sound and its Pokémon's cry, and the cue pt_play hears of them (talkCue).
 void sound(const apps::IntroArt &art) {
 	using K = apps::TalkOp::Kind;
 	using Sounds = std::vector<std::uint16_t>;
@@ -211,7 +211,7 @@ void sound(const apps::IntroArt &art) {
 		PT_CHECK(!t.musicStarts && t.sounds.empty());
 	}
 	apps::stepTalk(t, {}, art);
-	PT_CHECK(t.musicStarts && !t.musicIn);
+	PT_CHECK(t.musicStarts && !t.musicIn && apps::talkCue(t).music == apps::kTalkMusic);
 	(void)until(t, art, K::InfoMenu);
 	apps::stepTalk(t, down, art);
 	PT_CHECK(t.sounds == Sounds{apps::kSelectSound} && t.cursor == 1);
@@ -229,6 +229,7 @@ void sound(const apps::IntroArt &art) {
 		heard.insert(heard.end(), t.sounds.begin(), t.sounds.end());
 		if (t.cry) {
 			PT_CHECK(*t.cry == apps::kBallSpecies && !cryAt);
+			PT_CHECK(apps::talkCue(t).cries == std::vector<std::uint16_t>{apps::kBallSpecies});
 			cryAt = f;
 		}
 	}

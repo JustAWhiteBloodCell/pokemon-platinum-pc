@@ -563,6 +563,17 @@ void stepTalk(IntroTalk &t, input::Actions pressed, const IntroArt &art, input::
 	kPresses[static_cast<std::size_t>(op.kind)](t, op, press, art);
 }
 
+AudioCue talkCue(const IntroTalk &talk) {
+	AudioCue cue;
+	cue.music = talk.musicStarts ? std::optional(kTalkMusic) : std::nullopt;
+	cue.fadeOut = talk.musicFades ? kMusicFade : 0;
+	cue.sounds = talk.sounds;
+	if (talk.cry) {
+		cue.cries.push_back(*talk.cry);
+	}
+	return cue;
+}
+
 rom::Result<IntroArt> readIntroArt(const fs::Tree &tree) {
 	IntroArt art;
 	const auto member = [&](std::uint16_t n) { return tree.member(kIntroArchive, n); };

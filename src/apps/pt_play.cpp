@@ -37,7 +37,7 @@
 //   --load-now  scenery is made when it is needed, not ahead on a worker thread: to measure what loading ahead saves
 //   --hp-drain  a battle's HP bars drain at the game's rate, or fast in a fixed time (pc.md R5); fast by default
 //   --hp-drain-ms  fast's time, 250 by default
-//   --mute      plays no audio (docs/design/play-audio.md): the zone's music and the sounds the game asks for
+//   --mute      plays no audio (docs/design/play-audio.md): the talk's, the zone's music, the sounds and cries the game asks for
 // Controls are the player's bindings (docs/design/controls.md; pt_controls changes them). By default: arrows, WASD, a
 // gamepad's pad or left stick walk, Left Shift or the west button runs; [ and ] lower and raise the speed, 1x to 10x;
 // F2 shows one screen or both; F3 switches Accurate and Enhanced; F4 switches the HP drain; F5 saves the game's state (the field's and the
@@ -293,9 +293,69 @@ struct Names {
 	std::uint32_t frames = 0;  // that the talk ran
 };
 
+// The audio device and what plays on it. Audio runs at 1x on the device's clock whatever the speed: it hears the cues
+// the steps leave and never holds a step (play-audio.md, Speed). Without a device it hears nothing.
+class Speaker {
+public:
+	Speaker(const fs::Tree &tree, bool mute) {
+		if (mute) {
+			return;
+		}
+		auto made = apps::GameAudio::create(tree);
+		const SDL_AudioSpec spec{SDL_AUDIO_S16, 2, static_cast<int>(audio::kSampleRate)};
+		if (!made) {
+			std::fprintf(stderr, "pt_play: no audio: %s\n", made.error().message.c_str());
+		} else if (!SDL_InitSubSystem(SDL_INIT_AUDIO) ||
+				   (out_ = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr)) == nullptr) {
+			std::fprintf(stderr, "pt_play: no audio device: %s\n", SDL_GetError());
+		} else {
+			audio_ = std::move(*made);
+			SDL_ResumeAudioStreamDevice(out_);
+		}
+	}
+	Speaker(const Speaker &) = delete;
+	Speaker &operator=(const Speaker &) = delete;
+	~Speaker() {
+		if (out_ != nullptr) {
+			SDL_DestroyAudioStream(out_);
+		}
+	}
+	[[nodiscard]] bool on() const { return audio_.has_value(); }
+	void hear(const apps::AudioCue &cue) {
+		if (audio_) {
+			if (auto heard = audio_->hear(cue); !heard) {
+				failed(heard.error());
+			}
+		}
+	}
+	// Keeps the device about three pictures ahead.
+	void feed() {
+		constexpr int kAhead = static_cast<int>(audio::kSampleRate / 20) * 4;
+		while (audio_ && SDL_GetAudioStreamQueued(out_) < kAhead) {
+			if (auto rendered = audio_->render(chunk_); !rendered) {
+				failed(rendered.error());
+			}
+			SDL_PutAudioStreamData(out_, chunk_.data(), static_cast<int>(chunk_.size() * sizeof(std::int16_t)));
+		}
+	}
+
+private:
+	void failed(const rom::Error &e) {
+		if (e.message != error_) {
+			error_ = e.message;
+			std::fprintf(stderr, "pt_play: audio: %s\n", e.message.c_str());
+		}
+	}
+	std::optional<apps::GameAudio> audio_;
+	SDL_AudioStream *out_ = nullptr;
+	std::vector<std::int16_t> chunk_ = std::vector<std::int16_t>(2 * 512);
+	std::string error_;
+};
+
+
 // Rowan's talk, with the naming screen for each name (docs/design/intro.md); none when the player quits.
 rom::Result<std::optional<Names>> runIntro(platform::Window &window, input::Controls &controls, const fs::Tree &tree,
-										   const render::Settings &settings) {
+										   const render::Settings &settings, Speaker &speaker) {
 	auto art = apps::readIntroArt(tree);
 	if (!art) {
 		return std::unexpected(art.error());
@@ -315,6 +375,8 @@ rom::Result<std::optional<Names>> runIntro(platform::Window &window, input::Cont
 				}
 			}
 			apps::stepTalk(talk, pressed, *art, controls.held());
+			speaker.hear(apps::talkCue(talk));
+			speaker.feed();
 			return talk.done;
 		},
 		[&] { return apps::talkPicture(*art, talk); }, [&](std::string_view text) { pending += text; });
@@ -577,6 +639,7 @@ int main(int argc, char **argv) {
 		window = std::move(*made);
 	}
 	std::uint32_t titleFrames = 0;
+	Speaker speaker(tree, mute);
 	if (titled) {
 		auto chosen = runTitle(*window, *controls, tree, save, settings);
 		if (!chosen) {
@@ -589,7 +652,7 @@ int main(int argc, char **argv) {
 		titleFrames = (*chosen)->frames;
 	}
 	if (newGame && newName.empty()) {
-		auto named = runIntro(*window, *controls, tree, settings);
+		auto named = runIntro(*window, *controls, tree, settings, speaker);
 		if (!named) {
 			return fail(named.error().message);
 		}
@@ -854,34 +917,15 @@ int main(int argc, char **argv) {
 		return drawing->at(g.state(), kAspect, apps::FieldMenus::boardShown(g.scripts(), g.box()) ? apps::MessageBox{} : g.box(),
 						   all);
 	};
-	// Audio runs at 1x on the device's clock whatever the speed: it reads the cues the steps leave and never holds a
-	// step (play-audio.md, Speed).
-	std::optional<apps::GameAudio> audio;
+	// The field's cues: the zones' music, and the trainers' classes for battles.
 	std::optional<apps::AudioCues> cues;
-	SDL_AudioStream *audioOut = nullptr;
-	std::string audioError;
-	if (!mute) {
-		auto made = apps::GameAudio::create(tree);
-		auto tunes = apps::zoneMusic(tree);
-		const SDL_AudioSpec spec{SDL_AUDIO_S16, 2, static_cast<int>(audio::kSampleRate)};
-		if (!made || !tunes) {
-			std::fprintf(stderr, "pt_play: no audio: %s\n", (!made ? made.error() : tunes.error()).message.c_str());
-		} else if (!SDL_InitSubSystem(SDL_INIT_AUDIO) ||
-				   (audioOut = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr)) == nullptr) {
-			std::fprintf(stderr, "pt_play: no audio device: %s\n", SDL_GetError());
-		} else {
-			audio = std::move(*made);
+	if (speaker.on()) {
+		if (auto tunes = apps::zoneMusic(tree); tunes) {
 			cues.emplace(std::move(*tunes), &battle->data());
-			SDL_ResumeAudioStreamDevice(audioOut);
+		} else {
+			std::fprintf(stderr, "pt_play: no field music: %s\n", tunes.error().message.c_str());
 		}
 	}
-	const auto audioFailed = [&](const rom::Error &e) {
-		if (e.message != audioError) {
-			audioError = e.message;
-			std::fprintf(stderr, "pt_play: audio: %s\n", e.message.c_str());
-		}
-	};
-	std::vector<std::int16_t> audioChunk(2 * 512);
 	platform::Pacer pacer(platform::Window::now(), speed);
 	std::vector<std::uint8_t> saved = (*game)->save();
 	auto files = seen((*game)->rules());
@@ -1009,15 +1053,17 @@ int main(int argc, char **argv) {
 					(*game)->saveFinished(written ? std::optional(std::move(*bytes)) : std::nullopt);
 				}
 			}
-			if (audio) {
+			if (cues) {
 				const auto more = starter         ? std::span<const std::uint16_t>(starter->sounds)
 								  : menuStepped   ? std::span<const std::uint16_t>(menus->sounds())
 								  : battleStepped ? std::span<const std::uint16_t>(battle->sounds())
 								  : shopStepped   ? std::span<const std::uint16_t>(shop->sounds())
 												  : std::span<const std::uint16_t>();
-				if (auto heard = audio->hear(cues->next(**game, fieldStepped, more)); !heard) {
-					audioFailed(heard.error());
+				apps::AudioCue cue = cues->next(**game, fieldStepped, more);
+				if (starter && starter->cry) {
+					cue.cries.push_back(*starter->cry);
 				}
+				speaker.hear(cue);
 			}
 			auto scene = battle->active(**game) ? battle->scene(*renderer, platform::Window::now()) : fieldScene();
 			if (!scene) {
@@ -1043,14 +1089,7 @@ int main(int argc, char **argv) {
 				return fail(drawn.error().message);
 			}
 		}
-		// The device is kept about three pictures ahead.
-		constexpr int kAhead = static_cast<int>(audio::kSampleRate / 20) * 4;
-		while (audio && SDL_GetAudioStreamQueued(audioOut) < kAhead) {
-			if (auto rendered = audio->render(audioChunk); !rendered) {
-				audioFailed(rendered.error());
-			}
-			SDL_PutAudioStreamData(audioOut, audioChunk.data(), static_cast<int>(audioChunk.size() * sizeof(std::int16_t)));
-		}
+		speaker.feed();
 		if (auto shown = window->present(*renderer); !shown) {
 			return fail(shown.error().message);
 		}
@@ -1068,9 +1107,6 @@ int main(int argc, char **argv) {
 							std::to_string(s.z) + "  " + std::to_string(pacer.speed()) + "x  " +
 							std::to_string(drawing->triangles()) + " triangles" + (battle->drain() == apps::HpDrain::Fast ? "" : "  HP drain: game") + (broken ? "  rules failed" : "") +
 							(scriptError.empty() ? "" : "  script stopped: " + scriptError));
-	}
-	if (audioOut != nullptr) {
-		SDL_DestroyAudioStream(audioOut);
 	}
 	return 0;
 }

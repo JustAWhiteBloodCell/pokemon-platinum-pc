@@ -5,6 +5,7 @@
 #include <optional>
 #include <vector>
 
+#include "apps/game_audio.h"
 #include "apps/field_menu.h"
 #include "apps/naming_screen.h"
 #include "apps/play.h"
@@ -154,6 +155,8 @@ inline constexpr std::uint16_t kMusicFade = 50, kBallSoundFrame = 23, kBallCryFr
 // One frame, with the actions pressed this frame and those held. Typed letters go to the naming screen while it is
 // open (typeNaming).
 void stepTalk(IntroTalk &talk, input::Actions pressed, const IntroArt &art, input::Actions held = {});
+// What the talk's last step asks to be heard (intro.md, Sound): its music, fade, sounds and the ball's cry.
+[[nodiscard]] AudioCue talkCue(const IntroTalk &talk);
 // Whether the talk is fading in, changing figures or printing a page, when presses wait.
 [[nodiscard]] bool talkBusy(const IntroTalk &talk, const IntroArt &art);
 // The screen's brightness, 0 (black) to 16, while the talk fades in and as it closes.

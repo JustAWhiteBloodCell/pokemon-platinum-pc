@@ -71,7 +71,7 @@ the engine does not (O83).
 ## In play
 
 `pt_play` makes a `StarterScreen` when the scripts' `starterScreen` is set by 180. While it is open, it has the frame,
-as a battle does. The field and its scripts wait, the presses go to the screen, and its sounds go to the audio. When
+as a battle does. The field and its scripts wait, the presses go to the screen, and its sounds and its cry go to the audio. When
 the screen is done, `Game::chooseStarter` gives `script::chooseStarter` the cursor. That sets the species (387, 390 or
 393) for 181 and closes the screen. The script goes on at its next step. A saved state that is loaded without the
 screen open closes it.
