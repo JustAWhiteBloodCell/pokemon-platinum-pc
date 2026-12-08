@@ -862,8 +862,7 @@ void doubleFromScript(const rom::Image &image, const fs::Tree &tree, const rende
 
 // Command 672's multi battle as Jubilife's script starts it (battle.md, Multi battles): partner 613 with the player
 // against 414 and 415, each with one Pokémon, from a script in play, run to its end with Confirm at each menu: the
-// partner is never asked. A strong Turtwig wins: both prizes are paid and the field goes on. A refused choice (O90)
-// would be printed and end the check early.
+// partner is never asked. A strong Turtwig wins: both prizes are paid and the field goes on.
 void multiFromScript(const rom::Image &image, const fs::Tree &tree) {
 	apps::PlayOptions options;
 	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
@@ -898,11 +897,9 @@ void multiFromScript(const rom::Image &image, const fs::Tree &tree) {
 		refused = stepped ? "" : stepped.error().message;
 	}
 	PT_CHECK(!askedPartner && turns > 0);
-	if (refused.find("not measured") == std::string::npos) {
-		PT_CHECK(refused.empty() && !play->active(g) && !g.doubles());
-		PT_CHECK(g.wild().last == sim::wild::Outcome::Won && g.wild().money > money);
-		PT_CHECK(g.step({}).has_value());  // the field goes on
-	}
+	PT_CHECK(refused.empty() && !play->active(g) && !g.doubles());
+	PT_CHECK(g.wild().last == sim::wild::Outcome::Won && g.wild().money > money);
+	PT_CHECK(g.step({}).has_value());  // the field goes on
 	std::printf("battle_screen_test: the multi battle in play, %d frames, %d menus, money %u to %u%s%s\n", frames,
 				turns, money, g.wild().money, refused.empty() ? "" : ", refused: ", refused.c_str());
 }
