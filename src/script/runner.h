@@ -179,6 +179,9 @@ struct Input {
 	// Whether the Day Care has an egg waiting (save section 8 + 0x1D8 not 0), asked by 447; none where no save gives
 	// it, and 447 then fails.
 	std::optional<bool> eggWaiting = {};
+	// How many of the PC's 540 box slots hold a Pokémon, asked by 594; none where no save gives the boxes, and 594
+	// then fails.
+	std::optional<std::uint16_t> filledBoxSlots = {};
 };
 
 // What a command leaves its script to do next.

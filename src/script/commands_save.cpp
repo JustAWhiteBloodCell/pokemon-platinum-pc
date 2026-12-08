@@ -293,6 +293,18 @@ Result<Flow> onEggWaiting(Machine &m) {
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
 
+// 594 (game-scripts.md, Command 594): the PC's empty box slots, 18 boxes of 30 less those that hold a Pokémon.
+Result<std::uint16_t> freeBoxSlotsAnswer(Machine &m) {
+	constexpr std::uint16_t kBoxSlots = 18 * 30;
+	if (!m.input().filledBoxSlots) {
+		return fail("594 asks for the PC's boxes, and no save gives them here");
+	}
+	if (*m.input().filledBoxSlots > kBoxSlots) {
+		return fail(std::format("594: {} filled box slots, past the {}", *m.input().filledBoxSlots, kBoxSlots));
+	}
+	return static_cast<std::uint16_t>(kBoxSlots - *m.input().filledBoxSlots);
+}
+
 Result<Flow> onRecordUsed(Machine &m) {
 	constexpr std::uint16_t kRecords = 11;
 	return recordInUse(m, kRecords, m.input().usedRecords);
@@ -520,6 +532,7 @@ void addSaveCommands(Commands &c) {
 	c.set(Command::Section7Mark, onSection7Mark);
 	c.set(Command::SaveStatus, given(Command::SaveStatus, saveStatusAnswer));
 	c.set(Command::StoreRoom, given(Command::StoreRoom, storeRoomAnswer));
+	c.set(Command::FreeBoxSlots, given(Command::FreeBoxSlots, freeBoxSlotsAnswer));
 	c.set(Command::Section12Count, given(Command::Section12Count, section12CountAnswer));
 	c.set(Command::WriteSave, onWriteSave);
 	c.set(Command::ShowClock, onShowClock);
