@@ -254,10 +254,16 @@ Result<Flow> onBike(Machine &m) {
 	return Flow::Continue;
 }
 
+// 199 (game-scripts.md, Command 199): 1 on the bike, else 0. 200 refuses the bike, so the player is never on it.
+Result<std::uint16_t> onBicycleAnswer(Machine &) {
+	return std::uint16_t{0};
+}
+
 }  // namespace
 
 void addSoundCommands(Commands &c) {
 	c.set(Command::Bike, onBike);
+	c.set(Command::OnBicycle, given(Command::OnBicycle, onBicycleAnswer));
 	c.set(Command::PlaySound, onPlaySound);
 	c.set(Command::WaitSound, onWaitSound);
 	c.set(Command::FadeMusic, onFadeMusic);

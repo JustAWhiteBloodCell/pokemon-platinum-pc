@@ -785,6 +785,13 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 		seen = static_cast<std::uint16_t>(seen + (regionalDex_[s] != 0 && (wild_.dexSeen[(s - 1) / 8] >> (s - 1) % 8 & 1)));
 	}
 	told.regionalSeen = seen;
+	// 288 counts the seen bits of species 1-493 (game-scripts.md, Command 288).
+	constexpr std::size_t kLastSpecies = 493;
+	std::uint16_t seenAll = 0;
+	for (std::size_t s = 1; s <= kLastSpecies; ++s) {
+		seenAll = static_cast<std::uint16_t>(seenAll + (wild_.dexSeen[(s - 1) / 8] >> (s - 1) % 8 & 1));
+	}
+	told.seen = seenAll;
 	told.zone = state.zone;
 	told.facing = static_cast<std::uint8_t>(state.facing);
 	told.ungrounded = sim::anyUngrounded(state);

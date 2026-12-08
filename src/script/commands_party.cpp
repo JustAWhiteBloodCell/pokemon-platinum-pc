@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <format>
 #include <string_view>
 #include <utility>
@@ -330,6 +331,14 @@ Result<Flow> onGiveBadge(Machine &m) {
 	return Flow::Continue;
 }
 
+// 349 (game-scripts.md, Command 349): the badges held, 0-8, with those 348 gave.
+Result<std::uint16_t> badgeCountAnswer(Machine &m) {
+	if (!m.input().badges) {
+		return fail("349 asks for the badges, and no save is given here");
+	}
+	return static_cast<std::uint16_t>(std::popcount(static_cast<std::uint8_t>(*m.input().badges | m.state().badgesGiven)));
+}
+
 Result<std::uint16_t> giveItemAnswer(Machine &m) {
 	auto asked = itemAndCount(m);
 	if (!asked) {
@@ -543,6 +552,14 @@ Result<std::uint16_t> regionalSeenCountAnswer(Machine &m) {
 	return *m.input().regionalSeen;
 }
 
+// 288 (game-scripts.md, Command 288): every seen species counts, with or without a regional number.
+Result<std::uint16_t> seenCountAnswer(Machine &m) {
+	if (!m.input().seen) {
+		return fail("288 asks for the Pokédex, and none is given here");
+	}
+	return *m.input().seen;
+}
+
 Result<std::uint16_t> hatchedCountAnswer(Machine &m) {
 	if (!m.input().hatched) {
 		return fail("410 asks for the party, and no party is given here");
@@ -572,6 +589,7 @@ void addPartyCommands(Commands &c) {
 	c.set(Command::HealParty, onHealParty);
 	c.set(Command::HasBadge, given(Command::HasBadge, hasBadgeAnswer));
 	c.set(Command::GiveBadge, onGiveBadge);
+	c.set(Command::BadgeCount, given(Command::BadgeCount, badgeCountAnswer));
 	c.set(Command::GiveItem, given(Command::GiveItem, giveItemAnswer));
 	c.set(Command::TakeItem, given(Command::TakeItem, takeItemAnswer));
 	c.set(Command::BagRoom, given(Command::BagRoom, bagRoomAnswer));
@@ -607,6 +625,7 @@ void addPartyCommands(Commands &c) {
 	c.set(Command::AddWatchApp, onAddWatchApp);
 	c.set(Command::HasWatchApp, given(Command::HasWatchApp, hasWatchAppAnswer));
 	c.set(Command::RegionalSeenCount, given(Command::RegionalSeenCount, regionalSeenCountAnswer));
+	c.set(Command::SeenCount, given(Command::SeenCount, seenCountAnswer));
 	c.set(Command::HatchedCount, given(Command::HatchedCount, hatchedCountAnswer));
 	c.set(Command::AnyVirus, given(Command::AnyVirus, anyVirusAnswer));
 	c.set(Command::GiveDex, onGiveDex);

@@ -163,6 +163,8 @@ struct Input {
 	// A party slot's species, gender, language, game and name, asked by 696; empty where no party is given, and 696
 	// then fails.
 	MemberNoteOf memberNote = {};
+	// How many species 1-493 the Pokédex has seen, asked by 288; none where no Pokédex is given.
+	std::optional<std::uint16_t> seen = {};
 };
 
 // What a command leaves its script to do next.
