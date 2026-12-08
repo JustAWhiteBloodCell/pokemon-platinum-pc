@@ -64,7 +64,7 @@ each run below, and the field's music matches the zone's record).
 - Menus: X opens the field menu with 1533; moving its cursor plays 1504; choosing an entry (Exit too) plays 1500; in
   the party screen, moving the cursor and going back play 1500; B closing the field menu plays none.
 
-Not done: the cries of the intro, the starter screen and battles, Chatot's recorded cry and the forms' cries, the YES/NO menu's sound, bumps repeating while the player
+Rowan's talk is heard through `talkCue` ([intro.md](intro.md)), and the starter screen's cry joins the field's cue. Not done: the cries of battles, Chatot's recorded cry and the forms' cries, the YES/NO menu's sound, bumps repeating while the player
 pushes, special battles' music (legendary Pokémon), surfing and cycling music, the scripts' own music commands.
 
 ## Speed
