@@ -615,6 +615,7 @@ std::optional<std::uint16_t> bankOf(script::Text kind) {
 	case script::Text::MachineMove: return script::moveNameBank;
 	case script::Text::ClassWithArticle: return script::classWithArticleBank;
 	case script::Text::AccessoryName: return script::accessoryNameBank;
+	case script::Text::AppName: return script::appNameBank;
 	default: return std::nullopt;
 	}
 }

@@ -202,6 +202,24 @@ Result<Flow> onBufferMemberName(Machine &m) {
 	return Flow::Continue;
 }
 
+// 208 (game-scripts.md, Command 208): a party member's species name, the slot a value.
+Result<Flow> onBufferMemberSpecies(Machine &m) {
+	auto n = m.u8();
+	auto slot = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	if (!n || !slot) {
+		return std::unexpected(!n ? n.error() : slot.error());
+	}
+	if (*n >= bufferCount) {
+		return fail(std::format("message buffer {} is past the {} kept", *n, bufferCount));
+	}
+	if (!m.input().partySpecies || *slot >= m.input().partySpecies->size()) {
+		return fail(std::format("208 names party slot {}, past the party", *slot));
+	}
+	m.state().buffers[*n] = Text::SpeciesName;
+	m.state().bufferValues[*n] = (*m.input().partySpecies)[*slot];
+	return Flow::Continue;
+}
+
 // 54, 56, 57: signboards. Nothing draws the board yet (O46).
 Result<Flow> onShowBoard(Machine &m) {
 	auto index = m.u8();
@@ -511,6 +529,8 @@ void addTextCommands(Commands &c) {
 	c.set(Command::CloseMessage, onCloseMessage);
 	c.set(Command::DropWindow, onDropWindow);
 	c.set(Command::BufferMemberName, onBufferMemberName);
+	c.set(Command::BufferMemberSpecies, onBufferMemberSpecies);
+	c.set(Command::BufferAppName, bufferValue(Text::AppName));
 	c.set(Command::ShowBoard, onShowBoard);
 	c.set(Command::BuildBoard, onBuildBoard);
 	c.set(Command::BoardRequest, onBoardRequest);
