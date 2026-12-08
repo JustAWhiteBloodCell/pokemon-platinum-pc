@@ -85,7 +85,10 @@ pond bank facing down, then `192 0`; the player's record read every frame from 1
 
 - the hop starts at frame 127. Along z the player's place (+0x78, 20.12) grows by 2 units every second frame from
   127, 16 units by 141. Its height (+0x80) is 8, 11, 12, 11, 9 and 6 units, two frames each from 127, then 0;
-- the look (+0x10) becomes 178 at frame 143, the boy's seated look;
+- the look (+0x10) becomes 178 at frame 143, the boy's seated look. With the profile's gender byte set to 1 as the
+  test-bed script starts (`surf_draw.py ROM girl`), the player warps in her walking look, 97, and the look becomes 179
+  at frame 143, the girl's seated look; her hop and rise are the same as the boy's. In the look table
+  (design/play.md, The look table) 97 and 263 both name member 91 (`pl_girl01c`), and 179 member 160;
 - from 144 the record's +0x8C goes from 8 units up to 11 and back down, a quarter unit every second frame, a cycle of
   48 frames, without end.
 
