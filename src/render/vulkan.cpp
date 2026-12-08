@@ -7,6 +7,11 @@
 
 namespace pt::render {
 
+namespace {
+// The device chosen: a discrete GPU first, then another GPU, then a CPU's.
+constexpr int kSoftware = 0, kOtherGpu = 1, kDiscrete = 2;
+}  // namespace
+
 std::unexpected<Error> failed(const char *what, VkResult result) {
 	return std::unexpected(Error{std::string(what) + " failed: VkResult " + std::to_string(static_cast<int>(result))});
 }
@@ -60,7 +65,7 @@ std::expected<std::unique_ptr<VulkanDevice>, Error> VulkanDevice::make(const std
 		std::vector<VkQueueFamilyProperties> queues(families);
 		vkGetPhysicalDeviceQueueFamilyProperties(candidate, &families, queues.data());
 		for (std::uint32_t i = 0; i < families; ++i) {
-			const int score = cpu ? 0 : properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU ? 2 : 1;
+			const int score = cpu ? kSoftware : properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU ? kDiscrete : kOtherGpu;
 			if ((queues[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) != 0 && score > best) {
 				best = score;
 				device->physical_ = candidate;

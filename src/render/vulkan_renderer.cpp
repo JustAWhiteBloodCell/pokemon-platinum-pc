@@ -39,12 +39,15 @@ std::expected<ShaderHandle, Error> makeShader(const VulkanDevice &device, std::s
 	return ShaderHandle(device.get(), shader);
 }
 
+constexpr VkDeviceSize kLeastBuffer = 64 * 1024;  // bytes
+constexpr VkDeviceSize kCopyAlign = 16;  // a copy's offset must be a multiple of the texel size
+
 // Replaces the buffer if it is too small, and copies the data in.
 std::expected<void, Error> upload(const VulkanDevice &device, std::optional<Buffer> &buffer,
 								  std::span<const std::byte> data, VkBufferUsageFlags usage) {
 	if (!buffer || buffer->size < data.size()) {
 		// With room, as the next picture may need a little more.
-		auto made = makeHostBuffer(device, std::max<VkDeviceSize>(data.size() + data.size() / 2, 64 * 1024), usage);
+		auto made = makeHostBuffer(device, std::max<VkDeviceSize>(data.size() + data.size() / 2, kLeastBuffer), usage);
 		if (!made) {
 			return std::unexpected(made.error());
 		}
@@ -133,7 +136,7 @@ std::expected<std::unique_ptr<VulkanRenderer>, Error> VulkanRenderer::make(const
 			return failed("vkAllocateCommandBuffers", r);
 		}
 	}
-	auto white = renderer.makeTexture({{1, 1}, {255, 255, 255, 255}}, {});
+	auto white = renderer.makeTexture({{1, 1}, {kOpaque, kOpaque, kOpaque, kOpaque}}, {});
 	if (!white) {
 		return std::unexpected(white.error());
 	}
@@ -184,9 +187,9 @@ std::expected<void, Error> VulkanRenderer::makePipelines() {
 	stages[1].module = fragment->get();
 	const VkVertexInputBindingDescription binding{0, sizeof(Vertex), VK_VERTEX_INPUT_RATE_VERTEX};
 	const std::array<VkVertexInputAttributeDescription, 3> attributes{{
-		{0, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(Vertex, position)},
-		{1, 0, VK_FORMAT_R8G8B8A8_UNORM, offsetof(Vertex, color)},
-		{2, 0, VK_FORMAT_R32G32_SFLOAT, offsetof(Vertex, uv)},
+		{kPositionInput, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(Vertex, position)},
+		{kColorInput, 0, VK_FORMAT_R8G8B8A8_UNORM, offsetof(Vertex, color)},
+		{kUvInput, 0, VK_FORMAT_R32G32_SFLOAT, offsetof(Vertex, uv)},
 	}};
 	VkPipelineVertexInputStateCreateInfo input{};
 	input.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
@@ -294,7 +297,7 @@ void VulkanRenderer::record(VkCommandBuffer commands, const Scene &scene, VkBuff
 		vkCmdBindIndexBuffer(commands, indices, 0, VK_INDEX_TYPE_UINT32);
 	}
 	const std::uint32_t width = extent_.width, height = kDsScreen.height * settings_.scale;
-	const std::size_t screens = settings_.layout == Layout::Both ? 2 : 1;
+	const std::size_t screens = screensOf(settings_.layout);
 	for (std::size_t s = 0; s < screens; ++s) {
 		const Screen &screen = s == 0 ? scene.main : scene.other;
 		const auto top = static_cast<std::int32_t>(height * s);
@@ -450,7 +453,7 @@ std::expected<void, Error> VulkanRenderer::run(const std::function<void(VkComman
 }
 
 std::expected<VkDeviceSize, Error> VulkanRenderer::stage(VkDeviceSize size) {
-	const VkDeviceSize need = (size + 15) / 16 * 16;  // a copy's offset must be a multiple of the texel size
+	const VkDeviceSize need = (size + kCopyAlign - 1) / kCopyAlign * kCopyAlign;
 	if (head_ + need > kStaging) {
 		head_ = 0;
 	}
@@ -636,7 +639,7 @@ std::expected<Picture, Error> VulkanRenderer::read() {
 	if (!drawn_) {
 		return std::unexpected(Error{"nothing has been drawn to read"});
 	}
-	Picture picture{extent_, std::vector<std::uint8_t>(std::size_t{extent_.width} * extent_.height * 4)};
+	Picture picture{extent_, std::vector<std::uint8_t>(std::size_t{extent_.width} * extent_.height * kRgbaBytes)};
 	auto readback = makeHostBuffer(*device_, picture.rgba.size(), VK_BUFFER_USAGE_TRANSFER_DST_BIT);
 	if (!readback) {
 		return std::unexpected(readback.error());

@@ -73,7 +73,7 @@ namespace {
 
 std::expected<void, Error> checkBatches(std::span<const Batch> batches, std::size_t indices) {
 	for (const Batch &batch : batches) {
-		if (batch.first > indices || batch.count > indices - batch.first || batch.count % 3 != 0) {
+		if (batch.first > indices || batch.count > indices - batch.first || batch.count % kTriangleCorners != 0) {
 			return std::unexpected(Error{"batch is not whole triangles of the scene"});
 		}
 	}
@@ -83,7 +83,7 @@ std::expected<void, Error> checkBatches(std::span<const Batch> batches, std::siz
 }  // namespace
 
 std::expected<void, Error> checkScene(const Scene &scene) {
-	if (scene.indices.size() % 3 != 0) {
+	if (scene.indices.size() % kTriangleCorners != 0) {
 		return std::unexpected(Error{"indices are not whole triangles"});
 	}
 	for (const std::uint32_t index : scene.indices) {
@@ -98,8 +98,8 @@ std::expected<void, Error> checkScene(const Scene &scene) {
 }
 
 std::expected<Renderer, Error> Renderer::create(const Device &device, const Settings &settings) {
-	if (settings.scale < 1 || settings.scale > 8) {
-		return std::unexpected(Error{"scale must be 1 to 8"});
+	if (settings.scale < kMinScale || settings.scale > kMaxScale) {
+		return std::unexpected(Error{"scale must be " + std::to_string(kMinScale) + " to " + std::to_string(kMaxScale)});
 	}
 	auto backend = device.makeBackend(settings);
 	if (!backend) {
@@ -110,8 +110,8 @@ std::expected<Renderer, Error> Renderer::create(const Device &device, const Sett
 
 std::expected<Texture, Error> Renderer::makeTexture(const Picture &picture, const Sampling &sampling) {
 	const auto [width, height] = picture.extent;
-	if (width == 0 || height == 0 || width > 4096 || height > 4096 ||
-		picture.rgba.size() != std::size_t{width} * height * 4) {
+	if (width == 0 || height == 0 || width > kMaxTextureSide || height > kMaxTextureSide ||
+		picture.rgba.size() != std::size_t{width} * height * kRgbaBytes) {
 		return std::unexpected(Error{"texture size"});
 	}
 	auto data = backend_->makeTexture(picture, sampling);

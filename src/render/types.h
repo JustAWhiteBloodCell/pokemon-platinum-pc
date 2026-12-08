@@ -27,14 +27,19 @@ enum class Layout {
 	Both,  // both screens, the main one above, as the DS has them, for comparing with the harness
 };
 
+// How many screens a layout draws.
+[[nodiscard]] constexpr std::uint32_t screensOf(Layout layout) { return layout == Layout::Both ? 2 : 1; }
+
+inline constexpr std::uint32_t kMinScale = 1, kMaxScale = 8, kEnhancedScale = 4;
+
 // Accurate and Enhanced are only settings: one renderer draws both, and the simulation never sees them.
 struct Settings {
-	std::uint32_t scale = 1;  // of the DS's resolution, 1 to 8
+	std::uint32_t scale = kMinScale;  // of the DS's resolution, kMinScale to kMaxScale
 	bool smooth = false;      // linear filtering when the picture is scaled to the window; else nearest
 	Layout layout = Layout::One;
 
 	static Settings accurate() { return {}; }
-	static Settings enhanced() { return {.scale = 4, .smooth = true}; }
+	static Settings enhanced() { return {.scale = kEnhancedScale, .smooth = true}; }
 	bool operator==(const Settings &) const = default;
 };
 
@@ -43,6 +48,11 @@ struct Vertex {
 	std::array<std::uint8_t, 4> color;  // RGBA, multiplied with the texture
 	std::array<float, 2> uv{};
 };
+
+// Where the shaders take a vertex's fields (shaders/color.vert).
+inline constexpr std::uint32_t kPositionInput = 0, kColorInput = 1, kUvInput = 2;
+inline constexpr std::size_t kTriangleCorners = 3;
+inline constexpr std::uint32_t kMaxTextureSide = 4096;
 
 // Column-major. To Vulkan's clip space: y down, depth 0 to 1.
 using Matrix = std::array<float, 16>;

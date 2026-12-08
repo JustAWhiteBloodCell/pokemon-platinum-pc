@@ -5,6 +5,9 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <tuple>
+#include <type_traits>
+#include <utility>
 
 namespace pt::render {
 
@@ -12,6 +15,10 @@ namespace {
 
 // As shaders/, for OpenGL 3.3. Its depth goes from -1 to 1. Its rows go upwards, and so do its clip coordinates, so
 // the picture's first row in memory is the uppermost of Vulkan's without turning anything: it is only seen from behind.
+// The OpenGL version needed, and the room for a shader's log.
+constexpr GLint kGlMajor = 3, kGlMinor = 3;
+constexpr std::size_t kLogSize = 512;
+
 constexpr const char *kVertexCode = R"(#version 330 core
 layout(location = 0) in vec3 position;
 layout(location = 1) in vec4 color;
@@ -88,8 +95,9 @@ std::expected<std::unique_ptr<GlDevice>, Error> GlDevice::make(Context context) 
 	gl.GetIntegerv(GL_MAJOR_VERSION, &major);
 	gl.GetIntegerv(GL_MINOR_VERSION, &minor);
 	const GLubyte *name = gl.GetString(GL_RENDERER);
-	if (major * 10 + minor < 33 || name == nullptr) {
-		return failed("3.3 is needed, this is " + std::to_string(major) + "." + std::to_string(minor));
+	if (std::pair{major, minor} < std::pair{kGlMajor, kGlMinor} || name == nullptr) {
+		return failed(std::to_string(kGlMajor) + "." + std::to_string(kGlMinor) + " is needed, this is " +
+					  std::to_string(major) + "." + std::to_string(minor));
 	}
 	device->name_ = std::string("OpenGL: ") + reinterpret_cast<const char *>(name);
 	device->hardware_ = std::ranges::none_of(std::array{"llvmpipe", "softpipe", "swrast", "SWR"},
@@ -115,7 +123,7 @@ std::expected<std::unique_ptr<GlDevice>, Error> GlDevice::withoutWindow(bool sof
 	EGLConfig config = nullptr;
 	EGLint count = 0;
 	eglChooseConfig(display, wanted.data(), &config, 1, &count);
-	const std::array<EGLint, 7> version{EGL_CONTEXT_MAJOR_VERSION,        3, EGL_CONTEXT_MINOR_VERSION, 3,
+	const std::array<EGLint, 7> version{EGL_CONTEXT_MAJOR_VERSION,        kGlMajor, EGL_CONTEXT_MINOR_VERSION, kGlMinor,
 									   EGL_CONTEXT_OPENGL_PROFILE_MASK, EGL_CONTEXT_OPENGL_CORE_PROFILE_BIT,
 									   EGL_NONE};
 	const EGLContext context =
@@ -123,7 +131,8 @@ std::expected<std::unique_ptr<GlDevice>, Error> GlDevice::withoutWindow(bool sof
 	if (context == EGL_NO_CONTEXT) {
 		const EGLint error = eglGetError();
 		eglTerminate(display);
-		return failed("no context of 3.3: EGL error " + std::to_string(error));
+		return failed("no context of " + std::to_string(kGlMajor) + "." + std::to_string(kGlMinor) + ": EGL error " +
+					  std::to_string(error));
 	}
 	auto device = make({[=] {
 							eglBindAPI(EGL_OPENGL_API);
@@ -180,10 +189,12 @@ std::expected<std::unique_ptr<GlRenderer>, Error> GlRenderer::make(const GlDevic
 		gl.EnableVertexAttribArray(place);
 		gl.VertexAttribPointer(place, count, type, scaled, sizeof(Vertex), reinterpret_cast<const void *>(offset));
 	};
-	attribute(0, 3, GL_FLOAT, GL_FALSE, offsetof(Vertex, position));
-	attribute(1, 4, GL_UNSIGNED_BYTE, GL_TRUE, offsetof(Vertex, color));
-	attribute(2, 2, GL_FLOAT, GL_FALSE, offsetof(Vertex, uv));
-	auto white = made->makeTexture({{1, 1}, {255, 255, 255, 255}}, {});
+	const auto size = [](const auto &field) { return static_cast<GLint>(std::tuple_size_v<std::remove_cvref_t<decltype(field)>>); };
+	const Vertex v{};
+	attribute(kPositionInput, size(v.position), GL_FLOAT, GL_FALSE, offsetof(Vertex, position));
+	attribute(kColorInput, size(v.color), GL_UNSIGNED_BYTE, GL_TRUE, offsetof(Vertex, color));
+	attribute(kUvInput, size(v.uv), GL_FLOAT, GL_FALSE, offsetof(Vertex, uv));
+	auto white = made->makeTexture({{1, 1}, {kOpaque, kOpaque, kOpaque, kOpaque}}, {});
 	if (!white) {
 		return std::unexpected(white.error());
 	}
@@ -221,7 +232,7 @@ std::expected<void, Error> GlRenderer::makeProgram() {
 		gl.CompileShader(shader);
 		GLint good = GL_FALSE;
 		gl.GetShaderiv(shader, GL_COMPILE_STATUS, &good);
-		std::array<char, 512> log{};
+		std::array<char, kLogSize> log{};
 		gl.GetShaderInfoLog(shader, static_cast<GLsizei>(log.size()), nullptr, log.data());
 		gl.AttachShader(program_, shader);
 		gl.DeleteShader(shader);  // when the program goes
@@ -311,7 +322,7 @@ std::expected<void, Error> GlRenderer::draw(const Scene &scene) {
 	gl.BlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
 	const auto width = static_cast<GLsizei>(extent_.width);
 	const auto height = static_cast<GLsizei>(kDsScreen.height * settings_.scale);
-	const std::size_t screens = settings_.layout == Layout::Both ? 2 : 1;
+	const std::size_t screens = screensOf(settings_.layout);
 	const GLfloat farthest = 1;
 	for (std::size_t s = 0; s < screens; ++s) {
 		const Screen &screen = s == 0 ? scene.main : scene.other;
@@ -380,7 +391,7 @@ std::expected<Picture, Error> GlRenderer::read() {
 		return std::unexpected(done.error());
 	}
 	const GlFunctions &gl = device_->gl();
-	Picture picture{extent_, std::vector<std::uint8_t>(std::size_t{extent_.width} * extent_.height * 4)};
+	Picture picture{extent_, std::vector<std::uint8_t>(std::size_t{extent_.width} * extent_.height * kRgbaBytes)};
 	gl.BindFramebuffer(GL_READ_FRAMEBUFFER, frame_);
 	gl.PixelStorei(GL_PACK_ALIGNMENT, 1);
 	gl.ReadPixels(0, 0, static_cast<GLsizei>(extent_.width), static_cast<GLsizei>(extent_.height), GL_RGBA,

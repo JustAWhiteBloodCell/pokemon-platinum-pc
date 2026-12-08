@@ -81,7 +81,7 @@ protected:
 
 // The picture: one screen, or two one above the other.
 [[nodiscard]] constexpr Extent extentOf(const Settings &settings) {
-	const std::uint32_t screens = settings.layout == Layout::Both ? 2 : 1;
+	const std::uint32_t screens = screensOf(settings.layout);
 	return {kDsScreen.width * settings.scale, kDsScreen.height * settings.scale * screens};
 }
 // Whether every index and batch of the scene is within it, in whole triangles.
