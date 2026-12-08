@@ -1,0 +1,75 @@
+"""Commands 433 and 434, clearing and setting bit 0x200 of a person's flag word (game-scripts.md, Commands 433 and
+434), from the house state of script_commands.py: the test-bed script after 73 is rewritten to the case's commands and
+a cry, and the test-bed person's flag word (her record + 0) is read after 30 frames, with the top screen. Checked,
+each from a fresh load:
+- `434 0` sets bit 0x200 of her flag word (0xC021 to 0xC221), and the top screen does not change: she is still drawn;
+  `434 0x8004` with 0x8004 holding 0 does the same: the id is a value;
+- `434 0` then `433 0` leaves the word as it was: 433 clears the bit, and the game still finds her by her id while
+  the bit is set;
+- `434 1`, an id she does not have, leaves her word;
+- each goes on in its own frame (the cry comes in 73's).
+The explainer named the routines. About 1 min. usage: run.sh script_person_bit.py ROM
+"""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import script_commands as sc  # noqa: E402
+from nds import ROOT, Nds  # noqa: E402
+from script_commands import words  # noqa: E402
+
+SHOW, HIDE, SET_NUMBER, CRY = 433, 434, 40, 76
+FLAG_BIT = 0x200
+FRAMES = 30
+
+
+def ran(nds: Nds, script: bytes) -> tuple:
+    """73's frame, the cry's frame, her flag word and the top screen after FRAMES frames."""
+    nds.load(str(sc.HOUSE))
+    sc.keys(nds, sc.TO_HER)
+    got, frame = {}, [0]
+
+    def on73(addr, size):
+        got["at"] = frame[0]
+        nds.write(nds.u32(nds.register("r0") + 8) + 2, script + words(CRY, 1, 0, 2))
+
+    hooks = {sc.handler(nds, 73): on73, sc.CRY: lambda a, n: got.setdefault("cry", frame[0])}
+    for a, f in hooks.items():
+        nds.hook("exec", a, f)
+    nds.hold("a")
+    for f in range(FRAMES):
+        frame[0] = f
+        if f == 4:
+            nds.hold()
+        nds.run(1, render=1 if f == FRAMES - 1 else 0)
+    for a in hooks:
+        nds.hook("exec", a, None)
+    return got.get("at"), got.get("cry"), nds.u32(sc.HER_RECORD), nds.screens()[:len(nds.screens()) // 2]
+
+
+def main() -> int:
+    nds = Nds(sys.argv[1], jit=False, battery=ROOT / ".harness/battery/field_timing")
+    failed = 0
+
+    def check(name, ok, got):
+        nonlocal failed
+        failed += not ok
+        print(f"{'ok  ' if ok else 'FAIL'} {name}: {got}", flush=True)
+
+    at, cry, plain, plain_screen = ran(nds, b"")
+    hidden = ran(nds, words(HIDE, 0))
+    by_value = ran(nds, words(SET_NUMBER, 0x8004, 0) + words(HIDE, 0x8004))
+    shown = ran(nds, words(HIDE, 0, SHOW, 0))
+    other = ran(nds, words(HIDE, 1))
+    check("434 0 sets bit 0x200 and leaves the top screen",
+          hidden[2] == plain | FLAG_BIT and plain & FLAG_BIT == 0 and hidden[3] == plain_screen, hex(hidden[2]))
+    check("434 with the id in 0x8004 does the same", by_value[2] == hidden[2], hex(by_value[2]))
+    check("434 0 then 433 0 leaves the word", shown[2] == plain, hex(shown[2]))
+    check("434 1 leaves her word", other[2] == plain, hex(other[2]))
+    check("each goes on in its own frame", all(r[0] == r[1] for r in (hidden, by_value, shown, other)),
+          [(r[0], r[1]) for r in (hidden, by_value, shown, other)])
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

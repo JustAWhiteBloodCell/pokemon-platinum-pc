@@ -32,6 +32,13 @@ Commands::Meaning showBit(Command command) {
 	};
 }
 
+// 433 and 434 (game-scripts.md, Commands 433 and 434): a person's id, a value. The game clears or sets bit 0x200 of
+// that person's flag word, which changes nothing the engine draws or runs (O127), so only the operand is read.
+Result<Flow> onPersonBit(Machine &m) {
+	auto who = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	return who ? Result<Flow>(Flow::Continue) : std::unexpected(who.error());
+}
+
 // Holds everyone, then waits until no one is mid-step. The game marks the player as still settling and clears the mark
 // at its first poll; the poll that finds no one marked ends the frame (open-items.md, O34).
 Result<Flow> onHoldPeople(Machine &m) {
@@ -357,6 +364,8 @@ void addPeopleCommands(Commands &c) {
 	c.set(Command::ResumeMovement, pauseBy(false));
 	c.set(Command::SetMovement, onSetMovement);
 	c.set(Command::PlayerFacing, onPlayerFacing);
+	c.set(Command::ClearPersonBit, onPersonBit);
+	c.set(Command::SetPersonBit, onPersonBit);
 	c.set(Command::ShowPeople, showBit(Command::ShowPeople));
 	c.set(Command::UnshowPeople, showBit(Command::UnshowPeople));
 	c.set(Command::UnshowLifted, showBit(Command::UnshowLifted));

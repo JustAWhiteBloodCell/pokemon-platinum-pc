@@ -266,6 +266,8 @@ enum class Command : std::uint16_t {
 	DropStandIn = 777,
 	CheckHeaps = 787,
 	MarkSpot = 812,
+	ClearPersonBit = 433,
+	SetPersonBit = 434,
 	ShowPeople = 813,
 	UnshowPeople = 814,
 	RaisePeople = 817,

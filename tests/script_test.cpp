@@ -34,7 +34,7 @@ constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 1
 						callScript = 20, endCalled = 21, getMovement = 685,
 						bufferRivalName = 206, getDoubleTrainer = 233, move = 94, waitMoves = 95,
 						trainerMusic = 234, canFightDouble = 238,
-						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrRan = 237, notCaught = 700, extraSaveMade = 727,
+						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrRan = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434,
 						showBoard = 54, buildBoard = 55, boardRequest = 56, waitBoard = 57, boardPage = 58, leaveSign = 59, yesNo = 62,
 						settleTalker = 523,
 						openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232,
@@ -546,6 +546,16 @@ void flow() {
 		PT_CHECK(script::start(bare, one(xf), {0, 0, 0}) && !script::step(bare, commands, one(xf), {}));
 	}
 
+	// 433 and 434 read a person's id (a value) and go on in the same frame (tools/harness/script_person_bit.py).
+	{
+		Builder pb(1);
+		pb.entry(0);
+		pb.op(setPersonBit).u16(0x8004).op(clearPersonBit).u16(3).op(setNumber).u16(0x8005).u16(1).op(cmd::end);
+		const Blob pbf = pb.done();
+		script::ScriptState e;
+		PT_CHECK(script::start(e, one(pbf), {0, 0, 0}) && script::step(e, commands, one(pbf), {}));
+		PT_CHECK(e.contexts.empty() && script::variable(e, 0x8005) == 1);
+	}
 	// 235 asks for the white-out and yields; whoever runs the field makes it in place of the script.
 	{
 		Builder wo(1);
