@@ -337,7 +337,8 @@ Lasting lastingFor(const BattleState &state, std::uint8_t self, std::uint8_t tar
 	        .screened = {state.screens[self % kSides][kReflect] != 0, state.screens[self % kSides][kLightScreen] != 0},
 	        .targetScreens = screensAt(state, target), .gravity = state.gravity != 0,
 	        .guarded = state.safeguard[self % kSides] != 0, .targetGuarded = state.safeguard[target % kSides] != 0,
-	        .taunted = state.taunted[self] != 0, .targetEncored = state.encoreLeft[target] != 0,
+	        .taunted = state.taunted[self] != 0, .disabled = state.disabled[self],
+	        .targetEncored = state.encoreLeft[target] != 0, .targetDisabled = state.disableLeft[target] != 0,
 	        .nothingUsed = state.battleLast == 0, .stockpile = state.stockpile[self],
 	        .selfReserves = self % kSides == 0 ? state.playerReserves : state.reserves,
 	        .targetReserves = target % kSides == 0 ? state.playerReserves : state.reserves};
@@ -501,8 +502,8 @@ Result<std::uint8_t> chooseEnemy(BattleState &state, const Data &data) {
 		return chooseTrainer(state, data, nullptr);
 	}
 	const Battler &self = state.battlers[1];
-	if (state.taunted[1] != 0) {
-		return fail("battle: a taunted wild Pokémon's choice is not measured");
+	if (state.taunted[1] != 0 || state.disabled[1] != 0) {
+		return fail("battle: a taunted or disabled wild Pokémon's choice is not measured");
 	}
 	std::array<std::uint8_t, 4> slots{};
 	std::uint8_t count = 0;
@@ -564,6 +565,7 @@ struct Scoring {
 	bool gravity;
 	bool guarded, targetGuarded;
 	bool targetEncored;
+	bool targetDisabled;
 	bool nothingUsed;
 	std::uint8_t stockpile;
 	std::uint8_t selfReserves, targetReserves;
@@ -612,7 +614,8 @@ constexpr std::array kBasicFlagsOnly{Effect::FocusEnergy, Effect::Poison, Effect
                                      Effect::Splash, Effect::Charge, Effect::Endeavor, Effect::Encore,
                                      Effect::Selfdestruct, Effect::Rollout, Effect::Endure, Effect::LeechSeed,
                                      Effect::Copycat, Effect::Stockpile, Effect::SpitUp, Effect::Swallow,
-                                     Effect::Return, Effect::Frustration};
+                                     Effect::Return, Effect::Frustration, Effect::Payback, Effect::Tickle,
+                                     Effect::Disable, Effect::WorrySeed};
 // Mud Sport, AncientPower, Metal Claw, Low Kick and Follow Me are measured under flags 0, 1, 2, 3 and 7 (battle.md, Mud
 // Sport; AncientPower; Metal Claw; Low Kick and Grass Knot; Follow Me).
 constexpr std::uint32_t kSportFlags = aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) |
@@ -657,7 +660,8 @@ constexpr std::array kStatusMeasured{Effect::Confuse,     Effect::Swagger,    Ef
                                      Effect::Taunt,       Effect::Curse,      Effect::Spite,
                                      Effect::Splash,      Effect::Charge,     Effect::Endeavor,
                                      Effect::Encore,      Effect::Endure,     Effect::LeechSeed,  Effect::Copycat,
-                                     Effect::Stockpile,   Effect::Swallow};
+                                     Effect::Stockpile,   Effect::Swallow,    Effect::Disable,
+                                     Effect::WorrySeed};
 
 Result<void> measured(const Battler &self, const Battler &target, std::uint16_t id, const Move &m, std::uint32_t flags,
                       const Data &data, bool targetGuarded) {
@@ -826,11 +830,23 @@ struct Useless {
 	UselessTest test;
 	int change = score::kUseless;
 };
-const std::array<Useless, 38> kUselessWhen{{
+const std::array<Useless, 40> kUselessWhen{{
 	// Endeavor at a type it cannot touch (battle.md, Endeavor); Hidden Power again (battle.md, Hidden Power).
 	{Effect::Endeavor, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
 	{Effect::HiddenPower, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
 	{Effect::Encore, [](const Scoring &c, const Move &) { return c.targetEncored; }, score::kEncored},
+	{Effect::Disable, [](const Scoring &c, const Move &) { return c.targetDisabled; }, score::kDisabled},
+	// Worry Seed at an ability it cannot change or that already keeps sleep off, or at a sleeping target with
+	// no move to use asleep (battle.md, Worry Seed).
+	{Effect::WorrySeed, [](const Scoring &c, const Move &) {
+		 constexpr std::array kKept{Ability::Truant, Ability::Insomnia, Ability::VitalSpirit,
+		                            Ability::Multitype};
+		 const bool sleepMove = std::ranges::any_of(c.target.moves, [](std::uint16_t m) {
+			 return m == raw(MoveId::SleepTalk) || m == raw(MoveId::Snore);
+		 });
+		 return std::ranges::contains(kKept, static_cast<Ability>(c.target.ability)) ||
+		        ((c.target.status & kSleepBits) != 0 && !sleepMove);
+	 }},
 	// Stockpile at a count of 3; Spit Up and Swallow at 0, Swallow also at a type it cannot touch and, as Recover's
 	// block, at full HP (battle.md, Stockpile, Spit Up and Swallow). Spit Up's untouched target is the damage test's.
 	{Effect::Stockpile, [](const Scoring &c, const Move &) { return c.stockpile == kStockpileMost; }},
@@ -931,6 +947,9 @@ constexpr AbilityLoad kCurseLoad{{Ability::MagicGuard}, 1};
 constexpr AbilityLoad kNoGuardLoad{{Ability::NoGuard}, 1};
 constexpr AbilityLoad kWonderGuardLoad{{Ability::WonderGuard}, 1};
 constexpr AbilityLoad kDampLoad{{Ability::Damp}, 1};  // Self-Destruct's (battle.md, Self-Destruct)
+// Worry Seed's (battle.md, Worry Seed).
+constexpr AbilityLoad kWorryLoad{
+	{Ability::Truant, Ability::Insomnia, Ability::VitalSpirit, Ability::Multitype}, 4};
 // Magnitude's: a Mold Breaker test on the load before, then Levitate's load (battle.md, Magnitude).
 constexpr AbilityLoad kMagnitudeLoad{{Ability::MoldBreaker, Ability::Levitate}, 2};
 // The effects whose guess is the sound load alone (battle.md, The AI's ability guess).
@@ -944,7 +963,8 @@ constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::LowerAttack, Effect
                                 Effect::Spite, Effect::Gust, Effect::Splash, Effect::Charge,
                                 Effect::Endeavor, Effect::Rage, Effect::HiddenPower, Effect::Encore,
                                 Effect::Selfdestruct, Effect::Rollout, Effect::Endure, Effect::Copycat,
-                                Effect::Stockpile, Effect::SpitUp, Effect::Swallow};
+                                Effect::Stockpile, Effect::SpitUp, Effect::Swallow, Effect::Payback,
+                                Effect::Disable};
 // The abilities the AI always knows: a load reads them with no draw.
 constexpr std::array<Ability, 3> kAlwaysKnown{Ability::ShadowTag, Ability::MagnetPull, Ability::ArenaTrap};
 
@@ -1000,6 +1020,13 @@ Result<void> guessAbilities(Scoring &c, std::size_t s, const Move &m) {
 		if (c.self.ability != raw(Ability::MoldBreaker)) {
 			loads[count++] = &kDampLoad;
 		}
+	} else if (m.effect == Effect::WorrySeed) {
+		loads[count++] = &kWorryLoad;
+	} else if (m.effect == Effect::Tickle) {
+		// Clear Body's load, unless the user has Mold Breaker (battle.md, Tickle).
+		if (c.self.ability != raw(Ability::MoldBreaker)) {
+			loads[count++] = &kClearBodyLoad;
+		}
 	} else if (m.effect == Effect::Magnitude) {
 		loads[count++] = &kMagnitudeLoad;
 		loads[count++] = &kWonderGuardLoad;
@@ -1047,10 +1074,13 @@ Result<void> scoreBasic(Scoring &c, std::size_t s, const Move &m) {
 	if (!change) {
 		return {};
 	}
-	if (change->also != Hp && self.stages[change->also] == kMaxStage && self.stages[change->stage] != kMaxStage) {
-		c.score[s] += score::kCalmMindHalf;
-	} else if (change->self ? self.stages[change->stage] == kMaxStage : target.stages[change->stage] == kMinStage) {
+	// The first stage at its limit, else the second (battle.md: Calm Mind; Tickle).
+	const Battler &whose = change->self ? self : target;
+	const std::uint8_t limit = change->amount > 0 ? kMaxStage : kMinStage;
+	if (whose.stages[change->stage] == limit) {
 		c.score[s] += score::kUseless;
+	} else if (change->also != Hp && whose.stages[change->also] == limit) {
+		c.score[s] += score::kCalmMindHalf;
 	} else if (!change->self) {
 		auto blocked = keptByAbility(target, change->stage);
 		if (!blocked) {
@@ -1435,7 +1465,7 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 	Scoring c{.rng = rng, .self = self, .target = target, .partner = partner, .targetPartner = targetPartner,
 	          .fallenPartner = lasting.fallenPartner, .turn = turn,
 	          .data = data, .chanting = lasting.chanting, .targetLocked = lasting.targetLocked,
-	          .foreseeing = lasting.foreseeing, .settled = lasting.settled, .sports = lasting.sports, .screened = lasting.screened, .targetScreens = lasting.targetScreens, .gravity = lasting.gravity, .guarded = lasting.guarded, .targetGuarded = lasting.targetGuarded, .targetEncored = lasting.targetEncored, .nothingUsed = lasting.nothingUsed, .stockpile = lasting.stockpile,
+	          .foreseeing = lasting.foreseeing, .settled = lasting.settled, .sports = lasting.sports, .screened = lasting.screened, .targetScreens = lasting.targetScreens, .gravity = lasting.gravity, .guarded = lasting.guarded, .targetGuarded = lasting.targetGuarded, .targetEncored = lasting.targetEncored, .targetDisabled = lasting.targetDisabled, .nothingUsed = lasting.nothingUsed, .stockpile = lasting.stockpile,
 	          .selfReserves = lasting.selfReserves, .targetReserves = lasting.targetReserves, .selfSpeed = lasting.selfSpeed, .targetSpeed = lasting.targetSpeed,
 	          .partnerSpeed = lasting.partnerSpeed};
 	for (std::size_t s = 0; s < self.moves.size(); ++s) {
@@ -1477,6 +1507,12 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 					return std::unexpected(r.error());
 				}
 			}
+		}
+	}
+	// A disabled move is scored as any, and left out after (battle.md, Disable).
+	for (std::size_t s = 0; s < c.moves.size(); ++s) {
+		if (lasting.disabled != 0 && self.moves[s] == lasting.disabled) {
+			c.score[s] = score::kBarred;
 		}
 	}
 	return c.score;

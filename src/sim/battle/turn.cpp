@@ -123,6 +123,9 @@ Result<const Move *> checked(const BattleState &s, std::uint8_t b, const Choice 
 		return fail(std::format("battle: battler {}'s move in slot {} is blocked by Imprison", b, c.slot));
 	}
 	const Move &move = data.moves[self.moves[c.slot]];
+	if (s.disabled[b] != 0 && self.moves[c.slot] == s.disabled[b]) {
+		return fail(std::format("battle: battler {}'s move in slot {} is barred by Disable", b, c.slot));
+	}
 	if (s.taunted[b] != 0 && move.power == 0) {
 		return fail(std::format("battle: battler {}'s move in slot {} is barred by Taunt", b, c.slot));
 	}
@@ -273,6 +276,22 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn) {
 		std::uint8_t &left = state.charged[b];
 		if (b < state.count && left != 0 && standing(state, b) && --left == 0) {
 			state.battlers[b].moveEffects &= ~kCharged;
+		}
+	}
+	// Disable's count (battle.md, Disable): at once 0 when the move is gone; lowered while not 0; at 0 the
+	// bar goes.
+	for (std::uint8_t b = 0; b < state.disabled.size(); ++b) {
+		if (b >= state.count || state.disabled[b] == 0 || !standing(state, b)) {
+			continue;
+		}
+		std::uint8_t &left = state.disableLeft[b];
+		if (!std::ranges::contains(state.battlers[b].moves, state.disabled[b])) {
+			left = 0;
+		}
+		if (left != 0) {
+			--left;
+		} else {
+			state.disabled[b] = 0;
 		}
 	}
 	for (std::uint8_t b = 0; b < state.taunted.size(); ++b) {  // battle.md, Taunt

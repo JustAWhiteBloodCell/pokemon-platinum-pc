@@ -20,7 +20,7 @@ constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'S'};
 
 namespace {
 
-constexpr std::uint32_t kVersion = 36;
+constexpr std::uint32_t kVersion = 37;
 
 }  // namespace
 
@@ -63,7 +63,7 @@ namespace {
 
 constexpr std::size_t kSize = 4 + 4 + 1 + 1 + 4 * kBattlerBytes + 4 + 4 + 1 + 4 + 4 + 1 + 4 + 1 + 1 + 1 + 4 + 1 + 1 +
                               5 * (kBattlerBytes + 1) + 1 + 2 + 1 + 1 + 1 + 4 + 4 * 2 + 4 + 2 + 4 * 2 + 4 * 6 + 2 + 4 * 4 + 4 * 4 + 2 + 2 * 2 + 4 * 2 + 1 + 2 + 4 + 4 + 4 +
-                              4 + 4 * 2 + 4 + 4 + 4 + 4 + 2 + 4 * 3;
+                              4 + 4 * 2 + 4 + 4 + 4 + 4 + 2 + 4 * 3 + 4 * 3;
 
 }  // namespace
 
@@ -257,6 +257,10 @@ std::vector<std::uint8_t> save(const BattleState &s) {
 		put(out, s.piledDefence[b], 1);
 		put(out, s.piledSpDefence[b], 1);
 	}
+	for (std::size_t b = 0; b < s.disabled.size(); ++b) {
+		put(out, s.disabled[b], 2);
+		put(out, s.disableLeft[b], 1);
+	}
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -410,6 +414,13 @@ Result<void> loadDouble(std::span<const std::uint8_t> bytes, std::size_t &at, Ba
 		s.piledSpDefence[b] = static_cast<std::uint8_t>(get(bytes, at, 1));
 		if (s.stockpile[b] > kStockpileMost || s.piledDefence[b] > s.stockpile[b] || s.piledSpDefence[b] > s.stockpile[b]) {
 			return fail("the battle state has a Stockpile count past 3 or below its stages");
+		}
+	}
+	for (std::size_t b = 0; b < s.disabled.size(); ++b) {
+		s.disabled[b] = static_cast<std::uint16_t>(get(bytes, at, 2));
+		s.disableLeft[b] = static_cast<std::uint8_t>(get(bytes, at, 1));
+		if (s.disableLeft[b] > kDisableMost || (s.disabled[b] == 0 && s.disableLeft[b] != 0)) {
+			return fail("the battle state has Disable's count past 6, or a count with no move");
 		}
 	}
 	if (s.replacing != 0 && s.replacing != 2 && s.replacing != kNoBattler) {

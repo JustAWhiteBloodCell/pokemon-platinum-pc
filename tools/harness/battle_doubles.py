@@ -852,6 +852,24 @@ CASES.update({
 	                                 **{(i, FRIENDSHIP): bytes([FRIENDSHIPS[k % 3]]) for i in (1, 3)}})
 	   for k in range(6)},
 })
+# Payback (371, effect 230), Tickle (321, effect 205), Worry Seed (388, effect 247), Disable (50, effect 86) and Helping
+# Hand (270, effect 176), each beside Tackle for the player battlers against Tackle and Growl or Leer, and for
+# Magnemite and Ralts against Tackle, six turns at 999 HP. Disable for the player battlers only: a disabled Tackle in
+# the player's slot would leave the touch with no move.
+PAYBACK, TICKLE, WORRY_SEED, DISABLE, HELPING_HAND = 371, 321, 388, 50, 270
+CASES.update({
+	**{f"{name}-player{k}": Case((base + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+	                             {**moves(0, move, 33), **moves(2, 33, move), **PLAIN_FOES, **BIG})
+	   for k in range(6) for name, move, base in (("payback", PAYBACK, 0xD0000000), ("tickle", TICKLE, 0xD2000000),
+	                                               ("worryseed", WORRY_SEED, 0xD4000000),
+	                                               ("disable", DISABLE, 0xD6000000),
+	                                               ("helpinghand", HELPING_HAND, 0xD7000000))},
+	**{f"{name}-foes{k}": Case((base + 0x30516A1 * k) & 0xFFFFFFFF, 6,
+	                           {**PLAYER, **moves(1, move, 33), **moves(3, 33, move), **BIG})
+	   for k in range(6) for name, move, base in (("payback", PAYBACK, 0xD1000000), ("tickle", TICKLE, 0xD3000000),
+	                                               ("worryseed", WORRY_SEED, 0xD5000000),
+	                                               ("helpinghand", HELPING_HAND, 0xD8000000))},
+})
 # Gyro Ball (360, effect 219: power 25 x the target's speed / the user's + 1, at most 150, from the speeds the last
 # turn-order compare stored). For both player battlers against Tackle and Growl or Leer, at their own speed and at speed
 # 20 (the turn's first compare stores it before any move); and for Magnemite beside Ralts with Gyro Ball and Tackle.

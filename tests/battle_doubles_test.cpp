@@ -838,6 +838,95 @@ void stockpile() {
 	PT_CHECK(s.battlers[0].hp == 110 && s.stockpile[0] == 0 && s.battlers[0].stages[Defence] == kNeutralStage);
 }
 
+// Payback (battle.md, Payback): double power at a target that has acted this turn, the plain power at one
+// still to act.
+void payback() {
+	Data d = data();
+	constexpr std::uint16_t kPaybackMove = 84, kFifty = 85, kHundred = 86;  // not the ROM's numbers
+	d.moves[kPaybackMove] = mv(raw(Effect::Payback), raw(MoveKind::Physical), 50, raw(Target::Chosen));
+	d.moves[kFifty] = mv(raw(Effect::PlainDamage), raw(MoveKind::Physical), 50, raw(Target::Chosen));
+	d.moves[kHundred] = mv(raw(Effect::PlainDamage), raw(MoveKind::Physical), 100, raw(Target::Chosen));
+	const auto damageAt = [&](std::uint16_t move, std::uint16_t speed) {
+		BattleState s = four(speed, 10, 19, 9, 0xBAC0);
+		s.battlers[0].moves = {move, 0, 0, 0};
+		s.battlers[1].moves = s.battlers[2].moves = s.battlers[3].moves = {45, 0, 0, 0};
+		auto t = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+		if (!t) {
+			return std::uint16_t{0};
+		}
+		const auto a = std::ranges::find_if(t->actions, [](const Action &x) { return x.battler == 0; });
+		return a != t->actions.end() ? a->damage : std::uint16_t{0};
+	};
+	PT_CHECK(damageAt(kPaybackMove, 5) == damageAt(kHundred, 5));
+	PT_CHECK(damageAt(kPaybackMove, 30) == damageAt(kFifty, 30));
+}
+
+// Tickle (battle.md, Tickle): the target's Attack and Defense one stage down each; with both at -6 it fails.
+void tickle() {
+	Data d = data();
+	constexpr std::uint16_t kTickleMove = 84;  // not the ROM's number
+	d.moves[kTickleMove] = mv(raw(Effect::Tickle), raw(MoveKind::Status), 0, raw(Target::Chosen));
+	const auto run = [&](std::uint8_t start) {
+		BattleState s = four(20, 10, 19, 9, 0x71C1);
+		s.battlers[0].moves = {kTickleMove, 0, 0, 0};
+		s.battlers[2].moves = {61, 0, 0, 0};
+		s.battlers[1].moves = s.battlers[3].moves = {45, 0, 0, 0};
+		s.battlers[1].stages[Attack] = s.battlers[1].stages[Defence] = start;
+		auto t = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+		PT_CHECK(t.has_value());
+		return s.battlers[1].stages;
+	};
+	const auto lowered = run(kNeutralStage);
+	PT_CHECK(lowered[Attack] == kNeutralStage - 1 && lowered[Defence] == kNeutralStage - 1);
+	const auto limited = run(kMinStage);
+	PT_CHECK(limited[Attack] == kMinStage && limited[Defence] == kMinStage);
+}
+
+// Disable (battle.md, Disable): the target's last move is barred for 3 to 6 turns, less the first turn's end;
+// a target with no last move makes it fail; the player cannot choose a disabled move.
+void disable() {
+	Data d = data();
+	constexpr std::uint16_t kDisableMove = 84;  // not the ROM's number
+	d.moves[kDisableMove] = mv(raw(Effect::Disable), raw(MoveKind::Status), 0, raw(Target::Chosen));
+	const auto run = [&](std::uint16_t last) {
+		BattleState s = four(20, 10, 19, 9, 0xD15A);
+		s.battlers[0].moves = {kDisableMove, 0, 0, 0};
+		s.battlers[1].moves = {33, 45, 0, 0};
+		s.battlers[1].pp = {35, 35, 0, 0};
+		s.used[1] = last;
+		s.battlers[2].moves = s.battlers[3].moves = {45, 0, 0, 0};
+		auto t = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+		return t ? s : BattleState{};
+	};
+	const BattleState barred = run(45), fresh = run(0);
+	PT_CHECK(barred.count == 4 && barred.disabled[1] == 45);
+	PT_CHECK(barred.disableLeft[1] >= kDisableLeast - 1 && barred.disableLeft[1] <= kDisableMost - 1);
+	PT_CHECK(fresh.count == 4 && fresh.disabled[1] == 0);
+	BattleState s = four(20, 10, 19, 9, 0xD15B);
+	s.battlers[2].moves = {45, 0, 0, 0};
+	s.disabled[2] = 45;
+	s.disableLeft[2] = 2;
+	PT_CHECK(!step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d).has_value());
+}
+
+// Worry Seed (battle.md, Worry Seed): the target's ability becomes Insomnia; at Truant it fails.
+void worrySeed() {
+	Data d = data();
+	constexpr std::uint16_t kSeedMove = 84;  // not the ROM's number
+	d.moves[kSeedMove] = mv(raw(Effect::WorrySeed), raw(MoveKind::Status), 0, raw(Target::Chosen));
+	const auto run = [&](Ability ability) {
+		BattleState s = four(20, 10, 19, 9, 0x5EED);
+		s.battlers[0].moves = {kSeedMove, 0, 0, 0};
+		s.battlers[1].moves = s.battlers[2].moves = s.battlers[3].moves = {45, 0, 0, 0};
+		s.battlers[1].ability = raw(ability);
+		auto t = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+		PT_CHECK(t.has_value());
+		return s.battlers[1].ability;
+	};
+	PT_CHECK(run(Ability::Overgrow) == raw(Ability::Insomnia));
+	PT_CHECK(run(Ability::Truant) == raw(Ability::Truant));
+}
+
 // Frustration and Return (battle.md): the power from the friendship, and the record's power where it comes to 0.
 void friendship() {
 	Move frustration = mv(raw(Effect::Frustration), raw(MoveKind::Physical), 1, raw(Target::Chosen));
@@ -1322,9 +1411,10 @@ void gamesTurns() {
 		// member in reserve unless the case put it down.
 		const bool multi = r.name.starts_with("multi");
 		std::uint8_t reserves = r.name.starts_with("replace") || (multi && !r.name.starts_with("multi-lose")) ? 1 : 0;
-		// What the record does not hold, from the engine's last turn: the holds, Bide's stores, Lucky Chant, the
-		// screens, the last moves used, Gravity, Safeguard, Protect's counters, Taunt's, Charge's and Encore's turns, Lock-On,
-		// Future Sight, the compared speeds, the turn count and when each battler came in.
+		// What the record does not hold, from the engine's last turn: the holds, Bide's stores, Lucky Chant,
+		// the screens, the last moves used, Gravity, Safeguard, Protect's counters, Taunt's, Charge's,
+		// Encore's and Disable's turns, Lock-On, Future Sight, the compared speeds, the turn count and when
+		// each battler came in.
 		BattleState carried{.kind = Kind::Trainer, .count = 4};
 		for (std::size_t k = 0; k < r.turns.size(); ++k) {
 			const auto &want = r.turns[k];
@@ -1349,6 +1439,8 @@ void gamesTurns() {
 			s.stockpile = carried.stockpile;
 			s.piledDefence = carried.piledDefence;
 			s.piledSpDefence = carried.piledSpDefence;
+			s.disabled = carried.disabled;
+			s.disableLeft = carried.disableLeft;
 			s.locked = carried.locked;
 			s.lockedBy = carried.lockedBy;
 			s.foreseen = carried.foreseen;
@@ -1661,6 +1753,10 @@ int main() {
 	copycat();
 	stockpile();
 	friendship();
+	payback();
+	tickle();
+	disable();
+	worrySeed();
 	flail();
 	ai();
 	flagsPerFoe();

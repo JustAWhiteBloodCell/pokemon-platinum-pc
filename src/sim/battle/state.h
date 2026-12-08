@@ -149,6 +149,10 @@ struct BattleState {
 	// By battler: Stockpile's count, and the Defense and Sp. Def stages it added (battle.md, Stockpile, Spit Up and
 	// Swallow); none as it comes in.
 	std::array<std::uint8_t, 4> stockpile{}, piledDefence{}, piledSpDefence{};
+	// By battler: the move Disable bars, 0 for none, and the count the turn ends lower (battle.md, Disable);
+	// none as it comes in.
+	std::array<std::uint16_t, 4> disabled{};
+	std::array<std::uint8_t, 4> disableLeft{};
 	bool operator==(const BattleState &) const = default;
 };
 
@@ -220,7 +224,9 @@ struct Turn {
 	// By battler: protected this turn by Protect or Detect, until Feint lifts it (battle.md, Protect and Detect).
 	std::array<bool, 4> shielded{};
 	std::array<bool, 4> endured{};  // by battler: Endure took this turn, so a hit leaves it 1 HP (battle.md, Endure)
-	std::array<bool, 4> barred{};  // by battler: its move, of power 0, was barred by Taunt as it came (battle.md, Taunt)
+	// By battler: its move was barred as it came, by Disable or, of power 0, by Taunt (battle.md: Disable;
+	// Taunt).
+	std::array<bool, 4> barred{};
 	// By battler: the battlers still to act when its move came, itself counted; 0 where not counted (battle.md,
 	// Protect and Detect).
 	std::array<std::uint8_t, 4> left{};

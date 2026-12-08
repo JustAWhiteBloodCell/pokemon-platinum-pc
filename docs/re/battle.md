@@ -147,6 +147,7 @@ A move whose effect only changes a stage (move record byte 0; moves.md) changes 
 | 58, 59, 60, 62 | the target's attack, defence, speed, special defence -2 |
 | 156 (Defense Curl) | the user's defence +1 |
 | 211 (Calm Mind) | the user's special attack and special defence +1 |
+| 205 (Tickle) | the target's attack and defence -1 (Tickle) |
 
 A move on the user makes no accuracy draw (its accuracy is 0); one on the target makes the accuracy draw (Accuracy and
 evasion). At the limit (12 up, 0 down) nothing changes, and the PP is still used. After the move, the 0x0225B88F pass
@@ -1628,6 +1629,78 @@ failure at a Grass target, 66; with a seeded target seeded again, 50; without fl
 **Not measured:** a seeded battler that faints from the loss, and Liquid Ooze (both refused); Magic Guard on either
 side (refused for the AI); Big Root and Heal Block; a substitute (`likely`: it fails); the seeder switched out
 (`guess`: whoever stands in its slot gains); Baton Pass; flag 2's block (refused).
+
+## Payback
+
+**Effect 230** (Payback 371, Dark, physical, power 50) strikes at double power when its target has already had its
+action this turn, and at 50 when the target is still to act; the test is made per target as the move plays, with no
+draw (`~/pt-explainer/out/effect-230.txt`). The engine counts a battler as having acted once its place in the turn's
+order has come, whether or not it moved (`Turn::pending` is 0).
+
+The AI estimates it at 50 (`likely`); flags 0, 1 and 7 have no rule of their own for it.
+
+`confirmed`: `battle_doubles.py`'s payback cases, Payback beside Tackle and Tackle beside Payback for the player
+battlers against Tackle and Growl or Leer, and for Magnemite and Ralts against Tackle, six turns: 72 of 72 turns the
+same. Without the doubling, 40 of them are the same.
+
+**Not measured:** a target that switched or used an item this turn (`guess`: it counts as having acted); flag 2's
+block (refused).
+
+## Tickle
+
+**Effect 205** (Tickle 321, Normal, status, accuracy 100, at one chosen battler) lowers the target's Attack and then
+its Defense one stage each. It fails, with a miss's draws, only when both are at -6; with one at -6 the other still
+drops. No draw beyond the accuracy draw (`~/pt-explainer/out/effect-205.txt`). The engine plays it as a stat-stage
+move with a second stage, as Calm Mind.
+
+Flag 0, `likely` from the explainer (no record's choice turns on it): unless the AI's battler has Mold Breaker it
+loads the target's ability, and Clear Body or White Smoke give -10; then -10 with the target's Attack at -6, else -8
+with its Defense at -6.
+
+`confirmed`: `battle_doubles.py`'s tickle cases, the same shape as Payback's: 72 of 72 turns the same. With Attack
+alone lowered, 30 of them are the same.
+
+**Not measured:** Clear Body, White Smoke and Hyper Cutter (refused); Mist; a substitute; flag 2's block (refused).
+
+## Disable
+
+**Effect 86** (Disable 50, Normal, status, accuracy 80, at one chosen battler) bars the target's last move. After the
+accuracy draw it fails at a target with a move already disabled, or whose last move is none, no longer in its slots,
+or out of PP. Else it stores the move (battler +0xA8) and one draw (LR 0x02243FCF) sets a count of 3 + draw % 4 in
+battler +0x88 bits 0-2, with a pass; a pass at the end either way (`~/pt-explainer/out/effect-86.txt`; the engine
+keeps them in `BattleState::disabled` and `disableLeft`).
+
+While it lasts:
+- the player cannot choose the move;
+- the trainer AI scores the move's slot as any other, with its draws, and then leaves it out of the choice;
+- a battler that chose it before Disable landed does not move, after the flinch and sleep checks and before Taunt's.
+
+At each turn's end the count goes to 0 if the move left the battler's slots; a count above 0 goes down by 1; at 0 the
+bar goes. So a count of 3 bars the move for the next three turns. A switch clears it (`guess`).
+
+Flag 0 gives -8 at a target whose count is above 0 (`likely`: no foe in the records knows Disable).
+
+`confirmed`: `battle_doubles.py`'s disable cases, Disable beside Tackle and Tackle beside Disable for the player
+battlers against Tackle and Growl or Leer, six turns: 36 of 36 turns the same. With a count of 3 to 5, 33 of them are
+the same; with the bar lifted as the count reaches 0, 35; with the AI not scoring the barred slot, 22.
+
+**Not measured:** a foe's Disable and flag 0's -8; a wild Pokémon's choice while disabled (refused); flag 2's block
+(refused); a switch.
+
+## Worry Seed
+
+**Effect 247** (Worry Seed 388, Grass, status, accuracy 100, at one chosen battler) makes the target's ability
+Insomnia. After the accuracy draw it fails at Truant, Multitype or a target holding the Griseous Orb (item 112); a
+target that already has Insomnia takes it again. A pass if it takes, and one at the end; no draw
+(`~/pt-explainer/out/effect-247.txt`). The ability stays until the battler leaves (`guess`).
+
+Flag 0, `likely` from the explainer (no record's choice turns on it): it loads the target's ability, and Truant,
+Insomnia, Vital Spirit or Multitype give -10; so does a sleeping target that knows neither Sleep Talk nor Snore.
+
+`confirmed`: `battle_doubles.py`'s worryseed cases, the same shape as Payback's: 72 of 72 turns the same. Without the
+ability change, 61 of them are the same.
+
+**Not measured:** a sleeping target (refused: whether and when it wakes); a substitute; flag 2's block (refused).
 
 ## Endure
 

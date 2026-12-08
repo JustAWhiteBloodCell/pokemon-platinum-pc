@@ -79,6 +79,7 @@ std::optional<StatChange> statChange(const Move &m) {
 	case Effect::Captivate: return StatChange{SpAttack, -2, false};
 	case Effect::DefenseCurl: return StatChange{Defence, 1, true};  // Defense Curl
 	case Effect::CalmMind: return StatChange{SpAttack, 1, true, SpDefence};  // Calm Mind
+	case Effect::Tickle: return StatChange{Attack, -1, false, Defence};
 	default: return std::nullopt;
 	}
 }
@@ -96,6 +97,7 @@ constexpr std::array kDamagingEffects{
     Effect::FakeOut,      Effect::RaiseAllChance, Effect::WakeUpSlap,   Effect::WeightPower, Effect::RaiseAttackChance, Effect::HighCritical,
     Effect::Earthquake, Effect::Revenge, Effect::SuckerPunch, Effect::Recharge, Effect::FreezeChance, Effect::Flail,
     Effect::Gust, Effect::Magnitude, Effect::Rage, Effect::HiddenPower, Effect::Selfdestruct, Effect::Rollout, Effect::SpitUp, Effect::Return, Effect::Frustration,
+    Effect::Payback,
 };
 
 bool attracted(const Battler &one, const Battler &other, const Data &data) {

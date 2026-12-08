@@ -428,6 +428,7 @@ void let(BattleState &state, std::uint8_t battler) {
 	state.encoreLeft[battler] = 0;
 	state.rolls[battler] = 0;     // and Rollout's chain, as its lock goes (battle.md, Rollout)
 	state.stockpile[battler] = state.piledDefence[battler] = state.piledSpDefence[battler] = 0;  // and Stockpile's
+	state.disabled[battler] = state.disableLeft[battler] = 0;  // `guess`: and Disable's (battle.md, Disable)
 	for (std::size_t held = 0; held < state.trapper.size(); ++held) {
 		if (state.trapper[held] == battler) {
 			state.battlers[held].condition &= ~kTrapTurns;
@@ -866,6 +867,12 @@ Result<std::uint16_t> revengePower(const Context &c, const Move &m, std::uint8_t
 	return static_cast<std::uint16_t>(struck ? m.power * kRevengeTenths / kTenths : m.power);
 }
 
+// Payback's power: doubled at a target that has had its turn's action already (battle.md, Payback).
+Result<std::uint16_t> paybackPower(const Context &c, const Move &m, std::uint8_t target) {
+	const bool acted = c.turn.pending[target] == 0;
+	return static_cast<std::uint16_t>(acted ? m.power * kPaybackTenths / kTenths : m.power);
+}
+
 // Flail and Reversal's power from the user's HP at its use (battle.md, Flail and Reversal).
 Result<std::uint16_t> flailPower(const Context &c, const Move &, std::uint8_t) {
 	const Battler &self = c.state.battlers[c.who];
@@ -884,7 +891,8 @@ Result<std::uint16_t> friendshipPower(const Context &c, const Move &m, std::uint
 
 // The moves whose power is worked out at their use.
 using PowerHook = Result<std::uint16_t> (*)(const Context &, const Move &, std::uint8_t target);
-constexpr std::array<std::pair<Effect, PowerHook>, 7> kPowerHooks{{
+constexpr std::array<std::pair<Effect, PowerHook>, 8> kPowerHooks{{
+	{Effect::Payback, paybackPower},
 	{Effect::Return, friendshipPower},
 	{Effect::Frustration, friendshipPower},
 	{Effect::Flail, flailPower},
@@ -1314,9 +1322,10 @@ Result<void> playStat(Context &c) {
 				kept = *blocked;
 			}
 		}
-		// Both stages at the limit: the move fails, with a miss's draws (battle.md, Calm Mind).
-		const bool failed = gated || (change.also != Hp && whose.stages[change.stage] == kMaxStage &&
-		                              whose.stages[change.also] == kMaxStage);
+		// Both stages at the limit: the move fails, with a miss's draws (battle.md: Calm Mind; Tickle).
+		const std::uint8_t limit = change.amount > 0 ? kMaxStage : kMinStage;
+		const bool failed = gated || (change.also != Hp && whose.stages[change.stage] == limit &&
+		                              whose.stages[change.also] == limit);
 		if (a.hit && !failed) {
 			// Each stage on its own: one at the limit does not stop the other (battle.md, Stat stages).
 			for (const Stage st : {change.stage, change.also}) {
@@ -2059,6 +2068,57 @@ Result<void> playEncore(Context &c) {
 	return {};
 }
 
+// Disable (battle.md, Disable): after the accuracy draw it fails at a target with a move already disabled, or
+// whose last move is none, gone or out of PP; else one draw sets the count, 3 to 6, with a pass. A pass at
+// the end.
+Result<void> playDisable(Context &c) {
+	BattleState &s = c.state;
+	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
+	const Battler &foe = s.battlers[target];
+	Action a = actionOf(c, target);
+	auto hit = aimHits(c, target, c.move);
+	if (!hit) {
+		return std::unexpected(hit.error());
+	}
+	const std::uint16_t last = s.used[target];
+	const auto slot = static_cast<std::size_t>(std::ranges::find(foe.moves, last) - foe.moves.begin());
+	a.hit = *hit && s.disabled[target] == 0 && last != 0 && slot < foe.moves.size() && foe.pp[slot] != 0;
+	if (a.hit) {
+		s.disabled[target] = last;
+		s.disableLeft[target] = static_cast<std::uint8_t>(kDisableLeast + s.rng.next() % kDisableSpread);
+		pass(s);
+	}
+	c.turn.actions.push_back(a);
+	pass(s);
+	return {};
+}
+
+// Worry Seed (battle.md, Worry Seed): after the accuracy draw it fails at Truant, Multitype or a Griseous
+// Orb; else the target's ability becomes Insomnia, with a pass. A pass at the end. A sleeping target is
+// refused: its waking is not measured.
+Result<void> playWorrySeed(Context &c) {
+	BattleState &s = c.state;
+	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
+	Battler &foe = s.battlers[target];
+	Action a = actionOf(c, target);
+	auto hit = aimHits(c, target, c.move);
+	if (!hit) {
+		return std::unexpected(hit.error());
+	}
+	a.hit = *hit && foe.ability != Ability::Truant && foe.ability != Ability::Multitype &&
+	        foe.item != kGriseousOrb;
+	if (a.hit) {
+		if ((foe.status & kSleepBits) != 0) {
+			return fail("battle: Worry Seed at a sleeping battler is not measured");
+		}
+		foe.ability = raw(Ability::Insomnia);
+		pass(s);
+	}
+	c.turn.actions.push_back(a);
+	pass(s);
+	return {};
+}
+
 // Leech Seed (battle.md, Leech Seed): after the accuracy draw it fails at a Grass target or one already seeded; else
 // the target gets the mark and the user's battler. A pass if it takes, and one at the end.
 Result<void> playLeechSeed(Context &c) {
@@ -2119,6 +2179,7 @@ const Family kCurseFamily{.handler = playCurse, .chosen = true};
 const Family kSplashFamily{.handler = playSplash, .user = true};
 const Family kRageFamily{.handler = playRage, .chosen = true, .aimed = true};
 const Family kLeechSeedFamily{.handler = playLeechSeed, .chosen = true, .aimed = true};
+const Family kWorrySeedFamily{.handler = playWorrySeed, .chosen = true, .aimed = true};
 const Family kEndureFamily{.handler = playProtect, .user = true};
 const Family kRolloutFamily{.handler = playRollout, .chosen = true, .aimed = true};
 const Family kSelfdestructFamily{.handler = playSelfdestruct, .allOthers = true, .aimed = true};
@@ -2126,6 +2187,7 @@ const Family kMagnitudeFamily{.handler = playMagnitude, .allOthers = true, .aime
 const Family kEncoreFamily{.handler = playEncore, .chosen = true, .aimed = true};
 const Family kChargeFamily{.handler = playCharge, .user = true};
 const Family kSpiteFamily{.handler = playSpite, .chosen = true, .aimed = true};
+const Family kDisableFamily{.handler = playDisable, .chosen = true, .aimed = true};
 const Family kSuckerFamily{.handler = playSuckerPunch, .chosen = true, .aimed = true};
 const Family kSwaggerFamily{.handler = playSwagger, .chosen = true, .aimed = true};
 const Family kRechargeFamily{.handler = playRecharge, .chosen = true, .aimed = true};
@@ -2149,7 +2211,7 @@ const Family kCopycatFamily{.handler = playCopycat, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 115> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 119> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -2193,6 +2255,7 @@ const std::array<std::pair<Effect, const Family *>, 115> kFamilies{{
 	{Effect::RaiseEvasion, &kStatFamily},
 	{Effect::LowerAttack, &kStatFamily},
 	{Effect::LowerDefence, &kStatFamily},
+	{Effect::Tickle, &kStatFamily},
 	{Effect::LowerSpeed, &kStatFamily},
 	{Effect::LowerAccuracy, &kStatFamily},
 	{Effect::LowerEvasion, &kStatFamily},
@@ -2229,6 +2292,7 @@ const std::array<std::pair<Effect, const Family *>, 115> kFamilies{{
 	{Effect::Minimize, &kStatFamily},
 	{Effect::WakeUpSlap, &kDamageFamily},
 	{Effect::Revenge, &kDamageFamily},
+	{Effect::Payback, &kDamageFamily},
 	{Effect::Reflect, &kScreenFamily},
 	{Effect::MorningSun, &kMorningSunFamily},
 	{Effect::Feint, &kFeintFamily},
@@ -2236,6 +2300,7 @@ const std::array<std::pair<Effect, const Family *>, 115> kFamilies{{
 	{Effect::Taunt, &kTauntFamily},
 	{Effect::Curse, &kCurseFamily},
 	{Effect::Spite, &kSpiteFamily},
+	{Effect::Disable, &kDisableFamily},
 	{Effect::Splash, &kSplashFamily},
 	{Effect::Charge, &kChargeFamily},
 	{Effect::Magnitude, &kMagnitudeFamily},
@@ -2243,6 +2308,7 @@ const std::array<std::pair<Effect, const Family *>, 115> kFamilies{{
 	{Effect::Rollout, &kRolloutFamily},
 	{Effect::Endure, &kEndureFamily},
 	{Effect::LeechSeed, &kLeechSeedFamily},
+	{Effect::WorrySeed, &kWorrySeedFamily},
 	{Effect::HiddenPower, &kDamageFamily},
 	{Effect::Encore, &kEncoreFamily},
 	{Effect::Selfdestruct, &kSelfdestructFamily},
@@ -2322,7 +2388,8 @@ bool fits(const Family &f, const Move &m) {
 
 // The before-move hooks, in the game's order (battle.md, Freeze; Flinching; Sleep; Confusion; Paralysis): false when
 // the battler does not move. A battler that does not move uses no PP.
-Result<bool> beforeMove(BattleState &s, std::uint8_t who, const Move &m, const Data &data, Turn &turn) {
+Result<bool> beforeMove(BattleState &s, std::uint8_t who, std::uint16_t id, const Data &data, Turn &turn) {
+	const Move &m = data.moves[id];
 	Battler &self = s.battlers[who];
 	const bool confused = (self.condition & kConfusionTurns) != 0, biding = (self.condition & kBideTurns) != 0;
 	if (confused && self.status != 0) {
@@ -2356,7 +2423,12 @@ Result<bool> beforeMove(BattleState &s, std::uint8_t who, const Move &m, const D
 		turn.slept[who] = true;
 		return false;
 	}
-	if (s.taunted[who] != 0 && m.power == 0) {  // after a flinch and sleep, before confusion (battle.md, Taunt)
+	// Disable's bar, then Taunt's: after a flinch and sleep, before confusion (battle.md: Disable; Taunt).
+	if (s.disabled[who] != 0 && s.disabled[who] == id) {
+		turn.barred[who] = true;
+		return false;
+	}
+	if (s.taunted[who] != 0 && m.power == 0) {
 		turn.barred[who] = true;
 		return false;
 	}
@@ -2517,7 +2589,7 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 	if (auto g = underGravity(state, who, id, m); !g) {
 		return g;
 	}
-	auto moves = beforeMove(state, who, m, data, turn);
+	auto moves = beforeMove(state, who, id, data, turn);
 	if (!moves) {
 		return std::unexpected(moves.error());
 	}

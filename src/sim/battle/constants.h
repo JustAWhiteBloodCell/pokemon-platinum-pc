@@ -116,6 +116,10 @@ enum class Effect : std::uint16_t {
 	MudSport = 201,  // while its user carries the mark, Electric moves' power is halved
 	WaterSport = 210,  // while its user carries the mark, Fire moves' power is halved
 	CalmMind = 211,
+	Disable = 86,     // the target's last move barred for 3 to 6 turns
+	WorrySeed = 247,  // the target's ability becomes Insomnia
+	Tickle = 205,     // the target's Attack and Defense one stage down each
+	Payback = 230,    // double power at a target that has acted this turn
 	GyroBall = 219,  // power from the target's speed over the user's
 	LuckyChant = 240,
 	AquaRing = 251,  // the user heals at each turn's end while it carries the mark
@@ -189,6 +193,7 @@ enum class Ability : std::uint8_t {
 	Trace = 36,
 	Forecast = 59,
 	Multitype = 121,
+	Truant = 54,
 };
 
 // Types, as the type table numbers them (moves.md).
@@ -228,6 +233,8 @@ enum class MoveId : std::uint16_t {
 	NightShade = 101,
 	FutureSight = 248,
 	HelpingHand = 270,
+	SleepTalk = 214,
+	Snore = 173,
 	Imprison = 286,
 	DoomDesire = 353,
 	Discharge = 435,
@@ -286,6 +293,7 @@ inline constexpr std::uint8_t kMudSportShare = 2;
 // Wake-Up Slap's power at a sleeping target, in tenths of the move's (battle.md, Wake-Up Slap).
 inline constexpr std::uint16_t kSlapTenths = 20, kTenths = 10;
 inline constexpr std::uint16_t kRevengeTenths = 20;  // battle.md, Revenge and Avalanche
+inline constexpr std::uint16_t kPaybackTenths = 20;  // battle.md, Payback
 // Low Kick and Grass Knot's power by the target's weight in hectograms: the first row whose limit is at least the weight,
 // else kHeaviestPower (battle.md, Low Kick and Grass Knot).
 struct WeightRow {
@@ -399,6 +407,11 @@ inline constexpr std::uint16_t kCurseCostShare = 2, kCurseLossShare = 4;
 inline constexpr std::uint8_t kSpitePp = 4;  // the PP Spite takes, at most (battle.md, Spite)
 // Taunt's turns: the least, and the draw's spread above it, so 3 to 5; the turn's end of the use counts (battle.md,
 // Taunt).
+// The item Worry Seed fails at (battle.md, Worry Seed).
+inline constexpr std::uint16_t kGriseousOrb = 112;
+// Disable's count: 3 to 6 (battle.md, Disable).
+inline constexpr std::uint8_t kDisableLeast = 3, kDisableSpread = 4,
+                              kDisableMost = kDisableLeast + kDisableSpread - 1;
 inline constexpr std::uint8_t kTauntLeast = 3, kTauntSpread = 3, kTauntMost = kTauntLeast + kTauntSpread - 1;
 // The moves that keep the counter when they were the user's last: Protect, Detect, Endure.
 inline constexpr std::array<MoveId, 3> kProtectChain{MoveId::Protect, MoveId::Detect, MoveId::Endure};
@@ -460,11 +473,13 @@ inline constexpr std::uint32_t kBideFlags = mask(Bit::Basic) | mask(Bit::Attack)
 // The trainer AI's scores (battle.md, The enemy's choice).
 namespace score {
 inline constexpr int kUsable = 100, kEmpty = -1;
-inline constexpr int kBarred = 0;  // a slot Taunt bars starts here, and no flag reads it (battle.md, Taunt)
+// A slot Taunt or Disable bars starts here, and no flag reads it (battle.md: Taunt; Disable).
+inline constexpr int kBarred = 0;
 inline constexpr int kUseless = -10;      // flag 0: a move that cannot work
-inline constexpr int kCalmMindHalf = -8;  // flag 0: Calm Mind with only its second stage at the limit
+inline constexpr int kCalmMindHalf = -8;  // flag 0: Calm Mind or Tickle, only the second stage at its limit
 inline constexpr int kConfused = -5;      // flag 0: confusing a confused target
 inline constexpr int kEncored = -8;       // flag 0: Encore at a target already encored (battle.md, Encore)
+inline constexpr int kDisabled = -8;      // flag 0: Disable at a target already disabled (battle.md, Disable)
 inline constexpr int kLastBlast = -1;     // flag 0: Self-Destruct with both sides on their last (battle.md)
 inline constexpr int kScreenUp = -8;      // flag 0: a screen already on the side
 inline constexpr int kFullHp = -8;        // flag 0: Morning Sun at full HP
