@@ -142,6 +142,15 @@ material lights it by light 0 alone, with diffuse and ambient (25, 25, 25) of 31
 blend registers (alpha blend of the 3D layer over BG 2, then brightening to white at the bounce and back as the
 Pokémon shows) darken nothing.
 
+**The twister** (`confirmed`: `tools/harness/trade_mt.py`, trade 2, reads the Mersenne twister of
+[rng.md](rng.md), G2, on the demo's frames 500, 1150 and 2900, and writes a chosen table at 500). Before phase 1 the
+demo draws one output from the twister and keeps it; phase 1 seeds the twister with 0x035947D1 for its light
+streaks (on 1150 it holds that seed twisted once); when the demo ends it seeds the twister again with the output it
+kept, so after the trade the twister is freshly seeded from what was its next output. Written at 500, a table
+(0x12345678 seeded, twisted once, two outputs drawn) gave the seed 0xA73A24A4 after the exit, its third output. The
+main generator (G1) does not change. Where the demo draws, keeps and seeds is the explainer's reading,
+out/trade-mt.txt (`likely`).
+
 Which screen shows the 3D ball, the sprites and the text (bit 15 of 0x04000304, read each frame): the bottom from
 phase 0's start, the top from 758 (inside phase 1, as the ball climbs), the bottom again at 1158 (phase 2), the top
 from 1200, the bottom at 1707 (inside phase 4) and the top from 1779 (phase 5) to the end. The other screen shows the

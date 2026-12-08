@@ -13,6 +13,7 @@ ROM `CPUE` rev 0, DeSmuME `b549f71b`, JIT unless said, clock fixed at 2026-01-01
 | G3 | Both are seeded when a game starts, from the clock and a frame count: `seed = ((month*day + minute + second) << 24) + (hour << 16) + (year - 2000) + frames`. | `confirmed` for the parts varied; `likely` for wraps |
 | G4 | A step into grass draws from G1: a first-steps gate (5 %, the first five steps only), two rate checks (30 % and the record's rate) and a slot draw, as value / 656. | `confirmed`; the rule, slot weights and a 400-battle run in [encounters.md](encounters.md) |
 | G5 | A battle draws from its own LCG at 0x022C1DE0 (same formula), not from G1; the AI's move choice depends on it. | `confirmed` in two battles; seeding unknown; [battle.md](battle.md) |
+| G6 | A trade's demo reseeds the twister with its own next output, after drawing from a fixed seed for its picture. | `confirmed`; [trade.md](trade.md), The twister |
 
 ### G1: the main generator
 
@@ -41,6 +42,12 @@ ROM `CPUE` rev 0, DeSmuME `b549f71b`, JIT unless said, clock fixed at 2026-01-01
 - **A new game draws from it**: standard MT19937 (`sim::Twister`). After NEW GAME's reseed, its 1st and 2nd outputs
   go to block 0 0x7F24 and 0x7F28. After the introduction's reseed, the 1st goes to 0x5660 and the 2nd is the trainer
   id. `confirmed`: both blocks of two harness new games match the engine's byte for byte ([new-game.md](new-game.md)).
+- **A trade reseeds it** (G6): the demo keeps the twister's next output, seeds it with 0x035947D1 for its light
+  streaks, and at its end seeds it with the kept output ([trade.md](trade.md), The twister). `confirmed` by writing
+  the table before the demo.
+- **Who else draws from it** (`likely`, the explainer's reading, out/trade-mt.txt): neither battles nor wild
+  encounters; a few field routines (an id of two draws, one save field, a draw mod 3, a pick from a list) and the
+  field's particle effects. None of these is traced in the harness.
 - Where its index lives is not found. `pin_rng` leaves it alone; a run whose outcome turns out to depend on it will
   need the table written too.
 
