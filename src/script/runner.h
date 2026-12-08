@@ -173,6 +173,9 @@ struct Input {
 	// Save section 14's second group of records 0-4 in use (game-scripts.md, Command 303), bit X for record X, asked by
 	// 303; none where no save gives them.
 	std::optional<std::uint8_t> usedPhotos = {};
+	// The model of the Pastoria Gym's switch (game-scripts.md, Command 368) placed on the player's tile, 0 for none,
+	// asked by 368; none where no field is given, and 368 then fails.
+	std::optional<std::uint16_t> waterSwitch = {};
 };
 
 // What a command leaves its script to do next.

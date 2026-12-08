@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdlib>
 #include <format>
 #include <string_view>
 #include <utility>
@@ -419,6 +420,36 @@ Result<Flow> onResetWater(Machine &m) {
 	return Flow::Continue;
 }
 
+// 368 (game-scripts.md, Command 368): the switch on the player's tile sets the Pastoria Gym's water level at once and
+// holds the script while the switches turn and the water moves 1.0 a step to the new level, kLevelSteps for each
+// level. The water at its level again takes one step out and back, but at level 1 none. No switch holds it
+// kNoSwitchFrames. Nothing draws the switches or the water or plays sound 1626 yet (O115).
+Result<Flow> onPressWaterSwitch(Machine &m) {
+	constexpr std::uint16_t kNoSwitchFrames = 2, kSwitchFrames = 30, kStepFrames = 2, kEndFrames = 2, kLevelSteps = 32;
+	constexpr std::uint8_t kMiddleLevel = 1;
+	// The switches' models, by the level each sets.
+	constexpr std::array<std::uint16_t, kWaterLevels> kSwitches{0xF1, 0xF0, 0xEF};
+	const auto &here = m.input().waterSwitch;
+	if (!here) {
+		return fail("368: no field to find a switch in");
+	}
+	auto &level = m.state().waterLevel;
+	if (!level) {
+		return fail("368: the map block holds no water level");
+	}
+	const auto found = std::ranges::find(kSwitches, *here);
+	std::uint16_t frames = kNoSwitchFrames;
+	if (found != kSwitches.end()) {
+		const auto target = static_cast<std::uint8_t>(found - kSwitches.begin());
+		const int apart = std::abs(int{target} - int{*level});
+		const int steps = apart != 0 ? apart * kLevelSteps : target != kMiddleLevel ? 1 : 0;
+		frames = static_cast<std::uint16_t>(kSwitchFrames + (steps != 0 ? steps * kStepFrames + kEndFrames : 0));
+		level = target;
+	}
+	m.context().until = Until::Frames;
+	m.context().wait = static_cast<std::uint16_t>(frames - 1);
+	return Flow::Yield;
+}
 
 // 332 (game-scripts.md, Command 332): the respawn id (a value; a variable works in its place), written as it is.
 Result<Flow> onSetRespawn(Machine &m) {
@@ -505,6 +536,7 @@ void addFieldCommands(Commands &c) {
 	c.set(Command::PropAnimation, onPropAnimation);
 	c.set(Command::Shake, onShake);
 	c.set(Command::ResetWater, onResetWater);
+	c.set(Command::PressWaterSwitch, onPressWaterSwitch);
 	c.set(Command::ClearMapBlock, onZeroMapBlock);
 	c.set(Command::PickWarps, onPickWarps);
 	c.set(Command::WarpPlayer, onWarpPlayer);

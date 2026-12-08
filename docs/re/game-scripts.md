@@ -1408,10 +1408,23 @@ The engine keeps that byte as `ScriptState::liftUp`, which 369 clears; 370's rid
 routines). No operands; each zeroes the same map block and goes on in the same frame. **367** writes kind 1 and data
 byte 0 as 1: with kind 7 and 0x5A data written first, the kind was 1, byte 0 was 1 and the other 0x1F bytes 0.
 **372** writes kind 4 and leaves every data byte 0. By the explainer's reading kind 1 is the Pastoria Gym's water
-(zone 122, file 125, entry 0 runs 367; entries 1-3 run 368, which sets the level to 0, 1 or 2 by the switch tile in
-front of the player, `likely`), and 372 is Veilstone City's (zone 133, file 137, entry 0; what kind 4 does is not
-read). The engine keeps the level as `ScriptState::waterLevel`, which 367 sets to 1 and 369 and 372 clear; 368, the
-water's drawing and the tiles it covers are not made (O115).
+(zone 122, file 125, entry 0 runs 367 on every entry; entries 1-3 run 368, Command 368), and 372 is Veilstone City's
+(zone 133, file 137, entry 0; what kind 4 does is not read). The engine keeps the level as `ScriptState::waterLevel`,
+which 367 sets to 1 and 369 and 372 clear; the water's drawing and the tiles it covers are not made (O115).
+
+**Command 368** (`confirmed` by `tools/harness/script_water_switch.py`, from the test-bed script: a warp (190) into
+the Pastoria Gym, zone 122, onto a tile, then 368 once or twice and a cry; the explainer named the routines). No
+operands. The game searches the player's own tile, not the one in front, for a map prop of model 0xF1, 0xF0 or 0xEF,
+the gym's switches, which set the water level byte (save section 10 + 0x704) to 0, 1 and 2. Entry set the level to 1
+each time (367). On (9, 15), with no switch, the level stayed 1 and the cry came 2 frames after the 368. On 0xF1 (9,
+14) the level became 0 and on 0xEF (3, 6) 2, with the cry 96 frames after the 368; a second press there kept the
+level and took 34 frames. On 0xF0 (17, 9) the level stayed 1 and the cry came after 30 frames. Sound 1626 started 2
+frames after each 368 and stopped 2 frames before the cry, but not on 0xF0 at level 1. By the explainer's reading
+the switches' animation is the 30 frames, then the water's model 0xF2 moves 1.0 a step, 32 steps a level, to the new
+height (0, 32.0 or 64.0), and a second press at 0 or 2 moves it one step out and back (`likely`; 2 frames a step
+fits the 96 and 34). The engine sets the level at once and holds the script 30 frames, and 2 more a step and 2 at
+the end when the water moves; level 0 to 2 or back, 64 steps or 160 frames, is not measured (`guess`). Nothing draws
+the switches or the water or plays the sound (O115).
 
 **Command 401** (`confirmed` by `tools/harness/script_partypick.py`, from the test-bed script with a Turtwig given
 first; the explainer named the routines). No operands. It opens the party screen to pick a member, as 677 does, and
