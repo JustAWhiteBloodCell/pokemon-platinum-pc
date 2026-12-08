@@ -96,6 +96,13 @@ which moves every other frame.
   through them, with sound 0x653 on each step in deep grass and 0x655 on 0xA4; on the bike, the player bumps with
   sound 0x601 every 33 or 34 frames, as a walker's bump. The explainer reads the same for 0xA5-0xA7 and for some tiles
   of 0x73-0x7C and another group (`likely`, not run).
+- Narrow bridges (`confirmed` by the same tool, zone 371): a plank bridge's tiles are 0x7A-0x7D along x and 0x76-0x79
+  along z, with 0x70 at each end, and no bit 15. Walking, the player reaches the end and bumps at the first plank
+  (0x601). On the bike the player rides onto it and along it, 6 frames a tile in gear 0; there a direction across it,
+  held 40 frames, does nothing at all: no step, no turn, no sound (plain water beside land gives a bump with 0x601).
+  The explainer reads that the game tests a state of the player's object for the bridge and that onto a bridge's
+  tile across it is the same (`likely`, not run), and that the Bicycle's check refuses getting off on a bridge's tile
+  (bank 7 entry 56, `likely`).
 - The explainer reads (`likely`, not run) that the girl's look on the bike is 0x62 (hers on foot 0x61); that the
   check refuses, in order, a partner (bank 7 entry 111), flag 0x996, the player's bit 8 or a narrow bridge's tile
   (getting off refused, bank 7 entry 56), then the own tile 3 or 0xA4-0xA7, a zone without the bike's bit, or surfing
@@ -104,7 +111,9 @@ which moves every other frame.
 
 In the engine (`scripts/field/step.lua`, `FieldState::ride`, `fastGear` and `speed`): `Ride::Bike`, the gear and the
 level as above, the lengths in `timing.lua`; a bump stops the bike (level 0), a guess; the bike bumps into 3 and
-0xA4-0xA7 (`NO_BIKE`), rolling or not. `FieldWorld::bikeCheck` gives
+0xA4-0xA7 (`NO_BIKE`), rolling or not. A narrow bridge's tile (`BRIDGES`) is a wall to a walker; on the bike a
+direction across the bridge, on it or onto it, counts as none (so a rolling bike rolls on along it), and the check
+gives `CantGetOff` there. `FieldWorld::bikeCheck` gives
 the check's result (`BikeCheck`) from the companion flag, flag 0x996, the own tile, the zone's bike bit and surfing;
 `FieldWorld::useBike` gets on with the bike's music or off without it. Play draws the bike's look
 (`kBikeLooks`), gives the rules a new B press as `FieldInput::shift`, reads and saves the gear with the save, and plays
@@ -115,8 +124,8 @@ entry 56, bank 7 entry 111, or bank 213 entry 36 with the player's name). That m
 (`ScriptState::fieldNote`): it holds the player, B turns its pages as A does, and A, B or a new direction closes it
 once it is out (the explainer's mask 0xF3; the harness's four presses of B agree). Not made (O112): the bag's USE and
 REGISTER; other registered items; the walking step's sounds on 3 and 0xA4; the explainer's other bike-blocked
-tiles; the check's tests of the player's bit 8 and the narrow bridges; the sounds;
-Cycling Road's slope, mud, ramps and narrow bridges; getting off on entering a zone where the bike is
+tiles; the bridge state the game keeps (the engine goes by the tile); the check's test of the player's bit 8; the
+sounds; Cycling Road's slope, mud and ramps; getting off on entering a zone where the bike is
 not allowed; a save made on the bike.
 
 ## Ledges

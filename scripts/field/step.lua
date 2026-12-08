@@ -31,6 +31,12 @@ local LEDGE_TILES = 2  -- tiles a jump moves
 -- Tiles a walker enters and the bike bumps into: deep grass (3) and the mud of 0xA4-0xA7 (field-movement.md, The
 -- bicycle: confirmed for 3 and 0xA4, the rest the explainer's reading).
 local NO_BIKE = { [0x03] = true, [0xA4] = true, [0xA5] = true, [0xA6] = true, [0xA7] = true }
+-- Narrow bridges, ridden only on the bike and only along them: 0x76-0x79 up and down, 0x7A-0x7D left and right
+-- (field-movement.md, The bicycle: confirmed for 0x76 and 0x7A).
+local ALONG_Z, ALONG_X = 1, 2
+local BRIDGES = {}
+for b = 0x76, 0x79 do BRIDGES[b] = ALONG_Z end
+for b = 0x7A, 0x7D do BRIDGES[b] = ALONG_X end
 
 local DX = { [UP] = 0, [DOWN] = 0, [LEFT] = -1, [RIGHT] = 1 }
 local DZ = { [UP] = -1, [DOWN] = 1, [LEFT] = 0, [RIGHT] = 0 }
@@ -71,10 +77,20 @@ local function behaviour(zone, x, z)
 	return p & BEHAVIOUR
 end
 
--- A tile the player cannot enter as they go: a walker's blocks, and on the bike the tiles above too.
+-- A tile the player cannot enter as they go: a walker's blocks, and the bike's tiles above; a narrow bridge only
+-- the bike enters.
 local function barred(state, x, z, input)
+	local b = behaviour(state.zone, x, z)
 	return blocked(state.zone, x, z, input) or water(state.zone, x, z)
-		or state.ride == BIKE and NO_BIKE[behaviour(state.zone, x, z)] == true
+		or state.ride == BIKE and NO_BIKE[b] == true or state.ride ~= BIKE and BRIDGES[b] ~= nil
+end
+
+-- A direction across a narrow bridge, on it or onto it: the bike does nothing at all, not even turn.
+local function across(state, dir)
+	local along = (dir == UP or dir == DOWN) and ALONG_Z or ALONG_X
+	local here = BRIDGES[behaviour(state.zone, state.x, state.z)]
+	local there = BRIDGES[behaviour(state.zone, state.x + DX[dir], state.z + DZ[dir])]
+	return here ~= nil and here ~= along or there ~= nil and there ~= along
 end
 
 -- The warp on the player's tile: one a script moved (command 394) stands on its new tile only. Moved ones are looked
@@ -233,6 +249,7 @@ function step(state, input)
 	-- seen. Motions last an even number of frames from decision to decision, so decisions stay on even frames.
 	if state.frames % 2 == 1 then return end
 	local dir = direction(input)
+	if dir ~= nil and state.ride == BIKE and across(state, dir) then dir = nil end
 	if dir == nil and state.ride == BIKE then
 		coast(state, input)
 		return

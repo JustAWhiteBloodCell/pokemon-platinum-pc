@@ -1475,15 +1475,17 @@ Result<BikeCheck> FieldWorld::bikeCheck(const FieldState &state, const script::S
 	if (!flags) {
 		return std::unexpected(flags.error());
 	}
-	// In the game's order: the tiles the bike cannot stand on, 3 and 0xA4-0xA7, and a zone without the bike's bit. The
-	// game's own tests of the player's bit 8 and of the narrow bridges come before these; the engine keeps neither
-	// (O112).
+	// In the game's order: on the bike, a narrow bridge's tile, 0x76-0x7D, where the player cannot get off; the tiles
+	// the bike cannot stand on, 3 and 0xA4-0xA7; and a zone without the bike's bit. The game's test of the player's
+	// bit 8 is not kept (O112).
 	constexpr std::uint16_t kBikesBit = 0x1000;
 	constexpr std::uint8_t kBehaviourMask = 0xFF, kDeepGrass = 3, kFirstNoBike = 0xA4, kLastNoBike = 0xA7;
+	constexpr std::uint8_t kFirstBridge = 0x76, kLastBridge = 0x7D;
 	const auto behaviour = static_cast<std::uint8_t>(*here & kBehaviourMask);
 	const bool noBikeTile = behaviour == kDeepGrass || (behaviour >= kFirstNoBike && behaviour <= kLastNoBike);
+	const bool onBridge = state.ride == Ride::Bike && behaviour >= kFirstBridge && behaviour <= kLastBridge;
 	return *companion                                                       ? BikeCheck::Companion
-		   : *keep                                                          ? BikeCheck::CantGetOff
+		   : *keep || onBridge                                              ? BikeCheck::CantGetOff
 		   : noBikeTile || (*flags & kBikesBit) == 0 || state.ride == Ride::Surf ? BikeCheck::NotHere
 																			 : BikeCheck::Allowed;
 }
