@@ -361,10 +361,15 @@ inline constexpr const char *kBreakArchive = "graphic/hiden_effect.narc";
 inline constexpr std::uint16_t kBreakFirstStep = 5;
 [[nodiscard]] std::optional<std::size_t> breakFrame(std::uint16_t elapsed, std::size_t frames);
 
-// The surfing player (docs/design/field-moves.md, Surf): the boy's seated look, the model of what he rides, how high
-// the seated player and his ride stand over the water `frames` steps in, and how high a hop lifts the player on its
-// `frame`th frame.
-inline constexpr std::uint16_t kSurfLook = 178;
+// The surfing player (docs/design/field-moves.md, Surf): the seated look for each walking look, the model of what the
+// player rides, how high the seated player and the ride stand over the water `frames` steps in, and how high a hop
+// lifts the player on its `frame`th frame.
+struct SurfLook {
+	std::uint16_t walking = 0, seated = 0;
+};
+// The boy's 0, and the girl's 97 and 263, which name the same texture set (re/field-moves.md, Surfing).
+inline constexpr std::array<SurfLook, 3> kSurfLooks{{{0, 178}, {97, 179}, {263, 179}}};
+[[nodiscard]] std::optional<std::uint16_t> surfLookOf(std::uint16_t walking);
 inline constexpr const char *kSurfArchive = "data/mmodel/fldeff.narc";
 inline constexpr std::uint32_t kSurfRide = 81;
 // The seated look is drawn this much lower than the rise, and the ride this far south of the player.
@@ -507,6 +512,7 @@ private:
 	assets::FieldCamera camera_;
 	std::uint16_t playerLook_ = 0;
 	std::optional<std::uint16_t> savingLook_;  // the boy's look while the save script runs; none for the girl (O76)
+	std::optional<std::uint16_t> surfLook_;    // the player's seated look while surfing
 	bool saving_ = false;
 	formats::Font font_;
 	std::array<MessageArt, kFrameStyles> arts_;  // by frame

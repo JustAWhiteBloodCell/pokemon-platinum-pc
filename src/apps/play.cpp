@@ -1583,14 +1583,17 @@ rom::Result<std::unique_ptr<PlayDrawing>> PlayDrawing::create(render::Renderer &
 		}
 		out->characters_[boySaving] = std::move(*savingFrames);
 		out->savingLook_ = boySaving;
-		const auto seated = out->looks_.find(kSurfLook);
+	}
+	if (const auto seatedLook = surfLookOf(options.look)) {
+		const auto seated = out->looks_.find(*seatedLook);
 		auto surfing = seated != out->looks_.end() ? assets::loadLook(tree, store, seated->second, out->models_)
-												   : std::unexpected(Error{"no look 178 in the look table"});
+												   : std::unexpected(Error{"no look " + std::to_string(*seatedLook) + " in the look table"});
 		auto surfingFrames = surfing ? out->framesOf(*surfing) : std::unexpected(surfing.error());
 		if (!surfingFrames || surfingFrames->empty()) {
 			return std::unexpected(Error{"the surfing look: " + (surfingFrames ? std::string("no frames") : surfingFrames.error().message)});
 		}
-		out->characters_[kSurfLook] = std::move(*surfingFrames);
+		out->characters_[*seatedLook] = std::move(*surfingFrames);
+		out->surfLook_ = seatedLook;
 	}
 	return out;
 }
@@ -1724,6 +1727,11 @@ rom::Result<void> PlayDrawing::drawBreak(const sim::FieldState &state) {
 		batches_.push_back({first + part.first, part.count, {part.texture.get(), part.blend ? render::Blend::Mix : render::Blend::None}});
 	}
 	return {};
+}
+
+std::optional<std::uint16_t> surfLookOf(std::uint16_t walking) {
+	const auto found = std::ranges::find(kSurfLooks, walking, &SurfLook::walking);
+	return found == kSurfLooks.end() ? std::nullopt : std::optional(found->seated);
 }
 
 float surfRise(std::uint64_t frames) {
@@ -2225,8 +2233,8 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 	}
 	if (state.motion == sim::Motion::Hop) {
 		draw(playerLook_, state, hopHeight(state.frame));
-	} else if (state.ride == sim::Ride::Surf && characters_.contains(kSurfLook)) {
-		draw(kSurfLook, state, surfRise(state.frames) - kSurfSeat);
+	} else if (state.ride == sim::Ride::Surf && surfLook_) {
+		draw(*surfLook_, state, surfRise(state.frames) - kSurfSeat);
 	} else {
 		draw(saving_ && savingLook_ ? *savingLook_ : playerLook_, state);
 	}

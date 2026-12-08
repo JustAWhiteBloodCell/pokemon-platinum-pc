@@ -35,15 +35,15 @@ models and animations load from the ROM with no texture missing.
 
 `PlayDrawing::drawSurf` (`src/apps/play.*`). While `FieldState::ride` is Surf, the field draws the ride, member 81 of
 `data/mmodel/fldeff.narc` ([field-moves.md](../re/field-moves.md), Surfing): on the faced water from the start of a hop
-onto it, under the player while surfing, and where it was through the hop back to the bank. The boy is drawn in look
-178 while surfing and not hopping. `surfRise(frames)` gives the rise, 8 to 11 units and back over 48 steps, from
+onto it, under the player while surfing, and where it was through the hop back to the bank. The player is drawn seated while surfing and not
+hopping: the boy in look 178, the girl in 179 (`kSurfLooks`, `surfLookOf`). `surfRise(frames)` gives the rise, 8 to 11 units and back over 48 steps, from
 `FieldState::frames`, so its phase is not the game's; the ride's centre is drawn at the rise and 4 units south, turned
 to the player's facing (its rest faces up), and the seated look 8 units lower. While hopping, `hopHeight(frame)` lifts
 the player in its walking look, and `sim::position` moves it along the hop's way as a walk's, steadily, as the
 harness's +0x78 grows.
 
 Checked: `tools/harness/surf_draw.py ROM` confirms the hop's heights, the seated look and the rise that the code uses;
-`field_effect_test` checks `surfRise` and `hopHeight` and that the ride's model loads from the ROM. The ride's place
+`field_effect_test` checks `surfRise`, `hopHeight` and each look's seat and that the ride's model loads from the ROM. The ride's place
 was fitted by eye on one picture of the game, facing down, with `pt_play --zone 411 --at 108,891 --facing down
 --picture OUT.ppm --surf 32`; `--surf N` draws the player surfing, N steps in.
 
@@ -52,5 +52,5 @@ was fitted by eye on one picture of the game, facing down, with `pt_play --zone 
 O92: the girl's figure is not compared with the game; the Pokémon is never shiny and other forms are refused as in
 battle (O41); the break's colors are not lit or tinted as the DS does (O21), a frame's alpha 0 hides a quad where the
 DS draws its edges, and which of the player and a falling leaf is nearer is not the game's. O94: the ride's place facing up, left or right is
-not compared with the game, the girl keeps her walking look on the water, and nothing draws the reflection. In play no script reaches 197 yet: the field's
+not compared with the game, and nothing draws the reflection. In play no script reaches 197 yet: the field's
 check that starts a field move is O94.
