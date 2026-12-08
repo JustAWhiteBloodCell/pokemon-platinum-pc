@@ -424,6 +424,21 @@ Result<std::uint16_t> partyMemberSpeciesAnswer(Machine &m) {
 	return (*m.input().partySpecies)[*index];
 }
 
+// 409 (game-scripts.md, Command 409): 0 when the party slot in a variable has the player as its original trainer, else 1.
+Result<std::uint16_t> notPlayersAnswer(Machine &m) {
+	auto index = m.u16().and_then([&](std::uint16_t o) { return variable(m.state(), o); });
+	if (!index) {
+		return fail(std::format("409: {}", index.error().message));
+	}
+	if (!m.input().partySpecies || !m.input().playersSlots) {
+		return fail("409 asks for the party, and no party is given here");
+	}
+	if (*index >= m.input().partySpecies->size()) {
+		return fail(std::format("409 asks for party member {} of {}", *index, m.input().partySpecies->size()));
+	}
+	return static_cast<std::uint16_t>((unsigned{*m.input().playersSlots} >> *index & 1u) == 0 ? 1 : 0);
+}
+
 // 375 (game-scripts.md, Command 375): eggs count.
 Result<std::uint16_t> partyCountAnswer(Machine &m) {
 	if (!m.input().partySpecies) {
@@ -554,6 +569,7 @@ void addPartyCommands(Commands &c) {
 	c.set(Command::MemberWithMove, onMemberWithMove);
 	c.set(Command::PartyCount, given(Command::PartyCount, partyCountAnswer));
 	c.set(Command::FirstNotEgg, given(Command::FirstNotEgg, firstNotEggAnswer));
+	c.set(Command::NotPlayersMember, given(Command::NotPlayersMember, notPlayersAnswer));
 	c.set(Command::PartyHasSpecies, onPartyHasSpecies);
 	c.set(Command::Friendship, onFriendship);
 	c.set(Command::LoadTrade, onLoadTrade);

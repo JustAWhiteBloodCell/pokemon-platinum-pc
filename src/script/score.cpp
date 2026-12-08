@@ -1,5 +1,7 @@
 #include "script/score.h"
 
+#include <format>
+
 namespace pt::script {
 
 Result<std::vector<std::uint16_t>> scorePoints(rom::Bytes arm9) {
@@ -9,6 +11,22 @@ Result<std::vector<std::uint16_t>> scorePoints(rom::Bytes arm9) {
 	std::vector<std::uint16_t> out;
 	for (std::size_t i = 0; i < kScoreEvents; ++i) {
 		out.push_back(rom::le16(arm9, kScorePoints.offset + sizeof(std::uint16_t) * i));
+	}
+	return out;
+}
+
+Result<std::vector<std::uint32_t>> recordCaps(rom::Bytes arm9) {
+	if (!rom::fits(arm9, kRecordCapFlags.offset, kRecordCount)) {
+		return std::unexpected(Error{"485's record caps lie outside the ARM9 code"});
+	}
+	std::vector<std::uint32_t> out;
+	for (std::size_t id = 0; id < kRecordCount; ++id) {
+		const std::uint8_t larger = arm9[kRecordCapFlags.offset + id];
+		if (larger > 1) {
+			return std::unexpected(Error{std::format("record {:#x}'s cap flag is {}", id, larger)});
+		}
+		const bool wide = id < kWideRecords;
+		out.push_back(wide ? (larger != 0 ? kWideLargerCap : kWideCap) : (larger != 0 ? kNarrowLargerCap : kNarrowCap));
 	}
 	return out;
 }

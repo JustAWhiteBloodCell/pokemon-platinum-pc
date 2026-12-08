@@ -28,7 +28,7 @@ namespace cmd = formats::command;
 constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 18, setFlag = 30, clearFlag = 31, testFlag = 32,
 						setFlagAt = 35, testFlagAt = 37, add = 38, subtract = 39, setNumber = 40, copy = 41,
 						setValue = 42, showMessage = 44, waitPress = 49, waitKey = 48, closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, waitFade = 189, countDown = 3,
-						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, removePerson = 101, setMovement = 109, openStarters = 180, takeStarter = 181, restartField = 161, blankScreens = 337, bufferOtherName = 207, readStarter = 222, rivalBattle = 293, givePokemon = 150, bufferRivalStarter = 220, pauseMovement = 98, resumeMovement = 99, playMusic = 80, partyMemberSpecies = 408, bufferNumber = 213, makeStandIn = 776, dropStandIn = 777, setUpList = 68, partyCount = 375, memberWithMove = 154, bufferMemberName = 214, cutIn = 197, startBreak = 670, surf = 192, waterfall = 193, rockClimb = 191, flash = 195, defog = 196, strengthFlag = 463, flashFlag = 464, defogFlag = 465, readFlag961 = 352, setFlag961 = 353, giveWatch = 305, hasWatch = 306, addWatchApp = 307, hasWatchApp = 308, addListOption = 70, showList = 71, regionalSeenCount = 286, markSection12 = 674, giveJournal = 460, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, setTemplateFacing = 393, randomBelow = 439, showMessageBy = 45, anyVirus = 281, clearFlag961 = 354, moveWarp = 394, playOnPlayer7 = 87, fadeMusic = 84, unfadeMusic = 85, resetSpecialSlot = 754, recordUsed = 302, checkHeaps = 787, restartMusic = 82, menuFromRight = 826, menuFromBottom = 827, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, setFlagNamed = 34, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, giveBadge = 348, addScore = 608, moveSign = 395, bufferAccessory = 609, bike = 200, weekday = 564, hour = 616, bufferLook = 217, bufferLooks = 340, lookClass = 341, setLook = 342, lookId = 668, bufferClass = 836, clearBuffer = 838, hatchedCount = 410, keepPerson = 108, loadTrade = 550, tradeWanted = 552, makeTrade = 553, endTrade = 554, openPartyPick = 677, partyPick = 403, firstNotEgg = 583, friendship = 441, wildBattle = 701, storeRoom = 133, section12Count = 586, resetGym = 713, turnGym = 714, bufferMemberSpecies = 208, bufferAppName = 215, partyHasSpecies = 448, makeFocus = 102, dropFocus = 103, raisePeople = 817, unshowRaised = 818, giveEgg = 151,
+						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, removePerson = 101, setMovement = 109, openStarters = 180, takeStarter = 181, restartField = 161, blankScreens = 337, bufferOtherName = 207, readStarter = 222, rivalBattle = 293, givePokemon = 150, bufferRivalStarter = 220, pauseMovement = 98, resumeMovement = 99, playMusic = 80, partyMemberSpecies = 408, bufferNumber = 213, makeStandIn = 776, dropStandIn = 777, setUpList = 68, partyCount = 375, memberWithMove = 154, bufferMemberName = 214, cutIn = 197, startBreak = 670, surf = 192, waterfall = 193, rockClimb = 191, flash = 195, defog = 196, strengthFlag = 463, flashFlag = 464, defogFlag = 465, readFlag961 = 352, setFlag961 = 353, giveWatch = 305, hasWatch = 306, addWatchApp = 307, hasWatchApp = 308, addListOption = 70, showList = 71, regionalSeenCount = 286, markSection12 = 674, giveJournal = 460, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, setTemplateFacing = 393, randomBelow = 439, showMessageBy = 45, anyVirus = 281, clearFlag961 = 354, moveWarp = 394, playOnPlayer7 = 87, fadeMusic = 84, unfadeMusic = 85, resetSpecialSlot = 754, recordUsed = 302, checkHeaps = 787, restartMusic = 82, menuFromRight = 826, menuFromBottom = 827, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, setFlagNamed = 34, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, giveBadge = 348, addScore = 608, moveSign = 395, bufferAccessory = 609, bike = 200, weekday = 564, hour = 616, bufferLook = 217, bufferLooks = 340, lookClass = 341, setLook = 342, lookId = 668, bufferClass = 836, clearBuffer = 838, hatchedCount = 410, keepPerson = 108, loadTrade = 550, tradeWanted = 552, makeTrade = 553, endTrade = 554, openPartyPick = 677, partyPick = 403, firstNotEgg = 583, friendship = 441, wildBattle = 701, storeRoom = 133, section12Count = 586, resetGym = 713, turnGym = 714, bufferMemberSpecies = 208, bufferAppName = 215, partyHasSpecies = 448, makeFocus = 102, dropFocus = 103, raisePeople = 817, unshowRaised = 818, giveEgg = 151, notPlayersMember = 409, countRecord = 485,
 						zoneNumber = 513, healMachine = 571, playCry = 76, holdPeople = 96, releasePeople = 97, facePlayer = 104,
 						bufferPlayerName = 205, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, getGender = 333, getStartedIndex = 228,
 						callScript = 20, endCalled = 21, getMovement = 685,
@@ -928,6 +928,38 @@ void flow() {
 		PT_CHECK(script::start(pastTable, one(pastf), {0, 0, 0}) && !script::step(pastTable, commands, one(pastf), in));
 		PT_CHECK(script::start(noTable, one(scoreFile), {0, 0, 0}) && !script::step(noTable, commands, one(scoreFile), {}));
 	}
+	// 485 counts a game record (a plain number) one more, up to its cap; a record past the 0x94, or no caps, is refused.
+	{
+		std::vector<std::uint32_t> recordCaps(script::kRecordCount, script::kWideCap);
+		recordCaps[0x73] = script::kNarrowCap;
+		script::Input in;
+		in.recordCaps = recordCaps;
+		Builder countScript(1);
+		countScript.entry(0);
+		countScript.op(countRecord).u16(0x31).op(countRecord).u16(0x31).op(countRecord).u16(0x73);
+		countScript.op(cmd::end);
+		const Blob countFile = countScript.done();
+		script::ScriptState e;
+		e.records[0x73] = script::kNarrowCap - 1;
+		PT_CHECK(script::start(e, one(countFile), {0, 0, 0}) && script::step(e, commands, one(countFile), in));
+		PT_CHECK(e.records[0x31] == 2 && e.records[0x73] == script::kNarrowCap && e.contexts.empty());
+		PT_CHECK(script::load(script::save(e)) == e);
+		script::ScriptState over;
+		over.records[0x31] = 0xFFFF'FFFEu;  // past its cap: set to the cap, as the game does
+		PT_CHECK(script::start(over, one(countFile), {0, 0, 0}) && script::step(over, commands, one(countFile), in));
+		PT_CHECK(over.records[0x31] == script::kWideCap);
+		script::ScriptState wide;
+		wide.records[0x73] = 0x10000;
+		PT_CHECK(!script::load(script::save(wide)));
+		Builder pastEnd(1);
+		pastEnd.entry(0);
+		pastEnd.op(countRecord).u16(0x94);
+		pastEnd.op(cmd::end);
+		const Blob pastf = pastEnd.done();
+		script::ScriptState pastRecords, noCaps;
+		PT_CHECK(script::start(pastRecords, one(pastf), {0, 0, 0}) && !script::step(pastRecords, commands, one(pastf), in));
+		PT_CHECK(script::start(noCaps, one(countFile), {0, 0, 0}) && !script::step(noCaps, commands, one(countFile), {}));
+	}
 	// The look chooser (game-scripts.md, Commands 217 and 340-342): 340 names the four offered looks' classes in
 	// buffers 0-3; 341 and 668 give a row's class and look; 342 sets the look; 217 names the look's class; 836 names
 	// a class; 838 empties a buffer. Rows past 3, a look that is not the gender's and no looks given are refused.
@@ -1184,6 +1216,28 @@ void flow() {
 		}
 		script::ScriptState none;
 		PT_CHECK(script::start(none, one(fef), {0, 0, 0}) && !script::step(none, commands, one(fef), {}));
+	}
+	// 409 gives 0 when the slot in a variable is the player's own Pokémon, else 1 (tools/harness/script_owner.py).
+	{
+		Builder ow(1);
+		ow.entry(0);
+		ow.op(setNumber).u16(0x8005).u16(1);
+		ow.op(notPlayersMember).u16(0x8005).u16(0x800C);
+		ow.op(setNumber).u16(0x8005).u16(2);
+		ow.op(notPlayersMember).u16(0x8005).u16(0x800D);
+		ow.op(cmd::end);
+		const Blob npf = ow.done();
+		script::Input in;
+		in.partySpecies = std::vector<std::uint16_t>{387, 390, 25};
+		in.playersSlots = 0b101;
+		script::ScriptState e;
+		PT_CHECK(script::start(e, one(npf), {0, 0, 0}) && script::step(e, commands, one(npf), in));
+		PT_CHECK(script::variable(e, 0x800C) == 1 && script::variable(e, 0x800D) == 0 && e.contexts.empty());
+		in.partySpecies = std::vector<std::uint16_t>{387, 390};
+		script::ScriptState beyond;
+		PT_CHECK(script::start(beyond, one(npf), {0, 0, 0}) && !script::step(beyond, commands, one(npf), in));
+		script::ScriptState none;
+		PT_CHECK(script::start(none, one(npf), {0, 0, 0}) && !script::step(none, commands, one(npf), {}));
 	}
 	// 108 asks the field to keep a person (a value) across a walk into another zone, or let them go.
 	{
@@ -1562,6 +1616,19 @@ void playersRom() {
 			PT_CHECK(points[0] == 1 && points[23] == 30 && points[26] == 500);
 		}
 	}
+	// 485's caps (tools/harness/script_records.py): 999,999 for records 0x31 and 0x46, 999,999,999 for 0x3A and 1,
+	// 9,999 for 0x73-0x75.
+	std::vector<std::uint32_t> caps;
+	{
+		const auto &arm9 = image->header().arm9;
+		auto read = script::recordCaps(image->bytes().subspan(arm9.romOffset, arm9.size));
+		PT_CHECK(read && read->size() == script::kRecordCount);
+		if (read) {
+			caps = std::move(*read);
+			PT_CHECK(caps[0x31] == 999'999 && caps[0x46] == 999'999 && caps[0x3A] == 999'999'999 && caps[1] == 999'999'999);
+			PT_CHECK(caps[0x73] == 9'999 && caps[0x74] == 9'999 && caps[0x75] == 9'999);
+		}
+	}
 	script::LookTables romLooks;
 	// The looks (tools/harness/script_looks.py): trainer id 0 offers the boy looks 3, 5, 11 and 31 (classes 60, 6, 24
 	// and 57); id 5 offers the girl looks 37, 13, 63 and 6 (classes 35, 36, 33 and 3).
@@ -1696,8 +1763,9 @@ void playersRom() {
 			// the clock showed Monday 1 January 2024, the zone's place was 0, the player faced down and
 			// everyone had ground, and none of 702's saved counts held, and the field generator was at 0, and the hour was 12;
 			// a save existed, and each save asked for ended at once, not written; a door stood wherever 360 looked; the
-			// trades' records were the ROM's; save section 12 was a new game's (an empty store, a count of 0).
-			const script::Input every{true, true, true, [](std::uint16_t) { return std::optional<std::uint16_t>{}; },
+			// trades' records were the ROM's; save section 12 was a new game's (an empty store, a count of 0); the
+			// records' caps were the ROM's.
+			script::Input every{true, true, true, [](std::uint16_t) { return std::optional<std::uint16_t>{}; },
 									  kindOf, 0, 0, lineOf, script::pad::a,
 									  std::array<std::uint16_t, 2>{0, 0}, 0, 0, 0, soundOf, cryOf, noItem, room, nobody, firstPocket,
 									  std::array<std::uint8_t, 4>{1, 1, 1, 24}, 0, 1, false, 0, 0, 12, 0, false, 0, 3,
@@ -1706,6 +1774,7 @@ void playersRom() {
 									  std::vector<std::array<std::uint16_t, 4>>{}, points,
 									  romLooks.looks[0], script::offeredLooks(romLooks, 0, 0), wanted, std::nullopt,
 									  true, 0};
+			every.recordCaps = caps;
 			for (int frame = 0; frame < 64 && r && !s.contexts.empty(); ++frame) {
 				r = script::step(s, commands, files, every);
 				// No field here: every movement 94 gives ends at once.

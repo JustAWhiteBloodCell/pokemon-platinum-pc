@@ -23,7 +23,7 @@ Climb, Waterfall and Strength, and the party screen uses Fly (by the town map), 
 | | Part | Now |
 |---|---|---|
 | ✅ | Overworld | Walking, running, warps and doors, with the game's timings; people reflected in water ([play](docs/design/play.md), [reflection](docs/design/field-moves.md)) |
-| 🟡 | People and scripts | 3,200 of 4,079 scripts run to their end ([game-scripts](docs/re/game-scripts.md)) |
+| 🟡 | People and scripts | 3,204 of 4,079 scripts run to their end ([game-scripts](docs/re/game-scripts.md)) |
 | 🟡 | Battles | Singles, catching, items and 236 of 470 moves match the game turn by turn; doubles play for 26 of 28 double trainers, Jubilife's multi battle plays to its end ([battle](docs/re/battle.md)) |
 | 🟡 | Trades | In-game trades in play: the pick, the swap, the save, the demo's timing and its ball where it lands ([trade](docs/design/trade.md)) |
 | 🟡 | Menus | Field menu, party (also a trade script's pick), bag, mart, save and starter screens ([field menus](docs/design/field-menus.md)) |

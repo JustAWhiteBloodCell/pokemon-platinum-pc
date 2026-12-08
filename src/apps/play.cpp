@@ -185,6 +185,11 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 		return std::unexpected(Error{points.error().message});
 	}
 	game->scorePoints_ = std::move(*points);
+	auto caps = script::recordCaps(code);
+	if (!caps) {
+		return std::unexpected(Error{caps.error().message});
+	}
+	game->recordCaps_ = std::move(*caps);
 	auto looks = script::readLooks(code);
 	if (!looks) {
 		return std::unexpected(Error{looks.error().message});
@@ -798,6 +803,14 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 		}
 	}
 	told.fitSlots = fit;
+	constexpr std::uint32_t kLowHalf = 0xFFFF;
+	std::uint8_t players = 0;
+	for (std::size_t i = 0; i < wild_.party.size() && i < 6; ++i) {
+		if ((wild_.party[i].trainerId & kLowHalf) == (wild_.trainerId & kLowHalf)) {
+			players = static_cast<std::uint8_t>(players | 1u << i);
+		}
+	}
+	told.playersSlots = players;
 	told.infected = infected_;
 	// 300's status (game-scripts.md, The SAVE script): a save exists, or none does.
 	told.saveStatus = static_cast<std::uint8_t>(saveFile_.empty() ? 1 : 3);
@@ -809,6 +822,7 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	};
 	told.cryOf = cryOf_;
 	told.scorePoints = scorePoints_;
+	told.recordCaps = recordCaps_;
 	told.tradeWanted = tradeWanted_;
 	std::vector<std::uint8_t> friendship;
 	for (const sim::battle::Battler &b : wild_.party) {
@@ -1498,6 +1512,14 @@ rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options)
 	options.scripts.dexGiven = save.dexGiven != 0;
 	options.scripts.section7Mark = save.dexNational;
 	options.scripts.profileMark = save.profileMark;
+	// A new game has no records section yet: every record is 0 (trainer-card.md, Records).
+	if (std::ranges::any_of(save.records, [](std::uint8_t b) { return b != 0; })) {
+		auto records = formats::readRecords(save.records);
+		if (!records) {
+			return std::unexpected(Error{records.error().message});
+		}
+		std::ranges::copy(*records, options.scripts.records.begin());
+	}
 	options.playTime = {.hours = save.playHours, .minutes = save.playMinutes, .seconds = save.playSeconds};
 	options.currentBox = static_cast<std::uint8_t>(save.currentBox);
 	for (std::size_t i = 0; i < save.boxes.size() && i < options.boxFilled.size(); ++i) {

@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 79;
+constexpr std::uint32_t kVersion = 80;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -474,6 +474,9 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.whiteOut ? 1 : 0, 1);
 	put(out, s.badgesGiven, 1);
 	put(out, s.score, 4);
+	for (const std::uint32_t r : s.records) {
+		put(out, r, 4);
+	}
 	put(out, s.look, 1);
 	put(out, s.keeps.size(), 4);
 	for (const KeepSet &k : s.keeps) {
@@ -1120,6 +1123,9 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	s.whiteOut = whiteOut == 1;
 	s.badgesGiven = static_cast<std::uint8_t>(r.get(1));
 	s.score = static_cast<std::uint32_t>(r.get(4));
+	for (std::size_t id = 0; id < s.records.size(); ++id) {
+		s.records[id] = static_cast<std::uint32_t>(r.get(4));
+	}
 	s.look = static_cast<std::uint8_t>(r.get(1));
 	const auto keeps = r.get(4);
 	if (keeps > kMostSounds) {
@@ -1145,6 +1151,11 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		w.x = static_cast<std::uint16_t>(r.get(2));
 		w.z = static_cast<std::uint16_t>(r.get(2));
 		s.signMoves.push_back(w);
+	}
+	for (std::size_t id = kWideRecords; id < s.records.size(); ++id) {
+		if (s.records[id] > kNarrowLargerCap) {
+			return fail("the script state has a u16 game record past 16 bits");
+		}
 	}
 	if (s.score > kScoreMax) {
 		return fail("the script state has a score past its cap");

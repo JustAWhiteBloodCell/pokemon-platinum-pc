@@ -398,6 +398,11 @@ inline constexpr std::size_t kAccessoryIds = 61, kAccessoryLimit = 100, kBackdro
 inline constexpr std::uint8_t kAccessoryMax = 9, kBackdropNotOwned = 0x12;
 // The trainer score's cap (game-scripts.md, Command 608).
 inline constexpr std::uint32_t kScoreMax = 99'999'999;
+// The game records (trainer-card.md, Records; game-scripts.md, Command 485): ids below kWideRecords are u32, the rest
+// u16, and each stops at one of two caps by a flag in the ARM9 code (`recordCaps`).
+inline constexpr std::size_t kRecordCount = 0x94, kWideRecords = 0x47;
+inline constexpr std::uint32_t kWideCap = 999'999, kWideLargerCap = 999'999'999, kNarrowCap = 9'999,
+							   kNarrowLargerCap = 65'535;
 // The volume now, on a straight line from `from` to `to` (O72).
 [[nodiscard]] constexpr std::uint8_t volumeNow(const VolumeFade &f) {
 	if (f.left == 0 || f.ticks == 0) {
@@ -678,6 +683,8 @@ struct ScriptState {
 	}();
 	// The trainer score (game record 1), which 608 adds to.
 	std::uint32_t score = 0;
+	// The game records, which 485 adds to; record 1 is kept in `score`.
+	std::array<std::uint32_t, kRecordCount> records{};
 	// The badges 348 gave, a bit each, for whoever holds the badges to add and clear; 347 counts them as held.
 	std::uint8_t badgesGiven = 0;
 	// Asked by 235: the white-out a lost battle gives (wake at the respawn, its common script), for whoever runs the

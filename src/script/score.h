@@ -18,4 +18,10 @@ inline constexpr std::size_t kScoreEvents = 51;
 // The points of every event, in order. Refused: a table outside the code.
 [[nodiscard]] Result<std::vector<std::uint16_t>> scorePoints(rom::Bytes arm9);
 
+// The game records' caps (game-scripts.md, Command 485): a byte for each record, 1 for the larger cap.
+inline constexpr rom::CodeTable kRecordCapFlags{std::nullopt, 0x100984};
+
+// Each record's cap, in id order. Refused: a table outside the code, a flag past 1.
+[[nodiscard]] Result<std::vector<std::uint32_t>> recordCaps(rom::Bytes arm9);
+
 }  // namespace pt::script

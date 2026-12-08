@@ -339,6 +339,24 @@ Result<Flow> onGiveBackdrop(Machine &m) {
 }
 
 // 608 (game-scripts.md, Command 608): an event, a plain number; its points join the trainer score, up to a cap.
+// 485 (game-scripts.md, Command 485): game record n (a number) counts one more, up to its cap.
+Result<Flow> onCountRecord(Machine &m) {
+	auto id = m.u16();
+	if (!id) {
+		return std::unexpected(id.error());
+	}
+	if (*id >= kRecordCount) {
+		return fail(std::format("485 counts record {:#x}, past the {:#x} records", *id, kRecordCount));
+	}
+	const std::span<const std::uint32_t> caps = m.input().recordCaps;
+	if (caps.size() != kRecordCount) {
+		return fail("485 needs the records' caps from the ARM9 code");
+	}
+	std::uint32_t &record = m.state().records[*id];
+	record = std::uint64_t{record} + 1 < caps[*id] ? record + 1 : caps[*id];
+	return Flow::Continue;
+}
+
 Result<Flow> onAddScore(Machine &m) {
 	auto event = m.u16();
 	if (!event) {
@@ -393,6 +411,7 @@ void addSaveCommands(Commands &c) {
 	c.set(Command::GiveBackdrop, onGiveBackdrop);
 	c.set(Command::AddScore, onAddScore);
 	c.set(Command::AddRecord, onAddRecord);
+	c.set(Command::CountRecord, onCountRecord);
 	c.set(Command::CountStars, onCountStars);
 	c.set(Command::RecordRoom, onRecordRoom);
 	c.set(Command::MarkSection12, onMarkSection12);
