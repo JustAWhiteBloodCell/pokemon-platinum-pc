@@ -61,6 +61,7 @@ struct ZoneBatch {
 	bool blend = false;                  // textured or translucent: texels may be transparent
 	// Alone in its batches: the scene's door it draws, or the frame of a posed model (loadPosedModel)
 	std::optional<std::uint32_t> group;
+	std::uint8_t polygonId = 0;  // its material's (convert::MeshMaterial::polygonId)
 };
 
 struct ZoneScene;
@@ -131,7 +132,7 @@ private:
 	ZoneScene scene_;
 	// Indices by blending (opaque first), image (-1 for none) and group (-1 for none): ordered, so the scene is the
 	// same every time.
-	std::map<std::tuple<bool, std::int64_t, std::int64_t>, std::vector<std::uint32_t>> byKey_;
+	std::map<std::tuple<bool, std::int64_t, std::int64_t, std::uint8_t>, std::vector<std::uint32_t>> byKey_;
 	std::map<std::string, std::optional<std::uint32_t>> images_;  // by cache key; none: could not be made
 };
 

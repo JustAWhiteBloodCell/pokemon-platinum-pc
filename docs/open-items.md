@@ -9,7 +9,7 @@
 | O8 | Pictures from the harness are both screens or one, as DeSmuME composes them | Fine for looking; not checked against hardware |
 | O9 | The DS's rate of 33,513,982 / 560,190 (about 59.8261) pictures a second is from public hardware documentation, not measured in the harness | Pacing at 1x is that rate; a wrong one drifts against real hardware |
 | O10 | Only Linux is built; Windows and macOS are not tried, and windowless OpenGL needs EGL | Players on other systems |
-| O11 | The renderer has few of the DS's 3D features yet: texels of alpha 0 are skipped, as the DS does, but there is no culling, alpha test, fog, toon and edge marking, its blending; Enhanced has no antialiasing | Come with the 3D formats (B5) |
+| O11 | The renderer has few of the DS's 3D features yet: texels of alpha 0 are skipped, as the DS does, and the field marks edges (overworld-view.md, Edge marking), but there is no culling, alpha test, fog, toon, antialiasing of other edges, or edge marking outside the field (the trade's ball); Enhanced has no antialiasing | Come with the 3D formats (B5) |
 | O12 | Which screen is the main one, per scene, is not decided; the both-screens layout shows no gap between them | R2 needs it per scene; comparing with the harness may need the gap |
 | O13 | The window presents with vsync (FIFO) only; pacing on displays faster than 60 Hz and input latency are not measured | Fast displays show some pictures twice; latency matters for play |
 | O16 | Lua rules can keep state of their own in upvalues or tables reachable from frozen globals; only the reload test (`tests/lua_test.cpp`) catches it, for the paths it runs | Hidden state breaks reload and determinism (D10) |

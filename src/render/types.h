@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -74,6 +75,8 @@ inline constexpr std::size_t kBlends = 2;
 struct Material {
 	const Texture *texture = nullptr;  // none: plain vertex colors. Made by the renderer that draws the scene.
 	Blend blend = Blend::None;
+	// The DS's polygon ID, 0-63, which edge marking compares (EdgeMarking). A pixel that is not opaque keeps the ID beneath.
+	std::uint8_t polygonId = 0;
 	bool operator==(const Material &) const = default;
 };
 
@@ -84,11 +87,22 @@ struct Batch {
 	Material material;
 };
 
-// What one screen shows: batches drawn in order, with depth, over a clear color.
+// The DS's edge marking: a pixel whose polygon ID differs from a neighbour's (up, down, left or right, a DS pixel
+// away) that is farther takes the color of its ID's group of 8, mixed half and half with that neighbour's color as the
+// DS's antialiasing mixes it with the color behind; the clear color counts as ID `clearId`, farthest.
+inline constexpr std::size_t kEdgeColors = 8, kIdsPerEdgeColor = 8;
+struct EdgeMarking {
+	std::array<std::array<std::uint8_t, 4>, kEdgeColors> colors{};  // RGBA, the alpha unused
+	std::uint8_t clearId = 0;
+	bool operator==(const EdgeMarking &) const = default;
+};
+
+// What one screen shows: batches drawn in order, with depth, over a clear color; with `edges`, edge marking after.
 struct Screen {
 	std::span<const Batch> batches;
 	Matrix transform = kIdentity;
 	std::array<float, 4> clear{0, 0, 0, 1};
+	std::optional<EdgeMarking> edges{};
 };
 
 // The triangles are sent to the device for each picture. With Layout::One only main is drawn.

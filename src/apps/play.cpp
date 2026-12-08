@@ -10,6 +10,7 @@
 #include <memory>
 #include <set>
 
+#include "apps/pt_zone_draw.h"
 #include "assets/zone_people.h"
 #include "formats/gamescript.h"
 #include "formats/sound.h"
@@ -2050,7 +2051,8 @@ rom::Result<PlayDrawing::Frame> PlayDrawing::frameOf(const assets::ZoneScene &sc
 		textures.push_back(std::make_shared<const render::Texture>(std::move(*texture)));
 	}
 	for (const assets::ZoneBatch &b : scene.batches) {
-		frame.parts.push_back({b.first, b.count, b.image ? textures.at(*b.image) : nullptr, frame.billboard || b.blend});
+		frame.parts.push_back(
+			{b.first, b.count, b.image ? textures.at(*b.image) : nullptr, frame.billboard || b.blend, b.polygonId});
 	}
 	return frame;
 }
@@ -2075,7 +2077,7 @@ rom::Result<std::vector<PlayDrawing::Frame>> PlayDrawing::framesOfGroups(const a
 		const auto first = static_cast<std::uint32_t>(frame.indices.size());
 		frame.indices.insert(frame.indices.end(), whole->indices.begin() + part.first,
 							 whole->indices.begin() + part.first + part.count);
-		frame.parts.push_back({first, part.count, part.texture, part.blend});
+		frame.parts.push_back({first, part.count, part.texture, part.blend, part.polygonId});
 	}
 	return frames;
 }
@@ -2139,7 +2141,7 @@ rom::Result<void> PlayDrawing::drawBreak(const sim::FieldState &state) {
 		indices_.push_back(base + i);
 	}
 	for (const Frame::Part &part : pose.parts) {
-		batches_.push_back({first + part.first, part.count, {part.texture.get(), part.blend ? render::Blend::Mix : render::Blend::None}});
+		batches_.push_back({first + part.first, part.count, {part.texture.get(), part.blend ? render::Blend::Mix : render::Blend::None, part.polygonId}});
 	}
 	return {};
 }
@@ -2184,7 +2186,7 @@ void PlayDrawing::addFrame(const Frame &frame, const std::function<render::Verte
 	}
 	for (const Frame::Part &part : frame.parts) {
 		batches.push_back({first + part.first, part.count,
-						   {part.texture.get(), part.blend ? render::Blend::Mix : render::Blend::None}});
+						   {part.texture.get(), part.blend ? render::Blend::Mix : render::Blend::None, part.polygonId}});
 	}
 }
 
@@ -2287,7 +2289,7 @@ rom::Result<void> PlayDrawing::drawSurf(const sim::FieldState &state) {
 		indices_.push_back(base + i);
 	}
 	for (const Frame::Part &part : pose.parts) {
-		batches_.push_back({first + part.first, part.count, {part.texture.get(), part.blend ? render::Blend::Mix : render::Blend::None}});
+		batches_.push_back({first + part.first, part.count, {part.texture.get(), part.blend ? render::Blend::Mix : render::Blend::None, part.polygonId}});
 	}
 	return {};
 }
@@ -2466,7 +2468,7 @@ rom::Result<void> PlayDrawing::swap(Prepared prepared) {
 	batchCount_.clear();
 	for (const assets::ZoneBatch &b : scene.batches) {
 		const render::Texture *texture = b.image ? prepared.textures[*b.image].get() : nullptr;
-		batches_.push_back({b.first, b.count, {texture, b.blend ? render::Blend::Mix : render::Blend::None}});
+		batches_.push_back({b.first, b.count, {texture, b.blend ? render::Blend::Mix : render::Blend::None, b.polygonId}});
 		batchDoor_.push_back(b.group);
 		batchCount_.push_back(b.count);
 	}
@@ -2774,7 +2776,7 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 			}
 			for (const Frame::Part &part : pose.parts) {
 				batches_.push_back({first + part.first, part.count,
-									{part.texture.get(), part.blend ? render::Blend::Mix : render::Blend::None}});
+									{part.texture.get(), part.blend ? render::Blend::Mix : render::Blend::None, part.polygonId}});
 			}
 			break;
 		}
@@ -2785,7 +2787,8 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 	// Reflections are opaque and lie under the water: drawn first, as the DS draws opaque polygons before
 	// translucent ones, the water's surface mixes over them.
 	batches_.insert(batches_.begin(), reflections_.begin(), reflections_.end());
-	return render::Scene{vertices_, indices_, {batches_, assets::fieldView(camera_, focus, aspect), {0.25f, 0.3f, 0.35f, 1}}, {}};
+	return render::Scene{
+		vertices_, indices_, {batches_, assets::fieldView(camera_, focus, aspect), {0.25f, 0.3f, 0.35f, 1}, kFieldEdges}, {}};
 }
 
 }  // namespace pt::apps

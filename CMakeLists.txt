@@ -166,7 +166,7 @@ find_package(OpenGL REQUIRED COMPONENTS EGL)
 set(shader_dir ${CMAKE_BINARY_DIR}/shaders)
 file(MAKE_DIRECTORY ${shader_dir})
 set(shader_outputs)
-foreach(shader color.vert color.frag)
+foreach(shader color.vert color.frag edge.vert edge.frag)
 	set(source ${CMAKE_SOURCE_DIR}/src/render/shaders/${shader})
 	add_custom_command(OUTPUT ${shader_dir}/${shader}.inc
 		COMMAND Vulkan::glslc --target-env=vulkan1.3 -O -mfmt=c ${source} -o ${shader_dir}/${shader}.inc

@@ -559,6 +559,7 @@ private:
 			std::uint32_t first = 0, count = 0;  // indices
 			std::shared_ptr<const render::Texture> texture;  // none: vertex colors only
 			bool blend = false;
+			std::uint8_t polygonId = 0;  // for edge marking (render::Material::polygonId)
 		};
 		std::vector<render::Vertex> vertices;  // at rest, about the character's feet
 		std::vector<std::uint32_t> indices;

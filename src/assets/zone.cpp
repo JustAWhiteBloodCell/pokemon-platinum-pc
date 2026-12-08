@@ -183,7 +183,8 @@ Result<void> ZoneBuilder::add(const convert::Mesh &mesh, std::array<float, 3> of
 		}
 		const auto &chosen = images[b.material];
 		const bool blend = chosen.has_value() || alphas[b.material] < 31;
-		auto &into = byKey_[{blend, chosen ? static_cast<std::int64_t>(*chosen) : -1, group ? static_cast<std::int64_t>(*group) : -1}];
+		auto &into = byKey_[{blend, chosen ? static_cast<std::int64_t>(*chosen) : -1, group ? static_cast<std::int64_t>(*group) : -1,
+							 mesh.materials[b.material].polygonId}];
 		for (std::uint32_t i = b.first; i < b.first + b.count; ++i) {
 			const std::uint32_t v = mesh.indices[i];
 			into.push_back(base + v);
@@ -230,10 +231,10 @@ ZoneScene ZoneBuilder::finish() {
 	for (const auto &[key, indices] : byKey_) {
 		const auto first = static_cast<std::uint32_t>(out.indices.size());
 		out.indices.insert(out.indices.end(), indices.begin(), indices.end());
-		const auto [blend, image, group] = key;
+		const auto [blend, image, group, polygonId] = key;
 		out.batches.push_back({first, static_cast<std::uint32_t>(indices.size()),
 							   image < 0 ? std::nullopt : std::optional(static_cast<std::uint32_t>(image)), blend,
-							   group < 0 ? std::nullopt : std::optional(static_cast<std::uint32_t>(group))});
+							   group < 0 ? std::nullopt : std::optional(static_cast<std::uint32_t>(group)), polygonId});
 	}
 	constexpr float big = std::numeric_limits<float>::max();
 	out.low = {big, big, big};

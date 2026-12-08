@@ -37,7 +37,11 @@ constexpr const char *kFragmentCode = R"(#version 330 core
 in vec4 passedColor;
 in vec2 passedUv;
 uniform sampler2D image;
-out vec4 outColor;
+uniform uint polygonId;
+layout(location = 0) out vec4 outColor;
+// For edge marking, the polygon ID / 255, blended over what is drawn by its alpha: 1 where the pixel is opaque, else
+// 0, which keeps the ID beneath (the DS keeps a translucent pixel's).
+layout(location = 1) out vec4 outId;
 // The DS's modulation (open-items.md O21): texture and vertex colours as 6-bit values, a 5-bit one doubled and 1
 // added if not 0, multiplied as ((t + 1)(v + 1) - 1) / 64, rounding down. The pictures keep 5 bits a colour,
 // widened to 8 as the pictures' own are (c << 3 | c >> 2).
@@ -50,12 +54,56 @@ void main() {
 	vec3 product = floor(((six(texel.rgb) + 1.0) * (six(passedColor.rgb) + 1.0) - 1.0) / 64.0);
 	vec3 five = floor(product / 2.0);
 	outColor = vec4((five * 8.0 + floor(five / 4.0)) / 255.0, passedColor.a * texel.a);
+	outId = vec4(float(polygonId) / 255.0, 0.0, 0.0, outColor.a * 31.0 >= 30.5 ? 1.0 : 0.0);  // opaque: alpha 31 of 31
 	// The DS draws nothing for a texel of alpha 0, not even depth, so what lies behind it still shows.
 	if (outColor.a <= 0.0) {
 		discard;
 	}
 }
 )";
+
+// As shaders/edge.vert and edge.frag. The screen's rows count upwards here; the test is the same both ways.
+constexpr const char *kEdgeVertexCode = R"(#version 330 core
+void main() {
+	vec2 corner = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+	gl_Position = vec4(corner * 2.0 - 1.0, 0.0, 1.0);
+}
+)";
+constexpr const char *kEdgeFragmentCode = R"(#version 330 core
+uniform sampler2D ids;  // polygon IDs / 255
+uniform sampler2D depths;
+uniform sampler2D colors;  // as drawn, before this pass
+uniform uint edgeColors[8];
+uniform int step, top, bottom;
+out vec4 outColor;
+uint idAt(ivec2 at) { return uint(texelFetch(ids, at, 0).r * 255.0 + 0.5); }
+vec3 fiveBits(vec3 c) { return floor(c * 31.0 + 0.5); }
+void main() {
+	ivec2 at = ivec2(gl_FragCoord.xy);
+	uint id = idAt(at);
+	float depth = texelFetch(depths, at, 0).r;
+	int width = textureSize(ids, 0).x;
+	ivec2 offsets[4] = ivec2[4](ivec2(step, 0), ivec2(-step, 0), ivec2(0, step), ivec2(0, -step));
+	for (int i = 0; i < 4; ++i) {
+		ivec2 next = at + offsets[i];
+		if (next.x < 0 || next.x >= width || next.y < top || next.y >= bottom) {
+			continue;
+		}
+		if (idAt(next) != id && depth < texelFetch(depths, next, 0).r) {
+			uint c = edgeColors[id / 8u];
+			vec3 edge = vec3(float(c & 255u), float(c >> 8 & 255u), float(c >> 16 & 255u)) / 255.0;
+			vec3 mixed = floor((fiveBits(edge) + fiveBits(texelFetch(colors, next, 0).rgb)) / 2.0);
+			outColor = vec4((mixed * 8.0 + floor(mixed / 4.0)) / 255.0, 1.0);
+			return;
+		}
+	}
+	discard;
+}
+)";
+// The texture units the edge pass reads the IDs, the depth and the colors from, and its triangle's corners.
+constexpr GLint kIdUnit = 1, kDepthUnit = 2, kBehindUnit = 3;
+constexpr GLsizei kEdgeCorners = 3;
+constexpr GLfloat kIdScale = 255;  // a polygon ID is kept as ID / 255
 
 struct GlTexture final : TextureData {
 	explicit GlTexture(const GlDevice &made) : device(&made) {}
@@ -199,7 +247,9 @@ std::expected<std::unique_ptr<GlRenderer>, Error> GlRenderer::make(const GlDevic
 		gl.EnableVertexAttribArray(place);
 		gl.VertexAttribPointer(place, count, type, scaled, sizeof(Vertex), reinterpret_cast<const void *>(offset));
 	};
-	const auto size = [](const auto &field) { return static_cast<GLint>(std::tuple_size_v<std::remove_cvref_t<decltype(field)>>); };
+	const auto size = [](const auto &field) {
+		return static_cast<GLint>(std::tuple_size_v<std::remove_cvref_t<decltype(field)>>);
+	};
 	const Vertex v{};
 	attribute(kPositionInput, size(v.position), GL_FLOAT, GL_FALSE, offsetof(Vertex, position));
 	attribute(kColorInput, size(v.color), GL_UNSIGNED_BYTE, GL_TRUE, offsetof(Vertex, color));
@@ -220,23 +270,49 @@ std::expected<void, Error> GlRenderer::makeImages() {
 		gl.BindRenderbuffer(GL_RENDERBUFFER, name);
 		gl.RenderbufferStorage(GL_RENDERBUFFER, format, width, height);
 	};
+	// The polygon IDs, the depth and the copy of the colors are textures, which edge marking reads.
+	const auto texture = [&](GLuint &name, GLint inside, GLenum format, GLenum type) {
+		gl.GenTextures(1, &name);
+		gl.BindTexture(GL_TEXTURE_2D, name);
+		gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+		gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+		gl.TexImage2D(GL_TEXTURE_2D, 0, inside, width, height, 0, format, type, nullptr);
+	};
 	// Plain 8 bits, as in Vulkan: values are blended and stored as they are, without gamma.
 	image(color_, GL_RGBA8);
-	image(depth_, GL_DEPTH_COMPONENT32F);
+	texture(ids_, GL_R8, GL_RED, GL_UNSIGNED_BYTE);
+	texture(depth_, GL_DEPTH_COMPONENT32F, GL_DEPTH_COMPONENT, GL_FLOAT);
+	texture(behind_, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE);
 	gl.GenFramebuffers(1, &frame_);
 	gl.BindFramebuffer(GL_FRAMEBUFFER, frame_);
 	gl.FramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, color_);
-	gl.FramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depth_);
+	gl.FramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, ids_, 0);
+	gl.FramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, depth_, 0);
+	const std::array<GLenum, 2> both{GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
+	gl.DrawBuffers(static_cast<GLsizei>(both.size()), both.data());
 	if (gl.CheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
 		return failed("images that cannot be drawn into");
+	}
+	// The edge pass draws into the color alone, as it reads the others.
+	gl.GenFramebuffers(1, &edgeFrame_);
+	gl.BindFramebuffer(GL_FRAMEBUFFER, edgeFrame_);
+	gl.FramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, color_);
+	if (gl.CheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+		return failed("an edge image that cannot be drawn into");
+	}
+	gl.GenFramebuffers(1, &behindFrame_);
+	gl.BindFramebuffer(GL_FRAMEBUFFER, behindFrame_);
+	gl.FramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, behind_, 0);
+	if (gl.CheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+		return failed("a copy of the colors that cannot be drawn into");
 	}
 	return noErrors(gl, "images");
 }
 
-std::expected<void, Error> GlRenderer::makeProgram() {
+std::expected<GLuint, Error> GlRenderer::link(const char *vertex, const char *fragment) {
 	const GlFunctions &gl = device_->gl();
-	program_ = gl.CreateProgram();
-	for (const auto &[kind, code] : {std::pair{GL_VERTEX_SHADER, kVertexCode}, std::pair{GL_FRAGMENT_SHADER, kFragmentCode}}) {
+	const GLuint program = gl.CreateProgram();
+	for (const auto &[kind, code] : {std::pair{GL_VERTEX_SHADER, vertex}, std::pair{GL_FRAGMENT_SHADER, fragment}}) {
 		const GLuint shader = gl.CreateShader(static_cast<GLenum>(kind));
 		gl.ShaderSource(shader, 1, &code, nullptr);
 		gl.CompileShader(shader);
@@ -244,21 +320,47 @@ std::expected<void, Error> GlRenderer::makeProgram() {
 		gl.GetShaderiv(shader, GL_COMPILE_STATUS, &good);
 		std::array<char, kLogSize> log{};
 		gl.GetShaderInfoLog(shader, static_cast<GLsizei>(log.size()), nullptr, log.data());
-		gl.AttachShader(program_, shader);
+		gl.AttachShader(program, shader);
 		gl.DeleteShader(shader);  // when the program goes
 		if (good != GL_TRUE) {
+			gl.DeleteProgram(program);
 			return failed(std::string("shader: ") + log.data());
 		}
 	}
-	gl.LinkProgram(program_);
+	gl.LinkProgram(program);
 	GLint linked = GL_FALSE;
-	gl.GetProgramiv(program_, GL_LINK_STATUS, &linked);
+	gl.GetProgramiv(program, GL_LINK_STATUS, &linked);
 	if (linked != GL_TRUE) {
+		gl.DeleteProgram(program);
 		return failed("the shaders do not fit together");
 	}
+	return program;
+}
+
+std::expected<void, Error> GlRenderer::makeProgram() {
+	const GlFunctions &gl = device_->gl();
+	auto colors = link(kVertexCode, kFragmentCode);
+	if (!colors) {
+		return std::unexpected(colors.error());
+	}
+	program_ = *colors;
 	transform_ = gl.GetUniformLocation(program_, "transform");
+	polygonId_ = gl.GetUniformLocation(program_, "polygonId");
 	gl.UseProgram(program_);
 	gl.Uniform1i(gl.GetUniformLocation(program_, "image"), 0);
+	auto edges = link(kEdgeVertexCode, kEdgeFragmentCode);
+	if (!edges) {
+		return std::unexpected(edges.error());
+	}
+	edgeProgram_ = *edges;
+	gl.UseProgram(edgeProgram_);
+	gl.Uniform1i(gl.GetUniformLocation(edgeProgram_, "ids"), kIdUnit);
+	gl.Uniform1i(gl.GetUniformLocation(edgeProgram_, "depths"), kDepthUnit);
+	gl.Uniform1i(gl.GetUniformLocation(edgeProgram_, "colors"), kBehindUnit);
+	edgeColors_ = gl.GetUniformLocation(edgeProgram_, "edgeColors");
+	edgeStep_ = gl.GetUniformLocation(edgeProgram_, "step");
+	edgeTop_ = gl.GetUniformLocation(edgeProgram_, "top");
+	edgeBottom_ = gl.GetUniformLocation(edgeProgram_, "bottom");
 	return noErrors(gl, "program");
 }
 
@@ -273,13 +375,17 @@ GlRenderer::~GlRenderer() {
 		gl.DeleteSync(pictured_);
 	}
 	gl.DeleteProgram(program_);
+	gl.DeleteProgram(edgeProgram_);
 	gl.DeleteVertexArrays(1, &array_);
 	for (const GLuint buffer : {vertices_, indices_}) {
 		gl.DeleteBuffers(1, &buffer);
 	}
-	gl.DeleteFramebuffers(1, &frame_);
-	for (const GLuint image : {color_, depth_}) {
-		gl.DeleteRenderbuffers(1, &image);
+	for (const GLuint frame : {frame_, edgeFrame_, behindFrame_}) {
+		gl.DeleteFramebuffers(1, &frame);
+	}
+	gl.DeleteRenderbuffers(1, &color_);
+	for (const GLuint texture : {ids_, depth_, behind_}) {
+		gl.DeleteTextures(1, &texture);
 	}
 }
 
@@ -330,6 +436,7 @@ std::expected<void, Error> GlRenderer::draw(const Scene &scene) {
 	}
 	// Blending leaves the picture's alpha alone.
 	gl.BlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
+	gl.Enablei(GL_BLEND, 1);  // the polygon IDs, kept beneath a pixel that is not opaque
 	const auto width = static_cast<GLsizei>(extent_.width);
 	const auto height = static_cast<GLsizei>(kDsScreen.height * settings_.scale);
 	const std::size_t screens = screensOf(settings_.layout);
@@ -341,6 +448,8 @@ std::expected<void, Error> GlRenderer::draw(const Scene &scene) {
 		gl.Scissor(0, bottom, width, height);
 		gl.ClearBufferfv(GL_COLOR, 0, screen.clear.data());
 		gl.ClearBufferfv(GL_DEPTH, 0, &farthest);
+		const std::array<GLfloat, 4> clearId{screen.edges ? screen.edges->clearId / kIdScale : 0, 0, 0, 0};
+		gl.ClearBufferfv(GL_COLOR, 1, clearId.data());
 		gl.UniformMatrix4fv(transform_, 1, GL_FALSE, screen.transform.data());
 		// Only what is not as in the batch before.
 		const Material *last = nullptr;
@@ -354,16 +463,69 @@ std::expected<void, Error> GlRenderer::draw(const Scene &scene) {
 				gl.BindTexture(GL_TEXTURE_2D, static_cast<const GlTexture &>(texture).name);
 			}
 			if (last == nullptr || last->blend != material.blend) {
-				(material.blend == Blend::None ? gl.Disable : gl.Enable)(GL_BLEND);
+				(material.blend == Blend::None ? gl.Disablei : gl.Enablei)(GL_BLEND, 0);
+			}
+			if (last == nullptr || last->polygonId != material.polygonId) {
+				gl.Uniform1ui(polygonId_, material.polygonId);
 			}
 			gl.DrawElements(GL_TRIANGLES, static_cast<GLsizei>(batch.count), GL_UNSIGNED_INT,
 							reinterpret_cast<const void *>(std::size_t{batch.first} * sizeof(std::uint32_t)));
 			last = &material;
 		}
 	}
+	gl.Disablei(GL_BLEND, 0);
+	gl.Disablei(GL_BLEND, 1);
+	drawEdges(scene);
 	gl.Disable(GL_SCISSOR_TEST);
 	drawn_ = true;
 	return noErrors(gl, "drawing");
+}
+
+void GlRenderer::drawEdges(const Scene &scene) {
+	const GlFunctions &gl = device_->gl();
+	const std::size_t screens = screensOf(settings_.layout);
+	if (!scene.main.edges && (screens < 2 || !scene.other.edges)) {
+		return;
+	}
+	// The pass reads the colors drawn from a copy, as it writes over them.
+	const auto width = static_cast<GLsizei>(extent_.width), all = static_cast<GLsizei>(extent_.height);
+	gl.Disable(GL_SCISSOR_TEST);
+	gl.BindFramebuffer(GL_READ_FRAMEBUFFER, frame_);
+	gl.BindFramebuffer(GL_DRAW_FRAMEBUFFER, behindFrame_);
+	gl.BlitFramebuffer(0, 0, width, all, 0, 0, width, all, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+	gl.Enable(GL_SCISSOR_TEST);
+	gl.BindFramebuffer(GL_FRAMEBUFFER, edgeFrame_);
+	gl.Disable(GL_DEPTH_TEST);
+	gl.UseProgram(edgeProgram_);
+	gl.ActiveTexture(GL_TEXTURE0 + kIdUnit);
+	gl.BindTexture(GL_TEXTURE_2D, ids_);
+	gl.ActiveTexture(GL_TEXTURE0 + kDepthUnit);
+	gl.BindTexture(GL_TEXTURE_2D, depth_);
+	gl.ActiveTexture(GL_TEXTURE0 + kBehindUnit);
+	gl.BindTexture(GL_TEXTURE_2D, behind_);
+	gl.ActiveTexture(GL_TEXTURE0);
+	const auto height = static_cast<GLsizei>(kDsScreen.height * settings_.scale);
+	for (std::size_t s = 0; s < screens; ++s) {
+		const Screen &screen = s == 0 ? scene.main : scene.other;
+		if (!screen.edges) {
+			continue;
+		}
+		const auto bottom = static_cast<GLint>(static_cast<std::size_t>(height) * s);
+		gl.Viewport(0, bottom, width, height);
+		gl.Scissor(0, bottom, width, height);
+		std::array<GLuint, kEdgeColors> colors{};
+		for (std::size_t i = 0; i < kEdgeColors; ++i) {
+			const auto &c = screen.edges->colors[i];
+			colors[i] = GLuint{c[0]} | GLuint{c[1]} << 8 | GLuint{c[2]} << 16;
+		}
+		gl.Uniform1uiv(edgeColors_, static_cast<GLsizei>(colors.size()), colors.data());
+		gl.Uniform1i(edgeStep_, static_cast<GLint>(settings_.scale));
+		gl.Uniform1i(edgeTop_, bottom);
+		gl.Uniform1i(edgeBottom_, bottom + height);
+		gl.DrawArrays(GL_TRIANGLES, 0, kEdgeCorners);
+	}
+	gl.Enable(GL_DEPTH_TEST);
+	gl.BindFramebuffer(GL_FRAMEBUFFER, frame_);
 }
 
 std::expected<void, Error> GlRenderer::wait() {

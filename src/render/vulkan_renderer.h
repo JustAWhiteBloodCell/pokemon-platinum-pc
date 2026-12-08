@@ -52,6 +52,12 @@ public:
 
 private:
 	[[nodiscard]] std::expected<void, Error> makePipelines();
+	// Edge marking's pass (types.h, EdgeMarking): its layout and set, which read `ids_`, `depth_` and `behind_`, and its
+	// pipeline.
+	[[nodiscard]] std::expected<void, Error> makeEdgeLayout();
+	[[nodiscard]] std::expected<void, Error> makeEdgePass();
+	// Draws the edges of the screens that mark them, over what `record` drew.
+	void recordEdges(VkCommandBuffer commands, const Scene &scene);
 	void record(VkCommandBuffer commands, const Scene &scene, VkBuffer vertices, VkBuffer indices);
 	// Records with the function, submits, and waits for the device.
 	[[nodiscard]] std::expected<void, Error> run(const std::function<void(VkCommandBuffer)> &recorder);
@@ -69,9 +75,17 @@ private:
 	VkFormat depthFormat_ = VK_FORMAT_D16_UNORM;
 	Image color_;
 	Image depth_;
+	Image ids_;  // the polygon IDs drawn (Material::polygonId)
+	Image behind_;  // a copy of color_ before edge marking, whose marked pixels mix with the color behind
 	SetLayoutHandle setLayout_;
 	LayoutHandle layout_;
 	std::array<PipelineHandle, kBlends> pipelines_;
+	SetLayoutHandle edgeSetLayout_;
+	LayoutHandle edgeLayout_;
+	PipelineHandle edgePipeline_;
+	SamplerHandle edgeSampler_;
+	SetPoolHandle edgePool_;
+	VkDescriptorSet edgeSet_ = VK_NULL_HANDLE;
 	// What is sent for each picture, and what says that the device is done with it.
 	struct Frame {
 		std::optional<Buffer> vertices, indices;

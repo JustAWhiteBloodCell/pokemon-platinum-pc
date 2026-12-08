@@ -79,14 +79,44 @@ of each picture with one of the other's within a pixel. Pictures stay in `.harne
 | After | 75.4 % | 78.9 % (1, 0) | 96.7 % | 88.6 % |
 
 What is left: the player and a sign, which are not part of the map (they are the game's people and things, not drawn
-yet); thin lines along the edges of every shape, where the DS marks edges and antialiases (DISP3DCNT is 0x0039: textures,
-alpha blending, antialiasing and edge marking on, fog off; O11); and the trees' shading, which comes from lighting
-(O21). The best shift being one pixel to the right means the engine's pixels sit about a pixel left of the DS's: a
+yet); thin lines along the edges of every shape, where the DS antialiases (DISP3DCNT is 0x0039: textures, alpha
+blending, antialiasing and edge marking on, fog off; O11); and the trees' shading, which comes from lighting (O21).
+Route 201's blocks are all polygon ID 0, so edge marking (below) changes nothing there. The best shift being one pixel to the right means the engine's pixels sit about a pixel left of the DS's: a
 rasterization rule, not the camera, as the edges agree within a pixel everywhere (O22).
 
 The comparison found one real difference, now fixed: the DS draws nothing for a texel of alpha 0, not even its depth,
 so what lies behind shows through. The renderer used to write the depth of such texels, and the trees behind others were
 lost (the first row above). Both renderers now skip them (`tests/render_test.cpp`).
+
+### Edge marking
+
+The DS draws a dark line where a building meets what is behind it. Read in the harness: in the field DISP3DCNT is
+0x0039 (edge marking and antialiasing on) and the eight edge colors (0x04000330-0x0400033F) are all 0x1084, 5-bit
+(4, 4, 4); in battle and on the title screen it is 0x0019, without edge marking (`confirmed`, read from RAM in
+the field, battle and title states).
+
+The rule, from GBATEK (`guess` as written there, `likely` as the picture below agrees): a pixel whose polygon ID
+(material polygon attribute bits 24-29; models.md, Materials) differs from a neighbour's one pixel up, down, left or
+right, and is nearer than that neighbour, takes edge color ID / 8. A translucent pixel keeps the ID beneath it. With
+antialiasing on, the game's marked pixels are the edge color and the color behind mixed half and half in 5 bits:
+0x888888 where the roof meets white ground (31 and 4 give 17), 0x388858 where it meets grass (`confirmed` as the
+values in the game's picture; the exact coverage of each pixel is not modelled).
+
+The survey of the ROM's materials: the map blocks' are almost all ID 0 (6,876 of 7,345); building models use 0 (645),
+8 (367), 16 (130) and others. Twinleaf's houses are all 8 over ground of 0, so they get a line; Route 201 has none.
+
+The engine (`render::EdgeMarking`, `kFieldEdges` in `apps/pt_zone_draw.h`): both renderers draw each opaque pixel's
+ID into a second image, then a pass over each screen with edges marks pixels by the rule and mixes the edge color half
+and half with the farther neighbour's color, a stand-in for the color behind. Twinleaf Town, 2026-12-08, from a state
+`script_door.py`'s warp makes:
+
+| | Pixels alike | At the best shift | Game's edges matched | Ours matched |
+|---|---|---|---|---|
+| No edge marking | 69.1 % | 76.0 % | 91.5 % | 84.1 % |
+| Edges of the plain edge color | 68.9 % | 75.9 % | 91.6 % | 84.3 % |
+| Mixed with the color behind | 69.2 % | 76.2 % | 91.6 % | 84.3 % |
+
+Not done: the DS's antialiasing of other polygon edges, which the game also shows along every shape.
 
 Texture choice: every block of Route 201 draws with the textures the game shows, all from the area's map texture set.
 Putting the building set first, for blocks or for buildings, changes nothing there. Buildings were not in view, so the

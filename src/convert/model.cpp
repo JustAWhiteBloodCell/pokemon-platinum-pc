@@ -14,6 +14,7 @@ namespace {
 constexpr float kUnit = 1.0f / formats::kOne;
 constexpr float kNormalOne = 512;  // a normal's components have 9 fraction bits
 constexpr std::uint32_t kLightBits = 15;  // of the polygon attributes: lights 0 to 3
+constexpr std::uint32_t kPolygonIdAt = 24, kPolygonIdBits = 63;  // and the polygon ID
 constexpr unsigned kAmbientAt = 16;  // the ambient color's bit in the diffuse and ambient word
 
 std::int32_t signExtend(std::uint32_t value, unsigned bits) {
@@ -211,6 +212,7 @@ Result<Mesh> toMesh(const formats::Model &model) {
 								  m.mirrorT(), m.name});
 		MeshMaterial &added = mesh.materials.back();
 		added.lights = static_cast<std::uint8_t>(m.polygon & kLightBits);
+		added.polygonId = static_cast<std::uint8_t>(m.polygon >> kPolygonIdAt & kPolygonIdBits);
 		for (std::size_t k = 0; k < 3; ++k) {
 			added.diffuse[k] = static_cast<std::uint8_t>(m.diffuseAmbient >> (5 * k) & 31);
 			added.ambient[k] = static_cast<std::uint8_t>(m.diffuseAmbient >> (kAmbientAt + 5 * k) & 31);
@@ -308,6 +310,7 @@ std::vector<std::uint8_t> save(const Mesh &mesh) {
 		const std::array<std::uint8_t, 5> flags{m.alpha, m.repeatS, m.repeatT, m.mirrorS, m.mirrorT};
 		w.raw(flags.data(), flags.size());
 		w.raw(&m.lights, 1);
+		w.raw(&m.polygonId, 1);
 		w.raw(m.diffuse.data(), 3);
 		w.raw(m.ambient.data(), 3);
 	}
@@ -351,6 +354,7 @@ Result<Mesh> loadMesh(std::span<const std::uint8_t> bytes) {
 		m.mirrorS = flags[3] != 0;
 		m.mirrorT = flags[4] != 0;
 		r.raw(&m.lights, 1);
+		r.raw(&m.polygonId, 1);
 		r.raw(m.diffuse.data(), 3);
 		r.raw(m.ambient.data(), 3);
 		mesh.materials.push_back(std::move(m));

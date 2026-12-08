@@ -148,7 +148,7 @@ A material:
 | 2 | 2 | Its size. `confirmed`: reaches the next material, the last one the shapes |
 | 4 | 4 | Diffuse and ambient colors, as the hardware's register. `guess` |
 | 8 | 4 | Specular and emission colors. `guess` |
-| 12 | 4 | Polygon attributes, as the hardware's register: which lights, which faces are drawn, alpha in bits 16-20. `guess` |
+| 12 | 4 | Polygon attributes, as the hardware's register: which lights, which faces are drawn, alpha in bits 16-20, the polygon ID that edge marking compares in bits 24-29. `guess`; the ID `likely` (overworld-view.md, Edge marking) |
 | 16 | 4 | A mask of the above. `guess` |
 | 20 | 4 | Texture parameters without an address: repeat and mirror in bits 16-19, as the hardware's register. `confirmed` that the address bits are zero; the rest `guess` |
 | 24 | 6 | Not known |

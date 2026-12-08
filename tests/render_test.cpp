@@ -175,6 +175,29 @@ void testBasics(const render::Device &device, const render::Settings &settings, 
 		check(p && pixel(*p, 1, 1) == Color{expand(11), expand(10), expand(1), 255}, name + ": the DS's modulation");
 	}
 
+	// Edge marking: a nearer quad of polygon ID 8 over one of ID 0 takes ID 8's color (group 1), mixed half and half
+	// in 5 bits with the farther quad's, on its outer pixels, a DS pixel wide; the farther quad, its inside and a screen
+	// without marking keep their colors. The edge color's group is the ID / 8 (kIdsPerEdgeColor).
+	{
+		vertices.clear();
+		indices.clear();
+		quad(vertices, indices, -1, -1, 1, 1, 0.6f, kRed);
+		quad(vertices, indices, -0.5f, -0.5f, 0.5f, 0.5f, 0.3f, kGreen);
+		constexpr std::uint8_t kFront = 8;
+		const std::array<render::Batch, 2> batches{render::Batch{0, 6, {}}, render::Batch{6, 6, {.polygonId = kFront}}};
+		render::EdgeMarking edges;
+		edges.colors[1] = kWhite;
+		p = renderer->render({vertices, indices, {batches, render::kIdentity, {0, 0, 1, 1}, edges}, {}});
+		const std::uint32_t s = settings.scale, left = width / 4, middle = height / 2;
+		const Color marked{expand(31), expand(15), expand(15), 255};  // white (31, 31, 31) and red (31, 0, 0), halved
+		check(p && pixel(*p, left, middle) == marked && pixel(*p, left + s - 1, middle) == marked &&
+				  pixel(*p, left + s, middle) == kGreen && pixel(*p, left - 1, middle) == kRed &&
+				  pixel(*p, width / 2, middle) == kGreen,
+			  name + ": edge marking");
+		p = renderer->render({vertices, indices, {batches, render::kIdentity, {0, 0, 1, 1}}, {}});
+		check(p && pixel(*p, left, middle) == kGreen, name + ": no edge marking unless asked");
+	}
+
 	// A texel of alpha 0 is not drawn at all, not even its depth, as on the DS: a farther quad drawn after it shows.
 	auto clear = renderer->makeTexture({{1, 1}, {255, 255, 255, 0}}, {});
 	check(clear.has_value(), name + ": a transparent texture");

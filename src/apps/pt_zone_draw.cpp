@@ -20,13 +20,13 @@ rom::Result<ZoneDrawing> ZoneDrawing::create(render::Renderer &renderer, const a
 	out.indices_ = scene.indices;
 	for (const assets::ZoneBatch &b : scene.batches) {
 		const render::Texture *texture = b.image ? &*out.textures_[*b.image] : nullptr;
-		out.batches_.push_back({b.first, b.count, {texture, b.blend ? render::Blend::Mix : render::Blend::None}});
+		out.batches_.push_back({b.first, b.count, {texture, b.blend ? render::Blend::Mix : render::Blend::None, b.polygonId}});
 	}
 	return out;
 }
 
 render::Scene ZoneDrawing::at(const render::Matrix &transform) const {
-	return {vertices_, indices_, {batches_, transform, {0.25f, 0.3f, 0.35f, 1}}, {}};
+	return {vertices_, indices_, {batches_, transform, {0.25f, 0.3f, 0.35f, 1}, kFieldEdges}, {}};
 }
 
 }  // namespace pt::apps

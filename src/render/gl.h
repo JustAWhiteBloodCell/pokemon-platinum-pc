@@ -77,13 +77,20 @@ public:
 private:
 	[[nodiscard]] std::expected<void, Error> makeImages();
 	[[nodiscard]] std::expected<void, Error> makeProgram();
+	// A program of the two shaders.
+	[[nodiscard]] std::expected<GLuint, Error> link(const char *vertex, const char *fragment);
+	// Edge marking (types.h, EdgeMarking) over what was drawn, for the screens that mark edges.
+	void drawEdges(const Scene &scene);
 
 	const GlDevice *device_;
 	Settings settings_;
 	Extent extent_;
-	GLuint frame_ = 0, color_ = 0, depth_ = 0;
-	GLuint program_ = 0;
-	GLint transform_ = -1;
+	GLuint frame_ = 0, color_ = 0, depth_ = 0, ids_ = 0;  // color_ a renderbuffer, the others textures
+	GLuint edgeFrame_ = 0;                               // color_ alone
+	GLuint behind_ = 0, behindFrame_ = 0;  // a copy of color_ before edge marking, and the frame it is copied into
+	GLuint program_ = 0, edgeProgram_ = 0;
+	GLint transform_ = -1, polygonId_ = -1;
+	GLint edgeColors_ = -1, edgeStep_ = -1, edgeTop_ = -1, edgeBottom_ = -1;
 	GLuint array_ = 0, vertices_ = 0, indices_ = 0;
 	bool drawn_ = false;
 	GLsync pictured_ = nullptr;  // signalled when the last picture ended is done

@@ -10,6 +10,15 @@
 // Shared by pt_zone and pt_bench.
 namespace pt::apps {
 
+// The field's edge marking (overworld-view.md, Edge marking): DISP3DCNT 0x39 with every edge color 0x1084, which is
+// (4, 4, 4) in 5 bits, read in the harness on Route 201.
+inline constexpr std::uint8_t kFieldEdge = 4 << 3 | 4 >> 2;
+inline constexpr render::EdgeMarking kFieldEdges{[] {
+	std::array<std::array<std::uint8_t, 4>, render::kEdgeColors> colors{};
+	colors.fill({kFieldEdge, kFieldEdge, kFieldEdge, render::kOpaque});
+	return colors;
+}()};
+
 class ZoneDrawing {
 public:
 	// The textures are the renderer's: it must outlive this, and wait for its pictures before this goes.
