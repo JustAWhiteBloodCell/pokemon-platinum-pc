@@ -114,6 +114,15 @@ Result<Battler> givenPokemon(Lcg &field, std::uint16_t species, std::uint8_t lev
 	return built(species, level, personality, ivs, std::nullopt, data);
 }
 
+Result<Battler> fixedPokemon(std::uint16_t species, std::uint8_t level, std::uint32_t personality, std::uint32_t ivs,
+                             const Data &data) {
+	if (species == 0 || species >= data.species.size() || species >= data.learnsets.size() || level == 0 ||
+	    level > 100) {
+		return fail(std::format("battle: no species {} at level {}", species, level));
+	}
+	return built(species, level, personality, ivs, std::nullopt, data);
+}
+
 Result<std::vector<Battler>> trainerParty(std::uint16_t trainer, const Data &data) {
 	if (trainer >= data.trainers.size() || trainer >= data.parties.size()) {
 		return fail(std::format("battle: no trainer {}", trainer));

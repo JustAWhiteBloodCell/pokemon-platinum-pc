@@ -270,6 +270,12 @@ void wildBuild() {
 		PT_CHECK(g && (g->moves == std::array<std::uint16_t, 4>{45, 10, 43, 52}) && g->hp == g->maxHp);
 		PT_CHECK(!givenPokemon(given, 0, 5, d) && !givenPokemon(given, 2, 0, d) && !givenPokemon(given, 9, 5, d));
 	}
+	{
+		// An in-game trade's Pokémon: the personality and IVs kept, the stats filled.
+		auto f = fixedPokemon(2, 9, 142, 0x3A70598Au, d);
+		PT_CHECK(f && f->personality == 142 && f->ivs == 0x3A70598Au && f->maxHp > 0 && f->hp == f->maxHp);
+		PT_CHECK(!fixedPokemon(0, 9, 142, 0, d) && !fixedPokemon(2, 0, 142, 0, d));
+	}
 }
 
 void gamesWild() {

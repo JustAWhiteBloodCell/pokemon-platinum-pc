@@ -28,6 +28,11 @@ namespace pt::sim::battle {
 // value's low and high halves, then the IVs' two 15-bit words; the rest as wildPokemon builds it.
 [[nodiscard]] Result<Battler> givenPokemon(Lcg &field, std::uint16_t species, std::uint8_t level, const Data &data);
 
+// A Pokémon of a fixed personality and IVs, as an in-game trade builds it (trade.md, The swap); the rest as wildPokemon
+// builds it.
+[[nodiscard]] Result<Battler> fixedPokemon(std::uint16_t species, std::uint8_t level, std::uint32_t personality,
+                                           std::uint32_t ivs, const Data &data);
+
 // The species' second ability when it has one and the personality is odd, else its first (battle.md, Running).
 [[nodiscard]] std::uint8_t abilityOf(const formats::SpeciesRecord &species, std::uint32_t personality);
 
