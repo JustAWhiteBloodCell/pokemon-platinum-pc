@@ -189,6 +189,25 @@ void playersRom() {
 				all ? "every zone" : "a sample", drawn, refused, empty, blocks, buildings, triangles, notes, largest, most);
 }
 
+// A lit vertex: each light on adds its 32nds of the diffuse color, dropping the fraction, as far as it faces the
+// normal, and of the ambient color; at most full. Lights off add nothing; alpha is kept.
+void lights() {
+	assets::ZoneVertex v;
+	v.lights = 1;
+	v.diffuse = {10, 10, 25};
+	v.ambient = {4, 4, 25};
+	v.color[3] = 128;
+	constexpr std::array<float, 3> kUp{0, 1, 0};
+	std::array<assets::Light, 4> shine{};
+	shine[0] = {{0, -0.5f, 0}, {31, 31, 31}};  // half facing the normal
+	shine[1] = {{0, -1, 0}, {31, 31, 31}};     // off for this vertex
+	// Red: 10 x 31 >> 5 = 9, half of it 4, plus 4 x 31 >> 5 = 3: 7 of 31. Blue: past full.
+	PT_CHECK((assets::lit(v, kUp, shine) == std::array<std::uint8_t, 4>{58, 58, 255, 128}));
+	// Facing away: the ambient alone, 25 x 31 >> 5 = 24 of 31.
+	shine[0].direction = {0, 1, 0};
+	PT_CHECK((assets::lit(v, kUp, shine) == std::array<std::uint8_t, 4>{25, 25, 197, 128}));
+}
+
 }  // namespace
 
 int main() {
@@ -196,6 +215,7 @@ int main() {
 	looksUp();
 	builds();
 	cameras();
+	lights();
 	playersRom();
 	return test::finish("zone_test");
 }

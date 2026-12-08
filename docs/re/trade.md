@@ -180,7 +180,9 @@ In phase 6 the received Pokémon shows from 2273 at level 13 and comes down the 
 starting from 16 on 2271). The game's ball still covers the burst's first frames in phase 6 (from 2249 to about 2256),
 being shown 5 frames late (Pictures and frames).
 
-**Light** (`likely`, the explainer's reading, out/trade-demo-light.txt; not changed in the harness). The demo sets no
+**Light** (`likely`, the explainer's reading, out/trade-demo-light.txt; the harness agrees as far as `trade_check.py`
+goes: lit this way, the engine's ball differs from the game's on 40% fewer pixels at 454 and 2204, and any other sign
+of the light's direction, or a light turned by the camera's tilt in phase 1, differs on more). The demo sets no
 light or material: each phase's 3D start leaves light 0 white along (−0.578, −0.578, −0.578), and model 27's one
 material lights it by light 0 alone, with diffuse and ambient (25, 25, 25) of 31 and the shape's normals. Phase 6's
 blend registers (alpha blend of the 3D layer over BG 2, then brightening to white at the bounce and back as the

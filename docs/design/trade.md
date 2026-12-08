@@ -49,9 +49,11 @@ origin, toward the origin, half the field of view 0xFA4, aspect 4:3, clip planes
 plane is 0), over the 2D picture as a quad at the far end of the view; its alpha below 31 mixes it. In play
 `TradePlay::scene` draws the demo's frame this way. The picture of frame N draws the ball of N − 5 (`tradeBallShown`;
 trade.md, Pictures and frames). `trade_check.py` counts the pixels of `trade_screen_test`'s pictures with the ball
-that differ from the game's: 314 at 454, 334 and 328 at 654 and 704, 466, 455 and 463 at 804, 904 and 1104 (with the
-streaks) and 221 at 2204, all on the ball, whose white half the game lights and shades grey: model 27 is lit by light
-0 (the explainer's reading, trade.md, Light), and our models carry no normals yet, so ours is unlit.
+that differ from the game's: 188 at 454, 294 and 310 at 654 and 704, 476, 351 and 440 at 804, 904 and 1104 (with the
+streaks) and 123 at 2204, all on the ball. The ball is lit: model 27's normals (`convert::MeshVertex::normal`), turned
+as the ball is, are lit by light 0 (`assets::lit`; models.md, Lighting; trade.md, Light). What still differs: the
+ball's edges, and colors one step darker than the game's where the texture is not white, because the renderer
+multiplies texture and vertex colors in 8 bits where the DS rounds them in 6 (open-items.md O21).
 
 ## In play
 
@@ -67,6 +69,6 @@ Not run: pt_play on a real trader with a window (the field's frames before and a
 
 ## Not built yet
 
-- The ball's lighting, above.
+- The DS's own rounding when the ball's lit color modulates its texture, above.
 - The time of day, and the demo's picture in phases 2 to 5, with the flashes of phases 2 and 4 (animation 3 of
   members 7-10). The streaks' part on the bottom screen: the engine shows one screen.

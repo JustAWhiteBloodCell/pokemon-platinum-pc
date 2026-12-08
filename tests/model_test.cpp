@@ -1,5 +1,6 @@
 // Models and joint animations on synthetic data; truncated and corrupt files; and, when PT_ROM names the player's ROM,
 // every model and animation of it, every frame sampled (docs/re/models.md, animations-3d.md).
+#include <algorithm>
 #include <cstdlib>
 
 #include "convert/model.h"
@@ -224,6 +225,42 @@ void converts() {
 	}
 }
 
+// A lit shape (light 0 on, normals in its list) keeps its normals, in 512ths, and its material's colors; a vertex
+// before any normal and an unlit shape keep none.
+void convertsNormals() {
+	auto model = formats::Model::readFile(test::syntheticModelFile());
+	PT_CHECK(model.has_value());
+	if (!model)
+		return;
+	constexpr std::uint32_t kDiffuseRed = 20, kAmbientGreen = 10, kHalf = 0x100, kMinusHalf = 0x300;
+	auto lit = *model;
+	lit.materials[0].polygon |= 1;
+	lit.materials[0].diffuseAmbient = kDiffuseRed | kAmbientGreen << 21;
+	lit.shapes[0].flags |= 1;
+	auto &list = lit.shapes[0].commands;
+	const auto quad = std::ranges::find_if(list, [](const formats::GeometryCommand &c) { return c.op == 0x24; });
+	PT_CHECK(quad != list.end());
+	if (quad == list.end())
+		return;
+	list.insert(quad, {0x21, {kHalf | kMinusHalf << 10}});
+	auto mesh = convert::toMesh(lit);
+	PT_CHECK(mesh && mesh->vertices.size() == 7);
+	if (!mesh)
+		return;
+	PT_CHECK((mesh->vertices[2].normal == std::array<float, 3>{}));
+	PT_CHECK((mesh->vertices[3].normal == std::array<float, 3>{0.5f, -0.5f, 0}));
+	PT_CHECK((mesh->vertices[6].normal == std::array<float, 3>{0.5f, -0.5f, 0}));
+	PT_CHECK((mesh->vertices[3].color == std::array<std::uint8_t, 4>{255, 255, 255, 255}));
+	PT_CHECK(mesh->materials[0].lights == 1);
+	PT_CHECK((mesh->materials[0].diffuse == std::array<std::uint8_t, 3>{20, 0, 0}));
+	PT_CHECK((mesh->materials[0].ambient == std::array<std::uint8_t, 3>{0, 10, 0}));
+	auto loaded = convert::loadMesh(convert::save(*mesh));
+	PT_CHECK(loaded && *loaded == *mesh);
+
+	auto unlit = convert::toMesh(*model);
+	PT_CHECK(unlit && (unlit->vertices[3].normal == std::array<float, 3>{}));
+}
+
 // Counts from tools/re/check_models.py.
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
@@ -297,6 +334,7 @@ int main() {
 	materialAnimations();
 	truncatedAndCorrupt();
 	converts();
+	convertsNormals();
 	playersRom();
 	return test::finish("model_test");
 }

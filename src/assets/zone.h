@@ -31,7 +31,24 @@ struct ZoneVertex {
 	std::array<float, 3> position{};  // world space: x east, y up, z south, a block 512 wide
 	std::array<float, 2> uv{};        // 0 to 1 across the batch's image
 	std::array<std::uint8_t, 4> color{255, 255, 255, 255};
+	// Of a lit vertex (convert::MeshVertex): its unit normal in the same space as `position`, and its material's
+	// lights and colors 0 to 31, which `lit` turns into its color. Zero normal: not lit, `color` stands.
+	std::array<float, 3> normal{};
+	std::uint8_t lights = 0;
+	std::array<std::uint8_t, 3> diffuse{}, ambient{};
 };
+
+// A light of the DS: where it shines to, as a unit vector, and its color 0 to 31.
+struct Light {
+	std::array<float, 3> direction{};
+	std::array<std::uint8_t, 3> color{};
+};
+
+// The color the DS gives a lit vertex whose normal, turned as the drawing turns it, is `normal`, under `lights` in the
+// same space: each of its lights adds its diffuse color as far as the light faces the normal, and its ambient color,
+// to at most full (models.md, Lighting). The vertex's own alpha is kept.
+std::array<std::uint8_t, 4> lit(const ZoneVertex &vertex, const std::array<float, 3> &normal,
+								const std::array<Light, 4> &lights);
 
 struct ZoneImage {
 	formats::Image image;

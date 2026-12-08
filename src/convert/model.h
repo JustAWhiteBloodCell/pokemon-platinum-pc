@@ -9,8 +9,9 @@
 #include "formats/model.h"
 #include "formats/model_animation.h"
 
-// A model turned into triangles the renderer can take, and posed frame by frame (docs/re/models.md). What the DS
-// hardware does beyond this, lighting, billboards and its blending among them, is not here yet (open-items.md O11, O21).
+// A model turned into triangles the renderer can take, and posed frame by frame (docs/re/models.md). Lit shapes keep
+// their normals and material colors for a drawing to light (assets::lit); what else the DS hardware does, billboards
+// and its blending among them, is not here yet (open-items.md O11, O21).
 namespace pt::convert {
 
 using rom::Error;
@@ -21,6 +22,9 @@ struct MeshVertex {
 	std::array<float, 2> uv{};        // in texels; the material's texture size turns it into 0 to 1
 	std::array<std::uint8_t, 4> color{255, 255, 255, 255};
 	std::uint16_t node = 0;  // whose matrix places it
+	// Of a lit shape (its material has lights on and its display list sets normals): a unit vector in its node's space,
+	// which the lights take the place of `color` by (models.md, Lighting). Zero: the vertex is not lit.
+	std::array<float, 3> normal{};
 	bool operator==(const MeshVertex &) const = default;
 };
 
@@ -29,6 +33,8 @@ struct MeshMaterial {
 	std::uint8_t alpha = 31;       // 0 to 31
 	bool repeatS = false, repeatT = false, mirrorS = false, mirrorT = false;
 	std::string name{};  // the model's, which animations name
+	std::uint8_t lights = 0;  // bit k: light k shines on it
+	std::array<std::uint8_t, 3> diffuse{}, ambient{};  // red, green, blue, 0 to 31
 	bool operator==(const MeshMaterial &) const = default;
 };
 
@@ -56,7 +62,7 @@ struct Mesh {
 };
 
 // The converter's name and version in cache keys: raise the version with any change to what toMesh makes.
-inline constexpr cache::Converter kMeshConverter{"model-mesh", 3};
+inline constexpr cache::Converter kMeshConverter{"model-mesh", 4};
 
 // Skinned models (render command 0x09) are refused: one model of the ROM is, and nothing needs it yet.
 [[nodiscard]] Result<Mesh> toMesh(const formats::Model &model);

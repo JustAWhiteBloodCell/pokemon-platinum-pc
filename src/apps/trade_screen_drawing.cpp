@@ -23,18 +23,26 @@ constexpr float kScreenWidth = 256, kScreenHeight = 192;
 
 std::int32_t fx(double v) { return static_cast<std::int32_t>(std::lround(v * kFx32One)); }
 
-// A point of the model scaled, turned about z, then y, then x by the ball's angles (the order that matches the game's
-// pictures, trade.md, The ball), then moved to its place.
-std::array<float, 3> posed(const std::array<float, 3> &p, const TradeBall &ball) {
+// Light 0 of the DS as every phase sets it: white, shining down, left and away (trade.md, The ball's light).
+constexpr float kLightAxis = -296.0f / 512;
+constexpr std::array<assets::Light, 4> kLights{{{{kLightAxis, kLightAxis, kLightAxis}, {31, 31, 31}}}};
+
+// A vector turned about z, then y, then x by the ball's angles (the order that matches the game's pictures, trade.md,
+// The ball).
+std::array<float, 3> turned(const std::array<float, 3> &p, const TradeBall &ball) {
 	const auto radians = [](std::uint16_t a) { return static_cast<float>(a * 2 * std::numbers::pi / kTurn); };
 	const float ax = radians(ball.angles[0]), ay = radians(ball.angles[1]), az = radians(ball.angles[2]);
+	const float x1 = p[0] * std::cos(az) - p[1] * std::sin(az), y1 = p[0] * std::sin(az) + p[1] * std::cos(az);
+	const float x2 = x1 * std::cos(ay) + p[2] * std::sin(ay), z2 = -x1 * std::sin(ay) + p[2] * std::cos(ay);
+	return {x2, y1 * std::cos(ax) - z2 * std::sin(ax), y1 * std::sin(ax) + z2 * std::cos(ax)};
+}
+
+// A point of the model scaled, turned, then moved to its place.
+std::array<float, 3> posed(const std::array<float, 3> &p, const TradeBall &ball) {
 	const float size = static_cast<float>(ball.scale) / kFx32One;
-	const float x = p[0] * size, y = p[1] * size, z = p[2] * size;
-	const float x1 = x * std::cos(az) - y * std::sin(az), y1 = x * std::sin(az) + y * std::cos(az);
-	const float x2 = x1 * std::cos(ay) + z * std::sin(ay), z2 = -x1 * std::sin(ay) + z * std::cos(ay);
-	const float y3 = y1 * std::cos(ax) - z2 * std::sin(ax), z3 = y1 * std::sin(ax) + z2 * std::cos(ax);
+	const std::array<float, 3> t = turned({p[0] * size, p[1] * size, p[2] * size}, ball);
 	const auto units = [](std::int32_t v) { return static_cast<float>(v) / kFx32One; };
-	return {x2 + units(ball.at[0]), y3 + units(ball.at[1]), z3 + units(ball.at[2])};
+	return {t[0] + units(ball.at[0]), t[1] + units(ball.at[1]), t[2] + units(ball.at[2])};
 }
 
 }  // namespace
@@ -103,7 +111,8 @@ Result<render::Scene> TradeDrawing::scene(render::Renderer &renderer, const rend
 		const auto base = static_cast<std::uint32_t>(vertices_.size());
 		const bool faded = ball->alpha < kBallOpaque;
 		for (const assets::ZoneVertex &v : model_.vertices) {
-			std::array<std::uint8_t, 4> color = v.color;
+			std::array<std::uint8_t, 4> color = v.normal == std::array<float, 3>{} ? v.color
+																			: assets::lit(v, turned(v.normal, *ball), kLights);
 			color[3] = static_cast<std::uint8_t>(color[3] * ball->alpha / kBallOpaque);
 			vertices_.push_back({posed(v.position, *ball), color, v.uv});
 		}

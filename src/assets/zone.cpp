@@ -70,6 +70,21 @@ Result<void> readSet(Set &out, std::vector<std::uint8_t> bytes) {
 	return {};
 }
 
+// A direction turned by a node's matrix, its length kept at one.
+std::array<float, 3> turned(const convert::Matrix &m, const std::array<float, 3> &d) {
+	std::array<float, 3> out{};
+	for (std::size_t k = 0; k < 3; ++k) {
+		out[k] = m[k] * d[0] + m[4 + k] * d[1] + m[8 + k] * d[2];
+	}
+	const float length = std::sqrt(out[0] * out[0] + out[1] * out[1] + out[2] * out[2]);
+	if (length > 0) {
+		for (float &c : out) {
+			c /= length;
+		}
+	}
+	return out;
+}
+
 }  // namespace
 
 std::array<float, 3> blockCentre(std::size_t column, std::size_t row) {
@@ -189,6 +204,12 @@ Result<void> ZoneBuilder::add(const convert::Mesh &mesh, std::array<float, 3> of
 		out.uv = {v.uv[0] * scale[i][0], v.uv[1] * scale[i][1]};
 		out.color = v.color;
 		if (const std::size_t material = materialOf[i]; material < mesh.materials.size()) {
+			if (v.normal != std::array<float, 3>{}) {
+				out.normal = turned(m, v.normal);
+				out.lights = mesh.materials[material].lights;
+				out.diffuse = mesh.materials[material].diffuse;
+				out.ambient = mesh.materials[material].ambient;
+			}
 			if (moves[material]) {
 				out.uv = moveTexture(*moves[material], out.uv);
 			}
@@ -610,6 +631,32 @@ Result<Character> loadCharacter(const fs::Tree &tree, cache::Store *store, const
 	}
 	if (out.frames.empty()) {
 		return std::unexpected(Error{"character textures " + std::to_string(textures) + ": no frames named NAME.1 on"});
+	}
+	return out;
+}
+
+std::array<std::uint8_t, 4> lit(const ZoneVertex &vertex, const std::array<float, 3> &normal,
+								const std::array<Light, 4> &lights) {
+	constexpr float kFull = 31;
+	constexpr unsigned kShift = 5;
+	std::array<float, 3> sum{};
+	for (std::size_t i = 0; i < lights.size(); ++i) {
+		if ((vertex.lights >> i & 1) == 0) {
+			continue;
+		}
+		const Light &light = lights[i];
+		const float facing = -(light.direction[0] * normal[0] + light.direction[1] * normal[1] +
+							   light.direction[2] * normal[2]);
+		for (std::size_t k = 0; k < 3; ++k) {
+			// The DS scales a material's color by the light's in 32nds, dropping the fraction.
+			const auto diffuse = static_cast<float>(vertex.diffuse[k] * light.color[k] >> kShift);
+			const auto ambient = static_cast<float>(vertex.ambient[k] * light.color[k] >> kShift);
+			sum[k] += std::floor(diffuse * std::max(0.0f, facing)) + ambient;
+		}
+	}
+	std::array<std::uint8_t, 4> out{0, 0, 0, vertex.color[3]};
+	for (std::size_t k = 0; k < 3; ++k) {
+		out[k] = static_cast<std::uint8_t>(std::lround(std::min(sum[k], kFull) * 255 / kFull));
 	}
 	return out;
 }

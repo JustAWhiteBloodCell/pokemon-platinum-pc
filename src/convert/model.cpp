@@ -12,6 +12,9 @@ namespace pt::convert {
 namespace {
 
 constexpr float kUnit = 1.0f / formats::kOne;
+constexpr float kNormalOne = 512;  // a normal's components have 9 fraction bits
+constexpr std::uint32_t kLightBits = 15;  // of the polygon attributes: lights 0 to 3
+constexpr unsigned kAmbientAt = 16;  // the ambient color's bit in the diffuse and ambient word
 
 std::int32_t signExtend(std::uint32_t value, unsigned bits) {
 	const std::uint32_t sign = 1u << (bits - 1);
@@ -24,8 +27,9 @@ public:
 	explicit Builder(Mesh &mesh) : mesh_(mesh) {}
 
 	void shape(const formats::Shape &shape, std::uint16_t node, float scale, const std::map<std::uint32_t, std::uint16_t> &slots,
-			   std::array<std::uint8_t, 4> color) {
+			   std::array<std::uint8_t, 4> color, bool lit) {
 		std::array<std::int32_t, 3> p{0, 0, 0};
+		std::array<float, 3> normal{0, 0, 0};
 		std::array<float, 2> uv{0, 0};
 		std::array<float, 3> extra{1, 1, 1};
 		std::uint16_t current = node;
@@ -47,6 +51,11 @@ public:
 				}
 				break;
 			case 0x20: color = formats::color(static_cast<std::uint16_t>(a[0])); color[3] = alpha_; break;
+			case 0x21:
+				for (std::size_t k = 0; k < 3; ++k) {
+					normal[k] = static_cast<float>(signExtend(a[0] >> (10 * k), 10)) / kNormalOne;
+				}
+				break;
 			case 0x22:
 				uv = {static_cast<float>(signExtend(a[0], 16)) / 16, static_cast<float>(signExtend(a[0] >> 16, 16)) / 16};
 				break;
@@ -70,6 +79,9 @@ public:
 				v.uv = uv;
 				v.color = color;
 				v.node = current;
+				if (lit) {
+					v.normal = normal;
+				}
 				pending_.push_back(v);
 			}
 		}
@@ -182,6 +194,7 @@ struct ReaderBytes {
 };
 
 constexpr std::uint32_t kMeshMagic = 0x48534D50;  // "PMSH"
+constexpr std::size_t kSavedVertexSize = 38;  // position, uv, color, node and normal as save writes them
 
 }  // namespace
 
@@ -196,6 +209,12 @@ Result<Mesh> toMesh(const formats::Model &model) {
 	for (const formats::Material &m : model.materials) {
 		mesh.materials.push_back({m.texture, m.palette, static_cast<std::uint8_t>(m.alpha()), m.repeatS(), m.repeatT(), m.mirrorS(),
 								  m.mirrorT(), m.name});
+		MeshMaterial &added = mesh.materials.back();
+		added.lights = static_cast<std::uint8_t>(m.polygon & kLightBits);
+		for (std::size_t k = 0; k < 3; ++k) {
+			added.diffuse[k] = static_cast<std::uint8_t>(m.diffuseAmbient >> (5 * k) & 31);
+			added.ambient[k] = static_cast<std::uint8_t>(m.diffuseAmbient >> (kAmbientAt + 5 * k) & 31);
+		}
 	}
 	std::vector<bool> visible(model.nodes.size(), true);
 	std::map<std::uint32_t, std::uint16_t> slots;
@@ -243,16 +262,16 @@ Result<Mesh> toMesh(const formats::Model &model) {
 			const auto first = static_cast<std::uint32_t>(mesh.indices.size());
 			const formats::Material &m = model.materials[material];
 			// A material's diffuse color stands for vertex colors when its bit 15 says so, unless lights are on and the
-			// shape has normals: then the DS lights it. There is no lighting yet, so lit shapes are drawn fully lit
-			// (models.md; open-items.md O21).
-			const bool lit = (m.polygon & 15) != 0 && (model.shapes[a[0]].flags & 1) != 0;
+			// shape has normals: then the DS lights it. Lit vertices carry their normals and stay white here, so a
+			// drawing that does not light them draws them fully lit (models.md, Lighting; open-items.md O21).
+			const bool lit = (m.polygon & kLightBits) != 0 && (model.shapes[a[0]].flags & 1) != 0;
 			std::array<std::uint8_t, 4> color{255, 255, 255, 255};
 			if (!lit && (m.diffuseAmbient >> 15 & 1) != 0) {
 				color = formats::color(static_cast<std::uint16_t>(m.diffuseAmbient & 0x7FFF));
 			}
 			builder.alpha_ = static_cast<std::uint8_t>(m.alpha() * 255 / 31);
 			color[3] = builder.alpha_;
-			builder.shape(model.shapes[a[0]], node, scaled ? static_cast<float>(model.positionScale) * kUnit : 1.0f, slots, color);
+			builder.shape(model.shapes[a[0]], node, scaled ? static_cast<float>(model.positionScale) * kUnit : 1.0f, slots, color, lit);
 			const auto count = static_cast<std::uint32_t>(mesh.indices.size()) - first;
 			if (!mesh.batches.empty() && mesh.batches.back().material == material && mesh.batches.back().first + mesh.batches.back().count == first) {
 				mesh.batches.back().count += count;
@@ -277,6 +296,7 @@ std::vector<std::uint8_t> save(const Mesh &mesh) {
 		w.raw(v.uv.data(), 8);
 		w.raw(v.color.data(), 4);
 		w.raw(&v.node, 2);
+		w.raw(v.normal.data(), 12);
 	}
 	w.vector(mesh.indices);
 	w.vector(mesh.batches);
@@ -287,6 +307,9 @@ std::vector<std::uint8_t> save(const Mesh &mesh) {
 		w.string(m.palette);
 		const std::array<std::uint8_t, 5> flags{m.alpha, m.repeatS, m.repeatT, m.mirrorS, m.mirrorT};
 		w.raw(flags.data(), flags.size());
+		w.raw(&m.lights, 1);
+		w.raw(m.diffuse.data(), 3);
+		w.raw(m.ambient.data(), 3);
 	}
 	w.vector(mesh.links);
 	w.vector(mesh.billboards);
@@ -301,7 +324,7 @@ Result<Mesh> loadMesh(std::span<const std::uint8_t> bytes) {
 		return std::unexpected(Error{"not a converted mesh"});
 	}
 	const std::uint32_t vertices = r.u32();
-	if (!r.ok || vertices > (bytes.size() - r.at) / 26) {
+	if (!r.ok || vertices > (bytes.size() - r.at) / kSavedVertexSize) {
 		return std::unexpected(Error{"a converted mesh that does not read back whole"});
 	}
 	mesh.vertices.resize(vertices);
@@ -310,6 +333,7 @@ Result<Mesh> loadMesh(std::span<const std::uint8_t> bytes) {
 		r.raw(v.uv.data(), 8);
 		r.raw(v.color.data(), 4);
 		r.raw(&v.node, 2);
+		r.raw(v.normal.data(), 12);
 	}
 	r.vector(mesh.indices);
 	r.vector(mesh.batches);
@@ -326,6 +350,9 @@ Result<Mesh> loadMesh(std::span<const std::uint8_t> bytes) {
 		m.repeatT = flags[2] != 0;
 		m.mirrorS = flags[3] != 0;
 		m.mirrorT = flags[4] != 0;
+		r.raw(&m.lights, 1);
+		r.raw(m.diffuse.data(), 3);
+		r.raw(m.ambient.data(), 3);
 		mesh.materials.push_back(std::move(m));
 	}
 	r.vector(mesh.links);

@@ -193,3 +193,15 @@ their vertices in the box when the differences are raw units, and 76 do not when
 Texture coordinates (0x22): s in the low half, t in the high half, 16-bit signed, in texels with 4 fraction bits.
 Normals (0x21): x, y, z, 10-bit signed with 9 fraction bits. Colors (0x20): 15-bit, 5 bits each from red up.
 `likely` (hardware).
+
+### Lighting
+
+A shape is lit when its material turns lights on (polygon attribute bits 0-3, one per light) and its list sets
+normals (shape flag bit 0); then the vertex's color comes from the lights, not from 0x20 or the material's diffuse
+color. For each light on, each of red, green and blue adds the material's diffuse color times the light's, in 32nds
+with the fraction dropped, times how far the light faces the normal (−light · normal, at least 0), and the ambient
+color times the light's, in 32nds; the sum stops at 31. Specular and emission colors are not added yet. The material
+word at 4 holds diffuse in bits 0-14 and ambient in bits 16-30, 5 bits each from red up. `likely` (hardware), and in
+the trade demo's ball (trade.md, The demo, Light) the 32nds are seen: its ambient (25, 25, 25) shows as 24 of
+31 in the game's pictures, where 25 × 31 / 31 would be 25. The normal is turned by the node's matrix; in the trade
+demo the light is not turned by the camera (trade.md).
