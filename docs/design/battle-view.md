@@ -234,8 +234,9 @@ screen. When the battle ends, the screen closes after the turn's beats, as a sin
 battle's (`likely`, not measured in a double battle).
 
 In a multi battle (`BattleRequest::partner`, the player and a partner trainer against two trainers) only battler 0 is
-asked: battler 2 is the partner's, and the battle chooses for it (`Turn::partner`). When battler 0 has fainted and the
-partner still stands, the turn is the partner's alone and the menu is not shown. `likely`: from the game's lower
+asked: battler 2 is the partner's, and the battle chooses for it (`Turn::partner`). When battler 0 falls, a member
+left comes in as in a double battle; with none left the battle is lost, the partner standing or not (battle.md, Multi
+battles), and the screen closes. A fallen partner or foe stays down. `likely`: from the game's lower
 screen, which in a multi battle asks only for the player's battler (harness-rng's notes); the partner's choice in the
 game is not measured here. The partner's name is in no line yet: the opening and the win lines are not played in a
 double battle (O84). `battle_screen_test` runs Jubilife's multi battle (partner 613 against 414 and 415) from a

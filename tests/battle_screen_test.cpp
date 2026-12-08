@@ -569,7 +569,8 @@ void doubles() {
 }
 
 // A multi battle (battle.md, Multi battles): the partner's battler 2 is never asked, so the choices come back once
-// battler 0 has its move and target; with battler 0 down and the partner standing, they come back with no menu.
+// battler 0 has its move and target. Battler 0 down with no member left ends the battle, the partner standing or not,
+// so nothing is asked.
 void multi() {
 	const apps::Pacing pacing;
 	const sim::battle::Data d = data();
@@ -590,14 +591,7 @@ void multi() {
 	sim::battle::BattleState down = state;
 	down.battlers[0].hp = 0;
 	apps::DoubleScreen alone = apps::openDouble(down, d);
-	std::optional<std::array<sim::battle::Choice, 2>> got;
-	for (int f = 0; f < 4 && !got; ++f) {
-		got = step(alone, {});
-	}
-	PT_CHECK(got.has_value() && alone.menu == apps::BattleMenu::None && !alone.done);
-	down.battlers[2].hp = 0;
-	apps::DoubleScreen beaten = apps::openDouble(down, d);
-	PT_CHECK(!step(beaten, {}) && beaten.done);
+	PT_CHECK(!step(alone, {}) && alone.done && alone.menu == apps::BattleMenu::None);
 }
 
 void playersRom() {
