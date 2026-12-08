@@ -28,6 +28,9 @@ local EXITS = { [0x65] = DOWN, [0x5E] = RIGHT, [0x5F] = LEFT }  -- behaviour -> 
 -- (field-movement.md, Ledges: confirmed for 0x3B down; the other three are the explainer's reading).
 local LEDGES = { [0x3A] = UP, [0x3B] = DOWN, [0x39] = LEFT, [0x38] = RIGHT }  -- behaviour -> the way it is jumped
 local LEDGE_TILES = 2  -- tiles a jump moves
+-- Tiles a walker enters and the bike bumps into: deep grass (3) and the mud of 0xA4-0xA7 (field-movement.md, The
+-- bicycle: confirmed for 3 and 0xA4, the rest the explainer's reading).
+local NO_BIKE = { [0x03] = true, [0xA4] = true, [0xA5] = true, [0xA6] = true, [0xA7] = true }
 
 local DX = { [UP] = 0, [DOWN] = 0, [LEFT] = -1, [RIGHT] = 1 }
 local DZ = { [UP] = -1, [DOWN] = 1, [LEFT] = 0, [RIGHT] = 0 }
@@ -66,6 +69,12 @@ local function behaviour(zone, x, z)
 	local p = permission(zone, x, z)
 	if p == NONE then return NONE end
 	return p & BEHAVIOUR
+end
+
+-- A tile the player cannot enter as they go: a walker's blocks, and on the bike the tiles above too.
+local function barred(state, x, z, input)
+	return blocked(state.zone, x, z, input) or water(state.zone, x, z)
+		or state.ride == BIKE and NO_BIKE[behaviour(state.zone, x, z)] == true
 end
 
 -- The warp on the player's tile: one a script moved (command 394) stands on its new tile only. Moved ones are looked
@@ -185,8 +194,7 @@ local function coast(state, input)
 	if state.gear == SPEEDING and state.speed >= MOVING then
 		state.speed = state.speed - 1
 		local tx, tz = state.x + DX[state.facing], state.z + DZ[state.facing]
-		if not blocked(state.zone, tx, tz, input) and not water(state.zone, tx, tz)
-			and input["beside" .. state.facing] == NOBODY then
+		if not barred(state, tx, tz, input) and input["beside" .. state.facing] == NOBODY then
 			begin(state, WALK, FRAMES.bike_speed[state.speed])
 			return
 		end
@@ -277,7 +285,7 @@ function step(state, input)
 			state.speed = state.gear == STEADY and MOVING or math.min(state.speed + 1, TOP_SPEED)
 		end
 		begin(state, JUMP, FRAMES.jump)
-	elseif blocked(state.zone, tx, tz, input) or water(state.zone, tx, tz) then
+	elseif barred(state, tx, tz, input) then
 		state.speed = 0
 		begin(state, BUMP, FRAMES.bump)
 	elseif state.ride == BIKE then

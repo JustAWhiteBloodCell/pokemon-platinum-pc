@@ -1214,6 +1214,26 @@ void ledges() {
 	PT_CHECK(r.hold(down) == 32 && r.state.z == 17 && r.state.speed == sim::kBikeTopSpeed);
 }
 
+// Deep grass (6, 20) on the bike (field-movement.md, The bicycle): a bump of 34 frames that stops it; walking, a step.
+void bikeBlocked() {
+	Run r;
+	const auto ready = [&] {
+		if (r.state.frames % 2 == 0)
+			r.step({});
+	};
+	r.state = {0, 4, 20, 0, Facing::Right, Motion::Stand, 0, 0, 1};
+	r.scripts.bikeAsked = true;
+	PT_CHECK(r.world.place(r.state, r.scripts).has_value() && r.state.ride == sim::Ride::Bike);
+	ready();
+	PT_CHECK(r.hold(right) == 6 && r.state.x == 5);
+	ready();
+	PT_CHECK(r.hold(right) == 34 && r.state.x == 5 && r.state.speed == 0);
+	r.scripts.bikeAsked = false;
+	PT_CHECK(r.world.place(r.state, r.scripts).has_value() && r.state.ride == sim::Ride::Walk);
+	ready();
+	PT_CHECK(r.hold(right) == 16 && r.state.x == 6);
+}
+
 // The Bicycle's check and use (field-movement.md, The bicycle): someone with the player, then the flag that keeps the
 // player on, then deep grass, a zone without the bike's bit or surfing refuse it; using it gets on with the bike's
 // music, and again gets off.
@@ -1504,6 +1524,7 @@ int main() {
 	bike();
 	bicycle();
 	ledges();
+	bikeBlocked();
 	doors();
 	saveAndLoad();
 	turnsThenWalks();

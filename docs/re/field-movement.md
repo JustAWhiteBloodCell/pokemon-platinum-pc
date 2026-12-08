@@ -91,6 +91,11 @@ which moves every other frame.
   In the house, or in Twinleaf with bit 12 of its zone header's u16 +0x16 cleared, the check refuses: the refusal
   (0x020692E4) runs, the player stays on foot, and is held through three presses of B 60 frames apart and walks after
   the fourth (the message takes several boxes).
+- Tiles a walker enters and the bike does not (`confirmed` by `tools/harness/field_bike_tiles.py`, from two open tiles
+  before the tile, right held): deep grass (behaviour 3, zone 407) and behaviour 0xA4 (zone 371). Walking goes
+  through them, with sound 0x653 on each step in deep grass and 0x655 on 0xA4; on the bike, the player bumps with
+  sound 0x601 every 33 or 34 frames, as a walker's bump. The explainer reads the same for 0xA5-0xA7 and for some tiles
+  of 0x73-0x7C and another group (`likely`, not run).
 - The explainer reads (`likely`, not run) that the girl's look on the bike is 0x62 (hers on foot 0x61); that the
   check refuses, in order, a partner (bank 7 entry 111), flag 0x996, the player's bit 8 or a narrow bridge's tile
   (getting off refused, bank 7 entry 56), then the own tile 3 or 0xA4-0xA7, a zone without the bike's bit, or surfing
@@ -98,7 +103,8 @@ which moves every other frame.
   player, sets the override 0x480 and its music, the look and the state, the level 0 and plays sound 0x618.
 
 In the engine (`scripts/field/step.lua`, `FieldState::ride`, `fastGear` and `speed`): `Ride::Bike`, the gear and the
-level as above, the lengths in `timing.lua`; a bump stops the bike (level 0), a guess. `FieldWorld::bikeCheck` gives
+level as above, the lengths in `timing.lua`; a bump stops the bike (level 0), a guess; the bike bumps into 3 and
+0xA4-0xA7 (`NO_BIKE`), rolling or not. `FieldWorld::bikeCheck` gives
 the check's result (`BikeCheck`) from the companion flag, flag 0x996, the own tile, the zone's bike bit and surfing;
 `FieldWorld::useBike` gets on with the bike's music or off without it. Play draws the bike's look
 (`kBikeLooks`), gives the rules a new B press as `FieldInput::shift`, reads and saves the gear with the save, and plays
@@ -108,7 +114,8 @@ with the Bicycle it runs the check, then gets on or off, or shows the refusal's 
 entry 56, bank 7 entry 111, or bank 213 entry 36 with the player's name). That message is the field's
 (`ScriptState::fieldNote`): it holds the player, B turns its pages as A does, and A, B or a new direction closes it
 once it is out (the explainer's mask 0xF3; the harness's four presses of B agree). Not made (O112): the bag's USE and
-REGISTER; other registered items; the check's tests of the player's bit 8 and the narrow bridges; the sounds;
+REGISTER; other registered items; the walking step's sounds on 3 and 0xA4; the explainer's other bike-blocked
+tiles; the check's tests of the player's bit 8 and the narrow bridges; the sounds;
 Cycling Road's slope, mud, ramps and narrow bridges; getting off on entering a zone where the bike is
 not allowed; a save made on the bike.
 
