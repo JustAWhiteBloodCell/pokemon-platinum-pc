@@ -808,6 +808,11 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	told.cryOf = cryOf_;
 	told.scorePoints = scorePoints_;
 	told.tradeWanted = tradeWanted_;
+	std::vector<std::uint8_t> friendship;
+	for (const sim::battle::Battler &b : wild_.party) {
+		friendship.push_back(b.friendship);
+	}
+	told.partyFriendship = std::move(friendship);
 	if (scripts.gender < script::kLookGenders) {
 		told.looks = looks_.looks[scripts.gender];
 		told.offeredLooks = script::offeredLooks(looks_, wild_.trainerId, scripts.gender);
@@ -986,11 +991,11 @@ rom::Result<void> Game::trade(sim::wild::State &wild, script::ScriptState &scrip
 	std::vector<std::uint16_t> nickname = letters((*bank)[asked.trade]), trainerName = letters((*bank)[trainerEntry]);
 	const formats::trade::Record &record = trades_[asked.trade];
 	const std::uint16_t given = wild.party[asked.slot].species;
-	// What the save keeps of the received Pokémon beyond its battler is not kept yet (O104).
 	auto traded = sim::trade::swap(wild, asked.slot, record, nickname, trainerName, wildWorld_->battle);
 	if (!traded) {
 		return std::unexpected(Error{which + ": " + traded.error().message});
 	}
+	wild.traded.push_back(*traded);
 	if (auto made = script::tradeMade(scripts, given, record.species, std::move(nickname), std::move(trainerName));
 		!made) {
 		return std::unexpected(Error{which + ": " + made.error().message});
@@ -1511,6 +1516,8 @@ rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options)
 		b.experience = m.experience();
 		b.trainerId = m.trainerId();
 		b.nickname = m.nickname();
+		constexpr std::size_t kFriendshipAt = 0x0C;  // section A (saves.md, Party entry)
+		b.friendship = m.section(0)[kFriendshipAt];
 		for (std::size_t i = 0; i < 6; ++i) {
 			b.effort[i] = m.effort(i);
 		}

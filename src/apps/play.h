@@ -30,6 +30,7 @@
 #include "script/runner.h"
 #include "script/state.h"
 #include "sim/field.h"
+#include "sim/traded.h"
 #include "sim/wild.h"
 
 // The first playable build (docs/design/play.md): the field's step, the zone drawn around the player through the
@@ -302,6 +303,10 @@ public:
 private:
 	// The entry the game builds for `b`, caught as `k` (saves.md, A caught Pokémon's entry).
 	[[nodiscard]] rom::Result<formats::PartyMember> caughtEntry(const sim::battle::Battler &b, const sim::wild::Catch &k) const;
+	// A traded Pokémon's saved entry (trade.md, The swap): met in place 2001, the trade's trainer, language and contest
+	// values, its held item and nickname.
+	[[nodiscard]] rom::Result<formats::PartyMember> tradedEntry(const sim::battle::Battler &b,
+															   const sim::trade::Traded &t) const;
 	static constexpr std::uint16_t speciesNameBank = 412;
 	// The white-out, after a lost wild battle (see choose()) or asked by 235, on copies: the player wakes at `wild`'s
 	// respawn and its common script starts in place of any running script.

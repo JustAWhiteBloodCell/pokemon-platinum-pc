@@ -7,6 +7,9 @@
 namespace pt::apps {
 namespace {
 
+// Section A's friendship byte (saves.md, Party entry).
+constexpr std::size_t kFriendshipAt = 0x0C;
+
 rom::Result<std::vector<std::uint8_t>> fail(std::string message) {
 	return std::unexpected(rom::Error{std::move(message)});
 }
@@ -18,6 +21,7 @@ void put16(std::uint8_t *at, std::uint16_t v) {
 
 // The battler's values that play changes, into its saved entry (saves.md, Party entry).
 void update(formats::PartyMember &m, const sim::battle::Battler &b) {
+	m.section(0)[kFriendshipAt] = b.friendship;
 	m.battle[4] = b.level;
 	put16(&m.battle[6], b.hp);
 	put16(&m.battle[8], b.maxHp);
@@ -81,7 +85,6 @@ rom::Result<formats::PartyMember> Game::caughtEntry(const sim::battle::Battler &
 	put16(&a[0], b.species);
 	put16(&a[4], static_cast<std::uint16_t>(b.trainerId));
 	put16(&a[6], static_cast<std::uint16_t>(b.trainerId >> 16));
-	a[0x0C] = record.friendship;
 	a[0x0D] = b.ability;
 	a[0x0F] = englishLanguage;
 	auto &moves = m.section(1);
@@ -111,6 +114,36 @@ rom::Result<formats::PartyMember> Game::caughtEntry(const sim::battle::Battler &
 	d[0x1D] = *k.terrain;
 	std::ranges::copy(caughtTail, m.battle.begin() + 0x14);
 	update(m, b);
+	return m;
+}
+
+rom::Result<formats::PartyMember> Game::tradedEntry(const sim::battle::Battler &b, const sim::trade::Traded &t) const {
+	// As a catch in a Poké Ball on terrain 0 at the level it came at; then what the trade sets (trade.md, The swap).
+	constexpr std::uint16_t kPokeBall = 4;
+	constexpr std::uint8_t kTerrain = 0;
+	auto m = caughtEntry(b, sim::wild::Catch{b.personality, kPokeBall, 0, kTerrain, t.level});
+	if (!m) {
+		return std::unexpected(m.error());
+	}
+	auto &a = m->section(0);
+	put16(&a[2], b.item);
+	a[0x0F] = t.language;
+	std::ranges::copy(t.contest, a.begin() + 0x16);
+	auto &moves = m->section(1);
+	constexpr std::uint8_t kNicknamed = 0x80;  // bit 31 of the IV word
+	moves[0x13] = static_cast<std::uint8_t>(moves[0x13] | kNicknamed);
+	put16(&moves[0x1E], sim::trade::kMetPlace);
+	auto &c = m->section(2);
+	for (std::size_t i = 0; i < b.nickname.size(); ++i) {
+		put16(&c[2 * i], b.nickname[i]);
+	}
+	auto &d = m->section(3);
+	for (std::size_t i = 0; i < t.trainerName.size(); ++i) {
+		put16(&d[2 * i], t.trainerName[i]);
+	}
+	put16(&d[0x18], sim::trade::kMetPlace);
+	constexpr std::uint8_t kLevelBits = 0x7F, kFemaleTrainer = 0x80;
+	d[0x1C] = static_cast<std::uint8_t>((t.level & kLevelBits) | (t.trainerGender != 0 ? kFemaleTrainer : 0));
 	return m;
 }
 
@@ -187,11 +220,12 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 			s.party.push_back(m);
 			continue;
 		}
+		const auto traded = std::ranges::find(wild_.traded, b.personality, &sim::trade::Traded::personality);
 		const sim::wild::Catch *k = caughtOf(b.personality);
-		if (!k) {
-			return fail(std::format("species {} is in neither the save nor the catches", b.species));
+		if (!k && traded == wild_.traded.end()) {
+			return fail(std::format("species {} is in neither the save, the catches nor the trades", b.species));
 		}
-		auto m = caughtEntry(b, *k);
+		auto m = k ? caughtEntry(b, *k) : tradedEntry(b, *traded);
 		if (!m) {
 			return std::unexpected(m.error());
 		}

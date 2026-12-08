@@ -1181,8 +1181,9 @@ a run away, then flag 0xAA8.
 and the second one's friendship, section A +0x0C, set as 441 starts). A variable, then a party slot (a value): the
 variable gets that member's friendship. As given it is 70, Turtwig's base friendship; set, it is 160, 60 and 10. It
 goes on in the same frame. Floaroma's friendship checker (file 1088, entry 4) runs `583 0x8000; 441 0x800C 0x8000`
-and compares the result with 150 and 50. The engine refuses a slot past the party. Play does not give the party's
-friendship to the runner yet, so in play 441 fails (O105).
+and compares the result with 150 and 50. The engine refuses a slot past the party. Play gives the party's friendship,
+read from and written to the save's A +0x0C; `tests/play_test.cpp` runs the checker with 160, 150, 60, 50 and 10,
+which give three different messages.
 
 **Command 583** (`confirmed` by `tools/harness/script_firstnotegg.py`, from the test-bed script with two Turtwig given
 and the egg bit of the first members set as 583 starts). A variable, which gets the first party slot that is not an
@@ -1205,7 +1206,8 @@ The trade's script compares 408's species of the slot picked with 552's and runs
 does not check. In the engine, 552 or 553 with no trade loaded, and 553 with a slot past the party, fail: the game
 then reads a freed block or a member that is not there, and what follows is not known. Play makes the swap on the
 step that sees 553 and keeps the request, with the two species and the names the demo shows, until the script goes
-on. The party screen for 677 is not built: play closes it at once with no member picked (O104). `tests/play_test.cpp` runs
+on. The party screen for 677 is not built: play closes it at once with no member picked (O104). The traded Pokémon's
+save entry is written as trade.md, The swap, has it, and the test saves after the trade and reads the entry back. `tests/play_test.cpp` runs
 Oreburgh's trader from the talk to the end with the pick made by the test: with a Machop the trade is made and flag
 0x85 set; with a Turtwig there is no trade.
 

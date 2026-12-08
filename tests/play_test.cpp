@@ -1455,6 +1455,114 @@ void oreburghTrade(const rom::Image &image, apps::PlayOptions options) {
 	PT_CHECK(talk(387) == std::tuple(false, false, std::uint16_t{387}));
 }
 
+// Oreburgh's trade from a save, then saved: friendship read from the save (A +0x0C), and the traded Pokémon's entry as
+// trade.md, The swap, has it.
+void oreburghTradeSaved(const rom::Image &image, const apps::PlayOptions &base) {
+	auto blank = formats::readSave(blankChip());
+	PT_CHECK(blank.has_value());
+	if (!blank)
+		return;
+	formats::Save s = *blank;
+	s.zone = 54;
+	s.x = 11;
+	s.y = 8;
+	s.facing = 0;  // up, at the trader
+	s.name.fill(0xFFFF);
+	s.trainerId = 0xC8CE7175;
+	formats::PartyMember m;
+	m.personality = 0x8F5A81AF;
+	m.section(0)[0] = 66;  // Machop, the species trade 0 wants
+	for (std::size_t i = 0; i < 4; ++i)
+		m.section(0)[4 + i] = static_cast<std::uint8_t>(0xC8CE7175u >> 8 * i);
+	m.section(0)[0x0C] = 123;  // friendship
+	m.section(1)[0] = 2;
+	m.section(1)[8] = 25;
+	m.battle[4] = 12;
+	m.battle[6] = 36;
+	m.battle[8] = 36;
+	s.party = {m};
+	auto file = formats::writeSave(blankChip(), s);
+	auto save = file ? formats::readSave(*file) : std::unexpected(file.error());
+	PT_CHECK(save.has_value());
+	if (!save)
+		return;
+	apps::PlayOptions options = base;
+	PT_CHECK(apps::startFromSave(*save, options).has_value() && options.party.size() == 1 &&
+			 options.party[0].friendship == 123);
+	options.saveFile = *file;
+	auto made = apps::Game::create(image, options);
+	PT_CHECK(made.has_value());
+	if (!made)
+		return;
+	apps::Game &g = **made;
+	PT_CHECK(g.step({}, true).has_value() && g.state().talking.has_value());
+	for (int k = 0; k < 6000 && !g.scripts().contexts.empty(); ++k) {
+		if (g.scripts().partyScreen) {
+			PT_CHECK(g.choosePartyMember(0).has_value());
+		}
+		PT_CHECK(g.step({}, k % 8 == 0).has_value());
+	}
+	PT_CHECK(g.wild().party.size() == 1 && g.wild().party[0].species == 63 && g.wild().traded.size() == 1);
+	auto written = g.saveBytes();
+	auto back = written ? formats::readSave(*written) : std::unexpected(written.error());
+	PT_CHECK(back && back->party.size() == 1);
+	if (!back || back->party.empty()) {
+		std::fprintf(stderr, "play_test: %s\n", back ? "no party" : back.error().message.c_str());
+		return;
+	}
+	const formats::PartyMember &e = back->party[0];
+	const sim::trade::Traded &t = g.wild().traded[0];
+	const auto u16 = [](const std::array<std::uint8_t, 32> &sec, std::size_t at) {
+		return static_cast<std::uint16_t>(sec[at] | sec[at + 1] << 8);
+	};
+	PT_CHECK(e.species() == 63 && e.personality == t.personality && e.level() == 12);
+	PT_CHECK(u16(e.section(0), 2) == g.wild().party[0].item && e.section(0)[0x0F] == t.language);
+	PT_CHECK(e.section(0)[0x0C] == g.wild().party[0].friendship);
+	PT_CHECK(std::ranges::equal(std::span(e.section(0)).subspan(0x16, 5), t.contest));
+	PT_CHECK((e.section(1)[0x13] & 0x80) != 0 && u16(e.section(1), 0x1E) == sim::trade::kMetPlace);
+	PT_CHECK(e.nickname() == g.wild().party[0].nickname);
+	for (std::size_t i = 0; i < t.trainerName.size(); ++i)
+		PT_CHECK(u16(e.section(3), 2 * i) == t.trainerName[i]);
+	PT_CHECK(u16(e.section(3), 0x18) == sim::trade::kMetPlace && e.section(3)[0x1B] == 4 && e.section(3)[0x1D] == 0);
+	PT_CHECK(e.section(3)[0x1C] == ((t.level & 0x7F) | (t.trainerGender ? 0x80 : 0)) && t.trainerGender == 1);
+}
+
+// Floaroma's friendship checker (zone 443, person 3, script file 1088 entry 4; game-scripts.md, Commands 583 and 441):
+// 583 then 441 on the party, compared with 150 and 50; 160, 60 and 10 each give their own message.
+void friendshipChecker(const rom::Image &image, apps::PlayOptions options) {
+	const auto heard = [&](std::uint8_t friendship) {
+		sim::battle::Battler lead;
+		lead.species = 387;
+		lead.level = 10;
+		lead.hp = lead.maxHp = 30;
+		lead.moves = {33, 0, 0, 0};
+		lead.friendship = friendship;
+		options.party = {lead};
+		options.zone = 443;
+		options.at = std::array<std::int32_t, 2>{3, 9};
+		options.facing = sim::Facing::Up;
+		options.scripts = {};
+		std::vector<std::uint16_t> messages;
+		auto made = apps::Game::create(image, options);
+		PT_CHECK(made.has_value());
+		if (!made)
+			return messages;
+		apps::Game &g = **made;
+		PT_CHECK(g.step({}, true).has_value() && g.state().talking.has_value());
+		for (int k = 0; k < 2000 && !g.scripts().contexts.empty(); ++k) {
+			const auto &m = g.scripts().message;
+			if (m && (messages.empty() || messages.back() != m->index))
+				messages.push_back(m->index);
+			PT_CHECK(g.step({}, k % 8 == 0).has_value());
+		}
+		PT_CHECK(g.scripts().contexts.empty() && g.scriptError().empty());
+		return messages;
+	};
+	const auto high = heard(160), mid = heard(60), low = heard(10);
+	PT_CHECK(!high.empty() && high != mid && mid != low && high != low);
+	PT_CHECK(heard(150) == high && heard(50) == mid);
+}
+
 // The Valley Windworks' Drifloon (zone 200, person 4, script file 216 entry 6; game-scripts.md, Command 701), end to
 // end: the talk, 701's wild battle with Drifloon at level 15, the run away, then 236 and flag 0xAA8.
 void windworksDrifloon(const rom::Image &image, apps::PlayOptions options) {
@@ -1837,7 +1945,9 @@ void playersRom() {
 	starterPick(*image, options);
 	tradeFromPlay(*image, options);
 	oreburghTrade(*image, options);
+	oreburghTradeSaved(*image, options);
 	windworksDrifloon(*image, options);
+	friendshipChecker(*image, options);
 	opening(*image, options);
 	saveThrough(*image, options);
 }
