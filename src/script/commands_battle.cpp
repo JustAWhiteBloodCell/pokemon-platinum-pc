@@ -109,8 +109,8 @@ Result<Flow> onCanFightDouble(Machine &m) {
 	if (!m.input().fighters) {
 		return fail("238 asks how many of the party can fight, and no party is given here");
 	}
-	constexpr std::uint8_t doubleFighters = 2;
-	auto set = setVariable(m.state(), *out, *m.input().fighters >= doubleFighters ? 1 : 0);
+	constexpr std::uint8_t kDoubleFighters = 2;
+	auto set = setVariable(m.state(), *out, *m.input().fighters >= kDoubleFighters ? 1 : 0);
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
 
@@ -131,7 +131,7 @@ Result<Flow> onNotLost(Machine &m) {
 		return std::unexpected(out.error());
 	}
 	const auto r = m.state().battleResult;
-	auto set = setVariable(m.state(), *out, r == battleEnd::lost || r == battleEnd::draw ? 0 : 1);
+	auto set = setVariable(m.state(), *out, r == battleEnd::kLost || r == battleEnd::kDraw ? 0 : 1);
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
 
@@ -141,7 +141,7 @@ Result<Flow> onNotWonOrRan(Machine &m) {
 		return std::unexpected(out.error());
 	}
 	const auto r = m.state().battleResult;
-	auto set = setVariable(m.state(), *out, r == battleEnd::won || r == battleEnd::ran ? 0 : 1);
+	auto set = setVariable(m.state(), *out, r == battleEnd::kWon || r == battleEnd::kRan ? 0 : 1);
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
 

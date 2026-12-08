@@ -61,8 +61,8 @@ std::uint64_t get(std::span<const std::uint8_t> bytes, std::size_t &at, int coun
 
 // A climb wall for the facing (field-movement.md, Facing a field move's tile).
 bool isClimbWall(std::uint8_t behaviour, Facing facing) {
-	constexpr std::uint8_t wallUpDown = 0x4B, wallSideways = 0x4C;
-	return behaviour == (facing == Facing::Up || facing == Facing::Down ? wallUpDown : wallSideways);
+	constexpr std::uint8_t kWallUpDown = 0x4B, kWallSideways = 0x4C;
+	return behaviour == (facing == Facing::Up || facing == Facing::Down ? kWallUpDown : kWallSideways);
 }
 
 // The facing's step on the grid.
@@ -81,25 +81,25 @@ constexpr std::uint16_t kFaceMovement = 14;
 
 // The state's fields as the rules see them, in `fieldsOf`'s order.
 enum FieldAt : std::uint8_t {
-	atZone,
-	atX,
-	atZ,
-	atY,
-	atFacing,
-	atMotion,
-	atFrame,
-	atLength,
-	atFrames,
-	atCycle,
-	atRide,
-	fieldCount
+	AtZone,
+	AtX,
+	AtZ,
+	AtY,
+	AtFacing,
+	AtMotion,
+	AtFrame,
+	AtLength,
+	AtFrames,
+	AtCycle,
+	AtRide,
+	FieldCount
 };
 
 constexpr std::int64_t value(auto e) { return static_cast<std::int64_t>(e); }
 constexpr std::int64_t kMostU16 = UINT16_MAX;
 
 // The state and input as the rules see them: named integers with their ranges.
-std::array<lua::Field, fieldCount> fieldsOf(const FieldState &s) {
+std::array<lua::Field, FieldCount> fieldsOf(const FieldState &s) {
 	return {{{"zone", s.zone, 0, kMostU16},
 			 {"x", s.x, INT32_MIN, INT32_MAX},
 			 {"z", s.z, INT32_MIN, INT32_MAX},
@@ -115,17 +115,17 @@ std::array<lua::Field, fieldCount> fieldsOf(const FieldState &s) {
 
 FieldState stateOf(std::span<const lua::Field> f) {
 	FieldState s;
-	s.zone = static_cast<std::uint16_t>(f[atZone].value);
-	s.x = static_cast<std::int32_t>(f[atX].value);
-	s.z = static_cast<std::int32_t>(f[atZ].value);
-	s.y = static_cast<std::int32_t>(f[atY].value);
-	s.facing = static_cast<Facing>(f[atFacing].value);
-	s.motion = static_cast<Motion>(f[atMotion].value);
-	s.frame = static_cast<std::uint16_t>(f[atFrame].value);
-	s.length = static_cast<std::uint16_t>(f[atLength].value);
-	s.frames = static_cast<std::uint64_t>(f[atFrames].value);
-	s.cycle = static_cast<std::uint8_t>(f[atCycle].value);
-	s.ride = f[atRide].value == value(Ride::Surf) ? Ride::Surf : Ride::Walk;
+	s.zone = static_cast<std::uint16_t>(f[AtZone].value);
+	s.x = static_cast<std::int32_t>(f[AtX].value);
+	s.z = static_cast<std::int32_t>(f[AtZ].value);
+	s.y = static_cast<std::int32_t>(f[AtY].value);
+	s.facing = static_cast<Facing>(f[AtFacing].value);
+	s.motion = static_cast<Motion>(f[AtMotion].value);
+	s.frame = static_cast<std::uint16_t>(f[AtFrame].value);
+	s.length = static_cast<std::uint16_t>(f[AtLength].value);
+	s.frames = static_cast<std::uint64_t>(f[AtFrames].value);
+	s.cycle = static_cast<std::uint8_t>(f[AtCycle].value);
+	s.ride = f[AtRide].value == value(Ride::Surf) ? Ride::Surf : Ride::Walk;
 	return s;
 }
 
@@ -202,15 +202,15 @@ public:
 		if (zone >= zones_.size()) {
 			return fail("no zone " + std::to_string(zone));
 		}
-		constexpr std::size_t weatherByte = 2;  // of the bytes from 0x12
-		return zones_[zone].rest[weatherByte];
+		constexpr std::size_t kWeatherByte = 2;  // of the bytes from 0x12
+		return zones_[zone].rest[kWeatherByte];
 	}
 	Result<std::uint16_t> zoneFlags(std::uint16_t zone) override {
 		if (zone >= zones_.size()) {
 			return fail("no zone " + std::to_string(zone));
 		}
-		constexpr std::size_t flagsByte = 4;  // of the bytes from 0x12
-		return static_cast<std::uint16_t>(zones_[zone].rest[flagsByte] | zones_[zone].rest[flagsByte + 1] << kByteBits);
+		constexpr std::size_t kFlagsByte = 4;  // of the bytes from 0x12
+		return static_cast<std::uint16_t>(zones_[zone].rest[kFlagsByte] | zones_[zone].rest[kFlagsByte + 1] << kByteBits);
 	}
 
 private:
@@ -381,7 +381,7 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 	s.weather = static_cast<std::uint16_t>(get(bytes, at, 2));
 	const auto pushing = get(bytes, at, 1), pushed = get(bytes, at, 2), pushElapsed = get(bytes, at, 2),
 			   arrived = get(bytes, at, 1);
-	if (pushing > 1 || arrived > 1 || (pushing == 1 && pushElapsed >= boulderFrames) ||
+	if (pushing > 1 || arrived > 1 || (pushing == 1 && pushElapsed >= kBoulderFrames) ||
 		(pushing == 0 && (pushed != 0 || pushElapsed != 0))) {
 		return fail("the field state has a damaged push");
 	}
@@ -469,7 +469,7 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 		m.object = static_cast<std::uint16_t>(get(bytes, at, 2));
 		m.elapsed = static_cast<std::uint32_t>(get(bytes, at, 4));
 		const auto steps = get(bytes, at, 2);
-		if (steps > script::movementMostSteps || !fits(4 * steps)) {
+		if (steps > script::kMovementMostSteps || !fits(4 * steps)) {
 			return fail("the field state has a movement list too long");
 		}
 		for (std::uint64_t k = 0; k < steps; ++k) {
@@ -533,7 +533,7 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 		return fail("the field state ends before its moved warps");
 	}
 	const auto moved = get(bytes, at, 2);
-	if (moved > movableWarps || !fits(6 * moved)) {
+	if (moved > kMovableWarps || !fits(6 * moved)) {
 		return fail("the field state has too many moved warps");
 	}
 	for (std::uint64_t i = 0; i < moved; ++i) {
@@ -541,7 +541,7 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 		w.index = static_cast<std::uint16_t>(get(bytes, at, 2));
 		w.x = static_cast<std::uint16_t>(get(bytes, at, 2));
 		w.z = static_cast<std::uint16_t>(get(bytes, at, 2));
-		if (w.index >= movableWarps ||
+		if (w.index >= kMovableWarps ||
 			std::ranges::any_of(s.movedWarps, [&](const script::WarpMove &o) { return o.index == w.index; })) {
 			return fail("the field state has a bad moved warp");
 		}
@@ -557,11 +557,11 @@ namespace {
 
 std::array<std::int32_t, 3> drawnAt(std::int32_t x, std::int32_t z, std::int32_t y, Facing facing, Motion motion,
 									std::uint16_t frame, std::uint16_t length) {
-	constexpr std::int32_t tile = FieldWorld::tileUnits;
-	std::int32_t px = x * tile + tile / 2, pz = z * tile + tile / 2;
+	constexpr std::int32_t kTile = FieldWorld::kTileUnits;
+	std::int32_t px = x * kTile + kTile / 2, pz = z * kTile + kTile / 2;
 	if ((motion == Motion::Walk || motion == Motion::Run || motion == Motion::Hop) && length > 0) {
 		const auto [dx, dz] = ahead(facing);
-		const std::int32_t along = static_cast<std::int32_t>(std::int64_t{tile} * frame / length);
+		const std::int32_t along = static_cast<std::int32_t>(std::int64_t{kTile} * frame / length);
 		px += dx * along;
 		pz += dz * along;
 	}
@@ -574,9 +574,9 @@ std::array<std::int32_t, 3> position(const FieldState &s) {
 	if (s.climb) {
 		// The climb's way to its next tile, from the frame it took the last one.
 		const Climb &c = *s.climb;
-		const std::uint16_t length = c.next == climbFirst ? climbFirst
-									 : c.next == climbFirst + climbSecond ? climbSecond
-									 : c.last ? climbLast : climbStep;
+		const std::uint16_t length = c.next == kClimbFirst ? kClimbFirst
+									 : c.next == kClimbFirst + kClimbSecond ? kClimbSecond
+									 : c.last ? kClimbLast : kClimbStep;
 		const auto done = static_cast<std::uint16_t>(length - std::min<std::uint16_t>(length, c.next - c.elapsed));
 		return drawnAt(s.x, s.z, s.y, s.facing, Motion::Walk, done, length);
 	}
@@ -586,9 +586,9 @@ std::array<std::int32_t, 3> position(const FieldState &s) {
 std::array<std::int32_t, 3> position(const Person &p) {
 	if (p.motion == Motion::Push && p.length > 0) {
 		// A pushed boulder slides 1/16 tile every 2 frames (field-movement.md, Strength).
-		constexpr std::uint16_t slides = 16, slideFrames = 2;
-		return drawnAt(p.x, p.z, p.y, p.facing, Motion::Walk, static_cast<std::uint16_t>((p.frame + 1) / slideFrames),
-					   slides);
+		constexpr std::uint16_t kSlides = 16, kSlideFrames = 2;
+		return drawnAt(p.x, p.z, p.y, p.facing, Motion::Walk, static_cast<std::uint16_t>((p.frame + 1) / kSlideFrames),
+					   kSlides);
 	}
 	return drawnAt(p.x, p.z, p.y, p.facing, p.motion, p.frame, p.length);
 }
@@ -627,13 +627,13 @@ Result<std::unique_ptr<FieldSource>> romFieldSource(const rom::Image &image) {
 	if (!zones) {
 		return std::unexpected(zones.error());
 	}
-	constexpr std::size_t townSize = 16;
-	if (townsAddress < arm9.ramAddress || !rom::fits(code, townsAddress - arm9.ramAddress, townCount * townSize)) {
+	constexpr std::size_t kTownSize = 16;
+	if (kTownsAddress < arm9.ramAddress || !rom::fits(code, kTownsAddress - arm9.ramAddress, kTownCount * kTownSize)) {
 		return fail("the heal point table lies outside the ARM9 code");
 	}
 	std::vector<Town> towns;
-	for (std::size_t i = 0; i < townCount; ++i) {
-		const std::size_t at = townsAddress - arm9.ramAddress + i * townSize;
+	for (std::size_t i = 0; i < kTownCount; ++i) {
+		const std::size_t at = kTownsAddress - arm9.ramAddress + i * kTownSize;
 		towns.push_back({rom::le16(code, at + 6), rom::le16(code, at + 8), rom::le16(code, at + 0xA), code[at + 0xD] != 0,
 						 rom::le16(code, at + 0xE)});
 	}
@@ -730,9 +730,9 @@ Result<std::optional<std::uint16_t>> FieldWorld::doorAt(std::uint16_t zone, std:
 					continue;
 				}
 				// From the block's centre in 20.12 units to the tile, 16 units a tile.
-				constexpr std::int64_t toCorner = kHalfBlock << kFractionBits;
-				const std::int64_t tx = bx * kBlockTiles + ((std::int64_t{p.position[0]} + toCorner) >> kTileBits);
-				const std::int64_t tz = bz * kBlockTiles + ((std::int64_t{p.position[2]} + toCorner) >> kTileBits);
+				constexpr std::int64_t kToCorner = kHalfBlock << kFractionBits;
+				const std::int64_t tx = bx * kBlockTiles + ((std::int64_t{p.position[0]} + kToCorner) >> kTileBits);
+				const std::int64_t tz = bz * kBlockTiles + ((std::int64_t{p.position[2]} + kToCorner) >> kTileBits);
 				if (tx >= x - 1 && tx <= x + 2 && tz >= z && tz <= z + 1) {
 					return static_cast<std::uint16_t>(p.model);
 				}
@@ -919,21 +919,21 @@ std::vector<lua::HostFunction> FieldWorld::hostFunctions() {
 		const std::int64_t values[] = {w->zone, w->arrival, w->x, w->z};
 		return values[which];
 	};
-	enum WarpPart : std::uint8_t { warpZone, warpArrival, warpX, warpZ };
+	enum WarpPart : std::uint8_t { WarpZone, WarpArrival, WarpX, WarpZ };
 	return {
 		{"permission", 3, [=, this](Args a) { return toLua(permission(zoneArg(a[0]), tileArg(a[1]), tileArg(a[2]))); }},
 		{"height", 4,
 		 [=, this](Args a) { return toLua(height(zoneArg(a[0]), tileArg(a[1]), tileArg(a[2]), tileArg(a[3]))); }},
 		{"zone_at", 3, [=, this](Args a) { return toLua(zoneAt(zoneArg(a[0]), tileArg(a[1]), tileArg(a[2]))); }},
 		{"warp_at", 3, [=, this](Args a) { return toLua(warpAt(zoneArg(a[0]), tileArg(a[1]), tileArg(a[2]))); }},
-		{"warp_zone", 2, [=](Args a) { return warpField(a, warpZone); }},
-		{"warp_arrival", 2, [=](Args a) { return warpField(a, warpArrival); }},
-		{"warp_x", 2, [=](Args a) { return warpField(a, warpX); }},
+		{"warp_zone", 2, [=](Args a) { return warpField(a, WarpZone); }},
+		{"warp_arrival", 2, [=](Args a) { return warpField(a, WarpArrival); }},
+		{"warp_x", 2, [=](Args a) { return warpField(a, WarpX); }},
 		{"is_water", 1,
 		 [](Args a) -> std::expected<std::int64_t, lua::Error> {
 			 return a[0] >= 0 && a[0] <= UINT8_MAX && isWater(static_cast<std::uint8_t>(a[0])) ? 1 : 0;
 		 }},
-		{"warp_z", 2, [=](Args a) { return warpField(a, warpZ); }},
+		{"warp_z", 2, [=](Args a) { return warpField(a, WarpZ); }},
 	};
 }
 
@@ -1059,9 +1059,9 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 			if (m.index >= (*w)->size()) {
 				continue;  // the game writes past the zone's warps (O68)
 			}
-			if (m.index >= movableWarps) {
+			if (m.index >= kMovableWarps) {
 				return fail(std::format("394 moves warp {} of zone {}; the field rules take warps 0-{}", m.index,
-										state.zone, movableWarps - 1));
+										state.zone, kMovableWarps - 1));
 			}
 			const auto kept = std::ranges::find_if(state.movedWarps, [&](const script::WarpMove &o) { return o.index == m.index; });
 			if (kept == state.movedWarps.end()) {
@@ -1113,7 +1113,7 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 	// 191 (game-scripts.md, Command 191): a tile at a time on fixed frames, the second tile whatever it is, then on while
 	// the tile ahead is a wall for the facing, then the tile past it; the mount ends with the last.
 	if (std::exchange(scripts.climbAsked, false)) {
-		state.climb = Climb{0, climbFirst, false};
+		state.climb = Climb{0, kClimbFirst, false};
 	} else if (state.climb && ++state.climb->elapsed == state.climb->next) {
 		Climb &c = *state.climb;
 		const auto [dx, dz] = ahead(state.facing);
@@ -1129,8 +1129,8 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 		if (c.last) {
 			state.climb.reset();
 			scripts.mount.reset();
-		} else if (c.elapsed == climbFirst) {
-			c.next = climbFirst + climbSecond;
+		} else if (c.elapsed == kClimbFirst) {
+			c.next = kClimbFirst + kClimbSecond;
 		} else {
 			auto beyond = permission(state.zone, state.x + dx, state.z + dz);
 			if (!beyond) {
@@ -1138,7 +1138,7 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 			}
 			const bool wall = *beyond != none && isClimbWall(static_cast<std::uint8_t>(*beyond), state.facing);
 			c.last = !wall;
-			c.next = static_cast<std::uint16_t>(c.elapsed + (wall ? climbStep : climbLast));
+			c.next = static_cast<std::uint16_t>(c.elapsed + (wall ? kClimbStep : kClimbLast));
 		}
 	}
 	// Strength ends on entering another zone (field-movement.md, Strength).
@@ -1247,26 +1247,26 @@ std::optional<std::uint16_t> movementOf(const FieldState &state, std::uint16_t i
 }
 
 bool isWater(std::uint8_t behaviour) {
-	constexpr std::array<std::uint8_t, 16> water{0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x19, 0x22,
+	constexpr std::array<std::uint8_t, 16> kWater{0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x19, 0x22,
 												 0x2A, 0x50, 0x51, 0x52, 0x53, 0x73, 0x78, 0x7C};
-	return std::ranges::contains(water, behaviour);
+	return std::ranges::contains(kWater, behaviour);
 }
 
 namespace {
 
 // The field move's script the faced tile's behaviour starts, if any (field-movement.md, Facing a field move's tile).
 std::optional<std::uint16_t> facingScript(const FieldState &state, std::uint8_t behaviour, const Party &party) {
-	constexpr std::uint8_t waterfall = 0x13;
-	constexpr std::uint8_t surfBadge = 3;
-	constexpr std::uint16_t climbScript = 10003, surfScript = 10004, waterfallScript = 10006;
-	if (behaviour == waterfall) {
-		return waterfallScript;
+	constexpr std::uint8_t kWaterfall = 0x13;
+	constexpr std::uint8_t kSurfBadge = 3;
+	constexpr std::uint16_t kClimbScript = 10003, kSurfScript = 10004, kWaterfallScript = 10006;
+	if (behaviour == kWaterfall) {
+		return kWaterfallScript;
 	}
 	if (isClimbWall(behaviour, state.facing)) {
-		return climbScript;
+		return kClimbScript;
 	}
-	if (state.ride != Ride::Surf && isWater(behaviour) && (party.badges >> surfBadge & 1) != 0 && party.surfer) {
-		return surfScript;
+	if (state.ride != Ride::Surf && isWater(behaviour) && (party.badges >> kSurfBadge & 1) != 0 && party.surfer) {
+		return kSurfScript;
 	}
 	return std::nullopt;
 }
@@ -1347,7 +1347,7 @@ Result<bool> FieldWorld::outdoors(std::uint16_t zone) {
 
 std::optional<PartyUse> partyUseOf(std::uint16_t move) {
 	// The moves' numbers (moves.md).
-	constexpr std::array<std::pair<std::uint16_t, PartyUse>, 6> uses{{
+	constexpr std::array<std::pair<std::uint16_t, PartyUse>, 6> kUses{{
 		{19, PartyUse::Fly},
 		{91, PartyUse::Dig},
 		{100, PartyUse::Teleport},
@@ -1355,8 +1355,8 @@ std::optional<PartyUse> partyUseOf(std::uint16_t move) {
 		{230, PartyUse::SweetScent},
 		{432, PartyUse::Defog},
 	}};
-	const auto use = std::ranges::find(uses, move, &std::pair<std::uint16_t, PartyUse>::first);
-	return use == uses.end() ? std::nullopt : std::optional{use->second};
+	const auto use = std::ranges::find(kUses, move, &std::pair<std::uint16_t, PartyUse>::first);
+	return use == kUses.end() ? std::nullopt : std::optional{use->second};
 }
 
 Result<UseCheck> FieldWorld::check(const FieldState &state, const script::ScriptState &scripts, const Party &party,
@@ -1367,9 +1367,9 @@ Result<UseCheck> FieldWorld::check(const FieldState &state, const script::Script
 	}
 	// The retire and park flags block Fly and Teleport, and the park flag Sweet Scent (field-movement.md, From the party
 	// menu).
-	constexpr std::uint16_t retireFlag = 0x967, parkFlag = 0x979;
+	constexpr std::uint16_t kRetireFlag = 0x967, kParkFlag = 0x979;
 	std::array<bool, 3> on{};
-	for (std::size_t i = 0; const std::uint16_t f : {companionFlag, retireFlag, parkFlag}) {
+	for (std::size_t i = 0; const std::uint16_t f : {kCompanionFlag, kRetireFlag, kParkFlag}) {
 		auto set = script::flag(scripts, f);
 		if (!set) {
 			return fail(set.error().message);
@@ -1377,32 +1377,32 @@ Result<UseCheck> FieldWorld::check(const FieldState &state, const script::Script
 		on[i++] = *set;
 	}
 	const auto [companion, retire, park] = on;
-	constexpr std::uint16_t typeMask = 0x7F, digBit = 0x4000, flyBit = 0x8000;
-	constexpr std::uint8_t cave = 3, typeOne = 1, flyBadge = 2, defogBadge = 4;
-	const std::uint16_t type = *flags & typeMask;
-	const bool fly = (*flags & flyBit) != 0;
+	constexpr std::uint16_t kTypeMask = 0x7F, kDigBit = 0x4000, kFlyBit = 0x8000;
+	constexpr std::uint8_t kCave = 3, kTypeOne = 1, kFlyBadge = 2, kDefogBadge = 4;
+	const std::uint16_t type = *flags & kTypeMask;
+	const bool fly = (*flags & kFlyBit) != 0;
 	const auto badge = [&](std::uint8_t b) { return (party.badges >> b & 1) != 0; };
 	switch (use) {
 	case PartyUse::Fly:
-		return !badge(flyBadge) ? UseCheck::NoBadge
+		return !badge(kFlyBadge) ? UseCheck::NoBadge
 			   : !fly           ? UseCheck::NotHere
 			   : companion      ? UseCheck::Companion
 			   : retire || park ? UseCheck::NotHere
 								: UseCheck::Allowed;
 	case PartyUse::Teleport:
-		return !fly || type == typeOne ? UseCheck::NotHere
+		return !fly || type == kTypeOne ? UseCheck::NotHere
 			   : companion             ? UseCheck::Companion
 			   : retire || park        ? UseCheck::NotHere
 									   : UseCheck::Allowed;
 	case PartyUse::Dig:
-		return type != cave || (*flags & digBit) == 0 ? UseCheck::NotHere
+		return type != kCave || (*flags & kDigBit) == 0 ? UseCheck::NotHere
 			   : companion                            ? UseCheck::Companion
 													  : UseCheck::Allowed;
 	case PartyUse::SweetScent: return park ? UseCheck::NotHere : UseCheck::Allowed;
-	case PartyUse::Flash: return state.weather == darkWeather ? UseCheck::Allowed : UseCheck::NotHere;
+	case PartyUse::Flash: return state.weather == kDarkWeather ? UseCheck::Allowed : UseCheck::NotHere;
 	case PartyUse::Defog:
-		return !badge(defogBadge)             ? UseCheck::NoBadge
-			   : state.weather == fogWeather ? UseCheck::Allowed
+		return !badge(kDefogBadge)             ? UseCheck::NoBadge
+			   : state.weather == kFogWeather ? UseCheck::Allowed
 											 : UseCheck::NotHere;
 	}
 	return fail("an unknown party menu use");
@@ -1423,11 +1423,11 @@ Result<void> FieldWorld::use(FieldState &state, script::ScriptState &scripts, co
 	switch (use) {
 	case PartyUse::Flash:
 	case PartyUse::Defog: {
-		if (auto started = startScript(state, scripts, files, use == PartyUse::Flash ? flashScript : defogScript);
+		if (auto started = startScript(state, scripts, files, use == PartyUse::Flash ? kFlashScript : kDefogScript);
 			!started) {
 			return started;
 		}
-		if (auto set = script::setVariable(scripts, partySlotVariable, slot); !set) {
+		if (auto set = script::setVariable(scripts, kPartySlotVariable, slot); !set) {
 			return fail(set.error().message);
 		}
 		return {};
@@ -1476,10 +1476,10 @@ struct Body {
 // Returns whether it is done.
 bool play(const Scripted &m, Body body) {
 	std::uint32_t t = m.elapsed;
-	if (t <= script::movementLead) {
+	if (t <= script::kMovementLead) {
 		return false;
 	}
-	t -= script::movementLead;
+	t -= script::kMovementLead;
 	for (const script::MoveStep &st : m.steps) {
 		const auto a = script::action(st.action);
 		if (!a) {
@@ -1531,7 +1531,7 @@ bool play(const Scripted &m, Body body) {
 			return false;
 		}
 	}
-	return t >= script::movementTail;
+	return t >= script::kMovementTail;
 }
 
 }  // namespace
@@ -1598,14 +1598,14 @@ void FieldWorld::follow(FieldState &state, script::ScriptState &scripts) const {
 	scripts.standIns.clear();
 	// 824's lift (game-scripts.md, Command 824): person 0xF's height by their tile x, in tiles.
 	if (std::exchange(scripts.lift, false)) {
-		constexpr std::uint16_t lifted = 0xF;
-		const auto who = std::ranges::find_if(state.people, [](const Person &p) { return p.id == lifted && !p.hidden; });
+		constexpr std::uint16_t kLifted = 0xF;
+		const auto who = std::ranges::find_if(state.people, [](const Person &p) { return p.id == kLifted && !p.hidden; });
 		if (who != state.people.end()) {
-			constexpr std::array<std::pair<std::int32_t, std::int32_t>, 4> byX{{{0x1C, 6}, {0x26, 5}, {0x28, 3}, {0x30, 2}}};
-			constexpr std::int32_t otherTiles = 4;
-			const auto at = std::ranges::find(byX, who->x, &std::pair<std::int32_t, std::int32_t>::first);
-			const std::int32_t tiles = at == byX.end() ? otherTiles : at->second;
-			who->y = tiles * FieldWorld::tileUnits;
+			constexpr std::array<std::pair<std::int32_t, std::int32_t>, 4> kByX{{{0x1C, 6}, {0x26, 5}, {0x28, 3}, {0x30, 2}}};
+			constexpr std::int32_t kOtherTiles = 4;
+			const auto at = std::ranges::find(kByX, who->x, &std::pair<std::int32_t, std::int32_t>::first);
+			const std::int32_t tiles = at == kByX.end() ? kOtherTiles : at->second;
+			who->y = tiles * FieldWorld::kTileUnits;
 		}
 	}
 	if (scripts.turnPlayer) {
@@ -1642,12 +1642,12 @@ void FieldWorld::follow(FieldState &state, script::ScriptState &scripts) const {
 		}
 		// Object 0xF2 is the first person present with movement code 0x30 (game-scripts.md, Movement lists); with
 		// none, the game stops at an assertion (O40).
-		constexpr std::uint16_t follower = 0xF2, followCode = 0x30;
-		if (r.object == script::standInObject) {
+		constexpr std::uint16_t kFollower = 0xF2, kFollowCode = 0x30;
+		if (r.object == script::kStandInObject) {
 			object = kStandInIndex;
 		}
 		for (const Person &p : state.people) {
-			const bool named = r.object == follower ? p.movement == followCode : p.id == r.object;
+			const bool named = r.object == kFollower ? p.movement == kFollowCode : p.id == r.object;
 			if (!object && named && !p.hidden) {
 				object = p.index;
 			}
@@ -1679,24 +1679,24 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &given,
 	// B runs only with the running shoes (game-scripts.md, Commands 345 and 346).
 	input.run = input.run && scripts.runningShoes;
 	auto fields = fieldsOf(state);
-	constexpr std::int64_t none = -1;  // the rules' NONE
+	constexpr std::int64_t kNone = -1;  // the rules' NONE
 	// A warp 645 sent elsewhere leads to its new zone, `none` for one as the event file has it.
 	std::array<std::int64_t, script::kWarpsChanged> sent{};
-	sent.fill(none);
+	sent.fill(kNone);
 	for (const script::WarpChange &w : state.warps) {
 		sent.at(w.index) = w.zone;
 	}
 	// A warp 394 moved stands on its new tile, x | z << 16; `none` where it was not moved.
-	constexpr unsigned tileZShift = 16;
-	std::array<std::int64_t, movableWarps> moved{};
-	moved.fill(none);
+	constexpr unsigned kTileZShift = 16;
+	std::array<std::int64_t, kMovableWarps> moved{};
+	moved.fill(kNone);
 	for (const script::WarpMove &w : state.movedWarps) {
-		moved.at(w.index) = w.x | static_cast<std::int64_t>(w.z) << tileZShift;
+		moved.at(w.index) = w.x | static_cast<std::int64_t>(w.z) << kTileZShift;
 	}
-	constexpr std::int64_t tileMost = 0xFFFFFFFF;
+	constexpr std::int64_t kTileMost = 0xFFFFFFFF;
 	// Who stands on each tile beside the player (field-movement.md, Strength): no one, a person, who blocks, or a
 	// boulder with no one on the tile past it.
-	constexpr std::int64_t nobody = 0, person = 1, pushable = 2;
+	constexpr std::int64_t kNobody = 0, kPerson = 1, kPushable = 2;
 	const auto standing = [&](std::int32_t x, std::int32_t z) {
 		return std::ranges::find_if(state.people,
 									[&](const Person &p) { return !p.hidden && p.grounded && p.x == x && p.z == z; });
@@ -1707,36 +1707,36 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &given,
 		const auto who = standing(state.x + dx, state.z + dz);
 		if (who != state.people.end()) {
 			const bool boulder = who->look == boulderLook && standing(state.x + dx + dx, state.z + dz + dz) == state.people.end();
-			beside[f] = boulder ? pushable : person;
+			beside[f] = boulder ? kPushable : kPerson;
 		}
 	}
 	auto strength = script::flag(scripts, strengthFlag);
 	if (!strength) {
 		return fail(strength.error().message);
 	}
-	static_assert(movableWarps == 8, "one input per moved warp below");
-	constexpr std::size_t plainInputs = 4;  // dx, dz, run and strength
-	const std::array<lua::Field, plainInputs + sent.size() + movableWarps + beside.size()> in{
+	static_assert(kMovableWarps == 8, "one input per moved warp below");
+	constexpr std::size_t kPlainInputs = 4;  // dx, dz, run and strength
+	const std::array<lua::Field, kPlainInputs + sent.size() + kMovableWarps + beside.size()> in{
 		{{"dx", std::clamp<std::int64_t>(input.dx, -1, 1), -1, 1},
 		 {"dz", std::clamp<std::int64_t>(input.dz, -1, 1), -1, 1},
 		 {"run", input.run ? 1 : 0, 0, 1},
-		 {"warp0", sent[0], none, kMostU16},
-		 {"warp1", sent[1], none, kMostU16},
-		 {"warp2", sent[2], none, kMostU16},
-		 {"warp3", sent[3], none, kMostU16},
-		 {"moved0", moved[0], none, tileMost},
-		 {"moved1", moved[1], none, tileMost},
-		 {"moved2", moved[2], none, tileMost},
-		 {"moved3", moved[3], none, tileMost},
-		 {"moved4", moved[4], none, tileMost},
-		 {"moved5", moved[5], none, tileMost},
-		 {"moved6", moved[6], none, tileMost},
-		 {"moved7", moved[7], none, tileMost},
+		 {"warp0", sent[0], kNone, kMostU16},
+		 {"warp1", sent[1], kNone, kMostU16},
+		 {"warp2", sent[2], kNone, kMostU16},
+		 {"warp3", sent[3], kNone, kMostU16},
+		 {"moved0", moved[0], kNone, kTileMost},
+		 {"moved1", moved[1], kNone, kTileMost},
+		 {"moved2", moved[2], kNone, kTileMost},
+		 {"moved3", moved[3], kNone, kTileMost},
+		 {"moved4", moved[4], kNone, kTileMost},
+		 {"moved5", moved[5], kNone, kTileMost},
+		 {"moved6", moved[6], kNone, kTileMost},
+		 {"moved7", moved[7], kNone, kTileMost},
 		 {"strength", *strength ? 1 : 0, 0, 1},
-		 {"beside0", beside[0], nobody, pushable},
-		 {"beside1", beside[1], nobody, pushable},
-		 {"beside2", beside[2], nobody, pushable},
-		 {"beside3", beside[3], nobody, pushable}}};
+		 {"beside0", beside[0], kNobody, kPushable},
+		 {"beside1", beside[1], kNobody, kPushable},
+		 {"beside2", beside[2], kNobody, kPushable},
+		 {"beside3", beside[3], kNobody, kPushable}}};
 	if (auto r = rules_.step(fields, in); !r) {
 		return fail(r.error().message);
 	}
@@ -1760,7 +1760,7 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &given,
 		const auto b = boulder(next.push->person);
 		if (b == next.people.end()) {
 			next.push.reset();
-		} else if (++next.push->elapsed < boulderFrames) {
+		} else if (++next.push->elapsed < kBoulderFrames) {
 			b->frame = next.push->elapsed;
 		} else {
 			const auto [dx, dz] = ahead(b->facing);
@@ -1782,7 +1782,7 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &given,
 		b->facing = next.facing;
 		b->motion = Motion::Push;
 		b->frame = 0;
-		b->length = boulderFrames;
+		b->length = kBoulderFrames;
 		next.push = Push{b->index, 0};
 	}
 	next.escape = state.escape;
@@ -1821,8 +1821,8 @@ Result<FieldState> Field::playUse(const FieldState &state, const script::ScriptS
 		}
 		return next;
 	}
-	const std::uint16_t warpFrame = u.use == PartyUse::Dig ? digFrames : u.use == PartyUse::Fly ? flyFrames : teleportFrames;
-	const std::uint16_t arrival = u.use == PartyUse::Fly ? flyArrivalFrames : partyArrivalFrames;
+	const std::uint16_t warpFrame = u.use == PartyUse::Dig ? kDigFrames : u.use == PartyUse::Fly ? flyFrames : teleportFrames;
+	const std::uint16_t arrival = u.use == PartyUse::Fly ? kFlyArrivalFrames : kPartyArrivalFrames;
 	if (u.elapsed + 1 == warpFrame + arrival) {
 		next.partyUse.reset();
 	}

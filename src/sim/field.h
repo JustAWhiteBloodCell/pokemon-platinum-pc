@@ -72,15 +72,15 @@ struct Climb {
 };
 // Frames from the climb's start to its first tile, to its second, between the tiles of the wall after, and to the tile
 // past the wall.
-inline constexpr std::uint16_t climbFirst = 16, climbSecond = 10, climbStep = 8, climbLast = 16;
+inline constexpr std::uint16_t kClimbFirst = 16, kClimbSecond = 10, kClimbStep = 8, kClimbLast = 16;
 
 // A boulder the player pushes with Strength (field-movement.md, Strength): the person by event index, and frames since
-// the push began. It is on the next tile `boulderFrames` frames in.
+// the push began. It is on the next tile `kBoulderFrames` frames in.
 struct Push {
 	std::uint16_t person = 0, elapsed = 0;
 	bool operator==(const Push &) const = default;
 };
-inline constexpr std::uint16_t boulderLook = 84, boulderFrames = 31;
+inline constexpr std::uint16_t boulderLook = 84, kBoulderFrames = 31;
 inline constexpr std::uint16_t strengthFlag = 0x962;
 
 // A place the player is sent: the game's location record without its warp word (field-movement.md, From the party
@@ -99,8 +99,8 @@ enum class UseCheck : std::uint8_t { Allowed = 0, NotHere = 1, NoBadge = 2, Comp
 // The frame, counting the A that picks the move as 1 (for Fly, the town map's A), of Teleport's, Dig's and Fly's warp
 // and of Sweet Scent's encounter or script; and from the warp, the frames until the first the pad is read on (the
 // player spins or lands meanwhile and ends facing down).
-inline constexpr std::uint16_t teleportFrames = 405, digFrames = 406, flyFrames = 346, sweetScentFrames = 320;
-inline constexpr std::uint16_t partyArrivalFrames = 297, flyArrivalFrames = 291;
+inline constexpr std::uint16_t teleportFrames = 405, kDigFrames = 406, flyFrames = 346, sweetScentFrames = 320;
+inline constexpr std::uint16_t kPartyArrivalFrames = 297, kFlyArrivalFrames = 291;
 
 // A heal point's town as Fly sees it (field-movement.md, Fly): its outside tile, whether entering that zone opens it,
 // and its number, whose event flag `firstTownFlag` + number marks it open.
@@ -110,13 +110,13 @@ struct Town {
 	std::uint16_t number = 0;
 	bool operator==(const Town &) const = default;
 };
-inline constexpr std::uint32_t townsAddress = 0x020E97B4;
-inline constexpr std::size_t townCount = 20;
+inline constexpr std::uint32_t kTownsAddress = 0x020E97B4;
+inline constexpr std::size_t kTownCount = 20;
 inline constexpr std::uint16_t firstTownFlag = 0x9B0;
-inline constexpr std::uint16_t flashScript = 10015, defogScript = 10014, scentNothingScript = 2028;
-inline constexpr std::uint16_t partySlotVariable = 0x8000;  // the member the scripts name and show
-inline constexpr std::uint16_t companionFlag = 0x961;
-inline constexpr std::uint8_t darkWeather = 16, fogWeather = 14;
+inline constexpr std::uint16_t kFlashScript = 10015, kDefogScript = 10014, scentNothingScript = 2028;
+inline constexpr std::uint16_t kPartySlotVariable = 0x8000;  // the member the scripts name and show
+inline constexpr std::uint16_t kCompanionFlag = 0x961;
+inline constexpr std::uint8_t kDarkWeather = 16, kFogWeather = 14;
 // A party menu use being played: frames since the A, and where a warp goes.
 struct Using {
 	PartyUse use = PartyUse::Teleport;
@@ -218,7 +218,7 @@ struct FieldGrid {
 
 // Where the world's data comes from: the ROM, or a test's own.
 // The field rules take moved warps 0-7 (scripts/field/step.lua, `moved0`-`moved7`).
-inline constexpr std::size_t movableWarps = 8;
+inline constexpr std::size_t kMovableWarps = 8;
 
 class FieldSource {
 public:
@@ -234,7 +234,7 @@ public:
 	// The zone header's u16 at +0x16: the map type in bits 0-6, Dig allowed bit 14, Fly and Teleport bit 15
 	// (field-movement.md, From the party menu).
 	virtual Result<std::uint16_t> zoneFlags(std::uint16_t zone) = 0;
-	// The heal points' towns, in the table's order (`townCount` of them).
+	// The heal points' towns, in the table's order (`kTownCount` of them).
 	virtual Result<std::vector<Town>> towns() = 0;
 };
 
@@ -249,7 +249,7 @@ class FieldWorld {
 public:
 	static constexpr std::int64_t none = -1;
 	static constexpr std::int64_t noHeight = INT32_MIN;
-	static constexpr std::int32_t tileUnits = 16 << 12;  // a tile is 16 units
+	static constexpr std::int32_t kTileUnits = 16 << 12;  // a tile is 16 units
 
 	explicit FieldWorld(std::unique_ptr<FieldSource> source);
 
@@ -286,7 +286,7 @@ public:
 	// The party menu's check of a use in the player's zone, with `party`'s badges and the flags in `scripts`.
 	Result<UseCheck> check(const FieldState &state, const script::ScriptState &scripts, const Party &party, PartyUse use);
 	// Uses a move from the party menu, on the frame of the A that picks it, for party member `slot`: Flash and Defog
-	// start their scripts with the slot in `partySlotVariable`; Teleport (to `to`, the heal point's outside tile),
+	// start their scripts with the slot in `kPartySlotVariable`; Teleport (to `to`, the heal point's outside tile),
 	// Dig (to `state.escape`), Fly (to `to`, one of `flyTowns`, on the frame of the town map's A) and Sweet Scent start
 	// `state.partyUse`. Refused: a use the check does not allow, a player not standing or a script running, Teleport
 	// without `to`, Fly to a tile that is not an open town's, and Dig with no escape.

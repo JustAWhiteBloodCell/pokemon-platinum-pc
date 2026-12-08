@@ -79,7 +79,7 @@ void moments() {
 void stars() {
 	formats::Save s;
 	PT_CHECK(sim::card::stars(s) == 0);
-	setFlag(s, sim::card::fameFlag);
+	setFlag(s, sim::card::kFameFlag);
 	PT_CHECK(sim::card::stars(s) == 1);
 	setFlag(s, 0x96B);
 	setFlag(s, 0x968);
@@ -145,7 +145,7 @@ void built() {
 	PT_CHECK(c->badges[0] == (140u << 1 | 1) && c->badges[1] == 141u << 1 && c->badges[2] == (142u << 1 | 1));
 	PT_CHECK(c->signature[0] == 0xFF && c->signature[1] == 0);
 	s.dexNational = 1;
-	setFlag(s, sim::card::fameFlag);
+	setFlag(s, sim::card::kFameFlag);
 	values[0x15] = 9'999;
 	s.records = sealed(values, 0x55AA);
 	c = sim::card::build(s, regional);
@@ -160,7 +160,7 @@ void built() {
 }
 
 void record() {
-	std::vector<std::uint8_t> r(sim::card::recordBytes);
+	std::vector<std::uint8_t> r(sim::card::kRecordBytes);
 	r[0] = 12, r[1] = 2, r[3] = 4, r[4] = 0x0F;
 	r[0x8] = 0x2B, r[0x9] = 0x01;
 	r[0x1C] = 0xAC, r[0x1D] = 0x0D;

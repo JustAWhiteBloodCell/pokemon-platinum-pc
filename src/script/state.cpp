@@ -76,11 +76,11 @@ struct Reader {
 };
 
 template <class State> auto slot(State &s, std::uint16_t id) -> decltype(&s.saved[0]) {
-	if (id >= firstSaved && id < firstSaved + savedCount) {
-		return &s.saved[static_cast<std::size_t>(id - firstSaved)];
+	if (id >= kFirstSaved && id < kFirstSaved + savedCount) {
+		return &s.saved[static_cast<std::size_t>(id - kFirstSaved)];
 	}
-	if (id >= firstTemporary && id < firstTemporary + temporaryCount) {
-		return &s.temporary[static_cast<std::size_t>(id - firstTemporary)];
+	if (id >= kFirstTemporary && id < kFirstTemporary + kTemporaryCount) {
+		return &s.temporary[static_cast<std::size_t>(id - kFirstTemporary)];
 	}
 	return nullptr;
 }
@@ -91,8 +91,8 @@ template <class State> auto flagByte(State &s, std::uint16_t id, std::uint8_t &b
 	if (id < savedFlagCount) {
 		return &s.flags[id / kByteBits];
 	}
-	if (id >= firstTemporaryFlag && id < firstTemporaryFlag + temporaryFlagCount) {
-		return &s.temporaryFlags[static_cast<std::size_t>(id - firstTemporaryFlag) / kByteBits];
+	if (id >= kFirstTemporaryFlag && id < kFirstTemporaryFlag + kTemporaryFlagCount) {
+		return &s.temporaryFlags[static_cast<std::size_t>(id - kFirstTemporaryFlag) / kByteBits];
 	}
 	return nullptr;
 }
@@ -120,10 +120,10 @@ Result<void> chooseStarter(ScriptState &s, std::uint8_t cursor) {
 	if (!s.starterScreen) {
 		return fail("no starter screen is open");
 	}
-	if (cursor >= starters.size()) {
+	if (cursor >= kStarters.size()) {
 		return fail(std::format("the starter screen has no cursor {}", cursor));
 	}
-	s.starterPick = starters[cursor];
+	s.starterPick = kStarters[cursor];
 	s.starterScreen = false;
 	return {};
 }
@@ -138,7 +138,7 @@ Result<void> setVariable(ScriptState &s, std::uint16_t id, std::uint16_t value) 
 }
 
 Result<std::uint16_t> value(const ScriptState &s, std::uint16_t operand) {
-	if (operand < firstSaved) {
+	if (operand < kFirstSaved) {
 		return operand;
 	}
 	return variable(s, operand);
@@ -391,7 +391,7 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.soundTick ? 1 : 0, 1);
 	put(out, s.musicStarts, 1);
 	put(out, s.specialSlot ? 1 : 0, 1);
-	for (std::size_t i = 0; i < specialSlotSize; ++i) {
+	for (std::size_t i = 0; i < kSpecialSlotSize; ++i) {
 		put(out, s.specialSlot ? (*s.specialSlot)[i] : 0, 1);
 	}
 	put(out, s.warpMoves.size(), 4);
@@ -432,8 +432,8 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 }
 
 Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
-	constexpr std::size_t framing = kMagic.size() + std::size_t{kVersionBytes} + std::size_t{kChecksumBytes};
-	if (bytes.size() < framing ||
+	constexpr std::size_t kFraming = kMagic.size() + std::size_t{kVersionBytes} + std::size_t{kChecksumBytes};
+	if (bytes.size() < kFraming ||
 		!std::equal(kMagic.begin(), kMagic.end(), bytes.begin())) {
 		return fail("not a script state");
 	}
@@ -474,8 +474,8 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		const auto until = r.get(1);
 		c.answer = static_cast<std::uint16_t>(r.get(2));
 		const auto depth = r.get(1);
-		if (compare > static_cast<std::uint8_t>(Compare::Greater) || until > static_cast<std::uint8_t>(lastUntil) || depth > callDepth ||
-			(until == static_cast<std::uint8_t>(Until::Sound) && c.answer >= soundPlayers)) {
+		if (compare > static_cast<std::uint8_t>(Compare::Greater) || until > static_cast<std::uint8_t>(kLastUntil) || depth > kCallDepth ||
+			(until == static_cast<std::uint8_t>(Until::Sound) && c.answer >= kSoundPlayers)) {
 			return fail("the script state has a comparison, a wait or a call stack out of range");
 		}
 		c.compare = static_cast<Compare>(compare);
@@ -528,7 +528,7 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	s.standIn = standIn == 1;
 	const auto watch = r.get(1);
 	const auto watchApps = r.get(4);
-	if (watch > (watchGiven | watchAppMarkedBit) || watchApps >> watchAppCount != 0) {
+	if (watch > (kWatchGiven | kWatchAppMarkedBit) || watchApps >> kWatchAppCount != 0) {
 		return fail("the script state has a bad Pokétch");
 	}
 	s.watch = static_cast<std::uint8_t>(watch);
@@ -537,7 +537,7 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	const auto cutInSlot = r.get(1);
 	const auto cutInSpecies = r.get(2);
 	const auto cutInElapsed = r.get(2);
-	if (hasCutIn > 1 || cutInSlot >= noMember || cutInElapsed > cutInFrames) {
+	if (hasCutIn > 1 || cutInSlot >= kNoMember || cutInElapsed > kCutInFrames) {
 		return fail("the script state has a bad cut-in");
 	}
 	const auto hasMount = r.get(1);
@@ -550,11 +550,11 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	const auto climbAsked = r.get(1);
 	const auto clearWeather = r.get(1);
 	const auto kind = static_cast<MountKind>(mountKind);
-	const bool known = mountKind < mountEnds.size();
+	const bool known = mountKind < kMountEnds.size();
 	// A climb lasts as long as its wall; its frames are bounded only by the counter.
-	const auto mountEnd = known ? mountEnds[static_cast<std::size_t>(kind)] : std::nullopt;
+	const auto mountEnd = known ? kMountEnds[static_cast<std::size_t>(kind)] : std::nullopt;
 	const bool inTime = !mountEnd || mountElapsed < *mountEnd;
-	if (hasMount > 1 || mountSlot >= noMember || !known || !inTime || surfAsked > 1 || waterfallAsked > 1 ||
+	if (hasMount > 1 || mountSlot >= kNoMember || !known || !inTime || surfAsked > 1 || waterfallAsked > 1 ||
 		climbAsked > 1 || clearWeather > 1) {
 		return fail("the script state has a bad field move");
 	}
@@ -570,7 +570,7 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	const auto breakKind = r.get(1);
 	const auto breakVariable = r.get(2);
 	const auto breakElapsed = r.get(2);
-	if (hasBreak > 1 || breakKind >= breakKinds || breakElapsed >= breakFrames) {
+	if (hasBreak > 1 || breakKind >= breakKinds || breakElapsed >= kBreakFrames) {
 		return fail("the script state has a bad break");
 	}
 	if (hasBreak == 1) {
@@ -700,7 +700,7 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	s.turnToPlayer = turn == 1;
 	for (Text &t : s.buffers) {
 		const auto v = r.get(1);
-		if (v > static_cast<std::uint8_t>(lastText)) {
+		if (v > static_cast<std::uint8_t>(kLastText)) {
 			return fail("the script state has a message buffer out of range");
 		}
 		t = static_cast<Text>(v);
@@ -724,7 +724,7 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		MoveRequest m;
 		m.object = static_cast<std::uint16_t>(r.get(2));
 		const auto steps = r.get(2);
-		if (steps > movementMostSteps) {
+		if (steps > kMovementMostSteps) {
 			return fail("the script state has a movement list too long");
 		}
 		for (std::uint64_t k = 0; k < steps; ++k) {
@@ -770,8 +770,8 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	board.picture = static_cast<std::uint16_t>(r.get(2));
 	board.request = static_cast<std::uint8_t>(r.get(1));
 	board.frames = static_cast<std::uint8_t>(r.get(1));
-	if (built > 1 || (built == 0 && board != Board{}) || board.style > builtBoardMostStyle ||
-		board.request > boardRequest::open || board.frames > boardFrames) {
+	if (built > 1 || (built == 0 && board != Board{}) || board.style > kBuiltBoardMostStyle ||
+		board.request > boardRequest::kOpen || board.frames > kBoardFrames) {
 		return fail("the script state has a bad signboard");
 	}
 	if (built == 1) {
@@ -797,7 +797,7 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		s.choice = static_cast<std::uint8_t>(cursor);
 	}
 	const auto shopOn = r.get(1), byBadges = r.get(1), shopList = r.get(2);
-	if (shopOn > 1 || byBadges > 1 || (shopOn == 0 && (byBadges != 0 || shopList != 0)) || shopList >= shopLists ||
+	if (shopOn > 1 || byBadges > 1 || (shopOn == 0 && (byBadges != 0 || shopList != 0)) || shopList >= kShopLists ||
 		(byBadges == 1 && shopList != 0)) {
 		return fail("the script state has a bad shop");
 	}
@@ -826,7 +826,7 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	const auto edges = r.get(1);
 	const bool edgesKnown = unpack(edges, {&menu.fromRight, &menu.fromBottom, &menu.list});
 	const auto options = r.get(1);
-	if (menuOn > 1 || cancel > 1 || menuShown > 1 || !edgesKnown || options > menuMostOptions) {
+	if (menuOn > 1 || cancel > 1 || menuShown > 1 || !edgesKnown || options > kMenuMostOptions) {
 		return fail("the script state has a bad choice menu");
 	}
 	menu.cancel = cancel == 1;
@@ -928,11 +928,11 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	s.soundTick = tick == 1;
 	s.musicStarts = static_cast<std::uint8_t>(r.get(1));
 	const auto slotted = r.get(1);
-	std::array<std::uint8_t, specialSlotSize> slot{};
+	std::array<std::uint8_t, kSpecialSlotSize> slot{};
 	for (std::uint8_t &byte : slot) {
 		byte = static_cast<std::uint8_t>(r.get(1));
 	}
-	if (slotted > 1 || (slotted == 0 && slot != std::array<std::uint8_t, specialSlotSize>{})) {
+	if (slotted > 1 || (slotted == 0 && slot != std::array<std::uint8_t, kSpecialSlotSize>{})) {
 		return fail("the script state has a bad special slot");
 	}
 	if (slotted == 1) {
@@ -950,7 +950,7 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		s.warpMoves.push_back(w);
 	}
 	const auto doors = r.get(4);
-	if (doors > mostDoors) {
+	if (doors > kMostDoors) {
 		return fail(std::format("the script state has {} doors", doors));
 	}
 	for (std::uint64_t i = 0; i < doors && !r.past; ++i) {
@@ -961,7 +961,7 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		d.model = static_cast<std::uint16_t>(r.get(2));
 		d.animation = static_cast<std::uint8_t>(r.get(1));
 		d.elapsed = static_cast<std::uint16_t>(r.get(2));
-		if (d.tag == 0 || (d.animation > 1 && d.animation != doorStill) || d.elapsed > doorFrames) {
+		if (d.tag == 0 || (d.animation > 1 && d.animation != kDoorStill) || d.elapsed > kDoorFrames) {
 			return fail("the script state has a bad door");
 		}
 		s.doors.push_back(d);
@@ -983,7 +983,7 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	s.options = static_cast<std::uint16_t>(r.get(2));
 	const auto asked = r.get(1);
 	const SequenceVolume volume{static_cast<std::uint16_t>(r.get(2)), static_cast<std::uint8_t>(r.get(1))};
-	if (!unpack(shoes, {&s.runningShoes, &s.dexGiven}) || asked > 1 || volume.volume > maxSequenceVolume || (asked == 0 && volume != SequenceVolume{})) {
+	if (!unpack(shoes, {&s.runningShoes, &s.dexGiven}) || asked > 1 || volume.volume > kMaxSequenceVolume || (asked == 0 && volume != SequenceVolume{})) {
 		return fail("the script state has bad running shoes or a bad volume");
 	}
 	if (asked == 1) {
@@ -1010,7 +1010,7 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	const auto screen = r.get(1), picked = r.get(1);
 	const auto pick = static_cast<std::uint16_t>(r.get(2));
 	if (screen > 1 || picked > 1 || (picked == 0 && pick != 0) ||
-		(picked == 1 && std::ranges::find(starters, pick) == starters.end())) {
+		(picked == 1 && std::ranges::find(kStarters, pick) == kStarters.end())) {
 		return fail("the script state has a bad starter screen");
 	}
 	s.starterScreen = screen == 1;

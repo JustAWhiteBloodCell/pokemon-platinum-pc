@@ -20,16 +20,16 @@ struct Error {
 
 template <class T> using Result = std::expected<T, Error>;
 
-inline constexpr std::uint16_t firstSaved = 0x4000;
+inline constexpr std::uint16_t kFirstSaved = 0x4000;
 // The options word of a new game (options.md).
 inline constexpr std::uint16_t kNewGameOptions = 1;
 inline constexpr std::uint16_t savedCount = 288;
-inline constexpr std::uint16_t firstTemporary = 0x8000;
-inline constexpr std::uint16_t temporaryCount = 14;
+inline constexpr std::uint16_t kFirstTemporary = 0x8000;
+inline constexpr std::uint16_t kTemporaryCount = 14;
 inline constexpr std::uint16_t savedFlagCount = 2912;  // flag 0 included, which is no flag
-inline constexpr std::uint16_t firstTemporaryFlag = 0x4000;
-inline constexpr std::uint16_t temporaryFlagCount = 64;
-inline constexpr std::size_t callDepth = 19;
+inline constexpr std::uint16_t kFirstTemporaryFlag = 0x4000;
+inline constexpr std::uint16_t kTemporaryFlagCount = 64;
+inline constexpr std::size_t kCallDepth = 19;
 
 // What a waiting context waits for besides frames.
 enum class Until : std::uint8_t {
@@ -61,17 +61,17 @@ enum class Until : std::uint8_t {
 	Gift = 25,  // its frame count, then whoever keeps the party to take the Pokémon 150 gives (`answer`: the variable)
 	Mount = 26,  // the field to end the field move's motion and drop `mount` (command 191)
 };
-inline constexpr Until lastUntil = Until::Mount;
+inline constexpr Until kLastUntil = Until::Mount;
 // Frames 150 holds its script (game-scripts.md, Command 150).
-inline constexpr std::uint16_t giftFrames = 3;
+inline constexpr std::uint16_t kGiftFrames = 3;
 // Frames 161 holds its script while the field map starts again; Route 201's (game-scripts.md, Command 161; O85).
-inline constexpr std::uint16_t fieldRestartFrames = 64;
+inline constexpr std::uint16_t kFieldRestartFrames = 64;
 // The species the starter screen gives by its cursor, and the variable 181 writes the pick to (game-scripts.md,
 // Commands 180 and 181).
-inline constexpr std::array<std::uint16_t, 3> starters{387, 390, 393};
-inline constexpr std::uint16_t starterVariable = 0x4030;
+inline constexpr std::array<std::uint16_t, 3> kStarters{387, 390, 393};
+inline constexpr std::uint16_t kStarterVariable = 0x4030;
 // Frames 705 holds its script while the info window is built (game-scripts.md, Commands 705 and 706; O75).
-inline constexpr std::uint16_t saveInfoFrames = 5;
+inline constexpr std::uint16_t kSaveInfoFrames = 5;
 
 // A signboard (commands 54-57; game-scripts.md, Signboards): its style and picture, and the request posted to it.
 struct Board {
@@ -83,17 +83,17 @@ struct Board {
 };
 // The requests a board is posted (56, and 55's build).
 namespace boardRequest {
-inline constexpr std::uint8_t none = 0, build = 1, close = 2, open = 3, remove = 4;
+inline constexpr std::uint8_t kNone = 0, kBuild = 1, kClose = 2, kOpen = 3, kRemove = 4;
 }
 // The highest style 54 and 55 take.
-inline constexpr std::uint8_t boardMostStyle = 2, builtBoardMostStyle = 3;
+inline constexpr std::uint8_t kBoardMostStyle = 2, kBuiltBoardMostStyle = 3;
 // Frames the game takes to serve a close or open request; a build is served at the next step.
-inline constexpr std::uint8_t boardFrames = 6;
+inline constexpr std::uint8_t kBoardFrames = 6;
 
 // A screen fade (command 188; game-scripts.md, Command 188): both screens to the colour or back from it, in `steps`
 // equal steps of 2 × `stepFrames` frames. It stays after it is over: the screen keeps the colour after a fade out.
 // The shop lists 328 can open: item lists of an ARM9 table (game-scripts.md, Command 328).
-inline constexpr std::uint16_t shopLists = 20;
+inline constexpr std::uint16_t kShopLists = 20;
 
 // A shop 328 or 327 opened: one of the fixed lists, or (327) the mart whose stock grows with the badges, from the
 // ARM9's table of 19 (item, level) pairs (game-scripts.md, Command 327).
@@ -104,22 +104,22 @@ struct Shop {
 };
 
 // An option of the choice menu (command 66): an entry of the menu's bank, and the value an A on it gives.
-inline constexpr std::uint8_t noHelp = 0xFF;
+inline constexpr std::uint8_t kNoHelp = 0xFF;
 struct MenuOption {
 	std::uint8_t entry = 0, value = 0;
-	std::uint8_t help = noHelp;  // 70's help entry, shown while the cursor is on the option
+	std::uint8_t help = kNoHelp;  // 70's help entry, shown while the cursor is on the option
 	bool operator==(const MenuOption &) const = default;
 };
-inline constexpr std::size_t menuMostOptions = 28;
+inline constexpr std::size_t kMenuMostOptions = 28;
 // Frames from 67 before a key counts, and from the answer until the script goes on (game-scripts.md, Choice menus).
-inline constexpr std::uint16_t menuDeaf = 5, menuAfter = 4;
-inline constexpr std::uint16_t menuCancelled = 0xFFFE, menuAsking = 0xEEEE;
+inline constexpr std::uint16_t kMenuDeaf = 5, kMenuAfter = 4;
+inline constexpr std::uint16_t kMenuCancelled = 0xFFFE, kMenuAsking = 0xEEEE;
 
 // The choice menu 64 or 65 sets up, 66 fills and 67 shows (game-scripts.md, Choice menus).
 struct Menu {
 	std::uint8_t x = 0, y = 0;  // its place in tiles
 	std::uint8_t cursor = 0;
-	bool cancel = false;  // B answers menuCancelled
+	bool cancel = false;  // B answers kMenuCancelled
 	std::uint16_t variable = 0;  // the answer goes here
 	std::uint16_t bank = 0;  // the message bank the options' entries are in
 	std::vector<MenuOption> options;
@@ -201,21 +201,21 @@ struct StandInChange {
 	std::uint16_t x = 0, z = 0;
 	bool operator==(const StandInChange &) const = default;
 };
-inline constexpr std::uint16_t standInObject = 0xF1;
+inline constexpr std::uint16_t kStandInObject = 0xF1;
 // The object id that names the player in movement and placement commands.
-inline constexpr std::uint16_t playerObject = 0xFF;
+inline constexpr std::uint16_t kPlayerObject = 0xFF;
 // The ways an object faces, and the badges a save holds.
 inline constexpr std::uint16_t kFacings = 4, kBadges = 8;
 // The warps 645 changes, the zone's first.
 inline constexpr std::uint8_t kWarpsChanged = 4;
 // The Pokétch's apps the game keeps, and the frames 305 holds its script while the touch screen changes
 // (game-scripts.md, Commands 305-308).
-inline constexpr std::uint16_t watchAppCount = 25, watchFrames = 18;
-// `ScriptState::watch`'s bits: the Pokétch is given; app `watchAppMarked` is added.
-inline constexpr std::uint8_t watchGiven = 1, watchAppMarkedBit = 2;
-inline constexpr std::uint16_t watchAppMarked = 3;
+inline constexpr std::uint16_t kWatchAppCount = 25, kWatchFrames = 18;
+// `ScriptState::watch`'s bits: the Pokétch is given; app `kWatchAppMarked` is added.
+inline constexpr std::uint8_t kWatchGiven = 1, kWatchAppMarkedBit = 2;
+inline constexpr std::uint16_t kWatchAppMarked = 3;
 // 154's answer when no party member knows the move (game-scripts.md, Commands 154, 214 and 197).
-inline constexpr std::uint16_t noMember = 6;
+inline constexpr std::uint16_t kNoMember = 6;
 // The field-move cut-in 197 starts: the party slot shown and its species (0 for an egg), and frames since it started.
 struct CutIn {
 	std::uint8_t slot = 0;
@@ -223,14 +223,14 @@ struct CutIn {
 	std::uint16_t elapsed = 0;
 	bool operator==(const CutIn &) const = default;
 };
-// 197 holds its script `cutInFrames` frames, and the cut-in asks for the Pokémon's cry `cutInCryFrame` frames in.
-inline constexpr std::uint16_t cutInFrames = 122, cutInCryFrame = 73;
+// 197 holds its script `kCutInFrames` frames, and the cut-in asks for the Pokémon's cry `kCutInCryFrame` frames in.
+inline constexpr std::uint16_t kCutInFrames = 122, kCutInCryFrame = 73;
 // Which field move a Mount plays.
 enum class MountKind : std::uint8_t { Surf = 0, Climb = 1, Waterfall = 2 };
 // 192's Surf, 191's Rock Climb or 193's Waterfall (game-scripts.md, Commands 191, 192 and 193): the party slot and its
-// species, and frames since the command. The cut-in starts `mountCutInFrame` frames in. Surf: the field puts the
-// player on the water from `mountRideFrame`, and the script goes on after `mountFrames`. Rock Climb: the field starts
-// the climb at `mountRideFrame` and drops the mount when it ends. Waterfall: at `waterfallFrames` the field carries
+// species, and frames since the command. The cut-in starts `kMountCutInFrame` frames in. Surf: the field puts the
+// player on the water from `kMountRideFrame`, and the script goes on after `kMountFrames`. Rock Climb: the field starts
+// the climb at `kMountRideFrame` and drops the mount when it ends. Waterfall: at `kWaterfallFrames` the field carries
 // the player over the waterfall and the script goes on.
 struct Mount {
 	std::uint8_t slot = 0;
@@ -239,19 +239,19 @@ struct Mount {
 	MountKind kind = MountKind::Surf;
 	bool operator==(const Mount &) const = default;
 };
-inline constexpr std::uint16_t mountCutInFrame = 2, mountRideFrame = 125, mountFrames = 143, waterfallFrames = 316;
+inline constexpr std::uint16_t kMountCutInFrame = 2, kMountRideFrame = 125, kMountFrames = 143, kWaterfallFrames = 316;
 // By MountKind: the frame the field is asked for the ride, and the frame the script goes on (none: the field ends it).
-inline constexpr std::array<std::uint16_t, 3> mountAsks{mountRideFrame, mountRideFrame, waterfallFrames};
-inline constexpr std::array<std::optional<std::uint16_t>, 3> mountEnds{mountFrames, std::nullopt, waterfallFrames};
+inline constexpr std::array<std::uint16_t, 3> kMountAsks{kMountRideFrame, kMountRideFrame, kWaterfallFrames};
+inline constexpr std::array<std::optional<std::uint16_t>, 3> kMountEnds{kMountFrames, std::nullopt, kWaterfallFrames};
 // The break 670 starts (game-scripts.md, Command 670): its kind (0 Cut, 1 Rock Smash, 2 file 215's), the variable it
-// sets to 1 `breakFrames` frames after 670, and frames since it started.
+// sets to 1 `kBreakFrames` frames after 670, and frames since it started.
 struct Break {
 	std::uint8_t kind = 0;
 	std::uint16_t variable = 0;
 	std::uint16_t elapsed = 0;
 	bool operator==(const Break &) const = default;
 };
-inline constexpr std::uint16_t breakFrames = 92;
+inline constexpr std::uint16_t kBreakFrames = 92;
 inline constexpr std::uint8_t breakKinds = 3;
 
 // A person's own movement paused (98) or let go on (99) (game-scripts.md, Commands 98 and 99).
@@ -266,14 +266,14 @@ struct Door {
 	std::uint8_t tag = 0;
 	std::uint16_t x = 0, z = 0;  // the tile 360 named
 	std::uint16_t model = 0;  // of the prop found
-	std::uint8_t animation = 0;  // `doorOpens`, `doorCloses`, or `doorStill` before either
-	std::uint16_t elapsed = 0;  // frames since the animation started, up to `doorFrames`
+	std::uint8_t animation = 0;  // `kDoorOpens`, `kDoorCloses`, or `kDoorStill` before either
+	std::uint16_t elapsed = 0;  // frames since the animation started, up to `kDoorFrames`
 	bool operator==(const Door &) const = default;
 };
-inline constexpr std::uint8_t doorOpens = 0, doorCloses = 1, doorStill = 0xFF;
-inline constexpr std::size_t mostDoors = 16;
+inline constexpr std::uint8_t kDoorOpens = 0, kDoorCloses = 1, kDoorStill = 0xFF;
+inline constexpr std::size_t kMostDoors = 16;
 // Frames a door's animation takes (game-scripts.md, Commands 360-364; O79).
-inline constexpr std::uint16_t doorFrames = 13;
+inline constexpr std::uint16_t kDoorFrames = 13;
 
 // A sound player's volume asked for by 643 (game-scripts.md, Command 643): the player that plays the sequence.
 struct SequenceVolume {
@@ -281,9 +281,9 @@ struct SequenceVolume {
 	std::uint8_t volume = 0;
 	bool operator==(const SequenceVolume &) const = default;
 };
-inline constexpr std::uint8_t maxSequenceVolume = 127;
+inline constexpr std::uint8_t kMaxSequenceVolume = 127;
 
-inline constexpr std::array<std::uint16_t, 6> group1Kinds{2, 7, 11, 13, 14, 19};
+inline constexpr std::array<std::uint16_t, 6> kGroup1Kinds{2, 7, 11, 13, 14, 19};
 
 // An entry of save section 27's groups 1 and 2 (game-scripts.md, Commands 566 and 568).
 struct Record {
@@ -297,9 +297,9 @@ struct Record {
 };
 
 // 188's colours: white, and keep the last fade's colour; any other is black (game-scripts.md, Command 188).
-inline constexpr std::uint16_t fadeWhite = 0x7FFF, fadeKeepColour = 0xFFFF;
+inline constexpr std::uint16_t kFadeWhite = 0x7FFF, kFadeKeepColour = 0xFFFF;
 // 188's kinds: to the colour, and back from it.
-inline constexpr std::uint16_t fadeOut = 0, fadeIn = 1;
+inline constexpr std::uint16_t kFadeOut = 0, kFadeIn = 1;
 
 struct Fade {
 	bool in = false;  // from the colour back to the picture; else to the colour
@@ -310,26 +310,26 @@ struct Fade {
 	bool operator==(const Fade &) const = default;
 };
 // 571 lets the script go on this many frames after it, and this many more for each ball.
-inline constexpr std::uint16_t healMachineFrames = 180, healMachineBallFrames = 34;
+inline constexpr std::uint16_t kHealMachineFrames = 180, kHealMachineBallFrames = 34;
 // 189 lets the script go on this many frames after the fade's last step.
-inline constexpr std::uint32_t fadeTail = 3;
+inline constexpr std::uint32_t kFadeTail = 3;
 // The frames from 188 until 189 lets the script go on.
-inline constexpr std::uint32_t fadeFrames(const Fade &f) { return 2u * f.steps * f.stepFrames + fadeTail; }
+inline constexpr std::uint32_t fadeFrames(const Fade &f) { return 2u * f.steps * f.stepFrames + kFadeTail; }
 
 // The game's sound players (the archive's players 0-7) and their clock (docs/re/sound.md, Length).
-inline constexpr std::size_t soundPlayers = 8;
-inline constexpr std::uint8_t jinglePlayer = 2, cryPlayer = 0;
+inline constexpr std::size_t kSoundPlayers = 8;
+inline constexpr std::uint8_t kJinglePlayer = 2, kCryPlayer = 0;
 // A sequence's first update comes this many updates after the frame that asks for it.
-inline constexpr std::uint32_t soundStartUpdates = 2;
+inline constexpr std::uint32_t kSoundStartUpdates = 2;
 // Updates left for a sequence that never ends.
-inline constexpr std::uint32_t endless = 0xFFFFFFFF;
+inline constexpr std::uint32_t kEndless = 0xFFFFFFFF;
 // 75 and 79 let the script go on this many frames after the frame the player goes quiet, or after themselves when it
 // already is; 79 then 2 frames more for each count of 78's countdown.
-inline constexpr std::uint32_t soundTail = 2, quietSoundFrames = 3;
-inline constexpr std::uint8_t jingleCountdown = 15;
-inline constexpr std::uint32_t jingleCountFrames = 2;
+inline constexpr std::uint32_t kSoundTail = 2, kQuietSoundFrames = 3;
+inline constexpr std::uint8_t kJingleCountdown = 15;
+inline constexpr std::uint32_t kJingleCountFrames = 2;
 // A party's slots.
-inline constexpr std::uint16_t partySlots = 6;
+inline constexpr std::uint16_t kPartySlots = 6;
 
 // The current music's volume fade (game-scripts.md, Command 84): from and to (0-127), over `ticks` sound ticks, every
 // other frame, `left` of them still to come.
@@ -341,7 +341,7 @@ struct VolumeFade {
 	bool operator==(const VolumeFade &) const = default;
 };
 inline constexpr std::uint8_t fullVolume = 127;
-inline constexpr std::size_t specialSlotSize = 0x24;
+inline constexpr std::size_t kSpecialSlotSize = 0x24;
 // The volume now, on a straight line from `from` to `to` (O72).
 [[nodiscard]] constexpr std::uint8_t volumeNow(const VolumeFade &f) {
 	if (f.left == 0 || f.ticks == 0) {
@@ -362,7 +362,7 @@ struct ItemChange {
 // from them (one enemy, the same enemy twice, two enemies, with a partner; game-scripts.md).
 // How a battle ended (game-scripts.md, Commands 236 and 237).
 namespace battleEnd {
-inline constexpr std::uint32_t won = 1, lost = 2, draw = 3, ran = 4;
+inline constexpr std::uint32_t kWon = 1, kLost = 2, kDraw = 3, kRan = 4;
 }
 
 // The trainer 239 battles, the first of the archive.
@@ -377,7 +377,7 @@ struct BattleRequest {
 
 // A message asked for by command 44: message `index` of bank `bank` (a member of pl_msg.narc).
 // The bank of pl_msg.narc that holds the trainers' lines (command 230).
-inline constexpr std::uint16_t trainerBank = 0x269;
+inline constexpr std::uint16_t kTrainerBank = 0x269;
 
 struct Message {
 	std::uint16_t bank = 0;
@@ -399,7 +399,7 @@ enum class Text : std::uint8_t {
 	Number = 9,  // 213: the buffer's value in decimal digits, the font's digit codes, with no leading zeros
 	MemberName = 10,  // 214: the nickname of the party member in slot `the buffer's value`
 };
-inline constexpr Text lastText = Text::MemberName;
+inline constexpr Text kLastText = Text::MemberName;
 inline constexpr std::uint16_t itemNameBank = 392, itemWithArticleBank = 393, pocketNameBank = 396, moveNameBank = 647,
 							   otherNameBank = 553, speciesNameBank = 412;
 // The scripts name buffers 0-4; the game's own count is not known.
@@ -427,7 +427,7 @@ struct Context {
 	std::uint16_t messages = 0;  // member of pl_msg.narc
 	std::uint16_t entry = 0;
 	std::uint32_t position = 0;  // of the next command, in the file
-	std::vector<std::uint32_t> stack;  // return positions, at most callDepth
+	std::vector<std::uint32_t> stack;  // return positions, at most kCallDepth
 	Compare compare = Compare::Less;
 	std::uint16_t wait = 0;  // frames before this context runs again
 	Until until = Until::Frames;  // and then what it waits for
@@ -438,9 +438,9 @@ struct Context {
 
 struct ScriptState {
 	std::array<std::uint16_t, savedCount> saved{};
-	std::array<std::uint16_t, temporaryCount> temporary{};
+	std::array<std::uint16_t, kTemporaryCount> temporary{};
 	std::array<std::uint8_t, savedFlagCount / 8> flags{};
-	std::array<std::uint8_t, temporaryFlagCount / 8> temporaryFlags{};
+	std::array<std::uint8_t, kTemporaryFlagCount / 8> temporaryFlags{};
 	std::vector<Context> contexts;
 	// Sounds the scripts asked for (command 73), in order, until whoever plays them takes them.
 	std::vector<std::uint16_t> sounds;
@@ -458,7 +458,7 @@ struct ScriptState {
 	std::vector<WarpChange> warpChanges;
 	// Asked by 394, in order; the field keeps them for the zone and clears this.
 	std::vector<WarpMove> warpMoves;
-	// The doors 360 set up, at most `mostDoors`, until 362 frees them, for whoever draws them.
+	// The doors 360 set up, at most `kMostDoors`, until 362 frees them, for whoever draws them.
 	std::vector<Door> doors;
 	// The field generator's state after 645's draws, for whoever keeps the generator to take; later draws in the same
 	// step go on from it.
@@ -470,19 +470,19 @@ struct ScriptState {
 	// 776's and 777's changes, in order, until the field takes them; and whether a stand-in is made, for 94 and 777.
 	std::vector<StandInChange> standIns;
 	bool standIn = false;
-	// The Pokétch, save section 5's first bytes (game-scripts.md, Commands 305-308): `watch` holds `watchGiven` (305)
-	// and `watchAppMarkedBit`; bit N of `watchApps` app N is added (307). A new game has app 0.
+	// The Pokétch, save section 5's first bytes (game-scripts.md, Commands 305-308): `watch` holds `kWatchGiven` (305)
+	// and `kWatchAppMarkedBit`; bit N of `watchApps` app N is added (307). A new game has app 0.
 	std::uint8_t watch = 0;
 	std::uint32_t watchApps = 1;
 	// The cut-in 197 started, for whoever draws it, until it is over.
 	std::optional<CutIn> cutIn;
 	// 192's Surf, 191's Rock Climb or 193's Waterfall, until its script goes on.
 	std::optional<Mount> mount;
-	// Asked at `mountRideFrame`: the field makes the player surf and hop onto the faced tile, and clears this.
+	// Asked at `kMountRideFrame`: the field makes the player surf and hop onto the faced tile, and clears this.
 	bool surfAsked = false;
-	// Asked at `waterfallFrames`: the field puts the player two tiles ahead, past the waterfall, and clears this.
+	// Asked at `kWaterfallFrames`: the field puts the player two tiles ahead, past the waterfall, and clears this.
 	bool waterfallAsked = false;
-	// Asked at `mountRideFrame` of a climb: the field starts the climb and clears this.
+	// Asked at `kMountRideFrame` of a climb: the field starts the climb and clears this.
 	bool climbAsked = false;
 	// Asked by 195 and 196: the field sets the zone's weather to 0 and clears this.
 	bool clearWeather = false;
@@ -549,12 +549,12 @@ struct ScriptState {
 	std::optional<std::uint16_t> playerChange;
 	// Asked by 571: the healing machine's animation with this many balls, for whoever draws it to take.
 	std::optional<std::uint8_t> healMachine;
-	// The sequencer updates each sound player has left to play, 0 when quiet, `endless` for a sequence that never
+	// The sequencer updates each sound player has left to play, 0 when quiet, `kEndless` for a sequence that never
 	// ends. 73 and 78 start them, and whoever plays other sounds starts theirs too (`startSound`).
-	std::array<std::uint32_t, soundPlayers> playing{};
+	std::array<std::uint32_t, kSoundPlayers> playing{};
 	// Cycles of the sound clock since its last update.
 	std::uint32_t soundCycles = 0;
-	// Set by 78 to `jingleCountdown`; the next 79 waits it out once the jingle is over, and clears it.
+	// Set by 78 to `kJingleCountdown`; the next 79 waits it out once the jingle is over, and clears it.
 	std::uint8_t jingleWait = 0;
 	// The field music is paused, from 78 until the step 79 lets its script go on, for whoever plays music.
 	bool musicPaused = false;
@@ -570,7 +570,7 @@ struct ScriptState {
 	bool soundTick = false;
 	// Save section 10's special slot (game-scripts.md, Command 754): none until 754 writes it,
 	// since no save gives it here.
-	std::optional<std::array<std::uint8_t, specialSlotSize>> specialSlot;
+	std::optional<std::array<std::uint8_t, kSpecialSlotSize>> specialSlot;
 	// Save section 7's byte, which 557 sets to 1 and reads, and the profile's bit, which
 	// 557 sets (game-scripts.md, Command 557); play loads and saves them.
 	std::uint8_t section7Mark = 0;
@@ -589,7 +589,7 @@ struct ScriptState {
 	std::array<std::uint32_t, 4> journal{};
 	// Save section 27's group 1, which 568 reads, and group 2, which 566 writes.
 	std::array<Record, 4> group1{}, group2{};
-	// Section 27's bytes that 568 gives for kinds 2, 7, 11, 13, 14 and 19, in that order (`group1Kinds`); what
+	// Section 27's bytes that 568 gives for kinds 2, 7, 11, 13, 14 and 19, in that order (`kGroup1Kinds`); what
 	// writes them is not known (O60).
 	std::array<std::uint8_t, 6> kindBytes{};
 	// The battle asked for and not yet over: whoever runs battles takes it, and clears it when the battle is over,
@@ -627,13 +627,13 @@ Result<void> giftTaken(ScriptState &s, bool added);
 // Closes the starter screen 180 opened with the starter at `cursor` (0-2) picked.
 Result<void> chooseStarter(ScriptState &s, std::uint8_t cursor);
 
-// A variable by id (`firstSaved` and `firstTemporary` on); any other id is an error.
+// A variable by id (`kFirstSaved` and `kFirstTemporary` on); any other id is an error.
 Result<std::uint16_t> variable(const ScriptState &s, std::uint16_t id);
 Result<void> setVariable(ScriptState &s, std::uint16_t id, std::uint16_t value);
-// An operand that may name a variable: below `firstSaved` it is the number itself.
+// An operand that may name a variable: below `kFirstSaved` it is the number itself.
 Result<std::uint16_t> value(const ScriptState &s, std::uint16_t operand);
 
-// A flag by id (below `savedFlagCount` saved, `firstTemporaryFlag` on temporary). Flag 0 reads clear and setting it does nothing, as in the
+// A flag by id (below `savedFlagCount` saved, `kFirstTemporaryFlag` on temporary). Flag 0 reads clear and setting it does nothing, as in the
 // game; any other id is an error.
 Result<bool> flag(const ScriptState &s, std::uint16_t id);
 Result<void> setFlag(ScriptState &s, std::uint16_t id, bool on);

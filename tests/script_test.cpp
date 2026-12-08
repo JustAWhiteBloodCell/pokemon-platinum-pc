@@ -169,7 +169,7 @@ void saveAndLoad() {
 	s.playerChanges = 0x101;
 	s.playerChange = 0x100;
 	s.healMachine = 3;
-	s.playing = {0, 0, 5, 0, script::endless, 0, 0, 9};
+	s.playing = {0, 0, 5, 0, script::kEndless, 0, 0, 9};
 	s.soundCycles = 1234;
 	s.jingleWait = 15;
 	s.musicPaused = true;
@@ -533,7 +533,7 @@ void flow() {
 	};
 	script::ScriptState said;
 	PT_CHECK(script::start(said, one(tlf), {0, 0, 0}) && script::step(said, commands, one(tlf), lines));
-	PT_CHECK((said.message == script::Message{script::trainerBank, 62}) && said.windowOpen && said.contexts.size() == 1);
+	PT_CHECK((said.message == script::Message{script::kTrainerBank, 62}) && said.windowOpen && said.contexts.size() == 1);
 	lines.messageOut = true;
 	PT_CHECK(script::step(said, commands, one(tlf), lines) && said.contexts.empty() && !said.message && !said.windowOpen);
 	script::ScriptState noLine;
@@ -583,7 +583,7 @@ void flow() {
 		PT_CHECK(script::step(sb, commands, one(bdf), out));
 		++steps;
 	}
-	PT_CHECK(steps == script::boardFrames && sb.contexts.empty() && !sb.board && !sb.message);
+	PT_CHECK(steps == script::kBoardFrames && sb.contexts.empty() && !sb.board && !sb.message);
 	PT_CHECK(script::variable(sb, 0x8004) == 1 && script::variable(sb, 0x8005) == 1);
 	for (const auto &bad : {std::pair{std::uint8_t{3}, std::uint8_t{5}}, {std::uint8_t{4}, std::uint8_t{3}}}) {
 		Builder bb(1);
@@ -753,7 +753,7 @@ void flow() {
 	for (; fadelessSteps < 10 && !noFade.contexts.empty(); ++fadelessSteps) {
 		PT_CHECK(script::step(noFade, commands, one(fadelessFile)));
 	}
-	PT_CHECK(fadelessSteps - 1 == static_cast<int>(script::fadeTail));
+	PT_CHECK(fadelessSteps - 1 == static_cast<int>(script::kFadeTail));
 
 	// 3 sets its variable to the count and lowers it every other step; the script goes on 2 × count + 1 steps after
 	// the 3. A count of 0 wraps.
@@ -1424,7 +1424,7 @@ void movements() {
 		f.op(setNumber).u16(0x4000).u16(1);
 		f.op(cmd::end);
 		f.label("list");
-		f.u16(12).u16(2).u16(action).u16(1).u16(script::movementEnd).u16(0);
+		f.u16(12).u16(2).u16(action).u16(1).u16(script::kMovementEnd).u16(0);
 		return f.done();
 	};
 	{
@@ -1623,7 +1623,7 @@ void bagTests() {
 			PT_CHECK(script::step(s, commands, one(file)));
 			++steps;
 		}
-		PT_CHECK(steps == script::giftFrames && script::variable(s, 0x800C) == (added ? 1 : 0));
+		PT_CHECK(steps == script::kGiftFrames && script::variable(s, 0x800C) == (added ? 1 : 0));
 		PT_CHECK(!script::giftTaken(s, true));
 	}
 	// 293 asks for a battle with one trainer (a value) and waits for it; 236 then reads the result
@@ -1650,7 +1650,7 @@ void bagTests() {
 		f.op(readStarter).u16(0x8004).op(cmd::end);
 		const Blob file = f.done();
 		script::ScriptState s;
-		PT_CHECK(script::setVariable(s, script::starterVariable, 390) && script::start(s, one(file), {0, 0, 0}));
+		PT_CHECK(script::setVariable(s, script::kStarterVariable, 390) && script::start(s, one(file), {0, 0, 0}));
 		PT_CHECK(script::step(s, commands, one(file)) && s.contexts.empty() && script::variable(s, 0x8004) == 390);
 	}
 	// 98 and 99 ask the field to pause and let go a person's own movement, by id as written, and go on
@@ -1696,7 +1696,7 @@ void bagTests() {
 		f.op(bufferRivalStarter).u8(2).op(cmd::end);
 		const Blob file = f.done();
 		script::ScriptState s;
-		PT_CHECK(script::setVariable(s, script::starterVariable, static_cast<std::uint16_t>(picked)));
+		PT_CHECK(script::setVariable(s, script::kStarterVariable, static_cast<std::uint16_t>(picked)));
 		PT_CHECK(script::start(s, one(file), {0, 0, 0}) && script::step(s, commands, one(file)) && s.contexts.empty());
 		PT_CHECK(s.buffers[2] == script::Text::SpeciesName && s.bufferValues[2] == rival);
 		PT_CHECK(script::load(script::save(s)) == s);
@@ -1734,7 +1734,7 @@ void bagTests() {
 			if (steps == 1)
 				PT_CHECK(script::load(script::save(s)) == s);
 		}
-		PT_CHECK(steps == script::fieldRestartFrames + 1 && script::variable(s, 0x4000) == 1);
+		PT_CHECK(steps == script::kFieldRestartFrames + 1 && script::variable(s, 0x4000) == 1);
 	}
 	// 337 blanks the screens and goes on; a fade (188) shows them again (tools/harness/script_blank.py).
 	{
@@ -1974,7 +1974,7 @@ void bagTests() {
 			const Blob file = f.done();
 			script::ScriptState s;
 			PT_CHECK(script::start(s, one(file), {0, 2, 0}) && script::step(s, commands, one(file), {}));
-			PT_CHECK(s.menu && s.menu->shown && script::variable(s, 0x8004) == script::menuAsking);
+			PT_CHECK(s.menu && s.menu->shown && script::variable(s, 0x8004) == script::kMenuAsking);
 			PT_CHECK(s.menu->bank == (command == setUpOwnMenu ? 2 : 361) && s.menu->list == list);
 			PT_CHECK(script::load(script::save(s)) == s);
 			for (int k = 1; k < 80; ++k) {
@@ -1997,7 +1997,7 @@ void bagTests() {
 		PT_CHECK((run(setUpMenu, 1, {{20, a}}) == std::pair{std::optional<std::uint16_t>{7}, 24}));
 		PT_CHECK((run(setUpMenu, 1, {{4, a}, {5, a}}) == std::pair{std::optional<std::uint16_t>{7}, 9}));
 		PT_CHECK((run(setUpMenu, 1, {{10, down}, {16, down}, {24, a}}).first == 9));
-		PT_CHECK((run(setUpMenu, 1, {{10, b}}).first == script::menuCancelled));
+		PT_CHECK((run(setUpMenu, 1, {{10, b}}).first == script::kMenuCancelled));
 		PT_CHECK((run(setUpMenu, 0, {{10, b}, {20, a}}).first == 7));
 		PT_CHECK((run(setUpOwnMenu, 1, {{10, down}, {20, a}}).first == 9));
 		// With 4 options up from the first wraps to the last.
@@ -2006,7 +2006,7 @@ void bagTests() {
 		// does not wrap.
 		PT_CHECK((run(setUpList, 1, {{20, a}}) == std::pair{std::optional<std::uint16_t>{7}, 24}));
 		PT_CHECK((run(setUpList, 1, {{10, down}, {16, down}, {24, a}}).first == 9));
-		PT_CHECK((run(setUpList, 1, {{10, b}}).first == script::menuCancelled));
+		PT_CHECK((run(setUpList, 1, {{10, b}}).first == script::kMenuCancelled));
 		PT_CHECK((run(setUpList, 0, {{10, b}, {20, a}}).first == 7));
 		PT_CHECK((run(setUpList, 1, {{10, up}, {20, a}}, 5).first == 7));
 		{
@@ -2179,7 +2179,7 @@ void bagTests() {
 		in.usedRecords = 0b1000;
 		PT_CHECK(script::step(s, commands, one(file), in) && s.contexts.size() == 1 && script::variable(s, 0x8004) == 1);
 		PT_CHECK(s.specialSlot && (*s.specialSlot)[0] == 9 &&
-				 std::ranges::count(*s.specialSlot, std::uint8_t{0}) == static_cast<std::ptrdiff_t>(script::specialSlotSize - 1));
+				 std::ranges::count(*s.specialSlot, std::uint8_t{0}) == static_cast<std::ptrdiff_t>(script::kSpecialSlotSize - 1));
 		PT_CHECK(script::load(script::save(s)) == s);
 		PT_CHECK(script::step(s, commands, one(file), in) && script::variable(s, 0x8005) == 0);
 		PT_CHECK(script::step(s, commands, one(file), in) && s.contexts.empty());
@@ -2397,7 +2397,7 @@ void bagTests() {
 		PT_CHECK(room(1, {{1, 0}}) == 0u && room(1, {{1, 1}}) == 0u && room(1, {{1, 3}}) == 1u);
 		PT_CHECK(room(1, {{1, 1}, {5, 1}, {5, 1}, {5, 1}}) == 0u && room(1, {{1, 3}, {5, 1}, {5, 1}, {5, 1}}) == 1u);
 		PT_CHECK(room(1, {{5, 1}, {5, 1}, {5, 1}, {5, 1}}) == 0u && room(1, {{5, 1}, {5, 1}, {5, 3}, {5, 1}}) == 1u);
-		for (const std::uint16_t k : script::group1Kinds) {
+		for (const std::uint16_t k : script::kGroup1Kinds) {
 			PT_CHECK(room(k, {}, 0) == 0u && room(k, {}, 5) == 5u && room(k, {{static_cast<std::uint8_t>(k), 1}}, 5) == 0u);
 		}
 		PT_CHECK(!room(6, {}) && !room(9, {}) && room(9, {{9, 0}}) == 0u && !room(0, {}) && !room(20, {}));
@@ -2488,7 +2488,7 @@ void soundWaits() {
 		script::ScriptState s;
 		PT_CHECK(script::start(s, one(f), {0, 0, 0}) && script::step(s, commands, one(f), input) && s.contexts.empty());
 		const bool quiet = std::ranges::all_of(s.playing, [](std::uint32_t p) { return p == 0; }) && s.sounds.empty();
-		PT_CHECK(n == 8 ? s.playing[7] == script::endless && s.sounds.size() == 1 && s.sounds[0] == 8 : quiet);
+		PT_CHECK(n == 8 ? s.playing[7] == script::kEndless && s.sounds.size() == 1 && s.sounds[0] == 8 : quiet);
 		script::ScriptState bare;
 		PT_CHECK(script::start(bare, one(f), {0, 0, 0}) && !script::step(bare, commands, one(f), {}));
 	}
@@ -2548,13 +2548,13 @@ void soundWaits() {
 			++frames;
 			if (!cried && !s.cries.empty()) {
 				cried = true;
-				PT_CHECK(frames == 1 + script::cutInCryFrame && s.cries == std::vector<std::uint16_t>{390});
+				PT_CHECK(frames == 1 + script::kCutInCryFrame && s.cries == std::vector<std::uint16_t>{390});
 			}
 			if (frames == 1) {
 				PT_CHECK(s.cutIn == (script::CutIn{2, 390, 0}) && script::load(script::save(s)) == s);
 			}
 		}
-		PT_CHECK(cried && frames == 1 + script::cutInFrames && s.contexts.empty() && !s.cutIn);
+		PT_CHECK(cried && frames == 1 + script::kCutInFrames && s.contexts.empty() && !s.cutIn);
 		PT_CHECK(*script::variable(s, 0x8000) == 1 && *script::variable(s, 0x8001) == 2 && *script::variable(s, 0x8002) == 6);
 		PT_CHECK(s.buffers[1] == script::Text::MemberName && s.bufferValues[1] == 2);
 		const auto fails = [&](std::uint16_t command, bool moves) {
@@ -2622,7 +2622,7 @@ void soundWaits() {
 			}
 			++frames;
 		}
-		PT_CHECK(cutInAt == 2 && criedAt == 75 && askedAt == 125 && frames == 1 + script::mountFrames && !s.mount);
+		PT_CHECK(cutInAt == 2 && criedAt == 75 && askedAt == 125 && frames == 1 + script::kMountFrames && !s.mount);
 		PT_CHECK(s.cries == std::vector<std::uint16_t>{390});
 		Builder e(1);
 		e.entry(0);
@@ -2693,7 +2693,7 @@ void soundWaits() {
 			}
 			++frames;
 		}
-		PT_CHECK(cutInAt == 2 && criedAt == 75 && askedAt == 316 && frames == 1 + script::waterfallFrames && !s.mount);
+		PT_CHECK(cutInAt == 2 && criedAt == 75 && askedAt == 316 && frames == 1 + script::kWaterfallFrames && !s.mount);
 		Builder e(1);
 		e.entry(0);
 		e.op(waterfall).u16(1).op(cmd::end);
@@ -2713,7 +2713,7 @@ void soundWaits() {
 		PT_CHECK(*script::variable(s, 0x8005) == 0 && *script::variable(s, 0x8006) == 0 &&
 				 s.breakEffect == (script::Break{1, 0x8005, 0}) && script::load(script::save(s)) == s);
 		PT_CHECK(script::step(s, commands, one(f), input) && *script::variable(s, 0x8006) == 1 && s.contexts.empty());
-		for (int k = 2; k < script::breakFrames; ++k) {
+		for (int k = 2; k < script::kBreakFrames; ++k) {
 			PT_CHECK(script::step(s, commands, one(f), input));
 		}
 		PT_CHECK(*script::variable(s, 0x8005) == 0 && s.breakEffect);
@@ -2760,7 +2760,7 @@ void soundWaits() {
 		while (!s.contexts.empty() && frames < 40 && script::step(s, commands, one(f), input)) {
 			++frames;
 		}
-		PT_CHECK(frames == 1 + script::watchFrames && s.contexts.empty());
+		PT_CHECK(frames == 1 + script::kWatchFrames && s.contexts.empty());
 		PT_CHECK(*script::variable(s, 0x8000) == 0 && *script::variable(s, 0x8001) == 1);
 		PT_CHECK(*script::variable(s, 0x8002) == 1 && *script::variable(s, 0x8003) == 1 && *script::variable(s, 0x8005) == 0);
 		PT_CHECK(s.watch == 3 && s.watchApps == 0b11001);
@@ -2863,13 +2863,13 @@ void soundWaits() {
 	PT_CHECK(after([](Builder &b) { b.op(waitJingle); }, input) == 3);
 	// A jingle over before 79 still leaves its countdown: 3 + 30 steps.
 	script::ScriptState done;
-	done.jingleWait = script::jingleCountdown;
+	done.jingleWait = script::kJingleCountdown;
 	PT_CHECK(after([](Builder &b) { b.op(waitJingle); }, input, done) == 33);
 	// 76 starts the species' cry on player 0 and 77 waits for it as 75 does; with none playing, on at step 3.
 	input.cryOf = [](std::uint16_t species) -> rom::Result<std::optional<script::SoundLength>> {
 		if (species == 9)
 			return std::unexpected(rom::Error{"a bad wave"});
-		return script::SoundLength{script::cryPlayer, 38};
+		return script::SoundLength{script::kCryPlayer, 38};
 	};
 	const auto cry = [](Builder &b) { b.op(playCry).u16(25).u16(0).op(waitCry); };
 	PT_CHECK(after(cry, input) == 15);
@@ -2899,14 +2899,14 @@ void shopLists() {
 		put16(address, static_cast<std::uint16_t>(v));
 		put16(address + 2, static_cast<std::uint16_t>(v >> 16));
 	};
-	for (std::uint16_t i = 0; i < script::badgeMartPairs; ++i) {
-		put16(script::badgeMartAddress + 4 * i, static_cast<std::uint16_t>(100 + i));
-		put16(script::badgeMartAddress + 4 * i + 2, static_cast<std::uint16_t>(1 + i % 6));
+	for (std::uint16_t i = 0; i < script::kBadgeMartPairs; ++i) {
+		put16(script::kBadgeMartAddress + 4 * i, static_cast<std::uint16_t>(100 + i));
+		put16(script::kBadgeMartAddress + 4 * i + 2, static_cast<std::uint16_t>(1 + i % 6));
 	}
 	const auto badges = [&](std::uint8_t b) { return script::shopItems(code, base, script::Shop{true, 0}, b); };
 	PT_CHECK(badges(0) == std::vector<std::uint16_t>({100, 106, 112, 118}));
 	PT_CHECK(badges(0b1) && badges(0b1)->size() == 7 && badges(0b10000001) == *badges(0b11));
-	PT_CHECK(badges(0xFF) && badges(0xFF)->size() == script::badgeMartPairs);
+	PT_CHECK(badges(0xFF) && badges(0xFF)->size() == script::kBadgeMartPairs);
 	const std::uint32_t list = 0x02001000;
 	put32(formats::item::martListsAddress + 4 * 3, list);
 	put16(list, 17);
@@ -3112,14 +3112,14 @@ void doors() {
 			PT_CHECK(script::step(s, commands, one(file), in));
 			++steps;
 		}
-		PT_CHECK(steps == script::doorFrames && s.doors.at(0).animation == 1);
+		PT_CHECK(steps == script::kDoorFrames && s.doors.at(0).animation == 1);
 		PT_CHECK(s.sounds.size() == (m == 66 ? 2u : 1u));
 		steps = 0;
 		while (script::variable(s, 0x4000) == 1 && steps < 40) {
 			PT_CHECK(script::step(s, commands, one(file), in));
 			++steps;
 		}
-		PT_CHECK(steps == script::doorFrames && s.doors.empty() && s.contexts.empty());
+		PT_CHECK(steps == script::kDoorFrames && s.doors.empty() && s.contexts.empty());
 	}
 	// No door near: nothing is set up, and a later 363 fails; no field: 360 fails; tag 0 fails.
 	Builder g(1);

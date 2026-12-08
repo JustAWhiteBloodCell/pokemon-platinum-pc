@@ -77,7 +77,7 @@ Result<Flow> onMove(Machine &m) {
 	if (!offset) {
 		return std::unexpected(offset.error());
 	}
-	if (*who == standInObject && !m.state().standIn) {
+	if (*who == kStandInObject && !m.state().standIn) {
 		return fail("94 on object 0xf1 with no stand-in made (776)");
 	}
 	const std::int64_t start = static_cast<std::int64_t>(m.context().position) + *offset;
@@ -88,13 +88,13 @@ Result<Flow> onMove(Machine &m) {
 			return fail("94: the movement list runs past the file");
 		}
 		const MoveStep st{rom::le16(file, static_cast<std::size_t>(at)), rom::le16(file, static_cast<std::size_t>(at) + kMoveCountAt)};
-		if (st.action == movementEnd) {
+		if (st.action == kMovementEnd) {
 			break;
 		}
 		if (!action(st.action)) {
 			return fail(std::format("94: movement action {} has no known meaning", st.action));
 		}
-		if (request.steps.size() == movementMostSteps) {
+		if (request.steps.size() == kMovementMostSteps) {
 			return fail("94: the movement list is longer than any the game has");
 		}
 		request.steps.push_back(st);
@@ -283,7 +283,7 @@ Result<Flow> onSetMovement(Machine &m) {
 	if (!m.input().movementOf) {
 		return fail("109 asks for the people, and no field is given here");
 	}
-	if (*who == playerObject) {
+	if (*who == kPlayerObject) {
 		return fail("109 on the player (255) is not known");
 	}
 	if (!m.input().movementOf(*who)) {

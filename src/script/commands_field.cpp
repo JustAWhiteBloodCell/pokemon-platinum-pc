@@ -49,17 +49,17 @@ Result<Door *> tagged(Machine &m, Command command) {
 
 // The sound a door's open (animation 0) or close makes, by the door's model (game-scripts.md, Commands 360-364).
 std::optional<std::uint16_t> doorSound(std::uint16_t model, std::uint8_t animation) {
-	constexpr std::array<std::uint16_t, 6> heavy{70, 75, 298, 427, 456, 484};
-	constexpr std::uint16_t sliding = 442;
-	constexpr std::uint16_t heavyOpens = 1544, slidingOpens = 1492, opens = 1541, closes = 1543;
-	const bool isHeavy = std::ranges::contains(heavy, model);
-	if (animation == doorOpens) {
-		return isHeavy ? heavyOpens : model == sliding ? slidingOpens : opens;
+	constexpr std::array<std::uint16_t, 6> kHeavy{70, 75, 298, 427, 456, 484};
+	constexpr std::uint16_t kSliding = 442;
+	constexpr std::uint16_t kHeavyOpens = 1544, kSlidingOpens = 1492, kOpens = 1541, kCloses = 1543;
+	const bool isHeavy = std::ranges::contains(kHeavy, model);
+	if (animation == kDoorOpens) {
+		return isHeavy ? kHeavyOpens : model == kSliding ? kSlidingOpens : kOpens;
 	}
-	if (isHeavy || model == sliding) {
+	if (isHeavy || model == kSliding) {
 		return std::nullopt;
 	}
-	return closes;
+	return kCloses;
 }
 
 Commands::Meaning animate(Command command, std::uint8_t animation) {
@@ -95,7 +95,7 @@ Result<Flow> onCountDown(Machine &m) {
 // 161 (game-scripts.md, Command 161): the field map starts again after a screen.
 Result<Flow> onRestartField(Machine &m) {
 	m.context().until = Until::Field;
-	m.context().wait = fieldRestartFrames - 1;
+	m.context().wait = kFieldRestartFrames - 1;
 	return Flow::Yield;
 }
 
@@ -107,13 +107,13 @@ Result<Flow> onBlankScreens(Machine &m) {
 
 // 645 (game-scripts.md, Command 645): a and b, each a value; draws from the field generator as the game does.
 Result<Flow> onPickWarps(Machine &m) {
-	constexpr std::array<std::array<std::uint16_t, 6>, 3> rows{{{271, 272, 273, 518, 519, 520},
+	constexpr std::array<std::array<std::uint16_t, 6>, 3> kRows{{{271, 272, 273, 518, 519, 520},
 																{521, 522, 523, 524, 525, 526},
 																{527, 528, 529, 530, 531, 532}}};
-	constexpr std::uint16_t aLimit = 3, bLimit = 30, aZone = 270, bZone = 268, drawZone = 269;
-	constexpr std::uint16_t percent = 100, drawBelow = 25;
-	constexpr std::uint16_t edgeX = 11, farX = 20, topZ = 1, bottomZ = 20;
-	constexpr std::uint8_t noneKept = kWarpsChanged, edgeTopKept = 0, farKept = 1, edgeBottomKept = 2, otherKept = 3;
+	constexpr std::uint16_t kALimit = 3, kBLimit = 30, kAZone = 270, kBZone = 268, kDrawZone = 269;
+	constexpr std::uint16_t kPercent = 100, kDrawBelow = 25;
+	constexpr std::uint16_t kEdgeX = 11, kFarX = 20, kTopZ = 1, kBottomZ = 20;
+	constexpr std::uint8_t kNoneKept = kWarpsChanged, kEdgeTopKept = 0, kFarKept = 1, kEdgeBottomKept = 2, kOtherKept = 3;
 	auto read = values<2>(m);
 	if (!read) {
 		return std::unexpected(read.error());
@@ -125,28 +125,28 @@ Result<Flow> onPickWarps(Machine &m) {
 	}
 	const auto [a, b] = v;
 	std::uint16_t zone = 0;
-	if (a >= aLimit) {
-		zone = aZone;
-	} else if (b >= bLimit) {
-		zone = bZone;
+	if (a >= kALimit) {
+		zone = kAZone;
+	} else if (b >= kBLimit) {
+		zone = kBZone;
 	} else {
 		auto first = fieldDraw(m, "645");
 		if (!first) {
 			return std::unexpected(first.error());
 		}
-		if (*first % percent < drawBelow) {
-			zone = drawZone;
+		if (*first % kPercent < kDrawBelow) {
+			zone = kDrawZone;
 		} else {
 			auto second = fieldDraw(m, "645");
 			if (!second) {
 				return std::unexpected(second.error());
 			}
-			zone = rows.at(a).at(*second % rows[0].size());
+			zone = kRows.at(a).at(*second % kRows[0].size());
 		}
 	}
 	const auto [x, z] = *at;
-	const std::uint8_t edgeKept = z == topZ ? edgeTopKept : z == bottomZ ? edgeBottomKept : noneKept;
-	const std::uint8_t kept = x == edgeX ? edgeKept : x == farX ? farKept : otherKept;
+	const std::uint8_t edgeKept = z == kTopZ ? kEdgeTopKept : z == kBottomZ ? kEdgeBottomKept : kNoneKept;
+	const std::uint8_t kept = x == kEdgeX ? edgeKept : x == kFarX ? kFarKept : kOtherKept;
 	for (std::uint8_t i = 0; i < kWarpsChanged; ++i) {
 		if (i != kept) {
 			m.state().warpChanges.push_back(WarpChange{i, zone});
@@ -182,21 +182,21 @@ Result<Flow> onMarkSpot(Machine &m) {
 	}
 	const std::array<std::uint16_t, 3> v = *read;
 	using Spots = std::array<std::array<std::uint16_t, 2>, 7>;
-	constexpr std::array<std::pair<std::uint16_t, Spots>, 3> tables{{
+	constexpr std::array<std::pair<std::uint16_t, Spots>, 3> kTables{{
 		{588, {{{4, 7}, {5, 5}, {5, 9}, {7, 7}, {9, 5}, {9, 9}, {10, 7}}}},
 		{590, {{{3, 7}, {5, 7}, {7, 5}, {7, 7}, {7, 9}, {9, 7}, {11, 7}}}},
 		{592, {{{5, 5}, {5, 7}, {5, 9}, {7, 7}, {9, 5}, {9, 7}, {9, 9}}}},
 	}};
-	constexpr std::uint16_t hitSound = 0x5CF, all = 0x7F, done = 0x104;
-	const auto table = std::ranges::find(tables, v[0], &std::pair<std::uint16_t, Spots>::first);
-	if (table == tables.end()) {
+	constexpr std::uint16_t kHitSound = 0x5CF, kAll = 0x7F, kDone = 0x104;
+	const auto table = std::ranges::find(kTables, v[0], &std::pair<std::uint16_t, Spots>::first);
+	if (table == kTables.end()) {
 		return Flow::Continue;
 	}
 	const auto spot = std::ranges::find(table->second, std::array<std::uint16_t, 2>{v[1], v[2]});
 	if (spot == table->second.end()) {
 		return Flow::Continue;
 	}
-	if (auto asked = askSound(m, hitSound); !asked) {
+	if (auto asked = askSound(m, kHitSound); !asked) {
 		return std::unexpected(asked.error());
 	}
 	auto held = variable(m.state(), *mask);
@@ -204,8 +204,8 @@ Result<Flow> onMarkSpot(Machine &m) {
 		return std::unexpected(held.error());
 	}
 	auto now = static_cast<std::uint16_t>(*held | (1u << (spot - table->second.begin())));
-	if (now == all) {
-		now = done;
+	if (now == kAll) {
+		now = kDone;
 	}
 	if (auto set = setVariable(m.state(), *mask, now); !set) {
 		return std::unexpected(set.error());
@@ -223,7 +223,7 @@ Result<Flow> onCutIn(Machine &m) {
 	}
 	m.state().cutIn = CutIn{static_cast<std::uint8_t>(*slot), (*m.input().partySpecies)[*slot], 0};
 	m.context().until = Until::Frames;
-	m.context().wait = cutInFrames - 1;
+	m.context().wait = kCutInFrames - 1;
 	return Flow::Yield;
 }
 
@@ -246,7 +246,7 @@ Result<Flow> onHealMachine(Machine &m) {
 	}
 	const auto count = static_cast<std::uint8_t>(*balls);
 	m.state().healMachine = count;
-	m.context().wait = static_cast<std::uint16_t>(healMachineFrames + healMachineBallFrames * count - 1);
+	m.context().wait = static_cast<std::uint16_t>(kHealMachineFrames + kHealMachineBallFrames * count - 1);
 	return Flow::Yield;
 }
 
@@ -263,24 +263,24 @@ Result<Flow> onStartFade(Machine &m) {
 	if (steps == 0 || stepFrames == 0) {
 		return fail("188: a fade needs at least one step of at least one frame");
 	}
-	if (kind > fadeIn) {
+	if (kind > kFadeIn) {
 		return fail(std::format("188: fade kind {} is not run yet", kind));
 	}
 	bool white = m.state().fade && m.state().fade->white;
-	if (colour == fadeWhite) {
+	if (colour == kFadeWhite) {
 		white = true;
-	} else if (colour != fadeKeepColour) {
+	} else if (colour != kFadeKeepColour) {
 		white = false;
 	}
-	m.state().fade = Fade{kind == fadeIn, white, steps, stepFrames, 0};
+	m.state().fade = Fade{kind == kFadeIn, white, steps, stepFrames, 0};
 	m.state().screensBlank = false;
 	return Flow::Continue;
 }
 
 Result<Flow> onWaitFade(Machine &m) {
 	if (!m.state().fade || m.state().fade->elapsed >= fadeFrames(*m.state().fade)) {
-		// With no fade running the game still takes fadeTail frames.
-		m.context().wait = fadeTail - 1;
+		// With no fade running the game still takes kFadeTail frames.
+		m.context().wait = kFadeTail - 1;
 		return Flow::Yield;
 	}
 	m.context().until = Until::Fade;
@@ -289,11 +289,11 @@ Result<Flow> onWaitFade(Machine &m) {
 
 // 360-364 (game-scripts.md, Commands 360-364): doors by their tag.
 Result<Flow> onSetUpDoor(Machine &m) {
-	constexpr std::size_t firstValue = 2;  // the block's x and z are numbers; the tile's x and z values
+	constexpr std::size_t kFirstValue = 2;  // the block's x and z are numbers; the tile's x and z values
 	std::array<std::uint16_t, 4> v{};
 	for (std::size_t i = 0; i < v.size(); ++i) {
 		auto got = m.u16();
-		if (got && i >= firstValue) {
+		if (got && i >= kFirstValue) {
 			got = value(m.state(), *got);
 		}
 		if (!got) {
@@ -305,13 +305,13 @@ Result<Flow> onSetUpDoor(Machine &m) {
 	if (!tag) {
 		return std::unexpected(tag.error());
 	}
-	constexpr std::uint32_t blockTiles = 32;
-	const std::uint32_t x = v[0] * blockTiles + v[2], z = v[1] * blockTiles + v[3];
-	constexpr std::uint32_t mostTile = 0xFFFF;
-	if (x > mostTile || z > mostTile) {
+	constexpr std::uint32_t kBlockTiles = 32;
+	const std::uint32_t x = v[0] * kBlockTiles + v[2], z = v[1] * kBlockTiles + v[3];
+	constexpr std::uint32_t kMostTile = 0xFFFF;
+	if (x > kMostTile || z > kMostTile) {
 		return fail(std::format("360: tile ({}, {}) is past the map's reach", x, z));
 	}
-	if (*tag == 0 || m.state().doors.size() >= mostDoors) {
+	if (*tag == 0 || m.state().doors.size() >= kMostDoors) {
 		return fail(std::format("360: tag {} with {} doors set up", *tag, m.state().doors.size()));
 	}
 	if (!m.input().doorAt) {
@@ -320,7 +320,7 @@ Result<Flow> onSetUpDoor(Machine &m) {
 	const auto model = m.input().doorAt(static_cast<std::uint16_t>(x), static_cast<std::uint16_t>(z));
 	if (model) {
 		m.state().doors.push_back(Door{*tag, static_cast<std::uint16_t>(x), static_cast<std::uint16_t>(z), *model,
-									   doorStill, 0});
+									   kDoorStill, 0});
 	}
 	return Flow::Continue;
 }
@@ -385,8 +385,8 @@ void addFieldCommands(Commands &c) {
 	c.set(Command::MarkSpot, onMarkSpot);
 	c.set(Command::CutIn, onCutIn);
 	c.set(Command::RockClimb, mount(Command::RockClimb, MountKind::Climb, 0));
-	c.set(Command::Surf, mount(Command::Surf, MountKind::Surf, mountFrames));
-	c.set(Command::Waterfall, mount(Command::Waterfall, MountKind::Waterfall, waterfallFrames));
+	c.set(Command::Surf, mount(Command::Surf, MountKind::Surf, kMountFrames));
+	c.set(Command::Waterfall, mount(Command::Waterfall, MountKind::Waterfall, kWaterfallFrames));
 	c.set(Command::Flash, onClearWeather);
 	c.set(Command::Defog, onClearWeather);
 	c.set(Command::StartBreak, onStartBreak);
@@ -396,8 +396,8 @@ void addFieldCommands(Commands &c) {
 	c.set(Command::StartFade, onStartFade);
 	c.set(Command::WaitFade, onWaitFade);
 	c.set(Command::SetUpDoor, onSetUpDoor);
-	c.set(Command::OpenDoor, animate(Command::OpenDoor, doorOpens));
-	c.set(Command::CloseDoor, animate(Command::CloseDoor, doorCloses));
+	c.set(Command::OpenDoor, animate(Command::OpenDoor, kDoorOpens));
+	c.set(Command::CloseDoor, animate(Command::CloseDoor, kDoorCloses));
 	c.set(Command::WaitDoor, onWaitDoor);
 	c.set(Command::FreeDoor, onFreeDoor);
 }

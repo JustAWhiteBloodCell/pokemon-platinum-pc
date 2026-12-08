@@ -155,7 +155,7 @@ public:
 
 	// Moves to `relative` bytes from the current position, which must stay inside the file.
 	Result<void> jump(std::int32_t relative);
-	// As jump, keeping the current position to come back to; at most callDepth deep.
+	// As jump, keeping the current position to come back to; at most kCallDepth deep.
 	Result<void> call(std::int32_t relative);
 	Result<void> back();
 
@@ -189,7 +189,7 @@ private:
 // its text is out (its printing is not modelled here), the pad when A is pressed, and the field whether anyone is
 // mid-step.
 // More commands than this in one context in one frame is a script that never yields: an error, not a hang.
-inline constexpr std::size_t commandsPerFrame = 4096;
+inline constexpr std::size_t kCommandsPerFrame = 4096;
 
 // Sound `length` starts on its player, ending the one there (docs/re/sound.md, Length).
 Result<void> startSound(ScriptState &state, const SoundLength &length);
@@ -199,11 +199,11 @@ Result<void> start(ScriptState &state, const Files &files, const formats::Script
 
 // Runs context `index` until it yields, ends or fails. Ending leaves the context in place; step removes it.
 Result<Flow> run(ScriptState &state, const Commands &commands, const Files &files, const Input &input,
-				 std::size_t index, rom::Bytes file, std::size_t limit = commandsPerFrame);
+				 std::size_t index, rom::Bytes file, std::size_t limit = kCommandsPerFrame);
 
 // One frame: every context in order counts its wait down, keeps waiting for what it waits for, or runs; contexts that
 // end are removed. The first failure stops the frame and is returned; its context stays, at the command that failed.
 Result<void> step(ScriptState &state, const Commands &commands, const Files &files, const Input &input = {},
-				  std::size_t limit = commandsPerFrame);
+				  std::size_t limit = kCommandsPerFrame);
 
 }  // namespace pt::script

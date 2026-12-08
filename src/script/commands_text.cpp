@@ -60,13 +60,13 @@ Commands::Meaning setUp(Command command) {
 		if (!answer) {
 			return std::unexpected(answer.error());
 		}
-		if (auto set = setVariable(m.state(), *answer, menuAsking); !set) {
+		if (auto set = setVariable(m.state(), *answer, kMenuAsking); !set) {
 			return fail(std::format("{}: {}", command, set.error().message));
 		}
-		constexpr std::uint16_t choiceTexts = 361;
-		const std::uint16_t bank = command == Command::SetUpOwnMenu ? m.context().messages : choiceTexts;
-		constexpr std::uint8_t cancelBit = 1;
-		m.state().menu = Menu{b[0], b[1], b[2], (b[3] & cancelBit) != 0, *answer, bank, {}, false, 0};
+		constexpr std::uint16_t kChoiceTexts = 361;
+		const std::uint16_t bank = command == Command::SetUpOwnMenu ? m.context().messages : kChoiceTexts;
+		constexpr std::uint8_t kCancelBit = 1;
+		m.state().menu = Menu{b[0], b[1], b[2], (b[3] & kCancelBit) != 0, *answer, bank, {}, false, 0};
 		return Flow::Continue;
 	};
 }
@@ -164,12 +164,12 @@ Result<Flow> onBufferRivalStarter(Machine &m) {
 	if (*n >= bufferCount) {
 		return std::unexpected(Error{std::format("message buffer {} is past the {} kept", *n, bufferCount)});
 	}
-	auto picked = variable(m.state(), starterVariable);
+	auto picked = variable(m.state(), kStarterVariable);
 	if (!picked) {
 		return std::unexpected(picked.error());
 	}
 	m.state().buffers[*n] = Text::SpeciesName;
-	m.state().bufferValues[*n] = *picked == starters[0] ? starters[1] : *picked == starters[1] ? starters[2] : starters[0];
+	m.state().bufferValues[*n] = *picked == kStarters[0] ? kStarters[1] : *picked == kStarters[1] ? kStarters[2] : kStarters[0];
 	return Flow::Continue;
 }
 
@@ -211,10 +211,10 @@ Result<Flow> onShowBoard(Machine &m) {
 	if (!unused) {
 		return std::unexpected(unused.error());
 	}
-	if (*style > boardMostStyle) {
+	if (*style > kBoardMostStyle) {
 		return fail(std::format("54: signboard style {} is not one the scripts use", *style));
 	}
-	m.state().board = Board{*style, *picture, boardRequest::none, 0};
+	m.state().board = Board{*style, *picture, boardRequest::kNone, 0};
 	m.state().message = Message{m.context().messages, *index};
 	m.context().until = Until::MessageOut;
 	return Flow::Yield;
@@ -227,10 +227,10 @@ Result<Flow> onBuildBoard(Machine &m) {
 	if (!picture) {
 		return std::unexpected(picture.error());
 	}
-	if (*style > builtBoardMostStyle) {
+	if (*style > kBuiltBoardMostStyle) {
 		return fail(std::format("55: signboard style {} is not one the scripts use", *style));
 	}
-	m.state().board = Board{*style, *picture, boardRequest::build, 0};
+	m.state().board = Board{*style, *picture, boardRequest::kBuild, 0};
 	return Flow::Continue;
 }
 
@@ -242,10 +242,10 @@ Result<Flow> onBoardRequest(Machine &m) {
 	if (!m.state().board) {
 		return fail("56: there is no signboard");
 	}
-	if (*request == boardRequest::remove) {
+	if (*request == boardRequest::kRemove) {
 		m.state().board.reset();
 		m.state().message.reset();
-	} else if (*request == boardRequest::close || *request == boardRequest::open) {
+	} else if (*request == boardRequest::kClose || *request == boardRequest::kOpen) {
 		m.state().board->request = *request;
 		m.state().board->frames = 0;
 	} else {
@@ -255,7 +255,7 @@ Result<Flow> onBoardRequest(Machine &m) {
 }
 
 Result<Flow> onWaitBoard(Machine &m) {
-	if (!m.state().board || m.state().board->request == boardRequest::none) {
+	if (!m.state().board || m.state().board->request == boardRequest::kNone) {
 		return Flow::Continue;
 	}
 	m.context().until = Until::Board;
@@ -281,8 +281,8 @@ Result<Flow> onAddOption(Machine &m) {
 	if (!menu || menu->shown) {
 		return fail("66: there is no choice menu being set up");
 	}
-	if (menu->options.size() >= menuMostOptions) {
-		return fail(std::format("66: a choice menu holds at most {} options", menuMostOptions));
+	if (menu->options.size() >= kMenuMostOptions) {
+		return fail(std::format("66: a choice menu holds at most {} options", kMenuMostOptions));
 	}
 	menu->options.push_back(MenuOption{*entry, *option});
 	return Flow::Continue;
@@ -299,8 +299,8 @@ Result<Flow> onAddListOption(Machine &m) {
 	if (!menu || menu->shown || !menu->list) {
 		return fail("70: there is no list menu being set up");
 	}
-	if (menu->options.size() >= menuMostOptions) {
-		return fail(std::format("70: a list menu holds at most {} options", menuMostOptions));
+	if (menu->options.size() >= kMenuMostOptions) {
+		return fail(std::format("70: a list menu holds at most {} options", kMenuMostOptions));
 	}
 	const auto low = [](std::uint16_t x) { return static_cast<std::uint8_t>(x); };
 	menu->options.push_back(MenuOption{low(v[0]), low(v[2]), low(v[1])});
@@ -344,7 +344,7 @@ Result<Flow> onTrainerLine(Machine &m) {
 	if (!entry) {
 		return fail(std::format("230: trainer {}, kind {}: the trainer has no line of that kind", *trainer, *kind));
 	}
-	m.state().message = Message{trainerBank, *entry};
+	m.state().message = Message{kTrainerBank, *entry};
 	m.state().windowOpen = true;
 	m.context().until = Until::MessageOut;
 	return Flow::Yield;

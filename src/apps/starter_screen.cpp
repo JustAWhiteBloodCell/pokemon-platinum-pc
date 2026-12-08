@@ -143,7 +143,7 @@ void stepStarter(StarterScreen &s, input::Actions pressed, const StarterText &te
 		break;
 	case StarterStage::Zoom:
 		if (t == 6) {
-			s.cry = script::starters[s.cursor];
+			s.cry = script::kStarters[s.cursor];
 		} else if (t == 7) {
 			show(s, static_cast<std::uint16_t>(kStarterAsk + s.cursor));
 		} else if (t == kZoomTicks) {

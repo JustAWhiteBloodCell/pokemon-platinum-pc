@@ -12,13 +12,13 @@ namespace {
 
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
-constexpr std::uint16_t entryEnd = 0xFD13;
+constexpr std::uint16_t kEntryEnd = 0xFD13;
 
-// The choice menu's answer this frame, if it ends: keys count from `menuDeaf` frames after 67, one a frame, A before B
+// The choice menu's answer this frame, if it ends: keys count from `kMenuDeaf` frames after 67, one a frame, A before B
 // before up before down; up and down wrap only with 4 or more options, and never in 68's list (game-scripts.md,
 // Choice menus, List menus).
 std::optional<std::uint16_t> answered(Menu &menu, const Input &input) {
-	if (++menu.age < menuDeaf) {
+	if (++menu.age < kMenuDeaf) {
 		return std::nullopt;
 	}
 	const auto count = static_cast<std::uint8_t>(menu.options.size());
@@ -27,7 +27,7 @@ std::optional<std::uint16_t> answered(Menu &menu, const Input &input) {
 		return menu.options[menu.cursor].value;
 	}
 	if ((input.pressed & pad::b) != 0) {
-		return menu.cancel ? std::optional<std::uint16_t>{menuCancelled} : std::nullopt;
+		return menu.cancel ? std::optional<std::uint16_t>{kMenuCancelled} : std::nullopt;
 	}
 	if ((input.pressed & pad::up) != 0) {
 		menu.cursor = menu.cursor > 0 ? static_cast<std::uint8_t>(menu.cursor - 1)
@@ -48,9 +48,9 @@ std::optional<std::uint16_t> leftSign(ScriptState &state, Until until, const Inp
 	if (until == Until::Leave && (input.pressed & (pad::a | pad::b)) != 0) {
 		return 0;
 	}
-	constexpr std::array<std::uint16_t, 4> ways{pad::up, pad::down, pad::left, pad::right};
-	for (std::uint8_t f = 0; f < ways.size(); ++f) {
-		if ((input.pressed & ways[f]) != 0) {
+	constexpr std::array<std::uint16_t, 4> kWays{pad::up, pad::down, pad::left, pad::right};
+	for (std::uint8_t f = 0; f < kWays.size(); ++f) {
+		if ((input.pressed & kWays[f]) != 0) {
 			state.turnPlayer = f;
 			return 0;
 		}
@@ -95,7 +95,7 @@ Result<Next> afterCalled(ScriptState &state, Context &, const Input &) { return 
 Result<Next> afterMoved(ScriptState &state, Context &, const Input &) { return holdIf(state.moving > 0); }
 Result<Next> afterBattle(ScriptState &state, Context &, const Input &) { return holdIf(state.battle.has_value()); }
 Result<Next> afterBoard(ScriptState &state, Context &, const Input &) {
-	return holdIf(state.board && state.board->request != boardRequest::none);
+	return holdIf(state.board && state.board->request != boardRequest::kNone);
 }
 Result<Next> afterShop(ScriptState &state, Context &, const Input &) { return holdIf(state.shop.has_value()); }
 Result<Next> afterStarter(ScriptState &state, Context &, const Input &) { return holdIf(state.starterScreen); }
@@ -144,7 +144,7 @@ Result<Next> afterDoor(ScriptState &state, Context &c, const Input &) {
 	if (door == state.doors.end()) {
 		return fail(std::format("361 waits for door {}, which 362 freed", c.answer));
 	}
-	return holdIf(door->animation != doorStill && door->elapsed < doorFrames);
+	return holdIf(door->animation != kDoorStill && door->elapsed < kDoorFrames);
 }
 
 // Once `waiting` is over, the variable in `answer` gets `result`.
@@ -167,12 +167,12 @@ Result<Next> afterSave(ScriptState &state, Context &c, const Input &) {
 // 75 waits on its player and 79 on the jingle's, then the sound's tail; 79 also waits out 78's countdown.
 Result<Next> afterSound(ScriptState &state, Context &c, const Input &) {
 	const bool jingle = c.until == Until::Jingle;
-	const std::size_t player = jingle ? jinglePlayer : c.answer;
-	if (player < soundPlayers && state.playing[player] > 0) {
+	const std::size_t player = jingle ? kJinglePlayer : c.answer;
+	if (player < kSoundPlayers && state.playing[player] > 0) {
 		return Next::Hold;
 	}
 	const std::uint32_t countdown = jingle ? std::exchange(state.jingleWait, 0) : 0;
-	c.wait = static_cast<std::uint16_t>(soundTail - 1 + jingleCountFrames * countdown);
+	c.wait = static_cast<std::uint16_t>(kSoundTail - 1 + kJingleCountFrames * countdown);
 	c.until = jingle ? Until::Resume : Until::Frames;
 	return Next::Hold;
 }
@@ -207,7 +207,7 @@ Result<Next> afterMenu(ScriptState &state, Context &c, const Input &input) {
 	if (answer) {
 		state.menu.reset();
 	}
-	return answerThen(state, c, answer, menuAfter - 1);
+	return answerThen(state, c, answer, kMenuAfter - 1);
 }
 
 Result<Next> afterSign(ScriptState &state, Context &c, const Input &input) {
@@ -227,8 +227,8 @@ Result<Next> afterResume(ScriptState &state, Context &, const Input &) {
 }
 
 // Each wait's check, by `Until`.
-constexpr std::array<Wait, static_cast<std::size_t>(lastUntil) + 1> kWaits = [] {
-	std::array<Wait, static_cast<std::size_t>(lastUntil) + 1> w{};
+constexpr std::array<Wait, static_cast<std::size_t>(kLastUntil) + 1> kWaits = [] {
+	std::array<Wait, static_cast<std::size_t>(kLastUntil) + 1> w{};
 	w.fill(afterFrames);
 	const auto at = [&w](Until u, Wait f) { w[static_cast<std::size_t>(u)] = f; };
 	at(Until::MessageOut, afterMessage);
@@ -303,7 +303,7 @@ Result<void> Machine::jump(std::int32_t relative) {
 Result<void> Machine::call(std::int32_t relative) {
 	Context &c = context();
 	// The game refuses the push of a full stack and jumps anyway, so its return would go astray; here it is an error.
-	if (c.stack.size() >= callDepth) {
+	if (c.stack.size() >= kCallDepth) {
 		return fail("call stack full");
 	}
 	const std::uint32_t from = c.position;
@@ -354,7 +354,7 @@ Result<void> start(ScriptState &state, const Files &files, const formats::Script
 	const rom::Bytes data = *bytes;
 	std::size_t at = 0, first = data.size(), position = 0;
 	for (std::size_t n = 0;; ++n) {
-		if (!rom::fits(data, at, 2) || rom::le16(data, at) == entryEnd || at >= first || !rom::fits(data, at, 4)) {
+		if (!rom::fits(data, at, 2) || rom::le16(data, at) == kEntryEnd || at >= first || !rom::fits(data, at, 4)) {
 			return fail(std::format("script file {} has no entry {}", ref.file, ref.entry));
 		}
 		const std::int64_t target = static_cast<std::int64_t>(at) + 4 + static_cast<std::int32_t>(rom::le32(data, at));
@@ -414,11 +414,11 @@ Result<Flow> run(ScriptState &state, const Commands &commands, const Files &file
 }
 
 Result<void> startSound(ScriptState &state, const SoundLength &length) {
-	if (length.player >= soundPlayers) {
-		return fail(std::format("sound player {} is past the last, {}", length.player, soundPlayers - 1));
+	if (length.player >= kSoundPlayers) {
+		return fail(std::format("sound player {} is past the last, {}", length.player, kSoundPlayers - 1));
 	}
 	state.playing[length.player] =
-		length.updates && *length.updates < endless - soundStartUpdates ? *length.updates + soundStartUpdates : endless;
+		length.updates && *length.updates < kEndless - kSoundStartUpdates ? *length.updates + kSoundStartUpdates : kEndless;
 	return {};
 }
 
@@ -430,17 +430,17 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 	const std::uint32_t updates = state.soundCycles / formats::sound::updateCycles;
 	state.soundCycles %= formats::sound::updateCycles;
 	for (std::uint32_t &left : state.playing) {
-		if (left != endless) {
+		if (left != kEndless) {
 			left -= std::min(left, updates);
 		}
 	}
-	if (state.board && state.board->request != boardRequest::none &&
-		++state.board->frames >= (state.board->request == boardRequest::build ? 1 : boardFrames)) {
-		state.board->request = boardRequest::none;
+	if (state.board && state.board->request != boardRequest::kNone &&
+		++state.board->frames >= (state.board->request == boardRequest::kBuild ? 1 : kBoardFrames)) {
+		state.board->request = boardRequest::kNone;
 		state.board->frames = 0;
 	}
 	for (Door &d : state.doors) {
-		if (d.animation != doorStill && d.elapsed < doorFrames) {
+		if (d.animation != kDoorStill && d.elapsed < kDoorFrames) {
 			++d.elapsed;
 		}
 	}
@@ -451,29 +451,29 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 	if (state.fade && state.fade->elapsed < fadeFrames(*state.fade)) {
 		++state.fade->elapsed;
 	}
-	if (state.cutIn && ++state.cutIn->elapsed == cutInCryFrame) {
+	if (state.cutIn && ++state.cutIn->elapsed == kCutInCryFrame) {
 		state.cries.push_back(state.cutIn->species);
 	}
-	if (state.cutIn && state.cutIn->elapsed >= cutInFrames) {
+	if (state.cutIn && state.cutIn->elapsed >= kCutInFrames) {
 		state.cutIn.reset();
 	}
 	if (state.mount) {
 		Mount &m = *state.mount;
-		if (++m.elapsed == mountCutInFrame) {
+		if (++m.elapsed == kMountCutInFrame) {
 			state.cutIn = CutIn{m.slot, m.species, 0};
 		}
 		// By MountKind: what the field is asked for.
-		constexpr std::array<bool ScriptState::*, 3> asks{&ScriptState::surfAsked, &ScriptState::climbAsked,
+		constexpr std::array<bool ScriptState::*, 3> kAsks{&ScriptState::surfAsked, &ScriptState::climbAsked,
 														  &ScriptState::waterfallAsked};
 		const auto kind = static_cast<std::size_t>(m.kind);
-		if (m.elapsed == mountAsks[kind]) {
-			state.*asks[kind] = true;
+		if (m.elapsed == kMountAsks[kind]) {
+			state.*kAsks[kind] = true;
 		}
-		if (const auto end = mountEnds[kind]; end && m.elapsed >= *end) {
+		if (const auto end = kMountEnds[kind]; end && m.elapsed >= *end) {
 			state.mount.reset();
 		}
 	}
-	if (state.breakEffect && ++state.breakEffect->elapsed >= breakFrames) {
+	if (state.breakEffect && ++state.breakEffect->elapsed >= kBreakFrames) {
 		const std::uint16_t done = state.breakEffect->variable;
 		state.breakEffect.reset();
 		if (auto set = setVariable(state, done, 1); !set) {

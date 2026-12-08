@@ -59,8 +59,8 @@ Result<Flow> onWaitSound(Machine &m) {
 	if (!length) {
 		return fail(length.error().message);
 	}
-	if (!*length || (*length)->player >= soundPlayers || m.state().playing[(*length)->player] == 0) {
-		m.context().wait = quietSoundFrames - 1;
+	if (!*length || (*length)->player >= kSoundPlayers || m.state().playing[(*length)->player] == 0) {
+		m.context().wait = kQuietSoundFrames - 1;
 		return Flow::Yield;
 	}
 	m.context().until = Until::Sound;
@@ -96,7 +96,7 @@ Result<Flow> onRestartMusic(Machine &m) {
 
 // 87 (game-scripts.md, Command 87): its number is read as it is, never as a variable.
 Result<Flow> onPlayOnPlayer7(Machine &m) {
-	constexpr std::uint8_t onlyPlayer = 7;
+	constexpr std::uint8_t kOnlyPlayer = 7;
 	auto n = m.u16();
 	if (!n) {
 		return std::unexpected(n.error());
@@ -108,7 +108,7 @@ Result<Flow> onPlayOnPlayer7(Machine &m) {
 	if (!length) {
 		return fail(length.error().message);
 	}
-	if (!*length || (*length)->player != onlyPlayer) {
+	if (!*length || (*length)->player != kOnlyPlayer) {
 		return Flow::Continue;
 	}
 	m.state().sounds.push_back(*n);
@@ -120,7 +120,7 @@ Result<Flow> onPlayOnPlayer7(Machine &m) {
 
 // 80 (game-scripts.md, Command 80): the sequence's number as written; only the music's player is known.
 Result<Flow> onPlayMusic(Machine &m) {
-	constexpr std::uint8_t musicPlayer = 1;
+	constexpr std::uint8_t kMusicPlayer = 1;
 	auto n = m.u16();
 	if (!n) {
 		return std::unexpected(n.error());
@@ -135,7 +135,7 @@ Result<Flow> onPlayMusic(Machine &m) {
 	if (!*length) {
 		return fail(std::format("80 names sound {}, which the archive does not have", *n));
 	}
-	if ((*length)->player != musicPlayer) {
+	if ((*length)->player != kMusicPlayer) {
 		return fail(std::format("80 plays sound {} on player {}; only the music's player 1 is known", *n,
 								(*length)->player));
 	}
@@ -159,18 +159,18 @@ Result<Flow> onPlayJingle(Machine &m) {
 		return fail(std::format("78 names sound {}, which the archive does not have", *n));
 	}
 	m.state().sounds.push_back(*n);
-	if (auto started = startSound(m.state(), SoundLength{jinglePlayer, (*length)->updates}); !started) {
+	if (auto started = startSound(m.state(), SoundLength{kJinglePlayer, (*length)->updates}); !started) {
 		return std::unexpected(started.error());
 	}
-	m.state().jingleWait = jingleCountdown;
+	m.state().jingleWait = kJingleCountdown;
 	m.state().musicPaused = true;
 	return Flow::Continue;
 }
 
 Result<Flow> onWaitJingle(Machine &m) {
-	if (m.state().playing[jinglePlayer] == 0) {
+	if (m.state().playing[kJinglePlayer] == 0) {
 		const std::uint32_t countdown = std::exchange(m.state().jingleWait, 0);
-		m.context().wait = static_cast<std::uint16_t>(quietSoundFrames - 1 + jingleCountFrames * countdown);
+		m.context().wait = static_cast<std::uint16_t>(kQuietSoundFrames - 1 + kJingleCountFrames * countdown);
 		m.context().until = Until::Resume;
 		return Flow::Yield;
 	}
@@ -195,7 +195,7 @@ Result<Flow> onSetVolume(Machine &m) {
 	}
 	const std::array<std::uint16_t, 2> v = *read;
 	m.state().sequenceVolume =
-		SequenceVolume{v[0], static_cast<std::uint8_t>(std::min<std::uint16_t>(v[1], maxSequenceVolume))};
+		SequenceVolume{v[0], static_cast<std::uint8_t>(std::min<std::uint16_t>(v[1], kMaxSequenceVolume))};
 	return Flow::Continue;
 }
 
@@ -231,12 +231,12 @@ Result<Flow> onWaitCry(Machine &m) {
 	if (!m.input().cryOf) {
 		return fail("77 needs the cries' lengths, and none are given");
 	}
-	if (m.state().playing[cryPlayer] == 0) {
-		m.context().wait = quietSoundFrames - 1;
+	if (m.state().playing[kCryPlayer] == 0) {
+		m.context().wait = kQuietSoundFrames - 1;
 		return Flow::Yield;
 	}
 	m.context().until = Until::Sound;
-	m.context().answer = cryPlayer;
+	m.context().answer = kCryPlayer;
 	return Flow::Yield;
 }
 

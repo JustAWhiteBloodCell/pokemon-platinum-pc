@@ -12,9 +12,9 @@ namespace pt::sim::card {
 
 using rom::Result;
 
-inline constexpr std::size_t recordBytes = 0x66C;
-inline constexpr std::uint8_t recordVersion = 12;
-inline constexpr std::uint16_t fameFlag = 0x964;  // set once the player enters the Hall of Fame
+inline constexpr std::size_t kRecordBytes = 0x66C;
+inline constexpr std::uint8_t kRecordVersion = 12;
+inline constexpr std::uint16_t kFameFlag = 0x964;  // set once the player enters the Hall of Fame
 
 struct Date {
 	std::uint8_t year = 0, month = 0, day = 0;  // year from 2000; month 0 is no date
@@ -22,7 +22,7 @@ struct Date {
 };
 
 struct Card {
-	std::uint8_t version = recordVersion, region = 0, stars = 0;
+	std::uint8_t version = kRecordVersion, region = 0, stars = 0;
 	bool own = true, liveClock = true, female = false, dex = false;  // + 4's bits 0-3
 	std::array<std::uint16_t, 8> name{};
 	std::uint32_t money = 0, dexCount = 0, score = 0;

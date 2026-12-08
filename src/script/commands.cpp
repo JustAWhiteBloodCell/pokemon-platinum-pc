@@ -19,7 +19,7 @@ namespace {
 constexpr std::uint16_t kFlagOf352 = 0x961, kStrengthFlag = 0x962, kFlashFlag = 0x97A, kDefogFlag = 0x97B;
 
 // Commands 35-37 name a flag by a value offset by this much.
-inline constexpr std::uint16_t flagAtBase = 1360;
+inline constexpr std::uint16_t kFlagAtBase = 1360;
 
 // Whether jump-if and call-if go, by condition (rows) and the last comparison (columns: less, equal, greater).
 constexpr std::uint8_t kConditions[6][3] = {
@@ -209,16 +209,16 @@ Result<Flow> onNothing505(Machine &m) {
 
 // 438 (game-scripts.md, Command 438): the period of the day the hour falls in.
 Result<Flow> onTimeOfDay(Machine &m) {
-	constexpr std::array<std::uint8_t, 24> periods{4, 4, 4, 4, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3};
+	constexpr std::array<std::uint8_t, 24> kPeriods{4, 4, 4, 4, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3};
 	auto out = m.u16();
 	if (!out) {
 		return std::unexpected(out.error());
 	}
 	const auto hour = m.input().hour;
-	if (!hour || *hour >= periods.size()) {
+	if (!hour || *hour >= kPeriods.size()) {
 		return fail("438 needs the clock's hour");
 	}
-	if (auto set = setVariable(m.state(), *out, periods.at(*hour)); !set) {
+	if (auto set = setVariable(m.state(), *out, kPeriods.at(*hour)); !set) {
 		return std::unexpected(set.error());
 	}
 	return Flow::Continue;
@@ -286,7 +286,7 @@ Result<Flow> onClearFlag(Machine &m) { return onFlag(m, 0, false, setOff); }
 
 Result<Flow> onTestFlag(Machine &m) { return onFlag(m, 0, false, test); }
 
-Result<Flow> onSetFlagAt(Machine &m) { return onFlag(m, flagAtBase, true, setOn); }
+Result<Flow> onSetFlagAt(Machine &m) { return onFlag(m, kFlagAtBase, true, setOn); }
 
 // 34: the operand is always a variable, never a number (game-scripts.md, Variables and flags).
 Result<Flow> onSetFlagNamed(Machine &m) {
@@ -300,9 +300,9 @@ Result<Flow> onSetFlagNamed(Machine &m) {
 	return Flow::Continue;
 }
 
-Result<Flow> onClearFlagAt(Machine &m) { return onFlag(m, flagAtBase, true, setOff); }
+Result<Flow> onClearFlagAt(Machine &m) { return onFlag(m, kFlagAtBase, true, setOff); }
 
-Result<Flow> onTestFlagAt(Machine &m) { return onFlag(m, flagAtBase, true, test); }
+Result<Flow> onTestFlagAt(Machine &m) { return onFlag(m, kFlagAtBase, true, test); }
 
 // Arithmetic wraps at 16 bits, as the handlers store a halfword.
 Result<Flow> onAdd(Machine &m) { return update(m, value, [](int a, int b) { return a + b; }); }
@@ -325,16 +325,16 @@ Result<Flow> onClearFlag961(Machine &m) {
 // 463-465: a mode byte (0 clear, 1 set, 2 read into the variable after it) on one flag each.
 Commands::Meaning moveFlag(Command command, std::uint16_t number) {
 	return [command, number](Machine &m) -> Result<Flow> {
-		constexpr std::uint8_t setMode = 1, readMode = 2;
+		constexpr std::uint8_t kSetMode = 1, kReadMode = 2;
 		auto mode = m.u8();
 		if (!mode) {
 			return std::unexpected(mode.error());
 		}
-		if (*mode < readMode) {
-			auto set = setFlag(m.state(), number, *mode == setMode);
+		if (*mode < kReadMode) {
+			auto set = setFlag(m.state(), number, *mode == kSetMode);
 			return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 		}
-		if (*mode > readMode) {
+		if (*mode > kReadMode) {
 			return fail(std::format("{} has mode {}, past the 3 known", command, *mode));
 		}
 		auto target = m.u16();

@@ -32,7 +32,7 @@ Result<Flow> onHealParty(Machine &m) {
 	return Flow::Continue;
 }
 
-// 180 and 181 (game-scripts.md, Commands 180 and 181): the starter screen, then its pick into starterVariable.
+// 180 and 181 (game-scripts.md, Commands 180 and 181): the starter screen, then its pick into kStarterVariable.
 Result<Flow> onOpenStarters(Machine &m) {
 	m.state().starterScreen = true;
 	m.state().starterPick.reset();
@@ -44,7 +44,7 @@ Result<Flow> onTakeStarter(Machine &m) {
 	if (!m.state().starterPick) {
 		return fail("181 with no starter picked: the game reads a freed block there");
 	}
-	auto set = setVariable(m.state(), starterVariable, *m.state().starterPick);
+	auto set = setVariable(m.state(), kStarterVariable, *m.state().starterPick);
 	if (!set) {
 		return std::unexpected(set.error());
 	}
@@ -70,17 +70,17 @@ Result<Flow> onGivePokemon(Machine &m) {
 	m.state().giftAdded = false;
 	m.context().answer = *target;
 	m.context().until = Until::Gift;
-	m.context().wait = giftFrames - 1;
+	m.context().wait = kGiftFrames - 1;
 	return Flow::Yield;
 }
 
-// 222 (game-scripts.md, Command 222): the variable gets starterVariable's value.
+// 222 (game-scripts.md, Command 222): the variable gets kStarterVariable's value.
 Result<Flow> onReadStarter(Machine &m) {
 	auto out = m.u16();
 	if (!out) {
 		return std::unexpected(out.error());
 	}
-	auto species = variable(m.state(), starterVariable);
+	auto species = variable(m.state(), kStarterVariable);
 	if (!species) {
 		return std::unexpected(species.error());
 	}
@@ -103,7 +103,7 @@ Result<Flow> onCountFitBut(Machine &m) {
 		return fail("411 needs the party");
 	}
 	std::uint16_t count = 0;
-	for (std::uint16_t i = 0; i < partySlots; ++i) {
+	for (std::uint16_t i = 0; i < kPartySlots; ++i) {
 		if (i != *left && (*fit >> i & 1) != 0) {
 			++count;
 		}
@@ -120,8 +120,8 @@ Result<Flow> onOpenShop(Machine &m) {
 	if (!list) {
 		return std::unexpected(list.error());
 	}
-	if (*list >= shopLists) {
-		return fail(std::format("328: shop list {} is past the game's {}", *list, shopLists));
+	if (*list >= kShopLists) {
+		return fail(std::format("328: shop list {} is past the game's {}", *list, kShopLists));
 	}
 	m.state().shop = Shop{false, *list};
 	m.context().until = Until::Shop;
@@ -149,8 +149,8 @@ Result<Flow> onMemberWithMove(Machine &m) {
 		m.input().partyMoves->size() != m.input().partySpecies->size()) {
 		return fail("154 asks for the party's moves, and none are given here");
 	}
-	std::uint16_t slot = noMember;
-	for (std::size_t i = 0; i < m.input().partyMoves->size() && slot == noMember; ++i) {
+	std::uint16_t slot = kNoMember;
+	for (std::size_t i = 0; i < m.input().partyMoves->size() && slot == kNoMember; ++i) {
 		if ((*m.input().partySpecies)[i] != 0 && std::ranges::contains((*m.input().partyMoves)[i], *move)) {
 			slot = static_cast<std::uint16_t>(i);
 		}
@@ -161,12 +161,12 @@ Result<Flow> onMemberWithMove(Machine &m) {
 
 // 305-308 (game-scripts.md, Commands 305-308).
 Result<Flow> onGiveWatch(Machine &m) {
-	if ((m.state().watch & watchGiven) != 0) {
+	if ((m.state().watch & kWatchGiven) != 0) {
 		return fail("305 with the Pokétch given already, which held the game's script past 240 frames");
 	}
-	m.state().watch |= watchGiven;
+	m.state().watch |= kWatchGiven;
 	m.context().until = Until::Frames;
-	m.context().wait = watchFrames - 1;
+	m.context().wait = kWatchFrames - 1;
 	return Flow::Yield;
 }
 
@@ -175,12 +175,12 @@ Result<Flow> onAddWatchApp(Machine &m) {
 	if (!app) {
 		return std::unexpected(app.error());
 	}
-	if (*app >= watchAppCount) {
-		return fail(std::format("307 adds Pokétch app {}, past the {} the game keeps", *app, watchAppCount));
+	if (*app >= kWatchAppCount) {
+		return fail(std::format("307 adds Pokétch app {}, past the {} the game keeps", *app, kWatchAppCount));
 	}
 	m.state().watchApps |= 1u << *app;
-	if (*app == watchAppMarked) {
-		m.state().watch |= watchAppMarkedBit;
+	if (*app == kWatchAppMarked) {
+		m.state().watch |= kWatchAppMarkedBit;
 	}
 	return Flow::Continue;
 }
@@ -281,21 +281,21 @@ Result<std::uint16_t> bagHasAnswer(Machine &m) {
 
 // 127, 128 and 679 (game-scripts.md, Commands 127 and 128, Command 679): an item, a value.
 Result<std::uint16_t> isMachineAnswer(Machine &m) {
-	constexpr std::uint16_t firstMachine = 328, lastMachine = 427;
+	constexpr std::uint16_t kFirstMachine = 328, kLastMachine = 427;
 	auto item = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
 	if (!item) {
 		return std::unexpected(item.error());
 	}
-	return static_cast<std::uint16_t>(*item >= firstMachine && *item <= lastMachine);
+	return static_cast<std::uint16_t>(*item >= kFirstMachine && *item <= kLastMachine);
 }
 
 Result<std::uint16_t> isPlateAnswer(Machine &m) {
-	constexpr std::uint16_t firstPlate = 298, lastPlate = 313;
+	constexpr std::uint16_t kFirstPlate = 298, kLastPlate = 313;
 	auto item = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
 	if (!item) {
 		return std::unexpected(item.error());
 	}
-	return static_cast<std::uint16_t>(*item >= firstPlate && *item <= lastPlate);
+	return static_cast<std::uint16_t>(*item >= kFirstPlate && *item <= kLastPlate);
 }
 
 Result<std::uint16_t> itemPocketAnswer(Machine &m) {
@@ -337,7 +337,7 @@ Result<std::uint16_t> partyCountAnswer(Machine &m) {
 }
 
 Result<std::uint16_t> hasWatchAnswer(Machine &m) {
-	return static_cast<std::uint16_t>((m.state().watch & watchGiven) != 0);
+	return static_cast<std::uint16_t>((m.state().watch & kWatchGiven) != 0);
 }
 
 Result<std::uint16_t> hasWatchAppAnswer(Machine &m) {
@@ -345,8 +345,8 @@ Result<std::uint16_t> hasWatchAppAnswer(Machine &m) {
 	if (!app) {
 		return std::unexpected(app.error());
 	}
-	if (*app >= watchAppCount) {
-		return fail(std::format("308 reads Pokétch app {}, past the {} the game keeps", *app, watchAppCount));
+	if (*app >= kWatchAppCount) {
+		return fail(std::format("308 reads Pokétch app {}, past the {} the game keeps", *app, kWatchAppCount));
 	}
 	return static_cast<std::uint16_t>((m.state().watchApps >> *app) & 1);
 }

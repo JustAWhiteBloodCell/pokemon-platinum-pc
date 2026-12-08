@@ -15,10 +15,10 @@ using rom::le16;
 using rom::le32;
 
 // The record's fields (trainer-card.md, The record).
-constexpr std::size_t nameAt = 0x08, moneyAt = 0x1C, dexAt = 0x20, scoreAt = 0x24, idAt = 0x28, hoursAt = 0x2A,
-					  fameHourAt = 0x2C, minutesAt = 0x2E, startedAt = 0x2F, fameAt = 0x32, fameMinuteAt = 0x35,
-					  linkedAt = 0x38, winsAt = 0x3C, lossesAt = 0x40, tradesAt = 0x44, badgesAt = 0x48, signatureAt = 0x68;
-constexpr std::uint8_t ownBit = 0x01, clockBit = 0x02, femaleBit = 0x04, dexBit = 0x08;
+constexpr std::size_t kNameAt = 0x08, kMoneyAt = 0x1C, kDexAt = 0x20, kScoreAt = 0x24, kIdAt = 0x28, kHoursAt = 0x2A,
+					  kFameHourAt = 0x2C, kMinutesAt = 0x2E, kStartedAt = 0x2F, kFameAt = 0x32, kFameMinuteAt = 0x35,
+					  kLinkedAt = 0x38, kWinsAt = 0x3C, kLossesAt = 0x40, kTradesAt = 0x44, kBadgesAt = 0x48, kSignatureAt = 0x68;
+constexpr std::uint8_t kOwnBit = 0x01, kClockBit = 0x02, kFemaleBit = 0x04, kDexBit = 0x08;
 
 // Each link count: the records it sums, and its most.
 struct Sum {
@@ -65,7 +65,7 @@ constexpr std::uint16_t kFirstContestFlag = 0x968, kLastContestFlag = 0x96C;
 }  // namespace
 
 std::uint8_t stars(const formats::Save &save) {
-	unsigned n = flag(save, fameFlag) ? 1 : 0;
+	unsigned n = flag(save, kFameFlag) ? 1 : 0;
 	std::uint32_t caught = 0;
 	for (std::uint16_t s = 1; s <= formats::dex::speciesCount; ++s) {
 		if (bit(save.dexCaught, s) && bit(save.dexSeen, s) && std::ranges::find(kNotCounted, s) == kNotCounted.end()) {
@@ -131,7 +131,7 @@ Result<Card> build(const formats::Save &save, std::span<const std::uint16_t> reg
 	c.hours = save.playHours;
 	c.minutes = save.playMinutes;
 	c.started = momentOf(save.started).date;
-	if (flag(save, fameFlag)) {
+	if (flag(save, kFameFlag)) {
 		const Moment fame = momentOf(save.fameEntered);
 		c.fame = fame.date;
 		c.fameHour = fame.hour;
@@ -149,38 +149,38 @@ Result<Card> build(const formats::Save &save, std::span<const std::uint16_t> reg
 }
 
 Result<Card> readRecord(rom::Bytes r) {
-	if (!fits(r, 0, recordBytes)) {
-		return std::unexpected(Error{std::format("card record: {} bytes, not {:#x}", r.size(), recordBytes)});
+	if (!fits(r, 0, kRecordBytes)) {
+		return std::unexpected(Error{std::format("card record: {} bytes, not {:#x}", r.size(), kRecordBytes)});
 	}
 	Card c;
 	c.version = r[0];
 	c.region = r[1];
 	c.stars = r[3];
-	c.own = (r[4] & ownBit) != 0;
-	c.liveClock = (r[4] & clockBit) != 0;
-	c.female = (r[4] & femaleBit) != 0;
-	c.dex = (r[4] & dexBit) != 0;
+	c.own = (r[4] & kOwnBit) != 0;
+	c.liveClock = (r[4] & kClockBit) != 0;
+	c.female = (r[4] & kFemaleBit) != 0;
+	c.dex = (r[4] & kDexBit) != 0;
 	for (std::size_t i = 0; i < c.name.size(); ++i) {
-		c.name[i] = le16(r, nameAt + 2 * i);
+		c.name[i] = le16(r, kNameAt + 2 * i);
 	}
-	c.money = le32(r, moneyAt);
-	c.dexCount = le32(r, dexAt);
-	c.score = le32(r, scoreAt);
-	c.id = le16(r, idAt);
-	c.hours = le16(r, hoursAt);
-	c.fameHour = le16(r, fameHourAt);
-	c.minutes = r[minutesAt];
-	c.started = Date{r[startedAt], r[startedAt + 1], r[startedAt + 2]};
-	c.fame = Date{r[fameAt], r[fameAt + 1], r[fameAt + 2]};
-	c.fameMinute = r[fameMinuteAt];
-	c.linked = le32(r, linkedAt);
-	c.wins = le32(r, winsAt);
-	c.losses = le32(r, lossesAt);
-	c.trades = le32(r, tradesAt);
+	c.money = le32(r, kMoneyAt);
+	c.dexCount = le32(r, kDexAt);
+	c.score = le32(r, kScoreAt);
+	c.id = le16(r, kIdAt);
+	c.hours = le16(r, kHoursAt);
+	c.fameHour = le16(r, kFameHourAt);
+	c.minutes = r[kMinutesAt];
+	c.started = Date{r[kStartedAt], r[kStartedAt + 1], r[kStartedAt + 2]};
+	c.fame = Date{r[kFameAt], r[kFameAt + 1], r[kFameAt + 2]};
+	c.fameMinute = r[kFameMinuteAt];
+	c.linked = le32(r, kLinkedAt);
+	c.wins = le32(r, kWinsAt);
+	c.losses = le32(r, kLossesAt);
+	c.trades = le32(r, kTradesAt);
 	for (std::size_t i = 0; i < c.badges.size(); ++i) {
-		c.badges[i] = le32(r, badgesAt + 4 * i);
+		c.badges[i] = le32(r, kBadgesAt + 4 * i);
 	}
-	std::copy_n(r.begin() + signatureAt, formats::signatureBytes, c.signature.begin());
+	std::copy_n(r.begin() + kSignatureAt, formats::signatureBytes, c.signature.begin());
 	return c;
 }
 

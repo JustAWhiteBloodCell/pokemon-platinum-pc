@@ -481,13 +481,13 @@ void turnsThenWalks() {
 	const int length = r.state.length;
 	const int frames = r.hold(right);
 	PT_CHECK(r.state.x == 3 && r.state.z == 2 && frames == length);
-	PT_CHECK(sim::position(r.state)[0] == start[0] + sim::FieldWorld::tileUnits);
+	PT_CHECK(sim::position(r.state)[0] == start[0] + sim::FieldWorld::kTileUnits);
 	// Halfway, the drawn position is between the tiles.
 	r.step(right);
 	for (int k = 0; k < r.state.length / 2; ++k)
 		r.step(right);
 	const auto mid = sim::position(r.state);
-	PT_CHECK(mid[0] > start[0] + sim::FieldWorld::tileUnits && mid[0] < start[0] + 2 * sim::FieldWorld::tileUnits);
+	PT_CHECK(mid[0] > start[0] + sim::FieldWorld::kTileUnits && mid[0] < start[0] + 2 * sim::FieldWorld::kTileUnits);
 }
 
 // The animation counter as the harness shows it (tools/harness/character_cycle.py): 1 every other frame walking and
@@ -790,8 +790,8 @@ void playersRom() {
 		return;
 	// The towns as tools/harness/field_fly.py flies to them: rows 1 and 6 open on entry, rows 15, 19 and 20 do not.
 	auto towns = (*source)->towns();
-	PT_CHECK(towns && towns->size() == sim::townCount);
-	if (towns && towns->size() == sim::townCount) {
+	PT_CHECK(towns && towns->size() == sim::kTownCount);
+	if (towns && towns->size() == sim::kTownCount) {
 		PT_CHECK(((*towns)[0] == sim::Town{411, 116, 886, true, 0}) && ((*towns)[5] == sim::Town{3, 180, 777, true, 7}));
 		PT_CHECK(!(*towns)[14].opensOnEntry && !(*towns)[18].opensOnEntry && !(*towns)[19].opensOnEntry);
 	}
@@ -1101,7 +1101,7 @@ void strength() {
 	PT_CHECK(r.state.motion == Motion::Push && r.state.push == (sim::Push{50, 0}));
 	PT_CHECK(sim::load(sim::save(r.state)) == r.state);
 	int frames = 1, movedAt = 0;
-	constexpr std::int32_t tile = sim::FieldWorld::tileUnits;
+	constexpr std::int32_t tile = sim::FieldWorld::kTileUnits;
 	std::vector<std::int32_t> drawn{sim::position(r.state.people.back())[0]};
 	while (r.state.motion != Motion::Stand && frames < 100) {
 		r.step(right);
@@ -1148,13 +1148,13 @@ void partyUses() {
 	PT_CHECK(check(PartyUse::Teleport, 0) == UseCheck::Allowed && check(PartyUse::Dig, 0xFF) == UseCheck::NotHere);
 	PT_CHECK(check(PartyUse::SweetScent, 0) == UseCheck::Allowed && check(PartyUse::Flash, 0xFF) == UseCheck::NotHere);
 	PT_CHECK(check(PartyUse::Defog, 0) == UseCheck::NoBadge && check(PartyUse::Defog, 0xFF) == UseCheck::NotHere);
-	r.state.weather = sim::fogWeather;
+	r.state.weather = sim::kFogWeather;
 	PT_CHECK(check(PartyUse::Defog, 0x10) == UseCheck::Allowed);
-	r.state.weather = sim::darkWeather;
+	r.state.weather = sim::kDarkWeather;
 	PT_CHECK(check(PartyUse::Flash, 0) == UseCheck::Allowed);
-	PT_CHECK(script::setFlag(r.scripts, sim::companionFlag, true).has_value());
+	PT_CHECK(script::setFlag(r.scripts, sim::kCompanionFlag, true).has_value());
 	PT_CHECK(check(PartyUse::Teleport, 0) == UseCheck::Companion && check(PartyUse::Fly, 0xFF) == UseCheck::Companion);
-	PT_CHECK(script::setFlag(r.scripts, sim::companionFlag, false).has_value());
+	PT_CHECK(script::setFlag(r.scripts, sim::kCompanionFlag, false).has_value());
 	PT_CHECK(script::setFlag(r.scripts, 0x979, true).has_value());
 	PT_CHECK(check(PartyUse::SweetScent, 0) == UseCheck::NotHere && check(PartyUse::Teleport, 0) == UseCheck::NotHere);
 	PT_CHECK(script::setFlag(r.scripts, 0x979, false).has_value());
@@ -1166,8 +1166,8 @@ void partyUses() {
 	// Flash starts its script with the member's slot in 0x8000.
 	const auto files = fieldMoveFiles();
 	PT_CHECK(r.world.use(r.state, r.scripts, files, {}, PartyUse::Flash, 2).has_value());
-	PT_CHECK(!r.scripts.contexts.empty() && r.scripts.number == sim::flashScript);
-	PT_CHECK(*script::variable(r.scripts, sim::partySlotVariable) == 2);
+	PT_CHECK(!r.scripts.contexts.empty() && r.scripts.number == sim::kFlashScript);
+	PT_CHECK(*script::variable(r.scripts, sim::kPartySlotVariable) == 2);
 	r.scripts = Run::shod();
 	PT_CHECK(!r.world.use(r.state, r.scripts, files, {}, PartyUse::Fly, 0).has_value());
 	PT_CHECK(!r.world.use(r.state, r.scripts, files, {}, PartyUse::Teleport, 0).has_value());  // nowhere to go
@@ -1184,13 +1184,13 @@ void partyUses() {
 	// from frame 406 + 297.
 	PT_CHECK(r.world.use(r.state, r.scripts, files, {}, PartyUse::Dig, 0).has_value());
 	PT_CHECK(sim::load(sim::save(r.state)) == r.state);
-	for (int f = 1; f < sim::digFrames; ++f)
+	for (int f = 1; f < sim::kDigFrames; ++f)
 		r.step(up);
 	PT_CHECK(r.state.zone == 1 && r.state.x == 20 && r.state.motion == Motion::Stand);
 	r.step(up);
 	PT_CHECK(r.state.zone == 0 && r.state.x == 10 && r.state.z == 9 && r.state.facing == Facing::Down);
 	PT_CHECK(r.state.partyUse.has_value() && sim::load(sim::save(r.state)) == r.state);
-	for (int f = 1; f < sim::partyArrivalFrames; ++f)
+	for (int f = 1; f < sim::kPartyArrivalFrames; ++f)
 		r.step(left);
 	PT_CHECK(!r.state.partyUse && r.state.facing == Facing::Down && r.state.motion == Motion::Stand);
 	r.step(left);
@@ -1238,7 +1238,7 @@ void partyUses() {
 	PT_CHECK(r.state.x == 12);
 	r.step({});
 	PT_CHECK(r.state.x == 4 && r.state.z == 4 && r.state.facing == Facing::Down && r.state.partyUse);
-	for (int f = 1; f < sim::flyArrivalFrames; ++f)
+	for (int f = 1; f < sim::kFlyArrivalFrames; ++f)
 		r.step({});
 	PT_CHECK(!r.state.partyUse);
 }

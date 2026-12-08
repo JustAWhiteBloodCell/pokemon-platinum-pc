@@ -32,19 +32,19 @@ Result<Flow> onAddJournal(Machine &m) {
 	const std::uint16_t kind = v[0];
 	// The kinds kept as they are, and those kept with their parameter, as ranges (game-scripts.md, Command 461).
 	using Kinds = std::array<std::array<std::uint16_t, 2>, 2>;
-	constexpr Kinds plainKinds{{{16, 17}, {36, 40}}}, parameterKinds{{{18, 19}, {21, 26}}};
+	constexpr Kinds kPlainKinds{{{16, 17}, {36, 40}}}, kParameterKinds{{{18, 19}, {21, 26}}};
 	const auto within = [kind](const Kinds &ranges) {
 		return std::ranges::any_of(ranges, [kind](const auto &r) { return kind >= r[0] && kind <= r[1]; });
 	};
-	const bool plain = within(plainKinds);
-	const bool withParameter = within(parameterKinds);
+	const bool plain = within(kPlainKinds);
+	const bool withParameter = within(kParameterKinds);
 	if (!plain && !withParameter) {
 		return Flow::Yield;
 	}
 	const std::uint32_t word = kind | (withParameter ? std::uint32_t{v[1]} << 16 : 0);
-	constexpr std::uint32_t kindBits = 0x3F;
+	constexpr std::uint32_t kKindBits = 0x3F;
 	auto &list = m.state().journal;
-	const auto used = std::ranges::find_if(list, [](std::uint32_t w) { return (w & kindBits) == 0; });
+	const auto used = std::ranges::find_if(list, [](std::uint32_t w) { return (w & kKindBits) == 0; });
 	const std::size_t count = static_cast<std::size_t>(used - list.begin());
 	if (count > 0 && list[count - 1] == word) {
 		return Flow::Yield;
@@ -67,10 +67,10 @@ Result<Flow> onAddRecord(Machine &m) {
 	if (!m.input().date || !m.input().place) {
 		return fail("566 needs the game clock's date and the zone's place");
 	}
-	constexpr std::uint8_t kind = 6, renewAt = 3;
+	constexpr std::uint8_t kKind = 6, kRenewAt = 3;
 	auto &list = m.state().group2;
-	auto at = std::ranges::find(list, kind, &Record::kind);
-	if (at != list.end() && at->count < renewAt) {
+	auto at = std::ranges::find(list, kKind, &Record::kind);
+	if (at != list.end() && at->count < kRenewAt) {
 		return Flow::Continue;
 	}
 	if (at == list.end()) {
@@ -79,30 +79,30 @@ Result<Flow> onAddRecord(Machine &m) {
 	if (at == list.end()) {
 		return fail("566 with no free entry: what the game reuses is not known (O59)");
 	}
-	*at = Record{kind, 0, *m.input().date, *v, *m.input().place};
+	*at = Record{kKind, 0, *m.input().date, *v, *m.input().place};
 	return Flow::Continue;
 }
 
 // 702 (game-scripts.md, Command 702): the flag counts here, the rest from `Input::savedStars`.
 Result<Flow> onCountStars(Machine &m) {
-	constexpr std::uint16_t ownFlag = 0x964, firstAnyFlag = 0x968, lastAnyFlag = 0x96C, savedMost = 3;
+	constexpr std::uint16_t kOwnFlag = 0x964, kFirstAnyFlag = 0x968, kLastAnyFlag = 0x96C, kSavedMost = 3;
 	auto out = m.u16();
 	if (!out) {
 		return std::unexpected(out.error());
 	}
 	const auto saved = m.input().savedStars;
-	if (!saved || *saved > savedMost) {
+	if (!saved || *saved > kSavedMost) {
 		return fail("702 needs the Pokédex and save sections 12 and 23 (O67)");
 	}
 	std::uint16_t count = *saved;
-	auto own = flag(m.state(), ownFlag);
+	auto own = flag(m.state(), kOwnFlag);
 	if (!own) {
 		return std::unexpected(own.error());
 	}
 	if (*own) {
 		++count;
 	}
-	for (std::uint16_t n = firstAnyFlag; n <= lastAnyFlag; ++n) {
+	for (std::uint16_t n = kFirstAnyFlag; n <= kLastAnyFlag; ++n) {
 		auto set = flag(m.state(), n);
 		if (!set) {
 			return std::unexpected(set.error());
@@ -125,9 +125,9 @@ Result<Flow> onRecordRoom(Machine &m) {
 	if (!kind || !out) {
 		return std::unexpected(!kind ? kind.error() : out.error());
 	}
-	constexpr std::uint8_t renewAt = 3;
-	constexpr std::uint16_t lastKind = 19;
-	if (*kind == 0 || *kind > lastKind) {
+	constexpr std::uint8_t kRenewAt = 3;
+	constexpr std::uint16_t kLastKind = 19;
+	if (*kind == 0 || *kind > kLastKind) {
 		return fail(std::format("568: kind {} is past the game's table", *kind));
 	}
 	const auto &list = m.state().group1;
@@ -136,18 +136,18 @@ Result<Flow> onRecordRoom(Machine &m) {
 	if (std::ranges::any_of(list, [&](const Record &e) { return same(e) && e.count == 0; })) {
 		room = false;
 	} else if (std::ranges::any_of(list, same)) {
-		room = std::ranges::any_of(list, [&](const Record &e) { return same(e) && e.count >= renewAt; });
+		room = std::ranges::any_of(list, [&](const Record &e) { return same(e) && e.count >= kRenewAt; });
 	} else {
-		room = std::ranges::any_of(list, [](const Record &e) { return e.kind == 0 || e.count >= renewAt; });
+		room = std::ranges::any_of(list, [](const Record &e) { return e.kind == 0 || e.count >= kRenewAt; });
 	}
 	std::uint16_t answer = room ? 1 : 0;
 	if (room) {
-		constexpr std::array<std::uint16_t, 2> unread{6, 9};
-		if (std::ranges::contains(unread, *kind)) {
+		constexpr std::array<std::uint16_t, 2> kUnread{6, 9};
+		if (std::ranges::contains(kUnread, *kind)) {
 			return fail(std::format("568: kind {}'s own check is not known (O60)", *kind));
 		}
-		if (const auto at = std::ranges::find(group1Kinds, *kind); at != group1Kinds.end()) {
-			answer = m.state().kindBytes[static_cast<std::size_t>(at - group1Kinds.begin())];
+		if (const auto at = std::ranges::find(kGroup1Kinds, *kind); at != kGroup1Kinds.end()) {
+			answer = m.state().kindBytes[static_cast<std::size_t>(at - kGroup1Kinds.begin())];
 		}
 	}
 	if (auto set = setVariable(m.state(), *out, answer); !set) {
@@ -157,12 +157,12 @@ Result<Flow> onRecordRoom(Machine &m) {
 }
 
 Result<Flow> onMarkSection12(Machine &m) {
-	constexpr std::uint16_t first = 135, second = 136;
+	constexpr std::uint16_t kFirst = 135, kSecond = 136;
 	auto v = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
 	if (!v) {
 		return std::unexpected(v.error());
 	}
-	if (*v == first || *v == second) {
+	if (*v == kFirst || *v == kSecond) {
 		m.state().section12Mark = true;
 	}
 	return Flow::Continue;
@@ -170,23 +170,23 @@ Result<Flow> onMarkSection12(Machine &m) {
 
 // 754 (game-scripts.md, Command 754): tag 9, the rest cleared.
 Result<Flow> onResetSpecialSlot(Machine &m) {
-	constexpr std::uint8_t tag = 9;
-	std::array<std::uint8_t, specialSlotSize> slot{};
-	slot[0] = tag;
+	constexpr std::uint8_t kTag = 9;
+	std::array<std::uint8_t, kSpecialSlotSize> slot{};
+	slot[0] = kTag;
 	m.state().specialSlot = slot;
 	return Flow::Continue;
 }
 
 // 302 (game-scripts.md, Command 302): the record's number as it is, then a variable; the script goes on next frame.
 Result<Flow> onRecordUsed(Machine &m) {
-	constexpr std::uint16_t records = 11;
+	constexpr std::uint16_t kRecords = 11;
 	auto x = m.u16();
 	auto out = x.and_then([&](std::uint16_t) { return m.u16(); });
 	if (!out) {
 		return std::unexpected(out.error());
 	}
-	if (*x >= records) {
-		return fail(std::format("302 asks for record {} of save section 14, which has {}", *x, records));
+	if (*x >= kRecords) {
+		return fail(std::format("302 asks for record {} of save section 14, which has {}", *x, kRecords));
 	}
 	if (!m.input().usedRecords) {
 		return fail("302 asks for save section 14's records, and no save gives them here");
@@ -208,11 +208,11 @@ Result<Flow> onSection7Mark(Machine &m) {
 	if (auto set = setVariable(m.state(), *target, 0); !set) {
 		return fail(std::format("557: {}", set.error().message));
 	}
-	constexpr std::uint8_t setMode = 1, readMode = 2;
-	if (*mode == setMode) {
+	constexpr std::uint8_t kSetMode = 1, kReadMode = 2;
+	if (*mode == kSetMode) {
 		m.state().section7Mark = 1;
 		m.state().profileMark = true;
-	} else if (*mode == readMode) {
+	} else if (*mode == kReadMode) {
 		if (auto set = setVariable(m.state(), *target, m.state().section7Mark); !set) {
 			return std::unexpected(set.error());
 		}
@@ -278,7 +278,7 @@ Result<Flow> onPause(Machine &m) {
 Result<Flow> onShowSaveInfo(Machine &m) {
 	m.state().saveInfo = true;
 	m.context().until = Until::Frames;
-	m.context().wait = saveInfoFrames - 1;
+	m.context().wait = kSaveInfoFrames - 1;
 	return Flow::Yield;
 }
 

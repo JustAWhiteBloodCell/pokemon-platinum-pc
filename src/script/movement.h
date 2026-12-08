@@ -9,10 +9,10 @@
 // around the actions is not known (O40).
 namespace pt::script {
 
-inline constexpr std::uint16_t movementEnd = 0xFE;
-inline constexpr std::uint16_t movementActions = 0x9A;  // the game's bound on actions
-inline constexpr std::uint16_t movementLead = 1, movementTail = 1;
-inline constexpr std::size_t movementMostSteps = 64;  // the longest list in the ROM has 11 entries
+inline constexpr std::uint16_t kMovementEnd = 0xFE;
+inline constexpr std::uint16_t kMovementActions = 0x9A;  // the game's bound on actions
+inline constexpr std::uint16_t kMovementLead = 1, kMovementTail = 1;
+inline constexpr std::size_t kMovementMostSteps = 64;  // the longest list in the ROM has 11 entries
 
 enum class Act : std::uint8_t {
 	Face = 0,  // turn to the direction at once

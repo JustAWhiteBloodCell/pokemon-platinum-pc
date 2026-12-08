@@ -12,10 +12,10 @@
 namespace pt::script {
 
 // 327's table: a u16 item and a u16 level per pair; it sells the items whose level the badge count reaches.
-inline constexpr std::uint32_t badgeMartAddress = 0x020EBAFC;
-inline constexpr std::size_t badgeMartPairs = 19;
+inline constexpr std::uint32_t kBadgeMartAddress = 0x020EBAFC;
+inline constexpr std::size_t kBadgeMartPairs = 19;
 // The highest level sold, by the count of badges 0-8.
-inline constexpr std::array<std::uint16_t, 9> badgeMartLevels{1, 2, 2, 3, 3, 4, 4, 5, 6};
+inline constexpr std::array<std::uint16_t, 9> kBadgeMartLevels{1, 2, 2, 3, 3, 4, 4, 5, 6};
 
 // The items `shop` sells, in the order the game lists them, given the badges (a bit each): 328's list as
 // formats::item::readMartList reads it, or 327's badge mart. Refuses what that refuses, and a badge table outside the
