@@ -795,6 +795,17 @@ Result<bool> FieldWorld::gymBlocks(std::uint16_t zone, std::int32_t x, std::int3
 
 Result<std::optional<std::uint16_t>> FieldWorld::doorAt(std::uint16_t zone, std::int32_t x, std::int32_t z,
 															  std::span<const std::uint32_t> doors) {
+	return propIn(zone, {x - 1, x + 2}, {z, z + 1}, doors);
+}
+
+Result<std::optional<std::uint16_t>> FieldWorld::propOn(std::uint16_t zone, std::int32_t x, std::int32_t z,
+															  std::span<const std::uint32_t> models) {
+	return propIn(zone, {x, x}, {z, z}, models);
+}
+
+Result<std::optional<std::uint16_t>> FieldWorld::propIn(std::uint16_t zone, std::array<std::int32_t, 2> xs,
+															  std::array<std::int32_t, 2> zs,
+															  std::span<const std::uint32_t> models) {
 	auto g = gridFor(zone);
 	if (!g) {
 		return std::unexpected(g.error());
@@ -802,8 +813,8 @@ Result<std::optional<std::uint16_t>> FieldWorld::doorAt(std::uint16_t zone, std:
 	const FieldGrid &grid = **g;
 	// A placement may lie past its block's edge (maps.md), so the blocks beside the range are searched too.
 	const auto blockOf = [](std::int32_t t) { return t < 0 ? -1 : t / kBlockTiles; };
-	for (std::int32_t bz = blockOf(z) - 1; bz <= blockOf(z + 1) + 1; ++bz) {
-		for (std::int32_t bx = blockOf(x - 1) - 1; bx <= blockOf(x + 2) + 1; ++bx) {
+	for (std::int32_t bz = blockOf(zs[0]) - 1; bz <= blockOf(zs[1]) + 1; ++bz) {
+		for (std::int32_t bx = blockOf(xs[0]) - 1; bx <= blockOf(xs[1]) + 1; ++bx) {
 			if (bx < 0 || bz < 0 || bx >= grid.width || bz >= grid.height) {
 				continue;
 			}
@@ -812,14 +823,14 @@ Result<std::optional<std::uint16_t>> FieldWorld::doorAt(std::uint16_t zone, std:
 				continue;
 			}
 			for (const formats::Placement &p : block->placements) {
-				if (std::ranges::find(doors, p.model) == doors.end()) {
+				if (std::ranges::find(models, p.model) == models.end()) {
 					continue;
 				}
 				// From the block's centre in 20.12 units to the tile, 16 units a tile.
 				constexpr std::int64_t kToCorner = kHalfBlock << kFractionBits;
 				const std::int64_t tx = bx * kBlockTiles + ((std::int64_t{p.position[0]} + kToCorner) >> kTileBits);
 				const std::int64_t tz = bz * kBlockTiles + ((std::int64_t{p.position[2]} + kToCorner) >> kTileBits);
-				if (tx >= x - 1 && tx <= x + 2 && tz >= z && tz <= z + 1) {
+				if (tx >= xs[0] && tx <= xs[1] && tz >= zs[0] && tz <= zs[1]) {
 					return static_cast<std::uint16_t>(p.model);
 				}
 			}
@@ -1906,7 +1917,7 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &given,
 		return fail(turns.error().message);
 	}
 	static_assert(kMovableWarps == 8, "one input per moved warp below");
-	constexpr std::size_t kPlainInputs = 6;  // dx, dz, run, shift, strength and the gym's count
+	constexpr std::size_t kPlainInputs = 7;  // dx, dz, run, shift, strength, the gym's count and the water's level
 	const std::array<lua::Field, kPlainInputs + sent.size() + kMovableWarps + beside.size()> in{
 		{{"dx", std::clamp<std::int64_t>(input.dx, -1, 1), -1, 1},
 		 {"dz", std::clamp<std::int64_t>(input.dz, -1, 1), -1, 1},
@@ -1926,6 +1937,7 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &given,
 		 {"moved7", moved[7], kNone, kTileMost},
 		 {"strength", *strength ? 1 : 0, 0, 1},
 		 {"gym", *turns, 0, kMostU16},
+		 {"water", scripts.waterLevel ? std::int64_t{*scripts.waterLevel} : kNone, kNone, script::kWaterLevels - 1},
 		 {"beside0", beside[0], kNobody, kPushable},
 		 {"beside1", beside[1], kNobody, kPushable},
 		 {"beside2", beside[2], kNobody, kPushable},

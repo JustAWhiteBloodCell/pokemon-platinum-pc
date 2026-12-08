@@ -69,8 +69,34 @@ local function water(zone, x, z)
 	return p ~= NONE and is_water(p & BEHAVIOUR) == 1
 end
 
-local function settle(state)
+-- The Pastoria Gym's water (field-movement.md, The Pastoria Gym), at the input's level, none where there is none: the
+-- tiles of 0x56, 0x57 and 0x58 are entered only from the heights of levels 0, 1 and 2, and over its plane the ground
+-- is the plane's height where the map has none, the map's where the plane is not above it, else the nearer of the two.
+local WATER_GYM = 122
+local LEVEL_HEIGHT = 0x20000  -- 32.0 a level
+local LEVEL_OF = { [0x56] = 0, [0x57] = 1, [0x58] = 2 }  -- behaviour -> the level whose height may enter it
+local PLANE_X0, PLANE_X1, PLANE_Z0, PLANE_Z1 = 1, 25, 2, 39  -- the plane's tiles, inclusive
+
+local function water_level(state, input)
+	if input.water == NONE or state.zone ~= WATER_GYM then return nil end
+	return input.water
+end
+
+local function ground(state, input)
 	local y = height(state.zone, state.x, state.z, state.y)
+	local level = water_level(state, input)
+	if level == nil or state.x < PLANE_X0 or state.x > PLANE_X1 or state.z < PLANE_Z0 or state.z > PLANE_Z1 then
+		return y
+	end
+	local plane = level * LEVEL_HEIGHT
+	if y == NO_HEIGHT then return plane end
+	if plane <= y then return y end
+	if math.abs(plane - state.y) < math.abs(y - state.y) then return plane end
+	return y
+end
+
+local function settle(state, input)
+	local y = ground(state, input)
 	if y ~= NO_HEIGHT then state.y = y end
 end
 
@@ -84,8 +110,10 @@ end
 -- the bike enters.
 local function barred(state, x, z, input)
 	local b = behaviour(state.zone, x, z)
+	local level = LEVEL_OF[b]
 	return blocked(state.zone, x, z, input) or water(state.zone, x, z)
 		or state.ride == BIKE and NO_BIKE[b] == true or state.ride ~= BIKE and BRIDGES[b] ~= nil
+		or level ~= nil and water_level(state, input) ~= nil and state.y ~= level * LEVEL_HEIGHT
 end
 
 -- A direction across a narrow bridge, on it or onto it: the bike does nothing at all, not even turn.
@@ -118,13 +146,13 @@ local function follow(state, input, w)
 	state.x = warp_x(target, arrival)
 	state.z = warp_z(target, arrival)
 	state.zone = target
-	settle(state)
+	settle(state, input)
 end
 
 -- On a new tile: the zone of its cell, the ground's height, and its warp unless it is one taken by walking off.
 local function arrive(state, input)
 	state.zone = zone_at(state.zone, state.x, state.z)
-	settle(state)
+	settle(state, input)
 	local w = warp_here(state, input)
 	if w == NONE or EXITS[behaviour(state.zone, state.x, state.z)] ~= nil then return end
 	follow(state, input, w)

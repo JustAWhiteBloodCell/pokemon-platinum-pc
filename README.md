@@ -23,7 +23,7 @@ gives them to the party, uses medicine, repels and the Escape Rope, and throws t
 
 | | Part | Now |
 |---|---|---|
-| ✅ | Overworld | Walking, running, the Bicycle, jumping ledges, warps and doors, with the game's timings; people reflected in water ([play](docs/design/play.md), [bike](docs/re/field-movement.md), [reflection](docs/design/field-moves.md)) |
+| ✅ | Overworld | Walking, running, the Bicycle, ledges, warps, doors and the Pastoria Gym's water levels, with the game's timings; reflections ([play](docs/design/play.md), [bike](docs/re/field-movement.md), [reflection](docs/design/field-moves.md)) |
 | 🟡 | People and scripts | 3,243 of 4,079 scripts run to their end ([game-scripts](docs/re/game-scripts.md)) |
 | 🟡 | Battles | Singles, catching, items, held berries and 284 of 470 moves match the game turn by turn; doubles play for all 28 double trainers, Jubilife's multi battle plays to its end ([battle](docs/re/battle.md)) |
 | 🟡 | Trades | In-game trades: pick, swap, save and the demo, its backdrops as the game draws them, with a lit ball ([trade](docs/design/trade.md)) |

@@ -993,6 +993,61 @@ void playersRom() {
 		}
 		PT_CHECK(g.x == 11 && g.z == stop);
 	}
+	// The Pastoria Gym at level 1, as tools/harness/field_water.py's runs walk it: up from the door the player comes
+	// down to the water's 32.0 at z 37 and keeps it across the 0x57 tiles to z 26; from 32.0 at (13, 36) a 0x57 tile
+	// is entered, from 0 or 64.0 not; from 0 at (13, 22) a 0x56 tile is entered, from 32.0 not.
+	{
+		constexpr std::uint16_t kPastoriaGym = 122;
+		constexpr std::int32_t kLevel = 0x20000;
+		script::ScriptState pastoria;
+		pastoria.waterLevel = 1;
+		const auto walked = [&](std::int32_t x, std::int32_t z, std::optional<std::int32_t> y, int tiles) {
+			FieldState p{kPastoriaGym, x, z, 0, Facing::Up, Motion::Stand, 0, 0, 1};
+			std::vector<FieldState> trail;
+			if (!world.enter(p, pastoria)) {
+				return trail;
+			}
+			if (y) {
+				p.y = *y;
+			}
+			trail.push_back(p);
+			constexpr int kStepFrames = 40;
+			for (int frame = 0; frame < tiles * kStepFrames; ++frame) {
+				auto next = f->step(p, up, pastoria);
+				if (!next) {
+					return std::vector<FieldState>{};
+				}
+				const bool moved = next->z != p.z;
+				p = *next;
+				if (moved) {
+					trail.push_back(p);
+					if (trail.size() > static_cast<std::size_t>(tiles)) {
+						break;
+					}
+				}
+			}
+			if (trail.size() == 1) {
+				trail.push_back(p);
+			}
+			return trail;
+		};
+		const auto door = walked(13, 42, std::nullopt, 16);
+		PT_CHECK(door.size() == 17 && door[1].y == 2 * kLevel && door.back().z == 26);
+		PT_CHECK(std::ranges::all_of(door.begin() + 5, door.end(), [&](const FieldState &t) { return t.y == kLevel; }));
+		const auto ended = [&](std::int32_t x, std::int32_t z, std::optional<std::int32_t> y) {
+			const auto t = walked(x, z, y, 1);
+			return t.empty() ? std::pair{-1, -1} : std::pair{t.back().z, t.back().y};
+		};
+		PT_CHECK((ended(13, 36, kLevel) == std::pair{35, kLevel}) && (ended(13, 36, 0) == std::pair{36, 0}));
+		PT_CHECK((ended(13, 36, 2 * kLevel) == std::pair{36, 2 * kLevel}));
+		PT_CHECK((ended(13, 22, 0) == std::pair{21, 0}) && (ended(13, 22, kLevel) == std::pair{22, kLevel}));
+		// 368's switches, as tools/harness/script_water_switch.py stands on them: 0xF1 on (9, 14), 0xEF on (3, 6).
+		const auto switchOn = [&](std::int32_t x, std::int32_t z) {
+			auto found = world.propOn(kPastoriaGym, x, z, script::kWaterSwitches);
+			return found ? *found : std::optional<std::uint16_t>{0xFFFF};
+		};
+		PT_CHECK(switchOn(9, 14) == 0xF1 && switchOn(3, 6) == 0xEF && !switchOn(9, 15));
+	}
 }
 
 }  // namespace

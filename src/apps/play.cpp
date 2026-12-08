@@ -857,6 +857,9 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 		auto door = world_->doorAt(state.zone, x, z, doorModels_);
 		return door ? *door : std::nullopt;  // a grid that cannot be read has no door; moving on it fails first
 	};
+	// 368's switch under the player (game-scripts.md, Command 368); a grid that cannot be read has none.
+	auto waterSwitch = world_->propOn(state.zone, state.x, state.z, script::kWaterSwitches);
+	told.waterSwitch = waterSwitch && *waterSwitch ? **waterSwitch : std::uint16_t{0};
 	told.cryOf = cryOf_;
 	told.scorePoints = scorePoints_;
 	told.recordCaps = recordCaps_;

@@ -1424,8 +1424,9 @@ frames after each 368 and stopped 2 frames before the cry, but not on 0xF0 at le
 the switches' animation is the 30 frames, then the water's model 0xF2 moves 1.0 a step, 32 steps a level, to the new
 height (0, 32.0 or 64.0), and a second press at 0 or 2 moves it one step out and back (`likely`; 2 frames a step
 fits the 96 and 34). The engine sets the level at once and holds the script 30 frames, and 2 more a step and 2 at
-the end when the water moves; level 0 to 2 or back, 64 steps or 160 frames, is not measured (`guess`). Nothing draws
-the switches or the water or plays the sound (O115).
+the end when the water moves; level 0 to 2 or back, 64 steps or 160 frames, is not measured (`guess`). Play finds
+the switch on the player's tile (`FieldWorld::propOn`); the field walks the water (field-movement.md, The Pastoria
+Gym). Nothing draws the switches or the water or plays the sound (O115).
 
 **Command 401** (`confirmed` by `tools/harness/script_partypick.py`, from the test-bed script with a Turtwig given
 first; the explainer named the routines). No operands. It opens the party screen to pick a member, as 677 does, and

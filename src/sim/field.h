@@ -328,6 +328,10 @@ public:
 	// x + 2 and z to z + 1. None if there is none.
 	Result<std::optional<std::uint16_t>> doorAt(std::uint16_t zone, std::int32_t x, std::int32_t z,
 												std::span<const std::uint32_t> doors);
+	// The model of a prop placed on the tile whose model is in `models`, as 368 looks for a switch (game-scripts.md,
+	// Command 368). None if there is none.
+	Result<std::optional<std::uint16_t>> propOn(std::uint16_t zone, std::int32_t x, std::int32_t z,
+												std::span<const std::uint32_t> models);
 	// The zone's warp on the tile, or `none`.
 	Result<std::int64_t> warpAt(std::uint16_t zone, std::int32_t x, std::int32_t z);
 	Result<formats::Warp> warp(std::uint16_t zone, std::int64_t index);
@@ -387,6 +391,9 @@ public:
 	std::vector<lua::HostFunction> hostFunctions();
 
 private:
+	// The model of the first prop of `models` placed on a tile in the ranges, block by block in grid order.
+	Result<std::optional<std::uint16_t>> propIn(std::uint16_t zone, std::array<std::int32_t, 2> xs,
+												std::array<std::int32_t, 2> zs, std::span<const std::uint32_t> models);
 	Result<const FieldGrid *> gridFor(std::uint16_t zone);
 	Result<const std::vector<formats::Warp> *> warpsOf(std::uint16_t zone);
 	// What entering a zone does to the flags: Strength's ends, and the first town whose outside zone it is, if entering

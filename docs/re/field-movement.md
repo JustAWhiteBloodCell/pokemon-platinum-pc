@@ -319,6 +319,21 @@ flag (with Strength's flag cleared, on any zone change it sees and on 190's warp
 the open towns' outside tiles. `FieldWorld::use` with Fly takes one of them, on the frame of the town map's A: the warp
 on frame `flyFrames` (346) facing down, the pad read again `flyArrivalFrames` (291) frames after.
 
+## The Pastoria Gym
+
+`confirmed` by `tools/harness/field_water.py`, from the test-bed script: a warp (190) into the gym, zone 122, whose
+level script runs 367 and so puts the water at level 1, then the player's height written or not and one step up
+pressed; the explainer named the rule and the plane. The water (game-scripts.md, Commands 367 and 368) has a level
+of 0, 1 or 2, a height of 0, 32.0 or 64.0. Tiles of behaviour 0x57 are entered only from the height of level 1: from
+(13, 36) at 32.0 the player stepped onto (13, 35), and at 0 or 64.0, written first, stayed. Tiles of 0x56 are
+entered only from 0: from (13, 22) at 0 onto (13, 21), and at 32.0 the player stayed. 0x58 is level 2's by the
+explainer's reading (`likely`; its tiles in the gym stand where the walkways stop a walk first). Over the water's
+plane, tiles x 1-25 and z 2-39, the ground is the plane's height where the map has none, the map's where the plane
+is not above it, else whichever is nearer the player's height (the explainer's reading of 0x02054D0C): up from the
+door, (13, 42) at 64.0, the stairs took the player to 32.0 at (13, 37), and they stayed at 32.0 across the 0x57
+tiles to (13, 26). Leaving for Pastoria City, the map block was 0 again. The engine gives the level to the field
+rules (`scripts/field/step.lua`) in zone 122 only; `tests/field_test.cpp` walks the same steps.
+
 ## Warps
 
 `confirmed` by `field_timing.py` and by `make_states.py`'s run, which walks through these tiles and checks where the

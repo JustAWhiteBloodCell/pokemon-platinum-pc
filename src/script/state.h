@@ -438,6 +438,8 @@ inline constexpr std::size_t kRecordCount = 0x94, kWideRecords = 0x47;
 inline constexpr std::uint8_t kWeatherEffects = 0x1F;
 // The Pastoria Gym's water levels, 0 to this less 1, and the level 367 sets (game-scripts.md, Command 367).
 inline constexpr std::uint8_t kWaterLevels = 3, kStartingWaterLevel = 1;
+// The Pastoria Gym's switches' models, by the level each sets (game-scripts.md, Command 368).
+inline constexpr std::array<std::uint32_t, kWaterLevels> kWaterSwitches{0xF1, 0xF0, 0xEF};
 // The rows of the game's lift table (game-scripts.md, Commands 603 and 604) and a lift's floors.
 inline constexpr std::uint8_t kLiftRows = 9, kLiftFloors = 2;
 inline constexpr std::uint32_t kWideCap = 999'999, kWideLargerCap = 999'999'999, kNarrowCap = 9'999,
