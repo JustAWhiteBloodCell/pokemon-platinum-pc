@@ -35,7 +35,7 @@ inline Move mv(Effect effect, std::uint8_t kind, std::uint8_t power, std::uint8_
 // Moves numbered as the ROM's, with the fields the harness runs used.
 inline Data data() {
 	Data d;
-	d.moves.resize(120);
+	d.moves.resize(130);
 	d.moves[10] = mv(0, 0, 40, 0, 100);
 	d.moves[33] = mv(0, 0, 35, 0, 95);
 	d.moves[43] = mv(19, 2, 0, 0, 100);
@@ -56,6 +56,12 @@ inline Data data() {
 	d.moves[116] = mv(Effect::RecoilThird, 0, 120, 0, 100);       // not the ROM's number: Brave Bird, as Normal
 	d.moves[118] = mv(Effect::LowerOwnDefences, 0, 120, 0, 100);  // not the ROM's number: Close Combat, as Normal
 	d.moves[119] = mv(Effect::DoubleHit, 0, 35, 0, 100);          // not the ROM's number: Double Hit, accuracy 100
+	d.moves[120] = mv(Effect::Foresight, 2, 0, 0, 0);             // not the ROM's number: Foresight
+	d.moves[121] = mv(Effect::MeanLook, 2, 0, 0, 0);              // not the ROM's number: Mean Look
+	d.moves[122] = mv(Effect::Haze, 2, 0, 0, 0);                  // not the ROM's number: Haze
+	d.moves[122].target = raw(Target::Field);
+	d.moves[123] = mv(Effect::CrashOnMiss, 0, 85, 1, 1);          // not the ROM's: Jump Kick at accuracy 1
+	d.moves[124] = mv(Effect::Pursuit, 1, 40, 0, 100);            // not the ROM's number: Pursuit, as Normal
 	for (const std::size_t self : {110u, 112u, 117u}) {
 		d.moves[self].target = raw(Target::User);
 	}

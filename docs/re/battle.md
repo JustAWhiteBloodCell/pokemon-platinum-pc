@@ -538,6 +538,59 @@ factor; only the first draws accuracy, as for effect 29. A knock-out at the firs
 **Not measured, refused by the engine:** a target the move's type cannot touch, a faint in a double battle, and the
 trainer's AI with effect 44 under flags past 0, 1, 5 and 7.
 
+## Foresight
+
+**Effect 113** (Foresight, Odor Sleuth) makes no draw and never fails: it sets bit 0x20000000 of the target's condition
+word, and from then on the type chart's rows after its mark are skipped against that target, so Normal and Fighting
+moves hit a Ghost type. It passes for its message and at its end, as Lucky Chant. `confirmed`: `battle_turns.py`'s
+foresight cases, the player's Foresight against the wild Starly, the trainer's Pokémon's beside Tackle, and the
+Starly's Foresight beside Tackle against a Ghost-type player, whose Tackle then hits: 18 cases, 144 of 144 turns the
+same. That it ignores raised evasion is a `guess` (the explainer); no case raised it.
+
+## Mean Look
+
+**Effect 106** (Mean Look, Spider Web, Block) makes no draw. It sets bit 0x04000000 of the target's condition word,
+with a pass; used at a target already held it fails, with only the pass at its end. A held player who chooses Run is
+told it cannot escape and chooses again: no turn is played and nothing is drawn past the enemy's choice. `confirmed`:
+`battle_turns.py`'s meanlook cases, the player's against the wild Starly and the trainer's Pokémon's beside Tackle, 12
+cases, 96 of 96 turns the same; and meanlook-run, the slower player touching Run against the Starly's Mean Look, 6
+cases, 10 of 10 turns the same, where a slower player's escape would have drawn. Run Away still escapes (`likely`, from
+the explainer).
+
+**Not measured, refused by the engine:** a held player's switch, and the hold ending when its user leaves.
+
+## Haze
+
+**Effect 25** (Haze, target field 0x40) makes no draw and never fails: every battler's stages go back to 6, and bit
+0x00100000 of each condition word (`guess`: Focus Energy) is cleared. It passes for its message and at its end.
+`confirmed`: `battle_turns.py`'s haze cases, the player's Haze against the wild Starly using Growl and Sand Attack, and
+the trainer's Pokémon's beside Tackle: 12 cases, 96 of 96 turns the same.
+
+## Jump Kick
+
+**Effect 45** (Jump Kick, Hi Jump Kick) deals damage as plain damage. On a miss the critical-hit and random-factor draws
+are still made, and the user loses half the damage the hit would have dealt, at most half the target's maximum HP,
+with no pass. At a target its type cannot touch it crashes too, for half the target's maximum HP. `confirmed`:
+`battle_turns.py`'s jumpkick cases, the player's against the wild Starly using Double Team and Sand Attack, the
+trainer's Pokémon's beside Tackle, and the player's at a Ghost-type Starly (100 HP lost each turn, half its 200): 16
+cases, 102 of 102 turns the same. Hi Jump Kick is `likely` the same: no case used it.
+
+**Not measured, refused by the engine:** Magic Guard and Reckless on the user, a crash that knocks the user out, and the
+trainer's AI with effect 45 under flags past 0, 1, 5 and 7.
+
+## Pursuit
+
+**Effect 128** (Pursuit) is plain damage as a move. When the player switches out while the enemy has chosen Pursuit,
+the enemy hits the battler leaving before the newcomer comes in: its PP comes off the first slot holding the move, then
+a critical-hit and a random-factor draw with no accuracy draw, at double power, and a pass. The enemy does not act
+again that turn. `confirmed`: `battle_turns.py`'s pursuit cases, the player's against the wild Starly, the trainer's
+Pokémon's beside Tackle, and the Starly's Pursuit at the player's switch on the first turn: 18 cases, 120 of 120 turns
+the same.
+
+**Not measured, refused by the engine:** a pursuer with a status or condition, Pressure on the battler leaving, a
+knock-out by Pursuit at a switch, the player's Pursuit at the trainer's switch, and the trainer's AI with effect 128
+under flags past 0, 1, 5 and 7.
+
 ## Swift
 
 **Effect 17** (Swift, Faint Attack, Aerial Ace and others; the moves have accuracy 0) deals damage as plain damage
@@ -1252,9 +1305,10 @@ moves, 63 recoils, 122 losses to poison or a burn, 67 to a hold, 81 stat drops b
 48 cases, 18 moves used by the player, and the wild Starly's or the trainer's stat moves (flags 0x23). Last run:
 **408 of 408 turns the same**.
 
-**Move coverage.** Single battles play 205 of the ROM's 470 move records: 138 damaging moves (among them effects 0,
-103, 6, 76, 3, 31, 48, 17, 2, 4, 125, 150, 42, 68-73, 146, 274, 198, 229 and 44), the 34 stat-stage moves, the 3 of effect 49, the 10 of
-effects 1 and 67, the 2 of effect 87, SonicBoom, the 12 of effect 29, Bide, Lucky Chant, Lock-On and Teleport (wild_test's moveSurvey prints the count). `tests/wild_test.cpp` (moveSurvey, with PT_ROM) counts which effects the early game's Pokémon use:
+**Move coverage.** Single battles play 214 of the ROM's 470 move records: 141 damaging moves (among them effects 0,
+103, 6, 76, 3, 31, 48, 17, 2, 4, 125, 150, 42, 68-73, 146, 274, 198, 229, 44, 45 and 128), the 34 stat-stage moves, the 3 of effect 49, the 10 of
+effects 1 and 67, the 2 of effect 87, SonicBoom, the 12 of effect 29, Bide, Lucky Chant, Lock-On, Teleport, and the 6 of
+effects 113, 106 and 25 (wild_test's moveSurvey prints the count). `tests/wild_test.cpp` (moveSurvey, with PT_ROM) counts which effects the early game's Pokémon use:
 273 wild Pokémon (grass slots of level 15 or less, their last four moves) and 414 trainers' Pokémon (trainers whose
 Pokémon are all level 22 or less). A Pokémon counts once per effect. The most used: plain damage 430, effect 19
 (Leer, Tail Whip) 245, effect 103 (Quick Attack's priority) 244, effect 18 (Growl) 95, effect 3 (drain: Leech Life,

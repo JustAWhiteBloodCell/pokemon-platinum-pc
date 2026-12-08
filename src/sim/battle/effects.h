@@ -97,4 +97,9 @@ void unlock(BattleState &state, std::uint8_t battler);
 [[nodiscard]] Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data &data,
                                const std::array<std::uint8_t, 4> &speedOrder, Turn &turn);
 
+// Pursuit at a battler switching out (battle.md, Pursuit): the pursuer's PP, then a critical and a random factor with
+// no accuracy draw, at double power, and a pass. The pursuer does not act again that turn.
+[[nodiscard]] Result<void> pursue(BattleState &state, std::uint8_t who, std::uint8_t slot, std::uint8_t target,
+                                  const Data &data, Turn &turn);
+
 }  // namespace pt::sim::battle

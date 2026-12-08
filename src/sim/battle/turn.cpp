@@ -63,7 +63,7 @@ Result<void> playable(const Battler &b) {
 		return fail(std::format("battle: status {:#x} of species {} with ability {} is not played", b.status, b.species,
 		                        b.ability));
 	}
-	if ((b.condition & ~(kConfusionTurns | kCurled | kTrapTurns | kBideLock | kBideTurns)) != 0) {
+	if ((b.condition & ~(kConfusionTurns | kCurled | kTrapTurns | kBideLock | kBideTurns | kHeld | kIdentified)) != 0) {
 		return fail(std::format("battle: condition {:#x} of species {} is not played", b.condition, b.species));
 	}
 	return {};
@@ -240,6 +240,9 @@ Result<Turn> run(BattleState &state, std::uint8_t enemySlot, const Data &data, T
 	if (self.speed == foe.speed) {
 		return fail("battle: running at equal speeds is not measured");
 	}
+	if ((self.condition & kHeld) != 0 && self.ability != Ability::RunAway) {
+		return turn;  // it cannot escape and is asked again: no turn, the enemy's choice drawn (battle.md, Mean Look)
+	}
 	BattleState next = state;
 	opening(next);
 	bool away = self.ability == Ability::RunAway || self.speed > foe.speed;
@@ -349,6 +352,13 @@ Result<Turn> switched(BattleState &state, const Battler &newcomer, std::uint8_t 
 	state.lastMoveUnknown = true;
 	BattleState next = state;
 	opening(next);
+	const bool pursued = next.battlers[1].moves[enemySlot] < data.moves.size() &&
+	                     data.moves[next.battlers[1].moves[enemySlot]].effect == Effect::Pursuit;
+	if (pursued) {
+		if (auto r = pursue(next, 1, enemySlot, 0, data, turn); !r) {
+			return std::unexpected(r.error());
+		}
+	}
 	next.battlers[0] = newcomer;
 	next.battlers[0].stages.fill(kNeutralStage);
 	unlock(next, 0);
@@ -357,7 +367,11 @@ Result<Turn> switched(BattleState &state, const Battler &newcomer, std::uint8_t 
 	next.trapper[0] = kNoBattler;
 	next.rng.next();  // the newcomer's ability pass
 	next.rng.next();
-	if (auto r = alone(next, 1, enemySlot, data, turn); !r) {
+	if (pursued) {
+		next.rng.next();  // the turn's end, as after a move
+		next.rng.next();
+		next.turns += 1;
+	} else if (auto r = alone(next, 1, enemySlot, data, turn); !r) {
 		return std::unexpected(r.error());
 	}
 	state = std::move(next);
@@ -496,6 +510,9 @@ Result<std::uint32_t> admitted(const BattleState &state, const TurnInput &input,
 		}
 		value = *v;
 	}
+	if (input.switchTo && (state.battlers[0].condition & kHeld) != 0) {
+		return fail("battle: a switch while held by Mean Look is not measured");
+	}
 	if (input.switchTo && (input.run || state.kind == Kind::Trainer || input.switchTo->hp == 0)) {
 		return fail("battle: a switch is played only alone, in a wild battle, to a Pokémon able to fight");
 	}
@@ -507,7 +524,7 @@ Result<std::uint32_t> admitted(const BattleState &state, const TurnInput &input,
 		if (auto r = playable(b); !r) {
 			return std::unexpected(r.error());
 		}
-		if ((b.status != 0 || b.condition != 0) && actions > 0) {
+		if ((b.status != 0 || (b.condition & ~kHeld) != 0) && actions > 0) {
 			return fail("battle: a run, a switch, a ball or an item with a status condition is not measured");
 		}
 	}

@@ -1,6 +1,6 @@
 // Move effects and the before-move checks on synthetic moves (docs/re/battle.md): paralysis, confusion, drain,
 // sleep, Thunder Wave, burn and poison, stat drops, Bide, Calm Mind, Lucky Chant, Lock-On, freeze, Wrap and Bind, Brave
-// Bird, Close Combat and Double Hit.
+// Bird, Close Combat, Double Hit, Foresight, Mean Look, Haze, Jump Kick and Pursuit.
 
 #include <cmath>
 #include <cstdio>
@@ -457,6 +457,92 @@ void doubleHit() {
 	}
 }
 
+// Foresight (battle.md, Foresight): no draw; once identified, a Ghost type takes a Normal move whose row follows the
+// chart's mark.
+void foresight() {
+	Data d = data();
+	d.types.split = 2;  // the Normal-against-Ghost row after the mark
+	BattleState s = wild(6);
+	s.battlers[0].moves = {120, 33, 0, 0};
+	s.battlers[0].pp = {30, 30, 0, 0};
+	s.battlers[1].types = {7, 7};
+	s.battlers[1].hp = s.battlers[1].maxHp = 300;
+	s.battlers[1].moves = {45, 0, 0, 0};
+	PT_CHECK(step(s, {.player = {Choice{.slot = 0}}, .enemySlot = 0}, d) &&
+	         (s.battlers[1].condition & kIdentified) != 0);
+	int hits = 0;
+	for (int i = 0; i < 5; ++i) {
+		auto t = step(s, {.player = {Choice{.slot = 1}}, .enemySlot = 0}, d);
+		PT_CHECK(t.has_value());
+		for (const Action &a : t ? t->actions : std::vector<Action>{})
+			hits += a.battler == 0 && a.damage > 0;
+	}
+	PT_CHECK(hits > 0 && s.battlers[1].hp < 300);
+}
+
+// Mean Look (battle.md, Mean Look): the target is held; used again it fails; a held player's run takes no turn.
+void meanLook() {
+	const Data d = data();
+	BattleState s = wild(7);
+	s.battlers[1].moves = {121, 0, 0, 0};
+	s.battlers[1].pp = {20, 0, 0, 0};
+	s.battlers[0].hp = s.battlers[0].maxHp = 300;
+	auto first = step(s, {.player = {Choice{.slot = 1}}, .enemySlot = 0}, d);
+	PT_CHECK(first && (s.battlers[0].condition & kHeld) != 0);
+	auto again = step(s, {.player = {Choice{.slot = 1}}, .enemySlot = 0}, d);
+	bool failed = false;
+	for (const Action &a : again ? again->actions : std::vector<Action>{})
+		failed = failed || (a.battler == 1 && !a.hit);
+	PT_CHECK(again && failed);
+	const std::uint32_t turns = s.turns;
+	const std::uint8_t pp = s.battlers[1].pp[0];
+	auto run = step(s, {.run = true}, d);
+	PT_CHECK(run && !s.ran && !s.over && s.turns == turns && s.battlers[1].pp[0] == pp);
+}
+
+// Haze (battle.md, Haze): every battler's stages back to neutral, no draw.
+void haze() {
+	const Data d = data();
+	BattleState s = wild(8);
+	s.battlers[0].moves = {122, 0, 0, 0};
+	s.battlers[0].stages[Attack] = 9;
+	s.battlers[1].stages[Evasion] = 3;
+	s.battlers[1].moves = {110, 0, 0, 0};  // Withdraw raises its defence after the Haze
+	s.battlers[0].speed = 30;
+	auto t = step(s, {.enemySlot = 0}, d);
+	PT_CHECK(t && s.battlers[0].stages[Attack] == kNeutralStage && s.battlers[1].stages[Evasion] == kNeutralStage);
+}
+
+// Jump Kick (battle.md, Jump Kick): on a miss the user loses half the would-be damage, at most half the target's
+// maximum HP.
+void jumpKick() {
+	const Data d = data();
+	BattleState s = wild(9);
+	s.battlers[0].moves = {123, 0, 0, 0};
+	s.battlers[0].hp = s.battlers[0].maxHp = 300;
+	s.battlers[1].moves = {45, 0, 0, 0};
+	auto t = step(s, {.enemySlot = 0}, d);
+	PT_CHECK(t.has_value());
+	for (const Action &a : t ? t->actions : std::vector<Action>{})
+		if (a.battler == 0)
+			PT_CHECK(!a.hit && a.recoiled > 0 && a.recoiled <= s.battlers[1].maxHp / 2 &&
+			         s.battlers[0].hp == 300 - a.recoiled);
+}
+
+// Pursuit (battle.md, Pursuit): at the player's switch the enemy's Pursuit hits the battler leaving, its PP spent, and
+// the enemy does not act again: the newcomer is untouched.
+void pursuit() {
+	const Data d = data();
+	BattleState s = wild(10);
+	s.battlers[1].moves = {124, 124, 0, 0};
+	s.battlers[1].pp = {20, 20, 0, 0};
+	Battler newcomer = s.battlers[0];
+	newcomer.species = 1;
+	auto t = step(s, {.enemySlot = 1, .switchTo = newcomer}, d);
+	PT_CHECK(t && s.battlers[0].hp == newcomer.hp && s.battlers[1].pp[0] == 19 && s.battlers[1].pp[1] == 20);
+	PT_CHECK(t && t->actions.size() == 1 && t->actions[0].battler == 1 && t->actions[0].damage > 0);
+}
+
 // Freeze (battle.md, Freeze): one draw at the frozen battler's move, r % 5 == 0 thaws; Flame Wheel thaws it whatever
 // the draw. Ice Fang's chance draws before the target's HP, status and type are read.
 void freezing() {
@@ -547,5 +633,10 @@ int main() {
 	braveBird();
 	closeCombat();
 	doubleHit();
+	foresight();
+	meanLook();
+	haze();
+	jumpKick();
+	pursuit();
 	return test::finish("battle_effects_test");
 }

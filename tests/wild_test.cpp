@@ -648,6 +648,7 @@ void moveSurvey() {
 		std::printf("wild_test:   effect %3u: %4d (wild %4d, trainers %3d), e.g. move %u\n", e, total, a, b, m);
 	}
 	int damage = 0, stat = 0, confusing = 0, statusMoves = 0, fixed = 0, multi = 0, bides = 0, chants = 0;  // battle.md, Move coverage
+	int marks = 0;
 	int records = 0;
 	for (std::size_t m = 1; m < d.moves.size(); ++m) {
 		records += d.moves[m].pp > 0;
@@ -660,11 +661,14 @@ void moveSurvey() {
 		bides += d.moves[m].effect == battle::Effect::Bide;
 		chants += d.moves[m].effect == battle::Effect::LuckyChant || d.moves[m].effect == battle::Effect::LockOn ||
 		          d.moves[m].effect == battle::Effect::Teleport;
+		marks += d.moves[m].effect == battle::Effect::Foresight || d.moves[m].effect == battle::Effect::MeanLook ||
+		         d.moves[m].effect == battle::Effect::Haze;
 	}
 	std::printf("wild_test: single battles play %d of %d move records: %d damaging, %d stat-stage, %d confusing, %d "
-	            "putting to sleep or paralysing, %d of fixed damage, %d multi-hit, %d Bide, %d Lucky Chant, Lock-On or Teleport\n",
-	            damage + stat + confusing + statusMoves + fixed + multi + bides + chants, records, damage, stat, confusing,
-	            statusMoves, fixed, multi, bides, chants);
+	            "putting to sleep or paralysing, %d of fixed damage, %d multi-hit, %d Bide, %d Lucky Chant, Lock-On or "
+	            "Teleport, %d Foresight, Mean Look or Haze\n",
+	            damage + stat + confusing + statusMoves + fixed + multi + bides + chants + marks, records, damage, stat,
+	            confusing, statusMoves, fixed, multi, bides, chants, marks);
 	PT_CHECK(wildCount > 0 && trainerCount > 0);
 }
 

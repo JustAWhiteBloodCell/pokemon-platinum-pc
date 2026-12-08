@@ -468,14 +468,18 @@ Result<void> measuredStatMove(const Battler &self, const Battler &target, const 
 
 // The effects the AI is measured with only under flags 0, 1, 5 and 7 (battle.md: Swift; Lucky Chant; Lock-On;
 // Teleport; Brave Bird; Close Combat; Double Hit).
-constexpr std::array kChantFlagsOnly{Effect::NeverMiss,   Effect::LuckyChant,       Effect::LockOn,   Effect::Teleport,
-                                     Effect::RecoilThird, Effect::LowerOwnDefences, Effect::DoubleHit};
+constexpr std::array kChantFlagsOnly{Effect::NeverMiss,   Effect::LuckyChant,       Effect::LockOn,    Effect::Teleport,
+                                     Effect::RecoilThird, Effect::LowerOwnDefences, Effect::DoubleHit, Effect::Foresight,
+                                     Effect::MeanLook,    Effect::Haze,             Effect::CrashOnMiss, Effect::Pursuit};
+// The status moves the AI is measured with (battle.md, The enemy's choice).
+constexpr std::array kStatusMeasured{Effect::Confuse,  Effect::PutToSleep, Effect::Paralyse, Effect::Bide,
+                                     Effect::LuckyChant, Effect::LockOn,  Effect::Teleport, Effect::Foresight,
+                                     Effect::MeanLook,  Effect::Haze};
 
 Result<void> measured(const Battler &self, const Battler &target, std::uint16_t id, const Move &m, std::uint32_t flags,
                       const Data &data) {
 	const std::uint16_t e = m.effect;
-	if (!aiDamaging(m) && !statChange(m) && e != Effect::Confuse && e != Effect::PutToSleep && e != Effect::Paralyse &&
-	    e != Effect::Bide && e != Effect::LuckyChant && e != Effect::LockOn && e != Effect::Teleport) {
+	if (!aiDamaging(m) && !statChange(m) && std::ranges::find(kStatusMeasured, static_cast<Effect>(e)) == kStatusMeasured.end()) {
 		return fail(std::format("battle: the trainer AI with a move of effect {} is not measured", e));
 	}
 	if (e == Effect::Recoil) {
@@ -563,6 +567,32 @@ Result<void> measuredStatMove(const Battler &self, const Battler &target, const 
 	return {};
 }
 
+// Haze changes nothing when none of the user's stages is below neutral and none of the target's above it (battle.md,
+// Haze).
+bool hazeChangesNothing(const Scoring &c) {
+	for (std::size_t stage = Attack; stage <= Evasion; ++stage) {
+		if (c.self.stages[stage] < kNeutralStage || c.target.stages[stage] > kNeutralStage) {
+			return false;
+		}
+	}
+	return true;
+}
+
+// Flag 0's status moves that cannot work, each with the test that says so (battle.md: Teleport; Lucky Chant;
+// Lock-On; Foresight; Mean Look; Haze).
+using UselessTest = bool (*)(const Scoring &);
+const std::array<std::pair<Effect, UselessTest>, 6> kUselessWhen{{
+	{Effect::Teleport, [](const Scoring &) { return true; }},
+	{Effect::LuckyChant, [](const Scoring &c) { return c.chanting; }},
+	{Effect::LockOn,
+	 [](const Scoring &c) {
+		 return c.targetLocked || c.self.ability == Ability::NoGuard || c.target.ability == Ability::NoGuard;
+	 }},
+	{Effect::Foresight, [](const Scoring &c) { return (c.target.condition & kIdentified) != 0; }},
+	{Effect::MeanLook, [](const Scoring &c) { return (c.target.condition & kHeld) != 0; }},
+	{Effect::Haze, hazeChangesNothing},
+}};
+
 // Flag 0: a move that cannot work loses (battle.md, The enemy's choice; Confusion; Sleep; Teleport; Lucky Chant;
 // Lock-On; Calm Mind).
 Result<void> scoreBasic(Scoring &c, std::size_t s, const Move &m) {
@@ -573,12 +603,10 @@ Result<void> scoreBasic(Scoring &c, std::size_t s, const Move &m) {
 	if ((m.effect == Effect::PutToSleep || m.effect == Effect::Paralyse) && target.status != 0) {
 		c.score[s] += score::kUseless;
 	}
-	if (m.effect == Effect::Teleport || (m.effect == Effect::LuckyChant && c.chanting)) {
-		c.score[s] += score::kUseless;
-	}
-	if (m.effect == Effect::LockOn &&
-	    (c.targetLocked || self.ability == Ability::NoGuard || target.ability == Ability::NoGuard)) {
-		c.score[s] += score::kUseless;
+	for (const auto &[e, useless] : kUselessWhen) {
+		if (m.effect == e && useless(c)) {
+			c.score[s] += score::kUseless;
+		}
 	}
 	const auto change = statChange(m);
 	if (!change) {

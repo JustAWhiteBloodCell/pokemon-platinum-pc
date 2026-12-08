@@ -28,10 +28,11 @@ namespace pt::sim::battle {
 // A stat at a stage, by the stage's ratio in tenths, rounded down (battle.md, Stages).
 [[nodiscard]] std::uint32_t staged(std::uint32_t stat, std::uint8_t stage);
 // The game's effectiveness flags for a move of type `attack` against `defender` (battle.md, The trainer's switch-out
-// test), built row by row in the chart's order.
+// test), built row by row in the chart's order. An identified defender (Foresight) skips the rows after the chart's
+// mark, where Normal and Fighting do not touch a Ghost type (battle.md, Foresight).
 enum EffectivenessFlag : std::uint8_t { superFlag = 2, weakFlag = 4, noneFlag = 8 };
 [[nodiscard]] std::uint8_t effectFlags(std::uint8_t attack, const std::array<std::uint8_t, 2> &defender,
-                                       const formats::move::TypeTable &types);
+                                       const formats::move::TypeTable &types, bool identified = false);
 [[nodiscard]] bool superEffective(const formats::move::Move &move, const Battler &defender,
                                   const formats::move::TypeTable &types);
 // The product of the chart's factors for `attack` against the defender's types, each row once, in tenths × `start`

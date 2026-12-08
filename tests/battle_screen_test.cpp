@@ -687,7 +687,7 @@ void catchFromGrass(const rom::Image &image, const fs::Tree &tree, const render:
 	std::printf("battle_screen_test: caught species %u with a ball from the battle's bag\n", foe);
 }
 
-// A script's request for trainer 55's double battle against two Turtwig: the field waits, the screen asks battler 0
+// A script's request for trainer 65's double battle against two Turtwig: the field waits, the screen asks battler 0
 // then 2, Fight, Tackle and the first foe the grid offers, and the grid is drawn as its picture. Trainer 55 has a move
 // the double battle does not play (O84): the turn is refused with the reason, nothing changes, and the screen asks
 // again.
@@ -700,7 +700,7 @@ void doubleFromScript(const rom::Image &image, const fs::Tree &tree, const rende
 	const sim::battle::Battler turtwig{.species = 387, .level = 6, .attack = 14, .defence = 13, .speed = 9, .spAttack = 11,
 									   .spDefence = 13, .hp = 23, .maxHp = 23, .moves = {33, 0, 0, 0}, .pp = {35, 0, 0, 0}};
 	options.party = {turtwig, turtwig};
-	options.scripts.battle = script::BattleRequest{.enemy1 = 55};
+	options.scripts.battle = script::BattleRequest{.enemy1 = 65};
 	auto made = apps::Game::create(image, options);
 	auto play = apps::BattlePlay::create(image, tree);
 	PT_CHECK(made.has_value() && play.has_value());
@@ -732,7 +732,7 @@ void doubleFromScript(const rom::Image &image, const fs::Tree &tree, const rende
 	PT_CHECK(g.save() == before && play->doubleScreen() && play->doubleScreen()->menu == apps::BattleMenu::Commands &&
 			 play->doubleScreen()->asking == 0);
 	PT_CHECK(!g.replaceDouble(1) && g.save() == before);  // no battler waits for a member
-	std::printf("battle_screen_test: trainer 55's double battle in play, the first turn refused: %s\n", refused.c_str());
+	std::printf("battle_screen_test: trainer 65's double battle in play, the first turn refused: %s\n", refused.c_str());
 }
 
 void playersGame() {

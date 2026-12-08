@@ -238,7 +238,7 @@ Result<bool> inflict(Lcg &rng, Battler &target, const Move &move, const formats:
 		    target.ability == Ability::MotorDrive) {
 			return fail(std::format("battle: Thunder Wave on a battler with ability {} is not measured", target.ability));
 		}
-		if ((effectFlags(move.type, target.types, types) & noneFlag) != 0) {
+		if (untouched(move, target, types)) {
 			return fail("battle: Thunder Wave on a battler its type cannot touch is not measured");
 		}
 	}
@@ -398,7 +398,7 @@ std::unexpected<Error> untouchable(const Context &c, std::uint8_t target) {
 
 // The damaging effects with no chance after the hit.
 constexpr std::array kNoChance{Effect::PlainDamage, Effect::PriorityDamage, Effect::NeverMiss,       Effect::Drain,
-                               Effect::Recoil,      Effect::RecoilThird,    Effect::LowerOwnDefences};
+                               Effect::Recoil,      Effect::RecoilThird,    Effect::LowerOwnDefences, Effect::Pursuit};
 
 bool hasChance(Effect e) {
 	return std::ranges::find(kNoChance, e) == kNoChance.end();
@@ -534,6 +534,32 @@ Result<void> secondary(Context &c, std::uint8_t target, Action &a) {
 	return {};
 }
 
+// Jump Kick's crash on a miss: the user loses half the damage the hit would have dealt, at most half the target's
+// maximum HP; at a target its type cannot touch, half the target's maximum HP. No pass (battle.md, Jump Kick).
+Result<void> crashed(Context &c, std::uint8_t target, Action &a, std::uint8_t random) {
+	BattleState &s = c.state;
+	Battler &self = s.battlers[c.who], &foe = s.battlers[target];
+	if (self.ability == Ability::MagicGuard || self.ability == Ability::Reckless) {
+		return fail("battle: Jump Kick's crash with Magic Guard or Reckless is not measured");
+	}
+	const std::uint16_t most = foe.maxHp / kCrashShare;
+	if (untouched(c.move, foe, c.data.types)) {
+		a.recoiled = most;
+	} else {
+		auto d = damage(self, foe, c.move, c.data.types, a.critical, random);
+		if (!d) {
+			return std::unexpected(d.error());
+		}
+		a.recoiled = std::min<std::uint16_t>(*d / kCrashShare, most);
+	}
+	if (a.recoiled >= self.hp) {
+		return fail("battle: a crash that knocks the user out is not measured");
+	}
+	self.hp = static_cast<std::uint16_t>(self.hp - a.recoiled);
+	c.turn.actions.push_back(a);
+	return {};
+}
+
 // One target of a damaging move: the critical, random factor and accuracy draws, the damage, drain or recoil, the
 // chance, and a pass after a hit (battle.md, A move's draws; Double battles: passes). A single battle plays a hit on
 // a target its type cannot touch, with no pass after.
@@ -554,6 +580,12 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 			return std::unexpected(hit.error());
 		}
 		a.hit = *hit;
+	}
+	if (!a.hit && m.effect == Effect::CrashOnMiss) {
+		return crashed(c, target, a, random);
+	}
+	if (a.hit && untouched(m, foe, c.data.types) && m.effect == Effect::CrashOnMiss) {
+		return crashed(c, target, a, random);
 	}
 	if (a.hit && untouched(m, foe, c.data.types)) {
 		if (s.count == 4 || hasChance(static_cast<Effect>(m.effect))) {
@@ -849,6 +881,49 @@ Result<void> playLock(Context &c) {
 	return {};
 }
 
+// Foresight: no draw and no failure; the target is identified, so the chart's rows after its mark are skipped
+// against it. A pass for its message and one at the end (battle.md, Foresight).
+Result<void> playForesight(Context &c) {
+	const std::uint8_t target = aimAt(c.state, c.who, c.choice.target);
+	Action a = actionOf(c, target);
+	a.hit = true;
+	c.state.battlers[target].condition |= kIdentified;
+	pass(c.state);
+	c.turn.actions.push_back(a);
+	pass(c.state);
+	return {};
+}
+
+// Mean Look: no draw; the target is held, so it cannot run or switch; it fails at a target already held (battle.md,
+// Mean Look).
+Result<void> playMeanLook(Context &c) {
+	const std::uint8_t target = aimAt(c.state, c.who, c.choice.target);
+	Battler &foe = c.state.battlers[target];
+	Action a = actionOf(c, target);
+	a.hit = (foe.condition & kHeld) == 0;
+	if (a.hit) {
+		foe.condition |= kHeld;
+		pass(c.state);
+	}
+	c.turn.actions.push_back(a);
+	pass(c.state);
+	return {};
+}
+
+// Haze: no draw and no failure; every battler's stages back to neutral and Focus Energy cleared (battle.md, Haze).
+Result<void> playHaze(Context &c) {
+	for (std::uint8_t b = 0; b < c.state.count; ++b) {
+		c.state.battlers[b].stages.fill(kNeutralStage);
+		c.state.battlers[b].condition &= ~kFocused;
+	}
+	Action a = actionOf(c, c.who);
+	a.hit = true;
+	pass(c.state);
+	c.turn.actions.push_back(a);
+	pass(c.state);
+	return {};
+}
+
 // Lucky Chant: no draw, a pass if it takes and one at the end; it fails while the side has it (battle.md, Lucky
 // Chant).
 Result<void> playChant(Context &c) {
@@ -878,7 +953,7 @@ Result<void> playTeleport(Context &c) {
 // An effect family: its handler, and the target fields it plays.
 struct Family {
 	Handler handler;
-	bool chosen = false, bothFoes = false, user = false, userSide = false;
+	bool chosen = false, bothFoes = false, user = false, userSide = false, field = false;
 };
 
 const Family kDamageFamily{.handler = playDamage, .chosen = true, .bothFoes = true};
@@ -890,9 +965,12 @@ const Family kBideFamily{.handler = playBide, .user = true};
 const Family kLockFamily{.handler = playLock, .chosen = true};
 const Family kChantFamily{.handler = playChant, .userSide = true};
 const Family kTeleportFamily{.handler = playTeleport, .user = true};
+const Family kForesightFamily{.handler = playForesight, .chosen = true};
+const Family kMeanLookFamily{.handler = playMeanLook, .chosen = true};
+const Family kHazeFamily{.handler = playHaze, .field = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 53> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 58> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -900,6 +978,8 @@ const std::array<std::pair<Effect, const Family *>, 53> kFamilies{{
 	{Effect::Recoil, &kDamageFamily},
 	{Effect::RecoilThird, &kDamageFamily},
 	{Effect::LowerOwnDefences, &kDamageFamily},
+	{Effect::CrashOnMiss, &kDamageFamily},
+	{Effect::Pursuit, &kDamageFamily},
 	{Effect::ParalysisChance, &kDamageFamily},
 	{Effect::ConfusionChance, &kDamageFamily},
 	{Effect::PoisonChance, &kDamageFamily},
@@ -946,6 +1026,9 @@ const std::array<std::pair<Effect, const Family *>, 53> kFamilies{{
 	{Effect::Bide, &kBideFamily},
 	{Effect::LockOn, &kLockFamily},
 	{Effect::LuckyChant, &kChantFamily},
+	{Effect::Foresight, &kForesightFamily},
+	{Effect::MeanLook, &kMeanLookFamily},
+	{Effect::Haze, &kHazeFamily},
 }};
 
 const Family *familyOf(const Move &m) {
@@ -966,7 +1049,8 @@ bool fits(const Family &f, const Move &m) {
 	const bool aimed = m.target == Target::Chosen     ? f.chosen
 	                   : m.target == Target::BothFoes ? f.bothFoes
 	                   : m.target == Target::User     ? f.user
-	                   : m.target == Target::UserSide && f.userSide;
+	                   : m.target == Target::UserSide ? f.userSide
+	                   : m.target == Target::Field && f.field;
 	if (!aimed) {
 		return false;
 	}
@@ -1036,6 +1120,48 @@ Result<void> played(std::uint16_t id, const Data &data) {
 	if (!fits(*f, m)) {
 		return fail(std::format("battle: move {} (effect {}, target field {:#x}) is not played", id, m.effect, m.target));
 	}
+	return {};
+}
+
+Result<void> pursue(BattleState &state, std::uint8_t who, std::uint8_t slot, std::uint8_t target, const Data &data,
+                    Turn &turn) {
+	Battler &self = state.battlers[who], &foe = state.battlers[target];
+	const std::uint16_t id = self.moves[slot];
+	// The PP comes off the first slot holding the move, as for any move.
+	const auto spent = static_cast<std::size_t>(std::find(self.moves.begin(), self.moves.end(), id) - self.moves.begin());
+	if (id >= data.moves.size() || self.pp[spent] == 0) {
+		return fail(std::format("battle: Pursuit from slot {} with no move or PP", slot));
+	}
+	if (self.status != 0 || self.condition != 0 || foe.ability == Ability::Pressure) {
+		return fail("battle: Pursuit at a switch from a battler with a status or condition, or at Pressure, is not "
+		            "measured");
+	}
+	self.pp[spent] -= 1;
+	Move m = data.moves[id];
+	m.power = static_cast<std::uint8_t>(std::min<unsigned>(m.power * kPursuitFactor, UINT8_MAX));
+	const std::array<std::uint8_t, 4> order{0, 1, 2, 3};
+	Context c{.state = state, .who = who, .choice = {.slot = slot, .target = target}, .move = m, .data = data,
+	          .speedOrder = order, .turn = turn, .biding = false};
+	if (untouched(m, foe, data.types)) {
+		return untouchable(c, target);
+	}
+	Action a = actionOf(c, target);
+	a.hit = true;
+	if (state.criticals) {
+		a.critical = criticalHit(state, target);
+	}
+	const std::uint8_t random = randomFactor(state);
+	auto d = damage(self, foe, m, data.types, a.critical, random);
+	if (!d) {
+		return std::unexpected(d.error());
+	}
+	a.damage = std::min(*d, foe.hp);
+	if (a.damage == foe.hp) {
+		return fail("battle: a knock-out by Pursuit at a switch is not measured");
+	}
+	strike(c, target, a.damage);
+	pass(state);
+	turn.actions.push_back(a);
 	return {};
 }
 

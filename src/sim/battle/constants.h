@@ -26,11 +26,13 @@ enum class Effect : std::uint16_t {
 	LowerSpeed = 20,
 	LowerAccuracy = 23,
 	LowerEvasion = 24,
+	Haze = 25,
 	Bide = 26,
 	MultiHit = 29,
 	FlinchChance = 31,
 	Trap = 42,  // Wrap, Bind
 	DoubleHit = 44,  // two strikes, no count draw
+	CrashOnMiss = 45,  // Jump Kick: the user crashes on a miss
 	Recoil = 48,
 	Confuse = 49,
 	SharplyRaiseAttack = 50,
@@ -53,6 +55,9 @@ enum class Effect : std::uint16_t {
 	Paralyse = 67,  // Thunder Wave
 	LevelDamage = 87,
 	LockOn = 94,
+	MeanLook = 106,
+	Foresight = 113,
+	Pursuit = 128,  // double power at a battler switching out
 	PriorityDamage = 103,  // Quick Attack: plain damage at the record's priority
 	BurnAndThaw = 125,     // Flame Wheel, Sacred Fire
 	SonicBoom = 130,
@@ -88,6 +93,7 @@ enum class Ability : std::uint8_t {
 	MagmaArmor = 40,
 	WaterVeil = 41,
 	MagnetPull = 42,
+	Pressure = 46,
 	RunAway = 50,
 	KeenEye = 51,
 	HyperCutter = 52,
@@ -142,7 +148,7 @@ enum class MoveId : std::uint16_t {
 };
 
 // A move record's target field (moves.md): one chosen battler, both foes, the user, or the user's side.
-enum class Target : std::uint16_t { Chosen = 0x00, BothFoes = 0x04, User = 0x10, UserSide = 0x20 };
+enum class Target : std::uint16_t { Chosen = 0x00, BothFoes = 0x04, User = 0x10, UserSide = 0x20, Field = 0x40 };
 // A move record's kind.
 enum class MoveKind : std::uint8_t { Physical = 0, Special = 1, Status = 2 };
 
@@ -153,6 +159,8 @@ inline constexpr std::uint32_t kSleepBits = kSleepTurns, kOtherStatusBits = 0xD8
 // Defense Curl.
 inline constexpr std::uint32_t kConfusionTurns = 0x7, kBideTurn = 0x100, kBideTurns = 0x300, kBideLock = 0x1000;
 inline constexpr std::uint32_t kTrapTurn = 0x2000, kTrapTurns = 0xE000, kCurled = 0x40000000;
+// Haze clears Focus Energy's bit; Mean Look's hold; Foresight's identified mark (battle.md: Haze; Mean Look; Foresight).
+inline constexpr std::uint32_t kFocused = 0x00100000, kHeld = 0x04000000, kIdentified = 0x20000000;
 inline constexpr std::uint32_t kBideStart = 2 * kBideTurn;  // Bide's two turns of storing (battle.md, Bide)
 inline constexpr unsigned kTrapShift = 13;                 // the hold's counter, bits 13-15
 
@@ -185,7 +193,8 @@ inline constexpr std::uint32_t kParalysedSpeedShare = 4, kPinchShare = 3;
 // Shares of HP, as divisors: a hold's loss and poison's or a burn's of the maximum, a drain's and recoil's of the
 // damage (battle.md, Wrap and Bind; Burn and poison; Drain; Recoil).
 inline constexpr int kTrapShare = 16, kResidualShare = 8;
-inline constexpr std::uint16_t kDrainShare = 2, kRecoilShare = 4, kRecoilThirdShare = 3;
+inline constexpr std::uint16_t kDrainShare = 2, kRecoilShare = 4, kRecoilThirdShare = 3, kCrashShare = 2;
+inline constexpr unsigned kPursuitFactor = 2;  // Pursuit's power at a battler switching out
 
 // Lasting effects' turns (battle.md, Lucky Chant; Lock-On).
 inline constexpr std::uint8_t kChantTurns = 5, kLockTurns = 2;

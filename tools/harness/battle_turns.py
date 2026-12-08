@@ -13,7 +13,7 @@ fields, pins the battle generator, and presses A every second: the player uses s
 touches Run every second, or in a ball case throws its ball once the choice is made; a forced case writes the enemy's
 slot on every frame (battle_force.force_enemy). A turn ends when the next turn's choice makes its first draw, or 300
 frames after a battler's HP reaches 0, or 900 frames after the last draw in a run or ball case (the player got away,
-first 2, or caught it, first 3). Recorded per turn: the
+first 2, or held by Mean Look, -1, or caught it, first 3). Recorded per turn: the
 generator before that draw, both battlers, and who used a move first. Interpreter (exec and write hooks); about a
 minute a case, several at once. Prints numbers and ids only."""
 import argparse
@@ -401,9 +401,45 @@ CASES.update({
 	   for name, move, base in STRONG_MOVES for k in range(6)},
 })
 
+# Foresight (193, effect 113), Haze (114, effect 25), Mean Look (212, effect 106), Jump Kick (26, effect 45: the user
+# crashes on a miss) and Pursuit (228, effect 128: double power at a battler switching out). For the player against
+# the wild Starly (with Growl and Sand Attack for Haze, so there are stages to reset; with Double Team and Sand Attack
+# for Jump Kick, so it misses); for the trainer's Pokémon beside Tackle; the Starly's Foresight beside Tackle against a
+# Ghost-type player; Jump Kick at a Ghost-type Starly; a run from the Starly's Mean Look; and the Starly's Pursuit at
+# the player's switch on the first turn. Jump Kick's player cases stop before the eighth turn, where Sand Attack takes
+# the accuracy stage below its floor; at the Ghost the player has 400 HP, so no crash knocks it out.
+FORESIGHT, HAZE, MEAN_LOOK, JUMP_KICK, PURSUIT = 193, 114, 212, 26, 228
+GROWL_MOVE, DOUBLE_TEAM, SAND_ATTACK = 45, 104, 28
+GHOST_TYPES = bytes([7, 7])
+HELD_MOVES = (("foresight", FORESIGHT, 0x21000000, u16(33) + u16(33)),
+              ("haze", HAZE, 0x22000000, u16(GROWL_MOVE) + u16(SAND_ATTACK)),
+              ("meanlook", MEAN_LOOK, 0x23000000, u16(33) + u16(33)),
+              ("jumpkick", JUMP_KICK, 0x24000000, u16(DOUBLE_TEAM) + u16(SAND_ATTACK)),
+              ("pursuit", PURSUIT, 0x25000000, u16(33) + u16(33)))
+CASES.update({
+	**{f"{name}-player{k}": Case(WILD, (base + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 7 if move == JUMP_KICK else 8,
+	                             {**LONG, **player_move(move, 20), (1, 0x0C): foe, (1, 0x2C): bytes([30, 30])})
+	   for name, move, base, foe in HELD_MOVES for k in range(6)},
+	**{f"{name}-trainer{k}": Case(TRAINER, (base + 0x800000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 8,
+	                              {**LONG, (1, 0x0C): u16(33) + u16(move), (1, 0x2C): bytes([30, 20])})
+	   for name, move, base, _ in HELD_MOVES for k in range(6)},
+	**{f"foresight-ghost{k}": Case(WILD, (0x26000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 8,
+	                               {**LONG, (0, TYPES): GHOST_TYPES, (1, 0x0C): u16(FORESIGHT) + u16(33),
+	                                (1, 0x2C): bytes([20, 30])}) for k in range(6)},
+	**{f"jumpkick-ghost{k}": Case(WILD, (0x27000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 3,
+	                              {**LONG, **player_move(JUMP_KICK, 20), (1, TYPES): GHOST_TYPES, (0, HP): u16(400),
+	                               (0, MAX_HP): u16(400)}) for k in range(4)},
+	**{f"meanlook-run{k}": Case(WILD, (0x28000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6,
+	                           {**SLOW, (1, 0x0C): u16(MEAN_LOOK) + u16(MEAN_LOOK), (1, 0x2C): bytes([20, 20])}, True)
+	   for k in range(6)},
+	**{f"pursuit-switch{k}": Case(TWO, (0x29000000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 4,
+	                              {**LONG, (1, 0x0C): u16(PURSUIT) + u16(PURSUIT), (1, 0x2C): bytes([20, 20])},
+	                              switch="turn1") for k in range(6)},
+})
+
 # Swift (129, effect 17: never misses) for the player against the wild Starly using Double Team and Sand Attack, so its
 # evasion rises and the player's accuracy falls; for the Starly beside Double Team; and for the trainer beside Tackle.
-SWIFT, DOUBLE_TEAM, SAND_ATTACK = 129, 104, 28
+SWIFT = 129
 CASES.update({
 	**{f"swift-player{k}": Case(WILD, (0x7F800000 + 0x2A3B4C1 * k) & 0xFFFFFFFF, None, 8,
 	                            {**LONG, **player_move(SWIFT), (1, 0x0C): u16(DOUBLE_TEAM) + u16(SAND_ATTACK),
@@ -562,6 +598,7 @@ def battler_line(n: Nds, i: int) -> str:
 
 STATUS = 0x6C   # the battler's status word: 0x40 paralysed (battle.md, Paralysis)
 CONDITION = 0x70   # the condition word: bits 0-2 the confusion counter (battle.md, Confusion)
+HELD = 0x04000000  # in the condition word: held by Mean Look (battle.md, Mean Look)
 
 
 def fighter(n: Nds, i: int) -> str:
@@ -733,8 +770,11 @@ def run_case(rom: str, name: str, out: Path) -> None:
 				ended = n.frame
 			if case.switch == "turn1" and not switched and state["in_choice"]:
 				break
-		if case.run and state["first"] is None and n.frame - state["drawn"] >= 900:   # away: nothing draws again
-			turns.append(f"turn {state['rng']:08x} 2 {state['lines']}")
+		if case.run and state["first"] is None and n.frame - state["drawn"] >= 900:   # nothing draws again
+			# Away (2), or held by Mean Look (-1): the game says it cannot escape and asks again, the enemy's choice
+			# already drawn and no turn played (battle.md, Mean Look).
+			held = n.u32(BATTLERS + CONDITION) & HELD
+			turns.append(f"turn {state['rng']:08x} {-1 if held else 2} {state['lines']}")
 			break
 		if ended is not None and n.frame - ended >= 300 and not (case.switch == "faint" and not switched and hp(0) == 0):
 			turns.append(f"turn {n.u32(BATTLE_RNG):08x} {state['first']} {fighter(n, 0)} {fighter(n, 1)}")

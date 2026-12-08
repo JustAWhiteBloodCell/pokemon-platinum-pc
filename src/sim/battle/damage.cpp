@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <limits>
+#include <span>
 #include <format>
 
 namespace pt::sim::battle {
@@ -59,9 +60,24 @@ Result<bool> hits(const Battler &attacker, const Battler &defender, const Move &
 	return draw % kPercent < std::min<std::uint32_t>(chance, kPercent);
 }
 
-std::uint8_t effectFlags(std::uint8_t attack, const std::array<std::uint8_t, 2> &defender, const TypeTable &types) {
+namespace {
+
+// The chart's rows a move reads against a defender: all of them, or those before the mark for an identified one.
+std::span<const formats::move::TypeRow> rowsFor(const TypeTable &types, bool identified) {
+	const std::span<const formats::move::TypeRow> rows(types.rows);
+	return identified ? rows.first(std::min(types.split, rows.size())) : rows;
+}
+
+bool isIdentified(const Battler &b) {
+	return (b.condition & kIdentified) != 0;
+}
+
+}  // namespace
+
+std::uint8_t effectFlags(std::uint8_t attack, const std::array<std::uint8_t, 2> &defender, const TypeTable &types,
+                         bool identified) {
 	std::uint8_t flags = 0;
-	for (const auto &row : types.rows) {
+	for (const auto &row : rowsFor(types, identified)) {
 		if (row.attacker != attack || (row.defender != defender[0] && row.defender != defender[1])) {
 			continue;
 		}
@@ -77,11 +93,11 @@ std::uint8_t effectFlags(std::uint8_t attack, const std::array<std::uint8_t, 2> 
 }
 
 bool untouched(const Move &move, const Battler &target, const TypeTable &types) {
-	return (effectFlags(move.type, target.types, types) & noneFlag) != 0;
+	return (effectFlags(move.type, target.types, types, isIdentified(target)) & noneFlag) != 0;
 }
 
 bool superEffective(const Move &move, const Battler &defender, const TypeTable &types) {
-	return (effectFlags(move.type, defender.types, types) & superFlag) != 0;
+	return (effectFlags(move.type, defender.types, types, isIdentified(defender)) & superFlag) != 0;
 }
 
 namespace {
@@ -108,7 +124,7 @@ std::uint64_t pinchPower(const Battler &attacker, const Move &move) {
 // The damage after the type chart's factors against each of the defender's types; at least 1 unless immune.
 std::uint64_t typeFactored(std::uint64_t x, std::uint8_t type, const Battler &defender, const TypeTable &types) {
 	bool immune = false;
-	for (const auto &row : types.rows) {
+	for (const auto &row : rowsFor(types, isIdentified(defender))) {
 		if (row.attacker != type) {
 			continue;
 		}
