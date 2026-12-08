@@ -31,6 +31,7 @@ struct AudioCue {
 	std::uint16_t fadeOut = 0;  // frames the field's music fades out over, then stops; 0 for none
 	// A volume 643 asked for since the last cue, for the player of its sequence (play-audio.md, Volume)
 	std::optional<script::SequenceVolume> sequenceVolume{};
+	std::vector<std::uint16_t> cries{};  // species whose cry started this step, in order, after the sounds
 	bool operator==(const AudioCue &) const = default;
 };
 
@@ -66,7 +67,7 @@ private:
 };
 
 // The players of the sound archive, mixed. The field's music and the battle's have a player each; any other sequence
-// starts on the player its record names, in place of what that player plays. Music asked again while it plays goes
+// starts on the player its record names, in place of what that player plays; a cry on its sequence's. Music asked again while it plays goes
 // on. Deterministic: the same cues and render calls give the same samples.
 class GameAudio {
 public:
@@ -88,13 +89,17 @@ private:
 		std::uint8_t player = 0;
 		std::unique_ptr<audio::Player> sound;
 		double gain = 1;  // a volume set by 643, in place of the sequence's own
+		std::uint8_t volume = 127;  // the sequence's own
 	};
 	explicit GameAudio(formats::sound::Archive archive) : archive_(std::move(archive)) {}
 	rom::Result<std::unique_ptr<Voice>> voice(std::uint16_t sequence);
+	rom::Result<std::unique_ptr<Voice>> cry(std::uint16_t species);
+	std::unique_ptr<Voice> voiceOf(std::uint16_t sequence, const audio::LoadedSong &song) const;
 	rom::Result<void> add(Voice &voice, std::span<std::int32_t> sum, double gain);
 
 	formats::sound::Archive archive_;
 	std::map<std::uint16_t, std::unique_ptr<const audio::LoadedSong>> songs_;  // by sequence, read once
+	std::map<std::uint16_t, std::unique_ptr<const audio::LoadedSong>> cries_;  // by species, read once
 	std::unique_ptr<Voice> field_, battle_;
 	std::map<std::uint8_t, std::unique_ptr<Voice>> sounds_;  // by player
 	std::optional<std::uint16_t> music_;    // the field's music asked for last

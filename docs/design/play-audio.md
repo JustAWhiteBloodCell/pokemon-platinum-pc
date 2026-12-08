@@ -15,7 +15,10 @@ After each step, `apps::AudioCues::next` reads the game and what it showed the s
   (`apps::trainerBattleMusic`); once the enemy has fainted, the victory: 1127 for a wild battle, by class for a
   trainer (`apps::trainerVictory`);
 - the sounds of the step: those the game asked for (`Game::heard`: the scripts' command 73, the page sound), 1537 when
-  the player starts to bump into something, and the menus' (`FieldMenus::sounds`).
+  the player starts to bump into something, and the menus' (`FieldMenus::sounds`);
+- the cries of the step (`Game::heard().cries`: the scripts' cry commands), each `audio::loadCry`: sequence 2 with the
+  species' bank, on that sequence's player ([sound.md](../re/sound.md), Cries). A note of length 0 on a wave that
+  plays once holds its track until the wave ends, so a cry plays out whole.
 
 A cue's `fadeOut` fades the field's music out over its frames and then stops it, with no music after (the intro's
 end, [intro.md](intro.md)).
@@ -61,7 +64,7 @@ each run below, and the field's music matches the zone's record).
 - Menus: X opens the field menu with 1533; moving its cursor plays 1504; choosing an entry (Exit too) plays 1500; in
   the party screen, moving the cursor and going back play 1500; B closing the field menu plays none.
 
-Not done: cries, the YES/NO menu's sound, bumps repeating while the player
+Not done: the cries of the intro, the starter screen and battles, Chatot's recorded cry and the forms' cries, the YES/NO menu's sound, bumps repeating while the player
 pushes, special battles' music (legendary Pokémon), surfing and cycling music, the scripts' own music commands.
 
 ## Speed

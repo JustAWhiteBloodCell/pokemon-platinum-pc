@@ -1,5 +1,5 @@
 // The audio of play (docs/design/play-audio.md): with PT_ROM, the zones' music, music that goes on when asked again,
-// an effect on its own player that ends and lets the music go on, and samples that depend only on cues and calls.
+// an effect on its own player that ends and lets the music go on, a cry, and samples that depend only on cues and calls.
 #include <cmath>
 #include <algorithm>
 #include <cstdio>
@@ -115,6 +115,32 @@ void volume643(const fs::Tree &tree, std::uint16_t music) {
 	PT_CHECK(sumA > 0 && sumB / sumA > 0.1 && sumB / sumA < 0.2);  // (50 / 127)^2 = 0.155, for a sequence at 127
 }
 
+// A species' cry plays on its sequence's player, is heard, and ends (sound.md, Cries).
+void cries(const fs::Tree &tree) {
+	auto a = apps::GameAudio::create(tree);
+	PT_CHECK(a.has_value());
+	if (!a) {
+		return;
+	}
+	const auto player = formats::sound::crySequence;
+	apps::AudioCue cue;
+	cue.cries = {427};
+	PT_CHECK(a->hear(cue));
+	const auto on = [&] {
+		for (unsigned p = 0; p < 256; ++p) {
+			if (a->playing(static_cast<std::uint8_t>(p)) == player) {
+				return true;
+			}
+		}
+		return false;
+	};
+	PT_CHECK(on());
+	std::vector<std::int16_t> samples(2 * audio::kSampleRate / 4);
+	PT_CHECK(a->render(samples) && loud(samples) > samples.size() / 4);
+	std::vector<std::int16_t> rest(2 * 4 * audio::kSampleRate);
+	PT_CHECK(a->render(rest) && !on());
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -159,6 +185,7 @@ void playersRom() {
 	PT_CHECK(!a->hear({std::uint16_t{0xFFF0}, 0, std::nullopt, {}}));  // no such sequence
 	music2(tree, music, (*zones)[412][0]);
 	volume643(tree, music);
+	cries(tree);
 }
 
 }  // namespace

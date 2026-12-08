@@ -51,6 +51,8 @@ private:
 		std::uint8_t volume = 127, expression = 127, pan = 64, bendRange = 2, priority = 64;
 		std::int8_t transpose = 0, bend = 0;
 		bool noteWait = true;
+		// A note of length 0 on a wave that does not loop holds the track until the wave ends: its note's number.
+		std::optional<std::uint64_t> waitNote;
 	};
 	struct Channel {
 		bool active = false;
@@ -58,7 +60,7 @@ private:
 		formats::sound::Sound sound;
 		const formats::sound::Wave *wave = nullptr;
 		std::uint8_t key = 60, velocity = 127;
-		std::uint32_t gate = 0;   // ticks until release
+		std::uint32_t gate = 0;   // ticks until release; 0 holds it until its wave ends
 		bool held = true;         // false once released
 		bool attacking = true;
 		double level = 0;         // envelope, 0 to 1
@@ -99,7 +101,11 @@ struct LoadedSong {
 
 	Song song() const;
 };
-[[nodiscard]] Result<LoadedSong> loadSong(const formats::sound::Archive &archive, std::size_t sequence);
+// `bank`, when given, in place of the bank the sequence's record names.
+[[nodiscard]] Result<LoadedSong> loadSong(const formats::sound::Archive &archive, std::size_t sequence,
+										  std::optional<std::size_t> bank = std::nullopt);
+// A species' cry: sequence `crySequence` with the species' bank (sound.md, Cries).
+[[nodiscard]] Result<LoadedSong> loadCry(const formats::sound::Archive &archive, std::uint16_t species);
 
 // 16-bit stereo samples as a WAV file.
 std::vector<std::uint8_t> wav(std::span<const std::int16_t> stereo, std::uint32_t rate = kSampleRate);

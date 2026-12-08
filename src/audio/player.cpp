@@ -38,15 +38,16 @@ Song LoadedSong::song() const {
 	return s;
 }
 
-Result<LoadedSong> loadSong(const fs::Archive &archive, std::size_t index) {
+Result<LoadedSong> loadSong(const fs::Archive &archive, std::size_t index, std::optional<std::size_t> bankIndex) {
 	if (index >= archive.sequences().size() || !archive.sequences()[index]) {
 		return fail("no sequence " + std::to_string(index) + " in the sound archive");
 	}
 	const fs::SequenceInfo &info = *archive.sequences()[index];
-	if (info.bank >= archive.banks().size() || !archive.banks()[info.bank]) {
-		return fail("sequence " + std::to_string(index) + ": its bank " + std::to_string(info.bank) + " is empty");
+	const std::size_t banked = bankIndex.value_or(info.bank);
+	if (banked >= archive.banks().size() || !archive.banks()[banked]) {
+		return fail("sequence " + std::to_string(index) + ": its bank " + std::to_string(banked) + " is empty");
 	}
-	const fs::BankInfo &bankInfo = *archive.banks()[info.bank];
+	const fs::BankInfo &bankInfo = *archive.banks()[banked];
 	LoadedSong out;
 	out.volume = info.volume;
 	auto sequenceFile = archive.file(info.file);
@@ -67,7 +68,7 @@ Result<LoadedSong> loadSong(const fs::Archive &archive, std::size_t index) {
 			continue;
 		}
 		if (n >= archive.waveArchives().size() || !archive.waveArchives()[n]) {
-			return fail("bank " + std::to_string(info.bank) + ": wave archive " + std::to_string(n) + " missing");
+			return fail("bank " + std::to_string(banked) + ": wave archive " + std::to_string(n) + " missing");
 		}
 		auto file = archive.file(*archive.waveArchives()[n]);
 		if (!file) {
@@ -80,6 +81,10 @@ Result<LoadedSong> loadSong(const fs::Archive &archive, std::size_t index) {
 		out.waves[k] = std::move(*waves);
 	}
 	return out;
+}
+
+Result<LoadedSong> loadCry(const fs::Archive &archive, std::uint16_t species) {
+	return loadSong(archive, fs::crySequence, fs::cryBank(species));
 }
 
 Player::Player(const Song &song, std::uint32_t seed) : song_(song), rng_(seed) {
@@ -205,6 +210,13 @@ Result<void> Player::tick() {
 		if (track.wait > 0 && --track.wait > 0) {
 			continue;
 		}
+		if (track.waitNote) {
+			const auto sounding = [&](const Channel &c) { return c.active && c.track == t && c.age == *track.waitNote; };
+			if (std::ranges::any_of(channels_, sounding)) {
+				continue;
+			}
+			track.waitNote.reset();
+		}
 		if (auto r = runTrack(t); !r) {
 			return r;
 		}
@@ -290,8 +302,13 @@ Result<void> Player::noteOn(std::size_t t, std::uint8_t key, std::uint8_t veloci
 	c.wave = wave;
 	c.key = key;
 	c.velocity = velocity;
-	c.gate = std::max<std::uint32_t>(length, 1);
+	// Length 0 on a wave that plays once holds until the wave ends (sound.md, Cries).
+	const bool untilEnd = length == 0 && wave != nullptr && !(wave->loops && wave->loopLength > 0);
+	c.gate = untilEnd ? 0 : std::max<std::uint32_t>(length, 1);
 	c.age = ++notes_;
+	if (untilEnd && track.noteWait) {
+		tracks_[t].waitNote = c.age;
+	}
 	setPitch(c);
 	return {};
 }
@@ -305,7 +322,7 @@ Result<void> Player::runTrack(std::size_t t) {
 		}
 		return e[at];
 	};
-	for (int n = 0; n < kCommandsPerTick && track.active && track.wait == 0; ++n) {
+	for (int n = 0; n < kCommandsPerTick && track.active && track.wait == 0 && !track.waitNote; ++n) {
 		std::uint32_t pc = track.pc;
 		auto first = byte(pc++);
 		if (!first) {
@@ -436,7 +453,7 @@ Result<void> Player::runTrack(std::size_t t) {
 			}
 		}
 	}
-	if (track.active && track.wait == 0) {
+	if (track.active && track.wait == 0 && !track.waitNote) {
 		return fail("track " + std::to_string(t) + " runs " + std::to_string(kCommandsPerTick) + " commands without waiting");
 	}
 	return {};

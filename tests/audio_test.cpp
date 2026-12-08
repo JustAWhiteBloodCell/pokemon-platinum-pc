@@ -87,6 +87,20 @@ void playsNoteForItsLength() {
 	PT_CHECK(player.finished());
 }
 
+void holdsLengthZeroUntilWaveEnds() {
+	// Program 0 plays a one-shot wave of a second (8,192 samples at its key); its note of length 0 holds the track
+	// until the wave ends, then program 1's square plays for 48 ticks, half a second (sound.md, Cries).
+	Fixture f({0x81, 0, 60, 127, 0, 0x81, 1, 69, 127, 48, 0xFF});
+	f.loaded.waves[0] = *snd::readWaveArchive(make::waveArchive({make::squareWave(2048, false)}));
+	audio::Player player(f.song());
+	std::vector<std::int16_t> out((kSecond + kSecond / 4) * 2);  // stereo
+	PT_CHECK(player.render(std::span(out)).has_value());
+	PT_CHECK(!player.finished());
+	std::vector<std::int16_t> rest(kSecond * 2);
+	PT_CHECK(player.render(std::span(rest)).has_value());
+	PT_CHECK(player.finished());
+}
+
 void restsBeforeNote() {
 	// A rest of 96 ticks, one second, then a note.
 	Fixture f({0x80, 0x60, 60, 127, 24, 0xFF});
@@ -283,6 +297,7 @@ void playersRom() {
 int main() {
 	emptySong();
 	playsNoteForItsLength();
+	holdsLengthZeroUntilWaveEnds();
 	restsBeforeNote();
 	tempoScalesTime();
 	sameWhateverTheBufferSize();

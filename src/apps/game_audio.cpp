@@ -120,6 +120,7 @@ AudioCue AudioCues::next(const Game &game, bool stepped, std::span<const std::ui
 	}
 	if (stepped) {
 		cue.sounds = game.heard().sounds;
+		cue.cries = game.heard().cries;
 		if (s.motion == sim::Motion::Bump && motion_ != sim::Motion::Bump) {
 			cue.sounds.push_back(kBumpSound);
 		}
@@ -159,7 +160,24 @@ Result<std::unique_ptr<GameAudio::Voice>> GameAudio::voice(std::uint16_t sequenc
 		}
 		song = songs_.emplace(sequence, std::make_unique<const audio::LoadedSong>(std::move(*loaded))).first;
 	}
-	return std::make_unique<Voice>(Voice{sequence, archive_.sequences()[sequence]->player, std::make_unique<audio::Player>(song->second->song())});
+	return voiceOf(sequence, *song->second);
+}
+
+Result<std::unique_ptr<GameAudio::Voice>> GameAudio::cry(std::uint16_t species) {
+	auto song = cries_.find(species);
+	if (song == cries_.end()) {
+		auto loaded = audio::loadCry(archive_, species);
+		if (!loaded) {
+			return std::unexpected(Error{"the cry of " + std::to_string(species) + ": " + loaded.error().message});
+		}
+		song = cries_.emplace(species, std::make_unique<const audio::LoadedSong>(std::move(*loaded))).first;
+	}
+	return voiceOf(formats::sound::crySequence, *song->second);
+}
+
+std::unique_ptr<GameAudio::Voice> GameAudio::voiceOf(std::uint16_t sequence, const audio::LoadedSong &song) const {
+	return std::make_unique<Voice>(
+		Voice{sequence, archive_.sequences()[sequence]->player, std::make_unique<audio::Player>(song.song()), 1, song.volume});
 }
 
 Result<void> GameAudio::hear(const AudioCue &cue) {
@@ -197,13 +215,24 @@ Result<void> GameAudio::hear(const AudioCue &cue) {
 	} else if (!cue.battle) {
 		battle_.reset();
 	}
-	for (const std::uint16_t s : cue.sounds) {
-		auto made = voice(s);
+	// Each starts on its player, in place of what plays there.
+	const auto start = [&](Result<std::unique_ptr<Voice>> made) -> Result<void> {
 		if (!made) {
 			return std::unexpected(made.error());
 		}
 		const std::uint8_t player = (*made)->player;
 		sounds_[player] = std::move(*made);
+		return {};
+	};
+	for (const std::uint16_t s : cue.sounds) {
+		if (auto started = start(voice(s)); !started) {
+			return started;
+		}
+	}
+	for (const std::uint16_t species : cue.cries) {
+		if (auto started = start(cry(species)); !started) {
+			return started;
+		}
 	}
 	if (cue.sequenceVolume) {
 		// The voice on the sequence's player takes it; with none playing there, nothing changes.
@@ -215,7 +244,7 @@ Result<void> GameAudio::hear(const AudioCue &cue) {
 			Voice *on = sound != sounds_.end() ? sound->second.get() : field_ && field_->player == player ? field_.get() : nullptr;
 			if (on != nullptr) {
 				// The player squares its volume (sound.md); this stands in for the sequence's own.
-				const double own = songs_.at(on->sequence)->volume;
+				const double own = on->volume;
 				on->gain = own == 0 ? 0 : (volume / own) * (volume / own);
 			}
 		}
