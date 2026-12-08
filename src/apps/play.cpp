@@ -813,6 +813,9 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 		friendship.push_back(b.friendship);
 	}
 	told.partyFriendship = std::move(friendship);
+	// Section 12 as saved, or a new game's: an empty store and a count of 0. Nothing played changes them.
+	told.storeRoom = !startSave_ || std::ranges::find(startSave_->store, std::uint8_t{0}) != startSave_->store.end();
+	told.section12Count = startSave_ ? startSave_->starWord : 0;
 	if (scripts.gender < script::kLookGenders) {
 		told.looks = looks_.looks[scripts.gender];
 		told.offeredLooks = script::offeredLooks(looks_, wild_.trainerId, scripts.gender);

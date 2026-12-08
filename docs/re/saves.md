@@ -83,6 +83,7 @@ flags are byte for byte the same. So the script runner's block at RAM 0x0227EF5C
 | 0x1642, 0x1643 | 1 each | The Pokédex given (commands 343 and 344) and the national order (557) | `confirmed`: see [pokedex.md](pokedex.md), The save |
 | 0x0E20, 0x0E40, 0x1830 | | Each went up by one with the one step | `guess`: step counters |
 | 0x3CE8 | 4 | Section 12's count that gives a trainer-card star at 50 (low 20 bits) | `confirmed` with three other star tests together ([trainer-card.md](trainer-card.md#stars)); its meaning is a `guess` |
+| 0x4470 | 200 | Section 12 + 0x810: the bytes command 133 tests for a 0 (a store, `guess`) | `confirmed` ([game-scripts.md](game-scripts.md), Command 133) |
 | 0x5B88 | 0x620 | Section 19: the badges' polish (8 u32), then the trainer card's signature at + 0x20 | `confirmed` ([trainer-card.md](trainer-card.md)) |
 | 0x61B0 | 0x1BC | Section 20: the records, encrypted; it changes at each step, as a record counts steps | `confirmed` ([trainer-card.md](trainer-card.md#records)) |
 | 0x68E0 | 0x14 | Section 23: ten u16, the even ones tested for a trainer-card star at 100 | `confirmed` with three other star tests together; its meaning is a `guess` |
@@ -356,7 +357,7 @@ RAM only); the met date is not the player's clock.
 `src/formats/save.cpp` reads a chip image or a `.dsv`: both blocks of each half with their footers and CRCs, block
 0's fields above (the player's and the rival's names, the gender, the saved variables and flags among them), the bag's pockets without their empty slots, the play time, the Pokédex's caught and seen bits, its given and national bytes and the profile's bit 0x02 of + 0x1D,
 the trainer card's sources (the two dates, the region byte, sections 19 and 20, the star values at 0x68E0 and 0x3CE8,
-read only and kept as they are when saving), and party entries decrypted and checked against their checksum; from block 1, the current box and every box slot, checked the same way, and `writeSave` writes them back. `PartyMember::section` undoes the order, and `species`, `move` and `pp` read A and B; `tests/save_test.cpp` lays all 32 index values out and reads them back.
+section 12's 200 bytes at 0x4470 for command 133, read only and kept as they are when saving), and party entries decrypted and checked against their checksum; from block 1, the current box and every box slot, checked the same way, and `writeSave` writes them back. `PartyMember::section` undoes the order, and `species`, `move` and `pp` read A and B; `tests/save_test.cpp` lays all 32 index values out and reads them back.
 It reads the half whose two blocks are valid; when both are, the one with the larger first footer word, which
 assumes that word counts saves (`guess`). `tests/save_test.cpp` runs it on synthetic chips; with `PT_SAVE` set to a
 `.dsv`, on that too. On the five harness saves: the three first saves and p3e read with the zone and tile RAM shows,

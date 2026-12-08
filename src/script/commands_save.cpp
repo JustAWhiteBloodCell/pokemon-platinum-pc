@@ -364,6 +364,26 @@ Result<std::uint16_t> saveStatusAnswer(Machine &m) {
 	return std::uint16_t{*m.input().saveStatus};
 }
 
+// 133 (game-scripts.md, Command 133): 1 with a free byte in section 12's store. Its two values change nothing.
+Result<std::uint16_t> storeRoomAnswer(Machine &m) {
+	if (auto unused = values<2>(m); !unused) {
+		return std::unexpected(unused.error());
+	}
+	if (!m.input().storeRoom) {
+		return fail("133 asks for save section 12, and no save is given here");
+	}
+	return std::uint16_t{*m.input().storeRoom};
+}
+
+// 586 (game-scripts.md, Command 586): the count's low 20 bits, of which a variable keeps the low 16.
+Result<std::uint16_t> section12CountAnswer(Machine &m) {
+	constexpr std::uint32_t kCountBits = 0xFFFFF;
+	if (!m.input().section12Count) {
+		return fail("586 asks for save section 12, and no save is given here");
+	}
+	return static_cast<std::uint16_t>(*m.input().section12Count & kCountBits);
+}
+
 }  // namespace
 
 void addSaveCommands(Commands &c) {
@@ -380,6 +400,8 @@ void addSaveCommands(Commands &c) {
 	c.set(Command::RecordUsed, onRecordUsed);
 	c.set(Command::Section7Mark, onSection7Mark);
 	c.set(Command::SaveStatus, given(Command::SaveStatus, saveStatusAnswer));
+	c.set(Command::StoreRoom, given(Command::StoreRoom, storeRoomAnswer));
+	c.set(Command::Section12Count, given(Command::Section12Count, section12CountAnswer));
 	c.set(Command::WriteSave, onWriteSave);
 	c.set(Command::ShowClock, onShowClock);
 	c.set(Command::HideClock, onHideClock);

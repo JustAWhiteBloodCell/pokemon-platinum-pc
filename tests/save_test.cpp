@@ -436,11 +436,14 @@ void blockZero() {
 	b[0x61B0 + 0x1BB] = 0x12;
 	test::put16(b, 0x68E0 + 8, 100);
 	test::put32(b, 0x3CE8, 50);
+	b[0x4470] = 9;
+	b[0x4470 + 199] = 4;
 	auto s = formats::readBlockZero(b);
 	PT_CHECK(s && s->money == 3500 && s->region == 2 && s->started == 820584273);
 	PT_CHECK(s && s->fameEntered == (std::uint64_t{1} << 32 | 1005167133));
 	PT_CHECK(s && s->cardCase[0] == 140 && s->cardCase.back() == 0xAB && s->records.back() == 0x12);
 	PT_CHECK(s && s->starValues[4] == 100 && s->starWord == 50);
+	PT_CHECK(s && s->store.front() == 9 && s->store.back() == 4 && s->store[1] == 0);
 	b.pop_back();
 	PT_CHECK(!formats::readBlockZero(b));
 }

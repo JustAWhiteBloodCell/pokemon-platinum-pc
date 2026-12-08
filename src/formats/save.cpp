@@ -17,7 +17,7 @@ constexpr std::size_t nameAt = 0x68, trainerIdAt = 0x78, moneyAt = 0x7C, genderA
 constexpr std::size_t playTimeAt = 0x8A;  // hours u16, minutes, seconds (docs/re/saves.md)
 constexpr std::size_t dexCaughtAt = 0x132C, dexSeenAt = 0x136C, dexGivenAt = 0x1642, dexNationalAt = 0x1643;
 constexpr std::size_t optionsAt = 0x64, regionAt = 0x81, startedAt = 0x34, fameEnteredAt = 0x3C, cardCaseAt = 0x5B88, recordsAt = 0x61B0,
-                      starValuesAt = 0x68E0, starWordAt = 0x3CE8;
+                      starValuesAt = 0x68E0, starWordAt = 0x3CE8, storeAt = 0x4470;
 constexpr std::size_t profileFlagsAt = 0x85;  // the profile's byte + 0x1D
 constexpr std::uint8_t profileMarkBit = 0x02;
 constexpr std::size_t respawnAt = 0x12E8;  // where a lost battle wakes the player (docs/re/saves.md)
@@ -92,6 +92,7 @@ Result<void> readBlockInto(Bytes b, Save &s) {
 	for (std::size_t i = 0; i < s.starValues.size(); ++i)
 		s.starValues[i] = le16(b, starValuesAt + 2 * i);
 	s.starWord = le32(b, starWordAt);
+	std::copy_n(b.begin() + storeAt, storeBytes, s.store.begin());
 	for (std::size_t i = 0; i < s.rivalName.size(); ++i)
 		s.rivalName[i] = le16(b, rivalNameAt + 2 * i);
 	std::uint32_t count = le32(b, partyCountAt);
