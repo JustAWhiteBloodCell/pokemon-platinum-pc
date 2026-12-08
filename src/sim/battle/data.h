@@ -56,6 +56,10 @@ struct StatChange {
 
 [[nodiscard]] std::optional<StatChange> statChange(const formats::move::Move &move);
 
+// Whether `one` and `other` are of opposite genders, from their personalities and species (battle.md, Captivate);
+// false when either is genderless or its species is not in the data.
+[[nodiscard]] bool attracted(const Battler &one, const Battler &other, const Data &data);
+
 // The slot a battler in Bide's turns must use: the first holding a move of effect 26 (battle.md, Bide).
 [[nodiscard]] std::optional<std::uint8_t> bideSlot(const Battler &battler, const Data &data);
 

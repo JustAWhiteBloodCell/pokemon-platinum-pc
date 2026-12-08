@@ -614,6 +614,30 @@ void gyroBall() {
 	PT_CHECK(saved && *saved == s);
 }
 
+// Captivate (battle.md, Captivate): special attack two stages down at a foe of the other gender; it fails at the same
+// gender and at a genderless one. Genders from the species' ratio and the personality's low byte.
+void captivate() {
+	Data d = data();
+	d.species.resize(3);
+	d.species[1].genderRatio = 127;
+	d.species[2].genderRatio = formats::kNoGender;
+	const auto after = [&](std::uint16_t foeSpecies, std::uint32_t foePersonality) {
+		BattleState s = wild(15);
+		s.battlers[0].species = 1;
+		s.battlers[0].personality = 0x10;  // female
+		s.battlers[0].moves = {129, 0, 0, 0};
+		s.battlers[0].pp = {10, 0, 0, 0};
+		s.battlers[1].species = foeSpecies;
+		s.battlers[1].personality = foePersonality;
+		s.battlers[1].moves = {45, 0, 0, 0};
+		auto t = step(s, {.enemySlot = 0}, d);
+		return t ? s.battlers[1].stages[SpAttack] : std::uint8_t{0xFF};
+	};
+	PT_CHECK(after(1, 0x80) == kNeutralStage - 2);  // a male foe
+	PT_CHECK(after(1, 0x20) == kNeutralStage);      // a female foe
+	PT_CHECK(after(2, 0x80) == kNeutralStage);      // a genderless foe
+}
+
 // Haze (battle.md, Haze): every battler's stages back to neutral, no draw.
 void haze() {
 	const Data d = data();
@@ -768,6 +792,7 @@ int main() {
 	imprison();
 	magnetRise();
 	gyroBall();
+	captivate();
 	haze();
 	jumpKick();
 	pursuit();

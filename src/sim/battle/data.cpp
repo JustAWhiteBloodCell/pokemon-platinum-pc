@@ -66,6 +66,7 @@ std::optional<StatChange> statChange(const Move &m) {
 	case Effect::HarshlyLowerDefence: return StatChange{Defence, -2, false};
 	case Effect::HarshlyLowerSpeed: return StatChange{Speed, -2, false};
 	case Effect::HarshlyLowerSpDefence: return StatChange{SpDefence, -2, false};
+	case Effect::Captivate: return StatChange{SpAttack, -2, false};
 	case Effect::DefenseCurl: return StatChange{Defence, 1, true};  // Defense Curl
 	case Effect::CalmMind: return StatChange{SpAttack, 1, true, SpDefence};  // Calm Mind
 	default: return std::nullopt;
@@ -83,6 +84,15 @@ constexpr std::array kDamagingEffects{
     Effect::PoisonChance, Effect::BurnChance,   Effect::BurnAndThaw,     Effect::Stomp,           Effect::Trap,
     Effect::Twister,      Effect::IceFang,        Effect::CrashOnMiss,     Effect::Pursuit,         Effect::GyroBall,
 };
+
+bool attracted(const Battler &one, const Battler &other, const Data &data) {
+	if (one.species >= data.species.size() || other.species >= data.species.size()) {
+		return false;
+	}
+	const std::uint8_t a = formats::genderOf(data.species[one.species].genderRatio, one.personality);
+	const std::uint8_t b = formats::genderOf(data.species[other.species].genderRatio, other.personality);
+	return a != formats::kGenderless && b != formats::kGenderless && a != b;
+}
 
 bool damaging(const Move &m) {
 	const bool damagingEffect = std::ranges::any_of(kDamagingEffects, [&](Effect e) { return m.effect == e; });

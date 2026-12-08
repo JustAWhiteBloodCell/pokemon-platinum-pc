@@ -48,6 +48,7 @@ TYPES, ABILITY, LEVEL, HP, MAX_HP, STATUS, CONDITION = 0x24, 0x27, 0x34, 0x4C, 0
 MOVES, PP, IVS, PERSONALITY = 0x0C, 0x2C, 0x14, 0x68
 MOVE_EFFECTS = 0x80             # the move-effect word: Imprison's marks, Magnet Rise's bit (battle.md, Imprison)
 COUNTERS = 0x8C                 # the counter word: Magnet Rise's turns (battle.md, Magnet Rise)
+GENDER = 0x7E                   # low nibble: 0 male, 1 female, 2 none; an edit keeps the high nibble (battle.md, Captivate)
 PARTY_SLOT = 0x219C               # + battler: its member's place in the party
 PLAYER_PARTY = 0x022C9A48         # the battle's copy of the player's party, where experience is written as it is won
 IDLE = 2400   # frames with no draw: the battle has ended or waits for something A does not give
@@ -341,6 +342,23 @@ CASES.update({
 	                         {**PLAYER, **moves(1, GYRO_BALL, 33), **moves(3, GYRO_BALL, 33), **SOLID})
 	   for k in range(6)},
 })
+# Captivate (445, effect 265: special attack two stages down at each foe of the other gender). The player battlers are
+# male Turtwigs and Ralts male: made female by its gender nibble and its personality's low byte (below Ralts' ratio,
+# 127), so the two agree. For both player battlers against Magnemite (genderless: it fails) and Ralts made female, and
+# left male (it fails at both); and for the foes, Magnemite and the female Ralts with Captivate and Tackle.
+CAPTIVATE = 445
+FEMALE_RALTS = {(3, GENDER): bytes([1]), (3, PERSONALITY): bytes([0x10])}
+CASES.update({
+	**{f"captivate-player{k}": Case((0x7D100000 + 0x2F4051F * k) & 0xFFFFFFFF, 5,
+	                                {**moves(0, CAPTIVATE, 33), **moves(2, CAPTIVATE, 33), **PLAIN_FOES, **SOLID,
+	                                 **FEMALE_RALTS}) for k in range(6)},
+	**{f"captivate-male{k}": Case((0x7E000000 + 0x2F4051F * k) & 0xFFFFFFFF, 4,
+	                              {**moves(0, CAPTIVATE, 33), **moves(2, CAPTIVATE, 33), **PLAIN_FOES, **SOLID})
+	   for k in range(6)},
+	**{f"captivate-foes{k}": Case((0x7F000000 + 0x30516A1 * k) & 0xFFFFFFFF, 5,
+	                              {**PLAYER, **moves(1, CAPTIVATE, 33), **moves(3, CAPTIVATE, 33), **SOLID,
+	                               **FEMALE_RALTS}) for k in range(6)},
+})
 
 SLOTS: dict[int, int] = {}   # each player battler's party slot, read while it stands: a fainted battler's byte changes
 
@@ -436,7 +454,10 @@ def run_case(rom: str, name: str, out: Path) -> None:
 	if case.three:
 		party_match(n, 2, slot=2)   # the third member: the case's moves for battler 2, at full HP
 	for (who, offset), data in case.edits.items():
-		n.write(BATTLERS + BATTLER_SIZE * who + offset, data)
+		at = BATTLERS + BATTLER_SIZE * who + offset
+		if offset == GENDER:
+			data = bytes([n.read(at, 1)[0] & 0xF0 | data[0]])
+		n.write(at, data)
 	for i in (0, 2):
 		party_match(n, i)
 	n.w32(BATTLE_RNG, case.seed)

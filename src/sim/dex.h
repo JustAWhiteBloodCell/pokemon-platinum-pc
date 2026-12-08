@@ -71,8 +71,6 @@ struct Sighting {
 	bool operator==(const Sighting &) const = default;
 };
 
-// The gender of a species with this ratio (species.md, gender ratio) and personality.
-[[nodiscard]] std::uint8_t genderOf(std::uint8_t ratio, std::uint32_t personality);
 
 // The records a sighting writes (docs/re/pokedex.md, The save): on the first, the gender into both gender bits and
 // Spinda's personality; later, another gender into the second bit; then the form; then the seen bit. A catch also

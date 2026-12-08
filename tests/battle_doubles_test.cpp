@@ -651,6 +651,7 @@ void trainersSurvey() {
 				BattleState st{.kind = Kind::Trainer, .count = 4};
 				st.battlers = {fighter(9), (*party)[0], fighter(9), (*party)[1]};
 				st.aiFlags = d->trainers[t].aiFlags;
+				noteSpeeds(st);  // the sorts as the battle opens
 				for (std::uint8_t e : {std::uint8_t{1}, std::uint8_t{3}}) {
 					if (auto c = chooseEnemy(st, e, *d); !c)
 						why.insert(c.error().message);

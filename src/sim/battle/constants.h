@@ -71,6 +71,7 @@ enum class Effect : std::uint16_t {
 	GyroBall = 219,  // power from the target's speed over the user's
 	LuckyChant = 240,
 	MagnetRise = 252,  // the user is out of Ground moves' reach for five turns
+	Captivate = 265,   // the special attack of a foe of the other gender, two stages down
 	FlareBlitz = 253,
 	RecoilThird = 198,       // Brave Bird: a third of the HP lost back
 	LowerOwnDefences = 229,  // Close Combat: the user's defence, then special defence, one stage down
@@ -81,6 +82,7 @@ enum class Effect : std::uint16_t {
 enum class Ability : std::uint8_t {
 	Limber = 7,
 	VoltAbsorb = 10,
+	Oblivious = 12,
 	WaterAbsorb = 11,
 	Insomnia = 15,
 	Immunity = 17,

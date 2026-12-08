@@ -66,6 +66,8 @@ inline Data data() {
 	d.moves[126] = mv(Effect::Imprison, 2, 0, 0, 0);              // not the ROM's number: Imprison, as Normal
 	d.moves[127] = mv(Effect::MagnetRise, 2, 0, 0, 0);            // not the ROM's number: Magnet Rise, as Normal
 	d.moves[128] = mv(Effect::GyroBall, 0, 1, 0, 100);            // not the ROM's number: Gyro Ball, as Normal
+	d.moves[129] = mv(Effect::Captivate, 2, 0, 0, 100);           // not the ROM's number: Captivate
+	d.moves[129].target = raw(Target::BothFoes);
 	for (const std::size_t self : {110u, 112u, 117u, 126u, 127u}) {
 		d.moves[self].target = raw(Target::User);
 	}

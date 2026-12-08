@@ -646,7 +646,7 @@ bool hazeChangesNothing(const Scoring &c) {
 }
 
 // Flag 0's moves that cannot work, each with the test that says so and what it loses (battle.md: Teleport; Lucky
-// Chant; Lock-On; Foresight; Mean Look; Haze; Future Sight; Imprison; Magnet Rise). Future Sight's test comes after the chart's, which ends
+// Chant; Lock-On; Foresight; Mean Look; Haze; Future Sight; Imprison; Magnet Rise; Captivate). Future Sight's test comes after the chart's, which ends
 // flag 0 at a type it cannot touch.
 using UselessTest = bool (*)(const Scoring &, const Move &);
 struct Useless {
@@ -654,7 +654,7 @@ struct Useless {
 	UselessTest test;
 	int change = score::kUseless;
 };
-const std::array<Useless, 9> kUselessWhen{{
+const std::array<Useless, 10> kUselessWhen{{
 	{Effect::Teleport, [](const Scoring &, const Move &) { return true; }},
 	{Effect::LuckyChant, [](const Scoring &c, const Move &) { return c.chanting; }},
 	{Effect::LockOn,
@@ -670,6 +670,10 @@ const std::array<Useless, 9> kUselessWhen{{
 	{Effect::Imprison,
 	 [](const Scoring &c, const Move &) {
 		 return (c.self.moveEffects & kImprisoning) == 0 && (c.target.moveEffects & kImprisonSeen) != 0;
+	 }},
+	{Effect::Captivate,
+	 [](const Scoring &c, const Move &) {
+		 return c.target.ability == Ability::Oblivious || !attracted(c.self, c.target, c.data);
 	 }},
 	{Effect::MagnetRise,
 	 [](const Scoring &c, const Move &) {
@@ -695,6 +699,7 @@ Result<void> scoreBasic(Scoring &c, std::size_t s, const Move &m) {
 	for (const Useless &u : kUselessWhen) {
 		if (m.effect == u.effect && u.test(c, m)) {
 			c.score[s] += u.change;
+			return {};  // the first penalty ends flag 0's script for the move (battle.md, Captivate)
 		}
 	}
 	const auto change = statChange(m);

@@ -173,8 +173,6 @@ void records() {
 	changed[0] = 0;
 	PT_CHECK(!dex::readRecord(changed));
 
-	PT_CHECK(sim::dex::genderOf(127, 0x7E) == 1 && sim::dex::genderOf(127, 0x7F) == 0 && sim::dex::genderOf(255, 0) == 2);
-	PT_CHECK(sim::dex::genderOf(0, 0) == 0 && sim::dex::genderOf(254, 0xFF) == 1);
 
 	dex::Record r;
 	sim::dex::recordCatch(r, Sighting{403, 1, 0});

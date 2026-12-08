@@ -25,6 +25,14 @@ struct SpeciesRecord {
 	std::array<std::uint8_t, 13> machineMoves{};  // 100 bits
 };
 
+// Genders, and the gender ratios that fix one (species.md, Personal records: gender ratio).
+inline constexpr std::uint8_t kMale = 0, kFemale = 1, kGenderless = 2;
+inline constexpr std::uint8_t kAlwaysMale = 0, kAlwaysFemale = 254, kNoGender = 255;
+
+// The gender of a Pokémon of a species with gender ratio `ratio` (species.md, 0x10) and personality `personality`: else
+// female when the personality's low byte is below the ratio.
+[[nodiscard]] std::uint8_t genderOf(std::uint8_t ratio, std::uint32_t personality);
+
 // A member of pl_personal.narc (44 bytes). Items must be below `itemCount`.
 Result<SpeciesRecord> readSpecies(Bytes data, std::size_t itemCount);
 

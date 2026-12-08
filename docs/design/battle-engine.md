@@ -43,7 +43,7 @@ A module may use one listed above it, never one below. `sim/wild` and the apps u
 
 - **damage**: plain damage with its after-hit chances (flinch, paralysis, burn, poison, freeze, confusion, stat drop,
   hold), and what the hit does to its user (drain, recoil of a quarter or a third, Close Combat's drops);
-- **multi-hit** (2-5 strikes, or Double Hit's 2), **fixed** (level, 20 HP), **status** (sleep, paralysis, confusion), **stat** (one or two stages);
+- **multi-hit** (2-5 strikes, or Double Hit's 2), **fixed** (level, 20 HP), **status** (sleep, paralysis, confusion), **stat** (one or two stages, with Captivate's gender test at each foe);
 - **Bide**, **Lucky Chant**, **Lock-On**, **Teleport**, **Foresight**, **Mean Look**, **Haze**, **Future Sight**, **Imprison** and **Magnet Rise**; Gyro Ball is a damaging move whose power a hook works out.
 
 Jump Kick's crash is part of the damage family's miss; Pursuit at a switch is `pursue`, which `turn` calls before the

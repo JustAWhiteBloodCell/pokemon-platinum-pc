@@ -685,6 +685,26 @@ and Ralts use it beside Tackle. 18 cases, 90 of 90 turns the same. The stored sp
 after a speed change as a `guess`), a user of speed 0, and the trainer's AI with effect 219 under flags past 0, 1, 5
 and 7.
 
+## Captivate
+
+**Effect 265** (Captivate, move 445, both foes) is a stat move: at each foe in speed order, one accuracy draw, then
+two stages off its special attack, with a pass, as Growl's one stage off attack. It fails at a foe of the user's own
+gender or when either is genderless: no stage change and no pass for that foe. A battler's gender comes from the
+low nibble of battler byte +0x7E (0 male, 1 female, 2 none). The engine works it out from the species' gender ratio
+and the personality's low byte (species.md, 0x10), as the game sets the byte when the battle opens (`likely`: the
+cases' unedited Ralts and Turtwigs agree). `confirmed`: `battle_doubles.py`'s captivate cases, with Ralts made female
+(the nibble and the personality's low byte, 0x10, together). In captivate-player, both player battlers' Captivate
+takes Ralts to -6 and never touches Magnemite. In captivate-male, with Ralts left male, it never lands. In
+captivate-foes, the female Ralts lowers the male Turtwigs and Magnemite's always fails. 18 cases, 84 of 84 turns the
+same.
+
+**The AI.** Flag 0 gives -10 at a target with Oblivious, or when the two are not of opposite genders; the stat rules
+of Stat-stage moves (Clear Body, White Smoke, special attack at -6) follow. Only the first -10 counts: each ends flag
+0 for the move. This is the explainer's reading (`likely`), and the AI's choices in the cases agree with it.
+
+**Not measured, refused by the engine:** Oblivious on the target (the explainer: it fails with a message, unless the
+user has Mold Breaker).
+
 ## Swift
 
 **Effect 17** (Swift, Faint Attack, Aerial Ace and others; the moves have accuracy 0) deals damage as plain damage
@@ -1418,8 +1438,8 @@ moves, 63 recoils, 122 losses to poison or a burn, 67 to a hold, 81 stat drops b
 48 cases, 18 moves used by the player, and the wild Starly's or the trainer's stat moves (flags 0x23). Last run:
 **408 of 408 turns the same**.
 
-**Move coverage.** Single battles play 219 of the ROM's 470 move records: 142 damaging moves (among them effects 0,
-103, 6, 76, 3, 31, 48, 17, 2, 4, 125, 150, 42, 68-73, 146, 274, 198, 229, 44, 45, 128 and 219), the 34 stat-stage moves, the 3 of effect 49, the 10 of
+**Move coverage.** Single battles play 220 of the ROM's 470 move records: 142 damaging moves (among them effects 0,
+103, 6, 76, 3, 31, 48, 17, 2, 4, 125, 150, 42, 68-73, 146, 274, 198, 229, 44, 45, 128 and 219), the 35 stat-stage moves (Captivate among them), the 3 of effect 49, the 10 of
 effects 1 and 67, the 2 of effect 87, SonicBoom, the 12 of effect 29, Bide, Lucky Chant, Lock-On, Teleport, and the 6 of
 effects 113, 106 and 25, the 2 of effect 148 (Future Sight, Doom Desire), Imprison and Magnet Rise (wild_test's moveSurvey prints the
 count). `tests/wild_test.cpp` (moveSurvey, with PT_ROM) counts which effects the early game's Pokémon use:
@@ -1582,9 +1602,9 @@ the Turtwigs (Grass), 60 turns, 120 enemy choices the same; for the double step:
 (Fire) against the Turtwigs, 30 turns, 60 enemy choices the same. The four-times step is `likely`. The ally at 0% is `likely` (no case has a fallen player battler then).
 
 **The ROM's trainers.** `battle_doubles_test` (with PT_ROM) lists, for each of the 28 trainers of battle kind 2, the
-moves a double battle does not play and the AI's refusals on its first choice. 21 have none: 15, 55, 75, 112, 155,
-165, 182, 207, 223, 237, 290, 368, 533, 534, 795-798 and 883-885. The rest use, most often, effect 265 (3
-trainers), and other effects (1 or 2 each).
+moves a double battle does not play and the AI's refusals on its first choice, from the speeds the opening sorts
+store. 23 have none: 15, 55, 75, 112, 155, 165, 182, 207, 223, 237, 290, 368, 533, 534, 795-798, 883-885, 909 and
+917. The other 5 use effects the engine does not play, 1 or 2 trainers each.
 `tests/play_test.cpp` (doublesThrough) plays trainer 112's battle from a script's request through `apps::Game`, as
 pt_play does, against three level 30 Turtwigs, the first at 1 HP: a win in 3 turns, the third Turtwig sent in for
 the first, the result given to the scripts. Synthetic members and a pinned seed: the game's own run of it is not

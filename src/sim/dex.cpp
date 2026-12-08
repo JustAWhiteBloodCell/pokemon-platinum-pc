@@ -203,13 +203,6 @@ std::array<std::uint8_t, 4> areaGroups(std::uint8_t time, bool national) {
 	        static_cast<std::uint8_t>(national ? 9 : 8)};
 }
 
-std::uint8_t genderOf(std::uint8_t ratio, std::uint32_t personality) {
-	if (ratio == 255) {
-		return 2;
-	}
-	return ratio == 254 ? 1 : ratio == 0 ? 0 : static_cast<std::uint8_t>((personality & 0xFF) < ratio);
-}
-
 void see(Record &r, const Sighting &s) {
 	if (s.species < 1 || s.species > formats::dex::speciesCount) {
 		return;

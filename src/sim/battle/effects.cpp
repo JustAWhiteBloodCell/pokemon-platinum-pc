@@ -857,6 +857,28 @@ Result<void> playStatus(Context &c) {
 	return {};
 }
 
+// Captivate's test at a foe it hit, before the stage changes (battle.md, Captivate): the foe must be of the user's
+// other gender.
+Result<bool> captivates(const Context &c, const Battler &foe) {
+	if (foe.ability == Ability::Oblivious) {
+		return fail("battle: Captivate at Oblivious is not measured");
+	}
+	return attracted(c.state.battlers[c.who], foe, c.data);
+}
+
+// The stat moves with a test at each foe they hit; false: the move fails there.
+using StatGate = Result<bool> (*)(const Context &, const Battler &foe);
+constexpr std::array<std::pair<Effect, StatGate>, 1> kStatGates{{{Effect::Captivate, captivates}}};
+
+Result<bool> passesGate(const Context &c, const Battler &foe) {
+	for (const auto &[effect, gate] : kStatGates) {
+		if (c.move.effect == effect) {
+			return gate(c, foe);
+		}
+	}
+	return true;
+}
+
 // A stat-stage move on the user, the chosen foe, or each standing foe in speed order (battle.md, Stat-stage moves;
 // Double battles: stat-stage moves): an accuracy draw for each foe, a pass after each that lands, a pass after the
 // move.
@@ -885,6 +907,7 @@ Result<void> playStat(Context &c) {
 		Action a = actionOf(c, targets[i]);
 		a.hit = true;
 		bool kept = false;  // by the target's ability: the move still lands, with the same draws after
+		bool gated = false;  // the move's own test at the foe failed (Captivate)
 		if (!change.self) {
 			auto hit = aimHits(s, c.who, targets[i], c.move);
 			if (!hit) {
@@ -892,6 +915,11 @@ Result<void> playStat(Context &c) {
 			}
 			a.hit = *hit;
 			if (a.hit) {
+				auto passed = passesGate(c, whose);
+				if (!passed) {
+					return std::unexpected(passed.error());
+				}
+				gated = !*passed;
 				auto blocked = keptByAbility(whose, change.stage);
 				if (!blocked) {
 					return std::unexpected(blocked.error());
@@ -900,8 +928,8 @@ Result<void> playStat(Context &c) {
 			}
 		}
 		// Both stages at the limit: the move fails, with a miss's draws (battle.md, Calm Mind).
-		const bool failed =
-			change.also != Hp && whose.stages[change.stage] == kMaxStage && whose.stages[change.also] == kMaxStage;
+		const bool failed = gated || (change.also != Hp && whose.stages[change.stage] == kMaxStage &&
+		                              whose.stages[change.also] == kMaxStage);
 		if (a.hit && !failed) {
 			// Each stage on its own: one at the limit does not stop the other (battle.md, Stat stages).
 			for (const Stage st : {change.stage, change.also}) {
@@ -1128,7 +1156,7 @@ const Family kImprisonFamily{.handler = playImprison, .user = true};
 const Family kRiseFamily{.handler = playMagnetRise, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 62> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 63> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -1181,6 +1209,7 @@ const std::array<std::pair<Effect, const Family *>, 62> kFamilies{{
 	{Effect::HarshlyLowerSpDefence, &kStatFamily},
 	{Effect::DefenseCurl, &kStatFamily},
 	{Effect::CalmMind, &kStatFamily},
+	{Effect::Captivate, &kStatFamily},
 	{Effect::Bide, &kBideFamily},
 	{Effect::LockOn, &kLockFamily},
 	{Effect::LuckyChant, &kChantFamily},

@@ -126,4 +126,15 @@ Result<std::vector<LearnedMove>> readLearnset(Bytes d, std::size_t moveCount) {
 	return fail("learnset: no FFFF end");
 }
 
+std::uint8_t genderOf(std::uint8_t ratio, std::uint32_t personality) {
+	constexpr std::uint32_t kGenderByte = 0xFF;
+	if (ratio == kNoGender) {
+		return kGenderless;
+	}
+	if (ratio == kAlwaysFemale || ratio == kAlwaysMale) {
+		return ratio == kAlwaysFemale ? kFemale : kMale;
+	}
+	return (personality & kGenderByte) < ratio ? kFemale : kMale;
+}
+
 }  // namespace pt::formats

@@ -43,6 +43,13 @@ void speciesRecord() {
 	}
 }
 
+// A gender from the ratio and the personality's low byte (species.md, Personal records).
+void gender() {
+	PT_CHECK(formats::genderOf(127, 0x7E) == formats::kFemale && formats::genderOf(127, 0x7F) == formats::kMale);
+	PT_CHECK(formats::genderOf(255, 0) == formats::kGenderless && formats::genderOf(0, 0) == formats::kMale);
+	PT_CHECK(formats::genderOf(254, 0xFF) == formats::kFemale && formats::genderOf(31, 0x1F) == formats::kMale);
+}
+
 void experience() {
 	Blob t;
 	for (std::uint32_t k = 0; k < 101; ++k)
@@ -160,6 +167,7 @@ void playersRom() {
 int main() {
 	speciesRecord();
 	experience();
+	gender();
 	regional();
 	evolutions();
 	learnsets();
