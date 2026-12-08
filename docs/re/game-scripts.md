@@ -1323,7 +1323,7 @@ generator (0x021BFB14) steps 4 times. What the draws become (the personality val
 other fields (the player as its trainer, the zone as its met place, ball 4, the Pokédex marks) are
 `confirmed` in [saves.md](saves.md), A given Pokémon's entry. Route 201 gives the starter with it. The engine sets
 `ScriptState::gift` and holds the script `giftFrames`; play builds the entry with `sim::wild::receive` and lets the
-script go on with `script::giftTaken`. A held item is refused (O87).
+script go on with `script::giftTaken`. The Pokémon holds the item ([saves.md](saves.md), A given Pokémon's entry).
 
 **Command 151** (`confirmed` by `tools/harness/script_egg.py`, from the test-bed script with an empty party, the
 field generator pinned; the explainer named the routine and the fields). Operands: a species and a place (values;

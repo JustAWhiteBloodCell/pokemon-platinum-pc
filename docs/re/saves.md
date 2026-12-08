@@ -225,7 +225,9 @@ decodes the entry: Turtwig at level 5 from seed 0x12345678 (personality 0x84EA0B
 an even personality (its first ability, 53) and at 30 with an odd one (its second, 101), and the full party.
 
 `sim::wild::receive` builds it (`battle::givenPokemon`) and records it in `State::caught` with ball 4, the zone's
-place and terrain 24, so the save writes it as a caught entry. A held item is refused (O87).
+place and terrain 24, so the save writes it as a caught entry. A held item is kept: `150 387 5 17` gave a Turtwig
+holding a Potion (A + 2 = 17), with the same personality and IVs as without it (`confirmed`, `save_gift.py`, case
+"held"); the battler holds it, and the save writes it.
 
 ### An egg's entry
 
