@@ -391,6 +391,8 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 	options.scripts.accessories[3] = 3;
 	options.scripts.backdrops[0] = 1;
 	options.saveFile = *file;
+	constexpr std::uint16_t kRepel = 79;
+	options.party[0].item = kRepel;  // as GIVE would leave it: the entry's A + 2 (saves.md, Party entry)
 	auto game = apps::Game::create(image, options);
 	PT_CHECK(game.has_value());
 	if (!game)
@@ -420,6 +422,7 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 		const formats::PartyMember &p = back->party[0];
 		PT_CHECK(p.species() == 387 && p.hp() == 20 && p.maxHp() == 23 && p.move(0) == 33 && p.pp(0) == 35 &&
 		         p.section(3) == m.section(3));
+		PT_CHECK(p.section(0)[2] == kRepel && p.section(0)[3] == 0);
 	}
 
 	// A catch in the grass east of the start: its entry as the game builds it, in the party or, with six, a box.

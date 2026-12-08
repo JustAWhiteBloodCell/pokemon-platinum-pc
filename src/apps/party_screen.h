@@ -42,6 +42,10 @@ struct PartyArt {
 	formats::g2d::Cells iconCells;
 	formats::g2d::Palettes iconColors;
 	std::vector<std::uint8_t> iconRows;
+	// The held-item mark (field-menus.md, Held items): members 20 (tiles) and 19 (cells: an item, Mail, a capsule)
+	// in member 21's colours.
+	SpriteArt heldMark;
+	formats::g2d::Palettes markColors;
 };
 inline constexpr std::uint16_t kPartyBank = 453, kCancelEntry = 1, kMaleEntry = 27, kFemaleEntry = 28, kPromptEntry = 29;
 [[nodiscard]] rom::Result<PartyArt> readPartyArt(const fs::Tree &tree);
@@ -57,6 +61,9 @@ struct PartyIcon {
 // The six panels' places, in tiles: two columns, the right one a tile lower, six tiles apart; each 16 x 6.
 inline constexpr std::array<std::array<std::uint8_t, 2>, 6> kPartyPanels{{{0, 0}, {16, 1}, {0, 6}, {16, 7}, {0, 12}, {16, 13}}};
 
+// The mark of a member's held item: the mark's cell 0 for an item, 1 for Mail.
+enum class HeldMark : std::uint8_t { None, Item, Mail };
+
 // A member as its panel shows it.
 struct PartyMemberShown {
 	std::vector<std::uint16_t> name;
@@ -64,6 +71,7 @@ struct PartyMemberShown {
 	std::uint8_t level = 1;
 	std::uint16_t hp = 0, maxHp = 0;
 	std::uint16_t species = 0;  // for its icon
+	HeldMark held = HeldMark::None;
 	bool operator==(const PartyMemberShown &) const = default;
 };
 // The frame (0 or 1) a member's icon shows `frames` frames after the screen opened (field-menus.md, Party screen): it
@@ -96,9 +104,12 @@ void drawGenderSign(render::Picture &out, const PartyArt &art, bool female, std:
 // and the HP bar at (8, 3), 48 pixels wide; the panel at `cursor` chosen. Over them (BG layer 0), the message box's
 // frame around a window of 20 x 2 tiles at tile (2, 21), with the prompt. The sprites go between the layers as the
 // game's priorities put them: CANCEL's box (lit on the cursor) under BG 1; the cursor's frame, the members' balls
-// (open on the cursor) and their icons (`icons[n]`, in frame `frames[n]`) over it.
+// (open on the cursor) and their icons (`icons[n]`, in frame `frames[n]`) over it, then the held-item marks with
+// their top left 8 below each icon's centre, where it sits unchosen. `prompt`, the box's words when not the art's;
+// `picked`, the member at the cursor is picked: the cursor's frame takes the next colour row (grey for orange).
 [[nodiscard]] render::Picture partyPicture(const PartyArt &art, std::span<const std::optional<PartyMemberShown>> members,
 										   std::uint8_t cursor, std::span<const PartyIcon *const> icons = {},
-										   std::array<std::uint8_t, 6> frames = {});
+										   std::array<std::uint8_t, 6> frames = {},
+										   const std::vector<std::uint16_t> *prompt = nullptr, bool picked = false);
 
 }  // namespace pt::apps

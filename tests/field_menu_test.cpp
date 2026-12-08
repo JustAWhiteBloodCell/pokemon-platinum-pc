@@ -1021,6 +1021,106 @@ void namingInPlay(const rom::Image &image) {
 	std::printf("field_menu_test: 187's screen waits for keys, fades and shows the icon and the sign\n");
 }
 
+// GIVE's question (field-menus.md, Giving an item), against tools/harness/party_give.py: Turtwig holding a Repel is
+// given a Super Repel; A on the printed first page plays kPageSound, and YES/NO opens 317, 161 and 44 frames after
+// it at SLOW, MID and FAST (the game: 317, 162 and 43). YES gives; the answer then goes back on A, without a sound.
+void giveTiming(const fs::Tree &tree) {
+	auto pocketArt = apps::readPocketArt(tree);
+	auto items = pocketArt ? apps::readItemMenuArt(tree, pocketArt->colors, pocketArt->font.glyphs.size())
+						   : std::unexpected(pocketArt.error());
+	auto art = items ? apps::readGiveArt(tree, pocketArt->font.glyphs.size()) : std::unexpected(items.error());
+	PT_CHECK(art.has_value());
+	if (!art) {
+		return;
+	}
+	using input::Action;
+	using Sounds = std::vector<std::uint16_t>;
+	constexpr std::uint16_t kRepel = 79, kSuperRepel = 76;
+	struct Speed {
+		std::uint8_t each;
+		int yesNo;
+	};
+	for (const Speed speed : {Speed{8, 317}, Speed{4, 161}, Speed{1, 44}}) {
+		apps::Give g;
+		g.item = kSuperRepel;
+		PT_CHECK(!apps::pickForGive(g, *art, *items, 0, kRepel, false, {1, 2, 3}, speed.each) &&
+				 g.stage == apps::GiveStage::Holding && g.sounds == Sounds{apps::kPocketChoiceSound});
+		for (int i = 0; i < 1000 && !g.print.box.printed(); ++i) {
+			(void)apps::stepGive(g, *art, *items, {}, speed.each);
+		}
+		PT_CHECK(!apps::stepGive(g, *art, *items, press(Action::Confirm), speed.each) && g.print.box.page == 1 &&
+				 g.sounds == Sounds{apps::kPageSound});
+		int frame = 1;
+		while (g.stage == apps::GiveStage::Holding && frame < 1000) {
+			(void)apps::stepGive(g, *art, *items, {}, speed.each);
+			++frame;
+		}
+		PT_CHECK(frame == speed.yesNo);
+		PT_CHECK(!apps::stepGive(g, *art, *items, press(Action::Down), speed.each) && g.cursor == 1);
+		PT_CHECK(!apps::stepGive(g, *art, *items, press(Action::Up), speed.each) && g.cursor == 0);
+		PT_CHECK(apps::stepGive(g, *art, *items, press(Action::Confirm), speed.each) == apps::GiveEnd::Given &&
+				 g.stage == apps::GiveStage::Switched);
+		for (int i = 0; i < 1000 && !g.print.box.printed(); ++i) {
+			PT_CHECK(!apps::stepGive(g, *art, *items, press(Action::Confirm), speed.each));  // A waits for the end
+		}
+		for (int i = 0; i < speed.each; ++i) {
+			(void)apps::stepGive(g, *art, *items, {}, speed.each);
+		}
+		PT_CHECK(apps::stepGive(g, *art, *items, press(Action::Confirm), speed.each) == apps::GiveEnd::Back &&
+				 g.sounds.empty());
+	}
+}
+
+// GIVE in play (field-menus.md, Giving an item): B on the party screen goes back to the bag; a Repel to Turtwig
+// holding nothing leaves the bag at the A; a Super Repel then asks to switch, and YES puts the Repel back.
+void giveInPlay(const rom::Image &image) {
+	const fs::Tree tree(image);
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 342;
+	options.at = std::array<std::int32_t, 2>{115, 854};
+	constexpr std::uint16_t kRepel = 79, kSuperRepel = 76, kStack = 15, kSupers = 5;
+	options.bag[static_cast<std::size_t>(formats::Pocket::items)] = {{kRepel, kStack}, {kSuperRepel, kSupers}};
+	options.party = {sim::battle::Battler{.species = 387, .level = 5, .hp = 20, .maxHp = 20}};
+	auto game = apps::Game::create(image, options);
+	auto menus = apps::FieldMenus::create(tree);
+	PT_CHECK(game && menus);
+	if (!game || !menus) {
+		return;
+	}
+	using input::Action;
+	std::vector<std::string> errors;
+	const auto step = [&](Action a) { return apps::stepMenusInPlay(*menus, **game, press(a), {}, errors); };
+	const auto wait = [&] { return apps::stepMenusInPlay(*menus, **game, {}, {}, errors); };
+	const auto count = [&](std::uint16_t item) {
+		return sim::bag::count((*game)->wild().bag, (*game)->itemPockets(), item).value_or(0);
+	};
+	const auto toGive = [&] {  // A on the item, Down to GIVE, A
+		return step(Action::Confirm) && step(Action::Down) && step(Action::Confirm) && menus->give() &&
+			   menus->party() == 0;
+	};
+	PT_CHECK(step(Action::Menu) && step(Action::Down) && step(Action::Confirm) && menus->pockets() && toGive());
+	PT_CHECK(step(Action::Cancel) && !menus->give() && !menus->party() && menus->pockets() && !menus->itemMenu());
+	PT_CHECK(toGive() && step(Action::Confirm) && menus->give() && menus->give()->stage == apps::GiveStage::Given);
+	PT_CHECK(count(kRepel) == kStack - 1 && (*game)->wild().party[0].item == kRepel && errors.empty());
+	for (int i = 0; i < 1000 && menus->give(); ++i) {
+		(void)step(Action::Confirm);
+	}
+	PT_CHECK(!menus->give() && menus->pockets() && step(Action::Down) && toGive());
+	PT_CHECK(step(Action::Confirm) && menus->give() && menus->give()->stage == apps::GiveStage::Holding);
+	for (int i = 0; i < 1000 && menus->give() && menus->give()->stage == apps::GiveStage::Holding; ++i) {
+		(void)step(Action::Confirm);
+	}
+	PT_CHECK(menus->give() && menus->give()->stage == apps::GiveStage::Switching && step(Action::Confirm));
+	PT_CHECK(count(kRepel) == kStack && count(kSuperRepel) == kSupers - 1 &&
+			 (*game)->wild().party[0].item == kSuperRepel && errors.empty());
+	for (int i = 0; i < 1000 && menus->give(); ++i) {
+		(void)wait();
+		(void)step(Action::Confirm);
+	}
+	PT_CHECK(!menus->give() && menus->pockets());
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -1046,6 +1146,8 @@ void playersRom() {
 	partyPickInPlay(*image);
 	namingInPlay(*image);
 	itemMenuInPlay(*image);
+	giveTiming(fs::Tree(*image));
+	giveInPlay(*image);
 	trashInPlay(*image);
 }
 

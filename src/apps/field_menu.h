@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "apps/party_give.h"
 #include "apps/party_screen.h"
 #include "apps/play.h"
 #include "apps/card_screen.h"
@@ -202,6 +203,12 @@ public:
 	[[nodiscard]] std::optional<std::pair<std::uint16_t, std::uint16_t>> takeTrash() {
 		return std::exchange(thrown_, std::nullopt);
 	}
+	// GIVE while the party screen is open for it (field-menus.md, Giving an item).
+	[[nodiscard]] const std::optional<Give> &give() const { return give_; }
+	// The member and the item GIVE gave since the last call: the caller makes the exchange (Game::giveItem).
+	[[nodiscard]] std::optional<std::pair<std::uint8_t, std::uint16_t>> takeGive() {
+		return std::exchange(given_, std::nullopt);
+	}
 	// REGISTER or DESELECT chosen since the last call: the item the Y button is to use, 0 for none.
 	[[nodiscard]] std::optional<std::uint16_t> takeRegister() { return std::exchange(register_, std::nullopt); }
 	// The Pokédex's screen while it is open (pokedex-screen.md), and the entry page shown on it.
@@ -234,6 +241,11 @@ private:
 	void openItemMenu(const Game &game, std::uint16_t item);
 	void stepItemMenuInBag(const input::Actions &pressed);
 	void stepTrashInBag(const input::Actions &pressed);
+	// Our keys on the party screen (O49): Up and Left go back through the members and CANCEL, Down and Right on. Returns
+	// whether the step goes back (B, or A on CANCEL), and whether it picks the member at the cursor.
+	std::pair<bool, bool> stepPartyCursor(std::size_t members, const input::Actions &pressed);
+	void openGive(std::uint16_t item);
+	void stepGiveInParty(const std::vector<sim::battle::Battler> &party, const input::Actions &pressed);
 	rom::Result<render::Picture> boardOf(const script::Board &board, const MessageBox &box);
 	rom::Result<void> keep(render::Renderer &renderer, std::shared_ptr<const render::Texture> &texture,
 						   const render::Picture &picture);
@@ -274,7 +286,8 @@ private:
 	std::vector<std::optional<PartyMemberShown>> members_;  // the party as the last step saw it
 	std::uint32_t partyFrames_ = 0;  // since the party screen opened
 	std::map<std::uint16_t, std::optional<PartyIcon>> icons_;  // by species; none where none is read
-	std::optional<std::tuple<std::uint8_t, std::vector<std::optional<PartyMemberShown>>, std::array<std::uint8_t, 6>>>
+	std::optional<std::tuple<std::uint8_t, std::vector<std::optional<PartyMemberShown>>, std::array<std::uint8_t, 6>,
+							 std::optional<Give>>>
 		partyDrawn_;
 	std::shared_ptr<const render::Texture> partyTexture_;
 	PocketArt pocketArt_;
@@ -289,6 +302,9 @@ private:
 	std::optional<std::uint16_t> usedItem_;  // the last USE handed out, until answered
 	std::optional<Trash> trash_;
 	std::optional<std::pair<std::uint16_t, std::uint16_t>> thrown_;
+	std::optional<Give> give_;
+	std::optional<GiveArt> giveArt_;  // read when GIVE first opens
+	std::optional<std::pair<std::uint8_t, std::uint16_t>> given_;
 	std::uint8_t letterFrames_ = 1;  // the player's text speed, as the last step saw it
 	std::optional<formats::Message> bagMessage_;  // a refusal shown in the bag, its buffer 0 the player's name
 	std::shared_ptr<const render::Texture> pocketTexture_;

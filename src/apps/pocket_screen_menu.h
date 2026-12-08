@@ -93,6 +93,28 @@ inline constexpr std::uint16_t kHowManyEntry = 52, kThrownEntry = 53, kAskEntry 
 inline constexpr std::uint16_t kItemPluralBank = 394;  // the items' names for a count other than 1
 inline constexpr std::uint16_t kCountSound = 0x638;     // the counter's change
 inline constexpr std::uint16_t kCountStep = 10;         // Left and Right
+// The bag's printer (pocket-screen.md, Trash): a message prints as play's box does (printFrame) from
+// max(0, L - kTrashLead) frames before the press that starts it (frame 1), its letters drawn from frame
+// kTrashShownFrom; it is done L frames after its last letter.
+inline constexpr std::uint8_t kTrashLead = 2, kTrashShownFrom = 3;
+// A later page (field-menus.md, Giving an item) prints evenly: its letter k on frame kPageShownFrom + k x L after
+// the press, line breaks and the first letter taking L too.
+inline constexpr std::uint8_t kPageShownFrom = 2;
+struct BagPrinting {
+	MessageBox box;
+	std::uint16_t frames = 0;  // since the press that started it
+	std::uint8_t after = 0;    // frames since its last letter
+	std::uint8_t shownFrom = kTrashShownFrom;
+	bool even = false;  // a later page's
+	bool operator==(const BagPrinting &) const = default;
+};
+// Starts a message's first page, or a later one (`later`), of `breaks` (lineBreaksOf) at `each` frames a letter (L).
+void startBagPrinting(BagPrinting &printing, std::vector<bool> breaks, std::uint8_t each, bool later = false);
+// One frame: a letter, or a frame more after the last. Returns the frames since the message was done, 0 before.
+std::uint8_t bagPrintingFrame(BagPrinting &printing, std::uint8_t each);
+// The letters drawn on this frame.
+[[nodiscard]] std::size_t bagLettersShown(const BagPrinting &printing);
+
 // Opening: the item menu stays until the counter shows, kTrashCounterAt frames after the A (frame 1); the box asks
 // from the frame before.
 enum class TrashStage : std::uint8_t { Opening, Counting, Asking, Choosing, Thrown };
@@ -100,18 +122,15 @@ inline constexpr std::uint16_t kTrashCounterAt = 11;
 struct Trash {
 	std::uint16_t item = 0, count = 1, most = 1;
 	TrashStage stage = TrashStage::Opening;
-	MessageBox box;            // the question's or the answer's printing
-	std::uint16_t frames = 0;  // Opening: since the A (frame 1); Counting: since the counter showed (frame 0);
-							   // after: since the press that started the box's message (frame 1)
-	std::uint8_t after = 0;    // frames since its last letter
+	BagPrinting print;         // the question's or the answer's
+	std::uint16_t frames = 0;  // Opening: since the A (frame 1); Counting: since the counter showed (frame 0)
 	std::uint8_t cursor = 0;   // YES 0, NO 1
 	std::vector<std::uint16_t> sounds;  // asked for by the last step
 	bool operator==(const Trash &) const = default;
 };
-// TRASH's printing (pocket-screen.md, Trash): the box's message prints as play's box does (printFrame) from
-// max(0, L - kTrashLead) frames before the press, its letters drawn from frame kTrashShownFrom; it is done L frames
-// after its last letter. The items go kTrashThrowAfter frames after that, and YES/NO opens kTrashYesNoAfter after.
-inline constexpr std::uint8_t kTrashLead = 2, kTrashShownFrom = 3, kTrashThrowAfter = 1, kTrashYesNoAfter = 2;
+// After TRASH's messages are done (BagPrinting): the items go kTrashThrowAfter frames after the answer, and YES/NO
+// opens kTrashYesNoAfter after the question.
+inline constexpr std::uint8_t kTrashThrowAfter = 1, kTrashYesNoAfter = 2;
 // What a step of TRASH ends in: back to the list, or the count to throw away now (the answer has printed).
 enum class TrashEnd : std::uint8_t { Back, Throw };
 

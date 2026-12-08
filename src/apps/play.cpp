@@ -1172,6 +1172,25 @@ rom::Result<void> Game::throwAway(std::uint16_t item, std::uint16_t count) {
 	return {};
 }
 
+rom::Result<void> Game::giveItem(std::uint8_t member, std::uint16_t item) {
+	if (member >= wild_.party.size()) {
+		return std::unexpected(Error{"GIVE: no party member " + std::to_string(member)});
+	}
+	sim::bag::Bag bag = wild_.bag;
+	if (auto taken = sim::bag::take(bag, itemPockets(), item, 1); !taken) {
+		return std::unexpected(Error{"GIVE: " + taken.error().message});
+	}
+	const std::uint16_t old = wild_.party[member].item;
+	if (old != 0) {
+		if (auto added = sim::bag::add(bag, itemPockets(), old, 1); !added) {
+			return std::unexpected(Error{"GIVE: " + added.error().message});
+		}
+	}
+	wild_.bag = std::move(bag);
+	wild_.party[member].item = item;
+	return {};
+}
+
 rom::Result<void> Game::pressItem() {
 	const bool still = !wild_.battle && !wild_.doubles && scripts_.contexts.empty() && !scripts_.message &&
 					   state_.motion == sim::Motion::Stand && state_.scripted.empty();

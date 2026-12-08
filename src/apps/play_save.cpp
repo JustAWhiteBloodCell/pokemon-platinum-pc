@@ -30,6 +30,7 @@ void update(formats::PartyMember &m, const sim::battle::Battler &b) {
 		put16(&m.battle[0x0A + 2 * i], stats[i]);
 	}
 	auto &a = m.section(0);
+	put16(&a[2], b.item);
 	put16(&a[8], static_cast<std::uint16_t>(b.experience));
 	put16(&a[10], static_cast<std::uint16_t>(b.experience >> 16));
 	std::ranges::copy(b.effort, a.begin() + 0x10);

@@ -1,6 +1,7 @@
 #include "apps/pocket_screen_menu.h"
 
 #include <algorithm>
+#include <limits>
 #include <string>
 #include <tuple>
 
@@ -17,25 +18,7 @@ constexpr std::uint16_t kFirstDigit = 0x121;  // the font's 0
 void startPrinting(Trash &trash, const ItemMenuArt &art, TrashStage stage, const formats::Message &message,
 				   std::uint8_t each) {
 	trash.stage = stage;
-	trash.box = MessageBox{};
-	trash.box.breaks = lineBreaksOf(message, 0, trashBuffers(art, trash));
-	trash.frames = 1;
-	trash.after = 0;
-	for (std::uint8_t lead = each > kTrashLead ? each - kTrashLead : 0; lead > 0 && !trash.box.printed(); --lead) {
-		printFrame(trash.box, each, false);
-	}
-}
-
-// One frame of the box's message: a letter as play's box prints them, or a frame more after the last. Returns the
-// frames since the message was done.
-std::uint8_t printTrashFrame(Trash &trash, std::uint8_t each) {
-	++trash.frames;
-	if (!trash.box.printed()) {
-		printFrame(trash.box, each, false);
-		return 0;
-	}
-	trash.after = static_cast<std::uint8_t>(std::min<unsigned>(trash.after + 1, 255));
-	return trash.after > each ? static_cast<std::uint8_t>(trash.after - each) : 0;
+	startBagPrinting(trash.print, lineBreaksOf(message, 0, trashBuffers(art, trash)), each);
 }
 
 std::optional<TrashEnd> stepCounter(Trash &trash, const ItemMenuArt &art, const input::Actions &pressed,
@@ -110,6 +93,36 @@ rom::Result<std::pair<PocketArt::Sprite, formats::g2d::Palettes>> readArrows(con
 }
 
 }  // namespace
+
+void startBagPrinting(BagPrinting &printing, std::vector<bool> breaks, std::uint8_t each, bool later) {
+	printing = BagPrinting{};
+	printing.box.breaks = std::move(breaks);
+	printing.frames = 1;
+	printing.shownFrom = later ? kPageShownFrom : kTrashShownFrom;
+	printing.even = later;
+	const std::uint8_t first = later || each <= kTrashLead ? 0 : static_cast<std::uint8_t>(each - kTrashLead);
+	for (std::uint8_t lead = first; lead > 0 && !printing.box.printed(); --lead) {
+		printFrame(printing.box, each, false);
+	}
+}
+
+std::uint8_t bagPrintingFrame(BagPrinting &printing, std::uint8_t each) {
+	++printing.frames;
+	if (!printing.box.printed()) {
+		if (!printing.even) {
+			printFrame(printing.box, each, false);
+		} else if (printing.frames >= kPageShownFrom && (printing.frames - kPageShownFrom) % std::max<std::uint8_t>(each, 1) == 0) {
+			++printing.box.letters;
+		}
+		return 0;
+	}
+	printing.after = static_cast<std::uint8_t>(std::min<unsigned>(printing.after + 1, std::numeric_limits<std::uint8_t>::max()));
+	return printing.after > each ? static_cast<std::uint8_t>(printing.after - each) : 0;
+}
+
+std::size_t bagLettersShown(const BagPrinting &printing) {
+	return printing.frames >= printing.shownFrom ? printing.box.letters : 0;
+}
 
 std::vector<ItemChoice> itemChoices(const formats::item::Item &record, formats::Pocket pocket, std::uint16_t item,
 									std::uint16_t registered, bool riding) {
@@ -248,7 +261,7 @@ rom::Result<ItemMenuArt> readItemMenuArt(const fs::Tree &tree, std::span<const s
 }
 
 Trash openTrash(const ItemMenuArt &art, std::uint16_t item, std::uint16_t most, std::uint8_t each) {
-	Trash out{item, 1, most, TrashStage::Opening, {}, 1, 0, 0, {}};
+	Trash out{item, 1, most, TrashStage::Opening, {}, 1, 0, {}};
 	if (most <= 1) {
 		startPrinting(out, art, TrashStage::Asking, art.ask, each);
 	}
@@ -282,16 +295,16 @@ std::optional<TrashEnd> stepTrash(Trash &trash, const ItemMenuArt &art, const in
 		++trash.frames;
 		return stepCounter(trash, art, pressed, each);
 	case TrashStage::Asking:
-		if (printTrashFrame(trash, each) >= kTrashYesNoAfter) {
+		if (bagPrintingFrame(trash.print, each) >= kTrashYesNoAfter) {
 			trash.stage = TrashStage::Choosing;
 		}
 		return std::nullopt;
 	case TrashStage::Choosing:
 		return stepYesNo(trash, art, pressed, each);
 	case TrashStage::Thrown: {
-		const bool thrown = trash.after > each + kTrashThrowAfter - 1;
+		const bool thrown = trash.print.after > each + kTrashThrowAfter - 1;
 		if (!thrown) {
-			return printTrashFrame(trash, each) == kTrashThrowAfter ? std::optional(TrashEnd::Throw) : std::nullopt;
+			return bagPrintingFrame(trash.print, each) == kTrashThrowAfter ? std::optional(TrashEnd::Throw) : std::nullopt;
 		}
 		return input::has(pressed, Action::Confirm) || input::has(pressed, Action::Cancel) ? std::optional(TrashEnd::Back)
 																						   : std::nullopt;
@@ -342,8 +355,7 @@ void drawTrash(render::Picture &out, const ItemMenuArt &art, const formats::Font
 	}
 	if (trash.stage != TrashStage::Counting) {
 		const formats::Message &message = trash.stage == TrashStage::Thrown ? art.thrown : art.ask;
-		const std::size_t letters = trash.frames >= kTrashShownFrom ? trash.box.letters : 0;
-		pasteOpaque(out, messagePicture(message, 0, font, art.box, buffers, {}, letters), kMessageBoxAt[0],
+		pasteOpaque(out, messagePicture(message, 0, font, art.box, buffers, {}, bagLettersShown(trash.print)), kMessageBoxAt[0],
 					kMessageBoxAt[1]);
 		if (trash.stage == TrashStage::Choosing) {
 			pasteOpaque(out, yesNoPicture(art.window, font, art.yes, art.no, trash.cursor, kTrashYesNoWidth),

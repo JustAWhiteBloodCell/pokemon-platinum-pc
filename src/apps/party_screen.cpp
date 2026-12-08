@@ -170,6 +170,15 @@ Result<PartyArt> readPartyArt(const fs::Tree &tree) {
 		return std::unexpected(!ball ? ball.error() : !cursor ? cursor.error() : !cancelBox ? cancelBox.error()
 							   : !spriteColors ? spriteColors.error() : !iconCells ? iconCells.error() : iconColors.error());
 	}
+	constexpr std::size_t kMarkTiles = 20, kMarkCells = 19, kMarkColors = 21, kMarkKinds = 2;
+	auto heldMark = sprite(tree, kMarkTiles, kMarkCells, kMarkKinds);
+	auto markColors = member<formats::g2d::Palettes>(tree, kMarkColors, formats::g2d::readPalettes);
+	if (!heldMark || !markColors) {
+		return std::unexpected(!heldMark ? heldMark.error() : markColors.error());
+	}
+	if (markColors->colors.size() < 16) {
+		return std::unexpected(Error{std::string(kArchive) + " member 21: fewer than 16 colours"});
+	}
 	if (iconCells->cells.size() < 2 || iconColors->colors.size() < 16 * 3 || spriteColors->colors.size() < 16) {
 		return std::unexpected(Error{"the party screen's sprites: too few icon cells or colours"});
 	}
@@ -181,7 +190,8 @@ Result<PartyArt> readPartyArt(const fs::Tree &tree) {
 					std::move(*digits), characters((*bank)[kCancelEntry]), characters((*bank)[kMaleEntry]),
 					characters((*bank)[kFemaleEntry]), characters((*bank)[kPromptEntry]), std::move(*box),
 					std::move(*ball), std::move(*cursor), std::move(*cancelBox), std::move(*spriteColors),
-					std::move(*iconCells), std::move(*iconColors), std::vector<std::uint8_t>(rows->begin(), rows->end())};
+					std::move(*iconCells), std::move(*iconColors), std::vector<std::uint8_t>(rows->begin(), rows->end()),
+					std::move(*heldMark), std::move(*markColors)};
 }
 
 Result<PartyIcon> readPartyIcon(const fs::Tree &tree, const PartyArt &art, std::uint16_t species) {
@@ -254,7 +264,7 @@ void drawGenderSign(render::Picture &out, const PartyArt &art, bool female, std:
 
 render::Picture partyPicture(const PartyArt &art, std::span<const std::optional<PartyMemberShown>> members,
 							 std::uint8_t cursor, std::span<const PartyIcon *const> icons,
-							 std::array<std::uint8_t, 6> frames) {
+							 std::array<std::uint8_t, 6> frames, const std::vector<std::uint16_t> *prompt, bool picked) {
 	std::array<PartyPanel, 6> panels{};
 	for (std::size_t n = 0; n < std::min<std::size_t>(members.size(), 6); ++n) {
 		if (const auto &m = members[n]) {
@@ -306,7 +316,12 @@ render::Picture partyPicture(const PartyArt &art, std::span<const std::optional<
 	// Sprites over BG 1, the earlier drawn under the later: the cursor's frame, then the balls and the icons from the
 	// last panel up.
 	if (cursor < shown) {
-		drawCellAt(out, art.cursor.cells, cursor == 0 ? 1 : 0, art.cursor.tiles, art.spriteColors, kCursorAt[cursor][0],
+		constexpr std::size_t kRow = 16;
+		formats::g2d::Palettes frameColors = art.spriteColors;
+		if (picked && frameColors.colors.size() >= 2 * kRow) {
+			frameColors.colors.erase(frameColors.colors.begin(), frameColors.colors.begin() + kRow);
+		}
+		drawCellAt(out, art.cursor.cells, cursor == 0 ? 1 : 0, art.cursor.tiles, frameColors, kCursorAt[cursor][0],
 				 kCursorAt[cursor][1]);
 	}
 	for (std::size_t n = count; n-- > 0;) {
@@ -330,6 +345,15 @@ render::Picture partyPicture(const PartyArt &art, std::span<const std::optional<
 		}
 		drawPartyIcon(out, art, *icons[n], frame, x, y);
 	}
+	// The mark's cell lies 8 left of its anchor, 8 right and down of the icon's centre.
+	constexpr std::int32_t kMarkFromIcon = 8;
+	for (std::size_t n = 0; n < count; ++n) {
+		if (members[n] && members[n]->held != HeldMark::None) {
+			const std::size_t cell = members[n]->held == HeldMark::Mail ? 1 : 0;
+			drawCellAt(out, art.heldMark.cells, cell, art.heldMark.tiles, art.markColors, kIconAt[n][0] + kMarkFromIcon,
+					 kIconAt[n][1] + kMarkFromIcon);
+		}
+	}
 	// The box: the message box's frame tiles in its scheme (play.md, Talking), 2 on the left and 3 on the right of the
 	// window, its rows the top, middle and bottom bands.
 	for (std::uint32_t row = 0; row < 4; ++row) {
@@ -349,7 +373,7 @@ render::Picture partyPicture(const PartyArt &art, std::span<const std::optional<
 			}
 		}
 	}
-	writeLetters(out, art.font, art.prompt, 16, 168, art.box.windowColors[1], art.box.windowColors[2]);
+	writeLetters(out, art.font, prompt != nullptr ? *prompt : art.prompt, 16, 168, art.box.windowColors[1], art.box.windowColors[2]);
 	return out;
 }
 

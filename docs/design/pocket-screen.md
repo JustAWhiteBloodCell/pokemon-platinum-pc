@@ -171,7 +171,8 @@ In play (`apps::FieldMenus`), the choices:
 - CANCEL and B go back to the list.
 - TRASH asks how many and whether to throw them away (Trash, below); play takes them out (`takeTrash`,
   `Game::throwAway`).
-- CHECK TAG, CHECK, OPEN and GIVE go back to the list (not done).
+- GIVE opens the party screen to give the item ([field-menus.md](field-menus.md), Giving an item).
+- CHECK TAG, CHECK and OPEN go back to the list (not done).
 
 `pocket_screen_test` checks the entries for synthetic records and for the harness's items in the player's ROM, and the
 cursor's steps. `field_menu_test` checks REGISTER, DESELECT, USE, a refusal and an allowed use, and the Bicycle's use
@@ -217,6 +218,6 @@ frames), the counter's keys held down (the game repeats them), A or B held to pr
 
 ## Not done
 
-The item menu's CHECK TAG, CHECK, OPEN, GIVE (the party screen in its give mode), PLANT, held keys in TRASH's counter,
-and USE of items other than the Bicycle; the fades, the movements above, and the game's own battle bag, a touch screen
-on the lower screen, which is not drawn (O66).
+The item menu's CHECK TAG, CHECK, OPEN, PLANT, held keys in TRASH's counter, and USE of items other than the Bicycle;
+the fades, the movements above, and the game's own battle bag, a touch screen on the lower screen, which is not drawn
+(O66).

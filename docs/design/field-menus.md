@@ -106,7 +106,7 @@ engine's picture (`pt_menu --party COUNT --cursor N`) in every pixel (49,152, 0 
 the cursor on the first, second and fourth panel and on CANCEL; with the icons' second frame or another cursor, the
 check finds 390 and 9,498 pixels apart. Not compared: lower HP on the panel's words and bar, a female or genderless
 member, an egg or a form (their icons are not read: none is drawn), another species' icon colour row, a status
-(open, `guess`: whether it takes the level's place and changes the icon's animation), a held item's sprite, the status sprite,
+(open, `guess`: whether it takes the level's place and changes the icon's animation), the status sprite,
 the lower screen. When the screen opens is not matched: the game takes about 38 frames to show it.
 
 In play, its keys are ours (the game's cursor is not read): Up and Left go back through the members and CANCEL, Down
@@ -135,6 +135,44 @@ on a member closes it with that member picked, and B or A on CANCEL with none: `
 `Game::choosePartyMember`, and the script goes on at the next step. No member menu opens. `field_menu_test` picks the
 second member, and leaves with B. Ours, not measured: the game's screen in this mode (its prompt, and any menu on A)
 was not read, so the field menu's prompt and picture are shown (O104).
+
+### Giving an item
+
+GIVE in the field bag's item menu opens the party screen in its give mode over the bag (`apps::Give`,
+`src/apps/party_give.*`), with bank 453's entry 31, "Give to which Pokémon?", as the prompt. The cursor moves as
+above. B, or A on CANCEL, plays 0x5DC and goes back to the bag's list. A on an egg plays the buzzer (0x5F2) and the
+prompt stays. A on another member plays 0x5DC, the cursor's frame turns grey (its colours from the sprites' next row,
+row 1's colour 15), and:
+
+- holding nothing: the item leaves the bag and the member holds it on that frame (`takeGive`, `Game::giveItem`); the
+  box prints entry 118, "<member> was given the <item> to hold." (buffer 1 from bank 392);
+- holding an item: entry 78, "<member> is already holding <an item>." (buffer 1 from bank 393, the names with their
+  article). A or B on its printed first page plays 0x5DC and prints its second, "Would you like to switch the two
+  items?", then YES/NO opens at tile (23, 13), 7 x 4, as TRASH's. YES plays 0x5DC, gives the item and puts the old
+  one back in the bag, and prints entry 84, "The <old> was taken and replaced with the <item>."; NO or B plays 0x5DC
+  and goes back to the bag;
+- holding Mail: entry 77, "Must remove Mail before the Pokémon is allowed to hold an item.".
+
+Once a message is done, A or B goes back to the bag's list, without a sound. The message prints in the field's box
+(tile (2, 19), 27 x 4), as TRASH's first page prints; a later page prints evenly, its letter k on frame 2 + k x L
+after the press (L the frames a letter), and YES/NO opens L + 3 frames after its last letter. The fades between the
+bag and the party screen are not drawn.
+
+The held-item mark: `pl_plist_gra.narc` members 20 (tiles) and 19 (cells: 0 an item, 1 Mail), in member 21's
+colours, its cell's top left 8 below the member's icon's centre ((30, 24) on the first panel), over the icons.
+
+Evidence, `confirmed` by `tools/harness/party_give.py` from `grass-jit.dst`, Turtwig and 15 Repels and 5 Super
+Repels, at each text speed: the sounds of B, the pick, the page and YES, and none on the closing A; the Repels' count
+on the A's frame or the next (the next at SLOW and FAST), the Super Repels' on YES's and the Repel back two frames
+later; the first page's letters from frame 3 (4 at SLOW and FAST); the second page's letters and YES/NO at SLOW (317
+frames after the A); at MID and FAST YES/NO opens a frame from the rule (162 and 43; the engine 161 and 44). At MID,
+the engine's pictures (`pt_menu --party 1 --give ITEM,STAGE,OLD`) and the game's upper screen: the prompt, the
+answer, the question with YES/NO and the swap's answer, 0 of 49,152 pixels differ; the question's first page, 52, the
+page arrow the box does not draw (O35). Where to look came from the explainer (the mark's members and place, when the
+item moves, B and NO, the egg and Mail cases). Not run: the egg, a member holding Mail, the old item not fitting
+in the bag (the game says entry 83 and undoes both: refused here), giving Mail (the game opens the mail writer: here
+the bag stays), the Griseous Orb's form change. A held item the battles do not play refuses their turns
+([battle.md](../re/battle.md), Held items).
 
 ### Naming a member
 

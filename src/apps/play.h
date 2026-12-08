@@ -268,6 +268,9 @@ public:
 	void setRegistered(std::uint16_t item) { state_.registered = item; }
 	// The bag's TRASH: takes `count` of `item` out of the bag (pocket-screen.md, Trash).
 	[[nodiscard]] rom::Result<void> throwAway(std::uint16_t item, std::uint16_t count);
+	// GIVE (field-menus.md, Giving an item): 1 of `item` leaves the bag for party member `member`, whose old item goes
+	// back into the bag. Refused, and nothing changes, when the bag holds none or the old item does not fit.
+	[[nodiscard]] rom::Result<void> giveItem(std::uint8_t member, std::uint16_t item);
 	// The Bicycle's check here, and its use: on or off the bike (sim::FieldWorld::bikeCheck and useBike).
 	[[nodiscard]] rom::Result<sim::BikeCheck> checkBike() const;
 	[[nodiscard]] rom::Result<void> useBike();

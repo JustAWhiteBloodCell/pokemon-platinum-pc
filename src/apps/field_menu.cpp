@@ -398,6 +398,8 @@ void FieldMenus::stepItemMenuInBag(const input::Actions &pressed) {
 		usedItem_ = item;
 	} else if (*chosen == ItemChoice::Register || *chosen == ItemChoice::Deselect) {
 		register_ = *chosen == ItemChoice::Register ? item : std::uint16_t{0};
+	} else if (*chosen == ItemChoice::Give) {
+		openGive(item);
 	} else if (*chosen == ItemChoice::Trash) {
 		const auto &slots = bag_[pockets_->at.pocket];
 		const auto slot = std::find_if(slots.begin(), slots.end(), [&](const formats::ItemSlot &s) { return s.item == item; });
@@ -408,7 +410,73 @@ void FieldMenus::stepItemMenuInBag(const input::Actions &pressed) {
 			}
 		}
 	}
-	// CHECK TAG, CHECK, OPEN and GIVE go back to the list: not done (pocket-screen.md, The item menu).
+	// CHECK TAG, CHECK and OPEN go back to the list: not done (pocket-screen.md, The item menu).
+}
+
+void FieldMenus::openGive(std::uint16_t item) {
+	if (!giveArt_) {
+		auto art = readGiveArt(*tree_, pocketArt_.font.glyphs.size());
+		if (!art) {
+			return;  // the bag stays, as for a choice not done
+		}
+		giveArt_ = std::move(*art);
+	}
+	const bool mail = item < itemMenuArt_->records.size() &&
+					  itemMenuArt_->records[item].pocket() == static_cast<std::uint8_t>(formats::Pocket::mail);
+	if (mail) {
+		return;  // giving Mail opens the mail writer: not done
+	}
+	give_ = Give{};
+	give_->item = item;
+	partyCursor_ = 0;
+	partyFrames_ = 0;
+}
+
+std::pair<bool, bool> FieldMenus::stepPartyCursor(std::size_t members, const input::Actions &pressed) {
+	using input::Action;
+	const auto stops = static_cast<std::uint8_t>(std::min<std::size_t>(members, 6) + 1);
+	std::uint8_t &cursor = *partyCursor_;
+	const std::uint8_t before = cursor;
+	if (input::has(pressed, Action::Up) || input::has(pressed, Action::Left)) {
+		cursor = static_cast<std::uint8_t>((cursor + stops - 1) % stops);
+	}
+	if (input::has(pressed, Action::Down) || input::has(pressed, Action::Right)) {
+		cursor = static_cast<std::uint8_t>((cursor + 1) % stops);
+	}
+	const bool back = input::has(pressed, Action::Cancel) || (input::has(pressed, Action::Confirm) && cursor + 1 == stops);
+	if (cursor != before || back) {
+		sounds_.push_back(kChoiceSound);
+	}
+	return {back, input::has(pressed, Action::Confirm) && cursor < members};
+}
+
+void FieldMenus::stepGiveInParty(const std::vector<sim::battle::Battler> &party, const input::Actions &pressed) {
+	++partyFrames_;
+	std::optional<GiveEnd> end;
+	if (give_->stage == GiveStage::Choosing) {
+		const auto [back, pick] = stepPartyCursor(party.size(), pressed);
+		const std::uint8_t member = *partyCursor_;
+		const bool shown = member < members_.size() && members_[member];
+		if (back) {
+			end = GiveEnd::Back;
+		} else if (pick && party[member].egg) {
+			sounds_.push_back(kBuzzerSound);
+		} else if (pick) {
+			end = pickForGive(*give_, *giveArt_, *itemMenuArt_, member, party[member].item,
+							  shown && members_[member]->held == HeldMark::Mail,
+							  shown ? members_[member]->name : std::vector<std::uint16_t>{}, letterFrames_);
+		}
+	} else {
+		end = stepGive(*give_, *giveArt_, *itemMenuArt_, pressed, letterFrames_);
+	}
+	sounds_.insert(sounds_.end(), give_->sounds.begin(), give_->sounds.end());
+	give_->sounds.clear();
+	if (end == GiveEnd::Given) {
+		given_ = {give_->member, give_->item};
+	} else if (end == GiveEnd::Back) {
+		give_.reset();
+		partyCursor_.reset();
+	}
 }
 
 void FieldMenus::stepTrashInBag(const input::Actions &pressed) {
@@ -490,8 +558,11 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 		if (name.empty() && b.species < species_.size()) {
 			name = charactersOf(species_[b.species]);
 		}
+		const std::span<const std::uint8_t> pockets = game.itemPockets();
+		const bool mail = b.item < pockets.size() && pockets[b.item] == static_cast<std::uint8_t>(formats::Pocket::mail);
 		members_[n] = PartyMemberShown{std::move(name), data_ != nullptr ? isFemale(b, *data_) : std::nullopt, b.level, b.hp,
-									   b.maxHp, b.species};
+									   b.maxHp, b.species,
+									   b.item == 0 ? HeldMark::None : mail ? HeldMark::Mail : HeldMark::Item};
 	}
 	bag_ = game.wild().bag;
 	letterFrames_ = sim::options::letterFrames(sim::options::fromWord(game.scripts().options).at(sim::options::Row::TextSpeed));
@@ -608,6 +679,10 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 		}
 		return true;
 	}
+	if (pockets_ && give_) {
+		stepGiveInParty(party, pressed);
+		return true;
+	}
 	if (pockets_ && trash_) {
 		stepTrashInBag(pressed);
 		return true;
@@ -652,23 +727,9 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 		return true;
 	}
 	if (partyCursor_) {
-		// Our keys, not the game's (O49): Up and Left go back through the members and CANCEL, Down and Right on.
-		using input::Action;
-		const auto stops = static_cast<std::uint8_t>(std::min<std::size_t>(party.size(), 6) + 1);
-		std::uint8_t &cursor = *partyCursor_;
 		++partyFrames_;
-		const std::uint8_t before = cursor;
-		if (input::has(pressed, Action::Up) || input::has(pressed, Action::Left)) {
-			cursor = static_cast<std::uint8_t>((cursor + stops - 1) % stops);
-		}
-		if (input::has(pressed, Action::Down) || input::has(pressed, Action::Right)) {
-			cursor = static_cast<std::uint8_t>((cursor + 1) % stops);
-		}
-		const bool back = input::has(pressed, Action::Cancel) || (input::has(pressed, Action::Confirm) && cursor + 1 == stops);
-		if (cursor != before || back) {
-			sounds_.push_back(kChoiceSound);
-		}
-		const bool pick = input::has(pressed, Action::Confirm) && cursor < party.size();
+		const auto [back, pick] = stepPartyCursor(party.size(), pressed);
+		const std::uint8_t cursor = *partyCursor_;
 		if (picking_ && (back || pick)) {
 			partyPick_ = pick ? std::optional<std::uint8_t>(cursor) : std::nullopt;
 			partyCursor_.reset();
@@ -1054,7 +1115,7 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 		overlays_.push_back({{0, 0}, {256, 192}, dexTexture_.get()});
 		return {};
 	}
-	if (pockets_) {
+	if (pockets_ && !give_) {
 		const std::optional<std::uint16_t> item = shownItem(bag_, *pockets_);
 		auto icon = itemIcons_.find(item);
 		if (icon == itemIcons_.end()) {
@@ -1098,12 +1159,17 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 			frames[n] = partyIconFrame(*members_[n], partyFrames_);
 		}
 		if (!partyDrawn_ || std::get<0>(*partyDrawn_) != *partyCursor_ || std::get<1>(*partyDrawn_) != members_ ||
-			std::get<2>(*partyDrawn_) != frames || !partyTexture_) {
-			if (auto kept = keep(renderer, partyTexture_, partyPicture(partyArt_, members_, *partyCursor_, icons, frames));
-				!kept) {
+			std::get<2>(*partyDrawn_) != frames || std::get<3>(*partyDrawn_) != give_ || !partyTexture_) {
+			render::Picture picture = partyPicture(partyArt_, members_, *partyCursor_, icons, frames,
+												   give_ && giveArt_ ? &giveArt_->prompt : nullptr,
+												   give_ && give_->stage != GiveStage::Choosing);
+			if (give_ && giveArt_ && itemMenuArt_) {
+				drawGive(picture, *giveArt_, *itemMenuArt_, partyArt_.font, partyArt_.box, *give_);
+			}
+			if (auto kept = keep(renderer, partyTexture_, picture); !kept) {
 				return std::unexpected(kept.error());
 			}
-			partyDrawn_ = {*partyCursor_, members_, frames};
+			partyDrawn_ = {*partyCursor_, members_, frames, give_};
 		}
 		overlays_.push_back({{0, 0}, {256, 192}, partyTexture_.get()});
 		if (memberMenu_) {
@@ -1376,6 +1442,9 @@ bool stepMenusInPlay(FieldMenus &menus, Game &game, const input::Actions &presse
 				failed(game.useBike());
 			}
 		}
+	}
+	if (const auto given = menus.takeGive()) {
+		failed(game.giveItem(given->first, given->second));
 	}
 	if (const auto thrown = menus.takeTrash()) {
 		failed(game.throwAway(thrown->first, thrown->second));

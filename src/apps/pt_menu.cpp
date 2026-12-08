@@ -12,7 +12,10 @@
 //   --field    the field menu on X with Pokémon, Bag, the player, Save, Options and Exit, the cursor on that row:
 //              104 x 160, drawn at (152, 0); NAME, in capitals A-Z, is the player's
 //   --party    the party screen with COUNT members at full HP, its cursor on member N (COUNT for CANCEL; 0 by
-//              default) and the icons in frame F (0 or 1): 256 x 192 at (0, 0)
+//              default) and the icons in frame F (0 or 1): 256 x 192 at (0, 0); with --held, the first member holds
+//              item H; with --give, the screen in GIVE's mode for ITEM at STAGE (0 the prompt, 1 the answer printed,
+//              2 and 3 the question's pages printed, 3 with YES/NO, 4 the swap's answer printed), the first member
+//              holding OLD before (field-menus.md, Giving an item)
 //   --bag      the bag's screen on pocket P, its list scrolled by S with the cursor on row R (pocket-screen.md), with
 //              COUNT items in pocket P: items 17 on, counts 1, 10, 19, ... as tools/harness/pockets_list.py gives them:
 //              256 x 192 at (0, 0); with --item, the pocket holds 5 of ITEM alone, and with --menu its item menu is open
@@ -36,6 +39,7 @@
 #include <vector>
 
 #include "apps/field_menu.h"
+#include "apps/party_give.h"
 #include "apps/party_screen.h"
 #include "apps/shop_screen.h"
 #include "apps/pocket_screen.h"
@@ -72,6 +76,42 @@ int writePicture(const render::Picture &drawn, const std::string &path) {
 	return out ? 0 : fail("cannot write " + path);
 }
 
+// GIVE's picture (--give): the stage's message printed whole, its first letter shown, for the first member.
+int givePicture(const fs::Tree &tree, const apps::PartyArt &art, std::vector<std::optional<apps::PartyMemberShown>> members,
+				std::uint8_t cursor, std::span<const apps::PartyIcon *const> icons, std::array<std::uint8_t, 6> frames,
+				std::array<std::uint16_t, 3> at, const std::string &path) {
+	auto pocketArt = apps::readPocketArt(tree);
+	auto items = pocketArt ? apps::readItemMenuArt(tree, pocketArt->colors, pocketArt->font.glyphs.size())
+						   : std::unexpected(pocketArt.error());
+	auto give = items ? apps::readGiveArt(tree, art.font.glyphs.size()) : std::unexpected(items.error());
+	if (!give || !members[0]) {
+		return fail(give ? "no member" : give.error().message);
+	}
+	using Stage = apps::GiveStage;
+	constexpr std::array<Stage, 5> kStages{Stage::Choosing, Stage::Given, Stage::Holding, Stage::Switching,
+										   Stage::Switched};
+	const auto [item, stageAt, old] = at;
+	apps::Give g;
+	g.item = item;
+	g.stage = kStages[std::min<std::size_t>(stageAt, kStages.size() - 1)];
+	g.held = old;
+	g.name = members[0]->name;
+	const bool given = g.stage == Stage::Given || g.stage == Stage::Switched;
+	members[0]->held = (given ? item : old) != 0 ? apps::HeldMark::Item : apps::HeldMark::None;
+	if (g.stage != Stage::Choosing) {
+		const formats::Message &m = g.stage == Stage::Given ? give->given : g.stage == Stage::Switched ? give->switched
+																									: give->holding;
+		g.print.box.page = g.stage == Stage::Switching ? 1 : 0;
+		g.print.box.breaks = apps::lineBreaksOf(m, g.print.box.page, apps::giveBuffers(*give, *items, g));
+		g.print.box.letters = static_cast<std::uint16_t>(g.print.box.breaks.size());
+		g.print.frames = apps::kTrashShownFrom;
+	}
+	render::Picture out = apps::partyPicture(art, members, cursor, icons, frames, &give->prompt,
+											 g.stage != Stage::Choosing);
+	apps::drawGive(out, *give, *items, art.font, art.box, g);
+	return writePicture(out, path);
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -79,6 +119,8 @@ int main(int argc, char **argv) {
 	std::string picture;
 	std::optional<std::uint8_t> yesNo, field, party;
 	std::uint8_t partyCursor = 0, iconFrame = 0;
+	std::uint16_t held = 0;
+	std::optional<std::array<std::uint16_t, 3>> giveAt;  // ITEM, STAGE, OLD
 	std::string name;
 	std::uint16_t fontMember = 0;
 	std::optional<std::array<std::uint16_t, 2>> board, message;
@@ -114,6 +156,17 @@ int main(int argc, char **argv) {
 			field = static_cast<std::uint8_t>(std::atoi(value.c_str()));
 		} else if (arg == "--party") {
 			party = static_cast<std::uint8_t>(std::min(6, std::max(0, std::atoi(value.c_str()))));
+		} else if (arg == "--held") {
+			held = static_cast<std::uint16_t>(std::atoi(value.c_str()));
+		} else if (arg == "--give") {
+			std::array<std::uint16_t, 3> v{};
+			std::size_t from = 0;
+			for (std::uint16_t &x : v) {
+				const std::size_t comma = value.find(',', from);
+				x = static_cast<std::uint16_t>(std::atoi(value.substr(from, comma - from).c_str()));
+				from = comma == std::string::npos ? value.size() : comma + 1;
+			}
+			giveAt = v;
 		} else if (arg == "--cursor") {
 			partyCursor = static_cast<std::uint8_t>(std::min(6, std::max(0, std::atoi(value.c_str()))));
 		} else if (arg == "--icon-frame") {
@@ -251,9 +304,9 @@ int main(int argc, char **argv) {
 			if ((*trashAt)[1] > 0) {
 				trash.stage = (*trashAt)[1] == 1 ? apps::TrashStage::Choosing : apps::TrashStage::Thrown;
 				const formats::Message &m = (*trashAt)[1] == 1 ? menuArt->ask : menuArt->thrown;
-				trash.box.breaks = apps::lineBreaksOf(m, 0, apps::trashBuffers(*menuArt, trash));
-				trash.box.letters = static_cast<std::uint16_t>(trash.box.breaks.size());
-				trash.frames = apps::kTrashShownFrom;
+				trash.print.box.breaks = apps::lineBreaksOf(m, 0, apps::trashBuffers(*menuArt, trash));
+				trash.print.box.letters = static_cast<std::uint16_t>(trash.print.box.breaks.size());
+				trash.print.frames = apps::kTrashShownFrom;
 			}
 			render::Picture out = apps::pocketPicture(*art, shown, screen, drawnIcon ? &*drawnIcon : nullptr, false, true);
 			apps::drawTrash(out, *menuArt, art->font, trash, kind);
@@ -294,7 +347,13 @@ int main(int argc, char **argv) {
 		}
 		std::array<std::uint8_t, 6> frames{};
 		frames.fill(iconFrame);
-		return writePicture(apps::partyPicture(*art, members, partyCursor, icons, frames), picture);
+		if (members[0] && held != 0) {
+			members[0]->held = apps::HeldMark::Item;
+		}
+		if (!giveAt) {
+			return writePicture(apps::partyPicture(*art, members, partyCursor, icons, frames), picture);
+		}
+		return givePicture(tree, *art, members, partyCursor, icons, frames, *giveAt, picture);
 	}
 	auto art = apps::readMenuArt(tree, field ? apps::MenuStyle::List : apps::MenuStyle::Plain);
 	if (!bank || !art) {
