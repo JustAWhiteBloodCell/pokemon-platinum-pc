@@ -19,6 +19,8 @@ constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'F', 'S'};
 constexpr std::uint32_t kVersion = 22;
 // The player's local id: the first record, before the people's (game-scripts.md, 685).
 constexpr std::uint16_t kPlayerId = 255;
+// Movement code 0x30: the person follows the player (game-scripts.md, Movement 0x30).
+constexpr std::uint16_t kFollowMovement = 0x30;
 // 776's stand-in: an index past any event file's people (51 at most in the ROM), and the look the game gives it.
 constexpr std::uint16_t kStandInIndex = 0xF1, kStandInLook = 0x2000;
 // The player's part, then a count of people, each kPersonSize bytes, then the checksum.
@@ -1680,12 +1682,12 @@ void FieldWorld::follow(FieldState &state, script::ScriptState &scripts) const {
 		}
 		// Object 0xF2 is the first person present with movement code 0x30 (game-scripts.md, Movement lists); with
 		// none, the game stops at an assertion (O40).
-		constexpr std::uint16_t kFollower = 0xF2, kFollowCode = 0x30;
+		constexpr std::uint16_t kFollower = 0xF2;
 		if (r.object == script::kStandInObject) {
 			object = kStandInIndex;
 		}
 		for (const Person &p : state.people) {
-			const bool named = r.object == kFollower ? p.movement == kFollowCode : p.id == r.object;
+			const bool named = r.object == kFollower ? p.movement == kFollowMovement : p.id == r.object;
 			if (!object && named && !p.hidden) {
 				object = p.index;
 			}
@@ -1743,7 +1745,8 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &given,
 	for (std::uint8_t f = 0; f < beside.size(); ++f) {
 		const auto [dx, dz] = ahead(static_cast<Facing>(f));
 		const auto who = standing(state.x + dx, state.z + dz);
-		if (who != state.people.end()) {
+		// A follower does not block: the player steps onto their tile and they take the player's (Movement 0x30).
+		if (who != state.people.end() && who->movement != kFollowMovement) {
 			const bool boulder = who->look == boulderLook && standing(state.x + dx + dx, state.z + dz + dz) == state.people.end();
 			beside[f] = boulder ? kPushable : kPerson;
 		}
@@ -1822,6 +1825,29 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &given,
 		b->frame = 0;
 		b->length = kBoulderFrames;
 		next.push = Push{b->index, 0};
+	}
+	// Movement 0x30 (game-scripts.md, Movement 0x30): as the player starts a step, a follower takes one step toward the
+	// tile the player leaves, along x first, over the frames of the player's step, facing the way they go; a run is a
+	// fast walk; a turn alone does not move them.
+	const bool began = (next.motion == Motion::Walk || next.motion == Motion::Run) && next.frame == 0 && next.length > 0;
+	for (Person &p : next.people) {
+		const bool listed = std::ranges::any_of(next.scripted, [&](const Scripted &m) { return m.object == p.index; });
+		if (p.movement != kFollowMovement || p.hidden || listed) {
+			continue;
+		}
+		const std::int32_t dx = state.x - p.x, dz = state.z - p.z;
+		if (began && (dx != 0 || dz != 0)) {
+			p.facing = dx > 0 ? Facing::Right : dx < 0 ? Facing::Left : dz > 0 ? Facing::Down : Facing::Up;
+			p.motion = Motion::Walk;
+			p.frame = 0;
+			p.length = next.length;
+		} else if (p.motion == Motion::Walk && p.length > 0 && ++p.frame >= p.length) {
+			const auto [ax, az] = ahead(p.facing);
+			p.x += ax;
+			p.z += az;
+			p.motion = Motion::Stand;
+			p.frame = p.length = 0;
+		}
 	}
 	next.escape = state.escape;
 	if (next.zone != state.zone) {

@@ -719,6 +719,34 @@ void everyOtherFrame() {
 	PT_CHECK(r.state.facing == Facing::Left && r.state.motion == Motion::Turn);
 }
 
+// Movement 0x30: as the player starts a step, the follower steps toward the tile the player leaves, over the same
+// frames, facing that way; a turn alone does not move them; they do not block the player, who takes their tile; a
+// run is a walk as fast; one two tiles behind takes one step, along x first.
+void follower() {
+	Run r;
+	r.state = {2, 20, 5, 0, Facing::Right, Motion::Stand, 0, 0, 1};  // the pad is read on the next frame
+	sim::Person p;
+	p.id = 3, p.movement = 0x30, p.x = 19, p.z = 5;
+	r.state.people = {p};
+	const sim::Person &f = r.state.people[0];
+	r.step(right);
+	PT_CHECK(r.state.motion == Motion::Walk && f.motion == Motion::Walk && f.facing == Facing::Right &&
+			 f.length == r.state.length && f.x == 19);
+	r.hold(right);
+	PT_CHECK(r.state.x == 21 && f.x == 20 && f.z == 5 && f.motion == Motion::Stand);
+	r.hold(down);  // a turn
+	PT_CHECK(r.state.facing == Facing::Down && f.x == 20 && f.motion == Motion::Stand);
+	r.hold(left);  // a turn
+	r.hold(left);  // onto the follower's tile: they take the player's
+	PT_CHECK(r.state.x == 20 && f.x == 21 && f.facing == Facing::Right);
+	r.hold(FieldInput{-1, 0, true});  // a run
+	PT_CHECK(r.state.x == 19 && f.x == 20 && f.facing == Facing::Left);
+	r.state.people[0].x = 22, r.state.people[0].z = 6;
+	r.hold(left);
+	PT_CHECK(r.state.x == 18 && f.x == 21 && f.z == 6);
+	PT_CHECK(sim::load(sim::save(r.state)) == r.state);
+}
+
 void zonesByCell() {
 	Run r;
 	r.state = {2, 31, 5, 0, Facing::Right, Motion::Stand, 0, 0, 1};
@@ -1305,6 +1333,7 @@ int main() {
 	settlesTheTalker();
 	scriptedMovement();
 	zonesByCell();
+	follower();
 	everyOtherFrame();
 	sameAcrossSaveAndReload();
 	ruleErrors();

@@ -223,6 +223,23 @@ no one moves and the script goes on; the engine counts that list done at once (O
 stand-in that 776 makes (Commands 776 and 777); before any 776, 94 on 0xF1 reaches the error routine, and the engine
 fails there.
 
+### Movement 0x30
+
+A person whose movement code (record +0x14, set by 109) is 0x30 follows the player: Cheryl's script (file 219, entry
+1) runs `109 0 0x30; 108 0 1`, and entry 2 gives code 0x0F back. `confirmed` by `tools/harness/field_follow.py`, from
+the test-bed script with that 109 and 108, the player walking down, right and back:
+
+- On the frame the player starts a step (their target tile, record +0x64 and +0x6C, changes), she starts one to the
+  tile the player leaves, facing the way she steps. Both reach their tiles on the same frame.
+- A turn alone does not move or turn her.
+- She does not block the player: the player walks onto her tile, and she takes the player's.
+
+The explainer's reading (`likely`, not run): the step routine is 0x02069C0C. It steps toward the player's last tile
+along x first, even from further than a tile, and takes its speed from the player's last action: a run is the fast
+walk (codes 0x10-0x13). Code 0x0F faces down once and stands. Nothing else treats the follower apart, except 94's
+object 0xF2. The house cannot be run in, so the run is not measured. The engine does the same, the run as a walk of
+the player's run frames (O103).
+
 ## In the engine
 
 `src/formats/gamescript.*`:
@@ -1149,8 +1166,8 @@ the person's record +0 (0xc021 becomes 0xc421), 0 clears it; the script goes on 
 has, what the game does is not known; the engine changes no one. The explainer reads the bit as "keep this person
 when the zone changes": the zone-change sweep near 0x0206187C removes the people without it (`likely`, not run). A
 190 warp removes everyone, the kept person too (seen in the harness). The engine carries kept people across a walk of
-one tile into another zone and places everyone anew on a warp. In the ROM the command comes before movement 0x30,
-a person following the player, which the engine does not model.
+one tile into another zone and places everyone anew on a warp. In the ROM the command comes after a 109 that
+gives the person movement 0x30, a follower (Movement 0x30).
 
 **Commands 550-554, 677 and 403** (`confirmed` by `tools/harness/script_trade.py` and `tools/harness/trade_swap.py`,
 from the test-bed script with a level-17 Turtwig given first; the order of a trade's script is the explainer's reading
