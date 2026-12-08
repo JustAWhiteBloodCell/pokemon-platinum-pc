@@ -30,7 +30,7 @@ struct Firmware {
 // Every input of a new game's save. Nothing here is read from the host: the frame counters, the key and the clocks are
 // the game's at each moment (new-game.md, Inputs), so a run that pins them gets the same bytes.
 struct NewGame {
-	std::array<std::uint16_t, 8> name{};       // character codes as the save holds them, 0xFFFF after the last
+	std::array<std::uint16_t, 8> name{};       // character codes as the save holds them, the end code after the last
 	std::array<std::uint16_t, 8> rivalName{};  // as name
 	std::uint8_t gender = 0;                   // 0 the boy, 1 the girl
 	Firmware firmware{};
@@ -43,7 +43,7 @@ struct NewGame {
 	std::array<std::uint8_t, 12> onlineId{};  // the Wi-Fi login id: hardware entropy on the console
 };
 
-inline constexpr std::size_t berryPatchCount = 128;
+inline constexpr std::size_t kBerryPatchCount = 128;
 
 // What a new game's save takes from the ROM (new-game.md names each table).
 struct RomTables {
@@ -51,16 +51,16 @@ struct RomTables {
 	std::array<std::uint8_t, 16> looks{};       // each look record's first word; the girl's are 8 on
 	std::array<std::uint8_t, 12> markers{};                     // section 5's twelve bytes
 	std::array<std::uint8_t, 20> start{};                       // the start location record
-	std::array<std::array<std::uint16_t, 2>, berryPatchCount> berryPairs{};  // (item, value)
+	std::array<std::array<std::uint16_t, 2>, kBerryPatchCount> berryPairs{};  // (item, value)
 	std::vector<std::uint8_t> berryHours;                        // per berry 1-64, hours a growth stage
 	std::array<std::array<std::uint16_t, 4>, 4> section23{};    // section 23's four records
-	std::uint16_t section10Word = 0;                             // the word at block 0 0x281C
+	std::uint16_t section10Word = 0;                             // section 10's bank word (new-game.md, Block 0)
 	std::array<std::vector<std::uint16_t>, 18> boxNames;        // character codes
 };
 
 [[nodiscard]] rom::Result<RomTables> readRomTables(const fs::Tree &tree);
 
-inline constexpr std::size_t block0DataSize = 0xCF18, block1DataSize = 0x121D0;
+inline constexpr std::size_t kBlock0DataSize = 0xCF18, kBlock1DataSize = 0x121D0;
 
 // The two blocks' data, without footers.
 struct Blocks {

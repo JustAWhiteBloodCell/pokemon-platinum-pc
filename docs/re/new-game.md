@@ -117,6 +117,24 @@ Overlay 57 holds 118 pairs and then two zero pairs before it ends, so 120 pairs.
 < 0x76, so the last 8 records read past its end, where the introduction's overlay 73, loaded at the same address
 0x021D0D80, left its bytes 0x400-0x41F. Both runs match this. +0xA and +0xB are 100 and 3.
 
+## Code tables
+
+The tables above that the engine reads from the game's code, as `src/sim/new_game.cpp` names them: the overlay
+(none for ARM9) and the offset in it. ARM9 loads at 0x02000000; overlays 57 and 73 both load at 0x021D0D80.
+
+| Constant | Code | Offset | Table |
+|---|---|---|---|
+| `kLookTable` | ARM9 | 0xED770 | the look table (0x83) |
+| `kLookRecords` | ARM9 | 0xED7F0 | the look records (0x83) |
+| `kMarkers` | ARM9 | 0xEC538 | section 5's twelve bytes (0x1208) |
+| `kStartLocation` | ARM9 | 0xEA12C | the location record (0x1280) |
+| `kSection23Records` | ARM9 | 0xE54A2 | section 23's records (0x739C) |
+| `kBankIds`, `kBankSizes` | ARM9 | 0xE550C, 0xE5522 | the bank word's lists |
+| `kBerryPairs` | overlay 57 | 0x220 | the berry pairs |
+| `kBerryPairsPast` | overlay 73 | 0x400 | the 8 pairs read past overlay 57's end |
+
+The values a new game writes where they stand (the `likely` rows of Block 0) are the tables `kWords` and `kFills`.
+
 ## Block 1
 
 The current box 0, 540 empty box slots, the box names from 0x11EE4 (`msgdata/pl_msg.narc` bank 18 entries 6-23, then

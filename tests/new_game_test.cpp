@@ -119,7 +119,7 @@ void againstTheGame() {
 		std::fprintf(stderr, "new_game_test: %s\n", blocks.error().message.c_str());
 		return;
 	}
-	PT_CHECK(blocks->block0.size() == sim::new_game::block0DataSize && blocks->block1.size() == sim::new_game::block1DataSize);
+	PT_CHECK(blocks->block0.size() == sim::new_game::kBlock0DataSize && blocks->block1.size() == sim::new_game::kBlock1DataSize);
 
 	auto save = formats::readSave(sim::new_game::firstSaveChip(*blocks));
 	PT_CHECK(save.has_value());

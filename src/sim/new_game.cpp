@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <format>
+#include <optional>
+#include <span>
 #include <string>
 
 #include "formats/save.h"
@@ -25,7 +27,7 @@ public:
 		u8(at + 1, static_cast<std::uint8_t>(v >> 8));
 	}
 	void u32(std::size_t at, std::uint32_t v) {
-		u16(at, v & 0xFFFF);
+		u16(at, v);  // u16 keeps the low half
 		u16(at + 2, v >> 16);
 	}
 	void u64(std::size_t at, std::uint64_t v) {
@@ -68,71 +70,187 @@ void blankParty(Writer &w, std::size_t at) {
 	encrypt(w, at + formats::boxEntrySize, 0x32, 0);
 }
 
+// The tables a new game reads from the game's code, by overlay (none for ARM9) and offset (new-game.md, Code tables).
+struct CodeTable {
+	std::optional<std::uint32_t> overlay;
+	std::uint32_t offset = 0;
+};
+constexpr CodeTable kLookTable{std::nullopt, 0xED770};
+constexpr CodeTable kLookRecords{std::nullopt, 0xED7F0};
+constexpr CodeTable kMarkers{std::nullopt, 0xEC538};
+constexpr CodeTable kStartLocation{std::nullopt, 0xEA12C};
+constexpr CodeTable kSection23Records{std::nullopt, 0xE54A2};
+constexpr CodeTable kBankIds{std::nullopt, 0xE550C};
+constexpr CodeTable kBankSizes{std::nullopt, 0xE5522};
+constexpr CodeTable kBerryPairs{57, 0x220};
+constexpr CodeTable kBerryPairsPast{73, 0x400};  // overlay 73's bytes where overlay 57's table would go on
+
+constexpr std::size_t kLookColumns = 16, kLookRecordSize = 12, kSection23RecordSize = 10, kTextBanksListed = 11;
+constexpr std::size_t kBerryPairsInTable = 120;
+constexpr std::uint16_t kNoBankWord = 0xFFFF, kNameEnd = 0xFFFF;
+constexpr std::uint16_t kSection10Bank = 0x1B9, kSection10Entry = 0x63;
+constexpr std::uint16_t kBoxNameBank = 18, kFirstBoxName = 6;
+constexpr std::size_t kBoxNameMost = 19;
+constexpr std::uint32_t kCrc32Polynomial = 0xEDB88320u, kCrc32Start = 0xFFFFFFFFu;
+constexpr unsigned kByteBits = 8;
+
+// Where each section of block 0 starts (saves.md, Sections), and the sections that end in a CRC-16.
+constexpr std::array<std::size_t, 38> kSectionAt{
+	0x0,    0x64,   0x98,   0x630,  0xDAC,  0x1160, 0x1280, 0x1328, 0x1654, 0x183C, 0x20C4, 0x2858, 0x3C60,
+	0x461C, 0x4644, 0x4E80, 0x52E8, 0x5610, 0x5720, 0x5B88, 0x61B0, 0x6374, 0x64EC, 0x68E0, 0x7F10, 0x7F24,
+	0x8080, 0x8180, 0x8D50, 0x9BF8, 0xA4C0, 0xB4C0, 0xC7F0, 0xCE80, 0xCEB0, 0xCEC0, 0xCF08, kBlock0DataSize};
+constexpr std::array<std::size_t, 7> kCheckedSections{27, 28, 30, 31, 33, 34, 35};
+constexpr std::size_t kCrcBytes = 4;  // the CRC-16 and two bytes before it end the slot
+
+// Block 0's values that a new game computes (new-game.md, Block 0).
+constexpr std::size_t kRtcOffsetAt = 0x00, kMacAt = 0x08, kBirthMonthAt = 0x0E, kBirthDayAt = 0x0F, kClockAt = 0x14,
+                      kDayCountAt = 0x30, kSecondCountAt = 0x34;
+constexpr std::size_t kNameAt = 0x68, kTrainerIdAt = 0x78, kGenderAt = 0x80, kLookAt = 0x83, kPartyAt = 0xA0;
+constexpr std::size_t kMarkersAt = 0x1209, kStartAt = 0x1280;
+constexpr std::array<std::size_t, 2> kBoxSlotsAt{0x1654, 0x1740};
+constexpr std::size_t kRivalNameAt = 0x27E8, kSection10WordAt = 0x281C, kStartStampAt = 0x3CF4;
+constexpr std::size_t kDailySeedAt = 0x5660, kDailyNextAt = 0x5664, kSection20At = 0x61B4, kSection20KeyAt = 0x6368;
+constexpr std::size_t kSection20Words = 0xDA, kLaterSeedAt = 0x7238, kSection23At = 0x739C, kNewGameDrawsAt = 0x7F24;
+constexpr std::size_t kPartySlots = 6, kSpecialPartyAt = kSectionAt[32];
+constexpr std::size_t kBerryPatchSize = 14;
+constexpr std::uint8_t kBerryItemBase = 0x94;  // a berry's item number less its berry number
+constexpr unsigned kMinutesPerHour = 60, kGrowthHoursScale = 4;
+constexpr std::uint32_t kDailyMultiplier = 0x6C078965u, kLaterMultiplier = 0x5D588B65u;
+constexpr unsigned kStampFieldBits = 5;
+constexpr std::uint32_t kSecondsPerDay = 86400, kSecondsPerHour = 3600, kSecondsPerMinute = 60;
+
+// The Wi-Fi library's user data at the start of section 29 (new-game.md, Block 0).
+constexpr std::size_t kWifiSize = 0x40, kWifiIdAt = 4, kWifiMagicAt = 0x24, kWifiCrcAt = 0x3C;
+constexpr std::uint32_t kWifiMagic = 0x4144414A;
+
+// Block 1's box names and wallpapers (new-game.md, Block 1).
+constexpr std::size_t kBoxNamesAt = 0x11EE4, kBoxNameSize = 0x28, kWallpapersAt = 0x121B4, kWallpapers = 16;
+
+// A word the new game writes where it stands, `count` times every `stride` bytes from `at` (new-game.md, Block 0).
+struct Words {
+	std::size_t at, stride, count;
+	std::uint8_t width;
+	std::uint32_t value;
+};
+constexpr std::array<Words, 25> kWords{{
+	{0x10, 0, 1, 4, 1},
+	{0x64, 0, 1, 2, 1},  // the options
+	{0x7C, 0, 1, 4, 3000},  // money
+	{0x81, 0, 1, 1, 2},
+	{0x84, 0, 1, 1, 12},
+	{0x98, 0, 1, 4, kPartySlots},  // the party's capacity
+	{0x1118, 0, 1, 1, 1},  // flag 2400
+	{0x1161, 0, 1, 1, 1},
+	{0x1163, 0, 1, 1, 1},
+	{0x1208, 0, 1, 1, 1},
+	{0x12E8, 0, 1, 2, 1},  // the respawn id
+	{0x1328, 0, 1, 4, 0xBEEFCAFE},  // the Pokédex's magic
+	{0x2818, 0, 1, 2, 4},
+	{0x4610, 0, 1, 1, 1},
+	{0x4644, 0x74, 12, 2, 0x1234},
+	{0x4BD8, 0x98, 4, 2, 0x1234},
+	{0x5B88, 4, 8, 4, 0x8C},
+	{0x7237, 0, 1, 1, 1},
+	{0x7F30, 0, 1, 2, 0xFFFF},
+	{0x7F32, 0, 1, 2, 0xFFFF},
+	{0x7F34, 0, 1, 4, 0x15},
+	{0x9BF8, 0, 1, 4, kWifiSize},
+	{0xCEB0, 0, 1, 1, 2},
+	{0xCEF4, 0, 1, 1, 1},
+	{0xCF08, 0, 1, 4, 0xFFFFFFFF},
+}};
+
+// `length` bytes of `byte` the new game writes, `count` times every `stride` bytes from `at` (new-game.md, Block 0).
+struct Fill {
+	std::size_t at, stride, count, length;
+	std::uint8_t byte;
+};
+constexpr std::array<Fill, 19> kFills{{
+	{0x136B, 0, 1, 1, 0xFF},
+	{0x13AB, 0, 1, 1, 0xFF},
+	{0x1430, 0, 1, 0x20, 0xFF},
+	{0x1644, 0, 1, 6, 0xFF},
+	{0x183C, 0x88, 16, 2, 0xFF},
+	{0x27F8, 0, 1, 12, 0xFF},
+	{0x281E, 0, 1, 0x2A, 0xFF},
+	{0x4E60, 0, 1, 18, 0x12},
+	{0x4E85, 0x38, 20, 1, 2},
+	{0x4E86, 0x38, 20, 1, 0x0C},
+	{0x4E87, 0x38, 20, 23, 0xFF},
+	{0x4EA0, 0x38, 20, 2, 0xFF},
+	{0x4EA4, 0x38, 20, 6, 0xFF},
+	{0x4EAC, 0x38, 20, 6, 0xFF},
+	{0x4EB4, 0x38, 20, 4, 0xFF},
+	{0x52E8, 8, 100, 1, 0x1E},
+	{0x5610, 0x2C, 6, 2, 0xFF},
+	{0x5620, 0x2C, 6, 2, 0xFF},
+	{0x8D58, 0x18, 156, 16, 0xFF},
+}};
+// Section 29's 32 Wi-Fi records after the user data.
+constexpr std::size_t kWifiRecordsAt = kSectionAt[29] + 0x1C0, kWifiRecordSize = 0x38, kWifiRecords = 32;
+constexpr std::array<Fill, 3> kWifiFills{{
+	{kWifiRecordsAt, kWifiRecordSize, kWifiRecords, 2, 0xFF},
+	{kWifiRecordsAt + 0x10, kWifiRecordSize, kWifiRecords, 2, 0xFF},
+	{kWifiRecordsAt + 0x2E, kWifiRecordSize, kWifiRecords, 1, 2},
+}};
+
 // CRC-32 as zlib computes it.
 std::uint32_t crc32(rom::Bytes data) {
-	std::uint32_t c = 0xFFFFFFFFu;
+	std::uint32_t c = kCrc32Start;
 	for (const std::uint8_t b : data) {
 		c ^= b;
-		for (int k = 0; k < 8; ++k) {
-			c = (c & 1u) != 0 ? (c >> 1) ^ 0xEDB88320u : c >> 1;
+		for (unsigned k = 0; k < kByteBits; ++k) {
+			c = (c & 1u) != 0 ? (c >> 1) ^ kCrc32Polynomial : c >> 1;
 		}
 	}
 	return ~c;
 }
 
-constexpr std::array<std::size_t, 38> sectionAt{
-	0x0,    0x64,   0x98,   0x630,  0xDAC,  0x1160, 0x1280, 0x1328, 0x1654, 0x183C, 0x20C4, 0x2858, 0x3C60,
-	0x461C, 0x4644, 0x4E80, 0x52E8, 0x5610, 0x5720, 0x5B88, 0x61B0, 0x6374, 0x64EC, 0x68E0, 0x7F10, 0x7F24,
-	0x8080, 0x8180, 0x8D50, 0x9BF8, 0xA4C0, 0xB4C0, 0xC7F0, 0xCE80, 0xCEB0, 0xCEC0, 0xCF08, block0DataSize};
-constexpr std::array<std::size_t, 7> checkedSections{27, 28, 30, 31, 33, 34, 35};
-
-Result<rom::Bytes> arm9(const rom::Image &image, std::uint32_t address, std::size_t size) {
-	const auto &h = image.header().arm9;
-	if (std::size_t{h.romOffset} + h.size > image.bytes().size() || address < h.ramAddress ||
-	    !rom::fits(image.bytes().subspan(h.romOffset, h.size), address - h.ramAddress, size)) {
-		return fail(std::format("the ARM9 table at {:#x} lies outside the code", address));
+// `size` bytes of a table in the game's code: ARM9 as the ROM holds it, or an uncompressed overlay's file.
+Result<rom::Bytes> codeAt(const rom::Image &image, CodeTable table, std::size_t size) {
+	if (!table.overlay) {
+		const auto &h = image.header().arm9;
+		if (std::size_t{h.romOffset} + h.size > image.bytes().size() ||
+		    !rom::fits(image.bytes().subspan(h.romOffset, h.size), table.offset, size)) {
+			return fail(std::format("the ARM9 table at offset {:#x} lies outside the code", table.offset));
+		}
+		return image.bytes().subspan(h.romOffset + table.offset, size);
 	}
-	return image.bytes().subspan(h.romOffset + (address - h.ramAddress), size);
-}
-
-// `size` bytes at `address` of an overlay loaded at its own address.
-Result<rom::Bytes> overlayAt(const rom::Image &image, std::uint32_t id, std::uint32_t address, std::size_t size) {
 	const auto &all = image.overlays();
-	const auto ov = std::ranges::find(all, id, &rom::Overlay::id);
+	const auto ov = std::ranges::find(all, *table.overlay, &rom::Overlay::id);
 	if (ov == all.end() || ov->compressed) {
-		return fail(std::format("overlay {} is missing or compressed", id));
+		return fail(std::format("overlay {} is missing or compressed", *table.overlay));
 	}
 	auto code = image.file(ov->fileId);
 	if (!code) {
 		return std::unexpected(code.error());
 	}
-	if (address < ov->ramAddress || !rom::fits(*code, address - ov->ramAddress, size)) {
-		return fail(std::format("{:#x} lies outside overlay {}", address, id));
+	if (!rom::fits(*code, table.offset, size)) {
+		return fail(std::format("offset {:#x} lies outside overlay {}", table.offset, *table.overlay));
 	}
-	return code->subspan(address - ov->ramAddress, size);
+	return code->subspan(table.offset, size);
 }
 
 // A word of the game's text banks: the sum of the listed banks' sizes before `bank`, plus `index` (new-game.md).
 Result<std::uint16_t> bankWord(const rom::Image &image, std::uint16_t bank, std::uint16_t index) {
-	constexpr std::size_t banks = 11;
-	auto ids = arm9(image, 0x020E550C, 2 * banks);
-	auto sizes = arm9(image, 0x020E5522, 2 * banks);
+	auto ids = codeAt(image, kBankIds, 2 * kTextBanksListed);
+	auto sizes = codeAt(image, kBankSizes, 2 * kTextBanksListed);
 	if (!ids || !sizes) {
 		return std::unexpected((ids ? sizes : ids).error());
 	}
 	std::uint32_t before = 0;
-	for (std::size_t i = 0; i < banks; ++i) {
+	for (std::size_t i = 0; i < kTextBanksListed; ++i) {
 		if (le16(*ids, 2 * i) == bank) {
 			return static_cast<std::uint16_t>(before + index);
 		}
 		before += le16(*sizes, 2 * i);
 	}
-	return std::uint16_t{0xFFFF};
+	return kNoBankWord;
 }
 
 Result<std::vector<std::uint16_t>> boxName(const std::vector<formats::Message> &bank, std::size_t entry) {
 	if (entry >= bank.size()) {
-		return fail(std::format("message bank 18 has no entry {}", entry));
+		return fail(std::format("message bank {} has no entry {}", kBoxNameBank, entry));
 	}
 	std::vector<std::uint16_t> codes;
 	for (const formats::Token &t : bank[entry].tokens) {
@@ -141,8 +259,8 @@ Result<std::vector<std::uint16_t>> boxName(const std::vector<formats::Message> &
 		}
 		codes.push_back(t.code);
 	}
-	if (codes.size() > 19) {
-		return fail(std::format("box name {} is longer than 19 characters", entry));
+	if (codes.size() > kBoxNameMost) {
+		return fail(std::format("box name {} is longer than {} characters", entry, kBoxNameMost));
 	}
 	return codes;
 }
@@ -150,15 +268,14 @@ Result<std::vector<std::uint16_t>> boxName(const std::vector<formats::Message> &
 Result<void> readBerries(const fs::Tree &tree, RomTables &t) {
 	// The game reads 128 pairs from overlay 57's table, which holds 120: the last 8 come from overlay 73, which the
 	// introduction left loaded at the same address (new-game.md, Berry patches).
-	constexpr std::uint32_t tableAddress = 0x021D0FA0;
-	constexpr std::size_t inTable = 120;
-	auto table = overlayAt(tree.image(), 57, tableAddress, 4 * inTable);
-	auto past = overlayAt(tree.image(), 73, tableAddress + 4 * inTable, 4 * (berryPatchCount - inTable));
+	auto table = codeAt(tree.image(), kBerryPairs, 4 * kBerryPairsInTable);
+	auto past = codeAt(tree.image(), kBerryPairsPast, 4 * (kBerryPatchCount - kBerryPairsInTable));
 	if (!table || !past) {
 		return std::unexpected((table ? past : table).error());
 	}
-	for (std::size_t i = 0; i < berryPatchCount; ++i) {
-		const rom::Bytes pair = i < inTable ? table->subspan(4 * i, 4) : past->subspan(4 * (i - inTable), 4);
+	for (std::size_t i = 0; i < kBerryPatchCount; ++i) {
+		const rom::Bytes pair =
+			i < kBerryPairsInTable ? table->subspan(4 * i, 4) : past->subspan(4 * (i - kBerryPairsInTable), 4);
 		t.berryPairs[i] = {le16(pair, 0), le16(pair, 2)};
 	}
 	auto nuts = tree.archive("itemtool/itemdata/nuts_data.narc");
@@ -183,14 +300,14 @@ Result<void> readBoxNames(const fs::Tree &tree, RomTables &t) {
 	}
 	auto fontData = fonts->member(0);
 	auto font = fontData ? formats::readFont(*fontData) : std::unexpected(fontData.error());
-	auto bankData = banks->member(18);
+	auto bankData = banks->member(kBoxNameBank);
 	auto bank = bankData && font ? formats::readBank(*bankData, font->glyphs.size())
-	                             : std::unexpected(Error{"message bank 18 or the font does not read"});
+	                             : std::unexpected(Error{"the box names' message bank or the font does not read"});
 	if (!bank) {
 		return std::unexpected(bank.error());
 	}
 	for (std::size_t box = 0; box < t.boxNames.size(); ++box) {
-		auto name = boxName(*bank, 6 + box);
+		auto name = boxName(*bank, kFirstBoxName + box);
 		if (!name) {
 			return std::unexpected(name.error());
 		}
@@ -200,22 +317,138 @@ Result<void> readBoxNames(const fs::Tree &tree, RomTables &t) {
 }
 
 std::vector<std::uint8_t> block1(const RomTables &t) {
-	std::vector<std::uint8_t> b(block1DataSize, 0);
+	std::vector<std::uint8_t> b(kBlock1DataSize, 0);
 	Writer w(b);
 	for (std::size_t slot = 0; slot < formats::boxCount * formats::boxSlots; ++slot) {
 		const std::size_t box = slot / formats::boxSlots;
 		blankBox(w, formats::boxesAt + box * formats::boxStride + (slot % formats::boxSlots) * formats::boxEntrySize);
 	}
-	constexpr std::size_t namesAt = 0x11EE4, nameSize = 0x28;
 	for (std::size_t box = 0; box < formats::boxCount; ++box) {
 		const std::vector<std::uint16_t> &name = t.boxNames[box];
 		for (std::size_t i = 0; i < name.size(); ++i) {
-			w.u16(namesAt + box * nameSize + 2 * i, name[i]);
+			w.u16(kBoxNamesAt + box * kBoxNameSize + 2 * i, name[i]);
 		}
-		w.u16(namesAt + box * nameSize + 2 * name.size(), 0xFFFF);
-		w.u8(0x121B4 + box, static_cast<std::uint8_t>(box % 16));  // wallpaper
+		w.u16(kBoxNamesAt + box * kBoxNameSize + 2 * name.size(), kNameEnd);
+		w.u8(kWallpapersAt + box, static_cast<std::uint8_t>(box % kWallpapers));
 	}
 	return b;
+}
+
+void writeWords(Writer &w, std::span<const Words> words) {
+	for (const Words &v : words) {
+		for (std::size_t k = 0; k < v.count; ++k) {
+			const std::size_t at = v.at + v.stride * k;
+			for (std::size_t i = 0; i < v.width; ++i) {
+				w.u8(at + i, static_cast<std::uint8_t>(v.value >> (kByteBits * i)));
+			}
+		}
+	}
+}
+
+void writeFills(Writer &w, std::span<const Fill> fills) {
+	for (const Fill &f : fills) {
+		for (std::size_t k = 0; k < f.count; ++k) {
+			w.fill(f.at + f.stride * k, f.length, f.byte);
+		}
+	}
+}
+
+// Section 0: the console's settings and the clock when play begins.
+void writeSettings(Writer &w, const NewGame &g, std::uint32_t days) {
+	const Clock &c = g.afterIntro;
+	w.u64(kRtcOffsetAt, g.firmware.rtcOffset);
+	w.bytes(kMacAt, g.firmware.mac);
+	w.u8(kBirthMonthAt, g.firmware.birthMonth);
+	w.u8(kBirthDayAt, g.firmware.birthDay);
+	for (std::size_t i = 0; const std::uint8_t v : {c.year, c.month, c.day, c.weekday, c.hour, c.minute, c.second}) {
+		w.u32(kClockAt + 4 * i++, v);
+	}
+	w.u32(kDayCountAt, days);
+	w.u64(kSecondCountAt,
+	      std::uint64_t{days} * kSecondsPerDay + c.hour * kSecondsPerHour + c.minute * kSecondsPerMinute + c.second);
+}
+
+// Sections 1, 2, 5, 6 and 8: the player, the empty party, the markers, the start location and two box slots.
+void writePlayer(Writer &w, const RomTables &t, const NewGame &g, std::uint32_t trainerId) {
+	w.name(kNameAt, g.name);
+	w.u32(kTrainerIdAt, trainerId);
+	w.u8(kGenderAt, g.gender);
+	w.u8(kLookAt, t.looks[g.gender * 8u + t.lookRecords[trainerId & 7u]]);
+	for (std::size_t i = 0; i < kPartySlots; ++i) {
+		blankParty(w, kPartyAt + formats::partyEntrySize * i);
+	}
+	w.bytes(kMarkersAt, t.markers);
+	w.bytes(kStartAt, t.start);
+	for (const std::size_t at : kBoxSlotsAt) {
+		blankBox(w, at);
+	}
+}
+
+// Section 10: the berry patches (new-game.md, Berry patches), then the rival's name and the bank word.
+void writeBerries(Writer &w, const RomTables &t, const NewGame &g) {
+	constexpr std::size_t growthAt = 2, valueAt = 8, tailAt = 10;
+	constexpr std::uint8_t second = 5, tail0 = 100, tail1 = 3;
+	for (std::size_t i = 0; i < kBerryPatchCount; ++i) {
+		const auto [item, value] = t.berryPairs[i];
+		const auto berry = static_cast<std::uint8_t>(item - kBerryItemBase);
+		const std::size_t p = kSectionAt[10] + kBerryPatchSize * i;
+		const bool known = berry >= 1 && berry <= t.berryHours.size();
+		w.u8(p, berry);
+		w.u8(p + 1, second);
+		w.u16(p + growthAt, known ? kGrowthHoursScale * kMinutesPerHour * t.berryHours[berry - 1u] : 0u);
+		w.u16(p + valueAt, value);
+		w.u8(p + tailAt, tail0);
+		w.u8(p + tailAt + 1, tail1);
+	}
+	w.name(kRivalNameAt, g.rivalName);
+	w.u16(kSection10WordAt, t.section10Word);
+}
+
+// Sections 12, 17, 20, 23 and 25: the values the clocks, the key and the draws give.
+void writeDraws(Writer &w, const RomTables &t, const NewGame &g, std::uint32_t daily) {
+	const Clock &s = g.start;
+	std::uint32_t stamp = s.year;
+	for (const std::uint8_t field : {s.month, s.day, s.hour, s.minute}) {
+		stamp = (stamp << kStampFieldBits) + field;
+	}
+	w.u32(kStartStampAt, g.section12Frames + s.second + (stamp << kStampFieldBits));
+
+	const std::uint32_t dailyNext = daily * kDailyMultiplier + 1u;
+	w.u32(kDailySeedAt, daily);
+	w.u32(kDailyNextAt, dailyNext);
+
+	// Section 20: an empty record encrypted under its key; the low half is the sum of its zero bytes.
+	const std::uint32_t key = std::uint32_t{g.section20Key} << 16;
+	w.u32(kSection20KeyAt, key);
+	encrypt(w, kSection20At, kSection20Words, key);
+
+	w.u32(kLaterSeedAt, dailyNext * kLaterMultiplier + 1u);
+	for (std::size_t k = 0; k < t.section23.size(); ++k) {
+		for (std::size_t i = 0; i < t.section23[k].size(); ++i) {
+			w.u16(kSection23At + 8 * k + 2 * i, t.section23[k][i]);
+		}
+	}
+
+	Twister start(reseed(g.start, g.startFrames));
+	w.u32(kNewGameDrawsAt, start.next());
+	w.u32(kNewGameDrawsAt + 4, start.next());
+}
+
+// Section 29's Wi-Fi user data with its CRC-32, section 32's party slots, and the checked sections' CRC-16s.
+void writeChecks(std::vector<std::uint8_t> &block0, const NewGame &g) {
+	Writer w(block0);
+	const std::size_t wifi = kSectionAt[29];
+	w.bytes(wifi + kWifiIdAt, g.onlineId);
+	w.u32(wifi + kWifiMagicAt, kWifiMagic);
+	w.u32(wifi + kWifiCrcAt, crc32(rom::Bytes(block0).subspan(wifi, kWifiCrcAt)));
+	for (std::size_t k = 0; k < kPartySlots; ++k) {
+		blankParty(w, kSpecialPartyAt + formats::partyEntrySize * k);
+	}
+	for (const std::size_t id : kCheckedSections) {
+		const std::size_t slot = kSectionAt[id + 1] - kSectionAt[id];
+		w.u16(kSectionAt[id] + slot - kCrcBytes,
+		      formats::saveCrc16(rom::Bytes(block0).subspan(kSectionAt[id], slot - kCrcBytes)));
+	}
 }
 
 }  // namespace
@@ -223,33 +456,33 @@ std::vector<std::uint8_t> block1(const RomTables &t) {
 Result<RomTables> readRomTables(const fs::Tree &tree) {
 	RomTables t;
 	const rom::Image &image = tree.image();
-	auto lookTable = arm9(image, 0x020ED770, 8 * 16);
-	auto lookRecords = arm9(image, 0x020ED7F0, 16 * 12);
-	auto markers = arm9(image, 0x020EC538, 12);
-	auto start = arm9(image, 0x020EA12C, 20);
-	auto section23 = arm9(image, 0x020E54A2, 4 * 10);
+	auto lookTable = codeAt(image, kLookTable, t.lookRecords.size() * kLookColumns);
+	auto lookRecords = codeAt(image, kLookRecords, t.looks.size() * kLookRecordSize);
+	auto markers = codeAt(image, kMarkers, t.markers.size());
+	auto start = codeAt(image, kStartLocation, t.start.size());
+	auto section23 = codeAt(image, kSection23Records, t.section23.size() * kSection23RecordSize);
 	for (const auto *r : {&lookTable, &lookRecords, &markers, &start, &section23}) {
 		if (!*r) {
 			return std::unexpected(r->error());
 		}
 	}
 	for (std::size_t row = 0; row < t.lookRecords.size(); ++row) {
-		const std::uint32_t record = le32(*lookTable, 16 * row);
-		if (record >= 8) {
+		const std::uint32_t record = le32(*lookTable, kLookColumns * row);
+		if (record >= t.lookRecords.size()) {
 			return fail(std::format("the look table's row {} names record {}, past the boy's 8", row, record));
 		}
 		t.lookRecords[row] = static_cast<std::uint8_t>(record);
 	}
 	for (std::size_t i = 0; i < t.looks.size(); ++i) {
-		t.looks[i] = static_cast<std::uint8_t>(le32(*lookRecords, 12 * i));
+		t.looks[i] = static_cast<std::uint8_t>(le32(*lookRecords, kLookRecordSize * i));
 	}
 	std::ranges::copy(*markers, t.markers.begin());
 	std::ranges::copy(*start, t.start.begin());
 	for (std::size_t k = 0; k < t.section23.size(); ++k) {
-		const rom::Bytes r = section23->subspan(10 * k, 10);
+		const rom::Bytes r = section23->subspan(kSection23RecordSize * k, kSection23RecordSize);
 		const auto word = [&](std::size_t at) -> Result<std::uint16_t> {
 			const auto bank = static_cast<std::int16_t>(le16(r, at));
-			return bank < 0 ? std::uint16_t{0xFFFF} : bankWord(image, le16(r, at), le16(r, at + 2));
+			return bank < 0 ? kNoBankWord : bankWord(image, le16(r, at), le16(r, at + 2));
 		};
 		auto first = word(2);
 		auto second = word(6);
@@ -258,7 +491,7 @@ Result<RomTables> readRomTables(const fs::Tree &tree) {
 		}
 		t.section23[k] = {r[0], r[1], *first, *second};
 	}
-	auto word = bankWord(image, 0x1B9, 0x63);
+	auto word = bankWord(image, kSection10Bank, kSection10Entry);
 	if (!word) {
 		return std::unexpected(word.error());
 	}
@@ -297,173 +530,21 @@ Result<Blocks> newGameBlocks(const RomTables &t, const NewGame &g) {
 	if (!dayCount(g.start) || !days || g.afterIntro.hour > 23 || g.afterIntro.minute > 59 || g.afterIntro.second > 59) {
 		return fail("the clock holds a date or time the game refuses");
 	}
-	Blocks out{std::vector<std::uint8_t>(block0DataSize, 0), block1(t)};
+	Blocks out{std::vector<std::uint8_t>(kBlock0DataSize, 0), block1(t)};
 	Writer w(out.block0);
-
-	// Section 0: the console's settings and the clock when play begins.
-	const Clock &c = g.afterIntro;
-	w.u64(0x00, g.firmware.rtcOffset);
-	w.bytes(0x08, g.firmware.mac);
-	w.u8(0x0E, g.firmware.birthMonth);
-	w.u8(0x0F, g.firmware.birthDay);
-	w.u32(0x10, 1);
-	for (std::size_t i = 0; const std::uint8_t v : {c.year, c.month, c.day, c.weekday, c.hour, c.minute, c.second}) {
-		w.u32(0x14 + 4 * i++, v);
-	}
-	w.u32(0x30, *days);
-	w.u64(0x34, std::uint64_t{*days} * 86400u + c.hour * 3600u + c.minute * 60u + c.second);
+	writeWords(w, kWords);
+	writeFills(w, kFills);
+	writeFills(w, kWifiFills);
+	writeSettings(w, g, *days);
 
 	// The draws after the introduction: section 17's seed, then the trainer id.
 	Twister after(reseed(g.afterIntro, g.afterIntroFrames));
 	const std::uint32_t daily = after.next();
 	const std::uint32_t trainerId = after.next();
-	const std::uint32_t dailyNext = daily * 0x6C078965u + 1u;
-
-	// Section 1: the player.
-	w.u16(0x64, 1);  // options
-	w.name(0x68, g.name);
-	w.u32(0x78, trainerId);
-	w.u32(0x7C, 3000);  // money
-	w.u8(0x80, g.gender);
-	w.u8(0x81, 2);
-	w.u8(0x83, t.looks[g.gender * 8u + t.lookRecords[trainerId & 7u]]);
-	w.u8(0x84, 12);
-
-	// Section 2: an empty party of six slots.
-	w.u32(0x98, 6);
-	for (std::size_t i = 0; i < 6; ++i) {
-		blankParty(w, 0xA0 + formats::partyEntrySize * i);
-	}
-	w.u8(0x1118, 1);  // flag 0x960
-
-	// Section 5.
-	w.u8(0x1161, 1);
-	w.u8(0x1163, 1);
-	w.u8(0x1208, 1);
-	w.bytes(0x1209, t.markers);
-
-	// Section 6: the start location, and the respawn id.
-	w.bytes(0x1280, t.start);
-	w.u16(0x12E8, 1);
-
-	// Section 7: the Pokédex.
-	w.u32(0x1328, 0xBEEFCAFE);
-	w.fill(0x1430, 0x20, 0xFF);
-	w.fill(0x1644, 6, 0xFF);
-	w.u8(0x136B, 0xFF);
-	w.u8(0x13AB, 0xFF);
-
-	// Section 8: two empty box slots.
-	blankBox(w, 0x1654);
-	blankBox(w, 0x1740);
-
-	for (std::size_t k = 0; k < 16; ++k) {
-		w.u16(sectionAt[9] + 0x88 * k, 0xFFFF);
-	}
-
-	// Section 10: the berry patches, then the rival's name.
-	for (std::size_t i = 0; i < berryPatchCount; ++i) {
-		const auto [item, value] = t.berryPairs[i];
-		const auto berry = static_cast<std::uint8_t>(item - 0x94);  // item number to berry number
-		const std::size_t p = sectionAt[10] + 14 * i;
-		w.u8(p, berry);
-		w.u8(p + 1, 5);
-		w.u16(p + 2, berry >= 1 && berry <= t.berryHours.size() ? 4u * 60u * t.berryHours[berry - 1u] : 0u);
-		w.u16(p + 8, value);
-		w.u8(p + 10, 100);
-		w.u8(p + 11, 3);
-	}
-	w.name(0x27E8, g.rivalName);
-	w.fill(0x27F8, 12, 0xFF);
-	w.u16(0x2818, 4);
-	w.u16(0x281C, t.section10Word);
-	w.fill(0x281E, 0x2A, 0xFF);
-
-	// Section 12.
-	const Clock &s = g.start;
-	const std::uint32_t packed = ((((s.year * 32u + s.month) * 32u + s.day) * 32u + s.hour) * 32u + s.minute) * 32u;
-	w.u32(0x3CF4, g.section12Frames + s.second + packed);
-	w.u8(0x4610, 1);
-
-	for (std::size_t k = 0; k < 12; ++k) {
-		w.u16(sectionAt[14] + 0x74 * k, 0x1234);
-	}
-	for (std::size_t k = 0; k < 4; ++k) {
-		w.u16(0x4BD8 + 0x98 * k, 0x1234);
-	}
-	w.fill(sectionAt[14] + 0x81C, 18, 0x12);
-
-	for (std::size_t k = 0; k < 20; ++k) {
-		const std::size_t r = sectionAt[15] + 0x38 * k;
-		w.u8(r + 5, 2);
-		w.u8(r + 6, 0x0C);
-		w.fill(r + 0x07, 23, 0xFF);
-		for (const std::size_t part : {0x20u, 0x28u, 0x30u}) {
-			w.u16(r + part, 0xFFFF);
-			w.u32(r + part + 4, 0xFFFFFFFF);
-		}
-	}
-	for (std::size_t k = 0; k < 100; ++k) {
-		w.u8(sectionAt[16] + 8 * k, 0x1E);
-	}
-	for (std::size_t k = 0; k < 6; ++k) {
-		w.u16(sectionAt[17] + 0x2C * k, 0xFFFF);
-		w.u16(sectionAt[17] + 0x2C * k + 0x10, 0xFFFF);
-	}
-	w.u32(0x5660, daily);
-	w.u32(0x5664, dailyNext);
-	for (std::size_t k = 0; k < 8; ++k) {
-		w.u32(sectionAt[19] + 4 * k, 0x8C);
-	}
-
-	// Section 20: an empty record encrypted under its key; the low half is the sum of its zero bytes.
-	const std::uint32_t key = std::uint32_t{g.section20Key} << 16;
-	w.u32(0x6368, key);
-	encrypt(w, 0x61B4, 0xDA, key);
-
-	w.u8(0x7237, 1);
-	w.u32(0x7238, dailyNext * 0x5D588B65u + 1u);
-	for (std::size_t k = 0; k < t.section23.size(); ++k) {
-		for (std::size_t i = 0; i < 4; ++i) {
-			w.u16(0x739C + 8 * k + 2 * i, t.section23[k][i]);
-		}
-	}
-
-	// Section 25: the draws after NEW GAME's reseed.
-	Twister start(reseed(g.start, g.startFrames));
-	w.u32(0x7F24, start.next());
-	w.u32(0x7F28, start.next());
-	w.u16(0x7F30, 0xFFFF);
-	w.u16(0x7F32, 0xFFFF);
-	w.u32(0x7F34, 0x15);
-
-	for (std::size_t k = 0; k < 156; ++k) {
-		w.fill(sectionAt[28] + 0x18 * k + 8, 16, 0xFF);
-	}
-
-	// Section 29: Wi-Fi records, and the Wi-Fi library's user data with its CRC-32.
-	const std::size_t wifi = sectionAt[29];
-	for (std::size_t k = 0; k < 32; ++k) {
-		w.u16(wifi + 0x1C0 + 0x38 * k, 0xFFFF);
-		w.u16(wifi + 0x1D0 + 0x38 * k, 0xFFFF);
-		w.u8(wifi + 0x1EE + 0x38 * k, 2);
-	}
-	w.u32(wifi, 0x40);
-	w.bytes(wifi + 4, g.onlineId);
-	w.u32(wifi + 0x24, 0x4144414A);
-	w.u32(wifi + 0x3C, crc32(rom::Bytes(out.block0).subspan(wifi, 0x3C)));
-
-	for (std::size_t k = 0; k < 6; ++k) {
-		blankParty(w, sectionAt[32] + formats::partyEntrySize * k);
-	}
-	w.u8(sectionAt[34], 2);
-	w.u8(sectionAt[35] + 0x34, 1);
-	w.u32(sectionAt[36], 0xFFFFFFFF);
-
-	for (const std::size_t id : checkedSections) {
-		const std::size_t slot = sectionAt[id + 1] - sectionAt[id];
-		w.u16(sectionAt[id] + slot - 4, formats::saveCrc16(rom::Bytes(out.block0).subspan(sectionAt[id], slot - 4)));
-	}
+	writePlayer(w, t, g, trainerId);
+	writeBerries(w, t, g);
+	writeDraws(w, t, g, daily);
+	writeChecks(out.block0, g);
 	return out;
 }
 
@@ -492,9 +573,9 @@ Result<std::vector<std::uint8_t>> newGameFile(const RomTables &tables, const Clo
 		return fail(std::format("a name of {} characters is longer than 7", player.name.size()));
 	}
 	NewGame g;
-	g.name.fill(0xFFFF);
+	g.name.fill(kNameEnd);
 	std::ranges::copy(player.name, g.name.begin());
-	g.rivalName.fill(0xFFFF);
+	g.rivalName.fill(kNameEnd);
 	g.gender = player.girl ? 1 : 0;
 	g.start = clock;
 	g.afterIntro = clock;
