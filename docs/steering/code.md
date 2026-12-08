@@ -1,0 +1,52 @@
+# Code
+
+For all C++. The language rules (C++23, warnings are errors, RAII, no exceptions across modules) are in
+[CLAUDE.md](../../CLAUDE.md).
+
+## Names
+
+- Types `PascalCase`, functions and variables `camelCase`, constants `kPascalCase`, enumerators `PascalCase`.
+- A name says what a thing is in the game's terms or ours: `kCriticalOdds`, not `kSixteen`; `Effect::MultiHit`, not
+  `Effect::E29`.
+- Use the words of [glossary.md](../glossary.md). A new term the code needs goes there first.
+
+## Numbers
+
+- **No bare number that needs context.** Ids are an `enum class` (move effects, script commands, sounds, flags).
+  Chances, masks, limits, offsets, frame counts and screen positions are named constants.
+- Constants sit at the top of the module that owns them, or in its `constants.h` when several files share them.
+- A game address never goes in code. The RE doc holds it; the comment names the doc section.
+- 0, 1, -1, and a size read from the data need no name.
+
+## Structure
+
+- **One handler per kind.** Behaviour that varies by an id (a move effect, a script command, a field rule, a menu
+  entry) is a table of handlers keyed by the id, not an `if` or `switch` chain inside one long function. An id with
+  no handler returns an error that names it. The pattern: [battle-engine.md](../design/battle-engine.md).
+- **Hooks for what stacks.** When several things act at one point (abilities, items, conditions), they are hooks
+  called at a fixed point, in the game's order. Do not chain handlers.
+- **Structs, not tuples.** More than two values travel in a struct with named fields. No `std::tuple` or `std::pair`
+  in a header except for a true pair.
+- **Short functions.** A function does one step. Past about 60 lines, split it. Past about 800 lines, split the file
+  by job.
+- **One copy.** Two places with the same logic become one function or one module. A second variant of an engine
+  (singles beside doubles) is a parameter of the one engine, not a copy.
+- **Modules** under `src/<module>/`, one job each, depending only on modules listed before them in
+  [architecture.md](../architecture.md). No `utils` or `common`.
+
+## Errors
+
+- Fallible work returns `Result<T>` (`std::expected<T, Error>`). The error says what failed and what is missing:
+  `"battle: effect 42 on two targets is not measured"`.
+- No stub that pretends to work. An unsupported path returns an error.
+
+## Comments
+
+- A comment says why, in a few words, where the code cannot.
+- No comment that restates the code, tells the history of a change ("now", "no longer", "was", "fixed"), carries a
+  confidence word, cites the explainer, or copies evidence. Name the doc section instead.
+- No commented-out code. A TODO needs its entry in [open-items.md](../open-items.md).
+
+## Format
+
+`clang-format` with the repository's `.clang-format`: tabs, 110 columns.

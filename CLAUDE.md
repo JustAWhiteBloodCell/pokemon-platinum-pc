@@ -27,51 +27,23 @@ RE workflow: [docs/re/README.md](docs/re/README.md). Harness: [docs/harness.md](
 5. **ROM data is hostile input.** Parsers bounds-check every read, return errors, and have tests for truncated and
    corrupt input. Test fixtures are synthetic and built in the test.
 
-## Randomness
+## Steering
 
-- **Simulation tests pin every RNG.** A run that compares behaviour sets the game's RNG state in memory (and our
-  engine's) to a chosen value, and fixes the clock. A test that passes only by luck is a broken test.
-- **Battles may force the opponent's choices.** A battle run may set what the enemy does (move, target, switch,
-  item) by changing memory at the moment it decides, in the harness and in the engine alike, so a test of damage or
-  turn order does not depend on the enemy's AI. The AI's own choices are then tested apart, like any RNG behaviour.
-- **RNG behaviour has its own tests** (`rng` capability): how values are drawn and consumed, and distributions such as
-  which Pokémon appear in a given patch of grass at what rate, checked over many seeds against the harness with a
-  stated statistical test and threshold.
+Conventions and the shape of each kind of code are in [docs/steering/](docs/steering/README.md). Read the page for
+the area before you plan, and check your diff against it before you land:
 
-## Engine invariants
+| Working in | Read |
+|---|---|
+| any C++ (names, numbers, handlers, errors, comments) | [code.md](docs/steering/code.md) |
+| `src/sim/`, `src/script/` (state, determinism, RNG order, handlers and hooks) | [sim.md](docs/steering/sim.md) |
+| `src/rom/`, `src/fs/`, `src/formats/`, `tools/re/` | [formats.md](docs/steering/formats.md) |
+| `src/apps/`, `src/render/`, `src/assets/` (screens, views, tools) | [screens.md](docs/steering/screens.md) |
+| `tests/`, harness records and checks | [tests.md](docs/steering/tests.md) |
+| docs, the README, open items, commit messages | [docs.md](docs/steering/docs.md) |
 
-- **State**: everything the simulation reads lives in one serializable state object, RNG states included. No mutable
-  globals, statics or singletons in simulation code. A new field lands with its save, load and test.
-- **Determinism**: fixed-step simulation at the DS's frame rate. No wall clock (the game's clock is an input), no
-  unseeded randomness, no iteration over unordered containers. Same state plus same inputs gives the same next state.
-- **Speed** changes how many steps run per displayed frame, never the size of a step. 10x must hold with drawing on
-  ([R1](docs/design/pc.md)).
-- **Simulation never depends on rendering, audio, platform or input code.** Accurate and Enhanced are render
-  settings and must produce identical simulation state. The screen layout (one screen, or both) is a render setting.
-- **Cache**: a converted asset's key is source hash, converter name, converter version and options.
-
-## Code
-
-- C++23, warnings are errors, no exceptions across module boundaries. RAII only, no owning raw pointers.
-- Small modules under `src/<module>/` with one-way dependencies. No `utils` or `common` dumping grounds.
-- No bare numbers that need context: name them (an enum for ids, a named constant for a chance, mask or limit). A
-  game address goes in the RE doc, not the code.
-- Behaviour that varies by kind (a move effect, a script command) goes in one handler per kind, not in if-chains
-  spread through one function.
-- Comments say why, in a few words, where the code cannot. No comment that restates the code, tells the history of a
-  change ("now", "no longer", "was", "fixed"), or copies evidence or reasoning that belongs in `docs/`: name the doc
-  instead. No commented-out code, and no TODO without an entry in `docs/open-items.md`.
-- No stubs that pretend to work: unsupported paths return an error that names what is missing.
-- Fix causes. If a workaround is unavoidable, record it in `docs/open-items.md`.
-
-## Commits
-
-- **First line**: the change, said simply, in ASD-STE100 Simplified Technical English: approved simple words, active
-  voice, present tense, one statement. `Area: what changes`, at most 72 characters, no full stop. For example
-  `Battles: start a wild battle from grass`, not a list of every result.
-- **Then a blank line and the body**: as long as it needs to be. Say what changed and why, the evidence, and what is
-  not verified.
-- `.githooks/commit-msg` checks the first line's length, its full stop, and the blank line.
+The rules no change may break: everything the simulation reads is in one saved state; same state and inputs give
+the same next state; the simulation never depends on rendering, audio, platform or input; no bare numbers that need
+context; behaviour that varies by kind goes in one handler per kind.
 
 ## Harness discipline
 
@@ -89,8 +61,8 @@ History is a straight line: rebase, no merge commits. `main` only moves by fast-
 
 ## Done means
 
-`tools/check.py` passes, behaviour changes have a test, docs match the code, and the summary says what was not
-verified. A change a player or contributor would notice (something new that works, a new tool, a part's status) also
+`tools/check.py` passes, the diff follows the steering pages for its area, behaviour changes have a test, docs
+match the code, and the summary says what was not verified. A change a player or contributor would notice (something new that works, a new tool, a part's status) also
 updates the README's Status table and text, and its date, in the same commit; the manager checks it at each push.
 Keep the README short: a Status row is at most about 20 words and links its doc; counts, evidence, options and keys
 go in the doc, not the README. The commit hook runs the same check; do not bypass it.
