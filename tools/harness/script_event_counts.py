@@ -1,7 +1,8 @@
-"""Commands 659 and 638, which read event variables (game-scripts.md, Commands 659 and 638), from the house state of
-script_commands.py: as the test-bed script's 73 starts, the test-bed script after 73 is rewritten to `40 VARIABLE N`,
-the command into 0x800C, a cry of 0x800C and 2; the cry's species is the answer. Checked, each from a fresh load:
-- 659 with 0x4049 set to 0, 7 and 300: 0, 7 and 300 (it copies 0x4049);
+"""Commands 659, 646 and 638, which read event variables (game-scripts.md, Commands 659, 646 and 638), from the house
+state of script_commands.py: as the test-bed script's 73 starts, the test-bed script after 73 is rewritten to `40
+VARIABLE N`, the command into 0x800C, a cry of 0x800C and 2; the cry's species is the answer.
+Checked, each from a fresh load:
+- 659 with 0x4049 set to 0, 7 and 300: 0, 7 and 300 (it copies 0x4049); 646 the same with 0x4054 at 0, 3 and 300;
 - 638 with 0x4042 set to 0, 4, 5 and 9: 0, 0, 1 and 1 (1 when 0x4042 is 5 or more);
 - each answer comes in the command's frame.
 The explainer named the routines. About 1 min. usage: run.sh script_event_counts.py ROM
@@ -16,7 +17,8 @@ from script_commands import words  # noqa: E402
 
 SET_VARIABLE = 40
 ANSWER = 0x800C
-CASES = ((659, 0x4049, ((0, 0), (7, 7), (300, 300))), (638, 0x4042, ((0, 0), (4, 0), (5, 1), (9, 1))))
+CASES = ((659, 0x4049, ((0, 0), (7, 7), (300, 300))), (646, 0x4054, ((0, 0), (3, 3), (300, 300))),
+         (638, 0x4042, ((0, 0), (4, 0), (5, 1), (9, 1))))
 
 
 def ran(nds: Nds, command: int, variable: int, value: int) -> dict:

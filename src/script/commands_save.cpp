@@ -22,9 +22,11 @@ Commands::Meaning look(bool on) {
 	};
 }
 
-// 659 (game-scripts.md, Commands 659 and 638): a variable out, which gets event variable kUndergroundVariable as it is.
-// 638: a variable out, which gets 1 when event variable kStoreVariable is at least kStoreVisitsNeeded, else 0.
-constexpr std::uint16_t kUndergroundVariable = 0x4049, kStoreVariable = 0x4042, kStoreVisitsNeeded = 5;
+// 659 and 646 (game-scripts.md, Commands 659, 646 and 638): a variable out, which gets event variable
+// kUndergroundVariable (659) or kSecondUndergroundVariable (646) as it is. 638: a variable out, which gets 1 when event
+// variable kStoreVariable is at least kStoreVisitsNeeded, else 0.
+constexpr std::uint16_t kUndergroundVariable = 0x4049, kSecondUndergroundVariable = 0x4054, kStoreVariable = 0x4042,
+						kStoreVisitsNeeded = 5;
 
 Result<Flow> fromVariable(Machine &m, std::uint16_t from, auto &&answer) {
 	auto out = m.u16();
@@ -41,6 +43,10 @@ Result<Flow> fromVariable(Machine &m, std::uint16_t from, auto &&answer) {
 
 Result<Flow> onUndergroundCount(Machine &m) {
 	return fromVariable(m, kUndergroundVariable, [](std::uint16_t v) { return v; });
+}
+
+Result<Flow> onSecondUndergroundCount(Machine &m) {
+	return fromVariable(m, kSecondUndergroundVariable, [](std::uint16_t v) { return v; });
 }
 
 Result<Flow> onStoreVisits(Machine &m) {
@@ -480,6 +486,7 @@ void addSaveCommands(Commands &c) {
 	c.set(Command::ResetSpecialSlot, onResetSpecialSlot);
 	c.set(Command::RecordUsed, onRecordUsed);
 	c.set(Command::UndergroundCount, onUndergroundCount);
+	c.set(Command::SecondUndergroundCount, onSecondUndergroundCount);
 	c.set(Command::StoreVisits, onStoreVisits);
 	c.set(Command::Section7Mark, onSection7Mark);
 	c.set(Command::SaveStatus, given(Command::SaveStatus, saveStatusAnswer));

@@ -219,6 +219,7 @@ enum class Command : std::uint16_t {
 	SetVolume = 643,
 	StoreVisits = 638,
 	PickWarps = 645,
+	SecondUndergroundCount = 646,
 	UndergroundCount = 659,
 	LookId = 668,
 	StartBreak = 670,
