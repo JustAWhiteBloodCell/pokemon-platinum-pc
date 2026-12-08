@@ -88,6 +88,14 @@ The explainer named the archive and members.
 - Drawn by the engine with the break brought 0, 2, 4, 6, 8 or 16 units toward the camera (people are brought 16, and
   6 south), `break_check.py`'s comparison passes Cut's frames 5-47 only from 4 up, and frames 69-89 only at 0: no one
   shift fits both. The engine's billboards keep each node's place as the DS's do, so what differs is not yet known.
+- The player is not what hides the late leaves (`confirmed`, from the same script with an exec hook on the field's
+  object draw, 0x020212A8, and the player record written every frame): the record's three offsets (+0x7C, +0x88,
+  +0x94) are 0, its place is z 14216 and it is drawn at 14222. A second object drawn from 670's start to at least
+  frame 259 stands at 14238, the faced tile's centre plus the same 6, so by its place it is the break's model.
+  Moving the player 6 or 12 units along z each way through +0x7C moves its picture by 194-339 pixels, but leaves the
+  pixels the leaves change at frames 5-89 the same in every case.
+- Drawing the engine's break 6 units further south, as the game draws it relative to its placing, fails
+  `break_check.py` for both Cut and Rock Smash, so that is not the difference either.
 
 The sounds, 1611 for Cut and 1610 for the others, are the explainer's reading (`likely`, not run).
 
