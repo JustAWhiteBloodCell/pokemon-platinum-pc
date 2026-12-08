@@ -96,6 +96,19 @@ void choices() {
 		got = chooseEnemy(f, more);
 		PT_CHECK(got && *got == 1);
 	}
+	// Flag 0 scores Mud Sport useless when its user carries the mark.
+	more.moves[133] = mv(Effect::MudSport, 2, 0, 4, 0);
+	more.moves[133].target = raw(Target::Field);
+	for (std::uint32_t seed = 0; seed < 16; ++seed) {
+		BattleState m = wild(seed * 0x9E3779B9u);
+		m.kind = Kind::Trainer;
+		m.aiFlags = 1;
+		m.battlers[1].moves = {133, 33, 0, 0};
+		m.battlers[1].pp = {15, 30, 0, 0};
+		m.battlers[1].moveEffects = kMudSport;
+		auto got = chooseEnemy(m, more);
+		PT_CHECK(got && *got == 1);
+	}
 	BattleState leer = wild(1);  // a guess for Leer is not walked
 	leer.kind = Kind::Trainer;
 	leer.aiFlags = 1;

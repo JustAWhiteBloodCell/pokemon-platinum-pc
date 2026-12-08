@@ -749,6 +749,39 @@ void fakeOut() {
 	PT_CHECK(!step(s, {.enemySlot = 0}, d));
 }
 
+// Mud Sport (battle.md, Mud Sport): no draw; it marks its user and fails while the mark is there. With the mark on any
+// battler an Electric move's power is halved.
+void mudSport() {
+	Data d = data();
+	d.moves[133] = mv(Effect::MudSport, 2, 0, raw(Type::Ground), 0);  // not the ROM's number
+	d.moves[133].target = raw(Target::Field);
+	d.moves[134] = mv(Effect::PlainDamage, 1, 40, raw(Type::Electric), 100);  // not the ROM's number: as ThunderShock
+	BattleState s = wild(16);
+	s.battlers[0].moves = {133, 0, 0, 0};
+	s.battlers[0].pp = {15, 0, 0, 0};
+	s.battlers[1].moves = {45, 0, 0, 0};
+	auto t = step(s, {.enemySlot = 0}, d);
+	PT_CHECK(t && (s.battlers[0].moveEffects & kMudSport) != 0);
+	t = step(s, {.enemySlot = 0}, d);
+	bool failed = false;
+	for (const Action &a : t ? t->actions : std::vector<Action>{})
+		failed = failed || (a.battler == 0 && !a.hit);
+	PT_CHECK(t && failed);
+	const auto struck = [&](bool marked) {
+		BattleState e = wild(17);
+		e.battlers[1].hp = e.battlers[1].maxHp = 300;
+		e.battlers[0].moves = {134, 0, 0, 0};
+		e.battlers[0].pp = {30, 0, 0, 0};
+		e.battlers[1].moves = {45, 0, 0, 0};
+		e.battlers[1].moveEffects = marked ? kMudSport : 0;  // on the foe: any battler's mark counts
+		auto r = step(e, {.enemySlot = 0}, d);
+		return r ? 300 - e.battlers[1].hp : -1;
+	};
+	PT_CHECK(struck(true) > 0 && struck(true) < struck(false));
+	PT_CHECK(sported(d.moves[134], true).power == 20 && sported(d.moves[134], false).power == 40 &&
+	         sported(d.moves[33], true).power == d.moves[33].power);
+}
+
 // Freeze (battle.md, Freeze): one draw at the frozen battler's move, r % 5 == 0 thaws; Flame Wheel thaws it whatever
 // the draw. Ice Fang's chance draws before the target's HP, status and type are read.
 void freezing() {
@@ -853,5 +886,6 @@ int main() {
 	focusEnergy();
 	poisonGas();
 	fakeOut();
+	mudSport();
 	return test::finish("battle_effects_test");
 }

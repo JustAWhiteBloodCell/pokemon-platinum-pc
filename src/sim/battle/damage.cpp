@@ -103,6 +103,18 @@ bool lifted(const Move &move, const Battler &target) {
 	return move.type == Type::Ground && (target.counters & kRiseTurns) != 0;
 }
 
+bool mudSported(std::span<const Battler> battlers) {
+	return std::ranges::any_of(battlers, [](const Battler &b) { return (b.moveEffects & kMudSport) != 0; });
+}
+
+Move sported(const Move &move, bool mudSport) {
+	Move used = move;
+	if (mudSport && used.type == Type::Electric) {
+		used.power = static_cast<std::uint8_t>(used.power / kMudSportShare);
+	}
+	return used;
+}
+
 bool untouched(const Move &move, const Battler &target, const TypeTable &types) {
 	return lifted(move, target) || (effectFlags(move.type, target.types, types, isIdentified(target)) & noneFlag) != 0;
 }

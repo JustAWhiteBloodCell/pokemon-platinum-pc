@@ -39,7 +39,7 @@ one for a stat-lowering move).
 | 0x68 | 4 | Personality value | `likely` |
 | 0x6C | 4 | Status: 0x40 paralysed (Paralysis); bits 0-2 the sleep counter (Sleep); 0x08 poisoned, 0x10 burned (Burn and poison) | `confirmed` for these; other bits not read |
 | 0x70 | 4 | Condition: bits 0-2 the confusion counter (Confusion); bits 8-9 Bide's counter and 0x1000 its lock (Bide); bits 13-15 the hold's counter (Wrap and Bind); 0x40000000 set by Defense Curl (effect 156; guess: Rollout's doubling) | `confirmed` for bits 0-2, 8-9, 0x1000, 13-15 and that Defense Curl sets 0x40000000 (stat-defense-curl cases); other bits not read |
-| 0x80 | 4 | Move effects: 0x2000 Imprison's user, 0x40000000 the mark every Imprison leaves on its foes (Imprison); 0x08000000 Magnet Rise's (Magnet Rise) | `confirmed` for these three (imprison and rise cases); other bits not read |
+| 0x80 | 4 | Move effects: 0x2000 Imprison's user, 0x40000000 the mark every Imprison leaves on its foes (Imprison); 0x08000000 Magnet Rise's (Magnet Rise); 0x10000 Mud Sport's user (Mud Sport) | `confirmed` for these four (imprison, rise and mud cases); other bits not read |
 | 0x8C | 4 | Counters: bits 13-15 Magnet Rise's turns (Magnet Rise); bits 10-12 hold a counter of 1 or 2 in every case, not read | `confirmed` for bits 13-15 (rise cases) |
 
 ## The turn's chosen actions
@@ -648,6 +648,25 @@ move out of the choice; for the player the move cannot be picked), a move blocke
 a message in its place), a Baton Pass, and the trainer's AI with effect 192 under flags past 0, 1, 5 and 7. For all
 status moves, the engine also refuses two terms it has not measured: flag 1 at a target the move's type hits four
 times over, and flag 7 beside a partner that knows Helping Hand.
+
+## Mud Sport
+
+**Effect 201** (Mud Sport, move 300, a field move: no target is chosen) makes no draw. It fails while its user carries
+bit 0x10000 of its move-effect word (+0x80), with one pass; otherwise it sets the bit, with two passes. Only the user's
+own bit counts. While any battler's word has the bit, fainted or not, an Electric move's power is halved, rounded
+down, before the damage formula; the halving is in the trainer AI's damage estimate too. Nothing counts it down. That
+the bit goes when its user leaves the field is the explainer's reading (`guess`; no case switches). The explainer's
+reading is `~/pt-explainer/out/effect-201.txt`.
+
+`confirmed`: `battle_doubles.py`'s mud cases. In mud-player, both player battlers use Mud Sport every turn beside
+Tackle (it works once each, then fails), against Magnemite's ThunderShock and Tackle and Ralts' Tackle and Growl; in
+mud-foes, Magnemite has Mud Sport and ThunderShock beside Ralts with Tackle and Mud Sport. 12 cases, 72 of 72 turns the
+same. Without the halving in the AI's estimate, the foes' choices from the second turn on differ.
+
+**The AI.** Flag 0 loads the target's ability once (Soundproof's load), and gives -10 when the AI's own battler carries
+the bit. Flag 2 gives -1 when the AI's HP is under half, else +1 at an Electric target and -1 at any other. Flags 1, 3
+and 7 do nothing for it. The explainer's reading; the cases' choices replay with it, but no case puts the AI under
+half its HP, so flag 2's -1 there is `likely`. The engine refuses Mud Sport under flags other than 0, 1, 2, 3 and 7.
 
 ## Magnet Rise
 
@@ -1481,9 +1500,9 @@ moves, 63 recoils, 122 losses to poison or a burn, 67 to a hold, 81 stat drops b
 48 cases, 18 moves used by the player, and the wild Starly's or the trainer's stat moves (flags 0x23). Last run:
 **408 of 408 turns the same**.
 
-**Move coverage.** Single battles play 224 of the ROM's 470 move records: 143 damaging moves (among them effects 0,
+**Move coverage.** Single battles play 225 of the ROM's 470 move records: 143 damaging moves (among them effects 0,
 103, 6, 76, 3, 31, 48, 17, 2, 4, 125, 150, 42, 68-73, 146, 274, 198, 229, 44, 45, 128, 219 and 158), the 35 stat-stage moves (Captivate among them), the 3 of effect 49, the 12 of
-effects 1, 67 and 66, the 2 of effect 87, SonicBoom, the 12 of effect 29, Bide, Lucky Chant, Lock-On, Teleport, Focus Energy, and the 6 of
+effects 1, 67 and 66, the 2 of effect 87, SonicBoom, the 12 of effect 29, Bide, Lucky Chant, Lock-On, Teleport, Focus Energy, Mud Sport, and the 6 of
 effects 113, 106 and 25, the 2 of effect 148 (Future Sight, Doom Desire), Imprison and Magnet Rise (wild_test's moveSurvey prints the
 count). `tests/wild_test.cpp` (moveSurvey, with PT_ROM) counts which effects the early game's Pokémon use:
 273 wild Pokémon (grass slots of level 15 or less, their last four moves) and 414 trainers' Pokémon (trainers whose

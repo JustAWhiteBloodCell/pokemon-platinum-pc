@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <format>
+#include <span>
 
 namespace pt::sim::battle {
 namespace {
@@ -1093,6 +1094,20 @@ Result<void> playImprison(Context &c) {
 	return {};
 }
 
+// Mud Sport (battle.md, Mud Sport): no draw; it fails while its user carries the mark, else the mark is set.
+Result<void> playMudSport(Context &c) {
+	Battler &self = c.state.battlers[c.who];
+	Action a = actionOf(c, c.who);
+	a.hit = (self.moveEffects & kMudSport) == 0;
+	if (a.hit) {
+		self.moveEffects |= kMudSport;
+		pass(c.state);
+	}
+	c.turn.actions.push_back(a);
+	pass(c.state);
+	return {};
+}
+
 // Magnet Rise (battle.md, Magnet Rise): no draw; it fails while its turns run, or with Levitate; else five turns.
 Result<void> playMagnetRise(Context &c) {
 	Battler &self = c.state.battlers[c.who];
@@ -1185,9 +1200,10 @@ const Family kHazeFamily{.handler = playHaze, .field = true};
 const Family kForeseeFamily{.handler = playFutureSight, .chosen = true};
 const Family kImprisonFamily{.handler = playImprison, .user = true};
 const Family kRiseFamily{.handler = playMagnetRise, .user = true};
+const Family kMudSportFamily{.handler = playMudSport, .field = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 66> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 67> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -1254,6 +1270,7 @@ const std::array<std::pair<Effect, const Family *>, 66> kFamilies{{
 	{Effect::GyroBall, &kDamageFamily},
 	{Effect::Imprison, &kImprisonFamily},
 	{Effect::MagnetRise, &kRiseFamily},
+	{Effect::MudSport, &kMudSportFamily},
 }};
 
 const Family *familyOf(const Move &m) {
@@ -1423,7 +1440,8 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 		}
 		self.pp[spent] -= 1;
 	}
-	Context c{.state = state, .who = who, .choice = choice, .move = m, .data = data, .speedOrder = speedOrder,
+	const Move used = sported(m, mudSported(std::span(state.battlers).first(state.count)));
+	Context c{.state = state, .who = who, .choice = choice, .move = used, .data = data, .speedOrder = speedOrder,
 	          .turn = turn, .biding = biding};
 	return familyOf(m)->handler(c);
 }

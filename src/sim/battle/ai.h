@@ -37,6 +37,7 @@ struct Lasting {
 	// AI).
 	const Battler *fallenPartner = nullptr;
 	bool settled = false;  // self came in before this turn: Fake Out fails (battle.md, Fake Out)
+	bool mudSport = false;  // a battler carries Mud Sport's mark: Electric estimates are halved (battle.md, Mud Sport)
 };
 [[nodiscard]] Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battler &target,
                                                     std::uint32_t flags, std::uint32_t turn, const Data &data,

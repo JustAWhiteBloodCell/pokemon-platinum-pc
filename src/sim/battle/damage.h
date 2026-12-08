@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <span>
 
 #include "sim/battle/data.h"
 
@@ -11,6 +12,10 @@ namespace pt::sim::battle {
 // Whether the type chart, or Magnet Rise, gives `move` no effect on `target` (battle.md, Damage; Magnet Rise).
 // Whether Magnet Rise lifts `target` out of a Ground move's reach (battle.md, Magnet Rise).
 [[nodiscard]] bool lifted(const formats::move::Move &move, const Battler &target);
+// Whether any of `battlers`, fainted or not, carries Mud Sport's mark (battle.md, Mud Sport).
+[[nodiscard]] bool mudSported(std::span<const Battler> battlers);
+// The move as the battle and the AI's estimate use it: an Electric move's power halved, rounded down, under Mud Sport.
+[[nodiscard]] formats::move::Move sported(const formats::move::Move &move, bool mudSport);
 
 [[nodiscard]] bool untouched(const formats::move::Move &move, const Battler &target, const formats::move::TypeTable &types);
 

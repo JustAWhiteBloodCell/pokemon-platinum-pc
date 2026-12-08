@@ -69,6 +69,7 @@ enum class Effect : std::uint16_t {
 	Teleport = 153,
 	DefenseCurl = 156,
 	FakeOut = 158,
+	MudSport = 201,  // while its user carries the mark, Electric moves' power is halved
 	CalmMind = 211,
 	GyroBall = 219,  // power from the target's speed over the user's
 	LuckyChant = 240,
@@ -199,6 +200,10 @@ inline constexpr std::uint32_t kImprisoning = 0x2000, kImprisonSeen = 0x40000000
 // Magnet Rise's bit in the move-effect word; 0x0400 (guess: Ingrain) keeps a battler on the ground (battle.md, Magnet
 // Rise).
 inline constexpr std::uint32_t kMagnetRisen = 0x08000000, kRooted = 0x0400;
+// Mud Sport's mark in the move-effect word (battle.md, Mud Sport).
+inline constexpr std::uint32_t kMudSport = 0x10000;
+// What an Electric move's power is divided by under Mud Sport, rounded down (battle.md, Mud Sport).
+inline constexpr std::uint8_t kMudSportShare = 2;
 // The counter word, battler +0x8C (battle.md, Battlers): Magnet Rise's turns in bits 13-15, 5 at its use.
 inline constexpr std::uint32_t kRiseTurn = 0x2000, kRiseTurns = 0xE000, kRiseStart = 5 * kRiseTurn;
 

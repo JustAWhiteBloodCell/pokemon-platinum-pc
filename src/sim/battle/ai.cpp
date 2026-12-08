@@ -293,7 +293,8 @@ Lasting lastingFor(const BattleState &state, std::uint8_t self, std::uint8_t tar
 	        .foreseeing = state.foreseeing[0] || state.foreseeing[1], .selfSpeed = state.compared[self],
 	        .targetSpeed = state.compared[target], .partnerSpeed = state.compared[self ^ 2u],
 	        .fallenPartner = state.count == 4 && !standing(state, self ^ 2u) ? &state.battlers[self ^ 2u] : nullptr,
-	        .settled = state.arrived[self] != state.turns};
+	        .settled = state.arrived[self] != state.turns,
+	        .mudSport = mudSported(std::span(state.battlers).first(state.count))};
 }
 
 }  // namespace
@@ -477,6 +478,9 @@ constexpr std::uint8_t kLowStage = 3, kLowAccuracy = 4;
 constexpr int kFavour = 2, kDisfavour = -2, kSlowerDrop = -3;
 // Bide's own HP threshold under flag 2 (battle.md, Bide).
 constexpr std::uint32_t kBideHealthy = 90;
+// Flag 2's Mud Sport: +1 at an Electric target while the AI's HP is at half or more, else -1 (battle.md, Mud Sport).
+constexpr std::uint32_t kSportHealthy = 50;
+constexpr int kSportChange = 1;
 // Flag 2's change to a drain move the target resists (battle.md, Absorb).
 constexpr int kResistedDrain = -3;
 
@@ -503,7 +507,7 @@ struct Scoring {
 	const Battler *partner, *targetPartner;
 	std::uint32_t turn;
 	const Data &data;
-	bool chanting, targetLocked, foreseeing, settled;
+	bool chanting, targetLocked, foreseeing, settled, mudSport;
 	std::uint32_t selfSpeed, targetSpeed, partnerSpeed;
 	std::array<const Move *, 4> moves{};
 	std::array<std::uint16_t, 4> estimated{};
@@ -540,13 +544,17 @@ constexpr std::array kChantFlagsOnly{Effect::NeverMiss,   Effect::LuckyChant,   
 // The effects the AI is measured with only under flags 0, 1 and 7: flag 2 changes their scores in ways not measured and
 // flag 3 draws for them (battle.md: Focus Energy; Poison Gas; Fake Out).
 constexpr std::array kBasicFlagsOnly{Effect::FocusEnergy, Effect::Poison, Effect::FakeOut};
+// Mud Sport is measured under flags 0, 1, 2, 3 and 7 (battle.md, Mud Sport).
+constexpr std::uint32_t kSportFlags = aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) |
+                                      aiFlag::mask(aiFlag::Bit::Expert) | aiFlag::mask(aiFlag::Bit::Setup) |
+                                      aiFlag::mask(aiFlag::Bit::Strongest);
 constexpr std::uint32_t kBasicFlags =
 	aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) | aiFlag::mask(aiFlag::Bit::Strongest);
 // The status moves the AI is measured with (battle.md, The enemy's choice).
 constexpr std::array kStatusMeasured{Effect::Confuse,  Effect::PutToSleep, Effect::Paralyse, Effect::Bide,
                                      Effect::LuckyChant, Effect::LockOn,  Effect::Teleport, Effect::Foresight,
                                      Effect::MeanLook,  Effect::Haze,       Effect::Imprison, Effect::MagnetRise,
-                                     Effect::FocusEnergy, Effect::Poison};
+                                     Effect::FocusEnergy, Effect::Poison, Effect::MudSport};
 
 Result<void> measured(const Battler &self, const Battler &target, std::uint16_t id, const Move &m, std::uint32_t flags,
                       const Data &data) {
@@ -573,6 +581,9 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 		return fail(std::format("battle: the trainer AI with a move of effect {} under flags past 0, 1 and 7 is not "
 		                        "measured",
 		                        e));
+	}
+	if (e == Effect::MudSport && (flags & ~kSportFlags) != 0) {
+		return fail("battle: the trainer AI with Mud Sport under flags past 0, 1, 2, 3 and 7 is not measured");
 	}
 	if (e == Effect::Poison &&
 	    (target.ability == Ability::Immunity || target.ability == Ability::MagicGuard ||
@@ -675,7 +686,7 @@ struct Useless {
 	UselessTest test;
 	int change = score::kUseless;
 };
-const std::array<Useless, 13> kUselessWhen{{
+const std::array<Useless, 14> kUselessWhen{{
 	{Effect::Teleport, [](const Scoring &, const Move &) { return true; }},
 	{Effect::LuckyChant, [](const Scoring &c, const Move &) { return c.chanting; }},
 	{Effect::LockOn,
@@ -698,6 +709,7 @@ const std::array<Useless, 13> kUselessWhen{{
 	 }},
 	{Effect::FocusEnergy, [](const Scoring &c, const Move &) { return (c.self.condition & kFocused) != 0; }},
 	{Effect::FakeOut, [](const Scoring &c, const Move &) { return c.settled; }},
+	{Effect::MudSport, [](const Scoring &c, const Move &) { return (c.self.moveEffects & kMudSport) != 0; }},
 	{Effect::Poison,
 	 [](const Scoring &c, const Move &) {
 		 return c.target.status != 0 || std::ranges::any_of(c.target.types, [](std::uint8_t t) {
@@ -763,7 +775,8 @@ Result<void> guessAbilities(Scoring &c, std::size_t s, const Move &m) {
 		loads[count++] = &kPoisonLoad;
 		loads[count++] = &kRainLoad;
 	} else if (m.effect != Effect::PlainDamage && m.effect != Effect::LowerAttack && m.effect != Effect::Poison &&
-	           m.effect != Effect::FocusEnergy && m.effect != Effect::FakeOut && m.effect != Effect::Drain) {
+	           m.effect != Effect::FocusEnergy && m.effect != Effect::FakeOut && m.effect != Effect::Drain &&
+	           m.effect != Effect::MudSport) {
 		return fail(std::format("battle: the trainer AI's ability guess with a move of effect {} is not measured",
 		                        static_cast<int>(m.effect)));
 	}
@@ -846,6 +859,10 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 	}
 	if (m.effect == Effect::Drain && moveScore(m, target, c.data) <= kHalfScore) {
 		c.chance(s, kFlag2Odds, kResistedDrain);
+	}
+	if (m.effect == Effect::MudSport) {
+		const bool electric = std::ranges::any_of(target.types, [](std::uint8_t t) { return t == raw(Type::Electric); });
+		c.score[s] += own >= kSportHealthy && electric ? kSportChange : -kSportChange;
 	}
 	const auto change = statChange(m);
 	if (!change || change->self) {
@@ -1022,7 +1039,7 @@ constexpr std::array<FlagUnit, 11> kFlagUnits{scoreBasic,   scoreAttack,  scoreE
 Result<void> estimateAll(Scoring &c, const Battler *partner, std::uint32_t flags) {
 	for (std::size_t s = 0; s < c.moves.size(); ++s) {
 		if (c.moves[s] != nullptr && aiDamaging(*c.moves[s])) {
-			auto d = aiEstimate(c.self, c.target, *c.moves[s], c.data, c.selfSpeed, c.targetSpeed);
+			auto d = aiEstimate(c.self, c.target, sported(*c.moves[s], c.mudSport), c.data, c.selfSpeed, c.targetSpeed);
 			if (!d) {
 				return std::unexpected(d.error());
 			}
@@ -1044,7 +1061,7 @@ Result<void> estimateAll(Scoring &c, const Battler *partner, std::uint32_t flags
 			return fail(std::format("battle: the trainer AI beside move {} of effect 87 is not measured", id));
 		}
 		if ((*m)->effect == Effect::LevelDamage || ((*m)->power > 0 && (*m)->kind != MoveKind::Status)) {
-			auto d = aiEstimate(*partner, c.target, **m, c.data, c.partnerSpeed, c.targetSpeed);
+			auto d = aiEstimate(*partner, c.target, sported(**m, c.mudSport), c.data, c.partnerSpeed, c.targetSpeed);
 			if (!d) {
 				return std::unexpected(d.error());
 			}
@@ -1068,7 +1085,7 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
                                       const Battler *targetPartner, Lasting lasting) {
 	Scoring c{.rng = rng, .self = self, .target = target, .partner = partner, .targetPartner = targetPartner, .turn = turn,
 	          .data = data, .chanting = lasting.chanting, .targetLocked = lasting.targetLocked,
-	          .foreseeing = lasting.foreseeing, .settled = lasting.settled, .selfSpeed = lasting.selfSpeed, .targetSpeed = lasting.targetSpeed,
+	          .foreseeing = lasting.foreseeing, .settled = lasting.settled, .mudSport = lasting.mudSport, .selfSpeed = lasting.selfSpeed, .targetSpeed = lasting.targetSpeed,
 	          .partnerSpeed = lasting.partnerSpeed};
 	for (std::size_t s = 0; s < self.moves.size(); ++s) {
 		if (self.moves[s] == 0) {
