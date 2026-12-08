@@ -7,7 +7,8 @@ may be set. Checked, each from a fresh load:
 - 373 in zones 154, 155 and 156 is given 0, 1 and 2 (N); it writes kind 5, a rotation of 2, 1 and 0 and N (words at
   + 0, + 4 and + 8); with z 14, 21 and 25 the rotation is 0;
 - 374 0 turns the rotation from 3 to 0, 374 1 from 0 to 3, 374 2 from 1 to 3, and 374 0 from 1 to 2, written by the
-  frame after 374; the cry comes 34 frames after 374 for 0 and 1, 66 for 2, in each zone.
+  frame after 374; the cry comes 34 frames after 374 for 0 and 1, 66 for 2, in each zone;
+- 374 asks the sound routine (0x02005748) for sound 0x63F once, in its own frame, and for no other sound until the cry.
 The explainer named the routines; 374 needs the zone's field overlay, so it runs only once the map is up. About 2 min.
 usage: run.sh script_walkways.py ROM
 """
@@ -24,6 +25,7 @@ SAVE = 0x0227E1B0 - 0x14
 LOCATION = 0x0227F430
 SECTION, BLOCK, BLOCK_SIZE = 10, 0x700, 0x28
 SET_UP, TURN, CRY = 373, 374, 76
+TURN_SOUND = 0x63F
 
 
 def block(nds: Nds) -> int:
@@ -63,7 +65,12 @@ def ran(nds: Nds, zone: int, turn=None, z=None, rotation=None, frames=400) -> di
     def oncry(addr, size):
         got.setdefault("cry", (frame[0] - got.get("374", 0), struct.unpack_from("<3I", nds.read(block(nds), 12))))
 
-    hooks = {sc.handler(nds, 73): on73, sc.handler(nds, SET_UP): on373, sc.handler(nds, TURN): on374, sc.CRY: oncry}
+    def onsound(addr, size):
+        if "374" in got:
+            got.setdefault("sounds", []).append((frame[0] - got["374"], nds.register("r0")))
+
+    hooks = {sc.handler(nds, 73): on73, sc.handler(nds, SET_UP): on373, sc.handler(nds, TURN): on374, sc.CRY: oncry,
+             sc.SOUND: onsound}
     for a, f in hooks.items():
         nds.hook("exec", a, f)
     nds.hold("a")
@@ -99,7 +106,8 @@ def main() -> int:
                                      (154, 0, None, 3, 34), (156, 2, None, 2, 66)):
         got = ran(nds, zone, turn=t, rotation=r)
         n = zone - 154
-        check(f"374 {t} in zone {zone} from {r}", got.get("after374") == (5, want, n) and got.get("cry") == (frames, (5, want, n)), got)
+        check(f"374 {t} in zone {zone} from {r}", got.get("after374") == (5, want, n)
+              and got.get("cry") == (frames, (5, want, n)) and got.get("sounds") == [(0, TURN_SOUND)], got)
     return 1 if failed else 0
 
 

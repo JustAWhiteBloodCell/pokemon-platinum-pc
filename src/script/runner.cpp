@@ -497,6 +497,10 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 			++d.elapsed;
 		}
 	}
+	if (state.walkways && state.walkways->turn &&
+		++state.walkways->turn->elapsed >= walkwayTurnFrames(state.walkways->turn->kind)) {
+		state.walkways->turn.reset();
+	}
 	if (state.propAnimation) {
 		const std::uint16_t elapsed = ++state.propAnimation->elapsed;
 		if (elapsed == kPropStartFrame) {

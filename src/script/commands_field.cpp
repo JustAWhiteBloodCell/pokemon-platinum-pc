@@ -475,12 +475,10 @@ Result<Flow> onSetUpWalkways(Machine &m) {
 }
 
 // 374: a turn, 0 to 2: a quarter turn on (0), a quarter turn back (1) or a half turn (2). The rotation changes at
-// once, and the script goes on when the turn ends: kQuarterTurnFrames or kHalfTurnFrames later. Nothing turns or
-// draws the walkways, or plays sound 0x63F, yet (O129).
+// once, sound kWalkwayTurnSound is asked for, the turn starts for the drawing, and the script goes on when it ends.
+// Nothing draws the turn yet (O129).
 Result<Flow> onTurnWalkways(Machine &m) {
-	constexpr std::array<std::uint8_t, 3> kSteps{1, kRotations - 1, 2};
-	constexpr std::uint16_t kQuarterTurnFrames = 34, kHalfTurnFrames = 66;
-	constexpr std::uint8_t kHalfTurn = 2;
+	constexpr std::array<std::uint8_t, kWalkwayTurns> kSteps{1, kRotations - 1, 2};
 	auto turn = m.u8();
 	if (!turn) {
 		return std::unexpected(turn.error());
@@ -493,8 +491,12 @@ Result<Flow> onTurnWalkways(Machine &m) {
 		return fail("374: the map block holds no walkways");
 	}
 	walkways->rotation = static_cast<std::uint8_t>((walkways->rotation + kSteps[*turn]) % kRotations);
+	walkways->turn = WalkwayTurn{*turn, 0};
+	if (auto sound = askSound(m, kWalkwayTurnSound); !sound) {
+		return std::unexpected(sound.error());
+	}
 	m.context().until = Until::Frames;
-	m.context().wait = static_cast<std::uint16_t>((*turn == kHalfTurn ? kHalfTurnFrames : kQuarterTurnFrames) - 1);
+	m.context().wait = static_cast<std::uint16_t>(walkwayTurnFrames(*turn) - 1);
 	return Flow::Yield;
 }
 

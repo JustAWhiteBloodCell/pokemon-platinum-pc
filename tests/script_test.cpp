@@ -189,7 +189,7 @@ void saveAndLoad() {
 	s.shop = script::Shop{false, 8};
 	s.goodsShop = script::GoodsShop{2, 6};
 	s.tramStop = 1;
-	s.walkways = script::Walkways{2, 3};
+	s.walkways = script::Walkways{2, 3, script::WalkwayTurn{2, 65}};
 	s.giratinaForms = script::GiratinaForms::Other;
 	s.listedPeople = {{131, false}, {130, true}};
 	s.warpTo = script::WarpTo{411, 5, 6, 3};
@@ -1370,10 +1370,19 @@ void flow() {
 			at.playerAt = std::array<std::uint16_t, 2>{0, z};
 			int frames = 0;
 			bool ran = script::start(ws, one(wf), {0, 0, 0}) && script::step(ws, commands, one(wf), at).has_value();
+			if (turn && ran) {
+				PT_CHECK(ws.walkways && ws.walkways->turn == (script::WalkwayTurn{*turn, 0}));
+				PT_CHECK((ws.sounds == std::vector<std::uint16_t>{script::kWalkwayTurnSound}));
+			}
 			while (ran && !ws.contexts.empty() && frames < 100) {
 				PT_CHECK(script::load(script::save(ws)) == ws);
 				ran = script::step(ws, commands, one(wf), at).has_value();
 				++frames;
+				// The turn lasts as long as the wait: gone in the step the script goes on in.
+				if (turn && ws.walkways) {
+					PT_CHECK(ws.contexts.empty() ? !ws.walkways->turn
+												 : ws.walkways->turn && ws.walkways->turn->elapsed == frames);
+				}
 			}
 			ran = ran && ws.contexts.empty() && !ws.tramStop;
 			return std::tuple{ran, ws.walkways, frames};

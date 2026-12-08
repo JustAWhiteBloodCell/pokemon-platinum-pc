@@ -476,16 +476,29 @@ inline constexpr std::uint16_t kCompanionFlag = 0x961, kFameFlag = 0x964;
 inline constexpr std::uint8_t kWaterLevels = 3, kStartingWaterLevel = 1;
 // The Great Marsh tram's stops (game-scripts.md, Commands 526 and 528): 0 to 2, and the stop 526 sets it at.
 inline constexpr std::uint8_t kTramStops = 3, kStartingTramStop = 2;
-// The walkways of zones 154-156 (game-scripts.md, Commands 373 and 374): the room 373 names, 0 to 2, and the
-// walkways' rotation, a quarter turn a step, 0 to 3.
-inline constexpr std::uint8_t kWalkwayRooms = 3, kRotations = 4;
 // Asked by 808 (game-scripts.md, Command 808): how each Giratina in the party takes its form, by its held item (form
 // 1 with item kFormItem, else 0) or form 1 whatever it holds.
 enum class GiratinaForms : std::uint8_t { ByItem, Other };
 inline constexpr std::uint8_t kLastGiratinaForms = static_cast<std::uint8_t>(GiratinaForms::Other);
 inline constexpr std::uint16_t kGiratina = 487, kFormItem = 112;
+// The walkways of zones 154-156 (game-scripts.md, Commands 373 and 374): the room 373 names, 0 to 2, and the
+// walkways' rotation, a quarter turn a step, 0 to 3. 374 turns them by a kind of turn (a quarter on, a quarter back,
+// a half) with sound kWalkwayTurnSound, and its script waits while the turn lasts: kQuarterTurnFrames, or
+// kHalfTurnFrames for the half turn.
+inline constexpr std::uint8_t kWalkwayRooms = 3, kRotations = 4, kWalkwayTurns = 3, kHalfTurn = 2;
+inline constexpr std::uint16_t kQuarterTurnFrames = 34, kHalfTurnFrames = 66, kWalkwayTurnSound = 0x63F;
+inline constexpr std::uint16_t walkwayTurnFrames(std::uint8_t kind) {
+	return kind == kHalfTurn ? kHalfTurnFrames : kQuarterTurnFrames;
+}
+// A turn 374 started: its kind and the frames since, for whoever draws the walkways; gone once its frames are over.
+struct WalkwayTurn {
+	std::uint8_t kind = 0;
+	std::uint16_t elapsed = 0;
+	bool operator==(const WalkwayTurn &) const = default;
+};
 struct Walkways {
 	std::uint8_t room = 0, rotation = 0;
+	std::optional<WalkwayTurn> turn = {};
 	bool operator==(const Walkways &) const = default;
 };
 // The Pastoria Gym's switches' models, by the level each sets (game-scripts.md, Command 368).

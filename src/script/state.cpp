@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 99;
+constexpr std::uint32_t kVersion = 100;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -575,6 +575,10 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.walkways ? 1 : 0, 1);
 	put(out, s.walkways ? s.walkways->room : 0, 1);
 	put(out, s.walkways ? s.walkways->rotation : 0, 1);
+	const bool turning = s.walkways && s.walkways->turn;
+	put(out, turning ? 1 : 0, 1);
+	put(out, turning ? s.walkways->turn->kind : 0, 1);
+	put(out, turning ? s.walkways->turn->elapsed : 0, 2);
 	put(out, s.giratinaForms ? 1 : 0, 1);
 	put(out, s.giratinaForms ? static_cast<std::uint8_t>(*s.giratinaForms) : 0, 1);
 	put(out, s.listedPeople.size(), 1);
@@ -1354,11 +1358,17 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		s.tramStop = static_cast<std::uint8_t>(tramStop);
 	}
 	const auto walked = r.get(1), walkwayRoom = r.get(1), rotation = r.get(1);
-	if (walked > 1 || walkwayRoom >= kWalkwayRooms || rotation >= kRotations) {
+	const auto walkwaysTurning = r.get(1), turnKind = r.get(1), turnElapsed = r.get(2);
+	if (walked > 1 || walkwayRoom >= kWalkwayRooms || rotation >= kRotations || walkwaysTurning > 1 ||
+		(walkwaysTurning == 1 && (walked == 0 || turnKind >= kWalkwayTurns ||
+						  turnElapsed >= walkwayTurnFrames(static_cast<std::uint8_t>(turnKind))))) {
 		return fail("the script state has bad walkways");
 	}
 	if (walked == 1) {
 		s.walkways = Walkways{static_cast<std::uint8_t>(walkwayRoom), static_cast<std::uint8_t>(rotation)};
+		if (walkwaysTurning == 1) {
+			s.walkways->turn = WalkwayTurn{static_cast<std::uint8_t>(turnKind), static_cast<std::uint16_t>(turnElapsed)};
+		}
 	}
 	const auto formsAsked = r.get(1), forms = r.get(1);
 	if (formsAsked > 1 || forms > kLastGiratinaForms) {

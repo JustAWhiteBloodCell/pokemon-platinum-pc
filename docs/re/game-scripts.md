@@ -1648,11 +1648,15 @@ rotation at + 4 and N at + 8: the rotation is 2, 1 or 0 for rooms 0, 1 and 2, or
 record + 0xC) is 14, 21 or 25 for those rooms. In each zone the room's own N is given. It goes on in its own frame.
 **374** takes a u8 turn T: 0 adds 1 to the rotation, 1 takes 1 away (0 becomes 3) and 2 adds 2, all mod 4. The new
 rotation is in the block by the frame after 374, and the script goes on 34 frames after 374 for T 0 and 1 and 66 for
-T 2, the same in each room. 374 needs the zone's field overlay (8), so the record runs it only once the map is up. By
-the explainer's reading (`likely`): N 3 or more and T 3 or more call the error routine; 374 plays sound 0x63F and
-turns the room's 3, 6 or 13 props a quarter or a half turn. The engine keeps the room and the rotation in
+T 2, the same in each room, and 374 asks the sound routine for sound 0x63F once, in its own frame. 374 needs the
+zone's field overlay (8), so the record runs it only once the map is up. By the explainer's reading (`likely`): N 3
+or more and T 3 or more call the error routine; 374 turns the room's 3, 6 or 13 props a quarter or a half turn, a
+1/64 turn every 2 frames, which fits the 34 and 66 frames. The engine keeps the room and the rotation in
 `ScriptState::walkways`, emptied with the other kinds of the block, and fails on a room or a turn past 2, or a 374
-with no walkways; nothing turns or draws the walkways or changes which tiles can be walked yet (O129).
+with no walkways. 374 asks for the sound and keeps the turn in progress in `ScriptState::walkways` (its kind and the
+frames since, gone once its 34 or 66 frames are over) for the drawing. The field blocks tiles by the rotation
+(field-movement.md, Walkways), and play draws the walkways at their rotation (overworld-view.md); nothing draws the
+turn yet (O129).
 
 **Commands 603 and 604** (`confirmed` by `tools/harness/script_lift_ride.py`, from the test-bed script: a warp (190)
 onto a lift's zone, whose level script runs 603, then 604 once or twice and a cry; the explainer named the routines
@@ -1902,8 +1906,7 @@ screen did not change: she was still drawn. What the bit does is not known (O127
 battle's result is 4, else 1 (0-5 tried). The script goes on in the next frame: the cry came a frame after 700. 4 is
 the word after a catch and 5 after running (`confirmed` by engine-core's `tools/harness/view_battle_caught.py`, from
 `balls-wild-interp.dst`: a Master Ball catch and a run), so 700 asks "not caught"; the engine names them
-`battleEnd::kCaught` and `battleEnd::kRan`. Play gives `battleResult` from `sim::wild::Outcome`, whose catch is 8 and
-run 4, not yet these words (O126). It has 14 uses (survey_script_commands.py).
+`battleEnd::kCaught` and `battleEnd::kRan`. Play gives these words (`apps::battleResult`). It has 14 uses (survey_script_commands.py).
 
 **Command 727** (`confirmed` by `tools/harness/script_save_bit.py`, from the test-bed script with the byte written as 73
 starts). One variable, which gets bit 0 of the byte at save section 10 + 0x74D in the command's frame: 0, 1, 0xFE and
