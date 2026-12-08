@@ -147,15 +147,14 @@ Result<Flow> onWhiteOut(Machine &m) {
 	return Flow::Yield;
 }
 
-// 700 (game-scripts.md, Command 700): 0 when the last battle's result is 4, else 1; the script goes on in the next
-// frame.
+// 700 (game-scripts.md, Command 700): 0 when the last battle ended in a catch (battleEnd::kCaught), else 1; the
+// script goes on in the next frame.
 Result<Flow> onNotCaught(Machine &m) {
-	constexpr std::uint32_t kCaughtResult = 4;
 	auto out = m.u16();
 	if (!out) {
 		return std::unexpected(out.error());
 	}
-	if (auto set = setVariable(m.state(), *out, m.state().battleResult == kCaughtResult ? 0 : 1); !set) {
+	if (auto set = setVariable(m.state(), *out, m.state().battleResult == battleEnd::kCaught ? 0 : 1); !set) {
 		return std::unexpected(set.error());
 	}
 	m.context().until = Until::Frames;
@@ -173,13 +172,13 @@ Result<Flow> onNotLost(Machine &m) {
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
 
-Result<Flow> onNotWonOrRan(Machine &m) {
+Result<Flow> onNotWonOrCaught(Machine &m) {
 	auto out = m.u16();
 	if (!out) {
 		return std::unexpected(out.error());
 	}
 	const auto r = m.state().battleResult;
-	auto set = setVariable(m.state(), *out, r == battleEnd::kWon || r == battleEnd::kRan ? 0 : 1);
+	auto set = setVariable(m.state(), *out, r == battleEnd::kWon || r == battleEnd::kCaught ? 0 : 1);
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
 
@@ -196,7 +195,7 @@ void addBattleCommands(Commands &c) {
 	c.set(Command::FirstTrainerBattle, battle(Battle::First));
 	c.set(Command::WhiteOut, onWhiteOut);
 	c.set(Command::NotLost, onNotLost);
-	c.set(Command::NotWonOrRan, onNotWonOrRan);
+	c.set(Command::NotWonOrCaught, onNotWonOrCaught);
 	c.set(Command::NotCaught, onNotCaught);
 	c.set(Command::TrainerKinds, kinds({{{0, 2, 0}, {3, 5, 6}, {7, 9, 10}}}, Command::TrainerKinds));
 	c.set(Command::OtherTrainerKinds, kinds({{{0x11, 0, 0}, {0x12, 0, 6}, {0x13, 0, 10}}}, Command::OtherTrainerKinds));

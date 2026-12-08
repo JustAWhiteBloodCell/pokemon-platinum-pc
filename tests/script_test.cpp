@@ -28,13 +28,13 @@ namespace cmd = formats::command;
 constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 18, setFlag = 30, clearFlag = 31, testFlag = 32,
 						setFlagAt = 35, testFlagAt = 37, add = 38, subtract = 39, setNumber = 40, copy = 41,
 						setValue = 42, showMessage = 44, waitPress = 49, waitKey = 48, closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, waitFade = 189, countDown = 3,
-						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, removePerson = 101, setMovement = 109, openStarters = 180, takeStarter = 181, restartField = 161, blankScreens = 337, bufferOtherName = 207, readStarter = 222, rivalBattle = 293, givePokemon = 150, bufferRivalStarter = 220, pauseMovement = 98, resumeMovement = 99, playMusic = 80, partyMemberSpecies = 408, bufferNumber = 213, makeStandIn = 776, dropStandIn = 777, setUpList = 68, partyCount = 375, memberWithMove = 154, bufferMemberName = 214, cutIn = 197, startBreak = 670, surf = 192, waterfall = 193, rockClimb = 191, flash = 195, defog = 196, strengthFlag = 463, flashFlag = 464, defogFlag = 465, readFlag961 = 352, setFlag961 = 353, readFlag964 = 358, setFlag964 = 359, giveWatch = 305, hasWatch = 306, addWatchApp = 307, hasWatchApp = 308, addListOption = 70, showList = 71, regionalSeenCount = 286, markSection12 = 674, giveJournal = 460, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, setTemplateFacing = 393, randomBelow = 439, showMessageBy = 45, anyVirus = 281, clearFlag961 = 354, moveWarp = 394, playOnPlayer7 = 87, fadeMusic = 84, unfadeMusic = 85, resetSpecialSlot = 754, recordUsed = 302, checkHeaps = 787, restartMusic = 82, menuFromRight = 826, menuFromBottom = 827, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, addValuesOption = 669, showMenu = 67, setFlagNamed = 34, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, giveBadge = 348, addScore = 608, moveSign = 395, bufferAccessory = 609, bike = 200, weekday = 564, hour = 616, bufferLook = 217, bufferLooks = 340, lookClass = 341, setLook = 342, lookId = 668, bufferClass = 836, clearBuffer = 838, hatchedCount = 410, keepPerson = 108, loadTrade = 550, tradeWanted = 552, makeTrade = 553, endTrade = 554, openPartyPick = 677, partyPick = 403, firstNotEgg = 583, friendship = 441, wildBattle = 701, storeRoom = 133, section12Count = 586, resetGym = 713, turnGym = 714, bufferMemberSpecies = 208, bufferAppName = 215, bufferFloor = 839, bufferAccessoryWithArticle = 835, partyHasSpecies = 448, makeFocus = 102, dropFocus = 103, raisePeople = 817, unshowRaised = 818, giveEgg = 151, notPlayersMember = 409, countRecord = 485, recordMember = 696, nameMember = 187, openPlainPick = 401, resetLift = 369, resetWater = 367, pressWaterSwitch = 368, setUpLift = 603, rideLift = 604, clearMapBlock = 372, badgeCount = 349, seenCount = 288, onBicycle = 199, previousZone = 512, floorFrom = 284, openMoneyBox = 114, closeMoneyBox = 115, redrawMoneyBox = 116, openCoinBox = 117, closeCoinBox = 118, redrawCoinBox = 119, setRespawn = 332, photoUsed = 303, hasMoney = 113, eggWaiting = 447, freeBoxSlots = 594, visitMarsh = 514, marshCatches = 795, condition = 641, openGoodsShop = 329, openShop330 = 330, drawWeather = 717, propAnimation = 572, shake = 671, undergroundCountA = 659, undergroundCountB = 646, undergroundCountC = 647, undergroundCountD = 648, storeVisits = 638,
+						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, removePerson = 101, setMovement = 109, openStarters = 180, takeStarter = 181, restartField = 161, blankScreens = 337, bufferOtherName = 207, readStarter = 222, rivalBattle = 293, givePokemon = 150, bufferRivalStarter = 220, pauseMovement = 98, resumeMovement = 99, playMusic = 80, partyMemberSpecies = 408, bufferNumber = 213, makeStandIn = 776, dropStandIn = 777, setUpList = 68, partyCount = 375, memberWithMove = 154, bufferMemberName = 214, cutIn = 197, startBreak = 670, surf = 192, waterfall = 193, rockClimb = 191, flash = 195, defog = 196, strengthFlag = 463, flashFlag = 464, defogFlag = 465, readCompanion = 352, setCompanion = 353, readFame = 358, setFame = 359, giveWatch = 305, hasWatch = 306, addWatchApp = 307, hasWatchApp = 308, addListOption = 70, showList = 71, regionalSeenCount = 286, markSection12 = 674, giveJournal = 460, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, setTemplateFacing = 393, randomBelow = 439, showMessageBy = 45, anyVirus = 281, clearCompanion = 354, moveWarp = 394, playOnPlayer7 = 87, fadeMusic = 84, unfadeMusic = 85, resetSpecialSlot = 754, recordUsed = 302, checkHeaps = 787, restartMusic = 82, menuFromRight = 826, menuFromBottom = 827, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, addValuesOption = 669, showMenu = 67, setFlagNamed = 34, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, giveBadge = 348, addScore = 608, moveSign = 395, bufferAccessory = 609, bike = 200, weekday = 564, hour = 616, bufferLook = 217, bufferLooks = 340, lookClass = 341, setLook = 342, lookId = 668, bufferClass = 836, clearBuffer = 838, hatchedCount = 410, keepPerson = 108, loadTrade = 550, tradeWanted = 552, makeTrade = 553, endTrade = 554, openPartyPick = 677, partyPick = 403, firstNotEgg = 583, friendship = 441, wildBattle = 701, storeRoom = 133, section12Count = 586, resetGym = 713, turnGym = 714, bufferMemberSpecies = 208, bufferAppName = 215, bufferFloor = 839, bufferAccessoryWithArticle = 835, partyHasSpecies = 448, makeFocus = 102, dropFocus = 103, raisePeople = 817, unshowRaised = 818, giveEgg = 151, notPlayersMember = 409, countRecord = 485, recordMember = 696, nameMember = 187, openPlainPick = 401, resetLift = 369, resetWater = 367, pressWaterSwitch = 368, setUpLift = 603, rideLift = 604, clearMapBlock = 372, badgeCount = 349, seenCount = 288, onBicycle = 199, previousZone = 512, floorFrom = 284, openMoneyBox = 114, closeMoneyBox = 115, redrawMoneyBox = 116, openCoinBox = 117, closeCoinBox = 118, redrawCoinBox = 119, setRespawn = 332, photoUsed = 303, hasMoney = 113, eggWaiting = 447, freeBoxSlots = 594, visitMarsh = 514, marshCatches = 795, condition = 641, openGoodsShop = 329, openShop330 = 330, drawWeather = 717, propAnimation = 572, shake = 671, undergroundCountA = 659, undergroundCountB = 646, undergroundCountC = 647, undergroundCountD = 648, storeVisits = 638,
 						zoneNumber = 513, healMachine = 571, playCry = 76, holdPeople = 96, releasePeople = 97, facePlayer = 104,
 						bufferPlayerName = 205, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, getGender = 333, getStartedIndex = 228,
 						callScript = 20, endCalled = 21, getMovement = 685,
 						bufferRivalName = 206, getDoubleTrainer = 233, move = 94, waitMoves = 95,
 						trainerMusic = 234, canFightDouble = 238,
-						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrRan = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808,
+						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808,
 						showBoard = 54, buildBoard = 55, boardRequest = 56, waitBoard = 57, boardPage = 58, leaveSign = 59, yesNo = 62,
 						settleTalker = 523,
 						openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232,
@@ -493,7 +493,7 @@ void flow() {
 		else
 			bt.op(firstTrainerBattle);
 		bt.op(notLost).u16(0x8005);
-		bt.op(notWonOrRan).u16(0x8006);
+		bt.op(notWonOrCaught).u16(0x8006);
 		bt.op(cmd::end);
 		const Blob btf = bt.done();
 		script::ScriptState e;
@@ -512,7 +512,7 @@ void flow() {
 		Builder rd(1);
 		rd.entry(0);
 		rd.op(notLost).u16(0x8005);
-		rd.op(notWonOrRan).u16(0x8006);
+		rd.op(notWonOrCaught).u16(0x8006);
 		rd.op(cmd::end);
 		script::ScriptState e;
 		e.battleResult = result;
@@ -3390,7 +3390,7 @@ void bagTests() {
 		for (const bool before : {true, false}) {
 			Builder f(1);
 			f.entry(0);
-			f.op(clearFlag961).op(cmd::end);
+			f.op(clearCompanion).op(cmd::end);
 			const Blob file = f.done();
 			script::ScriptState s;
 			PT_CHECK(script::setFlag(s, 0x960, true) && script::setFlag(s, 0x961, before) && script::setFlag(s, 0x962, true));
@@ -3853,8 +3853,8 @@ void soundWaits() {
 		b.entry(0);
 		b.op(strengthFlag).u8(1).op(flashFlag).u8(1).op(flashFlag).u8(0).op(defogFlag).u8(1);
 		b.op(strengthFlag).u8(2).u16(0x8000).op(flashFlag).u8(2).u16(0x8001).op(defogFlag).u8(2).u16(0x8002);
-		b.op(readFlag961).u16(0x8003).op(setFlag961).op(readFlag961).u16(0x8004);
-		b.op(readFlag964).u16(0x8005).op(setFlag964).op(readFlag964).u16(0x8006).op(cmd::end);
+		b.op(readCompanion).u16(0x8003).op(setCompanion).op(readCompanion).u16(0x8004);
+		b.op(readFame).u16(0x8005).op(setFame).op(readFame).u16(0x8006).op(cmd::end);
 		const Blob f = b.done();
 		script::ScriptState s;
 		PT_CHECK(script::start(s, one(f), {0, 0, 0}) && script::step(s, commands, one(f), input) && s.contexts.empty());

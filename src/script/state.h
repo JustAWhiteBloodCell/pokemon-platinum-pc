@@ -459,6 +459,10 @@ inline constexpr std::size_t kScoreRecord = 1;
 inline constexpr std::size_t kRecordCount = 0x94, kWideRecords = 0x47;
 // The weather effects the field can draw, 0 to this less 1 (game-scripts.md, Command 717).
 inline constexpr std::uint8_t kWeatherEffects = 0x1F;
+// Two saved flags the scripts read and set (game-scripts.md, Commands 352, 353 and 354; Commands 358 and 359), by the
+// explainer's reading (`likely`): kCompanionFlag is set while a partner trainer walks with the player, and kFameFlag
+// once the player has entered the Hall of Fame (sim::field and sim::card name them the same).
+inline constexpr std::uint16_t kCompanionFlag = 0x961, kFameFlag = 0x964;
 // The Pastoria Gym's water levels, 0 to this less 1, and the level 367 sets (game-scripts.md, Command 367).
 inline constexpr std::uint8_t kWaterLevels = 3, kStartingWaterLevel = 1;
 // The Great Marsh tram's stops (game-scripts.md, Commands 526 and 528): 0 to 2, and the stop 526 sets it at.
@@ -499,9 +503,10 @@ struct ItemChange {
 
 // A trainer battle asked for by 229, 239 or 672: trainer numbers, 0 for none. The game's setup takes the battle's kind
 // from them (one enemy, the same enemy twice, two enemies, with a partner; game-scripts.md).
-// How a battle ended (game-scripts.md, Commands 236 and 237).
+// How a battle ended (game-scripts.md, Commands 236 and 237): 4 after a catch and 5 after running, by engine-core's
+// tools/harness/view_battle_caught.py.
 namespace battleEnd {
-inline constexpr std::uint32_t kWon = 1, kLost = 2, kDraw = 3, kRan = 4;
+inline constexpr std::uint32_t kWon = 1, kLost = 2, kDraw = 3, kCaught = 4, kRan = 5;
 }
 
 // The trainer 239 battles, the first of the archive.
@@ -792,7 +797,7 @@ struct ScriptState {
 	// Asked by 235: the white-out a lost battle gives (wake at the respawn, its common script), for whoever runs the
 	// field to make and clear (game-scripts.md, Command 235).
 	bool whiteOut = false;
-	// How the last battle ended (the game's environment word +0x0C), a `battleEnd`. Read by 236 and 237.
+	// How the last battle ended (the game's environment word +0x0C), a `battleEnd`. Read by 236, 237 and 700.
 	std::uint32_t battleResult = 0;
 	// The word the script's starter gave for 399 to write (the game's environment + 0x34): the field menu's SAVE
 	// entry gives one, set to 0 as it starts the script; a talk gives none, and 399 then writes nothing.

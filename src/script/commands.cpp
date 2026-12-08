@@ -14,9 +14,8 @@ namespace pt::script {
 
 namespace {
 
-// The saved flag 352, 353 and 354 work on, and those 463, 464 and 465 do (game-scripts.md, Commands 352, 353, 463,
-// 464 and 465).
-constexpr std::uint16_t kFlagOf352 = 0x961, kFlagOf358 = 0x964, kStrengthFlag = 0x962, kFlashFlag = 0x97A, kDefogFlag = 0x97B;
+// The saved flags 463, 464 and 465 work on (game-scripts.md, Commands 352, 353, 463, 464 and 465).
+constexpr std::uint16_t kStrengthFlag = 0x962, kFlashFlag = 0x97A, kDefogFlag = 0x97B;
 
 // Commands 35-37 name a flag by a value offset by this much.
 inline constexpr std::uint16_t kFlagAtBase = 1360;
@@ -335,8 +334,8 @@ Result<Flow> onCopy(Machine &m) { return update(m, variable, [](int, int b) { re
 
 Result<Flow> onSetValue(Machine &m) { return update(m, value, [](int, int b) { return b; }); }
 
-Result<Flow> onClearFlag961(Machine &m) {
-	if (auto set = setOff(m, kFlagOf352); !set) {
+Result<Flow> onClearCompanion(Machine &m) {
+	if (auto set = setOff(m, kCompanionFlag); !set) {
 		return std::unexpected(set.error());
 	}
 	return Flow::Continue;
@@ -391,14 +390,14 @@ void addFlowCommands(Commands &c) {
 	c.set(Command::Weekday, given(Command::Weekday, weekdayAnswer));
 	c.set(Command::Hour, given(Command::Hour, hourAnswer));
 	c.set(Command::CheckHeaps, onCheckHeaps);
-	c.set(Command::ReadFlag961, readFlag(kFlagOf352));
-	c.set(Command::SetFlag961, raiseFlag(kFlagOf352));
-	c.set(Command::ReadFlag964, readFlag(kFlagOf358));
-	c.set(Command::SetFlag964, raiseFlag(kFlagOf358));
+	c.set(Command::ReadCompanion, readFlag(kCompanionFlag));
+	c.set(Command::SetCompanion, raiseFlag(kCompanionFlag));
+	c.set(Command::ReadFame, readFlag(kFameFlag));
+	c.set(Command::SetFame, raiseFlag(kFameFlag));
 	c.set(Command::StrengthFlag, moveFlag(Command::StrengthFlag, kStrengthFlag));
 	c.set(Command::FlashFlag, moveFlag(Command::FlashFlag, kFlashFlag));
 	c.set(Command::DefogFlag, moveFlag(Command::DefogFlag, kDefogFlag));
-	c.set(Command::ClearFlag961, onClearFlag961);
+	c.set(Command::ClearCompanion, onClearCompanion);
 	c.set(Command::CompareNumber, onCompareNumber);
 	c.set(Command::CompareVariables, onCompareVariables);
 	c.set(Command::SetFlag, onSetFlag);

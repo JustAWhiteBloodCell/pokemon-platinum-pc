@@ -1112,14 +1112,19 @@ saved flag and goes on in its own frame. 463, 464 and 465 take a mode byte: 0 cl
 into the variable that follows (1 or 0), and 3 calls the error routine and changes nothing; their flags are 0x962
 (463, the Strength script's), 0x97A (464, Flash's) and 0x97B (465, Defog's). 352 reads flag 0x961 into a variable, and
 353 sets it (354 clears it). By the explainer's reading (`guess`): 0x962 lets the player push boulders, 0x97A and 0x97B
-keep a zone lit or clear, and some part of the field clears them on a zone change; 0x961 is not known. The engine sets
+keep a zone lit or clear, and some part of the field clears them on a zone change. 0x961 is set while a partner
+trainer walks with the player (`likely`, the explainer's reading: the scripts that start and end a walk together set
+and clear it, the white-out clears it, the party is healed after each battle while it is set, and Teleport and the
+Escape Rope are refused, which `field_party_use.py` confirms for Teleport); the engine names it `kCompanionFlag`. The engine sets
 and reads the flags as the game does and fails on a mode past 2; the field does not read them yet (O93).
 
 **Commands 358 and 359** (`confirmed` by `tools/harness/script_flag964.py`, run as `script_moveflags.py` runs 352 and
 353; the explainer named the flag). 358 reads flag 0x964 into the variable that follows (1 or 0), and 359, with no
 operands, sets it; neither changes flags 0x963 or 0x965, and each goes on in its own frame. The ROM uses 358 in 7
-entries of files 48, 236, 239, 240, 286 and 456. What the flag means is not known; by the explainer's reading other parts of
-the game also read it (`guess`: story progress).
+entries of files 48, 236, 239, 240, 286 and 456. 0x964 is set once the player has entered the Hall of Fame: the
+trainer card shows its Hall of Fame fields only with it set (trainer-card.md, `confirmed`), and by the explainer's
+reading (`likely`) the Hall of Fame's own command sets it and nothing clears it, no script uses 359, and the 358s
+are in places open after that. The engine names it `kFameFlag`.
 
 **Command 438** (`confirmed` by `tools/harness/script_period.py`, from the test-bed script: `438 0x8004` and a cry of
 0x8004, with the hour changed before 73 starts; the explainer named the routine, the hour and the table). One
@@ -1881,21 +1886,23 @@ screen did not change: she was still drawn. What the bit does is not known (O127
 
 **Command 700** (`confirmed` by `tools/harness/script_not_caught.py`, as 236 and 237 were run: the result word set as
 700 starts, then a cry of its variable; the explainer named the routine). One variable, which gets 0 when the last
-battle's result is 4, else 1 (0-5 tried). The script goes on in the next frame: the cry came a frame after 700. By the
-explainer's reading 4 is a catch here, as the Great Marsh's catch count is also raised on it, so 700 asks "not
-caught" (`likely`). Play gives `battleResult` from `sim::wild::Outcome`, whose catch is 8; which word the game writes
-after a catch is not checked (O126). It has 14 uses (survey_script_commands.py).
+battle's result is 4, else 1 (0-5 tried). The script goes on in the next frame: the cry came a frame after 700. 4 is
+the word after a catch and 5 after running (`confirmed` by engine-core's `tools/harness/view_battle_caught.py`, from
+`balls-wild-interp.dst`: a Master Ball catch and a run), so 700 asks "not caught"; the engine names them
+`battleEnd::kCaught` and `battleEnd::kRan`. Play gives `battleResult` from `sim::wild::Outcome`, whose catch is 8 and
+run 4, not yet these words (O126). It has 14 uses (survey_script_commands.py).
 
 **Command 727** (`confirmed` by `tools/harness/script_save_bit.py`, from the test-bed script with the byte written as 73
 starts). One variable, which gets bit 0 of the byte at save section 10 + 0x74D in the command's frame: 0, 1, 0xFE and
 0xFF gave 0, 1, 0 and 1. That the bit marks the extra save data made is the explainer's `guess`. It has 1 use
 (survey_script_commands.py), reached from 11 entries of the pass, which now stop at 726 after it. The engine reads the
-bit from `Input::extraSaveMade`; play does not give it yet, so 727 fails there (O126).
+bit from `Input::extraSaveMade`, which play reads from the battery save (block 0 + 0x2811, saves.md), 0 in a new game.
 
 **Commands 236 and 237** (`confirmed` by `script_commands.py`: each then 76 on its variable, after the test-bed script's 73,
 with the event environment's word +0x0C set as they start): one operand each, a variable. 236 gives 0 when the word is
 2 or 3, else 1; 237 gives 0 when it is 1 or 4, else 1 (0-5 tried). The word is the last battle's result; that 1 is a
-win, 2 a loss, 3 a draw and 4 running or a catch is the explainer's reading (`likely`).
+win, 2 a loss and 3 a draw is the explainer's reading (`likely`); 4 is a catch and 5 running (Command 700). So 237
+asks "not won or caught".
 
 **Commands 20 and 21** (`confirmed` by `script_commands.py`: 20 1 and then 76 25 written after the test-bed script's 73; the
 script 20 starts is her own again, sent at its 73 to a stub that cries 54 and then runs 21, or does not):

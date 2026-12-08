@@ -168,7 +168,7 @@ Result<Flow> onRecordMember(Machine &m) {
 
 // 702 (game-scripts.md, Command 702): the flag counts here, the rest from `Input::savedStars`.
 Result<Flow> onCountStars(Machine &m) {
-	constexpr std::uint16_t kOwnFlag = 0x964, kFirstAnyFlag = 0x968, kLastAnyFlag = 0x96C, kSavedMost = 3;
+	constexpr std::uint16_t kFirstAnyFlag = 0x968, kLastAnyFlag = 0x96C, kSavedMost = 3;
 	auto out = m.u16();
 	if (!out) {
 		return std::unexpected(out.error());
@@ -178,7 +178,7 @@ Result<Flow> onCountStars(Machine &m) {
 		return fail("702 needs the Pokédex and save sections 12 and 23 (O67)");
 	}
 	std::uint16_t count = *saved;
-	auto own = flag(m.state(), kOwnFlag);
+	auto own = flag(m.state(), kFameFlag);
 	if (!own) {
 		return std::unexpected(own.error());
 	}
