@@ -85,6 +85,9 @@ The explainer named the archive and members.
 - By the explainer's reading (`likely`): the field sorts translucent polygons last, by y, and they write no depth;
   the leaves' material is opaque at full alpha and fades out later, while the slash and flash are always
   translucent. Moving the model 16 units along z moves it on screen too, so that run does not tell depth from order.
+- Drawn by the engine with the break brought 0, 2, 4, 6, 8 or 16 units toward the camera (people are brought 16, and
+  6 south), `break_check.py`'s comparison passes Cut's frames 5-47 only from 4 up, and frames 69-89 only at 0: no one
+  shift fits both. The engine's billboards keep each node's place as the DS's do, so what differs is not yet known.
 
 The sounds, 1611 for Cut and 1610 for the others, are the explainer's reading (`likely`, not run).
 
