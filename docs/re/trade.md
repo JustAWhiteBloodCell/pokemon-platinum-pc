@@ -105,22 +105,26 @@ the target. In frames from the demo's init, black (B) or white (W), from level t
 Before frame 10 both screens are black. Both engines fade alike but for phase 6, where the screen without the
 Pokémon stays black from 2099.
 
-**The ball in phases 0 and 6** (`tools/harness/trade_ball.py`, trade 2, RAM read each frame; the record is the one
-word of main RAM that holds 26.5 from frame 20 to 350, `likely` the ball's: its changes fall on the frames of sound
-1510; not yet changed in the harness to see the ball move). Frames from the demo's init; fx32 values (4096ths):
+**The ball in phases 0 and 6** (`confirmed`: `tools/harness/trade_ball.py`, trade 2, finds the ball's record as the
+one word of main RAM that holds 26.5 from frame 20 to 350, logs it each frame from 340 to 540 and 2095 to 2330, and
+compares it with these rules: they give every frame's shown flag, place, angles and alpha but 2246 and 2247; the
+rules are the explainer's reading, out/trade-ball.txt, and `apps::tradeBall` follows them). Frames from the demo's
+init; places in fx32 (4096ths), angles in 65536ths of a turn about x, y and z, applied in that order; the record
+holds a shown flag, x, y, z, three scales of 1.0 (never changed), the three angles and an alpha of 0-31. The ball
+moves a step every 2 frames.
 
-- Phase 0: the record (0x022E0624 in this run) holds a shown flag, x, y and z, three scales of 1.0 and two angle
-  words. The flag sets at 388, with x 0, y 26.5 and z 115.5. The ball moves every 2 frames: its speed starts at
-  0x36E0 and each step the speed goes down by 0x780, then y goes up by the speed. It meets the floor, y −4.0, at 428,
-  456 and 472, and stays there after the third; 1510 starts the frame before each (427, 455, 471). Each bounce sends
-  it up slower, but not by one fixed share of the speed (about 0.47 at the first, 0.51 at the second): not yet
-  explained. From the first bounce x and z both grow by 0x370 a step, the step growing to about 0x500 and shrinking to
-  0 by 508, then turning back; the angle words change with them.
-- Phase 6: the record, one word later, holds y 19.0 and z 120.0, x 0; an angle (the upper half of a word) turns by
-  0x1000 every 2 frames from the phase's start, slowing from 2188. From 2212 the ball drops to y −11.9 at 2232 (1510
-  at 2231) and rises back to 19.0 at 2244; the flag clears at 2248, as the ball opens.
+- Phase 0, shown from 388 to 535: from (0, 26.5, 115.5), turned 0xF000 about y, opaque. Its speed starts at 0x2F60;
+  each step y goes up by the speed, then the speed goes down by 0x780. At y −4.0 or below it is set on −4.0 and its
+  speed turns back at 44/100, rounded toward zero; 1510 starts the frame before (427, 455, 471). The first bounce
+  starts a roll at 0xB0 a step; the third, or a speed under 0xFA0, adds 0x50 and settles the ball. Each step of the
+  roll moves x and z by 5 × the rate and turns it about x by the rate and about z by minus the rate; once settled
+  the rate goes down by 14 a step for 30 steps (the last move at 532, where the explainer read 31).
+- Phase 6, shown from 2144 to 2247 at (0, 19.0, 120.0), turned 0xF000 about y: its alpha is (k + 1) × 0x18CC >> 12 on
+  step k, to 31. It turns about y by 0x1000 a step, and from 2188 by 123 less each step. From 2210 it falls from rest
+  as in phase 0; below −0xB000 (2232, 1510 at 2231) its speed turns back whole and it rises at that speed to 19.0
+  (2244). On 2246 the y angle jumps (0x9D42 where the rules give 0x5095): not explained, the ball opens at 2248.
 
-The explainer's start of (0, 26.5, 26.5) for phase 0 gives z wrongly; phase 6's (0, 19, 120) agrees.
+The explainer's first start of (0, 26.5, 26.5) for phase 0 gave z wrongly; its later reading has 115.5.
 
 Which screen shows the 3D ball, the sprites and the text (bit 15 of 0x04000304, read each frame): the bottom from
 phase 0's start, the top from 758 (inside phase 1, as the ball climbs), the bottom again at 1158 (phase 2), the top

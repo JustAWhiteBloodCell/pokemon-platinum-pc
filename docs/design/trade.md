@@ -29,6 +29,13 @@ game's: trade 2 at frames 254 (phase 0, the second message), 2504 (phase 6, the 
 way), and trade 0 at 2504 (Abra). 0 px differ in all four. Not compared: the platform's and the sprite's first and
 last frames, and frames with the ball.
 
+## The ball
+
+`apps::tradeBall(frame)` gives the 3D ball's place, angles and alpha on a demo frame of phases 0 and 6, or none while
+it is not shown, by the rules of trade.md (The ball), stepped from the phase's start. `trade_screen_test` checks it at
+30 frames of the harness's log: the throw, the three bounces and the roll, and phase 6's fade in, spin, drop and rise.
+It is not drawn yet.
+
 ## In play
 
 `apps::TradePlay` follows 553's request (`script::TradeDemo`, which `Game::trade` fills on 553's step and the game

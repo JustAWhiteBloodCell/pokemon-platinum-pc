@@ -1,7 +1,9 @@
 """The trade demo's ball in phases 0 and 6 (docs/re/trade.md, The ball): as trade_swap.py, trade 2 from the house
 state. The words of main RAM that hold 26.5 (0x1A800, the ball's start height in phase 0) from the demo's frame 20
 to 350 are found. For each, the 16 words from 0x10 before it are logged on every frame that changes them, from 340
-to 520 and from 2150 to 2330, with the frames (from the demo's init) on which sound 1510 starts. About 1 minute.
+to 540 and from 2095 to 2330, with the frames (from the demo's init) on which sound 1510 starts. Each logged frame's
+shown flag, place, angles and (phase 6) alpha are compared with the rules of trade.md, The ball (the same rules as
+apps::tradeBall), and the frames that differ are printed. About 1 minute.
 usage: run.sh trade_ball.py ROM
 """
 import struct
@@ -16,8 +18,70 @@ TRADE, GIVEN_LEVEL = 2, 17
 INIT, SEQUENCE, BOUNCE = 0x02246C20, 0x02005748, 1510
 RAM, RAM_SIZE = 0x02000000, 0x400000
 START, KEPT = 0x1A800, (20, 350)
-LOGGED = ((340, 520), (2150, 2330))
+LOGGED = ((340, 540), (2095, 2330))
 BEFORE, WORDS = 0x10, 16
+
+
+DROP = (388, 536)     # phase 0: shown, the first step
+LAND = (2144, 2248, 2188, 2210)   # phase 6: shown, the spin's easing, the fall
+MADE = 2107   # phase 6's record is made (before it, the words are another's)
+UNEXPLAINED = [2246, 2247]   # the y angle jumps on the last step before the ball opens (trade.md, The ball)
+
+
+def dropped(frame: int) -> tuple:
+    """Phase 0's ball: (x, y, z), (angle x, y, z)."""
+    x, y, z, speed, rate, bounces, settled, ax, az = 0, 0x1A800, 0x73800, 0x2F60, 0, 0, 0, 0, 0
+    for _ in range((frame - DROP[0]) // 2 + 1):
+        if bounces < 3:
+            y += speed
+            speed -= 0x780
+            if y <= -0x4000:
+                y, speed = -0x4000, -int(speed * 44 / 100)
+                bounces += 1
+                rate = 0xB0 if bounces == 1 else rate
+                bounces = 3 if speed < 0xFA0 else bounces
+                rate += 0x50 if bounces == 3 else 0
+        elif settled < 30:
+            rate -= 14
+            settled += 1
+        else:
+            break
+        x, z, ax, az = x + 5 * rate, z + 5 * rate, (ax + rate) & 0xFFFF, (az - rate) & 0xFFFF
+    return (x, y, z), (ax, 0xF000, az)
+
+
+def landed(frame: int) -> tuple:
+    """Phase 6's ball: (x, y, z), (angle x, y, z), alpha."""
+    y, spin, speed, rise, ay, alpha = 0x13000, 0x1000, 0, None, 0xF000, 0
+    for n in range((frame - LAND[0]) // 2 + 1):
+        f = LAND[0] + 2 * n
+        alpha = min(31, (n + 1) * 0x18CC >> 12)
+        spin -= 123 if f >= LAND[2] else 0
+        ay = (ay + spin) & 0xFFFF
+        if f < LAND[3]:
+            continue
+        if rise is None:
+            y += speed
+            speed -= 0x780
+            rise = -speed if y < -0xB000 else None
+        else:
+            y = min(0x13000, y + rise)
+    return (0, y, 0x78000), (0, ay, 0), alpha
+
+
+def predicted(frame: int):
+    if DROP[0] <= frame < DROP[1]:
+        return (1, *dropped(frame), None)
+    if LAND[0] <= frame < LAND[1]:
+        return (1, *landed(frame))
+    return None
+
+
+def seen(record: tuple, phase6: bool):
+    """The logged record as predicted() gives it: the record starts one word later in phase 6."""
+    r = record[1:] if phase6 else record
+    a, b = r[9] & 0xFFFFFFFF, r[10] & 0xFFFFFFFF
+    return (r[2], (r[3], r[4], r[5]), (a & 0xFFFF, a >> 16, b & 0xFFFF), r[11] if phase6 else None)
 
 
 def words(nds: Nds) -> memoryview:
@@ -63,6 +127,7 @@ def main() -> int:
         kept = {i for i in kept if ram[i] == START}
     addrs = sorted(RAM + 4 * i for i in kept)
     print(f"{START:#x} kept from {KEPT[0]} to {KEPT[1]}:", " ".join(f"{a:#010x}" for a in addrs))
+    differ = []
     for first, last in LOGGED:
         while demo() < first:
             nds.run(1)
@@ -72,8 +137,13 @@ def main() -> int:
             if now != before:
                 print(demo(), " | ".join(" ".join(f"{v:x}" for v in block) for block in now))
             before = now
+            want, got = predicted(demo()), seen(now[0], first > DROP[1])
+            checked = demo() < DROP[1] + 4 or demo() >= MADE
+            if checked and ((want is None) != (got[0] == 0) or (want is not None and want != got)):
+                differ.append(demo())
             nds.run(1)
-    ok = bool(addrs)
+    ok = bool(addrs) and differ == UNEXPLAINED
+    print("frames that differ from the rules:", differ)
     print("1510 at", bounces)
     return 0 if ok else 1
 

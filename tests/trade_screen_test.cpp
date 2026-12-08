@@ -2,6 +2,7 @@
 // its end.
 #include <cstdio>
 #include <algorithm>
+#include <array>
 #include <cstdlib>
 #include <string>
 #include <utility>
@@ -9,6 +10,7 @@
 
 #include "apps/menu_draw.h"
 #include "apps/play.h"
+#include "apps/trade_screen_ball.h"
 #include "apps/trade_screen_play.h"
 #include "apps/trade_screen_view.h"
 #include "formats/trade.h"
@@ -173,6 +175,29 @@ void inPlay(const rom::Image &image) {
 				apps::kTradeDemoDelay);
 }
 
+// The ball's paths (trade.md, The ball) at frames trade_ball.py logged: phase 0's throw, three bounces and roll, and
+// phase 6's fade in, spin, drop and rise.
+void ball() {
+	using apps::tradeBall;
+	const auto at = [](std::uint32_t frame) { return tradeBall(frame).value_or(apps::TradeBall{}).at; };
+	const auto angles = [](std::uint32_t frame) { return tradeBall(frame).value_or(apps::TradeBall{}).angles; };
+	PT_CHECK(!tradeBall(387) && tradeBall(388) && tradeBall(535) && !tradeBall(536));
+	PT_CHECK((at(388) == std::array<std::int32_t, 3>{0, 0x1D760, 0x73800}) && at(389) == at(388));
+	PT_CHECK(at(400)[1] == 0x25620 && at(426)[1] == -0x3580);
+	PT_CHECK((at(428) == std::array<std::int32_t, 3>{0x370, -0x4000, 0x73B70}));
+	PT_CHECK((angles(428) == std::array<std::uint16_t, 3>{0xB0, 0xF000, 0xFF50}));
+	PT_CHECK(at(430)[1] == -0xF8C && at(442)[1] == 0x75AC && at(456)[1] == -0x4000 && at(458)[1] == -0x271F);
+	PT_CHECK((at(472) == std::array<std::int32_t, 3>{0x50A0, -0x4000, 0x788A0}));
+	PT_CHECK(at(474)[0] == 0x555A && at(508)[0] == 0x7BDE && at(532)[0] == 0x677A && at(534) == at(532));
+	PT_CHECK(tradeBall(500)->alpha == apps::kBallOpaque);
+	PT_CHECK(!tradeBall(2143) && tradeBall(2144) && tradeBall(2247) && !tradeBall(2248));
+	PT_CHECK(tradeBall(2144)->alpha == 1 && tradeBall(2150)->alpha == 6 && tradeBall(2182)->alpha == 30 &&
+			 tradeBall(2184)->alpha == apps::kBallOpaque);
+	PT_CHECK(angles(2144)[1] == 0 && angles(2186)[1] == 0x5000 && angles(2188)[1] == 0x5F85 && angles(2244)[1] == 0x4EFF);
+	PT_CHECK((at(2210) == std::array<std::int32_t, 3>{0, 0x13000, 0x78000}) && at(2212)[1] == 0x12880);
+	PT_CHECK(at(2232)[1] == -0xBF00 && at(2234)[1] == -0x6500 && at(2242)[1] == 0x10300 && at(2244)[1] == 0x13000);
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -243,6 +268,7 @@ void playersRom() {
 int main() {
 	timeline();
 	brightness();
+	ball();
 	playersRom();
 	return test::finish("trade_screen_test");
 }
