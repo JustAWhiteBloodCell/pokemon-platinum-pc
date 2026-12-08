@@ -54,6 +54,10 @@ RE workflow: [docs/re/README.md](docs/re/README.md). Harness: [docs/harness.md](
 
 - C++23, warnings are errors, no exceptions across module boundaries. RAII only, no owning raw pointers.
 - Small modules under `src/<module>/` with one-way dependencies. No `utils` or `common` dumping grounds.
+- No bare numbers that need context: name them (an enum for ids, a named constant for a chance, mask or limit). A
+  game address goes in the RE doc, not the code.
+- Behaviour that varies by kind (a move effect, a script command) goes in one handler per kind, not in if-chains
+  spread through one function.
 - Comments say why, in a few words, where the code cannot. No comment that restates the code, tells the history of a
   change ("now", "no longer", "was", "fixed"), or copies evidence or reasoning that belongs in `docs/`: name the doc
   instead. No commented-out code, and no TODO without an entry in `docs/open-items.md`.
