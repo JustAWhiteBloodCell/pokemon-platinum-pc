@@ -38,8 +38,18 @@ in vec4 passedColor;
 in vec2 passedUv;
 uniform sampler2D image;
 out vec4 outColor;
+// The DS's modulation (open-items.md O21): texture and vertex colours as 6-bit values, a 5-bit one doubled and 1
+// added if not 0, multiplied as ((t + 1)(v + 1) - 1) / 64, rounding down. The pictures keep 5 bits a colour,
+// widened to 8 as the pictures' own are (c << 3 | c >> 2).
+vec3 six(vec3 c) {
+	vec3 five = floor(c * 31.0 + 0.5);
+	return five * 2.0 + step(0.5, five);
+}
 void main() {
-	outColor = passedColor * texture(image, passedUv);
+	vec4 texel = texture(image, passedUv);
+	vec3 product = floor(((six(texel.rgb) + 1.0) * (six(passedColor.rgb) + 1.0) - 1.0) / 64.0);
+	vec3 five = floor(product / 2.0);
+	outColor = vec4((five * 8.0 + floor(five / 4.0)) / 255.0, passedColor.a * texel.a);
 	// The DS draws nothing for a texel of alpha 0, not even depth, so what lies behind it still shows.
 	if (outColor.a <= 0.0) {
 		discard;

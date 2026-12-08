@@ -162,6 +162,19 @@ void testBasics(const render::Device &device, const render::Settings &settings, 
 		check(p && near(pixel(*p, width / 2, height / 2), {128, 128, 128, 255}, 8), name + ": linear texture");
 	}
 
+	// The DS's modulation (O21): texture (20, 10, 31) times vertex color (16, 31, 1), 5 bits each, as 6-bit values
+	// ((t + 1)(v + 1) - 1) / 64 = (22, 21, 3), shown at 5 bits, (11, 10, 1); an 8-bit product would be (84, 82, 8).
+	const auto expand = [](std::uint8_t five) { return static_cast<std::uint8_t>(five << 3 | five >> 2); };
+	auto tint = renderer->makeTexture({{1, 1}, {expand(20), expand(10), expand(31), 255}}, {});
+	check(tint.has_value(), name + ": a tinted texture");
+	if (tint) {
+		vertices.clear();
+		indices.clear();
+		quad(vertices, indices, -1, -1, 1, 1, 0.5f, {expand(16), expand(31), expand(1), 255}, {1, 1});
+		p = draw(*renderer, vertices, indices, {.texture = &*tint});
+		check(p && pixel(*p, 1, 1) == Color{expand(11), expand(10), expand(1), 255}, name + ": the DS's modulation");
+	}
+
 	// A texel of alpha 0 is not drawn at all, not even its depth, as on the DS: a farther quad drawn after it shows.
 	auto clear = renderer->makeTexture({{1, 1}, {255, 255, 255, 0}}, {});
 	check(clear.has_value(), name + ": a transparent texture");

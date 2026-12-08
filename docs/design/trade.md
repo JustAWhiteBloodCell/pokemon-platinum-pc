@@ -59,14 +59,19 @@ plane is 0 and its far plane would hide the far ball of phases 2 and 4), over th
 of the view; its alpha below 31 mixes it. In play
 `TradePlay::scene` draws the demo's frame this way. The picture of frame N draws the ball of N − 5 (`tradeBallShown`;
 trade.md, Pictures and frames). `trade_check.py` counts the pixels of `trade_screen_test`'s pictures with the ball
-that differ from the game's: 188 at 454, 294 and 310 at 654 and 704, 476, 351 and 440 at 804, 904 and 1104 (with the
-streaks), 117, 293, 75 and 22 at 1200, 1230, 1290 and 1320 (phase 2), 29, 110, 791 and 2075 at 1590, 1640, 1700
-and 1715 (phase 4, the last two a large ball near the swap, and at 1715 the sky behind it), 373 and 671 at 1840
-and 1960 (phase 5, the second with a wave) and 123 at 2204, all on the ball. The game also edges the ball in white near the
-camera (its 3D edge marking), which ours does not. The ball is lit: model 27's normals (`convert::MeshVertex::normal`), turned
-as the ball is, are lit by light 0 (`assets::lit`; models.md, Lighting; trade.md, Light). What still differs: the
-ball's edges, and colors one step darker than the game's where the texture is not white, because the renderer
-multiplies texture and vertex colors in 8 bits where the DS rounds them in 6 (open-items.md O21).
+that differ from the game's: 180 at 454, 284 and 290 at 654 and 704, 334, 325 and 405 at 804, 904 and 1104 (with the
+streaks), 117, 224, 65 and 21 at 1200, 1230, 1290 and 1320 (phase 2), 28, 100, 547 and 1446 at 1590, 1640, 1700
+and 1715 (phase 4, the last two a large ball near the swap, and at 1715 the sky behind it), 382 and 701 at 1840
+and 1960 (phase 5, the second with a wave) and 107 at 2204, all on the ball: 5,556 in all, 6,738 before the renderer
+multiplied colors as the DS does (below), when only 1840 and 1960 had fewer (373 and 671). The game also edges the ball
+in white near the camera (its 3D edge marking), which ours does not. The ball is lit: model 27's normals
+(`convert::MeshVertex::normal`), turned as the ball is, are lit by light 0 (`assets::lit`; models.md, Lighting;
+trade.md, Light). What still differs: the ball's edges.
+
+The renderer multiplies a texel by its vertex's color as the DS does (GBATEK's rule, public knowledge, a `guess` that
+the counts above support): each 5-bit color widened to 6 bits (doubled, plus 1 if not 0), then ((t + 1)(v + 1) − 1)
+/ 64, rounded down, and shown at 5 bits (`src/render/shaders/color.frag` and the OpenGL copy in `src/render/gl.cpp`;
+`tests/render_test.cpp`). A white vertex leaves a texel as it is.
 
 ## In play
 

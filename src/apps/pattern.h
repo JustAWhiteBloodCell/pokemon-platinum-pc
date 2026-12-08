@@ -41,7 +41,8 @@ class PatternView {
 public:
 	static constexpr std::uint32_t kBarWidth = 4;  // DS pixels
 	static constexpr std::uint32_t kCells = 16, kCellHeight = 8;
-	static constexpr std::array<std::uint8_t, 4> kBar{255, 64, 32, 255}, kLit{64, 255, 96, 255}, kUnlit{24, 24, 24, 255};
+	// Colors the renderer keeps: 5 bits each, widened to 8 (as the DS's are).
+	static constexpr std::array<std::uint8_t, 4> kBar{255, 66, 33, 255}, kLit{66, 255, 99, 255}, kUnlit{24, 24, 24, 255};
 
 	// The checkerboard, 16 by 16 texels in squares of 4.
 	static render::Picture checker();
