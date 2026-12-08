@@ -209,7 +209,20 @@ Result<std::uint16_t> hasBadgeAnswer(Machine &m) {
 	if (!m.input().badges) {
 		return fail("347 asks for the badges, and no save is given here");
 	}
-	return static_cast<std::uint16_t>((*m.input().badges >> *badge) & 1);
+	return static_cast<std::uint16_t>(((*m.input().badges | m.state().badgesGiven) >> *badge) & 1);
+}
+
+// 348 (game-scripts.md, Command 348): a badge, a value. Badges 8 and more were not seen to change anything.
+Result<Flow> onGiveBadge(Machine &m) {
+	auto badge = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	if (!badge) {
+		return std::unexpected(badge.error());
+	}
+	if (*badge >= kBadges) {
+		return fail(std::format("348: there is no badge {}", *badge));
+	}
+	m.state().badgesGiven = static_cast<std::uint8_t>(m.state().badgesGiven | 1u << *badge);
+	return Flow::Continue;
 }
 
 Result<std::uint16_t> giveItemAnswer(Machine &m) {
@@ -386,6 +399,7 @@ Result<std::uint16_t> readShoesAnswer(Machine &m) {
 void addPartyCommands(Commands &c) {
 	c.set(Command::HealParty, onHealParty);
 	c.set(Command::HasBadge, given(Command::HasBadge, hasBadgeAnswer));
+	c.set(Command::GiveBadge, onGiveBadge);
 	c.set(Command::GiveItem, given(Command::GiveItem, giveItemAnswer));
 	c.set(Command::TakeItem, given(Command::TakeItem, takeItemAnswer));
 	c.set(Command::BagRoom, given(Command::BagRoom, bagRoomAnswer));

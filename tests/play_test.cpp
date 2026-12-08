@@ -960,6 +960,12 @@ void grassToBattle(const rom::Image &image) {
 	PT_CHECK(!w.scripts().whiteOut && w.wild().money == 3500 && w.wild().party[0].hp == 1);
 	PT_CHECK(w.state().escape == (sim::Location{411, 116, 886, sim::Facing::Down}));
 	weak.scripts.whiteOut = false;
+	// 348's badges join the player's.
+	weak.scripts.badgesGiven = 0x01;
+	auto badged = apps::Game::create(image, weak);
+	PT_CHECK(badged.has_value() && (*badged)->step({}) && (*badged)->wild().badges == 0x01 &&
+			 (*badged)->scripts().badgesGiven == 0);
+	weak.scripts.badgesGiven = 0;
 
 	// A script's request for a trainer's battle (as 229 makes): the battle begins at once, the field waits, and its end
 	// gives the scripts the result and ends their wait. The trainer: the first single one with one Pokémon, no item,

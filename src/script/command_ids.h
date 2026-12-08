@@ -134,6 +134,7 @@ enum class Command : std::uint16_t {
 	ReadShoes = 345,
 	GiveShoes = 346,
 	HasBadge = 347,
+	GiveBadge = 348,
 	ReadFlag961 = 352,
 	SetFlag961 = 353,
 	ClearFlag961 = 354,

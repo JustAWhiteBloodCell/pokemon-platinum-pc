@@ -802,6 +802,8 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 		scripts.musicStopped = false;  // the new zone's music starts (game-scripts.md, Commands 80 and 81)
 		scripts.music.reset();
 	}
+	// The badges 348 gave (game-scripts.md, Command 348).
+	wild.badges = static_cast<std::uint8_t>(wild.badges | std::exchange(scripts.badgesGiven, 0));
 	// The bag changes the scripts made this step (123, 124).
 	if (auto applied = applyItems(wild.bag, wildWorld_->itemPockets, scripts.items); !applied) {
 		return std::unexpected(applied.error());

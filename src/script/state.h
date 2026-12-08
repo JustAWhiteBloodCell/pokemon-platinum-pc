@@ -607,6 +607,8 @@ struct ScriptState {
 		none.fill(kBackdropNotOwned);
 		return none;
 	}();
+	// The badges 348 gave, a bit each, for whoever holds the badges to add and clear; 347 counts them as held.
+	std::uint8_t badgesGiven = 0;
 	// Asked by 235: the white-out a lost battle gives (wake at the respawn, its common script), for whoever runs the
 	// field to make and clear (game-scripts.md, Command 235).
 	bool whiteOut = false;
