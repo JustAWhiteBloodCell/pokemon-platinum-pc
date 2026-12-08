@@ -69,6 +69,7 @@ class Case(NamedTuple):
 	ball: int = 0         # throw this ball's item every turn in place of A
 	heal: int = 0         # use this item on the first member on every turn that begins with it hurt, else A
 	player_hp: tuple = ()  # the first member's HP and maximum HP in every copy of its entry, before anything else
+	flags: int | None = None  # the trainer AI's flags word, written over the trainer's at every choice
 
 
 def u16(v: int) -> bytes:
@@ -381,6 +382,27 @@ CASES.update({
 	                          {**SOLID, (1, 0x0C): u16(33) + u16(BIDE), (1, 0x2C): bytes([30, 10])}) for k in range(6)},
 })
 
+# The trainer AI's flags 2, 3 and 10 with stat moves (battle.md, Flag 2; Flag 3; Flag 10), the flags written over the
+# trainer's at every choice: the trainer's Pokémon with Tackle beside Growl, Leer, Charm, String Shot or Sand Attack
+# under flags 0 and 2, at full HP and with both sides hurt (the player at 50%, the trainer at 66%), and String Shot
+# with the trainer's Pokémon the faster; Growl and Withdraw under flags 0 and 3; String Shot, Scary Face and Growl
+# under flags 0 and 10. 300 HP.
+GROWL, LEER, CHARM, STRING_SHOT, SAND_ATTACK, SCARY_FACE, WITHDRAW = 45, 43, 204, 81, 28, 184, 110
+LOW = {(0, HP): u16(150), (1, HP): u16(200)}
+FAST = {(1, SPEED): u16(30)}
+FLAG_CASES = (
+	("f2-growl", 0x5, GROWL, {}), ("f2-growl-low", 0x5, GROWL, LOW), ("f2-leer", 0x5, LEER, {}),
+	("f2-leer-low", 0x5, LEER, LOW), ("f2-charm", 0x5, CHARM, {}), ("f2-charm-low", 0x5, CHARM, LOW),
+	("f2-string", 0x5, STRING_SHOT, {}), ("f2-string-fast", 0x5, STRING_SHOT, FAST), ("f2-sand", 0x5, SAND_ATTACK, {}),
+	("f2-sand-low", 0x5, SAND_ATTACK, LOW), ("f3-growl", 0x9, GROWL, {}), ("f3-withdraw", 0x9, WITHDRAW, {}),
+	("f10-string", 0x401, STRING_SHOT, {}), ("f10-scary", 0x401, SCARY_FACE, {}), ("f10-growl", 0x401, GROWL, {}),
+)
+CASES.update({
+	f"{name}{k}": Case(TRAINER, (0x96800000 + 0x1000000 * i + 0x4C5D6E5 * k) & 0xFFFFFFFF, None, 6,
+	                   {**SOLID, **extra, (1, 0x0C): u16(33) + u16(move), (1, 0x2C): bytes([30, 30])}, flags=flags)
+	for i, (name, flags, move, extra) in enumerate(FLAG_CASES) for k in range(4)
+})
+
 # The trainer's party in RAM (two copies; the count is the word before each), in battle-jit.dst.
 TRAINER_PARTIES = (0x022A94D4, 0x022C9FF8)
 ENTRY = 236
@@ -498,8 +520,14 @@ def run_case(rom: str, name: str, out: Path) -> None:
 
 	n.hook("write", BATTLE_RNG, on_draw, size=4)
 	# The flags word, read just after the choice stores it (battle_ai.py).
-	n.hook("exec", FLAGS_STORED, lambda a, s: flags.append(n.u32(n.u32(AI_FLAGS_AT[0]) + AI_FLAGS_AT[1]))
-	       if not flags else None)
+	def flags_stored(a, s):
+		at = n.u32(AI_FLAGS_AT[0]) + AI_FLAGS_AT[1]
+		if case.flags is not None:
+			n.w32(at, case.flags)
+		if not flags:
+			flags.append(n.u32(at))
+
+	n.hook("exec", FLAGS_STORED, flags_stored)
 	# A battler's PP and its Bide bits (+0x70 & 0x1300, which change only as its own move begins: battle.md, Bide), or
 	# None while the trainer's battler is not the one the turn began with (a switch out).
 	species = [0]

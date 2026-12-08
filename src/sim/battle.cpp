@@ -506,7 +506,7 @@ Result<std::uint8_t> chooseTrainer(BattleState &state, const Data &data, std::op
 	for (int i = 0; i < 4; ++i) {
 		state.rng.next();  // one per slot; nothing seen depended on them (battle.md, the trainer's draw 1)
 	}
-	auto scored = scoreMoves(state.rng, state.battlers[1], state.battlers[0], state.aiFlags, data);
+	auto scored = scoreMoves(state.rng, state.battlers[1], state.battlers[0], state.aiFlags, state.turns, data);
 	if (!scored) {
 		return std::unexpected(scored.error());
 	}
@@ -2022,6 +2022,7 @@ Result<BattleState> load(std::span<const std::uint8_t> bytes) {
 }
 
 Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battler &target, std::uint32_t flags,
+                                      std::uint32_t turn,
                                       const Data &data, const Battler *partner, const Battler *targetPartner) {
 	std::array<int, 4> score{};
 	std::array<const Move *, 4> moves{};
@@ -2072,14 +2073,26 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 			            "measured");
 		}
 		const auto change = statChange(**m);
-		if (change && !statLowering(**m)) {
-			// Only flags 0, 1, 5, 7 and 9 are measured with the other stat moves (O90).
-			for (const std::uint32_t flag : {2u, 3u, 10u}) {
-				if ((flags >> flag & 1) != 0) {
-					return fail(std::format("battle: trainer AI flag {} with a move of effect {} is not measured", flag,
-					                        (*m)->effect));
+		if (change && change->self && (flags >> 2 & 1) != 0) {
+			// Flag 2's blocks for a raise are not measured (O90).
+			return fail(std::format("battle: trainer AI flag 2 with a move of effect {} is not measured", (*m)->effect));
+		}
+		if (change && !change->self && (flags >> 2 & 1) != 0) {
+			// Flag 2 reads the class of the target's main move, which is not measured: only a target whose damaging
+			// moves are all physical (battle.md, Flag 2).
+			for (const std::uint16_t id : target.moves) {
+				if (id != 0 && id < data.moves.size() && data.moves[id].kind == 1 && data.moves[id].power > 0) {
+					return fail("battle: trainer AI flag 2 with a stat drop at a target with a special move is not "
+					            "measured");
 				}
 			}
+			if (change->stage == SpAttack ||
+			    (change->stage == Speed && orderSpeed(self) == orderSpeed(target))) {
+				return fail("battle: trainer AI flag 2 with a special attack drop, or a speed drop at equal speeds, is "
+				            "not measured");
+			}
+		}
+		if (change && !statLowering(**m)) {
 			constexpr std::uint8_t simple = 86, noGuard = 99;
 			const bool aim = change->stage == Accuracy || change->stage == Evasion;
 			if (self.ability == simple || (aim && (self.ability == noGuard || target.ability == noGuard))) {
@@ -2177,11 +2190,60 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 					}
 				}
 				break;
-			case 2:
+			case 2: {
 				if (m->effect == bide && self.hp * 100u / self.maxHp <= 90) {
 					score[s] -= 2;  // battle.md, Bide
 				}
+				const auto change = statChange(*m);
+				if (!change || change->self) {
+					break;
+				}
+				// The stat-drop blocks (battle.md, Flag 2).
+				const std::uint32_t own = self.hp * 100u / self.maxHp, theirs = target.hp * 100u / target.maxHp;
+				switch (change->stage) {
+				case Attack:
+					if (target.stages[Attack] != neutralStage) {
+						score[s] -= own > 90 ? 1 : 2;
+						if (target.stages[Attack] <= 3) {
+							chance(s, 50, -2);
+						}
+					}
+					score[s] -= theirs <= 70 ? 2 : 0;
+					break;
+				case Defence:
+				case SpDefence:
+				case Evasion:
+					if (own < 70 || target.stages[change->stage] <= 3) {
+						chance(s, 50, -2);
+					}
+					score[s] -= theirs <= 70 ? 2 : 0;
+					break;
+				case Speed:
+					if (orderSpeed(target) > orderSpeed(self)) {
+						chance(s, 70, 2);
+					} else {
+						score[s] -= 3;
+					}
+					break;
+				case Accuracy:
+					if (own < 70 || theirs <= 70) {
+						chance(s, 100, -1);
+					}
+					if (self.stages[Accuracy] <= 4) {
+						chance(s, 80, -2);
+					}
+					if (own <= 70 && target.stages[Accuracy] != neutralStage) {
+						if (own < 40 || theirs < 40) {
+							score[s] -= 2;
+						} else {
+							chance(s, 70, -2);
+						}
+					}
+					break;
+				default: break;
+				}
 				break;
+			}
 			case 1:
 				if (!status) {
 					if (estimated[s] < best) {
@@ -2193,7 +2255,8 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 				}
 				break;
 			case 3:
-				if (lowers) {
+				// The first turn only, the set-up effects of its list (battle.md, Flag 3).
+				if (turn == 0 && (statChange(*m) || m->effect == confuse || m->effect == paralyse)) {
 					chance(s, 80, 2);
 				}
 				break;
@@ -2231,11 +2294,14 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 				break;
 			}
 			case 9: score[s] += 5; break;
-			case 10:
-				if (lowers) {
+			case 10: {
+				// The effects of its list (battle.md, Flag 10).
+				constexpr std::array<std::uint16_t, 12> listed{1, 18, 19, 23, 24, 49, 58, 59, 60, 62, 66, 67};
+				if (std::ranges::contains(listed, m->effect)) {
 					chance(s, 128, 2);
 				}
 				break;
+			}
 			default: break;
 			}
 		}

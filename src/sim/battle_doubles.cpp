@@ -428,7 +428,7 @@ Result<Choice> chooseEnemy(DoubleState &state, std::uint8_t battler, const Data 
 			continue;
 		}
 		const std::uint8_t ally = battler ^ 2u;
-		auto scored = scoreMoves(state.rng, self, state.battlers[i], state.aiFlags | doubleFlag, data,
+		auto scored = scoreMoves(state.rng, self, state.battlers[i], state.aiFlags | doubleFlag, state.turns, data,
 		                         standing(state, ally) ? &state.battlers[ally] : nullptr, &state.battlers[i ^ 2u]);
 		if (!scored) {
 			return std::unexpected(scored.error());

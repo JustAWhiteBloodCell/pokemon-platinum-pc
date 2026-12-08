@@ -593,6 +593,34 @@ seed 100 each with five draws (flag 0 over 200 seeds, flags 2, 4, 6 and 8 over 6
 the tool); what a flag does in other situations (other
 moves, effects, HP, stages, weather, turns) is a `guess` from the explainer's reading until a run shows it.
 
+**Flags 2, 3 and 10 with stat moves.** The explainer reads flag 2 as a list of effects, with no part every move
+passes through; in its stat-drop blocks (a draw "N" below adds the change when the draw's low byte is N or more, as
+the table's):
+
+- Attack down (18, 58: Growl, Charm): with the target's attack stage not 6, -1, -2 when the AI's HP is at 90% or
+  less, then draw 50, -2 when that stage is 3 or less; then -2 when the target's HP is at 70% or less; then draw
+  128, -2 when the target's main move is special (the explainer's guess at what it reads).
+- Defence, special defence and evasion down (19, 59; 22, 62; 24, 64): draw 50, -2 when the AI's HP is under 70% or
+  the target's stage is 3 or less; then -2 when the target's HP is at 70% or less.
+- Speed down (20, 60): draw 70, +2 when the target is the faster, else -3 with no draw.
+- Accuracy down (23, 63): draw 100, -1 when the AI's HP is under 70% or the target's at 70% or less; draw 80, -2
+  when the AI's own accuracy stage is 4 or less; then, with the AI's HP at 70% or less and the target's accuracy
+  stage not 6, -2 when either HP is under 40%, else draw 70, -2. Other steps read conditions the engine refuses (bad
+  poison, Leech Seed, Ingrain, Curse).
+
+Flag 3 adds draw 80, +2 on the battle's first turn only, for the set-up effects of its list (every stat-stage effect
+the engine plays, Defense Curl, confusion and Thunder Wave among them). Flag 10 adds draw 128, +2 for the effects of
+its list: 1, 18, 19, 23, 24, 49, 58, 59, 60, 62, 66 and 67, not String Shot's 20.
+
+`confirmed`: `battle_turns.py`'s f2, f3 and f10 cases, the flags written over the trainer's at every choice (`Case`'s
+`flags`), the trainer's Pokémon with Tackle beside Growl, Leer, Charm, String Shot or Sand Attack under flags 0 and 2,
+at full HP and with both sides hurt, String Shot with the trainer's Pokémon the faster; Growl and Withdraw under
+flags 0 and 3; String Shot, Scary Face and Growl under flags 0 and 10: 60 cases, 360 of 360 turns the same. With
+the rules before these (flag 3 on every turn, flag 2 scoring nothing, flag 10 for 18 and 19 only), 13 of the 15
+kinds of case differ. The main move's class is not measured: the engine refuses flag 2's stat drops at a target
+with a special damaging move, a special attack drop, and a speed drop at equal speeds. Flag 2's raises are not
+measured (O90).
+
 **Test.** `battle_ai.py prove ROM` runs each case above over 300 seeds, from a fixed Python generator, and passes
 when the model predicts every seed's slot and number of draws, and the slot counts pass a chi-square goodness-of-fit
 test against the model's exact distribution at p ≥ 0.001. Its last run (all 18 cases, 300 seeds each, every seed's
@@ -1047,7 +1075,8 @@ What the battle's last screens draw, and the money message's text, are not follo
 the trainer flags of the table above for moves of effect 0, 18 and 19), `force_enemy` as an input that replaces the
 choice after the AI has drawn, turn order, damage with stages and critical hits, accuracy, PP and the draws of a turn.
 Anything not measured is refused with an error that names it: other move effects, a speed tie, the trainer AI's
-flags 2, 3 and 10 with a stat-stage move other than 18 and 19, flag 7 with only status moves, a trainer flag not in the table, a fleeing trainer.
+flag 2 with a stat raise, or a stat drop at a target with a special move (Flags 2, 3 and 10 with stat moves), flag 7
+with only status moves, a trainer flag not in the table, a fleeing trainer.
 
 **Test.** `tools/harness/battle_turns.py compare ROM` plays 134 cases in the game (interpreter, the battle generator
 pinned, the player using slot 0 every turn, the enemy forced in 20 of them): wild and trainer, as the battles come, with
@@ -1064,8 +1093,8 @@ It records the battlers and the generator at the end of every turn; `tests/battl
 the engine from the same start and seed and compares, turn by turn, both battlers (HP, PP, stages and every other
 field, the status word too), who moved first or whether the player got away or caught the Pokémon, and the generator (not when a faint ends the battle). Last
 run, every case of the file at once (these and the stat-stage, Quick Attack, paralysis, confusion, drain, sleep and
-Thunder Wave, flinch, fixed-damage, multi-hit, recoil, swift, burn, wheel, poison, stomp, wrap, drop and bide cases:
-524 cases): **3570 of 3570 turns the same**, among them 246 critical hits, 434 misses, 92 faints, 53 turns forced against
+Thunder Wave, flinch, fixed-damage, multi-hit, recoil, swift, burn, wheel, poison, stomp, wrap, drop, bide and flag
+cases: 584 cases): **3930 of 3930 turns the same**, among them 246 critical hits, 479 misses, 92 faints, 53 turns forced against
 the AI's choice, 31 runs of which 12 got away, 6 switches, 26 send-ins after a faint, 11 trainer switches out, 64
 balls thrown (155 shakes, 29 caught), 78 items used, 8 paralysed by Thunder Shock, 42 fully paralysed, 51 confused, 57
 self-hits, 71 drains, 92 statuses given by a move, 91 turns asleep, 69 flinch chances passed, 179 strikes of multi-hit
@@ -1213,10 +1242,9 @@ the Turtwigs (Grass), 60 turns, 120 enemy choices the same; for the double step:
 (Fire) against the Turtwigs, 30 turns, 60 enemy choices the same. The four-times step is `likely`. The ally at 0% is `likely` (no case has a fallen player battler then).
 
 **The ROM's trainers.** `battle_doubles_test` (with PT_ROM) lists, for each of the 28 trainers of battle kind 2, the
-moves a double battle does not play and the AI's refusals on its first choice. 13 have none: 112, 155, 165, 182,
-207, 223, 290, 368, 533 and 795-798. The rest use, most often, effect 6 (4 trainers: there in moves aimed at
-every other battler, Discharge), 148, 192, 211 and 265 (3 each), and other effects (1 or 2 each); trainer 15 stops at
-its AI's flag 2 with Charm (effect 58; O90).
+moves a double battle does not play and the AI's refusals on its first choice. 14 have none: 15, 112, 155, 165,
+182, 207, 223, 290, 368, 533 and 795-798. The rest use, most often, effect 6 (4 trainers: there in moves aimed at
+every other battler, Discharge), 148, 192, 211 and 265 (3 each), and other effects (1 or 2 each).
 `tests/play_test.cpp` (doublesThrough) plays trainer 112's battle from a script's request through `apps::Game`, as
 pt_play does, against three level 30 Turtwigs, the first at 1 HP: a win in 3 turns, the third Turtwig sent in for
 the first, the result given to the scripts. Synthetic members and a pinned seed: the game's own run of it is not
