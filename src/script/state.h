@@ -764,6 +764,9 @@ struct ScriptState {
 	// The message is the field's, not a script's: the registered item's (field-movement.md, The bicycle). It
 	// holds the player until it is closed by A, B or a direction.
 	bool fieldNote = false;
+	// Asked by 332: the respawn id a loss wakes the player at (0: none asked), for whoever holds it to take and clear
+	// (game-scripts.md, Command 332).
+	std::uint16_t respawnGiven = 0;
 
 	bool operator==(const ScriptState &) const = default;
 };

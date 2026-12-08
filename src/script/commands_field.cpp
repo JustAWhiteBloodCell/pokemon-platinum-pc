@@ -410,6 +410,16 @@ Result<Flow> onResetLift(Machine &m) {
 	return Flow::Continue;
 }
 
+// 332 (game-scripts.md, Command 332): the respawn id (a value; a variable works in its place), written as it is.
+Result<Flow> onSetRespawn(Machine &m) {
+	auto read = values<1>(m);
+	if (!read) {
+		return std::unexpected(read.error());
+	}
+	m.state().respawnGiven = (*read)[0];
+	return Flow::Continue;
+}
+
 // 713 (game-scripts.md, Commands 713 and 714): the game zeroes the gym's saved count, and the gym's set-up, which runs
 // after it on every entry, copies kGymTurnVariable over it. The engine keeps only the variable, so nothing changes.
 Result<Flow> onResetGym(Machine &) { return Flow::Continue; }
@@ -439,6 +449,7 @@ void addFieldCommands(Commands &c) {
 	c.set(Command::CountDown, onCountDown);
 	c.set(Command::RestartField, onRestartField);
 	c.set(Command::BlankScreens, onBlankScreens);
+	c.set(Command::SetRespawn, onSetRespawn);
 	c.set(Command::PickWarps, onPickWarps);
 	c.set(Command::WarpPlayer, onWarpPlayer);
 	c.set(Command::MarkSpot, onMarkSpot);

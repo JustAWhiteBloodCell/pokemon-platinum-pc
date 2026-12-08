@@ -145,6 +145,7 @@ enum class Command : std::uint16_t {
 	HasWatchApp = 308,
 	OpenBadgeShop = 327,
 	OpenShop = 328,
+	SetRespawn = 332,
 	GetGender = 333,
 	HealParty = 334,
 	BlankScreens = 337,
