@@ -653,13 +653,13 @@ void moveSurvey() {
 		records += d.moves[m].pp > 0;
 		damage += battle::damaging(d.moves[m]);
 		stat += battle::statChange(d.moves[m]).has_value();
-		confusing += d.moves[m].effect == battle::confuse;
-		statusMoves += d.moves[m].effect == battle::putToSleep || d.moves[m].effect == battle::paralyse;
-		fixed += d.moves[m].effect == battle::levelDamage || d.moves[m].effect == battle::sonicBoom;
-		multi += d.moves[m].effect == battle::multiHit && d.moves[m].kind < 2;
-		bides += d.moves[m].effect == battle::bide;
-		chants += d.moves[m].effect == battle::luckyChant || d.moves[m].effect == battle::lockOn ||
-		          d.moves[m].effect == battle::teleport;
+		confusing += d.moves[m].effect == battle::effect::confuse;
+		statusMoves += d.moves[m].effect == battle::effect::putToSleep || d.moves[m].effect == battle::effect::paralyse;
+		fixed += d.moves[m].effect == battle::effect::levelDamage || d.moves[m].effect == battle::effect::sonicBoom;
+		multi += d.moves[m].effect == battle::effect::multiHit && d.moves[m].kind < 2;
+		bides += d.moves[m].effect == battle::effect::bide;
+		chants += d.moves[m].effect == battle::effect::luckyChant || d.moves[m].effect == battle::effect::lockOn ||
+		          d.moves[m].effect == battle::effect::teleport;
 	}
 	std::printf("wild_test: single battles play %d of %d move records: %d damaging, %d stat-stage, %d confusing, %d "
 	            "putting to sleep or paralysing, %d of fixed damage, %d multi-hit, %d Bide, %d Lucky Chant, Lock-On or Teleport\n",

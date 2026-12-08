@@ -418,7 +418,7 @@ or item with a status.
 ## Freeze
 
 **The thaw.** A frozen battler (status bit 0x20) draws once at its move attempt, after the sleep check and before the
-confusion coin: with r % 5 == 0 it thaws and moves; otherwise it uses no PP, makes no other draw and the action ends
+confusion coin (the draw from 0x0224E92F, as the explainer reads it): with r % 5 == 0 it thaws and moves; otherwise it uses no PP, makes no other draw and the action ends
 with the one pair of a miss (in a double battle, the move's end pass). Flame Wheel and Sacred Fire (effect 125) and
 Flare Blitz (253) still take the draw, and on a failure thaw the user and go on. The draw comes before a flinch: a
 battler both frozen and flinched draws, then loses its move either way. There is no draw at the turn's end.

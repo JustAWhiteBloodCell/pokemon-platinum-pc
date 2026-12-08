@@ -10,6 +10,7 @@
 #include "formats/species.h"
 #include "formats/trainer.h"
 #include "rom/rom.h"
+#include "sim/battle/constants.h"
 #include "sim/rng.h"
 
 // A single battle, one Pokémon a side, turn by turn (docs/re/battle.md). Only what the harness has shown is played;
@@ -20,43 +21,7 @@ namespace pt::sim::battle {
 using rom::Error;
 using rom::Result;
 
-inline constexpr std::uint8_t neutralStage = 6;
-inline constexpr std::uint8_t runAway = 0x32;  // the ability that always escapes (battle.md, Running)
-inline constexpr std::uint32_t paralysed = 0x40;  // the status word's bit (battle.md, Paralysis)
-inline constexpr std::uint16_t paralysisChance = 6;  // the effect: damage, then the record's chance to paralyse
-inline constexpr std::uint32_t confusionTurns = 0x7;  // the condition word's counter (battle.md, Confusion)
-inline constexpr std::uint32_t curled = 0x40000000;   // the condition word's bit Defense Curl sets (battle.md, Battlers)
-inline constexpr std::uint16_t confuse = 49;           // the effect: confuse the target
-inline constexpr std::uint16_t confusionChance = 76;   // the effect: damage, then the record's chance to confuse
-inline constexpr std::uint16_t drain = 3;              // the effect: damage, and the user regains half of it
-inline constexpr std::uint32_t sleepTurns = 0x7;      // the status word's sleep counter (battle.md, Sleep)
-inline constexpr std::uint16_t putToSleep = 1;         // the effect: the target falls asleep
-inline constexpr std::uint16_t paralyse = 67;          // the effect: the target is paralysed (Thunder Wave)
-inline constexpr std::uint16_t flinchChance = 31;      // the effect: damage, then the record's chance to flinch
-inline constexpr std::uint16_t levelDamage = 87;       // the effect: damage equal to the user's level
-inline constexpr std::uint16_t multiHit = 29;          // the effect: 2-5 strikes of damage
-inline constexpr std::uint16_t sonicBoom = 130;        // the effect: 20 damage
-inline constexpr std::uint16_t teleport = 153;         // the effect: flee a wild battle; fails in a trainer's
-inline constexpr std::uint16_t luckyChant = 240;       // the effect: no critical hits on the user's side for 5 turns
-inline constexpr std::uint16_t lockOn = 94;            // the effect: the user's next move at the target cannot miss
-inline constexpr std::uint16_t recoil = 48;            // the effect: damage, and the user loses a quarter of it
-inline constexpr std::uint16_t neverMiss = 17;         // the effect: damage with no accuracy check (Swift)
-inline constexpr std::uint32_t poisoned = 0x08, burned = 0x10;  // the status word's bits (battle.md, Burn and poison)
-inline constexpr std::uint16_t poisonChance = 2;       // the effect: damage, then the record's chance to poison
-inline constexpr std::uint16_t burnChance = 4;         // the effect: damage, then the record's chance to burn
-inline constexpr std::uint16_t burnAndThaw = 125;      // the effect: as burnChance; a frozen user thaws (Flame Wheel)
-inline constexpr std::uint16_t stomp = 150;            // the effect: damage, then the record's chance to flinch
-inline constexpr std::uint16_t twister = 146;          // the effect: damage, then the record's chance to flinch
-inline constexpr std::uint16_t iceFang = 274;          // the effect: damage, then a chance to freeze and one to flinch
-inline constexpr std::uint16_t flareBlitz = 253;       // the effect: recoil and a burn chance; a frozen user thaws
-inline constexpr std::uint16_t trap = 42;              // the effect: damage, then the target is held (Wrap, Bind)
-inline constexpr std::uint32_t trapTurns = 0xE000;     // the condition word's trap counter (battle.md, Wrap and Bind)
-inline constexpr std::uint16_t bide = 26;              // the effect: two turns of storing damage, then twice it back
-inline constexpr std::uint32_t bideLock = 0x1000, bideTurns = 0x300;  // the condition word's bits (battle.md, Bide)
 enum Stage : std::uint8_t { Hp = 0, Attack, Defence, Speed, SpAttack, SpDefence, Accuracy, Evasion };
-// Effects 68-73: damage, then the record's chance to lower one of the target's stages by 1 (battle.md, Stat drops by
-// chance), in the order attack, defence, speed, special attack, special defence, accuracy.
-inline constexpr std::uint16_t lowerChanceFirst = 68, lowerChanceLast = 73;
 
 // The fields of a battler the turn reads and writes, as the game keeps them (battle.md, "Battlers").
 struct Battler {
@@ -90,7 +55,7 @@ enum class Kind : std::uint8_t { Wild = 0, Trainer = 1 };
 struct BattleState {
 	Kind kind = Kind::Wild;
 	std::array<Battler, 2> battlers{};  // 0 the player's, 1 the enemy's
-	Lcg rng{};                          // the battle's own generator (0x022C1DE0 in the game)
+	Lcg rng{};                          // the battle's own generator
 	std::uint32_t aiFlags = 0;          // the trainer's (trainers.md); 0 for a wild battle
 	// Whether a damaging move draws for a critical hit: bit 0 of the game's battle word +0x240C, clear. Set in the
 	// first trainer battle, clear in the wild one; what sets it at a battle's start is not known (open-items.md, O38).
@@ -251,9 +216,6 @@ inline constexpr std::uint32_t classGendersAddress = 0x020F0714;
 
 // The balls whose catch rate is measured (battle.md, Catching).
 inline constexpr std::uint16_t masterBall = 1, ultraBall = 2, greatBall = 3, pokeBall = 4;
-// A status as the game's battler keeps it at +0x6C: bits 0-2 sleep's turns, then poison, burn, freeze, paralysis and
-// bad poison (battle.md, Catching).
-inline constexpr std::uint32_t sleepBits = 0x07, freezeBit = 0x20, otherStatusBits = 0xD8;
 // The catch value (battle.md, Catching): the species' rate × the ball's rate in tenths ÷ 10, rounded down, then
 // × (3 × maximum HP − 2 × HP) ÷ (3 × maximum HP), rounded down, then × 2 for sleep or freeze or × 3 ÷ 2 for the other
 // statuses. 255 or more

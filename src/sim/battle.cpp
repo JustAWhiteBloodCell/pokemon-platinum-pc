@@ -18,9 +18,6 @@ std::unexpected<Error> fail(std::string message) {
 using formats::move::Move;
 using formats::move::TypeTable;
 
-// Move effects the turn plays (moves.md: the record's effect word), besides statChange's. Anything else is refused.
-constexpr std::uint16_t plainDamage = 0, lowerAttack = 18, lowerDefence = 19;
-constexpr std::uint16_t priorityDamage = 103;  // Quick Attack's: plain damage, the priority from the move record
 
 // A stage scales a stat by tenths, rounded down (battle.md, "Stages"): 10/40 at stage 0 up to 40/10 at 12.
 constexpr std::array<std::array<std::uint8_t, 2>, 13> stageRatio{{{10, 40},
@@ -60,7 +57,7 @@ std::optional<std::uint8_t> bideSlot(const Battler &b, const Data &data) {
 		return std::nullopt;
 	}
 	for (std::uint8_t s = 0; s < 4; ++s) {
-		if (b.moves[s] != 0 && b.moves[s] < data.moves.size() && data.moves[b.moves[s]].effect == bide) {
+		if (b.moves[s] != 0 && b.moves[s] < data.moves.size() && data.moves[b.moves[s]].effect == effect::bide) {
 			return s;
 		}
 	}
@@ -68,52 +65,51 @@ std::optional<std::uint8_t> bideSlot(const Battler &b, const Data &data) {
 }
 
 bool statLowering(const Move &m) {
-	return m.effect == lowerAttack || m.effect == lowerDefence;
+	return m.effect == effect::lowerAttack || m.effect == effect::lowerDefence;
 }
 
 std::optional<StatChange> statChange(const Move &m) {
 	// battle.md, Stat-stage moves: the effects with a stat-stage script; the numbers between them are other scripts.
 	switch (m.effect) {
-	case 10: return StatChange{Attack, 1, true};
-	case 11: return StatChange{Defence, 1, true};
-	case 13: return StatChange{SpAttack, 1, true};
-	case 16: return StatChange{Evasion, 1, true};
-	case 18: return StatChange{Attack, -1, false};
-	case 19: return StatChange{Defence, -1, false};
-	case 20: return StatChange{Speed, -1, false};
-	case 23: return StatChange{Accuracy, -1, false};
-	case 24: return StatChange{Evasion, -1, false};
-	case 50: return StatChange{Attack, 2, true};
-	case 51: return StatChange{Defence, 2, true};
-	case 52: return StatChange{Speed, 2, true};
-	case 53: return StatChange{SpAttack, 2, true};
-	case 54: return StatChange{SpDefence, 2, true};
-	case 58: return StatChange{Attack, -2, false};
-	case 59: return StatChange{Defence, -2, false};
-	case 60: return StatChange{Speed, -2, false};
-	case 62: return StatChange{SpDefence, -2, false};
-	case 156: return StatChange{Defence, 1, true};  // Defense Curl
-	case 211: return StatChange{SpAttack, 1, true, SpDefence};  // Calm Mind
+	case effect::raiseAttack: return StatChange{Attack, 1, true};
+	case effect::raiseDefence: return StatChange{Defence, 1, true};
+	case effect::raiseSpAttack: return StatChange{SpAttack, 1, true};
+	case effect::raiseEvasion: return StatChange{Evasion, 1, true};
+	case effect::lowerAttack: return StatChange{Attack, -1, false};
+	case effect::lowerDefence: return StatChange{Defence, -1, false};
+	case effect::lowerSpeed: return StatChange{Speed, -1, false};
+	case effect::lowerAccuracy: return StatChange{Accuracy, -1, false};
+	case effect::lowerEvasion: return StatChange{Evasion, -1, false};
+	case effect::sharplyRaiseAttack: return StatChange{Attack, 2, true};
+	case effect::sharplyRaiseDefence: return StatChange{Defence, 2, true};
+	case effect::sharplyRaiseSpeed: return StatChange{Speed, 2, true};
+	case effect::sharplyRaiseSpAttack: return StatChange{SpAttack, 2, true};
+	case effect::sharplyRaiseSpDefence: return StatChange{SpDefence, 2, true};
+	case effect::harshlyLowerAttack: return StatChange{Attack, -2, false};
+	case effect::harshlyLowerDefence: return StatChange{Defence, -2, false};
+	case effect::harshlyLowerSpeed: return StatChange{Speed, -2, false};
+	case effect::harshlyLowerSpDefence: return StatChange{SpDefence, -2, false};
+	case effect::defenseCurl: return StatChange{Defence, 1, true};  // Defense Curl
+	case effect::calmMind: return StatChange{SpAttack, 1, true, SpDefence};  // Calm Mind
 	default: return std::nullopt;
 	}
 }
 
 bool damaging(const Move &m) {
-	return (m.effect == plainDamage || m.effect == priorityDamage || m.effect == paralysisChance ||
-	        m.effect == confusionChance || m.effect == drain || m.effect == flinchChance || m.effect == recoil || m.effect == neverMiss || m.effect == poisonChance ||
-	        m.effect == burnChance || m.effect == burnAndThaw || m.effect == stomp || m.effect == trap || m.effect == twister ||
-	        m.effect == iceFang ||
-	        (m.effect >= lowerChanceFirst && m.effect <= lowerChanceLast)) &&
+	return (m.effect == effect::plainDamage || m.effect == effect::priorityDamage || m.effect == effect::paralysisChance ||
+	        m.effect == effect::confusionChance || m.effect == effect::drain || m.effect == effect::flinchChance || m.effect == effect::recoil || m.effect == effect::neverMiss || m.effect == effect::poisonChance ||
+	        m.effect == effect::burnChance || m.effect == effect::burnAndThaw || m.effect == effect::stomp || m.effect == effect::trap || m.effect == effect::twister ||
+	        m.effect == effect::iceFang ||
+	        (m.effect >= effect::lowerAttackChance && m.effect <= effect::lowerAccuracyChance)) &&
 	       m.kind != 2 &&
 	       m.power > 0;
 }
 
 Result<bool> keptByAbility(const Battler &target, Stage stage) {
-	constexpr std::uint8_t keenEye = 51, clearBody = 29, hyperCutter = 52, whiteSmoke = 73;
-	if (target.ability == clearBody || target.ability == whiteSmoke || (target.ability == hyperCutter && stage == Attack)) {
+	if (target.ability == ability::clearBody || target.ability == ability::whiteSmoke || (target.ability == ability::hyperCutter && stage == Attack)) {
 		return fail(std::format("battle: lowering a stage of a battler with ability {} is not measured", target.ability));
 	}
-	return target.ability == keenEye && stage == Accuracy;
+	return target.ability == ability::keenEye && stage == Accuracy;
 }
 
 std::uint32_t orderSpeed(const Battler &b) {
@@ -122,25 +118,23 @@ std::uint32_t orderSpeed(const Battler &b) {
 }
 
 bool cannotMove(Lcg &rng, const Battler &b) {
-	return (b.status & paralysed) != 0 && rng.next() % 4 == 0;  // 0x0224EC8F
+	return (b.status & paralysed) != 0 && rng.next() % 4 == 0;
 }
 
 Result<bool> chanceToParalyse(Lcg &rng, Battler &user, Battler &target, const Move &move) {
-	constexpr std::uint8_t sereneGrace = 32;
-	if (user.ability == sereneGrace) {
+	if (user.ability == ability::sereneGrace) {
 		return fail("battle: a paralysis chance with Serene Grace is not measured");
 	}
-	// 0x022538B3, drawn before the target's HP and status are checked (battle.md, Paralysis).
+	// Drawn before the target's HP and status are checked (battle.md, Paralysis).
 	if (rng.next() % 100 >= move.effectChance || target.status != 0 || target.hp == 0) {
 		return false;
 	}
-	constexpr std::uint8_t limber = 7, shieldDust = 19, synchronize = 28;
-	if (target.ability == limber || target.ability == shieldDust) {
+	if (target.ability == ability::limber || target.ability == ability::shieldDust) {
 		return fail(std::format("battle: paralysis of a battler with ability {} is not measured", target.ability));
 	}
 	target.status |= paralysed;
-	if (target.ability == synchronize && user.status == 0) {  // passed back to the user (battle.md, Paralysis)
-		if (user.ability == limber) {
+	if (target.ability == ability::synchronize && user.status == 0) {  // passed back to the user (battle.md, Paralysis)
+		if (user.ability == ability::limber) {
 			return fail("battle: Synchronize's paralysis on a battler with Limber is not measured");
 		}
 		user.status |= paralysed;
@@ -152,7 +146,7 @@ bool staysFrozen(Lcg &rng, Battler &b, const Move &m) {
 	if ((b.status & freezeBit) == 0) {
 		return false;
 	}
-	if (rng.next() % 5 != 0 && m.effect != burnAndThaw && m.effect != flareBlitz) {  // 0x0224E92F
+	if (rng.next() % 5 != 0 && m.effect != effect::burnAndThaw && m.effect != effect::flareBlitz) {
 		return true;
 	}
 	b.status &= ~freezeBit;
@@ -160,16 +154,15 @@ bool staysFrozen(Lcg &rng, Battler &b, const Move &m) {
 }
 
 Result<bool> chanceToFreeze(Lcg &rng, const Battler &user, Battler &target, const Move &move) {
-	constexpr std::uint8_t sereneGrace = 32, shieldDust = 19, magmaArmor = 40, ice = 15;
-	if (user.ability == sereneGrace) {
+	if (user.ability == ability::sereneGrace) {
 		return fail("battle: a freeze chance with Serene Grace is not measured");
 	}
 	// Drawn before the target's HP is checked (battle.md, Freeze).
 	if (rng.next() % 100 >= move.effectChance || target.hp == 0) {
 		return false;
 	}
-	if (target.ability == magmaArmor || target.ability == shieldDust || target.types[0] == ice ||
-	    target.types[1] == ice || target.status != 0) {
+	if (target.ability == ability::magmaArmor || target.ability == ability::shieldDust || target.types[0] == type::ice ||
+	    target.types[1] == type::ice || target.status != 0) {
 		return false;
 	}
 	target.status |= freezeBit;
@@ -197,11 +190,11 @@ Result<bool> hurtsItself(Lcg &rng, Battler &b, const formats::move::TypeTable &t
 	if ((b.condition & confusionTurns) == 0) {
 		return false;  // snapped out, without a draw
 	}
-	if (rng.next() % 2 != 0) {  // 0x0224EBC5
+	if (rng.next() % 2 != 0) {
 		return false;
 	}
 	// A typeless physical hit of power 40 on itself, with a random factor and no critical draw (battle.md, Confusion).
-	const Move self{.kind = 0, .power = 40, .type = 0xFF};
+	const Move self{.kind = kind::physical, .power = confusionPower, .type = type::typeless};
 	const auto random = static_cast<std::uint8_t>(100 - rng.next() % 16);
 	auto d = damage(b, b, self, types, false, random);
 	if (!d) {
@@ -215,33 +208,30 @@ Result<bool> hurtsItself(Lcg &rng, Battler &b, const formats::move::TypeTable &t
 }
 
 Result<void> confuseTarget(Lcg &rng, Battler &target) {
-	constexpr std::uint8_t ownTempo = 20;
-	if (target.ability == ownTempo) {
+	if (target.ability == ability::ownTempo) {
 		return fail("battle: confusing a battler with Own Tempo is not measured");
 	}
-	target.condition |= rng.next() % 4 + 2u;  // 0x02242C91
+	target.condition |= rng.next() % 4 + 2u;
 	return {};
 }
 
 Result<bool> chanceToFlinch(Lcg &rng, const Battler &user, const Battler &target, const Move &move) {
-	constexpr std::uint8_t sereneGrace = 32, shieldDust = 19, innerFocus = 39;
-	if (user.ability == sereneGrace || target.ability == shieldDust || target.ability == innerFocus) {
+	if (user.ability == ability::sereneGrace || target.ability == ability::shieldDust || target.ability == ability::innerFocus) {
 		return fail(std::format("battle: a flinch chance with ability {} or {} is not measured", user.ability,
 		                        target.ability));
 	}
-	// The draw of a paralysis chance, 0x022538B3 (battle.md, Flinching).
+	// The draw of a paralysis chance (battle.md, Flinching).
 	return rng.next() % 100 < move.effectChance && target.hp > 0;
 }
 
 Result<bool> chanceToLower(Lcg &rng, const Battler &user, Battler &target, const Move &move) {
-	constexpr std::uint8_t sereneGrace = 32, shieldDust = 19;
-	if (user.ability == sereneGrace || target.ability == shieldDust) {
+	if (user.ability == ability::sereneGrace || target.ability == ability::shieldDust) {
 		return fail(std::format("battle: a stat-drop chance with ability {} or {} is not measured", user.ability,
 		                        target.ability));
 	}
 	constexpr std::array<Stage, 6> stages{Attack, Defence, Speed, SpAttack, SpDefence, Accuracy};
-	const Stage stage = stages[static_cast<std::size_t>(move.effect - lowerChanceFirst)];
-	// The draw of a paralysis chance, 0x022538B3, before the target's HP is checked (battle.md, Stat drops by chance).
+	const Stage stage = stages[static_cast<std::size_t>(move.effect - effect::lowerAttackChance)];
+	// The draw of a paralysis chance, before the target's HP is checked (battle.md, Stat drops by chance).
 	if (rng.next() % 100 >= move.effectChance || target.hp == 0) {
 		return false;
 	}
@@ -257,33 +247,30 @@ Result<bool> chanceToLower(Lcg &rng, const Battler &user, Battler &target, const
 }
 
 Result<bool> chanceToBurnOrPoison(Lcg &rng, Battler &user, Battler &target, const Move &move) {
-	constexpr std::uint8_t sereneGrace = 32;
-	if (user.ability == sereneGrace) {
+	if (user.ability == ability::sereneGrace) {
 		return fail("battle: a burn or poison chance with Serene Grace is not measured");
 	}
-	const bool burn = move.effect != poisonChance;
-	// The draw of a paralysis chance, 0x022538B3, before the target's HP is checked (battle.md, Burn and poison).
+	const bool burn = move.effect != effect::poisonChance;
+	// The draw of a paralysis chance, before the target's HP is checked (battle.md, Burn and poison).
 	if (rng.next() % 100 >= move.effectChance || target.hp == 0) {
 		return false;
 	}
-	constexpr std::uint8_t immunity = 17, shieldDust = 19, synchronize = 28, waterVeil = 41, leafGuard = 102;
-	const std::uint8_t keeps = burn ? waterVeil : immunity;
-	if (target.ability == keeps || target.ability == leafGuard || target.ability == shieldDust) {
+	const std::uint8_t keeps = burn ? ability::waterVeil : ability::immunity;
+	if (target.ability == keeps || target.ability == ability::leafGuard || target.ability == ability::shieldDust) {
 		return fail(std::format("battle: a burn or poison chance on a battler with ability {} is not measured",
 		                        target.ability));
 	}
-	constexpr std::uint8_t poisonType = 3, steel = 8, fire = 10;
 	const auto kept = [&](const Battler &b) {
 		const auto is = [&](std::uint8_t type) { return b.types[0] == type || b.types[1] == type; };
-		return burn ? is(fire) : is(poisonType) || is(steel);
+		return burn ? is(type::fire) : is(type::poison) || is(type::steel);
 	};
 	if (target.status != 0 || kept(target)) {
 		return false;
 	}
 	const std::uint32_t bit = burn ? burned : poisoned;
 	target.status |= bit;
-	if (target.ability == synchronize && user.status == 0) {  // passed back to the user, as paralysis (battle.md)
-		if (kept(user) || user.ability == keeps || user.ability == leafGuard) {
+	if (target.ability == ability::synchronize && user.status == 0) {  // passed back to the user, as paralysis (battle.md)
+		if (kept(user) || user.ability == keeps || user.ability == ability::leafGuard) {
 			return fail("battle: Synchronize's burn or poison on a battler it cannot reach is not measured");
 		}
 		user.status |= bit;
@@ -295,9 +282,8 @@ Result<std::uint16_t> squeeze(Battler &b) {
 	if ((b.condition & trapTurns) == 0 || b.hp == 0) {
 		return std::uint16_t{0};
 	}
-	constexpr std::uint8_t magicGuard = 98;
-	if (b.ability == magicGuard) {
-		return fail("battle: a trap on a battler with Magic Guard is not measured");
+	if (b.ability == ability::magicGuard) {
+		return fail("battle: a effect::trap on a battler with Magic Guard is not measured");
 	}
 	b.condition -= 0x2000;
 	if ((b.condition & trapTurns) == 0) {
@@ -310,7 +296,7 @@ void hold(Lcg &rng, Battler &target) {
 	if (target.hp == 0 || (target.condition & trapTurns) != 0) {
 		return;
 	}
-	const std::uint32_t turns = rng.next() % 4 + 3;  // 0x02242C91, the confusion and sleep length's draw
+	const std::uint32_t turns = rng.next() % 4 + 3;  // the confusion and sleep length's draw
 	target.condition |= turns << 13;
 }
 
@@ -322,12 +308,11 @@ std::uint16_t residual(const Battler &b) {
 }
 
 Result<bool> chanceToConfuse(Lcg &rng, const Battler &user, Battler &target, const Move &move) {
-	constexpr std::uint8_t sereneGrace = 32, shieldDust = 19;
-	if (user.ability == sereneGrace || target.ability == shieldDust) {
+	if (user.ability == ability::sereneGrace || target.ability == ability::shieldDust) {
 		return fail(std::format("battle: a confusion chance with ability {} or {} is not measured", user.ability,
 		                        target.ability));
 	}
-	// The draw of a paralysis chance, 0x022538B3 (battle.md, Confusion).
+	// The draw of a paralysis chance (battle.md, Confusion).
 	if (rng.next() % 100 >= move.effectChance || (target.condition & confusionTurns) != 0 || target.hp == 0) {
 		return false;
 	}
@@ -362,15 +347,15 @@ Result<std::uint16_t> estimate(const Battler &attacker, const Battler &defender,
 // The trainer AI's damaging moves: a multi-hit move counts as one strike, and level damage as the level (battle.md,
 // The enemy's choice: multi-hit and level damage).
 bool aiDamaging(const Move &m) {
-	return damaging(m) || (m.effect == multiHit && m.kind != 2 && m.power > 1) || m.effect == levelDamage ||
-	       m.effect == sonicBoom;
+	return damaging(m) || (m.effect == effect::multiHit && m.kind != 2 && m.power > 1) || m.effect == effect::levelDamage ||
+	       m.effect == effect::sonicBoom;
 }
 
 Result<std::uint16_t> aiEstimate(const Battler &attacker, const Battler &defender, const Move &m, const Data &data) {
-	if (m.effect == levelDamage) {
+	if (m.effect == effect::levelDamage) {
 		return attacker.level;
 	}
-	if (m.effect == sonicBoom) {
+	if (m.effect == effect::sonicBoom) {
 		return 20;
 	}
 	return estimate(attacker, defender, m, data);
@@ -420,16 +405,14 @@ Result<std::optional<std::size_t>> switchTest(BattleState &state, const Data &da
 		return Decision{};  // held: no switch, and the test's first step (battle.md, Wrap and Bind)
 	}
 	const std::span<const Battler> reserves(state.reserve.data(), state.reserves);
-	constexpr std::uint8_t shadowTag = 23, arenaTrap = 71, magnetPull = 42, wonderGuard = 25, levitate = 26,
-	                       normalize = 96, steel = 8;
-	if (target.ability == shadowTag || target.ability == arenaTrap || target.ability == wonderGuard ||
-	    target.ability == levitate || target.ability == normalize ||
-	    (target.ability == magnetPull && (self.types[0] == steel || self.types[1] == steel))) {
+	if (target.ability == ability::shadowTag || target.ability == ability::arenaTrap || target.ability == ability::wonderGuard ||
+	    target.ability == ability::levitate || target.ability == ability::normalize ||
+	    (target.ability == ability::magnetPull && (self.types[0] == type::steel || self.types[1] == type::steel))) {
 		return std::unexpected(Error{std::format(
 			"battle: the trainer's switch-out test against ability {} is not measured", target.ability)});
 	}
 	for (const Battler &r : reserves) {
-		if (r.item != 0 || r.ability == wonderGuard || r.ability == levitate || r.ability == normalize) {
+		if (r.item != 0 || r.ability == ability::wonderGuard || r.ability == ability::levitate || r.ability == ability::normalize) {
 			return std::unexpected(Error{"battle: the trainer's switch-out test with a reserve holding an item, or with "
 			                             "Wonder Guard, Levitate or Normalize, is not measured"});
 		}
@@ -470,7 +453,7 @@ Result<std::optional<std::size_t>> switchTest(BattleState &state, const Data &da
 		return std::unexpected(Error{"battle: the trainer's switch-out test after the player's switch is not measured"});
 	};
 	// The absorbing-ability test: with a super-effective move, 1 in 3 goes on.
-	constexpr std::array<std::uint8_t, 3> absorbing{10, 11, 18};  // Volt Absorb, Water Absorb, Flash Fire
+	constexpr std::array<std::uint8_t, 3> absorbing{ability::voltAbsorb, ability::waterAbsorb, ability::flashFire};
 	const bool absorber = std::ranges::any_of(reserves, [&](const Battler &r) {
 		return std::ranges::find(absorbing, r.ability) != absorbing.end();
 	});
@@ -478,7 +461,8 @@ Result<std::optional<std::size_t>> switchTest(BattleState &state, const Data &da
 		if (state.lastMoveUnknown) {
 			return unknown();
 		}
-		constexpr std::array<std::pair<std::uint8_t, std::uint8_t>, 3> absorbs{{{10, 18}, {11, 11}, {13, 10}}};
+		constexpr std::array<std::pair<std::uint8_t, std::uint8_t>, 3> absorbs{
+		    {{type::fire, ability::flashFire}, {type::water, ability::waterAbsorb}, {type::electric, ability::voltAbsorb}}};
 		const auto ability = last == nullptr ? absorbs.end() : std::ranges::find(absorbs, last->type, &std::pair<std::uint8_t, std::uint8_t>::first);
 		if (ability != absorbs.end() && self.ability != ability->second) {
 			for (std::size_t r = 0; r < reserves.size(); ++r) {
@@ -585,14 +569,12 @@ Result<std::uint8_t> chooseTrainer(BattleState &state, const Data &data, std::op
 }  // namespace
 
 Result<bool> inflict(Lcg &rng, Battler &target, const Move &move, const formats::move::TypeTable &types) {
-	constexpr std::uint8_t insomnia = 15, vitalSpirit = 72, limber = 7, synchronize = 28, voltAbsorb = 10,
-	                       motorDrive = 78;
-	if (move.effect == putToSleep && (target.ability == insomnia || target.ability == vitalSpirit)) {
+	if (move.effect == effect::putToSleep && (target.ability == ability::insomnia || target.ability == ability::vitalSpirit)) {
 		return fail(std::format("battle: sleep on a battler with ability {} is not measured", target.ability));
 	}
-	if (move.effect == paralyse) {
-		if (target.ability == limber || target.ability == synchronize || target.ability == voltAbsorb ||
-		    target.ability == motorDrive) {
+	if (move.effect == effect::paralyse) {
+		if (target.ability == ability::limber || target.ability == ability::synchronize || target.ability == ability::voltAbsorb ||
+		    target.ability == ability::motorDrive) {
 			return fail(std::format("battle: Thunder Wave on a battler with ability {} is not measured", target.ability));
 		}
 		if ((effectFlags(move.type, target.types, types) & noneFlag) != 0) {
@@ -602,8 +584,8 @@ Result<bool> inflict(Lcg &rng, Battler &target, const Move &move, const formats:
 	if (target.status != 0) {
 		return false;
 	}
-	if (move.effect == putToSleep) {
-		target.status = rng.next() % 4 + 2u;  // 0x02242C91, as confusion's length
+	if (move.effect == effect::putToSleep) {
+		target.status = rng.next() % 4 + 2u;  // as confusion's length
 	} else {
 		target.status = paralysed;
 	}
@@ -678,7 +660,7 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 	// The PP comes off the first slot holding the move (battle.md, Double battles).
 	const auto spent = static_cast<std::size_t>(std::find(self.moves.begin(), self.moves.end(), self.moves[slot]) -
 	                                            self.moves.begin());
-	const bool biding = m.effect == bide && (self.condition & bideTurns) != 0;  // no PP on its later turns
+	const bool biding = m.effect == effect::bide && (self.condition & bideTurns) != 0;  // no PP on its later turns
 	if (self.pp[spent] == 0 && !biding) {
 		return fail(std::format("battle: move {} chosen from slot {} while slot {} holds it without PP is not measured",
 		                        a.move, slot, spent));
@@ -687,13 +669,13 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 		self.pp[spent] -= 1;
 	}
 	const std::uint16_t hpBefore = target.hp;
-	if (m.effect == multiHit) {
+	if (m.effect == effect::multiHit) {
 		if ((effectFlags(m.type, target.types, data.types) & noneFlag) != 0) {
 			return fail(std::format("battle: move {} on a target its type cannot touch is not measured", a.move));
 		}
 		// The count: 2 or 3 from one draw, else 2-5 from a second (battle.md, Multi-hit moves).
-		const std::uint16_t first = state.rng.next() % 4;  // 0x022422D9
-		const int count = first < 2 ? first + 2 : state.rng.next() % 4 + 2;  // 0x022422EB
+		const std::uint16_t first = state.rng.next() % 4;
+		const int count = first < 2 ? first + 2 : state.rng.next() % 4 + 2;
 		for (int i = 0; i < count && target.hp > 0; ++i) {
 			// Lucky Chant on the target's side: the draw is still taken (battle.md, Lucky Chant).
 			const bool critical = state.criticals && state.rng.next() % 16 == 0 && state.chant[1 - who] == 0;
@@ -728,7 +710,7 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 			a.critical = state.rng.next() % 16 == 0 && state.chant[1 - who] == 0;
 		}
 		const auto random = static_cast<std::uint8_t>(100 - state.rng.next() % 16);
-		if (m.effect == neverMiss) {
+		if (m.effect == effect::neverMiss) {
 			a.hit = true;  // no accuracy draw (battle.md, Swift)
 		} else {
 			auto hit = aimHits(state, who, m);
@@ -744,25 +726,23 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 			}
 			a.damage = std::min(*d, target.hp);
 			target.hp -= a.damage;
-			if (m.effect == drain && a.damage > 0) {
-				constexpr std::uint8_t liquidOoze = 64;
-				if (target.ability == liquidOoze) {
-					return fail("battle: a drain move on a battler with Liquid Ooze is not measured");
+			if (m.effect == effect::drain && a.damage > 0) {
+				if (target.ability == ability::liquidOoze) {
+					return fail("battle: a effect::drain move on a battler with Liquid Ooze is not measured");
 				}
 				a.drained = drained(self, a.damage);
 				self.hp += a.drained;
 			}
-			if (m.effect == recoil && a.damage > 0) {
-				constexpr std::uint8_t rockHead = 69, magicGuard = 98;
+			if (m.effect == effect::recoil && a.damage > 0) {
 				a.recoiled = std::max<std::uint16_t>(1, a.damage / 4);  // battle.md, Recoil
-				if (self.ability == rockHead || self.ability == magicGuard || a.recoiled >= self.hp) {
-					return fail("battle: recoil with Rock Head or Magic Guard, or that knocks the user out, is not measured");
+				if (self.ability == ability::rockHead || self.ability == ability::magicGuard || a.recoiled >= self.hp) {
+					return fail("battle: effect::recoil with Rock Head or Magic Guard, or that knocks the user out, is not measured");
 				}
 				self.hp -= a.recoiled;
 			}
 		}
 		const bool immune = (effectFlags(m.type, target.types, data.types) & noneFlag) != 0;
-		if (m.effect == paralysisChance && a.hit) {
+		if (m.effect == effect::paralysisChance && a.hit) {
 			if (immune) {
 				return fail(std::format("battle: move {} on a target its type cannot touch is not measured", a.move));
 			}
@@ -772,7 +752,7 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 			}
 			a.paralysedTarget = *paralysedNow;
 		}
-		if (m.effect == confusionChance && a.hit) {
+		if (m.effect == effect::confusionChance && a.hit) {
 			if (immune) {
 				return fail(std::format("battle: move {} on a target its type cannot touch is not measured", a.move));
 			}
@@ -782,7 +762,7 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 			}
 			a.confusedTarget = *confusedNow;
 		}
-		if ((m.effect == poisonChance || m.effect == burnChance || m.effect == burnAndThaw) && a.hit) {
+		if ((m.effect == effect::poisonChance || m.effect == effect::burnChance || m.effect == effect::burnAndThaw) && a.hit) {
 			if (immune) {
 				return fail(std::format("battle: move {} on a target its type cannot touch is not measured", a.move));
 			}
@@ -797,7 +777,7 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 			}
 			a.statusTarget = *statusNow;
 		}
-		if (m.effect >= lowerChanceFirst && m.effect <= lowerChanceLast && a.hit) {
+		if (m.effect >= effect::lowerAttackChance && m.effect <= effect::lowerAccuracyChance && a.hit) {
 			if (immune) {
 				return fail(std::format("battle: move {} on a target its type cannot touch is not measured", a.move));
 			}
@@ -807,13 +787,13 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 			}
 			a.lowered = *loweredNow;
 		}
-		if (m.effect == trap && a.hit) {
+		if (m.effect == effect::trap && a.hit) {
 			if (immune) {
 				return fail(std::format("battle: move {} on a target its type cannot touch is not measured", a.move));
 			}
 			hold(state.rng, target);
 		}
-		if (m.effect == iceFang && a.hit) {
+		if (m.effect == effect::iceFang && a.hit) {
 			if (immune) {
 				return fail(std::format("battle: move {} on a target its type cannot touch is not measured", a.move));
 			}
@@ -823,7 +803,7 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 			}
 			a.statusTarget = *frozenNow;
 		}
-		if ((m.effect == flinchChance || m.effect == stomp || m.effect == twister || m.effect == iceFang) && a.hit) {
+		if ((m.effect == effect::flinchChance || m.effect == effect::stomp || m.effect == effect::twister || m.effect == effect::iceFang) && a.hit) {
 			if (immune) {
 				return fail(std::format("battle: move {} on a target its type cannot touch is not measured", a.move));
 			}
@@ -833,14 +813,13 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 			}
 			turn.flinched[1 - who] = turn.flinched[1 - who] || *flinchedNow;
 		}
-		constexpr std::uint8_t fire = 10, normalize = 96;
-		if (m.type == fire && a.damage > 0 && target.hp > 0 && (target.status & freezeBit) != 0) {
-			if (self.ability == normalize) {
+		if (m.type == type::fire && a.damage > 0 && target.hp > 0 && (target.status & freezeBit) != 0) {
+			if (self.ability == ability::normalize) {
 				return fail("battle: a Fire move with Normalize on a frozen target is not measured");
 			}
 			target.status &= ~freezeBit;  // a Fire hit thaws the target (battle.md, Freeze)
 		}
-	} else if (m.effect == levelDamage || m.effect == sonicBoom) {
+	} else if (m.effect == effect::levelDamage || m.effect == effect::sonicBoom) {
 		// One accuracy draw, no critical or random factor (battle.md, Fixed damage).
 		auto hit = aimHits(state, who, m);
 		if (!hit) {
@@ -851,10 +830,10 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 			return fail(std::format("battle: move {} on a target its type cannot touch is not measured", a.move));
 		}
 		if (a.hit) {
-			a.damage = std::min<std::uint16_t>(m.effect == sonicBoom ? 20 : self.level, target.hp);
+			a.damage = std::min<std::uint16_t>(m.effect == effect::sonicBoom ? 20 : self.level, target.hp);
 			target.hp -= a.damage;
 		}
-	} else if (m.effect == putToSleep || m.effect == paralyse) {
+	} else if (m.effect == effect::putToSleep || m.effect == effect::paralyse) {
 		auto hit = aimHits(state, who, m);
 		if (!hit) {
 			return std::unexpected(hit.error());
@@ -868,7 +847,7 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 			failed = !*landed;
 			a.statusTarget = *landed;
 		}
-	} else if (m.effect == confuse) {
+	} else if (m.effect == effect::confuse) {
 		auto hit = aimHits(state, who, m);
 		if (!hit) {
 			return std::unexpected(hit.error());
@@ -901,7 +880,7 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 			}
 			kept = *blocked;
 		}
-		if (m.effect == 156) {
+		if (m.effect == effect::defenseCurl) {
 			self.condition |= curled;  // battle.md, Battlers
 		}
 		if (change->also != Hp && whose.stages[change->stage] == 12 && whose.stages[change->also] == 12) {
@@ -916,24 +895,24 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 				}
 			}
 		}
-	} else if (m.effect == teleport) {
+	} else if (m.effect == effect::teleport) {
 		if (state.kind != Kind::Trainer) {
 			return fail("battle: Teleport outside a trainer battle is not measured");
 		}
 		failed = true;  // no draw; it fails in a trainer battle (battle.md, Teleport)
 		a.hit = true;
-	} else if (m.effect == lockOn) {
+	} else if (m.effect == effect::lockOn) {
 		// No draw: its accuracy is 0 (battle.md, Lock-On).
 		a.hit = true;
 		state.locked[1 - who] = 2;
-	} else if (m.effect == luckyChant) {
+	} else if (m.effect == effect::luckyChant) {
 		// No draw; it fails while the side has it (battle.md, Lucky Chant).
 		a.hit = true;
 		failed = state.chant[who] != 0;
 		if (!failed) {
 			state.chant[who] = 5;
 		}
-	} else if (m.effect == bide) {
+	} else if (m.effect == effect::bide) {
 		// No draw on any of its turns (battle.md, Bide).
 		a.hit = true;
 		if (!biding) {
@@ -944,8 +923,7 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 			if (state.stored[who] == 0) {
 				failed = true;
 			} else {
-				constexpr std::uint8_t ghost = 7;
-				if (target.types[0] == ghost || target.types[1] == ghost) {
+				if (target.types[0] == type::ghost || target.types[1] == type::ghost) {
 					return fail("battle: Bide's release at a Ghost type is not measured");
 				}
 				a.damage = static_cast<std::uint16_t>(std::min<std::uint32_t>(2u * state.stored[who], target.hp));
@@ -958,10 +936,10 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 	if ((target.condition & bideTurns) != 0) {
 		state.stored[1 - who] = static_cast<std::uint16_t>(state.stored[1 - who] + (hpBefore - target.hp));
 	}
-	// After a move, two pairs from 0x0225B88F when it hit, one when it missed or had no effect, one draw when it
+	// After a move, two pairs when it hit, one when it missed or had no effect, one draw when it
 	// fainted the target (battle.md, Fainting); what they decide is not known.
 	const bool none = damaging(m) && (effectFlags(m.type, target.types, data.types) & noneFlag) != 0;
-	const int after = target.hp == 0 ? 1 : m.effect == multiHit || !a.hit || none || failed ? 2 : 4;
+	const int after = target.hp == 0 ? 1 : m.effect == effect::multiHit || !a.hit || none || failed ? 2 : 4;
 	for (int i = 0; i < after; ++i) {
 		state.rng.next();
 	}
@@ -1028,7 +1006,8 @@ Result<std::uint16_t> damage(const Battler &attacker, const Battler &defender, c
 	}
 	// Overgrow, Blaze, Torrent and Swarm raise their type's power by half at a third of the HP or less (battle.md,
 	// Pinch abilities).
-	constexpr std::array<std::pair<std::uint8_t, std::uint8_t>, 4> pinch{{{65, 12}, {66, 10}, {67, 11}, {68, 6}}};
+	constexpr std::array<std::pair<std::uint8_t, std::uint8_t>, 4> pinch{
+	    {{ability::overgrow, type::grass}, {ability::blaze, type::fire}, {ability::torrent, type::water}, {ability::swarm, type::bug}}};
 	std::uint64_t power = move.power;
 	for (const auto &[ability, type] : pinch) {
 		if (attacker.ability == ability && move.type == type && attacker.hp <= attacker.maxHp / 3) {
@@ -1036,8 +1015,7 @@ Result<std::uint16_t> damage(const Battler &attacker, const Battler &defender, c
 		}
 	}
 	std::uint64_t x = (attacker.level * 2u / 5 + 2) * power * attack / defence / 50;
-	constexpr std::uint8_t guts = 62;
-	if (attacker.ability == guts && attacker.status != 0) {
+	if (attacker.ability == ability::guts && attacker.status != 0) {
 		return fail("battle: Guts with a status is not measured");
 	}
 	if (physical && (attacker.status & burned) != 0) {
@@ -1120,9 +1098,8 @@ Result<std::size_t> nextMember(std::span<const Battler> party, const Battler &fa
 	if (left.empty()) {
 		return fail("battle: no member of the trainer's party can fight");
 	}
-	constexpr std::uint8_t levitate = 26, adaptability = 91, normalize = 96;
-	if (fainted.item != 0 || opponent.item != 0 || fainted.ability == adaptability || fainted.ability == normalize ||
-	    opponent.ability == levitate || fainted.stages[Attack] > 12 || fainted.stages[SpAttack] > 12 ||
+	if (fainted.item != 0 || opponent.item != 0 || fainted.ability == ability::adaptability || fainted.ability == ability::normalize ||
+	    opponent.ability == ability::levitate || fainted.stages[Attack] > 12 || fainted.stages[SpAttack] > 12 ||
 	    opponent.stages[Defence] > 12 || opponent.stages[SpDefence] > 12) {
 		return fail("battle: the trainer's estimate with a held item, Adaptability, Normalize, Levitate or a stage above "
 		            "12 is not played");
@@ -1364,7 +1341,7 @@ Result<Battler> wildPokemon(Lcg &field, std::uint16_t species, std::uint8_t leve
 		}
 	}
 	const std::uint32_t ivs = (field.next() & 0x7FFFu) | (field.next() & 0x7FFFu) << 15;
-	field.next();  // always one more (returns to 0x02077F1F); what it decides is not known
+	field.next();  // always one more; what it decides is not known
 	return built(species, level, personality, ivs, std::nullopt, data);
 }
 
@@ -1439,9 +1416,9 @@ Result<Turn> run(BattleState &state, std::uint8_t enemySlot, const Data &data, T
 	}
 	BattleState next = state;
 	for (int i = 0; i < 4; ++i) {
-		next.rng.next();  // the turn's opening draws (0x0224C6D5)
+		next.rng.next();  // the turn's opening draws
 	}
-	bool away = self.ability == runAway || self.speed > foe.speed;
+	bool away = self.ability == ability::runAway || self.speed > foe.speed;
 	if (!away) {
 		const std::uint32_t odds = (self.speed * 128u / foe.speed + 30u * next.escapes) & 0xFF;
 		away = next.rng.next() % 256 < odds;
@@ -1452,7 +1429,7 @@ Result<Turn> run(BattleState &state, std::uint8_t enemySlot, const Data &data, T
 		state = std::move(next);
 		return turn;
 	}
-	next.rng.next();  // a pair after the failed run (0x0225B88F)
+	next.rng.next();  // a pair after the failed run
 	next.rng.next();
 	auto r = play(next, 1, enemySlot, data, turn);
 	if (!r) {
@@ -1470,7 +1447,7 @@ Result<Turn> run(BattleState &state, std::uint8_t enemySlot, const Data &data, T
 // After an action that is not a move (a failed ball, an item): one pair, the enemy's move, the closing pair, as after a
 // failed run.
 Result<Turn> enemyAlone(BattleState &state, BattleState next, std::uint8_t enemySlot, const Data &data, Turn turn) {
-	next.rng.next();  // 0x0225B88F
+	next.rng.next();
 	next.rng.next();
 	auto r = play(next, 1, enemySlot, data, turn);
 	if (!r) {
@@ -1503,14 +1480,14 @@ Result<Turn> thrown(BattleState &state, std::uint16_t ball, std::uint32_t value,
                     const Data &data, Turn turn) {
 	BattleState next = state;
 	for (int i = 0; i < 4; ++i) {
-		next.rng.next();  // the turn's opening draws (0x0224C6D5)
+		next.rng.next();  // the turn's opening draws
 	}
 	Turn::Throw t{.ball = ball};
 	if (ball != masterBall && value >= 255) {
 		t.shakes = 4;
 	} else {
 		const std::uint16_t below = ball == masterBall ? 0x4103 : shakeThreshold(value);
-		while (t.shakes < 4 && next.rng.next() < below) {  // 0x0224A939
+		while (t.shakes < 4 && next.rng.next() < below) {
 			++t.shakes;
 		}
 	}
@@ -1534,7 +1511,7 @@ Result<Turn> healed(BattleState &state, std::uint16_t hp, std::uint8_t enemySlot
 	self.hp = static_cast<std::uint16_t>(self.hp + given);
 	turn.healed = given;
 	for (int i = 0; i < 4; ++i) {
-		next.rng.next();  // the turn's opening draws (0x0224C6D5)
+		next.rng.next();  // the turn's opening draws
 	}
 	return enemyAlone(state, std::move(next), enemySlot, data, std::move(turn));
 }
@@ -1544,14 +1521,14 @@ Result<Turn> switched(BattleState &state, const Battler &newcomer, std::uint8_t 
 	state.lastMoveUnknown = true;
 	BattleState next = state;
 	for (int i = 0; i < 4; ++i) {
-		next.rng.next();  // the turn's opening draws (0x0224C6D5)
+		next.rng.next();  // the turn's opening draws
 	}
 	next.battlers[0] = newcomer;
 	next.battlers[0].stages.fill(neutralStage);
 	next.locked = {};  // a lock on or by the one leaving ends (battle.md, Lock-On)
 	next.battlers[0].condition = 0;
 	next.battlers[1].condition &= ~trapTurns;  // its trapper gone (battle.md, Wrap and Bind)
-	next.rng.next();  // the newcomer's ability pass (0x0225B88F)
+	next.rng.next();  // the newcomer's ability pass
 	next.rng.next();
 	auto r = play(next, 1, enemySlot, data, turn);
 	if (!r) {
@@ -1575,7 +1552,7 @@ Result<Turn> enemySwitched(BattleState &state, std::size_t index, std::uint8_t p
 		return fail("battle: the trainer's switch out at equal speeds is not measured");
 	}
 	for (int i = 0; i < 4; ++i) {
-		next.rng.next();  // the turn's opening draws (0x0224C6D5)
+		next.rng.next();  // the turn's opening draws
 	}
 	const std::uint8_t member = next.reserveMember[index];
 	// The one going out keeps its HP and PP and takes its place again among the reserves, in party order.
@@ -1599,7 +1576,7 @@ Result<Turn> enemySwitched(BattleState &state, std::size_t index, std::uint8_t p
 	next.enemyMember = member;
 	next.lastMove = 0;
 	next.lastMoveUnknown = false;
-	next.rng.next();  // the newcomer's ability pass (0x0225B88F)
+	next.rng.next();  // the newcomer's ability pass
 	next.rng.next();
 	auto r = play(next, 0, playerSlot, data, turn);
 	if (!r) {
@@ -1747,7 +1724,7 @@ Result<void> sendIn(BattleState &state, const Battler &newcomer, std::uint8_t si
 		state.lastMoveUnknown = false;
 	}
 	state.over = false;
-	state.rng.next();  // its ability pass (0x0225B88F)
+	state.rng.next();  // its ability pass
 	state.rng.next();
 	return {};
 }
@@ -1839,9 +1816,8 @@ Result<Turn> step(BattleState &state, const TurnInput &input, const Data &data) 
 		if (b.item != 0) {
 			return fail(std::format("battle: held items are not played (species {} holds item {})", b.species, b.item));
 		}
-		constexpr std::uint8_t quickFeet = 95, magicGuard = 98;
 		if ((b.status & ~(paralysed | sleepTurns | poisoned | burned | freezeBit)) != 0 ||
-		    (b.status != 0 && (b.ability == quickFeet || b.ability == magicGuard))) {
+		    (b.status != 0 && (b.ability == ability::quickFeet || b.ability == ability::magicGuard))) {
 			return fail(std::format("battle: status {:#x} of species {} with ability {} is not played", b.status,
 			                        b.species, b.ability));
 		}
@@ -1910,10 +1886,10 @@ Result<Turn> step(BattleState &state, const TurnInput &input, const Data &data) 
 	} else if (!tie) {
 		first = speed0 > speed1 ? 0 : 1;
 	} else {
-		first = state.rng.next() % 2 == 0 ? 0 : 1;  // 0x022535C7: even, the player first
+		first = state.rng.next() % 2 == 0 ? 0 : 1;  // even, the player first
 	}
 	for (int i = 0; i < 4; ++i) {
-		state.rng.next();  // the turn's opening draws (0x0224C6D5); what they decide is not known
+		state.rng.next();  // the turn's opening draws; what they decide is not known
 	}
 	for (std::uint8_t who : {first, static_cast<std::uint8_t>(1 - first)}) {
 		if (tie) {
@@ -1951,7 +1927,7 @@ Result<Turn> step(BattleState &state, const TurnInput &input, const Data &data) 
 			return std::unexpected(squeezed.error());
 		}
 		if (*squeezed >= b.hp && *squeezed > 0) {
-			return fail("battle: a faint from a trap is not measured");
+			return fail("battle: a faint from a effect::trap is not measured");
 		}
 		b.hp = static_cast<std::uint16_t>(b.hp - *squeezed);
 		turn.squeezed[who] = *squeezed;
@@ -1970,7 +1946,7 @@ Result<Turn> step(BattleState &state, const TurnInput &input, const Data &data) 
 		state.rng.next();  // two sorts at the turn's end, before its closing pair, and one after
 		state.rng.next();
 	}
-	state.rng.next();  // the turn's closing pair (0x0225B88F)
+	state.rng.next();  // the turn's closing pair
 	state.rng.next();
 	if (tie) {
 		state.rng.next();
@@ -2057,7 +2033,7 @@ Result<Battler> loadBattler(std::span<const std::uint8_t> bytes, std::size_t &at
 BattleState begin(Kind kind, const Battler &player, const Battler &enemy, std::uint32_t seed, bool criticals) {
 	BattleState s{.kind = kind, .battlers = {player, enemy}, .rng = {seed}, .criticals = criticals};
 	const int sorts = player.speed == enemy.speed ? 1 : 0;  // a speed sort before the ability pass and after it
-	for (int i = 0; i < 4 + sorts + 2 + sorts; ++i) {  // four as the battle opens (0x022542D7), the pass's two (0x0225B88F)
+	for (int i = 0; i < 4 + sorts + 2 + sorts; ++i) {  // four as the battle opens, the pass's two
 		s.rng.next();
 	}
 	return s;
@@ -2196,53 +2172,51 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 			return std::unexpected(m.error());
 		}
 		const std::uint16_t e = (*m)->effect;
-		if (!aiDamaging(**m) && !statChange(**m) && e != confuse && e != putToSleep && e != paralyse && e != bide &&
-		    e != luckyChant && e != lockOn && e != teleport) {
+		if (!aiDamaging(**m) && !statChange(**m) && e != effect::confuse && e != effect::putToSleep && e != effect::paralyse && e != effect::bide &&
+		    e != effect::luckyChant && e != effect::lockOn && e != effect::teleport) {
 			return fail(std::format("battle: the trainer AI with a move of effect {} is not measured", (*m)->effect));
 		}
-		if (e == recoil) {
-			return fail("battle: the trainer AI with a recoil move is not measured");
+		if (e == effect::recoil) {
+			return fail("battle: the trainer AI with a effect::recoil move is not measured");
 		}
-		if ((e == luckyChant || e == lockOn || e == teleport) && (flags & ~0xA3u) != 0) {
+		if ((e == effect::luckyChant || e == effect::lockOn || e == effect::teleport) && (flags & ~0xA3u) != 0) {
 			return fail("battle: the trainer AI with Lucky Chant, Lock-On or Teleport under flags past 0, 1, 5 and 7 "
 			            "is not measured");
 		}
-		constexpr std::uint16_t seismicToss = 69, nightShade = 101;
-		if (e == levelDamage && self.moves[s] != seismicToss && self.moves[s] != nightShade) {
+				if (e == effect::levelDamage && self.moves[s] != move::seismicToss && self.moves[s] != move::nightShade) {
 			return fail(std::format("battle: the trainer AI with move {} of effect 87 is not measured", self.moves[s]));
 		}
-		if (e == sonicBoom && self.moves[s] != 49) {
+		if (e == effect::sonicBoom && self.moves[s] != move::sonicBoom) {
 			return fail(std::format("battle: the trainer AI with move {} of effect 130 is not measured", self.moves[s]));
 		}
-		if ((e == multiHit || e == levelDamage || e == sonicBoom) &&
-		    (untouched(**m, target, data.types) || target.ability == 25)) {
+		if ((e == effect::multiHit || e == effect::levelDamage || e == effect::sonicBoom) &&
+		    (untouched(**m, target, data.types) || target.ability == ability::wonderGuard)) {
 			return fail("battle: the trainer AI with a multi-hit or level-damage move at a target it cannot touch, or "
 			            "at Wonder Guard, is not measured");
 		}
-		if (e == neverMiss && (flags & ~0xA3u) != 0) {
+		if (e == effect::neverMiss && (flags & ~0xA3u) != 0) {
 			return fail("battle: the trainer AI with a move of effect 17 under flags past 0, 1, 5 and 7 is not measured");
 		}
-		constexpr std::uint8_t ghost = 7, wonderGuard = 25;
-		if (e == bide && ((flags & ~0x87u) != 0 || target.types[0] == ghost || target.types[1] == ghost ||
-		                  target.ability == wonderGuard)) {
+		if (e == effect::bide && ((flags & ~0x87u) != 0 || target.types[0] == type::ghost || target.types[1] == type::ghost ||
+		                  target.ability == ability::wonderGuard)) {
 			return fail("battle: the trainer AI with Bide under flags past 0, 1, 2 and 7, or at a Ghost type or Wonder "
 			            "Guard, is not measured");
 		}
-		if (e == lowerChanceFirst + 2 && (flags >> 2 & 1) != 0) {
+		if (e == effect::lowerSpeedChance && (flags >> 2 & 1) != 0) {
 			return fail("battle: trainer AI flag 2 with a speed-drop chance (effect 70) is not measured");
 		}
-		if ((*m)->effect == drain && (flags >> 2 & 1) != 0 && typeScore((*m)->type, target.types, data.types, 40) <= 20) {
-			return fail("battle: trainer AI flag 2 with a resisted drain move is not measured");
+		if ((*m)->effect == effect::drain && (flags >> 2 & 1) != 0 && typeScore((*m)->type, target.types, data.types, 40) <= 20) {
+			return fail("battle: trainer AI flag 2 with a resisted effect::drain move is not measured");
 		}
-		constexpr std::array<std::uint8_t, 6> blocks{15, 72, 7, 10, 78, 98};  // abilities flag 0 reads (battle.md, Sleep)
-		if ((e == putToSleep || e == paralyse) &&
+		constexpr std::array<std::uint8_t, 6> blocks{ability::insomnia, ability::vitalSpirit, ability::limber,
+		                                                ability::voltAbsorb, ability::motorDrive, ability::magicGuard};  // abilities flag 0 reads (battle.md, Sleep)
+		if ((e == effect::putToSleep || e == effect::paralyse) &&
 		    (std::ranges::contains(blocks, target.ability) ||
-		     (e == paralyse && (effectFlags((*m)->type, target.types, data.types) & noneFlag) != 0))) {
+		     (e == effect::paralyse && (effectFlags((*m)->type, target.types, data.types) & noneFlag) != 0))) {
 			return fail(std::format("battle: the trainer AI with effect {} on ability {} or an immune type is not "
 			                        "measured", e, target.ability));
 		}
-		constexpr std::uint8_t ownTempo = 20;
-		if ((*m)->effect == confuse && ((flags & (1u << 2 | 1u << 8 | 1u << 10)) != 0 || target.ability == ownTempo)) {
+		if ((*m)->effect == effect::confuse && ((flags & (1u << 2 | 1u << 8 | 1u << 10)) != 0 || target.ability == ability::ownTempo)) {
 			return fail("battle: the trainer AI with a confusing move under flag 2, 8 or 10, or on Own Tempo, is not "
 			            "measured");
 		}
@@ -2270,9 +2244,8 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 			}
 		}
 		if (change && !statLowering(**m)) {
-			constexpr std::uint8_t simple = 86, noGuard = 99;
 			const bool aim = change->stage == Accuracy || change->stage == Evasion;
-			if (self.ability == simple || (aim && (self.ability == noGuard || target.ability == noGuard))) {
+			if (self.ability == ability::simple || (aim && (self.ability == ability::noGuard || target.ability == ability::noGuard))) {
 				return fail(std::format("battle: the trainer AI with ability {} or {} and a stat move is not measured",
 				                        self.ability, target.ability));
 			}
@@ -2299,12 +2272,12 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 		if (!m) {
 			return std::unexpected(m.error());
 		}
-		if (*m != nullptr && (*m)->effect == levelDamage && partner->moves[s] != 69 && partner->moves[s] != 101) {
+		if (*m != nullptr && (*m)->effect == effect::levelDamage && partner->moves[s] != move::seismicToss && partner->moves[s] != move::nightShade) {
 			return fail(std::format("battle: the trainer AI beside move {} of effect 87 is not measured",
 			                        partner->moves[s]));
 		}
-		if (*m != nullptr && ((*m)->effect == levelDamage || ((*m)->power > 0 && (*m)->kind != 2))) {
-			if ((*m)->effect == levelDamage && untouched(**m, target, data.types)) {
+		if (*m != nullptr && ((*m)->effect == effect::levelDamage || ((*m)->power > 0 && (*m)->kind != 2))) {
+			if ((*m)->effect == effect::levelDamage && untouched(**m, target, data.types)) {
 				return fail("battle: the trainer AI beside a level-damage move its target's type blocks is not "
 				            "measured");
 			}
@@ -2356,19 +2329,19 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 			const bool lowers = statLowering(*m), status = !aiDamaging(*m);
 			switch (flag) {
 			case 0:
-				if (m->effect == confuse && (target.condition & confusionTurns) != 0) {
+				if (m->effect == effect::confuse && (target.condition & confusionTurns) != 0) {
 					score[s] -= 5;  // battle.md, Confusion
 				}
-				if ((m->effect == putToSleep || m->effect == paralyse) && target.status != 0) {
+				if ((m->effect == effect::putToSleep || m->effect == effect::paralyse) && target.status != 0) {
 					score[s] -= 10;  // battle.md, Sleep
 				}
-				if (m->effect == teleport) {
+				if (m->effect == effect::teleport) {
 					score[s] -= 10;  // battle.md, Teleport
 				}
-				if (m->effect == luckyChant && chanting) {
+				if (m->effect == effect::luckyChant && chanting) {
 					score[s] -= 10;  // battle.md, Lucky Chant
 				}
-				if (m->effect == lockOn && (targetLocked || self.ability == 99 || target.ability == 99)) {  // No Guard
+				if (m->effect == effect::lockOn && (targetLocked || self.ability == ability::noGuard || target.ability == ability::noGuard)) {
 					score[s] -= 10;  // battle.md, Lock-On
 				}
 				// A stat move that cannot change anything (battle.md, The enemy's choice: stat-stage moves).
@@ -2387,7 +2360,7 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 				}
 				break;
 			case 2: {
-				if (m->effect == bide && self.hp * 100u / self.maxHp <= 90) {
+				if (m->effect == effect::bide && self.hp * 100u / self.maxHp <= 90) {
 					score[s] -= 2;  // battle.md, Bide
 				}
 				const auto change = statChange(*m);
@@ -2444,7 +2417,7 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 				if (!status) {
 					// A knock-out, or else a weaker move's −1 (battle.md, Flag 1).
 					if (estimated[s] >= target.hp) {
-						score[s] += m->effect == priorityDamage ? 6 : 4;  // a knock-out first: +2 more
+						score[s] += m->effect == effect::priorityDamage ? 6 : 4;  // a knock-out first: +2 more
 					} else if (estimated[s] < best) {
 						score[s] -= 1;
 					} else if (typeScore(m->type, target.types, data.types, 40) == 160) {
@@ -2455,7 +2428,7 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 				break;
 			case 3:
 				// The first turn only, the set-up effects of its list (battle.md, Flag 3).
-				if (turn == 0 && (statChange(*m) || m->effect == confuse || m->effect == paralyse)) {
+				if (turn == 0 && (statChange(*m) || m->effect == effect::confuse || m->effect == effect::paralyse)) {
 					chance(s, 80, 2);
 				}
 				break;
@@ -2471,7 +2444,7 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 				// Effectiveness as 40 × the chart's factors: 20 a half, 10 a quarter, 80 double, 160 four times
 				// (battle.md, Flag 7).
 				const std::uint32_t effect = typeScore(m->type, target.types, data.types, 40);
-				const bool chart = m->effect != levelDamage && m->effect != sonicBoom;  // (battle.md, Flag 7)
+				const bool chart = m->effect != effect::levelDamage && m->effect != effect::sonicBoom;  // (battle.md, Flag 7)
 				if (effect == 10 && chart) {
 					return fail(std::format("battle: trainer AI flag 7 with a move of effectiveness {}/40 is not measured",
 					                        effect));
@@ -2487,7 +2460,7 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 					}
 				}
 				// The strongest move's bonus; without it, the super-effective one (battle.md, Flag 7).
-				const bool bonus = estimated[s] == strongest && chance(s, m->effect == priorityDamage ? 50 : 128, 1);
+				const bool bonus = estimated[s] == strongest && chance(s, m->effect == effect::priorityDamage ? 50 : 128, 1);
 				if (!bonus && chart && (effect == 80 || effect == 160)) {
 					chance(s, effect == 80 ? 100 : 64, 1);
 				}

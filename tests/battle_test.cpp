@@ -48,17 +48,17 @@ Data data() {
 	d.moves[43] = mv(19, 2, 0, 0, 100);
 	d.moves[45] = mv(18, 2, 0, 0, 100);
 	d.moves[52] = mv(5, 1, 40, 10, 100);  // not the ROM's: a Fire move with a freeze chance, which is not played
-	d.moves[84] = mv(paralysisChance, 1, 40, 12, 100);
+	d.moves[84] = mv(effect::paralysisChance, 1, 40, 12, 100);
 	d.moves[84].effectChance = 10;
-	d.moves[48] = mv(confuse, 2, 0, 0, 55);
+	d.moves[48] = mv(effect::confuse, 2, 0, 0, 55);
 	d.moves[98] = mv(103, 0, 40, 0, 100, 1);
 	d.moves[99] = mv(0, 0, 40, 0, 100, 1);  // not the ROM's: plain damage at priority +1
 	d.moves[110] = mv(11, 2, 0, 11, 0);
-	d.moves[101] = mv(neverMiss, 1, 60, 0, 0);  // not the ROM's number: Swift, no accuracy
-	d.moves[117] = mv(bide, 0, 1, 0, 0, 1);
+	d.moves[101] = mv(effect::neverMiss, 1, 60, 0, 0);  // not the ROM's number: Swift, no accuracy
+	d.moves[117] = mv(effect::bide, 0, 1, 0, 0, 1);
 	d.moves[112] = mv(211, 2, 0, 14, 0);  // not the ROM's number: Calm Mind
-	d.moves[113] = mv(luckyChant, 2, 0, 0, 0);  // not the ROM's number: Lucky Chant
-	d.moves[114] = mv(lockOn, 2, 0, 0, 0);       // not the ROM's number: Lock-On
+	d.moves[113] = mv(effect::luckyChant, 2, 0, 0, 0);  // not the ROM's number: Lucky Chant
+	d.moves[114] = mv(effect::lockOn, 2, 0, 0, 0);       // not the ROM's number: Lock-On
 	d.moves[115] = mv(0, 0, 40, 0, 1);           // not the ROM's: plain damage at accuracy 1
 	d.types.rows = {{0, 5, 5}, {0, 6, 20}, {0, 7, 0}};
 	d.types.split = 3;
@@ -611,8 +611,8 @@ void drainHeal() {
 // a move at 0; Thunder Wave and Hypnosis fail on a battler with a status.
 void sleepAndWave() {
 	const Data d = data();
-	formats::move::Move hypnosis{.effect = putToSleep, .kind = 2, .accuracy = 60};
-	formats::move::Move wave{.effect = paralyse, .kind = 2, .type = 13, .accuracy = 100};
+	formats::move::Move hypnosis{.effect = effect::putToSleep, .kind = 2, .accuracy = 60};
+	formats::move::Move wave{.effect = effect::paralyse, .kind = 2, .type = 13, .accuracy = 100};
 	for (std::uint32_t seed = 0; seed < 32; ++seed) {
 		Battler b;
 		Lcg r{seed};
@@ -643,9 +643,9 @@ void sleepAndWave() {
 // burned attacker's physical damage halved before the 2 is added.
 void burnAndPoison() {
 	const Data d = data();
-	Move ember = mv(burnChance, 1, 40, 10, 100);
+	Move ember = mv(effect::burnChance, 1, 40, 10, 100);
 	ember.effectChance = 10;
-	Move sting = mv(poisonChance, 0, 15, 3, 100);
+	Move sting = mv(effect::poisonChance, 0, 15, 3, 100);
 	sting.effectChance = 30;
 	int burns = 0;
 	for (std::uint32_t seed = 0; seed < 200; ++seed) {
@@ -825,8 +825,8 @@ void lockOnTurns() {
 // Freeze (battle.md, Freeze): one draw at the frozen battler's move, r % 5 == 0 thaws; Flame Wheel thaws it whatever
 // the draw. Ice Fang's chance draws before the target's HP, status and type are read.
 void freezing() {
-	const Move plain{.effect = 0, .kind = 0, .power = 40}, wheel{.effect = burnAndThaw, .kind = 0, .power = 60};
-	const Move fang{.effect = iceFang, .kind = 0, .power = 65, .type = 15, .effectChance = 10};
+	const Move plain{.effect = 0, .kind = 0, .power = 40}, wheel{.effect = effect::burnAndThaw, .kind = 0, .power = 60};
+	const Move fang{.effect = effect::iceFang, .kind = 0, .power = 65, .type = 15, .effectChance = 10};
 	int thawed = 0;
 	for (std::uint32_t seed = 0; seed < 64; ++seed) {
 		Battler b;
@@ -933,7 +933,7 @@ void running() {
 	PT_CHECK(step(wrap, {.run = true}, d) && !wrap.ran && wrap.escapes == 8);
 
 	BattleState away = slow(0x5EED);
-	away.battlers[0].ability = runAway;
+	away.battlers[0].ability = ability::runAway;
 	PT_CHECK(step(away, {.run = true}, d) && away.ran && away.escapes == 0 && away.rng.state == after(0x5EED, 5));
 	BattleState fast = slow(0x5EED);
 	fast.battlers[0].speed = 101;
@@ -1561,7 +1561,7 @@ void gamesTurns() {
 	std::printf("battle_test: the game's turns: %zu played, %zu the same, %zu refused; among them %zu critical hits, %zu "
 	            "misses, %zu faints, %zu forced against the AI's choice, %zu runs, %zu escapes, %zu switches, %zu sent in "
 	            "after a faint, %zu trainer switches out, %zu balls thrown, %zu shakes, %zu caught, %zu items used, %zu "
-	            "paralysed, %zu fully paralysed, %zu confused, %zu hurt in confusion, %zu drains, %zu statuses given by a move, %zu turns asleep, %zu turns frozen, %zu flinch chances passed, %zu strikes of multi-hit moves, %zu recoils, %zu losses to poison or a burn, %zu to a trap, %zu stat drops by chance, %zu Bide releases\n",
+	            "paralysed, %zu fully paralysed, %zu confused, %zu hurt in confusion, %zu drains, %zu statuses given by a move, %zu turns asleep, %zu turns frozen, %zu flinch chances passed, %zu strikes of multi-hit moves, %zu recoils, %zu losses to poison or a burn, %zu to a effect::trap, %zu stat drops by chance, %zu Bide releases\n",
 	            played, same, refused, criticals, misses, faints, forcedAway, runs, escapes, switches, sentIn, switchedOut,
 	            throws, shakes, caught, heals, paralyses, fullyParalysed, confused, hurt, drains, inflicted, slept, frozen, flinches, strikes, recoils, residuals, squeezes, drops, bides);
 }

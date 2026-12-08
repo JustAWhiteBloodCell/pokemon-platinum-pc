@@ -112,7 +112,7 @@ struct Turn {
 // in turn; the later goes first when it stands and the earlier has fainted, or else when it is faster, and an exact
 // tie between two standing or two fainted battlers draws, the later first on an odd draw.
 [[nodiscard]] std::array<std::uint8_t, 4> sortBySpeed(DoubleState &state);
-// The draws of one pass of 0x0225B88F: one for each standing battler whose opposite battler stands.
+// The draws of one pass: one for each standing battler whose opposite battler stands.
 [[nodiscard]] std::uint8_t passDraws(const DoubleState &state);
 
 // Versioned and checksummed; another version, or a damaged state, is refused whole.
