@@ -1,0 +1,121 @@
+#include "apps/trade_screen_drawing.h"
+
+#include <cmath>
+#include <numbers>
+#include <string>
+#include <utility>
+
+#include "apps/play.h"
+#include "apps/trade_screen_view.h"
+#include "assets/zone_camera.h"
+
+namespace pt::apps {
+
+namespace {
+
+using rom::Result;
+
+constexpr std::int32_t kEyeDistance = 300, kNear = 1, kFar = 1000;
+constexpr double kHalfFov = 0xFA4, kTurn = 65536;
+constexpr std::int32_t kAspect = 0x1555;   // 4:3 in 4096ths
+constexpr float kBehind = 0.999f;          // the picture's depth in clip space, behind the ball
+constexpr float kScreenWidth = 256, kScreenHeight = 192;
+
+std::int32_t fx(double v) { return static_cast<std::int32_t>(std::lround(v * kFx32One)); }
+
+// A point of the model turned about x, then y, then z by the ball's angles, then moved to its place.
+std::array<float, 3> posed(const std::array<float, 3> &p, const TradeBall &ball) {
+	const auto radians = [](std::uint16_t a) { return static_cast<float>(a * 2 * std::numbers::pi / kTurn); };
+	const float ax = radians(ball.angles[0]), ay = radians(ball.angles[1]), az = radians(ball.angles[2]);
+	float x = p[0], y = p[1], z = p[2];
+	const float y1 = y * std::cos(ax) - z * std::sin(ax), z1 = y * std::sin(ax) + z * std::cos(ax);
+	const float x2 = x * std::cos(ay) + z1 * std::sin(ay), z2 = -x * std::sin(ay) + z1 * std::cos(ay);
+	const float x3 = x2 * std::cos(az) - y1 * std::sin(az), y3 = x2 * std::sin(az) + y1 * std::cos(az);
+	const auto units = [](std::int32_t v) { return static_cast<float>(v) / kFx32One; };
+	return {x3 + units(ball.at[0]), y3 + units(ball.at[1]), z2 + units(ball.at[2])};
+}
+
+}  // namespace
+
+render::Matrix tradeView() {
+	const double half = kHalfFov * 2 * std::numbers::pi / kTurn;
+	assets::GameCamera camera;
+	camera.eye = {0, 0, kEyeDistance * kFx32One};
+	camera.sin = fx(std::sin(half));
+	camera.cos = fx(std::cos(half));
+	camera.aspect = kAspect;
+	camera.near = kNear * kFx32One;
+	camera.far = kFar * kFx32One;
+	return assets::gameView(camera);
+}
+
+Result<TradeDrawing> TradeDrawing::create(const fs::Tree &tree, cache::Store *store) {
+	auto model = assets::loadPosedModel(tree, store, kTradeArchive, kTradeBallModel);
+	if (!model) {
+		return std::unexpected(rom::Error{std::string("the trade demo's ball: ") + model.error().message});
+	}
+	return TradeDrawing(std::move(*model));
+}
+
+Result<render::Scene> TradeDrawing::scene(render::Renderer &renderer, const render::Texture &picture,
+										  const std::optional<TradeBall> &ball) {
+	if (textures_.size() != model_.images.size()) {
+		textures_.clear();
+		for (const assets::ZoneImage &image : model_.images) {
+			auto made = renderer.makeTexture({{image.image.width, image.image.height}, image.image.rgba},
+											 {render::Filter::Nearest, image.clampS && image.clampT});
+			if (!made) {
+				return std::unexpected(rom::Error{"the trade demo's ball: " + made.error().message});
+			}
+			textures_.push_back(std::make_shared<const render::Texture>(std::move(*made)));
+		}
+	}
+	const render::Matrix view = tradeView();
+	const auto undo = inverse(view);
+	if (!undo) {
+		return std::unexpected(rom::Error{"the trade demo's view has no inverse"});
+	}
+	vertices_.clear();
+	indices_.clear();
+	batches_.clear();
+	// The picture: from the screen's pixels to clip space (y down), behind the ball, then back through the view.
+	const auto place = [&](float px, float py) {
+		const std::array<float, 4> clip{px / (kScreenWidth / 2) - 1, py / (kScreenHeight / 2) - 1, kBehind, 1};
+		std::array<float, 4> p{};
+		for (std::size_t r = 0; r < 4; ++r) {
+			for (std::size_t c = 0; c < 4; ++c) {
+				p[r] += (*undo)[c * 4 + r] * clip[c];
+			}
+		}
+		return std::array<float, 3>{p[0] / p[3], p[1] / p[3], p[2] / p[3]};
+	};
+	constexpr std::array<std::uint8_t, 4> white{255, 255, 255, 255};
+	vertices_ = {{place(0, 0), white, {0, 0}},
+				 {place(kScreenWidth, 0), white, {1, 0}},
+				 {place(kScreenWidth, kScreenHeight), white, {1, 1}},
+				 {place(0, kScreenHeight), white, {0, 1}}};
+	indices_ = {0, 1, 2, 0, 2, 3};
+	batches_.push_back({0, 6, {&picture, render::Blend::None}});
+	if (ball) {
+		const auto base = static_cast<std::uint32_t>(vertices_.size());
+		const bool faded = ball->alpha < kBallOpaque;
+		for (const assets::ZoneVertex &v : model_.vertices) {
+			std::array<std::uint8_t, 4> color = v.color;
+			color[3] = static_cast<std::uint8_t>(color[3] * ball->alpha / kBallOpaque);
+			vertices_.push_back({posed(v.position, *ball), color, v.uv});
+		}
+		const auto first = static_cast<std::uint32_t>(indices_.size());
+		for (const std::uint32_t i : model_.indices) {
+			indices_.push_back(base + i);
+		}
+		for (const assets::ZoneBatch &b : model_.batches) {
+			const render::Texture *texture = b.image ? textures_.at(*b.image).get() : nullptr;
+			batches_.push_back({first + b.first, b.count,
+								{texture, b.blend || faded ? render::Blend::Mix : render::Blend::None}});
+		}
+	}
+	render::Scene out{vertices_, indices_, {batches_, view, {0, 0, 0, 1}}, {}};
+	return out;
+}
+
+}  // namespace pt::apps

@@ -25,7 +25,7 @@ Result<std::vector<formats::Message>> messagesOf(const fs::Tree &tree, const for
 
 }  // namespace
 
-Result<TradePlay> TradePlay::create(const fs::Tree &tree) {
+Result<TradePlay> TradePlay::create(const fs::Tree &tree, cache::Store *store) {
 	auto art = readTradeArt(tree);
 	auto fontFile = tree.member(kFontArchive, kMessageFont);
 	auto font = fontFile ? formats::readFont(*fontFile) : std::unexpected(fontFile.error());
@@ -38,7 +38,12 @@ Result<TradePlay> TradePlay::create(const fs::Tree &tree) {
 	if (!box || !lines || !species) {
 		return std::unexpected(!box ? box.error() : !lines ? lines.error() : species.error());
 	}
-	return TradePlay(tree, std::move(*art), std::move(*font), std::move(*box), std::move(*lines), std::move(*species));
+	auto drawing = TradeDrawing::create(tree, store);
+	if (!drawing) {
+		return std::unexpected(drawing.error());
+	}
+	return TradePlay(tree, std::move(*art), std::move(*font), std::move(*box), std::move(*lines), std::move(*species),
+					 std::move(*drawing));
 }
 
 Result<void> TradePlay::open(const script::TradeDemo &asked) {
@@ -86,10 +91,9 @@ Result<bool> TradePlay::step(const Game &game) {
 	return true;
 }
 
-Result<std::span<const PlayDrawing::Overlay>> TradePlay::overlays(render::Renderer &renderer) {
-	overlays_.clear();
+Result<render::Scene> TradePlay::scene(render::Renderer &renderer) {
 	if (!screen_ || !given_ || !received_) {
-		return std::span<const PlayDrawing::Overlay>(overlays_);
+		return std::unexpected(rom::Error{"the trade demo is not shown"});
 	}
 	if (!texture_ || drawn_ != screen_) {
 		std::optional<render::Picture> box;
@@ -107,8 +111,8 @@ Result<std::span<const PlayDrawing::Overlay>> TradePlay::overlays(render::Render
 		texture_ = std::make_shared<const render::Texture>(std::move(*made));
 		drawn_ = screen_;
 	}
-	overlays_.push_back({{0, 0}, {256, 192}, texture_.get()});
-	return std::span<const PlayDrawing::Overlay>(overlays_);
+	// The picture shows demo frame `frame` once the steps before it have run (as trade_screen_test draws it).
+	return drawing_.scene(renderer, *texture_, tradeBall(screen_->frame));
 }
 
 void TradePlay::pictureEnded() { gone_ = std::exchange(leaving_, {}); }
@@ -118,7 +122,7 @@ void TradePlay::forget() {
 	drawn_.reset();
 	leaving_.clear();
 	gone_.clear();
-	overlays_.clear();
+	drawing_.forget();
 }
 
 }  // namespace pt::apps

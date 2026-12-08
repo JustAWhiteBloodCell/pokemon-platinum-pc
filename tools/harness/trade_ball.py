@@ -3,9 +3,14 @@ state. The words of main RAM that hold 26.5 (0x1A800, the ball's start height in
 to 350 are found. For each, the 16 words from 0x10 before it are logged on every frame that changes them, from 340
 to 540 and from 2095 to 2330, with the frames (from the demo's init) on which sound 1510 starts. Each logged frame's
 shown flag, place, angles and (phase 6) alpha are compared with the rules of trade.md, The ball (the same rules as
-apps::tradeBall), and the frames that differ are printed. About 1 minute.
-usage: run.sh trade_ball.py ROM
+apps::tradeBall), and the frames that differ are printed. With PT_BALL_SHOTS set to a folder (in .harness/, never the
+repository), both screens are saved at each frame of SHOTS (named by the demo frame); with ENGINE_DIR also given,
+the engine's pictures of trade_screen_test (PT_TRADE_PICTURES, t2-0454.ppm and t2-2204.ppm) are compared with the
+game's screen at those frames, at 5 bits a colour, and the pixels that differ are counted (printed, not failed).
+About 1 minute.
+usage: run.sh trade_ball.py ROM [ENGINE_DIR]
 """
+import os
 import struct
 import sys
 from pathlib import Path
@@ -84,6 +89,10 @@ def seen(record: tuple, phase6: bool):
     return (r[2], (r[3], r[4], r[5]), (a & 0xFFFF, a >> 16, b & 0xFFFF), r[11] if phase6 else None)
 
 
+COMPARED = {454: 192, 2204: 0}   # frame: the first row of the screen the ball is on (trade.md, The demo)
+SHOTS = (380, 388, 400, 420, 428, 440, 454, 472, 500, 530, 2150, 2204, 2232)
+
+
 def words(nds: Nds) -> memoryview:
     return memoryview(nds.read(RAM, RAM_SIZE)).cast("i")
 
@@ -128,6 +137,7 @@ def main() -> int:
     addrs = sorted(RAM + 4 * i for i in kept)
     print(f"{START:#x} kept from {KEPT[0]} to {KEPT[1]}:", " ".join(f"{a:#010x}" for a in addrs))
     differ = []
+    shots = os.environ.get("PT_BALL_SHOTS")
     for first, last in LOGGED:
         while demo() < first:
             nds.run(1)
@@ -137,6 +147,10 @@ def main() -> int:
             if now != before:
                 print(demo(), " | ".join(" ".join(f"{v:x}" for v in block) for block in now))
             before = now
+            if shots and demo() in SHOTS:
+                nds.run(1, render=1)
+                nds.screenshot(Path(shots) / f"ball-{demo() - 1:04d}.png", "both")
+                continue
             want, got = predicted(demo()), seen(now[0], first > DROP[1])
             checked = demo() < DROP[1] + 4 or demo() >= MADE
             if checked and ((want is None) != (got[0] == 0) or (want is not None and want != got)):
@@ -145,6 +159,14 @@ def main() -> int:
     ok = bool(addrs) and differ == UNEXPLAINED
     print("frames that differ from the rules:", differ)
     print("1510 at", bounces)
+    if shots and len(sys.argv) > 2:
+        from trade_check import png, ppm
+        for frame, top in COMPARED.items():
+            game = png(Path(shots) / f"ball-{frame:04d}.png")[top * 256 * 3:(top + 192) * 256 * 3]
+            mine = ppm(Path(sys.argv[2]) / f"t2-{frame:04d}.ppm")
+            differ = sum(any(a >> 3 != b >> 3 for a, b in zip(mine[i:i + 3], game[i:i + 3]))
+                         for i in range(0, 256 * 192 * 3, 3))
+            print(f"frame {frame}: {differ} px differ from the engine's")
     return 0 if ok else 1
 
 

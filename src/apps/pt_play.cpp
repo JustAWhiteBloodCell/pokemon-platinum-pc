@@ -845,7 +845,7 @@ int main(int argc, char **argv) {
 	if (!shop) {
 		return fail(shop.error().message);
 	}
-	auto trade = apps::TradePlay::create(tree);
+	auto trade = apps::TradePlay::create(tree, cache);
 	if (!trade) {
 		return fail(trade.error().message);
 	}
@@ -893,12 +893,7 @@ int main(int argc, char **argv) {
 			return starterDrawing->scene(*starter, kAspect);
 		}
 		if (trade->screen()) {
-			// The trade demo has the whole screen (trade.md, In play).
-			auto overlays = trade->overlays(*renderer);
-			if (!overlays) {
-				return std::unexpected(overlays.error());
-			}
-			return drawing->at(g.state(), kAspect, apps::MessageBox{}, *overlays);
+			return trade->scene(*renderer);  // the trade demo has the whole screen (trade.md, In play)
 		}
 		drawing->wearSavingLook(g.scripts().savingLook);
 		drawing->showDoors(g.scripts().doors);

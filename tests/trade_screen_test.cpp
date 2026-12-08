@@ -11,6 +11,7 @@
 #include "apps/menu_draw.h"
 #include "apps/play.h"
 #include "apps/trade_screen_ball.h"
+#include "apps/trade_screen_drawing.h"
 #include "apps/trade_screen_play.h"
 #include "apps/trade_screen_view.h"
 #include "formats/trade.h"
@@ -198,6 +199,52 @@ void ball() {
 	PT_CHECK(at(2232)[1] == -0xBF00 && at(2234)[1] == -0x6500 && at(2242)[1] == 0x10300 && at(2244)[1] == 0x13000);
 }
 
+// The demo with its ball (TradeDrawing) on a software device, trade 2 at frames trade_check.py compares: phase 0's roll
+// (454) and phase 6's spin (2204). The ball's pixels are drawn over the 2D picture.
+void drawnBall(const rom::Image &image, const char *folder) {
+	const fs::Tree tree(image);
+	auto device = render::Device::create({.api = render::Api::Vulkan, .software = true});
+	auto renderer = device ? render::Renderer::create(**device, render::Settings::accurate())
+						   : std::unexpected(render::Error{"no device"});
+	auto drawing = apps::TradeDrawing::create(tree, nullptr);
+	auto art = apps::readTradeArt(tree);
+	auto given = assets::pokemonSprite(tree, {kGiven, false, false, false});
+	auto received = assets::pokemonSprite(tree, {93, false, false, false});
+	PT_CHECK(renderer && drawing && art && given && received);
+	if (!renderer || !drawing || !art || !given || !received) {
+		return;
+	}
+	for (const std::uint32_t frame : {454u, 2204u}) {
+		apps::TradeScreen s;
+		s.given = kGiven;
+		s.received = 93;
+		while (s.frame < frame) {
+			apps::stepTrade(s);
+		}
+		const render::Picture flat = apps::tradePicture(*art, s, *given, *received, nullptr);
+		auto texture = renderer->makeTexture(flat, {render::Filter::Nearest, true});
+		auto scene = texture ? drawing->scene(*renderer, *texture, apps::tradeBall(frame))
+							 : std::unexpected(rom::Error{texture.error().message});
+		auto drawn = scene ? renderer->render(*scene) : std::unexpected(render::Error{scene.error().message});
+		PT_CHECK(drawn && drawn->extent == render::kDsScreen);
+		if (!drawn) {
+			continue;
+		}
+		std::size_t ball = 0;
+		for (std::size_t i = 0; i < flat.rgba.size(); i += 4) {
+			ball += std::equal(&flat.rgba[i], &flat.rgba[i + 3], &drawn->rgba[i]) ? 0u : 1u;
+		}
+		PT_CHECK(ball > 100);  // the ball covers pixels of the picture
+		std::printf("trade_screen_test: the ball at %u covers %zu px\n", frame, ball);
+		if (folder != nullptr) {
+			char name[32];
+			std::snprintf(name, sizeof name, "/t2-%04u.ppm", frame);
+			write(folder + std::string(name), *drawn);
+		}
+	}
+	drawing->forget();
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -261,6 +308,7 @@ void playersRom() {
 		PT_CHECK(white.rgba[0] == 0xFF && white.rgba[1] == 0xFF);  // phase 3 starts in white (trade.md, The demo)
 	}
 	inPlay(*image);
+	drawnBall(*image, folder);
 }
 
 }  // namespace
