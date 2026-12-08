@@ -329,6 +329,19 @@ Result<std::uint16_t> estimate(const Battler &attacker, const Battler &defender,
 	return damage(attacker, defender, m, data.types, false, 100);
 }
 
+// The trainer AI's damaging moves: a multi-hit move counts as one strike, and level damage as the level (battle.md,
+// The enemy's choice: multi-hit and level damage).
+bool aiDamaging(const Move &m) {
+	return damaging(m) || (m.effect == multiHit && m.kind != 2 && m.power > 1) || m.effect == levelDamage;
+}
+
+Result<std::uint16_t> aiEstimate(const Battler &attacker, const Battler &defender, const Move &m, const Data &data) {
+	if (m.effect == levelDamage) {
+		return attacker.level;
+	}
+	return estimate(attacker, defender, m, data);
+}
+
 // The game's effectiveness flags for a move of type `attack` against `defender` (battle.md, The trainer's switch-out
 // test): 2 super effective, 4 not very effective, 8 no effect, built row by row in the chart's order.
 enum : std::uint8_t { superFlag = 2, weakFlag = 4, noneFlag = 8 };
@@ -2047,11 +2060,19 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 			return std::unexpected(m.error());
 		}
 		const std::uint16_t e = (*m)->effect;
-		if (!damaging(**m) && !statChange(**m) && e != confuse && e != putToSleep && e != paralyse && e != bide) {
+		if (!aiDamaging(**m) && !statChange(**m) && e != confuse && e != putToSleep && e != paralyse && e != bide) {
 			return fail(std::format("battle: the trainer AI with a move of effect {} is not measured", (*m)->effect));
 		}
 		if (e == recoil) {
 			return fail("battle: the trainer AI with a recoil move is not measured");
+		}
+		constexpr std::uint16_t seismicToss = 69, nightShade = 101;
+		if (e == levelDamage && self.moves[s] != seismicToss && self.moves[s] != nightShade) {
+			return fail(std::format("battle: the trainer AI with move {} of effect 87 is not measured", self.moves[s]));
+		}
+		if ((e == multiHit || e == levelDamage) && (untouched(**m, target, data.types) || target.ability == 25)) {
+			return fail("battle: the trainer AI with a multi-hit or level-damage move at a target it cannot touch, or "
+			            "at Wonder Guard, is not measured");
 		}
 		if (e == neverMiss && (flags & ~0xA3u) != 0) {
 			return fail("battle: the trainer AI with a move of effect 17 under flags past 0, 1, 5 and 7 is not measured");
@@ -2119,8 +2140,8 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 	std::array<std::uint16_t, 4> estimated{};
 	std::uint16_t best = 0;
 	for (std::size_t s = 0; s < 4; ++s) {
-		if (moves[s] != nullptr && damaging(*moves[s])) {
-			auto d = estimate(self, target, *moves[s], data);
+		if (moves[s] != nullptr && aiDamaging(*moves[s])) {
+			auto d = aiEstimate(self, target, *moves[s], data);
 			if (!d) {
 				return std::unexpected(d.error());
 			}
@@ -2135,8 +2156,16 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 		if (!m) {
 			return std::unexpected(m.error());
 		}
-		if (*m != nullptr && (*m)->power > 0 && (*m)->kind != 2) {
-			auto d = estimate(*partner, target, **m, data);
+		if (*m != nullptr && (*m)->effect == levelDamage && partner->moves[s] != 69 && partner->moves[s] != 101) {
+			return fail(std::format("battle: the trainer AI beside move {} of effect 87 is not measured",
+			                        partner->moves[s]));
+		}
+		if (*m != nullptr && ((*m)->effect == levelDamage || ((*m)->power > 0 && (*m)->kind != 2))) {
+			if ((*m)->effect == levelDamage && untouched(**m, target, data.types)) {
+				return fail("battle: the trainer AI beside a level-damage move its target's type blocks is not "
+				            "measured");
+			}
+			auto d = aiEstimate(*partner, target, **m, data);
 			if (!d) {
 				return std::unexpected(d.error());
 			}
@@ -2181,7 +2210,7 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 			if (m == nullptr) {
 				continue;
 			}
-			const bool lowers = statLowering(*m), status = !damaging(*m);
+			const bool lowers = statLowering(*m), status = !aiDamaging(*m);
 			switch (flag) {
 			case 0:
 				if (m->effect == confuse && (target.condition & confusionTurns) != 0) {
@@ -2259,11 +2288,14 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 			}
 			case 1:
 				if (!status) {
-					if (estimated[s] < best) {
-						score[s] -= 1;
-					}
+					// A knock-out, or else a weaker move's −1 (battle.md, Flag 1).
 					if (estimated[s] >= target.hp) {
 						score[s] += m->effect == priorityDamage ? 6 : 4;  // a knock-out first: +2 more
+					} else if (estimated[s] < best) {
+						score[s] -= 1;
+					} else if (typeScore(m->type, target.types, data.types, 40) == 160) {
+						return fail("battle: trainer AI flag 1 with a four-times effective move short of a knock-out is "
+						            "not measured");
 					}
 				}
 				break;
@@ -2285,11 +2317,12 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 				// Effectiveness as 40 × the chart's factors: 20 a half, 10 a quarter, 80 double, 160 four times
 				// (battle.md, Flag 7).
 				const std::uint32_t effect = typeScore(m->type, target.types, data.types, 40);
-				if (effect == 10) {
+				if (effect == 10 && m->effect != levelDamage) {
 					return fail(std::format("battle: trainer AI flag 7 with a move of effectiveness {}/40 is not measured",
 					                        effect));
 				}
-				if (effect == 20) {
+				const bool chart = m->effect != levelDamage;  // level damage skips both chart steps (battle.md, Flag 7)
+				if (chart && effect == 20) {
 					if (targetPartner == nullptr) {
 						return fail("battle: trainer AI flag 7 with a resisted move outside a double battle is not measured");
 					}
@@ -2301,7 +2334,7 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 				}
 				// The strongest move's bonus; without it, the super-effective one (battle.md, Flag 7).
 				const bool bonus = estimated[s] == strongest && chance(s, m->effect == priorityDamage ? 50 : 128, 1);
-				if (!bonus && (effect == 80 || effect == 160)) {
+				if (!bonus && chart && (effect == 80 || effect == 160)) {
 					chance(s, effect == 80 ? 100 : 64, 1);
 				}
 				break;

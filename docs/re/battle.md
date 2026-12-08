@@ -658,6 +658,21 @@ chance (low byte 100 or more: +2) on every status move, a raise too, at the limi
 opening). Flags 2, 3 and 10 with a stat move other than Growl and Leer, flag 7 with no damaging move beside one (Double
 battles: stat-stage moves in the AI), and Simple or No Guard, are refused (O90).
 
+**Multi-hit and level damage in the trainer's scoring.** The explainer reads the scripts as naming effect 29 nowhere and
+effect 87 only in flags 0 and 7, and the damage estimate as one strike for a multi-hit move and the user's level for
+Seismic Toss and Night Shade (picked by move id, not effect; 0 at a type the move cannot touch). So both are damaging
+moves to flags 1, 5 and 7: flag 1's knock-out +4 uses one strike or the level, flag 7's strongest move compares the
+same estimates, and flag 7 skips its resisted and super-effective steps for effect 87. Flag 1's −1 for a weaker move
+is the branch without a knock-out: a weaker move that also knocks the target out keeps its +4 and loses nothing.
+`confirmed`: `battle_turns.py`'s fx cases, the trainer's Chimchar with Tackle beside Fury Attack or Night Shade under
+flags 0x83 (0, 1, 7), at full HP and with the player at 9 HP, and Night Shade under 0x21 (0, 5): 20 cases, 93 of 93
+turns the same. With the −1 taken on a knock-out too, fx-shade-low2's second turn differs: Tackle (estimated 4) and
+Night Shade (5) both knock out the player at 4 HP, and the game used Tackle. The fx cases never chose Fury Attack
+(Tackle's estimate is higher); the doubles other-foes-b cases did, under flags 0 and 7 (Double battles: other moves at
+one foe). A multi-hit or level-damage move at a target it cannot touch or at Wonder Guard, effect 87 on other move
+ids, and flag 1's four-times-effective draw (N = 80, +2, read by the explainer for any damaging move short of a
+knock-out) are refused.
+
 ## A whole turn
 
 In a single battle where both sides use a move, the battle generator draws, in this order:

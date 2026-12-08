@@ -388,6 +388,7 @@ CASES.update({
 # with the trainer's Pokémon the faster; Growl and Withdraw under flags 0 and 3; String Shot, Scary Face and Growl
 # under flags 0 and 10. 300 HP.
 GROWL, LEER, CHARM, STRING_SHOT, SAND_ATTACK, SCARY_FACE, WITHDRAW = 45, 43, 204, 81, 28, 184, 110
+FURY_ATTACK, NIGHT_SHADE = 31, 101
 LOW = {(0, HP): u16(150), (1, HP): u16(200)}
 FAST = {(1, SPEED): u16(30)}
 FLAG_CASES = (
@@ -396,6 +397,11 @@ FLAG_CASES = (
 	("f2-string", 0x5, STRING_SHOT, {}), ("f2-string-fast", 0x5, STRING_SHOT, FAST), ("f2-sand", 0x5, SAND_ATTACK, {}),
 	("f2-sand-low", 0x5, SAND_ATTACK, LOW), ("f3-growl", 0x9, GROWL, {}), ("f3-withdraw", 0x9, WITHDRAW, {}),
 	("f10-string", 0x401, STRING_SHOT, {}), ("f10-scary", 0x401, SCARY_FACE, {}), ("f10-growl", 0x401, GROWL, {}),
+	# Multi-hit and level damage scored as one strike and as the level (battle.md, The enemy's choice: multi-hit and
+	# level damage); the low cases put a knock-out in reach.
+	("fx-fury", 0x83, FURY_ATTACK, {}), ("fx-fury-low", 0x83, FURY_ATTACK, {(0, HP): u16(9)}),
+	("fx-shade", 0x83, NIGHT_SHADE, {}), ("fx-shade-low", 0x83, NIGHT_SHADE, {(0, HP): u16(9)}),
+	("fx-shade-f5", 0x21, NIGHT_SHADE, {}),
 )
 CASES.update({
 	f"{name}{k}": Case(TRAINER, (0x96800000 + 0x1000000 * i + 0x4C5D6E5 * k) & 0xFFFFFFFF, None, 6,
