@@ -48,12 +48,12 @@ inline constexpr std::size_t machineCount = 100;
 [[nodiscard]] Result<std::array<std::uint16_t, machineCount>> readMachineMoves(Bytes arm9, std::uint32_t ramAddress,
                                                                                std::size_t moves);
 
-// The mart lists command 328 opens (items.md, Mart lists): a word per list at this address points to item numbers,
-// u16 each, ended by 0xFFFF.
-inline constexpr std::uint32_t martListsAddress = 0x02100B1C;
+// The mart lists command 328 opens (items.md, Mart lists): a word per list in this ARM9 table holds the RAM address of
+// its item numbers, u16 each, ended by 0xFFFF.
+inline constexpr rom::CodeTable kMartLists{std::nullopt, 0x100B1C};
 inline constexpr std::size_t martListCount = 20, martListLimit = 64;
 
-// List `list`'s items, from the ARM9 code loaded at `ramAddress`. Refuses a list number of martListCount or more, a
+// List `list`'s items, from the ARM9 code, which loads at `ramAddress`. Refuses a list number of martListCount or more, a
 // table or pointer outside the code, a list with no end within martListLimit items, and an item 0 or of itemCount or
 // more.
 [[nodiscard]] Result<std::vector<std::uint16_t>> readMartList(Bytes arm9, std::uint32_t ramAddress, std::size_t list);

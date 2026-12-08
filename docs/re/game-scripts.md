@@ -538,7 +538,7 @@ it; in play the mart's screen does it ([shop-screen.md](../design/shop-screen.md
 **Command 327** (`confirmed` by the same run). Its operand (a value) is read and changes nothing (0 and 9 tried). It
 calls the same routine with r3 0 and a list it builds from the badges: with the badge byte (block 0 + 0x82) at 0, 0b111
 and 0xFF the list holds 4, 13 and 19 items, each holding the one before. It waits and closes as 328 does. The list
-is the items of the ARM9's 19 pairs at 0x020EBAFC (a u16 item, then a u16 level) whose level is at most the one the
+is the items of the ARM9's 19 pairs at 0x020EBAFC (`script::kBadgeMart`, ARM9 offset 0xEBAFC; a u16 item, then a u16 level) whose level is at most the one the
 badge count gives (1 for none, 2 for 1-2, 3 for 3-4, 4 for 5-6, 5 for 7, 6 for 8), in table order (`confirmed` by
 `tools/harness/script_badgemart.py`: for 0 to 8 badges the list is exactly that; badges 0b10000001 give the list of
 two, so the count decides; with the first pair's level set to 6 its item leaves the list of no badge, and with the

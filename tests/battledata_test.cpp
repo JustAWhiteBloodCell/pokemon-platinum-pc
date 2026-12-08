@@ -116,7 +116,7 @@ void items() {
 // Mart lists from a synthetic ARM9 image: a pointer per list to items ended by 0xFFFF, and refusals.
 void martLists() {
 	const std::uint32_t loaded = 0x02000000;
-	const std::size_t table = item::martListsAddress - loaded, items = table + 4 * item::martListCount;
+	const std::size_t table = item::kMartLists.offset, items = table + 4 * item::martListCount;
 	Blob code(items + 2 * 80, 0);
 	for (std::size_t l = 0; l < item::martListCount; ++l) {
 		test::put32(code, table + 4 * l, static_cast<std::uint32_t>(loaded + items));

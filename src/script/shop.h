@@ -6,13 +6,14 @@
 #include <vector>
 
 #include "rom/bytes.h"
+#include "rom/rom.h"
 #include "script/state.h"
 
 // The items a shop of commands 327 and 328 sells, from the ARM9 code (game-scripts.md, Commands 328 and 327).
 namespace pt::script {
 
 // 327's table: a u16 item and a u16 level per pair; it sells the items whose level the badge count reaches.
-inline constexpr std::uint32_t kBadgeMartAddress = 0x020EBAFC;
+inline constexpr rom::CodeTable kBadgeMart{std::nullopt, 0xEBAFC};
 inline constexpr std::size_t kBadgeMartPairs = 19;
 // The highest level sold, by the count of badges 0-8.
 inline constexpr std::array<std::uint16_t, 9> kBadgeMartLevels{1, 2, 2, 3, 3, 4, 4, 5, 6};

@@ -628,12 +628,12 @@ Result<std::unique_ptr<FieldSource>> romFieldSource(const rom::Image &image) {
 		return std::unexpected(zones.error());
 	}
 	constexpr std::size_t kTownSize = 16;
-	if (kTownsAddress < arm9.ramAddress || !rom::fits(code, kTownsAddress - arm9.ramAddress, kTownCount * kTownSize)) {
+	if (!rom::fits(code, kTowns.offset, kTownCount * kTownSize)) {
 		return fail("the heal point table lies outside the ARM9 code");
 	}
 	std::vector<Town> towns;
 	for (std::size_t i = 0; i < kTownCount; ++i) {
-		const std::size_t at = kTownsAddress - arm9.ramAddress + i * kTownSize;
+		const std::size_t at = kTowns.offset + i * kTownSize;
 		towns.push_back({rom::le16(code, at + 6), rom::le16(code, at + 8), rom::le16(code, at + 0xA), code[at + 0xD] != 0,
 						 rom::le16(code, at + 0xE)});
 	}

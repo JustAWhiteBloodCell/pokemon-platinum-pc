@@ -82,10 +82,10 @@ Result<std::vector<std::uint16_t>> readMartList(Bytes arm9, std::uint32_t ramAdd
 	if (list >= martListCount) {
 		return fail("item: mart list " + std::to_string(list) + " of " + std::to_string(martListCount));
 	}
-	if (martListsAddress < ramAddress || !rom::fits(arm9, martListsAddress - ramAddress, 4 * martListCount)) {
+	if (!rom::fits(arm9, kMartLists.offset, 4 * martListCount)) {
 		return fail("item: the mart lists' table lies outside the ARM9 code");
 	}
-	const std::uint32_t at = rom::le32(arm9, martListsAddress - ramAddress + 4 * list);
+	const std::uint32_t at = rom::le32(arm9, kMartLists.offset + 4 * list);
 	if (at < ramAddress || (at - ramAddress) % 2 != 0) {
 		return fail("item: mart list " + std::to_string(list) + " points outside the ARM9 code");
 	}

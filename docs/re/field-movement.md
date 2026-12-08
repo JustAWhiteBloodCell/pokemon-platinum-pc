@@ -184,7 +184,7 @@ warp the rules make from a grid-0 zone into a zone of another grid keeps the til
 `confirmed` by `tools/harness/field_fly.py` unless marked (from `grass-jit.dst` with every badge, Fly picked as
 above; the explainer named the routines). A frame number counts the first frame of the town map's A as 1.
 
-- **Which towns.** A destination is a heal point (the table at ARM9 0x020E97B4: +6 the outside zone, +8 x, +0xA z,
+- **Which towns.** A destination is a heal point (the table at ARM9 0x020E97B4, `sim::kTowns` at ARM9 offset 0xE97B4: +6 the outside zone, +8 x, +0xA z,
   +0xD, +0xE the town's number). It is open while event flag 0x9B0 + number is set. Run: in the state Twinleaf's
   (0x9B0) is set and Sandgem's (0x9B1) clear; 190 into Sandgem's outside zone 418 sets 0x9B1; with 0x9B0 cleared before
   the map opens, picking Twinleaf does nothing. By the explainer's reading (`likely`), every entry into a zone, by

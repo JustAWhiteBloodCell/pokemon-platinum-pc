@@ -110,7 +110,7 @@ struct Town {
 	std::uint16_t number = 0;
 	bool operator==(const Town &) const = default;
 };
-inline constexpr std::uint32_t kTownsAddress = 0x020E97B4;
+inline constexpr rom::CodeTable kTowns{std::nullopt, 0xE97B4};
 inline constexpr std::size_t kTownCount = 20;
 inline constexpr std::uint16_t firstTownFlag = 0x9B0;
 inline constexpr std::uint16_t kFlashScript = 10015, kDefogScript = 10014, scentNothingScript = 2028;

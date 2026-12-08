@@ -18,7 +18,7 @@ struct WildEncounter {
 };
 
 // The encounter draws of one step onto grass, from the field's generator, on the frame the player arrives. `steps` is
-// the game's step counter (0x0229F9F0): below 5 the first-steps gate draws too, and the step adds one up to 5. `hour`
+// the game's step counter (encounters.md, The rule): below 5 the first-steps gate draws too, and the step adds one up to 5. `hour`
 // picks the time-of-day species; only 12:00 is measured, other hours are refused.
 [[nodiscard]] rom::Result<std::optional<WildEncounter>> grassStep(Lcg &field, std::uint8_t &steps,
                                                                   const formats::EncounterRecord &record,
