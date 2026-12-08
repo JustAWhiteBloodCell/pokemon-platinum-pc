@@ -2,7 +2,7 @@
 """Whole turns of the game's battles, recorded for the engine to replay (docs/re/battle.md, "The engine's turn").
 
 	battle_turns.py record ROM [--out FILE] [--cases PREFIX]   play every case below (or those named PREFIX...) in the game; write the start and each turn's end
-	battle_turns.py compare ROM               record, then run the engine's battle_test on the record (built first by
+	battle_turns.py compare ROM               record, then run the engine's battle_turn_test on the record (built first by
 	                                          tools/check.py), which plays each turn from the same start and seed
 
 Run record and compare with the host's Python: each case runs in its own process through tools/harness/run.sh.
@@ -798,7 +798,7 @@ def record(rom: str, out: Path) -> int:
 def compare(rom: str, out: Path) -> int:
 	if record(rom, out):
 		return 1
-	test = ROOT / "build" / "check-sdk" / "battle_test"
+	test = ROOT / "build" / "check-sdk" / "battle_turn_test"
 	if not test.exists():
 		print(f"{test} is missing: run tools/check.py first")
 		return 1

@@ -1,0 +1,105 @@
+#pragma once
+
+// Synthetic battle data and states for the battle tests: moves numbered as the ROM's, with the fields the harness
+// runs used.
+
+#include <cstdint>
+
+#include "sim/battle.h"
+#include "sim/rng.h"
+
+namespace pt::test::battle {
+
+using namespace pt::sim::battle;
+using formats::move::Move;
+using sim::Lcg;
+
+inline Move mv(std::uint16_t effect, std::uint8_t kind, std::uint8_t power, std::uint8_t type, std::uint8_t accuracy,
+        std::int8_t priority = 0) {
+	Move m;
+	m.effect = effect;
+	m.kind = kind;
+	m.power = power;
+	m.type = type;
+	m.accuracy = accuracy;
+	m.pp = 30;
+	m.priority = priority;
+	return m;
+}
+
+// Moves numbered as the ROM's, with the fields the harness runs used.
+inline Data data() {
+	Data d;
+	d.moves.resize(120);
+	d.moves[10] = mv(0, 0, 40, 0, 100);
+	d.moves[33] = mv(0, 0, 35, 0, 95);
+	d.moves[43] = mv(19, 2, 0, 0, 100);
+	d.moves[45] = mv(18, 2, 0, 0, 100);
+	d.moves[52] = mv(5, 1, 40, 10, 100);  // not the ROM's: a Fire move with a freeze chance, which is not played
+	d.moves[84] = mv(effect::paralysisChance, 1, 40, 12, 100);
+	d.moves[84].effectChance = 10;
+	d.moves[48] = mv(effect::confuse, 2, 0, 0, 55);
+	d.moves[98] = mv(103, 0, 40, 0, 100, 1);
+	d.moves[99] = mv(0, 0, 40, 0, 100, 1);  // not the ROM's: plain damage at priority +1
+	d.moves[110] = mv(11, 2, 0, 11, 0);
+	d.moves[101] = mv(effect::neverMiss, 1, 60, 0, 0);  // not the ROM's number: Swift, no accuracy
+	d.moves[117] = mv(effect::bide, 0, 1, 0, 0, 1);
+	d.moves[112] = mv(211, 2, 0, 14, 0);  // not the ROM's number: Calm Mind
+	d.moves[113] = mv(effect::luckyChant, 2, 0, 0, 0);  // not the ROM's number: Lucky Chant
+	d.moves[114] = mv(effect::lockOn, 2, 0, 0, 0);       // not the ROM's number: Lock-On
+	d.moves[115] = mv(0, 0, 40, 0, 1);           // not the ROM's: plain damage at accuracy 1
+	for (const std::size_t self : {110u, 112u, 117u}) {
+		d.moves[self].target = target::user;
+	}
+	d.moves[113].target = target::userSide;
+	d.types.rows = {{0, 5, 5}, {0, 6, 20}, {0, 7, 0}};
+	d.types.split = 3;
+	return d;
+}
+
+inline Battler measured() {  // the stage runs' attacker and defender (battle.md, "Stages")
+	Battler b;
+	b.level = 50;
+	b.attack = b.spAttack = 137;
+	b.defence = b.spDefence = 91;
+	b.types = {1, 1};
+	b.hp = b.maxHp = 999;
+	return b;
+}
+
+inline BattleState wild(std::uint32_t seed) {
+	BattleState s;
+	s.rng.state = seed;
+	Battler p, e;
+	p.level = 6;
+	p.attack = p.defence = p.spAttack = p.spDefence = 12;
+	p.speed = 13;
+	p.hp = p.maxHp = 23;
+	p.moves = {33, 110, 0, 0};
+	p.pp = {35, 40, 0, 0};
+	e.level = 3;
+	e.attack = e.defence = e.spAttack = e.spDefence = 8;
+	e.speed = 7;
+	e.hp = e.maxHp = 16;
+	e.moves = {33, 45, 0, 0};
+	e.pp = {35, 40, 0, 0};
+	s.battlers = {p, e};
+	return s;
+}
+
+inline std::uint32_t after(std::uint32_t seed, int draws) {
+	Lcg r{seed};
+	for (int i = 0; i < draws; ++i)
+		r.next();
+	return r.state;
+}
+
+// The generator's state `draws` draws before `state`.
+inline std::uint32_t before(std::uint32_t state, int draws) {
+	constexpr std::uint32_t inverse = 0xEEB9EB65;  // of 0x41C64E6D mod 2^32
+	for (int i = 0; i < draws; ++i)
+		state = (state - 0x6073u) * inverse;
+	return state;
+}
+
+}  // namespace pt::test::battle

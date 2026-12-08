@@ -1,0 +1,295 @@
+// The enemy's choices (docs/re/battle.md, The enemy's choice): the scores, the trainer's switch-out test and its next
+// Pokémon, with the ROM's data when PT_ROM is set.
+
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <map>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include "battle_fixture.h"
+#include "rom/rom.h"
+#include "rom_fixture.h"
+#include "sim/battle/turn.h"
+#include "sim/rng.h"
+
+using namespace pt;
+using namespace pt::test::battle;
+
+namespace {
+
+void choices() {
+	const Data d = data();
+	// Wild: one draw, the value mod the usable moves, in slot order.
+	for (std::uint32_t seed : {1u, 0x12345678u, 0xF2A74DE4u}) {
+		BattleState s = wild(seed);
+		s.battlers[1].moves = {33, 45, 10, 43};
+		s.battlers[1].pp = {30, 0, 30, 0};
+		Lcg r{seed};
+		const std::uint8_t want = (r.next() % 2) * 2;
+		auto got = chooseEnemy(s, d);
+		PT_CHECK(got && *got == want && s.rng.state == r.state);
+	}
+	// Trainer, flags 0x23 (0, 1, 5), moves 10, 43, 33, 45: four setup draws, a chance draw for 43 then 45 (low byte
+	// >= 100 adds 2), and the tie-break among the top scores.
+	for (std::uint32_t seed = 0; seed < 64; ++seed) {
+		BattleState s = wild(seed * 0x9E3779B9u);
+		s.kind = Kind::Trainer;
+		s.aiFlags = 0x23;
+		s.battlers[1].moves = {10, 43, 33, 45};
+		s.battlers[1].pp = {30, 30, 30, 30};
+		Lcg r{s.rng.state};
+		for (int i = 0; i < 4; ++i)
+			r.next();
+		int score[4] = {100, 100, 100, 100};
+		score[1] += (r.next() & 0xFF) >= 100 ? 2 : 0;
+		score[3] += (r.next() & 0xFF) >= 100 ? 2 : 0;
+		const int top = std::max(std::max(score[0], score[1]), std::max(score[2], score[3]));
+		std::vector<std::uint8_t> tied;
+		for (std::uint8_t i = 0; i < 4; ++i)
+			if (score[i] == top)
+				tied.push_back(i);
+		const std::uint8_t want = tied[r.next() % tied.size()];
+		auto got = chooseEnemy(s, d);
+		PT_CHECK(got && *got == want && s.rng.state == r.state);
+	}
+	// Flag 0 at the lowest stage, flag 9, and flags not measured.
+	BattleState s = wild(7);
+	s.kind = Kind::Trainer;
+	s.aiFlags = 1;
+	s.battlers[1].moves = {10, 43, 33, 45};
+	s.battlers[1].pp = {30, 30, 30, 30};
+	s.battlers[0].stages[Defence] = 0;
+	for (int i = 0; i < 20; ++i) {
+		auto got = chooseEnemy(s, d);
+		PT_CHECK(got && *got != 1);
+	}
+	s.aiFlags = 1u << 11;
+	PT_CHECK(!chooseEnemy(s, d));
+	s.aiFlags = 1u << 29;
+	PT_CHECK(!chooseEnemy(s, d));
+	s.aiFlags = 0;
+	s.battlers[1].moves[2] = 52;  // an effect the AI is not measured with
+	PT_CHECK(!chooseEnemy(s, d));
+}
+
+// The trainer's switch-out test before its choice (battle.md, The trainer's switch-out test): with a reserve and a
+// super-effective move, a draw % 3 and then a draw % 10 per such move until one is not 0; it ends in a stay.
+void switchOut() {
+	const Data d = data();
+	for (std::uint32_t seed = 0; seed < 64; ++seed) {
+		BattleState s = wild(seed * 0x9E3779B9u);
+		s.kind = Kind::Trainer;
+		s.battlers[0].types = {6, 6};  // Normal is super effective
+		s.battlers[1].moves = {10, 43, 33, 45};
+		s.battlers[1].pp = {30, 30, 30, 30};
+		BattleState with = s;
+		with.reserves = 1;
+		with.reserve[0].ability = 66;
+		with.reserve[0].hp = 10;
+		Lcg r{s.rng.state};
+		r.next();
+		for (int m = 0; m < 4 && r.next() % 10 == 0; ++m) {
+		}
+		s.rng = r;
+		auto want = chooseEnemy(s, d);
+		auto got = chooseEnemy(with, d);
+		PT_CHECK(want && got && *got == *want && with.rng.state == s.rng.state);
+	}
+	// No super-effective move: no draw.
+	BattleState s = wild(5);
+	s.kind = Kind::Trainer;
+	s.battlers[1].moves = {10, 43, 33, 45};
+	s.battlers[1].pp = {30, 30, 30, 30};
+	BattleState none = s;
+	none.reserves = 2;
+	PT_CHECK(chooseEnemy(s, d) && chooseEnemy(none, d) && none.rng.state == s.rng.state);
+	PT_CHECK(load(save(none)) == none);
+
+	// Test h: the player's last move (Normal) has no effect on a reserve of type 7 whose Normal move is super
+	// effective against type 6: a draw % 2, 0 switches (refused, not played); else the resist pass draws nothing.
+	Data h = d;
+	h.moves[60] = mv(0, 0, 40, 1, 100);  // a plain move of a type with no chart row
+	BattleState base = wild(9);
+	base.kind = Kind::Trainer;
+	base.battlers[0].types = {6, 6};
+	base.battlers[1].moves = {60, 0, 0, 0};
+	base.battlers[1].pp = {30, 0, 0, 0};
+	base.reserves = 1;
+	base.reserve[0].ability = 1;
+	base.reserve[0].types = {7, 7};
+	base.reserve[0].moves = {10, 0, 0, 0};
+	base.lastMove = 10;
+	std::size_t switched = 0, stayed = 0;
+	for (std::uint32_t seed = 0; seed < 32; ++seed) {
+		BattleState t = base;
+		t.rng = Lcg{seed * 0x9E3779B9u};
+		Lcg r = t.rng;
+		const bool goes = r.next() % 2 == 0;
+		BattleState plain = t;
+		plain.reserves = 0;
+		plain.rng = r;
+		auto got = chooseEnemy(t, h);
+		auto want = chooseEnemy(plain, h);
+		if (goes) {
+			PT_CHECK(!got);
+			++switched;
+		} else {
+			PT_CHECK(got && want && *got == *want && t.rng.state == plain.rng.state);
+			++stayed;
+		}
+	}
+	PT_CHECK(switched > 0 && stayed > 0);
+	// step plays the switch: the reserve comes in, the one out takes its place, and the player's move follows.
+	for (std::uint32_t seed = 0; seed < 8; ++seed) {
+		BattleState t = base;
+		t.rng = Lcg{seed * 0x9E3779B9u};
+		t.reserve[0].species = 7;
+		t.reserve[0].hp = t.reserve[0].maxHp = 30;
+		t.reserve[0].speed = 3;
+		t.reserve[0].defence = t.reserve[0].spDefence = 10;
+		t.reserveMember[0] = 1;
+		t.battlers[0].speed = 5;
+		const Battler out = t.battlers[1];
+		Lcg r = t.rng;
+		if (r.next() % 2 != 0)
+			continue;
+		auto turn = step(t, {.player = {Choice{.slot = 0}}}, h);
+		PT_CHECK(turn && turn->enemySwitched == 1 && t.battlers[1].species == 7 && t.enemyMember == 1);
+		PT_CHECK(t.reserves == 1 && t.reserve[0].species == out.species && t.reserveMember[0] == 0 && t.lastMove != 0);
+		PT_CHECK(turn && turn->actions.size() == 1 && turn->actions[0].battler == 0);
+	}
+	// No draw: with no last move, or test g with stages raised by 4.
+	for (const auto change : {+[](BattleState &x) { x.lastMove = 0; },
+	                          +[](BattleState &x) { x.battlers[1].stages[Attack] = 8, x.battlers[1].stages[Speed] = 8; }}) {
+		BattleState t = base;
+		change(t);
+		BattleState plain = t;
+		plain.reserves = 0;
+		PT_CHECK(chooseEnemy(t, h) && chooseEnemy(plain, h) && t.rng.state == plain.rng.state);
+	}
+	// Refused: the last move unknown after a switch, two moves with no effect (test c), the player's Shadow Tag.
+	BattleState unknown = base;
+	unknown.lastMoveUnknown = true;
+	PT_CHECK(!chooseEnemy(unknown, h));
+	BattleState useless = base;
+	useless.battlers[0].types = {7, 7};
+	useless.battlers[1].moves = {10, 33, 0, 0};
+	useless.battlers[1].pp = {30, 30, 0, 0};
+	PT_CHECK(!chooseEnemy(useless, h));
+	BattleState trapped = none;
+	trapped.battlers[0].ability = 23;
+	PT_CHECK(!chooseEnemy(trapped, d));
+}
+
+// The trainer's next Pokémon (battle.md, The trainer's next Pokémon), with types numbered as the ROM's: 0 normal,
+// 10 fire, 11 water, 12 grass.
+void nextMembers() {
+	Data d = data();
+	d.types.rows.insert(d.types.rows.end(), {{10, 12, 20}, {12, 12, 5}, {11, 12, 5}, {12, 11, 20}, {10, 11, 5}});
+	d.moves[111] = mv(0, 2, 0, 10, 100);  // a fire status move
+	const auto member = [](std::uint8_t type, std::uint16_t move, std::uint16_t hp = 20) {
+		Battler b;
+		b.types = {type, type};
+		b.moves = {move, 0, 0, 0};
+		b.level = 50;
+		b.attack = b.spAttack = b.defence = b.spDefence = 20;
+		b.hp = b.maxHp = hp;
+		return b;
+	};
+	Battler grass;
+	grass.types = {12, 12};
+	grass.defence = grass.spDefence = 20;
+	Battler mixed = grass;
+	mixed.types = {12, 11};
+	Battler out = member(0, 10, 0);  // the fainted one, whose stats and types the estimate uses
+	using V = std::vector<Battler>;
+	// Phase 1: the fire member, scoring 160, has Ember, super effective.
+	PT_CHECK(nextMember(V{member(0, 33), member(10, 52)}, out, grass, d) == 1u);
+	// A status move counts by its type.
+	PT_CHECK(nextMember(V{member(0, 33), member(10, 111)}, out, grass, d) == 1u);
+	// Struck out with no super-effective move: phase 2, the most damage by the fainted one's stats, the earlier on a
+	// tie.
+	PT_CHECK(nextMember(V{member(10, 33), member(0, 10)}, out, grass, d) == 1u);
+	PT_CHECK(nextMember(V{member(10, 10), member(0, 10)}, out, grass, d) == 0u);
+	// ×2 then ×0.5 is not super effective; damage then picks Scratch, with the fainted one's same-type bonus, over
+	// Ember's 40 × 1.
+	PT_CHECK(nextMember(V{member(0, 10), member(10, 52)}, out, mixed, d) == 0u);
+	// Fainted members are passed over; with no damaging move, the first that can fight.
+	PT_CHECK(nextMember(V{member(10, 52, 0), member(0, 43), member(0, 45)}, out, grass, d) == 1u);
+	PT_CHECK(!nextMember(V{member(0, 10, 0)}, out, grass, d));
+	PT_CHECK(!nextMember(V{member(0, 500)}, out, grass, d));
+}
+
+// With PT_ROM: the cases of tools/harness/battle_next.py, whose answers the game gave. Only the reserves' types and
+// moves count: the estimate takes the rest from the fainted battler.
+void gamesNextMembers() {
+	const char *rom = std::getenv("PT_ROM");
+	if (rom == nullptr)
+		return;
+	auto image = rom::Image::load(rom);
+	auto d = image ? readData(*image) : Result<Data>(std::unexpected(image.error()));
+	PT_CHECK(d.has_value());
+	if (!d)
+		return;
+	struct Case {
+		std::vector<std::pair<std::uint16_t, std::array<std::uint16_t, 4>>> reserves;
+		std::array<std::uint8_t, 2> opponent;
+		std::uint16_t sent;
+	};
+	const std::array<std::uint8_t, 2> grass{12, 12}, ground{4, 4}, grassWater{12, 11};
+	const Case cases[] = {
+		{{{1, {10, 43}}, {4, {10, 43}}}, grass, 1},   {{{4, {10, 43}}, {1, {10, 43}}}, grass, 4},
+		{{{1, {10, 43}}, {4, {52, 43}}}, grass, 4},   {{{4, {52, 43}}, {1, {10, 43}}}, grass, 4},
+		{{{1, {52, 43}}, {4, {52, 43}}}, grass, 4},   {{{1, {52, 43}}, {4, {10, 43}}}, grass, 1},
+		{{{1, {33}}, {4, {34}}}, grass, 4},           {{{1, {34}}, {4, {33}}}, grass, 1},
+		{{{1, {43, 45}}, {4, {39}}}, grass, 1},       {{{1, {10, 43}}, {4, {33}}, {7, {34}}}, grass, 7},
+		{{{19, {55}}, {170, {55}}}, ground, 19},      {{{170, {55}}, {19, {55}}}, ground, 170},
+		{{{19, {33}}, {4, {241}}}, grass, 4},         {{{19, {34}}, {1, {52}}}, grassWater, 19},
+		{{{19, {33}}, {1, {1}}}, grass, 1},           {{{1, {1}}, {19, {33}}}, grass, 1},
+	};
+	std::size_t same = 0;
+	for (const Case &c : cases) {
+		std::vector<Battler> party;
+		for (const auto &[species, moves] : c.reserves) {
+			Battler b;
+			b.species = species;
+			b.types = d->species[species].types;
+			b.moves = moves;
+			b.hp = b.maxHp = 19;
+			party.push_back(b);
+		}
+		// The fainted Chimchar and the player's Turtwig as the battle's first turn left them: Turtwig's defence one
+		// stage down from Leer (battle.md, The trainer's next Pokémon).
+		Battler fainted;
+		fainted.types = {10, 10};
+		fainted.level = 2;
+		fainted.attack = 9;
+		fainted.spAttack = 10;
+		Battler opponent;
+		opponent.types = c.opponent;
+		opponent.defence = 11;
+		opponent.spDefence = 11;
+		opponent.stages[Defence] = 5;
+		auto pick = nextMember(party, fainted, opponent, *d);
+		const bool ok = pick && party[*pick].species == c.sent;
+		same += ok;
+		if (!ok)
+			std::printf("battle_ai_test: next Pokémon: %u expected, %u picked\n", c.sent, pick ? party[*pick].species : 0u);
+	}
+	PT_CHECK(same == std::size(cases));
+	std::printf("battle_ai_test: the trainer's next Pokémon: %zu of %zu as the game picked\n", same, std::size(cases));
+}
+
+}  // namespace
+
+int main() {
+	nextMembers();
+	switchOut();
+	gamesNextMembers();
+	choices();
+	return test::finish("battle_ai_test");
+}

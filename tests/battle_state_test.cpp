@@ -1,0 +1,63 @@
+// Save and load of the battle state (docs/design/battle-engine.md, Save).
+
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <map>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include "battle_fixture.h"
+#include "rom/rom.h"
+#include "rom_fixture.h"
+#include "sim/battle/turn.h"
+#include "sim/rng.h"
+
+using namespace pt;
+using namespace pt::test::battle;
+
+namespace {
+
+void saveAndLoad() {
+	BattleState s = wild(0xDEADBEEF);
+	s.battlers[1].personality = 0xB41DB491;
+	s.battlers[1].ivs = 0x18A6CBD5;
+	s.battlers[1].item = 0x1234;
+	s.kind = Kind::Trainer;
+	s.aiFlags = 0x23;
+	s.criticals = false;
+	s.turns = 3;
+	s.battlers[0].stages[Attack] = 4;
+	s.chant = {3, 0};
+	auto bytes = save(s);
+	auto back = load(bytes);
+	PT_CHECK(back && *back == s);
+	auto damaged = bytes;
+	damaged[20] ^= 1;
+	PT_CHECK(!load(damaged));
+	PT_CHECK(!load(std::vector<std::uint8_t>(bytes.begin(), bytes.end() - 1)));
+	auto other = bytes;
+	other[4] ^= 0x40;
+	PT_CHECK(!load(other));
+	BattleState high = s;
+	high.battlers[1].stages[Speed] = 13;
+	PT_CHECK(!load(save(high)));
+	BattleState chanted = s;
+	chanted.chant[1] = 6;
+	PT_CHECK(!load(save(chanted)));
+	BattleState locked = s;
+	locked.locked[0] = 3;
+	PT_CHECK(!load(save(locked)));
+	BattleState over = s;
+	over.battlers[0].hp = over.battlers[0].maxHp + 1;
+	PT_CHECK(!load(save(over)));
+}
+
+}  // namespace
+
+int main() {
+	saveAndLoad();
+	return test::finish("battle_state_test");
+}

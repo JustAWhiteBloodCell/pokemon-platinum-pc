@@ -50,7 +50,7 @@ Readers: `formats::trainer::readTrainer`, `readParty` (`src/formats/trainer.h`).
 
 `confirmed` by `tools/harness/battle_trainer.py`: it starts a battle with command 229 against the first single-battle
 trainer of each of the 95 classes that have one, and the first of each difficulty and party format (102 trainers), and
-reads the enemy's battler; `tests/battle_test.cpp` (`PT_BATTLE_TRAINER`) builds each trainer's first Pokémon again from
+reads the enemy's battler; `tests/battle_party_test.cpp` (`PT_BATTLE_TRAINER`) builds each trainer's first Pokémon again from
 the ROM and compares species, level, stats, HP, moves, PP, IVs and personality: **100 of 102 the same**, the other two
 refused (a form, and the one entry whose byte 1 is not 0). For each Pokémon of the party:
 

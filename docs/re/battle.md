@@ -820,7 +820,7 @@ special attack, special defence; neither when they are the same), each step roun
 last four distinct moves of its learnset at or below its level, with their full PP. Personality at battler +0x68.
 
 `confirmed`: `tools/harness/battle_wild.py record` made 300 wild battles from `grass-jit.dst` (record 140: species 396
-and 399, levels 2 and 3, all 25 natures); `tests/battle_test.cpp` (with `PT_BATTLE_WILD`) builds each again from the
+and 399, levels 2 and 3, all 25 natures); `tests/battle_party_test.cpp` (with `PT_BATTLE_WILD`) builds each again from the
 generator's state after the slot draw: 300 of 300 the same personality, IVs, stats, types, ability, moves, PP and
 generator state after. The moves rule is only tried on learnsets with two moves by these levels: `likely` beyond that.
 
@@ -910,7 +910,7 @@ With six in the party, the catch goes to a PC box ([saves.md](saves.md#boxes)); 
 **Replay** (`confirmed`). `battle_turns.py` throws a ball on every turn in 30 cases from `balls-wild-interp.dst`
 (`battle_turns.py state ROM`: `two-wild-interp.dst` with 30 of each ball in the bag), the player at 200 HP: 16 with
 Poké Balls at full HP, 6 of them with the enemy forced to Tackle, 4 with Great Balls at 8 of 13 HP, one Ultra Ball at
-1 HP and 3 Master Balls. `tests/battle_test.cpp` plays them as in The engine's turn: **64 of 64 turns the same**, 155
+1 HP and 3 Master Balls. `tests/battle_turn_test.cpp` plays them as in The engine's turn: **64 of 64 turns the same**, 155
 shakes, 29 caught and 35 failed throws after which the wild Pokémon moved (one critical hit, two misses). The three
 Master Balls each failed their first shake and caught.
 
@@ -922,7 +922,7 @@ battle, equal speeds or a speed stage (the order's draws are not measured, as fo
 Pokémon to the party: the player's trainer id, the experience of its level, stages neutral, no nickname (the species'
 name stands); the battle ends with `Outcome::Caught`.
 
-**Distribution** (`rng`). `tests/battle_test.cpp` throws a Poké Ball (b = 0xC30B) from 20000 seeds and compares the
+**Distribution** (`rng`). `tests/battle_party_test.cpp` throws a Poké Ball (b = 0xC30B) from 20000 seeds and compares the
 count of 0-4 shakes with stopping at the first failure, each passing with probability b ÷ 65536: Pearson's
 chi-square, 4 degrees of freedom, must stay below 18.47 (p = 0.001); last run 0.13. That tests the engine's draws;
 the replay above ties each draw to the game's.
@@ -950,7 +950,7 @@ in the battle's copy only, and the turn's draws were the same in shape as for th
 start with 30 each of the five items) with the player's Pokémon at 10 of 250 HP (written to the battler and every copy
 of the entry), a Starly forced to Tackle with attack 70 and 200 HP: the player uses the item whenever it is hurt as
 the turn begins and fights with Tackle otherwise. Each item's amount shows on the first turns (Potion: 10, 18, 26, …;
-Super Potion: 35, 73, 110; Hyper Potion 198). `tests/battle_test.cpp` plays them as in The engine's turn: **80 of 80
+Super Potion: 35, 73, 110; Hyper Potion 198). `tests/battle_turn_test.cpp` plays them as in The engine's turn: **80 of 80
 turns the same**, 78 items used. Which bytes give the amount is `confirmed` with them (items.md, Party use). The
 explainer reads that the turn's item action makes no draw and that the bag's screen applies the heal (`likely`, it
 fits). Items that cure a status, revive, restore PP, raise stats or change friendship are not measured; nor is the
@@ -986,7 +986,7 @@ player's Turtwig of `wild-jit.dst` and `battle-jit.dst`, 3 of them the traded ca
   reached, a move the learnset gives at that level goes into an empty slot with full PP (Absorb, 71, at level 9).
 
 `battle::gain` plays this; `sim::wild` calls it when the player wins and gives the result in `Turn::gain`.
-`tests/battle_test.cpp` replays the 11 wins from the ROM's data (`PT_ROM`): **11 of 11 the same** experience, level,
+`tests/battle_party_test.cpp` replays the 11 wins from the ROM's data (`PT_ROM`): **11 of 11 the same** experience, level,
 stats, HP, effort values and learnt move. Shared experience is in Switching. Not played (O44): a move learnt with four already
 known (the game asks which to forget; the engine keeps the four), evolution after the battle, items that change the
 experience, and the other-language bonus.
@@ -1057,7 +1057,7 @@ put at 1 HP, and the player's Turtwig (grass) knocks it out:
 - Pound from Bulbasaur beat Tackle from Rattata in either order. In that battle the Chimchar had used Leer on turn 1,
   so the Turtwig's Defence stood at stage 5. The game's estimate, read where it returns, was 4 for Pound and 3 for
   Tackle, as the steps above give (scratch script, not kept). Without the stage, both would be 3.
-`battle_test` checks `battle::nextMember` on the same 16 cases with the ROM's data, and all 16 agree.
+`battle_ai_test` checks `battle::nextMember` on the same 16 cases with the ROM's data, and all 16 agree.
 Six cases with three reserves are recorded as `tools/harness/battle_turns.py` records turns: two where damage picks
 Squirtle (trainer-pick-damage0, 1), two where the type score picks Pidgey (Charmander, Rattata, Pidgey;
 trainer-pick-type0, 1), and two where it picks the first of two Pidgeys (trainer-pick-tie0, 1). `battle::nextMember`
@@ -1205,7 +1205,7 @@ trainer has a copy of its Pokémon as a second (written into both copies of its 
 three reserves (The trainer's next Pokémon); and 15 with one reserve and a first that tests a switch out (The
 trainer's switch-out test); 30 that throw a ball every turn (Catching); and 10 that use healing items (Healing
 items).
-It records the battlers and the generator at the end of every turn; `tests/battle_test.cpp` then plays each case in
+It records the battlers and the generator at the end of every turn; `tests/battle_turn_test.cpp` then plays each case in
 the engine from the same start and seed and compares, turn by turn, both battlers (HP, PP, stages and every other
 field, the status word too), who moved first or whether the player got away or caught the Pokémon, and the generator (not when a faint ends the battle). Last
 run, every case of the file at once (these and the stat-stage, Quick Attack, paralysis, confusion, drain, sleep and

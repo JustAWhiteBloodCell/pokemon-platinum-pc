@@ -80,6 +80,11 @@ battle.md, never in code: a comment names the battle.md section instead.
 The state is saved and loaded whole, versioned and checksummed. A new field lands with its save, its load and a
 test.
 
+## Tests
+
+Each module has its test, `tests/battle_<module>_test.cpp`, on synthetic data from `tests/battle_fixture.h`; the
+records replay in `battle_turn_test` (single battles) and `battle_doubles_test` (double battles).
+
 ## Proof
 
 `build/turns_all.txt` (single battles) and `build/dall10.txt` (double battles) are records from `battle_turns.py`

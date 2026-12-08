@@ -1,0 +1,83 @@
+// Damage with stages and critical hits on synthetic moves, as the harness measured them (docs/re/battle.md).
+
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <map>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include "battle_fixture.h"
+#include "rom/rom.h"
+#include "rom_fixture.h"
+#include "sim/battle/turn.h"
+#include "sim/rng.h"
+
+using namespace pt;
+using namespace pt::test::battle;
+
+namespace {
+
+void damageAndStages() {
+	const Data d = data();
+	Battler a = measured(), t = measured();
+	t.types = {0, 0};
+	auto at = [&](Stage stage, std::uint8_t value, std::uint16_t moveId, bool critical) {
+		Battler x = a, y = t;
+		(stage == Attack || stage == SpAttack ? x : y).stages[stage] = value;
+		auto r = damage(x, y, d.moves[moveId], d.types, critical, 100);
+		return r ? int(*r) : -1;
+	};
+	// Every stage, both classes, as the game did them (Tackle-like power 35, Ember-like power 40).
+	const int attack[13] = {7, 8, 9, 11, 13, 17, 25, 36, 48, 59, 71, 83, 94};
+	const int defence[13] = {97, 83, 72, 60, 48, 37, 25, 17, 13, 11, 9, 8, 7};
+	const int spAttack[13] = {8, 9, 10, 12, 15, 19, 28, 41, 54, 68, 81, 94, 107};
+	const int spDefence[13] = {111, 94, 82, 68, 55, 42, 28, 19, 15, 12, 10, 9, 8};
+	for (std::uint8_t s = 0; s <= 12; ++s) {
+		PT_CHECK(at(Attack, s, 33, false) == attack[s]);
+		PT_CHECK(at(Defence, s, 33, false) == defence[s]);
+		PT_CHECK(at(SpAttack, s, 52, false) == spAttack[s]);
+		PT_CHECK(at(SpDefence, s, 52, false) == spDefence[s]);
+	}
+	// A critical hit ignores a lowered attack and a raised defence, and keeps the others.
+	const std::map<int, int> critAttack{{0, 50}, {3, 50}, {5, 50}, {6, 50}, {7, 72}, {9, 118}, {12, 188}};
+	const std::map<int, int> critDefence{{0, 194}, {3, 120}, {5, 74}, {6, 50}, {7, 50}, {9, 50}, {12, 50}};
+	for (auto [s, want] : critAttack)
+		PT_CHECK(at(Attack, static_cast<std::uint8_t>(s), 33, true) == want);
+	for (auto [s, want] : critDefence)
+		PT_CHECK(at(Defence, static_cast<std::uint8_t>(s), 33, true) == want);
+	// The random factor, same type, and type rows one at a time, rounding down each time.
+	auto r85 = damage(a, t, d.moves[33], d.types, false, 85);
+	PT_CHECK(r85 && *r85 == 25 * 85 / 100);
+	Battler same = a;
+	same.types = {0, 3};
+	auto stab = damage(same, t, d.moves[33], d.types, false, 100);
+	PT_CHECK(stab && *stab == 37);
+	Battler two = t;
+	two.types = {5, 6};
+	auto rows = damage(a, two, d.moves[33], d.types, false, 100);
+	PT_CHECK(rows && *rows == 24);  // 25 → 12 → 24, not 25 at once
+	Battler immune = t;
+	immune.types = {7, 7};
+	auto none = damage(a, immune, d.moves[33], d.types, false, 100);
+	PT_CHECK(none && *none == 0);
+	Battler weak = a;
+	weak.level = 1;
+	weak.attack = 1;
+	Battler resists = t;
+	resists.types = {5, 5};
+	resists.defence = 999;
+	auto least = damage(weak, resists, d.moves[33], d.types, false, 85);
+	PT_CHECK(least && *least == 1);
+	PT_CHECK(!damage(a, t, d.moves[43], d.types, false, 100));
+	PT_CHECK(!damage(a, t, d.moves[33], d.types, false, 84));
+}
+
+}  // namespace
+
+int main() {
+	damageAndStages();
+	return test::finish("battle_damage_test");
+}
