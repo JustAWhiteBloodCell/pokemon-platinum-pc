@@ -46,7 +46,15 @@ bool foresees(const Move &m) {
 // The enemy's choice: multi-hit and level damage).
 bool aiDamaging(const Move &m) {
 	return damaging(m) || (foresees(m) && m.power > 0) || m.effect == Effect::Feint || ((m.effect == Effect::MultiHit || m.effect == Effect::DoubleHit) && m.kind != MoveKind::Status && m.power > 1) || m.effect == Effect::LevelDamage ||
-	       m.effect == Effect::SonicBoom;
+	       m.effect == Effect::SonicBoom || m.effect == Effect::DragonRage;
+}
+
+// The fixed amounts the AI estimates (battle.md, Fixed damage).
+constexpr std::array<std::pair<Effect, std::uint16_t>, 2> kFixedEstimates{
+	{{Effect::SonicBoom, kSonicBoomDamage}, {Effect::DragonRage, kDragonRageDamage}}};
+bool fixedAmount(const Move &m) {
+	return m.effect == Effect::LevelDamage ||
+	       std::ranges::any_of(kFixedEstimates, [&](const auto &row) { return m.effect == row.first; });
 }
 
 }  // namespace
@@ -104,15 +112,16 @@ Result<std::uint16_t> aiEstimate(const Battler &attacker, const Battler &defende
 		return estimate(attacker, defender, powered, data, screens, doubles);
 	}
 	// A fixed value is 0 at a type the move cannot touch (battle.md, The enemy's choice: multi-hit and level damage).
-	const bool fixed = m.effect == Effect::LevelDamage || m.effect == Effect::SonicBoom;
-	if (fixed && untouched(m, defender, data.types)) {
+	if (fixedAmount(m) && untouched(m, defender, data.types)) {
 		return 0;
 	}
 	if (m.effect == Effect::LevelDamage) {
 		return attacker.level;
 	}
-	if (m.effect == Effect::SonicBoom) {
-		return kSonicBoomDamage;
+	for (const auto &[effect, amount] : kFixedEstimates) {
+		if (m.effect == effect) {
+			return amount;
+		}
 	}
 	return estimate(attacker, defender, m, data, screens, doubles);
 }
@@ -535,6 +544,12 @@ constexpr int kSportChange = 1;
 // Hand).
 constexpr std::uint8_t kHelpOdds = 64;
 constexpr std::uint32_t kHelpHealthy = 50;
+// Flag 7's Acupressure at the AI's partner: the HP bands and the second draw's threshold (battle.md,
+// Acupressure).
+constexpr std::uint32_t kPressLowHp = 51, kPressHighHp = 90;
+constexpr std::uint8_t kPressOdds = 80;
+// Flag 0's Acupressure limit with Simple: past +2 (battle.md, Acupressure).
+constexpr std::uint8_t kSimpleLimit = kNeutralStage + 3;
 // Flag 2's change to a drain move the target resists (battle.md, Absorb).
 constexpr int kResistedDrain = -3;
 
@@ -546,8 +561,10 @@ constexpr std::uint8_t kHalfOdds = 128, kFlag2Odds = 50, kSpeedOdds = 70, kAccur
 
 // The effects flag 10 favours (battle.md, Flag 10).
 constexpr std::array<Effect, 12> kSetupListed{
-	Effect::PutToSleep,          Effect::LowerAttack,         Effect::LowerDefence,      Effect::LowerAccuracy,
-	Effect::LowerEvasion,        Effect::Confuse,             Effect::HarshlyLowerAttack, Effect::HarshlyLowerDefence,
+	Effect::PutToSleep,          Effect::LowerAttack,         Effect::LowerDefence,
+	Effect::LowerAccuracy,
+	Effect::LowerEvasion,        Effect::Confuse,             Effect::HarshlyLowerAttack,
+	Effect::HarshlyLowerDefence,
 	Effect::HarshlyLowerSpeed,   Effect::HarshlyLowerSpDefence, Effect::Poison,         Effect::Paralyse};
 
 // The abilities flag 0 reads against sleep and Thunder Wave, which the engine refuses (battle.md, Sleep).
@@ -610,16 +627,18 @@ constexpr std::array kChantFlagsOnly{Effect::NeverMiss,   Effect::LuckyChant,   
 // The effects the AI is measured with only under flags 0, 1 and 7: flag 2 changes their scores in ways not measured and
 // flag 3 draws for them (battle.md: Focus Energy; Poison Gas; Fake Out; Minimize; Wake-Up Slap; Reflect and Light
 // Screen; Morning Sun; Feint).
-constexpr std::array kBasicFlagsOnly{Effect::FocusEnergy, Effect::Poison, Effect::Toxic, Effect::FakeOut, Effect::Minimize,
-                                     Effect::WakeUpSlap, Effect::Reflect, Effect::LightScreen, Effect::MorningSun,
-                                     Effect::Feint, Effect::Revenge, Effect::Swagger, Effect::Recharge,
-                                     Effect::Safeguard, Effect::Flail, Effect::Protect,
-                                     Effect::Taunt, Effect::Curse, Effect::Spite,
+constexpr std::array kBasicFlagsOnly{Effect::FocusEnergy, Effect::Poison, Effect::Toxic, Effect::FakeOut,
+                                     Effect::Minimize, Effect::WakeUpSlap, Effect::Reflect,
+                                     Effect::LightScreen, Effect::MorningSun, Effect::Recover,
+                                     Effect::Refresh, Effect::Acupressure, Effect::Feint, Effect::Revenge,
+                                     Effect::Swagger, Effect::Recharge, Effect::Safeguard, Effect::Flail,
+                                     Effect::Protect, Effect::Taunt, Effect::Curse, Effect::Spite,
                                      Effect::Splash, Effect::Charge, Effect::Endeavor, Effect::Encore,
                                      Effect::Selfdestruct, Effect::Rollout, Effect::Endure, Effect::LeechSeed,
                                      Effect::Copycat, Effect::Stockpile, Effect::SpitUp, Effect::Swallow,
                                      Effect::Return, Effect::Frustration, Effect::Payback, Effect::Tickle,
-                                     Effect::Disable, Effect::WorrySeed, Effect::HelpingHand};
+                                     Effect::FuryCutter, Effect::Disable, Effect::WorrySeed,
+                                     Effect::HelpingHand};
 // Mud Sport, AncientPower, Metal Claw, Low Kick and Follow Me are measured under flags 0, 1, 2, 3 and 7 (battle.md, Mud
 // Sport; AncientPower; Metal Claw; Low Kick and Grass Knot; Follow Me).
 constexpr std::uint32_t kSportFlags = aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) |
@@ -654,18 +673,19 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 12> kMeasuredFlags{{
 // The status moves flag 0 may read Safeguard for, not measured at a side under it (battle.md, Safeguard).
 constexpr std::array kGuardUnmeasured{Effect::PutToSleep, Effect::Paralyse, Effect::Poison, Effect::Toxic};
 // The status moves the AI is measured with (battle.md, The enemy's choice).
-constexpr std::array kStatusMeasured{Effect::Confuse,     Effect::Swagger,    Effect::PutToSleep, Effect::Paralyse,
-                                     Effect::Bide,        Effect::LuckyChant, Effect::LockOn,     Effect::Teleport,
-                                     Effect::Foresight,   Effect::MeanLook,   Effect::Haze,       Effect::Imprison,
-                                     Effect::MagnetRise,  Effect::FocusEnergy, Effect::Poison,    Effect::MudSport,   Effect::WaterSport,
-                                     Effect::AquaRing,    Effect::FollowMe,   Effect::Metronome,  Effect::Reflect,
-                                     Effect::LightScreen, Effect::MorningSun, Effect::Gravity,    Effect::Mimic,
-                                     Effect::Toxic,       Effect::WillOWisp,  Effect::Safeguard,  Effect::Protect,
-                                     Effect::Taunt,       Effect::Curse,      Effect::Spite,
-                                     Effect::Splash,      Effect::Charge,     Effect::Endeavor,
-                                     Effect::Encore,      Effect::Endure,     Effect::LeechSeed,  Effect::Copycat,
-                                     Effect::Stockpile,   Effect::Swallow,    Effect::Disable,
-                                     Effect::WorrySeed,   Effect::HelpingHand};
+constexpr std::array kStatusMeasured{Effect::Confuse, Effect::Swagger, Effect::PutToSleep, Effect::Paralyse,
+                                     Effect::Bide, Effect::LuckyChant, Effect::LockOn, Effect::Teleport,
+                                     Effect::Foresight, Effect::MeanLook, Effect::Haze, Effect::Imprison,
+                                     Effect::MagnetRise, Effect::FocusEnergy, Effect::Poison,
+                                     Effect::MudSport, Effect::WaterSport, Effect::AquaRing, Effect::FollowMe,
+                                     Effect::Metronome, Effect::Reflect, Effect::LightScreen,
+                                     Effect::MorningSun, Effect::Recover, Effect::Refresh,
+                                     Effect::Acupressure, Effect::Gravity, Effect::Mimic, Effect::Toxic,
+                                     Effect::WillOWisp, Effect::Safeguard, Effect::Protect, Effect::Taunt,
+                                     Effect::Curse, Effect::Spite, Effect::Splash, Effect::Charge,
+                                     Effect::Endeavor, Effect::Encore, Effect::Endure, Effect::LeechSeed,
+                                     Effect::Copycat, Effect::Stockpile, Effect::Swallow, Effect::Disable,
+                                     Effect::WorrySeed, Effect::HelpingHand};
 
 Result<void> measured(const Battler &self, const Battler &target, std::uint16_t id, const Move &m, std::uint32_t flags,
                       const Data &data, bool targetGuarded) {
@@ -746,7 +766,7 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 		return fail(std::format("battle: the trainer AI with move {} of effect 130 is not measured", id));
 	}
 	if (((e == Effect::MultiHit || e == Effect::DoubleHit) && untouched(m, target, data.types)) ||
-	    ((e == Effect::MultiHit || e == Effect::DoubleHit || e == Effect::LevelDamage || e == Effect::SonicBoom) &&
+	    ((e == Effect::MultiHit || e == Effect::DoubleHit || fixedAmount(m)) &&
 	     target.ability == Ability::WonderGuard)) {
 		return fail("battle: the trainer AI with a multi-hit or level-damage move at a target it cannot touch, or at "
 		            "Wonder Guard, is not measured");
@@ -834,7 +854,7 @@ struct Useless {
 	UselessTest test;
 	int change = score::kUseless;
 };
-const std::array<Useless, 41> kUselessWhen{{
+const std::array<Useless, 44> kUselessWhen{{
 	// Endeavor at a type it cannot touch (battle.md, Endeavor); Hidden Power again (battle.md, Hidden Power).
 	{Effect::Endeavor, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
 	{Effect::HiddenPower, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
@@ -897,6 +917,18 @@ const std::array<Useless, 41> kUselessWhen{{
 	{Effect::Reflect, [](const Scoring &c, const Move &) { return c.screened[kReflect]; }, score::kScreenUp},
 	{Effect::LightScreen, [](const Scoring &c, const Move &) { return c.screened[kLightScreen]; }, score::kScreenUp},
 	{Effect::MorningSun, [](const Scoring &c, const Move &) { return c.self.hp == c.self.maxHp; }, score::kFullHp},
+	{Effect::Recover, [](const Scoring &c, const Move &) { return c.self.hp == c.self.maxHp; },
+	 score::kFullHp},
+	// Acupressure with one of the AI's own stages at +6, or past +2 with Simple (battle.md, Acupressure).
+	{Effect::Acupressure, [](const Scoring &c, const Move &) {
+		 const auto stages = std::span(c.self.stages).subspan(Attack);
+		 const std::uint8_t limit = c.self.ability == Ability::Simple ? kSimpleLimit : kMaxStage;
+		 return std::ranges::any_of(stages, [&](std::uint8_t st) { return st >= limit; });
+	 }},
+	// Refresh with nothing to cure (battle.md, Refresh).
+	{Effect::Refresh, [](const Scoring &c, const Move &) {
+		 return (c.self.status & (kPoisoned | kBadlyPoisoned | kBurned | kParalysed)) == 0;
+	 }},
 	{Effect::Gravity, [](const Scoring &c, const Move &) { return c.gravity; }},
 	{Effect::Poison,
 	 [](const Scoring &c, const Move &) {
@@ -959,18 +991,19 @@ constexpr AbilityLoad kWorryLoad{
 // Magnitude's: a Mold Breaker test on the load before, then Levitate's load (battle.md, Magnitude).
 constexpr AbilityLoad kMagnitudeLoad{{Ability::MoldBreaker, Ability::Levitate}, 2};
 // The effects whose guess is the sound load alone (battle.md, The AI's ability guess).
-constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::LowerAttack, Effect::Poison,   Effect::FocusEnergy,
-                                Effect::FakeOut,     Effect::Drain,       Effect::MudSport, Effect::WaterSport, Effect::AquaRing,
-                                Effect::RaiseAllChance, Effect::WakeUpSlap, Effect::FollowMe, Effect::Metronome,
-                                Effect::RaiseAttackChance, Effect::Reflect, Effect::LightScreen, Effect::MorningSun,
-                                Effect::Feint, Effect::Gravity, Effect::Mimic, Effect::HighCritical,
-                                Effect::Earthquake, Effect::Revenge, Effect::SuckerPunch, Effect::Recharge,
-                                Effect::Safeguard, Effect::Flail, Effect::Protect, Effect::Taunt,
-                                Effect::Spite, Effect::Gust, Effect::Splash, Effect::Charge,
-                                Effect::Endeavor, Effect::Rage, Effect::HiddenPower, Effect::Encore,
-                                Effect::Selfdestruct, Effect::Rollout, Effect::Endure, Effect::Copycat,
-                                Effect::Stockpile, Effect::SpitUp, Effect::Swallow, Effect::Payback,
-                                Effect::Disable, Effect::HelpingHand};
+constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::LowerAttack, Effect::Poison, Effect::FocusEnergy,
+                                Effect::FakeOut, Effect::Drain, Effect::MudSport, Effect::WaterSport,
+                                Effect::AquaRing, Effect::RaiseAllChance, Effect::WakeUpSlap,
+                                Effect::FollowMe, Effect::Metronome, Effect::RaiseAttackChance,
+                                Effect::Reflect, Effect::LightScreen, Effect::MorningSun, Effect::Recover,
+                                Effect::Refresh, Effect::Acupressure, Effect::Feint, Effect::Gravity,
+                                Effect::Mimic, Effect::HighCritical, Effect::Earthquake, Effect::Revenge,
+                                Effect::SuckerPunch, Effect::Recharge, Effect::Safeguard, Effect::Flail,
+                                Effect::Protect, Effect::Taunt, Effect::Spite, Effect::Gust, Effect::Splash,
+                                Effect::Charge, Effect::Endeavor, Effect::Rage, Effect::HiddenPower,
+                                Effect::Encore, Effect::Selfdestruct, Effect::Rollout, Effect::Endure,
+                                Effect::Copycat, Effect::Stockpile, Effect::SpitUp, Effect::Swallow,
+                                Effect::Payback, Effect::FuryCutter, Effect::Disable, Effect::HelpingHand};
 // The abilities the AI always knows: a load reads them with no draw.
 constexpr std::array<Ability, 3> kAlwaysKnown{Ability::ShadowTag, Ability::MagnetPull, Ability::ArenaTrap};
 
@@ -1373,11 +1406,10 @@ Result<void> scoreStrongest(Scoring &c, std::size_t s, const Move &m) {
 			return fail("battle: trainer AI flag 7 with a move of its own block beside a partner that knows "
 			            "Helping Hand is not measured");
 		}
-		const bool fixed = m.effect == Effect::LevelDamage || m.effect == Effect::SonicBoom;
-		c.score[s] += c.estimated[s] != 0 && !fixed ? score::kHelpedAttack : 0;
+		c.score[s] += c.estimated[s] != 0 && !fixedAmount(m) ? score::kHelpedAttack : 0;
 	}
 	const std::uint32_t factor = moveScore(m, c.target, c.data);
-	const bool chart = m.effect != Effect::LevelDamage && m.effect != Effect::SonicBoom;
+	const bool chart = !fixedAmount(m);
 	if (factor == kQuarterScore && chart) {
 		return fail(std::format("battle: trainer AI flag 7 with a move of effectiveness {}/40 is not measured", factor));
 	}
@@ -1582,14 +1614,50 @@ Result<Aim> bestAgainst(BattleState &state, std::uint8_t battler, std::uint8_t i
 	return Aim{.slot = tied[static_cast<std::size_t>(state.rng.next() % count)], .score = top};
 }
 
-// The AI's best move at its own partner (battle.md: Double battles: the AI; Helping Hand): with no Helping
-// Hand every move takes flag 7's -30, so no draw but the tie-break and no best kept. Helping Hand draws while
-// the partner has more than half its HP. A best below 100 is not kept.
+// Flag 7's terms at the AI's own partner (battle.md: Helping Hand; Acupressure); any other move takes -30.
+using AllyTerm = Result<int> (*)(Lcg &rng, const Battler &partner);
+
+Result<int> helpTerm(Lcg &rng, const Battler &partner) {
+	if (hpPercent(partner) <= kHelpHealthy) {
+		return fail("battle: the trainer AI's Helping Hand at a partner at half its HP or less is not "
+		            "measured");
+	}
+	return (rng.next() & kChanceMask) >= kHelpOdds ? score::kHelpWell : score::kHelpPoorly;
+}
+
+// Acupressure: -30 with a stage of the partner at +6; else by its HP: below 51%, -1; above 90%, one draw;
+// between, a first draw that must pass before the second.
+Result<int> pressTerm(Lcg &rng, const Battler &partner) {
+	if (partner.ability == Ability::Simple) {
+		return fail("battle: the trainer AI's Acupressure at a Simple partner is not measured");
+	}
+	const auto stages = std::span(partner.stages).subspan(Attack);
+	if (std::ranges::any_of(stages, [](std::uint8_t st) { return st == kMaxStage; })) {
+		return score::kAllyMove;
+	}
+	const std::uint32_t hp = hpPercent(partner);
+	if (hp < kPressLowHp) {
+		return score::kPressLow;
+	}
+	if (hp <= kPressHighHp && (rng.next() & kChanceMask) < kHalfOdds) {
+		return 0;
+	}
+	return (rng.next() & kChanceMask) >= kPressOdds ? score::kPressWell : 0;
+}
+
+constexpr std::array<std::pair<MoveId, AllyTerm>, 2> kAllyTerms{
+	{{MoveId::HelpingHand, helpTerm}, {MoveId::Acupressure, pressTerm}}};
+
+// The AI's best move at its own partner (battle.md: Double battles: the AI; Helping Hand): each slot at 100
+// with flag 7's term, slot by slot, then the tie-break. With no move of its own term there, no draw but the
+// tie-break and no best kept. A best below 100 is not kept.
 Result<Aim> allyBest(BattleState &state, std::uint8_t battler) {
 	const Battler &self = state.battlers[battler];
 	const Battler &partner = state.battlers[battler ^ 2u];
-	const auto helps = std::ranges::find(self.moves, raw(MoveId::HelpingHand));
-	if (helps == self.moves.end()) {
+	const auto termOf = [](std::uint16_t move) {
+		return std::ranges::find_if(kAllyTerms, [&](const auto &row) { return move == raw(row.first); });
+	};
+	if (std::ranges::none_of(self.moves, [&](std::uint16_t m) { return termOf(m) != kAllyTerms.end(); })) {
 		state.rng.next();  // the tie-break
 		return Aim{.slot = 0, .score = score::kEmpty};
 	}
@@ -1597,20 +1665,25 @@ Result<Aim> allyBest(BattleState &state, std::uint8_t battler) {
 	                                                state.multi ? state.secondFlags : 0};
 	if ((trainerFlags[battler] & ~aiFlag::mask(aiFlag::Bit::Basic)) != 0 || state.taunted[battler] != 0 ||
 	    state.disabled[battler] != 0) {
-		return fail("battle: the trainer AI at its partner beside Helping Hand is not measured past flags 0 "
-		            "and 7");
-	}
-	if (hpPercent(partner) <= kHelpHealthy) {
-		return fail("battle: the trainer AI's Helping Hand at a partner at half its HP or less is not "
-		            "measured");
+		return fail("battle: the trainer AI at its partner is not measured past flags 0 and 7");
 	}
 	std::array<int, 4> scores{};
 	for (std::size_t s = 0; s < scores.size(); ++s) {
-		scores[s] = self.moves[s] == 0 ? score::kEmpty : score::kUsable + score::kAllyMove;
+		if (self.moves[s] == 0) {
+			scores[s] = score::kEmpty;
+			continue;
+		}
+		const auto *term = termOf(self.moves[s]);
+		if (term == kAllyTerms.end()) {
+			scores[s] = score::kUsable + score::kAllyMove;
+			continue;
+		}
+		auto change = term->second(state.rng, partner);
+		if (!change) {
+			return std::unexpected(change.error());
+		}
+		scores[s] = score::kUsable + *change;
 	}
-	const auto slot = static_cast<std::size_t>(helps - self.moves.begin());
-	const bool well = (state.rng.next() & kChanceMask) >= kHelpOdds;
-	scores[slot] = score::kUsable + (well ? score::kHelpWell : score::kHelpPoorly);
 	const int top = *std::max_element(scores.begin(), scores.end());
 	std::array<std::uint8_t, 4> tied{};
 	std::uint8_t count = 0;
@@ -1676,7 +1749,10 @@ Result<Choice> chooseEnemy(BattleState &state, std::uint8_t battler, const Data 
 	const std::uint8_t target = tied[static_cast<std::size_t>(state.rng.next() % count)];
 	const std::uint16_t chosen = state.battlers[battler].moves[bestSlot[target]];
 	const bool self = chosen < data.moves.size() && selfAimed(state.battlers[battler], data.moves[chosen]);
-	return Choice{.slot = bestSlot[target], .target = self ? battler : target};
+	// A move at the user or its partner, picked at a foe, is aimed at the user (battle.md, Acupressure).
+	const bool foeAimed = chosen < data.moves.size() && data.moves[chosen].target == Target::UserOrAlly &&
+	                      target % 2 != battler % 2;
+	return Choice{.slot = bestSlot[target], .target = self || foeAimed ? battler : target};
 }
 
 }  // namespace pt::sim::battle

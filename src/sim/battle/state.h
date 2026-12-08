@@ -153,6 +153,8 @@ struct BattleState {
 	// none as it comes in.
 	std::array<std::uint16_t, 4> disabled{};
 	std::array<std::uint8_t, 4> disableLeft{};
+	// By battler: Fury Cutter's hits in a row, up to kFuryMost (battle.md, Fury Cutter); none as it comes in.
+	std::array<std::uint8_t, 4> furyCuts{};
 	bool operator==(const BattleState &) const = default;
 };
 

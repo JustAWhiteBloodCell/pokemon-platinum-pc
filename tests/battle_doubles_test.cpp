@@ -952,6 +952,70 @@ void helpingHand() {
 	PT_CHECK(!helped(kFirstMove));
 }
 
+// Dragon Rage, Recover, Fury Cutter, Refresh and Acupressure (battle.md): 40 damage; half the maximum HP
+// back, failing at full HP; the count rising on hits; the status cleared, failing asleep; one stage +2,
+// failing with all at +6.
+void survey2() {
+	Data d = data();
+	// Not the ROM's numbers.
+	constexpr std::uint16_t kRage = 84, kRecover = 85, kCutter = 86, kRefresh = 87, kPress = 88;
+	d.moves[kRage] = mv(raw(Effect::DragonRage), raw(MoveKind::Special), 1, raw(Target::Chosen));
+	d.moves[kRecover] = mv(raw(Effect::Recover), raw(MoveKind::Status), 0, raw(Target::User));
+	d.moves[kRecover].accuracy = 0;
+	d.moves[kCutter] = mv(raw(Effect::FuryCutter), raw(MoveKind::Physical), 10, raw(Target::Chosen));
+	d.moves[kRefresh] = mv(raw(Effect::Refresh), raw(MoveKind::Status), 0, raw(Target::User));
+	d.moves[kRefresh].accuracy = 0;
+	d.moves[kPress] = mv(raw(Effect::Acupressure), raw(MoveKind::Status), 0, raw(Target::UserOrAlly));
+	d.moves[kPress].accuracy = 0;
+	const auto start = [&](std::uint16_t move) {
+		BattleState s = four(20, 10, 19, 9, 0x5A12);
+		s.battlers[0].moves = {move, 0, 0, 0};
+		s.battlers[2].moves = {61, 0, 0, 0};
+		s.battlers[1].moves = s.battlers[3].moves = {33, 0, 0, 0};
+		for (Battler &b : s.battlers) {
+			b.hp = b.maxHp = 999;
+		}
+		return s;
+	};
+	const auto turn = [&](BattleState &s) { return step(s, {.player = {Choice{0, 1}, Choice{0, 2}}}, d); };
+	BattleState rage = start(kRage);
+	auto t = turn(rage);
+	PT_CHECK(t && (rage.battlers[1].hp == 999 - kDragonRageDamage || !t->actions.front().hit));
+	BattleState recover = start(kRecover);
+	recover.battlers[0].hp = 31;
+	auto healed = turn(recover);
+	int struck = 0;  // the foes' Tackles at battler 0, all after the heal: it moves first
+	for (const Action &a : healed ? healed->actions : std::vector<Action>{}) {
+		struck += a.target == 0 && a.battler != 0 ? a.damage : 0;
+	}
+	PT_CHECK(healed && recover.battlers[0].hp + struck == 31 + 999 / 2);
+	BattleState cutter = start(kCutter);
+	for (int k = 0, want = 0; k < 6; ++k) {
+		auto c = turn(cutter);
+		const bool hit = c && c->actions.front().battler == 0 && c->actions.front().hit;
+		want = hit ? std::min(want + 1, int{kFuryMost}) : 0;
+		PT_CHECK(c && cutter.furyCuts[0] == want);
+	}
+	BattleState burned = start(kRefresh);
+	burned.battlers[0].status = kBurned;
+	PT_CHECK(turn(burned) && burned.battlers[0].status == 0);
+	BattleState asleep = start(kRefresh);
+	asleep.battlers[0].status = 2;
+	auto slept = turn(asleep);
+	PT_CHECK(slept && asleep.battlers[0].status != 0);
+	BattleState press = start(kPress);
+	auto p = turn(press);
+	int raised = 0;
+	for (Stage st : {Attack, Defence, Speed, SpAttack, SpDefence, Accuracy, Evasion}) {
+		raised += press.battlers[0].stages[st] - kNeutralStage;
+	}
+	PT_CHECK(p && raised == kAcupressureRise);
+	BattleState full = start(kPress);
+	full.battlers[0].stages.fill(kMaxStage);
+	auto f = turn(full);
+	PT_CHECK(f && !f->actions.front().hit);
+}
+
 // Frustration and Return (battle.md): the power from the friendship, and the record's power where it comes to 0.
 void friendship() {
 	Move frustration = mv(raw(Effect::Frustration), raw(MoveKind::Physical), 1, raw(Target::Chosen));
@@ -1466,6 +1530,7 @@ void gamesTurns() {
 			s.piledSpDefence = carried.piledSpDefence;
 			s.disabled = carried.disabled;
 			s.disableLeft = carried.disableLeft;
+			s.furyCuts = carried.furyCuts;
 			s.locked = carried.locked;
 			s.lockedBy = carried.lockedBy;
 			s.foreseen = carried.foreseen;
@@ -1783,6 +1848,7 @@ int main() {
 	disable();
 	worrySeed();
 	helpingHand();
+	survey2();
 	flail();
 	ai();
 	flagsPerFoe();

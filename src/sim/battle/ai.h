@@ -67,8 +67,8 @@ struct Lasting {
 // A double battle's enemy battler `battler`, drawing as the game does (battle.md, Double battles: the AI):
 // the foe pick, four values, then for each other standing battler four values and its slots' scores
 // (scoreMoves, flag 7 added), and a tie-break among its best; then a tie-break among the foes, and the ally
-// with a best of 100 or more, with the highest best score. Only Helping Hand brings the ally's best that high
-// (battle.md, Helping Hand).
+// with a best of 100 or more, with the highest best score. Only Helping Hand and Acupressure bring the ally's
+// best that high (battle.md: Helping Hand; Acupressure).
 [[nodiscard]] Result<Choice> chooseEnemy(BattleState &state, std::uint8_t battler, const Data &data);
 
 }  // namespace pt::sim::battle

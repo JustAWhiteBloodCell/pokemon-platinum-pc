@@ -429,6 +429,7 @@ void let(BattleState &state, std::uint8_t battler) {
 	state.rolls[battler] = 0;     // and Rollout's chain, as its lock goes (battle.md, Rollout)
 	state.stockpile[battler] = state.piledDefence[battler] = state.piledSpDefence[battler] = 0;  // and Stockpile's
 	state.disabled[battler] = state.disableLeft[battler] = 0;  // `guess`: and Disable's (battle.md, Disable)
+	state.furyCuts[battler] = 0;  // `guess`: and Fury Cutter's count (battle.md, Fury Cutter)
 	for (std::size_t held = 0; held < state.trapper.size(); ++held) {
 		if (state.trapper[held] == battler) {
 			state.battlers[held].condition &= ~kTrapTurns;
@@ -873,6 +874,11 @@ Result<std::uint16_t> paybackPower(const Context &c, const Move &m, std::uint8_t
 	return static_cast<std::uint16_t>(acted ? m.power * kPaybackTenths / kTenths : m.power);
 }
 
+// Fury Cutter's power: doubled for each hit in a row before it (battle.md, Fury Cutter).
+Result<std::uint16_t> furyPower(const Context &c, const Move &m, std::uint8_t) {
+	return static_cast<std::uint16_t>(m.power << c.state.furyCuts[c.who]);
+}
+
 // Flail and Reversal's power from the user's HP at its use (battle.md, Flail and Reversal).
 Result<std::uint16_t> flailPower(const Context &c, const Move &, std::uint8_t) {
 	const Battler &self = c.state.battlers[c.who];
@@ -891,7 +897,8 @@ Result<std::uint16_t> friendshipPower(const Context &c, const Move &m, std::uint
 
 // The moves whose power is worked out at their use.
 using PowerHook = Result<std::uint16_t> (*)(const Context &, const Move &, std::uint8_t target);
-constexpr std::array<std::pair<Effect, PowerHook>, 8> kPowerHooks{{
+constexpr std::array<std::pair<Effect, PowerHook>, 9> kPowerHooks{{
+	{Effect::FuryCutter, furyPower},
 	{Effect::Payback, paybackPower},
 	{Effect::Return, friendshipPower},
 	{Effect::Frustration, friendshipPower},
@@ -1154,8 +1161,9 @@ Result<void> playMultiHit(Context &c) {
 
 // Each fixed-damage effect's amount at `target` (battle.md, Fixed damage; Endeavor); 0: the move fails.
 using FixedAmount = std::uint16_t (*)(const Context &, std::uint8_t target);
-constexpr std::array<std::pair<Effect, FixedAmount>, 3> kFixedAmounts{{
+constexpr std::array<std::pair<Effect, FixedAmount>, 4> kFixedAmounts{{
 	{Effect::SonicBoom, [](const Context &, std::uint8_t) { return kSonicBoomDamage; }},
+	{Effect::DragonRage, [](const Context &, std::uint8_t) { return kDragonRageDamage; }},
 	{Effect::LevelDamage, [](const Context &c, std::uint8_t) { return std::uint16_t{c.state.battlers[c.who].level}; }},
 	{Effect::Endeavor,
 	 [](const Context &c, std::uint8_t target) {
@@ -1164,7 +1172,8 @@ constexpr std::array<std::pair<Effect, FixedAmount>, 3> kFixedAmounts{{
 	 }},
 }};
 
-// The user's level as damage, or SonicBoom's 20 (battle.md, Fixed damage): one accuracy draw, a pass after a hit.
+// A fixed amount as damage: the user's level, or Sonic Boom's or Dragon Rage's (battle.md, Fixed damage): one
+// accuracy draw, a pass after a hit.
 Result<void> playFixed(Context &c) {
 	BattleState &s = c.state;
 	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
@@ -1778,6 +1787,50 @@ Result<void> playMorningSun(Context &c) {
 	return {};
 }
 
+// Acupressure (battle.md, Acupressure): at the user, or its partner where chosen and standing. The stages
+// below +6, Attack to evasion in order, are listed; with none it fails with no draw. Else one draw picks one,
+// which rises 2 (at most to +6), with a pass. A pass at the end.
+Result<void> playAcupressure(Context &c) {
+	BattleState &s = c.state;
+	const auto partner = static_cast<std::uint8_t>(c.who ^ 2u);
+	const bool atPartner = s.count == kDoubleCount && c.choice.target == partner && standing(s, partner);
+	const std::uint8_t target = atPartner ? partner : c.who;
+	Battler &whose = s.battlers[target];
+	std::array<Stage, 7> open{};
+	std::size_t count = 0;
+	for (const Stage st : {Attack, Defence, Speed, SpAttack, SpDefence, Accuracy, Evasion}) {
+		if (whose.stages[st] < kMaxStage) {
+			open[count++] = st;
+		}
+	}
+	Action a = actionOf(c, target);
+	a.hit = count != 0;
+	if (a.hit) {
+		std::uint8_t &stage = whose.stages[open[s.rng.next() % count]];
+		stage = static_cast<std::uint8_t>(std::min<int>(stage + kAcupressureRise, kMaxStage));
+		pass(s);
+	}
+	c.turn.actions.push_back(a);
+	pass(s);
+	return {};
+}
+
+// Refresh (battle.md, Refresh): no draw; with the user poisoned, badly poisoned, burned or paralysed it
+// clears the status word, with a pass, and fails otherwise, asleep or frozen too. A pass at the end.
+Result<void> playRefresh(Context &c) {
+	Battler &self = c.state.battlers[c.who];
+	constexpr std::uint32_t kCured = kPoisoned | kBadlyPoisoned | kBurned | kParalysed;
+	Action a = actionOf(c, c.who);
+	a.hit = (self.status & kCured) != 0;
+	if (a.hit) {
+		self.status = 0;  // the whole word, the Toxic counter with it
+		pass(c.state);
+	}
+	c.turn.actions.push_back(a);
+	pass(c.state);
+	return {};
+}
+
 // A move that fails after the accuracy draw, with the pass at the end (battle.md, Feint).
 Result<void> playFailed(Context &c) {
 	const std::uint8_t target = aimAt(c.state, c.who, c.choice.target);
@@ -2179,7 +2232,7 @@ Result<void> playTeleport(Context &c) {
 struct Family {
 	Handler handler;
 	bool chosen = false, bothFoes = false, allOthers = false, user = false, userSide = false, field = false,
-	     varies = false, ally = false;
+	     varies = false, ally = false, userOrAlly = false;
 	bool aimed = false;  // its handler's accuracy draw meets a protection (battle.md, Protect and Detect)
 };
 
@@ -2194,6 +2247,8 @@ const Family kChantFamily{.handler = playChant, .userSide = true};
 const Family kSafeguardFamily{.handler = playSafeguard, .userSide = true};
 const Family kScreenFamily{.handler = playScreen, .userSide = true};
 const Family kMorningSunFamily{.handler = playMorningSun, .user = true};
+const Family kRefreshFamily{.handler = playRefresh, .user = true};
+const Family kAcupressureFamily{.handler = playAcupressure, .userOrAlly = true};
 const Family kFeintFamily{.handler = playFeint, .chosen = true, .aimed = true};
 const Family kProtectFamily{.handler = playProtect, .user = true};
 const Family kTauntFamily{.handler = playTaunt, .chosen = true, .aimed = true};
@@ -2234,7 +2289,7 @@ const Family kCopycatFamily{.handler = playCopycat, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 120> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 125> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -2268,6 +2323,7 @@ const std::array<std::pair<Effect, const Family *>, 120> kFamilies{{
 	{Effect::DoubleHit, &kMultiHitFamily},
 	{Effect::LevelDamage, &kFixedFamily},
 	{Effect::SonicBoom, &kFixedFamily},
+	{Effect::DragonRage, &kFixedFamily},
 	{Effect::Endeavor, &kFixedFamily},
 	{Effect::PutToSleep, &kStatusFamily},
 	{Effect::Paralyse, &kStatusFamily},
@@ -2316,8 +2372,12 @@ const std::array<std::pair<Effect, const Family *>, 120> kFamilies{{
 	{Effect::WakeUpSlap, &kDamageFamily},
 	{Effect::Revenge, &kDamageFamily},
 	{Effect::Payback, &kDamageFamily},
+	{Effect::FuryCutter, &kDamageFamily},
 	{Effect::Reflect, &kScreenFamily},
 	{Effect::MorningSun, &kMorningSunFamily},
+	{Effect::Recover, &kMorningSunFamily},
+	{Effect::Refresh, &kRefreshFamily},
+	{Effect::Acupressure, &kAcupressureFamily},
 	{Effect::Feint, &kFeintFamily},
 	{Effect::Protect, &kProtectFamily},
 	{Effect::Taunt, &kTauntFamily},
@@ -2387,14 +2447,16 @@ Result<void> play(Context &c, const Move &m) {
 // a multi-hit one a kind that deals damage, a stat move on the user aims at the user and one on a foe at foes.
 bool fits(const Family &f, const Move &m) {
 	// The family's flag for each target field.
-	constexpr std::array<std::pair<Target, bool Family::*>, 8> kAims{{{Target::Chosen, &Family::chosen},
+	constexpr std::array<std::pair<Target, bool Family::*>, 9> kAims{{{Target::Chosen, &Family::chosen},
 	                                                                  {Target::Varies, &Family::varies},
 	                                                                  {Target::BothFoes, &Family::bothFoes},
 	                                                                  {Target::AllOthers, &Family::allOthers},
 	                                                                  {Target::User, &Family::user},
 	                                                                  {Target::UserSide, &Family::userSide},
 	                                                                  {Target::Field, &Family::field},
-	                                                                  {Target::Ally, &Family::ally}}};
+	                                                                  {Target::Ally, &Family::ally},
+	                                                                  {Target::UserOrAlly,
+	                                                                   &Family::userOrAlly}}};
 	const auto aim = std::ranges::find_if(kAims, [&](const auto &a) { return m.target == a.first; });
 	if (aim == kAims.end() || !(f.*(aim->second))) {
 		return false;
@@ -2624,6 +2686,7 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 	}
 	if (!*moves) {
 		state.used[who] = 0;  // no move ran: the last move is cleared (battle.md, Spite)
+		state.furyCuts[who] = 0;  // and Fury Cutter's count (battle.md, Fury Cutter)
 		pass(state);  // the move's end still passes
 		return {};
 	}
@@ -2650,6 +2713,14 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 	          .previous = previous};
 	auto r = play(c, m);
 	state.battleLast = id;  // after the move: Copycat reads the one before it (battle.md, Copycat)
+	// Fury Cutter's count: one more after a hit, 0 after a miss; another move leaves it (battle.md, Fury
+	// Cutter).
+	if (m.effect == Effect::FuryCutter) {
+		const bool cut =
+			std::ranges::any_of(turn.actions, [&](const Action &a) { return a.battler == who && a.hit; });
+		const int cuts = cut ? std::min(state.furyCuts[who] + 1, int{kFuryMost}) : 0;
+		state.furyCuts[who] = static_cast<std::uint8_t>(cuts);
+	}
 	return r;
 }
 

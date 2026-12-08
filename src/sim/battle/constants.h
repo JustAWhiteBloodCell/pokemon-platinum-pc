@@ -78,6 +78,11 @@ enum class Effect : std::uint16_t {
 	PriorityDamage = 103,  // Quick Attack: plain damage at the record's priority
 	BurnAndThaw = 125,     // Flame Wheel, Sacred Fire
 	SonicBoom = 130,
+	DragonRage = 41,   // 40 damage
+	Recover = 32,      // half the maximum HP back
+	Refresh = 193,     // the user's poison, burn or paralysis cured
+	Acupressure = 226,  // one stage below +6, drawn, of the user or its partner +2
+	FuryCutter = 119,  // power doubled for each hit in a row before it, up to 16 times
 	MorningSun = 132,  // Morning Sun, Synthesis, Moonlight: the user heals by the weather
 	RaiseAllChance = 140,  // AncientPower: a chance to raise the user's five stats by one
 	RaiseAttackChance = 139,  // Metal Claw: a chance to raise the user's attack by one
@@ -235,6 +240,7 @@ enum class MoveId : std::uint16_t {
 	FutureSight = 248,
 	HelpingHand = 270,
 	SleepTalk = 214,
+	Acupressure = 367,
 	Snore = 173,
 	Imprison = 286,
 	DoomDesire = 353,
@@ -254,7 +260,8 @@ enum class Target : std::uint16_t {
 	User = 0x10,
 	UserSide = 0x20,
 	Field = 0x40,
-	Ally = 0x100  // the user's partner (Helping Hand)
+	Ally = 0x100,  // the user's partner (Helping Hand)
+	UserOrAlly = 0x200  // the user, or its partner when chosen (Acupressure)
 };
 // A move record's kind.
 enum class MoveKind : std::uint8_t { Physical = 0, Special = 1, Status = 2 };
@@ -297,6 +304,10 @@ inline constexpr std::uint16_t kSlapTenths = 20, kTenths = 10;
 inline constexpr std::uint16_t kRevengeTenths = 20;  // battle.md, Revenge and Avalanche
 inline constexpr std::uint16_t kPaybackTenths = 20;  // battle.md, Payback
 inline constexpr std::uint16_t kHelpedTenths = 15;   // battle.md, Helping Hand
+// Acupressure's raise (battle.md, Acupressure).
+inline constexpr std::uint8_t kAcupressureRise = 2;
+// Fury Cutter's count of hits in a row: the power doubles for each, up to this (battle.md, Fury Cutter).
+inline constexpr std::uint8_t kFuryMost = 4;
 // Low Kick and Grass Knot's power by the target's weight in hectograms: the first row whose limit is at least the weight,
 // else kHeaviestPower (battle.md, Low Kick and Grass Knot).
 struct WeightRow {
@@ -442,6 +453,8 @@ inline constexpr std::uint64_t kScreenShare = 2, kDoubleScreenTop = 2, kDoubleSc
 inline constexpr std::uint8_t kForeseeTurns = 3;
 // SonicBoom's damage (battle.md, Fixed damage).
 inline constexpr std::uint16_t kSonicBoomDamage = 20;
+// Dragon Rage's damage (battle.md, Fixed damage).
+inline constexpr std::uint16_t kDragonRageDamage = 40;
 // Confusion's hit on itself: typeless, physical, power 40 (battle.md, Confusion).
 inline constexpr std::uint8_t kConfusionPower = 40;
 
@@ -495,6 +508,10 @@ inline constexpr int kHelpedAttack = 1;
 // Flag 7 at the AI's own partner: Helping Hand on a draw of 64 or more, below it; any other move (battle.md,
 // Helping Hand).
 inline constexpr int kHelpWell = 2, kHelpPoorly = -1, kAllyMove = -30;
+// Flag 7's Acupressure at the AI's partner by its HP: low; high, on the draws (battle.md, Acupressure).
+inline constexpr int kPressLow = -1, kPressWell = 2;
+// Flag 0's Acupressure with one of the AI's own stages at +6 (battle.md, Acupressure).
+inline constexpr int kPressTop = -10;
 // Flag 7's partner term for Discharge (battle.md, Discharge): a partner it cannot hurt, one weak to it, any other.
 inline constexpr int kPartnerSafe = 3, kPartnerWeak = -10, kPartnerHit = -3;
 // Flag 7's partner term for Earthquake (battle.md, Earthquake): a partner that floats, one it hurts badly, any other.

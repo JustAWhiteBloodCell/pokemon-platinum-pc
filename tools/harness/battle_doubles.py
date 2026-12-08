@@ -870,6 +870,28 @@ CASES.update({
 	                                               ("worryseed", WORRY_SEED, 0xD5000000),
 	                                               ("helpinghand", HELPING_HAND, 0xD8000000))},
 })
+# Dragon Rage (82, effect 41), Soft-Boiled (135, effect 32), Fury Cutter (210, effect 119), Refresh (287, effect 193)
+# and Acupressure (367, effect 226), each beside Tackle for the player battlers against Tackle and Growl or Leer, and
+# for Magnemite and Ralts against Tackle, six turns at 999 HP. Soft-Boiled's battlers start at 500 HP; Refresh's
+# player battlers start burned and its foes poisoned.
+DRAGON_RAGE, SOFT_BOILED, FURY_CUTTER, REFRESH, ACUPRESSURE = 82, 135, 210, 287, 367
+BURNED, POISONED = bytes([0x10, 0, 0, 0]), bytes([0x08, 0, 0, 0])
+HALF = {(i, HP): u16(500) for i in range(4)}
+SURVEY2_EXTRA = {"softboiled": HALF, "refresh": {(0, STATUS): BURNED, (2, STATUS): BURNED,
+                                                 (1, STATUS): POISONED, (3, STATUS): POISONED}}
+SURVEY2 = (("dragonrage", DRAGON_RAGE, 0xE0000000), ("softboiled", SOFT_BOILED, 0xE2000000),
+           ("furycutter", FURY_CUTTER, 0xE4000000), ("refresh", REFRESH, 0xE6000000),
+           ("acupressure", ACUPRESSURE, 0xE8000000))
+CASES.update({
+	**{f"{name}-player{k}": Case((base + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+	                             {**moves(0, move, 33), **moves(2, 33, move), **PLAIN_FOES, **BIG,
+	                              **SURVEY2_EXTRA.get(name, {})})
+	   for k in range(6) for name, move, base in SURVEY2},
+	**{f"{name}-foes{k}": Case((base + 0x1000000 + 0x30516A1 * k) & 0xFFFFFFFF, 6,
+	                           {**PLAYER, **moves(1, move, 33), **moves(3, 33, move), **BIG,
+	                            **SURVEY2_EXTRA.get(name, {})})
+	   for k in range(6) for name, move, base in SURVEY2},
+})
 # Gyro Ball (360, effect 219: power 25 x the target's speed / the user's + 1, at most 150, from the speeds the last
 # turn-order compare stored). For both player battlers against Tackle and Growl or Leer, at their own speed and at speed
 # 20 (the turn's first compare stores it before any move); and for Magnemite beside Ralts with Gyro Ball and Tackle.

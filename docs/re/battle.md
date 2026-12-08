@@ -491,6 +491,12 @@ Tackle under flags 0 and 7 (chosen 39 times in 42), with Ralts's Teleport beside
 the player's SonicBoom against the wild Starly, and the trainer's Pokémon's beside Tackle under flags 0x23 (where
 flag 1's −1 for the weaker Tackle made it choose SonicBoom every turn): 9 cases, 72 of 72 turns the same.
 
+**Effect 41** (Dragon Rage, move 82, Dragon, special, power 1) is the same script for 40 HP. Dragon touches every
+type. The AI estimates it at 40, by the move's number, and scores it as Sonic Boom
+(`~/pt-explainer/out/effects-41-32-119-193-225.txt`). `confirmed`: `battle_doubles.py`'s dragonrage cases, Dragon
+Rage beside Tackle and Tackle beside Dragon Rage for the player battlers against Tackle and Growl or Leer, and for
+Magnemite and Ralts against Tackle, six turns at 999 HP: 72 of 72 turns the same; with 30 HP, none.
+
 **At a type it cannot touch** (Night Shade at a Normal type, Seismic Toss at a Ghost type) effect 87 still draws for
 accuracy, then has no effect, with no pass after it; the pass at the move's end follows. The trainer's scoring
 estimates it at 0 and flag 0 scores it as useless (−10), as any damaging move the chart gives no effect against the
@@ -1730,6 +1736,66 @@ at the partner (refused); a move with its own flag 7 block, or of type Electric,
 knows Helping Hand (refused); Future Sight's own boost; Mud Sport or Water Sport with it (the engine halves the power
 before the boost); Helping Hand in a single battle.
 
+## Recover
+
+**Effect 32** (Recover 105, Soft-Boiled 135, Milk Drink 208, Slack Off 303 and Heal Order 456; status, at the user)
+heals half the maximum HP, rounded down and at least 1, up to the maximum, and fails at full HP. No draw; a pass if
+it heals and one at the end, as Morning Sun with no weather, whose handler the engine plays it with. Flag 0 gives -8
+at the AI's own full HP (`likely`: no record's choice turns on it)
+(`~/pt-explainer/out/effects-41-32-119-193-225.txt`).
+
+`confirmed`: `battle_doubles.py`'s softboiled cases, Soft-Boiled beside Tackle and Tackle beside Soft-Boiled for the
+player battlers against Tackle and Growl or Leer, and for Magnemite and Ralts against Tackle, six turns from 500 of
+999 HP: 72 of 72 turns the same. With a third healed, 60 of them are the same.
+
+**Not measured:** Heal Block; flag 2's block (refused).
+
+## Fury Cutter
+
+**Effect 119** (Fury Cutter 210, Bug, physical, power 10, accuracy 95) strikes as plain damage at its power doubled
+for each hit in a row before it, up to 16 times (160). The game keeps a count of 1 to 5 in battler +0x88 bits 18-20
+(the engine keeps the hits before, 0 to 4, in `BattleState::furyCuts`). A miss clears it, and so does a turn the
+battler does not move; the game clears it in the same routine as Rollout's lock
+(`~/pt-explainer/out/effects-41-32-119-193-225.txt`). The AI estimates it at its base power (`likely`).
+
+`confirmed`: `battle_doubles.py`'s furycutter cases, the same shape as Dragon Rage's: 72 of 72 turns the same.
+Without the doubling, 21 of them are the same; with the power at most 40, 39; with a miss keeping the count, 60.
+
+**Not measured:** Fury Cutter after another move: the explainer found nothing that clears the count then, and the
+engine keeps it (`likely`); the records fit either way. A switch (`guess`: the count goes).
+
+## Refresh
+
+**Effect 193** (Refresh 287, status, at the user) fails unless the user is poisoned, badly poisoned, burned or
+paralysed (status mask 0xD8); asleep or frozen it fails too. Else the whole status word is cleared, the Toxic counter
+with it. No draw; a pass if it cures and one at the end. Flag 0 gives -10 with none of those statuses (`likely`: no
+record's choice turns on it) (`~/pt-explainer/out/effects-41-32-119-193-225.txt`).
+
+`confirmed`: `battle_doubles.py`'s refresh cases, the same shape as Dragon Rage's with the player battlers burned and
+the foes poisoned: 72 of 72 turns the same. With a burn left, 66 of them are the same.
+
+**Not measured:** flag 2's block (refused).
+
+## Acupressure
+
+**Effect 226** (Acupressure 367, status, accuracy 0, target 0x200: the user, or its partner when chosen) lists the
+target's stages below +6, Attack to evasion in that order. With none it fails with no draw. Else one draw (LR
+0x0224851A) picks list[r % count], and that stage rises 2, at most to +6, with a pass; a pass at the end
+(`~/pt-explainer/out/effect-226.txt`).
+
+The AI:
+- the double battle's pick records a foe it chose Acupressure at as the user itself;
+- flag 7 at the AI's partner: -30 with a partner stage at +6; else by the partner's HP: below 51%, -1; above 90%, a
+  draw, +2 at 80 or more; between, a draw that ends below 128, then that draw;
+- flag 0: -10 with one of the AI's own stages at +6, or past +2 with Simple (`likely`: no record's choice turns on
+  it).
+
+`confirmed`: `battle_doubles.py`'s acupressure cases, the same shape as Dragon Rage's: 72 of 72 turns the same. With
+the raise 1, 3 of them are the same; with the draw over all seven stages, 13; without flag 7's term at the partner,
+36; with its threshold at 64, 66; with a foe pick kept as recorded, 70.
+
+**Not measured:** a substitute; a Simple partner (refused); flag 2's block (refused).
+
 ## Endure
 
 **Effect 116** (Endure 203, Normal, status, at the user, priority +3) has Protect's success rule, and shares its
@@ -2649,8 +2715,8 @@ among the slots with the highest score; for the ally, the four values and the ti
 scores are those of a single battle (The enemy's choice), against that foe. `confirmed`: from each turn's pinned
 generator this predicts every enemy choice, slot and target, of the 83 turns of the cases with set moves (a Python
 model over the records, then the engine below); with the ally a candidate at a score of 100 it mispredicts 17 turns. The
-ally is a candidate only with a best of 100 or more, which among the moves played only Helping Hand reaches (Helping
-Hand); flag 7 gives every other move -30 at the ally.
+ally is a candidate only with a best of 100 or more, which among the moves played only Helping Hand and Acupressure
+reach (Helping Hand; Acupressure); flag 7 gives every other move -30 at the ally.
 
 **Stat-stage moves in the AI.** With Metal Sound (effect 62) beside Tackle, flag 7 draws only for the strongest
 damaging move, as with Growl: the status move gets no chance draw (`confirmed`, 9 picks of Metal Sound and every
