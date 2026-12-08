@@ -1352,6 +1352,47 @@ void fieldMoveStart(const rom::Image &image, apps::PlayOptions options) {
 	PT_CHECK(!starts(0, true));
 }
 
+// Y in play (field-movement.md, The bicycle): with the Bicycle registered it gets on and off in Twinleaf; with nothing
+// registered it shows bank 7 entry 99, which holds the player until it is out and A closes it; in the bedroom the
+// check refuses with bank 213 entry 36 and the player stays on foot.
+void registeredItem(const rom::Image &image, apps::PlayOptions options) {
+	options.zone = 411;
+	options.at = std::array<std::int32_t, 2>{105, 876};
+	options.facing = sim::Facing::Down;
+	options.scripts = {};
+	options.registered = 450;
+	auto game = apps::Game::create(image, options);
+	PT_CHECK(game.has_value());
+	if (!game) {
+		return;
+	}
+	apps::Game &g = **game;
+	PT_CHECK(g.registered() == 450 && g.pressItem().has_value() && g.state().ride == sim::Ride::Bike);
+	PT_CHECK(g.pressItem().has_value() && g.state().ride == sim::Ride::Walk);
+	g.setRegistered(0);
+	PT_CHECK(g.pressItem().has_value() && g.scripts().fieldNote && g.box().shown == (script::Message{7, 99}));
+	const auto z = g.state().z;
+	constexpr sim::FieldInput down{0, 1, false};
+	for (int k = 0; k < 400; ++k) {  // printed by then at any text speed
+		PT_CHECK(g.step(down).has_value());
+	}
+	PT_CHECK(g.state().z == z && g.scripts().fieldNote && g.box().out());
+	PT_CHECK(g.step({}, true).has_value() && !g.scripts().fieldNote && !g.box().shown);
+	for (int k = 0; k < 40; ++k) {
+		PT_CHECK(g.step(down).has_value());
+	}
+	PT_CHECK(g.state().z > z);
+	options.zone = 415;
+	options.at = std::array<std::int32_t, 2>{4, 6};
+	options.registered = 450;
+	auto inside = apps::Game::create(image, options);
+	PT_CHECK(inside.has_value());
+	if (inside) {
+		PT_CHECK((*inside)->pressItem().has_value() && (*inside)->state().ride == sim::Ride::Walk &&
+				 (*inside)->box().shown == (script::Message{213, 36}));
+	}
+}
+
 // Strength in play (field-movement.md, Strength): the boulder's own script, talked to with a member that knows
 // Strength, sets flag 0x962, and holding down then pushes the boulder a tile.
 void strengthPush(const rom::Image &image, apps::PlayOptions options) {
@@ -2084,6 +2125,7 @@ void playersRom() {
 	textSpeed(*image, options);
 	fieldMoveStart(*image, options);
 	strengthPush(*image, options);
+	registeredItem(*image, options);
 	mart(*image, options);
 	saveScript(*image, options);
 	starterPick(*image, options);

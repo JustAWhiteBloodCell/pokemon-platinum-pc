@@ -761,6 +761,9 @@ struct ScriptState {
 	std::optional<MoneyBox> moneyBox;
 	// 200's ask (game-scripts.md, Command 200): true to get on the bike, false to get off, for the field.
 	std::optional<bool> bikeAsked;
+	// The message is the field's, not a script's: the registered item's (field-movement.md, The bicycle). It
+	// holds the player until it is closed by A, B or a direction.
+	bool fieldNote = false;
 
 	bool operator==(const ScriptState &) const = default;
 };

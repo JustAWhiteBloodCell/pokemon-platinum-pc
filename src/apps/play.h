@@ -43,6 +43,7 @@ struct PlayOptions {
 	std::uint16_t zone = 0;
 	std::uint16_t previousZone = 0, returnZone = 0;  // as sim::FieldState's, from the save
 	bool fastGear = false;
+	std::uint16_t registered = 0;  // the item on Y, from the save
 	std::optional<std::array<std::int32_t, 2>> at;  // a tile; by default the zone's first warp
 	std::uint16_t look = 0;  // the player's character, by the look table: 0 the boy, 263 the girl
 	sim::Facing facing = sim::Facing::Down;
@@ -258,6 +259,19 @@ public:
 	[[nodiscard]] rom::Result<std::vector<sim::Location>> flyTowns() const;
 	// Fly lands at `to`, the town the map chose.
 	[[nodiscard]] rom::Result<void> use(sim::PartyUse use, std::uint8_t slot, std::optional<sim::Location> to = {});
+	// The item on Y (sim::FieldState::registered), and the bag's REGISTER setting it (0 for none).
+	[[nodiscard]] std::uint16_t registered() const { return state_.registered; }
+	void setRegistered(std::uint16_t item) { state_.registered = item; }
+	// The Bicycle's check here, and its use: on or off the bike (sim::FieldWorld::bikeCheck and useBike).
+	[[nodiscard]] rom::Result<sim::BikeCheck> checkBike() const;
+	[[nodiscard]] rom::Result<void> useBike();
+	// Y, the registered item (field-movement.md, The bicycle), when the field is still and no script runs: nothing
+	// with flag 0x979 or in zone 0x1ED; with nothing registered, the message that a key item can be registered; the
+	// Bicycle's check, then its use or the refusal's message. The message holds the player until A, B or a direction
+	// closes it. Other items do nothing yet (O112).
+	[[nodiscard]] rom::Result<void> pressItem();
+	// The message the Bicycle's check gives for `check` (bank, entry); none when it is allowed.
+	[[nodiscard]] static std::optional<script::Message> bikeRefusal(sim::BikeCheck check);
 	// The answer to 301's request (ScriptState::saveAsked): the bytes the caller wrote to the file, or none when the
 	// write failed. The written bytes are the next save's base, as the game alternates halves.
 	void saveFinished(std::optional<std::vector<std::uint8_t>> written);

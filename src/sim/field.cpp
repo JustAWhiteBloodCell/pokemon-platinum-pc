@@ -16,7 +16,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'F', 'S'};
-constexpr std::uint32_t kVersion = 25;
+constexpr std::uint32_t kVersion = 26;
 // The player's local id: the first record, before the people's (game-scripts.md, 685).
 constexpr std::uint16_t kPlayerId = 255;
 // Movement code 0x30: the person follows the player (game-scripts.md, Movement 0x30).
@@ -279,6 +279,7 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 	put(out, s.arrived ? 1 : 0, 1);
 	put(out, s.previousZone, 2);
 	put(out, s.returnZone, 2);
+	put(out, s.registered, 2);
 	const auto location = [&](const std::optional<Location> &l) {
 		put(out, l ? 1 : 0, 1);
 		put(out, l ? l->zone : 0, 2);
@@ -415,6 +416,7 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 	s.arrived = arrived == 1;
 	s.previousZone = static_cast<std::uint16_t>(get(bytes, at, 2));
 	s.returnZone = static_cast<std::uint16_t>(get(bytes, at, 2));
+	s.registered = static_cast<std::uint16_t>(get(bytes, at, 2));
 	// A location's flag, zone, x, z and facing; none when the flag is 0 and the rest is 0.
 	const auto location = [&](std::optional<Location> &l) -> bool {
 		const auto there = get(bytes, at, 1), lz = get(bytes, at, 2), lx = get(bytes, at, 4), ly = get(bytes, at, 4),

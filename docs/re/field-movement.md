@@ -102,8 +102,13 @@ level as above, the lengths in `timing.lua`; a bump stops the bike (level 0), a 
 the check's result (`BikeCheck`) from the companion flag, flag 0x996, the own tile, the zone's bike bit and surfing;
 `FieldWorld::useBike` gets on with the bike's music or off without it. Play draws the bike's look
 (`kBikeLooks`), gives the rules a new B press as `FieldInput::shift`, reads and saves the gear with the save, and plays
-200's music. Not made (O112): Y in play and the save's registered item, the refusal's messages, the bag's USE and
-REGISTER; the check's tests of the player's bit 8 and the narrow bridges; the sounds;
+200's music. The registered item is `FieldState::registered`, read from and written to the save (block 0 + 0xDA0).
+Y (`Game::pressItem`) does nothing with flag 0x979 or in zone 0x1ED; with nothing registered it shows bank 7 entry 99;
+with the Bicycle it runs the check, then gets on or off, or shows the refusal's message (`Game::bikeRefusal`: bank 7
+entry 56, bank 7 entry 111, or bank 213 entry 36 with the player's name). That message is the field's
+(`ScriptState::fieldNote`): it holds the player, B turns its pages as A does, and A, B or a new direction closes it
+once it is out (the explainer's mask 0xF3; the harness's four presses of B agree). Not made (O112): the bag's USE and
+REGISTER; other registered items; the check's tests of the player's bit 8 and the narrow bridges; the sounds;
 Cycling Road's slope, mud, ramps and narrow bridges; getting off on entering a zone where the bike is
 not allowed; a save made on the bike.
 

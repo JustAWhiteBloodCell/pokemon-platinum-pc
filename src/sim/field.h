@@ -167,6 +167,9 @@ struct FieldState {
 	// (field-movement.md, The bicycle).
 	bool fastGear = false;
 	std::uint8_t speed = 0;
+	// The item on Y, save section 3's word at + 0x770 (block 0 + 0xDA0), 0 for none: the bag's REGISTER sets it
+	// (field-movement.md, The bicycle).
+	std::uint16_t registered = 0;
 	std::optional<Climb> climb{};  // while 191 climbs a wall: the pad and the rules leave the player alone
 	// The zone's weather: its header's, set on entering it; 195 and 196 clear it (game-scripts.md, Commands 195 and 196).
 	std::uint16_t weather = 0;

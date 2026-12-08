@@ -36,6 +36,13 @@ std::uint8_t frameOf(std::uint16_t options) { return sim::options::fromWord(opti
 // fewer at the fastest speed (options.md, Text speed).
 constexpr std::uint8_t kSpedAfter = 3, kTurnWait = 3;
 
+// Y, the registered item (re/field-movement.md, The bicycle): the Bicycle; flag 0x979 and zone 0x1ED, where Y does
+// nothing; and the messages of bank 7 (nothing registered, getting off refused, someone with the player) and bank 213
+// (the professor's "not now").
+constexpr std::uint16_t kNothing = 0, kBicycle = 450, kItemOffFlag = 0x979, kNoItemZone = 0x1ED;
+constexpr std::uint16_t kFieldItemBank = 7, kRegisterEntry = 99, kCantGetOffEntry = 56, kCompanionEntry = 111;
+constexpr std::uint16_t kNotNowBank = 213, kNotNowEntry = 36;
+
 // One frame of the box's printing at `each` frames a letter (options.md, Text speed).
 void printFrame(MessageBox &box, std::uint8_t each, bool held) {
 	bool forced = false;
@@ -94,6 +101,7 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	start.previousZone = options.previousZone;
 	start.returnZone = options.returnZone;
 	start.fastGear = options.fastGear;
+	start.registered = options.registered;
 	start.x = at[0];
 	start.z = at[1];
 	start.facing = options.facing;
@@ -728,6 +736,11 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	std::vector<std::uint16_t> sounds;
 	const std::uint8_t each = sim::options::letterFrames(sim::options::fromWord(scripts.options).at(sim::options::Row::TextSpeed));
 	const bool keyHeld = held || input.run, fresh = confirm || (input.run && !before.run);
+	// The field's own message (Y's) turns its pages with B too (field-movement.md, The bicycle).
+	const bool noted = scripts.fieldNote;
+	if (noted) {
+		press = fresh;
+	}
 	if (box.shown && !box.printed()) {
 		if (fresh && !box.sped) {
 			box.sped = kSpedAfter + 1;  // counted down from this frame
@@ -759,6 +772,16 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 		}
 	} else {
 		box.held = keyHeld;
+	}
+	if (noted) {
+		// Out, the field's message closes with A, B or a new direction.
+		const bool turned = (input.dx != 0 && input.dx != before.dx) || (input.dz != 0 && input.dz != before.dz);
+		if (box.shown && box.out() && (press || turned)) {
+			scripts.message.reset();
+			scripts.windowOpen = false;
+			scripts.fieldNote = false;
+		}
+		press = false;
 	}
 	if (press) {
 		// The facing check needs the party (field-movement.md, Facing a field move's tile).
@@ -940,8 +963,8 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	} else {
 		script::tradeFrame(scripts);
 	}
-	sim::FieldInput pad = input;
-	pad.shift = input.run && !before.run;  // a new B press: the bike's gear (field-movement.md, The bicycle)
+	sim::FieldInput pad = noted ? sim::FieldInput{} : input;  // the field's message holds the player
+	pad.shift = !noted && input.run && !before.run;  // a new B press: the bike's gear (field-movement.md, The bicycle)
 	auto next = wild.battle || wild.doubles ? rom::Result<sim::FieldState>(state) : field_->step(state, pad, scripts);
 	if (!next) {
 		return std::unexpected(next.error());
@@ -979,7 +1002,9 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	// A walk or run that ended one tile on: the step routine's encounter check (encounters.md). Not when a script
 	// moved the player or a warp took them elsewhere.
 	const auto moved = std::abs(next->x - state.x) + std::abs(next->z - state.z);
-	if (moved == 1 && next->motion == sim::Motion::Stand && state.scripted.empty() && scripts.contexts.empty()) {
+	// A ledge's landing runs the step's end as a walk's does (the explainer's reading, field-movement.md, Ledges).
+	const bool landed = moved == 1 || (moved == sim::kLedgeTiles && state.motion == sim::Motion::Jump);
+	if (landed && next->motion == sim::Motion::Stand && state.scripted.empty() && scripts.contexts.empty()) {
 		auto permission = world_->permission(next->zone, next->x, next->z);
 		if (!permission) {
 			return std::unexpected(permission.error());
@@ -1107,6 +1132,72 @@ rom::Result<void> Game::startScript(std::uint16_t number, std::optional<std::uin
 	}
 	scripts_.number = number;
 	scripts_.reply = reply;
+	return {};
+}
+
+rom::Result<sim::BikeCheck> Game::checkBike() const { return world_->bikeCheck(state_, scripts_); }
+
+rom::Result<void> Game::useBike() {
+	sim::FieldState state = state_;
+	script::ScriptState scripts = scripts_;
+	if (auto used = world_->useBike(state, scripts); !used) {
+		return std::unexpected(used.error());
+	}
+	state_ = std::move(state);
+	scripts_ = std::move(scripts);
+	return {};
+}
+
+std::optional<script::Message> Game::bikeRefusal(sim::BikeCheck check) {
+	switch (check) {
+	case sim::BikeCheck::Allowed:
+		return std::nullopt;
+	case sim::BikeCheck::CantGetOff:
+		return script::Message{kFieldItemBank, kCantGetOffEntry};
+	case sim::BikeCheck::Companion:
+		return script::Message{kFieldItemBank, kCompanionEntry};
+	case sim::BikeCheck::NotHere:
+		break;
+	}
+	return script::Message{kNotNowBank, kNotNowEntry};
+}
+
+rom::Result<void> Game::pressItem() {
+	const bool still = !wild_.battle && !wild_.doubles && scripts_.contexts.empty() && !scripts_.message &&
+					   state_.motion == sim::Motion::Stand && state_.scripted.empty();
+	auto ignored = script::flag(scripts_, kItemOffFlag);
+	if (!ignored) {
+		return std::unexpected(Error{ignored.error().message});
+	}
+	if (!still || *ignored || state_.zone == kNoItemZone) {
+		return {};
+	}
+	std::optional<script::Message> note;
+	if (state_.registered == kNothing) {
+		note = script::Message{kFieldItemBank, kRegisterEntry};
+	} else if (state_.registered == kBicycle) {
+		auto check = checkBike();
+		if (!check) {
+			return std::unexpected(check.error());
+		}
+		note = bikeRefusal(*check);
+		if (!note) {
+			return useBike();
+		}
+	} else {
+		return {};
+	}
+	scripts_.message = note;
+	scripts_.windowOpen = true;
+	scripts_.fieldNote = true;
+	scripts_.buffers[0] = script::Text::PlayerName;  // the professor's line names the player
+	auto shown = boxFor(scripts_, box_);
+	if (!shown) {
+		scripts_.message.reset();
+		scripts_.windowOpen = scripts_.fieldNote = false;
+		return std::unexpected(shown.error());
+	}
+	box_ = std::move(*shown);
 	return {};
 }
 
@@ -1534,6 +1625,7 @@ rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options)
 	options.previousZone = static_cast<std::uint16_t>(save.previousZone);
 	options.returnZone = static_cast<std::uint16_t>(save.returnZone);
 	options.fastGear = save.bikeGear != 0;
+	options.registered = static_cast<std::uint16_t>(save.registeredItem);
 	options.at = std::array<std::int32_t, 2>{save.x, save.y};
 	options.facing = static_cast<sim::Facing>(save.facing);
 	options.playerName = save.name;

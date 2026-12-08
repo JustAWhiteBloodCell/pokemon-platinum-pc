@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 85;
+constexpr std::uint32_t kVersion = 86;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -543,6 +543,7 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, box.y, 1);
 	put(out, box.redraws, 1);
 	put(out, s.bikeAsked ? (*s.bikeAsked ? 2 : 1) : 0, 1);
+	put(out, s.fieldNote ? 1 : 0, 1);
 	put(out, checksum(out), kChecksumBytes);
 	return out;
 }
@@ -1265,10 +1266,11 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	if (boxOpen > 1) {
 		return fail("the script state has a bad money box");
 	}
-	const auto bike = r.get(1);
-	if (bike > 2) {
-		return fail("the script state has a bad bike ask");
+	const auto bike = r.get(1), note = r.get(1);
+	if (bike > 2 || note > 1) {
+		return fail("the script state has a bad bike ask or field note");
 	}
+	s.fieldNote = note == 1;
 	if (bike != 0) {
 		s.bikeAsked = bike == 2;
 	}

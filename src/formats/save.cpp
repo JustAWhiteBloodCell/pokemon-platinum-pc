@@ -26,7 +26,7 @@ constexpr std::size_t respawnAt = 0x12E8;  // where a lost battle wakes the play
 constexpr std::size_t partyCountAt = 0x9C, partyAt = 0xA0, rivalNameAt = 0x27E8;
 constexpr std::size_t variablesAt = 0xDAC, flagsAt = variablesAt + 2 * savedVariableCount;
 // The zone the game continues in, and the player's record: its facing byte and its tile (docs/re/saves.md).
-constexpr std::size_t previousZoneAt = 0x12A8, returnZoneAt = 0x12BC, bikeGearAt = 0x130C;
+constexpr std::size_t previousZoneAt = 0x12A8, returnZoneAt = 0x12BC, bikeGearAt = 0x130C, registeredAt = 0xDA0;
 constexpr std::size_t zoneAt = 0x1280, locationXAt = 0x1288, locationYAt = 0x128C, facingAt = 0x2865, startXAt = 0x287E, startYAt = 0x2882;
 constexpr std::size_t partyMax = 6;
 constexpr std::size_t sectionsAt = 0x08, sectionsSize = 0x80, battleAt = 0x88;
@@ -129,6 +129,7 @@ Result<void> readBlockInto(Bytes b, Save &s) {
 	s.previousZone = le32(b, previousZoneAt);
 	s.returnZone = le32(b, returnZoneAt);
 	s.bikeGear = le16(b, bikeGearAt);
+	s.registeredItem = le32(b, registeredAt);
 	s.facing = b[facingAt];
 	s.x = le16(b, startXAt);
 	s.y = le16(b, startYAt);
@@ -403,6 +404,7 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 	put32(b + previousZoneAt, s.previousZone);
 	put32(b + returnZoneAt, s.returnZone);
 	put16(b + bikeGearAt, s.bikeGear);
+	put32(b + registeredAt, s.registeredItem);
 	b[facingAt] = static_cast<std::uint8_t>(s.facing);
 	put16(b + startXAt, s.x);
 	put16(b + startYAt, s.y);

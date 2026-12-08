@@ -63,6 +63,7 @@ flags are byte for byte the same. So the script runner's block at RAM 0x0227EF5C
 | 0x009C | 4 | Party count | `likely`: 1 with one Pokémon, 0 before the first |
 | 0x00A0 | 6 × 0xEC | Party, entry below | `likely` |
 | 0x0630 | 0x770 | The bag: eight pockets of 4-byte slots, [below](#the-bag) | `confirmed`, below |
+| 0x0DA0 | 4 | Section 3 + 0x770, the registered item, the one Y uses: 0 for none; only its low 16 bits are written | `confirmed` in RAM: written 450, Y runs the Bicycle's check, and with 0 the "nothing registered" message (`tools/harness/field_bicycle.py`; field-movement.md, The bicycle). The bag's REGISTER writing it is the explainer's reading, `likely` |
 | 0x0DAC | 288 × 2 | The script's saved variables 0x4000-0x411F, in order ([game-scripts.md](game-scripts.md#variables-and-flags)) | `confirmed`: variable 0x411F set to 0xBEEF in the save is 0xBEEF in the script's block after loading ([proof](#proof-by-the-game)); variable 0x4030 holds 387, the first Pokémon's species |
 | 0x0FEC | 364 | The saved flags 0-2911, flag *n* at bit *n* mod 8 of byte *n* / 8 | `confirmed`: flag 2911 set in the save is set in the script's block after loading |
 | 0x1280 | 4 | Zone id the game continues in; the game's live zone word is this word of block 0 in RAM (0x0227F430) | `confirmed`: set to 343 alone, the live zone is 343 after Continue; set to 415 with the tiles below, the bedroom loads (z1, t5) |

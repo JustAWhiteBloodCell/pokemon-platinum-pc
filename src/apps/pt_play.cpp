@@ -1058,8 +1058,16 @@ int main(int argc, char **argv) {
 				for (const std::string &e : std::exchange(menuErrors, {})) {
 					std::fprintf(stderr, "pt_play: %s\n", e.c_str());
 				}
-			} else if (auto stepped = (*game)->step(touring ? tour.next((*game)->state()) : input, std::exchange(confirm, false),
-														  input::has(controls->held(), Action::Confirm));
+			} else if (auto stepped = [&] {
+						   // Y uses the registered item before the field's step, on the picture's first step.
+						   if (i == 0 && !touring && input::has(pressed, Action::Item)) {
+							   if (auto used = (*game)->pressItem(); !used) {
+								   std::fprintf(stderr, "pt_play: Y: %s\n", used.error().message.c_str());
+							   }
+						   }
+						   return (*game)->step(touring ? tour.next((*game)->state()) : input, std::exchange(confirm, false),
+												input::has(controls->held(), Action::Confirm));
+					   }();
 					   !stepped) {
 				std::fprintf(stderr, "pt_play: the rules failed; fix them and save: %s\n", stepped.error().message.c_str());
 				broken = true;
