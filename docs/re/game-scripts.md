@@ -1206,7 +1206,7 @@ The trade's script compares 408's species of the slot picked with 552's and runs
 does not check. In the engine, 552 or 553 with no trade loaded, and 553 with a slot past the party, fail: the game
 then reads a freed block or a member that is not there, and what follows is not known. Play makes the swap on the
 step that sees 553 and keeps the request, with the two species and the names the demo shows, until the script goes
-on. The party screen for 677 is not built: play closes it at once with no member picked (O104). The traded Pokémon's
+on. 677 opens the field menu's party screen, its own prompt and any menu on A not read, and play does not show the trade demo (O104). The traded Pokémon's
 save entry is written as trade.md, The swap, has it, and the test saves after the trade and reads the entry back. `tests/play_test.cpp` runs
 Oreburgh's trader from the talk to the end with the pick made by the test: with a Machop the trade is made and flag
 0x85 set; with a Turtwig there is no trade.
