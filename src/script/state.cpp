@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 94;
+constexpr std::uint32_t kVersion = 95;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -570,6 +570,8 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.goodsShop ? 1 : 0, 1);
 	put(out, s.goodsShop ? s.goodsShop->kind : 0, 1);
 	put(out, s.goodsShop ? s.goodsShop->list : 0, 1);
+	put(out, s.tramStop ? 1 : 0, 1);
+	put(out, s.tramStop.value_or(0), 1);
 	put(out, checksum(out), kChecksumBytes);
 	return out;
 }
@@ -1333,6 +1335,13 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	}
 	if (goodsOpen == 1) {
 		s.goodsShop = GoodsShop{static_cast<std::uint8_t>(goodsKind), static_cast<std::uint8_t>(goodsList)};
+	}
+	const auto trammed = r.get(1), tramStop = r.get(1);
+	if (trammed > 1 || tramStop >= kTramStops) {
+		return fail("the script state has a bad tram stop");
+	}
+	if (trammed == 1) {
+		s.tramStop = static_cast<std::uint8_t>(tramStop);
 	}
 	if (animated > 1 || propElapsed >= kPropAnimationFrames) {
 		return fail("the script state has a bad prop animation");

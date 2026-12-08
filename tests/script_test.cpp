@@ -34,7 +34,7 @@ constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 1
 						callScript = 20, endCalled = 21, getMovement = 685,
 						bufferRivalName = 206, getDoubleTrainer = 233, move = 94, waitMoves = 95,
 						trainerMusic = 234, canFightDouble = 238,
-						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrRan = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434,
+						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrRan = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528,
 						showBoard = 54, buildBoard = 55, boardRequest = 56, waitBoard = 57, boardPage = 58, leaveSign = 59, yesNo = 62,
 						settleTalker = 523,
 						openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232,
@@ -188,6 +188,7 @@ void saveAndLoad() {
 	s.fieldSeed = 0x12345678;
 	s.shop = script::Shop{false, 8};
 	s.goodsShop = script::GoodsShop{2, 6};
+	s.tramStop = 1;
 	s.warpTo = script::WarpTo{411, 5, 6, 3};
 	s.menu = script::Menu{20, 1, 1, true, 0x8004, 361, {{0, 7}, {1, 9}}, true, 3, true, false};
 	s.journal = {0x10, 0x50013, 0, 0};
@@ -1273,6 +1274,33 @@ void flow() {
 		}
 		script::ScriptState bare;
 		PT_CHECK(script::start(bare, one(moneyf), {0, 0, 0}) && !script::step(bare, commands, one(moneyf), {}));
+	}
+	// 526 makes the map block the tram's at stop 2, or keeps the tram's own; 528 gives 5 at the stop written, else 6,
+	// and fails with no tram; each in the same frame (tools/harness/script_tram.py).
+	{
+		const auto tram = [&](std::optional<std::uint8_t> before, std::uint16_t stop) {
+			Builder tb(1);
+			tb.entry(0);
+			tb.op(setUpTram).op(tramAt).u16(stop).u16(0x800C).op(cmd::end);
+			const Blob tf = tb.done();
+			script::ScriptState ts;
+			ts.waterLevel = 1;
+			if (before) {
+				ts.waterLevel.reset();
+				ts.tramStop = before;
+			}
+			const bool ran = script::start(ts, one(tf), {0, 0, 0}) && script::step(ts, commands, one(tf), {});
+			return std::tuple{ran && ts.contexts.empty(), ts.tramStop, ts.waterLevel, *script::variable(ts, 0x800C)};
+		};
+		PT_CHECK((tram(std::nullopt, 2) == std::tuple{true, std::optional<std::uint8_t>{2}, std::nullopt, 5}));
+		PT_CHECK((tram(std::nullopt, 0) == std::tuple{true, std::optional<std::uint8_t>{2}, std::nullopt, 6}));
+		PT_CHECK((tram(1, 1) == std::tuple{true, std::optional<std::uint8_t>{1}, std::nullopt, 5}));
+		PT_CHECK((tram(0, 1) == std::tuple{true, std::optional<std::uint8_t>{0}, std::nullopt, 6}));
+		Builder notram(1);
+		notram.entry(0);
+		notram.op(tramAt).u16(0).u16(0x800C).op(cmd::end);
+		script::ScriptState none;
+		PT_CHECK(!runAll(none, notram.done()));
 	}
 	// 603 sets up the zone's lift at floor 0 when the player arrived at its row's z, else floor 1; 604 rides it to the
 	// other floor in 262 frames on Iron Island and 166 for the League's first, whose lift at floor 1 stays 2 frames

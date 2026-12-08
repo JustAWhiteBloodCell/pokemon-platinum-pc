@@ -408,18 +408,48 @@ Result<Flow> onClearWeather(Machine &m) {
 // 369, 372 and 367 (game-scripts.md, Commands 369, 367 and 372): the map block is zeroed and given a kind. 369's is
 // the lift's and 372's kind 4, which nothing here reads: no lift is up and there is no water. 367's is the Pastoria
 // Gym's, with the water at kStartingWaterLevel.
+// Save section 10's map block, emptied: no kind holds it.
+void emptyMapBlock(ScriptState &s) {
+	s.liftUp = false;
+	s.waterLevel.reset();
+	s.rideLift.reset();
+	s.tramStop.reset();
+}
+
 Result<Flow> onZeroMapBlock(Machine &m) {
-	m.state().liftUp = false;
-	m.state().waterLevel.reset();
-	m.state().rideLift.reset();
+	emptyMapBlock(m.state());
 	return Flow::Continue;
 }
 
 Result<Flow> onResetWater(Machine &m) {
-	m.state().liftUp = false;
-	m.state().rideLift.reset();
+	emptyMapBlock(m.state());
 	m.state().waterLevel = kStartingWaterLevel;
 	return Flow::Continue;
+}
+
+// 526 (game-scripts.md, Commands 526 and 528): no operands. A map block of another kind becomes the tram's, at stop
+// kStartingTramStop; the tram's own block is kept.
+Result<Flow> onSetUpTram(Machine &m) {
+	if (!m.state().tramStop) {
+		emptyMapBlock(m.state());
+		m.state().tramStop = kStartingTramStop;
+	}
+	return Flow::Continue;
+}
+
+// 528: a stop, as written, then a variable, which gets kAtStop if the tram is at the stop, else kNotAtStop.
+Result<Flow> onTramAt(Machine &m) {
+	constexpr std::uint16_t kAtStop = 5, kNotAtStop = 6;
+	auto stop = m.u16();
+	auto out = m.u16();
+	if (!stop || !out) {
+		return std::unexpected(!stop ? stop.error() : out.error());
+	}
+	if (!m.state().tramStop) {
+		return fail("528: the map block holds no tram");
+	}
+	auto set = setVariable(m.state(), *out, *stop == *m.state().tramStop ? kAtStop : kNotAtStop);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
 
 // 368 (game-scripts.md, Command 368): the switch on the player's tile sets the Pastoria Gym's water level at once and
@@ -479,8 +509,7 @@ Result<Flow> onSetUpLift(Machine &m) {
 	if (row == kLifts.end()) {
 		return fail(std::format("603: zone {} has no lift", *zone));
 	}
-	m.state().liftUp = false;
-	m.state().waterLevel.reset();
+	emptyMapBlock(m.state());
 	m.state().rideLift = ScriptState::Lift{static_cast<std::uint8_t>(row - kLifts.begin()),
 									   static_cast<std::uint8_t>((*at)[1] == row->belowZ ? 0 : 1)};
 	return Flow::Continue;
@@ -598,6 +627,8 @@ void addFieldCommands(Commands &c) {
 	c.set(Command::SetUpLift, onSetUpLift);
 	c.set(Command::RideLift, onRideLift);
 	c.set(Command::ClearMapBlock, onZeroMapBlock);
+	c.set(Command::SetUpTram, onSetUpTram);
+	c.set(Command::TramAt, onTramAt);
 	c.set(Command::PickWarps, onPickWarps);
 	c.set(Command::WarpPlayer, onWarpPlayer);
 	c.set(Command::MarkSpot, onMarkSpot);

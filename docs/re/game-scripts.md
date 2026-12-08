@@ -253,14 +253,14 @@ the player's run frames (O103).
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
 Variables and flags, and 34, 20, 21, 44, 45, 48, 49, 52, 75, 76, 77, 78, 79, 81, 82, 84, 85, 87, 94, 95, 96, 97, 100, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 55, 56, 3, 53, 57, 58, 59, 62, 64, 65, 66, 67, 105, 188, 189, 190, 203, 204,
-228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 281, 302, 327, 328, 333, 334, 347, 354, 390, 391, 392, 393, 394, 410, 411, 438, 439, 445, 460, 461, 505, 513, 523, 566, 568, 571, 645, 672, 674, 685, 702, 754, 787, 812, 813, 814, 824, 825, 826, 827, 300, 301, 397, 398, 399, 400, 557, 360, 361, 362, 363, 364, 345, 346, 643, 600, 601, 705, 706, 109, 180, 181, 161, 337, 207, 222, 293, 150, 220, 98, 99, 80, 408, 286, 213, 776, 777, 68, 70, 71, 375, 305, 306, 307, 308, 154, 214, 197, 670, 352, 353, 463, 464, 465, 235, 466, 469, 348, 608, 217, 340, 341, 342, 668, 836, 838, 564, 616, 395, 609, 200, 108, 550, 552, 553, 554, 677, 403, 583, 441, 701, 133, 586, 713, 714, 208, 215, 448, 102, 103, 817, 818, 151, 409, 485, 696, 187, 401, 369, 349, 288, 199, 114, 115, 116, 512, 284, 332, 113, 717, 659, 638, 646, 647, 648, 303, 572, 367, 372, 671, 368, 117, 118, 119, 447, 603, 604, 839, 835, 594, 514, 795, 641, 329, 330, 700, 727, 433, 434 and 192. Run from a fresh state
+228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 281, 302, 327, 328, 333, 334, 347, 354, 390, 391, 392, 393, 394, 410, 411, 438, 439, 445, 460, 461, 505, 513, 523, 566, 568, 571, 645, 672, 674, 685, 702, 754, 787, 812, 813, 814, 824, 825, 826, 827, 300, 301, 397, 398, 399, 400, 557, 360, 361, 362, 363, 364, 345, 346, 643, 600, 601, 705, 706, 109, 180, 181, 161, 337, 207, 222, 293, 150, 220, 98, 99, 80, 408, 286, 213, 776, 777, 68, 70, 71, 375, 305, 306, 307, 308, 154, 214, 197, 670, 352, 353, 463, 464, 465, 235, 466, 469, 348, 608, 217, 340, 341, 342, 668, 836, 838, 564, 616, 395, 609, 200, 108, 550, 552, 553, 554, 677, 403, 583, 441, 701, 133, 586, 713, 714, 208, 215, 448, 102, 103, 817, 818, 151, 409, 485, 696, 187, 401, 369, 349, 288, 199, 114, 115, 116, 512, 284, 332, 113, 717, 659, 638, 646, 647, 648, 303, 572, 367, 372, 671, 368, 117, 118, 119, 447, 603, 604, 839, 835, 594, 514, 795, 641, 329, 330, 700, 727, 433, 434, 526, 528 and 192. Run from a fresh state
 for up to 64 frames, with each movement counted done at once, each sound, volume fade (84, 85), screen fade, count down (3) and healing machine (571) over at once, each battle won at once (229, 239, 672, 293), each shop (and shop of goods) closed at once, each starter screen closed at once on the first starter, each naming screen closed at once with the name kept, each start of the field map (161) over at once, each Pokémon given (150) taken at once, each warp (190) made at once, each save (301) ended at once unwritten with a save present (300 gives 3), a door wherever 360 looks, A pressed each step (so YES
-at every 62, and the first option of every choice menu), no Pokémon in the party (none marked for 281), no record of save section 14 in use, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, none of 702's saved counts, the field generator at 0, the clock at 12 o'clock, no money, no Day Care egg waiting, empty PC boxes, no Great Marsh visit (its balls, steps and record 0), bit 0 of save section 10 + 0x74D clear, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), the looks a boy of trainer id 0 is offered, 608's points and the trades' records as the ROM gives them, each party screen left with no member and each trade made and over at once, save section 12 as a new game's (an empty store and a count of 0), each gym turn (714) shown at once, of the 4,079 entries of the ROM's command files 3,270 end,
-305 stop at a command with no meaning yet (141 different commands), 458 at another error, most of them (394) at a
+at every 62, and the first option of every choice menu), no Pokémon in the party (none marked for 281), no record of save section 14 in use, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, none of 702's saved counts, the field generator at 0, the clock at 12 o'clock, no money, no Day Care egg waiting, empty PC boxes, no Great Marsh visit (its balls, steps and record 0), bit 0 of save section 10 + 0x74D clear, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), the looks a boy of trainer id 0 is offered, 608's points and the trades' records as the ROM gives them, each party screen left with no member and each trade made and over at once, save section 12 as a new game's (an empty store and a count of 0), each gym turn (714) shown at once, of the 4,079 entries of the ROM's command files 3,271 end,
+298 stop at a command with no meaning yet (139 different commands), 464 at another error, most of them (394) at a
 230 whose trainer has no line of that kind (the pass starts the trainers' shared routine with every trainer's number;
 trainers without such a line have scripts of their own, `guess`), the rest at a 187, 208, 214 or 408 naming a party slot past an
 empty party, a 641 with no party given, people not present, movement action 41, a 233 whose number names a trainer past the archive (event
-number 3927), a 568 of kind 6 or 9 (O60), a 368 with no water level or a 604 with no lift (each entry runs alone, without the zone's 367 or 603), a 603 in zone 0 and a missing signboard, and 46 still run (A at every choice menu, a 572's or 671's wait past the pass's 64 frames, or file 213's entries
+number 3927), a 568 of kind 6 or 9 (O60), a 368 with no water level, a 528 with no tram or a 604 with no lift (each entry runs alone, without the zone's 367, 526 or 603), a 603 in zone 0 and a missing signboard, and 46 still run (A at every choice menu, a 572's or 671's wait past the pass's 64 frames, or file 213's entries
 12-15, not looked at). With `PT_SCRIPT_STOPS` naming a file, the pass writes each entry's outcome there, a line each. The commands that stop the most entries:
 
 | Command | Entries stopped |
@@ -582,7 +582,8 @@ with no key the next command does not run in 300 frames; with B pressed every 20
 and the script goes on (frame 140). That 329's numbers are Underground goods (bank 626, furniture and dolls) is the
 explainer's reading (`likely`); what 330 sells, and whether its 7 lists are by weekday, is a `guess`. 329 has 2 uses
 and 330 has 14 (survey_script_commands.py). The engine sets `ScriptState::goodsShop` to the kind and list and waits
-(`Until::GoodsShop`) until whoever runs the shop clears it; play runs none yet, so the script waits there (O125).
+(`Until::GoodsShop`) until whoever runs the shop clears it; play closes it in the frame it opens, nothing bought
+(`apps::closeGoodsShop`), and draws no shop screen yet (O125).
 
 **Command 327** (`confirmed` by the same run). Its operand (a value) is read and changes nothing (0 and 9 tried). It
 calls the same routine with r3 0 and a list it builds from the badges: with the badge byte (block 0 + 0x82) at 0, 0b111
@@ -1576,7 +1577,8 @@ slot's party entry and field 0x13 + n, and the variable gets what the getter ret
 slots 0 and 1 gave 387 and 390. It goes on in its own frame. That fields 0x13-0x17 are cool, beauty, cute, smart and
 tough is the explainer's reading (`likely`); by it, the game checks neither the slot nor n. The engine refuses a slot
 past the party or n past 4. It has 5 uses (survey_script_commands.py); one is file 135, entry 0. The engine reads
-the conditions from `Input::partyConditions`; play does not give them yet, so 641 fails there (O124).
+the conditions from `Input::partyConditions`; play gives a traded member its record's contest values
+(`tools/harness/trade_condition.py` confirms they are the fields 641 reads) and others 0.
 
 **Commands 514 and 795** (`confirmed` by `tools/harness/script_marsh.py`, from the test-bed script: the Marsh's
 fields set to known values as 73 starts, then the command and a cry; the explainer named the fields). A Great Marsh
@@ -1608,6 +1610,17 @@ gave 0, and 1, 0x80000000 and 0x12345678 gave 1. By the explainer's reading that
 personality, written when the Day Care makes an egg and cleared when it is taken, after two slots of 0xEC bytes
 (`likely`). Its one use is file 1076, entry 9. The engine reads it from `Input::eggWaiting`; play
 does not give it yet, so 447 fails there (O118).
+
+**Commands 526 and 528** (`confirmed` by `tools/harness/script_tram.py`, from the test-bed script with save section
+10's map block filled as 73 starts, then the command and a cry; the explainer named the routines and the zones). The
+Great Marsh tram (zones 504-509, script file 497, by the explainer's reading). **526** has no operands: when the map
+block (+ 0x700) holds another kind, it clears the block's first 0x24 bytes and writes kind 6 and stop 2 (the u16 at
++ 4); when it already holds kind 6 it changes nothing. **528** has a stop as written (not a variable: 0x8004 holding 1
+was read as 0x8004) and then a variable, which gets 5 when the tram is at that stop and 6 otherwise (stops and values
+0-2). Each goes on in its own frame. 526 has 1 use (file 497, entry 0, a zone's level script by the explainer's
+reading) and 528 has 6 (entries 3-8, the stops' signs). **527** moves the tram between stops along z (40, 82 and 108
+tiles), with the player aboard or not, by the explainer's reading; it is not run yet (O128). The engine keeps the stop
+in `ScriptState::tramStop`, emptied with the other kinds of the block.
 
 **Commands 603 and 604** (`confirmed` by `tools/harness/script_lift_ride.py`, from the test-bed script: a warp (190)
 onto a lift's zone, whose level script runs 603, then 604 once or twice and a cry; the explainer named the routines
