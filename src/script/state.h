@@ -344,6 +344,9 @@ struct PropAnimation {
 	bool operator==(const PropAnimation &) const = default;
 };
 inline constexpr std::uint16_t kPropAnimationFrames = 316;
+// The sounds the animation asks for, and the frames after 572 they start on (game-scripts.md, Command 572).
+inline constexpr std::uint16_t kPropStartSound = 0x612, kPropStartFrame = 4;
+inline constexpr std::uint16_t kPropEndSound = 0x5F1, kPropEndFrame = 250;
 // A Great Marsh visit (game-scripts.md, Commands 514 and 795): save section 6's balls left (+ 0x98) and steps
 // (+ 0x96), and the 8-byte record at save section 27 + 0xB80, whose byte `kMarshVisiting` 514 sets as a visit starts
 // and whose byte `kMarshCatches` counts the visit's catches.

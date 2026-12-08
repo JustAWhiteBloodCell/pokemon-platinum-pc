@@ -493,8 +493,15 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 			++d.elapsed;
 		}
 	}
-	if (state.propAnimation && ++state.propAnimation->elapsed >= kPropAnimationFrames) {
-		state.propAnimation.reset();
+	if (state.propAnimation) {
+		const std::uint16_t elapsed = ++state.propAnimation->elapsed;
+		if (elapsed == kPropStartFrame) {
+			state.sounds.push_back(kPropStartSound);
+		} else if (elapsed == kPropEndFrame) {
+			state.sounds.push_back(kPropEndSound);
+		} else if (elapsed >= kPropAnimationFrames) {
+			state.propAnimation.reset();
+		}
 	}
 	state.soundTick = !state.soundTick;
 	if (state.soundTick && state.musicVolume.left > 0) {

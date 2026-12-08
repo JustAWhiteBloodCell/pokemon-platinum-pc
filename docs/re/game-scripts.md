@@ -961,8 +961,8 @@ after the 572 and sound 0x5F1 250 frames after the 572, and the next command ran
 and A 1 alike. By the explainer's reading the wait is the animation and then sound 0x5F1 to its end, a map without
 the prop goes to the error routine, and so does an A other than 0 or 1 (`likely`, not run). The engine keeps the
 animation and its set in `ScriptState::propAnimation` for 316 frames, holds the script 316 frames and refuses an A
-other than 0 or 1; it does not draw the animation or play its sounds, and the wait in other zones and with set 3 is
-not measured (O114).
+other than 0 or 1; play draws the prop's poses and the script asks for both sounds (overworld-view.md, 572's
+prop); the wait in other zones and with set 3 is not measured (O114).
 
 **Command 671** (`confirmed` by `tools/harness/script_shake.py`, from the test-bed script: `671 K`, then a cry; the
 explainer named the routines). One value, a shake K, 0 or 1 in all 9 uses (Pastoria City's, zone 120, entries 19 and

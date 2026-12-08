@@ -1145,7 +1145,8 @@ void flow() {
 		PT_CHECK(ran(undergroundCountC, 0x4047, 5) == 5 && ran(undergroundCountD, 0x4048, 6) == 6);
 		PT_CHECK(ran(storeVisits, 0x4042, 4) == 0 && ran(storeVisits, 0x4042, 5) == 1 && ran(storeVisits, 0x4042, 9) == 1);
 	}
-	// 572 keeps its animation and holds the script 316 frames, as in Hearthome City; an animation other than 0 or 1 fails
+	// 572 keeps its animation, asks for its two sounds and holds the script 316 frames, as in Hearthome City; an
+	// animation other than 0 or 1 fails
 	// (tools/harness/script_prop_animation.py).
 	{
 		const auto propFile = [](std::uint16_t animation) {
@@ -1161,11 +1162,18 @@ void flow() {
 		// The animation is kept for the drawing until its frames are over.
 		PT_CHECK(ps.propAnimation && ps.propAnimation->animation == 1 && ps.propAnimation->set == 4);
 		PT_CHECK(script::load(script::save(ps)) == ps);
-		int frames = 1;
+		// Its sounds start 4 and 250 frames after the 572's frame.
+		int frames = 1, startedOn = 0, endedOn = 0;
+		ps.sounds.clear();
 		while (!ps.contexts.empty() && frames < 400 && script::step(ps, commands, one(propf), {})) {
 			++frames;
+			for (const std::uint16_t sound : ps.sounds) {
+				(sound == script::kPropStartSound ? startedOn : endedOn) = frames;
+			}
+			ps.sounds.clear();
 		}
 		PT_CHECK(ps.contexts.empty() && frames == 317 && !ps.propAnimation);
+		PT_CHECK(startedOn == 1 + script::kPropStartFrame && endedOn == 1 + script::kPropEndFrame);
 		const Blob bad = propFile(2);
 		script::ScriptState bs;
 		PT_CHECK(script::start(bs, one(bad), {0, 0, 0}) && !script::step(bs, commands, one(bad), {}));
