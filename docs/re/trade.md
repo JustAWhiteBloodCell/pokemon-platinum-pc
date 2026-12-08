@@ -105,6 +105,23 @@ the target. In frames from the demo's init, black (B) or white (W), from level t
 Before frame 10 both screens are black. Both engines fade alike but for phase 6, where the screen without the
 Pokémon stays black from 2099.
 
+**The ball in phases 0 and 6** (`tools/harness/trade_ball.py`, trade 2, RAM read each frame; the record is the one
+word of main RAM that holds 26.5 from frame 20 to 350, `likely` the ball's: its changes fall on the frames of sound
+1510; not yet changed in the harness to see the ball move). Frames from the demo's init; fx32 values (4096ths):
+
+- Phase 0: the record (0x022E0624 in this run) holds a shown flag, x, y and z, three scales of 1.0 and two angle
+  words. The flag sets at 388, with x 0, y 26.5 and z 115.5. The ball moves every 2 frames: its speed starts at
+  0x36E0 and each step the speed goes down by 0x780, then y goes up by the speed. It meets the floor, y −4.0, at 428,
+  456 and 472, and stays there after the third; 1510 starts the frame before each (427, 455, 471). Each bounce sends
+  it up slower, but not by one fixed share of the speed (about 0.47 at the first, 0.51 at the second): not yet
+  explained. From the first bounce x and z both grow by 0x370 a step, the step growing to about 0x500 and shrinking to
+  0 by 508, then turning back; the angle words change with them.
+- Phase 6: the record, one word later, holds y 19.0 and z 120.0, x 0; an angle (the upper half of a word) turns by
+  0x1000 every 2 frames from the phase's start, slowing from 2188. From 2212 the ball drops to y −11.9 at 2232 (1510
+  at 2231) and rises back to 19.0 at 2244; the flag clears at 2248, as the ball opens.
+
+The explainer's start of (0, 26.5, 26.5) for phase 0 gives z wrongly; phase 6's (0, 19, 120) agrees.
+
 Which screen shows the 3D ball, the sprites and the text (bit 15 of 0x04000304, read each frame): the bottom from
 phase 0's start, the top from 758 (inside phase 1, as the ball climbs), the bottom again at 1158 (phase 2), the top
 from 1200, the bottom at 1707 (inside phase 4) and the top from 1779 (phase 5) to the end. The other screen shows the
