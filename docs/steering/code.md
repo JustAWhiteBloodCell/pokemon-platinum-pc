@@ -15,7 +15,11 @@ For all C++. The language rules (C++23, warnings are errors, RAII, no exceptions
 - **No bare number that needs context.** Ids are an `enum class` (move effects, script commands, sounds, flags).
   Chances, masks, limits, offsets, frame counts and screen positions are named constants.
 - Constants sit at the top of the module that owns them, or in its `constants.h` when several files share them.
-- A game address never goes in code. The RE doc holds it; the comment names the doc section.
+- A game address as evidence (where the game decides something) never goes in code. The RE doc holds it; the
+  comment names the doc section.
+- A table the engine must read from the ROM's code (ARM9 or an overlay) is a named constant: the overlay and its
+  offset in that overlay, not an absolute RAM address. Each module keeps its tables together in one place, and the
+  RE doc names the same constant.
 - 0, 1, -1, and a size read from the data need no name.
 
 ## Structure
