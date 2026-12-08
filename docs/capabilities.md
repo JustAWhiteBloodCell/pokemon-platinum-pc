@@ -55,4 +55,5 @@ Paths: `*` matches anything. Files under `shared` need no claim: change few line
 | field-sim | field simulation, player movement, walk, warp, tile collision | docs/re/field-movement.md src/sim/field* scripts/field/* tests/field_test.cpp tools/harness/field_* |
 | script-runner | run game script, script interpreter, script flow | src/script/* scripts/events/* tests/script_test.cpp docs/design/script-runner.md tools/harness/script_* |
 | pokedex | pokedex, dex entry, dex order, national dex, seen and caught | docs/re/pokedex.md src/formats/dex* src/sim/dex* tests/dex_test.cpp tools/re/check_dex.py tools/harness/dex_* |
+| trade | in-game trade, trade record, trade demo | docs/re/trade.md docs/design/trade.md src/formats/trade* src/sim/trade* src/apps/trade_screen* tests/trade_test.cpp tests/trade_screen_test.cpp tools/re/check_trade.py tools/harness/trade_* |
 | town-map | town map, fly destination | docs/re/town-map.md docs/design/town-map.md src/apps/town_map* src/formats/town_map* tests/town_map_test.cpp tools/harness/town_map_* tools/re/check_town_map.py |

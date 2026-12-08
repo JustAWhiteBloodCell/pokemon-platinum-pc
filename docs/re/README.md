@@ -38,7 +38,7 @@ step it tests, as well as fixing the clock. Distribution claims (what appears wh
 over many seeds, with the test and threshold written beside the claim.
 
 Findings: [rom.md](rom.md), [archives.md](archives.md), [files.md](files.md), [encounter-tables.md](encounter-tables.md),
-[species.md](species.md), [pokedex.md](pokedex.md), [town-map.md](town-map.md), [trainer-card.md](trainer-card.md), [rng.md](rng.md), [models.md](models.md), [textures.md](textures.md),
+[species.md](species.md), [pokedex.md](pokedex.md), [town-map.md](town-map.md), [trade.md](trade.md), [trainer-card.md](trainer-card.md), [rng.md](rng.md), [models.md](models.md), [textures.md](textures.md),
 [animations-3d.md](animations-3d.md), [text.md](text.md), [maps.md](maps.md), [events.md](events.md),
 [game-scripts.md](game-scripts.md), [graphics-2d.md](graphics-2d.md), [sound.md](sound.md), [moves.md](moves.md), [move-animations.md](move-animations.md),
 [items.md](items.md), [trainers.md](trainers.md), [battle-scripts.md](battle-scripts.md), [looks.md](looks.md),
