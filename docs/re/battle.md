@@ -1544,6 +1544,50 @@ the AI asked under Encore, 26 (and 9 refused); without flag 0's -8, 3.
 **Not measured:** an Encore on a move with no PP left or a barred effect; a switch; flag 2's block (refused); Encore
 in a single battle (refused).
 
+## Stockpile, Spit Up and Swallow
+
+**Effects 160, 161 and 162** (Stockpile 254 and Swallow 256, status, at the user; Spit Up 255, Normal, special,
+power 1, accuracy 100, at one chosen battler) share a count of 0 to 3 (battler +0x88 bits 21-23) and the Defense and
+Sp. Def stages Stockpile added (bits 24-26 and 27-29), `guess` from the code; the engine keeps them in
+`BattleState::stockpile`, `piledDefence` and `piledSpDefence`. A switch clears them
+(`~/pt-explainer/out/effect-160-161-162.txt`).
+- **Stockpile** fails at a count of 3. Else the count rises, with a pass, and Defense and Sp. Def each rise a stage
+  where not at +6, with no pass of their own; only the stages it added are counted. A pass at the end.
+- **Spit Up** fails at a count of 0 after the accuracy draw. Else the count and the stages it added go (each stage
+  at least 0) before the hit, and it strikes at 100 power for each count, with no random factor and so no draw for
+  it.
+- **Swallow** fails at a count of 0. Else the count and its stages go, and it heals the maximum HP shifted right by
+  3 less the count (a quarter, a half, all; at least 1), failing at full HP with the count already gone.
+
+The AI estimates Spit Up at 0, as for Sucker Punch, so it is never the strongest move. Flag 0: -10 for Stockpile at
+a count of 3, for Spit Up and Swallow at 0 and at a type they cannot touch, and -8 for Swallow at full HP.
+
+`confirmed`: `battle_doubles.py`'s stockpile cases. Stockpile beside Tackle and Tackle beside Stockpile for the
+player battlers against Tackle and Growl or Leer (6 cases); the three moves and Tackle for Magnemite and Ralts at 500
+of 999 HP against Tackle (12 cases); Magnemite with Stockpile and Spit Up and Ralts with Stockpile and Swallow, eight
+turns (8 cases): 172 of 172 turns the same. With the stages' passes, the player's 18 turns differ; with Spit Up's
+random factor drawn, 1 of the 108; with Spit Up at 100 power whatever the count, 5 of the 64; with Spit Up
+estimated, all 64; without flag 0's -10 at a count of 0, 8 of the 108, and at 3, 7 of the 64.
+
+**Not measured:** Swallow's heal at a count above 1 (`likely`: no record heals past it); Spit Up or Swallow at a Ghost;
+Stockpile at +6; Baton Pass; flag 2's blocks (refused).
+
+## Frustration and Return
+
+**Effects 123 and 121** (Frustration 218 and Return 216, Normal, physical, power 1) take their power from the user's
+friendship F, the battler's byte at +0x35: Return F x 10 / 25, Frustration (255 - F) x 10 / 25, rounding down; a
+power of 0 keeps the record's 1. The damage is otherwise plain (`~/pt-explainer/out/effect-123.txt`). The engine's
+battler friendship comes from the party entry; the doubles records carry the byte after the held item.
+
+The AI estimates them at that power. Flag 0 loads the target's ability for Wonder Guard, as for Low Kick.
+
+`confirmed`: `battle_doubles.py`'s frustration cases, Frustration beside Tackle and Return beside Tackle for the
+player battlers, and Magnemite with Frustration and Ralts with Return, each against Tackle, at friendship 0, 100 and
+255, five turns at 999 HP: 60 of 60 turns the same. With the two rules swapped, 15 of them are the same; with the AI
+estimating power 1, 30; with a power of 0 kept, 20 (and 40 refused).
+
+**Not measured:** a Wonder Guard target (refused); whether the battler's byte follows the party's mid-battle; flag 2.
+
 ## Copycat
 
 **Effect 242** (Copycat 383, Normal, status, target 0x01) plays the last move any battler used in the battle (ctx

@@ -50,6 +50,10 @@ using Screens = std::array<Screened, 2>;  // by kReflect and kLightScreen
 // over the user's, plus 1, at most 150. A user of speed 0 is refused.
 [[nodiscard]] Result<std::uint16_t> gyroPower(std::uint32_t user, std::uint32_t target);
 
+// Return's and Frustration's power from `user`'s friendship; a power of 0 keeps the record's (battle.md, Frustration and
+// Return).
+[[nodiscard]] std::uint16_t friendPower(const Battler &user, const formats::move::Move &m);
+
 // Low Kick and Grass Knot's power from the target's weight in hectograms (battle.md, Low Kick and Grass Knot).
 [[nodiscard]] std::uint16_t powerByWeight(std::uint32_t weight);
 

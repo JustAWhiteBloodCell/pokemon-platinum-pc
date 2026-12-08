@@ -427,6 +427,7 @@ void let(BattleState &state, std::uint8_t battler) {
 	state.encored[battler] = 0;   // and Encore's (battle.md, Encore)
 	state.encoreLeft[battler] = 0;
 	state.rolls[battler] = 0;     // and Rollout's chain, as its lock goes (battle.md, Rollout)
+	state.stockpile[battler] = state.piledDefence[battler] = state.piledSpDefence[battler] = 0;  // and Stockpile's
 	for (std::size_t held = 0; held < state.trapper.size(); ++held) {
 		if (state.trapper[held] == battler) {
 			state.battlers[held].condition &= ~kTrapTurns;
@@ -876,9 +877,16 @@ Result<std::uint16_t> flailPower(const Context &c, const Move &, std::uint8_t) {
 	return band == kFlailBands.end() ? kFlailBands.back().second : band->second;
 }
 
+// Return's and Frustration's power (battle.md, Frustration and Return).
+Result<std::uint16_t> friendshipPower(const Context &c, const Move &m, std::uint8_t) {
+	return friendPower(c.state.battlers[c.who], m);
+}
+
 // The moves whose power is worked out at their use.
 using PowerHook = Result<std::uint16_t> (*)(const Context &, const Move &, std::uint8_t target);
-constexpr std::array<std::pair<Effect, PowerHook>, 5> kPowerHooks{{
+constexpr std::array<std::pair<Effect, PowerHook>, 7> kPowerHooks{{
+	{Effect::Return, friendshipPower},
+	{Effect::Frustration, friendshipPower},
 	{Effect::Flail, flailPower},
 	{Effect::GyroBall, gyroBallPower},
 	{Effect::Revenge, revengePower},
@@ -922,7 +930,8 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 		}
 		a.critical = *critical;
 	}
-	const std::uint8_t random = randomFactor(s);
+	// Spit Up has no random factor and so no draw for it (battle.md, Stockpile, Spit Up and Swallow).
+	const std::uint8_t random = m.effect == Effect::SpitUp ? kRandomTop : randomFactor(s);
 	if (m.effect == Effect::NeverMiss) {
 		a.hit = !shielded(c, target, m);  // no accuracy draw (battle.md, Swift)
 	} else {
@@ -1511,6 +1520,78 @@ Result<void> playMetronome(Context &c) {
 	return play(calledContext, m);
 }
 
+Result<void> playFailed(Context &c);
+
+// Stockpile (battle.md, Stockpile, Spit Up and Swallow): at a count of 3 it fails; else the count rises with a pass,
+// and Defense and Sp. Def each rise a stage where not at the limit, with no pass, the stages it added counted.
+Result<void> playStockpile(Context &c) {
+	BattleState &s = c.state;
+	Battler &self = s.battlers[c.who];
+	Action a = actionOf(c, c.who);
+	a.hit = s.stockpile[c.who] < kStockpileMost;
+	if (a.hit) {
+		++s.stockpile[c.who];
+		pass(s);
+		for (const auto &[stat, added] : {std::pair{Defence, &s.piledDefence[c.who]},
+		                                  std::pair{SpDefence, &s.piledSpDefence[c.who]}}) {
+			if (std::uint8_t &stage = self.stages[stat]; stage != kMaxStage) {
+				++stage;
+				++*added;
+			}
+		}
+	}
+	c.turn.actions.push_back(a);
+	pass(s);
+	return {};
+}
+
+// The count goes and the stages it added come off, each at least 0 (battle.md, Stockpile, Spit Up and Swallow).
+void unpile(BattleState &s, std::uint8_t who) {
+	Battler &self = s.battlers[who];
+	self.stages[Defence] = static_cast<std::uint8_t>(std::max(self.stages[Defence] - s.piledDefence[who], 0));
+	self.stages[SpDefence] = static_cast<std::uint8_t>(std::max(self.stages[SpDefence] - s.piledSpDefence[who], 0));
+	s.stockpile[who] = s.piledDefence[who] = s.piledSpDefence[who] = 0;
+}
+
+// Spit Up: at a count of 0 it fails after the accuracy draw; else 100 power for each count, the count and its stages
+// gone before the hit.
+Result<void> playSpitUp(Context &c) {
+	BattleState &s = c.state;
+	const std::uint8_t count = s.stockpile[c.who];
+	if (count == 0) {
+		return playFailed(c);
+	}
+	unpile(s, c.who);
+	Move spat = c.move;
+	spat.power = static_cast<std::uint16_t>(kSpitPower * count);
+	Context spatContext{.state = s, .who = c.who, .choice = c.choice, .move = spat, .data = c.data,
+	                    .speedOrder = c.speedOrder, .turn = c.turn, .biding = c.biding, .id = c.id,
+	                    .previous = c.previous};
+	return playDamage(spatContext);
+}
+
+// Swallow: at a count of 0 it fails; else the count and its stages go, and it heals the maximum HP shifted right by
+// 3 less the count (at least 1), failing at full HP.
+Result<void> playSwallow(Context &c) {
+	BattleState &s = c.state;
+	Battler &self = s.battlers[c.who];
+	const std::uint8_t count = s.stockpile[c.who];
+	Action a = actionOf(c, c.who);
+	a.hit = count != 0;
+	if (a.hit) {
+		unpile(s, c.who);
+		const auto heal = static_cast<std::uint16_t>(std::max(self.maxHp >> (kStockpileMost - count), 1));
+		a.hit = self.hp < self.maxHp;
+		if (a.hit) {
+			self.hp = static_cast<std::uint16_t>(std::min<std::uint32_t>(self.hp + heal, self.maxHp));
+			pass(s);
+		}
+	}
+	c.turn.actions.push_back(a);
+	pass(s);
+	return {};
+}
+
 // Copycat (battle.md, Copycat): the last move any battler used, unless none was or it is on Metronome's list, which
 // fails with no draw and a pass at the end; else that move as if chosen, at a foe drawn when it takes one.
 Result<void> playCopycat(Context &c) {
@@ -2061,11 +2142,14 @@ const Family kRiseFamily{.handler = playMagnetRise, .user = true};
 const Family kMudSportFamily{.handler = playMark, .field = true};
 const Family kFollowFamily{.handler = playFollowMe, .user = true};
 const Family kMetronomeFamily{.handler = playMetronome, .varies = true};
+const Family kStockpileFamily{.handler = playStockpile, .user = true};
+const Family kSpitUpFamily{.handler = playSpitUp, .chosen = true, .aimed = true};
+const Family kSwallowFamily{.handler = playSwallow, .user = true};
 const Family kCopycatFamily{.handler = playCopycat, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 110> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 115> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -2172,6 +2256,11 @@ const std::array<std::pair<Effect, const Family *>, 110> kFamilies{{
 	{Effect::FollowMe, &kFollowFamily},
 	{Effect::Metronome, &kMetronomeFamily},
 	{Effect::Copycat, &kCopycatFamily},
+	{Effect::Stockpile, &kStockpileFamily},
+	{Effect::SpitUp, &kSpitUpFamily},
+	{Effect::Swallow, &kSwallowFamily},
+	{Effect::Return, &kDamageFamily},
+	{Effect::Frustration, &kDamageFamily},
 	{Effect::RaiseAllChance, &kDamageFamily},
 	{Effect::RaiseAttackChance, &kDamageFamily},
 	{Effect::HighCritical, &kDamageFamily},

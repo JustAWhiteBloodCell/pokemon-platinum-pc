@@ -102,6 +102,12 @@ Result<std::uint16_t> gyroPower(std::uint32_t user, std::uint32_t target) {
 	return static_cast<std::uint16_t>(std::min<std::uint64_t>(std::uint64_t{kGyroScale} * target / user + 1, kGyroCap));
 }
 
+std::uint16_t friendPower(const Battler &user, const formats::move::Move &m) {
+	const std::uint16_t felt = m.effect == Effect::Frustration ? kFriendshipTop - user.friendship : user.friendship;
+	const auto power = static_cast<std::uint16_t>(felt * kFriendScale / kFriendShare);
+	return power == 0 ? m.power : power;
+}
+
 std::uint16_t powerByWeight(std::uint32_t weight) {
 	const auto row = std::ranges::find_if(kWeightPowers, [&](const WeightRow &r) { return weight <= r.limit; });
 	return row != kWeightPowers.end() ? row->power : kHeaviestPower;

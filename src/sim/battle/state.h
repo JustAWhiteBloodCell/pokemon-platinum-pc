@@ -146,6 +146,9 @@ struct BattleState {
 	std::array<std::uint8_t, 4> rolls{};
 	// The last move any battler used, which Copycat calls; 0 before the first (battle.md, Copycat).
 	std::uint16_t battleLast = 0;
+	// By battler: Stockpile's count, and the Defense and Sp. Def stages it added (battle.md, Stockpile, Spit Up and
+	// Swallow); none as it comes in.
+	std::array<std::uint8_t, 4> stockpile{}, piledDefence{}, piledSpDefence{};
 	bool operator==(const BattleState &) const = default;
 };
 

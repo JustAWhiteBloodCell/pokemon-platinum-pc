@@ -52,6 +52,7 @@ MOVES, PP, IVS, PERSONALITY = 0x0C, 0x2C, 0x14, 0x68
 MOVE_EFFECTS = 0x80             # the move-effect word: Imprison's marks, Magnet Rise's bit (battle.md, Imprison)
 COUNTERS = 0x8C                 # the counter word: Magnet Rise's turns (battle.md, Magnet Rise)
 ITEM = 0x78                     # u16: the held item (battle.md, Held items: guess, from public notes; the heal shows it)
+FRIENDSHIP = 0x35               # the friendship Frustration and Return read (battle.md, Frustration and Return)
 GENDER = 0x7E                   # low nibble: 0 male, 1 female, 2 none; an edit keeps the high nibble (battle.md, Captivate)
 PARTY_SLOT = 0x219C               # + battler: its member's place in the party
 PLAYER_PARTY = 0x022C9A48         # the battle's copy of the player's party, where experience is written as it is won
@@ -830,6 +831,26 @@ CASES.update({
 	                              {**PLAYER, **moves(1, STOCKPILE, SPIT_UP, SWALLOW, 33),
 	                               **moves(3, 33, STOCKPILE, SPIT_UP, SWALLOW), **BIG, **HALF_FOES})
 	   for k in range(12)},
+	# Magnemite with Stockpile and Spit Up, Ralts with Stockpile and Swallow, at 999 HP, eight turns: the counts build
+	# past 1 before the release.
+	**{f"stockpile-build{k}": Case((0xCD000000 + 0x30516A1 * k) & 0xFFFFFFFF, 8,
+	                               {**PLAYER, **moves(1, STOCKPILE, SPIT_UP), **moves(3, STOCKPILE, SWALLOW), **BIG})
+	   for k in range(8)},
+})
+# Frustration (218, effect 123) and Return (216, effect 121): power from the friendship. For the player battlers with
+# Frustration and Return against Tackle and Growl or Leer, at friendship 0, 100 and 255 (two cases each), and for
+# Magnemite with Frustration and Ralts with Return against Tackle, at the same three. Five turns at 999 HP.
+FRUSTRATION, RETURN = 218, 216
+FRIENDSHIPS = (0, 100, 255)
+CASES.update({
+	**{f"frustration-player{k}": Case((0xCE000000 + 0x2F4051F * k) & 0xFFFFFFFF, 5,
+	                                  {**moves(0, FRUSTRATION, 33), **moves(2, RETURN, 33), **PLAIN_FOES, **BIG,
+	                                   **{(i, FRIENDSHIP): bytes([FRIENDSHIPS[k % 3]]) for i in (0, 2)}})
+	   for k in range(6)},
+	**{f"frustration-foes{k}": Case((0xCF000000 + 0x30516A1 * k) & 0xFFFFFFFF, 5,
+	                                {**PLAYER, **moves(1, FRUSTRATION, 33), **moves(3, 33, RETURN), **BIG,
+	                                 **{(i, FRIENDSHIP): bytes([FRIENDSHIPS[k % 3]]) for i in (1, 3)}})
+	   for k in range(6)},
 })
 # Gyro Ball (360, effect 219: power 25 x the target's speed / the user's + 1, at most 150, from the speeds the last
 # turn-order compare stored). For both player battlers against Tackle and Growl or Leer, at their own speed and at speed
@@ -964,7 +985,7 @@ def battler_line(n: Nds, i: int) -> str:
 	u = lambda o: int.from_bytes(b[o:o + 4], "little")  # noqa: E731
 	fields = [w(0), b[TYPES], b[TYPES + 1], b[LEVEL], *(w(0x02 + 2 * k) for k in range(5)), w(HP), w(MAX_HP),
 	          *(w(0x0C + 2 * k) for k in range(4)), *b[0x2C:0x30], *b[0x18:0x20], b[ABILITY], u(STATUS), u(CONDITION),
-	          u(PERSONALITY), u(IVS), *growth(n, i), u(MOVE_EFFECTS), u(COUNTERS), w(ITEM)]
+	          u(PERSONALITY), u(IVS), *growth(n, i), u(MOVE_EFFECTS), u(COUNTERS), w(ITEM), b[FRIENDSHIP]]
 	return " ".join(str(v) for v in fields)
 
 

@@ -813,6 +813,44 @@ void copycat() {
 	         !failed->actions.front().hit);
 }
 
+// Stockpile, Spit Up and Swallow (battle.md): three counts with their stages, a fourth fails; Swallow at a count of
+// 2 heals half the maximum HP and takes the count and its stages away.
+void stockpile() {
+	Data d = data();
+	constexpr std::uint16_t kPileMove = 77, kSwallowMove = 76;  // not the ROM's numbers
+	d.moves[kPileMove] = mv(raw(Effect::Stockpile), raw(MoveKind::Status), 0, raw(Target::User));
+	d.moves[kSwallowMove] = mv(raw(Effect::Swallow), raw(MoveKind::Status), 0, raw(Target::User));
+	BattleState s = four(20, 10, 19, 9, 0x5701);
+	s.battlers[0].moves = {kPileMove, kSwallowMove, 0, 0};
+	s.battlers[0].pp = {20, 10, 0, 0};
+	s.battlers[0].hp = s.battlers[0].maxHp = 200;
+	s.battlers[2].moves = s.battlers[1].moves = s.battlers[3].moves = {45, 0, 0, 0};
+	for (std::uint8_t use = 1; use <= kStockpileMost + 1; ++use) {
+		PT_CHECK(step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d).has_value());
+		const auto count = std::min<std::uint8_t>(use, kStockpileMost);
+		PT_CHECK(s.stockpile[0] == count && s.battlers[0].stages[Defence] == kNeutralStage + count &&
+		         s.battlers[0].stages[SpDefence] == kNeutralStage + count);
+	}
+	s.stockpile[0] = s.piledDefence[0] = s.piledSpDefence[0] = 2;
+	s.battlers[0].stages[Defence] = s.battlers[0].stages[SpDefence] = kNeutralStage + 2;
+	s.battlers[0].hp = 10;
+	PT_CHECK(step(s, {.player = {Choice{1, 1}, Choice{0, 1}}}, d).has_value());
+	PT_CHECK(s.battlers[0].hp == 110 && s.stockpile[0] == 0 && s.battlers[0].stages[Defence] == kNeutralStage);
+}
+
+// Frustration and Return (battle.md): the power from the friendship, and the record's power where it comes to 0.
+void friendship() {
+	Move frustration = mv(raw(Effect::Frustration), raw(MoveKind::Physical), 1, raw(Target::Chosen));
+	Move back = mv(raw(Effect::Return), raw(MoveKind::Physical), 1, raw(Target::Chosen));
+	Battler b = fighter(10);
+	b.friendship = 0;
+	PT_CHECK(friendPower(b, frustration) == 102 && friendPower(b, back) == 1);
+	b.friendship = 100;
+	PT_CHECK(friendPower(b, frustration) == 62 && friendPower(b, back) == 40);
+	b.friendship = 255;
+	PT_CHECK(friendPower(b, frustration) == 1 && friendPower(b, back) == 102);
+}
+
 // Toxic (battle.md, Toxic): the counter rises before each turn's end loss of 1/16 of the maximum HP times it; at
 // Synchronize the user gets plain poison.
 void toxic() {
@@ -1210,6 +1248,8 @@ bool readBattler(std::istringstream &in, Battler &b) {
 		b.counters = counters & (kRiseTurns | kMimicked);
 	if (unsigned item = 0; in >> item)  // the held item, in records made since the berries
 		b.item = std::uint16_t(item);
+	if (unsigned friendship = 0; in >> friendship)  // in records made since Frustration
+		b.friendship = std::uint8_t(friendship);
 	return true;
 }
 
@@ -1306,6 +1346,9 @@ void gamesTurns() {
 			s.aimedAt = carried.aimedAt;
 			s.rolls = carried.rolls;
 			s.battleLast = carried.battleLast;
+			s.stockpile = carried.stockpile;
+			s.piledDefence = carried.piledDefence;
+			s.piledSpDefence = carried.piledSpDefence;
 			s.locked = carried.locked;
 			s.lockedBy = carried.lockedBy;
 			s.foreseen = carried.foreseen;
@@ -1616,6 +1659,8 @@ int main() {
 	endure();
 	leechSeed();
 	copycat();
+	stockpile();
+	friendship();
 	flail();
 	ai();
 	flagsPerFoe();

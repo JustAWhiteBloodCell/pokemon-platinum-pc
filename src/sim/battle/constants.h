@@ -62,6 +62,9 @@ enum class Effect : std::uint16_t {
 	ConfusionChance = 76,
 	Paralyse = 67,  // Thunder Wave
 	Metronome = 83,  // a move picked by draws, played as if chosen
+	Stockpile = 160,  // a count up to 3, each with a Defense and a Sp. Def stage
+	SpitUp = 161,     // power 100 per count, no random factor; the count and its stages go
+	Swallow = 162,    // a heal of a quarter, a half or all the maximum HP by the count; the count and its stages go
 	Copycat = 242,   // the last move any battler used, played as if chosen
 	LevelDamage = 87,
 	LockOn = 94,
@@ -98,7 +101,9 @@ enum class Effect : std::uint16_t {
 	HiddenPower = 135,  // type and power from the user's IVs
 	Rage = 81,        // damage; while the mark lasts, each hit the user takes raises its attack
 	LeechSeed = 84,   // the target loses an eighth of its maximum HP at each turn's end to the seeder's slot
-	Endure = 116,     // Protect's success rule; the user keeps 1 HP through this turn's hits
+	Endure = 116,
+	Return = 121,       // power from the user's friendship
+	Frustration = 123,  // power from 255 less the user's friendship     // Protect's success rule; the user keeps 1 HP through this turn's hits
 	Rollout = 117,    // locked for five uses, the power doubling at each; twice more after Defense Curl
 	Endeavor = 189,   // the target's HP down to the user's; fails at a target with no more HP
 	Charge = 174,     // sp. def +1; the user's Electric moves at double power to the next turn's end
@@ -317,6 +322,11 @@ inline constexpr std::uint32_t kIvCount = 6, kIvBits = 5, kIvMask = 31;
 // after the count reaches 0, so 4 to 8 turn ends, the use's included. And the moves whose effect it cannot hold a
 // battler to.
 // Rollout's chain: five uses, the base power doubled once for each use before (battle.md, Rollout).
+// Stockpile's count and Spit Up's power for each (battle.md, Stockpile, Spit Up and Swallow).
+inline constexpr std::uint8_t kStockpileMost = 3;
+// Return's and Frustration's power: the friendship (or 255 less it) times 10 / 25 (battle.md, Frustration and Return).
+inline constexpr std::uint16_t kFriendshipTop = 255, kFriendScale = 10, kFriendShare = 25;
+inline constexpr std::uint16_t kSpitPower = 100;
 inline constexpr std::uint8_t kRolloutUses = 5, kCurlFactor = 2;  // doubled once more after Defense Curl
 inline constexpr std::uint32_t kRollLock = kBideLock;  // the lock bit Bide shares
 inline constexpr std::uint8_t kEncoreLeast = 3, kEncoreSpread = 5, kEncoreMost = kEncoreLeast + kEncoreSpread - 1;
