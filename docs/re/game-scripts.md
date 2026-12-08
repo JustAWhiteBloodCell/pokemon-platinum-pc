@@ -1535,6 +1535,15 @@ with that money from the start. Each goes on in its own frame. The explainer saw
 the screen and 115 or 116 with no box. The field menus draw it with the menu's window, reading the money as 114
 opens it and at each 116.
 
+**Commands 117, 118 and 119** (`confirmed` by `tools/harness/script_coinbox.py`, with script_moneybox.py's run). The
+coins box, the money box's twin. **117** has two values, a tile x and y: it opens a box of 10 x 2 tiles there at
+once, numbered from 0x29 (after the money box's 40) in palette 13, in the money box's frame one tile out all round
+(`117 20 1` at (20, 1), `117 21 3` at (21, 3)); it can stand beside an open money box. **118** closes it (BG3 empty
+again). **119** left the map as 117 drew it; that it draws the coins again, as 116 does the money, is a `guess` (the
+coins were not changed). Each goes on in its own frame. The ROM's two uses of 117 have x 20 or 21 and y 1 or 2; one
+is in file 150, entry 0 (Veilstone City). The engine keeps the box in `ScriptState::coinBox` as the money box,
+refusing a box that leaves the screen and 118 or 119 with no box; nothing draws it yet (O117).
+
 **Commands 512 and 284** (`confirmed` by `tools/harness/script_zones.py`, from the test-bed script with the answer
 cried after its 73; the explainer named the routines and the records). Each has one variable and goes on in its own
 frame. Both read save section 6's location records (block 0 + 0x1280, five of 0x14 bytes: zone, warp, x, z, facing).

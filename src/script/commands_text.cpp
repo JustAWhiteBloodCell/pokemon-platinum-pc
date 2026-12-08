@@ -516,12 +516,27 @@ Result<Flow> onHasMoney(Machine &m) {
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 }
 
-// The money box's window in tiles, and the screen's, which the box with its frame (a tile all round) must fit.
-constexpr std::uint16_t kMoneyBoxColumns = 10, kMoneyBoxRows = 4, kScreenColumns = 32, kScreenRows = 24;
+// The money box's window in tiles, the coins box's, and the screen's, which a box with its frame (a tile all round)
+// must fit.
+constexpr std::uint16_t kMoneyBoxColumns = 10, kMoneyBoxRows = 4, kCoinBoxRows = 2, kScreenColumns = 32,
+						kScreenRows = 24;
 
-// 114 (game-scripts.md, Commands 114, 115 and 116): two values, the box's tile. The game draws it at once, with the
-// money as it is then.
-Result<Flow> onOpenMoneyBox(Machine &m) {
+// A box that shows a count, opened at a tile, drawn again and closed: the money box (114-116) and the coins box
+// (117-119).
+struct CountBox {
+	std::optional<ScriptState::MoneyBox> ScriptState::*box;
+	std::uint16_t rows;
+	std::string_view name;  // for errors
+	Command open, close, redraw;
+};
+constexpr CountBox kMoneyBox{&ScriptState::moneyBox, kMoneyBoxRows, "money", Command::OpenMoneyBox,
+							 Command::CloseMoneyBox, Command::RedrawMoneyBox};
+constexpr CountBox kCoinBox{&ScriptState::coinBox, kCoinBoxRows, "coins", Command::OpenCoinBox, Command::CloseCoinBox,
+							Command::RedrawCoinBox};
+
+// 114 and 117 (game-scripts.md, Commands 114, 115 and 116; Commands 117, 118 and 119): two values, the box's tile.
+// The game draws it at once, with the count as it is then.
+Result<Flow> openBox(Machine &m, const CountBox &kind) {
 	auto x = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
 	auto y = x.and_then([&](std::uint16_t) { return m.u16(); }).and_then([&](std::uint16_t o) {
 		return value(m.state(), o);
@@ -529,27 +544,29 @@ Result<Flow> onOpenMoneyBox(Machine &m) {
 	if (!y) {
 		return std::unexpected(y.error());
 	}
-	if (*x < 1 || *y < 1 || *x + kMoneyBoxColumns + 1 > kScreenColumns || *y + kMoneyBoxRows + 1 > kScreenRows) {
-		return fail(std::format("114: a money box at tile ({}, {}) does not fit the screen", *x, *y));
+	if (*x < 1 || *y < 1 || *x + kMoneyBoxColumns + 1 > kScreenColumns || *y + kind.rows + 1 > kScreenRows) {
+		return fail(std::format("{}: a {} box at tile ({}, {}) does not fit the screen",
+								std::to_underlying(kind.open), kind.name, *x, *y));
 	}
-	m.state().moneyBox = ScriptState::MoneyBox{static_cast<std::uint8_t>(*x), static_cast<std::uint8_t>(*y), 0};
+	m.state().*kind.box = ScriptState::MoneyBox{static_cast<std::uint8_t>(*x), static_cast<std::uint8_t>(*y), 0};
 	return Flow::Continue;
 }
 
-Result<Flow> onCloseMoneyBox(Machine &m) {
-	if (!m.state().moneyBox) {
-		return fail("115 closes a money box, and none is open");
+Result<Flow> closeBox(Machine &m, const CountBox &kind) {
+	if (!(m.state().*kind.box)) {
+		return fail(std::format("{} closes a {} box, and none is open", std::to_underlying(kind.close), kind.name));
 	}
-	m.state().moneyBox.reset();
+	(m.state().*kind.box).reset();
 	return Flow::Continue;
 }
 
-// 116: the box shows the money as it is now.
-Result<Flow> onRedrawMoneyBox(Machine &m) {
-	if (!m.state().moneyBox) {
-		return fail("116 redraws a money box, and none is open");
+// 116 and 119: the box shows the count as it is now.
+Result<Flow> redrawBox(Machine &m, const CountBox &kind) {
+	auto &box = m.state().*kind.box;
+	if (!box) {
+		return fail(std::format("{} redraws a {} box, and none is open", std::to_underlying(kind.redraw), kind.name));
 	}
-	++m.state().moneyBox->redraws;
+	++box->redraws;
 	return Flow::Continue;
 }
 
@@ -557,9 +574,11 @@ Result<Flow> onRedrawMoneyBox(Machine &m) {
 
 void addTextCommands(Commands &c) {
 	c.set(Command::HasMoney, onHasMoney);
-	c.set(Command::OpenMoneyBox, onOpenMoneyBox);
-	c.set(Command::CloseMoneyBox, onCloseMoneyBox);
-	c.set(Command::RedrawMoneyBox, onRedrawMoneyBox);
+	for (const CountBox *kind : {&kMoneyBox, &kCoinBox}) {
+		c.set(kind->open, [kind](Machine &m) { return openBox(m, *kind); });
+		c.set(kind->close, [kind](Machine &m) { return closeBox(m, *kind); });
+		c.set(kind->redraw, [kind](Machine &m) { return redrawBox(m, *kind); });
+	}
 	c.set(Command::ShowMessage, onShowMessage);
 	c.set(Command::ShowMessageBy, onShowMessageBy);
 	c.set(Command::WaitPress, onWaitPress);

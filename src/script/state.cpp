@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 89;
+constexpr std::uint32_t kVersion = 90;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -549,6 +549,11 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.drawnWeather.value_or(0), 1);
 	put(out, s.waterLevel ? 1 : 0, 1);
 	put(out, s.waterLevel.value_or(0), 1);
+	const ScriptState::MoneyBox coins = s.coinBox.value_or(ScriptState::MoneyBox{});
+	put(out, s.coinBox ? 1 : 0, 1);
+	put(out, coins.x, 1);
+	put(out, coins.y, 1);
+	put(out, coins.redraws, 1);
 	put(out, checksum(out), kChecksumBytes);
 	return out;
 }
@@ -1290,6 +1295,14 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	}
 	if (watered == 1) {
 		s.waterLevel = static_cast<std::uint8_t>(waterLevel);
+	}
+	const auto coinsOpen = r.get(1), coinsX = r.get(1), coinsY = r.get(1), coinRedraws = r.get(1);
+	if (coinsOpen > 1) {
+		return fail("the script state has a bad coins box");
+	}
+	if (coinsOpen == 1) {
+		s.coinBox = ScriptState::MoneyBox{static_cast<std::uint8_t>(coinsX), static_cast<std::uint8_t>(coinsY),
+										  static_cast<std::uint8_t>(coinRedraws)};
 	}
 	if (bike != 0) {
 		s.bikeAsked = bike == 2;

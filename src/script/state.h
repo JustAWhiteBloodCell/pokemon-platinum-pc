@@ -763,6 +763,9 @@ struct ScriptState {
 		bool operator==(const MoneyBox &) const = default;
 	};
 	std::optional<MoneyBox> moneyBox;
+	// The coins box (game-scripts.md, Commands 117, 118 and 119), kept as the money box is, from 117 until 118. Nothing
+	// draws it yet (O117).
+	std::optional<MoneyBox> coinBox;
 	// 200's ask (game-scripts.md, Command 200): true to get on the bike, false to get off, for the field.
 	std::optional<bool> bikeAsked;
 	// The message is the field's, not a script's: the registered item's (field-movement.md, The bicycle). It
