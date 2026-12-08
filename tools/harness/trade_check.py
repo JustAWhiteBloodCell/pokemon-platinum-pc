@@ -1,7 +1,7 @@
 """The trade demo's pictures against the game's (docs/design/trade.md, The picture).
 
-Runs trade_swap.py for trades 2 and 0 with PT_TRADE_SHOTS, which saves both screens every 50 frames of the demo
-(each file named by its frame from the demo's init), and compares the engine's pictures that trade_screen_test writes with
+Runs trade_swap.py for trades 2 and 0 with PT_TRADE_SHOTS and PT_TRADE_SHOT_FRAMES, which save both screens on the
+COMPARED frames (each file named by the engine's frame), and compares the engine's pictures that trade_screen_test writes with
 PT_TRADE_PICTURES into ENGINE_DIR (tN-FFFF.ppm, magenta where clear) with the screen the game shows them on at that
 frame (trade.md, The demo: the bottom in phase 0, the top in phase 6), at 5 bits a colour. Prints the count that
 differ for each, and fails if any differ.
@@ -22,7 +22,9 @@ from nds import ROOT  # noqa: E402
 WIDTH, HEIGHT = 256, 192
 PHASE6 = 2103      # from this frame engine A is on the top screen
 CLEAR = b"\xff\x00\xff"
-COMPARED = {2: (254, 2504, 2804), 0: (2504,)}
+# trade_screen_test's kCompared: the static frames, the fade, and the whitening and the burst in phases 0 and 6 (before
+# 2257 the game's 3D ball still covers part of the burst).
+COMPARED = {2: (254, 360, 368, 372, 380, 2258, 2262, 2266, 2276, 2504, 2804), 0: (2504,)}
 
 
 def png(path: Path) -> bytes:
@@ -63,7 +65,7 @@ def main() -> int:
     for trade, frames in COMPARED.items():
         shots = ROOT / ".harness/work/trade_check" / f"t{trade}"
         shots.mkdir(parents=True, exist_ok=True)
-        env = dict(os.environ, PT_TRADE_SHOTS=str(shots))
+        env = dict(os.environ, PT_TRADE_SHOTS=str(shots), PT_TRADE_SHOT_FRAMES=",".join(map(str, frames)))
         subprocess.run([sys.executable, "-I", str(HERE / "trade_swap.py"), rom, str(trade)], env=env,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
         for frame in frames:

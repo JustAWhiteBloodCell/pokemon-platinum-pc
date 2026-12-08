@@ -136,6 +136,18 @@ ball of N − 5; the two are not told apart, the ball moving every 2 frames): of
 fewest pixels differing at 400, 420, 428, 440, 454, 472 and 500. A shot of the emulator alone shows the 3D of the
 last frame it rendered, so both scripts render the frame before each shot.
 
+**The glows** (`confirmed`: `tools/harness/trade_swap.py` shots of every frame from 350 to 373 and 2264 to 2296,
+and `trade_check.py`, which finds the engine's pictures at 360, 368, 372, 380, 2258, 2262, 2266 and 2276 equal to
+the game's; engine frames). The objects' animations (members 7-10) play one unit a frame, once, and stop on their
+last cell, which is empty: animation 0 (cells 0-3 for 2 frames each, 4-6 for 4) at (128, 90) from 367 to 386, and
+in phase 6 animation 2 (the same reversed) there from 2249 to 2268. The platform at (128, 100) is animation 1's one
+cell, 7. The 3D layer, on which the Pokémon lies over the objects, brightens to white with 1704 (the explainer's
+reading: a count in 4096ths gains 16 × 4096 / 12 a step and its whole part is the level, the last step setting 16):
+the given Pokémon's level is 1 on 356, 2 on 357, 6 on 360, 14 on 366 and 16 on 367 and 368, and it is gone on 369.
+In phase 6 the received Pokémon shows from 2273 at level 13 and comes down the same way to 0 on 2283 (the ramp
+starting from 16 on 2271). The game's ball still covers the burst's first frames in phase 6 (from 2249 to about 2256),
+being shown 5 frames late (Pictures and frames).
+
 **Light** (`likely`, the explainer's reading, out/trade-demo-light.txt; not changed in the harness). The demo sets no
 light or material: each phase's 3D start leaves light 0 white along (−0.578, −0.578, −0.578), and model 27's one
 material lights it by light 0 alone, with diffuse and ambient (25, 25, 25) of 31 and the shape's normals. Phase 6's

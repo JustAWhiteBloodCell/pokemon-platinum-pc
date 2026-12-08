@@ -119,8 +119,11 @@ struct Compared {
 	std::uint16_t received;
 	std::uint32_t frame;
 };
-constexpr Compared kCompared[] = {{"t2-0254", 2, 93, 254}, {"t2-2504", 2, 93, 2504}, {"t2-2804", 2, 93, 2804},
-								 {"t0-2504", 0, 63, 2504}};
+// trade_check.py's frames: the static ones, the fade, the whitening and the burst (trade.md, The glows).
+constexpr Compared kCompared[] = {
+	{"t2-0254", 2, 93, 254},   {"t2-0360", 2, 93, 360},   {"t2-0368", 2, 93, 368},   {"t2-0372", 2, 93, 372},
+	{"t2-0380", 2, 93, 380},   {"t2-2258", 2, 93, 2258},  {"t2-2262", 2, 93, 2262},  {"t2-2266", 2, 93, 2266},
+	{"t2-2276", 2, 93, 2276},  {"t2-2504", 2, 93, 2504},  {"t2-2804", 2, 93, 2804},  {"t0-2504", 0, 63, 2504}};
 constexpr std::uint16_t kGiven = 387;
 constexpr std::uint16_t kSpeciesNames = 412;  // the species names' message bank (text.md)
 
@@ -246,6 +249,26 @@ void drawnBall(const rom::Image &image, const char *folder) {
 	drawing->forget();
 }
 
+// The burst shows from 367 to 386 in phase 0 and 2249 to 2268 in phase 6 (trade.md, The glows): the picture changes
+// as it starts and as it ends, and not on the frame after. The given Pokémon whitens before it and goes at 369; the
+// received one shows from 2273, coming back from white by 2283.
+void glows(const apps::TradeArt &art, const assets::PokemonSprite &sprite) {
+	const auto at = [&](std::uint32_t frame) {
+		apps::TradeScreen s;
+		while (s.frame < frame) {
+			apps::stepTrade(s);
+		}
+		return apps::tradePicture(art, s, sprite, sprite, nullptr).rgba;
+	};
+	for (const std::uint32_t first : {367u, 2249u}) {
+		PT_CHECK(at(first) != at(first - 1));
+		const std::uint32_t after = first + 20;
+		PT_CHECK(at(after) != at(after - 1) && at(after) == at(after + 1));
+	}
+	PT_CHECK(at(360) != at(355) && at(368) != at(369) && at(370) == at(369));
+	PT_CHECK(at(2273) != at(2272) && at(2282) != at(2283) && at(2283) == at(2300));
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -307,6 +330,9 @@ void playersRom() {
 	if (sprite) {
 		const render::Picture white = apps::tradePicture(*art, crossing, *sprite, *sprite, nullptr);
 		PT_CHECK(white.rgba[0] == 0xFF && white.rgba[1] == 0xFF);  // phase 3 starts in white (trade.md, The demo)
+	}
+	if (sprite) {
+		glows(*art, *sprite);
 	}
 	inPlay(*image);
 	drawnBall(*image, folder);
