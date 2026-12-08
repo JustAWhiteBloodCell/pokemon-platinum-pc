@@ -261,8 +261,12 @@ Result<void> fight(BattleState &state, const std::array<Choice, 4> &choice, cons
 	}
 	const auto order = sortForTurn(state, priority);
 	opening(state);
+	for (std::uint8_t b = 0; b < state.count; ++b) {
+		turn.pending[b] = standing(state, b) ? state.battlers[b].moves[choice[b].slot] : std::uint16_t{0};
+	}
 	for (std::uint8_t i = 0; i < state.count; ++i) {
 		const std::uint8_t who = order[i];
+		turn.pending[who] = 0;
 		const auto speedOrder = sortBySpeed(state);
 		if (!standing(state, who)) {
 			pass(state);  // a battler down still reaches the move's end (battle.md, Double battles: a whole turn)

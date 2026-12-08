@@ -59,13 +59,16 @@ std::uint32_t moveScore(const Move &m, const Battler &target, const Data &data) 
 	return lifted(m, target) ? 0 : typeScore(m.type, target.types, data.types, kNeutralScore);
 }
 
+// The damaging moves the AI estimates at 0 damage, so they are never its strongest (battle.md, Sucker Punch).
+constexpr std::array kUnestimated{Effect::SuckerPunch};
+
 // The moves whose power the AI works out from the compared speeds, as the battle does (battle.md, Gyro Ball).
 constexpr std::array kSpeedPowered{Effect::GyroBall};
 
 Result<std::uint16_t> aiEstimate(const Battler &attacker, const Battler &defender, const Move &m, const Data &data,
                                  std::uint32_t attackerSpeed, std::uint32_t defenderSpeed, const Screens &screens,
                                  bool doubles = false) {
-	if (lifted(m, defender)) {
+	if (lifted(m, defender) || std::ranges::find(kUnestimated, static_cast<Effect>(m.effect)) != kUnestimated.end()) {
 		return 0;
 	}
 	if (std::ranges::find(kSpeedPowered, static_cast<Effect>(m.effect)) != kSpeedPowered.end()) {
@@ -573,7 +576,7 @@ constexpr std::array kChantFlagsOnly{Effect::NeverMiss,   Effect::LuckyChant,   
 // Screen; Morning Sun; Feint).
 constexpr std::array kBasicFlagsOnly{Effect::FocusEnergy, Effect::Poison, Effect::Toxic, Effect::FakeOut, Effect::Minimize,
                                      Effect::WakeUpSlap, Effect::Reflect, Effect::LightScreen, Effect::MorningSun,
-                                     Effect::Feint, Effect::Revenge};
+                                     Effect::Feint, Effect::Revenge, Effect::Swagger};
 // Mud Sport, AncientPower, Metal Claw, Low Kick and Follow Me are measured under flags 0, 1, 2, 3 and 7 (battle.md, Mud
 // Sport; AncientPower; Metal Claw; Low Kick and Grass Knot; Follow Me).
 constexpr std::uint32_t kSportFlags = aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) |
@@ -588,7 +591,7 @@ constexpr std::uint32_t kRingFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Set
 // Gravity is measured under flags 0, 1 and 7: flag 2 draws for it (battle.md, Gravity).
 constexpr std::uint32_t kGravityFlags =
 	aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) | aiFlag::mask(aiFlag::Bit::Strongest);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 9> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 10> kMeasuredFlags{{
 	{Effect::MudSport, kSportFlags},
 	{Effect::Metronome, kSportFlags},
 	{Effect::FollowMe, kSportFlags},
@@ -598,9 +601,11 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 9> kMeasuredFlags{{
 	{Effect::AquaRing, kRingFlags},
 	{Effect::Gravity, kGravityFlags},
 	{Effect::Mimic, kSportFlags},
+	// Sucker Punch under flags 0 and 7: flags 1 and 2 have draws of their own for it (battle.md, Sucker Punch).
+	{Effect::SuckerPunch, aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Strongest)},
 }};
 // The status moves the AI is measured with (battle.md, The enemy's choice).
-constexpr std::array kStatusMeasured{Effect::Confuse,  Effect::PutToSleep, Effect::Paralyse, Effect::Bide,
+constexpr std::array kStatusMeasured{Effect::Confuse,  Effect::Swagger, Effect::PutToSleep, Effect::Paralyse, Effect::Bide,
                                      Effect::LuckyChant, Effect::LockOn,  Effect::Teleport, Effect::Foresight,
                                      Effect::MeanLook,  Effect::Haze,       Effect::Imprison, Effect::MagnetRise,
                                      Effect::FocusEnergy, Effect::Poison, Effect::MudSport, Effect::AquaRing,
@@ -672,7 +677,7 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 		return fail(std::format("battle: the trainer AI with effect {} on ability {} or an immune type is not measured",
 		                        e, target.ability));
 	}
-	if (e == Effect::Confuse && (expert || aiFlag::has(flags, aiFlag::Bit::Flag8) || aiFlag::has(flags, aiFlag::Bit::SetupList) ||
+	if ((e == Effect::Confuse || e == Effect::Swagger) && (expert || aiFlag::has(flags, aiFlag::Bit::Flag8) || aiFlag::has(flags, aiFlag::Bit::SetupList) ||
 	                             target.ability == Ability::OwnTempo)) {
 		return fail("battle: the trainer AI with a confusing move under flag 2, 8 or 10, or on Own Tempo, is not "
 		            "measured");
@@ -811,7 +816,7 @@ constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::LowerAttack, Effect
                                 Effect::RaiseAllChance, Effect::WakeUpSlap, Effect::FollowMe, Effect::Metronome,
                                 Effect::RaiseAttackChance, Effect::Reflect, Effect::LightScreen, Effect::MorningSun,
                                 Effect::Feint, Effect::Gravity, Effect::Mimic, Effect::HighCritical,
-                                Effect::Earthquake, Effect::Revenge};
+                                Effect::Earthquake, Effect::Revenge, Effect::SuckerPunch};
 // The abilities the AI always knows: a load reads them with no draw.
 constexpr std::array<Ability, 3> kAlwaysKnown{Ability::ShadowTag, Ability::MagnetPull, Ability::ArenaTrap};
 
@@ -873,7 +878,7 @@ Result<void> scoreBasic(Scoring &c, std::size_t s, const Move &m) {
 		return r;
 	}
 	const Battler &self = c.self, &target = c.target;
-	if (m.effect == Effect::Confuse && (target.condition & kConfusionTurns) != 0) {
+	if ((m.effect == Effect::Confuse || m.effect == Effect::Swagger) && (target.condition & kConfusionTurns) != 0) {
 		c.score[s] += score::kConfused;
 	}
 	if ((m.effect == Effect::PutToSleep || m.effect == Effect::Paralyse) && target.status != 0) {

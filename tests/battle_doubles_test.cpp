@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <format>
 #include <map>
+#include <optional>
 #include <set>
 #include <fstream>
 #include <sstream>
@@ -263,6 +264,71 @@ void revenge() {
 	};
 	const int struck = dealt(33), spared = dealt(45);  // the foes' Tackle at battler 0 or 2, or Growl
 	PT_CHECK(spared > 0 && struck > spared);
+}
+
+// The action battler `who` took in turn `t`, or none.
+std::optional<Action> actionBy(const Result<Turn> &t, std::uint8_t who) {
+	if (!t) {
+		return std::nullopt;
+	}
+	const auto a = std::ranges::find_if(t->actions, [&](const Action &x) { return x.battler == who; });
+	return a == t->actions.end() ? std::nullopt : std::optional<Action>(*a);
+}
+
+// Sucker Punch (battle.md, Sucker Punch): it strikes only a target that has chosen a damaging move and not used it.
+void suckerPunch() {
+	Data d = data();
+	constexpr std::uint16_t kSuckerMove = 92;  // not the ROM's number
+	constexpr std::int8_t kFirst = 1;
+	d.moves[kSuckerMove] = mv(raw(Effect::SuckerPunch), raw(MoveKind::Physical), 80, raw(Target::Chosen), kFirst);
+	const auto punched = [&](std::uint16_t foeMove) {
+		BattleState s = four(20, 10, 19, 9, 0x5C4E);
+		s.battlers[0].moves = {kSuckerMove, 0, 0, 0};
+		s.battlers[2].moves = {45, 0, 0, 0};
+		s.battlers[1].moves = s.battlers[3].moves = {foeMove, 0, 0, 0};
+		const auto a = actionBy(step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d), 0);
+		return a && a->hit && a->damage > 0;
+	};
+	PT_CHECK(punched(33) && !punched(45));  // the foes' Tackle, or Growl
+	// The AI estimates it at 0, so beside Tackle it is never the strongest: Tackle wins its 1 in 2 and half the rest.
+	int sucker = 0;
+	for (std::uint32_t seed = 0; seed < 200; ++seed) {
+		BattleState t = four(9, 10, 9, 9, seed * 7919u);
+		t.battlers[1].moves = {kSuckerMove, 33, 0, 0};
+		t.battlers[1].pp = {5, 35, 0, 0};
+		t.battlers[3].moves = {45, 0, 0, 0};
+		auto e = chooseEnemy(t, 1, d);
+		PT_CHECK(e.has_value());
+		sucker += e && e->slot == 0;
+	}
+	PT_CHECK(sucker > 20 && sucker < 80);
+}
+
+// Swagger (battle.md, Swagger): the target's Attack two stages up, then confusion; at +6 only the confusion, and it
+// fails at +6 on a confused target.
+void swagger() {
+	Data d = data();
+	constexpr std::uint16_t kSwaggerMove = 93;  // not the ROM's number
+	d.moves[kSwaggerMove] = mv(raw(Effect::Swagger), raw(MoveKind::Status), 0, raw(Target::Chosen));
+	const auto swaggered = [&](std::uint8_t stage, std::uint16_t confusion) {
+		BattleState s = four(20, 10, 19, 9, 0x5A66);
+		s.battlers[0].moves = {kSwaggerMove, 0, 0, 0};
+		s.battlers[2].moves = {33, 0, 0, 0};  // Tackle: Growl would lower the target's Attack too
+		s.battlers[1].moves = s.battlers[3].moves = {45, 0, 0, 0};
+		s.battlers[1].stages[Attack] = stage;
+		s.battlers[1].condition |= confusion;
+		const auto a = actionBy(step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d), 0);
+		return std::pair{a ? std::optional<Action>(*a) : std::nullopt, s.battlers[1].stages[Attack]};
+	};
+	constexpr std::uint16_t kLong = 5;
+	const auto [fresh, raised] = swaggered(kNeutralStage, 0);
+	PT_CHECK(fresh && fresh->hit && fresh->confusedTarget && raised == kNeutralStage + kSwaggerStages);
+	const auto [confused, upOnly] = swaggered(kNeutralStage, kLong);
+	PT_CHECK(confused && confused->hit && !confused->confusedTarget && upOnly == kNeutralStage + kSwaggerStages);
+	const auto [top, topped] = swaggered(kMaxStage, 0);
+	PT_CHECK(top && top->hit && top->confusedTarget && topped == kMaxStage);
+	const auto [failed, still] = swaggered(kMaxStage, kLong);
+	PT_CHECK(failed && !failed->hit && still == kMaxStage);
 }
 
 // Toxic (battle.md, Toxic): the counter rises before each turn's end loss of 1/16 of the maximum HP times it; at
@@ -1017,6 +1083,8 @@ int main() {
 	heldItems();
 	toxic();
 	revenge();
+	suckerPunch();
+	swagger();
 	ai();
 	flagsPerFoe();
 	turns();

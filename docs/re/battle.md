@@ -1145,6 +1145,41 @@ battler's stats, gave the game's HP + the new maximum - the party's old one: not
 
 **Not measured:** Safeguard, Leaf Guard, Magic Guard and Poison Heal (refused); flag 2.
 
+## Sucker Punch
+
+**Effect 248** (Sucker Punch 389, power 80, priority +1) is checked as it is used: it strikes only when its target
+has chosen a move with power above 0 and has not used it yet this turn. Otherwise it fails after its accuracy draw,
+with no critical or damage-roll draw, as Feint's failure does. When it works it is plain damage. The engine keeps
+each battler's chosen move until the battler acts (`~/pt-explainer/out/effect-248-118.txt`).
+
+The AI: its damage estimate of Sucker Punch is 0, so under flag 7 it is never the strongest move, and beside Tackle
+the foe takes Tackle about 3 times in 4. Why the estimate is 0 is not known (`guess`: the estimate reads the
+target's chosen move, which is not set when the AI chooses). Flag 1 has draws of its own for it and flag 2 a block
+with a draw; both are refused.
+
+`confirmed`: `battle_doubles.py`'s sucker cases, Sucker Punch beside Tackle and Tackle beside Sucker Punch for the
+player battlers against Tackle and Growl or Leer, and for Magnemite and Ralts, six turns at 300 HP: 12 cases, 72 of
+72 turns the same. With the AI estimating it as plain damage, the foes take Sucker Punch where the game takes Tackle
+on most turns.
+
+**Not measured:** flags 1 and 2; a target's chosen move with variable power.
+
+## Swagger
+
+**Effect 118** (Swagger 207, accuracy 90) raises the target's Attack two stages (at most +6), then confuses it
+for 2-5 turns. At +6 it only confuses; at a confused target it only raises; at +6 on a confused target it fails. Its
+draws: accuracy, then the confusion length when it confuses, then one pass for the whole effect and the usual end
+pass (`~/pt-explainer/out/effect-248-118.txt`).
+
+The AI scores it as Confuse Ray: flag 0 gives -5 at a confused target and refuses Own Tempo, as for confusion.
+
+`confirmed`: `battle_doubles.py`'s swagger cases, Swagger beside Tackle and Tackle beside Swagger for the player
+battlers against Tackle and Growl or Leer, and for Magnemite and Ralts, six turns at 300 HP: 12 cases, 72 of 72 turns
+the same. With a pass for each part, 13 of them differ.
+
+**Not measured:** Own Tempo, Safeguard and a substitute, which block the confusion or the whole move (`likely`, from
+the explainer); flag 2's Psych Up block.
+
 ## Mimic
 
 **Effect 82** (Mimic 102) makes no draw. It copies the target's last used move (ctx+0x307C + 2 x battler) into the

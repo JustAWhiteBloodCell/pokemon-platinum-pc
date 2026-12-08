@@ -78,6 +78,8 @@ enum class Effect : std::uint16_t {
 	Twister = 146,
 	Stomp = 150,
 	Teleport = 153,
+	SuckerPunch = 248,  // damage only at a target about to use a move with power
+	Swagger = 118,      // the target's Attack two stages up, then confused
 	Revenge = 185,  // Revenge and Avalanche: double power after damage from the target this turn
 	Toxic = 33,  // badly poisoned: each turn's end loses 1/16 of the maximum HP times a counter that rises
 	Earthquake = 147,  // every other battler, the partner too; double power underground (Dig, not played)
@@ -261,6 +263,7 @@ inline constexpr std::uint32_t kRiseTurn = 0x2000, kRiseTurns = 0xE000, kRiseSta
 
 // Stat stages (battle.md, Stages): 0-12, 6 neutral.
 inline constexpr std::uint8_t kMinStage = 0, kNeutralStage = 6, kMaxStage = 12;
+inline constexpr std::uint8_t kSwaggerStages = 2;  // battle.md, Swagger
 inline constexpr std::uint8_t kStageCount = kMaxStage + 1;
 
 // Draws and odds (battle.md, A move's draws).

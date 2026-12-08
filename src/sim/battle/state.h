@@ -191,6 +191,8 @@ struct Turn {
 	std::array<std::uint16_t, 4> residual{};  // by battler: HP lost to poison or a burn at the turn's end
 	std::array<std::uint16_t, 4> squeezed{};  // by battler: HP lost to a trap at the turn's end
 	std::array<std::uint16_t, 4> ringed{};    // by battler: HP Aqua Ring gave back at the turn's end
+	// By battler: the move it chose this turn and has not used yet, 0 for none (battle.md, Sucker Punch).
+	std::array<std::uint16_t, 4> pending{};
 	std::array<std::uint16_t, 4> berried{};   // by battler: HP a held item gave back (battle.md, Held items)
 	std::optional<Gain> gain{};  // set by sim::wild when the player's side wins a single battle: the fighter's
 	// Experience given: in a double battle by the engine as each foe falls, to each standing player battler; in a

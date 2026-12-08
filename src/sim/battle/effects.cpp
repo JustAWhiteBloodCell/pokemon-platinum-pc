@@ -1475,6 +1475,47 @@ Result<void> playFeint(Context &c) {
 	return {};
 }
 
+// Sucker Punch (battle.md, Sucker Punch): damage when its target has yet to use a move with power this turn; else it
+// fails after the accuracy draw, as Feint does.
+Result<void> playSuckerPunch(Context &c) {
+	const std::uint8_t target = aimAt(c.state, c.who, c.choice.target);
+	const std::uint16_t coming = c.turn.pending[target];
+	if (coming != 0 && coming < c.data.moves.size() && c.data.moves[coming].power > 0) {
+		return playDamage(c);
+	}
+	return playFeint(c);
+}
+
+// Swagger (battle.md, Swagger): after the accuracy draw, the target's Attack two stages up unless at the top, then
+// confusion unless confused; it fails at the top and confused.
+Result<void> playSwagger(Context &c) {
+	BattleState &s = c.state;
+	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
+	Battler &foe = s.battlers[target];
+	Action a = actionOf(c, target);
+	auto hit = aimHits(s, c.who, target, c.move);
+	if (!hit) {
+		return std::unexpected(hit.error());
+	}
+	const bool top = foe.stages[Attack] == kMaxStage, confused = (foe.condition & kConfusionTurns) != 0;
+	a.hit = *hit && !(top && confused);
+	if (a.hit) {
+		if (!top) {
+			foe.stages[Attack] = static_cast<std::uint8_t>(std::min<int>(foe.stages[Attack] + kSwaggerStages, kMaxStage));
+		}
+		if (!confused) {
+			if (auto r = confuseTarget(s.rng, foe); !r) {
+				return std::unexpected(r.error());
+			}
+			a.inflicted = a.confusedTarget = true;
+		}
+		pass(s);
+	}
+	c.turn.actions.push_back(a);
+	pass(s);
+	return {};
+}
+
 // Gravity (battle.md, Gravity): no draw; five turns, failing while they run. Gravity beside a battler under Magnet
 // Rise is refused: what it clears is not measured.
 Result<void> playGravity(Context &c) {
@@ -1551,6 +1592,8 @@ const Family kChantFamily{.handler = playChant, .userSide = true};
 const Family kScreenFamily{.handler = playScreen, .userSide = true};
 const Family kMorningSunFamily{.handler = playMorningSun, .user = true};
 const Family kFeintFamily{.handler = playFeint, .chosen = true};
+const Family kSuckerFamily{.handler = playSuckerPunch, .chosen = true};
+const Family kSwaggerFamily{.handler = playSwagger, .chosen = true};
 const Family kGravityFamily{.handler = playGravity, .field = true};
 const Family kMimicFamily{.handler = playMimic, .chosen = true};
 const Family kFocusFamily{.handler = playFocus, .user = true};
@@ -1567,7 +1610,7 @@ const Family kMetronomeFamily{.handler = playMetronome, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 85> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 87> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -1643,6 +1686,8 @@ const std::array<std::pair<Effect, const Family *>, 85> kFamilies{{
 	{Effect::Reflect, &kScreenFamily},
 	{Effect::MorningSun, &kMorningSunFamily},
 	{Effect::Feint, &kFeintFamily},
+	{Effect::SuckerPunch, &kSuckerFamily},
+	{Effect::Swagger, &kSwaggerFamily},
 	{Effect::Gravity, &kGravityFamily},
 	{Effect::Mimic, &kMimicFamily},
 	{Effect::LightScreen, &kScreenFamily},

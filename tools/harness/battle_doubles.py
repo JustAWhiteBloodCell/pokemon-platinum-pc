@@ -547,6 +547,24 @@ CASES.update({
 	                            {**PLAYER, **moves(1, REVENGE, 33), **moves(3, 33, AVALANCHE), **SOLID})
 	   for k in range(6)},
 })
+# Sucker Punch (389, effect 248, priority +1): damage only if the target has chosen a damaging move and not moved yet.
+# Swagger (207, effect 118): the target's attack two stages up, then confused. Beside Tackle for the player battlers
+# against Tackle and Growl or Leer, and for Magnemite and Ralts. Six turns at 300 HP.
+SUCKER_PUNCH, SWAGGER = 389, 207
+CASES.update({
+	**{f"sucker-player{k}": Case((0x92000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+	                             {**moves(0, SUCKER_PUNCH, 33), **moves(2, 33, SUCKER_PUNCH), **PLAIN_FOES, **SOLID})
+	   for k in range(6)},
+	**{f"sucker-foes{k}": Case((0x93000000 + 0x30516A1 * k) & 0xFFFFFFFF, 6,
+	                           {**PLAYER, **moves(1, SUCKER_PUNCH, 33), **moves(3, 33, SUCKER_PUNCH), **SOLID})
+	   for k in range(6)},
+	**{f"swagger-player{k}": Case((0x94000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+	                              {**moves(0, SWAGGER, 33), **moves(2, 33, SWAGGER), **PLAIN_FOES, **SOLID})
+	   for k in range(6)},
+	**{f"swagger-foes{k}": Case((0x95000000 + 0x30516A1 * k) & 0xFFFFFFFF, 6,
+	                            {**PLAYER, **moves(1, SWAGGER, 33), **moves(3, 33, SWAGGER), **SOLID})
+	   for k in range(6)},
+})
 # Gyro Ball (360, effect 219: power 25 x the target's speed / the user's + 1, at most 150, from the speeds the last
 # turn-order compare stored). For both player battlers against Tackle and Growl or Leer, at their own speed and at speed
 # 20 (the turn's first compare stores it before any move); and for Magnemite beside Ralts with Gyro Ball and Tackle.
