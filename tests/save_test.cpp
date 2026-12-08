@@ -19,6 +19,7 @@ using test::Blob;
 namespace {
 
 constexpr std::size_t entrySize = formats::partyEntrySize;
+constexpr std::uint16_t kBicycle = 450;  // the item id the Y button rides with
 
 // Encrypts `size` bytes at `at` in place with the game's LCG from `seed`; the same XOR decrypts.
 void crypt(Blob &b, std::size_t at, std::size_t size, std::uint32_t seed) {
@@ -187,7 +188,7 @@ void writes() {
 	s->zone = 415;
 	s->previousZone = 412;  // block 0 + 0x12A8 and 0x12BC
 	s->returnZone = 139;
-	s->registeredItem = 450;  // block 0 + 0xDA0
+	s->registeredItem = kBicycle;  // block 0 + 0xDA0
 	s->x = 4;
 	s->y = 6;
 	s->facing = 2;
@@ -225,7 +226,7 @@ void writes() {
 	PT_CHECK(r->half == 0 && r->footers[0].first == 2 && r->footers[1].first == 2);
 	PT_CHECK(r->money == 123456 && r->badges == 0xFF && r->look == 70 && r->zone == 415 && r->x == 4 && r->y == 6 && r->facing == 2);
 	PT_CHECK(r->previousZone == 412 && r->returnZone == 139 && rom::le32(rom::Bytes(*out), 0x12A8) == 412);
-	PT_CHECK(r->registeredItem == 450);
+	PT_CHECK(r->registeredItem == kBicycle);
 	PT_CHECK(rom::le32(rom::Bytes(*out), 0x1288) == 4 && rom::le32(rom::Bytes(*out), 0x128C) == 6);
 	PT_CHECK(r->dexGiven == 1 && r->dexNational == 5 && r->profileMark && (rom::Bytes(*out)[0x1643] == 5));
 	PT_CHECK(r->options == 0x4ED2);
