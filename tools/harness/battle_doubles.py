@@ -494,6 +494,16 @@ CASES.update({
 	**{f"mimic-foes{k}": Case((0x87000000 + 0x30516A1 * k) & 0xFFFFFFFF, 6,
 	                          {**PLAYER, **moves(1, MIMIC, 33), **moves(3, 33, MIMIC), **SOLID}) for k in range(6)},
 })
+# Earthquake (89, effect 147): every other battler, the user's partner too. Beside Tackle for the player battlers against
+# Tackle and Growl or Leer, and for Magnemite and Ralts. Six turns at 300 HP.
+EARTHQUAKE = 89
+CASES.update({
+	**{f"quake-player{k}": Case((0x89000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+	                            {**moves(0, EARTHQUAKE, 33), **moves(2, 33, EARTHQUAKE), **SOLID}) for k in range(6)},
+	**{f"quake-foes{k}": Case((0x8A000000 + 0x30516A1 * k) & 0xFFFFFFFF, 6,
+	                          {**PLAYER, **moves(1, EARTHQUAKE, 33), **moves(3, 33, EARTHQUAKE), **SOLID})
+	   for k in range(6)},
+})
 # Gyro Ball (360, effect 219: power 25 x the target's speed / the user's + 1, at most 150, from the speeds the last
 # turn-order compare stored). For both player battlers against Tackle and Growl or Leer, at their own speed and at speed
 # 20 (the turn's first compare stores it before any move); and for Magnemite beside Ralts with Gyro Ball and Tackle.

@@ -1528,7 +1528,7 @@ const Family kMetronomeFamily{.handler = playMetronome, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 82> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 83> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -1611,6 +1611,7 @@ const std::array<std::pair<Effect, const Family *>, 82> kFamilies{{
 	{Effect::RaiseAllChance, &kDamageFamily},
 	{Effect::RaiseAttackChance, &kDamageFamily},
 	{Effect::HighCritical, &kDamageFamily},
+	{Effect::Earthquake, &kDamageFamily},
 }};
 
 const Family *familyOf(const Move &m) {
@@ -1759,8 +1760,22 @@ Result<void> pursue(BattleState &state, std::uint8_t who, std::uint8_t slot, std
 	return {};
 }
 
-// What Gravity changes that the engine does not play is refused: a barred move used, and a Ground move at a foe that is
-// Flying or has Levitate, which Gravity brings down (battle.md, Gravity).
+// Levitate's hold against Ground moves is not played: a Ground move that can reach a battler with it is refused
+// (battle.md, Earthquake).
+Result<void> levitating(const BattleState &state, std::uint8_t who, const Move &m) {
+	if (m.type != Type::Ground || m.kind == MoveKind::Status) {
+		return {};
+	}
+	for (std::uint8_t b = 0; b < state.count; ++b) {
+		if (b != who && standing(state, b) && state.battlers[b].ability == Ability::Levitate) {
+			return fail("battle: a Ground move beside Levitate is not measured");
+		}
+	}
+	return {};
+}
+
+// What Gravity changes that the engine does not play is refused: a barred move used, and a Ground move beside a
+// battler that is Flying or has Levitate, which Gravity brings down (battle.md, Gravity).
 Result<void> underGravity(const BattleState &state, std::uint8_t who, std::uint16_t id, const Move &m) {
 	if (state.gravity == 0) {
 		return {};
@@ -1772,9 +1787,12 @@ Result<void> underGravity(const BattleState &state, std::uint8_t who, std::uint1
 		const Battler &x = state.battlers[b];
 		return standing(state, b) && (std::ranges::contains(x.types, raw(Type::Flying)) || x.ability == Ability::Levitate);
 	};
-	const auto foes = foesOf(who);
-	if (m.type == Type::Ground && m.kind != MoveKind::Status && (aloft(foes[0]) || aloft(foes[1]))) {
-		return fail("battle: a Ground move at a Flying or Levitate foe under Gravity is not measured");
+	bool any = false;
+	for (std::uint8_t b = 0; b < state.count; ++b) {
+		any = any || (b != who && aloft(b));
+	}
+	if (m.type == Type::Ground && m.kind != MoveKind::Status && any) {
+		return fail("battle: a Ground move beside a Flying or Levitate battler under Gravity is not measured");
 	}
 	return {};
 }
@@ -1791,6 +1809,9 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 		                        who, id));
 	}
 	const Move &m = data.moves[id];
+	if (auto l = levitating(state, who, m); !l) {
+		return l;
+	}
 	if (auto g = underGravity(state, who, id, m); !g) {
 		return g;
 	}

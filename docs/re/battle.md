@@ -1054,6 +1054,28 @@ fainted battler's values as the game does (`~/pt-explainer/out/effect-215.txt`, 
 **Not measured:** the grounding and the barred moves (refused); the AI under flag 2; flag 7 beside a fainted slot or at
 a foe that may have Levitate.
 
+## Earthquake
+
+**Effect 147** (Earthquake 89, target field 0x08) hits every other battler in the speed order, the user's partner
+too, with the double battle's 3/4 at each hit while at least 2 battlers other than the defender stand (see
+Discharge). Its draws per target are the usual ones: accuracy, critical hit, random factor. It doubles its power at a
+battler underground from Dig (the defender's +0x80 bit 0x80), which the engine never holds: that bit is refused as a
+battler's state. Levitate's hold against Ground moves is not played: a Ground move beside a battler with Levitate is
+refused, as is one beside a Flying or Levitate battler under Gravity (`~/pt-explainer/out/effect-147.txt`).
+
+The AI:
+- flag 0 has no entry for 147, only the start every damaging move gets (the absorb and sound loads);
+- flag 7's move list sends 89 to a term for the AI's partner, with no draw: +2 if it floats (Magnet Rise, Levitate or
+  Flying), -10 if it is Fire, Electric, Poison or Rock, else -3;
+- in a double battle the AI's damage estimate for flags 1 and 7 takes the spread 3/4 for a move at both foes or at
+  every other battler. Without it, every foe case differs from its first turn (the bonus for the strongest move falls on another
+  move); with it, none.
+
+`confirmed`: `battle_doubles.py`'s quake cases, Earthquake beside Tackle for the player battlers against Tackle and
+Growl or Leer, and for Magnemite and Ralts, six turns at 300 HP: 12 cases, 72 of 72 turns the same.
+
+**Not measured:** Dig's underground state; Levitate; Magnitude (222), which shares the AI's term.
+
 ## Mimic
 
 **Effect 82** (Mimic 102) makes no draw. It copies the target's last used move (ctx+0x307C + 2 x battler) into the

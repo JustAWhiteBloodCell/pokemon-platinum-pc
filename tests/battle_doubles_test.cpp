@@ -244,6 +244,22 @@ void gravityAndMimic() {
 	PT_CHECK(r && m.battlers[0].moves[0] == 45);  // kept for the battle
 }
 
+// Earthquake (battle.md, Earthquake): every other battler, the user's partner too; refused beside Levitate.
+void earthquake() {
+	Data d = data();
+	constexpr std::uint16_t kQuake = 92;  // not the ROM's number
+	d.moves[kQuake] = mv(raw(Effect::Earthquake), raw(MoveKind::Physical), 100, raw(Target::AllOthers));
+	d.moves[kQuake].type = raw(Type::Ground);
+	BattleState s = four(20, 10, 19, 9, 0xEA57);
+	s.battlers[0].moves = {kQuake, 0, 0, 0};
+	auto t = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+	PT_CHECK(t && s.battlers[2].hp < s.battlers[2].maxHp && s.battlers[3].hp < s.battlers[3].maxHp);
+	BattleState l = four(20, 10, 19, 9, 0xEA57);
+	l.battlers[0].moves = {kQuake, 0, 0, 0};
+	l.battlers[2].ability = raw(Ability::Levitate);
+	PT_CHECK(!step(l, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
+}
+
 // The draws from `before` to `after`, at most `limit`; -1 past it.
 int drawsBetween(sim::Lcg before, const sim::Lcg &after, int limit = 200) {
 	for (int n = 0; n <= limit; ++n, before.next())
@@ -931,6 +947,7 @@ int main() {
 	sideAndSelf();
 	gravityAndMimic();
 	gravityAi();
+	earthquake();
 	ai();
 	flagsPerFoe();
 	turns();

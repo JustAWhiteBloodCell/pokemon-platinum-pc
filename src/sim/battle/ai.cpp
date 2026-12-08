@@ -21,13 +21,15 @@ using formats::move::TypeTable;
 namespace {
 
 // The trainer AI's damage estimate for flags 1 and 7: no critical hit, the highest random factor (battle.md, flags).
-// The target side's screens cut it as in the battle (battle.md, Reflect and Light Screen).
+// The target side's screens cut it as in the battle (battle.md, Reflect and Light Screen), and in a double battle a
+// move at more than one battler takes the spread 3/4 (battle.md, Earthquake).
 Result<std::uint16_t> estimate(const Battler &attacker, const Battler &defender, const Move &m, const Data &data,
-                               const Screens &screens) {
+                               const Screens &screens, bool doubles) {
+	const bool spread = doubles && (m.target == Target::BothFoes || m.target == Target::AllOthers);
 	const Screened screened = m.kind == MoveKind::Physical ? screens[kReflect]
 	                          : m.kind == MoveKind::Special ? screens[kLightScreen]
 	                                                        : Screened::None;
-	return damage(attacker, defender, m, data.types, false, kRandomTop, false, screened);
+	return damage(attacker, defender, m, data.types, false, kRandomTop, spread, screened);
 }
 
 }  // namespace
@@ -61,7 +63,8 @@ std::uint32_t moveScore(const Move &m, const Battler &target, const Data &data) 
 constexpr std::array kSpeedPowered{Effect::GyroBall};
 
 Result<std::uint16_t> aiEstimate(const Battler &attacker, const Battler &defender, const Move &m, const Data &data,
-                                 std::uint32_t attackerSpeed, std::uint32_t defenderSpeed, const Screens &screens) {
+                                 std::uint32_t attackerSpeed, std::uint32_t defenderSpeed, const Screens &screens,
+                                 bool doubles = false) {
 	if (lifted(m, defender)) {
 		return 0;
 	}
@@ -72,7 +75,7 @@ Result<std::uint16_t> aiEstimate(const Battler &attacker, const Battler &defende
 		}
 		Move powered = m;
 		powered.power = static_cast<std::uint8_t>(*power);
-		return estimate(attacker, defender, powered, data, screens);
+		return estimate(attacker, defender, powered, data, screens, doubles);
 	}
 	if (m.effect == Effect::WeightPower) {
 		if (defender.species >= data.weights.size()) {
@@ -80,7 +83,7 @@ Result<std::uint16_t> aiEstimate(const Battler &attacker, const Battler &defende
 		}
 		Move powered = m;
 		powered.power = static_cast<std::uint8_t>(powerByWeight(data.weights[defender.species]));
-		return estimate(attacker, defender, powered, data, screens);
+		return estimate(attacker, defender, powered, data, screens, doubles);
 	}
 	// A fixed value is 0 at a type the move cannot touch (battle.md, The enemy's choice: multi-hit and level damage).
 	const bool fixed = m.effect == Effect::LevelDamage || m.effect == Effect::SonicBoom;
@@ -93,7 +96,7 @@ Result<std::uint16_t> aiEstimate(const Battler &attacker, const Battler &defende
 	if (m.effect == Effect::SonicBoom) {
 		return kSonicBoomDamage;
 	}
-	return estimate(attacker, defender, m, data, screens);
+	return estimate(attacker, defender, m, data, screens, doubles);
 }
 
 }  // namespace
@@ -800,7 +803,8 @@ constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::LowerAttack, Effect
                                 Effect::FakeOut,     Effect::Drain,       Effect::MudSport, Effect::AquaRing,
                                 Effect::RaiseAllChance, Effect::WakeUpSlap, Effect::FollowMe, Effect::Metronome,
                                 Effect::RaiseAttackChance, Effect::Reflect, Effect::LightScreen, Effect::MorningSun,
-                                Effect::Feint, Effect::Gravity, Effect::Mimic, Effect::HighCritical};
+                                Effect::Feint, Effect::Gravity, Effect::Mimic, Effect::HighCritical,
+                                Effect::Earthquake};
 // The abilities the AI always knows: a load reads them with no draw.
 constexpr std::array<Ability, 3> kAlwaysKnown{Ability::ShadowTag, Ability::MagnetPull, Ability::ArenaTrap};
 
@@ -1020,9 +1024,25 @@ Result<int> futureSightPartner(const Battler *partner) {
 	return 0;
 }
 
+// Flag 7's term for Earthquake, which also hits the AI's partner (battle.md, Earthquake): no draw.
+Result<int> quakePartner(const Battler *partner) {
+	if (partner == nullptr) {
+		return fail("battle: trainer AI flag 7 with Earthquake and no partner standing is not measured");
+	}
+	const auto has = [&](Type t) { return std::ranges::contains(partner->types, raw(t)); };
+	if ((partner->moveEffects & kMagnetRisen) != 0 || partner->ability == Ability::Levitate || has(Type::Flying)) {
+		return score::kQuakeFloats;
+	}
+	if (has(Type::Fire) || has(Type::Electric) || has(Type::Poison) || has(Type::Rock)) {
+		return score::kQuakeWeak;
+	}
+	return score::kQuakeHit;
+}
+
 using PartnerTerm = Result<int> (*)(const Battler *partner);
-constexpr std::array<std::pair<MoveId, PartnerTerm>, 2> kPartnerTerms{
-	{{MoveId::Discharge, dischargePartner}, {MoveId::FutureSight, futureSightPartner}}};
+constexpr std::array<std::pair<MoveId, PartnerTerm>, 3> kPartnerTerms{{{MoveId::Discharge, dischargePartner},
+                                                                       {MoveId::FutureSight, futureSightPartner},
+                                                                       {MoveId::Earthquake, quakePartner}}};
 
 // Follow Me under flag 7 (battle.md, Follow Me): one draw, and on 64 or more a change by the AI's own HP band and its
 // partner's, each band above 30%, 50% and 90% of the HP. Rows are the AI's band, columns its partner's, lowest first.
@@ -1185,7 +1205,8 @@ constexpr std::array<FlagUnit, 11> kFlagUnits{scoreBasic,   scoreAttack,  scoreE
 Result<void> estimateAll(Scoring &c, const Battler *partner, std::uint32_t flags) {
 	for (std::size_t s = 0; s < c.moves.size(); ++s) {
 		if (c.moves[s] != nullptr && aiDamaging(*c.moves[s])) {
-			auto d = aiEstimate(c.self, c.target, sported(*c.moves[s], c.mudSport), c.data, c.selfSpeed, c.targetSpeed, c.targetScreens);
+			auto d = aiEstimate(c.self, c.target, sported(*c.moves[s], c.mudSport), c.data, c.selfSpeed, c.targetSpeed, c.targetScreens,
+			                    c.targetPartner != nullptr);
 			if (!d) {
 				return std::unexpected(d.error());
 			}
@@ -1207,7 +1228,8 @@ Result<void> estimateAll(Scoring &c, const Battler *partner, std::uint32_t flags
 			return fail(std::format("battle: the trainer AI beside move {} of effect 87 is not measured", id));
 		}
 		if ((*m)->effect == Effect::LevelDamage || ((*m)->power > 0 && (*m)->kind != MoveKind::Status)) {
-			auto d = aiEstimate(*partner, c.target, sported(**m, c.mudSport), c.data, c.partnerSpeed, c.targetSpeed, c.targetScreens);
+			auto d = aiEstimate(*partner, c.target, sported(**m, c.mudSport), c.data, c.partnerSpeed, c.targetSpeed, c.targetScreens,
+			                    c.targetPartner != nullptr);
 			if (!d) {
 				return std::unexpected(d.error());
 			}

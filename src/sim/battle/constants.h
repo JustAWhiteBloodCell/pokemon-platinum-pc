@@ -78,6 +78,7 @@ enum class Effect : std::uint16_t {
 	Twister = 146,
 	Stomp = 150,
 	Teleport = 153,
+	Earthquake = 147,  // every other battler, the partner too; double power underground (Dig, not played)
 	DefenseCurl = 156,
 	FakeOut = 158,
 	WeightPower = 196,  // Low Kick and Grass Knot: power from the target's weight
@@ -182,6 +183,7 @@ enum class Type : std::uint8_t {
 // Moves the engine names (moves.md: move ids).
 enum class MoveId : std::uint16_t {
 	SonicBoom = 49,
+	Earthquake = 89,
 	SeismicToss = 69,
 	NightShade = 101,
 	FutureSight = 248,
@@ -353,6 +355,8 @@ inline constexpr int kKnockOut = 4, kQuickKnockOut = 6, kWeaker = -1;  // flag 1
 inline constexpr int kFlag9 = 5;
 // Flag 7's partner term for Discharge (battle.md, Discharge): a partner it cannot hurt, one weak to it, any other.
 inline constexpr int kPartnerSafe = 3, kPartnerWeak = -10, kPartnerHit = -3;
+// Flag 7's partner term for Earthquake (battle.md, Earthquake): a partner that floats, one it hurts badly, any other.
+inline constexpr int kQuakeFloats = 2, kQuakeWeak = -10, kQuakeHit = -3;
 inline constexpr int kForeseen = -12;  // flag 0: Future Sight while one is due on either side
 // Flag 7's terms for Gravity (battle.md, Gravity): already up; for each battler of the AI's side that floats; for each
 // foe that floats, on a draw of 64 or more.
