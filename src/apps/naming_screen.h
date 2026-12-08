@@ -5,7 +5,7 @@
 #include <optional>
 #include <vector>
 
-#include "apps/field_menu.h"
+#include "apps/menu_window.h"
 #include "apps/play.h"
 #include "formats/text.h"
 #include "fs/tree.h"
@@ -18,8 +18,9 @@
 // game's keys and its rules for the cursor, on one screen of our own with the game's prompt box under it.
 namespace pt::apps {
 
-// The prompts: bank 422, entry 0 for the player, 3 for the rival.
-inline constexpr std::uint16_t kNamingBank = 422, kPlayerPrompt = 0, kRivalPrompt = 3;
+// The prompts: bank 422, entry 0 for the player, 3 for the rival, 1 for a Pokémon's nickname (its buffer 0 the species'
+// name; game-scripts.md, Command 187).
+inline constexpr std::uint16_t kNamingBank = 422, kPlayerPrompt = 0, kPokemonPrompt = 1, kRivalPrompt = 3;
 inline constexpr std::size_t kNameLength = 7;
 // The three pages' key rows, by offset in the ARM9 code, five rows of 13 character codes each (intro.md, Keys).
 inline constexpr std::size_t kNamingPages = 3, kKeyRows = 5, kKeyColumns = 13;
@@ -39,17 +40,23 @@ inline constexpr std::array<NamingButton, kKeyColumns> kButtonRow{
 	NamingButton::Others, NamingButton::Gap, NamingButton::Gap, NamingButton::Back, NamingButton::Back,
 	NamingButton::Back, NamingButton::Ok, NamingButton::Ok};
 
-// Row 0 is the button row, rows 1-5 the page's keys. The cursor starts on the first key, hidden.
+// Row 0 is the button row, rows 1-5 the page's keys. The cursor starts on the first key, hidden. A name has at most
+// `length` letters (kNameLength for a trainer, script::kNicknameLength for a Pokémon). With `emptyKeeps`, OK with no
+// name closes the screen, the name then kept (a Pokémon's, game-scripts.md, Command 187).
 struct NamingScreen {
 	std::uint8_t page = 0, column = 0, row = 1;
 	bool cursorShown = false;
-	std::vector<std::uint16_t> name;  // character codes, at most kNameLength
+	std::vector<std::uint16_t> name{};  // character codes, at most `length`
 	bool done = false;
+	std::size_t length = kNameLength;
+	bool emptyKeeps = false;
+	bool operator==(const NamingScreen &) const = default;
 };
 
 // One press's effect. Directions move, wrapping, and on the button row go by item; Confirm types the key or uses the
 // button; Cancel deletes the last letter; Menu puts the cursor on OK (the DS's START); Item shows the next page (the
-// DS's SELECT). The first press only shows the cursor. OK with no name stays: the game's default names are not drawn.
+// DS's SELECT). The first press only shows the cursor. OK with no name stays unless `emptyKeeps`: the game's default
+// names for trainers are not drawn.
 void stepNaming(NamingScreen &screen, input::Actions pressed, const NamingKeys &keys);
 
 // The code a typed character gives: capitals, small letters and digits as the font has them (docs/re/text.md), and the
@@ -63,14 +70,16 @@ struct NamingArt {
 	MessageArt box;
 	formats::Font font;
 	NamingKeys keys{};
-	formats::Message playerPrompt, rivalPrompt;
+	formats::Message playerPrompt, rivalPrompt, pokemonPrompt;
 };
 
 [[nodiscard]] rom::Result<NamingArt> readNamingArt(const fs::Tree &tree);
 
-// Our screen (intro.md, Our screen): the name in a window at kNameWindowAt, the keyboard's window at kKeyboardAt with
-// rows 16 pixels high and columns 16 wide from its (8, 8), and the prompt in the field's message box at the bottom.
+// Our screen (intro.md, Our screen): the name in a window at kNameWindowAt (wider about its middle for a longer name),
+// the keyboard's window at kKeyboardAt with rows 16 pixels high and columns 16 wide from its (8, 8), and `prompt` in
+// the field's message box at the bottom, its buffers filled from `buffers`.
 inline constexpr std::array<std::int32_t, 2> kNameWindowAt{72, 0}, kKeyboardAt{8, 32};
-[[nodiscard]] render::Picture namingPicture(const NamingArt &art, const NamingScreen &screen, bool rival);
+[[nodiscard]] render::Picture namingPicture(const NamingArt &art, const NamingScreen &screen,
+											const formats::Message &prompt, const MessageBuffers &buffers = {});
 
 }  // namespace pt::apps

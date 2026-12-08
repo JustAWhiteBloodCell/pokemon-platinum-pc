@@ -64,8 +64,9 @@ enum class Until : std::uint8_t {
 	Trade = 28,  // the trade 553 asked for to be made and its demo to be over
 	GymTurn = 29,  // the field to show the Eterna Gym's turn 714 asked for
 	Egg = 30,  // its frame count, then whoever keeps the party to take the egg 151 gives
+	Naming = 31,  // the naming screen 187 opened to close, then its frame count (`answer`: the variable)
 };
-inline constexpr Until kLastUntil = Until::Egg;
+inline constexpr Until kLastUntil = Until::Naming;
 // The Eterna Gym's count of turns, kept in this variable, and its last value; 714 at the last does nothing but wait
 // one pass (game-scripts.md, Commands 713 and 714).
 inline constexpr std::uint16_t kGymTurnVariable = 0x404B;
@@ -206,6 +207,17 @@ struct MovementSet {
 inline constexpr std::uint8_t kTradeCount = 4;
 inline constexpr std::uint8_t kPartySize = 6;
 inline constexpr std::uint8_t kNoPartyPick = 0xFF;
+// 187's naming screen (game-scripts.md, Command 187): a nickname of at most kNicknameLength letters; its variable gets
+// kNameWritten or kNameKept; the script goes on this many frames after the OK press that closes the screen.
+inline constexpr std::size_t kNicknameLength = 10;
+inline constexpr std::uint16_t kNameWritten = 0, kNameKept = 1;
+inline constexpr std::uint16_t kNameWrittenFrames = 128, kNameKeptFrames = 127;
+// From 187 until whoever runs the naming screen calls nameChosen.
+struct Naming {
+	std::uint8_t slot = 0;
+	bool closed = false, written = false;
+	bool operator==(const Naming &) const = default;
+};
 inline constexpr std::uint16_t kTradeFrames = 30 + 2825 + 74;
 inline constexpr std::size_t kTradeNameLength = 11;  // the longest name the demo is given, nickname or trainer's
 
@@ -727,6 +739,8 @@ struct ScriptState {
 	// From 677 until whoever runs the party screen calls choosePartyMember, which sets the pick that 403 reads.
 	bool partyScreen = false;
 	std::optional<std::uint8_t> partyPick;
+	// 187's naming screen, for a party member.
+	std::optional<Naming> naming;
 	// From 553 until kTradeFrames after it (tradeMade, then tradeFrame).
 	std::optional<TradeDemo> tradeDemo;
 	// Asked by 714: the Eterna Gym's turn to this count (1 to kGymTurns), for the field to show and clear
@@ -744,6 +758,9 @@ Result<void> chooseStarter(ScriptState &s, std::uint8_t cursor);
 
 // Closes the party screen 677 opened with member `slot` picked, or none (403 then gives kNoPartyPick).
 Result<void> choosePartyMember(ScriptState &s, std::optional<std::uint8_t> slot);
+
+// Closes 187's naming screen: `written` when a new nickname went into the member, else it was kept.
+Result<void> nameChosen(ScriptState &s, bool written);
 
 // Answers 553: the trade is made, the party member given was `given` and `received` took its place; the names are the
 // received Pokémon's nickname and its trainer's, character codes without their end.

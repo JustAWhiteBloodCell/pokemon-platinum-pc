@@ -1524,6 +1524,78 @@ void oreburghTrade(const rom::Image &image, apps::PlayOptions options) {
 	PT_CHECK(talk(387) == std::tuple(false, false, std::uint16_t{387}));
 }
 
+// 187's naming screen in play: the field menus open it for the member the script names and give its name back once;
+// Game::nameMember answers the script, and a name with a letter becomes the member's nickname, saved with the
+// IV word's bit 31 set, clear again when it is the species' name (game-scripts.md, Command 187).
+void namesMember(const rom::Image &image, const apps::PlayOptions &base) {
+	auto blank = formats::readSave(blankChip());
+	PT_CHECK(blank.has_value());
+	if (!blank)
+		return;
+	formats::Save s = *blank;
+	s.zone = 342;
+	s.x = 115;
+	s.y = 854;
+	s.name.fill(0xFFFF);
+	s.trainerId = 0xC8CE7175;
+	formats::PartyMember m;
+	m.personality = 0x8F5A81AF;
+	m.section(0)[0] = 387 & 0xFF;
+	m.section(0)[1] = 387 >> 8;
+	for (std::size_t i = 0; i < 4; ++i)
+		m.section(0)[4 + i] = static_cast<std::uint8_t>(0xC8CE7175u >> 8 * i);
+	m.section(1)[0] = 33;
+	m.battle[4] = 6;
+	m.battle[6] = m.battle[8] = 20;
+	s.party = {m};
+	auto file = formats::writeSave(blankChip(), s);
+	auto save = file ? formats::readSave(*file) : blank;
+	PT_CHECK(file && save);
+	if (!file || !save)
+		return;
+	const fs::Tree tree(image);
+	auto menus = apps::FieldMenus::create(tree);
+	PT_CHECK(menus.has_value());
+	const auto named = [&](const std::vector<std::uint16_t> &letters) -> std::optional<formats::PartyMember> {
+		apps::PlayOptions o = base;
+		PT_CHECK(apps::startFromSave(*save, o).has_value());
+		o.saveFile = *file;
+		o.scripts.naming = script::Naming{0};
+		auto game = apps::Game::create(image, o);
+		PT_CHECK(game.has_value());
+		if (!game || !menus)
+			return std::nullopt;
+		PT_CHECK(!menus->naming() && menus->step(**game, {}) && menus->naming());
+		PT_CHECK(menus->naming()->length == script::kNicknameLength && menus->naming()->emptyKeeps);
+		for (const std::uint16_t c : letters)
+			menus->type(c);
+		input::Actions start, ok;
+		start.set(static_cast<std::size_t>(input::Action::Menu));
+		ok.set(static_cast<std::size_t>(input::Action::Confirm));
+		// The first press only shows the cursor, unless a letter was typed.
+		PT_CHECK(menus->step(**game, start) && menus->step(**game, start) && menus->step(**game, ok) && !menus->naming());
+		auto name = menus->takeName();
+		PT_CHECK(name && *name == letters && !menus->takeName());
+		PT_CHECK(name && (*game)->nameMember(*name).has_value() && !(*game)->nameMember({}));
+		const auto &n = (*game)->scripts().naming;
+		PT_CHECK(n && n->closed && n->written == !letters.empty());
+		auto out = (*game)->saveBytes();
+		auto back = out ? formats::readSave(*out) : std::unexpected(out.error());
+		PT_CHECK(back && back->party.size() == 1);
+		if (!back || back->party.empty())
+			return std::nullopt;
+		return back->party[0];
+	};
+	const auto bit = [](const formats::PartyMember &p) { return (p.section(1)[0x13] & 0x80) != 0; };
+	if (auto kept = named({})) {
+		PT_CHECK(kept->nickname() == m.nickname() && !bit(*kept));
+	}
+	if (auto given = named({0x12B, 0x12C})) {  // synthetic codes
+		const auto c = given->nickname();
+		PT_CHECK(c[0] == 0x12B && c[1] == 0x12C && c[2] == script::kNameEnd && c[3] == 0 && bit(*given));
+	}
+}
+
 // Oreburgh's trade from a save, then saved: friendship read from the save (A +0x0C), and the traded Pokémon's entry as
 // trade.md, The swap, has it.
 void oreburghTradeSaved(const rom::Image &image, const apps::PlayOptions &base) {
@@ -2015,6 +2087,7 @@ void playersRom() {
 	tradeFromPlay(*image, options);
 	oreburghTrade(*image, options);
 	oreburghTradeSaved(*image, options);
+	namesMember(*image, options);
 	windworksDrifloon(*image, options);
 	friendshipChecker(*image, options);
 	opening(*image, options);

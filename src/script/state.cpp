@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 81;
+constexpr std::uint32_t kVersion = 82;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -137,6 +137,15 @@ Result<void> choosePartyMember(ScriptState &s, std::optional<std::uint8_t> slot)
 	}
 	s.partyPick = slot.value_or(kNoPartyPick);
 	s.partyScreen = false;
+	return {};
+}
+
+Result<void> nameChosen(ScriptState &s, bool written) {
+	if (!s.naming || s.naming->closed) {
+		return fail("no naming screen is open");
+	}
+	s.naming->closed = true;
+	s.naming->written = written;
 	return {};
 }
 
@@ -522,6 +531,11 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, demo.frames, 2);
 	put(out, s.gymTurn ? 1 : 0, 1);
 	put(out, s.gymTurn.value_or(0), 1);
+	const Naming naming = s.naming.value_or(Naming{});
+	put(out, s.naming ? 1 : 0, 1);
+	put(out, naming.slot, 1);
+	put(out, naming.closed ? 1 : 0, 1);
+	put(out, naming.written ? 1 : 0, 1);
 	put(out, checksum(out), kChecksumBytes);
 	return out;
 }
@@ -1226,6 +1240,14 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	}
 	if (gymTurning == 1) {
 		s.gymTurn = static_cast<std::uint8_t>(gymTurn);
+	}
+	const auto naming = r.get(1), namedSlot = r.get(1), closed = r.get(1), written = r.get(1);
+	if (naming > 1 || namedSlot >= kPartySize || closed > 1 || written > 1 || (closed == 0 && written == 1) ||
+		(naming == 0 && (namedSlot | closed | written) != 0)) {
+		return fail("the script state has a bad naming screen");
+	}
+	if (naming == 1) {
+		s.naming = Naming{static_cast<std::uint8_t>(namedSlot), closed == 1, written == 1};
 	}
 	if (s.soundCycles >= formats::sound::updateCycles) {
 		return fail("the script state's sound clock is past an update");

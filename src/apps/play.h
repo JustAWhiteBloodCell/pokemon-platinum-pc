@@ -242,6 +242,9 @@ public:
 	// The party screen 677 opened closes with member `slot` picked, or none (script::choosePartyMember); its script
 	// goes on at the next step. Refused with no screen open or a slot past the party.
 	[[nodiscard]] rom::Result<void> choosePartyMember(std::optional<std::uint8_t> slot);
+	// 187's naming screen closes with `name` (character codes): none, or only spaces, keeps the member's nickname;
+	// another becomes it (script::nameChosen; game-scripts.md, Command 187).
+	[[nodiscard]] rom::Result<void> nameMember(std::vector<std::uint16_t> name);
 	// Starts common script `number` (the field menu's Save runs one), from the next step, with `reply` for its 399 to
 	// write (game-scripts.md, The SAVE script). Refused while a script runs or a battle is on.
 	[[nodiscard]] rom::Result<void> startScript(std::uint16_t number, std::optional<std::uint16_t> reply = {});

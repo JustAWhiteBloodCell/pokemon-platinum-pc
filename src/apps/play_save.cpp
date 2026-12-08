@@ -53,6 +53,7 @@ constexpr std::uint8_t englishLanguage = 2, platinumOrigin = 12;
 // past it.
 constexpr std::uint16_t kEggName = 494, kLastSharedPlace = 2010, kFarAwayPlace = 3002;
 constexpr std::uint8_t kEggBit = 0x40;  // in B +0x13
+constexpr std::uint8_t kNicknamed = 0x80;  // in B +0x13: bit 31 of the IV word, a name other than the species'
 // A Pokémon's gender by its species' ratio and its personality's low byte (saves.md, A caught Pokémon's entry):
 // 0 male, 1 female, 2 none.
 constexpr std::uint8_t kFemale = 1, kGenderless = 2;
@@ -205,7 +206,6 @@ rom::Result<formats::PartyMember> Game::tradedEntry(const sim::battle::Battler &
 	a[0x0F] = t.language;
 	std::ranges::copy(t.contest, a.begin() + 0x16);
 	auto &moves = m->section(1);
-	constexpr std::uint8_t kNicknamed = 0x80;  // bit 31 of the IV word
 	moves[0x13] = static_cast<std::uint8_t>(moves[0x13] | kNicknamed);
 	put16(&moves[0x1E], sim::trade::kMetPlace);
 	auto &c = m->section(2);
@@ -301,6 +301,20 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 			used[*found] = true;
 			formats::PartyMember m = startSave_->party[*found];
 			update(m, b);
+			// A nickname given in play (187) goes in with the bit, which is clear when it is the species' name
+			// (game-scripts.md, Command 187).
+			if (std::ranges::any_of(b.nickname, [](std::uint16_t c) { return c != 0; }) && b.nickname != m.nickname()) {
+				auto shown = speciesName(b);
+				if (!shown) {
+					return std::unexpected(shown.error());
+				}
+				auto &c = m.section(2);
+				for (std::size_t i = 0; i < b.nickname.size(); ++i) {
+					put16(&c[2 * i], b.nickname[i]);
+				}
+				auto &ivs = m.section(1)[0x13];
+				ivs = static_cast<std::uint8_t>(b.nickname == *shown ? ivs & ~kNicknamed : ivs | kNicknamed);
+			}
 			s.party.push_back(m);
 			continue;
 		}

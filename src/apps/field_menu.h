@@ -16,6 +16,7 @@
 #include "apps/card_screen.h"
 #include "apps/dex_screen.h"
 #include "apps/menu_window.h"
+#include "apps/naming_screen.h"
 #include "apps/options_screen.h"
 #include "apps/pocket_screen.h"
 #include "apps/town_map.h"
@@ -182,6 +183,12 @@ public:
 	// The options screen while it is open (options.md), and the word it closed with, once.
 	[[nodiscard]] const std::optional<OptionsScreen> &optionsScreen() const { return options_; }
 	[[nodiscard]] std::optional<std::uint16_t> takeOptions() { return std::exchange(optionsChosen_, std::nullopt); }
+	// 187's naming screen while it is open (game-scripts.md, Command 187), and the name it closed with, once: the
+	// caller answers the script (Game::nameMember).
+	[[nodiscard]] const std::optional<NamingScreen> &naming() const { return naming_; }
+	[[nodiscard]] std::optional<std::vector<std::uint16_t>> takeName() { return std::exchange(named_, std::nullopt); }
+	// A letter typed on the PC's keyboard, for the naming screen if it is open.
+	void type(std::uint16_t code);
 	void pictureEnded();
 	void forget();
 
@@ -262,6 +269,11 @@ private:
 	std::shared_ptr<const render::Texture> dexTexture_;
 	OptionsArt optionsArt_;
 	std::optional<OptionsScreen> options_;
+	NamingArt namingArt_;
+	std::optional<NamingScreen> naming_, namingDrawn_;
+	MessageBuffers namingBuffers_;  // buffer 0: the member's species name, for the prompt
+	std::optional<std::vector<std::uint16_t>> named_;
+	std::shared_ptr<const render::Texture> namingTexture_;
 	std::optional<std::uint16_t> optionsChosen_;  // the word YES kept, until stepMenusInPlay takes it
 	std::optional<OptionsScreen> optionsDrawn_;
 	std::shared_ptr<const render::Texture> optionsTexture_;

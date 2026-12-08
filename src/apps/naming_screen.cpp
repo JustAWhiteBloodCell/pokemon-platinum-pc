@@ -13,7 +13,7 @@ namespace {
 using rom::Error;
 
 // The font's codes of the first capital, small letter and digit, and of a space.
-constexpr std::uint16_t kCapitalA = 0x12B, kSmallA = 0x145, kDigit0 = 0x121, kSpace = 0x1DE;
+constexpr std::uint16_t kCapitalA = 0x12B, kSmallA = 0x145, kDigit0 = 0x121, kSpace = formats::text::space;
 constexpr std::uint16_t capital(char c) { return static_cast<std::uint16_t>(kCapitalA + (c - 'A')); }
 // Our screen's labels for BACK and OK.
 constexpr std::array<std::uint16_t, 4> kBackLabel{capital('B'), capital('A'), capital('C'), capital('K')};
@@ -135,9 +135,9 @@ void stepNaming(NamingScreen &s, input::Actions pressed, const NamingKeys &keys)
 		}
 	} else if (pressedOf(pressed, Action::Confirm)) {
 		if (s.row > 0) {
-			if (s.name.size() < kNameLength) {
+			if (s.name.size() < s.length) {
 				s.name.push_back(keys[s.page][s.row - 1u][s.column]);
-				if (s.name.size() == kNameLength) {
+				if (s.name.size() == s.length) {
 					putOk(s);
 				}
 			}
@@ -148,7 +148,7 @@ void stepNaming(NamingScreen &s, input::Actions pressed, const NamingKeys &keys)
 		case NamingButton::Lower:
 		case NamingButton::Others: s.page = static_cast<std::uint8_t>(kButtonRow[s.column]); break;
 		case NamingButton::Back: deleteLast(s); break;
-		case NamingButton::Ok: s.done = !s.name.empty(); break;
+		case NamingButton::Ok: s.done = !s.name.empty() || s.emptyKeeps; break;
 		case NamingButton::Gap: break;
 		}
 	} else if (pressedOf(pressed, Action::Cancel)) {
@@ -177,12 +177,12 @@ std::optional<std::uint16_t> typedCode(char32_t c) {
 }
 
 void typeNaming(NamingScreen &s, std::uint16_t code) {
-	if (s.done || s.name.size() >= kNameLength) {
+	if (s.done || s.name.size() >= s.length) {
 		return;
 	}
 	s.cursorShown = true;
 	s.name.push_back(code);
-	if (s.name.size() == kNameLength) {
+	if (s.name.size() == s.length) {
 		putOk(s);
 	}
 }
@@ -200,7 +200,7 @@ rom::Result<NamingArt> readNamingArt(const fs::Tree &tree) {
 	}
 	auto bankFile = tree.member(kBankArchive, kNamingBank);
 	auto prompts = bankFile ? formats::readBank(*bankFile, font->glyphs.size()) : std::unexpected(Error{bankFile.error().message});
-	if (!prompts || prompts->size() <= kRivalPrompt) {
+	if (!prompts || prompts->size() <= std::max(kRivalPrompt, kPokemonPrompt)) {
 		return std::unexpected(Error{"bank " + std::to_string(kNamingBank) + ": " +
 									 (prompts ? std::string("too few entries") : prompts.error().message)});
 	}
@@ -214,16 +214,20 @@ rom::Result<NamingArt> readNamingArt(const fs::Tree &tree) {
 		return std::unexpected(keys.error());
 	}
 	return NamingArt{std::move(*menu), std::move(*box), std::move(*font), *keys, (*prompts)[kPlayerPrompt],
-					 (*prompts)[kRivalPrompt]};
+					 (*prompts)[kRivalPrompt], (*prompts)[kPokemonPrompt]};
 }
 
-render::Picture namingPicture(const NamingArt &art, const NamingScreen &screen, bool rival) {
+render::Picture namingPicture(const NamingArt &art, const NamingScreen &screen, const formats::Message &prompt,
+							  const MessageBuffers &buffers) {
 	render::Picture out = blackScreen();
 	const std::uint16_t ink = art.menu.windowColors[1];
 
-	render::Picture name = menuWindow(art.menu, kNameColumns, kNameRows);
-	const std::int64_t slots = kInside + (std::int64_t{kNameColumns} * kTileSize - kSlot * static_cast<std::int64_t>(kNameLength)) / 2;
-	for (std::size_t i = 0; i < kNameLength; ++i) {
+	const auto length = static_cast<std::int64_t>(screen.length);
+	const auto columns = static_cast<std::uint32_t>(
+		std::max<std::int64_t>(kNameColumns, (kSlot * length + kTileSize - 1) / kTileSize));
+	render::Picture name = menuWindow(art.menu, columns, kNameRows);
+	const std::int64_t slots = kInside + (std::int64_t{columns} * kTileSize - kSlot * length) / 2;
+	for (std::size_t i = 0; i < screen.length; ++i) {
 		const std::int64_t x = slots + kSlot * static_cast<std::int64_t>(i);
 		if (i < screen.name.size()) {
 			centred(name, art, std::span(&screen.name[i], 1), x, kSlot, kInside);
@@ -233,7 +237,8 @@ render::Picture namingPicture(const NamingArt &art, const NamingScreen &screen, 
 			}
 		}
 	}
-	pasteOpaque(out, name, kNameWindowAt[0], kNameWindowAt[1]);
+	pasteOpaque(out, name, kNameWindowAt[0] - static_cast<std::int32_t>((columns - kNameColumns) * kTileSize / 2),
+				kNameWindowAt[1]);
 
 	render::Picture board = menuWindow(art.menu, kBoardColumns, kBoardRows);
 	const auto cellX = [](std::int64_t column) { return kInside + kCell * column; };
@@ -268,7 +273,7 @@ render::Picture namingPicture(const NamingArt &art, const NamingScreen &screen, 
 	}
 	pasteOpaque(out, board, kKeyboardAt[0], kKeyboardAt[1]);
 
-	pasteOpaque(out, messagePicture(rival ? art.rivalPrompt : art.playerPrompt, 0, art.font, art.box), 0, kBoxTop);
+	pasteOpaque(out, messagePicture(prompt, 0, art.font, art.box, buffers), 0, kBoxTop);
 	return out;
 }
 

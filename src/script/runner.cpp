@@ -185,6 +185,22 @@ Result<Next> answerWhenDone(ScriptState &state, Context &c, bool waiting, bool r
 	}
 	return Next::Go;
 }
+// 187 waits for its screen to close, gives the variable its answer, then goes on after the screen's way back: this
+// poll is the frame after the one that closed it.
+Result<Next> afterNaming(ScriptState &state, Context &c, const Input &) {
+	if (!state.naming) {
+		return fail("187 waits for a naming screen that is gone");
+	}
+	if (!state.naming->closed) {
+		return Next::Hold;
+	}
+	const bool written = state.naming->written;
+	state.naming.reset();
+	if (auto set = setVariable(state, c.answer, written ? kNameWritten : kNameKept); !set) {
+		return std::unexpected(std::move(set.error()));
+	}
+	return goOnIn(c, static_cast<std::uint16_t>((written ? kNameWrittenFrames : kNameKeptFrames) - 1));
+}
 Result<Next> afterGift(ScriptState &state, Context &c, const Input &) {
 	return answerWhenDone(state, c, state.gift.has_value(), state.giftAdded);
 }
@@ -288,6 +304,7 @@ constexpr std::array<Wait, static_cast<std::size_t>(kLastUntil) + 1> kWaits = []
 	at(Until::Trade, afterTrade);
 	at(Until::GymTurn, afterGymTurn);
 	at(Until::Egg, afterEgg);
+	at(Until::Naming, afterNaming);
 	return w;
 }();
 

@@ -1035,6 +1035,28 @@ rom::Result<void> Game::choosePartyMember(std::optional<std::uint8_t> slot) {
 	return {};
 }
 
+rom::Result<void> Game::nameMember(std::vector<std::uint16_t> name) {
+	const std::optional<script::Naming> &asked = scripts_.naming;
+	if (!asked || asked->closed || asked->slot >= wild_.party.size()) {
+		return std::unexpected(Error{"no naming screen is open for a party member"});
+	}
+	if (name.size() > script::kNicknameLength) {
+		return std::unexpected(Error{std::format("a nickname of {} letters", name.size())});
+	}
+	const bool written = std::ranges::any_of(name, [](std::uint16_t c) { return c != formats::text::space; });
+	if (written) {
+		// As a species' name is kept: the end mark after the letters, then 0 (the game leaves the screen's buffer there).
+		std::array<std::uint16_t, script::kPokemonNameSlots> nickname{};
+		std::ranges::copy(name, nickname.begin());
+		nickname[name.size()] = script::kNameEnd;
+		wild_.party[asked->slot].nickname = nickname;
+	}
+	if (auto chosen = script::nameChosen(scripts_, written); !chosen) {
+		return std::unexpected(Error{"the naming screen: " + chosen.error().message});
+	}
+	return {};
+}
+
 rom::Result<void> Game::chooseStarter(std::uint8_t cursor) {
 	if (auto chosen = script::chooseStarter(scripts_, cursor); !chosen) {
 		return std::unexpected(Error{"the starter: " + chosen.error().message});

@@ -96,6 +96,27 @@ Result<Flow> onGiveEgg(Machine &m) {
 	return Flow::Yield;
 }
 
+// 187 (game-scripts.md, Command 187): a party member's nickname from the naming screen. A slot (a value), then the
+// variable that gets kNameWritten or kNameKept once the screen has closed.
+Result<Flow> onNameMember(Machine &m) {
+	auto slot = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	auto out = slot ? m.u16() : std::unexpected(slot.error());
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	const auto &party = m.input().partySpecies;
+	if (!party) {
+		return fail("187 with no party given");
+	}
+	if (*slot >= party->size()) {
+		return fail(std::format("187 names party slot {} of {}", *slot, party->size()));
+	}
+	m.state().naming = Naming{static_cast<std::uint8_t>(*slot)};
+	m.context().until = Until::Naming;
+	m.context().answer = *out;
+	return Flow::Yield;
+}
+
 // 550-554, 677 and 403 (game-scripts.md, Commands 550-554): an in-game trade. 550 loads a record by its number (a
 // byte), 552 gives the species its trainer wants, 553 trades a party member (a value) for it, 554 lets the record go.
 Result<Flow> onLoadTrade(Machine &m) {
@@ -558,6 +579,7 @@ void addPartyCommands(Commands &c) {
 	c.set(Command::TakeStarter, onTakeStarter);
 	c.set(Command::GivePokemon, onGivePokemon);
 	c.set(Command::GiveEgg, onGiveEgg);
+	c.set(Command::NameMember, onNameMember);
 	c.set(Command::ReadStarter, onReadStarter);
 	c.set(Command::CountFitBut, onCountFitBut);
 	c.set(Command::OpenShop, onOpenShop);

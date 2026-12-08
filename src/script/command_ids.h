@@ -89,6 +89,7 @@ enum class Command : std::uint16_t {
 	RestartField = 161,
 	OpenStarters = 180,
 	TakeStarter = 181,
+	NameMember = 187,
 	StartFade = 188,
 	WaitFade = 189,
 	WarpPlayer = 190,

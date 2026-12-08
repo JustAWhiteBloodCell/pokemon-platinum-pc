@@ -369,6 +369,10 @@ the table. The field menu's Save entry calls it.
 the grass, catches a Starly and saves; `tools/harness/save_load.py --party` boots the file, continues, and finds two
 party entries in RAM, each byte for byte the file's with its checksum holding, and one more species caught.
 
+A nickname given in play by 187 is written into the member's entry (C + 0x00, the end mark then 0), with bit 31 of
+the IV word set, or clear when it is the species' name ([game-scripts.md](game-scripts.md), Command 187); `play_test`
+saves one and reads it back. Not run in the harness: the game loading a nickname play wrote.
+
 Play also writes the game records with the trainer score as record 1 (`formats::writeRecords`: the started file's
 section decrypted, the records set, the checksum made again and encrypted with the section's own key), and the
 Fashion Case's counts and backdrops; the case's other bits stay as they were. Play starts from the file's records,

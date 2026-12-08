@@ -136,6 +136,17 @@ on a member closes it with that member picked, and B or A on CANCEL with none: `
 second member, and leaves with B. Ours, not measured: the game's screen in this mode (its prompt, and any menu on A)
 was not read, so the field menu's prompt and picture are shown (O104).
 
+### Naming a member
+
+Command 187 (game-scripts.md, Command 187) opens our naming screen ([intro.md](intro.md), Our screen) over the field
+for a party member's nickname: ten letters, the prompt bank 422 entry 1 with the member's species' name, and OK with
+nothing typed closing it (`NamingScreen::emptyKeeps`). `FieldMenus::naming()` is the screen while it is open, and
+`takeName()` the name it closed with, once: `stepMenusInPlay` hands it to `Game::nameMember`, which writes it into
+the member unless it is empty or only spaces, and answers the script. `play_test` names a member from a save and saves
+it, and keeps a name with nothing typed. Not done (O109): the game's icon and gender sign beside the name, the fades
+in and out (the game's screen takes keys about 130 frames after 187; ours at once), and the PC's keyboard in play
+(`FieldMenus::type` takes letters; `pt_play` does not yet send them).
+
 ## Signboard
 
 Commands 54-57 ([game-scripts.md](../re/game-scripts.md), Signboards) build, open, close and remove a board in the

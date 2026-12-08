@@ -398,6 +398,16 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 		partyCursor_.reset();
 		picking_ = false;
 	}
+	const std::optional<script::Naming> &asked = game.scripts().naming;
+	if (!asked || asked->closed) {
+		naming_.reset();  // a state loaded without 187's screen closes it
+	} else if (!naming_ && !named_ && asked->slot < party.size()) {
+		// 187 opens the naming screen over the field, the script waiting for its name (game-scripts.md, Command 187).
+		naming_ = NamingScreen{.length = script::kNicknameLength, .emptyKeeps = true};
+		const std::uint16_t species = party[asked->slot].species;
+		namingBuffers_ = {};
+		namingBuffers_[0] = species < species_.size() ? charactersOf(species_[species]) : std::vector<std::uint16_t>{};
+	}
 	if (game.scripts().partyScreen && !partyCursor_ && !partyPick_) {
 		// 677 opens the party screen over the field, the script waiting for its pick (field-menus.md, Picking a member).
 		partyCursor_ = 0;
@@ -435,6 +445,14 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 		}
 		if (dex_->closed) {
 			dex_.reset();
+		}
+		return true;
+	}
+	if (naming_) {
+		stepNaming(*naming_, pressed, namingArt_.keys);
+		if (naming_->done) {
+			named_ = std::move(naming_->name);
+			naming_.reset();
 		}
 		return true;
 	}
@@ -660,6 +678,11 @@ rom::Result<FieldMenus> FieldMenus::create(const fs::Tree &tree, std::vector<std
 		return std::unexpected(rom::Error{"the options screen: " + optionsArt.error().message});
 	}
 	out.optionsArt_ = std::move(*optionsArt);
+	auto namingArt = readNamingArt(tree);
+	if (!namingArt) {
+		return std::unexpected(rom::Error{"the naming screen: " + namingArt.error().message});
+	}
+	out.namingArt_ = std::move(*namingArt);
 	out.dexArt_ = std::move(*dexArt);
 	out.dexPage_ = std::move(*dexPage);
 	out.dexAreaArt_ = std::move(*areaArt);
@@ -826,6 +849,17 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 	}
 	if (cardError_) {
 		return std::unexpected(*std::exchange(cardError_, std::nullopt));
+	}
+	if (naming_) {
+		if (namingDrawn_ != naming_ || !namingTexture_) {
+			const render::Picture picture = namingPicture(namingArt_, *naming_, namingArt_.pokemonPrompt, namingBuffers_);
+			if (auto kept = keep(renderer, namingTexture_, picture); !kept) {
+				return std::unexpected(kept.error());
+			}
+			namingDrawn_ = naming_;
+		}
+		overlays_.push_back({{0, 0}, {256, 192}, namingTexture_.get()});
+		return {};
 	}
 	if (options_) {
 		if (optionsDrawn_ != options_ || !optionsTexture_) {
@@ -1039,6 +1073,12 @@ render::Picture fadePicture(bool white, std::uint8_t level) {
 	return out;
 }
 
+void FieldMenus::type(std::uint16_t code) {
+	if (naming_) {
+		typeNaming(*naming_, code);
+	}
+}
+
 void FieldMenus::pictureEnded() {
 	gone_ = std::exchange(leaving_, {});
 }
@@ -1068,6 +1108,8 @@ void FieldMenus::forget() {
 	dexDrawn_.reset();
 	cardTexture_.reset();
 	optionsTexture_.reset();
+	namingTexture_.reset();
+	namingDrawn_.reset();
 	cardDrawn_.reset();
 	menuDrawn_.reset();
 	yesNoDrawn_.reset();
@@ -1109,6 +1151,9 @@ bool stepMenusInPlay(FieldMenus &menus, Game &game, const input::Actions &presse
 	}
 	if (const auto pick = menus.takePartyPick()) {
 		failed(game.choosePartyMember(*pick));
+	}
+	if (auto name = menus.takeName()) {
+		failed(game.nameMember(std::move(*name)));
 	}
 	if (const auto flight = menus.takeFly()) {
 		failed(game.use(sim::PartyUse::Fly, flight->first, flight->second));

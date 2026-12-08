@@ -806,7 +806,7 @@ void drawMenu(render::Picture &out, const IntroArt &art, const IntroTalk &t) {
 
 render::Picture talkPicture(const IntroArt &art, const IntroTalk &t) {
 	if (t.naming) {
-		return namingPicture(art.naming, t.namingScreen, *t.naming);
+		return namingPicture(art.naming, t.namingScreen, *t.naming ? art.naming.rivalPrompt : art.naming.playerPrompt);
 	}
 	render::Picture out = blackScreen();
 	if (t.lit) {

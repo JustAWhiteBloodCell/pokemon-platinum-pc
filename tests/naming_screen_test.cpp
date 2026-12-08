@@ -115,6 +115,22 @@ void typing() {
 	PT_CHECK(!empty.done);
 	press(full, k, {Action::Menu, Action::Confirm});
 	PT_CHECK(full.done);
+
+	// A Pokémon's nickname: ten letters, and OK with none closes the screen (game-scripts.md, Command 187).
+	apps::NamingScreen nickname{.length = 10, .emptyKeeps = true};
+	press(nickname, k, {Action::Confirm});
+	for (int i = 0; i < 11; ++i) {
+		press(nickname, k, {Action::Confirm});
+	}
+	PT_CHECK(nickname.name.size() == 10 && at(nickname) == std::pair(12, 0));
+	apps::NamingScreen kept{.length = 10, .emptyKeeps = true};
+	press(kept, k, {Action::Confirm, Action::Menu, Action::Confirm});
+	PT_CHECK(kept.done && kept.name.empty());
+	apps::NamingScreen typedFull{.length = 10};
+	for (int i = 0; i < 12; ++i) {
+		apps::typeNaming(typedFull, 0x12B);
+	}
+	PT_CHECK(typedFull.name.size() == 10);
 }
 
 // Letters typed on the PC's keyboard: the font's codes, wherever the cursor is; others give none.
@@ -167,7 +183,7 @@ void playersRom() {
 	}
 	// The prompt is the game's message box at the bottom, as on the game's top screen.
 	apps::NamingScreen s;
-	const render::Picture picture = apps::namingPicture(*art, s, false);
+	const render::Picture picture = apps::namingPicture(*art, s, art->playerPrompt);
 	const render::Picture box = apps::messagePicture(art->playerPrompt, 0, art->font, art->box);
 	PT_CHECK(picture.extent.width == 256 && picture.extent.height == 192 && box.extent.width == 256);
 	bool same = box.extent.height == 48;
@@ -183,7 +199,7 @@ void playersRom() {
 	if (const char *folder = std::getenv("PT_NAMING_PICTURES")) {
 		press(s, art->keys, {Action::Confirm, Action::Confirm, Action::Right, Action::Confirm, Action::Up});
 		for (const bool rival : {false, true}) {
-			const render::Picture p = apps::namingPicture(*art, s, rival);
+			const render::Picture p = apps::namingPicture(*art, s, rival ? art->rivalPrompt : art->playerPrompt);
 			const std::string name = std::string(folder) + (rival ? "/engine_rival.ppm" : "/engine_player.ppm");
 			if (std::FILE *f = std::fopen(name.c_str(), "wb")) {
 				std::fprintf(f, "P6 %u %u 255\n", p.extent.width, p.extent.height);

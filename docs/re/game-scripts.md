@@ -253,8 +253,8 @@ the player's run frames (O103).
 
 `src/script/` runs scripts ([script-runner.md](../design/script-runner.md)) with the meanings of Flow and of
 Variables and flags, and 34, 20, 21, 44, 45, 48, 49, 52, 75, 76, 77, 78, 79, 81, 82, 84, 85, 87, 94, 95, 96, 97, 100, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 55, 56, 3, 53, 57, 58, 59, 62, 64, 65, 66, 67, 105, 188, 189, 190, 203, 204,
-228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 281, 302, 327, 328, 333, 334, 347, 354, 390, 391, 392, 393, 394, 410, 411, 438, 439, 445, 460, 461, 505, 513, 523, 566, 568, 571, 645, 672, 674, 685, 702, 754, 787, 812, 813, 814, 824, 825, 826, 827, 300, 301, 397, 398, 399, 400, 557, 360, 361, 362, 363, 364, 345, 346, 643, 600, 601, 705, 706, 109, 180, 181, 161, 337, 207, 222, 293, 150, 220, 98, 99, 80, 408, 286, 213, 776, 777, 68, 70, 71, 375, 305, 306, 307, 308, 154, 214, 197, 670, 352, 353, 463, 464, 465, 235, 466, 469, 348, 608, 217, 340, 341, 342, 668, 836, 838, 564, 616, 395, 609, 200, 108, 550, 552, 553, 554, 677, 403, 583, 441, 701, 133, 586, 713, 714, 208, 215, 448, 102, 103, 817, 818, 151, 409, 485, 696 and 192. Run from a fresh state
-for up to 64 frames, with each movement counted done at once, each sound, volume fade (84, 85), screen fade, count down (3) and healing machine (571) over at once, each battle won at once (229, 239, 672, 293), each shop closed at once, each starter screen closed at once on the first starter, each start of the field map (161) over at once, each Pokémon given (150) taken at once, each warp (190) made at once, each save (301) ended at once unwritten with a save present (300 gives 3), a door wherever 360 looks, A pressed each step (so YES
+228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 281, 302, 327, 328, 333, 334, 347, 354, 390, 391, 392, 393, 394, 410, 411, 438, 439, 445, 460, 461, 505, 513, 523, 566, 568, 571, 645, 672, 674, 685, 702, 754, 787, 812, 813, 814, 824, 825, 826, 827, 300, 301, 397, 398, 399, 400, 557, 360, 361, 362, 363, 364, 345, 346, 643, 600, 601, 705, 706, 109, 180, 181, 161, 337, 207, 222, 293, 150, 220, 98, 99, 80, 408, 286, 213, 776, 777, 68, 70, 71, 375, 305, 306, 307, 308, 154, 214, 197, 670, 352, 353, 463, 464, 465, 235, 466, 469, 348, 608, 217, 340, 341, 342, 668, 836, 838, 564, 616, 395, 609, 200, 108, 550, 552, 553, 554, 677, 403, 583, 441, 701, 133, 586, 713, 714, 208, 215, 448, 102, 103, 817, 818, 151, 409, 485, 696, 187 and 192. Run from a fresh state
+for up to 64 frames, with each movement counted done at once, each sound, volume fade (84, 85), screen fade, count down (3) and healing machine (571) over at once, each battle won at once (229, 239, 672, 293), each shop closed at once, each starter screen closed at once on the first starter, each naming screen closed at once with the name kept, each start of the field map (161) over at once, each Pokémon given (150) taken at once, each warp (190) made at once, each save (301) ended at once unwritten with a save present (300 gives 3), a door wherever 360 looks, A pressed each step (so YES
 at every 62, and the first option of every choice menu), no Pokémon in the party (none marked for 281), no record of save section 14 in use, no badge, zone 0 with place 0, the player facing down, everyone on ground, the clock at Monday 1 January 2024, none of 702's saved counts, the field generator at 0, the clock at 12 o'clock, an empty bag with room for anything and every item in pocket 0 and no one present (101 removes no one), the looks a boy of trainer id 0 is offered, 608's points and the trades' records as the ROM gives them, each party screen left with no member and each trade made and over at once, save section 12 as a new game's (an empty store and a count of 0), each gym turn (714) shown at once, of the 4,079 entries of the ROM's command files 3,204 end,
 408 stop at a command with no meaning yet (167 different commands), 434 at another error, most of them (394) at a
 230 whose trainer has no line of that kind (the pass starts the trainers' shared routine with every trainer's number;
@@ -1326,6 +1326,26 @@ the party nothing is built or drawn, the count stays 6 and the script goes on in
 written either way. The engine reads the party's size from `Input::partySpecies` (151 fails without it), sets
 `ScriptState::gift` with the place and holds the script `kGiftFrames`, then until play has taken the egg with
 `sim::wild::receiveEgg`. An egg never fights (`battle::able`), and 408 and 410 count it as an egg.
+
+**Command 187** (`confirmed` by `tools/harness/script_naming.py`, from the test-bed script: a Pokémon given by 150
+to slot 0, then `187 0 0x800C` and a cry of 0x800C; the explainer named the routines and the fields). Operands: a
+party slot (a value; the scripts use 0x4000, 0x8005 or 0) and the variable for the answer (always 0x800C). It opens
+the naming screen for that member's nickname, at most 10 letters, and the script waits until the screen has closed.
+The screen's prompt is bank 422 entry 1 with the species' name in buffer 0, beside the Pokémon's icon and gender
+sign; the name starts empty. It is drawn within 45 frames of 187 and takes keys from about frame 130, the first press
+only showing the cursor. OK with nothing typed gave 1 in the variable, and the nickname and bit 31 of the IV word
+(the has-nickname bit) stayed as they were; one letter typed, then OK, gave 0, the nickname that letter and the end
+mark, and the bit set. The next command ran 127 frames after the OK press when the name was kept and 128 when it was
+written. The explainer reads that a name of only spaces, or the same as the one it started with, is kept too, and
+that a name equal to the species' name is written with the bit cleared (`likely`, not run); that kinds other than a
+Pokémon's (186's player name, 541 and 625) take other paths; and that the screen has no way to cancel. The game
+copies 11 code words from the screen, so the words after the end mark are whatever its buffer held. The engine
+sets `ScriptState::naming` for the slot (187 fails for a slot past `Input::partySpecies`) and holds the script until
+`nameChosen`, then writes kNameWritten or kNameKept and goes on kNameWrittenFrames or kNameKeptFrames after the frame
+that closed it. Play opens its naming screen over the field (`FieldMenus::naming`), and `Game::nameMember` writes a
+name with a letter other than a space into the member, the end mark then 0 after it; the save writes it with the bit
+([saves.md](saves.md#saving-from-play)). Files 65, 84, 117, 153 and 1064 use it (Eterna's and Hearthome's among them).
+Not done: the screen's icon and gender sign, its fade in and out, and typing on the PC's keyboard in play (O109).
 
 **Command 409** (`confirmed` by `tools/harness/script_owner.py`, from the test-bed script: a Pokémon given by 150,
 then `409 0x8005 0x800C` with 0x8005 at slot 0 and a cry of 0x800C, the player's trainer id changed as 409 runs; the
