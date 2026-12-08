@@ -687,12 +687,13 @@ void moveSurvey() {
 		damage += battle::damaging(d.moves[m]);
 		stat += battle::statChange(d.moves[m]).has_value();
 		confusing += d.moves[m].effect == battle::Effect::Confuse;
-		statusMoves += d.moves[m].effect == battle::Effect::PutToSleep || d.moves[m].effect == battle::Effect::Paralyse;
+		statusMoves += d.moves[m].effect == battle::Effect::PutToSleep || d.moves[m].effect == battle::Effect::Paralyse ||
+		               d.moves[m].effect == battle::Effect::Poison;
 		fixed += d.moves[m].effect == battle::Effect::LevelDamage || d.moves[m].effect == battle::Effect::SonicBoom;
 		multi += d.moves[m].effect == battle::Effect::MultiHit && d.moves[m].kind < 2;
 		bides += d.moves[m].effect == battle::Effect::Bide;
 		chants += d.moves[m].effect == battle::Effect::LuckyChant || d.moves[m].effect == battle::Effect::LockOn ||
-		          d.moves[m].effect == battle::Effect::Teleport;
+		          d.moves[m].effect == battle::Effect::Teleport || d.moves[m].effect == battle::Effect::FocusEnergy;
 		marks += d.moves[m].effect == battle::Effect::Foresight || d.moves[m].effect == battle::Effect::MeanLook ||
 		         d.moves[m].effect == battle::Effect::Haze;
 		foreseen += d.moves[m].effect == battle::Effect::FutureSight;
@@ -700,8 +701,8 @@ void moveSurvey() {
 		rises += d.moves[m].effect == battle::Effect::MagnetRise;
 	}
 	std::printf("wild_test: single battles play %d of %d move records: %d damaging, %d stat-stage, %d confusing, %d "
-	            "putting to sleep or paralysing, %d of fixed damage, %d multi-hit, %d Bide, %d Lucky Chant, Lock-On or "
-	            "Teleport, %d Foresight, Mean Look or Haze, %d Future Sight, %d Imprison, %d Magnet Rise\n",
+	            "putting to sleep, paralysing or poisoning, %d of fixed damage, %d multi-hit, %d Bide, %d Lucky Chant, Lock-On, "
+	            "Teleport or Focus Energy, %d Foresight, Mean Look or Haze, %d Future Sight, %d Imprison, %d Magnet Rise\n",
 	            damage + stat + confusing + statusMoves + fixed + multi + bides + chants + marks + foreseen + imprisons + rises, records, damage,
 	            stat, confusing, statusMoves, fixed, multi, bides, chants, marks, foreseen, imprisons, rises);
 	PT_CHECK(wildCount > 0 && trainerCount > 0);

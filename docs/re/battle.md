@@ -1481,9 +1481,9 @@ moves, 63 recoils, 122 losses to poison or a burn, 67 to a hold, 81 stat drops b
 48 cases, 18 moves used by the player, and the wild Starly's or the trainer's stat moves (flags 0x23). Last run:
 **408 of 408 turns the same**.
 
-**Move coverage.** Single battles play 220 of the ROM's 470 move records: 142 damaging moves (among them effects 0,
-103, 6, 76, 3, 31, 48, 17, 2, 4, 125, 150, 42, 68-73, 146, 274, 198, 229, 44, 45, 128 and 219), the 35 stat-stage moves (Captivate among them), the 3 of effect 49, the 10 of
-effects 1 and 67, the 2 of effect 87, SonicBoom, the 12 of effect 29, Bide, Lucky Chant, Lock-On, Teleport, and the 6 of
+**Move coverage.** Single battles play 224 of the ROM's 470 move records: 143 damaging moves (among them effects 0,
+103, 6, 76, 3, 31, 48, 17, 2, 4, 125, 150, 42, 68-73, 146, 274, 198, 229, 44, 45, 128, 219 and 158), the 35 stat-stage moves (Captivate among them), the 3 of effect 49, the 12 of
+effects 1, 67 and 66, the 2 of effect 87, SonicBoom, the 12 of effect 29, Bide, Lucky Chant, Lock-On, Teleport, Focus Energy, and the 6 of
 effects 113, 106 and 25, the 2 of effect 148 (Future Sight, Doom Desire), Imprison and Magnet Rise (wild_test's moveSurvey prints the
 count). `tests/wild_test.cpp` (moveSurvey, with PT_ROM) counts which effects the early game's Pokémon use:
 273 wild Pokémon (grass slots of level 15 or less, their last four moves) and 414 trainers' Pokémon (trainers whose
