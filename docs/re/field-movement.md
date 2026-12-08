@@ -256,7 +256,7 @@ unused zone with stale data, not a rule to follow.
   645), and `moved0`-`moved7`: the tile (x | z << 16) a warp stands on after command 394 moved it, -1 for one where
   the event file has it (Command 394). `scripts/field/timing.lua`: the frames each motion takes, from [Timings](#timings).
 - The rules as they stand: a press in a new direction turns in place; a press in the facing direction
-  walks (runs with B, once `ScriptState::runningShoes` is set: game-scripts.md, Commands 345 and 346) one tile, unless the tile is blocked (off the grid, or bit 15 set and no warp), when the player
+  walks (runs with B, once `ScriptState::runningShoes` is set: game-scripts.md, Commands 345 and 346) one tile, unless the tile is blocked (off the grid, bit 15 set and no warp, or in the Eterna Gym its grid for the count of turns: game-scripts.md, Commands 713 and 714), when the player
   bumps; on arriving, the zone becomes the cell's zone, the height that of the plate under the tile's middle nearest
   the old height, and a warp on the tile moves the player to its target zone's arrival warp, except on mats and stairs,
   whose warp is taken by walking off them as [Warps](#warps) says. A warp to 0xFFF ("elsewhere") is not followed. A

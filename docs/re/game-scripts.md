@@ -1169,11 +1169,15 @@ gym's machinery). The gym keeps a count of turns, 0 to 4, at save section 10 + 0
   which opens, a message shows until A or B, and the player walks back (`likely`, read, not run step by step). Run
   from tile (11, 21): k 0 to 1 takes 942 frames and k 3 to 4 338; k 1 and 2 wait for a key. At 4, nothing changes and
   the script goes on 2 frames later.
-- Which tiles of x 5-17, z 7-19 can be walked is read on each step from a 13 × 13 grid for each count in overlay 8
-  (`likely`, not run).
+- Which tiles of x 5-17, z 7-19 can be walked follows a 13 × 13 grid of bytes for each count, rows by z, in overlay 8
+  (0x0224CCE8 + 169 × count, the overlay's file offset 0x3388); a non-zero byte blocks the tile. The hook at 0x0224B110
+  reads it for the tile ahead. Run: walking up from (11, 21), the player stops at z 19 with count 0 and at z 12 with
+  count 1, below the first non-zero byte of column 11. Every tile the map's bit 15 blocks inside the square is
+  non-zero in every grid, so whether the hook replaces the map's test there or adds to it cannot be seen.
 The engine keeps the count as 0x404B alone: the set-up overwrites what 713 writes on every entry, so 713 changes
 nothing. 714 asks the field for the turn (`ScriptState::gymTurn`), and the script goes on in the frame the field ends
-it. The field shows it at once (O107).
+it. The field shows it at once (O107). The step rules block a tile the grid for 0x404B blocks, as well as by the map
+(`FieldWorld::gymBlocks`; `field_test` walks the ROM's gym as the run above).
 
 **Command 101** (`confirmed` by `tools/harness/script_remove.py`, from the test-bed script: the test-bed person's record's flag word
 (+0x1C) set to 1,000 as its 73 starts, then `101 id` and a cry; the explainer named the routines). The operand is a

@@ -7,8 +7,11 @@ and count (word 1). Checked, each from a fresh load:
 - 713 in the gym sets the count to 0, leaves 0x404B as it was, and the script goes on in the same frame;
 - 714 with k 0 to 3 sets the count and 0x404B to k + 1, and the script waits for the gym's turn: from k 0 and 3 it goes
   on without a key, from k 1 and 2 once A is pressed;
-- 714 with k 4 changes neither, and the script goes on 2 frames later.
-About 3 min. usage: run.sh script_gym.py ROM
+- 714 with k 4 changes neither, and the script goes on 2 frames later;
+- walking up from (11, 21) after the warp, the player stops at z 19 with k 0 and at z 12 with k 1, where the grid at
+  0x0224CCE8 + 169 k (13 x 13 bytes for x 5-17, z 7-19) has its first non-zero byte above; the hook at 0x0224B110 is
+  asked for the tile that stops the player, (x, z) in r1 and r2.
+About 4 min. usage: run.sh script_gym.py ROM
 """
 import sys
 from pathlib import Path
@@ -20,7 +23,8 @@ from script_commands import words  # noqa: E402
 
 SAVE = 0x0227E1B0 - 0x14
 GYM, COUNT = 67, 0x404B
-KEY_AFTER, FRAMES = 1200, 3000  # A is pressed every other 8 frames from KEY_AFTER on
+KEY_AFTER, FRAMES = 1200, 3000
+GRID, GRID_SIDE, HOOK = 0x0224CCE8, 13, 0x0224B110  # A is pressed every other 8 frames from KEY_AFTER on
 
 
 def gym(nds: Nds, k: int, after: bytes) -> tuple:
@@ -64,6 +68,36 @@ def gym(nds: Nds, k: int, after: bytes) -> tuple:
     return [e[1] for e in resets], cry[2:] if cry else None, cry[1] - last[1] if cry else None
 
 
+def walked(nds: Nds, k: int) -> tuple:
+    """With 0x404B at k, after the warp and 12 presses of up: the player's tile, the first z above (11, 21) whose byte
+    in the grid for k is not 0, and whether the hook was asked for the tile that stopped the player."""
+    nds.load(str(sc.HOUSE))
+    sc.keys(nds, sc.TO_HER)
+
+    def on73(addr, size):
+        nds.write(nds.u32(nds.register("r0") + 8) + 2, words(40, COUNT, k) + words(190, GYM, 0, 11, 21, 0) + words(2))
+
+    nds.hook("exec", sc.handler(nds, 73), on73)
+    nds.hold("a")
+    for f in range(200):
+        if f == 4:
+            nds.hold()
+        nds.run(1)
+    nds.hook("exec", sc.handler(nds, 73), None)
+    asked = set()
+    nds.hook("exec", HOOK, lambda a, n: asked.add((nds.register("r1"), nds.register("r2"))))
+    for _ in range(12):
+        nds.hold("up")
+        nds.run(16)
+        nds.hold()
+        nds.run(16)
+    nds.hook("exec", HOOK, None)
+    grid = nds.read(GRID + GRID_SIDE * GRID_SIDE * k, GRID_SIDE * GRID_SIDE)
+    first = next(z for z in range(19, 6, -1) if grid[(z - 7) * GRID_SIDE + 11 - 5])
+    x, z = nds.u32(sc.PLAYER_RECORD + 0x64), nds.u32(sc.PLAYER_RECORD + 0x6C)
+    return (x, z), first, (11, z - 1) in asked
+
+
 def main() -> int:
     nds = Nds(sys.argv[1], jit=False, battery=ROOT / ".harness/battery/field_timing")
     failed = 0
@@ -83,6 +117,9 @@ def main() -> int:
         check(f"714 from {k}", got[1] == (8, k + 1, k + 1) and got[2] > 2 and (got[2] > KEY_AFTER - 200) == (k in (1, 2)), got)
     got = gym(nds, 4, words(714))
     check("714 at 4", got[1:] == ((8, 4, 4), 2), got)
+    for k, stop in ((0, 19), (1, 12)):
+        got = walked(nds, k)
+        check(f"walking up with {k}", got == ((11, stop), stop - 1, True), got)
     return 1 if failed else 0
 
 

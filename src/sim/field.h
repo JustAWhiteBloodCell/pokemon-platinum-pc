@@ -113,6 +113,17 @@ struct Town {
 };
 inline constexpr rom::CodeTable kTowns{std::nullopt, 0xE97B4};
 inline constexpr std::size_t kTownCount = 20;
+// The Eterna Gym's walkable tiles by its count of turns (game-scripts.md, Commands 713 and 714): over x 5-17, z 7-19,
+// a 13 x 13 grid of bytes, rows by z, for each count 0 to script::kGymTurns; a non-zero byte blocks the tile.
+inline constexpr std::uint16_t kGymZone = 67;
+inline constexpr std::int32_t kGymGridX = 5, kGymGridZ = 7, kGymGridSide = 13;
+inline constexpr std::size_t kGymGridCells = std::size_t{kGymGridSide} * kGymGridSide;
+inline constexpr std::size_t kGymGrids = std::size_t{script::kGymTurns} + 1;
+inline constexpr rom::CodeTable kGymGrid{8, 0x3388};  // overlay 8, loaded at 0x02249960: the grids at 0x0224CCE8
+struct GymGrid {
+	std::uint16_t zone = kGymZone;
+	std::vector<std::uint8_t> cells;  // kGymGrids grids of kGymGridCells, by count
+};
 inline constexpr std::uint16_t firstTownFlag = 0x9B0;
 inline constexpr std::uint16_t kFlashScript = 10015, kDefogScript = 10014, scentNothingScript = 2028;
 inline constexpr std::uint16_t kPartySlotVariable = 0x8000;  // the member the scripts name and show
@@ -242,6 +253,8 @@ public:
 	virtual Result<std::uint16_t> zoneFlags(std::uint16_t zone) = 0;
 	// The heal points' towns, in the table's order (`kTownCount` of them).
 	virtual Result<std::vector<Town>> towns() = 0;
+	// The Eterna Gym's zone and grids (`kGymGrid`).
+	virtual Result<GymGrid> gymGrid() = 0;
 };
 
 // The ROM's zone table, grids, blocks and event files.
@@ -261,6 +274,8 @@ public:
 
 	// The tile's permission word, or `none` off every block of the zone's grid.
 	Result<std::int64_t> permission(std::uint16_t zone, std::int32_t x, std::int32_t z);
+	// Whether the Eterna Gym's grid for `count` turns blocks the tile: false in other zones and off the grid.
+	Result<bool> gymBlocks(std::uint16_t zone, std::int32_t x, std::int32_t z, std::int64_t count);
 	// The ground's height at the tile's middle: of the plates under it, the one nearest `y`. `noHeight` if none.
 	Result<std::int64_t> height(std::uint16_t zone, std::int32_t x, std::int32_t z, std::int32_t y);
 	// The zone of the cell the tile is in, where the grid has a zone plane; else the zone itself.
@@ -335,6 +350,7 @@ private:
 
 	std::unique_ptr<FieldSource> source_;
 	std::map<std::uint16_t, std::uint16_t> gridOf_;
+	std::optional<GymGrid> gym_;
 	std::map<std::uint16_t, FieldGrid> grids_;
 	std::map<std::uint16_t, std::vector<formats::Warp>> warps_;
 };

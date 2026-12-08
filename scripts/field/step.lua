@@ -3,7 +3,8 @@
 -- harness has shown and which are still guesses is in field-movement.md.
 --
 -- The world answers through host functions (src/sim/field.cpp): permission(zone, x, z), height(zone, x, z, y),
--- zone_at(zone, x, z), warp_at(zone, x, z), warp_zone/warp_arrival/warp_x/warp_z(zone, warp), is_water(behaviour).
+-- zone_at(zone, x, z), warp_at(zone, x, z), warp_zone/warp_arrival/warp_x/warp_z(zone, warp), is_water(behaviour),
+-- gym_blocks(zone, x, z, count).
 
 local STAND, TURN, WALK, RUN, BUMP, HOP, PUSH = 0, 1, 2, 3, 4, 5, 6
 local ON_FOOT, SURFING = 0, 2
@@ -34,9 +35,10 @@ end
 
 -- A warp's tile can be entered even when its bit 15 is set (a guess: 198 of the ROM's 1,213 warps sit on such
 -- tiles, doors among them).
-local function blocked(zone, x, z)
+-- In the Eterna Gym, its grid for the input's count of turns blocks tiles as well (game-scripts.md, Commands 713 and 714).
+local function blocked(zone, x, z, input)
 	local p = permission(zone, x, z)
-	if p == NONE then return true end
+	if p == NONE or gym_blocks(zone, x, z, input.gym) == 1 then return true end
 	return (p & BLOCKED) ~= 0 and warp_at(zone, x, z) == NONE
 end
 
@@ -200,7 +202,7 @@ function step(state, input)
 	-- Who stands there (field-movement.md, Strength): a person blocks; a boulder moves on with Strength when the tile
 	-- past it is open.
 	local who = input["beside" .. dir]
-	local open = not blocked(state.zone, tx + DX[dir], tz + DZ[dir])
+	local open = not blocked(state.zone, tx + DX[dir], tz + DZ[dir], input)
 	if who == BOULDER and input.strength == 1 and state.ride ~= SURFING and open then
 		begin(state, PUSH, FRAMES.push)
 		return
@@ -211,14 +213,14 @@ function step(state, input)
 	end
 	if state.ride == SURFING then
 		-- Surfing ignores the running shoes; a step onto land is the hop back to the bank.
-		if blocked(state.zone, tx, tz) then
+		if blocked(state.zone, tx, tz, input) then
 			begin(state, BUMP, FRAMES.bump)
 		elseif water(state.zone, tx, tz) then
 			begin(state, WALK, FRAMES.surf)
 		else
 			begin(state, HOP, FRAMES.hop)
 		end
-	elseif blocked(state.zone, tx, tz) or water(state.zone, tx, tz) then
+	elseif blocked(state.zone, tx, tz, input) or water(state.zone, tx, tz) then
 		begin(state, BUMP, FRAMES.bump)
 	elseif input.run == 1 then
 		begin(state, RUN, FRAMES.run)

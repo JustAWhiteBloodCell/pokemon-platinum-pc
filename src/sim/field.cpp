@@ -133,10 +133,11 @@ FieldState stateOf(std::span<const lua::Field> f) {
 
 class RomSource final : public FieldSource {
 public:
-	RomSource(const rom::Image &image, std::vector<formats::Zone> zones, std::vector<Town> towns)
-		: tree_(image), zones_(std::move(zones)), towns_(std::move(towns)) {}
+	RomSource(const rom::Image &image, std::vector<formats::Zone> zones, std::vector<Town> towns, GymGrid gym)
+		: tree_(image), zones_(std::move(zones)), towns_(std::move(towns)), gym_(std::move(gym)) {}
 
 	Result<std::vector<Town>> towns() override { return towns_; }
+	Result<GymGrid> gymGrid() override { return gym_; }
 
 	Result<std::uint16_t> gridOf(std::uint16_t zone) override {
 		if (zone >= zones_.size()) {
@@ -238,6 +239,7 @@ private:
 	fs::Tree tree_;
 	std::vector<formats::Zone> zones_;
 	std::vector<Town> towns_;
+	GymGrid gym_;
 };
 
 }  // namespace
@@ -658,7 +660,12 @@ Result<std::unique_ptr<FieldSource>> romFieldSource(const rom::Image &image) {
 		towns.push_back({rom::le16(code, at + 6), rom::le16(code, at + 8), rom::le16(code, at + 0xA), code[at + 0xD] != 0,
 						 rom::le16(code, at + 0xE)});
 	}
-	return std::make_unique<RomSource>(image, std::move(*zones), std::move(towns));
+	auto grids = rom::codeAt(image, kGymGrid, kGymGrids * kGymGridCells);
+	if (!grids) {
+		return fail("the Eterna Gym's grids: " + grids.error().message);
+	}
+	GymGrid gym{kGymZone, {grids->begin(), grids->end()}};
+	return std::make_unique<RomSource>(image, std::move(*zones), std::move(towns), std::move(gym));
 }
 
 FieldWorld::FieldWorld(std::unique_ptr<FieldSource> source) : source_(std::move(source)) {}
@@ -726,6 +733,25 @@ Result<std::int64_t> FieldWorld::permission(std::uint16_t zone, std::int32_t x, 
 	}
 	// Rows by z (maps.md).
 	return (*g)->blocks[at->cell]->permissions[static_cast<std::size_t>(at->lz * kBlockTiles + at->lx)];
+}
+
+Result<bool> FieldWorld::gymBlocks(std::uint16_t zone, std::int32_t x, std::int32_t z, std::int64_t count) {
+	if (!gym_) {
+		auto read = source_->gymGrid();
+		if (!read) {
+			return std::unexpected(read.error());
+		}
+		if (read->cells.size() != kGymGrids * kGymGridCells) {
+			return fail(std::format("the Eterna Gym's grids hold {} bytes", read->cells.size()));
+		}
+		gym_ = std::move(*read);
+	}
+	const std::int32_t gx = x - kGymGridX, gz = z - kGymGridZ;
+	if (zone != gym_->zone || count < 0 || count >= std::int64_t{kGymGrids} || gx < 0 || gz < 0 || gx >= kGymGridSide ||
+		gz >= kGymGridSide) {
+		return false;
+	}
+	return gym_->cells[static_cast<std::size_t>(count) * kGymGridCells + static_cast<std::size_t>(gz * kGymGridSide + gx)] != 0;
 }
 
 Result<std::optional<std::uint16_t>> FieldWorld::doorAt(std::uint16_t zone, std::int32_t x, std::int32_t z,
@@ -947,6 +973,14 @@ std::vector<lua::HostFunction> FieldWorld::hostFunctions() {
 		{"permission", 3, [=, this](Args a) { return toLua(permission(zoneArg(a[0]), tileArg(a[1]), tileArg(a[2]))); }},
 		{"height", 4,
 		 [=, this](Args a) { return toLua(height(zoneArg(a[0]), tileArg(a[1]), tileArg(a[2]), tileArg(a[3]))); }},
+		{"gym_blocks", 4,
+		 [=, this](Args a) -> std::expected<std::int64_t, lua::Error> {
+			 auto blocks = gymBlocks(zoneArg(a[0]), tileArg(a[1]), tileArg(a[2]), a[3]);
+			 if (!blocks) {
+				 return std::unexpected(lua::Error{blocks.error().message});
+			 }
+			 return *blocks ? 1 : 0;
+		 }},
 		{"zone_at", 3, [=, this](Args a) { return toLua(zoneAt(zoneArg(a[0]), tileArg(a[1]), tileArg(a[2]))); }},
 		{"warp_at", 3, [=, this](Args a) { return toLua(warpAt(zoneArg(a[0]), tileArg(a[1]), tileArg(a[2]))); }},
 		{"warp_zone", 2, [=](Args a) { return warpField(a, WarpZone); }},
@@ -1758,8 +1792,12 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &given,
 	if (!strength) {
 		return fail(strength.error().message);
 	}
+	auto turns = script::variable(scripts, script::kGymTurnVariable);
+	if (!turns) {
+		return fail(turns.error().message);
+	}
 	static_assert(kMovableWarps == 8, "one input per moved warp below");
-	constexpr std::size_t kPlainInputs = 4;  // dx, dz, run and strength
+	constexpr std::size_t kPlainInputs = 5;  // dx, dz, run, strength and the gym's count
 	const std::array<lua::Field, kPlainInputs + sent.size() + kMovableWarps + beside.size()> in{
 		{{"dx", std::clamp<std::int64_t>(input.dx, -1, 1), -1, 1},
 		 {"dz", std::clamp<std::int64_t>(input.dz, -1, 1), -1, 1},
@@ -1777,6 +1815,7 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &given,
 		 {"moved6", moved[6], kNone, kTileMost},
 		 {"moved7", moved[7], kNone, kTileMost},
 		 {"strength", *strength ? 1 : 0, 0, 1},
+		 {"gym", *turns, 0, kMostU16},
 		 {"beside0", beside[0], kNobody, kPushable},
 		 {"beside1", beside[1], kNobody, kPushable},
 		 {"beside2", beside[2], kNobody, kPushable},

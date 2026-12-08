@@ -121,6 +121,13 @@ public:
 	Result<std::vector<sim::Town>> towns() override {
 		return std::vector<sim::Town>{{0, 4, 4, true, 0}, {1, 3, 8, false, 5}};
 	}
+	// Zone 2 is the gym here: with no turn the tile (11, 19) is blocked, with one the tile (12, 19).
+	Result<sim::GymGrid> gymGrid() override {
+		sim::GymGrid g{2, std::vector<std::uint8_t>(sim::kGymGrids * sim::kGymGridCells)};
+		g.cells[12 * 13 + 6] = 1;
+		g.cells[sim::kGymGridCells + 12 * 13 + 7] = 1;
+		return g;
+	}
 };
 
 // Script file 0: one entry, as a person's talk runs in the game: hold everyone, turn to the player, a message, wait
@@ -627,6 +634,26 @@ void blocked() {
 	PT_CHECK(r.state.x == 0);
 }
 
+// The gym's grid for the count in 0x404B blocks tiles the map leaves open; other zones and counts past 4 have none.
+void gymGrid() {
+	Run r;
+	r.state = {2, 11, 20, 0, Facing::Up, Motion::Stand, 0, 0, 1};
+	r.hold(up);
+	PT_CHECK(r.state.z == 20 && r.state.motion == Motion::Stand);
+	PT_CHECK(script::setVariable(r.scripts, script::kGymTurnVariable, 1).has_value());
+	r.hold(up);
+	PT_CHECK(r.state.z == 19);
+	r.state.facing = Facing::Right;
+	r.hold(right);
+	PT_CHECK(r.state.x == 11);
+	PT_CHECK(script::setVariable(r.scripts, script::kGymTurnVariable, 0).has_value());
+	r.hold(right);
+	PT_CHECK(r.state.x == 12);
+	PT_CHECK(r.world.gymBlocks(2, 11, 19, 0) == true && r.world.gymBlocks(2, 11, 19, 1) == false);
+	PT_CHECK(r.world.gymBlocks(0, 11, 19, 0) == false && r.world.gymBlocks(2, 11, 19, 5) == false);
+	PT_CHECK(r.world.gymBlocks(2, 4, 19, 0) == false && r.world.gymBlocks(2, 11, 20, 0) == false);
+}
+
 void height() {
 	Run r;
 	r.state = {0, 15, 20, 0, Facing::Right, Motion::Stand, 0, 0, 1};
@@ -920,6 +947,23 @@ void playersRom() {
 			s = *next;
 	}
 	PT_CHECK(failed == 0);
+	// Up the Eterna Gym from (11, 21), as tools/harness/script_gym.py's runs walk it: with no turn the player stops at
+	// z 19, with one at z 12.
+	for (const auto &[turns, stop] : {std::pair{0, 19}, {1, 12}}) {
+		script::ScriptState gym;
+		PT_CHECK(script::setVariable(gym, script::kGymTurnVariable, static_cast<std::uint16_t>(turns)).has_value());
+		FieldState g{sim::kGymZone, 11, 21, 0, Facing::Up, Motion::Stand, 0, 0, 1};
+		PT_CHECK(world.enter(g, gym).has_value());
+		constexpr int kWalkFrames = 400;
+		for (int frame = 0; frame < kWalkFrames; ++frame) {
+			auto next = f->step(g, up, gym);
+			PT_CHECK(next.has_value());
+			if (!next)
+				break;
+			g = *next;
+		}
+		PT_CHECK(g.x == 11 && g.z == stop);
+	}
 }
 
 }  // namespace
@@ -1326,6 +1370,7 @@ int main() {
 	animation();
 	matchesTheGame();
 	blocked();
+	gymGrid();
 	height();
 	warps();
 	people();
