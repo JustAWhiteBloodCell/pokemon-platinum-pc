@@ -270,24 +270,35 @@ Result<Flow> onResetSpecialSlot(Machine &m) {
 	return Flow::Continue;
 }
 
-// 302 (game-scripts.md, Command 302): the record's number as it is, then a variable; the script goes on next frame.
-Result<Flow> onRecordUsed(Machine &m) {
-	constexpr std::uint16_t kRecords = 11;
+// 302 and 303 (game-scripts.md, Commands 302 and 303): the record's number as it is, then a variable, which gets 1
+// when that record of save section 14 (302) or of its second group (303) is in use; the script goes on next frame.
+Result<Flow> recordInUse(Machine &m, std::uint16_t records, const std::optional<std::uint16_t> &used) {
 	auto x = m.u16();
 	auto out = x.and_then([&](std::uint16_t) { return m.u16(); });
 	if (!out) {
 		return std::unexpected(out.error());
 	}
-	if (*x >= kRecords) {
-		return fail(std::format("302 asks for record {} of save section 14, which has {}", *x, kRecords));
+	if (*x >= records) {
+		return fail(std::format("{} asks for record {} of save section 14, which has {}", m.command(), *x, records));
 	}
-	if (!m.input().usedRecords) {
-		return fail("302 asks for save section 14's records, and no save gives them here");
+	if (!used) {
+		return fail(std::format("{} asks for save section 14's records, and no save gives them here", m.command()));
 	}
-	if (auto set = setVariable(m.state(), *out, (*m.input().usedRecords >> *x) & 1); !set) {
+	if (auto set = setVariable(m.state(), *out, (*used >> *x) & 1); !set) {
 		return std::unexpected(set.error());
 	}
 	return Flow::Yield;
+}
+
+Result<Flow> onRecordUsed(Machine &m) {
+	constexpr std::uint16_t kRecords = 11;
+	return recordInUse(m, kRecords, m.input().usedRecords);
+}
+
+Result<Flow> onPhotoUsed(Machine &m) {
+	constexpr std::uint16_t kPhotos = 5;
+	const auto &photos = m.input().usedPhotos;
+	return recordInUse(m, kPhotos, photos ? std::optional<std::uint16_t>{*photos} : std::nullopt);
 }
 
 // 557 (game-scripts.md, Command 557): mode 1 sets the marks, mode 2 reads section 7's; another mode writes
@@ -495,6 +506,7 @@ void addSaveCommands(Commands &c) {
 	c.set(Command::MarkSection12, onMarkSection12);
 	c.set(Command::ResetSpecialSlot, onResetSpecialSlot);
 	c.set(Command::RecordUsed, onRecordUsed);
+	c.set(Command::PhotoUsed, onPhotoUsed);
 	c.set(Command::UndergroundCount, onUndergroundCount);
 	c.set(Command::SecondUndergroundCount, onSecondUndergroundCount);
 	c.set(Command::ThirdUndergroundCount, onThirdUndergroundCount);

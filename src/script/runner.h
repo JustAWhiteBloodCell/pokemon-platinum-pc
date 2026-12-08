@@ -170,6 +170,9 @@ struct Input {
 	bool onBicycle = false;  // asked by 199
 	// The player's money (save block 0 + 0x7C), asked by 113; none where no save is given, and 113 then fails.
 	std::optional<std::uint32_t> money = {};
+	// Save section 14's second group of records 0-4 in use (game-scripts.md, Command 303), bit X for record X, asked by
+	// 303; none where no save gives them.
+	std::optional<std::uint8_t> usedPhotos = {};
 };
 
 // What a command leaves its script to do next.
