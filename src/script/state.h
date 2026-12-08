@@ -62,8 +62,13 @@ enum class Until : std::uint8_t {
 	Mount = 26,  // the field to end the field move's motion and drop `mount` (command 191)
 	PartyPick = 27,  // the party screen 677 opened to close
 	Trade = 28,  // the trade 553 asked for to be made and its demo to be over
+	GymTurn = 29,  // the field to show the Eterna Gym's turn 714 asked for
 };
-inline constexpr Until kLastUntil = Until::Trade;
+inline constexpr Until kLastUntil = Until::GymTurn;
+// The Eterna Gym's count of turns, kept in this variable, and its last value; 714 at the last does nothing but wait
+// one pass (game-scripts.md, Commands 713 and 714).
+inline constexpr std::uint16_t kGymTurnVariable = 0x404B;
+inline constexpr std::uint8_t kGymTurns = 4;
 // Frames 150 holds its script (game-scripts.md, Command 150).
 inline constexpr std::uint16_t kGiftFrames = 3;
 // Frames 161 holds its script while the field map starts again; Route 201's (game-scripts.md, Command 161; O85).
@@ -694,6 +699,9 @@ struct ScriptState {
 	std::optional<std::uint8_t> partyPick;
 	// From 553 until kTradeFrames after it (tradeMade, then tradeFrame).
 	std::optional<TradeDemo> tradeDemo;
+	// Asked by 714: the Eterna Gym's turn to this count (1 to kGymTurns), for the field to show and clear
+	// (game-scripts.md, Commands 713 and 714).
+	std::optional<std::uint8_t> gymTurn;
 
 	bool operator==(const ScriptState &) const = default;
 };

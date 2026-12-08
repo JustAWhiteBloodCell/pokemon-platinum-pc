@@ -105,7 +105,7 @@ inline constexpr std::size_t savedFlagBytes = 364;      // flags 0-2911; flag 0 
 // The trainer card's sources in block 0 (docs/re/trainer-card.md): section 0's two dates, section 19 (the badges'
 // polish words, then the signature) and section 20 (the records, stored encrypted).
 inline constexpr std::size_t cardCaseBytes = 0x620, recordsBytes = 0x1BC, recordCount = 0x94;
-inline constexpr std::size_t storeBytes = 200;  // section 12's store (game-scripts.md, Command 133)
+inline constexpr std::size_t kStoreBytes = 200;  // section 12's store (game-scripts.md, Command 133)
 inline constexpr std::size_t signatureAt = 0x20, signatureBytes = 0x600;
 
 // The bag's pockets, in the order of the bag screen's tabs (docs/re/saves.md, "Bag").
@@ -169,7 +169,7 @@ struct Save {
 	std::array<std::uint16_t, 10> starValues{};
 	std::uint32_t starWord = 0;
 	// Section 12's 200 bytes at + 0x810 (block 0 + 0x4470), of which 133 asks whether any is 0.
-	std::array<std::uint8_t, storeBytes> store{};
+	std::array<std::uint8_t, kStoreBytes> store{};
 	std::array<std::uint16_t, 8> rivalName{};  // as name
 	std::vector<PartyMember> party;
 	std::uint32_t zone = 0;

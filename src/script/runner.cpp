@@ -127,6 +127,7 @@ Result<Next> afterPartyPick(ScriptState &state, Context &, const Input &) { retu
 Result<Next> afterTrade(ScriptState &state, Context &, const Input &) { return holdIf(state.tradeDemo.has_value()); }
 Result<Next> afterWarp(ScriptState &state, Context &, const Input &) { return holdIf(state.warpTo.has_value()); }
 Result<Next> afterMount(ScriptState &state, Context &, const Input &) { return holdIf(state.mount.has_value()); }
+Result<Next> afterGymTurn(ScriptState &state, Context &, const Input &) { return holdIf(state.gymTurn.has_value()); }
 Result<Next> afterFade(ScriptState &state, Context &, const Input &) {
 	return holdIf(state.fade && state.fade->elapsed < fadeFrames(*state.fade));
 }
@@ -284,6 +285,7 @@ constexpr std::array<Wait, static_cast<std::size_t>(kLastUntil) + 1> kWaits = []
 	at(Until::Mount, afterMount);
 	at(Until::PartyPick, afterPartyPick);
 	at(Until::Trade, afterTrade);
+	at(Until::GymTurn, afterGymTurn);
 	return w;
 }();
 

@@ -206,6 +206,8 @@ enum class Command : std::uint16_t {
 	GetMovement = 685,
 	WildBattle = 701,
 	CountStars = 702,
+	ResetGym = 713,
+	TurnGym = 714,
 	ShowSaveInfo = 705,
 	HideSaveInfo = 706,
 	ResetSpecialSlot = 754,

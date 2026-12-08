@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 76;
+constexpr std::uint32_t kVersion = 77;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -507,6 +507,8 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 		}
 	}
 	put(out, demo.frames, 2);
+	put(out, s.gymTurn ? 1 : 0, 1);
+	put(out, s.gymTurn.value_or(0), 1);
 	put(out, checksum(out), kChecksumBytes);
 	return out;
 }
@@ -1182,6 +1184,13 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	demo.made = made == 1;
 	if (hasDemo == 1) {
 		s.tradeDemo = std::move(demo);
+	}
+	const auto gymTurning = r.get(1), gymTurn = r.get(1);
+	if (gymTurning > 1 || (gymTurning == 1 && (gymTurn == 0 || gymTurn > kGymTurns)) || (gymTurning == 0 && gymTurn != 0)) {
+		return fail("the script state has a bad gym turn");
+	}
+	if (gymTurning == 1) {
+		s.gymTurn = static_cast<std::uint8_t>(gymTurn);
 	}
 	if (s.soundCycles >= formats::sound::updateCycles) {
 		return fail("the script state's sound clock is past an update");

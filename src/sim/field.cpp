@@ -1137,6 +1137,9 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 		who->motion = Motion::Stand;
 		who->frame = who->length = 0;
 	}
+	// 714 (game-scripts.md, Commands 713 and 714): the Eterna Gym's turn is shown at once. The game walks the player,
+	// turns the clock and opens a door first, and its walkable tiles follow the count (O107).
+	scripts.gymTurn.reset();
 	// 192 (game-scripts.md, Command 192): the rules give the hop its length (field-movement.md, Surfing).
 	if (std::exchange(scripts.surfAsked, false)) {
 		state.ride = Ride::Surf;

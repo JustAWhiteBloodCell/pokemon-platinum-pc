@@ -92,7 +92,7 @@ Result<void> readBlockInto(Bytes b, Save &s) {
 	for (std::size_t i = 0; i < s.starValues.size(); ++i)
 		s.starValues[i] = le16(b, starValuesAt + 2 * i);
 	s.starWord = le32(b, starWordAt);
-	std::copy_n(b.begin() + storeAt, storeBytes, s.store.begin());
+	std::copy_n(b.begin() + storeAt, kStoreBytes, s.store.begin());
 	for (std::size_t i = 0; i < s.rivalName.size(); ++i)
 		s.rivalName[i] = le16(b, rivalNameAt + 2 * i);
 	std::uint32_t count = le32(b, partyCountAt);

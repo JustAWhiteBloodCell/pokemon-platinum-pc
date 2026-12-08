@@ -385,6 +385,29 @@ Result<Flow> onClearWeather(Machine &m) {
 	return Flow::Yield;
 }
 
+// 713 (game-scripts.md, Commands 713 and 714): the game zeroes the gym's saved count, and the gym's set-up, which runs
+// after it on every entry, copies kGymTurnVariable over it. The engine keeps only the variable, so nothing changes.
+Result<Flow> onResetGym(Machine &) { return Flow::Continue; }
+
+// 714: the next turn of the Eterna Gym, which the field shows; at the last turn, one pass and nothing else.
+Result<Flow> onTurnGym(Machine &m) {
+	auto count = variable(m.state(), kGymTurnVariable);
+	if (!count) {
+		return std::unexpected(count.error());
+	}
+	if (*count >= kGymTurns) {
+		m.context().wait = 1;
+		return Flow::Yield;
+	}
+	const auto next = static_cast<std::uint8_t>(*count + 1);
+	if (auto set = setVariable(m.state(), kGymTurnVariable, next); !set) {
+		return std::unexpected(set.error());
+	}
+	m.state().gymTurn = next;
+	m.context().until = Until::GymTurn;
+	return Flow::Yield;
+}
+
 }  // namespace
 
 void addFieldCommands(Commands &c) {
@@ -398,6 +421,8 @@ void addFieldCommands(Commands &c) {
 	c.set(Command::RockClimb, mount(Command::RockClimb, MountKind::Climb, 0));
 	c.set(Command::Surf, mount(Command::Surf, MountKind::Surf, kMountFrames));
 	c.set(Command::Waterfall, mount(Command::Waterfall, MountKind::Waterfall, kWaterfallFrames));
+	c.set(Command::ResetGym, onResetGym);
+	c.set(Command::TurnGym, onTurnGym);
 	c.set(Command::Flash, onClearWeather);
 	c.set(Command::Defog, onClearWeather);
 	c.set(Command::StartBreak, onStartBreak);
