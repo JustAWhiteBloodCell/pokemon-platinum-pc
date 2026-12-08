@@ -14,12 +14,15 @@
 
 #include "apps/field_menu.h"
 #include "apps/play.h"
+#include "apps/pocket_screen_menu.h"
 #include "assets/zone_people.h"
 #include "rom_fixture.h"
 
 using namespace pt;
 
 namespace {
+
+constexpr int kPrintedFrames = 400;  // a message is out by then at any text speed
 
 sim::FieldState at(sim::Facing facing, sim::Motion motion, std::uint8_t cycle) {
 	sim::FieldState s;
@@ -1035,6 +1038,12 @@ void grassToBattle(const rom::Image &image) {
 	PT_CHECK(badged.has_value() && (*badged)->step({}) && (*badged)->wild().badges == 0x01 &&
 			 (*badged)->scripts().badgesGiven == 0);
 	weak.scripts.badgesGiven = 0;
+	// 332's respawn becomes the player's.
+	weak.scripts.respawnGiven = 9;
+	auto respawned = apps::Game::create(image, weak);
+	PT_CHECK(respawned.has_value() && (*respawned)->step({}) && (*respawned)->wild().respawn == 9 &&
+			 (*respawned)->scripts().respawnGiven == 0);
+	weak.scripts.respawnGiven = 0;
 
 	// A script's request for a trainer's battle (as 229 makes): the battle begins at once, the field waits, and its end
 	// gives the scripts the result and ends their wait. The trainer: the first single one with one Pokémon, no item,
@@ -1360,20 +1369,20 @@ void registeredItem(const rom::Image &image, apps::PlayOptions options) {
 	options.at = std::array<std::int32_t, 2>{105, 876};
 	options.facing = sim::Facing::Down;
 	options.scripts = {};
-	options.registered = 450;
+	options.registered = apps::kBicycle;
 	auto game = apps::Game::create(image, options);
 	PT_CHECK(game.has_value());
 	if (!game) {
 		return;
 	}
 	apps::Game &g = **game;
-	PT_CHECK(g.registered() == 450 && g.pressItem().has_value() && g.state().ride == sim::Ride::Bike);
+	PT_CHECK(g.registered() == apps::kBicycle && g.pressItem().has_value() && g.state().ride == sim::Ride::Bike);
 	PT_CHECK(g.pressItem().has_value() && g.state().ride == sim::Ride::Walk);
 	g.setRegistered(0);
 	PT_CHECK(g.pressItem().has_value() && g.scripts().fieldNote && g.box().shown == (script::Message{7, 99}));
 	const auto z = g.state().z;
 	constexpr sim::FieldInput down{0, 1, false};
-	for (int k = 0; k < 400; ++k) {  // printed by then at any text speed
+	for (int k = 0; k < kPrintedFrames; ++k) {
 		PT_CHECK(g.step(down).has_value());
 	}
 	PT_CHECK(g.state().z == z && g.scripts().fieldNote && g.box().out());
@@ -1384,7 +1393,7 @@ void registeredItem(const rom::Image &image, apps::PlayOptions options) {
 	PT_CHECK(g.state().z > z);
 	options.zone = 415;
 	options.at = std::array<std::int32_t, 2>{4, 6};
-	options.registered = 450;
+	options.registered = apps::kBicycle;
 	auto inside = apps::Game::create(image, options);
 	PT_CHECK(inside.has_value());
 	if (inside) {

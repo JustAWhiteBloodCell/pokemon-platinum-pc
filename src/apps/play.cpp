@@ -911,6 +911,10 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	}
 	// The badges 348 gave (game-scripts.md, Command 348).
 	wild.badges = static_cast<std::uint8_t>(wild.badges | std::exchange(scripts.badgesGiven, 0));
+	// The respawn 332 set (game-scripts.md, Command 332).
+	if (const auto respawn = std::exchange(scripts.respawnGiven, 0); respawn != 0) {
+		wild.respawn = respawn;
+	}
 	// The bag changes the scripts made this step (123, 124).
 	if (auto applied = applyItems(wild.bag, wildWorld_->itemPockets, scripts.items); !applied) {
 		return std::unexpected(applied.error());

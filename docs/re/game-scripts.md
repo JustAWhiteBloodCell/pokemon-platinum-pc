@@ -1441,7 +1441,7 @@ routine). One value (a variable works in its place): it writes it as the respawn
 RAM 0x0227F498), and the script goes on in the same frame. `332 9` changed the id from 1 to 9, and a variable holding
 5 wrote 5. Its one use in the ROM is the Cycle Shop's (zone 71, file 78, entry 0), with 9: a loss then wakes the player
 in zone 69 at (8, 6), the Eterna City Pokémon Center, with common script 0x7E5 (`confirmed`, the same run). The
-explainer reads no check of the id (`likely`). The engine puts it in `ScriptState::respawnGiven` for the field to take.
+explainer reads no check of the id (`likely`). The engine puts it in `ScriptState::respawnGiven`; play makes it the respawn id in that frame.
 
 **Commands 349, 288 and 199** (`confirmed` by `tools/harness/script_counts.py`, from the test-bed script with the
 answer cried after its 73; the explainer named the routines). Each has one variable and goes on in its own frame.
