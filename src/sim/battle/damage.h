@@ -27,15 +27,24 @@ namespace pt::sim::battle {
 [[nodiscard]] Result<bool> hits(const Battler &attacker, const Battler &defender, const formats::move::Move &move,
                                 std::uint16_t draw);
 
+// A screen on the defender's side for the move's kind (battle.md, Reflect and Light Screen): none, the single battle's
+// or a lone battler's half, or a double battle's 2/3 with both battlers of that side standing.
+enum class Screened : std::uint8_t { None, Half, TwoThirds };
+using Screens = std::array<Screened, 2>;  // by kReflect and kLightScreen
+
 // The damage formula (battle.md, "Damage"), stages applied to the stats first. `random` is 85-100. `spread`: a
 // double battle's 3/4 for a move that reaches more than one battler (battle.md, Double battles: spread moves).
 [[nodiscard]] Result<std::uint16_t> damage(const Battler &attacker, const Battler &defender,
                                            const formats::move::Move &move, const formats::move::TypeTable &types,
-                                           bool critical, std::uint8_t random, bool spread = false);
+                                           bool critical, std::uint8_t random, bool spread = false,
+                                           Screened screened = Screened::None);
 
 // Gyro Ball's power from the user's and the target's compared speeds (battle.md, Gyro Ball): 25 times the target's
 // over the user's, plus 1, at most 150. A user of speed 0 is refused.
 [[nodiscard]] Result<std::uint16_t> gyroPower(std::uint32_t user, std::uint32_t target);
+
+// Low Kick and Grass Knot's power from the target's weight in hectograms (battle.md, Low Kick and Grass Knot).
+[[nodiscard]] std::uint16_t powerByWeight(std::uint32_t weight);
 
 // Future Sight's damage at its use (battle.md, Future Sight): the formula with no critical hit and the random factor,
 // without the same-type boost or the chart.

@@ -25,6 +25,7 @@ struct Data {
 	std::vector<formats::ExperienceTable> growth;  // by growth rate (species.md, Experience tables)
 	std::array<std::uint8_t, 9> lossRates{};       // by badge count (battle.md, Losing)
 	std::vector<std::uint8_t> prizeRates;          // by trainer class (battle.md, Prize money)
+	std::vector<std::uint32_t> weights;        // by species, in hectograms (pokedex.md; battle.md, Low Kick and Grass Knot)
 	std::vector<std::uint16_t> uncallable;         // the moves Metronome never calls (battle.md, Metronome)
 };
 

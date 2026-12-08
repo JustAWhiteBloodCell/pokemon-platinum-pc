@@ -122,6 +122,9 @@ struct BattleState {
 	std::array<std::uint32_t, 4> arrived{};
 	// By side: the battler whose Follow Me draws the other side's single-target moves this turn (battle.md, Follow Me).
 	std::array<std::uint8_t, 2> followed{kNoBattler, kNoBattler};
+	// By side, then Reflect and Light Screen (kReflect, kLightScreen): the screen's turns left, 0 for none (battle.md, Reflect and Light
+	// Screen).
+	std::array<std::array<std::uint8_t, 2>, 2> screens{};
 	bool operator==(const BattleState &) const = default;
 };
 

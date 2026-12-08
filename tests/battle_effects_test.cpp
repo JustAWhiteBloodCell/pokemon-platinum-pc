@@ -802,6 +802,17 @@ void ancientPower() {
 	for (const Action &a : t ? t->actions : std::vector<Action>{})
 		raised = raised || (a.battler == 0 && a.raisedSelf);
 	PT_CHECK(raised);
+
+	// Metal Claw (battle.md, Metal Claw): the same chance, the attack alone.
+	d.moves[135].effect = raw(Effect::RaiseAttackChance);
+	BattleState claw = wild(18);
+	claw.battlers[0].moves = {135, 0, 0, 0};
+	claw.battlers[0].pp = {5, 0, 0, 0};
+	claw.battlers[1].hp = claw.battlers[1].maxHp = 300;
+	claw.battlers[1].moves = {33, 0, 0, 0};
+	t = step(claw, {.enemySlot = 0}, d);
+	PT_CHECK(t && claw.battlers[0].stages[Attack] == kNeutralStage + 1 &&
+	         claw.battlers[0].stages[Defence] == kNeutralStage);
 }
 
 // Aqua Ring (battle.md, Aqua Ring): no draw; it marks its user and fails while the mark is there. A marked battler

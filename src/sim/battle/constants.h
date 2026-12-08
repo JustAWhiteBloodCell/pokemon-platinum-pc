@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <type_traits>
 #include <utility>
@@ -45,6 +46,8 @@ enum class Effect : std::uint16_t {
 	HarshlyLowerDefence = 59,
 	HarshlyLowerSpeed = 60,
 	HarshlyLowerSpDefence = 62,
+	LightScreen = 35,  // special damage at the user's side cut for five turns
+	Reflect = 65,      // physical damage at the user's side cut for five turns
 	Poison = 66,  // Poison Powder
 	LowerAttackChance = 68,  // 68-73: a chance to lower one stage, in lowerChanceStages' order
 	LowerDefenceChance = 69,
@@ -67,12 +70,15 @@ enum class Effect : std::uint16_t {
 	PriorityDamage = 103,  // Quick Attack: plain damage at the record's priority
 	BurnAndThaw = 125,     // Flame Wheel, Sacred Fire
 	SonicBoom = 130,
+	MorningSun = 132,  // Morning Sun, Synthesis, Moonlight: the user heals by the weather
 	RaiseAllChance = 140,  // AncientPower: a chance to raise the user's five stats by one
+	RaiseAttackChance = 139,  // Metal Claw: a chance to raise the user's attack by one
 	Twister = 146,
 	Stomp = 150,
 	Teleport = 153,
 	DefenseCurl = 156,
 	FakeOut = 158,
+	WeightPower = 196,  // Low Kick and Grass Knot: power from the target's weight
 	MudSport = 201,  // while its user carries the mark, Electric moves' power is halved
 	CalmMind = 211,
 	GyroBall = 219,  // power from the target's speed over the user's
@@ -80,6 +86,7 @@ enum class Effect : std::uint16_t {
 	AquaRing = 251,  // the user heals at each turn's end while it carries the mark
 	MagnetRise = 252,  // the user is out of Ground moves' reach for five turns
 	WakeUpSlap = 217,  // double power at a sleeping target, which it wakes
+	Feint = 223,       // damage only at a target that protected itself this turn
 	Captivate = 265,   // the special attack of a foe of the other gender, two stages down
 	FlareBlitz = 253,
 	RecoilThird = 198,       // Brave Bird: a third of the HP lost back
@@ -216,6 +223,14 @@ inline constexpr std::uint32_t kMudSport = 0x10000;
 inline constexpr std::uint8_t kMudSportShare = 2;
 // Wake-Up Slap's power at a sleeping target, in tenths of the move's (battle.md, Wake-Up Slap).
 inline constexpr std::uint16_t kSlapTenths = 20, kTenths = 10;
+// Low Kick and Grass Knot's power by the target's weight in hectograms: the first row whose limit is at least the weight,
+// else kHeaviestPower (battle.md, Low Kick and Grass Knot).
+struct WeightRow {
+	std::uint32_t limit;
+	std::uint16_t power;
+};
+inline constexpr std::array<WeightRow, 5> kWeightPowers{{{100, 20}, {250, 40}, {500, 60}, {1000, 80}, {2000, 100}}};
+inline constexpr std::uint16_t kHeaviestPower = 120;
 // Metronome's pick: (value mod 467) + 1; the engine gives up after kMetronomeTries picks (battle.md, Metronome).
 inline constexpr std::uint16_t kMetronomeSpan = 467;
 inline constexpr std::uint32_t kMetronomeTries = 1000;
@@ -264,6 +279,15 @@ inline constexpr unsigned kPursuitFactor = 2;  // Pursuit's power at a battler s
 
 // Lasting effects' turns (battle.md, Lucky Chant; Lock-On).
 inline constexpr std::uint8_t kChantTurns = 5, kLockTurns = 2;
+// Reflect's and Light Screen's places in BattleState::screens, and their turns (battle.md, Reflect and Light Screen).
+// Light Clay (item 269) adds 3 turns; the engine refuses it.
+enum Screen : std::uint8_t { kReflect = 0, kLightScreen = 1 };
+inline constexpr std::uint8_t kScreenTurns = 5;
+inline constexpr std::uint16_t kLightClay = 269;
+// Morning Sun's heal with no weather: the maximum HP over this (battle.md, Morning Sun).
+inline constexpr std::uint16_t kSunlessHealShare = 2;
+// A screen halves the damage, or in a double battle with both battlers of the defender's side standing takes it to 2/3.
+inline constexpr std::uint64_t kScreenShare = 2, kDoubleScreenTop = 2, kDoubleScreenShare = 3;
 // Future Sight's countdown, set at use and lowered at each turn's end: it lands at 0 (battle.md, Future Sight).
 inline constexpr std::uint8_t kForeseeTurns = 3;
 // SonicBoom's damage (battle.md, Fixed damage).
@@ -305,6 +329,8 @@ inline constexpr int kUsable = 100, kEmpty = -1;
 inline constexpr int kUseless = -10;      // flag 0: a move that cannot work
 inline constexpr int kCalmMindHalf = -8;  // flag 0: Calm Mind with only its second stage at the limit
 inline constexpr int kConfused = -5;      // flag 0: confusing a confused target
+inline constexpr int kScreenUp = -8;      // flag 0: a screen already on the side
+inline constexpr int kFullHp = -8;        // flag 0: Morning Sun at full HP
 inline constexpr int kKnockOut = 4, kQuickKnockOut = 6, kWeaker = -1;  // flag 1
 inline constexpr int kFlag9 = 5;
 // Flag 7's partner term for Discharge (battle.md, Discharge): a partner it cannot hurt, one weak to it, any other.

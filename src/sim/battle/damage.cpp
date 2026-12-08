@@ -99,6 +99,11 @@ Result<std::uint16_t> gyroPower(std::uint32_t user, std::uint32_t target) {
 	return static_cast<std::uint16_t>(std::min<std::uint64_t>(std::uint64_t{kGyroScale} * target / user + 1, kGyroCap));
 }
 
+std::uint16_t powerByWeight(std::uint32_t weight) {
+	const auto row = std::ranges::find_if(kWeightPowers, [&](const WeightRow &r) { return weight <= r.limit; });
+	return row != kWeightPowers.end() ? row->power : kHeaviestPower;
+}
+
 bool lifted(const Move &move, const Battler &target) {
 	return move.type == Type::Ground && (target.counters & kRiseTurns) != 0;
 }
@@ -166,9 +171,9 @@ std::uint64_t typeFactored(std::uint64_t x, std::uint8_t type, const Battler &de
 
 namespace {
 
-// The formula up to the random factor: stats, power, a burn, the spread 3/4, the 2 added and a critical hit.
+// The formula up to the random factor: stats, power, a burn, a screen, the spread 3/4, the 2 added and a critical hit.
 Result<std::uint64_t> baseDamage(const Battler &attacker, const Battler &defender, const Move &move, bool critical,
-                                 std::uint8_t random, bool spread) {
+                                 std::uint8_t random, bool spread, Screened screened) {
 	if (move.kind == MoveKind::Status || move.power == 0) {
 		return fail("battle: damage of a status move");
 	}
@@ -199,6 +204,11 @@ Result<std::uint64_t> baseDamage(const Battler &attacker, const Battler &defende
 	if (physical && (attacker.status & kBurned) != 0) {
 		x /= kBurnShare;  // battle.md, Burn and poison
 	}
+	if (!critical && screened == Screened::Half) {  // battle.md, Reflect and Light Screen
+		x /= kScreenShare;
+	} else if (!critical && screened == Screened::TwoThirds) {
+		x = x * kDoubleScreenTop / kDoubleScreenShare;
+	}
 	if (spread) {
 		x = x * kSpreadTop / kSpreadShare;
 	}
@@ -212,8 +222,8 @@ Result<std::uint64_t> baseDamage(const Battler &attacker, const Battler &defende
 }  // namespace
 
 Result<std::uint16_t> damage(const Battler &attacker, const Battler &defender, const Move &move,
-                             const TypeTable &types, bool critical, std::uint8_t random, bool spread) {
-	auto base = baseDamage(attacker, defender, move, critical, random, spread);
+                             const TypeTable &types, bool critical, std::uint8_t random, bool spread, Screened screened) {
+	auto base = baseDamage(attacker, defender, move, critical, random, spread, screened);
 	if (!base) {
 		return std::unexpected(base.error());
 	}
@@ -227,7 +237,7 @@ Result<std::uint16_t> damage(const Battler &attacker, const Battler &defender, c
 
 Result<std::uint16_t> foreseenDamage(const Battler &attacker, const Battler &defender, const Move &move,
                                      std::uint8_t random) {
-	auto base = baseDamage(attacker, defender, move, false, random, false);
+	auto base = baseDamage(attacker, defender, move, false, random, false, Screened::None);
 	if (!base) {
 		return std::unexpected(base.error());
 	}

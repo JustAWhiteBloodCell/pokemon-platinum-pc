@@ -20,7 +20,7 @@ constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'S'};
 
 namespace {
 
-constexpr std::uint32_t kVersion = 26;
+constexpr std::uint32_t kVersion = 27;
 
 }  // namespace
 
@@ -62,7 +62,7 @@ std::uint32_t checksum(std::span<const std::uint8_t> bytes) {
 namespace {
 
 constexpr std::size_t kSize = 4 + 4 + 1 + 1 + 4 * kBattlerBytes + 4 + 4 + 1 + 4 + 4 + 1 + 4 + 1 + 1 + 1 + 4 + 1 + 1 +
-                              5 * (kBattlerBytes + 1) + 1 + 2 + 1 + 1 + 1 + 4 + 4 * 2 + 4 + 2 + 4 * 2 + 4 * 6 + 2 + 4 * 4 + 4 * 4 + 2 + 4;
+                              5 * (kBattlerBytes + 1) + 1 + 2 + 1 + 1 + 1 + 4 + 4 * 2 + 4 + 2 + 4 * 2 + 4 * 6 + 2 + 4 * 4 + 4 * 4 + 2 + 2 * 2 + 4;
 
 }  // namespace
 
@@ -218,6 +218,11 @@ std::vector<std::uint8_t> save(const BattleState &s) {
 	for (std::uint8_t user : s.followed) {
 		put(out, user, 1);
 	}
+	for (const auto &side : s.screens) {
+		for (std::uint8_t left : side) {
+			put(out, left, 1);
+		}
+	}
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -303,6 +308,14 @@ Result<void> loadDouble(std::span<const std::uint8_t> bytes, std::size_t &at, Ba
 		user = static_cast<std::uint8_t>(get(bytes, at, 1));
 		if (user >= kDoubleCount && user != kNoBattler) {
 			return fail(std::format("the battle state has a Follow Me user {}", user));
+		}
+	}
+	for (auto &side : s.screens) {
+		for (std::uint8_t &left : side) {
+			left = static_cast<std::uint8_t>(get(bytes, at, 1));
+			if (left > kScreenTurns) {
+				return fail("the battle state has a screen past 5 turns");
+			}
 		}
 	}
 	if (s.replacing != 0 && s.replacing != 2 && s.replacing != kNoBattler) {

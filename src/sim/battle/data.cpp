@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <format>
+#include "formats/dex.h"
 #include "fs/tree.h"
 
 namespace pt::sim::battle {
@@ -84,7 +85,7 @@ constexpr std::array kDamagingEffects{
     Effect::FlinchChance, Effect::Recoil,       Effect::RecoilThird,     Effect::LowerOwnDefences, Effect::NeverMiss,
     Effect::PoisonChance, Effect::BurnChance,   Effect::BurnAndThaw,     Effect::Stomp,           Effect::Trap,
     Effect::Twister,      Effect::IceFang,        Effect::CrashOnMiss,     Effect::Pursuit,         Effect::GyroBall,
-    Effect::FakeOut,      Effect::RaiseAllChance, Effect::WakeUpSlap,
+    Effect::FakeOut,      Effect::RaiseAllChance, Effect::WakeUpSlap,   Effect::WeightPower, Effect::RaiseAttackChance,
 };
 
 bool attracted(const Battler &one, const Battler &other, const Data &data) {
@@ -170,6 +171,28 @@ Result<rom::Bytes> readOverlay(const rom::Image &image, Data &data) {
 	return *code;
 }
 
+// The species' weights from the Pokédex's lists (pokedex.md).
+Result<void> readWeights(const fs::Tree &tree, Data &data) {
+	auto archive = tree.archive("application/zukanlist/zkn_data/zukan_data.narc");
+	if (!archive) {
+		return std::unexpected(archive.error());
+	}
+	std::vector<rom::Bytes> members;
+	for (std::size_t i = 0; i < archive->size(); ++i) {
+		auto member = archive->member(i);
+		if (!member) {
+			return std::unexpected(member.error());
+		}
+		members.push_back(*member);
+	}
+	auto lists = formats::dex::readLists(members);
+	if (!lists) {
+		return fail("zukan_data.narc: " + lists.error().message);
+	}
+	data.weights = std::move(lists->weight);
+	return {};
+}
+
 // Species, learnsets and growth tables (species.md).
 Result<void> readSpecies(const fs::Tree &tree, Data &data) {
 	auto personal = tree.archive("poketool/personal/pl_personal.narc");
@@ -208,7 +231,7 @@ Result<void> readSpecies(const fs::Tree &tree, Data &data) {
 		}
 		data.growth.push_back(*table);
 	}
-	return {};
+	return readWeights(tree, data);
 }
 
 // Trainers and their parties (trainers.md). Returns the number of trainer classes.

@@ -79,6 +79,10 @@ void hold(Lcg &rng, Battler &target);
 // A pass's draws (battle.md, Double battles: passes): Trace's pick, one for each battler, standing or not, whose
 // foes all stand without an ability Trace refuses. A single battle with a battler down draws none.
 [[nodiscard]] std::uint8_t passDraws(const BattleState &state);
+
+// What the screens on `target`'s side make of a physical and a special move at it: 2/3 in a double battle while both
+// battlers of that side stand, else a half (battle.md, Reflect and Light Screen).
+[[nodiscard]] Screens screensAt(const BattleState &state, std::uint8_t target);
 void pass(BattleState &state);
 
 // The holds `battler` has on others end, as it faints or leaves (battle.md, Wrap and Bind).

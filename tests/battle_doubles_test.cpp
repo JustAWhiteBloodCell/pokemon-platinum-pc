@@ -180,6 +180,36 @@ void metronome() {
 	PT_CHECK(t && s.battlers[3].hp == s.battlers[3].maxHp && s.battlers[1].hp < s.battlers[1].maxHp);
 }
 
+// Reflect, Morning Sun and Feint (battle.md: Reflect and Light Screen; Morning Sun; Feint): the screen's five turns,
+// counted down at the turn's end and failing while up; half the maximum HP back; Feint failing with no Protect.
+void sideAndSelf() {
+	Data d = data();
+	constexpr std::uint16_t kReflectMove = 90, kMorningSunMove = 91, kFeintMove = 92;  // not the ROM's numbers
+	constexpr std::int8_t kFeintPriority = 2;
+	d.moves[kReflectMove] = mv(raw(Effect::Reflect), raw(MoveKind::Status), 0, raw(Target::UserSide));
+	d.moves[kMorningSunMove] = mv(raw(Effect::MorningSun), raw(MoveKind::Status), 0, raw(Target::User));
+	d.moves[kFeintMove] = mv(raw(Effect::Feint), raw(MoveKind::Physical), 50, raw(Target::Chosen), kFeintPriority);
+	for (std::uint16_t m : {kReflectMove, kMorningSunMove})
+		d.moves[m].accuracy = 0;
+	BattleState s = four(20, 10, 19, 9, 0x0BADCAFE);
+	s.battlers[0].moves = {kReflectMove, 0, 0, 0};
+	s.battlers[2].moves = {kMorningSunMove, 0, 0, 0};
+	s.battlers[2].hp = 40;
+	s.battlers[3].moves = {kFeintMove, 0, 0, 0};
+	auto t = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+	PT_CHECK(t && s.screens[0][kReflect] == kScreenTurns - 1 && s.screens[1][kReflect] == 0);
+	const auto acted = [&](std::uint8_t b) {
+		for (const Action &a : t ? t->actions : std::vector<Action>{})
+			if (a.battler == b)
+				return a.hit;
+		return true;
+	};
+	PT_CHECK(t && acted(0) && acted(2) && !acted(3));
+	PT_CHECK(s.battlers[2].hp >= 40 + 50 - 10);  // 50 back; Tackle at most 10 here under Reflect
+	t = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+	PT_CHECK(t && !acted(0) && s.screens[0][kReflect] == kScreenTurns - 2);
+}
+
 void ai() {
 	const Data d = data();
 	BattleState s = four(9, 10, 9, 9, 0x12345678);
@@ -542,7 +572,7 @@ void gamesTurns() {
 		// member in reserve unless the case put it down.
 		const bool multi = r.name.starts_with("multi");
 		std::uint8_t reserves = r.name.starts_with("replace") || (multi && !r.name.starts_with("multi-lose")) ? 1 : 0;
-		BattleState carried{.kind = Kind::Trainer, .count = 4};  // what the record does not hold: the holds, Bide's stores, Lucky Chant, Lock-On, Future Sight, the compared speeds, the turn count and when each battler came in, from the engine's last turn
+		BattleState carried{.kind = Kind::Trainer, .count = 4};  // what the record does not hold: the holds, Bide's stores, Lucky Chant, the screens, Lock-On, Future Sight, the compared speeds, the turn count and when each battler came in, from the engine's last turn
 		for (std::size_t k = 0; k < r.turns.size(); ++k) {
 			const auto &want = r.turns[k];
 			BattleState s{.kind = Kind::Trainer, .count = 4};
@@ -550,6 +580,7 @@ void gamesTurns() {
 			s.stored = carried.stored;
 			s.struckBy = carried.struckBy;
 			s.chant = carried.chant;
+			s.screens = carried.screens;
 			s.locked = carried.locked;
 			s.lockedBy = carried.lockedBy;
 			s.foreseen = carried.foreseen;
@@ -829,6 +860,7 @@ int main() {
 	passes();
 	followMe();
 	metronome();
+	sideAndSelf();
 	ai();
 	flagsPerFoe();
 	turns();

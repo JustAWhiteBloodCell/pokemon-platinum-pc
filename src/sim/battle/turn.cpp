@@ -163,6 +163,13 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn) {
 	if (auto r = foreseenLanding(state, data, turn); !r) {
 		return r;
 	}
+	for (auto &side : state.screens) {  // battle.md, Reflect and Light Screen
+		for (std::uint8_t &left : side) {
+			if (left != 0) {
+				--left;
+			}
+		}
+	}
 	for (std::uint8_t &left : state.chant) {
 		if (left != 0) {
 			--left;

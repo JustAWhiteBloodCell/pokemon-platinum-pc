@@ -153,16 +153,31 @@ Result<bool> chanceToLower(Lcg &rng, const Battler &user, Battler &target, const
 	return true;
 }
 
-// AncientPower's chance: the paralysis chance's draw, then each of the user's five stats one stage up, one at the top
-// left as it is (battle.md, AncientPower).
-Result<bool> chanceToRaiseAll(Lcg &rng, Battler &user, const Battler &target, const Move &move) {
+// The user's stages a damaging move's chance raises one stage each (battle.md: AncientPower; Metal Claw).
+struct RaiseChance {
+	Effect effect;
+	std::array<Stage, 5> stages;
+	std::size_t count;
+};
+constexpr std::array<RaiseChance, 2> kRaiseChances{{
+	{Effect::RaiseAllChance, {Attack, Defence, Speed, SpAttack, SpDefence}, 5},
+	{Effect::RaiseAttackChance, {Attack}, 1},
+}};
+
+const RaiseChance *raiseChanceOf(const Move &move) {
+	const auto *row = std::ranges::find(kRaiseChances, static_cast<Effect>(move.effect), &RaiseChance::effect);
+	return row != kRaiseChances.end() ? row : nullptr;
+}
+
+// A raise chance: the paralysis chance's draw, then each of its stages one up, one at the top left as it is.
+Result<bool> chanceToRaise(Lcg &rng, Battler &user, const Battler &target, const Move &move, const RaiseChance &raise) {
 	if (user.ability == Ability::SereneGrace) {
-		return fail("battle: AncientPower's chance with Serene Grace is not measured");
+		return fail("battle: a chance to raise the user's stages with Serene Grace is not measured");
 	}
 	if (rng.next() % kPercent >= move.effectChance || target.hp == 0) {
 		return false;
 	}
-	for (Stage stage : {Attack, Defence, Speed, SpAttack, SpDefence}) {
+	for (Stage stage : std::span(raise.stages).first(raise.count)) {
 		if (user.stages[stage] < kMaxStage) {
 			++user.stages[stage];
 		}
@@ -311,6 +326,14 @@ bool traceable(const BattleState &state, std::uint8_t battler) {
 }
 
 }  // namespace
+
+Screens screensAt(const BattleState &state, std::uint8_t target) {
+	const bool pair = state.count == kDoubleCount && standing(state, target) &&
+	                  standing(state, static_cast<std::uint8_t>(target ^ 2u));
+	const Screened cut = pair ? Screened::TwoThirds : Screened::Half;
+	const auto &side = state.screens[target % kSides];
+	return {side[kReflect] != 0 ? cut : Screened::None, side[kLightScreen] != 0 ? cut : Screened::None};
+}
 
 std::uint8_t passDraws(const BattleState &state) {
 	if (state.count < kDoubleCount && !(standing(state, 0) && standing(state, 1))) {
@@ -602,8 +625,8 @@ Result<void> secondary(Context &c, std::uint8_t target, Action &a) {
 		}
 	} else if (e == Effect::IceFang) {
 		r = take(chanceToFreeze(s.rng, self, foe, m), a.statusTarget);
-	} else if (e == Effect::RaiseAllChance) {
-		r = take(chanceToRaiseAll(s.rng, self, foe, m), a.raisedSelf);
+	} else if (const RaiseChance *raise = raiseChanceOf(m)) {
+		r = take(chanceToRaise(s.rng, self, foe, m, *raise), a.raisedSelf);
 	}
 	if (!r) {
 		return r;
@@ -625,6 +648,14 @@ Result<void> secondary(Context &c, std::uint8_t target, Action &a) {
 	return {};
 }
 
+// The screen a move meets at `target`: its side's Reflect for a physical move, Light Screen for a special one.
+Screened screenedAt(const BattleState &s, std::uint8_t target, const Move &m) {
+	if (m.kind == MoveKind::Status) {
+		return Screened::None;
+	}
+	return screensAt(s, target)[m.kind == MoveKind::Physical ? kReflect : kLightScreen];
+}
+
 // Jump Kick's crash on a miss: the user loses half the damage the hit would have dealt, at most half the target's
 // maximum HP; at a target its type cannot touch, half the target's maximum HP. No pass (battle.md, Jump Kick).
 Result<void> crashed(Context &c, std::uint8_t target, Action &a, std::uint8_t random) {
@@ -632,6 +663,9 @@ Result<void> crashed(Context &c, std::uint8_t target, Action &a, std::uint8_t ra
 	Battler &self = s.battlers[c.who], &foe = s.battlers[target];
 	if (self.ability == Ability::MagicGuard || self.ability == Ability::Reckless) {
 		return fail("battle: Jump Kick's crash with Magic Guard or Reckless is not measured");
+	}
+	if (screenedAt(s, target, c.move) != Screened::None) {
+		return fail("battle: Jump Kick's crash at a side with a screen is not measured");
 	}
 	const std::uint16_t most = foe.maxHp / kCrashShare;
 	if (untouched(c.move, foe, c.data.types)) {
@@ -677,7 +711,9 @@ bool spreadHit(const BattleState &s, std::uint8_t who, std::uint8_t target, cons
 
 // Gyro Ball's power at `target` (battle.md, Gyro Ball), from the speeds the last compare stored. A speed changed since
 // that compare is refused: whether the game compares again first is not measured.
-Result<std::uint16_t> gyroBallPower(const BattleState &s, const Move &, std::uint8_t who, std::uint8_t target) {
+Result<std::uint16_t> gyroBallPower(const Context &c, const Move &, std::uint8_t target) {
+	const BattleState &s = c.state;
+	const std::uint8_t who = c.who;
 	for (std::uint8_t b : {who, target}) {
 		if (s.compared[b] != orderSpeed(s.battlers[b])) {
 			return fail(std::format("battle: Gyro Ball with battler {}'s speed changed since the last compare is not "
@@ -688,16 +724,26 @@ Result<std::uint16_t> gyroBallPower(const BattleState &s, const Move &, std::uin
 }
 
 // Wake-Up Slap's power: doubled at a sleeping target (battle.md, Wake-Up Slap).
-Result<std::uint16_t> slapPower(const BattleState &s, const Move &m, std::uint8_t, std::uint8_t target) {
-	const bool asleep = (s.battlers[target].status & kSleepTurns) != 0;
+Result<std::uint16_t> slapPower(const Context &c, const Move &m, std::uint8_t target) {
+	const bool asleep = (c.state.battlers[target].status & kSleepTurns) != 0;
 	return static_cast<std::uint16_t>(asleep ? m.power * kSlapTenths / kTenths : m.power);
 }
 
+// Low Kick and Grass Knot's power: by the target's weight (battle.md, Low Kick and Grass Knot).
+Result<std::uint16_t> weightPower(const Context &c, const Move &, std::uint8_t target) {
+	const std::uint16_t species = c.state.battlers[target].species;
+	if (species >= c.data.weights.size()) {
+		return fail(std::format("battle: no weight for species {}", species));
+	}
+	return powerByWeight(c.data.weights[species]);
+}
+
 // The moves whose power is worked out at their use.
-using PowerHook = Result<std::uint16_t> (*)(const BattleState &, const Move &, std::uint8_t who, std::uint8_t target);
-constexpr std::array<std::pair<Effect, PowerHook>, 2> kPowerHooks{{
+using PowerHook = Result<std::uint16_t> (*)(const Context &, const Move &, std::uint8_t target);
+constexpr std::array<std::pair<Effect, PowerHook>, 3> kPowerHooks{{
 	{Effect::GyroBall, gyroBallPower},
 	{Effect::WakeUpSlap, slapPower},
+	{Effect::WeightPower, weightPower},
 }};
 
 // The move as it strikes `target`: its record, with the power a hook works out.
@@ -708,7 +754,7 @@ Result<Move> poweredAt(const Context &c, std::uint8_t target) {
 	}
 	for (const auto &[effect, hook] : kPowerHooks) {
 		if (m.effect == effect) {
-			auto power = hook(c.state, m, c.who, target);
+			auto power = hook(c, m, target);
 			if (!power) {
 				return std::unexpected(power.error());
 			}
@@ -762,7 +808,7 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 		if (!struck) {
 			return std::unexpected(struck.error());
 		}
-		auto d = damage(self, foe, *struck, c.data.types, a.critical, random, spread);
+		auto d = damage(self, foe, *struck, c.data.types, a.critical, random, spread, screenedAt(s, target, *struck));
 		if (!d) {
 			return std::unexpected(d.error());
 		}
@@ -851,7 +897,7 @@ Result<void> playMultiHit(Context &c) {
 				break;
 			}
 		}
-		auto d = damage(self, foe, c.move, c.data.types, critical, random);
+		auto d = damage(self, foe, c.move, c.data.types, critical, random, false, screenedAt(c.state, target, c.move));
 		if (!d) {
 			return std::unexpected(d.error());
 		}
@@ -1133,6 +1179,9 @@ Result<void> playFutureSight(Context &c) {
 	if (!a.hit) {
 		(void)s.rng.next();  // the accuracy draw; it fails either way
 	} else {
+		if (screenedAt(s, target, c.move) != Screened::None) {
+			return fail("battle: Future Sight at a side with a screen is not measured");
+		}
 		auto d = foreseenDamage(s.battlers[c.who], s.battlers[target], c.move, randomFactor(s));
 		if (!d) {
 			return std::unexpected(d.error());
@@ -1319,6 +1368,52 @@ Result<void> playChant(Context &c) {
 	return {};
 }
 
+// Reflect and Light Screen: no draw, a pass if it takes and one at the end, as Lucky Chant; it fails while the side has
+// it (battle.md, Reflect and Light Screen). Light Clay's longer screen is refused.
+Result<void> playScreen(Context &c) {
+	if (c.state.battlers[c.who].item == kLightClay) {
+		return fail("battle: a screen with Light Clay is not measured");
+	}
+	const Screen screen = c.move.effect == Effect::Reflect ? kReflect : kLightScreen;
+	std::uint8_t &left = c.state.screens[c.who % kSides][screen];
+	Action a = actionOf(c, c.who);
+	a.hit = left == 0;
+	if (a.hit) {
+		left = kScreenTurns;
+		pass(c.state);
+	}
+	c.turn.actions.push_back(a);
+	pass(c.state);
+	return {};
+}
+
+// Morning Sun, Synthesis and Moonlight with no weather (the engine plays none): no draw; the user heals half its maximum
+// HP, a pass if it heals and one at the end; it fails at full HP (battle.md, Morning Sun).
+Result<void> playMorningSun(Context &c) {
+	Battler &self = c.state.battlers[c.who];
+	Action a = actionOf(c, c.who);
+	a.hit = self.hp < self.maxHp;
+	if (a.hit) {
+		self.hp = static_cast<std::uint16_t>(std::min<std::uint32_t>(self.hp + self.maxHp / kSunlessHealShare, self.maxHp));
+		pass(c.state);
+	}
+	c.turn.actions.push_back(a);
+	pass(c.state);
+	return {};
+}
+
+// Feint works only at a target that protected itself this turn; the engine plays no Protect, so it fails after the
+// accuracy draw, with the pass at the end (battle.md, Feint).
+Result<void> playFeint(Context &c) {
+	const std::uint8_t target = aimAt(c.state, c.who, c.choice.target);
+	Action a = actionOf(c, target);
+	a.hit = false;
+	(void)c.state.rng.next();  // the accuracy draw; it fails either way
+	c.turn.actions.push_back(a);
+	pass(c.state);
+	return {};
+}
+
 // Teleport fails in a trainer's battle: no draw, the pass at the end (battle.md, Teleport).
 Result<void> playTeleport(Context &c) {
 	if (c.state.kind != Kind::Trainer) {
@@ -1346,6 +1441,9 @@ const Family kStatFamily{.handler = playStat, .chosen = true, .bothFoes = true, 
 const Family kBideFamily{.handler = playBide, .user = true};
 const Family kLockFamily{.handler = playLock, .chosen = true};
 const Family kChantFamily{.handler = playChant, .userSide = true};
+const Family kScreenFamily{.handler = playScreen, .userSide = true};
+const Family kMorningSunFamily{.handler = playMorningSun, .user = true};
+const Family kFeintFamily{.handler = playFeint, .chosen = true};
 const Family kFocusFamily{.handler = playFocus, .user = true};
 const Family kTeleportFamily{.handler = playTeleport, .user = true};
 const Family kForesightFamily{.handler = playForesight, .chosen = true};
@@ -1360,7 +1458,7 @@ const Family kMetronomeFamily{.handler = playMetronome, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 73> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 79> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -1431,9 +1529,15 @@ const std::array<std::pair<Effect, const Family *>, 73> kFamilies{{
 	{Effect::AquaRing, &kAquaRingFamily},
 	{Effect::Minimize, &kStatFamily},
 	{Effect::WakeUpSlap, &kDamageFamily},
+	{Effect::Reflect, &kScreenFamily},
+	{Effect::MorningSun, &kMorningSunFamily},
+	{Effect::Feint, &kFeintFamily},
+	{Effect::LightScreen, &kScreenFamily},
+	{Effect::WeightPower, &kDamageFamily},
 	{Effect::FollowMe, &kFollowFamily},
 	{Effect::Metronome, &kMetronomeFamily},
 	{Effect::RaiseAllChance, &kDamageFamily},
+	{Effect::RaiseAttackChance, &kDamageFamily},
 }};
 
 const Family *familyOf(const Move &m) {
@@ -1564,7 +1668,7 @@ Result<void> pursue(BattleState &state, std::uint8_t who, std::uint8_t slot, std
 		a.critical = criticalHit(state, who, target);
 	}
 	const std::uint8_t random = randomFactor(state);
-	auto d = damage(self, foe, m, data.types, a.critical, random);
+	auto d = damage(self, foe, m, data.types, a.critical, random, false, screenedAt(state, target, m));
 	if (!d) {
 		return std::unexpected(d.error());
 	}

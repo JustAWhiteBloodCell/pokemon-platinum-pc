@@ -684,6 +684,36 @@ same, 17 raises.
 **Not measured, refused by the engine:** Serene Grace on the user; the AI with these moves under flags other than 0,
 1, 2, 3 and 7.
 
+## Low Kick and Grass Knot
+
+**Effect 196** (Low Kick 67, Grass Knot 447; power 1 in the move record) deals damage as plain damage with a power from
+the target's weight in hectograms, the Pokédex's list by species (pokedex.md): the first row of the table at 0x0226E5F0
+whose limit is at least the weight, (100, 20), (250, 40), (500, 60), (1000, 80), (2000, 100), else 120. It makes the
+draws of plain damage and no other. The trainer AI's estimate uses the same power, and flag 0 makes a third load of the
+target's ability for Wonder Guard after the two of plain damage (`~/pt-explainer/out/effect-196.txt`).
+
+`confirmed`: `battle_doubles.py`'s weight cases, Low Kick and Grass Knot beside Tackle for the player battlers against
+Tackle and Growl or Leer, and for Magnemite and Ralts, six turns at 300 HP: 12 cases, 72 of 72 turns the same, every
+foe choice the game's. Only the bands of 20 (Magnemite and Ralts) and 40 (Turtwig) come up; the rest of the
+table is the explainer's reading (`likely`).
+
+**Not measured:** a battler whose weight the game changed in the battle (the game keeps it in the battler record at
++0x20, read at the start; the engine reads the species' list); the AI with these moves under flags other than 0, 1, 2,
+3 and 7, which the engine refuses.
+
+## Metal Claw
+
+**Effect 139** (Metal Claw 232, chance 10; Meteor Mash 309, chance 20) is AncientPower's chance with one stage: after a
+hit, one draw from 0x022538B3, and below the chance mod 100 with the target standing the user's attack rises by 1, not
+past 12 (`~/pt-explainer/out/effect-139.txt`).
+
+`confirmed`: `battle_doubles.py`'s claw cases, Metal Claw and Meteor Mash beside Tackle for the player battlers against
+Tackle and Growl or Leer, and for Magnemite and Ralts, eight turns at 300 HP: 12 cases, 96 of 96 turns the same, at
+least 14 raises.
+
+**Not measured, refused by the engine:** Serene Grace on the user; the AI with these moves under flags other than 0,
+1, 2, 3 and 7.
+
 ## Aqua Ring
 
 **Effect 251** (Aqua Ring, move 392, on the user) makes no draw. It fails while its user carries bit 0x1000000 of its
@@ -911,6 +941,66 @@ double battle's turn order. The synthetic tests cover Keen Eye and a fallen targ
 
 **Not measured, refused by the engine:** Serene Grace on the user, Shield Dust, Clear Body, White Smoke and Hyper
 Cutter (attack) on the target, and AI flag 2 with effect 70.
+
+## Reflect and Light Screen
+
+**Effects 65 and 35** (Reflect 115 and Light Screen 113, on the user's side) make no draw. Each sets its bit in the
+user's side word (ctx+0x1BC + 4 x side: 0x01 Reflect, 0x02 Light Screen) with five turns in the side record (ctx+0x1C4
++ 8 x side, bits 2-4 and 7-9), and fails while the bit is set. Light Clay (item 269, hold effect 0x61, parameter 3)
+makes eight turns; the engine refuses it. The engine plays a pass when it takes and one at the end, as Lucky Chant.
+
+**The damage.** In the damage routine (0x0225A280), the defender's side word cuts a physical move by Reflect and a
+special one by Light Screen after the burn's half and before the spread 3/4: by 2/3 in a double battle while both
+battlers of the defender's side stand, else by half, rounded down. A critical hit skips it, and a confusion self-hit
+meets none. The explainer reads effect 0xBA (Brick Break) skipping it too.
+
+**The countdown.** Phase 9 of the turn's end lowers Reflect's count for side 0 then side 1, then Light Screen's, then
+Mist's, Safeguard's, Tailwind's and Lucky Chant's, with no draw; at 0 the bit goes. A faint or a switch leaves the
+screen (`guess`: no clear but the countdown was found).
+
+**The AI.** The damage estimates of flags 1 and 7 meet the target's side's screens as a hit does (with them, 152 of the
+152 turns below give the game's choices; without, 104). Flag 0 scores -8 while the AI's own side has the screen, after
+the sound load. Flag 2 draws by the AI's HP
+and the class of the target's last move (command 94); flag 3 draws once on the first turn: the engine refuses flags 2
+and 3 with these moves. The explainer's readings are `~/pt-explainer/out/effect-35.txt`, `effect-65.txt` and
+`screens-damage.txt`.
+
+`confirmed`: `battle_doubles.py`'s screen cases, Reflect and Light Screen for the player battlers against Thunder Shock
+and Tackle and against Tackle and Growl, ten turns at 300 HP; for Magnemite and Ralts against Tackle and Thunder Shock;
+and Light Screen and Reflect for Magnemite at 300 HP beside Ralts at 8, so after Ralts faints its screens halve, eight
+turns: 16 cases, 152 of 152 turns the same, the screens set, failing while up, cut and run out, with critical hits among
+them. The replay carries the screens' turns from the engine's last turn, as the record does not hold them.
+
+**Not measured:** Light Clay; Jump Kick's crash and Future Sight at a side with a screen, which the engine refuses; a
+move at the user's own ally meeting its side's screen.
+
+## Morning Sun
+
+**Effect 132** (Morning Sun 234, Synthesis 235, Moonlight 236, on the user) makes no draw. With no weather (the engine
+plays none) the user heals half its maximum HP, rounded down, not past the maximum; at full HP it fails. The engine
+plays a pass when it heals and one at the end. The explainer reads sun giving 2/3 and other weather 1/4 (`guess`), and
+Cloud Nine or Air Lock counting as no weather. The AI: flag 0 scores -8 at full HP after the sound load; flag 2 reads the
+weather and the AI's HP with up to two draws, which the engine refuses (`~/pt-explainer/out/effect-132.txt`).
+
+`confirmed`: `battle_doubles.py`'s sun cases, Morning Sun and Synthesis for the player battlers against Tackle and
+Growl or Leer, Moonlight and Morning Sun for Magnemite and Ralts, every battler at 150 of 300 HP, eight turns: 12
+cases, 96 of 96 turns the same, 43 heals, every foe choice the game's.
+
+**Not measured:** weather, Cloud Nine and Air Lock; the AI with these moves under flags 2 and 3, which the engine
+refuses.
+
+## Feint
+
+**Effect 223** (Feint 364, power 50, priority 2) deals damage only at a target that protected itself this turn (bit
+0x04 of the target's word at ctx+0x1D4 + 0x40 x target), lifting the protection. The engine plays no Protect, so Feint
+always fails: one draw at 0x0224F231, the accuracy draw, then the pass at the end. The AI scores it as plain damage:
+two loads under flag 0, its estimate under flags 1 and 7 (`~/pt-explainer/out/effect-223.txt`).
+
+`confirmed`: `battle_doubles.py`'s feint cases, Feint beside Tackle for the player battlers against Tackle and Growl or
+Leer, and for Magnemite and Ralts, six turns at 300 HP: 12 cases, 72 of 72 turns the same, every foe choice the game's.
+
+**Not measured:** Feint at a protected target (no Protect in the engine); the AI's flag 2 block for it (up to three
+draws, `guess`: whether the target will protect), which the engine refuses with flag 3.
 
 ## Lucky Chant
 

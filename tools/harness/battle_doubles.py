@@ -405,6 +405,62 @@ CASES.update({
 	                              {**PLAYER, **moves(1, METRONOME, 33), **moves(3, 33, METRONOME), **SOLID})
 	   for k in range(6)},
 })
+# Low Kick (67) and Grass Knot (447), effect 196: power from the target's weight. Beside Tackle for the player battlers
+# against Tackle and Growl or Leer, and for Magnemite and Ralts. Six turns at 300 HP.
+LOW_KICK, GRASS_KNOT = 67, 447
+CASES.update({
+	**{f"weight-player{k}": Case((0x4C000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+	                             {**moves(0, LOW_KICK, 33), **moves(2, GRASS_KNOT, 33), **SOLID}) for k in range(6)},
+	**{f"weight-foes{k}": Case((0x4D000000 + 0x30516A1 * k) & 0xFFFFFFFF, 6,
+	                           {**PLAYER, **moves(1, LOW_KICK, 33), **moves(3, 33, GRASS_KNOT), **SOLID})
+	   for k in range(6)},
+})
+# Metal Claw (232, chance 10) and Meteor Mash (309, chance 20), effect 139: a chance to raise the user's attack by one.
+# Beside Tackle for the player battlers and for Magnemite and Ralts. Eight turns.
+METAL_CLAW, METEOR_MASH = 232, 309
+CASES.update({
+	**{f"claw-player{k}": Case((0x4E000000 + 0x2F4051F * k) & 0xFFFFFFFF, 8,
+	                           {**moves(0, METAL_CLAW, 33), **moves(2, METEOR_MASH, 33), **SOLID}) for k in range(6)},
+	**{f"claw-foes{k}": Case((0x4F000000 + 0x30516A1 * k) & 0xFFFFFFFF, 8,
+	                         {**PLAYER, **moves(1, METAL_CLAW, 33), **moves(3, 33, METEOR_MASH), **SOLID})
+	   for k in range(6)},
+})
+# Reflect (115, effect 65) and Light Screen (113, effect 35): five turns of cut physical or special damage at the user's
+# side. For the player battlers against Thunder Shock and Tackle; for Magnemite and Ralts against Tackle and Thunder
+# Shock; ten turns at 300 HP. And with Ralts at 8 HP and Magnemite at 300, the player battlers at their own HP, so a
+# lone Magnemite's screen halves: eight turns.
+REFLECT, LIGHT_SCREEN = 115, 113
+CASES.update({
+	**{f"screen-player{k}": Case((0x50000000 + 0x2F4051F * k) & 0xFFFFFFFF, 10,
+	                             {**moves(0, REFLECT, 33), **moves(2, LIGHT_SCREEN, 33), **moves(1, THUNDERSHOCK, 33),
+	                              **moves(3, 33, 45), **SOLID}) for k in range(6)},
+	**{f"screen-foes{k}": Case((0x51000000 + 0x30516A1 * k) & 0xFFFFFFFF, 10,
+	                           {**moves(0, 33), **moves(2, THUNDERSHOCK, 33), **moves(1, REFLECT, 33),
+	                            **moves(3, 33, LIGHT_SCREEN), **SOLID}) for k in range(6)},
+	**{f"screen-alone{k}": Case((0x52000000 + 0x30516A1 * k) & 0xFFFFFFFF, 8,
+	                            {**moves(0, 33), **moves(2, THUNDERSHOCK, 33), **moves(1, LIGHT_SCREEN, REFLECT, 33),
+	                             **moves(3, 33), (1, HP): u16(300), (1, MAX_HP): u16(300), (3, HP): u16(8)})
+	   for k in range(4)},
+})
+# Morning Sun (234), Synthesis (235) and Moonlight (236), effect 132, with no weather: half the maximum HP back. Beside
+# Tackle, every battler at 150 of 300 HP, for the player battlers and for Magnemite and Ralts. Eight turns.
+MORNING_SUN, SYNTHESIS, MOONLIGHT = 234, 235, 236
+CASES.update({
+	**{f"sun-player{k}": Case((0x53000000 + 0x2F4051F * k) & 0xFFFFFFFF, 8,
+	                          {**moves(0, MORNING_SUN, 33), **moves(2, SYNTHESIS, 33), **SOLID, **HALF}) for k in range(6)},
+	**{f"sun-foes{k}": Case((0x54000000 + 0x30516A1 * k) & 0xFFFFFFFF, 8,
+	                        {**PLAYER, **moves(1, MOONLIGHT, 33), **moves(3, 33, MORNING_SUN), **SOLID, **HALF})
+	   for k in range(6)},
+})
+# Feint (364, effect 223, priority 2): damage only at a target that protected itself this turn, so here it fails. Beside
+# Tackle for the player battlers against Tackle and Growl or Leer, and for Magnemite and Ralts. Six turns at 300 HP.
+FEINT = 364
+CASES.update({
+	**{f"feint-player{k}": Case((0x80000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+	                            {**moves(0, FEINT, 33), **moves(2, FEINT, 33), **SOLID}) for k in range(6)},
+	**{f"feint-foes{k}": Case((0x81000000 + 0x30516A1 * k) & 0xFFFFFFFF, 6,
+	                          {**PLAYER, **moves(1, FEINT, 33), **moves(3, 33, FEINT), **SOLID}) for k in range(6)},
+})
 # Gyro Ball (360, effect 219: power 25 x the target's speed / the user's + 1, at most 150, from the speeds the last
 # turn-order compare stored). For both player battlers against Tackle and Growl or Leer, at their own speed and at speed
 # 20 (the turn's first compare stores it before any move); and for Magnemite beside Ralts with Gyro Ball and Tackle.

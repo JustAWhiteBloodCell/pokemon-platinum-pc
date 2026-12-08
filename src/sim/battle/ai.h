@@ -38,6 +38,8 @@ struct Lasting {
 	const Battler *fallenPartner = nullptr;
 	bool settled = false;  // self came in before this turn: Fake Out fails (battle.md, Fake Out)
 	bool mudSport = false;  // a battler carries Mud Sport's mark: Electric estimates are halved (battle.md, Mud Sport)
+	std::array<bool, 2> screened{};
+	Screens targetScreens{};  // what the target's side's screens make of a physical and a special estimate  // Reflect and Light Screen (kReflect, kLightScreen) are on self's side (battle.md, Reflect and Light Screen)
 };
 [[nodiscard]] Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battler &target,
                                                     std::uint32_t flags, std::uint32_t turn, const Data &data,

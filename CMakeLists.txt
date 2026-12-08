@@ -268,7 +268,7 @@ add_test(NAME field COMMAND field_test)
 # The battle engine, by module (docs/design/battle-engine.md; docs/re/battle.md).
 add_library(pt_battle STATIC src/sim/battle/state.cpp src/sim/battle/data.cpp src/sim/battle/damage.cpp
 	src/sim/battle/party.cpp src/sim/battle/effects.cpp src/sim/battle/ai.cpp src/sim/battle/turn.cpp)
-target_link_libraries(pt_battle PUBLIC pt_battledata pt_species pt_fs)
+target_link_libraries(pt_battle PUBLIC pt_battledata pt_species pt_dex pt_fs)
 foreach(module state damage party effects ai turn)
 	add_executable(battle_${module}_test tests/battle_${module}_test.cpp)
 	target_link_libraries(battle_${module}_test PRIVATE pt_battle pt_fs)
