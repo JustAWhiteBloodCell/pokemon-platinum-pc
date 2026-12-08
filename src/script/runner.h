@@ -45,7 +45,7 @@ struct SoundLength {
 struct MemberNote {
 	std::uint16_t species = 0;
 	std::uint8_t gender = 0, language = 0, version = 0;
-	std::array<std::uint16_t, 11> name{};  // 0xFFFF after the last
+	std::array<std::uint16_t, kPokemonNameSlots> name{};  // kNameEnd after the last
 };
 using MemberNoteOf = std::function<std::optional<MemberNote>(std::uint16_t slot)>;
 using SoundOf = std::function<rom::Result<std::optional<SoundLength>>(std::uint16_t number)>;

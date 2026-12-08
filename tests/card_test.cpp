@@ -64,6 +64,25 @@ void records() {
 	broken[0x20] ^= 1;
 	PT_CHECK(!formats::readRecords(broken));
 	PT_CHECK(!formats::readRecords(std::span(bytes).first(0x1B0)));
+
+	// Written back with the same key: the result reads as the new values.
+	Records next = values;
+	next[1] = 5;
+	next[0x93] = 0xFFFF;
+	auto stored = sealed(values, 0x1234);
+	auto written = formats::writeRecords(stored, next);
+	PT_CHECK(written && *written == sealed(next, 0x1234));
+	PT_CHECK(written && formats::readRecords(*written) == next);
+	PT_CHECK(formats::writeRecords(stored, values) == stored);
+	// A new game's section of zeros takes key 0.
+	const std::array<std::uint8_t, formats::recordsBytes> blank{};
+	auto fresh = formats::writeRecords(blank, next);
+	PT_CHECK(fresh && *fresh == sealed(next, 0) && formats::readRecords(*fresh) == next);
+	Records wide = values;
+	wide[0x47] = 0x10000;
+	PT_CHECK(!formats::writeRecords(stored, wide));
+	PT_CHECK(!formats::writeRecords(broken, values));
+	PT_CHECK(!formats::writeRecords(std::span(bytes).first(0x1B0), values));
 }
 
 void moments() {

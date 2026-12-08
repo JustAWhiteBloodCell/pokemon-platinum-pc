@@ -108,6 +108,9 @@ inline constexpr std::size_t savedFlagBytes = 364;      // flags 0-2911; flag 0 
 // polish words, then the signature) and section 20 (the records, stored encrypted).
 inline constexpr std::size_t cardCaseBytes = 0x620, recordsBytes = 0x1BC, recordCount = 0x94;
 inline constexpr std::size_t kStoreBytes = 200;  // section 12's store (game-scripts.md, Command 133)
+// The Fashion Case (game-scripts.md, Commands 466 and 469; saves.md): a 4-bit count for each accessory below
+// kCountedAccessories, eight to a word, then from + 0x28 a byte for each backdrop.
+inline constexpr std::size_t kCountedAccessories = 61, kBackdrops = 18;
 inline constexpr std::size_t signatureAt = 0x20, signatureBytes = 0x600;
 
 // The bag's pockets, in the order of the bag screen's tabs (docs/re/saves.md, "Bag").
@@ -166,6 +169,8 @@ struct Save {
 	std::uint64_t started = 0, fameEntered = 0;
 	std::array<std::uint8_t, cardCaseBytes> cardCase{};
 	std::array<std::uint8_t, recordsBytes> records{};  // as stored
+	std::array<std::uint8_t, kCountedAccessories> accessories{};  // the Fashion Case's counts
+	std::array<std::uint8_t, kBackdrops> backdrops{};  // the order each was got in, or 0x12 for none
 	// What the card's stars test (trainer-card.md, Stars): section 23's first ten u16 (block 0 + 0x68E0) and section
 	// 12's word at block 0 + 0x3CE8.
 	std::array<std::uint16_t, 10> starValues{};
@@ -201,6 +206,10 @@ struct Save {
 // Section 20's records, decrypted (trainer-card.md, Records): ids below 0x47 are u32, the rest u16. Refused: a
 // checksum that does not match the decrypted bytes.
 Result<std::array<std::uint32_t, recordCount>> readRecords(Bytes section);
+// `section` with its records set to `records` and encrypted again with its own key; the bytes past the records stay.
+// A section of zeros (a new game's) is taken as all records 0 with key 0. Refused: a section of another size, a
+// checksum that does not match, a u16 record past 16 bits.
+Result<std::array<std::uint8_t, recordsBytes>> writeRecords(Bytes section, const std::array<std::uint32_t, recordCount> &records);
 
 // Sets species `species`' bit in `bits`; species 0 and those past the bits are left alone.
 void setDexBit(std::array<std::uint8_t, dexBytes> &bits, std::uint16_t species);

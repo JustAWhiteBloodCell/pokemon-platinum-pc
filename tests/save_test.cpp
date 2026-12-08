@@ -205,6 +205,11 @@ void writes() {
 	s->dexNational = 5;
 	s->profileMark = true;
 	s->options = 0x4ED2;
+	s->records[0] = 0x5A;
+	s->accessories[0] = 9;
+	s->accessories[7] = 3;
+	s->accessories[60] = 2;
+	s->backdrops[17] = 0;
 	auto out = formats::writeSave(base, *s);
 	PT_CHECK(out.has_value());
 	if (!out)
@@ -219,6 +224,11 @@ void writes() {
 	PT_CHECK(rom::le32(rom::Bytes(*out), 0x1288) == 4 && rom::le32(rom::Bytes(*out), 0x128C) == 6);
 	PT_CHECK(r->dexGiven == 1 && r->dexNational == 5 && r->profileMark && (rom::Bytes(*out)[0x1643] == 5));
 	PT_CHECK(r->options == 0x4ED2);
+	PT_CHECK(r->records == s->records && r->accessories == s->accessories && r->backdrops == s->backdrops);
+	// Accessory 60's count is nibble 4 of the case's eighth word, the low half of its byte 2; the high half, past the
+	// counted ids, is left as it was (the read took the upper half, the write went to the lower).
+	PT_CHECK(rom::Bytes(*out)[0x4E38 + 0x1E] == ((rom::Bytes(base)[saveHalfSize + 0x4E38 + 0x1E] & 0xF0) | 2));
+	PT_CHECK(rom::Bytes(*out)[0x4E38 + 0x28 + 17] == 0);
 	PT_CHECK(r->variable(0x411F) == 0x1234 && r->flag(1) == false && r->flag(2911) == true);
 	PT_CHECK((r->pockets[0] == std::vector<formats::ItemSlot>{{1, 5}}) && r->pockets[7].empty() &&
 	         r->pockets[1] == s->pockets[1] && rom::le32(rom::Bytes(*out), 0x630 + 8) == 0);
@@ -438,12 +448,17 @@ void blockZero() {
 	test::put32(b, 0x3CE8, 50);
 	b[0x4470] = 9;
 	b[0x4470 + 199] = 4;
+	test::put32(b, 0x4E38, 0x90000003);  // accessory 0 has 3, accessory 7 has 9
+	b[0x4E38 + 0x28] = 0x12;
+	b[0x4E38 + 0x28 + 17] = 1;
 	auto s = formats::readBlockZero(b);
 	PT_CHECK(s && s->money == 3500 && s->region == 2 && s->started == 820584273);
 	PT_CHECK(s && s->fameEntered == (std::uint64_t{1} << 32 | 1005167133));
 	PT_CHECK(s && s->cardCase[0] == 140 && s->cardCase.back() == 0xAB && s->records.back() == 0x12);
 	PT_CHECK(s && s->starValues[4] == 100 && s->starWord == 50);
 	PT_CHECK(s && s->store.front() == 9 && s->store.back() == 4 && s->store[1] == 0);
+	PT_CHECK(s && s->accessories[0] == 3 && s->accessories[7] == 9 && s->accessories[1] == 0);
+	PT_CHECK(s && s->backdrops[0] == 0x12 && s->backdrops[17] == 1);
 	b.pop_back();
 	PT_CHECK(!formats::readBlockZero(b));
 }

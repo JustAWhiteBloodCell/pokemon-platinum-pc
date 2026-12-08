@@ -1344,8 +1344,8 @@ below it, so a record past its cap falls to it. A record below 0x47 (u32) stops 
 ARM9 table at 0x02100984 (one byte a record) is 1 and at 999,999 when it is 0; a u16 record at 65,535 and 9,999. Seen:
 0x31 and 0x46 stop at 999,999, 0x3A stays at 999,999,999 and record 1 went past 999,999; 0x73, 0x74 and 0x75 stop at
 9,999. The script goes on in the same frame. The engine keeps the records in `ScriptState::records` (record 1 is
-`score`), read from the save when play starts, and the caps from the table (`script::recordCaps`); play does not
-write them to the save yet (O102).
+`score`), read from the save when play starts and written back when play saves ([saves.md](saves.md#saving-from-play)),
+and the caps from the table (`script::recordCaps`).
 
 **Command 293** (`confirmed` by `tools/harness/script_rivalbattle.py`, from `battle-jit.dst`, the opening's battle on
 Route 201, which script 12 started with `293 0x353`; the explainer named the routines and the steps). One operand, a
@@ -1381,8 +1381,8 @@ one value, a backdrop id 0-17. The 18 bytes at the case + 0x28 are by backdrop: 
 gets the number already owned, so the bytes record the order they came in. Backdrop 0 became 0, backdrop 5 became 1,
 and a second 469 (0) changed nothing. 18 or more stops the game (`likely`). Jubilife's script 4 gives ten accessories
 and three backdrops this way after its battle. The engine keeps both in `ScriptState` (`accessories`, `backdrops`)
-and refuses the ids that stop the game. Play's save file does not write them yet: where the block is in the save file
-was not measured (O102).
+and refuses the ids that stop the game. The case is block 0 + 0x4E38 in the save file; play reads it at the start and
+writes it when it saves ([saves.md](saves.md#saving-from-play)).
 
 **Command 348** (`confirmed` by `tools/harness/script_badge.py`, from the test-bed script; the explainer named the
 routine). One value, a badge 0-7: it sets that badge's bit in the badge byte (block 0 +0x82, 0x0227E232, the
@@ -1400,8 +1400,8 @@ read the score where the adding routine (0x0202CFEC) gets it back from its read 
 0x0202D002, r0). With 608 (23), (0), (26), (23) the score read was 0, 30, 31 and 531, so events 23, 0 and 26 give 30,
 1 and 500. With the first read made 99,999,980, the next two reads were 99,999,999. An event of 51 or more stops the
 game (the explainer's reading, `likely`); the engine refuses it. Roark's script gives event 23 after his battle. The
-engine keeps the score in `ScriptState::score`, and play gives the runner the table read from the ROM. The save file
-does not get the score yet (O102).
+engine keeps the score in `ScriptState::score`, and play gives the runner the table read from the ROM. Play reads the
+score from the save's record 1 and writes it back there ([saves.md](saves.md#saving-from-play)).
 
 **Commands 217, 340-342, 668, 836 and 838: the look chooser** (`confirmed` by `tools/harness/script_looks.py`, from
 the test-bed script; the explainer named the routines and the tables). Oreburgh's person 0 of zone 48 (file 53,

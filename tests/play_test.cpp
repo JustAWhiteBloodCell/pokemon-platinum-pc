@@ -359,6 +359,17 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 	s.dexNational = 1;
 	s.profileMark = true;
 	s.options = 0x0402;  // fast text, frame 1
+	std::array<std::uint32_t, formats::recordCount> records{};
+	records[script::kScoreRecord] = 40;
+	records[5] = 7;
+	records[0x50] = 9;
+	auto sealed = formats::writeRecords(std::array<std::uint8_t, formats::recordsBytes>{}, records);
+	PT_CHECK(sealed.has_value());
+	if (sealed)
+		s.records = *sealed;
+	s.accessories[3] = 2;
+	s.backdrops.fill(script::kBackdropNotOwned);
+	s.backdrops[4] = 0;
 	auto file = formats::writeSave(blankChip(), s);
 	PT_CHECK(file.has_value());
 	auto save = file ? formats::readSave(*file) : blank;
@@ -370,6 +381,12 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 	PT_CHECK(apps::startFromSave(*save, options).has_value());
 	PT_CHECK(options.scripts.dexGiven && options.scripts.section7Mark == 1 && options.scripts.profileMark);
 	PT_CHECK(options.scripts.options == 0x0402);
+	PT_CHECK(options.scripts.score == 40 && options.scripts.records[5] == 7 && options.scripts.records[0x50] == 9);
+	PT_CHECK(options.scripts.accessories[3] == 2 && options.scripts.backdrops[4] == 0 && options.scripts.backdrops[0] == 0x12);
+	options.scripts.score = 41;  // as 608 would leave it
+	options.scripts.records[5] = 8;
+	options.scripts.accessories[3] = 3;
+	options.scripts.backdrops[0] = 1;
 	options.saveFile = *file;
 	auto game = apps::Game::create(image, options);
 	PT_CHECK(game.has_value());
@@ -391,6 +408,11 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 	         back->money == 3000 && back->pockets[1] == save->pockets[1] && back->party.size() == 1);
 	PT_CHECK(back && back->playHours == 13 && back->playMinutes == 1 && back->playSeconds == 10);
 	PT_CHECK(back && back->dexGiven == 1 && back->dexNational == 1 && back->profileMark && back->options == 0x0402);
+	if (back) {
+		auto kept = formats::readRecords(back->records);
+		PT_CHECK(kept && (*kept)[script::kScoreRecord] == 41 && (*kept)[5] == 8 && (*kept)[0x50] == 9);
+		PT_CHECK(back->accessories[3] == 3 && back->backdrops[0] == 1 && back->backdrops[4] == 0);
+	}
 	if (back && back->party.size() == 1) {
 		const formats::PartyMember &p = back->party[0];
 		PT_CHECK(p.species() == 387 && p.hp() == 20 && p.maxHp() == 23 && p.move(0) == 33 && p.pp(0) == 35 &&
@@ -488,7 +510,8 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 }
 
 // With PT_SAVE and PT_SAVE_OUT set: the player's save, a Master Ball given, a step east into the grass from where it
-// stands and a catch, saved by play into PT_SAVE_OUT for the harness to load (saves.md, Saving from play).
+// stands and a catch, saved by play into PT_SAVE_OUT for the harness to load (saves.md, Saving from play). Before play
+// starts, the score gains 3, record 5 gains 1, accessory 3 has 2 and backdrop 17 is got next, as scripts would leave them.
 void playersSaveCatch(const rom::Image &image, const apps::PlayOptions &base) {
 	const char *in = std::getenv("PT_SAVE");
 	const char *out = std::getenv("PT_SAVE_OUT");
@@ -509,6 +532,13 @@ void playersSaveCatch(const rom::Image &image, const apps::PlayOptions &base) {
 	PT_CHECK(start && apps::startFromSave(*start, o));
 	if (!start)
 		return;
+	o.scripts.score += 3;
+	++o.scripts.records[5];
+	o.scripts.accessories[3] = 2;
+	o.scripts.backdrops[17] = static_cast<std::uint8_t>(
+		std::ranges::count_if(o.scripts.backdrops, [](std::uint8_t b) { return b != script::kBackdropNotOwned; }));
+	std::printf("play_test: score %u, record 5 %u, backdrop 17 %u\n", o.scripts.score, o.scripts.records[5],
+	            o.scripts.backdrops[17]);
 	o.saveFile = *given;
 	auto g = apps::Game::create(image, o);
 	PT_CHECK(g.has_value());

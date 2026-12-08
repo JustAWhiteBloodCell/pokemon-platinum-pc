@@ -1520,7 +1520,11 @@ rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options)
 			return std::unexpected(Error{records.error().message});
 		}
 		std::ranges::copy(*records, options.scripts.records.begin());
+		options.scripts.score = std::min((*records)[script::kScoreRecord], script::kScoreMax);
 	}
+	std::ranges::transform(save.accessories, options.scripts.accessories.begin(),
+	                       [](std::uint8_t n) { return std::min(n, script::kAccessoryMax); });
+	options.scripts.backdrops = save.backdrops;
 	options.playTime = {.hours = save.playHours, .minutes = save.playMinutes, .seconds = save.playSeconds};
 	options.currentBox = static_cast<std::uint8_t>(save.currentBox);
 	for (std::size_t i = 0; i < save.boxes.size() && i < options.boxFilled.size(); ++i) {

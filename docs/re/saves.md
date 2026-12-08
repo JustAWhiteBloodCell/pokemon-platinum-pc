@@ -84,6 +84,7 @@ flags are byte for byte the same. So the script runner's block at RAM 0x0227EF5C
 | 0x0E20, 0x0E40, 0x1830 | | Each went up by one with the one step | `guess`: step counters |
 | 0x3CE8 | 4 | Section 12's count that gives a trainer-card star at 50 (low 20 bits) | `confirmed` with three other star tests together ([trainer-card.md](trainer-card.md#stars)); its meaning is a `guess` |
 | 0x4470 | 200 | Section 12 + 0x810: the bytes command 133 tests for a 0 (a store, `guess`) | `confirmed` ([game-scripts.md](game-scripts.md), Command 133) |
+| 0x4E38 | 0x40 | Section 14 + 0x7F4: the Fashion Case. A 4-bit count for each accessory 0-60, eight to a u32 (id *i* at bits 4 × (*i* mod 8) of word *i* / 8); from + 0x20 an owned bit for each accessory 61-99 (the explainer's reading, `likely`); from + 0x28 a byte for each backdrop 0-17, 0x12 when not owned, else the order it was got in | `confirmed`: in RAM, 466 and 469 changed these bytes as predicted ([game-scripts.md](game-scripts.md), Commands 466 and 469); written by play, the game loaded them byte for byte (o102, [Saving from play](#saving-from-play)) |
 | 0x5B88 | 0x620 | Section 19: the badges' polish (8 u32), then the trainer card's signature at + 0x20 | `confirmed` ([trainer-card.md](trainer-card.md)) |
 | 0x61B0 | 0x1BC | Section 20: the records, encrypted; it changes at each step, as a record counts steps | `confirmed` ([trainer-card.md](trainer-card.md#records)) |
 | 0x68E0 | 0x14 | Section 23: ten u16, the even ones tested for a trainer-card star at 100 | `confirmed` with three other star tests together; its meaning is a `guess` |
@@ -367,6 +368,17 @@ the table. The field menu's Save entry calls it.
 `confirmed` by p1: from the p0 save, `play_test` (with `PT_SAVE` and `PT_SAVE_OUT`) gives a Master Ball, steps into
 the grass, catches a Starly and saves; `tools/harness/save_load.py --party` boots the file, continues, and finds two
 party entries in RAM, each byte for byte the file's with its checksum holding, and one more species caught.
+
+Play also writes the game records with the trainer score as record 1 (`formats::writeRecords`: the started file's
+section decrypted, the records set, the checksum made again and encrypted with the section's own key), and the
+Fashion Case's counts and backdrops; the case's other bits stay as they were. Play starts from the file's records,
+score (capped at 99,999,999) and case.
+
+`confirmed` by o102: from the p0 save (score 23), `play_test` (with `PT_SAVE` and `PT_SAVE_OUT`) adds 3 to the score
+and 1 to record 5, gives accessory 3 a count of 2 and backdrop 17, then catches and saves as p1;
+`tools/harness/save_load.py --records` boots the file, continues, and finds the records section and the case in RAM
+byte for byte the file's, the records' checksum holding, score 26, record 5 1, accessory 3 2 and backdrop 17 0. Not
+verified: that the game shows the loaded values on a screen (the trainer card, the case).
 
 Play counts the play time with `Game::countFrame` once a simulated frame, whatever has the frame (field, menus,
 battles), from the save's value; `play_test` adds 5,983 frames to 12:59:30 and saves 13:01:10.

@@ -53,7 +53,6 @@ constexpr std::uint8_t englishLanguage = 2, platinumOrigin = 12;
 // past it.
 constexpr std::uint16_t kEggName = 494, kLastSharedPlace = 2010, kFarAwayPlace = 3002;
 constexpr std::uint8_t kEggBit = 0x40;  // in B +0x13
-constexpr std::size_t kNameSlots = 11;  // C +0x00: 10 characters and 0xFFFF
 // A Pokémon's gender by its species' ratio and its personality's low byte (saves.md, A caught Pokémon's entry):
 // 0 male, 1 female, 2 none.
 constexpr std::uint8_t kFemale = 1, kGenderless = 2;
@@ -66,7 +65,8 @@ std::uint8_t genderOf(const formats::SpeciesRecord &record, std::uint32_t person
 						(record.genderRatio != kAllMale && (personality & 0xFF) < record.genderRatio);
 	return female ? kFemale : 0;
 }
-constexpr std::uint16_t kNameEnd = 0xFFFF;
+using script::kNameEnd;
+constexpr std::size_t kNameSlots = script::kPokemonNameSlots;
 
 }  // namespace
 
@@ -269,6 +269,15 @@ rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 	s.dexGiven = scripts_.dexGiven ? 1 : 0;
 	s.dexNational = scripts_.section7Mark;
 	s.profileMark = scripts_.profileMark;
+	std::array<std::uint32_t, formats::recordCount> records = scripts_.records;
+	records[script::kScoreRecord] = scripts_.score;
+	auto sealed = formats::writeRecords(startSave_->records, records);
+	if (!sealed) {
+		return std::unexpected(sealed.error());
+	}
+	s.records = *sealed;
+	s.accessories = scripts_.accessories;
+	s.backdrops = scripts_.backdrops;
 	s.options = scripts_.options;
 	s.playHours = wild_.playTime.hours;
 	s.playMinutes = wild_.playTime.minutes;

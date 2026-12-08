@@ -334,6 +334,11 @@ inline constexpr std::uint8_t kMaxSequenceVolume = 127;
 
 inline constexpr std::array<std::uint16_t, 6> kGroup1Kinds{2, 7, 11, 13, 14, 19};
 
+// A Pokémon's name in the game's character codes (saves.md, Party entry, C +0x00): 10 characters and kNameEnd after
+// the last.
+inline constexpr std::size_t kPokemonNameSlots = 11;
+inline constexpr std::uint16_t kNameEnd = 0xFFFF;
+
 // An entry of save section 27's groups 1 and 2 (game-scripts.md, Commands 566 and 568).
 struct Record {
 	std::uint8_t kind = 0;  // 0: empty
@@ -343,7 +348,7 @@ struct Record {
 	std::uint8_t place = 0;
 	// A party member's, for kind 10 (696; value is its species): its gender, language and game, and its name.
 	std::uint8_t gender = 0, language = 0, version = 0;
-	std::array<std::uint16_t, 11> name{};
+	std::array<std::uint16_t, kPokemonNameSlots> name{};
 
 	bool operator==(const Record &) const = default;
 };
@@ -401,6 +406,8 @@ inline constexpr std::size_t kAccessoryIds = 61, kAccessoryLimit = 100, kBackdro
 inline constexpr std::uint8_t kAccessoryMax = 9, kBackdropNotOwned = 0x12;
 // The trainer score's cap (game-scripts.md, Command 608).
 inline constexpr std::uint32_t kScoreMax = 99'999'999;
+// The game record that holds the trainer score; ScriptState keeps it in `score`, and a save stores it here.
+inline constexpr std::size_t kScoreRecord = 1;
 // The game records (trainer-card.md, Records; game-scripts.md, Command 485): ids below kWideRecords are u32, the rest
 // u16, and each stops at one of two caps by a flag in the ARM9 code (`recordCaps`).
 inline constexpr std::size_t kRecordCount = 0x94, kWideRecords = 0x47;

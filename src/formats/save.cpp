@@ -18,6 +18,8 @@ constexpr std::size_t playTimeAt = 0x8A;  // hours u16, minutes, seconds (docs/r
 constexpr std::size_t dexCaughtAt = 0x132C, dexSeenAt = 0x136C, dexGivenAt = 0x1642, dexNationalAt = 0x1643;
 constexpr std::size_t optionsAt = 0x64, regionAt = 0x81, startedAt = 0x34, fameEnteredAt = 0x3C, cardCaseAt = 0x5B88, recordsAt = 0x61B0,
                       starValuesAt = 0x68E0, starWordAt = 0x3CE8, storeAt = 0x4470;
+constexpr std::size_t fashionAt = 0x4E38, backdropsAt = fashionAt + 0x28;
+constexpr std::size_t accessoriesPerWord = 8, accessoryBits = 4;
 constexpr std::size_t profileFlagsAt = 0x85;  // the profile's byte + 0x1D
 constexpr std::uint8_t profileMarkBit = 0x02;
 constexpr std::size_t respawnAt = 0x12E8;  // where a lost battle wakes the player (docs/re/saves.md)
@@ -89,6 +91,11 @@ Result<void> readBlockInto(Bytes b, Save &s) {
 	s.fameEntered = std::uint64_t{le32(b, fameEnteredAt + 4)} << 32 | le32(b, fameEnteredAt);
 	std::copy_n(b.begin() + cardCaseAt, cardCaseBytes, s.cardCase.begin());
 	std::copy_n(b.begin() + recordsAt, recordsBytes, s.records.begin());
+	for (std::size_t id = 0; id < kCountedAccessories; ++id) {
+		const std::uint32_t word = le32(b, fashionAt + 4 * (id / accessoriesPerWord));
+		s.accessories[id] = static_cast<std::uint8_t>(word >> accessoryBits * (id % accessoriesPerWord) & 0xF);
+	}
+	std::copy_n(b.begin() + backdropsAt, kBackdrops, s.backdrops.begin());
 	for (std::size_t i = 0; i < s.starValues.size(); ++i)
 		s.starValues[i] = le16(b, starValuesAt + 2 * i);
 	s.starWord = le32(b, starWordAt);
@@ -147,6 +154,36 @@ Result<std::array<std::uint32_t, recordCount>> readRecords(Bytes section) {
 	constexpr std::size_t wide = 0x47, narrowAt = 0x11C;
 	for (std::size_t id = 0; id < recordCount; ++id)
 		out[id] = id < wide ? le32(p, 4 * id) : le16(p, narrowAt + 2 * (id - wide));
+	return out;
+}
+
+Result<std::array<std::uint8_t, recordsBytes>> writeRecords(Bytes section, const std::array<std::uint32_t, recordCount> &records) {
+	if (section.size() != recordsBytes)
+		return fail(std::format("records: {} bytes, not {:#x}", section.size(), recordsBytes));
+	constexpr std::size_t from = 4, to = 0x1B8, wide = 0x47, narrowAt = 0x11C;
+	std::array<std::uint8_t, recordsBytes> out{};
+	std::ranges::copy(section, out.begin());
+	const bool blank = std::ranges::all_of(section, [](std::uint8_t b) { return b == 0; });
+	if (!blank) {
+		if (auto read = readRecords(section); !read)
+			return std::unexpected(read.error());
+		decrypt(section.subspan(from, to - from), le32(section, to), out.data() + from);
+	}
+	for (std::size_t id = 0; id < recordCount; ++id) {
+		if (id < wide) {
+			put32(out.data() + 4 * id, records[id]);
+		} else if (records[id] > 0xFFFF) {
+			return fail(std::format("records: record {:#x} is {}, past 16 bits", id, records[id]));
+		} else {
+			put16(out.data() + narrowAt + 2 * (id - wide), records[id]);
+		}
+	}
+	std::uint16_t sum = 0;
+	for (std::size_t i = from; i < to; ++i)
+		sum = static_cast<std::uint16_t>(sum + out[i]);
+	put16(out.data() + to, sum);
+	const std::array<std::uint8_t, recordsBytes> plain = out;
+	decrypt(Bytes(plain).subspan(from, to - from), le32(Bytes(out), to), out.data() + from);
 	return out;
 }
 
@@ -329,6 +366,14 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 	std::ranges::copy(s.dexSeen, b + dexSeenAt);
 	b[dexGivenAt] = s.dexGiven;
 	b[dexNationalAt] = s.dexNational;
+	std::ranges::copy(s.records, b + recordsAt);
+	for (std::size_t id = 0; id < kCountedAccessories; ++id) {
+		const std::size_t at = fashionAt + 4 * (id / accessoriesPerWord);
+		const auto shift = static_cast<unsigned>(accessoryBits * (id % accessoriesPerWord));
+		const std::uint32_t word = (le32(Bytes(b, saveBlockSize[0]), at) & ~(0xFu << shift)) | std::uint32_t{s.accessories[id] & 0xFu} << shift;
+		put32(b + at, word);
+	}
+	std::ranges::copy(s.backdrops, b + backdropsAt);
 	b[profileFlagsAt] = static_cast<std::uint8_t>((b[profileFlagsAt] & ~profileMarkBit) | (s.profileMark ? profileMarkBit : 0));
 	for (std::size_t i = 0; i < s.rivalName.size(); ++i)
 		put16(b + rivalNameAt + 2 * i, s.rivalName[i]);
