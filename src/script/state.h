@@ -466,6 +466,11 @@ inline constexpr std::uint8_t kTramStops = 3, kStartingTramStop = 2;
 // The walkways of zones 154-156 (game-scripts.md, Commands 373 and 374): the room 373 names, 0 to 2, and the
 // walkways' rotation, a quarter turn a step, 0 to 3.
 inline constexpr std::uint8_t kWalkwayRooms = 3, kRotations = 4;
+// Asked by 808 (game-scripts.md, Command 808): how each Giratina in the party takes its form, by its held item (form
+// 1 with item kFormItem, else 0) or form 1 whatever it holds.
+enum class GiratinaForms : std::uint8_t { ByItem, Other };
+inline constexpr std::uint8_t kLastGiratinaForms = static_cast<std::uint8_t>(GiratinaForms::Other);
+inline constexpr std::uint16_t kGiratina = 487, kFormItem = 112;
 struct Walkways {
 	std::uint8_t room = 0, rotation = 0;
 	bool operator==(const Walkways &) const = default;
@@ -715,6 +720,8 @@ struct ScriptState {
 	// Asked by 334: the party's HP, PP and status are restored, fainted members included; whoever holds the party
 	// makes it and clears this.
 	bool heal = false;
+	// Asked by 808: whoever holds the party sets each Giratina's form so, and clears this (O130).
+	std::optional<GiratinaForms> giratinaForms;
 	// Changes to the player's look gathered by 203 (bits of the game's request word), until 204 hands them over.
 	std::uint16_t playerChanges = 0;
 	// Handed over by 204, for the field to make and clear: bit 8 the pose of handing over the Pokémon, bit 0 back to

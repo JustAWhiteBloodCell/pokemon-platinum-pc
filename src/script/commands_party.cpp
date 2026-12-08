@@ -28,6 +28,19 @@ Result<std::pair<std::uint16_t, std::uint16_t>> itemAndCount(Machine &m) {
 	return std::pair{*item, *n};
 }
 
+// 808 (game-scripts.md, Command 808): a value, 0 for the form by the held item, else form 1 for every Giratina; the
+// script goes on in the next frame.
+Result<Flow> onGiratinaForms(Machine &m) {
+	auto rule = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	if (!rule) {
+		return std::unexpected(rule.error());
+	}
+	m.state().giratinaForms = *rule == 0 ? GiratinaForms::ByItem : GiratinaForms::Other;
+	m.context().until = Until::Frames;
+	m.context().wait = 0;
+	return Flow::Yield;
+}
+
 Result<Flow> onHealParty(Machine &m) {
 	m.state().heal = true;
 	return Flow::Continue;
@@ -628,6 +641,7 @@ Result<std::uint16_t> readShoesAnswer(Machine &m) {
 
 void addPartyCommands(Commands &c) {
 	c.set(Command::HealParty, onHealParty);
+	c.set(Command::GiratinaForms, onGiratinaForms);
 	c.set(Command::HasBadge, given(Command::HasBadge, hasBadgeAnswer));
 	c.set(Command::GiveBadge, onGiveBadge);
 	c.set(Command::BadgeCount, given(Command::BadgeCount, badgeCountAnswer));

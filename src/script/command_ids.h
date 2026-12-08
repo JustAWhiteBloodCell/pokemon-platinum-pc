@@ -263,6 +263,7 @@ enum class Command : std::uint16_t {
 	TramAt = 528,
 	SetUpWalkways = 373,
 	TurnWalkways = 374,
+	GiratinaForms = 808,
 	SetUpLift = 603,
 	RideLift = 604,
 	ClearMapBlock = 372,

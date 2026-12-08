@@ -34,7 +34,7 @@ constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 1
 						callScript = 20, endCalled = 21, getMovement = 685,
 						bufferRivalName = 206, getDoubleTrainer = 233, move = 94, waitMoves = 95,
 						trainerMusic = 234, canFightDouble = 238,
-						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrRan = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374,
+						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrRan = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808,
 						showBoard = 54, buildBoard = 55, boardRequest = 56, waitBoard = 57, boardPage = 58, leaveSign = 59, yesNo = 62,
 						settleTalker = 523,
 						openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232,
@@ -190,6 +190,7 @@ void saveAndLoad() {
 	s.goodsShop = script::GoodsShop{2, 6};
 	s.tramStop = 1;
 	s.walkways = script::Walkways{2, 3};
+	s.giratinaForms = script::GiratinaForms::Other;
 	s.warpTo = script::WarpTo{411, 5, 6, 3};
 	s.menu = script::Menu{20, 1, 1, true, 0x8004, 361, {{0, 7}, {1, 9}}, true, 3, true, false};
 	s.journal = {0x10, 0x50013, 0, 0};
@@ -1302,6 +1303,31 @@ void flow() {
 		notram.op(tramAt).u16(0).u16(0x800C).op(cmd::end);
 		script::ScriptState none;
 		PT_CHECK(!runAll(none, notram.done()));
+	}
+	// 808 asks for Giratina's forms, by the held item for 0, else the other form; its operand is a value, and the
+	// script goes on in the next frame (tools/harness/script_form.py).
+	{
+		const auto asked = [&](std::uint16_t operand) {
+			Builder gb(1);
+			gb.entry(0);
+			gb.op(giratinaForms).u16(operand).op(cmd::end);
+			const Blob formf = gb.done();
+			script::ScriptState gs;
+			PT_CHECK(script::setVariable(gs, 0x8004, 1));
+			int frames = 0;
+			bool ran = script::start(gs, one(formf), {0, 0, 0}) && script::step(gs, commands, one(formf), {}).has_value();
+			while (ran && !gs.contexts.empty() && frames < 10) {
+				PT_CHECK(script::load(script::save(gs)) == gs);
+				ran = script::step(gs, commands, one(formf), {}).has_value();
+				++frames;
+			}
+			return std::pair{gs.giratinaForms, ran ? frames : -1};
+		};
+		using script::GiratinaForms;
+		PT_CHECK((asked(0) == std::pair{std::optional{GiratinaForms::ByItem}, 1}));
+		PT_CHECK((asked(1) == std::pair{std::optional{GiratinaForms::Other}, 1}));
+		PT_CHECK((asked(2) == std::pair{std::optional{GiratinaForms::Other}, 1}));
+		PT_CHECK((asked(0x8004) == std::pair{std::optional{GiratinaForms::Other}, 1}));
 	}
 	// 373 makes the map block room N's walkways at rotation 2, 1 or 0, or 0 on the room's row (z 14, 21 or 25); 374
 	// turns them a quarter on, a quarter back or a half at once and goes on 34 or 66 frames later
