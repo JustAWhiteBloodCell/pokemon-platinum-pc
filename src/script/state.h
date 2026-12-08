@@ -409,6 +409,9 @@ struct BattleRequest {
 	std::uint16_t enemy1 = 0;
 	std::uint16_t partner = 0;
 	std::uint16_t enemy2 = 0;
+	// 701's wild Pokémon (game-scripts.md, Command 701), with no trainer: its species and level; 0 for a trainer battle.
+	std::uint16_t wildSpecies = 0;
+	std::uint8_t wildLevel = 0;
 	bool operator==(const BattleRequest &) const = default;
 };
 

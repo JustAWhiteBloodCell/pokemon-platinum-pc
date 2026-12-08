@@ -125,6 +125,22 @@ Result<Flow> onRivalBattle(Machine &m) {
 	return Flow::Yield;
 }
 
+// 701 (game-scripts.md, Command 701): a wild Pokémon's species and level (values; the level's low byte). The result
+// goes to battleResult, for 236; a loss neither heals nor whites out: the script runs 235.
+Result<Flow> onWildBattle(Machine &m) {
+	auto read = values<2>(m);
+	if (!read) {
+		return std::unexpected(read.error());
+	}
+	constexpr std::uint16_t kLevelByte = 0xFF;
+	BattleRequest wild;
+	wild.wildSpecies = (*read)[0];
+	wild.wildLevel = static_cast<std::uint8_t>((*read)[1] & kLevelByte);
+	m.state().battle = wild;
+	m.context().until = Until::Battle;
+	return Flow::Yield;
+}
+
 // 235 (game-scripts.md, Command 235): after a lost scripted battle, the game's white-out, which replaces the script.
 Result<Flow> onWhiteOut(Machine &m) {
 	m.state().whiteOut = true;
@@ -159,6 +175,7 @@ void addBattleCommands(Commands &c) {
 	c.set(Command::CanFightDouble, onCanFightDouble);
 	c.set(Command::TrainerBattle, battle(Battle::Trainers));
 	c.set(Command::RivalBattle, onRivalBattle);
+	c.set(Command::WildBattle, onWildBattle);
 	c.set(Command::PartnerBattle, battle(Battle::Partnered));
 	c.set(Command::FirstTrainerBattle, battle(Battle::First));
 	c.set(Command::WhiteOut, onWhiteOut);

@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 75;
+constexpr std::uint32_t kVersion = 76;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -343,6 +343,8 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, b.enemy1, 2);
 	put(out, b.partner, 2);
 	put(out, b.enemy2, 2);
+	put(out, b.wildSpecies, 2);
+	put(out, b.wildLevel, 1);
 	put(out, s.battleResult, 4);
 	put(out, s.windowOpen ? 1 : 0, 1);
 	put(out, s.board ? 1 : 0, 1);
@@ -830,6 +832,8 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	b.enemy1 = static_cast<std::uint16_t>(r.get(2));
 	b.partner = static_cast<std::uint16_t>(r.get(2));
 	b.enemy2 = static_cast<std::uint16_t>(r.get(2));
+	b.wildSpecies = static_cast<std::uint16_t>(r.get(2));
+	b.wildLevel = static_cast<std::uint8_t>(r.get(1));
 	if (fighting > 1 || (fighting == 0 && b != BattleRequest{})) {
 		return fail("the script state has a bad battle request");
 	}

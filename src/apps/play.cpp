@@ -857,7 +857,21 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	}
 	scripts.items.clear();
 	// A battle a script asked for (229, 239, 672) begins now, and the field waits for it from this frame.
-	if (scripts.battle) {
+	if (scripts.battle && scripts.battle->wildSpecies != 0) {
+		// 701's wild battle (battle.md, A scripted wild battle), on the player's tile.
+		const script::BattleRequest &r = *scripts.battle;
+		auto permission = world_->permission(state.zone, state.x, state.z);
+		if (!permission) {
+			return std::unexpected(permission.error());
+		}
+		const auto behaviour =
+			static_cast<std::uint8_t>(*permission == sim::FieldWorld::none ? 0 : *permission & 0xFF);
+		if (auto begun = sim::wild::beginScripted(wild, *wildWorld_, static_cast<std::uint16_t>(state.zone), behaviour,
+												  r.wildSpecies, r.wildLevel);
+			!begun) {
+			return std::unexpected(Error{"701: " + begun.error().message});
+		}
+	} else if (scripts.battle) {
 		const script::BattleRequest &r = *scripts.battle;
 		if (auto begun = sim::wild::beginTrainer(
 				wild, *wildWorld_,

@@ -1455,6 +1455,50 @@ void oreburghTrade(const rom::Image &image, apps::PlayOptions options) {
 	PT_CHECK(talk(387) == std::tuple(false, false, std::uint16_t{387}));
 }
 
+// The Valley Windworks' Drifloon (zone 200, person 4, script file 216 entry 6; game-scripts.md, Command 701), end to
+// end: the talk, 701's wild battle with Drifloon at level 15, the run away, then 236 and flag 0xAA8.
+void windworksDrifloon(const rom::Image &image, apps::PlayOptions options) {
+	constexpr std::uint16_t kDrifloon = 425, kBeaten = 0xAA8;
+	constexpr std::uint8_t kLevel = 15;
+	sim::battle::Battler lead;
+	lead.species = 387;
+	lead.level = 20;
+	lead.hp = lead.maxHp = 60;
+	lead.speed = 200;  // away at the first try
+	lead.moves = {33, 0, 0, 0};
+	options.party = {lead};
+	options.zone = 200;
+	options.at = std::array<std::int32_t, 2>{241, 661};
+	options.facing = sim::Facing::Up;
+	options.scripts = {};
+	auto made = apps::Game::create(image, options);
+	PT_CHECK(made.has_value());
+	if (!made) {
+		return;
+	}
+	apps::Game &g = **made;
+	PT_CHECK(g.step({}, true).has_value() && g.state().talking.has_value());
+	for (int k = 0; k < 600 && !g.battle() && !g.scripts().contexts.empty(); ++k) {
+		PT_CHECK(g.step({}, k % 8 == 0).has_value());
+	}
+	PT_CHECK(g.battle().has_value() && g.scripts().battle && g.scripts().battle->wildSpecies == kDrifloon);
+	if (!g.battle()) {
+		std::fprintf(stderr, "play_test: %s\n", g.scriptError().c_str());
+		return;
+	}
+	PT_CHECK(g.battle()->kind == sim::battle::Kind::Wild && g.battle()->battlers[1].species == kDrifloon &&
+			 g.battle()->battlers[1].level == kLevel);
+	for (int tries = 0; tries < 10 && g.battle(); ++tries) {
+		PT_CHECK(g.choose({.kind = sim::wild::Choice::Kind::Run}).has_value());
+	}
+	PT_CHECK(!g.battle() && g.wild().last == sim::wild::Outcome::Ran && !g.scripts().battle);
+	for (int k = 0; k < 600 && !g.scripts().contexts.empty(); ++k) {
+		PT_CHECK(g.step({}, k % 8 == 0).has_value());
+	}
+	const auto beaten = script::flag(g.scripts(), kBeaten);
+	PT_CHECK(g.scripts().contexts.empty() && beaten && *beaten && g.scriptError().empty());
+}
+
 // The opening's first battle, end to end: Route 201's briefcase (zone 342's person 12, script 13), the starter screen,
 // the starter given by 150, the rival's battle by 293, and what its script does after a win or a loss
 // (game-scripts.md, Command 293; battle.md, Losing).
@@ -1793,6 +1837,7 @@ void playersRom() {
 	starterPick(*image, options);
 	tradeFromPlay(*image, options);
 	oreburghTrade(*image, options);
+	windworksDrifloon(*image, options);
 	opening(*image, options);
 	saveThrough(*image, options);
 }

@@ -201,6 +201,7 @@ enum class Command : std::uint16_t {
 	OpenPartyPick = 677,
 	IsPlate = 679,
 	GetMovement = 685,
+	WildBattle = 701,
 	CountStars = 702,
 	ShowSaveInfo = 705,
 	HideSaveInfo = 706,
