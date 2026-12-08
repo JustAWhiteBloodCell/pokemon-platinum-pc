@@ -45,6 +45,22 @@ render::Picture tradeCrossingPicture(const TradeSkyArt &art) {
 	return layerFrom(art.crossing, art.crossTiles, art.crossColors.colors, 0);
 }
 
+CrossingTops tradeCrossingTops(std::uint32_t frame) {
+	// The scroll's runs (trade.md, The crossing's Pokémon): run n is shown at kCrossingStart + n; each moves a Y scroll in
+	// 4096ths by a step, and run kCrossingRuns + 1 sets both to kCrossingEnd.
+	constexpr std::uint32_t kCrossingStart = 1430, kCrossingRuns = 60;
+	constexpr std::int64_t kOne = 4096, kSentFrom = -384 * kOne, kSentStep = 0x5999, kReceivedFrom = 80 * kOne,
+						   kReceivedStep = -0x2222, kCrossingEnd = -48;
+	const std::int64_t runs = frame <= kCrossingStart ? 0 : frame - kCrossingStart;
+	const auto top = [](std::int64_t scroll) { return ((-scroll) % kCrossingWrap + kCrossingWrap) % kCrossingWrap; };
+	if (runs > kCrossingRuns) {
+		return {top(kCrossingEnd), top(kCrossingEnd)};
+	}
+	// The whole part of a scroll, rounded down as the register takes it.
+	const auto whole = [](std::int64_t fixed) { return fixed >= 0 ? fixed / kOne : -((-fixed + kOne - 1) / kOne); };
+	return {top(whole(kSentFrom + runs * kSentStep)), top(whole(kReceivedFrom + runs * kReceivedStep))};
+}
+
 rom::Result<TradeSkyArt> readTradeSkyArt(const fs::Tree &tree) {
 	namespace g2d = formats::g2d;
 	auto skyTiles = readTradeMember<g2d::Tiles>(tree, kSkyTiles, g2d::readTiles);

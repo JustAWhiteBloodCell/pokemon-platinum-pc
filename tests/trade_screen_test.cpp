@@ -11,6 +11,7 @@
 #include "apps/menu_draw.h"
 #include "apps/play.h"
 #include "apps/trade_screen_ball.h"
+#include "apps/trade_screen_sky.h"
 #include "apps/trade_screen_drawing.h"
 #include "apps/trade_screen_play.h"
 #include "apps/trade_screen_view.h"
@@ -111,6 +112,20 @@ void screens() {
 	}
 }
 
+// Phase 3's Pokémon (trade.md, The crossing's Pokémon): off the top screen before the scroll, the sent one coming up
+// from below, the received one going down, both at row 48 from the last run.
+void crossing() {
+	struct Tops {
+		std::uint32_t frame;
+		std::int64_t sent, received;
+	};
+	for (const Tops &t : {Tops{1405, 384, 432}, Tops{1430, 384, 432}, Tops{1434, 362, 441}, Tops{1464, 194, 505},
+						  Tops{1490, 49, 48}, Tops{1491, 48, 48}, Tops{1528, 48, 48}}) {
+		const apps::CrossingTops got = apps::tradeCrossingTops(t.frame);
+		PT_CHECK(got.sent == t.sent && got.received == t.received);
+	}
+}
+
 void write(const std::string &path, const render::Picture &p) {
 	if (std::FILE *f = std::fopen(path.c_str(), "wb")) {
 		std::fprintf(f, "P6 %u %u 255\n", p.extent.width, p.extent.height);
@@ -130,12 +145,14 @@ struct Compared {
 	std::uint32_t frame;
 };
 // trade_check.py's frames: the static ones, the fade, the whitening and the burst (trade.md, The glows), the sky, the
-// crossing and the flashes.
+// crossing with its Pokémon and the flashes.
 constexpr Compared kCompared[] = {
 	{"t2-0254", 2, 93, 254},   {"t2-0360", 2, 93, 360},   {"t2-0368", 2, 93, 368},   {"t2-0372", 2, 93, 372},
 	{"t2-0380", 2, 93, 380},   {"t2-0548", 2, 93, 548},   {"t2-0560", 2, 93, 560},   {"t2-0576", 2, 93, 576},
 	{"t2-0590", 2, 93, 590},   {"t2-0760", 2, 93, 760},   {"t2-1180", 2, 93, 1180},  {"t2-1347", 2, 93, 1347},
-	{"t2-1355", 2, 93, 1355},  {"t2-1363", 2, 93, 1363},  {"t2-1430", 2, 93, 1430},  {"t2-1550", 2, 93, 1550},
+	{"t2-1355", 2, 93, 1355},  {"t2-1363", 2, 93, 1363},  {"t2-1430", 2, 93, 1430},  {"t2-1436", 2, 93, 1436},
+	{"t2-1460", 2, 93, 1460},  {"t2-1490", 2, 93, 1490},  {"t2-1491", 2, 93, 1491},  {"t2-1500", 2, 93, 1500},
+	{"t2-1550", 2, 93, 1550},
 	{"t2-1558", 2, 93, 1558},  {"t2-1566", 2, 93, 1566},  {"t2-1720", 2, 93, 1720},  {"t2-2258", 2, 93, 2258},
 	{"t2-2262", 2, 93, 2262},  {"t2-2266", 2, 93, 2266},  {"t2-2276", 2, 93, 2276},  {"t2-2504", 2, 93, 2504},
 	{"t2-2804", 2, 93, 2804},  {"t0-2504", 0, 63, 2504}};
@@ -406,6 +423,7 @@ int main() {
 	timeline();
 	brightness();
 	screens();
+	crossing();
 	flights();
 	ball();
 	pathView();

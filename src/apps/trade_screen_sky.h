@@ -28,4 +28,14 @@ inline constexpr unsigned kSkyBottomRow = 256;
 // Phase 3's backdrop.
 [[nodiscard]] render::Picture tradeCrossingPicture(const TradeSkyArt &art);
 
+// Phase 3's Pokémon (trade.md, The crossing's Pokémon): each picture's top row on the top screen at `frame`, as its
+// layer's Y scroll puts it, from 0 to kCrossingWrap - 1 (a picture near the wrap shows from its top minus kCrossingWrap).
+// The sent one's layer is drawn over the received one's, both over the backdrop.
+inline constexpr std::int64_t kCrossingWrap = 512;
+inline constexpr std::int64_t kSentX = 160, kReceivedX = 16;
+struct CrossingTops {
+	std::int64_t sent = 0, received = 0;
+};
+[[nodiscard]] CrossingTops tradeCrossingTops(std::uint32_t frame);
+
 }  // namespace pt::apps

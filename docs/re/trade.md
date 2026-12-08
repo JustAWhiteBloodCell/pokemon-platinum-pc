@@ -215,9 +215,25 @@ not scrolled: the top screen shows its rows 0-191, the bottom one its rows 256-4
 clear. The flash is animation 3 of members 7-10 (cells 10 to 14, 4 frames each, then nothing), centred at (128, 96)
 on the top screen, from 1347 in phase 2 (2 frames after 1709, with the ball gone) and from 1550 in phase 4 (as the
 fade from white ends, 20 frames before 1707). Phase 3 shows member 18 (tiles 19, colours 20) on both screens, not
-scrolled at any frame from 1414 to 1498 (every 4th compared at every x offset). From about 1434 to 1490 both
-Pokémon's front sprites cross it, one on each screen (not read yet). Engine A's screen in the pictures follows the
+scrolled at any frame from 1414 to 1498 (every 4th compared at every x offset). Engine A's screen in the pictures follows the
 register a frame late: at 1200 the ball and the sky's rows 256-447 are still on the bottom screen.
+
+**The crossing's Pokémon** (`confirmed` by `tools/harness/trade_check.py`: the engine's frames 1436, 1460, 1490,
+1491 and 1500 equal the game's top screen, and the positions of both pictures in the game's shots of 1426 to 1496
+follow these rules on every frame; `tools/harness/trade_scroll.py` logs the layers and the blend; that the pictures are
+BG layers, their columns and colour slots are the explainer's reading, out/trade-phase3-pictures.txt). The two
+Pokémon's 80 × 80 front pictures are tiles in text layers over the crossing (BG 3, priority 3), on 256 × 512 maps at
+map row 0:
+- The sent one: engine A's BG 1 (priority 1) at x 160, and engine B's BG 1 at the same x with its Y scroll 192 more,
+  so it runs as one strip from the bottom screen into the top one.
+- The received one: engine A's BG 2 (priority 2) at x 16, turned left to right, and blended over the crossing with
+  BLDCNT 0x0C44 and BLDALPHA 0x0810: 16/16 of its colour plus 8/16 of the one under it, at most 31.
+- The Y scroll, in 4096ths of a pixel, starts at −384 for the sent one and at 80 for the received one; each run of
+  the scroll adds 0x5999 and −0x2222. Run n shows at frame 1430 + n, for 60 runs; run 61 (frame 1491) sets both to
+  −48 and they stay so. A picture's top row on its screen is minus the whole part (rounded down) of its scroll,
+  modulo 512. So the sent one comes up from the bottom screen's foot at about 1434 and the received one comes down
+  from above the top screen, and both stop with their top at row 48. The scroll registers read back 0, so their
+  values are not logged; the explainer's start values for the two are the other way round.
 
 **The flights** (`confirmed`: `tools/harness/trade_flight.py` logs the ball's record and the step tasks' runs, and
 every logged record from 1192 to 1327, 1580 to 1722 and 1806 to 2105 equals these rules, the engine's frame being

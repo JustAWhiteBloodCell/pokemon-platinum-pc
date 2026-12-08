@@ -28,7 +28,8 @@ the drawn DS (trade.md, Phase 1's backdrop): BG 2 zoomed, the light waves on BG 
 map scrolled up after it, and the streaks over it (trade.md, The streaks, from `sim::Twister`); the time of day is
 always 0. In phases 2 and 4 `apps::tradeSkyPicture` draws the sky, its rows as the screen with engine A shows them
 (`apps::tradeOnTop`), and `tradePicture` the flash over it; in phase 3 `apps::tradeCrossingPicture` draws the crossing
-(trade.md, The sky and the crossing). Phase 5 is black. Over every phase the master brightness of `apps::tradeBrightness` (trade.md,
+(trade.md, The sky and the crossing) and `tradePicture` the two Pokémon over it where `apps::tradeCrossingTops` puts
+them (trade.md, The crossing's Pokémon). Phase 5 is black. Over every phase the master brightness of `apps::tradeBrightness` (trade.md,
 Fades) darkens or whitens the picture.
 
 `tools/harness/trade_check.py` compares the pictures `trade_screen_test` writes (`PT_TRADE_PICTURES`) with the
@@ -36,7 +37,8 @@ game's: trade 2 at frames 254 (phase 0, the second message), 360 and 368 (the wh
 (the burst), 548, 560, 576 and 590 (phase 1's zoom and waves), 760 (after the swap), 2258, 2262 and 2266 (the burst
 closing), 2276 (the received Pokémon coming back from white), 2504 (phase 6, the third message) and 2804 (the last
 fade, half way), 1180 and 1720 (the sky on the bottom screen), 1347, 1355, 1363, 1550, 1558 and 1566 (the
-flashes) and 1430 (the crossing), and trade 0 at 2504 (Abra). 0 px differ in all twenty-six. Not compared: the platform's first frames.
+flashes), 1430 (the crossing), 1436, 1460, 1490, 1491 and 1500 (its Pokémon), and trade 0 at 2504 (Abra). 0 px
+differ in all thirty-one. Not compared: the platform's first frames.
 Frames with the ball are counted, not failed (The ball).
 
 ## The ball

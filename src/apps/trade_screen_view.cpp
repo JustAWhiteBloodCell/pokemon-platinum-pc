@@ -3,8 +3,11 @@
 #include "apps/menu_draw.h"
 #include "apps/play.h"
 
+#include <algorithm>
 #include <optional>
+#include <span>
 #include <string>
+#include <tuple>
 #include <utility>
 
 namespace pt::apps {
@@ -103,6 +106,58 @@ void drawSprite(render::Picture &out, const assets::PokemonSprite &s, std::uint8
 	pasteOpaque(out, rgba, s.picture.width, s.picture.height, kSpriteX - half, kSpriteTop + std::int64_t{s.height});
 }
 
+// A picture turned left to right.
+std::vector<std::uint8_t> mirrored(const formats::Image &image) {
+	std::vector<std::uint8_t> out(image.rgba.size());
+	const std::size_t row = std::size_t{image.width} * render::kRgbaBytes;
+	for (std::size_t y = 0; y < image.height; ++y) {
+		for (std::size_t x = 0; x < image.width; ++x) {
+			std::copy_n(image.rgba.begin() + static_cast<std::ptrdiff_t>(y * row + x * render::kRgbaBytes),
+						render::kRgbaBytes,
+						out.begin() + static_cast<std::ptrdiff_t>(y * row + (image.width - 1 - x) * render::kRgbaBytes));
+		}
+	}
+	return out;
+}
+
+// Engine A's blend (trade_scroll.py: BLDCNT 0x0C44, BLDALPHA 0x0810): BG2 over BG2 and BG3, kBlendOver sixteenths of
+// its own colour and kBlendUnder of the one under it, each channel rounded down and at most kChannelMask.
+constexpr unsigned kBlendOver = 16, kBlendUnder = 8;
+
+// The opaque pixels of `rgba`, `width` wide, blended over `out` with their top left at (x0, y0).
+void blendOver(render::Picture &out, std::span<const std::uint8_t> rgba, std::uint32_t width, std::int64_t x0,
+			   std::int64_t y0) {
+	const std::size_t pixels = rgba.size() / render::kRgbaBytes;
+	for (std::size_t i = 0; i < pixels; ++i) {
+		const std::int64_t x = x0 + static_cast<std::int64_t>(i % width), y = y0 + static_cast<std::int64_t>(i / width);
+		if (rgba[i * render::kRgbaBytes + render::kAlpha] == 0 || x < 0 || y < 0 || x >= out.extent.width ||
+			y >= out.extent.height) {
+			continue;
+		}
+		const std::size_t at = (static_cast<std::size_t>(y) * out.extent.width + static_cast<std::size_t>(x)) *
+							   render::kRgbaBytes;
+		for (std::size_t c = 0; c < render::kColorChannels; ++c) {
+			const unsigned mixed = (narrow8(rgba[i * render::kRgbaBytes + c]) * kBlendOver +
+									narrow8(out.rgba[at + c]) * kBlendUnder) / kBlendFull;
+			out.rgba[at + c] = widen5(std::min<unsigned>(mixed, kChannelMask));
+		}
+	}
+}
+
+// Phase 3's two Pokémon, each where its layer's scroll puts it: the received one turned left to right and blended
+// over the backdrop, the sent one over it.
+void drawCrossing(render::Picture &out, std::uint32_t frame, const assets::PokemonSprite &given,
+				  const assets::PokemonSprite &received) {
+	const CrossingTops tops = tradeCrossingTops(frame);
+	const std::vector<std::uint8_t> turned = mirrored(received.picture);
+	for (const std::int64_t wrap : {std::int64_t{0}, kCrossingWrap}) {
+		blendOver(out, turned, received.picture.width, kReceivedX, tops.received - wrap);
+	}
+	for (const std::int64_t wrap : {std::int64_t{0}, kCrossingWrap}) {
+		pasteOpaque(out, given.picture.rgba, given.picture.width, given.picture.height, kSentX, tops.sent - wrap);
+	}
+}
+
 }  // namespace
 
 render::Picture tradePicture(const TradeArt &art, const TradeScreen &screen, const assets::PokemonSprite &given,
@@ -112,6 +167,7 @@ render::Picture tradePicture(const TradeArt &art, const TradeScreen &screen, con
 		out = tradePathPicture(art.path, tradePathView(screen.frame), kTimeOfDay);
 	} else if (screen.phase == kCrossingPhase) {
 		out = tradeCrossingPicture(art.sky);
+		drawCrossing(out, screen.frame, given, received);
 	} else if (screen.phase == kLeavesPhase || screen.phase == kArrivesPhase) {
 		out = tradeSkyPicture(art.sky, tradeOnTop(screen.frame));
 		const auto cell = cellOnce(art.objects.animations, kFlash, screen.frame,
