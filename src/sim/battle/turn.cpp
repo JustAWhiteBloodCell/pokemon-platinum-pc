@@ -70,7 +70,7 @@ Result<void> playable(const Battler &b) {
 	if ((b.moveEffects & ~(kImprisoning | kImprisonSeen | kMagnetRisen | kMudSport | kAquaRing | kMinimized)) != 0) {
 		return fail(std::format("battle: move effects {:#x} of species {} are not played", b.moveEffects, b.species));
 	}
-	if ((b.counters & ~kRiseTurns) != 0) {
+	if ((b.counters & ~(kRiseTurns | kMimicked)) != 0) {
 		return fail(std::format("battle: counters {:#x} of species {} are not played", b.counters, b.species));
 	}
 	return {};
@@ -169,6 +169,9 @@ Result<void> endOfTurn(BattleState &state, const Data &data, Turn &turn) {
 				--left;
 			}
 		}
+	}
+	if (state.gravity != 0) {  // battle.md, Gravity
+		--state.gravity;
 	}
 	for (std::uint8_t &left : state.chant) {
 		if (left != 0) {

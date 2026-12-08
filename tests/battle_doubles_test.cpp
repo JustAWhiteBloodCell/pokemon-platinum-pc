@@ -210,6 +210,40 @@ void sideAndSelf() {
 	PT_CHECK(t && !acted(0) && s.screens[0][kReflect] == kScreenTurns - 2);
 }
 
+// Gravity and Mimic (battle.md, Gravity; Mimic): five field turns, counted down, failing while up, and a barred move
+// refused; Mimic takes the target's last move into its slot with at most 5 PP and marks the slot.
+void gravityAndMimic() {
+	Data d = data();
+	constexpr std::uint16_t kGravityMove = 93, kMimicMove = 94, kFly = 19;  // 93 and 94 not the ROM's numbers
+	d.moves[kGravityMove] = mv(raw(Effect::Gravity), raw(MoveKind::Status), 0, raw(Target::Field));
+	d.moves[kMimicMove] = mv(raw(Effect::Mimic), raw(MoveKind::Status), 0, raw(Target::Chosen));
+	for (std::uint16_t m : {kGravityMove, kMimicMove})
+		d.moves[m].accuracy = 0;
+	d.moves[33].pp = 35;
+	BattleState s = four(20, 10, 19, 9, 0x600DF00D);
+	s.battlers[0].moves = {kGravityMove, 0, 0, 0};
+	s.battlers[2].moves = {33, kMimicMove, 0, 0};
+	s.battlers[2].pp = {35, 10, 0, 0};
+	auto t = step(s, {.player = {Choice{0, 1}, Choice{1, 1}}}, d);
+	PT_CHECK(t && s.gravity == kGravityTurns - 1);
+	t = step(s, {.player = {Choice{0, 1}, Choice{1, 1}}}, d);
+	PT_CHECK(t && s.gravity == kGravityTurns - 2);
+	s.battlers[0].moves = {kFly, 0, 0, 0};
+	PT_CHECK(!step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));  // Fly is barred under Gravity
+
+	d.moves[45].pp = 40;
+	BattleState m = four(5, 10, 4, 9, 0x1234);  // the foes are faster: Growl is used before Mimic
+	m.battlers[0].moves = {kMimicMove, 33, 0, 0};
+	m.battlers[0].pp = {10, 35, 0, 0};
+	m.battlers[1].moves = {45, 0, 0, 0};
+	m.battlers[3].moves = {45, 0, 0, 0};
+	auto r = step(m, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+	PT_CHECK(r && m.battlers[0].moves[0] == 45 && m.battlers[0].pp[0] == kMimicPp &&
+	         (m.battlers[0].counters & kMimicked) == kMimickedFirst);
+	r = step(m, {.player = {Choice{1, 1}, Choice{0, 1}}}, d);
+	PT_CHECK(r && m.battlers[0].moves[0] == 45);  // kept for the battle
+}
+
 void ai() {
 	const Data d = data();
 	BattleState s = four(9, 10, 9, 9, 0x12345678);
@@ -499,7 +533,7 @@ bool readBattler(std::istringstream &in, Battler &b) {
 		b.moveEffects = effects;
 	// The counter word, in records made since Magnet Rise: its bits 10-12 hold a counter the engine does not play.
 	if (unsigned counters = 0; in >> counters)
-		b.counters = counters & kRiseTurns;
+		b.counters = counters & (kRiseTurns | kMimicked);
 	return true;
 }
 
@@ -572,7 +606,7 @@ void gamesTurns() {
 		// member in reserve unless the case put it down.
 		const bool multi = r.name.starts_with("multi");
 		std::uint8_t reserves = r.name.starts_with("replace") || (multi && !r.name.starts_with("multi-lose")) ? 1 : 0;
-		BattleState carried{.kind = Kind::Trainer, .count = 4};  // what the record does not hold: the holds, Bide's stores, Lucky Chant, the screens, Lock-On, Future Sight, the compared speeds, the turn count and when each battler came in, from the engine's last turn
+		BattleState carried{.kind = Kind::Trainer, .count = 4};  // what the record does not hold: the holds, Bide's stores, Lucky Chant, the screens, the last moves used, Gravity, Lock-On, Future Sight, the compared speeds, the turn count and when each battler came in, from the engine's last turn
 		for (std::size_t k = 0; k < r.turns.size(); ++k) {
 			const auto &want = r.turns[k];
 			BattleState s{.kind = Kind::Trainer, .count = 4};
@@ -581,6 +615,8 @@ void gamesTurns() {
 			s.struckBy = carried.struckBy;
 			s.chant = carried.chant;
 			s.screens = carried.screens;
+			s.used = carried.used;
+			s.gravity = carried.gravity;
 			s.locked = carried.locked;
 			s.lockedBy = carried.lockedBy;
 			s.foreseen = carried.foreseen;
@@ -861,6 +897,7 @@ int main() {
 	followMe();
 	metronome();
 	sideAndSelf();
+	gravityAndMimic();
 	ai();
 	flagsPerFoe();
 	turns();

@@ -1002,6 +1002,63 @@ Leer, and for Magnemite and Ralts, six turns at 300 HP: 12 cases, 72 of 72 turns
 **Not measured:** Feint at a protected target (no Protect in the engine); the AI's flag 2 block for it (up to three
 draws, `guess`: whether the target will protect), which the engine refuses with flag 3.
 
+## Slash
+
+**Effect 43** (Karate Chop 2, Razor Leaf 75, Crabhammer 152, Slash 163, Cross Chop 238 and nine more) deals damage as
+plain damage with the critical stage one higher. The stage (command 38, 0x0225AEE4) is a move field (ctx+0x214C) plus
+Focus Energy's 2 and, which the engine refuses, Super Luck, Scope Lens or Razor Claw, and the Stick and Lucky Punch; at
+most 4, it picks the odds from the table at 0x0226EBA0: 1 in 16, 8, 4, 3, 2. Effect 43 adds 1 to the move field each
+time its script runs, and the field is cleared only at the end of the action, so a move that reaches two foes has
+stage 1 at the first and stage 2 at the second (Razor Leaf: 1 in 8, then 1 in 4). Battle Armor and Shell Armor on the
+target, and Sniper on the user, are refused. The explainer's reading is `~/pt-explainer/out/crit-spread.txt`.
+
+`confirmed`: `battle_doubles.py`'s keen cases, Razor Leaf and Slash for the player battlers against Tackle and Growl or
+Leer, Karate Chop and Slash for Magnemite and Ralts, eight turns at 300 HP: 12 cases, 96 of 96 turns the same, 36
+critical hits. Three of the 96 turns differ with a stage of 1 at Razor Leaf's second target, and match with 2: its
+draws there were 12 mod 16.
+
+**Not measured:** a third target (the explainer reads stage 3); Super Luck, Sniper, Battle Armor, Shell Armor and the
+items, refused.
+
+## Gravity
+
+**Effect 215** (Gravity 356, on the field) makes no draw and fails while its turns run. It sets five turns (field word
+ctx+0x180 bits 12-14); the explainer reads it clearing the battlers' airborne states. While it runs:
+- each accuracy is x 10 / 6, rounded down, after the stages (so 100 hits always);
+- Fly, Bounce, Jump Kick, Hi Jump Kick, Splash and Magnet Rise (19, 340, 26, 136, 150, 393) cannot be chosen, and fail
+  if chosen before;
+- Ground moves reach the Flying type and Levitate;
+- Metronome's pick refuses the six moves too.
+
+The count falls at the turn's end after the screens and with no draw. The engine refuses a barred move, a Ground move
+at a Flying or Levitate foe, an AI battler holding a barred move, Metronome under Gravity, and Gravity beside Magnet
+Rise. The AI: flag 0 scores
+-10 while Gravity runs; flags 2 and 7 draw for it and are refused
+(`~/pt-explainer/out/effect-215.txt`, `mimic-gravity.txt`).
+
+`confirmed`: `battle_doubles.py`'s gravity cases, Gravity beside Tackle and Tackle beside Sand Attack for the player
+battlers against Tackle and Growl or Leer, ten turns at 300 HP: 6 cases, 60 of 60 turns the same, Gravity set, failing
+and run out. The six cases with Gravity for Magnemite are refused: the harness's trainer has flag 7.
+
+**Not measured:** the grounding and the barred moves (refused); the AI under flags 2 and 7.
+
+## Mimic
+
+**Effect 82** (Mimic 102) makes no draw. It copies the target's last used move (ctx+0x307C + 2 x battler) into the
+slot that holds Mimic, with the move's PP but at most 5, and marks the slot in the counter word (bits 2-5, one a
+slot); the party keeps its own move and PP there, so Mimic comes back after the battle. It fails with no last move,
+a move the user knows, or Metronome, Struggle, Sketch, Mimic and Chatter (0x0226EC5C); then only the pass at the end
+follows, success or not. The engine clears a battler's last move as it comes in (`guess`), and refuses Mimic in a
+single battle, whose party write-back is not the double battle's. The AI: one load under flag 0, nothing else
+(`~/pt-explainer/out/mimic-gravity.txt`).
+
+`confirmed`: `battle_doubles.py`'s mimic cases, Mimic beside Tackle for the player battlers and for Magnemite and
+Ralts, six turns at 300 HP: 12 cases, 72 of 72 turns the same, 6 copies. The replay carries each battler's last move
+from the engine's last turn.
+
+**Not measured:** a transformed user and a target behind a substitute (neither played); the slot after a switch-out
+within the battle.
+
 ## Lucky Chant
 
 Lucky Chant (move 381, effect 240) makes no draw. It sets a counter of 5 on the user's side (the explainer reads it as

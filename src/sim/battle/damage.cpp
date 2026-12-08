@@ -48,7 +48,7 @@ std::uint32_t orderSpeed(const Battler &b) {
 	return (b.status & kParalysed) != 0 ? s / kParalysedSpeedShare : s;
 }
 
-Result<bool> hits(const Battler &attacker, const Battler &defender, const Move &move, std::uint16_t draw) {
+Result<bool> hits(const Battler &attacker, const Battler &defender, const Move &move, std::uint16_t draw, bool gravity) {
 	if (move.accuracy == 0) {
 		return fail("battle: a move without an accuracy (never misses?) is not measured");
 	}
@@ -56,7 +56,10 @@ Result<bool> hits(const Battler &attacker, const Battler &defender, const Move &
 	if (stage < kMinStage || stage > kMaxStage) {
 		return fail(std::format("battle: combined accuracy stage {}", stage));
 	}
-	const std::uint32_t chance = move.accuracy * std::uint32_t{kAccuracyRatio[static_cast<std::size_t>(stage)]} / kPercent;
+	std::uint32_t chance = move.accuracy * std::uint32_t{kAccuracyRatio[static_cast<std::size_t>(stage)]} / kPercent;
+	if (gravity) {
+		chance = chance * kGravityAccuracyTop / kGravityAccuracyShare;
+	}
 	return draw % kPercent < std::min<std::uint32_t>(chance, kPercent);
 }
 

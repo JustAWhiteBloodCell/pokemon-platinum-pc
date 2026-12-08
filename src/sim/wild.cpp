@@ -878,8 +878,12 @@ void giveBack(battle::Battler &entry, const battle::Battler &out) {
 	entry.spDefence = out.spDefence;
 	entry.hp = out.hp;
 	entry.maxHp = out.maxHp;
-	entry.moves = out.moves;
-	entry.pp = out.pp;
+	for (std::size_t slot = 0; slot < entry.moves.size(); ++slot) {
+		if ((out.counters & battle::kMimickedFirst << slot) == 0) {  // a mimicked slot keeps the party's move (battle.md, Mimic)
+			entry.moves[slot] = out.moves[slot];
+			entry.pp[slot] = out.pp[slot];
+		}
+	}
 	entry.status = out.status;
 	entry.experience = out.experience;
 	entry.effort = out.effort;

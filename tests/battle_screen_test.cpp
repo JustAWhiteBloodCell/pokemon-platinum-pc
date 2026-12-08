@@ -812,10 +812,10 @@ void catchFromGrass(const rom::Image &image, const fs::Tree &tree, const render:
 	std::printf("battle_screen_test: caught species %u with a ball from the battle's bag\n", foe);
 }
 
-// A script's request for trainer 294's double battle against two Turtwig: the field waits, the screen asks battler 0
-// then 2, Fight, Tackle and the first foe the grid offers, and the grid is drawn as its picture. Trainer 294 has a
-// move of effect 196, which the trainer AI does not measure: the turn is refused with the reason, nothing changes, and
-// the screen asks again.
+// A script's request for trainer 687's double battle against two Turtwig: the field waits, the screen asks battler 0
+// then 2, Fight, Tackle and the first foe the grid offers, and the grid is drawn as its picture. Trainer 687 has
+// Gravity, which the trainer AI does not measure under flag 7: the turn is refused with the reason, nothing changes,
+// and the screen asks again.
 void doubleFromScript(const rom::Image &image, const fs::Tree &tree, const render::Device &device) {
 	apps::PlayOptions options;
 	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
@@ -825,7 +825,7 @@ void doubleFromScript(const rom::Image &image, const fs::Tree &tree, const rende
 	const sim::battle::Battler turtwig{.species = 387, .level = 6, .attack = 14, .defence = 13, .speed = 9, .spAttack = 11,
 									   .spDefence = 13, .hp = 23, .maxHp = 23, .moves = {33, 0, 0, 0}, .pp = {35, 0, 0, 0}};
 	options.party = {turtwig, turtwig};
-	options.scripts.battle = script::BattleRequest{.enemy1 = 294};
+	options.scripts.battle = script::BattleRequest{.enemy1 = 687};
 	auto made = apps::Game::create(image, options);
 	auto play = apps::BattlePlay::create(image, tree);
 	PT_CHECK(made.has_value() && play.has_value());
@@ -857,7 +857,7 @@ void doubleFromScript(const rom::Image &image, const fs::Tree &tree, const rende
 	PT_CHECK(g.save() == before && play->doubleScreen() && play->doubleScreen()->menu == apps::BattleMenu::Commands &&
 			 play->doubleScreen()->asking == 0);
 	PT_CHECK(!g.replaceDouble(1) && g.save() == before);  // no battler waits for a member
-	std::printf("battle_screen_test: trainer 294's double battle in play, the first turn refused: %s\n", refused.c_str());
+	std::printf("battle_screen_test: trainer 687's double battle in play, the first turn refused: %s\n", refused.c_str());
 }
 
 // Command 672's multi battle as Jubilife's script starts it (battle.md, Multi battles): partner 613 with the player

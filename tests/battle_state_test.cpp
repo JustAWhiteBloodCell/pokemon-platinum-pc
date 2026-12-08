@@ -34,6 +34,8 @@ void saveAndLoad() {
 	s.arrived = {0, 2, 0, 0};
 	s.followed = {kNoBattler, 1};
 	s.screens = {{{2, 0}, {0, 5}}};
+	s.used = {33, 0, 45, 102};
+	s.gravity = 3;
 	auto bytes = save(s);
 	auto back = load(bytes);
 	PT_CHECK(back && *back == s);
@@ -53,6 +55,9 @@ void saveAndLoad() {
 	BattleState screened = s;
 	screened.screens[0][kLightScreen] = kScreenTurns + 1;
 	PT_CHECK(!load(save(screened)));
+	BattleState heavy = s;
+	heavy.gravity = kGravityTurns + 1;
+	PT_CHECK(!load(save(heavy)));
 	BattleState locked = s;
 	locked.locked[0] = 3;
 	PT_CHECK(!load(save(locked)));

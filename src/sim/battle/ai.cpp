@@ -292,6 +292,10 @@ namespace {
 // (battle.md, Imprison).
 Result<void> unblocked(const BattleState &state, std::uint8_t battler) {
 	for (std::uint16_t m : state.battlers[battler].moves) {
+		if (state.gravity != 0 && std::ranges::contains(kGrounded, m)) {
+			return fail(std::format("battle: the AI's choice for battler {} with move {} barred by Gravity is not "
+			                        "measured", battler, m));
+		}
 		if (m != 0 && imprisoned(state, battler, m)) {
 			return fail(std::format("battle: the AI's choice for battler {} with move {} blocked by Imprison is not "
 			                        "measured", battler, m));
@@ -309,7 +313,7 @@ Lasting lastingFor(const BattleState &state, std::uint8_t self, std::uint8_t tar
 	        .settled = state.arrived[self] != state.turns,
 	        .mudSport = mudSported(std::span(state.battlers).first(state.count)),
 	        .screened = {state.screens[self % kSides][kReflect] != 0, state.screens[self % kSides][kLightScreen] != 0},
-	        .targetScreens = screensAt(state, target)};
+	        .targetScreens = screensAt(state, target), .gravity = state.gravity != 0};
 }
 
 }  // namespace
@@ -525,6 +529,7 @@ struct Scoring {
 	bool chanting, targetLocked, foreseeing, settled, mudSport;
 	std::array<bool, 2> screened;
 	Screens targetScreens;
+	bool gravity;
 	std::uint32_t selfSpeed, targetSpeed, partnerSpeed;
 	std::array<const Move *, 4> moves{};
 	std::array<std::uint16_t, 4> estimated{};
@@ -575,7 +580,9 @@ constexpr std::uint32_t kBasicFlags =
 constexpr std::uint32_t kRingFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Setup);
 // The flags each of these effects is measured under (battle.md: Mud Sport; Follow Me; AncientPower; Metal Claw; Low
 // Kick and Grass Knot; Aqua Ring).
-constexpr std::array<std::pair<Effect, std::uint32_t>, 7> kMeasuredFlags{{
+// Gravity is measured under flags 0 and 1: flags 2 and 7 draw for it (battle.md, Gravity).
+constexpr std::uint32_t kGravityFlags = aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack);
+constexpr std::array<std::pair<Effect, std::uint32_t>, 9> kMeasuredFlags{{
 	{Effect::MudSport, kSportFlags},
 	{Effect::Metronome, kSportFlags},
 	{Effect::FollowMe, kSportFlags},
@@ -583,6 +590,8 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 7> kMeasuredFlags{{
 	{Effect::RaiseAttackChance, kSportFlags},
 	{Effect::WeightPower, kSportFlags},
 	{Effect::AquaRing, kRingFlags},
+	{Effect::Gravity, kGravityFlags},
+	{Effect::Mimic, kSportFlags},
 }};
 // The status moves the AI is measured with (battle.md, The enemy's choice).
 constexpr std::array kStatusMeasured{Effect::Confuse,  Effect::PutToSleep, Effect::Paralyse, Effect::Bide,
@@ -590,7 +599,7 @@ constexpr std::array kStatusMeasured{Effect::Confuse,  Effect::PutToSleep, Effec
                                      Effect::MeanLook,  Effect::Haze,       Effect::Imprison, Effect::MagnetRise,
                                      Effect::FocusEnergy, Effect::Poison, Effect::MudSport, Effect::AquaRing,
                                      Effect::FollowMe, Effect::Metronome, Effect::Reflect, Effect::LightScreen,
-                                     Effect::MorningSun};
+                                     Effect::MorningSun, Effect::Gravity, Effect::Mimic};
 
 Result<void> measured(const Battler &self, const Battler &target, std::uint16_t id, const Move &m, std::uint32_t flags,
                       const Data &data) {
@@ -724,7 +733,7 @@ struct Useless {
 	UselessTest test;
 	int change = score::kUseless;
 };
-const std::array<Useless, 18> kUselessWhen{{
+const std::array<Useless, 19> kUselessWhen{{
 	{Effect::Teleport, [](const Scoring &, const Move &) { return true; }},
 	{Effect::LuckyChant, [](const Scoring &c, const Move &) { return c.chanting; }},
 	{Effect::LockOn,
@@ -752,6 +761,7 @@ const std::array<Useless, 18> kUselessWhen{{
 	{Effect::Reflect, [](const Scoring &c, const Move &) { return c.screened[kReflect]; }, score::kScreenUp},
 	{Effect::LightScreen, [](const Scoring &c, const Move &) { return c.screened[kLightScreen]; }, score::kScreenUp},
 	{Effect::MorningSun, [](const Scoring &c, const Move &) { return c.self.hp == c.self.maxHp; }, score::kFullHp},
+	{Effect::Gravity, [](const Scoring &c, const Move &) { return c.gravity; }},
 	{Effect::Poison,
 	 [](const Scoring &c, const Move &) {
 		 return c.target.status != 0 || std::ranges::any_of(c.target.types, [](std::uint8_t t) {
@@ -788,7 +798,7 @@ constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::LowerAttack, Effect
                                 Effect::FakeOut,     Effect::Drain,       Effect::MudSport, Effect::AquaRing,
                                 Effect::RaiseAllChance, Effect::WakeUpSlap, Effect::FollowMe, Effect::Metronome,
                                 Effect::RaiseAttackChance, Effect::Reflect, Effect::LightScreen, Effect::MorningSun,
-                                Effect::Feint};
+                                Effect::Feint, Effect::Gravity, Effect::Mimic, Effect::HighCritical};
 // The abilities the AI always knows: a load reads them with no draw.
 constexpr std::array<Ability, 3> kAlwaysKnown{Ability::ShadowTag, Ability::MagnetPull, Ability::ArenaTrap};
 
@@ -1157,7 +1167,7 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
                                       const Battler *targetPartner, Lasting lasting) {
 	Scoring c{.rng = rng, .self = self, .target = target, .partner = partner, .targetPartner = targetPartner, .turn = turn,
 	          .data = data, .chanting = lasting.chanting, .targetLocked = lasting.targetLocked,
-	          .foreseeing = lasting.foreseeing, .settled = lasting.settled, .mudSport = lasting.mudSport, .screened = lasting.screened, .targetScreens = lasting.targetScreens, .selfSpeed = lasting.selfSpeed, .targetSpeed = lasting.targetSpeed,
+	          .foreseeing = lasting.foreseeing, .settled = lasting.settled, .mudSport = lasting.mudSport, .screened = lasting.screened, .targetScreens = lasting.targetScreens, .gravity = lasting.gravity, .selfSpeed = lasting.selfSpeed, .targetSpeed = lasting.targetSpeed,
 	          .partnerSpeed = lasting.partnerSpeed};
 	for (std::size_t s = 0; s < self.moves.size(); ++s) {
 		if (self.moves[s] == 0) {

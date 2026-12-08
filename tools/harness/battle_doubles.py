@@ -461,6 +461,31 @@ CASES.update({
 	**{f"feint-foes{k}": Case((0x81000000 + 0x30516A1 * k) & 0xFFFFFFFF, 6,
 	                          {**PLAYER, **moves(1, FEINT, 33), **moves(3, 33, FEINT), **SOLID}) for k in range(6)},
 })
+# Effect 43, a critical hit one stage likelier: Razor Leaf (75, both foes) and Slash (163) for the player battlers
+# against Tackle and Growl or Leer, and Karate Chop (2) and Slash for Magnemite and Ralts. Eight turns at 300 HP.
+RAZOR_LEAF, SLASH, KARATE_CHOP = 75, 163, 2
+CASES.update({
+	**{f"keen-player{k}": Case((0x82000000 + 0x2F4051F * k) & 0xFFFFFFFF, 8,
+	                           {**moves(0, RAZOR_LEAF, 33), **moves(2, SLASH, 33), **SOLID}) for k in range(6)},
+	**{f"keen-foes{k}": Case((0x83000000 + 0x30516A1 * k) & 0xFFFFFFFF, 8,
+	                         {**PLAYER, **moves(1, KARATE_CHOP, 33), **moves(3, 33, SLASH), **SOLID}) for k in range(6)},
+})
+# Gravity (356, effect 215): five turns of accuracy x 10/6. Beside Tackle with Sand Attack (28) to lower accuracy, for the
+# player battlers against Tackle and Growl or Leer, and for Magnemite and Ralts. Ten turns at 300 HP.
+# Mimic (102, effect 82): the target's last move in Mimic's place for the battle. Beside Tackle for the player
+# battlers against Tackle and Growl or Leer, and for Magnemite and Ralts. Six turns at 300 HP.
+GRAVITY, SAND_ATTACK, MIMIC = 356, 28, 102
+CASES.update({
+	**{f"gravity-player{k}": Case((0x84000000 + 0x2F4051F * k) & 0xFFFFFFFF, 10,
+	                              {**moves(0, GRAVITY, 33), **moves(2, 33, SAND_ATTACK), **SOLID}) for k in range(6)},
+	**{f"gravity-foes{k}": Case((0x85000000 + 0x30516A1 * k) & 0xFFFFFFFF, 10,
+	                            {**PLAYER, **moves(1, GRAVITY, 33), **moves(3, 33, SAND_ATTACK), **SOLID})
+	   for k in range(6)},
+	**{f"mimic-player{k}": Case((0x86000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+	                            {**moves(0, MIMIC, 33), **moves(2, 33, MIMIC), **SOLID}) for k in range(6)},
+	**{f"mimic-foes{k}": Case((0x87000000 + 0x30516A1 * k) & 0xFFFFFFFF, 6,
+	                          {**PLAYER, **moves(1, MIMIC, 33), **moves(3, 33, MIMIC), **SOLID}) for k in range(6)},
+})
 # Gyro Ball (360, effect 219: power 25 x the target's speed / the user's + 1, at most 150, from the speeds the last
 # turn-order compare stored). For both player battlers against Tackle and Growl or Leer, at their own speed and at speed
 # 20 (the turn's first compare stores it before any move); and for Magnemite beside Ralts with Gyro Ball and Tackle.

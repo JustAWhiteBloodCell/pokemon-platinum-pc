@@ -358,6 +358,7 @@ void pass(BattleState &state) {
 
 void let(BattleState &state, std::uint8_t battler) {
 	state.arrived[battler] = state.turns;
+	state.used[battler] = 0;  // `guess`: the slot's last move is cleared as a battler comes in (battle.md, Mimic)
 	for (std::size_t held = 0; held < state.trapper.size(); ++held) {
 		if (state.trapper[held] == battler) {
 			state.battlers[held].condition &= ~kTrapTurns;
@@ -388,6 +389,7 @@ struct Context {
 	Turn &turn;
 	bool biding;       // a later turn of Bide
 	std::uint16_t id;  // the move's number: the chosen one's, or the move Metronome called
+	std::uint8_t reached = 0;  // the targets the move has struck before this one (battle.md, Slash)
 };
 
 using Handler = Result<void> (*)(Context &);
@@ -415,17 +417,26 @@ std::uint8_t aimAt(BattleState &s, std::uint8_t who, std::uint8_t chosen) {
 
 // The accuracy hook: the draw at `target`; under `who`'s Lock-On a miss still hits (battle.md, Lock-On).
 Result<bool> aimHits(BattleState &s, std::uint8_t who, std::uint8_t target, const Move &m) {
-	auto hit = hits(s.battlers[who], s.battlers[target], m, static_cast<std::uint16_t>(s.rng.next()));
+	auto hit = hits(s.battlers[who], s.battlers[target], m, static_cast<std::uint16_t>(s.rng.next()), s.gravity != 0);
 	if (hit && s.locked[target] != 0 && s.lockedBy[target] == who) {
 		return true;
 	}
 	return hit;
 }
 
-// The damage hook's critical hit: the draw at stage 0, which Lucky Chant on the target's side ignores (battle.md,
-// Critical hits; Lucky Chant).
-bool criticalHit(BattleState &s, std::uint8_t who, std::uint8_t target) {
-	const std::uint32_t odds = (s.battlers[who].condition & kFocused) != 0 ? kFocusedCriticalOdds : kCriticalOdds;
+// The damage hook's critical hit: the draw at the stage of Focus Energy and the move, which Lucky Chant on the target's
+// side ignores (battle.md, Critical hits; Focus Energy; Slash; Lucky Chant). A move of effect 43 adds its stage again
+// at each target after the first (`reached`). Super Luck, Sniper, Battle Armor and Shell Armor are refused.
+Result<bool> criticalHit(BattleState &s, std::uint8_t who, std::uint8_t target, const Move &move,
+                         std::uint8_t reached = 0) {
+	const auto by = static_cast<Ability>(s.battlers[who].ability), at = static_cast<Ability>(s.battlers[target].ability);
+	if (by == Ability::SuperLuck || by == Ability::Sniper || at == Ability::BattleArmor || at == Ability::ShellArmor) {
+		return fail("battle: a critical hit with Super Luck or Sniper, or at Battle Armor or Shell Armor, is not measured");
+	}
+	const bool focused = (s.battlers[who].condition & kFocused) != 0;
+	const std::size_t stage = (focused ? kFocusedCriticalStages : 0u) +
+	                          (move.effect == Effect::HighCritical ? kHighCriticalStages * (reached + 1u) : 0u);
+	const std::uint32_t odds = kCriticalOdds[std::min(stage, kCriticalOdds.size() - 1)];
 	return s.rng.next() % odds == 0 && s.chant[target % 2] == 0;
 }
 
@@ -776,7 +787,11 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 	}
 	Action a = actionOf(c, target);
 	if (s.criticals) {
-		a.critical = criticalHit(s, c.who, target);
+		auto critical = criticalHit(s, c.who, target, m, c.reached++);
+		if (!critical) {
+			return std::unexpected(critical.error());
+		}
+		a.critical = *critical;
 	}
 	const std::uint8_t random = randomFactor(s);
 	if (m.effect == Effect::NeverMiss) {
@@ -885,7 +900,11 @@ Result<void> playMultiHit(Context &c) {
 	}
 	const std::uint32_t count = strikes(c);
 	for (std::uint32_t i = 0; i < count && foe.hp > 0; ++i) {
-		const bool critical = s.criticals && criticalHit(s, c.who, target);
+		auto drawn = s.criticals ? criticalHit(s, c.who, target, c.move) : Result<bool>(false);
+		if (!drawn) {
+			return std::unexpected(drawn.error());
+		}
+		const bool critical = *drawn;
 		const std::uint8_t random = randomFactor(s);
 		if (i == 0) {
 			auto hit = aimHits(s, c.who, target, c.move);
@@ -1243,6 +1262,9 @@ std::uint8_t pickFoe(BattleState &s, std::uint8_t who) {
 // Metronome (battle.md, Metronome): one draw a pick, move (value mod 467) + 1, again while the user knows it or it is on
 // the ROM's list; then the called move plays as if chosen, at a foe it picks when it takes one.
 Result<void> playMetronome(Context &c) {
+	if (c.state.gravity != 0) {
+		return fail("battle: Metronome under Gravity is not measured");
+	}
 	BattleState &s = c.state;
 	const Battler &self = s.battlers[c.who];
 	std::uint16_t called = 0;
@@ -1414,6 +1436,52 @@ Result<void> playFeint(Context &c) {
 	return {};
 }
 
+// Gravity (battle.md, Gravity): no draw; five turns, failing while they run. Gravity beside a battler under Magnet
+// Rise is refused: what it clears is not measured.
+Result<void> playGravity(Context &c) {
+	BattleState &s = c.state;
+	for (std::uint8_t b = 0; b < s.count; ++b) {
+		if ((s.battlers[b].moveEffects & kMagnetRisen) != 0) {
+			return fail("battle: Gravity beside Magnet Rise is not measured");
+		}
+	}
+	Action a = actionOf(c, c.who);
+	a.hit = s.gravity == 0;
+	if (a.hit) {
+		s.gravity = kGravityTurns;
+		pass(s);
+	}
+	c.turn.actions.push_back(a);
+	pass(s);
+	return {};
+}
+
+// Mimic (battle.md, Mimic): no draw and only the pass at the end; the target's last used move takes Mimic's slot for
+// the battle, with at most 5 PP.
+// It fails with no last move, one the user knows, or one on the list. Single battles, whose party keeps only the PP,
+// are refused.
+Result<void> playMimic(Context &c) {
+	BattleState &s = c.state;
+	if (s.count != kDoubleCount) {
+		return fail("battle: Mimic in a single battle is not measured");
+	}
+	Battler &self = s.battlers[c.who];
+	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
+	const std::uint16_t copied = s.used[target];
+	Action a = actionOf(c, target);
+	const auto slot = static_cast<std::size_t>(std::ranges::find(self.moves, c.id) - self.moves.begin());
+	a.hit = copied != 0 && copied < c.data.moves.size() && slot < self.moves.size() &&
+	        !std::ranges::contains(kUnmimicable, copied) && !std::ranges::contains(self.moves, copied);
+	if (a.hit) {
+		self.moves[slot] = copied;
+		self.pp[slot] = std::min(c.data.moves[copied].pp, kMimicPp);
+		self.counters |= kMimickedFirst << slot;
+	}
+	c.turn.actions.push_back(a);
+	pass(s);
+	return {};
+}
+
 // Teleport fails in a trainer's battle: no draw, the pass at the end (battle.md, Teleport).
 Result<void> playTeleport(Context &c) {
 	if (c.state.kind != Kind::Trainer) {
@@ -1444,6 +1512,8 @@ const Family kChantFamily{.handler = playChant, .userSide = true};
 const Family kScreenFamily{.handler = playScreen, .userSide = true};
 const Family kMorningSunFamily{.handler = playMorningSun, .user = true};
 const Family kFeintFamily{.handler = playFeint, .chosen = true};
+const Family kGravityFamily{.handler = playGravity, .field = true};
+const Family kMimicFamily{.handler = playMimic, .chosen = true};
 const Family kFocusFamily{.handler = playFocus, .user = true};
 const Family kTeleportFamily{.handler = playTeleport, .user = true};
 const Family kForesightFamily{.handler = playForesight, .chosen = true};
@@ -1458,7 +1528,7 @@ const Family kMetronomeFamily{.handler = playMetronome, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 79> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 82> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -1532,12 +1602,15 @@ const std::array<std::pair<Effect, const Family *>, 79> kFamilies{{
 	{Effect::Reflect, &kScreenFamily},
 	{Effect::MorningSun, &kMorningSunFamily},
 	{Effect::Feint, &kFeintFamily},
+	{Effect::Gravity, &kGravityFamily},
+	{Effect::Mimic, &kMimicFamily},
 	{Effect::LightScreen, &kScreenFamily},
 	{Effect::WeightPower, &kDamageFamily},
 	{Effect::FollowMe, &kFollowFamily},
 	{Effect::Metronome, &kMetronomeFamily},
 	{Effect::RaiseAllChance, &kDamageFamily},
 	{Effect::RaiseAttackChance, &kDamageFamily},
+	{Effect::HighCritical, &kDamageFamily},
 }};
 
 const Family *familyOf(const Move &m) {
@@ -1665,7 +1738,11 @@ Result<void> pursue(BattleState &state, std::uint8_t who, std::uint8_t slot, std
 	Action a = actionOf(c, target);
 	a.hit = true;
 	if (state.criticals) {
-		a.critical = criticalHit(state, who, target);
+		auto critical = criticalHit(state, who, target, m);
+		if (!critical) {
+			return std::unexpected(critical.error());
+		}
+		a.critical = *critical;
 	}
 	const std::uint8_t random = randomFactor(state);
 	auto d = damage(self, foe, m, data.types, a.critical, random, false, screenedAt(state, target, m));
@@ -1682,6 +1759,26 @@ Result<void> pursue(BattleState &state, std::uint8_t who, std::uint8_t slot, std
 	return {};
 }
 
+// What Gravity changes that the engine does not play is refused: a barred move used, and a Ground move at a foe that is
+// Flying or has Levitate, which Gravity brings down (battle.md, Gravity).
+Result<void> underGravity(const BattleState &state, std::uint8_t who, std::uint16_t id, const Move &m) {
+	if (state.gravity == 0) {
+		return {};
+	}
+	if (std::ranges::contains(kGrounded, id)) {
+		return fail(std::format("battle: move {} under Gravity is not measured", id));
+	}
+	const auto aloft = [&](std::uint8_t b) {
+		const Battler &x = state.battlers[b];
+		return standing(state, b) && (std::ranges::contains(x.types, raw(Type::Flying)) || x.ability == Ability::Levitate);
+	};
+	const auto foes = foesOf(who);
+	if (m.type == Type::Ground && m.kind != MoveKind::Status && (aloft(foes[0]) || aloft(foes[1]))) {
+		return fail("battle: a Ground move at a Flying or Levitate foe under Gravity is not measured");
+	}
+	return {};
+}
+
 Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data &data,
                  const std::array<std::uint8_t, 4> &speedOrder, Turn &turn) {
 	Battler &self = state.battlers[who];
@@ -1694,6 +1791,9 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 		                        who, id));
 	}
 	const Move &m = data.moves[id];
+	if (auto g = underGravity(state, who, id, m); !g) {
+		return g;
+	}
 	auto moves = beforeMove(state, who, m, data, turn);
 	if (!moves) {
 		return std::unexpected(moves.error());
@@ -1712,6 +1812,7 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 		}
 		self.pp[spent] -= 1;
 	}
+	state.used[who] = id;
 	const Move used = sported(m, mudSported(std::span(state.battlers).first(state.count)));
 	Context c{.state = state, .who = who, .choice = choice, .move = used, .data = data, .speedOrder = speedOrder,
 	          .turn = turn, .biding = biding, .id = id};
@@ -1747,7 +1848,7 @@ Result<void> foreseenLanding(BattleState &s, const Data &data, Turn &turn) {
 			return fail("battle: Future Sight landing on a type immune to it or weak to it is not measured");
 		}
 		Action a{.battler = by, .slot = 0, .target = b, .move = s.foreseenMove[b]};
-		auto hit = hits(s.battlers[by], foe, **m, static_cast<std::uint16_t>(s.rng.next()));
+		auto hit = hits(s.battlers[by], foe, **m, static_cast<std::uint16_t>(s.rng.next()), s.gravity != 0);
 		if (!hit) {
 			return std::unexpected(hit.error());
 		}

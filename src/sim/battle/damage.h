@@ -24,8 +24,9 @@ namespace pt::sim::battle {
 
 // Whether the move lands for this accuracy draw (battle.md, "Accuracy and evasion"). Refused: a move without an
 // accuracy, a combined stage whose ratio is not measured.
+// `gravity`: the chance x 10 / 6 last (battle.md, Gravity).
 [[nodiscard]] Result<bool> hits(const Battler &attacker, const Battler &defender, const formats::move::Move &move,
-                                std::uint16_t draw);
+                                std::uint16_t draw, bool gravity = false);
 
 // A screen on the defender's side for the move's kind (battle.md, Reflect and Light Screen): none, the single battle's
 // or a lone battler's half, or a double battle's 2/3 with both battlers of that side standing.

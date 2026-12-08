@@ -48,7 +48,9 @@ enum class Effect : std::uint16_t {
 	HarshlyLowerSpDefence = 62,
 	LightScreen = 35,  // special damage at the user's side cut for five turns
 	Reflect = 65,      // physical damage at the user's side cut for five turns
+	HighCritical = 43,  // Slash, Razor Leaf: a critical hit one stage likelier
 	Poison = 66,  // Poison Powder
+	Mimic = 82,  // the target's last used move in place of Mimic for the battle
 	LowerAttackChance = 68,  // 68-73: a chance to lower one stage, in lowerChanceStages' order
 	LowerDefenceChance = 69,
 	LowerSpeedChance = 70,
@@ -86,6 +88,7 @@ enum class Effect : std::uint16_t {
 	AquaRing = 251,  // the user heals at each turn's end while it carries the mark
 	MagnetRise = 252,  // the user is out of Ground moves' reach for five turns
 	WakeUpSlap = 217,  // double power at a sleeping target, which it wakes
+	Gravity = 215,  // five turns: accuracy up, Flying and Levitate grounded, some moves barred
 	Feint = 223,       // damage only at a target that protected itself this turn
 	Captivate = 265,   // the special attack of a foe of the other gender, two stages down
 	FlareBlitz = 253,
@@ -96,7 +99,11 @@ enum class Effect : std::uint16_t {
 
 // Abilities the engine reads (species.md: the ability numbers).
 enum class Ability : std::uint8_t {
+	BattleArmor = 4,
 	Limber = 7,
+	SuperLuck = 105,
+	ShellArmor = 75,
+	Sniper = 97,
 	VoltAbsorb = 10,
 	Oblivious = 12,
 	CompoundEyes = 14,
@@ -249,9 +256,10 @@ inline constexpr std::uint8_t kStageCount = kMaxStage + 1;
 
 // Draws and odds (battle.md, A move's draws).
 inline constexpr std::uint32_t kPercent = 100;       // a chance or an accuracy: draw % 100 below it
-inline constexpr std::uint32_t kCriticalOdds = 16;   // a critical hit at stage 0: 1 in 16
-// At Focus Energy's stage, 2 (battle.md, Focus Energy): 1 in 4.
-inline constexpr std::uint32_t kFocusedCriticalOdds = 4;
+// A critical hit's odds by its stage, 1 in each (battle.md, Critical hits): stage 0 for a plain move, +2 under Focus
+// Energy, +1 for a move of effect 43; past the last row, the last.
+inline constexpr std::array<std::uint32_t, 5> kCriticalOdds{16, 8, 4, 3, 2};
+inline constexpr std::uint8_t kFocusedCriticalStages = 2, kHighCriticalStages = 1;
 inline constexpr std::uint32_t kRandomSpan = 16;     // the random factor: 100 - draw % 16, so 85-100
 inline constexpr std::uint8_t kRandomTop = 100, kRandomBottom = kRandomTop - kRandomSpan + 1;
 inline constexpr std::uint32_t kFullParalysisOdds = 4;  // 1 in 4 (battle.md, Paralysis)
@@ -283,6 +291,16 @@ inline constexpr std::uint8_t kChantTurns = 5, kLockTurns = 2;
 // Light Clay (item 269) adds 3 turns; the engine refuses it.
 enum Screen : std::uint8_t { kReflect = 0, kLightScreen = 1 };
 inline constexpr std::uint8_t kScreenTurns = 5;
+// Gravity's turns, and its accuracy factor, applied last: accuracy x 10 / 6 (battle.md, Gravity).
+inline constexpr std::uint8_t kGravityTurns = 5;
+inline constexpr std::uint32_t kGravityAccuracyTop = 10, kGravityAccuracyShare = 6;
+// The moves no battler may choose or use under Gravity: Fly, Bounce, Jump Kick, Hi Jump Kick, Splash, Magnet Rise.
+inline constexpr std::array<std::uint16_t, 6> kGrounded{19, 340, 26, 136, 150, 393};
+// The moves Mimic cannot copy: Metronome, Struggle, Sketch, Mimic, Chatter (battle.md, Mimic).
+inline constexpr std::array<std::uint16_t, 5> kUnmimicable{118, 165, 166, 102, 448};
+// Mimic's copy: at most this PP; the copied slot's bit, kMimickedFirst << slot, in the counter word (battle.md, Mimic).
+inline constexpr std::uint8_t kMimicPp = 5;
+inline constexpr std::uint32_t kMimickedFirst = 0x04, kMimicked = 0x3C;
 inline constexpr std::uint16_t kLightClay = 269;
 // Morning Sun's heal with no weather: the maximum HP over this (battle.md, Morning Sun).
 inline constexpr std::uint16_t kSunlessHealShare = 2;
