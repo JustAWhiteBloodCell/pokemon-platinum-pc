@@ -40,6 +40,7 @@ enum Id : std::uint16_t {
 	harshlyLowerDefence = 59,
 	harshlyLowerSpeed = 60,
 	harshlyLowerSpDefence = 62,
+	poison = 66,  // Poison Powder
 	lowerAttackChance = 68,  // 68-73: a chance to lower one stage, in lowerChanceStages' order
 	lowerDefenceChance = 69,
 	lowerSpeedChance = 70,
@@ -208,6 +209,10 @@ enum Bit : unsigned {
 inline constexpr std::uint32_t mask(Bit bit) {
 	return 1u << bit;
 }
+inline constexpr bool has(std::uint32_t flags, Bit bit) {
+	return (flags & mask(bit)) != 0;
+}
+inline constexpr unsigned count = 32;  // bits in the flags word
 // The flags measured with Lucky Chant, Lock-On, Teleport and Swift: 0, 1, 5 and 7.
 inline constexpr std::uint32_t chantFlags = mask(basic) | mask(attack) | mask(status) | mask(strongest);
 // The flags measured with Bide: 0, 1, 2 and 7.

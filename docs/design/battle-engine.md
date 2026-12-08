@@ -52,6 +52,13 @@ its choice, the move, the targets in speed order, and the turn to report into. I
 accuracy, critical, random factor, damage, pass) in the game's order. Handlers do not stack: one effect runs one
 handler.
 
+## The AI's flags
+
+`ai` scores a trainer's moves one flag at a time, lowest first, as the game does. Each flag is one unit in a table
+keyed by its bit (`scoreBasic` for flag 0, `scoreAttack` for 1, `scoreExpert` for 2, and so on). A unit gets the
+scoring context (the battlers, the moves and their damage estimates, the scores) and draws its own chance steps. A set
+flag with no unit is refused. What the AI may score at all is checked once before the flags run (`measured`).
+
 ## Hooks
 
 Abilities, held items and lasting conditions act at fixed points of a move. They are listed in the game's order, so
