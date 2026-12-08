@@ -1023,7 +1023,22 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	// A repel's count loses a step first; the step that ends it meets nothing and starts its script (field-menus.md,
 	// Repel).
 	const bool stepped = landed && next->motion == sim::Motion::Stand && state.scripted.empty() && scripts.contexts.empty();
-	if (stepped && sim::wild::repelStep(wild)) {
+	// A Great Marsh visit counts the step, and may end on it; then nothing else follows the step (field-movement.md,
+	// Great Marsh steps).
+	std::optional<std::uint16_t> marshEnd;
+	if (stepped) {
+		auto ended = marshStep(scripts);
+		if (!ended) {
+			return std::unexpected(ended.error());
+		}
+		marshEnd = *ended;
+	}
+	if (marshEnd) {
+		if (auto started = script::start(scripts, files_, formats::resolveScript(*marshEnd, 0, 0)); !started) {
+			return std::unexpected(Error{"the Great Marsh's end: " + started.error().message});
+		}
+		scripts.number = *marshEnd;
+	} else if (stepped && sim::wild::repelStep(wild)) {
 		if (auto started = script::start(scripts, files_, formats::resolveScript(sim::wild::repelEndScript, 0, 0));
 			!started) {
 			return std::unexpected(Error{"the repel's end: " + started.error().message});
@@ -1712,6 +1727,25 @@ rom::Result<std::vector<std::uint32_t>> doorModels(const rom::Image &image) {
 		out.push_back(rom::le32(*bytes, i * sizeof(std::uint32_t)));
 	}
 	return out;
+}
+
+rom::Result<std::optional<std::uint16_t>> marshStep(script::ScriptState &scripts) {
+	auto visiting = script::flag(scripts, script::kMarshFlag);
+	if (!visiting) {
+		return std::unexpected(Error{"the Great Marsh flag: " + visiting.error().message});
+	}
+	if (!*visiting) {
+		return std::optional<std::uint16_t>{};
+	}
+	script::Marsh &marsh = scripts.marsh;
+	if (marsh.balls == 0) {
+		return std::optional{kMarshNoBallsScript};
+	}
+	marsh.steps = static_cast<std::uint16_t>(marsh.steps + 1);
+	if (marsh.steps >= kMarshStepLimit) {
+		return std::optional{kMarshTimeUpScript};
+	}
+	return std::optional<std::uint16_t>{};
 }
 
 rom::Result<script::TrainerKind> trainerKinds(const fs::Tree &tree) {

@@ -271,6 +271,26 @@ void goodsShopClosed() {
 	PT_CHECK(!scripts.goodsShop);
 }
 
+// A Great Marsh step, as tools/harness/field_marsh_steps.py saw it: nothing without flag 0x967; with it a step, the
+// visit's end at 500, and with no balls the end and no step.
+void marshStepped() {
+	script::ScriptState scripts;
+	scripts.marsh.steps = 5;
+	scripts.marsh.balls = script::kMarshBalls;
+	const auto none = apps::marshStep(scripts);
+	PT_CHECK(none && !*none && scripts.marsh.steps == 5);
+	PT_CHECK(script::setFlag(scripts, script::kMarshFlag, true));
+	const auto counted = apps::marshStep(scripts);
+	PT_CHECK(counted && !*counted && scripts.marsh.steps == 6);
+	scripts.marsh.steps = apps::kMarshStepLimit - 1;
+	const auto timeUp = apps::marshStep(scripts);
+	PT_CHECK(timeUp && *timeUp == apps::kMarshTimeUpScript && scripts.marsh.steps == apps::kMarshStepLimit);
+	scripts.marsh.steps = 5;
+	scripts.marsh.balls = 0;
+	const auto noBalls = apps::marshStep(scripts);
+	PT_CHECK(noBalls && *noBalls == apps::kMarshNoBallsScript && scripts.marsh.steps == 5);
+}
+
 // 594's count is the box slots that hold a Pokémon: none, then slots 0, 31 and 539, as the harness checked
 // (game-scripts.md, Command 594).
 void boxSlotsCounted() {
@@ -2236,6 +2256,7 @@ void playersRom() {
 	propAnimated(*image, tree, options);
 	boxSlotsCounted();
 	goodsShopClosed();
+	marshStepped();
 	ropeWhitened();
 	conditionsGiven();
 	fromSave(*image, options);

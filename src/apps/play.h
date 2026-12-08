@@ -101,6 +101,13 @@ struct PlayOptions {
 // opens, with nothing bought, and its script goes on the frame after (O125).
 void closeGoodsShop(script::ScriptState &scripts);
 
+// A Great Marsh visit's end by steps or balls (game-scripts.md, Commands 514 and 795): kMarshTimeUpScript once a step
+// brings the steps to kMarshStepLimit, kMarshNoBallsScript for a step taken with no balls left.
+inline constexpr std::uint16_t kMarshStepLimit = 500, kMarshTimeUpScript = 8801, kMarshNoBallsScript = 8802;
+// A step that ended on a tile while flag kMarshFlag is set: with balls left, the steps gain one. Gives the script that
+// ends the visit, if this step ends it.
+[[nodiscard]] rom::Result<std::optional<std::uint16_t>> marshStep(script::ScriptState &scripts);
+
 // How many of the PC's box slots hold a Pokémon, for 594 (game-scripts.md, Command 594).
 [[nodiscard]] std::uint16_t filledBoxSlots(const sim::wild::State &wild);
 

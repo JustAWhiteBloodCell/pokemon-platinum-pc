@@ -152,8 +152,9 @@ public:
 														const sim::battle::Data *data = nullptr);
 	// Whether the board takes the message box's place: play then draws no box.
 	[[nodiscard]] static bool boardShown(const script::ScriptState &scripts, const MessageBox &box);
-	// The pictures to draw over the field, in order, the last a fade `white` levels of 16 toward white if any. Their textures are the renderer's, kept until the picture after
-	// the one that draws them has ended; forget() lets go of them before the renderer goes.
+	// The pictures to draw over the field, in order, the last a fade `white` levels of 16 toward white if any. Their
+	// textures are the renderer's, kept until the picture after the one that draws them has ended; forget() lets go of
+	// them before the renderer goes.
 	[[nodiscard]] rom::Result<std::span<const PlayDrawing::Overlay>> overlays(render::Renderer &renderer,
 																			  const script::ScriptState &scripts,
 																			  const MessageBox &box,

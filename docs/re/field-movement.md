@@ -356,6 +356,22 @@ sit on the mat at (4, 8); zone 5's own warp is at (4, 14), six tiles below the f
 Started there (pt_play starts on a zone's first warp), the player walks in the empty part of the block. Likely an
 unused zone with stale data, not a rule to follow.
 
+## Great Marsh steps
+
+While flag 0x967 is set (a Great Marsh visit, game-scripts.md, Commands 514 and 795), each step that ends on a tile
+counts. With balls left (save section 6 + 0x98), the steps (+ 0x96) gain one on the step's last frame (24 of a walk), and
+once they are 500 or more script 8801 starts on that frame ("Time's up"). With no balls, the steps stay and script 8802
+starts ("run out of Safari Balls"). The flag is the only test: the steps count on Route 201 too. In the engine,
+`apps::marshStep` from `Game` after a step; a step that starts either script meets no repel step and no encounter.
+
+Evidence, `confirmed` by `tools/harness/field_marsh_steps.py` from `grass-jit.dst`, one step left: the flag clear,
+nothing; set, 5, 498, 499 and 600 steps become 6, 499, 500 and 601 on frame 24, with 8801 started (RAM 0x0203E880, r1)
+at 500 and 601; 0 balls, the steps kept and 8802 started; the upper screen shows each script's message. Where to look
+came from the explainer, `likely` from its reading, not run: the count is part of the game's after-step chain, which does
+not reach it when an earlier event of the step fires or the player's state bit 0 is set (`guess`: forced and sliding
+moves); after a Marsh battle, a result of 4 starts 8802 and any other 8809 (O123). `guess`: the order against the
+repel's step and the encounter.
+
 ## In the engine
 
 - `src/sim/field.*`: the state (`sim::FieldState`: zone, tile x and z on the zone's grid, height y in 20.12, facing,
