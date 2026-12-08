@@ -35,7 +35,7 @@ inline Move mv(Effect effect, std::uint8_t kind, std::uint8_t power, std::uint8_
 // Moves numbered as the ROM's, with the fields the harness runs used.
 inline Data data() {
 	Data d;
-	d.moves.resize(139);
+	d.moves.resize(140);
 	d.moves[10] = mv(0, 0, 40, 0, 100);
 	d.moves[33] = mv(0, 0, 35, 0, 95);
 	d.moves[43] = mv(19, 2, 0, 0, 100);

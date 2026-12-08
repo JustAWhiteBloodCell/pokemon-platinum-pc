@@ -25,6 +25,7 @@ struct Data {
 	std::vector<formats::ExperienceTable> growth;  // by growth rate (species.md, Experience tables)
 	std::array<std::uint8_t, 9> lossRates{};       // by badge count (battle.md, Losing)
 	std::vector<std::uint8_t> prizeRates;          // by trainer class (battle.md, Prize money)
+	std::vector<std::uint16_t> uncallable;         // the moves Metronome never calls (battle.md, Metronome)
 };
 
 // The tables readData takes from the game's code, by their offset there (battle.md, Prize money; Losing; trainers.md,
@@ -33,6 +34,14 @@ struct Data {
 inline constexpr std::uint32_t kPrizeRatesOffset = 0x359E0;
 inline constexpr std::uint32_t kLossRatesOffset = 0x33424;
 inline constexpr std::uint32_t kClassGendersOffset = 0xF0714;
+// Metronome's list of moves it never calls, in the type table's overlay: halfwords to kListEnd, kListGap between its
+// parts (battle.md, Metronome).
+inline constexpr std::uint32_t kUncallableOffset = 0x33B1C;
+inline constexpr std::uint16_t kListEnd = 0xFFFF, kListGap = 0xFFFE;
+inline constexpr std::size_t kUncallableMost = 64;  // more entries than this before the end mark is a damaged list
+
+// Metronome's list from the overlay's bytes at `at`; refused: no end mark within kUncallableMost entries or the code.
+[[nodiscard]] Result<std::vector<std::uint16_t>> readUncallable(rom::Bytes overlay, std::size_t at);
 
 // Every move record and the type table, from the player's ROM.
 [[nodiscard]] Result<Data> readData(const rom::Image &image);

@@ -363,7 +363,8 @@ struct Context {
 	const Data &data;
 	const std::array<std::uint8_t, 4> &speedOrder;
 	Turn &turn;
-	bool biding;  // a later turn of Bide
+	bool biding;       // a later turn of Bide
+	std::uint16_t id;  // the move's number: the chosen one's, or the move Metronome called
 };
 
 using Handler = Result<void> (*)(Context &);
@@ -464,13 +465,12 @@ Result<void> fainted(Context &c, std::uint8_t target) {
 }
 
 Action actionOf(const Context &c, std::uint8_t target) {
-	return Action{.battler = c.who, .slot = c.choice.slot, .target = target,
-	              .move = c.state.battlers[c.who].moves[c.choice.slot]};
+	return Action{.battler = c.who, .slot = c.choice.slot, .target = target, .move = c.id};
 }
 
 std::unexpected<Error> untouchable(const Context &c, std::uint8_t target) {
-	return fail(std::format("battle: move {} on battler {}, which its type cannot touch, is not measured",
-	                        c.state.battlers[c.who].moves[c.choice.slot], target));
+	return fail(std::format("battle: move {} on battler {}, which its type cannot touch, is not measured", c.id,
+	                        target));
 }
 
 // The damaging effects with no chance after the hit.
@@ -1175,6 +1175,55 @@ Result<void> playImprison(Context &c) {
 	return {};
 }
 
+Handler handlerOf(const Move &m);
+
+// The foe a move without a chosen target strikes (battle.md, Metronome): the other side's Follow Me user while it stands;
+// else with both foes standing one draw, whose low bit picks the foe; else the standing one.
+std::uint8_t pickFoe(BattleState &s, std::uint8_t who) {
+	const std::uint8_t follow = s.followed[(who + 1u) % kSides];
+	if (follow != kNoBattler && standing(s, follow)) {
+		return follow;
+	}
+	const auto foes = foesOf(who);
+	if (standing(s, foes[0]) && standing(s, foes[1])) {
+		return foes[(s.rng.next() & 1) ^ 1u];
+	}
+	return standing(s, foes[0]) ? foes[0] : foes[1];
+}
+
+// Metronome (battle.md, Metronome): one draw a pick, move (value mod 467) + 1, again while the user knows it or it is on
+// the ROM's list; then the called move plays as if chosen, at a foe it picks when it takes one.
+Result<void> playMetronome(Context &c) {
+	BattleState &s = c.state;
+	const Battler &self = s.battlers[c.who];
+	std::uint16_t called = 0;
+	for (std::uint32_t tries = 0; called == 0; ++tries) {
+		if (tries == kMetronomeTries) {
+			return fail("battle: Metronome found no move to call");
+		}
+		const auto pick = static_cast<std::uint16_t>(s.rng.next() % kMetronomeSpan + 1);
+		const bool known = std::ranges::find(self.moves, pick) != self.moves.end();
+		const bool barred = std::ranges::find(c.data.uncallable, pick) != c.data.uncallable.end();
+		called = known || barred ? 0 : pick;
+	}
+	if (s.count != kDoubleCount) {
+		return fail(std::format("battle: Metronome in a single battle (it called move {}) is not measured", called));
+	}
+	if (auto p = played(called, c.data); !p) {
+		return fail(std::format("battle: Metronome called move {}, which is not played: {}", called, p.error().message));
+	}
+	const Move &m = c.data.moves[called];
+	const Move used = sported(m, mudSported(std::span(s.battlers).first(s.count)));
+	std::uint8_t target = c.choice.target;
+	if (m.target == Target::Chosen) {
+		target = pickFoe(s, c.who);
+	}
+	Context calledContext{.state = s, .who = c.who, .choice = Choice{c.choice.slot, target},
+	                      .move = used, .data = c.data, .speedOrder = c.speedOrder, .turn = c.turn, .biding = false,
+	                      .id = called};
+	return handlerOf(m)(calledContext);
+}
+
 // Follow Me (battle.md, Follow Me): no draw and no failure; the user's side takes it as its Follow Me user, the last
 // one this turn, for the rest of the turn.
 Result<void> playFollowMe(Context &c) {
@@ -1285,7 +1334,8 @@ Result<void> playTeleport(Context &c) {
 // An effect family: its handler, and the target fields it plays.
 struct Family {
 	Handler handler;
-	bool chosen = false, bothFoes = false, allOthers = false, user = false, userSide = false, field = false;
+	bool chosen = false, bothFoes = false, allOthers = false, user = false, userSide = false, field = false,
+	     varies = false;
 };
 
 const Family kDamageFamily{.handler = playDamage, .chosen = true, .bothFoes = true, .allOthers = true};
@@ -1306,10 +1356,11 @@ const Family kImprisonFamily{.handler = playImprison, .user = true};
 const Family kRiseFamily{.handler = playMagnetRise, .user = true};
 const Family kMudSportFamily{.handler = playMark, .field = true};
 const Family kFollowFamily{.handler = playFollowMe, .user = true};
+const Family kMetronomeFamily{.handler = playMetronome, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 72> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 73> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -1381,6 +1432,7 @@ const std::array<std::pair<Effect, const Family *>, 72> kFamilies{{
 	{Effect::Minimize, &kStatFamily},
 	{Effect::WakeUpSlap, &kDamageFamily},
 	{Effect::FollowMe, &kFollowFamily},
+	{Effect::Metronome, &kMetronomeFamily},
 	{Effect::RaiseAllChance, &kDamageFamily},
 }};
 
@@ -1396,11 +1448,16 @@ const Family *familyOf(const Move &m) {
 	return nullptr;
 }
 
+Handler handlerOf(const Move &m) {
+	return familyOf(m)->handler;
+}
+
 // Whether the family plays the move at its target field: a damaging one needs power and a kind that deals damage,
 // a multi-hit one a kind that deals damage, a stat move on the user aims at the user and one on a foe at foes.
 bool fits(const Family &f, const Move &m) {
 	// The family's flag for each target field.
-	constexpr std::array<std::pair<Target, bool Family::*>, 6> kAims{{{Target::Chosen, &Family::chosen},
+	constexpr std::array<std::pair<Target, bool Family::*>, 7> kAims{{{Target::Chosen, &Family::chosen},
+	                                                                  {Target::Varies, &Family::varies},
 	                                                                  {Target::BothFoes, &Family::bothFoes},
 	                                                                  {Target::AllOthers, &Family::allOthers},
 	                                                                  {Target::User, &Family::user},
@@ -1497,7 +1554,7 @@ Result<void> pursue(BattleState &state, std::uint8_t who, std::uint8_t slot, std
 	m.power = static_cast<std::uint8_t>(std::min<unsigned>(m.power * kPursuitFactor, UINT8_MAX));
 	const std::array<std::uint8_t, 4> order{0, 1, 2, 3};
 	Context c{.state = state, .who = who, .choice = {.slot = slot, .target = target}, .move = m, .data = data,
-	          .speedOrder = order, .turn = turn, .biding = false};
+	          .speedOrder = order, .turn = turn, .biding = false, .id = id};
 	if (untouched(m, foe, data.types)) {
 		return untouchable(c, target);
 	}
@@ -1553,7 +1610,7 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 	}
 	const Move used = sported(m, mudSported(std::span(state.battlers).first(state.count)));
 	Context c{.state = state, .who = who, .choice = choice, .move = used, .data = data, .speedOrder = speedOrder,
-	          .turn = turn, .biding = biding};
+	          .turn = turn, .biding = biding, .id = id};
 	return familyOf(m)->handler(c);
 }
 

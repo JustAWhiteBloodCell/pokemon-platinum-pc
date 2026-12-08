@@ -54,6 +54,7 @@ enum class Effect : std::uint16_t {
 	LowerAccuracyChance = 73,
 	ConfusionChance = 76,
 	Paralyse = 67,  // Thunder Wave
+	Metronome = 83,  // a move picked by draws, played as if chosen
 	LevelDamage = 87,
 	LockOn = 94,
 	MeanLook = 106,
@@ -177,9 +178,10 @@ enum class MoveId : std::uint16_t {
 };
 
 // A move record's target field (moves.md): one chosen battler, both foes, every battler but the user, the user, or
-// the user's side.
+// the user's side, or one the move picks.
 enum class Target : std::uint16_t {
 	Chosen = 0x00,
+	Varies = 0x01,  // the move picks its own target (Metronome)
 	BothFoes = 0x04,
 	AllOthers = 0x08,
 	User = 0x10,
@@ -214,6 +216,9 @@ inline constexpr std::uint32_t kMudSport = 0x10000;
 inline constexpr std::uint8_t kMudSportShare = 2;
 // Wake-Up Slap's power at a sleeping target, in tenths of the move's (battle.md, Wake-Up Slap).
 inline constexpr std::uint16_t kSlapTenths = 20, kTenths = 10;
+// Metronome's pick: (value mod 467) + 1; the engine gives up after kMetronomeTries picks (battle.md, Metronome).
+inline constexpr std::uint16_t kMetronomeSpan = 467;
+inline constexpr std::uint32_t kMetronomeTries = 1000;
 // Minimize's mark in the move-effect word, set even when the stage cannot rise (battle.md, Minimize).
 inline constexpr std::uint32_t kMinimized = 0x100;
 // Aqua Ring's mark in the move-effect word, and the share of maximum HP it heals at each turn's end (battle.md, Aqua

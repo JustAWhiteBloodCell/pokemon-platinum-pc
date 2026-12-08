@@ -75,7 +75,8 @@ Data data() {
 	d.moves[62] = mv(62, 2, 0, 0x00);     // one foe's special defence -2
 	d.moves[63] = mv(11, 2, 0, 0x00);     // the user's stage, at a chosen battler: not played
 	d.moves[95] = mv(1, 2, 0, 0x00);      // sleep at one foe
-	d.moves[96] = mv(172, 2, 0, 0x10, 3);  // Follow Me (not the ROM's number)
+	constexpr std::int8_t kFollowPriority = 3;
+	d.moves[96] = mv(raw(Effect::FollowMe), raw(MoveKind::Status), 0, raw(Target::User), kFollowPriority);  // Follow Me (not the ROM's number)
 	d.moves[96].accuracy = 0;
 	d.species.resize(2);
 	d.learnsets.resize(2);
@@ -152,6 +153,31 @@ void followMe() {
 	auto t = step(s, {.player = {Choice{0, 3}, Choice{0, 3}}}, d);
 	PT_CHECK(t && s.battlers[3].hp == s.battlers[3].maxHp && s.battlers[1].hp < s.battlers[1].maxHp);
 	PT_CHECK(s.followed[0] == kNoBattler && s.followed[1] == kNoBattler);  // cleared at the turn's end
+}
+
+// Metronome (battle.md, Metronome): a pick until the move is neither the user's nor on the ROM's list, then the called
+// move as if chosen; a called move at one foe goes to the other side's Follow Me user.
+void metronome() {
+	Data d = data();
+	constexpr std::uint16_t kMetronome = 97;  // not the ROM's number
+	constexpr std::uint16_t kCallable = 200;  // the one move the list leaves
+	d.moves.resize(kMetronomeSpan + 1);
+	for (std::size_t m = kMetronome + 3; m < d.moves.size(); ++m)
+		d.moves[m] = d.moves[33];  // not the ROM's: every callable move plain damage
+	d.moves[kMetronome] = mv(raw(Effect::Metronome), raw(MoveKind::Status), 0, raw(Target::Varies));
+	d.moves[kMetronome].accuracy = 0;
+	for (std::uint16_t m = 1; m <= kMetronomeSpan; ++m)
+		if (m != kCallable)
+			d.uncallable.push_back(m);
+	BattleState s = four(20, 10, 9, 9, 0x13579BDF);
+	s.battlers[0].moves = {kMetronome, 0, 0, 0};
+	s.battlers[1].moves = {96, 0, 0, 0};
+	auto t = step(s, {.player = {Choice{0, 3}, Choice{0, 3}}}, d);
+	std::uint16_t called = 0;
+	for (const Action &a : t ? t->actions : std::vector<Action>{})
+		called = a.battler == 0 && a.move != kMetronome ? a.move : called;
+	PT_CHECK(t && called == kCallable);
+	PT_CHECK(t && s.battlers[3].hp == s.battlers[3].maxHp && s.battlers[1].hp < s.battlers[1].maxHp);
 }
 
 void ai() {
@@ -551,9 +577,14 @@ void gamesTurns() {
 				down += s.battlers[b].hp == 0;
 			threes += down == 1;
 			const std::array<std::uint16_t, 4> was{s.battlers[0].hp, s.battlers[1].hp, s.battlers[2].hp, s.battlers[3].hp};
-			// A foe in Bide's turns is not asked: the game's record keeps an old target for it (battle.md, Bide).
-			const std::array<bool, 4> locked{false, (s.battlers[1].condition & kBideTurns) != 0, false,
-			                                 (s.battlers[3].condition & kBideTurns) != 0};
+			// A foe's target is not compared in Bide's turns, where the game's record keeps an old one (battle.md, Bide),
+			// nor for Metronome, which picks its own (battle.md, Metronome).
+			const auto aimless = [&](std::uint8_t b) {
+				const std::uint16_t chosen = s.battlers[b].moves[want.slots[b] % 4];
+				return (s.battlers[b].condition & kBideTurns) != 0 ||
+				       (chosen < d->moves.size() && d->moves[chosen].effect == Effect::Metronome);
+			};
+			const std::array<bool, 4> locked{false, aimless(1), false, aimless(3)};
 			auto t = step(s, {.player = {Choice{want.slots[0], want.targets[0]},
 			                             multi ? Choice{} : Choice{want.slots[2], want.targets[2]}}},
 			              *d);
@@ -797,6 +828,7 @@ int main() {
 	sorting();
 	passes();
 	followMe();
+	metronome();
 	ai();
 	flagsPerFoe();
 	turns();

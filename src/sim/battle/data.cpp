@@ -101,6 +101,24 @@ bool damaging(const Move &m) {
 	return (damagingEffect || lowersByChance(m)) && m.kind != raw(MoveKind::Status) && m.power > 0;
 }
 
+Result<std::vector<std::uint16_t>> readUncallable(rom::Bytes overlay, std::size_t at) {
+	std::vector<std::uint16_t> out;
+	for (std::size_t i = 0; i <= kUncallableMost; ++i) {
+		const std::size_t from = at + 2 * i;
+		if (!rom::fits(overlay, from, 2)) {
+			return fail("battle: Metronome's list runs past the overlay");
+		}
+		const auto v = static_cast<std::uint16_t>(overlay[from] | overlay[from + 1] << 8);
+		if (v == kListEnd) {
+			return out;
+		}
+		if (v != kListGap) {
+			out.push_back(v);
+		}
+	}
+	return fail("battle: Metronome's list has no end mark");
+}
+
 namespace {
 
 // Every move record (moves.md).
@@ -120,6 +138,7 @@ Result<void> readMoves(const fs::Tree &tree, Data &data) {
 	}
 	return {};
 }
+
 
 // The type table's overlay: the type table and the loss rates; the prize rates once the classes are known.
 Result<rom::Bytes> readOverlay(const rom::Image &image, Data &data) {
@@ -143,6 +162,11 @@ Result<rom::Bytes> readOverlay(const rom::Image &image, Data &data) {
 		return fail("battle: the loss rates lie outside the type table's overlay");
 	}
 	std::copy_n(code->begin() + kLossRatesOffset, data.lossRates.size(), data.lossRates.begin());
+	auto uncallable = readUncallable(*code, kUncallableOffset);
+	if (!uncallable) {
+		return std::unexpected(uncallable.error());
+	}
+	data.uncallable = std::move(*uncallable);
 	return *code;
 }
 

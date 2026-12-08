@@ -863,6 +863,27 @@ void wakeUpSlap() {
 	PT_CHECK(struck(false) > 0 && struck(true) > struck(false));
 }
 
+// Metronome (battle.md, Metronome): refused in a single battle, where its foe draw is not measured. Its list reads to
+// the end mark, skipping the gap mark, and refuses a list with no end. The doubles test plays the call.
+void metronome() {
+	Data d = data();
+	constexpr std::uint8_t kNoType = 0;
+	constexpr std::uint8_t kNoAccuracyCheck = 0;
+	d.moves[139] = mv(Effect::Metronome, raw(MoveKind::Status), 0, kNoType, kNoAccuracyCheck);  // not the ROM's number
+	d.moves[139].target = raw(Target::Varies);
+	BattleState s = wild(22);
+	s.battlers[0].moves = {139, 0, 0, 0};
+	s.battlers[0].pp = {10, 0, 0, 0};
+	PT_CHECK(!step(s, {.enemySlot = 0}, d));
+
+	const std::vector<std::uint8_t> list{118, 0, 0xFE, 0xFF, 214, 0, 0xFF, 0xFF};
+	auto read = readUncallable(list, 0);
+	PT_CHECK(read && (*read == std::vector<std::uint16_t>{118, 214}));
+	PT_CHECK(!readUncallable(std::vector<std::uint8_t>{118, 0, 214}, 0));       // truncated
+	PT_CHECK(!readUncallable(std::vector<std::uint8_t>(2 * kUncallableMost + 4, 1), 0));  // no end mark
+	PT_CHECK(!readUncallable(list, list.size()));                                  // past the end
+}
+
 // Freeze (battle.md, Freeze): one draw at the frozen battler's move, r % 5 == 0 thaws; Flame Wheel thaws it whatever
 // the draw. Ice Fang's chance draws before the target's HP, status and type are read.
 void freezing() {
@@ -972,5 +993,6 @@ int main() {
 	aquaRing();
 	minimize();
 	wakeUpSlap();
+	metronome();
 	return test::finish("battle_effects_test");
 }

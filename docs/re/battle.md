@@ -755,6 +755,27 @@ every foe choice the game's.
 redirected too without its draw; a move aimed at the user's own ally, which the engine redirects as the explainer
 guesses; Lightning Rod beside it.
 
+## Metronome
+
+**Effect 83** (Metronome, move 118, target kind 0x01) picks a move with one draw per try: (value mod 467) + 1, so 1
+to 467, tried again while the user knows the move or it is on the ROM's list of moves Metronome cannot call (overlay
+16 at 0x33B1C, little-endian 16-bit move numbers, 0xFFFE a gap to skip, 0xFFFF the end; the engine reads it at load
+and refuses a list with no end within 64 entries). The called move is then played as if chosen, with its own draws.
+In a double battle a called move aimed at one battler gets its foe after the pick: the other side's Follow Me user
+while it stands, with no draw; else, with both foes standing, one draw at 0x02253BC5 picks the foe by the value's low
+bit, reversed (an even value gives the second foe of the pair); else the foe that stands. The explainer's reading is
+`~/pt-explainer/out/effect-83.txt`. The trainer AI: flag 0 loads the target's ability once, and flags 1, 2, 3 and 7 do
+nothing (as Mud Sport).
+
+`confirmed`: `battle_doubles.py`'s metronome cases, Metronome for one player battler and for both foes, 8 turns each
+over 12 cases: 96 turns, of which 52 the same, and 44 refused because the called move (or a later turn's state from
+it) is not played yet; none differs. The foe's recorded target is not compared on a Metronome turn, since the AI
+records the user's chosen target, not the called move's.
+
+**Not measured:** Metronome in a single battle, which the engine refuses; the extra refusals the explainer reads under
+Gravity and Heal Block (moves 19, 340, 26, 136, 150 and 393; 105 and thirteen others), which the engine does not play;
+the 0xFFFE gap mark's place in the list, read but not seen to matter.
+
 ## Magnet Rise
 
 **Effect 252** (Magnet Rise, move 393) makes no draw. It fails while the user's turns of it run (bits 13-15 of the

@@ -555,8 +555,9 @@ constexpr std::uint32_t kBasicFlags =
 // Aqua Ring is measured under flags 0, 1, 3 and 7: flag 2's draw is not (battle.md, Aqua Ring).
 constexpr std::uint32_t kRingFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Setup);
 // The flags each of these effects is measured under (battle.md: Mud Sport; Follow Me; AncientPower; Aqua Ring).
-constexpr std::array<std::pair<Effect, std::uint32_t>, 4> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 5> kMeasuredFlags{{
 	{Effect::MudSport, kSportFlags},
+	{Effect::Metronome, kSportFlags},
 	{Effect::FollowMe, kSportFlags},
 	{Effect::RaiseAllChance, kSportFlags},
 	{Effect::AquaRing, kRingFlags},
@@ -566,7 +567,7 @@ constexpr std::array kStatusMeasured{Effect::Confuse,  Effect::PutToSleep, Effec
                                      Effect::LuckyChant, Effect::LockOn,  Effect::Teleport, Effect::Foresight,
                                      Effect::MeanLook,  Effect::Haze,       Effect::Imprison, Effect::MagnetRise,
                                      Effect::FocusEnergy, Effect::Poison, Effect::MudSport, Effect::AquaRing,
-                                     Effect::FollowMe};
+                                     Effect::FollowMe, Effect::Metronome};
 
 Result<void> measured(const Battler &self, const Battler &target, std::uint16_t id, const Move &m, std::uint32_t flags,
                       const Data &data) {
@@ -758,7 +759,7 @@ constexpr AbilityLoad kNoGuardLoad{{Ability::NoGuard}, 1};
 // The effects whose guess is the sound load alone (battle.md, The AI's ability guess).
 constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::LowerAttack, Effect::Poison,   Effect::FocusEnergy,
                                 Effect::FakeOut,     Effect::Drain,       Effect::MudSport, Effect::AquaRing,
-                                Effect::RaiseAllChance, Effect::WakeUpSlap, Effect::FollowMe};
+                                Effect::RaiseAllChance, Effect::WakeUpSlap, Effect::FollowMe, Effect::Metronome};
 // The abilities the AI always knows: a load reads them with no draw.
 constexpr std::array<Ability, 3> kAlwaysKnown{Ability::ShadowTag, Ability::MagnetPull, Ability::ArenaTrap};
 
