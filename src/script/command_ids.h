@@ -246,6 +246,8 @@ enum class Command : std::uint16_t {
 	Shake = 671,
 	ResetWater = 367,
 	PressWaterSwitch = 368,
+	SetUpLift = 603,
+	RideLift = 604,
 	ClearMapBlock = 372,
 	ShowSaveInfo = 705,
 	HideSaveInfo = 706,

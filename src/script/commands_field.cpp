@@ -411,11 +411,13 @@ Result<Flow> onClearWeather(Machine &m) {
 Result<Flow> onZeroMapBlock(Machine &m) {
 	m.state().liftUp = false;
 	m.state().waterLevel.reset();
+	m.state().rideLift.reset();
 	return Flow::Continue;
 }
 
 Result<Flow> onResetWater(Machine &m) {
 	m.state().liftUp = false;
+	m.state().rideLift.reset();
 	m.state().waterLevel = kStartingWaterLevel;
 	return Flow::Continue;
 }
@@ -445,6 +447,62 @@ Result<Flow> onPressWaterSwitch(Machine &m) {
 		const int steps = apart != 0 ? apart * kLevelSteps : target != kMiddleLevel ? 1 : 0;
 		frames = static_cast<std::uint16_t>(kSwitchFrames + (steps != 0 ? steps * kStepFrames + kEndFrames : 0));
 		level = target;
+	}
+	m.context().until = Until::Frames;
+	m.context().wait = static_cast<std::uint16_t>(frames - 1);
+	return Flow::Yield;
+}
+// The lifts of 603 and 604 (game-scripts.md, Commands 603 and 604), a row of the game's table each: the zone, the
+// arrival z that puts the lift at floor 0, its height at each floor in whole units, and whether it is the League's,
+// which goes up only and twice as fast.
+struct LiftRow {
+	std::uint16_t zone, belowZ;
+	std::array<std::uint16_t, kLiftFloors> height;
+	bool league;
+};
+constexpr std::array<LiftRow, kLiftRows> kLifts{{{291, 26, {16, 144}, false},
+												 {293, 48, {16, 144}, false},
+												 {294, 15, {16, 144}, false},
+												 {176, 15, {0, 160}, true},
+												 {178, 15, {0, 80}, true},
+												 {180, 15, {0, 80}, true},
+												 {182, 15, {0, 80}, true},
+												 {184, 23, {0, 80}, true},
+												 {185, 18, {0, 240}, true}}};
+
+// 603: no operands. The zone's lift, at floor 0 if the player arrived at its row's z, else at floor 1.
+Result<Flow> onSetUpLift(Machine &m) {
+	const auto &zone = m.input().zone;
+	const auto &at = m.input().playerAt;
+	if (!zone || !at) {
+		return fail("603 asks for the zone and the player's tile, and no field is given here");
+	}
+	const auto row = std::ranges::find(kLifts, *zone, &LiftRow::zone);
+	if (row == kLifts.end()) {
+		return fail(std::format("603: zone {} has no lift", *zone));
+	}
+	m.state().liftUp = false;
+	m.state().waterLevel.reset();
+	m.state().rideLift = ScriptState::Lift{static_cast<std::uint8_t>(row - kLifts.begin()),
+									   static_cast<std::uint8_t>((*at)[1] == row->belowZ ? 0 : 1)};
+	return Flow::Continue;
+}
+
+// 604: no operands. The lift rides to its other floor, which it takes at once, and the script waits kRideFrames and
+// kStepFrames a step, a step 1 unit (2 the League's); the League's lift at floor 1 stays and the script waits
+// kStayFrames.
+Result<Flow> onRideLift(Machine &m) {
+	constexpr std::uint16_t kStayFrames = 2, kRideFrames = 6, kStepFrames = 2, kLeagueStep = 2;
+	auto &lift = m.state().rideLift;
+	if (!lift) {
+		return fail("604 rides a lift, and the map block holds none");
+	}
+	const LiftRow &row = kLifts[lift->row];
+	std::uint16_t frames = kStayFrames;
+	if (!row.league || lift->floor == 0) {
+		const std::uint16_t units = row.height[1] - row.height[0], steps = row.league ? units / kLeagueStep : units;
+		frames = static_cast<std::uint16_t>(kRideFrames + steps * kStepFrames);
+		lift->floor = static_cast<std::uint8_t>(1 - lift->floor);
 	}
 	m.context().until = Until::Frames;
 	m.context().wait = static_cast<std::uint16_t>(frames - 1);
@@ -537,6 +595,8 @@ void addFieldCommands(Commands &c) {
 	c.set(Command::Shake, onShake);
 	c.set(Command::ResetWater, onResetWater);
 	c.set(Command::PressWaterSwitch, onPressWaterSwitch);
+	c.set(Command::SetUpLift, onSetUpLift);
+	c.set(Command::RideLift, onRideLift);
 	c.set(Command::ClearMapBlock, onZeroMapBlock);
 	c.set(Command::PickWarps, onPickWarps);
 	c.set(Command::WarpPlayer, onWarpPlayer);

@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 90;
+constexpr std::uint32_t kVersion = 91;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -554,6 +554,9 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, coins.x, 1);
 	put(out, coins.y, 1);
 	put(out, coins.redraws, 1);
+	put(out, s.rideLift ? 1 : 0, 1);
+	put(out, s.rideLift ? s.rideLift->row : 0, 1);
+	put(out, s.rideLift ? s.rideLift->floor : 0, 1);
 	put(out, checksum(out), kChecksumBytes);
 	return out;
 }
@@ -1299,6 +1302,13 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	const auto coinsOpen = r.get(1), coinsX = r.get(1), coinsY = r.get(1), coinRedraws = r.get(1);
 	if (coinsOpen > 1) {
 		return fail("the script state has a bad coins box");
+	}
+	const auto lifted = r.get(1), liftRow = r.get(1), liftFloor = r.get(1);
+	if (lifted > 1 || liftRow >= kLiftRows || liftFloor >= kLiftFloors) {
+		return fail("the script state has a bad lift");
+	}
+	if (lifted == 1) {
+		s.rideLift = ScriptState::Lift{static_cast<std::uint8_t>(liftRow), static_cast<std::uint8_t>(liftFloor)};
 	}
 	if (coinsOpen == 1) {
 		s.coinBox = ScriptState::MoneyBox{static_cast<std::uint8_t>(coinsX), static_cast<std::uint8_t>(coinsY),

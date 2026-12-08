@@ -429,6 +429,8 @@ inline constexpr std::size_t kRecordCount = 0x94, kWideRecords = 0x47;
 inline constexpr std::uint8_t kWeatherEffects = 0x1F;
 // The Pastoria Gym's water levels, 0 to this less 1, and the level 367 sets (game-scripts.md, Command 367).
 inline constexpr std::uint8_t kWaterLevels = 3, kStartingWaterLevel = 1;
+// The rows of the game's lift table (game-scripts.md, Commands 603 and 604) and a lift's floors.
+inline constexpr std::uint8_t kLiftRows = 9, kLiftFloors = 2;
 inline constexpr std::uint32_t kWideCap = 999'999, kWideLargerCap = 999'999'999, kNarrowCap = 9'999,
 							   kNarrowLargerCap = 65'535;
 // The volume now, on a straight line from `from` to `to` (O72).
@@ -766,6 +768,14 @@ struct ScriptState {
 	// The coins box (game-scripts.md, Commands 117, 118 and 119), kept as the money box is, from 117 until 118. Nothing
 	// draws it yet (O117).
 	std::optional<MoneyBox> coinBox;
+	// The lift of Iron Island or the Pokémon League (game-scripts.md, Commands 603 and 604): save section 10's map
+	// block with kind 7, its row of the game's lift table (kLiftRows) and the floor it stands at, 0 below and 1
+	// above; none while the block holds another kind. Nothing moves the player or draws the lift yet (O119).
+	struct Lift {
+		std::uint8_t row = 0, floor = 0;
+		bool operator==(const Lift &) const = default;
+	};
+	std::optional<Lift> rideLift;
 	// 200's ask (game-scripts.md, Command 200): true to get on the bike, false to get off, for the field.
 	std::optional<bool> bikeAsked;
 	// The message is the field's, not a script's: the registered item's (field-movement.md, The bicycle). It
