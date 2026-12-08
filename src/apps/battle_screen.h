@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "apps/battle_view.h"
+#include "apps/game_audio.h"
 #include "apps/play.h"
 #include "apps/pocket_screen.h"
 #include "formats/text.h"
@@ -64,8 +65,9 @@ struct DrainClock {
 
 // One thing the screen shows for a while.
 struct Beat {
-	// Sound: asks for sequence `number`; Foe: hides the foe's sprite (number 0) or shows it (1). Both take no frame.
-	enum class Kind : std::uint8_t { Line, Drain, Wait, Exp, Level, SendIn, Sound, Foe };
+	// Sound: asks for sequence `number`; Foe: hides the foe's sprite (number 0) or shows it (1); Cry: asks for species
+	// `number`'s cry in mode `entry`, panned to `side`'s place. They take no frame.
+	enum class Kind : std::uint8_t { Line, Drain, Wait, Exp, Level, SendIn, Sound, Foe, Cry };
 	Kind kind = Kind::Line;
 	std::uint16_t bank = 0, entry = 0;  // Line: the message
 	std::uint8_t side = 0;              // Line: whose name buffer 0 holds, kPlayerSide the player's; Drain: whose HP
@@ -126,6 +128,7 @@ struct BattleScreen {
 	std::vector<std::uint16_t> playerName;  // character codes, for lines that name the player
 	bool foeHidden = false;                 // in the ball
 	std::vector<std::uint16_t> sounds;      // what the last step's Sound beats asked for
+	std::vector<Cry> cries;                 // and its Cry beats
 	// SHIFT's question (battle.md, Battle style), from askSwitch until answered: the trainer's class and name for its
 	// line, the cursor (0 Switch Pokémon, 1 Keep battling), and the answer for the caller to play (none: keep battling).
 	std::optional<std::array<std::vector<std::uint16_t>, 2>> asking;
@@ -262,6 +265,8 @@ public:
 	void setPlayerName(std::vector<std::uint16_t> name) { playerName_ = std::move(name); }
 	// What the last step asked to be heard: the pocket screen's sounds and the throw's.
 	[[nodiscard]] const std::vector<std::uint16_t> &sounds() const { return sounds_; }
+	// The cries the last step asked for (play-audio.md, Cries).
+	[[nodiscard]] const std::vector<Cry> &cries() const { return cries_; }
 	[[nodiscard]] const std::optional<PocketScreen> &pockets() const { return pockets_; }
 	[[nodiscard]] const std::optional<BattleScreen> &screen() const { return screen_; }
 	[[nodiscard]] const std::optional<DoubleScreen> &doubleScreen() const { return doubleScreen_; }
@@ -290,6 +295,7 @@ private:
 	std::map<std::optional<std::uint16_t>, std::optional<ItemIcon>> itemIcons_;
 	std::vector<std::uint16_t> playerName_;
 	std::vector<std::uint16_t> sounds_;
+	std::vector<Cry> cries_;
 	Pacing pacing_;
 	DrainClock drain_{.mode = HpDrain::Fast};
 	std::optional<BattleScreen> screen_;

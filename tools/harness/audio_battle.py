@@ -7,8 +7,9 @@ frames of every 40 once the Starly is in the battle state, an exec hook logs:
 - every sequence started (0x02005748): its number (r0) and whether it was called from the move animations' overlay
   (12, at 0x0221FC20 up to 0x02238800) or from elsewhere.
 
-Two runs: `full`, the Starly at its own HP, the enemy made to use slot 1 (Growl) each turn, 1500 frames; `low`, the
-Starly's HP set to 1 as it appears, 1300 frames, so the player's first Tackle makes it faint.
+Four runs: `full`, the Starly at its own HP (16), the enemy made to use slot 1 (Growl) each turn, 1500 frames; `low`, the
+Starly's HP set to 1 as it appears, 1300 frames, so the player's first Tackle makes it faint; `half` and `over`, its HP
+set to half its maximum and one more, 400 frames.
 
 Each run is a process of its own (the emulator opens once a process). Prints each log line (run, frame from the second
 step, kind, numbers) and one line a claim; exits 1 if one fails. Interpreter, about two minutes.
@@ -28,13 +29,14 @@ ANIMATIONS = range(0x0221FC20, 0x02238800)   # overlay 12 in RAM
 STARLY, TURTWIG = 396, 387
 HP = 0x4C
 TACKLE_SOUND, GROWL = 1833, 1
+RUNS = {"full": 1500, "low": 1300, "half": 400, "over": 400}   # frames each
 
 
 def signed(v: int) -> int:
 	return v - (1 << 32) if v >> 31 else v
 
 
-def record(rom: str, low: bool, frames: int) -> list[tuple]:
+def record(rom: str, run: str, frames: int) -> list[tuple]:
 	n = Nds(rom, jit=False)
 	n.load(STATES / "grass-jit.dst")
 	step(n)
@@ -48,11 +50,13 @@ def record(rom: str, low: bool, frames: int) -> list[tuple]:
 	step(n)
 	seen = False
 	for f in range(frames):
-		if not seen and battler(n, ENEMY)["species"] == STARLY and battler(n, ENEMY)["hp"] > 1:
+		foe = battler(n, ENEMY)
+		if not seen and foe["species"] == STARLY and foe["hp"] > 1:
 			seen = True
-			if low:
-				n.w16(BATTLERS + BATTLER_SIZE * ENEMY + HP, 1)
-		if seen and not low:
+			hp = {"low": 1, "half": foe["max_hp"] // 2, "over": foe["max_hp"] // 2 + 1}.get(run)
+			if hp is not None:
+				n.w16(BATTLERS + BATTLER_SIZE * ENEMY + HP, hp)
+		if seen and run == "full":
 			force_enemy(n, move=GROWL)
 		n.hold(*(("a",) if seen and f % 40 < 6 else ()))
 		n.run(1)
@@ -65,15 +69,16 @@ def recorded(rom: str, run: str) -> list[tuple]:
 
 
 def main() -> int:
-	if len(sys.argv) == 3 and sys.argv[2] in ("full", "low"):
-		for line in record(sys.argv[1], sys.argv[2] == "low", 1300 if sys.argv[2] == "low" else 1500):
+	if len(sys.argv) == 3 and sys.argv[2] in RUNS:
+		for line in record(sys.argv[1], sys.argv[2], RUNS[sys.argv[2]]):
 			print(line)
 		return 0
 	if len(sys.argv) != 2:
 		print(__doc__)
 		return 2
-	full, low = recorded(sys.argv[1], "full"), recorded(sys.argv[1], "low")
-	for name, log in (("full", full), ("low", low)):
+	logs = {run: recorded(sys.argv[1], run) for run in RUNS}
+	full, low = logs["full"], logs["low"]
+	for name, log in logs.items():
 		for line in log:
 			print(name, *line)
 	cries = lambda log: [line[2:5] for line in log if line[1] == "cry"]
@@ -85,6 +90,8 @@ def main() -> int:
 		"Tackle's animation plays sequence 1833": TACKLE_SOUND in animated,
 		"at HP 1 the Starly appears with mode 11": cries(low)[:1] == [(11, STARLY, 117)],
 		"the fainting Starly's cry has mode 5": (5, STARLY, 117) in cries(low),
+		"at half its HP the Starly appears with mode 11, at one more with mode 0":
+			cries(logs["half"])[:1] == [(11, STARLY, 117)] and cries(logs["over"])[:1] == [(0, STARLY, 117)],
 	}
 	failed = False
 	for claim, ok in claims.items():

@@ -72,15 +72,26 @@ std::uint32_t runBeats(apps::BattleScreen &screen, const apps::Pacing &pacing) {
 void opening() {
 	const apps::Pacing pacing;
 	apps::BattleScreen wild = apps::openBattle(battle(sim::battle::Kind::Wild), data(), text(), pacing);
-	PT_CHECK(wild.beats.size() == 3 && wild.beats[0].entry == 965 && wild.beats[0].side == 1 && wild.beats[1].entry == 979 &&
-			 wild.beats[1].side == 0 && wild.beats[2].frames == pacing.sendOut);
+	// The foe's cry with its line, the fighter's after "Go!" (play-audio.md, Cries).
+	using Kind = apps::Beat::Kind;
+	PT_CHECK(wild.beats.size() == 5 && wild.beats[0].kind == Kind::Cry && wild.beats[0].number == 396 &&
+			 wild.beats[0].entry == apps::kCryPlain && wild.beats[1].entry == 965 && wild.beats[1].side == 1 &&
+			 wild.beats[2].entry == 979 && wild.beats[2].side == 0 && wild.beats[3].kind == Kind::Cry &&
+			 wild.beats[3].number == 387 && wild.beats[4].frames == pacing.sendOut);
 	PT_CHECK(wild.moveTypes[0] == 0 && wild.maxPp[0] == 35 && wild.maxPp[1] == 40);
 	PT_CHECK(wild.female[0] == false && wild.female[1] == true);  // 0x80 is above 31; 0x10 below 127
 	(void)apps::stepBattleScreen(wild, {}, pacing);
 	PT_CHECK(wild.line && wild.line->entry == 965);
+	PT_CHECK((wild.cries == std::vector<apps::Cry>{{396, apps::kCryPlain, apps::kCryPanFoe}}));
 	PT_CHECK(runBeats(wild, pacing) == 2 * pacing.hold + pacing.sendOut && wild.menu == apps::BattleMenu::Commands);
 	apps::BattleScreen trainer = apps::openBattle(battle(sim::battle::Kind::Trainer), data(), text(), pacing);
-	PT_CHECK(trainer.beats.size() == 2 && trainer.beats[0].entry == 979);
+	PT_CHECK(trainer.beats.size() == 4 && trainer.beats[1].entry == 979);
+	// At half its HP or less a Pokémon appears with the weak cry.
+	auto weak = battle(sim::battle::Kind::Wild);
+	weak.battlers[1].hp = 7;
+	PT_CHECK(apps::openBattle(weak, data(), text(), pacing).beats[0].entry == apps::kCryWeak);
+	weak.battlers[1].hp = 8;
+	PT_CHECK(apps::openBattle(weak, data(), text(), pacing).beats[0].entry == apps::kCryPlain);
 }
 
 void menu() {
@@ -160,8 +171,10 @@ void turn() {
 	last.actions = {{.battler = 0, .move = 75, .hit = true, .damage = 40}, {.battler = 1, .move = 33, .hit = true, .damage = 3}};
 	apps::playTurn(w, last, std::nullopt, sim::wild::Outcome::Won, d, text(), pacing);
 	const std::vector<Beat> end(w.beats.begin(), w.beats.end());
-	PT_CHECK(end.size() == 6 && end[1].hp == 0 && end[3].entry == 780 && end[4].kind == Beat::Kind::Wait &&
-			 end[4].frames == pacing.faint && end[5].entry == 31 && w.ending);
+	// The fainting foe's cry in mode 5, before the faint's wait.
+	PT_CHECK(end.size() == 7 && end[1].hp == 0 && end[3].entry == 780 && end[4].kind == Beat::Kind::Cry &&
+			 end[4].entry == apps::kCryFaint && end[4].side == 1 && end[5].kind == Beat::Kind::Wait &&
+			 end[5].frames == pacing.faint && end[6].entry == 31 && w.ending);
 	(void)runBeats(w, pacing);
 	PT_CHECK(w.done);
 
@@ -320,9 +333,10 @@ void switching() {
 	after.battlers[0] = s.party[2];
 	after.battlers[0].hp = 5;
 	apps::playTurn(s, turn, after, std::nullopt, d, text(), pacing);
-	PT_CHECK(s.beats.size() >= 6 && s.beats[0].entry == 985 && s.beats[1].kind == Beat::Kind::SendIn &&
-			 s.beats[2].entry == 979 && s.beats[3].frames == pacing.sendOut && s.beats[5].kind == Beat::Kind::Drain &&
-			 s.beats[5].side == 0 && s.beats[5].hp == 5);
+	PT_CHECK(s.beats.size() >= 7 && s.beats[0].entry == 985 && s.beats[1].kind == Beat::Kind::SendIn &&
+			 s.beats[2].entry == 979 && s.beats[3].kind == Beat::Kind::Cry && s.beats[3].number == 396 &&
+			 s.beats[4].frames == pacing.sendOut && s.beats[6].kind == Beat::Kind::Drain && s.beats[6].side == 0 &&
+			 s.beats[6].hp == 5);
 	PT_CHECK(s.shown.battlers[0].species == 387 && s.coming && s.coming->hp == 9);
 	while (!s.beats.empty() && s.beats.front().kind != Beat::Kind::SendIn) {
 		(void)apps::stepBattleScreen(s, {}, pacing);
@@ -343,7 +357,7 @@ void switching() {
 	PT_CHECK(s.menu == apps::BattleMenu::Members);
 	s.party[0].hp = 3;
 	apps::playSwitch(s, 0, apps::fighterLooks(s.party[0], d, false), text(), pacing);
-	PT_CHECK(!s.mustSwitch && s.beats.size() == 3 && s.beats[0].kind == Beat::Kind::SendIn);
+	PT_CHECK(!s.mustSwitch && s.beats.size() == 4 && s.beats[0].kind == Beat::Kind::SendIn);
 
 	// A trainer's battle: no switch from the menu.
 	apps::BattleScreen t = apps::openBattle(battle(sim::battle::Kind::Trainer), d, text(), pacing);

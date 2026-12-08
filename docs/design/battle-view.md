@@ -88,7 +88,9 @@ and the turn it returns becomes the next beats. In order: the wild Pokémon's ap
 the start; for each move of the turn, its use (bank 0, entry 3 x move + 0 for the player's, 1 for a wild Pokémon's,
 2 for a trainer's), then a miss (12-14), or the target's HP drain, a wait, a critical hit (774), and its
 effectiveness (27-29 none, 779 not very, 780 super); a faint (30-32) ends the turn's moves; the escape line (781)
-after a run that gets away. The battle ends when its beats are shown, and the field goes on.
+after a run that gets away. Sound, Cry and Foe beats take no frame: they ask for a sequence or a cry, or hide or show
+the foe, with the beat after them; the cries are the appearing foe's, the fighter's after "Go!" and a fainting
+battler's ([play-audio.md](play-audio.md), Cries). The battle ends when its beats are shown, and the field goes on.
 
 The pace is measured in frames of the game: the harness logged the frame of each fetch from the message banks (a hook
 on the fetch routine) and the HP bar's tiles each frame through the wild battle of `wild-jit.dst`, Turtwig against

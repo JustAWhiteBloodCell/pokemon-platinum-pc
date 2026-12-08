@@ -77,16 +77,22 @@ stops after 20 frames in mode 1, and is louder on the right at pan 117.
 In a wild battle (`confirmed` by `tools/harness/audio_battle.py`, from grass-jit.dst, an exec hook on the cry routine
 0x020059D0 and on the sequence start 0x02005748):
 
-- the Starly appears with mode 0 at pan 117, or mode 11 when its HP is 1; the Turtwig is sent out with mode 0 at pan
-  -117, 44 frames after sequence 1798 (the ball);
+- the Starly appears with mode 0 at pan 117, or mode 11 at half its HP or less (8 of 16 and 1 give mode 11, 9 gives
+  mode 0); the Turtwig is sent out with mode 0 at pan -117, 44 frames after sequence 1798 (the ball);
 - the fainting Starly cries in mode 5 at pan 117, 63 frames after the hit's 1790;
 - Tackle's animation plays 1833 and the hit 1790 comes 65 frames later from outside the animations; Growl plays the
   attacker's cry in mode 9 at its volume 100, then a cry in mode 10 28 frames later, and 2058 from its animation.
 
+The battle screen asks for them with Cry beats, which take no frame (battle-view.md): a single battle's foe as it
+opens (mode 11 at half its HP or less, else 0), the fighter after "Go!" as it opens and as it is switched in, and a
+fainting battler (mode 5) before the faint's wait; `BattlePlay::cries` gives them to the cue. Where each falls among
+the screen's beats is ours, not measured against the game's frames, and double battles ask for none.
+`battle_screen_test` checks the beats.
+
 The move animations' sounds come from their scripts in `wazaeffect/we.arc` (the explainer's reading, `likely`); the
 engine does not read them yet.
 
-Rowan's talk is heard through `talkCue` ([intro.md](intro.md)), and the starter screen's cry joins the field's cue. Not done: the cries and move sounds of battles, as the battle screen shows them, Chatot's recorded cry and the forms' cries, the YES/NO menu's sound, bumps repeating while the player
+Rowan's talk is heard through `talkCue` ([intro.md](intro.md)), and the starter screen's cry joins the field's cue. Not done: the move sounds of battles and the hit sounds, double battles' cries, Chatot's recorded cry and the forms' cries, the YES/NO menu's sound, bumps repeating while the player
 pushes, special battles' music (legendary Pokémon), surfing and cycling music, the scripts' own music commands.
 
 ## Speed

@@ -1063,6 +1063,9 @@ int main(int argc, char **argv) {
 				if (starter && starter->cry) {
 					cue.cries.push_back(*starter->cry);
 				}
+				if (battleStepped) {
+					cue.cries.insert(cue.cries.end(), battle->cries().begin(), battle->cries().end());
+				}
 				speaker.hear(cue);
 			}
 			auto scene = battle->active(**game) ? battle->scene(*renderer, platform::Window::now()) : fieldScene();

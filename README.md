@@ -28,7 +28,7 @@ Climb, Waterfall and Strength, and the party screen uses Fly (by the town map), 
 | 🟡 | Menus | Field menu, party, bag, mart, save and starter screens ([field menus](docs/design/field-menus.md)) |
 | 🟡 | Title and new game | Title, main menu, Rowan's talk, naming screens and a new game's save; talk text, figure fades and the ball's Pokémon and closing shrink timed ([intro](docs/design/intro.md)) |
 | 🟡 | Saves | Read and written as the game does ([saves](docs/re/saves.md)) |
-| 🟡 | Sound | Music, sound effects and cries in the field, Rowan's talk and the starter choice; none in battles yet ([play audio](docs/design/play-audio.md)) |
+| 🟡 | Sound | Music, sound effects and cries in the field, Rowan's talk, the starter choice and battles; no move sounds yet ([play audio](docs/design/play-audio.md)) |
 | 🟡 | Field moves | Surf, Rock Climb, Waterfall, Strength, and every party screen move, Fly by the town map ([field moves](docs/design/field-moves.md), [town map](docs/design/town-map.md)) |
 | 🟡 | Pokédex | What it lists and records, and its unlocks, as the game does; list, entry and area pages with pictures drawn as the game's, in play too ([screen](docs/design/pokedex-screen.md)) |
 | 🟡 | Trainer card | Front and back from the player entry, built from the save, turned with A; Down shows the badge case ([card](docs/design/trainer-card.md)) |
