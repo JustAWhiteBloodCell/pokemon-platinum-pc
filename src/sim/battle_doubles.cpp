@@ -532,7 +532,9 @@ Result<Choice> chooseEnemy(DoubleState &state, std::uint8_t battler, const Data 
 			continue;
 		}
 		const std::uint8_t ally = battler ^ 2u;
-		auto scored = scoreMoves(state.rng, self, state.battlers[i], state.aiFlags | doubleFlag, state.turns, data,
+		// The second battler of a one-trainer double reads no flags of the trainer's (battle.md, Double battles: the AI).
+		const std::uint32_t flags = (battler == 1 ? state.aiFlags : 0) | doubleFlag;
+		auto scored = scoreMoves(state.rng, self, state.battlers[i], flags, state.turns, data,
 		                         standing(state, ally) ? &state.battlers[ally] : nullptr, &state.battlers[i ^ 2u]);
 		if (!scored) {
 			return std::unexpected(scored.error());
@@ -547,6 +549,10 @@ Result<Choice> chooseEnemy(DoubleState &state, std::uint8_t battler, const Data 
 		}
 		if (count == 0) {
 			return fail("doubles: the trainer's battler has no move");
+		}
+		if (top < 0) {
+			// The game keeps each target's best as an unsigned byte (battle.md, Double battles: the AI).
+			return fail("doubles: the trainer AI with a best score below 0 is not measured");
 		}
 		bestSlot[i] = tied[static_cast<std::size_t>(state.rng.next() % count)];
 		best[i] = top;

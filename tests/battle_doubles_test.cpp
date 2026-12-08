@@ -74,6 +74,7 @@ Data data() {
 	d.moves[61].accuracy = 0;
 	d.moves[62] = mv(62, 2, 0, 0x00);     // one foe's special defence -2
 	d.moves[63] = mv(11, 2, 0, 0x00);     // the user's stage, at a chosen battler: not played
+	d.moves[95] = mv(1, 2, 0, 0x00);      // sleep at one foe
 	d.species.resize(2);
 	d.learnsets.resize(2);
 	d.species[1].baseStats = {50, 50, 50, 50, 50, 50};
@@ -160,6 +161,27 @@ void ai() {
 	auto only = chooseEnemy(s, 1, d);
 	PT_CHECK(only && only->target == 2);
 	PT_CHECK(!chooseEnemy(s, 0, d));
+}
+
+// Only the first foe scores with the trainer's flags: flag 0 takes 10 from a sleep move at a battler with a status for
+// battler 1 alone (battle.md, Double battles: each foe's flags).
+void flagsPerFoe() {
+	const Data d = data();
+	int sleeps1 = 0, sleeps3 = 0;
+	for (std::uint32_t seed = 0; seed < 200; ++seed) {
+		DoubleState t = four(9, 10, 9, 9, seed * 7919u);
+		t.battlers[0].status = t.battlers[2].status = 2;
+		for (const std::uint8_t b : {std::uint8_t{1}, std::uint8_t{3}}) {
+			t.battlers[b].moves = {95, 33, 0, 0};
+			t.battlers[b].pp = {15, 35, 0, 0};
+		}
+		auto first = chooseEnemy(t, 1, d);
+		auto second = chooseEnemy(t, 3, d);
+		PT_CHECK(first && second);
+		sleeps1 += first && first->slot == 0;
+		sleeps3 += second && second->slot == 0;
+	}
+	PT_CHECK(sleeps1 == 0 && sleeps3 > 20);
 }
 
 void turns() {
@@ -605,6 +627,7 @@ int main() {
 	sorting();
 	passes();
 	ai();
+	flagsPerFoe();
 	turns();
 	statMoves();
 	replacements();

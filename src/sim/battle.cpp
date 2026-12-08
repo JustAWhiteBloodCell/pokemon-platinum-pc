@@ -2096,11 +2096,6 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 			return fail(std::format("battle: the trainer AI with effect {} on ability {} or an immune type is not "
 			                        "measured", e, target.ability));
 		}
-		if (e == putToSleep && targetPartner != nullptr && target.status != 0) {
-			// The game's AI chose Hypnosis at a sleeping battler where this scoring takes 10 off (battle.md, Double
-			// battles: other moves).
-			return fail("doubles: the trainer AI with a sleep move at a battler with a status is not measured");
-		}
 		constexpr std::uint8_t ownTempo = 20;
 		if ((*m)->effect == confuse && ((flags & (1u << 2 | 1u << 8 | 1u << 10)) != 0 || target.ability == ownTempo)) {
 			return fail("battle: the trainer AI with a confusing move under flag 2, 8 or 10, or on Own Tempo, is not "

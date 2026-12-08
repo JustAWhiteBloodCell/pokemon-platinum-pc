@@ -1224,10 +1224,14 @@ critical-hit and random-factor draws (accuracy at the first), a pass after each 
 battler counts down and passes once, as a flinch. `confirmed`: `battle_doubles.py`'s other cases, Hypnosis, Fury
 Attack, Supersonic and Night Shade for the player battlers against the foes with Tackle and Growl or Leer, and
 Supersonic for Magnemite beside Tackle (flags 0x81), 18 cases, 90 of 90 turns the same, 17 turns asleep, 70 strikes.
-With Ralts's Hypnosis beside Tackle (flag 0x81), the game's AI chose Hypnosis at a sleeping battler once where the
-engine's scoring (flag 0 takes 10 off a sleep move at a target with a status) chose Tackle, and matched it in 12
-other such turns: the engine refuses a doubles AI sleep move at a battler with a status until this is known
-(explainer asked). The trainer's AI with effects 29 and 87 is not measured, in either battle.
+**Each foe's flags.** Only the first foe (battler 1) scores with the trainer's flags; the second (battler 3) has
+none of them, and the double battle's flag 7 is added for both. The explainer reads the flags as taken from a word per
+battler (battle + 0xB8 + 0x34 × battler), which a one-trainer double fills for battler 1 alone (`likely` for the
+address). `confirmed`: Ralts (battler 3) with Hypnosis beside Tackle or Night Shade and Magnemite with Thunder Wave
+(other-foes cases, both records, 180 turns): with battler 3 under flag 7 alone every turn is the game's, among them two
+where Ralts chose Hypnosis at a battler with a status, which flag 0 would take 10 from; with battler 1 under flag 7
+alone too, 10 turns differ; the 1454 turns before keep matching. A target whose best move scores below 0 is refused:
+the explainer reads each target's best as an unsigned byte, so such a target would win.
 
 **The AI.** Each enemy's choice draws: one value from 0x0225705B, four from 0x0221FC97; then, for each other standing
 battler in index order, four values from 0x0221FC97 and, for a foe, the flag scripts' chance draws (here flag 7's from
