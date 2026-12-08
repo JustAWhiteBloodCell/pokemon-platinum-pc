@@ -13,6 +13,7 @@
 
 #include "apps/party_screen.h"
 #include "apps/play.h"
+#include "apps/card_screen.h"
 #include "apps/dex_screen.h"
 #include "apps/pocket_screen.h"
 #include "apps/town_map.h"
@@ -196,6 +197,8 @@ public:
 	// The Pokédex's screen while it is open (pokedex-screen.md), and the entry page shown on it.
 	[[nodiscard]] const std::optional<DexScreen> &dex() const { return dex_; }
 	[[nodiscard]] const std::optional<DexEntry> &dexEntry() const { return dexEntry_; }
+	// The trainer card while it is open (trainer-card.md).
+	[[nodiscard]] const std::optional<CardScreen> &card() const { return card_; }
 	void pictureEnded();
 	void forget();
 
@@ -260,6 +263,11 @@ private:
 	rom::Result<DexEntry> dexEntryOf(const DexScreen &screen) const;
 	std::optional<std::tuple<std::uint16_t, bool>> dexDrawn_;
 	std::shared_ptr<const render::Texture> dexTexture_;
+	CardArt cardArt_;
+	std::optional<CardScreen> card_;
+	std::optional<rom::Error> cardError_;  // building the card failed; overlays() returns it
+	std::optional<std::tuple<bool, std::int32_t, bool, std::uint16_t, std::uint8_t>> cardDrawn_;
+	std::shared_ptr<const render::Texture> cardTexture_;
 	// Fly's town map: its tables and pictures, the question (bank 615 entry 0), the menus it hid, and what it chose.
 	rom::Result<void> menuOverlays(render::Renderer &renderer, const script::ScriptState &scripts, const MessageBox &box);
 	TownMapData mapData_;

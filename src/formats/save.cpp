@@ -16,6 +16,8 @@ using rom::le32;
 constexpr std::size_t nameAt = 0x68, trainerIdAt = 0x78, moneyAt = 0x7C, genderAt = 0x80, badgesAt = 0x82;
 constexpr std::size_t playTimeAt = 0x8A;  // hours u16, minutes, seconds (docs/re/saves.md)
 constexpr std::size_t dexCaughtAt = 0x132C, dexSeenAt = 0x136C, dexGivenAt = 0x1642, dexNationalAt = 0x1643;
+constexpr std::size_t regionAt = 0x81, startedAt = 0x34, fameEnteredAt = 0x3C, cardCaseAt = 0x5B88, recordsAt = 0x61B0,
+                      starValuesAt = 0x68E0, starWordAt = 0x3CE8;
 constexpr std::size_t profileFlagsAt = 0x85;  // the profile's byte + 0x1D
 constexpr std::uint8_t profileMarkBit = 0x02;
 constexpr std::size_t respawnAt = 0x12E8;  // where a lost battle wakes the player (docs/re/saves.md)
@@ -61,7 +63,96 @@ Result<std::array<SaveFooter, 2>> readHalf(Bytes chip, std::size_t half) {
 	return footers;
 }
 
+// Block 0's fields, from its bytes without the footer.
+Result<void> readBlockInto(Bytes b, Save &s) {
+	if (b.size() < saveBlockSize[0] - saveFooterSize)
+		return fail(std::format("save: block 0 of {:#x} bytes, not {:#x}", b.size(), saveBlockSize[0] - saveFooterSize));
+	for (std::size_t i = 0; i < s.name.size(); ++i)
+		s.name[i] = le16(b, nameAt + 2 * i);
+	s.trainerId = le32(b, trainerIdAt);
+	s.money = le32(b, moneyAt);
+	s.gender = b[genderAt];
+	s.badges = b[badgesAt];
+	s.respawn = le16(b, respawnAt);
+	s.playHours = le16(b, playTimeAt);
+	s.playMinutes = b[playTimeAt + 2];
+	s.playSeconds = b[playTimeAt + 3];
+	std::copy_n(b.begin() + dexCaughtAt, dexBytes, s.dexCaught.begin());
+	std::copy_n(b.begin() + dexSeenAt, dexBytes, s.dexSeen.begin());
+	s.dexGiven = b[dexGivenAt];
+	s.dexNational = b[dexNationalAt];
+	s.profileMark = (b[profileFlagsAt] & profileMarkBit) != 0;
+	s.region = b[regionAt];
+	s.started = std::uint64_t{le32(b, startedAt + 4)} << 32 | le32(b, startedAt);
+	s.fameEntered = std::uint64_t{le32(b, fameEnteredAt + 4)} << 32 | le32(b, fameEnteredAt);
+	std::copy_n(b.begin() + cardCaseAt, cardCaseBytes, s.cardCase.begin());
+	std::copy_n(b.begin() + recordsAt, recordsBytes, s.records.begin());
+	for (std::size_t i = 0; i < s.starValues.size(); ++i)
+		s.starValues[i] = le16(b, starValuesAt + 2 * i);
+	s.starWord = le32(b, starWordAt);
+	for (std::size_t i = 0; i < s.rivalName.size(); ++i)
+		s.rivalName[i] = le16(b, rivalNameAt + 2 * i);
+	std::uint32_t count = le32(b, partyCountAt);
+	if (count > partyMax)
+		return fail(std::format("save: a party of {}", count));
+	for (std::size_t i = 0; i < count; ++i) {
+		std::size_t at = partyAt + partyEntrySize * i;
+		if (!fits(b, at, partyEntrySize))
+			return fail("save: the party runs past block 0");
+		auto m = readPartyMember(b.subspan(at, partyEntrySize));
+		if (!m)
+			return fail(std::format("party member {}: {}", i, m.error().message));
+		s.party.push_back(*m);
+	}
+	for (std::size_t p = 0; p < pocketCount; ++p) {
+		const std::size_t at = bagAt + pocketAt[p];
+		if (!fits(b, at, 4 * pocketSlots[p]))
+			return fail(std::format("save: pocket {} runs past block 0", p));
+		for (std::size_t i = 0; i < pocketSlots[p]; ++i) {
+			ItemSlot slot{le16(b, at + 4 * i), le16(b, at + 4 * i + 2)};
+			if (slot.item != 0)
+				s.pockets[p].push_back(slot);
+		}
+	}
+	s.zone = le32(b, zoneAt);
+	s.facing = b[facingAt];
+	s.x = le16(b, startXAt);
+	s.y = le16(b, startYAt);
+	for (std::size_t i = 0; i < s.variables.size(); ++i)
+		s.variables[i] = le16(b, variablesAt + 2 * i);
+	for (std::size_t i = 0; i < s.flags.size(); ++i)
+		s.flags[i] = b[flagsAt + i];
+	return {};
+}
+
 }  // namespace
+
+Result<std::array<std::uint32_t, recordCount>> readRecords(Bytes section) {
+	if (section.size() < recordsBytes)
+		return fail(std::format("records: {} bytes, not {:#x}", section.size(), recordsBytes));
+	std::array<std::uint8_t, recordsBytes> plain{};
+	std::copy_n(section.begin(), recordsBytes, plain.begin());
+	constexpr std::size_t from = 4, to = 0x1B8;
+	decrypt(section.subspan(from, to - from), le32(section, to), plain.data() + from);
+	std::uint16_t sum = 0;
+	for (std::size_t i = from; i < to; ++i)
+		sum = static_cast<std::uint16_t>(sum + plain[i]);
+	if (sum != le16(section, to))
+		return fail(std::format("records: checksum {:#x}, the bytes sum to {:#x}", le16(section, to), sum));
+	const Bytes p(plain);
+	std::array<std::uint32_t, recordCount> out{};
+	constexpr std::size_t wide = 0x47, narrowAt = 0x11C;
+	for (std::size_t id = 0; id < recordCount; ++id)
+		out[id] = id < wide ? le32(p, 4 * id) : le16(p, narrowAt + 2 * (id - wide));
+	return out;
+}
+
+Result<Save> readBlockZero(Bytes block) {
+	Save s;
+	if (auto read = readBlockInto(block, s); !read)
+		return std::unexpected(read.error());
+	return s;
+}
 
 std::uint16_t saveCrc16(Bytes data) {
 	std::uint32_t crc = 0xFFFF;
@@ -178,53 +269,8 @@ Result<Save> readSave(Bytes file) {
 	s.footers = s.half == 1 ? *upper : *lower;
 
 	Bytes b = chip.subspan(s.half * saveHalfSize, saveBlockSize[0] - saveFooterSize);
-	for (std::size_t i = 0; i < s.name.size(); ++i)
-		s.name[i] = le16(b, nameAt + 2 * i);
-	s.trainerId = le32(b, trainerIdAt);
-	s.money = le32(b, moneyAt);
-	s.gender = b[genderAt];
-	s.badges = b[badgesAt];
-	s.respawn = le16(b, respawnAt);
-	s.playHours = le16(b, playTimeAt);
-	s.playMinutes = b[playTimeAt + 2];
-	s.playSeconds = b[playTimeAt + 3];
-	std::copy_n(b.begin() + dexCaughtAt, dexBytes, s.dexCaught.begin());
-	std::copy_n(b.begin() + dexSeenAt, dexBytes, s.dexSeen.begin());
-	s.dexGiven = b[dexGivenAt];
-	s.dexNational = b[dexNationalAt];
-	s.profileMark = (b[profileFlagsAt] & profileMarkBit) != 0;
-	for (std::size_t i = 0; i < s.rivalName.size(); ++i)
-		s.rivalName[i] = le16(b, rivalNameAt + 2 * i);
-	std::uint32_t count = le32(b, partyCountAt);
-	if (count > partyMax)
-		return fail(std::format("save: a party of {}", count));
-	for (std::size_t i = 0; i < count; ++i) {
-		std::size_t at = partyAt + partyEntrySize * i;
-		if (!fits(b, at, partyEntrySize))
-			return fail("save: the party runs past block 0");
-		auto m = readPartyMember(b.subspan(at, partyEntrySize));
-		if (!m)
-			return fail(std::format("party member {}: {}", i, m.error().message));
-		s.party.push_back(*m);
-	}
-	for (std::size_t p = 0; p < pocketCount; ++p) {
-		const std::size_t at = bagAt + pocketAt[p];
-		if (!fits(b, at, 4 * pocketSlots[p]))
-			return fail(std::format("save: pocket {} runs past block 0", p));
-		for (std::size_t i = 0; i < pocketSlots[p]; ++i) {
-			ItemSlot slot{le16(b, at + 4 * i), le16(b, at + 4 * i + 2)};
-			if (slot.item != 0)
-				s.pockets[p].push_back(slot);
-		}
-	}
-	s.zone = le32(b, zoneAt);
-	s.facing = b[facingAt];
-	s.x = le16(b, startXAt);
-	s.y = le16(b, startYAt);
-	for (std::size_t i = 0; i < s.variables.size(); ++i)
-		s.variables[i] = le16(b, variablesAt + 2 * i);
-	for (std::size_t i = 0; i < s.flags.size(); ++i)
-		s.flags[i] = b[flagsAt + i];
+	if (auto read = readBlockInto(b, s); !read)
+		return std::unexpected(read.error());
 	Bytes storage = chip.subspan(s.half * saveHalfSize + saveBlockOffset[1], saveBlockSize[1] - saveFooterSize);
 	s.currentBox = le32(storage, currentBoxAt);
 	if (s.currentBox >= boxCount)

@@ -102,6 +102,11 @@ inline constexpr std::uint16_t firstSavedVariable = 0x4000;
 inline constexpr std::size_t savedVariableCount = 288;  // 0x4000-0x411F
 inline constexpr std::size_t savedFlagBytes = 364;      // flags 0-2911; flag 0 is no flag
 
+// The trainer card's sources in block 0 (docs/re/trainer-card.md): section 0's two dates, section 19 (the badges'
+// polish words, then the signature) and section 20 (the records, stored encrypted).
+inline constexpr std::size_t cardCaseBytes = 0x620, recordsBytes = 0x1BC, recordCount = 0x94;
+inline constexpr std::size_t signatureAt = 0x20, signatureBytes = 0x600;
+
 // The bag's pockets, in the order of the bag screen's tabs (docs/re/saves.md, "Bag").
 enum class Pocket : std::uint8_t { items, medicine, balls, machines, berries, mail, battle, key };
 inline constexpr std::size_t pocketCount = 8;
@@ -150,6 +155,16 @@ struct Save {
 	// byte + 0x1D (pokedex.md, The save).
 	std::uint8_t dexGiven = 0, dexNational = 0;
 	bool profileMark = false;
+	std::uint8_t region = 0;  // the profile's byte + 0x19 (trainer-card.md)
+	// Section 0's two times, in seconds from 2000-01-01: the adventure's start (+ 0x34) and the first Hall of Fame
+	// entry (+ 0x3C); trainer-card.md.
+	std::uint64_t started = 0, fameEntered = 0;
+	std::array<std::uint8_t, cardCaseBytes> cardCase{};
+	std::array<std::uint8_t, recordsBytes> records{};  // as stored
+	// What the card's stars test (trainer-card.md, Stars): section 23's first ten u16 (block 0 + 0x68E0) and section
+	// 12's word at block 0 + 0x3CE8.
+	std::array<std::uint16_t, 10> starValues{};
+	std::uint32_t starWord = 0;
 	std::array<std::uint16_t, 8> rivalName{};  // as name
 	std::vector<PartyMember> party;
 	std::uint32_t zone = 0;
@@ -176,6 +191,10 @@ struct Save {
 	std::size_t dexSeenCount() const;
 };
 
+// Section 20's records, decrypted (trainer-card.md, Records): ids below 0x47 are u32, the rest u16. Refused: a
+// checksum that does not match the decrypted bytes.
+Result<std::array<std::uint32_t, recordCount>> readRecords(Bytes section);
+
 // Sets species `species`' bit in `bits`; species 0 and those past the bits are left alone.
 void setDexBit(std::array<std::uint8_t, dexBytes> &bits, std::uint16_t species);
 
@@ -183,6 +202,9 @@ void setDexBit(std::array<std::uint8_t, dexBytes> &bits, std::uint16_t species);
 // two blocks are both valid; when both halves are, the one whose block 0 footer has the larger first word
 // (docs/re/saves.md), and equal words are refused.
 Result<Save> readSave(Bytes file);
+// Block 0's fields of Save alone, from its bytes without the footer (as in the game's memory); the half, footers and
+// block 1's fields stay as a new Save has them.
+Result<Save> readBlockZero(Bytes block);
 
 // `base` (as readSave takes it) with `s` saved in it the way the game alternates: the half readSave reads is copied to
 // the other half, block 0's fields above are written there from `s`, both footers' first words go up by one and both

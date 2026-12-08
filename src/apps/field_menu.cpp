@@ -475,6 +475,20 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 		}
 		return true;
 	}
+	if (card_) {
+		const bool turning = card_->flip != 0;
+		card_->card.hours = game.wild().playTime.hours;
+		card_->card.minutes = game.wild().playTime.minutes;
+		stepCardScreen(*card_, pressed);
+		if (card_->flip != 0 && !turning) {
+			sounds_.push_back(kCardTurnSound);
+		}
+		if (card_->closed) {
+			sounds_.push_back(kCardCloseSound);
+			card_.reset();
+		}
+		return true;
+	}
 	if (pockets_) {
 		(void)stepPocketScreen(*pockets_, bag_, pressed);
 		sounds_.insert(sounds_.end(), pockets_->sounds.begin(), pockets_->sounds.end());
@@ -573,6 +587,14 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 			} else {
 				dexError_ = opened.error();
 			}
+		} else if (*chosen == FieldEntry::Player) {
+			auto card = sim::card::build(game.liveSave(), dexArt_.regional);
+			if (card) {
+				card_ = openCardScreen(*card);
+				sounds_.push_back(kCardOpenSound);
+			} else {
+				cardError_ = card.error();
+			}
 		} else if (*chosen == FieldEntry::Save) {
 			saveChosen_ = true;
 			open_->closed = true;
@@ -643,6 +665,11 @@ rom::Result<FieldMenus> FieldMenus::create(const fs::Tree &tree, std::vector<std
 	if (!dexPage) {
 		return std::unexpected(rom::Error{"the Pokédex's screen: " + dexPage.error().message});
 	}
+	auto cardArt = readCardArt(tree);
+	if (!cardArt) {
+		return std::unexpected(rom::Error{"the trainer card: " + cardArt.error().message});
+	}
+	out.cardArt_ = std::move(*cardArt);
 	out.dexArt_ = std::move(*dexArt);
 	out.dexPage_ = std::move(*dexPage);
 	out.saveInfoBank_ = std::move(*info);
@@ -790,6 +817,20 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 										   const MessageBox &box) {
 	if (dexError_) {
 		return std::unexpected(*std::exchange(dexError_, std::nullopt));
+	}
+	if (cardError_) {
+		return std::unexpected(*std::exchange(cardError_, std::nullopt));
+	}
+	if (card_) {
+		const auto key = std::tuple{card_->back, cardFlipScale(card_->flip), card_->colon, card_->card.hours, card_->card.minutes};
+		if (cardDrawn_ != key || !cardTexture_) {
+			if (auto kept = keep(renderer, cardTexture_, cardPicture(cardArt_, *card_)); !kept) {
+				return std::unexpected(kept.error());
+			}
+			cardDrawn_ = key;
+		}
+		overlays_.push_back({{0, 0}, {256, 192}, cardTexture_.get()});
+		return {};
 	}
 	if (dex_) {
 		const std::tuple<std::uint16_t, bool> key{dex_->cursor, dex_->entry};
@@ -999,6 +1040,8 @@ void FieldMenus::forget() {
 	pocketsDrawn_.reset();
 	dexTexture_.reset();
 	dexDrawn_.reset();
+	cardTexture_.reset();
+	cardDrawn_.reset();
 	menuDrawn_.reset();
 	yesNoDrawn_.reset();
 	boardDrawn_.reset();

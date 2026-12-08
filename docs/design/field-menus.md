@@ -48,7 +48,8 @@ In play, `FieldMenus::step` opens it on X when the field is still (no battle, sc
 move); while it is open the field waits, as for a battle. It shows the Pokédex first once it is given (`ScriptState::dexGiven`,
 section 7 + 0x31A), and Pokémon when the party has a member. Exit, B and X close it; the Pokédex opens its screen
 ([pokedex-screen.md](pokedex-screen.md)), in the national order when + 0x31B is 1; Pokémon opens the party screen
-and Bag the bag's screen ([pocket-screen.md](pocket-screen.md)); Save closes the menu and starts the save script
+and Bag the bag's screen ([pocket-screen.md](pocket-screen.md)); the player's entry opens the trainer card
+([trainer-card.md](trainer-card.md)); Save closes the menu and starts the save script
 (Save, below); each other entry draws a plain window over the message box's place with our own words saying it is not there yet. The game's field
 goes on behind its menu (its clock and generator); ours waits (O49). `field_menu_test` opens it over Route 201 with a
 party of one, moves to Bag, finds every opaque pixel of its picture in place, chooses Bag and closes it with B; with the Pokédex given, it opens

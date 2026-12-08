@@ -114,6 +114,24 @@ rom::Result<formats::PartyMember> Game::caughtEntry(const sim::battle::Battler &
 	return m;
 }
 
+formats::Save Game::liveSave() const {
+	formats::Save s = startSave_ ? *startSave_ : formats::Save{};
+	s.name = playerName_;
+	s.trainerId = wild_.trainerId;
+	s.gender = scripts_.gender;
+	std::ranges::copy(scripts_.flags, s.flags.begin());
+	s.money = wild_.money;
+	s.badges = wild_.badges;
+	s.dexCaught = wild_.dexCaught;
+	s.dexSeen = wild_.dexSeen;
+	s.dexGiven = scripts_.dexGiven ? 1 : 0;
+	s.dexNational = scripts_.section7Mark;
+	s.playHours = wild_.playTime.hours;
+	s.playMinutes = wild_.playTime.minutes;
+	s.playSeconds = wild_.playTime.seconds;
+	return s;
+}
+
 rom::Result<std::vector<std::uint8_t>> Game::saveBytes() const {
 	if (!startSave_ || saveFile_.empty()) {
 		return fail("saving needs the battery save play started from (--save): a new game has none");

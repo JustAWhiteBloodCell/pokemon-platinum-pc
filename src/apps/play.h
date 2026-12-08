@@ -261,6 +261,9 @@ public:
 	// The caller writes the file. Refused: no save to start from, a battle on, and a catch
 	// whose saved entry cannot be built (its zone's background past the terrain table, saves.md, A caught Pokémon's entry).
 	[[nodiscard]] rom::Result<std::vector<std::uint8_t>> saveBytes() const;
+	// Block 0's fields as play holds them now, for the trainer card (trainer-card.md): the save play started from (a new
+	// Save for a new game) with the player's name, id and gender, money, badges, flags, the Pokédex and the play time.
+	[[nodiscard]] formats::Save liveSave() const;
 
 private:
 	// The entry the game builds for `b`, caught as `k` (saves.md, A caught Pokémon's entry).

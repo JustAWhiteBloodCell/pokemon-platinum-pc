@@ -282,14 +282,17 @@ void drawnInPlay(const rom::Image &image) {
 	PT_CHECK(withName->sounds() == Sounds{apps::kPocketChoiceSound});
 	PT_CHECK(withName->step(**game, press(Action::Confirm)) && withName->pockets()->at.pocket == 1);
 	PT_CHECK(withName->step(**game, press(Action::Cancel)) && !withName->pockets());
-	// The player's entry is not there yet: a notice over the message box's place.
-	PT_CHECK(withName->step(**game, press(Action::Down)) && withName->step(**game, press(Action::Confirm)) &&
-			 withName->menu()->notice);
+	// Options is not there yet: a notice over the message box's place.
+	PT_CHECK(withName->step(**game, press(Action::Down)) && withName->step(**game, press(Action::Down)) &&
+			 withName->step(**game, press(Action::Down)) && withName->menu()->entries[withName->menu()->cursor] == apps::FieldEntry::Options &&
+			 withName->step(**game, press(Action::Confirm)) && withName->menu()->notice);
 	shown = withName->overlays(*renderer, {}, {});
 	PT_CHECK(shown && shown->size() == 2 && (*shown)[1].at == (std::array<float, 2>{0, 144}));
 	// Pokémon opens the party screen over the whole screen, the first member chosen; CANCEL goes back to the menu.
-	PT_CHECK(withName->step(**game, press(Action::Up)) && withName->step(**game, press(Action::Up)) &&
-			 withName->menu()->cursor == 0);
+	for (int i = 0; i < 4; ++i) {
+		(void)withName->step(**game, press(Action::Up));
+	}
+	PT_CHECK(withName->menu()->cursor == 0);
 	PT_CHECK(withName->step(**game, press(Action::Confirm)) && withName->party() == 0 && !withName->menu()->notice);
 	PT_CHECK(withName->sounds() == Sounds{apps::kChoiceSound});
 	shown = withName->overlays(*renderer, {}, {});
@@ -626,6 +629,76 @@ void dexInPlay(const rom::Image &image) {
 	menus->forget();
 }
 
+// The trainer card from the field menu's player entry: its front as the card screen draws it from play's save, a turn
+// to the back on Confirm, and Cancel back to the menu.
+void cardInPlay(const rom::Image &image) {
+	const fs::Tree tree(image);
+	auto device = render::Device::create({.api = render::Api::Vulkan, .software = true});
+	auto renderer = device ? render::Renderer::create(**device, render::Settings::accurate())
+						   : std::unexpected(render::Error{"no device"});
+	PT_CHECK(renderer.has_value());
+	if (!renderer) {
+		return;
+	}
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 342;
+	options.at = std::array<std::int32_t, 2>{115, 854};
+	options.playerName = {0x12B, 0x12B, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF};
+	options.trainerId = 29045;
+	options.money = 3500;
+	options.playTime.minutes = 13;
+	auto game = apps::Game::create(image, options);
+	auto drawing = apps::PlayDrawing::create(*renderer, image, tree, nullptr, options);
+	auto menus = apps::FieldMenus::create(tree);
+	auto art = apps::readCardArt(tree);
+	auto dex = apps::readDexArt(tree);
+	PT_CHECK(game && drawing && menus && art && dex);
+	if (!game || !drawing || !menus || !art || !dex) {
+		return;
+	}
+	using input::Action;
+	const auto shownIs = [&](const render::Picture &expected) {
+		auto shown = menus->overlays(*renderer, {}, {});
+		if (!shown || shown->size() != 1 || (*shown)[0].size != std::array<float, 2>{256, 192}) {
+			return false;
+		}
+		auto scene = (*drawing)->at((*game)->state(), 4.0f / 3, {}, *shown);
+		auto drawn = scene ? renderer->render(*scene) : std::unexpected(render::Error{scene.error().message});
+		return drawn && differing(*drawn, expected, {0, 0}) == 0;
+	};
+	auto card = sim::card::build((*game)->liveSave(), dex->regional);
+	PT_CHECK(card && card->id == 29045 && card->money == 3500 && card->minutes == 13 && !card->dex);
+	if (!card) {
+		return;
+	}
+	PT_CHECK(menus->step(**game, press(Action::Menu)) && menus->menu());
+	const auto &entries = menus->menu()->entries;
+	const auto player = std::ranges::find(entries, apps::FieldEntry::Player);
+	PT_CHECK(player != entries.end());
+	while (menus->menu() && menus->menu()->cursor < static_cast<std::size_t>(player - entries.begin())) {
+		(void)menus->step(**game, press(Action::Down));
+	}
+	PT_CHECK(menus->step(**game, press(Action::Confirm)) && menus->card());
+	if (!menus->card()) {
+		return;
+	}
+	PT_CHECK(menus->card()->card == *card);
+	PT_CHECK(std::ranges::find(menus->sounds(), apps::kCardOpenSound) != menus->sounds().end());
+	apps::CardScreen expected = apps::openCardScreen(*card);
+	PT_CHECK(shownIs(apps::cardPicture(*art, expected)));
+	PT_CHECK(menus->step(**game, press(Action::Confirm)) && menus->card()->flip == 1);
+	for (int i = 0; i < 2 * apps::kCardFlipTicks && menus->card()->flip != 0; ++i) {
+		(void)menus->step(**game, {});
+	}
+	PT_CHECK(menus->card()->back && menus->card()->flip == 0);
+	expected = *menus->card();
+	PT_CHECK(shownIs(apps::cardPicture(*art, expected)));
+	PT_CHECK(menus->step(**game, press(Action::Cancel)) && menus->card());  // not a tick
+	PT_CHECK(menus->step(**game, {}) && !menus->card() && menus->menu());
+	menus->forget();
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -646,6 +719,7 @@ void playersRom() {
 	partyUses(*image);
 	flyByMap(*image);
 	dexInPlay(*image);
+	cardInPlay(*image);
 }
 
 }  // namespace

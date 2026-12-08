@@ -50,10 +50,13 @@ flags are byte for byte the same. So the script runner's block at RAM 0x0227EF5C
 
 | Offset | Size | Field | Confidence and evidence |
 |---|---|---|---|
+| 0x0034 | 8 | The adventure's start, in seconds from 2000-01-01 | `confirmed`: the trainer card shows it as a date ([trainer-card.md](trainer-card.md), c1) |
+| 0x003C | 8 | The first Hall of Fame entry, as 0x34 | `confirmed` the same way, with flag 0x964 |
 | 0x0068 | 16 | Player name, the game's character codes, 0xFFFF after the last | `confirmed`: the same codes as the battler's name in RAM; three codes and 0xFFFF in the save, the field menu's trainer-card entry shows three characters after Continue (n1) |
 | 0x0078 | 4 | Trainer id (two u16) | `likely`: equals the trainer id in the party entry and the battler (+0x74) |
 | 0x007C | 4 | Money | `confirmed`: 3,000 in the new game, 3,500 after the first battles; set to 123,456, the game's RAM holds it ([proof](#proof-by-the-game)) |
 | 0x0080 | 1 | The player's gender: 0 the boy, 1 the girl | `confirmed`: 0 in the three saves; set to 1, the girl stands on the field after Continue (g1) |
+| 0x0081 | 1 | The region byte the trainer card copies: 2 here | `confirmed` as copied (trainer-card.md); its meaning is a `guess` |
 | 0x0082 | 1 | Badges, one bit each: a loss's money counts the set bits ([battle.md](battle.md#losing)) | `confirmed` in RAM (block 0 + 0x82, 0x0227E232, and the battle's copies): written 3 and 0xFF, a loss cost the rate of 2 and of 8 badges; the save's byte is read as a copy of RAM, `likely` |
 | 0x008A | 4 | Play time: hours u16, minutes u8, seconds u8 | `confirmed` in RAM (0x0227E23A): from `grass-jit.dst`, 5,983 frames added 100 s and 59,826 frames 1,000 s (`.harness/work/playtime0.py`). The explainer reads that it counts the CPU's tick, not frames or the clock: a second is 33,513,984 cycles and a frame 560,190, about 59.83 frames; that it runs from Continue or New Game in every state, battles and menus included, but not on the title screen; and that it stops at 999:59:59 (not run). `sim::wild::advance` counts it so |
 | 0x009C | 4 | Party count | `likely`: 1 with one Pokémon, 0 before the first |
@@ -77,7 +80,11 @@ flags are byte for byte the same. So the script runner's block at RAM 0x0227EF5C
 | 0x132C | 0x40 | The Pokédex's caught bits: species *n* at bit (*n* - 1) mod 8 of byte (*n* - 1) / 8 | `confirmed` in RAM: Starly's (396) bit went from 0 to 1 when it was caught, after the throw and before any save (c1) |
 | 0x136C | 0x40 | The seen bits, the same way | `confirmed` in RAM: a wild Pokémon met and not caught is marked seen when the battle ends (s1, below), and a caught one with its caught bit (c1, c2) |
 | 0x1642, 0x1643 | 1 each | The Pokédex given (commands 343 and 344) and the national order (557) | `confirmed`: see [pokedex.md](pokedex.md), The save |
-| 0x0E20, 0x0E40, 0x1830, 0x61B0 | | Each went up by one with the one step | `guess`: step counters |
+| 0x0E20, 0x0E40, 0x1830 | | Each went up by one with the one step | `guess`: step counters |
+| 0x3CE8 | 4 | Section 12's count that gives a trainer-card star at 50 (low 20 bits) | `confirmed` with three other star tests together ([trainer-card.md](trainer-card.md#stars)); its meaning is a `guess` |
+| 0x5B88 | 0x620 | Section 19: the badges' polish (8 u32), then the trainer card's signature at + 0x20 | `confirmed` ([trainer-card.md](trainer-card.md)) |
+| 0x61B0 | 0x1BC | Section 20: the records, encrypted; it changes at each step, as a record counts steps | `confirmed` ([trainer-card.md](trainer-card.md#records)) |
+| 0x68E0 | 0x14 | Section 23: ten u16, the even ones tested for a trainer-card star at 100 | `confirmed` with three other star tests together; its meaning is a `guess` |
 
 ### The bag
 
@@ -346,7 +353,9 @@ RAM only); the met date is not the player's clock.
 ## The reader
 
 `src/formats/save.cpp` reads a chip image or a `.dsv`: both blocks of each half with their footers and CRCs, block
-0's fields above (the player's and the rival's names, the gender, the saved variables and flags among them), the bag's pockets without their empty slots, the play time, the Pokédex's caught and seen bits, its given and national bytes and the profile's bit 0x02 of + 0x1D, and party entries decrypted and checked against their checksum; from block 1, the current box and every box slot, checked the same way, and `writeSave` writes them back. `PartyMember::section` undoes the order, and `species`, `move` and `pp` read A and B; `tests/save_test.cpp` lays all 32 index values out and reads them back.
+0's fields above (the player's and the rival's names, the gender, the saved variables and flags among them), the bag's pockets without their empty slots, the play time, the Pokédex's caught and seen bits, its given and national bytes and the profile's bit 0x02 of + 0x1D,
+the trainer card's sources (the two dates, the region byte, sections 19 and 20, the star values at 0x68E0 and 0x3CE8,
+read only and kept as they are when saving), and party entries decrypted and checked against their checksum; from block 1, the current box and every box slot, checked the same way, and `writeSave` writes them back. `PartyMember::section` undoes the order, and `species`, `move` and `pp` read A and B; `tests/save_test.cpp` lays all 32 index values out and reads them back.
 It reads the half whose two blocks are valid; when both are, the one with the larger first footer word, which
 assumes that word counts saves (`guess`). `tests/save_test.cpp` runs it on synthetic chips; with `PT_SAVE` set to a
 `.dsv`, on that too. On the five harness saves: the three first saves and p3e read with the zone and tile RAM shows,

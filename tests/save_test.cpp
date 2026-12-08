@@ -420,6 +420,28 @@ void sectionOrders() {
 	}
 }
 
+// Block 0 alone, as the game's memory holds it: the trainer card's sources among its fields; a short block is refused.
+void blockZero() {
+	Blob b(formats::saveBlockSize[0] - formats::saveFooterSize);
+	test::put32(b, 0x7C, 3500);
+	b[0x81] = 2;
+	test::put32(b, 0x34, 820584273);
+	test::put32(b, 0x3C, 1005167133);
+	test::put32(b, 0x40, 1);
+	b[0x5B88] = 140;
+	b[0x5B88 + 0x620 - 1] = 0xAB;
+	b[0x61B0 + 0x1BB] = 0x12;
+	test::put16(b, 0x68E0 + 8, 100);
+	test::put32(b, 0x3CE8, 50);
+	auto s = formats::readBlockZero(b);
+	PT_CHECK(s && s->money == 3500 && s->region == 2 && s->started == 820584273);
+	PT_CHECK(s && s->fameEntered == (std::uint64_t{1} << 32 | 1005167133));
+	PT_CHECK(s && s->cardCase[0] == 140 && s->cardCase.back() == 0xAB && s->records.back() == 0x12);
+	PT_CHECK(s && s->starValues[4] == 100 && s->starWord == 50);
+	b.pop_back();
+	PT_CHECK(!formats::readBlockZero(b));
+}
+
 int main() {
 	crc();
 	sectionOrders();
@@ -429,5 +451,6 @@ int main() {
 	boxes();
 	refuses();
 	playersSave();
+	blockZero();
 	return test::finish("save_test");
 }
