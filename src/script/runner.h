@@ -5,11 +5,13 @@
 #include <functional>
 #include <optional>
 #include <span>
+#include <utility>
 #include <vector>
 
 #include "formats/gamescript.h"
 #include "rom/bytes.h"
 #include "rom/rom.h"
+#include "script/command_ids.h"
 #include "script/state.h"
 
 // Runs the game's scripts over a ScriptState (docs/design/script-runner.md). Commands come from the script files'
@@ -171,10 +173,11 @@ class Commands {
 public:
 	using Meaning = std::function<Result<Flow>(Machine &)>;
 
-	// The meanings this module knows: flow, comparisons, variables and flags (commands.cpp).
+	// The meanings this module knows (commands*.cpp).
 	static Commands engine();
 
 	void set(std::uint16_t id, Meaning meaning);
+	void set(Command id, Meaning meaning) { set(std::to_underlying(id), std::move(meaning)); }
 	const Meaning *find(std::uint16_t id) const;
 	std::vector<std::uint16_t> known() const;
 

@@ -57,7 +57,8 @@ A command without a known meaning **stops the context with an error naming its n
 
 The decision is by confidence.
 
-- **C++** (`src/script/commands.cpp`) for flow whose structure the data confirms (end, jump, call, return, jump-if,
+- **C++** (`src/script/commands*.cpp`: one function per command, put in the table by id, `script::Command`, and one
+  file per job: flow, sound, text, people, field, party, save, battle) for flow whose structure the data confirms (end, jump, call, return, jump-if,
   call-if), and for meanings read off the handler's code whose effect is exact arithmetic on the script state:
   comparisons, setting, adding and copying variables, setting, clearing and testing flags, and asking for a sound. Each entry names its
   evidence and confidence. These are small, never change shape, and run thousands of times per second at 10x speed.

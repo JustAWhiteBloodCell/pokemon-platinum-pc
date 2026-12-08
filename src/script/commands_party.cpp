@@ -1,0 +1,419 @@
+// The party, the bag, shops, the Pokédex, the running shoes and the Pokétch: what the engine does for each command (docs/design/script-runner.md).
+// What each command does, with its evidence, is in docs/re/game-scripts.md.
+
+#include <algorithm>
+#include <array>
+#include <format>
+#include <string_view>
+#include <utility>
+
+#include "script/command_parts.h"
+#include "script/movement.h"
+
+namespace pt::script {
+
+namespace {
+
+// 123-126 (game-scripts.md, Commands 123 and 124, Commands 125 and 126): an item and a count, each a value.
+Result<std::pair<std::uint16_t, std::uint16_t>> itemAndCount(Machine &m) {
+	auto item = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	if (!item) {
+		return std::unexpected(item.error());
+	}
+	auto n = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	if (!n) {
+		return std::unexpected(n.error());
+	}
+	return std::pair{*item, *n};
+}
+
+Result<Flow> onHealParty(Machine &m) {
+	m.state().heal = true;
+	return Flow::Continue;
+}
+
+// 180 and 181 (game-scripts.md, Commands 180 and 181): the starter screen, then its pick into starterVariable.
+Result<Flow> onOpenStarters(Machine &m) {
+	m.state().starterScreen = true;
+	m.state().starterPick.reset();
+	m.context().until = Until::Starter;
+	return Flow::Yield;
+}
+
+Result<Flow> onTakeStarter(Machine &m) {
+	if (!m.state().starterPick) {
+		return fail("181 with no starter picked: the game reads a freed block there");
+	}
+	auto set = setVariable(m.state(), starterVariable, *m.state().starterPick);
+	if (!set) {
+		return std::unexpected(set.error());
+	}
+	m.state().starterPick.reset();
+	return Flow::Continue;
+}
+
+// 150 (game-scripts.md, Command 150): species, level and item (values), then the variable for the result.
+Result<Flow> onGivePokemon(Machine &m) {
+	auto read = values<3>(m);
+	if (!read) {
+		return std::unexpected(read.error());
+	}
+	const std::array<std::uint16_t, 3> v = *read;
+	auto target = m.u16();
+	if (!target) {
+		return std::unexpected(target.error());
+	}
+	if (auto known = variable(m.state(), *target); !known) {
+		return fail(std::format("150: {}", known.error().message));
+	}
+	m.state().gift = Gift{v[0], static_cast<std::uint8_t>(v[1]), v[2]};
+	m.state().giftAdded = false;
+	m.context().answer = *target;
+	m.context().until = Until::Gift;
+	m.context().wait = giftFrames - 1;
+	return Flow::Yield;
+}
+
+// 222 (game-scripts.md, Command 222): the variable gets starterVariable's value.
+Result<Flow> onReadStarter(Machine &m) {
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	auto species = variable(m.state(), starterVariable);
+	if (!species) {
+		return std::unexpected(species.error());
+	}
+	auto set = setVariable(m.state(), *out, *species);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
+// 411 (game-scripts.md, Command 411): a variable, then the slot left out (a value; 6 or more leaves none out).
+Result<Flow> onCountFitBut(Machine &m) {
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	auto left = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	if (!left) {
+		return std::unexpected(left.error());
+	}
+	const auto fit = m.input().fitSlots;
+	if (!fit) {
+		return fail("411 needs the party");
+	}
+	std::uint16_t count = 0;
+	for (std::uint16_t i = 0; i < partySlots; ++i) {
+		if (i != *left && (*fit >> i & 1) != 0) {
+			++count;
+		}
+	}
+	if (auto set = setVariable(m.state(), *out, count); !set) {
+		return std::unexpected(set.error());
+	}
+	return Flow::Continue;
+}
+
+// 328 (game-scripts.md, Command 328): waits until the shop is closed.
+Result<Flow> onOpenShop(Machine &m) {
+	auto list = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	if (!list) {
+		return std::unexpected(list.error());
+	}
+	if (*list >= shopLists) {
+		return fail(std::format("328: shop list {} is past the game's {}", *list, shopLists));
+	}
+	m.state().shop = Shop{false, *list};
+	m.context().until = Until::Shop;
+	return Flow::Yield;
+}
+
+// 327: its operand is read and not used.
+Result<Flow> onOpenBadgeShop(Machine &m) {
+	if (auto unused = m.u16(); !unused) {
+		return std::unexpected(unused.error());
+	}
+	m.state().shop = Shop{true, 0};
+	m.context().until = Until::Shop;
+	return Flow::Yield;
+}
+
+// 154, 214 and 197 (game-scripts.md, Commands 154, 214 and 197).
+Result<Flow> onMemberWithMove(Machine &m) {
+	auto target = m.u16();
+	auto move = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	if (!target || !move) {
+		return std::unexpected(!target ? target.error() : move.error());
+	}
+	if (!m.input().partySpecies || !m.input().partyMoves ||
+		m.input().partyMoves->size() != m.input().partySpecies->size()) {
+		return fail("154 asks for the party's moves, and none are given here");
+	}
+	std::uint16_t slot = noMember;
+	for (std::size_t i = 0; i < m.input().partyMoves->size() && slot == noMember; ++i) {
+		if ((*m.input().partySpecies)[i] != 0 && std::ranges::contains((*m.input().partyMoves)[i], *move)) {
+			slot = static_cast<std::uint16_t>(i);
+		}
+	}
+	auto set = setVariable(m.state(), *target, slot);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
+// 305-308 (game-scripts.md, Commands 305-308).
+Result<Flow> onGiveWatch(Machine &m) {
+	if ((m.state().watch & watchGiven) != 0) {
+		return fail("305 with the Pokétch given already, which held the game's script past 240 frames");
+	}
+	m.state().watch |= watchGiven;
+	m.context().until = Until::Frames;
+	m.context().wait = watchFrames - 1;
+	return Flow::Yield;
+}
+
+Result<Flow> onAddWatchApp(Machine &m) {
+	auto app = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	if (!app) {
+		return std::unexpected(app.error());
+	}
+	if (*app >= watchAppCount) {
+		return fail(std::format("307 adds Pokétch app {}, past the {} the game keeps", *app, watchAppCount));
+	}
+	m.state().watchApps |= 1u << *app;
+	if (*app == watchAppMarked) {
+		m.state().watch |= watchAppMarkedBit;
+	}
+	return Flow::Continue;
+}
+
+// 345 and 346 (game-scripts.md, Commands 345 and 346).
+// 343 and 344 (game-scripts.md, Commands 343 and 344): the Pokédex given, section 7's byte + 0x31A.
+Result<Flow> onGiveDex(Machine &m) {
+	m.state().dexGiven = true;
+	return Flow::Continue;
+}
+
+Result<Flow> onGiveShoes(Machine &m) {
+	m.state().runningShoes = true;
+	return Flow::Continue;
+}
+
+Result<std::uint16_t> hasBadgeAnswer(Machine &m) {
+	auto operand = m.u16();
+	auto badge = operand.and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	if (!badge) {
+		return std::unexpected(badge.error());
+	}
+	if (*badge >= kBadges) {
+		return fail(std::format("347: there is no badge {}", *badge));
+	}
+	if (!m.input().badges) {
+		return fail("347 asks for the badges, and no save is given here");
+	}
+	return static_cast<std::uint16_t>((*m.input().badges >> *badge) & 1);
+}
+
+Result<std::uint16_t> giveItemAnswer(Machine &m) {
+	auto asked = itemAndCount(m);
+	if (!asked) {
+		return std::unexpected(asked.error());
+	}
+	if (!m.input().itemRoom) {
+		return fail("123 asks for the bag, and no bag is given here");
+	}
+	auto fits = m.input().itemRoom(asked->first, asked->second, m.state().items);
+	if (!fits) {
+		return fail(std::format("123: {}", fits.error().message));
+	}
+	if (*fits) {
+		m.state().items.push_back({asked->first, asked->second, false});
+	}
+	return static_cast<std::uint16_t>(*fits);
+}
+
+Result<std::uint16_t> takeItemAnswer(Machine &m) {
+	auto asked = itemAndCount(m);
+	if (!asked) {
+		return std::unexpected(asked.error());
+	}
+	if (!m.input().itemCount) {
+		return fail("124 asks for the bag, and no bag is given here");
+	}
+	auto held = m.input().itemCount(asked->first, m.state().items);
+	if (!held) {
+		return fail(std::format("124: {}", held.error().message));
+	}
+	const bool enough = *held && **held >= asked->second;
+	if (enough) {
+		m.state().items.push_back({asked->first, asked->second, true});
+	}
+	return static_cast<std::uint16_t>(enough);
+}
+
+Result<std::uint16_t> bagRoomAnswer(Machine &m) {
+	auto asked = itemAndCount(m);
+	if (!asked) {
+		return std::unexpected(asked.error());
+	}
+	if (!m.input().itemRoom) {
+		return fail("125 asks for the bag, and no bag is given here");
+	}
+	auto fits = m.input().itemRoom(asked->first, asked->second, m.state().items);
+	if (!fits) {
+		return fail(std::format("125: {}", fits.error().message));
+	}
+	return static_cast<std::uint16_t>(*fits);
+}
+
+Result<std::uint16_t> bagHasAnswer(Machine &m) {
+	auto asked = itemAndCount(m);
+	if (!asked) {
+		return std::unexpected(asked.error());
+	}
+	if (!m.input().itemCount) {
+		return fail("126 asks for the bag, and no bag is given here");
+	}
+	auto held = m.input().itemCount(asked->first, m.state().items);
+	if (!held) {
+		return fail(std::format("126: {}", held.error().message));
+	}
+	return static_cast<std::uint16_t>(*held && **held >= asked->second);
+}
+
+// 127, 128 and 679 (game-scripts.md, Commands 127 and 128, Command 679): an item, a value.
+Result<std::uint16_t> isMachineAnswer(Machine &m) {
+	constexpr std::uint16_t firstMachine = 328, lastMachine = 427;
+	auto item = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	if (!item) {
+		return std::unexpected(item.error());
+	}
+	return static_cast<std::uint16_t>(*item >= firstMachine && *item <= lastMachine);
+}
+
+Result<std::uint16_t> isPlateAnswer(Machine &m) {
+	constexpr std::uint16_t firstPlate = 298, lastPlate = 313;
+	auto item = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	if (!item) {
+		return std::unexpected(item.error());
+	}
+	return static_cast<std::uint16_t>(*item >= firstPlate && *item <= lastPlate);
+}
+
+Result<std::uint16_t> itemPocketAnswer(Machine &m) {
+	auto item = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	if (!item) {
+		return std::unexpected(item.error());
+	}
+	if (!m.input().itemPocket) {
+		return fail("128 asks for the item data, and none is given here");
+	}
+	auto pocket = m.input().itemPocket(*item);
+	if (!pocket) {
+		return fail(std::format("128: {}", pocket.error().message));
+	}
+	return std::uint16_t{*pocket};
+}
+
+// 408 (game-scripts.md, Command 408): the index comes from a variable, never a number.
+Result<std::uint16_t> partyMemberSpeciesAnswer(Machine &m) {
+	auto index = m.u16().and_then([&](std::uint16_t o) { return variable(m.state(), o); });
+	if (!index) {
+		return fail(std::format("408: {}", index.error().message));
+	}
+	if (!m.input().partySpecies) {
+		return fail("408 asks for the party, and no party is given here");
+	}
+	if (*index >= m.input().partySpecies->size()) {
+		return fail(std::format("408 asks for party member {} of {}", *index, m.input().partySpecies->size()));
+	}
+	return (*m.input().partySpecies)[*index];
+}
+
+// 375 (game-scripts.md, Command 375): eggs count.
+Result<std::uint16_t> partyCountAnswer(Machine &m) {
+	if (!m.input().partySpecies) {
+		return fail("375 asks for the party, and no party is given here");
+	}
+	return static_cast<std::uint16_t>(m.input().partySpecies->size());
+}
+
+Result<std::uint16_t> hasWatchAnswer(Machine &m) {
+	return static_cast<std::uint16_t>((m.state().watch & watchGiven) != 0);
+}
+
+Result<std::uint16_t> hasWatchAppAnswer(Machine &m) {
+	auto app = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	if (!app) {
+		return std::unexpected(app.error());
+	}
+	if (*app >= watchAppCount) {
+		return fail(std::format("308 reads Pokétch app {}, past the {} the game keeps", *app, watchAppCount));
+	}
+	return static_cast<std::uint16_t>((m.state().watchApps >> *app) & 1);
+}
+
+Result<std::uint16_t> regionalSeenCountAnswer(Machine &m) {
+	if (!m.input().regionalSeen) {
+		return fail("286 asks for the Pokédex, and none is given here");
+	}
+	return *m.input().regionalSeen;
+}
+
+Result<std::uint16_t> hatchedCountAnswer(Machine &m) {
+	if (!m.input().hatched) {
+		return fail("410 asks for the party, and no party is given here");
+	}
+	return std::uint16_t{*m.input().hatched};
+}
+
+// 281 (game-scripts.md, Command 281): eggs and fainted slots count.
+Result<std::uint16_t> anyVirusAnswer(Machine &m) {
+	if (!m.input().infected) {
+		return fail("281 asks for the party's virus marks, and no party is given here");
+	}
+	return std::uint16_t{*m.input().infected};
+}
+
+Result<std::uint16_t> readDexAnswer(Machine &m) {
+	return std::uint16_t{m.state().dexGiven};
+}
+
+Result<std::uint16_t> readShoesAnswer(Machine &m) {
+	return std::uint16_t{m.state().runningShoes};
+}
+
+}  // namespace
+
+void addPartyCommands(Commands &c) {
+	c.set(Command::HealParty, onHealParty);
+	c.set(Command::HasBadge, given(Command::HasBadge, hasBadgeAnswer));
+	c.set(Command::GiveItem, given(Command::GiveItem, giveItemAnswer));
+	c.set(Command::TakeItem, given(Command::TakeItem, takeItemAnswer));
+	c.set(Command::BagRoom, given(Command::BagRoom, bagRoomAnswer));
+	c.set(Command::BagHas, given(Command::BagHas, bagHasAnswer));
+	c.set(Command::OpenStarters, onOpenStarters);
+	c.set(Command::TakeStarter, onTakeStarter);
+	c.set(Command::GivePokemon, onGivePokemon);
+	c.set(Command::ReadStarter, onReadStarter);
+	c.set(Command::CountFitBut, onCountFitBut);
+	c.set(Command::OpenShop, onOpenShop);
+	c.set(Command::OpenBadgeShop, onOpenBadgeShop);
+	c.set(Command::IsMachine, given(Command::IsMachine, isMachineAnswer));
+	c.set(Command::IsPlate, given(Command::IsPlate, isPlateAnswer));
+	c.set(Command::ItemPocket, given(Command::ItemPocket, itemPocketAnswer));
+	c.set(Command::PartyMemberSpecies, given(Command::PartyMemberSpecies, partyMemberSpeciesAnswer));
+	c.set(Command::MemberWithMove, onMemberWithMove);
+	c.set(Command::PartyCount, given(Command::PartyCount, partyCountAnswer));
+	c.set(Command::GiveWatch, onGiveWatch);
+	c.set(Command::HasWatch, given(Command::HasWatch, hasWatchAnswer));
+	c.set(Command::AddWatchApp, onAddWatchApp);
+	c.set(Command::HasWatchApp, given(Command::HasWatchApp, hasWatchAppAnswer));
+	c.set(Command::RegionalSeenCount, given(Command::RegionalSeenCount, regionalSeenCountAnswer));
+	c.set(Command::HatchedCount, given(Command::HatchedCount, hatchedCountAnswer));
+	c.set(Command::AnyVirus, given(Command::AnyVirus, anyVirusAnswer));
+	c.set(Command::GiveDex, onGiveDex);
+	c.set(Command::ReadDex, given(Command::ReadDex, readDexAnswer));
+	c.set(Command::GiveShoes, onGiveShoes);
+	c.set(Command::ReadShoes, given(Command::ReadShoes, readShoesAnswer));
+}
+
+}  // namespace pt::script

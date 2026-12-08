@@ -1,0 +1,339 @@
+// People and the player: holding, facing, moving, placing and showing them: what the engine does for each command (docs/design/script-runner.md).
+// What each command does, with its evidence, is in docs/re/game-scripts.md.
+
+#include <algorithm>
+#include <array>
+#include <format>
+#include <string_view>
+#include <utility>
+
+#include "script/command_parts.h"
+#include "script/movement.h"
+
+namespace pt::script {
+
+namespace {
+
+// A movement list's entries: the action, then the count (game-scripts.md, Command 94).
+constexpr std::size_t kMoveStepBytes = 4, kMoveCountAt = 2;
+constexpr std::uint8_t kMostMoving = 0xFF;
+
+// 813, 814 and 825 (game-scripts.md, Command 813): their status bit only shows people with no ground, whom the engine
+// does not hide or hold.
+Commands::Meaning showBit(Command command) {
+	return [command](Machine &m) -> Result<Flow> {
+		if (!m.input().ungrounded) {
+			return fail(std::format("{} needs the field's people", command));
+		}
+		if (*m.input().ungrounded) {
+			return fail(std::format("{} with a person who has no ground: the engine does not hide them (O61)", command));
+		}
+		return Flow::Continue;
+	};
+}
+
+// Holds everyone, then waits until no one is mid-step.
+Result<Flow> onHoldPeople(Machine &m) {
+	m.state().held = true;
+	m.context().until = Until::Still;
+	return Flow::Yield;
+}
+
+Result<Flow> onReleasePeople(Machine &m) {
+	m.state().held = false;
+	return Flow::Continue;
+}
+
+// The field makes the turn: it knows who was talked to.
+Result<Flow> onFacePlayer(Machine &m) {
+	m.state().turnToPlayer = true;
+	return Flow::Continue;
+}
+
+// 0 when no one present has the id.
+Result<Flow> onGetMovement(Machine &m) {
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	auto who = m.u16().and_then([&](std::uint16_t operand) { return value(m.state(), operand); });
+	if (!who) {
+		return std::unexpected(who.error());
+	}
+	if (!m.input().movementOf) {
+		return fail("685 asks for a person's movement, and no field answers here");
+	}
+	auto set = setVariable(m.state(), *out, m.input().movementOf(*who).value_or(0));
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
+// The field plays the list, on 0xF2 for the person with movement code 0x30 and on 0xF1 for 776's stand-in.
+Result<Flow> onMove(Machine &m) {
+	auto who = m.u16().and_then([&](std::uint16_t operand) { return value(m.state(), operand); });
+	if (!who) {
+		return std::unexpected(who.error());
+	}
+	auto offset = m.s32();
+	if (!offset) {
+		return std::unexpected(offset.error());
+	}
+	if (*who == standInObject && !m.state().standIn) {
+		return fail("94 on object 0xf1 with no stand-in made (776)");
+	}
+	const std::int64_t start = static_cast<std::int64_t>(m.context().position) + *offset;
+	const rom::Bytes file = m.file();
+	MoveRequest request{*who, {}};
+	for (std::int64_t at = start;; at += static_cast<std::int64_t>(kMoveStepBytes)) {
+		if (at < 0 || !rom::fits(file, static_cast<std::size_t>(at), kMoveStepBytes)) {
+			return fail("94: the movement list runs past the file");
+		}
+		const MoveStep st{rom::le16(file, static_cast<std::size_t>(at)), rom::le16(file, static_cast<std::size_t>(at) + kMoveCountAt)};
+		if (st.action == movementEnd) {
+			break;
+		}
+		if (!action(st.action)) {
+			return fail(std::format("94: movement action {} has no known meaning", st.action));
+		}
+		if (request.steps.size() == movementMostSteps) {
+			return fail("94: the movement list is longer than any the game has");
+		}
+		request.steps.push_back(st);
+	}
+	if (m.state().moving == kMostMoving) {
+		return fail("94: more movements running than the game counts");
+	}
+	m.state().moves.push_back(std::move(request));
+	++m.state().moving;
+	return Flow::Continue;
+}
+
+Result<Flow> onWaitMoves(Machine &m) {
+	m.context().until = Until::Moved;
+	return Flow::Yield;
+}
+
+Result<Flow> onChangePlayer(Machine &m) {
+	auto mask = m.u16();
+	if (!mask) {
+		return std::unexpected(mask.error());
+	}
+	m.state().playerChanges |= *mask;
+	// The game goes on at its next script frame, two frames on.
+	m.context().wait = 1;
+	return Flow::Yield;
+}
+
+Result<Flow> onApplyPlayer(Machine &m) {
+	if (m.state().playerChanges != 0) {
+		m.state().playerChange = m.state().playerChanges;
+		m.state().playerChanges = 0;
+	}
+	return Flow::Continue;
+}
+
+// 101 (game-scripts.md, Command 101): the person present with that id (a value) has their flag set and goes; an id
+// no one has changes nothing.
+Result<Flow> onRemovePerson(Machine &m) {
+	auto who = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	if (!who) {
+		return std::unexpected(who.error());
+	}
+	if (!m.input().flagOf) {
+		return fail("101 asks for the people, and no field is given here");
+	}
+	if (const auto flag = m.input().flagOf(*who)) {
+		if (auto set = setFlag(m.state(), *flag, true); !set) {
+			return fail(std::format("101: {}", set.error().message));
+		}
+		m.state().removed.push_back(*who);
+	}
+	return Flow::Continue;
+}
+
+// 776 and 777 (game-scripts.md, Commands 776 and 777): x and z are values.
+Result<Flow> onMakeStandIn(Machine &m) {
+	auto read = values<2>(m);
+	if (!read) {
+		return std::unexpected(read.error());
+	}
+	const std::array<std::uint16_t, 2> at = *read;
+	m.state().standIns.push_back(StandInChange{true, at[0], at[1]});
+	m.state().standIn = true;
+	return Flow::Continue;
+}
+
+Result<Flow> onDropStandIn(Machine &m) {
+	if (!m.state().standIn) {
+		return fail("777 deletes 0xF1's stand-in, and none is made (776)");
+	}
+	m.state().standIns.push_back(StandInChange{});
+	m.state().standIn = false;
+	return Flow::Continue;
+}
+
+// 445 (game-scripts.md, Command 445).
+Result<Flow> onPlayerFacing(Machine &m) {
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	if (!m.input().facing) {
+		return fail("445 needs the player's facing");
+	}
+	if (auto set = setVariable(m.state(), *out, *m.input().facing); !set) {
+		return std::unexpected(set.error());
+	}
+	return Flow::Continue;
+}
+
+Result<Flow> onLiftPerson(Machine &m) {
+	m.state().lift = true;
+	return Flow::Continue;
+}
+
+// 391 (game-scripts.md, Command 391): id, x, y, z and facing, each a value.
+Result<Flow> onPlacePerson(Machine &m) {
+	auto read = values<5>(m);
+	if (!read) {
+		return std::unexpected(read.error());
+	}
+	const std::array<std::uint16_t, 5> v = *read;
+	if (v[4] >= kFacings) {
+		return fail(std::format("391: facing {} is not one of the four", v[4]));
+	}
+	m.state().placements.push_back(Placement{v[0], v[1], v[2], v[3], static_cast<std::uint8_t>(v[4])});
+	return Flow::Continue;
+}
+
+// 390 (game-scripts.md, Command 390): id, x and z, each a value. People already placed stay where they are.
+Result<Flow> onMoveTemplate(Machine &m) {
+	auto read = values<3>(m);
+	if (!read) {
+		return std::unexpected(read.error());
+	}
+	const std::array<std::uint16_t, 3> v = *read;
+	m.state().templateMoves.push_back(TemplateMove{v[0], v[1], v[2]});
+	return Flow::Continue;
+}
+
+// 392 (game-scripts.md, Command 392): an id and a movement code, each a value.
+Result<Flow> onSetTemplateMovement(Machine &m) {
+	auto read = values<2>(m);
+	if (!read) {
+		return std::unexpected(read.error());
+	}
+	const std::array<std::uint16_t, 2> v = *read;
+	m.state().templateMoves.push_back(TemplateMove{v[0], 0, 0, TemplateMove::What::Movement, v[1]});
+	return Flow::Continue;
+}
+
+// 393 (game-scripts.md, Command 393): an id and a facing, each a value.
+Result<Flow> onSetTemplateFacing(Machine &m) {
+	auto read = values<2>(m);
+	if (!read) {
+		return std::unexpected(read.error());
+	}
+	const std::array<std::uint16_t, 2> v = *read;
+	m.state().templateMoves.push_back(TemplateMove{v[0], 0, 0, TemplateMove::What::Facing, v[1]});
+	return Flow::Continue;
+}
+
+// 100 (game-scripts.md, Command 100): an id, a value; placed after the template moves asked before it.
+Result<Flow> onAddPerson(Machine &m) {
+	auto who = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	if (!who) {
+		return std::unexpected(who.error());
+	}
+	m.state().additions.push_back(Addition{*who, static_cast<std::uint16_t>(m.state().templateMoves.size())});
+	return Flow::Continue;
+}
+
+Result<Flow> onPlayerTile(Machine &m) {
+	auto ops = pair(m);
+	if (!ops) {
+		return std::unexpected(ops.error());
+	}
+	if (!m.input().playerAt) {
+		return fail("105 asks for the player's tile, and no field is given here");
+	}
+	const auto [x, z] = *m.input().playerAt;
+	auto set = setVariable(m.state(), ops->first, x).and_then([&] { return setVariable(m.state(), ops->second, z); });
+	if (!set) {
+		return fail(std::format("105: {}", set.error().message));
+	}
+	return Flow::Continue;
+}
+
+// The field makes the change: it knows who was talked to.
+Result<Flow> onSettleTalker(Machine &m) {
+	m.state().settleTalker = true;
+	return Flow::Continue;
+}
+
+// 109 (game-scripts.md, Command 109): the person present with that id (a value) takes the movement code as written.
+Result<Flow> onSetMovement(Machine &m) {
+	auto who = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	if (!who) {
+		return std::unexpected(who.error());
+	}
+	auto code = m.u16();
+	if (!code) {
+		return std::unexpected(code.error());
+	}
+	if (!m.input().movementOf) {
+		return fail("109 asks for the people, and no field is given here");
+	}
+	if (*who == playerObject) {
+		return fail("109 on the player (255) is not known");
+	}
+	if (!m.input().movementOf(*who)) {
+		return fail(std::format("109: no one present has id {}, which is not known", *who));
+	}
+	m.state().movementSets.push_back({*who, *code});
+	return Flow::Continue;
+}
+
+// 98 and 99 (game-scripts.md, Commands 98 and 99): a local id, as written.
+Commands::Meaning pauseBy(bool paused) {
+	return [paused](Machine &m) -> Result<Flow> {
+		auto who = m.u16();
+		if (!who) {
+			return std::unexpected(who.error());
+		}
+		m.state().pauses.push_back({*who, paused});
+		return Flow::Continue;
+	};
+}
+
+}  // namespace
+
+void addPeopleCommands(Commands &c) {
+	c.set(Command::HoldPeople, onHoldPeople);
+	c.set(Command::ReleasePeople, onReleasePeople);
+	c.set(Command::FacePlayer, onFacePlayer);
+	c.set(Command::GetMovement, onGetMovement);
+	c.set(Command::Move, onMove);
+	c.set(Command::WaitMoves, onWaitMoves);
+	c.set(Command::ChangePlayer, onChangePlayer);
+	c.set(Command::ApplyPlayer, onApplyPlayer);
+	c.set(Command::RemovePerson, onRemovePerson);
+	c.set(Command::MakeStandIn, onMakeStandIn);
+	c.set(Command::DropStandIn, onDropStandIn);
+	c.set(Command::PauseMovement, pauseBy(true));
+	c.set(Command::ResumeMovement, pauseBy(false));
+	c.set(Command::SetMovement, onSetMovement);
+	c.set(Command::PlayerFacing, onPlayerFacing);
+	c.set(Command::ShowPeople, showBit(Command::ShowPeople));
+	c.set(Command::UnshowPeople, showBit(Command::UnshowPeople));
+	c.set(Command::UnshowLifted, showBit(Command::UnshowLifted));
+	c.set(Command::LiftPerson, onLiftPerson);
+	c.set(Command::PlacePerson, onPlacePerson);
+	c.set(Command::MoveTemplate, onMoveTemplate);
+	c.set(Command::SetTemplateMovement, onSetTemplateMovement);
+	c.set(Command::SetTemplateFacing, onSetTemplateFacing);
+	c.set(Command::AddPerson, onAddPerson);
+	c.set(Command::PlayerTile, onPlayerTile);
+	c.set(Command::SettleTalker, onSettleTalker);
+}
+
+}  // namespace pt::script

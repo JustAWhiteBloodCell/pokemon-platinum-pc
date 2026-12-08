@@ -1,0 +1,438 @@
+// Messages, buffers, signboards and choice menus: what the engine does for each command (docs/design/script-runner.md).
+// What each command does, with its evidence, is in docs/re/game-scripts.md.
+
+#include <algorithm>
+#include <array>
+#include <format>
+#include <string_view>
+#include <utility>
+
+#include "script/command_parts.h"
+#include "script/movement.h"
+
+namespace pt::script {
+
+namespace {
+
+// 58, 59: wait for the player to read on or leave the sign; the runner writes the answer.
+Commands::Meaning waitSign(Command command, Until until) {
+	return [command, until](Machine &m) -> Result<Flow> {
+		std::optional<std::uint8_t> index;
+		if (until == Until::Page) {
+			auto i = m.u8();
+			if (!i) {
+				return std::unexpected(i.error());
+			}
+			index = *i;
+		}
+		auto answer = m.u16();
+		if (!answer) {
+			return std::unexpected(answer.error());
+		}
+		if (auto known = variable(m.state(), *answer); !known) {
+			return fail(std::format("{}: {}", command, known.error().message));
+		}
+		if (index) {
+			if (!m.state().board) {
+				return fail("58: there is no signboard");
+			}
+			m.state().message = Message{m.context().messages, *index};
+		}
+		m.context().answer = *answer;
+		m.context().until = until;
+		return Flow::Yield;
+	};
+}
+
+// 64-67: the choice menu (game-scripts.md, Choice menus). 64 and 68 take the options' texts from bank 361, 65 from
+// the script's own.
+Commands::Meaning setUp(Command command) {
+	return [command](Machine &m) -> Result<Flow> {
+		std::array<std::uint8_t, 4> b{};
+		for (std::uint8_t &x : b) {
+			auto got = m.u8();
+			if (!got) {
+				return std::unexpected(got.error());
+			}
+			x = *got;
+		}
+		auto answer = m.u16();
+		if (!answer) {
+			return std::unexpected(answer.error());
+		}
+		if (auto set = setVariable(m.state(), *answer, menuAsking); !set) {
+			return fail(std::format("{}: {}", command, set.error().message));
+		}
+		constexpr std::uint16_t choiceTexts = 361;
+		const std::uint16_t bank = command == Command::SetUpOwnMenu ? m.context().messages : choiceTexts;
+		constexpr std::uint8_t cancelBit = 1;
+		m.state().menu = Menu{b[0], b[1], b[2], (b[3] & cancelBit) != 0, *answer, bank, {}, false, 0};
+		return Flow::Continue;
+	};
+}
+
+// 826 and 827 (game-scripts.md, Commands 826 and 827): bit 0 of a byte; the script goes on at the next step.
+Commands::Meaning edge(Command command, bool Menu::*side) {
+	return [command, side](Machine &m) -> Result<Flow> {
+		auto on = m.u8();
+		if (!on) {
+			return std::unexpected(on.error());
+		}
+		if (!m.state().menu) {
+			return fail(std::format("{} places a choice menu, and no 64 or 65 set one up", command));
+		}
+		(*m.state().menu).*side = (*on & 1) != 0;
+		m.context().until = Until::Frames;
+		return Flow::Yield;
+	};
+}
+
+// 67 shows 64's or 65's menu, 71 68's list; both wait for the answer.
+Commands::Meaning show(Command command, bool list) {
+	return [command, list](Machine &m) -> Result<Flow> {
+		auto &menu = m.state().menu;
+		if (!menu || menu->shown || menu->options.empty() || menu->list != list) {
+			return fail(std::format("{}: there is no {} menu with options to show", command, list ? "list" : "choice"));
+		}
+		if (menu->cursor >= menu->options.size()) {
+			return fail(std::format("{}: the cursor starts at {}, past the {} options", command, menu->cursor,
+									menu->options.size()));
+		}
+		menu->shown = true;
+		menu->age = 0;
+		m.context().answer = menu->variable;
+		m.context().until = Until::Menu;
+		return Flow::Yield;
+	};
+}
+
+// The box says when the message is out (each page takes a press).
+Result<Flow> onShowMessage(Machine &m) {
+	auto index = m.u8();
+	if (!index) {
+		return std::unexpected(index.error());
+	}
+	m.state().message = Message{m.context().messages, *index};
+	m.state().windowOpen = true;
+	m.context().until = Until::MessageOut;
+	return Flow::Yield;
+}
+
+// 45 (game-scripts.md, Command 45): 44 with the message's number in a value, of which the low byte counts.
+Result<Flow> onShowMessageBy(Machine &m) {
+	auto index = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	if (!index) {
+		return std::unexpected(index.error());
+	}
+	m.state().message = Message{m.context().messages, static_cast<std::uint8_t>(*index)};
+	m.state().windowOpen = true;
+	m.context().until = Until::MessageOut;
+	return Flow::Yield;
+}
+
+Result<Flow> onWaitPress(Machine &m) {
+	m.context().until = Until::Press;
+	return Flow::Yield;
+}
+
+// 48 waits as 49 does (game-scripts.md, Command 48).
+Result<Flow> onWaitKey(Machine &m) {
+	m.context().until = Until::Press;
+	return Flow::Yield;
+}
+
+// 207 (game-scripts.md, Command 207): a boy's other character is entry 1, a girl's entry 0.
+Result<Flow> onBufferOtherName(Machine &m) {
+	auto n = m.u8();
+	if (!n) {
+		return std::unexpected(n.error());
+	}
+	if (*n >= bufferCount) {
+		return std::unexpected(Error{std::format("message buffer {} is past the {} kept", *n, bufferCount)});
+	}
+	m.state().buffers[*n] = Text::OtherName;
+	m.state().bufferValues[*n] = m.state().gender == 0 ? 1 : 0;
+	return Flow::Continue;
+}
+
+// 220 (game-scripts.md, Command 220): the rival's starter is the one after the player's, 387, 390, 393 and round.
+Result<Flow> onBufferRivalStarter(Machine &m) {
+	auto n = m.u8();
+	if (!n) {
+		return std::unexpected(n.error());
+	}
+	if (*n >= bufferCount) {
+		return std::unexpected(Error{std::format("message buffer {} is past the {} kept", *n, bufferCount)});
+	}
+	auto picked = variable(m.state(), starterVariable);
+	if (!picked) {
+		return std::unexpected(picked.error());
+	}
+	m.state().buffers[*n] = Text::SpeciesName;
+	m.state().bufferValues[*n] = *picked == starters[0] ? starters[1] : *picked == starters[1] ? starters[2] : starters[0];
+	return Flow::Continue;
+}
+
+Result<Flow> onCloseMessage(Machine &m) {
+	m.state().message.reset();
+	m.state().windowOpen = false;
+	return Flow::Continue;
+}
+
+// The box's last picture stays where it was drawn, so the message is kept for whoever draws it.
+Result<Flow> onDropWindow(Machine &m) {
+	m.state().windowOpen = false;
+	return Flow::Continue;
+}
+
+Result<Flow> onBufferMemberName(Machine &m) {
+	auto n = m.u8();
+	auto slot = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	if (!n || !slot) {
+		return std::unexpected(!n ? n.error() : slot.error());
+	}
+	if (*n >= bufferCount) {
+		return fail(std::format("message buffer {} is past the {} kept", *n, bufferCount));
+	}
+	if (!m.input().partySpecies || *slot >= m.input().partySpecies->size()) {
+		return fail(std::format("214 names party slot {}, past the party", *slot));
+	}
+	m.state().buffers[*n] = Text::MemberName;
+	m.state().bufferValues[*n] = *slot;
+	return Flow::Continue;
+}
+
+// 54, 56, 57: signboards. Nothing draws the board yet (O46).
+Result<Flow> onShowBoard(Machine &m) {
+	auto index = m.u8();
+	auto style = index.and_then([&](std::uint8_t) { return m.u8(); });
+	auto picture = style.and_then([&](std::uint8_t) { return m.u16(); });
+	auto unused = picture.and_then([&](std::uint16_t) { return m.u16(); });
+	if (!unused) {
+		return std::unexpected(unused.error());
+	}
+	if (*style > boardMostStyle) {
+		return fail(std::format("54: signboard style {} is not one the scripts use", *style));
+	}
+	m.state().board = Board{*style, *picture, boardRequest::none, 0};
+	m.state().message = Message{m.context().messages, *index};
+	m.context().until = Until::MessageOut;
+	return Flow::Yield;
+}
+
+// 55: a board with no message, posted as request 1 (game-scripts.md, Signboards).
+Result<Flow> onBuildBoard(Machine &m) {
+	auto style = m.u8();
+	auto picture = style.and_then([&](std::uint8_t) { return m.u16(); });
+	if (!picture) {
+		return std::unexpected(picture.error());
+	}
+	if (*style > builtBoardMostStyle) {
+		return fail(std::format("55: signboard style {} is not one the scripts use", *style));
+	}
+	m.state().board = Board{*style, *picture, boardRequest::build, 0};
+	return Flow::Continue;
+}
+
+Result<Flow> onBoardRequest(Machine &m) {
+	auto request = m.u8();
+	if (!request) {
+		return std::unexpected(request.error());
+	}
+	if (!m.state().board) {
+		return fail("56: there is no signboard");
+	}
+	if (*request == boardRequest::remove) {
+		m.state().board.reset();
+		m.state().message.reset();
+	} else if (*request == boardRequest::close || *request == boardRequest::open) {
+		m.state().board->request = *request;
+		m.state().board->frames = 0;
+	} else {
+		return fail(std::format("56: signboard request {} has no known meaning", *request));
+	}
+	return Flow::Continue;
+}
+
+Result<Flow> onWaitBoard(Machine &m) {
+	if (!m.state().board || m.state().board->request == boardRequest::none) {
+		return Flow::Continue;
+	}
+	m.context().until = Until::Board;
+	return Flow::Yield;
+}
+
+// 68, 70 and 71 (game-scripts.md, List menus): 68 sets up as 64 does, for a list.
+Result<Flow> onSetUpList(Machine &m) {
+	auto set = setUp(Command::SetUpList)(m);
+	if (set) {
+		m.state().menu->list = true;
+	}
+	return set;
+}
+
+Result<Flow> onAddOption(Machine &m) {
+	auto entry = m.u8();
+	auto option = entry.and_then([&](std::uint8_t) { return m.u8(); });
+	if (!option) {
+		return std::unexpected(option.error());
+	}
+	auto &menu = m.state().menu;
+	if (!menu || menu->shown) {
+		return fail("66: there is no choice menu being set up");
+	}
+	if (menu->options.size() >= menuMostOptions) {
+		return fail(std::format("66: a choice menu holds at most {} options", menuMostOptions));
+	}
+	menu->options.push_back(MenuOption{*entry, *option});
+	return Flow::Continue;
+}
+
+// 70's entry, help and value are values, of which the low bytes count.
+Result<Flow> onAddListOption(Machine &m) {
+	auto read = values<3>(m);
+	if (!read) {
+		return std::unexpected(read.error());
+	}
+	const std::array<std::uint16_t, 3> v = *read;
+	auto &menu = m.state().menu;
+	if (!menu || menu->shown || !menu->list) {
+		return fail("70: there is no list menu being set up");
+	}
+	if (menu->options.size() >= menuMostOptions) {
+		return fail(std::format("70: a list menu holds at most {} options", menuMostOptions));
+	}
+	const auto low = [](std::uint16_t x) { return static_cast<std::uint8_t>(x); };
+	menu->options.push_back(MenuOption{low(v[0]), low(v[2]), low(v[1])});
+	return Flow::Continue;
+}
+
+Result<Flow> onYesNo(Machine &m) {
+	auto answer = m.u16();
+	if (!answer) {
+		return std::unexpected(answer.error());
+	}
+	if (auto known = variable(m.state(), *answer); !known) {
+		return fail(std::format("62: {}", known.error().message));
+	}
+	m.state().choice = 0;
+	m.context().answer = *answer;
+	m.context().until = Until::Choice;
+	return Flow::Yield;
+}
+
+Result<Flow> onOpenWindow(Machine &m) {
+	m.state().windowOpen = true;
+	return Flow::Continue;
+}
+
+// A missing line is refused: the game's wait then is not explained (O45).
+Result<Flow> onTrainerLine(Machine &m) {
+	auto ops = pair(m);
+	if (!ops) {
+		return std::unexpected(ops.error());
+	}
+	auto trainer = value(m.state(), ops->first);
+	auto kind = value(m.state(), ops->second);
+	if (!trainer || !kind) {
+		return std::unexpected(!trainer ? trainer.error() : kind.error());
+	}
+	if (!m.input().trainerText) {
+		return fail("230 asks for a trainer's line, and no trainer messages are given here");
+	}
+	const auto entry = m.input().trainerText(*trainer, *kind);
+	if (!entry) {
+		return fail(std::format("230: trainer {}, kind {}: the trainer has no line of that kind", *trainer, *kind));
+	}
+	m.state().message = Message{trainerBank, *entry};
+	m.state().windowOpen = true;
+	m.context().until = Until::MessageOut;
+	return Flow::Yield;
+}
+
+// 205 and 206: a buffer, a byte, gets the player's or the rival's name.
+Commands::Meaning bufferName(Text text) {
+	return [text](Machine &m) -> Result<Flow> {
+		auto n = m.u8();
+		if (!n) {
+			return std::unexpected(n.error());
+		}
+		if (*n >= bufferCount) {
+			return std::unexpected(Error{std::format("message buffer {} is past the {} kept", *n, bufferCount)});
+		}
+		m.state().buffers[*n] = text;
+		return Flow::Continue;
+	};
+}
+
+// 209-211, 213 and 828 (game-scripts.md, Commands 209 and 828, Command 210, Command 211, Command 213): a buffer (a
+// byte, never a variable) and an item, a pocket or a number (a value).
+Commands::Meaning bufferValue(Text text) {
+	return [text](Machine &m) -> Result<Flow> {
+		auto n = m.u8();
+		if (!n) {
+			return std::unexpected(n.error());
+		}
+		auto item = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+		if (!item) {
+			return std::unexpected(item.error());
+		}
+		if (*n >= bufferCount) {
+			return std::unexpected(Error{std::format("message buffer {} is past the {} kept", *n, bufferCount)});
+		}
+		m.state().buffers[*n] = text;
+		m.state().bufferValues[*n] = *item;
+		return Flow::Continue;
+	};
+}
+
+Result<Flow> onGetGender(Machine &m) {
+	auto id = m.u16();
+	if (!id) {
+		return std::unexpected(id.error());
+	}
+	auto set = setVariable(m.state(), *id, m.state().gender);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
+}  // namespace
+
+void addTextCommands(Commands &c) {
+	c.set(Command::ShowMessage, onShowMessage);
+	c.set(Command::ShowMessageBy, onShowMessageBy);
+	c.set(Command::WaitPress, onWaitPress);
+	c.set(Command::WaitKey, onWaitKey);
+	c.set(Command::BufferPlayerName, bufferName(Text::PlayerName));
+	c.set(Command::BufferRivalName, bufferName(Text::RivalName));
+	c.set(Command::BufferOtherName, onBufferOtherName);
+	c.set(Command::BufferRivalStarter, onBufferRivalStarter);
+	c.set(Command::BufferItem, bufferValue(Text::ItemName));
+	c.set(Command::BufferItemWithArticle, bufferValue(Text::ItemWithArticle));
+	c.set(Command::BufferMachineMove, bufferValue(Text::MachineMove));
+	c.set(Command::BufferPocket, bufferValue(Text::PocketName));
+	c.set(Command::BufferNumber, bufferValue(Text::Number));
+	c.set(Command::GetGender, onGetGender);
+	c.set(Command::CloseMessage, onCloseMessage);
+	c.set(Command::DropWindow, onDropWindow);
+	c.set(Command::BufferMemberName, onBufferMemberName);
+	c.set(Command::ShowBoard, onShowBoard);
+	c.set(Command::BuildBoard, onBuildBoard);
+	c.set(Command::BoardRequest, onBoardRequest);
+	c.set(Command::WaitBoard, onWaitBoard);
+	c.set(Command::BoardPage, waitSign(Command::BoardPage, Until::Page));
+	c.set(Command::LeaveSign, waitSign(Command::LeaveSign, Until::Leave));
+	c.set(Command::SetUpMenu, setUp(Command::SetUpMenu));
+	c.set(Command::SetUpList, onSetUpList);
+	c.set(Command::SetUpOwnMenu, setUp(Command::SetUpOwnMenu));
+	c.set(Command::MenuFromRight, edge(Command::MenuFromRight, &Menu::fromRight));
+	c.set(Command::MenuFromBottom, edge(Command::MenuFromBottom, &Menu::fromBottom));
+	c.set(Command::AddOption, onAddOption);
+	c.set(Command::AddListOption, onAddListOption);
+	c.set(Command::ShowMenu, show(Command::ShowMenu, false));
+	c.set(Command::ShowList, show(Command::ShowList, true));
+	c.set(Command::YesNo, onYesNo);
+	c.set(Command::OpenWindow, onOpenWindow);
+	c.set(Command::TrainerLine, onTrainerLine);
+}
+
+}  // namespace pt::script

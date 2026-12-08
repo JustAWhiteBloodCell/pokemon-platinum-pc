@@ -17,7 +17,7 @@ import script_commands as sc  # noqa: E402
 from nds import ROOT, Nds  # noqa: E402
 from script_commands import words  # noqa: E402
 
-# The engine's tables (src/script/commands.cpp), written again here as what the game is checked against.
+# The engine's tables (src/script/commands_field.cpp), written again here as what the game is checked against.
 SPOTS = {588: [(4, 7), (5, 5), (5, 9), (7, 7), (9, 5), (9, 9), (10, 7)],
          590: [(3, 7), (5, 7), (7, 5), (7, 7), (7, 9), (9, 7), (11, 7)],
          592: [(5, 5), (5, 7), (5, 9), (7, 7), (9, 5), (9, 7), (9, 9)]}

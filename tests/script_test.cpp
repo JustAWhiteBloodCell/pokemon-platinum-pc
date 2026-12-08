@@ -21,7 +21,7 @@ namespace {
 
 namespace cmd = formats::command;
 
-// Command ids of the meanings commands.cpp knows, as the scripts here use them.
+// Command ids of the meanings the engine knows, written again so a changed id in script::Command shows here.
 constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 18, setFlag = 30, clearFlag = 31, testFlag = 32,
 						setFlagAt = 35, testFlagAt = 37, add = 38, subtract = 39, setNumber = 40, copy = 41,
 						setValue = 42, showMessage = 44, waitPress = 49, waitKey = 48, closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, waitFade = 189, countDown = 3,

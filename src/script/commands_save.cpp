@@ -1,0 +1,315 @@
+// Saving and the save's records: what the engine does for each command (docs/design/script-runner.md).
+// What each command does, with its evidence, is in docs/re/game-scripts.md.
+
+#include <algorithm>
+#include <array>
+#include <format>
+#include <string_view>
+#include <utility>
+
+#include "script/command_parts.h"
+#include "script/movement.h"
+
+namespace pt::script {
+
+namespace {
+
+Commands::Meaning look(bool on) {
+	return [on](Machine &m) -> Result<Flow> {
+		m.state().savingLook = on;
+		m.context().until = Until::Frames;
+		return Flow::Yield;
+	};
+}
+
+// 461 (game-scripts.md, Command 461): five values, the first two a kind and a parameter.
+Result<Flow> onAddJournal(Machine &m) {
+	auto read = values<5>(m);
+	if (!read) {
+		return std::unexpected(read.error());
+	}
+	const std::array<std::uint16_t, 5> v = *read;
+	const std::uint16_t kind = v[0];
+	const bool plain = kind == 16 || kind == 17 || (kind >= 36 && kind <= 40);
+	const bool withParameter = kind == 18 || kind == 19 || (kind >= 21 && kind <= 26);
+	if (!plain && !withParameter) {
+		return Flow::Yield;
+	}
+	const std::uint32_t word = kind | (withParameter ? std::uint32_t{v[1]} << 16 : 0);
+	constexpr std::uint32_t kindBits = 0x3F;
+	auto &list = m.state().journal;
+	const auto used = std::ranges::find_if(list, [](std::uint32_t w) { return (w & kindBits) == 0; });
+	const std::size_t count = static_cast<std::size_t>(used - list.begin());
+	if (count > 0 && list[count - 1] == word) {
+		return Flow::Yield;
+	}
+	if (count < list.size()) {
+		list[count] = word;
+	} else {
+		std::shift_left(list.begin(), list.end(), 1);
+		list.back() = word;
+	}
+	return Flow::Yield;
+}
+
+// 566 (game-scripts.md, Command 566).
+Result<Flow> onAddRecord(Machine &m) {
+	auto v = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	if (!v) {
+		return std::unexpected(v.error());
+	}
+	if (!m.input().date || !m.input().place) {
+		return fail("566 needs the game clock's date and the zone's place");
+	}
+	constexpr std::uint8_t kind = 6, renewAt = 3;
+	auto &list = m.state().group2;
+	auto at = std::ranges::find(list, kind, &Record::kind);
+	if (at != list.end() && at->count < renewAt) {
+		return Flow::Continue;
+	}
+	if (at == list.end()) {
+		at = std::ranges::find(list, std::uint8_t{0}, &Record::kind);
+	}
+	if (at == list.end()) {
+		return fail("566 with no free entry: what the game reuses is not known (O59)");
+	}
+	*at = Record{kind, 0, *m.input().date, *v, *m.input().place};
+	return Flow::Continue;
+}
+
+// 702 (game-scripts.md, Command 702): the flag counts here, the rest from `Input::savedStars`.
+Result<Flow> onCountStars(Machine &m) {
+	constexpr std::uint16_t ownFlag = 0x964, firstAnyFlag = 0x968, lastAnyFlag = 0x96C, savedMost = 3;
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	const auto saved = m.input().savedStars;
+	if (!saved || *saved > savedMost) {
+		return fail("702 needs the Pokédex and save sections 12 and 23 (O67)");
+	}
+	std::uint16_t count = *saved;
+	auto own = flag(m.state(), ownFlag);
+	if (!own) {
+		return std::unexpected(own.error());
+	}
+	if (*own) {
+		++count;
+	}
+	for (std::uint16_t n = firstAnyFlag; n <= lastAnyFlag; ++n) {
+		auto set = flag(m.state(), n);
+		if (!set) {
+			return std::unexpected(set.error());
+		}
+		if (*set) {
+			++count;
+			break;
+		}
+	}
+	if (auto set = setVariable(m.state(), *out, count); !set) {
+		return std::unexpected(set.error());
+	}
+	return Flow::Continue;
+}
+
+// 568 (game-scripts.md, Command 568).
+Result<Flow> onRecordRoom(Machine &m) {
+	auto kind = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	auto out = m.u16();
+	if (!kind || !out) {
+		return std::unexpected(!kind ? kind.error() : out.error());
+	}
+	constexpr std::uint8_t renewAt = 3;
+	constexpr std::uint16_t lastKind = 19;
+	if (*kind == 0 || *kind > lastKind) {
+		return fail(std::format("568: kind {} is past the game's table", *kind));
+	}
+	const auto &list = m.state().group1;
+	const auto same = [&](const Record &e) { return e.kind == *kind; };
+	bool room = false;
+	if (std::ranges::any_of(list, [&](const Record &e) { return same(e) && e.count == 0; })) {
+		room = false;
+	} else if (std::ranges::any_of(list, same)) {
+		room = std::ranges::any_of(list, [&](const Record &e) { return same(e) && e.count >= renewAt; });
+	} else {
+		room = std::ranges::any_of(list, [](const Record &e) { return e.kind == 0 || e.count >= renewAt; });
+	}
+	std::uint16_t answer = room ? 1 : 0;
+	if (room) {
+		constexpr std::array<std::uint16_t, 2> unread{6, 9};
+		if (std::ranges::contains(unread, *kind)) {
+			return fail(std::format("568: kind {}'s own check is not known (O60)", *kind));
+		}
+		if (const auto at = std::ranges::find(group1Kinds, *kind); at != group1Kinds.end()) {
+			answer = m.state().kindBytes[static_cast<std::size_t>(at - group1Kinds.begin())];
+		}
+	}
+	if (auto set = setVariable(m.state(), *out, answer); !set) {
+		return std::unexpected(set.error());
+	}
+	return Flow::Continue;
+}
+
+Result<Flow> onMarkSection12(Machine &m) {
+	constexpr std::uint16_t first = 135, second = 136;
+	auto v = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	if (!v) {
+		return std::unexpected(v.error());
+	}
+	if (*v == first || *v == second) {
+		m.state().section12Mark = true;
+	}
+	return Flow::Continue;
+}
+
+// 754 (game-scripts.md, Command 754): tag 9, the rest cleared.
+Result<Flow> onResetSpecialSlot(Machine &m) {
+	constexpr std::uint8_t tag = 9;
+	std::array<std::uint8_t, specialSlotSize> slot{};
+	slot[0] = tag;
+	m.state().specialSlot = slot;
+	return Flow::Continue;
+}
+
+// 302 (game-scripts.md, Command 302): the record's number as it is, then a variable; the script goes on next frame.
+Result<Flow> onRecordUsed(Machine &m) {
+	constexpr std::uint16_t records = 11;
+	auto x = m.u16();
+	auto out = x.and_then([&](std::uint16_t) { return m.u16(); });
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	if (*x >= records) {
+		return fail(std::format("302 asks for record {} of save section 14, which has {}", *x, records));
+	}
+	if (!m.input().usedRecords) {
+		return fail("302 asks for save section 14's records, and no save gives them here");
+	}
+	if (auto set = setVariable(m.state(), *out, (*m.input().usedRecords >> *x) & 1); !set) {
+		return std::unexpected(set.error());
+	}
+	return Flow::Yield;
+}
+
+// 557 (game-scripts.md, Command 557): mode 1 sets the marks, mode 2 reads section 7's; another mode writes
+// nothing, as the game does past its error routine.
+Result<Flow> onSection7Mark(Machine &m) {
+	auto mode = m.u8();
+	auto target = mode.and_then([&](std::uint8_t) { return m.u16(); });
+	if (!target) {
+		return std::unexpected(target.error());
+	}
+	if (auto set = setVariable(m.state(), *target, 0); !set) {
+		return fail(std::format("557: {}", set.error().message));
+	}
+	constexpr std::uint8_t setMode = 1, readMode = 2;
+	if (*mode == setMode) {
+		m.state().section7Mark = 1;
+		m.state().profileMark = true;
+	} else if (*mode == readMode) {
+		if (auto set = setVariable(m.state(), *target, m.state().section7Mark); !set) {
+			return std::unexpected(set.error());
+		}
+	}
+	return Flow::Continue;
+}
+
+Result<Flow> onWriteSave(Machine &m) {
+	auto target = m.u16();
+	if (!target) {
+		return std::unexpected(target.error());
+	}
+	if (auto known = variable(m.state(), *target); !known) {
+		return fail(std::format("301: {}", known.error().message));
+	}
+	m.state().saveAsked = true;
+	m.state().saveWritten = false;
+	m.context().answer = *target;
+	m.context().until = Until::Save;
+	return Flow::Yield;
+}
+
+Result<Flow> onShowClock(Machine &m) {
+	if (!m.state().windowOpen) {
+		return fail("397 puts a clock in the message box, and no message box is open");
+	}
+	m.state().saveClock = true;
+	m.context().until = Until::Frames;
+	return Flow::Yield;
+}
+
+Result<Flow> onHideClock(Machine &m) {
+	m.state().saveClock = false;
+	return Flow::Continue;
+}
+
+Result<Flow> onGiveReply(Machine &m) {
+	auto operand = m.u16();
+	auto got = operand.and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	if (!got) {
+		return std::unexpected(got.error());
+	}
+	if (m.state().reply) {
+		m.state().reply = *got;
+	}
+	return Flow::Continue;
+}
+
+Result<Flow> onPause(Machine &m) {
+	auto operand = m.u16();
+	auto count = operand.and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	if (!count) {
+		return std::unexpected(count.error());
+	}
+	if (*count == 0) {
+		return fail("400 0: a count of 0 is not known (O76)");
+	}
+	m.context().answer = *count;
+	m.context().until = Until::Timer;
+	return Flow::Yield;
+}
+
+Result<Flow> onShowSaveInfo(Machine &m) {
+	m.state().saveInfo = true;
+	m.context().until = Until::Frames;
+	m.context().wait = saveInfoFrames - 1;
+	return Flow::Yield;
+}
+
+Result<Flow> onHideSaveInfo(Machine &m) {
+	m.state().saveInfo = false;
+	return Flow::Continue;
+}
+
+// 300, 301, 397-400, 600, 601, 705 and 706: the field menu's SAVE script (game-scripts.md, the SAVE script).
+Result<std::uint16_t> saveStatusAnswer(Machine &m) {
+	if (!m.input().saveStatus) {
+		return fail("300 asks what saving would be, and no save is given here");
+	}
+	return std::uint16_t{*m.input().saveStatus};
+}
+
+}  // namespace
+
+void addSaveCommands(Commands &c) {
+	c.set(Command::AddJournal, onAddJournal);
+	c.set(Command::AddRecord, onAddRecord);
+	c.set(Command::CountStars, onCountStars);
+	c.set(Command::RecordRoom, onRecordRoom);
+	c.set(Command::MarkSection12, onMarkSection12);
+	c.set(Command::ResetSpecialSlot, onResetSpecialSlot);
+	c.set(Command::RecordUsed, onRecordUsed);
+	c.set(Command::Section7Mark, onSection7Mark);
+	c.set(Command::SaveStatus, given(Command::SaveStatus, saveStatusAnswer));
+	c.set(Command::WriteSave, onWriteSave);
+	c.set(Command::ShowClock, onShowClock);
+	c.set(Command::HideClock, onHideClock);
+	c.set(Command::GiveReply, onGiveReply);
+	c.set(Command::Pause, onPause);
+	c.set(Command::WearSavingLook, look(true));
+	c.set(Command::DropSavingLook, look(false));
+	c.set(Command::ShowSaveInfo, onShowSaveInfo);
+	c.set(Command::HideSaveInfo, onHideSaveInfo);
+}
+
+}  // namespace pt::script

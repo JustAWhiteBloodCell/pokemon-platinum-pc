@@ -1,0 +1,164 @@
+// Trainer battles and their results: what the engine does for each command (docs/design/script-runner.md).
+// What each command does, with its evidence, is in docs/re/game-scripts.md.
+
+#include <algorithm>
+#include <array>
+#include <format>
+#include <string_view>
+#include <utility>
+
+#include "script/command_parts.h"
+#include "script/movement.h"
+
+namespace pt::script {
+
+namespace {
+
+// 229, 239, 672: whoever runs battles ends the wait (O42).
+enum class Battle : std::uint8_t { First, Trainers, Partnered };
+
+Commands::Meaning battle(Battle kind) {
+	return [kind](Machine &m) -> Result<Flow> {
+		std::array<std::uint16_t, 3> t{};
+		const std::size_t named = kind == Battle::First ? 0 : kind == Battle::Trainers ? 2 : t.size();
+		for (std::size_t i = 0; i < named; ++i) {
+			auto v = m.u16().and_then([&](std::uint16_t operand) { return value(m.state(), operand); });
+			if (!v) {
+				return std::unexpected(v.error());
+			}
+			t[i] = *v;
+		}
+		BattleRequest r;
+		if (kind == Battle::First) {
+			r.enemy1 = kFirstTrainer;
+		} else if (kind == Battle::Partnered) {
+			r = {t[1], t[0], t[2]};
+		} else {
+			r = {t[0], m.input().partner, t[1]};
+		}
+		m.state().battle = r;
+		m.context().until = Until::Battle;
+		return Flow::Yield;
+	};
+}
+
+// 231, 232: the kinds 230 shows, by single trainer, first or second of a pair.
+Commands::Meaning kinds(std::array<std::array<std::uint16_t, 3>, 3> sets, Command command) {
+	return [sets, command](Machine &m) -> Result<Flow> {
+		std::array<std::uint16_t, 3> out{};
+		for (auto &o : out) {
+			auto v = m.u16();
+			if (!v) {
+				return std::unexpected(v.error());
+			}
+			o = *v;
+		}
+		if (!m.input().trainerKind) {
+			return fail(std::format("{} asks for a trainer's battle kind, and no trainer data is given here", command));
+		}
+		const std::uint16_t n = m.state().number;
+		const std::uint16_t index = eventIndex(n);
+		const auto kind = m.input().trainerKind(index);
+		if (!kind) {
+			return fail(std::format("{}: event number {} names trainer {}, past the trainer archive", command, n, index));
+		}
+		const auto &set = *kind == 0 ? sets[0] : n < kSecondTrainerScript ? sets[1] : sets[2];
+		for (std::size_t i = 0; i < out.size(); ++i) {
+			if (auto r = setVariable(m.state(), out[i], set[i]); !r) {
+				return std::unexpected(r.error());
+			}
+		}
+		return Flow::Continue;
+	};
+}
+
+// Past the trainer archive is an error: the game reads whatever its loader leaves.
+Result<Flow> onGetDoubleTrainer(Machine &m) {
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	if (!m.input().trainerKind) {
+		return fail("233 asks for a trainer's battle kind, and no trainer data is given here");
+	}
+	const std::uint16_t n = m.state().number;
+	const std::uint16_t index = eventIndex(n);
+	const auto kind = m.input().trainerKind(index);
+	if (!kind) {
+		return fail(std::format("233: event number {} names trainer {}, past the trainer archive", n, index));
+	}
+	auto set = setVariable(m.state(), *out, *kind != 0 ? 1 : 0);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
+// Whoever plays music takes the trainer and finds the music for their class.
+Result<Flow> onTrainerMusic(Machine &m) {
+	auto trainer = m.u16().and_then([&](std::uint16_t operand) { return value(m.state(), operand); });
+	if (!trainer) {
+		return std::unexpected(trainer.error());
+	}
+	m.state().trainerMusic = *trainer;
+	return Flow::Continue;
+}
+
+Result<Flow> onCanFightDouble(Machine &m) {
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	if (!m.input().fighters) {
+		return fail("238 asks how many of the party can fight, and no party is given here");
+	}
+	constexpr std::uint8_t doubleFighters = 2;
+	auto set = setVariable(m.state(), *out, *m.input().fighters >= doubleFighters ? 1 : 0);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
+// 293 (game-scripts.md, Command 293): one trainer (a value), alone; a loss lets the script go on, as for 229.
+Result<Flow> onRivalBattle(Machine &m) {
+	auto trainer = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+	if (!trainer) {
+		return std::unexpected(trainer.error());
+	}
+	m.state().battle = BattleRequest{*trainer, 0, 0};
+	m.context().until = Until::Battle;
+	return Flow::Yield;
+}
+
+Result<Flow> onNotLost(Machine &m) {
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	const auto r = m.state().battleResult;
+	auto set = setVariable(m.state(), *out, r == battleEnd::lost || r == battleEnd::draw ? 0 : 1);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
+Result<Flow> onNotWonOrRan(Machine &m) {
+	auto out = m.u16();
+	if (!out) {
+		return std::unexpected(out.error());
+	}
+	const auto r = m.state().battleResult;
+	auto set = setVariable(m.state(), *out, r == battleEnd::won || r == battleEnd::ran ? 0 : 1);
+	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
+}  // namespace
+
+void addBattleCommands(Commands &c) {
+	c.set(Command::GetDoubleTrainer, onGetDoubleTrainer);
+	c.set(Command::TrainerMusic, onTrainerMusic);
+	c.set(Command::CanFightDouble, onCanFightDouble);
+	c.set(Command::TrainerBattle, battle(Battle::Trainers));
+	c.set(Command::RivalBattle, onRivalBattle);
+	c.set(Command::PartnerBattle, battle(Battle::Partnered));
+	c.set(Command::FirstTrainerBattle, battle(Battle::First));
+	c.set(Command::NotLost, onNotLost);
+	c.set(Command::NotWonOrRan, onNotWonOrRan);
+	c.set(Command::TrainerKinds, kinds({{{0, 2, 0}, {3, 5, 6}, {7, 9, 10}}}, Command::TrainerKinds));
+	c.set(Command::OtherTrainerKinds, kinds({{{0x11, 0, 0}, {0x12, 0, 6}, {0x13, 0, 10}}}, Command::OtherTrainerKinds));
+}
+
+}  // namespace pt::script

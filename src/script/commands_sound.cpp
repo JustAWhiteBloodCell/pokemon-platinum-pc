@@ -1,0 +1,261 @@
+// Sounds, music and cries: what the engine does for each command (docs/design/script-runner.md).
+// What each command does, with its evidence, is in docs/re/game-scripts.md.
+
+#include <algorithm>
+#include <array>
+#include <format>
+#include <string_view>
+#include <utility>
+
+#include "script/command_parts.h"
+#include "script/movement.h"
+
+namespace pt::script {
+
+namespace {
+
+// 84 and 85 (game-scripts.md, Commands 84 and 85): numbers read as they are; a fade already running is kept.
+Result<Flow> fadeTo(Machine &m, std::uint16_t volume, std::uint16_t ticks) {
+	if (volume > fullVolume) {
+		return fail(std::format("84 fades to volume {}, past {}", volume, fullVolume));
+	}
+	VolumeFade &f = m.state().musicVolume;
+	if (f.left == 0) {
+		f = VolumeFade{volumeNow(f), static_cast<std::uint8_t>(volume), ticks, ticks};
+	}
+	m.context().until = Until::Volume;
+	return Flow::Yield;
+}
+
+Result<Flow> onPlaySound(Machine &m) {
+	auto operand = m.u16();
+	if (!operand) {
+		return std::unexpected(operand.error());
+	}
+	auto n = value(m.state(), *operand);
+	if (!n) {
+		return std::unexpected(n.error());
+	}
+	if (auto asked = askSound(m, *n); !asked) {
+		return std::unexpected(asked.error());
+	}
+	return Flow::Continue;
+}
+
+// 75 waits on the player its sound plays on, whatever that player plays (game-scripts.md, Commands 75, 78 and 79).
+Result<Flow> onWaitSound(Machine &m) {
+	auto operand = m.u16();
+	if (!operand) {
+		return std::unexpected(operand.error());
+	}
+	auto n = value(m.state(), *operand);
+	if (!n) {
+		return std::unexpected(n.error());
+	}
+	if (!m.input().soundOf) {
+		return fail("75 needs the sounds' lengths, and none are given");
+	}
+	auto length = m.input().soundOf(*n);
+	if (!length) {
+		return fail(length.error().message);
+	}
+	if (!*length || (*length)->player >= soundPlayers || m.state().playing[(*length)->player] == 0) {
+		m.context().wait = quietSoundFrames - 1;
+		return Flow::Yield;
+	}
+	m.context().until = Until::Sound;
+	m.context().answer = (*length)->player;
+	return Flow::Yield;
+}
+
+Result<Flow> onFadeMusic(Machine &m) {
+	auto volume = m.u16();
+	auto ticks = volume.and_then([&](std::uint16_t) { return m.u16(); });
+	if (!ticks) {
+		return std::unexpected(ticks.error());
+	}
+	return fadeTo(m, *volume, *ticks);
+}
+
+Result<Flow> onUnfadeMusic(Machine &m) {
+	auto ticks = m.u16();
+	if (!ticks) {
+		return std::unexpected(ticks.error());
+	}
+	return fadeTo(m, fullVolume, *ticks);
+}
+
+// 82 (game-scripts.md, Command 82): full volume, with a running fade's countdown kept.
+Result<Flow> onRestartMusic(Machine &m) {
+	ScriptState &s = m.state();
+	s.musicStopped = false;
+	s.musicVolume.from = s.musicVolume.to = fullVolume;
+	++s.musicStarts;
+	return Flow::Continue;
+}
+
+// 87 (game-scripts.md, Command 87): its number is read as it is, never as a variable.
+Result<Flow> onPlayOnPlayer7(Machine &m) {
+	constexpr std::uint8_t onlyPlayer = 7;
+	auto n = m.u16();
+	if (!n) {
+		return std::unexpected(n.error());
+	}
+	if (!m.input().soundOf) {
+		return fail("87 needs the sounds' lengths, and none are given");
+	}
+	auto length = m.input().soundOf(*n);
+	if (!length) {
+		return fail(length.error().message);
+	}
+	if (!*length || (*length)->player != onlyPlayer) {
+		return Flow::Continue;
+	}
+	m.state().sounds.push_back(*n);
+	if (auto started = startSound(m.state(), **length); !started) {
+		return std::unexpected(started.error());
+	}
+	return Flow::Continue;
+}
+
+// 80 (game-scripts.md, Command 80): the sequence's number as written; only the music's player is known.
+Result<Flow> onPlayMusic(Machine &m) {
+	constexpr std::uint8_t musicPlayer = 1;
+	auto n = m.u16();
+	if (!n) {
+		return std::unexpected(n.error());
+	}
+	if (!m.input().soundOf) {
+		return fail("80 needs the sounds' players, and none are given");
+	}
+	auto length = m.input().soundOf(*n);
+	if (!length) {
+		return fail(length.error().message);
+	}
+	if (!*length) {
+		return fail(std::format("80 names sound {}, which the archive does not have", *n));
+	}
+	if ((*length)->player != musicPlayer) {
+		return fail(std::format("80 plays sound {} on player {}; only the music's player 1 is known", *n,
+								(*length)->player));
+	}
+	m.state().music = *n;
+	return Flow::Continue;
+}
+
+Result<Flow> onPlayJingle(Machine &m) {
+	auto n = m.u16();
+	if (!n) {
+		return std::unexpected(n.error());
+	}
+	if (!m.input().soundOf) {
+		return fail("78 needs the sounds' lengths, and none are given");
+	}
+	auto length = m.input().soundOf(*n);
+	if (!length) {
+		return fail(length.error().message);
+	}
+	if (!*length) {
+		return fail(std::format("78 names sound {}, which the archive does not have", *n));
+	}
+	m.state().sounds.push_back(*n);
+	if (auto started = startSound(m.state(), SoundLength{jinglePlayer, (*length)->updates}); !started) {
+		return std::unexpected(started.error());
+	}
+	m.state().jingleWait = jingleCountdown;
+	m.state().musicPaused = true;
+	return Flow::Continue;
+}
+
+Result<Flow> onWaitJingle(Machine &m) {
+	if (m.state().playing[jinglePlayer] == 0) {
+		const std::uint32_t countdown = std::exchange(m.state().jingleWait, 0);
+		m.context().wait = static_cast<std::uint16_t>(quietSoundFrames - 1 + jingleCountFrames * countdown);
+		m.context().until = Until::Resume;
+		return Flow::Yield;
+	}
+	m.context().until = Until::Jingle;
+	return Flow::Yield;
+}
+
+// 81 (game-scripts.md, Command 81): its operand is read and not used.
+Result<Flow> onStopMusic(Machine &m) {
+	if (auto unused = m.u16(); !unused) {
+		return std::unexpected(unused.error());
+	}
+	m.state().musicStopped = true;
+	return Flow::Continue;
+}
+
+// 643 (game-scripts.md, Command 643): a sequence and a volume, both values; the volume stops at 127.
+Result<Flow> onSetVolume(Machine &m) {
+	auto read = values<2>(m);
+	if (!read) {
+		return std::unexpected(read.error());
+	}
+	const std::array<std::uint16_t, 2> v = *read;
+	m.state().sequenceVolume =
+		SequenceVolume{v[0], static_cast<std::uint8_t>(std::min<std::uint16_t>(v[1], maxSequenceVolume))};
+	return Flow::Continue;
+}
+
+// The second operand is unused but looked up, so a bad variable is still an error.
+Result<Flow> onPlayCry(Machine &m) {
+	auto ops = pair(m);
+	if (!ops) {
+		return std::unexpected(ops.error());
+	}
+	auto species = value(m.state(), ops->first);
+	auto unused = value(m.state(), ops->second);
+	if (!species || !unused) {
+		return std::unexpected(species ? unused.error() : species.error());
+	}
+	m.state().cries.push_back(*species);
+	if (!m.input().cryOf) {
+		return Flow::Continue;
+	}
+	auto length = m.input().cryOf(*species);
+	if (!length) {
+		return fail(length.error().message);
+	}
+	if (*length) {
+		if (auto started = startSound(m.state(), **length); !started) {
+			return std::unexpected(started.error());
+		}
+	}
+	return Flow::Continue;
+}
+
+// 77 waits for the cries' player as 75 does for a sound's (game-scripts.md, Command 77).
+Result<Flow> onWaitCry(Machine &m) {
+	if (!m.input().cryOf) {
+		return fail("77 needs the cries' lengths, and none are given");
+	}
+	if (m.state().playing[cryPlayer] == 0) {
+		m.context().wait = quietSoundFrames - 1;
+		return Flow::Yield;
+	}
+	m.context().until = Until::Sound;
+	m.context().answer = cryPlayer;
+	return Flow::Yield;
+}
+
+}  // namespace
+
+void addSoundCommands(Commands &c) {
+	c.set(Command::PlaySound, onPlaySound);
+	c.set(Command::WaitSound, onWaitSound);
+	c.set(Command::FadeMusic, onFadeMusic);
+	c.set(Command::UnfadeMusic, onUnfadeMusic);
+	c.set(Command::RestartMusic, onRestartMusic);
+	c.set(Command::PlayOnPlayer7, onPlayOnPlayer7);
+	c.set(Command::PlayMusic, onPlayMusic);
+	c.set(Command::PlayJingle, onPlayJingle);
+	c.set(Command::WaitJingle, onWaitJingle);
+	c.set(Command::StopMusic, onStopMusic);
+	c.set(Command::SetVolume, onSetVolume);
+	c.set(Command::PlayCry, onPlayCry);
+	c.set(Command::WaitCry, onWaitCry);
+}
+
+}  // namespace pt::script
