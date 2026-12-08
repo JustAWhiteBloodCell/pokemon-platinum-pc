@@ -113,8 +113,14 @@ Result<Next> afterMoved(ScriptState &state, Context &c, const Input &) {
 	return state.moving > 0 ? Next::Hold : goOnIn(c, kAfterPoll);
 }
 Result<Next> afterBattle(ScriptState &state, Context &, const Input &) { return holdIf(state.battle.has_value()); }
-Result<Next> afterBoard(ScriptState &state, Context &, const Input &) {
-	return holdIf(state.board && state.board->request != boardRequest::kNone);
+// After an open or a close is served the script goes on 4 frames later; after 55's build, at once (game-scripts.md,
+// Signboards).
+Result<Next> afterBoard(ScriptState &state, Context &c, const Input &) {
+	constexpr std::uint16_t kAfterServe = 4;
+	if (state.board && state.board->request != boardRequest::kNone) {
+		return Next::Hold;
+	}
+	return c.answer == boardRequest::kBuild ? Next::Go : goOnIn(c, kAfterServe);
 }
 Result<Next> afterShop(ScriptState &state, Context &, const Input &) { return holdIf(state.shop.has_value()); }
 Result<Next> afterStarter(ScriptState &state, Context &, const Input &) { return holdIf(state.starterScreen); }

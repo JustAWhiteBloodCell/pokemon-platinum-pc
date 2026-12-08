@@ -40,7 +40,7 @@ enum class Until : std::uint8_t {
 	Called = 4,  // the script it started to run command 21 (command 20)
 	Moved = 5,  // every movement started by command 94 to have ended (command 95)
 	Battle = 6,  // the battle it asked for to be over (commands 229, 239, 672)
-	Board = 7,  // the signboard's request to be served (command 57)
+	Board = 7,  // the signboard's request in `answer` to be served (command 57)
 	Leave = 8,  // the player to dismiss the sign: A, B, a direction or X (command 59)
 	Page = 9,  // the board's page to be all out, or a direction or X first (command 58)
 	Choice = 10,  // the player to answer the YES/NO menu (command 62)

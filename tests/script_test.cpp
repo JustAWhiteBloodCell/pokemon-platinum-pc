@@ -616,7 +616,8 @@ void flow() {
 	}
 
 	// 54 builds a board and shows its message, waiting until it is out; 56 3 posts an open, which 57 waits for: it is
-	// served 6 steps after it is posted; 56 4 removes the board, and 57 then does not wait.
+	// served 6 steps after it is posted, and the script goes on 4 steps after that; 56 4 removes the board, and 57 then
+	// does not wait.
 	Builder bd(1);
 	bd.entry(0);
 	bd.op(showBoard).u8(3).u8(1).u16(0).u16(0x800C);
@@ -639,7 +640,7 @@ void flow() {
 		PT_CHECK(script::step(sb, commands, one(bdf), out));
 		++steps;
 	}
-	PT_CHECK(steps == script::kBoardFrames && sb.contexts.empty() && !sb.board && !sb.message);
+	PT_CHECK(steps == script::kBoardFrames + 4 && sb.contexts.empty() && !sb.board && !sb.message);
 	PT_CHECK(script::variable(sb, 0x8004) == 1 && script::variable(sb, 0x8005) == 1);
 	for (const auto &bad : {std::pair{std::uint8_t{3}, std::uint8_t{5}}, {std::uint8_t{4}, std::uint8_t{3}}}) {
 		Builder bb(1);

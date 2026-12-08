@@ -259,6 +259,7 @@ Result<Flow> onWaitBoard(Machine &m) {
 		return Flow::Continue;
 	}
 	m.context().until = Until::Board;
+	m.context().answer = m.state().board->request;  // what is served decides when the script goes on
 	return Flow::Yield;
 }
 
