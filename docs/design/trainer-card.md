@@ -53,7 +53,8 @@ The DS shows the badge case on the lower screen; play shows one screen, so the c
 and the lid squeezed toward the top (re/trainer-card.md, The badge case). The shines' clock starts at 8 as the card
 opens (`kCardShineStart`). Tested in `tests/card_screen_test.cpp` (`lid`).
 
-The field menu does not show the case yet: play draws only the card (O100).
+In play the field menu draws the case when it is shown, and plays 0x699 as the lid starts to move. Tested in
+`tests/field_menu_test.cpp`.
 
 ## Checking
 
@@ -67,7 +68,6 @@ record first. With PICTURE= it compares the upper screen with the engine's pictu
 ## Not done
 
 All of these are in O100:
-- the badge case in play (it is drawn, but the field menu does not show it yet);
 - tapping and rubbing the badges, the polish they gain, and the lid button's press frames;
 - the fades in and out;
 - other versions' and Union Room figures;
