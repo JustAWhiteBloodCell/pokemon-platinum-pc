@@ -80,8 +80,10 @@ world stays in Lua until the world it drives is C++.
 The meanings in C++ today: commands 2, 17, 18, 22, 26-32, 34, 35-42, 44, 45, 48, 49, 52, 73, 75, 76, 77, 78, 79, 81, 82, 84, 85, 87, 96, 97, 100, 101, 104, 123, 124, 125, 126, 127, 128, 205, 206, 209, 210, 211, 679, 828, 51, 54, 55, 56, 3, 53, 57, 58, 59, 62, 64, 65, 66, 67, 105, 188, 189, 190, 203, 204, 228, 229, 230, 231, 232, 233, 234, 236, 237, 238, 239, 281, 302, 327, 328, 333, 334, 347, 354, 390, 391, 392, 393, 394, 410, 411, 438, 439, 445, 461, 505, 513, 523, 566, 568, 571, 672, 674, 20, 21, 94, 95, 645, 685, 702, 754, 787, 812, 813, 814, 824, 825, 826, 827, 300, 301, 397, 398, 399, 400, 557, 360, 361, 362, 363, 364, 345, 346, 643, 600, 601, 705 and 706. Command 73 asks for a sound: the
 number goes to `ScriptState::sounds`, saved with the state, for whoever plays sounds to take each frame. Command 44
 sets `ScriptState::message` to message *n* of the context's bank and waits until the message is out; 48 and 49 wait for a
-press of A or B; 52 closes the box (clears the message) and goes on. 96 sets `held` and waits until no one is mid-step (the
-wait is `likely`, not yet run); 97 clears it. 76 puts a species in `ScriptState::cries`. 104 sets `turnToPlayer` and goes on; the field
+press of A or B; 52 closes the box (clears the message) and goes on. 96 sets `held` and waits until no one is mid-step: a
+frame to clear the player's mark, then a poll each frame, and the poll that finds no one moving ends the scripts'
+frame, so the next command runs the frame after (`confirmed` for a talk, open-items.md O34; for a 96 with people
+walking, `likely`); 97 clears it. 76 puts a species in `ScriptState::cries`. 104 sets `turnToPlayer` and goes on; the field
 makes the turn (`FieldWorld::follow`). 205 marks buffer *n* as the player's name and 206 as the rival's; 333 copies `gender` into a
 variable; 228 puts `number` less 2999 (less 4999 from 5000) into a variable. 20 starts a common script (2000 or
 more) in a new context, which runs in the same frame, sets `calling` and waits (`Until::Called`) until a 21 clears it;

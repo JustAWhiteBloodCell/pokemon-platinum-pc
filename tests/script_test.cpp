@@ -1065,13 +1065,18 @@ void messages() {
 	script::ScriptState s;
 	PT_CHECK(script::start(s, one(file), {0, 7, 0}));
 	const auto at = [&](script::Input in) { PT_CHECK(script::step(s, commands, one(file), in)); };
-	// 96 holds everyone and waits until no one is mid-step.
+	// 96 holds everyone and waits until no one is mid-step: a frame to clear the player's mark, then polls; the poll
+	// that finds no one moving ends the frame (open-items.md, O34).
 	at({});
 	PT_CHECK(s.held && s.contexts[0].until == script::Until::Still && !s.message);
-	at({true, true, false});
+	at({false, false, true});  // the player's mark cleared
 	PT_CHECK(s.contexts[0].until == script::Until::Still && !s.message);
-	at({false, false, true});
-	// Once no one is mid-step, 104 asks for the turn and 44 runs in the same frame.
+	at({true, true, false});  // someone mid-step
+	PT_CHECK(s.contexts[0].until == script::Until::Still && !s.message);
+	at({false, false, true});  // no one: the wait is over, and the frame ends there
+	PT_CHECK(s.contexts[0].until == script::Until::Frames && !s.message && !s.turnToPlayer);
+	at({});
+	// The next frame, 104 asks for the turn and 44 runs.
 	PT_CHECK(s.turnToPlayer && s.message == (script::Message{7, 5}));
 	PT_CHECK(s.message == (script::Message{7, 5}) && s.contexts.size() == 1);
 	PT_CHECK(s.contexts[0].until == script::Until::MessageOut);

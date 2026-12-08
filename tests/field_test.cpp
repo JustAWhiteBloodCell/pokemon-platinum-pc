@@ -337,7 +337,10 @@ void talking() {
 
 	frame(left, {});  // 96 holds and waits
 	PT_CHECK(scripts.held && r.state.x == 7 && r.state.facing == Facing::Up && r.state.motion == Motion::Stand);
-	frame(left, {false, false, true});  // still: 104 and 44 run, the person turns
+	frame(left, {false, false, true});  // the player's mark cleared
+	frame(left, {false, false, true});  // still: the wait is over, the frame ends there
+	PT_CHECK(!scripts.message.has_value());
+	frame(left, {false, false, true});  // 104 and 44 run, the person turns
 	PT_CHECK(r.state.people[0].facing == Facing::Down && scripts.message.has_value());
 	PT_CHECK(r.state.x == 7 && r.state.facing == Facing::Up);
 	frame(down, {true, false, true});  // out: 49 waits

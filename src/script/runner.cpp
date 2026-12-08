@@ -80,8 +80,9 @@ std::optional<std::uint16_t> chosen(ScriptState &state, const Input &input) {
 }
 
 
-// What a waiting context does on a frame its wait is over (`Until`): hold, or go on to run.
-enum class Next : std::uint8_t { Hold, Go };
+// What a waiting context does on a frame its wait is over (`Until`): hold, go on to run, or end its frame there and
+// run the next (Done: the game's poll that finds a wait over ends the scripts' pass, open-items.md O34).
+enum class Next : std::uint8_t { Hold, Go, Done };
 using Wait = Result<Next> (*)(ScriptState &, Context &, const Input &);
 
 Next holdIf(bool hold) { return hold ? Next::Hold : Next::Go; }
@@ -90,7 +91,7 @@ bool aOrB(const Input &input) { return input.press || (input.pressed & pad::b) !
 Result<Next> afterFrames(ScriptState &, Context &, const Input &) { return Next::Go; }
 Result<Next> afterMessage(ScriptState &, Context &, const Input &input) { return holdIf(!input.messageOut); }
 Result<Next> afterPress(ScriptState &, Context &, const Input &input) { return holdIf(!aOrB(input)); }
-Result<Next> afterStill(ScriptState &, Context &, const Input &input) { return holdIf(!input.still); }
+Result<Next> afterStill(ScriptState &, Context &, const Input &input) { return input.still ? Next::Done : Next::Hold; }
 Result<Next> afterCalled(ScriptState &state, Context &, const Input &) { return holdIf(state.calling); }
 Result<Next> afterMoved(ScriptState &state, Context &, const Input &) { return holdIf(state.moving > 0); }
 Result<Next> afterBattle(ScriptState &state, Context &, const Input &) { return holdIf(state.battle.has_value()); }
@@ -499,6 +500,9 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 			continue;
 		}
 		c.until = Until::Frames;
+		if (*next == Next::Done) {
+			continue;
+		}
 		auto bytes = files(c.file);
 		if (!bytes) {
 			out = fail(std::format("script file {}: {}", c.file, bytes.error().message));

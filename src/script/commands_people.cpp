@@ -32,10 +32,13 @@ Commands::Meaning showBit(Command command) {
 	};
 }
 
-// Holds everyone, then waits until no one is mid-step.
+// Holds everyone, then waits until no one is mid-step. The game marks the player as still settling and clears the mark
+// at its first poll; the poll that finds no one marked ends the frame (open-items.md, O34).
 Result<Flow> onHoldPeople(Machine &m) {
+	constexpr std::uint16_t settlingPolls = 1;
 	m.state().held = true;
 	m.context().until = Until::Still;
+	m.context().wait = settlingPolls;
 	return Flow::Yield;
 }
 
