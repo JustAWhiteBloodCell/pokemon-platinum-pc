@@ -872,7 +872,7 @@ void multis() {
 	const wild::State before = s;
 	PT_CHECK(!wild::beginTrainer(s, w, {.enemy1 = 4, .partner = 3, .enemy2 = 6}) && s == before);  // two Pokémon
 	PT_CHECK(wild::beginTrainer(s, w, {.enemy1 = 4, .partner = 5, .enemy2 = 6}) && s.doubles && s.trainer == 4 &&
-	         s.secondTrainer == 6);
+	         s.secondTrainer == 6 && s.partner == 5);
 	if (!s.doubles)
 		return;
 	PT_CHECK(s.doubles->multi && s.doubles->aiFlags == 4 && s.doubles->partnerFlags == 5 && s.doubles->secondFlags == 6);
@@ -887,7 +887,7 @@ void multis() {
 		if (!t)
 			return;
 	}
-	PT_CHECK(!s.doubles && s.last == wild::Outcome::Won && s.trainer == 0 && s.secondTrainer == 0);
+	PT_CHECK(!s.doubles && s.last == wild::Outcome::Won && s.trainer == 0 && s.secondTrainer == 0 && s.partner == 0);
 	PT_CHECK(s.party[0].experience > experience && s.party[1].experience == before.party[1].experience);
 	auto one = battle::prize(4, w.battle);
 	PT_CHECK(one && s.money == 100 + 2 * *one);

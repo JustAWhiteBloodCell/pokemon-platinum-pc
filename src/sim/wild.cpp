@@ -48,7 +48,7 @@ Result<battle::Battler> fighterOf(const battle::Battler &member, const World &wo
 }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'W', 'S'};
-constexpr std::uint32_t kVersion = 26;
+constexpr std::uint32_t kVersion = 27;
 constexpr unsigned kShiftBit = 1, kOfferedBit = 2;  // the save's style byte
 
 void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes) {
@@ -442,6 +442,7 @@ Result<void> beginMulti(State &state, const World &world, const TrainerStart &st
 	next.participants = static_cast<std::uint8_t>(1u << *fighter);
 	next.trainer = start.enemy1;
 	next.secondTrainer = start.enemy2;
+	next.partner = start.partner;
 	next.enemyMember = 0;
 	next.last.reset();
 	state = std::move(next);
@@ -944,6 +945,7 @@ Result<battle::Turn> chooseDouble(State &state, const World &world,
 	next.doublesMembers = {};
 	next.trainer = 0;
 	next.secondTrainer = 0;
+	next.partner = 0;
 	next.participants = 0;
 	state = std::move(next);
 	return turn;
@@ -992,6 +994,7 @@ std::vector<std::uint8_t> save(const State &s) {
 	put(out, s.last ? static_cast<std::uint8_t>(*s.last) : 0, 1);
 	put(out, s.trainer, 2);
 	put(out, s.secondTrainer, 2);
+	put(out, s.partner, 2);
 	put(out, s.trainerId, 4);
 	put(out, s.participants, 1);
 	put(out, s.money, 4);
@@ -1097,6 +1100,7 @@ Result<State> load(std::span<const std::uint8_t> bytes) {
 	const auto last = r.get(1);
 	s.trainer = static_cast<std::uint16_t>(r.get(2));
 	s.secondTrainer = static_cast<std::uint16_t>(r.get(2));
+	s.partner = static_cast<std::uint16_t>(r.get(2));
 	s.trainerId = static_cast<std::uint32_t>(r.get(4));
 	s.participants = static_cast<std::uint8_t>(r.get(1));
 	s.money = static_cast<std::uint32_t>(r.get(4));
@@ -1198,7 +1202,7 @@ Result<State> load(std::span<const std::uint8_t> bytes) {
 	if (r.cut || r.at != r.in.size()) {
 		return fail("the wild state is cut off or too long");
 	}
-	if (pinned > 1 || (last != 0 && last != 1 && last != 2 && last != 4 && last != 8) || (s.battle && s.fighting >= s.party.size()) || (s.trainer != 0 && !s.battle && !s.doubles) || (s.secondTrainer != 0 && !s.doubles) ||
+	if (pinned > 1 || (last != 0 && last != 1 && last != 2 && last != 4 && last != 8) || (s.battle && s.fighting >= s.party.size()) || (s.trainer != 0 && !s.battle && !s.doubles) || ((s.secondTrainer != 0 || s.partner != 0) && !s.doubles) ||
 	    (s.battle && s.doubles) ||
 	    (s.doubles && (s.doublesMembers[0] >= s.party.size() || s.doublesMembers[1] >= s.party.size())) ||
 	    s.currentBox >= boxCount || style > (kShiftBit | kOfferedBit) || (s.switchOffered && (!s.shift || !s.battle))) {

@@ -118,6 +118,7 @@ struct State {
 	std::optional<Outcome> last;  // how the last battle ended
 	std::uint16_t trainer = 0;    // the enemy trainer of the battle that is on, 0 in a wild battle
 	std::uint16_t secondTrainer = 0;  // a multi battle's second enemy trainer (battler 3), else 0
+	std::uint16_t partner = 0;        // a multi battle's partner trainer (battler 2), else 0
 	std::uint8_t enemyMember = 0;  // the trainer's party member out (battle::trainerParty order)
 	std::uint32_t trainerId = 0;  // the player's (saves.md), against which a Pokémon is the player's own or traded
 	std::uint8_t participants = 0;  // bit m: party member m has been out against the foe (battle.md, Switching)

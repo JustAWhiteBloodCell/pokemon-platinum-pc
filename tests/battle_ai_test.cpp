@@ -8,7 +8,6 @@
 #include <map>
 #include <sstream>
 #include <string>
-#include <tuple>
 #include <vector>
 
 #include "battle_fixture.h"
@@ -59,19 +58,22 @@ void choices() {
 	}
 	// Flag 0 against a species of two abilities: two guesses for Tackle, three for Growl, one for Growl at the lowest
 	// Attack stage, then the tie-break (battle.md, The AI's ability guess).
-	for (const auto &[moves, attack, guesses] : {std::tuple{std::array<std::uint16_t, 4>{33, 0, 0, 0}, 6, 2},
-	                                            std::tuple{std::array<std::uint16_t, 4>{45, 0, 0, 0}, 6, 3},
-	                                            std::tuple{std::array<std::uint16_t, 4>{45, 0, 0, 0}, 0, 1}}) {
+	struct Guess {
+		std::array<std::uint16_t, 4> moves;
+		std::uint8_t attack;  // the target's Attack stage
+		int guesses;
+	};
+	for (const Guess &c : {Guess{{33, 0, 0, 0}, 6, 2}, Guess{{45, 0, 0, 0}, 6, 3}, Guess{{45, 0, 0, 0}, 0, 1}}) {
 		for (std::uint16_t species : {std::uint16_t{0}, std::uint16_t{3}}) {
 			BattleState g = wild(0x600DF00Du);
 			g.kind = Kind::Trainer;
 			g.aiFlags = 1;
 			g.battlers[0].species = species;
-			g.battlers[0].stages[Attack] = static_cast<std::uint8_t>(attack);
-			g.battlers[1].moves = moves;
+			g.battlers[0].stages[Attack] = c.attack;
+			g.battlers[1].moves = c.moves;
 			g.battlers[1].pp = {30, 0, 0, 0};
 			auto got = chooseEnemy(g, d);
-			PT_CHECK(got && *got == 0 && g.rng.state == after(0x600DF00Du, 4 + (species == 3 ? guesses : 0) + 1));
+			PT_CHECK(got && *got == 0 && g.rng.state == after(0x600DF00Du, 4 + (species == 3 ? c.guesses : 0) + 1));
 		}
 	}
 	BattleState leer = wild(1);  // a guess for Leer is not walked
