@@ -1919,14 +1919,19 @@ void playersRom() {
 			s.number = common != numbers.end() ? common->second : static_cast<std::uint16_t>(e + 1);
 			PT_CHECK(script::start(s, files, {static_cast<std::uint16_t>(i), 0, static_cast<std::uint16_t>(e)}));
 			script::Result<void> r;
-			// Every frame, as if each message came out at once, A were pressed, no one were mid-step and no one
-			// present (685 gives 0), the party had no Pokémon (238 and 410 give 0, 408 finds no member), the Pokédex had
-			// seen nothing (286 gives 0), the player stood on tile (0, 0) of zone 0, had no badge, and had an empty bag with room for anything, every item going in pocket 0;
-			// the clock showed Monday 1 January 2024, the zone's place was 0, the player faced down and
-			// everyone had ground, and none of 702's saved counts held, and the field generator was at 0, and the hour was 12, and the player had no money;
-			// a save existed, and each save asked for ended at once, not written; a door stood wherever 360 looked; the
-			// trades' records were the ROM's; save section 12 was a new game's (an empty store, a count of 0); the
-			// records' caps were the ROM's.
+			// Every frame, as if:
+			// - each message came out at once, A were pressed, no one were mid-step and no one present (685 gives 0);
+			// - the party had no Pokémon (238 and 410 give 0, 408 finds no member);
+			// - the Pokédex had seen nothing (286 gives 0);
+			// - the player stood on tile (0, 0) of zone 0, faced down, had no badge and no money;
+			// - the bag was empty with room for anything, every item going in pocket 0;
+			// - the clock showed Monday 1 January 2024, 12 o'clock;
+			// - the zone's place was 0, and everyone had ground;
+			// - none of 702's saved counts held, and the field generator was at 0;
+			// - a save existed, and each save asked for ended at once, not written;
+			// - a door stood wherever 360 looked;
+			// - the trades' records and the records' caps were the ROM's;
+			// - save section 12 was a new game's (an empty store, a count of 0).
 			script::Input every{true, true, true, [](std::uint16_t) { return std::optional<std::uint16_t>{}; },
 									  kindOf, 0, 0, lineOf, script::pad::a,
 									  std::array<std::uint16_t, 2>{0, 0}, 0, 0, 0, soundOf, cryOf, noItem, room, nobody, firstPocket,
