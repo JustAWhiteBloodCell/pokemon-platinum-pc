@@ -1,0 +1,90 @@
+# Options
+
+The player's options: the word in the save that holds them, what each setting is, and the OPTIONS screen the field
+menu opens. Engine: `src/sim/options.*` reads and writes the word, `src/apps/options_screen.*` is the screen
+([design](../design/options.md)). Platinum US rev 0.
+
+Where to look came from the explainer session (`~/pt-explainer/out/options.txt`). The claims below rest on harness
+runs unless they say otherwise.
+
+**Runs.** `tools/harness/options_picture.py` starts from `grass-jit.dst`, may set the word first (WORD=), opens the
+screen (X, four Downs, A), presses KEYS= 30 frames apart and compares the upper screen with `options_screen_view`'s
+picture for the same word and keys, and prints the word at the end. o1-o8: 0 pixels differ and the words are
+equal. o9-o11 end with the screen closed, so they compare the word only: equal.
+
+| Run | Word | Keys | What it shows |
+|---|---|---|---|
+| o1 | 0x0001 | none | the new game's word |
+| o2 | 0x4ED2 | none | every row on a value other than its first |
+| o3 | 0x0200 | Down ×5, Right | L = A; the frame row: TYPE 2 shown, the help line's frame changes at once |
+| o4 | 0x0001 | Down ×3, Right ×2, Down ×4 | Down wraps from CLOSE to the first row |
+| o5 | 0x0001 | Right, Down ×2, B | the question at FAST |
+| o6 | 0x0001 | Right, Down ×2, B, wait, Down | YES/NO with the cursor on NO |
+| o7 | 0x0001 | Down, Right, B | the question part printed, at MID |
+| o8 | 0x0001 | Down, Right, B, waits | YES/NO after the question at MID |
+| o9 | 0x0001 | Right, Down ×5, Right ×3, B, wait, A | YES: the screen closes, the word is 0x0C02 |
+| o10 | 0x0001 | as o9, then Down, A | NO: the word is 0x0001 again |
+| o11 | 0x0001 | as o9, then B | B at YES/NO: the word is 0x0001 again |
+
+Sounds were read from the sound call at 0x02005748 (r0) in a scratch run of the same openings.
+
+## The word
+
+A u16 at block 0 + 0x64 (RAM 0x0227E214). A new game writes 0x0001. `confirmed`: o1 reads 1 there in a new game's
+state; o2 and o3 write the word before the screen opens and the screen shows those values; o9 reads back 0x0C02 after
+YES (FAST and TYPE 4 chosen).
+
+| Bits | Setting | Values |
+|---|---|---|
+| 0-3 | Text speed | 0 SLOW, 1 MID, 2 FAST |
+| 4-5 | Sound | 0 STEREO, 1 MONO |
+| 6 | Battle style | 0 SHIFT, 1 SET |
+| 7 | Battle scene | 0 ON, 1 OFF |
+| 8-9 | Button mode | 0 NORMAL, 1 START = X, 2 L = A |
+| 10-14 | Frame | 0-19, shown as TYPE 1-20 |
+| 15 | not used | the screen keeps it (`likely`, explainer) |
+
+Each value's place: `confirmed` by o2 (each row shows the choice its bits give). Values past a row's count (text
+speed 3-15, sound 2-3, buttons 3, frame 20-31) were not tried; the engine shows them as the row's last choice (a
+`guess`).
+
+## What each setting changes
+
+- **Text speed**: a message waits 8, 4 or 1 frames between letters at SLOW, MID or FAST. `confirmed` for the
+  options screen's question: YES/NO comes 263, 136 and 39 frames after B at SLOW, MID and FAST, which is 32 letters
+  at 8, 4 and 1 frames and 7 frames more (MID one frame later, not explained). The field's messages are expected to
+  use the same waits (`likely`, explainer).
+- **Frame**: the message box of the field and most menus uses `graphic/pl_winframe.narc` member frame + 2 for its
+  tiles and member frame + 25 for its colours. `confirmed` for the options screen's help line (o3: TYPE 2's frame
+  matches); the field's box uses the same art (`likely`, explainer).
+- **Battle scene**: OFF skips the move animations in battle (`guess`, explainer).
+- **Battle style**: SET skips the question to switch when the foe sends out its next Pokémon (`likely`, explainer).
+- **Sound**: stereo or mono output (`guess`).
+- **Button mode**: START = X makes Start also count as X; L = A is expected to make L count as A (`guess`,
+  explainer).
+
+## The screen
+
+The art (all `confirmed` by o1-o11):
+- `graphic/config_gra.narc`: member 0's colours (row 0), member 1's tiles (tile 1 fills the backdrop), member 2's
+  256 × 32 screen, the cursor's bar, drawn at y 24 + 16 × row in front of the rows' window.
+- The rows' window: `pl_winframe` member 0 with colours 24, the window's colours `pl_font` member 6, at tile (1, 3),
+  30 × 14 tiles.
+- Words from bank 220: the title (entry 0) at pixel (10, 2); the rows' labels (entries 3, 6, 4, 5, 7, 8, 42) at the
+  window's x 4, y 16 × row; the choices from entries 10, 17, 13, 15, 19 and 22, choice i at x 100 + 48 i. Button
+  mode's choices follow each other, each the last one's width + 12 further. The frame row shows only the chosen TYPE,
+  at x 148. The chosen choice uses the window's colours 3 and 4, the others 1 and 2.
+- The help line: entries 43, 46, 44, 45, 47, 48 and 52 by row, in a message box of the frame the row now shows, the
+  letters 4 pixels to the right of the field's.
+
+Keys (`confirmed`, o4 and the sound runs):
+- Up and Down move between the seven rows and wrap. Left and Right change the row's choice and wrap; CLOSE has none.
+  Each move and change plays 0x5DC.
+- B, or A on CLOSE, leaves. With nothing changed: 0x5DC, and the screen closes.
+- With a change: no sound; the question (entry 49) prints letter by letter at the text speed now chosen (o5, o7).
+  Keys wait while it prints. YES/NO (entries 50 and 51) then opens in the YES/NO menu's window at tile (25, 13),
+  cursor on YES (o6, o8).
+- At YES/NO, Up and Down move the cursor without wrapping, with 0x5DC only when it moves. A on YES plays 0x5DC and
+  0x61B and keeps the changes (o9). A on NO, or B, plays 0x5DC and puts the word back as it was (o10, o11).
+- The text speed is written to the word as it changes: o5 and o6 read 0x0002 while the question shows. NO puts it
+  back (o10). The frame is not written until YES (o3 still reads 0x0200 with TYPE 2 shown).

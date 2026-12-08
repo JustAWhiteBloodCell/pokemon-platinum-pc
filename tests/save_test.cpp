@@ -203,6 +203,7 @@ void writes() {
 	s->dexGiven = 1;
 	s->dexNational = 5;
 	s->profileMark = true;
+	s->options = 0x4ED2;
 	auto out = formats::writeSave(base, *s);
 	PT_CHECK(out.has_value());
 	if (!out)
@@ -216,6 +217,7 @@ void writes() {
 	PT_CHECK(r->money == 123456 && r->badges == 0xFF && r->zone == 415 && r->x == 4 && r->y == 6 && r->facing == 2);
 	PT_CHECK(rom::le32(rom::Bytes(*out), 0x1288) == 4 && rom::le32(rom::Bytes(*out), 0x128C) == 6);
 	PT_CHECK(r->dexGiven == 1 && r->dexNational == 5 && r->profileMark && (rom::Bytes(*out)[0x1643] == 5));
+	PT_CHECK(r->options == 0x4ED2);
 	PT_CHECK(r->variable(0x411F) == 0x1234 && r->flag(1) == false && r->flag(2911) == true);
 	PT_CHECK((r->pockets[0] == std::vector<formats::ItemSlot>{{1, 5}}) && r->pockets[7].empty() &&
 	         r->pockets[1] == s->pockets[1] && rom::le32(rom::Bytes(*out), 0x630 + 8) == 0);

@@ -543,6 +543,8 @@ struct ScriptState {
 	// O80).
 	bool runningShoes = false;
 	bool dexGiven = false;
+	// The options word (block 0 + 0x64, options.md); the options screen changes it, play loads and saves it.
+	std::uint16_t options = 0x0001;
 	// The last volume 643 asked for, until whoever plays sounds takes it (O80).
 	std::optional<SequenceVolume> sequenceVolume;
 	// Save section 12's byte +0x9D, set by 674 with 135 or 136 (game-scripts.md, Command 674); no reader is known.

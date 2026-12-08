@@ -64,63 +64,7 @@ void write(render::Picture &out, const formats::Font &font, const MenuArt &art, 
 	}
 }
 
-Result<std::array<std::uint16_t, 16>> colorsOf(const fs::Tree &tree, const char *archive, std::size_t n) {
-	auto a = tree.archive(archive);
-	auto bytes = a ? a->member(n) : std::unexpected(a.error());
-	auto palettes = bytes ? formats::g2d::readPalettes(*bytes) : std::unexpected(Error{bytes.error().message});
-	if (!palettes || palettes->colors.size() < 16) {
-		return std::unexpected(Error{std::string(archive) + " member " + std::to_string(n) + ": " +
-									 (palettes ? "fewer than 16 colours" : palettes.error().message)});
-	}
-	std::array<std::uint16_t, 16> out{};
-	std::copy_n(palettes->colors.begin(), 16, out.begin());
-	return out;
-}
-
 }  // namespace
-
-Result<MenuArt> readMenuArt(const fs::Tree &tree, MenuStyle style) {
-	const bool list = style == MenuStyle::List;
-	auto a = tree.archive("graphic/pl_winframe.narc");
-	auto bytes = a ? a->member(list ? 1 : 0) : std::unexpected(a.error());
-	auto tiles = bytes ? formats::g2d::readTiles(*bytes) : std::unexpected(Error{bytes.error().message});
-	if (!tiles) {
-		return std::unexpected(Error{"the menu frame's tiles: " + tiles.error().message});
-	}
-	if (tiles->count() < 9) {
-		return std::unexpected(Error{"the menu frame's tiles: " + std::to_string(tiles->count()) + ", not 9"});
-	}
-	auto frame = colorsOf(tree, "graphic/pl_winframe.narc", 24);
-	auto window = frame ? colorsOf(tree, "graphic/pl_font.narc", list ? 7 : 6) : std::unexpected(frame.error());
-	if (!window) {
-		return std::unexpected(window.error());
-	}
-	return MenuArt{std::move(*tiles), *frame, *window};
-}
-
-render::Picture menuWindow(const MenuArt &art, std::uint32_t columns, std::uint32_t rows) {
-	const std::uint32_t across = columns + 2, down = rows + 2;
-	render::Picture out{{across * 8, down * 8}, std::vector<std::uint8_t>(std::size_t{across} * 8 * down * 8 * 4, 0)};
-	for (std::uint32_t r = 0; r < down; ++r) {
-		for (std::uint32_t c = 0; c < across; ++c) {
-			// Tiles 0-2 along the top, 3 and 5 on the sides, 6-8 along the bottom; inside, the window's colour 15.
-			const std::uint32_t row = r == 0 ? 0 : r + 1 == down ? 2 : 1;
-			const std::uint32_t column = c == 0 ? 0 : c + 1 == across ? 2 : 1;
-			const bool inside = row == 1 && column == 1;
-			for (unsigned y = 0; y < 8; ++y) {
-				for (unsigned x = 0; x < 8; ++x) {
-					const std::uint8_t v = inside ? 0 : art.frame.pixel(row * 3 + column, x, y);
-					if (inside) {
-						put(out, c * 8 + x, r * 8 + y, rgba(art.windowColors[15]));
-					} else if (v != 0) {
-						put(out, c * 8 + x, r * 8 + y, rgba(art.frameColors[v]));
-					}
-				}
-			}
-		}
-	}
-	return out;
-}
 
 Result<BoardArt> readBoardArt(const fs::Tree &tree) {
 	auto a = tree.archive("graphic/field_board.narc");
@@ -203,15 +147,6 @@ render::Picture boardPicture(const BoardArt &art, const formats::g2d::Tiles *pic
 			}
 		}
 	}
-	return out;
-}
-
-render::Picture yesNoPicture(const MenuArt &art, const formats::Font &font, const std::vector<std::uint16_t> &yes,
-							 const std::vector<std::uint16_t> &no, std::uint8_t cursor, std::uint32_t columns) {
-	render::Picture out = menuWindow(art, columns, 4);
-	write(out, font, art, yes, 8 + 8, 8 + 0);
-	write(out, font, art, no, 8 + 8, 8 + 16);
-	write(out, font, art, {kMenuCursor}, 8, 8 + 16 * std::int64_t{cursor > 0});
 	return out;
 }
 
@@ -475,6 +410,17 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 		}
 		return true;
 	}
+	if (options_) {
+		stepOptionsScreen(*options_, pressed);
+		sounds_.insert(sounds_.end(), options_->sounds.begin(), options_->sounds.end());
+		if (options_->kept) {
+			if (*options_->kept) {
+				optionsChosen_ = optionsWordAfter(*options_, game.scripts().options);
+			}
+			options_.reset();
+		}
+		return true;
+	}
 	if (card_) {
 		const bool turning = card_->flip != 0;
 		card_->card.hours = game.wild().playTime.hours;
@@ -595,6 +541,8 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 			} else {
 				cardError_ = card.error();
 			}
+		} else if (*chosen == FieldEntry::Options) {
+			options_ = openOptionsScreen(game.scripts().options);
 		} else if (*chosen == FieldEntry::Save) {
 			saveChosen_ = true;
 			open_->closed = true;
@@ -670,6 +618,11 @@ rom::Result<FieldMenus> FieldMenus::create(const fs::Tree &tree, std::vector<std
 		return std::unexpected(rom::Error{"the trainer card: " + cardArt.error().message});
 	}
 	out.cardArt_ = std::move(*cardArt);
+	auto optionsArt = readOptionsArt(tree);
+	if (!optionsArt) {
+		return std::unexpected(rom::Error{"the options screen: " + optionsArt.error().message});
+	}
+	out.optionsArt_ = std::move(*optionsArt);
 	out.dexArt_ = std::move(*dexArt);
 	out.dexPage_ = std::move(*dexPage);
 	out.saveInfoBank_ = std::move(*info);
@@ -820,6 +773,16 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 	}
 	if (cardError_) {
 		return std::unexpected(*std::exchange(cardError_, std::nullopt));
+	}
+	if (options_) {
+		if (optionsDrawn_ != options_ || !optionsTexture_) {
+			if (auto kept = keep(renderer, optionsTexture_, optionsPicture(optionsArt_, *options_)); !kept) {
+				return std::unexpected(kept.error());
+			}
+			optionsDrawn_ = options_;
+		}
+		overlays_.push_back({{0, 0}, {256, 192}, optionsTexture_.get()});
+		return {};
 	}
 	if (card_) {
 		const auto key = std::tuple{card_->back, cardFlipScale(card_->flip), card_->colon, card_->card.hours, card_->card.minutes};
@@ -1041,6 +1004,7 @@ void FieldMenus::forget() {
 	dexTexture_.reset();
 	dexDrawn_.reset();
 	cardTexture_.reset();
+	optionsTexture_.reset();
 	cardDrawn_.reset();
 	menuDrawn_.reset();
 	yesNoDrawn_.reset();
@@ -1060,6 +1024,9 @@ bool stepMenusInPlay(FieldMenus &menus, Game &game, const input::Actions &presse
 			errors.push_back(r.error().message);
 		}
 	};
+	if (const auto word = menus.takeOptions()) {
+		game.setOptions(*word);
+	}
 	if (menus.takeSave()) {
 		failed(game.startScript(kSaveScript, 0));
 	}

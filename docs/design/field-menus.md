@@ -49,7 +49,7 @@ move); while it is open the field waits, as for a battle. It shows the Pokédex 
 section 7 + 0x31A), and Pokémon when the party has a member. Exit, B and X close it; the Pokédex opens its screen
 ([pokedex-screen.md](pokedex-screen.md)), in the national order when + 0x31B is 1; Pokémon opens the party screen
 and Bag the bag's screen ([pocket-screen.md](pocket-screen.md)); the player's entry opens the trainer card
-([trainer-card.md](trainer-card.md)); Save closes the menu and starts the save script
+([trainer-card.md](trainer-card.md)); Options opens the options screen ([options.md](options.md)); Save closes the menu and starts the save script
 (Save, below); each other entry draws a plain window over the message box's place with our own words saying it is not there yet. The game's field
 goes on behind its menu (its clock and generator); ours waits (O49). `field_menu_test` opens it over Route 201 with a
 party of one, moves to Bag, finds every opaque pixel of its picture in place, chooses Bag and closes it with B; with the Pokédex given, it opens
@@ -218,5 +218,5 @@ other half, and the reply is 1.
 ## Not done
 
 No sound for the YES/NO menu (O50). Eggs' and forms' icons, the status and
-held-item sprites, the game's own member menu and SUMMARY, SWITCH and ITEM, the trainer card, saving and the options are not done
+held-item sprites, the game's own member menu and SUMMARY, SWITCH and ITEM are not done
 (O49). A fade is not drawn over the battle or the party screen, and a script stopped by an error after a fade out leaves the screen at the colour (O52).

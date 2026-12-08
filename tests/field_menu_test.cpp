@@ -282,12 +282,14 @@ void drawnInPlay(const rom::Image &image) {
 	PT_CHECK(withName->sounds() == Sounds{apps::kPocketChoiceSound});
 	PT_CHECK(withName->step(**game, press(Action::Confirm)) && withName->pockets()->at.pocket == 1);
 	PT_CHECK(withName->step(**game, press(Action::Cancel)) && !withName->pockets());
-	// Options is not there yet: a notice over the message box's place.
+	// Options opens the options screen over the whole screen; B with nothing changed closes it at once.
 	PT_CHECK(withName->step(**game, press(Action::Down)) && withName->step(**game, press(Action::Down)) &&
 			 withName->step(**game, press(Action::Down)) && withName->menu()->entries[withName->menu()->cursor] == apps::FieldEntry::Options &&
-			 withName->step(**game, press(Action::Confirm)) && withName->menu()->notice);
+			 withName->step(**game, press(Action::Confirm)) && withName->optionsScreen());
 	shown = withName->overlays(*renderer, {}, {});
-	PT_CHECK(shown && shown->size() == 2 && (*shown)[1].at == (std::array<float, 2>{0, 144}));
+	PT_CHECK(shown && shown->size() == 1 && (*shown)[0].size == (std::array<float, 2>{256, 192}));
+	PT_CHECK(withName->step(**game, press(Action::Cancel)) && !withName->optionsScreen() && withName->menu() &&
+			 !withName->takeOptions());
 	// Pokémon opens the party screen over the whole screen, the first member chosen; CANCEL goes back to the menu.
 	for (int i = 0; i < 4; ++i) {
 		(void)withName->step(**game, press(Action::Up));
@@ -699,6 +701,77 @@ void cardInPlay(const rom::Image &image) {
 	menus->forget();
 }
 
+// Options from the field menu in play: the screen as options_screen draws it; a new frame kept with YES reaches the
+// game's options word and the message box's frame, and NO leaves the word as it was.
+void optionsInPlay(const rom::Image &image) {
+	const fs::Tree tree(image);
+	auto device = render::Device::create({.api = render::Api::Vulkan, .software = true});
+	auto renderer = device ? render::Renderer::create(**device, render::Settings::accurate())
+						   : std::unexpected(render::Error{"no device"});
+	PT_CHECK(renderer.has_value());
+	if (!renderer) {
+		return;
+	}
+	apps::PlayOptions options;
+	options.rules = std::string(PT_SOURCE_DIR) + "/scripts/field";
+	options.zone = 342;
+	options.at = std::array<std::int32_t, 2>{115, 854};
+	options.playerName = {0x12B, 0x12B, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF};
+	auto game = apps::Game::create(image, options);
+	auto drawing = apps::PlayDrawing::create(*renderer, image, tree, nullptr, options);
+	auto menus = apps::FieldMenus::create(tree);
+	auto art = apps::readOptionsArt(tree);
+	PT_CHECK(game && drawing && menus && art);
+	if (!game || !drawing || !menus || !art) {
+		return;
+	}
+	using input::Action;
+	std::vector<std::string> errors;
+	const auto step = [&](const input::Actions &pressed) { return apps::stepMenusInPlay(*menus, **game, pressed, {}, errors); };
+	const auto open = [&] {
+		PT_CHECK(step(press(Action::Menu)) && menus->menu());
+		const auto &entries = menus->menu()->entries;
+		const auto at = std::ranges::find(entries, apps::FieldEntry::Options);
+		PT_CHECK(at != entries.end());
+		while (menus->menu() && menus->menu()->cursor < static_cast<std::size_t>(at - entries.begin())) {
+			(void)step(press(Action::Down));
+		}
+		PT_CHECK(step(press(Action::Confirm)) && menus->optionsScreen());
+	};
+	// To the frame row, one frame on, then B: the question, then YES/NO.
+	const auto change = [&](Action answer) {
+		for (int i = 0; i < 5; ++i) {
+			(void)step(press(Action::Down));
+		}
+		PT_CHECK(step(press(Action::Right)) && menus->optionsScreen()->now.at(sim::options::Row::Frame) == 1);
+		PT_CHECK(step(press(Action::Cancel)) && menus->optionsScreen()->question);
+		for (int i = 0; i < 400 && menus->optionsScreen() && !menus->optionsScreen()->asking; ++i) {
+			(void)step({});
+		}
+		PT_CHECK(menus->optionsScreen() && menus->optionsScreen()->asking == 0);
+		if (answer == Action::Cancel) {
+			PT_CHECK(step(press(Action::Down)) && menus->optionsScreen()->asking == 1);
+			answer = Action::Confirm;
+		}
+		PT_CHECK(step(press(answer)) && !menus->optionsScreen() && menus->menu());
+	};
+	PT_CHECK((*game)->scripts().options == sim::options::kNewGameWord);
+	open();
+	auto shown = menus->overlays(*renderer, {}, {});
+	auto scene = shown ? (*drawing)->at((*game)->state(), 4.0f / 3, {}, *shown) : std::unexpected(rom::Error{"no overlays"});
+	auto drawn = scene ? renderer->render(*scene) : std::unexpected(render::Error{scene.error().message});
+	PT_CHECK(drawn && differing(*drawn, apps::optionsPicture(*art, apps::openOptionsScreen(sim::options::kNewGameWord)), {0, 0}) == 0);
+	change(Action::Cancel);
+	PT_CHECK((*game)->scripts().options == sim::options::kNewGameWord && (*game)->box().frame == 0);
+	(void)step(press(Action::Cancel));
+	open();
+	change(Action::Confirm);
+	PT_CHECK((*game)->scripts().options == (sim::options::kNewGameWord | 1u << 10) && (*game)->box().frame == 1);
+	PT_CHECK((*game)->liveSave().options == (sim::options::kNewGameWord | 1u << 10));
+	PT_CHECK(errors.empty());
+	menus->forget();
+}
+
 void playersRom() {
 	const char *path = std::getenv("PT_ROM");
 	if (path == nullptr) {
@@ -720,6 +793,7 @@ void playersRom() {
 	flyByMap(*image);
 	dexInPlay(*image);
 	cardInPlay(*image);
+	optionsInPlay(*image);
 }
 
 }  // namespace

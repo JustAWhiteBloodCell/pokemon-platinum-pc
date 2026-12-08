@@ -123,6 +123,7 @@ struct MessageBox {
 	// Taken when the message is shown, as the game puts the buffers into the text then. Not saved: load() takes them
 	// again from the scripts' buffers.
 	MessageBuffers buffers;
+	std::uint8_t frame = 0;  // the frame the player chose (options.md); kept from the scripts' options word
 	bool operator==(const MessageBox &) const = default;
 	// The page shown is the last: command 44's wait for the text to be out ends.
 	bool out() const { return shown && page + 1 >= pages; }
@@ -206,6 +207,8 @@ public:
 	[[nodiscard]] rom::Result<std::uint32_t> sell(std::uint16_t item, std::uint16_t count);
 	// The mart closes and its script goes on at the next step.
 	void closeShop() { scripts_.shop.reset(); }
+	// The options screen closed with `word` as the options word (options.md).
+	void setOptions(std::uint16_t word);
 	// The starter screen 180 opened closes with the ball at `cursor` (0-2) picked (script::chooseStarter); its script
 	// goes on at the next step. Refused with no screen open or a cursor past 2.
 	[[nodiscard]] rom::Result<void> chooseStarter(std::uint8_t cursor);
@@ -491,7 +494,7 @@ private:
 	std::optional<std::uint16_t> savingLook_;  // the boy's look while the save script runs; none for the girl (O76)
 	bool saving_ = false;
 	formats::Font font_;
-	MessageArt art_;
+	std::array<MessageArt, kFrameStyles> arts_;  // by frame
 	std::optional<fs::Archive> banks_;  // pl_msg.narc
 	MessageBox boxDrawn_;  // what boxTexture_ shows
 	std::shared_ptr<const render::Texture> boxTexture_;

@@ -156,6 +156,7 @@ struct Save {
 	std::uint8_t dexGiven = 0, dexNational = 0;
 	bool profileMark = false;
 	std::uint8_t region = 0;  // the profile's byte + 0x19 (trainer-card.md)
+	std::uint16_t options = 0;  // section 1's options word, block 0 + 0x64 (options.md)
 	// Section 0's two times, in seconds from 2000-01-01: the adventure's start (+ 0x34) and the first Hall of Fame
 	// entry (+ 0x3C); trainer-card.md.
 	std::uint64_t started = 0, fameEntered = 0;

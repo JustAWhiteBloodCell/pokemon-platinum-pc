@@ -17,6 +17,7 @@
 #include "rom/bytes.h"
 #include "script/shop.h"
 #include "sim/mart.h"
+#include "sim/options.h"
 
 namespace pt::apps {
 
@@ -24,6 +25,8 @@ using rom::Error;
 using rom::Result;
 
 namespace {
+
+std::uint8_t frameOf(std::uint16_t options) { return sim::options::fromWord(options).at(sim::options::Row::Frame); }
 
 std::array<float, 3> tileMiddle(std::int32_t x, std::int32_t z, float y = 0) {
 	return {static_cast<float>(x) * 16 + 8, y, static_cast<float>(z) * 16 + 8};
@@ -172,6 +175,7 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	game->infected_ = options.infected;
 	game->state_ = std::move(start);
 	game->scripts_ = options.scripts;
+	game->box_.frame = frameOf(options.scripts.options);
 	if (auto loaded = game->reload(); !loaded) {
 		return std::unexpected(loaded.error());
 	}
@@ -387,6 +391,11 @@ render::Picture messagePicture(const formats::Message &message, std::uint16_t pa
 	return out;
 }
 
+void Game::setOptions(std::uint16_t word) {
+	scripts_.options = word;
+	box_.frame = frameOf(word);
+}
+
 rom::Result<void> PlayDrawing::drawBox(const MessageBox &box, render::Scene &scene) {
 	if (!box.shown) {
 		return {};
@@ -399,7 +408,7 @@ rom::Result<void> PlayDrawing::drawBox(const MessageBox &box, render::Scene &sce
 			return std::unexpected(Error{"message " + std::to_string(m.index) + " of bank " + std::to_string(m.bank) +
 										 ": " + (bank ? "past the bank" : bank.error().message)});
 		}
-		auto texture = renderer_.makeTexture(messagePicture((*bank)[m.index], box.page, font_, art_, box.buffers),
+		auto texture = renderer_.makeTexture(messagePicture((*bank)[m.index], box.page, font_, arts_[std::min<std::size_t>(box.frame, kFrameStyles - 1)], box.buffers),
 											 {render::Filter::Nearest, true});
 		if (!texture) {
 			return std::unexpected(Error{texture.error().message});
@@ -796,6 +805,7 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm) {
 	wild_ = std::move(wild);
 	scripts_ = std::move(scripts);
 	box_ = *shown;
+	box_.frame = frameOf(scripts_.options);
 	heard_ = {std::move(sounds), std::move(cries)};
 	return {};
 }
@@ -941,6 +951,7 @@ rom::Result<void> Game::afterTurn(sim::wild::State wild) {
 			return std::unexpected(woke.error());
 		}
 		box_ = {};
+		box_.frame = frameOf(scripts.options);
 	}
 	if (state.zone != state_.zone) {
 		scripts.musicStopped = false;  // the new zone's music starts (game-scripts.md, Commands 80 and 81)
@@ -1089,6 +1100,7 @@ rom::Result<void> Game::load(std::span<const std::uint8_t> bytes) {
 	state_ = std::move(*field);
 	scripts_ = std::move(*scripts);
 	box_ = box;
+	box_.frame = frameOf(scripts_.options);
 	wild_ = std::move(*wild);
 	return {};
 }
@@ -1239,6 +1251,7 @@ rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options)
 	options.scripts.saved = save.variables;
 	options.scripts.flags = save.flags;
 	options.scripts.gender = save.gender;
+	options.scripts.options = save.options;
 	options.party.clear();
 	options.trainerId = save.trainerId;
 	options.money = save.money;
@@ -1443,11 +1456,13 @@ rom::Result<std::unique_ptr<PlayDrawing>> PlayDrawing::create(render::Renderer &
 		return std::unexpected(Error{"the font: " + font.error().message});
 	}
 	out->font_ = std::move(*font);
-	auto art = readMessageArt(tree);
-	if (!art) {
-		return std::unexpected(art.error());
+	for (std::uint8_t f = 0; f < kFrameStyles; ++f) {
+		auto art = readMessageArt(tree, f);
+		if (!art) {
+			return std::unexpected(art.error());
+		}
+		out->arts_[f] = std::move(*art);
 	}
-	out->art_ = std::move(*art);
 	out->banks_ = std::move(*banks);
 	const auto member = out->looks_.find(options.look);
 	if (member == out->looks_.end()) {

@@ -16,7 +16,7 @@ using rom::le32;
 constexpr std::size_t nameAt = 0x68, trainerIdAt = 0x78, moneyAt = 0x7C, genderAt = 0x80, badgesAt = 0x82;
 constexpr std::size_t playTimeAt = 0x8A;  // hours u16, minutes, seconds (docs/re/saves.md)
 constexpr std::size_t dexCaughtAt = 0x132C, dexSeenAt = 0x136C, dexGivenAt = 0x1642, dexNationalAt = 0x1643;
-constexpr std::size_t regionAt = 0x81, startedAt = 0x34, fameEnteredAt = 0x3C, cardCaseAt = 0x5B88, recordsAt = 0x61B0,
+constexpr std::size_t optionsAt = 0x64, regionAt = 0x81, startedAt = 0x34, fameEnteredAt = 0x3C, cardCaseAt = 0x5B88, recordsAt = 0x61B0,
                       starValuesAt = 0x68E0, starWordAt = 0x3CE8;
 constexpr std::size_t profileFlagsAt = 0x85;  // the profile's byte + 0x1D
 constexpr std::uint8_t profileMarkBit = 0x02;
@@ -83,6 +83,7 @@ Result<void> readBlockInto(Bytes b, Save &s) {
 	s.dexNational = b[dexNationalAt];
 	s.profileMark = (b[profileFlagsAt] & profileMarkBit) != 0;
 	s.region = b[regionAt];
+	s.options = le16(b, optionsAt);
 	s.started = std::uint64_t{le32(b, startedAt + 4)} << 32 | le32(b, startedAt);
 	s.fameEntered = std::uint64_t{le32(b, fameEnteredAt + 4)} << 32 | le32(b, fameEnteredAt);
 	std::copy_n(b.begin() + cardCaseAt, cardCaseBytes, s.cardCase.begin());
@@ -318,6 +319,7 @@ Result<std::vector<std::uint8_t>> writeSave(Bytes base, const Save &s) {
 	b[badgesAt] = s.badges;
 	put16(b + respawnAt, s.respawn);
 	put16(b + playTimeAt, s.playHours);
+	put16(b + optionsAt, s.options);
 	b[playTimeAt + 2] = s.playMinutes;
 	b[playTimeAt + 3] = s.playSeconds;
 	std::ranges::copy(s.dexCaught, b + dexCaughtAt);

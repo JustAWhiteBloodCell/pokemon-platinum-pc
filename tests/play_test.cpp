@@ -279,12 +279,14 @@ void fromSave(const rom::Image &image, const apps::PlayOptions &base) {
 	auto shown = apps::Game::create(image, options);
 	PT_CHECK(shown && has((*shown)->state(), 6, 97) && !has((*shown)->state(), 2, 148));  // look 101 as 0x4020's
 
-	// The whole state back, the scripts' with it; cut bytes are refused and change nothing.
+	// The whole state back, the scripts' and the options word with it; cut bytes are refused and change nothing.
+	(*shown)->setOptions(0x0C02);  // fast, frame 3
 	const std::vector<std::uint8_t> bytes = (*shown)->save();
 	PT_CHECK((*shown)->step({.dx = -1}).has_value() && (*shown)->step({.dx = -1}).has_value());
 	PT_CHECK((*shown)->load(bytes).has_value() && (*shown)->save() == bytes);
 	PT_CHECK((*shown)->scripts().saved[0x20] == 97 && (*shown)->scripts().flags == save.flags);
 	PT_CHECK((*game)->load(bytes).has_value() && (*game)->save() == bytes);  // into another game, flags and all
+	PT_CHECK((*game)->scripts().options == 0x0C02 && (*game)->box().frame == 3);
 	PT_CHECK(!(*game)->load(std::span(bytes).first(3)) && !(*game)->load(std::span(bytes).first(bytes.size() - 1)));
 	std::vector<std::uint8_t> longer = bytes;
 	longer[3] = 0xFF;  // the field's length past the end
@@ -355,6 +357,7 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 	s.dexGiven = 1;  // the Pokédex, in the national order, carried through (O78)
 	s.dexNational = 1;
 	s.profileMark = true;
+	s.options = 0x0402;  // fast text, frame 1
 	auto file = formats::writeSave(blankChip(), s);
 	PT_CHECK(file.has_value());
 	auto save = file ? formats::readSave(*file) : blank;
@@ -365,12 +368,14 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 	PT_CHECK(!(*apps::Game::create(image, options))->saveBytes());  // a new game: nothing to save into
 	PT_CHECK(apps::startFromSave(*save, options).has_value());
 	PT_CHECK(options.scripts.dexGiven && options.scripts.section7Mark == 1 && options.scripts.profileMark);
+	PT_CHECK(options.scripts.options == 0x0402);
 	options.saveFile = *file;
 	auto game = apps::Game::create(image, options);
 	PT_CHECK(game.has_value());
 	if (!game)
 		return;
 	PT_CHECK((*game)->startSave() && (*game)->startSave()->money == 3000);
+	PT_CHECK((*game)->box().frame == 1);
 	for (int i = 0; i < 40; ++i)
 		PT_CHECK((*game)->step({.dx = static_cast<std::int8_t>(i < 8 ? -1 : 0)}).has_value());
 	const sim::FieldState &field = (*game)->state();
@@ -384,7 +389,7 @@ void savesFromPlay(const rom::Image &image, const apps::PlayOptions &base) {
 	         back->facing == static_cast<std::uint32_t>(field.facing) && back->flags == (*game)->scripts().flags &&
 	         back->money == 3000 && back->pockets[1] == save->pockets[1] && back->party.size() == 1);
 	PT_CHECK(back && back->playHours == 13 && back->playMinutes == 1 && back->playSeconds == 10);
-	PT_CHECK(back && back->dexGiven == 1 && back->dexNational == 1 && back->profileMark);
+	PT_CHECK(back && back->dexGiven == 1 && back->dexNational == 1 && back->profileMark && back->options == 0x0402);
 	if (back && back->party.size() == 1) {
 		const formats::PartyMember &p = back->party[0];
 		PT_CHECK(p.species() == 387 && p.hp() == 20 && p.maxHp() == 23 && p.move(0) == 33 && p.pp(0) == 35 &&
