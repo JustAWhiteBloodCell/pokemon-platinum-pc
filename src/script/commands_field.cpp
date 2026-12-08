@@ -425,6 +425,7 @@ void emptyMapBlock(ScriptState &s) {
 	s.waterLevel.reset();
 	s.rideLift.reset();
 	s.tramStop.reset();
+	s.tramRide.reset();
 	s.walkways.reset();
 }
 
@@ -462,6 +463,32 @@ Result<Flow> onTramAt(Machine &m) {
 	}
 	auto set = setVariable(m.state(), *out, *stop == *m.state().tramStop ? kAtStop : kNotAtStop);
 	return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
+}
+
+// 527 (game-scripts.md, Command 527): a variable holding the stop asked for, then a mode as written: 3 the tram alone, 4 with
+// the player aboard. The stop changes at once by kNextStop, which leaves the stop the tram is at even when asked for
+// it; the script waits until the field has made the ride.
+Result<Flow> onRideTram(Machine &m) {
+	constexpr std::uint16_t kAlone = 3, kAboard = 4;
+	// The next stop by the stop the tram is at and the one asked for (0, 1, or any other).
+	constexpr std::array<std::array<std::uint8_t, kTramStops>, kTramStops> kNextStop{{{2, 1, 2}, {0, 2, 2}, {0, 1, 1}}};
+	auto asked = m.u16().and_then([&](std::uint16_t o) { return variable(m.state(), o); });
+	auto mode = asked ? m.u16() : std::unexpected(asked.error());
+	if (!mode) {
+		return std::unexpected(mode.error());
+	}
+	if (*mode != kAlone && *mode != kAboard) {
+		return fail(std::format("527 with mode {}: only 3 and 4 are known", *mode));
+	}
+	if (!m.state().tramStop) {
+		return fail("527: the map block holds no tram");
+	}
+	const std::uint8_t from = *m.state().tramStop;
+	const std::uint8_t to = kNextStop[from][std::min<std::uint16_t>(*asked, kTramStops - 1)];
+	m.state().tramStop = to;
+	m.state().tramRide = TramRide{from, to, *mode == kAboard};
+	m.context().until = Until::TramRide;
+	return Flow::Yield;
 }
 
 // 373 (game-scripts.md, Commands 373 and 374): a room, 0 to 2. The map block becomes the room's walkways, at the
@@ -689,6 +716,7 @@ void addFieldCommands(Commands &c) {
 	c.set(Command::ClearMapBlock, onZeroMapBlock);
 	c.set(Command::SetUpTram, onSetUpTram);
 	c.set(Command::TramAt, onTramAt);
+	c.set(Command::RideTram, onRideTram);
 	c.set(Command::SetUpWalkways, onSetUpWalkways);
 	c.set(Command::TurnWalkways, onTurnWalkways);
 	c.set(Command::PickWarps, onPickWarps);

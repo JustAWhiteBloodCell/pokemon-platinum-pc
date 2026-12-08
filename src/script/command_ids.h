@@ -271,6 +271,7 @@ enum class Command : std::uint16_t {
 	CloseField = 504,
 	AddToRecord = 821,
 	BufferPaddedNumber = 757,
+	RideTram = 527,
 	HasBadEgg = 695,
 	HasEventMember = 811,
 	SetUpLift = 603,

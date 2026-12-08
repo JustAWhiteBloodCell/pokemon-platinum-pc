@@ -68,8 +68,9 @@ enum class Until : std::uint8_t {
 	GoodsShop = 32,  // the shop of goods 329 or 330 opened to close
 	PressOrWay = 33,  // a press of A, B or a direction (command 50)
 	ExtraSave = 34,  // whoever keeps the save to have made the extra save data (command 726)
+	TramRide = 35,  // the field to have made the tram ride 527 asked for
 };
-inline constexpr Until kLastUntil = Until::ExtraSave;
+inline constexpr Until kLastUntil = Until::TramRide;
 // The Eterna Gym's count of turns, kept in this variable, and its last value; 714 at the last does nothing but wait
 // one pass (game-scripts.md, Commands 713 and 714).
 inline constexpr std::uint16_t kGymTurnVariable = 0x404B;
@@ -481,6 +482,13 @@ inline constexpr std::uint16_t kCompanionFlag = 0x961, kFameFlag = 0x964;
 inline constexpr std::uint8_t kWaterLevels = 3, kStartingWaterLevel = 1;
 // The Great Marsh tram's stops (game-scripts.md, Commands 526 and 528): 0 to 2, and the stop 526 sets it at.
 inline constexpr std::uint8_t kTramStops = 3, kStartingTramStop = 2;
+// A ride 527 asks the field for (game-scripts.md, Command 527): the tram goes from one stop to the next, by itself or
+// with the player aboard.
+struct TramRide {
+	std::uint8_t from = 0, to = 0;
+	bool aboard = false;
+	bool operator==(const TramRide &) const = default;
+};
 // Asked by 808 (game-scripts.md, Command 808): how each Giratina in the party takes its form, by its held item (form
 // 1 with item kFormItem, else 0) or form 1 whatever it holds.
 enum class GiratinaForms : std::uint8_t { ByItem, Other };
@@ -922,6 +930,8 @@ struct ScriptState {
 	// The Great Marsh tram's stop, 0-2: save section 10's map block with kind 6, its u16 at + 4 (game-scripts.md,
 	// Commands 526 and 528); none while the block holds another kind. Nothing moves the tram yet (527; O128).
 	std::optional<std::uint8_t> tramStop;
+	// Asked by 527: the field moves the tram (and the player aboard) to the new stop, then clears this (O128).
+	std::optional<TramRide> tramRide;
 	// The walkways of zones 154-156: save section 10's map block with kind 5, its u32 at + 4 (the rotation) and + 8
 	// (the room) (game-scripts.md, Commands 373 and 374); none while the block holds another kind. Nothing turns or
 	// draws the walkways in the field yet (O129).

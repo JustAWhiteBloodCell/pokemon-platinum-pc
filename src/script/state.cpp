@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 103;
+constexpr std::uint32_t kVersion = 104;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -578,6 +578,10 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.goodsShop ? s.goodsShop->list : 0, 1);
 	put(out, s.tramStop ? 1 : 0, 1);
 	put(out, s.tramStop.value_or(0), 1);
+	put(out, s.tramRide ? 1 : 0, 1);
+	put(out, s.tramRide ? s.tramRide->from : 0, 1);
+	put(out, s.tramRide ? s.tramRide->to : 0, 1);
+	put(out, s.tramRide && s.tramRide->aboard ? 1 : 0, 1);
 	put(out, s.walkways ? 1 : 0, 1);
 	put(out, s.walkways ? s.walkways->room : 0, 1);
 	put(out, s.walkways ? s.walkways->rotation : 0, 1);
@@ -1370,6 +1374,13 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	}
 	if (trammed == 1) {
 		s.tramStop = static_cast<std::uint8_t>(tramStop);
+	}
+	const auto riding = r.get(1), rideFrom = r.get(1), rideTo = r.get(1), aboard = r.get(1);
+	if (riding > 1 || rideFrom >= kTramStops || rideTo >= kTramStops || aboard > 1) {
+		return fail("the script state has a bad tram ride");
+	}
+	if (riding == 1) {
+		s.tramRide = TramRide{static_cast<std::uint8_t>(rideFrom), static_cast<std::uint8_t>(rideTo), aboard == 1};
 	}
 	const auto walked = r.get(1), walkwayRoom = r.get(1), rotation = r.get(1);
 	const auto walkwaysTurning = r.get(1), turnKind = r.get(1), turnElapsed = r.get(2);
