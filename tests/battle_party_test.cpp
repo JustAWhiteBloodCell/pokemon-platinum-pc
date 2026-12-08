@@ -35,7 +35,7 @@ void shakeDistribution() {
 	for (std::uint32_t k = 0; k < runs; ++k) {
 		BattleState s = wild(0x2545F491u * k + 0x6A09E667u);
 		s.battlers[1].species = 396;
-		auto t = step(s, {.ball = pokeBall}, d);
+		auto t = step(s, {.ball = kPokeBall}, d);
 		PT_CHECK(t && t->thrown);
 		if (t && t->thrown)
 			seen[t->thrown->shakes] += 1;

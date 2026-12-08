@@ -17,8 +17,11 @@ using formats::move::TypeTable;
 
 namespace {
 
+// The accuracy ratio by combined stage, in hundredths (battle.md, Accuracy and evasion).
+constexpr std::array<std::uint16_t, kStageCount> kAccuracyRatio{33, 36, 43, 50, 60, 75, 100, 133, 166, 200, 233, 266, 300};
+
 // A stage scales a stat by tenths, rounded down (battle.md, "Stages"): 10/40 at stage 0 up to 40/10 at 12.
-constexpr std::array<std::array<std::uint8_t, 2>, 13> stageRatio{{{10, 40},
+constexpr std::array<std::array<std::uint8_t, 2>, 13> kStageRatio{{{10, 40},
                                                                   {10, 35},
                                                                   {10, 30},
                                                                   {10, 25},
@@ -35,26 +38,24 @@ constexpr std::array<std::array<std::uint8_t, 2>, 13> stageRatio{{{10, 40},
 }  // namespace
 
 std::uint32_t staged(std::uint32_t stat, std::uint8_t stage) {
-	return stat * stageRatio[stage][0] / stageRatio[stage][1];
+	return stat * kStageRatio[stage][0] / kStageRatio[stage][1];
 }
 
 std::uint32_t orderSpeed(const Battler &b) {
 	const std::uint32_t s = staged(b.speed, b.stages[Speed]);
-	return (b.status & paralysed) != 0 ? s / 4 : s;
+	return (b.status & kParalysed) != 0 ? s / kParalysedSpeedShare : s;
 }
 
 Result<bool> hits(const Battler &attacker, const Battler &defender, const Move &move, std::uint16_t draw) {
 	if (move.accuracy == 0) {
 		return fail("battle: a move without an accuracy (never misses?) is not measured");
 	}
-	const int stage = attacker.stages[Accuracy] - defender.stages[Evasion] + neutralStage;
-	// The ratio by combined stage, in hundredths (battle.md, "Accuracy and evasion").
-	constexpr std::array<std::uint16_t, 13> ratio{33, 36, 43, 50, 60, 75, 100, 133, 166, 200, 233, 266, 300};
-	if (stage < 0 || stage > 12) {
+	const int stage = attacker.stages[Accuracy] - defender.stages[Evasion] + kNeutralStage;
+	if (stage < kMinStage || stage > kMaxStage) {
 		return fail(std::format("battle: combined accuracy stage {}", stage));
 	}
-	const std::uint32_t chance = move.accuracy * std::uint32_t{ratio[static_cast<std::size_t>(stage)]} / 100;
-	return draw % 100 < std::min<std::uint32_t>(chance, 100);
+	const std::uint32_t chance = move.accuracy * std::uint32_t{kAccuracyRatio[static_cast<std::size_t>(stage)]} / kPercent;
+	return draw % kPercent < std::min<std::uint32_t>(chance, kPercent);
 }
 
 std::uint8_t effectFlags(std::uint8_t attack, const std::array<std::uint8_t, 2> &defender, const TypeTable &types) {
@@ -65,9 +66,9 @@ std::uint8_t effectFlags(std::uint8_t attack, const std::array<std::uint8_t, 2> 
 		}
 		if (row.factor == 0) {
 			flags = static_cast<std::uint8_t>((flags | noneFlag) & ~(superFlag | weakFlag));
-		} else if (row.factor < 10) {
+		} else if (row.factor < kFactorUnit) {
 			flags = (flags & superFlag) != 0 ? static_cast<std::uint8_t>(flags & ~superFlag) : flags | weakFlag;
-		} else if (row.factor > 10) {
+		} else if (row.factor > kFactorUnit) {
 			flags = (flags & weakFlag) != 0 ? static_cast<std::uint8_t>(flags & ~weakFlag) : flags | superFlag;
 		}
 	}
@@ -84,22 +85,22 @@ bool superEffective(const Move &move, const Battler &defender, const TypeTable &
 
 Result<std::uint16_t> damage(const Battler &attacker, const Battler &defender, const Move &move,
                              const TypeTable &types, bool critical, std::uint8_t random, bool spread) {
-	if (move.kind > 1 || move.power == 0) {
+	if (move.kind == MoveKind::Status || move.power == 0) {
 		return fail("battle: damage of a status move");
 	}
-	if (random < 85 || random > 100) {
+	if (random < kRandomBottom || random > kRandomTop) {
 		return fail(std::format("battle: a random factor of {}", random));
 	}
-	const bool physical = move.kind == 0;
+	const bool physical = move.kind == MoveKind::Physical;
 	const Stage as = physical ? Attack : SpAttack, ds = physical ? Defence : SpDefence;
 	std::uint8_t a = attacker.stages[as], d = defender.stages[ds];
-	if (a > 12 || d > 12) {
+	if (a > kMaxStage || d > kMaxStage) {
 		return fail("battle: a stage above 12");
 	}
 	// A critical hit ignores the attacker's lowered stage and the defender's raised one (battle.md, "Stages").
 	if (critical) {
-		a = std::max(a, neutralStage);
-		d = std::min(d, neutralStage);
+		a = std::max(a, kNeutralStage);
+		d = std::min(d, kNeutralStage);
 	}
 	const std::uint64_t attack = staged(physical ? attacker.attack : attacker.spAttack, a);
 	const std::uint64_t defence = staged(physical ? defender.defence : defender.spDefence, d);
@@ -108,31 +109,35 @@ Result<std::uint16_t> damage(const Battler &attacker, const Battler &defender, c
 	}
 	// Overgrow, Blaze, Torrent and Swarm raise their type's power by half at a third of the HP or less (battle.md,
 	// Pinch abilities).
-	constexpr std::array<std::pair<std::uint8_t, std::uint8_t>, 4> pinch{
-	    {{ability::overgrow, type::grass}, {ability::blaze, type::fire}, {ability::torrent, type::water}, {ability::swarm, type::bug}}};
+	struct Pinch {
+		Ability ability;
+		Type type;
+	};
+	constexpr std::array<Pinch, 4> pinch{
+	    {{Ability::Overgrow, Type::Grass}, {Ability::Blaze, Type::Fire}, {Ability::Torrent, Type::Water}, {Ability::Swarm, Type::Bug}}};
 	std::uint64_t power = move.power;
 	for (const auto &[ability, type] : pinch) {
-		if (attacker.ability == ability && move.type == type && attacker.hp <= attacker.maxHp / 3) {
-			power = power * 15 / 10;
+		if (attacker.ability == ability && move.type == type && attacker.hp <= attacker.maxHp / kPinchShare) {
+			power = power * kBoostTenths / kFactorUnit;
 		}
 	}
-	std::uint64_t x = (attacker.level * 2u / 5 + 2) * power * attack / defence / 50;
-	if (attacker.ability == ability::guts && attacker.status != 0) {
+	std::uint64_t x = (attacker.level * kLevelScale / kLevelShare + kLevelBase) * power * attack / defence / kFormulaDivisor;
+	if (attacker.ability == Ability::Guts && attacker.status != 0) {
 		return fail("battle: Guts with a status is not measured");
 	}
-	if (physical && (attacker.status & burned) != 0) {
-		x /= 2;  // battle.md, Burn and poison
+	if (physical && (attacker.status & kBurned) != 0) {
+		x /= kBurnShare;  // battle.md, Burn and poison
 	}
 	if (spread) {
-		x = x * 3 / 4;
+		x = x * kSpreadTop / kSpreadShare;
 	}
-	x += 2;
+	x += kFormulaBase;
 	if (critical) {
-		x *= 2;
+		x *= kCriticalFactor;
 	}
-	x = x * random / 100;
+	x = x * random / kPercent;
 	if (move.type == attacker.types[0] || move.type == attacker.types[1]) {
-		x = x * 15 / 10;
+		x = x * kBoostTenths / kFactorUnit;
 	}
 	bool immune = false;
 	for (const auto &row : types.rows) {
@@ -140,7 +145,7 @@ Result<std::uint16_t> damage(const Battler &attacker, const Battler &defender, c
 			continue;
 		}
 		if (row.defender == defender.types[0] || row.defender == defender.types[1]) {
-			x = x * row.factor / 10;
+			x = x * row.factor / kFactorUnit;
 			immune = immune || row.factor == 0;
 		}
 	}
@@ -157,7 +162,7 @@ std::uint32_t typeScore(std::uint8_t attack, const std::array<std::uint8_t, 2> &
 	std::uint32_t score = start;
 	for (const auto &row : types.rows) {
 		if (row.attacker == attack && (row.defender == defender[0] || row.defender == defender[1])) {
-			score = score * row.factor / 10;
+			score = score * row.factor / kFactorUnit;
 		}
 	}
 	return score;

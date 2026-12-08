@@ -450,27 +450,27 @@ void catching() {
 	wild::World w = world();
 	w.battle.species[2].catchRate = 255;
 	w.itemPockets.assign(20, 0);
-	for (std::uint16_t ball = battle::masterBall; ball <= battle::pokeBall; ++ball)
+	for (std::uint16_t ball = battle::kMasterBall; ball <= battle::kPokeBall; ++ball)
 		w.itemPockets[ball] = 2;
 	w.itemPockets[17] = 1;
 	wild::State s = walker(seedWhere(true));
 	s.trainerId = 0xC8CE7175;
 	s.bag[1] = {{17, 2}};
-	s.bag[2] = {{battle::pokeBall, 30}, {battle::masterBall, 1}};
-	PT_CHECK(!wild::usable(s, w, battle::pokeBall));  // no battle
+	s.bag[2] = {{battle::kPokeBall, 30}, {battle::kMasterBall, 1}};
+	PT_CHECK(!wild::usable(s, w, battle::kPokeBall));  // no battle
 	PT_CHECK(wild::arrive(s, w, 0, grass, 12));
-	PT_CHECK(wild::usable(s, w, battle::pokeBall) && wild::usable(s, w, battle::masterBall));
-	PT_CHECK(!wild::usable(s, w, battle::greatBall));  // none in the bag
+	PT_CHECK(wild::usable(s, w, battle::kPokeBall) && wild::usable(s, w, battle::kMasterBall));
+	PT_CHECK(!wild::usable(s, w, battle::kGreatBall));  // none in the bag
 	PT_CHECK(!wild::usable(s, w, 17));                 // a Potion: not played in battle
 	PT_CHECK(!wild::usable(s, w, 19));                 // no pocket
 	const wild::State before = s;
-	PT_CHECK(!wild::choose(s, w, {.kind = wild::Choice::Kind::Item, .item = battle::greatBall}) && s == before);
+	PT_CHECK(!wild::choose(s, w, {.kind = wild::Choice::Kind::Item, .item = battle::kGreatBall}) && s == before);
 
 	wild::State poke = s;
 	int thrown = 0;
 	for (; thrown < 30 && poke.battle; ++thrown) {
-		auto t = wild::choose(poke, w, {.kind = wild::Choice::Kind::Item, .item = battle::pokeBall});
-		PT_CHECK(t && t->thrown && t->thrown->ball == battle::pokeBall);
+		auto t = wild::choose(poke, w, {.kind = wild::Choice::Kind::Item, .item = battle::kPokeBall});
+		PT_CHECK(t && t->thrown && t->thrown->ball == battle::kPokeBall);
 		if (!t)
 			break;
 	}
@@ -482,10 +482,10 @@ void catching() {
 
 	wild::State master = s;
 	const Battler foe = s.battle->battlers[1];
-	auto t = wild::choose(master, w, {.kind = wild::Choice::Kind::Item, .item = battle::masterBall});
+	auto t = wild::choose(master, w, {.kind = wild::Choice::Kind::Item, .item = battle::kMasterBall});
 	PT_CHECK(t && t->thrown && t->thrown->caught && !master.battle && master.last == wild::Outcome::Caught);
 	PT_CHECK(master.bag[2].size() == 1 && master.party.size() == 2 && master.participants == 0);
-	PT_CHECK(master.caught.size() == 1 && master.caught[0].ball == battle::masterBall &&
+	PT_CHECK(master.caught.size() == 1 && master.caught[0].ball == battle::kMasterBall &&
 	         master.caught[0].personality == foe.personality && master.caught[0].terrain == 2 &&
 	         master.caught[0].level == foe.level && master.caught[0].place == s.battlePlace);
 	const auto bit = [&](const wild::DexBits &bits) { return bits[(foe.species - 1u) / 8] >> ((foe.species - 1u) % 8) & 1; };
@@ -502,7 +502,7 @@ void catching() {
 	full.party.assign(6, member(200, 60));
 	full.currentBox = 3;
 	full.boxFilled[90] = full.boxFilled[91] = full.boxFilled[93] = true;
-	PT_CHECK(wild::choose(full, w, {.kind = wild::Choice::Kind::Item, .item = battle::masterBall}));
+	PT_CHECK(wild::choose(full, w, {.kind = wild::Choice::Kind::Item, .item = battle::kMasterBall}));
 	PT_CHECK(full.party.size() == 6 && full.currentBox == 3 && full.boxFilled[92] && full.boxed.size() == 1 &&
 	         full.boxed[0].slot == 92 && full.boxed[0].pokemon == got);
 	reloaded = wild::load(wild::save(full));
@@ -512,20 +512,20 @@ void catching() {
 	wraps.party.assign(6, member(200, 60));
 	wraps.currentBox = 17;
 	std::fill(wraps.boxFilled.begin() + 17 * 30, wraps.boxFilled.end(), true);
-	PT_CHECK(wild::choose(wraps, w, {.kind = wild::Choice::Kind::Item, .item = battle::masterBall}));
+	PT_CHECK(wild::choose(wraps, w, {.kind = wild::Choice::Kind::Item, .item = battle::kMasterBall}));
 	PT_CHECK(wraps.currentBox == 0 && wraps.boxed.size() == 1 && wraps.boxed[0].slot == 0);
 	// No room anywhere: the ball is refused.
 	wild::State noRoom = s;
 	noRoom.party.assign(6, member(200, 60));
 	noRoom.boxFilled.fill(true);
 	const wild::State noRoomBefore = noRoom;
-	PT_CHECK(!wild::usable(noRoom, w, battle::masterBall));
-	PT_CHECK(!wild::choose(noRoom, w, {.kind = wild::Choice::Kind::Item, .item = battle::masterBall}) &&
+	PT_CHECK(!wild::usable(noRoom, w, battle::kMasterBall));
+	PT_CHECK(!wild::choose(noRoom, w, {.kind = wild::Choice::Kind::Item, .item = battle::kMasterBall}) &&
 	         noRoom == noRoomBefore);
 
 	wild::State trainer = s;
 	trainer.battle->kind = battle::Kind::Trainer;
-	PT_CHECK(!wild::usable(trainer, w, battle::pokeBall));
+	PT_CHECK(!wild::usable(trainer, w, battle::kPokeBall));
 }
 
 // Healing items (battle.md, Healing items): which items heal and how much, usable's member checks, the fighter healed
@@ -653,13 +653,13 @@ void moveSurvey() {
 		records += d.moves[m].pp > 0;
 		damage += battle::damaging(d.moves[m]);
 		stat += battle::statChange(d.moves[m]).has_value();
-		confusing += d.moves[m].effect == battle::effect::confuse;
-		statusMoves += d.moves[m].effect == battle::effect::putToSleep || d.moves[m].effect == battle::effect::paralyse;
-		fixed += d.moves[m].effect == battle::effect::levelDamage || d.moves[m].effect == battle::effect::sonicBoom;
-		multi += d.moves[m].effect == battle::effect::multiHit && d.moves[m].kind < 2;
-		bides += d.moves[m].effect == battle::effect::bide;
-		chants += d.moves[m].effect == battle::effect::luckyChant || d.moves[m].effect == battle::effect::lockOn ||
-		          d.moves[m].effect == battle::effect::teleport;
+		confusing += d.moves[m].effect == battle::Effect::Confuse;
+		statusMoves += d.moves[m].effect == battle::Effect::PutToSleep || d.moves[m].effect == battle::Effect::Paralyse;
+		fixed += d.moves[m].effect == battle::Effect::LevelDamage || d.moves[m].effect == battle::Effect::SonicBoom;
+		multi += d.moves[m].effect == battle::Effect::MultiHit && d.moves[m].kind < 2;
+		bides += d.moves[m].effect == battle::Effect::Bide;
+		chants += d.moves[m].effect == battle::Effect::LuckyChant || d.moves[m].effect == battle::Effect::LockOn ||
+		          d.moves[m].effect == battle::Effect::Teleport;
 	}
 	std::printf("wild_test: single battles play %d of %d move records: %d damaging, %d stat-stage, %d confusing, %d "
 	            "putting to sleep or paralysing, %d of fixed damage, %d multi-hit, %d Bide, %d Lucky Chant, Lock-On or Teleport\n",

@@ -56,7 +56,7 @@ refused (a form, and the one entry whose byte 1 is not 0). For each Pokémon of 
 
 - A generator of the game's formula is seeded with difficulty + level + species + the trainer's number, and drawn as
   many times as the trainer's class number; the last draw is bits 8-23 of the personality value.
-- Bits 0-7 are 0x78 when the class's byte in the table at 0x020F0714 (ARM9, one byte a class) is 1, else 0x88. The
+- Bits 0-7 are 0x78 when the class's byte in the table at 0x020F0714 (ARM9 offset 0xF0714, `kClassGendersOffset`; one byte a class) is 1, else 0x88. The
   table matches all 95 classes seen (0 for 0x88, 1 for 0x78); setting the byte to 1 for class 4 turned trainer 5's
   0x88 into 0x78, setting it to 0 for class 3 turned trainer 3's 0x78 into 0x88, and 2 (the value of some classes seen
   only in double battles) gave 0x88 (`confirmed`, one run each). Where to look came from community knowledge.

@@ -25,12 +25,12 @@ These live under `src/sim/battle/`. Each module depends only on the ones before 
 
 | Module | Holds |
 |---|---|
-| `constants.h` | Named effect ids (`effect::Id`), stages, status and condition bits, abilities and types the engine reads, odds and denominators, AI flags and scores, move targets |
+| `constants.h` | Named effect ids (`Effect`), stages, status and condition bits, abilities and types the engine reads, odds and denominators, AI flags and scores, move targets |
 | `state` | `Battler`, `BattleState`, `Choice`, `TurnInput`, `Turn`, `Action`; save and load |
 | `data` | `Data` and `readData`: move records, the type table, species, trainers, rates |
 | `damage` | Stat stages, type effectiveness, accuracy, the critical-hit draw, the damage formula |
 | `party` | Wild, given and trainer Pokémon; experience and level-ups; prize, loss money, catch value and shakes |
-| `effects` | The before-move hooks, `act`, and one handler for each family of move effects, in a table keyed by `effect::Id` |
+| `effects` | The before-move hooks, `act`, and one handler for each family of move effects, in a table keyed by `Effect` |
 | `ai` | The damage estimate, the move scores (one unit per flag), the choices, the switch-out test, the next member |
 | `turn` | `step`: the single battle's other actions, the choices, the order, each battler's `act`, the end of the turn; `replace`, `aimed` |
 
@@ -39,7 +39,7 @@ A module may use one listed above it, never one below. `sim/wild` and the apps u
 
 ## Move effects
 
-`effects` maps each `effect::Id` to a family, and each family to a handler and the target fields it plays:
+`effects` maps each `Effect` to a family, and each family to a handler and the target fields it plays:
 
 - **damage**: plain damage with its after-hit chances (flinch, paralysis, burn, poison, freeze, confusion, stat drop,
   hold), drain and recoil;
@@ -77,6 +77,11 @@ Each hook is one function, called at its point by `act`, a handler or `turn`: `b
 hook it needs.
 
 ## Constants
+
+Ids are `enum class` (`Effect`, `Ability`, `Type`, `MoveId`, `Target`, `MoveKind`, `aiFlag::Bit`) and constants are
+`kPascalCase` ([code.md](../steering/code.md)). Move records and battlers keep the ROM's raw numbers; such a field
+compares with a named id directly (`m.effect == Effect::Drain`), and `raw(id)` gives an id's number where a field is
+set. Tables the engine reads from the game's code are named by their offset in the overlay or the ARM9 code.
 
 No bare numbers in the engine. Effect ids, stages, bits, odds (the critical hit's 1 in 16, the random factor's
 85-100, a chance's mod 100), AI flags and scores all have names in `constants.h`. A game address belongs in

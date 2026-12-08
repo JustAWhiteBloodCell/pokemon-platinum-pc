@@ -40,7 +40,7 @@ namespace pt::sim::battle {
 [[nodiscard]] Result<std::vector<Battler>> trainerParty(std::uint16_t trainer, const Data &data);
 
 // The balls whose catch rate is measured (battle.md, Catching).
-inline constexpr std::uint16_t masterBall = 1, ultraBall = 2, greatBall = 3, pokeBall = 4;
+inline constexpr std::uint16_t kMasterBall = 1, kUltraBall = 2, kGreatBall = 3, kPokeBall = 4;
 
 // The catch value (battle.md, Catching): the species' rate × the ball's rate in tenths ÷ 10, rounded down, then
 // × (3 × maximum HP − 2 × HP) ÷ (3 × maximum HP), rounded down, then × 2 for sleep or freeze or × 3 ÷ 2 for the other

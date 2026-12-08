@@ -8,10 +8,10 @@
 // Move effects and the checks around them (battle.md, A move's draws).
 namespace pt::sim::battle {
 
-// Whether `battler` is fully paralysed as its move begins; draws only when it is paralysed (battle.md, Paralysis).
+// Whether `battler` is fully kParalysed as its move begins; draws only when it is kParalysed (battle.md, Paralysis).
 [[nodiscard]] bool cannotMove(Lcg &rng, const Battler &battler);
 
-// A paralysis-chance move's draw after it hits (battle.md, Paralysis): true when it paralysed the target, and
+// A paralysis-chance move's draw after it hits (battle.md, Paralysis): true when it kParalysed the target, and
 // Synchronize paralyses `user` too. A target with a status, or knocked out, still takes the draw.
 [[nodiscard]] Result<bool> chanceToParalyse(Lcg &rng, Battler &user, Battler &target, const formats::move::Move &move);
 

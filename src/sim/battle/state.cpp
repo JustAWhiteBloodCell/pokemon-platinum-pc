@@ -61,8 +61,8 @@ std::uint32_t checksum(std::span<const std::uint8_t> bytes) {
 
 namespace {
 
-constexpr std::size_t kSize = 4 + 4 + 1 + 1 + 4 * battlerBytes + 4 + 4 + 1 + 4 + 1 + 1 + 1 + 4 + 1 + 1 +
-                              5 * (battlerBytes + 1) + 1 + 2 + 1 + 1 + 1 + 4 + 4 * 2 + 4 + 2 + 4 * 2 + 4;
+constexpr std::size_t kSize = 4 + 4 + 1 + 1 + 4 * kBattlerBytes + 4 + 4 + 1 + 4 + 1 + 1 + 1 + 4 + 1 + 1 +
+                              5 * (kBattlerBytes + 1) + 1 + 2 + 1 + 1 + 1 + 4 + 4 * 2 + 4 + 2 + 4 * 2 + 4;
 
 }  // namespace
 
@@ -96,7 +96,7 @@ void saveBattler(std::vector<std::uint8_t> &out, const Battler &b) {
 }
 
 Result<Battler> loadBattler(std::span<const std::uint8_t> bytes, std::size_t &at) {
-	if (at > bytes.size() || bytes.size() - at < battlerBytes) {
+	if (at > bytes.size() || bytes.size() - at < kBattlerBytes) {
 		return fail("a battler is cut off");
 	}
 	Battler b;
@@ -117,7 +117,7 @@ Result<Battler> loadBattler(std::span<const std::uint8_t> bytes, std::size_t &at
 	}
 	for (std::uint8_t &st : b.stages) {
 		st = static_cast<std::uint8_t>(get(bytes, at, 1));
-		if (st > maxStage) {
+		if (st > kMaxStage) {
 			return fail("a battler has a stage above 12");
 		}
 	}
@@ -243,7 +243,7 @@ Result<BattleState> load(std::span<const std::uint8_t> bytes) {
 	s.replacing = static_cast<std::uint8_t>(get(bytes, at, 1));
 	for (std::uint8_t &t : s.trapper) {
 		t = static_cast<std::uint8_t>(get(bytes, at, 1));
-		if (t > noBattler) {
+		if (t > kNoBattler) {
 			return fail(std::format("the battle state names battler {} as a trapper", t));
 		}
 	}
@@ -252,20 +252,20 @@ Result<BattleState> load(std::span<const std::uint8_t> bytes) {
 	}
 	for (std::uint8_t &b : s.struckBy) {
 		b = static_cast<std::uint8_t>(get(bytes, at, 1));
-		if (b > noBattler) {
+		if (b > kNoBattler) {
 			return fail(std::format("the battle state names battler {} as a Bide's last attacker", b));
 		}
 	}
 	for (std::uint8_t &v : s.chant) {
 		v = static_cast<std::uint8_t>(get(bytes, at, 1));
-		if (v > chantTurns) {
+		if (v > kChantTurns) {
 			return fail("the battle state has a Lucky Chant past 5 turns");
 		}
 	}
 	for (std::size_t b = 0; b < s.locked.size(); ++b) {
 		s.locked[b] = static_cast<std::uint8_t>(get(bytes, at, 1));
 		s.lockedBy[b] = static_cast<std::uint8_t>(get(bytes, at, 1));
-		if (s.locked[b] > lockTurns || s.lockedBy[b] > noBattler) {
+		if (s.locked[b] > kLockTurns || s.lockedBy[b] > kNoBattler) {
 			return fail(std::format("the battle state has a damaged Lock-On on battler {}", b));
 		}
 	}
@@ -276,7 +276,7 @@ Result<BattleState> load(std::span<const std::uint8_t> bytes) {
 	if (s.reserves > s.reserve.size()) {
 		return fail("the battle state has more reserves than a party holds");
 	}
-	if (s.replacing != 0 && s.replacing != 2 && s.replacing != noBattler) {
+	if (s.replacing != 0 && s.replacing != 2 && s.replacing != kNoBattler) {
 		return fail(std::format("the battle state has battler {} waiting for a member", s.replacing));
 	}
 	s.criticals = criticals == 1;

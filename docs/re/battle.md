@@ -1134,7 +1134,7 @@ the switch were recorded too: they match turn by turn.
 ## Prize money
 
 Beating a trainer pays the class's prize rate × 4 × a level (`confirmed` for the rate, one run each, scratch scripts
-`.harness/work/pz*.py`, not kept). The rates are one byte per trainer class at 0x02270B20 (overlay 16). Winning
+`.harness/work/pz*.py`, not kept). The rates are one byte per trainer class at 0x02270B20 (overlay 16, offset 0x359E0: `kPrizeRatesOffset`). Winning
 `battle-jit.dst` paid 500 (3,000 to 3,500): class 63's rate is 25, and the Pokémon was level 5. With the rates of
 classes 63, 95 and 96 written as 30, 40 and 50 in RAM, it paid 600, so the rival is class 63. With the beaten
 battler's level (+0x34) written as 10, it still paid 500: the level is not the battler's. Which level it is when the
@@ -1146,7 +1146,7 @@ When the player's last Pokémon able to fight faints, the battle is lost (`confi
 `.harness/work/wo*.py`, not kept; `wild-jit.dst` with the player's battler at 1 HP and the foe at 200):
 
 - **Money.** The player loses the rate of the badge count × 4 × the highest level in the party, but never more than
-  they have. The rates, by number of badges 0-8, are the bytes at 0x0226E564 (overlay 16): 2, 4, 6, 9, 12, 16, 20, 25,
+  they have. The rates, by number of badges 0-8, are the bytes at 0x0226E564 (overlay 16, offset 0x33424: `kLossRatesOffset`): 2, 4, 6, 9, 12, 16, 20, 25,
   30. The badge count is the number of set bits in the badge byte (saves.md, 0x82). The level is the party entry's,
   fainted members included. Seen: level 6 lost 48 of 3,500; level 20, 160; level 20 with the badge byte at 3, 480;
   level 6 with it at 0xFF, 720; level 6 with 30 money, all 30; a fainted level-30 second member with the fighter at

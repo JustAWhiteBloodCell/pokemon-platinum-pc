@@ -11,7 +11,7 @@ namespace pt::sim::battle {
 // Whether the type chart gives `move` no effect on `target` (battle.md, Damage).
 [[nodiscard]] bool untouched(const formats::move::Move &move, const Battler &target, const formats::move::TypeTable &types);
 
-// The speed the turn order compares: staged, then a quarter when paralysed (battle.md, Paralysis).
+// The speed the turn order compares: staged, then a quarter when kParalysed (battle.md, Paralysis).
 [[nodiscard]] std::uint32_t orderSpeed(const Battler &battler);
 
 // Whether the move lands for this accuracy draw (battle.md, "Accuracy and evasion"). Refused: a move without an

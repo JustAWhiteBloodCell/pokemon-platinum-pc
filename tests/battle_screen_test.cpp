@@ -642,7 +642,7 @@ void catchFromGrass(const rom::Image &image, const fs::Tree &tree, const render:
 	options.facing = sim::Facing::Right;
 	options.party = {{.species = 387, .level = 6, .attack = 14, .defence = 13, .speed = 9, .spAttack = 11, .spDefence = 13,
 					  .hp = 23, .maxHp = 23, .moves = {33, 0, 0, 0}, .pp = {35, 0, 0, 0}}};
-	options.bag[static_cast<std::size_t>(formats::Pocket::balls)] = {{sim::battle::masterBall, 2}};
+	options.bag[static_cast<std::size_t>(formats::Pocket::balls)] = {{sim::battle::kMasterBall, 2}};
 	auto made = apps::Game::create(image, options);
 	auto play = apps::BattlePlay::create(image, tree);
 	PT_CHECK(made.has_value() && play.has_value());

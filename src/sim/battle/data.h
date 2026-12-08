@@ -27,14 +27,12 @@ struct Data {
 	std::vector<std::uint8_t> prizeRates;          // by trainer class (battle.md, Prize money)
 };
 
-// The prize rate of each trainer class, in the type table's overlay (16).
-inline constexpr std::uint32_t prizeRatesAddress = 0x02270B20;
-
-// The money a loss costs per badge count, in the type table's overlay (16).
-inline constexpr std::uint32_t lossRatesAddress = 0x0226E564;
-
-// The table of trainer classes' genders in the ARM9 code, one byte a class.
-inline constexpr std::uint32_t classGendersAddress = 0x020F0714;
+// The tables readData takes from the game's code, by their offset there (battle.md, Prize money; Losing; trainers.md,
+// Trainer records): the prize rate of each trainer class and the money a loss costs per badge count, in the type
+// table's overlay; the trainer classes' genders in the ARM9 code, one byte a class.
+inline constexpr std::uint32_t kPrizeRatesOffset = 0x359E0;
+inline constexpr std::uint32_t kLossRatesOffset = 0x33424;
+inline constexpr std::uint32_t kClassGendersOffset = 0xF0714;
 
 // Every move record and the type table, from the player's ROM.
 [[nodiscard]] Result<Data> readData(const rom::Image &image);
@@ -44,6 +42,9 @@ inline constexpr std::uint32_t classGendersAddress = 0x020F0714;
 [[nodiscard]] bool damaging(const formats::move::Move &move);
 
 [[nodiscard]] bool statLowering(const formats::move::Move &move);
+
+// A damaging move with a chance to lower one of the target's stages (battle.md, Stat drops by chance).
+[[nodiscard]] bool lowersByChance(const formats::move::Move &move);
 
 // A move whose effect only changes one stage (battle.md, Stat-stage moves): which stage, by how much, and whose.
 struct StatChange {

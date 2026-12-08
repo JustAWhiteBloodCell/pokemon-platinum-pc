@@ -48,7 +48,7 @@ struct TypeTable {
 // The table in the battle overlay, read from `at` (an offset into the overlay's bytes) to its end mark.
 [[nodiscard]] Result<TypeTable> readTypeTable(Bytes overlay, std::size_t at);
 // Where it is: the battle overlay's number and the RAM address of the table (moves.md, Type table).
-inline constexpr std::uint32_t typeTableOverlay = 16;
-inline constexpr std::uint32_t typeTableAddress = 0x0226ECD4;
+inline constexpr std::uint32_t kTypeTableOverlay = 16;
+inline constexpr std::uint32_t kTypeTableOffset = 0x33B94;  // in the overlay
 
 }  // namespace pt::formats::move

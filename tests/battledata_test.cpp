@@ -275,11 +275,11 @@ void playersRom() {
 		scripts += each(archive, [](std::size_t, rom::Bytes b) { return bs::read(b).has_value(); });
 	const auto &overlays = image->overlays();
 	const auto ov = std::find_if(overlays.begin(), overlays.end(),
-								 [](const rom::Overlay &o) { return o.id == move::typeTableOverlay; });
+								 [](const rom::Overlay &o) { return o.id == move::kTypeTableOverlay; });
 	PT_CHECK(ov != overlays.end() && !ov->compressed);
 	if (ov != overlays.end()) {
 		auto code = image->file(ov->fileId);
-		auto types = code ? move::readTypeTable(*code, move::typeTableAddress - ov->ramAddress)
+		auto types = code ? move::readTypeTable(*code, move::kTypeTableOffset)
 						  : rom::Result<move::TypeTable>(std::unexpected(code.error()));
 		PT_CHECK(types && types->rows.size() == 110 && types->split == 108);
 	}

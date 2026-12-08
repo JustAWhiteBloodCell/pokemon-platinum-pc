@@ -1,240 +1,255 @@
 #pragma once
 
 #include <cstdint>
+#include <type_traits>
+#include <utility>
 
 // The numbers the battle engine reads, by name (docs/design/battle-engine.md, Constants). What each one means in the
 // game, and how it was measured, is in docs/re/battle.md.
 namespace pt::sim::battle {
 
 // Move effects: the move record's effect field (moves.md; battle.md names each family).
-namespace effect {
-enum Id : std::uint16_t {
-	plainDamage = 0,
-	putToSleep = 1,
-	poisonChance = 2,
-	drain = 3,
-	burnChance = 4,
-	paralysisChance = 6,
-	raiseAttack = 10,
-	raiseDefence = 11,
-	raiseSpAttack = 13,
-	raiseEvasion = 16,
-	neverMiss = 17,  // Swift
-	lowerAttack = 18,
-	lowerDefence = 19,
-	lowerSpeed = 20,
-	lowerAccuracy = 23,
-	lowerEvasion = 24,
-	bide = 26,
-	multiHit = 29,
-	flinchChance = 31,
-	trap = 42,  // Wrap, Bind
-	recoil = 48,
-	confuse = 49,
-	sharplyRaiseAttack = 50,
-	sharplyRaiseDefence = 51,
-	sharplyRaiseSpeed = 52,
-	sharplyRaiseSpAttack = 53,
-	sharplyRaiseSpDefence = 54,
-	harshlyLowerAttack = 58,
-	harshlyLowerDefence = 59,
-	harshlyLowerSpeed = 60,
-	harshlyLowerSpDefence = 62,
-	poison = 66,  // Poison Powder
-	lowerAttackChance = 68,  // 68-73: a chance to lower one stage, in lowerChanceStages' order
-	lowerDefenceChance = 69,
-	lowerSpeedChance = 70,
-	lowerSpAttackChance = 71,
-	lowerSpDefenceChance = 72,
-	lowerAccuracyChance = 73,
-	confusionChance = 76,
-	paralyse = 67,  // Thunder Wave
-	levelDamage = 87,
-	lockOn = 94,
-	priorityDamage = 103,  // Quick Attack: plain damage at the record's priority
-	burnAndThaw = 125,     // Flame Wheel, Sacred Fire
-	sonicBoom = 130,
-	twister = 146,
-	stomp = 150,
-	teleport = 153,
-	defenseCurl = 156,
-	calmMind = 211,
-	luckyChant = 240,
-	flareBlitz = 253,
-	iceFang = 274,
+enum class Effect : std::uint16_t {
+	PlainDamage = 0,
+	PutToSleep = 1,
+	PoisonChance = 2,
+	Drain = 3,
+	BurnChance = 4,
+	ParalysisChance = 6,
+	RaiseAttack = 10,
+	RaiseDefence = 11,
+	RaiseSpAttack = 13,
+	RaiseEvasion = 16,
+	NeverMiss = 17,  // Swift
+	LowerAttack = 18,
+	LowerDefence = 19,
+	LowerSpeed = 20,
+	LowerAccuracy = 23,
+	LowerEvasion = 24,
+	Bide = 26,
+	MultiHit = 29,
+	FlinchChance = 31,
+	Trap = 42,  // Wrap, Bind
+	Recoil = 48,
+	Confuse = 49,
+	SharplyRaiseAttack = 50,
+	SharplyRaiseDefence = 51,
+	SharplyRaiseSpeed = 52,
+	SharplyRaiseSpAttack = 53,
+	SharplyRaiseSpDefence = 54,
+	HarshlyLowerAttack = 58,
+	HarshlyLowerDefence = 59,
+	HarshlyLowerSpeed = 60,
+	HarshlyLowerSpDefence = 62,
+	Poison = 66,  // Poison Powder
+	LowerAttackChance = 68,  // 68-73: a chance to lower one stage, in lowerChanceStages' order
+	LowerDefenceChance = 69,
+	LowerSpeedChance = 70,
+	LowerSpAttackChance = 71,
+	LowerSpDefenceChance = 72,
+	LowerAccuracyChance = 73,
+	ConfusionChance = 76,
+	Paralyse = 67,  // Thunder Wave
+	LevelDamage = 87,
+	LockOn = 94,
+	PriorityDamage = 103,  // Quick Attack: plain damage at the record's priority
+	BurnAndThaw = 125,     // Flame Wheel, Sacred Fire
+	SonicBoom = 130,
+	Twister = 146,
+	Stomp = 150,
+	Teleport = 153,
+	DefenseCurl = 156,
+	CalmMind = 211,
+	LuckyChant = 240,
+	FlareBlitz = 253,
+	IceFang = 274,
 };
-}  // namespace effect
 
 // Abilities the engine reads (species.md: the ability numbers).
-namespace ability {
-enum Id : std::uint8_t {
-	limber = 7,
-	voltAbsorb = 10,
-	waterAbsorb = 11,
-	insomnia = 15,
-	immunity = 17,
-	flashFire = 18,
-	shieldDust = 19,
-	ownTempo = 20,
-	shadowTag = 23,
-	wonderGuard = 25,
-	levitate = 26,
-	synchronize = 28,
-	clearBody = 29,
-	sereneGrace = 32,
-	innerFocus = 39,
-	magmaArmor = 40,
-	waterVeil = 41,
-	magnetPull = 42,
-	runAway = 50,
-	keenEye = 51,
-	hyperCutter = 52,
-	guts = 62,
-	liquidOoze = 64,
-	overgrow = 65,
-	blaze = 66,
-	torrent = 67,
-	swarm = 68,
-	rockHead = 69,
-	arenaTrap = 71,
-	vitalSpirit = 72,
-	whiteSmoke = 73,
-	motorDrive = 78,
-	simple = 86,
-	adaptability = 91,
-	quickFeet = 95,
-	normalize = 96,
-	magicGuard = 98,
-	noGuard = 99,
-	leafGuard = 102,
+enum class Ability : std::uint8_t {
+	Limber = 7,
+	VoltAbsorb = 10,
+	WaterAbsorb = 11,
+	Insomnia = 15,
+	Immunity = 17,
+	FlashFire = 18,
+	ShieldDust = 19,
+	OwnTempo = 20,
+	ShadowTag = 23,
+	WonderGuard = 25,
+	Levitate = 26,
+	Synchronize = 28,
+	ClearBody = 29,
+	SereneGrace = 32,
+	InnerFocus = 39,
+	MagmaArmor = 40,
+	WaterVeil = 41,
+	MagnetPull = 42,
+	RunAway = 50,
+	KeenEye = 51,
+	HyperCutter = 52,
+	Guts = 62,
+	LiquidOoze = 64,
+	Overgrow = 65,
+	Blaze = 66,
+	Torrent = 67,
+	Swarm = 68,
+	RockHead = 69,
+	ArenaTrap = 71,
+	VitalSpirit = 72,
+	WhiteSmoke = 73,
+	MotorDrive = 78,
+	Simple = 86,
+	Adaptability = 91,
+	QuickFeet = 95,
+	Normalize = 96,
+	MagicGuard = 98,
+	NoGuard = 99,
+	LeafGuard = 102,
 };
-}  // namespace ability
 
 // Types, as the type table numbers them (moves.md).
-namespace type {
-enum Id : std::uint8_t {
-	normal = 0,
-	fighting = 1,
-	flying = 2,
-	poison = 3,
-	ground = 4,
-	rock = 5,
-	bug = 6,
-	ghost = 7,
-	steel = 8,
-	fire = 10,
-	water = 11,
-	grass = 12,
-	electric = 13,
-	psychic = 14,
-	ice = 15,
-	dragon = 16,
-	dark = 17,
-	typeless = 0xFF,  // confusion's hit on itself
+enum class Type : std::uint8_t {
+	Normal = 0,
+	Fighting = 1,
+	Flying = 2,
+	Poison = 3,
+	Ground = 4,
+	Rock = 5,
+	Bug = 6,
+	Ghost = 7,
+	Steel = 8,
+	Fire = 10,
+	Water = 11,
+	Grass = 12,
+	Electric = 13,
+	Psychic = 14,
+	Ice = 15,
+	Dragon = 16,
+	Dark = 17,
+	Typeless = 0xFF,  // confusion's hit on itself
 };
-}  // namespace type
 
 // Moves the engine names (moves.md: move ids).
-namespace move {
-enum Id : std::uint16_t {
-	sonicBoom = 49,
-	seismicToss = 69,
-	nightShade = 101,
+enum class MoveId : std::uint16_t {
+	SonicBoom = 49,
+	SeismicToss = 69,
+	NightShade = 101,
 };
-}  // namespace move
 
 // A move record's target field (moves.md): one chosen battler, both foes, the user, or the user's side.
-namespace target {
-enum Field : std::uint16_t { chosen = 0x00, bothFoes = 0x04, user = 0x10, userSide = 0x20 };
-}  // namespace target
+enum class Target : std::uint16_t { Chosen = 0x00, BothFoes = 0x04, User = 0x10, UserSide = 0x20 };
 // A move record's kind.
-namespace kind {
-enum Id : std::uint8_t { physical = 0, special = 1, status = 2 };
-}  // namespace kind
+enum class MoveKind : std::uint8_t { Physical = 0, Special = 1, Status = 2 };
 
 // The status word, battler +0x6C (battle.md, Battlers): sleep's turns, then poison, burn, freeze, paralysis, bad poison.
-inline constexpr std::uint32_t sleepTurns = 0x07, poisoned = 0x08, burned = 0x10, freezeBit = 0x20, paralysed = 0x40;
-inline constexpr std::uint32_t sleepBits = sleepTurns, otherStatusBits = 0xD8;
+inline constexpr std::uint32_t kSleepTurns = 0x07, kPoisoned = 0x08, kBurned = 0x10, kFreezeBit = 0x20, kParalysed = 0x40;
+inline constexpr std::uint32_t kSleepBits = kSleepTurns, kOtherStatusBits = 0xD8;
 // The condition word, battler +0x70 (battle.md, Battlers): confusion's turns, Bide's turns and lock, a hold's turns,
 // Defense Curl.
-inline constexpr std::uint32_t confusionTurns = 0x7, bideTurn = 0x100, bideTurns = 0x300, bideLock = 0x1000;
-inline constexpr std::uint32_t trapTurn = 0x2000, trapTurns = 0xE000, curled = 0x40000000;
-inline constexpr std::uint32_t bideStart = 2 * bideTurn;  // Bide's two turns of storing (battle.md, Bide)
-inline constexpr unsigned trapShift = 13;                 // the hold's counter, bits 13-15
+inline constexpr std::uint32_t kConfusionTurns = 0x7, kBideTurn = 0x100, kBideTurns = 0x300, kBideLock = 0x1000;
+inline constexpr std::uint32_t kTrapTurn = 0x2000, kTrapTurns = 0xE000, kCurled = 0x40000000;
+inline constexpr std::uint32_t kBideStart = 2 * kBideTurn;  // Bide's two turns of storing (battle.md, Bide)
+inline constexpr unsigned kTrapShift = 13;                 // the hold's counter, bits 13-15
 
 // Stat stages (battle.md, Stages): 0-12, 6 neutral.
-inline constexpr std::uint8_t minStage = 0, neutralStage = 6, maxStage = 12;
-inline constexpr std::uint8_t stageCount = maxStage + 1;
+inline constexpr std::uint8_t kMinStage = 0, kNeutralStage = 6, kMaxStage = 12;
+inline constexpr std::uint8_t kStageCount = kMaxStage + 1;
 
 // Draws and odds (battle.md, A move's draws).
-inline constexpr std::uint32_t percent = 100;       // a chance or an accuracy: draw % 100 below it
-inline constexpr std::uint32_t criticalOdds = 16;   // a critical hit at stage 0: 1 in 16
-inline constexpr std::uint32_t randomSpan = 16;     // the random factor: 100 - draw % 16, so 85-100
-inline constexpr std::uint8_t randomTop = 100, randomBottom = randomTop - randomSpan + 1;
-inline constexpr std::uint32_t fullParalysisOdds = 4;  // 1 in 4 (battle.md, Paralysis)
-inline constexpr std::uint32_t thawOdds = 5;           // 1 in 5 (battle.md, Freeze)
-inline constexpr std::uint32_t confusionCoin = 2;      // 1 in 2 hurts itself (battle.md, Confusion)
-inline constexpr std::uint32_t lengthSpan = 4;         // sleep and confusion: 2-5 turns, a hold 3-6
-inline constexpr std::uint32_t sleepShortest = 2, confusionShortest = 2, holdShortest = 3;
-inline constexpr std::uint32_t multiHitSpan = 4;       // 2-5 strikes (battle.md, Multi-hit moves)
-inline constexpr std::uint32_t multiHitFewest = 2;
+inline constexpr std::uint32_t kPercent = 100;       // a chance or an accuracy: draw % 100 below it
+inline constexpr std::uint32_t kCriticalOdds = 16;   // a critical hit at stage 0: 1 in 16
+inline constexpr std::uint32_t kRandomSpan = 16;     // the random factor: 100 - draw % 16, so 85-100
+inline constexpr std::uint8_t kRandomTop = 100, kRandomBottom = kRandomTop - kRandomSpan + 1;
+inline constexpr std::uint32_t kFullParalysisOdds = 4;  // 1 in 4 (battle.md, Paralysis)
+inline constexpr std::uint32_t kThawOdds = 5;           // 1 in 5 (battle.md, Freeze)
+inline constexpr std::uint32_t kConfusionCoin = 2;      // 1 in 2 hurts itself (battle.md, Confusion)
+inline constexpr std::uint32_t kLengthSpan = 4;         // sleep and confusion: 2-5 turns, a hold 3-6
+inline constexpr std::uint32_t kSleepShortest = 2, kConfusionShortest = 2, kHoldShortest = 3;
+inline constexpr std::uint32_t kMultiHitSpan = 4;       // 2-5 strikes (battle.md, Multi-hit moves)
+inline constexpr std::uint32_t kMultiHitFewest = 2;
+
+// The damage formula's steps (battle.md, Damage): the level's part, level × 2 / 5 + 2; the divisor and the 2 added;
+// a boost of half again (same type, a pinch ability); a burn's half; a spread move's 3/4; a critical hit's double;
+// paralysis's quarter of the speed (battle.md, Paralysis); a pinch at a third of the HP.
+inline constexpr std::uint32_t kLevelScale = 2, kLevelShare = 5, kLevelBase = 2, kFormulaDivisor = 50, kFormulaBase = 2;
+inline constexpr std::uint64_t kBoostTenths = 15;
+inline constexpr std::uint64_t kBurnShare = 2, kSpreadTop = 3, kSpreadShare = 4, kCriticalFactor = 2;
+inline constexpr std::uint32_t kParalysedSpeedShare = 4, kPinchShare = 3;
 
 // Shares of HP, as divisors: a hold's loss and poison's or a burn's of the maximum, a drain's and recoil's of the
 // damage (battle.md, Wrap and Bind; Burn and poison; Drain; Recoil).
-inline constexpr int trapShare = 16, residualShare = 8;
-inline constexpr std::uint16_t drainShare = 2, recoilShare = 4;
+inline constexpr int kTrapShare = 16, kResidualShare = 8;
+inline constexpr std::uint16_t kDrainShare = 2, kRecoilShare = 4;
 
 // Lasting effects' turns (battle.md, Lucky Chant; Lock-On).
-inline constexpr std::uint8_t chantTurns = 5, lockTurns = 2;
+inline constexpr std::uint8_t kChantTurns = 5, kLockTurns = 2;
 // SonicBoom's damage (battle.md, Fixed damage).
-inline constexpr std::uint16_t sonicBoomDamage = 20;
+inline constexpr std::uint16_t kSonicBoomDamage = 20;
 // Confusion's hit on itself: typeless, physical, power 40 (battle.md, Confusion).
-inline constexpr std::uint8_t confusionPower = 40;
+inline constexpr std::uint8_t kConfusionPower = 40;
 
 // The trainer AI's flags word (trainers.md; battle.md, The flags), one bit a flag, lowest scored first.
 namespace aiFlag {
-enum Bit : unsigned {
-	basic = 0,       // useless and harmful moves
-	attack = 1,      // knock-outs and weaker moves
-	expert = 2,      // the long list of effect blocks
-	setup = 3,       // set-up moves on the first turn
-	flag4 = 4,
-	status = 5,      // status moves
-	flag6 = 6,
-	strongest = 7,   // the strongest move; ORed in by a double battle
-	flag8 = 8,
-	flag9 = 9,       // +5 to every move
-	setupList = 10,  // the effects of its list
+enum class Bit : unsigned {
+	Basic = 0,       // useless and harmful moves
+	Attack = 1,      // knock-outs and weaker moves
+	Expert = 2,      // the long list of effect blocks
+	Setup = 3,       // set-up moves on the first turn
+	Flag4 = 4,
+	Status = 5,      // status moves
+	Flag6 = 6,
+	Strongest = 7,   // the strongest move; ORed in by a double battle
+	Flag8 = 8,
+	Flag9 = 9,       // +5 to every move
+	SetupList = 10,  // the effects of its list
 };
 inline constexpr std::uint32_t mask(Bit bit) {
-	return 1u << bit;
+	return 1u << std::to_underlying(bit);
 }
 inline constexpr bool has(std::uint32_t flags, Bit bit) {
 	return (flags & mask(bit)) != 0;
 }
-inline constexpr unsigned count = 32;  // bits in the flags word
+inline constexpr unsigned kCount = 32;  // bits in the flags word
 // The flags measured with Lucky Chant, Lock-On, Teleport and Swift: 0, 1, 5 and 7.
-inline constexpr std::uint32_t chantFlags = mask(basic) | mask(attack) | mask(status) | mask(strongest);
+inline constexpr std::uint32_t kChantFlags = mask(Bit::Basic) | mask(Bit::Attack) | mask(Bit::Status) | mask(Bit::Strongest);
 // The flags measured with Bide: 0, 1, 2 and 7.
-inline constexpr std::uint32_t bideFlags = mask(basic) | mask(attack) | mask(expert) | mask(strongest);
+inline constexpr std::uint32_t kBideFlags = mask(Bit::Basic) | mask(Bit::Attack) | mask(Bit::Expert) | mask(Bit::Strongest);
 }  // namespace aiFlag
 
 // The trainer AI's scores (battle.md, The enemy's choice).
 namespace score {
-inline constexpr int usable = 100, empty = -1;
-inline constexpr int useless = -10;      // flag 0: a move that cannot work
-inline constexpr int calmMindHalf = -8;  // flag 0: Calm Mind with only its second stage at the limit
-inline constexpr int confused = -5;      // flag 0: confusing a confused target
-inline constexpr int knockOut = 4, quickKnockOut = 6, weaker = -1;  // flag 1
-inline constexpr int flag9 = 5;
+inline constexpr int kUsable = 100, kEmpty = -1;
+inline constexpr int kUseless = -10;      // flag 0: a move that cannot work
+inline constexpr int kCalmMindHalf = -8;  // flag 0: Calm Mind with only its second stage at the limit
+inline constexpr int kConfused = -5;      // flag 0: confusing a confused target
+inline constexpr int kKnockOut = 4, kQuickKnockOut = 6, kWeaker = -1;  // flag 1
+inline constexpr int kFlag9 = 5;
 }  // namespace score
 
 // The AI's chance steps pass when draw & 0xFF is at least the threshold (battle.md, The enemy's choice).
-inline constexpr std::uint32_t chanceMask = 0xFF;
+inline constexpr std::uint32_t kChanceMask = 0xFF;
 
 // Effectiveness as the AI scores it: 40 × the chart's factors (battle.md, Flag 7).
-inline constexpr std::uint32_t neutralScore = 40, halfScore = 20, quarterScore = 10, doubleScore = 80, fourTimesScore = 160;
+inline constexpr std::uint32_t kNeutralScore = 40, kHalfScore = 20, kQuarterScore = 10, kDoubleScore = 80, kFourTimesScore = 160;
 // The chart's factors are in tenths (moves.md, Type table).
-inline constexpr std::uint8_t factorUnit = 10;
+inline constexpr std::uint8_t kFactorUnit = 10;
+
+// A record's or a battler's raw field against a named id: the fields keep the ROM's numbers, the engine names them
+// (docs/design/battle-engine.md, Constants).
+template <typename Id>
+concept NamedId = std::is_same_v<Id, Effect> || std::is_same_v<Id, Ability> || std::is_same_v<Id, Type> ||
+                  std::is_same_v<Id, MoveId> || std::is_same_v<Id, Target> || std::is_same_v<Id, MoveKind>;
+
+// A named id as the raw number a record or battler field holds.
+template <NamedId Id>
+constexpr std::underlying_type_t<Id> raw(Id id) {
+	return std::to_underlying(id);
+}
+
+template <NamedId Id>
+constexpr bool operator==(std::underlying_type_t<Id> raw, Id id) {
+	return raw == std::to_underlying(id);
+}
 
 }  // namespace pt::sim::battle

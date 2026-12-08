@@ -33,7 +33,7 @@ struct Battler {
 	std::uint16_t item = 0;         // held; a turn with one is refused
 	std::uint8_t ability = 0;       // battler +0x27
 	std::uint32_t status = 0;       // battler +0x6C: the status bits (constants.h); others are refused
-	std::uint32_t condition = 0;    // battler +0x70: the confusion counter and `curled`; other bits are refused. Not kept after
+	std::uint32_t condition = 0;    // battler +0x70: the confusion counter and `kCurled`; other bits are refused. Not kept after
 	                                // the battle or a switch
 	std::uint32_t experience = 0;   // the party entry's total (battle.md, Experience); 0 for a foe
 	std::array<std::uint8_t, 6> effort{};  // effort values, in the IVs' stat order
@@ -46,7 +46,7 @@ struct Battler {
 
 enum class Kind : std::uint8_t { Wild = 0, Trainer = 1 };
 
-inline constexpr std::uint8_t noBattler = 4;  // in a field that names a battler: none
+inline constexpr std::uint8_t kNoBattler = 4;  // in a field that names a battler: none
 
 // A battle of 2 or 4 battlers (docs/design/battle-engine.md, One engine). Even battlers are the player's, odd ones the
 // foe's; the battler opposite b is b ^ 1. A single battle uses battlers 0 and 1 only.
@@ -78,17 +78,17 @@ struct BattleState {
 	bool lastMoveUnknown = false;
 	// A double battle.
 	std::uint8_t playerReserves = 0;      // the player's members able to come in for a fainted battler
-	std::uint8_t replacing = noBattler;   // the fainted player battler waiting for a member (replace)
+	std::uint8_t replacing = kNoBattler;   // the fainted player battler waiting for a member (replace)
 	// By battler: who holds it with Wrap or Bind; the hold ends when that battler faints or leaves (battle.md, Wrap
 	// and Bind).
-	std::array<std::uint8_t, 4> trapper{noBattler, noBattler, noBattler, noBattler};
+	std::array<std::uint8_t, 4> trapper{kNoBattler, kNoBattler, kNoBattler, kNoBattler};
 	// By battler, while it bides: the damage taken, and the last battler that dealt it (battle.md, Bide).
 	std::array<std::uint16_t, 4> stored{};
-	std::array<std::uint8_t, 4> struckBy{noBattler, noBattler, noBattler, noBattler};
+	std::array<std::uint8_t, 4> struckBy{kNoBattler, kNoBattler, kNoBattler, kNoBattler};
 	std::array<std::uint8_t, 2> chant{};  // Lucky Chant's turns left by side (battle.md, Lucky Chant)
 	// By battler: Lock-On's turns left on it, and the battler whose lock it is (battle.md, Lock-On).
 	std::array<std::uint8_t, 4> locked{};
-	std::array<std::uint8_t, 4> lockedBy{noBattler, noBattler, noBattler, noBattler};
+	std::array<std::uint8_t, 4> lockedBy{kNoBattler, kNoBattler, kNoBattler, kNoBattler};
 	bool operator==(const BattleState &) const = default;
 };
 
@@ -119,12 +119,12 @@ struct Action {
 	std::uint16_t move = 0;
 	bool critical = false, hit = false;
 	std::uint16_t damage = 0;
-	bool paralysedTarget = false;  // the move's chance paralysed the target
+	bool paralysedTarget = false;  // the move's chance kParalysed the target
 	bool confusedTarget = false;   // the move confused the target
 	std::uint16_t drained = 0;     // HP the user regained (battle.md, Drain)
-	bool statusTarget = false;     // the target fell asleep, was paralysed by a status move, burned, poisoned or frozen
+	bool statusTarget = false;     // the target fell asleep, was kParalysed by a status move, kBurned, kPoisoned or frozen
 	bool lowered = false;          // the move's chance lowered one of the target's stages
-	bool inflicted = false;        // a status move put the target to sleep, paralysed or confused it
+	bool inflicted = false;        // a status move put the target to sleep, kParalysed or confused it
 	std::uint8_t strikes = 0;      // the strikes that landed, for a multi-hit move
 	std::uint16_t recoiled = 0;    // HP the user lost to recoil (battle.md, Recoil)
 	bool operator==(const Action &) const = default;
@@ -174,7 +174,7 @@ struct Turn {
 
 // One battler as bytes, as the battle state keeps it, for a party kept beside a battle; no version or checksum of its
 // own. loadBattler reads at `at` and moves it past.
-inline constexpr std::size_t battlerBytes = 2 + 2 + 1 + 10 + 4 + 8 + 4 + 8 + 4 + 4 + 2 + 1 + 4 + 4 + 4 + 6 + 4 + 22;
+inline constexpr std::size_t kBattlerBytes = 2 + 2 + 1 + 10 + 4 + 8 + 4 + 8 + 4 + 4 + 2 + 1 + 4 + 4 + 4 + 6 + 4 + 22;
 
 void saveBattler(std::vector<std::uint8_t> &out, const Battler &battler);
 

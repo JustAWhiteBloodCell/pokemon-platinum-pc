@@ -27,6 +27,11 @@ inline Move mv(std::uint16_t effect, std::uint8_t kind, std::uint8_t power, std:
 	return m;
 }
 
+inline Move mv(Effect effect, std::uint8_t kind, std::uint8_t power, std::uint8_t type, std::uint8_t accuracy,
+               std::int8_t priority = 0) {
+	return mv(raw(effect), kind, power, type, accuracy, priority);
+}
+
 // Moves numbered as the ROM's, with the fields the harness runs used.
 inline Data data() {
 	Data d;
@@ -36,22 +41,22 @@ inline Data data() {
 	d.moves[43] = mv(19, 2, 0, 0, 100);
 	d.moves[45] = mv(18, 2, 0, 0, 100);
 	d.moves[52] = mv(5, 1, 40, 10, 100);  // not the ROM's: a Fire move with a freeze chance, which is not played
-	d.moves[84] = mv(effect::paralysisChance, 1, 40, 12, 100);
+	d.moves[84] = mv(Effect::ParalysisChance, 1, 40, 12, 100);
 	d.moves[84].effectChance = 10;
-	d.moves[48] = mv(effect::confuse, 2, 0, 0, 55);
+	d.moves[48] = mv(Effect::Confuse, 2, 0, 0, 55);
 	d.moves[98] = mv(103, 0, 40, 0, 100, 1);
 	d.moves[99] = mv(0, 0, 40, 0, 100, 1);  // not the ROM's: plain damage at priority +1
 	d.moves[110] = mv(11, 2, 0, 11, 0);
-	d.moves[101] = mv(effect::neverMiss, 1, 60, 0, 0);  // not the ROM's number: Swift, no accuracy
-	d.moves[117] = mv(effect::bide, 0, 1, 0, 0, 1);
+	d.moves[101] = mv(Effect::NeverMiss, 1, 60, 0, 0);  // not the ROM's number: Swift, no accuracy
+	d.moves[117] = mv(Effect::Bide, 0, 1, 0, 0, 1);
 	d.moves[112] = mv(211, 2, 0, 14, 0);  // not the ROM's number: Calm Mind
-	d.moves[113] = mv(effect::luckyChant, 2, 0, 0, 0);  // not the ROM's number: Lucky Chant
-	d.moves[114] = mv(effect::lockOn, 2, 0, 0, 0);       // not the ROM's number: Lock-On
+	d.moves[113] = mv(Effect::LuckyChant, 2, 0, 0, 0);  // not the ROM's number: Lucky Chant
+	d.moves[114] = mv(Effect::LockOn, 2, 0, 0, 0);       // not the ROM's number: Lock-On
 	d.moves[115] = mv(0, 0, 40, 0, 1);           // not the ROM's: plain damage at accuracy 1
 	for (const std::size_t self : {110u, 112u, 117u}) {
-		d.moves[self].target = target::user;
+		d.moves[self].target = raw(Target::User);
 	}
-	d.moves[113].target = target::userSide;
+	d.moves[113].target = raw(Target::UserSide);
 	d.types.rows = {{0, 5, 5}, {0, 6, 20}, {0, 7, 0}};
 	d.types.split = 3;
 	return d;

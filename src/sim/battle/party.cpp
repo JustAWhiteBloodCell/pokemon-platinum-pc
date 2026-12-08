@@ -243,19 +243,19 @@ Result<Gain> gain(Battler &winner, const Battler &foe, Kind kind, const Data &da
 Result<std::uint32_t> catchValue(const Battler &foe, std::uint16_t ball, std::uint8_t rate, std::uint32_t status) {
 	std::uint32_t tenths = 0;
 	switch (ball) {
-	case masterBall:
-	case pokeBall: tenths = 10; break;
-	case greatBall: tenths = 15; break;
-	case ultraBall: tenths = 20; break;
+	case kMasterBall:
+	case kPokeBall: tenths = 10; break;
+	case kGreatBall: tenths = 15; break;
+	case kUltraBall: tenths = 20; break;
 	default: return fail(std::format("battle: the catch rate of ball {} is not measured", ball));
 	}
 	if (foe.maxHp == 0 || foe.hp > foe.maxHp) {
 		return fail("battle: a catch needs an HP within a maximum above 0");
 	}
 	std::uint32_t a = rate * tenths / 10 * (3u * foe.maxHp - 2u * foe.hp) / (3u * foe.maxHp);
-	if ((status & (sleepBits | freezeBit)) != 0) {
+	if ((status & (kSleepBits | kFreezeBit)) != 0) {
 		a *= 2;
-	} else if ((status & otherStatusBits) != 0) {
+	} else if ((status & kOtherStatusBits) != 0) {
 		a = a * 3 / 2;
 	}
 	return a;

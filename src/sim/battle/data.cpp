@@ -29,11 +29,11 @@ Result<const Move *> moveOf(const Data &data, std::uint16_t id) {
 
 // The slot a battler in Bide's turns must use, the first holding a move of effect 26 (battle.md, Bide).
 std::optional<std::uint8_t> bideSlot(const Battler &b, const Data &data) {
-	if ((b.condition & bideTurns) == 0) {
+	if ((b.condition & kBideTurns) == 0) {
 		return std::nullopt;
 	}
 	for (std::uint8_t s = 0; s < 4; ++s) {
-		if (b.moves[s] != 0 && b.moves[s] < data.moves.size() && data.moves[b.moves[s]].effect == effect::bide) {
+		if (b.moves[s] != 0 && b.moves[s] < data.moves.size() && data.moves[b.moves[s]].effect == Effect::Bide) {
 			return s;
 		}
 	}
@@ -41,42 +41,46 @@ std::optional<std::uint8_t> bideSlot(const Battler &b, const Data &data) {
 }
 
 bool statLowering(const Move &m) {
-	return m.effect == effect::lowerAttack || m.effect == effect::lowerDefence;
+	return m.effect == Effect::LowerAttack || m.effect == Effect::LowerDefence;
 }
 
 std::optional<StatChange> statChange(const Move &m) {
 	// battle.md, Stat-stage moves: the effects with a stat-stage script; the numbers between them are other scripts.
-	switch (m.effect) {
-	case effect::raiseAttack: return StatChange{Attack, 1, true};
-	case effect::raiseDefence: return StatChange{Defence, 1, true};
-	case effect::raiseSpAttack: return StatChange{SpAttack, 1, true};
-	case effect::raiseEvasion: return StatChange{Evasion, 1, true};
-	case effect::lowerAttack: return StatChange{Attack, -1, false};
-	case effect::lowerDefence: return StatChange{Defence, -1, false};
-	case effect::lowerSpeed: return StatChange{Speed, -1, false};
-	case effect::lowerAccuracy: return StatChange{Accuracy, -1, false};
-	case effect::lowerEvasion: return StatChange{Evasion, -1, false};
-	case effect::sharplyRaiseAttack: return StatChange{Attack, 2, true};
-	case effect::sharplyRaiseDefence: return StatChange{Defence, 2, true};
-	case effect::sharplyRaiseSpeed: return StatChange{Speed, 2, true};
-	case effect::sharplyRaiseSpAttack: return StatChange{SpAttack, 2, true};
-	case effect::sharplyRaiseSpDefence: return StatChange{SpDefence, 2, true};
-	case effect::harshlyLowerAttack: return StatChange{Attack, -2, false};
-	case effect::harshlyLowerDefence: return StatChange{Defence, -2, false};
-	case effect::harshlyLowerSpeed: return StatChange{Speed, -2, false};
-	case effect::harshlyLowerSpDefence: return StatChange{SpDefence, -2, false};
-	case effect::defenseCurl: return StatChange{Defence, 1, true};  // Defense Curl
-	case effect::calmMind: return StatChange{SpAttack, 1, true, SpDefence};  // Calm Mind
+	switch (static_cast<Effect>(m.effect)) {
+	case Effect::RaiseAttack: return StatChange{Attack, 1, true};
+	case Effect::RaiseDefence: return StatChange{Defence, 1, true};
+	case Effect::RaiseSpAttack: return StatChange{SpAttack, 1, true};
+	case Effect::RaiseEvasion: return StatChange{Evasion, 1, true};
+	case Effect::LowerAttack: return StatChange{Attack, -1, false};
+	case Effect::LowerDefence: return StatChange{Defence, -1, false};
+	case Effect::LowerSpeed: return StatChange{Speed, -1, false};
+	case Effect::LowerAccuracy: return StatChange{Accuracy, -1, false};
+	case Effect::LowerEvasion: return StatChange{Evasion, -1, false};
+	case Effect::SharplyRaiseAttack: return StatChange{Attack, 2, true};
+	case Effect::SharplyRaiseDefence: return StatChange{Defence, 2, true};
+	case Effect::SharplyRaiseSpeed: return StatChange{Speed, 2, true};
+	case Effect::SharplyRaiseSpAttack: return StatChange{SpAttack, 2, true};
+	case Effect::SharplyRaiseSpDefence: return StatChange{SpDefence, 2, true};
+	case Effect::HarshlyLowerAttack: return StatChange{Attack, -2, false};
+	case Effect::HarshlyLowerDefence: return StatChange{Defence, -2, false};
+	case Effect::HarshlyLowerSpeed: return StatChange{Speed, -2, false};
+	case Effect::HarshlyLowerSpDefence: return StatChange{SpDefence, -2, false};
+	case Effect::DefenseCurl: return StatChange{Defence, 1, true};  // Defense Curl
+	case Effect::CalmMind: return StatChange{SpAttack, 1, true, SpDefence};  // Calm Mind
 	default: return std::nullopt;
 	}
 }
 
+bool lowersByChance(const Move &m) {
+	return m.effect >= raw(Effect::LowerAttackChance) && m.effect <= raw(Effect::LowerAccuracyChance);
+}
+
 bool damaging(const Move &m) {
-	return (m.effect == effect::plainDamage || m.effect == effect::priorityDamage || m.effect == effect::paralysisChance ||
-	        m.effect == effect::confusionChance || m.effect == effect::drain || m.effect == effect::flinchChance || m.effect == effect::recoil || m.effect == effect::neverMiss || m.effect == effect::poisonChance ||
-	        m.effect == effect::burnChance || m.effect == effect::burnAndThaw || m.effect == effect::stomp || m.effect == effect::trap || m.effect == effect::twister ||
-	        m.effect == effect::iceFang ||
-	        (m.effect >= effect::lowerAttackChance && m.effect <= effect::lowerAccuracyChance)) &&
+	return (m.effect == Effect::PlainDamage || m.effect == Effect::PriorityDamage || m.effect == Effect::ParalysisChance ||
+	        m.effect == Effect::ConfusionChance || m.effect == Effect::Drain || m.effect == Effect::FlinchChance || m.effect == Effect::Recoil || m.effect == Effect::NeverMiss || m.effect == Effect::PoisonChance ||
+	        m.effect == Effect::BurnChance || m.effect == Effect::BurnAndThaw || m.effect == Effect::Stomp || m.effect == Effect::Trap || m.effect == Effect::Twister ||
+	        m.effect == Effect::IceFang ||
+	        lowersByChance(m)) &&
 	       m.kind != 2 &&
 	       m.power > 0;
 }
@@ -99,7 +103,7 @@ Result<Data> readData(const rom::Image &image) {
 	}
 	const auto &overlays = image.overlays();
 	const auto ov = std::find_if(overlays.begin(), overlays.end(), [](const rom::Overlay &o) {
-		return o.id == formats::move::typeTableOverlay;
+		return o.id == formats::move::kTypeTableOverlay;
 	});
 	if (ov == overlays.end() || ov->compressed) {
 		return fail("battle: the type table's overlay is missing or compressed");
@@ -108,28 +112,28 @@ Result<Data> readData(const rom::Image &image) {
 	if (!code) {
 		return std::unexpected(code.error());
 	}
-	auto types = formats::move::readTypeTable(*code, formats::move::typeTableAddress - ov->ramAddress);
+	auto types = formats::move::readTypeTable(*code, formats::move::kTypeTableOffset);
 	if (!types) {
 		return std::unexpected(types.error());
 	}
 	data.types = std::move(*types);
-	if (lossRatesAddress < ov->ramAddress || !rom::fits(*code, lossRatesAddress - ov->ramAddress, data.lossRates.size())) {
+	if (!rom::fits(*code, kLossRatesOffset, data.lossRates.size())) {
 		return fail("battle: the loss rates lie outside the type table's overlay");
 	}
-	std::copy_n(code->begin() + (lossRatesAddress - ov->ramAddress), data.lossRates.size(), data.lossRates.begin());
+	std::copy_n(code->begin() + kLossRatesOffset, data.lossRates.size(), data.lossRates.begin());
 	auto personal = tree.archive("poketool/personal/pl_personal.narc");
 	auto learnsets = tree.archive("poketool/personal/wotbl.narc");
 	auto items = tree.archive("itemtool/itemdata/pl_item_data.narc");
 	if (!personal || !learnsets || !items) {
 		return std::unexpected(!personal ? personal.error() : !learnsets ? learnsets.error() : items.error());
 	}
-	constexpr std::size_t speciesCount = 494;  // 0 and 1-493 (species.md)
-	if (personal->size() < speciesCount || learnsets->size() < speciesCount) {
+	constexpr std::size_t kSpeciesCount = 494;  // 0 and 1-493 (species.md)
+	if (personal->size() < kSpeciesCount || learnsets->size() < kSpeciesCount) {
 		return fail("battle: fewer species records or learnsets than species");
 	}
-	data.species.resize(speciesCount);
-	data.learnsets.resize(speciesCount);
-	for (std::size_t i = 1; i < speciesCount; ++i) {
+	data.species.resize(kSpeciesCount);
+	data.learnsets.resize(kSpeciesCount);
+	for (std::size_t i = 1; i < kSpeciesCount; ++i) {
 		auto p = personal->member(i);
 		auto record = p ? formats::readSpecies(*p, items->size()) : Result<formats::SpeciesRecord>(std::unexpected(p.error()));
 		auto l = learnsets->member(i);
@@ -176,16 +180,16 @@ Result<Data> readData(const rom::Image &image) {
 		data.parties.push_back(std::move(*party));
 	}
 	const auto &arm9 = image.header().arm9;
-	if (std::size_t{arm9.romOffset} + arm9.size > image.bytes().size() || classGendersAddress < arm9.ramAddress ||
-	    !rom::fits(image.bytes().subspan(arm9.romOffset, arm9.size), classGendersAddress - arm9.ramAddress, classes)) {
+	if (std::size_t{arm9.romOffset} + arm9.size > image.bytes().size() ||
+	    !rom::fits(image.bytes().subspan(arm9.romOffset, arm9.size), kClassGendersOffset, classes)) {
 		return fail("battle: the trainer class table lies outside the ARM9 code");
 	}
-	const auto table = image.bytes().subspan(arm9.romOffset + (classGendersAddress - arm9.ramAddress), classes);
+	const auto table = image.bytes().subspan(arm9.romOffset + kClassGendersOffset, classes);
 	data.classGenders.assign(table.begin(), table.end());
-	if (prizeRatesAddress < ov->ramAddress || !rom::fits(*code, prizeRatesAddress - ov->ramAddress, classes)) {
+	if (!rom::fits(*code, kPrizeRatesOffset, classes)) {
 		return fail("battle: the prize rates lie outside the type table's overlay");
 	}
-	const auto rates = code->subspan(prizeRatesAddress - ov->ramAddress, classes);
+	const auto rates = code->subspan(kPrizeRatesOffset, classes);
 	data.prizeRates.assign(rates.begin(), rates.end());
 	return data;
 }

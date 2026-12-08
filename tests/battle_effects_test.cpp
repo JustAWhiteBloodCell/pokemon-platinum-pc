@@ -22,7 +22,7 @@ using namespace pt::test::battle;
 namespace {
 
 // Paralysis (battle.md, Paralysis): the chance draw after a hit, a quarter of the speed, and a draw before each move of
-// a paralysed battler that stops it one time in four, its PP kept.
+// a kParalysed battler that stops it one time in four, its PP kept.
 void paralysis() {
 	const Data d = data();
 	int paralysedSeeds = 0, stopped = 0;
@@ -40,7 +40,7 @@ void paralysis() {
 		const Action &shock = t->actions[0];
 		Lcg r{after(seed, 1 + 4 + 3)};
 		const bool chance = shock.hit && r.next() % 100 < 10;
-		PT_CHECK(shock.paralysedTarget == chance && (s.battlers[1].status == paralysed) == chance);
+		PT_CHECK(shock.paralysedTarget == chance && (s.battlers[1].status == kParalysed) == chance);
 		// Paralysed by the hit, the Starly draws before its own move the same turn; stopped, one pair follows.
 		const bool stoppedNow = t->fullyParalysed[1];
 		PT_CHECK(t->actions.size() == (stoppedNow ? 1u : 2u) && (!stoppedNow || chance));
@@ -49,7 +49,7 @@ void paralysis() {
 		stopped += stoppedNow;
 		PT_CHECK(!stoppedNow || s.battlers[1].pp[0] == 35);
 		paralysedSeeds += chance;
-		// Next turn the paralysed Starly is slower than the player still, and may be stopped.
+		// Next turn the kParalysed Starly is slower than the player still, and may be stopped.
 		if (!chance)
 			continue;
 		const std::uint32_t at = s.rng.state;
@@ -64,20 +64,20 @@ void paralysis() {
 	// The quartered speed puts a faster battler last.
 	BattleState q = wild(5);
 	q.battlers[1].speed = 40;
-	q.battlers[1].status = paralysed;
+	q.battlers[1].status = kParalysed;
 	q.battlers[1].hp = q.battlers[1].maxHp = 999;
 	auto qt = step(q, {}, d);
 	PT_CHECK(qt && !qt->actions.empty() && qt->actions[0].battler == 0);
 	Battler fast;
 	fast.speed = 41;
-	fast.status = paralysed;
+	fast.status = kParalysed;
 	PT_CHECK(orderSpeed(fast) == 10);
 	// Refused: another status, a run with a status, paralysis through Limber.
 	BattleState toxic = wild(5);
 	toxic.battlers[1].status = 0x80;
 	PT_CHECK(!step(toxic, {}, d));
 	BattleState running = wild(5);
-	running.battlers[0].status = paralysed;
+	running.battlers[0].status = kParalysed;
 	PT_CHECK(!step(running, {.run = true}, d));
 	int limberRefused = 0;
 	for (std::uint32_t seed = 0; seed < 300; ++seed) {
@@ -91,9 +91,9 @@ void paralysis() {
 	PT_CHECK(limberRefused > 10);
 	// The status word is kept by save and load.
 	BattleState kept = wild(5);
-	kept.battlers[0].status = paralysed;
+	kept.battlers[0].status = kParalysed;
 	auto back = load(save(kept));
-	PT_CHECK(back && back->battlers[0].status == paralysed);
+	PT_CHECK(back && back->battlers[0].status == kParalysed);
 }
 
 // Confusion (battle.md, Confusion): a length of 2-5 drawn once, a counter that falls before each move, a coin while it
@@ -167,13 +167,13 @@ void confusion() {
 		failed += t->actions[0].hit;
 	}
 	PT_CHECK(failed > 10);
-	// Refused: another condition bit, confused and paralysed, a run while confused.
+	// Refused: another condition bit, confused and kParalysed, a run while confused.
 	BattleState other = wild(5);
 	other.battlers[1].condition = 0x400;
 	PT_CHECK(!step(other, {}, d));
 	BattleState both = wild(5);
 	both.battlers[1].condition = 3;
-	both.battlers[1].status = paralysed;
+	both.battlers[1].status = kParalysed;
 	PT_CHECK(!step(both, {}, d));
 	BattleState running = wild(5);
 	running.battlers[0].condition = 3;
@@ -199,8 +199,8 @@ void drainHeal() {
 // a move at 0; Thunder Wave and Hypnosis fail on a battler with a status.
 void sleepAndWave() {
 	const Data d = data();
-	formats::move::Move hypnosis{.effect = effect::putToSleep, .kind = 2, .accuracy = 60};
-	formats::move::Move wave{.effect = effect::paralyse, .kind = 2, .type = 13, .accuracy = 100};
+	formats::move::Move hypnosis{.effect = raw(Effect::PutToSleep), .kind = 2, .accuracy = 60};
+	formats::move::Move wave{.effect = raw(Effect::Paralyse), .kind = 2, .type = 13, .accuracy = 100};
 	for (std::uint32_t seed = 0; seed < 32; ++seed) {
 		Battler b;
 		Lcg r{seed};
@@ -213,12 +213,12 @@ void sleepAndWave() {
 		PT_CHECK(!sleeps(b) && b.status == 0 && !sleeps(b));
 		Lcg again{seed};
 		Battler para;
-		para.status = paralysed;
+		para.status = kParalysed;
 		auto failed = inflict(again, para, hypnosis, d.types);
-		PT_CHECK(failed && !*failed && again.state == seed && para.status == paralysed);
+		PT_CHECK(failed && !*failed && again.state == seed && para.status == kParalysed);
 		Battler fresh;
 		auto shocked = inflict(again, fresh, wave, d.types);
-		PT_CHECK(shocked && *shocked && fresh.status == paralysed && again.state == seed);
+		PT_CHECK(shocked && *shocked && fresh.status == kParalysed && again.state == seed);
 	}
 	Battler insomniac;
 	insomniac.ability = 15;
@@ -228,12 +228,12 @@ void sleepAndWave() {
 
 // Burn and poison (battle.md, Burn and poison): one draw for the chance, made for a fainted target too; no status on
 // a battler that has one or whose type keeps it off; an eighth of the maximum HP at the turn's end, at least 1; a
-// burned attacker's physical damage halved before the 2 is added.
+// kBurned attacker's physical damage halved before the 2 is added.
 void burnAndPoison() {
 	const Data d = data();
-	Move ember = mv(effect::burnChance, 1, 40, 10, 100);
+	Move ember = mv(Effect::BurnChance, 1, 40, 10, 100);
 	ember.effectChance = 10;
-	Move sting = mv(effect::poisonChance, 0, 15, 3, 100);
+	Move sting = mv(Effect::PoisonChance, 0, 15, 3, 100);
 	sting.effectChance = 30;
 	int burns = 0;
 	for (std::uint32_t seed = 0; seed < 200; ++seed) {
@@ -242,7 +242,7 @@ void burnAndPoison() {
 		Lcg r{seed};
 		auto got = chanceToBurnOrPoison(r, user, target, ember);
 		const bool expected = Lcg{seed}.next() % 100 < 10;
-		PT_CHECK(got && *got == expected && r.state == after(seed, 1) && target.status == (expected ? burned : 0u));
+		PT_CHECK(got && *got == expected && r.state == after(seed, 1) && target.status == (expected ? kBurned : 0u));
 		burns += expected;
 		Battler fire = target, steel = target, sleeping = target, down = target;
 		fire.status = steel.status = sleeping.status = down.status = 0;
@@ -261,9 +261,9 @@ void burnAndPoison() {
 	Battler hurt;
 	hurt.hp = hurt.maxHp = 7;
 	PT_CHECK(residual(hurt) == 0);
-	hurt.status = poisoned;
+	hurt.status = kPoisoned;
 	PT_CHECK(residual(hurt) == 1);
-	hurt.status = burned;
+	hurt.status = kBurned;
 	hurt.maxHp = 80;
 	PT_CHECK(residual(hurt) == 10);
 	hurt.hp = 0;
@@ -271,7 +271,7 @@ void burnAndPoison() {
 	Battler attacker = measured(), defender = measured();
 	const Move tackle = mv(0, 0, 35, 0, 95);
 	auto plain = damage(attacker, defender, tackle, d.types, false, 100);
-	attacker.status = burned;
+	attacker.status = kBurned;
 	auto halved = damage(attacker, defender, tackle, d.types, false, 100);
 	const Move special = mv(0, 1, 40, 0, 100);
 	auto unburnedSpecial = damage(measured(), defender, special, d.types, false, 100);
@@ -333,9 +333,9 @@ void bideTurns3() {
 		s.battlers[0].hp = s.battlers[0].maxHp = 200;
 		s.battlers[1].hp = s.battlers[1].maxHp = 200;
 		auto t1 = step(s, {.enemySlot = 0}, d);
-		PT_CHECK(t1 && (s.battlers[0].condition & (bideLock | bideTurns)) == (bideLock | 0x200) && s.battlers[0].pp[0] == 34);
+		PT_CHECK(t1 && (s.battlers[0].condition & (kBideLock | kBideTurns)) == (kBideLock | 0x200) && s.battlers[0].pp[0] == 34);
 		auto t2 = step(s, {.enemySlot = 0}, d);
-		PT_CHECK(t2 && (s.battlers[0].condition & bideTurns) == 0x100 && s.battlers[0].pp[0] == 34);
+		PT_CHECK(t2 && (s.battlers[0].condition & kBideTurns) == 0x100 && s.battlers[0].pp[0] == 34);
 		const std::uint16_t taken = static_cast<std::uint16_t>(200 - s.battlers[0].hp);
 		auto t3 = step(s, {.enemySlot = 0}, d);
 		PT_CHECK(t3 && s.battlers[0].condition == 0 && t3->actions[0].battler == 0);
@@ -343,8 +343,8 @@ void bideTurns3() {
 	}
 	BattleState stopped = wild(3);
 	stopped.battlers[0].moves = {117, 33, 0, 0};
-	stopped.battlers[0].condition = bideLock | 0x200;
-	stopped.battlers[0].status = paralysed;
+	stopped.battlers[0].condition = kBideLock | 0x200;
+	stopped.battlers[0].status = kParalysed;
 	int ended = 0;
 	for (std::uint32_t seed = 0; seed < 40; ++seed) {
 		BattleState s = stopped;
@@ -413,18 +413,18 @@ void lockOnTurns() {
 // Freeze (battle.md, Freeze): one draw at the frozen battler's move, r % 5 == 0 thaws; Flame Wheel thaws it whatever
 // the draw. Ice Fang's chance draws before the target's HP, status and type are read.
 void freezing() {
-	const Move plain{.effect = 0, .kind = 0, .power = 40}, wheel{.effect = effect::burnAndThaw, .kind = 0, .power = 60};
-	const Move fang{.effect = effect::iceFang, .kind = 0, .power = 65, .type = 15, .effectChance = 10};
+	const Move plain{.effect = 0, .kind = 0, .power = 40}, wheel{.effect = raw(Effect::BurnAndThaw), .kind = 0, .power = 60};
+	const Move fang{.effect = raw(Effect::IceFang), .kind = 0, .power = 65, .type = 15, .effectChance = 10};
 	int thawed = 0;
 	for (std::uint32_t seed = 0; seed < 64; ++seed) {
 		Battler b;
-		b.status = freezeBit;
+		b.status = kFreezeBit;
 		Lcg r{seed};
 		const bool stays = staysFrozen(r, b, plain);
-		PT_CHECK(r.state == after(seed, 1) && stays == (Lcg{seed}.next() % 5 != 0) && ((b.status & freezeBit) != 0) == stays);
+		PT_CHECK(r.state == after(seed, 1) && stays == (Lcg{seed}.next() % 5 != 0) && ((b.status & kFreezeBit) != 0) == stays);
 		thawed += !stays;
 		Battler w;
-		w.status = freezeBit;
+		w.status = kFreezeBit;
 		Lcg rw{seed};
 		PT_CHECK(!staysFrozen(rw, w, wheel) && rw.state == after(seed, 1) && w.status == 0);
 		Battler awake;
@@ -434,14 +434,14 @@ void freezing() {
 		Battler user, target, ice, down, burnt;
 		target.hp = ice.hp = burnt.hp = 10;
 		ice.types = {15, 15};
-		burnt.status = burned;
+		burnt.status = kBurned;
 		const bool chance = Lcg{seed}.next() % 100 < 10;
 		for (Battler *t : {&target, &ice, &down, &burnt}) {
 			Lcg rf{seed};
 			auto frozen = chanceToFreeze(rf, user, *t, fang);
 			PT_CHECK(frozen && rf.state == after(seed, 1) && *frozen == (chance && t == &target));
 		}
-		PT_CHECK(((target.status & freezeBit) != 0) == chance && ice.status == 0 && burnt.status == burned);
+		PT_CHECK(((target.status & kFreezeBit) != 0) == chance && ice.status == 0 && burnt.status == kBurned);
 	}
 	PT_CHECK(thawed > 0 && thawed < 64);
 }
@@ -454,10 +454,10 @@ void wrapAndBind() {
 		b.hp = b.maxHp = 15;
 		Lcg r{seed};
 		hold(r, b);
-		const std::uint32_t turns = (b.condition & trapTurns) >> 13;
+		const std::uint32_t turns = (b.condition & kTrapTurns) >> 13;
 		PT_CHECK(r.state == after(seed, 1) && turns == Lcg{seed}.next() % 4u + 3u);
 		hold(r, b);
-		PT_CHECK(r.state == after(seed, 1) && (b.condition & trapTurns) >> 13 == turns);
+		PT_CHECK(r.state == after(seed, 1) && (b.condition & kTrapTurns) >> 13 == turns);
 		int losses = 0;
 		for (std::uint32_t end = 1; end <= turns; ++end) {
 			auto lost = squeeze(b);
@@ -467,7 +467,7 @@ void wrapAndBind() {
 				PT_CHECK(*lost == 1);  // 15 / 16 rounds to 0: at least 1
 			}
 		}
-		PT_CHECK(losses == static_cast<int>(turns) - 1 && (b.condition & trapTurns) == 0);
+		PT_CHECK(losses == static_cast<int>(turns) - 1 && (b.condition & kTrapTurns) == 0);
 	}
 	Battler down;
 	Lcg r{7};

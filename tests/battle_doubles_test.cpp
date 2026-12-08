@@ -256,7 +256,7 @@ void statMoves() {
 	fall.battlers[1].hp = 1;
 	fall.battlers[1].stages[Attack] = 4;
 	auto v = step(fall, {.player = {Choice{0, 1}, Choice{0, 3}}}, d);
-	PT_CHECK(v && fall.battlers[1].hp == 0 && fall.battlers[1].stages[Attack] == neutralStage);
+	PT_CHECK(v && fall.battlers[1].hp == 0 && fall.battlers[1].stages[Attack] == kNeutralStage);
 }
 
 // A fainted player battler with a member left waits after the turn; replace brings the member in.
@@ -475,8 +475,8 @@ void gamesTurns() {
 			threes += down == 1;
 			const std::array<std::uint16_t, 4> was{s.battlers[0].hp, s.battlers[1].hp, s.battlers[2].hp, s.battlers[3].hp};
 			// A foe in Bide's turns is not asked: the game's record keeps an old target for it (battle.md, Bide).
-			const std::array<bool, 4> locked{false, (s.battlers[1].condition & bideTurns) != 0, false,
-			                                 (s.battlers[3].condition & bideTurns) != 0};
+			const std::array<bool, 4> locked{false, (s.battlers[1].condition & kBideTurns) != 0, false,
+			                                 (s.battlers[3].condition & kBideTurns) != 0};
 			auto t = step(s, {.player = {Choice{want.slots[0], want.targets[0]}, Choice{want.slots[2], want.targets[2]}}},
 			              *d);
 			carried = s;
@@ -564,7 +564,7 @@ void gamesTurns() {
 	std::printf("battle_doubles_test: %zu of %zu recorded turns the same, %zu refused; %zu levels gained, "
 	            "%zu enemy choices, %zu "
 	            "retargets, %zu spread hits, %zu misses, %zu critical hits, %zu faints, %zu turns with a battler down, "
-	            "%zu replacements, %zu paralysed, %zu fully paralysed, %zu confused, %zu hurt in confusion, %zu drains, %zu flinch chances passed, %zu burned or poisoned, %zu losses to poison or a burn, %zu to a hold, %zu stat drops by chance, %zu Bide releases, %zu put to sleep, paralysed or confused by a status move, %zu strikes of multi-hit moves, %zu turns asleep, %zu turns frozen\n",
+	            "%zu replacements, %zu kParalysed, %zu fully kParalysed, %zu confused, %zu hurt in confusion, %zu drains, %zu flinch chances passed, %zu kBurned or kPoisoned, %zu losses to poison or a burn, %zu to a hold, %zu stat drops by chance, %zu Bide releases, %zu put to sleep, kParalysed or confused by a status move, %zu strikes of multi-hit moves, %zu turns asleep, %zu turns frozen\n",
 	            same, played, refused, levels, choices, retargets, spread, misses, criticals, faints, threes,
 	            replacements, paralyses, fullyParalysed, confused, hurt, drains, flinches, statuses, residuals, squeezes, drops, bides, inflicted, strikes, slept, frozen);
 	PT_CHECK(played > 0 && same == played);

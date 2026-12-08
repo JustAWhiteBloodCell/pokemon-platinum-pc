@@ -20,7 +20,7 @@ namespace {
 
 // The trainer AI's damage estimate for flags 1 and 7: no critical hit, the highest random factor (battle.md, flags).
 Result<std::uint16_t> estimate(const Battler &attacker, const Battler &defender, const Move &m, const Data &data) {
-	return damage(attacker, defender, m, data.types, false, randomTop);
+	return damage(attacker, defender, m, data.types, false, kRandomTop);
 }
 
 }  // namespace
@@ -30,8 +30,8 @@ namespace {
 // The trainer AI's damaging moves: a multi-hit move counts as one strike, and level damage as the level (battle.md,
 // The enemy's choice: multi-hit and level damage).
 bool aiDamaging(const Move &m) {
-	return damaging(m) || (m.effect == effect::multiHit && m.kind != kind::status && m.power > 1) || m.effect == effect::levelDamage ||
-	       m.effect == effect::sonicBoom;
+	return damaging(m) || (m.effect == Effect::MultiHit && m.kind != MoveKind::Status && m.power > 1) || m.effect == Effect::LevelDamage ||
+	       m.effect == Effect::SonicBoom;
 }
 
 }  // namespace
@@ -39,11 +39,11 @@ bool aiDamaging(const Move &m) {
 namespace {
 
 Result<std::uint16_t> aiEstimate(const Battler &attacker, const Battler &defender, const Move &m, const Data &data) {
-	if (m.effect == effect::levelDamage) {
+	if (m.effect == Effect::LevelDamage) {
 		return attacker.level;
 	}
-	if (m.effect == effect::sonicBoom) {
-		return sonicBoomDamage;
+	if (m.effect == Effect::SonicBoom) {
+		return kSonicBoomDamage;
 	}
 	return estimate(attacker, defender, m, data);
 }
@@ -55,9 +55,9 @@ namespace {
 // The switch-out test's numbers (battle.md, The trainer's switch-out test): moves that cannot touch, 1 in 3 going on
 // to the absorbing-ability test, 9 in 10 staying in for each super-effective move, and the stages raised that keep it
 // in.
-constexpr int uselessMoves = 2;
-constexpr std::uint32_t absorbOdds = 3, stayOdds = 10;
-constexpr int raisedStages = 4;
+constexpr int kUselessMoves = 2;
+constexpr std::uint32_t kAbsorbOdds = 3, kStayOdds = 10;
+constexpr int kRaisedStages = 4;
 
 // The trainer AI's test whether to switch out, before its move choice (battle.md, The trainer's switch-out test): its
 // tests in the game's order, with their draws. The reserve it switches to, if it does.
@@ -67,18 +67,18 @@ Result<std::optional<std::size_t>> switchTest(BattleState &state, const Data &da
 		return Decision{};
 	}
 	const Battler &self = state.battlers[1], &target = state.battlers[0];
-	if ((self.condition & trapTurns) != 0) {
+	if ((self.condition & kTrapTurns) != 0) {
 		return Decision{};  // held: no switch, and the test's first step (battle.md, Wrap and Bind)
 	}
 	const std::span<const Battler> reserves(state.reserve.data(), state.reserves);
-	if (target.ability == ability::shadowTag || target.ability == ability::arenaTrap || target.ability == ability::wonderGuard ||
-	    target.ability == ability::levitate || target.ability == ability::normalize ||
-	    (target.ability == ability::magnetPull && (self.types[0] == type::steel || self.types[1] == type::steel))) {
+	if (target.ability == Ability::ShadowTag || target.ability == Ability::ArenaTrap || target.ability == Ability::WonderGuard ||
+	    target.ability == Ability::Levitate || target.ability == Ability::Normalize ||
+	    (target.ability == Ability::MagnetPull && (self.types[0] == Type::Steel || self.types[1] == Type::Steel))) {
 		return std::unexpected(Error{std::format(
 			"battle: the trainer's switch-out test against ability {} is not measured", target.ability)});
 	}
 	for (const Battler &r : reserves) {
-		if (r.item != 0 || r.ability == ability::wonderGuard || r.ability == ability::levitate || r.ability == ability::normalize) {
+		if (r.item != 0 || r.ability == Ability::WonderGuard || r.ability == Ability::Levitate || r.ability == Ability::Normalize) {
 			return std::unexpected(Error{"battle: the trainer's switch-out test with a reserve holding an item, or with "
 			                             "Wonder Guard, Levitate or Normalize, is not measured"});
 		}
@@ -103,7 +103,7 @@ Result<std::optional<std::size_t>> switchTest(BattleState &state, const Data &da
 		effective[s] = (flags & superFlag) != 0;
 		any = any || effective[s];
 	}
-	if (touching == 0 && useless >= uselessMoves) {
+	if (touching == 0 && useless >= kUselessMoves) {
 		return std::unexpected(Error{"battle: the trainer's test of moves that cannot touch the opponent is not played"});
 	}
 	// The last move used on the battler, for the absorbing-ability test and test h.
@@ -119,20 +119,25 @@ Result<std::optional<std::size_t>> switchTest(BattleState &state, const Data &da
 		return std::unexpected(Error{"battle: the trainer's switch-out test after the player's switch is not measured"});
 	};
 	// The absorbing-ability test: with a super-effective move, 1 in 3 goes on.
-	constexpr std::array<std::uint8_t, 3> absorbing{ability::voltAbsorb, ability::waterAbsorb, ability::flashFire};
-	const bool absorber = std::ranges::any_of(reserves, [&](const Battler &r) {
-		return std::ranges::find(absorbing, r.ability) != absorbing.end();
+	const bool absorber = std::ranges::any_of(reserves, [](const Battler &r) {
+		return r.ability == Ability::VoltAbsorb || r.ability == Ability::WaterAbsorb || r.ability == Ability::FlashFire;
 	});
-	if ((!any || state.rng.next() % absorbOdds == 0) && absorber) {
+	if ((!any || state.rng.next() % kAbsorbOdds == 0) && absorber) {
 		if (state.lastMoveUnknown) {
 			return unknown();
 		}
-		constexpr std::array<std::pair<std::uint8_t, std::uint8_t>, 3> absorbs{
-		    {{type::fire, ability::flashFire}, {type::water, ability::waterAbsorb}, {type::electric, ability::voltAbsorb}}};
-		const auto ability = last == nullptr ? absorbs.end() : std::ranges::find(absorbs, last->type, &std::pair<std::uint8_t, std::uint8_t>::first);
-		if (ability != absorbs.end() && self.ability != ability->second) {
+		struct Absorb {
+			Type type;
+			Ability ability;
+		};
+		constexpr std::array<Absorb, 3> absorbs{
+			{{Type::Fire, Ability::FlashFire}, {Type::Water, Ability::WaterAbsorb}, {Type::Electric, Ability::VoltAbsorb}}};
+		const auto ability = last == nullptr ? absorbs.end() : std::ranges::find_if(absorbs, [&](const Absorb &a) {
+			return last->type == a.type;
+		});
+		if (ability != absorbs.end() && !(self.ability == ability->ability)) {
 			for (std::size_t r = 0; r < reserves.size(); ++r) {
-				if (reserves[r].ability == ability->second && (state.rng.next() & 1) == 1) {
+				if (reserves[r].ability == ability->ability && (state.rng.next() & 1) == 1) {
 					return Decision{r};
 				}
 			}
@@ -141,16 +146,16 @@ Result<std::optional<std::size_t>> switchTest(BattleState &state, const Data &da
 	// Test e needs a sleeping Pokémon, which no battle here has. The stay-in test: each super-effective move keeps
 	// the battler in 9 times in 10.
 	for (std::size_t s = 0; s < 4; ++s) {
-		if (effective[s] && state.rng.next() % stayOdds != 0) {
+		if (effective[s] && state.rng.next() % kStayOdds != 0) {
 			return Decision{};
 		}
 	}
 	// Test g: stages raised by 4 or more in all keep it in.
 	int raised = 0;
 	for (const std::uint8_t stage : self.stages) {
-		raised += stage > neutralStage ? stage - neutralStage : 0;
+		raised += stage > kNeutralStage ? stage - kNeutralStage : 0;
 	}
-	if (raised >= raisedStages) {
+	if (raised >= kRaisedStages) {
 		return Decision{};
 	}
 	// Test h: a reserve that takes the last move with no effect (1 in 2), then one that resists it (1 in 3), and has a
@@ -239,19 +244,19 @@ namespace {
 // The damage the trainer's AI expects a move to deal (battle.md, The trainer's next Pokémon): the fainted battler's
 // level, stats, stages and types, the opponent's, no random factor and no critical hit.
 std::uint32_t matchupEstimate(const Battler &attacker, const Battler &defender, const Move &move, const TypeTable &types) {
-	const bool physical = move.kind == kind::physical;
+	const bool physical = move.kind == MoveKind::Physical;
 	const std::uint64_t attack =
 		staged(physical ? attacker.attack : attacker.spAttack, attacker.stages[physical ? Attack : SpAttack]);
 	const std::uint64_t defence =
 		staged(physical ? defender.defence : defender.spDefence, defender.stages[physical ? Defence : SpDefence]);
-	std::uint64_t x = attack * move.power * (attacker.level * 2u / 5 + 2);
-	x = (defence == 0 ? 0 : x / defence) / 50 + 2;
+	std::uint64_t x = attack * move.power * (attacker.level * kLevelScale / kLevelShare + kLevelBase);
+	x = (defence == 0 ? 0 : x / defence) / kFormulaDivisor + kFormulaBase;
 	if (move.type == attacker.types[0] || move.type == attacker.types[1]) {
-		x = x * 15 / 10;
+		x = x * kBoostTenths / kFactorUnit;
 	}
 	for (const auto &row : types.rows) {
 		if (row.attacker == move.type && (row.defender == defender.types[0] || row.defender == defender.types[1])) {
-			x = x * row.factor / 10;
+			x = x * row.factor / kFactorUnit;
 		}
 	}
 	return static_cast<std::uint32_t>(std::min<std::uint64_t>(x, 0xFFFFFFFF));
@@ -270,9 +275,9 @@ Result<std::size_t> nextMember(std::span<const Battler> party, const Battler &fa
 	if (left.empty()) {
 		return fail("battle: no member of the trainer's party can fight");
 	}
-	if (fainted.item != 0 || opponent.item != 0 || fainted.ability == ability::adaptability || fainted.ability == ability::normalize ||
-	    opponent.ability == ability::levitate || fainted.stages[Attack] > maxStage || fainted.stages[SpAttack] > maxStage ||
-	    opponent.stages[Defence] > maxStage || opponent.stages[SpDefence] > maxStage) {
+	if (fainted.item != 0 || opponent.item != 0 || fainted.ability == Ability::Adaptability || fainted.ability == Ability::Normalize ||
+	    opponent.ability == Ability::Levitate || fainted.stages[Attack] > kMaxStage || fainted.stages[SpAttack] > kMaxStage ||
+	    opponent.stages[Defence] > kMaxStage || opponent.stages[SpDefence] > kMaxStage) {
 		return fail("battle: the trainer's estimate with a held item, Adaptability, Normalize, Levitate or a stage above "
 		            "12 is not played");
 	}
@@ -291,8 +296,8 @@ Result<std::size_t> nextMember(std::span<const Battler> party, const Battler &fa
 		for (std::size_t k = 0; k < standing.size(); ++k) {
 			const Battler &b = party[standing[k]];
 			const std::uint32_t score =
-				typeScore(b.types[0], opponent.types, data.types, neutralScore) +
-				typeScore(b.types[1], opponent.types, data.types, neutralScore);
+				typeScore(b.types[0], opponent.types, data.types, kNeutralScore) +
+				typeScore(b.types[1], opponent.types, data.types, kNeutralScore);
 			if (k == 0 || score > bestScore) {
 				best = k;
 				bestScore = score;
@@ -346,30 +351,30 @@ Result<std::uint8_t> chooseEnemy(BattleState &state, const Data &data) {
 
 namespace {
 
-// The HP shares, in percent of the maximum, the flag 2 blocks compare (battle.md, Flag 2).
-constexpr std::uint32_t hpHealthy = 90, hpHurt = 70, hpLow = 40;
+// The HP shares, in kPercent of the maximum, the flag 2 blocks compare (battle.md, Flag 2).
+constexpr std::uint32_t kHpHealthy = 90, kHpHurt = 70, kHpLow = 40;
 // A target stage the flag 2 blocks call low (battle.md, Flag 2).
-constexpr std::uint8_t lowStage = 3, lowAccuracy = 4;
+constexpr std::uint8_t kLowStage = 3, kLowAccuracy = 4;
 // The score steps of flags 2, 3, 5 and 10 (battle.md, Flag 2; Flag 3; Flag 5; Flag 10).
-constexpr int favour = 2, disfavour = -2, slowerDrop = -3;
+constexpr int kFavour = 2, kDisfavour = -2, kSlowerDrop = -3;
 // Bide's own HP threshold under flag 2 (battle.md, Bide).
-constexpr std::uint32_t bideHealthy = 90;
+constexpr std::uint32_t kBideHealthy = 90;
 
 // The chance steps' thresholds (battle.md, Flag 2; Flag 3; Flag 5; Flag 7; Flag 10): a step passes when the draw's low
 // byte is at least it.
-constexpr std::uint8_t halfOdds = 128, flag2Odds = 50, speedOdds = 70, accuracyHurtOdds = 70, accuracyOdds = 100, ownAccuracyOdds = 80,
-                       setupOdds = 80, statusOdds = 100, resistedOdds = 64, quickOdds = 50, superOdds = 100,
-                       fourTimesOdds = 64;
+constexpr std::uint8_t kHalfOdds = 128, kFlag2Odds = 50, kSpeedOdds = 70, kAccuracyHurtOdds = 70, kAccuracyOdds = 100, kOwnAccuracyOdds = 80,
+                       kSetupOdds = 80, kStatusOdds = 100, kResistedOdds = 64, kQuickOdds = 50, kSuperOdds = 100,
+                       kFourTimesOdds = 64;
 
 // The effects flag 10 favours (battle.md, Flag 10).
-constexpr std::array<std::uint16_t, 12> setupListed{
-	effect::putToSleep,          effect::lowerAttack,         effect::lowerDefence,      effect::lowerAccuracy,
-	effect::lowerEvasion,        effect::confuse,             effect::harshlyLowerAttack, effect::harshlyLowerDefence,
-	effect::harshlyLowerSpeed,   effect::harshlyLowerSpDefence, effect::poison,         effect::paralyse};
+constexpr std::array<Effect, 12> kSetupListed{
+	Effect::PutToSleep,          Effect::LowerAttack,         Effect::LowerDefence,      Effect::LowerAccuracy,
+	Effect::LowerEvasion,        Effect::Confuse,             Effect::HarshlyLowerAttack, Effect::HarshlyLowerDefence,
+	Effect::HarshlyLowerSpeed,   Effect::HarshlyLowerSpDefence, Effect::Poison,         Effect::Paralyse};
 
 // The abilities flag 0 reads against sleep and Thunder Wave, which the engine refuses (battle.md, Sleep).
-constexpr std::array<std::uint8_t, 6> statusBlocks{ability::insomnia,   ability::vitalSpirit, ability::limber,
-                                                   ability::voltAbsorb, ability::motorDrive,  ability::magicGuard};
+constexpr std::array<Ability, 6> kStatusBlocks{Ability::Insomnia,   Ability::VitalSpirit, Ability::Limber,
+                                                   Ability::VoltAbsorb, Ability::MotorDrive,  Ability::MagicGuard};
 
 // What a flag's unit reads and writes: the battlers, the moves and their estimates, and the scores.
 struct Scoring {
@@ -386,7 +391,7 @@ struct Scoring {
 
 	// A chance step on slot `s`: one draw, and `change` when it passes.
 	bool chance(std::size_t s, std::uint8_t threshold, int change) {
-		const bool passed = (rng.next() & chanceMask) >= threshold;
+		const bool passed = (rng.next() & kChanceMask) >= threshold;
 		if (passed) {
 			score[s] += change;
 		}
@@ -397,7 +402,7 @@ struct Scoring {
 using FlagUnit = Result<void> (*)(Scoring &, std::size_t slot, const Move &m);
 
 std::uint32_t hpPercent(const Battler &b) {
-	return b.hp * percent / b.maxHp;
+	return b.hp * kPercent / b.maxHp;
 }
 
 // Whether the AI's scoring of move `m` at `target` is measured (battle.md, The enemy's choice); refused by name if
@@ -405,51 +410,51 @@ std::uint32_t hpPercent(const Battler &b) {
 Result<void> measured(const Battler &self, const Battler &target, std::uint16_t id, const Move &m, std::uint32_t flags,
                       const Data &data) {
 	const std::uint16_t e = m.effect;
-	if (!aiDamaging(m) && !statChange(m) && e != effect::confuse && e != effect::putToSleep && e != effect::paralyse &&
-	    e != effect::bide && e != effect::luckyChant && e != effect::lockOn && e != effect::teleport) {
+	if (!aiDamaging(m) && !statChange(m) && e != Effect::Confuse && e != Effect::PutToSleep && e != Effect::Paralyse &&
+	    e != Effect::Bide && e != Effect::LuckyChant && e != Effect::LockOn && e != Effect::Teleport) {
 		return fail(std::format("battle: the trainer AI with a move of effect {} is not measured", e));
 	}
-	if (e == effect::recoil) {
+	if (e == Effect::Recoil) {
 		return fail("battle: the trainer AI with a recoil move is not measured");
 	}
-	if ((e == effect::luckyChant || e == effect::lockOn || e == effect::teleport) && (flags & ~aiFlag::chantFlags) != 0) {
+	if ((e == Effect::LuckyChant || e == Effect::LockOn || e == Effect::Teleport) && (flags & ~aiFlag::kChantFlags) != 0) {
 		return fail("battle: the trainer AI with Lucky Chant, Lock-On or Teleport under flags past 0, 1, 5 and 7 is not "
 		            "measured");
 	}
-	if (e == effect::levelDamage && id != move::seismicToss && id != move::nightShade) {
+	if (e == Effect::LevelDamage && id != MoveId::SeismicToss && id != MoveId::NightShade) {
 		return fail(std::format("battle: the trainer AI with move {} of effect 87 is not measured", id));
 	}
-	if (e == effect::sonicBoom && id != move::sonicBoom) {
+	if (e == Effect::SonicBoom && id != MoveId::SonicBoom) {
 		return fail(std::format("battle: the trainer AI with move {} of effect 130 is not measured", id));
 	}
-	if ((e == effect::multiHit || e == effect::levelDamage || e == effect::sonicBoom) &&
-	    (untouched(m, target, data.types) || target.ability == ability::wonderGuard)) {
+	if ((e == Effect::MultiHit || e == Effect::LevelDamage || e == Effect::SonicBoom) &&
+	    (untouched(m, target, data.types) || target.ability == Ability::WonderGuard)) {
 		return fail("battle: the trainer AI with a multi-hit or level-damage move at a target it cannot touch, or at "
 		            "Wonder Guard, is not measured");
 	}
-	if (e == effect::neverMiss && (flags & ~aiFlag::chantFlags) != 0) {
+	if (e == Effect::NeverMiss && (flags & ~aiFlag::kChantFlags) != 0) {
 		return fail("battle: the trainer AI with a move of effect 17 under flags past 0, 1, 5 and 7 is not measured");
 	}
-	if (e == effect::bide && ((flags & ~aiFlag::bideFlags) != 0 || target.types[0] == type::ghost ||
-	                          target.types[1] == type::ghost || target.ability == ability::wonderGuard)) {
+	if (e == Effect::Bide && ((flags & ~aiFlag::kBideFlags) != 0 || target.types[0] == Type::Ghost ||
+	                          target.types[1] == Type::Ghost || target.ability == Ability::WonderGuard)) {
 		return fail("battle: the trainer AI with Bide under flags past 0, 1, 2 and 7, or at a Ghost type or Wonder "
 		            "Guard, is not measured");
 	}
-	const bool expert = aiFlag::has(flags, aiFlag::expert);
-	if (e == effect::lowerSpeedChance && expert) {
+	const bool expert = aiFlag::has(flags, aiFlag::Bit::Expert);
+	if (e == Effect::LowerSpeedChance && expert) {
 		return fail("battle: trainer AI flag 2 with a speed-drop chance (effect 70) is not measured");
 	}
-	if (e == effect::drain && expert && typeScore(m.type, target.types, data.types, neutralScore) <= halfScore) {
+	if (e == Effect::Drain && expert && typeScore(m.type, target.types, data.types, kNeutralScore) <= kHalfScore) {
 		return fail("battle: trainer AI flag 2 with a resisted drain move is not measured");
 	}
-	if ((e == effect::putToSleep || e == effect::paralyse) &&
-	    (std::ranges::contains(statusBlocks, target.ability) ||
-	     (e == effect::paralyse && (effectFlags(m.type, target.types, data.types) & noneFlag) != 0))) {
+	if ((e == Effect::PutToSleep || e == Effect::Paralyse) &&
+	    (std::ranges::any_of(kStatusBlocks, [&](Ability a) { return target.ability == a; }) ||
+	     (e == Effect::Paralyse && (effectFlags(m.type, target.types, data.types) & noneFlag) != 0))) {
 		return fail(std::format("battle: the trainer AI with effect {} on ability {} or an immune type is not measured",
 		                        e, target.ability));
 	}
-	if (e == effect::confuse && (expert || aiFlag::has(flags, aiFlag::flag8) || aiFlag::has(flags, aiFlag::setupList) ||
-	                             target.ability == ability::ownTempo)) {
+	if (e == Effect::Confuse && (expert || aiFlag::has(flags, aiFlag::Bit::Flag8) || aiFlag::has(flags, aiFlag::Bit::SetupList) ||
+	                             target.ability == Ability::OwnTempo)) {
 		return fail("battle: the trainer AI with a confusing move under flag 2, 8 or 10, or on Own Tempo, is not "
 		            "measured");
 	}
@@ -457,7 +462,7 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	if (!change) {
 		return {};
 	}
-	if (change->also != Hp && aiFlag::has(flags, aiFlag::setup)) {
+	if (change->also != Hp && aiFlag::has(flags, aiFlag::Bit::Setup)) {
 		return fail("battle: trainer AI flag 3 with Calm Mind is not measured");
 	}
 	if (change->self && expert) {
@@ -467,7 +472,7 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 		// Flag 2 reads the class of the target's main move: only a target whose damaging moves are all physical is
 		// measured (battle.md, Flag 2).
 		for (const std::uint16_t known : target.moves) {
-			if (known != 0 && known < data.moves.size() && data.moves[known].kind == kind::special &&
+			if (known != 0 && known < data.moves.size() && data.moves[known].kind == MoveKind::Special &&
 			    data.moves[known].power > 0) {
 				return fail("battle: trainer AI flag 2 with a stat drop at a target with a special move is not measured");
 			}
@@ -479,8 +484,8 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	}
 	const bool aim = change->stage == Accuracy || change->stage == Evasion;
 	if (!statLowering(m) &&
-	    (self.ability == ability::simple ||
-	     (aim && (self.ability == ability::noGuard || target.ability == ability::noGuard)))) {
+	    (self.ability == Ability::Simple ||
+	     (aim && (self.ability == Ability::NoGuard || target.ability == Ability::NoGuard)))) {
 		return fail(std::format("battle: the trainer AI with ability {} or {} and a stat move is not measured",
 		                        self.ability, target.ability));
 	}
@@ -491,33 +496,33 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 // Lock-On; Calm Mind).
 Result<void> scoreBasic(Scoring &c, std::size_t s, const Move &m) {
 	const Battler &self = c.self, &target = c.target;
-	if (m.effect == effect::confuse && (target.condition & confusionTurns) != 0) {
-		c.score[s] += score::confused;
+	if (m.effect == Effect::Confuse && (target.condition & kConfusionTurns) != 0) {
+		c.score[s] += score::kConfused;
 	}
-	if ((m.effect == effect::putToSleep || m.effect == effect::paralyse) && target.status != 0) {
-		c.score[s] += score::useless;
+	if ((m.effect == Effect::PutToSleep || m.effect == Effect::Paralyse) && target.status != 0) {
+		c.score[s] += score::kUseless;
 	}
-	if (m.effect == effect::teleport || (m.effect == effect::luckyChant && c.chanting)) {
-		c.score[s] += score::useless;
+	if (m.effect == Effect::Teleport || (m.effect == Effect::LuckyChant && c.chanting)) {
+		c.score[s] += score::kUseless;
 	}
-	if (m.effect == effect::lockOn &&
-	    (c.targetLocked || self.ability == ability::noGuard || target.ability == ability::noGuard)) {
-		c.score[s] += score::useless;
+	if (m.effect == Effect::LockOn &&
+	    (c.targetLocked || self.ability == Ability::NoGuard || target.ability == Ability::NoGuard)) {
+		c.score[s] += score::kUseless;
 	}
 	const auto change = statChange(m);
 	if (!change) {
 		return {};
 	}
-	if (change->also != Hp && self.stages[change->also] == maxStage && self.stages[change->stage] != maxStage) {
-		c.score[s] += score::calmMindHalf;
-	} else if (change->self ? self.stages[change->stage] == maxStage : target.stages[change->stage] == minStage) {
-		c.score[s] += score::useless;
+	if (change->also != Hp && self.stages[change->also] == kMaxStage && self.stages[change->stage] != kMaxStage) {
+		c.score[s] += score::kCalmMindHalf;
+	} else if (change->self ? self.stages[change->stage] == kMaxStage : target.stages[change->stage] == kMinStage) {
+		c.score[s] += score::kUseless;
 	} else if (!change->self) {
 		auto blocked = keptByAbility(target, change->stage);
 		if (!blocked) {
 			return std::unexpected(blocked.error());
 		}
-		c.score[s] += *blocked ? score::useless : 0;
+		c.score[s] += *blocked ? score::kUseless : 0;
 	}
 	return {};
 }
@@ -528,10 +533,10 @@ Result<void> scoreAttack(Scoring &c, std::size_t s, const Move &m) {
 		return {};
 	}
 	if (c.estimated[s] >= c.target.hp) {
-		c.score[s] += m.effect == effect::priorityDamage ? score::quickKnockOut : score::knockOut;
+		c.score[s] += m.effect == Effect::PriorityDamage ? score::kQuickKnockOut : score::kKnockOut;
 	} else if (c.estimated[s] < c.best) {
-		c.score[s] += score::weaker;
-	} else if (typeScore(m.type, c.target.types, c.data.types, neutralScore) == fourTimesScore) {
+		c.score[s] += score::kWeaker;
+	} else if (typeScore(m.type, c.target.types, c.data.types, kNeutralScore) == kFourTimesScore) {
 		return fail("battle: trainer AI flag 1 with a four-times effective move short of a knock-out is not measured");
 	}
 	return {};
@@ -541,20 +546,20 @@ Result<void> scoreAttack(Scoring &c, std::size_t s, const Move &m) {
 Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 	const Battler &self = c.self, &target = c.target;
 	const std::uint32_t own = hpPercent(self), theirs = hpPercent(target);
-	if (m.effect == effect::bide && own <= bideHealthy) {
-		c.score[s] += disfavour;
+	if (m.effect == Effect::Bide && own <= kBideHealthy) {
+		c.score[s] += kDisfavour;
 	}
 	const auto change = statChange(m);
 	if (!change || change->self) {
 		return {};
 	}
-	const int hurtTarget = theirs <= hpHurt ? disfavour : 0;
+	const int hurtTarget = theirs <= kHpHurt ? kDisfavour : 0;
 	switch (change->stage) {
 	case Attack:
-		if (target.stages[Attack] != neutralStage) {
-			c.score[s] -= own > hpHealthy ? 1 : favour;
-			if (target.stages[Attack] <= lowStage) {
-				c.chance(s, flag2Odds, disfavour);
+		if (target.stages[Attack] != kNeutralStage) {
+			c.score[s] -= own > kHpHealthy ? 1 : kFavour;
+			if (target.stages[Attack] <= kLowStage) {
+				c.chance(s, kFlag2Odds, kDisfavour);
 			}
 		}
 		c.score[s] += hurtTarget;
@@ -562,30 +567,30 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 	case Defence:
 	case SpDefence:
 	case Evasion:
-		if (own < hpHurt || target.stages[change->stage] <= lowStage) {
-			c.chance(s, flag2Odds, disfavour);
+		if (own < kHpHurt || target.stages[change->stage] <= kLowStage) {
+			c.chance(s, kFlag2Odds, kDisfavour);
 		}
 		c.score[s] += hurtTarget;
 		break;
 	case Speed:
 		if (orderSpeed(target) > orderSpeed(self)) {
-			c.chance(s, speedOdds, favour);
+			c.chance(s, kSpeedOdds, kFavour);
 		} else {
-			c.score[s] += slowerDrop;
+			c.score[s] += kSlowerDrop;
 		}
 		break;
 	case Accuracy:
-		if (own < hpHurt || theirs <= hpHurt) {
-			c.chance(s, accuracyOdds, -1);
+		if (own < kHpHurt || theirs <= kHpHurt) {
+			c.chance(s, kAccuracyOdds, -1);
 		}
-		if (self.stages[Accuracy] <= lowAccuracy) {
-			c.chance(s, ownAccuracyOdds, disfavour);
+		if (self.stages[Accuracy] <= kLowAccuracy) {
+			c.chance(s, kOwnAccuracyOdds, kDisfavour);
 		}
-		if (own <= hpHurt && target.stages[Accuracy] != neutralStage) {
-			if (own < hpLow || theirs < hpLow) {
-				c.score[s] += disfavour;
+		if (own <= kHpHurt && target.stages[Accuracy] != kNeutralStage) {
+			if (own < kHpLow || theirs < kHpLow) {
+				c.score[s] += kDisfavour;
 			} else {
-				c.chance(s, accuracyHurtOdds, disfavour);
+				c.chance(s, kAccuracyHurtOdds, kDisfavour);
 			}
 		}
 		break;
@@ -596,8 +601,8 @@ Result<void> scoreExpert(Scoring &c, std::size_t s, const Move &m) {
 
 // Flag 3: on the first turn only, the set-up effects of its list (battle.md, Flag 3).
 Result<void> scoreSetup(Scoring &c, std::size_t s, const Move &m) {
-	if (c.turn == 0 && (statChange(m) || m.effect == effect::confuse || m.effect == effect::paralyse)) {
-		c.chance(s, setupOdds, favour);
+	if (c.turn == 0 && (statChange(m) || m.effect == Effect::Confuse || m.effect == Effect::Paralyse)) {
+		c.chance(s, kSetupOdds, kFavour);
 	}
 	return {};
 }
@@ -605,7 +610,7 @@ Result<void> scoreSetup(Scoring &c, std::size_t s, const Move &m) {
 // Flag 5: status moves (battle.md, Flag 5).
 Result<void> scoreStatus(Scoring &c, std::size_t s, const Move &m) {
 	if (!aiDamaging(m)) {
-		c.chance(s, statusOdds, favour);
+		c.chance(s, kStatusOdds, kFavour);
 	}
 	return {};
 }
@@ -615,40 +620,40 @@ Result<void> scoreStrongest(Scoring &c, std::size_t s, const Move &m) {
 	if (statLowering(m) || !aiDamaging(m) || c.estimated[s] == 0) {
 		return {};
 	}
-	const std::uint32_t factor = typeScore(m.type, c.target.types, c.data.types, neutralScore);
-	const bool chart = m.effect != effect::levelDamage && m.effect != effect::sonicBoom;
-	if (factor == quarterScore && chart) {
+	const std::uint32_t factor = typeScore(m.type, c.target.types, c.data.types, kNeutralScore);
+	const bool chart = m.effect != Effect::LevelDamage && m.effect != Effect::SonicBoom;
+	if (factor == kQuarterScore && chart) {
 		return fail(std::format("battle: trainer AI flag 7 with a move of effectiveness {}/40 is not measured", factor));
 	}
-	if (chart && factor == halfScore) {
+	if (chart && factor == kHalfScore) {
 		if (c.targetPartner == nullptr) {
 			return fail("battle: trainer AI flag 7 with a resisted move outside a double battle is not measured");
 		}
 		// No draw for a knock-out, or with the target's ally at 0% of its HP.
 		const bool allyGone = c.targetPartner->maxHp == 0 || hpPercent(*c.targetPartner) == 0;
 		if (c.estimated[s] < c.target.hp && !allyGone) {
-			c.chance(s, resistedOdds, -1);
+			c.chance(s, kResistedOdds, -1);
 		}
 	}
 	// The strongest move's bonus; without it, the super-effective one.
 	const bool bonus =
-		c.estimated[s] == c.strongest && c.chance(s, m.effect == effect::priorityDamage ? quickOdds : halfOdds, 1);
-	if (!bonus && chart && (factor == doubleScore || factor == fourTimesScore)) {
-		c.chance(s, factor == doubleScore ? superOdds : fourTimesOdds, 1);
+		c.estimated[s] == c.strongest && c.chance(s, m.effect == Effect::PriorityDamage ? kQuickOdds : kHalfOdds, 1);
+	if (!bonus && chart && (factor == kDoubleScore || factor == kFourTimesScore)) {
+		c.chance(s, factor == kDoubleScore ? kSuperOdds : kFourTimesOdds, 1);
 	}
 	return {};
 }
 
 // Flag 9: every move gains (battle.md, The enemy's choice).
 Result<void> scoreFlag9(Scoring &c, std::size_t s, const Move &) {
-	c.score[s] += score::flag9;
+	c.score[s] += score::kFlag9;
 	return {};
 }
 
 // Flag 10: the effects of its list (battle.md, Flag 10).
 Result<void> scoreSetupList(Scoring &c, std::size_t s, const Move &m) {
-	if (std::ranges::contains(setupListed, m.effect)) {
-		c.chance(s, halfOdds, favour);
+	if (std::ranges::any_of(kSetupListed, [&](Effect e) { return m.effect == e; })) {
+		c.chance(s, kHalfOdds, kFavour);
 	}
 	return {};
 }
@@ -659,7 +664,7 @@ Result<void> scoreNothing(Scoring &, std::size_t, const Move &) {
 }
 
 // The flags' units, by bit, lowest scored first; a set flag without one is refused (battle.md, The flags).
-constexpr std::array<FlagUnit, 11> flagUnits{scoreBasic,   scoreAttack,  scoreExpert,  scoreSetup,
+constexpr std::array<FlagUnit, 11> kFlagUnits{scoreBasic,   scoreAttack,  scoreExpert,  scoreSetup,
                                              scoreNothing, scoreStatus,  scoreNothing, scoreStrongest,
                                              scoreNothing, scoreFlag9,   scoreSetupList};
 
@@ -686,11 +691,11 @@ Result<void> estimateAll(Scoring &c, const Battler *partner, std::uint32_t flags
 		if (*m == nullptr) {
 			continue;
 		}
-		if ((*m)->effect == effect::levelDamage && id != move::seismicToss && id != move::nightShade) {
+		if ((*m)->effect == Effect::LevelDamage && id != MoveId::SeismicToss && id != MoveId::NightShade) {
 			return fail(std::format("battle: the trainer AI beside move {} of effect 87 is not measured", id));
 		}
-		if ((*m)->effect == effect::levelDamage || ((*m)->power > 0 && (*m)->kind != kind::status)) {
-			if ((*m)->effect == effect::levelDamage && untouched(**m, c.target, c.data.types)) {
+		if ((*m)->effect == Effect::LevelDamage || ((*m)->power > 0 && (*m)->kind != MoveKind::Status)) {
+			if ((*m)->effect == Effect::LevelDamage && untouched(**m, c.target, c.data.types)) {
 				return fail("battle: the trainer AI beside a level-damage move its target's type blocks is not measured");
 			}
 			auto d = aiEstimate(*partner, c.target, **m, c.data);
@@ -700,7 +705,7 @@ Result<void> estimateAll(Scoring &c, const Battler *partner, std::uint32_t flags
 			c.strongest = std::max(c.strongest, *d);
 		}
 	}
-	if (aiFlag::has(flags, aiFlag::strongest) && c.best == 0) {
+	if (aiFlag::has(flags, aiFlag::Bit::Strongest) && c.best == 0) {
 		for (const Move *m : c.moves) {
 			if (m != nullptr && statChange(*m) && !statLowering(*m)) {
 				return fail("battle: trainer AI flag 7 with only status moves is not measured");  // O90
@@ -719,7 +724,7 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 	          .chanting = chanting, .targetLocked = targetLocked};
 	for (std::size_t s = 0; s < self.moves.size(); ++s) {
 		if (self.moves[s] == 0) {
-			c.score[s] = score::empty;
+			c.score[s] = score::kEmpty;
 			continue;
 		}
 		if (self.pp[s] == 0) {
@@ -733,21 +738,21 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 			return std::unexpected(r.error());
 		}
 		c.moves[s] = *m;
-		c.score[s] = score::usable;
+		c.score[s] = score::kUsable;
 	}
 	if (auto r = estimateAll(c, partner, flags); !r) {
 		return std::unexpected(r.error());
 	}
-	for (unsigned flag = 0; flag < aiFlag::count; ++flag) {
+	for (unsigned flag = 0; flag < aiFlag::kCount; ++flag) {
 		if ((flags >> flag & 1) == 0) {
 			continue;
 		}
-		if (flag >= flagUnits.size()) {
+		if (flag >= kFlagUnits.size()) {
 			return fail(std::format("battle: trainer AI flag {} is not measured", flag));
 		}
 		for (std::size_t s = 0; s < c.moves.size(); ++s) {
 			if (c.moves[s] != nullptr) {
-				if (auto r = flagUnits[flag](c, s, *c.moves[s]); !r) {
+				if (auto r = kFlagUnits[flag](c, s, *c.moves[s]); !r) {
 					return std::unexpected(r.error());
 				}
 			}
@@ -759,9 +764,9 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 namespace {
 
 // ORed into the trainer's flags in a double battle (battle.md, Double battles: the AI).
-constexpr std::uint32_t doubleFlag = aiFlag::mask(aiFlag::strongest);
+constexpr std::uint32_t kDoubleFlag = aiFlag::mask(aiFlag::Bit::Strongest);
 // The values the AI draws before a target's scores and before each target's (battle.md, Double battles: the AI).
-constexpr std::size_t aiValues = 4;
+constexpr std::size_t kAiValues = 4;
 
 }  // namespace
 
@@ -770,17 +775,17 @@ Result<Choice> chooseEnemy(BattleState &state, std::uint8_t battler, const Data 
 		return fail(std::format("battle: battler {} is not a standing enemy", battler));
 	}
 	state.rng.next();  // the foe pick; the choice does not read it
-	for (std::size_t i = 0; i < aiValues; ++i) {
+	for (std::size_t i = 0; i < kAiValues; ++i) {
 		state.rng.next();
 	}
 	const Battler &self = state.battlers[battler];
-	std::array<int, 4> best{score::empty, score::empty, score::empty, score::empty};
+	std::array<int, 4> best{score::kEmpty, score::kEmpty, score::kEmpty, score::kEmpty};
 	std::array<std::uint8_t, 4> bestSlot{};
 	for (std::uint8_t i = 0; i < 4; ++i) {
 		if (i == battler || !standing(state, i)) {
 			continue;
 		}
-		for (std::size_t k = 0; k < aiValues; ++k) {
+		for (std::size_t k = 0; k < kAiValues; ++k) {
 			state.rng.next();
 		}
 		if (i == (battler ^ 2u)) {
@@ -789,7 +794,7 @@ Result<Choice> chooseEnemy(BattleState &state, std::uint8_t battler, const Data 
 		}
 		const std::uint8_t ally = battler ^ 2u;
 		// The second battler of a one-trainer double reads no flags of the trainer's (battle.md, Double battles: the AI).
-		const std::uint32_t flags = (battler == 1 ? state.aiFlags : 0) | doubleFlag;
+		const std::uint32_t flags = (battler == 1 ? state.aiFlags : 0) | kDoubleFlag;
 		auto scored = scoreMoves(state.rng, self, state.battlers[i], flags, state.turns, data,
 		                         standing(state, ally) ? &state.battlers[ally] : nullptr, &state.battlers[i ^ 2u],
 		                         state.chant[battler % 2] != 0, state.locked[i] != 0);

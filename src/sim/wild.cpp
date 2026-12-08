@@ -43,7 +43,7 @@ Result<battle::Battler> fighterOf(const battle::Battler &member, const World &wo
 	battle::Battler b = member;
 	b.types = world.battle.species[b.species].types;
 	b.ability = battle::abilityOf(world.battle.species[b.species], b.personality);
-	b.stages.fill(battle::neutralStage);
+	b.stages.fill(battle::kNeutralStage);
 	return b;
 }
 
@@ -436,7 +436,7 @@ Result<void> usable(const State &state, const World &world, std::uint16_t item, 
 	if (*held == 0) {
 		return fail(std::format("wild: the bag holds no item {}", item));
 	}
-	if (item >= battle::masterBall && item <= battle::pokeBall) {
+	if (item >= battle::kMasterBall && item <= battle::kPokeBall) {
 		if (state.battle->kind == battle::Kind::Trainer) {
 			return fail("wild: a ball cannot be thrown at a trainer's Pokémon");
 		}
@@ -482,7 +482,7 @@ Result<void> catchInto(State &state, const World &world, const battle::Battler &
 		return fail(std::format("wild: no growth table {} or level {}", rate, foe.level));
 	}
 	battle::Battler member = foe;
-	member.stages.fill(battle::neutralStage);
+	member.stages.fill(battle::kNeutralStage);
 	member.trainerId = state.trainerId;
 	member.experience = world.battle.growth[rate][foe.level];
 	member.effort = {};
@@ -518,11 +518,11 @@ Result<bool> receive(State &state, const World &world, std::uint16_t zone, std::
 	if (state.party.size() >= partyLimit) {
 		return false;
 	}
-	constexpr std::uint16_t pokeBall = 4;
+	constexpr std::uint16_t kPokeBall = 4;
 	constexpr std::uint8_t givenTerrain = 24;  // saves.md, A given Pokémon's entry
 	b->trainerId = state.trainerId;
 	b->experience = world.battle.growth[world.battle.species[species].growthRate][level];
-	state.caught.push_back({b->personality, pokeBall, world.zonePlaces[zone], givenTerrain, level});
+	state.caught.push_back({b->personality, kPokeBall, world.zonePlaces[zone], givenTerrain, level});
 	markDex(state.dexCaught, species);
 	markDex(state.dexSeen, species);
 	state.party.push_back(*b);
@@ -533,8 +533,8 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 	if (!state.battle) {
 		return fail("wild: no battle is on");
 	}
-	const bool ball = choice.kind == Choice::Kind::Item && choice.item >= battle::masterBall &&
-	                  choice.item <= battle::pokeBall;
+	const bool ball = choice.kind == Choice::Kind::Item && choice.item >= battle::kMasterBall &&
+	                  choice.item <= battle::kPokeBall;
 	if (choice.kind == Choice::Kind::Item) {
 		if (auto r = usable(state, world, choice.item, ball ? std::nullopt : std::optional{choice.member}); !r) {
 			return std::unexpected(r.error());
@@ -732,7 +732,7 @@ void giveBack(battle::Battler &entry, const battle::Battler &out) {
 }  // namespace
 
 Result<void> replaceDouble(State &state, const World &world, std::uint8_t member) {
-	if (!state.doubles || state.doubles->replacing == battle::noBattler) {
+	if (!state.doubles || state.doubles->replacing == battle::kNoBattler) {
 		return fail("wild: no battler waits for a member to come in");
 	}
 	if (member >= state.party.size() || state.party[member].hp == 0 || member == state.doublesMembers[0] ||
@@ -760,7 +760,7 @@ Result<battle::Turn> chooseDouble(State &state, const World &world,
 	if (!state.doubles) {
 		return fail("wild: no double battle is on");
 	}
-	if (state.doubles->replacing != battle::noBattler) {
+	if (state.doubles->replacing != battle::kNoBattler) {
 		return fail("wild: a member must come in before the next turn");
 	}
 	for (std::size_t k = 0; k < 2; ++k) {

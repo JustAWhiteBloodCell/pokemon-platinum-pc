@@ -165,7 +165,7 @@ void running() {
 	PT_CHECK(step(wrap, {.run = true}, d) && !wrap.ran && wrap.escapes == 8);
 
 	BattleState away = slow(0x5EED);
-	away.battlers[0].ability = ability::runAway;
+	away.battlers[0].ability = raw(Ability::RunAway);
 	PT_CHECK(step(away, {.run = true}, d) && away.ran && away.escapes == 0 && away.rng.state == after(0x5EED, 5));
 	BattleState fast = slow(0x5EED);
 	fast.battlers[0].speed = 101;
@@ -195,15 +195,15 @@ void catching() {
 		auto v = catchValue(foe, ball, 255, status);
 		return v ? *v : 0xFFFFFFFFu;
 	};
-	PT_CHECK(value(16, pokeBall) == 85 && value(8, pokeBall) == 170 && value(1, pokeBall) == 244);
-	PT_CHECK(value(13, greatBall) == 175 && value(12, ultraBall) == 255 && value(16, ultraBall) == 170);
-	PT_CHECK(value(12, pokeBall, 1) == 2 * 127 && value(16, pokeBall, freezeBit) == 170 && value(16, pokeBall, 0x40) == 127);
+	PT_CHECK(value(16, kPokeBall) == 85 && value(8, kPokeBall) == 170 && value(1, kPokeBall) == 244);
+	PT_CHECK(value(13, kGreatBall) == 175 && value(12, kUltraBall) == 255 && value(16, kUltraBall) == 170);
+	PT_CHECK(value(12, kPokeBall, 1) == 2 * 127 && value(16, kPokeBall, kFreezeBit) == 170 && value(16, kPokeBall, 0x40) == 127);
 	PT_CHECK(value(16, 6) == 0xFFFFFFFFu);  // a Net Ball: not measured
 	foe.hp = 14;
-	auto onix = catchValue(foe, greatBall, 45, 0);  // 45 × 15 ÷ 10 = 67 first: 67 × 20 ÷ 48 = 27, not 28
+	auto onix = catchValue(foe, kGreatBall, 45, 0);  // 45 × 15 ÷ 10 = 67 first: 67 × 20 ÷ 48 = 27, not 28
 	PT_CHECK(onix && *onix == 27 && shakeThreshold(27) == 0x9248);
 	foe.maxHp = 0;
-	PT_CHECK(!catchValue(foe, pokeBall, 255, 0));
+	PT_CHECK(!catchValue(foe, kPokeBall, 255, 0));
 	PT_CHECK(shakeThreshold(85) == 0xC30B && shakeThreshold(170) == 0xF0F0 && shakeThreshold(233) == 0xFFFF);
 	PT_CHECK(shakeThreshold(95) == 0xCCCC && shakeThreshold(116) == 0xD793 && shakeThreshold(138) == 0xE38D);
 	PT_CHECK(shakeThreshold(1) == 0x4103 && shakeThreshold(0) == 0x4103);
@@ -225,7 +225,7 @@ void catching() {
 	for (std::uint32_t k = 0; k < 64; ++k) {
 		const std::uint32_t seed = 0x9E3779B9u * (k + 1);
 		BattleState s = ready(seed);
-		auto t = step(s, {.ball = pokeBall}, d);
+		auto t = step(s, {.ball = kPokeBall}, d);
 		const int want = shakesFrom(seed, 0xC30B);
 		PT_CHECK(t && t->thrown && t->thrown->shakes == want && t->thrown->caught == (want == 4) && s.caught == (want == 4));
 		if (!t || !t->thrown)
@@ -233,7 +233,7 @@ void catching() {
 		if (want == 4) {
 			++caught;
 			PT_CHECK(s.over && t->actions.empty() && s.rng.state == after(seed, 9) && s.turns == 1);
-			PT_CHECK(!step(s, {.ball = pokeBall}, d));
+			PT_CHECK(!step(s, {.ball = kPokeBall}, d));
 		} else {
 			++failed;
 			PT_CHECK(!s.over && t->actions.size() == 1 && t->actions[0].battler == 1 && s.turns == 1);
@@ -242,7 +242,7 @@ void catching() {
 	PT_CHECK(caught > 0 && failed > 0);
 
 	BattleState master = ready(before(0xFFFF0000, 6));  // its first shake fails
-	auto t = step(master, {.ball = masterBall}, d);
+	auto t = step(master, {.ball = kMasterBall}, d);
 	PT_CHECK(t && t->thrown && t->thrown->shakes == 0 && t->thrown->caught && master.caught && master.over);
 	PT_CHECK(master.rng.state == 0xFFFF0000);
 	auto loaded = load(save(master));
@@ -250,17 +250,17 @@ void catching() {
 
 	BattleState instant = ready(0x5EED);
 	instant.battlers[1].hp = 1;
-	t = step(instant, {.ball = ultraBall}, d);  // 244 × 2 = 488
+	t = step(instant, {.ball = kUltraBall}, d);  // 244 × 2 = 488
 	PT_CHECK(t && t->thrown && t->thrown->shakes == 4 && instant.caught && instant.rng.state == after(0x5EED, 5));
 
 	BattleState trainer = ready(0x5EED);
 	trainer.kind = Kind::Trainer;
-	PT_CHECK(!step(trainer, {.ball = pokeBall}, d));
+	PT_CHECK(!step(trainer, {.ball = kPokeBall}, d));
 	BattleState both = ready(0x5EED);
-	PT_CHECK(!step(both, {.run = true, .ball = pokeBall}, d));
+	PT_CHECK(!step(both, {.run = true, .ball = kPokeBall}, d));
 	BattleState tie = ready(0x5EED);
 	tie.battlers[0].speed = tie.battlers[1].speed;
-	PT_CHECK(!step(tie, {.ball = pokeBall}, d));
+	PT_CHECK(!step(tie, {.ball = kPokeBall}, d));
 	BattleState net = ready(0x5EED);
 	PT_CHECK(!step(net, {.ball = 6}, d) && net == ready(0x5EED));
 }
@@ -282,7 +282,7 @@ void healing() {
 	PT_CHECK(!step(full, {.heal = 20}, d) && full == wild(0x5EED));
 	BattleState both = wild(0x5EED);
 	both.battlers[0].hp = 10;
-	PT_CHECK(!step(both, {.ball = pokeBall, .heal = 20}, d));
+	PT_CHECK(!step(both, {.ball = kPokeBall, .heal = 20}, d));
 	BattleState tie = wild(0x5EED);
 	tie.battlers[0].hp = 10;
 	tie.battlers[0].speed = tie.battlers[1].speed;
@@ -509,7 +509,7 @@ void gamesTurns() {
 	std::printf("battle_turn_test: the game's turns: %zu played, %zu the same, %zu refused; among them %zu critical hits, %zu "
 	            "misses, %zu faints, %zu forced against the AI's choice, %zu runs, %zu escapes, %zu switches, %zu sent in "
 	            "after a faint, %zu trainer switches out, %zu balls thrown, %zu shakes, %zu caught, %zu items used, %zu "
-	            "paralysed, %zu fully paralysed, %zu confused, %zu hurt in confusion, %zu drains, %zu statuses given by a move, %zu turns asleep, %zu turns frozen, %zu flinch chances passed, %zu strikes of multi-hit moves, %zu recoils, %zu losses to poison or a burn, %zu to a hold, %zu stat drops by chance, %zu Bide releases\n",
+	            "kParalysed, %zu fully kParalysed, %zu confused, %zu hurt in confusion, %zu drains, %zu statuses given by a move, %zu turns asleep, %zu turns frozen, %zu flinch chances passed, %zu strikes of multi-hit moves, %zu recoils, %zu losses to poison or a burn, %zu to a hold, %zu stat drops by chance, %zu Bide releases\n",
 	            played, same, refused, criticals, misses, faints, forcedAway, runs, escapes, switches, sentIn, switchedOut,
 	            throws, shakes, caught, heals, paralyses, fullyParalysed, confused, hurt, drains, inflicted, slept, frozen, flinches, strikes, recoils, residuals, squeezes, drops, bides);
 }
