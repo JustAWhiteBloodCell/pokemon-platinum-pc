@@ -6,7 +6,8 @@
 //   --cursor   the row the cursor is on; 0 by default
 //   --national the national order; the regional one by default
 //   --entry    the entry page of that species instead, caught if it is in --caught
-//   --area     the area page of that species instead, at day, its lit areas at --blend sixteenths (16 by default)
+//   --area     the area page of that species instead, at day, its lit areas at --blend sixteenths (16 by default), or
+//              with --marks 1 its markers at that blend
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -57,6 +58,7 @@ int main(int argc, char **argv) {
 	bool national = false;
 	std::uint16_t entry = 0, areaOf = 0;
 	std::uint8_t blend = 16;
+	bool marks = false;
 	for (int i = 1; i + 1 < argc; i += 2) {
 		const std::string_view arg = argv[i];
 		const std::string value = argv[i + 1];
@@ -71,6 +73,8 @@ int main(int argc, char **argv) {
 			markAll(caught, value);
 		} else if (arg == "--cursor") {
 			cursor = static_cast<std::uint16_t>(std::atoi(value.c_str()));
+		} else if (arg == "--marks") {
+			marks = value == "1";
 		} else if (arg == "--blend") {
 			blend = static_cast<std::uint8_t>(std::atoi(value.c_str()));
 		} else if (arg == "--area") {
@@ -114,6 +118,8 @@ int main(int argc, char **argv) {
 			return fail(shown.error().message);
 		}
 		shown->blend = blend;
+		shown->lit = !marks;
+		shown->marked = marks;
 		const auto shownSheet = sheet(areaOf);
 		return write(apps::dexAreaPicture(*art, *page, *area, *shown, shownSheet ? &*shownSheet : nullptr), picture);
 	}

@@ -8,11 +8,14 @@ differing pixels in magenta; GAME=PATH.ppm, the game's screen as it is. SEEN=A,B
 NATIONAL sets the national flag (+0x31B). With AREA (after ENTRY), a touch on (69, 22) opens the area page, and the
 screen is taken on the first frame from 150 frames after on which the lit areas' layer (BG1) shows at BLEND=N
 sixteenths (BLDALPHA's EVA; without BLEND, the first frame); the engine's picture is dex_screen_view --area with
---blend N. With --lists, prints the
+--blend N. With MARKS, the frame is one where BG1 is off and EVA is N (2 or more: the markers' turn), and the engine's
+picture has --marks 1. With BLINK, no picture is compared: from the first frame with BG1 on at EVA 0, 256 frames of
+DISPCNT's BG1 bit, BLDALPHA's EVA and whether a semi-transparent sprite shows must follow pokedex-screen.md's blink
+(PICTURE.ppm is not read). With --lists, prints the
 caught and seen species for dex_screen_view and stops.
 
 Prints the count and exits 1 if any differs. About 20 s, without the JIT.
-usage: run.sh tools/harness/dexscreen_picture.py ROM STATE.dst (--lists | PICTURE.ppm DOWNS [ENTRY [AREA [BLEND=N]]] [DIFF.ppm] [GAME=...] [SKIP=...] [NATIONAL])
+usage: run.sh tools/harness/dexscreen_picture.py ROM STATE.dst (--lists | PICTURE.ppm DOWNS [ENTRY [AREA [BLEND=N] [MARKS] [BLINK]]] [DIFF.ppm] [GAME=...] [SKIP=...] [NATIONAL])
        [SEEN=...] [CAUGHT=...]
 """
 import sys
@@ -52,13 +55,15 @@ def main() -> int:
         print("--caught", ",".join(map(str, caught)) or "0", "--seen", ",".join(map(str, seen)) or "0")
         nds.close()
         return 0
-    w, h, rgb = read_ppm(options[0])
+    blink = "BLINK" in options[2:]
+    w, h, rgb = read_ppm(options[0]) if not blink else (0, 0, b"")
     downs = int(options[1])
     entry = "ENTRY" in options[2:]
     area = "AREA" in options[2:]
+    marks = "MARKS" in options[2:]
     blend = next((int(a[6:]) for a in options[2:] if a.startswith("BLEND=")), None)
     game = next((a[5:] for a in options[2:] if a.startswith("GAME=")), None)
-    diff = next((a for a in options[2:] if not a.startswith(("SKIP=", "GAME=", "BLEND=")) and a not in ("ENTRY", "AREA")), None)
+    diff = next((a for a in options[2:] if not a.startswith(("SKIP=", "GAME=", "BLEND=")) and a not in ("ENTRY", "AREA", "MARKS", "BLINK")), None)
     skips = [tuple(int(v) for v in a[5:].split(",")) for a in options[2:] if a.startswith("SKIP=")]
     nds.write(DEX + GIVEN, b"\x01")
     nds.press("x", frames=4, release=40)
@@ -72,14 +77,16 @@ def main() -> int:
         nds.run(6)
         nds.touch(None)
         nds.run(150)
+        if blink:
+            return check_blink(nds)
         for i in range(200):
             # The registers as a frame starts are the ones it is drawn with.
             lit, eva = nds.u16(0x04000000) >> 9 & 1, nds.u16(0x04000052) & 0x1F
             nds.run(1, render=1)  # every frame drawn, so the 3D layer (the Pokémon's picture, a frame late) shows
-            if i > 0 and (blend is None or (lit and eva == blend)):
+            if i > 0 and (blend is None or (lit != marks and eva == blend)):
                 break
         else:
-            print("the lit areas never showed at", blend)
+            print("the", "markers" if marks else "lit areas", "never showed at", blend)
             return 1
     else:
         nds.run(30, render=2)  # two frames: the 3D layer (the Pokémon's picture) shows a frame late
@@ -101,6 +108,33 @@ def main() -> int:
         Path(diff).write_bytes(b"P6\n256 192\n255\n" + bytes(top))
     nds.close()
     return 1 if differ or not shown else 0
+
+
+def check_blink(nds):
+    def seen():
+        # The registers and OAM as a frame starts are the ones it is drawn with.
+        oam = nds.read(0x07000000, 128 * 8)
+        marked = any(oam[i + 1] >> 2 & 3 == 1 and oam[i] < 192 for i in range(0, len(oam), 8))
+        return nds.u16(0x04000000) >> 9 & 1 == 1, nds.u16(0x04000052) & 0x1F, marked
+    for _ in range(200):
+        if seen()[:2] == (True, 0):
+            break
+        nds.run(1)
+    else:
+        print("the blink never started a lit cycle")
+        return 1
+    wrong = 0
+    for f in range(256):
+        step, now = f // 2, seen()
+        c, odd = step % 32, step // 32 % 2 == 1
+        want = (not odd and c != 31, c if c <= 16 else 32 - c, odd and c != 0)
+        if now != want:
+            wrong += 1
+            print(f"frame {f}: game {now}, model {want}")
+        nds.run(1)
+    print(f"pokedex area page blink: {wrong} of 256 frames differ")
+    nds.close()
+    return 1 if wrong else 0
 
 
 if __name__ == "__main__":

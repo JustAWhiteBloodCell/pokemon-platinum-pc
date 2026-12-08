@@ -167,6 +167,17 @@ void playersRom() {
 		const render::Picture lit = apps::dexAreaPicture(*art, *page, *area, *starly), off = apps::dexAreaPicture(*art, *page, *area, hidden);
 		PT_CHECK(lit.rgba != off.rgba && none.rgba != off.rgba);
 	}
+	// Markers: Golbat's day list drops area 10, and area 3's kind byte gives the tall cell; Feebas's sit 18 higher.
+	auto golbat = apps::dexArea(*area, 42, 1, false), feebas = apps::dexArea(*area, 349, 1, false);
+	PT_CHECK(golbat && golbat->markers.size() == 8 && (golbat->markers[0] == apps::DexMarker{152, 117, 0}));
+	PT_CHECK(feebas && (feebas->markers == std::vector<apps::DexMarker>{{152, 99, 5}}));
+	if (golbat) {
+		apps::DexArea marked = *golbat;
+		apps::blinkDexArea(marked, 66);
+		const render::Picture withMarks = apps::dexAreaPicture(*art, *page, *area, marked);
+		marked.marked = false;
+		PT_CHECK(withMarks.rgba != apps::dexAreaPicture(*art, *page, *area, marked).rgba);
+	}
 }
 
 // Areas from a synthetic file: one lit cell takes a ring of edge pieces; a place past the grid is refused.
@@ -196,12 +207,48 @@ void areas() {
 	PT_CHECK(!apps::dexArea(art, 1, 1, false));
 }
 
+// Markers from a synthetic file: the time's list first, then the third list's areas not in it, the kind byte choosing
+// the tall cell; a marker place past the file is refused.
+void markers() {
+	apps::DexAreaArt art;
+	for (auto &group : art.lists) {
+		group.assign(3, {});
+	}
+	art.lists[1][1] = {2};     // species 1's day markers
+	art.lists[3][1] = {2, 1};  // and its third list
+	art.markerPlaces = {0, 0, 0, 0, 4, 6, 1, 0, 2, 3, 0, 0};
+	auto shown = apps::dexArea(art, 1, 1, false);
+	PT_CHECK(shown && !shown->unknown);
+	if (shown) {
+		PT_CHECK((shown->markers == std::vector<apps::DexMarker>{{102, 47, 2}, {112, 62, 1}}));
+	}
+	art.markerPlaces.resize(10);
+	PT_CHECK(!apps::dexArea(art, 1, 1, false));
+}
+
+// The blink: EVA up and down by one every 2 frames over 64; the lit pieces show in even cycles but their last step,
+// the markers in odd cycles but their first (pokedex-screen.md, The blink).
+void blink() {
+	apps::DexArea a;
+	const auto at = [&](std::uint32_t frames) {
+		apps::blinkDexArea(a, frames);
+		return std::tuple{a.blend, a.lit, a.marked};
+	};
+	using T = std::tuple<std::uint8_t, bool, bool>;
+	PT_CHECK(at(0) == T(0, true, false) && at(1) == T(0, true, false) && at(2) == T(1, true, false));
+	PT_CHECK(at(32) == T(16, true, false) && at(34) == T(15, true, false) && at(60) == T(2, true, false));
+	PT_CHECK(at(62) == T(1, false, false) && at(64) == T(0, false, false) && at(66) == T(1, false, true));
+	PT_CHECK(at(126) == T(1, false, true) && at(128) == T(0, true, false));
+}
+
 }  // namespace
 
 int main() {
 	cursor();
 	numbers();
 	areas();
+	markers();
+	blink();
 	playersRom();
 	return test::finish("dex_screen_test");
 }

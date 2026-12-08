@@ -631,7 +631,17 @@ void dexInPlay(const rom::Image &image) {
 			 shownIs(apps::dexEntryPicture(*art, *page, *turtwig, sheet)));
 	PT_CHECK(menus->step(**game, press(Action::Right)) && menus->dex()->area && menus->dexArea());
 	auto area = apps::dexArea(*areaArt, 387, 1, false);
+	if (area) {
+		apps::blinkDexArea(*area, 0);
+	}
 	PT_CHECK(area && menus->dexArea() && menus->dexArea()->unknown && shownIs(apps::dexAreaPicture(*art, *page, *areaArt, *area, sheet)));
+	for (int i = 0; i < 40; ++i) {
+		PT_CHECK(menus->step(**game, {}));
+	}
+	if (area) {
+		apps::blinkDexArea(*area, 40);
+	}
+	PT_CHECK(area && menus->dexArea() && menus->dexArea()->blend == 12 && shownIs(apps::dexAreaPicture(*art, *page, *areaArt, *area, sheet)));
 	PT_CHECK(menus->step(**game, press(Action::Left)) && !menus->dex()->area && !menus->dexArea() && menus->dexEntry());
 	PT_CHECK(turtwig && shownIs(apps::dexEntryPicture(*art, *page, *turtwig, sheet)));
 	PT_CHECK(menus->step(**game, press(Action::Cancel)) && menus->dex() && !menus->dex()->entry && !menus->dexEntry());

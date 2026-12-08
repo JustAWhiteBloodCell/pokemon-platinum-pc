@@ -120,22 +120,36 @@ piece by its mask of such neighbours (up 1, down 2, left 4, right 8; a diagonal 
 neither side next to it counts), through the table in `dex_screen.cpp`. Piece *v* is the 5 x 5 block at x 5*v* of
 member 30 (routes) or 31 (the other grid); cell (c, r) is drawn at (89 + 5c, 30 + 5r), the other grid first and the
 routes over it. The bitmap blends once over the map: each 5-bit channel min(31, (a * EVA + b * 16) >> 4), and is drawn
-as it is over the frame or the Pokémon. The game raises EVA 0-16 and back by 1 every 2 frames and shows the layer in
-turn with the markers (O99); `DexArea::blend` is the EVA drawn.
+as it is over the frame or the Pokémon. `DexArea::blend` is the EVA drawn.
+
+**Markers.** The first list's areas, then the third list's not in it, each a semi-transparent sprite (OAM mode 1) of
+cells 106 with tiles 108, its colour rows from hardware row 2 on. Member 0 of `zukan_enc_platinum.narc` holds 4 bytes
+an area: x and y in cells, and a kind byte. The cell's centre is at (92 + 5x, 32 + 5y); the cell is 2 (first list) or
+3 (third list) for kind 0, a 16 x 16 square, and 0 or 1 for any other kind, a bar 16 x 64 high. Feebas (349) uses y
+base 14 and cells 4 and 5 for the bar. A marker blends over the map as the lit pieces do, at the same EVA.
+
+**The blink.** One step every 2 frames from when the page opens; c = step mod 32, EVA = c up to 16 and 32 - c after.
+In even cycles the lit pieces show but on the last step (c = 31); in odd cycles the markers show but on the first
+step (c = 0). So each shows for about 62 of 128 frames, with 2 frames of neither between. `blinkDexArea` sets the
+blend and the turn; the field menu runs it from the frame Right opens the page. In the game the count starts after the
+page's fade-in, 38 frames after the touch; the engine has no fade.
 
 **Area Unknown.** With no area in any list (area 10 dropped from the first and third, as the explainer read it), cell 2
 of cells 91 with tiles 93 at (160, 96), its rows from hardware row 2, and bank 697 message 35 in the time's font and
 colours, centred on x 160 at y 88.
 
-Evidence, `confirmed` by `tools/harness/dexscreen_picture.py ... ENTRY AREA [BLEND=N]` from `grass-jit.dst`: 0 pixels
-differ for Turtwig (Area Unknown), for Starly at EVA 13, and for Wurmple at EVA 13, whose two grids overlap. The
+Evidence, `confirmed` by `tools/harness/dexscreen_picture.py ... ENTRY AREA [BLEND=N] [MARKS]` from `grass-jit.dst`: 0
+pixels differ for Turtwig (Area Unknown), for Starly at EVA 13, and for Wurmple at EVA 13, whose two grids overlap;
+and in the markers' turn at EVA 13 for Starly (a square), Zubat (squares and a bar), Golbat (area 10 dropped) and
+Feebas (its own bar). The blink: `... ENTRY AREA BLINK` on Starly's page finds all 256 frames' BG1 bit, EVA and
+marker showing as the rule above says. The explainer's reading said where the markers' cells, places and kinds come
+from. The
 layers, tiles, screens and palettes were found by dumping VRAM, OAM and palette RAM on the page; the explainer's
 reading said how the lists, the records, the edge pieces and the blend work, and its rule rebuilt the game's layer 1
-bitmap for Starly with 0 of 417 lit pixels different. `dex_screen_test` checks the edges of one lit cell, the refusals
-and the ROM's Turtwig and Starly.
+bitmap for Starly with 0 of 417 lit pixels different. `dex_screen_test` checks the edges of one lit cell, the markers'
+order and cells, the blink's steps, the refusals, and the ROM's Turtwig, Starly, Golbat and Feebas.
 
-Not done: the markers (the first and third lists' places as sprites), the blink's timing and its turns with the
-markers, the bottom screen's time dial and its keys, the map's four extra pieces (screens 65-68, opened by flags the
+Not done: the bottom screen's time dial and its keys, the map's four extra pieces (screens 65-68, opened by flags the
 dex is given), the national order, and the fades in and out.
 
 ## Keys

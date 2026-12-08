@@ -216,8 +216,10 @@ void stepDexScreen(DexScreen &screen, const input::Actions &pressed) {
 			screen.entry = screen.area = false;
 		} else if (screen.area) {
 			screen.area = !input::has(pressed, Action::Left);
+			++screen.areaFrames;
 		} else {
 			screen.area = input::has(pressed, Action::Right);
+			screen.areaFrames = 0;
 		}
 		return;
 	}
@@ -487,7 +489,11 @@ namespace {
 constexpr char kAreaLists[] = "application/zukanlist/zkn_data/zukan_enc_platinum.narc";
 constexpr std::uint16_t kAreaTitleWord = 103, kUnknownWord = 35, kMorningWord = 36;
 // Member 2's records: an area's x, y, width and height in cells, then its pieces, row by row.
-constexpr std::size_t kPlaceRecord = 0x24, kPlacesMember = 2, kAreaNotShown = 10;
+constexpr std::size_t kPlaceRecord = 0x24, kPlacesMember = 2, kAreaNotShown = 10, kMarkerMember = 0, kMarkerRecord = 4;
+constexpr std::size_t kMarkerCellsMember = 106, kMarkerTilesMember = 108, kMarkerRows = 2;
+constexpr std::int32_t kMarkerX = 92, kMarkerY = 32, kFeebasMarkerY = 14;
+constexpr std::uint16_t kFeebas = 349;
+constexpr std::uint32_t kBlinkStep = 2, kBlinkCycle = 32;
 // A lit piece's cell is 5 pixels square from (89, 30); its pieces are the sheet's 5 x 5 blocks along its top.
 constexpr std::int32_t kPieceSize = 5, kGridX = 89, kGridY = 30;
 constexpr std::uint8_t kPieceRow = 8;
@@ -518,8 +524,11 @@ Result<DexAreaArt> readDexAreaArt(const fs::Tree &tree, const DexEntryArt &page)
 	auto others = member<formats::g2d::Tiles>(tree, 31, formats::g2d::readTiles);
 	auto archive = tree.archive(kAreaLists);
 	auto places = tree.member(kAreaLists, kPlacesMember);
-	if (!archive || !places) {
-		return std::unexpected(!archive ? archive.error() : places.error());
+	auto markerPlaces = tree.member(kAreaLists, kMarkerMember);
+	auto markerCells = member<formats::g2d::Cells>(tree, kMarkerCellsMember, formats::g2d::readCells);
+	auto markerTiles = member<formats::g2d::Tiles>(tree, kMarkerTilesMember, formats::g2d::readTiles);
+	if (!archive || !places || !markerPlaces) {
+		return std::unexpected(!archive ? archive.error() : !places ? places.error() : markerPlaces.error());
 	}
 	std::vector<rom::Bytes> members;
 	for (std::size_t i = 0; i < archive->size(); ++i) {
@@ -535,19 +544,22 @@ Result<DexAreaArt> readDexAreaArt(const fs::Tree &tree, const DexEntryArt &page)
 	}
 	for (const Error *e : {routes ? nullptr : &routes.error(), others ? nullptr : &others.error(),tiles ? nullptr : &tiles.error(), map ? nullptr : &map.error(), frame ? nullptr : &frame.error(),
 						   bannerTiles ? nullptr : &bannerTiles.error(), bannerCells ? nullptr : &bannerCells.error(),
-						   rows ? nullptr : &rows.error()}) {
+						   rows ? nullptr : &rows.error(), markerCells ? nullptr : &markerCells.error(),
+						   markerTiles ? nullptr : &markerTiles.error()}) {
 		if (e != nullptr) {
 			return std::unexpected(*e);
 		}
 	}
-	if (rows->colors.size() < 5 * 16 || bannerCells->cells.size() <= kBannerCell || page.spriteColors.colors.size() < 7 * 16) {
+	if (rows->colors.size() < 5 * 16 || bannerCells->cells.size() <= kBannerCell || markerCells->cells.size() < 6 ||
+		page.spriteColors.colors.size() < 7 * 16) {
 		return std::unexpected(Error{std::string(kArchive) + ": too few colours or cells for the area page"});
 	}
 	formats::g2d::Palettes sprites = page.spriteColors;
 	std::copy_n(rows->colors.begin(), 5 * 16, sprites.colors.begin() + 2 * 16);
 	return DexAreaArt{std::move(*tiles), std::move(*map), std::move(*frame), {std::move(*routes), std::move(*others)},
 					  std::move(*bannerTiles), std::move(*bannerCells), std::move(sprites), std::move(*lists),
-					  std::move(*places)};
+					  std::move(*places), std::move(*markerCells), std::move(*markerTiles),
+					  std::vector<std::uint8_t>(markerPlaces->begin(), markerPlaces->end())};
 }
 
 namespace {
@@ -597,6 +609,22 @@ void edge(DexAreaGrid &g) {
 	}
 }
 
+// Each area's marker: its place's cell scaled to pixels, the kind byte choosing the cell (pokedex-screen.md, Markers).
+Result<void> mark(std::vector<DexMarker> &out, const std::vector<std::uint8_t> &places, std::span<const std::uint8_t> areas,
+				  bool second, bool feebas) {
+	for (const std::uint8_t a : areas) {
+		const std::size_t at = std::size_t{a} * kMarkerRecord;
+		if (at + 3 > places.size()) {
+			return std::unexpected(Error{std::string(kAreaLists) + ": no marker place for area " + std::to_string(a)});
+		}
+		const bool plain = places[at + 2] == 0;
+		const std::uint8_t cell = plain ? (second ? 3 : 2) : feebas ? (second ? 5 : 4) : (second ? 1 : 0);
+		out.push_back({static_cast<std::int16_t>(kMarkerX + kPieceSize * places[at]),
+					   static_cast<std::int16_t>((feebas ? kFeebasMarkerY : kMarkerY) + kPieceSize * places[at + 1]), cell});
+	}
+	return {};
+}
+
 std::vector<std::uint8_t> without(std::span<const std::uint8_t> list, std::span<const std::uint8_t> drop) {
 	std::vector<std::uint8_t> out;
 	for (const std::uint8_t a : list) {
@@ -630,10 +658,25 @@ Result<DexArea> dexArea(const DexAreaArt &area, std::uint16_t species, std::uint
 	edge(*routes);
 	edge(*rest);
 	DexArea out;
+	const bool feebas = species == kFeebas;
+	if (auto m = mark(out.markers, area.markerPlaces, marked, false, feebas); !m) {
+		return std::unexpected(m.error());
+	}
+	if (auto m = mark(out.markers, area.markerPlaces, more, true, feebas); !m) {
+		return std::unexpected(m.error());
+	}
 	out.time = time;
 	out.grids = {*routes, *rest};
 	out.unknown = marked.empty() && more.empty() && lists[1].empty() && others.empty();
 	return out;
+}
+
+void blinkDexArea(DexArea &area, std::uint32_t frames) {
+	const std::uint32_t step = frames / kBlinkStep, c = step % kBlinkCycle;
+	const bool markersTurn = step / kBlinkCycle % 2 == 1;
+	area.blend = static_cast<std::uint8_t>(c <= 16 ? c : kBlinkCycle - c);
+	area.lit = !markersTurn && c != kBlinkCycle - 1;
+	area.marked = markersTurn && c != 0;
 }
 
 render::Picture dexAreaPicture(const DexArt &art, const DexEntryArt &page, const DexAreaArt &area, const DexArea &shown,
@@ -678,17 +721,34 @@ render::Picture dexAreaPicture(const DexArt &art, const DexEntryArt &page, const
 			}
 		}
 	}
-	for (std::size_t px = 0; px < lit.size() && shown.blend > 0; ++px) {
-		if (lit[px] == 0) {
-			continue;
-		}
+	// Over the map (the second target) a pixel blends at EVA with EVB 16; elsewhere it is drawn as it is.
+	const auto blend = [&](std::size_t px, const std::array<std::uint8_t, 4> &top) {
 		const std::size_t i = px * 4;
-		const auto top = rgbaOf15(page.colors[std::size_t{kPieceRow} * 16 + lit[px]]);
 		const bool overMap = upper.rgba[i + 3] == 0;
 		for (std::size_t k = 0; k < 3; ++k) {
 			const unsigned a = top[k] >> 3u, b = out.rgba[i + k] >> 3u;
 			const unsigned five = overMap ? std::min(31u, (a * shown.blend + b * 16u) >> 4u) : a;
 			out.rgba[i + k] = static_cast<std::uint8_t>(five << 3 | five >> 2);
+		}
+	};
+	for (std::size_t px = 0; px < lit.size() && shown.lit && shown.blend > 0; ++px) {
+		if (lit[px] != 0) {
+			blend(px, rgbaOf15(page.colors[std::size_t{kPieceRow} * 16 + lit[px]]));
+		}
+	}
+	// The markers are semi-transparent sprites: they blend as the lit pieces do.
+	if (shown.marked) {
+		render::Picture marks{{256, 192}, std::vector<std::uint8_t>(256 * 192 * 4)};
+		const formats::g2d::Palettes colors = from(area.spriteColors, kMarkerRows);
+		for (const DexMarker &m : shown.markers) {
+			drawCellAt(marks, area.markerCells, m.cell, area.markerTiles, colors, m.x, m.y);
+		}
+		for (std::size_t px = 0; px < lit.size(); ++px) {
+			if (marks.rgba[px * 4 + 3] != 0) {
+				std::array<std::uint8_t, 4> top{};
+				std::copy_n(marks.rgba.begin() + static_cast<std::ptrdiff_t>(px * 4), 4, top.begin());
+				blend(px, top);
+			}
 		}
 	}
 

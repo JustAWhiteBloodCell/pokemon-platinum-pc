@@ -243,7 +243,8 @@ private:
 	std::optional<DexArea> dexArea_;
 	std::map<std::uint16_t, std::optional<formats::Image>> dexSprites_;  // by species; none where the ROM gives none
 	const formats::Image *dexSprite(std::uint16_t species);
-	std::optional<std::tuple<std::uint16_t, bool, bool>> dexDrawn_;
+	using DexShown = std::tuple<std::uint16_t, bool, bool, std::uint8_t, bool, bool>;  // what the drawn picture shows
+	std::optional<DexShown> dexDrawn_;
 	std::shared_ptr<const render::Texture> dexTexture_;
 	OptionsArt optionsArt_;
 	std::optional<OptionsScreen> options_;

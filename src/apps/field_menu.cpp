@@ -418,6 +418,9 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 		} else if (!dex_->area) {
 			dexArea_.reset();
 		}
+		if (dexArea_) {
+			blinkDexArea(*dexArea_, dex_->areaFrames);
+		}
 		if (dex_->closed) {
 			dex_.reset();
 		}
@@ -826,7 +829,8 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 		return {};
 	}
 	if (dex_) {
-		const std::tuple<std::uint16_t, bool, bool> key{dex_->cursor, dex_->entry, dex_->area};
+		const DexShown key{dex_->cursor, dex_->entry, dex_->area, dexArea_ ? dexArea_->blend : 0,
+						   dexArea_ && dexArea_->lit, dexArea_ && dexArea_->marked};
 		if (dexDrawn_ != key || !dexTexture_) {
 			const auto &rows = dex_->listing.rows;
 			const std::uint16_t species = dex_->cursor < rows.size() && rows[dex_->cursor]
