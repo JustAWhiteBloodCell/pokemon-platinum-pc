@@ -92,6 +92,7 @@ enum class Effect : std::uint16_t {
 	Taunt = 175,      // the target cannot use moves of power 0 for 3 to 5 turns
 	Splash = 85,      // nothing happens
 	Magnitude = 126,  // every other battler, at a power one draw per use picks from 10 to 150
+	Endeavor = 189,   // the target's HP down to the user's; fails at a target with no more HP
 	Charge = 174,     // sp. def +1; the user's Electric moves at double power to the next turn's end
 	Spite = 100,      // the target's last move loses 4 PP, or what it has left
 	Curse = 109,      // a Ghost's: half its HP for a curse on the target; else Speed down, Attack and Defense up

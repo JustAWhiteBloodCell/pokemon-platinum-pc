@@ -630,6 +630,25 @@ void magnitude() {
 	PT_CHECK(s.battlers[0].hp == 100);
 }
 
+// Endeavor (battle.md, Endeavor): the target's HP down to the user's; no change at a target with no more.
+void endeavor() {
+	Data d = data();
+	constexpr std::uint16_t kEndeavorMove = 85;  // not the ROM's number
+	d.moves[kEndeavorMove] = mv(raw(Effect::Endeavor), raw(MoveKind::Physical), 1, raw(Target::Chosen));
+	const auto run = [&](std::uint16_t own) {
+		BattleState s = four(20, 10, 19, 9, 0xE4DE);
+		s.battlers[0].moves = {kEndeavorMove, 0, 0, 0};
+		s.battlers[0].pp = {5, 0, 0, 0};
+		s.battlers[0].hp = own;
+		s.battlers[2].moves = s.battlers[1].moves = s.battlers[3].moves = {45, 0, 0, 0};
+		auto t = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+		return t ? s : BattleState{};
+	};
+	const BattleState low = run(30), even = run(100);
+	PT_CHECK(low.count == 4 && (low.battlers[1].hp == 30 || low.battlers[1].hp == 100));
+	PT_CHECK(even.count == 4 && even.battlers[1].hp == 100);
+}
+
 // Toxic (battle.md, Toxic): the counter rises before each turn's end loss of 1/16 of the maximum HP times it; at
 // Synchronize the user gets plain poison.
 void toxic() {
@@ -1417,6 +1436,7 @@ int main() {
 	gustAndSplash();
 	charge();
 	magnitude();
+	endeavor();
 	flail();
 	ai();
 	flagsPerFoe();

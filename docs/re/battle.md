@@ -1451,6 +1451,25 @@ partner term, 4; with the AI estimating it as plain damage, 30.
 **Not measured:** Dig; flag 0's Levitate and Wonder Guard loads (`likely`: no record's target has two abilities with
 one of them; Wonder Guard is refused); the AI under flag 3 (refused).
 
+## Endeavor
+
+**Effect 189** (Endeavor 283, Normal, physical, power 1, at one chosen battler) leaves the target with the user's HP:
+after the accuracy draw, which comes either way, it deals the target's HP less the user's as fixed damage, and fails
+with no pass when the target has no more HP than the user. There is no critical-hit or random-factor draw; a hit
+takes a pass, and the pass at the end comes either way, as for Night Shade. A Ghost target is not touched
+(`~/pt-explainer/out/effect-189.txt`).
+
+The AI does not estimate it (power 1), so it scores as a status move: the sound load and -10 at a type it cannot touch
+under flag 0, nothing under flags 1 and 7. Flag 0 does not compare the HPs.
+
+`confirmed`: `battle_doubles.py`'s endeavor cases, Endeavor beside Tackle and Tackle beside Endeavor for the player
+battlers, the user's HP from 300 of 300 down to 12, against Tackle and Growl or Leer; and for Magnemite and Ralts
+against Growl, four turns at 300 HP: 12 cases, 47 of 48 turns the same. Without the accuracy draw on a failure, 13
+differ. The one turn that differs follows a level-up from the case's made-up maximum HP (300 at level 6): the game
+keeps the HP as it was, even above the new maximum, which the engine does not play.
+
+**Not measured:** a Ghost target (refused in a double battle); flag 2's HP rules (refused); Wonder Guard (refused).
+
 ## Mimic
 
 **Effect 82** (Mimic 102) makes no draw. It copies the target's last used move (ctx+0x307C + 2 x battler) into the

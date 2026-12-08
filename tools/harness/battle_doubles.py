@@ -724,6 +724,51 @@ CASES.update({
 	                                                     ("magnitude", MAGNITUDE, 33, 0xB3000000),
 	                                                     ("charge", CHARGE, THUNDERSHOCK, 0xB5000000))},
 })
+# Endeavor (283, effect 189: the target's HP down to the user's) beside Tackle for the player battlers, the user's HP
+# from 300 of 300 (equal: it fails) down to 12, against Tackle and Growl or Leer; and for Magnemite and Ralts against
+# Growl. Rage (99, effect 81: attack up when hit while raging) the same way at 300 HP, six turns.
+ENDEAVOR, RAGE = 283, 99
+CASES.update({
+	**{f"endeavor-player{k}": Case((0xB6000000 + 0x2F4051F * k) & 0xFFFFFFFF, 4,
+	                               {**moves(0, ENDEAVOR, 33), **moves(2, 33, ENDEAVOR), **PLAIN_FOES, **SOLID,
+	                                (0, HP): u16(FLAIL_HP[k]), (2, HP): u16(FLAIL_HP[-1 - k])})
+	   for k in range(6)},
+	**{f"endeavor-foes{k}": Case((0xB7000000 + 0x30516A1 * k) & 0xFFFFFFFF, 4,
+	                             {**moves(0, 45, 45), **moves(2, 45, 45), **moves(1, ENDEAVOR, 33),
+	                              **moves(3, 33, ENDEAVOR), **SOLID,
+	                              (1, HP): u16(FLAIL_HP[k]), (3, HP): u16(FLAIL_HP[-1 - k])})
+	   for k in range(6)},
+	**{f"rage-player{k}": Case((0xB8000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+	                           {**moves(0, RAGE, 33), **moves(2, 33, RAGE), **PLAIN_FOES, **SOLID})
+	   for k in range(6)},
+	**{f"rage-foes{k}": Case((0xB9000000 + 0x30516A1 * k) & 0xFFFFFFFF, 6,
+	                         {**PLAYER, **moves(1, RAGE, 33), **moves(3, 33, RAGE), **SOLID})
+	   for k in range(6)},
+})
+# Hidden Power (237, effect 135: type and power from the IVs, battler +0x14) beside Tackle for the player battlers, at
+# six IV words, against Tackle and Growl or Leer; and for Magnemite and Ralts against Growl. Encore (227, effect 90: the
+# target repeats its last move) the same way, six turns at 300 HP.
+HIDDEN_POWER, ENCORE = 237, 227
+HIDDEN_IVS = (0, 0x3FFFFFFF, 0x2AAAAAAA, 0x15555555, 0x0F0F0F0F, 0x3C3C3C3C)
+CASES.update({
+	**{f"hidden-player{k}": Case((0xBA000000 + 0x2F4051F * k) & 0xFFFFFFFF, 4,
+	                             {**moves(0, HIDDEN_POWER, 33), **moves(2, 33, HIDDEN_POWER), **PLAIN_FOES, **SOLID,
+	                              (0, IVS): HIDDEN_IVS[k].to_bytes(4, "little"),
+	                              (2, IVS): HIDDEN_IVS[-1 - k].to_bytes(4, "little")})
+	   for k in range(6)},
+	**{f"hidden-foes{k}": Case((0xBB000000 + 0x30516A1 * k) & 0xFFFFFFFF, 4,
+	                           {**moves(0, 45, 45), **moves(2, 45, 45), **moves(1, HIDDEN_POWER, 33),
+	                            **moves(3, 33, HIDDEN_POWER), **SOLID,
+	                            (1, IVS): HIDDEN_IVS[k].to_bytes(4, "little"),
+	                            (3, IVS): HIDDEN_IVS[-1 - k].to_bytes(4, "little")})
+	   for k in range(6)},
+	**{f"encore-player{k}": Case((0xBC000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+	                             {**moves(0, ENCORE, 33), **moves(2, 33, ENCORE), **PLAIN_FOES, **SOLID})
+	   for k in range(6)},
+	**{f"encore-foes{k}": Case((0xBD000000 + 0x30516A1 * k) & 0xFFFFFFFF, 6,
+	                           {**PLAYER, **moves(1, ENCORE, 33), **moves(3, 33, ENCORE), **SOLID})
+	   for k in range(6)},
+})
 # Gyro Ball (360, effect 219: power 25 x the target's speed / the user's + 1, at most 150, from the speeds the last
 # turn-order compare stored). For both player battlers against Tackle and Growl or Leer, at their own speed and at speed
 # 20 (the turn's first compare stores it before any move); and for Magnemite beside Ralts with Gyro Ball and Tackle.

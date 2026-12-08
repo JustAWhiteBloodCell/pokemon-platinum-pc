@@ -1060,6 +1060,18 @@ Result<void> playMultiHit(Context &c) {
 	return {};
 }
 
+// Each fixed-damage effect's amount at `target` (battle.md, Fixed damage; Endeavor); 0: the move fails.
+using FixedAmount = std::uint16_t (*)(const Context &, std::uint8_t target);
+constexpr std::array<std::pair<Effect, FixedAmount>, 3> kFixedAmounts{{
+	{Effect::SonicBoom, [](const Context &, std::uint8_t) { return kSonicBoomDamage; }},
+	{Effect::LevelDamage, [](const Context &c, std::uint8_t) { return std::uint16_t{c.state.battlers[c.who].level}; }},
+	{Effect::Endeavor,
+	 [](const Context &c, std::uint8_t target) {
+		 const std::uint16_t own = c.state.battlers[c.who].hp, theirs = c.state.battlers[target].hp;
+		 return static_cast<std::uint16_t>(theirs > own ? theirs - own : 0);
+	 }},
+}};
+
 // The user's level as damage, or SonicBoom's 20 (battle.md, Fixed damage): one accuracy draw, a pass after a hit.
 Result<void> playFixed(Context &c) {
 	BattleState &s = c.state;
@@ -1079,8 +1091,10 @@ Result<void> playFixed(Context &c) {
 		pass(s);
 		return {};
 	}
+	const auto *amount = std::ranges::find_if(kFixedAmounts, [&](const auto &row) { return c.move.effect == row.first; });
+	const std::uint16_t fixed = amount->second(c, target);
+	a.hit = a.hit && fixed != 0;  // Endeavor fails at a target with no more HP than its user
 	if (a.hit) {
-		const std::uint16_t fixed = c.move.effect == Effect::SonicBoom ? kSonicBoomDamage : s.battlers[c.who].level;
 		a.damage = std::min(fixed, foe.hp);
 		if (a.damage == foe.hp && s.count == 4) {
 			return fail(std::format("battle: a faint from fixed damage in a double battle is not measured (battler {})",
@@ -1892,7 +1906,7 @@ const Family kMetronomeFamily{.handler = playMetronome, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 101> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 102> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -1926,6 +1940,7 @@ const std::array<std::pair<Effect, const Family *>, 101> kFamilies{{
 	{Effect::DoubleHit, &kMultiHitFamily},
 	{Effect::LevelDamage, &kFixedFamily},
 	{Effect::SonicBoom, &kFixedFamily},
+	{Effect::Endeavor, &kFixedFamily},
 	{Effect::PutToSleep, &kStatusFamily},
 	{Effect::Paralyse, &kStatusFamily},
 	{Effect::Confuse, &kStatusFamily},

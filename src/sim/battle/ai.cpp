@@ -590,7 +590,7 @@ constexpr std::array kBasicFlagsOnly{Effect::FocusEnergy, Effect::Poison, Effect
                                      Effect::Feint, Effect::Revenge, Effect::Swagger, Effect::Recharge,
                                      Effect::Safeguard, Effect::Flail, Effect::Protect,
                                      Effect::Taunt, Effect::Curse, Effect::Spite,
-                                     Effect::Splash, Effect::Charge};
+                                     Effect::Splash, Effect::Charge, Effect::Endeavor};
 // Mud Sport, AncientPower, Metal Claw, Low Kick and Follow Me are measured under flags 0, 1, 2, 3 and 7 (battle.md, Mud
 // Sport; AncientPower; Metal Claw; Low Kick and Grass Knot; Follow Me).
 constexpr std::uint32_t kSportFlags = aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) |
@@ -633,7 +633,7 @@ constexpr std::array kStatusMeasured{Effect::Confuse,     Effect::Swagger,    Ef
                                      Effect::LightScreen, Effect::MorningSun, Effect::Gravity,    Effect::Mimic,
                                      Effect::Toxic,       Effect::WillOWisp,  Effect::Safeguard,  Effect::Protect,
                                      Effect::Taunt,       Effect::Curse,      Effect::Spite,
-                                     Effect::Splash,      Effect::Charge};
+                                     Effect::Splash,      Effect::Charge,     Effect::Endeavor};
 
 Result<void> measured(const Battler &self, const Battler &target, std::uint16_t id, const Move &m, std::uint32_t flags,
                       const Data &data, bool targetGuarded) {
@@ -654,9 +654,9 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 		return fail(std::format("battle: the trainer AI with an Electric move at ability {} is not measured",
 		                        target.ability));
 	}
-	// Flag 0's -10 at a Wonder Guard target Magnitude is not super effective at (battle.md, Magnitude).
-	if (e == Effect::Magnitude && target.ability == Ability::WonderGuard) {
-		return fail("battle: the trainer AI with Magnitude at Wonder Guard is not measured");
+	// Flag 0's -10 at a Wonder Guard target the move is not super effective at (battle.md, Magnitude; Endeavor).
+	if ((e == Effect::Magnitude || e == Effect::Endeavor) && target.ability == Ability::WonderGuard) {
+		return fail(std::format("battle: the trainer AI with effect {} at Wonder Guard is not measured", e));
 	}
 	if (std::ranges::any_of(kChantFlagsOnly, [&](Effect only) { return e == only; }) &&
 	    (flags & ~aiFlag::kChantFlags) != 0) {
@@ -796,7 +796,9 @@ struct Useless {
 	UselessTest test;
 	int change = score::kUseless;
 };
-const std::array<Useless, 25> kUselessWhen{{
+const std::array<Useless, 26> kUselessWhen{{
+	// Endeavor at a type it cannot touch (battle.md, Endeavor).
+	{Effect::Endeavor, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
 	{Effect::Teleport, [](const Scoring &, const Move &) { return true; }},
 	{Effect::LuckyChant, [](const Scoring &c, const Move &) { return c.chanting; }},
 	{Effect::LockOn,
@@ -889,7 +891,8 @@ constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::LowerAttack, Effect
                                 Effect::Feint, Effect::Gravity, Effect::Mimic, Effect::HighCritical,
                                 Effect::Earthquake, Effect::Revenge, Effect::SuckerPunch, Effect::Recharge,
                                 Effect::Safeguard, Effect::Flail, Effect::Protect, Effect::Taunt,
-                                Effect::Spite, Effect::Gust, Effect::Splash, Effect::Charge};
+                                Effect::Spite, Effect::Gust, Effect::Splash, Effect::Charge,
+                                Effect::Endeavor};
 // The abilities the AI always knows: a load reads them with no draw.
 constexpr std::array<Ability, 3> kAlwaysKnown{Ability::ShadowTag, Ability::MagnetPull, Ability::ArenaTrap};
 
