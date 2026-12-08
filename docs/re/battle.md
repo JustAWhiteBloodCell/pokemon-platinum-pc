@@ -1159,6 +1159,25 @@ Squirtle (trainer-pick-damage0, 1), two where the type score picks Pidgey (Charm
 trainer-pick-type0, 1), and two where it picks the first of two Pidgeys (trainer-pick-tie0, 1). `battle::nextMember`
 picks the same member in all six, and all six match turn by turn, with the switch-out test below.
 
+## Battle style
+
+With the options' battle style SHIFT (options word bit 6 clear, [options.md](options.md)), when a trainer is about to
+send in its next Pokémon in a single battle, the game asks "Will you switch your Pokémon?". The bottom screen offers
+Switch Pokémon and Keep battling. Switch Pokémon opens the party; the member picked comes in before the foe, with no
+turn. With SET (bit 6 set) the game does not ask. `confirmed` by `tools/harness/battle_style.py` (trainer 195, two
+Pokémon, the save's party of two Turtwigs, the generator pinned at the trainer's first Pokémon at 1 HP):
+- SHIFT: command 175's routine (0x02247BD4) runs, and the question shows, 17 draws after the pin. Keep battling and
+  Switch Pokémon with the second member both reach the command menu 7 draws later, the same draws. After the switch,
+  the player's battler has the second member's HP (23, not 202).
+- SET: the routine does not run, and the command menu comes after 24 draws, 17 and 7.
+So the switch draws nothing, and its newcomer gets no ability pass of its own. With SHIFT, the routine at 0x02250A14
+(overlay 16) queues the question's script, 231; with SET it does not run (same run). That the game asks only when
+another member can fight is a `guess` (not run with one); the engine asks only then. Not run: a double battle, and experience after the switch; the engine counts both
+members as out against the foe, as a switch by choice does (Switching; `guess`).
+
+The engine: `sim::wild::TrainerStart::shift` carries the style, `State::switchOffered` holds the question, and
+`sim::wild::answer` plays the answer (`battle::shiftIn`).
+
 ## The trainer's switch-out test
 
 Before each choice of a move, a trainer's AI tests whether to switch its Pokémon out. The explainer read it (overlay

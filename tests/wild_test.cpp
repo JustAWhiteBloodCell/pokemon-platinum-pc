@@ -360,6 +360,38 @@ void trainers() {
 		}
 	}
 	PT_CHECK(second && !two.battle && two.last == wild::Outcome::Won && two.enemyMember == 0);
+	// SHIFT (battle.md, Battle style): after the send-in the battle asks whether to switch; a switch then is free and
+	// draws nothing. With nobody else able to fight, it does not ask.
+	wild::State lone = walker(1);
+	PT_CHECK(wild::beginTrainer(lone, w, {.enemy1 = 2, .shift = true}) && lone.shift);
+	for (int i = 0; i < 40 && lone.battle && lone.enemyMember == 0; ++i) {
+		PT_CHECK(wild::choose(lone, w, {}));
+	}
+	PT_CHECK(lone.battle && lone.enemyMember == 1 && !lone.switchOffered);
+	for (const bool yes : {false, true}) {
+		wild::State st = walker(1);
+		st.party.push_back(member(5, 5));
+		PT_CHECK(wild::beginTrainer(st, w, {.enemy1 = 2, .shift = true}));
+		for (int i = 0; i < 40 && st.battle && !st.switchOffered; ++i) {
+			PT_CHECK(wild::choose(st, w, {}));
+		}
+		PT_CHECK(st.switchOffered && st.enemyMember == 1);
+		if (!st.switchOffered) {
+			continue;
+		}
+		const wild::State asked = st;
+		PT_CHECK(!wild::choose(st, w, {}) && st == asked);  // the question first
+		PT_CHECK(!wild::answer(st, w, 0) && !wild::answer(st, w, 2) && st == asked);  // out, no member
+		auto back = wild::load(wild::save(st));
+		PT_CHECK(back && *back == st);
+		PT_CHECK(wild::answer(st, w, yes ? std::optional<std::uint8_t>{1} : std::nullopt));
+		PT_CHECK(!st.switchOffered && st.battle->rng == asked.battle->rng && st.fighting == (yes ? 1 : 0));
+		if (yes) {
+			PT_CHECK(st.battle->battlers[0].hp == st.party[1].hp && st.participants == 3);
+			PT_CHECK(st.party[0].hp == asked.battle->battlers[0].hp && st.battle->battlers[1] == asked.battle->battlers[1]);
+		}
+		PT_CHECK(!wild::answer(st, w, std::nullopt) && wild::choose(st, w, {}));
+	}
 	// Three: each next one is picked by battle::nextMember from those left, and all three faint before the win.
 	w.battle.parties[2] = {m, m, m};
 	wild::State three = walker(1);

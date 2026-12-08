@@ -14,6 +14,11 @@ namespace pt::sim::battle {
 // (battle.md, Switching, Fainting), so the battle goes on. Side 1 only in a trainer battle.
 [[nodiscard]] Result<void> sendIn(BattleState &state, const Battler &newcomer, std::uint8_t side = 0);
 
+// The player's free switch that the SHIFT style offers after the trainer's send-in (battle.md, Battle style):
+// `newcomer` takes side 0 as sendIn puts it, with no ability pass and no draw. Refused: a battle that is over or not a
+// trainer's, and a newcomer that cannot fight.
+[[nodiscard]] Result<void> shiftIn(BattleState &state, const Battler &newcomer);
+
 // After the trainer's Pokémon fainted: the reserve battle::nextMember picks comes in (sendIn, side 1) and leaves the
 // reserves. Returns its party place.
 [[nodiscard]] Result<std::uint8_t> sendInNext(BattleState &state, const Data &data);

@@ -429,11 +429,10 @@ Result<Turn> enemySwitched(BattleState &state, std::size_t index, std::uint8_t p
 
 }  // namespace
 
-Result<void> sendIn(BattleState &state, const Battler &newcomer, std::uint8_t side) {
-	if (side > 1 || (side == 1 && state.kind != Kind::Trainer) || !state.over || state.ran ||
-	    state.battlers[side].hp != 0 || state.battlers[1 - side].hp == 0 || newcomer.hp == 0) {
-		return fail("battle: a Pokémon is sent in only after its side's fainted, to one able to fight");
-	}
+namespace {
+
+// `newcomer` out on `side`: stages neutral, and nothing of the one before it kept.
+void enter(BattleState &state, const Battler &newcomer, std::uint8_t side) {
 	state.battlers[side] = newcomer;
 	state.battlers[side].stages.fill(kNeutralStage);
 	unlock(state, side);
@@ -444,9 +443,27 @@ Result<void> sendIn(BattleState &state, const Battler &newcomer, std::uint8_t si
 		state.lastMove = 0;
 		state.lastMoveUnknown = false;
 	}
+}
+
+}  // namespace
+
+Result<void> sendIn(BattleState &state, const Battler &newcomer, std::uint8_t side) {
+	if (side > 1 || (side == 1 && state.kind != Kind::Trainer) || !state.over || state.ran ||
+	    state.battlers[side].hp != 0 || state.battlers[1 - side].hp == 0 || newcomer.hp == 0) {
+		return fail("battle: a Pokémon is sent in only after its side's fainted, to one able to fight");
+	}
+	enter(state, newcomer, side);
 	state.over = false;
 	state.rng.next();  // its ability pass
 	state.rng.next();
+	return {};
+}
+
+Result<void> shiftIn(BattleState &state, const Battler &newcomer) {
+	if (state.kind != Kind::Trainer || state.over || newcomer.hp == 0) {
+		return fail("battle: a free switch is made only in a trainer battle that goes on, to one able to fight");
+	}
+	enter(state, newcomer, 0);
 	return {};
 }
 

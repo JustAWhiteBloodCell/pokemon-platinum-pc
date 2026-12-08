@@ -48,7 +48,8 @@ Result<battle::Battler> fighterOf(const battle::Battler &member, const World &wo
 }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'W', 'S'};
-constexpr std::uint32_t kVersion = 22;
+constexpr std::uint32_t kVersion = 23;
+constexpr unsigned kShiftBit = 1, kOfferedBit = 2;  // the save's style byte
 
 void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes) {
 	for (int i = 0; i < bytes; ++i) {
@@ -398,6 +399,8 @@ Result<void> beginTrainer(State &state, const World &world, const TrainerStart &
 	next.participants = static_cast<std::uint8_t>(1u << *fighter);
 	next.trainer = start.enemy1;
 	next.enemyMember = 0;
+	next.shift = start.shift;
+	next.switchOffered = false;
 	next.last.reset();
 	state = std::move(next);
 	return {};
@@ -532,6 +535,9 @@ Result<bool> receive(State &state, const World &world, std::uint16_t zone, std::
 Result<battle::Turn> choose(State &state, const World &world, const Choice &choice) {
 	if (!state.battle) {
 		return fail("wild: no battle is on");
+	}
+	if (state.switchOffered) {
+		return fail("wild: answer the question whether to switch first");
 	}
 	const bool ball = choice.kind == Choice::Kind::Item && choice.item >= battle::kMasterBall &&
 	                  choice.item <= battle::kPokeBall;
@@ -687,6 +693,11 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 			next.enemyMember = *member;
 			markDex(next.dexSeen, b.battlers[1].species);
 			next.participants = static_cast<std::uint8_t>(1u << next.fighting);
+			bool another = false;
+			for (std::size_t m = 0; m < next.party.size(); ++m) {
+				another = another || (m != next.fighting && next.party[m].hp > 0);
+			}
+			next.switchOffered = next.shift && another;
 			next.battle = std::move(b);
 			state = std::move(next);
 			return turn;
@@ -706,8 +717,37 @@ Result<battle::Turn> choose(State &state, const World &world, const Choice &choi
 	next.trainer = 0;
 	next.enemyMember = 0;
 	next.participants = 0;
+	next.shift = false;
 	state = std::move(next);
 	return turn;
+}
+
+Result<void> answer(State &state, const World &world, std::optional<std::uint8_t> member) {
+	if (!state.switchOffered || !state.battle) {
+		return fail("wild: no question whether to switch is waiting");
+	}
+	State next = state;
+	next.switchOffered = false;
+	if (member) {
+		if (*member >= next.party.size() || *member == next.fighting || next.party[*member].hp == 0) {
+			return fail(std::format("wild: party member {} cannot be sent in", *member));
+		}
+		auto in = fighterOf(next.party[*member], world);
+		if (!in) {
+			return std::unexpected(in.error());
+		}
+		battle::Battler &out = next.party[next.fighting];
+		out.hp = next.battle->battlers[0].hp;
+		out.pp = next.battle->battlers[0].pp;
+		out.status = next.battle->battlers[0].status;
+		if (auto r = battle::shiftIn(*next.battle, *in); !r) {
+			return std::unexpected(r.error());
+		}
+		next.fighting = *member;
+		next.participants = static_cast<std::uint8_t>(next.participants | 1u << *member);
+	}
+	state = std::move(next);
+	return {};
 }
 
 namespace {
@@ -904,6 +944,7 @@ std::vector<std::uint8_t> save(const State &s) {
 	}
 	put(out, s.doublesMembers[0], 1);
 	put(out, s.doublesMembers[1], 1);
+	put(out, (s.shift ? kShiftBit : 0u) | (s.switchOffered ? kOfferedBit : 0u), 1);
 	put(out, checksum(out), 4);
 	return out;
 }
@@ -1046,13 +1087,16 @@ Result<State> load(std::span<const std::uint8_t> bytes) {
 		r.at += doublesSize;
 	}
 	s.doublesMembers = {static_cast<std::uint8_t>(r.get(1)), static_cast<std::uint8_t>(r.get(1))};
+	const auto style = r.get(1);
+	s.shift = (style & kShiftBit) != 0;
+	s.switchOffered = (style & kOfferedBit) != 0;
 	if (r.cut || r.at != r.in.size()) {
 		return fail("the wild state is cut off or too long");
 	}
 	if (pinned > 1 || (last != 0 && last != 1 && last != 2 && last != 4 && last != 8) || (s.battle && s.fighting >= s.party.size()) || (s.trainer != 0 && !s.battle && !s.doubles) ||
 	    (s.battle && s.doubles) ||
 	    (s.doubles && (s.doublesMembers[0] >= s.party.size() || s.doublesMembers[1] >= s.party.size())) ||
-	    s.currentBox >= boxCount) {
+	    s.currentBox >= boxCount || style > (kShiftBit | kOfferedBit) || (s.switchOffered && (!s.shift || !s.battle))) {
 		return fail("the wild state has a damaged field");
 	}
 	if (pinned == 1) {

@@ -58,7 +58,7 @@ speed 3-15, sound 2-3, buttons 3, frame 20-31) were not tried; the engine shows 
   tiles and member frame + 25 for its colours. `confirmed` for the options screen's help line (o3: TYPE 2's frame
   matches); the field's box uses the same art (`likely`, explainer).
 - **Battle scene**: OFF skips the move animations in battle (`guess`, explainer).
-- **Battle style**: SET skips the question to switch when the foe sends out its next Pokémon (`likely`, explainer).
+- **Battle style**: SET skips the question to switch when the foe sends out its next Pokémon (`confirmed`, battle.md, Battle style).
 - **Sound**: stereo or mono output (`guess`).
 - **Button mode**: START = X makes Start also count as X; L = A is expected to make L count as A (`guess`,
   explainer).

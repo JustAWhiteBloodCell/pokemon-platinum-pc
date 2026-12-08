@@ -133,6 +133,10 @@ struct State {
 	PlayTime playTime{};  // the play's caller advances it each frame (advance)
 	std::uint8_t battlePlace = 0;
 	std::optional<std::uint8_t> battleTerrain;
+	// The battle style SHIFT (options.md): after a trainer sends in its next Pokémon, the player is asked whether to
+	// switch (battle.md, Battle style), and `switchOffered` waits for answer. Set by beginTrainer.
+	bool shift = false;
+	bool switchOffered = false;
 	bool operator==(const State &) const = default;
 };
 
@@ -152,6 +156,7 @@ struct State {
 // A trainer battle a script asks for: trainer numbers, 0 for none (script::BattleRequest).
 struct TrainerStart {
 	std::uint16_t enemy1 = 0, partner = 0, enemy2 = 0;
+	bool shift = false;  // the player's battle style is SHIFT (State::shift)
 };
 
 // Begins a single battle against `enemy1`'s first Pokémon (battle::trainerParty), with the party's first member able to
@@ -186,8 +191,16 @@ struct Choice {
 // a ball that catches ends the battle with Caught,
 // and the wild Pokémon joins the party (catch), its gains none.
 // Refused: anything but a Switch while waiting, a trainer's Pokémon fainting with more than one left (which comes
-// next is not known, O44), and whatever battle::step refuses. On an error the state is unchanged.
+// next is not known, O44), a question waiting (State::switchOffered), and whatever battle::step refuses. On an error
+// the state is unchanged. Under SHIFT, when the trainer sends in its next Pokémon and another party member can fight,
+// the battle asks whether to switch (State::switchOffered).
 [[nodiscard]] Result<battle::Turn> choose(State &state, const World &world, const Choice &choice);
+
+// Answers SHIFT's question after a trainer's send-in (battle.md, Battle style): `member` comes in for the fighter, with
+// no turn and no draw (battle::shiftIn), the fighter's HP, PP and status going back to its party entry; none keeps
+// the fighter in. Refused: no question waiting, and a member that is out, has fainted or does not exist. On an error
+// the state is unchanged.
+[[nodiscard]] Result<void> answer(State &state, const World &world, std::optional<std::uint8_t> member);
 
 // A turn of the double battle that is on (battle::step): the moves of battlers 0 and 2, in that order, a
 // fainted one's ignored. Each battler's experience is given as a foe falls. When it ends, the members out take back
