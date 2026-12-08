@@ -1,0 +1,40 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+
+#include "sim/battle/effects.h"
+
+// The enemy's choices (battle.md, The enemy's choice).
+namespace pt::sim::battle {
+
+// Which of `party` a trainer sends in after `fainted` faints in a single battle, against `opponent` (battle.md, The
+// trainer's next Pokémon); members at 0 HP are passed over. No draw. Refused: no member able to fight, a move the data
+// does not have, and what the damage estimate does not play (held items and the abilities that change it).
+[[nodiscard]] Result<std::size_t> nextMember(std::span<const Battler> party, const Battler &fainted,
+                                             const Battler &opponent, const Data &data);
+
+// The enemy's choice of slot, drawing from the battle's generator as the game does (battle.md, "The enemy's choice").
+[[nodiscard]] Result<std::uint8_t> chooseEnemy(BattleState &state, const Data &data);
+
+// The trainer AI's score of each of `self`'s slots against `target` (battle.md, The enemy's choice): 100 for a move,
+// -1 for an empty slot, then each set flag of `flags`, lowest first, drawing the chance draws as it goes. Neither the
+// four values before nor the tie-break after are drawn here. In a double battle `partner` is self's ally: flag 7's
+// strongest move must beat its moves too, and `targetPartner` is the target's ally, whose HP flag 7 reads. Refused: a
+// move without PP, an effect or flag not measured. `turn` is the battle's turn, 0 for the first (flag 3 reads it).
+// `chanting`: Lucky Chant is on self's side; `targetLocked`: anyone's Lock-On is on the target.
+[[nodiscard]] Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battler &target,
+                                                    std::uint32_t flags, std::uint32_t turn, const Data &data,
+                                                    const Battler *partner = nullptr,
+                                                    const Battler *targetPartner = nullptr, bool chanting = false,
+                                                    bool targetLocked = false);
+
+// The trainer's choice in a single battle (battle.md, The enemy's choice), after its switch-out test. When the test
+// decides a switch, the reserve goes to `switchTo` and no move is chosen; without `switchTo` it is refused.
+[[nodiscard]] Result<std::uint8_t> chooseTrainer(BattleState &state, const Data &data,
+                                                 std::optional<std::size_t> *switchTo);
+
+}  // namespace pt::sim::battle

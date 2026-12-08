@@ -1,0 +1,42 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+
+#include "sim/battle/data.h"
+
+// Stat stages, type effectiveness, accuracy and the damage formula (battle.md, Damage; Stages).
+namespace pt::sim::battle {
+
+// Whether the type chart gives `move` no effect on `target` (battle.md, Damage).
+[[nodiscard]] bool untouched(const formats::move::Move &move, const Battler &target, const formats::move::TypeTable &types);
+
+// The speed the turn order compares: staged, then a quarter when paralysed (battle.md, Paralysis).
+[[nodiscard]] std::uint32_t orderSpeed(const Battler &battler);
+
+// Whether the move lands for this accuracy draw (battle.md, "Accuracy and evasion"). Refused: a move without an
+// accuracy, a combined stage whose ratio is not measured.
+[[nodiscard]] Result<bool> hits(const Battler &attacker, const Battler &defender, const formats::move::Move &move,
+                                std::uint16_t draw);
+
+// The damage formula (battle.md, "Damage"), stages applied to the stats first. `random` is 85-100. `spread`: a
+// double battle's 3/4 for a move that reaches more than one battler (battle.md, Double battles: spread moves).
+[[nodiscard]] Result<std::uint16_t> damage(const Battler &attacker, const Battler &defender,
+                                           const formats::move::Move &move, const formats::move::TypeTable &types,
+                                           bool critical, std::uint8_t random, bool spread = false);
+
+// A stat at a stage, by the stage's ratio in tenths, rounded down (battle.md, Stages).
+[[nodiscard]] std::uint32_t staged(std::uint32_t stat, std::uint8_t stage);
+// The game's effectiveness flags for a move of type `attack` against `defender` (battle.md, The trainer's switch-out
+// test), built row by row in the chart's order.
+enum EffectivenessFlag : std::uint8_t { superFlag = 2, weakFlag = 4, noneFlag = 8 };
+[[nodiscard]] std::uint8_t effectFlags(std::uint8_t attack, const std::array<std::uint8_t, 2> &defender,
+                                       const formats::move::TypeTable &types);
+[[nodiscard]] bool superEffective(const formats::move::Move &move, const Battler &defender,
+                                  const formats::move::TypeTable &types);
+// The product of the chart's factors for `attack` against the defender's types, each row once, in tenths × `start`
+// / 10 at each step, as the game's helper multiplies (battle.md, The trainer's next Pokémon).
+[[nodiscard]] std::uint32_t typeScore(std::uint8_t attack, const std::array<std::uint8_t, 2> &defender,
+                                      const formats::move::TypeTable &types, std::uint32_t start);
+
+}  // namespace pt::sim::battle

@@ -1,0 +1,256 @@
+#include "sim/battle/state.h"
+
+#include <algorithm>
+
+namespace pt::sim::battle {
+namespace {
+
+std::unexpected<Error> fail(std::string message) {
+	return std::unexpected(Error{std::move(message)});
+}
+
+}  // namespace
+
+namespace {
+
+constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'B', 'S'};
+
+}  // namespace
+
+namespace {
+
+constexpr std::uint32_t kVersion = 16;
+
+}  // namespace
+
+namespace {
+
+void put(std::vector<std::uint8_t> &out, std::uint64_t v, int bytes) {
+	for (int i = 0; i < bytes; ++i) {
+		out.push_back(static_cast<std::uint8_t>(v >> (8 * i)));
+	}
+}
+
+}  // namespace
+
+namespace {
+
+std::uint64_t get(std::span<const std::uint8_t> in, std::size_t &at, int bytes) {
+	std::uint64_t v = 0;
+	for (int i = 0; i < bytes; ++i) {
+		v |= std::uint64_t{in[at++]} << (8 * i);
+	}
+	return v;
+}
+
+}  // namespace
+
+namespace {
+
+// FNV-1a: catches damage, not tampering.
+std::uint32_t checksum(std::span<const std::uint8_t> bytes) {
+	std::uint32_t h = 2166136261u;
+	for (std::uint8_t b : bytes) {
+		h = (h ^ b) * 16777619u;
+	}
+	return h;
+}
+
+}  // namespace
+
+namespace {
+
+constexpr std::size_t kSize = 4 + 4 + 1 + 2 * battlerBytes + 4 + 4 + 1 + 4 + 1 + 1 + 1 + 1 + 5 * (battlerBytes + 1) + 1 + 2 + 1 + 1 + 2 * 2 + 2 + 2 + 4;
+
+}  // namespace
+
+void saveBattler(std::vector<std::uint8_t> &out, const Battler &b) {
+	put(out, b.species, 2);
+	put(out, b.types[0], 1);
+	put(out, b.types[1], 1);
+	put(out, b.level, 1);
+	for (std::uint16_t v : {b.attack, b.defence, b.speed, b.spAttack, b.spDefence}) {
+		put(out, v, 2);
+	}
+	put(out, b.hp, 2);
+	put(out, b.maxHp, 2);
+	for (std::uint16_t m : b.moves) {
+		put(out, m, 2);
+	}
+	out.insert(out.end(), b.pp.begin(), b.pp.end());
+	out.insert(out.end(), b.stages.begin(), b.stages.end());
+	put(out, b.personality, 4);
+	put(out, b.ivs, 4);
+	put(out, b.item, 2);
+	put(out, b.ability, 1);
+	put(out, b.status, 4);
+	put(out, b.condition, 4);
+	put(out, b.experience, 4);
+	out.insert(out.end(), b.effort.begin(), b.effort.end());
+	put(out, b.trainerId, 4);
+	for (std::uint16_t ch : b.nickname) {
+		put(out, ch, 2);
+	}
+}
+
+Result<Battler> loadBattler(std::span<const std::uint8_t> bytes, std::size_t &at) {
+	if (at > bytes.size() || bytes.size() - at < battlerBytes) {
+		return fail("a battler is cut off");
+	}
+	Battler b;
+	b.species = static_cast<std::uint16_t>(get(bytes, at, 2));
+	b.types[0] = static_cast<std::uint8_t>(get(bytes, at, 1));
+	b.types[1] = static_cast<std::uint8_t>(get(bytes, at, 1));
+	b.level = static_cast<std::uint8_t>(get(bytes, at, 1));
+	for (std::uint16_t *v : {&b.attack, &b.defence, &b.speed, &b.spAttack, &b.spDefence}) {
+		*v = static_cast<std::uint16_t>(get(bytes, at, 2));
+	}
+	b.hp = static_cast<std::uint16_t>(get(bytes, at, 2));
+	b.maxHp = static_cast<std::uint16_t>(get(bytes, at, 2));
+	for (std::uint16_t &m : b.moves) {
+		m = static_cast<std::uint16_t>(get(bytes, at, 2));
+	}
+	for (std::uint8_t &p : b.pp) {
+		p = static_cast<std::uint8_t>(get(bytes, at, 1));
+	}
+	for (std::uint8_t &st : b.stages) {
+		st = static_cast<std::uint8_t>(get(bytes, at, 1));
+		if (st > 12) {
+			return fail("a battler has a stage above 12");
+		}
+	}
+	b.personality = static_cast<std::uint32_t>(get(bytes, at, 4));
+	b.ivs = static_cast<std::uint32_t>(get(bytes, at, 4));
+	b.item = static_cast<std::uint16_t>(get(bytes, at, 2));
+	b.ability = static_cast<std::uint8_t>(get(bytes, at, 1));
+	b.status = static_cast<std::uint32_t>(get(bytes, at, 4));
+	b.condition = static_cast<std::uint32_t>(get(bytes, at, 4));
+	b.experience = static_cast<std::uint32_t>(get(bytes, at, 4));
+	for (std::uint8_t &e : b.effort) {
+		e = static_cast<std::uint8_t>(get(bytes, at, 1));
+	}
+	b.trainerId = static_cast<std::uint32_t>(get(bytes, at, 4));
+	for (std::uint16_t &ch : b.nickname) {
+		ch = static_cast<std::uint16_t>(get(bytes, at, 2));
+	}
+	if (b.hp > b.maxHp) {
+		return fail("a battler has more HP than its maximum");
+	}
+	return b;
+}
+
+std::vector<std::uint8_t> save(const BattleState &s) {
+	std::vector<std::uint8_t> out(kMagic.begin(), kMagic.end());
+	out.reserve(kSize);
+	put(out, kVersion, 4);
+	put(out, static_cast<std::uint8_t>(s.kind), 1);
+	for (const Battler &b : s.battlers) {
+		saveBattler(out, b);
+	}
+	put(out, s.rng.state, 4);
+	put(out, s.aiFlags, 4);
+	put(out, s.criticals ? 1 : 0, 1);
+	put(out, s.turns, 4);
+	put(out, s.over ? 1 : 0, 1);
+	put(out, s.escapes, 1);
+	put(out, s.ran ? 1 : 0, 1);
+	put(out, s.reserves, 1);
+	for (std::size_t i = 0; i < s.reserve.size(); ++i) {
+		saveBattler(out, s.reserve[i]);
+		put(out, s.reserveMember[i], 1);
+	}
+	put(out, s.enemyMember, 1);
+	put(out, s.lastMove, 2);
+	put(out, s.lastMoveUnknown ? 1 : 0, 1);
+	put(out, s.caught ? 1 : 0, 1);
+	for (std::uint16_t v : s.stored) {
+		put(out, v, 2);
+	}
+	for (std::uint8_t v : s.chant) {
+		put(out, v, 1);
+	}
+	for (std::uint8_t v : s.locked) {
+		put(out, v, 1);
+	}
+	put(out, checksum(out), 4);
+	return out;
+}
+
+Result<BattleState> load(std::span<const std::uint8_t> bytes) {
+	if (bytes.size() != kSize || !std::equal(kMagic.begin(), kMagic.end(), bytes.begin())) {
+		return fail("not a battle state");
+	}
+	std::size_t at = bytes.size() - 4;
+	if (get(bytes, at, 4) != checksum(bytes.first(bytes.size() - 4))) {
+		return fail("the battle state is damaged");
+	}
+	at = 4;
+	if (get(bytes, at, 4) != kVersion) {
+		return fail("a battle state of another version");
+	}
+	BattleState s;
+	const auto kind = get(bytes, at, 1);
+	if (kind > 1) {
+		return fail("the battle state has an unknown kind");
+	}
+	s.kind = static_cast<Kind>(kind);
+	for (Battler &b : s.battlers) {
+		auto read = loadBattler(bytes, at);
+		if (!read) {
+			return std::unexpected(read.error());
+		}
+		b = *read;
+	}
+	s.rng.state = static_cast<std::uint32_t>(get(bytes, at, 4));
+	s.aiFlags = static_cast<std::uint32_t>(get(bytes, at, 4));
+	const auto criticals = get(bytes, at, 1);
+	s.turns = static_cast<std::uint32_t>(get(bytes, at, 4));
+	const auto over = get(bytes, at, 1);
+	s.escapes = static_cast<std::uint8_t>(get(bytes, at, 1));
+	const auto ran = get(bytes, at, 1);
+	s.reserves = static_cast<std::uint8_t>(get(bytes, at, 1));
+	for (std::size_t i = 0; i < s.reserve.size(); ++i) {
+		auto read = loadBattler(bytes, at);
+		if (!read) {
+			return std::unexpected(read.error());
+		}
+		s.reserve[i] = *read;
+		s.reserveMember[i] = static_cast<std::uint8_t>(get(bytes, at, 1));
+	}
+	s.enemyMember = static_cast<std::uint8_t>(get(bytes, at, 1));
+	s.lastMove = static_cast<std::uint16_t>(get(bytes, at, 2));
+	const auto unknown = get(bytes, at, 1);
+	const auto caught = get(bytes, at, 1);
+	for (std::uint16_t &v : s.stored) {
+		v = static_cast<std::uint16_t>(get(bytes, at, 2));
+	}
+	for (std::uint8_t &v : s.chant) {
+		v = static_cast<std::uint8_t>(get(bytes, at, 1));
+		if (v > 5) {
+			return fail("the battle state has a Lucky Chant past 5 turns");
+		}
+	}
+	for (std::uint8_t &v : s.locked) {
+		v = static_cast<std::uint8_t>(get(bytes, at, 1));
+		if (v > 2) {
+			return fail("the battle state has a Lock-On past 2 turns");
+		}
+	}
+	if (unknown > 1 || caught > 1 || (caught == 1 && (over == 0 || ran == 1))) {
+		return fail("the battle state has a damaged flag");
+	}
+	s.lastMoveUnknown = unknown == 1;
+	if (s.reserves > s.reserve.size()) {
+		return fail("the battle state has more reserves than a party holds");
+	}
+	if (criticals > 1 || over > 1 || ran > 1 || (ran == 1 && over == 0)) {
+		return fail("the battle state has a damaged flag");
+	}
+	s.criticals = criticals == 1;
+	s.over = over == 1;
+	s.ran = ran == 1;
+	s.caught = caught == 1;
+	return s;
+}
+
+}  // namespace pt::sim::battle

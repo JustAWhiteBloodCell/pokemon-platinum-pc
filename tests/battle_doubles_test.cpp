@@ -15,7 +15,7 @@
 
 #include "rom/rom.h"
 #include "rom_fixture.h"
-#include "sim/battle_doubles.h"
+#include "sim/battle/doubles.h"
 
 using namespace pt;
 using namespace pt::sim::battle;

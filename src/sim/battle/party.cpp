@@ -1,0 +1,276 @@
+#include "sim/battle/party.h"
+
+#include <algorithm>
+#include <bit>
+#include <format>
+
+namespace pt::sim::battle {
+namespace {
+
+std::unexpected<Error> fail(std::string message) {
+	return std::unexpected(Error{std::move(message)});
+}
+
+using formats::move::Move;
+using formats::move::TypeTable;
+
+}  // namespace
+
+namespace {
+
+// Stats from base stats, IVs, effort values, level and nature (personality mod 25) (battle.md, The wild Pokémon and
+// Experience). The base stats are kept in the order HP, attack, defence, speed, special attack, special defence, as
+// the IVs.
+void setStats(Battler &b, const formats::SpeciesRecord &record) {
+	auto part = [&](std::size_t i) { return 2u * record.baseStats[i] + (b.ivs >> (5 * i) & 31u) + b.effort[i] / 4u; };
+	b.maxHp = static_cast<std::uint16_t>(part(0) * b.level / 100 + b.level + 10);
+	std::array<std::uint16_t *, 5> stats{&b.attack, &b.defence, &b.speed, &b.spAttack, &b.spDefence};
+	const std::uint32_t nature = b.personality % 25, raised = nature / 5, lowered = nature % 5;
+	for (std::uint32_t i = 0; i < 5; ++i) {
+		std::uint32_t v = part(i + 1) * b.level / 100 + 5;
+		if (raised != lowered) {
+			v = i == raised ? v * 11 / 10 : i == lowered ? v * 9 / 10 : v;
+		}
+		*stats[i] = static_cast<std::uint16_t>(v);
+	}
+}
+
+}  // namespace
+
+namespace {
+
+// A Pokémon's battle fields from its species, level, personality and IVs (battle.md, "The wild Pokémon"): stats with
+// no effort values and the nature personality mod 25, full HP, and `moves` or else the last four learnt by the level.
+Result<Battler> built(std::uint16_t species, std::uint8_t level, std::uint32_t personality, std::uint32_t ivs,
+                      const std::optional<std::array<std::uint16_t, 4>> &moves, const Data &data) {
+	const formats::SpeciesRecord &record = data.species[species];
+	Battler b;
+	b.species = species;
+	b.level = level;
+	b.types = record.types;
+	b.personality = personality;
+	b.ivs = ivs;
+	b.ability = abilityOf(record, personality);
+	setStats(b, record);
+	b.hp = b.maxHp;
+	std::vector<std::uint16_t> known;
+	if (moves) {
+		for (const std::uint16_t m : *moves) {
+			if (m != 0) {
+				known.push_back(m);
+			}
+		}
+	} else {
+		for (const formats::LearnedMove &m : data.learnsets[species]) {
+			if (m.level <= level && std::find(known.begin(), known.end(), m.move) == known.end()) {
+				known.push_back(m.move);
+			}
+		}
+	}
+	const std::size_t from = known.size() > 4 ? known.size() - 4 : 0;
+	for (std::size_t i = from; i < known.size(); ++i) {
+		const std::uint16_t id = known[i];
+		if (id >= data.moves.size()) {
+			return fail(std::format("battle: no move {}", id));
+		}
+		b.moves[i - from] = id;
+		b.pp[i - from] = data.moves[id].pp;
+	}
+	return b;
+}
+
+}  // namespace
+
+Result<Battler> wildPokemon(Lcg &field, std::uint16_t species, std::uint8_t level, const Data &data) {
+	if (species == 0 || species >= data.species.size() || species >= data.learnsets.size() || level == 0 ||
+	    level > 100) {
+		return fail(std::format("battle: no wild species {} at level {}", species, level));
+	}
+	const std::uint32_t nature = field.next() / 0xA3Eu;
+	std::uint32_t personality = 0;
+	for (int tries = 0;; ++tries) {
+		if (tries == 1 << 20) {
+			return fail("battle: no personality value with the drawn nature");
+		}
+		const std::uint32_t low = field.next();
+		personality = low | std::uint32_t{field.next()} << 16;
+		if (personality % 25 == nature) {
+			break;
+		}
+	}
+	const std::uint32_t ivs = (field.next() & 0x7FFFu) | (field.next() & 0x7FFFu) << 15;
+	field.next();  // always one more; what it decides is not known
+	return built(species, level, personality, ivs, std::nullopt, data);
+}
+
+Result<Battler> givenPokemon(Lcg &field, std::uint16_t species, std::uint8_t level, const Data &data) {
+	if (species == 0 || species >= data.species.size() || species >= data.learnsets.size() || level == 0 ||
+	    level > 100) {
+		return fail(std::format("battle: no given species {} at level {}", species, level));
+	}
+	const std::uint32_t low = field.next();
+	const std::uint32_t personality = low | std::uint32_t{field.next()} << 16;
+	const std::uint32_t ivs = (field.next() & 0x7FFFu) | (field.next() & 0x7FFFu) << 15;
+	return built(species, level, personality, ivs, std::nullopt, data);
+}
+
+Result<std::vector<Battler>> trainerParty(std::uint16_t trainer, const Data &data) {
+	if (trainer >= data.trainers.size() || trainer >= data.parties.size()) {
+		return fail(std::format("battle: no trainer {}", trainer));
+	}
+	const formats::trainer::Trainer &t = data.trainers[trainer];
+	if (t.trainerClass >= data.classGenders.size()) {
+		return fail(std::format("battle: trainer {}'s class {} is past the class table", trainer, t.trainerClass));
+	}
+	std::vector<Battler> party;
+	for (const formats::trainer::Member &m : data.parties[trainer]) {
+		const std::string which = std::format("battle: trainer {}'s species {}", trainer, m.species);
+		if (m.form != 0 || m.byte1 != 0) {
+			return fail(which + ": a form or byte 1, which are not measured");
+		}
+		if (m.species == 0 || m.species >= data.species.size() || m.species >= data.learnsets.size() || m.level == 0 ||
+		    m.level > 100) {
+			return fail(which + std::format(" at level {} is not one of the ROM's", m.level));
+		}
+		Lcg seeded{static_cast<std::uint32_t>(m.difficulty + m.level + m.species + trainer)};
+		std::uint16_t drawn = 0;
+		for (std::uint8_t i = 0; i < t.trainerClass; ++i) {
+			drawn = seeded.next();
+		}
+		const std::uint32_t personality =
+			std::uint32_t{drawn} << 8 | (data.classGenders[t.trainerClass] == 1 ? 0x78u : 0x88u);
+		const std::uint32_t iv = m.difficulty * 31u / 255u;
+		std::uint32_t ivs = 0;
+		for (int i = 0; i < 6; ++i) {
+			ivs |= iv << (5 * i);
+		}
+		auto b = built(m.species, static_cast<std::uint8_t>(m.level), personality, ivs, m.moves, data);
+		if (!b) {
+			return std::unexpected(b.error());
+		}
+		b->item = m.item;
+		party.push_back(*b);
+	}
+	if (party.empty()) {
+		return fail(std::format("battle: trainer {} has no Pokémon", trainer));
+	}
+	return party;
+}
+
+std::uint8_t abilityOf(const formats::SpeciesRecord &species, std::uint32_t personality) {
+	return species.abilities[1] != 0 && personality % 2 == 1 ? species.abilities[1] : species.abilities[0];
+}
+
+Result<std::uint32_t> prize(std::uint16_t trainer, const Data &data) {
+	if (trainer == 0 || trainer >= data.trainers.size() || trainer >= data.parties.size() || data.parties[trainer].empty()) {
+		return fail(std::format("battle: trainer {} has no party to pay a prize by", trainer));
+	}
+	const std::uint8_t cls = data.trainers[trainer].trainerClass;
+	if (cls >= data.prizeRates.size()) {
+		return fail(std::format("battle: trainer class {} has no prize rate", cls));
+	}
+	return std::uint32_t{data.prizeRates[cls]} * 4 * data.parties[trainer].back().level;
+}
+
+std::uint32_t moneyLost(std::span<const Battler> party, std::uint8_t badges, std::uint32_t money, const Data &data) {
+	std::uint32_t level = 1;
+	for (const Battler &b : party) {
+		if (b.species != 0) {
+			level = std::max<std::uint32_t>(level, b.level);
+		}
+	}
+	const std::uint32_t loss = std::uint32_t{data.lossRates[static_cast<std::size_t>(std::popcount(badges))]} * 4 * level;
+	return std::min(loss, money);
+}
+
+Result<Gain> gain(Battler &winner, const Battler &foe, Kind kind, const Data &data, bool traded, std::uint8_t share) {
+	if (winner.species == 0 || winner.species >= data.species.size() || foe.species == 0 ||
+	    foe.species >= data.species.size() || winner.species >= data.learnsets.size()) {
+		return fail(std::format("battle: no species record for {} or {}", winner.species, foe.species));
+	}
+	const formats::SpeciesRecord &record = data.species[winner.species], &foes = data.species[foe.species];
+	if (record.growthRate >= data.growth.size()) {
+		return fail(std::format("battle: no growth table {}", record.growthRate));
+	}
+	const formats::ExperienceTable &table = data.growth[record.growthRate];
+	Battler next = winner;
+	Gain g;
+	g.experience = std::uint32_t{foes.experienceYield} * foe.level / 7 / std::max<std::uint32_t>(share, 1);
+	if (kind == Kind::Trainer) {
+		g.experience = g.experience * 3 / 2;
+	}
+	if (traded) {
+		g.experience = g.experience * 3 / 2;
+	}
+	next.experience = std::min(next.experience + g.experience, table[100]);
+	unsigned total = 0;
+	for (std::uint8_t e : next.effort) {
+		total += e;
+	}
+	for (std::size_t i = 0; i < 6 && total < 510; ++i) {
+		const unsigned add = std::min({unsigned(foes.effortYield >> (2 * i) & 3u), 510u - total, 255u - next.effort[i]});
+		next.effort[i] = static_cast<std::uint8_t>(next.effort[i] + add);
+		total += add;
+	}
+	while (next.level < 100 && next.experience >= table[next.level + 1u]) {
+		next.level += 1;
+		g.levels += 1;
+		const std::uint16_t oldMax = next.maxHp;
+		setStats(next, record);
+		if (next.hp > 0) {
+			next.hp = static_cast<std::uint16_t>(std::min<unsigned>(next.hp + unsigned(next.maxHp) - oldMax, next.maxHp));
+		}
+		for (const formats::LearnedMove &m : data.learnsets[next.species]) {
+			if (m.level != next.level || std::find(next.moves.begin(), next.moves.end(), m.move) != next.moves.end()) {
+				continue;
+			}
+			if (m.move >= data.moves.size()) {
+				return fail(std::format("battle: no move {}", m.move));
+			}
+			const auto empty = std::find(next.moves.begin(), next.moves.end(), std::uint16_t{0});
+			if (empty == next.moves.end()) {
+				continue;  // the game asks which move to forget: not played (O44)
+			}
+			*empty = m.move;
+			next.pp[static_cast<std::size_t>(empty - next.moves.begin())] = data.moves[m.move].pp;
+			g.learnt.push_back(m.move);
+		}
+	}
+	winner = std::move(next);
+	return g;
+}
+
+Result<std::uint32_t> catchValue(const Battler &foe, std::uint16_t ball, std::uint8_t rate, std::uint32_t status) {
+	std::uint32_t tenths = 0;
+	switch (ball) {
+	case masterBall:
+	case pokeBall: tenths = 10; break;
+	case greatBall: tenths = 15; break;
+	case ultraBall: tenths = 20; break;
+	default: return fail(std::format("battle: the catch rate of ball {} is not measured", ball));
+	}
+	if (foe.maxHp == 0 || foe.hp > foe.maxHp) {
+		return fail("battle: a catch needs an HP within a maximum above 0");
+	}
+	std::uint32_t a = rate * tenths / 10 * (3u * foe.maxHp - 2u * foe.hp) / (3u * foe.maxHp);
+	if ((status & (sleepBits | freezeBit)) != 0) {
+		a *= 2;
+	} else if ((status & otherStatusBits) != 0) {
+		a = a * 3 / 2;
+	}
+	return a;
+}
+
+std::uint16_t shakeThreshold(std::uint32_t value) {
+	const auto root = [](std::uint32_t n) {
+		std::uint32_t r = 0;
+		while ((r + 1) * (r + 1) <= n) {
+			++r;
+		}
+		return r;
+	};
+	const std::uint32_t q = root(root(16711680u / std::max<std::uint32_t>(value, 1)));
+	return static_cast<std::uint16_t>(std::min<std::uint32_t>(1048560u / q, 0xFFFF));
+}
+
+}  // namespace pt::sim::battle

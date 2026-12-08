@@ -1,0 +1,65 @@
+#pragma once
+
+#include <cstdint>
+#include <span>
+#include <vector>
+
+#include "sim/battle/damage.h"
+
+// Pokémon as the game builds them, and what a battle gives or costs (battle.md, The wild Pokémon; Experience).
+namespace pt::sim::battle {
+
+// The money a lost battle costs (battle.md, Losing): the rate of the badge count (the set bits of `badges`) × 4 × the
+// highest level in the party, fainted members included, at least 1; never more than `money`.
+[[nodiscard]] std::uint32_t moneyLost(std::span<const Battler> party, std::uint8_t badges, std::uint32_t money,
+                                      const Data &data);
+
+// A beaten trainer's prize (battle.md, Prize money): its class's rate × 4 × the level of the last member of its party
+// as the trainer data gives it. An item that doubles it is not played (held items are refused).
+[[nodiscard]] Result<std::uint32_t> prize(std::uint16_t trainer, const Data &data);
+
+// A wild Pokémon as the game builds it after the encounter's slot draw, from the field's generator (battle.md, "The
+// wild Pokémon"): its nature, a personality value drawn again until it has that nature, its IVs, then one more draw;
+// stats from base stats, IVs and nature with no effort values, full HP, the last four moves it learns by its level;
+// the ability by abilityOf.
+[[nodiscard]] Result<Battler> wildPokemon(Lcg &field, std::uint16_t species, std::uint8_t level, const Data &data);
+
+// A Pokémon a script gives (game-scripts.md, Command 150), from four draws of the field's generator: the personality
+// value's low and high halves, then the IVs' two 15-bit words; the rest as wildPokemon builds it.
+[[nodiscard]] Result<Battler> givenPokemon(Lcg &field, std::uint16_t species, std::uint8_t level, const Data &data);
+
+// The species' second ability when it has one and the personality is odd, else its first (battle.md, Running).
+[[nodiscard]] std::uint8_t abilityOf(const formats::SpeciesRecord &species, std::uint32_t personality);
+
+// A trainer's party as the game builds it (trainers.md, "Building a trainer's Pokémon"): for each member, a generator
+// seeded with difficulty + level + species + the trainer's number gives, at its class-number-th draw, the personality's
+// bits 8-23, and bits 0-7 are 0x78 for a female class and 0x88 otherwise; every IV is difficulty × 31 / 255; stats as a
+// wild Pokémon's with the nature personality mod 25; moves the party's, or else the last four learnt by the level.
+// The ability by abilityOf.
+// Refused: a form, a non-zero byte 1. A held item is kept.
+[[nodiscard]] Result<std::vector<Battler>> trainerParty(std::uint16_t trainer, const Data &data);
+
+// The balls whose catch rate is measured (battle.md, Catching).
+inline constexpr std::uint16_t masterBall = 1, ultraBall = 2, greatBall = 3, pokeBall = 4;
+
+// The catch value (battle.md, Catching): the species' rate × the ball's rate in tenths ÷ 10, rounded down, then
+// × (3 × maximum HP − 2 × HP) ÷ (3 × maximum HP), rounded down, then × 2 for sleep or freeze or × 3 ÷ 2 for the other
+// statuses. 255 or more
+// catches with no draw. Refused: a ball whose rate is not measured, a maximum HP of 0.
+[[nodiscard]] Result<std::uint32_t> catchValue(const Battler &foe, std::uint16_t ball, std::uint8_t rate,
+                                               std::uint32_t status);
+
+// A shake passes when its draw is below this: 1048560 ÷ the integer square root, taken twice, of 16711680 ÷ the
+// catch value. A Master Ball's is 0x4103 whatever the value.
+[[nodiscard]] std::uint16_t shakeThreshold(std::uint32_t value);
+
+// Experience, effort values and level-ups for the side that beat `foe` (battle.md, Experience): the foe's yield ×
+// its level / 7, then × 3 / 2 in a trainer battle and × 3 / 2 again when `traded`; the foe's effort yield while the total stays within 510; for each
+// level reached, stats again from base stats, IVs, effort values and nature, HP up by as much as its maximum, and the
+// moves learnt at that level into empty slots. Refused: a species or growth rate the data does not have.
+// `share`: how many of the party took part and stand; each gets the experience / share, rounded down, before the
+// trainer and traded factors (battle.md, Switching).
+[[nodiscard]] Result<Gain> gain(Battler &winner, const Battler &foe, Kind kind, const Data &data, bool traded = false,
+                                std::uint8_t share = 1);
+
+}  // namespace pt::sim::battle

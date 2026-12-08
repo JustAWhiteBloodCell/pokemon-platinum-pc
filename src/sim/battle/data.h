@@ -1,0 +1,66 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <vector>
+
+#include "formats/move.h"
+#include "formats/species.h"
+#include "formats/trainer.h"
+#include "sim/battle/state.h"
+
+// The ROM data a battle reads, and how the engine sorts move records (docs/design/battle-engine.md).
+namespace pt::sim::battle {
+
+// The ROM's data a battle reads: move records by id and the type table (moves.md).
+struct Data {
+	std::vector<formats::move::Move> moves;
+	formats::move::TypeTable types;
+	std::vector<formats::SpeciesRecord> species;                // by species id; 0 is none
+	std::vector<std::vector<formats::LearnedMove>> learnsets;  // the same
+	std::vector<formats::trainer::Trainer> trainers;               // by trainer number
+	std::vector<std::vector<formats::trainer::Member>> parties;    // the same
+	std::vector<std::uint8_t> classGenders;  // by trainer class: 1 female (trainers.md, Building a trainer's Pokémon)
+	std::vector<formats::ExperienceTable> growth;  // by growth rate (species.md, Experience tables)
+	std::array<std::uint8_t, 9> lossRates{};       // by badge count (battle.md, Losing)
+	std::vector<std::uint8_t> prizeRates;          // by trainer class (battle.md, Prize money)
+};
+
+// The prize rate of each trainer class, in the type table's overlay (16).
+inline constexpr std::uint32_t prizeRatesAddress = 0x02270B20;
+
+// The money a loss costs per badge count, in the type table's overlay (16).
+inline constexpr std::uint32_t lossRatesAddress = 0x0226E564;
+
+// The table of trainer classes' genders in the ARM9 code, one byte a class.
+inline constexpr std::uint32_t classGendersAddress = 0x020F0714;
+
+// Every move record and the type table, from the player's ROM.
+[[nodiscard]] Result<Data> readData(const rom::Image &image);
+
+// The move effects the turn plays: plain damage (effect 0, a power, not a status move), and the stat-stage moves
+// (statChange). statLowering is Growl and Leer's kind (18, 19), the stat moves every AI flag scores.
+[[nodiscard]] bool damaging(const formats::move::Move &move);
+
+[[nodiscard]] bool statLowering(const formats::move::Move &move);
+
+// A move whose effect only changes one stage (battle.md, Stat-stage moves): which stage, by how much, and whose.
+struct StatChange {
+	Stage stage = Attack;
+	std::int8_t amount = 0;
+	bool self = false;  // the user's own stage, else the target's
+	Stage also = Hp;    // a second stage changed by the same amount (Calm Mind), or Hp for none
+};
+
+[[nodiscard]] std::optional<StatChange> statChange(const formats::move::Move &move);
+
+// The slot a battler in Bide's turns must use: the first holding a move of effect 26 (battle.md, Bide).
+[[nodiscard]] std::optional<std::uint8_t> bideSlot(const Battler &battler, const Data &data);
+
+// The move in `data` with id `id`. Refused: 0 or an id past the data's.
+[[nodiscard]] Result<const formats::move::Move *> moveOf(const Data &data, std::uint16_t id);
+// Whether `battler` has a move in `slot` with PP left.
+[[nodiscard]] bool usable(const Battler &battler, std::size_t slot);
+
+}  // namespace pt::sim::battle

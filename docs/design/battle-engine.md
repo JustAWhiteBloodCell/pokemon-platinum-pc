@@ -28,12 +28,13 @@ These live under `src/sim/battle/`. Each module depends only on the ones before 
 | `data` | `Data` and `readData`: move records, the type table, species, trainers, rates |
 | `damage` | Stat stages, type effectiveness, accuracy, the critical-hit draw, the damage formula |
 | `party` | Wild, given and trainer Pokémon; experience and level-ups; prize, loss money, catch value and shakes |
-| `ai` | The damage estimate, the move scores (one unit per flag), the choices, the switch-out test, the next member |
 | `effects` | One handler for each family of move effects, in a table keyed by `Effect` |
+| `ai` | The damage estimate, the move scores (one unit per flag), the choices, the switch-out test, the next member |
 | `turn` | `step`: choices, order, the before-move checks, the handlers, the hooks, the end of the turn |
 
 A module may use one listed above it, never one below. `sim/wild` and the apps use `turn`, `party`, `data` and
-`state`.
+`state`; until they are moved to the modules' own headers, `sim/battle.h` and `sim/battle_doubles.h` include them.
+The double battle's turn is in `doubles` until it becomes the one turn.
 
 ## Move effects
 

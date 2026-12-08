@@ -12,7 +12,7 @@
 #include "rom/rom.h"
 #include "sim/bag.h"
 #include "sim/battle.h"
-#include "sim/battle_doubles.h"
+#include "sim/battle/doubles.h"
 #include "sim/encounter.h"
 #include "sim/rng.h"
 

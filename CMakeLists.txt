@@ -246,14 +246,15 @@ add_executable(field_test tests/field_test.cpp)
 target_link_libraries(field_test PRIVATE pt_sim)
 target_compile_definitions(field_test PRIVATE PT_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 add_test(NAME field COMMAND field_test)
-# A single battle, turn by turn (docs/re/battle.md).
-add_library(pt_battle STATIC src/sim/battle.cpp)
+# The battle engine, by module (docs/design/battle-engine.md; docs/re/battle.md).
+add_library(pt_battle STATIC src/sim/battle/state.cpp src/sim/battle/data.cpp src/sim/battle/damage.cpp
+	src/sim/battle/party.cpp src/sim/battle/effects.cpp src/sim/battle/ai.cpp src/sim/battle/turn.cpp)
 target_link_libraries(pt_battle PUBLIC pt_battledata pt_species pt_fs)
 add_executable(battle_test tests/battle_test.cpp)
 target_link_libraries(battle_test PRIVATE pt_battle)
 add_test(NAME battle COMMAND battle_test)
 # A double battle against a trainer (docs/re/battle.md, Double battles).
-add_library(pt_battle_doubles STATIC src/sim/battle_doubles.cpp)
+add_library(pt_battle_doubles STATIC src/sim/battle/doubles.cpp)
 target_link_libraries(pt_battle_doubles PUBLIC pt_battle)
 add_executable(battle_doubles_test tests/battle_doubles_test.cpp)
 target_link_libraries(battle_doubles_test PRIVATE pt_battle_doubles)

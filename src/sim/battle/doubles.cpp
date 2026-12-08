@@ -1,4 +1,4 @@
-#include "sim/battle_doubles.h"
+#include "sim/battle/doubles.h"
 
 #include <algorithm>
 #include <format>
@@ -23,13 +23,6 @@ bool standing(const DoubleState &s, std::uint8_t b) {
 // The foes of `b` in battler order: 1 and 3 for the player's, 0 and 2 for the trainer's.
 std::array<std::uint8_t, 2> foesOf(std::uint8_t b) {
 	return b % 2 == 0 ? std::array<std::uint8_t, 2>{1, 3} : std::array<std::uint8_t, 2>{0, 2};
-}
-
-Result<const Move *> moveOf(const Data &data, std::uint16_t id) {
-	if (id == 0 || id >= data.moves.size()) {
-		return fail(std::format("doubles: no move {}", id));
-	}
-	return &data.moves[id];
 }
 
 // The holds of the battlers `b` held end, as it faints or its place is filled (battle.md, Wrap and Bind).

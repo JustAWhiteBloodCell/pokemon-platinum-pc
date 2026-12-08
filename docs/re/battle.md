@@ -1184,7 +1184,7 @@ What the battle's last screens draw, and the money message's text, are not follo
 
 ## The engine's turn
 
-`src/sim/battle.cpp` plays a single battle a turn at a time from the rules on this page: the enemy's choice (wild, and
+`src/sim/battle/` ([battle-engine.md](../design/battle-engine.md)) plays a single battle a turn at a time from the rules on this page: the enemy's choice (wild, and
 the trainer flags of the table above for moves of effect 0, 18 and 19), `force_enemy` as an input that replaces the
 choice after the AI has drawn, turn order, damage with stages and critical hits, accuracy, PP and the draws of a turn.
 Anything not measured is refused with an error that names it: other move effects, a speed tie, the trainer AI's
@@ -1403,7 +1403,7 @@ included, but a gain that crosses a limit is not tried).
 chance), and a paralysed battler draws from 0x0224EC8F before its move (`likely`, 14 and 3 draws in the cases with the
 moves as they come). Not played.
 
-**The engine.** `src/sim/battle_doubles.cpp` plays a turn by these rules: both enemies' choices, the sorts, the
+**The engine.** `src/sim/battle/doubles.cpp` plays a turn by these rules: both enemies' choices, the sorts, the
 passes, damage at one foe with the retarget, the stat-stage moves at the user, one foe or both, the stages reset at
 a faint, the end when a side is down, a player's replacement (`doubles::replace`, after step leaves the battler
 `replacing`), and the experience of each foe as it falls (`battle::gain`). It refuses, by

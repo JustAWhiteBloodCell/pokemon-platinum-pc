@@ -16,7 +16,7 @@
 
 #include "rom/rom.h"
 #include "rom_fixture.h"
-#include "sim/battle.h"
+#include "sim/battle/turn.h"
 #include "sim/rng.h"
 
 using namespace pt;
