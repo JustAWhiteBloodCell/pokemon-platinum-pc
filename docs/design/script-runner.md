@@ -87,7 +87,7 @@ walking, `likely`); 97 clears it. 76 puts a species in `ScriptState::cries`. 104
 makes the turn (`FieldWorld::follow`). 205 marks buffer *n* as the player's name and 206 as the rival's; 333 copies `gender` into a
 variable; 228 puts `number` less 2999 (less 4999 from 5000) into a variable. 20 starts a common script (2000 or
 more) in a new context, which runs in the same frame, sets `calling` and waits (`Until::Called`) until a 21 clears it;
-the caller then goes on at its next frame, where the game takes 4 (O37). 685 asks `Input::movementOf` for the
+the caller then goes on 4 frames after the 21, as in the game (game-scripts.md, Commands 20 and 21). 685 asks `Input::movementOf` for the
 movement code of the person with a local id (the field answers with `sim::movementOf`; 0 when no one has it); where
 no field answers, 685 fails. 233 asks `Input::trainerKind` for the word at +0x10 of the trainer the event's number
 names and puts whether it is non-zero into a variable; 234 keeps the trainer whose encounter music it asks for in
@@ -111,7 +111,7 @@ player's tile from `Input::playerAt`, and fails without one; 62 sets `choice` (t
 cursor by up and down meanwhile, then goes on in the next frame; 231 and 232 set three variables to the kinds for the event's trainer, through `Input::trainerKind`; with no trainer data, or past the archive, it fails. 94 reads the person (looked up) and the list at its offset, refuses an action with no measured meaning
 and the special objects 0xF1 and 0xF2, puts the request in `moves` and adds 1 to `moving`; the field takes the
 requests and lowers the count as each list ends (field-movement.md). 95 waits (`Until::Moved`) until `moving` is 0
-and goes on at its next frame, where the game took 3 in the run (O40). The ROM pass of `script_test` has no field: it
+and goes on 3 frames after it is back to 0, as in the game (game-scripts.md, Movement lists). The ROM pass of `script_test` has no field: it
 counts each movement done at once. A zone's own number for 20 is an error: the
 state does not know the zone's file.
 

@@ -92,8 +92,26 @@ Result<Next> afterFrames(ScriptState &, Context &, const Input &) { return Next:
 Result<Next> afterMessage(ScriptState &, Context &, const Input &input) { return holdIf(!input.messageOut); }
 Result<Next> afterPress(ScriptState &, Context &, const Input &input) { return holdIf(!aOrB(input)); }
 Result<Next> afterStill(ScriptState &, Context &, const Input &input) { return input.still ? Next::Done : Next::Hold; }
-Result<Next> afterCalled(ScriptState &state, Context &, const Input &) { return holdIf(state.calling); }
-Result<Next> afterMoved(ScriptState &state, Context &, const Input &) { return holdIf(state.moving > 0); }
+
+// Goes on `frames` frames after this poll, counting it: waits whose end the game's next pass finds, then runs the
+// command in the pass after, its passes 2 frames apart in the field (open-items.md, O37 and O40).
+Next goOnIn(Context &c, std::uint16_t frames) {
+	c.wait = static_cast<std::uint16_t>(frames - 1);
+	c.until = Until::Frames;
+	return Next::Hold;
+}
+
+// The caller goes on 4 frames after the 21; this poll is the frame after it (game-scripts.md, Commands 20 and 21).
+Result<Next> afterCalled(ScriptState &state, Context &c, const Input &) {
+	constexpr std::uint16_t kAfterPoll = 3;
+	return state.calling ? Next::Hold : goOnIn(c, kAfterPoll);
+}
+// The script goes on 3 frames after the count is back to 0; this poll is the frame after it (game-scripts.md,
+// Movement lists).
+Result<Next> afterMoved(ScriptState &state, Context &c, const Input &) {
+	constexpr std::uint16_t kAfterPoll = 2;
+	return state.moving > 0 ? Next::Hold : goOnIn(c, kAfterPoll);
+}
 Result<Next> afterBattle(ScriptState &state, Context &, const Input &) { return holdIf(state.battle.has_value()); }
 Result<Next> afterBoard(ScriptState &state, Context &, const Input &) {
 	return holdIf(state.board && state.board->request != boardRequest::kNone);

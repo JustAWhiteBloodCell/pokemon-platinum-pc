@@ -389,6 +389,11 @@ void flow() {
 	PT_CHECK(called.cries == std::vector<std::uint16_t>{54});
 	PT_CHECK(script::step(called, commands, both, {false, true, false}));  // 21 and the end; the caller still waits
 	PT_CHECK(called.contexts.size() == 1 && !called.calling && called.cries == std::vector<std::uint16_t>{54});
+	// The caller goes on 4 frames after the 21 (tools/harness/script_waitframes.py).
+	for (int frame = 1; frame < 4; ++frame) {
+		PT_CHECK(script::step(called, commands, both));
+		PT_CHECK(called.cries == std::vector<std::uint16_t>{54});
+	}
 	PT_CHECK(script::step(called, commands, both));
 	PT_CHECK(called.contexts.empty() && (called.cries == std::vector<std::uint16_t>{54, 25}));
 	script::ScriptState stuck;
@@ -1367,7 +1372,8 @@ void playersRom() {
 
 	// Home's white-out script (0x7E4; game-scripts.md, Home's white-out script), each message out at once, A pressed
 	// every frame and each movement over at once: the game's commands in the game's order, and 79 lets the script go
-	// on within a frame of the game's 150 after 78 (the sound clock's phase, O54).
+	// on within 2 frames of the game's 150 after 78: the sound clock's phase moves it by one, and the game sees the
+	// jingle end on even frames only (O54).
 	script::Commands traced = commands;
 	std::vector<std::pair<int, std::uint16_t>> ran;
 	int frame = 0;
@@ -1397,7 +1403,7 @@ void playersRom() {
 	const std::vector<std::uint16_t> game{96, 94, 94, 95, 188, 189, 205, 44, 188, 189, 52, 78, 79, 334, 188, 189,
 										  32, 29, 32, 29, 44, 27, 49, 52, 97, 2};
 	PT_CHECK(r && home.contexts.empty() && home.heal && homeOrder == game);
-	PT_CHECK(first.contains(334) && first.contains(78) && std::abs(first[334] - first[78] - 150) <= 1);
+	PT_CHECK(first.contains(334) && first.contains(78) && std::abs(first[334] - first[78] - 150) <= 2);
 	std::printf("script_test: home's white-out script: %zu commands%s, 334 %d frames after 78\n", homeOrder.size(),
 				homeOrder == game ? " as the game runs them" : ", not the game's", first[334] - first[78]);
 }
@@ -1445,7 +1451,12 @@ void movements() {
 			PT_CHECK(script::step(s, script::Commands::engine(), one(file)));
 		}
 		PT_CHECK(*script::variable(s, 0x4000) == 0 && s.contexts.size() == 1);
+		// The script goes on 3 frames after the count is back to 0 (tools/harness/script_waitframes.py).
 		s.moving = 0;
+		for (int frame = 1; frame < 3; ++frame) {
+			PT_CHECK(script::step(s, script::Commands::engine(), one(file)));
+			PT_CHECK(*script::variable(s, 0x4000) == 0);
+		}
 		PT_CHECK(script::step(s, script::Commands::engine(), one(file)));
 		PT_CHECK(*script::variable(s, 0x4000) == 1 && s.contexts.empty());
 	}

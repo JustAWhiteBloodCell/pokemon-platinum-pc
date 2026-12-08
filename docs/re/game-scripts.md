@@ -182,7 +182,10 @@ action table at 0x020EE4B8 (`likely`); the frames a repeat are what the runs sho
 
 **94** takes a person (u16, looked up: a value or a variable; 255 is the player) and an s32 offset from the command's
 end to the list. It adds 1 to the running count and goes on at once. **95** waits until the count is 0; the script
-then goes on 3 frames later in that run (the cry after it is heard then).
+then goes on 3 frames later (the cry after it is heard then): `confirmed` by `tools/harness/script_waitframes.py
+move` with the 94 in the talk's first pass and, after a 3 of 1 or 2, two passes and three passes later (the count back
+to 0 at frames 19, 23 and 25, the cry at 22, 26 and 28). The count drops between the game's passes, every other frame;
+the next pass's poll finds it at 0 and ends the pass, and the script goes on in the pass after.
 
 **The list** is entries of a u16 action and a u16 count (the action repeated), ended by action 0xFE. The count
 returns to 0 on the frame of the 94 plus the sum of the repeats' lengths plus 2.
@@ -1308,7 +1311,12 @@ script 20 starts is her own again, sent at its 73 to a stub that cries 54 and th
 
 Without the 21 the caller is still waiting 300 frames later, with +0x07 at 1. With the 21 held behind a press of A,
 pressed on frame 30 or 31, the 21 runs on frame 32 or 34 and the caller's next command 4 frames after it, both times
-(when the 21 ran in the talk's first frame, 3 frames after). Every 20 in the ROM names a common script, 2000 or more
+(when the 21 ran in the talk's first frame, 3 frames after). Why 4 (`confirmed` by
+`tools/harness/script_waitframes.py call`, which logs each command with its context and the pad read that starts each of
+the game's passes): in the field the game makes a pass every other frame. The 21 runs in the called context in one
+pass, after the caller has polled; the caller's next poll, a pass later, finds +0x07 at 0 and ends that pass there; its
+next command runs in the pass after. That a wait found over ends the pass is the explainer's reading of the runner
+(`likely`), and both waits measured here, and 96's (O34), do it. Every 20 in the ROM names a common script, 2000 or more
 (`survey_script_commands.py`); the game also takes a zone's own number (the run's 20 1). (The explainer pointed at
 +0x07; [README.md](README.md).)
 
