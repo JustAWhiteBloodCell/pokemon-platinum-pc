@@ -240,6 +240,8 @@ public:
 	const MessageBox &box() const { return box_; }
 	// The party, the field generator and the battle that is on, if one is: what battle drawing reads.
 	const sim::wild::State &wild() const { return wild_; }
+	// The game clock's hour, 0-23.
+	[[nodiscard]] std::uint8_t hour() const { return hour_; }
 	// One frame of play, whatever has it: the play time counts in every state (saves.md, Play time).
 	void countFrame() { sim::wild::advance(wild_.playTime, 1); }
 	const std::optional<sim::battle::BattleState> &battle() const { return wild_.battle; }

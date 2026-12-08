@@ -11,12 +11,13 @@ sixteenths (BLDALPHA's EVA; without BLEND, the first frame); the engine's pictur
 --blend N. With MARKS, the frame is one where BG1 is off and EVA is N (2 or more: the markers' turn), and the engine's
 picture has --marks 1. With BLINK, no picture is compared: from the first frame with BG1 on at EVA 0, 256 frames of
 DISPCNT's BG1 bit, BLDALPHA's EVA and whether a semi-transparent sprite shows must follow pokedex-screen.md's blink
-(PICTURE.ppm is not read). With --lists, prints the
+(PICTURE.ppm is not read). HOUR=N sets the game clock's hour (save section 0 + 0x24) before the Pokédex opens. With
+--lists, prints the
 caught and seen species for dex_screen_view and stops.
 
 Prints the count and exits 1 if any differs. About 20 s, without the JIT.
 usage: run.sh tools/harness/dexscreen_picture.py ROM STATE.dst (--lists | PICTURE.ppm DOWNS [ENTRY [AREA [BLEND=N] [MARKS] [BLINK]]] [DIFF.ppm] [GAME=...] [SKIP=...] [NATIONAL])
-       [SEEN=...] [CAUGHT=...]
+       [SEEN=...] [CAUGHT=...] [HOUR=N]
 """
 import sys
 from pathlib import Path
@@ -26,6 +27,7 @@ from nds import Nds  # noqa: E402
 from menu_yesno import read_ppm  # noqa: E402
 
 DEX = 0x0227F4D8  # the Pokédex's section in block 0
+SAVE = 0x0227E1B0 - 0x14  # as script_period.py finds section 0
 CAUGHT, SEEN, GIVEN, NATIONAL = 0x04, 0x44, 0x31A, 0x31B
 
 
@@ -45,7 +47,9 @@ def main() -> int:
                     for at in offsets:
                         a = DEX + at + (s - 1) // 8
                         nds.write(a, bytes([nds.u8(a) | 1 << (s - 1) % 8]))
-    options = [a for a in sys.argv[3:] if not a.startswith(("SEEN=", "CAUGHT=")) and a != "NATIONAL"]
+        if arg.startswith("HOUR="):
+            nds.w32(SAVE + 0x14 + nds.u32(SAVE + 0x2002C) + 0x24, int(arg[5:]))
+    options = [a for a in sys.argv[3:] if not a.startswith(("SEEN=", "CAUGHT=", "HOUR=")) and a != "NATIONAL"]
     if "NATIONAL" in sys.argv[3:]:
         nds.write(DEX + NATIONAL, b"\x01")
     if options[0] == "--lists":

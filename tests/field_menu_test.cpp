@@ -572,7 +572,7 @@ void flyByMap(const rom::Image &image) {
 // The Pokédex in play (pokedex-screen.md): given, it is the menu's first entry; Confirm opens the list page over the
 // whole screen, Confirm on Turtwig its entry page, Right its area page and Left back, Cancel goes back to the list and
 // then to the menu. Each page is drawn as dexListPicture, dexEntryPicture and dexAreaPicture draw it, with Turtwig's
-// front sprite.
+// front sprite, the area page at night for the clock's 21:00.
 void dexInPlay(const rom::Image &image) {
 	const fs::Tree tree(image);
 	auto device = render::Device::create({.api = render::Api::Vulkan, .software = true});
@@ -591,6 +591,7 @@ void dexInPlay(const rom::Image &image) {
 	sim::dex::mark(options.dexSeen, 387);
 	sim::dex::mark(options.dexSeen, 390);
 	sim::dex::mark(options.dexCaught, 387);
+	options.hour = 21;
 	auto game = apps::Game::create(image, options);
 	auto drawing = apps::PlayDrawing::create(*renderer, image, tree, nullptr, options);
 	auto menus = apps::FieldMenus::create(tree);
@@ -630,7 +631,7 @@ void dexInPlay(const rom::Image &image) {
 	PT_CHECK(turtwig && menus->dexEntry() && menus->dexEntry()->types == turtwig->types &&
 			 shownIs(apps::dexEntryPicture(*art, *page, *turtwig, sheet)));
 	PT_CHECK(menus->step(**game, press(Action::Right)) && menus->dex()->area && menus->dexArea());
-	auto area = apps::dexArea(*areaArt, 387, 1, false);
+	auto area = apps::dexArea(*areaArt, 387, 2, false);
 	if (area) {
 		apps::blinkDexArea(*area, 0);
 	}

@@ -407,8 +407,9 @@ bool FieldMenus::step(const Game &game, const input::Actions &pressed, const inp
 			dexEntry_.reset();
 		}
 		if (dex_->area && !dexArea_ && dexEntry_) {
-			// Play does not keep the game's clock in a form the page reads, so it shows the day's areas (O99).
-			auto area = apps::dexArea(dexAreaArt_, dexEntry_->species, 1, dex_->national);
+			auto time = dexAreaTime(game.hour());
+			auto area = time ? apps::dexArea(dexAreaArt_, dexEntry_->species, *time, dex_->national)
+							 : std::unexpected(time.error());
 			if (area) {
 				dexArea_ = std::move(*area);
 			} else {

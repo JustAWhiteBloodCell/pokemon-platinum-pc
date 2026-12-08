@@ -241,6 +241,15 @@ void blink() {
 	PT_CHECK(at(126) == T(1, false, true) && at(128) == T(0, true, false));
 }
 
+// The area page's time by the hour: night 0-3 and 20-23, morning 4-9, day 10-19.
+void times() {
+	const std::array<std::uint8_t, 24> want{2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2};
+	for (std::uint8_t h = 0; h < want.size(); ++h) {
+		PT_CHECK(apps::dexAreaTime(h) == want[h]);
+	}
+	PT_CHECK(!apps::dexAreaTime(24));
+}
+
 }  // namespace
 
 int main() {
@@ -249,6 +258,7 @@ int main() {
 	areas();
 	markers();
 	blink();
+	times();
 	playersRom();
 	return test::finish("dex_screen_test");
 }

@@ -101,15 +101,21 @@ whether the picture turns or moves (only still frames 30 frames after opening we
 
 The page the bottom screen's AREA tab opens from an entry page (a touch on (69, 22) in the harness). Files are
 `zukan.narc` members unless named. `dex_screen_view --area SPECIES [--blend N]` draws it, and in play Right on an entry page opens it
-(Keys, below). Play shows the day's areas whatever the clock says (O99).
+(Keys, below), at the time of the game clock's hour.
 
 **Background.** The entry page's colours (member 6) and tiles 33. BG3 (priority 3): screen 64, the Sinnoh map, at
 (0, 0). BG2 (priority 1): screen 57 at (0, 0), the frame. The Pokémon's picture (3D layer, priority 2) has its sheet's
 top left at (0, 81). The title is bank 697 message 103 at (16, 0) in the outlined font, as the entry page's title.
 
-**Time.** Bank 697 message 36, 37 or 38 (morning, day, night; day in the harness's state) in the outlined font, in the
+**Time.** Bank 697 message 36, 37 or 38 (morning, day, night) in the outlined font, in the
 colours of hardware sprite row 4 (member 14's row 2: the page loads member 14's five rows at rows 2-6), at y 32 and x
-(72 - w) / 2 + 8 for its width w.
+(72 - w) / 2 + 8 for its width w. The page opens at the time of the game clock's hour (`dexAreaTime`): morning for
+4-9, day for 10-19, night for 0-3 and 20-23, which is command 438's periods with 0 morning, 1 and 2 day, 3 and 4
+night ([game-scripts.md](../re/game-scripts.md), Command 438). Evidence, `confirmed` by `dexscreen_picture.py ...
+AREA BLEND=13 CAUGHT=41 HOUR=N` against `dex_screen_view --area 41 --time T`: 0 pixels differ for Zubat, whose night
+areas differ from its day ones, at hours 0, 3, 4, 9, 10, 16, 17, 19, 20 and 23. The explainer's reading said the
+time comes from the period the field hands the Pokédex. The time dial on the lower screen, which changes it, is not
+done.
 
 **Lit areas.** Layer 1 (priority 0) is a bitmap in BG row 8. The page reads four lists of area numbers from
 `zukan_enc_platinum.narc` ([pokedex.md](../re/pokedex.md), The area data): group *time*, 5 + *time*, 3 (4 national)

@@ -151,6 +151,9 @@ struct DexArea {
 // The area page of a species at a time (pokedex-screen.md, The area page). Refused: a species or time out of range, or
 // an area whose place is past the grid or its record.
 [[nodiscard]] rom::Result<DexArea> dexArea(const DexAreaArt &area, std::uint16_t species, std::uint8_t time, bool national);
+// The time the area page opens at for the game clock's hour: morning 4-9, day 10-19, night 20-3 (pokedex-screen.md,
+// Time). Refused: an hour past 23.
+[[nodiscard]] rom::Result<std::uint8_t> dexAreaTime(std::uint8_t hour);
 // The blink `frames` after the page opens: the blend, and whether the lit pieces or the markers show.
 void blinkDexArea(DexArea &area, std::uint32_t frames);
 // The area page's picture's top left (pokedex-screen.md, The area page).

@@ -671,6 +671,13 @@ Result<DexArea> dexArea(const DexAreaArt &area, std::uint16_t species, std::uint
 	return out;
 }
 
+Result<std::uint8_t> dexAreaTime(std::uint8_t hour) {
+	if (hour > 23) {
+		return std::unexpected(Error{"the area page: hour " + std::to_string(hour)});
+	}
+	return static_cast<std::uint8_t>(hour >= 4 && hour <= 9 ? 0 : hour >= 10 && hour <= 19 ? 1 : 2);
+}
+
 void blinkDexArea(DexArea &area, std::uint32_t frames) {
 	const std::uint32_t step = frames / kBlinkStep, c = step % kBlinkCycle;
 	const bool markersTurn = step / kBlinkCycle % 2 == 1;
