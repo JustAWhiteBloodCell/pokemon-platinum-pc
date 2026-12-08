@@ -22,11 +22,27 @@ Commands::Meaning look(bool on) {
 	};
 }
 
-// 461 (game-scripts.md, Command 461): five values, the first two a kind and a parameter.
+// 460 (game-scripts.md, Command 461): the journal is given; the script goes on in the same step.
+Result<Flow> onGiveJournal(Machine &m) {
+	if (auto set = setFlag(m.state(), kJournalFlag, true); !set) {
+		return std::unexpected(set.error());
+	}
+	return Flow::Continue;
+}
+
+// 461 (game-scripts.md, Command 461): five values, the first two a kind and a parameter. Without the journal it
+// writes nothing.
 Result<Flow> onAddJournal(Machine &m) {
 	auto read = values<5>(m);
 	if (!read) {
 		return std::unexpected(read.error());
+	}
+	auto given = flag(m.state(), kJournalFlag);
+	if (!given) {
+		return std::unexpected(given.error());
+	}
+	if (!*given) {
+		return Flow::Yield;
 	}
 	const std::array<std::uint16_t, 5> v = *read;
 	const std::uint16_t kind = v[0];
@@ -351,6 +367,7 @@ Result<std::uint16_t> saveStatusAnswer(Machine &m) {
 }  // namespace
 
 void addSaveCommands(Commands &c) {
+	c.set(Command::GiveJournal, onGiveJournal);
 	c.set(Command::AddJournal, onAddJournal);
 	c.set(Command::GiveAccessory, onGiveAccessory);
 	c.set(Command::GiveBackdrop, onGiveBackdrop);

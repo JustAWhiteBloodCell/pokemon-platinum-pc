@@ -93,6 +93,8 @@ inline constexpr std::uint8_t kBoardMostStyle = 2, kBuiltBoardMostStyle = 3;
 inline constexpr std::uint8_t kBoardFrames = 6;
 // Frames after an open or a close is served until 57's script goes on (game-scripts.md, Signboards).
 inline constexpr std::uint16_t kAfterServe = 4;
+// The flag 460 sets: the journal is given, and 461 writes to it (game-scripts.md, Command 461).
+inline constexpr std::uint16_t kJournalFlag = 0x963;
 
 // A screen fade (command 188; game-scripts.md, Command 188): both screens to the colour or back from it, in `steps`
 // equal steps of 2 × `stepFrames` frames. It stays after it is over: the screen keeps the colour after a fade out.
@@ -638,7 +640,8 @@ struct ScriptState {
 	std::optional<SequenceVolume> sequenceVolume;
 	// Save section 12's byte +0x9D, set by 674 with 135 or 136 (game-scripts.md, Command 674); no reader is known.
 	bool section12Mark = false;
-	// The list 461 writes (game-scripts.md, Command 461): up to four words, kind | parameter << 16, oldest first.
+	// The list 461 writes once flag `kJournalFlag` is set (game-scripts.md, Command 461): up to four words,
+	// kind | parameter << 16, oldest first.
 	std::array<std::uint32_t, 4> journal{};
 	// Save section 27's group 1, which 568 reads, and group 2, which 566 writes.
 	std::array<Record, 4> group1{}, group2{};

@@ -9,6 +9,8 @@ that object + 4. The words are read as each 461 starts and at the cry. Checked:
 - the last three operands change nothing;
 - the command after each 461 starts at the next even frame: 1 frame later after a 461 on an odd frame, 2 after one
   on an even frame.
+Then, from the same state with no object pointed: 460 sets flag 0x963 and gives 461 an object (today's journal page in
+save section 0x12, the explainer reads), into which 461 writes as before; without 460 the object is null.
 About 1 min. usage: run.sh script_journal.py ROM
 """
 import struct
@@ -81,7 +83,53 @@ def main() -> int:
     late = [y - x for x, y in zip(starts, starts[1:])]
     check("the next command starts at the next even frame", late == [2 - x % 2 for x in starts[:-1]] and
           len(set(x % 2 for x in starts)) == 2, (starts, late))
+    for given in (False, True):
+        seen = journal(nds, given)
+        if given:
+            check("after 460 the flag is set and 461 writes its page", seen["flag"] and seen["objects"] and
+                  all(o != 0 for o in seen["objects"]) and seen["list"][:2] == [0x10, 0x50013], seen)
+        else:
+            check("without 460, 461's object is null", not seen["flag"] and seen["objects"] == [0, 0], seen)
     return 1 if failed else 0
+
+
+JOURNAL_FLAG = 0x963
+
+
+def journal(nds: Nds, given: bool) -> dict:
+    """461 16 and 461 19 5 after the 73, with 460 before them when `given`; the object each 461 passes and, at the
+    cry, flag 0x963 and the list at the object + 4."""
+    nds.load(str(sc.HOUSE))
+    sc.keys(nds, sc.TO_HER)
+    patch = (words(460) if given else b"") + words(461, 16, 0, 0, 0, 0) + words(461, 19, 5, 0, 0, 0) + words(76, 25, 0, 2)
+    seen = {"objects": [], "flag": None, "list": None}
+
+    def on73(addr, size):
+        nds.write(nds.u32(nds.register("r0") + 8) + 2, patch)
+
+    def adding(addr, size):
+        seen["objects"].append(nds.register("r0"))
+
+    def cried(addr, size):
+        if seen["flag"] is None:
+            at, bit = sc.flag(JOURNAL_FLAG)
+            seen["flag"] = bool(nds.read(at, 1)[0] & bit)
+            o = seen["objects"][-1] if seen["objects"] else 0
+            seen["list"] = list(struct.unpack("<4I", nds.read(o + 4, 16))) if o else None
+
+    hooks = {sc.handler(nds, 73): on73, ADD_ENTRY: adding, sc.CRY: cried}
+    for a, f in hooks.items():
+        nds.hook("exec", a, f)
+    nds.hold("a")
+    for f in range(60):
+        if f == 4:
+            nds.hold()
+        nds.run(1)
+        if seen["flag"] is not None:
+            break
+    for a in hooks:
+        nds.hook("exec", a, None)
+    return seen
 
 
 if __name__ == "__main__":
