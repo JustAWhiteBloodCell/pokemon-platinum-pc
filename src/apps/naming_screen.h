@@ -53,7 +53,7 @@ struct NamingScreen {
 void stepNaming(NamingScreen &screen, input::Actions pressed, const NamingKeys &keys);
 
 // The code a typed character gives: capitals, small letters and digits as the font has them (docs/re/text.md), and the
-// space key's 0x1DE; none for others, which the keys still give.
+// space key's code; none for others, which the keys still give.
 [[nodiscard]] std::optional<std::uint16_t> typedCode(char32_t c);
 // A letter typed on the PC's keyboard (intro.md, Our screen): as the key with that code, wherever the cursor is.
 void typeNaming(NamingScreen &screen, std::uint16_t code);

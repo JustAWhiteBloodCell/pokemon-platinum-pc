@@ -375,8 +375,7 @@ render::Picture townMapPicture(const TownMapArt &art, const TownMap &map, const 
 	out.extent = {kScreenWidth, kScreenHeight};
 	out.rgba.assign(std::size_t{kScreenWidth} * kScreenHeight * render::kRgbaBytes, 0);
 	drawLayer(out, art.background, art.tiles, art.colors.colors);
-	// The roads blend with the map under them: all of theirs and a quarter of its (the game's BLDCNT 0x844, BLDALPHA
-	// 0x041C; town-map.md, The pictures).
+	// The roads blend with the map under them: all of theirs and a quarter of its (town-map.md, The pictures).
 	render::Picture roads = out;
 	std::ranges::fill(roads.rgba, std::uint8_t{0});
 	drawLayer(roads, art.roads, art.tiles, art.colors.colors);

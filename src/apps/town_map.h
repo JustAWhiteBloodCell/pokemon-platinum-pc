@@ -25,7 +25,7 @@ struct TownMapBlock {
 	std::uint8_t x = 0, z = 0;
 	std::uint16_t kind = 0, mask = 0;
 };
-// A town icon (overlay 80's table): the zone it stands for, its Fly flag (0x9B0 + flag), its cell (`shape`), town (0)
+// A town icon (overlay 80's table): the zone it stands for, its Fly flag (sim::firstTownFlag + flag), its cell (`shape`), town (0)
 // or city (1), how the cursor picks it (`kind`: 0 any block of the zone, 1-3 one block), and its screen place before
 // the map's offsets.
 struct TownMapIcon {
