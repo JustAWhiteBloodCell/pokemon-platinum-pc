@@ -2,15 +2,19 @@
 after 73 is rewritten to `150 387 17 0 0x800C; 550 n; 553 0; 554; 2`: a level-17 Turtwig is given into the empty
 party, then trade n's Pokémon replaces it with no talk and no party screen. Logged with the frame from the 73: the
 received Pokémon's build (0x02246254) and the party write (0x02246234), the demo's init and exit (overlay 95, 0x02246C20 and 0x02246E1C), every sequence started (0x02005748),
-every cry (0x0200590C, r0 and r1) and the music's change (0x02004550, r1 the sequence).
+every cry (0x0200590C, r0 and r1), the music's change (0x02004550, r1 the sequence), the fanfare (0x02006150), each
+message printed (0x0201D738), the start of each of the demo's seven phases, and each change of bit 15 of 0x04000304
+(which screen engine A draws on). With PT_TRADE_HOLD set to a key name, that key is held through the demo.
 
 When the script has ended, party entry 0 is decrypted and compared with fld_trade.narc member n: species, held item,
 the OT id, the six IVs in the record's order, the five contest values, the personality, the OT gender, the language,
 the nickname and the OT name as message bank 370's entries n and n + 4 of msgdata/pl_msg.narc, and the level of the
 member given. Also the received species' caught and seen bits, and the met fields as read (printed only).
-Cases, each in its own process: trades 0-3. About 1 minute each.
+With PT_TRADE_SHOTS set to a folder (in .harness/, never the repository), both screens are saved every 50 frames of
+the demo. Cases, each in its own process: trades 0-3. About 1 minute each.
 usage: run.sh trade_swap.py ROM [trade]
 """
+import os
 import pathlib
 import struct
 import subprocess
@@ -29,8 +33,11 @@ BLOCK0 = bt.PARTY - 0xA0
 CAUGHT, SEEN = BLOCK0 + 0x132C, BLOCK0 + 0x136C
 BUILD, WRITE, INIT, EXIT = 0x02246254, 0x02246234, 0x02246C20, 0x02246E1C
 SEQUENCE, CRY, MUSIC = 0x02005748, 0x0200590C, 0x02004550
+PHASES = (0x02247B6C, 0x02248590, 0x02249740, 0x02249F90, 0x0224A390, 0x0224ABC0, 0x0224B3D8)   # overlay 95
+FANFARE, PRINT, POWER = 0x02006150, 0x0201D738, 0x04000304   # POWER bit 15: engine A on the top screen
 TRADES, MESSAGES, BANK = "fielddata/pokemon_trade/fld_trade.narc", "msgdata/pl_msg.narc", 370
 FRAMES = 3000
+SHOT_FROM, SHOT_EVERY = 38, 50   # the demo's init is about 34 frames after the 73
 GIVEN_LEVEL = 17
 END = 0xFFFF
 
@@ -75,16 +82,27 @@ def case(rom_path: str, trade: int) -> bool:
     nds.hook("exec", at, on73)
     for addr, kind, regs in ((BUILD, "build", ("r2",)), (WRITE, "write", ("r2",)), (INIT, "init", ()),
                              (EXIT, "exit", ()), (SEQUENCE, "sequence", ("r0",)), (CRY, "cry", ("r0", "r1")),
-                             (MUSIC, "music", ("r0", "r1"))):
+                             (MUSIC, "music", ("r0", "r1")), (FANFARE, "fanfare", ("r0",)), (PRINT, "print", ())):
         nds.hook("exec", addr, mark(kind, *regs))
+    for phase, addr in enumerate(PHASES):
+        nds.hook("exec", addr, lambda a, s, phase=phase: log.append((nds.frame - start[0], "phase", phase)))
+    held = os.environ.get("PT_TRADE_HOLD")
     nds.hold("a")
+    shots, swaps = os.environ.get("PT_TRADE_SHOTS"), []
     for f in range(FRAMES):
         if f == 4:
-            nds.hold()
-        nds.run(1)
+            nds.hold(*([held] if held else []))
+        top = nds.u16(POWER) >> 15 & 1
+        if not swaps or swaps[-1][1] != top:
+            swaps.append((nds.frame - start[0], top))
+        shot = shots and f >= SHOT_FROM and (f - SHOT_FROM) % SHOT_EVERY == 0
+        nds.run(1, render=1 if shot else 0)
+        if shot:
+            nds.screenshot(Path(shots) / f"trade{trade}-{f - SHOT_FROM:04d}.png", "both")
     nds.hook("exec", at, None)
     for line in log:
         print(trade, *line)
+    print(trade, "engine A on top (frame, bit):", swaps)
     pid, s, battle = decode(nds)
     a, b, c, d = s["A"], s["B"], s["C"], s["D"]
     ivs = struct.unpack_from("<I", b, 0x10)[0]

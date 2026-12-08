@@ -50,26 +50,40 @@ does the received one (`likely`, the explainer's reading: nothing after the demo
 
 ## The demo
 
-Overlay 95 plays the trade, from its init (0x02246C20) to its exit (0x02246E1C). `confirmed` by `trade_swap.py`, the
-same in all four trades within 3 frames: it starts 30 frames after 553 starts the swap, runs 2825 frames with no key
-pressed, and plays, in frames from its init:
+Overlay 95 plays the trade, from its init (0x02246C20) to its exit (0x02246E1C), in seven phases from a table of
+init, main and exit routines (`likely`, the explainer's reading). `confirmed` by `trade_swap.py`, the same in all
+four trades within 3 frames and with A or B held throughout (no key changes it): it starts 30 frames after 553
+starts the swap and runs 2825 frames. In frames from its init:
 
-| Frame | Sound |
-|---|---|
-| 0 | music: sequence 1170 |
-| 187 | the given Pokémon's cry (0x0200590C: r0 the species, r1 15) |
-| 353 | 1704 |
-| 427, 455, 471 | 1510 |
-| 543, 603, 663, 723 | 1710 |
-| 867 | 1712 |
-| 1183 | 1708 |
-| 1345 | 1709 |
-| 1490 | 1705 |
-| 1570 | 1707 |
-| 1863, 1923, 1983 | 1710 |
-| 2231 | 1510 |
-| 2281 | the received Pokémon's cry (r1 10 in trades 0 and 1, 0 in 2 and 3; what r1 is, is not known) |
-| 2825 | the demo exits; the zone's music comes back 50 frames on |
+| Frame | Phase starts | Sounds and text |
+|---|---|---|
+| 0 | | music: sequence 1170 |
+| 2 | 0: the given Pokémon on a platform, a message box under it | |
+| 64 | | the first message |
+| 187 | | the second message, and the given Pokémon's cry (0x0200590C: r0 the species, r1 15) |
+| 353 | | 1704: the Pokémon goes into its ball |
+| 427, 455, 471 | | 1510: the ball bounces |
+| 537 | 1: the ball travels away over a drawn DS, light waves | 1710 at 543, 603, 663 and 723; 1712 at 867 |
+| 1157 | 2: the ball leaves across a sky | 1708 at 1183, 1709 at 1345 |
+| 1405 | 3: the crossing, a scrolled picture | 1490: 1705 |
+| 1528 | 4: the ball arrives across the sky | 1707 at 1570 |
+| 1778 | 5: the ball travels in over the drawn DS | 1710 at 1863, 1923 and 1983 |
+| 2103 | 6: the received Pokémon | 1510 at 2231 |
+| 2281 | | the received Pokémon's cry (r1 10 in trades 0 and 1, 0 in 2 and 3; what r1 is, is not known) |
+| 2367 | | the third message, and fanfare 1156 (0x02006150) |
+| 2641 | | the fourth message |
+| 2825 | | the demo exits; the zone's music comes back 50 frames on |
 
-Its pictures are in `graphic/demo_trade.narc` (the explainer's reading, `likely`); what it draws is not described here
-yet.
+The four messages are entries 0-3 of message bank 350, printed whole at once (`likely`): the given Pokémon's
+nickname, the received one's and the other trainer's name stand in them. The given and the received Pokémon are
+front sprites that do not move (`likely`). The ball is the archive's one 3D model, member 27 (`likely`); its paths
+are computed, not animated from a file.
+
+Which screen shows the 3D ball, the sprites and the text (bit 15 of 0x04000304, read each frame): the bottom from
+phase 0's start, the top from 758 (inside phase 1, as the ball climbs), the bottom again at 1158 (phase 2), the top
+from 1200, the bottom at 1707 (inside phase 4) and the top from 1779 (phase 5) to the end. The other screen shows the
+same backdrop (`likely`).
+
+The time of day (morning or day, evening, night by the hour) only picks the palettes of the sky in phases 2 and 4
+and of the travelling ball's picture in phases 1 and 5 (`likely`, not yet changed in the harness). The pictures are
+in `graphic/demo_trade.narc` (`likely`, the explainer's reading).
