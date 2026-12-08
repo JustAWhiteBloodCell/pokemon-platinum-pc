@@ -64,6 +64,39 @@ onto water takes `FRAMES.surf` (8 frames a tile, as a run), and onto a tile a wa
 player surf at once and hop onto the faced tile, on it 16 frames later, as the harness shows. Bridges (0x73, 0x78 and
 0x7C) count as water everywhere (O94).
 
+## The bicycle
+
+`confirmed` by `tools/harness/field_bike.py`, from the test-bed script: a 190 warp to Twinleaf below the house's door,
+then `200 1` (game-scripts.md, Command 200), and the player's map object traced each frame. The player record (the
+field system + 0x3C) keeps the state word at +0x1C (1 on the bike), the speed level at +0x24 and, at +0x38, a pointer
+to the gear, a u16 of the save (block 0 + 0x130C, section 6 + 0x8C). The map object (the record + 0x30) keeps the look
+at +0x10 (0x15 on the bike for the boy), the tile at +0x58 and +0x60, and the position in 16.16 at +0x70 and +0x78,
+which moves every other frame.
+
+- A new B press on the bike switches the gear, 0 to 1 and back; B does not run. The explainer reads that B keeps the
+  gear on behaviours 0xD7 and 0xD8, with sounds 0x61C and 0x619 for the two gears (`likely`; not run).
+- Gear 0, the one a new save starts in: a tile every 6 frames, the level 2 while moving. Let go, the bike stops at the
+  tile's end and the level is 0.
+- Gear 1: from standing the level turns 1 and the tile comes 12 frames later; held, each tile raises the level by one up
+  to 3, the tiles 8, 6, then 4 frames apart. Let go at the top, the bike rolls a tile in 6 frames (level 2) and one in
+  8 (level 1), then stands at level 0. Held again while rolling, it goes on from the level it has: from level 1, tiles 8,
+  6, then 4 apart.
+- Moving in either gear, another direction held takes the next tile that way at the same pace, with no turn. From
+  standing, another direction turns first, as on foot. A few tiles came a frame early or late (5 and 3 for 4), as the
+  game's frames slip; the sums keep the pace.
+- The explainer reads (`likely`, not run) that the girl's look on the bike is 0x62 (hers on foot 0x61); that using the
+  Bicycle checks, in order, a partner (refused, bank 7 entry 111), flag 0x996, the player's bit 8 or a slope's tile
+  (refused to get off, bank 7 entry 56), then the own tile 3 or 0xA4-0xA7, a zone whose header bit 12 (u16 +0x16) is
+  clear, or surfing (refused, bank 213 entry 36); and that getting on stops the player, sets the override 0x480 and its
+  music, the look and the state, the level 0 and plays sound 0x618.
+
+In the engine (`scripts/field/step.lua`, `FieldState::ride`, `fastGear` and `speed`): `Ride::Bike`, the gear and the
+level as above, the lengths in `timing.lua`; a bump stops the bike (level 0), a guess. Play draws the bike's look
+(`kBikeLooks`), gives the rules a new B press as `FieldInput::shift`, reads and saves the gear with the save, and plays
+200's music. Not made (O112): using the Bicycle from the bag or the registered button, and its checks; the sounds;
+Cycling Road's slope, mud, ramps, narrow bridges and ledges on the bike; getting off on entering a zone where the bike is
+not allowed; a save made on the bike.
+
 ## Facing a field move's tile
 
 `confirmed` by `tools/harness/field_facing.py` (from the test-bed script, the player warped by command 190, with a party

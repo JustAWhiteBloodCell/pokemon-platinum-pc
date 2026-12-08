@@ -1134,6 +1134,38 @@ void surfing() {
 	PT_CHECK(r.state.ride == sim::Ride::Walk);
 }
 
+// The bike (field-movement.md, The bicycle; tools/harness/field_bike.py): 200 gets on and off; the steady gear takes 6
+// frames a tile and stops when let go; a new B press switches gears; the other gear takes 12, 8, 6, then 4 frames a
+// tile and, let go, rolls on a tile in 6 and one in 8 before it stops; a moving bike takes a new direction without a
+// turn, and a bump stops it.
+void bike() {
+	Run r;
+	r.state = {0, 0, 14, 0, Facing::Right, Motion::Stand, 0, 0, 1};
+	r.scripts.bikeAsked = true;
+	PT_CHECK(r.world.place(r.state, r.scripts).has_value() && !r.scripts.bikeAsked && r.state.ride == sim::Ride::Bike);
+	PT_CHECK(r.hold(right) == 6 && r.state.x == 1 && r.state.speed == 2);
+	PT_CHECK(r.hold(right) == 6 && r.state.x == 2);
+	PT_CHECK(r.hold({}) == 1 && r.state.speed == 0);
+	r.step({0, 0, true, true});  // B pressed: the gear switches, and B does not run
+	PT_CHECK(r.state.fastGear && r.state.motion == Motion::Stand);
+	std::vector<int> taken;
+	for (int k = 0; k < 5; ++k)
+		taken.push_back(r.hold(right));
+	PT_CHECK((taken == std::vector<int>{12, 8, 6, 4, 4}) && r.state.x == 7 && r.state.speed == sim::kBikeTopSpeed);
+	PT_CHECK(sim::load(sim::save(r.state)) == r.state);
+	PT_CHECK(r.hold(down) == 4 && r.state.x == 7 && r.state.z == 15);  // no turn at speed
+	PT_CHECK(r.hold({}) == 6 && r.hold({}) == 8 && r.state.z == 17 && r.state.speed == 1);
+	PT_CHECK(r.hold({}) == 1 && r.state.speed == 0 && r.state.motion == Motion::Stand);
+	r.step({});  // the pad is read on even frames
+	PT_CHECK(r.hold(left) == 6 && r.state.facing == Facing::Left && r.state.x == 7);  // standing, a turn
+	r.step({0, 0, false, true});
+	PT_CHECK(!r.state.fastGear);
+	r.scripts.bikeAsked = false;
+	PT_CHECK(r.world.place(r.state, r.scripts).has_value() && r.state.ride == sim::Ride::Walk);
+	r.step({});
+	PT_CHECK(r.hold(left) == 16);
+}
+
 // The faced tile starts a field move's script with no one on it: a waterfall 10006, a climb wall facing its way 10003,
 // water 10004 only for a walker with badge 3 and a Surf user (field-movement.md, Facing a field move's tile).
 void facingTiles() {
@@ -1392,6 +1424,7 @@ int main() {
 	waterfall();
 	facingTiles();
 	surfing();
+	bike();
 	doors();
 	saveAndLoad();
 	turnsThenWalks();

@@ -42,6 +42,7 @@ struct PlayOptions {
 	std::filesystem::path rules = "scripts/field";
 	std::uint16_t zone = 0;
 	std::uint16_t previousZone = 0, returnZone = 0;  // as sim::FieldState's, from the save
+	bool fastGear = false;
 	std::optional<std::array<std::int32_t, 2>> at;  // a tile; by default the zone's first warp
 	std::uint16_t look = 0;  // the player's character, by the look table: 0 the boy, 263 the girl
 	sim::Facing facing = sim::Facing::Down;
@@ -401,12 +402,16 @@ inline constexpr std::uint16_t kBreakFirstStep = 5;
 // The surfing player (docs/design/field-moves.md, Surf): the seated look for each walking look, the model of what the
 // player rides, how high the seated player and the ride stand over the water `frames` steps in, and how high a hop
 // lifts the player on its `frame`th frame.
-struct SurfLook {
-	std::uint16_t walking = 0, seated = 0;
+// A walking look and the look it rides with.
+struct RideLook {
+	std::uint16_t walking = 0, riding = 0;
 };
 // The boy's 0, and the girl's 97 and 263, which name the same texture set (re/field-moves.md, Surfing).
-inline constexpr std::array<SurfLook, 3> kSurfLooks{{{0, 178}, {97, 179}, {263, 179}}};
+inline constexpr std::array<RideLook, 3> kSurfLooks{{{0, 178}, {97, 179}, {263, 179}}};
 [[nodiscard]] std::optional<std::uint16_t> surfLookOf(std::uint16_t walking);
+// On the bike: the boy's 21, the girl's 98 (re/field-movement.md, The bicycle).
+inline constexpr std::array<RideLook, 3> kBikeLooks{{{0, 21}, {97, 98}, {263, 98}}};
+[[nodiscard]] std::optional<std::uint16_t> bikeLookOf(std::uint16_t walking);
 inline constexpr const char *kSurfArchive = "data/mmodel/fldeff.narc";
 inline constexpr std::uint32_t kSurfRide = 81;
 // The seated look is drawn this much lower than the rise, and the ride this far south of the player.
@@ -586,6 +591,7 @@ private:
 	std::uint16_t playerLook_ = 0;
 	std::optional<std::uint16_t> savingLook_;  // the boy's look while the save script runs; none for the girl (O76)
 	std::optional<std::uint16_t> surfLook_;    // the player's seated look while surfing
+	std::optional<std::uint16_t> bikeLook_;    // the player's look on the bike
 	bool saving_ = false;
 	formats::Font font_;
 	std::array<MessageArt, kFrameStyles> arts_;  // by frame

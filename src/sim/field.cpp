@@ -16,7 +16,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'F', 'S'};
-constexpr std::uint32_t kVersion = 24;
+constexpr std::uint32_t kVersion = 25;
 // The player's local id: the first record, before the people's (game-scripts.md, 685).
 constexpr std::uint16_t kPlayerId = 255;
 // Movement code 0x30: the person follows the player (game-scripts.md, Movement 0x30).
@@ -94,6 +94,8 @@ enum FieldAt : std::uint8_t {
 	AtFrames,
 	AtCycle,
 	AtRide,
+	AtGear,
+	AtSpeed,
 	FieldCount
 };
 
@@ -112,7 +114,9 @@ std::array<lua::Field, FieldCount> fieldsOf(const FieldState &s) {
 			 {"length", s.length, 0, kMostU16},
 			 {"frames", static_cast<std::int64_t>(s.frames), 0, INT64_MAX},
 			 {"cycle", s.cycle, 0, static_cast<std::int64_t>(kMostCycle)},
-			 {"ride", value(s.ride), 0, value(Ride::Surf)}}};
+			 {"ride", value(s.ride), 0, value(Ride::Surf)},
+			 {"gear", s.fastGear ? 1 : 0, 0, 1},
+			 {"speed", s.speed, 0, kBikeTopSpeed}}};
 }
 
 FieldState stateOf(std::span<const lua::Field> f) {
@@ -127,7 +131,9 @@ FieldState stateOf(std::span<const lua::Field> f) {
 	s.length = static_cast<std::uint16_t>(f[AtLength].value);
 	s.frames = static_cast<std::uint64_t>(f[AtFrames].value);
 	s.cycle = static_cast<std::uint8_t>(f[AtCycle].value);
-	s.ride = f[AtRide].value == value(Ride::Surf) ? Ride::Surf : Ride::Walk;
+	s.ride = static_cast<Ride>(f[AtRide].value);  // in range: the rules' fields are checked against theirs
+	s.fastGear = f[AtGear].value == 1;
+	s.speed = static_cast<std::uint8_t>(f[AtSpeed].value);
 	return s;
 }
 
@@ -260,6 +266,8 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 	put(out, s.cycle, 1);
 	put(out, s.frames, 8);
 	put(out, static_cast<std::uint8_t>(s.ride), 1);
+	put(out, s.fastGear ? 1 : 0, 1);
+	put(out, s.speed, 1);
 	put(out, s.climb ? 1 : 0, 1);
 	put(out, s.climb ? s.climb->elapsed : 0, 2);
 	put(out, s.climb ? s.climb->next : 0, 2);
@@ -375,10 +383,16 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 	s.cycle = static_cast<std::uint8_t>(cycle);
 	s.frames = get(bytes, at, 8);
 	const auto ride = get(bytes, at, 1);
-	if (ride != value(Ride::Walk) && ride != value(Ride::Surf)) {
+	if (ride > value(Ride::Surf)) {
 		return fail("the field state has a ride out of range");
 	}
 	s.ride = static_cast<Ride>(ride);
+	const auto gear = get(bytes, at, 1), speed = get(bytes, at, 1);
+	if (gear > 1 || speed > kBikeTopSpeed) {
+		return fail("the field state has a bike's gear or speed out of range");
+	}
+	s.fastGear = gear == 1;
+	s.speed = static_cast<std::uint8_t>(speed);
 	const auto climbing = get(bytes, at, 1), climbed = get(bytes, at, 2), savedNext = get(bytes, at, 2),
 			   savedLast = get(bytes, at, 1);
 	if (climbing > 1 || savedLast > 1 || (climbing == 1 && climbed >= savedNext) ||
@@ -1194,6 +1208,16 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 	// 714 (game-scripts.md, Commands 713 and 714): the Eterna Gym's turn is shown at once. The game walks the player,
 	// turns the clock and opens a door first, and its walkable tiles follow the count (O107).
 	scripts.gymTurn.reset();
+	// 200 (game-scripts.md, Command 200): on or off the bike at once, standing still. Getting off leaves a surfer
+	// surfing.
+	if (const auto bike = std::exchange(scripts.bikeAsked, std::nullopt)) {
+		if (*bike) {
+			state.ride = Ride::Bike;
+		} else if (state.ride == Ride::Bike) {
+			state.ride = Ride::Walk;
+		}
+		state.speed = 0;
+	}
 	// 192 (game-scripts.md, Command 192): the rules give the hop its length (field-movement.md, Surfing).
 	if (std::exchange(scripts.surfAsked, false)) {
 		state.ride = Ride::Surf;
@@ -1827,11 +1851,12 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &given,
 		return fail(turns.error().message);
 	}
 	static_assert(kMovableWarps == 8, "one input per moved warp below");
-	constexpr std::size_t kPlainInputs = 5;  // dx, dz, run, strength and the gym's count
+	constexpr std::size_t kPlainInputs = 6;  // dx, dz, run, shift, strength and the gym's count
 	const std::array<lua::Field, kPlainInputs + sent.size() + kMovableWarps + beside.size()> in{
 		{{"dx", std::clamp<std::int64_t>(input.dx, -1, 1), -1, 1},
 		 {"dz", std::clamp<std::int64_t>(input.dz, -1, 1), -1, 1},
 		 {"run", input.run ? 1 : 0, 0, 1},
+		 {"shift", input.shift ? 1 : 0, 0, 1},
 		 {"warp0", sent[0], kNone, kMostU16},
 		 {"warp1", sent[1], kNone, kMostU16},
 		 {"warp2", sent[2], kNone, kMostU16},

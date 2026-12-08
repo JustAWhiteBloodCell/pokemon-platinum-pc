@@ -93,6 +93,7 @@ rom::Result<std::unique_ptr<Game>> Game::create(const rom::Image &image, const P
 	start.zone = options.zone;
 	start.previousZone = options.previousZone;
 	start.returnZone = options.returnZone;
+	start.fastGear = options.fastGear;
 	start.x = at[0];
 	start.z = at[1];
 	start.facing = options.facing;
@@ -796,6 +797,7 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	told.seen = seenAll;
 	told.zone = state.zone;
 	told.previousZone = state.previousZone;
+	told.onBicycle = state.ride == sim::Ride::Bike;
 	told.returnZone = state.returnZone;
 	told.facing = static_cast<std::uint8_t>(state.facing);
 	told.ungrounded = sim::anyUngrounded(state);
@@ -938,7 +940,9 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	} else {
 		script::tradeFrame(scripts);
 	}
-	auto next = wild.battle || wild.doubles ? rom::Result<sim::FieldState>(state) : field_->step(state, input, scripts);
+	sim::FieldInput pad = input;
+	pad.shift = input.run && !before.run;  // a new B press: the bike's gear (field-movement.md, The bicycle)
+	auto next = wild.battle || wild.doubles ? rom::Result<sim::FieldState>(state) : field_->step(state, pad, scripts);
 	if (!next) {
 		return std::unexpected(next.error());
 	}
@@ -1529,6 +1533,7 @@ rom::Result<void> startFromSave(const formats::Save &save, PlayOptions &options)
 	// Zone ids are 16 bits wide in the game's records; the high half is dropped as 512 drops it.
 	options.previousZone = static_cast<std::uint16_t>(save.previousZone);
 	options.returnZone = static_cast<std::uint16_t>(save.returnZone);
+	options.fastGear = save.bikeGear != 0;
 	options.at = std::array<std::int32_t, 2>{save.x, save.y};
 	options.facing = static_cast<sim::Facing>(save.facing);
 	options.playerName = save.name;
@@ -1810,6 +1815,17 @@ rom::Result<std::unique_ptr<PlayDrawing>> PlayDrawing::create(render::Renderer &
 		out->characters_[*seatedLook] = std::move(*surfingFrames);
 		out->surfLook_ = seatedLook;
 	}
+	if (const auto bikeLook = bikeLookOf(options.look)) {
+		const auto riding = out->looks_.find(*bikeLook);
+		auto bike = riding != out->looks_.end() ? assets::loadLook(tree, store, riding->second, out->models_)
+												: std::unexpected(Error{"no look " + std::to_string(*bikeLook) + " in the look table"});
+		auto bikeFrames = bike ? out->framesOf(*bike) : std::unexpected(bike.error());
+		if (!bikeFrames || bikeFrames->empty()) {
+			return std::unexpected(Error{"the bike's look: " + (bikeFrames ? std::string("no frames") : bikeFrames.error().message)});
+		}
+		out->characters_[*bikeLook] = std::move(*bikeFrames);
+		out->bikeLook_ = bikeLook;
+	}
 	return out;
 }
 
@@ -1945,8 +1961,13 @@ rom::Result<void> PlayDrawing::drawBreak(const sim::FieldState &state) {
 }
 
 std::optional<std::uint16_t> surfLookOf(std::uint16_t walking) {
-	const auto found = std::ranges::find(kSurfLooks, walking, &SurfLook::walking);
-	return found == kSurfLooks.end() ? std::nullopt : std::optional(found->seated);
+	const auto found = std::ranges::find(kSurfLooks, walking, &RideLook::walking);
+	return found == kSurfLooks.end() ? std::nullopt : std::optional(found->riding);
+}
+
+std::optional<std::uint16_t> bikeLookOf(std::uint16_t walking) {
+	const auto found = std::ranges::find(kBikeLooks, walking, &RideLook::walking);
+	return found == kBikeLooks.end() ? std::nullopt : std::optional(found->riding);
 }
 
 float surfRise(std::uint64_t frames) {
@@ -2523,6 +2544,8 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 		draw(playerLook_, state, hopHeight(state.frame));
 	} else if (state.ride == sim::Ride::Surf && surfLook_) {
 		draw(*surfLook_, state, surfRise(state.frames) - kSurfSeat);
+	} else if (state.ride == sim::Ride::Bike && bikeLook_) {
+		draw(*bikeLook_, state);
 	} else {
 		draw(saving_ && savingLook_ ? *savingLook_ : playerLook_, state);
 	}

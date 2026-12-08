@@ -183,6 +183,9 @@ struct Save {
 	// Section 6's records 2 and 3, their zone words only (game-scripts.md, Commands 512 and 284): the zone the last
 	// map change left (block 0 + 0x12A8) and the zone the last exit back leads to (0x12BC).
 	std::uint32_t previousZone = 0, returnZone = 0;
+	// The bike's gear, section 6's u16 at + 0x8C (block 0 + 0x130C): 0 the steady gear, 1 the one that speeds up
+	// (re/field-movement.md, The bicycle).
+	std::uint16_t bikeGear = 0;
 	std::uint16_t x = 0, y = 0;  // where the player starts when the save is continued (block 0, 0x287E and 0x2882)
 	std::uint32_t facing = 0;  // the player's facing at Continue (0x2865): 0 up, 1 down, 2 left, 3 right
 	std::array<std::uint16_t, savedVariableCount> variables{};  // variable 0x4000 + i

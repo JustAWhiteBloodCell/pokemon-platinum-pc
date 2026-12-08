@@ -167,6 +167,7 @@ struct Input {
 	std::optional<std::uint16_t> seen = {};
 	// The field's previous zone and return zone (sim::FieldState), asked by 512 and 284.
 	std::uint16_t previousZone = 0, returnZone = 0;
+	bool onBicycle = false;  // asked by 199
 };
 
 // What a command leaves its script to do next.

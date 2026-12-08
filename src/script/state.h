@@ -757,6 +757,8 @@ struct ScriptState {
 		bool operator==(const MoneyBox &) const = default;
 	};
 	std::optional<MoneyBox> moneyBox;
+	// 200's ask (game-scripts.md, Command 200): true to get on the bike, false to get off, for the field.
+	std::optional<bool> bikeAsked;
 
 	bool operator==(const ScriptState &) const = default;
 };

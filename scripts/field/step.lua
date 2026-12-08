@@ -7,7 +7,12 @@
 -- gym_blocks(zone, x, z, count).
 
 local STAND, TURN, WALK, RUN, BUMP, HOP, PUSH = 0, 1, 2, 3, 4, 5, 6
-local ON_FOOT, SURFING = 0, 2
+local ON_FOOT, BIKE, SURFING = 0, 1, 2
+local STEADY, SPEEDING = 0, 1  -- the bike's gears
+local MOVING = 2  -- the steady gear's speed level while it moves, as the game keeps it
+local TOP_SPEED = 3
+-- Tiles where B does not switch the gear (the explainer's reading, field-movement.md, The bicycle).
+local KEEPS_GEAR = { [0xD7] = true, [0xD8] = true }
 local UP, DOWN, LEFT, RIGHT = 0, 1, 2, 3
 local NONE, NO_HEIGHT = -1, -2147483648
 local ELSEWHERE = 0xFFF
@@ -157,8 +162,39 @@ local function begin(state, motion, frames)
 	state.length = frames
 end
 
+-- A bike's step from standing, by gear: the steady gear moves at one speed; the other starts slow and speeds up a level
+-- a tile to the top (field-movement.md, The bicycle).
+local function pedal(state)
+	if state.gear == STEADY then
+		state.speed = MOVING
+		begin(state, WALK, FRAMES.bike)
+	else
+		begin(state, WALK, FRAMES.bike_speed[state.speed])
+		state.speed = math.min(state.speed + 1, TOP_SPEED)
+	end
+end
+
+-- No direction held on the bike: the speeding gear rolls on a tile a level, slowing, until it is below MOVING; the
+-- steady gear stops at once.
+local function coast(state, input)
+	if state.gear == SPEEDING and state.speed >= MOVING then
+		state.speed = state.speed - 1
+		local tx, tz = state.x + DX[state.facing], state.z + DZ[state.facing]
+		if not blocked(state.zone, tx, tz, input) and not water(state.zone, tx, tz)
+			and input["beside" .. state.facing] == NOBODY then
+			begin(state, WALK, FRAMES.bike_speed[state.speed])
+			return
+		end
+	end
+	state.speed = 0
+	state.cycle = walking(state.cycle)
+end
+
 function step(state, input)
 	state.frames = state.frames + 1
+	if state.ride == BIKE and input.shift == 1 and not KEEPS_GEAR[behaviour(state.zone, state.x, state.z)] then
+		state.gear = 1 - state.gear
+	end
 	if state.motion == HOP and state.length == 0 then
 		state.length = FRAMES.mount  -- the hop a script began (192)
 	end
@@ -183,9 +219,17 @@ function step(state, input)
 	-- seen. Motions last an even number of frames from decision to decision, so decisions stay on even frames.
 	if state.frames % 2 == 1 then return end
 	local dir = direction(input)
+	if dir == nil and state.ride == BIKE then
+		coast(state, input)
+		return
+	end
 	if dir == nil then
 		state.cycle = walking(state.cycle)
 		return
+	end
+	-- A moving bike takes a new direction without stopping to turn.
+	if state.ride == BIKE and state.speed > 0 then
+		state.facing = dir
 	end
 	if dir ~= state.facing then
 		state.facing = dir
@@ -208,6 +252,7 @@ function step(state, input)
 		return
 	end
 	if who ~= NOBODY then
+		state.speed = 0
 		begin(state, BUMP, FRAMES.bump)
 		return
 	end
@@ -221,7 +266,10 @@ function step(state, input)
 			begin(state, HOP, FRAMES.hop)
 		end
 	elseif blocked(state.zone, tx, tz, input) or water(state.zone, tx, tz) then
+		state.speed = 0
 		begin(state, BUMP, FRAMES.bump)
+	elseif state.ride == BIKE then
+		pedal(state)
 	elseif input.run == 1 then
 		begin(state, RUN, FRAMES.run)
 	else

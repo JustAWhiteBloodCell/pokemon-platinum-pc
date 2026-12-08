@@ -1066,7 +1066,7 @@ void flow() {
 		PT_CHECK(script::start(ls, one(liftf), {0, 0, 0}) && script::step(ls, commands, one(liftf)));
 		PT_CHECK(!ls.liftUp && ls.contexts.empty());
 	}
-	// 349 counts the badges, with those 348 gave; 288 puts the seen count; 199 gives 0, as no one is on the bike
+	// 349 counts the badges, with those 348 gave; 288 puts the seen count; 199 gives 1 on the bike, else 0
 	// (tools/harness/script_counts.py). With no save, 349 and 288 stop the script.
 	{
 		Builder cb(1);
@@ -1081,6 +1081,10 @@ void flow() {
 		PT_CHECK(script::start(cs, one(countf), {0, 0, 0}) && script::step(cs, commands, one(countf), in));
 		PT_CHECK(cs.contexts.empty() && *script::variable(cs, 0x8000) == 3 && *script::variable(cs, 0x8001) == 493);
 		PT_CHECK(*script::variable(cs, 0x8002) == 0);
+		in.onBicycle = true;
+		script::ScriptState onBike;
+		PT_CHECK(script::start(onBike, one(countf), {0, 0, 0}) && script::step(onBike, commands, one(countf), in));
+		PT_CHECK(*script::variable(onBike, 0x8002) == 1);
 		script::ScriptState bare;
 		PT_CHECK(script::start(bare, one(countf), {0, 0, 0}) && !script::step(bare, commands, one(countf), {}));
 	}
@@ -1366,7 +1370,8 @@ void flow() {
 		PT_CHECK((e.keeps == std::vector<script::KeepSet>{{3, true}, {2, false}}));
 		PT_CHECK(script::load(script::save(e)) == e);
 	}
-	// 609 names an accessory (a value) in a buffer (a byte); 200 0 drops 80's music, 200 1 (the bike) is refused.
+	// 609 names an accessory (a value) in a buffer (a byte); 200 0 drops 80's music and asks to get off the bike; 200 1
+	// plays the bike's music and asks to get on (tools/harness/field_bike.py).
 	{
 		Builder ac(1);
 		ac.entry(0);
@@ -1377,14 +1382,15 @@ void flow() {
 		script::ScriptState e;
 		e.music = 1098;  // as 80 sets it
 		PT_CHECK(runAll(e, ac.done()));
-		PT_CHECK(e.buffers[1] == script::Text::AccessoryName && e.bufferValues[1] == 95 && !e.music);
+		PT_CHECK(e.buffers[1] == script::Text::AccessoryName && e.bufferValues[1] == 95 && !e.music && e.bikeAsked == false);
 		PT_CHECK(script::load(script::save(e)) == e);
 		Builder on(1);
 		on.entry(0);
 		on.op(bike).u8(1);
 		on.op(cmd::end);
 		script::ScriptState riding;
-		PT_CHECK(!runAll(riding, on.done()));
+		PT_CHECK(runAll(riding, on.done()) && riding.music == 0x480 && riding.bikeAsked == true);
+		PT_CHECK(script::load(script::save(riding)) == riding);
 	}
 	// 348 gives a badge (a value) for the field to add; 347 counts it as held at once. Badge 8 is refused.
 	{

@@ -72,6 +72,8 @@ flags are byte for byte the same. So the script runner's block at RAM 0x0227EF5C
 | 0x1290 | 4 | Facing kept in the location: 3 right, 2 left, 0 in the bedroom | `likely` as a copy; changed alone it does not turn the player (f1) |
 | 0x12A8 | 4 | Zone of section 6's record 2, the location the last map change left (records of 0x14 bytes: zone, warp, x, z, facing) | `confirmed` in RAM: 411 in the house entered from Twinleaf, 412 after a warp out of it, read by command 512 (game-scripts.md, Commands 512 and 284) |
 | 0x12BC | 4 | Zone of record 3, where the last exit back leads; 0 in the house state | `confirmed` in RAM: command 284 maps it to a lift's floor (game-scripts.md, Commands 512 and 284) |
+| 0x12E4 | 2 | Section 6 + 0x64, the music override: 0x480 after 200 1, 0 after 200 0 | `confirmed` in RAM (field-movement.md, The bicycle) |
+| 0x130C | 2 | Section 6 + 0x8C, the bike's gear: 0 steady, 1 speeding up; a new B press on the bike switches it | `confirmed` in RAM (field-movement.md, The bicycle) |
 | 0x1294, 0x12A8 | 0x14 each | Two more records of the same shape (zone, -1 or 0, x, y, facing): zone 311 at (46, 54), and zone 311 or 415 | `guess`: other remembered places |
 | 0x12E8 | 2 | Respawn id, 1-20: where a lost battle wakes the player ([battle.md](battle.md#losing)); 1 in a new game | `confirmed` in RAM (0x0227F498): written 2, a loss woke the player in zone 420; written 3, walking back into zone 420 set it to 2; the save's word is read as a copy of RAM, `likely` |
 | 0x2865 | 1 | The player's facing at Continue: 0 up, 1 down, 2 left, 3 right | `confirmed`: set to 2 alone, the player's record in RAM faces left after Continue (fa); 0x2866 beside it holds the same value and changes nothing (fb) |

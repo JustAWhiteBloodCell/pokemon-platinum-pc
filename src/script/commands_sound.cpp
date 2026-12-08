@@ -240,24 +240,27 @@ Result<Flow> onWaitCry(Machine &m) {
 	return Flow::Yield;
 }
 
-// 200 (game-scripts.md, Command 200): a byte, 1 to get on the bike, 0 to get off. Getting off drops the music a script
-// set, so the zone's own plays again; the bike is not built, so getting on is refused.
+// The bike's music, which 200 1 sets over the zone's (game-scripts.md, Command 200).
+constexpr std::uint16_t kBikeMusic = 0x480;
+
+// 200 (game-scripts.md, Command 200): a byte, 1 to get on the bike, else to get off. Getting on plays the bike's
+// music; getting off drops the music a script set, so the zone's own plays again. The field makes the change.
 Result<Flow> onBike(Machine &m) {
 	auto on = m.u8();
 	if (!on) {
 		return std::unexpected(on.error());
 	}
 	if (*on != 0) {
-		return fail("200 1 gets on the bike, which is not built");
+		m.state().music = kBikeMusic;
+	} else {
+		m.state().music.reset();
 	}
-	m.state().music.reset();
+	m.state().bikeAsked = *on != 0;
 	return Flow::Continue;
 }
 
-// 199 (game-scripts.md, Command 199): 1 on the bike, else 0. 200 refuses the bike, so the player is never on it.
-Result<std::uint16_t> onBicycleAnswer(Machine &) {
-	return std::uint16_t{0};
-}
+// 199 (game-scripts.md, Command 199): 1 on the bike, else 0.
+Result<std::uint16_t> onBicycleAnswer(Machine &m) { return std::uint16_t{m.input().onBicycle}; }
 
 }  // namespace
 

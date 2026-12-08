@@ -1436,7 +1436,7 @@ answer cried after its 73; the explainer named the routines). Each has one varia
 counts the save's badges with those 348 gave. **288** gets how many species 1-493 the Pokédex has seen (the seen bits
 at block 0 +0x136C), with or without a regional number: 2 for species 1 and 6, 493 for all; caught bits alone give 0.
 Play counts its seen bits. **199** gets 1 when the player record's state word (the field system +0x3C, then +0x1C) is
-1, the bike, else 0: 0 on foot and 0 with 2, surfing. The engine has no bike (200 refuses 1), so 199 gives 0.
+1, the bike, else 0: 0 on foot and 0 with 2, surfing. The engine gives 1 while `FieldState::ride` is the bike.
 
 **Commands 114, 115 and 116** (`confirmed` by `tools/harness/script_moneybox.py`, from the test-bed script, reading
 the top screen's BG3 map and the box's tiles 12 frames on; the explainer named the routines). **114** has two
@@ -1519,13 +1519,16 @@ message bank 386 (its 100 entries are the accessories 0-99). With 0x8004 at 95, 
 entry 95 to the routine that copies a bank's entry, and `609 2, 7` buffer 2 and entry 7. That the bank is 386 is the
 explainer's reading (`likely`). Floaroma Meadow's person 10 (file 218, entry 4) names accessory 95 so.
 
-**Command 200** (`confirmed` for 0 by `tools/harness/script_getoff.py`, from the test-bed script, on foot; the explainer
-named the routines). A byte: 1 gets on the bike, 0 gets off. With 0 the zone's music routine ran for zone 412 and
-played its music, 1004. After `80 1098` the current music was 1004 again, and after 81 the music stayed quiet, so the
-zone's music only starts when it is not already the current one. The explainer reads that 0 also clears the music
-override (save section 6 +0x64) and asks the field for the walking state, and that 1 sets the override to 0x480 and
-asks for the bike (`likely`; not run). Eterna Forest's trigger (file 219, entry 1) gets the player off as it starts.
-The engine drops 80's music for 0, so the zone's plays, and refuses 1: the bike is not built.
+**Command 200** (`confirmed` by `tools/harness/script_getoff.py` for 0, on foot, and `tools/harness/field_bike.py`
+for both; the explainer named the routines). A byte: 1 gets on the bike, 0 gets off. With 0 the zone's music routine
+ran for zone 412 and played its music, 1004. After `80 1098` the current music was 1004 again, and after 81 the
+music stayed quiet, so the zone's music only starts when it is not already the current one. With 1 the player
+record's state word becomes 1, the map object's look 0x15 (the boy's), save section 6's music override (+0x64)
+0x480, and the music 0x480 once a warp's fade is over; 0 after it gives the state 0, the look 0, an override of 0
+and the zone's music. Nothing refuses 1 (the explainer's reading: it skips the Bicycle's own check; `likely`).
+Eterna Forest's trigger (file 219, entry 1) gets the player off as it starts. The engine sets 80's music to 0x480
+for 1 and drops it for 0, and asks the field (`ScriptState::bikeAsked`) to put the player on or off the bike at
+once, standing ([field-movement.md](field-movement.md), The bicycle).
 
 **Command 161** (`confirmed` by `tools/harness/script_maprestart.py`, from the test-bed script after the starter
 screen of 180 and 181; the explainer named the routines). No operands. It follows a screen that took the field's

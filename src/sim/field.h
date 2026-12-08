@@ -28,9 +28,11 @@ using rom::Result;
 enum class Facing : std::uint8_t { Up = 0, Down = 1, Left = 2, Right = 3 };  // up is -z, left is -x
 // Hop: the jump between the bank and the water, which moves a tile as a walk does (field-movement.md, Surfing).
 enum class Motion : std::uint8_t { Stand = 0, Turn = 1, Walk = 2, Run = 3, Bump = 4, Hop = 5, Push = 6 };
-// How the player goes: the game's player state word, 2 while surfing (field-movement.md, Surfing). 1, the bike, is
-// not built.
-enum class Ride : std::uint8_t { Walk = 0, Surf = 2 };
+// How the player goes: the game's player state word, 1 on the bike (field-movement.md, The bicycle) and 2 while
+// surfing (field-movement.md, Surfing).
+enum class Ride : std::uint8_t { Walk = 0, Bike = 1, Surf = 2 };
+// The bike's speed levels, 0 standing to the fastest (field-movement.md, The bicycle).
+inline constexpr std::uint8_t kBikeTopSpeed = 3;
 
 // One of the zone's people as the field keeps them (the drawing only reads them). Placed from the
 // zone's event file on entering the zone.
@@ -151,6 +153,11 @@ struct FieldState {
 	std::uint8_t cycle = 0;
 	bool facingLocked = false;  // as Person::facingLocked
 	Ride ride = Ride::Walk;
+	// The bike's gear, as the save keeps it (block 0 + 0x130C): false the steady one a new save starts in, true the
+	// one that speeds up; B switches it on the bike. The speed level, 0-3, the game's player record +0x24
+	// (field-movement.md, The bicycle).
+	bool fastGear = false;
+	std::uint8_t speed = 0;
 	std::optional<Climb> climb{};  // while 191 climbs a wall: the pad and the rules leave the player alone
 	// The zone's weather: its header's, set on entering it; 195 and 196 clear it (game-scripts.md, Commands 195 and 196).
 	std::uint16_t weather = 0;
@@ -217,6 +224,7 @@ struct Party {
 struct FieldInput {
 	std::int8_t dx = 0, dz = 0;  // the direction pad: -1, 0 or 1; only one axis counts, z first
 	bool run = false;
+	bool shift = false;  // B pressed this frame, not held before: on the bike it switches the gear
 };
 
 // Versioned and checksummed; a state of another version, or a damaged one, is refused whole.
