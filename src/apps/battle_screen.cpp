@@ -35,6 +35,8 @@ constexpr std::uint32_t kThrowAfterLine = 8, kOpenAt = 39, kInBallAt = 62, kFirs
 // as Tackle's and Growl's opening commands wait; and the frames a cry wait (command 66) stands for, Starly's cry in
 // mode 9.
 constexpr std::uint32_t kAnimationLead = 10, kCryWaitFrames = 28;
+// Frames between a double battle's two foes' cries as it opens: ours, not measured.
+constexpr std::uint32_t kDoubleCryGap = 30;
 // A hit's sound by its effectiveness (play-audio.md, Hits).
 constexpr std::uint16_t kHitSound = 1790, kNotVeryHitSound = 1789, kSuperHitSound = 1788;
 // When the ball breaks open after `shakes` shakes, from the throw's sound.
@@ -429,7 +431,7 @@ std::optional<sim::wild::Choice> stepBattleScreen(BattleScreen &screen, const in
 			screen.sounds.push_back(static_cast<std::uint16_t>(instant.number));
 		} else if (instant.kind == Beat::Kind::Cry) {
 			screen.cries.push_back({static_cast<std::uint16_t>(instant.number), static_cast<std::uint8_t>(instant.entry),
-									instant.side == 0 ? kCryPanPlayer : kCryPanFoe});
+									(instant.side & 1) == 0 ? kCryPanPlayer : kCryPanFoe});
 		} else {
 			screen.foeHidden = instant.number == 0;
 		}
@@ -547,8 +549,8 @@ namespace {
 
 // The move's line `used`, split where its animation's sounds come: the line until the first, then waits between them;
 // the line stays shown through the waits. The animation starts as the line's letters are out.
-void playUsed(BattleScreen &screen, Beat used, const std::vector<formats::move_animation::Sound> &sounds,
-			  std::uint8_t side) {
+void playUsed(std::deque<Beat> &beats, Beat used, const std::vector<formats::move_animation::Sound> &sounds,
+			  std::uint16_t species, std::uint8_t side) {
 	using Kind = formats::move_animation::SoundKind;
 	const std::uint32_t total = used.frames, start = used.out + kAnimationLead;
 	std::uint32_t now = 0, waited = 0;
@@ -564,19 +566,19 @@ void playUsed(BattleScreen &screen, Beat used, const std::vector<formats::move_a
 		const std::uint32_t at = std::min(total, start + s.frame + waited);
 		if (first) {
 			used.frames = used.out = at;
-			screen.beats.push_back(used);
+			beats.push_back(used);
 			first = false;
 		} else if (at > now) {
-			screen.beats.push_back(wait(at - now));
+			beats.push_back(wait(at - now));
 		}
 		now = std::max(now, at);
-		screen.beats.push_back(s.kind == Kind::Cry ? cry(screen.shown.battlers[side].species, s.mode, side) : sound(s.number));
+		beats.push_back(s.kind == Kind::Cry ? cry(species, s.mode, side) : sound(s.number));
 	}
 	if (first) {
 		used.out = used.frames;  // the move's animation is not cut short
-		screen.beats.push_back(used);
+		beats.push_back(used);
 	} else if (total > now) {
-		screen.beats.push_back(wait(total - now));
+		beats.push_back(wait(total - now));
 	}
 }
 
@@ -595,7 +597,8 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 		Beat used = line(screen, text, pacing, kMoveUseMessages, static_cast<std::uint16_t>(3 * action.move + form), self,
 						 pacing.move);
 		const bool animated = sounds != nullptr && pacing.move != pacing.moveNoScene && action.move < (*sounds)[self].size();
-		playUsed(screen, used, animated ? (*sounds)[self][action.move] : std::vector<formats::move_animation::Sound>{}, self);
+		playUsed(screen.beats, used, animated ? (*sounds)[self][action.move] : std::vector<formats::move_animation::Sound>{},
+				 screen.shown.battlers[self].species, self);
 		if (!action.hit) {
 			screen.beats.push_back(line(screen, text, pacing, kBattleBank, static_cast<std::uint16_t>(kMissed + form), self, pacing.hold));
 			continue;
@@ -955,6 +958,13 @@ DoubleScreen openDouble(const BattleState &state, const sim::battle::Data &data)
 	return screen;
 }
 
+void cryFoes(DoubleScreen &screen) {
+	const auto &foes = screen.shown.battlers;
+	screen.beats.push_front(cry(foes[3].species, appearingCry(foes[3]), 3));
+	screen.beats.push_front(wait(kDoubleCryGap));
+	screen.beats.push_front(cry(foes[1].species, appearingCry(foes[1]), 1));
+}
+
 void showDrain(DoubleScreen &screen, const DrainClock &clock) {
 	if (clock.mode == HpDrain::Fast && screen.menu == BattleMenu::None && !screen.beats.empty() &&
 		screen.beats.front().kind == Beat::Kind::Drain && screen.drainStart) {
@@ -966,6 +976,8 @@ void showDrain(DoubleScreen &screen, const DrainClock &clock) {
 std::optional<std::array<sim::battle::Choice, 2>> stepDoubleScreen(DoubleScreen &screen, const input::Actions &pressed,
 																			const sim::battle::Data &data, const Pacing &pacing,
 																			const DrainClock &clock) {
+	screen.sounds.clear();
+	screen.cries.clear();
 	if (screen.done) {
 		return std::nullopt;
 	}
@@ -1055,7 +1067,16 @@ std::optional<std::array<sim::battle::Choice, 2>> stepDoubleScreen(DoubleScreen 
 		}
 		return std::nullopt;
 	}
-	while (!screen.beats.empty() && screen.beats.front().kind == Beat::Kind::Sound) {
+	// Sounds and cries take no frame of their own: they happen with the beat after them.
+	while (!screen.beats.empty() &&
+		   (screen.beats.front().kind == Beat::Kind::Sound || screen.beats.front().kind == Beat::Kind::Cry)) {
+		const Beat &instant = screen.beats.front();
+		if (instant.kind == Beat::Kind::Sound) {
+			screen.sounds.push_back(static_cast<std::uint16_t>(instant.number));
+		} else {
+			screen.cries.push_back({static_cast<std::uint16_t>(instant.number), static_cast<std::uint8_t>(instant.entry),
+									(instant.side & 1) == 0 ? kCryPanPlayer : kCryPanFoe});
+		}
 		screen.beats.pop_front();
 	}
 	if (screen.beats.empty()) {
@@ -1109,7 +1130,7 @@ std::optional<std::array<sim::battle::Choice, 2>> stepDoubleScreen(DoubleScreen 
 }
 
 void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const std::optional<BattleState> &after,
-					const sim::battle::Data &data, const BattleText &text, const Pacing &pacing) {
+					const sim::battle::Data &data, const BattleText &text, const Pacing &pacing, const MoveSounds *sounds) {
 	std::array<std::uint16_t, 4> hp{};
 	for (std::size_t b = 0; b < 4; ++b) {
 		hp[b] = screen.shown.battlers[b].hp;
@@ -1121,8 +1142,11 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 		if (lastUser != self) {
 			Beat used = doubleLine(screen, text, pacing, kMoveUseMessages,
 								   static_cast<std::uint16_t>(3 * action.move + doubleForm(self)), self, pacing.move);
-			used.out = used.frames;  // the move's animation is not cut short
-			screen.beats.push_back(used);
+			// The animations' scripts are by the attacker's side, the player's or the foe's.
+			const std::uint8_t side = self & 1;
+			const bool animated = sounds != nullptr && pacing.move != pacing.moveNoScene && action.move < (*sounds)[side].size();
+			playUsed(screen.beats, used, animated ? (*sounds)[side][action.move] : std::vector<formats::move_animation::Sound>{},
+					 screen.shown.battlers[self].species, self);
 			lastUser = self;
 		}
 		if (!action.hit) {
@@ -1151,6 +1175,7 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const s
 			screen.beats.push_back(doubleLine(screen, text, pacing, kBattleBank, kNotVery, other, pacing.hold));
 		}
 		if (action.damage > 0 && hp[other] == 0) {
+			screen.beats.push_back(cry(screen.shown.battlers[other].species, kCryFaint, other));
 			screen.beats.push_back({Beat::Kind::Wait, 0, 0, 0, 0, pacing.faint});
 			screen.beats.push_back(doubleLine(screen, text, pacing, kBattleBank,
 											  static_cast<std::uint16_t>(kFainted + doubleForm(other)), other, pacing.hold));
@@ -1195,6 +1220,7 @@ void playDoubleReplace(DoubleScreen &screen, const BattleState &after, const Bat
 	screen.coming = after;
 	screen.beats.push_back({Beat::Kind::SendIn, 0, 0, b, 0, 0});
 	screen.beats.push_back(line(text, pacing, kBattleBank, kGo, b, pacing.hold, battlerName(after.battlers[b], text).size()));
+	screen.beats.push_back(cry(after.battlers[b].species, kCryPlain, b));
 	screen.beats.push_back({Beat::Kind::Wait, 0, 0, 0, 0, pacing.sendOut});
 }
 
@@ -1301,6 +1327,7 @@ Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed) {
 	if (!doubleScreen_) {
 		const sim::battle::BattleState &state = *game.doubles();
 		DoubleScreen opened = openDouble(state, data_);
+		cryFoes(opened);
 		auto ground = assets::battleBackground(*tree_, kBackground);
 		if (!ground) {
 			return std::unexpected(Error{"the battle's background: " + ground.error().message});
@@ -1332,13 +1359,15 @@ Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed) {
 	doubleScreen_->party = game.wild().party;
 	doubleScreen_->out = game.wild().doublesMembers;
 	const auto choices = stepDoubleScreen(*doubleScreen_, pressed, data_, pacing_, drain_);
+	sounds_ = doubleScreen_->sounds;
+	cries_ = doubleScreen_->cries;
 	if (choices) {
 		auto turn = game.chooseDouble(*choices);
 		if (!turn) {
 			(void)ask(*doubleScreen_, 0);
 			return std::unexpected(Error{"the battle refused the choice: " + turn.error().message});
 		}
-		playDoubleTurn(*doubleScreen_, *turn, game.doubles(), data_, text_, pacing_);
+		playDoubleTurn(*doubleScreen_, *turn, game.doubles(), data_, text_, pacing_, &moveSounds_);
 	}
 	if (const auto member = doubleScreen_->sending) {
 		if (auto sent = game.replaceDouble(*member); !sent || !game.doubles()) {

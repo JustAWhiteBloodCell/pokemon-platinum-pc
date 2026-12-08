@@ -86,7 +86,9 @@ In a wild battle (`confirmed` by `tools/harness/audio_battle.py`, from grass-jit
 The battle screen asks for them with Cry beats, which take no frame (battle-view.md): a single battle's foe as it
 opens (mode 11 at half its HP or less, else 0), the fighter after "Go!" as it opens and as it is switched in, and a
 fainting battler (mode 5) before the faint's wait; `BattlePlay::cries` gives them to the cue. Where each falls among
-the screen's beats is ours, not measured against the game's frames, and double battles ask for none.
+the screen's beats is ours, not measured against the game's frames. A double battle asks for its foes' cries as it
+opens, battler 1's and battler 3's 30 frames later (`cryFoes`; the gap is ours), a replacement's after "Go!", and a
+fainting battler's; a cry's pan is by the battler's side.
 `battle_screen_test` checks the beats.
 
 ### Move sounds
@@ -97,10 +99,11 @@ line where they come: from the line's letters being out, 10 frames (Tackle's and
 one harness run), then each sound at its frame, a sequence as a Sound beat and a cry as the attacker's Cry beat; a cry
 wait (66) stands for 28 frames, Starly's cry in mode 9 (`guess` for others). With the battle scene OFF there is no
 animation and no sound. Not done: a sequence's pan and its stop (44), sounds a task replays (35, 36), and the line's
-own timing against the game's. `battle_screen_test` checks the split on a synthetic script, and in play that Tackle's
+own timing against the game's. A double battle's moves ask for theirs the same way, the script of the attacker's
+side. `battle_screen_test` checks the split on a synthetic script, and in play that Tackle's
 line asks for its sound with the scene on and none with it off.
 
-Rowan's talk is heard through `talkCue` ([intro.md](intro.md)), and the starter screen's cry joins the field's cue. Not done: double battles' cries and move sounds, Chatot's recorded cry and the forms' cries, the YES/NO menu's sound, bumps repeating while the player
+Rowan's talk is heard through `talkCue` ([intro.md](intro.md)), and the starter screen's cry joins the field's cue. Not done: Chatot's recorded cry and the forms' cries, the YES/NO menu's sound, bumps repeating while the player
 pushes, special battles' music (legendary Pokémon), surfing and cycling music, the scripts' own music commands.
 
 ### Hits

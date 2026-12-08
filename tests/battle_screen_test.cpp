@@ -507,9 +507,15 @@ void doubles() {
 	}
 	using K = Beat::Kind;
 	PT_CHECK(kinds == (std::vector<std::pair<K, std::uint16_t>>{
-						  {K::Line, 3 * 45}, {K::Line, 3 * 33}, {K::Sound, 0}, {K::Drain, 0}, {K::Wait, 0}, {K::Wait, 0},
-						  {K::Line, 32}, {K::Line, 1}, {K::Level, 0}, {K::Line, 3}}));
-	PT_CHECK(u.beats[0].side == 2 && u.beats[6].side == 1 && u.beats[7].side == 0 && u.beats[7].number == 30 && u.beats[9].number == 7);
+						  {K::Line, 3 * 45}, {K::Line, 3 * 33}, {K::Sound, 0}, {K::Drain, 0}, {K::Wait, 0}, {K::Cry, 0},
+						  {K::Wait, 0}, {K::Line, 32}, {K::Line, 1}, {K::Level, 0}, {K::Line, 3}}));
+	// The fainting foe's cry from its side (play-audio.md, Cries).
+	PT_CHECK(u.beats[5].side == 1 && u.beats[5].entry == apps::kCryFaint);
+	PT_CHECK(u.beats[0].side == 2 && u.beats[7].side == 1 && u.beats[8].side == 0 && u.beats[8].number == 30 && u.beats[10].number == 7);
+	apps::DoubleScreen opening = apps::openDouble(state, d);
+	apps::cryFoes(opening);
+	PT_CHECK(opening.beats.size() == 3 && opening.beats[0].kind == K::Cry && opening.beats[0].side == 1 &&
+			 opening.beats[1].kind == K::Wait && opening.beats[2].side == 3);
 	PT_CHECK(u.shown.battlers[1].hp == 15 && u.shown.battlers[0].level == 6);
 	std::uint32_t frames = 0;
 	while (u.menu == apps::BattleMenu::None && !u.done && frames < 100000) {
@@ -551,7 +557,7 @@ void doubles() {
 	replaced.replacing = 4;
 	replaced.reserves = 0;
 	apps::playDoubleReplace(w, replaced, text(), pacing);
-	PT_CHECK(!w.sending && w.beats.size() == 3 && w.beats[0].kind == Beat::Kind::SendIn && w.beats[1].entry == 979);
+	PT_CHECK(!w.sending && w.beats.size() == 4 && w.beats[0].kind == Beat::Kind::SendIn && w.beats[1].entry == 979 && w.beats[2].kind == Beat::Kind::Cry);
 	PT_CHECK(w.shown.battlers[0].species != 7);  // until its SendIn
 	frames = 0;
 	while (w.menu == apps::BattleMenu::None && !w.done && frames < 100000) {

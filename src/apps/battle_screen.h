@@ -211,12 +211,18 @@ struct DoubleScreen {
 	std::uint8_t member = 0;                    // the cursor in the members
 	std::optional<std::uint8_t> sending;        // the member taken for shown.replacing, which the caller plays
 	std::optional<sim::battle::BattleState> coming;  // the battle after a replacement, drawn from its SendIn
+	std::vector<std::uint16_t> sounds;  // what the last step's Sound beats asked for
+	std::vector<Cry> cries;             // and its Cry beats
 	bool notice = false;
 	bool ending = false;
 	bool done = false;
 };
 // The target grid by cursor: top left, top right, bottom left, bottom right.
 inline constexpr std::array<std::uint8_t, 4> kDoubleTargets{3, 1, 0, 2};
+
+// The foes' cries as a double battle opens, before its other beats: battler 1's, a wait, battler 3's (play-audio.md,
+// Cries).
+void cryFoes(DoubleScreen &screen);
 
 // The screen for a double battle that has begun: the menu for the first standing battler. The opening's lines are
 // not played (O84).
@@ -234,7 +240,7 @@ void showDrain(DoubleScreen &screen, const DrainClock &clock);
 // the battle after the turn, none if it ended.
 void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn,
 					const std::optional<sim::battle::BattleState> &after, const sim::battle::Data &data,
-					const BattleText &text, const Pacing &pacing);
+					const BattleText &text, const Pacing &pacing, const MoveSounds *sounds = nullptr);
 // The member sent in for the battler that was waiting, `after` the battle as the replacement left it: the member comes
 // out (a SendIn beat), then its line. `sending` is cleared.
 void playDoubleReplace(DoubleScreen &screen, const sim::battle::BattleState &after, const BattleText &text,
