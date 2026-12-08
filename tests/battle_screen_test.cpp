@@ -359,7 +359,7 @@ void doubles() {
 	sim::battle::Data d = data();
 	d.moves[45].effect = 18;  // Growl: lowers Attack, at both foes
 	d.moves[45].target = 4;
-	sim::battle::doubles::DoubleState state;
+	sim::battle::BattleState state;
 	const sim::battle::BattleState single = battle(sim::battle::Kind::Trainer);
 	state.battlers = {single.battlers[0], single.battlers[1], single.battlers[0], single.battlers[1]};
 	state.battlers[0].pp = {35, 40, 0, 0};
@@ -375,7 +375,7 @@ void doubles() {
 	PT_CHECK(!step(s, {Action::Down}) && s.target == 2 && !step(s, {Action::Confirm}) && s.menu == apps::BattleMenu::Targets);
 	PT_CHECK(!step(s, {Action::Up}) && !step(s, {Action::Right}) && s.target == 1);
 	PT_CHECK(!step(s, {Action::Confirm}) && s.asking == 2 && s.menu == apps::BattleMenu::Commands);
-	PT_CHECK(s.chosen[0] == (sim::battle::doubles::Choice{0, 1}));
+	PT_CHECK(s.chosen[0] == (sim::battle::Choice{0, 1}));
 	PT_CHECK(!step(s, {Action::Cancel}) && s.asking == 0 && s.menu == apps::BattleMenu::Commands);
 	PT_CHECK(!step(s, {Action::Confirm}) && !step(s, {Action::Confirm}) && !step(s, {Action::Confirm}) && s.asking == 2);
 	s.command = 3;  // Cancel in place of Run
@@ -383,11 +383,11 @@ void doubles() {
 	PT_CHECK(!step(s, {Action::Confirm}) && !step(s, {Action::Confirm}) && !step(s, {Action::Confirm}) && s.asking == 2);
 	PT_CHECK(!step(s, {Action::Confirm}) && !step(s, {Action::Right}) && s.move == 1);
 	auto both = step(s, {Action::Confirm});  // Growl: no target grid
-	PT_CHECK(both && (*both)[0] == (sim::battle::doubles::Choice{0, 3}) && (*both)[1].slot == 1 &&
+	PT_CHECK(both && (*both)[0] == (sim::battle::Choice{0, 3}) && (*both)[1].slot == 1 &&
 			 s.menu == apps::BattleMenu::None);
 
 	// Battler 0 down: battler 2 is asked first; the left foe down: the cursor starts on the right.
-	sim::battle::doubles::DoubleState down = state;
+	sim::battle::BattleState down = state;
 	down.battlers[0].hp = 0;
 	down.battlers[3].hp = 0;
 	apps::DoubleScreen t = apps::openDouble(down, d);
@@ -397,13 +397,13 @@ void doubles() {
 	PT_CHECK(!step(t, {Action::Cancel}) && t.asking == 2);  // no battler 0 to go back to
 	PT_CHECK(!step(t, {Action::Confirm}) && !step(t, {Action::Confirm}));
 	auto alone = step(t, {Action::Confirm});
-	PT_CHECK(alone && (*alone)[1] == (sim::battle::doubles::Choice{0, 1}));
+	PT_CHECK(alone && (*alone)[1] == (sim::battle::Choice{0, 1}));
 
 	// A turn: Growl from 2 at both under one line, Tackle from 0 at 1 that makes it faint, battler 0's gain.
-	sim::battle::doubles::Turn turn;
+	sim::battle::Turn turn;
 	turn.actions = {{2, 1, 1, 45, false, true, 0}, {2, 1, 3, 45, false, true, 0}, {0, 0, 1, 33, false, true, 15}};
 	turn.gains.push_back({0, {.experience = 30, .levels = 1, .learnt = {}}});
-	sim::battle::doubles::DoubleState after = state;
+	sim::battle::BattleState after = state;
 	after.battlers[1].hp = 0;
 	after.battlers[0].level = 7;
 	apps::DoubleScreen u = apps::openDouble(state, d);
@@ -429,11 +429,11 @@ void doubles() {
 	PT_CHECK(!step(v, {}) && v.done);
 
 	// Battler 0 faints with members left: the members, with no way back; one out or fainted is not taken.
-	sim::battle::doubles::DoubleState waiting = state;
+	sim::battle::BattleState waiting = state;
 	waiting.battlers[0].hp = 0;
 	waiting.replacing = 0;
 	waiting.reserves = 1;
-	sim::battle::doubles::Turn felled;
+	sim::battle::Turn felled;
 	felled.actions = {{1, 0, 0, 33, false, true, state.battlers[0].hp}};
 	apps::DoubleScreen w = apps::openDouble(state, d);
 	w.party = {state.battlers[0], state.battlers[2], state.battlers[0], state.battlers[0]};
@@ -453,7 +453,7 @@ void doubles() {
 	PT_CHECK(!step(w, {Action::Down}) && w.member == 3 && !step(w, {Action::Confirm}) && !w.sending);  // fainted
 	PT_CHECK(!step(w, {Action::Left}) && !step(w, {Action::Confirm}) && w.sending == 2 && w.menu == apps::BattleMenu::None);
 	PT_CHECK(!step(w, {}) && w.menu == apps::BattleMenu::None);  // waits for the caller
-	sim::battle::doubles::DoubleState replaced = waiting;
+	sim::battle::BattleState replaced = waiting;
 	replaced.battlers[0] = w.party[2];
 	replaced.replacing = 4;
 	replaced.reserves = 0;

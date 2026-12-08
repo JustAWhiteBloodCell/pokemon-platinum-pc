@@ -15,11 +15,10 @@
 
 #include "rom/rom.h"
 #include "rom_fixture.h"
-#include "sim/battle_doubles.h"
+#include "sim/battle.h"
 
 using namespace pt;
 using namespace pt::sim::battle;
-using namespace pt::sim::battle::doubles;
 using formats::move::Move;
 
 namespace {
@@ -99,8 +98,8 @@ Battler fighter(std::uint16_t speed, std::uint16_t move = 33) {
 	return b;
 }
 
-DoubleState four(std::uint16_t s0, std::uint16_t s1, std::uint16_t s2, std::uint16_t s3, std::uint32_t seed) {
-	DoubleState s{.kind = Kind::Trainer, .count = 4};
+BattleState four(std::uint16_t s0, std::uint16_t s1, std::uint16_t s2, std::uint16_t s3, std::uint32_t seed) {
+	BattleState s{.kind = Kind::Trainer, .count = 4};
 	s.battlers = {fighter(s0), fighter(s1), fighter(s2), fighter(s3)};
 	s.rng.state = seed;
 	s.aiFlags = 1;
@@ -108,20 +107,20 @@ DoubleState four(std::uint16_t s0, std::uint16_t s1, std::uint16_t s2, std::uint
 }
 
 void sorting() {
-	DoubleState s = four(10, 40, 20, 30, 7);
+	BattleState s = four(10, 40, 20, 30, 7);
 	auto order = sortBySpeed(s);
 	PT_CHECK((order == std::array<std::uint8_t, 4>{1, 3, 2, 0}) && s.rng.state == 7);
 	s.battlers[1].hp = 0;  // down: last, whatever its speed
 	order = sortBySpeed(s);
 	PT_CHECK((order == std::array<std::uint8_t, 4>{3, 2, 0, 1}) && s.rng.state == 7);
 	for (std::uint32_t seed = 0; seed < 8; ++seed) {  // one tie: the later first on an odd draw
-		DoubleState t = four(40, 30, 10, 10, seed);
+		BattleState t = four(40, 30, 10, 10, seed);
 		sim::Lcg probe = t.rng;
 		const bool odd = (probe.next() & 1) != 0;
 		order = sortBySpeed(t);
 		PT_CHECK(order[0] == 0 && order[1] == 1 && order[2] == (odd ? 3 : 2) && t.rng.state == probe.state);
 	}
-	DoubleState three = four(9, 10, 9, 9, 1);  // the recorded battle's speeds: three ties, three draws
+	BattleState three = four(9, 10, 9, 9, 1);  // the recorded battle's speeds: three ties, three draws
 	sim::Lcg probe = three.rng;
 	for (int i = 0; i < 3; ++i)
 		probe.next();
@@ -130,7 +129,7 @@ void sorting() {
 }
 
 void passes() {
-	DoubleState s = four(1, 2, 3, 4, 0);
+	BattleState s = four(1, 2, 3, 4, 0);
 	PT_CHECK(passDraws(s) == 4);
 	s.battlers[3].hp = 0;  // 2 and 3 no longer face each other
 	PT_CHECK(passDraws(s) == 2);
@@ -140,7 +139,7 @@ void passes() {
 
 void ai() {
 	const Data d = data();
-	DoubleState s = four(9, 10, 9, 9, 0x12345678);
+	BattleState s = four(9, 10, 9, 9, 0x12345678);
 	sim::Lcg before = s.rng;
 	auto c = chooseEnemy(s, 1, d);
 	// The pick, four values; each foe four values, flag 7's chance and a tie-break; the ally four and a tie-break;
@@ -150,7 +149,7 @@ void ai() {
 	PT_CHECK(c && c->slot == 0 && (c->target == 0 || c->target == 2) && s.rng.state == before.state);
 	int to0 = 0, to2 = 0;
 	for (std::uint32_t seed = 0; seed < 200; ++seed) {
-		DoubleState t = four(9, 10, 9, 9, seed * 7919u);
+		BattleState t = four(9, 10, 9, 9, seed * 7919u);
 		auto e = chooseEnemy(t, 3, d);
 		PT_CHECK(e && e->target != 1);
 		to0 += e && e->target == 0;
@@ -169,7 +168,7 @@ void flagsPerFoe() {
 	const Data d = data();
 	int sleeps1 = 0, sleeps3 = 0;
 	for (std::uint32_t seed = 0; seed < 200; ++seed) {
-		DoubleState t = four(9, 10, 9, 9, seed * 7919u);
+		BattleState t = four(9, 10, 9, 9, seed * 7919u);
 		t.battlers[0].status = t.battlers[2].status = 2;
 		for (const std::uint8_t b : {std::uint8_t{1}, std::uint8_t{3}}) {
 			t.battlers[b].moves = {95, 33, 0, 0};
@@ -186,40 +185,40 @@ void flagsPerFoe() {
 
 void turns() {
 	const Data d = data();
-	DoubleState s = four(30, 20, 10, 5, 99);
-	auto t = doubles::step(s, {.player = {Choice{0, 1}, Choice{0, 3}}}, d);
+	BattleState s = four(30, 20, 10, 5, 99);
+	auto t = step(s, {.player = {Choice{0, 1}, Choice{0, 3}}}, d);
 	PT_CHECK(t && t->actions.size() == 4 && t->actions[0].battler == 0 && t->actions[3].battler == 3 && s.turns == 1);
 	PT_CHECK(s.battlers[0].pp[0] == 34 && s.battlers[3].pp[0] == 34);
 
-	DoubleState growl = four(30, 20, 10, 5, 99);  // both foes, in speed order
+	BattleState growl = four(30, 20, 10, 5, 99);  // both foes, in speed order
 	growl.battlers[0].moves[0] = 45;
 	auto g = step(growl, {.player = {Choice{0, 1}, Choice{0, 3}}}, d);
 	PT_CHECK(g && g->actions.size() == 5 && g->actions[0].target == 1 && g->actions[1].target == 3);
 	PT_CHECK(g && growl.battlers[1].stages[Attack] == 5 && growl.battlers[3].stages[Attack] == 5);
 
-	DoubleState retarget = four(30, 20, 10, 5, 3);  // aimed at a foe that is down: the other
+	BattleState retarget = four(30, 20, 10, 5, 3);  // aimed at a foe that is down: the other
 	retarget.battlers[1].hp = 0;
 	auto r = step(retarget, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
 	PT_CHECK(r && r->actions[0].target == 3);
 
-	DoubleState ally = four(30, 20, 10, 5, 3);
+	BattleState ally = four(30, 20, 10, 5, 3);
 	PT_CHECK(!step(ally, {.player = {Choice{0, 2}, Choice{0, 1}}}, d));
-	DoubleState quick = four(30, 20, 10, 5, 3);  // the slowest with priority +1 moves first
+	BattleState quick = four(30, 20, 10, 5, 3);  // the slowest with priority +1 moves first
 	quick.battlers[3].moves[0] = 98;
 	auto first = step(quick, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
 	PT_CHECK(first && !first->actions.empty() && first->actions[0].battler == 3);
-	DoubleState spread = four(30, 20, 10, 5, 3);
+	BattleState spread = four(30, 20, 10, 5, 3);
 	spread.battlers[2].moves[0] = 57;
 	PT_CHECK(!step(spread, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
-	DoubleState two = four(30, 20, 10, 5, 3);
+	BattleState two = four(30, 20, 10, 5, 3);
 	two.battlers[1].hp = two.battlers[2].hp = two.battlers[3].hp = 0;
 	PT_CHECK(!step(two, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
-	DoubleState speed = four(30, 20, 10, 5, 3);
+	BattleState speed = four(30, 20, 10, 5, 3);
 	speed.battlers[0].stages[Speed] = 0;  // 30 × 10 / 40 = 7: after battler 2's 10 (battle.md, Stages)
 	auto slowed = step(speed, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
 	PT_CHECK(slowed && slowed->actions.size() == 4 && slowed->actions[2].battler == 0);
 
-	DoubleState last = four(30, 20, 10, 5, 3);  // the last foe falls: over
+	BattleState last = four(30, 20, 10, 5, 3);  // the last foe falls: over
 	last.battlers[3].hp = 0;
 	last.battlers[1].hp = 1;
 	auto end = step(last, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
@@ -232,8 +231,8 @@ void turns() {
 // Stat-stage moves on the user and on one chosen foe, and a fainted battler's stages back to neutral.
 void statMoves() {
 	const Data d = data();
-	PT_CHECK(doubles::played(61, d) && doubles::played(62, d) && !doubles::played(63, d));
-	DoubleState s = four(30, 20, 10, 5, 0x1234);
+	PT_CHECK(played(61, d) && played(62, d) && !played(63, d));
+	BattleState s = four(30, 20, 10, 5, 0x1234);
 	s.battlers[0].moves[0] = 61;
 	s.battlers[2].moves[0] = 62;
 	s.battlers[1].stages[Attack] = 4;
@@ -242,18 +241,18 @@ void statMoves() {
 	auto t = step(s, {.player = {Choice{0, 0}, Choice{0, 3}}}, d);
 	PT_CHECK(t && s.battlers[0].stages[Defence] == 7 && s.battlers[0].pp[0] == 34);
 	PT_CHECK(t && s.battlers[3].stages[SpDefence] == 4 && s.battlers[1].stages[Attack] == 4);
-	DoubleState top = four(30, 20, 10, 5, 0x1234);
+	BattleState top = four(30, 20, 10, 5, 0x1234);
 	top.battlers[0].moves[0] = 61;
 	top.battlers[0].stages[Defence] = 12;  // at the limit: no change, the PP still spent
 	auto u = step(top, {.player = {Choice{0, 0}, Choice{0, 1}}}, d);
 	PT_CHECK(u && top.battlers[0].stages[Defence] == 12 && top.battlers[0].pp[0] == 34);
-	DoubleState scored = four(30, 20, 10, 5, 0x1234);  // flag 7 beside a damaging move; alone, refused (O90)
+	BattleState scored = four(30, 20, 10, 5, 0x1234);  // flag 7 beside a damaging move; alone, refused (O90)
 	scored.battlers[1].moves = {33, 62, 0, 0};
 	scored.battlers[1].pp = {35, 35, 0, 0};
 	PT_CHECK(chooseEnemy(scored, 1, d));
 	scored.battlers[1].moves = {62, 0, 0, 0};
 	PT_CHECK(!chooseEnemy(scored, 1, d));
-	DoubleState fall = four(30, 20, 10, 5, 0x1234);
+	BattleState fall = four(30, 20, 10, 5, 0x1234);
 	fall.battlers[1].hp = 1;
 	fall.battlers[1].stages[Attack] = 4;
 	auto v = step(fall, {.player = {Choice{0, 1}, Choice{0, 3}}}, d);
@@ -263,17 +262,17 @@ void statMoves() {
 // A fainted player battler with a member left waits after the turn; replace brings the member in.
 void replacements() {
 	const Data d = data();
-	DoubleState s = four(30, 20, 10, 5, 0x55);
+	BattleState s = four(30, 20, 10, 5, 0x55);
 	s.playerReserves = 1;
 	s.battlers[0].hp = 1;
 	s.battlers[1].moves[0] = s.battlers[3].moves[0] = 33;
-	DoubleState none = s;
+	BattleState none = s;
 	none.playerReserves = 0;
 	bool fell = false;
 	for (std::uint32_t seed = 0; seed < 64 && !fell; ++seed) {
-		DoubleState t = s;
+		BattleState t = s;
 		t.rng.state = seed;
-		DoubleState u = none;
+		BattleState u = none;
 		u.rng.state = seed;
 		auto turn = step(t, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
 		auto plain = step(u, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
@@ -283,15 +282,15 @@ void replacements() {
 		// Two more sorts, then the wait: no closing pass or sort yet.
 		PT_CHECK(t.replacing == 0 && u.replacing == 4 && !step(t, {}, d));
 		Battler fresh = fighter(30);
-		PT_CHECK(!doubles::replace(t, 2, fresh));
+		PT_CHECK(!replace(t, 2, fresh));
 		fresh.hp = 0;
-		PT_CHECK(!doubles::replace(t, 0, fresh));
+		PT_CHECK(!replace(t, 0, fresh));
 		fresh.hp = 77;
-		PT_CHECK(doubles::replace(t, 0, fresh) && t.battlers[0].hp == 77 && t.playerReserves == 0 && t.replacing == 4);
-		PT_CHECK(!doubles::replace(t, 0, fresh) && step(t, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
+		PT_CHECK(replace(t, 0, fresh) && t.battlers[0].hp == 77 && t.playerReserves == 0 && t.replacing == 4);
+		PT_CHECK(!replace(t, 0, fresh) && step(t, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
 	}
 	PT_CHECK(fell);
-	DoubleState both = four(30, 20, 10, 5, 0x55);  // both player battlers down with a member left: refused
+	BattleState both = four(30, 20, 10, 5, 0x55);  // both player battlers down with a member left: refused
 	both.playerReserves = 1;
 	both.battlers[0].hp = both.battlers[2].hp = 1;
 	both.battlers[0].speed = both.battlers[2].speed = 1;
@@ -302,22 +301,22 @@ void replacements() {
 // What a menu may offer, and the choices chooseDouble takes before a turn.
 void menuChecks() {
 	const Data d = data();
-	PT_CHECK(doubles::played(33, d) && doubles::played(45, d));
-	PT_CHECK(doubles::played(98, d) && !doubles::played(57, d) && !doubles::played(0, d) && !doubles::played(500, d));
-	DoubleState s = four(30, 20, 10, 5, 99);
-	PT_CHECK(doubles::aimed(s, 0, Choice{0, 1}, d) && doubles::aimed(s, 2, Choice{0, 3}, d));
-	PT_CHECK(!doubles::aimed(s, 0, Choice{0, 2}, d) && !doubles::aimed(s, 0, Choice{1, 1}, d));
+	PT_CHECK(played(33, d) && played(45, d));
+	PT_CHECK(played(98, d) && !played(57, d) && !played(0, d) && !played(500, d));
+	BattleState s = four(30, 20, 10, 5, 99);
+	PT_CHECK(aimed(s, 0, Choice{0, 1}, d) && aimed(s, 2, Choice{0, 3}, d));
+	PT_CHECK(!aimed(s, 0, Choice{0, 2}, d) && !aimed(s, 0, Choice{1, 1}, d));
 	s.battlers[3].hp = 0;
-	PT_CHECK(!doubles::aimed(s, 2, Choice{0, 3}, d) && doubles::aimed(s, 2, Choice{0, 1}, d));
+	PT_CHECK(!aimed(s, 2, Choice{0, 3}, d) && aimed(s, 2, Choice{0, 1}, d));
 	s.battlers[0].moves[0] = 45;  // both foes: the target is not used
-	PT_CHECK(doubles::aimed(s, 0, Choice{0, 3}, d));
+	PT_CHECK(aimed(s, 0, Choice{0, 3}, d));
 	s.battlers[0].moves[0] = 57;
-	PT_CHECK(!doubles::aimed(s, 0, Choice{0, 1}, d));
+	PT_CHECK(!aimed(s, 0, Choice{0, 1}, d));
 }
 
 // A hold ends when its trapper's place is filled (battle.md, Wrap and Bind); others' holds stay.
 void heldUntilReplaced() {
-	DoubleState s = four(9, 10, 9, 9, 0x1234);
+	BattleState s = four(9, 10, 9, 9, 0x1234);
 	s.battlers[0].hp = 0;
 	s.replacing = 0;
 	s.playerReserves = 1;
@@ -325,13 +324,13 @@ void heldUntilReplaced() {
 	s.trapper[1] = 0;
 	s.battlers[3].condition = 2u << 13;
 	s.trapper[3] = 2;
-	PT_CHECK(doubles::replace(s, 0, fighter(9)).has_value());
+	PT_CHECK(replace(s, 0, fighter(9)).has_value());
 	PT_CHECK(s.battlers[1].condition == 0 && s.trapper[1] == 4);
 	PT_CHECK(s.battlers[3].condition == 2u << 13 && s.trapper[3] == 2);
 }
 
 void saveAndLoad() {
-	DoubleState s = four(9, 10, 9, 9, 0xDEADBEEF);
+	BattleState s = four(9, 10, 9, 9, 0xDEADBEEF);
 	s.turns = 3;
 	s.criticals = false;
 	s.playerId = 0x12345678;
@@ -342,12 +341,12 @@ void saveAndLoad() {
 	s.chant = {0, 5};
 	s.locked = {0, 2, 0, 0};
 	s.lockedBy = {4, 2, 4, 4};
-	auto bytes = doubles::save(s);
-	auto back = doubles::load(bytes);
+	auto bytes = save(s);
+	auto back = load(bytes);
 	PT_CHECK(back && *back == s);
 	bytes[10] ^= 1;
-	PT_CHECK(!doubles::load(bytes));
-	PT_CHECK(!doubles::load(std::vector<std::uint8_t>(bytes.begin(), bytes.end() - 1)));
+	PT_CHECK(!load(bytes));
+	PT_CHECK(!load(std::vector<std::uint8_t>(bytes.begin(), bytes.end() - 1)));
 }
 
 // The record battle_doubles.py writes: per case, the four battlers, then per turn the generator before it, the slots
@@ -455,10 +454,10 @@ void gamesTurns() {
 		if (r.name.starts_with("natural"))
 			continue;  // their moves have effects the engine does not play
 		std::uint8_t reserves = r.name.starts_with("replace") ? 1 : 0;  // battle_doubles.py's third member
-		DoubleState carried{.kind = Kind::Trainer, .count = 4};  // what the record does not hold: the holds, Bide's stores, Lucky Chant and Lock-On, from the engine's last turn
+		BattleState carried{.kind = Kind::Trainer, .count = 4};  // what the record does not hold: the holds, Bide's stores, Lucky Chant and Lock-On, from the engine's last turn
 		for (std::size_t k = 0; k < r.turns.size(); ++k) {
 			const auto &want = r.turns[k];
-			DoubleState s{.kind = Kind::Trainer, .count = 4};
+			BattleState s{.kind = Kind::Trainer, .count = 4};
 			s.trapper = carried.trapper;
 			s.stored = carried.stored;
 			s.struckBy = carried.struckBy;
@@ -478,7 +477,7 @@ void gamesTurns() {
 			// A foe in Bide's turns is not asked: the game's record keeps an old target for it (battle.md, Bide).
 			const std::array<bool, 4> locked{false, (s.battlers[1].condition & bideTurns) != 0, false,
 			                                 (s.battlers[3].condition & bideTurns) != 0};
-			auto t = doubles::step(s, {.player = {Choice{want.slots[0], want.targets[0]}, Choice{want.slots[2], want.targets[2]}}},
+			auto t = step(s, {.player = {Choice{want.slots[0], want.targets[0]}, Choice{want.slots[2], want.targets[2]}}},
 			              *d);
 			carried = s;
 			++played;
@@ -494,7 +493,7 @@ void gamesTurns() {
 			if (s.replacing != 4) {
 				++replacements;
 				reserves = 0;
-				if (auto in = doubles::replace(s, s.replacing, want.battlers[s.replacing]); !in) {
+				if (auto in = replace(s, s.replacing, want.battlers[s.replacing]); !in) {
 					ok = false;
 					why += " replacement refused: " + in.error().message + ";";
 				}
@@ -529,7 +528,7 @@ void gamesTurns() {
 				ok = false;
 				why += std::format(" generator {:08x} for {:08x};", s.rng.state, r.turns[k + 1].rng);
 			}
-			for (const doubles::Action &a : t->actions) {
+			for (const Action &a : t->actions) {
 				retargets += a.move == 33 && a.target != want.targets[a.battler];
 				spread += a.move != 33;
 				misses += !a.hit;
@@ -599,14 +598,14 @@ void trainersSurvey() {
 				for (std::uint16_t m : b.moves) {
 					if (m == 0)
 						continue;
-					if (auto ok = doubles::played(m, *d); !ok)
+					if (auto ok = played(m, *d); !ok)
 						why.insert(std::format("effect {}", d->moves[m].effect));
 				}
 				if (b.item != 0)
 					why.insert("a held item");
 			}
 			if (why.empty()) {  // the AI's first choices, against two plain stand-ins
-				DoubleState st{.kind = Kind::Trainer, .count = 4};
+				BattleState st{.kind = Kind::Trainer, .count = 4};
 				st.battlers = {fighter(9), (*party)[0], fighter(9), (*party)[1]};
 				st.aiFlags = d->trainers[t].aiFlags;
 				for (std::uint8_t e : {std::uint8_t{1}, std::uint8_t{3}}) {

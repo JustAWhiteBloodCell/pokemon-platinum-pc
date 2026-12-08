@@ -975,7 +975,7 @@ rom::Result<sim::battle::Turn> Game::choose(const sim::wild::Choice &choice) {
 	return turn;
 }
 
-rom::Result<sim::battle::doubles::Turn> Game::chooseDouble(const std::array<sim::battle::doubles::Choice, 2> &choices) {
+rom::Result<sim::battle::Turn> Game::chooseDouble(const std::array<sim::battle::Choice, 2> &choices) {
 	sim::wild::State wild = wild_;
 	auto turn = sim::wild::chooseDouble(wild, *wildWorld_, choices);
 	if (!turn) {

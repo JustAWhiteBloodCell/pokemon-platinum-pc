@@ -35,8 +35,7 @@ These live under `src/sim/battle/`. Each module depends only on the ones before 
 | `turn` | `step`: the single battle's other actions, the choices, the order, each battler's `act`, the end of the turn; `replace`, `aimed` |
 
 A module may use one listed above it, never one below. `sim/wild` and the apps use `turn`, `party`, `data` and
-`state` through `sim/battle.h`. `sim/battle_doubles.h` keeps the apps' older names (`doubles::DoubleState`,
-`Turn::Gained`) as aliases until the apps take the engine's own.
+`state` through `sim/battle.h`.
 
 ## Move effects
 

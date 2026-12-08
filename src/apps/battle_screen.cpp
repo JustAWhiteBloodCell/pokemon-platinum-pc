@@ -756,7 +756,6 @@ render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt 
 
 namespace {
 
-using sim::battle::doubles::DoubleState;
 
 constexpr std::uint16_t kBothFoes = 0x04;  // a move's target field when it hits both foes (battle.md, Double battles)
 
@@ -795,7 +794,7 @@ bool ask(DoubleScreen &screen, std::uint8_t from) {
 
 }  // namespace
 
-DoubleScreen openDouble(const DoubleState &state, const sim::battle::Data &data) {
+DoubleScreen openDouble(const BattleState &state, const sim::battle::Data &data) {
 	DoubleScreen screen;
 	screen.shown = state;
 	for (std::size_t b = 0; b < 4; ++b) {
@@ -813,7 +812,7 @@ void showDrain(DoubleScreen &screen, const DrainClock &clock) {
 	}
 }
 
-std::optional<std::array<sim::battle::doubles::Choice, 2>> stepDoubleScreen(DoubleScreen &screen, const input::Actions &pressed,
+std::optional<std::array<sim::battle::Choice, 2>> stepDoubleScreen(DoubleScreen &screen, const input::Actions &pressed,
 																			const sim::battle::Data &data, const Pacing &pacing,
 																			const DrainClock &clock) {
 	if (screen.done) {
@@ -886,7 +885,7 @@ std::optional<std::array<sim::battle::doubles::Choice, 2>> stepDoubleScreen(Doub
 		}
 		if (confirm) {
 			const std::uint16_t move = self.moves[screen.move & 3];
-			if (move == 0 || self.pp[screen.move & 3] == 0 || !sim::battle::doubles::played(move, data)) {
+			if (move == 0 || self.pp[screen.move & 3] == 0 || !sim::battle::played(move, data)) {
 				return std::nullopt;
 			}
 			if (move < data.moves.size() && data.moves[move].target == kBothFoes) {
@@ -958,14 +957,14 @@ std::optional<std::array<sim::battle::doubles::Choice, 2>> stepDoubleScreen(Doub
 	return std::nullopt;
 }
 
-void playDoubleTurn(DoubleScreen &screen, const sim::battle::doubles::Turn &turn, const std::optional<DoubleState> &after,
+void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn, const std::optional<BattleState> &after,
 					const sim::battle::Data &data, const BattleText &text, const Pacing &pacing) {
 	std::array<std::uint16_t, 4> hp{};
 	for (std::size_t b = 0; b < 4; ++b) {
 		hp[b] = screen.shown.battlers[b].hp;
 	}
 	std::optional<std::uint8_t> lastUser;
-	for (const sim::battle::doubles::Action &action : turn.actions) {
+	for (const sim::battle::Action &action : turn.actions) {
 		const std::uint8_t self = action.battler & 3, other = action.target & 3;
 		// A move that hits both foes is one Action a target, under one message.
 		if (lastUser != self) {
@@ -1009,7 +1008,7 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::doubles::Turn &turn
 	for (std::size_t b = 0; b < 4; ++b) {
 		level[b] = screen.shown.battlers[b].level;
 	}
-	for (const sim::battle::doubles::Turn::Gained &g : turn.gains) {
+	for (const sim::battle::Turn::MemberGain &g : turn.gains) {
 		const std::uint8_t b = g.battler & 3;
 		if (g.gain.experience == 0) {
 			continue;
@@ -1026,7 +1025,7 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::doubles::Turn &turn
 	}
 	if (after) {
 		// PP, stats and moves as the turn left them; HP and levels are drawn as the beats reach them.
-		const DoubleState before = screen.shown;
+		const BattleState before = screen.shown;
 		screen.shown = *after;
 		for (std::size_t b = 0; b < 4; ++b) {
 			screen.shown.battlers[b].hp = before.battlers[b].hp;
@@ -1038,7 +1037,7 @@ void playDoubleTurn(DoubleScreen &screen, const sim::battle::doubles::Turn &turn
 	}
 }
 
-void playDoubleReplace(DoubleScreen &screen, const DoubleState &after, const BattleText &text, const Pacing &pacing) {
+void playDoubleReplace(DoubleScreen &screen, const BattleState &after, const BattleText &text, const Pacing &pacing) {
 	const std::uint8_t b = screen.shown.replacing & 3;
 	screen.sending.reset();
 	screen.coming = after;
@@ -1146,7 +1145,7 @@ std::optional<sim::wild::Choice> BattlePlay::stepPockets(const Game &game, const
 
 Result<void> BattlePlay::stepDouble(Game &game, const input::Actions &pressed) {
 	if (!doubleScreen_) {
-		const sim::battle::doubles::DoubleState &state = *game.doubles();
+		const sim::battle::BattleState &state = *game.doubles();
 		DoubleScreen opened = openDouble(state, data_);
 		auto ground = assets::battleBackground(*tree_, kBackground);
 		if (!ground) {

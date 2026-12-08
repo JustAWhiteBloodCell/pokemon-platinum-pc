@@ -746,7 +746,7 @@ Result<void> replaceDouble(State &state, const World &world, std::uint8_t member
 	State next = state;
 	const std::uint8_t b = next.doubles->replacing;
 	giveBack(next.party[next.doublesMembers[b / 2]], next.doubles->battlers[b]);
-	if (auto in = battle::doubles::replace(*next.doubles, b, *fighter); !in) {
+	if (auto in = battle::replace(*next.doubles, b, *fighter); !in) {
 		return std::unexpected(in.error());
 	}
 	next.doublesMembers[b / 2] = member;
@@ -755,8 +755,8 @@ Result<void> replaceDouble(State &state, const World &world, std::uint8_t member
 	return {};
 }
 
-Result<battle::doubles::Turn> chooseDouble(State &state, const World &world,
-                                           const std::array<battle::doubles::Choice, 2> &choices) {
+Result<battle::Turn> chooseDouble(State &state, const World &world,
+                                           const std::array<battle::Choice, 2> &choices) {
 	if (!state.doubles) {
 		return fail("wild: no double battle is on");
 	}
@@ -766,14 +766,14 @@ Result<battle::doubles::Turn> chooseDouble(State &state, const World &world,
 	for (std::size_t k = 0; k < 2; ++k) {
 		const auto b = static_cast<std::uint8_t>(2 * k);
 		if (state.doubles->battlers[b].hp != 0) {
-			if (auto ok = battle::doubles::aimed(*state.doubles, b, choices[k], world.battle); !ok) {
+			if (auto ok = battle::aimed(*state.doubles, b, choices[k], world.battle); !ok) {
 				return std::unexpected(ok.error());
 			}
 		}
 	}
 	State next = state;
-	battle::doubles::DoubleState d = *next.doubles;
-	auto turn = battle::doubles::step(d, {.player = choices}, world.battle);
+	battle::BattleState d = *next.doubles;
+	auto turn = battle::step(d, {.player = choices}, world.battle);
 	if (!turn) {
 		return std::unexpected(turn.error());
 	}
@@ -896,7 +896,7 @@ std::vector<std::uint8_t> save(const State &s) {
 	put(out, s.battleTerrain ? 1 : 0, 1);
 	put(out, s.battleTerrain.value_or(0), 1);
 	if (s.doubles) {
-		const std::vector<std::uint8_t> d = battle::doubles::save(*s.doubles);
+		const std::vector<std::uint8_t> d = battle::save(*s.doubles);
 		put(out, d.size(), 4);
 		out.insert(out.end(), d.begin(), d.end());
 	} else {
@@ -1038,7 +1038,7 @@ Result<State> load(std::span<const std::uint8_t> bytes) {
 		if (doublesSize > r.in.size() - r.at) {
 			return fail("the wild state's double battle is cut off");
 		}
-		auto d = battle::doubles::load(r.in.subspan(r.at, doublesSize));
+		auto d = battle::load(r.in.subspan(r.at, doublesSize));
 		if (!d) {
 			return std::unexpected(d.error());
 		}

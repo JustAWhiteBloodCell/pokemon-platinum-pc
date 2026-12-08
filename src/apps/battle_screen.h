@@ -15,7 +15,7 @@
 #include "input/controls.h"
 #include "render/renderer.h"
 #include "sim/battle.h"
-#include "sim/battle_doubles.h"
+#include "sim/battle.h"
 #include "sim/wild.h"
 
 // The battle as the player sees and drives it in play (docs/design/battle-view.md, Playing): the turn's messages and
@@ -167,7 +167,7 @@ void playTurn(BattleScreen &screen, const sim::battle::Turn &turn, const std::op
 // menu; on battler 2's commands, Cancel or its fourth command (Cancel in place of Run) goes back to battler 0's
 // commands. Beat sides are battlers.
 struct DoubleScreen {
-	sim::battle::doubles::DoubleState shown;  // what is drawn: HP as drained so far
+	sim::battle::BattleState shown;  // what is drawn: HP as drained so far
 	std::array<std::uint32_t, 4> drainHp{};   // in 1/256
 	std::deque<Beat> beats;
 	std::uint32_t beatFrame = 0;
@@ -178,7 +178,7 @@ struct DoubleScreen {
 	std::uint8_t asking = 0;                  // the battler the menu is for: 0 or 2
 	std::uint8_t command = 0, move = 0;
 	std::uint8_t target = 0;                  // the cursor in kDoubleTargets
-	std::array<sim::battle::doubles::Choice, 2> chosen{};
+	std::array<sim::battle::Choice, 2> chosen{};
 	std::array<std::optional<bool>, 4> female{};
 	std::array<FighterLooks, 2> looks{};      // battlers 0 and 2: their moves' types and full PP
 	// The player's party as the battle holds it, and the members out as battlers 0 and 2; the caller keeps them current.
@@ -186,7 +186,7 @@ struct DoubleScreen {
 	std::array<std::uint8_t, 2> out{};
 	std::uint8_t member = 0;                    // the cursor in the members
 	std::optional<std::uint8_t> sending;        // the member taken for shown.replacing, which the caller plays
-	std::optional<sim::battle::doubles::DoubleState> coming;  // the battle after a replacement, drawn from its SendIn
+	std::optional<sim::battle::BattleState> coming;  // the battle after a replacement, drawn from its SendIn
 	bool notice = false;
 	bool ending = false;
 	bool done = false;
@@ -196,24 +196,24 @@ inline constexpr std::array<std::uint8_t, 4> kDoubleTargets{3, 1, 0, 2};
 
 // The screen for a double battle that has begun: the menu for the first standing battler. The opening's lines are
 // not played (O84).
-[[nodiscard]] DoubleScreen openDouble(const sim::battle::doubles::DoubleState &state, const sim::battle::Data &data);
+[[nodiscard]] DoubleScreen openDouble(const sim::battle::BattleState &state, const sim::battle::Data &data);
 // One frame. Returns both choices once the last standing battler has its move and target; a fainted battler's is
 // left at its default. A move the double battle does not play, or with no PP, is not taken. When the beats end with a
 // battler waiting for a member (shown.replacing), the members show, with no way back, and Confirm on one that stands
 // and is not out puts it in `sending`.
-[[nodiscard]] std::optional<std::array<sim::battle::doubles::Choice, 2>> stepDoubleScreen(
+[[nodiscard]] std::optional<std::array<sim::battle::Choice, 2>> stepDoubleScreen(
 	DoubleScreen &screen, const input::Actions &pressed, const sim::battle::Data &data, const Pacing &pacing,
 	const DrainClock &clock = {});
 void showDrain(DoubleScreen &screen, const DrainClock &clock);
 // The turn just played, as beats: each move's message once, then for each target it reached its drain, a critical
 // hit, its effectiveness or a miss, and a faint; then each experience gain and level reached, by battler. `after` is
 // the battle after the turn, none if it ended.
-void playDoubleTurn(DoubleScreen &screen, const sim::battle::doubles::Turn &turn,
-					const std::optional<sim::battle::doubles::DoubleState> &after, const sim::battle::Data &data,
+void playDoubleTurn(DoubleScreen &screen, const sim::battle::Turn &turn,
+					const std::optional<sim::battle::BattleState> &after, const sim::battle::Data &data,
 					const BattleText &text, const Pacing &pacing);
 // The member sent in for the battler that was waiting, `after` the battle as the replacement left it: the member comes
 // out (a SendIn beat), then its line. `sending` is cleared.
-void playDoubleReplace(DoubleScreen &screen, const sim::battle::doubles::DoubleState &after, const BattleText &text,
+void playDoubleReplace(DoubleScreen &screen, const sim::battle::BattleState &after, const BattleText &text,
 					   const Pacing &pacing);
 // The picture: `art`'s background, platforms and sprites, the four HP boxes as drained, the line or the asked
 // battler's question, and the menu.

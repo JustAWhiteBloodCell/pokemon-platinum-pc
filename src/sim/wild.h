@@ -12,7 +12,7 @@
 #include "rom/rom.h"
 #include "sim/bag.h"
 #include "sim/battle.h"
-#include "sim/battle_doubles.h"
+#include "sim/battle.h"
 #include "sim/encounter.h"
 #include "sim/rng.h"
 
@@ -108,7 +108,7 @@ struct State {
 	std::optional<battle::BattleState> battle;
 	// A trainer's double battle, instead of `battle` (battle.md, Double battles), with the party members out as
 	// battlers 0 and 2.
-	std::optional<battle::doubles::DoubleState> doubles;
+	std::optional<battle::BattleState> doubles;
 	std::array<std::uint8_t, 2> doublesMembers{};
 	std::uint8_t fighting = 0;  // the party member out in the battle
 	// The seed the next battle starts from, when a test pins it. The game's seed is not known (O43); unpinned, the field
@@ -188,16 +188,16 @@ struct Choice {
 // next is not known, O44), and whatever battle::step refuses. On an error the state is unchanged.
 [[nodiscard]] Result<battle::Turn> choose(State &state, const World &world, const Choice &choice);
 
-// A turn of the double battle that is on (battle::doubles::step): the moves of battlers 0 and 2, in that order, a
+// A turn of the double battle that is on (battle::step): the moves of battlers 0 and 2, in that order, a
 // fainted one's ignored. Each battler's experience is given as a foe falls. When it ends, the members out take back
 // their HP, PP, level, stats, moves, experience and effort values; a win pays the trainer's prize and a loss costs
 // money, as in a single battle, in `last`. Moves only: running, switching and items are not played in a double
-// battle. Refused: a standing member's choice that battle::doubles::aimed refuses (a fainted foe, the ally, a move
+// battle. Refused: a standing member's choice that battle::aimed refuses (a fainted foe, the ally, a move
 // not played). On an error the state is unchanged.
-[[nodiscard]] Result<battle::doubles::Turn> chooseDouble(State &state, const World &world,
-                                                         const std::array<battle::doubles::Choice, 2> &choices);
-// After a turn that left a player battler fainted with members able to come in (DoubleState::replacing), `member`
-// comes in for it (battle::doubles::replace); the fainted member takes back its HP, PP, level, stats, moves,
+[[nodiscard]] Result<battle::Turn> chooseDouble(State &state, const World &world,
+                                                         const std::array<battle::Choice, 2> &choices);
+// After a turn that left a player battler fainted with members able to come in (BattleState::replacing), `member`
+// comes in for it (battle::replace); the fainted member takes back its HP, PP, level, stats, moves,
 // experience and effort values. chooseDouble refuses until then. Refused: no battler waiting, a member that is out,
 // has fainted or does not exist. On an error the state is unchanged.
 [[nodiscard]] Result<void> replaceDouble(State &state, const World &world, std::uint8_t member);

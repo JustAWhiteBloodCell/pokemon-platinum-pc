@@ -202,7 +202,7 @@ the game's word is message 928 is a `guess` (928 reads CANCEL, after the command
 ours. Both choices go to `Game::chooseDouble`; the turn is played as the single
 battle's beats (the move's line once, then for each target its drain, critical hit, effectiveness or miss, and faint),
 then each battler's experience and levels. A fainted battler's sprite and box are not drawn. When a turn leaves a
-player battler fainted with members able to come in (`DoubleState::replacing`), the single battle's members show
+player battler fainted with members able to come in (`BattleState::replacing`), the single battle's members show
 once the beats end, with no way back; a member that is out or has fainted is not taken, and the one taken goes to
 `Game::replaceDouble`. It comes out for the fainted battler (a SendIn beat, its sprite read then) with the single
 battle's line (979) and wait, and the menu asks again. Our members list is the single battle's, not the game's lower

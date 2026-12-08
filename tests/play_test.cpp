@@ -1135,7 +1135,7 @@ void doublesThrough(const rom::Image &image) {
 			continue;
 		}
 		const std::uint8_t foe = d.battlers[1].hp > 0 ? 1 : 3;
-		auto turn = g.chooseDouble({sim::battle::doubles::Choice{0, foe}, sim::battle::doubles::Choice{0, foe}});
+		auto turn = g.chooseDouble({sim::battle::Choice{0, foe}, sim::battle::Choice{0, foe}});
 		PT_CHECK(turn.has_value());
 		if (!turn) {
 			std::fprintf(stderr, "play_test: trainer %u's double battle: %s\n", trainer, turn.error().message.c_str());

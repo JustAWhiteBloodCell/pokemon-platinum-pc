@@ -158,7 +158,6 @@ struct Turn {
 		std::uint8_t member = 0;  // of the party, in a single battle
 	};
 	std::vector<MemberGain> gains{};
-	using Gained = MemberGain;  // the apps' name (docs/design/battle-engine.md, One engine)
 	std::uint32_t moneyLost = 0;  // set by sim::wild when the player loses (battle.md, Losing)
 	std::optional<std::uint8_t> enemySwitched{};  // the trainer's member it switched to, by party place
 	std::uint32_t prize = 0;      // set by sim::wild when the player beats a trainer (battle.md, Prize money)

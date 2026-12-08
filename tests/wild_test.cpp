@@ -768,7 +768,7 @@ void doubles() {
 	PT_CHECK(saved && *saved == s);
 	const std::uint32_t experience = s.party[1].experience;
 	for (int i = 0; i < 20 && s.doubles; ++i) {
-		auto t = wild::chooseDouble(s, w, {battle::doubles::Choice{0, 1}, battle::doubles::Choice{0, 3}});
+		auto t = wild::chooseDouble(s, w, {battle::Choice{0, 1}, battle::Choice{0, 3}});
 		PT_CHECK(t.has_value());
 		if (!t)
 			return;
@@ -786,7 +786,7 @@ void doubles() {
 	PT_CHECK(wild::beginTrainer(three, w, {.enemy1 = 4}) && three.doubles && three.doubles->playerReserves == 1);
 	auto aim = [&] {  // at a standing foe
 		const std::uint8_t foe = three.doubles->battlers[1].hp > 0 ? 1 : 3;
-		return std::array<battle::doubles::Choice, 2>{battle::doubles::Choice{0, foe}, battle::doubles::Choice{0, foe}};
+		return std::array<battle::Choice, 2>{battle::Choice{0, foe}, battle::Choice{0, foe}};
 	};
 	for (int i = 0; i < 20 && three.doubles && three.doubles->replacing == 4; ++i)
 		PT_CHECK(wild::chooseDouble(three, w, aim()));
