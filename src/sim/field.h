@@ -168,6 +168,9 @@ struct FieldState {
 	// Warps of this zone that command 394 moved, by index, one each at most: the tile each now stands on. Dropped when
 	// the zone's events are read again (game-scripts.md, Command 394).
 	std::vector<script::WarpMove> movedWarps{};
+	// Signs of this zone that command 395 moved, by index, one each at most: the tile each now stands on. Dropped when
+	// the zone's events are read again. Nothing reads signs yet (game-scripts.md, Command 395).
+	std::vector<script::WarpMove> movedSigns{};
 	bool operator==(const FieldState &) const = default;
 };
 
@@ -219,6 +222,8 @@ struct FieldGrid {
 // Where the world's data comes from: the ROM, or a test's own.
 // The field rules take moved warps 0-7 (scripts/field/step.lua, `moved0`-`moved7`).
 inline constexpr std::size_t kMovableWarps = 8;
+// The most signs the field keeps moved in a zone; the game's count per zone is not read here.
+inline constexpr std::size_t kMovableSigns = 32;
 
 class FieldSource {
 public:

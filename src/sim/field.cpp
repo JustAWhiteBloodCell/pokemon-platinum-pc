@@ -16,7 +16,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'F', 'S'};
-constexpr std::uint32_t kVersion = 20;
+constexpr std::uint32_t kVersion = 21;
 // The player's local id: the first record, before the people's (game-scripts.md, 685).
 constexpr std::uint16_t kPlayerId = 255;
 // 776's stand-in: an index past any event file's people (51 at most in the ROM), and the look the game gives it.
@@ -322,11 +322,13 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 		put(out, w.index, 1);
 		put(out, w.zone, 2);
 	}
-	put(out, s.movedWarps.size(), 2);
-	for (const script::WarpMove &w : s.movedWarps) {
-		put(out, w.index, 2);
-		put(out, w.x, 2);
-		put(out, w.z, 2);
+	for (const auto *moves : {&s.movedWarps, &s.movedSigns}) {
+		put(out, moves->size(), 2);
+		for (const script::WarpMove &w : *moves) {
+			put(out, w.index, 2);
+			put(out, w.x, 2);
+			put(out, w.z, 2);
+		}
 	}
 	put(out, checksum(out), 4);
 	return out;
@@ -547,8 +549,22 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 		}
 		s.movedWarps.push_back(w);
 	}
+	const auto signs = get(bytes, at, 2);
+	if (signs > kMovableSigns || !fits(6 * signs)) {
+		return fail("the field state has too many moved signs");
+	}
+	for (std::uint64_t i = 0; i < signs; ++i) {
+		script::WarpMove w;
+		w.index = static_cast<std::uint16_t>(get(bytes, at, 2));
+		w.x = static_cast<std::uint16_t>(get(bytes, at, 2));
+		w.z = static_cast<std::uint16_t>(get(bytes, at, 2));
+		if (std::ranges::any_of(s.movedSigns, [&](const script::WarpMove &o) { return o.index == w.index; })) {
+			return fail("the field state has a sign moved twice");
+		}
+		s.movedSigns.push_back(w);
+	}
 	if (at != end) {
-		return fail("the field state has bytes after its moved warps");
+		return fail("the field state has bytes after its moved signs");
 	}
 	return s;
 }
@@ -898,6 +914,7 @@ Result<void> FieldWorld::enter(FieldState &state, const script::ScriptState &scr
 	state.templates.clear();
 	state.warps.clear();
 	state.movedWarps.clear();
+	state.movedSigns.clear();
 	return {};
 }
 
@@ -1069,6 +1086,16 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 			} else {
 				*kept = m;
 			}
+		}
+	}
+	for (const script::WarpMove &m : std::exchange(scripts.signMoves, {})) {
+		const auto kept = std::ranges::find_if(state.movedSigns, [&](const script::WarpMove &o) { return o.index == m.index; });
+		if (kept != state.movedSigns.end()) {
+			*kept = m;
+		} else if (state.movedSigns.size() < kMovableSigns) {
+			state.movedSigns.push_back(m);
+		} else {
+			return fail(std::format("395 moves a sign past the {} the field keeps", kMovableSigns));
 		}
 	}
 	const auto asked = std::exchange(scripts.placements, {});

@@ -467,6 +467,9 @@ struct ScriptState {
 	std::vector<WarpChange> warpChanges;
 	// Asked by 394, in order; the field keeps them for the zone and clears this.
 	std::vector<WarpMove> warpMoves;
+	// Asked by 395 (a sign's index and its new tile, as 394's), in order; the field keeps them for the zone and clears
+	// this.
+	std::vector<WarpMove> signMoves;
 	// The doors 360 set up, at most `kMostDoors`, until 362 frees them, for whoever draws them.
 	std::vector<Door> doors;
 	// The field generator's state after 645's draws, for whoever keeps the generator to take; later draws in the same

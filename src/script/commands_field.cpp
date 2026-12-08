@@ -238,6 +238,17 @@ Result<Flow> onMoveWarp(Machine &m) {
 	return Flow::Continue;
 }
 
+// 395 (game-scripts.md, Command 395): as 394, for a sign.
+Result<Flow> onMoveSign(Machine &m) {
+	auto read = values<3>(m);
+	if (!read) {
+		return std::unexpected(read.error());
+	}
+	const std::array<std::uint16_t, 3> v = *read;
+	m.state().signMoves.push_back(WarpMove{v[0], v[1], v[2]});
+	return Flow::Continue;
+}
+
 Result<Flow> onHealMachine(Machine &m) {
 	auto operand = m.u16();
 	auto balls = operand.and_then([&](std::uint16_t o) { return value(m.state(), o); });
@@ -391,6 +402,7 @@ void addFieldCommands(Commands &c) {
 	c.set(Command::Defog, onClearWeather);
 	c.set(Command::StartBreak, onStartBreak);
 	c.set(Command::MoveWarp, onMoveWarp);
+	c.set(Command::MoveSign, onMoveSign);
 	c.set(Command::ZoneNumber, given(Command::ZoneNumber, zoneNumberAnswer));
 	c.set(Command::HealMachine, onHealMachine);
 	c.set(Command::StartFade, onStartFade);

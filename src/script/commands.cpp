@@ -224,6 +224,21 @@ Result<Flow> onTimeOfDay(Machine &m) {
 	return Flow::Continue;
 }
 
+// 564 and 616 (game-scripts.md, Commands 564 and 616): the clock's weekday (0 Sunday) and hour, into a variable.
+Result<std::uint16_t> weekdayAnswer(Machine &m) {
+	if (!m.input().date) {
+		return fail("564 needs the clock's date");
+	}
+	return std::uint16_t{(*m.input().date)[0]};
+}
+
+Result<std::uint16_t> hourAnswer(Machine &m) {
+	if (!m.input().hour) {
+		return fail("616 needs the clock's hour");
+	}
+	return std::uint16_t{*m.input().hour};
+}
+
 // 787 (game-scripts.md, Command 787): the game's heap check shows nothing, and the engine keeps no heaps.
 Result<Flow> onCheckHeaps(Machine &m) {
 	auto mode = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
@@ -368,6 +383,8 @@ void addFlowCommands(Commands &c) {
 	c.set(Command::RandomBelow, onRandomBelow);
 	c.set(Command::Nothing505, onNothing505);
 	c.set(Command::TimeOfDay, onTimeOfDay);
+	c.set(Command::Weekday, given(Command::Weekday, weekdayAnswer));
+	c.set(Command::Hour, given(Command::Hour, hourAnswer));
 	c.set(Command::CheckHeaps, onCheckHeaps);
 	c.set(Command::ReadFlag961, onReadFlag961);
 	c.set(Command::SetFlag961, onSetFlag961);

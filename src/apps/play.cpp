@@ -19,6 +19,7 @@
 #include "script/score.h"
 #include "script/shop.h"
 #include "sim/mart.h"
+#include "sim/new_game.h"
 #include "sim/options.h"
 
 namespace pt::apps {
@@ -772,6 +773,12 @@ rom::Result<void> Game::step(const sim::FieldInput &input, bool confirm, bool he
 	told.ungrounded = sim::anyUngrounded(state);
 	told.fieldSeed = wild_.field.state;
 	told.hour = hour_;
+	// The date with its weekday, 0 Sunday: 1 January 2000 was a Saturday (game-scripts.md, Command 564).
+	constexpr std::uint32_t kWeekdayOfDayZero = 6, kWeekdays = 7;
+	if (const auto days = sim::new_game::dayCount({date_[0], date_[1], date_[2]})) {
+		told.date = std::array<std::uint8_t, 4>{static_cast<std::uint8_t>((kWeekdayOfDayZero + *days) % kWeekdays),
+												date_[2], date_[1], date_[0]};
+	}
 	std::uint8_t fit = 0;
 	for (std::size_t i = 0; i < wild_.party.size() && i < 6; ++i) {
 		if (wild_.party[i].hp > 0) {  // no eggs are played yet

@@ -691,6 +691,22 @@ void warps() {
 	t.state.facing = Facing::Right;
 	t.hold(right);
 	PT_CHECK(t.state.zone == 1 && t.state.x == 3 && t.state.z == 7 && t.state.movedWarps.empty());
+
+	// 395: the field keeps a sign's latest tile for the zone; the save holds them; a new zone drops them.
+	Run u;
+	u.state = {0, 10, 9, 0, Facing::Down, Motion::Stand, 0, 0, 1};
+	PT_CHECK(u.world.enter(u.state).has_value());
+	scripts.signMoves = {{1, 243, 654}, {0, 4, 4}, {1, 243, 650}};
+	scripts.warpMoves = {{0, 11, 9}};  // the way to zone 1, as above
+	PT_CHECK(u.world.place(u.state, scripts).has_value() && scripts.signMoves.empty());
+	PT_CHECK((u.state.movedSigns == std::vector<script::WarpMove>{{1, 243, 650}, {0, 4, 4}}));
+	PT_CHECK(sim::load(sim::save(u.state)) == u.state);
+	auto signTwice = u.state;
+	signTwice.movedSigns = {{1, 2, 2}, {1, 3, 3}};
+	PT_CHECK(!sim::load(sim::save(signTwice)).has_value());
+	u.state.facing = Facing::Right;
+	u.hold(right);
+	PT_CHECK(u.state.zone == 1 && u.state.movedSigns.empty());
 }
 
 // The pad is read every other frame: a press held only on an odd frame does nothing.
