@@ -1345,7 +1345,7 @@ sets `ScriptState::naming` for the slot (187 fails for a slot past `Input::party
 that closed it. Play opens its naming screen over the field (`FieldMenus::naming`), and `Game::nameMember` writes a
 name with a letter other than a space into the member, the end mark then 0 after it; the save writes it with the bit
 ([saves.md](saves.md#saving-from-play)). Files 65, 84, 117, 153 and 1064 use it (Eterna's and Hearthome's among them).
-Not done: the screen's icon and gender sign, its fade in and out, and typing on the PC's keyboard in play (O109).
+Not done: the screen's icon and gender sign, and its fade in and out (O109).
 
 **Command 401** (`confirmed` by `tools/harness/script_partypick.py`, from the test-bed script with a Turtwig given
 first; the explainer named the routines). No operands. It opens the party screen to pick a member, as 677 does, and

@@ -944,12 +944,26 @@ int main(int argc, char **argv) {
 	std::string scriptError;
 	std::vector<std::string> menuErrors;
 	using input::Action;
+	bool typing = false;  // 187's naming screen is open: typing goes to it, as in the opening's
 	for (bool running = true; running;) {
+		if (const bool naming = menus->naming().has_value(); naming != typing) {
+			window->setTextInput(naming);
+			typing = naming;
+		}
 		for (const platform::Event &event : window->events()) {
+			const bool key = event.kind == platform::Event::Kind::KeyDown || event.kind == platform::Event::Kind::KeyUp;
 			if (event.kind == platform::Event::Kind::Quit) {
 				running = false;
 			} else if (event.kind == platform::Event::Kind::FocusLost) {
 				controls->releaseAll();
+			} else if (typing && event.kind == platform::Event::Kind::Text) {
+				for (const char c : event.key) {
+					if (const auto code = apps::typedCode(static_cast<unsigned char>(c))) {
+						menus->type(*code);
+					}
+				}
+			} else if (typing && key && (event.key.size() == 1 || event.key == "Space")) {
+				continue;
 			} else if (const auto change = platform::change(event)) {
 				controls->apply(*change);
 			}

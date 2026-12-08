@@ -143,9 +143,10 @@ for a party member's nickname: ten letters, the prompt bank 422 entry 1 with the
 nothing typed closing it (`NamingScreen::emptyKeeps`). `FieldMenus::naming()` is the screen while it is open, and
 `takeName()` the name it closed with, once: `stepMenusInPlay` hands it to `Game::nameMember`, which writes it into
 the member unless it is empty or only spaces, and answers the script. `play_test` names a member from a save and saves
-it, and keeps a name with nothing typed. Not done (O109): the game's icon and gender sign beside the name, the fades
-in and out (the game's screen takes keys about 130 frames after 187; ours at once), and the PC's keyboard in play
-(`FieldMenus::type` takes letters; `pt_play` does not yet send them).
+it, and keeps a name with nothing typed. Letters typed on the PC's keyboard go to it (`FieldMenus::type`), as on the
+opening's naming screen, while the keys that type are not the controls'. Not done (O109): the game's icon and gender
+sign beside the name, and the fades in and out (the game's screen takes keys about 130 frames after 187; ours at
+once).
 
 ## Signboard
 
