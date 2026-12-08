@@ -1234,7 +1234,7 @@ bool anyUngrounded(const FieldState &state) {
 }
 
 std::optional<std::uint16_t> movementOf(const FieldState &state, std::uint16_t id) {
-	// The game skips records with bit 0x02000000 set, taken here as a person hidden by a script (game-scripts.md, 685).
+	// The game skips records with the hidden status bit, taken here as a person hidden by a script (game-scripts.md, 685).
 	if (id == kPlayerId) {
 		return std::uint16_t{1};
 	}
@@ -1365,7 +1365,8 @@ Result<UseCheck> FieldWorld::check(const FieldState &state, const script::Script
 	if (!flags) {
 		return std::unexpected(flags.error());
 	}
-	// Flags 0x967 and 0x979 block Fly and Teleport, and 0x979 Sweet Scent (field-movement.md, From the party menu).
+	// The retire and park flags block Fly and Teleport, and the park flag Sweet Scent (field-movement.md, From the party
+	// menu).
 	constexpr std::uint16_t retireFlag = 0x967, parkFlag = 0x979;
 	std::array<bool, 3> on{};
 	for (std::size_t i = 0; const std::uint16_t f : {companionFlag, retireFlag, parkFlag}) {

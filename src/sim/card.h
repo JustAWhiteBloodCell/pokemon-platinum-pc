@@ -45,9 +45,7 @@ struct Moment {
 };
 [[nodiscard]] Moment momentOf(std::uint64_t seconds);
 
-// The stars, 0-5 (trainer-card.md, Stars): one each for flag 0x964; every species caught but the 11 the test leaves
-// out; any of section 23's values 0, 2, 4, 6 and 8 at 100 or more; any of flags 0x968-0x96C; section 12's count at 50
-// or more.
+// The stars, 0-5: one for each of the five tests in trainer-card.md, Stars, that passes.
 [[nodiscard]] std::uint8_t stars(const formats::Save &save);
 
 // The card as the game builds it from `save`. `regional` holds each species' regional number (0 for none), which
@@ -55,8 +53,8 @@ struct Moment {
 // as every record 0. Refused: records whose checksum does not match.
 [[nodiscard]] Result<Card> build(const formats::Save &save, std::span<const std::uint16_t> regional);
 
-// The game's record bytes as a Card, for checking against the game; the pointer at + 0x18 and the check at + 0x668
-// are not read.
+// The game's record bytes as a Card, for checking against the game; the play time pointer and the XOR check
+// (trainer-card.md, the record table) are not read.
 [[nodiscard]] Result<Card> readRecord(rom::Bytes record);
 
 }  // namespace pt::sim::card

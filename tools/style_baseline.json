@@ -1,7 +1,7 @@
 {
  "src/apps": {
   "chain": 24,
-  "hex": 92,
+  "hex": 88,
   "tuple": 4
  },
  "src/assets": {
@@ -65,8 +65,8 @@
   "tuple": 0
  },
  "src/sim": {
-  "chain": 64,
-  "hex": 88,
+  "chain": 63,
+  "hex": 80,
   "tuple": 0
  },
  "src/user": {
