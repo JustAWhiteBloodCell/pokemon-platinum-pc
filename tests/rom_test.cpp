@@ -116,6 +116,29 @@ void crc() {
 
 }  // namespace
 
+// Tables in the code by overlay and offset: ARM9 and an overlay read; past the end, a missing or compressed overlay
+// refused.
+void codeTables() {
+	Blob second(64, 0);
+	for (std::size_t i = 0; i < second.size(); ++i)
+		second[i] = static_cast<std::uint8_t>(i);
+	test::Built built = test::buildRom(sampleTree(), {Blob(32, 0), second});
+	auto image = rom::Image::fromBytes(built.image);
+	PT_CHECK(image.has_value());
+	if (!image)
+		return;
+	PT_CHECK(rom::codeAt(*image, {std::nullopt, 0}, 0x100).has_value());
+	PT_CHECK(!rom::codeAt(*image, {std::nullopt, 0xF0}, 0x20).has_value());
+	auto part = rom::codeAt(*image, {1, 0x20}, 4);
+	PT_CHECK(part && (*part)[0] == 0x20 && (*part)[3] == 0x23);
+	PT_CHECK(rom::codeAt(*image, {1, 0}, 64).has_value());
+	PT_CHECK(!rom::codeAt(*image, {1, 0x30}, 0x20).has_value());
+	PT_CHECK(!rom::codeAt(*image, {7, 0}, 1).has_value());
+	put32(built.image, built.overlayOffset + 32 + 28, 1u << 24);  // overlay 1 marked compressed
+	auto packed = rom::Image::fromBytes(built.image);
+	PT_CHECK(packed && !rom::codeAt(*packed, {1, 0}, 4).has_value());
+}
+
 int main() {
 	readsBack();
 	refusesOtherGames();
@@ -123,5 +146,6 @@ int main() {
 	refusesCorrupt();
 	unreachableDirectoryIsRefused();
 	crc();
+	codeTables();
 	return test::finish("rom_test");
 }

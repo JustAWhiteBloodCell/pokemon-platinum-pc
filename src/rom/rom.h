@@ -4,6 +4,7 @@
 #include <expected>
 #include <filesystem>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -101,5 +102,16 @@ private:
 	std::vector<Overlay> overlays_;
 	Names names_;
 };
+
+// A table the engine reads from the game's code: the overlay that holds it (none for ARM9) and its offset there, not a
+// RAM address (docs/steering/code.md, Numbers). The RE doc that uses a table names the same constant.
+struct CodeTable {
+	std::optional<std::uint32_t> overlay;
+	std::uint32_t offset = 0;
+};
+
+// `size` bytes of a table: ARM9 as the image holds it, or an overlay's file. Refused: a table past its code's end, an
+// overlay the image does not have, and a compressed overlay.
+[[nodiscard]] Result<Bytes> codeAt(const Image &image, CodeTable table, std::size_t size);
 
 }  // namespace pt::rom

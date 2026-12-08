@@ -15,6 +15,7 @@ namespace {
 
 using rom::Error;
 using rom::Result;
+using rom::codeAt;
 
 std::unexpected<Error> fail(std::string message) { return std::unexpected(Error{"new game: " + std::move(message)}); }
 
@@ -70,11 +71,8 @@ void blankParty(Writer &w, std::size_t at) {
 	encrypt(w, at + formats::boxEntrySize, 0x32, 0);
 }
 
-// The tables a new game reads from the game's code, by overlay (none for ARM9) and offset (new-game.md, Code tables).
-struct CodeTable {
-	std::optional<std::uint32_t> overlay;
-	std::uint32_t offset = 0;
-};
+// The tables a new game reads from the game's code (new-game.md, Code tables).
+using rom::CodeTable;
 constexpr CodeTable kLookTable{std::nullopt, 0xED770};
 constexpr CodeTable kLookRecords{std::nullopt, 0xED7F0};
 constexpr CodeTable kMarkers{std::nullopt, 0xEC538};
@@ -204,31 +202,6 @@ std::uint32_t crc32(rom::Bytes data) {
 		}
 	}
 	return ~c;
-}
-
-// `size` bytes of a table in the game's code: ARM9 as the ROM holds it, or an uncompressed overlay's file.
-Result<rom::Bytes> codeAt(const rom::Image &image, CodeTable table, std::size_t size) {
-	if (!table.overlay) {
-		const auto &h = image.header().arm9;
-		if (std::size_t{h.romOffset} + h.size > image.bytes().size() ||
-		    !rom::fits(image.bytes().subspan(h.romOffset, h.size), table.offset, size)) {
-			return fail(std::format("the ARM9 table at offset {:#x} lies outside the code", table.offset));
-		}
-		return image.bytes().subspan(h.romOffset + table.offset, size);
-	}
-	const auto &all = image.overlays();
-	const auto ov = std::ranges::find(all, *table.overlay, &rom::Overlay::id);
-	if (ov == all.end() || ov->compressed) {
-		return fail(std::format("overlay {} is missing or compressed", *table.overlay));
-	}
-	auto code = image.file(ov->fileId);
-	if (!code) {
-		return std::unexpected(code.error());
-	}
-	if (!rom::fits(*code, table.offset, size)) {
-		return fail(std::format("offset {:#x} lies outside overlay {}", table.offset, *table.overlay));
-	}
-	return code->subspan(table.offset, size);
 }
 
 // A word of the game's text banks: the sum of the listed banks' sizes before `bank`, plus `index` (new-game.md).

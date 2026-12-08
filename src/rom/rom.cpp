@@ -1,6 +1,7 @@
 #include "rom/rom.h"
 
 #include <cstdio>
+#include <algorithm>
 #include <format>
 #include <memory>
 #include <utility>
@@ -258,6 +259,27 @@ Result<Bytes> Image::file(std::size_t id) const {
 	if (id >= files_.size())
 		return fail(std::format("no file {}: the FAT has {}", id, files_.size()));
 	return Bytes(data_).subspan(files_[id].start, files_[id].size());
+}
+
+Result<Bytes> codeAt(const Image &image, CodeTable table, std::size_t size) {
+	if (!table.overlay) {
+		const Code &arm9 = image.header().arm9;
+		const Bytes all = image.bytes();
+		if (std::size_t{arm9.romOffset} + arm9.size > all.size() ||
+		    !fits(all.subspan(arm9.romOffset, arm9.size), table.offset, size))
+			return fail(std::format("the ARM9 table at offset {:#x}, {} bytes, lies outside the code", table.offset, size));
+		return all.subspan(arm9.romOffset + table.offset, size);
+	}
+	const auto &all = image.overlays();
+	const auto ov = std::ranges::find(all, *table.overlay, &Overlay::id);
+	if (ov == all.end() || ov->compressed)
+		return fail(std::format("overlay {} is missing or compressed", *table.overlay));
+	auto code = image.file(ov->fileId);
+	if (!code)
+		return std::unexpected(code.error());
+	if (!fits(*code, table.offset, size))
+		return fail(std::format("offset {:#x}, {} bytes, lies outside overlay {}", table.offset, size, *table.overlay));
+	return code->subspan(table.offset, size);
 }
 
 }  // namespace pt::rom
