@@ -272,6 +272,24 @@ CASES.update({
 	                         {**PLAYER, **moves(1, 33, FAINT_ATTACK), **moves(3, FAINT_ATTACK, 33), **LONG})
 	   for k in range(6)},
 })
+# Discharge (435, effect 6 at every battler but the user: a 30% chance to paralyse; battle.md, Discharge) for both
+# player battlers, which hits the ally too; for both foes beside Tackle, where flag 7 weighs the partner's type (Ralts
+# as it is, or made Water); and at foes of 8 HP, so a foe falls before the rest are hit. Ralts' ability is made Run
+# Away: Synchronize on a target of a move that reaches more than one is not played.
+DISCHARGE, RUN_AWAY, WATER = 435, 50, 11
+CALM_RALTS = {(3, ABILITY): bytes([RUN_AWAY])}
+DISCHARGE_FOES = {**PLAYER, **moves(1, 33, DISCHARGE), **moves(3, DISCHARGE, 33), **SOLID, **CALM_RALTS}
+CASES.update({
+	**{f"discharge-player{k}": Case((0x6A000000 + 0x2F4051F * k) & 0xFFFFFFFF, 5,
+	                                {**moves(0, DISCHARGE, DISCHARGE), **moves(2, DISCHARGE, DISCHARGE), **PLAIN_FOES,
+	                                 **SOLID, **CALM_RALTS}) for k in range(6)},
+	**{f"discharge-foes{k}": Case((0x6B000000 + 0x30516A1 * k) & 0xFFFFFFFF, 5, DISCHARGE_FOES) for k in range(6)},
+	**{f"discharge-water{k}": Case((0x6C000000 + 0x30516A1 * k) & 0xFFFFFFFF, 5,
+	                               {**DISCHARGE_FOES, (3, TYPES): bytes([WATER, WATER])}) for k in range(6)},
+	**{f"discharge-ko{k}": Case((0x6D000000 + 0x2F4051F * k) & 0xFFFFFFFF, 3,
+	                            {**moves(0, DISCHARGE, DISCHARGE), **moves(2, DISCHARGE, DISCHARGE), **PLAIN_FOES,
+	                             **WEAK_FOES, **CALM_RALTS}) for k in range(6)},
+})
 
 SLOTS: dict[int, int] = {}   # each player battler's party slot, read while it stands: a fainted battler's byte changes
 

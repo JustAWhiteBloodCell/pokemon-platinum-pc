@@ -1427,11 +1427,21 @@ foes (target field 0x04, Swift) hits each standing foe in the order of the sort 
 critical-hit and random-factor draws (and accuracy, for a move that has it), a pass after each hit and one at the end.
 Its damage is 3/4 of the base, after a burn's half and before the 2 is added, while the target's partner stands at
 that hit. `confirmed`: `battle_doubles.py`'s swift cases, Swift for both player battlers and for the foes beside
-Tackle, 12 cases, 60 of 60 turns the same, the foes' Swift under flag 7 too. A move aimed at every other battler (0x08,
-Discharge, Earthquake, Surf) is refused: in the discharge runs Ralts' Synchronize passed paralysis back to the user in
-two turns and not in two others (in both, the user's ally was already paralysed), and the foes chose Discharge more
-often than the engine's AI; both are open. A spread move with a status chance at a foe with Synchronize is refused
-too. **PP**: the players picked their Tackle in slot 1 (with a touch on the move menu), and
+Tackle, 12 cases, 60 of 60 turns the same, the foes' Swift under flag 7 too. **Discharge.** A move aimed at every
+battler but the user (0x08: Discharge, Earthquake, Surf) hits each standing one in the same order, the user's ally
+included, with the same draws per target (for Discharge, its 30% paralysis chance last). A battler that fell earlier
+in the move is skipped. Its 3/4 applies at a hit while at least 2 battlers other than the target stand, the user
+counted, so with the ally and one foe down the last foe takes full damage. Flag 7 adds a term for Discharge (move 435
+only) after its strongest-move step, with no draw, from the AI's partner: Motor Drive or Volt Absorb +3, else a Water
+or Flying type -10, else a Ground type +3, else -3. `confirmed`: `battle_doubles.py`'s discharge cases: both player
+battlers' Discharge against the foes with Tackle and Growl or Leer; the foes' Discharge beside Tackle, with Ralts as
+it is (-3) or made Water (-10 for Magnemite's Discharge); and the players' Discharge at foes of 8 HP, so a foe falls
+mid-move: 24 cases, 102 of 102 turns the same. Ralts' ability was made Run Away in every case. The order, the 3/4
+rule and the partner term are the explainer's reading (`likely`), which these cases agree with. Earthquake and Surf
+are `likely` the same: no case used them. In earlier runs with Ralts' own ability, its Synchronize passed paralysis
+back to the user in two turns and not in two others (in both, the user's ally was already paralysed). That is open,
+so a spread move with a status chance at a target with Synchronize is refused, the ally included. An Electric move at
+Volt Absorb or Motor Drive is refused in the battle and in the AI. So is flag 7's Discharge with no partner standing. **PP**: the players picked their Tackle in slot 1 (with a touch on the move menu), and
 the game took the PP from slot 0 every time: the PP comes off the first slot holding the move (`confirmed` in every
 such turn; with two different moves the two are the same slot). **Other moves at one foe** play as in a single
 battle, with the retarget: Hypnosis (sleep), Supersonic (confusion) and Thunder Wave draw for accuracy, then the
@@ -1488,8 +1498,8 @@ the Turtwigs (Grass), 60 turns, 120 enemy choices the same; for the double step:
 
 **The ROM's trainers.** `battle_doubles_test` (with PT_ROM) lists, for each of the 28 trainers of battle kind 2, the
 moves a double battle does not play and the AI's refusals on its first choice. 17 have none: 15, 75, 112, 155, 165,
-182, 207, 223, 290, 368, 533, 795-798, 883 and 884. The rest use, most often, effect 6 (4 trainers: there in moves aimed
-at every other battler, Discharge), 148, 192 and 265 (3 each), and other effects (1 or 2 each).
+182, 207, 223, 290, 368, 533, 795-798, 883 and 884. The rest use, most often, effects 148, 192 and 265 (3 trainers
+each), and other effects (1 or 2 each).
 `tests/play_test.cpp` (doublesThrough) plays trainer 112's battle from a script's request through `apps::Game`, as
 pt_play does, against three level 30 Turtwigs, the first at 1 HP: a win in 3 turns, the third Turtwig sent in for
 the first, the result given to the scripts. Synthetic members and a pinned seed: the game's own run of it is not

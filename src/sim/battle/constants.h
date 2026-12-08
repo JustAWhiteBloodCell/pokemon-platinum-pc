@@ -145,10 +145,19 @@ enum class MoveId : std::uint16_t {
 	SonicBoom = 49,
 	SeismicToss = 69,
 	NightShade = 101,
+	Discharge = 435,
 };
 
-// A move record's target field (moves.md): one chosen battler, both foes, the user, or the user's side.
-enum class Target : std::uint16_t { Chosen = 0x00, BothFoes = 0x04, User = 0x10, UserSide = 0x20, Field = 0x40 };
+// A move record's target field (moves.md): one chosen battler, both foes, every battler but the user, the user, or
+// the user's side.
+enum class Target : std::uint16_t {
+	Chosen = 0x00,
+	BothFoes = 0x04,
+	AllOthers = 0x08,
+	User = 0x10,
+	UserSide = 0x20,
+	Field = 0x40
+};
 // A move record's kind.
 enum class MoveKind : std::uint8_t { Physical = 0, Special = 1, Status = 2 };
 
@@ -239,6 +248,8 @@ inline constexpr int kCalmMindHalf = -8;  // flag 0: Calm Mind with only its sec
 inline constexpr int kConfused = -5;      // flag 0: confusing a confused target
 inline constexpr int kKnockOut = 4, kQuickKnockOut = 6, kWeaker = -1;  // flag 1
 inline constexpr int kFlag9 = 5;
+// Flag 7's partner term for Discharge (battle.md, Discharge): a partner it cannot hurt, one weak to it, any other.
+inline constexpr int kPartnerSafe = 3, kPartnerWeak = -10, kPartnerHit = -3;
 }  // namespace score
 
 // The AI's chance steps pass when draw & 0xFF is at least the threshold (battle.md, The enemy's choice).

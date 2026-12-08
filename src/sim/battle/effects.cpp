@@ -560,6 +560,30 @@ Result<void> crashed(Context &c, std::uint8_t target, Action &a, std::uint8_t ra
 	return {};
 }
 
+// Whether a move that reaches more than one battler hits `target`: a standing foe, or for Discharge's field any
+// standing battler but the user (battle.md, Double battles: spread moves; Discharge).
+bool reaches(const BattleState &s, std::uint8_t who, std::uint8_t target, const Move &m) {
+	const bool foe = target % 2 != who % 2;
+	return standing(s, target) && target != who && (foe || m.target == Target::AllOthers);
+}
+
+// The double battle's 3/4, counted at each hit: for both foes while the target's partner stands; for every battler
+// but the user while at least 2 battlers other than the target stand, the user counted (battle.md, Discharge).
+bool spreadHit(const BattleState &s, std::uint8_t who, std::uint8_t target, const Move &m) {
+	constexpr int kOthersForSpread = 2;
+	if (m.target == Target::BothFoes) {
+		return standing(s, static_cast<std::uint8_t>(target ^ 2));
+	}
+	if (m.target != Target::AllOthers) {
+		return false;
+	}
+	int others = 0;
+	for (std::uint8_t b = 0; b < s.count; ++b) {
+		others += b != target && (b == who || standing(s, b)) ? 1 : 0;
+	}
+	return others >= kOthersForSpread;
+}
+
 // One target of a damaging move: the critical, random factor and accuracy draws, the damage, drain or recoil, the
 // chance, and a pass after a hit (battle.md, A move's draws; Double battles: passes). A single battle plays a hit on
 // a target its type cannot touch, with no pass after.
@@ -567,6 +591,9 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 	BattleState &s = c.state;
 	Battler &self = s.battlers[c.who], &foe = s.battlers[target];
 	const Move &m = c.move;
+	if (m.type == Type::Electric && (foe.ability == Ability::VoltAbsorb || foe.ability == Ability::MotorDrive)) {
+		return fail(std::format("battle: an Electric move at ability {} is not measured", foe.ability));
+	}
 	Action a = actionOf(c, target);
 	if (s.criticals) {
 		a.critical = criticalHit(s, target);
@@ -595,8 +622,7 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 		return {};
 	}
 	if (a.hit) {
-		// The 3/4 while the target's partner stands, counted at this hit (battle.md, Double battles: spread moves).
-		const bool spread = m.target == Target::BothFoes && standing(s, static_cast<std::uint8_t>(target ^ 2));
+		const bool spread = spreadHit(s, c.who, target, m);
 		auto d = damage(self, foe, m, c.data.types, a.critical, random, spread);
 		if (!d) {
 			return std::unexpected(d.error());
@@ -618,8 +644,8 @@ Result<void> hitOne(Context &c, std::uint8_t target) {
 	return {};
 }
 
-// A damaging move at its chosen foe, or at each standing foe in speed order (battle.md, Double battles: spread
-// moves), then the pass at the move's end.
+// A damaging move at its chosen foe, or at each standing battler it reaches in speed order, a battler down by then
+// skipped (battle.md, Double battles: spread moves; Discharge), then the pass at the move's end.
 Result<void> playDamage(Context &c) {
 	if (c.move.target == Target::Chosen) {
 		if (auto r = hitOne(c, aimAt(c.state, c.who, c.choice.target)); !r) {
@@ -630,13 +656,13 @@ Result<void> playDamage(Context &c) {
 		const bool chance = e == Effect::ParalysisChance || e == Effect::PoisonChance || e == Effect::BurnChance ||
 		                    e == Effect::BurnAndThaw;
 		for (std::uint8_t target : c.speedOrder) {
-			if (chance && target % 2 != c.who % 2 && standing(c.state, target) &&
+			if (chance && reaches(c.state, c.who, target, c.move) &&
 			    c.state.battlers[target].ability == Ability::Synchronize) {
 				return fail("battle: Synchronize on a target of a move that reaches more than one is not measured");
 			}
 		}
 		for (std::uint8_t target : c.speedOrder) {
-			if (standing(c.state, target) && target % 2 != c.who % 2) {
+			if (reaches(c.state, c.who, target, c.move)) {
 				if (auto r = hitOne(c, target); !r) {
 					return r;
 				}
@@ -958,10 +984,10 @@ Result<void> playTeleport(Context &c) {
 // An effect family: its handler, and the target fields it plays.
 struct Family {
 	Handler handler;
-	bool chosen = false, bothFoes = false, user = false, userSide = false, field = false;
+	bool chosen = false, bothFoes = false, allOthers = false, user = false, userSide = false, field = false;
 };
 
-const Family kDamageFamily{.handler = playDamage, .chosen = true, .bothFoes = true};
+const Family kDamageFamily{.handler = playDamage, .chosen = true, .bothFoes = true, .allOthers = true};
 const Family kMultiHitFamily{.handler = playMultiHit, .chosen = true};
 const Family kFixedFamily{.handler = playFixed, .chosen = true};
 const Family kStatusFamily{.handler = playStatus, .chosen = true};
@@ -1051,12 +1077,15 @@ const Family *familyOf(const Move &m) {
 // Whether the family plays the move at its target field: a damaging one needs power and a kind that deals damage,
 // a multi-hit one a kind that deals damage, a stat move on the user aims at the user and one on a foe at foes.
 bool fits(const Family &f, const Move &m) {
-	const bool aimed = m.target == Target::Chosen     ? f.chosen
-	                   : m.target == Target::BothFoes ? f.bothFoes
-	                   : m.target == Target::User     ? f.user
-	                   : m.target == Target::UserSide ? f.userSide
-	                   : m.target == Target::Field && f.field;
-	if (!aimed) {
+	// The family's flag for each target field.
+	constexpr std::array<std::pair<Target, bool Family::*>, 6> kAims{{{Target::Chosen, &Family::chosen},
+	                                                                  {Target::BothFoes, &Family::bothFoes},
+	                                                                  {Target::AllOthers, &Family::allOthers},
+	                                                                  {Target::User, &Family::user},
+	                                                                  {Target::UserSide, &Family::userSide},
+	                                                                  {Target::Field, &Family::field}}};
+	const auto aim = std::ranges::find_if(kAims, [&](const auto &a) { return m.target == a.first; });
+	if (aim == kAims.end() || !(f.*(aim->second))) {
 		return false;
 	}
 	if (&f == &kDamageFamily) {

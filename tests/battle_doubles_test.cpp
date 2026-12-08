@@ -68,7 +68,8 @@ Data data() {
 	d.moves[33] = mv(0, 0, 35, 0x00);
 	d.moves[45] = mv(18, 2, 0, 0x04);
 	d.moves[98] = mv(0, 0, 40, 0x00, 1);  // plain damage at priority +1
-	d.moves[57] = mv(0, 1, 90, 0x08);     // plain damage at everyone else: not played
+	d.moves[57] = mv(0, 1, 90, 0x02);     // plain damage at a foe at random: not played
+	d.moves[58] = mv(0, 1, 90, 0x08);     // plain damage at every battler but the user
 	d.moves[61] = mv(11, 2, 0, 0x10);     // the user's defence +1
 	d.moves[61].accuracy = 0;
 	d.moves[62] = mv(62, 2, 0, 0x00);     // one foe's special defence -2
@@ -296,6 +297,35 @@ void replacements() {
 	both.battlers[0].speed = both.battlers[2].speed = 1;
 	both.battlers[1].attack = both.battlers[3].attack = 200;
 	PT_CHECK(!step(both, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
+}
+
+// A move at every battler but the user hits each standing one in speed order, the ally too, with the 3/4 while at
+// least 2 battlers other than the target stand, the user counted (battle.md, Discharge).
+void allOthers() {
+	const Data d = data();
+	BattleState s = four(30, 20, 40, 5, 0x1234);
+	s.aiFlags = 0;
+	s.battlers[0].moves[0] = 58;
+	s.criticals = false;
+	BattleState lone = s;
+	lone.battlers[2].hp = lone.battlers[3].hp = 0;  // only the user and one foe: full damage
+	auto turn = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+	auto alone = step(lone, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+	PT_CHECK(turn && alone);
+	std::vector<std::uint8_t> hit;
+	std::uint16_t spread = 0;
+	for (const Action &a : turn->actions) {
+		if (a.battler == 0) {
+			hit.push_back(a.target);
+			spread = a.target == 1 ? a.damage : spread;
+		}
+	}
+	PT_CHECK((hit == std::vector<std::uint8_t>{2, 1, 3}));
+	std::uint16_t full = 0;
+	for (const Action &a : alone->actions) {
+		full = a.battler == 0 && a.target == 1 ? a.damage : full;
+	}
+	PT_CHECK(spread > 0 && full > spread);
 }
 
 // What a menu may offer, and the choices chooseDouble takes before a turn.
@@ -638,6 +668,7 @@ int main() {
 	turns();
 	statMoves();
 	replacements();
+	allOthers();
 	menuChecks();
 	saveAndLoad();
 	heldUntilReplaced();

@@ -441,7 +441,7 @@ constexpr std::array<Ability, 6> kStatusBlocks{Ability::Insomnia,   Ability::Vit
 struct Scoring {
 	Lcg &rng;
 	const Battler &self, &target;
-	const Battler *targetPartner;
+	const Battler *partner, *targetPartner;
 	std::uint32_t turn;
 	const Data &data;
 	bool chanting, targetLocked;
@@ -489,6 +489,11 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	}
 	if (e == Effect::Recoil) {
 		return fail("battle: the trainer AI with a recoil move is not measured");
+	}
+	if (m.type == Type::Electric && aiDamaging(m) &&
+	    (target.ability == Ability::VoltAbsorb || target.ability == Ability::MotorDrive)) {
+		return fail(std::format("battle: the trainer AI with an Electric move at ability {} is not measured",
+		                        target.ability));
 	}
 	if (std::ranges::any_of(kChantFlagsOnly, [&](Effect only) { return e == only; }) &&
 	    (flags & ~aiFlag::kChantFlags) != 0) {
@@ -724,6 +729,24 @@ Result<void> scoreStatus(Scoring &c, std::size_t s, const Move &m) {
 	return {};
 }
 
+// Flag 7's term for Discharge, which also hits the AI's partner (battle.md, Discharge): no draw.
+Result<int> dischargePartner(const Battler *partner) {
+	if (partner == nullptr) {
+		return fail("battle: trainer AI flag 7 with Discharge and no partner standing is not measured");
+	}
+	const auto has = [&](Type t) { return partner->types[0] == t || partner->types[1] == t; };
+	if (partner->ability == Ability::MotorDrive || partner->ability == Ability::VoltAbsorb) {
+		return score::kPartnerSafe;
+	}
+	if (has(Type::Water) || has(Type::Flying)) {
+		return score::kPartnerWeak;
+	}
+	return has(Type::Ground) ? score::kPartnerSafe : score::kPartnerHit;
+}
+
+using PartnerTerm = Result<int> (*)(const Battler *partner);
+constexpr std::array<std::pair<MoveId, PartnerTerm>, 1> kPartnerTerms{{{MoveId::Discharge, dischargePartner}}};
+
 // Flag 7: the strongest move, then effectiveness as 40 × the chart's factors (battle.md, Flag 7).
 Result<void> scoreStrongest(Scoring &c, std::size_t s, const Move &m) {
 	if (statLowering(m) || !aiDamaging(m)) {
@@ -749,6 +772,15 @@ Result<void> scoreStrongest(Scoring &c, std::size_t s, const Move &m) {
 		c.estimated[s] == c.strongest && c.chance(s, m.effect == Effect::PriorityDamage ? kQuickOdds : kHalfOdds, 1);
 	if (!bonus && chart && (factor == kDoubleScore || factor == kFourTimesScore)) {
 		c.chance(s, factor == kDoubleScore ? kSuperOdds : kFourTimesOdds, 1);
+	}
+	for (const auto &[id, term] : kPartnerTerms) {
+		if (c.self.moves[s] == raw(id)) {
+			auto change = term(c.partner);
+			if (!change) {
+				return std::unexpected(change.error());
+			}
+			c.score[s] += *change;
+		}
 	}
 	return {};
 }
@@ -826,7 +858,8 @@ Result<void> estimateAll(Scoring &c, const Battler *partner, std::uint32_t flags
 Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battler &target, std::uint32_t flags,
                                       std::uint32_t turn, const Data &data, const Battler *partner,
                                       const Battler *targetPartner, bool chanting, bool targetLocked) {
-	Scoring c{.rng = rng, .self = self, .target = target, .targetPartner = targetPartner, .turn = turn, .data = data,
+	Scoring c{.rng = rng, .self = self, .target = target, .partner = partner, .targetPartner = targetPartner, .turn = turn,
+	          .data = data,
 	          .chanting = chanting, .targetLocked = targetLocked};
 	for (std::size_t s = 0; s < self.moves.size(); ++s) {
 		if (self.moves[s] == 0) {
