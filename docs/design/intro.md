@@ -23,6 +23,12 @@ one fades in, presses wait, and the next line begins so that its first letter fa
 and Right move between the boy and the girl. Our picture is the game's top screen: the background, the figures, the
 field's message box with the names in its buffers, and the menus at the top left; the bottom screen is not shown.
 
+Each frame the talk says what it asks to be heard ([re/intro.md](../re/intro.md), Sound): `IntroTalk::sounds` holds
+0x5DC for a page's press, a cursor move, a menu's choice or a change of look, and the ball's 0x706 on its frame 23;
+`musicStarts` is set 6 frames after line 0's last press (sequence `kTalkMusic`), `musicFades` 4 frames after line 30's
+(`kMusicFade` frames, `AudioCue::fadeOut`), and `cry` is 427 on the ball's frame 127. `intro_test` checks them. Play
+does not hear them yet: pt_play's talk has no audio, and no cry is played anywhere (O82).
+
 ## Our screen
 
 The game puts the keyboard on the touch screen and the prompt on the top screen. The engine shows one screen
@@ -78,7 +84,7 @@ keys), and the test (`tests/naming_screen_test.cpp`) steps the sequences the har
 Talk (O82): the box leaves at once as the first fade starts. A figure change counts from P + 5 after a line's
 press, where the game takes 4 or 5 frames by the press's frame parity. The fading figure's colour mix is our guess
 (re/intro.md, Figure changes). The letters' timing is line 0's for every line (re/intro.md, Timing).
-The bottom screen's ball, the figures' animations, the faded figure in the choice of look and the chosen figure's
+The talk's sound is decided but not heard in play, and no cry is played (O82). The bottom screen's ball, the figures' animations, the faded figure in the choice of look and the chosen figure's
 slide are not drawn; the ball's Pokémon is drawn on the top screen with its flashes, fall, hops, tint and fade out. The closing shrinks and darkens the boy as the game does; the girl's steps are
 members 46-49 (a `guess`, re/intro.md, The closing), and the bedroom's fade in is not drawn. Control info's touch tests are skipped.
 

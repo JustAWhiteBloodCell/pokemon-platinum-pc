@@ -74,6 +74,8 @@ constexpr std::array kOps{
 	Op{K::Done},
 };
 
+constexpr std::uint16_t kLastLine = 30;  // its last press fades the music (intro.md, Sound)
+
 bool pressedOf(input::Actions pressed, input::Action a) { return input::has(pressed, a); }
 
 std::vector<std::uint16_t> wordOf(const IntroArt &art, std::uint16_t entry) {
@@ -159,8 +161,30 @@ void next(IntroTalk &t) { enter(t, static_cast<std::uint8_t>(t.at + 1)); }
 void moveCursor(IntroTalk &t, input::Actions pressed, std::uint8_t rows) {
 	if (pressedOf(pressed, input::Action::Up)) {
 		t.cursor = static_cast<std::uint8_t>((t.cursor + rows - 1) % rows);
+		t.sounds.push_back(kSelectSound);
 	} else if (pressedOf(pressed, input::Action::Down)) {
 		t.cursor = static_cast<std::uint8_t>((t.cursor + 1) % rows);
+		t.sounds.push_back(kSelectSound);
+	}
+}
+
+// A press that ends a page: its sound, and the music's start after line 0 or its fade after line 30.
+void pagePressed(IntroTalk &t, bool last) {
+	t.sounds.push_back(kSelectSound);
+	if (last && t.line == 0) {
+		t.musicIn = kMusicAfter;
+	} else if (last && t.line == kLastLine) {
+		t.fadeIn = kFadeAfter;
+	}
+}
+
+// One frame of the music's waits.
+void countMusic(IntroTalk &t) {
+	for (auto [wait, flag] : {std::pair{&t.musicIn, &t.musicStarts}, std::pair{&t.fadeIn, &t.musicFades}}) {
+		if (*wait && --**wait == 0) {
+			wait->reset();
+			*flag = true;
+		}
 	}
 }
 
@@ -289,9 +313,13 @@ std::uint8_t talkBrightness(const IntroTalk &t) {
 
 void stepTalk(IntroTalk &t, input::Actions pressed, const IntroArt &art, input::Actions held) {
 	using input::Action;
+	t.sounds.clear();
+	t.musicStarts = t.musicFades = false;
+	t.cry.reset();
 	if (t.done) {
 		return;
 	}
+	countMusic(t);
 	const bool holding = pressedOf(held, Action::Confirm), heldBefore = std::exchange(t.held, holding);
 	if (t.fading) {
 		if (++*t.fading >= kFadeFrames) {
@@ -316,7 +344,13 @@ void stepTalk(IntroTalk &t, input::Actions pressed, const IntroArt &art, input::
 		return;
 	}
 	if (t.ball && *t.ball < kBallSettled) {
-		if (++*t.ball == kBallSettled) {
+		++*t.ball;
+		if (*t.ball == kBallSoundFrame) {
+			t.sounds.push_back(kBallSound);
+		} else if (*t.ball == kBallCryFrame) {
+			t.cry = kBallSpecies;
+		}
+		if (*t.ball == kBallSettled) {
 			enter(t, static_cast<std::uint8_t>(t.at + 1));
 		}
 		return;
@@ -360,6 +394,7 @@ void stepTalk(IntroTalk &t, input::Actions pressed, const IntroArt &art, input::
 		// An info branch's lines, then the menu again.
 		if (confirm) {
 			const std::uint16_t pages = t.line && *t.line < art.talk.size() ? pagesOf(art.talk[*t.line]) : 1;
+			pagePressed(t, false);
 			if (t.page + 1 < pages) {
 				beginPage(t, static_cast<std::uint16_t>(t.page + 1));
 			} else {
@@ -382,6 +417,7 @@ void stepTalk(IntroTalk &t, input::Actions pressed, const IntroArt &art, input::
 	case K::Say:
 		if (confirm) {
 			const std::uint16_t pages = t.line && *t.line < art.talk.size() ? pagesOf(art.talk[*t.line]) : 1;
+			pagePressed(t, t.page + 1 >= pages);
 			if (t.page + 1 < pages) {
 				beginPage(t, static_cast<std::uint16_t>(t.page + 1));
 			} else {
@@ -392,6 +428,7 @@ void stepTalk(IntroTalk &t, input::Actions pressed, const IntroArt &art, input::
 	case K::InfoMenu:
 		moveCursor(t, pressed, 3);
 		if (confirm) {
+			t.sounds.push_back(kSelectSound);
 			t.menuOpen = false;
 			if (t.cursor == 2) {
 				next(t);
@@ -412,6 +449,7 @@ void stepTalk(IntroTalk &t, input::Actions pressed, const IntroArt &art, input::
 	case K::Gender:
 		if (pressedOf(pressed, Action::Left) || pressedOf(pressed, Action::Right)) {
 			t.girl = !t.girl;
+			t.sounds.push_back(kSelectSound);
 		}
 		if (confirm) {
 			t.figure = t.girl ? Figure::Girl : Figure::Boy;
@@ -421,6 +459,7 @@ void stepTalk(IntroTalk &t, input::Actions pressed, const IntroArt &art, input::
 	case K::YesNo:
 		moveCursor(t, pressed, 2);
 		if (confirm || cancel) {
+			t.sounds.push_back(kSelectSound);
 			if (confirm && t.cursor == 0) {
 				next(t);
 			} else {
@@ -434,6 +473,7 @@ void stepTalk(IntroTalk &t, input::Actions pressed, const IntroArt &art, input::
 	case K::RivalMenu:
 		moveCursor(t, pressed, 5);
 		if (confirm) {
+			t.sounds.push_back(kSelectSound);
 			if (t.cursor == 0) {
 				t.menuOpen = false;
 				t.naming = true;

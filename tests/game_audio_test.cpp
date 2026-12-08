@@ -78,6 +78,14 @@ void music2(const fs::Tree &tree, std::uint16_t first, std::uint16_t second) {
 	again.restart = true;
 	std::vector<std::int16_t> restarted(second1);
 	PT_CHECK(f->hear(again) && f->music() == first && f->render(restarted) && restarted == start);
+	// A fade out (the intro's) plays the music quieter over its frames, then stops it.
+	auto g = apps::GameAudio::create(tree);
+	std::vector<std::int16_t> fading(audio::kSampleRate * 2), gone(second1);
+	apps::AudioCue out;
+	out.fadeOut = 50;
+	PT_CHECK(g && g->hear({first, 0, std::nullopt, {}}) && g->render(x) && g->hear(out) && !g->music());
+	PT_CHECK(g->render(fading) && !g->playing(1) && g->render(gone));
+	PT_CHECK(std::ranges::all_of(gone, [](std::int16_t v) { return v == 0; }) && fading != gone);
 }
 
 // 643's volume scales the voice on its sequence's player by the square of the new volume over the sequence's own;

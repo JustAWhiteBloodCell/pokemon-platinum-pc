@@ -139,6 +139,25 @@ reaches 107:
   counts close to the boy's), but the girl's closing is not run.
 - Not run: what the game shows after the black (the bedroom's fade in).
 
+### Sound
+
+`confirmed` by `tools/harness/intro_audio.py`, which drives the talk as `intro_talk.py` does and logs each call of the
+sound routines (the explainer named them and the ids): sequence start 0x0200549C, sound effect 0x02005748, music fade
+0x0200564C and cry 0x02005844, with the frame, the talk's state and the caller.
+
+- The music is sequence 0x405. It starts 6 frames after line 0's last page sound, and nothing else in the talk starts
+  one (a start in state 0 is stopped 2 frames later, so it is not heard). 4 frames after line 30's last page sound the
+  music fades to 0 over 50 frames; nothing starts it again, so the closing is silent.
+- The press that ends each page of every line plays 0x5DC (SEQ_SE_DP_SELECT, from the message printer), the last page
+  too: each line gets as many as it has pages. So does each cursor move and choice in the info menu, the YES/NO menus
+  and the rival menu. Each comes while the press is held: on its first or second frame (keys are read every other
+  frame), but for 2 of 39 on its third, presses that came as a page's last letters printed (not looked into).
+- The ball: 0x706 23 frames after the touch, then the cry of 427 (Buneary), with no pan, volume or pitch given, 127
+  frames after it, as its last hop lands. Nothing plays for the touch itself.
+- The naming screen plays its own 0x5EB (a letter) and 0x5E2 (OK); those are the naming screen's, not the talk's.
+- `likely`, the explainer's reading, not run: Left and Right in the choice of look play 0x5DC, and so do the info
+  pages' turns, B included.
+
 ## Naming screen
 
 `tools/harness/intro_naming.py` checks each claim below in one run from a new game (`confirmed` for every row).

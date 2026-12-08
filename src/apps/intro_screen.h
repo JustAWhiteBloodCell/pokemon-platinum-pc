@@ -87,6 +87,11 @@ struct IntroTalk {
 	std::optional<bool> naming;       // a naming screen is open: true for the rival
 	NamingScreen namingScreen;
 	bool done = false;
+	// What this frame asks to be heard (intro.md, Sound): sounds started, the music started or faded out, a cry.
+	std::vector<std::uint16_t> sounds;
+	bool musicStarts = false, musicFades = false;
+	std::optional<std::uint16_t> cry;
+	std::optional<std::uint8_t> musicIn, fadeIn;  // frames until the music starts, or fades
 };
 
 struct IntroArt {
@@ -138,6 +143,12 @@ struct BallPose {
 	std::uint8_t tint = 0, white = 0;
 };
 [[nodiscard]] BallPose ballPose(std::uint16_t frames);
+// The talk's sound (intro.md, Sound): its music starts kMusicAfter frames after line 0's last press and fades out over
+// kMusicFade frames from kFadeAfter frames after line 30's last press. Each page's press, each cursor move and each
+// menu's choice play kSelectSound; the ball plays kBallSound and its Pokémon's cry on these frames from its press.
+inline constexpr std::uint16_t kTalkMusic = 0x405, kSelectSound = 0x5DC, kBallSound = 0x706;
+inline constexpr std::uint8_t kMusicAfter = 6, kFadeAfter = 4;
+inline constexpr std::uint16_t kMusicFade = 50, kBallSoundFrame = 23, kBallCryFrame = 127;
 // The sixteenths of the way a fade of 16 steps of 2 frames from `from` has gone on frame `at`.
 [[nodiscard]] std::uint8_t changeLevel(std::int32_t at, std::int32_t from);
 // One frame, with the actions pressed this frame and those held. Typed letters go to the naming screen while it is

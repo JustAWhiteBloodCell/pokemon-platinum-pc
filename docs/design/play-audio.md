@@ -17,6 +17,9 @@ After each step, `apps::AudioCues::next` reads the game and what it showed the s
 - the sounds of the step: those the game asked for (`Game::heard`: the scripts' command 73, the page sound), 1537 when
   the player starts to bump into something, and the menus' (`FieldMenus::sounds`).
 
+A cue's `fadeOut` fades the field's music out over its frames and then stops it, with no music after (the intro's
+end, [intro.md](intro.md)).
+
 `apps::GameAudio::hear` takes the cue. The field's music and the battle's have a voice each; while the battle's plays,
 the field's is held where it is and goes on after the battle. It is held the same way while `ScriptState::musicPaused`
 is set (78 until 79 lets its script go on; game-scripts.md, Commands 75, 78 and 79), and the jingle plays on its own

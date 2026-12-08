@@ -189,6 +189,52 @@ void ball(const apps::IntroArt &art, const char *folder) {
 	PT_CHECK(frames == apps::kAfterLine + apps::kLeaveLine && !t.ball);
 }
 
+// The talk's sound (intro.md, Sound): each page's press, the music after line 0, a menu's moves and choice, the ball's
+// sound and its Pokémon's cry.
+void sound(const apps::IntroArt &art) {
+	using K = apps::TalkOp::Kind;
+	using Sounds = std::vector<std::uint16_t>;
+	input::Actions confirm, down;
+	confirm.set(static_cast<std::size_t>(Action::Confirm));
+	down.set(static_cast<std::size_t>(Action::Down));
+	apps::IntroTalk t = apps::startTalk();
+	int presses = 0;
+	while (t.line != 1u && !t.musicIn && presses < 20) {
+		settle(t, art);
+		apps::stepTalk(t, confirm, art);
+		PT_CHECK(t.sounds == Sounds{apps::kSelectSound} && !t.musicStarts);
+		++presses;
+	}
+	PT_CHECK(presses == static_cast<int>(apps::pagesOf(art.talk[0])) && t.musicIn);
+	for (int f = 1; f < apps::kMusicAfter; ++f) {
+		apps::stepTalk(t, {}, art);
+		PT_CHECK(!t.musicStarts && t.sounds.empty());
+	}
+	apps::stepTalk(t, {}, art);
+	PT_CHECK(t.musicStarts && !t.musicIn);
+	(void)until(t, art, K::InfoMenu);
+	apps::stepTalk(t, down, art);
+	PT_CHECK(t.sounds == Sounds{apps::kSelectSound} && t.cursor == 1);
+	apps::stepTalk(t, down, art);
+	apps::stepTalk(t, confirm, art);
+	PT_CHECK(t.sounds == Sounds{apps::kSelectSound} && !t.menuOpen);
+	(void)until(t, art, K::Ball);
+	apps::stepTalk(t, confirm, art);
+	PT_CHECK(t.ball == 0 && t.sounds.empty());
+	Sounds heard;
+	std::optional<std::uint16_t> cryAt;
+	for (std::uint16_t f = 1; f <= apps::kBallSettled; ++f) {
+		apps::stepTalk(t, {}, art);
+		PT_CHECK(t.sounds.empty() || (f == apps::kBallSoundFrame && t.sounds == Sounds{apps::kBallSound}));
+		heard.insert(heard.end(), t.sounds.begin(), t.sounds.end());
+		if (t.cry) {
+			PT_CHECK(*t.cry == apps::kBallSpecies && !cryAt);
+			cryAt = f;
+		}
+	}
+	PT_CHECK(heard == Sounds{apps::kBallSound} && cryAt == apps::kBallCryFrame);
+}
+
 void write(const char *folder, const char *name, const render::Picture &p) {
 	if (std::FILE *f = std::fopen((std::string(folder) + "/" + name + ".ppm").c_str(), "wb")) {
 		std::fprintf(f, "P6 %u %u 255\n", p.extent.width, p.extent.height);
@@ -222,6 +268,7 @@ void playersRom() {
 	timing(*art);
 	changes(*art);
 	ball(*art, folder);
+	sound(*art);
 	apps::IntroTalk t = apps::startTalk();
 	PT_CHECK(t.figure == apps::Figure::None && !t.lit && t.line == 0);  // the first line on black
 	settle(t, *art);
@@ -300,9 +347,16 @@ void playersRom() {
 	PT_CHECK(t.line == 30 && t.figure == apps::Figure::Rowan);
 	input::Actions confirm;
 	confirm.set(static_cast<std::size_t>(Action::Confirm));
+	// Line 30's last press fades the music kFadeAfter frames on.
+	int sinceSound = -1, fades = 0;
 	while (!t.done && !t.closing) {
 		apps::stepTalk(t, apps::talkBusy(t, *art) ? input::Actions{} : confirm, *art);
+		sinceSound = t.sounds == std::vector<std::uint16_t>{apps::kSelectSound} ? 0 : sinceSound + 1;
+		if (t.musicFades) {
+			PT_CHECK(sinceSound == apps::kFadeAfter && fades++ == 0);
+		}
 	}
+	PT_CHECK(fades == 1);
 	for (std::uint16_t k = 0; k < apps::kShrinkSteps.size(); ++k) {
 		while (*t.closing < apps::kShrinkSteps[k]) {
 			apps::stepTalk(t, {}, *art);

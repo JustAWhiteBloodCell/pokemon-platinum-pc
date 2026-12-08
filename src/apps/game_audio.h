@@ -28,6 +28,7 @@ struct AudioCue {
 	bool stopped = false;                 // a script stopped the field's music (81); a later `music` starts it anew
 	std::uint8_t volume = script::fullVolume;  // the field music's volume from the scripts (84 and 85), 0-127
 	bool restart = false;  // a script starts the field's music again from its beginning (82)
+	std::uint16_t fadeOut = 0;  // frames the field's music fades out over, then stops; 0 for none
 	// A volume 643 asked for since the last cue, for the player of its sequence (play-audio.md, Volume)
 	std::optional<script::SequenceVolume> sequenceVolume{};
 	bool operator==(const AudioCue &) const = default;

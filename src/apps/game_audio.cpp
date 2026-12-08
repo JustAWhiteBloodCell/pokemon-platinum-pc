@@ -170,6 +170,11 @@ Result<void> GameAudio::hear(const AudioCue &cue) {
 		music_.reset();
 		fadeTotal_ = fadeLeft_ = 0;
 	}
+	if (cue.fadeOut != 0 && field_) {
+		music_.reset();
+		fadeTotal_ = static_cast<std::uint64_t>(cue.fadeOut * audio::kSampleRate / kFramesPerSecond);
+		fadeLeft_ = fadeTotal_;
+	}
 	if (cue.music && cue.music != music_) {
 		music_ = cue.music;
 		// The music before fades out, then the new one starts from the render that ends the fade.
@@ -239,7 +244,10 @@ Result<void> GameAudio::render(std::span<std::int16_t> stereo) {
 		out = add(*field_, sum, gain * volume_ / script::fullVolume);
 		if (fadeTotal_ != 0) {
 			fadeLeft_ -= std::min<std::uint64_t>(fadeLeft_, stereo.size() / 2);
-			if (fadeLeft_ == 0 && music_) {
+			if (fadeLeft_ == 0 && !music_) {
+				fadeTotal_ = 0;
+				field_.reset();
+			} else if (fadeLeft_ == 0 && music_) {
 				fadeTotal_ = 0;
 				auto made = voice(*music_);
 				field_.reset();
