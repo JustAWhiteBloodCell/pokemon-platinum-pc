@@ -1976,6 +1976,12 @@ float surfRise(std::uint64_t frames) {
 	return step <= 12 ? 8 + step / 4 : 11 - (step - 12) / 4;
 }
 
+float jumpHeight(std::uint16_t frame) {
+	static constexpr float heights[] = {0, 6, 8, 10, 11, 12, 12, 12, 11, 10, 9, 8, 6, 4};
+	const std::size_t pair = frame / 2u;  // frame 0 is the jump's first
+	return pair < std::size(heights) ? heights[pair] : 0;
+}
+
 float hopHeight(std::uint16_t frame) {
 	static constexpr float heights[] = {8, 11, 12, 11, 9, 6};
 	const std::size_t pair = frame == 0 ? 0 : (frame - 1u) / 2u;  // frame 1 is the hop's first
@@ -2542,6 +2548,8 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 	}
 	if (state.motion == sim::Motion::Hop) {
 		draw(playerLook_, state, hopHeight(state.frame));
+	} else if (state.motion == sim::Motion::Jump) {
+		draw(state.ride == sim::Ride::Bike && bikeLook_ ? *bikeLook_ : playerLook_, state, jumpHeight(state.frame));
 	} else if (state.ride == sim::Ride::Surf && surfLook_) {
 		draw(*surfLook_, state, surfRise(state.frames) - kSurfSeat);
 	} else if (state.ride == sim::Ride::Bike && bikeLook_) {

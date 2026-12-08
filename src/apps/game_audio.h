@@ -83,6 +83,8 @@ struct AudioCue {
 
 // Sequences of the sound archive (play-audio.md).
 inline constexpr std::uint16_t kWildBattleMusic = 1116, kWildVictory = 1127, kBumpSound = 1537;
+// A ledge's jump (field-movement.md, Ledges): its sound on the jump's frame 2, and the landing's as it ends.
+inline constexpr std::uint16_t kJumpSound = 0x60B, kLandingSound = 0x647, kJumpSoundFrame = 2;
 // A trainer class's battle music and victory (play-audio.md, What the game plays).
 [[nodiscard]] std::uint16_t trainerBattleMusic(std::uint8_t trainerClass);
 [[nodiscard]] std::uint16_t trainerVictory(std::uint8_t trainerClass);

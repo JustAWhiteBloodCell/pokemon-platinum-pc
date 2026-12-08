@@ -104,8 +104,34 @@ the check's result (`BikeCheck`) from the companion flag, flag 0x996, the own ti
 (`kBikeLooks`), gives the rules a new B press as `FieldInput::shift`, reads and saves the gear with the save, and plays
 200's music. Not made (O112): Y in play and the save's registered item, the refusal's messages, the bag's USE and
 REGISTER; the check's tests of the player's bit 8 and the narrow bridges; the sounds;
-Cycling Road's slope, mud, ramps, narrow bridges and ledges on the bike; getting off on entering a zone where the bike is
+Cycling Road's slope, mud, ramps and narrow bridges; getting off on entering a zone where the bike is
 not allowed; a save made on the bike.
+
+## Ledges
+
+`confirmed` by `tools/harness/field_ledge.py` (from the test-bed script, the player warped by command 190 to Route 201,
+zone 342, two tiles above its row of ledges at z 851, with `200 1` for the bike): a ledge tile's permission word has
+bit 15 set and behaviour 0x3B there. Walking down into it, the player jumps over it to the tile past it: two tiles in
+32 frames, from the frame the player stands in the middle of the tile before the ledge. On the bike the jump takes the
+same 32 frames in either gear; in gear 0 the level stays 2, and in gear 1 it rises a step (2 to 3, the most), and the
+next tiles are taken at the new level's pace. The player is drawn raised by 0, 6, 8, 10, 11, 12, 12, 12, 11, 10, 9, 8,
+6, 4, 0 and 0 pixels, each for two frames from the jump's first. The sound routine starts sound 0x60B on the jump's
+frame 2 and 0x647 on the frame it lands. Up from below the ledge the player does not move.
+
+`likely` from the explainer (reading the game's code; not run): behaviours 0x3A, 0x3B, 0x39 and 0x38 are jumped up,
+down, left and right, and only in that direction (the survey of the ROM's blocks finds 618 tiles of 0x3B, 65 of 0x39,
+37 of 0x38 and none of 0x3A); from any other direction the tile's bit 15 blocks as a wall. Nothing checks the
+landing tile, for people or walls. Running gives the same jump, after which the player runs on. Only the player
+jumps: people never enter a ledge tile. On landing the game starts a dust effect unless the tile is grass, water or
+similar, and a grass rustle on grass. The bike's hop over behaviours 0x5A-0x5D (Cycling Road's ramps) moves three
+tiles in 48 frames, with only the landing's sound.
+
+In the engine (`scripts/field/step.lua`, `Motion::Jump`): a ledge for the faced direction gives the jump, two tiles
+(`kLedgeTiles`) in `FRAMES.jump`, before the test for a blocked tile, with no test of the landing tile; on the bike the
+level changes as on open ground. The walk's stride animates the jump, a guess. Play draws the player raised by
+`jumpHeight` and plays the two sounds (`kJumpSound`, `kLandingSound`). Not made (O113): running into a ledge is not
+measured, as the harness's states have no running shoes; a coasting bike stops at a ledge where the game may jump;
+the dust and grass effects on landing; the bike's hop.
 
 ## Facing a field move's tile
 
@@ -342,7 +368,7 @@ For the harness, from `grass-jit.dst` (harness-rng's state, standing in the over
    [Timings](#timings). Still open from them: whether a run can start on a tile entered by a turn, and the bump's
    sound and drawing.
 6. **Blocking**: clear bit 15 under a wall and walk through it (maps.md's question); which behaviour bytes block
-   too (water, ledges, one-way tiles) and which change movement (ice, sand, tall grass).
+   too (water, one-way tiles; ledges are answered in [Ledges](#ledges)) and which change movement (ice, sand, tall grass).
 7. **Heights**: the player's y on a slope and on a bridge; which plate wins where they overlap; the grid's height
    plane and its unit.
 8. **Warps**: mats, the two stairs and doors are answered in [Warps](#warps). Open: the other behaviours under warps

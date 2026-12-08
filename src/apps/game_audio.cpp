@@ -128,6 +128,12 @@ AudioCue AudioCues::next(const Game &game, bool stepped, std::span<const std::ui
 		if (s.motion == sim::Motion::Bump && motion_ != sim::Motion::Bump) {
 			cue.sounds.push_back(kBumpSound);
 		}
+		if (s.motion == sim::Motion::Jump && s.frame == kJumpSoundFrame) {
+			cue.sounds.push_back(kJumpSound);
+		}
+		if (motion_ == sim::Motion::Jump && s.motion != sim::Motion::Jump) {
+			cue.sounds.push_back(kLandingSound);
+		}
 	}
 	cue.sounds.insert(cue.sounds.end(), more.begin(), more.end());
 	cue.paused = game.scripts().musicPaused;

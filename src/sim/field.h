@@ -27,12 +27,15 @@ using rom::Result;
 // Our own numbering, not the game's.
 enum class Facing : std::uint8_t { Up = 0, Down = 1, Left = 2, Right = 3 };  // up is -z, left is -x
 // Hop: the jump between the bank and the water, which moves a tile as a walk does (field-movement.md, Surfing).
-enum class Motion : std::uint8_t { Stand = 0, Turn = 1, Walk = 2, Run = 3, Bump = 4, Hop = 5, Push = 6 };
+// Jump: over a ledge, two tiles (field-movement.md, Ledges).
+enum class Motion : std::uint8_t { Stand = 0, Turn = 1, Walk = 2, Run = 3, Bump = 4, Hop = 5, Push = 6, Jump = 7 };
 // How the player goes: the game's player state word, 1 on the bike (field-movement.md, The bicycle) and 2 while
 // surfing (field-movement.md, Surfing).
 enum class Ride : std::uint8_t { Walk = 0, Bike = 1, Surf = 2 };
 // The bike's speed levels, 0 standing to the fastest (field-movement.md, The bicycle).
 inline constexpr std::uint8_t kBikeTopSpeed = 3;
+// The tiles a ledge's jump moves the player (field-movement.md, Ledges).
+inline constexpr std::int32_t kLedgeTiles = 2;
 
 // One of the zone's people as the field keeps them (the drawing only reads them). Placed from the
 // zone's event file on entering the zone.

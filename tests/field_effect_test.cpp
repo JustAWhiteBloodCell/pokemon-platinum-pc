@@ -26,6 +26,9 @@ void surfing() {
 	// Two frames at each height from the hop's first, then 0.
 	PT_CHECK(apps::hopHeight(1) == 8 && apps::hopHeight(2) == 8 && apps::hopHeight(3) == 11 && apps::hopHeight(5) == 12);
 	PT_CHECK(apps::hopHeight(11) == 6 && apps::hopHeight(12) == 6 && apps::hopHeight(13) == 0 && apps::hopHeight(16) == 0);
+	// A ledge's jump (field-movement.md, Ledges): 0 on its first two frames, up to 12 pixels, 0 on its last four.
+	PT_CHECK(apps::jumpHeight(0) == 0 && apps::jumpHeight(1) == 0 && apps::jumpHeight(2) == 6 && apps::jumpHeight(10) == 12);
+	PT_CHECK(apps::jumpHeight(27) == 4 && apps::jumpHeight(28) == 0 && apps::jumpHeight(31) == 0);
 	// surf_draw.py, and with `girl`: the boy sits in 178, the girl (97 or 263) in 179; other looks have no seat.
 	PT_CHECK(apps::surfLookOf(0) == 178 && apps::surfLookOf(97) == 179 && apps::surfLookOf(263) == 179);
 	PT_CHECK(!apps::surfLookOf(1).has_value());

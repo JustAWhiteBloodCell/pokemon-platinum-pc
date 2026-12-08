@@ -419,6 +419,8 @@ inline constexpr float kSurfSeat = 8;
 inline constexpr float kSurfRideSouth = 4;
 [[nodiscard]] float surfRise(std::uint64_t frames);
 [[nodiscard]] float hopHeight(std::uint16_t frame);
+// A ledge's jump: the player's height in pixels on frame `frame` of the jump (field-movement.md, Ledges).
+[[nodiscard]] float jumpHeight(std::uint16_t frame);
 
 // A person's reflection (re/field-moves.md, Reflections): the person's own picture hung upside down below a
 // reflective tile, darker, a little north of the feet, by the kind the tile's behaviour gives.

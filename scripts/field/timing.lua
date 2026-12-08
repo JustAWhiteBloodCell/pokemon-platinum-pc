@@ -19,4 +19,7 @@ FRAMES = {
 	-- the other gear's by speed level 0-3, 12, 8, 6 and 4 frames a tile.
 	bike = 5,
 	bike_speed = { [0] = 11, 7, 5, 3 },
+	-- A ledge's jump, two tiles in 32 frames, walking and on the bike at any level (field-movement.md, Ledges;
+	-- tools/harness/field_ledge.py).
+	jump = 31,
 }

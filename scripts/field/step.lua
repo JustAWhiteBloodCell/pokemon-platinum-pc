@@ -6,7 +6,7 @@
 -- zone_at(zone, x, z), warp_at(zone, x, z), warp_zone/warp_arrival/warp_x/warp_z(zone, warp), is_water(behaviour),
 -- gym_blocks(zone, x, z, count).
 
-local STAND, TURN, WALK, RUN, BUMP, HOP, PUSH = 0, 1, 2, 3, 4, 5, 6
+local STAND, TURN, WALK, RUN, BUMP, HOP, PUSH, JUMP = 0, 1, 2, 3, 4, 5, 6, 7
 local ON_FOOT, BIKE, SURFING = 0, 1, 2
 local STEADY, SPEEDING = 0, 1  -- the bike's gears
 local MOVING = 2  -- the steady gear's speed level while it moves, as the game keeps it
@@ -24,6 +24,10 @@ local TILE_Z_SHIFT = 16  -- a moved warp's tile, x | z << 16
 -- Tiles whose warp is taken by walking off them in one direction, not by stepping on: the exit mat (down) and the two
 -- kinds of stairs (field-movement.md, Warps: confirmed for the mat, likely for the stairs).
 local EXITS = { [0x65] = DOWN, [0x5E] = RIGHT, [0x5F] = LEFT }  -- behaviour -> the direction that takes the warp
+-- Ledges: the tile is jumped over, two tiles in all, in the one direction it names, walking or on the bike
+-- (field-movement.md, Ledges: confirmed for 0x3B down; the other three are the explainer's reading).
+local LEDGES = { [0x3A] = UP, [0x3B] = DOWN, [0x39] = LEFT, [0x38] = RIGHT }  -- behaviour -> the way it is jumped
+local LEDGE_TILES = 2  -- tiles a jump moves
 
 local DX = { [UP] = 0, [DOWN] = 0, [LEFT] = -1, [RIGHT] = 1 }
 local DZ = { [UP] = -1, [DOWN] = 1, [LEFT] = 0, [RIGHT] = 0 }
@@ -127,6 +131,7 @@ end
 local ADVANCE = {
 	[WALK] = stride,
 	[RUN] = stride,
+	[JUMP] = stride,
 	[TURN] = function(state)
 		if odd(state) and state.cycle < HALF then state.cycle = state.cycle + TURN_STEP end
 	end,
@@ -202,11 +207,12 @@ function step(state, input)
 		state.frame = state.frame + 1
 		advance(state)
 		if state.frame < state.length then return end
-		local moved = state.motion == WALK or state.motion == RUN or state.motion == HOP
+		local tiles = (state.motion == WALK or state.motion == RUN or state.motion == HOP) and 1
+			or state.motion == JUMP and LEDGE_TILES or 0
 		begin(state, STAND, 0)
-		if moved then
-			state.x = state.x + DX[state.facing]
-			state.z = state.z + DZ[state.facing]
+		if tiles > 0 then
+			state.x = state.x + DX[state.facing] * tiles
+			state.z = state.z + DZ[state.facing] * tiles
 			arrive(state, input)
 		end
 		return
@@ -265,6 +271,12 @@ function step(state, input)
 		else
 			begin(state, HOP, FRAMES.hop)
 		end
+	elseif LEDGES[behaviour(state.zone, tx, tz)] == dir then
+		-- On the bike the level changes as over open ground (pedal).
+		if state.ride == BIKE then
+			state.speed = state.gear == STEADY and MOVING or math.min(state.speed + 1, TOP_SPEED)
+		end
+		begin(state, JUMP, FRAMES.jump)
 	elseif blocked(state.zone, tx, tz, input) or water(state.zone, tx, tz) then
 		state.speed = 0
 		begin(state, BUMP, FRAMES.bump)

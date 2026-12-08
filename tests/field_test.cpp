@@ -64,6 +64,8 @@ public:
 			b->permissions[10 * 32 + 24] = 0x8013;
 			// Grass too deep for the bike (behaviour 3) at (6, 20).
 			b->permissions[20 * 32 + 6] = 0x0003;
+			// A ledge jumped down (behaviour 0x3B, bit 15 set as in the game's) at (14, 16).
+			b->permissions[16 * 32 + 14] = 0x803B;
 			// A wall of three for facing up at (30, 8)-(30, 10).
 			for (std::size_t z = 8; z <= 10; ++z)
 				b->permissions[z * 32 + 30] = 0x004B;
@@ -1168,6 +1170,50 @@ void bike() {
 	PT_CHECK(r.hold(left) == 16);
 }
 
+// Ledges (field-movement.md, Ledges): down onto a 0x3B tile jumps two tiles in 32 frames, walking or on the bike, and
+// the bike's speeding gear gains a level; up from below, or onto it from the side, is a bump.
+void ledges() {
+	Run r;
+	// The next step reads the pad (the field reads it on even frames).
+	const auto ready = [&] {
+		if (r.state.frames % 2 == 0)
+			r.step({});
+	};
+	r.state = {0, 14, 14, 0, Facing::Down, Motion::Stand, 0, 0, 1};
+	ready();
+	PT_CHECK(r.hold(down) == 16 && r.state.z == 15);
+	ready();
+	r.step(down);
+	constexpr std::int32_t tile = sim::FieldWorld::kTileUnits;
+	PT_CHECK(r.state.motion == Motion::Jump && sim::position(r.state)[2] == 15 * tile + tile / 2);
+	int taken = 1;
+	for (; taken < 16; ++taken)
+		r.step(down);
+	const auto over = sim::position(r.state)[2];
+	PT_CHECK(over > 16 * tile && over < 17 * tile);  // halfway, over the ledge
+	PT_CHECK(sim::load(sim::save(r.state)) == r.state);
+	while (r.state.motion != Motion::Stand) {
+		r.step(down);
+		++taken;
+	}
+	PT_CHECK(taken == 32 && r.state.z == 17);
+	ready();
+	PT_CHECK(r.hold(up) == 6 && r.state.facing == Facing::Up);
+	ready();
+	PT_CHECK(r.hold(up) == 34 && r.state.z == 17);  // a bump
+	r.state = {0, 13, 16, 0, Facing::Right, Motion::Stand, 0, 0, 1};
+	ready();
+	PT_CHECK(r.hold(right) == 34 && r.state.x == 13);
+	r.state = {0, 14, 13, 0, Facing::Down, Motion::Stand, 0, 0, 1};
+	r.scripts.bikeAsked = true;
+	PT_CHECK(r.world.place(r.state, r.scripts).has_value() && r.state.ride == sim::Ride::Bike);
+	r.step({0, 0, true, true});  // the speeding gear
+	PT_CHECK(r.state.fastGear);
+	ready();
+	PT_CHECK(r.hold(down) == 12 && r.hold(down) == 8 && r.state.z == 15 && r.state.speed == 2);
+	PT_CHECK(r.hold(down) == 32 && r.state.z == 17 && r.state.speed == sim::kBikeTopSpeed);
+}
+
 // The Bicycle's check and use (field-movement.md, The bicycle): someone with the player, then the flag that keeps the
 // player on, then deep grass, a zone without the bike's bit or surfing refuse it; using it gets on with the bike's
 // music, and again gets off.
@@ -1457,6 +1503,7 @@ int main() {
 	surfing();
 	bike();
 	bicycle();
+	ledges();
 	doors();
 	saveAndLoad();
 	turnsThenWalks();
