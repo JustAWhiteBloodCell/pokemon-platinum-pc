@@ -271,6 +271,12 @@ void goodsShopClosed() {
 	PT_CHECK(!scripts.goodsShop);
 }
 
+// The battle's outcomes as the game's words: a catch 4 and a run 5 (tools/harness/view_battle_caught.py).
+void battleWords() {
+	PT_CHECK(apps::battleResult(sim::wild::Outcome::Won) == 1 && apps::battleResult(sim::wild::Outcome::Lost) == 2);
+	PT_CHECK(apps::battleResult(sim::wild::Outcome::Caught) == 4 && apps::battleResult(sim::wild::Outcome::Ran) == 5);
+}
+
 // A Great Marsh step, as tools/harness/field_marsh_steps.py saw it: nothing without flag 0x967; with it a step, the
 // visit's end at 500, and with no balls the end and no step.
 void marshStepped() {
@@ -1212,7 +1218,7 @@ void grassToBattle(const rom::Image &image) {
 			return;
 		}
 	}
-	PT_CHECK(!t.battle() && !t.scripts().battle && t.scripts().battleResult == static_cast<std::uint32_t>(*t.wild().last));
+	PT_CHECK(!t.battle() && !t.scripts().battle && t.scripts().battleResult == apps::battleResult(*t.wild().last));
 	std::printf("play_test: trainer %u's battle from a script's request, result %u in %d turn(s)\n", chosen,
 				t.scripts().battleResult, turns);
 	// A script's gift (150): it joins the party on the next frame and the scripts learn it was added; with six in the
@@ -1369,7 +1375,7 @@ void doublesThrough(const rom::Image &image) {
 		}
 	}
 	PT_CHECK(!g.doubles() && g.wild().last == sim::wild::Outcome::Won && replaced == 1);
-	PT_CHECK(g.scripts().battleResult == static_cast<std::uint32_t>(sim::wild::Outcome::Won) && !g.scripts().battle);
+	PT_CHECK(g.scripts().battleResult == script::battleEnd::kWon && !g.scripts().battle);
 	PT_CHECK(g.wild().party[0].hp == 0 && g.wild().party[2].hp > 0);
 	std::printf("play_test: trainer %u's double battle played through: won in %d turns, %d member sent in\n", trainer,
 	            turns, replaced);
@@ -2257,6 +2263,7 @@ void playersRom() {
 	boxSlotsCounted();
 	goodsShopClosed();
 	marshStepped();
+	battleWords();
 	ropeWhitened();
 	conditionsGiven();
 	fromSave(*image, options);

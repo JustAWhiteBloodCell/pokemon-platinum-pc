@@ -1409,8 +1409,8 @@ rom::Result<void> Game::afterTurn(sim::wild::State wild) {
 	sim::FieldState state = state_;
 	script::ScriptState scripts = scripts_;
 	if (asked && !on && wild.last) {
-		// The script's wait ends, with the result 236 and 237 read: 1 won, 2 lost (game-scripts.md).
-		scripts.battleResult = static_cast<std::uint32_t>(*wild.last);
+		// The script's wait ends, with the result 236, 237 and 700 read (game-scripts.md).
+		scripts.battleResult = battleResult(*wild.last);
 		scripts.battle.reset();
 	} else if (!on && wild.last == sim::wild::Outcome::Lost) {
 		if (auto woke = whiteOut(wild, state, scripts); !woke) {
@@ -1729,6 +1729,20 @@ rom::Result<std::vector<std::uint32_t>> doorModels(const rom::Image &image) {
 		out.push_back(rom::le32(*bytes, i * sizeof(std::uint32_t)));
 	}
 	return out;
+}
+
+std::uint32_t battleResult(sim::wild::Outcome outcome) {
+	switch (outcome) {
+	case sim::wild::Outcome::Won:
+		return script::battleEnd::kWon;
+	case sim::wild::Outcome::Lost:
+		return script::battleEnd::kLost;
+	case sim::wild::Outcome::Ran:
+		return script::battleEnd::kRan;
+	case sim::wild::Outcome::Caught:
+		return script::battleEnd::kCaught;
+	}
+	return script::battleEnd::kWon;
 }
 
 rom::Result<std::optional<std::uint16_t>> marshStep(script::ScriptState &scripts) {

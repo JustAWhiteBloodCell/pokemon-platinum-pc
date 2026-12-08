@@ -101,6 +101,10 @@ struct PlayOptions {
 // opens, with nothing bought, and its script goes on the frame after (O125).
 void closeGoodsShop(script::ScriptState &scripts);
 
+// The game's word for a battle's outcome, which 236, 237 and 700 read (script::battleEnd; game-scripts.md, Command
+// 700): a catch 4 and a run 5, as tools/harness/view_battle_caught.py saw the battle's own result.
+[[nodiscard]] std::uint32_t battleResult(sim::wild::Outcome outcome);
+
 // A Great Marsh visit's end by steps or balls (game-scripts.md, Commands 514 and 795): kMarshTimeUpScript once a step
 // brings the steps to kMarshStepLimit, kMarshNoBallsScript for a step taken with no balls left.
 inline constexpr std::uint16_t kMarshStepLimit = 500, kMarshTimeUpScript = 8801, kMarshNoBallsScript = 8802;
