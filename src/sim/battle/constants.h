@@ -57,6 +57,7 @@ enum class Effect : std::uint16_t {
 	LockOn = 94,
 	MeanLook = 106,
 	Foresight = 113,
+	Imprison = 192,  // the user's moves blocked for its foes while it stays in
 	Pursuit = 128,  // double power at a battler switching out
 	FutureSight = 148,  // damage worked out now, dealt to the slot two turns' ends later
 	PriorityDamage = 103,  // Quick Attack: plain damage at the record's priority
@@ -147,6 +148,8 @@ enum class MoveId : std::uint16_t {
 	SeismicToss = 69,
 	NightShade = 101,
 	FutureSight = 248,
+	HelpingHand = 270,
+	Imprison = 286,
 	DoomDesire = 353,
 	Discharge = 435,
 };
@@ -175,6 +178,9 @@ inline constexpr std::uint32_t kTrapTurn = 0x2000, kTrapTurns = 0xE000, kCurled 
 inline constexpr std::uint32_t kFocused = 0x00100000, kHeld = 0x04000000, kIdentified = 0x20000000;
 inline constexpr std::uint32_t kBideStart = 2 * kBideTurn;  // Bide's two turns of storing (battle.md, Bide)
 inline constexpr unsigned kTrapShift = 13;                 // the hold's counter, bits 13-15
+// The move-effect word, battler +0x80 (battle.md, Battlers): Imprison's mark on its user, and the mark every use of it
+// leaves on both foes (battle.md, Imprison).
+inline constexpr std::uint32_t kImprisoning = 0x2000, kImprisonSeen = 0x40000000;
 
 // Stat stages (battle.md, Stages): 0-12, 6 neutral.
 inline constexpr std::uint8_t kMinStage = 0, kNeutralStage = 6, kMaxStage = 12;

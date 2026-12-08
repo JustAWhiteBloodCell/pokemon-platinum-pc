@@ -422,6 +422,8 @@ bool readBattler(std::istringstream &in, Battler &b) {
 	for (std::size_t i = 0; i < 6; ++i)
 		b.effort[i] = std::uint8_t(v[33 + i]);
 	b.trainerId = v[39];
+	if (unsigned effects = 0; in >> effects)  // the move-effect word, in records made since Imprison
+		b.moveEffects = effects;
 	return true;
 }
 

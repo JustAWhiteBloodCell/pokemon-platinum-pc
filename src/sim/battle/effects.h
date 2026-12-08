@@ -87,6 +87,10 @@ void let(BattleState &state, std::uint8_t battler);
 // The Lock-On on `battler` and by it end, as it leaves (battle.md, Lock-On).
 void unlock(BattleState &state, std::uint8_t battler);
 
+// Whether move `move` is blocked for `battler`: a battler on the other side has Imprison's mark and knows it, standing or
+// not (battle.md, Imprison).
+[[nodiscard]] bool imprisoned(const BattleState &state, std::uint8_t battler, std::uint16_t move);
+
 // Whether the engine plays move `move`: a handler for its effect that plays its target field. Refused with the effect
 // or target field named.
 [[nodiscard]] Result<void> played(std::uint16_t move, const Data &data);

@@ -252,6 +252,18 @@ Result<Decision> switchTest(BattleState &state, const Data &data) {
 
 namespace {
 
+// The AI's choice with a move Imprison blocks is refused: the game leaves it out of the choice in a way not measured
+// (battle.md, Imprison).
+Result<void> unblocked(const BattleState &state, std::uint8_t battler) {
+	for (std::uint16_t m : state.battlers[battler].moves) {
+		if (m != 0 && imprisoned(state, battler, m)) {
+			return fail(std::format("battle: the AI's choice for battler {} with move {} blocked by Imprison is not "
+			                        "measured", battler, m));
+		}
+	}
+	return {};
+}
+
 // What flag 0 reads of the lasting effects for `self` scoring against `target`.
 Lasting lastingFor(const BattleState &state, std::uint8_t self, std::uint8_t target) {
 	return {.chanting = state.chant[self % 2] != 0, .targetLocked = state.locked[target] != 0,
@@ -409,6 +421,9 @@ Result<std::size_t> nextMember(std::span<const Battler> party, const Battler &fa
 }
 
 Result<std::uint8_t> chooseEnemy(BattleState &state, const Data &data) {
+	if (auto r = unblocked(state, 1); !r) {
+		return std::unexpected(r.error());
+	}
 	if (state.kind == Kind::Trainer) {
 		return chooseTrainer(state, data, nullptr);
 	}
@@ -488,15 +503,15 @@ Result<void> measuredStatMove(const Battler &self, const Battler &target, const 
                               const Data &data);
 
 // The effects the AI is measured with only under flags 0, 1, 5 and 7 (battle.md: Swift; Lucky Chant; Lock-On;
-// Teleport; Brave Bird; Close Combat; Double Hit).
+// Teleport; Brave Bird; Close Combat; Double Hit; Imprison).
 constexpr std::array kChantFlagsOnly{Effect::NeverMiss,   Effect::LuckyChant,       Effect::LockOn,    Effect::Teleport,
                                      Effect::RecoilThird, Effect::LowerOwnDefences, Effect::DoubleHit, Effect::Foresight,
                                      Effect::MeanLook,    Effect::Haze,             Effect::CrashOnMiss, Effect::Pursuit,
-                                     Effect::FutureSight};
+                                     Effect::FutureSight, Effect::Imprison};
 // The status moves the AI is measured with (battle.md, The enemy's choice).
 constexpr std::array kStatusMeasured{Effect::Confuse,  Effect::PutToSleep, Effect::Paralyse, Effect::Bide,
                                      Effect::LuckyChant, Effect::LockOn,  Effect::Teleport, Effect::Foresight,
-                                     Effect::MeanLook,  Effect::Haze};
+                                     Effect::MeanLook,  Effect::Haze,       Effect::Imprison};
 
 Result<void> measured(const Battler &self, const Battler &target, std::uint16_t id, const Move &m, std::uint32_t flags,
                       const Data &data) {
@@ -607,7 +622,7 @@ bool hazeChangesNothing(const Scoring &c) {
 }
 
 // Flag 0's moves that cannot work, each with the test that says so and what it loses (battle.md: Teleport; Lucky
-// Chant; Lock-On; Foresight; Mean Look; Haze; Future Sight). Future Sight's test comes after the chart's, which ends
+// Chant; Lock-On; Foresight; Mean Look; Haze; Future Sight; Imprison). Future Sight's test comes after the chart's, which ends
 // flag 0 at a type it cannot touch.
 using UselessTest = bool (*)(const Scoring &, const Move &);
 struct Useless {
@@ -615,7 +630,7 @@ struct Useless {
 	UselessTest test;
 	int change = score::kUseless;
 };
-const std::array<Useless, 7> kUselessWhen{{
+const std::array<Useless, 8> kUselessWhen{{
 	{Effect::Teleport, [](const Scoring &, const Move &) { return true; }},
 	{Effect::LuckyChant, [](const Scoring &c, const Move &) { return c.chanting; }},
 	{Effect::LockOn,
@@ -628,6 +643,10 @@ const std::array<Useless, 7> kUselessWhen{{
 	{Effect::FutureSight,
 	 [](const Scoring &c, const Move &m) { return c.foreseeing && !untouched(m, c.target, c.data.types); },
 	 score::kForeseen},
+	{Effect::Imprison,
+	 [](const Scoring &c, const Move &) {
+		 return (c.self.moveEffects & kImprisoning) == 0 && (c.target.moveEffects & kImprisonSeen) != 0;
+	 }},
 }};
 
 // Flag 0: a move that cannot work loses (battle.md, The enemy's choice; Confusion; Sleep; Teleport; Lucky Chant;
@@ -670,6 +689,9 @@ Result<void> scoreBasic(Scoring &c, std::size_t s, const Move &m) {
 // Flag 1: a knock-out gains, a weaker move loses (battle.md, Flag 1).
 Result<void> scoreAttack(Scoring &c, std::size_t s, const Move &m) {
 	if (!aiDamaging(m)) {
+		if (typeScore(m.type, c.target.types, c.data.types, kNeutralScore) == kFourTimesScore) {
+			return fail("battle: trainer AI flag 1 with a status move of a four-times effective type is not measured");
+		}
 		return {};
 	}
 	if (c.estimated[s] >= c.target.hp) {
@@ -787,6 +809,14 @@ constexpr std::array<std::pair<MoveId, PartnerTerm>, 2> kPartnerTerms{
 
 // Flag 7: the strongest move, then effectiveness as 40 × the chart's factors (battle.md, Flag 7).
 Result<void> scoreStrongest(Scoring &c, std::size_t s, const Move &m) {
+	const auto partnerHelps = [&] {
+		return c.partner != nullptr &&
+		       std::ranges::find(c.partner->moves, raw(MoveId::HelpingHand)) != c.partner->moves.end();
+	};
+	if (m.kind == MoveKind::Status && partnerHelps()) {
+		return fail("battle: trainer AI flag 7 with a status move beside a partner that knows Helping Hand is not "
+		            "measured");
+	}
 	if (statLowering(m) || !aiDamaging(m)) {
 		return {};
 	}
@@ -989,6 +1019,9 @@ Result<Aim> bestAgainst(BattleState &state, std::uint8_t battler, std::uint8_t i
 Result<Choice> chooseEnemy(BattleState &state, std::uint8_t battler, const Data &data) {
 	if (state.count != 4 || battler % 2 == 0 || !standing(state, battler)) {
 		return fail(std::format("battle: battler {} is not a standing enemy", battler));
+	}
+	if (auto r = unblocked(state, battler); !r) {
+		return std::unexpected(r.error());
 	}
 	state.rng.next();  // the foe pick; the choice does not read it
 	for (std::size_t i = 0; i < kAiValues; ++i) {

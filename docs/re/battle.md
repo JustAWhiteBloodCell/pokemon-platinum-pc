@@ -39,6 +39,7 @@ one for a stat-lowering move).
 | 0x68 | 4 | Personality value | `likely` |
 | 0x6C | 4 | Status: 0x40 paralysed (Paralysis); bits 0-2 the sleep counter (Sleep); 0x08 poisoned, 0x10 burned (Burn and poison) | `confirmed` for these; other bits not read |
 | 0x70 | 4 | Condition: bits 0-2 the confusion counter (Confusion); bits 8-9 Bide's counter and 0x1000 its lock (Bide); bits 13-15 the hold's counter (Wrap and Bind); 0x40000000 set by Defense Curl (effect 156; guess: Rollout's doubling) | `confirmed` for bits 0-2, 8-9, 0x1000, 13-15 and that Defense Curl sets 0x40000000 (stat-defense-curl cases); other bits not read |
+| 0x80 | 4 | Move effects: 0x2000 Imprison's user, 0x40000000 the mark every Imprison leaves on its foes (Imprison) | `confirmed` for these two (imprison cases); other bits not read |
 
 ## The turn's chosen actions
 
@@ -624,6 +625,26 @@ the AI's choices in the cases above agree with it.
 the target out, a Future Sight due on a slot or from a user that is down, two landing at one turn's end, flag 7 beside
 a partner that knows Future Sight or Doom Desire, and the trainer's AI with effect 148 under flags past 0, 1, 5 and 7.
 The explainer reads the slot's countdown as kept by the slot, so a newcomer takes the hit (`likely`, no case).
+
+## Imprison
+
+**Effect 192** (Imprison, move 286) makes no draw. Every use, even one that fails, sets bit 0x40000000 of the move-effect
+word (+0x80) of each battler on the other side. It fails when the user's word already has 0x2000, or when no battler
+on the other side, standing or not, knows one of the user's moves; else it sets 0x2000 on the user. It passes for its
+message when it works and at its end, as Lucky Chant. While the user has 0x2000, a battler on its other side cannot
+choose a move the user knows. A switch or a faint clears the word. `confirmed`: `battle_doubles.py`'s imprison cases.
+In imprison-foes, Magnemite's Imprison fails (no player battler knows Pound) and Ralts' works (they know Growl), so the
+player battlers carry 0x40000000 and Ralts 0x2000. In imprison-player, both player battlers use it at foes that know
+none of their moves, so it always fails. 12 cases, 54 of 54 turns the same, the +0x80 word recorded each turn.
+
+**The AI.** Flag 0 gives -10 when the target has 0x40000000 and the AI's own word has no 0x2000; with 0x2000 it
+changes nothing. This is the explainer's reading (`likely`), and the AI's choices in the cases agree with it.
+
+**Not measured, refused by the engine:** a battler choosing while one of its moves is blocked (the game leaves the
+move out of the choice; for the player the move cannot be picked), a move blocked after it was chosen (the game shows
+a message in its place), a Baton Pass, and the trainer's AI with effect 192 under flags past 0, 1, 5 and 7. For all
+status moves, the engine also refuses two terms it has not measured: flag 1 at a target the move's type hits four
+times over, and flag 7 beside a partner that knows Helping Hand.
 
 ## Swift
 
@@ -1358,10 +1379,10 @@ moves, 63 recoils, 122 losses to poison or a burn, 67 to a hold, 81 stat drops b
 48 cases, 18 moves used by the player, and the wild Starly's or the trainer's stat moves (flags 0x23). Last run:
 **408 of 408 turns the same**.
 
-**Move coverage.** Single battles play 216 of the ROM's 470 move records: 141 damaging moves (among them effects 0,
+**Move coverage.** Single battles play 217 of the ROM's 470 move records: 141 damaging moves (among them effects 0,
 103, 6, 76, 3, 31, 48, 17, 2, 4, 125, 150, 42, 68-73, 146, 274, 198, 229, 44, 45 and 128), the 34 stat-stage moves, the 3 of effect 49, the 10 of
 effects 1 and 67, the 2 of effect 87, SonicBoom, the 12 of effect 29, Bide, Lucky Chant, Lock-On, Teleport, and the 6 of
-effects 113, 106 and 25, and the 2 of effect 148 (Future Sight, Doom Desire) (wild_test's moveSurvey prints the
+effects 113, 106 and 25, the 2 of effect 148 (Future Sight, Doom Desire), and Imprison (wild_test's moveSurvey prints the
 count). `tests/wild_test.cpp` (moveSurvey, with PT_ROM) counts which effects the early game's Pokémon use:
 273 wild Pokémon (grass slots of level 15 or less, their last four moves) and 414 trainers' Pokémon (trainers whose
 Pokémon are all level 22 or less). A Pokémon counts once per effect. The most used: plain damage 430, effect 19
@@ -1522,9 +1543,9 @@ the Turtwigs (Grass), 60 turns, 120 enemy choices the same; for the double step:
 (Fire) against the Turtwigs, 30 turns, 60 enemy choices the same. The four-times step is `likely`. The ally at 0% is `likely` (no case has a fallen player battler then).
 
 **The ROM's trainers.** `battle_doubles_test` (with PT_ROM) lists, for each of the 28 trainers of battle kind 2, the
-moves a double battle does not play and the AI's refusals on its first choice. 17 have none: 15, 75, 112, 155, 165,
-182, 207, 223, 290, 368, 533, 795-798, 883 and 884. The rest use, most often, effects 148, 192 and 265 (3 trainers
-each), and other effects (1 or 2 each).
+moves a double battle does not play and the AI's refusals on its first choice. 21 have none: 15, 55, 75, 112, 155,
+165, 182, 207, 223, 237, 290, 368, 533, 534, 795-798 and 883-885. The rest use, most often, effects 252 and 265 (2 or 3
+trainers), and other effects (1 or 2 each).
 `tests/play_test.cpp` (doublesThrough) plays trainer 112's battle from a script's request through `apps::Game`, as
 pt_play does, against three level 30 Turtwigs, the first at 1 HP: a win in 3 turns, the third Turtwig sent in for
 the first, the result given to the scripts. Synthetic members and a pinned seed: the game's own run of it is not

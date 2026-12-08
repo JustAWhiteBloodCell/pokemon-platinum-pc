@@ -258,6 +258,16 @@ bool standing(const BattleState &state, std::uint8_t battler) {
 	return battler < state.count && state.battlers[battler].hp > 0;
 }
 
+bool imprisoned(const BattleState &state, std::uint8_t battler, std::uint16_t move) {
+	for (std::size_t b = (battler + 1u) % 2; b < state.count; b += 2) {
+		const Battler &foe = state.battlers[b];
+		if ((foe.moveEffects & kImprisoning) != 0 && std::ranges::find(foe.moves, move) != foe.moves.end()) {
+			return true;
+		}
+	}
+	return false;
+}
+
 std::uint8_t passDraws(const BattleState &state) {
 	std::uint8_t n = 0;
 	for (std::uint8_t b = 0; b < state.count; ++b) {
@@ -381,6 +391,7 @@ Result<void> fainted(Context &c, std::uint8_t target) {
 	}
 	foe.stages.fill(kNeutralStage);
 	foe.condition = 0;
+	foe.moveEffects = 0;
 	let(s, target);
 	s.trapper[target] = kNoBattler;
 	return target % 2 == 1 ? giveExperience(s, foe, c.data, c.turn) : Result<void>{};
@@ -967,6 +978,32 @@ Result<void> playFutureSight(Context &c) {
 	return {};
 }
 
+// Imprison (battle.md, Imprison): no draw. Both foes take a mark whether it works or not; it fails when the user has
+// Imprison's mark already, or when no battler on the other side knows one of the user's moves.
+Result<void> playImprison(Context &c) {
+	BattleState &s = c.state;
+	Battler &self = s.battlers[c.who];
+	const auto sharesMove = [&](const Battler &foe) {
+		return std::ranges::any_of(foe.moves, [&](std::uint16_t m) {
+			return m != 0 && std::ranges::find(self.moves, m) != self.moves.end();
+		});
+	};
+	bool shared = false;
+	for (std::size_t b = (c.who + 1u) % 2; b < s.count; b += 2) {
+		s.battlers[b].moveEffects |= kImprisonSeen;
+		shared = shared || sharesMove(s.battlers[b]);
+	}
+	Action a = actionOf(c, c.who);
+	a.hit = (self.moveEffects & kImprisoning) == 0 && shared;
+	if (a.hit) {
+		self.moveEffects |= kImprisoning;
+		pass(s);
+	}
+	c.turn.actions.push_back(a);
+	pass(s);
+	return {};
+}
+
 // Haze: no draw and no failure; every battler's stages back to neutral and Focus Energy cleared (battle.md, Haze).
 Result<void> playHaze(Context &c) {
 	for (std::uint8_t b = 0; b < c.state.count; ++b) {
@@ -1026,9 +1063,10 @@ const Family kForesightFamily{.handler = playForesight, .chosen = true};
 const Family kMeanLookFamily{.handler = playMeanLook, .chosen = true};
 const Family kHazeFamily{.handler = playHaze, .field = true};
 const Family kForeseeFamily{.handler = playFutureSight, .chosen = true};
+const Family kImprisonFamily{.handler = playImprison, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 59> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 60> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -1088,6 +1126,7 @@ const std::array<std::pair<Effect, const Family *>, 59> kFamilies{{
 	{Effect::MeanLook, &kMeanLookFamily},
 	{Effect::Haze, &kHazeFamily},
 	{Effect::FutureSight, &kForeseeFamily},
+	{Effect::Imprison, &kImprisonFamily},
 }};
 
 const Family *familyOf(const Move &m) {
@@ -1233,6 +1272,10 @@ Result<void> act(BattleState &state, std::uint8_t who, Choice choice, const Data
 	const std::uint16_t id = self.moves[choice.slot];
 	if (auto p = played(id, data); !p) {
 		return p;
+	}
+	if (imprisoned(state, who, id)) {
+		return fail(std::format("battle: battler {}'s move {}, blocked by Imprison after it was chosen, is not measured",
+		                        who, id));
 	}
 	const Move &m = data.moves[id];
 	auto moves = beforeMove(state, who, m, data, turn);

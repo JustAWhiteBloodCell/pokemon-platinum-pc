@@ -46,6 +46,7 @@ WAIT = 600    # frames with no draw while a player battler is down: the game wai
 LEAD = 5
 TYPES, ABILITY, LEVEL, HP, MAX_HP, STATUS, CONDITION = 0x24, 0x27, 0x34, 0x4C, 0x50, 0x6C, 0x70
 MOVES, PP, IVS, PERSONALITY = 0x0C, 0x2C, 0x14, 0x68
+MOVE_EFFECTS = 0x80             # the move-effect word: Imprison's marks (battle.md, Imprison)
 PARTY_SLOT = 0x219C               # + battler: its member's place in the party
 PLAYER_PARTY = 0x022C9A48         # the battle's copy of the player's party, where experience is written as it is won
 IDLE = 2400   # frames with no draw: the battle has ended or waits for something A does not give
@@ -300,6 +301,19 @@ CASES.update({
 	**{f"future-foes{k}": Case((0x6F000000 + 0x30516A1 * k) & 0xFFFFFFFF, 6,
 	                           {**PLAYER, **moves(3, FUTURE_SIGHT, 33), **SOLID}) for k in range(6)},
 })
+# Imprison (286, effect 192). For the foes: Magnemite with Pound and Imprison, which fails (neither player battler knows
+# Pound), then Ralts with Imprison, Growl and Pound, which works (the player battlers know Growl), so flag 0 reads the
+# mark both left and Ralts' own; the player battlers use Tackle, never Growl. For the player battlers, at foes that
+# know none of their moves, so it always fails.
+IMPRISON, POUND, GROWL = 286, 1, 45
+CASES.update({
+	**{f"imprison-foes{k}": Case((0x76000000 + 0x30516A1 * k) & 0xFFFFFFFF, 5,
+	                             {**moves(0, 33, GROWL), **moves(2, 33, GROWL), **moves(1, POUND, IMPRISON),
+	                              **moves(3, IMPRISON, GROWL, POUND), **SOLID}) for k in range(6)},
+	**{f"imprison-player{k}": Case((0x77000000 + 0x2F4051F * k) & 0xFFFFFFFF, 4,
+	                               {**moves(0, IMPRISON, 33), **moves(2, IMPRISON, 33), **moves(1, POUND, GROWL),
+	                                **moves(3, POUND, 43), **SOLID}) for k in range(6)},
+})
 
 SLOTS: dict[int, int] = {}   # each player battler's party slot, read while it stands: a fainted battler's byte changes
 
@@ -343,7 +357,7 @@ def battler_line(n: Nds, i: int) -> str:
 	u = lambda o: int.from_bytes(b[o:o + 4], "little")  # noqa: E731
 	fields = [w(0), b[TYPES], b[TYPES + 1], b[LEVEL], *(w(0x02 + 2 * k) for k in range(5)), w(HP), w(MAX_HP),
 	          *(w(0x0C + 2 * k) for k in range(4)), *b[0x2C:0x30], *b[0x18:0x20], b[ABILITY], u(STATUS), u(CONDITION),
-	          u(PERSONALITY), u(IVS), *growth(n, i)]
+	          u(PERSONALITY), u(IVS), *growth(n, i), u(MOVE_EFFECTS)]
 	return " ".join(str(v) for v in fields)
 
 

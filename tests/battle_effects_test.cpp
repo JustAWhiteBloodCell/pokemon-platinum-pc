@@ -528,6 +528,37 @@ void futureSight() {
 	PT_CHECK(saved && *saved == s);
 }
 
+// Imprison (battle.md, Imprison): it marks the foe either way and works when the foe knows one of the user's moves; then
+// the foe's choice, which would leave the shared move out, is refused.
+void imprison() {
+	const Data d = data();
+	const auto usedBy = [](const Result<Turn> &t, std::uint8_t b) {
+		for (const Action &a : t ? t->actions : std::vector<Action>{})
+			if (a.battler == b)
+				return a.hit;
+		return false;
+	};
+	BattleState lone = wild(10);
+	lone.battlers[0].moves = {126, 33, 0, 0};
+	lone.battlers[0].pp = {10, 10, 0, 0};
+	lone.battlers[1].moves = {45, 0, 0, 0};
+	auto none = step(lone, {.enemySlot = 0}, d);
+	PT_CHECK(none && !usedBy(none, 0) && lone.battlers[0].moveEffects == 0 &&
+	         lone.battlers[1].moveEffects == kImprisonSeen);
+
+	BattleState s = wild(11);
+	s.battlers[0].moves = {126, 33, 0, 0};
+	s.battlers[0].pp = {10, 10, 0, 0};
+	s.battlers[1].moves = {33, 45, 0, 0};
+	s.battlers[0].hp = s.battlers[0].maxHp = s.battlers[1].hp = s.battlers[1].maxHp = 200;
+	auto used = step(s, {.enemySlot = 1}, d);
+	PT_CHECK(used && usedBy(used, 0) && s.battlers[0].moveEffects == kImprisoning);
+	const BattleState before = s;
+	PT_CHECK(!step(s, {.enemySlot = 1}, d) && s == before);  // the wild foe's choice, with Tackle blocked
+	const auto saved = load(save(s));
+	PT_CHECK(saved && *saved == s);
+}
+
 // Haze (battle.md, Haze): every battler's stages back to neutral, no draw.
 void haze() {
 	const Data d = data();
@@ -679,6 +710,7 @@ int main() {
 	foresight();
 	meanLook();
 	futureSight();
+	imprison();
 	haze();
 	jumpKick();
 	pursuit();

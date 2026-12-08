@@ -66,6 +66,9 @@ Result<void> playable(const Battler &b) {
 	if ((b.condition & ~(kConfusionTurns | kCurled | kTrapTurns | kBideLock | kBideTurns | kHeld | kIdentified)) != 0) {
 		return fail(std::format("battle: condition {:#x} of species {} is not played", b.condition, b.species));
 	}
+	if ((b.moveEffects & ~(kImprisoning | kImprisonSeen)) != 0) {
+		return fail(std::format("battle: move effects {:#x} of species {} are not played", b.moveEffects, b.species));
+	}
 	return {};
 }
 
@@ -79,6 +82,9 @@ Result<const Move *> checked(const BattleState &s, std::uint8_t b, const Choice 
 	}
 	if (auto p = played(self.moves[c.slot], data); !p) {
 		return std::unexpected(p.error());
+	}
+	if (imprisoned(s, b, self.moves[c.slot])) {
+		return fail(std::format("battle: battler {}'s move in slot {} is blocked by Imprison", b, c.slot));
 	}
 	const Move &move = data.moves[self.moves[c.slot]];
 	if (move.target == Target::Chosen && (c.target >= s.count || c.target % 2 == b % 2)) {
@@ -368,6 +374,7 @@ Result<Turn> switched(BattleState &state, const Battler &newcomer, std::uint8_t 
 	next.battlers[0].stages.fill(kNeutralStage);
 	unlock(next, 0);
 	next.battlers[0].condition = 0;
+	next.battlers[0].moveEffects = 0;
 	let(next, 0);
 	next.trapper[0] = kNoBattler;
 	next.rng.next();  // the newcomer's ability pass
@@ -401,6 +408,7 @@ Result<Turn> enemySwitched(BattleState &state, std::size_t index, std::uint8_t p
 	next.reserve[index] = next.battlers[1];
 	next.reserve[index].stages.fill(kNeutralStage);
 	next.reserve[index].condition = 0;
+	next.reserve[index].moveEffects = 0;
 	next.reserveMember[index] = next.enemyMember;
 	for (std::size_t i = index; i + 1 < next.reserves && next.reserveMember[i] > next.reserveMember[i + 1]; ++i) {
 		std::swap(next.reserve[i], next.reserve[i + 1]);
@@ -414,6 +422,7 @@ Result<Turn> enemySwitched(BattleState &state, std::size_t index, std::uint8_t p
 	next.battlers[1].stages.fill(kNeutralStage);
 	unlock(next, 1);
 	next.battlers[1].condition = 0;
+	next.battlers[1].moveEffects = 0;
 	let(next, 1);
 	next.trapper[1] = kNoBattler;
 	next.enemyMember = member;
@@ -442,6 +451,7 @@ void enter(BattleState &state, const Battler &newcomer, std::uint8_t side) {
 	state.battlers[side].stages.fill(kNeutralStage);
 	unlock(state, side);
 	state.battlers[side].condition = 0;
+	state.battlers[side].moveEffects = 0;
 	let(state, side);
 	state.trapper[side] = kNoBattler;
 	if (side == 1) {
