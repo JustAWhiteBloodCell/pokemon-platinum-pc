@@ -1091,7 +1091,9 @@ Growl or Leer, and for Magnemite and Ralts, six turns at 300 HP: 12 cases, 72 of
 ## Held items
 
 An item's hold effect and parameter are bytes 2 and 3 of its record (items.md). The engine plays three hold effects:
-- 0: nothing in battle (item 50, held by 2 trainer Pokémon);
+- 0: nothing in battle. 310 of the 468 items have it, among them every medicine, Repel, Escape Rope, the balls, the
+  mail and the key items, so a party member given one fights as if it held nothing (`confirmed` for item 50, held by
+  2 trainer Pokémon; `likely` for the others, which no battle reads by its number);
 - 0x0D, a share: item 158 (Sitrus Berry, 52 trainers' Pokémon), 25: max HP x 25 / 100, at least 1;
 - 0x01, flat: item 155 (Oran Berry), 10 HP.
 
@@ -1100,7 +1102,7 @@ A berry heals at half the maximum HP or less (HP <= max / 2) and is used up; the
   reached, in the order it reached them (`guess` for a move at more than one battler);
 - at the turn's end, for each battler after Aqua Ring and before poison, a burn and a hold.
 
-Klutz and Embargo stop it: the engine refuses an item held with Klutz, and Embargo is not played. The trainer AI's
+Klutz and Embargo stop it: the engine refuses an item with a hold effect held with Klutz, and Embargo is not played. The trainer AI's
 flags 0, 1 and 7 do not read these items, and its damage estimate has no term for them; flag 2's Thief block does
 (not played). A berry used up by the player's Pokémon stays gone after the battle. The battle screen shows the heal
 ([battle-view.md](../design/battle-view.md), Held items) (`~/pt-explainer/out/item-158.txt`).

@@ -84,4 +84,7 @@ struct StatChange {
 // Whether the engine plays `item` held in battle: none, or one of the hold effects it plays (battle.md, Held items).
 [[nodiscard]] bool holdPlayed(std::uint16_t item, const Data &data);
 
+// Whether a held item does nothing in battle: none held, or hold effect 0 (battle.md, Held items).
+[[nodiscard]] bool holdInert(std::uint16_t item, const Data &data);
+
 }  // namespace pt::sim::battle

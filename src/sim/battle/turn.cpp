@@ -71,9 +71,10 @@ Result<void> alone(BattleState &state, std::uint8_t who, std::uint8_t slot, cons
 
 namespace {
 
-// Battler `b`'s state the engine plays: a held item it plays, and only the statuses and conditions measured.
+// Battler `b`'s state the engine plays: a held item it plays, with Klutz only one that does nothing anyway, and only
+// the statuses and conditions measured.
 Result<void> playable(const Battler &b, const Data &data) {
-	if (!holdPlayed(b.item, data) || (b.item != 0 && b.ability == kKlutz)) {
+	if (!holdPlayed(b.item, data) || (!holdInert(b.item, data) && b.ability == kKlutz)) {
 		return fail(std::format("battle: held items are not played (species {} holds item {})", b.species, b.item));
 	}
 	if ((b.status & ~(kParalysed | kSleepTurns | kPoisoned | kBurned | kFreezeBit | kBadlyPoisoned | kToxicCounter)) != 0 ||

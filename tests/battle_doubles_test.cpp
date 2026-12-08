@@ -508,13 +508,14 @@ void toxic() {
 }
 
 // Held berries (battle.md, Held items): a share of the maximum HP, or a flat heal, once, at half or less: after a move
-// that brings the holder there, and at the turn's end. Another hold effect is refused.
+// that brings the holder there, and at the turn's end. An item of hold effect 0 does nothing, with Klutz too; another
+// hold effect, or a berry with Klutz, is refused.
 void heldItems() {
 	Data d = data();
-	constexpr std::uint16_t kShare = 1, kFlat = 2, kOther = 3;  // not the ROM's numbers
+	constexpr std::uint16_t kShare = 1, kFlat = 2, kOther = 3, kInert = 4;  // not the ROM's numbers
 	constexpr std::uint8_t kSitrusShare = 25, kOranHeal = 10, kUnplayed = 0x0A;
 	d.holds = {{0, 0}, {raw(HoldEffect::HealShare), kSitrusShare}, {raw(HoldEffect::HealFlat), kOranHeal},
-	           {kUnplayed, 0}};
+	           {kUnplayed, 0}, {raw(HoldEffect::None), 0}};
 	BattleState s = four(20, 10, 19, 9, 0xBE11);
 	s.battlers[1].item = kShare;
 	s.battlers[1].hp = 50;  // half: the turn's end heals 25
@@ -526,6 +527,18 @@ void heldItems() {
 	BattleState o = four(20, 10, 19, 9, 0xBE11);
 	o.battlers[1].item = kOther;
 	PT_CHECK(!step(o, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
+	BattleState plain = four(20, 10, 19, 9, 0xBE11), inert = plain;
+	inert.battlers[0].item = inert.battlers[1].item = kInert;
+	inert.battlers[0].ability = kKlutz;
+	inert.battlers[0].hp = inert.battlers[1].hp = plain.battlers[0].hp = plain.battlers[1].hp = 50;
+	const auto held = step(inert, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+	const auto none = step(plain, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+	PT_CHECK(held && none && inert.battlers[0].item == kInert && inert.battlers[1].item == kInert &&
+	         inert.rng.state == plain.rng.state && inert.battlers[1].hp == plain.battlers[1].hp);
+	BattleState klutz = four(20, 10, 19, 9, 0xBE11);
+	klutz.battlers[0].item = kShare;
+	klutz.battlers[0].ability = kKlutz;
+	PT_CHECK(!step(klutz, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
 }
 
 // Earthquake (battle.md, Earthquake): every other battler, the user's partner too; refused beside Levitate.

@@ -325,6 +325,10 @@ bool holdPlayed(std::uint16_t item, const Data &data) {
 	return effect == HoldEffect::None || effect == HoldEffect::HealFlat || effect == HoldEffect::HealShare;
 }
 
+bool holdInert(std::uint16_t item, const Data &data) {
+	return item == 0 || (item < data.holds.size() && static_cast<HoldEffect>(data.holds[item][0]) == HoldEffect::None);
+}
+
 Result<Data> readData(const rom::Image &image) {
 	const fs::Tree tree(image);
 	Data data;
