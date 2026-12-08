@@ -542,8 +542,9 @@ constexpr std::array kChantFlagsOnly{Effect::NeverMiss,   Effect::LuckyChant,   
                                      Effect::MeanLook,    Effect::Haze,             Effect::CrashOnMiss, Effect::Pursuit,
                                      Effect::FutureSight, Effect::Imprison,         Effect::MagnetRise, Effect::GyroBall};
 // The effects the AI is measured with only under flags 0, 1 and 7: flag 2 changes their scores in ways not measured and
-// flag 3 draws for them (battle.md: Focus Energy; Poison Gas; Fake Out).
-constexpr std::array kBasicFlagsOnly{Effect::FocusEnergy, Effect::Poison, Effect::FakeOut};
+// flag 3 draws for them (battle.md: Focus Energy; Poison Gas; Fake Out; Minimize; Wake-Up Slap).
+constexpr std::array kBasicFlagsOnly{Effect::FocusEnergy, Effect::Poison, Effect::FakeOut, Effect::Minimize,
+                                     Effect::WakeUpSlap};
 // Mud Sport and AncientPower are measured under flags 0, 1, 2, 3 and 7 (battle.md, Mud Sport; AncientPower).
 constexpr std::uint32_t kSportFlags = aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) |
                                       aiFlag::mask(aiFlag::Bit::Expert) | aiFlag::mask(aiFlag::Bit::Setup) |
@@ -750,6 +751,11 @@ constexpr AbilityLoad kCutterLoad{{Ability::HyperCutter}, 1};
 constexpr AbilityLoad kClearBodyLoad{{Ability::ClearBody, Ability::WhiteSmoke}, 2};
 constexpr AbilityLoad kPoisonLoad{{Ability::Immunity, Ability::MagicGuard, Ability::PoisonHeal, Ability::LeafGuard}, 4};
 constexpr AbilityLoad kRainLoad{{Ability::Hydration}, 1};
+constexpr AbilityLoad kNoGuardLoad{{Ability::NoGuard}, 1};
+// The effects whose guess is the sound load alone (battle.md, The AI's ability guess).
+constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::LowerAttack, Effect::Poison,   Effect::FocusEnergy,
+                                Effect::FakeOut,     Effect::Drain,       Effect::MudSport, Effect::AquaRing,
+                                Effect::RaiseAllChance, Effect::WakeUpSlap};
 // The abilities the AI always knows: a load reads them with no draw.
 constexpr std::array<Ability, 3> kAlwaysKnown{Ability::ShadowTag, Ability::MagnetPull, Ability::ArenaTrap};
 
@@ -785,9 +791,9 @@ Result<void> guessAbilities(Scoring &c, std::size_t s, const Move &m) {
 	} else if (m.effect == Effect::Poison && !poisonProof) {
 		loads[count++] = &kPoisonLoad;
 		loads[count++] = &kRainLoad;
-	} else if (m.effect != Effect::PlainDamage && m.effect != Effect::LowerAttack && m.effect != Effect::Poison &&
-	           m.effect != Effect::FocusEnergy && m.effect != Effect::FakeOut && m.effect != Effect::Drain &&
-	           m.effect != Effect::MudSport && m.effect != Effect::AquaRing && m.effect != Effect::RaiseAllChance) {
+	} else if (m.effect == Effect::Minimize) {
+		loads[count++] = &kNoGuardLoad;
+	} else if (std::ranges::find(kSoundOnly, static_cast<Effect>(m.effect)) == kSoundOnly.end()) {
 		return fail(std::format("battle: the trainer AI's ability guess with a move of effect {} is not measured",
 		                        static_cast<int>(m.effect)));
 	}

@@ -827,6 +827,42 @@ void aquaRing() {
 	PT_CHECK(t && failed && t->ringed[0] == 5 && s.battlers[0].hp == 160);
 }
 
+// Minimize (battle.md, Minimize): evasion one stage up, with no draw, and the user marked even when the stage is at the
+// top already.
+void minimize() {
+	Data d = data();
+	d.moves[137] = mv(Effect::Minimize, 2, 0, 0, 0);  // not the ROM's number
+	d.moves[137].target = raw(Target::User);
+	BattleState s = wild(20);
+	s.battlers[0].moves = {137, 0, 0, 0};
+	s.battlers[0].pp = {20, 0, 0, 0};
+	s.battlers[1].moves = {45, 0, 0, 0};
+	auto t = step(s, {.enemySlot = 0}, d);
+	PT_CHECK(t && s.battlers[0].stages[Evasion] == kNeutralStage + 1 && (s.battlers[0].moveEffects & kMinimized) != 0);
+	s.battlers[0].stages[Evasion] = kMaxStage;
+	s.battlers[0].moveEffects = 0;
+	t = step(s, {.enemySlot = 0}, d);
+	PT_CHECK(t && s.battlers[0].stages[Evasion] == kMaxStage && (s.battlers[0].moveEffects & kMinimized) != 0);
+}
+
+// Wake-Up Slap (battle.md, Wake-Up Slap): double power at a sleeping target, which it wakes if it stands.
+void wakeUpSlap() {
+	Data d = data();
+	d.moves[138] = mv(Effect::WakeUpSlap, 0, 60, raw(Type::Fighting), 100);  // not the ROM's number
+	const auto struck = [&](bool asleep) {
+		BattleState e = wild(21);
+		e.battlers[1].hp = e.battlers[1].maxHp = 300;
+		e.battlers[0].moves = {138, 0, 0, 0};
+		e.battlers[0].pp = {10, 0, 0, 0};
+		e.battlers[1].moves = {45, 0, 0, 0};
+		e.battlers[1].status = asleep ? 3 : 0;
+		auto r = step(e, {.enemySlot = 0}, d);
+		PT_CHECK(r && (e.battlers[1].status & kSleepTurns) == 0);
+		return r ? 300 - e.battlers[1].hp : -1;
+	};
+	PT_CHECK(struck(false) > 0 && struck(true) > struck(false));
+}
+
 // Freeze (battle.md, Freeze): one draw at the frozen battler's move, r % 5 == 0 thaws; Flame Wheel thaws it whatever
 // the draw. Ice Fang's chance draws before the target's HP, status and type are read.
 void freezing() {
@@ -934,5 +970,7 @@ int main() {
 	mudSport();
 	ancientPower();
 	aquaRing();
+	minimize();
+	wakeUpSlap();
 	return test::finish("battle_effects_test");
 }

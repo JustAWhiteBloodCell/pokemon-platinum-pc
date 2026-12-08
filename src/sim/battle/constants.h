@@ -57,6 +57,7 @@ enum class Effect : std::uint16_t {
 	LevelDamage = 87,
 	LockOn = 94,
 	MeanLook = 106,
+	Minimize = 108,  // evasion one stage up, and the user marked
 	Foresight = 113,
 	Imprison = 192,  // the user's moves blocked for its foes while it stays in
 	Pursuit = 128,  // double power at a battler switching out
@@ -76,6 +77,7 @@ enum class Effect : std::uint16_t {
 	LuckyChant = 240,
 	AquaRing = 251,  // the user heals at each turn's end while it carries the mark
 	MagnetRise = 252,  // the user is out of Ground moves' reach for five turns
+	WakeUpSlap = 217,  // double power at a sleeping target, which it wakes
 	Captivate = 265,   // the special attack of a foe of the other gender, two stages down
 	FlareBlitz = 253,
 	RecoilThird = 198,       // Brave Bird: a third of the HP lost back
@@ -209,6 +211,10 @@ inline constexpr std::uint32_t kMagnetRisen = 0x08000000, kRooted = 0x0400;
 inline constexpr std::uint32_t kMudSport = 0x10000;
 // What an Electric move's power is divided by under Mud Sport, rounded down (battle.md, Mud Sport).
 inline constexpr std::uint8_t kMudSportShare = 2;
+// Wake-Up Slap's power at a sleeping target, in tenths of the move's (battle.md, Wake-Up Slap).
+inline constexpr std::uint16_t kSlapTenths = 20, kTenths = 10;
+// Minimize's mark in the move-effect word, set even when the stage cannot rise (battle.md, Minimize).
+inline constexpr std::uint32_t kMinimized = 0x100;
 // Aqua Ring's mark in the move-effect word, and the share of maximum HP it heals at each turn's end (battle.md, Aqua
 // Ring).
 inline constexpr std::uint32_t kAquaRing = 0x1000000;

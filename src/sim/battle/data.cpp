@@ -52,6 +52,7 @@ std::optional<StatChange> statChange(const Move &m) {
 	case Effect::RaiseDefence: return StatChange{Defence, 1, true};
 	case Effect::RaiseSpAttack: return StatChange{SpAttack, 1, true};
 	case Effect::RaiseEvasion: return StatChange{Evasion, 1, true};
+	case Effect::Minimize: return StatChange{Evasion, 1, true};
 	case Effect::LowerAttack: return StatChange{Attack, -1, false};
 	case Effect::LowerDefence: return StatChange{Defence, -1, false};
 	case Effect::LowerSpeed: return StatChange{Speed, -1, false};
@@ -83,7 +84,7 @@ constexpr std::array kDamagingEffects{
     Effect::FlinchChance, Effect::Recoil,       Effect::RecoilThird,     Effect::LowerOwnDefences, Effect::NeverMiss,
     Effect::PoisonChance, Effect::BurnChance,   Effect::BurnAndThaw,     Effect::Stomp,           Effect::Trap,
     Effect::Twister,      Effect::IceFang,        Effect::CrashOnMiss,     Effect::Pursuit,         Effect::GyroBall,
-    Effect::FakeOut,      Effect::RaiseAllChance,
+    Effect::FakeOut,      Effect::RaiseAllChance, Effect::WakeUpSlap,
 };
 
 bool attracted(const Battler &one, const Battler &other, const Data &data) {

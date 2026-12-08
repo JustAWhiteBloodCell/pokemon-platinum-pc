@@ -362,6 +362,27 @@ CASES.update({
 	                         {**PLAYER, **moves(1, AQUA_RING, 33), **moves(3, 33, AQUA_RING), **SOLID, **HALF})
 	   for k in range(6)},
 })
+# Minimize (107, effect 108: evasion up one stage and a mark on the user) beside Tackle, eight turns, so the stage
+# reaches 12 and the move fails there: for the player battlers against Tackle and Growl or Leer, and for the foes.
+MINIMIZE = 107
+CASES.update({
+	**{f"minimize-player{k}": Case((0x44000000 + 0x2F4051F * k) & 0xFFFFFFFF, 8,
+	                               {**moves(0, MINIMIZE, 33), **moves(2, MINIMIZE, 33), **SOLID}) for k in range(6)},
+	**{f"minimize-foes{k}": Case((0x45000000 + 0x30516A1 * k) & 0xFFFFFFFF, 8,
+	                             {**PLAYER, **moves(1, MINIMIZE, 33), **moves(3, 33, MINIMIZE), **SOLID})
+	   for k in range(6)},
+})
+# Wake-Up Slap (358, effect 217: double power at a sleeping target, which it wakes) beside Tackle, with both foes asleep
+# for three turns at the start; and for Magnemite and Ralts beside Tackle, both player battlers asleep. Six turns.
+WAKE_UP_SLAP, ASLEEP = 358, (3).to_bytes(4, "little")
+CASES.update({
+	**{f"slap-player{k}": Case((0x46000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+	                           {**moves(0, WAKE_UP_SLAP, 33), **moves(2, WAKE_UP_SLAP, 33), **SOLID,
+	                            (1, STATUS): ASLEEP, (3, STATUS): ASLEEP}) for k in range(6)},
+	**{f"slap-foes{k}": Case((0x47000000 + 0x30516A1 * k) & 0xFFFFFFFF, 6,
+	                         {**PLAYER, **moves(1, WAKE_UP_SLAP, 33), **moves(3, 33, WAKE_UP_SLAP), **SOLID,
+	                          (0, STATUS): ASLEEP, (2, STATUS): ASLEEP}) for k in range(6)},
+})
 # Gyro Ball (360, effect 219: power 25 x the target's speed / the user's + 1, at most 150, from the speeds the last
 # turn-order compare stored). For both player battlers against Tackle and Growl or Leer, at their own speed and at speed
 # 20 (the turn's first compare stores it before any move); and for Magnemite beside Ralts with Gyro Ball and Tackle.

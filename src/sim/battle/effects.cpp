@@ -534,7 +534,17 @@ Result<void> lowerOwnDefences(Context &c, std::uint8_t, Action &) {
 }
 
 // What a damaging hit does to its user, by the move's effect.
-const std::array<std::pair<Effect, AfterHit>, 4> kAfterHits{{
+// Wake-Up Slap wakes a target it leaves standing (battle.md, Wake-Up Slap).
+Result<void> wakeAfter(Context &c, std::uint8_t target, Action &) {
+	Battler &foe = c.state.battlers[target];
+	if (foe.hp > 0) {
+		foe.status &= ~kSleepTurns;
+	}
+	return {};
+}
+
+const std::array<std::pair<Effect, AfterHit>, 5> kAfterHits{{
+	{Effect::WakeUpSlap, wakeAfter},
 	{Effect::Drain, drainAfter},
 	{Effect::Recoil, quarterRecoil},
 	{Effect::RecoilThird, thirdRecoil},
@@ -662,7 +672,7 @@ bool spreadHit(const BattleState &s, std::uint8_t who, std::uint8_t target, cons
 
 // Gyro Ball's power at `target` (battle.md, Gyro Ball), from the speeds the last compare stored. A speed changed since
 // that compare is refused: whether the game compares again first is not measured.
-Result<std::uint16_t> gyroBallPower(const BattleState &s, std::uint8_t who, std::uint8_t target) {
+Result<std::uint16_t> gyroBallPower(const BattleState &s, const Move &, std::uint8_t who, std::uint8_t target) {
 	for (std::uint8_t b : {who, target}) {
 		if (s.compared[b] != orderSpeed(s.battlers[b])) {
 			return fail(std::format("battle: Gyro Ball with battler {}'s speed changed since the last compare is not "
@@ -672,16 +682,28 @@ Result<std::uint16_t> gyroBallPower(const BattleState &s, std::uint8_t who, std:
 	return gyroPower(s.compared[who], s.compared[target]);
 }
 
+// Wake-Up Slap's power: doubled at a sleeping target (battle.md, Wake-Up Slap).
+Result<std::uint16_t> slapPower(const BattleState &s, const Move &m, std::uint8_t, std::uint8_t target) {
+	const bool asleep = (s.battlers[target].status & kSleepTurns) != 0;
+	return static_cast<std::uint16_t>(asleep ? m.power * kSlapTenths / kTenths : m.power);
+}
+
 // The moves whose power is worked out at their use.
-using PowerHook = Result<std::uint16_t> (*)(const BattleState &, std::uint8_t who, std::uint8_t target);
-constexpr std::array<std::pair<Effect, PowerHook>, 1> kPowerHooks{{{Effect::GyroBall, gyroBallPower}}};
+using PowerHook = Result<std::uint16_t> (*)(const BattleState &, const Move &, std::uint8_t who, std::uint8_t target);
+constexpr std::array<std::pair<Effect, PowerHook>, 2> kPowerHooks{{
+	{Effect::GyroBall, gyroBallPower},
+	{Effect::WakeUpSlap, slapPower},
+}};
 
 // The move as it strikes `target`: its record, with the power a hook works out.
 Result<Move> poweredAt(const Context &c, std::uint8_t target) {
 	Move m = c.move;
+	if (m.effect == Effect::Stomp && (c.state.battlers[target].moveEffects & kMinimized) != 0) {
+		return fail("battle: Stomp at a battler that used Minimize is not measured");
+	}
 	for (const auto &[effect, hook] : kPowerHooks) {
 		if (m.effect == effect) {
-			auto power = hook(c.state, c.who, target);
+			auto power = hook(c.state, m, c.who, target);
 			if (!power) {
 				return std::unexpected(power.error());
 			}
@@ -939,12 +961,25 @@ Result<bool> passesGate(const Context &c, const Battler &foe) {
 // A stat-stage move on the user, the chosen foe, or each standing foe in speed order (battle.md, Stat-stage moves;
 // Double battles: stat-stage moves): an accuracy draw for each foe, a pass after each that lands, a pass after the
 // move.
+// The marks a stat-stage move leaves on its user, whether or not the stage moves (battle.md: Battlers; Minimize).
+struct StatMark {
+	Effect effect;
+	std::uint32_t Battler::*word;
+	std::uint32_t bit;
+};
+constexpr std::array<StatMark, 2> kStatMarks{{
+	{Effect::DefenseCurl, &Battler::condition, kCurled},
+	{Effect::Minimize, &Battler::moveEffects, kMinimized},
+}};
+
 Result<void> playStat(Context &c) {
 	BattleState &s = c.state;
 	const StatChange change = *statChange(c.move);
 	Battler &self = s.battlers[c.who];
-	if (c.move.effect == Effect::DefenseCurl) {
-		self.condition |= kCurled;  // battle.md, Battlers
+	for (const StatMark &mark : kStatMarks) {
+		if (c.move.effect == mark.effect) {
+			self.*mark.word |= mark.bit;
+		}
 	}
 	std::array<std::uint8_t, 4> targets{};
 	std::size_t count = 0;
@@ -1256,7 +1291,7 @@ const Family kMudSportFamily{.handler = playMark, .field = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 69> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 71> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -1325,6 +1360,8 @@ const std::array<std::pair<Effect, const Family *>, 69> kFamilies{{
 	{Effect::MagnetRise, &kRiseFamily},
 	{Effect::MudSport, &kMudSportFamily},
 	{Effect::AquaRing, &kAquaRingFamily},
+	{Effect::Minimize, &kStatFamily},
+	{Effect::WakeUpSlap, &kDamageFamily},
 	{Effect::RaiseAllChance, &kDamageFamily},
 }};
 

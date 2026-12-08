@@ -702,6 +702,36 @@ The explainer reads flag 2 drawing once when the AI's HP is 30% or more (+1 on a
 **Not measured, refused by the engine:** the AI under flag 2 or flags past 0, 1, 3 and 7; that the bit goes when its
 user leaves the field.
 
+## Minimize
+
+**Effect 108** (Minimize, move 107, on the user) is a stat-stage move (Stat-stage moves): evasion one stage up, with no
+draw and the passes of a stat move on the user. Before the stage it sets bit 0x100 of the user's move-effect word
+(+0x80), which stays when the stage is at 12 and the move fails. The explainer reads the bit as the mark Stomp's double
+power reads (`guess`); the engine refuses Stomp at a marked battler. In the trainer's scoring it is Double Team's: flag
+0 loads the target's ability twice, the second for No Guard (99), and gives -10 at evasion 12
+(`~/pt-explainer/out/effect-108.txt`).
+
+`confirmed`: `battle_doubles.py`'s minimize cases, Minimize beside Tackle for both player battlers against Tackle and
+Growl or Leer, and for Magnemite and Ralts beside Tackle, eight turns at 300 HP: 12 cases, 96 of 96 turns the same,
+the bit read in every record and evasion at 12 in 34 turn ends.
+
+**Not measured, refused by the engine:** Stomp at a marked battler; the AI with Minimize under flags past 0, 1 and 7
+(flag 2 draws up to five times, flag 3 once on the first turn).
+
+## Wake-Up Slap
+
+**Effect 217** (Wake-Up Slap, move 358) deals damage as plain damage, at double power (power x 20 / 10) when the
+target's status has a sleep count (0x07). After the hit, a target left standing wakes: its sleep count is cleared. No
+draw and no pass beyond a plain hit's. The trainer's scoring takes it as plain damage at the move's own power, under
+flags 0, 1 and 7 (`~/pt-explainer/out/effect-217.txt`).
+
+`confirmed`: `battle_doubles.py`'s slap cases, Wake-Up Slap beside Tackle for both player battlers with both foes
+asleep for 3 turns at the start, and for Magnemite and Ralts beside Tackle with both player battlers asleep, six turns
+at 300 HP: 12 cases, 72 of 72 turns the same, foes' choices included.
+
+**Not measured, refused by the engine:** the AI with Wake-Up Slap under flags past 0, 1 and 7 (flag 2 scores it by the
+type chart and the target's sleep).
+
 ## Magnet Rise
 
 **Effect 252** (Magnet Rise, move 393) makes no draw. It fails while the user's turns of it run (bits 13-15 of the
