@@ -333,12 +333,16 @@ Result<std::uint16_t> estimate(const Battler &attacker, const Battler &defender,
 // The trainer AI's damaging moves: a multi-hit move counts as one strike, and level damage as the level (battle.md,
 // The enemy's choice: multi-hit and level damage).
 bool aiDamaging(const Move &m) {
-	return damaging(m) || (m.effect == multiHit && m.kind != 2 && m.power > 1) || m.effect == levelDamage;
+	return damaging(m) || (m.effect == multiHit && m.kind != 2 && m.power > 1) || m.effect == levelDamage ||
+	       m.effect == sonicBoom;
 }
 
 Result<std::uint16_t> aiEstimate(const Battler &attacker, const Battler &defender, const Move &m, const Data &data) {
 	if (m.effect == levelDamage) {
 		return attacker.level;
+	}
+	if (m.effect == sonicBoom) {
+		return 20;
 	}
 	return estimate(attacker, defender, m, data);
 }
@@ -774,7 +778,7 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 			}
 			turn.flinched[1 - who] = turn.flinched[1 - who] || *flinchedNow;
 		}
-	} else if (m.effect == levelDamage) {
+	} else if (m.effect == levelDamage || m.effect == sonicBoom) {
 		// One accuracy draw, no critical or random factor (battle.md, Fixed damage).
 		auto hit = aimHits(state, who, m);
 		if (!hit) {
@@ -785,7 +789,7 @@ Result<void> play(BattleState &state, std::uint8_t who, std::uint8_t slot, const
 			return fail(std::format("battle: move {} on a target its type cannot touch is not measured", a.move));
 		}
 		if (a.hit) {
-			a.damage = std::min<std::uint16_t>(self.level, target.hp);
+			a.damage = std::min<std::uint16_t>(m.effect == sonicBoom ? 20 : self.level, target.hp);
 			target.hp -= a.damage;
 		}
 	} else if (m.effect == putToSleep || m.effect == paralyse) {
@@ -2139,7 +2143,12 @@ Result<std::array<int, 4>> scoreMoves(Lcg &rng, const Battler &self, const Battl
 		if (e == levelDamage && self.moves[s] != seismicToss && self.moves[s] != nightShade) {
 			return fail(std::format("battle: the trainer AI with move {} of effect 87 is not measured", self.moves[s]));
 		}
-		if ((e == multiHit || e == levelDamage) && (untouched(**m, target, data.types) || target.ability == 25)) {
+		if (e == sonicBoom && (self.moves[s] != 49 || (flags >> 7 & 1) != 0)) {
+			return fail(std::format("battle: the trainer AI with move {} of effect 130, or under flag 7, is not "
+			                        "measured", self.moves[s]));
+		}
+		if ((e == multiHit || e == levelDamage || e == sonicBoom) &&
+		    (untouched(**m, target, data.types) || target.ability == 25)) {
 			return fail("battle: the trainer AI with a multi-hit or level-damage move at a target it cannot touch, or "
 			            "at Wonder Guard, is not measured");
 		}

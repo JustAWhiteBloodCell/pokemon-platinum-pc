@@ -216,6 +216,21 @@ CASES.update({
 	**{f"lock-trainer{k}": Case(TRAINER, (0x5F600000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 10, ENEMY_LOCK)
 	   for k in range(6)},
 })
+# SonicBoom (49, effect 130: 20 damage) for the player and for the trainer's Pokémon beside Tackle; Teleport (100,
+# effect 153) for the trainer's Pokémon beside Tackle and for the player in the trainer battle.
+SONIC_BOOM, TELEPORT = 49, 100
+CASES.update({
+	**{f"sonic-player{k}": Case(WILD, (0x5F700000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 8,
+	                            {**LONG, **player_move(SONIC_BOOM, 20)}) for k in range(4)},
+	**{f"sonic-trainer{k}": Case(TRAINER, (0x5F800000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 8,
+	                             {**LONG, (1, 0x0C): u16(33) + u16(SONIC_BOOM), (1, 0x2C): bytes([30, 20])})
+	   for k in range(6)},
+	**{f"tele-trainer{k}": Case(TRAINER, (0x5F900000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 8,
+	                            {**LONG, (1, 0x0C): u16(33) + u16(TELEPORT), (1, 0x2C): bytes([30, 20])})
+	   for k in range(6)},
+	**{f"tele-player{k}": Case(TRAINER, (0x5FA00000 + 0x4D5E6F7 * k) & 0xFFFFFFFF, None, 6,
+	                           {**LONG, **player_move(TELEPORT, 20)}) for k in range(3)},
+})
 # Quick Attack (98, effect 103, priority +1; battle.md, Turn order): the slower player's in slot 0, the slower Starly's
 # or the trainer's Pokémon's beside Tackle, and both at one speed, where the priorities differ on a tie.
 QUICK, SPEED = 98, 0x06

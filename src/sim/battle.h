@@ -35,6 +35,7 @@ inline constexpr std::uint16_t paralyse = 67;          // the effect: the target
 inline constexpr std::uint16_t flinchChance = 31;      // the effect: damage, then the record's chance to flinch
 inline constexpr std::uint16_t levelDamage = 87;       // the effect: damage equal to the user's level
 inline constexpr std::uint16_t multiHit = 29;          // the effect: 2-5 strikes of damage
+inline constexpr std::uint16_t sonicBoom = 130;        // the effect: 20 damage
 inline constexpr std::uint16_t luckyChant = 240;       // the effect: no critical hits on the user's side for 5 turns
 inline constexpr std::uint16_t lockOn = 94;            // the effect: the user's next move at the target cannot miss
 inline constexpr std::uint16_t recoil = 48;            // the effect: damage, and the user loses a quarter of it

@@ -423,8 +423,14 @@ the one draw after a knock-out, as for any move. `confirmed`: `battle_turns.py`'
 Toss against the wild Starly (Normal and Flying), the Starly's beside Tackle, and the player's against a Starly of
 12 HP, knocked out in two hits: 18 cases, 108 of 108 turns the same.
 
-**Not measured, refused by the engine:** a target the move's type cannot touch (Night Shade on a Normal type), the
-trainer's AI with effect 87, and effect 87 in a double battle.
+**Effect 130** (SonicBoom, move 49) draws and plays the same way, for 20 HP. In a double battle it draws as effect 87:
+accuracy, a pass after the hit and one at the end. The trainer's scoring estimates it at 20, as a damaging move for
+flags 0, 1 and 5 (the explainer's reading of the estimate, by move id). `confirmed`: `battle_turns.py`'s sonic cases,
+the player's SonicBoom against the wild Starly, and the trainer's Pokémon's beside Tackle under flags 0x23 (where
+flag 1's −1 for the weaker Tackle made it choose SonicBoom every turn): 9 cases, 72 of 72 turns the same.
+
+**Not measured, refused by the engine:** a target the move's type cannot touch (Night Shade on a Normal type), and the
+trainer's AI with effect 130 under flag 7 or on another move id.
 
 ## Multi-hit moves
 
@@ -510,7 +516,8 @@ stopped, 8 differ; with a pass after a failed one, every case differs on its sec
 
 ## Lock-On
 
-Lock-On (move 199, effect 94) makes no draw: its accuracy is 0. It puts a lock of 2 turns on the target, for the
+Lock-On (move 199, effect 94; Mind Reader shares the effect and is played the same way, not measured) makes no
+draw: its accuracy is 0. It puts a lock of 2 turns on the target, for the
 user (the explainer reads bits 3-4 of the target's word +0x80, and its +0x8C for the user, `likely`). Each turn's end
 takes 1, so the lock covers the rest of its turn and the next. While it lasts, the user's moves at that target still
 take their accuracy draw, but a miss hits. Using the lock does not end it. A switch or a replacement ends a lock on the
@@ -1166,9 +1173,9 @@ moves, 63 recoils, 122 losses to poison or a burn, 67 to a hold, 81 stat drops b
 48 cases, 18 moves used by the player, and the wild Starly's or the trainer's stat moves (flags 0x23). Last run:
 **408 of 408 turns the same**.
 
-**Move coverage.** Single battles play 196 of the ROM's 470 move records: 132 damaging moves (among them effects 0,
+**Move coverage.** Single battles play 198 of the ROM's 470 move records: 132 damaging moves (among them effects 0,
 103, 6, 76, 3, 31, 48, 17, 2, 4, 125, 150, 42 and 68-73), the 34 stat-stage moves, the 3 of effect 49, the 10 of
-effects 1 and 67, the 2 of effect 87, the 12 of effect 29, Bide, Lucky Chant and Lock-On (wild_test's moveSurvey prints the count). `tests/wild_test.cpp` (moveSurvey, with PT_ROM) counts which effects the early game's Pokémon use:
+effects 1 and 67, the 2 of effect 87, SonicBoom, the 12 of effect 29, Bide, Lucky Chant and Lock-On (wild_test's moveSurvey prints the count). `tests/wild_test.cpp` (moveSurvey, with PT_ROM) counts which effects the early game's Pokémon use:
 273 wild Pokémon (grass slots of level 15 or less, their last four moves) and 414 trainers' Pokémon (trainers whose
 Pokémon are all level 22 or less). A Pokémon counts once per effect. The most used: plain damage 430, effect 19
 (Leer, Tail Whip) 245, effect 103 (Quick Attack's priority) 244, effect 18 (Growl) 95, effect 3 (drain: Leech Life,

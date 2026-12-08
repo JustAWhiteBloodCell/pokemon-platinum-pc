@@ -401,13 +401,13 @@ Result<void> playOther(DoubleState &s, std::uint8_t who, const Choice &choice, c
 			return std::unexpected(hit.error());
 		}
 		a.hit = *hit;
-		if (m.effect == levelDamage) {
+		if (m.effect == levelDamage || m.effect == sonicBoom) {
 			if (immune) {
 				return fail(std::format("doubles: move {} on battler {}, which its type cannot touch, is not measured",
 				                        a.move, target));
 			}
 			if (a.hit) {
-				a.damage = std::min<std::uint16_t>(self.level, foe.hp);
+				a.damage = std::min<std::uint16_t>(m.effect == sonicBoom ? 20 : self.level, foe.hp);
 				strike(s, who, target, a.damage);
 				if (foe.hp == 0) {
 					return fail(std::format("doubles: a faint from fixed damage is not measured (battler {})", target));
@@ -469,6 +469,7 @@ Result<void> played(std::uint16_t move, const Data &data) {
 	    (mv.effect == bide && mv.target == user) || (mv.effect == luckyChant && mv.target == userSide) ||
 	    (mv.effect == lockOn && mv.target == chosenTarget) ||
 	    ((mv.effect == putToSleep || mv.effect == confuse || mv.effect == paralyse || mv.effect == levelDamage ||
+	      mv.effect == sonicBoom ||
 	      (mv.effect == multiHit && mv.kind < 2)) &&
 	     mv.target == chosenTarget)) {
 		return {};
@@ -728,7 +729,8 @@ Result<Turn> step(DoubleState &live, const TurnInput &input, const Data &data) {
 		}
 		const auto change = statChange(*moves[who]);
 		const std::uint16_t e = moves[who]->effect;
-		const bool other = e == putToSleep || e == confuse || e == paralyse || e == levelDamage || e == multiHit;
+		const bool other =
+		    e == putToSleep || e == confuse || e == paralyse || e == levelDamage || e == sonicBoom || e == multiHit;
 		if (e == luckyChant) {
 			playChant(state, who, choice[who], turn);
 			continue;

@@ -24,7 +24,7 @@ Climb, Waterfall and Strength, and the party screen uses Fly (by the town map), 
 |---|---|---|
 | ✅ | Overworld | Walking, running, warps and doors, with the game's timings ([play](docs/design/play.md)) |
 | 🟡 | People and scripts | 3,159 of 4,079 scripts run to their end ([game-scripts](docs/re/game-scripts.md)) |
-| 🟡 | Battles | Singles, catching, items and 196 of 470 moves match the game turn by turn; doubles play for 15 of 28 double trainers ([battle](docs/re/battle.md)) |
+| 🟡 | Battles | Singles, catching, items and 198 of 470 moves match the game turn by turn; doubles play for 15 of 28 double trainers ([battle](docs/re/battle.md)) |
 | 🟡 | Menus | Field menu, party, bag, mart, save and starter screens ([field menus](docs/design/field-menus.md)) |
 | 🟡 | Title and new game | Title, main menu, Rowan's talk, naming screens and a new game's save; talk text, figure fades and the ball's Pokémon and closing shrink timed ([intro](docs/design/intro.md)) |
 | 🟡 | Saves | Read and written as the game does ([saves](docs/re/saves.md)) |
