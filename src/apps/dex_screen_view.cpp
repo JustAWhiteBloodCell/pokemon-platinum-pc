@@ -6,6 +6,7 @@
 //   --cursor   the row the cursor is on; 0 by default
 //   --national the national order; the regional one by default
 //   --entry    the entry page of that species instead, caught if it is in --caught
+//   --area     the area page of that species instead, at day, its lit areas at --blend sixteenths (16 by default)
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -54,7 +55,8 @@ int main(int argc, char **argv) {
 	sim::dex::Bits seen{}, caught{};
 	std::uint16_t cursor = 0;
 	bool national = false;
-	std::uint16_t entry = 0;
+	std::uint16_t entry = 0, areaOf = 0;
+	std::uint8_t blend = 16;
 	for (int i = 1; i + 1 < argc; i += 2) {
 		const std::string_view arg = argv[i];
 		const std::string value = argv[i + 1];
@@ -69,6 +71,10 @@ int main(int argc, char **argv) {
 			markAll(caught, value);
 		} else if (arg == "--cursor") {
 			cursor = static_cast<std::uint16_t>(std::atoi(value.c_str()));
+		} else if (arg == "--blend") {
+			blend = static_cast<std::uint8_t>(std::atoi(value.c_str()));
+		} else if (arg == "--area") {
+			areaOf = static_cast<std::uint16_t>(std::atoi(value.c_str()));
 		} else if (arg == "--entry") {
 			entry = static_cast<std::uint16_t>(std::atoi(value.c_str()));
 		} else if (arg == "--national") {
@@ -97,6 +103,20 @@ int main(int argc, char **argv) {
 		auto sprite = assets::pokemonSprite(tree, assets::SpriteChoice{species});
 		return sprite ? std::optional(sprite->picture) : std::nullopt;
 	};
+	if (areaOf != 0) {
+		auto page = apps::readDexEntryArt(tree);
+		auto area = page ? apps::readDexAreaArt(tree, *page) : std::unexpected(page.error());
+		if (!area) {
+			return fail(area.error().message);
+		}
+		auto shown = apps::dexArea(*area, areaOf, 1, national);
+		if (!shown) {
+			return fail(shown.error().message);
+		}
+		shown->blend = blend;
+		const auto shownSheet = sheet(areaOf);
+		return write(apps::dexAreaPicture(*art, *page, *area, *shown, shownSheet ? &*shownSheet : nullptr), picture);
+	}
 	if (entry != 0) {
 		auto page = apps::readDexEntryArt(tree);
 		auto personal = tree.archive("poketool/personal/pl_personal.narc");

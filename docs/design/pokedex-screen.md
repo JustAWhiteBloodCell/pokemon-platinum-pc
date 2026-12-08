@@ -4,7 +4,7 @@ The Pokédex's list page and entry page: what the game draws on the upper screen
 the engine does of it: `src/apps/dex_screen.*`, tested by `tests/dex_screen_test.cpp`. What the list holds and in what
 order is [pokedex.md](../re/pokedex.md), The list, and the entry page's text banks are its The text; this page is only
 their pictures. The field menu opens it in play ([field-menus.md](field-menus.md)). The lower screen and the area
-page are not done.
+page's markers are not done.
 
 ## The list page
 
@@ -95,6 +95,47 @@ cursors 0 (Turtwig caught), 3 (Chimchar seen only) and 9 (Starly caught), in the
 
 Not run: female sprites (the game may show the female's for a species seen only as female), forms, Spinda, and
 whether the picture turns or moves (only still frames 30 frames after opening were compared).
+
+## The area page
+
+The page the bottom screen's AREA tab opens from an entry page (a touch on (69, 22) in the harness). Files are
+`zukan.narc` members unless named. `dex_screen_view --area SPECIES [--blend N]` draws it; the engine does not open it in
+play yet (O99).
+
+**Background.** The entry page's colours (member 6) and tiles 33. BG3 (priority 3): screen 64, the Sinnoh map, at
+(0, 0). BG2 (priority 1): screen 57 at (0, 0), the frame. The Pokémon's picture (3D layer, priority 2) has its sheet's
+top left at (0, 81). The title is bank 697 message 103 at (16, 0) in the outlined font, as the entry page's title.
+
+**Time.** Bank 697 message 36, 37 or 38 (morning, day, night; day in the harness's state) in the outlined font, in the
+colours of hardware sprite row 4 (member 14's row 2: the page loads member 14's five rows at rows 2-6), at y 32 and x
+(72 - w) / 2 + 8 for its width w.
+
+**Lit areas.** Layer 1 (priority 0) is a bitmap in BG row 8. The page reads four lists of area numbers from
+`zukan_enc_platinum.narc` ([pokedex.md](../re/pokedex.md), The area data): group *time*, 5 + *time*, 3 (4 national)
+and 8 (9 national). Member 2 holds a record of 0x24 bytes for each area: x, y, width and height in cells of a 30 x 30
+grid, then a piece number for each cell. Two grids are built: the routes (the second list) and the fourth list's areas
+not in it, each area's pieces ORed in at its place. Then every empty cell next to a cell of value 1 takes an edge
+piece by its mask of such neighbours (up 1, down 2, left 4, right 8; a diagonal 0x10, 0x20, 0x40 or 0x80 only where
+neither side next to it counts), through the table in `dex_screen.cpp`. Piece *v* is the 5 x 5 block at x 5*v* of
+member 30 (routes) or 31 (the other grid); cell (c, r) is drawn at (89 + 5c, 30 + 5r), the other grid first and the
+routes over it. The bitmap blends once over the map: each 5-bit channel min(31, (a * EVA + b * 16) >> 4), and is drawn
+as it is over the frame or the Pokémon. The game raises EVA 0-16 and back by 1 every 2 frames and shows the layer in
+turn with the markers (O99); `DexArea::blend` is the EVA drawn.
+
+**Area Unknown.** With no area in any list (area 10 dropped from the first and third, as the explainer read it), cell 2
+of cells 91 with tiles 93 at (160, 96), its rows from hardware row 2, and bank 697 message 35 in the time's font and
+colours, centred on x 160 at y 88.
+
+Evidence, `confirmed` by `tools/harness/dexscreen_picture.py ... ENTRY AREA [BLEND=N]` from `grass-jit.dst`: 0 pixels
+differ for Turtwig (Area Unknown), for Starly at EVA 13, and for Wurmple at EVA 13, whose two grids overlap. The
+layers, tiles, screens and palettes were found by dumping VRAM, OAM and palette RAM on the page; the explainer's
+reading said how the lists, the records, the edge pieces and the blend work, and its rule rebuilt the game's layer 1
+bitmap for Starly with 0 of 417 lit pixels different. `dex_screen_test` checks the edges of one lit cell, the refusals
+and the ROM's Turtwig and Starly.
+
+Not done: the markers (the first and third lists' places as sprites), the blink's timing and its turns with the
+markers, the bottom screen's time dial and its keys, the map's four extra pieces (screens 65-68, opened by flags the
+dex is given), the national order, and the fades in and out.
 
 ## Keys
 

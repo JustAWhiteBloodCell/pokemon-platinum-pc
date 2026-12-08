@@ -1,6 +1,8 @@
 // The Pokédex's list page (docs/design/pokedex-screen.md): the cursor's moves and the row numbers on a synthetic
 // listing; with PT_ROM, its art and picture. tools/harness/dexscreen_picture.py compares the picture with the game's.
 
+#include <algorithm>
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 
@@ -137,6 +139,51 @@ void playersRom() {
 		changed += bare.rgba[i] != list.rgba[i];
 	}
 	PT_CHECK(changed <= 3);
+
+	// The area page: Turtwig has no area, so the banner shows; Starly's routes light cells and their edges.
+	auto area = apps::readDexAreaArt(tree, *page);
+	PT_CHECK(area.has_value());
+	if (!area) {
+		return;
+	}
+	auto turtwig = apps::dexArea(*area, 387, 1, false), starly = apps::dexArea(*area, 396, 1, false);
+	PT_CHECK(turtwig && turtwig->unknown && starly && !starly->unknown);
+	PT_CHECK(!apps::dexArea(*area, 396, 3, false) && !apps::dexArea(*area, 0, 1, false));
+	if (turtwig && starly) {
+		PT_CHECK(starly->grids[0][26][3] == 1 && starly->grids[0][25][3] == 3);  // area 12's cell, the edge above it
+		const render::Picture none = apps::dexAreaPicture(*art, *page, *area, *turtwig);
+		apps::DexArea hidden = *starly;
+		hidden.blend = 0;
+		const render::Picture lit = apps::dexAreaPicture(*art, *page, *area, *starly), off = apps::dexAreaPicture(*art, *page, *area, hidden);
+		PT_CHECK(lit.rgba != off.rgba && none.rgba != off.rgba);
+	}
+}
+
+// Areas from a synthetic file: one lit cell takes a ring of edge pieces; a place past the grid is refused.
+void areas() {
+	apps::DexAreaArt art;
+	for (auto &group : art.lists) {
+		group.assign(3, {});
+	}
+	art.lists[6][1] = {1};  // species 1's day routes: area 1
+	art.places.assign(3 * 0x24, 0);
+	const std::array<std::uint8_t, 5> one{5, 7, 1, 1, 1};  // area 1: the cell (5, 7), lit
+	std::copy(one.begin(), one.end(), art.places.begin() + 0x24);
+	auto shown = apps::dexArea(art, 1, 1, false);
+	PT_CHECK(shown && !shown->unknown);
+	if (shown) {
+		const apps::DexAreaGrid &g = shown->grids[0];
+		PT_CHECK(g[7][5] == 1 && g[6][5] == 3 && g[8][5] == 2 && g[7][4] == 5 && g[7][6] == 4);
+		PT_CHECK(g[6][4] == 20 && g[6][6] == 19 && g[8][4] == 18 && g[8][6] == 17 && g[5][5] == 0);
+		PT_CHECK(shown->grids[1] == apps::DexAreaGrid{});
+	}
+	PT_CHECK(apps::dexArea(art, 2, 1, false) && apps::dexArea(art, 2, 1, false)->unknown);
+	art.places[0x24] = 29;  // x 29 with width 1 fits; 30 does not
+	PT_CHECK(apps::dexArea(art, 1, 1, false).has_value());
+	art.places[0x24] = 30;
+	PT_CHECK(!apps::dexArea(art, 1, 1, false));
+	art.places.resize(0x24 + 2);  // the record cut short
+	PT_CHECK(!apps::dexArea(art, 1, 1, false));
 }
 
 }  // namespace
@@ -144,6 +191,7 @@ void playersRom() {
 int main() {
 	cursor();
 	numbers();
+	areas();
 	playersRom();
 	return test::finish("dex_screen_test");
 }

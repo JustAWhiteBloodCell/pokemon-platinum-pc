@@ -106,4 +106,42 @@ struct DexEntry {
 [[nodiscard]] render::Picture dexEntryPicture(const DexArt &art, const DexEntryArt &page, const DexEntry &entry,
 											  const formats::Image *picture = nullptr);
 
+// The area page's own art (pokedex-screen.md, The area page): tiles 33 with screens 64 (the map) and 57 (the frame),
+// in the entry page's colours; the lit areas' pieces, tiles 30 and 31; the "Area Unknown" banner's tiles 93 and cells
+// 91; the sprites' colours as the page loads them (the entry page's, with colours 14's five rows at hardware rows
+// 2-6); and zukan_enc_platinum.narc's lists and member 2, each area's place on the map.
+struct DexAreaArt {
+	formats::g2d::Tiles tiles;
+	formats::g2d::Screen map, frame;
+	std::array<formats::g2d::Tiles, 2> pieces;
+	formats::g2d::Tiles bannerTiles;
+	formats::g2d::Cells bannerCells;
+	formats::g2d::Palettes spriteColors;
+	formats::dex::Areas lists;
+	std::vector<std::uint8_t> places;
+};
+[[nodiscard]] rom::Result<DexAreaArt> readDexAreaArt(const fs::Tree &tree, const DexEntryArt &page);
+
+// What the area page shows: the time of day (0 morning, 1 day, 2 night), the two grids of lit pieces (routes from the
+// time's list, then the other list's areas not in it), whether any area is known, and the lit pieces' blend in
+// sixteenths over the map (0 hides them).
+inline constexpr std::size_t kDexAreaCells = 30;
+using DexAreaGrid = std::array<std::array<std::uint8_t, kDexAreaCells>, kDexAreaCells>;
+struct DexArea {
+	std::uint8_t time = 1;
+	std::array<DexAreaGrid, 2> grids{};
+	bool unknown = true;
+	std::uint8_t blend = 16;
+};
+// The area page of a species at a time (pokedex-screen.md, The area page). Refused: a species or time out of range, or
+// an area whose place is past the grid or its record.
+[[nodiscard]] rom::Result<DexArea> dexArea(const DexAreaArt &area, std::uint16_t species, std::uint8_t time, bool national);
+// The area page's picture's top left (pokedex-screen.md, The area page).
+inline constexpr std::int32_t kDexAreaPictureX = 0, kDexAreaPictureY = 81;
+
+// The area page, 256 x 192, opaque, with the Pokémon's picture if given: the map, the frame, the page's title, the
+// time's word, the lit areas and, with no area known, the "Area Unknown" banner. The markers are not drawn (O99).
+[[nodiscard]] render::Picture dexAreaPicture(const DexArt &art, const DexEntryArt &page, const DexAreaArt &area,
+											 const DexArea &shown, const formats::Image *picture = nullptr);
+
 }  // namespace pt::apps

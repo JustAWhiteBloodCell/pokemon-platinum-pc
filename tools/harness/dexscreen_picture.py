@@ -5,11 +5,14 @@ times, with ENTRY A opens that row's entry page, and the upper screen is taken 3
 species and --cursor DOWNS) must equal the game's at 5 bits a colour, but for the boxes SKIP=X0,Y0,X1,Y1 (repeatable).
 Two frames are rendered, so the game's 3D layer (the Pokémon's picture) shows. DIFF.ppm, if given, shows the game's screen with
 differing pixels in magenta; GAME=PATH.ppm, the game's screen as it is. SEEN=A,B,... and CAUGHT=A,B,... mark more species before;
-NATIONAL sets the national flag (+0x31B). With --lists, prints the
+NATIONAL sets the national flag (+0x31B). With AREA (after ENTRY), a touch on (69, 22) opens the area page, and the
+screen is taken on the first frame from 150 frames after on which the lit areas' layer (BG1) shows at BLEND=N
+sixteenths (BLDALPHA's EVA; without BLEND, the first frame); the engine's picture is dex_screen_view --area with
+--blend N. With --lists, prints the
 caught and seen species for dex_screen_view and stops.
 
 Prints the count and exits 1 if any differs. About 20 s, without the JIT.
-usage: run.sh tools/harness/dexscreen_picture.py ROM STATE.dst (--lists | PICTURE.ppm DOWNS [ENTRY] [DIFF.ppm] [GAME=...] [SKIP=...] [NATIONAL])
+usage: run.sh tools/harness/dexscreen_picture.py ROM STATE.dst (--lists | PICTURE.ppm DOWNS [ENTRY [AREA [BLEND=N]]] [DIFF.ppm] [GAME=...] [SKIP=...] [NATIONAL])
        [SEEN=...] [CAUGHT=...]
 """
 import sys
@@ -52,8 +55,10 @@ def main() -> int:
     w, h, rgb = read_ppm(options[0])
     downs = int(options[1])
     entry = "ENTRY" in options[2:]
+    area = "AREA" in options[2:]
+    blend = next((int(a[6:]) for a in options[2:] if a.startswith("BLEND=")), None)
     game = next((a[5:] for a in options[2:] if a.startswith("GAME=")), None)
-    diff = next((a for a in options[2:] if not a.startswith(("SKIP=", "GAME=")) and a != "ENTRY"), None)
+    diff = next((a for a in options[2:] if not a.startswith(("SKIP=", "GAME=", "BLEND=")) and a not in ("ENTRY", "AREA")), None)
     skips = [tuple(int(v) for v in a[5:].split(",")) for a in options[2:] if a.startswith("SKIP=")]
     nds.write(DEX + GIVEN, b"\x01")
     nds.press("x", frames=4, release=40)
@@ -62,7 +67,22 @@ def main() -> int:
         nds.press("down", frames=4, release=40)
     if entry:
         nds.press("a", frames=4, release=200)
-    nds.run(30, render=2)  # two frames: the 3D layer (the Pokémon's picture) shows a frame late
+    if area:
+        nds.touch(69, 22)
+        nds.run(6)
+        nds.touch(None)
+        nds.run(150)
+        for i in range(200):
+            # The registers as a frame starts are the ones it is drawn with.
+            lit, eva = nds.u16(0x04000000) >> 9 & 1, nds.u16(0x04000052) & 0x1F
+            nds.run(1, render=1)  # every frame drawn, so the 3D layer (the Pokémon's picture, a frame late) shows
+            if i > 0 and (blend is None or (lit and eva == blend)):
+                break
+        else:
+            print("the lit areas never showed at", blend)
+            return 1
+    else:
+        nds.run(30, render=2)  # two frames: the 3D layer (the Pokémon's picture) shows a frame late
     top = bytearray(nds.screens()[:256 * 192 * 3])
     if game:
         Path(game).write_bytes(b"P6\n256 192\n255\n" + bytes(top))
@@ -76,7 +96,7 @@ def main() -> int:
             if any(a >> 3 != b >> 3 for a, b in zip(ours, top[o:o + 3])):
                 differ += 1
                 top[o:o + 3] = b"\xff\x00\xff"
-    print(f"pokedex {'entry' if entry else 'list'} page: {differ} of {shown} pixels differ")
+    print(f"pokedex {'area' if area else 'entry' if entry else 'list'} page: {differ} of {shown} pixels differ")
     if diff:
         Path(diff).write_bytes(b"P6\n256 192\n255\n" + bytes(top))
     nds.close()

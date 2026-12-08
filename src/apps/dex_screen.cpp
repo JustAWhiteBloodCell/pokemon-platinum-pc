@@ -16,7 +16,7 @@ using rom::Result;
 constexpr char kArchive[] = "resource/eng/zukan/zukan.narc";
 constexpr char kFootprints[] = "poketool/pokefoot/pokefoot.narc";
 constexpr std::uint16_t kDigit0 = 0x121;
-constexpr std::size_t kWordsNeeded = 103;  // bank 697 to the entry page's title, message 102
+constexpr std::size_t kWordsNeeded = 104;  // bank 697 to the area page's title, message 103
 constexpr std::int32_t kMarkLeft = 54, kKnobX = 248, kKnobTop = 58, kKnobTravel = 54;
 constexpr std::size_t kPlateCell = 0, kMarkCell = 1, kKnobCell = 2;
 constexpr std::uint8_t kCentrePalette = 1, kFarPalette = 7, kFarthest = 3;  // a row k from the centre: 7 + min(k, 3)
@@ -473,6 +473,230 @@ render::Picture dexEntryPicture(const DexArt &art, const DexEntryArt &page, cons
 	if (entry.caught) {
 		drawCellAt(out, art.cells, kMarkCell, art.spriteTiles, page.spriteColors, kPlateX - kMarkLeft, kPlateY);
 	}
+	return out;
+}
+
+namespace {
+
+constexpr char kAreaLists[] = "application/zukanlist/zkn_data/zukan_enc_platinum.narc";
+constexpr std::uint16_t kAreaTitleWord = 103, kUnknownWord = 35, kMorningWord = 36;
+// Member 2's records: an area's x, y, width and height in cells, then its pieces, row by row.
+constexpr std::size_t kPlaceRecord = 0x24, kPlacesMember = 2, kAreaNotShown = 10;
+// A lit piece's cell is 5 pixels square from (89, 30); its pieces are the sheet's 5 x 5 blocks along its top.
+constexpr std::int32_t kPieceSize = 5, kGridX = 89, kGridY = 30;
+constexpr std::uint8_t kPieceRow = 8;
+// The edge pieces around lit cells, by the mask of lit neighbours: up 1, down 2, left 4, right 8, and the corners up-left
+// 0x10, up-right 0x20, down-left 0x40, down-right 0x80 where neither side next to them is lit (pokedex-screen.md, The
+// area page).
+constexpr std::array<std::pair<std::uint8_t, std::uint8_t>, 47> kEdgePieces{{
+	{0x00, 0}, {0x01, 2}, {0x02, 3}, {0x03, 6}, {0x04, 4}, {0x05, 7}, {0x06, 9}, {0x07, 12}, {0x08, 5}, {0x09, 8},
+	{0x0A, 10}, {0x0B, 13}, {0x0C, 11}, {0x0D, 14}, {0x0E, 15}, {0x0F, 16}, {0x10, 17}, {0x12, 42}, {0x18, 46},
+	{0x1A, 39}, {0x20, 18}, {0x22, 43}, {0x24, 44}, {0x26, 38}, {0x30, 21}, {0x32, 33}, {0x40, 19}, {0x41, 40},
+	{0x48, 47}, {0x49, 37}, {0x50, 22}, {0x58, 35}, {0x60, 24}, {0x70, 27}, {0x80, 20}, {0x81, 41}, {0x84, 45},
+	{0x85, 36}, {0x90, 23}, {0xA0, 25}, {0xA4, 34}, {0xB0, 28}, {0xC0, 26}, {0xC1, 32}, {0xD0, 29}, {0xE0, 30},
+	{0xF0, 31},
+}};
+constexpr std::size_t kAreaTextRow = 4, kBannerRows = 2, kBannerCell = 2;
+constexpr std::int32_t kBannerX = 160, kBannerY = 96, kTimeY = 32, kTimeWidth = 72;
+
+}  // namespace
+
+Result<DexAreaArt> readDexAreaArt(const fs::Tree &tree, const DexEntryArt &page) {
+	auto tiles = member<formats::g2d::Tiles>(tree, 33, formats::g2d::readTiles);
+	auto map = member<formats::g2d::Screen>(tree, 64, formats::g2d::readScreen);
+	auto frame = member<formats::g2d::Screen>(tree, 57, formats::g2d::readScreen);
+	auto bannerTiles = member<formats::g2d::Tiles>(tree, 93, formats::g2d::readTiles);
+	auto bannerCells = member<formats::g2d::Cells>(tree, 91, formats::g2d::readCells);
+	auto rows = member<formats::g2d::Palettes>(tree, 14, formats::g2d::readPalettes);
+	auto routes = member<formats::g2d::Tiles>(tree, 30, formats::g2d::readTiles);
+	auto others = member<formats::g2d::Tiles>(tree, 31, formats::g2d::readTiles);
+	auto archive = tree.archive(kAreaLists);
+	auto places = tree.member(kAreaLists, kPlacesMember);
+	if (!archive || !places) {
+		return std::unexpected(!archive ? archive.error() : places.error());
+	}
+	std::vector<rom::Bytes> members;
+	for (std::size_t i = 0; i < archive->size(); ++i) {
+		auto m = archive->member(i);
+		if (!m) {
+			return std::unexpected(m.error());
+		}
+		members.push_back(*m);
+	}
+	auto lists = formats::dex::readAreas(members);
+	if (!lists) {
+		return std::unexpected(Error{std::string(kAreaLists) + ": " + lists.error().message});
+	}
+	for (const Error *e : {routes ? nullptr : &routes.error(), others ? nullptr : &others.error(),tiles ? nullptr : &tiles.error(), map ? nullptr : &map.error(), frame ? nullptr : &frame.error(),
+						   bannerTiles ? nullptr : &bannerTiles.error(), bannerCells ? nullptr : &bannerCells.error(),
+						   rows ? nullptr : &rows.error()}) {
+		if (e != nullptr) {
+			return std::unexpected(*e);
+		}
+	}
+	if (rows->colors.size() < 5 * 16 || bannerCells->cells.size() <= kBannerCell || page.spriteColors.colors.size() < 7 * 16) {
+		return std::unexpected(Error{std::string(kArchive) + ": too few colours or cells for the area page"});
+	}
+	formats::g2d::Palettes sprites = page.spriteColors;
+	std::copy_n(rows->colors.begin(), 5 * 16, sprites.colors.begin() + 2 * 16);
+	return DexAreaArt{std::move(*tiles), std::move(*map), std::move(*frame), {std::move(*routes), std::move(*others)},
+					  std::move(*bannerTiles), std::move(*bannerCells), std::move(sprites), std::move(*lists),
+					  std::move(*places)};
+}
+
+namespace {
+
+// Each area's pieces ORed into the grid at its place.
+Result<DexAreaGrid> stamp(const std::vector<std::uint8_t> &places, std::span<const std::uint8_t> areas) {
+	DexAreaGrid grid{};
+	for (const std::uint8_t a : areas) {
+		const std::size_t at = std::size_t{a} * kPlaceRecord;
+		if (at + 4 > places.size()) {
+			return std::unexpected(Error{std::string(kAreaLists) + ": no place for area " + std::to_string(a)});
+		}
+		const std::size_t x = places[at], y = places[at + 1], w = places[at + 2], h = places[at + 3];
+		if (x + w > kDexAreaCells || y + h > kDexAreaCells || 4 + w * h > kPlaceRecord || at + 4 + w * h > places.size()) {
+			return std::unexpected(Error{std::string(kAreaLists) + ": area " + std::to_string(a) + "'s place is past the grid"});
+		}
+		for (std::size_t r = 0; r < h; ++r) {
+			for (std::size_t c = 0; c < w; ++c) {
+				grid[y + r][x + c] |= places[at + 4 + r * w + c];
+			}
+		}
+	}
+	return grid;
+}
+
+// Each empty cell takes the edge piece for its lit neighbours (value 1 only; edge pieces are 2 or more).
+void edge(DexAreaGrid &g) {
+	const auto lit = [&](std::size_t r, std::size_t c, int dr, int dc) {
+		const auto rr = static_cast<std::ptrdiff_t>(r) + dr, cc = static_cast<std::ptrdiff_t>(c) + dc;
+		const auto n = static_cast<std::ptrdiff_t>(kDexAreaCells);
+		return rr >= 0 && cc >= 0 && rr < n && cc < n && g[static_cast<std::size_t>(rr)][static_cast<std::size_t>(cc)] == 1;
+	};
+	for (std::size_t r = 0; r < kDexAreaCells; ++r) {
+		for (std::size_t c = 0; c < kDexAreaCells; ++c) {
+			if (g[r][c] != 0) {
+				continue;
+			}
+			const bool up = lit(r, c, -1, 0), down = lit(r, c, 1, 0), left = lit(r, c, 0, -1), right = lit(r, c, 0, 1);
+			unsigned mask = (up ? 1u : 0u) | (down ? 2u : 0u) | (left ? 4u : 0u) | (right ? 8u : 0u);
+			mask |= !up && !left && lit(r, c, -1, -1) ? 0x10u : 0u;
+			mask |= !up && !right && lit(r, c, -1, 1) ? 0x20u : 0u;
+			mask |= !down && !left && lit(r, c, 1, -1) ? 0x40u : 0u;
+			mask |= !down && !right && lit(r, c, 1, 1) ? 0x80u : 0u;
+			const auto piece = std::ranges::find(kEdgePieces, mask, &std::pair<std::uint8_t, std::uint8_t>::first);
+			g[r][c] = piece != kEdgePieces.end() ? piece->second : 0;
+		}
+	}
+}
+
+std::vector<std::uint8_t> without(std::span<const std::uint8_t> list, std::span<const std::uint8_t> drop) {
+	std::vector<std::uint8_t> out;
+	for (const std::uint8_t a : list) {
+		if (std::ranges::find(drop, a) == drop.end()) {
+			out.push_back(a);
+		}
+	}
+	return out;
+}
+
+}  // namespace
+
+Result<DexArea> dexArea(const DexAreaArt &area, std::uint16_t species, std::uint8_t time, bool national) {
+	if (time > 2 || species < 1 || species >= area.lists[0].size()) {
+		return std::unexpected(Error{"the area page: species " + std::to_string(species) + " at time " + std::to_string(time)});
+	}
+	const std::array<std::uint8_t, 4> groups = sim::dex::areaGroups(time, national);
+	std::array<std::span<const std::uint8_t>, 4> lists;
+	for (std::size_t i = 0; i < groups.size(); ++i) {
+		lists[i] = area.lists[groups[i]][species];
+	}
+	// The markers' lists drop area 10 (pokedex-screen.md, The area page).
+	const std::array<std::uint8_t, 1> hidden{kAreaNotShown};
+	const std::vector<std::uint8_t> marked = without(lists[0], hidden), more = without(without(lists[2], lists[0]), hidden);
+	const std::vector<std::uint8_t> others = without(lists[3], lists[1]);
+	auto routes = stamp(area.places, lists[1]);
+	auto rest = stamp(area.places, others);
+	if (!routes || !rest) {
+		return std::unexpected(!routes ? routes.error() : rest.error());
+	}
+	edge(*routes);
+	edge(*rest);
+	DexArea out;
+	out.time = time;
+	out.grids = {*routes, *rest};
+	out.unknown = marked.empty() && more.empty() && lists[1].empty() && others.empty();
+	return out;
+}
+
+render::Picture dexAreaPicture(const DexArt &art, const DexEntryArt &page, const DexAreaArt &area, const DexArea &shown,
+							   const formats::Image *picture) {
+	render::Picture out{{256, 192}, std::vector<std::uint8_t>(256 * 192 * 4)};
+	const auto background = rgbaOf15(page.colors[0]);
+	for (std::size_t i = 0; i < out.rgba.size(); i += 4) {
+		std::copy(background.begin(), background.end(), out.rgba.begin() + static_cast<std::ptrdiff_t>(i));
+	}
+	drawPart(out, area.map, area.tiles, page.colors, 0, 24, 0, 0);
+	// The Pokémon and the frame on their own layer: the lit pieces blend only over the map (layer 3).
+	render::Picture upper{{256, 192}, std::vector<std::uint8_t>(256 * 192 * 4)};
+	if (picture != nullptr) {
+		putSheet(upper, *picture, kDexAreaPictureX, kDexAreaPictureY);
+	}
+	drawPart(upper, area.frame, area.tiles, page.colors, 0, 24, 0, 0);
+	for (std::size_t i = 0; i < out.rgba.size(); i += 4) {
+		if (upper.rgba[i + 3] != 0) {
+			std::copy_n(upper.rgba.begin() + static_cast<std::ptrdiff_t>(i), 4, out.rgba.begin() + static_cast<std::ptrdiff_t>(i));
+		}
+	}
+	const auto pieceAt = [&](std::size_t sheet, std::uint8_t v, std::int32_t x, std::int32_t y) -> std::uint8_t {
+		const formats::g2d::Tiles &tiles = area.pieces[sheet];
+		const std::int32_t sx = v * kPieceSize + x;
+		const auto tile = static_cast<std::size_t>(sx / 8);
+		return tile < tiles.count() ? tiles.pixel(tile, static_cast<unsigned>(sx % 8), static_cast<unsigned>(y)) : 0;
+	};
+	// Layer 1 is one bitmap: the other list's grid first, then the routes' over it; then it blends once.
+	std::vector<std::uint8_t> lit(std::size_t{256} * 192, 0);
+	for (std::size_t sheet : {std::size_t{1}, std::size_t{0}}) {
+		for (std::size_t r = 0; r < kDexAreaCells; ++r) {
+			for (std::size_t c = 0; c < kDexAreaCells; ++c) {
+				const std::uint8_t v = shown.grids[sheet][r][c];
+				for (std::int32_t y = 0; v != 0 && y < kPieceSize; ++y) {
+					for (std::int32_t x = 0; x < kPieceSize; ++x) {
+						if (const std::uint8_t p = pieceAt(sheet, v, x, y); p != 0) {
+							lit[static_cast<std::size_t>(kGridY + kPieceSize * static_cast<std::int32_t>(r) + y) * 256 +
+								static_cast<std::size_t>(kGridX + kPieceSize * static_cast<std::int32_t>(c) + x)] = p;
+						}
+					}
+				}
+			}
+		}
+	}
+	for (std::size_t px = 0; px < lit.size() && shown.blend > 0; ++px) {
+		if (lit[px] == 0) {
+			continue;
+		}
+		const std::size_t i = px * 4;
+		const auto top = rgbaOf15(page.colors[std::size_t{kPieceRow} * 16 + lit[px]]);
+		const bool overMap = upper.rgba[i + 3] == 0;
+		for (std::size_t k = 0; k < 3; ++k) {
+			const unsigned a = top[k] >> 3u, b = out.rgba[i + k] >> 3u;
+			const unsigned five = overMap ? std::min(31u, (a * shown.blend + b * 16u) >> 4u) : a;
+			out.rgba[i + k] = static_cast<std::uint8_t>(five << 3 | five >> 2);
+		}
+	}
+
+	const std::span<const std::uint16_t> text = std::span(area.spriteColors.colors).subspan(kAreaTextRow * 16, 16);
+	const std::vector<std::uint16_t> time = characters(art.words[kMorningWord + std::min<std::uint8_t>(shown.time, 2)]);
+	writeOutlined(out, art.rowFont, time, (kTimeWidth - lettersWidth(art.rowFont, time)) / 2 + 8, kTimeY, text);
+	if (shown.unknown) {
+		drawCellAt(out, area.bannerCells, kBannerCell, area.bannerTiles, from(area.spriteColors, kBannerRows), kBannerX,
+				   kBannerY);
+		const std::vector<std::uint16_t> unknown = characters(art.words[kUnknownWord]);
+		writeOutlined(out, art.rowFont, unknown, kBannerX - lettersWidth(art.rowFont, unknown) / 2, kBannerY - 8, text);
+	}
+	writeOutlined(out, art.rowFont, characters(art.words[kAreaTitleWord]), kTitleX, 0,
+				  std::span(page.spriteColors.colors).subspan(kTitleRow * 16, 16));
 	return out;
 }
 

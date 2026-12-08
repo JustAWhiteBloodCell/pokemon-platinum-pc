@@ -30,7 +30,7 @@ Climb, Waterfall and Strength, and the party screen uses Fly (by the town map), 
 | 🟡 | Saves | Read and written as the game does ([saves](docs/re/saves.md)) |
 | 🟡 | Sound | Music and sound effects; no cries yet ([play audio](docs/design/play-audio.md)) |
 | 🟡 | Field moves | Surf, Rock Climb, Waterfall, Strength, and every party screen move, Fly by the town map ([field moves](docs/design/field-moves.md), [town map](docs/design/town-map.md)) |
-| 🟡 | Pokédex | What it lists and records, and its unlocks, as the game does; list and entry pages in play, no pictures or areas yet ([screen](docs/design/pokedex-screen.md)) |
+| 🟡 | Pokédex | What it lists and records, and its unlocks, as the game does; list, entry and area pages drawn as the game's; in play, no pictures or areas yet ([screen](docs/design/pokedex-screen.md)) |
 | 🟡 | Trainer card | Front and back from the player entry, built from the save, turned with A; no badge case yet ([card](docs/design/trainer-card.md)) |
 | 🟡 | Options | The options screen as the game's, kept in the save; play uses the frame only ([options](docs/design/options.md)) |
 
