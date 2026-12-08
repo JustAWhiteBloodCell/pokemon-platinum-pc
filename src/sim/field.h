@@ -165,6 +165,39 @@ struct GymGrid {
 	std::uint16_t zone = kGymZone;
 	std::vector<std::uint8_t> cells;  // kGymGrids grids of kGymGridCells, by count
 };
+// The Sunyshore Gym's walkways (field-movement.md, Walkways): overlay 8's tables, by room (script::Walkways::room).
+// kWalkwayProps and kWalkwayRects hold a pointer per room, to its props (u32 model, then bytes x, y, z and flags) and
+// to its rectangles (bytes x0, z0, width, depth); kWalkwayLists holds per room a u32 count and a pointer per rotation
+// to that many bytes, the rectangles that block at that rotation. The rooms' prop counts are the code's.
+inline constexpr std::uint32_t kWalkwayOverlay = 8;
+inline constexpr std::uint32_t kWalkwayProps = 0x2DE0, kWalkwayRects = 0x2DEC, kWalkwayLists = 0x4DE0;
+inline constexpr std::array<std::size_t, script::kWalkwayRooms> kWalkwayPropCounts{3, 6, 13};
+inline constexpr std::size_t kWalkwayPropSize = 8, kWalkwayRectSize = 4;
+inline constexpr std::size_t kWalkwayListSize = 4 + 4 * std::size_t{script::kRotations};
+struct WalkwayProp {
+	std::uint32_t model = 0;
+	std::uint8_t x = 0, y = 0, z = 0, flags = 0;
+	bool operator==(const WalkwayProp &) const = default;
+};
+struct WalkwayRect {
+	std::uint8_t x = 0, z = 0, width = 0, depth = 0;
+	bool operator==(const WalkwayRect &) const = default;
+};
+struct WalkwayRoom {
+	std::vector<WalkwayProp> props;
+	std::vector<WalkwayRect> rects;
+	std::array<std::vector<std::uint8_t>, script::kRotations> blocking;  // indices into `rects`, by rotation
+	bool operator==(const WalkwayRoom &) const = default;
+};
+using WalkwayRooms = std::array<WalkwayRoom, script::kWalkwayRooms>;
+// The tables from overlay 8's bytes, loaded at `base`; pointers outside them, and indices past the rectangles a room's
+// pointers leave room for, are errors.
+[[nodiscard]] Result<WalkwayRooms> parseWalkways(std::span<const std::uint8_t> code, std::uint32_t base);
+[[nodiscard]] Result<WalkwayRooms> readWalkways(const rom::Image &image);
+// The walkways' input to the field rules: room * kRotations + rotation, or `kNoWalkways`.
+inline constexpr std::int64_t kNoWalkways = -1;
+[[nodiscard]] std::int64_t walkwaysInput(const script::ScriptState &scripts);
+
 inline constexpr std::uint16_t firstTownFlag = 0x9B0;
 inline constexpr std::uint16_t kFlashScript = 10015, kDefogScript = 10014, scentNothingScript = 2028;
 inline constexpr std::uint16_t kPartySlotVariable = 0x8000;  // the member the scripts name and show
@@ -320,6 +353,8 @@ public:
 	virtual Result<std::vector<Town>> towns() = 0;
 	// The Eterna Gym's zone and grids (`kGymGrid`).
 	virtual Result<GymGrid> gymGrid() = 0;
+	// The Sunyshore Gym's walkways (`readWalkways`).
+	virtual Result<WalkwayRooms> walkways() = 0;
 };
 
 // The ROM's zone table, grids, blocks and event files.
@@ -341,6 +376,9 @@ public:
 	Result<std::int64_t> permission(std::uint16_t zone, std::int32_t x, std::int32_t z);
 	// Whether the Eterna Gym's grid for `count` turns blocks the tile: false in other zones and off the grid.
 	Result<bool> gymBlocks(std::uint16_t zone, std::int32_t x, std::int32_t z, std::int64_t count);
+	// Whether a rectangle the walkways list for `input` (walkwaysInput) holds the tile; false with `kNoWalkways`. The
+	// game tests this in any zone while the map block is the walkways'.
+	Result<bool> walkwayBlocks(std::int32_t x, std::int32_t z, std::int64_t input);
 	// The ground's height at the tile's middle: of the plates under it, the one nearest `y`. `noHeight` if none.
 	Result<std::int64_t> height(std::uint16_t zone, std::int32_t x, std::int32_t z, std::int32_t y);
 	// The zone of the cell the tile is in, where the grid has a zone plane; else the zone itself.
@@ -428,6 +466,7 @@ private:
 	std::unique_ptr<FieldSource> source_;
 	std::map<std::uint16_t, std::uint16_t> gridOf_;
 	std::optional<GymGrid> gym_;
+	std::optional<WalkwayRooms> walkways_;
 	std::map<std::uint16_t, FieldGrid> grids_;
 	std::map<std::uint16_t, std::vector<formats::Warp>> warps_;
 };

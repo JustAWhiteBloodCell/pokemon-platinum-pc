@@ -356,6 +356,29 @@ sit on the mat at (4, 8); zone 5's own warp is at (4, 14), six tiles below the f
 Started there (pt_play starts on a zone's first warp), the player walks in the empty part of the block. Likely an
 unused zone with stale data, not a rule to follow.
 
+## Walkways
+
+The Sunyshore Gym's walkways (zones 154-156, rooms 0-2 of commands 373 and 374, game-scripts.md) block tiles by their
+rotation; the map's own collision is not changed. Overlay 8 (loaded at 0x02249960) holds the tables, read at run time
+(`sim::readWalkways`):
+- at 0x0224C740, a pointer per room to its props, 8 bytes each: a u32 model, then bytes x, y, z (tiles) and flags;
+  rooms 0-2 have 3, 6 and 13 (the code's counts);
+- at 0x0224C74C, a pointer per room to its rectangles, 4 bytes each: x0, z0, width, depth (2 x 1, 1 x 2 or 1 x 5);
+- at 0x0224E740, 20 bytes per room: a u32 count (6, 11, 14), then a pointer per rotation to that many bytes, the
+  rectangles that block at that rotation (room 1's rotations 1 and 3 repeat entries to fill the count).
+
+While the map block is the walkways' (kind 5), a tile inside a listed rectangle is blocked, ahead of the map's own
+test, which then decides the others. The rectangles lie on each side of a prop's tile, so a rotation leaves two of
+its four sides open. In the engine, `FieldWorld::walkwayBlocks`, from the rules' `walkways` input.
+
+Evidence, `confirmed` by `tools/harness/field_walkways.py`: in zone 154, from room 0's first prop's tile (3, 8), at
+each rotation (373's 2, then `374` 0, 1 or 2 for 3, 1 and 0), a step each way: the 16 steps moved or stayed as the
+tables say (rotation 0 opens left and down, 1 right and down, 2 right and up, 3 left and up); `field_test` checks the
+same against the player's ROM. Where to look came from the explainer, which also read, `likely`, not run: the test
+runs in any zone while the block is kind 5; the props stand at the tile's middle, raised half a tile and turned about x
+with flag bit 3, at an angle of (flags & 3) + R quarter turns, R taken away with bit 2; 374 plays 0x63F and every prop
+of the room turns 0x400 (1/64 of a turn) a step, the other way for turn 1 and bit 2, 16 steps a quarter turn (O129).
+
 ## Great Marsh steps
 
 While flag 0x967 is set (a Great Marsh visit, game-scripts.md, Commands 514 and 795), each step that ends on a tile

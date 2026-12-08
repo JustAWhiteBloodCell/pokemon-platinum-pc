@@ -139,6 +139,13 @@ public:
 		g.cells[sim::kGymGridCells + 12 * 13 + 7] = 1;
 		return g;
 	}
+	// Room 0's rectangle 1, (12, 18) and (13, 18), blocks at rotation 1 only; rectangle 0 at rotations 0 and 1.
+	Result<sim::WalkwayRooms> walkways() override {
+		sim::WalkwayRooms rooms;
+		rooms[0].rects = {{30, 30, 1, 1}, {12, 18, 2, 1}};
+		rooms[0].blocking = {{{0}, {0, 1}, {}, {}}};
+		return rooms;
+	}
 };
 
 // Script file 0: one entry, as a person's talk runs in the game: hold everyone, turn to the player, a message, wait
@@ -683,6 +690,66 @@ void gymGrid() {
 	PT_CHECK(r.world.gymBlocks(2, 4, 19, 0) == false && r.world.gymBlocks(2, 11, 20, 0) == false);
 }
 
+// The walkways' rectangles for the room and rotation block tiles the map leaves open, in any zone.
+void walkways() {
+	Run r;
+	r.state = {0, 11, 18, 0, Facing::Right, Motion::Stand, 0, 0, 1};
+	r.scripts.walkways = script::Walkways{0, 1};
+	r.hold(right);
+	PT_CHECK(r.state.x == 11);
+	r.scripts.walkways->rotation = 0;
+	r.hold(right);
+	PT_CHECK(r.state.x == 12);
+	PT_CHECK(r.world.walkwayBlocks(12, 18, sim::kNoWalkways) == false);
+	PT_CHECK(r.world.walkwayBlocks(13, 18, 1) == true && r.world.walkwayBlocks(14, 18, 1) == false);
+	PT_CHECK(r.world.walkwayBlocks(30, 30, 0) == true && r.world.walkwayBlocks(30, 30, 2) == false);
+	PT_CHECK(r.world.walkwayBlocks(12, 18, 4) == false && r.world.walkwayBlocks(12, 18, 12) == false);
+}
+
+// Overlay 8's walkway tables: a synthetic overlay, read; then a pointer outside it and a list past its rectangles.
+void walkwayTables() {
+	constexpr std::uint32_t base = 0x02249960;
+	constexpr std::size_t data = sim::kWalkwayLists + 0x40;  // the props, rectangles and lists go after the tables
+	std::vector<std::uint8_t> code(data + 0x200);
+	std::size_t next = data;
+	for (std::size_t n = 0; n < script::kWalkwayRooms; ++n) {
+		test::put32(code, sim::kWalkwayProps + 4 * n, static_cast<std::uint32_t>(base + next));
+		for (std::size_t i = 0; i < sim::kWalkwayPropCounts[n]; ++i, next += sim::kWalkwayPropSize) {
+			test::put32(code, next, static_cast<std::uint32_t>(458 + n));
+			code[next + 4] = static_cast<std::uint8_t>(i);
+			code[next + 7] = 9;
+		}
+		test::put32(code, sim::kWalkwayRects + 4 * n, static_cast<std::uint32_t>(base + next));
+		for (std::size_t i = 0; i < 2; ++i, next += sim::kWalkwayRectSize) {
+			code[next] = static_cast<std::uint8_t>(10 * n + i);
+			code[next + 2] = 2;
+			code[next + 3] = 1;
+		}
+		const std::size_t list = sim::kWalkwayLists + n * sim::kWalkwayListSize;
+		test::put32(code, list, 1);
+		for (std::size_t r = 0; r < script::kRotations; ++r, ++next) {
+			test::put32(code, list + 4 + 4 * r, static_cast<std::uint32_t>(base + next));
+			code[next] = static_cast<std::uint8_t>(r % 2);
+		}
+	}
+	auto rooms = sim::parseWalkways(code, base);
+	PT_CHECK(rooms.has_value());
+	if (rooms) {
+		const sim::WalkwayRoom &two = (*rooms)[2];
+		PT_CHECK(two.props.size() == 13 && two.props[12] == (sim::WalkwayProp{460, 12, 0, 0, 9}));
+		PT_CHECK(two.rects.size() == 2 && two.rects[1] == (sim::WalkwayRect{21, 0, 2, 1}));
+		PT_CHECK(two.blocking[3] == std::vector<std::uint8_t>{1});
+	}
+	std::vector<std::uint8_t> outside = code;
+	test::put32(outside, sim::kWalkwayRects + 4, base - 4);
+	PT_CHECK(!sim::parseWalkways(outside, base));
+	std::vector<std::uint8_t> past = code;
+	test::put32(past, sim::kWalkwayLists, 0x1000);
+	PT_CHECK(!sim::parseWalkways(past, base));
+	PT_CHECK(!sim::parseWalkways(std::span(code).first(sim::kWalkwayLists), base));
+	PT_CHECK(!sim::parseWalkways(code, base + 0x10000));
+}
+
 void height() {
 	Run r;
 	r.state = {0, 15, 20, 0, Facing::Right, Motion::Stand, 0, 0, 1};
@@ -911,6 +978,26 @@ void playersRom() {
 	PT_CHECK(source.has_value());
 	if (!source)
 		return;
+	// The walkways as tools/harness/field_walkways.py walks room 0: from its first prop's tile (3, 8), rotation 0 blocks
+	// right and up, 1 left and up, 2 left and down, 3 right and down; the rooms have 3, 6 and 13 props.
+	auto walkways = (*source)->walkways();
+	PT_CHECK(walkways && (*walkways)[0].props.size() == 3 && (*walkways)[2].props.size() == 13);
+	if (walkways) {
+		PT_CHECK((*walkways)[0].props[1] == (sim::WalkwayProp{460, 8, 0, 8, 6}));
+		sim::FieldWorld world(std::move(*source));
+		constexpr std::array<std::array<bool, 4>, script::kRotations> shut{
+			{{false, true, true, false}, {true, false, true, false}, {true, false, false, true}, {false, true, false, true}}};
+		// Left, right, up and down of (3, 8).
+		constexpr std::array<std::array<std::int32_t, 2>, 4> beside{{{2, 8}, {4, 8}, {3, 7}, {3, 9}}};
+		for (std::size_t r = 0; r < script::kRotations; ++r) {
+			for (std::size_t d = 0; d < beside.size(); ++d) {
+				PT_CHECK(world.walkwayBlocks(beside[d][0], beside[d][1], static_cast<std::int64_t>(r)) == shut[r][d]);
+			}
+		}
+		source = sim::romFieldSource(*image);
+		if (!source)
+			return;
+	}
 	// The towns as tools/harness/field_fly.py flies to them: rows 1 and 6 open on entry, rows 15, 19 and 20 do not.
 	auto towns = (*source)->towns();
 	PT_CHECK(towns && towns->size() == sim::kTownCount);
@@ -1683,6 +1770,8 @@ int main() {
 	matchesTheGame();
 	blocked();
 	gymGrid();
+	walkways();
+	walkwayTables();
 	height();
 	warps();
 	people();

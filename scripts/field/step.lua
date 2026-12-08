@@ -4,7 +4,7 @@
 --
 -- The world answers through host functions (src/sim/field.cpp): permission(zone, x, z), height(zone, x, z, y),
 -- zone_at(zone, x, z), warp_at(zone, x, z), warp_zone/warp_arrival/warp_x/warp_z(zone, warp), is_water(behaviour),
--- gym_blocks(zone, x, z, count).
+-- gym_blocks(zone, x, z, count), walkway_blocks(x, z, walkways).
 
 local STAND, TURN, WALK, RUN, BUMP, HOP, PUSH, JUMP, SLIDE, SLOPE = 0, 1, 2, 3, 4, 5, 6, 7, 8, 9
 local ON_FOOT, BIKE, SURFING = 0, 1, 2
@@ -56,10 +56,12 @@ end
 
 -- A warp's tile can be entered even when its bit 15 is set (a guess: 198 of the ROM's 1,213 warps sit on such
 -- tiles, doors among them).
--- In the Eterna Gym, its grid for the input's count of turns blocks tiles as well (game-scripts.md, Commands 713 and 714).
+-- In the Eterna Gym, its grid for the input's count of turns blocks tiles as well (game-scripts.md, Commands 713 and
+-- 714), and in the Sunyshore Gym the walkways' rectangles for their rotation (field-movement.md, Walkways).
 local function blocked(zone, x, z, input)
 	local p = permission(zone, x, z)
 	if p == NONE or gym_blocks(zone, x, z, input.gym) == 1 then return true end
+	if walkway_blocks(x, z, input.walkways) == 1 then return true end
 	return (p & BLOCKED) ~= 0 and warp_at(zone, x, z) == NONE
 end
 

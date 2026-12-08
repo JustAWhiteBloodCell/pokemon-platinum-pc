@@ -139,11 +139,14 @@ FieldState stateOf(std::span<const lua::Field> f) {
 
 class RomSource final : public FieldSource {
 public:
-	RomSource(const rom::Image &image, std::vector<formats::Zone> zones, std::vector<Town> towns, GymGrid gym)
-		: tree_(image), zones_(std::move(zones)), towns_(std::move(towns)), gym_(std::move(gym)) {}
+	RomSource(const rom::Image &image, std::vector<formats::Zone> zones, std::vector<Town> towns, GymGrid gym,
+			  WalkwayRooms walkways)
+		: tree_(image), zones_(std::move(zones)), towns_(std::move(towns)), gym_(std::move(gym)),
+		  walkways_(std::move(walkways)) {}
 
 	Result<std::vector<Town>> towns() override { return towns_; }
 	Result<GymGrid> gymGrid() override { return gym_; }
+	Result<WalkwayRooms> walkways() override { return walkways_; }
 
 	Result<std::uint16_t> gridOf(std::uint16_t zone) override {
 		if (zone >= zones_.size()) {
@@ -246,6 +249,7 @@ private:
 	std::vector<formats::Zone> zones_;
 	std::vector<Town> towns_;
 	GymGrid gym_;
+	WalkwayRooms walkways_;
 };
 
 }  // namespace
@@ -704,7 +708,84 @@ Result<std::unique_ptr<FieldSource>> romFieldSource(const rom::Image &image) {
 		return fail("the Eterna Gym's grids: " + grids.error().message);
 	}
 	GymGrid gym{kGymZone, {grids->begin(), grids->end()}};
-	return std::make_unique<RomSource>(image, std::move(*zones), std::move(towns), std::move(gym));
+	auto walkways = readWalkways(image);
+	if (!walkways) {
+		return std::unexpected(walkways.error());
+	}
+	return std::make_unique<RomSource>(image, std::move(*zones), std::move(towns), std::move(gym), std::move(*walkways));
+}
+
+Result<WalkwayRooms> parseWalkways(std::span<const std::uint8_t> code, std::uint32_t base) {
+	// The bytes a pointer leads to, if `size` of them lie in the code.
+	const auto at = [&](std::uint32_t pointer, std::size_t size) -> Result<std::size_t> {
+		if (pointer < base || !rom::fits(code, pointer - base, size)) {
+			return fail(std::format("the walkways' pointer {:#x} leads outside overlay 8", pointer));
+		}
+		return std::size_t{pointer - base};
+	};
+	const std::size_t pointers = 4 * std::size_t{script::kWalkwayRooms};
+	if (!rom::fits(code, kWalkwayProps, pointers) || !rom::fits(code, kWalkwayRects, pointers) ||
+		!rom::fits(code, kWalkwayLists, kWalkwayListSize * script::kWalkwayRooms)) {
+		return fail("the walkways' tables lie past overlay 8's end");
+	}
+	WalkwayRooms rooms;
+	for (std::size_t n = 0; n < script::kWalkwayRooms; ++n) {
+		WalkwayRoom &room = rooms[n];
+		auto props = at(rom::le32(code, kWalkwayProps + 4 * n), kWalkwayPropCounts[n] * kWalkwayPropSize);
+		if (!props) {
+			return std::unexpected(props.error());
+		}
+		for (std::size_t i = 0; i < kWalkwayPropCounts[n]; ++i) {
+			const std::size_t p = *props + i * kWalkwayPropSize;
+			room.props.push_back({rom::le32(code, p), code[p + 4], code[p + 5], code[p + 6], code[p + 7]});
+		}
+		const std::size_t list = kWalkwayLists + n * kWalkwayListSize;
+		const std::uint32_t count = rom::le32(code, list);
+		std::size_t rects = 0;
+		for (std::size_t r = 0; r < script::kRotations; ++r) {
+			auto indices = at(rom::le32(code, list + 4 + 4 * r), count);
+			if (!indices) {
+				return std::unexpected(indices.error());
+			}
+			room.blocking[r].assign(code.begin() + static_cast<std::ptrdiff_t>(*indices),
+									code.begin() + static_cast<std::ptrdiff_t>(*indices + count));
+			for (const std::uint8_t i : room.blocking[r]) {
+				rects = std::max(rects, std::size_t{i} + 1);
+			}
+		}
+		auto first = at(rom::le32(code, kWalkwayRects + 4 * n), rects * kWalkwayRectSize);
+		if (!first) {
+			return std::unexpected(first.error());
+		}
+		for (std::size_t i = 0; i < rects; ++i) {
+			const std::size_t r = *first + i * kWalkwayRectSize;
+			room.rects.push_back({code[r], code[r + 1], code[r + 2], code[r + 3]});
+		}
+	}
+	return rooms;
+}
+
+Result<WalkwayRooms> readWalkways(const rom::Image &image) {
+	const auto ov = std::ranges::find(image.overlays(), kWalkwayOverlay, &rom::Overlay::id);
+	if (ov == image.overlays().end()) {
+		return fail("the walkways' overlay 8 is missing");
+	}
+	auto code = rom::codeAt(image, {kWalkwayOverlay, 0}, ov->ramSize);
+	if (!code) {
+		return fail("the walkways' overlay: " + code.error().message);
+	}
+	auto rooms = parseWalkways(*code, ov->ramAddress);
+	if (!rooms) {
+		return fail("the walkways: " + rooms.error().message);
+	}
+	return rooms;
+}
+
+std::int64_t walkwaysInput(const script::ScriptState &scripts) {
+	if (!scripts.walkways) {
+		return kNoWalkways;
+	}
+	return std::int64_t{scripts.walkways->room} * script::kRotations + scripts.walkways->rotation;
 }
 
 FieldWorld::FieldWorld(std::unique_ptr<FieldSource> source) : source_(std::move(source)) {}
@@ -791,6 +872,30 @@ Result<bool> FieldWorld::gymBlocks(std::uint16_t zone, std::int32_t x, std::int3
 		return false;
 	}
 	return gym_->cells[static_cast<std::size_t>(count) * kGymGridCells + static_cast<std::size_t>(gz * kGymGridSide + gx)] != 0;
+}
+
+Result<bool> FieldWorld::walkwayBlocks(std::int32_t x, std::int32_t z, std::int64_t input) {
+	if (input < 0 || input >= std::int64_t{script::kWalkwayRooms} * script::kRotations) {
+		return false;
+	}
+	if (!walkways_) {
+		auto read = source_->walkways();
+		if (!read) {
+			return std::unexpected(read.error());
+		}
+		walkways_ = std::move(*read);
+	}
+	const WalkwayRoom &room = (*walkways_)[static_cast<std::size_t>(input / script::kRotations)];
+	for (const std::uint8_t i : room.blocking[static_cast<std::size_t>(input % script::kRotations)]) {
+		if (i >= room.rects.size()) {
+			return fail(std::format("the walkways list rectangle {} of {}", i, room.rects.size()));
+		}
+		const WalkwayRect &r = room.rects[i];
+		if (x >= r.x && x < r.x + r.width && z >= r.z && z < r.z + r.depth) {
+			return true;
+		}
+	}
+	return false;
 }
 
 Result<std::optional<std::uint16_t>> FieldWorld::doorAt(std::uint16_t zone, std::int32_t x, std::int32_t z,
@@ -1026,6 +1131,14 @@ std::vector<lua::HostFunction> FieldWorld::hostFunctions() {
 		{"gym_blocks", 4,
 		 [=, this](Args a) -> std::expected<std::int64_t, lua::Error> {
 			 auto blocks = gymBlocks(zoneArg(a[0]), tileArg(a[1]), tileArg(a[2]), a[3]);
+			 if (!blocks) {
+				 return std::unexpected(lua::Error{blocks.error().message});
+			 }
+			 return *blocks ? 1 : 0;
+		 }},
+		{"walkway_blocks", 3,
+		 [=, this](Args a) -> std::expected<std::int64_t, lua::Error> {
+			 auto blocks = walkwayBlocks(tileArg(a[0]), tileArg(a[1]), a[2]);
 			 if (!blocks) {
 				 return std::unexpected(lua::Error{blocks.error().message});
 			 }
@@ -1917,7 +2030,8 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &given,
 		return fail(turns.error().message);
 	}
 	static_assert(kMovableWarps == 8, "one input per moved warp below");
-	constexpr std::size_t kPlainInputs = 7;  // dx, dz, run, shift, strength, the gym's count and the water's level
+	// dx, dz, run, shift, strength, the gym's count, the water's level and the walkways
+	constexpr std::size_t kPlainInputs = 8;
 	const std::array<lua::Field, kPlainInputs + sent.size() + kMovableWarps + beside.size()> in{
 		{{"dx", std::clamp<std::int64_t>(input.dx, -1, 1), -1, 1},
 		 {"dz", std::clamp<std::int64_t>(input.dz, -1, 1), -1, 1},
@@ -1938,6 +2052,7 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &given,
 		 {"strength", *strength ? 1 : 0, 0, 1},
 		 {"gym", *turns, 0, kMostU16},
 		 {"water", scripts.waterLevel ? std::int64_t{*scripts.waterLevel} : kNone, kNone, script::kWaterLevels - 1},
+		 {"walkways", walkwaysInput(scripts), kNoWalkways, std::int64_t{script::kWalkwayRooms} * script::kRotations - 1},
 		 {"beside0", beside[0], kNobody, kPushable},
 		 {"beside1", beside[1], kNobody, kPushable},
 		 {"beside2", beside[2], kNobody, kPushable},
