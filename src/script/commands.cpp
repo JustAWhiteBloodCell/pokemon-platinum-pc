@@ -15,36 +15,12 @@ namespace pt::script {
 namespace {
 
 namespace id {
-inline constexpr std::uint16_t playSound = 73;
-inline constexpr std::uint16_t showMessage = 44;
-inline constexpr std::uint16_t playCry = 76;
-inline constexpr std::uint16_t waitPress = 49;
-inline constexpr std::uint16_t waitKey = 48;
-inline constexpr std::uint16_t closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, countDown = 3, changePlayer = 203, applyPlayer = 204,
-						giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, isMachine = 127, itemPocket = 128, removePerson = 101, setMovement = 109, openStarters = 180, takeStarter = 181, restartField = 161, blankScreens = 337, bufferOtherName = 207, readStarter = 222, rivalBattle = 293, givePokemon = 150, bufferRivalStarter = 220, pauseMovement = 98, resumeMovement = 99, playMusic = 80, partyMemberSpecies = 408, bufferNumber = 213, makeStandIn = 776, dropStandIn = 777, setUpList = 68, partyCount = 375, memberWithMove = 154, bufferMemberName = 214, cutIn = 197, startBreak = 670, surf = 192, waterfall = 193, rockClimb = 191, flash = 195, defog = 196, strengthFlag = 463, flashFlag = 464, defogFlag = 465, readFlag961 = 352, setFlag961 = 353, giveWatch = 305, hasWatch = 306, addWatchApp = 307, hasWatchApp = 308, addListOption = 70, showList = 71, regionalSeenCount = 286, markSection12 = 674, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, setTemplateFacing = 393, randomBelow = 439, showMessageBy = 45, anyVirus = 281, clearFlag961 = 354, moveWarp = 394, playOnPlayer7 = 87, fadeMusic = 84, unfadeMusic = 85, resetSpecialSlot = 754, recordUsed = 302, checkHeaps = 787, restartMusic = 82, menuFromRight = 826, menuFromBottom = 827, saveStatus = 300, section7Mark = 557, setUpDoor = 360, freeDoor = 362, openDoor = 363, closeDoor = 364, waitDoor = 361, readShoes = 345, giveShoes = 346, readDex = 343, giveDex = 344, setVolume = 643, writeSave = 301, showClock = 397, hideClock = 398, giveReply = 399, pause = 400, wearSavingLook = 600, dropSavingLook = 601, showSaveInfo = 705, hideSaveInfo = 706, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, showMenu = 67, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, healParty = 334, hasBadge = 347, hatchedCount = 410, zoneNumber = 513, healMachine = 571,
-						waitFade = 189;
-inline constexpr std::uint16_t holdPeople = 96;
-inline constexpr std::uint16_t releasePeople = 97;
-inline constexpr std::uint16_t facePlayer = 104;
-inline constexpr std::uint16_t bufferPlayerName = 205;
-inline constexpr std::uint16_t bufferRivalName = 206;
-inline constexpr std::uint16_t getGender = 333;
-inline constexpr std::uint16_t getStartedIndex = 228;
-inline constexpr std::uint16_t callScript = 20;
-inline constexpr std::uint16_t endCalled = 21;
-inline constexpr std::uint16_t getMovement = 685;
-inline constexpr std::uint16_t getDoubleTrainer = 233;
-inline constexpr std::uint16_t trainerMusic = 234, canFightDouble = 238;
-inline constexpr std::uint16_t trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672;
-inline constexpr std::uint16_t notLost = 236, notWonOrRan = 237;
-inline constexpr std::uint16_t settleTalker = 523;
-inline constexpr std::uint16_t buildBoard = 55;
-inline constexpr std::uint16_t showBoard = 54, boardRequest = 56, waitBoard = 57, boardPage = 58, leaveSign = 59, yesNo = 62;
-inline constexpr std::uint16_t openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232;
-inline constexpr std::uint16_t move = 94;
-inline constexpr std::uint16_t waitMoves = 95;
+// Script command ids (game-scripts.md).
+inline constexpr std::uint16_t countDown = 3;
 inline constexpr std::uint16_t compareNumber = 17;
 inline constexpr std::uint16_t compareVariables = 18;
+inline constexpr std::uint16_t callScript = 20;
+inline constexpr std::uint16_t endCalled = 21;
 inline constexpr std::uint16_t setFlag = 30;
 inline constexpr std::uint16_t clearFlag = 31;
 inline constexpr std::uint16_t testFlag = 32;
@@ -57,11 +33,190 @@ inline constexpr std::uint16_t subtract = 39;
 inline constexpr std::uint16_t setNumber = 40;
 inline constexpr std::uint16_t copy = 41;
 inline constexpr std::uint16_t setValue = 42;
+inline constexpr std::uint16_t showMessage = 44;
+inline constexpr std::uint16_t showMessageBy = 45;
+inline constexpr std::uint16_t waitKey = 48;
+inline constexpr std::uint16_t waitPress = 49;
+inline constexpr std::uint16_t openWindow = 51;
+inline constexpr std::uint16_t closeMessage = 52;
+inline constexpr std::uint16_t dropWindow = 53;
+inline constexpr std::uint16_t showBoard = 54;
+inline constexpr std::uint16_t buildBoard = 55;
+inline constexpr std::uint16_t boardRequest = 56;
+inline constexpr std::uint16_t waitBoard = 57;
+inline constexpr std::uint16_t boardPage = 58;
+inline constexpr std::uint16_t leaveSign = 59;
+inline constexpr std::uint16_t yesNo = 62;
+inline constexpr std::uint16_t setUpMenu = 64;
+inline constexpr std::uint16_t setUpOwnMenu = 65;
+inline constexpr std::uint16_t addOption = 66;
+inline constexpr std::uint16_t showMenu = 67;
+inline constexpr std::uint16_t setUpList = 68;
+inline constexpr std::uint16_t addListOption = 70;
+inline constexpr std::uint16_t showList = 71;
+inline constexpr std::uint16_t playSound = 73;
 inline constexpr std::uint16_t waitSound = 75;
+inline constexpr std::uint16_t playCry = 76;
 inline constexpr std::uint16_t waitCry = 77;
 inline constexpr std::uint16_t playJingle = 78;
 inline constexpr std::uint16_t waitJingle = 79;
+inline constexpr std::uint16_t playMusic = 80;
+inline constexpr std::uint16_t stopMusic = 81;
+inline constexpr std::uint16_t restartMusic = 82;
+inline constexpr std::uint16_t fadeMusic = 84;
+inline constexpr std::uint16_t unfadeMusic = 85;
+inline constexpr std::uint16_t playOnPlayer7 = 87;
+inline constexpr std::uint16_t move = 94;
+inline constexpr std::uint16_t waitMoves = 95;
+inline constexpr std::uint16_t holdPeople = 96;
+inline constexpr std::uint16_t releasePeople = 97;
+inline constexpr std::uint16_t pauseMovement = 98;
+inline constexpr std::uint16_t resumeMovement = 99;
+inline constexpr std::uint16_t addPerson = 100;
+inline constexpr std::uint16_t removePerson = 101;
+inline constexpr std::uint16_t facePlayer = 104;
+inline constexpr std::uint16_t playerTile = 105;
+inline constexpr std::uint16_t setMovement = 109;
+inline constexpr std::uint16_t giveItem = 123;
+inline constexpr std::uint16_t takeItem = 124;
+inline constexpr std::uint16_t bagRoom = 125;
+inline constexpr std::uint16_t bagHas = 126;
+inline constexpr std::uint16_t isMachine = 127;
+inline constexpr std::uint16_t itemPocket = 128;
+inline constexpr std::uint16_t givePokemon = 150;
+inline constexpr std::uint16_t memberWithMove = 154;
+inline constexpr std::uint16_t restartField = 161;
+inline constexpr std::uint16_t openStarters = 180;
+inline constexpr std::uint16_t takeStarter = 181;
+inline constexpr std::uint16_t startFade = 188;
+inline constexpr std::uint16_t waitFade = 189;
+inline constexpr std::uint16_t warpPlayer = 190;
+inline constexpr std::uint16_t rockClimb = 191;
+inline constexpr std::uint16_t surf = 192;
+inline constexpr std::uint16_t waterfall = 193;
+inline constexpr std::uint16_t flash = 195;
+inline constexpr std::uint16_t defog = 196;
+inline constexpr std::uint16_t cutIn = 197;
+inline constexpr std::uint16_t changePlayer = 203;
+inline constexpr std::uint16_t applyPlayer = 204;
+inline constexpr std::uint16_t bufferPlayerName = 205;
+inline constexpr std::uint16_t bufferRivalName = 206;
+inline constexpr std::uint16_t bufferOtherName = 207;
+inline constexpr std::uint16_t bufferItem = 209;
+inline constexpr std::uint16_t bufferPocket = 210;
+inline constexpr std::uint16_t bufferMachineMove = 211;
+inline constexpr std::uint16_t bufferNumber = 213;
+inline constexpr std::uint16_t bufferMemberName = 214;
+inline constexpr std::uint16_t bufferRivalStarter = 220;
+inline constexpr std::uint16_t readStarter = 222;
+inline constexpr std::uint16_t getStartedIndex = 228;
+inline constexpr std::uint16_t trainerBattle = 229;
+inline constexpr std::uint16_t trainerLine = 230;
+inline constexpr std::uint16_t trainerKinds = 231;
+inline constexpr std::uint16_t otherTrainerKinds = 232;
+inline constexpr std::uint16_t getDoubleTrainer = 233;
+inline constexpr std::uint16_t trainerMusic = 234;
+inline constexpr std::uint16_t notLost = 236;
+inline constexpr std::uint16_t notWonOrRan = 237;
+inline constexpr std::uint16_t canFightDouble = 238;
+inline constexpr std::uint16_t firstTrainerBattle = 239;
+inline constexpr std::uint16_t anyVirus = 281;
+inline constexpr std::uint16_t regionalSeenCount = 286;
+inline constexpr std::uint16_t rivalBattle = 293;
+inline constexpr std::uint16_t saveStatus = 300;
+inline constexpr std::uint16_t writeSave = 301;
+inline constexpr std::uint16_t recordUsed = 302;
+inline constexpr std::uint16_t giveWatch = 305;
+inline constexpr std::uint16_t hasWatch = 306;
+inline constexpr std::uint16_t addWatchApp = 307;
+inline constexpr std::uint16_t hasWatchApp = 308;
+inline constexpr std::uint16_t openBadgeShop = 327;
+inline constexpr std::uint16_t openShop = 328;
+inline constexpr std::uint16_t getGender = 333;
+inline constexpr std::uint16_t healParty = 334;
+inline constexpr std::uint16_t blankScreens = 337;
+inline constexpr std::uint16_t readDex = 343;
+inline constexpr std::uint16_t giveDex = 344;
+inline constexpr std::uint16_t readShoes = 345;
+inline constexpr std::uint16_t giveShoes = 346;
+inline constexpr std::uint16_t hasBadge = 347;
+inline constexpr std::uint16_t readFlag961 = 352;
+inline constexpr std::uint16_t setFlag961 = 353;
+inline constexpr std::uint16_t clearFlag961 = 354;
+inline constexpr std::uint16_t setUpDoor = 360;
+inline constexpr std::uint16_t waitDoor = 361;
+inline constexpr std::uint16_t freeDoor = 362;
+inline constexpr std::uint16_t openDoor = 363;
+inline constexpr std::uint16_t closeDoor = 364;
+inline constexpr std::uint16_t partyCount = 375;
+inline constexpr std::uint16_t moveTemplate = 390;
+inline constexpr std::uint16_t placePerson = 391;
+inline constexpr std::uint16_t setTemplateMovement = 392;
+inline constexpr std::uint16_t setTemplateFacing = 393;
+inline constexpr std::uint16_t moveWarp = 394;
+inline constexpr std::uint16_t showClock = 397;
+inline constexpr std::uint16_t hideClock = 398;
+inline constexpr std::uint16_t giveReply = 399;
+inline constexpr std::uint16_t pause = 400;
+inline constexpr std::uint16_t partyMemberSpecies = 408;
+inline constexpr std::uint16_t hatchedCount = 410;
+inline constexpr std::uint16_t countFitBut = 411;
+inline constexpr std::uint16_t timeOfDay = 438;
+inline constexpr std::uint16_t randomBelow = 439;
+inline constexpr std::uint16_t playerFacing = 445;
+inline constexpr std::uint16_t addJournal = 461;
+inline constexpr std::uint16_t strengthFlag = 463;
+inline constexpr std::uint16_t flashFlag = 464;
+inline constexpr std::uint16_t defogFlag = 465;
+inline constexpr std::uint16_t nothing505 = 505;
+inline constexpr std::uint16_t zoneNumber = 513;
+inline constexpr std::uint16_t settleTalker = 523;
+inline constexpr std::uint16_t section7Mark = 557;
+inline constexpr std::uint16_t addRecord = 566;
+inline constexpr std::uint16_t recordRoom = 568;
+inline constexpr std::uint16_t healMachine = 571;
+inline constexpr std::uint16_t wearSavingLook = 600;
+inline constexpr std::uint16_t dropSavingLook = 601;
+inline constexpr std::uint16_t setVolume = 643;
+inline constexpr std::uint16_t pickWarps = 645;
+inline constexpr std::uint16_t startBreak = 670;
+inline constexpr std::uint16_t partnerBattle = 672;
+inline constexpr std::uint16_t markSection12 = 674;
+inline constexpr std::uint16_t isPlate = 679;
+inline constexpr std::uint16_t getMovement = 685;
+inline constexpr std::uint16_t countStars = 702;
+inline constexpr std::uint16_t showSaveInfo = 705;
+inline constexpr std::uint16_t hideSaveInfo = 706;
+inline constexpr std::uint16_t resetSpecialSlot = 754;
+inline constexpr std::uint16_t makeStandIn = 776;
+inline constexpr std::uint16_t dropStandIn = 777;
+inline constexpr std::uint16_t checkHeaps = 787;
+inline constexpr std::uint16_t markSpot = 812;
+inline constexpr std::uint16_t showPeople = 813;
+inline constexpr std::uint16_t unshowPeople = 814;
+inline constexpr std::uint16_t liftPerson = 824;
+inline constexpr std::uint16_t unshowLifted = 825;
+inline constexpr std::uint16_t menuFromRight = 826;
+inline constexpr std::uint16_t menuFromBottom = 827;
+inline constexpr std::uint16_t bufferItemWithArticle = 828;
 }  // namespace id
+
+// Event numbers: common scripts from 2000; trainers' from 3000, the second trainer of a pair's from 5000
+// (game-scripts.md, Command 228).
+constexpr std::uint16_t kFirstCommonScript = 2000, kFirstTrainerScript = 3000, kSecondTrainerScript = 5000;
+
+// The event's number within its range: trainers count from 1 in each.
+std::uint16_t eventIndex(std::uint16_t n) {
+	return static_cast<std::uint16_t>(n - (n < kSecondTrainerScript ? kFirstTrainerScript - 1 : kSecondTrainerScript - 1));
+}
+
+// A movement list's entries: the action, then the count (game-scripts.md, Command 94).
+constexpr std::size_t kMoveStepBytes = 4, kMoveCountAt = 2;
+constexpr std::uint8_t kMostMoving = 0xFF;
+
+// The saved flag 352, 353 and 354 work on, and those 463, 464 and 465 do (game-scripts.md, Commands 352, 353, 463,
+// 464 and 465).
+constexpr std::uint16_t kFlagOf352 = 0x961, kStrengthFlag = 0x962, kFlashFlag = 0x97A, kDefogFlag = 0x97B;
 
 // Commands 35-37 name a flag by a value offset by this much.
 inline constexpr std::uint16_t flagAtBase = 1360;
@@ -377,7 +532,7 @@ Commands Commands::engine() {
 	c.set(id::waitJingle, [](Machine &m) -> Result<Flow> {
 		if (m.state().playing[jinglePlayer] == 0) {
 			const std::uint32_t countdown = std::exchange(m.state().jingleWait, 0);
-			m.context().wait = static_cast<std::uint16_t>(quietSoundFrames - 1 + 2 * countdown);
+			m.context().wait = static_cast<std::uint16_t>(quietSoundFrames - 1 + jingleCountFrames * countdown);
 			m.context().until = Until::Resume;
 			return Flow::Yield;
 		}
@@ -402,7 +557,7 @@ Commands Commands::engine() {
 		if (!index) {
 			return std::unexpected(index.error());
 		}
-		m.state().message = Message{m.context().messages, static_cast<std::uint8_t>(*index & 0xFF)};
+		m.state().message = Message{m.context().messages, static_cast<std::uint8_t>(*index)};
 		m.state().windowOpen = true;
 		m.context().until = Until::MessageOut;
 		return Flow::Yield;
@@ -507,14 +662,13 @@ Commands Commands::engine() {
 		auto set = setVariable(m.state(), *id, m.state().gender);
 		return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 	});
-	// The event's number within its range: less 2999 below 5000, less 4999 from 5000 on.
 	c.set(id::getStartedIndex, [](Machine &m) -> Result<Flow> {
 		auto id = m.u16();
 		if (!id) {
 			return std::unexpected(id.error());
 		}
 		const std::uint16_t n = m.state().number;
-		auto set = setVariable(m.state(), *id, static_cast<std::uint16_t>(n - (n < 5000 ? 2999 : 4999)));
+		auto set = setVariable(m.state(), *id, eventIndex(n));
 		return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 	});
 	// A zone's own number is refused: the state does not keep the zone's file, and the ROM names only common scripts.
@@ -523,7 +677,7 @@ Commands Commands::engine() {
 		if (!number) {
 			return std::unexpected(number.error());
 		}
-		if (*number < 2000) {
+		if (*number < kFirstCommonScript) {
 			return fail(std::format("script {} is a zone's own, and the zone's file is not known here", *number));
 		}
 		if (auto started = start(m.state(), m.files(), formats::resolveScript(*number, 0, 0)); !started) {
@@ -559,7 +713,7 @@ Commands Commands::engine() {
 			return fail("233 asks for a trainer's battle kind, and no trainer data is given here");
 		}
 		const std::uint16_t n = m.state().number;
-		const auto index = static_cast<std::uint16_t>(n - (n < 5000 ? 2999 : 4999));
+		const std::uint16_t index = eventIndex(n);
 		const auto kind = m.input().trainerKind(index);
 		if (!kind) {
 			return fail(std::format("233: event number {} names trainer {}, past the trainer archive", n, index));
@@ -584,13 +738,16 @@ Commands Commands::engine() {
 		if (!m.input().fighters) {
 			return fail("238 asks how many of the party can fight, and no party is given here");
 		}
-		auto set = setVariable(m.state(), *out, *m.input().fighters >= 2 ? 1 : 0);
+		constexpr std::uint8_t doubleFighters = 2;
+		auto set = setVariable(m.state(), *out, *m.input().fighters >= doubleFighters ? 1 : 0);
 		return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 	});
 	// 229, 239, 672: whoever runs battles ends the wait (O42).
-	const auto battle = [](std::size_t named, bool partnered) {
-		return [named, partnered](Machine &m) -> Result<Flow> {
+	enum class Battle : std::uint8_t { First, Trainers, Partnered };
+	const auto battle = [](Battle kind) {
+		return [kind](Machine &m) -> Result<Flow> {
 			std::array<std::uint16_t, 3> t{};
+			const std::size_t named = kind == Battle::First ? 0 : kind == Battle::Trainers ? 2 : t.size();
 			for (std::size_t i = 0; i < named; ++i) {
 				auto v = m.u16().and_then([&](std::uint16_t operand) { return value(m.state(), operand); });
 				if (!v) {
@@ -599,9 +756,9 @@ Commands Commands::engine() {
 				t[i] = *v;
 			}
 			BattleRequest r;
-			if (named == 0) {
-				r.enemy1 = 1;
-			} else if (partnered) {
+			if (kind == Battle::First) {
+				r.enemy1 = kFirstTrainer;
+			} else if (kind == Battle::Partnered) {
 				r = {t[1], t[0], t[2]};
 			} else {
 				r = {t[0], m.input().partner, t[1]};
@@ -611,7 +768,7 @@ Commands Commands::engine() {
 			return Flow::Yield;
 		};
 	};
-	c.set(id::trainerBattle, battle(2, false));
+	c.set(id::trainerBattle, battle(Battle::Trainers));
 	// 293 (game-scripts.md, Command 293): one trainer (a value), alone; a loss lets the script go on, as for 229.
 	c.set(id::rivalBattle, [](Machine &m) -> Result<Flow> {
 		auto trainer = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
@@ -622,15 +779,15 @@ Commands Commands::engine() {
 		m.context().until = Until::Battle;
 		return Flow::Yield;
 	});
-	c.set(id::partnerBattle, battle(3, true));
-	c.set(id::firstTrainerBattle, battle(0, false));
+	c.set(id::partnerBattle, battle(Battle::Partnered));
+	c.set(id::firstTrainerBattle, battle(Battle::First));
 	c.set(id::notLost, [](Machine &m) -> Result<Flow> {
 		auto out = m.u16();
 		if (!out) {
 			return std::unexpected(out.error());
 		}
 		const auto r = m.state().battleResult;
-		auto set = setVariable(m.state(), *out, r == 2 || r == 3 ? 0 : 1);
+		auto set = setVariable(m.state(), *out, r == battleEnd::lost || r == battleEnd::draw ? 0 : 1);
 		return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 	});
 	c.set(id::notWonOrRan, [](Machine &m) -> Result<Flow> {
@@ -639,7 +796,7 @@ Commands Commands::engine() {
 			return std::unexpected(out.error());
 		}
 		const auto r = m.state().battleResult;
-		auto set = setVariable(m.state(), *out, r == 1 || r == 4 ? 0 : 1);
+		auto set = setVariable(m.state(), *out, r == battleEnd::won || r == battleEnd::ran ? 0 : 1);
 		return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 	});
 	// The field plays the list, on 0xF2 for the person with movement code 0x30 and on 0xF1 for 776's stand-in.
@@ -658,11 +815,11 @@ Commands Commands::engine() {
 		const std::int64_t start = static_cast<std::int64_t>(m.context().position) + *offset;
 		const rom::Bytes file = m.file();
 		MoveRequest request{*who, {}};
-		for (std::int64_t at = start;; at += 4) {
-			if (at < 0 || !rom::fits(file, static_cast<std::size_t>(at), 4)) {
+		for (std::int64_t at = start;; at += static_cast<std::int64_t>(kMoveStepBytes)) {
+			if (at < 0 || !rom::fits(file, static_cast<std::size_t>(at), kMoveStepBytes)) {
 				return fail("94: the movement list runs past the file");
 			}
-			const MoveStep st{rom::le16(file, static_cast<std::size_t>(at)), rom::le16(file, static_cast<std::size_t>(at) + 2)};
+			const MoveStep st{rom::le16(file, static_cast<std::size_t>(at)), rom::le16(file, static_cast<std::size_t>(at) + kMoveCountAt)};
 			if (st.action == movementEnd) {
 				break;
 			}
@@ -674,7 +831,7 @@ Commands Commands::engine() {
 			}
 			request.steps.push_back(st);
 		}
-		if (m.state().moving == 0xFF) {
+		if (m.state().moving == kMostMoving) {
 			return fail("94: more movements running than the game counts");
 		}
 		m.state().moves.push_back(std::move(request));
@@ -750,13 +907,13 @@ Commands Commands::engine() {
 			return Flow::Continue;
 		};
 	};
-	c.set(id::hasBadge, given(347, [](Machine &m) -> Result<std::uint16_t> {
+	c.set(id::hasBadge, given(id::hasBadge, [](Machine &m) -> Result<std::uint16_t> {
 		auto operand = m.u16();
 		auto badge = operand.and_then([&](std::uint16_t o) { return value(m.state(), o); });
 		if (!badge) {
 			return std::unexpected(badge.error());
 		}
-		if (*badge >= 8) {
+		if (*badge >= kBadges) {
 			return fail(std::format("347: there is no badge {}", *badge));
 		}
 		if (!m.input().badges) {
@@ -776,7 +933,7 @@ Commands Commands::engine() {
 		}
 		return std::pair{*item, *n};
 	};
-	c.set(id::giveItem, given(123, [itemAndCount](Machine &m) -> Result<std::uint16_t> {
+	c.set(id::giveItem, given(id::giveItem, [itemAndCount](Machine &m) -> Result<std::uint16_t> {
 		auto asked = itemAndCount(m);
 		if (!asked) {
 			return std::unexpected(asked.error());
@@ -793,7 +950,7 @@ Commands Commands::engine() {
 		}
 		return static_cast<std::uint16_t>(*fits);
 	}));
-	c.set(id::takeItem, given(124, [itemAndCount](Machine &m) -> Result<std::uint16_t> {
+	c.set(id::takeItem, given(id::takeItem, [itemAndCount](Machine &m) -> Result<std::uint16_t> {
 		auto asked = itemAndCount(m);
 		if (!asked) {
 			return std::unexpected(asked.error());
@@ -811,7 +968,7 @@ Commands Commands::engine() {
 		}
 		return static_cast<std::uint16_t>(enough);
 	}));
-	c.set(id::bagRoom, given(125, [itemAndCount](Machine &m) -> Result<std::uint16_t> {
+	c.set(id::bagRoom, given(id::bagRoom, [itemAndCount](Machine &m) -> Result<std::uint16_t> {
 		auto asked = itemAndCount(m);
 		if (!asked) {
 			return std::unexpected(asked.error());
@@ -825,7 +982,7 @@ Commands Commands::engine() {
 		}
 		return static_cast<std::uint16_t>(*fits);
 	}));
-	c.set(id::bagHas, given(126, [itemAndCount](Machine &m) -> Result<std::uint16_t> {
+	c.set(id::bagHas, given(id::bagHas, [itemAndCount](Machine &m) -> Result<std::uint16_t> {
 		auto asked = itemAndCount(m);
 		if (!asked) {
 			return std::unexpected(asked.error());
@@ -969,7 +1126,7 @@ Commands Commands::engine() {
 		if (!m.input().movementOf) {
 			return fail("109 asks for the people, and no field is given here");
 		}
-		if (*who == 255) {
+		if (*who == playerObject) {
 			return fail("109 on the player (255) is not known");
 		}
 		if (!m.input().movementOf(*who)) {
@@ -1061,9 +1218,9 @@ Commands Commands::engine() {
 			return Flow::Continue;
 		};
 	};
-	c.set(id::showPeople, showBit(813));
-	c.set(id::unshowPeople, showBit(814));
-	c.set(id::unshowLifted, showBit(825));
+	c.set(id::showPeople, showBit(id::showPeople));
+	c.set(id::unshowPeople, showBit(id::unshowPeople));
+	c.set(id::unshowLifted, showBit(id::unshowLifted));
 	c.set(id::liftPerson, [](Machine &m) -> Result<Flow> {
 		m.state().lift = true;
 		return Flow::Continue;
@@ -1078,7 +1235,7 @@ Commands Commands::engine() {
 			}
 			x = *got;
 		}
-		if (v[4] > 3) {
+		if (v[4] >= kFacings) {
 			return fail(std::format("391: facing {} is not one of the four", v[4]));
 		}
 		m.state().placements.push_back(Placement{v[0], v[1], v[2], v[3], static_cast<std::uint8_t>(v[4])});
@@ -1102,7 +1259,10 @@ Commands Commands::engine() {
 		constexpr std::array<std::array<std::uint16_t, 6>, 3> rows{{{271, 272, 273, 518, 519, 520},
 																	{521, 522, 523, 524, 525, 526},
 																	{527, 528, 529, 530, 531, 532}}};
-		constexpr std::uint8_t noneKept = 4;
+		constexpr std::uint16_t aLimit = 3, bLimit = 30, aZone = 270, bZone = 268, drawZone = 269;
+		constexpr std::uint16_t percent = 100, drawBelow = 25;
+		constexpr std::uint16_t edgeX = 11, farX = 20, topZ = 1, bottomZ = 20;
+		constexpr std::uint8_t noneKept = kWarpsChanged, edgeTopKept = 0, farKept = 1, edgeBottomKept = 2, otherKept = 3;
 		std::array<std::uint16_t, 2> v{};
 		for (std::uint16_t &x : v) {
 			auto got = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
@@ -1117,28 +1277,29 @@ Commands Commands::engine() {
 		}
 		const auto [a, b] = v;
 		std::uint16_t zone = 0;
-		if (a >= 3) {
-			zone = 270;
-		} else if (b >= 30) {
-			zone = 268;
+		if (a >= aLimit) {
+			zone = aZone;
+		} else if (b >= bLimit) {
+			zone = bZone;
 		} else {
 			auto first = fieldDraw(m, "645");
 			if (!first) {
 				return std::unexpected(first.error());
 			}
-			if (*first % 100 < 25) {
-				zone = 269;
+			if (*first % percent < drawBelow) {
+				zone = drawZone;
 			} else {
 				auto second = fieldDraw(m, "645");
 				if (!second) {
 					return std::unexpected(second.error());
 				}
-				zone = rows.at(a).at(*second % 6);
+				zone = rows.at(a).at(*second % rows[0].size());
 			}
 		}
 		const auto [x, z] = *at;
-		const std::uint8_t kept = x == 11 ? (z == 1 ? 0 : z == 20 ? 2 : noneKept) : x == 20 ? 1 : 3;
-		for (std::uint8_t i = 0; i < 4; ++i) {
+		const std::uint8_t edgeKept = z == topZ ? edgeTopKept : z == bottomZ ? edgeBottomKept : noneKept;
+		const std::uint8_t kept = x == edgeX ? edgeKept : x == farX ? farKept : otherKept;
+		for (std::uint8_t i = 0; i < kWarpsChanged; ++i) {
 			if (i != kept) {
 				m.state().warpChanges.push_back(WarpChange{i, zone});
 			}
@@ -1226,7 +1387,7 @@ Commands Commands::engine() {
 			return fail("411 needs the party");
 		}
 		std::uint16_t count = 0;
-		for (std::uint16_t i = 0; i < 6; ++i) {
+		for (std::uint16_t i = 0; i < partySlots; ++i) {
 			if (i != *left && (*fit >> i & 1) != 0) {
 				++count;
 			}
@@ -1262,13 +1423,13 @@ Commands Commands::engine() {
 	});
 	// 702 (game-scripts.md, Command 702): the flag counts here, the rest from `Input::savedStars`.
 	c.set(id::countStars, [](Machine &m) -> Result<Flow> {
-		constexpr std::uint16_t ownFlag = 0x964, firstAnyFlag = 0x968, lastAnyFlag = 0x96C;
+		constexpr std::uint16_t ownFlag = 0x964, firstAnyFlag = 0x968, lastAnyFlag = 0x96C, savedMost = 3;
 		auto out = m.u16();
 		if (!out) {
 			return std::unexpected(out.error());
 		}
 		const auto saved = m.input().savedStars;
-		if (!saved || *saved > 3) {
+		if (!saved || *saved > savedMost) {
 			return fail("702 needs the Pokédex and save sections 12 and 23 (O67)");
 		}
 		std::uint16_t count = *saved;
@@ -1317,7 +1478,7 @@ Commands Commands::engine() {
 			}
 			x = *got;
 		}
-		if (v[4] > 3) {
+		if (v[4] >= kFacings) {
 			return fail(std::format("190: facing {} is not one of the four", v[4]));
 		}
 		m.state().warpTo = WarpTo{v[0], v[2], v[3], static_cast<std::uint8_t>(v[4])};
@@ -1427,7 +1588,7 @@ Commands Commands::engine() {
 		return Flow::Continue;
 	});
 	// 127, 128 and 679 (game-scripts.md, Commands 127 and 128, Command 679): an item, a value.
-	c.set(id::isMachine, given(127, [](Machine &m) -> Result<std::uint16_t> {
+	c.set(id::isMachine, given(id::isMachine, [](Machine &m) -> Result<std::uint16_t> {
 		constexpr std::uint16_t firstMachine = 328, lastMachine = 427;
 		auto item = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
 		if (!item) {
@@ -1435,7 +1596,7 @@ Commands Commands::engine() {
 		}
 		return static_cast<std::uint16_t>(*item >= firstMachine && *item <= lastMachine);
 	}));
-	c.set(id::isPlate, given(679, [](Machine &m) -> Result<std::uint16_t> {
+	c.set(id::isPlate, given(id::isPlate, [](Machine &m) -> Result<std::uint16_t> {
 		constexpr std::uint16_t firstPlate = 298, lastPlate = 313;
 		auto item = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
 		if (!item) {
@@ -1443,7 +1604,7 @@ Commands Commands::engine() {
 		}
 		return static_cast<std::uint16_t>(*item >= firstPlate && *item <= lastPlate);
 	}));
-	c.set(id::itemPocket, given(128, [](Machine &m) -> Result<std::uint16_t> {
+	c.set(id::itemPocket, given(id::itemPocket, [](Machine &m) -> Result<std::uint16_t> {
 		auto item = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
 		if (!item) {
 			return std::unexpected(item.error());
@@ -1458,7 +1619,7 @@ Commands Commands::engine() {
 		return std::uint16_t{*pocket};
 	}));
 	// 408 (game-scripts.md, Command 408): the index comes from a variable, never a number.
-	c.set(id::partyMemberSpecies, given(408, [](Machine &m) -> Result<std::uint16_t> {
+	c.set(id::partyMemberSpecies, given(id::partyMemberSpecies, [](Machine &m) -> Result<std::uint16_t> {
 		auto index = m.u16().and_then([&](std::uint16_t o) { return variable(m.state(), o); });
 		if (!index) {
 			return fail(std::format("408: {}", index.error().message));
@@ -1540,9 +1701,9 @@ Commands Commands::engine() {
 			return Flow::Yield;
 		};
 	};
-	c.set(id::rockClimb, mount(191, MountKind::Climb, 0));
-	c.set(id::surf, mount(192, MountKind::Surf, mountFrames));
-	c.set(id::waterfall, mount(193, MountKind::Waterfall, waterfallFrames));
+	c.set(id::rockClimb, mount(id::rockClimb, MountKind::Climb, 0));
+	c.set(id::surf, mount(id::surf, MountKind::Surf, mountFrames));
+	c.set(id::waterfall, mount(id::waterfall, MountKind::Waterfall, waterfallFrames));
 	// 195 and 196 (game-scripts.md, Commands 195 and 196).
 	for (const auto command : {id::flash, id::defog}) {
 		c.set(command, [](Machine &m) -> Result<Flow> {
@@ -1567,7 +1728,7 @@ Commands Commands::engine() {
 		return Flow::Yield;
 	});
 	// 375 (game-scripts.md, Command 375): eggs count.
-	c.set(id::partyCount, given(375, [](Machine &m) -> Result<std::uint16_t> {
+	c.set(id::partyCount, given(id::partyCount, [](Machine &m) -> Result<std::uint16_t> {
 		if (!m.input().partySpecies) {
 			return fail("375 asks for the party, and no party is given here");
 		}
@@ -1575,16 +1736,16 @@ Commands Commands::engine() {
 	}));
 	// 305-308 (game-scripts.md, Commands 305-308).
 	c.set(id::giveWatch, [](Machine &m) -> Result<Flow> {
-		if ((m.state().watch & 1) != 0) {
+		if ((m.state().watch & watchGiven) != 0) {
 			return fail("305 with the Pokétch given already, which held the game's script past 240 frames");
 		}
-		m.state().watch |= 1;
+		m.state().watch |= watchGiven;
 		m.context().until = Until::Frames;
 		m.context().wait = watchFrames - 1;
 		return Flow::Yield;
 	});
-	c.set(id::hasWatch, given(306, [](Machine &m) -> Result<std::uint16_t> {
-		return static_cast<std::uint16_t>(m.state().watch & 1);
+	c.set(id::hasWatch, given(id::hasWatch, [](Machine &m) -> Result<std::uint16_t> {
+		return static_cast<std::uint16_t>((m.state().watch & watchGiven) != 0);
 	}));
 	c.set(id::addWatchApp, [](Machine &m) -> Result<Flow> {
 		auto app = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
@@ -1595,12 +1756,12 @@ Commands Commands::engine() {
 			return fail(std::format("307 adds Pokétch app {}, past the {} the game keeps", *app, watchAppCount));
 		}
 		m.state().watchApps |= 1u << *app;
-		if (*app == 3) {
-			m.state().watch |= 2;
+		if (*app == watchAppMarked) {
+			m.state().watch |= watchAppMarkedBit;
 		}
 		return Flow::Continue;
 	});
-	c.set(id::hasWatchApp, given(308, [](Machine &m) -> Result<std::uint16_t> {
+	c.set(id::hasWatchApp, given(id::hasWatchApp, [](Machine &m) -> Result<std::uint16_t> {
 		auto app = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
 		if (!app) {
 			return std::unexpected(app.error());
@@ -1610,13 +1771,13 @@ Commands Commands::engine() {
 		}
 		return static_cast<std::uint16_t>((m.state().watchApps >> *app) & 1);
 	}));
-	c.set(id::regionalSeenCount, given(286, [](Machine &m) -> Result<std::uint16_t> {
+	c.set(id::regionalSeenCount, given(id::regionalSeenCount, [](Machine &m) -> Result<std::uint16_t> {
 		if (!m.input().regionalSeen) {
 			return fail("286 asks for the Pokédex, and none is given here");
 		}
 		return *m.input().regionalSeen;
 	}));
-	c.set(id::hatchedCount, given(410, [](Machine &m) -> Result<std::uint16_t> {
+	c.set(id::hatchedCount, given(id::hatchedCount, [](Machine &m) -> Result<std::uint16_t> {
 		if (!m.input().hatched) {
 			return fail("410 asks for the party, and no party is given here");
 		}
@@ -1671,7 +1832,7 @@ Commands Commands::engine() {
 		return Flow::Yield;
 	});
 	// 281 (game-scripts.md, Command 281): eggs and fainted slots count.
-	c.set(id::anyVirus, given(281, [](Machine &m) -> Result<std::uint16_t> {
+	c.set(id::anyVirus, given(id::anyVirus, [](Machine &m) -> Result<std::uint16_t> {
 		if (!m.input().infected) {
 			return fail("281 asks for the party's virus marks, and no party is given here");
 		}
@@ -1683,7 +1844,7 @@ Commands Commands::engine() {
 		if (!target) {
 			return std::unexpected(target.error());
 		}
-		auto on = flag(m.state(), 0x961);
+		auto on = flag(m.state(), kFlagOf352);
 		if (!on) {
 			return std::unexpected(on.error());
 		}
@@ -1691,23 +1852,23 @@ Commands Commands::engine() {
 		return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 	});
 	c.set(id::setFlag961, [](Machine &m) -> Result<Flow> {
-		auto set = setFlag(m.state(), 0x961, true);
+		auto set = setFlag(m.state(), kFlagOf352, true);
 		return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 	});
 	// 463-465: a mode byte (0 clear, 1 set, 2 read into the variable after it) on one flag each.
-	for (const auto &[command, number] : {std::pair{id::strengthFlag, std::uint16_t{0x962}},
-										  std::pair{id::flashFlag, std::uint16_t{0x97A}},
-										  std::pair{id::defogFlag, std::uint16_t{0x97B}}}) {
+	for (const auto &[command, number] : {std::pair{id::strengthFlag, kStrengthFlag}, std::pair{id::flashFlag, kFlashFlag},
+										  std::pair{id::defogFlag, kDefogFlag}}) {
 		c.set(command, [command, number](Machine &m) -> Result<Flow> {
+			constexpr std::uint8_t setMode = 1, readMode = 2;
 			auto mode = m.u8();
 			if (!mode) {
 				return std::unexpected(mode.error());
 			}
-			if (*mode < 2) {
-				auto set = setFlag(m.state(), number, *mode == 1);
+			if (*mode < readMode) {
+				auto set = setFlag(m.state(), number, *mode == setMode);
 				return set ? Result<Flow>(Flow::Continue) : std::unexpected(set.error());
 			}
-			if (*mode > 2) {
+			if (*mode > readMode) {
 				return fail(std::format("{} has mode {}, past the 3 known", command, *mode));
 			}
 			auto target = m.u16();
@@ -1720,12 +1881,12 @@ Commands Commands::engine() {
 		});
 	}
 	c.set(id::clearFlag961, [](Machine &m) -> Result<Flow> {
-		if (auto set = setOff(m, 0x961); !set) {
+		if (auto set = setOff(m, kFlagOf352); !set) {
 			return std::unexpected(set.error());
 		}
 		return Flow::Continue;
 	});
-	c.set(id::zoneNumber, given(513, [](Machine &m) -> Result<std::uint16_t> {
+	c.set(id::zoneNumber, given(id::zoneNumber, [](Machine &m) -> Result<std::uint16_t> {
 		if (!m.input().zone) {
 			return fail("513 asks for the zone, and no field is given here");
 		}
@@ -1737,7 +1898,7 @@ Commands Commands::engine() {
 		if (!balls) {
 			return std::unexpected(balls.error());
 		}
-		const auto count = static_cast<std::uint8_t>(*balls & 0xFF);
+		const auto count = static_cast<std::uint8_t>(*balls);
 		m.state().healMachine = count;
 		m.context().wait = static_cast<std::uint16_t>(healMachineFrames + healMachineBallFrames * count - 1);
 		return Flow::Yield;
@@ -1755,16 +1916,16 @@ Commands Commands::engine() {
 		if (steps == 0 || stepFrames == 0) {
 			return fail("188: a fade needs at least one step of at least one frame");
 		}
-		if (kind > 1) {
+		if (kind > fadeIn) {
 			return fail(std::format("188: fade kind {} is not run yet", kind));
 		}
 		bool white = m.state().fade && m.state().fade->white;
-		if (colour == 0x7FFF) {
+		if (colour == fadeWhite) {
 			white = true;
-		} else if (colour != 0xFFFF) {
+		} else if (colour != fadeKeepColour) {
 			white = false;
 		}
-		m.state().fade = Fade{kind == 1, white, steps, stepFrames, 0};
+		m.state().fade = Fade{kind == fadeIn, white, steps, stepFrames, 0};
 		m.state().screensBlank = false;
 		return Flow::Continue;
 	});
@@ -1806,10 +1967,10 @@ Commands Commands::engine() {
 		if (!unused) {
 			return std::unexpected(unused.error());
 		}
-		if (*style > 2) {
+		if (*style > boardMostStyle) {
 			return fail(std::format("54: signboard style {} is not one the scripts use", *style));
 		}
-		m.state().board = Board{*style, *picture, 0, 0};
+		m.state().board = Board{*style, *picture, boardRequest::none, 0};
 		m.state().message = Message{m.context().messages, *index};
 		m.context().until = Until::MessageOut;
 		return Flow::Yield;
@@ -1821,10 +1982,10 @@ Commands Commands::engine() {
 		if (!picture) {
 			return std::unexpected(picture.error());
 		}
-		if (*style > 3) {
+		if (*style > builtBoardMostStyle) {
 			return fail(std::format("55: signboard style {} is not one the scripts use", *style));
 		}
-		m.state().board = Board{*style, *picture, 1, 0};
+		m.state().board = Board{*style, *picture, boardRequest::build, 0};
 		return Flow::Continue;
 	});
 	c.set(id::boardRequest, [](Machine &m) -> Result<Flow> {
@@ -1835,10 +1996,10 @@ Commands Commands::engine() {
 		if (!m.state().board) {
 			return fail("56: there is no signboard");
 		}
-		if (*request == 4) {
+		if (*request == boardRequest::remove) {
 			m.state().board.reset();
 			m.state().message.reset();
-		} else if (*request == 2 || *request == 3) {
+		} else if (*request == boardRequest::close || *request == boardRequest::open) {
 			m.state().board->request = *request;
 			m.state().board->frames = 0;
 		} else {
@@ -1847,7 +2008,7 @@ Commands Commands::engine() {
 		return Flow::Continue;
 	});
 	c.set(id::waitBoard, [](Machine &m) -> Result<Flow> {
-		if (!m.state().board || m.state().board->request == 0) {
+		if (!m.state().board || m.state().board->request == boardRequest::none) {
 			return Flow::Continue;
 		}
 		m.context().until = Until::Board;
@@ -1882,8 +2043,8 @@ Commands Commands::engine() {
 			return Flow::Yield;
 		};
 	};
-	c.set(id::boardPage, waitSign(58, Until::Page));
-	c.set(id::leaveSign, waitSign(59, Until::Leave));
+	c.set(id::boardPage, waitSign(id::boardPage, Until::Page));
+	c.set(id::leaveSign, waitSign(id::leaveSign, Until::Leave));
 	// 64-67: the choice menu (game-scripts.md, Choice menus). 64 and 68 take the options' texts from bank 361, 65 from
 	// the script's own.
 	const auto setUp = [](std::uint16_t command) {
@@ -1904,21 +2065,22 @@ Commands Commands::engine() {
 				return fail(std::format("{}: {}", command, set.error().message));
 			}
 			constexpr std::uint16_t choiceTexts = 361;
-			const std::uint16_t bank = command == 65 ? m.context().messages : choiceTexts;
-			m.state().menu = Menu{b[0], b[1], b[2], (b[3] & 1) != 0, *answer, bank, {}, false, 0};
+			const std::uint16_t bank = command == id::setUpOwnMenu ? m.context().messages : choiceTexts;
+			constexpr std::uint8_t cancelBit = 1;
+			m.state().menu = Menu{b[0], b[1], b[2], (b[3] & cancelBit) != 0, *answer, bank, {}, false, 0};
 			return Flow::Continue;
 		};
 	};
-	c.set(id::setUpMenu, setUp(64));
+	c.set(id::setUpMenu, setUp(id::setUpMenu));
 	// 68, 70 and 71 (game-scripts.md, List menus): 68 sets up as 64 does, for a list.
 	c.set(id::setUpList, [setUp](Machine &m) -> Result<Flow> {
-		auto set = setUp(68)(m);
+		auto set = setUp(id::setUpList)(m);
 		if (set) {
 			m.state().menu->list = true;
 		}
 		return set;
 	});
-	c.set(id::setUpOwnMenu, setUp(65));
+	c.set(id::setUpOwnMenu, setUp(id::setUpOwnMenu));
 	// 826 and 827 (game-scripts.md, Commands 826 and 827): bit 0 of a byte; the script goes on at the next step.
 	const auto edge = [](std::uint16_t command, bool Menu::*side) {
 		return [command, side](Machine &m) -> Result<Flow> {
@@ -1934,22 +2096,22 @@ Commands Commands::engine() {
 			return Flow::Yield;
 		};
 	};
-	c.set(id::menuFromRight, edge(826, &Menu::fromRight));
-	c.set(id::menuFromBottom, edge(827, &Menu::fromBottom));
+	c.set(id::menuFromRight, edge(id::menuFromRight, &Menu::fromRight));
+	c.set(id::menuFromBottom, edge(id::menuFromBottom, &Menu::fromBottom));
 	// 345 and 346 (game-scripts.md, Commands 345 and 346).
 	// 343 and 344 (game-scripts.md, Commands 343 and 344): the Pokédex given, section 7's byte + 0x31A.
 	c.set(id::giveDex, [](Machine &m) -> Result<Flow> {
 		m.state().dexGiven = true;
 		return Flow::Continue;
 	});
-	c.set(id::readDex, given(343, [](Machine &m) -> Result<std::uint16_t> {
+	c.set(id::readDex, given(id::readDex, [](Machine &m) -> Result<std::uint16_t> {
 		return std::uint16_t{m.state().dexGiven};
 	}));
 	c.set(id::giveShoes, [](Machine &m) -> Result<Flow> {
 		m.state().runningShoes = true;
 		return Flow::Continue;
 	});
-	c.set(id::readShoes, given(345, [](Machine &m) -> Result<std::uint16_t> {
+	c.set(id::readShoes, given(id::readShoes, [](Machine &m) -> Result<std::uint16_t> {
 		return std::uint16_t{m.state().runningShoes};
 	}));
 	// 643 (game-scripts.md, Command 643): a sequence and a volume, both values; the volume stops at 127.
@@ -1968,10 +2130,11 @@ Commands Commands::engine() {
 	});
 	// 360-364 (game-scripts.md, Commands 360-364): doors by their tag.
 	c.set(id::setUpDoor, [](Machine &m) -> Result<Flow> {
+		constexpr std::size_t firstValue = 2;  // the block's x and z are numbers; the tile's x and z values
 		std::array<std::uint16_t, 4> v{};
 		for (std::size_t i = 0; i < v.size(); ++i) {
 			auto got = m.u16();
-			if (got && i >= 2) {
+			if (got && i >= firstValue) {
 				got = value(m.state(), *got);
 			}
 			if (!got) {
@@ -1985,7 +2148,8 @@ Commands Commands::engine() {
 		}
 		constexpr std::uint32_t blockTiles = 32;
 		const std::uint32_t x = v[0] * blockTiles + v[2], z = v[1] * blockTiles + v[3];
-		if (x > 0xFFFF || z > 0xFFFF) {
+		constexpr std::uint32_t mostTile = 0xFFFF;
+		if (x > mostTile || z > mostTile) {
 			return fail(std::format("360: tile ({}, {}) is past the map's reach", x, z));
 		}
 		if (*tag == 0 || m.state().doors.size() >= mostDoors) {
@@ -2016,14 +2180,15 @@ Commands Commands::engine() {
 	const auto doorSound = [](std::uint16_t model, std::uint8_t animation) -> std::optional<std::uint16_t> {
 		constexpr std::array<std::uint16_t, 6> heavy{70, 75, 298, 427, 456, 484};
 		constexpr std::uint16_t sliding = 442;
+		constexpr std::uint16_t heavyOpens = 1544, slidingOpens = 1492, opens = 1541, closes = 1543;
 		const bool isHeavy = std::ranges::contains(heavy, model);
-		if (animation == 0) {
-			return isHeavy ? 1544 : model == sliding ? 1492 : 1541;
+		if (animation == doorOpens) {
+			return isHeavy ? heavyOpens : model == sliding ? slidingOpens : opens;
 		}
 		if (isHeavy || model == sliding) {
 			return std::nullopt;
 		}
-		return 1543;
+		return closes;
 	};
 	const auto animate = [tagged, doorSound](std::uint16_t command, std::uint8_t animation) {
 		return [=](Machine &m) -> Result<Flow> {
@@ -2041,10 +2206,10 @@ Commands Commands::engine() {
 			return Flow::Continue;
 		};
 	};
-	c.set(id::openDoor, animate(363, 0));
-	c.set(id::closeDoor, animate(364, 1));
+	c.set(id::openDoor, animate(id::openDoor, doorOpens));
+	c.set(id::closeDoor, animate(id::closeDoor, doorCloses));
 	c.set(id::waitDoor, [tagged](Machine &m) -> Result<Flow> {
-		auto door = tagged(m, 361);
+		auto door = tagged(m, id::waitDoor);
 		if (!door) {
 			return std::unexpected(door.error());
 		}
@@ -2053,7 +2218,7 @@ Commands Commands::engine() {
 		return Flow::Yield;
 	});
 	c.set(id::freeDoor, [tagged](Machine &m) -> Result<Flow> {
-		auto door = tagged(m, 362);
+		auto door = tagged(m, id::freeDoor);
 		if (!door) {
 			return std::unexpected(door.error());
 		}
@@ -2071,10 +2236,11 @@ Commands Commands::engine() {
 		if (auto set = setVariable(m.state(), *target, 0); !set) {
 			return fail(std::format("557: {}", set.error().message));
 		}
-		if (*mode == 1) {
+		constexpr std::uint8_t setMode = 1, readMode = 2;
+		if (*mode == setMode) {
 			m.state().section7Mark = 1;
 			m.state().profileMark = true;
-		} else if (*mode == 2) {
+		} else if (*mode == readMode) {
 			if (auto set = setVariable(m.state(), *target, m.state().section7Mark); !set) {
 				return std::unexpected(set.error());
 			}
@@ -2082,7 +2248,7 @@ Commands Commands::engine() {
 		return Flow::Continue;
 	});
 	// 300, 301, 397-400, 600, 601, 705 and 706: the field menu's SAVE script (game-scripts.md, the SAVE script).
-	c.set(id::saveStatus, given(300, [](Machine &m) -> Result<std::uint16_t> {
+	c.set(id::saveStatus, given(id::saveStatus, [](Machine &m) -> Result<std::uint16_t> {
 		if (!m.input().saveStatus) {
 			return fail("300 asks what saving would be, and no save is given here");
 		}
@@ -2190,7 +2356,7 @@ Commands Commands::engine() {
 		if (menu->options.size() >= menuMostOptions) {
 			return fail(std::format("70: a list menu holds at most {} options", menuMostOptions));
 		}
-		const auto low = [](std::uint16_t x) { return static_cast<std::uint8_t>(x & 0xFF); };
+		const auto low = [](std::uint16_t x) { return static_cast<std::uint8_t>(x); };
 		menu->options.push_back(MenuOption{low(v[0]), low(v[2]), low(v[1])});
 		return Flow::Continue;
 	});
@@ -2212,8 +2378,8 @@ Commands Commands::engine() {
 			return Flow::Yield;
 		};
 	};
-	c.set(id::showMenu, show(67, false));
-	c.set(id::showList, show(71, true));
+	c.set(id::showMenu, show(id::showMenu, false));
+	c.set(id::showList, show(id::showList, true));
 	c.set(id::yesNo, [](Machine &m) -> Result<Flow> {
 		auto answer = m.u16();
 		if (!answer) {
@@ -2269,13 +2435,13 @@ Commands Commands::engine() {
 				return fail(std::format("{} asks for a trainer's battle kind, and no trainer data is given here", command));
 			}
 			const std::uint16_t n = m.state().number;
-			const auto index = static_cast<std::uint16_t>(n - (n < 5000 ? 2999 : 4999));
+			const std::uint16_t index = eventIndex(n);
 			const auto kind = m.input().trainerKind(index);
 			if (!kind) {
 				return fail(std::format("{}: event number {} names trainer {}, past the trainer archive", command, n, index));
 			}
-			const auto &set = *kind == 0 ? sets[0] : n < 5000 ? sets[1] : sets[2];
-			for (std::size_t i = 0; i < 3; ++i) {
+			const auto &set = *kind == 0 ? sets[0] : n < kSecondTrainerScript ? sets[1] : sets[2];
+			for (std::size_t i = 0; i < out.size(); ++i) {
 				if (auto r = setVariable(m.state(), out[i], set[i]); !r) {
 					return std::unexpected(r.error());
 				}

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <optional>
 
@@ -29,68 +30,68 @@ struct Action {
 	std::uint8_t tiles = 1;      // for a walk
 };
 
+// The action codes by family (game-scripts.md, Movement lists): each family's four codes face up, down, left and
+// right in turn.
+inline constexpr std::uint16_t kFaceLast = 3, kWalkFirst = 4, kWalkLast = 23, kSlowTurnFirst = 32, kSlowTurnLast = 35,
+							   kFastTurnFirst = 36, kFastTurnLast = 39, kLongWalkFirst = 117, kLongWalkLast = 119;
+inline constexpr std::uint16_t kDirectionMask = 3, kFamilyCodes = 4;
+// The frames each family's repeat takes: a face; a walk of the slowest family, halved by each family after it; the
+// turns; the three-tile walks.
+inline constexpr std::uint16_t kFaceFrames = 2, kSlowestWalkFrames = 64, kSlowTurnFrames = 18, kFastTurnFrames = 10,
+							   kLongWalkFrames = 48;
+inline constexpr std::uint8_t kLongWalkTiles = 3;
+
+struct CodedAction {
+	std::uint16_t code = 0;
+	Action action;
+};
+// The codes outside the families. 67 and 68 rise and fall in the drawing only; 69, 70, 73 and 74 change status bits
+// the engine does not keep (O63).
+inline constexpr std::array<CodedAction, 22> kOtherActions{{
+	{60, {Act::Wait, 0, 4}},
+	{61, {Act::Wait, 0, 6}},
+	{62, {Act::Wait, 0, 10}},
+	{63, {Act::Wait, 0, 18}},
+	{64, {Act::Wait, 0, 32}},
+	{65, {Act::Wait, 0, 34}},
+	{66, {Act::Wait, 0, 66}},
+	{67, {Act::Wait, 0, 40}},
+	{68, {Act::Wait, 0, 40}},
+	{69, {Act::Wait, 0, 2}},
+	{70, {Act::Wait, 0, 2}},
+	{71, {Act::LockFacing, 0, 2}},
+	{72, {Act::FreeFacing, 0, 2}},
+	{73, {Act::Wait, 0, 2}},
+	{74, {Act::Wait, 0, 2}},
+	{75, {Act::Wait, 0, 78}},
+	{100, {Act::Wait, 0, 20}},
+	{101, {Act::Wait, 0, 18}},
+	{102, {Act::Wait, 0, 44}},
+	{103, {Act::Wait, 0, 78}},
+	{104, {Act::Wait, 0, 44}},
+	{153, {Act::Wait, 0, 84}},
+}};
+
 // The actions with a known meaning; none for any other.
 constexpr std::optional<Action> action(std::uint16_t code) {
-	const auto dir = static_cast<std::uint8_t>(code & 3);
-	if (code <= 3)
-		return Action{Act::Face, dir, 2};
-	// Walks of one tile, from the slowest family to the fastest.
-	if (code >= 4 && code <= 23)
-		return Action{Act::Walk, dir, static_cast<std::uint16_t>(64 >> ((code - 4) / 4))};
-	if (code >= 32 && code <= 35)
-		return Action{Act::Turn, dir, 18};
-	if (code >= 36 && code <= 39)
-		return Action{Act::Turn, dir, 10};
-	// 117-119 walk three tiles up, down and left (116 steps right facing left, which is not modelled).
-	if (code >= 117 && code <= 119)
-		return Action{Act::Walk, static_cast<std::uint8_t>(code - 117), 48, 3};
-	// 67 and 68 rise and fall in the drawing only; 69, 70, 73 and 74 change status bits the engine does not keep (O63).
-	switch (code) {
-	case 60:
-		return Action{Act::Wait, 0, 4};
-	case 64:
-		return Action{Act::Wait, 0, 32};
-	case 67:
-	case 68:
-		return Action{Act::Wait, 0, 40};
-	case 71:
-		return Action{Act::LockFacing, 0, 2};
-	case 72:
-		return Action{Act::FreeFacing, 0, 2};
-	case 70:
-	case 74:
-		return Action{Act::Wait, 0, 2};
-	case 61:
-		return Action{Act::Wait, 0, 6};
-	case 66:
-		return Action{Act::Wait, 0, 66};
-	case 73:
-		return Action{Act::Wait, 0, 2};
-	case 153:
-		return Action{Act::Wait, 0, 84};
-	case 62:
-		return Action{Act::Wait, 0, 10};
-	case 63:
-		return Action{Act::Wait, 0, 18};
-	case 65:
-		return Action{Act::Wait, 0, 34};
-	case 69:
-		return Action{Act::Wait, 0, 2};
-	case 75:
-		return Action{Act::Wait, 0, 78};
-	case 100:
-		return Action{Act::Wait, 0, 20};
-	case 101:
-		return Action{Act::Wait, 0, 18};
-	case 102:
-		return Action{Act::Wait, 0, 44};
-	case 103:
-		return Action{Act::Wait, 0, 78};
-	case 104:
-		return Action{Act::Wait, 0, 44};
-	default:
-		return std::nullopt;
+	const auto dir = static_cast<std::uint8_t>(code & kDirectionMask);
+	const auto within = [code](std::uint16_t first, std::uint16_t last) { return code >= first && code <= last; };
+	if (code <= kFaceLast)
+		return Action{Act::Face, dir, kFaceFrames};
+	if (within(kWalkFirst, kWalkLast))
+		return Action{Act::Walk, dir, static_cast<std::uint16_t>(kSlowestWalkFrames >> ((code - kWalkFirst) / kFamilyCodes))};
+	if (within(kSlowTurnFirst, kSlowTurnLast))
+		return Action{Act::Turn, dir, kSlowTurnFrames};
+	if (within(kFastTurnFirst, kFastTurnLast))
+		return Action{Act::Turn, dir, kFastTurnFrames};
+	// Up, down and left (116 steps right facing left, which is not modelled).
+	if (within(kLongWalkFirst, kLongWalkLast))
+		return Action{Act::Walk, static_cast<std::uint8_t>(code - kLongWalkFirst), kLongWalkFrames, kLongWalkTiles};
+	for (const CodedAction &c : kOtherActions) {
+		if (c.code == code)
+			return c.action;
 	}
+	return std::nullopt;
 }
 
 }  // namespace pt::script

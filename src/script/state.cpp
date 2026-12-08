@@ -28,10 +28,32 @@ std::uint32_t checksum(std::span<const std::uint8_t> bytes) {
 	return hash;
 }
 
+constexpr unsigned kByteBits = 8;
+// The bytes around the body: the magic and version before it, the checksum after it.
+constexpr int kVersionBytes = 4, kChecksumBytes = 4;
+
 void put(std::vector<std::uint8_t> &out, std::uint64_t value, int bytes) {
 	for (int i = 0; i < bytes; ++i) {
-		out.push_back(static_cast<std::uint8_t>(value >> (8 * i)));
+		out.push_back(static_cast<std::uint8_t>(value >> (kByteBits * static_cast<unsigned>(i))));
 	}
+}
+
+// Flags packed in one byte, the first in bit 0.
+std::uint8_t packed(std::initializer_list<bool> bits) {
+	unsigned byte = 0, at = 0;
+	for (const bool b : bits) {
+		byte |= (b ? 1u : 0u) << at++;
+	}
+	return static_cast<std::uint8_t>(byte);
+}
+
+// Unpacks `byte` into `bits`, the first from bit 0; false when a bit past them is set.
+bool unpack(std::uint64_t byte, std::initializer_list<bool *> bits) {
+	unsigned at = 0;
+	for (bool *b : bits) {
+		*b = (byte >> at++ & 1) != 0;
+	}
+	return byte >> at == 0;
 }
 
 // Reads that fail once past the end, so a short or damaged save is refused rather than read beyond.
@@ -47,7 +69,7 @@ struct Reader {
 		}
 		std::uint64_t value = 0;
 		for (int i = 0; i < count; ++i) {
-			value |= std::uint64_t{bytes[at++]} << (8 * i);
+			value |= std::uint64_t{bytes[at++]} << (kByteBits * static_cast<unsigned>(i));
 		}
 		return value;
 	}
@@ -65,12 +87,12 @@ template <class State> auto slot(State &s, std::uint16_t id) -> decltype(&s.save
 
 // The byte and bit of a flag, or null for an id outside both ranges. Bit n % 8 of byte n / 8, low bit first.
 template <class State> auto flagByte(State &s, std::uint16_t id, std::uint8_t &bit) -> decltype(&s.flags[0]) {
-	bit = static_cast<std::uint8_t>(1u << (id % 8));
+	bit = static_cast<std::uint8_t>(1u << (id % kByteBits));
 	if (id < savedFlagCount) {
-		return &s.flags[id / 8];
+		return &s.flags[id / kByteBits];
 	}
 	if (id >= firstTemporaryFlag && id < firstTemporaryFlag + temporaryFlagCount) {
-		return &s.temporaryFlags[static_cast<std::size_t>(id - firstTemporaryFlag) / 8];
+		return &s.temporaryFlags[static_cast<std::size_t>(id - firstTemporaryFlag) / kByteBits];
 	}
 	return nullptr;
 }
@@ -146,7 +168,7 @@ Result<void> setFlag(ScriptState &s, std::uint16_t id, bool on) {
 
 std::vector<std::uint8_t> save(const ScriptState &s) {
 	std::vector<std::uint8_t> out(kMagic.begin(), kMagic.end());
-	put(out, kVersion, 4);
+	put(out, kVersion, kVersionBytes);
 	for (const std::uint16_t v : s.saved) {
 		put(out, v, 2);
 	}
@@ -314,7 +336,7 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, menu.bank, 2);
 	put(out, menu.shown ? 1 : 0, 1);
 	put(out, menu.age, 2);
-	put(out, (menu.fromRight ? 1 : 0) | (menu.fromBottom ? 2 : 0) | (menu.list ? 4 : 0), 1);
+	put(out, packed({menu.fromRight, menu.fromBottom, menu.list}), 1);
 	put(out, menu.options.size(), 1);
 	for (const MenuOption &o : menu.options) {
 		put(out, o.entry, 1);
@@ -389,11 +411,9 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	}
 	put(out, s.reply ? 1 : 0, 1);
 	put(out, s.reply.value_or(0), 2);
-	put(out, (s.saveInfo ? 1 : 0) | (s.saveClock ? 2 : 0) | (s.savingLook ? 4 : 0) | (s.saveAsked ? 8 : 0) |
-				 (s.saveWritten ? 16 : 0) | (s.profileMark ? 32 : 0),
-		1);
+	put(out, packed({s.saveInfo, s.saveClock, s.savingLook, s.saveAsked, s.saveWritten, s.profileMark}), 1);
 	put(out, s.section7Mark, 1);
-	put(out, (s.runningShoes ? 1 : 0) | (s.dexGiven ? 2 : 0), 1);
+	put(out, packed({s.runningShoes, s.dexGiven}), 1);
 	put(out, s.options, 2);
 	put(out, s.sequenceVolume ? 1 : 0, 1);
 	put(out, s.sequenceVolume.value_or(SequenceVolume{}).sequence, 2);
@@ -407,21 +427,23 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.starterScreen ? 1 : 0, 1);
 	put(out, s.starterPick ? 1 : 0, 1);
 	put(out, s.starterPick.value_or(0), 2);
-	put(out, checksum(out), 4);
+	put(out, checksum(out), kChecksumBytes);
 	return out;
 }
 
 Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
-	if (bytes.size() < 12 || !std::equal(kMagic.begin(), kMagic.end(), bytes.begin())) {
+	constexpr std::size_t framing = kMagic.size() + std::size_t{kVersionBytes} + std::size_t{kChecksumBytes};
+	if (bytes.size() < framing ||
+		!std::equal(kMagic.begin(), kMagic.end(), bytes.begin())) {
 		return fail("not a script state");
 	}
-	const auto body = bytes.first(bytes.size() - 4);
-	Reader end{bytes, bytes.size() - 4};
-	if (end.get(4) != checksum(body)) {
+	const auto body = bytes.first(bytes.size() - std::size_t{kChecksumBytes});
+	Reader end{bytes, bytes.size() - std::size_t{kChecksumBytes}};
+	if (end.get(kChecksumBytes) != checksum(body)) {
 		return fail("the script state is damaged");
 	}
-	Reader r{body, 4};
-	if (r.get(4) != kVersion) {
+	Reader r{body, kMagic.size()};
+	if (r.get(kVersionBytes) != kVersion) {
 		return fail("a script state of another version");
 	}
 	ScriptState s;
@@ -452,7 +474,7 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		const auto until = r.get(1);
 		c.answer = static_cast<std::uint16_t>(r.get(2));
 		const auto depth = r.get(1);
-		if (compare > 2 || until > static_cast<std::uint8_t>(lastUntil) || depth > callDepth ||
+		if (compare > static_cast<std::uint8_t>(Compare::Greater) || until > static_cast<std::uint8_t>(lastUntil) || depth > callDepth ||
 			(until == static_cast<std::uint8_t>(Until::Sound) && c.answer >= soundPlayers)) {
 			return fail("the script state has a comparison, a wait or a call stack out of range");
 		}
@@ -506,7 +528,7 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	s.standIn = standIn == 1;
 	const auto watch = r.get(1);
 	const auto watchApps = r.get(4);
-	if (watch > 3 || watchApps >> watchAppCount != 0) {
+	if (watch > (watchGiven | watchAppMarkedBit) || watchApps >> watchAppCount != 0) {
 		return fail("the script state has a bad Pokétch");
 	}
 	s.watch = static_cast<std::uint8_t>(watch);
@@ -593,7 +615,7 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		pl.y = static_cast<std::uint16_t>(r.get(2));
 		pl.z = static_cast<std::uint16_t>(r.get(2));
 		pl.facing = static_cast<std::uint8_t>(r.get(1));
-		if (pl.facing > 3) {
+		if (pl.facing >= kFacings) {
 			return fail("the script state has a placement with a bad facing");
 		}
 		s.placements.push_back(pl);
@@ -616,7 +638,7 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		WarpChange w;
 		const auto index = r.get(1);
 		w.zone = static_cast<std::uint16_t>(r.get(2));
-		if (index > 3) {
+		if (index >= kWarpsChanged) {
 			return fail("the script state changes a warp past the fourth");
 		}
 		w.index = static_cast<std::uint8_t>(index);
@@ -641,7 +663,7 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		t.z = static_cast<std::uint16_t>(r.get(2));
 		const auto what = r.get(1);
 		t.movement = static_cast<std::uint16_t>(r.get(2));
-		if (what > 2) {
+		if (what > static_cast<std::uint8_t>(TemplateMove::What::Facing)) {
 			return fail("the script state has a bad template change");
 		}
 		t.what = static_cast<TemplateMove::What>(what);
@@ -747,8 +769,8 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	board.picture = static_cast<std::uint16_t>(r.get(2));
 	board.request = static_cast<std::uint8_t>(r.get(1));
 	board.frames = static_cast<std::uint8_t>(r.get(1));
-	if (built > 1 || (built == 0 && board != Board{}) || board.style > 3 || (board.request != 0 && board.request != 1 &&
-		board.request != 2 && board.request != 3) || board.frames > boardFrames) {
+	if (built > 1 || (built == 0 && board != Board{}) || board.style > builtBoardMostStyle ||
+		board.request > boardRequest::open || board.frames > boardFrames) {
 		return fail("the script state has a bad signboard");
 	}
 	if (built == 1) {
@@ -760,7 +782,7 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	}
 	s.settleTalker = settle == 1;
 	const auto turning = r.get(1), facing = r.get(1);
-	if (turning > 1 || facing > 3 || (turning == 0 && facing != 0)) {
+	if (turning > 1 || facing >= kFacings || (turning == 0 && facing != 0)) {
 		return fail("the script state has a bad turn of the player");
 	}
 	if (turning == 1) {
@@ -784,7 +806,7 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	const auto warping = r.get(1);
 	const WarpTo to{static_cast<std::uint16_t>(r.get(2)), static_cast<std::uint16_t>(r.get(2)),
 					static_cast<std::uint16_t>(r.get(2)), static_cast<std::uint8_t>(r.get(1))};
-	if (warping > 1 || to.facing > 3 || (warping == 0 && to != WarpTo{})) {
+	if (warping > 1 || to.facing >= kFacings || (warping == 0 && to != WarpTo{})) {
 		return fail("the script state has a bad warp");
 	}
 	if (warping == 1) {
@@ -801,11 +823,9 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	const auto menuShown = r.get(1);
 	menu.age = static_cast<std::uint16_t>(r.get(2));
 	const auto edges = r.get(1);
-	menu.fromRight = (edges & 1) != 0;
-	menu.fromBottom = (edges & 2) != 0;
-	menu.list = (edges & 4) != 0;
+	const bool edgesKnown = unpack(edges, {&menu.fromRight, &menu.fromBottom, &menu.list});
 	const auto options = r.get(1);
-	if (menuOn > 1 || cancel > 1 || menuShown > 1 || edges > 7 || options > menuMostOptions) {
+	if (menuOn > 1 || cancel > 1 || menuShown > 1 || !edgesKnown || options > menuMostOptions) {
 		return fail("the script state has a bad choice menu");
 	}
 	menu.cancel = cancel == 1;
@@ -954,25 +974,17 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		s.reply = reply;
 	}
 	const auto marks = r.get(1);
-	if (marks > 63) {
+	if (!unpack(marks, {&s.saveInfo, &s.saveClock, &s.savingLook, &s.saveAsked, &s.saveWritten, &s.profileMark})) {
 		return fail("the script state has bad save marks");
 	}
-	s.saveInfo = (marks & 1) != 0;
-	s.saveClock = (marks & 2) != 0;
-	s.savingLook = (marks & 4) != 0;
-	s.saveAsked = (marks & 8) != 0;
-	s.saveWritten = (marks & 16) != 0;
-	s.profileMark = (marks & 32) != 0;
 	s.section7Mark = static_cast<std::uint8_t>(r.get(1));
 	const auto shoes = r.get(1);
 	s.options = static_cast<std::uint16_t>(r.get(2));
 	const auto asked = r.get(1);
 	const SequenceVolume volume{static_cast<std::uint16_t>(r.get(2)), static_cast<std::uint8_t>(r.get(1))};
-	if (shoes > 3 || asked > 1 || volume.volume > maxSequenceVolume || (asked == 0 && volume != SequenceVolume{})) {
+	if (!unpack(shoes, {&s.runningShoes, &s.dexGiven}) || asked > 1 || volume.volume > maxSequenceVolume || (asked == 0 && volume != SequenceVolume{})) {
 		return fail("the script state has bad running shoes or a bad volume");
 	}
-	s.runningShoes = (shoes & 1) != 0;
-	s.dexGiven = (shoes & 2) != 0;
 	if (asked == 1) {
 		s.sequenceVolume = volume;
 	}

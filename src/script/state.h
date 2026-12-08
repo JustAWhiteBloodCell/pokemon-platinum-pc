@@ -75,10 +75,16 @@ inline constexpr std::uint16_t saveInfoFrames = 5;
 struct Board {
 	std::uint8_t style = 0;
 	std::uint16_t picture = 0;
-	std::uint8_t request = 0;  // 0 none, 1 build (55), 2 close, 3 open (4, remove, is served at once)
+	std::uint8_t request = 0;  // a `boardRequest`; removal is served at once and never kept
 	std::uint8_t frames = 0;  // frames since the request was posted
 	bool operator==(const Board &) const = default;
 };
+// The requests a board is posted (56, and 55's build).
+namespace boardRequest {
+inline constexpr std::uint8_t none = 0, build = 1, close = 2, open = 3, remove = 4;
+}
+// The highest style 54 and 55 take.
+inline constexpr std::uint8_t boardMostStyle = 2, builtBoardMostStyle = 3;
 // Frames the game takes to serve a close or open request; a build is served at the next step.
 inline constexpr std::uint8_t boardFrames = 6;
 
@@ -194,9 +200,18 @@ struct StandInChange {
 	bool operator==(const StandInChange &) const = default;
 };
 inline constexpr std::uint16_t standInObject = 0xF1;
+// The object id that names the player in movement and placement commands.
+inline constexpr std::uint16_t playerObject = 0xFF;
+// The ways an object faces, and the badges a save holds.
+inline constexpr std::uint16_t kFacings = 4, kBadges = 8;
+// The warps 645 changes, the zone's first.
+inline constexpr std::uint8_t kWarpsChanged = 4;
 // The Pokétch's apps the game keeps, and the frames 305 holds its script while the touch screen changes
 // (game-scripts.md, Commands 305-308).
 inline constexpr std::uint16_t watchAppCount = 25, watchFrames = 18;
+// `ScriptState::watch`'s bits: the Pokétch is given; app `watchAppMarked` is added.
+inline constexpr std::uint8_t watchGiven = 1, watchAppMarkedBit = 2;
+inline constexpr std::uint16_t watchAppMarked = 3;
 // 154's answer when no party member knows the move (game-scripts.md, Commands 154, 214 and 197).
 inline constexpr std::uint16_t noMember = 6;
 // The field-move cut-in 197 starts: the party slot shown and its species (0 for an egg), and frames since it started.
@@ -246,11 +261,11 @@ struct Door {
 	std::uint8_t tag = 0;
 	std::uint16_t x = 0, z = 0;  // the tile 360 named
 	std::uint16_t model = 0;  // of the prop found
-	std::uint8_t animation = 0;  // 0 opening, 1 closing, `doorStill` none yet
+	std::uint8_t animation = 0;  // `doorOpens`, `doorCloses`, or `doorStill` before either
 	std::uint16_t elapsed = 0;  // frames since the animation started, up to `doorFrames`
 	bool operator==(const Door &) const = default;
 };
-inline constexpr std::uint8_t doorStill = 0xFF;
+inline constexpr std::uint8_t doorOpens = 0, doorCloses = 1, doorStill = 0xFF;
 inline constexpr std::size_t mostDoors = 16;
 // Frames a door's animation takes (game-scripts.md, Commands 360-364; O79).
 inline constexpr std::uint16_t doorFrames = 13;
@@ -275,6 +290,11 @@ struct Record {
 
 	bool operator==(const Record &) const = default;
 };
+
+// 188's colours: white, and keep the last fade's colour; any other is black (game-scripts.md, Command 188).
+inline constexpr std::uint16_t fadeWhite = 0x7FFF, fadeKeepColour = 0xFFFF;
+// 188's kinds: to the colour, and back from it.
+inline constexpr std::uint16_t fadeOut = 0, fadeIn = 1;
 
 struct Fade {
 	bool in = false;  // from the colour back to the picture; else to the colour
@@ -302,6 +322,9 @@ inline constexpr std::uint32_t endless = 0xFFFFFFFF;
 // already is; 79 then 2 frames more for each count of 78's countdown.
 inline constexpr std::uint32_t soundTail = 2, quietSoundFrames = 3;
 inline constexpr std::uint8_t jingleCountdown = 15;
+inline constexpr std::uint32_t jingleCountFrames = 2;
+// A party's slots.
+inline constexpr std::uint16_t partySlots = 6;
 
 // The current music's volume fade (game-scripts.md, Command 84): from and to (0-127), over `ticks` sound ticks, every
 // other frame, `left` of them still to come.
@@ -332,6 +355,14 @@ struct ItemChange {
 
 // A trainer battle asked for by 229, 239 or 672: trainer numbers, 0 for none. The game's setup takes the battle's kind
 // from them (one enemy, the same enemy twice, two enemies, with a partner; game-scripts.md).
+// How a battle ended (game-scripts.md, Commands 236 and 237).
+namespace battleEnd {
+inline constexpr std::uint32_t won = 1, lost = 2, draw = 3, ran = 4;
+}
+
+// The trainer 239 battles, the first of the archive.
+inline constexpr std::uint16_t kFirstTrainer = 1;
+
 struct BattleRequest {
 	std::uint16_t enemy1 = 0;
 	std::uint16_t partner = 0;
@@ -434,8 +465,8 @@ struct ScriptState {
 	// 776's and 777's changes, in order, until the field takes them; and whether a stand-in is made, for 94 and 777.
 	std::vector<StandInChange> standIns;
 	bool standIn = false;
-	// The Pokétch, save section 5's first bytes (game-scripts.md, Commands 305-308): bit 0 of `watch` it is given
-	// (305), bit 1 app 3 is added; bit N of `watchApps` app N is added (307). A new game has app 0.
+	// The Pokétch, save section 5's first bytes (game-scripts.md, Commands 305-308): `watch` holds `watchGiven` (305)
+	// and `watchAppMarkedBit`; bit N of `watchApps` app N is added (307). A new game has app 0.
 	std::uint8_t watch = 0;
 	std::uint32_t watchApps = 1;
 	// The cut-in 197 started, for whoever draws it, until it is over.
@@ -559,7 +590,7 @@ struct ScriptState {
 	// The battle asked for and not yet over: whoever runs battles takes it, and clears it when the battle is over,
 	// with the outcome in `battleResult`.
 	std::optional<BattleRequest> battle;
-	// How the last battle ended (the game's environment word +0x0C): 1 won, 2 lost, 3 a draw, 4 ran. Read by 236 and 237.
+	// How the last battle ended (the game's environment word +0x0C), a `battleEnd`. Read by 236 and 237.
 	std::uint32_t battleResult = 0;
 	// The word the script's starter gave for 399 to write (the game's environment + 0x34): the field menu's SAVE
 	// entry gives one, set to 0 as it starts the script; a talk gives none, and 399 then writes nothing.

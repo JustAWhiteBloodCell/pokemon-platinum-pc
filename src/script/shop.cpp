@@ -28,14 +28,15 @@ Result<std::vector<std::uint16_t>> shopItems(rom::Bytes arm9, std::uint32_t ramA
 											 std::uint8_t badges) {
 	if (shop.byBadges) {
 		std::vector<std::uint16_t> out;
-		const auto table = at(arm9, ramAddress, badgeMartAddress, 4 * badgeMartPairs);
+		constexpr std::size_t pairBytes = 4, levelAt = 2;  // an item, then the badges it needs
+		const auto table = at(arm9, ramAddress, badgeMartAddress, pairBytes * badgeMartPairs);
 		if (!table) {
 			return fail("327's badge mart table lies outside the ARM9 code");
 		}
 		const std::uint16_t most = badgeMartLevels[static_cast<std::size_t>(std::popcount(badges))];
 		for (std::size_t i = 0; i < badgeMartPairs; ++i) {
-			if (rom::le16(arm9, *table + 4 * i + 2) <= most) {
-				out.push_back(rom::le16(arm9, *table + 4 * i));
+			if (rom::le16(arm9, *table + pairBytes * i + levelAt) <= most) {
+				out.push_back(rom::le16(arm9, *table + pairBytes * i));
 			}
 		}
 		return out;

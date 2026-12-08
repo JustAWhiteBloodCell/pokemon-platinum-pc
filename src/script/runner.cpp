@@ -254,9 +254,9 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 			left -= std::min(left, updates);
 		}
 	}
-	if (state.board && state.board->request != 0 &&
-		++state.board->frames >= (state.board->request == 1 ? 1 : boardFrames)) {
-		state.board->request = 0;
+	if (state.board && state.board->request != boardRequest::none &&
+		++state.board->frames >= (state.board->request == boardRequest::build ? 1 : boardFrames)) {
+		state.board->request = boardRequest::none;
 		state.board->frames = 0;
 	}
 	for (Door &d : state.doors) {
@@ -330,7 +330,7 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 		if (c.until == Until::Battle && state.battle) {
 			continue;
 		}
-		if (c.until == Until::Board && state.board && state.board->request != 0) {
+		if (c.until == Until::Board && state.board && state.board->request != boardRequest::none) {
 			continue;
 		}
 		if (c.until == Until::Shop && state.shop) {
