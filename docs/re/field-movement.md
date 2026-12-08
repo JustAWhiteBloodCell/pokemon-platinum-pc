@@ -122,8 +122,8 @@ Y (`Game::pressItem`) does nothing with flag 0x979 or in zone 0x1ED; with nothin
 with the Bicycle it runs the check, then gets on or off, or shows the refusal's message (`Game::bikeRefusal`: bank 7
 entry 56, bank 7 entry 111, or bank 213 entry 36 with the player's name). That message is the field's
 (`ScriptState::fieldNote`): it holds the player, B turns its pages as A does, and A, B or a new direction closes it
-once it is out (the explainer's mask 0xF3; the harness's four presses of B agree). Not made (O112): the bag's USE and
-REGISTER; other registered items; the walking step's sounds on 3 and 0xA4; the explainer's other bike-blocked
+once it is out (the explainer's mask 0xF3; the harness's four presses of B agree). The bag's USE and REGISTER
+call `Game::checkBike`, `useBike` and `setRegistered`. Not made (O112): other registered items; the walking step's sounds on 3 and 0xA4; the explainer's other bike-blocked
 tiles; the bridge state the game keeps (the engine goes by the tile); the check's test of the player's bit 8; the
 sounds; Cycling Road's slope, mud and ramps; getting off on entering a zone where the bike is
 not allowed; a save made on the bike.
