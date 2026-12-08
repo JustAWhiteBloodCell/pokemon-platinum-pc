@@ -176,6 +176,9 @@ struct Input {
 	// The model of the Pastoria Gym's switch (game-scripts.md, Command 368) placed on the player's tile, 0 for none,
 	// asked by 368; none where no field is given, and 368 then fails.
 	std::optional<std::uint16_t> waterSwitch = {};
+	// Whether the Day Care has an egg waiting (save section 8 + 0x1D8 not 0), asked by 447; none where no save gives
+	// it, and 447 then fails.
+	std::optional<bool> eggWaiting = {};
 };
 
 // What a command leaves its script to do next.
