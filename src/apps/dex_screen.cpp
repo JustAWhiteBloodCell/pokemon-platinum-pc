@@ -493,6 +493,12 @@ constexpr std::size_t kPlaceRecord = 0x24, kPlacesMember = 2, kAreaNotShown = 10
 constexpr std::size_t kMarkerCellsMember = 106, kMarkerTilesMember = 108, kMarkerRows = 2;
 constexpr std::int32_t kMarkerX = 92, kMarkerY = 32, kFeebasMarkerY = 14;
 constexpr std::uint16_t kFeebas = 349;
+// The markers' cells (pokedex-screen.md, Markers), for the first list and the third: a square for kind 0, else a bar,
+// Feebas's own bar.
+constexpr std::array<std::uint8_t, 2> kSquareCells{2, 3}, kBarCells{0, 1}, kFeebasBarCells{4, 5};
+constexpr std::uint8_t kBlinkTop = 16;  // EVA's highest, mid-cycle
+// The first hour of the area page's morning, day and night (pokedex-screen.md, Time).
+constexpr std::uint8_t kMorningFrom = 4, kDayFrom = 10, kNightFrom = 20;
 constexpr std::uint32_t kBlinkStep = 2, kBlinkCycle = 32;
 // A lit piece's cell is 5 pixels square from (89, 30); its pieces are the sheet's 5 x 5 blocks along its top.
 constexpr std::int32_t kPieceSize = 5, kGridX = 89, kGridY = 30;
@@ -618,7 +624,8 @@ Result<void> mark(std::vector<DexMarker> &out, const std::vector<std::uint8_t> &
 			return std::unexpected(Error{std::string(kAreaLists) + ": no marker place for area " + std::to_string(a)});
 		}
 		const bool plain = places[at + 2] == 0;
-		const std::uint8_t cell = plain ? (second ? 3 : 2) : feebas ? (second ? 5 : 4) : (second ? 1 : 0);
+		const std::size_t list = second ? 1 : 0;
+		const std::uint8_t cell = plain ? kSquareCells[list] : feebas ? kFeebasBarCells[list] : kBarCells[list];
 		out.push_back({static_cast<std::int16_t>(kMarkerX + kPieceSize * places[at]),
 					   static_cast<std::int16_t>((feebas ? kFeebasMarkerY : kMarkerY) + kPieceSize * places[at + 1]), cell});
 	}
@@ -675,13 +682,13 @@ Result<std::uint8_t> dexAreaTime(std::uint8_t hour) {
 	if (hour > 23) {
 		return std::unexpected(Error{"the area page: hour " + std::to_string(hour)});
 	}
-	return static_cast<std::uint8_t>(hour >= 4 && hour <= 9 ? 0 : hour >= 10 && hour <= 19 ? 1 : 2);
+	return hour >= kMorningFrom && hour < kDayFrom ? kDexMorning : hour >= kDayFrom && hour < kNightFrom ? kDexDay : kDexNight;
 }
 
 void blinkDexArea(DexArea &area, std::uint32_t frames) {
 	const std::uint32_t step = frames / kBlinkStep, c = step % kBlinkCycle;
 	const bool markersTurn = step / kBlinkCycle % 2 == 1;
-	area.blend = static_cast<std::uint8_t>(c <= 16 ? c : kBlinkCycle - c);
+	area.blend = static_cast<std::uint8_t>(c <= kBlinkTop ? c : kBlinkCycle - c);
 	area.lit = !markersTurn && c != kBlinkCycle - 1;
 	area.marked = markersTurn && c != 0;
 }

@@ -243,7 +243,14 @@ private:
 	std::optional<DexArea> dexArea_;
 	std::map<std::uint16_t, std::optional<formats::Image>> dexSprites_;  // by species; none where the ROM gives none
 	const formats::Image *dexSprite(std::uint16_t species);
-	using DexShown = std::tuple<std::uint16_t, bool, bool, std::uint8_t, bool, bool>;  // what the drawn picture shows
+	// What the Pokédex's drawn picture shows: the row, the page and the area page's blink.
+	struct DexShown {
+		std::uint16_t cursor = 0;
+		bool entry = false, area = false;
+		std::uint8_t blend = 0;
+		bool lit = false, marked = false;
+		bool operator==(const DexShown &) const = default;
+	};
 	std::optional<DexShown> dexDrawn_;
 	std::shared_ptr<const render::Texture> dexTexture_;
 	OptionsArt optionsArt_;
@@ -254,8 +261,20 @@ private:
 	CardArt cardArt_;
 	std::optional<CardScreen> card_;
 	std::optional<rom::Error> cardError_;  // building the card failed; overlays() returns it
-	std::optional<std::tuple<bool, std::int32_t, bool, std::uint16_t, std::uint8_t, bool, std::uint8_t, std::uint32_t>>
-		cardDrawn_;
+	// What the trainer card's drawn picture shows: the side, the turn's scale, the colon, the play time, and the badge
+	// case with its lid and the shines' frame.
+	struct CardShown {
+		bool back = false;
+		std::int32_t scale = 0;
+		bool colon = false;
+		std::uint16_t hours = 0;
+		std::uint8_t minutes = 0;
+		bool showCase = false;
+		std::uint8_t lid = 0;
+		std::uint32_t frames = 0;
+		bool operator==(const CardShown &) const = default;
+	};
+	std::optional<CardShown> cardDrawn_;
 	std::shared_ptr<const render::Texture> cardTexture_;
 	// Fly's town map: its tables and pictures, the question (bank 615 entry 0), the menus it hid, and what it chose.
 	rom::Result<void> menuOverlays(render::Renderer &renderer, const script::ScriptState &scripts, const MessageBox &box);

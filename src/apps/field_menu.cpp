@@ -822,8 +822,8 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 		return {};
 	}
 	if (card_) {
-		const auto key = std::tuple{card_->back, cardFlipScale(card_->flip), card_->colon, card_->card.hours,
-									card_->card.minutes, card_->showCase, card_->lid, card_->frames};
+		const CardShown key{card_->back, cardFlipScale(card_->flip), card_->colon, card_->card.hours,
+							card_->card.minutes, card_->showCase, card_->lid, card_->frames};
 		if (cardDrawn_ != key || !cardTexture_) {
 			if (auto kept = keep(renderer, cardTexture_,
 								   card_->showCase ? badgeCasePicture(cardArt_, *card_) : cardPicture(cardArt_, *card_)); !kept) {
@@ -835,7 +835,7 @@ rom::Result<void> FieldMenus::menuOverlays(render::Renderer &renderer, const scr
 		return {};
 	}
 	if (dex_) {
-		const DexShown key{dex_->cursor, dex_->entry, dex_->area, dexArea_ ? dexArea_->blend : 0,
+		const DexShown key{dex_->cursor, dex_->entry, dex_->area, dexArea_ ? dexArea_->blend : std::uint8_t{0},
 						   dexArea_ && dexArea_->lit, dexArea_ && dexArea_->marked};
 		if (dexDrawn_ != key || !dexTexture_) {
 			const auto &rows = dex_->listing.rows;
