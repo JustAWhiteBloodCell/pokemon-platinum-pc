@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 98;
+constexpr std::uint32_t kVersion = 99;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -577,6 +577,11 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.walkways ? s.walkways->rotation : 0, 1);
 	put(out, s.giratinaForms ? 1 : 0, 1);
 	put(out, s.giratinaForms ? static_cast<std::uint8_t>(*s.giratinaForms) : 0, 1);
+	put(out, s.listedPeople.size(), 1);
+	for (const ListedPerson &p : s.listedPeople) {
+		put(out, p.id, 2);
+		put(out, p.remove ? 1 : 0, 1);
+	}
 	put(out, checksum(out), kChecksumBytes);
 	return out;
 }
@@ -1361,6 +1366,18 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	}
 	if (formsAsked == 1) {
 		s.giratinaForms = static_cast<GiratinaForms>(forms);
+	}
+	const auto listed = r.get(1);
+	if (listed > kListedPeople) {
+		return fail(std::format("the script state has {} listed people to change", listed));
+	}
+	for (std::uint64_t i = 0; i < listed && !r.past; ++i) {
+		const auto id = static_cast<std::uint16_t>(r.get(2));
+		const auto remove = r.get(1);
+		if (remove > 1) {
+			return fail("the script state has a bad listed person");
+		}
+		s.listedPeople.push_back(ListedPerson{id, remove == 1});
 	}
 	if (animated > 1 || propElapsed >= kPropAnimationFrames) {
 		return fail("the script state has a bad prop animation");

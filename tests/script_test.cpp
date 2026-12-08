@@ -34,7 +34,7 @@ constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 1
 						callScript = 20, endCalled = 21, getMovement = 685,
 						bufferRivalName = 206, getDoubleTrainer = 233, move = 94, waitMoves = 95,
 						trainerMusic = 234, canFightDouble = 238,
-						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808,
+						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808, addListedPerson = 785, removeListedPerson = 786,
 						showBoard = 54, buildBoard = 55, boardRequest = 56, waitBoard = 57, boardPage = 58, leaveSign = 59, yesNo = 62,
 						settleTalker = 523,
 						openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232,
@@ -191,6 +191,7 @@ void saveAndLoad() {
 	s.tramStop = 1;
 	s.walkways = script::Walkways{2, 3};
 	s.giratinaForms = script::GiratinaForms::Other;
+	s.listedPeople = {{131, false}, {130, true}};
 	s.warpTo = script::WarpTo{411, 5, 6, 3};
 	s.menu = script::Menu{20, 1, 1, true, 0x8004, 361, {{0, 7}, {1, 9}}, true, 3, true, false};
 	s.journal = {0x10, 0x50013, 0, 0};
@@ -212,7 +213,7 @@ void saveAndLoad() {
 	damaged[20] ^= 1;
 	PT_CHECK(!script::load(damaged));
 	auto other = bytes;
-	other[4] = 99;  // another version, with a checksum that matches it
+	other[4] = 200;  // another version, with a checksum that matches it
 	std::uint32_t h = 2166136261u;
 	for (std::size_t i = 0; i + 4 < other.size(); ++i) {
 		h = (h ^ other[i]) * 16777619u;
@@ -1303,6 +1304,26 @@ void flow() {
 		notram.op(tramAt).u16(0).u16(0x800C).op(cmd::end);
 		script::ScriptState none;
 		PT_CHECK(!runAll(none, notram.done()));
+	}
+	// 785 and 786 ask the field to add and remove people of the zone's own list, in order, by a value each, in the same
+	// frame; more than 19 at once is refused (tools/harness/script_listed_people.py).
+	{
+		Builder lp(1);
+		lp.entry(0);
+		lp.op(setNumber).u16(0x8004).u16(132);
+		lp.op(addListedPerson).u16(131).op(addListedPerson).u16(0x8004).op(removeListedPerson).u16(131).op(cmd::end);
+		script::ScriptState ls;
+		PT_CHECK(runAll(ls, lp.done()) && ls.contexts.empty());
+		PT_CHECK((ls.listedPeople == std::vector<script::ListedPerson>{{131, false}, {132, false}, {131, true}}));
+		PT_CHECK(script::load(script::save(ls)) == ls);
+		Builder many(1);
+		many.entry(0);
+		for (std::size_t i = 0; i <= script::kListedPeople; ++i) {
+			many.op(addListedPerson).u16(128);
+		}
+		many.op(cmd::end);
+		script::ScriptState full;
+		PT_CHECK(!runAll(full, many.done()) && full.listedPeople.size() == script::kListedPeople);
 	}
 	// 808 asks for Giratina's forms, by the held item for 0, else the other form; its operand is a value, and the
 	// script goes on in the next frame (tools/harness/script_form.py).

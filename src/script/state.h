@@ -181,6 +181,15 @@ struct Addition {
 	bool operator==(const Addition &) const = default;
 };
 
+// A person of the zone's own list, outside its event file, that 785 adds or 786 removes, by local id (game-scripts.md,
+// Commands 785 and 786). The game keeps at most kListedPeople of them at once.
+struct ListedPerson {
+	std::uint16_t id = 0;
+	bool remove = false;
+	bool operator==(const ListedPerson &) const = default;
+};
+inline constexpr std::size_t kListedPeople = 19;
+
 // Where command 190 sends the player: a zone, a tile and a facing.
 struct WarpTo {
 	std::uint16_t zone = 0;
@@ -627,6 +636,8 @@ struct ScriptState {
 	std::vector<TemplateMove> templateMoves;
 	// Asked by 100, in order; the field places them and clears this.
 	std::vector<Addition> additions;
+	// Asked by 785 and 786, in order; the field makes the changes and clears this. Nothing does yet (O131).
+	std::vector<ListedPerson> listedPeople;
 	// Asked by 645, in order; the field keeps them for the zone and clears this.
 	std::vector<WarpChange> warpChanges;
 	// Asked by 394, in order; the field keeps them for the zone and clears this.

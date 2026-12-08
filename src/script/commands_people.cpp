@@ -271,6 +271,23 @@ Result<Flow> onAddPerson(Machine &m) {
 	return Flow::Continue;
 }
 
+// 785 and 786 (game-scripts.md, Commands 785 and 786): a local id, a value; the field adds or removes the person of the
+// zone's own list. Both go on in the same frame.
+Commands::Meaning changeListed(Command command, bool remove) {
+	return [command, remove](Machine &m) -> Result<Flow> {
+		auto who = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
+		if (!who) {
+			return std::unexpected(who.error());
+		}
+		auto &listed = m.state().listedPeople;
+		if (listed.size() >= kListedPeople) {
+			return fail(std::format("{}: the game keeps at most {} listed people", command, kListedPeople));
+		}
+		listed.push_back(ListedPerson{*who, remove});
+		return Flow::Continue;
+	};
+}
+
 Result<Flow> onPlayerTile(Machine &m) {
 	auto ops = pair(m);
 	if (!ops) {
@@ -355,6 +372,8 @@ void addPeopleCommands(Commands &c) {
 	c.set(Command::ChangePlayer, onChangePlayer);
 	c.set(Command::ApplyPlayer, onApplyPlayer);
 	c.set(Command::RemovePerson, onRemovePerson);
+	c.set(Command::AddListedPerson, changeListed(Command::AddListedPerson, false));
+	c.set(Command::RemoveListedPerson, changeListed(Command::RemoveListedPerson, true));
 	c.set(Command::MakeStandIn, makeStandIn(false));
 	c.set(Command::DropStandIn, dropStandIn(Command::DropStandIn));
 	c.set(Command::MakeFocus, makeStandIn(true));
