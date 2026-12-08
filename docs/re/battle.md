@@ -1213,6 +1213,24 @@ the same. With a pass for each part, 13 of them differ.
 **Not measured:** Own Tempo, Safeguard and a substitute, which block the confusion or the whole move (`likely`, from
 the explainer); flag 2's Psych Up block.
 
+## Will-O-Wisp
+
+**Effect 167** (Will-O-Wisp 261, Fire, accuracy 75) burns its target (status bit 0x10). Its only draw is accuracy.
+After a hit it fails with no change at a battler already with a status; the engine refuses it at a Fire type, Water
+Veil (41) and Flash Fire (18, which absorbs it), and Leaf Guard in sun, Safeguard and a substitute cannot come up.
+Synchronize (28) passes the burn back to a user with no status, as it does poison
+(`~/pt-explainer/out/effect-167-124.txt`).
+
+The AI, flag 0: a load of the target's ability (Water Veil or Magic Guard -10, refused), then -10 at a target with a
+status or of a Fire type, the first of these ending the script. Flag 1 draws at a target 4 times weak to Fire, and is
+refused there; flags 2 and 7 add nothing at a foe.
+
+`confirmed`: `battle_doubles.py`'s wisp cases, Will-O-Wisp beside Tackle and Tackle beside Will-O-Wisp for the player
+battlers against Tackle and Growl or Leer (Ralts has Synchronize), and for Magnemite and Ralts, six turns at 300 HP:
+12 cases, 72 of 72 turns the same, 11 burns given and 91 losses at the turn's end, with burns passed back by Ralts.
+
+**Not measured:** Flash Fire, Water Veil, Magic Guard and Leaf Guard; flag 1 at a 4 times weakness; flag 7 at an ally.
+
 ## Mimic
 
 **Effect 82** (Mimic 102) makes no draw. It copies the target's last used move (ctx+0x307C + 2 x battler) into the

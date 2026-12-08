@@ -376,6 +376,23 @@ void freezeChance() {
 	PT_CHECK(frozen(raw(Type::Normal)) && !frozen(raw(Type::Ice)));
 }
 
+// Will-O-Wisp (battle.md, Will-O-Wisp): a burn; Synchronize passes it back; a Fire type is refused.
+void willOWisp() {
+	Data d = data();
+	constexpr std::uint16_t kWispMove = 96;  // not the ROM's number
+	d.moves[kWispMove] = mv(raw(Effect::WillOWisp), raw(MoveKind::Status), 0, raw(Target::Chosen));
+	BattleState s = four(20, 10, 19, 9, 0x3157);
+	s.battlers[0].moves = {kWispMove, 0, 0, 0};
+	s.battlers[2].moves = {45, 0, 0, 0};
+	s.battlers[1].ability = raw(Ability::Synchronize);
+	auto t = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+	PT_CHECK(t && s.battlers[1].status == kBurned && s.battlers[0].status == kBurned);
+	BattleState f = four(20, 10, 19, 9, 0x3157);
+	f.battlers[0].moves = {kWispMove, 0, 0, 0};
+	f.battlers[1].types = {raw(Type::Fire), raw(Type::Fire)};
+	PT_CHECK(!step(f, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
+}
+
 // Toxic (battle.md, Toxic): the counter rises before each turn's end loss of 1/16 of the maximum HP times it; at
 // Synchronize the user gets plain poison.
 void toxic() {
@@ -1133,6 +1150,7 @@ int main() {
 	swagger();
 	recharge();
 	freezeChance();
+	willOWisp();
 	ai();
 	flagsPerFoe();
 	turns();

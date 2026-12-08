@@ -270,20 +270,48 @@ Result<bool> chanceToConfuse(Lcg &rng, const Battler &user, Battler &target, con
 }
 
 // Synchronize passes a poison move's status back to its user as plain poison, Toxic's too (battle.md, Toxic).
+namespace {
+
+// What Synchronize passes back for a status move, and the types and abilities that keep it off (battle.md, Burn and
+// poison; Toxic; Will-O-Wisp).
+struct Passed {
+	Effect effect;
+	std::uint32_t status;
+	std::array<Type, 2> types;
+	std::array<Ability, 2> abilities;
+};
+constexpr std::array<Passed, 3> kPassedBack{{
+	{Effect::Poison, kPoisoned, {Type::Poison, Type::Steel}, {Ability::Immunity, Ability::LeafGuard}},
+	{Effect::Toxic, kPoisoned, {Type::Poison, Type::Steel}, {Ability::Immunity, Ability::LeafGuard}},
+	{Effect::WillOWisp, kBurned, {Type::Fire, Type::Fire}, {Ability::WaterVeil, Ability::LeafGuard}},
+}};
+
+}  // namespace
+
 Result<void> synchronized(Battler &user, const Battler &target, const Move &move) {
-	const bool poison = move.effect == Effect::Poison || move.effect == Effect::Toxic;
-	if (!poison || target.ability != Ability::Synchronize || user.status != 0) {
+	const auto *p = std::ranges::find_if(kPassedBack, [&](const Passed &x) { return move.effect == x.effect; });
+	if (p == kPassedBack.end() || target.ability != Ability::Synchronize || user.status != 0) {
 		return {};
 	}
-	const bool kept = std::ranges::any_of(user.types, [](std::uint8_t t) {
-		return t == raw(Type::Poison) || t == raw(Type::Steel);
+	const bool kept = std::ranges::any_of(user.types, [&](std::uint8_t t) {
+		return std::ranges::find(p->types, static_cast<Type>(t)) != p->types.end();
 	});
-	if (kept || user.ability == Ability::Immunity || user.ability == Ability::LeafGuard) {
-		return fail("battle: Synchronize's poison on a battler it cannot reach is not measured");
+	if (kept || std::ranges::find(p->abilities, static_cast<Ability>(user.ability)) != p->abilities.end()) {
+		return fail("battle: Synchronize's status on a battler it cannot reach is not measured");
 	}
-	user.status |= kPoisoned;
+	user.status |= p->status;
 	return {};
 }
+
+namespace {
+
+// The status each status move but sleep gives (battle.md, Paralysis; Burn and poison; Toxic; Will-O-Wisp).
+constexpr std::array<std::pair<Effect, std::uint32_t>, 4> kInflicted{{{Effect::Paralyse, kParalysed},
+                                                                     {Effect::Poison, kPoisoned},
+                                                                     {Effect::Toxic, kBadlyPoisoned},
+                                                                     {Effect::WillOWisp, kBurned}}};
+
+}  // namespace
 
 Result<bool> inflict(Lcg &rng, Battler &target, const Move &move, const formats::move::TypeTable &types) {
 	if (move.effect == Effect::PutToSleep && (target.ability == Ability::Insomnia || target.ability == Ability::VitalSpirit)) {
@@ -305,13 +333,22 @@ Result<bool> inflict(Lcg &rng, Battler &target, const Move &move, const formats:
 	     }))) {
 		return fail("battle: a poison move at a Poison or Steel type or at Immunity is not measured");
 	}
+	if (move.effect == Effect::WillOWisp &&
+	    (target.ability == Ability::WaterVeil || target.ability == Ability::FlashFire ||
+	     std::ranges::any_of(target.types, [](std::uint8_t t) { return t == raw(Type::Fire); }))) {
+		return fail("battle: Will-O-Wisp at a Fire type, Water Veil or Flash Fire is not measured");
+	}
 	if (target.status != 0) {
 		return false;
 	}
 	if (move.effect == Effect::PutToSleep) {
 		target.status = rng.next() % kLengthSpan + kSleepShortest;  // as confusion's length
 	} else {
-		target.status = move.effect == Effect::Poison ? kPoisoned : move.effect == Effect::Toxic ? kBadlyPoisoned : kParalysed;
+		const auto *row = std::ranges::find(kInflicted, static_cast<Effect>(move.effect), &std::pair<Effect, std::uint32_t>::first);
+		if (row == kInflicted.end()) {
+			return fail(std::format("battle: status move of effect {} has no status", move.effect));
+		}
+		target.status = row->second;
 	}
 	return true;
 }
@@ -1625,7 +1662,7 @@ const Family kMetronomeFamily{.handler = playMetronome, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 89> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 90> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -1687,6 +1724,7 @@ const std::array<std::pair<Effect, const Family *>, 89> kFamilies{{
 	{Effect::FocusEnergy, &kFocusFamily},
 	{Effect::Poison, &kStatusFamily},
 	{Effect::Toxic, &kStatusFamily},
+	{Effect::WillOWisp, &kStatusFamily},
 	{Effect::Foresight, &kForesightFamily},
 	{Effect::MeanLook, &kMeanLookFamily},
 	{Effect::Haze, &kHazeFamily},

@@ -610,7 +610,7 @@ constexpr std::array kStatusMeasured{Effect::Confuse,  Effect::Swagger, Effect::
                                      Effect::MeanLook,  Effect::Haze,       Effect::Imprison, Effect::MagnetRise,
                                      Effect::FocusEnergy, Effect::Poison, Effect::MudSport, Effect::AquaRing,
                                      Effect::FollowMe, Effect::Metronome, Effect::Reflect, Effect::LightScreen,
-                                     Effect::MorningSun, Effect::Gravity, Effect::Mimic, Effect::Toxic};
+                                     Effect::MorningSun, Effect::Gravity, Effect::Mimic, Effect::Toxic, Effect::WillOWisp};
 
 Result<void> measured(const Battler &self, const Battler &target, std::uint16_t id, const Move &m, std::uint32_t flags,
                       const Data &data) {
@@ -649,6 +649,15 @@ Result<void> measured(const Battler &self, const Battler &target, std::uint16_t 
 	     target.ability == Ability::Hydration)) {
 		return fail(std::format("battle: the trainer AI with a poison move at ability {} is not measured",
 		                        target.ability));
+	}
+	// Will-O-Wisp: flag 0's -10 at Water Veil or Magic Guard, and flag 1's draw at a target 4 times weak to Fire
+	// (battle.md, Will-O-Wisp).
+	if (e == Effect::WillOWisp &&
+	    (target.ability == Ability::WaterVeil || target.ability == Ability::MagicGuard ||
+	     (aiFlag::has(flags, aiFlag::Bit::Attack) &&
+	      typeScore(m.type, target.types, data.types, kNeutralScore) == kFourTimesScore))) {
+		return fail(std::format("battle: the trainer AI with Will-O-Wisp at ability {} or a target 4 times weak to "
+		                        "Fire is not measured", target.ability));
 	}
 	if (e == Effect::LevelDamage && id != MoveId::SeismicToss && id != MoveId::NightShade) {
 		return fail(std::format("battle: the trainer AI with move {} of effect 87 is not measured", id));
@@ -744,7 +753,7 @@ struct Useless {
 	UselessTest test;
 	int change = score::kUseless;
 };
-const std::array<Useless, 20> kUselessWhen{{
+const std::array<Useless, 21> kUselessWhen{{
 	{Effect::Teleport, [](const Scoring &, const Move &) { return true; }},
 	{Effect::LuckyChant, [](const Scoring &c, const Move &) { return c.chanting; }},
 	{Effect::LockOn,
@@ -785,6 +794,11 @@ const std::array<Useless, 20> kUselessWhen{{
 			        return t == raw(Type::Poison) || t == raw(Type::Steel);
 		        });
 	 }},
+	{Effect::WillOWisp,
+	 [](const Scoring &c, const Move &) {
+		 return c.target.status != 0 ||
+		        std::ranges::any_of(c.target.types, [](std::uint8_t t) { return t == raw(Type::Fire); });
+	 }},
 	{Effect::MagnetRise,
 	 [](const Scoring &c, const Move &) {
 		 return (c.self.moveEffects & kMagnetRisen) != 0 || c.self.ability == Ability::Levitate ||
@@ -808,6 +822,7 @@ constexpr AbilityLoad kCutterLoad{{Ability::HyperCutter}, 1};
 constexpr AbilityLoad kClearBodyLoad{{Ability::ClearBody, Ability::WhiteSmoke}, 2};
 constexpr AbilityLoad kPoisonLoad{{Ability::Immunity, Ability::MagicGuard, Ability::PoisonHeal, Ability::LeafGuard}, 4};
 constexpr AbilityLoad kRainLoad{{Ability::Hydration}, 1};
+constexpr AbilityLoad kWispLoad{{Ability::WaterVeil, Ability::MagicGuard}, 2};
 constexpr AbilityLoad kNoGuardLoad{{Ability::NoGuard}, 1};
 constexpr AbilityLoad kWonderGuardLoad{{Ability::WonderGuard}, 1};
 // The effects whose guess is the sound load alone (battle.md, The AI's ability guess).
@@ -852,6 +867,8 @@ Result<void> guessAbilities(Scoring &c, std::size_t s, const Move &m) {
 	} else if ((m.effect == Effect::Poison || m.effect == Effect::Toxic) && !poisonProof) {
 		loads[count++] = &kPoisonLoad;
 		loads[count++] = &kRainLoad;
+	} else if (m.effect == Effect::WillOWisp) {
+		loads[count++] = &kWispLoad;
 	} else if (m.effect == Effect::Minimize) {
 		loads[count++] = &kNoGuardLoad;
 	} else if (m.effect == Effect::WeightPower) {
