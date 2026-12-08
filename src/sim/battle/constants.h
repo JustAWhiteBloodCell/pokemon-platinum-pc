@@ -78,6 +78,7 @@ enum class Effect : std::uint16_t {
 	Twister = 146,
 	Stomp = 150,
 	Teleport = 153,
+	Revenge = 185,  // Revenge and Avalanche: double power after damage from the target this turn
 	Toxic = 33,  // badly poisoned: each turn's end loses 1/16 of the maximum HP times a counter that rises
 	Earthquake = 147,  // every other battler, the partner too; double power underground (Dig, not played)
 	DefenseCurl = 156,
@@ -237,6 +238,7 @@ inline constexpr std::uint32_t kMudSport = 0x10000;
 inline constexpr std::uint8_t kMudSportShare = 2;
 // Wake-Up Slap's power at a sleeping target, in tenths of the move's (battle.md, Wake-Up Slap).
 inline constexpr std::uint16_t kSlapTenths = 20, kTenths = 10;
+inline constexpr std::uint16_t kRevengeTenths = 20;  // battle.md, Revenge and Avalanche
 // Low Kick and Grass Knot's power by the target's weight in hectograms: the first row whose limit is at least the weight,
 // else kHeaviestPower (battle.md, Low Kick and Grass Knot).
 struct WeightRow {

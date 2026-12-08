@@ -573,7 +573,7 @@ constexpr std::array kChantFlagsOnly{Effect::NeverMiss,   Effect::LuckyChant,   
 // Screen; Morning Sun; Feint).
 constexpr std::array kBasicFlagsOnly{Effect::FocusEnergy, Effect::Poison, Effect::Toxic, Effect::FakeOut, Effect::Minimize,
                                      Effect::WakeUpSlap, Effect::Reflect, Effect::LightScreen, Effect::MorningSun,
-                                     Effect::Feint};
+                                     Effect::Feint, Effect::Revenge};
 // Mud Sport, AncientPower, Metal Claw, Low Kick and Follow Me are measured under flags 0, 1, 2, 3 and 7 (battle.md, Mud
 // Sport; AncientPower; Metal Claw; Low Kick and Grass Knot; Follow Me).
 constexpr std::uint32_t kSportFlags = aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) |
@@ -811,7 +811,7 @@ constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::LowerAttack, Effect
                                 Effect::RaiseAllChance, Effect::WakeUpSlap, Effect::FollowMe, Effect::Metronome,
                                 Effect::RaiseAttackChance, Effect::Reflect, Effect::LightScreen, Effect::MorningSun,
                                 Effect::Feint, Effect::Gravity, Effect::Mimic, Effect::HighCritical,
-                                Effect::Earthquake};
+                                Effect::Earthquake, Effect::Revenge};
 // The abilities the AI always knows: a load reads them with no draw.
 constexpr std::array<Ability, 3> kAlwaysKnown{Ability::ShadowTag, Ability::MagnetPull, Ability::ArenaTrap};
 

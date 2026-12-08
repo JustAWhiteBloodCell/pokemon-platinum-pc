@@ -1103,6 +1103,24 @@ battler 0 holding 158 at 152 or 300 HP. After the battle the harness reads the i
 (`held` lines): 0 where a foe's Tackle brought it to half (1 case), 158 where it was not hit or stayed above half
 (3 cases).
 
+## Revenge and Avalanche
+
+**Effect 185** (Revenge 279, Avalanche 419, priority -4) doubles its power (ctx+0x2158 at 20 tenths) when its target
+dealt the user damage earlier this turn. The game keeps, per battler, the damage each battler dealt it this turn
+(physical at ctx+0x1D8 + 0x40 x battler + 4 x hitter, special at +0x1F0, with hitter masks at +0x1EC and +0x204),
+written only for damage above 0 and cleared at the turn's end. A status move, a miss, and a hit from the user's
+partner while Revenge aims at a foe do not count. There is no extra draw. The engine reads the turn's actions for a
+hit from the target with damage (`~/pt-explainer/out/effect-185.txt`).
+
+The AI: its estimate does not double; flags 0, 1 and 7 score it as any damaging move; flag 2 has a block with a draw
+and is refused.
+
+`confirmed`: `battle_doubles.py`'s revenge cases, Revenge beside Tackle and Tackle beside Avalanche for the player
+battlers against Tackle and Growl or Leer, and for Magnemite and Ralts, six turns at 300 HP: 12 cases, 72 of 72 turns
+the same. Without the doubling, 46 of them differ.
+
+**Not measured:** flag 2.
+
 ## Toxic
 
 **Effect 33** (Toxic 92, accuracy 85) badly poisons: it sets status bit 0x80, with the counter in bits 8-11 at 0. Its

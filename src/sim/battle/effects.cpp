@@ -773,10 +773,20 @@ Result<std::uint16_t> weightPower(const Context &c, const Move &, std::uint8_t t
 	return powerByWeight(c.data.weights[species]);
 }
 
+// Revenge and Avalanche's power: doubled when the target dealt the user damage earlier this turn; a status move, a
+// miss and a partner aimed at elsewhere do not count (battle.md, Revenge and Avalanche).
+Result<std::uint16_t> revengePower(const Context &c, const Move &m, std::uint8_t target) {
+	const bool struck = std::ranges::any_of(c.turn.actions, [&](const Action &a) {
+		return a.battler == target && a.target == c.who && a.damage > 0;
+	});
+	return static_cast<std::uint16_t>(struck ? m.power * kRevengeTenths / kTenths : m.power);
+}
+
 // The moves whose power is worked out at their use.
 using PowerHook = Result<std::uint16_t> (*)(const Context &, const Move &, std::uint8_t target);
-constexpr std::array<std::pair<Effect, PowerHook>, 3> kPowerHooks{{
+constexpr std::array<std::pair<Effect, PowerHook>, 4> kPowerHooks{{
 	{Effect::GyroBall, gyroBallPower},
+	{Effect::Revenge, revengePower},
 	{Effect::WakeUpSlap, slapPower},
 	{Effect::WeightPower, weightPower},
 }};
@@ -1557,7 +1567,7 @@ const Family kMetronomeFamily{.handler = playMetronome, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 84> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 85> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -1629,6 +1639,7 @@ const std::array<std::pair<Effect, const Family *>, 84> kFamilies{{
 	{Effect::AquaRing, &kAquaRingFamily},
 	{Effect::Minimize, &kStatFamily},
 	{Effect::WakeUpSlap, &kDamageFamily},
+	{Effect::Revenge, &kDamageFamily},
 	{Effect::Reflect, &kScreenFamily},
 	{Effect::MorningSun, &kMorningSunFamily},
 	{Effect::Feint, &kFeintFamily},

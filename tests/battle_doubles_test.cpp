@@ -245,6 +245,26 @@ void gravityAndMimic() {
 	PT_CHECK(r && m.battlers[0].moves[0] == 45);  // kept for the battle
 }
 
+// Revenge (battle.md, Revenge and Avalanche): double power at a target that dealt the user damage earlier this turn.
+void revenge() {
+	Data d = data();
+	constexpr std::uint16_t kRevengeMove = 90;  // not the ROM's number
+	constexpr std::int8_t kLast = -4;
+	d.moves[kRevengeMove] = mv(raw(Effect::Revenge), raw(MoveKind::Physical), 60, raw(Target::Chosen), kLast);
+	const auto dealt = [&](std::uint16_t foeMove) {
+		BattleState s = four(20, 10, 19, 9, 0x2E7E);
+		s.battlers[0].moves = {kRevengeMove, 0, 0, 0};
+		s.battlers[2].moves = {45, 0, 0, 0};
+		s.battlers[1].moves = s.battlers[3].moves = {foeMove, 0, 0, 0};
+		auto t = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+		const auto a = t ? std::ranges::find_if(t->actions, [](const Action &x) { return x.battler == 0; })
+		                 : std::vector<Action>::const_iterator{};
+		return t && a != t->actions.end() ? int(a->damage) : -1;
+	};
+	const int struck = dealt(33), spared = dealt(45);  // the foes' Tackle at battler 0 or 2, or Growl
+	PT_CHECK(spared > 0 && struck > spared);
+}
+
 // Toxic (battle.md, Toxic): the counter rises before each turn's end loss of 1/16 of the maximum HP times it; at
 // Synchronize the user gets plain poison.
 void toxic() {
@@ -996,6 +1016,7 @@ int main() {
 	earthquake();
 	heldItems();
 	toxic();
+	revenge();
 	ai();
 	flagsPerFoe();
 	turns();

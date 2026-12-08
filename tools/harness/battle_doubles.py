@@ -535,6 +535,18 @@ CASES.update({
 	**{f"toxic-foes{k}": Case((0x8F000000 + 0x30516A1 * k) & 0xFFFFFFFF, 6,
 	                          {**PLAYER, **moves(1, TOXIC, 33), **moves(3, 33, TOXIC), **SOLID}) for k in range(6)},
 })
+# Revenge (279) and Avalanche (419), effect 185 at priority -4: double power after a hit from the target this turn.
+# Beside Tackle for the player battlers against Tackle and Growl or Leer, and for Magnemite and Ralts. Six turns at
+# 300 HP.
+REVENGE, AVALANCHE = 279, 419
+CASES.update({
+	**{f"revenge-player{k}": Case((0x90000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+	                              {**moves(0, REVENGE, 33), **moves(2, 33, AVALANCHE), **PLAIN_FOES, **SOLID})
+	   for k in range(6)},
+	**{f"revenge-foes{k}": Case((0x91000000 + 0x30516A1 * k) & 0xFFFFFFFF, 6,
+	                            {**PLAYER, **moves(1, REVENGE, 33), **moves(3, 33, AVALANCHE), **SOLID})
+	   for k in range(6)},
+})
 # Gyro Ball (360, effect 219: power 25 x the target's speed / the user's + 1, at most 150, from the speeds the last
 # turn-order compare stored). For both player battlers against Tackle and Growl or Leer, at their own speed and at speed
 # 20 (the turn's first compare stores it before any move); and for Magnemite beside Ralts with Gyro Ball and Tackle.
