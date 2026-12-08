@@ -1168,7 +1168,9 @@ The trade's script compares 408's species of the slot picked with 552's and runs
 does not check. In the engine, 552 or 553 with no trade loaded, and 553 with a slot past the party, fail: the game
 then reads a freed block or a member that is not there, and what follows is not known. Play makes the swap on the
 step that sees 553 and keeps the request, with the two species and the names the demo shows, until the script goes
-on. The party screen for 677 is not built: play closes it at once with no member picked (O104).
+on. The party screen for 677 is not built: play closes it at once with no member picked (O104). `tests/play_test.cpp` runs
+Oreburgh's trader from the talk to the end with the pick made by the test: with a Machop the trade is made and flag
+0x85 set; with a Turtwig there is no trade.
 
 **Commands 180 and 181** (`confirmed` by `tools/harness/script_starter.py`, from the test-bed script: `180`, `181`
 and a cry of 0x4030 after its 73; the explainer named the screen, its close and the routine that maps its cursor).

@@ -1414,6 +1414,47 @@ void tradeFromPlay(const rom::Image &image, apps::PlayOptions options) {
 	PT_CHECK(past && !(*past)->step({}));
 }
 
+// Oreburgh's trader (zone 54, person 1, script file 60 entry 1; game-scripts.md, Commands 550-554), end to end: the
+// talk, YES, the party pick, the species check against 552's, the swap and its frames, flag 0x85, and the thanks; with
+// a Pokémon the trainer does not want, no trade.
+void oreburghTrade(const rom::Image &image, apps::PlayOptions options) {
+	constexpr std::uint16_t kTraded = 0x85, kWanted = 66, kReceived = 63;
+	const auto talk = [&](std::uint16_t species) {
+		sim::battle::Battler member;
+		member.species = species;
+		member.level = 12;
+		member.hp = member.maxHp = 36;
+		member.moves = {2, 0, 0, 0};
+		options.party = {member};
+		options.zone = 54;
+		options.at = std::array<std::int32_t, 2>{11, 8};
+		options.facing = sim::Facing::Up;
+		options.scripts = {};
+		auto made = apps::Game::create(image, options);
+		PT_CHECK(made.has_value());
+		if (!made) {
+			return std::tuple{false, false, std::uint16_t{0}};
+		}
+		apps::Game &g = **made;
+		PT_CHECK(g.step({}, true).has_value() && g.state().talking.has_value());
+		bool picked = false, demo = false;
+		for (int k = 0; k < 6000 && !g.scripts().contexts.empty(); ++k) {
+			if (g.scripts().partyScreen) {
+				PT_CHECK(g.choosePartyMember(0).has_value());
+				picked = true;
+			}
+			demo = demo || g.scripts().tradeDemo.has_value();
+			PT_CHECK(g.step({}, k % 8 == 0).has_value());
+		}
+		const auto traded = script::flag(g.scripts(), kTraded);
+		PT_CHECK(picked && g.scripts().contexts.empty() && traded && g.scriptError().empty());
+		PT_CHECK(g.wild().party.size() == 1 && g.wild().party[0].level == 12 && !g.scripts().trade);
+		return std::tuple{demo, traded && *traded, g.wild().party[0].species};
+	};
+	PT_CHECK(talk(kWanted) == std::tuple(true, true, kReceived));
+	PT_CHECK(talk(387) == std::tuple(false, false, std::uint16_t{387}));
+}
+
 // The opening's first battle, end to end: Route 201's briefcase (zone 342's person 12, script 13), the starter screen,
 // the starter given by 150, the rival's battle by 293, and what its script does after a win or a loss
 // (game-scripts.md, Command 293; battle.md, Losing).
@@ -1751,6 +1792,7 @@ void playersRom() {
 	saveScript(*image, options);
 	starterPick(*image, options);
 	tradeFromPlay(*image, options);
+	oreburghTrade(*image, options);
 	opening(*image, options);
 	saveThrough(*image, options);
 }
