@@ -427,6 +427,23 @@ Result<Flow> onDrawWeather(Machine &m) {
 	return Flow::Yield;
 }
 
+// 572 (game-scripts.md, Command 572): an animation A (0 or 1) and a set B (values; their low bytes) for the zone's
+// prop of model 0x1F2. The script waits kPropAnimationFrames, as in Hearthome City; nothing draws the animation or
+// plays its sounds yet (O114).
+Result<Flow> onPropAnimation(Machine &m) {
+	constexpr std::uint16_t kPropAnimationFrames = 316, kLowByte = 0xFF, kAnimations = 2;
+	auto read = values<2>(m);
+	if (!read) {
+		return std::unexpected(read.error());
+	}
+	if (((*read)[0] & kLowByte) >= kAnimations) {
+		return fail(std::format("572: animation {} of a prop that has {}", (*read)[0] & kLowByte, kAnimations));
+	}
+	m.context().until = Until::Frames;
+	m.context().wait = kPropAnimationFrames - 1;
+	return Flow::Yield;
+}
+
 // 713 (game-scripts.md, Commands 713 and 714): the game zeroes the gym's saved count, and the gym's set-up, which runs
 // after it on every entry, copies kGymTurnVariable over it. The engine keeps only the variable, so nothing changes.
 Result<Flow> onResetGym(Machine &) { return Flow::Continue; }
@@ -458,6 +475,7 @@ void addFieldCommands(Commands &c) {
 	c.set(Command::BlankScreens, onBlankScreens);
 	c.set(Command::SetRespawn, onSetRespawn);
 	c.set(Command::DrawWeather, onDrawWeather);
+	c.set(Command::PropAnimation, onPropAnimation);
 	c.set(Command::PickWarps, onPickWarps);
 	c.set(Command::WarpPlayer, onWarpPlayer);
 	c.set(Command::MarkSpot, onMarkSpot);
