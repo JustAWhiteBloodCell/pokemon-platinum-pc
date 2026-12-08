@@ -1505,9 +1505,9 @@ void saveThrough(const rom::Image &image, const apps::PlayOptions &base) {
 }
 
 // Letter timing at each text speed (options.md, Text speed), against the harness's frames for the rival's mother
-// (zone 412, (4, 6)) with both names 7 letters long. Frames are the harness's: its box shows 5 frames later than ours
-// (O34), so ours are counted from the box, shown at the harness's frame 7. `keys` holds A over [from, to], pressed
-// fresh at `from`.
+// (zone 412, (4, 6)) with both names 7 letters long. Frames are the harness's: its box shows 3 frames later than ours
+// (the counting offset and the box's 2; O34), so ours are counted from the box, shown at the harness's frame 7.
+// `keys` holds A over [from, to], pressed fresh at `from`.
 struct Keys {
 	std::uint32_t from = 0, to = 0;
 };
