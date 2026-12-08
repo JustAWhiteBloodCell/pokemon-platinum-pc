@@ -144,8 +144,10 @@ down, left and right, and only in that direction (the survey of the ROM's blocks
 37 of 0x38 and none of 0x3A); from any other direction the tile's bit 15 blocks as a wall. Nothing checks the
 landing tile, for people or walls. Running gives the same jump, after which the player runs on. Only the player
 jumps: people never enter a ledge tile. On landing the game starts a dust effect unless the tile is grass, water or
-similar, and a grass rustle on grass. The bike's hop over behaviours 0x5A-0x5D (Cycling Road's ramps) moves three
-tiles in 48 frames, with only the landing's sound.
+similar, and a grass rustle on grass. The bike's hop over behaviours 0x5A-0x5D moves three tiles in 48 frames, with
+only the landing's sound, and the explainer reads that a walker hops them too. Those tiles, with bit 15 set, are only
+in grids 269-275 of zones 573-579, whose headers lack the bike bit; a warp there by command 190 left the player
+standing still, off the asked tile, and not moving with the pad, so the hop is not run.
 
 In the engine (`scripts/field/step.lua`, `Motion::Jump`): a ledge for the faced direction gives the jump, two tiles
 (`kLedgeTiles`) in `FRAMES.jump`, before the test for a blocked tile, with no test of the landing tile; on the bike the
