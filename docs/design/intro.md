@@ -16,7 +16,10 @@ counters. CONTINUE takes the look from the save's gender unless `--look` is give
 The talk is a list of steps in the game's order (re/intro.md, Talk): lines of bank 389, the info menu, the ball, the
 choice of look, the YES/NO menus, the player's naming screen and the rival menu. A page prints a letter at a time, faster
 while Confirm is held, and Confirm turns it once it is out; Cancel on a YES/NO is NO. Rowan's first coming in fades
-the screen in from black before his line ([re/intro.md](../re/intro.md), Timing). The ball, a touch in the game, takes Confirm ([controls.md](controls.md)). In the choice of look Left
+the screen in from black before his line ([re/intro.md](../re/intro.md), Timing). Each later change of figure takes
+its frames (re/intro.md, Figure changes): `IntroTalk::change` counts them while the old figure fades out and the new
+one fades in, presses wait, and the next line begins so that its first letter falls on the game's frame. A Show step's
+`before` and `after` hold the closing's and Rowan's longer waits. The ball, a touch in the game, takes Confirm ([controls.md](controls.md)). In the choice of look Left
 and Right move between the boy and the girl. Our picture is the game's top screen: the background, the figures, the
 field's message box with the names in its buffers, and the menus at the top left; the bottom screen is not shown.
 
@@ -53,6 +56,10 @@ keys), and the test (`tests/naming_screen_test.cpp`) steps the sequences the har
   `intro_test` steps (`kLetterFrames`, `kFadeDelay`, `kFadeStep`, `kFadeFrames`); the pictures of a page part
   printed and of the fade are not compared with the game.
 
+- The figure changes: `tools/harness/intro_changes.py ROM` confirms the change from a menu's press and from a line's
+  (YES to Rowan, line 30 to the closing). `intro_test` steps the same changes: the rival from line 27's press to line
+  28's first letter (86 frames), and the rival's YES to line 30's (145). The fading pictures are not compared.
+
 - The prompt box: `tools/harness/intro_naming.py ROM ENGINE_BOX` with `pt_play --message 422,0,0 --picture
   ENGINE_BOX` finds 0 pixels that differ from the game's top screen but for two small sprites at the box's right end,
   which the engine does not draw. `naming_screen_test` checks that the screen's bottom rows are that picture.
@@ -63,8 +70,9 @@ keys), and the test (`tests/naming_screen_test.cpp`) steps the sequences the har
 
 ## Not done
 
-Talk (O82): only the fade in before Rowan's first line is drawn, and the box leaves at once as it starts; the other
-fades and changes of figure take no frames. The letters' timing is line 0's for every line (re/intro.md, Timing).
+Talk (O82): the box leaves at once as the first fade starts. A figure change counts from P + 5 after a line's
+press, where the game takes 4 or 5 frames by the press's frame parity. The fading figure's colour mix is our guess
+(re/intro.md, Figure changes). The letters' timing is line 0's for every line (re/intro.md, Timing).
 Buneary, the bottom screen's ball, the figures' animations, the faded figure in the choice of look, the chosen
 figure's slide and the closing shrink are not drawn. Control info's touch tests are skipped.
 

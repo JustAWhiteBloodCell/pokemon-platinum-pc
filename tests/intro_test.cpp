@@ -35,6 +35,7 @@ void press(apps::IntroTalk &t, const apps::IntroArt &art, std::initializer_list<
 std::vector<std::uint16_t> until(apps::IntroTalk &t, const apps::IntroArt &art, apps::TalkOp::Kind kind) {
 	std::vector<std::uint16_t> said;
 	for (int i = 0; i < 200 && !t.done && apps::talkOps()[t.at].kind != kind; ++i) {
+		settle(t, art);
 		if (t.line && (said.empty() || said.back() != *t.line)) {
 			said.push_back(*t.line);
 		}
@@ -77,6 +78,54 @@ void timing(const apps::IntroArt &art) {
 	PT_CHECK(frames == 141);
 }
 
+// Steps until the line's first letter shows; the frames taken.
+int toFirstLetter(apps::IntroTalk &t, const apps::IntroArt &art) {
+	int frames = 0;
+	for (; frames < 1000 && !(t.line && !t.change && t.letters > 0); ++frames) {
+		apps::stepTalk(t, {}, art);
+	}
+	return frames;
+}
+
+// intro.md, Figure changes: from a line's last press and from a menu's, the fades and the next line's first letter.
+void changes(const apps::IntroArt &art) {
+	using K = apps::TalkOp::Kind;
+	input::Actions confirm;
+	confirm.set(static_cast<std::size_t>(Action::Confirm));
+	apps::IntroTalk t = apps::startTalk();
+	// To line 27, Rowan standing.
+	(void)until(t, art, K::InfoMenu);
+	press(t, art, {Action::Up, Action::Confirm});
+	(void)until(t, art, K::Gender);
+	press(t, art, {Action::Confirm});
+	(void)until(t, art, K::YesNo);
+	press(t, art, {Action::Confirm});
+	(void)until(t, art, K::NamePlayer);
+	apps::typeNaming(t.namingScreen, 0x12B);
+	press(t, art, {Action::Menu, Action::Confirm});
+	(void)until(t, art, K::YesNo);
+	press(t, art, {Action::Confirm});
+	settle(t, art);
+	PT_CHECK(t.line == 27u);
+	while (apps::talkOps()[t.at].kind == K::Say && t.line == 27u) {
+		settle(t, art);
+		apps::stepTalk(t, confirm, art);
+	}
+	// The rival's change from a line's press: line 27 stays in the box, the line 28's first letter on P + 86.
+	PT_CHECK(t.change && t.line == 27u && t.figure == apps::Figure::Rival);
+	PT_CHECK(apps::changeLevel(9 - apps::kAfterLine, apps::kChangeOut) == 0 &&
+			 apps::changeLevel(10 - apps::kAfterLine, apps::kChangeOut) == 1 &&
+			 apps::changeLevel(40 - apps::kAfterLine, apps::kChangeOut) == 16);
+	PT_CHECK(toFirstLetter(t, art) == 86 && t.line == 28u);
+	// From the rival's YES (a menu's press): Rowan, then line 30's first letter on P + 145.
+	(void)until(t, art, K::RivalMenu);
+	press(t, art, {Action::Down, Action::Confirm});
+	(void)until(t, art, K::YesNo);
+	press(t, art, {Action::Confirm});
+	PT_CHECK(t.change && !t.line && t.figure == apps::Figure::Rowan);
+	PT_CHECK(toFirstLetter(t, art) == 145 && t.line == 30u);
+}
+
 void write(const char *folder, const char *name, const render::Picture &p) {
 	if (std::FILE *f = std::fopen((std::string(folder) + "/" + name + ".ppm").c_str(), "wb")) {
 		std::fprintf(f, "P6 %u %u 255\n", p.extent.width, p.extent.height);
@@ -108,6 +157,7 @@ void playersRom() {
 	const char *folder = std::getenv("PT_INTRO_PICTURES");
 	using K = apps::TalkOp::Kind;
 	timing(*art);
+	changes(*art);
 	apps::IntroTalk t = apps::startTalk();
 	PT_CHECK(t.figure == apps::Figure::None && !t.lit && t.line == 0);  // the first line on black
 	settle(t, *art);
@@ -136,6 +186,7 @@ void playersRom() {
 	PT_CHECK(t.girl && t.figure == apps::Figure::Girl && t.line == 23);  // the girl's question
 	PT_CHECK((until(t, *art, K::YesNo) == std::vector<std::uint16_t>{23}));
 	press(t, *art, {Action::Down, Action::Confirm});  // NO: both stand again, the question again
+	settle(t, *art);
 	PT_CHECK(t.figure == apps::Figure::Both && t.line == 21);
 	(void)until(t, *art, K::Gender);
 	press(t, *art, {Action::Left, Action::Confirm});
@@ -150,6 +201,7 @@ void playersRom() {
 	PT_CHECK(!t.naming && (t.player == std::vector<std::uint16_t>{0x12B}) && t.line == 25);
 	(void)until(t, *art, K::YesNo);
 	press(t, *art, {Action::Cancel});  // B as NO: the name is cleared, back to the choice
+	settle(t, *art);
 	PT_CHECK(t.player.empty() && t.figure == apps::Figure::Both);
 	(void)until(t, *art, K::Gender);
 	press(t, *art, {Action::Confirm});
@@ -158,6 +210,7 @@ void playersRom() {
 	press(t, *art, {Action::Menu, Action::Confirm});
 	(void)until(t, *art, K::YesNo);
 	press(t, *art, {Action::Confirm});
+	settle(t, *art);
 	PT_CHECK(t.figure == apps::Figure::Rowan && t.line == 27);
 	PT_CHECK((until(t, *art, K::RivalMenu) == std::vector<std::uint16_t>{27, 28}) && t.figure == apps::Figure::Rival);
 	if (folder) {
@@ -179,6 +232,7 @@ void playersRom() {
 	PT_CHECK((t.rival == std::vector<std::uint16_t>{0x12D}) && t.line == 29);
 	(void)until(t, *art, K::YesNo);
 	press(t, *art, {Action::Confirm});
+	settle(t, *art);
 	PT_CHECK(t.line == 30 && t.figure == apps::Figure::Rowan);
 	(void)until(t, *art, K::Done);
 	PT_CHECK(t.done && t.figure == apps::Figure::Boy && (t.player == std::vector<std::uint16_t>{0x12C}));

@@ -74,8 +74,29 @@ counted from a press's first held frame, P):
 - After line 0's last press, the screen fades in from black by 16 steps on the frames P + 9 + 8L (L 1 to 16), under 2% of the full
   light before (a faint change at P + 10 was not looked into), and line 1's first letter shows at P + 141 (Rowan comes in at state 3; intro_talk.py).
 
-Not run: the timing of the other lines, menus and figure changes, which the engine takes to be the same as line 0's
-(`guess`); when the box leaves at the start of the fade (between P + 3 and P + 9).
+Not run: the timing of the other lines and menus, which the engine takes to be the same as line 0's (`guess`); when
+the box leaves at the start of the fade (between P + 3 and P + 9).
+
+### Figure changes
+
+`confirmed` by `tools/harness/intro_changes.py` (from the rival's YES/NO: YES, then line 30 to the closing) unless
+marked. B is the frame the talk's state moves after the press P: P + 1 after a menu's press, P + 4 or P + 5 after a
+line's last press (the game reads keys every other frame, so the press's frame parity decides).
+
+- The old figure fades out by 16 steps on B + 5, 7, ..., 35, leaving the background. The new one fades in by 16 steps
+  from B + 45, and the next line's first letter shows on B + 81. Each step changes the light above the box, and
+  nothing else changes it.
+- After a menu's press the box is empty from P + 2; after a line's press it keeps the page until the next line.
+- After the rival's YES, Rowan comes back and line 30's first letter waits 63 frames more (P + 145), in a state that
+  ends by itself.
+- The closing, after line 30: the box empties on B + 39, the player fades in from B + 107 (62 frames later than the
+  others), and the state reaches 107 (the shrink, not drawn) on B + 202.
+- `likely`, from one survey run from a boot (frames from P, B = P + 5): the rival after line 27 fades in the same way,
+  with line 28's first letter on P + 86. Both figures after line 20: Rowan fades out, the boy fades in from B + 45 and
+  the girl from B + 83, and line 21's first letter shows on B + 119. The mix of a fading figure with the background
+  is not measured. The engine takes each colour channel as k/16 of the figure plus the rest of the background, in
+  5 bits (`guess`).
+- Not run: the ball's figure (Buneary, states 48-57) and the info menu's light dip (states 41-42).
 
 ## Naming screen
 

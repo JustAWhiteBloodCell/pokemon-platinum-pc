@@ -44,6 +44,9 @@ struct TalkOp {
 	bool byGender = false;
 	std::uint8_t back = 0;  // YesNo: the step NO goes to
 	bool clearName = false; // YesNo: NO clears the player's name
+	// Show after the first: frames held between the old figure's fade out and the new one's fade in, and after the
+	// fade in before what follows (intro.md, Figure changes).
+	std::uint8_t before = 0, after = 0;
 };
 
 [[nodiscard]] std::span<const TalkOp> talkOps();
@@ -56,6 +59,14 @@ struct IntroTalk {
 	bool held = false;                // Confirm was held the frame before
 	// Frames since Rowan first came in, while the screen fades in from black; no line shows meanwhile.
 	std::optional<std::uint16_t> fading;
+	// A figure changing (intro.md, Figure changes): the one fading out, and the frames since the press that began it,
+	// which the change's times count from `start` frames on.
+	struct Change {
+		Figure from = Figure::None;
+		std::uint16_t frames = 0;
+		std::uint8_t start = 0;
+	};
+	std::optional<Change> change;
 	std::optional<std::uint16_t> line;  // the line the box shows
 	Figure figure = Figure::None;
 	bool lit = false;                 // the background shows: black until Rowan first stands
@@ -92,10 +103,18 @@ struct IntroArt {
 // of 8 frames, the first 17 frames after the press, and his line starts 3 frames after the fade's 138.
 inline constexpr std::uint8_t kLetterFrames = 4;
 inline constexpr std::uint16_t kFadeDelay = 9, kFadeStep = 8, kFadeFrames = 138;
+// A figure change, in frames from its start: the old figure fades out by 16 steps of 2 frames from kChangeOut, the
+// new one fades in the same way from kChangeIn (plus the Show's `before`), and the next line's first letter shows on
+// kChangeLine (plus `before` and `after`). The start is kAfterLine frames after a line's last press, kAfterMenu after
+// a menu's. With two figures the second fades in from kChangeSecond, and the line comes kBothLater frames later.
+inline constexpr std::uint16_t kChangeOut = 5, kChangeIn = 45, kChangeLine = 81, kChangeSecond = 83, kBothLater = 38;
+inline constexpr std::uint8_t kAfterLine = 5, kAfterMenu = 1;
+// The sixteenths of the way a fade of 16 steps of 2 frames from `from` has gone on frame `at`.
+[[nodiscard]] std::uint8_t changeLevel(std::int32_t at, std::int32_t from);
 // One frame, with the actions pressed this frame and those held. Typed letters go to the naming screen while it is
 // open (typeNaming).
 void stepTalk(IntroTalk &talk, input::Actions pressed, const IntroArt &art, input::Actions held = {});
-// Whether the talk is fading in or printing a page, when presses wait.
+// Whether the talk is fading in, changing figures or printing a page, when presses wait.
 [[nodiscard]] bool talkBusy(const IntroTalk &talk, const IntroArt &art);
 // The screen's brightness, 0 (black) to 16, while the talk fades in.
 [[nodiscard]] std::uint8_t talkBrightness(const IntroTalk &talk);

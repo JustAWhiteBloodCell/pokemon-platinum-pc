@@ -43,7 +43,7 @@ constexpr std::array kOps{
 	Op{K::Ball},
 	Op{K::Say, 19},
 	Op{K::Say, 20},
-	Op{K::Show, 0, Figure::Both},  // 9
+	Op{K::Show, 0, Figure::Both, false, 0, false, 0, kBothLater},  // 9
 	Op{K::Say, 21},
 	Op{K::Gender},
 	Op{K::Say, 22, Figure::None, true},
@@ -59,9 +59,9 @@ constexpr std::array kOps{
 	Op{K::RivalMenu},
 	Op{K::Say, 29},
 	Op{K::YesNo, 0, Figure::None, false, 21},
-	Op{K::Show, 0, Figure::Rowan},
+	Op{K::Show, 0, Figure::Rowan, false, 0, false, 0, 63},
 	Op{K::Say, 30},
-	Op{K::Show, 0, Figure::Boy, true},
+	Op{K::Show, 0, Figure::Boy, true, 0, false, 62, 59},
 	Op{K::Done},
 };
 
@@ -91,17 +91,25 @@ std::vector<bool> pageBreaks(const IntroTalk &t, const IntroArt &art) {
 
 std::size_t pageLetters(const IntroTalk &t, const IntroArt &art) { return pageBreaks(t, art).size(); }
 
-// The next step: runs Show steps at once, and starts the line of a Say.
+// The next step: starts a Show's figure change (Rowan's first coming at once), and the line of a Say.
 void enter(IntroTalk &t, std::uint8_t at) {
+	const bool fromMenu = t.menuOpen;
 	t.at = at;
 	t.cursor = 0;
 	t.menuOpen = false;
 	while (t.at < kOps.size() && kOps[t.at].kind == K::Show) {
 		const Op &op = kOps[t.at];
-		t.figure = op.byGender && t.girl ? Figure::Girl : op.figure;
-		if (!t.lit) {
-			t.fading = 0;
+		const Figure to = op.byGender && t.girl ? Figure::Girl : op.figure;
+		if (t.lit) {
+			t.change = IntroTalk::Change{t.figure, 0, fromMenu ? kAfterMenu : kAfterLine};
+			t.figure = to;
+			if (fromMenu) {
+				t.line.reset();  // the menu's box goes with the menu
+			}
+			return;
 		}
+		t.figure = to;
+		t.fading = 0;
 		t.lit = true;
 		++t.at;
 	}
@@ -207,7 +215,11 @@ IntroTalk startTalk() {
 }
 
 bool talkBusy(const IntroTalk &t, const IntroArt &art) {
-	return !t.done && !t.naming && (t.fading || t.letters < pageLetters(t, art));
+	return !t.done && !t.naming && (t.fading || t.change || t.letters < pageLetters(t, art));
+}
+
+std::uint8_t changeLevel(std::int32_t at, std::int32_t from) {
+	return at < from ? std::uint8_t{0} : static_cast<std::uint8_t>(std::min(16, (at - from) / 2 + 1));
 }
 
 std::uint8_t talkBrightness(const IntroTalk &t) {
@@ -226,6 +238,18 @@ void stepTalk(IntroTalk &t, input::Actions pressed, const IntroArt &art, input::
 	if (t.fading) {
 		if (++*t.fading >= kFadeFrames) {
 			t.fading.reset();
+		}
+		return;
+	}
+	if (t.change) {
+		const Op &op = kOps[t.at];
+		const std::int32_t at = ++t.change->frames - t.change->start;
+		const std::int32_t end = kChangeLine + op.before + op.after;
+		const bool line = t.at + 1u < kOps.size() && kOps[t.at + 1u].kind == K::Say;
+		// A line's first letter shows 3 frames after its page begins (beginPage).
+		if (at >= (line ? end - 3 : end)) {
+			t.change.reset();
+			enter(t, static_cast<std::uint8_t>(t.at + 1));
 		}
 		return;
 	}
@@ -412,24 +436,51 @@ render::Picture talkPicture(const IntroArt &art, const IntroTalk &t) {
 	if (t.lit) {
 		putLayer(out, art.background, art.backgroundTiles, colors, 0, 0);
 	}
-	const auto stand = [&](std::size_t f, std::int32_t dx) {
+	// A figure at `shown` sixteenths over what is under it (intro.md, Figure changes).
+	const auto stand = [&](std::size_t f, std::int32_t dx, std::uint8_t shown) {
+		if (shown == 0) {
+			return;
+		}
 		std::copy(art.figureColors[f].begin(), art.figureColors[f].end(), colors.begin() + 16 * kFigureRow[f]);
-		putLayer(out, art.figureScreen, art.figures[f], colors, dx, kFigureRow[f]);
+		render::Picture layer{{256, 192}, std::vector<std::uint8_t>(std::size_t{256} * 192 * 4, 0)};
+		putLayer(layer, art.figureScreen, art.figures[f], colors, dx, kFigureRow[f]);
+		for (std::size_t i = 0; i < out.rgba.size(); i += 4) {
+			if (layer.rgba[i + 3] == 0) {
+				continue;
+			}
+			for (std::size_t c = 0; c < 3; ++c) {
+				const unsigned five = std::min(31u, (layer.rgba[i + c] / 8u * shown + out.rgba[i + c] / 8u * (16u - shown)) / 16u);
+				out.rgba[i + c] = static_cast<std::uint8_t>(five << 3 | five >> 2);
+			}
+		}
 	};
 	const bool list = t.menuOpen && t.at < kOps.size() && (kOps[t.at].kind == K::InfoMenu || kOps[t.at].kind == K::RivalMenu);
 	const std::int32_t dx = list ? kBesideMenu : 0;
-	switch (t.figure) {
-	case Figure::Rowan: stand(0, dx); break;
-	case Figure::Boy: stand(1, dx); break;
-	case Figure::Girl: stand(2, dx); break;
-	case Figure::Rival: stand(3, dx); break;
-	case Figure::Both:
-		stand(1, kBothShift);
-		stand(2, -kBothShift);
-		break;
-	case Figure::None: break;
+	const auto draw = [&](Figure figure, std::uint8_t shown, std::uint8_t second) {
+		switch (figure) {
+		case Figure::Rowan: stand(0, dx, shown); break;
+		case Figure::Boy: stand(1, dx, shown); break;
+		case Figure::Girl: stand(2, dx, shown); break;
+		case Figure::Rival: stand(3, dx, shown); break;
+		case Figure::Both:
+			stand(1, kBothShift, shown);
+			stand(2, -kBothShift, second);
+			break;
+		case Figure::None: break;
+		}
+	};
+	bool boxGone = false;
+	if (t.change) {
+		const Op &op = kOps[t.at];
+		const std::int32_t at = t.change->frames - t.change->start;
+		draw(t.change->from, static_cast<std::uint8_t>(16 - changeLevel(at, kChangeOut)), 16);
+		draw(t.figure, changeLevel(at, kChangeIn + op.before), changeLevel(at, kChangeSecond + op.before));
+		// Before the end, the box goes as the old figure has faded (intro.md, Figure changes).
+		boxGone = t.at + 1u < kOps.size() && kOps[t.at + 1u].kind == K::Done && at >= kChangeOut + 34;
+	} else {
+		draw(t.figure, 16, 16);
 	}
-	if (t.line && *t.line < art.talk.size() && !t.fading) {
+	if (t.line && *t.line < art.talk.size() && !t.fading && !boxGone) {
 		paste(out, messagePicture(art.talk[*t.line], t.page, art.font, art.box, buffersOf(t), {}, t.letters), 0, 144);
 	}
 	if (const std::uint8_t level = talkBrightness(t); level < 16) {
