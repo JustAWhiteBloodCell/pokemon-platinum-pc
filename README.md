@@ -24,7 +24,7 @@ gives them to the party and throws them away. Last updated 2026-12-08.
 | | Part | Now |
 |---|---|---|
 | ✅ | Overworld | Walking, running, the Bicycle, jumping ledges, warps and doors, with the game's timings; people reflected in water ([play](docs/design/play.md), [bike](docs/re/field-movement.md), [reflection](docs/design/field-moves.md)) |
-| 🟡 | People and scripts | 3,234 of 4,079 scripts run to their end ([game-scripts](docs/re/game-scripts.md)) |
+| 🟡 | People and scripts | 3,235 of 4,079 scripts run to their end ([game-scripts](docs/re/game-scripts.md)) |
 | 🟡 | Battles | Singles, catching, items, held berries and 276 of 470 moves match the game turn by turn; doubles play for all 28 double trainers, Jubilife's multi battle plays to its end ([battle](docs/re/battle.md)) |
 | 🟡 | Trades | In-game trades: pick, swap, save and the demo with its lit ball; phases 2-4 lack the ball, phase 5 is black ([trade](docs/design/trade.md)) |
 | 🟡 | Menus | Field menu, party (also a trade script's pick), bag, mart, save, starter and nickname screens ([field menus](docs/design/field-menus.md)) |

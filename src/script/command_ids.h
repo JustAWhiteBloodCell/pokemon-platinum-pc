@@ -220,6 +220,8 @@ enum class Command : std::uint16_t {
 	StoreVisits = 638,
 	PickWarps = 645,
 	SecondUndergroundCount = 646,
+	ThirdUndergroundCount = 647,
+	FourthUndergroundCount = 648,
 	UndergroundCount = 659,
 	LookId = 668,
 	StartBreak = 670,

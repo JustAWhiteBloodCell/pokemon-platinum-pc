@@ -22,10 +22,12 @@ Commands::Meaning look(bool on) {
 	};
 }
 
-// 659 and 646 (game-scripts.md, Commands 659, 646 and 638): a variable out, which gets event variable
-// kUndergroundVariable (659) or kSecondUndergroundVariable (646) as it is. 638: a variable out, which gets 1 when event
-// variable kStoreVariable is at least kStoreVisitsNeeded, else 0.
-constexpr std::uint16_t kUndergroundVariable = 0x4049, kSecondUndergroundVariable = 0x4054, kStoreVariable = 0x4042,
+// 659, 646, 647 and 648 (game-scripts.md, Commands 659, 646, 647, 648 and 638): a variable out, which gets an event
+// variable as it is: kUndergroundVariable, kSecondUndergroundVariable, kThirdUndergroundVariable or
+// kFourthUndergroundVariable. 638: a variable out, which gets 1 when event variable kStoreVariable is at least
+// kStoreVisitsNeeded, else 0.
+constexpr std::uint16_t kUndergroundVariable = 0x4049, kSecondUndergroundVariable = 0x4054,
+						kThirdUndergroundVariable = 0x4047, kFourthUndergroundVariable = 0x4048, kStoreVariable = 0x4042,
 						kStoreVisitsNeeded = 5;
 
 Result<Flow> fromVariable(Machine &m, std::uint16_t from, auto &&answer) {
@@ -47,6 +49,14 @@ Result<Flow> onUndergroundCount(Machine &m) {
 
 Result<Flow> onSecondUndergroundCount(Machine &m) {
 	return fromVariable(m, kSecondUndergroundVariable, [](std::uint16_t v) { return v; });
+}
+
+Result<Flow> onThirdUndergroundCount(Machine &m) {
+	return fromVariable(m, kThirdUndergroundVariable, [](std::uint16_t v) { return v; });
+}
+
+Result<Flow> onFourthUndergroundCount(Machine &m) {
+	return fromVariable(m, kFourthUndergroundVariable, [](std::uint16_t v) { return v; });
 }
 
 Result<Flow> onStoreVisits(Machine &m) {
@@ -487,6 +497,8 @@ void addSaveCommands(Commands &c) {
 	c.set(Command::RecordUsed, onRecordUsed);
 	c.set(Command::UndergroundCount, onUndergroundCount);
 	c.set(Command::SecondUndergroundCount, onSecondUndergroundCount);
+	c.set(Command::ThirdUndergroundCount, onThirdUndergroundCount);
+	c.set(Command::FourthUndergroundCount, onFourthUndergroundCount);
 	c.set(Command::StoreVisits, onStoreVisits);
 	c.set(Command::Section7Mark, onSection7Mark);
 	c.set(Command::SaveStatus, given(Command::SaveStatus, saveStatusAnswer));
