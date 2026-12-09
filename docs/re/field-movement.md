@@ -501,6 +501,19 @@ event file's people, the progress word taken as bits 0-2 set (`kDistortionBits`)
 `FieldWorld::place`. A listed person's index is `kFirstListedIndex` plus its place in those records, and talking to one
 runs its record's script.
 
+## Hidden people
+
+Bit 0x200 of a person's flag word (record + 0) hides the person from drawing only (`confirmed` by
+`tools/harness/field_hidden_person.py`, from the house state of `script_commands.py`): 434 sets it and the person's
+render object's visible byte (+0x24) is 0 the next frame and the screen no longer draws her; 433 clears it and she is
+drawn again. With the bit set she still blocks the player's step and A still starts her script. By the explainer's
+reading (`likely`), her shadow and the other effects attached to her are hidden with her, and the routine that rebuilds
+people from their stored records clears the bit. Whether a hidden person still moves is not run.
+
+In the engine: 433 and 434 ask it in `ScriptState::peopleShown`; `FieldWorld::place` sets `Person::unseen` on the
+person with the id, which the state saves and play does not draw (with her shadow and reflection). A zone's people are
+placed again on entering it, unseen cleared.
+
 ## In the engine
 
 - `src/sim/field.*`: the state (`sim::FieldState`: zone, tile x and z on the zone's grid, height y in 20.12, facing,

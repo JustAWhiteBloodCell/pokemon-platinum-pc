@@ -61,6 +61,8 @@ struct Person {
 	bool facingLocked = false;  // movement actions 71 and 72 (game-scripts.md, Movement lists)
 	bool paused = false;        // the person's own movement, by commands 98 and 99 (game-scripts.md)
 	bool kept = false;          // stays when the player walks into another zone, by command 108 (game-scripts.md)
+	// Not drawn, by command 434 until 433 (game-scripts.md, Commands 433 and 434); the person still blocks and talks.
+	bool unseen = false;
 	bool operator==(const Person &) const = default;
 };
 

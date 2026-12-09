@@ -301,9 +301,10 @@ void servedAtOnce() {
 	scripts.extraSaveAsked = true;
 	scripts.recordsScreen = std::uint8_t{1};
 	scripts.frontierRecord = script::FrontierRecord{};
+	scripts.towerRecord = script::TowerRecord{1, 2};
 	PT_CHECK(apps::serveAtOnce(scripts));
 	PT_CHECK(!scripts.tramRide && !scripts.sail && !scripts.extraSaveAsked && !scripts.recordsScreen);
-	PT_CHECK(!scripts.frontierRecord);
+	PT_CHECK(!scripts.frontierRecord && !scripts.towerRecord);
 	PT_CHECK((scripts.warpTo == script::WarpTo{418, 12, 34, 3}));
 	PT_CHECK(!apps::serveAtOnce(scripts));
 }

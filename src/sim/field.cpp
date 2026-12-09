@@ -17,7 +17,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'F', 'S'};
-constexpr std::uint32_t kVersion = 26;
+constexpr std::uint32_t kVersion = 27;
 // The player's local id: the first record, before the people's (game-scripts.md, 685).
 constexpr std::uint16_t kPlayerId = 255;
 // Movement code 0x30: the person follows the player (game-scripts.md, Movement 0x30).
@@ -357,6 +357,7 @@ std::vector<std::uint8_t> save(const FieldState &s) {
 		put(out, p.grounded ? 1 : 0, 1);
 		put(out, p.paused ? 1 : 0, 1);
 		put(out, p.kept ? 1 : 0, 1);
+		put(out, p.unseen ? 1 : 0, 1);
 	}
 	put(out, s.scripted.size(), 2);
 	for (const Scripted &m : s.scripted) {
@@ -522,7 +523,8 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 		const auto grounded = get(bytes, at, 1);
 		const auto paused = get(bytes, at, 1);
 		const auto kept = get(bytes, at, 1);
-		if (pf > value(Facing::Right) || pl > 1 || (pm > value(Motion::Bump) && pm != value(Motion::Push)) || pc > kMostCycle || hidden > 1 || grounded > 1 || paused > 1 || kept > 1) {
+		const auto unseen = get(bytes, at, 1);
+		if (pf > value(Facing::Right) || pl > 1 || (pm > value(Motion::Bump) && pm != value(Motion::Push)) || pc > kMostCycle || hidden > 1 || grounded > 1 || paused > 1 || kept > 1 || unseen > 1) {
 			return fail("the field state has a person out of range");
 		}
 		p.facing = static_cast<Facing>(pf);
@@ -533,6 +535,7 @@ Result<FieldState> load(std::span<const std::uint8_t> bytes) {
 		p.grounded = grounded == 1;
 		p.paused = paused == 1;
 		p.kept = kept == 1;
+		p.unseen = unseen == 1;
 		s.people.push_back(p);
 	}
 	const std::size_t end = bytes.size() - 4;
@@ -1487,6 +1490,14 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 					state.people.push_back(**p);
 					break;
 				}
+			}
+		}
+	}
+	// 433 and 434 (game-scripts.md, Commands 433 and 434): show or hide the person with the id in drawing only.
+	for (const script::PersonShown &shown : std::exchange(scripts.peopleShown, {})) {
+		for (Person &p : state.people) {
+			if (p.id == shown.id && !p.hidden) {
+				p.unseen = !shown.shown;
 			}
 		}
 	}

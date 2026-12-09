@@ -758,6 +758,14 @@ void listedPeople() {
 	const auto count = [&](std::uint16_t id) { return std::ranges::count(r.state.people, id, &sim::Person::id); };
 	PT_CHECK(count(130) == 1 && count(128) == 1 && count(131) == 0 && count(140) == 0);
 	PT_CHECK(r.state.people.back().x == 7 && r.state.people.back().index == sim::kFirstListedIndex + 3);
+
+	// 434 hides id 129 from drawing and 433 shows it again, in order; the person stays, and the state saves it.
+	r.scripts.peopleShown = {{129, false}, {133, false}, {133, true}};
+	PT_CHECK(r.world.place(r.state, r.scripts).has_value() && r.scripts.peopleShown.empty());
+	const auto unseen = [&](std::uint16_t id) {
+		return std::ranges::find(r.state.people, id, &sim::Person::id)->unseen;
+	};
+	PT_CHECK(unseen(129) && !unseen(133) && count(129) == 1 && sim::load(sim::save(r.state)) == r.state);
 }
 
 // Overlay 9's table: two zones, the second with a list that ends at once; then damage.

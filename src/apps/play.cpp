@@ -1981,6 +1981,7 @@ bool serveAtOnce(script::ScriptState &scripts) {
 	scripts.tramRide.reset();
 	scripts.recordsScreen.reset();
 	scripts.frontierRecord.reset();
+	scripts.towerRecord.reset();
 	if (const auto sail = std::exchange(scripts.sail, std::nullopt)) {
 		scripts.warpTo = script::WarpTo{sail->zone, sail->x, sail->z, sail->facing};
 	}
@@ -3166,7 +3167,7 @@ rom::Result<render::Scene> PlayDrawing::scene(const sim::FieldState &state, floa
 		}
 	};
 	for (const sim::Person &person : state.people) {
-		if (!person.hidden && from(focusOf(person)) <= kRadius) {
+		if (!person.hidden && !person.unseen && from(focusOf(person)) <= kRadius) {
 			draw(person.look, person);
 		}
 	}
