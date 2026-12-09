@@ -199,6 +199,39 @@ using WalkwayRooms = std::array<WalkwayRoom, script::kWalkwayRooms>;
 inline constexpr std::int64_t kNoWalkways = -1;
 [[nodiscard]] std::int64_t walkwaysInput(const script::ScriptState &scripts);
 
+// The Distortion World's listed people (field-movement.md, Listed people): overlay 9's table at kListedTable holds
+// pairs of a u32 zone and a pointer to a null-ended list of pointers to kListedRecordSize-byte records: a u16 condition
+// kind and its value, two u16 words of a pose (not read), then an event file's person (events.md).
+inline constexpr std::uint32_t kListedOverlay = 9;
+inline constexpr std::size_t kListedTable = 0x9554;  // RAM 0x02252EB4, the overlay loaded at 0x02249960
+inline constexpr std::size_t kListedRecordSize = 0x28, kListedPersonAt = 8;
+// Past the table's 10 zones and zone 580's 20 records.
+inline constexpr std::size_t kMostListedZones = 64, kMostListed = 32;
+// When a record's person is up: always; while a bit (the value) of the Distortion World's progress word is clear or
+// set; while variable 0x4055 is, is at most or is at least the value; only when 785 adds it; while a flag is clear
+// (not read: no record has it); while variable 0x405B is the value.
+enum class ListedWhen : std::uint16_t {
+	Always, BitClear, BitSet, ProgressIs, ProgressAtMost, ProgressAtLeast, Added, FlagClear, StageIs
+};
+inline constexpr std::uint16_t kListedKinds = 9;
+inline constexpr std::uint16_t kProgressVariable = 0x4055, kStageVariable = 0x405B;
+// The progress word as the harness finds it after a warp from the house state: bits 0-2 set, the others clear
+// (tools/harness/field_listed_people.py). Nothing keeps or changes it yet (O131).
+inline constexpr std::uint32_t kDistortionBits = 0x7;
+struct ListedRecord {
+	ListedWhen when = ListedWhen::Always;
+	std::uint16_t value = 0;
+	formats::Person person;
+};
+using ListedRecords = std::map<std::uint16_t, std::vector<ListedRecord>>;  // by zone
+// The table from overlay 9's bytes, loaded at `base`; a pointer outside them, or an unknown kind, is an error.
+[[nodiscard]] Result<ListedRecords> parseListed(std::span<const std::uint8_t> code, std::uint32_t base);
+// Whether the record's person is up, `added` when 785 adds it.
+[[nodiscard]] Result<bool> listedUp(const ListedRecord &record, const script::ScriptState &scripts, bool added);
+// People of the listed records have indices from kFirstListedIndex, in the order of the zone's list then the next
+// zone's (FieldWorld::listed).
+inline constexpr std::uint16_t kFirstListedIndex = 0x100;
+
 inline constexpr std::uint16_t firstTownFlag = 0x9B0;
 inline constexpr std::uint16_t kFlashScript = 10015, kDefogScript = 10014, scentNothingScript = 2028;
 inline constexpr std::uint16_t kPartySlotVariable = 0x8000;  // the member the scripts name and show
@@ -367,6 +400,8 @@ public:
 	virtual Result<WalkwayRooms> walkways() = 0;
 	// The zone's level scripts: the script file its header's +6 names (game-scripts.md, Level scripts).
 	virtual Result<formats::LevelScripts> levelScripts(std::uint16_t zone) = 0;
+	// The zone's listed records (`parseListed`), none for a zone outside the table.
+	virtual Result<std::vector<ListedRecord>> listedPeople(std::uint16_t zone) = 0;
 };
 
 // The ROM's zone table, grids, blocks and event files.
@@ -411,6 +446,9 @@ public:
 	// event's height. A person whose event flag is set in `scripts` is not placed; a look that names a saved
 	// variable (101 on) is that variable's value (looks.md).
 	Result<std::vector<Person>> people(std::uint16_t zone, const script::ScriptState &scripts);
+	// The listed records a zone puts up: its own, then the next zone's, as the game loads both (field-movement.md,
+	// Listed people). Index i of these is person kFirstListedIndex + i.
+	Result<std::vector<ListedRecord>> listed(std::uint16_t zone);
 	// Fills `state.people` and `state.weather` for its zone: for a state made by hand, as a game's start. `carried`
 	// are people 108 kept, walked in from the zone before; they follow the zone's own.
 	Result<void> enter(FieldState &state, const script::ScriptState &scripts, std::span<const Person> carried = {});
@@ -479,6 +517,11 @@ private:
 	// The person template `index` of the zone places, none if its flag is set.
 	Result<std::optional<Person>> personOf(std::uint16_t zone, std::size_t index, const formats::Person &e,
 										   const script::ScriptState &scripts);
+	// The script number of person `index` of the zone: its event's, or its listed record's.
+	Result<std::uint16_t> talkScript(std::uint16_t zone, std::uint16_t index);
+	// The person of listed record `index` (`listed`), none if its condition (with 785 when `added`) or flag says so.
+	Result<std::optional<Person>> listedPerson(std::uint16_t zone, std::size_t index, const ListedRecord &r,
+											   const script::ScriptState &scripts, bool added);
 
 	std::unique_ptr<FieldSource> source_;
 	std::map<std::uint16_t, std::uint16_t> gridOf_;

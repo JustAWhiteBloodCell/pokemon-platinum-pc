@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <format>
+#include <limits>
 #include <string>
 #include <utility>
 
@@ -140,13 +141,17 @@ FieldState stateOf(std::span<const lua::Field> f) {
 class RomSource final : public FieldSource {
 public:
 	RomSource(const rom::Image &image, std::vector<formats::Zone> zones, std::vector<Town> towns, GymGrid gym,
-			  WalkwayRooms walkways)
+			  WalkwayRooms walkways, ListedRecords listed)
 		: tree_(image), zones_(std::move(zones)), towns_(std::move(towns)), gym_(std::move(gym)),
-		  walkways_(std::move(walkways)) {}
+		  walkways_(std::move(walkways)), listed_(std::move(listed)) {}
 
 	Result<std::vector<Town>> towns() override { return towns_; }
 	Result<GymGrid> gymGrid() override { return gym_; }
 	Result<WalkwayRooms> walkways() override { return walkways_; }
+	Result<std::vector<ListedRecord>> listedPeople(std::uint16_t zone) override {
+		const auto found = listed_.find(zone);
+		return found == listed_.end() ? std::vector<ListedRecord>{} : found->second;
+	}
 
 	Result<std::uint16_t> gridOf(std::uint16_t zone) override {
 		if (zone >= zones_.size()) {
@@ -265,7 +270,25 @@ private:
 	std::vector<Town> towns_;
 	GymGrid gym_;
 	WalkwayRooms walkways_;
+	ListedRecords listed_;
 };
+
+// Overlay 9's listed records (`parseListed`).
+Result<ListedRecords> readListed(const rom::Image &image) {
+	const auto ov = std::ranges::find(image.overlays(), kListedOverlay, &rom::Overlay::id);
+	if (ov == image.overlays().end()) {
+		return fail("the listed people's overlay 9 is missing");
+	}
+	auto code = rom::codeAt(image, {kListedOverlay, 0}, ov->ramSize);
+	if (!code) {
+		return fail("the listed people's overlay: " + code.error().message);
+	}
+	auto listed = parseListed(*code, ov->ramAddress);
+	if (!listed) {
+		return fail("the listed people: " + listed.error().message);
+	}
+	return listed;
+}
 
 }  // namespace
 
@@ -727,7 +750,113 @@ Result<std::unique_ptr<FieldSource>> romFieldSource(const rom::Image &image) {
 	if (!walkways) {
 		return std::unexpected(walkways.error());
 	}
-	return std::make_unique<RomSource>(image, std::move(*zones), std::move(towns), std::move(gym), std::move(*walkways));
+	auto listed = readListed(image);
+	if (!listed) {
+		return std::unexpected(listed.error());
+	}
+	return std::make_unique<RomSource>(image, std::move(*zones), std::move(towns), std::move(gym), std::move(*walkways),
+									   std::move(*listed));
+}
+
+Result<ListedRecords> parseListed(std::span<const std::uint8_t> code, std::uint32_t base) {
+	constexpr std::size_t kPointer = 4, kPair = 8;
+	// The offset a pointer leads to, if `size` bytes lie there.
+	const auto at = [&](std::uint32_t pointer, std::size_t size) -> Result<std::size_t> {
+		if (pointer < base || !rom::fits(code, pointer - base, size)) {
+			return fail(std::format("pointer {:#x} leads outside overlay 9", pointer));
+		}
+		return std::size_t{pointer - base};
+	};
+	ListedRecords out;
+	for (std::size_t n = 0;; ++n) {
+		if (n == kMostListedZones) {
+			return fail(std::format("the table has no end in {} zones", kMostListedZones));
+		}
+		const std::size_t pair = kListedTable + n * kPair;
+		if (!rom::fits(code, pair, kPair)) {
+			return fail("the table runs past the overlay's end");
+		}
+		const std::uint32_t zone = rom::le32(code, pair), list = rom::le32(code, pair + kPointer);
+		if (list == 0) {
+			return out;
+		}
+		if (zone > kMostU16 || out.contains(static_cast<std::uint16_t>(zone))) {
+			return fail(std::format("zone {} is out of range or twice in the table", zone));
+		}
+		auto &records = out[static_cast<std::uint16_t>(zone)];
+		for (std::size_t i = 0;; ++i) {
+			if (i == kMostListed) {
+				return fail(std::format("zone {}'s list has no end in {} records", zone, kMostListed));
+			}
+			auto entry = at(list + static_cast<std::uint32_t>(i * kPointer), kPointer);
+			if (!entry) {
+				return std::unexpected(entry.error());
+			}
+			const std::uint32_t pointer = rom::le32(code, *entry);
+			if (pointer == 0) {
+				break;
+			}
+			auto r = at(pointer, kListedRecordSize);
+			if (!r) {
+				return std::unexpected(r.error());
+			}
+			const std::uint16_t kind = rom::le16(code, *r);
+			if (kind >= kListedKinds) {
+				return fail(std::format("zone {} record {}: condition kind {}", zone, i, kind));
+			}
+			const std::size_t p = *r + kListedPersonAt;
+			formats::Person e;
+			e.id = rom::le16(code, p);
+			e.look = rom::le16(code, p + 2);
+			e.movement = rom::le16(code, p + 4);
+			e.kind = rom::le16(code, p + 6);
+			e.flag = rom::le16(code, p + 8);
+			e.script = rom::le16(code, p + 10);
+			e.facing = rom::le16(code, p + 12);
+			e.parameter = rom::le16(code, p + 14);
+			e.unknown16 = rom::le16(code, p + 16);
+			e.rangeX = rom::le16(code, p + 20);
+			e.rangeZ = rom::le16(code, p + 22);
+			e.x = rom::le16(code, p + 24);
+			e.z = rom::le16(code, p + 26);
+			e.height = rom::le16(code, p + 30);
+			records.push_back({static_cast<ListedWhen>(kind), rom::le16(code, *r + 2), e});
+		}
+	}
+}
+
+Result<bool> listedUp(const ListedRecord &record, const script::ScriptState &scripts, bool added) {
+	// A variable the condition compares with its value.
+	const auto compared = [&](std::uint16_t id, auto holds) -> Result<bool> {
+		auto v = script::variable(scripts, id);
+		if (!v) {
+			return fail(std::format("a listed person's condition: {}", v.error().message));
+		}
+		return holds(*v);
+	};
+	const bool bit =
+		record.value < std::numeric_limits<std::uint32_t>::digits && (kDistortionBits >> record.value & 1) != 0;
+	switch (record.when) {
+	case ListedWhen::Always:
+		return true;
+	case ListedWhen::BitClear:
+		return !bit;
+	case ListedWhen::BitSet:
+		return bit;
+	case ListedWhen::ProgressIs:
+		return compared(kProgressVariable, [&](std::uint16_t v) { return v == record.value; });
+	case ListedWhen::ProgressAtMost:
+		return compared(kProgressVariable, [&](std::uint16_t v) { return v <= record.value; });
+	case ListedWhen::ProgressAtLeast:
+		return compared(kProgressVariable, [&](std::uint16_t v) { return v >= record.value; });
+	case ListedWhen::Added:
+		return added;
+	case ListedWhen::FlagClear:
+		return fail("a listed person's flag condition (kind 7) is not read");
+	case ListedWhen::StageIs:
+		return compared(kStageVariable, [&](std::uint16_t v) { return v == record.value; });
+	}
+	return fail("an unknown listed condition");
 }
 
 Result<WalkwayRooms> parseWalkways(std::span<const std::uint8_t> code, std::uint32_t base) {
@@ -1094,7 +1223,70 @@ Result<std::vector<Person>> FieldWorld::people(std::uint16_t zone, const script:
 			out.push_back(**p);
 		}
 	}
+	// The listed people whose condition holds, the first record of an id that is up (field-movement.md, Listed
+	// people).
+	auto records = listed(zone);
+	if (!records) {
+		return std::unexpected(records.error());
+	}
+	for (std::size_t i = 0; i < records->size(); ++i) {
+		const ListedRecord &r = (*records)[i];
+		auto p = listedPerson(zone, i, r, scripts, false);
+		if (!p) {
+			return std::unexpected(p.error());
+		}
+		if (*p && std::ranges::find(out, r.person.id, &Person::id) == out.end()) {
+			out.push_back(**p);
+		}
+	}
 	return out;
+}
+
+Result<std::uint16_t> FieldWorld::talkScript(std::uint16_t zone, std::uint16_t index) {
+	if (index >= kFirstListedIndex) {
+		auto records = listed(zone);
+		if (!records) {
+			return std::unexpected(records.error());
+		}
+		const std::size_t at = std::size_t{index} - kFirstListedIndex;
+		if (at >= records->size()) {
+			return fail(std::format("zone {} has no listed person {}", zone, at));
+		}
+		return (*records)[at].person.script;
+	}
+	auto events = source_->people(zone);
+	if (!events) {
+		return std::unexpected(events.error());
+	}
+	if (index >= events->size()) {
+		return fail(std::format("zone {} has no person {}", zone, index));
+	}
+	return (*events)[index].script;
+}
+
+Result<std::optional<Person>> FieldWorld::listedPerson(std::uint16_t zone, std::size_t index, const ListedRecord &r,
+														const script::ScriptState &scripts, bool added) {
+	auto up = listedUp(r, scripts, added);
+	if (!up) {
+		return std::unexpected(up.error());
+	}
+	if (!*up) {
+		return std::nullopt;
+	}
+	return personOf(zone, kFirstListedIndex + index, r.person, scripts);
+}
+
+Result<std::vector<ListedRecord>> FieldWorld::listed(std::uint16_t zone) {
+	auto own = source_->listedPeople(zone);
+	if (!own || zone == kMostU16) {
+		return own;
+	}
+	auto next = source_->listedPeople(static_cast<std::uint16_t>(zone + 1));
+	if (!next) {
+		return std::unexpected(next.error());
+	}
+	own->insert(own->end(), next->begin(), next->end());
+	return own;
 }
 
 Result<void> FieldWorld::enter(FieldState &state) {
@@ -1264,6 +1456,38 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 		}
 		for (; kept < moves.size(); ++kept) {
 			keep(moves[kept]);
+		}
+	}
+	// 785 and 786 (game-scripts.md, Commands 785 and 786): 785 puts up the first listed record of the id whose
+	// condition holds, nothing for an id already up; 786 takes a listed person away. An id with no such record or
+	// person changes nothing, as the game's error routine does. The game's frame before a new person is not kept (O131).
+	const auto listedChanges = std::exchange(scripts.listedPeople, {});
+	if (!listedChanges.empty()) {
+		auto records = listed(state.zone);
+		if (!records) {
+			return std::unexpected(records.error());
+		}
+		for (const script::ListedPerson &c : listedChanges) {
+			if (c.remove) {
+				std::erase_if(state.people, [&](const Person &p) { return p.id == c.id && p.index >= kFirstListedIndex; });
+				continue;
+			}
+			if (std::ranges::any_of(state.people, [&](const Person &p) { return p.id == c.id && !p.hidden; })) {
+				continue;
+			}
+			for (std::size_t i = 0; i < records->size(); ++i) {
+				if ((*records)[i].person.id != c.id) {
+					continue;
+				}
+				auto p = listedPerson(state.zone, i, (*records)[i], scripts, true);
+				if (!p) {
+					return std::unexpected(p.error());
+				}
+				if (*p) {
+					state.people.push_back(**p);
+					break;
+				}
+			}
 		}
 	}
 	const auto changes = std::exchange(scripts.warpChanges, {});
@@ -1563,18 +1787,14 @@ Result<bool> FieldWorld::talk(FieldState &state, script::ScriptState &scripts, c
 		}
 		return true;
 	}
-	auto events = source_->people(state.zone);
-	if (!events) {
-		return std::unexpected(events.error());
+	auto number = talkScript(state.zone, at->index);
+	if (!number) {
+		return std::unexpected(number.error());
 	}
-	if (at->index >= events->size()) {
-		return fail(std::format("zone {} has no person {}", state.zone, at->index));
-	}
-	const std::uint16_t number = (*events)[at->index].script;
-	if (number == 0 || number == formats::Person::noScript) {
+	if (*number == 0 || *number == formats::Person::noScript) {
 		return false;
 	}
-	if (auto ran = run(number, std::format("person {}", at->index)); !ran) {
+	if (auto ran = run(*number, std::format("person {}", at->index)); !ran) {
 		return std::unexpected(ran.error());
 	}
 	state.talking = at->index;

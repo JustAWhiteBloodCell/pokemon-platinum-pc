@@ -46,8 +46,9 @@ std::shared_ptr<const formats::Block> block(std::vector<std::pair<int, int>> wal
 // (2, 2) placed only while flag 20 is clear, whose look (101) names variable 0x4020.
 class TestSource final : public sim::FieldSource {
 public:
+	// Zones 5 and 6, on grid 2 too, hold only listed people.
 	Result<std::uint16_t> gridOf(std::uint16_t zone) override {
-		if (zone > 3)
+		if (zone > 6)
 			return std::unexpected(rom::Error{"no zone " + std::to_string(zone)});
 		return static_cast<std::uint16_t>(zone < 2 ? zone : 2);
 	}
@@ -100,7 +101,7 @@ public:
 		return std::vector<formats::Warp>{};
 	}
 	Result<std::vector<formats::Person>> people(std::uint16_t zone) override {
-		if (zone > 3)
+		if (zone > 6)
 			return std::unexpected(rom::Error{"no zone " + std::to_string(zone)});
 		if (zone != 0)
 			return std::vector<formats::Person>{};
@@ -145,6 +146,23 @@ public:
 		rooms[0].rects = {{30, 30, 1, 1}, {12, 18, 2, 1}};
 		rooms[0].blocking = {{{0}, {0, 1}, {}, {}}};
 		return rooms;
+	}
+	// Zone 5's listed people, then zone 6's, the next zone, which zone 5 puts up too; no other zone has a list.
+	Result<std::vector<sim::ListedRecord>> listedPeople(std::uint16_t zone) override {
+		using sim::ListedWhen;
+		const auto record = [](ListedWhen when, std::uint16_t value, std::uint16_t id, std::uint16_t x) {
+			formats::Person e;
+			e.id = id, e.look = 84, e.x = x, e.z = 4, e.script = 7;
+			return sim::ListedRecord{when, value, e};
+		};
+		if (zone == 5)
+			return std::vector<sim::ListedRecord>{
+				record(ListedWhen::Always, 0, 128, 4), record(ListedWhen::ProgressIs, 2, 129, 5),
+				record(ListedWhen::ProgressIs, 3, 129, 6), record(ListedWhen::Added, 0, 130, 7),
+				record(ListedWhen::BitSet, 1, 131, 8), record(ListedWhen::BitSet, 3, 132, 9)};
+		if (zone == 6)
+			return std::vector<sim::ListedRecord>{record(ListedWhen::Always, 0, 133, 40)};
+		return std::vector<sim::ListedRecord>{};
 	}
 	// Zone 0: Entry 5 and Start 0x10006 (its low half is the number), then rows; zone 1 none; zone 2 unreadable.
 	Result<formats::LevelScripts> levelScripts(std::uint16_t zone) override {
@@ -718,6 +736,62 @@ void walkways() {
 }
 
 // The first entry of a kind gives its number; rows give the first whose variable holds its value, read as operands.
+// Zone 5's listed people (field-movement.md, Listed people): those whose condition holds, the first record of an id,
+// and the next zone's; then 785 adds one only it puts up and 786 takes one away.
+void listedPeople() {
+	Run r;
+	PT_CHECK(script::setVariable(r.scripts, sim::kProgressVariable, 3).has_value());
+	auto p = r.world.people(5, r.scripts);
+	PT_CHECK(p.has_value());
+	if (!p)
+		return;
+	std::vector<std::pair<std::uint16_t, std::int32_t>> got;
+	for (const sim::Person &q : *p)
+		got.emplace_back(q.id, q.x);
+	PT_CHECK((got == std::vector<std::pair<std::uint16_t, std::int32_t>>{{128, 4}, {129, 6}, {131, 8}, {133, 40}}));
+	PT_CHECK((*p)[1].index == sim::kFirstListedIndex + 2 && (*p)[3].index == sim::kFirstListedIndex + 6);
+
+	r.state.zone = 5;
+	r.state.people = *p;
+	r.scripts.listedPeople = {{130, false}, {128, false}, {140, false}, {131, true}};
+	PT_CHECK(r.world.place(r.state, r.scripts).has_value() && r.scripts.listedPeople.empty());
+	const auto count = [&](std::uint16_t id) { return std::ranges::count(r.state.people, id, &sim::Person::id); };
+	PT_CHECK(count(130) == 1 && count(128) == 1 && count(131) == 0 && count(140) == 0);
+	PT_CHECK(r.state.people.back().x == 7 && r.state.people.back().index == sim::kFirstListedIndex + 3);
+}
+
+// Overlay 9's table: two zones, the second with a list that ends at once; then damage.
+void listedTable() {
+	constexpr std::uint32_t base = 0x02000000;
+	std::vector<std::uint8_t> code(sim::kListedTable + 0x100);
+	const auto put32 = [&](std::size_t at, std::uint32_t v) {
+		for (std::size_t i = 0; i < 4; ++i)
+			code[at + i] = static_cast<std::uint8_t>(v >> (8 * i));
+	};
+	const std::size_t list = sim::kListedTable + 0x20, record = sim::kListedTable + 0x40, empty = list + 8;
+	put32(sim::kListedTable, 579), put32(sim::kListedTable + 4, base + static_cast<std::uint32_t>(list));
+	put32(sim::kListedTable + 8, 580), put32(sim::kListedTable + 12, base + static_cast<std::uint32_t>(empty));
+	put32(list, base + static_cast<std::uint32_t>(record));
+	code[record] = 2, code[record + 2] = 1;                // kind 2, bit 1
+	code[record + 8] = 128, code[record + 10] = 84;        // id 128, look 84
+	code[record + 0x20] = 75, code[record + 0x22] = 68;    // tile (75, 68)
+	code[record + 0x26] = 0x81;                            // height 0x810000
+	auto t = sim::parseListed(code, base);
+	PT_CHECK(t && t->size() == 2 && t->at(580).empty() && t->at(579).size() == 1);
+	if (t && t->contains(579) && t->at(579).size() == 1) {
+		const sim::ListedRecord &r = t->at(579)[0];
+		PT_CHECK(r.when == sim::ListedWhen::BitSet && r.value == 1 && r.person.id == 128 && r.person.look == 84);
+		PT_CHECK(r.person.x == 75 && r.person.z == 68 && r.person.height == 0x81);
+	}
+	auto bad = code;
+	bad[record] = 9;  // no such kind
+	PT_CHECK(!sim::parseListed(bad, base));
+	bad = code;
+	put32(list, base + static_cast<std::uint32_t>(code.size()) - 4);  // a record past the end
+	PT_CHECK(!sim::parseListed(code, base));
+	PT_CHECK(!sim::parseListed(std::span(code).first(sim::kListedTable + 4), base));  // the table cut short
+}
+
 void levelScripts() {
 	Run r;
 	using sim::LevelKind;
@@ -1070,6 +1144,18 @@ void playersRom() {
 	}
 	std::printf("field_test: player's ROM: %zu people placed in a new game, %zu with no ground\n", placed, groundless);
 	PT_CHECK(failedZones == 0 && placed > 1000);
+	// Zone 579 with 0x4055 at 0 puts up its listed 128-130 at their tiles, facing up, and zone 580's 135-143, but not
+	// 131-133, which only 785 adds (tools/harness/field_listed_people.py).
+	auto distortion = world.people(579, script::ScriptState{});
+	PT_CHECK(distortion.has_value());
+	if (distortion) {
+		std::vector<std::uint16_t> ids;
+		for (const sim::Person &q : *distortion)
+			ids.push_back(q.id);
+		PT_CHECK((ids == std::vector<std::uint16_t>{128, 129, 130, 135, 136, 137, 138, 139, 140, 141, 142, 143}));
+		const sim::Person &first = distortion->front();
+		PT_CHECK(first.x == 75 && first.z == 68 && first.facing == Facing::Up);
+	}
 	// Talking to the rival's mother (zone 412, at (4, 6)) from below starts script file 1053, entry 0, as the
 	// harness shows (game-scripts.md).
 	FieldState house{412, 4, 7, 0, Facing::Up, Motion::Stand, 0, 0, 1};
@@ -1807,6 +1893,8 @@ int main() {
 	walkways();
 	walkwayTables();
 	levelScripts();
+	listedPeople();
+	listedTable();
 	height();
 	warps();
 	people();

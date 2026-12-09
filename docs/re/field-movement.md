@@ -446,6 +446,47 @@ zone from a new game, 40 zones' scripts fail so: 34 on a command with no meaning
 bits (O132), 2 on 568's kinds with no check (O60), 1 on 447 with no save. Not made: the frames a border crossing adds to the step (O32), and the wait for the fade
 and the door's walk, which play does not model (O25).
 
+## Listed people
+
+The Distortion World's zones 573-577 and 579-583 have people outside their event files: commands 785 and 786 add and
+remove them ([game-scripts.md](game-scripts.md), Commands 785 and 786), and the zone's load puts some up. Overlay 9
+(loaded at 0x02249960) holds the table at 0x02252EB4: pairs of a u32 zone and a pointer, ended by a null pointer. Each
+pointer leads to a null-ended list of pointers to 0x28-byte records (records are shared between lists):
+
+| Offset | Size | Meaning |
+|---|---|---|
+| +0x00 | 2 | When the person is up, the kind (below) |
+| +0x02 | 2 | The kind's value |
+| +0x04 | 2 | 1: a pose of the overlay's for the person, with +0x06 its parameter; 0 in every record (`guess`) |
+| +0x08 | 32 | A person as in an event file ([events.md](events.md)): id, look, movement, kind, flag, script, facing, ..., tile x and z at +0x20 and +0x22, height (s32 16.16) at +0x24 |
+
+The kinds: 0 always; 1 and 2 while a bit (the value) of the Distortion World's own progress word is clear or set; 3, 4
+and 5 while variable 0x4055 is equal to, at most or at least the value; 6 only when 785 adds it, never at the load; 7 a
+flag test (`guess`; no record has it); 8 while variable 0x405B is the value. A record whose condition holds is put up
+unless its flag is set, as an event file's person; of the records with one id, the first that holds. The ROM's 10
+zones' lists hold 45 entries.
+
+`confirmed` by `tools/harness/field_listed_people.py`, from the house state with a warp (190) to the zone after setting
+0x4055:
+- zone 579 with 0x4055 0 puts up 128-130 (kind 2, bits 0-2) at their records' tiles (75, 68), (98, 67) and (86, 56),
+  facing up, and the tile height is the record's height / 0x8000 (258 for 0x810000); 131-133 (kind 6) are not up;
+- `785 131` puts 131 up at its record's (86, 58), height 226 (0x710000);
+- in zone 580, 0x4055 at 6 puts 134 up at (85, 80) facing up, and at 7 at (84, 84) facing right: kind 3's two records
+  of one id;
+- entering 579 also puts up zone 580's 135-143 (kind 0), and entering 580 puts up 581's 129 (kind 4, 0x4055 at most
+  8): the zone's list and the next zone's are both loaded. Zone 580's kind-2 records (bits 3-8 and 13-15) are not up,
+  so after a warp from the house state the progress word has bits 0-2 set and those clear.
+
+The explainer named the table, the creator and the conditions (`likely`; the table's lists of pointers were read
+from the ROM, the explainer's answer had them as lists of records). Not settled: where the progress word is kept and
+what sets it, what the status bits the overlay sets on these people change (blocking, the floors on walls), 785's
+frame before a new person is drawn, and 785's status 0x40000 in zone 580 for 135-143.
+
+In the engine (`sim::parseListed`, `FieldWorld::listed`): the zone's records then the next zone's are placed with the
+event file's people, the progress word taken as bits 0-2 set (`kDistortionBits`); 785 and 786 change them in
+`FieldWorld::place`. A listed person's index is `kFirstListedIndex` plus its place in those records, and talking to one
+runs its record's script.
+
 ## In the engine
 
 - `src/sim/field.*`: the state (`sim::FieldState`: zone, tile x and z on the zone's grid, height y in 20.12, facing,
