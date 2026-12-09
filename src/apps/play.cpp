@@ -641,6 +641,10 @@ rom::Result<MessageBuffers> Game::buffersOf(const script::ScriptState &scripts) 
 	MessageBuffers out;
 	for (std::size_t n = 0; n < scripts.buffers.size(); ++n) {
 		const script::Text kind = scripts.buffers[n];
+		if (kind == script::Text::PaddedNumber) {
+			out[n] = paddedDigits(scripts.bufferNumbers[n]);
+			continue;
+		}
 		if (kind == script::Text::Number) {
 			std::uint32_t value = scripts.bufferValues[n];
 			do {
@@ -826,6 +830,12 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 								  : std::span<const formats::PartyMember>{};
 	told.partyEventSlots = partyEventSlots(wild_.party, saved);
 	told.partyBadSlots = partyBadSlots(wild_.party, saved);
+	// 644's count: the started save's list before its first 0xFF, or a new game's 0; Unown caught in play are not added
+	// (O139).
+	told.unownSeen = startSave_ ? static_cast<std::uint8_t>(std::ranges::find(startSave_->unownSeen,
+																			   formats::noUnownForm) -
+															startSave_->unownSeen.begin())
+								: std::uint8_t{0};
 	// No prop of 573's trips is near: play draws no ship or boat (O137).
 	told.sailProps = std::uint8_t{0};
 	if (scripts.gender < script::kLookGenders) {
@@ -1912,6 +1922,22 @@ std::uint8_t partyEventSlots(std::span<const sim::battle::Battler> party, std::s
 std::uint8_t partyBadSlots(std::span<const sim::battle::Battler> party, std::span<const formats::PartyMember> saved) {
 	constexpr std::uint16_t kBadBit = 0x04;  // the entry's word at + 4 (game-scripts.md, Command 695)
 	return savedSlots(party, saved, [](const formats::PartyMember &m) { return (m.flags & kBadBit) != 0; });
+}
+
+std::vector<std::uint16_t> paddedDigits(const script::BufferNumber &number) {
+	constexpr std::uint16_t kDigitZero = 0x121, kSpace = 0x1E2;  // the font's '0' and space (text.md, Characters)
+	constexpr std::uint32_t kBase = 10;
+	std::vector<std::uint16_t> out;
+	std::uint32_t value = number.value;
+	do {
+		out.insert(out.begin(), static_cast<std::uint16_t>(kDigitZero + value % kBase));
+		value /= kBase;
+	} while (value != 0);
+	if (number.pad != script::NumberPad::None && out.size() < number.digits) {
+		const std::uint16_t fill = number.pad == script::NumberPad::Spaces ? kSpace : kDigitZero;
+		out.insert(out.begin(), number.digits - out.size(), fill);
+	}
+	return out;
 }
 
 bool serveAtOnce(script::ScriptState &scripts) {

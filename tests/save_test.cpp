@@ -169,6 +169,19 @@ void extraSaveBit() {
 	PT_CHECK(s && s->extraSaveMade);
 }
 
+// 644's list: the Unown forms seen at block 0 + 0x1434 (section 7 + 0x10C; game-scripts.md, Command 644).
+void unownList() {
+	Blob c = chip();
+	c[saveHalfSize + 0x1434] = 5;
+	c[saveHalfSize + 0x1435] = 0;
+	c[saveHalfSize + 0x1436] = formats::noUnownForm;
+	c[saveHalfSize + 0x1434 + formats::unownForms - 1] = 27;
+	seal(c, 1, 0, 1);
+	auto s = formats::readSave(c);
+	PT_CHECK(s && s->unownSeen[0] == 5 && s->unownSeen[1] == 0 && s->unownSeen[2] == formats::noUnownForm &&
+			 s->unownSeen[formats::unownForms - 1] == 27);
+}
+
 void picksTheNewerHalf() {
 	Blob c = chip();
 	fillHalf(c, 0, 9999, 2);
@@ -488,6 +501,7 @@ int main() {
 	readsBack();
 	picksTheNewerHalf();
 	extraSaveBit();
+	unownList();
 	writes();
 	boxes();
 	refuses();

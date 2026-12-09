@@ -106,6 +106,9 @@ void closeGoodsShop(script::ScriptState &scripts);
 // player, no ship drawn (O137); 437's records screen and 712's Battle Frontier record close, none drawn (O138, O140).
 // Returns whether 726 asked for the extra save data, which then counts as made, nothing written (O133).
 [[nodiscard]] bool serveAtOnce(script::ScriptState &scripts);
+// 757's number as the font's codes (game-scripts.md, Command 757): its decimal digits, after spaces or zeros up to its
+// count of digits. The script runner refuses more digits than the count.
+[[nodiscard]] std::vector<std::uint16_t> paddedDigits(const script::BufferNumber &number);
 // 811's event bits (script::Input::partyEventSlots): bit X when party member X is in `saved` (by personality) with bit
 // 0 of its section B + 0x18 set. A member play caught or was given is not in the save, so it has none (O132).
 [[nodiscard]] std::uint8_t partyEventSlots(std::span<const sim::battle::Battler> party,

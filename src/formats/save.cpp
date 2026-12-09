@@ -15,6 +15,7 @@ using rom::le32;
 // Block 0 (docs/re/saves.md).
 constexpr std::size_t nameAt = 0x68, trainerIdAt = 0x78, moneyAt = 0x7C, genderAt = 0x80, badgesAt = 0x82, lookAt = 0x83;
 constexpr std::size_t playTimeAt = 0x8A;  // hours u16, minutes, seconds (docs/re/saves.md)
+constexpr std::size_t unownSeenAt = 0x1434;  // section 7 (block 0 + 0x1328) + 0x10C
 constexpr std::size_t dexCaughtAt = 0x132C, dexSeenAt = 0x136C, dexGivenAt = 0x1642, dexNationalAt = 0x1643;
 constexpr std::size_t optionsAt = 0x64, regionAt = 0x81, startedAt = 0x34, fameEnteredAt = 0x3C, cardCaseAt = 0x5B88, recordsAt = 0x61B0,
                       starValuesAt = 0x68E0, starWordAt = 0x3CE8, storeAt = 0x4470;
@@ -88,6 +89,7 @@ Result<void> readBlockInto(Bytes b, Save &s) {
 	s.playSeconds = b[playTimeAt + 3];
 	std::copy_n(b.begin() + dexCaughtAt, dexBytes, s.dexCaught.begin());
 	std::copy_n(b.begin() + dexSeenAt, dexBytes, s.dexSeen.begin());
+	std::copy_n(b.begin() + unownSeenAt, unownForms, s.unownSeen.begin());
 	s.dexGiven = b[dexGivenAt];
 	s.dexNational = b[dexNationalAt];
 	s.profileMark = (b[profileFlagsAt] & profileMarkBit) != 0;

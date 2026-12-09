@@ -144,6 +144,9 @@ std::array<std::uint8_t, partyEntrySize> writePartyMember(const PartyMember &m);
 
 // The Pokédex's caught and seen bits (saves.md, Pokédex): species n at bit (n - 1) % 8 of byte (n - 1) / 8.
 inline constexpr std::size_t dexBytes = 0x40;
+// The Unown forms the Pokédex has seen, in the order first seen, 0xFF after the last (game-scripts.md, Command 644).
+inline constexpr std::size_t unownForms = 28;
+inline constexpr std::uint8_t noUnownForm = 0xFF;
 
 struct Save {
 	std::size_t half = 0;  // the half read: 0 or 1
@@ -160,6 +163,7 @@ struct Save {
 	std::uint16_t playHours = 0;  // the play time (saves.md)
 	std::uint8_t playMinutes = 0, playSeconds = 0;
 	std::array<std::uint8_t, dexBytes> dexCaught{}, dexSeen{};
+	std::array<std::uint8_t, unownForms> unownSeen{};  // section 7 + 0x10C (read only)
 	// The Pokédex section's bytes + 0x31A (given) and + 0x31B (the national order), and bit 0x02 of the profile's
 	// byte + 0x1D (pokedex.md, The save).
 	std::uint8_t dexGiven = 0, dexNational = 0;

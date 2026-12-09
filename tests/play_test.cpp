@@ -307,6 +307,23 @@ void eventSlots() {
 	PT_CHECK(apps::partyBadSlots(party, saved) == 0x01 && apps::partyBadSlots(party, {}) == 0);
 }
 
+// 757's numbers as the harness saw them: 1234 in 6 with spaces and with zeros, 120,000 in 6, and 1234 unpadded (O136).
+void paddedNumbers() {
+	using script::NumberPad;
+	constexpr std::uint16_t zero = 0x121, space = 0x1E2;
+	const auto digits = [&](std::initializer_list<int> ds) {
+		std::vector<std::uint16_t> out;
+		for (const int d : ds)
+			out.push_back(d < 0 ? space : static_cast<std::uint16_t>(zero + d));
+		return out;
+	};
+	PT_CHECK(apps::paddedDigits({1234, 6, NumberPad::Spaces}) == digits({-1, -1, 1, 2, 3, 4}));
+	PT_CHECK(apps::paddedDigits({1234, 6, NumberPad::Zeros}) == digits({0, 0, 1, 2, 3, 4}));
+	PT_CHECK(apps::paddedDigits({120000, 6, NumberPad::Spaces}) == digits({1, 2, 0, 0, 0, 0}));
+	PT_CHECK(apps::paddedDigits({1234, 6, NumberPad::None}) == digits({1, 2, 3, 4}));
+	PT_CHECK(apps::paddedDigits({0, 3, NumberPad::None}) == digits({0}));
+}
+
 // The battle's outcomes as the game's words: a catch 4 and a run 5 (tools/harness/view_battle_caught.py).
 void battleWords() {
 	PT_CHECK(apps::battleResult(sim::wild::Outcome::Won) == 1 && apps::battleResult(sim::wild::Outcome::Lost) == 2);
@@ -2403,6 +2420,7 @@ void playersRom() {
 	goodsShopClosed();
 	servedAtOnce();
 	eventSlots();
+	paddedNumbers();
 	marshStepped();
 	battleWords();
 	walkwayPlaced();
