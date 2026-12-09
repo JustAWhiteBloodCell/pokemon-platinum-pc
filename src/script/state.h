@@ -481,6 +481,11 @@ inline constexpr std::size_t kAccessoryIds = 61, kAccessoryLimit = 100, kBackdro
 inline constexpr std::uint8_t kAccessoryMax = 9, kBackdropNotOwned = 0x12;
 // The trainer score's cap (game-scripts.md, Command 608).
 inline constexpr std::uint32_t kScoreMax = 99'999'999;
+// A timed run of 595 (game-scripts.md, Command 595): its flag, the score event its end adds, and the seconds past which
+// its bonus is 0. Seconds are whole: frames x kCyclesAFrame / kArm9Clock, as the game's tick count gives them.
+inline constexpr std::uint16_t kTimedRunFlag = 0x979, kTimedRunEvent = 17;
+inline constexpr std::uint16_t kTimedRunSeconds = 1000, kTimeBonusPerSecond = 2;
+inline constexpr std::uint64_t kCyclesAFrame = 560'190, kArm9Clock = 33'513'982;
 // The game record that holds the trainer score; ScriptState keeps it in `score`, and a save stores it here.
 inline constexpr std::size_t kScoreRecord = 1;
 // The game records (trainer-card.md, Records; game-scripts.md, Command 485): ids below kWideRecords are u32, the rest
@@ -868,6 +873,10 @@ struct ScriptState {
 	}();
 	// The trainer score (game record 1), which 608 adds to.
 	std::uint32_t score = 0;
+	// Frames since 595 started a timed run, until 595 ends it (game-scripts.md, Command 595); none with no run.
+	std::optional<std::uint32_t> timedRun;
+	// What 595 last gave for its run's time, (kTimedRunSeconds - seconds) x 2, or 0 (RAM 0x021C07FC + 0x48).
+	std::uint16_t timeBonus = 0;
 	// The game records, which 485 adds to; record 1 is kept in `score`.
 	std::array<std::uint32_t, kRecordCount> records{};
 	// The badges 348 gave, a bit each, for whoever holds the badges to add and clear; 347 counts them as held.

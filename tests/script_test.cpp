@@ -28,7 +28,7 @@ namespace cmd = formats::command;
 constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 18, setFlag = 30, clearFlag = 31, testFlag = 32,
 						setFlagAt = 35, testFlagAt = 37, add = 38, subtract = 39, setNumber = 40, copy = 41,
 						setValue = 42, showMessage = 44, waitPress = 49, waitKey = 48, closeMessage = 52, dropWindow = 53, playerTile = 105, startFade = 188, waitFade = 189, countDown = 3,
-						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, removePerson = 101, setMovement = 109, openStarters = 180, takeStarter = 181, restartField = 161, blankScreens = 337, bufferOtherName = 207, readStarter = 222, rivalBattle = 293, givePokemon = 150, bufferRivalStarter = 220, pauseMovement = 98, resumeMovement = 99, playMusic = 80, partyMemberSpecies = 408, bufferNumber = 213, makeStandIn = 776, dropStandIn = 777, setUpList = 68, partyCount = 375, memberWithMove = 154, bufferMemberName = 214, cutIn = 197, startBreak = 670, surf = 192, waterfall = 193, rockClimb = 191, flash = 195, defog = 196, strengthFlag = 463, flashFlag = 464, defogFlag = 465, readCompanion = 352, setCompanion = 353, readFame = 358, setFame = 359, giveWatch = 305, hasWatch = 306, addWatchApp = 307, hasWatchApp = 308, addListOption = 70, showList = 71, regionalSeenCount = 286, markSection12 = 674, giveJournal = 460, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, setTemplateFacing = 393, randomBelow = 439, showMessageBy = 45, anyVirus = 281, clearCompanion = 354, moveWarp = 394, playOnPlayer7 = 87, fadeMusic = 84, unfadeMusic = 85, resetSpecialSlot = 754, recordUsed = 302, checkHeaps = 787, restartMusic = 82, menuFromRight = 826, menuFromBottom = 827, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, addValuesOption = 669, showMenu = 67, setFlagNamed = 34, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, giveBadge = 348, addScore = 608, addScoreToo = 778, moveSign = 395, bufferAccessory = 609, bike = 200, weekday = 564, hour = 616, bufferLook = 217, bufferLooks = 340, lookClass = 341, setLook = 342, lookId = 668, bufferClass = 836, clearBuffer = 838, hatchedCount = 410, keepPerson = 108, loadTrade = 550, tradeWanted = 552, makeTrade = 553, endTrade = 554, openPartyPick = 677, partyPick = 403, firstNotEgg = 583, friendship = 441, wildBattle = 701, storeRoom = 133, section12Count = 586, resetGym = 713, turnGym = 714, bufferMemberSpecies = 208, bufferAppName = 215, bufferFloor = 839, bufferAccessoryWithArticle = 835, partyHasSpecies = 448, makeFocus = 102, dropFocus = 103, raisePeople = 817, unshowRaised = 818, giveEgg = 151, notPlayersMember = 409, countRecord = 485, recordMember = 696, nameMember = 187, openPlainPick = 401, resetLift = 369, resetWater = 367, pressWaterSwitch = 368, setUpLift = 603, rideLift = 604, clearMapBlock = 372, badgeCount = 349, seenCount = 288, onBicycle = 199, previousZone = 512, floorFrom = 284, openMoneyBox = 114, closeMoneyBox = 115, redrawMoneyBox = 116, openCoinBox = 117, closeCoinBox = 118, redrawCoinBox = 119, setRespawn = 332, photoUsed = 303, hasMoney = 113, eggWaiting = 447, freeBoxSlots = 594, visitMarsh = 514, marshCatches = 795, condition = 641, openGoodsShop = 329, openShop330 = 330, drawWeather = 717, propAnimation = 572, shake = 671, undergroundCountA = 659, undergroundCountB = 646, undergroundCountC = 647, undergroundCountD = 648, storeVisits = 638,
+						changePlayer = 203, applyPlayer = 204, giveItem = 123, takeItem = 124, bagRoom = 125, bagHas = 126, removePerson = 101, setMovement = 109, openStarters = 180, takeStarter = 181, restartField = 161, blankScreens = 337, bufferOtherName = 207, readStarter = 222, rivalBattle = 293, givePokemon = 150, bufferRivalStarter = 220, pauseMovement = 98, resumeMovement = 99, playMusic = 80, partyMemberSpecies = 408, bufferNumber = 213, makeStandIn = 776, dropStandIn = 777, setUpList = 68, partyCount = 375, memberWithMove = 154, bufferMemberName = 214, cutIn = 197, startBreak = 670, surf = 192, waterfall = 193, rockClimb = 191, flash = 195, defog = 196, strengthFlag = 463, flashFlag = 464, defogFlag = 465, readCompanion = 352, setCompanion = 353, readFame = 358, setFame = 359, giveWatch = 305, hasWatch = 306, addWatchApp = 307, hasWatchApp = 308, addListOption = 70, showList = 71, regionalSeenCount = 286, markSection12 = 674, giveJournal = 460, addJournal = 461, addRecord = 566, recordRoom = 568, playerFacing = 445, showPeople = 813, unshowPeople = 814, unshowLifted = 825, liftPerson = 824, placePerson = 391, moveTemplate = 390, countStars = 702, pickWarps = 645, timeOfDay = 438, addPerson = 100, warpPlayer = 190, setTemplateMovement = 392, nothing505 = 505, countFitBut = 411, stopMusic = 81, setTemplateFacing = 393, randomBelow = 439, showMessageBy = 45, anyVirus = 281, clearCompanion = 354, moveWarp = 394, playOnPlayer7 = 87, fadeMusic = 84, unfadeMusic = 85, resetSpecialSlot = 754, recordUsed = 302, checkHeaps = 787, restartMusic = 82, menuFromRight = 826, menuFromBottom = 827, markSpot = 812, openShop = 328, openBadgeShop = 327, setUpMenu = 64, setUpOwnMenu = 65, addOption = 66, addValuesOption = 669, showMenu = 67, setFlagNamed = 34, isMachine = 127, itemPocket = 128, healParty = 334, hasBadge = 347, giveBadge = 348, addScore = 608, addScoreToo = 778, timedRun = 595, moveSign = 395, bufferAccessory = 609, bike = 200, weekday = 564, hour = 616, bufferLook = 217, bufferLooks = 340, lookClass = 341, setLook = 342, lookId = 668, bufferClass = 836, clearBuffer = 838, hatchedCount = 410, keepPerson = 108, loadTrade = 550, tradeWanted = 552, makeTrade = 553, endTrade = 554, openPartyPick = 677, partyPick = 403, firstNotEgg = 583, friendship = 441, wildBattle = 701, storeRoom = 133, section12Count = 586, resetGym = 713, turnGym = 714, bufferMemberSpecies = 208, bufferAppName = 215, bufferFloor = 839, bufferAccessoryWithArticle = 835, partyHasSpecies = 448, makeFocus = 102, dropFocus = 103, raisePeople = 817, unshowRaised = 818, giveEgg = 151, notPlayersMember = 409, countRecord = 485, recordMember = 696, nameMember = 187, openPlainPick = 401, resetLift = 369, resetWater = 367, pressWaterSwitch = 368, setUpLift = 603, rideLift = 604, clearMapBlock = 372, badgeCount = 349, seenCount = 288, onBicycle = 199, previousZone = 512, floorFrom = 284, openMoneyBox = 114, closeMoneyBox = 115, redrawMoneyBox = 116, openCoinBox = 117, closeCoinBox = 118, redrawCoinBox = 119, setRespawn = 332, photoUsed = 303, hasMoney = 113, eggWaiting = 447, freeBoxSlots = 594, visitMarsh = 514, marshCatches = 795, condition = 641, openGoodsShop = 329, openShop330 = 330, drawWeather = 717, propAnimation = 572, shake = 671, undergroundCountA = 659, undergroundCountB = 646, undergroundCountC = 647, undergroundCountD = 648, storeVisits = 638,
 						zoneNumber = 513, healMachine = 571, playCry = 76, holdPeople = 96, releasePeople = 97, facePlayer = 104,
 						bufferPlayerName = 205, bufferItem = 209, bufferItemWithArticle = 828, bufferMachineMove = 211, bufferPocket = 210, isPlate = 679, getGender = 333, getStartedIndex = 228,
 						callScript = 20, endCalled = 21, getMovement = 685,
@@ -976,6 +976,43 @@ void flow() {
 		script::ScriptState pastTable, noTable;
 		PT_CHECK(script::start(pastTable, one(pastf), {0, 0, 0}) && !script::step(pastTable, commands, one(pastf), in));
 		PT_CHECK(script::start(noTable, one(scoreFile), {0, 0, 0}) && !script::step(noTable, commands, one(scoreFile), {}));
+	}
+	// 595 0 starts a timed run and sets flag 0x979; 595 1 clears the flag, gives the bonus for the whole seconds the run
+	// took (frames x 560,190 / 33,513,982) and adds event 17 to the score; another value, or no points table, is refused
+	// (tools/harness/script_timed_run.py).
+	{
+		std::array<std::uint16_t, 18> pointsTable{};
+		pointsTable[script::kTimedRunEvent] = 10;
+		script::Input in;
+		in.scorePoints = pointsTable;
+		const auto run = [&](std::uint16_t first, int frames, const script::Input &with) {
+			Builder tb(1);
+			tb.entry(0);
+			tb.op(timedRun).u16(first).op(cmd::end);
+			const Blob tf = tb.done();
+			Builder eb(1);
+			eb.entry(0);
+			eb.op(timedRun).u16(1).op(cmd::end);
+			const Blob ef = eb.done();
+			script::ScriptState ts;
+			if (!script::start(ts, one(tf), {0, 0, 0}) || !script::step(ts, commands, one(tf), with)) {
+				return std::optional<std::tuple<bool, std::uint16_t, std::uint32_t, bool>>{};
+			}
+			const bool flagged = script::flag(ts, script::kTimedRunFlag).value_or(false);
+			for (int frame = 0; frame < frames; ++frame) {
+				PT_CHECK(script::step(ts, commands, one(tf), with));
+			}
+			PT_CHECK(script::load(script::save(ts)) == ts);
+			if (!script::start(ts, one(ef), {0, 0, 0}) || !script::step(ts, commands, one(ef), with)) {
+				return std::optional<std::tuple<bool, std::uint16_t, std::uint32_t, bool>>{};
+			}
+			return std::optional{std::tuple{flagged, ts.timeBonus, ts.score, script::flag(ts, script::kTimedRunFlag).value_or(true)}};
+		};
+		// 122 frames between them is 2.04 seconds, and 1202 is 20.09.
+		PT_CHECK((run(0, 121, in) == std::tuple{true, std::uint16_t{1996}, std::uint32_t{10}, false}));
+		PT_CHECK((run(0, 1201, in) == std::tuple{true, std::uint16_t{1960}, std::uint32_t{10}, false}));
+		PT_CHECK((run(1, 0, in) == std::tuple{false, std::uint16_t{0}, std::uint32_t{20}, false}));
+		PT_CHECK(!run(2, 0, in) && !run(0, 0, {}));
 	}
 	// 485 counts a game record (a plain number) one more, up to its cap; a record past the 0x94, or no caps, is refused.
 	{

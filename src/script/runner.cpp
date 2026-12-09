@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <format>
+#include <limits>
 #include <utility>
 
 namespace pt::script {
@@ -508,6 +509,9 @@ Result<void> step(ScriptState &state, const Commands &commands, const Files &fil
 		++state.board->frames >= (state.board->request == boardRequest::kBuild ? 1 : kBoardFrames)) {
 		state.board->request = boardRequest::kNone;
 		state.board->frames = 0;
+	}
+	if (state.timedRun && *state.timedRun != std::numeric_limits<std::uint32_t>::max()) {
+		++*state.timedRun;
 	}
 	for (Door &d : state.doors) {
 		if (d.animation != kDoorStill && d.elapsed < kDoorFrames) {

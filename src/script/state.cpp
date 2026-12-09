@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 107;
+constexpr std::uint32_t kVersion = 108;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -495,6 +495,9 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.whiteOut ? 1 : 0, 1);
 	put(out, s.badgesGiven, 1);
 	put(out, s.score, 4);
+	put(out, s.timedRun ? 1 : 0, 1);
+	put(out, s.timedRun.value_or(0), 4);
+	put(out, s.timeBonus, 2);
 	for (const std::uint32_t r : s.records) {
 		put(out, r, 4);
 	}
@@ -1229,6 +1232,14 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	s.whiteOut = whiteOut == 1;
 	s.badgesGiven = static_cast<std::uint8_t>(r.get(1));
 	s.score = static_cast<std::uint32_t>(r.get(4));
+	const auto timing = r.get(1), timedFrames = r.get(4), bonus = r.get(2);
+	if (timing > 1 || bonus > kTimedRunSeconds * kTimeBonusPerSecond) {
+		return fail("the script state has a bad timed run");
+	}
+	if (timing == 1) {
+		s.timedRun = static_cast<std::uint32_t>(timedFrames);
+	}
+	s.timeBonus = static_cast<std::uint16_t>(bonus);
 	for (std::size_t id = 0; id < s.records.size(); ++id) {
 		s.records[id] = static_cast<std::uint32_t>(r.get(4));
 	}

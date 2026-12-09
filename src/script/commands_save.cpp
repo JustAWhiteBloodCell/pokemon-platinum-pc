@@ -553,6 +553,36 @@ Commands::Meaning addScore(Command command) {
 	return [command](Machine &m) -> Result<Flow> { return onAddScore(m, command); };
 }
 
+// 595 (game-scripts.md, Command 595): a value, 0 to start a timed run, 1 to end it. The end works out the bonus from
+// the whole seconds the run took and adds kTimedRunEvent to the score; another value is refused.
+Result<Flow> onTimedRun(Machine &m) {
+	constexpr std::uint16_t kStart = 0, kEnd = 1;
+	auto v = values<1>(m);
+	if (!v) {
+		return std::unexpected(v.error());
+	}
+	ScriptState &s = m.state();
+	if ((*v)[0] == kStart) {
+		s.timedRun = 0;
+		return setFlag(s, kTimedRunFlag, true).transform([] { return Flow::Continue; });
+	}
+	if ((*v)[0] != kEnd) {
+		return fail(std::format("595 with {}: only 0 and 1 are known", (*v)[0]));
+	}
+	const auto &points = m.input().scorePoints;
+	if (points.size() <= kTimedRunEvent) {
+		return fail("595 asks for the score's points, and no code is given here");
+	}
+	const std::uint64_t seconds =
+		s.timedRun ? std::uint64_t{*s.timedRun} * kCyclesAFrame / kArm9Clock : std::uint64_t{kTimedRunSeconds};
+	s.timeBonus = seconds < kTimedRunSeconds
+					  ? static_cast<std::uint16_t>((kTimedRunSeconds - seconds) * kTimeBonusPerSecond)
+					  : std::uint16_t{0};
+	s.timedRun.reset();
+	s.score = std::min(s.score + std::uint32_t{points[kTimedRunEvent]}, kScoreMax);
+	return setFlag(s, kTimedRunFlag, false).transform([] { return Flow::Continue; });
+}
+
 // 300, 301, 397-400, 600, 601, 705 and 706: the field menu's SAVE script (game-scripts.md, the SAVE script).
 Result<std::uint16_t> saveStatusAnswer(Machine &m) {
 	if (!m.input().saveStatus) {
@@ -590,6 +620,7 @@ void addSaveCommands(Commands &c) {
 	c.set(Command::GiveBackdrop, onGiveBackdrop);
 	c.set(Command::AddScore, addScore(Command::AddScore));
 	c.set(Command::AddScoreToo, addScore(Command::AddScoreToo));
+	c.set(Command::TimedRun, onTimedRun);
 	c.set(Command::AddRecord, onAddRecord);
 	c.set(Command::CountRecord, onCountRecord);
 	c.set(Command::AddToRecord, onAddToRecord);
