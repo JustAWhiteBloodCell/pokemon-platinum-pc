@@ -276,6 +276,7 @@ enum class Command : std::uint16_t {
 	ShowRecords = 437,
 	UnownSeenCount = 644,
 	ShowFrontierRecord = 712,
+	AddScoreToo = 778,
 	HasBadEgg = 695,
 	HasEventMember = 811,
 	SetUpLift = 603,

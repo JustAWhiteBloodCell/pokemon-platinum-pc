@@ -531,21 +531,26 @@ Result<Flow> onAddToRecord(Machine &m) {
 	return Flow::Continue;
 }
 
-Result<Flow> onAddScore(Machine &m) {
+Result<Flow> onAddScore(Machine &m, Command command) {
 	auto event = m.u16();
 	if (!event) {
 		return std::unexpected(event.error());
 	}
 	const auto &points = m.input().scorePoints;
 	if (points.empty()) {
-		return fail("608 asks for the score's points, and no code is given here");
+		return fail(std::format("{} asks for the score's points, and no code is given here", command));
 	}
 	if (*event >= points.size()) {
-		return fail(std::format("608 with event {}: the game stops", *event));
+		return fail(std::format("{} with event {}: past the points table", command, *event));
 	}
 	std::uint32_t &score = m.state().score;
 	score = std::min(score + std::uint32_t{points[*event]}, kScoreMax);
 	return Flow::Continue;
+}
+
+// 608 and 778 (game-scripts.md, Commands 608 and 778): an event as written; its points go to the trainer score, capped.
+Commands::Meaning addScore(Command command) {
+	return [command](Machine &m) -> Result<Flow> { return onAddScore(m, command); };
 }
 
 // 300, 301, 397-400, 600, 601, 705 and 706: the field menu's SAVE script (game-scripts.md, the SAVE script).
@@ -583,7 +588,8 @@ void addSaveCommands(Commands &c) {
 	c.set(Command::AddJournal, onAddJournal);
 	c.set(Command::GiveAccessory, onGiveAccessory);
 	c.set(Command::GiveBackdrop, onGiveBackdrop);
-	c.set(Command::AddScore, onAddScore);
+	c.set(Command::AddScore, addScore(Command::AddScore));
+	c.set(Command::AddScoreToo, addScore(Command::AddScoreToo));
 	c.set(Command::AddRecord, onAddRecord);
 	c.set(Command::CountRecord, onCountRecord);
 	c.set(Command::AddToRecord, onAddToRecord);
