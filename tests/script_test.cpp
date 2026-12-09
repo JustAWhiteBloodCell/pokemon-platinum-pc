@@ -34,7 +34,7 @@ constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 1
 						callScript = 20, endCalled = 21, getMovement = 685,
 						bufferRivalName = 206, getDoubleTrainer = 233, move = 94, waitMoves = 95,
 						trainerMusic = 234, canFightDouble = 238,
-						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808, waitKeyOrWay = 50, hasSpecies = 610, hasEventMember = 811, setUpOwnMenuToo = 69, makeExtraSave = 726, hasBadEgg = 695, closeField = 504, addToRecord = 821, bufferPaddedNumber = 757, rideTram = 527, sail = 573, showRecords = 437, unownSeenCount = 644, showFrontierRecord = 712, showTowerRecord = 473, showOtherGlyphs = 621, addListedPerson = 785, removeListedPerson = 786,
+						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808, waitKeyOrWay = 50, hasSpecies = 610, hasEventMember = 811, setUpOwnMenuToo = 69, makeExtraSave = 726, hasBadEgg = 695, closeField = 504, addToRecord = 821, bufferPaddedNumber = 757, rideTram = 527, sail = 573, showRecords = 437, unownSeenCount = 644, showFrontierRecord = 712, showTowerRecord = 473, showOtherGlyphs = 621, hallSpeciesCount = 805, addListedPerson = 785, removeListedPerson = 786,
 						showBoard = 54, buildBoard = 55, boardRequest = 56, waitBoard = 57, boardPage = 58, leaveSign = 59, yesNo = 62,
 						settleTalker = 523,
 						openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232,
@@ -1574,6 +1574,27 @@ void flow() {
 		script::ScriptState none;
 		PT_CHECK(!runAll(none, uf));
 	}
+	// 805 gives 0 with the extra save data not made, else the count of species with a record in its chunk 0x20; with no
+	// save given it is refused (tools/harness/script_hall_species.py).
+	{
+		Builder hb(1);
+		hb.entry(0);
+		hb.op(setNumber).u16(0x8005).u16(7).op(hallSpeciesCount).u16(0x8005).op(cmd::end);
+		const Blob hf = hb.done();
+		const auto counted = [&](std::optional<bool> made, std::optional<std::uint16_t> species) -> std::optional<int> {
+			script::ScriptState hs;
+			script::Input in;
+			in.extraSaveMade = made;
+			in.hallSpecies = species;
+			if (!script::start(hs, one(hf), {0, 0, 0}) || !script::step(hs, commands, one(hf), in) ||
+				!hs.contexts.empty()) {
+				return std::nullopt;
+			}
+			return script::variable(hs, 0x8005).value_or(0xFFFF);
+		};
+		PT_CHECK(counted(false, std::nullopt) == 0 && counted(false, 30) == 0 && counted(true, 30) == 30);
+		PT_CHECK(counted(true, 0) == 0 && !counted(true, std::nullopt) && !counted(std::nullopt, 30));
+	}
 	// 785 and 786 ask the field to add and remove people of the zone's own list, in order, by a value each, in the same
 	// frame; more than 19 at once is refused (tools/harness/script_listed_people.py).
 	{
@@ -2759,6 +2780,7 @@ void playersRom() {
 			every.partyBadSlots = 0;
 			every.sailProps = 0xFF;  // each trip's prop near the player
 			every.unownSeen = 0;
+			every.hallSpecies = 0;
 			for (int frame = 0; frame < 64 && r && !s.contexts.empty(); ++frame) {
 				r = script::step(s, commands, files, every);
 				if (s.menu && s.menu->shown && !s.menu->options.empty()) {

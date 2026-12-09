@@ -202,6 +202,10 @@ struct Input {
 	// How many Unown forms the Pokédex has seen: the bytes of save section 7 + 0x10C before the first 0xFF, 0 to 28
 	// (game-scripts.md, Command 644), asked by 644; none where no Pokédex is given, and 644 then fails.
 	std::optional<std::uint8_t> unownSeen = {};
+	// How many species 0-492 have a cell not 0 in the extra save data's chunk 0x20 (game-scripts.md, Command 805; the
+	// Battle Hall's records, by the explainer's guess), asked by 805 once the extra save data is made; none where no
+	// save gives it, and 805 then fails.
+	std::optional<std::uint16_t> hallSpecies = {};
 };
 
 // What a command leaves its script to do next.

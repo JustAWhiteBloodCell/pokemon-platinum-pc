@@ -355,6 +355,21 @@ Result<std::uint16_t> extraSaveMadeAnswer(Machine &m) {
 	return std::uint16_t{*m.input().extraSaveMade ? std::uint16_t{1} : std::uint16_t{0}};
 }
 
+// 805 (game-scripts.md, Command 805): 0 with the extra save data not made, else the count of species with a record
+// in its chunk 0x20.
+Result<std::uint16_t> hallSpeciesAnswer(Machine &m) {
+	if (!m.input().extraSaveMade) {
+		return fail("805 asks for save section 10, and no save gives it here");
+	}
+	if (!*m.input().extraSaveMade) {
+		return std::uint16_t{0};
+	}
+	if (!m.input().hallSpecies) {
+		return fail("805 counts the extra save data's records, and no save gives them here");
+	}
+	return *m.input().hallSpecies;
+}
+
 Result<Flow> onRecordUsed(Machine &m) {
 	constexpr std::uint16_t kRecords = 11;
 	return recordInUse(m, kRecords, m.input().usedRecords);
@@ -663,6 +678,7 @@ void addSaveCommands(Commands &c) {
 	c.set(Command::StoreRoom, given(Command::StoreRoom, storeRoomAnswer));
 	c.set(Command::FreeBoxSlots, given(Command::FreeBoxSlots, freeBoxSlotsAnswer));
 	c.set(Command::ExtraSaveMade, given(Command::ExtraSaveMade, extraSaveMadeAnswer));
+	c.set(Command::HallSpeciesCount, given(Command::HallSpeciesCount, hallSpeciesAnswer));
 	c.set(Command::MakeExtraSave, onMakeExtraSave);
 	c.set(Command::VisitMarsh, onVisitMarsh);
 	c.set(Command::MarshCatches, given(Command::MarshCatches, marshCatchesAnswer));
