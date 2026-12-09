@@ -2629,6 +2629,10 @@ void playersRom() {
 			s.number = common != numbers.end() ? common->second : static_cast<std::uint16_t>(e + 1);
 			PT_CHECK(script::start(s, files, {static_cast<std::uint16_t>(i), 0, static_cast<std::uint16_t>(e)}));
 			script::Result<void> r;
+			// The menus shown so far in this entry, by variable, bank and options: a menu shown again gets its last
+			// option (most often the way out), so a script that brings its menu back after each choice ends.
+			std::vector<script::Menu> menusShown;
+			bool menuAnswered = false;
 			// Every frame, as if:
 			// - each message came out at once, A were pressed, no one were mid-step and no one present (685 gives 0);
 			// - the party had no Pokémon (238 and 410 give 0, 408 finds no member);
@@ -2666,6 +2670,21 @@ void playersRom() {
 			every.unownSeen = 0;
 			for (int frame = 0; frame < 64 && r && !s.contexts.empty(); ++frame) {
 				r = script::step(s, commands, files, every);
+				if (s.menu && s.menu->shown && !s.menu->options.empty()) {
+					if (!menuAnswered) {
+						menuAnswered = true;
+						const auto same = [&](const script::Menu &seen) {
+							return seen.variable == s.menu->variable && seen.bank == s.menu->bank && seen.options == s.menu->options;
+						};
+						if (std::ranges::any_of(menusShown, same)) {
+							s.menu->cursor = static_cast<std::uint8_t>(s.menu->options.size() - 1);
+						} else {
+							menusShown.push_back(*s.menu);
+						}
+					}
+				} else {
+					menuAnswered = false;
+				}
 				// No field here: every movement 94 gives ends at once.
 				s.moving = static_cast<std::uint8_t>(s.moving - s.moves.size());
 				s.moves.clear();
