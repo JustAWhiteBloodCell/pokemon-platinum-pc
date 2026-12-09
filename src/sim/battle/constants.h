@@ -500,8 +500,10 @@ inline constexpr std::uint32_t kHealPercent = 100, kBerryShare = 2;
 inline constexpr std::uint8_t kKlutz = 103;  // its holder's item does nothing (battle.md, Held items)
 // Morning Sun's heal with no weather: the maximum HP over this (battle.md, Morning Sun).
 inline constexpr std::uint16_t kSunlessHealShare = 2;
-// Chatot, whose Chatter can confuse (battle.md, Chatter).
+// Chatot, whose Chatter can confuse, and the chance of a foe's, with no recorded cry: confused when the
+// draw % 100 is at most this (battle.md, Chatter).
 inline constexpr std::uint16_t kChatot = 441;
+inline constexpr std::uint8_t kFoeChatterChance = 0;
 // A screen halves the damage, or in a double battle with both battlers of the defender's side standing takes it to 2/3.
 inline constexpr std::uint64_t kScreenShare = 2, kDoubleScreenTop = 2, kDoubleScreenShare = 3;
 // Future Sight's countdown, set at use and lowered at each turn's end: it lands at 0 (battle.md, Future Sight).

@@ -2028,19 +2028,23 @@ the battle; flag 2.
 ## Chatter
 
 **Effect 267** (Chatter 448, Flying, special, power 60, accuracy 100, a sound move) is plain damage. After a
-hit, a user that is Chatot (species 441) and not transformed, at a living target, makes one draw and confuses
-the target when the draw % 100 is at most a chance of 0, 10 or 30, set by the loudness of the cry the player
-recorded (`likely`: `~/pt-explainer/out/effects-137-267-159.txt`, part 2). Any other user makes no draw. The
-engine does not keep the recorded cry, so it refuses Chatter by Chatot.
+hit, a user that is Chatot (species 441) and not transformed, at a living target, makes one draw, after the
+damage draw and before the passes, and confuses the target when the draw % 100 is at most a chance of 0, 10
+or 30 (`~/pt-explainer/out/effects-137-267-159.txt`, part 2). The chance comes from the loudness of the cry
+the player recorded; a foe Chatot, which has no recorded cry, has a chance of 0, so 1 in 100. Any other user
+makes no draw. The engine does not keep the recorded cry, so it refuses Chatter by the player's Chatot.
 
 The AI scores it as a plain damaging move; flag 0's Soundproof test for sound moves is the only other term
 (`likely`). The engine measures it under flags 0, 1 and 7, as Bug Bite.
 
 `confirmed`: `battle_doubles.py`'s chatter cases, Chatter beside Tackle for the player battlers against Tackle
 and Growl or Leer, and for the foes, every battler at 999 HP, six turns: 12 cases, 72 of 72 turns the same.
-With a draw after the hit, 5 of them are the same.
+With a draw after the hit, 5 of them are the same. Its chatot cases, Magnemite made Chatot with Chatter beside
+Tackle against Tackle, eight turns: 12 cases, 96 of 96 turns the same, 95 draws and 2 targets confused. With a
+chance of 10, 84 of them are the same; of 30, 62; with no draw, 5.
 
-**Not measured:** Chatter by Chatot, and its chance by cry; a transformed Chatot; Soundproof; flags 2 and 3.
+**Not measured:** Chatter by the player's Chatot, and its chance by cry; a transformed Chatot; Soundproof;
+flags 2 and 3.
 
 ## Uproar
 

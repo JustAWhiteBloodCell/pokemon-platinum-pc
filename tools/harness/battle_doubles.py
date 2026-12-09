@@ -1029,6 +1029,15 @@ CASES.update({
 	                           {**PLAYER, **moves(1, UPROAR, 33), **moves(3, 33, 45), **BIG})
 	   for k in range(6)},
 })
+# Chatter by a foe Chatot (441): Magnemite made Chatot, with Chatter beside Tackle, against the player
+# battlers on Tackle, every battler at 999 HP, eight turns; its confusion chance comes from the default cry.
+CHATOT, SPECIES = 441, 0x00
+CASES.update({
+	**{f"chatot-foes{k}": Case((0xD8000000 + 0x2F4051F * k) & 0xFFFFFFFF, 8,
+	                           {**PLAYER, **moves(1, CHATTER, 33), **moves(3, 33, 45), **BIG,
+	                            (1, SPECIES): u16(CHATOT)})
+	   for k in range(12)},
+})
 # Bug Bite (450) and Pluck (365), effect 224, and Knock Off (282, effect 188), with no item held anywhere:
 # beside Tackle for the player battlers against Tackle and Growl or Leer, and for the foes, every battler at 999
 # HP.

@@ -827,6 +827,11 @@ Result<void> secondary(Context &c, std::uint8_t target, Action &a) {
 		return fail("battle: a freeze chance in sun is not measured");  // battle.md, Sunny Day
 	} else if (e == Effect::IceFang || e == Effect::FreezeChance) {
 		r = take(chanceToFreeze(s.rng, self, foe, m), a.statusTarget);
+	} else if (e == Effect::Chatter && self.species == kChatot && foe.hp > 0) {
+		// A foe Chatot's confusion chance, a draw % 100 at most the chance (battle.md, Chatter).
+		Move chattered = m;
+		chattered.effectChance = kFoeChatterChance + 1;
+		r = take(chanceToConfuse(s.rng, self, foe, chattered), a.confusedTarget);
 	} else if (e == Effect::Uproar && (self.condition & kUproarTurns) == 0) {
 		// The uproar's turns, a draw % 4 + 3, set by its first hit (battle.md, Uproar).
 		self.condition |= (s.rng.next() % kUproarSpread + kUproarLeast) << kUproarShift;
@@ -1850,11 +1855,11 @@ Result<void> playSafeguard(Context &c) {
 	return {};
 }
 
-// Chatter (battle.md, Chatter): plain damage with no draw. A Chatot's confusion chance is refused: its odds
-// come from the cry the player recorded, which the engine does not keep.
+// Chatter (battle.md, Chatter): plain damage, with no draw but by a foe Chatot (`secondary`). The player's
+// Chatot is refused: its odds come from the cry the player recorded, which the engine does not keep.
 Result<void> playChatter(Context &c) {
-	if (c.state.battlers[c.who].species == kChatot) {
-		return fail("battle: Chatter by Chatot is not measured");
+	if (c.state.battlers[c.who].species == kChatot && c.who % kSides == 0) {
+		return fail("battle: Chatter by the player's Chatot is not measured");
 	}
 	return playDamage(c);
 }

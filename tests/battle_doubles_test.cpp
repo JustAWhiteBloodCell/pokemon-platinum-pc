@@ -537,7 +537,8 @@ void rainAndHail() {
 	         dealt(fire, Weather::Rain) == base / 2 && dealt(water, Weather::Hail) == base);
 }
 
-// Chatter (battle.md, Chatter): plain damage by a battler that is not Chatot; Chatot's is refused.
+// Chatter (battle.md, Chatter): plain damage by a battler that is not Chatot; the player's Chatot is refused,
+// and a foe Chatot draws for its confusion chance.
 void chatter() {
 	Data d = data();
 	constexpr std::uint16_t kChatterMove = 97;  // not the ROM's number
@@ -548,8 +549,15 @@ void chatter() {
 	BattleState chatot = s;
 	const auto a = actionBy(step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d), 0);
 	PT_CHECK(a && a->hit && a->damage > 0 && s.battlers[1].condition == 0);
+	BattleState foe = chatot;
 	chatot.battlers[0].species = kChatot;
 	PT_CHECK(!step(chatot, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
+	// A foe Chatot draws once more than another foe, for its confusion chance.
+	foe.battlers[1].moves = {kChatterMove, 0, 0, 0};
+	BattleState other = foe;
+	foe.battlers[1].species = kChatot;
+	PT_CHECK(step(foe, {.player = {Choice{0, 1}, Choice{0, 1}}}, d) &&
+	         step(other, {.player = {Choice{0, 1}, Choice{0, 1}}}, d) && foe.rng != other.rng);
 }
 
 // Uproar (battle.md, Uproar): its first hit sets 3 to 6 turns, which lock the user with no PP spent; each
