@@ -168,6 +168,15 @@ inline constexpr std::uint16_t repelEndScript = 2032;
 [[nodiscard]] Result<bool> scent(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour,
                                  std::uint8_t hour);
 
+// A step in the Great Marsh (flag 0x967 set; battle.md, The Great Marsh's battle): as arrive, but a battle
+// that begins is the Marsh's, with `balls` from the visit (ScriptState::marsh.balls). After the battle's
+// start its wild Pokémon makes its first flee test. Its menu is choose's Ball, Bait, Mud and Run; each turn's
+// Turn::marsh gives the balls left, to go back to the visit. It ends Caught or Ran: Ran also when the wild
+// Pokémon flees or the last ball misses, which Turn::marsh's `fled` and `ballsOut` tell apart. Refused: a
+// lead and wild Pokémon of equal speed (the start's sorts there are not measured), and what arrive refuses.
+[[nodiscard]] Result<bool> beginMarsh(State &state, const World &world, std::uint16_t zone,
+                                      std::uint8_t behaviour, std::uint8_t hour, std::uint16_t balls);
+
 // Command 701's wild battle (battle.md, A scripted wild battle): `species` at `level`, built from the field generator
 // as an encounter's wild Pokémon is (its 16 draws for seed 0x12345678 confirmed), against the party's first member
 // able to fight, in `zone` on a tile of `behaviour`. The step counter is kept. Refused: a battle already on, nobody
@@ -198,7 +207,8 @@ struct TrainerStart {
 
 // The player's choice in a battle's menu.
 struct Choice {
-	enum class Kind : std::uint8_t { Move, Run, Switch, Item };
+	// Ball, Bait and Mud: the Great Marsh's menu (beginMarsh).
+	enum class Kind : std::uint8_t { Move, Run, Switch, Item, Ball, Bait, Mud };
 	Kind kind = Kind::Move;
 	std::uint8_t slot = 0;                    // the move's, for Move
 	std::uint8_t member = 0;                  // the party member to send in, for Switch; the one it is used on, for Item

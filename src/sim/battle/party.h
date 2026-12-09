@@ -51,12 +51,13 @@ void setStats(Battler &b, const formats::SpeciesRecord &record);
 
 // The balls whose catch rate is measured (battle.md, Catching).
 inline constexpr std::uint16_t kMasterBall = 1, kUltraBall = 2, kGreatBall = 3, kPokeBall = 4;
+inline constexpr std::uint16_t kSafariBall = 5;  // the Great Marsh's (battle.md, The Great Marsh's battle)
 
 // The catch value (battle.md, Catching): the species' rate × the ball's rate in tenths ÷ 10, rounded down, then
 // × (3 × maximum HP − 2 × HP) ÷ (3 × maximum HP), rounded down, then × 2 for sleep or freeze or × 3 ÷ 2 for the other
 // statuses. 255 or more
 // catches with no draw. Refused: a ball whose rate is not measured, a maximum HP of 0.
-[[nodiscard]] Result<std::uint32_t> catchValue(const Battler &foe, std::uint16_t ball, std::uint8_t rate,
+[[nodiscard]] Result<std::uint32_t> catchValue(const Battler &foe, std::uint16_t ball, std::uint32_t rate,
                                                std::uint32_t status);
 
 // A shake passes when its draw is below this: 1048560 ÷ the integer square root, taken twice, of 16711680 ÷ the

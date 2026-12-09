@@ -39,6 +39,12 @@ namespace pt::sim::battle {
 // left, and what gain refuses.
 [[nodiscard]] Result<Turn> step(BattleState &state, const TurnInput &input, const Data &data);
 
+// The wild Pokémon's flee test as the Great Marsh's menu opens (battle.md, The Great Marsh's battle): one
+// draw, % 255 at most its species' flee rate × the flee byte's share; it sets `fleeing`. A battle's start
+// calls it once after begin's draws; step calls it after each turn that does not end the battle, after the
+// turn's closing pair.
+[[nodiscard]] Result<void> marshFleeTest(BattleState &state, const Data &data);
+
 // Whether `battler` may make `choice` as the turn begins: a usable slot whose move is played, aimed at a standing foe
 // when the move takes one. step itself takes a fainted foe and retargets, as the game does mid-turn.
 [[nodiscard]] Result<void> aimed(const BattleState &state, std::uint8_t battler, const Choice &choice, const Data &data);

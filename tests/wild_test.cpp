@@ -506,8 +506,51 @@ void saveAndLoad() {
 	PT_CHECK(!wild::load(wild::save(farBox)));
 }
 
-// Balls from the bag (battle.md, Catching): usable's refusals, one ball taken a throw, and a catch that ends the battle
-// with the wild Pokémon in the party as the player's, or in a box when the party is full.
+// Balls from the bag (battle.md, Catching): usable's refusals, one ball taken a throw, and a catch that ends
+// the battle with the wild Pokémon in the party as the player's, or in a box when the party is full. The
+// Great Marsh's battle (battle.md, The Great Marsh's battle): beginMarsh starts it with the visit's balls and
+// the wild Pokémon's first flee test; its menu takes only a ball, bait, mud or a run; a catch is a Safari
+// Ball's.
+void marsh() {
+	wild::World w = world();
+	wild::State s = walker(seedWhere(true));
+	auto r = wild::beginMarsh(s, w, 0, grass, 12, 3);
+	PT_CHECK(r && *r && s.battle && s.battle->marsh && s.battle->balls == 3);
+	if (!s.battle)
+		return;
+	wild::State normal = walker(seedWhere(true));
+	PT_CHECK(wild::arrive(normal, w, 0, grass, 12) && normal.battle && !normal.battle->marsh);
+	if (!normal.battle)
+		return;
+	Lcg fleeTest = normal.battle->rng;  // as arrive's start, then one draw
+	fleeTest.next();
+	PT_CHECK(s.battle->rng == fleeTest && s.battle->marshCatch == battle::kMarshStart);
+	const wild::State before = s;
+	PT_CHECK(!wild::choose(s, w, {.kind = wild::Choice::Kind::Move}) && s == before);
+	const wild::Choice pokeBall{.kind = wild::Choice::Kind::Item, .item = battle::kPokeBall};
+	PT_CHECK(!wild::choose(s, w, pokeBall) && s == before);
+
+	wild::State ran = s;
+	auto t = wild::choose(ran, w, {.kind = wild::Choice::Kind::Run});
+	PT_CHECK(t && t->marsh && t->marsh->balls == 3 && !ran.battle && ran.last == wild::Outcome::Ran);
+
+	wild::State fed = s;
+	t = wild::choose(fed, w, {.kind = wild::Choice::Kind::Bait});
+	PT_CHECK(t && t->marsh && (!fed.battle || fed.battle->marshCatch == battle::kMarshStart + 1));
+
+	w.battle.species[2].catchRate = 255;
+	std::uint16_t left = 3;
+	while (s.battle) {
+		t = wild::choose(s, w, {.kind = wild::Choice::Kind::Ball});
+		PT_CHECK(t && t->marsh && t->marsh->balls == --left);
+		if (!t || !t->marsh)
+			break;
+	}
+	PT_CHECK(s.last == wild::Outcome::Caught || s.last == wild::Outcome::Ran);
+	if (s.last == wild::Outcome::Caught)
+		PT_CHECK(!s.caught.empty() && s.caught.back().ball == battle::kSafariBall);
+}
+
 void catching() {
 	wild::World w = world();
 	w.battle.species[2].catchRate = 255;
@@ -1046,6 +1089,7 @@ int main() {
 	respawns();
 	saveAndLoad();
 	catching();
+	marsh();
 	healingItems();
 	itemPockets();
 	moveSurvey();

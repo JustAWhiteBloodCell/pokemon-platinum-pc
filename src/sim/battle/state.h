@@ -63,6 +63,10 @@ inline constexpr std::uint8_t kNoBattler = 4;  // in a field that names a battle
 inline constexpr std::uint8_t kFormMost = 31;  // a form is 5 bits (saves.md, Party entry)
 inline constexpr std::uint8_t kDoubleCount = 4;  // the battlers of a double battle
 inline constexpr std::uint8_t kSides = 2;  // the player's side (even battlers) and the foes' (odd)
+// The Great Marsh's catch and flee bytes: their start and their most (battle.md, The Great Marsh's battle).
+inline constexpr std::uint8_t kMarshStart = 6, kMarshMost = 12;
+// The Great Marsh's menu, in place of a move (battle.md, The Great Marsh's battle).
+enum class MarshAction : std::uint8_t { Ball, Bait, Mud, Run };
 
 // A battle of 2 or 4 battlers (docs/design/battle-engine.md, One engine). Even battlers are the player's, odd ones the
 // foe's; the battler opposite b is b ^ 1. A single battle uses battlers 0 and 1 only.
@@ -161,6 +165,13 @@ struct BattleState {
 	Weather weather = Weather::None;  // the field's weather, and its turn ends left (battle.md, Sandstorm)
 	std::uint8_t weatherLeft = 0;
 	std::array<bool, 2> rocks{};  // by side: Stealth Rock's rocks lie there (battle.md, Stealth Rock)
+	// The Great Marsh's battle (battle.md, The Great Marsh's battle): the balls left; the catch and flee
+	// bytes that bait and mud move, 0-12; and whether the wild Pokémon flees this turn, drawn as the menu
+	// opened.
+	bool marsh = false;
+	std::uint16_t balls = 0;
+	std::uint8_t marshCatch = kMarshStart, marshFlee = kMarshStart;
+	bool fleeing = false;
 	bool operator==(const BattleState &) const = default;
 };
 
@@ -180,6 +191,7 @@ struct TurnInput {
 	bool run = false;  // in place of a move
 	std::optional<Battler> switchTo{};  // in place of a move: the party's Pokémon to send in (wild battles)
 	std::optional<std::uint16_t> ball{};  // in place of a move: the ball's item thrown (wild battles)
+	std::optional<MarshAction> marsh{};  // the Great Marsh's battle: its only action
 	// In place of a move: an item, with the HP it restores to the fighter as it is chosen (0 for an item used on
 	// another member)
 	std::optional<std::uint16_t> heal{};
@@ -263,6 +275,15 @@ struct Turn {
 	};
 	std::optional<Throw> thrown{};
 	std::optional<std::uint16_t> healed{};  // the HP an item gave the fighter, when the turn's action was one
+	// The Great Marsh's battle: the balls left after the turn; bait's or mud's draw % 10; the wild Pokémon
+	// fled; the last ball missed.
+	struct Marsh {
+		std::uint16_t balls = 0;
+		std::uint8_t pick = 0;
+		bool fled = false, ballsOut = false;
+		bool operator==(const Marsh &) const = default;
+	};
+	std::optional<Marsh> marsh{};
 };
 
 // One battler as bytes, as the battle state keeps it, for a party kept beside a battle; no version or checksum of its

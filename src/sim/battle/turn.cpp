@@ -921,6 +921,119 @@ Result<Turn> stepSingle(BattleState &state, const TurnInput &input, const Data &
 	return turn;
 }
 
+}  // namespace
+
+namespace {
+
+// The Great Marsh's share of a rate by its catch or flee byte: 10/40 at 0, 10/10 at 6, 40/10 at 12
+// (battle.md, The Great Marsh's battle).
+constexpr std::array<std::pair<std::uint8_t, std::uint8_t>, kMarshMost + 1> kMarshShares{{
+	{10, 40}, {10, 35}, {10, 30}, {10, 25}, {10, 20}, {10, 15}, {10, 10},
+	{15, 10}, {20, 10}, {25, 10}, {30, 10}, {35, 10}, {40, 10},
+}};
+std::uint32_t marshShare(std::uint32_t rate, std::uint8_t byte) {
+	return rate * kMarshShares[byte].first / kMarshShares[byte].second;
+}
+
+// Bait and mud: one byte moves by `always`, the other by `chance` unless the draw % 10 is 0.
+struct Thrown {
+	MarshAction action;
+	std::uint8_t BattleState::*always;
+	int alwaysStep;
+	std::uint8_t BattleState::*chance;
+	int chanceStep;
+};
+constexpr std::array<Thrown, 2> kThrown{{
+	{MarshAction::Bait, &BattleState::marshCatch, 1, &BattleState::marshFlee, 1},
+	{MarshAction::Mud, &BattleState::marshFlee, -1, &BattleState::marshCatch, -1},
+}};
+constexpr std::uint32_t kPicks = 10, kFleeRoll = 255;
+
+void moveByte(BattleState &s, std::uint8_t BattleState::*byte, int step) {
+	s.*byte = static_cast<std::uint8_t>(std::clamp(int(s.*byte) + step, 0, int(kMarshMost)));
+}
+
+}  // namespace
+
+Result<void> marshFleeTest(BattleState &state, const Data &data) {
+	const Battler &foe = state.battlers[1];
+	if (foe.species >= data.species.size()) {
+		return fail(std::format("battle: no species {}", foe.species));
+	}
+	const std::uint32_t flee = marshShare(data.species[foe.species].safariFlee, state.marshFlee);
+	state.fleeing = state.rng.next() % kFleeRoll <= flee;
+	return {};
+}
+
+namespace {
+
+// A turn of the Great Marsh's battle (battle.md, The Great Marsh's battle): the turn's opening draws; a run,
+// which always gets away; else the player's ball, bait or mud, the wild Pokémon's flee if it chose one, and
+// the next menu's draws.
+Result<Turn> stepMarsh(BattleState &state, const TurnInput &input, const Data &data) {
+	if (!input.marsh || input.run || input.ball || input.switchTo || input.heal || input.enemySlot) {
+		return fail("battle: the Great Marsh's battle takes only a ball, bait, mud or a run");
+	}
+	const Battler &foe = state.battlers[1];
+	if (foe.species >= data.species.size()) {
+		return fail(std::format("battle: no species {}", foe.species));
+	}
+	Turn turn;
+	Turn::Marsh m;
+	BattleState next = state;
+	next.turns += 1;
+	opening(next);
+	if (*input.marsh == MarshAction::Run) {
+		next.over = next.ran = true;
+		m.balls = next.balls;
+		turn.marsh = m;
+		state = std::move(next);
+		return turn;
+	}
+	if (*input.marsh == MarshAction::Ball) {
+		if (next.balls == 0) {
+			return fail("battle: no ball is left to throw");
+		}
+		--next.balls;
+		const auto value =
+			catchValue(foe, kSafariBall, marshShare(data.species[foe.species].catchRate, next.marshCatch), 0);
+		if (!value) {
+			return std::unexpected(value.error());
+		}
+		Turn::Throw t{.ball = kSafariBall};
+		const std::uint16_t below = shakeThreshold(*value);
+		while (t.shakes < 4 && (*value >= 255 || next.rng.next() < below)) {
+			++t.shakes;
+		}
+		t.caught = t.shakes == 4;
+		turn.thrown = t;
+		next.over = next.caught = t.caught;
+		m.ballsOut = !t.caught && next.balls == 0;
+		next.over = next.over || m.ballsOut;
+	} else {
+		const auto *thrown = std::ranges::find(kThrown, *input.marsh, &Thrown::action);
+		m.pick = static_cast<std::uint8_t>(next.rng.next() % kPicks);
+		moveByte(next, thrown->always, thrown->alwaysStep);
+		if (m.pick != 0) {
+			moveByte(next, thrown->chance, thrown->chanceStep);
+		}
+	}
+	if (!next.over && next.fleeing) {
+		m.fled = next.over = true;
+	}
+	if (!next.over) {
+		next.rng.next();  // the closing pair, as a battle's start makes (battle.md, The Great Marsh's battle)
+		next.rng.next();
+		if (auto r = marshFleeTest(next, data); !r) {
+			return std::unexpected(r.error());
+		}
+	}
+	m.balls = next.balls;
+	turn.marsh = m;
+	state = std::move(next);
+	return turn;
+}
+
 // A double battle's turn before the fight: what it does not play, and the enemies' choices.
 Result<Turn> stepDouble(BattleState &state, const TurnInput &input, const Data &data) {
 	if (state.replacing != kNoBattler) {
@@ -992,7 +1105,10 @@ Result<Turn> step(BattleState &live, const TurnInput &input, const Data &data) {
 	if (state.over) {
 		return fail("battle: the battle is over");
 	}
-	auto turn = state.count == 2 ? stepSingle(state, input, data) : stepDouble(state, input, data);
+	auto turn = state.marsh ? stepMarsh(state, input, data)
+	            : input.marsh ? Result<Turn>(fail("battle: the Great Marsh's menu outside its battle"))
+	            : state.count == 2 ? stepSingle(state, input, data)
+	                               : stepDouble(state, input, data);
 	if (turn) {
 		live = std::move(state);
 	}

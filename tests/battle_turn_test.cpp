@@ -2,9 +2,11 @@
 // items and refusals. With PT_ROM and PT_BATTLE_TURNS set (tools/harness/battle_turns.py writes the file), every
 // recorded turn of the game is played by the engine from the same state and must end the same.
 
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <format>
 #include <fstream>
 #include <map>
 #include <sstream>
@@ -516,6 +518,123 @@ void gamesTurns() {
 
 }  // namespace
 
+// With PT_ROM and PT_BATTLE_MARSH set (tools/harness/battle_marsh.py writes the file), each recorded Great
+// Marsh battle plays from its start: after each action the generator has made the recorded draws, the catch
+// and flee bytes and the balls are as the next action found them, and the battle ends where the record does.
+void gamesMarsh() {
+	const char *rom = std::getenv("PT_ROM"), *path = std::getenv("PT_BATTLE_MARSH");
+	if (rom == nullptr || path == nullptr)
+		return;
+	auto image = rom::Image::load(rom);
+	PT_CHECK(image.has_value());
+	if (!image)
+		return;
+	auto d = readData(*image);
+	PT_CHECK(d.has_value());
+	if (!d)
+		return;
+	std::ifstream in(path);
+	struct Step {
+		char action = 0;
+		std::vector<std::array<unsigned, 4>> draws;  // return address, catch byte, flee byte, balls
+	};
+	struct Case {
+		std::string name;
+		std::uint32_t seed = 0;
+		unsigned species = 0, level = 0, hp = 0, maxHp = 0, balls = 0, catchByte = 0, fleeByte = 0;
+		std::vector<Step> steps;
+		bool over = false;
+	};
+	std::vector<Case> cases;
+	for (std::string line; std::getline(in, line);) {
+		std::istringstream l(line);
+		std::string word;
+		l >> word;
+		if (word == "case") {
+			cases.emplace_back();
+			l >> cases.back().name;
+		} else if (cases.empty()) {
+			continue;
+		} else if (word == "seed") {
+			l >> std::hex >> cases.back().seed;
+		} else if (word == "foe") {
+			l >> cases.back().species >> cases.back().level >> cases.back().hp >> cases.back().maxHp;
+		} else if (word == "start") {
+			l >> cases.back().balls >> cases.back().catchByte >> cases.back().fleeByte;
+		} else if (word == "action") {
+			Step st;
+			l >> st.action;
+			for (std::string draw; l >> draw;) {
+				std::array<unsigned, 4> v{};
+				if (std::sscanf(draw.c_str(), "%x:%u:%u:%u", &v[0], &v[1], &v[2], &v[3]) == 4)
+					st.draws.push_back(v);
+			}
+			cases.back().steps.push_back(st);
+		} else if (word == "over") {
+			int over = 0;
+			l >> over;
+			cases.back().over = over == 1;
+		}
+	}
+	const std::map<char, MarshAction> actions{
+		{'b', MarshAction::Ball}, {'t', MarshAction::Bait}, {'m', MarshAction::Mud}, {'r', MarshAction::Run}};
+	std::size_t played = 0, same = 0, caught = 0, fled = 0, out = 0, ran = 0;
+	for (const Case &c : cases) {
+		BattleState s{.kind = Kind::Wild};
+		s.marsh = true;
+		s.balls = static_cast<std::uint16_t>(c.balls);
+		s.marshCatch = static_cast<std::uint8_t>(c.catchByte);
+		s.marshFlee = static_cast<std::uint8_t>(c.fleeByte);
+		s.battlers[0] = s.battlers[1];
+		s.battlers[1].species = static_cast<std::uint16_t>(c.species);
+		s.battlers[1].level = static_cast<std::uint8_t>(c.level);
+		s.battlers[1].hp = static_cast<std::uint16_t>(c.hp);
+		s.battlers[1].maxHp = static_cast<std::uint16_t>(c.maxHp);
+		s.rng.state = c.seed;
+		Lcg want{c.seed};
+		for (std::size_t k = 0; k < c.steps.size(); ++k) {
+			const Step &st = c.steps[k];
+			++played;
+			std::string why;
+			if (!st.draws.empty() && (st.draws[0][1] != s.marshCatch || st.draws[0][2] != s.marshFlee ||
+			                          st.draws[0][3] != s.balls))
+				why += std::format(" bytes {} {} balls {} for {} {} {}", s.marshCatch, s.marshFlee, s.balls,
+				                   st.draws[0][1], st.draws[0][2], st.draws[0][3]);
+			auto t = step(s, {.marsh = actions.at(st.action)}, *d);
+			if (!t) {
+				std::printf("battle_turn_test: %s action %zu refused: %s\n", c.name.c_str(), k + 1,
+				            t.error().message.c_str());
+				break;
+			}
+			for (std::size_t i = 0; i < st.draws.size(); ++i)
+				want.next();
+			if (s.rng.state != want.state)
+				why += std::format(" generator {:08x} for {:08x}", s.rng.state, want.state);
+			// The battle ended in the case's last action when no touch after it drew, or when the action did
+			// not end with the next menu's flee draw.
+			constexpr unsigned kMenuFleeDraw = 0x02260B47;
+			const bool last = k + 1 == c.steps.size();
+			const bool ended = last && (c.over || st.draws.empty() || st.draws.back()[0] != kMenuFleeDraw);
+			if (s.over != ended)
+				why += std::format(" over {} for {}", s.over, ended);
+			caught += s.caught;
+			ran += s.ran;
+			fled += t->marsh && t->marsh->fled;
+			out += t->marsh && t->marsh->ballsOut;
+			same += why.empty();
+			if (!why.empty())
+				std::printf("battle_turn_test: %s action %zu differs:%s\n", c.name.c_str(), k + 1,
+				            why.c_str());
+			if (s.over)
+				break;
+		}
+	}
+	std::printf("battle_turn_test: %zu of %zu Great Marsh actions the same; %zu caught, %zu fled, "
+	            "%zu out of balls, %zu ran\n",
+	            same, played, caught, fled, out, ran);
+	PT_CHECK(played > 0 && same == played);
+}
+
 int main() {
 	generator();
 	turns();
@@ -523,5 +642,6 @@ int main() {
 	catching();
 	healing();
 	gamesTurns();
+	gamesMarsh();
 	return test::finish("battle_turn_test");
 }

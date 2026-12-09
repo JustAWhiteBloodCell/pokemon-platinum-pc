@@ -243,12 +243,14 @@ Result<Gain> gain(Battler &winner, const Battler &foe, Kind kind, const Data &da
 	return g;
 }
 
-Result<std::uint32_t> catchValue(const Battler &foe, std::uint16_t ball, std::uint8_t rate, std::uint32_t status) {
+Result<std::uint32_t> catchValue(const Battler &foe, std::uint16_t ball, std::uint32_t rate,
+                                 std::uint32_t status) {
 	std::uint32_t tenths = 0;
 	switch (ball) {
 	case kMasterBall:
 	case kPokeBall: tenths = 10; break;
-	case kGreatBall: tenths = 15; break;
+	case kGreatBall:
+	case kSafariBall: tenths = 15; break;
 	case kUltraBall: tenths = 20; break;
 	default: return fail(std::format("battle: the catch rate of ball {} is not measured", ball));
 	}

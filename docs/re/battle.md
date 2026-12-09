@@ -2579,6 +2579,58 @@ count of 0-4 shakes with stopping at the first failure, each passing with probab
 chi-square, 4 degrees of freedom, must stay below 18.47 (p = 0.001); last run 0.13. That tests the engine's draws;
 the replay above ties each draw to the game's.
 
+## The Great Marsh's battle
+
+A wild battle met while flag 0x967 is set (a Great Marsh visit, [game-scripts.md](game-scripts.md), Commands
+514 and 795) is the Marsh's: battle type bit 0x20 (`likely`). Its bottom-screen menu is Ball (128, 90), Bait
+(40, 170), Run (128, 175) and Mud (215, 170); the player's Pokémon is not sent out and there are no moves or
+bag.
+
+- **Balls.** The visit's count (save section 6 + 0x98) goes to the battle system's + 0x2414 (the battle
+  generator - 0x34) as it starts and back as it ends (`likely`: a battle whose second ball caught left 28 of
+  30). A ball takes one before its draws.
+- **Two bytes**, both 6 as the battle starts, 0 to 12, kept for the whole battle: the catch byte (context +
+  0x311C) and the flee byte (+ 0x311D). Each indexes the shares 10/40, 10/35, 10/30, 10/25, 10/20, 10/15,
+  10/10, 15/10, 20/10, 25/10, 30/10, 35/10, 40/10.
+- **Start.** As a wild battle's (seed, four draws, the closing pair), then the wild Pokémon's flee test.
+
+A turn, in this order:
+
+1. The turn's four opening draws (0x0224C6D5), for every action, a run's too.
+2. Run: the player gets away, with no more draws.
+3. Ball: the catch value is Catching's with a ball rate of 15, and the species' catch rate first × the catch
+   byte's share, rounded down; then the shakes (0x0224A939). Four catch. A miss that leaves no ball ends the
+   battle at once (`likely`: message 850).
+4. Bait: one draw (0x0224E07F), r % 10. The catch byte goes up by 1, and the flee byte too unless r % 10 is 0.
+   Mud: one draw (0x0224E0DF); the flee byte goes down by 1, and the catch byte too unless r % 10 is 0.
+5. The wild Pokémon flees if its last flee test said so, and the battle ends.
+6. Else the closing pair (0x0225B88F), and the wild Pokémon's flee test for the next turn (0x02260B47): it
+   will flee when r % 255 is at most the species' flee rate ([species.md](species.md), +0x18) × the flee
+   byte's share, rounded down. Speed plays no part.
+
+So bait makes the catch easier and a flight likelier; mud the other way.
+
+`confirmed`: `battle_marsh.py` from Route 201 with flag 0x967 set and 30 balls, its wild Wooper (species 194,
+catch rate 255, flee rate 120) made species 115 (45, 150) or 130 (45, 60) in some cases. Each case pins the
+battle generator and touches the menu: balls only, bait or mud three or seven times then balls, every kind in
+turn, 2 balls left, the wild Pokémon at 1 HP, and runs. Logged: every draw's return address, and the bytes and
+balls as it was made. 66 cases, 249 actions: `battle_turn_test` with PT_BATTLE_MARSH plays them all the same,
+with 26 catches, 42 flights, 3 battles out of balls and 4 runs. With each share at 10/10 above 6, 238 are the
+same; below 6, 182 of 200; a Safari Ball at 10, 223; a flight below F only, 242; without the closing pair, 17
+of 189; with bait's and mud's second byte always moving, 212 of 242; with no end at the last ball, 241; with
+the flee test reading the catch byte, 241 of 242; a run without the opening draws, 245 of 249. A logged start,
+with and without the flag, made the same seed and four draws; with it, the pair and the flee test followed as
+the menu came up, and the wild Pokémon's choice read 5 (watch).
+
+The engine plays it in `battle::step` (TurnInput::marsh) and `sim::wild::beginMarsh` and `choose` (Ball, Bait,
+Mud, Run), which put a catch in the party or a box with the Safari Ball (5). A flight and the last ball's miss
+end the battle as a run; Turn::marsh says which, and gives the balls left.
+
+**Not measured:** the Great Marsh's own encounters (the engine uses the zone's record); the field generator's
+draws for a throw's picture (the engine makes none); whether the start's sorts differ at equal speeds
+(refused); a flee rate of 0; the Safari Ball's place and terrain in the caught Pokémon's entry; Smoke Ball;
+what the field does after the battle (O123).
+
 ## Healing items
 
 The player opens Bag (40, 175), the HP/PP Restore pocket (64, 50), touches an item, Use (110, 172) and a party member

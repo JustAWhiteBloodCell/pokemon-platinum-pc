@@ -259,7 +259,7 @@ Result<void> startWild(State &next, const World &world, std::size_t fighter, std
 }
 
 Result<bool> meet(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour, std::uint8_t hour,
-                  Draw how) {
+                  Draw how, std::optional<std::uint16_t> marshBalls = std::nullopt) {
 	if (state.battle || state.doubles) {
 		return fail(how == Draw::Step ? "wild: the field stepped during a battle" : "wild: Sweet Scent during a battle");
 	}
@@ -298,6 +298,17 @@ Result<bool> meet(State &state, const World &world, std::uint16_t zone, std::uin
 	if (auto r = startWild(next, world, *fighter, (*met)->species, (*met)->level, zone, behaviour); !r) {
 		return std::unexpected(r.error());
 	}
+	if (marshBalls) {
+		battle::BattleState &b = *next.battle;
+		if (b.battlers[0].speed == b.battlers[1].speed) {
+			return fail("wild: the Great Marsh's battle at equal speeds is not measured");
+		}
+		b.marsh = true;
+		b.balls = *marshBalls;
+		if (auto r = battle::marshFleeTest(b, world.battle); !r) {
+			return std::unexpected(r.error());
+		}
+	}
 	next.steps = 0;  // encounters.md, Encounter tiles
 	state = std::move(next);
 	return true;
@@ -319,6 +330,11 @@ Result<bool> arrive(State &state, const World &world, std::uint16_t zone, std::u
 
 Result<bool> scent(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour, std::uint8_t hour) {
 	return meet(state, world, zone, behaviour, hour, Draw::Scent);
+}
+
+Result<bool> beginMarsh(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour,
+                        std::uint8_t hour, std::uint16_t balls) {
+	return meet(state, world, zone, behaviour, hour, Draw::Step, balls);
 }
 
 Result<void> beginScripted(State &state, const World &world, std::uint16_t zone, std::uint8_t behaviour,
@@ -655,9 +671,55 @@ Result<bool> receiveEgg(State &state, const World &world, std::uint16_t species,
 	return true;
 }
 
+namespace {
+
+// The Great Marsh's menu (battle.md, The Great Marsh's battle): Ball, Bait, Mud and Run, each the turn's only
+// action; the battle ends with a catch (a Safari Ball's), a run, the wild Pokémon's flight or the last ball's
+// miss.
+using MarshItem = std::pair<Choice::Kind, battle::MarshAction>;
+constexpr std::array<MarshItem, 4> kMarshMenu{{
+	{Choice::Kind::Ball, battle::MarshAction::Ball},
+	{Choice::Kind::Bait, battle::MarshAction::Bait},
+	{Choice::Kind::Mud, battle::MarshAction::Mud},
+	{Choice::Kind::Run, battle::MarshAction::Run},
+}};
+
+Result<battle::Turn> chooseMarsh(State &state, const World &world, const Choice &choice) {
+	const auto *item = std::ranges::find(kMarshMenu, choice.kind, &MarshItem::first);
+	if (item == kMarshMenu.end()) {
+		return fail("wild: the Great Marsh's battle takes only a ball, bait, mud or a run");
+	}
+	State next = state;
+	battle::BattleState b = *next.battle;
+	auto turn = battle::step(b, battle::TurnInput{.marsh = item->second}, world.battle);
+	if (!turn) {
+		return std::unexpected(turn.error());
+	}
+	if (!b.over) {
+		next.battle = std::move(b);
+		state = std::move(next);
+		return turn;
+	}
+	if (b.caught) {
+		if (auto r = catchInto(next, world, b.battlers[1], battle::kSafariBall); !r) {
+			return std::unexpected(r.error());
+		}
+	}
+	// A flight and the last ball's miss end it as a run; Turn::marsh says which.
+	next.last = b.caught ? Outcome::Caught : Outcome::Ran;
+	next.battle.reset();
+	state = std::move(next);
+	return turn;
+}
+
+}  // namespace
+
 Result<battle::Turn> choose(State &state, const World &world, const Choice &choice) {
 	if (!state.battle) {
 		return fail("wild: no battle is on");
+	}
+	if (state.battle->marsh) {
+		return chooseMarsh(state, world, choice);
 	}
 	if (state.switchOffered) {
 		return fail("wild: answer the question whether to switch first");
