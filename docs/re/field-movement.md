@@ -268,7 +268,13 @@ link (field system +0x70) is not played.
 - **Dig** warps on frame 406 to the escape location, the zone word's record +0x50 (RAM 0x0227F480, 20 bytes: zone,
   warp -1, x, z, facing), here (411, (105, 876)). The spin and the end facing down are as Teleport's; the pad is read
   again from frame 704 (left held, the turn shows on 705): the first frame the pad is read 297 or more frames after
-  the warp, as Teleport's 702.
+  the warp, as Teleport's 702. Frame by frame (`confirmed` by `tools/harness/field_dig_spin.py`, the same case to
+  frame 760): the upper screen fades to black over 7-17 and the field back over 89-99, six steps two frames apart; a
+  dark shape grows and goes over 112-222 (the cut-in, not drawn: O97); the player spins from 225, a turn every 10
+  frames, then 6 from 265, then 2 from 289, then in tens from 307 (up, right, down, left, two frames apart, left held
+  4), the last turn up on 404; the screen fades to white over 379-389, stays white through the warp, and fades back
+  over 547-557 as the player spins again from 547 (right, down, left, up, slowing from 595) and stops facing down on
+  699. The engine plays both spins (`sim::kDigSpin`, `sim::kDigArrivalSpin`) and the fades (`apps::useFade`).
 - **Sweet Scent** on a grass tile draws the encounter slot on frame 320 and a wild battle starts, with the field
   generator pinned after the menu to five values: no rate check. On plain ground it draws nothing and starts script
   2028 ("nothing here"; the running event's number, game-scripts.md, Command 228; the explainer read 2029). That the

@@ -2461,11 +2461,14 @@ Result<FieldState> Field::playUse(const FieldState &state, const script::ScriptS
 		return next;
 	}
 	const auto [warpFrame, arrival] = warpFrames(u.use);
-	if (u.use == PartyUse::EscapeRope && u.elapsed < warpFrame) {
-		for (const SpinStep &step : kRopeSpin) {
-			if (step.frame == u.elapsed) {
-				next.facing = step.facing;
-			}
+	// The spins the harness recorded: the Escape Rope's before its warp, Dig's before and after its own.
+	const std::span<const SpinStep> spin = u.use == PartyUse::EscapeRope && u.elapsed < warpFrame ? std::span(kRopeSpin)
+										  : u.use == PartyUse::Dig && u.elapsed < warpFrame      ? std::span(kDigSpin)
+										  : u.use == PartyUse::Dig                               ? std::span(kDigArrivalSpin)
+																								 : std::span<const SpinStep>();
+	for (const SpinStep &step : spin) {
+		if (step.frame == u.elapsed) {
+			next.facing = step.facing;
 		}
 	}
 	if (u.elapsed + 1 == warpFrame + arrival) {

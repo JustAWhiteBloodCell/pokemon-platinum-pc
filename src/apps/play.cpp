@@ -722,20 +722,35 @@ sim::Party partyOf(const sim::wild::State &wild) {
 
 }  // namespace
 
-std::uint8_t ropeWhite(const sim::FieldState &state, std::optional<std::uint64_t> endedOn) {
-	const auto level = [](std::uint32_t steps) {
-		return static_cast<std::uint8_t>(kFadeLevels * std::min(steps, kRopeWhiteSteps) / kRopeWhiteSteps);
+UseFade useFade(const sim::FieldState &state, std::optional<std::uint64_t> ropeEndedOn) {
+	// The level after `frames` frames of a fade from black or white's other side.
+	const auto level = [](std::uint64_t frames) {
+		const std::uint64_t steps = std::min<std::uint64_t>(frames / kUseFadeStepFrames, kUseFadeSteps);
+		return static_cast<std::uint8_t>(kFadeLevels * steps / kUseFadeSteps);
 	};
-	if (state.partyUse && state.partyUse->use == sim::PartyUse::EscapeRope) {
+	// Fading in from `from` and back out from `back` (none: not yet).
+	const auto fade = [&](std::uint16_t e, std::uint16_t from, std::optional<std::uint16_t> back) {
+		if (e < from) {
+			return std::uint8_t{0};
+		}
+		if (!back || e < *back) {
+			return level(e - from);
+		}
+		return static_cast<std::uint8_t>(kFadeLevels - level(e - *back));
+	};
+	const bool rope = state.partyUse && state.partyUse->use == sim::PartyUse::EscapeRope;
+	const bool dig = state.partyUse && state.partyUse->use == sim::PartyUse::Dig;
+	if (rope || dig) {
+		const UseFadeFrames &at = rope ? kRopeFadeFrames : kDigFadeFrames;
 		const std::uint16_t e = state.partyUse->elapsed;
-		return e < kRopeWhiteFrom ? 0 : level((std::uint32_t{e} - kRopeWhiteFrom) / kRopeWhiteStepFrames);
+		return {fade(e, at.black, at.blackBack), fade(e, at.white, at.whiteBack)};
 	}
-	if (!endedOn || state.frames < *endedOn) {
-		return 0;
+	if (!ropeEndedOn || state.frames < *ropeEndedOn) {
+		return {};
 	}
-	const std::uint64_t since = state.frames - *endedOn;
-	return static_cast<std::uint8_t>(
-		kFadeLevels - level(static_cast<std::uint32_t>(std::min<std::uint64_t>(since + 1, kFadeLevels) / kRopeWhiteStepFrames)));
+	// The rope's white goes back from the frame it ended on.
+	const std::uint64_t since = state.frames - *ropeEndedOn;
+	return {0, static_cast<std::uint8_t>(kFadeLevels - level(std::min<std::uint64_t>(since + 1, kFadeLevels)))};
 }
 
 script::Input Game::scriptInput(const sim::FieldState &state, const script::ScriptState &scripts, bool out, bool press,

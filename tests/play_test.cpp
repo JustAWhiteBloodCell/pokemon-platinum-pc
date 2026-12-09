@@ -245,24 +245,33 @@ void drawnTour(const rom::Image &image, const fs::Tree &tree, apps::PlayOptions 
 	PT_CHECK(!usual.empty() && usual.size() == saving.size() && usual.back() != saving.back() && textures() == usual);
 }
 
-// The Escape Rope's white (tools/harness/bag_use_rope.py): none before frame 262, a step every 2 frames to white on
-// 272, white through the warp, and back in the same steps after it ends, clear 11 frames on.
-void ropeWhitened() {
+// The Escape Rope's fades (tools/harness/bag_use_rope.py): black from frame 9 to 19, back 92-102; white from 262 to
+// 272, white through the warp, and back in the same steps after it ends, clear 11 frames on. Dig's
+// (field_dig_spin.py): black 7-17, back 89-99; white 379-389, back 547-557 while still in use.
+void useFades() {
 	sim::FieldState state;
-	const auto at = [&](std::uint16_t elapsed) {
-		state.partyUse = sim::Using{sim::PartyUse::EscapeRope, elapsed, {}};
-		return apps::ropeWhite(state, std::nullopt);
+	const auto at = [&](sim::PartyUse use, std::uint16_t elapsed) {
+		state.partyUse = sim::Using{use, elapsed, {}};
+		return apps::useFade(state, std::nullopt);
 	};
-	PT_CHECK(at(261) == 0 && at(262) > 0 && at(264) > at(262) && at(271) < apps::kFadeLevels);
-	PT_CHECK(at(272) == apps::kFadeLevels && at(sim::kRopeFrames + 1) == apps::kFadeLevels);
+	const auto rope = [&](std::uint16_t e) { return at(sim::PartyUse::EscapeRope, e); };
+	const auto dig = [&](std::uint16_t e) { return at(sim::PartyUse::Dig, e); };
+	constexpr std::uint8_t full = apps::kFadeLevels;
+	PT_CHECK(rope(8).black == 0 && rope(9).black > 0 && rope(18).black < full && rope(19).black == full);
+	PT_CHECK(rope(91).black == full && rope(92).black < full && rope(101).black > 0 && rope(102).black == 0);
+	PT_CHECK(rope(261).white == 0 && rope(262).white > 0 && rope(264).white > rope(262).white);
+	PT_CHECK(rope(271).white < full && rope(272).white == full && rope(sim::kRopeFrames + 1).white == full);
+	PT_CHECK(dig(6).black == 0 && dig(7).black > 0 && dig(17).black == full && dig(89).black < full && dig(99).black == 0);
+	PT_CHECK(dig(378).white == 0 && dig(379).white > 0 && dig(389).white == full && dig(546).white == full);
+	PT_CHECK(dig(547).white < full && dig(556).white > 0 && dig(557).white == 0 && dig(600) == apps::UseFade{});
 	state.partyUse.reset();
 	constexpr std::uint64_t kEnded = 1000;
 	const auto after = [&](std::uint64_t frames) {
 		state.frames = kEnded + frames;
-		return apps::ropeWhite(state, kEnded);
+		return apps::useFade(state, kEnded).white;
 	};
-	PT_CHECK(after(0) == apps::kFadeLevels && after(1) < apps::kFadeLevels && after(10) > 0 && after(11) == 0);
-	PT_CHECK(apps::ropeWhite(state, std::nullopt) == 0);
+	PT_CHECK(after(0) == full && after(1) < full && after(10) > 0 && after(11) == 0);
+	PT_CHECK(apps::useFade(state, std::nullopt) == apps::UseFade{});
 }
 
 // A shop of goods closes at once in play, nothing bought (O125).
@@ -2424,7 +2433,7 @@ void playersRom() {
 	marshStepped();
 	battleWords();
 	walkwayPlaced();
-	ropeWhitened();
+	useFades();
 	conditionsGiven();
 	fromSave(*image, options);
 	savesFromPlay(*image, options);

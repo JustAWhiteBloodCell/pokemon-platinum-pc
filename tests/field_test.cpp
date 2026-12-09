@@ -1780,14 +1780,26 @@ void partyUses() {
 	// from frame 406 + 297.
 	PT_CHECK(r.world.use(r.state, r.scripts, files, {}, PartyUse::Dig, 0).has_value());
 	PT_CHECK(sim::load(sim::save(r.state)) == r.state);
-	for (int f = 1; f < sim::kDigFrames; ++f)
+	// The player spins as kDigSpin says before the warp and as kDigArrivalSpin after it.
+	std::vector<Facing> digFacing{Facing::Down};
+	for (int f = 1; f < sim::kDigFrames; ++f) {
 		r.step(up);
+		digFacing.push_back(r.state.facing);
+	}
 	PT_CHECK(r.state.zone == 1 && r.state.x == 20 && r.state.motion == Motion::Stand);
+	PT_CHECK(digFacing[224] == digFacing[0] && digFacing[225] == Facing::Down && digFacing[245] == Facing::Up);
+	PT_CHECK(digFacing[390] == Facing::Right && digFacing[404] == Facing::Up);
 	r.step(up);
 	PT_CHECK(r.state.zone == 0 && r.state.x == 10 && r.state.z == 9 && r.state.facing == Facing::Down);
 	PT_CHECK(r.state.partyUse.has_value() && sim::load(sim::save(r.state)) == r.state);
-	for (int f = 1; f < sim::kPartyArrivalFrames; ++f)
+	for (int f = 1; f < sim::kPartyArrivalFrames; ++f) {
 		r.step(left);
+		const int elapsed = sim::kDigFrames + f;
+		if (elapsed == 548)
+			PT_CHECK(r.state.facing == Facing::Right);
+		if (elapsed == 600)
+			PT_CHECK(r.state.facing == Facing::Up);
+	}
 	PT_CHECK(!r.state.partyUse && r.state.facing == Facing::Down && r.state.motion == Motion::Stand);
 	r.step(left);
 	r.step(left);

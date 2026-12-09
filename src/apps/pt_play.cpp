@@ -910,7 +910,8 @@ int main(int argc, char **argv) {
 			}
 			return drawing->at(g.state(), kAspect, apps::MessageBox{}, *overlays);
 		}
-		auto overlays = menus->overlays(*renderer, g.scripts(), g.box(), g.ropeWhite());
+		const apps::UseFade fade = g.useFade();
+		auto overlays = menus->overlays(*renderer, g.scripts(), g.box(), fade.white, fade.black);
 		if (!overlays) {
 			return std::unexpected(overlays.error());
 		}

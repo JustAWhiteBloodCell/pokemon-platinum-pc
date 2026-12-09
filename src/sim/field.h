@@ -144,6 +144,32 @@ inline constexpr std::array<SpinStep, 51> kRopeSpin{{
 	{287, Facing::Up}
 }};
 inline constexpr std::uint16_t kRopeSound = 0x603, kRopeSoundFrame = 107;
+// Dig's spins (field-movement.md, From the party menu, Dig), as the Escape Rope's: from each frame on, counting the A
+// that picks Dig as 1, the player faces the way given, before the warp on kDigFrames and after it, ending facing down
+// (tools/harness/field_dig_spin.py).
+inline constexpr std::array<SpinStep, 51> kDigSpin{{
+	{225, Facing::Down}, {235, Facing::Left}, {245, Facing::Up}, {255, Facing::Right}, {265, Facing::Down},
+	{271, Facing::Left}, {277, Facing::Up}, {283, Facing::Right}, {289, Facing::Down}, {291, Facing::Left},
+	{293, Facing::Up}, {295, Facing::Right}, {297, Facing::Down}, {299, Facing::Left}, {301, Facing::Up},
+	{303, Facing::Right}, {307, Facing::Up}, {309, Facing::Right}, {311, Facing::Down}, {313, Facing::Left},
+	{317, Facing::Up}, {319, Facing::Right}, {321, Facing::Down}, {323, Facing::Left}, {327, Facing::Up},
+	{329, Facing::Right}, {331, Facing::Down}, {333, Facing::Left}, {337, Facing::Up}, {339, Facing::Right},
+	{341, Facing::Down}, {343, Facing::Left}, {347, Facing::Up}, {349, Facing::Right}, {351, Facing::Down},
+	{353, Facing::Left}, {357, Facing::Up}, {359, Facing::Right}, {361, Facing::Down}, {363, Facing::Left},
+	{367, Facing::Up}, {369, Facing::Right}, {371, Facing::Down}, {373, Facing::Left}, {377, Facing::Up},
+	{379, Facing::Right}, {381, Facing::Down}, {383, Facing::Left}, {387, Facing::Up}, {389, Facing::Right},
+	{404, Facing::Up}
+}};
+inline constexpr std::array<SpinStep, 36> kDigArrivalSpin{{
+	{547, Facing::Right}, {549, Facing::Down}, {551, Facing::Left}, {555, Facing::Up}, {557, Facing::Right},
+	{559, Facing::Down}, {561, Facing::Left}, {565, Facing::Up}, {567, Facing::Right}, {569, Facing::Down},
+	{571, Facing::Left}, {575, Facing::Up}, {577, Facing::Right}, {579, Facing::Down}, {581, Facing::Left},
+	{585, Facing::Up}, {587, Facing::Right}, {589, Facing::Down}, {591, Facing::Left}, {595, Facing::Down},
+	{597, Facing::Left}, {599, Facing::Up}, {601, Facing::Right}, {603, Facing::Down}, {605, Facing::Left},
+	{607, Facing::Up}, {609, Facing::Right}, {611, Facing::Down}, {617, Facing::Left}, {623, Facing::Up},
+	{629, Facing::Right}, {635, Facing::Down}, {645, Facing::Left}, {659, Facing::Up}, {677, Facing::Right},
+	{699, Facing::Down}
+}};
 
 // A heal point's town as Fly sees it (field-movement.md, Fly): its outside tile, whether entering that zone opens it,
 // and its number, whose event flag `firstTownFlag` + number marks it open.

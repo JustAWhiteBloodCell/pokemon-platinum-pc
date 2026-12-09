@@ -160,13 +160,25 @@ inline constexpr std::uint32_t kDoorModelCount = 20;
 // The prop whose texture animations 572 plays (game-scripts.md, Command 572): loaded with its poses as doors are. Its
 // pose steps every kPropPoseFrames frames from kPropFirstFrame after the 572 and goes round kPropLoops times.
 inline constexpr std::uint32_t kAnimatedPropModel = 0x1F2;
-// The Escape Rope's white fade (Game::ropeWhite), as tools/harness/bag_use_rope.py saw it.
-inline constexpr std::uint16_t kRopeWhiteFrom = 260;
-inline constexpr std::uint32_t kRopeWhiteSteps = 6, kRopeWhiteStepFrames = 2, kFadeLevels = 16;
-// How far the screen is faded to white, 0-16, for the Escape Rope (field-menus.md, Escape Rope): from kRopeWhiteFrom
-// frames after the A on USE, a step every kRopeWhiteStepFrames up to white; white through the warp; after the rope ended
-// on field frame `endedOn`, back in the same steps.
-[[nodiscard]] std::uint8_t ropeWhite(const sim::FieldState &state, std::optional<std::uint64_t> endedOn);
+// The fades of the Escape Rope and Dig (field-menus.md, Escape Rope; field-movement.md, From the party menu, Dig), as
+// tools/harness/bag_use_rope.py and field_dig_spin.py saw them: each fade takes kUseFadeSteps steps, one every
+// kUseFadeStepFrames frames, its first kUseFadeStepFrames frames after the frame given (counting the A as 1). The bag
+// or the party menu fades to black and the field back from it; later the field fades to white and, after the warp,
+// back.
+inline constexpr std::uint32_t kUseFadeSteps = 6, kUseFadeStepFrames = 2, kFadeLevels = 16;
+struct UseFadeFrames {
+	std::uint16_t black = 0, blackBack = 0, white = 0;
+	std::optional<std::uint16_t> whiteBack;  // none: after the use ends (the Escape Rope's)
+};
+inline constexpr UseFadeFrames kRopeFadeFrames{7, 90, 260, std::nullopt}, kDigFadeFrames{5, 87, 377, 545};
+// How far the screen is faded to black and to white, 0-16 each.
+struct UseFade {
+	std::uint8_t black = 0, white = 0;
+	bool operator==(const UseFade &) const = default;
+};
+// The fades now: those of the Escape Rope or Dig in use, or the Escape Rope's white going back after it ended on
+// field frame `ropeEndedOn`.
+[[nodiscard]] UseFade useFade(const sim::FieldState &state, std::optional<std::uint64_t> ropeEndedOn);
 inline constexpr std::uint16_t kPropFirstFrame = 5, kPropPoseFrames = 2, kPropLoops = 4;
 [[nodiscard]] rom::Result<std::vector<std::uint32_t>> doorModels(const rom::Image &image);
 // Each sound's player and length, and each species' cry's, from the ROM's sound archive (docs/re/sound.md, Length).
@@ -382,8 +394,8 @@ public:
 	[[nodiscard]] rom::Result<void> fieldStarted();
 
 	const sim::FieldState &state() const { return state_; }
-	// The Escape Rope's white now (apps::ropeWhite). The frame it ended on is not in the saved state.
-	[[nodiscard]] std::uint8_t ropeWhite() const { return apps::ropeWhite(state_, ropeEnded_); }
+	// The Escape Rope's and Dig's fades now (apps::useFade). The frame the rope ended on is not in the saved state.
+	[[nodiscard]] UseFade useFade() const { return apps::useFade(state_, ropeEnded_); }
 	const script::ScriptState &scripts() const { return scripts_; }
 	const MessageBox &box() const { return box_; }
 	// The party, the field generator and the battle that is on, if one is: what battle drawing reads.
@@ -498,7 +510,7 @@ private:
 	std::optional<formats::Save> startSave_;
 	std::array<std::uint8_t, 3> date_{};
 	std::vector<std::uint8_t> saveFile_;
-	std::optional<std::uint64_t> ropeEnded_;  // the field frame the last Escape Rope ended on (ropeWhite)
+	std::optional<std::uint64_t> ropeEnded_;  // the field frame the last Escape Rope ended on (useFade)
 	Heard heard_;
 	mutable std::string scriptError_;  // a record for the player, not state: kept by const runs of level scripts too
 };

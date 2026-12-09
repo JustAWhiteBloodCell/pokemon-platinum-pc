@@ -158,7 +158,7 @@ public:
 	[[nodiscard]] rom::Result<std::span<const PlayDrawing::Overlay>> overlays(render::Renderer &renderer,
 																			  const script::ScriptState &scripts,
 																			  const MessageBox &box,
-																			  std::uint8_t white = 0);
+																			  std::uint8_t white = 0, std::uint8_t black = 0);
 	// The field menu on X: one frame of the player's presses. Opens the menu on Menu when the field is still (no
 	// battle, script, message or motion), on the entry chosen last. Returns whether the menu has the frame, the field
 	// then waiting. Pokémon opens the party screen; entries other than Exit say they are not there yet.
@@ -423,8 +423,8 @@ private:
 	std::shared_ptr<const render::Texture> yesNo_, boardTexture_;
 	std::optional<std::pair<bool, std::uint8_t>> fadeDrawn_;
 	std::shared_ptr<const render::Texture> fadeTexture_;
-	std::optional<std::uint8_t> whiteDrawn_;  // the Escape Rope's white (Game::ropeWhite)
-	std::shared_ptr<const render::Texture> whiteTexture_;
+	std::optional<std::uint8_t> whiteDrawn_, blackDrawn_;  // the party use's fades (Game::useFade)
+	std::shared_ptr<const render::Texture> whiteTexture_, blackTexture_;
 	std::vector<std::shared_ptr<const render::Texture>> leaving_, gone_;
 	std::vector<PlayDrawing::Overlay> overlays_;
 };

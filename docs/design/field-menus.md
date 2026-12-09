@@ -250,8 +250,9 @@ come in tens (up, right, down and left 2 frames apart, left held 4), the last on
 fades to white over 262-272 (mean brightness 148, 168, 183, 203, 224, then all white), stays white through the warp on
 289, and fades back in over 430-440, two frames a step, as the pad is read again. After the warp the player faces the
 escape location's way (0, up, here). The engine plays the spin from `sim::kRopeSpin`, 0x603 on 107
-(`sim::kRopeSoundFrame`) and the white fade in six steps of two frames each way (`apps::ropeWhite`; the steps' levels
-are `likely`, from the brightness). It does not draw the bag's black fade, and the field shows at once (O122).
+(`sim::kRopeSoundFrame`), and the fades in six steps of two frames each way (`apps::useFade`; the steps' levels are
+`likely`, from the brightness): the field to black on frames 9-19 (the game fades the bag, which the engine has closed
+already), back on 92-102, to white on 262-272 and back after the rope ends.
 
 ### Naming a member
 

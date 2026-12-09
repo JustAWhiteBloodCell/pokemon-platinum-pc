@@ -1089,7 +1089,7 @@ SaveInfo FieldMenus::saveInfoOf(const Game &game) const {
 
 rom::Result<std::span<const PlayDrawing::Overlay>> FieldMenus::overlays(render::Renderer &renderer,
 																		const script::ScriptState &scripts,
-																		const MessageBox &box, std::uint8_t white) {
+																		const MessageBox &box, std::uint8_t white, std::uint8_t black) {
 	overlays_.clear();
 	const std::optional<TownMapCover> cover = townMap_ ? std::optional(townMapCover(*townMap_)) : std::nullopt;
 	if (cover && cover->map) {
@@ -1140,6 +1140,15 @@ rom::Result<std::span<const PlayDrawing::Overlay>> FieldMenus::overlays(render::
 			whiteDrawn_ = white;
 		}
 		overlays_.push_back({{0, 0}, {256, 192}, whiteTexture_.get()});
+	}
+	if (black > 0) {
+		if (blackDrawn_ != black || !blackTexture_) {
+			if (auto kept = keep(renderer, blackTexture_, fadePicture(false, black)); !kept) {
+				return std::unexpected(kept.error());
+			}
+			blackDrawn_ = black;
+		}
+		overlays_.push_back({{0, 0}, {256, 192}, blackTexture_.get()});
 	}
 	return std::span<const PlayDrawing::Overlay>(overlays_);
 }
@@ -1471,6 +1480,8 @@ void FieldMenus::forget() {
 	fadeDrawn_.reset();
 	whiteTexture_.reset();
 	whiteDrawn_.reset();
+	blackTexture_.reset();
+	blackDrawn_.reset();
 	menuTexture_.reset();
 	noticeTexture_.reset();
 	saveInfoTexture_.reset();
