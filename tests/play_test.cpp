@@ -289,7 +289,8 @@ void servedAtOnce() {
 	PT_CHECK(!apps::serveAtOnce(scripts));
 }
 
-// 811's event bits come from the saved entry with the member's personality; a member not in the save has none (O132).
+// 811's event bits and 695's marks come from the saved entry with the member's personality; a member not in the save
+// has none (O132, O134).
 void eventSlots() {
 	std::vector<sim::battle::Battler> party(3);
 	party[0].personality = 11, party[1].personality = 22, party[2].personality = 33;
@@ -300,6 +301,10 @@ void eventSlots() {
 	saved[2].section(1)[0x18] = 0x01;
 	PT_CHECK(apps::partyEventSlots(party, saved) == 0x02);
 	PT_CHECK(apps::partyEventSlots(party, {}) == 0);
+	// 695's mark: bit 2 of the word at + 4 (O134).
+	saved[1].flags = 0x04;
+	saved[0].flags = 0x03;
+	PT_CHECK(apps::partyBadSlots(party, saved) == 0x01 && apps::partyBadSlots(party, {}) == 0);
 }
 
 // The battle's outcomes as the game's words: a catch 4 and a run 5 (tools/harness/view_battle_caught.py).

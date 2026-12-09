@@ -822,9 +822,10 @@ script::Input Game::scriptInput(const sim::FieldState &state, const script::Scri
 	told.section12Count = startSave_ ? startSave_->starWord : 0;
 	// 727's bit as saved, or a new game's 0; 726 played sets it (serveAtOnce), but it is not written (O133).
 	told.extraSaveMade = startSave_ && startSave_->extraSaveMade;
-	told.partyEventSlots =
-		partyEventSlots(wild_.party, startSave_ ? std::span<const formats::PartyMember>(startSave_->party)
-												: std::span<const formats::PartyMember>{});
+	const auto saved = startSave_ ? std::span<const formats::PartyMember>(startSave_->party)
+								  : std::span<const formats::PartyMember>{};
+	told.partyEventSlots = partyEventSlots(wild_.party, saved);
+	told.partyBadSlots = partyBadSlots(wild_.party, saved);
 	// No prop of 573's trips is near: play draws no ship or boat (O137).
 	told.sailProps = std::uint8_t{0};
 	if (scripts.gender < script::kLookGenders) {
@@ -1883,17 +1884,34 @@ void closeGoodsShop(script::ScriptState &scripts) {
 	scripts.goodsShop.reset();
 }
 
-std::uint8_t partyEventSlots(std::span<const sim::battle::Battler> party, std::span<const formats::PartyMember> saved) {
-	constexpr std::size_t kEventAt = 0x18;  // section B (game-scripts.md, Command 811)
-	constexpr std::uint8_t kEventBit = 0x01;
+namespace {
+
+// Bit X when party member X is in `saved` by personality and `marked` says so of its entry.
+template <class Marked>
+std::uint8_t savedSlots(std::span<const sim::battle::Battler> party, std::span<const formats::PartyMember> saved,
+						Marked marked) {
 	std::uint8_t out = 0;
 	for (std::size_t slot = 0; slot < party.size(); ++slot) {
 		const auto found = std::ranges::find(saved, party[slot].personality, &formats::PartyMember::personality);
-		if (found != saved.end() && (found->section(1)[kEventAt] & kEventBit) != 0) {
+		if (found != saved.end() && marked(*found)) {
 			out = static_cast<std::uint8_t>(out | 1u << slot);
 		}
 	}
 	return out;
+}
+
+}  // namespace
+
+std::uint8_t partyEventSlots(std::span<const sim::battle::Battler> party, std::span<const formats::PartyMember> saved) {
+	constexpr std::size_t kEventAt = 0x18;  // section B (game-scripts.md, Command 811)
+	constexpr std::uint8_t kEventBit = 0x01;
+	return savedSlots(party, saved,
+					  [](const formats::PartyMember &m) { return (m.section(1)[kEventAt] & kEventBit) != 0; });
+}
+
+std::uint8_t partyBadSlots(std::span<const sim::battle::Battler> party, std::span<const formats::PartyMember> saved) {
+	constexpr std::uint16_t kBadBit = 0x04;  // the entry's word at + 4 (game-scripts.md, Command 695)
+	return savedSlots(party, saved, [](const formats::PartyMember &m) { return (m.flags & kBadBit) != 0; });
 }
 
 bool serveAtOnce(script::ScriptState &scripts) {

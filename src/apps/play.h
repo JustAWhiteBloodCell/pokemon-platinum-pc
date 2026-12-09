@@ -110,6 +110,11 @@ void closeGoodsShop(script::ScriptState &scripts);
 // 0 of its section B + 0x18 set. A member play caught or was given is not in the save, so it has none (O132).
 [[nodiscard]] std::uint8_t partyEventSlots(std::span<const sim::battle::Battler> party,
 										   std::span<const formats::PartyMember> saved);
+// 695's marks (script::Input::partyBadSlots): bit X when party member X is in `saved` (by personality) with bit 2 of
+// its word at + 4 set. An entry whose checksum fails is refused when the save is read, and play makes no bad data, so
+// no other member is marked (O134).
+[[nodiscard]] std::uint8_t partyBadSlots(std::span<const sim::battle::Battler> party,
+										 std::span<const formats::PartyMember> saved);
 
 // The game's word for a battle's outcome, which 236, 237 and 700 read (script::battleEnd; game-scripts.md, Command
 // 700): a catch 4 and a run 5, as tools/harness/view_battle_caught.py saw the battle's own result.
