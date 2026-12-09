@@ -621,8 +621,8 @@ as the ROM's one use (file 500, entries 0-5) has them. Read off the screen (`lik
 double, 2 multi, and 3 multi with both kinds of partner; B picks the facility, 1 the Tower, 2 and 3 the Factory, 4
 the Castle, 5 the Hall, and 0, 6 and 7 the Arcade. C changed nothing seen. A 3 with B 0 did not close with B in 280
 frames and is not explained. The engine sets `ScriptState::frontierRecord` to the three (A and B cut to a byte) and
-waits (`Until::FrontierRecord`) until whoever runs the screen clears it. Play draws no such screen and does not close
-it yet (O140).
+waits (`Until::FrontierRecord`) until whoever runs the screen clears it. Play closes the screen in the frame it opens and
+draws none yet (`apps::serveAtOnce`, O140).
 
 **Command 327** (`confirmed` by the same run). Its operand (a value) is read and changes nothing (0 and 9 tried). It
 calls the same routine with r3 0 and a list it builds from the badges: with the badge byte (block 0 + 0x82) at 0, 0b111
@@ -2010,8 +2010,8 @@ Pokémon, `811 V` and a cry of V plus 1; as 811 starts, members may get bit 0 of
 checksums made again; the explainer named the routine and the bit). One operand, a variable. It gets 1 when a party
 member of species 486, in either slot, has bit 0 of its section B + 0x18 set and is not an egg; else 0: no bit, the egg
 bit with it, or the bit on species 485 or 387 all give 0. It goes on in its own frame. That the bit marks a Pokémon
-from an event is the explainer's reading (`guess`). The engine reads the bits from `Input::partyEventSlots`; play does
-not give them yet, so 811 stops there (O132).
+from an event is the explainer's reading (`guess`). The engine reads the bits from `Input::partyEventSlots`; play gives
+them from the started save's members, by personality (`apps::partyEventSlots`, O132).
 
 **Command 695** (`confirmed` by `tools/harness/script_bad_egg.py`, from the test-bed script: gifts (150) of Turtwig and
 Piplup, `695 V` and a cry of V plus 1; as 695 starts, the second member may get the egg bit, a broken checksum (the
