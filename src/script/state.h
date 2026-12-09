@@ -217,6 +217,16 @@ struct ListedPerson {
 };
 inline constexpr std::size_t kListedPeople = 19;
 
+// A person of the zone's event file that 433 shows or 434 hides from drawing, by id (game-scripts.md, Commands 433 and
+// 434); the person still blocks steps and can be spoken to. At most kPeopleShown are asked between two places of the
+// field (our bound, not the game's).
+struct PersonShown {
+	std::uint16_t id = 0;
+	bool shown = false;
+	bool operator==(const PersonShown &) const = default;
+};
+inline constexpr std::size_t kPeopleShown = 32;
+
 // Where command 190 sends the player: a zone, a tile and a facing.
 struct WarpTo {
 	std::uint16_t zone = 0;
@@ -716,6 +726,8 @@ struct ScriptState {
 	std::vector<Addition> additions;
 	// Asked by 785 and 786, in order; the field makes the changes and clears this. Nothing does yet (O131).
 	std::vector<ListedPerson> listedPeople;
+	// Asked by 433 and 434, in order; the field shows or hides each person in drawing and clears this.
+	std::vector<PersonShown> peopleShown;
 	// Asked by 645, in order; the field keeps them for the zone and clears this.
 	std::vector<WarpChange> warpChanges;
 	// Asked by 394, in order; the field keeps them for the zone and clears this.

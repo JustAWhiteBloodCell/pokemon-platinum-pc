@@ -1,11 +1,11 @@
 """Commands 433 and 434, clearing and setting bit 0x200 of a person's flag word (game-scripts.md, Commands 433 and
 434), from the house state of script_commands.py: the test-bed script after 73 is rewritten to the case's commands and
-a cry, and the test-bed person's flag word (her record + 0) is read after 30 frames, with the top screen. Checked,
-each from a fresh load:
-- `434 0` sets bit 0x200 of her flag word (0xC021 to 0xC221), and the top screen does not change: she is still drawn;
+a cry, and the test-bed person's flag word (her record + 0) is read after 30 frames, with the top screen (the last 3
+frames rendered, so the 3D scene is current). Checked, each from a fresh load:
+- `434 0` sets bit 0x200 of her flag word (0xC021 to 0xC221), and the top screen changes: she is not drawn;
   `434 0x8004` with 0x8004 holding 0 does the same: the id is a value;
-- `434 0` then `433 0` leaves the word as it was: 433 clears the bit, and the game still finds her by her id while
-  the bit is set;
+- `434 0` then `433 0` leaves the word and the top screen as they were: 433 clears the bit, and the game still finds
+  her by her id while the bit is set;
 - `434 1`, an id she does not have, leaves her word;
 - each goes on in its own frame (the cry comes in 73's).
 The explainer named the routines. About 1 min. usage: run.sh script_person_bit.py ROM
@@ -21,6 +21,7 @@ from script_commands import words  # noqa: E402
 SHOW, HIDE, SET_NUMBER, CRY = 433, 434, 40, 76
 FLAG_BIT = 0x200
 FRAMES = 30
+RENDERED = 3  # the last frames rendered, so the 3D scene of the last is current
 
 
 def ran(nds: Nds, script: bytes) -> tuple:
@@ -41,7 +42,7 @@ def ran(nds: Nds, script: bytes) -> tuple:
         frame[0] = f
         if f == 4:
             nds.hold()
-        nds.run(1, render=1 if f == FRAMES - 1 else 0)
+        nds.run(1, render=1 if f >= FRAMES - RENDERED else 0)
     for a in hooks:
         nds.hook("exec", a, None)
     return got.get("at"), got.get("cry"), nds.u32(sc.HER_RECORD), nds.screens()[:len(nds.screens()) // 2]
@@ -61,10 +62,11 @@ def main() -> int:
     by_value = ran(nds, words(SET_NUMBER, 0x8004, 0) + words(HIDE, 0x8004))
     shown = ran(nds, words(HIDE, 0, SHOW, 0))
     other = ran(nds, words(HIDE, 1))
-    check("434 0 sets bit 0x200 and leaves the top screen",
-          hidden[2] == plain | FLAG_BIT and plain & FLAG_BIT == 0 and hidden[3] == plain_screen, hex(hidden[2]))
+    check("434 0 sets bit 0x200 and changes the top screen",
+          hidden[2] == plain | FLAG_BIT and plain & FLAG_BIT == 0 and hidden[3] != plain_screen, hex(hidden[2]))
     check("434 with the id in 0x8004 does the same", by_value[2] == hidden[2], hex(by_value[2]))
-    check("434 0 then 433 0 leaves the word", shown[2] == plain, hex(shown[2]))
+    check("434 0 then 433 0 leaves the word and the top screen", shown[2] == plain and shown[3] == plain_screen,
+          hex(shown[2]))
     check("434 1 leaves her word", other[2] == plain, hex(other[2]))
     check("each goes on in its own frame", all(r[0] == r[1] for r in (hidden, by_value, shown, other)),
           [(r[0], r[1]) for r in (hidden, by_value, shown, other)])

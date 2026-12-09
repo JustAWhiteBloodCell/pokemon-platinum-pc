@@ -2064,12 +2064,15 @@ with none it came 2 or 3 frames later (the scan's time). The engine reads the ma
 on at once in both cases. Play does not give them yet, so 695 stops there (O134).
 
 **Commands 433 and 434** (`confirmed` by `tools/harness/script_person_bit.py`, from the test-bed script: the case's
-commands and a cry, with the test-bed person's flag word and the top screen read 30 frames on). Each has a person's id,
-a value. 434 sets bit 0x200 of that person's flag word (+ 0; 0xC021 became 0xC221) and 433 clears it; 434 then 433
+commands and a cry, with the test-bed person's flag word and the top screen read 30 frames on, the last 3 rendered).
+Each has a person's id, a value. 434 sets bit 0x200 of that person's flag word (+ 0; 0xC021 became 0xC221) and 433 clears it; 434 then 433
 left the word as it was, so the game still finds the person by id with the bit set. An id no one has changed nothing.
-Each goes on in its own frame. The explainer read the bit as hiding the person (`guess`), but with it set the top
-screen did not change: she was still drawn. What the bit does is not known (O127). 433 has 6 uses and 434 has 13
-(survey_script_commands.py). The engine reads the id and goes on.
+Each goes on in its own frame. With the bit set the top screen changes: she is not drawn; 434 then 433 leaves the
+screen as with neither. (An earlier run rendered only the last frame, whose 3D scene was stale, and saw no change.)
+engine-core's `tools/harness/field_hidden_person.py` (`confirmed`) shows her render object's visible byte (+ 0x24)
+going from 1 to 0, and that with the bit set she still blocks the player's step into her tile and A still starts her
+script: 434 hides her from drawing only. 433 has 6 uses and 434 has 13 (survey_script_commands.py). The engine asks
+the field to hide (434) or show (433) the person, in order, in `ScriptState::peopleShown`.
 
 **Command 700** (`confirmed` by `tools/harness/script_not_caught.py`, as 236 and 237 were run: the result word set as
 700 starts, then a cry of its variable; the explainer named the routine). One variable, which gets 0 when the last

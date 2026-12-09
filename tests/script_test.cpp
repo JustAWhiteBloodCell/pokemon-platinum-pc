@@ -192,6 +192,7 @@ void saveAndLoad() {
 	s.walkways = script::Walkways{2, 3, script::WalkwayTurn{2, 65}};
 	s.giratinaForms = script::GiratinaForms::Other;
 	s.listedPeople = {{131, false}, {130, true}};
+	s.peopleShown = {{3, false}, {3, true}};
 	s.warpTo = script::WarpTo{411, 5, 6, 3};
 	s.sail = script::Sail{3, 3, 288, 100, 502};
 	s.recordsScreen = 5;
@@ -554,15 +555,27 @@ void flow() {
 		PT_CHECK(script::start(bare, one(xf), {0, 0, 0}) && !script::step(bare, commands, one(xf), {}));
 	}
 
-	// 433 and 434 read a person's id (a value) and go on in the same frame (tools/harness/script_person_bit.py).
+	// 434 asks the field to hide a person (by id, a value) and 433 to show one, in order, in the same frame
+	// (tools/harness/script_person_bit.py); past kPeopleShown asked at once is refused.
 	{
 		Builder pb(1);
 		pb.entry(0);
+		pb.op(setNumber).u16(0x8004).u16(3);
 		pb.op(setPersonBit).u16(0x8004).op(clearPersonBit).u16(3).op(setNumber).u16(0x8005).u16(1).op(cmd::end);
 		const Blob pbf = pb.done();
 		script::ScriptState e;
 		PT_CHECK(script::start(e, one(pbf), {0, 0, 0}) && script::step(e, commands, one(pbf), {}));
 		PT_CHECK(e.contexts.empty() && script::variable(e, 0x8005) == 1);
+		PT_CHECK((e.peopleShown == std::vector<script::PersonShown>{{3, false}, {3, true}}));
+		Builder pm(1);
+		pm.entry(0);
+		for (std::size_t k = 0; k <= script::kPeopleShown; ++k) {
+			pm.op(setPersonBit).u16(1);
+		}
+		pm.op(cmd::end);
+		const Blob pmf = pm.done();
+		script::ScriptState full;
+		PT_CHECK(script::start(full, one(pmf), {0, 0, 0}) && !script::step(full, commands, one(pmf), {}));
 	}
 	// 235 asks for the white-out and yields; whoever runs the field makes it in place of the script.
 	{

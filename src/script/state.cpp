@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 109;
+constexpr std::uint32_t kVersion = 110;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -613,6 +613,11 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	for (const ListedPerson &p : s.listedPeople) {
 		put(out, p.id, 2);
 		put(out, p.remove ? 1 : 0, 1);
+	}
+	put(out, s.peopleShown.size(), 1);
+	for (const PersonShown &p : s.peopleShown) {
+		put(out, p.id, 2);
+		put(out, p.shown ? 1 : 0, 1);
 	}
 	put(out, checksum(out), kChecksumBytes);
 	return out;
@@ -1470,6 +1475,18 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 			return fail("the script state has a bad listed person");
 		}
 		s.listedPeople.push_back(ListedPerson{id, remove == 1});
+	}
+	const auto shownCount = r.get(1);
+	if (shownCount > kPeopleShown) {
+		return fail(std::format("the script state has {} people to show or hide", shownCount));
+	}
+	for (std::uint64_t i = 0; i < shownCount && !r.past; ++i) {
+		const auto id = static_cast<std::uint16_t>(r.get(2));
+		const auto isShown = r.get(1);
+		if (isShown > 1) {
+			return fail("the script state has a bad person to show or hide");
+		}
+		s.peopleShown.push_back(PersonShown{id, isShown == 1});
 	}
 	if (animated > 1 || propElapsed >= kPropAnimationFrames) {
 		return fail("the script state has a bad prop animation");
