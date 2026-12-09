@@ -309,6 +309,22 @@ Result<Flow> openGoodsShop(Machine &m, std::uint8_t kind) {
 	return Flow::Yield;
 }
 
+// 728 (game-scripts.md, Command 728): a byte, the list as written; a shop of kind 3, paid in BP, waits until closed.
+// The game does not check the list; one past the 2 lists is refused here.
+Result<Flow> onOpenBattlePointsShop(Machine &m) {
+	auto list = m.u8();
+	if (!list) {
+		return std::unexpected(list.error());
+	}
+	const std::uint8_t lists = kGoodsLists[kBattlePointsKind - kGoodsKind];
+	if (*list >= lists) {
+		return fail(std::format("728 with list {}: past its {}", *list, lists));
+	}
+	m.state().goodsShop = GoodsShop{kBattlePointsKind, *list};
+	m.context().until = Until::GoodsShop;
+	return Flow::Yield;
+}
+
 // 437 (game-scripts.md, Command 437): a value picking the records screen, 0-5; waits until the screen is closed.
 Result<Flow> onShowRecords(Machine &m) {
 	auto screen = m.u16().and_then([&](std::uint16_t o) { return value(m.state(), o); });
@@ -744,7 +760,8 @@ void addPartyCommands(Commands &c) {
 	c.set(Command::OpenShop, onOpenShop);
 	c.set(Command::OpenBadgeShop, onOpenBadgeShop);
 	c.set(Command::OpenGoodsShop, [](Machine &m) { return openGoodsShop(m, kGoodsKind); });
-	c.set(Command::OpenShop330, [](Machine &m) { return openGoodsShop(m, kLastGoodsKind); });
+	c.set(Command::OpenShop330, [](Machine &m) { return openGoodsShop(m, kShop330Kind); });
+	c.set(Command::OpenBattlePointsShop, onOpenBattlePointsShop);
 	c.set(Command::ShowRecords, onShowRecords);
 	c.set(Command::ShowFrontierRecord, onShowFrontierRecord);
 	c.set(Command::IsMachine, given(Command::IsMachine, isMachineAnswer));

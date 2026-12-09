@@ -128,13 +128,13 @@ struct Shop {
 	bool operator==(const Shop &) const = default;
 };
 
-// A shop of goods 329 or 330 opened (game-scripts.md, Commands 329 and 330): the game's shop kind, 1 for 329 and 2
-// for 330, and the list of its kind in the ARM9's table.
+// A shop of goods 329, 330 or 728 opened (game-scripts.md, Commands 329 and 330, and 728): the game's shop kind, 1 for
+// 329, 2 for 330 and 3 for 728 (paid in BP), and the list of its kind in the ARM9's tables.
 struct GoodsShop {
 	std::uint8_t kind = 0, list = 0;
 	bool operator==(const GoodsShop &) const = default;
 };
-inline constexpr std::uint8_t kGoodsKind = 1, kLastGoodsKind = 2;
+inline constexpr std::uint8_t kGoodsKind = 1, kShop330Kind = 2, kBattlePointsKind = 3, kLastGoodsKind = 3;
 // The records screen 437 opens (game-scripts.md, Command 437): its operand is 0 to this less 1, and the operand modulo
 // kRecordLists picks the list (0 battles, 1 Pokémon, 2 contests).
 inline constexpr std::uint8_t kRecordScreens = 6, kRecordLists = 3;
@@ -146,7 +146,7 @@ struct FrontierRecord {
 	std::uint16_t third = 0;
 	bool operator==(const FrontierRecord &) const = default;
 };
-inline constexpr std::array<std::uint8_t, kLastGoodsKind> kGoodsLists{2, 7};  // by kind, from 1
+inline constexpr std::array<std::uint8_t, kLastGoodsKind> kGoodsLists{2, 7, 2};  // by kind, from 1
 
 // An option of the choice menu (command 66): an entry of the menu's bank, and the value an A on it gives.
 inline constexpr std::uint8_t kNoHelp = 0xFF;
