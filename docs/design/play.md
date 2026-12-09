@@ -228,7 +228,7 @@ script's, as a single trainer battle, or a double one for a trainer of battle ki
 which ends the script's wait. A Pokémon a script gives (command 150, `ScriptState::gift`) is built and added
 (`sim::wild::receive`) on the next frame, or dropped with six in the party, and `script::giftTaken` tells the
 scripts which. While `ScriptState::screensBlank` is set (command 337 until a fade starts), `pt_play` draws both
-screens black. A lost wild battle wakes the player at the respawn (battle.md, Losing): `choose` takes
+screens black, and so while `ScriptState::fieldClosed` is (command 504 until 161; O135). A lost wild battle wakes the player at the respawn (battle.md, Losing): `choose` takes
 the money, moves the field to the respawn entry's tile facing up, clears flag 0x961, sets variable 0x403F to 0 and
 starts field script 0x7E4 (home) or 0x7E5; entering a zone updates the respawn id (`sim::wild::entered`). The black
 screen that waits for A first is not drawn. The Pokémon Center's script runs to its end, and its heal (command 334,
