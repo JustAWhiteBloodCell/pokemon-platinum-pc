@@ -96,6 +96,7 @@ enum class Effect : std::uint16_t {
 	Gust = 149,  // plain damage; double at a target in the air (Fly, Bounce: not played)
 	Stomp = 150,
 	Teleport = 153,
+	Roar = 28,  // and Whirlwind
 	SuckerPunch = 248,  // damage only at a target about to use a move with power
 	Swagger = 118,      // the target's Attack two stages up, then confused
 	Revenge = 185,  // Revenge and Avalanche: double power after damage from the target this turn
@@ -153,6 +154,7 @@ enum class Effect : std::uint16_t {
 // Abilities the engine reads (species.md: the ability numbers).
 enum class Ability : std::uint8_t {
 	BattleArmor = 4,
+	SuctionCups = 21,
 	Damp = 6,
 	Limber = 7,
 	SuperLuck = 105,

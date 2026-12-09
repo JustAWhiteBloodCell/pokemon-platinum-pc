@@ -2397,6 +2397,38 @@ Result<void> playLeechSeed(Context &c) {
 	return {};
 }
 
+// Roar and Whirlwind in a trainer battle (battle.md, Roar and Whirlwind): after the accuracy draw, it fails
+// at a target with Suction Cups or Ingrain, and unless the target's side has more members able to fight than
+// battlers out (in a double both of its places count, a fainted partner's too). A switch it forces is
+// refused, as are the wild battle it ends and a multi battle's split parties.
+Result<void> playRoar(Context &c) {
+	BattleState &s = c.state;
+	if (s.kind == Kind::Wild || s.multi) {
+		return fail("battle: Roar in a wild or multi battle is not measured");
+	}
+	const std::uint8_t target = aimAt(s, c.who, c.choice.target);
+	const Battler &foe = s.battlers[target];
+	if (foe.ability == Ability::Soundproof) {
+		return fail("battle: Roar at Soundproof is not measured");
+	}
+	Action a = actionOf(c, target);
+	auto hit = aimHits(c, target, c.move);
+	if (!hit) {
+		return std::unexpected(hit.error());
+	}
+	const std::uint8_t partner = target ^ kSides;
+	const int places = s.count == kDoubleCount ? kSides : 1;
+	const int out = int(standing(s, target)) + (s.count == kDoubleCount ? int(standing(s, partner)) : 0);
+	const int reserves = target % kSides == 0 ? s.playerReserves : s.reserves;
+	const bool kept = foe.ability == Ability::SuctionCups || (foe.moveEffects & kRooted) != 0;
+	if (*hit && !kept && out + reserves > places) {
+		return fail("battle: a switch forced by Roar is not measured");
+	}
+	c.turn.actions.push_back(a);
+	pass(s);
+	return {};
+}
+
 // Teleport fails in a trainer's battle: no draw, the pass at the end (battle.md, Teleport).
 Result<void> playTeleport(Context &c) {
 	if (c.state.kind != Kind::Trainer) {
@@ -2459,6 +2491,7 @@ const Family kGravityFamily{.handler = playGravity, .field = true};
 const Family kMimicFamily{.handler = playMimic, .chosen = true};
 const Family kFocusFamily{.handler = playFocus, .user = true};
 const Family kTeleportFamily{.handler = playTeleport, .user = true};
+const Family kRoarFamily{.handler = playRoar, .chosen = true, .aimed = true};
 const Family kForesightFamily{.handler = playForesight, .chosen = true};
 const Family kMeanLookFamily{.handler = playMeanLook, .chosen = true};
 const Family kHazeFamily{.handler = playHaze, .field = true};
@@ -2475,7 +2508,7 @@ const Family kCopycatFamily{.handler = playCopycat, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 135> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 136> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -2611,6 +2644,7 @@ const std::array<std::pair<Effect, const Family *>, 135> kFamilies{{
 	{Effect::RaiseAttackChance, &kDamageFamily},
 	{Effect::HighCritical, &kDamageFamily},
 	{Effect::Earthquake, &kDamageFamily},
+	{Effect::Roar, &kRoarFamily},
 }};
 
 const Family *familyOf(const Move &m) {

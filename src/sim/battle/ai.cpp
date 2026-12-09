@@ -673,7 +673,7 @@ constexpr std::uint32_t kGravityFlags =
 	aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Attack) | aiFlag::mask(aiFlag::Bit::Strongest);
 // Magnitude is measured under flags 0, 1, 2 and 7 (battle.md, Magnitude).
 constexpr std::uint32_t kMagnitudeFlags = kBasicFlags | aiFlag::mask(aiFlag::Bit::Expert);
-constexpr std::array<std::pair<Effect, std::uint32_t>, 17> kMeasuredFlags{{
+constexpr std::array<std::pair<Effect, std::uint32_t>, 18> kMeasuredFlags{{
 	{Effect::MudSport, kSportFlags},
 	{Effect::WaterSport, kSportFlags},
 	{Effect::Metronome, kSportFlags},
@@ -690,6 +690,7 @@ constexpr std::array<std::pair<Effect, std::uint32_t>, 17> kMeasuredFlags{{
 	{Effect::RainDance, kSportFlags},  // battle.md, Rain Dance and Hail
 	{Effect::Hail, kSportFlags},
 	{Effect::StealthRock, kSportFlags},  // battle.md, Stealth Rock
+	{Effect::Roar, kRingFlags},  // battle.md, Roar and Whirlwind: flag 2 draws for it
 	// Sucker Punch under flags 0 and 7: flags 1 and 2 have draws of their own for it (battle.md, Sucker Punch).
 	{Effect::SuckerPunch, aiFlag::mask(aiFlag::Bit::Basic) | aiFlag::mask(aiFlag::Bit::Strongest)},
 }};
@@ -710,7 +711,7 @@ constexpr std::array kStatusMeasured{Effect::Confuse, Effect::Swagger, Effect::P
                                      Effect::Copycat, Effect::Stockpile, Effect::Swallow, Effect::Disable,
                                      Effect::WorrySeed, Effect::HelpingHand, Effect::Tailwind,
                                      Effect::Sandstorm, Effect::StealthRock, Effect::SunnyDay,
-                                     Effect::RainDance, Effect::Hail};
+                                     Effect::RainDance, Effect::Hail, Effect::Roar};
 
 Result<void> measured(const Battler &self, const Battler &target, std::uint16_t id, const Move &m, std::uint32_t flags,
                       const Data &data, const Lasting &lasting) {
@@ -893,7 +894,7 @@ struct Useless {
 	UselessTest test;
 	int change = score::kUseless;
 };
-const std::array<Useless, 54> kUselessWhen{{
+const std::array<Useless, 55> kUselessWhen{{
 	// Endeavor at a type it cannot touch (battle.md, Endeavor); Hidden Power again (battle.md, Hidden Power).
 	{Effect::Endeavor, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
 	{Effect::HiddenPower, [](const Scoring &c, const Move &m) { return untouched(m, c.target, c.data.types); }},
@@ -1014,6 +1015,12 @@ const std::array<Useless, 54> kUselessWhen{{
 	{Effect::StealthRock,
 	 [](const Scoring &c, const Move &) { return c.targetRocks || c.targetReserves == 0; }},
 	{Effect::LeechSeed, [](const Scoring &c, const Move &) { return seedless(c.target); }},  // battle.md, Leech Seed
+	// Roar and Whirlwind with no member on the target's side to come in, or at Suction Cups (battle.md, Roar
+	// and Whirlwind); Roar's test for Soundproof is not measured, as the sound load refuses Soundproof.
+	{Effect::Roar,
+	 [](const Scoring &c, const Move &) {
+		 return c.targetReserves == 0 || c.target.ability == Ability::SuctionCups;
+	 }},
 	// Curse: a Ghost's at a target already cursed; another's with its Attack stage at the limit, else its Defence's
 	// (battle.md, Curse).
 	{Effect::Curse,
@@ -1076,7 +1083,7 @@ constexpr std::array kSoundOnly{Effect::PlainDamage, Effect::LowerAttack, Effect
                                 Effect::Copycat, Effect::Stockpile, Effect::SpitUp, Effect::Swallow,
                                 Effect::Payback, Effect::FuryCutter, Effect::Disable, Effect::HelpingHand,
                                 Effect::BugBite, Effect::KnockOff, Effect::Chatter, Effect::Uproar,
-                                Effect::Tailwind, Effect::Sandstorm, Effect::StealthRock};
+                                Effect::Tailwind, Effect::Sandstorm, Effect::StealthRock, Effect::Roar};
 // The abilities the AI always knows: a load reads them with no draw.
 constexpr std::array<Ability, 3> kAlwaysKnown{Ability::ShadowTag, Ability::MagnetPull, Ability::ArenaTrap};
 
@@ -1169,6 +1176,11 @@ Result<void> guessAbilities(Scoring &c, std::size_t s, const Move &m) {
 Result<void> scoreBasic(Scoring &c, std::size_t s, const Move &m) {
 	if (auto r = guessAbilities(c, s, m); !r) {
 		return r;
+	}
+	// Roar and Whirlwind at a side with a member to come in: the AI's terms past flag 0's tests are not
+	// measured (battle.md, Roar and Whirlwind).
+	if (m.effect == Effect::Roar && c.targetReserves != 0 && c.target.ability != Ability::SuctionCups) {
+		return fail("battle: trainer AI flag 0 with Roar at a side with a reserve is not measured");
 	}
 	const Battler &self = c.self, &target = c.target;
 	if ((m.effect == Effect::Confuse || m.effect == Effect::Swagger) && (target.condition & kConfusionTurns) != 0) {

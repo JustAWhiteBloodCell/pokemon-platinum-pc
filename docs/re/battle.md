@@ -1962,6 +1962,40 @@ without flag 0's -8 with rain up, 371; with hail up, 368.
 Warning's permanent weather (Hail does not fail on permanent hail); a faint from hail; Thunder, Blizzard,
 Weather Ball and Solar Beam, which the engine does not play.
 
+## Roar and Whirlwind
+
+**Effect 28** (Roar 46, Normal, a sound move; Whirlwind 18, Normal; both status, accuracy 100, priority -6)
+sends the target out for another member of its trainer's party (`~/pt-explainer/out/effects-28-127-181-9.txt`,
+part 1). After the accuracy draw, in order:
+- at a target with Suction Cups (21) or Ingrain (move-effect bit 0x400) it fails, with no draw;
+- in a wild battle, the level test below and then the battle ends: nothing comes in (`likely`);
+- in a trainer battle it fails unless the target's trainer has more members able to fight than places out: in
+  a double both places count, so the move fails with one reserve and a fainted partner. Then the level test,
+  and the member that comes in is drawn: r % party count, drawn again until it lands on one able to fight that
+  is not out. The trainer and the player are not asked (`likely`);
+- the level test: no draw when the user's level is at least the target's; else one draw, passing when ((r &
+  0xFF) x (the two levels' sum)) >> 8, plus 1, is greater than the target's level / 4 (`likely`).
+
+A failure has the pass at the end only. The engine plays the failure; it refuses the switch the move forces,
+the wild battle it ends, a multi battle's split parties and a target with Soundproof.
+
+The AI (`likely` where marked):
+- flag 0: -10 with no member on the target's side to come in, or at Suction Cups; Roar's -10 at Soundproof is
+  refused with the sound load. With a member to come in, the AI's Roar is refused: the game's AI chose Roar
+  over Tackle there (the roar-three cases), by terms not measured;
+- flag 2 draws for it (`likely`: N=64, then N=128 at a target in for more than 3 turns, N=128 at a side with
+  hazards or a stage at +3, else -3), so it is refused; flags 1, 3 and 7 add nothing (`likely`).
+
+`confirmed`: `battle_doubles.py`'s roar cases in trainer 368's double, where neither side has a member to come
+in, every battler at 999 HP for six turns: Roar for the player battlers beside Tackle, and Whirlwind for both,
+against Tackle and Growl or Leer; and Magnemite's Roar beside Growl, with Ralts on Tackle and Growl. 18 cases:
+108 of 108 turns the same. With no accuracy draw, 48 of them are the same; with a second pass, 48; without
+flag 0's -10, 89. The 6 roar-three cases, with the player's third member as a reserve, are refused at every
+turn.
+
+**Not measured:** the switch, the level test and the pick; a wild battle's end; Suction Cups, Ingrain and
+Soundproof; flag 2; the AI's terms at a side with a reserve.
+
 ## Stealth Rock
 
 **Effect 266** (Stealth Rock 446, Rock, status, accuracy 0, target 0x80: the foes' side) sets bit 0x80 of the

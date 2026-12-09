@@ -1029,6 +1029,26 @@ CASES.update({
 	                           {**PLAYER, **moves(1, UPROAR, 33), **moves(3, 33, 45), **BIG})
 	   for k in range(6)},
 })
+# Roar (46) and Whirlwind (18), effect 28, in trainer 368's double, where neither side has a member to come
+# in, so each fails: for the player battlers beside Tackle against Tackle and Growl or Leer; for Magnemite
+# beside Growl (flag 0's -10 with no reserve), with Ralts on Tackle and Growl; and with the player's third
+# member, a reserve, so flag 0 gives no -10 and a Roar that the foes choose forces a switch, which the engine
+# refuses. Every battler at 999 HP, six turns.
+ROAR, WHIRLWIND = 46, 18
+CASES.update({
+	**{f"roar-player{k}": Case((0xD9000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+	                           {**moves(0, ROAR, 33), **moves(2, 33, 33), **PLAIN_FOES, **BIG})
+	   for k in range(6)},
+	**{f"roar-whirl{k}": Case((0xDA000000 + 0x30516A1 * k) & 0xFFFFFFFF, 6,
+	                          {**moves(0, WHIRLWIND, 33), **moves(2, WHIRLWIND, 33), **PLAIN_FOES, **BIG})
+	   for k in range(6)},
+	**{f"roar-foes{k}": Case((0xDB000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+	                         {**PLAYER, **moves(1, ROAR, 45), **moves(3, 33, 45), **BIG})
+	   for k in range(6)},
+	**{f"roar-three{k}": Case((0xDC000000 + 0x30516A1 * k) & 0xFFFFFFFF, 6,
+	                          {**PLAYER, **moves(1, ROAR, 33), **moves(3, 33, 45), **BIG}, three=True)
+	   for k in range(6)},
+})
 # Chatter by a foe Chatot (441): Magnemite made Chatot, with Chatter beside Tackle, against the player
 # battlers on Tackle, every battler at 999 HP, eight turns; its confusion chance comes from the default cry.
 CHATOT, SPECIES = 441, 0x00

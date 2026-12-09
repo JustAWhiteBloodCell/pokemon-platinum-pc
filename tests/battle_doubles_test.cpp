@@ -504,6 +504,29 @@ void sunnyDay() {
 	PT_CHECK(t && s.weather == Weather::Sand && s.weatherLeft == kWeatherTurns - 1);
 }
 
+// Roar and Whirlwind (battle.md, Roar and Whirlwind): with no member on the target's side to come in, it
+// fails after its accuracy draw; with one, the switch it forces is refused, and in a wild battle the end it
+// makes.
+void roar() {
+	Data d = data();
+	constexpr std::uint16_t kRoarMove = 96;  // not the ROM's number
+	d.moves[kRoarMove] = mv(raw(Effect::Roar), raw(MoveKind::Status), 0, raw(Target::Chosen));
+	d.moves[kRoarMove].accuracy = 100;
+	BattleState s = four(20, 10, 19, 9, 0x2A0A);
+	s.battlers[0].moves = {kRoarMove, 0, 0, 0};
+	s.battlers[0].pp = {20, 0, 0, 0};
+	BattleState reserve = s;
+	auto t = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+	const auto roared = actionBy(t, 0);
+	PT_CHECK(roared && !roared->hit && s.battlers[1].hp > 0 && !s.over);
+	reserve.reserves = 1;
+	PT_CHECK(!step(reserve, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
+	BattleState wild = reserve;
+	wild.kind = Kind::Wild;
+	wild.reserves = 0;
+	PT_CHECK(!step(wild, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
+}
+
 // Rain Dance and Hail (battle.md, Rain Dance and Hail): rain makes a Water move's damage x 15 / 10 and a Fire
 // move's / 2; hail takes a sixteenth of the maximum HP from all but Ice types; each fails while up and puts
 // itself in place of the other.
@@ -1723,7 +1746,8 @@ void gamesTurns() {
 		// member in reserve unless the case put it down.
 		const bool multi = r.name.starts_with("multi");
 		// The cases recorded from STATE3, with a third member (battle_doubles.py, `three`).
-		const bool three = r.name.starts_with("replace") || r.name.starts_with("rocks-foes");
+		const bool three = r.name.starts_with("replace") || r.name.starts_with("rocks-foes") ||
+		                   r.name.starts_with("roar-three");
 		std::uint8_t reserves = three || (multi && !r.name.starts_with("multi-lose")) ? 1 : 0;
 		// What the record does not hold, from the engine's last turn: the holds, Bide's stores, Lucky Chant,
 		// the screens, the last moves used, Gravity, Safeguard, Protect's counters, Taunt's, Charge's,
@@ -2064,6 +2088,7 @@ int main() {
 	sandstorm();
 	sunnyDay();
 	rainAndHail();
+	roar();
 	chatter();
 	uproar();
 	stealthRock();
