@@ -504,6 +504,39 @@ void sunnyDay() {
 	PT_CHECK(t && s.weather == Weather::Sand && s.weatherLeft == kWeatherTurns - 1);
 }
 
+// Rain Dance and Hail (battle.md, Rain Dance and Hail): rain makes a Water move's damage x 15 / 10 and a Fire
+// move's / 2; hail takes a sixteenth of the maximum HP from all but Ice types; each fails while up and puts
+// itself in place of the other.
+void rainAndHail() {
+	Data d = data();
+	constexpr std::uint16_t kRainMove = 97, kHailMove = 98;  // not the ROM's numbers
+	d.moves[kRainMove] = mv(raw(Effect::RainDance), raw(MoveKind::Status), 0, raw(Target::Field));
+	d.moves[kHailMove] = mv(raw(Effect::Hail), raw(MoveKind::Status), 0, raw(Target::Field));
+	BattleState s = four(20, 10, 19, 9, 0x4A11);
+	s.battlers[0].moves = {kHailMove, kRainMove, 45, 0};
+	s.battlers[0].pp = {5, 5, 35, 0};
+	s.battlers[2].moves = {45, 0, 0, 0};
+	s.battlers[1].types = {raw(Type::Ice), raw(Type::Ice)};
+	auto t = step(s, {.player = {Choice{0, 0}, Choice{0, 1}}}, d);
+	PT_CHECK(t && s.weather == Weather::Hail && t->sanded[0] == 100 / kSandShare && t->sanded[1] == 0);
+	t = step(s, {.player = {Choice{0, 0}, Choice{0, 1}}}, d);  // again while up: it fails
+	const auto again = actionBy(t, 0);
+	PT_CHECK(again && !again->hit && s.weatherLeft == kWeatherTurns - 2);
+	t = step(s, {.player = {Choice{1, 0}, Choice{0, 1}}}, d);
+	PT_CHECK(t && s.weather == Weather::Rain && t->sanded[0] == 0);
+	Move fire = mv(0, raw(MoveKind::Special), 40, raw(Target::Chosen)), water = fire;
+	fire.type = raw(Type::Fire);
+	water.type = raw(Type::Water);
+	const auto dealt = [&](const Move &m, Weather w) {
+		auto x =
+			damage(s.battlers[0], s.battlers[2], m, d.types, false, kRandomTop, false, Screened::None, w);
+		return x ? int(*x) - int(kFormulaBase) : -1;
+	};
+	const int base = dealt(water, Weather::None);
+	PT_CHECK(base > 0 && dealt(water, Weather::Rain) == base * 15 / 10 &&
+	         dealt(fire, Weather::Rain) == base / 2 && dealt(water, Weather::Hail) == base);
+}
+
 // Chatter (battle.md, Chatter): plain damage by a battler that is not Chatot; Chatot's is refused.
 void chatter() {
 	Data d = data();
@@ -2022,6 +2055,7 @@ int main() {
 	tailwind();
 	sandstorm();
 	sunnyDay();
+	rainAndHail();
 	chatter();
 	uproar();
 	stealthRock();

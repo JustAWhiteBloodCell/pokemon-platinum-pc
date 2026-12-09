@@ -85,6 +85,8 @@ enum class Effect : std::uint16_t {
 	Tailwind = 225,     // the user's side's speed doubled for three turn ends
 	Sandstorm = 115,    // sand for five turn ends: a sixteenth of the maximum HP lost at each
 	SunnyDay = 137,     // sun for five turn ends: Fire hits harder and Water ones softer
+	RainDance = 136,    // rain for five turn ends: Water hits harder and Fire ones softer
+	Hail = 164,         // hail for five turn ends: a sixteenth of the maximum HP lost at each but by Ice
 	StealthRock = 266,  // rocks on the foes' side: each battler coming in there loses HP by its Rock weakness
 	FuryCutter = 119,  // power doubled for each hit in a row before it, up to 16 times
 	MorningSun = 132,  // Morning Sun, Synthesis, Moonlight: the user heals by the weather
@@ -205,6 +207,11 @@ enum class Ability : std::uint8_t {
 	NoGuard = 99,
 	PoisonHeal = 90,
 	Hydration = 93,
+	SwiftSwim = 33,
+	Chlorophyll = 34,
+	RainDish = 44,
+	SnowCloak = 81,
+	IceBody = 115,
 	DrySkin = 87,
 	SolarPower = 94,
 	FlowerGift = 122,
@@ -244,6 +251,7 @@ enum class MoveId : std::uint16_t {
 	SonicBoom = 49,
 	Earthquake = 89,
 	Magnitude = 222,
+	Blizzard = 59,
 	Transform = 144,
 	Mimic = 102,
 	Sketch = 166,
@@ -437,7 +445,7 @@ inline constexpr std::uint8_t kTailwindTurns = 3;
 inline constexpr std::uint32_t kTailwindFactor = 2;
 // The weather (battle.md, Sandstorm; Sunny Day): what a move set, and its turn ends. Cloud Nine or Air Lock
 // on the field stops its effects while it lasts.
-enum class Weather : std::uint8_t { None = 0, Sand = 1, Sun = 2 };
+enum class Weather : std::uint8_t { None = 0, Sand = 1, Sun = 2, Rain = 3, Hail = 4 };
 inline constexpr std::uint8_t kWeatherTurns = 5;
 // Sand's loss at each turn's end, as a share of the maximum HP, at least 1; a Rock defender's Special Defence
 // in sand, in tenths; Sand Veil's accuracy in sand, in hundredths; Morning Sun's heal in a weather other than
@@ -446,9 +454,10 @@ inline constexpr std::uint16_t kSandShare = 16;
 inline constexpr std::uint32_t kSandDefenceTenths = 15;
 inline constexpr std::uint32_t kSandVeilPercent = 80;
 inline constexpr std::uint16_t kWeatherHealShare = 4;
-// Sun's damage step after the spread 3/4: a Fire move's damage x 15 / 10, a Water move's / 2; Morning Sun's
-// heal in sun, the maximum HP x 20 / 30, at least 1 (battle.md, Sunny Day).
-inline constexpr std::uint64_t kSunFireTenths = 15, kSunWaterShare = 2;
+// Sun's and rain's damage step after the spread 3/4: the move of the type it favours x 15 / 10, the other / 2
+// (battle.md, Sunny Day; Rain Dance and Hail); Morning Sun's heal in sun, the maximum HP x 20 / 30, at least
+// 1 (battle.md, Sunny Day).
+inline constexpr std::uint64_t kWeatherBoostTenths = 15, kWeatherCutShare = 2;
 inline constexpr std::uint32_t kSunHealTop = 20, kSunHealShare = 30;
 // Flail and Reversal (battle.md, Flail and Reversal): the user's HP in 64ths of its maximum, at least 1 while it
 // stands, and the power of the first band whose top it does not pass.
@@ -569,6 +578,9 @@ inline constexpr int kForeseen = -12;  // flag 0: Future Sight while one is due 
 inline constexpr int kGravityUp = -30, kOwnFloats = -5, kFoeFloats = 3;
 // Flag 7: Sandstorm, for the AI and for its partner, each a Rock type or with Sand Veil.
 inline constexpr int kSandSheltered = 2;
+// Flag 7: Hail, for the AI and for its partner that knows Blizzard; flag 2: Hail's further rise when the AI
+// knows Blizzard (battle.md, Rain Dance and Hail).
+inline constexpr int kBlizzardKnown = 2;
 }  // namespace score
 
 // The AI's chance steps pass when draw & 0xFF is at least the threshold (battle.md, The enemy's choice).

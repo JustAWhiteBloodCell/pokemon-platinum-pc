@@ -972,6 +972,40 @@ CASES.update({
 	                         (2, HP): u16(300)})
 	   for k in range(6)},
 })
+# Rain Dance (240, effect 136) and Hail (258, effect 164), every battler at 999 HP so the weather runs out and
+# comes again in eight turns. For the player battlers against Tackle and Growl or Leer: Rain Dance beside
+# Water Gun, Ember and Morning Sun at 300 HP; Hail beside Tackle, into Ice-typed foes, and beside Rain Dance
+# (one weather in place of the other). For Magnemite, Rain Dance or Hail beside Growl (flag 0's -8), with
+# Ralts on Tackle and Growl.
+RAIN_DANCE, HAIL, ICE = 240, 258, 15
+CASES.update({
+	**{f"rain-player{k}": Case((0xD0000000 + 0x2F4051F * k) & 0xFFFFFFFF, 8,
+	                           {**moves(0, RAIN_DANCE, 33), **moves(2, WATER_GUN, 33), **PLAIN_FOES, **BIG})
+	   for k in range(6)},
+	**{f"rain-fire{k}": Case((0xD1000000 + 0x30516A1 * k) & 0xFFFFFFFF, 8,
+	                         {**moves(0, RAIN_DANCE, 33), **moves(2, EMBER, 33), **PLAIN_FOES, **BIG})
+	   for k in range(6)},
+	**{f"rain-heal{k}": Case((0xD2000000 + 0x2F4051F * k) & 0xFFFFFFFF, 8,
+	                         {**moves(0, RAIN_DANCE, 33), **moves(2, MORNING_SUN, 33), **PLAIN_FOES, **BIG,
+	                          (2, HP): u16(300)})
+	   for k in range(6)},
+	**{f"rain-foes{k}": Case((0xD3000000 + 0x30516A1 * k) & 0xFFFFFFFF, 8,
+	                         {**PLAYER, **moves(1, RAIN_DANCE, 45), **moves(3, 33, 45), **BIG})
+	   for k in range(6)},
+	**{f"hail-player{k}": Case((0xD4000000 + 0x2F4051F * k) & 0xFFFFFFFF, 8,
+	                           {**moves(0, HAIL, 33), **moves(2, 33, 33), **PLAIN_FOES, **BIG})
+	   for k in range(6)},
+	**{f"hail-ice{k}": Case((0xD5000000 + 0x30516A1 * k) & 0xFFFFFFFF, 8,
+	                        {**moves(0, HAIL, 33), **moves(2, 33, 33), **PLAIN_FOES, **BIG,
+	                         (1, TYPES): bytes([ICE, ICE]), (3, TYPES): bytes([ICE, ICE])})
+	   for k in range(6)},
+	**{f"hail-rain{k}": Case((0xD6000000 + 0x2F4051F * k) & 0xFFFFFFFF, 8,
+	                         {**moves(0, HAIL, 33), **moves(2, RAIN_DANCE, 33), **PLAIN_FOES, **BIG})
+	   for k in range(6)},
+	**{f"hail-foes{k}": Case((0xD7000000 + 0x30516A1 * k) & 0xFFFFFFFF, 8,
+	                         {**PLAYER, **moves(1, HAIL, 45), **moves(3, 33, 45), **BIG})
+	   for k in range(6)},
+})
 # Chatter (448, effect 267) by a battler that is not Chatot: beside Tackle for the player battlers against
 # Tackle and Growl or Leer, and for the foes, every battler at 999 HP.
 CHATTER = 448

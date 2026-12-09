@@ -1876,8 +1876,8 @@ Heat Rock adds turns; the engine refuses every held item.
 
 At each turn's end, in sand's place among the field's steps, the count falls by 1; at 0 the sun stops. Sun
 hurts no battler but those with Dry Skin or Solar Power, which lose an eighth of the maximum HP (`likely`).
-The engine refuses Leaf Guard, Dry Skin, Solar Power and Flower Gift on any battler while sun is up: what each
-does in it is not measured.
+The engine refuses Leaf Guard, Dry Skin, Solar Power, Flower Gift and Chlorophyll (speed x 2) on any battler
+while sun is up: what each does in it is not measured.
 
 While sun is up and no standing battler has Cloud Nine or Air Lock:
 - a Fire move's damage is x 15 / 10, rounded down, and a Water move's / 2, after the screens and the spread
@@ -1891,8 +1891,8 @@ The AI:
   (`likely`: no record has Hydration). With the AI's own ability Flower Gift, Leaf Guard or Solar Power the
   game skips to the sun test, which the engine refuses. Its ability loads are Hydration's;
 - flag 1: no change; at a target four times weak to Fire it is refused (a draw there is a `guess`);
-- flag 2: -1 below 40% HP, else +1 with hail, rain or sand up (the engine plays neither hail nor rain), else
-  terms for Flower Gift and Leaf Guard, which are refused; no draw (`likely`: no record turns on it);
+- flag 2: -1 below 40% HP, else +1 with hail, rain or sand up, else terms for Flower Gift and Leaf Guard,
+  which are refused; no draw (`likely`: no record turns on it);
 - flag 3: no change;
 - flag 7: terms only for an AI or partner with Leaf Guard, Flower Gift, Dry Skin or Solar Power, which are
   refused. With no partner standing it is refused, as Sandstorm's;
@@ -1912,6 +1912,55 @@ flag 0's -8, 233.
 **Not measured:** Dry Skin, Solar Power, Leaf Guard and Flower Gift; Cloud Nine and Air Lock; Heat Rock;
 Drought's permanent sun; a freeze chance in sun; Hydration; flags 2 and 7; Solar Beam (no charge turn in sun),
 Thunder (accuracy 50 in sun) and Weather Ball, which the engine does not play.
+
+## Rain Dance and Hail
+
+**Effect 136** (Rain Dance 240, Water, status, target 0x40: the field) and **effect 164** (Hail 258, Ice,
+status, target 0x40) set the weather word to temporary rain (0x01) or hail (0x40) in place of any other
+weather, with a count of 5. Each fails while its own weather is up, with the count unchanged. No draw: a pass
+when it takes and one at the end, as Sandstorm (`~/pt-explainer/out/effects-136-164.txt`). Damp Rock and Icy
+Rock add turns (`guess`); the engine refuses every held item.
+
+At each turn's end, in the field's steps with sand and sun, the count falls by 1; at 0 the weather stops, with
+nothing else that turn. Rain hurts nobody. Hail takes a sixteenth of the maximum HP, at least 1, from each
+standing battler as sand does, sparing Ice types, Snow Cloak and Magic Guard. A faint from it is refused.
+
+While rain is up and no standing battler has Cloud Nine or Air Lock:
+- a Water move's damage is x 15 / 10, rounded down, and a Fire move's / 2, at sun's step (after the screens
+  and the spread 3/4, before the 2 added);
+- Morning Sun, Synthesis and Moonlight heal a quarter of the maximum HP, at least 1, as in sand; so they do in
+  hail.
+
+Hail does nothing else to damage. The engine refuses, while the weather is up, the abilities that work in it
+(`likely`): in rain Swift Swim (speed x 2), Rain Dish (+ max/16), Dry Skin (+ max/8) and Hydration (a status
+cured); in hail Ice Body (+ max/16) and Snow Cloak (accuracy x 80 / 100 at it, no loss). Thunder in rain and
+Blizzard in hail always hit; the engine does not play either move.
+
+The AI (`likely` where marked):
+- flag 0: Rain Dance gives -8 at a target with Hydration and a status (`likely`: no record has Hydration),
+  else -8 with rain up. Hail gives -8 with hail up, else -8 at a target with Ice Body (0 when the AI has it
+  too; `likely`). With the AI's own ability one that works in the weather the move is refused. Rain Dance
+  loads Hydration; Hail loads Ice Body when hail is not up;
+- flag 1: no change; at a target four times weak to Water or Ice it is refused (a draw there is a `guess`);
+- flag 2: -1 below 40% HP, else +1 with another weather up, Hail +2 more when the AI knows Blizzard; else 0.
+  No draw (`likely`);
+- flag 3: no change;
+- flag 7: Rain Dance has terms only for Hydration and Dry Skin, which are refused; Hail gives +2 for the AI
+  and +2 for its partner that knows Blizzard (`likely`). With no partner standing it is refused, as
+  Sandstorm's;
+- a Fire or Water move's estimate in rain is refused, as in sun.
+
+`confirmed`: `battle_doubles.py`'s rain and hail cases, every battler at 999 HP for eight turns, so the
+weather runs out and comes again. For the player battlers against Tackle and Growl or Leer: Rain Dance beside
+Water Gun, Ember, and Morning Sun at 300 of 999 HP; Hail beside Tackle, into Ice-typed foes, and beside Rain
+Dance. For Magnemite, Rain Dance or Hail beside Growl, with Ralts on Tackle and Growl. 48 cases: 384 of 384
+turns the same. With rain's Water x 15 / 10 removed, 343 of them are the same; with its Fire / 2 removed, 339;
+with no hail loss, 259; with Ice types not spared, 342; with Morning Sun's 20/30 in rain and hail, 380;
+without flag 0's -8 with rain up, 371; with hail up, 368.
+
+**Not measured:** the abilities above; Cloud Nine and Air Lock; Damp Rock and Icy Rock; Drizzle's and Snow
+Warning's permanent weather (Hail does not fail on permanent hail); a faint from hail; Thunder, Blizzard,
+Weather Ball and Solar Beam, which the engine does not play.
 
 ## Stealth Rock
 

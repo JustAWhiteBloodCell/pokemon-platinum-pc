@@ -262,10 +262,15 @@ Result<std::uint64_t> baseDamage(const Battler &attacker, const Battler &defende
 	if (spread) {
 		x = x * kSpreadTop / kSpreadShare;
 	}
-	if (weather == Weather::Sun && move.type == raw(Type::Fire)) {  // battle.md, Sunny Day
-		x = x * kSunFireTenths / kTenths;
-	} else if (weather == Weather::Sun && move.type == raw(Type::Water)) {
-		x /= kSunWaterShare;
+	// Sun favours Fire over Water, and rain Water over Fire (battle.md, Sunny Day; Rain Dance and Hail).
+	constexpr std::array<std::tuple<Weather, Type, Type>, 2> kWeatherTypes{
+		{{Weather::Sun, Type::Fire, Type::Water}, {Weather::Rain, Type::Water, Type::Fire}}};
+	for (const auto &[w, favoured, cut] : kWeatherTypes) {
+		if (weather == w && move.type == raw(favoured)) {
+			x = x * kWeatherBoostTenths / kTenths;
+		} else if (weather == w && move.type == raw(cut)) {
+			x /= kWeatherCutShare;
+		}
 	}
 	x += kFormulaBase;
 	if (critical) {

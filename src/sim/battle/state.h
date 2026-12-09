@@ -227,7 +227,7 @@ struct Turn {
 	std::array<std::uint16_t, 4> cursed{};    // by battler: HP lost to a curse at the turn's end (battle.md, Curse)
 	std::array<std::uint16_t, 4> ringed{};    // by battler: HP Aqua Ring gave back at the turn's end
 	std::array<std::uint16_t, 4> sapped{};    // by battler: HP lost to Leech Seed at the turn's end
-	std::array<std::uint16_t, 4> sanded{};    // by battler: HP lost to sand at the turn's end (battle.md)
+	std::array<std::uint16_t, 4> sanded{};    // by battler: HP lost to sand or hail at the turn's end
 	// By battler: the move it chose this turn and has not used yet, 0 for none (battle.md, Sucker Punch).
 	std::array<std::uint16_t, 4> pending{};
 	// By battler: protected this turn by Protect or Detect, until Feint lifts it (battle.md, Protect and Detect).

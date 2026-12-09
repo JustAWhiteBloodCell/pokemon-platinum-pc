@@ -369,10 +369,32 @@ Weather weatherAt(const BattleState &state) {
 	return state.weather;
 }
 
-bool sunAbility(std::uint8_t ability) {
-	constexpr std::array kSunAbilities{Ability::LeafGuard, Ability::DrySkin, Ability::SolarPower,
-	                                   Ability::FlowerGift};
-	return std::ranges::any_of(kSunAbilities, [ability](Ability a) { return ability == a; });
+bool weatherAbility(Weather weather, std::uint8_t ability) {
+	constexpr std::array<std::pair<Weather, Ability>, 11> kWeatherAbilities{{
+		{Weather::Sun, Ability::LeafGuard},
+		{Weather::Sun, Ability::DrySkin},
+		{Weather::Sun, Ability::SolarPower},
+		{Weather::Sun, Ability::FlowerGift},
+		{Weather::Sun, Ability::Chlorophyll},
+		{Weather::Rain, Ability::SwiftSwim},
+		{Weather::Rain, Ability::RainDish},
+		{Weather::Rain, Ability::DrySkin},
+		{Weather::Rain, Ability::Hydration},
+		{Weather::Hail, Ability::IceBody},
+		{Weather::Hail, Ability::SnowCloak},
+	}};
+	return std::ranges::any_of(kWeatherAbilities,
+	                           [&](const auto &p) { return p.first == weather && ability == p.second; });
+}
+
+Weather weatherSetBy(std::uint16_t effect) {
+	constexpr std::array<std::pair<Effect, Weather>, 4> kWeatherMoves{{{Effect::Sandstorm, Weather::Sand},
+	                                                                   {Effect::SunnyDay, Weather::Sun},
+	                                                                   {Effect::RainDance, Weather::Rain},
+	                                                                   {Effect::Hail, Weather::Hail}}};
+	const auto *found = std::ranges::find(kWeatherMoves, static_cast<Effect>(effect),
+	                                      &std::pair<Effect, Weather>::first);
+	return found == kWeatherMoves.end() ? Weather::None : found->second;
 }
 
 Battler braced(const BattleState &state, std::uint8_t target) {
@@ -1837,21 +1859,16 @@ Result<void> playChatter(Context &c) {
 	return playDamage(c);
 }
 
-// The weather each weather move sets (battle.md, Sandstorm; Sunny Day).
-constexpr std::array<std::pair<Effect, Weather>, 2> kWeatherMoves{
-	{{Effect::Sandstorm, Weather::Sand}, {Effect::SunnyDay, Weather::Sun}}};
-
-// Sandstorm and Sunny Day (battle.md, Sandstorm; Sunny Day): no draw; five turn ends of the move's weather in
-// place of any other, a pass if it takes and one at the end; it fails while that weather is up, Cloud Nine or
-// not.
+// Sandstorm, Sunny Day, Rain Dance and Hail (battle.md, Sandstorm; Sunny Day; Rain Dance and Hail): no draw;
+// five turn ends of the move's weather in place of any other, a pass if it takes and one at the end; it fails
+// while that weather is up, Cloud Nine or not.
 Result<void> playWeather(Context &c) {
 	BattleState &s = c.state;
-	const auto *found = std::ranges::find(kWeatherMoves, static_cast<Effect>(c.move.effect),
-	                                      &std::pair<Effect, Weather>::first);
+	const Weather set = weatherSetBy(c.move.effect);
 	Action a = actionOf(c, c.who);
-	a.hit = s.weather != found->second;
+	a.hit = s.weather != set;
 	if (a.hit) {
-		s.weather = found->second;
+		s.weather = set;
 		s.weatherLeft = kWeatherTurns;
 		pass(s);
 	}
@@ -1926,8 +1943,8 @@ Result<void> playScreen(Context &c) {
 
 // Morning Sun, Synthesis and Moonlight, and Recover's moves: no draw; the user heals half its maximum HP, a
 // pass if it heals and one at the end; it fails at full HP (battle.md, Morning Sun). Morning Sun's moves in
-// sand heal a quarter, at least 1 (battle.md, Sandstorm), and in sun 20/30, at least 1 (battle.md, Sunny
-// Day).
+// sand, rain or hail heal a quarter, at least 1 (battle.md, Sandstorm; Rain Dance and Hail), and in sun
+// 20/30, at least 1 (battle.md, Sunny Day).
 Result<void> playMorningSun(Context &c) {
 	Battler &self = c.state.battlers[c.who];
 	Action a = actionOf(c, c.who);
@@ -1935,9 +1952,9 @@ Result<void> playMorningSun(Context &c) {
 	if (a.hit) {
 		const Weather w = c.move.effect == Effect::MorningSun ? weatherAt(c.state) : Weather::None;
 		const std::uint32_t heal =
-			w == Weather::Sand  ? std::max<std::uint32_t>(self.maxHp / kWeatherHealShare, 1u)
+			w == Weather::None  ? std::uint32_t{self.maxHp} / kSunlessHealShare
 			: w == Weather::Sun ? std::max<std::uint32_t>(self.maxHp * kSunHealTop / kSunHealShare, 1u)
-			                    : std::uint32_t{self.maxHp} / kSunlessHealShare;
+			                    : std::max<std::uint32_t>(self.maxHp / kWeatherHealShare, 1u);
 		self.hp = static_cast<std::uint16_t>(std::min<std::uint32_t>(self.hp + heal, self.maxHp));
 		pass(c.state);
 	}
@@ -2453,7 +2470,7 @@ const Family kCopycatFamily{.handler = playCopycat, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 133> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 135> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -2521,6 +2538,8 @@ const std::array<std::pair<Effect, const Family *>, 133> kFamilies{{
 	{Effect::Tailwind, &kTailwindFamily},
 	{Effect::Sandstorm, &kWeatherFamily},
 	{Effect::SunnyDay, &kWeatherFamily},
+	{Effect::RainDance, &kWeatherFamily},
+	{Effect::Hail, &kWeatherFamily},
 	{Effect::StealthRock, &kStealthRockFamily},
 	{Effect::FocusEnergy, &kFocusFamily},
 	{Effect::Poison, &kStatusFamily},

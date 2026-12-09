@@ -170,17 +170,28 @@ std::array<std::uint8_t, 4> sortForTurn(BattleState &state, const std::array<int
 	return order;
 }
 
-// The weather's step at the turn's end, before every battler's (battle.md, Sandstorm; Sunny Day): its count
-// falls, and at 0 it stops; else sand takes a sixteenth of the maximum HP, at least 1, from each battler
-// standing that is not Rock, Ground or Steel and has neither Sand Veil nor Magic Guard. A faint from it is
-// refused. Sun hurts nobody; the abilities that work in it are refused while it is up.
+// The weathers that cost HP at each turn's end, and who is spared: a battler of these types, or with this
+// ability (battle.md, Sandstorm; Rain Dance and Hail).
+struct WeatherLoss {
+	Weather weather;
+	std::array<Type, 3> spared;
+	Ability shelter;
+};
+constexpr std::array<WeatherLoss, 2> kWeatherLosses{{
+	{Weather::Sand, {Type::Rock, Type::Ground, Type::Steel}, Ability::SandVeil},
+	{Weather::Hail, {Type::Ice, Type::Ice, Type::Ice}, Ability::SnowCloak},
+}};
+
+// The weather's step at the turn's end, before every battler's (battle.md, Sandstorm; Sunny Day; Rain Dance
+// and Hail): its count falls, and at 0 it stops; else sand and hail take a sixteenth of the maximum HP, at
+// least 1, from each battler standing that is not of a type spared and has neither the sheltering ability nor
+// Magic Guard. A faint from it is refused. Sun and rain hurt nobody; the abilities that work in a weather are
+// refused while it is up.
 Result<void> weatherStep(BattleState &state, Turn &turn) {
-	if (state.weather == Weather::Sun) {
-		for (std::uint8_t b = 0; b < state.count; ++b) {
-			if (sunAbility(state.battlers[b].ability)) {
-				return fail(
-					std::format("battle: ability {} in sun is not measured", state.battlers[b].ability));
-			}
+	for (std::uint8_t b = 0; b < state.count; ++b) {
+		if (weatherAbility(state.weather, state.battlers[b].ability)) {
+			return fail(std::format("battle: ability {} in weather {} is not measured",
+			                        state.battlers[b].ability, static_cast<int>(state.weather)));
 		}
 	}
 	if (state.weatherLeft == 0) {
@@ -190,23 +201,26 @@ Result<void> weatherStep(BattleState &state, Turn &turn) {
 		state.weather = Weather::None;
 		return {};
 	}
-	if (weatherAt(state) != Weather::Sand) {
+	const Weather w = weatherAt(state);
+	const auto *loss = std::ranges::find(kWeatherLosses, w, &WeatherLoss::weather);
+	if (loss == kWeatherLosses.end()) {
 		return {};
 	}
 	for (std::uint8_t b = 0; b < state.count; ++b) {
 		Battler &x = state.battlers[b];
-		const bool sheltered = std::ranges::any_of(x.types, [](std::uint8_t t) {
-			return t == raw(Type::Rock) || t == raw(Type::Ground) || t == raw(Type::Steel);
+		const bool spared = std::ranges::any_of(x.types, [&](std::uint8_t t) {
+			return std::ranges::any_of(loss->spared, [t](Type s) { return t == raw(s); });
 		});
-		if (x.hp == 0 || sheltered || x.ability == Ability::SandVeil || x.ability == Ability::MagicGuard) {
+		if (x.hp == 0 || spared || x.ability == loss->shelter || x.ability == Ability::MagicGuard) {
 			continue;
 		}
-		const auto loss = static_cast<std::uint16_t>(std::max(x.maxHp / kSandShare, 1));
-		if (loss >= x.hp) {
-			return fail(std::format("battle: battler {} fainting in sand is not measured", b));
+		const auto lost = static_cast<std::uint16_t>(std::max(x.maxHp / kSandShare, 1));
+		if (lost >= x.hp) {
+			return fail(std::format("battle: battler {} fainting in weather {} is not measured", b,
+			                        static_cast<int>(w)));
 		}
-		x.hp = static_cast<std::uint16_t>(x.hp - loss);
-		turn.sanded[b] = loss;
+		x.hp = static_cast<std::uint16_t>(x.hp - lost);
+		turn.sanded[b] = lost;
 	}
 	return {};
 }
