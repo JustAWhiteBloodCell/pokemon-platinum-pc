@@ -273,18 +273,33 @@ void goodsShopClosed() {
 	PT_CHECK(!scripts.goodsShop);
 }
 
-// 527's ride, 573's trip, 437's records screen and 726's extra save are served in the frame they are asked (O128,
-// O137, O138, O133).
+// 527's ride, 573's trip, 437's and 712's screens and 726's extra save are served in the frame they are asked (O128,
+// O137, O138, O140, O133).
 void servedAtOnce() {
 	script::ScriptState scripts;
 	scripts.tramRide = script::TramRide{0, 2, true};
 	scripts.sail = script::Sail{1, 3, 418, 12, 34};
 	scripts.extraSaveAsked = true;
 	scripts.recordsScreen = std::uint8_t{1};
+	scripts.frontierRecord = script::FrontierRecord{};
 	PT_CHECK(apps::serveAtOnce(scripts));
 	PT_CHECK(!scripts.tramRide && !scripts.sail && !scripts.extraSaveAsked && !scripts.recordsScreen);
+	PT_CHECK(!scripts.frontierRecord);
 	PT_CHECK((scripts.warpTo == script::WarpTo{418, 12, 34, 3}));
 	PT_CHECK(!apps::serveAtOnce(scripts));
+}
+
+// 811's event bits come from the saved entry with the member's personality; a member not in the save has none (O132).
+void eventSlots() {
+	std::vector<sim::battle::Battler> party(3);
+	party[0].personality = 11, party[1].personality = 22, party[2].personality = 33;
+	std::vector<formats::PartyMember> saved(3);
+	saved[0].personality = 22, saved[1].personality = 11, saved[2].personality = 44;
+	saved[0].section(1)[0x18] = 0x09;  // event bit and form 1
+	saved[1].section(1)[0x18] = 0x02;  // a gender bit only
+	saved[2].section(1)[0x18] = 0x01;
+	PT_CHECK(apps::partyEventSlots(party, saved) == 0x02);
+	PT_CHECK(apps::partyEventSlots(party, {}) == 0);
 }
 
 // The battle's outcomes as the game's words: a catch 4 and a run 5 (tools/harness/view_battle_caught.py).
@@ -2382,6 +2397,7 @@ void playersRom() {
 	boxSlotsCounted();
 	goodsShopClosed();
 	servedAtOnce();
+	eventSlots();
 	marshStepped();
 	battleWords();
 	walkwayPlaced();

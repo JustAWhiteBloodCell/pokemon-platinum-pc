@@ -103,9 +103,13 @@ struct PlayOptions {
 void closeGoodsShop(script::ScriptState &scripts);
 // Requests play makes nothing for yet, served in the frame they are asked so that no script waits for ever: 527's tram
 // ride ends at once with 527's new stop and no ride drawn (O128); 573's trip becomes 190's warp to where it leaves the
-// player, no ship drawn (O137); 437's records screen closes, none drawn (O138). Returns whether 726 asked for the
-// extra save data, which then counts as made, nothing written (O133).
+// player, no ship drawn (O137); 437's records screen and 712's Battle Frontier record close, none drawn (O138, O140).
+// Returns whether 726 asked for the extra save data, which then counts as made, nothing written (O133).
 [[nodiscard]] bool serveAtOnce(script::ScriptState &scripts);
+// 811's event bits (script::Input::partyEventSlots): bit X when party member X is in `saved` (by personality) with bit
+// 0 of its section B + 0x18 set. A member play caught or was given is not in the save, so it has none (O132).
+[[nodiscard]] std::uint8_t partyEventSlots(std::span<const sim::battle::Battler> party,
+										   std::span<const formats::PartyMember> saved);
 
 // The game's word for a battle's outcome, which 236, 237 and 700 read (script::battleEnd; game-scripts.md, Command
 // 700): a catch 4 and a run 5, as tools/harness/view_battle_caught.py saw the battle's own result.
