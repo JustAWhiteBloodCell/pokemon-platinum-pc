@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 106;
+constexpr std::uint32_t kVersion = 107;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -578,6 +578,10 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.goodsShop ? s.goodsShop->list : 0, 1);
 	put(out, s.recordsScreen ? 1 : 0, 1);
 	put(out, s.recordsScreen.value_or(0), 1);
+	put(out, s.frontierRecord ? 1 : 0, 1);
+	put(out, s.frontierRecord ? s.frontierRecord->rules : 0, 1);
+	put(out, s.frontierRecord ? s.frontierRecord->facility : 0, 1);
+	put(out, s.frontierRecord ? s.frontierRecord->third : 0, 2);
 	put(out, s.tramStop ? 1 : 0, 1);
 	put(out, s.tramStop.value_or(0), 1);
 	put(out, s.tramRide ? 1 : 0, 1);
@@ -1382,6 +1386,14 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	}
 	if (recordsOpen == 1) {
 		s.recordsScreen = static_cast<std::uint8_t>(recordScreen);
+	}
+	const auto frontierOpen = r.get(1), rules = r.get(1), facility = r.get(1), third = r.get(2);
+	if (frontierOpen > 1) {
+		return fail("the script state has a bad Battle Frontier record screen");
+	}
+	if (frontierOpen == 1) {
+		s.frontierRecord = FrontierRecord{static_cast<std::uint8_t>(rules), static_cast<std::uint8_t>(facility),
+										  static_cast<std::uint16_t>(third)};
 	}
 	const auto trammed = r.get(1), tramStop = r.get(1);
 	if (trammed > 1 || tramStop >= kTramStops) {

@@ -323,6 +323,20 @@ Result<Flow> onShowRecords(Machine &m) {
 	return Flow::Yield;
 }
 
+// 712 (game-scripts.md, Command 712): three values, the first two cut to a byte as the game does; waits until the
+// screen is closed.
+Result<Flow> onShowFrontierRecord(Machine &m) {
+	constexpr std::uint16_t kByte = 0xFF;
+	auto v = values<3>(m);
+	if (!v) {
+		return std::unexpected(v.error());
+	}
+	m.state().frontierRecord = FrontierRecord{static_cast<std::uint8_t>((*v)[0] & kByte),
+											  static_cast<std::uint8_t>((*v)[1] & kByte), (*v)[2]};
+	m.context().until = Until::FrontierRecord;
+	return Flow::Yield;
+}
+
 // 327: its operand is read and not used.
 Result<Flow> onOpenBadgeShop(Machine &m) {
 	if (auto unused = m.u16(); !unused) {
@@ -732,6 +746,7 @@ void addPartyCommands(Commands &c) {
 	c.set(Command::OpenGoodsShop, [](Machine &m) { return openGoodsShop(m, kGoodsKind); });
 	c.set(Command::OpenShop330, [](Machine &m) { return openGoodsShop(m, kLastGoodsKind); });
 	c.set(Command::ShowRecords, onShowRecords);
+	c.set(Command::ShowFrontierRecord, onShowFrontierRecord);
 	c.set(Command::IsMachine, given(Command::IsMachine, isMachineAnswer));
 	c.set(Command::IsPlate, given(Command::IsPlate, isPlateAnswer));
 	c.set(Command::ItemPocket, given(Command::ItemPocket, itemPocketAnswer));

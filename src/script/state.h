@@ -71,8 +71,9 @@ enum class Until : std::uint8_t {
 	TramRide = 35,  // the field to have made the tram ride 527 asked for
 	Sail = 36,  // the field to have made the trip 573 asked for
 	Records = 37,  // the records screen 437 opened to close
+	FrontierRecord = 38,  // the Battle Frontier record screen 712 opened to close
 };
-inline constexpr Until kLastUntil = Until::Records;
+inline constexpr Until kLastUntil = Until::FrontierRecord;
 // The Eterna Gym's count of turns, kept in this variable, and its last value; 714 at the last does nothing but wait
 // one pass (game-scripts.md, Commands 713 and 714).
 inline constexpr std::uint16_t kGymTurnVariable = 0x404B;
@@ -137,6 +138,14 @@ inline constexpr std::uint8_t kGoodsKind = 1, kLastGoodsKind = 2;
 // The records screen 437 opens (game-scripts.md, Command 437): its operand is 0 to this less 1, and the operand modulo
 // kRecordLists picks the list (0 battles, 1 Pokémon, 2 contests).
 inline constexpr std::uint8_t kRecordScreens = 6, kRecordLists = 3;
+// The Battle Frontier record screen 712 opens (game-scripts.md, Command 712): its three values as the game keeps them,
+// the first two cut to a byte. By the screen, the first picks the rules (0 single, 1 double, 2 and 3 multi) and the
+// second the facility.
+struct FrontierRecord {
+	std::uint8_t rules = 0, facility = 0;
+	std::uint16_t third = 0;
+	bool operator==(const FrontierRecord &) const = default;
+};
 inline constexpr std::array<std::uint8_t, kLastGoodsKind> kGoodsLists{2, 7};  // by kind, from 1
 
 // An option of the choice menu (command 66): an entry of the menu's bank, and the value an A on it gives.
@@ -781,6 +790,8 @@ struct ScriptState {
 	std::optional<GoodsShop> goodsShop;
 	// The records screen 437 opened, by its operand, until whoever runs it closes it and clears this (O138).
 	std::optional<std::uint8_t> recordsScreen;
+	// The Battle Frontier record screen 712 opened, until whoever runs it closes it and clears this (O140).
+	std::optional<FrontierRecord> frontierRecord;
 	// The warp 190 asked for, until the field makes it and clears this.
 	std::optional<WarpTo> warpTo;
 	// The choice menu, from 64 or 65 until it is answered.
