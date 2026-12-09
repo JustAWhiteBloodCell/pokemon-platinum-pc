@@ -1838,9 +1838,18 @@ void partyUses() {
 	// Teleport to the heal point's outside tile, on frame 405.
 	PT_CHECK(r.world.use(r.state, r.scripts, files, {}, PartyUse::Teleport, 0, sim::Location{0, 4, 4, Facing::Down})
 				 .has_value());
-	for (int f = 0; f < sim::teleportFrames; ++f)
+	// The player spins as kTeleportSpin says, then after the warp as kTeleportArrivalSpin.
+	std::vector<Facing> teleportFacing{r.state.facing};
+	for (int f = 0; f < sim::teleportFrames; ++f) {
 		r.step({});
+		teleportFacing.push_back(r.state.facing);
+	}
 	PT_CHECK(r.state.x == 4 && r.state.z == 4);
+	PT_CHECK(teleportFacing[224] == Facing::Down && teleportFacing[244] == Facing::Up);
+	PT_CHECK(teleportFacing[403] == Facing::Up);
+	for (int f = sim::teleportFrames + 1; f <= 546; ++f)
+		r.step({});
+	PT_CHECK(r.state.facing == Facing::Right);
 
 	// Sweet Scent: the wait ends on frame 320, for one step.
 	r.state.partyUse.reset();
@@ -1871,7 +1880,7 @@ void partyUses() {
 	PT_CHECK(r.world.use(r.state, r.scripts, files, flier, PartyUse::Fly, 0, towns()[0]).has_value());
 	for (int f = 1; f < sim::flyFrames; ++f)
 		r.step({});
-	PT_CHECK(r.state.x == 12);
+	PT_CHECK(r.state.x == 12 && r.state.facing == Facing::Up);  // kFlySpin's turn on 344
 	r.step({});
 	PT_CHECK(r.state.x == 4 && r.state.z == 4 && r.state.facing == Facing::Down && r.state.partyUse);
 	for (int f = 1; f < sim::kFlyArrivalFrames; ++f)

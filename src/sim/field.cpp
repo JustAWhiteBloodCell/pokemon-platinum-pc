@@ -2445,6 +2445,22 @@ std::pair<std::uint16_t, std::uint16_t> warpFrames(PartyUse use) {
 	return {teleportFrames, kPartyArrivalFrames};
 }
 
+// The turns a warping use makes before its warp or after it, as the harness recorded them (field-movement.md, From
+// the party menu).
+std::span<const SpinStep> spinOf(PartyUse use, bool afterWarp) {
+	using Spin = std::span<const SpinStep>;
+	switch (use) {
+	case PartyUse::EscapeRope: return afterWarp ? Spin() : Spin(kRopeSpin);
+	case PartyUse::Dig: return afterWarp ? Spin(kDigArrivalSpin) : Spin(kDigSpin);
+	case PartyUse::Teleport: return afterWarp ? Spin(kTeleportArrivalSpin) : Spin(kTeleportSpin);
+	case PartyUse::Fly: return afterWarp ? Spin() : Spin(kFlySpin);
+	case PartyUse::Defog:
+	case PartyUse::Flash:
+	case PartyUse::SweetScent: break;
+	}
+	return {};
+}
+
 }  // namespace
 
 Result<FieldState> Field::playUse(const FieldState &state, const script::ScriptState &scripts) {
@@ -2461,11 +2477,7 @@ Result<FieldState> Field::playUse(const FieldState &state, const script::ScriptS
 		return next;
 	}
 	const auto [warpFrame, arrival] = warpFrames(u.use);
-	// The spins the harness recorded: the Escape Rope's before its warp, Dig's before and after its own.
-	const std::span<const SpinStep> spin = u.use == PartyUse::EscapeRope && u.elapsed < warpFrame ? std::span(kRopeSpin)
-										  : u.use == PartyUse::Dig && u.elapsed < warpFrame      ? std::span(kDigSpin)
-										  : u.use == PartyUse::Dig                               ? std::span(kDigArrivalSpin)
-																								 : std::span<const SpinStep>();
+	const std::span<const SpinStep> spin = spinOf(u.use, u.elapsed > warpFrame);
 	for (const SpinStep &step : spin) {
 		if (step.frame == u.elapsed) {
 			next.facing = step.facing;

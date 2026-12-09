@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Dig's sequence in the field (field-movement.md, From the party menu, Dig), as field_party_use.py's Dig case: from
-`grass-jit.dst` with the zone header's map type 3 and bit 14 (the RAM copy of the zone table), party member 0's moves
-rewritten to Dig and Tackle, then X, A (the party), A (the member), down and A (Dig). Then each frame (1 is the first
-frame of the A that picks Dig) to 760: the player's facing (sc.PLAYER), the upper screen's mean brightness (0-255) and
-how many of its pixels are white or black, and the frame the location changes. Prints the frames where the facing
-changes, the brightness in runs of equal values and the warp. About 1 minute, without the JIT.
-usage: run.sh field_dig_spin.py ROM
+"""The sequence of Dig, Teleport or Fly in the field (field-movement.md, From the party menu), as field_party_use.py
+uses them: from `grass-jit.dst`, party member 0's moves rewritten to the move and Tackle, then X, A (the party), A (the
+member), down and A (the move). For Dig the zone header has map type 3 and bit 14 (the RAM copy of the zone table); for
+Fly every badge is written, and 120 frames after the move's A one down picks Twinleaf Town on the town map. Then each
+frame (1 is the first frame of the A that picks the move, for Fly the map's A) to 760: the player's facing (sc.PLAYER),
+the upper screen's mean brightness (0-255) and how many of its pixels are white or black, and the frame the location
+changes. Prints the frames where the facing changes, the brightness in runs of equal values and the warp. About 1
+minute, without the JIT.
+usage: run.sh field_move_spin.py ROM [dig|teleport|fly]
 """
 import struct
 import sys
@@ -18,7 +20,7 @@ import script_commands as sc  # noqa: E402
 from nds import ROOT, Nds  # noqa: E402
 
 FRAMES, WHITE, BLACK = 760, 248, 8
-DIG = 91
+MOVES = {"dig": 91, "teleport": 100, "fly": 19}
 PIXELS = 256 * 192
 
 
@@ -29,12 +31,19 @@ def main() -> int:
     pid, _, check_sum = struct.unpack_from("<IHH", entry)
     sections = bt.crypt(list(struct.unpack_from("<64H", entry, 8)), check_sum)
     species = sections[16 * bt.ORDERS[(pid >> 13 & 31) % 24].index("A")]
-    nds.write(fpu.PARTY, bt.edited(entry, species, (DIG, 33)))
-    a = fpu.ZONES + 24 * fpu.ROUTE + 0x16
-    nds.w16(a, nds.u16(a) & ~0x7F | 3 | 0x4000)
+    name = sys.argv[2] if len(sys.argv) > 2 else "dig"
+    nds.write(fpu.PARTY, bt.edited(entry, species, (MOVES[name], 33)))
+    if name == "dig":
+        a = fpu.ZONES + 24 * fpu.ROUTE + 0x16
+        nds.w16(a, nds.u16(a) & ~0x7F | 3 | 0x4000)
+    if name == "fly":
+        nds.write(fpu.BADGES, b"\xff")
     for key, wait in fpu.MENU:
         nds.press(key)
         nds.run(wait)
+    if name == "fly":
+        nds.press("a", frames=4, release=116)
+        nds.press("down", frames=4, release=12)
     where = fpu.location(nds)
     facings, light, moved, facing = [], [], None, None
     for f in range(1, FRAMES + 1):

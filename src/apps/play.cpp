@@ -722,28 +722,50 @@ sim::Party partyOf(const sim::wild::State &wild) {
 
 }  // namespace
 
+namespace {
+
+// A warping use's fades (apps::useFade); none for a use that does not warp.
+std::optional<UseFadeFrames> fadeFramesOf(sim::PartyUse use) {
+	switch (use) {
+	case sim::PartyUse::EscapeRope: return kRopeFadeFrames;
+	case sim::PartyUse::Dig: return kDigFadeFrames;
+	case sim::PartyUse::Teleport: return kTeleportFadeFrames;
+	case sim::PartyUse::Fly: return kFlyFadeFrames;
+	case sim::PartyUse::Defog:
+	case sim::PartyUse::Flash:
+	case sim::PartyUse::SweetScent: break;
+	}
+	return std::nullopt;
+}
+
+}  // namespace
+
 UseFade useFade(const sim::FieldState &state, std::optional<std::uint64_t> ropeEndedOn) {
-	// The level after `frames` frames of a fade from black or white's other side.
-	const auto level = [](std::uint64_t frames) {
-		const std::uint64_t steps = std::min<std::uint64_t>(frames / kUseFadeStepFrames, kUseFadeSteps);
-		return static_cast<std::uint8_t>(kFadeLevels * steps / kUseFadeSteps);
+	// The level after `frames` frames of a fade of `steps` steps from black or white's other side.
+	const auto level = [](std::uint64_t frames, std::uint32_t steps = kUseFadeSteps) {
+		const std::uint64_t done = std::min<std::uint64_t>(frames / kUseFadeStepFrames, steps);
+		return static_cast<std::uint8_t>(kFadeLevels * done / steps);
 	};
-	// Fading in from `from` and back out from `back` (none: not yet).
-	const auto fade = [&](std::uint16_t e, std::uint16_t from, std::optional<std::uint16_t> back) {
+	// Fading in from `from` in `steps` steps and back out from `back` (none: not yet).
+	const auto fade = [&](std::uint16_t e, std::uint16_t from, std::optional<std::uint16_t> back,
+						  std::uint32_t steps = kUseFadeSteps) {
 		if (e < from) {
 			return std::uint8_t{0};
 		}
 		if (!back || e < *back) {
-			return level(e - from);
+			return level(e - from, steps);
 		}
 		return static_cast<std::uint8_t>(kFadeLevels - level(e - *back));
 	};
-	const bool rope = state.partyUse && state.partyUse->use == sim::PartyUse::EscapeRope;
-	const bool dig = state.partyUse && state.partyUse->use == sim::PartyUse::Dig;
-	if (rope || dig) {
-		const UseFadeFrames &at = rope ? kRopeFadeFrames : kDigFadeFrames;
+	if (state.partyUse) {
+		const std::optional<UseFadeFrames> at = fadeFramesOf(state.partyUse->use);
+		if (!at) {
+			return {};
+		}
 		const std::uint16_t e = state.partyUse->elapsed;
-		return {fade(e, at.black, at.blackBack), fade(e, at.white, at.whiteBack)};
+		const std::uint8_t out = fade(e, at->out, at->outBack, at->outSteps);
+		const std::uint8_t warp = fade(e, at->warp, at->warpBack);
+		return at->warpWhite ? UseFade{out, warp} : UseFade{std::max(out, warp), 0};
 	}
 	if (!ropeEndedOn || state.frames < *ropeEndedOn) {
 		return {};

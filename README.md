@@ -31,7 +31,7 @@ gives them to the party, uses medicine, repels and the Escape Rope, and throws t
 | 🟡 | Title and new game | Title, main menu, Rowan's talk, naming screens and a new game's save; talk text, figure fades and the ball's Pokémon and closing shrink timed ([intro](docs/design/intro.md)) |
 | 🟡 | Saves | Read and written as the game does, records, score and Fashion Case included ([saves](docs/re/saves.md)) |
 | 🟡 | Sound | Music, sound effects and cries in the field, Rowan's talk, the starter choice and battles, moves' sounds included ([play audio](docs/design/play-audio.md)) |
-| 🟡 | Field moves | Surf, Rock Climb, Waterfall, Strength, and every party screen move, Fly by the town map ([field moves](docs/design/field-moves.md), [town map](docs/design/town-map.md)) |
+| 🟡 | Field moves | Surf, Rock Climb, Waterfall, Strength, every party screen move with its spins and fades, Fly by the town map ([field moves](docs/design/field-moves.md), [town map](docs/design/town-map.md)) |
 | 🟡 | Pokédex | What it lists and records, and its unlocks, as the game does; list, entry and area pages with pictures drawn as the game's, in play too ([screen](docs/design/pokedex-screen.md)) |
 | 🟡 | Trainer card | Front and back from the player entry, built from the save, turned with A; Down shows the badge case ([card](docs/design/trainer-card.md)) |
 | 🟡 | Options | The options screen as the game's, kept in the save; play uses the frame, the text speed, the sound, the battle style and scene ([options](docs/design/options.md)) |

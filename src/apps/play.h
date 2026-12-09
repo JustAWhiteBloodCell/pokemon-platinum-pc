@@ -160,24 +160,30 @@ inline constexpr std::uint32_t kDoorModelCount = 20;
 // The prop whose texture animations 572 plays (game-scripts.md, Command 572): loaded with its poses as doors are. Its
 // pose steps every kPropPoseFrames frames from kPropFirstFrame after the 572 and goes round kPropLoops times.
 inline constexpr std::uint32_t kAnimatedPropModel = 0x1F2;
-// The fades of the Escape Rope and Dig (field-menus.md, Escape Rope; field-movement.md, From the party menu, Dig), as
-// tools/harness/bag_use_rope.py and field_dig_spin.py saw them: each fade takes kUseFadeSteps steps, one every
-// kUseFadeStepFrames frames, its first kUseFadeStepFrames frames after the frame given (counting the A as 1). The bag
-// or the party menu fades to black and the field back from it; later the field fades to white and, after the warp,
-// back.
+// The fades of the Escape Rope, Dig, Teleport and Fly (field-menus.md, Escape Rope; field-movement.md, From the party
+// menu), as tools/harness/bag_use_rope.py and field_move_spin.py saw them: a fade takes kUseFadeSteps steps (Fly's
+// first, from its town map, fewer), one every kUseFadeStepFrames frames, its first kUseFadeStepFrames frames after the
+// frame given (counting the A as 1). The bag, the party menu or the town map fades to black and the field back from it;
+// later the field fades to white (Teleport's to black) and, after the warp, back.
 inline constexpr std::uint32_t kUseFadeSteps = 6, kUseFadeStepFrames = 2, kFadeLevels = 16;
 struct UseFadeFrames {
-	std::uint16_t black = 0, blackBack = 0, white = 0;
-	std::optional<std::uint16_t> whiteBack;  // none: after the use ends (the Escape Rope's)
+	std::uint16_t out = 0, outBack = 0;  // the fade from the menu to black, and the field's back from it
+	std::uint32_t outSteps = kUseFadeSteps;
+	std::uint16_t warp = 0;                  // the fade before the warp
+	std::optional<std::uint16_t> warpBack;  // and back after it; none: after the use ends (the Escape Rope's)
+	bool warpWhite = true;                  // to white, else to black
 };
-inline constexpr UseFadeFrames kRopeFadeFrames{7, 90, 260, std::nullopt}, kDigFadeFrames{5, 87, 377, 545};
+inline constexpr UseFadeFrames kRopeFadeFrames{7, 90, kUseFadeSteps, 260, std::nullopt, true};
+inline constexpr UseFadeFrames kDigFadeFrames{5, 87, kUseFadeSteps, 377, 545, true};
+inline constexpr UseFadeFrames kTeleportFadeFrames{4, 86, kUseFadeSteps, 376, 543, false};
+inline constexpr UseFadeFrames kFlyFadeFrames{21, 103, 4, 309, 486, true};
 // How far the screen is faded to black and to white, 0-16 each.
 struct UseFade {
 	std::uint8_t black = 0, white = 0;
 	bool operator==(const UseFade &) const = default;
 };
-// The fades now: those of the Escape Rope or Dig in use, or the Escape Rope's white going back after it ended on
-// field frame `ropeEndedOn`.
+// The fades now: those of the Escape Rope, Dig, Teleport or Fly in use, or the Escape Rope's white going back after it
+// ended on field frame `ropeEndedOn`.
 [[nodiscard]] UseFade useFade(const sim::FieldState &state, std::optional<std::uint64_t> ropeEndedOn);
 inline constexpr std::uint16_t kPropFirstFrame = 5, kPropPoseFrames = 2, kPropLoops = 4;
 [[nodiscard]] rom::Result<std::vector<std::uint32_t>> doorModels(const rom::Image &image);

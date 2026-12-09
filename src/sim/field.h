@@ -146,7 +146,7 @@ inline constexpr std::array<SpinStep, 51> kRopeSpin{{
 inline constexpr std::uint16_t kRopeSound = 0x603, kRopeSoundFrame = 107;
 // Dig's spins (field-movement.md, From the party menu, Dig), as the Escape Rope's: from each frame on, counting the A
 // that picks Dig as 1, the player faces the way given, before the warp on kDigFrames and after it, ending facing down
-// (tools/harness/field_dig_spin.py).
+// (tools/harness/field_move_spin.py).
 inline constexpr std::array<SpinStep, 51> kDigSpin{{
 	{225, Facing::Down}, {235, Facing::Left}, {245, Facing::Up}, {255, Facing::Right}, {265, Facing::Down},
 	{271, Facing::Left}, {277, Facing::Up}, {283, Facing::Right}, {289, Facing::Down}, {291, Facing::Left},
@@ -170,6 +170,31 @@ inline constexpr std::array<SpinStep, 36> kDigArrivalSpin{{
 	{629, Facing::Right}, {635, Facing::Down}, {645, Facing::Left}, {659, Facing::Up}, {677, Facing::Right},
 	{699, Facing::Down}
 }};
+// Teleport's, as Dig's a frame earlier before the warp and two after it; Fly's one turn up before its warp.
+inline constexpr std::array<SpinStep, 51> kTeleportSpin{{
+	{224, Facing::Down}, {234, Facing::Left}, {244, Facing::Up}, {254, Facing::Right}, {264, Facing::Down},
+	{270, Facing::Left}, {276, Facing::Up}, {282, Facing::Right}, {288, Facing::Down}, {290, Facing::Left},
+	{292, Facing::Up}, {294, Facing::Right}, {296, Facing::Down}, {298, Facing::Left}, {300, Facing::Up},
+	{302, Facing::Right}, {306, Facing::Up}, {308, Facing::Right}, {310, Facing::Down}, {312, Facing::Left},
+	{316, Facing::Up}, {318, Facing::Right}, {320, Facing::Down}, {322, Facing::Left}, {326, Facing::Up},
+	{328, Facing::Right}, {330, Facing::Down}, {332, Facing::Left}, {336, Facing::Up}, {338, Facing::Right},
+	{340, Facing::Down}, {342, Facing::Left}, {346, Facing::Up}, {348, Facing::Right}, {350, Facing::Down},
+	{352, Facing::Left}, {356, Facing::Up}, {358, Facing::Right}, {360, Facing::Down}, {362, Facing::Left},
+	{366, Facing::Up}, {368, Facing::Right}, {370, Facing::Down}, {372, Facing::Left}, {376, Facing::Up},
+	{378, Facing::Right}, {380, Facing::Down}, {382, Facing::Left}, {386, Facing::Up}, {388, Facing::Right},
+	{403, Facing::Up}
+}};
+inline constexpr std::array<SpinStep, 36> kTeleportArrivalSpin{{
+	{545, Facing::Right}, {547, Facing::Down}, {549, Facing::Left}, {553, Facing::Up}, {555, Facing::Right},
+	{557, Facing::Down}, {559, Facing::Left}, {563, Facing::Up}, {565, Facing::Right}, {567, Facing::Down},
+	{569, Facing::Left}, {573, Facing::Up}, {575, Facing::Right}, {577, Facing::Down}, {579, Facing::Left},
+	{583, Facing::Up}, {585, Facing::Right}, {587, Facing::Down}, {589, Facing::Left}, {593, Facing::Down},
+	{595, Facing::Left}, {597, Facing::Up}, {599, Facing::Right}, {601, Facing::Down}, {603, Facing::Left},
+	{605, Facing::Up}, {607, Facing::Right}, {609, Facing::Down}, {615, Facing::Left}, {621, Facing::Up},
+	{627, Facing::Right}, {633, Facing::Down}, {643, Facing::Left}, {657, Facing::Up}, {675, Facing::Right},
+	{697, Facing::Down}
+}};
+inline constexpr std::array<SpinStep, 1> kFlySpin{{{344, Facing::Up}}};
 
 // A heal point's town as Fly sees it (field-movement.md, Fly): its outside tile, whether entering that zone opens it,
 // and its number, whose event flag `firstTownFlag` + number marks it open.

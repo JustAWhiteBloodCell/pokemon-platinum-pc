@@ -247,7 +247,7 @@ void drawnTour(const rom::Image &image, const fs::Tree &tree, apps::PlayOptions 
 
 // The Escape Rope's fades (tools/harness/bag_use_rope.py): black from frame 9 to 19, back 92-102; white from 262 to
 // 272, white through the warp, and back in the same steps after it ends, clear 11 frames on. Dig's
-// (field_dig_spin.py): black 7-17, back 89-99; white 379-389, back 547-557 while still in use.
+// (field_move_spin.py): black 7-17, back 89-99; white 379-389, back 547-557 while still in use.
 void useFades() {
 	sim::FieldState state;
 	const auto at = [&](sim::PartyUse use, std::uint16_t elapsed) {
@@ -264,6 +264,16 @@ void useFades() {
 	PT_CHECK(dig(6).black == 0 && dig(7).black > 0 && dig(17).black == full && dig(89).black < full && dig(99).black == 0);
 	PT_CHECK(dig(378).white == 0 && dig(379).white > 0 && dig(389).white == full && dig(546).white == full);
 	PT_CHECK(dig(547).white < full && dig(556).white > 0 && dig(557).white == 0 && dig(600) == apps::UseFade{});
+	// Teleport (field_move_spin.py): black 6-16, back 88-98; black again 378-388, back 545-555. Fly, from the town
+	// map's A: black in four steps 23-29, back 105-115; white 311-321, back 488-498.
+	const auto teleport = [&](std::uint16_t e) { return at(sim::PartyUse::Teleport, e); };
+	const auto fly = [&](std::uint16_t e) { return at(sim::PartyUse::Fly, e); };
+	PT_CHECK(teleport(5).black == 0 && teleport(6).black > 0 && teleport(16).black == full && teleport(98).black == 0);
+	PT_CHECK(teleport(377).black == 0 && teleport(378).black > 0 && teleport(388).black == full);
+	PT_CHECK(teleport(544).black == full && teleport(555).black == 0 && teleport(400).white == 0);
+	PT_CHECK(fly(22).black == 0 && fly(23).black == full / 4 && fly(29).black == full && fly(104).black == full);
+	PT_CHECK(fly(115).black == 0 && fly(310).white == 0 && fly(321).white == full && fly(487).white == full);
+	PT_CHECK(fly(498).white == 0 && at(sim::PartyUse::Flash, 30) == apps::UseFade{});
 	state.partyUse.reset();
 	constexpr std::uint64_t kEnded = 1000;
 	const auto after = [&](std::uint64_t frames) {

@@ -263,12 +263,16 @@ link (field system +0x70) is not played.
   through their messages).
 - **Teleport** warps on frame 405 to the outside tile of heal point *n* (*n* the u16 at the zone word's record +0x68,
   RAM 0x0227F498): heal point 1's (zone 411, (116, 886)), and with +0x68 set to 2 heal point 2's (418, (177, 843)).
-  The location record's facing is 1. The player then spins and stops facing down; the pad is read again from frame
-  702 (left held, the turn shows on 703).
+  The location record's facing is 1. The player then spins and stops facing down; the pad is read again from frame 702
+  (left held, the turn shows on 703). Frame by frame (`confirmed` by `tools/harness/field_move_spin.py teleport`): as
+  Dig's below a frame earlier up to the warp and two after it (black 6-16, back 88-98, the cut-in 125-221, the spin
+  from 224 to the last turn up on 403, the arrival spin 545-697), except that the fade before the warp is to black
+  (378-388) and back from black (545-555). The engine plays both spins (`sim::kTeleportSpin`,
+  `sim::kTeleportArrivalSpin`) and the fades (`apps::useFade`).
 - **Dig** warps on frame 406 to the escape location, the zone word's record +0x50 (RAM 0x0227F480, 20 bytes: zone,
   warp -1, x, z, facing), here (411, (105, 876)). The spin and the end facing down are as Teleport's; the pad is read
   again from frame 704 (left held, the turn shows on 705): the first frame the pad is read 297 or more frames after
-  the warp, as Teleport's 702. Frame by frame (`confirmed` by `tools/harness/field_dig_spin.py`, the same case to
+  the warp, as Teleport's 702. Frame by frame (`confirmed` by `tools/harness/field_move_spin.py`, the same case to
   frame 760): the upper screen fades to black over 7-17 and the field back over 89-99, six steps two frames apart; a
   dark shape grows and goes over 112-222 (the cut-in, not drawn: O97); the player spins from 225, a turn every 10
   frames, then 6 from 265, then 2 from 289, then in tens from 307 (up, right, down, left, two frames apart, left held
@@ -317,8 +321,12 @@ above; the explainer named the routines). A frame number counts the first frame 
   outside tile, location facing 1. Run: Twinleaf to (411, (116, 886)); the lookup given row 6's zone and block to
   (3, (180, 777)). The heal point (+0x68) and the escape location (+0x50) do not change.
 - **When.** The location changes on frame 346. The player lands and ends facing down; the pad is read again from
-  frame 637 (left held, the turn shows on 638), 291 frames after the warp. Between: the cut-in, a fade out, the zone
-  change, a fade in and the landing picture (`likely`, the explainer's order).
+  frame 637 (left held, the turn shows on 638), 291 frames after the warp. Frame by frame (`confirmed` by
+  `tools/harness/field_move_spin.py fly`): the town map fades to black in four steps over 23-29 and the field back
+  over 105-115; the cut-in over 140-296; the player turns up on 344; the screen fades to white over 311-321, stays
+  white through the warp and the turn down on 348, and fades back over 488-498. The player does not spin. The engine
+  plays the turn (`sim::kFlySpin`) and the fades (`apps::useFade`); the cut-in and the flight and landing pictures
+  between are not drawn (O97).
 
 In the engine: `FieldSource::towns` reads the table, `FieldWorld::place` opens the entered zone's town with its
 flag (with Strength's flag cleared, on any zone change it sees and on 190's warp), and `FieldWorld::flyTowns` gives
