@@ -276,6 +276,7 @@ enum class Command : std::uint16_t {
 	ShowRecords = 437,
 	UnownSeenCount = 644,
 	ShowFrontierRecord = 712,
+	ShowTowerRecord = 473,
 	AddScoreToo = 778,
 	TimedRun = 595,
 	OpenBattlePointsShop = 728,

@@ -72,8 +72,9 @@ enum class Until : std::uint8_t {
 	Sail = 36,  // the field to have made the trip 573 asked for
 	Records = 37,  // the records screen 437 opened to close
 	FrontierRecord = 38,  // the Battle Frontier record screen 712 opened to close
+	TowerRecord = 39,  // the Battle Tower record screen 473 opened to close
 };
-inline constexpr Until kLastUntil = Until::FrontierRecord;
+inline constexpr Until kLastUntil = Until::TowerRecord;
 // The Eterna Gym's count of turns, kept in this variable, and its last value; 714 at the last does nothing but wait
 // one pass (game-scripts.md, Commands 713 and 714).
 inline constexpr std::uint16_t kGymTurnVariable = 0x404B;
@@ -145,6 +146,12 @@ struct FrontierRecord {
 	std::uint8_t rules = 0, facility = 0;
 	std::uint16_t third = 0;
 	bool operator==(const FrontierRecord &) const = default;
+};
+// The Battle Tower record screen 473 opens (game-scripts.md, Command 473): its two values as given. By the screen, A 0
+// shows the records of one kind of battle room and B picks which; A 1 shows another list.
+struct TowerRecord {
+	std::uint16_t a = 0, b = 0;
+	bool operator==(const TowerRecord &) const = default;
 };
 inline constexpr std::array<std::uint8_t, kLastGoodsKind> kGoodsLists{2, 7, 2};  // by kind, from 1
 
@@ -801,6 +808,8 @@ struct ScriptState {
 	std::optional<std::uint8_t> recordsScreen;
 	// The Battle Frontier record screen 712 opened, until whoever runs it closes it and clears this (O140).
 	std::optional<FrontierRecord> frontierRecord;
+	// The Battle Tower record screen 473 opened, until whoever runs it closes it and clears this (O142).
+	std::optional<TowerRecord> towerRecord;
 	// The warp 190 asked for, until the field makes it and clears this.
 	std::optional<WarpTo> warpTo;
 	// The choice menu, from 64 or 65 until it is answered.

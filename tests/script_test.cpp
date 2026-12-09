@@ -34,7 +34,7 @@ constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 1
 						callScript = 20, endCalled = 21, getMovement = 685,
 						bufferRivalName = 206, getDoubleTrainer = 233, move = 94, waitMoves = 95,
 						trainerMusic = 234, canFightDouble = 238,
-						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808, waitKeyOrWay = 50, hasSpecies = 610, hasEventMember = 811, setUpOwnMenuToo = 69, makeExtraSave = 726, hasBadEgg = 695, closeField = 504, addToRecord = 821, bufferPaddedNumber = 757, rideTram = 527, sail = 573, showRecords = 437, unownSeenCount = 644, showFrontierRecord = 712, addListedPerson = 785, removeListedPerson = 786,
+						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808, waitKeyOrWay = 50, hasSpecies = 610, hasEventMember = 811, setUpOwnMenuToo = 69, makeExtraSave = 726, hasBadEgg = 695, closeField = 504, addToRecord = 821, bufferPaddedNumber = 757, rideTram = 527, sail = 573, showRecords = 437, unownSeenCount = 644, showFrontierRecord = 712, showTowerRecord = 473, addListedPerson = 785, removeListedPerson = 786,
 						showBoard = 54, buildBoard = 55, boardRequest = 56, waitBoard = 57, boardPage = 58, leaveSign = 59, yesNo = 62,
 						settleTalker = 523,
 						openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232,
@@ -196,6 +196,7 @@ void saveAndLoad() {
 	s.sail = script::Sail{3, 3, 288, 100, 502};
 	s.recordsScreen = 5;
 	s.frontierRecord = script::FrontierRecord{1, 6, 9};
+	s.towerRecord = script::TowerRecord{1, 0x105};
 	s.menu = script::Menu{20, 1, 1, true, 0x8004, 361, {{0, 7}, {1, 9}}, true, 3, true, false};
 	s.journal = {0x10, 0x50013, 0, 0};
 	s.group1[0] = script::Record{1, 3, {}, 0, 0};
@@ -1528,6 +1529,21 @@ void flow() {
 		fs.frontierRecord.reset();
 		PT_CHECK(script::step(fs, commands, one(ff), {}) && fs.contexts.empty() && script::variable(fs, 0x4000) == 1);
 	}
+	// 473 opens the Battle Tower record screen with its two values and waits until it is closed
+	// (tools/harness/script_tower_record.py).
+	{
+		Builder tb(1);
+		tb.entry(0);
+		tb.op(setNumber).u16(0x8001).u16(1);
+		tb.op(showTowerRecord).u16(0).u16(0x8001).op(setNumber).u16(0x4000).u16(1).op(cmd::end);
+		const Blob tf = tb.done();
+		script::ScriptState ts;
+		PT_CHECK(script::start(ts, one(tf), {0, 0, 0}) && script::step(ts, commands, one(tf), {}));
+		PT_CHECK((ts.towerRecord == script::TowerRecord{0, 1}) && script::load(script::save(ts)) == ts);
+		PT_CHECK(script::step(ts, commands, one(tf), {}) && ts.contexts.size() == 1);
+		ts.towerRecord.reset();
+		PT_CHECK(script::step(ts, commands, one(tf), {}) && ts.contexts.empty() && script::variable(ts, 0x4000) == 1);
+	}
 	// 644 writes the count of Unown forms seen into its variable in the same frame; with no Pokédex given it is refused
 	// (tools/harness/script_unown_seen.py).
 	{
@@ -2779,6 +2795,7 @@ void playersRom() {
 				s.goodsShop.reset();
 				s.recordsScreen.reset();
 				s.frontierRecord.reset();
+				s.towerRecord.reset();
 				s.warpTo.reset();
 				// No party here: each Pokémon given (150) is taken at once.
 				if (s.gift) {

@@ -218,6 +218,9 @@ Result<Next> afterRecords(ScriptState &state, Context &, const Input &) { return
 Result<Next> afterFrontierRecord(ScriptState &state, Context &, const Input &) {
 	return holdIf(state.frontierRecord.has_value());
 }
+Result<Next> afterTowerRecord(ScriptState &state, Context &, const Input &) {
+	return holdIf(state.towerRecord.has_value());
+}
 Result<Next> afterExtraSave(ScriptState &state, Context &, const Input &) { return holdIf(state.extraSaveAsked); }
 Result<Next> afterSave(ScriptState &state, Context &c, const Input &) {
 	return answerWhenDone(state, c, state.saveAsked, state.saveWritten);
@@ -318,6 +321,7 @@ constexpr std::array<Wait, static_cast<std::size_t>(kLastUntil) + 1> kWaits = []
 	at(Until::Sail, afterSail);
 	at(Until::Records, afterRecords);
 	at(Until::FrontierRecord, afterFrontierRecord);
+	at(Until::TowerRecord, afterTowerRecord);
 	at(Until::Door, afterDoor);
 	at(Until::Starter, afterStarter);
 	at(Until::Gift, afterGift);

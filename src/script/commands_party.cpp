@@ -353,6 +353,17 @@ Result<Flow> onShowFrontierRecord(Machine &m) {
 	return Flow::Yield;
 }
 
+// 473 (game-scripts.md, Command 473): two values; waits until the screen is closed.
+Result<Flow> onShowTowerRecord(Machine &m) {
+	auto v = values<2>(m);
+	if (!v) {
+		return std::unexpected(v.error());
+	}
+	m.state().towerRecord = TowerRecord{(*v)[0], (*v)[1]};
+	m.context().until = Until::TowerRecord;
+	return Flow::Yield;
+}
+
 // 327: its operand is read and not used.
 Result<Flow> onOpenBadgeShop(Machine &m) {
 	if (auto unused = m.u16(); !unused) {
@@ -764,6 +775,7 @@ void addPartyCommands(Commands &c) {
 	c.set(Command::OpenBattlePointsShop, onOpenBattlePointsShop);
 	c.set(Command::ShowRecords, onShowRecords);
 	c.set(Command::ShowFrontierRecord, onShowFrontierRecord);
+	c.set(Command::ShowTowerRecord, onShowTowerRecord);
 	c.set(Command::IsMachine, given(Command::IsMachine, isMachineAnswer));
 	c.set(Command::IsPlate, given(Command::IsPlate, isPlateAnswer));
 	c.set(Command::ItemPocket, given(Command::ItemPocket, itemPocketAnswer));
