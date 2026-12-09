@@ -598,9 +598,9 @@ and 330 has 14 (survey_script_commands.py). The engine sets `ScriptState::goodsS
 (`apps::closeGoodsShop`), and draws no shop screen yet (O125).
 
 **Command 437** (`confirmed` by `tools/harness/script_records_screen.py`, from the test-bed script: `437 V` and a
-cry; the explainer named the routines). A value V opens a screen of records, a menu headed "Which record would you
-like to see?", and the script waits while it is open: with no key it has not gone on 600 frames later. B, or A on the
-menu's last option (EXIT), closes it, and the script goes on 6 frames after the press's sound (0x5DC); A on another
+cry; the explainer named the routines). A value V opens a screen of records, a menu asking which record to
+show, and the script waits while it is open: with no key it has not gone on 600 frames later. B, or A on the
+menu's last option, closes it, and the script goes on 6 frames after the press's sound (0x5DC); A on another
 option opens that record, and the script still waits. V modulo 3 picks the menu: 7 options for 0 and 3 (battles, read
 off the screen), 5 for 1 and 4 (Pokémon) and 4 for 2 and 5 (contests). V is a value: 0x8004 holding 2 gave the menu
 of 4. 6 calls the game's error routine and still opens the menu of 7. What V divided by 3 changes is not known; by the

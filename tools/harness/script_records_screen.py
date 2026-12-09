@@ -3,7 +3,7 @@ test-bed script's 73 starts, the script after 73 is rewritten to `437 V` and a c
 first and `437 0x8004`). Checked, each from a fresh load:
 - with no key pressed the script has not gone on 600 frames after 437;
 - B closes the screen: the cry comes 6 frames after the press's sound (0x5DC);
-- the list has as many options as printed, its last one EXIT: down pressed one less than that many times, then A,
+- the list has as many options as printed, its last one closing it: down pressed one less than that many times, then A,
   closes it as B does; down one time less, then A, opens a record and the script has not gone on 200 frames later;
 - V modulo 3 picks the list: 7 options for 0 and 3, 5 for 1 and 4, 4 for 2 and 5; V is a value (0x8004 holding 2
   gives 4);
@@ -84,11 +84,11 @@ def main() -> int:
                f"437 {v}: B closes it {CLOSE_FRAMES} frames after the beep"
                + (", error routine called" if v == 6 else ""), got)
         got = ran(nds, v, ["down"] * (n - 1) + ["a"])
-        report(closes(got), f"437 {v}: down {n - 1} times and A (EXIT of {n}) closes it", got)
+        report(closes(got), f"437 {v}: down {n - 1} times and A (the last of {n}) closes it", got)
         got = ran(nds, v, ["down"] * (n - 2) + ["a"])
         report("cry" not in got, f"437 {v}: down {n - 2} times and A opens a record, the script waits", got)
     got = ran(nds, 2, ["down"] * 3 + ["a"], variable=True)
-    report(closes(got), "437 0x8004 holding 2: down 3 times and A (EXIT of 4) closes it", got)
+    report(closes(got), "437 0x8004 holding 2: down 3 times and A (the last of 4) closes it", got)
     return 1 if failed else 0
 
 
