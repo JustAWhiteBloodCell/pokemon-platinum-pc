@@ -279,6 +279,7 @@ enum class Command : std::uint16_t {
 	AddScoreToo = 778,
 	TimedRun = 595,
 	OpenBattlePointsShop = 728,
+	SetEventMark = 624,
 	HasBadEgg = 695,
 	HasEventMember = 811,
 	SetUpLift = 603,

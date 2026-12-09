@@ -583,6 +583,25 @@ Result<Flow> onTimedRun(Machine &m) {
 	return setFlag(s, kTimedRunFlag, false).transform([] { return Flow::Continue; });
 }
 
+// 624 (game-scripts.md, Command 624): a value V, 0-3, then a byte: not 0 writes V's mark into variable
+// kFirstMarkVariable + V, 0 writes 0 there.
+Result<Flow> onSetEventMark(Machine &m) {
+	auto v = values<1>(m);
+	auto on = v ? m.u8() : std::unexpected(v.error());
+	if (!on) {
+		return std::unexpected(on.error());
+	}
+	const std::uint16_t which = (*v)[0];
+	if (which >= kEventMarks.size()) {
+		return fail(std::format("624 with {}: only 0-{} are known", which, kEventMarks.size() - 1));
+	}
+	const std::uint16_t value = *on != 0 ? kEventMarks[which] : std::uint16_t{0};
+	if (auto set = setVariable(m.state(), static_cast<std::uint16_t>(kFirstMarkVariable + which), value); !set) {
+		return std::unexpected(set.error());
+	}
+	return Flow::Continue;
+}
+
 // 300, 301, 397-400, 600, 601, 705 and 706: the field menu's SAVE script (game-scripts.md, the SAVE script).
 Result<std::uint16_t> saveStatusAnswer(Machine &m) {
 	if (!m.input().saveStatus) {
@@ -621,6 +640,7 @@ void addSaveCommands(Commands &c) {
 	c.set(Command::AddScore, addScore(Command::AddScore));
 	c.set(Command::AddScoreToo, addScore(Command::AddScoreToo));
 	c.set(Command::TimedRun, onTimedRun);
+	c.set(Command::SetEventMark, onSetEventMark);
 	c.set(Command::AddRecord, onAddRecord);
 	c.set(Command::CountRecord, onCountRecord);
 	c.set(Command::AddToRecord, onAddToRecord);

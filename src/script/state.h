@@ -486,6 +486,10 @@ inline constexpr std::uint32_t kScoreMax = 99'999'999;
 inline constexpr std::uint16_t kTimedRunFlag = 0x979, kTimedRunEvent = 17;
 inline constexpr std::uint16_t kTimedRunSeconds = 1000, kTimeBonusPerSecond = 2;
 inline constexpr std::uint64_t kCyclesAFrame = 560'190, kArm9Clock = 33'513'982;
+// The marks 624 writes into variables kFirstMarkVariable + V, V 0-3 (game-scripts.md, Command 624; the ARM9's table
+// at 0x020EFA74).
+inline constexpr std::uint16_t kFirstMarkVariable = 0x4036;
+inline constexpr std::array<std::uint16_t, 4> kEventMarks{520, 553, 786, 4136};
 // The game record that holds the trainer score; ScriptState keeps it in `score`, and a save stores it here.
 inline constexpr std::size_t kScoreRecord = 1;
 // The game records (trainer-card.md, Records; game-scripts.md, Command 485): ids below kWideRecords are u32, the rest
