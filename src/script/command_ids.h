@@ -30,6 +30,7 @@ enum class Command : std::uint16_t {
 	ShowMessageBy = 45,
 	ShowOtherGlyphs = 621,
 	HallSpeciesCount = 805,
+	TransferFull = 596,
 	WaitKey = 48,
 	WaitPress = 49,
 	WaitKeyOrWay = 50,

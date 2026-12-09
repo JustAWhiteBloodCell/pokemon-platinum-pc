@@ -370,6 +370,14 @@ Result<std::uint16_t> hallSpeciesAnswer(Machine &m) {
 	return *m.input().hallSpecies;
 }
 
+// 596 (game-scripts.md, Command 596): 1 when all 6 entries of save section 32 hold a Pokémon, else 0.
+Result<std::uint16_t> transferFullAnswer(Machine &m) {
+	if (!m.input().transferFull) {
+		return fail("596 asks for save section 32, and no save gives it here");
+	}
+	return std::uint16_t{*m.input().transferFull ? std::uint16_t{1} : std::uint16_t{0}};
+}
+
 Result<Flow> onRecordUsed(Machine &m) {
 	constexpr std::uint16_t kRecords = 11;
 	return recordInUse(m, kRecords, m.input().usedRecords);
@@ -679,6 +687,7 @@ void addSaveCommands(Commands &c) {
 	c.set(Command::FreeBoxSlots, given(Command::FreeBoxSlots, freeBoxSlotsAnswer));
 	c.set(Command::ExtraSaveMade, given(Command::ExtraSaveMade, extraSaveMadeAnswer));
 	c.set(Command::HallSpeciesCount, given(Command::HallSpeciesCount, hallSpeciesAnswer));
+	c.set(Command::TransferFull, given(Command::TransferFull, transferFullAnswer));
 	c.set(Command::MakeExtraSave, onMakeExtraSave);
 	c.set(Command::VisitMarsh, onVisitMarsh);
 	c.set(Command::MarshCatches, given(Command::MarshCatches, marshCatchesAnswer));

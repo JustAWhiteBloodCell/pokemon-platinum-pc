@@ -206,6 +206,9 @@ struct Input {
 	// Battle Hall's records, by the explainer's guess), asked by 805 once the extra save data is made; none where no
 	// save gives it, and 805 then fails.
 	std::optional<std::uint16_t> hallSpecies = {};
+	// Whether all 6 entries of save section 32 hold a Pokémon (game-scripts.md, Command 596; the Pal Park transfer, by
+	// the explainer's guess), asked by 596; none where no save gives it, and 596 then fails.
+	std::optional<bool> transferFull = {};
 };
 
 // What a command leaves its script to do next.
