@@ -607,7 +607,7 @@ of 4. 6 calls the game's error routine and still opens the menu of 7. What V div
 explainer's reading the game keeps it beside the list (`guess`: two places with the same lists). The ROM's 6 uses
 (files 16 and 17, entries 0-2 each, V 0-5) each stopped the pass and now end. The engine sets
 `ScriptState::recordsScreen` to V and waits (`Until::Records`) until whoever runs the screen clears it; it refuses V
-past 5. Play draws no records screen and does not close it yet (O138).
+past 5. Play closes the screen in the frame it opens and draws none yet (`apps::serveAtOnce`, O138).
 
 **Command 327** (`confirmed` by the same run). Its operand (a value) is read and changes nothing (0 and 9 tried). It
 calls the same routine with r3 0 and a list it builds from the badges: with the badge byte (block 0 + 0x82) at 0, 0b111
@@ -1694,7 +1694,7 @@ to 2, 326 from 1 to 0, 356 from 0 to 1 and 460 from 0 to 2. Sound 0x6DA (the bra
 By the explainer's reading (`likely`) the tram moves along z between rows 40, 82 and 108, speeding down and braking by
 tables in the code, and with mode 4 the player walks with it. The game's error routine was not called. The engine sets
 the new stop at once and asks the field for the ride in `ScriptState::tramRide` (from, to, aboard), waiting until the
-field clears it (`Until::TramRide`); it refuses a mode other than 3 or 4. Nothing makes the ride in play yet (O128).
+field clears it (`Until::TramRide`); it refuses a mode other than 3 or 4. Play ends the ride at once and moves or draws nothing yet (`apps::serveAtOnce`, O128).
 
 **Command 573** (`confirmed` by `tools/harness/script_sail.py`, from the test-bed script: `573 K B C D E` and a cry,
 for kind 3 after a warp (190) into zone 33; the explainer named the routines). A kind K and a facing B, a byte each,
@@ -1710,7 +1710,8 @@ uses have kinds and facings 0-3; the 6 entries that stopped at 573 (files 36, 20
 3) now end in the pass. The engine asks the field for the trip in `ScriptState::sail` (kind, facing, zone, x, z) and
 waits until the field clears it (`Until::Sail`). For kind 2 or 3 it takes from `Input::sailProps` whether the prop is
 near; with the bit clear it holds one frame and goes on with no trip, and with no answer it refuses. It refuses a kind
-or facing past 3. Nothing makes the trip in play yet (O137).
+or facing past 3. Play makes each trip at once as a warp, with no prop near, and moves or draws nothing yet
+(`apps::serveAtOnce`, O137).
 
 **Commands 373 and 374** (`confirmed` by `tools/harness/script_walkways.py`, from the test-bed script: a warp
 (190) to tile (0, 0) of zone 154, 155 or 156, whose entry 0 runs 373 as the map loads, and for 374 a 60-frame count,
@@ -2024,7 +2025,7 @@ explainer reads it as making and storing each of 6 entries of a table (0x020E583
 to the battery save, and the next command came 436 frames later. With the bit set (the byte 1) nothing changed, and the
 next command came in 726's frame. That the data is the extra save of records is the explainer's `guess`. The engine
 does nothing when `Input::extraSaveMade` is set; when it is clear it asks in `ScriptState::extraSaveAsked` and waits
-until whoever keeps the save has cleared it (`Until::ExtraSave`). Play does not serve the request yet (O133). The pass
+until whoever keeps the save has cleared it (`Until::ExtraSave`). Play counts the data as made at once and makes none (`apps::serveAtOnce`, O133). The pass
 serves it at once.
 
 **Commands 236 and 237** (`confirmed` by `script_commands.py`: each then 76 on its variable, after the test-bed script's 73,
