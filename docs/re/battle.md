@@ -1996,6 +1996,11 @@ turn.
 **Not measured:** the switch, the level test and the pick; a wild battle's end; Suction Cups, Ingrain and
 Soundproof; flag 2; the AI's terms at a side with a reserve.
 
+Roar and Whirlwind are not counted among the moves the engine plays: only their failures are. The switch they
+force needs the player's party in the battle state and a switch partway through a turn (the newcomer's sorts
+and passes), which Baton Pass needs too. The roar-three cases record it: the accuracy draw, one pick draw at
+equal levels, then the switch-in's passes and sorts.
+
 ## Stealth Rock
 
 **Effect 266** (Stealth Rock 446, Rock, status, accuracy 0, target 0x80: the foes' side) sets bit 0x80 of the
