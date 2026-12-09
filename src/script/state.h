@@ -614,6 +614,8 @@ inline constexpr std::uint16_t kTrainerBank = 0x269;
 struct Message {
 	std::uint16_t bank = 0;
 	std::uint16_t index = 0;
+	// 621 prints it in other glyphs, read off the screen as the Unown's (game-scripts.md, Command 621).
+	bool otherGlyphs = false;
 	bool operator==(const Message &) const = default;
 };
 

@@ -34,7 +34,7 @@ constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 1
 						callScript = 20, endCalled = 21, getMovement = 685,
 						bufferRivalName = 206, getDoubleTrainer = 233, move = 94, waitMoves = 95,
 						trainerMusic = 234, canFightDouble = 238,
-						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808, waitKeyOrWay = 50, hasSpecies = 610, hasEventMember = 811, setUpOwnMenuToo = 69, makeExtraSave = 726, hasBadEgg = 695, closeField = 504, addToRecord = 821, bufferPaddedNumber = 757, rideTram = 527, sail = 573, showRecords = 437, unownSeenCount = 644, showFrontierRecord = 712, showTowerRecord = 473, addListedPerson = 785, removeListedPerson = 786,
+						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808, waitKeyOrWay = 50, hasSpecies = 610, hasEventMember = 811, setUpOwnMenuToo = 69, makeExtraSave = 726, hasBadEgg = 695, closeField = 504, addToRecord = 821, bufferPaddedNumber = 757, rideTram = 527, sail = 573, showRecords = 437, unownSeenCount = 644, showFrontierRecord = 712, showTowerRecord = 473, showOtherGlyphs = 621, addListedPerson = 785, removeListedPerson = 786,
 						showBoard = 54, buildBoard = 55, boardRequest = 56, waitBoard = 57, boardPage = 58, leaveSign = 59, yesNo = 62,
 						settleTalker = 523,
 						openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232,
@@ -149,7 +149,7 @@ void saveAndLoad() {
 	s.cries = {25};
 	s.items = {script::ItemChange{17, 3, false}, script::ItemChange{4, 1, true}};
 	s.removed = {3, 0};
-	s.message = script::Message{12, 3};
+	s.message = script::Message{12, 3, true};
 	s.held = true;
 	s.turnToPlayer = true;
 	s.buffers[4] = script::Text::PlayerName;
@@ -3996,6 +3996,15 @@ void bagTests() {
 		PT_CHECK(script::setVariable(shown, 0x8004, 0x0105) && script::start(shown, one(gf), {0, 0, 0}));
 		PT_CHECK(script::step(shown, commands, one(gf), {}) && shown.message && shown.message->index == 5);
 		PT_CHECK(shown.contexts.size() == 1 && shown.contexts[0].until == script::Until::MessageOut);
+		// 621: the number a u16 as written, in other glyphs (tools/harness/script_other_glyphs.py).
+		Builder og(1);
+		og.entry(0);
+		og.op(showOtherGlyphs).u16(0x105).op(cmd::end);
+		const Blob ogf = og.done();
+		script::ScriptState glyphs;
+		PT_CHECK(script::start(glyphs, one(ogf), {0, 0, 0}) && script::step(glyphs, commands, one(ogf), {}));
+		PT_CHECK((glyphs.message == script::Message{0, 0x105, true}) && script::load(script::save(glyphs)) == glyphs);
+		PT_CHECK(glyphs.contexts.size() == 1 && glyphs.contexts[0].until == script::Until::MessageOut);
 	}
 	// 81 stops the field music for whoever plays it, its operand unused, in the same frame
 	// (tools/harness/script_quiet.py).

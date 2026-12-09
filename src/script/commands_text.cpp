@@ -131,6 +131,18 @@ Result<Flow> onShowMessageBy(Machine &m) {
 	return Flow::Yield;
 }
 
+// 621 (game-scripts.md, Command 621): 44 with the message's number a u16 as written, printed in other glyphs.
+Result<Flow> onShowOtherGlyphs(Machine &m) {
+	auto index = m.u16();
+	if (!index) {
+		return std::unexpected(index.error());
+	}
+	m.state().message = Message{m.context().messages, *index, true};
+	m.state().windowOpen = true;
+	m.context().until = Until::MessageOut;
+	return Flow::Yield;
+}
+
 Result<Flow> onWaitPress(Machine &m) {
 	m.context().until = Until::Press;
 	return Flow::Yield;
@@ -653,6 +665,7 @@ void addTextCommands(Commands &c) {
 	}
 	c.set(Command::ShowMessage, onShowMessage);
 	c.set(Command::ShowMessageBy, onShowMessageBy);
+	c.set(Command::ShowOtherGlyphs, onShowOtherGlyphs);
 	c.set(Command::WaitPress, onWaitPress);
 	c.set(Command::WaitKey, onWaitKey);
 	c.set(Command::WaitKeyOrWay, onWaitKeyOrWay);

@@ -28,6 +28,7 @@ enum class Command : std::uint16_t {
 	SetValue = 42,
 	ShowMessage = 44,
 	ShowMessageBy = 45,
+	ShowOtherGlyphs = 621,
 	WaitKey = 48,
 	WaitPress = 49,
 	WaitKeyOrWay = 50,

@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 110;
+constexpr std::uint32_t kVersion = 111;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
 constexpr std::uint32_t kMostContexts = 64;
 constexpr std::uint32_t kMostSounds = 4096;
@@ -325,6 +325,7 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, s.message ? 1 : 0, 1);
 	put(out, s.message ? s.message->bank : 0, 2);
 	put(out, s.message ? s.message->index : 0, 2);
+	put(out, s.message && s.message->otherGlyphs ? 1 : 0, 1);
 	put(out, s.held ? 1 : 0, 1);
 	put(out, s.turnToPlayer ? 1 : 0, 1);
 	for (const Text t : s.buffers) {
@@ -878,8 +879,11 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 		s.items.push_back(change);
 	}
 	const auto shown = r.get(1);
-	const Message message{static_cast<std::uint16_t>(r.get(2)), static_cast<std::uint16_t>(r.get(2))};
-	if (shown > 1 || (shown == 0 && message != Message{})) {
+	const auto bank = static_cast<std::uint16_t>(r.get(2));
+	const auto index = static_cast<std::uint16_t>(r.get(2));
+	const auto glyphs = r.get(1);
+	const Message message{bank, index, glyphs == 1};
+	if (shown > 1 || glyphs > 1 || (shown == 0 && message != Message{})) {
 		return fail("the script state has a damaged message");
 	}
 	if (shown == 1) {
