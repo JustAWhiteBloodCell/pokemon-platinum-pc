@@ -817,7 +817,8 @@ next command ran in the same frame after 524 as after 44 for entries 0 and 3. Th
 test-bed person's event fields in order, each as a u32 (id, the zone, look, movement, event word 6, flag, script,
 facing), so + 0x18 is her event word 6 (`likely`: her word 6 is 0, and no event with another value was run). Its one
 use is file 211 entry 26, which now ends. The engine shows `Input::talkerKind` (the event's word 6,
-`formats::Person::kind`) as 44 would, and fails without it (O158).
+`formats::Person::kind`) as 44 would, and fails without it; play gives it from the talked-to person's event. That the
+record's + 0x18 is word 6 stays `likely` (O158).
 
 **Command 540** (`confirmed` by `tools/harness/script_roamer.py`, from the test-bed script: `540 S` and a cry, save
 section 25's records read as the cry comes; the explainer named the routines and the tables). A byte S, 0-5: it starts
