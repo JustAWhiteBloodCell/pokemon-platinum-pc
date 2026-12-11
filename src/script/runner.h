@@ -236,6 +236,9 @@ struct Input {
 	// The talked-to person's event word 6 (formats::Person::kind; the game's object record + 0x18), asked by 524; none
 	// where no one was talked to, and 524 then fails.
 	std::optional<std::uint16_t> talkerKind = {};
+	// How many trainers stand near the player for the Vs. Seeker (game-scripts.md, Command 522), asked by 522 at a full
+	// charge; none where no field gives it, and 522 then fails.
+	std::optional<std::uint8_t> seekerTrainers = {};
 	// The ARM9 table 371 reads (0x020F04CC, 24 bytes), as bits: bit i set where byte i is not 0 (game-scripts.md,
 	// Command 371); none where no ROM gives it, and 371 then fails.
 	std::optional<std::uint32_t> mapBlockBits = {};

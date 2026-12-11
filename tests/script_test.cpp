@@ -1470,6 +1470,32 @@ void flow() {
 		PT_CHECK(pressed(0, 0xEF) == Pressed(161, 2) && pressed(2, 0) == Pressed(3, 2));
 		PT_CHECK(pressed(std::nullopt, 0xF1).first == -1 && pressed(1, std::nullopt).first == -1);
 	}
+	// 522, the Vs. Seeker: under a full charge it gives 1, full with no trainer near 2, the charge kept, each after 7
+	// frames; trainers near, or no count, fail (tools/harness/script_vs_seeker.py).
+	{
+		Builder vb(1);
+		vb.entry(0);
+		vb.op(vsSeeker).u16(0x800C).op(cmd::end);
+		const Blob seekf = vb.done();
+		const auto sought = [&](std::uint16_t charge, std::optional<std::uint8_t> near) {
+			script::ScriptState seek;
+			script::Input at;
+			at.seekerTrainers = near;
+			int frames = 0;
+			if (!script::setVariable(seek, 0x4033, charge) || !script::start(seek, one(seekf), {0, 0, 0})) {
+				return std::tuple{-1, 0, 0};
+			}
+			while (!seek.contexts.empty() && frames < 40 && script::step(seek, commands, one(seekf), at)) {
+				++frames;
+			}
+			return std::tuple{seek.contexts.empty() ? frames : -1, int{*script::variable(seek, 0x800C)},
+							  int{*script::variable(seek, 0x4033)}};
+		};
+		using Sought = std::tuple<int, int, int>;
+		PT_CHECK(sought(0, std::nullopt) == Sought(8, 1, 0) && sought(99, 3) == Sought(8, 1, 99));
+		PT_CHECK(sought(100, 0) == Sought(8, 2, 100));
+		PT_CHECK(std::get<0>(sought(100, 1)) == -1 && std::get<0>(sought(100, std::nullopt)) == -1);
+	}
 	// 349 counts the badges, with those 348 gave; 288 puts the seen count; 199 gives 1 on the bike, else 0
 	// (tools/harness/script_counts.py). With no save, 349 and 288 stop the script.
 	{

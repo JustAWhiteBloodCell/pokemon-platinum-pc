@@ -646,6 +646,39 @@ Result<Flow> onPressWaterSwitch(Machine &m) {
 	m.context().wait = static_cast<std::uint16_t>(frames - 1);
 	return Flow::Yield;
 }
+// 522 (game-scripts.md, Command 522): the Vs. Seeker's check, a variable for the answer. Under a full charge (variable
+// 0x4033) it gives kNotCharged; full, with no trainer near (Input::seekerTrainers 0) it gives kNobodyNear and the charge
+// stays. Either way the script waits kFrames. Trainers near would react, which is not made (O175), so 522 fails then,
+// and with no count given.
+Result<Flow> onVsSeeker(Machine &m) {
+	constexpr std::uint16_t kCharge = 0x4033, kFull = 100, kNotCharged = 1, kNobodyNear = 2, kFrames = 7;
+	auto target = m.u16();
+	if (!target) {
+		return std::unexpected(target.error());
+	}
+	auto charge = variable(m.state(), kCharge);
+	if (!charge) {
+		return std::unexpected(charge.error());
+	}
+	std::uint16_t answer = kNotCharged;
+	if (*charge >= kFull) {
+		const auto &near = m.input().seekerTrainers;
+		if (!near) {
+			return fail("522 asks for the trainers near the player, and no field is given here");
+		}
+		if (*near != 0) {
+			return fail("522: trainers near would react, which is not made (O175)");
+		}
+		answer = kNobodyNear;
+	}
+	if (auto set = setVariable(m.state(), *target, answer); !set) {
+		return std::unexpected(set.error());
+	}
+	m.context().until = Until::Frames;
+	m.context().wait = static_cast<std::uint16_t>(kFrames - 1);
+	return Flow::Yield;
+}
+
 // 603: no operands. The zone's lift, at floor 0 if the player arrived at its row's z, else at floor 1.
 Result<Flow> onSetUpLift(Machine &m) {
 	const auto &zone = m.input().zone;
@@ -810,6 +843,7 @@ void addFieldCommands(Commands &c) {
 	c.set(Command::Shake, onShake);
 	c.set(Command::ResetWater, onResetWater);
 	c.set(Command::PressWaterSwitch, onPressWaterSwitch);
+	c.set(Command::VsSeeker, onVsSeeker);
 	c.set(Command::SetUpLift, onSetUpLift);
 	c.set(Command::RideLift, onRideLift);
 	c.set(Command::ClearMapBlock, onZeroMapBlock);

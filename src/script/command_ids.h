@@ -304,6 +304,7 @@ enum class Command : std::uint16_t {
 	Shake = 671,
 	ResetWater = 367,
 	PressWaterSwitch = 368,
+	VsSeeker = 522,
 	SetUpTram = 526,
 	TramAt = 528,
 	SetUpWalkways = 373,
