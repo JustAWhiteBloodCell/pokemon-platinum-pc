@@ -211,16 +211,16 @@ the line before printed at 256 and ending at 418 as it does without a berry, the
 explainer's reading (out/berry-heal.txt, `likely`); the scene off is not run. `battle_screen_test` checks the beats
 in singles; doubles use the same beats, not run against the game.
 
-**Double battles** (`apps::doubleBattlePicture`, `apps::doubleHpBoxPicture`). Battlers 0 and 2 are the player's
-(left and right), 1 and 3 the other side's ([battle-doubles.md](../re/battle-doubles.md#double-battles)). Each battler's box is two
-64 x 64 objects as in a single battle, from its own tiles member of `battle/graphic/pl_batt_obj.narc`: 200, 194, 203
-and 197 by battler, with the same colours member. Their top lefts are (128, 75), (0, -12), (134, 104) and (-6, 17);
-box 1 is drawn over box 3 and box 2 over box 0. The other side's boxes have the single battle's places for the name,
-gender, level and HP bar; the player's have them at x 16, 80, 96 and 64, and show no HP numbers and no EXP bar.
-The sprites' frames have their top lefts at (0, 73), (176, 11), (40, 81) and (136, 3), lowered as in a single battle,
-drawn in battler order 3, 1, 0, 2. `confirmed` by `tools/harness/view_battle_double.py` in the trainer's double
-battle of `doubles-trainer-interp.dst` (two Turtwig against Magnemite and Ralts, level 6), while the game asks for
-the left Turtwig's command: every pixel of the game's objects in the four boxes equals the engine's (21,455), and
+**Double battles** (`apps::doubleBattlePicture`, `apps::doubleHpBoxPicture`). Battlers 0 and 2 are the player's (left
+and right), 1 and 3 the other side's ([battle-doubles.md](../re/battle-doubles.md#double-battles)). Each battler's box
+is two 64 x 64 objects as in a single battle, from its own tiles member of `battle/graphic/pl_batt_obj.narc`: 200,
+194, 203 and 197 by battler, with the same colours member. Their top lefts are (128, 75), (0, -12), (134, 104) and
+(-6, 17); box 1 is drawn over box 3 and box 2 over box 0. The other side's boxes have the single battle's places for
+the name, gender, level and HP bar; the player's have them at x 16, 80, 96 and 64, and show no HP numbers and no EXP
+bar. The sprites' frames have their top lefts at (0, 73), (176, 11), (40, 81) and (136, 3), lowered as in a single
+battle, drawn in battler order 3, 1, 0, 2. `confirmed` by `tools/harness/view_battle_double.py` in the trainer's
+double battle of `doubles-trainer-interp.dst` (two Turtwig against Magnemite and Ralts, level 6), while the game asks
+for the left Turtwig's command: every pixel of the game's objects in the four boxes equals the engine's (21,455), and
 every pixel of the other side's sprites; the player's two differ only by their bob (the game's is one row lower at
 that frame, as in a single battle, O41). Not known or drawn: the asked battler's box also bobs in the game (seen in
 later frames; not measured), and the double battle's background and platforms come from the place as in a single

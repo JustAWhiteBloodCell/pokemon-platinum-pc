@@ -994,7 +994,8 @@ render::Picture battleScreenPicture(const BattleScreen &screen, const BattleArt 
 namespace {
 
 
-constexpr std::uint16_t kBothFoes = 0x04;  // a move's target field when it hits both foes (battle-doubles.md, Double battles)
+// A move's target field when it hits both foes (battle-doubles.md, Double battles).
+constexpr std::uint16_t kBothFoes = 0x04;
 
 Beat doubleLine(const DoubleScreen &screen, const BattleText &text, const Pacing &pacing, std::uint16_t bank,
 				std::uint16_t entry, std::uint8_t battler, std::uint32_t after) {

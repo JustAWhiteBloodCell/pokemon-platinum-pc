@@ -4,6 +4,11 @@ The menus the field shows over the overworld, drawn by `src/apps/field_menu.*` f
 pictures only: what a menu does is the scripts' (`script::ScriptState`) or, for the field menu, play's. `pt_menu`
 writes each picture for comparing with the game's; `tools/harness/menu_*.py` compares them.
 
+What play shows of them: the field menu; the party screen (also a trade script's pick); the bag, with medicine,
+repels and the Escape Rope ([pocket-screen.md](pocket-screen.md)); the mart and the shops of goods
+([shop-screen.md](shop-screen.md)); the records corner and the Battle Tower's and Battle Frontier's records
+([records-screen.md](records-screen.md)); the save prompt; the starter and nickname screens.
+
 Positions are on the DS's upper screen, in 8-pixel tiles of BG layer 3. Where a claim says `likely`, it is the explainer
 session's reading of the game's code, not run here.
 
