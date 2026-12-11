@@ -34,7 +34,7 @@ constexpr std::uint16_t playSound = 73, compareNumber = 17, compareVariables = 1
 						callScript = 20, endCalled = 21, getMovement = 685,
 						bufferRivalName = 206, getDoubleTrainer = 233, move = 94, waitMoves = 95,
 						trainerMusic = 234, canFightDouble = 238,
-						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808, waitKeyOrWay = 50, hasSpecies = 610, hasEventMember = 811, setUpOwnMenuToo = 69, makeExtraSave = 726, hasBadEgg = 695, closeField = 504, addToRecord = 821, bufferPaddedNumber = 757, rideTram = 527, sail = 573, showRecords = 437, unownSeenCount = 644, showFrontierRecord = 712, showTowerRecord = 473, showOtherGlyphs = 621, hallSpeciesCount = 805, transferFull = 596, setEscapePoint = 693, addListedPerson = 785, removeListedPerson = 786,
+						trainerBattle = 229, firstTrainerBattle = 239, partnerBattle = 672, whiteOut = 235, giveAccessory = 466, giveBackdrop = 469, notLost = 236, notWonOrCaught = 237, notCaught = 700, extraSaveMade = 727, clearPersonBit = 433, setPersonBit = 434, setUpTram = 526, tramAt = 528, setUpWalkways = 373, turnWalkways = 374, giratinaForms = 808, waitKeyOrWay = 50, hasSpecies = 610, hasEventMember = 811, setUpOwnMenuToo = 69, makeExtraSave = 726, hasBadEgg = 695, closeField = 504, addToRecord = 821, bufferPaddedNumber = 757, rideTram = 527, sail = 573, showRecords = 437, unownSeenCount = 644, showFrontierRecord = 712, showTowerRecord = 473, showOtherGlyphs = 621, hallSpeciesCount = 805, transferFull = 596, setEscapePoint = 693, bufferBackdrop = 627, addListedPerson = 785, removeListedPerson = 786,
 						showBoard = 54, buildBoard = 55, boardRequest = 56, waitBoard = 57, boardPage = 58, leaveSign = 59, yesNo = 62,
 						settleTalker = 523,
 						openWindow = 51, trainerLine = 230, trainerKinds = 231, otherTrainerKinds = 232,
@@ -2271,6 +2271,20 @@ void flow() {
 		script::ScriptState riding;
 		PT_CHECK(runAll(riding, on.done()) && riding.music == 0x480 && riding.bikeAsked == true);
 		PT_CHECK(script::load(script::save(riding)) == riding);
+	}
+	// 627 names a backdrop (a value) in a buffer (a byte) and goes on at the next frame
+	// (tools/harness/script_backdrop_name.py).
+	{
+		Builder bk(1);
+		bk.entry(0);
+		bk.op(setNumber).u16(0x8004).u16(2).op(bufferBackdrop).u8(0).u16(0x8004).op(setNumber).u16(0x4000).u16(1);
+		bk.op(cmd::end);
+		const Blob bkf = bk.done();
+		script::ScriptState e;
+		PT_CHECK(script::start(e, one(bkf), {0, 0, 0}) && script::step(e, commands, one(bkf), {}));
+		PT_CHECK(e.buffers[0] == script::Text::BackdropName && e.bufferValues[0] == 2 && e.contexts.size() == 1);
+		PT_CHECK(script::variable(e, 0x4000) == 0 && script::textBank(script::Text::BackdropName) == 388);
+		PT_CHECK(script::step(e, commands, one(bkf), {}) && e.contexts.empty() && script::variable(e, 0x4000) == 1);
 	}
 	// 348 gives a badge (a value) for the field to add; 347 counts it as held at once. Badge 8 is refused.
 	{

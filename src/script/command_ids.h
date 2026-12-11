@@ -32,6 +32,7 @@ enum class Command : std::uint16_t {
 	HallSpeciesCount = 805,
 	TransferFull = 596,
 	SetEscapePoint = 693,
+	BufferBackdrop = 627,
 	WaitKey = 48,
 	WaitPress = 49,
 	WaitKeyOrWay = 50,

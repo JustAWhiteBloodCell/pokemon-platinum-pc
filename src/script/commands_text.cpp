@@ -471,6 +471,16 @@ Commands::Meaning bufferValue(Text text) {
 	};
 }
 
+// 627 (game-scripts.md, Command 627): 609's operands, a backdrop's name; the script goes on at the next frame.
+Result<Flow> onBufferBackdrop(Machine &m) {
+	auto filled = bufferValue(Text::BackdropName)(m);
+	if (!filled) {
+		return filled;
+	}
+	m.context().until = Until::Frames;
+	return Flow::Yield;
+}
+
 // 839 (game-scripts.md, Commands 839 and 835): a buffer (a byte) and a floor (a byte, 0-5), whose name the buffer
 // names: floor 0 (the basement) is kBasementEntry of the floors' bank, floors 1-5 the entries from kFirstFloorEntry.
 Result<Flow> onBufferFloor(Machine &m) {
@@ -681,6 +691,7 @@ void addTextCommands(Commands &c) {
 	c.set(Command::SetLook, onSetLook);
 	c.set(Command::BufferClass, bufferValue(Text::ClassWithArticle));
 	c.set(Command::BufferAccessory, bufferValue(Text::AccessoryName));
+	c.set(Command::BufferBackdrop, onBufferBackdrop);
 	c.set(Command::ClearBuffer, onClearBuffer);
 	c.set(Command::BufferItemWithArticle, bufferValue(Text::ItemWithArticle));
 	c.set(Command::BufferMachineMove, bufferValue(Text::MachineMove));
