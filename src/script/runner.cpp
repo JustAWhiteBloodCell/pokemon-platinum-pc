@@ -275,11 +275,14 @@ Result<Next> afterMenu(ScriptState &state, Context &c, const Input &input) {
 	if (!state.menu || !state.menu->shown) {
 		return fail("67 waits for a choice menu that is not there");
 	}
+	// The script goes on kMenuAfter frames after a press on an even frame after 67 or 71, one more on an odd one, and
+	// one more again for 65's and 69's menus (game-scripts.md, Choice menus).
 	const auto answer = answered(*state.menu, input);
+	const auto after = static_cast<std::uint16_t>(kMenuAfter - 1 + (state.menu->age & 1) + (state.menu->own ? 1 : 0));
 	if (answer) {
 		state.menu.reset();
 	}
-	return answerThen(state, c, answer, kMenuAfter - 1);
+	return answerThen(state, c, answer, after);
 }
 
 Result<Next> afterSign(ScriptState &state, Context &c, const Input &input) {

@@ -14,7 +14,7 @@ namespace {
 std::unexpected<Error> fail(std::string what) { return std::unexpected(Error{std::move(what)}); }
 
 constexpr std::array<std::uint8_t, 4> kMagic{'P', 'T', 'S', 'C'};
-constexpr std::uint32_t kVersion = 127;
+constexpr std::uint32_t kVersion = 128;
 // The message's marks, a bit each in one byte.
 constexpr std::uint8_t kOtherGlyphsBit = 1, kAtOnceBit = 2;
 // More contexts or waiting sounds than these in a save is damage, not a state the game reaches.
@@ -394,7 +394,7 @@ std::vector<std::uint8_t> save(const ScriptState &s) {
 	put(out, menu.bank, 2);
 	put(out, menu.shown ? 1 : 0, 1);
 	put(out, menu.age, 2);
-	put(out, packed({menu.fromRight, menu.fromBottom, menu.list}), 1);
+	put(out, packed({menu.fromRight, menu.fromBottom, menu.list, menu.own}), 1);
 	put(out, menu.columns, 1);
 	put(out, menu.options.size(), 1);
 	for (const MenuOption &o : menu.options) {
@@ -1077,7 +1077,7 @@ Result<ScriptState> load(std::span<const std::uint8_t> bytes) {
 	const auto menuShown = r.get(1);
 	menu.age = static_cast<std::uint16_t>(r.get(2));
 	const auto edges = r.get(1);
-	const bool edgesKnown = unpack(edges, {&menu.fromRight, &menu.fromBottom, &menu.list});
+	const bool edgesKnown = unpack(edges, {&menu.fromRight, &menu.fromBottom, &menu.list, &menu.own});
 	menu.columns = static_cast<std::uint8_t>(r.get(1));
 	const auto options = r.get(1);
 	if (menuOn > 1 || cancel > 1 || menuShown > 1 || !edgesKnown || menu.columns == 0 || options > kMenuMostOptions) {

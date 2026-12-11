@@ -496,7 +496,9 @@ cancel 1 and does nothing with cancel 0. The script goes on 4 or 5 frames after 
 frame after 67 and 5 from an odd one with 64; with 65 one frame later in the cases run. That one key counts a frame
 in the order A, B, up, down, and that x and y place the window are the explainer's reading (`likely`). Up and down
 wrap with 4 and with 5 options (`confirmed` by `tools/harness/script_listmenu.py`: up on the first gives the last,
-and five downs go round), and not with 2. The engine goes on 4 steps after the press and does not draw the menu (O64).
+and five downs go round), and not with 2. The engine goes on 4 steps after a press on an even frame after 67, 5 after
+an odd one, and one more for a menu set up by 65 or 69 (`Menu::own`; 6 after an odd frame with 65 is not run, `likely`).
+Play draws the menu ([field-menus.md](../design/field-menus.md#script-menus), Script menus).
 
 669 (`confirmed` by `tools/harness/script_menu_values.py`, from the test-bed script: two 40s, 64, two 669s, 67 and
 a cry of the answer): the option routine (0x021DC1A4) gets 669's entry and value as they are, and A gives the value.
@@ -523,8 +525,9 @@ each, A, down and A, and B give the same answers and up on the first of 4 stays,
 70s. By the explainer's reading (`likely`, not run) the list is a scrolling one of 8 rows, its window as wide as the
 widest text plus 12 pixels, a help text shows for the option under the cursor, B with cancel 0 makes no sound, and a
 value of 0xFA makes a row that cannot be picked; no script in the ROM gives 0xFA. The engine keeps the list in
-`ScriptState::menu` with `list` set, which any 70 sets, and `MenuOption::help`, and nothing draws it (O64). It does not
-keep the one frame more after A with 65 and 69.
+`ScriptState::menu` with `list` set, which any 70 sets, and `MenuOption::help`, with 67's timing, the one frame more
+with 65 and 69 included. Play draws it, 8 rows scrolling ([field-menus.md](../design/field-menus.md#script-menus); O64
+for a first cursor past the 8 rows).
 
 **Command 62** (`confirmed` by `script_commands.py`: 62 writing a saved variable, then a cry, after the test-bed script's 73,
 with keys held for 2 frames, 12 frames apart): one operand, a variable. Shows the YES/NO menu, its cursor on YES, and
@@ -1088,7 +1091,8 @@ read off the screen, `likely`). The keys agree: with N 2, down moves to the next
 with 67. N 0 draws an empty, thin box (not explained). 72 3 at x 7, whose box runs past the screen's right edge, writes
 the answer and never goes on (not explained; at x 1 and 4 it goes on). Left, and right past the last column, were not
 run. Its one use, file 31 entry 10, has N 2. The engine shows the menu as 67 with `Menu::columns`; left and right move
-the cursor a column's height, stopping at the first and last column; N 0 is refused (O64).
+the cursor a column's height, stopping at the first and last column; N 0 is refused. Play draws the columns
+([field-menus.md](../design/field-menus.md#script-menus)).
 
 **Command 782** (`confirmed` by `tools/harness/script_phrase_screen.py`, from the test-bed script: `782 V` and a cry,
 V a saved variable set to 0x1234 first; the explainer named the routines). A variable. It opens a screen to edit a

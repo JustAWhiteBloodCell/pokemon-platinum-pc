@@ -4046,7 +4046,10 @@ void bagTests() {
 		};
 		using script::pad::a, script::pad::b, script::pad::down, script::pad::up;
 		PT_CHECK((run(setUpMenu, 1, {{20, a}}) == std::pair{std::optional<std::uint16_t>{7}, 24}));
-		PT_CHECK((run(setUpMenu, 1, {{4, a}, {5, a}}) == std::pair{std::optional<std::uint16_t>{7}, 9}));
+		// 5 frames after a press on an odd frame, and one more with 65 or 69 (tools/harness/script_menu.py).
+		PT_CHECK((run(setUpMenu, 1, {{4, a}, {5, a}}) == std::pair{std::optional<std::uint16_t>{7}, 10}));
+		PT_CHECK((run(setUpMenu, 1, {{31, a}}).second == 36));
+		PT_CHECK((run(setUpOwnMenu, 1, {{20, a}}).second == 25 && run(setUpOwnMenuToo, 1, {{20, a}}).second == 25));
 		PT_CHECK((run(setUpMenu, 1, {{10, down}, {16, down}, {24, a}}).first == 9));
 		PT_CHECK((run(setUpMenu, 1, {{10, b}}).first == script::kMenuCancelled));
 		PT_CHECK((run(setUpMenu, 0, {{10, b}, {20, a}}).first == 7));
@@ -4062,6 +4065,7 @@ void bagTests() {
 		// 68-71 (tools/harness/script_listmenu.py): the same answers and frames, 70's value by its low byte; the list
 		// does not wrap.
 		PT_CHECK((run(setUpList, 1, {{20, a}}) == std::pair{std::optional<std::uint16_t>{7}, 24}));
+		PT_CHECK((run(setUpOwnMenu, 1, {{20, a}}, 2, addListOption).second == 25));
 		PT_CHECK((run(setUpList, 1, {{10, down}, {16, down}, {24, a}}).first == 9));
 		PT_CHECK((run(setUpList, 1, {{10, b}}).first == script::kMenuCancelled));
 		PT_CHECK((run(setUpList, 0, {{10, b}, {20, a}}).first == 7));

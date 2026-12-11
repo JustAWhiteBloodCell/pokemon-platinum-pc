@@ -68,6 +68,7 @@ Commands::Meaning setUp(Command command) {
 		const std::uint16_t bank = own ? m.context().messages : kChoiceTexts;
 		constexpr std::uint8_t kCancelBit = 1;
 		m.state().menu = Menu{b[0], b[1], b[2], (b[3] & kCancelBit) != 0, *answer, bank, {}, false, 0};
+		m.state().menu->own = own;
 		return Flow::Continue;
 	};
 }

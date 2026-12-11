@@ -200,6 +200,8 @@ struct Menu {
 	bool list = false;  // 68's scrolling list, which does not wrap
 	// 72 shows the options in this many columns, filled down each column first; 67 and 68 show one.
 	std::uint8_t columns = 1;
+	// Set up by 65 or 69, whose answer goes on a frame later than 64's (game-scripts.md, Choice menus).
+	bool own = false;
 	bool operator==(const Menu &) const = default;
 };
 
