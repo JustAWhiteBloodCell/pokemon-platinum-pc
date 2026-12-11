@@ -646,24 +646,6 @@ Result<Flow> onPressWaterSwitch(Machine &m) {
 	m.context().wait = static_cast<std::uint16_t>(frames - 1);
 	return Flow::Yield;
 }
-// The lifts of 603 and 604 (game-scripts.md, Commands 603 and 604), a row of the game's table each: the zone, the
-// arrival z that puts the lift at floor 0, its height at each floor in whole units, and whether it is the League's,
-// which goes up only and twice as fast.
-struct LiftRow {
-	std::uint16_t zone, belowZ;
-	std::array<std::uint16_t, kLiftFloors> height;
-	bool league;
-};
-constexpr std::array<LiftRow, kLiftRows> kLifts{{{291, 26, {16, 144}, false},
-												 {293, 48, {16, 144}, false},
-												 {294, 15, {16, 144}, false},
-												 {176, 15, {0, 160}, true},
-												 {178, 15, {0, 80}, true},
-												 {180, 15, {0, 80}, true},
-												 {182, 15, {0, 80}, true},
-												 {184, 23, {0, 80}, true},
-												 {185, 18, {0, 240}, true}}};
-
 // 603: no operands. The zone's lift, at floor 0 if the player arrived at its row's z, else at floor 1.
 Result<Flow> onSetUpLift(Machine &m) {
 	const auto &zone = m.input().zone;
