@@ -26,14 +26,17 @@ end, [intro.md](intro.md)).
 `apps::GameAudio::hear` takes the cue. The field's music and the battle's have a voice each; while the battle's plays,
 the field's is held where it is and goes on after the battle. It is held the same way while `ScriptState::musicPaused`
 is set (78 until 79 lets its script go on; script-commands/000-099.md, Commands 75, 78 and 79), and the jingle plays on its own
-player. While `ScriptState::musicStopped` is set (81, until play sees the player in another zone; game-scripts.md,
+player. While `ScriptState::musicStopped` is set (81, until play sees the player in another zone;
+script-commands/000-099.md,
 Command 81) the cue has no music and says `stopped`: the field's voice is dropped, and the next zone's music starts
 from its beginning. When the scripts' `musicStarts` changes (82; script-commands/000-099.md, Command 82) the cue says `restart`: the field's voice is
-dropped and the zone's music starts from its beginning (O74). The cue's `volume` is `script::volumeNow` of the scripts' fade (84 and 85; game-scripts.md,
+dropped and the zone's music starts from its beginning (O74). The cue's `volume` is `script::volumeNow` of the scripts'
+fade (84 and 85; script-commands/000-099.md,
 Commands 84 and 85), and the field's voice is scaled by it over 127; it plays on beneath, even at 0 (O72). Any other sequence starts on the sound player its
 archive record names (the INFO record's player byte), in place of what that player plays. A sound command 74 stopped
 (`ScriptState::soundsStopped`, which play moves into the step's `Game::heard()` and clears) comes in the cue's
-`stoppedSounds`: whatever voice plays that sequence is dropped before the cue's sounds start (game-scripts.md,
+`stoppedSounds`: whatever voice plays that sequence is dropped before the cue's sounds start
+(script-commands/000-099.md,
 Command 74). Music asked again while it
 plays goes on. Each sequence is read once and kept. A sequence that cannot be read or played is reported once by
 `pt_play` and play goes on.

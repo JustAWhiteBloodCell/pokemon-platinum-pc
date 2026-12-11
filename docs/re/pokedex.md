@@ -147,7 +147,8 @@ bytes and the profile's mark; the rest of the record not yet (O78).
 ## Unlocks and counts
 
 - Script command 344 gives the Pokédex and 557 with mode 1 the national one, also setting bit 1 of section 1's byte
-  0x1D (block 0 + 0x85); 343 and 557 with mode 2 read them. `confirmed` by dex_records.py (game-scripts.md, Commands
+  0x1D (block 0 + 0x85); 343 and 557 with mode 2 read them. `confirmed` by dex_records.py (script-commands/300-399.md,
+  Commands
   343 and 344, Command 557). That Sandgem's script file 1064 uses them is the explainer's reading.
 
 `likely`, the explainer's reading, not run:

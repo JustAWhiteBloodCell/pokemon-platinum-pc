@@ -126,8 +126,10 @@ O59). 445 writes `Input::facing` to its variable and fails without it; play give
 `Input::ungrounded` says every person present has ground (`sim::anyUngrounded`), and fail otherwise or without it
 (O61). 824 sets `lift`, which the field takes, lifting person 0xF (script-commands/800-899.md, Command 824). 391 adds to
 `placements`, which `FieldWorld::place` makes after `follow` (script-commands/300-399.md, Command 391). 390 adds to
-`templateMoves`, which `FieldWorld::place` keeps in `FieldState::templates` until the zone changes (game-scripts.md,
-Command 390). 190 sets `warpTo` and waits (`Until::Warp`) until `FieldWorld::place` makes the warp and clears it (game-scripts.md,
+`templateMoves`, which `FieldWorld::place` keeps in `FieldState::templates` until the zone changes
+(script-commands/300-399.md,
+Command 390). 190 sets `warpTo` and waits (`Until::Warp`) until `FieldWorld::place` makes the warp and clears it
+(script-commands/100-199.md,
 Command 190). 392 adds a movement change to `templateMoves`, kept by the field with 390's (script-commands/300-399.md, Command 392); 505 reads
 its value and does nothing. 100 adds to `additions`, with the count of template changes asked before it, which `FieldWorld::place` places from the
 zone's templates (script-commands/100-199.md, Command 100). 393 adds a facing change to `templateMoves`. 439 draws from the field generator as 645 does and goes on at the next
@@ -141,7 +143,8 @@ menus). 72 shows the menu as 67 in `Menu::columns` columns, filled down first, w
 variable; 301 sets `saveAsked` and waits (`Until::Save`) until whoever saves clears it and sets `saveWritten`, then
 writes 1 or 0; 705/706, 397/398 and 600/601 set and clear `saveInfo`, `saveClock` and `savingLook` for whoever
 draws them; 399 writes `reply` when the starter gave one; 400 waits with `Until::Timer`. 557 sets or reads `section7Mark` (the national Pokédex) and sets `profileMark` (script-commands/500-599.md, Command 557; O78); 344 sets `dexGiven` and 343 reads it (script-commands/300-399.md, Commands 343 and 344). 360-364 keep doors in `doors` by tag, found through `Input::doorAt`, open and close them with their sound, and 361 waits `doorFrames` (`Until::Door`; script-commands/300-399.md, Commands 360-364; O79). 346 sets `runningShoes` and 345 reads it; 643 sets `sequenceVolume` (script-commands/300-399.md, Commands 345 and 346, Command 643; O80). 328 sets `shop` to its list (0-19), and 327 to the badge mart, and waits (`Until::Shop`) until whoever
-runs the shop clears it; the shop changes the bag and money, and the script reads nothing back (game-scripts.md,
+runs the shop clears it; the shop changes the bag and money, and the script reads nothing back
+(script-commands/300-399.md,
 Command 328; [shop-screen.md](shop-screen.md)). 568 reads `group1` and, for six kinds, `kindBytes`; kind 6 reads `watch`, and kind 9 `Input::usedRecords` (game-scripts.md,
 Command 568; O60, O73).
 

@@ -89,7 +89,8 @@ cured its status, the Antidote nothing else, and the Revive gave 11 of 23 HP; th
 ## Mart lists
 
 Command 328 opens a mart with list *n*: the u32 at 0x02100B1C + 4 × *n* in the ARM9 code (`formats::item::kMartLists`, ARM9 offset 0x100B1C) points to item numbers, a
-u16 each, ended by 0xFFFF (`confirmed` for lists 8 and 2 by `tools/harness/script_shop.py`, game-scripts.md, Command
+u16 each, ended by 0xFFFF (`confirmed` for lists 8 and 2 by `tools/harness/script_shop.py`, script-commands/300-399.md,
+Command
 328: the shop routine receives that pointer). Twenty lists, 0-19: in the player's ROM each pointer lies in the ARM9
 code and each list ends within 64 items, 105 items in all, every one an item number (static, `tests/battledata_test.cpp`).
 That there are exactly 20 is `likely` (the scripts' lists seen so far are below 20). Reader:

@@ -1,4 +1,4 @@
-"""Commands 550, 552, 677, 403, 553 and 554, an in-game trade from the script's side (game-scripts.md, Commands
+"""Commands 550, 552, 677, 403, 553 and 554, an in-game trade from the script's side (script-commands/500-599.md, Commands
 550-554), from the house state as trade_swap.py: the test-bed script after 73 is rewritten. Checked, each from a fresh
 load:
 - `150 387 17 0 0x800C; 550 2; 552 0x4000; 677; 403 0x4001; 554`, B pressed on the party screen: 0x4000 is 308, the

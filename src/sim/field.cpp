@@ -1737,7 +1737,8 @@ Result<void> FieldWorld::place(FieldState &state, script::ScriptState &scripts) 
 		state.motion = Motion::Stand;
 		state.frame = state.length = 0;
 	}
-	// 190 (game-scripts.md, Command 190): at once, as a walked warp; the game's fade and load are not made (O70).
+	// 190 (script-commands/100-199.md, Command 190): at once, as a walked warp; the game's fade and load are not made
+	// (O70).
 	if (const auto to = std::exchange(scripts.warpTo, std::nullopt)) {
 		auto ground = height(to->zone, to->x, to->z, 0);
 		if (!ground) {
@@ -2607,8 +2608,8 @@ Result<FieldState> Field::step(const FieldState &state, const FieldInput &given,
 		next.push.reset();
 		next.talking.reset();
 		next.scripted.clear();  // the zone's people are placed anew; a list left running is dropped (O40)
-		// A walk across the border keeps the people 108 kept; a warp places everyone anew (game-scripts.md, Command
-		// 108).
+		// A walk across the border keeps the people 108 kept; a warp places everyone anew (script-commands/100-199.md,
+		// Command 108).
 		std::vector<Person> carried;
 		const bool walked = std::abs(next.x - state.x) + std::abs(next.z - state.z) == 1;
 		if (!walked) {

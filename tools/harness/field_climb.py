@@ -1,4 +1,5 @@
-"""Commands 193 (Waterfall) and 191 (Rock Climb) as the game's own facing scripts run them (game-scripts.md, Commands
+"""Commands 193 (Waterfall) and 191 (Rock Climb) as the game's own facing scripts run them
+(script-commands/100-199.md, Commands
 191 and 193), from the house state of script_commands.py: as the test-bed script's 73 starts, a party of one is
 written to save section 2 as in field_facing.py (its moves 57, 431, 127 and 33; the game reads it as an egg, species
 494, for the cry), all eight badges are set, and the test-bed script after 73 rewritten to a warp (190), with 192 after

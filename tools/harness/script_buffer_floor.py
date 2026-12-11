@@ -1,4 +1,5 @@
-"""Commands 839 and 835, a floor's name and an accessory's name with its article into a buffer (game-scripts.md,
+"""Commands 839 and 835, a floor's name and an accessory's name with its article into a buffer
+(script-commands/800-899.md,
 Commands 839 and 835), from the house state of script_commands.py: as the test-bed script's 73 starts, the script
 after 73 is rewritten to the command and a cry, and the routines that fill a buffer are hooked. Checked, each from a
 fresh load:

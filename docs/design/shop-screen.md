@@ -99,7 +99,8 @@ next step. The bag's kept place for selling is kept between marts while play run
 
 ## Shops of goods
 
-Commands 329, 330 and 728 open the same screen as shops of goods ([game-scripts.md](../re/game-scripts.md), Commands
+Commands 329, 330 and 728 open the same screen as shops of goods
+([script-commands/300-399.md](../re/script-commands/300-399.md), Commands
 329 and 330, and 728): kind 1 Underground goods, kind 2 seals, kind 3 bag items paid in Battle Points. Evidence:
 `tools/harness/shop_goods_buy.py` (`confirmed`) buys the first of list 0 of each from the test-bed script, and the
 explainer named the tables and lines (`likely` where not run).

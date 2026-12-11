@@ -169,7 +169,8 @@ Result<Flow> onPickWarps(Machine &m) {
 	return Flow::Continue;
 }
 
-// 190 (game-scripts.md, Command 190): zone, an unused value, x, z and facing; waits until the field has warped.
+// 190 (script-commands/100-199.md, Command 190): zone, an unused value, x, z and facing; waits until the field has
+// warped.
 Result<Flow> onWarpPlayer(Machine &m) {
 	auto read = values<5>(m);
 	if (!read) {

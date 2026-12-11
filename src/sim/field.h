@@ -378,8 +378,8 @@ struct FieldState {
 	// Sweet Scent's wait ended this step: whoever holds the wild state draws the encounter (sim::scentDraw) on an
 	// encounter tile, and otherwise starts `scentNothingScript`.
 	bool scented = false;
-	// The camera follows the stand-in (102) rather than the player, until it is deleted (game-scripts.md, Commands 102
-	// and 103).
+	// The camera follows the stand-in (102) rather than the player, until it is deleted (script-commands/700-799.md,
+	// Commands 102 and 103).
 	bool focusStandIn = false;
 	std::vector<Person> people{};  // the zone's, rebuilt when the zone changes
 	// The person the player is talking to (their event index), from the talk's start until no script runs.
@@ -524,8 +524,8 @@ public:
 	// 1 to x + 2 and z to z + 1. None if there is none.
 	Result<std::optional<std::uint16_t>> doorAt(std::uint16_t zone, std::int32_t x, std::int32_t z,
 												std::span<const std::uint32_t> doors);
-	// The model of a prop placed on the tile whose model is in `models`, as 368 looks for a switch (game-scripts.md,
-	// Command 368). None if there is none.
+	// The model of a prop placed on the tile whose model is in `models`, as 368 looks for a switch
+	// (script-commands/300-399.md, Command 368). None if there is none.
 	Result<std::optional<std::uint16_t>> propOn(std::uint16_t zone, std::int32_t x, std::int32_t z,
 												std::span<const std::uint32_t> models);
 	// The zone's warp on the tile, or `none`.

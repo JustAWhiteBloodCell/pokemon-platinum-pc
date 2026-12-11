@@ -1,4 +1,5 @@
-"""Commands 439 and 440, a random number below N into a variable, and 45, a message by a value (game-scripts.md,
+"""Commands 439 and 440, a random number below N into a variable, and 45, a message by a value
+(script-commands/400-499.md,
 Commands 439 and 45, Command 440), from the house state of script_commands.py: as the test-bed script's 73 starts, the test-bed script after 73 is rewritten to
 the case's commands and a cry of 0x8004. Checked, each from a fresh load:
 - 439 0x8004 n with the field generator (0x021BFB14) pinned to S as 439 starts: the generator ends at S advanced once

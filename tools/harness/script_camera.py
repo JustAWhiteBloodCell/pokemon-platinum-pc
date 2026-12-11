@@ -1,4 +1,5 @@
-"""Commands 102 and 103, the camera on special object 0xF1 (game-scripts.md, Commands 102 and 103), from the house
+"""Commands 102 and 103, the camera on special object 0xF1 (script-commands/700-799.md, Commands 102 and 103), from
+the house
 state of script_commands.py, as script_standin.py: as the test-bed script's 73 starts, the test-bed script after 73 is
 rewritten to the case's commands, a walk of 0xF1 three tiles left (94 and 95) and a cry. The field system is at
 script context +0x80 and its camera at the field system's +0x24; 120 frames on, the camera's +0x54 (the address of

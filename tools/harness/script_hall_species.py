@@ -1,4 +1,5 @@
-"""Command 805, the count of species with a record in the extra save data's chunk 0x20 (game-scripts.md, Command
+"""Command 805, the count of species with a record in the extra save data's chunk 0x20 (script-commands/800-899.md,
+Command
 805), from the house state of script_commands.py: as the test-bed script's 73 starts, the byte at save section 10 +
 0x74D (727's bit) is written and the script after 73 is rewritten to `40 0x800C 7`, (726 first for some cases) `805
 0x800C` and a cry of 0x800C. The chunk loader (0x020308A0) and the cell reader (0x020308BC) are hooked. Checked, each

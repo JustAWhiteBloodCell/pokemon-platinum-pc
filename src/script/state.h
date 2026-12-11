@@ -105,11 +105,11 @@ inline constexpr std::uint16_t kSpecialPlaces = 2000;
 // Frames 161 holds its script while the field map starts again; Route 201's (script-commands/100-199.md, Command 161;
 // O85).
 inline constexpr std::uint16_t kFieldRestartFrames = 64;
-// Frames 504 holds its script while the field map closes, and with the map already closed (game-scripts.md,
+// Frames 504 holds its script while the field map closes, and with the map already closed (script-commands/500-599.md,
 // Command 504).
 inline constexpr std::uint16_t kFieldCloseFrames = 7, kFieldClosedFrames = 2;
-// The species the starter screen gives by its cursor, and the variable 181 writes the pick to (game-scripts.md,
-// Commands 180 and 181).
+// The species the starter screen gives by its cursor, and the variable 181 writes the pick to
+// (script-commands/100-199.md, Commands 180 and 181).
 inline constexpr std::array<std::uint16_t, 3> kStarters{387, 390, 393};
 inline constexpr std::uint16_t kStarterVariable = 0x4030;
 // Frames 705 holds its script while the info window is built (script-commands/700-799.md, Commands 705 and 706; O75).
@@ -254,8 +254,8 @@ struct Addition {
 	bool operator==(const Addition &) const = default;
 };
 
-// A person of the zone's own list, outside its event file, that 785 adds or 786 removes, by local id (game-scripts.md,
-// Commands 785 and 786). The game keeps at most kListedPeople of them at once.
+// A person of the zone's own list, outside its event file, that 785 adds or 786 removes, by local id
+// (script-commands/700-799.md, Commands 785 and 786). The game keeps at most kListedPeople of them at once.
 struct ListedPerson {
 	std::uint16_t id = 0;
 	bool remove = false;
@@ -384,7 +384,7 @@ struct Gift {
 	bool operator==(const Gift &) const = default;
 };
 
-// 776 makes the hidden stand-in that special object 0xF1 names, on a tile; 777 deletes it (game-scripts.md,
+// 776 makes the hidden stand-in that special object 0xF1 names, on a tile; 777 deletes it (script-commands/700-799.md,
 // Commands 776 and 777). 102 makes it with the camera on it, and 103 deletes it with the camera back on the player
 // (Commands 102 and 103).
 struct StandInChange {
@@ -1059,8 +1059,8 @@ struct ScriptState {
 	// The Pokédex's gender page given, save section 7 + 0x318, which 556 sets (script-commands/500-599.md, Command
 	// 556); play loads and saves it.
 	bool dexGenders = false;
-	// The Pokédex's other languages' entries given, save section 7 + 0x319, which 555 sets (game-scripts.md, Command
-	// 555); play loads and saves it.
+	// The Pokédex's other languages' entries given, save section 7 + 0x319, which 555 sets (script-commands/500-599.md,
+	// Command 555); play loads and saves it.
 	bool dexLanguages = false;
 	// The options word (block 0 + 0x64, options.md); the options screen changes it, play loads and saves it.
 	std::uint16_t options = kNewGameOptions;
@@ -1145,8 +1145,9 @@ struct ScriptState {
 	// Asked by 714: the Eterna Gym's turn to this count (1 to kGymTurns), for the field to show and clear
 	// (script-commands/700-799.md, Commands 713 and 714).
 	std::optional<std::uint8_t> gymTurn;
-	// The lift of a Hearthome zone is up: save section 10's map block, with kind 2, data byte 0 (game-scripts.md,
-	// Command 369). 369 puts it down; the ride that raises it (370) is not made yet (O110).
+	// The lift of a Hearthome zone is up: save section 10's map block, with kind 2, data byte 0
+	// (script-commands/300-399.md, Command 369). 369 puts it down; the ride that raises it (370) is not made yet
+	// (O110).
 	bool liftUp = false;
 	// Data word 0 of save section 10's map block when 371 gave it kind 3: 24 bits from a table of the ROM
 	// (script-commands/300-399.md, Command 371). What reads them is not known (O160).
@@ -1188,12 +1189,13 @@ struct ScriptState {
 	// The weather effect 717 asked to draw in place of the zone's; the zone's weather word does not change. Nothing
 	// draws or clears it yet (O95; script-commands/700-799.md, Command 717).
 	std::optional<std::uint8_t> drawnWeather;
-	// The Pastoria Gym's water level, 0-2: save section 10's map block with kind 1, data byte 0 (game-scripts.md,
-	// Commands 367 and 372); none while the block holds another kind. 367 sets it to kStartingWaterLevel. Nothing
-	// draws the water or changes which tiles can be walked yet (O115).
+	// The Pastoria Gym's water level, 0-2: save section 10's map block with kind 1, data byte 0
+	// (script-commands/300-399.md, Commands 367 and 372); none while the block holds another kind. 367 sets it to
+	// kStartingWaterLevel. Nothing draws the water or changes which tiles can be walked yet (O115).
 	std::optional<std::uint8_t> waterLevel;
-	// The Great Marsh tram's stop, 0-2: save section 10's map block with kind 6, its u16 at + 4 (game-scripts.md,
-	// Commands 526 and 528); none while the block holds another kind. Nothing moves the tram yet (527; O128).
+	// The Great Marsh tram's stop, 0-2: save section 10's map block with kind 6, its u16 at + 4
+	// (script-commands/500-599.md, Commands 526 and 528); none while the block holds another kind. Nothing moves the
+	// tram yet (527; O128).
 	std::optional<std::uint8_t> tramStop;
 	// Asked by 527: the field moves the tram (and the player aboard) to the new stop, then clears this (O128).
 	std::optional<TramRide> tramRide;
