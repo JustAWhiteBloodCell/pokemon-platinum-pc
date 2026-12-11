@@ -291,8 +291,8 @@ ran with menus (files 92, 209, 344, 375, 423 and 440) end too; file 479's entry 
 
 The screen commands each open a screen and hold the script until it is left. The engine sets `ScriptState::screen`,
 counts the frames since in `ScriptState::screenFrames` for whoever draws it, and waits (`Until::Screen`) until whoever
-runs the screen clears it, or the runner does for 800. Play draws 800's swirl until the runner ends it, and runs
-none of the others, clearing each in the frame it opens, none drawn (O153). Each command's paragraph below has the evidence.
+runs the screen clears it, or the runner does for 800. Play draws 800's swirl until the runner ends it, serves 782's phrase screen in the field menus (Command 782),
+and runs none of the others, clearing each in the frame it opens, none drawn (O153). Each command's paragraph below has the evidence.
 
 | Command | `Screen` | The screen, and how it is left | Record |
 |---|---|---|---|
@@ -1125,8 +1125,8 @@ on and V unchanged. B, then YES to the question that follows, quits it and V get
 (a STATUS word), the u16 at block 0 + 0x281C (section 10 + 0x758) changed and nothing else. Which phrase that is, and
 what reads it, is not looked at. Its one use is file 28 entry 18, which shows one message for 0 and another for
 anything else. The engine sets V to 0 as quitting leaves it, opens `Screen::Phrase` with `ScriptState::screenVariable`
-and waits (`Until::Screen`) until whoever runs it clears `screen`, writing 1 to V on CONFIRM. Play draws no screen and
-closes it at once, a quit (`apps::serveAtOnce`, O162).
+and waits (`Until::Screen`) until whoever runs it clears `screen`, writing 1 to V on CONFIRM. Play serves the phrase screen in the field menus, with the save's phrase
+(`Game::closePhrase`; [field-menus.md](../design/field-menus.md), The phrase screen; what it does not do yet is O162).
 
 **Commands 826 and 827** (`confirmed` by `tools/harness/script_edge.py`, from the test-bed script: `64 20 12 0 1
 0x8004`, the case's 826 or 827, two or three options, `67` and a cry, the menu's box on the top screen measured
