@@ -1049,6 +1049,23 @@ CASES.update({
 	                          {**PLAYER, **moves(1, ROAR, 33), **moves(3, 33, 45), **BIG}, three=True)
 	   for k in range(6)},
 })
+# Assist (274, effect 180: a move of the party's other members, one draw) in trainer 368's double, where each
+# side's party is the two out. The game reads the partner's party entry, so the partner keeps its own moves:
+# for player battler 0 beside the second Turtwig's own moves, against Tackle and Growl or Leer; for Magnemite
+# beside Ralts's own (Growl, Confusion); for Ralts beside Magnemite's own (Metal Sound, Tackle, ThunderShock).
+# Every battler at 999 HP, six turns.
+ASSIST = 274
+CASES.update({
+	**{f"assist-player{k}": Case((0xE0000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+	                             {**moves(0, ASSIST, 33), **PLAIN_FOES, **BIG})
+	   for k in range(6)},
+	**{f"assist-magnemite{k}": Case((0xE1000000 + 0x30516A1 * k) & 0xFFFFFFFF, 6,
+	                                {**PLAYER, **moves(1, ASSIST, 33), **BIG})
+	   for k in range(6)},
+	**{f"assist-ralts{k}": Case((0xE2000000 + 0x2F4051F * k) & 0xFFFFFFFF, 6,
+	                           {**PLAYER, **moves(3, ASSIST, 45), **BIG})
+	   for k in range(6)},
+})
 # Chatter by a foe Chatot (441): Magnemite made Chatot, with Chatter beside Tackle, against the player
 # battlers on Tackle, every battler at 999 HP, eight turns; its confusion chance comes from the default cry.
 CHATOT, SPECIES = 441, 0x00

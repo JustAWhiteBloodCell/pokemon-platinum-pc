@@ -1616,6 +1616,33 @@ turns the same. With the last move taken before Copycat's own use, 29 of them ar
 **Not measured:** a copied move on Metronome's list other than Copycat itself (`likely`); a copied move the engine
 does not play (refused); Copycat in a single battle (refused); flag 2's block (refused).
 
+## Assist
+
+## Assist
+
+**Effect 180** (Assist 274, Normal, status, target 0x01) plays a move of another member of the user's own
+party (`~/pt-explainer/out/effects-28-127-181-9.txt`, part 3, `likely`). The game reads every party member
+except the user, fainted ones too, and lists each move slot's move. It leaves out 0, and the moves on the
+ROM's list that Metronome reads. With no move listed it fails with no draw and a pass. Else one draw (LR
+0x022462AD) picks entry r % count, and the move plays as if chosen. A move aimed at one chosen battler takes a
+foe drawn then, as Copycat's does, and the game writes that target into the user's chosen-target slot. The AI
+has no term for it under any flag.
+
+The engine keeps a double battle's party only as the battlers out, so it reads the partner's moves. This is
+the game's list only where the party is the two out and the partner's moves are its party entry's. A side with
+a member in reserve, a single battle, a multi battle and Gravity are refused.
+
+`confirmed`: `battle_doubles.py`'s assist cases in trainer 368's double, where each side's party is the two
+out: Assist beside Tackle for player battler 0 beside the second Turtwig's own moves, for Magnemite beside
+Ralts's own, and for Ralts beside Magnemite's own, six turns at 999 HP. 108 of 108 turns the same, with 72
+picks. With the user's own moves listed instead of the partner's, 56 of them are the same; without the drawn
+foe, 61; with the pick % (count + 1), 66.
+
+**Not measured:** a partner with a move on Metronome's list, or with none to pick (the failure); a partner
+whose moves Mimic changed, where the engine reads the changed ones; the guess that 0x02256044 and 0x02256078
+bar more moves (Gravity's and Heal Block's); a side with a member in reserve, a single battle and a multi
+battle (refused).
+
 ## Leech Seed
 
 **Effect 84** (Leech Seed 73, Grass, status, accuracy 90, at one chosen battler) seeds the target. After the accuracy

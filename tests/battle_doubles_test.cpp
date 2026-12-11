@@ -1027,6 +1027,34 @@ void copycat() {
 	         !failed->actions.front().hit);
 }
 
+// Assist (battle.md, Assist): one draw picks a move of the partner's, which plays as if chosen; with none to
+// pick it fails with no draw; a side with a member in reserve is refused.
+void assist() {
+	Data d = data();
+	constexpr std::uint16_t kAssistMove = 75;  // not the ROM's number
+	d.moves[kAssistMove] = mv(raw(Effect::Assist), raw(MoveKind::Status), 0, raw(Target::Varies));
+	d.moves[kAssistMove].accuracy = 0;
+	d.uncallable = {kAssistMove};
+	BattleState s = four(60, 10, 19, 9, 0xA551);  // the fastest: Assist comes first
+	s.battlers[0].moves = {kAssistMove, 0, 0, 0};
+	s.battlers[0].pp = {20, 0, 0, 0};
+	s.battlers[2].moves = {45, kAssistMove, 0, 0};
+	s.battlers[2].pp = {40, 20, 0, 0};
+	s.battlers[1].moves = s.battlers[3].moves = {45, 0, 0, 0};
+	BattleState barred = s;
+	auto called = step(s, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+	PT_CHECK(called && !called->actions.empty() && called->actions.front().battler == 0 &&
+	         called->actions.front().move == 45);
+	barred.battlers[2].moves = {kAssistMove, 0, 0, 0};
+	barred.battlers[2].pp = {20, 0, 0, 0};
+	BattleState reserve = barred;
+	auto failed = step(barred, {.player = {Choice{0, 1}, Choice{0, 1}}}, d);
+	PT_CHECK(failed && !failed->actions.empty() && failed->actions.front().battler == 0 &&
+	         !failed->actions.front().hit);
+	reserve.playerReserves = 1;
+	PT_CHECK(!step(reserve, {.player = {Choice{0, 1}, Choice{0, 1}}}, d));
+}
+
 // Stockpile, Spit Up and Swallow (battle.md): three counts with their stages, a fourth fails; Swallow at a count of
 // 2 heals half the maximum HP and takes the count and its stages away.
 void stockpile() {
@@ -1813,12 +1841,15 @@ void gamesTurns() {
 			const std::array<std::uint16_t, 4> was{s.battlers[0].hp, s.battlers[1].hp, s.battlers[2].hp, s.battlers[3].hp};
 			// A foe's target is not compared in Bide's turns or recharging, where the game's record keeps an old one
 			// (battle.md, Bide; Recharge),
-			// nor for Metronome or Copycat, which pick their own and write it there (battle.md, Metronome; Copycat).
+			// nor for Metronome, Copycat or Assist, which pick their own and write it there (battle.md, Metronome;
+			// Copycat; Assist).
 			const auto aimless = [&](std::uint8_t b) {
 				const std::uint16_t chosen = s.battlers[b].moves[want.slots[b] % 4];
-				return (s.battlers[b].condition & (kBideTurns | kRecharging)) != 0 ||
-				       (chosen < d->moves.size() && (d->moves[chosen].effect == Effect::Metronome ||
-				                                     d->moves[chosen].effect == Effect::Copycat));
+				const bool calls = chosen < d->moves.size() &&
+				                   std::ranges::contains(std::array{raw(Effect::Metronome), raw(Effect::Copycat),
+				                                                    raw(Effect::Assist)},
+				                                         d->moves[chosen].effect);
+				return (s.battlers[b].condition & (kBideTurns | kRecharging)) != 0 || calls;
 			};
 			const std::array<bool, 4> locked{false, aimless(1), false, aimless(3)};
 			auto t = step(s, {.player = {Choice{want.slots[0], want.targets[0]},
@@ -2109,6 +2140,7 @@ int main() {
 	endure();
 	leechSeed();
 	copycat();
+	assist();
 	stockpile();
 	friendship();
 	payback();

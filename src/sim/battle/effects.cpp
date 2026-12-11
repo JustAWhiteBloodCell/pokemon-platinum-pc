@@ -1756,6 +1756,44 @@ Result<void> playCopycat(Context &c) {
 	return play(calledContext, m);
 }
 
+// Assist (battle.md, Assist): the moves of the user's party but itself, a fainted member's too, one entry a move
+// slot, without 0 and Metronome's list; with none it fails, else one draw picks one, % the count, and it is
+// played as if chosen, a foe drawn as Metronome's is. The engine keeps a double battle's party only when its
+// members are the two out, so a side with a member in reserve, a single battle and a multi battle are refused.
+Result<void> playAssist(Context &c) {
+	BattleState &s = c.state;
+	const std::uint8_t reserves = c.who % kSides == 0 ? s.playerReserves : s.reserves;
+	if (s.count != kDoubleCount || s.multi || reserves != 0 || s.gravity != 0) {
+		return fail("battle: Assist with a party member not out, under Gravity, or in a single or multi battle is "
+		            "not measured");
+	}
+	std::vector<std::uint16_t> candidates;
+	for (std::uint16_t move : s.battlers[c.who ^ kSides].moves) {
+		if (move != 0 && !std::ranges::contains(c.data.uncallable, move)) {
+			candidates.push_back(move);
+		}
+	}
+	if (candidates.empty()) {
+		Action a = actionOf(c, c.who);
+		a.hit = false;
+		c.turn.actions.push_back(a);
+		pass(s);
+		return {};
+	}
+	const std::uint16_t called = candidates[s.rng.next() % candidates.size()];
+	if (auto p = played(called, c.data); !p) {
+		return fail(std::format("battle: Assist called move {}, which is not played: {}", called, p.error().message));
+	}
+	const Move &m = c.data.moves[called];
+	const Move used = sported(charged(hidden(m, s.battlers[c.who]), s.battlers[c.who]),
+	                          sportsOn(std::span(s.battlers).first(s.count)));
+	const std::uint8_t target = m.target == Target::Chosen ? pickFoe(s, c.who) : c.choice.target;
+	Context calledContext{.state = s, .who = c.who, .choice = Choice{c.choice.slot, target},
+	                      .move = used, .data = c.data, .speedOrder = c.speedOrder, .turn = c.turn, .biding = false,
+	                      .id = called};
+	return play(calledContext, m);
+}
+
 // Follow Me (battle.md, Follow Me): no draw and no failure; the user's side takes it as its Follow Me user, the last
 // one this turn, for the rest of the turn.
 Result<void> playFollowMe(Context &c) {
@@ -2505,10 +2543,11 @@ const Family kStockpileFamily{.handler = playStockpile, .user = true};
 const Family kSpitUpFamily{.handler = playSpitUp, .chosen = true, .aimed = true};
 const Family kSwallowFamily{.handler = playSwallow, .user = true};
 const Family kCopycatFamily{.handler = playCopycat, .varies = true};
+const Family kAssistFamily{.handler = playAssist, .varies = true};
 const Family kAquaRingFamily{.handler = playMark, .user = true};
 
 // The handlers by effect (docs/design/battle-engine.md, Move effects).
-const std::array<std::pair<Effect, const Family *>, 136> kFamilies{{
+const std::array<std::pair<Effect, const Family *>, 137> kFamilies{{
 	{Effect::PlainDamage, &kDamageFamily},
 	{Effect::PriorityDamage, &kDamageFamily},
 	{Effect::NeverMiss, &kDamageFamily},
@@ -2634,6 +2673,7 @@ const std::array<std::pair<Effect, const Family *>, 136> kFamilies{{
 	{Effect::WeightPower, &kDamageFamily},
 	{Effect::FollowMe, &kFollowFamily},
 	{Effect::Metronome, &kMetronomeFamily},
+	{Effect::Assist, &kAssistFamily},
 	{Effect::Copycat, &kCopycatFamily},
 	{Effect::Stockpile, &kStockpileFamily},
 	{Effect::SpitUp, &kSpitUpFamily},

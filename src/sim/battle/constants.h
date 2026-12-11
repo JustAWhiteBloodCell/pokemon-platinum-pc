@@ -66,6 +66,7 @@ enum class Effect : std::uint16_t {
 	SpitUp = 161,     // power 100 per count, no random factor; the count and its stages go
 	Swallow = 162,    // a heal of a quarter, a half or all the maximum HP by the count; the count and its stages go
 	Copycat = 242,   // the last move any battler used, played as if chosen
+	Assist = 180,    // a move of another party member's, picked by a draw
 	LevelDamage = 87,
 	LockOn = 94,
 	MeanLook = 106,
